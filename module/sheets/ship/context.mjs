@@ -183,8 +183,10 @@ export function buildShipContext(sheet, context) {
   context.halfWrecked = hiMax > 0 && hiVal <= 0;
 
   // ── Экипаж: активные пороговые эффекты ──
-  const cp = Number(sys.crew?.population);
-  const cm = Number(sys.crew?.morale);
+  const cpRaw = sys.crew?.population;
+  const cmRaw = sys.crew?.morale;
+  const cp = (cpRaw === "" || cpRaw == null || !Number.isFinite(Number(cpRaw))) ? 100 : Number(cpRaw);
+  const cm = (cmRaw === "" || cmRaw == null || !Number.isFinite(Number(cmRaw))) ? 100 : Number(cmRaw);
   context.crewPop         = CREW_POP_TABLE;
   context.crewMorale      = CREW_MORALE_TABLE;
   context.crewRatingTable = CREW_RATING_TABLE;

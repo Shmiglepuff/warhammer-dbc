@@ -1,0 +1,35 @@
+{{!-- Раздатки 4 стилей (с серверной дешифровкой секретов) и Прожектор арта --}}
+<section class="gmc-pane">
+  <div class="gmc-card-box">
+    <div class="gmc-row-flex">
+      <span class="gmc-cap"><i class="fa-solid fa-envelope-open-text"></i> Раздатки (Zero-Leak серверные секреты)</span>
+      <div class="gmc-row-flex" style="gap:5px">
+        <button type="button" class="gmc-btn gmc-btn-sm" data-action="openSpotlight"><i class="fa-solid fa-image"></i> Прожектор арта</button>
+        <button type="button" class="gmc-btn gmc-btn-sm gmc-btn-pri" data-action="newHandout"><i class="fa-solid fa-plus"></i> Новая раздатка</button>
+      </div>
+    </div>
+    <p class="gmc-muted">Секретная часть хранится только на сервере (world-setting ГМа) и передаётся игроку лишь после успешной серверной верификации броска 1d100!</p>
+  </div>
+
+  <div class="gmc-card-box">
+    {{#each items}}
+    <div class="gmc-block">
+      <div class="gmc-row-flex">
+        <div>
+          <b>{{title}}</b>
+          <span class="gmc-pill">{{styleLabel}}</span>
+          {{#if hasSecret}}<span class="gmc-pill is-psy">Секрет: {{secretSkillLabel}} ({{secretModSigned}})</span>{{/if}}
+        </div>
+        <div class="gmc-row-flex" style="gap:4px">
+          <button type="button" class="gmc-btn gmc-btn-sm gmc-btn-pri" data-action="showHandout" data-id="{{id}}"><i class="fa-solid fa-paper-plane"></i> Показать игрокам</button>
+          <button type="button" class="gmc-ico-btn" data-action="editHandout" data-id="{{id}}" title="Править"><i class="fa-solid fa-pen"></i></button>
+          <button type="button" class="gmc-ico-btn" data-action="deleteHandout" data-id="{{id}}" title="Удалить"><i class="fa-solid fa-trash"></i></button>
+        </div>
+      </div>
+      <p class="gmc-muted" style="margin-top:4px">{{preview}}</p>
+    </div>
+    {{else}}
+    <p class="gmc-muted">Архив раздаток пуст. Создайте Инфопланшет, Пергамент Империума, Личное досье или Запретный Гримуар.</p>
+    {{/each}}
+  </div>
+</section>

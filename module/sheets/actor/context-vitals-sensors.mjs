@@ -2,7 +2,7 @@
 // Боевые стойки/приёмы, сенсоры когитатора, характеристики, досье шапки,
 // зоны тела + био-скан, сетка состояний и строка доп. AP по типам урона.
 
-import { CHAR_APTITUDES, aptitudeCat, charAptitudeSet } from "../../constants/advancement.mjs";
+import { CHAR_APTITUDES, charAffinityCat, charAptitudeSet } from "../../constants/advancement.mjs";
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
 import { MELEE_STANCES, MELEE_TECHNIQUES, checkMeleeTechnique, pickMeleeTechniqueWeapon } from "../../constants/combat.mjs";
 import { CONDITIONS_DEF } from "../../constants/conditions.mjs";
@@ -150,7 +150,7 @@ export function applyVitalsSensorsContext(sheet, context, tabNeed) {
     const modBreakdown = ch.modBreakdown || `База ${ch.base ?? 0}`;
     return {
       key,
-      aptCat:        aptitudeCat(charApts, CHAR_APTITUDES[key] || []),
+      aptCat:        charAffinityCat(key, charApts, actor),
       label,
       abbr:          meta.abbr,
       base:          ch.base         ?? 0,

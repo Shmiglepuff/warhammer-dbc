@@ -246,10 +246,14 @@ export function wireCommandListeners(app, el) {
           next[k] = inp.value;
           if (k === "commanderId") {
             const cmdA = next.commanderId ? game.actors?.get(next.commanderId) : null;
+            next.commanderUuid = cmdA?.uuid || "";
             if (cmdA && detectLeadershipTalents(cmdA).flags.camaraderie) {
               next.baseCohesion = Math.max(20, next.baseCohesion);
               next.cohesion = Math.max(next.cohesion, next.baseCohesion);
             }
+          } else if (k === "leaderId") {
+            const ldrA = next.leaderId ? game.actors?.get(next.leaderId) : null;
+            next.leaderUuid = ldrA?.uuid || "";
           }
         }
         return next;
@@ -313,7 +317,11 @@ export function wireCommandListeners(app, el) {
   el.querySelectorAll("[data-cc-set-protege]").forEach(btn => {
     btn.addEventListener("click", () => app._runGuarded("set-protege", async () => {
       const aid = btn.dataset.ccSetProtege;
-      await mutateSquad(app._squadId, s => ({ ...s, protegeActorId: s.protegeActorId === aid ? "" : aid }));
+      await mutateSquad(app._squadId, s => {
+        const nextId = s.protegeActorId === aid ? "" : aid;
+        const nextUuid = nextId ? (game.actors?.get(nextId)?.uuid || "") : "";
+        return { ...s, protegeActorId: nextId, protegeActorUuid: nextUuid };
+      });
     }));
   });
   el.querySelectorAll("[data-cc-rem-member]").forEach(btn => {
@@ -322,7 +330,8 @@ export function wireCommandListeners(app, el) {
       await mutateSquad(app._squadId, s => ({
         ...s,
         members: (s.members || []).filter(m => m.actorId !== aid),
-        protegeActorId: s.protegeActorId === aid ? "" : s.protegeActorId
+        protegeActorId: s.protegeActorId === aid ? "" : s.protegeActorId,
+        protegeActorUuid: s.protegeActorId === aid ? "" : (s.protegeActorUuid || "")
       }));
       if (app._specialForm.hordeActorId === aid) app._specialForm.hordeActorId = "";
     }));

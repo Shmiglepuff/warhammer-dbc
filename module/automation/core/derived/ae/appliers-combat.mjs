@@ -2,7 +2,8 @@
 // Применение боевых и служебных ActiveEffect: инициатива (с фиксацией system.wda.aeInit),
 // скорость, аблатив, полёт, макс. Раны, Страх, Размер, Реакции, PR и Силовые щиты.
 
-import { getFlag } from "../../utils.mjs";
+import { actorItems, getFlag } from "../../utils.mjs";
+import { itemHasMech } from "../../../../constants/mech-slugs.mjs";
 import {
   resolveBaseSpeed,
   applyMovementFromSpeed,
@@ -175,12 +176,13 @@ export function applyCombatChanges(actor, system, buckets, modes, index) {
       newRating = applyNumericMode(newRating, ch.mode, ch.value, modes);
     }
     newRating = Math.max(0, Math.round(newRating));
-    const prDelta = newRating - oldRating;
     system.psyker.rating = newRating;
-    const baseCur = system.psyker.currentRating !== undefined && system.psyker.currentRating !== null
-      ? (Number(system.psyker.currentRating) || 0)
-      : Math.max(0, oldRating - (Number(system.psyker.sustain) || 0));
-    system.psyker.currentRating = Math.max(0, baseCur + prDelta);
+    const sustain = Number(system.psyker.sustain) || 0;
+    const rawCur = newRating - sustain;
+    const ancient = Boolean(system.psyker.ancientMastery) || actorItems(actor).some(i => itemHasMech(i, "ancient-mastery"));
+    system.psyker.currentRating = ancient ? rawCur : Math.max(0, rawCur);
+    system.psyker.negativeSustain = ancient && rawCur < 0;
+    if (!system.psyker.negativeSustain) system.psyker.negativeSustainNote = "";
   }
 
   let aePsyForceField = 0;

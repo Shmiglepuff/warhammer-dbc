@@ -248,6 +248,7 @@ export function bindVehicleCombatListeners(sheet, html) {
   html.find(".veh-swerve").on("click", () => _performSwerve(actor));
 
   // ── Трекер состояний машины ──
+  html.find(".veh-state-select").on("change", ev => ev.stopPropagation());
   html.find(".veh-state-add").on("click", async () => {
     const val = html.find(".veh-state-select").val();
     if (!val) return;

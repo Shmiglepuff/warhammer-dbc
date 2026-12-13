@@ -155,7 +155,8 @@ export class MutationMixin {
   /** Бросок 1d100 по таблице Даров своего Бога (стр. 453-460). */
   async _rollGodGift() {
     const { GOD_GIFTS, giftByRoll, mutationItemData } = await lazyMutations();
-    const cur = this.actor.system.patronGod || "";
+    const rawCur = this.actor.system.patronGod || "";
+    const cur = GOD_GIFTS[rawCur] ? rawCur : Object.keys(GOD_GIFTS)[0];
     const opts = Object.entries(GOD_GIFTS)
       .map(([k, g]) => `<option value="${k}" ${k === cur ? "selected" : ""}>${g.label}</option>`).join("");
     const roll = await new Roll("1d100").evaluate();
@@ -168,7 +169,7 @@ export class MutationMixin {
           <div class="atk-dlg-row"><label>Бог-покровитель:</label>
             <select id="gift-god" class="pm-input">${opts}</select></div>
           <div class="atk-dlg-row"><label>Бросок d100:</label><b>${roll.total}</b></div>
-          <div class="atk-dlg-row"><label>Дар:</label><b id="gift-name">${godOf(cur || "khorne")}</b></div>
+          <div class="atk-dlg-row"><label>Дар:</label><b id="gift-name">${esc(godOf(cur))}</b></div>
         </div>`,
       buttons: {
         ok: { label: "Получить Дар", callback: async (html) => {

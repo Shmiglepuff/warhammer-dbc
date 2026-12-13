@@ -153,7 +153,12 @@ export async function unassignScene(groupId, sceneId) {
 // ── Флаг сцены-«перехода» ──────────────────────────────────────────────────
 export function sceneNexus(scene) {
   const f = scene?.getFlag?.(NEXUS_SCOPE, SCENE_FLAG) || {};
-  return { open: !!f.open, entry: f.entry || null, label: f.label || "" };
+  return {
+    open: !!f.open,
+    entry: f.entry || null,
+    label: f.label || "",
+    grantedUsers: Array.isArray(f.grantedUsers) ? f.grantedUsers : []
+  };
 }
 
 // ── Завеса: нормализация + резолв контейнера (подгруппа → группа → сцена) ──
@@ -161,12 +166,13 @@ export function normalizeVeil(raw) {
   const def = defaultVeil();
   if (!raw) return def;
   return {
-    base:    Number(raw.base) || 0,
-    manual:  Number(raw.manual) || 0,
-    god:     raw.god || "",
-    factors: { ...def.factors, ...(raw.factors || {}) },
-    rituals: Array.isArray(raw.rituals) ? raw.rituals : [],
-    log:     Array.isArray(raw.log) ? raw.log : []
+    base:      Number(raw.base) || 0,
+    manual:    Number(raw.manual) || 0,
+    god:       raw.god || "",
+    factors:   { ...def.factors, ...(raw.factors || {}) },
+    rituals:   Array.isArray(raw.rituals) ? raw.rituals : [],
+    log:       Array.isArray(raw.log) ? raw.log : [],
+    anomalies: Array.isArray(raw.anomalies) ? raw.anomalies : []
   };
 }
 
@@ -279,8 +285,8 @@ export function envSubgroupHasOverride(sceneOrGroupId, subId = null) {
 
 // target: "scene" | "subgroup" | "group" | "auto"
 export function resolveEnvContainer(scene, target = "auto", opts = null) {
-  const subFound = (opts?.groupId && opts?.subId)
-    ? getSubgroup(opts.groupId, opts.subId)
+  const subFound = opts?.groupId
+    ? (opts.subId ? getSubgroup(opts.groupId, opts.subId) : null)
     : (scene ? primarySubgroupForScene(scene.id) : null);
   const g = (opts?.groupId ? getGroup(opts.groupId) : null)
     || subFound?.group

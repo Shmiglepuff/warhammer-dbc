@@ -6,7 +6,7 @@ import {
   spendTypedReaction,
   resetTypedReactions
 } from "../../automation/combat/reaction-tracker.mjs";
-import { getSetting, setFlag } from "../../automation/core/utils.mjs";
+import { getFlag, getSetting, setFlag } from "../../automation/core/utils.mjs";
 import { actorItemsArray } from "../../helpers/utils.mjs";
 
 const NS = "warhammer-dbc";
@@ -178,7 +178,21 @@ export async function setTurnBudget(combatant, patch) {
   if (combatant.isOwner || game.user.isGM) {
     await combatant.setFlag(NS, "turnBudget", next);
     if (patch && (patch.react !== undefined || patch.typed !== undefined) && next.typed) {
-      const syncedPool = { ...next.typed, total: next.react };
+      const combat = globalThis.game?.combat;
+      const prevCb = getFlag(combatant, NS, "typedReactions");
+      const prevAct = combatant.actor ? getFlag(combatant.actor, NS, "typedReactions") : null;
+      const prevSeq = Math.max(
+        Math.max(0, Math.floor(Number(prevCb?.seq) || 0)),
+        Math.max(0, Math.floor(Number(prevAct?.seq) || 0))
+      );
+      const syncedPool = {
+        ...next.typed,
+        total: next.react,
+        combatId: combat?.started ? (combat.id ?? null) : null,
+        round: combat?.started && Number.isFinite(Number(combat.round)) ? Number(combat.round) : null,
+        turn: combat?.started && Number.isFinite(Number(combat.turn)) ? Number(combat.turn) : null,
+        seq: prevSeq + 1
+      };
       await setFlag(combatant, NS, "typedReactions", syncedPool);
       if (combatant.actor && (combatant.actor.isOwner || game.user.isGM)) {
         await setFlag(combatant.actor, NS, "typedReactions", syncedPool);

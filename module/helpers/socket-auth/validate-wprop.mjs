@@ -123,9 +123,21 @@ export function validateWeaponPropEffect(msg, {
         const n = Number(v);
         if (!Number.isFinite(n)) continue;
         const cur = Number(actor?.system?.conditions?.[field]) || 0;
-        const clamped = Math.max(0, Math.min(50, Math.round(n)));
+        const cap = field === "radiationLevel" ? 100 : 50;
+        const clamped = Math.max(0, Math.min(cap, Math.round(n)));
         patch[k] = canStrip ? clamped : Math.max(cur, clamped);
       }
+    } else if (k === "system.charDamage.t") {
+      const n = Number(v);
+      if (!Number.isFinite(n)) continue;
+      const cur = Math.max(0, Number(actor?.system?.charDamage?.t) || 0);
+      const targetVal = Math.round(n);
+      if (!canStrip && targetVal <= cur) {
+        return { ok: false, reason: "Non-owner cannot reduce Toughness damage" };
+      }
+      patch[k] = canStrip
+        ? Math.max(0, Math.min(100, targetVal))
+        : Math.min(100, cur + clampInt(targetVal - cur, 1, 30, 1));
     } else if (k === "flags.warhammer-dbc.burningFormula" && typeof v === "string" && SAFE_BURN_FORMULA_RE.test(v.trim())) {
       patch[k] = v.trim();
     }

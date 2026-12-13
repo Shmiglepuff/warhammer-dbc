@@ -7,16 +7,27 @@ import { packDocs } from "../../helpers/pack-cache.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { faithEffect } from "./visuals.mjs";
 import { miracleMetaByName } from "../../helpers/toad-rules.mjs";
+import { resolveCultureFx } from "../../constants/legions.mjs";
 
 export class CharGenFaithMixin {
-  _faithEligible() {
+  _hasFaithTradition() {
     if (this.S.align !== "loyalist" || this._noAlign()) return false;
     const { race, past, sub, arch } = this.resolved;
-    const granted = [race?.skills, past?.skills, sub?.skills, arch?.skills].filter(Boolean).join(", ");
-    if (/Common Lore\s*\([^)]*Imperial Creed/i.test(granted)) return true;
+    const hwSkills = this._homeworldFx?.()?.skills || [];
+    const cultSkills = this.S.raceKey === "astartes"
+      ? (resolveCultureFx(this.S.cultLegion || this.S.legion, this.S.cultChapter || this.S.chapter)?.grantSkills || [])
+      : [];
+    const pickedSkills = (this.S.skillChoices || []).flatMap(v => Array.isArray(v) ? v : [v]).filter(Boolean);
+    const granted = [race?.skills, past?.skills, sub?.skills, arch?.skills, ...hwSkills, ...cultSkills].filter(Boolean).join(", ");
+    if (/Common Lore\s*\([^)]*(?:Imperial Creed|Имперск(?:ий|ого)\s+(?:Культ|Вер))/i.test(granted)) return true;
+    if (pickedSkills.some(s => /Imperial Creed|Имперск(?:ий|ого)\s+(?:Культ|Вер)/i.test(String(s)))) return true;
     if (!this._regimentSelected?.() && /Мир-Храм|Схола Прогениум/i.test(String(this.S.loyOrigin || ""))) return true;
-    if (this.S.raceKey === "astartes" && (this.S.cultLegion === "XVII" || this.S.legion === "XVII")) return true;
     return (this.actor.system.groupSkills?.commonLore || []).some(skill => /Имперск(?:ий|ого) (?:Культ|Вер)|Imperial Creed/i.test(skill.specialty || ""));
+  }
+
+  _faithEligible() {
+    if (this.S.align !== "loyalist" || this._noAlign()) return false;
+    return this._hasFaithTradition() || this._startingMiracle();
   }
 
   _prayerCount() { return (this.S.archKey === "loyal08" ? 3 : 2) + (this.S.faith === "orthodoxy" ? 1 : 0); }
@@ -60,22 +71,23 @@ export class CharGenFaithMixin {
       <h3>Традиция не выбирается</h3>
       <p>Традиция доступна персонажу с <b>Общие знания (Имперский Культ)</b>. Этот навык может дать раса, Прошлое, субраса или архетип.</p>
       <p class="cg-hint">После получения этого навыка Молитвы и Чудеса доступны на отдельной вкладке «Вера».</p></div>`;
-    const selected = imperialFaithByKey(S.faith), count = this._prayerCount();
-    const prayers = this._cachedPrayerOptions();
+    const hasTradition = this._hasFaithTradition();
+    const selected = hasTradition ? imperialFaithByKey(S.faith) : null, count = this._prayerCount();
+    const prayers = hasTradition ? this._cachedPrayerOptions() : [];
     const miracles = this._cachedMiracleOptions();
     let detail = null, detailKind = "";
-    if (S.faithDetail?.kind === "tradition") {
+    if (hasTradition && S.faithDetail?.kind === "tradition") {
       const tradition = imperialFaithByKey(S.faithDetail.id);
       if (tradition) { detail = { name: tradition.name, notes: "Ветвь Имперской Веры", benefit: tradition.text }; detailKind = "Традиция"; }
-    } else if (S.faithDetail?.kind === "prayer") {
+    } else if (hasTradition && S.faithDetail?.kind === "prayer") {
       detail = prayers.find(item => item.id === S.faithDetail.id) || null; detailKind = "Молитва Воодушевления";
     } else if (S.faithDetail?.kind === "miracle") {
       detail = miracles.find(item => item.id === S.faithDetail.id) || null; detailKind = "Чудо Веры";
     }
-    if (!detail && S.prayers.length) { detail = prayers.find(item => item.id === S.prayers.at(-1)); detailKind = "Молитва Воодушевления"; }
+    if (!detail && hasTradition && S.prayers.length) { detail = prayers.find(item => item.id === S.prayers.at(-1)); detailKind = "Молитва Воодушевления"; }
     if (!detail && S.miracle) { detail = miracles.find(item => item.id === S.miracle); detailKind = "Чудо Веры"; }
     if (!detail && selected) { detail = { name: selected.name, notes: "Ветвь Имперской Веры", benefit: selected.text }; detailKind = "Традиция"; }
-    return `<div class="cg-split"><div class="cg-col">
+    const traditionSection = hasTradition ? `
       <p class="cg-hint"><i class="fa-solid fa-circle-info"></i> Выберите одну ветвь Имперской Веры. Это воодушевление, а не психосила и не Чудо Веры. Нажмите на любую карточку, чтобы прочитать её правило справа.</p>
       <div class="cg-subs">${IMPERIAL_FAITH_TRADITIONS.map(tradition => `<a class="cg-sub ${S.faith === tradition.key ? "on" : ""}" data-faith="${tradition.key}">
         <span class="cg-subhead"><b>${esc(tradition.name)}</b>${S.faith === tradition.key ? `<em>Выбрано</em>` : ""}</span>
@@ -88,9 +100,13 @@ export class CharGenFaithMixin {
         <div class="cg-subs">${prayers.map(prayer => `<a class="cg-sub ${S.prayers.includes(prayer.id) ? "on" : ""}" data-prayer="${prayer.id}">
           <span class="cg-subhead"><b>${esc(prayer.name)}</b>${S.prayers.includes(prayer.id) ? `<em>Известна</em>` : ""}</span>
           <small class="eff">${esc(faithEffect(prayer.benefit))}</small>${prayer.notes ? `<small class="quote">${esc(prayer.notes)}</small>` : ""}</a>`).join("")}</div>
-        ${S.prayers.length >= count ? `<p class="cg-hint">Выбрано ${count} из ${count}. Чтобы взять другую Молитву, снимите одну из отмеченных.</p>` : ""}</div>
+        ${S.prayers.length >= count ? `<p class="cg-hint">Выбрано ${count} из ${count}. Чтобы взять другую Молитву, снимите одну из отмеченных.</p>` : ""}</div>`
+      : `<div class="cg-boon ok"><h5><i class="fa-solid fa-sun"></i>Кровь Святого: бесплатное Чудо Веры I Круга</h5>
+          <p>У выбранного архетипа нет навыка <b>Общие знания (Имперский Культ)</b>, поэтому традиция и Молитвы откроются позже. Выберите стартовое Чудо Веры I Круга ниже.</p></div>`;
+    return `<div class="cg-split"><div class="cg-col">
+      ${traditionSection}
       ${this._startingMiracle() ? `<div class="cg-sec cg-miracle-picks"><h4><i class="fa-solid fa-sun"></i>Стартовое Чудо Веры <span>${S.miracle ? "1/1" : "0/1"}</span></h4>
-        <p class="cg-hint">Сестра Битвы и Проповедник начинают с Истинной Верой и одним Чудом.</p>
+        <p class="cg-hint">Сестра Битвы, Проповедник и субраса «Кровь Святого» начинают с одним Чудом Веры I Круга.</p>
         <div class="cg-subs">${miracles.map(miracle => `<a class="cg-sub ${S.miracle === miracle.id ? "on" : ""}" data-miracle="${miracle.id}">
           <span class="cg-subhead"><b>${esc(miracle.name)}</b>${S.miracle === miracle.id ? `<em>Известно</em>` : ""}</span>
           <small class="eff">${esc(faithEffect(miracle.benefit))}</small></a>`).join("")}</div></div>` : ""}

@@ -132,6 +132,7 @@ export function evaluatePsykerPass2(ctx) {
     system.psyker.sustain = psySustainedCost;
     const rawCurrentPR = psyBasePR - psySustainedCost;
     // Древнее Мастерство (Книга Аэльдари #2853): тPR может опускаться ниже 0 ценой 1 непоглощаемого E/ход.
+    system.psyker.ancientMastery = Boolean(ancientMastery);
     system.psyker.currentRating = ancientMastery ? rawCurrentPR : Math.max(0, rawCurrentPR);
     system.psyker.negativeSustain = ancientMastery && rawCurrentPR < 0;
     system.psyker.negativeSustainNote = system.psyker.negativeSustain

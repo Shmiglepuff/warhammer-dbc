@@ -13,6 +13,7 @@ import { rollIcon }       from "../constants/roll-icons.mjs";
 import { getCommandModifiers } from "./command.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { esc } from "../helpers/html.mjs";
+import { checkFrenzyReactionBlock } from "../automation/combat/reactions/spend-math.mjs";
 
 // ─── Избегание (стр. 33) ──────────────────────────────────────────────────────
 // Уклонение/Парирование — НЕ встречный тест: после попадания цель бросает
@@ -127,6 +128,8 @@ export async function _performDodge(actor, extraMod = 0, hits = 1, cost = 1) {
   if (c.stunned || c.unconscious || c.helpless || c.stupor) {
     return ui.notifications.warn(`${roller.name} не может совершать Реакции (Оглушён / Беспомощен / Ступор / без сознания).`);
   }
+  const dodgeFrenzyErr = checkFrenzyReactionBlock(roller, "dodge");
+  if (dodgeFrenzyErr) return ui.notifications.warn(`${roller.name}: ${dodgeFrenzyErr}`);
   if (!isWalker && (roller.system?.absorption?.noDodge || roller.system?.armorNoDodge)) {
     return ui.notifications.warn(`${roller.name}: броня запрещает Уклонение.`);
   }
@@ -207,6 +210,8 @@ export async function _performParry(actor, extraMod = 0, hits = 1, cost = 1, { u
   if (c.stunned || c.unconscious || c.helpless || c.stupor) {
     return ui.notifications.warn(`${roller.name} не может совершать Реакции (Оглушён / Беспомощен / Ступор / без сознания).`);
   }
+  const parryFrenzyErr = checkFrenzyReactionBlock(roller, "parry");
+  if (parryFrenzyErr) return ui.notifications.warn(`${roller.name}: ${parryFrenzyErr}`);
 
   const wsTotal    = roller.system.characteristics?.ws?.total ?? 0;
   const parrySkill = roller.system.skills?.parry;
@@ -241,7 +246,7 @@ export async function _performParry(actor, extraMod = 0, hits = 1, cost = 1, { u
   const equippedWeapons = isWalker
     ? [...(actor.items ?? [])].filter(i => i.type === "weapon" && !i.system?.vehicleMount?.damaged)
     : [...(actor.items ?? [])].filter(i => i.type === "weapon" && i.system?.equipped);
-  const meleeWeapons = equippedWeapons.filter(i => i.system.weaponClass === "melee" || i.system.weaponClass === "thrown");
+  const meleeWeapons = equippedWeapons.filter(i => i.system.weaponClass === "melee" || (i.system.weaponClass === "thrown" && i.system.weaponType !== "grenade"));
   const meleeWeapon = meleeWeapons.find(w => w.id === mainId)
     || meleeWeapons.find(w => w.id === offId)
     || meleeWeapons[0] || null;

@@ -16,7 +16,7 @@ import {
   isPrimarisContext
 } from "./gear-rules.mjs";
 
-const GEAR_PACK_NAMES = ["weapons", "armor", "gear", "ammunition", "shields", "tools", "armour-systems", "weapon-mods"];
+const GEAR_PACK_NAMES = ["weapons", "armor", "gear", "ammunition", "shields", "tools", "armour-systems", "weapon-mods", "implants"];
 
 /** Стартовое снаряжение расы Астартес для начинающего игру Примарис (Mk X Primaris + альтернативный выбор оружия). */
 export const PRIMARIS_RACE_GEAR = "Mk X Primaris, L. Bolter или L. Bolt Pistol или L. Heavy Bolt Pistol или L. Bolt Rifle, Astartes Combat Knife";
@@ -106,7 +106,14 @@ const EXTRA_GEAR_ALIASES = {
   "plasma exterminator": "плазменный экстерминатор",
   "melta rifle": "мельта винтовка",
   "heavy melta rifle": "тяжёлая мельта винтовка",
-  "accelerator autocannon": "ускорительная автопушка"
+  "accelerator autocannon": "ускорительная автопушка",
+  "autogun": "автоган",
+  "crozius arcanum": "крозиус арканум",
+  "agaith": "ложное лицо agaith",
+  "dathedhi": "голокостюм dathedi",
+  "smoke grenade": "дымовая",
+  "corsair jet pack": "corsar jet pack",
+  "серворука": "серво рука"
 };
 
 const normGear = s => String(s || "").toLowerCase().replace(/[‑–—]/g, "-")
@@ -127,32 +134,136 @@ function gearPackIdsForKind(kind) {
   if (kind === "weaponMod") return ["weapon-mods"];
   if (kind === "armorMod") return ["armor-mods"];
   if (kind === "system") return ["armour-systems"];
-  if (kind === "melee" || kind === "ranged") return ["weapons"];
+  if (kind === "melee" || kind === "ranged" || kind === "weapons") return ["weapons"];
   if (kind === "armor") return ["armor"];
   return ["gear", "tools"];
 }
 
-/** Разбивка варианта снаряжения с учётом вложенности скобок (как у навыков). */
+/** Нормализует составные фразы «X или Y (до R1)» так, чтобы обе ветви сохраняли тип, количество и редкость. */
+function normalizeCompoundGearChoice(entry) {
+  let s = String(entry || "").trim();
+  s = s.replace(
+    /^(\d+\s+модификац[а-яё]+)\s+для\s+оружия\s+или\s+брони(.*)$/i,
+    "$1 для оружия$2 или $1 для брони$2"
+  );
+  s = s.replace(
+    /^(\d+)\s+(модификац[а-яё]+)\s+или\s+(систем[а-яё]*)\s+для\s+брони(.*)$/i,
+    "$1 $2 для брони$4 или $1 $3 для брони$4"
+  );
+  s = s.replace(
+    /^(\d+)\s+(модификац[а-яё]+\s+для\s+брони)\s+или\s+(систем[а-яё]*\s+для\s+брони)(.*)$/i,
+    "$1 $2$4 или $1 $3$4"
+  );
+  s = s.replace(
+    /^(\d+\s+(?:люб[а-яё]+|стандартн[а-яё]+)\s+(?:примитивн[а-яё]+\s+)?)рукопашн[а-яё]+\s+или\s+стрелков[а-яё]+\s+(оружи[а-яё]+.*)$/i,
+    "$1рукопашных $2 или $1стрелковых $2"
+  );
+  s = s.replace(
+    /^(\d+)\s+(бионик[а-яё]*)\s*(?:\/|\s+или\s+)\s*(кибернетик[а-яё]*)(.*)$/i,
+    "$1 $2$4 или $1 $3$4"
+  );
+  s = s.replace(
+    /^(\d+)\s+(ядов)\s*(?:\/|\s+или\s+)\s*(наркотик[а-яё]*)(.*)$/i,
+    "$1 $2$4 или $1 $3$4"
+  );
+  s = s.replace(
+    /^(\d+\s+оружи[а-яё]+\s+типа\s+)меч\s+или\s+копь[ёе](.*)$/i,
+    "$1Меч$2 или $1Копьё$2"
+  );
+  s = s.replace(
+    /^Power\s*\/\s*Wraithbone\s+Weapon(.*)$/i,
+    "Power Weapon$1 или Wraithbone Weapon$1"
+  );
+  s = s.replace(
+    /^(\d+\s+мистическ[а-яё]+\s+)(снаряжен[а-яё]+)\s+или\s+(инструмент[а-яё]*)(.*)$/i,
+    "$1$2$4 или $1$3$4"
+  );
+  s = s.replace(
+    /^(\d+\s+L\.\s+)(гранат[а-яё]*)\s+или\s+(бомб[а-яё]*)(.*)$/i,
+    "$1$2$4 или $1$3$4"
+  );
+  s = s.replace(
+    /^(.+?\s+и\s+)?(\d+)\s+([A-Za-z]+)\s+или\s+([A-Za-z]+)\s+(Grenades?)(.*)$/i,
+    (_, lead = "", n, a, b, unit, tail) => `${lead}${n} ${a} ${unit}${tail} или ${lead}${n} ${b} ${unit}${tail}`
+  );
+  return s;
+}
+
+/** Разбивка варианта снаряжения с учётом вложенности скобок (не рвёт ступени «R1 (Best.Q) / R2 (Good.Q) / R3»). */
 function splitGearChoice(str) {
-  const out = [];
+  const norm = normalizeCompoundGearChoice(str);
+  const raw = [];
   let d = 0, cur = "", i = 0;
-  while (i < str.length) {
-    const ch = str[i];
-    if (ch === "(") d++; else if (ch === ")") d--;
-    if (d === 0 && ch === "/") { out.push(cur); cur = ""; i++; continue; }
-    const m = d === 0 ? str.slice(i).match(/^\s+или\s+/) : null;
-    if (m) { out.push(cur); cur = ""; i += m[0].length; continue; }
+  while (i < norm.length) {
+    const ch = norm[i];
+    if (ch === "(") d++; else if (ch === ")") d = Math.max(0, d - 1);
+    if (d === 0 && ch === "/") { raw.push({ text: cur, sep: " / " }); cur = ""; i++; continue; }
+    const m = d === 0 ? norm.slice(i).match(/^\s+или\s+/i) : null;
+    if (m) { raw.push({ text: cur, sep: " или " }); cur = ""; i += m[0].length; continue; }
     cur += ch; i++;
   }
-  if (cur.trim()) out.push(cur);
-  return out.map(s => s.trim()).filter(Boolean);
+  if (cur.trim()) raw.push({ text: cur, sep: "" });
+  const merged = [];
+  for (let k = 0; k < raw.length; k++) {
+    const part = raw[k].text.trim();
+    if (!part) continue;
+    const prevSep = k > 0 ? raw[k - 1].sep : "";
+    if (merged.length && /^R\s*-?\d+(?:\b|\s|\()/i.test(part)) {
+      merged[merged.length - 1] += `${prevSep}${part}`;
+    } else {
+      merged.push(part);
+    }
+  }
+  return merged.filter(Boolean);
+}
+
+/** Разделяет связку «и» / «+» ТОЛЬКО на верхнем уровне скобок (не ломает «(2 Good.Q и 1 Best.Q)»). */
+function splitGearConjunctions(value) {
+  const s = String(value || "").trim().replace(
+    /(\d+)\s+(магазин[а-яё]*\s+болтов)\s+(до\s+R\s*-?\d+)\s+и\s+(\d+)\s+(до\s+R\s*-?\d+)/gi,
+    "$1 $2 $3 и $4 $2 $5"
+  );
+  if (!s) return [];
+  const out = [];
+  let depth = 0, cur = "";
+  const SINGLE_PHRASE_RE = /^(?:инструмент|друкхари|санк|домин|остальн|брони|оружия|модификац|систем|механикум)/i;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === "(") depth++;
+    else if (ch === ")") depth = Math.max(0, depth - 1);
+    if (depth === 0) {
+      const rest = s.slice(i);
+      const mPlus = rest.match(/^\s+\+\s+(?=[A-ZА-ЯЁ])/);
+      if (mPlus) {
+        if (cur.trim()) out.push(cur.trim());
+        cur = "";
+        i += mPlus[0].length - 1;
+        continue;
+      }
+      const mAnd = rest.match(/^\s+и\s+/i);
+      if (mAnd) {
+        const after = rest.slice(mAnd[0].length);
+        const isSplitTarget = /^\d+\s/.test(after)
+          || /^(?:L\.\s*[A-Z]|Vulcanized Cloak\b|Щит Претория|Священный Текст)/.test(after)
+          || (/^[A-ZА-ЯЁ]/.test(after) && !SINGLE_PHRASE_RE.test(after) && cur.trim().length > 3);
+        if (isSplitTarget) {
+          if (cur.trim()) out.push(cur.trim());
+          cur = "";
+          i += mAnd[0].length - 1;
+          continue;
+        }
+      }
+    }
+    cur += ch;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out.filter(Boolean);
 }
 
 function parseGearLayout(raw, splitTopLevel) {
   const entries = raw.trim()
     ? splitTopLevel(raw.replace(/\*\*/g, "")
       .replace(/Снаряжения\/Инструментов/g, "Снаряжения и Инструментов")
-      .replace(/Power\/Wraithbone Weapon/g, "Power Weapon/Wraithbone Weapon")
       .replace(/Аэльдари\s+или\s+Друкхари/gi, "Аэльдари либо Друкхари")
       .replace(/,\s*или\s+/gi, " или ")
       .replace(/;\s*/g, ", ")
@@ -172,8 +283,7 @@ function resolveGearEntries(layout, choiceDefs, picks, fallbackFirst = false) {
     const value = entry.fixed != null
       ? entry.fixed
       : (picks[entry.ci] || (fallbackFirst ? choiceDefs[entry.ci]?.[0] : "") || "");
-    return value.split(/\s+и\s+(?=\d+\s)|\s+и\s+(?=Vulcanized Cloak\b|Щит Претория|Священный Текст)|\s+\+\s+(?=[A-ZА-ЯЁ])/i)
-      .map(s => s.trim()).filter(Boolean);
+    return splitGearConjunctions(value);
   });
 }
 
@@ -183,7 +293,12 @@ function composeCreationGearRaw({ race, past, sub, arch, archKey = "", subKey = 
     ? primarisOverrideArchGear(arch, archKey)
     : String(arch?.gear || "");
   const archGear = archGearBase.replace(/как у Еретеха \(корбук, стр\. 20\),?\s*(?:но без запретных томов:\s*)?/i, "");
-  const raceGear = isPrimaris ? PRIMARIS_RACE_GEAR : String(race?.gear || "");
+  let raceGear = isPrimaris ? PRIMARIS_RACE_GEAR : String(race?.gear || "");
+  if (/заменяет\s+стартов[а-яё]*\s+силов[а-яё]*\s+брон/i.test(archGear)) {
+    raceGear = splitGearTopSegments(raceGear)
+      .filter(seg => !/\bpower\s+armou?r\b|силов[а-яё]*\s+брон/i.test(seg))
+      .join(", ");
+  }
   const subGear = Array.isArray(sub?.gear) ? sub.gear.filter(Boolean).join(", ") : String(sub?.gear || "");
   if (sub?.replacesBaseGear) {
     // Субраса вроде Мандрагоры заменяет боевое стартовое снаряжение, сохраняя лишь базовые «снаряжение и инструменты».
@@ -192,9 +307,9 @@ function composeCreationGearRaw({ race, past, sub, arch, archKey = "", subKey = 
       .flatMap(g => String(g).split(/\s*[;,]\s*/))
       .filter(part => /снаряжен|инструмент/i.test(part));
     const raw = [...keepTools, subGear].filter(Boolean).join(", ");
-    return { archGear: "", archHasArmor: /armou?r|броня|доспех|панцирь|tunic|туника/i.test(subGear), raw };
+    return { archGear: "", archHasArmor: /armou?r|carapace|брон[яиюей]|доспех|панцирь|tunic|туника/i.test(subGear), raw };
   }
-  const archHasArmor = /armou?r|броня|доспех|панцирь/i.test(archGear);
+  const archHasArmor = /armou?r|carapace|брон[яиюей]|доспех|панцирь/i.test(archGear);
   const raw = [archGear, raceGear, past?.gear, subGear].filter(Boolean).join(", ");
   return { archGear, archHasArmor, raw };
 }
@@ -204,14 +319,19 @@ function extractGearRequests(resolved) {
   for (let ri = 0; ri < resolved.length; ri++) {
     const r = resolved[ri];
     if (/хот-?шот\s+дампер/i.test(r)) continue;
-    if (!/люб|модификац|доз|магазин|бионик|биоимплант|кибернетик|мехадендрит|элемент|предмет[а-я]*\s+арсенала|стандартных|снаряжения|броня до|комплект брони|оружие типа|ядов/i.test(r)) continue;
-    const isArsenal = /элемент[а-я]*\s+арсенала|предмет[а-я]*\s+арсенала/i.test(r);
+    if (!/люб|модификац|систем[а-яё]*\s+для\s+брони|доз|химии|магазин|бионик|биоимплант|кибернетик|мехадендрит|элемент|предмет[а-яё]*\s+арсенала|стандартных|снаряжения|броня\s+до|броня\s+эльдар|комплект\s+брони|оружие\s+типа|ближн[а-яё]*\s+оружи|стрелков[а-яё]*\s+оружи|ядов|наркотик[а-яё]*\s+до/i.test(r)) continue;
+    const isArsenal = /элемент[а-яё]*\s+арсенала|предмет[а-яё]*\s+арсенала/i.test(r);
     const kind = isArsenal ? "any"
       : /мехадендрит|бионик|биоимплант|кибернетик/i.test(r) ? "implant"
-      : /доз|химии|ядов|реагент/i.test(r) ? "chemistry" : /магазин/i.test(r) ? "ammo"
-      : /модификац.*брони/i.test(r) ? "armorMod" : /модификац/i.test(r) ? "weaponMod"
-      : /рукопашн/i.test(r) ? "melee" : /стрелков/i.test(r) ? "ranged"
-      : /броня до|комплект брони|броня эльдар/i.test(r) ? "armor" : "gear";
+      : /доз|химии|ядов|реагент|наркотик/i.test(r) ? "chemistry"
+      : /магазин/i.test(r) ? "ammo"
+      : /систем[а-яё]*\s+для\s+брони/i.test(r) ? "system"
+      : /модификац.*брони/i.test(r) ? "armorMod"
+      : /модификац/i.test(r) ? "weaponMod"
+      : /рукопашн|ближн|оружие\s+типа\s+(?:меч|копь[ёе])/i.test(r) ? "melee"
+      : /стрелков/i.test(r) ? "ranged"
+      : /любое\s+(?:человеческое\s+)?оружие|оружие\s+до\s+R/i.test(r) ? "weapons"
+      : /броня\s+до|комплект\s+брони|броня\s+эльдар|любая\s+броня/i.test(r) ? "armor" : "gear";
     const req = creationGearRequest(ri, r, kind);
     if (/друкхари|drukhari/i.test(r)) req.allowDrukhari = true;
     requests.push(req);
@@ -270,13 +390,21 @@ export class GearGrantCreationMixin {
       const findItem = txt => {
         const s = cleanGearName(txt), legion = isAstartes || /^\s*L\./i.test(txt);
         const rawKey = normGear(s);
-        const k = normGear(EXTRA_GEAR_ALIASES[rawKey] || GEAR_NAME_ALIASES[rawKey] || s);
-        if (legion) {
-          const variants = all.filter(r => /астартес/i.test(r.name));
-          const hit = variants.find(r => r.name.split("/").some(p => normGear(p).replace(/ астартес/g, "").trim() === k));
-          if (hit) return hit;
+        if (!rawKey || /^гранат[аы]?$/i.test(rawKey)) return null;
+        const candidates = [
+          EXTRA_GEAR_ALIASES[rawKey] ? normGear(EXTRA_GEAR_ALIASES[rawKey]) : "",
+          rawKey,
+          GEAR_NAME_ALIASES[rawKey] ? normGear(GEAR_NAME_ALIASES[rawKey]) : ""
+        ].filter((v, i, a) => v && a.indexOf(v) === i);
+        for (const k of candidates) {
+          if (legion) {
+            const variants = all.filter(r => /астартес/i.test(r.name));
+            const hit = variants.find(r => r.name.split("/").some(p => normGear(p).replace(/ астартес/g, "").trim() === k));
+            if (hit) return hit;
+          }
+          if (index.has(k)) return index.get(k);
         }
-        if (index.has(k)) return index.get(k);
+        const k = candidates[0] || rawKey;
         for (const [name, ref] of index) {
           if (k.length > 4 && (name.includes(k) || k.includes(name)) && Math.abs(name.length - k.length) < 6) return ref;
         }
@@ -320,22 +448,43 @@ export class GearGrantCreationMixin {
         : [];
       const libDocMap = new Map(libKeys.map((k, i) => [k, libDocsArr[i]]));
 
+      const implantCounts = new Map();
+      for (const item of this.actor.items) {
+        if (item.type !== "implant" && item.type !== "cybernetic") continue;
+        const k = normGear(item.name);
+        if (k) implantCounts.set(k, (implantCounts.get(k) || 0) + 1);
+      }
       for (const [ri, pick] of libEntries) {
-        let added = 0;
+        let slotIdx = 0;
+        let fulfilled = 0;
         for (const value of pick.refs) {
           const doc = libDocMap.get(value);
           if (!doc) continue;
+          const curSlot = slotIdx++;
+          const dk = normGear(doc.name);
+          // При повторном запуске создания не дублируем уже выданные creationGear-копии; парные импланты <= 2, остальные импланты <= 1.
+          const prevCreation = existingCreation.get(dk) || 0;
+          if (prevCreation > 0) {
+            existingCreation.set(dk, prevCreation - 1);
+            fulfilled++;
+            continue;
+          }
+          const isImp = doc.type === "implant" || doc.type === "cybernetic";
+          if (isImp && (implantCounts.get(dk) || 0) >= (isPairedImplant(doc) ? 2 : 1)) { fulfilled++; continue; }
           const data = doc.toObject(); delete data._id; delete data.folder; delete data.sort;
           const itemRarity = creationGearRarity(doc);
-          const itemQuality = resolveRequestQuality(pick, itemRarity, added);
+          const itemQuality = resolveRequestQuality(pick, itemRarity, curSlot);
           data.system = { ...(data.system || {}), quality: itemQuality,
             ...(doc.type === "armor" ? { equipped: !archHasArmor || archGear.includes(resolved[ri] || "") } : {}) };
           data.flags = { ...(data.flags || {}), "warhammer-dbc": {
             ...((data.flags || {})["warhammer-dbc"] || {}), creationGear: true,
-            ...(doc.type === "implant" ? { installed: true } : {}) } };
-          toCreate.push(data); added++; created.push(doc.name);
+            ...(isImp ? { installed: true } : {}) } };
+          toCreate.push(data);
+          if (isImp) implantCounts.set(dk, (implantCounts.get(dk) || 0) + 1);
+          fulfilled++;
+          created.push(doc.name);
         }
-        if (added) matched.set(ri, true);
+        if (fulfilled) matched.set(ri, true);
       }
 
       // Батч-загрузка фиксированных стартовых предметов из индексов компендиумов.
@@ -493,14 +642,16 @@ export class GearGrantCreationMixin {
       data.push(d); names.push(`${gearNameRu(doc.name)}${quality && quality !== "common" ? ` (${quality === "best" ? "Best" : "Good"}.Q)` : ""}`);
     }
     if (!data.length) return 0;
-    await this.actor.createEmbeddedDocuments("Item", data);
+    const made = await this.actor.createEmbeddedDocuments("Item", data);
+    const builtIn = await this._powerArmourBuiltIns(made);
     ChatMessage.create({
       content: `<div class="wh-roll-result"><div class="roll-header">🪙 Очки Снаряжения — ${esc(this.actor.name)}</div>
         <ul style="margin:4px 0;padding-left:16px;font-size:.9em;">${names.map(n => `<li>${esc(n)}</li>`).join("")}</ul>
+        ${builtIn ? `<div style="margin-top:4px;font-size:.82em;color:var(--cog-phos, #4dffa6);">✓ В силовую броню встроены базовые модификации (×${builtIn}).</div>` : ""}
         <div style="font-size:.8em;opacity:.7;">Корбук, стр. 23. Каждому оружию полагается 4 полных магазина или 20 боеприпасов.</div></div>`,
       whisper: ChatMessage.getWhisperRecipients?.("GM") || [], speaker: { alias: this.actor.name }
     });
-    return data.length;
+    return data.length + builtIn;
   }
 
   /** Разрешённые варианты свободной выдачи для встроенного этапа мастера. */

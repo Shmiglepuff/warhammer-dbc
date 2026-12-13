@@ -49,3 +49,9 @@ export {
 export {
   validateCyberItemPatch
 } from "./socket-auth/validate-cyber.mjs";
+
+export {
+  validateDoorUnlock,
+  validateChallengeStatus,
+  validateHackRequest
+} from "./socket-auth/validate-hack.mjs";

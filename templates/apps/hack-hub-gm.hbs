@@ -1,0 +1,252 @@
+{{!-- ── 1. Персональная выдача каждому игроку по отдельности ── --}}
+<section class="hk-hub-section">
+  <div class="hk-sec-head">
+    <h3><i class="fa-solid fa-user-check"></i> Кому выдать мини-игру (индивидуально)</h3>
+    <span class="hk-sec-hint">Каждый игрок получает свой изолированный сеанс и пульт управления</span>
+  </div>
+
+  {{#if players.length}}
+  <div class="hk-player-grid">
+    {{#each players}}
+    <div class="hk-player-card {{#if this.focused}}is-sel{{/if}} {{#unless this.active}}is-off{{/unless}}" data-hkhub-focus-user="{{this.id}}">
+      <img class="hk-player-ava" src="{{this.img}}" alt="" loading="lazy"/>
+      <div class="hk-player-meta">
+        <div class="hk-player-name">
+          <i class="hk-online-dot {{#if this.active}}on{{/if}}"></i>
+          <span>{{this.name}}</span>
+          {{#if this.liveBadge}}<em class="hk-player-live">{{this.liveBadge}}</em>{{/if}}
+        </div>
+        {{#if this.actorChoices.length}}
+        <select class="hk-player-actor-sel" data-hkhub-user-actor="{{this.id}}" data-tooltip="Персонаж для расчёта навыков Tech-Use / Security">
+          {{#each this.actorChoices}}
+          <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.name}} (TU {{this.tech}} / Sec {{this.sec}})</option>
+          {{/each}}
+        </select>
+        {{else}}
+        <div class="hk-player-char">Нет персонажа (без фор навыков)</div>
+        {{/if}}
+      </div>
+      <button type="button" class="hk-btn primary sm hk-player-push" data-hkhub-push-one="{{this.id}}" data-tooltip="Отправить настроенный узел прямо сейчас лично игроку {{this.name}}">
+        <i class="fa-solid fa-paper-plane"></i> Выдать
+      </button>
+    </div>
+    {{/each}}
+  </div>
+  {{else}}
+  <div class="hk-empty">В мире пока нет учётных записей игроков (кроме ГМа). Настройте узел и проверьте его кнопкой «Предпросмотр ГМа» ниже.</div>
+  {{/if}}
+</section>
+
+{{!-- ── 2. Основные параметры узла ── --}}
+<section class="hk-hub-section">
+  <div class="hk-sec-head">
+    <h3><i class="fa-solid fa-microchip"></i> Параметры узла</h3>
+    {{#if gmLinkedLabel}}
+    <span class="hk-link-badge">
+      <i class="fa-solid fa-link"></i> {{gmLinkedLabel}}
+      <button type="button" class="hk-link-clear" data-hkhub-unlink data-tooltip="Отвязать объект">×</button>
+    </span>
+    {{/if}}
+  </div>
+
+  <div class="hk-form-grid">
+    <label class="hk-field wide">
+      <span>Название узла / замка / преграды</span>
+      <input type="text" data-hkhub-gm-title value="{{gm.targetTitle}}" placeholder="Сейф Инквизитора, шлюз реактора, когитатор…"/>
+    </label>
+    <label class="hk-field">
+      <span>Режим таймера</span>
+      <select data-hkhub-gm-tmode>
+        <option value="per_stage" {{#if (eq gm.timerMode "per_stage")}}selected{{/if}}>На каждый этап</option>
+        <option value="shared" {{#if (eq gm.timerMode "shared")}}selected{{/if}}>Общий на всю цепочку</option>
+        <option value="none" {{#if (eq gm.timerMode "none")}}selected{{/if}}>Без таймера (∞)</option>
+      </select>
+    </label>
+    {{#if isSharedTimer}}
+    <label class="hk-field">
+      <span>Общий таймер (сек, 0=авто)</span>
+      <input type="number" min="0" max="900" step="10" data-hkhub-gm-sharedsec value="{{gm.sharedTimeSec}}"/>
+    </label>
+    {{/if}}
+    <label class="hk-field">
+      <span>Вес навыков персонажа</span>
+      <select data-hkhub-gm-skillw>
+        <option value="off" {{#if (eq gm.skillWeight "off")}}selected{{/if}}>Выкл. (чистый скилл игрока)</option>
+        <option value="light" {{#if (eq gm.skillWeight "light")}}selected{{/if}}>Слабый (×0.5 фор)</option>
+        <option value="normal" {{#if (eq gm.skillWeight "normal")}}selected{{/if}}>Стандартный (×1.0)</option>
+        <option value="strong" {{#if (eq gm.skillWeight "strong")}}selected{{/if}}>Сильный (×1.5 фор)</option>
+      </select>
+    </label>
+    <label class="hk-field">
+      <span>Отчёт в чат</span>
+      <select data-hkhub-gm-vis>
+        <option value="public" {{#if (eq gm.chatVisibility "public")}}selected{{/if}}>Общий чат</option>
+        <option value="whisper_both" {{#if (eq gm.chatVisibility "whisper_both")}}selected{{/if}}>Шёпот ГМ + игрок</option>
+        <option value="gm_only" {{#if (eq gm.chatVisibility "gm_only")}}selected{{/if}}>Скрытно (только ГМу)</option>
+      </select>
+    </label>
+    <label class="hk-field">
+      <span>Инфограждение (0–6) / Мод ГМа (±)</span>
+      <div class="hk-inline-pair">
+        <input type="number" min="0" max="6" data-hkhub-gm-ward value="{{gm.infoWard}}" title="Инфограждение (0–6)"/>
+        <input type="number" min="-40" max="40" data-hkhub-gm-mod value="{{gm.extraMod}}" title="Модификатор ГМа (−40..+40)"/>
+      </div>
+    </label>
+    <label class="hk-field wide">
+      <span>Брифинг / ставка для игрока</span>
+      <input type="text" data-hkhub-gm-note value="{{gm.gmNote}}" placeholder="Например: при провале включится сирена тревоги…"/>
+    </label>
+  </div>
+
+  <div class="hk-check-row">
+    <label class="hk-check"><input type="checkbox" data-hkhub-gm-dice {{#if gm.allowDiceFallback}}checked{{/if}}/><span>Разрешить кнопку 1d100</span></label>
+    <label class="hk-check"><input type="checkbox" data-hkhub-gm-switch {{#if gm.allowSwitch}}checked{{/if}}/><span>Игрок может сменить механику</span></label>
+  </div>
+</section>
+
+{{!-- ── 3. Цепочка этапов (1–5) и редактор активного этапа ── --}}
+<section class="hk-hub-section">
+  <div class="hk-sec-head">
+    <h3><i class="fa-solid fa-layer-group"></i> Цепочка этапов ({{stagesCount}}/5)</h3>
+    <div class="hk-sec-actions">
+      {{#if canAddStage}}<button type="button" class="hk-btn sm" data-hkst-add><i class="fa-solid fa-plus"></i> Добавить этап</button>{{/if}}
+      {{#if canDelStage}}<button type="button" class="hk-btn danger sm" data-hkst-del data-tooltip="Удалить текущий этап"><i class="fa-solid fa-trash"></i></button>{{/if}}
+    </div>
+  </div>
+
+  <div class="hk-stage-tabs">
+    {{#each stageTabs}}
+    <button type="button" class="hk-stage-pill {{#if this.active}}is-active{{/if}}" data-hkst-sel="{{this.idx}}">
+      <i class="fa-solid {{this.icon}}"></i>
+      <span>{{this.num}}. {{this.short}}</span>
+      <em>Ур.{{this.level}}</em>
+    </button>
+    {{/each}}
+  </div>
+
+  <div class="hk-form-grid">
+    <label class="hk-field">
+      <span>Механика этапа</span>
+      <select data-hkst-game>
+        <option value="auto" {{#if activeStage.isAuto}}selected{{/if}}>Автоподбор</option>
+        {{#each games}}
+        <option value="{{this.key}}" {{#if this.selectedStage}}selected{{/if}}>{{this.short}} — {{this.label}}</option>
+        {{/each}}
+      </select>
+    </label>
+    <label class="hk-field">
+      <span>Заголовок этапа (опц.)</span>
+      <input type="text" data-hkst-label value="{{activeStage.label}}" placeholder="Например: Внешний шлюз"/>
+    </label>
+    <label class="hk-field wide">
+      <span>Сложность этапа: <b data-hkst-lvl-lbl style="color: {{activeStage.tierMeta.color}}">{{activeStage.tierMeta.label}} · Ур. {{activeStage.level}}/10</b></span>
+      <input type="range" min="1" max="10" step="1" data-hkst-level value="{{activeStage.level}}"/>
+      <small data-hkst-lvl-desc>{{activeStage.tierMeta.desc}}</small>
+    </label>
+  </div>
+
+  <details class="hk-tune-box" {{#if tuneOpen}}open{{/if}}>
+    <summary><i class="fa-solid fa-wrench"></i> Тонкая настройка этапа и свой контент ГМа</summary>
+    <div class="hk-tune-grid">
+      <label class="hk-field"><span>Таймер этапа (сек, 0=авто)</span><input type="number" min="0" max="600" step="5" data-tune="timeSec" value="{{activeStage.custom.timeSec}}"/></label>
+      <label class="hk-field"><span>Лимит ошибок (0=авто)</span><input type="number" min="0" max="12" data-tune="maxMistakes" value="{{activeStage.custom.maxMistakes}}"/></label>
+      <label class="hk-field"><span>Подсказки (−1=авто)</span><input type="number" min="-1" max="5" data-tune="hints" value="{{activeStage.custom.hints}}"/></label>
+      <label class="hk-field"><span>Seed (пусто = случайный)</span><input type="number" min="1" max="999999" data-tune="seed" value="{{activeStage.custom.seed}}" placeholder="Любое число"/></label>
+
+      {{#if activeStage.isMath}}
+      <label class="hk-field"><span>Примеров (0=авто, 1–20)</span><input type="number" min="0" max="20" data-tune="mathCount" value="{{activeStage.custom.mathCount}}"/></label>
+      <label class="hk-field"><span>Операции</span>
+        <select data-tune="mathOps">
+          <option value="auto" {{#if (eq activeStage.custom.mathOps "auto")}}selected{{/if}}>По сложности</option>
+          <option value="addsub" {{#if (eq activeStage.custom.mathOps "addsub")}}selected{{/if}}>Только + и −</option>
+          <option value="mul" {{#if (eq activeStage.custom.mathOps "mul")}}selected{{/if}}>+, − и ×</option>
+          <option value="all" {{#if (eq activeStage.custom.mathOps "all")}}selected{{/if}}>+, −, × и ÷</option>
+          <option value="twostep" {{#if (eq activeStage.custom.mathOps "twostep")}}selected{{/if}}>Двухшаговые со скобками</option>
+        </select>
+      </label>
+      <label class="hk-field wide"><span>Свои примеры (по одному на строку: «14 × 3 = 42»)</span><textarea rows="2" data-tune="mathCustomItems" placeholder="14 * 3 = 42&#10;88 - 19 = 69">{{activeStage.custom.mathCustomItems}}</textarea></label>
+      {{/if}}
+
+      {{#if activeStage.isWords}}
+      <label class="hk-field"><span>Колонки</span><select data-tune="wordsCols"><option value="0" {{#if (eq activeStage.custom.wordsCols 0)}}selected{{/if}}>Авто</option><option value="2" {{#if (eq activeStage.custom.wordsCols 2)}}selected{{/if}}>2</option><option value="3" {{#if (eq activeStage.custom.wordsCols 3)}}selected{{/if}}>3</option></select></label>
+      <label class="hk-field"><span>Слов (0=авто, 2–10)</span><input type="number" min="0" max="10" data-tune="wordsCount" value="{{activeStage.custom.wordsCount}}"/></label>
+      <label class="hk-field wide"><span>Свои термины (через |, напр. «КОГИ|ТА|ТОР» или «ИНКВИ|ЗИЦИЯ»)</span><textarea rows="2" data-tune="wordsCustomList" placeholder="КОГИ|ТА|ТОР&#10;ИНКВИ|ЗИ|ТОР">{{activeStage.custom.wordsCustomList}}</textarea></label>
+      {{/if}}
+
+      {{#if activeStage.isWordle}}
+      <label class="hk-field"><span>Длина (0=авто, 4–10)</span><input type="number" min="0" max="10" data-tune="wordleLen" value="{{activeStage.custom.wordleLen}}"/></label>
+      <label class="hk-field"><span>Кандидатов (0=авто)</span><input type="number" min="0" max="20" data-tune="wordleCandidates" value="{{activeStage.custom.wordleCandidates}}"/></label>
+      <label class="hk-field"><span>Обманок (−1=авто)</span><input type="number" min="-1" max="6" data-tune="wordleDecoys" value="{{activeStage.custom.wordleDecoys}}"/></label>
+      <label class="hk-field"><span>Точный пароль ГМа</span><input type="text" data-tune="wordleCustomPassword" value="{{activeStage.custom.wordleCustomPassword}}" placeholder="Напр. СЕКТОР"/></label>
+      <label class="hk-field wide"><span>Свой словарь слов (через пробел или новую строку)</span><textarea rows="2" data-tune="wordleCustomPool" placeholder="СЕКТОР РЕАКТОР ЗАТВОР ШЛЮЗЫ">{{activeStage.custom.wordleCustomPool}}</textarea></label>
+      {{/if}}
+
+      {{#if activeStage.isMatrix}}
+      <label class="hk-field"><span>Размер (4–7)</span><input type="number" min="0" max="7" data-tune="matrixSize" value="{{activeStage.custom.matrixSize}}"/></label>
+      <label class="hk-field"><span>Цепочка (2–6)</span><input type="number" min="0" max="6" data-tune="matrixSeqLen" value="{{activeStage.custom.matrixSeqLen}}"/></label>
+      <label class="hk-field"><span>Буфер (3–9)</span><input type="number" min="0" max="9" data-tune="matrixBuffer" value="{{activeStage.custom.matrixBuffer}}"/></label>
+      <label class="hk-field"><span>Алфавит</span><select data-tune="matrixAlphabet"><option value="hex" {{#if (eq activeStage.custom.matrixAlphabet "hex")}}selected{{/if}}>Hex (1C, BD, FF)</option><option value="bin" {{#if (eq activeStage.custom.matrixAlphabet "bin")}}selected{{/if}}>Бинарный (01, 10, A1)</option><option value="runes" {{#if (eq activeStage.custom.matrixAlphabet "runes")}}selected{{/if}}>Руны (Ω1, Ψ4, Δ9)</option></select></label>
+      {{/if}}
+
+      {{#if activeStage.isMaze}}
+      <label class="hk-field"><span>Столбцы (5–15)</span><input type="number" min="0" max="15" data-tune="mazeCols" value="{{activeStage.custom.mazeCols}}"/></label>
+      <label class="hk-field"><span>Строки (4–10)</span><input type="number" min="0" max="10" data-tune="mazeRows" value="{{activeStage.custom.mazeRows}}"/></label>
+      <label class="hk-field"><span>Коридоры</span><select data-tune="mazeStrictness"><option value="wide" {{#if (eq activeStage.custom.mazeStrictness "wide")}}selected{{/if}}>Широкие</option><option value="normal" {{#if (eq activeStage.custom.mazeStrictness "normal")}}selected{{/if}}>Стандарт</option><option value="tight" {{#if (eq activeStage.custom.mazeStrictness "tight")}}selected{{/if}}>Узкие</option></select></label>
+      <label class="hk-field"><span>Щиты (−1=авто)</span><input type="number" min="-1" max="3" data-tune="mazeShields" value="{{activeStage.custom.mazeShields}}"/></label>
+      <label class="hk-check wide"><input type="checkbox" data-tune-cb="mazeFog" {{#if activeStage.custom.mazeFog}}checked{{/if}}/><span>Туман войны (видно только область вокруг курсора)</span></label>
+      {{/if}}
+
+      {{#if activeStage.isSignal}}
+      <label class="hk-field"><span>Размер (4–7)</span><input type="number" min="0" max="7" data-tune="signalSize" value="{{activeStage.custom.signalSize}}"/></label>
+      <label class="hk-field"><span>Колонок (2–7)</span><input type="number" min="0" max="7" data-tune="signalEditableCols" value="{{activeStage.custom.signalEditableCols}}"/></label>
+      <label class="hk-field"><span>Реле (−1=авто)</span><input type="number" min="-1" max="3" data-tune="signalRelays" value="{{activeStage.custom.signalRelays}}"/></label>
+      {{/if}}
+
+      {{#if activeStage.isLockpick}}
+      <label class="hk-field"><span>Режим</span><select data-tune="lockpickMode"><option value="both" {{#if (eq activeStage.custom.lockpickMode "both")}}selected{{/if}}>Оба</option><option value="timing" {{#if (eq activeStage.custom.lockpickMode "timing")}}selected{{/if}}>Тайминг штифтов</option><option value="skyrim" {{#if (eq activeStage.custom.lockpickMode "skyrim")}}selected{{/if}}>Скважина</option></select></label>
+      <label class="hk-field"><span>Штифтов (1–7)</span><input type="number" min="0" max="7" data-tune="lockpickPins" value="{{activeStage.custom.lockpickPins}}"/></label>
+      <label class="hk-field"><span>Отмычек (1–10)</span><input type="number" min="0" max="10" data-tune="lockpickPicks" value="{{activeStage.custom.lockpickPicks}}"/></label>
+      <label class="hk-field"><span>Зона / Скорость (0.5–1.8)</span><div class="hk-inline-pair"><input type="number" min="0" max="1.8" step="0.1" data-tune="lockpickZoneScale" value="{{activeStage.custom.lockpickZoneScale}}" title="Множитель зоны"/><input type="number" min="0" max="1.8" step="0.1" data-tune="lockpickSpeedScale" value="{{activeStage.custom.lockpickSpeedScale}}" title="Множитель скорости"/></div></label>
+      <label class="hk-check wide"><input type="checkbox" data-tune-cb="lockpickReverse" {{#if activeStage.custom.lockpickReverse}}checked{{/if}}/><span>Реверс направления на чётных штифтах</span></label>
+      {{/if}}
+    </div>
+    <div class="hk-tune-foot">
+      <button type="button" class="hk-btn sm" data-hkhub-tune-reset><i class="fa-solid fa-eraser"></i> Сбросить этап</button>
+    </div>
+  </details>
+
+  <details class="hk-cons-box" {{#if consOpen}}open{{/if}}>
+    <summary><i class="fa-solid fa-bolt"></i> Авто-последствия при победе и провале</summary>
+    <div class="hk-form-grid">
+      <label class="hk-field wide"><span>Секретная зацепка / код при победе (видит победивший игрок)</span><input type="text" data-hkhub-win-clue value="{{gm.winClue}}" placeholder="Код доступа: АЛЬФА-941; тайник за алтарём…"/></label>
+      <label class="hk-field"><span>Показать журнал игроку при победе</span>
+        <select data-hkhub-win-journal>
+          <option value="">— Не открывать —</option>
+          {{#each journals}}<option value="{{this.id}}" {{#if this.selectedWin}}selected{{/if}}>{{this.name}}</option>{{/each}}
+        </select>
+      </label>
+      <label class="hk-field"><span>Макрос ГМа при победе</span>
+        <select data-hkhub-win-macro>
+          <option value="">— Не запускать —</option>
+          {{#each macros}}<option value="{{this.id}}" {{#if this.selectedWin}}selected{{/if}}>{{this.name}}</option>{{/each}}
+        </select>
+      </label>
+      <label class="hk-field wide"><span>Сообщение тревоги при провале</span><input type="text" data-hkhub-fail-alert value="{{gm.failAlert}}" placeholder="Сработал протокол охраны — патруль идёт к шлюзу!"/></label>
+      <label class="hk-field"><span>Макрос ГМа при провале</span>
+        <select data-hkhub-fail-macro>
+          <option value="">— Не запускать —</option>
+          {{#each macros}}<option value="{{this.id}}" {{#if this.selectedFail}}selected{{/if}}>{{this.name}}</option>{{/each}}
+        </select>
+      </label>
+      <label class="hk-check"><input type="checkbox" data-hkhub-fail-fatigue {{#if gm.consequences.failFatigue}}checked{{/if}}/><span>+1 Усталость персонажу при провале</span></label>
+    </div>
+  </details>
+
+  <div class="hk-form-bar">
+    <button type="button" class="hk-btn" data-hkhub-gm-test data-tooltip="Протестировать всю цепочку у себя (без сообщений в чат)"><i class="fa-solid fa-eye"></i> Предпросмотр ГМа</button>
+    <button type="button" class="hk-btn" data-hkhub-preset-save data-tooltip="Сохранить этот узел в библиотеку мира"><i class="fa-solid fa-floppy-disk"></i> В библиотеку</button>
+    <button type="button" class="hk-btn primary" data-hkhub-gm-send {{#unless focusedPlayer}}disabled{{/unless}}>
+      <i class="fa-solid fa-paper-plane"></i> {{#if focusedPlayer}}Выдать игроку: {{focusedPlayer.name}}{{else}}Нет игрока{{/if}}
+    </button>
+  </div>
+</section>

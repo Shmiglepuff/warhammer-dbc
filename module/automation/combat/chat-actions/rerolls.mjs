@@ -323,14 +323,14 @@ export async function executeTalentReroll(actor, candidate, opts = {}) {
     if (weapon) {
       try {
         const mfx = getModEffects(actor, weapon);
-        modDmgBonus = Number(mfx?.dmgMod) || 0;
+        modDmgBonus = Number(mfx?.damageMod) || 0;
         modPenBonus = Number(mfx?.penMod) || 0;
         wp = aggregateAuto(resolveWeaponPropsList(mergeWeaponPropEntries(weapon, mfx)));
       } catch {
         if (weapon.id) {
           for (const it of actorItems(actor)) {
             if (it.type === "weaponMod" && it.system?.installedOn === weapon.id) {
-              modDmgBonus += Number(it.system?.effects?.dmgMod) || 0;
+              modDmgBonus += Number(it.system?.effects?.damageMod) || 0;
               modPenBonus += Number(it.system?.effects?.penMod) || 0;
             }
           }
@@ -457,9 +457,11 @@ export async function executeTalentReroll(actor, candidate, opts = {}) {
   if (!opts.rollFn && opts.weapon && ["melee", "ranged", "attack"].includes(cardKind)
     && typeof _executeAttackRoll === "function" && typeof globalThis.Roll === "function") {
     const rofMode = opts.rofMode || (cardKind === "melee" ? "melee" : "single");
-    await _executeAttackRoll(actor, opts.weapon, charKey, threshold, rofMode, null, {
+    await _executeAttackRoll(actor, opts.weapon, charKey, threshold, rofMode, opts.aimTarget ?? null, {
+      ...(opts.attackOpts || {}),
       forcedRoll: dice.total,
       skipAmmo: true,
+      skipAP: true,
       attackNote: `Переброс (${candidate.label || candidate.name})`
     });
     // Помечаем переброс использованным ТОЛЬКО после успешного завершения _executeAttackRoll

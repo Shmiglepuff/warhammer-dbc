@@ -288,6 +288,40 @@ Hooks.once("init", () => {
   registerSidebarRailSettings();
   try { applySidebarRail(); } catch { /* до готовности DOM */ }
 
+  game.settings.register("warhammer-dbc", "hackMinigamesMode", {
+    name: "Режим мини-игр взлома и отмычек",
+    hint: "Гибридный: запускает мини-игру с форами от навыков персонажа и кнопкой мгновенного броска 1d100. Можно переключить на «Только мини-игры» или «Только броски 1d100».",
+    scope: "world",
+    config: true,
+    type: String,
+    choices: {
+      hybrid: "Гибридный (мини-игры + форы навыков + 1d100)",
+      minigame_only: "Только интерактивные мини-игры",
+      dice_only: "Только классические броски 1d100"
+    },
+    default: "hybrid"
+  });
+  game.settings.register("warhammer-dbc", "hackTimeScale", {
+    name: "Множитель таймера мини-игр взлома",
+    hint: "Глобальный коэффициент времени для всех мини-игр взлома (0.75 — напряжённее, 1.0 — стандарт, 1.3–1.6 — спокойнее).",
+    scope: "world",
+    config: true,
+    type: String,
+    choices: {
+      "0.75": "×0.75 (жёстче)",
+      "1": "×1.0 (стандарт)",
+      "1.3": "×1.3 (спокойнее)",
+      "1.6": "×1.6 (мягко)"
+    },
+    default: "1"
+  });
+  game.settings.register("warhammer-dbc", "hackPresets", {
+    scope: "world",
+    config: false,
+    type: Array,
+    default: []
+  });
+
   // Корабельный Апотекарион Астартес (DoomBC Core, стр. 485–490): тумблеры переключения модулей.
   const _refreshShipSheets = () => {
     try {

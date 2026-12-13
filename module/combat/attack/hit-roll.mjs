@@ -185,10 +185,11 @@ export async function resolveAttackHit(actor, item, profile, { charKey, threshol
     if (isMelee) {
       hitsCount = 1;
       const wsB = Math.max(1, chars.ws?.bonus ?? 1);
-      // Быстрая Атака (стр. 72): попадание за каждый нечётный Успех, макс. WS.b.
-      if (opts.isSwift)     hitsCount = Math.min(Math.ceil(deg / 2), wsB);
-      // Молниеносная Атака (стр. 73): попадание за каждый Успех, макс. WS.b.
-      if (opts.isLightning) hitsCount = Math.min(deg, wsB);
+      const maskExtraHit = Number(actor.system?.harlequinMaskPassive?.swiftLightningExtraHit) || 0;
+      // Быстрая Атака (стр. 72): попадание за каждый нечётный Успех, макс. WS.b (+1 от Маски Света Арлекинов).
+      if (opts.isSwift)     hitsCount = Math.min(Math.ceil(deg / 2), wsB) + maskExtraHit;
+      // Молниеносная Атака (стр. 73): попадание за каждый Успех, макс. WS.b (+1 от Маски Света Арлекинов).
+      if (opts.isLightning) hitsCount = Math.min(deg, wsB) + maskExtraHit;
       // Мульти-удар (X) (стр. 169): доп. попадание за каждый нечётный Успех
       // после первого (3, 5, 7…), всего не более X попаданий.
       if (wp.multiStrikeRating > 0 && !opts.isSwift && !opts.isLightning) {

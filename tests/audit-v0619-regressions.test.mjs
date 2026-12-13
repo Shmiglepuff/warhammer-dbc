@@ -166,6 +166,19 @@ test("v0.6.19 Regression: Cognition clamps value <= max while connected and dedu
   prepareCharacterData(actor);
   assert.ok(actor.system.cognition.value <= actor.system.cognition.max, "cognition.value must clamp to cognition.max even while connected");
   assert.ok((actor.system.cognition.upkeep ?? 0) >= 1 || (actor.system.cognition.used ?? 0) >= 1, "Necrosmith masked process must reserve Cognition upkeep");
+
+  // Ручная поправка максимума Когниции (bonusMax) работает даже при Int = 0
+  const zeroInt = makeFullCharacter({
+    system: {
+      isTechpriest: true,
+      cognition: { value: 4, max: 0, bonusMax: 5, regen: 0 },
+      characteristics: { int: { base: 0 }, wp: { base: 30 }, t: { base: 30 } }
+    }
+  });
+  prepareCharacterData(zeroInt);
+  assert.equal(zeroInt.system.cognition.autoMax, 0);
+  assert.equal(zeroInt.system.cognition.max, 5);
+  assert.equal(zeroInt.system.cognition.value, 4);
 });
 
 test("v0.6.19 Regression: Apothecarion buildAstartesActorData does not double-count mutations and screenAspirant blocks rerolls", () => {

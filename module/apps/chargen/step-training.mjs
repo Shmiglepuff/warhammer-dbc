@@ -50,10 +50,12 @@ export class CharGenTrainingMixin {
   }
 
   _invalidateTraining() {
+    this._preserveTrainingOnFirstPrepare = false;
     this._trainingSignatureValue = "";
     this._trainingPlan = null;
     this.S.skillChoices = [];
     this.S.talentChoices = [];
+    this.S.talentOrSpecs = {};
     this.S.psyPicks = [];
     this.S.techPicks = [];
     this.S.freeTalentPicks = { t1: [], t2: [], t3: [] };
@@ -63,10 +65,14 @@ export class CharGenTrainingMixin {
 
   async _prepareTraining() {
     const S = this.S, signature = this._trainingSignature();
-    if (signature !== this._trainingSignatureValue) {
+    if (this._preserveTrainingOnFirstPrepare) {
+      this._preserveTrainingOnFirstPrepare = false;
+      this._trainingSignatureValue = signature;
+    } else if (signature !== this._trainingSignatureValue) {
       this._trainingSignatureValue = signature;
       S.skillChoices = [];
       S.talentChoices = [];
+      S.talentOrSpecs = {};
       S.psyPicks = [];
       S.techPicks = [];
       S.freeTalentPicks = { t1: [], t2: [], t3: [] };
@@ -84,10 +90,21 @@ export class CharGenTrainingMixin {
       race?.talents || [], past?.talents || [], sub?.talents || [],
       arch?.talents ? [arch.talents] : [], cultFx?.grantTalents || [], house?.talents || [], nlx.talents
     );
+    const removedTalents = [
+      ...(Array.isArray(sub?.removesTalents) ? sub.removesTalents : []),
+      ...(S.archKey === "aelAeldarii" ? ["Jaded"] : [])
+    ].map(x => String(x || "").trim().toLowerCase()).filter(Boolean);
+    const talFiltered = removedTalents.length
+      ? talRaw.flatMap(r => this.sheet._splitTopLevel(String(r))).filter(entry => {
+          const cleaned = String(entry || "").replace(/[.;]+$/g, "").trim();
+          const base = cleaned.split("/")[0].replace(/\s*\([^)]*\)\s*$/, "").trim().toLowerCase();
+          return !removedTalents.includes(base) && !removedTalents.includes(cleaned.toLowerCase());
+        })
+      : talRaw;
     const skillPlan = this.sheet._buildCreationSkillPlan({
       race, past, sub, arch, extraSkills: [...(cultFx?.grantSkills || []), ...(house?.skills || []), ...nlx.skills]
     });
-    const talentPlan = await this.sheet._buildStartingTalentPlan(talRaw);
+    const talentPlan = await this.sheet._buildStartingTalentPlan(talFiltered);
     S.skillUpgrades ||= {};
     S.skillChoices = skillPlan.choices.map((choice, i) => {
       const old = S.skillChoices[i];
@@ -102,9 +119,18 @@ export class CharGenTrainingMixin {
       }
       return Array.from({ length: choice.count }, (_, slot) => old?.[slot] || "");
     });
+    S.talentOrSpecs ||= {};
     S.talentChoices = talentPlan.choices.map((choice, i) => {
       const old = S.talentChoices[i];
-      if (choice.type === "or") return choice.options.includes(old) ? old : (choice.options[0] || "");
+      if (choice.type === "or") {
+        const picked = choice.options.includes(old) ? old : (choice.options[0] || "");
+        const wMeta = choice.wildOptions?.[picked];
+        if (wMeta) {
+          const prevSpecs = Array.isArray(S.talentOrSpecs[i]) ? S.talentOrSpecs[i] : [];
+          S.talentOrSpecs[i] = Array.from({ length: wMeta.count }, (_, slot) => prevSpecs[slot] || "");
+        }
+        return picked;
+      }
       return Array.from({ length: choice.count }, (_, slot) => old?.[slot] || "");
     });
     if (!Array.isArray(S.racialBonusSkills) || S.racialBonusSkills.length < 2) {
@@ -140,10 +166,20 @@ export class CharGenTrainingMixin {
         }
       }
     }
-    const talentPicks = plan.talentPlan.choices.flatMap((choice, i) => choice.type === "or"
-      ? [S.talentChoices[i]].filter(Boolean)
-      : (S.talentChoices[i] || []).filter(v => String(v).trim())
-        .map(v => `${choice.base} (${String(v).trim()})`));
+    const talentPicks = plan.talentPlan.choices.flatMap((choice, i) => {
+      if (choice.type === "or") {
+        const picked = S.talentChoices[i];
+        if (!picked) return [];
+        const wMeta = choice.wildOptions?.[picked];
+        if (wMeta) {
+          const specs = (S.talentOrSpecs?.[i] || []).map(v => String(v || "").trim()).filter(Boolean);
+          return specs.map(v => `${wMeta.base} (${v})`);
+        }
+        return [picked];
+      }
+      return (S.talentChoices[i] || []).filter(v => String(v).trim())
+        .map(v => `${choice.base} (${String(v).trim()})`);
+    });
     return { skillPicks, talentPicks };
   }
 
@@ -339,7 +375,8 @@ export class CharGenTrainingMixin {
     const next = this.element.querySelector('[data-act="next"]');
     if (next) next.disabled = !!block;
     for (const card of this.element.querySelectorAll(".cg-training-choice.wild")) {
-      const inputs = [...card.querySelectorAll("[data-skill-wild], [data-talent-wild]")];
+      const inputs = [...card.querySelectorAll("[data-skill-wild], [data-talent-wild], [data-talent-or-spec]")];
+      if (!inputs.length) continue;
       const filled = inputs.filter(el => String(el.value || "").trim()).length;
       card.classList.toggle("is-done", filled >= inputs.length);
       const badge = card.querySelector(".cg-slot-count");
@@ -405,10 +442,22 @@ export class CharGenTrainingMixin {
     }).join("");
     const talentChoices = talentPlan.choices.map((choice, i) => {
       if (choice.type === "or") {
-        const preview = this._talentPreviewHtml(choice, S.talentChoices[i]);
+        const picked = S.talentChoices[i];
+        const wMeta = choice.wildOptions?.[picked];
+        const orSpecs = Array.isArray(S.talentOrSpecs?.[i]) ? S.talentOrSpecs[i] : [];
+        const orFilled = wMeta
+          ? Array.from({ length: wMeta.count }, (_, slot) => String(orSpecs[slot] || "").trim()).filter(Boolean).length
+          : 0;
+        const done = !wMeta || orFilled >= wMeta.count;
+        const wildSlotsHtml = wMeta
+          ? `<div class="cg-training-slots">${Array.from({ length: wMeta.count }, (_, slot) => wMeta.opts?.length
+            ? `<select data-talent-or-spec="${i}:${slot}"><option value="">— Выберите —</option>${wMeta.opts.map(option => `<option value="${esc(option)}" ${orSpecs[slot] === option ? "selected" : ""}>${esc(option)}</option>`).join("")}</select>`
+            : `<input type="text" data-talent-or-spec="${i}:${slot}" value="${esc(orSpecs[slot] || "")}" placeholder="${esc(ruTalentEntry(wMeta.base))}: специализация ${slot + 1}" autocomplete="off"/>`).join("")}</div>`
+          : "";
+        const preview = this._talentPreviewHtml(choice, picked);
         const previewTag = preview.replace('<div class="cg-talent-info">', `<div class="cg-talent-info" data-talent-preview="${i}">`);
-        return `<div class="cg-training-choice is-done has-preview"><label><span><b>${esc(ruTalentString(choice.raw))}</b><small>Выберите один вариант</small></span>
-          <select data-talent-choice="${i}">${choice.options.map(option => `<option value="${esc(option)}" ${S.talentChoices[i] === option ? "selected" : ""}>${esc(ruTalentEntry(option))}</option>`).join("")}</select></label>${previewTag}</div>`;
+        return `<div class="cg-training-choice ${wMeta ? "wild " : ""}${done ? "is-done" : ""} has-preview"><label><span><b>${esc(ruTalentString(choice.raw))}${wMeta ? ` <em class="cg-slot-count">${orFilled}/${wMeta.count}</em>` : ""}</b><small>Выберите один вариант${wMeta ? ` и уточните ${wMeta.count} специализ.` : ""}</small></span>
+          <select data-talent-choice="${i}">${choice.options.map(option => `<option value="${esc(option)}" ${picked === option ? "selected" : ""}>${esc(ruTalentEntry(option))}</option>`).join("")}</select></label>${wildSlotsHtml}${previewTag}</div>`;
       }
       const curVals = S.talentChoices[i] || [];
       const filled = Array.from({ length: choice.count }, (_, slot) => String(curVals[slot] || "").trim()).filter(Boolean).length;

@@ -59,7 +59,7 @@ function _allNpcActors() {
 /**
  * Диалог создания или редактирования связи между `fromActorId` и выбранным персонажем / знакомым НПС.
  */
-export function openRelationLinkDialog({ fromActorId, toActorId = "", link = null } = {}) {
+export function openRelationLinkDialog({ fromActorId, toActorId = "", link = null, bondScope = "" } = {}) {
   const user = globalThis.game?.user;
   if (!user || !fromActorId) return;
   const isGM = Boolean(user.isGM);
@@ -87,7 +87,7 @@ export function openRelationLinkDialog({ fromActorId, toActorId = "", link = nul
     return;
   }
 
-  const initScope = link?.bondScope === "personal" ? "personal" : "official";
+  const initScope = link?.bondScope === "personal" ? "personal" : (bondScope === "personal" ? "personal" : "official");
   const initKind = link?.kind || "contact";
   const initPersonalKind = link?.personalKind || "colleague";
   const initTrust = Number.isFinite(Number(link?.trust)) ? Number(link.trust) : 0;

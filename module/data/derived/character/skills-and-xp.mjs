@@ -72,8 +72,9 @@ export function prepareSkillsAndXp(ctx) {
   system.experience.spentTalents = autoTalentCost;
 
   let autoPsyCost = 0;
-  for (const it of buckets.psychicPower) autoPsyCost += (parseInt(it.system?.cost) || 0);
-  for (const it of buckets.techPower)    autoPsyCost += (parseInt(it.system?.cost) || 0);
+  for (const it of buckets.psychicPower)   autoPsyCost += (parseInt(it.system?.cost) || 0);
+  for (const it of buckets.techPower)      autoPsyCost += (parseInt(it.system?.cost) || 0);
+  for (const it of (buckets.navigatorPower || [])) autoPsyCost += (parseInt(it.system?.xpCost ?? it.system?.cost) || 0);
   system.experience.spentPsy = autoPsyCost;
 
   const spentTotal =

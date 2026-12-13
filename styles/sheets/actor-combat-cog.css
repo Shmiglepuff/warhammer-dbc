@@ -66,7 +66,7 @@
 
 /* стойки — терминальные карточки */
 .warhammer-dbc .combat-cog .stance-label {
-  border: 1px solid var(--cg-line) !important; background: oklch(from rgba(var(--cr-06180e), 0.55) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))) !important; border-radius: 3px; transition: all 0.13s;
+  border: 1px solid var(--cg-line) !important; background: oklch(from rgba(var(--cr-06180e), 0.55) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))) !important; border-radius: 3px; transition: color 0.13s, background-color 0.13s, border-color 0.13s, box-shadow 0.13s, transform 0.13s, opacity 0.13s;
 }
 .warhammer-dbc .combat-cog .stance-label:hover { border-color: var(--cg-dim) !important; box-shadow: inset 0 0 14px color-mix(in srgb, var(--th-acc, var(--c-4dffa6)) 10%, transparent); }
 .warhammer-dbc .combat-cog .stance-label.stance-active {
@@ -81,7 +81,7 @@
 /* приёмы — терминальные клавиши */
 .warhammer-dbc .combat-cog .technique-btn {
   background: linear-gradient(180deg, var(--c-0c2418), var(--c-071510)) !important; border: 1px solid var(--cg-line) !important;
-  color: oklch(from var(--c-c8ffe4) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))) !important; font-family: inherit; border-radius: 3px; transition: all 0.12s;
+  color: oklch(from var(--c-c8ffe4) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))) !important; font-family: inherit; border-radius: 3px; transition: color 0.12s, background-color 0.12s, border-color 0.12s, box-shadow 0.12s, transform 0.12s, opacity 0.12s;
 }
 .warhammer-dbc .combat-cog .technique-btn:hover { border-color: var(--cg) !important; box-shadow: 0 0 12px -4px var(--cg); color: var(--th-text-hi, var(--c-eafff4)) !important; transform: translateY(-1px); }
 .warhammer-dbc .combat-cog .technique-btn:active { background: color-mix(in srgb, var(--th-acc, var(--c-4dffa6)) 14%, transparent) !important; transform: none; }
@@ -104,7 +104,7 @@
 .warhammer-dbc .combat-cog .rwc-name { color: oklch(from var(--c-daffe8) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); }
 .warhammer-dbc .combat-cog .combat-special-cell { color: var(--cg-fire); }
 .warhammer-dbc .combat-cog .ranged-weapon-card {
-  background: oklch(from rgba(var(--cr-08160e), 0.6) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))) !important; border: 1px solid var(--cg-line) !important; border-radius: 4px; transition: all 0.13s;
+  background: oklch(from rgba(var(--cr-08160e), 0.6) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))) !important; border: 1px solid var(--cg-line) !important; border-radius: 4px; transition: color 0.13s, background-color 0.13s, border-color 0.13s, box-shadow 0.13s, transform 0.13s, opacity 0.13s;
 }
 .warhammer-dbc .combat-cog .rwc-threshold-badge,
 .warhammer-dbc .combat-cog .combat-weapons-table b { color: var(--cg); text-shadow: 0 0 6px color-mix(in srgb, var(--th-acc, var(--c-4dffa6)) 40%, transparent); }
@@ -112,7 +112,7 @@
 /* атака / перезарядка — акцентные терминальные кнопки */
 .warhammer-dbc .combat-cog .combat-atk-btn,
 .warhammer-dbc .combat-cog .rwc-atk-btn {
-  font-family: inherit; font-weight: 700; letter-spacing: 0.03em; border-radius: 3px; transition: all 0.13s;
+  font-family: inherit; font-weight: 700; letter-spacing: 0.03em; border-radius: 3px; transition: color 0.13s, background-color 0.13s, border-color 0.13s, box-shadow 0.13s, transform 0.13s, opacity 0.13s;
   color: var(--c-150a00); background: linear-gradient(180deg, var(--c-ffcf6e), var(--cg-fire));
   border: 1px solid var(--cg-fire); text-shadow: none; box-shadow: 0 0 10px -3px var(--cg-fire);
 }
@@ -121,7 +121,7 @@
 .warhammer-dbc .combat-cog .rwc-atk-btn:disabled { opacity: 0.4; }
 .warhammer-dbc .combat-cog .weapon-reload-btn,
 .warhammer-dbc .combat-cog .wounds-heal-btn {
-  font-family: inherit; color: oklch(from var(--c-c8ffe4) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); background: var(--th-bg1, var(--c-0c2418)); border: 1px solid var(--cg-line); border-radius: 3px; transition: all 0.13s;
+  font-family: inherit; color: oklch(from var(--c-c8ffe4) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); background: var(--th-bg1, var(--c-0c2418)); border: 1px solid var(--cg-line); border-radius: 3px; transition: color 0.13s, background-color 0.13s, border-color 0.13s, box-shadow 0.13s, transform 0.13s, opacity 0.13s;
 }
 .warhammer-dbc .combat-cog .weapon-reload-btn:hover,
 .warhammer-dbc .combat-cog .wounds-heal-btn:hover { border-color: var(--cg); box-shadow: 0 0 10px -3px var(--cg); }

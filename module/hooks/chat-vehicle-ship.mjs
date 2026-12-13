@@ -80,7 +80,7 @@ export function bindVehicleShipHandlers(html) {
           "system.structure.value": next,
           "system.structure.critical": curCrit + overflow,
           "system.chassis.spdDamage": curSpdDmg + spdAdd,
-          ...(chType === "wheeled" && dmg > 0 ? { "system.chassis.manoeuvreDamage": curManDmg + 10 } : {})
+          ...(chType === "wheeled" && !ignoreWheelSpdDmg && dmg > 0 ? { "system.chassis.manoeuvreDamage": curManDmg + 10 } : {})
         });
         ui.notifications.info(`${actor.name}: Ходовая повреждена — Структура ${cur} → ${next} (−${dmg})${spdAdd ? `, −${spdAdd} SPD` : ""}.`);
       } finally {

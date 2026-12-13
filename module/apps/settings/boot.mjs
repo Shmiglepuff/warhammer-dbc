@@ -137,9 +137,13 @@ function mountSettingsConfigBanner(element) {
 /** Тонкий прокси для `game.settings.registerMenu`: открывает лениво загружаемый пульт. */
 class LazySystemSettingsLauncher extends ApplicationV2 {
   static DEFAULT_OPTIONS = { id: "wh-settings-hub-launcher" };
-  render() {
-    openSystemSettings().catch(err => console.error("warhammer-dbc | openSystemSettings:", err));
-    return this;
+  async render() {
+    try {
+      return await openSystemSettings();
+    } catch (err) {
+      console.error("warhammer-dbc | openSystemSettings:", err);
+      return this;
+    }
   }
 }
 

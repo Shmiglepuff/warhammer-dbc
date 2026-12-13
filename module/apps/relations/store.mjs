@@ -807,18 +807,29 @@ export async function applyRelationsOpAsGM(req, requester) {
       const clean = sanitizeRelationLink(req.link, { existing, requester });
       if (!clean) return false;
 
-      // Защита от дублей на одной паре в рамках одного контура (официальная и личная связи могут сосуществовать!)
+      // Защита от дублей на одной паре в рамках одного контура (официальная и личная связи могут сосуществовать!).
+      // Для игроков скрытые связи ГМа (gmHidden) не сопоставляются и не перезаписываются;
+      // при совпадении с видимой связью сохраняем права доступа и gmNote/gmHidden.
       if (idx >= 0) {
         reg.links[idx] = clean;
       } else {
         const dupIdx = reg.links.findIndex(l =>
-          l.bondScope === clean.bondScope && (
+          (requester.isGM || !l.gmHidden)
+          && l.bondScope === clean.bondScope
+          && (
             (l.fromId === clean.fromId && l.toId === clean.toId)
             || (clean.mutual && l.mutual && l.fromId === clean.toId && l.toId === clean.fromId)
           )
         );
-        if (dupIdx >= 0) reg.links[dupIdx] = { ...clean, id: reg.links[dupIdx].id };
-        else reg.links.push(clean);
+        if (dupIdx >= 0) {
+          const dup = reg.links[dupIdx];
+          if (!canUserWriteLink(fromId, toId, reg, requester, dup)) return false;
+          const merged = sanitizeRelationLink(req.link, { existing: dup, requester });
+          if (!merged) return false;
+          reg.links[dupIdx] = { ...merged, id: dup.id };
+        } else {
+          reg.links.push(clean);
+        }
       }
 
       await g.settings.set(NS, RELATIONS_SETTING, reg);

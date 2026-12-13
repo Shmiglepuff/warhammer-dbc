@@ -7,6 +7,8 @@ import {
   ITEM_RENAMES,
   ACTOR_SYNC_KEYS,
   IMPLANT_SHIELD_DEF_KEYS,
+  COMPONENT_WEAPON_DEF_KEYS,
+  DRUG_ADDICTION_DEF_KEYS,
   PARAMETRIC_TRAIT_RE,
   EFFECTS_OWNER_TYPES
 } from "./config.mjs";
@@ -252,6 +254,26 @@ export function diffItemPatch(item, canonical, { renameName = false } = {}) {
       if (want.shield[sk] === undefined) continue;
       if (!deepEqual(cur.shield?.[sk], want.shield[sk])) {
         upd[`system.shield.${sk}`] = cloneVal(want.shield[sk]);
+      }
+    }
+  }
+
+  // Корабельные компоненты: синхронизируем только статы орудия, не затирая установленный сектор обстрела weapon.arc.
+  if (typeKey === "component" && want.weapon && typeof want.weapon === "object") {
+    for (const wk of COMPONENT_WEAPON_DEF_KEYS) {
+      if (want.weapon[wk] === undefined) continue;
+      if (!deepEqual(cur.weapon?.[wk], want.weapon[wk])) {
+        upd[`system.weapon.${wk}`] = cloneVal(want.weapon[wk]);
+      }
+    }
+  }
+
+  // Препараты: синхронизируем только статические правила зависимости, не сбрасывая addiction.isAddicted персонажа.
+  if (typeKey === "drug" && want.addiction && typeof want.addiction === "object") {
+    for (const dk of DRUG_ADDICTION_DEF_KEYS) {
+      if (want.addiction[dk] === undefined) continue;
+      if (!deepEqual(cur.addiction?.[dk], want.addiction[dk])) {
+        upd[`system.addiction.${dk}`] = cloneVal(want.addiction[dk]);
       }
     }
   }

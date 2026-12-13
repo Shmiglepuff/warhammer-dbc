@@ -1,0 +1,129 @@
+{{!-- ── 1. Библиотека узлов кампании (встроенные + сохранённые ГМом) ── --}}
+<section class="hk-hub-section">
+  <div class="hk-sec-head">
+    <h3><i class="fa-solid fa-book-bookmark"></i> Библиотека узлов кампании</h3>
+    <span class="hk-sec-hint">Нажмите на узел, чтобы загрузить его в конструктор для выдачи игроку</span>
+  </div>
+  <div class="hk-obj-list">
+    {{#each presets}}
+    <div class="hk-obj-row">
+      <div class="hk-obj-ico"><i class="fa-solid {{this.icon}}"></i></div>
+      <div class="hk-obj-info">
+        <div class="hk-obj-name">
+          {{this.name}}
+          {{#if this.custom}}<span class="hk-tag-chip">Свой</span>{{/if}}
+        </div>
+        <div class="hk-obj-meta">
+          <span>{{this.stageSummary}}</span> · <span>Ур. {{this.level}}/10</span>
+          {{#if this.infoWard}} · <span>Инф. {{this.infoWard}}</span>{{/if}}
+        </div>
+      </div>
+      <div class="hk-obj-actions">
+        <button type="button" class="hk-btn sm" data-hkhub-preset-test="{{this.id}}" data-tooltip="Предпросмотр ГМа"><i class="fa-solid fa-eye"></i></button>
+        <button type="button" class="hk-btn primary sm" data-hkhub-preset-apply="{{this.id}}"><i class="fa-solid fa-sliders"></i> В конструктор</button>
+        {{#if this.custom}}
+        <button type="button" class="hk-btn danger sm" data-hkhub-preset-del="{{this.id}}" data-tooltip="Удалить из библиотеки">×</button>
+        {{/if}}
+      </div>
+    </div>
+    {{/each}}
+  </div>
+</section>
+
+{{!-- ── 2. Запертые двери на текущей сцене ── --}}
+<section class="hk-hub-section">
+  <div class="hk-sec-head">
+    <h3><i class="fa-solid fa-lock"></i> Запертые двери на сцене</h3>
+    <span class="hk-sec-hint">По базе Shift+ЛКМ игрока шлёт запрос ГМу; галочка «Сами» разрешает прямой запуск</span>
+  </div>
+  {{#if lockedDoors.length}}
+  <div class="hk-obj-list">
+    {{#each lockedDoors}}
+    <div class="hk-obj-row">
+      <div class="hk-obj-ico"><i class="fa-solid {{this.icon}}"></i></div>
+      <div class="hk-obj-info">
+        <div class="hk-obj-name">{{this.name}}</div>
+        <div class="hk-obj-meta">
+          <span>{{this.kindLabel}}</span> ·
+          <span style="color: {{this.tierColor}}">{{this.tierLabel}} (Ур. {{this.level}})</span> ·
+          <span>{{this.gameLabel}}</span>
+        </div>
+      </div>
+      <div class="hk-obj-actions">
+        <label class="hk-mini-toggle" data-tooltip="Разрешить игрокам самостоятельно запускать мини-игру на этой двери">
+          <input type="checkbox" data-hkhub-door-self="{{this.id}}" {{#if this.playerSelf}}checked{{/if}}/>
+          <span>Сами</span>
+        </label>
+        <button type="button" class="hk-btn sm" data-hkhub-door-pan="{{this.id}}" data-tooltip="Навести камеру на дверь"><i class="fa-solid fa-crosshairs"></i></button>
+        <button type="button" class="hk-btn primary sm" data-hkhub-door-send="{{this.id}}" data-tooltip="Загрузить дверь в конструктор и выдать игроку (при победе дверь сама отопрётся)"><i class="fa-solid fa-paper-plane"></i> Игроку</button>
+      </div>
+    </div>
+    {{/each}}
+  </div>
+  {{else}}
+  <div class="hk-empty">На текущей сцене нет запертых дверей.</div>
+  {{/if}}
+</section>
+
+{{!-- ── 3. Когитаторы мира ── --}}
+<section class="hk-hub-section">
+  <div class="hk-sec-head">
+    <h3><i class="fa-solid fa-desktop"></i> Когитаторы</h3>
+    <span class="hk-sec-hint">Авто-разблокировка страницы при победе игрока</span>
+  </div>
+  {{#if cogitators.length}}
+  <div class="hk-obj-list">
+    {{#each cogitators}}
+    <div class="hk-obj-row">
+      <div class="hk-obj-ico"><i class="fa-solid fa-terminal"></i></div>
+      <div class="hk-obj-info">
+        <div class="hk-obj-name">{{this.title}}</div>
+        <div class="hk-obj-meta">
+          <span>Защита: {{this.secLabel}}</span>
+          {{#if this.infoWard}} · <span>Инф. {{this.infoWard}}</span>{{/if}}
+          {{#if this.hacked}} · <span class="is-ok">Взломан</span>{{/if}}
+        </div>
+      </div>
+      <div class="hk-obj-actions">
+        <label class="hk-mini-toggle" data-tooltip="Разрешить игрокам самостоятельно запускать мини-игру на этом когитаторе">
+          <input type="checkbox" data-hkhub-cog-self="{{this.id}}" {{#if this.playerSelf}}checked{{/if}}/>
+          <span>Сами</span>
+        </label>
+        <button type="button" class="hk-btn sm" data-hkhub-cog-open="{{this.id}}" data-tooltip="Открыть когитатор"><i class="fa-solid fa-arrow-up-right-from-square"></i></button>
+        <button type="button" class="hk-btn primary sm" data-hkhub-cog-send="{{this.id}}"><i class="fa-solid fa-paper-plane"></i> Игроку</button>
+      </div>
+    </div>
+    {{/each}}
+  </div>
+  {{else}}
+  <div class="hk-empty">В мире нет когитаторов.</div>
+  {{/if}}
+</section>
+
+{{!-- ── 4. Справочник всех 7 механик (быстрый старт) ── --}}
+<section class="hk-hub-section">
+  <div class="hk-sec-head">
+    <h3><i class="fa-solid fa-grid-2"></i> Справочник 7 механик</h3>
+  </div>
+  <div class="hk-cat-grid">
+    {{#each games}}
+    <article class="hk-cat-card">
+      <div class="hk-cat-top">
+        <div class="hk-cat-ico"><i class="fa-solid {{this.icon}}"></i></div>
+        <div class="hk-cat-head">
+          <h4>{{this.label}}</h4>
+          <div class="hk-cat-sub">{{this.short}} · {{this.skillHint}}</div>
+        </div>
+      </div>
+      <p class="hk-cat-desc">{{this.desc}}</p>
+      <div class="hk-cat-foot">
+        <span class="hk-cat-tag">{{this.tagline}}</span>
+        <div class="hk-cat-btns">
+          <button type="button" class="hk-btn sm" data-hkhub-launch-game="{{this.key}}" data-tooltip="Предпросмотр ГМа"><i class="fa-solid fa-eye"></i></button>
+          <button type="button" class="hk-btn primary sm" data-hkhub-cat-send="{{this.key}}"><i class="fa-solid fa-sliders"></i> Выбрать</button>
+        </div>
+      </div>
+    </article>
+    {{/each}}
+  </div>
+</section>

@@ -429,18 +429,20 @@ export async function grantPathGifts(actor, row, packDocs) {
   const wantTal = [...new Set(reachedGrades.flatMap(x => x.facts.talents))];
   if (wantTal.length) {
     const lib = await packDocs("warhammer-dbc.talents");
-    // Проверяем только таланты, уже выданные ЭТИМ Путём (и по полному имени + специализации),
+    // Проверяем только таланты, уже выданные ЭТИМ Путём (и по базовому имени + специализации),
     // чтобы не блокировать Weapon Training (другая спец.), Sound Constitution или таланты из других источников.
     const ownedFromPath = new Set(actor.items
       .filter(i => i.type === "talent" && String(i.system?.source || "").trim() === pathSource)
-      .map(i => `${norm(i.name.split(" / ")[0])}|${norm(i.system?.specialization || "")}`));
+      .map(i => `${norm(i.name.split(" / ")[0].replace(/\s*\([^)]*\)/, ""))}|${norm(i.system?.specialization || "")}`));
     for (const t of wantTal) {
       const mSpec = String(t || "").match(/^([^(]+?)\s*\(([^)]+)\)\s*$/);
       const base = norm(mSpec ? mSpec[1] : t);
       const spec = mSpec ? mSpec[2].trim() : "";
+      if (!base) continue;
       const pathKey = `${base}|${norm(spec)}`;
-      if (ownedFromPath.has(pathKey) || ownedFromPath.has(`${norm(t)}|`)) continue;
-      const doc = lib.find(d => norm(d.name.split(" / ")[0]) === norm(t)) || lib.find(d => norm(d.name.split(" / ")[0]) === base);
+      if (ownedFromPath.has(pathKey) || (!spec && ownedFromPath.has(`${base}|`))) continue;
+      const doc = lib.find(d => norm(d.name.split(" / ")[0]) === norm(t))
+        || lib.find(d => norm(d.name.split(" / ")[0].replace(/\s*\([^)]*\)/, "")) === base);
       if (!doc) { missing.push(t); continue; }
       const data = typeof doc.toObject === "function" ? doc.toObject() : JSON.parse(JSON.stringify(doc));
       delete data._id;

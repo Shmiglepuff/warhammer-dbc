@@ -51,11 +51,25 @@ function getActiveCombatScope() {
   };
 }
 
-/** Синхронизировать combatant.flags[NS].turnBudget при наличии (для согласованности с auto-combat.mjs). */
+/** Синхронизировать combatant.flags[NS].turnBudget (инициализируя при отсутствии для вошедших в бой посреди раунда). */
 async function syncCombatantTurnBudget(combatant, nextPool) {
   if (!combatant || !nextPool || !canWriteDoc(combatant)) return;
-  const budget = getFlag(combatant, NS, "turnBudget");
-  if (!budget || typeof budget !== "object") return;
+  let budget = getFlag(combatant, NS, "turnBudget");
+  if (!budget || typeof budget !== "object") {
+    const actor = combatant.actor;
+    const cond = actor?.system?.conditions || {};
+    const apMax = (cond.unconscious || cond.stunned) ? 0 : (cond.pinned ? 1 : 2);
+    const maxTyped = actor ? calcDetailedReactions(actor) : { total: 1 };
+    const combat = globalThis.game?.combat;
+    budget = {
+      ap: apMax,
+      apMax,
+      react: maxTyped.total,
+      reactMax: maxTyped.total,
+      round: combat?.round ?? 0,
+      used: []
+    };
+  }
   const typed = {
     base: nextPool.base,
     evadeOnly: nextPool.evadeOnly || 0,

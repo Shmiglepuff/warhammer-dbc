@@ -34,7 +34,7 @@ function collectPropTags(d) {
 
 function activeShieldRatingOf(actor) {
   const sh = actor?.items?.find?.(i =>
-    (i.type === "forcefield" && i.system?.status === "active")
+    (i.type === "forcefield" && i.system?.equipped && i.system?.status === "active")
     || ((i.type === "implant" || i.type === "cybernetic")
         && Boolean(typeof i.getFlag === "function" ? i.getFlag("warhammer-dbc", "installed") : i.flags?.["warhammer-dbc"]?.installed)
         && i.system?.shield?.status === "active")
@@ -65,7 +65,7 @@ function renderPreviewHtml(token, dmgData) {
 
   if (actor.type === "horde") {
     const mag = sys.magnitude?.value ?? 0;
-    const magMax = sys.magnitude?.max ?? 0;
+    const magMax = sys.magnitude?.start ?? sys.magnitude?.max ?? 0;
     return `
       <div class="whd-prev-grid">
         <div><span>МАСШТАБ</span><b>${esc(mag)} / ${esc(magMax)}</b></div>

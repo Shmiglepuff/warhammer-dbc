@@ -25,7 +25,7 @@ function _resolveDefenderSkillBase(actor, skillKey) {
       return { base: Number(sk.total), charKey, label: def.label || skillKey };
     }
     const rankBon = SKILL_RANKS[sk?.rank ?? "untrained"]?.bonus ?? -20;
-    return { base: charTot + rankBon + (Number(sk?.misc) || 0), charKey, label: def.label || skillKey };
+    return { base: charTot + rankBon + (Number(sk?.miscBonus ?? sk?.misc) || 0), charKey, label: def.label || skillKey };
   }
   const arr = sys.groupSkills?.[skillKey];
   if (Array.isArray(arr) && arr.length) {
@@ -35,7 +35,7 @@ function _resolveDefenderSkillBase(actor, skillKey) {
         best = Math.max(best, Number(entry.total));
       } else {
         const rankBon = SKILL_RANKS[entry?.rank ?? "untrained"]?.bonus ?? -20;
-        best = Math.max(best, charTot + rankBon + (Number(entry?.misc) || 0));
+        best = Math.max(best, charTot + rankBon + (Number(entry?.miscBonus ?? entry?.misc) || 0));
       }
     }
     if (best > -999) return { base: best, charKey, label: def.label || skillKey };

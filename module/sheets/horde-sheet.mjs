@@ -129,6 +129,10 @@ export class WarhammerHordeSheet extends WhActorSheetBase {
     const psych = Number(s.psychDamage) || 0;
     let effMag   = dMag;
     let effPsych = dPsych;
+    // Психологический урон не может превысить остаток Магнитуды (иначе лечение психоурона регенерирует Магнитуду сверх потерь).
+    if (dPsych > 0 && dMag < 0) {
+      effPsych = Math.min(dPsych, cur);
+    }
     // Снятие психологического урона восстанавливает Магнитуду только в пределах имеющегося psychDamage.
     if (dPsych < 0) {
       const healed = Math.min(psych, -dPsych);
@@ -298,16 +302,19 @@ export class WarhammerHordeSheet extends WhActorSheetBase {
     const hitLoc = (HIT_LOCATIONS.find(l => locRoll >= l.min && locRoll <= l.max)?.label) || "Торс";
 
     // Урон: база + S.b (рукопашная) + кубы Магнитуды (только при попадании).
-    const pen = (sys.penetration || 0) + (modFx.penMod || 0);
+    let pen = (sys.penetration || 0) + (modFx.penMod || 0);
+    if (wp.razorSharp && hit && deg >= 3) pen *= 2;
     const sb  = chars.s?.bonus ?? 0;
     let sbEff = sb; if (wp.mightySB) sbEff = sb * 2; if (wp.containedSB) sbEff = 0;
     const flat = (isMelee ? sbEff : 0) + (modFx.damageMod || 0);
     const rawDmg = String(sys.damage || "").replace(/\s+[REIXCРЕИ](?:\([^)]*\))?\s*$/i, "").trim();
     const baseDmg = rawDmg || (isMelee ? "0" : "1d10");
     let formula = flat !== 0 ? `${baseDmg} + ${flat}` : baseDmg;
-    formula = applyDamageDiceMods(resolveCharFormula(formula, chars, actor.system.corruptionBonus ?? 0), wp);
+    formula = resolveCharFormula(formula, chars, actor.system.corruptionBonus ?? 0);
+    if (wp.tearing) formula = applyDamageDiceMods(formula, { tearing: true, tearingExtra: wp.tearingExtra });
     const magDice = hit ? (d.magDamageDice || 0) : 0;
-    const fullFormula = magDice ? `${formula} + ${magDice}d10` : formula;
+    let fullFormula = magDice ? `${formula} + ${magDice}d10` : formula;
+    if (wp.provenRating > 0) fullFormula = applyDamageDiceMods(fullFormula, { provenRating: wp.provenRating });
 
     let dmgRoll;
     try {
@@ -319,6 +326,7 @@ export class WarhammerHordeSheet extends WhActorSheetBase {
     }
     const dtLabel = DAMAGE_TYPES[sys.damageType] || sys.damageType || "";
     const dtype = sys.damageType || "impact";
+    const dsub = sys.damageSubtype || "";
 
     // Дистанции дайсов урона для наглядности.
     const diceParts = (dmgRoll.dice || []).map(die => `${die.number}d${die.faces} [${die.results.map(r => r.result).join(",")}]`).join(" + ");
@@ -327,16 +335,26 @@ export class WarhammerHordeSheet extends WhActorSheetBase {
     // (обычное попадание Орды Избегать нельзя — это шквал/навал).
     const targetDocs = [...(game.user?.targets ?? [])].map(t => t.document).filter(Boolean);
     const attackerTokenUuid = (actor.token ?? actor.getActiveTokens?.()[0]?.document)?.uuid || "";
+    const wPropKeys = wProps.map(p => p.key).filter(Boolean).join(",");
+    const blastProp = wProps.find(p => p.key === "blast");
+    const blastVal = blastProp ? (Number.isFinite(Number(blastProp.rating)) ? Number(blastProp.rating) : 1) : 0;
     const applyBtn = `<button class="wh-apply-dmg-btn" type="button" data-attacker-token="${esc(attackerTokenUuid)}"
-      data-damage="${dmgRoll.total}" data-penetration="${pen}" data-damage-type="${esc(dtype)}"
+      data-damage="${dmgRoll.total}" data-penetration="${pen}" data-damage-type="${esc(dtype)}" data-subtype="${esc(dsub)}"
       data-hit-location="${esc(hitLoc)}" data-weapon-name="${esc(w.name)}" data-attacker="${esc(actor.name)}"
       data-felling="${wp.fellingRating || 0}" data-primitive="${wp.primitive ? 1 : 0}"
+      data-melta="${wp.meltaShort ? 1 : 0}" data-lance="${wp.lance ? 1 : 0}"
+      data-power-field="${wp.powerField ? 1 : 0}" data-sanctified="${wp.sanctified ? 1 : 0}"
+      data-force="${wp.forcePR ? 1 : 0}" data-ignore-shield="${wp.ignoreShield ? 1 : 0}"
+      data-blast="${blastVal}" data-weapon-props="${esc(wPropKeys)}"
+      data-tainted="${wp.taintedCorB ? 1 : 0}" data-change-rating="${wp.changeRating || 0}"
+      data-bane-rating="${wp.baneRating || 0}" data-distortion="${wp.distortionRating || 0}"
       data-ignore-hand-shield="${wp.ignoreHandShield ? 1 : 0}" data-warp-soak="${wp.warpSoak ? 1 : 0}">
       Применить урон: <b>${dmgRoll.total}</b> → ${esc(hitLoc)}</button>`;
+    const hordeSize = Number(d.magSize) || 1;
     const dodgeBtn = !hit
       ? `<div class="roll-defense-section"><div class="roll-section-head">Защита цели <span class="roll-head-hint">— промах Орды можно Избегать</span></div>
            <div class="roll-defense-btns"><button class="wh-dodge-btn" type="button" data-extra-mod="0" data-hits="1">Уклонение</button>
-           ${isMelee && !wp.flexible ? `<button class="wh-parry-btn" type="button" data-extra-mod="0" data-hits="1">Парирование</button>` : ""}</div></div>`
+           ${isMelee && !wp.flexible ? `<button class="wh-parry-btn" type="button" data-extra-mod="0" data-hits="1" data-attacker-size="${hordeSize}" data-power-field="${wp.powerField ? 1 : 0}">Парирование</button>` : ""}</div></div>`
       : `<div class="roll-defense-note">Попадание Орды нельзя Избегать (шквал / навал).</div>`;
 
     const targetEffectBtns = buildTargetEffectButtons(wProps, { hit, netDamageKnown: false });
@@ -363,7 +381,20 @@ export class WarhammerHordeSheet extends WhActorSheetBase {
       </div>`,
       rolls: [roll, dmgRoll],
       sound: CONFIG.sounds.dice,
-      flags: { "warhammer-dbc": { targets: targetDocs.map(t => t.uuid) } }
+      flags: {
+        "warhammer-dbc": {
+          targets: targetDocs.map(t => t.uuid),
+          attack: {
+            actorId: actor.id,
+            actorUuid: actor.uuid || "",
+            tokenUuid: attackerTokenUuid,
+            itemId: w.id || "",
+            charKey: key,
+            threshold,
+            rofMode: isMelee ? "melee" : "horde"
+          }
+        }
+      }
     }, chatMode()));
   }
 }

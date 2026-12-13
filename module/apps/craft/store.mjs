@@ -257,7 +257,7 @@ export function loadCraftProjects() {
     raw = null;
   }
   if (!Array.isArray(raw)) return [];
-  if (raw === _craftCacheRaw && _craftCacheList) return _craftCacheList.map(p => ({ ...p }));
+  if (raw === _craftCacheRaw && _craftCacheList) return _craftCacheList.map(p => structuredClone(p));
   const out = [];
   const seen = new Set();
   for (const item of raw) {
@@ -269,7 +269,7 @@ export function loadCraftProjects() {
   }
   _craftCacheRaw = raw;
   _craftCacheList = out;
-  return out.map(p => ({ ...p }));
+  return out.map(p => structuredClone(p));
 }
 
 function _isBlankPlaceholder(p) {
@@ -447,7 +447,7 @@ export function registerCraftSync() {
         config: false,
         type: Array,
         default: [],
-        onChange: () => notifyCraftRefresh()
+        onChange: () => { _craftCacheRaw = null; _craftCacheList = null; notifyCraftRefresh(); }
       });
     }
     if (!g.settings.settings?.has?.(`${NS}.${CRAFT_MIGRATED_SETTING}`)) {

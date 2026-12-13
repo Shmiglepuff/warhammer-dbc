@@ -62,15 +62,17 @@ export const archIcon = (key, a) => chargenIcon(archetypeIconKey(key), a?.name);
 /** Радар 9 характеристик: база (тусклая) и итог (яркая). */
 export function radarSVG(base, total, { size = 220, max = 60, labels = true } = {}) {
   const c = size / 2, R = size / 2 - (labels ? 26 : 6);
-  const pt = (i, v) => {
-    const a = -Math.PI / 2 + i * 2 * Math.PI / CH.length, r = R * Math.max(0, Math.min(1, v / max));
+  const pt = (i, v, clamp = true) => {
+    const a = -Math.PI / 2 + i * 2 * Math.PI / CH.length;
+    const ratio = clamp ? Math.max(0, Math.min(1, v / max)) : Math.max(0, v / max);
+    const r = R * ratio;
     return [c + r * Math.cos(a), c + r * Math.sin(a)];
   };
   const poly = vals => CH.map((k, i) => pt(i, vals[k] || 0).map(n => n.toFixed(1)).join(",")).join(" ");
   const rings = [0.25, 0.5, 0.75, 1].map(f => `<polygon class="rg" points="${CH.map((k, i) => pt(i, max * f).map(n => n.toFixed(1)).join(",")).join(" ")}"/>`).join("");
   const spokes = CH.map((k, i) => { const [x, y] = pt(i, max); return `<line class="sp" x1="${c}" y1="${c}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}"/>`; }).join("");
   const lbl = labels ? CH.map((k, i) => {
-    const [x, y] = pt(i, max * 1.2);
+    const [x, y] = pt(i, max * 1.18, false);
     return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}">${CHARACTERISTICS[k].abbr}<tspan x="${x.toFixed(1)}" dy="11">${total[k] || base[k] || 0}</tspan></text>`;
   }).join("") : "";
   const dots = CH.map((k, i) => { const [x, y] = pt(i, total[k] || 0); return `<circle class="dt" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.6"/>`; }).join("");

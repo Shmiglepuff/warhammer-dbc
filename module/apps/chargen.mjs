@@ -72,7 +72,7 @@ export class CharGenApp extends ApplicationV2 {
     }
     const visPos = Math.max(0, vis.indexOf(S.step));
     const st = this._stepMeta(S.step);
-    if (["training", "aptitudes", "dossier"].includes(st.key)) {
+    if (["training", "aptitudes", "gear", "dossier"].includes(st.key)) {
       await this._prepareTraining();
       await this._preparePsyPowers();
       await this._prepareTechPowers();

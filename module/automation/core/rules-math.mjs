@@ -15,7 +15,8 @@ export const SKILL_RANK_BONUS = Object.freeze({
   knows: 0,
   trained: 10,
   veteran: 20,
-  expert: 30
+  expert: 30,
+  master: 40
 });
 
 export const QUALITY_MELEE_MOD = Object.freeze({

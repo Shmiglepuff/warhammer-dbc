@@ -85,10 +85,15 @@ export function validateNightOp(msg, {
     if (op.round !== undefined) return { ok: false, reason: "Only GM may set night round" };
 
     if (op.keepSorcererId !== undefined) {
-      if (typeof op.keepSorcererId !== "string" || !op.keepSorcererId || op.keepSorcererId.length > 64) {
+      if (typeof op.keepSorcererId !== "string" || !op.keepSorcererId || op.keepSorcererId.length > 128) {
         return { ok: false, reason: "Invalid keepSorcererId" };
       }
-      const ownsSorcerer = actorList.some(a => a?.id === op.keepSorcererId && hasOwnerPerm(a, requester));
+      let ownsSorcerer = actorList.some(a => (a?.id === op.keepSorcererId || a?.uuid === op.keepSorcererId) && hasOwnerPerm(a, requester));
+      if (!ownsSorcerer && op.keepSorcererId.includes(".") && typeof globalThis.fromUuidSync === "function") {
+        const resolved = globalThis.fromUuidSync(op.keepSorcererId);
+        const resolvedActor = resolved?.actor || resolved;
+        if (resolvedActor && hasOwnerPerm(resolvedActor, requester)) ownsSorcerer = true;
+      }
       if (!ownsSorcerer) {
         return { ok: false, reason: "Requester does not own keepSorcererId actor" };
       }
@@ -115,7 +120,7 @@ export function validateNightOp(msg, {
       }
       op.round = Math.round(rn);
     }
-    if (op.keepSorcererId !== undefined && (typeof op.keepSorcererId !== "string" || !op.keepSorcererId || op.keepSorcererId.length > 64)) {
+    if (op.keepSorcererId !== undefined && (typeof op.keepSorcererId !== "string" || !op.keepSorcererId || op.keepSorcererId.length > 128)) {
       return { ok: false, reason: "Invalid keepSorcererId" };
     }
     if (op.shift !== undefined) {

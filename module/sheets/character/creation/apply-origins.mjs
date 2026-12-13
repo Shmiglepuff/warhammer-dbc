@@ -90,7 +90,7 @@ export async function applyCreationOrigins(sheet, ctx) {
         img: "icons/svg/upgrade.svg",
         system: {
           benefit: tr.benefit || tr.summary || "",
-          source: tr.source || "Происхождение Аэльдари",
+          source: traitSrc,
           hasRating: false,
           rating: 0,
           effects: { charBonusStat: "", charBonusValue: 0, armourAll: 0, fearRating: 0, sizeMod: 0, ...roleFx }

@@ -117,6 +117,7 @@ export function bindVehicleCrewListeners(sheet, html, { isEditable = false } = {
     });
   }
 
+  html.find(".veh-add-role, .veh-add-count").on("change", ev => ev.stopPropagation());
   html.find(".veh-add-stations").on("click", async () => {
     const role = html.find(".veh-add-role").val() || "gunner";
     const count = Math.max(1, Math.min(20, parseInt(html.find(".veh-add-count").val()) || 1));

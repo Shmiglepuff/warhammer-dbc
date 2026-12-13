@@ -91,6 +91,14 @@ function clampPanelToViewport() {
   panel.style.left = `${pos.left}px`;
   panel.style.top = `${pos.top}px`;
   W.panelSide = pos.side;
+  W.panelRect = {
+    left: Math.round(wheelX) + pos.left,
+    top: Math.round(wheelY) + pos.top,
+    right: Math.round(wheelX) + pos.left + rect.width,
+    bottom: Math.round(wheelY) + pos.top + rect.height,
+    width: rect.width,
+    height: rect.height
+  };
 }
 
 function position() {
@@ -238,9 +246,9 @@ export function openWheel(token) {
       return;
     }
     if (W.pendingSeg === idx) {
-      const panel = W.el.querySelector(".aw-panel");
-      const inCone = panel && isPointInSafeTriangle(
-        ev.clientX, ev.clientY, W.lastSegPtr, panel.getBoundingClientRect(), W.panelSide,
+      const pRect = W.panelRect || W.el.querySelector(".aw-panel")?.getBoundingClientRect();
+      const inCone = pRect && isPointInSafeTriangle(
+        ev.clientX, ev.clientY, W.lastSegPtr, pRect, W.panelSide,
         { prev: W.prevPtr }
       );
       if (!inCone) {
@@ -249,7 +257,7 @@ export function openWheel(token) {
         setActive(idx);
       }
     }
-  });
+  }, { passive: true });
   el.addEventListener("pointerover", ev => {
     if (!W) return;
     if (ev.target.closest?.(".aw-panel")) cancelPendingSeg();
@@ -261,9 +269,9 @@ export function openWheel(token) {
         W.lastSegPtr = { x: ev.clientX, y: ev.clientY };
         return;
       }
-      const panel = W.el.querySelector(".aw-panel");
-      const inCone = panel && W.panelSide && W.lastSegPtr && isPointInSafeTriangle(
-        ev.clientX, ev.clientY, W.lastSegPtr, panel.getBoundingClientRect(), W.panelSide,
+      const pRect = W.panelRect || W.el.querySelector(".aw-panel")?.getBoundingClientRect();
+      const inCone = pRect && W.panelSide && W.lastSegPtr && isPointInSafeTriangle(
+        ev.clientX, ev.clientY, W.lastSegPtr, pRect, W.panelSide,
         { prev: W.curPtr || W.prevPtr }
       );
       if (inCone) {

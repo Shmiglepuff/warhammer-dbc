@@ -439,6 +439,8 @@ function renderDockHTML(m, open, hidden = false) {
 
       <div class="wh-sd-cmd-title">ПАНЕЛЬ УПРАВЛЕНИЯ</div>
       <div class="wh-sd-quick" role="group" aria-label="Панель управления системой">
+        ${m.isGM ? `<div role="button" tabindex="0" class="wh-sd-qbtn wh-sd-qbtn-wide" data-sd-act="gmConsole" data-tooltip="Пульт Ведущего 2.0 (Shift+G) — отряд, режимы стола, проверки, таблицы 40k, Хаб кампании"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-relic.webp" alt="" decoding="async"/><span>Пульт Ведущего (Shift+G)</span></div>` : ""}
+        <div role="button" tabindex="0" class="wh-sd-qbtn wh-sd-qbtn-wide" data-sd-act="palette" data-tooltip="Командная палитра (Ctrl+K) — быстрый поиск, навыки, оружие, окна и /команды"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-visor.webp" alt="" decoding="async"/><span>Палитра команд (Ctrl+K)</span></div>
         <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="nexus" data-tooltip="Нексус Сцен — галерея локаций, групп и переходов"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-auspex.webp" alt="" decoding="async"/><span>Нексус Сцен</span></div>
         <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="sector" data-tooltip="Картограф Сектора и обзор звёздных систем"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/psy/psy-navigator.webp" alt="" decoding="async"/><span>Карта Сектора</span></div>
         <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="relations" data-tooltip="Паутина Связей — граф отношений, интриг и фракций"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-rosette.webp" alt="" decoding="async"/><span>Паутина Связей</span></div>
@@ -449,6 +451,7 @@ function renderDockHTML(m, open, hidden = false) {
         <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="command" data-tooltip="Командный Пульт"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-vox-bead.webp" alt="" decoding="async"/><span>Командование</span></div>
         <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="craft" data-tooltip="Мастерская — Крафт, Исследования и Биолаборатория (также доступна во вкладке «Снаряжение» чарника)"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/mod-tech.webp" alt="" decoding="async"/><span>Крафт и Мастерская</span></div>
         <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="trade" data-tooltip="Биржа и Обмен — бартер грузами, рабами, услугами, репутация рынков и калькулятор реквизиции"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-trade.webp" alt="" decoding="async"/><span>Торговля и Обмен</span></div>
+        ${m.isGM ? `<div role="button" tabindex="0" class="wh-sd-qbtn wh-sd-qbtn-wide" data-sd-act="hack" data-tooltip="Конструктор Взломов ГМа — 7 мини-игр, цепочки, персональная выдача игрокам и живой пульт"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-tool.webp" alt="" decoding="async"/><span>Конструктор Взломов (ГМ)</span></div>` : ""}
       </div>
     </div>` : "";
 
@@ -598,6 +601,9 @@ function wireDockInteractions(el) {
       else if (act === "relations") _callbacks.openRelationsGraph?.();
       else if (act === "battles") _callbacks.openBattleHQ?.();
       else if (act === "command") _callbacks.openCommandConsole?.();
+      else if (act === "hack") { if (globalThis.game?.user?.isGM) _callbacks.openHackHub?.(); }
+      else if (act === "gmConsole") { if (globalThis.game?.user?.isGM) _callbacks.openGmScreen?.(); }
+      else if (act === "palette") _callbacks.openCommandPalette?.();
       else if (act === "craft") _callbacks.openCraftWorkshop?.();
       else if (act === "trade") _callbacks.openTradeExchange?.();
       else if (act === "night") {

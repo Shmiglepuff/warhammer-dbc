@@ -1,0 +1,80 @@
+{{!-- Трекер Погони и Скрытности / Тревоги сектора 40k --}}
+<section class="gmc-hub">
+  <nav class="gmc-tabs" role="tablist">
+    <button type="button" class="gmc-tab{{#if isChase}} is-on{{/if}}" data-action="setTab" data-tab="chase"><i class="fa-solid fa-person-running"></i> Погоня 40k</button>
+    <button type="button" class="gmc-tab{{#if isStealth}} is-on{{/if}}" data-action="setTab" data-tab="stealth"><i class="fa-solid fa-user-secret"></i> Скрытность и Тревога</button>
+  </nav>
+
+  <div class="gmc-pane">
+    {{#if isChase}}
+    <div class="gmc-card-box">
+      <div class="gmc-row-flex">
+        <select name="chaseMode" aria-label="Тип погони">
+          {{#each chaseModes}}<option value="{{key}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}
+        </select>
+        <span class="gmc-pill is-warn">Раунд {{chase.round}} · Разрыв: {{chase.gap}} / {{chase.maxGap}} ({{gapMeters}} м)</span>
+        <div class="gmc-row-flex" style="gap:4px">
+          <button type="button" class="gmc-btn gmc-btn-sm" data-action="shiftGap" data-delta="-1">−1 шаг</button>
+          <button type="button" class="gmc-btn gmc-btn-sm" data-action="shiftGap" data-delta="1">+1 шаг</button>
+          <button type="button" class="gmc-btn gmc-btn-sm gmc-btn-pri" data-action="rollChaseRound"><i class="fa-solid fa-dice-d20"></i> Раунд погони</button>
+        </div>
+      </div>
+
+      <div class="gmc-chase-track">
+        {{#each trackCells}}
+        <span class="gmc-track-cell{{#if isPursuer}} is-pur{{/if}}{{#if isRunner}} is-run{{/if}}{{#if isPassed}} is-pass{{/if}}">{{step}}</span>
+        {{/each}}
+      </div>
+
+      <div class="gmc-row-flex">
+        <button type="button" class="gmc-btn gmc-btn-sm" data-action="addRunners"><i class="fa-solid fa-users"></i> + Беглецы (выдел. / партия)</button>
+        <button type="button" class="gmc-btn gmc-btn-sm" data-action="addPursuers"><i class="fa-solid fa-skull"></i> + Преследователи (выдел.)</button>
+        <button type="button" class="gmc-btn gmc-btn-sm" data-action="rollComplication"><i class="fa-solid fa-bolt"></i> Осложнение 40k</button>
+        <button type="button" class="gmc-btn gmc-btn-sm gmc-btn-danger" data-action="resetChase">Сброс</button>
+      </div>
+    </div>
+
+    {{#if chase.lastComplication}}
+    <div class="gmc-card-box">
+      <span class="gmc-cap"><i class="fa-solid fa-triangle-exclamation"></i> {{chase.lastComplication.title}}</span>
+      <p style="margin:0;font-size:12px">{{chase.lastComplication.text}}</p>
+    </div>
+    {{/if}}
+
+    <div class="gmc-form-grid">
+      <div class="gmc-card-box">
+        <span class="gmc-cap-sub">Беглецы ({{chase.runners.length}})</span>
+        {{#each chase.runners}}<div class="gmc-small">• {{name}}</div>{{else}}<p class="gmc-muted">Не добавлены</p>{{/each}}
+      </div>
+      <div class="gmc-card-box">
+        <span class="gmc-cap-sub">Преследователи ({{chase.pursuers.length}})</span>
+        {{#each chase.pursuers}}<div class="gmc-small">• {{name}}</div>{{else}}<p class="gmc-muted">Не добавлены</p>{{/each}}
+      </div>
+    </div>
+    {{/if}}
+
+    {{#if isStealth}}
+    <div class="gmc-card-box">
+      <div class="gmc-row-flex">
+        <span class="gmc-cap"><i class="fa-solid fa-bell"></i> Тревога сектора: {{stealth.alarm}} / {{stealth.maxAlarm}}</span>
+        <span class="gmc-pill is-{{alarmStage.tone}}">{{alarmStage.label}}</span>
+      </div>
+      <div class="gmc-row-flex">
+        <select name="guardPreset" style="flex:1" aria-label="Уровень караула">
+          {{#each guardPresets}}<option value="{{mod}}"{{#if selected}} selected{{/if}}>{{label}} ({{signed}})</option>{{/each}}
+        </select>
+        <select name="alarmWave" style="flex:1" aria-label="Волна при тревоге">
+          <option value="">— без волны подкреплений —</option>
+          {{#each waves}}<option value="{{id}}"{{#if selected}} selected{{/if}}>Волна: {{name}}</option>{{/each}}
+        </select>
+      </div>
+      <div class="gmc-row-flex">
+        <button type="button" class="gmc-btn gmc-btn-sm" data-action="shiftAlarm" data-delta="-1">−1 Тревога</button>
+        <button type="button" class="gmc-btn gmc-btn-sm gmc-btn-danger" data-action="shiftAlarm" data-delta="1">+1 Тревога</button>
+        <button type="button" class="gmc-btn gmc-btn-sm gmc-btn-pri" data-action="rollStealthGroup"><i class="fa-solid fa-eye-slash"></i> Проверка Скрытности отряда</button>
+        <button type="button" class="gmc-btn gmc-btn-sm" data-action="resetStealth">Сброс</button>
+      </div>
+    </div>
+    {{/if}}
+  </div>
+</section>

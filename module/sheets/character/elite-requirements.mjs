@@ -31,7 +31,9 @@ const SKILL_KEYS = {
   "tech-use": "techUse", "tech use": "techUse"
 };
 const GROUP_KEYS = {
-  "common lore": "commonLore", "forbidden lore": "forbiddenLore", "scholastic lore": "scholasticLore",
+  "common lore": "commonLore", "com. lore": "commonLore", "com.lore": "commonLore", "com lore": "commonLore",
+  "forbidden lore": "forbiddenLore", "for. lore": "forbiddenLore", "for.lore": "forbiddenLore", "for lore": "forbiddenLore",
+  "scholastic lore": "scholasticLore", "schol. lore": "scholasticLore", "schol.lore": "scholasticLore", "schol lore": "scholasticLore",
   "trade": "trade", "operate": "operate", "navigation": "navigation", "linguistics": "linguistics"
 };
 const SPEC_RU = {
@@ -39,13 +41,14 @@ const SPEC_RU = {
   astartes: "астартес", inquisition: "инквизиц", imperium: "империум", "imperial creed": "кредо", "adeptus mechanicus": "механикус",
   "adeptus astartes": "астартес", "adeptus arbites": "арбитр", arbites: "арбитр", judgement: "суд",
   psykers: "псайкер", "the warp": "варп", chaos: "хаос", war: "войн", tactics: "тактик",
-  "tactica imperialis": "тактик", armourer: "оружейн", weaponsmith: "оружейн", technomat: "техномат",
+  "tactica imperialis": "тактик", armourer: "оружейн", weaponsmith: "оружейн", engineer: "инженер", technomat: "техномат",
   chymist: "химик", chymistry: "хим", voidship: "пустотн", aeronautica: "аэронав", surface: "наземн",
   stellar: "звёздн", "low gothic": "низкий готик", "high gothic": "высокий готик", thoughtmark: "мыслезнак",
   "chaos marks": "хаос", archeotech: "археотех", occult: "оккульт", legend: "легенд", genetics: "генетик",
   xenobiology: "ксенобиолог", "imperial guard": "гвард", ecclesiarchy: "экклезиарх", administratum: "администрат",
   underworld: "преступн", cryptology: "криптолог", astromancy: "астромант", tech: "тех", imperialis: "империал",
-  merchant: "торгов", intrigue: "интриг", nobility: "знат", bureaucracy: "бюрократ"
+  merchant: "торгов", intrigue: "интриг", nobility: "знат", bureaucracy: "бюрократ", heraldry: "геральд",
+  mechanicum: "механикус"
 };
 const RANK_BONUS = { knows: 0, trained: 10, veteran: 20, expert: 30, master: 40 };
 const rankOk = (rank, need) => Boolean(rank && rank !== "untrained" && (RANK_BONUS[rank] ?? -1) >= need);
@@ -58,10 +61,23 @@ const VIRTUE_ALIASES = {
 /** Проверка одного требования: true / false / null (решает ГМ). */
 export function checkToken(tok, actor, opts = {}) {
   const s = actor?.system || {};
-  const clean = String(tok || "").trim();
+  let clean = String(tok || "").trim();
   if (!clean || GOD_PREFIX_RE.test(clean)) return { ok: null, have: "", skip: true };
+  // Снимаем хвостовые библиографические пояснения «(корбук, стр. 59–60)», «(недоступен лоялистам...)», «(лоялисты Пути Трона...)».
+  clean = clean
+    .replace(/\s*\((?:корбук|глава|стр\.?|недоступен|лоялисты|для\s+)[^)]*\)\s*$/i, "")
+    .replace(/^(?:характеристики|характеристика|влияние)\s+/i, "")
+    .trim();
 
-  const corMax = clean.match(/^Cor\s*(?:≤|<=|не\s+выше)\s*(\d+)$/i);
+  const allCharsMin = clean.match(/^Все\s+характеристики\s*\(кроме\s+Cor\s+и\s+Inf\)\s*от\s*(\d+)$/i);
+  if (allCharsMin) {
+    const need = Number(allCharsMin[1]);
+    const keys = ["ws", "bs", "s", "t", "ag", "int", "per", "wp", "fel"];
+    const minVal = Math.min(...keys.map(k => Number(s.characteristics?.[k]?.total) || 0));
+    return { ok: minVal >= need, have: `мин. ${minVal}` };
+  }
+
+  const corMax = clean.match(/^(?:Порча\s*\(Cor\)|Cor)\s*(?:≤|<=|не\s+выше)\s*(\d+)$/i);
   if (corMax) {
     const v = Number(s.corruption?.value) || 0;
     return { ok: v <= Number(corMax[1]), have: `Cor ${v}` };
@@ -106,7 +122,7 @@ export function checkToken(tok, actor, opts = {}) {
     return { ok: spent >= need, have: `потрачено ${spent}` };
   }
 
-  const x = clean.match(/^(\d[\d\s]*)\s*xp$/i);
+  const x = clean.match(/^(\d[\d\s]*)\s*xp(?:\s*(?:\([^)]*\)|для\s+[^.;]+|\..*))?$/i);
   if (x) {
     const cost = opts.effectiveXpCost != null ? Number(opts.effectiveXpCost) : Number(x[1].replace(/\s/g, ""));
     const existingCount = actorEliteEntries(actor).length;
@@ -129,7 +145,7 @@ export function checkToken(tok, actor, opts = {}) {
     return { ok: hasIt, have: hasIt ? "есть" : "нет" };
   }
 
-  const sk = clean.match(/^([A-Za-z][A-Za-z\- ]*?)\s*(?:\(([^)]+)\))?\s*(?:\+(\d+))?$/);
+  const sk = clean.match(/^([A-Za-z][A-Za-z.\- ]*?)\s*(?:\(([^)]+)\))?\s*(?:\+(\d+))?$/);
   if (sk) {
     const base = sk[1].trim().toLowerCase(), spec = (sk[2] || "").trim().toLowerCase(), need = Number(sk[3] || 0);
     if (SKILL_KEYS[base] && !spec) {

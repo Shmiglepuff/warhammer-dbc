@@ -344,6 +344,11 @@ export function buildMapBackdrop(cw, ch, k, visSectors) {
     <radialGradient id="sxDustCore" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#6fa8e8" stop-opacity=".13"/><stop offset=".45" stop-color="#3c5e98" stop-opacity=".07"/><stop offset="1" stop-color="#040814" stop-opacity="0"/></radialGradient>
     <radialGradient id="sxDustGold" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#e8c47a" stop-opacity=".095"/><stop offset=".52" stop-color="#8a6234" stop-opacity=".04"/><stop offset="1" stop-color="#040814" stop-opacity="0"/></radialGradient>
     <radialGradient id="sxVig" cx="50%" cy="50%" r="72%"><stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".8"/></radialGradient>
+    <pattern id="sxHazardHatch" width="24" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)">
+      <rect width="24" height="24" fill="#7a1510" fill-opacity="0.14"/>
+      <line x1="0" y1="0" x2="0" y2="24" stroke="#d94e2a" stroke-width="6" stroke-opacity="0.24"/>
+      <line x1="12" y1="0" x2="12" y2="24" stroke="#e4a44a" stroke-width="1.1" stroke-opacity="0.18"/>
+    </pattern>
     ${starDefs}
   </defs>`;
 

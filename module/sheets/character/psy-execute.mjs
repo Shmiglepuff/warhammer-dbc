@@ -122,7 +122,11 @@ export async function executePsychotest(sheet, item, opts) {
   phenMod += sustainedPowers.length ? 10 : 0;
 
   let sustainedPsyPhenMod = 0;
+  const sustainedPowerIds = new Set();
+  const sustainedPowerNames = new Set();
   for (const sp of sustainedPowers) {
+    if (sp.id) sustainedPowerIds.add(sp.id);
+    if (sp.name) sustainedPowerNames.add(String(sp.name).trim().toLowerCase());
     const spEv = evaluatePsyEffects(sp, {
       pr: Number(sp.system.manifestedEPR) || curPR || basePR,
       basePR, currentPR: curPR,
@@ -134,7 +138,11 @@ export async function executePsychotest(sheet, item, opts) {
   for (const ef of (actor.effects || [])) {
     if (!ef || ef.disabled || ef.isSuppressed) continue;
     const pe = ef.flags?.["warhammer-dbc"]?.psyEffect;
-    if (pe?.phenomenaMod) sustainedPsyPhenMod += Number(pe.phenomenaMod) || 0;
+    if (!pe?.phenomenaMod) continue;
+    const dupById = pe.powerId && sustainedPowerIds.has(pe.powerId);
+    const dupByName = pe.powerName && sustainedPowerNames.has(String(pe.powerName).trim().toLowerCase());
+    if (dupById || dupByName) continue;
+    sustainedPsyPhenMod += Number(pe.phenomenaMod) || 0;
   }
   if (sustainedPsyPhenMod) {
     phenMod += sustainedPsyPhenMod;
@@ -190,6 +198,7 @@ export async function executePsychotest(sheet, item, opts) {
   }
 
   const curCorVal = Number(actor.system.corruption?.value) || 0;
+  const corAcc = { failure: 0 };
   if (opts.path === "sigilliteRunes") {
     if (opts.sigilliteLedger !== false) {
       const { engineValue, setEngineValue } = await import("../../loyalists/engine.mjs");
@@ -199,7 +208,13 @@ export async function executePsychotest(sheet, item, opts) {
       await setEngineValue(actor, nextPool);
       loyalNotes.push(`Руны Сигиллитов: списано <b>${runeCost}</b> Рун (треб. бPR ${sys.prRequired || 1}×2; остаток: <b>${nextPool}</b>${curPool < runeCost ? " — нехватка Рун!" : ""})`);
     } else {
-      loyalNotes.push("Руны Сигиллитов: обычная выученная психосила — Руны не тратятся.");
+      loyalNotes.push("Руны Сигиллитов: обычная выученная психосила — Руны Реестра не тратятся.");
+    }
+    if (curCorVal >= 31) {
+      loyalNotes.push(`Нестабильность Шифра (Cor ${curCorVal} ≥ 31): модификатор Прорывов от Рун отключён${rv >= 96 && rv <= 99 ? "; бросок 96–99 → <b>+1 Порча от Провала</b>" : ""}.`);
+      if (rv >= 96 && rv <= 99) {
+        corAcc.failure += 1;
+      }
     }
   }
 
@@ -212,7 +227,7 @@ export async function executePsychotest(sheet, item, opts) {
 
   allRolls.push(...await resolveLoyalAndAstralEffects({
     actor, item, sys, isLoyal, curCorVal, success, deg,
-    astroDistObj, astroIntObj, astroDistMod, actorUpdates, loyalNotes
+    astroDistObj, astroIntObj, astroDistMod, actorUpdates, corAcc, loyalNotes
   }));
 
   let corpusTDmg = 0, corpusAddDeg = 0;
@@ -247,7 +262,10 @@ export async function executePsychotest(sheet, item, opts) {
         : baseCyc;
       const freeUsed = actor.items.filter(i => i.type === "psychicPower" && i.system.isSustained
         && i.system.cycleFree && !/Малые/i.test(i.system.subtype || "")).length;
-      const freeMax = Math.ceil((actor.system.characteristics?.int?.bonus ?? 0) / 2);
+      const freeMax = opts.eldar
+        ? (actor.system.characteristics?.wp?.bonus ?? 0)
+        : Math.ceil((actor.system.characteristics?.int?.bonus ?? 0) / 2);
+      const freeCapLabel = opts.eldar ? "W.b" : "½I.b";
       const runeFateFree = opts.path === "runeFate" && opts.runeFateFree !== false;
       const cycleFree = runeFateFree || (cyc > 0 && ePR >= cyc && (minor || freeUsed < freeMax));
       await item.update({
@@ -262,8 +280,8 @@ export async function executePsychotest(sheet, item, opts) {
       sustainLine = `<div class="roll-threshold" style="font-size:0.85em;">${rollIcon("spark","#c98bff")}Поддерживается${runeFateFree
         ? " <b>бесплатно (0 PR)</b> — Руна Судьбы (на 1 манифестацию)"
         : cycleFree
-          ? ` <b>бесплатно</b> — Цикл (${cyc}${eldarPushCycle && !baseCyc ? ", Древнее Мастерство" : ""})${minor ? ", Малая" : `, ${freeUsed + 1}/${freeMax} по ½I.b`}`
-          : ` — тPR −${sys.sustainCost ?? 1}${cyc > 0 ? ` (Цикл ${cyc}: ${ePR < cyc ? `нужен эPR ${cyc}+` : `лимит ½I.b = ${freeMax} занят`})` : ""}`}${negWarn}. Снять — в листе или HUD.</div>`;
+          ? ` <b>бесплатно</b> — Цикл (${cyc}${eldarPushCycle && !baseCyc ? ", Древнее Мастерство" : ""})${minor ? ", Малая" : `, ${freeUsed + 1}/${freeMax} по ${freeCapLabel}`}`
+          : ` — тPR −${sys.sustainCost ?? 1}${cyc > 0 ? ` (Цикл ${cyc}: ${ePR < cyc ? `нужен эPR ${cyc}+` : `лимит ${freeCapLabel} = ${freeMax} занят`})` : ""}`}${negWarn}. Снять — в листе или HUD.</div>`;
     } else {
       await item.update({
         "system.manifestedEPR": ePR, "system.manifestedBPR": basePR, "system.manifestedDoS": deg
@@ -287,6 +305,10 @@ export async function executePsychotest(sheet, item, opts) {
   }
 
   if (Object.keys(actorUpdates).length) await actor.update(actorUpdates);
+  if (corAcc.failure > 0) {
+    const baseCorNow = Number(actor.system.corruption?.value) || 0;
+    await actor.update({ "system.corruption.value": baseCorNow + corAcc.failure }, { whFailureCor: true });
+  }
 
   await ChatMessage.create(applyChatMode({
     speaker: ChatMessage.getSpeaker({ actor }),

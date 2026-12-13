@@ -267,7 +267,12 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
 
   // Доп. попадания по Орде (стр. 54): Blast(X) +X, Flame +1, Power Field +1,
   // Spray +Rng/5 (▼). Применяются, только если цель урона — Орда.
-  const hordeHits = (wProps.find(p => p.key === "blast")?.rating || 0)
+  const blastEntry = wProps.find(p => p.key === "blast");
+  const blastRaw = blastEntry?.ratingText ?? blastEntry?.rating ?? 0;
+  const blastHordeHits = Number.isFinite(Number(blastRaw))
+    ? Math.max(0, Number(blastRaw))
+    : (/rng\s*\/\s*5\s*\+\s*1/i.test(String(blastRaw)) ? Math.floor((Number(sys.range) || 0) / 5) + 1 : 0);
+  const hordeHits = blastHordeHits
     + (wProps.some(p => p.key === "flame") ? 1 : 0)
     + (wp.powerField ? 1 : 0)
     + (wp.spray ? Math.floor((Number(sys.range) || 0) / 5) : 0);
@@ -315,7 +320,7 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
       data-bane-rating="${wp.baneRating || 0}"
       data-distortion="${wp.distortionRating || 0}"
       data-weapon-props="${esc(wProps.map(p => p.key).join(","))}"
-      data-tainted="${(wp.tainted || wp.taintedRating > 0) ? 1 : 0}"
+      data-tainted="${wp.taintedCorB ? 1 : 0}"
       data-is-daemon="${actor.type === "daemon" ? 1 : 0}"
       data-template="${(wp.spray || wProps.some(p => p.key === "blast")) ? 1 : 0}"
       data-subtype="${esc(dmgSubtype)}">

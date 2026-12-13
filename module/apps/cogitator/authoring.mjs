@@ -171,6 +171,12 @@ export function wireEditListeners(app, el, rerender) {
   el.querySelector("[name=info-ward]")?.addEventListener("change", e => {
     d.infoWard = Math.max(0, Math.min(20, Math.trunc(Number(e.target.value) || 0)));
   });
+  el.querySelector("[name=hack-game]")?.addEventListener("change", e => {
+    d.hackGame = String(e.target.value || "auto");
+  });
+  el.querySelector("[name=allow-player-self-hack]")?.addEventListener("change", e => {
+    d.allowPlayerSelfHack = e.target.checked;
+  });
   el.querySelector("[name=draft-private]")?.addEventListener("change", e => {
     app.draftPrivate = e.target.checked;
   });
@@ -200,7 +206,6 @@ export function wireEditListeners(app, el, rerender) {
     setOwners([]);
     rerender();
   });
-
   d.binaryAccess ||= { techpriest: true, users: [] };
   el.querySelector("[name=bin-techpriest]")?.addEventListener("change", e => { d.binaryAccess.techpriest = e.target.checked; });
   el.querySelectorAll("[data-binuser]").forEach(cb => cb.addEventListener("change", e => {

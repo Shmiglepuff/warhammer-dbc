@@ -1420,8 +1420,8 @@ test("3D-axis rotating RGBA WebP celestials, classic Black Hole, clean stars, en
   assert.ok(!mapSvgSrc.includes("MAP_ART.keyRing") && !mapSvgSrc.includes("MAP_ART.protRing") && !mapSvgSrc.includes("MAP_ART.reticle"),
     "map-svg.mjs must not overlay heavy metallic ring/reticle images around stars");
   assert.ok(!mapSvgSrc.includes('class="spk"'), "map-svg.mjs must not draw cross spike lines on stars");
-  assert.ok(mapSvgSrc.includes("sec-outline") && mapSvgSrc.includes("hazardAnchor"),
-    "map-svg.mjs must render clean open-space sector outline (edit/sel only) and center hazard rings on enclosed systems");
+  assert.ok(mapSvgSrc.includes("sec-outline") && mapSvgSrc.includes("hazard-hatch") && mapSvgSrc.includes("hazard-cordon") && mapSvgSrc.includes("void-abyss"),
+    "map-svg.mjs must render clean open-space sector outline, exact-contour Imperial Interdiction hazard zones, and starless pitch-black dead void zones");
 });
 
 test("resolveCelestialBodyIcon prioritizes molten lava worlds over corrosive fumes", async () => {

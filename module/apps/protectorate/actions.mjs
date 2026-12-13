@@ -528,13 +528,14 @@ export function resupplyShipAtProtectorate(shipActor, sysActor, wantMonths = nul
   return gmLocked("Снабжение корабля со складов Протектората выполняет Мастер.", async () => {
     const st = getProtectorateState(), useSandbox = !!st.sandboxMode;
     const maxSupplies = Number(shipActor.system?.derived?.supplies?.max) || Number(shipActor.system?.supplies?.max) || SHIP_MAX_SUPPLIES;
-    const calc = computeShipResupplyCost(shipActor.system?.supplies?.value, wantMonths, maxSupplies);
+    const curSupplies = shipActor.system?.derived?.supplies?.value ?? (Number(shipActor.system?.supplies?.value) || 0);
+    const calc = computeShipResupplyCost(curSupplies, wantMonths, maxSupplies);
     if (calc.months <= 0) { ui.notifications?.info(`${shipActor.name}: припасы уже полны (${maxSupplies} мес.).`); return false; }
     if (!useSandbox && !canAffordStockpile(st.stockpile, calc.cost)) {
       ui.notifications?.warn(`На складах недостаточно Провизии (нужно ${calc.cost.provisions}).`);
       return false;
     }
-    const nextVal = (Number(shipActor.system?.supplies?.value) || 0) + calc.months;
+    const nextVal = curSupplies + calc.months;
     if (!(await deductAndApplyShipUpdate(st, calc.cost, useSandbox, () => shipActor.update({ "system.supplies.value": nextVal }),
       "resupplyShipAtProtectorate", `Не удалось пополнить припасы «${shipActor.name}» — склад восстановлен.`))) return false;
     ui.notifications?.info(`${shipActor.name}: пополнено +${calc.months} мес. припасов (теперь ${nextVal} мес.).`);

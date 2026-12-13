@@ -104,7 +104,6 @@ export function renderMap(el, ctx) {
   const visSectors = A.sectors.filter(vis);
   const backdrop = buildMapBackdrop(cw, ch, k, visSectors);
   const placed = systems.filter(s => s.pos);
-  const hazardAnchor = new Map();
   const xenosAnchor = new Map();
 
   const zoneArea = z => {
@@ -128,23 +127,31 @@ export function renderMap(el, ctx) {
         <path class="body" d="${d}"/></g>`;
     }
 
+    if (z.kind === "void") {
+      return `<g class="sx-zone z-void ${isSel("zone", z.id) ? "sel" : ""} ${z.gmOnly ? "gmonly" : ""}" data-k="zone" data-id="${z.id}" style="--c:${kd.color}">
+        <path class="void-fade f5" d="${d}"/>
+        <path class="void-fade f4" d="${d}"/>
+        <path class="void-fade f3" d="${d}"/>
+        <path class="void-fade f2" d="${d}"/>
+        <path class="void-fade f1" d="${d}"/>
+        <path class="void-abyss" d="${d}"/>
+        <path class="body" d="${d}"/></g>`;
+    }
+
+    if (z.kind === "hazard") {
+      return `<g class="sx-zone z-hazard ${isSel("zone", z.id) ? "sel" : ""} ${z.gmOnly ? "gmonly" : ""}" data-k="zone" data-id="${z.id}" style="--c:${kd.color}">
+        <path class="hazard-hatch" d="${d}" fill="url(#sxHazardHatch)"/>
+        <path class="hazard-glow" d="${d}"/>
+        <path class="hazard-cordon" d="${d}"/>
+        <path class="body" d="${d}"/></g>`;
+    }
+
     const art = z.kind === "nebula"
       ? (NEBULA_VARIANTS[z.variant]?.art || ZONE_ART.nebula)
       : (ZONE_ART[z.kind] || ZONE_ART.hazard);
     let aw, ah, rot = 0;
     const stormScale = (z.kind === "warpstorm" || z.kind === "chaos") ? 1.04 : 1.22;
-    if (z.kind === "hazard") {
-      // Если кордон/карантин окружает конкретную систему (например «Осуждённый-IX»),
-      // жёстко центрируем кольцо ровно на её координатах — без смещения на любом масштабе.
-      const inside = placed.filter(s => inPoly(s.pos, z.poly));
-      if (inside.length === 1) {
-        cx = inside[0].pos[0];
-        cy = inside[0].pos[1];
-      }
-      const side = Math.min(bw, bh) * 1.14;
-      aw = side; ah = side; rot = 0;
-      hazardAnchor.set(z.id, { cx, cy, r: side * 0.44 });
-    } else if (bh > bw * 1.16) {
+    if (bh > bw * 1.16) {
       aw = bh * stormScale;
       ah = Math.max(bw * (stormScale + 0.06), aw * 0.72);
       rot = 90 + ((hashStr(z.id) % 21) - 10);
@@ -400,24 +407,6 @@ export function renderMap(el, ctx) {
   }
   for (const z of A.zones.filter(vis)) {
     const kd = ZONE_KINDS[z.kind] || ZONE_KINDS.hazard;
-    const ha = hazardAnchor.get(z.id);
-    if (ha) {
-      const zName = z.name || kd.label;
-      const zFs = 11.2 * k;
-      const w = zName.length * zFs * 0.72 + zFs * 0.5;
-      const h = zFs * 1.18;
-      // Строго по центру кольца (ha.cx): сначала пробуем снизу под кольцом, затем сверху — без наложения на имя субсектора и системы
-      const yCand = [ha.cy + ha.r + zFs * 1.05, ha.cy - ha.r - 6 * k];
-      let ly = yCand[0], bestPen = Infinity;
-      for (const y of yCand) {
-        const b = [ha.cx - w / 2, y - h, ha.cx + w / 2, y + 2 * k];
-        const pen = boxAreaHit(b);
-        if (pen < bestPen) { bestPen = pen; ly = y; if (pen === 0) break; }
-      }
-      boxes.push([ha.cx - w / 2, ly - h, ha.cx + w / 2, ly + 2 * k]);
-      areaSvg.push(`<text class="sx-zone-name ${isSel("zone", z.id) ? "sel" : ""}" x="${ha.cx.toFixed(1)}" y="${ly.toFixed(1)}" style="font-size:${zFs.toFixed(2)}px;--c:${kd.color}" data-k="zone" data-id="${z.id}">${esc(zName)}</text>`);
-      continue;
-    }
     const xa = xenosAnchor.get(z.id);
     if (xa) {
       const zName = z.name || kd.label;

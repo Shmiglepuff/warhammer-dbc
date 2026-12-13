@@ -3,6 +3,7 @@
 
 import {
   RELATION_KINDS,
+  PERSONAL_RELATION_KINDS,
   TRUST_SCALE,
   linkKindMeta,
   npcStatusMeta,
@@ -31,7 +32,8 @@ export function buildRelationsContext(actor, sheet = null) {
 
   const countByKind = {};
   for (const r of rawList) {
-    countByKind[r.link.kind] = (countByKind[r.link.kind] || 0) + 1;
+    const k = r.link.bondScope === "personal" ? `p:${r.link.personalKind || "colleague"}` : r.link.kind;
+    countByKind[k] = (countByKind[k] || 0) + 1;
   }
 
   const cards = rawList.map(({ link, otherId, direction }) => {
@@ -104,19 +106,31 @@ export function buildRelationsContext(actor, sheet = null) {
   const selfKn = reg.knownNpcs[actor.id] || null;
   const selfScope = selfKn?.scope || "none";
 
+  const allKindFilters = [
+    ...RELATION_KINDS.map(k => ({
+      ...k,
+      count: countByKind[k.key] || 0,
+      active: k.key === activeFilter
+    })),
+    ...PERSONAL_RELATION_KINDS.map(k => {
+      const fKey = `p:${k.key}`;
+      return {
+        ...k,
+        key: fKey,
+        label: `♦ ${k.label}`,
+        count: countByKind[fKey] || 0,
+        active: fKey === activeFilter
+      };
+    })
+  ];
+
   return {
     isGM,
     total: cards.length,
     cards,
     activeFilter,
-    kindFilters: RELATION_KINDS.map(k => ({
-      ...k,
-      count: countByKind[k.key] || 0,
-      active: k.key === activeFilter
-    })),
-    activeKindFilters: RELATION_KINDS
-      .map(k => ({ ...k, count: countByKind[k.key] || 0, active: k.key === activeFilter }))
-      .filter(k => !cards.length || k.count > 0 || k.active),
+    kindFilters: allKindFilters,
+    activeKindFilters: allKindFilters.filter(k => !cards.length || k.count > 0 || k.active),
     canAdd,
     availableTargetsCount: targets.length,
     isNpcSelf,

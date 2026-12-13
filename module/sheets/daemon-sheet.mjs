@@ -208,7 +208,20 @@ export class WarhammerDaemonSheet extends WarhammerCharacterSheet {
     const custom = !SIGIL_PATHS.has(path);
     const tint = custom ? null : allegianceMeta(this.actor.system.allegiance || "undivided").color;
     await this.actor.update({ img: path, "prototypeToken.texture.src": path, "prototypeToken.texture.tint": tint });
-    for (const t of this.actor.getActiveTokens()) await t.document.update({ "texture.src": path, "texture.tint": tint });
+    const byScene = new Map();
+    for (const t of this.actor.getActiveTokens()) {
+      const doc = t?.document;
+      const sc = doc?.parent ?? t?.scene;
+      if (!doc?.id) continue;
+      if (sc?.updateEmbeddedDocuments) {
+        let list = byScene.get(sc);
+        if (!list) { list = []; byScene.set(sc, list); }
+        list.push({ _id: doc.id, "texture.src": path, "texture.tint": tint });
+      } else {
+        await doc.update({ "texture.src": path, "texture.tint": tint });
+      }
+    }
+    for (const [sc, updates] of byScene) await sc.updateEmbeddedDocuments("Token", updates);
   }
 
   // Тест Варп-Нестабильности (W+0 + Локус Цепей +Inf; учёт Истончения Завесы сцены).

@@ -127,6 +127,8 @@
           <label class="cge-check-row"><input type="checkbox" name="hackable" {{#if hackable}}checked{{/if}}/><span><b>Можно взломать</b> (кнопка «ВЗЛОМ» в консоли)</span></label>
           <label class="cge-field"><span>Уровень защиты</span><select name="security">{{#each securityOptions as |o|}}<option value="{{o.key}}" {{#if o.selected}}selected{{/if}}>{{o.label}} ({{o.modStr}})</option>{{/each}}</select></label>
           <label class="cge-field" data-tooltip="Инфограждение (DoomBC стр. 368): авто-Ст.У. защиты от вторжения и ноотургии"><span>Инфограждение (0–20)</span><input type="number" name="info-ward" value="{{infoWard}}" min="0" max="20"/></label>
+          <label class="cge-field" data-tooltip="Механика интерактивного взлома этого когитатора"><span>Мини-игра взлома</span><select name="hack-game">{{#each hackGameOptions as |o|}}<option value="{{o.key}}" {{#if o.selected}}selected{{/if}}>{{o.label}}</option>{{/each}}</select></label>
+          <label class="cge-check-row" data-tooltip="Если снято — игроки при взломе отправляют запрос ГМу на мини-игру или бросают 1d100"><input type="checkbox" name="allow-player-self-hack" {{#if allowPlayerSelfHack}}checked{{/if}}/><span><b>Игроки запускают мини-игру сами</b> (иначе — через выдачу ГМа)</span></label>
         </div>
       </section>
 
@@ -190,6 +192,7 @@
     <span class="cog-sec">ЗАЩИТА: {{secLabel}}{{#if infoWard}} · ИНФ.{{infoWard}}{{/if}}</span>
     {{#if lockLeft}}<span class="cog-lock">БЛОКИРОВКА <b>{{lockLeft}}</b> С</span>{{/if}}
     {{#if hackable}}<button type="button" class="cog-hackbtn" data-act="hack" title="Попытка взлома (Tech-Use + Security)"><i class="fa-solid fa-bolt"></i> ВЗЛОМ</button>{{/if}}
+    {{#if (and isGM hackable)}}<button type="button" class="cog-hackbtn" data-act="push-hack" title="Выдать мини-игру взлома этого когитатора персонально игроку"><i class="fa-solid fa-paper-plane"></i> ИГРОКУ</button>{{/if}}
     {{#if (and isGM hasHackedAny)}}<button type="button" class="cog-hackbtn" data-act="reset-hacks" title="Сбросить взлом и снова заблокировать"><i class="fa-solid fa-lock"></i> СБРОС</button>{{/if}}
     {{#if isGM}}<button type="button" class="cog-hackbtn" data-act="pin-scene" title="Поставить кнопкой на сцену"><i class="fa-solid fa-map-pin"></i> НА СЦЕНУ</button>{{/if}}
     {{#if canEdit}}<button type="button" class="cog-hackbtn" data-act="edit" title="Режим правки"><i class="fa-solid fa-pen"></i> ПРАВКА</button>{{/if}}

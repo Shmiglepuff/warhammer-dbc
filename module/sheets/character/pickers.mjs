@@ -13,9 +13,9 @@ const loadGrantLists = () => import("./grant-lists.mjs");
 export class PickerMixin {
   _createTraitsFromList(list, source = "") { return loadGrantLists().then(m => m.createTraitsFromList(this.actor, list, source)); }
   _splitTopLevel(str) { return splitTopLevel(str); }
-  _createTalentsFromList(list, source = "") { return loadGrantLists().then(m => m.createTalentsFromList(this.actor, list, source)); }
+  _createTalentsFromList(list, source = "", opts = {}) { return loadGrantLists().then(m => m.createTalentsFromList(this.actor, list, source, opts)); }
   _buildStartingTalentPlan(rawList) { return loadGrantLists().then(m => m.buildStartingTalentPlan(rawList)); }
-  _applyStartingTalents(rawList, source = "", talentPicks = null) { return loadGrantLists().then(m => m.applyStartingTalents(this, rawList, source, talentPicks)); }
+  _applyStartingTalents(rawList, source = "", talentPicks = null, opts = {}) { return loadGrantLists().then(m => m.applyStartingTalents(this, rawList, source, talentPicks, opts)); }
   _openItemPicker(kind) { return openItemPicker(this, kind); }
   _dynamicTalentOptions(doc, kind, charApts) { return dynamicTalentOptions(this.actor, doc, kind, charApts); }
   _dynamicTalentCostRange(doc, charApts, kind) { return dynamicTalentCostRange(this.actor, doc, charApts, kind); }

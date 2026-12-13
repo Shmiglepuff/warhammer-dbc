@@ -107,7 +107,7 @@ export const ACTOR_SYNC_KEYS = Object.freeze({
   drug: Object.freeze([
     "description", "effect", "afterEffect", "drugCategory", "deliveryMethod",
     "statMods", "afterEffectStatMods", "specialEffects", "afterEffectSpecial",
-    "addiction", "duration", "availability", "weight", "hasAfterEffect",
+    "duration", "availability", "weight", "hasAfterEffect",
     "afterEffectDice", "afterEffectCharDamage", "poisonVector",
     "poisonTestChar", "poisonTestMod", "poisonEffect", "drukhari", "book", "source"
   ]),
@@ -177,12 +177,12 @@ export const ACTOR_SYNC_KEYS = Object.freeze({
   component: Object.freeze([
     "kind", "power", "space", "sp", "rarity", "hulls", "aspects",
     "description", "essential", "external", "lcBonus", "pcBonus",
-    "modChar", "modValue", "shipProps", "hull", "chars", "weapon", "book", "source"
+    "modChar", "modValue", "shipProps", "hull", "chars", "book", "source"
   ]),
   cargo: Object.freeze([
-    "description", "notes", "cargoType", "lc", "rarity", "rarityManual", "baseRarity",
+    "description", "cargoType", "lc", "rarity", "rarityManual", "baseRarity",
     "shipSupply", "xenos", "astartes", "archeotech", "contraband", "heretical", "perishable", "volatile",
-    "price", "origin", "consignee", "buyers", "book", "source"
+    "book", "source"
   ]),
   vehicleGear: Object.freeze([
     "description", "availability", "category", "compatible",
@@ -197,6 +197,16 @@ export const ACTOR_SYNC_KEYS = Object.freeze({
 export const IMPLANT_SHIELD_DEF_KEYS = Object.freeze([
   "enabled", "shieldNature", "shieldType", "ratingMin",
   "ratingMax", "overloadThreshold", "isSpecialRating"
+]);
+
+// Статические поля орудия корабельного компонента (сектор обстрела weapon.arc — состояние установки на корабле).
+export const COMPONENT_WEAPON_DEF_KEYS = Object.freeze([
+  "wType", "strength", "damage", "crit", "range"
+]);
+
+// Статические поля зависимости препарата (runtime-флаг addiction.isAddicted сохраняется).
+export const DRUG_ADDICTION_DEF_KEYS = Object.freeze([
+  "hasAddiction", "minDose", "testChar", "testMod", "frequency", "penalty"
 ]);
 
 export const TRAIT_FX0 = Object.freeze({
@@ -215,7 +225,11 @@ export const TRAIT_FX0 = Object.freeze({
   sizeMod: 0,
   initMod: 0,
   speedMod: 0,
-  woundsBonus: 0
+  woundsBonus: 0,
+  machine: 0,
+  flyer: 0,
+  reactionsMod: 0,
+  stacksNaturalArmourWithMachine: false
 });
 
 export const TRAIT_SYSTEM_RESET = Object.freeze({
@@ -229,6 +243,7 @@ export const TRAIT_SYSTEM_RESET = Object.freeze({
   rating: 0,
   hasRating2: false,
   rating2: 0,
+  stacksNaturalArmourWithMachine: false,
   weaponProps: []
 });
 

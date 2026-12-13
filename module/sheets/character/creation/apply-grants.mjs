@@ -51,7 +51,7 @@ export async function applyCreationGrants(sheet, ctx, { appliedPaths, nlx }) {
     : talentPicks;
 
   const srcLabel = `${race?.label || raceKey}${arch ? ` / ${arch.name}` : ""}`;
-  let talents = await sheet._applyStartingTalents(talFiltered, srcLabel, picksFiltered);
+  let talents = await sheet._applyStartingTalents(talFiltered, srcLabel, picksFiltered, { idempotentStackable: true });
 
   const rawFreeList = Array.isArray(freeTalentPicks)
     ? freeTalentPicks
@@ -59,18 +59,40 @@ export async function applyCreationGrants(sheet, ctx, { appliedPaths, nlx }) {
       ? [...(freeTalentPicks.t1 || []), ...(freeTalentPicks.t2 || []), ...(freeTalentPicks.t3 || [])]
       : []);
   if (rawFreeList.length) {
-    const cleanFree = rawFreeList
-      .map(n => String(n || "").split("/")[0].trim())
-      .filter(n => n && !isRemovedTalent(n));
-    if (cleanFree.length) {
-      talents += await sheet._createTalentsFromList(cleanFree, `${srcLabel} (свободный выбор)`);
+    const STACK_RE = /^(?:psy\s+rating|sound\s+constitution)$/i;
+    const seenNonStack = new Set();
+    const cleanFree = [];
+    for (const raw of rawFreeList) {
+      const n = String(raw || "").split("/")[0].trim();
+      if (!n || isRemovedTalent(n)) continue;
+      if (STACK_RE.test(n)) {
+        cleanFree.push(n);
+      } else {
+        const lk = n.toLowerCase();
+        if (seenNonStack.has(lk)) continue;
+        seenNonStack.add(lk);
+        cleanFree.push(n);
+      }
+    }
+    const alreadyFree = actor.getFlag?.("warhammer-dbc", "creationFreeTalentsApplied");
+    if (cleanFree.length && !alreadyFree) {
+      talents += await sheet._createTalentsFromList(cleanFree, `${srcLabel} (свободный выбор)`, { stackOnExisting: true });
+      if (typeof actor.setFlag === "function") await actor.setFlag("warhammer-dbc", "creationFreeTalentsApplied", true);
     }
   }
   if (divFx?.talents?.length) {
-    talents += await sheet._applyStartingTalents(divFx.talents, `Предсказание: ${divination?.name || divination?.id || ""}`);
+    const alreadyDiv = actor.getFlag?.("warhammer-dbc", "creationDivTalentsApplied");
+    if (!alreadyDiv) {
+      talents += await sheet._createTalentsFromList(divFx.talents, `Предсказание: ${divination?.name || divination?.id || ""}`, { stackOnExisting: true });
+      if (typeof actor.setFlag === "function") await actor.setFlag("warhammer-dbc", "creationDivTalentsApplied", true);
+    }
   }
   if (hwFx?.talents?.length) {
-    talents += await sheet._createTalentsFromList(hwFx.talents, `Родной мир: ${homeworld.name || hwFx.entry?.name || homeworld.key}`);
+    const alreadyHw = actor.getFlag?.("warhammer-dbc", "creationHwTalentsApplied");
+    if (!alreadyHw) {
+      talents += await sheet._createTalentsFromList(hwFx.talents, `Родной мир: ${homeworld.name || hwFx.entry?.name || homeworld.key}`, { stackOnExisting: true });
+      if (typeof actor.setFlag === "function") await actor.setFlag("warhammer-dbc", "creationHwTalentsApplied", true);
+    }
   }
 
   const psyText = [...talRaw, race?.talentsNote, past?.talentsNote, sub?.talentsNote, arch?.talentsNote].filter(Boolean).join(" ");
@@ -141,6 +163,7 @@ export async function applyCreationGrants(sheet, ctx, { appliedPaths, nlx }) {
       delete itemData._id;
       delete itemData.folder;
       delete itemData.sort;
+      itemData.system = { ...(itemData.system || {}), cost: 0, granted: true };
       data.push(itemData);
       existingFaithNames.add(doc.name);
     }
@@ -168,19 +191,23 @@ export async function applyCreationGrants(sheet, ctx, { appliedPaths, nlx }) {
       if (col === "warhammer-dbc.talents") {
         if (!cachedTalentLib) {
           const { TALENT_LIBRARY } = await import("../../../constants/talents-library.mjs");
-          cachedTalentLib = (TALENT_LIBRARY || []).map(t => ({
-            name: t.name,
-            type: "talent",
-            img: "icons/svg/book.svg",
-            system: {
-              tier: Number(t.tier) || 1,
-              requirement: t.requirement || "",
-              benefit: t.benefit || "",
-              notes: t.notes || "",
-              aptitudes: Array.isArray(t.aptitudes) ? t.aptitudes : [],
-              specialization: t.specialization || ""
-            }
-          }));
+          cachedTalentLib = (TALENT_LIBRARY || []).map(t => {
+            const src = t.system || t;
+            return {
+              name: t.name,
+              type: "talent",
+              img: t.img || "icons/svg/book.svg",
+              system: {
+                ...(t.system ? JSON.parse(JSON.stringify(t.system)) : {}),
+                tier: Number(src.tier) || 1,
+                requirement: src.requirement || "",
+                benefit: src.benefit || "",
+                notes: src.notes || "",
+                aptitudes: Array.isArray(src.aptitudes) ? [...src.aptitudes] : [],
+                specialization: src.specialization || ""
+              }
+            };
+          });
         }
         return cachedTalentLib;
       }

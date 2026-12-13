@@ -281,6 +281,41 @@ export const WORLD_SETTING_ITEMS = Object.freeze([
 
   // ── Сцена и архив (world) ────────────────────────────────────────────────
   {
+    key: "hackMinigamesMode",
+    section: "world",
+    subgroup: "scene",
+    scope: "world",
+    kind: "segmented",
+    valueType: "string",
+    default: "hybrid",
+    label: "Мини-игры взлома и отмычек",
+    desc: "Гибридный режим даёт форы в мини-играх от Tech-Use / Security / инструментов и оставляет кнопку быстрого броска 1d100 для когитаторов, дверей и кибервзлома.",
+    options: [
+      { value: "hybrid", label: "Гибрид (игры + 1d100)" },
+      { value: "minigame_only", label: "Только мини-игры" },
+      { value: "dice_only", label: "Только 1d100" }
+    ],
+    keywords: "взлом отмычки мини-игры когитатор замок дверь матрица лабиринт сигнал вордл"
+  },
+  {
+    key: "hackTimeScale",
+    section: "world",
+    subgroup: "scene",
+    scope: "world",
+    kind: "segmented",
+    valueType: "string",
+    default: "1",
+    label: "Таймер мини-игр взлома",
+    desc: "Глобальный множитель времени на прохождение всех 7 мини-игр взлома (можно дополнительно переопределять на конкретном вызове).",
+    options: [
+      { value: "0.75", label: "×0.75 жёстче" },
+      { value: "1", label: "×1.0 стандарт" },
+      { value: "1.3", label: "×1.3 спокойнее" },
+      { value: "1.6", label: "×1.6 мягко" }
+    ],
+    keywords: "взлом таймер время скорость мини-игры"
+  },
+  {
     key: "shipTokenArt",
     section: "world",
     subgroup: "scene",

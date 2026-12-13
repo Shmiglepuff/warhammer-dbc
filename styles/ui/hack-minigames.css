@@ -1,0 +1,1773 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   WARHAMMER DBC — СИСТЕМА МИНИ-ИГР ВЗЛОМА И ОТМЫЧЕК (7 МЕХАНИК)
+   Живописный стиль Rogue Trader / Reliquary во всех 7 темах системы:
+   Империум · Нострамо · Кхорн · Нургл · Тзинч · Слаанеш · Хаос Неделимый.
+   Использует родные живописные текстуры корпуса, кнопок и колодцев (--cs-*, --rt-*).
+   Без backdrop-filter (стабильные 60 FPS поверх WebGL-канваса Foundry).
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. Корпус, прокрутка (AGENTS.md) и сброс кнопок Foundry ─────────────── */
+
+.application.wh-hack-app > .window-content,
+.application.wh-hack-hub > .window-content {
+  position: relative !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--cs-acc, #5bf0a8) 10%, transparent), transparent 56%),
+    linear-gradient(180deg, rgba(3, 5, 8, 0.36), rgba(3, 5, 8, 0.72)),
+    var(--cs-canvas-url, none) center / cover no-repeat,
+    var(--cs-bg-0, #060908) !important;
+  color: var(--cs-ink, #e2d7be);
+  font-family: var(--cs-f-body, "WH PT Serif", Georgia, serif);
+}
+
+.wh-hack-app button,
+.wh-hack-hub button {
+  height: auto !important;
+  min-height: 0;
+  line-height: 1.25 !important;
+  margin: 0;
+  box-shadow: none;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.hk-shell,
+.hk-hub-shell {
+  --hk-fg: var(--cs-acc, #5bf0a8);
+  --hk-accent: var(--cs-acc-hi, #b8ffdc);
+  --hk-well: var(--rt-well, #050907);
+  --hk-plate: var(--rt-plate, #0d1512);
+  --hk-plate2: var(--rt-plate-2, #15211b);
+  --hk-rim: var(--cs-rim, #c49c4e);
+  --hk-rim-hi: var(--cs-rim-hi, #f0d48a);
+  --hk-line: var(--cs-line, rgba(196, 156, 78, 0.32));
+  --hk-ink: var(--cs-ink, #e2d7be);
+  --hk-ink-hi: var(--cs-ink-hi, #f6edd6);
+  --hk-muted: var(--cs-muted, #92a99c);
+  --hk-ok: var(--wh-ok, #5ee39a);
+  --hk-warn: var(--wh-warn, #f2b84b);
+  --hk-danger: var(--wh-fail, #ff6b6b);
+  --hk-crit: var(--wh-crit, #ffd978);
+
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ── 2. Живописные кнопки, медальоны и инпуты в стиле Reliquary ──────────── */
+
+.hk-ico-badge {
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--hk-rim) 78%, #000);
+  background:
+    radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--hk-fg) 26%, transparent), transparent 72%),
+    var(--rt-chat-ico-url, linear-gradient(180deg, var(--hk-plate2), var(--hk-well))) center / 100% 100% no-repeat;
+  color: var(--hk-rim-hi);
+  font-size: 16px;
+  text-shadow: 0 0 8px color-mix(in srgb, var(--hk-fg) 40%, #000);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.2), 0 3px 8px rgba(0, 0, 0, 0.72);
+}
+
+.hk-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 13px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--hk-rim) 64%, #000);
+  background:
+    linear-gradient(180deg, rgba(255, 242, 204, 0.08), rgba(0, 0, 0, 0.28)),
+    var(--rt-chat-btn-url, linear-gradient(180deg, var(--hk-plate2), var(--hk-plate))) center / 100% 100% no-repeat;
+  color: var(--hk-ink-hi);
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+  font-size: calc(12.5px + var(--wfz, 0px));
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.16), 0 3px 8px rgba(0, 0, 0, 0.65);
+  transition: border-color 0.14s, color 0.14s, box-shadow 0.14s, filter 0.14s, transform 0.08s;
+}
+.hk-btn:hover:not(:disabled) {
+  border-color: var(--hk-rim-hi);
+  color: #ffffff;
+  filter: brightness(1.16);
+  box-shadow: inset 0 1px 0 rgba(255, 245, 215, 0.28), 0 0 12px var(--cs-glow, rgba(91, 240, 168, 0.34));
+}
+.hk-btn:active:not(:disabled) { transform: translateY(1px); }
+.hk-btn:disabled { opacity: 0.38; cursor: not-allowed; filter: grayscale(0.3); }
+.hk-btn.sm { padding: 4px 9px; font-size: calc(11.5px + var(--wfz, 0px)); }
+.hk-btn.primary {
+  border-color: color-mix(in srgb, var(--hk-fg) 70%, var(--hk-rim-hi));
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--hk-fg) 26%, transparent), color-mix(in srgb, var(--hk-fg) 8%, rgba(0, 0, 0, 0.45))),
+    var(--rt-chat-btn-url, linear-gradient(180deg, var(--hk-plate2), var(--hk-well))) center / 100% 100% no-repeat;
+  color: #ffffff;
+}
+.hk-btn.primary:hover:not(:disabled) {
+  border-color: var(--hk-accent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 0 14px color-mix(in srgb, var(--hk-fg) 52%, transparent);
+}
+.hk-btn.dice {
+  border-color: color-mix(in srgb, var(--hk-rim-hi) 75%, #000);
+  color: var(--hk-rim-hi);
+}
+.hk-btn.danger {
+  border-color: color-mix(in srgb, var(--hk-danger) 62%, #000);
+  color: color-mix(in srgb, var(--hk-danger) 88%, #fff);
+}
+.hk-btn.danger:hover:not(:disabled) {
+  border-color: var(--hk-danger);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--hk-danger) 42%, transparent);
+}
+
+.hk-icon-btn {
+  width: 30px;
+  height: 30px !important;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--hk-rim) 58%, #000);
+  background: var(--rt-rail-btn-url, linear-gradient(180deg, var(--hk-plate2), var(--hk-well))) center / 100% 100% no-repeat;
+  color: var(--hk-rim-hi);
+  cursor: pointer;
+}
+.hk-icon-btn:hover {
+  border-color: var(--hk-rim-hi);
+  color: #ffffff;
+  filter: brightness(1.2);
+}
+
+/* ── 3. Компактная шапка мини-игры с встроенной кромкой таймера ──────────── */
+
+.hk-head {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px 13px;
+  border-bottom: 1px solid color-mix(in srgb, var(--hk-rim) 55%, #000);
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--hk-fg) 13%, transparent) 0%, transparent 48%, color-mix(in srgb, var(--hk-rim) 10%, transparent) 100%),
+    linear-gradient(180deg, color-mix(in srgb, var(--hk-plate2) 86%, #000), color-mix(in srgb, var(--hk-well) 96%, #000));
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.14), 0 4px 14px rgba(0, 0, 0, 0.65);
+}
+.hk-head-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.hk-head-titles { min-width: 0; }
+.hk-title {
+  margin: 0;
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
+  font-size: calc(16.5px + var(--wfz2, 0px));
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--hk-ink-hi);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hk-sub {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+  font-size: calc(11.5px + var(--wfz, 0px));
+  color: var(--hk-muted);
+}
+.hk-sub-mech { color: var(--hk-rim-hi); font-weight: 600; }
+.hk-sep { opacity: 0.45; }
+.hk-assist-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 4px;
+  padding: 1px 7px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--hk-rim) 48%, #000);
+  background: color-mix(in srgb, var(--hk-plate) 85%, #000);
+  color: var(--hk-fg);
+  font-size: calc(10.5px + var(--wfz, 0px));
+  cursor: help;
+}
+
+.hk-head-right {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.hk-mech-select {
+  max-width: 150px;
+  font-size: calc(11.5px + var(--wfz, 0px));
+}
+.hk-tier-pill {
+  padding: 4px 10px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--hk-tier-col, var(--hk-rim)) 62%, #000);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--hk-tier-col, var(--hk-rim)) 18%, var(--hk-well)), var(--hk-well));
+  color: var(--hk-tier-col, var(--hk-rim-hi));
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+  font-size: calc(11.5px + var(--wfz, 0px));
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.hk-clock-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--hk-fg) 52%, var(--hk-rim));
+  background: var(--hk-well);
+  color: var(--hk-fg);
+  font-family: var(--cs-f-num, "WH Tektur", monospace);
+  font-size: calc(13.5px + var(--wfz2, 0px));
+  font-weight: 700;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.85);
+}
+.hk-clock-pill.is-warn { border-color: var(--hk-warn); color: var(--hk-warn); }
+.hk-clock-pill.is-crit { border-color: var(--hk-danger); color: var(--hk-danger); animation: hk-pulse 0.55s ease-in-out infinite alternate; }
+
+.hk-timer-edge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(0, 0, 0, 0.72);
+  overflow: hidden;
+}
+.hk-timer-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--hk-rim), var(--hk-fg), var(--hk-accent));
+  box-shadow: 0 0 8px var(--hk-fg);
+  transition: width 0.1s linear;
+}
+.hk-timer-fill.is-warn { background: var(--hk-warn); box-shadow: 0 0 8px var(--hk-warn); }
+.hk-timer-fill.is-crit { background: var(--hk-danger); box-shadow: 0 0 10px var(--hk-danger); }
+
+.hk-gm-banner {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--hk-rim) 42%, #000);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--hk-rim) 16%, var(--hk-well)), color-mix(in srgb, var(--hk-well) 92%, transparent));
+  color: var(--hk-ink-hi);
+  font-size: calc(12px + var(--wfz, 0px));
+}
+.hk-gm-banner i { color: var(--hk-rim-hi); }
+
+.hk-stage-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+  overflow-y: auto;
+  padding: 14px 16px;
+}
+.hk-stage {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.hk-foot {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 14px;
+  border-top: 1px solid color-mix(in srgb, var(--hk-rim) 52%, #000);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--hk-plate) 88%, #000), var(--hk-well));
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.1);
+}
+.hk-foot-left,
+.hk-foot-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ── 4. Живописный оверлей результата ────────────────────────────────────── */
+
+.hk-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(3, 5, 8, 0.86);
+}
+.hk-overlay[hidden] { display: none; }
+.hk-result-card {
+  width: min(440px, 95%);
+  padding: 22px 24px;
+  border: 11px solid transparent;
+  border-image: var(--cs-panel-url) 76 fill / 11px stretch;
+  background: linear-gradient(180deg, var(--hk-plate2), var(--hk-well));
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.92);
+  text-align: center;
+}
+.hk-result-card.is-ok { box-shadow: 0 22px 54px rgba(0, 0, 0, 0.92), 0 0 28px color-mix(in srgb, var(--hk-ok) 32%, transparent); }
+.hk-result-card.is-bad { box-shadow: 0 22px 54px rgba(0, 0, 0, 0.92), 0 0 28px color-mix(in srgb, var(--hk-danger) 32%, transparent); }
+.hk-res-ico { font-size: 36px; margin-bottom: 8px; }
+.hk-result-card.is-ok .hk-res-ico { color: var(--hk-ok); text-shadow: 0 0 14px color-mix(in srgb, var(--hk-ok) 60%, transparent); }
+.hk-result-card.is-bad .hk-res-ico { color: var(--hk-danger); text-shadow: 0 0 14px color-mix(in srgb, var(--hk-danger) 60%, transparent); }
+.hk-res-title {
+  margin: 0 0 6px;
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
+  font-size: calc(21px + var(--wfz2, 0px));
+  letter-spacing: 0.12em;
+  color: var(--hk-ink-hi);
+}
+.hk-res-summary { margin: 0 0 14px; font-size: calc(13px + var(--wfz, 0px)); color: var(--hk-ink); line-height: 1.45; }
+.hk-res-stats { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.hk-res-pill {
+  padding: 3px 10px;
+  border-radius: 2px;
+  border: 1px solid var(--hk-line);
+  background: var(--hk-well);
+  font-family: var(--cs-f-num, monospace);
+  font-size: calc(11.5px + var(--wfz, 0px));
+  color: var(--hk-rim-hi);
+}
+.hk-res-actions { display: flex; justify-content: center; gap: 10px; }
+
+/* ── 5. Общие подэлементы сцен мини-игр ──────────────────────────────────── */
+
+.hk-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 6px 11px;
+  margin-bottom: 12px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--hk-rim) 44%, #000);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--hk-plate) 90%, transparent), color-mix(in srgb, var(--hk-well) 92%, transparent));
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+  font-size: calc(12px + var(--wfz, 0px));
+  color: var(--hk-ink);
+}
+.hk-counter b { color: var(--hk-rim-hi); }
+.hk-pips { display: inline-flex; gap: 5px; align-items: center; }
+.hk-pip {
+  width: 18px;
+  height: 6px;
+  border-radius: 1px;
+  border: 1px solid var(--hk-line);
+  background: var(--hk-well);
+}
+.hk-pip.cur { border-color: var(--hk-rim-hi); background: color-mix(in srgb, var(--hk-rim) 50%, transparent); }
+.hk-pip.done { border-color: var(--hk-ok); background: var(--hk-ok); box-shadow: 0 0 6px color-mix(in srgb, var(--hk-ok) 55%, transparent); }
+.hk-lives, .hk-picks { display: inline-flex; gap: 5px; align-items: center; }
+.hk-life.on, .hk-pick-ico.on { color: var(--hk-rim-hi); text-shadow: 0 0 6px color-mix(in srgb, var(--hk-rim) 45%, transparent); }
+.hk-life.off, .hk-pick-ico.off { color: var(--hk-muted); opacity: 0.22; }
+.hk-inline-msg { font-size: calc(12px + var(--wfz, 0px)); font-weight: 600; color: var(--hk-muted); text-align: center; }
+.hk-inline-msg.is-ok { color: var(--hk-ok); }
+.hk-inline-msg.is-bad { color: var(--hk-danger); }
+
+@keyframes hk-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  50% { transform: translateX(6px); }
+  75% { transform: translateX(-3px); }
+}
+.hk-shake { animation: hk-shake 0.25s ease; }
+
+@keyframes hk-pulse {
+  from { opacity: 1; }
+  to { opacity: 0.45; }
+}
+
+/* ── 6. Игра 1: Арифметика Логиса (math) ─────────────────────────────────── */
+
+.hk-math {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 560px;
+  width: 100%;
+  margin: auto;
+}
+.hk-math-screen {
+  position: relative;
+  padding: 24px 20px;
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--hk-rim) 65%, var(--hk-fg));
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--hk-fg) 15%, transparent), transparent 72%),
+    var(--rt-crt-well, var(--hk-well));
+  text-align: center;
+  box-shadow: inset 0 0 34px rgba(0, 0, 0, 0.82), 0 6px 18px rgba(0, 0, 0, 0.55);
+}
+.hk-math-eyebrow {
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+  font-size: calc(11px + var(--wfz, 0px));
+  letter-spacing: 0.16em;
+  color: var(--hk-rim-hi);
+  opacity: 0.82;
+  margin-bottom: 8px;
+}
+.hk-math-expr {
+  font-family: var(--cs-f-num, "WH Tektur", monospace);
+  font-size: 34px;
+  font-weight: 700;
+  color: var(--hk-ink-hi);
+  letter-spacing: 0.04em;
+  text-shadow: 0 0 14px color-mix(in srgb, var(--hk-fg) 52%, transparent);
+}
+.hk-math-q { color: var(--hk-fg); }
+.hk-math-feedback {
+  min-height: 18px;
+  margin-top: 8px;
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+  font-size: calc(12px + var(--wfz, 0px));
+}
+.hk-math-feedback.is-bad { color: var(--hk-danger); }
+
+.hk-math-input-row { display: flex; gap: 8px; }
+.hk-math-input {
+  flex: 1 1 auto;
+  padding: 8px 12px;
+  border-radius: 2px;
+  border: 1px solid var(--hk-rim);
+  background: var(--hk-well);
+  color: var(--hk-ink-hi);
+  font-family: var(--cs-f-num, monospace);
+  font-size: 16px;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.85);
+}
+.hk-math-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.hk-math-opt {
+  padding: 14px 12px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--hk-rim) 64%, #000);
+  background:
+    linear-gradient(180deg, rgba(255, 240, 200, 0.07), rgba(0, 0, 0, 0.3)),
+    var(--rt-chat-btn-url, linear-gradient(180deg, var(--hk-plate2), var(--hk-plate))) center / 100% 100% no-repeat;
+  color: var(--hk-ink-hi);
+  font-family: var(--cs-f-num, monospace);
+  font-size: 21px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.14), 0 3px 10px rgba(0, 0, 0, 0.6);
+}
+.hk-math-opt:hover:not(:disabled) {
+  border-color: var(--hk-fg);
+  color: #ffffff;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--hk-fg) 42%, transparent);
+}
+.hk-math-opt.is-elim { opacity: 0.22; text-decoration: line-through; }
+
+/* ── 7. Игра 2: Сборка Лексем (words — Drag & Drop) ──────────────────────── */
+
+.hk-words { display: flex; flex-direction: column; gap: 10px; }
+.hk-words-hint {
+  padding: 5px 10px;
+  border-left: 2px solid var(--hk-rim);
+  background: color-mix(in srgb, var(--hk-plate) 62%, transparent);
+  font-size: calc(12px + var(--wfz, 0px));
+  color: var(--hk-muted);
+}
+.hk-words-hint b { color: var(--hk-ink-hi); }
+
+.hk-wpreview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--hk-rim) 45%, #000);
+  border-radius: 2px;
+  background: var(--rt-crt-well, var(--hk-well));
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.78);
+}
+.hk-wslot {
+  min-width: 98px;
+  padding: 5px 10px;
+  text-align: center;
+  border-radius: 2px;
+  border: 1px dashed var(--hk-line);
+  background: var(--hk-plate);
+  font-family: var(--cs-f-num, monospace);
+  font-size: 14px;
+  color: var(--hk-muted);
+}
+.hk-wslot.filled { border-style: solid; border-color: var(--hk-fg); color: var(--hk-ink-hi); font-weight: 700; }
+.hk-wplus { color: var(--hk-rim-hi); font-weight: 700; }
+
+.hk-words-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+.hk-wcol {
+  border: 1px solid color-mix(in srgb, var(--hk-rim) 46%, #000);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--hk-well) 86%, transparent);
+  padding: 8px;
+}
+.hk-wcol-head {
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+  font-size: calc(11px + var(--wfz, 0px));
+  letter-spacing: 0.12em;
+  color: var(--hk-rim-hi);
+  margin-bottom: 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--hk-line);
+}
+.hk-wcol-list { display: flex; flex-direction: column; gap: 6px; }
+.hk-wfrag {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--hk-rim) 56%, #000);
+  background:
+    linear-gradient(180deg, rgba(255, 240, 200, 0.06), rgba(0, 0, 0, 0.25)),
+    var(--rt-chat-btn-url, linear-gradient(180deg, var(--hk-plate2), var(--hk-plate))) center / 100% 100% no-repeat;
+  color: var(--hk-ink-hi);
+  font-family: var(--cs-f-num, monospace);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: grab;
+  user-select: none;
+}
+.hk-wfrag:hover { border-color: var(--hk-rim-hi); filter: brightness(1.12); }
+.hk-wfrag.is-selected {
+  border-color: var(--hk-fg);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--hk-fg) 45%, transparent);
+  color: #ffffff;
+}
+.hk-wfrag.is-dragover {
+  border-color: var(--hk-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--hk-fg) 42%, transparent);
+}
+.hk-wfrag.is-hint { border-color: var(--hk-warn); box-shadow: 0 0 10px color-mix(in srgb, var(--hk-warn) 50%, transparent); }
+.hk-wfrag.is-solved { opacity: 0.36; border-color: var(--hk-ok); cursor: default; }
+.hk-wfrag-grip { color: var(--hk-rim); font-size: 11px; opacity: 0.7; }
+
+.hk-solved-tray { display: flex; flex-wrap: wrap; gap: 6px; }
+.hk-wchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--hk-ok) 60%, #000);
+  background: color-mix(in srgb, var(--hk-ok) 15%, var(--hk-well));
+  color: var(--hk-ok);
+  font-family: var(--cs-f-num, monospace);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* ── 8. Игра 3: Стена Текста / «Вордл наоборот» (wordle) ─────────────────── */
+
+.hk-wordle { display: flex; flex-direction: column; gap: 10px; }
+.hk-wl-clue {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 7px 10px;
+  border: 1px solid color-mix(in srgb, var(--hk-rim) 48%, #000);
+  border-radius: 2px;
+  background: var(--hk-well);
+}
+.hk-wl-mask { display: inline-flex; gap: 5px; }
+.hk-wl-slot {
+  width: 28px;
+  height: 30px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 2px;
+  border: 1px solid var(--hk-line);
+  background: var(--hk-plate);
+  font-family: var(--cs-f-num, monospace);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--hk-muted);
+}
+.hk-wl-slot.known {
+  border-color: var(--hk-ok);
+  background: color-mix(in srgb, var(--hk-ok) 22%, var(--hk-well));
+  color: var(--hk-ok);
+}
+.hk-wl-legend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+  font-size: calc(11.5px + var(--wfz, 0px));
+  color: var(--hk-muted);
+}
+.hk-ch-box {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  vertical-align: -1px;
+  margin-right: 3px;
+}
+.hk-ch-box.green { background: var(--hk-ok); }
+.hk-ch-box.yellow { background: var(--hk-warn); }
+.hk-ch-box.gray { background: #4a5560; }
+
+.hk-wl-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(210px, 0.85fr);
+  gap: 12px;
+  align-items: start;
+}
+.hk-wl-wall {
+  border: 1px solid color-mix(in srgb, var(--hk-rim) 52%, var(--hk-fg));
+  border-radius: 2px;
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px),
+    var(--rt-crt-well, var(--hk-well));
+  padding: 9px 11px;
+  font-family: var(--cs-f-num, Consolas, monospace);
+  font-size: 13px;
+  line-height: 1.65;
+  box-shadow: inset 0 0 26px rgba(0, 0, 0, 0.8);
+}
+.hk-wl-row { display: flex; gap: 10px; align-items: baseline; }
+.hk-wl-addr { color: var(--hk-rim); opacity: 0.72; user-select: none; flex: 0 0 auto; }
+.hk-wl-code { color: var(--hk-muted); word-break: break-all; }
+.hk-wl-noise { opacity: 0.38; }
+.hk-wl-word {
+  display: inline;
+  padding: 1px 4px;
+  border-radius: 2px;
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--hk-fg) 13%, transparent);
+  color: var(--hk-ink-hi);
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.hk-wl-word:hover:not(:disabled) {
+  border-color: var(--hk-rim-hi);
+  background: color-mix(in srgb, var(--hk-rim) 28%, var(--hk-plate));
+  color: #ffffff;
+}
+.hk-wl-word.is-tried { opacity: 0.32; text-decoration: line-through; }
+
+.hk-wl-log {
+  border: 1px solid var(--hk-line);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--hk-plate) 82%, transparent);
+  padding: 8px 10px;
+}
+.hk-wl-log-head {
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+  font-size: calc(11px + var(--wfz, 0px));
+  letter-spacing: 0.1em;
+  color: var(--hk-rim-hi);
+  margin-bottom: 8px;
+}
+.hk-wl-empty { font-size: calc(12px + var(--wfz, 0px)); color: var(--hk-muted); line-height: 1.4; }
+.hk-wl-hist { display: flex; flex-direction: column; gap: 6px; }
+.hk-wl-hist-row { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 2px; background: var(--hk-well); }
+.hk-wl-hnum { font-family: var(--cs-f-num, monospace); font-size: 11px; color: var(--hk-muted); }
+.hk-wl-hletters { display: inline-flex; gap: 3px; flex: 1 1 auto; flex-wrap: wrap; }
+.hk-ch {
+  width: 22px;
+  height: 24px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 2px;
+  font-family: var(--cs-f-num, monospace);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.hk-ch.green { background: color-mix(in srgb, var(--hk-ok) 28%, var(--hk-well)); border: 1px solid var(--hk-ok); color: var(--hk-ok); }
+.hk-ch.yellow { background: color-mix(in srgb, var(--hk-warn) 24%, var(--hk-well)); border: 1px solid var(--hk-warn); color: var(--hk-warn); }
+.hk-ch.gray { background: rgba(70, 82, 92, 0.25); border: 1px solid rgba(130, 145, 160, 0.25); color: var(--hk-muted); }
+.hk-wl-hstat { font-family: var(--cs-f-num, monospace); font-size: 11px; color: var(--hk-muted); white-space: nowrap; }
+
+/* ── 9. Игра 4: Матрица Байтов (Cyberpunk 2077 Breach Protocol) ──────────── */
+
+.hk-matrix { display: flex; flex-direction: column; gap: 12px; }
+.hk-mx-top { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.hk-mx-panel {
+  padding: 9px 11px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--hk-rim) 48%, #000);
+  background: var(--hk-well);
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.78);
+}
+.hk-mx-panel.target { border-color: color-mix(in srgb, var(--hk-fg) 62%, var(--hk-rim)); }
+.hk-mx-lbl {
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+  font-size: calc(11px + var(--wfz, 0px));
+  letter-spacing: 0.1em;
+  color: var(--hk-rim-hi);
+  margin-bottom: 7px;
+}
+.hk-mx-bufrow, .hk-mx-seqrow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.hk-mx-buf, .hk-mx-seq {
+  min-width: 34px;
+  height: 30px;
+  padding: 0 6px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 2px;
+  border: 1px solid var(--hk-line);
+  background: var(--hk-plate);
+  font-family: var(--cs-f-num, monospace);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--hk-muted);
+}
+.hk-mx-buf.filled { color: var(--hk-ink-hi); border-color: var(--hk-rim); }
+.hk-mx-buf.is-match, .hk-mx-seq.is-hit {
+  border-color: var(--hk-ok);
+  background: color-mix(in srgb, var(--hk-ok) 22%, var(--hk-well));
+  color: var(--hk-ok);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--hk-ok) 35%, transparent);
+}
+.hk-mx-seq { color: var(--hk-rim-hi); }
+.hk-mx-arr { font-size: 10px; color: var(--hk-muted); opacity: 0.6; }
+
+.hk-mx-body { display: grid; grid-template-columns: minmax(0, 1fr) 204px; gap: 14px; align-items: start; }
+.hk-mx-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--mx-n, 5), minmax(0, 1fr));
+  gap: 6px;
+  padding: 10px;
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--hk-rim) 55%, var(--hk-fg));
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.14) 0 1px, transparent 1px 3px),
+    var(--rt-crt-well, var(--hk-well));
+  box-shadow: inset 0 0 26px rgba(0, 0, 0, 0.85);
+}
+.hk-mx-cell {
+  aspect-ratio: 1.15 / 1;
+  display: grid;
+  place-items: center;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--hk-line) 65%, transparent);
+  background: color-mix(in srgb, var(--hk-plate) 74%, transparent);
+  color: var(--hk-muted);
+  font-family: var(--cs-f-num, monospace);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: default;
+}
+.hk-mx-cell.is-line:not(.is-used) {
+  border-color: color-mix(in srgb, var(--hk-fg) 72%, var(--hk-rim));
+  background: color-mix(in srgb, var(--hk-fg) 18%, var(--hk-plate2));
+  color: var(--hk-ink-hi);
+  cursor: pointer;
+  box-shadow: inset 0 0 8px color-mix(in srgb, var(--hk-fg) 22%, transparent);
+}
+.hk-mx-cell.is-line:not(.is-used):hover {
+  border-color: var(--hk-accent);
+  background: color-mix(in srgb, var(--hk-fg) 34%, var(--hk-plate2));
+  color: #ffffff;
+}
+.hk-mx-cell.is-used { opacity: 0.22; }
+.hk-mx-cell.is-hint { border-color: var(--hk-warn) !important; box-shadow: 0 0 12px color-mix(in srgb, var(--hk-warn) 65%, transparent); }
+.hk-mx-aside { display: flex; flex-direction: column; gap: 10px; }
+.hk-mx-axis {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 2px;
+  border: 1px solid var(--hk-fg);
+  background: color-mix(in srgb, var(--hk-fg) 14%, var(--hk-well));
+  color: var(--hk-ink-hi);
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+  font-size: calc(12.5px + var(--wfz, 0px));
+  font-weight: 700;
+}
+.hk-mx-note { margin: 0; font-size: calc(12px + var(--wfz, 0px)); color: var(--hk-muted); line-height: 1.45; }
+.hk-mx-note b { color: var(--hk-ink-hi); }
+
+/* ── 10. Игра 5: Канал Трассировки (maze) ────────────────────────────────── */
+
+.hk-maze { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.hk-maze .hk-subbar { width: 100%; }
+.hk-maze-shield { color: var(--hk-ok); font-weight: 700; }
+.hk-maze-strict { color: var(--hk-danger); font-weight: 700; }
+.hk-maze-wrap {
+  padding: 8px;
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--hk-rim) 68%, var(--hk-fg));
+  background: var(--hk-well);
+  box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.88), 0 6px 20px rgba(0, 0, 0, 0.6);
+}
+.hk-maze-canvas { display: block; max-width: 100%; height: auto; cursor: crosshair; touch-action: none; }
+
+/* ── 11. Игра 6: Маршрут Сигнала (Helldivers 2) ──────────────────────────── */
+
+.hk-signal { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.hk-signal .hk-subbar { width: 100%; }
+.hk-sig-tip { font-size: calc(11.5px + var(--wfz, 0px)); color: var(--hk-muted); }
+.hk-sig-board {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--hk-rim) 58%, var(--hk-fg));
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.14) 0 1px, transparent 1px 3px),
+    var(--rt-crt-well, var(--hk-well));
+  box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.85), 0 6px 18px rgba(0, 0, 0, 0.55);
+}
+.hk-sig-ctrls {
+  display: grid;
+  grid-template-columns: 30px repeat(var(--sig-cols, 5), 62px) 30px;
+  gap: 6px;
+  align-items: center;
+  justify-items: center;
+}
+.hk-sig-ctrl-row { display: contents; }
+.hk-sig-arr {
+  width: 44px;
+  height: 24px !important;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--hk-rim) 62%, #000);
+  background: var(--rt-chat-btn-url, var(--hk-plate2)) center / 100% 100% no-repeat;
+  color: var(--hk-rim-hi);
+  cursor: pointer;
+}
+.hk-sig-arr:hover { border-color: var(--hk-fg); color: #ffffff; filter: brightness(1.18); }
+.hk-sig-lock { color: var(--hk-muted); opacity: 0.45; font-size: 11px; }
+.hk-sig-lock-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--hk-muted); opacity: 0.3; }
+.hk-sig-sp { width: 30px; }
+
+.hk-sig-cells { display: flex; flex-direction: column; gap: 6px; }
+.hk-sig-row {
+  display: grid;
+  grid-template-columns: 30px repeat(var(--sig-cols, 5), 62px) 30px;
+  gap: 6px;
+  align-items: center;
+}
+.hk-sig-port {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--hk-rim);
+  background: var(--hk-plate);
+  font-family: var(--cs-f-num, monospace);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--hk-muted);
+}
+.hk-sig-port.in { border-color: var(--hk-fg); color: var(--hk-fg); box-shadow: 0 0 8px color-mix(in srgb, var(--hk-fg) 42%, transparent); }
+.hk-sig-port.out.is-lit { border-color: var(--hk-ok); background: color-mix(in srgb, var(--hk-ok) 22%, var(--hk-well)); color: var(--hk-ok); box-shadow: 0 0 10px var(--hk-ok); }
+
+.hk-sig-cell {
+  position: relative;
+  width: 62px;
+  height: 62px;
+  padding: 0;
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--hk-line) 80%, transparent);
+  background: color-mix(in srgb, var(--hk-plate) 90%, transparent);
+  cursor: ns-resize;
+}
+.hk-sig-cell.is-locked { opacity: 0.8; cursor: default; background: color-mix(in srgb, var(--hk-well) 92%, transparent); }
+.hk-sig-cell.is-rot { border-color: var(--hk-warn); cursor: pointer; }
+.hk-sig-cell.is-powered {
+  border-color: var(--hk-fg);
+  background: color-mix(in srgb, var(--hk-fg) 15%, var(--hk-well));
+}
+.hk-sig-cell.is-hint { border-color: var(--hk-warn) !important; box-shadow: 0 0 10px color-mix(in srgb, var(--hk-warn) 58%, transparent); }
+.hk-pipe-svg { width: 100%; height: 100%; display: block; }
+.hk-pipe-lines { stroke: color-mix(in srgb, var(--hk-muted) 68%, #000); stroke-width: 10; stroke-linecap: round; fill: none; }
+.hk-pipe-hub { fill: color-mix(in srgb, var(--hk-muted) 75%, #000); }
+.hk-sig-cell.is-powered .hk-pipe-lines { stroke: var(--hk-fg); filter: drop-shadow(0 0 5px var(--hk-fg)); }
+.hk-sig-cell.is-powered .hk-pipe-hub { fill: var(--hk-accent); }
+.hk-pipe-rot { position: absolute; top: 3px; right: 4px; font-size: 10px; color: var(--hk-warn); }
+
+/* ── 12. Игра 7: Отмычки и Затвор (lockpick) ─────────────────────────────── */
+
+.hk-lockpick { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.hk-lockpick .hk-subbar { width: 100%; }
+.hk-lp-modes { display: inline-flex; gap: 5px; }
+.hk-lp-mode {
+  padding: 4px 10px;
+  border-radius: 2px;
+  border: 1px solid var(--hk-line);
+  background: var(--hk-well);
+  color: var(--hk-muted);
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+  font-size: calc(11.5px + var(--wfz, 0px));
+  cursor: pointer;
+}
+.hk-lp-mode.on,
+.hk-lp-mode.active {
+  border-color: var(--hk-rim-hi);
+  background: color-mix(in srgb, var(--hk-rim) 22%, var(--hk-plate));
+  color: var(--hk-ink-hi);
+  font-weight: 700;
+}
+
+.hk-lp-pins { display: flex; gap: 7px; align-items: center; }
+.hk-lp-pin {
+  width: 26px;
+  height: 26px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 2px;
+  border: 1px solid var(--hk-line);
+  background: var(--hk-well);
+  font-family: var(--cs-f-num, monospace);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--hk-muted);
+}
+.hk-lp-pin.is-cur,
+.hk-lp-pin.cur { border-color: var(--hk-rim-hi); color: var(--hk-rim-hi); box-shadow: 0 0 8px color-mix(in srgb, var(--hk-rim) 45%, transparent); }
+.hk-lp-pin.is-locked,
+.hk-lp-pin.done { border-color: var(--hk-ok); background: color-mix(in srgb, var(--hk-ok) 22%, var(--hk-well)); color: var(--hk-ok); }
+
+.hk-lp-dial-wrap {
+  padding: 10px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--hk-rim) 72%, #000);
+  background:
+    radial-gradient(circle, var(--hk-plate2) 0%, var(--hk-well) 74%);
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.9), 0 8px 24px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 240, 200, 0.14);
+}
+.hk-lp-svg { width: 224px; height: 224px; display: block; }
+.hk-lp-ring-out { fill: none; stroke: color-mix(in srgb, var(--hk-rim) 58%, #000); stroke-width: 2.5; }
+.hk-lp-track { fill: none; stroke: color-mix(in srgb, var(--hk-plate2) 92%, #000); stroke-width: 14; }
+.hk-lp-sweet { fill: none; stroke: var(--hk-ok); stroke-width: 14; stroke-linecap: butt; opacity: 0.82; }
+.hk-lp-crit { fill: none; stroke: var(--hk-crit); stroke-width: 15; stroke-linecap: butt; }
+.hk-lp-needle { stroke: var(--hk-ink-hi); stroke-width: 3.5; stroke-linecap: round; filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.55)); }
+.hk-lp-hub { fill: var(--hk-plate2); stroke: var(--hk-rim-hi); stroke-width: 2.5; }
+.hk-lp-lbl { fill: var(--hk-rim-hi); font-family: var(--cs-f-num, monospace); font-size: 11px; font-weight: 700; }
+
+.hk-lp-core { fill: var(--hk-plate2); stroke: var(--hk-rim); stroke-width: 2.5; }
+.hk-lp-keyhole { fill: var(--hk-well); stroke: var(--hk-line); stroke-width: 1.5; }
+.hk-lp-pick-rod { stroke: var(--hk-rim-hi); stroke-width: 3.5; stroke-linecap: round; }
+.hk-lp-pick-tip { fill: var(--hk-crit); }
+
+.hk-lp-actions { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.hk-lp-strike-btn { min-width: 250px; padding: 9px 18px; }
+
+.hk-sky-controls { display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(370px, 100%); }
+.hk-sky-slider-lbl {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+  font-size: calc(11.5px + var(--wfz, 0px));
+  color: var(--hk-muted);
+}
+.hk-sky-hp {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+  font-size: calc(11px + var(--wfz, 0px));
+  color: var(--hk-muted);
+}
+.hk-sky-bar {
+  width: 100%;
+  height: 7px;
+  border-radius: 2px;
+  border: 1px solid var(--hk-line);
+  background: var(--hk-well);
+  overflow: hidden;
+}
+.hk-sky-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--hk-danger), var(--hk-warn), var(--hk-ok));
+  transition: width 0.08s linear;
+}
+
+/* ── 13. Терминал Взлома и Панель ГМа (HackHubApp) ───────────────────────── */
+
+.hk-hub-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--hk-rim) 55%, #000);
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--hk-fg) 12%, transparent), transparent 55%),
+    linear-gradient(180deg, var(--hk-plate2), var(--hk-well));
+}
+.hk-hub-brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.hk-hub-title {
+  margin: 0;
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
+  font-size: calc(17.5px + var(--wfz2, 0px));
+  letter-spacing: 0.06em;
+  color: var(--hk-ink-hi);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+}
+.hk-hub-sub { margin-top: 2px; font-family: var(--cs-f-ui, "WH Oswald", sans-serif); font-size: calc(12px + var(--wfz, 0px)); color: var(--hk-muted); }
+.hk-hub-sub b { color: var(--hk-rim-hi); }
+.hk-hub-head-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+
+.hk-hub-tabs {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 5px;
+  padding: 8px 16px 0;
+  border-bottom: 1px solid var(--hk-line);
+  background: color-mix(in srgb, var(--hk-well) 84%, transparent);
+}
+.hk-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 2px 2px 0 0;
+  border: 1px solid transparent;
+  border-bottom: none;
+  background: transparent;
+  color: var(--hk-muted);
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+  font-size: calc(12.5px + var(--wfz, 0px));
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+.hk-tab:hover { color: var(--hk-ink-hi); }
+.hk-tab.active {
+  border-color: color-mix(in srgb, var(--hk-rim) 58%, #000);
+  background: var(--hk-plate);
+  color: var(--hk-rim-hi);
+  position: relative;
+  bottom: -1px;
+  border-bottom: 1px solid var(--hk-plate);
+}
+.hk-tab-badge {
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--hk-fg) 22%, var(--hk-well));
+  color: var(--hk-fg);
+  font-family: var(--cs-f-num, monospace);
+  font-size: 11px;
+}
+.hk-tab-badge.is-live { background: color-mix(in srgb, var(--hk-warn) 26%, var(--hk-well)); color: var(--hk-warn); }
+
+.hk-hub-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+.hk-hub-section {
+  border: 1px solid color-mix(in srgb, var(--hk-rim) 46%, #000);
+  border-radius: 3px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--hk-plate) 82%, transparent), color-mix(in srgb, var(--hk-well) 88%, transparent));
+  padding: 12px 14px;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.08), 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+.hk-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--hk-line) 72%, transparent);
+}
+.hk-sec-head h3 {
+  margin: 0;
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
+  font-size: calc(14.5px + var(--wfz2, 0px));
+  letter-spacing: 0.06em;
+  color: var(--hk-rim-hi);
+}
+.hk-sec-hint { font-family: var(--cs-f-ui, "WH Oswald", sans-serif); font-size: calc(11.5px + var(--wfz, 0px)); color: var(--hk-muted); }
+.hk-sec-actions { display: flex; gap: 6px; }
+
+.hk-obj-list { display: flex; flex-direction: column; gap: 7px; }
+.hk-obj-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--hk-line) 72%, transparent);
+  background: var(--hk-well);
+}
+.hk-obj-ico {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 2px;
+  border: 1px solid var(--hk-line);
+  background: var(--hk-plate);
+  color: var(--hk-rim-hi);
+}
+.hk-obj-info { flex: 1 1 auto; min-width: 0; }
+.hk-obj-name { font-weight: 700; color: var(--hk-ink-hi); font-size: calc(13px + var(--wfz, 0px)); }
+.hk-obj-meta { font-family: var(--cs-f-ui, "WH Oswald", sans-serif); font-size: calc(11.5px + var(--wfz, 0px)); color: var(--hk-muted); }
+.hk-obj-meta .is-ok { color: var(--hk-ok); font-weight: 700; }
+.hk-obj-actions { display: flex; gap: 6px; flex: 0 0 auto; }
+.hk-empty { padding: 10px 12px; border: 1px dashed var(--hk-line); border-radius: 2px; font-size: calc(12px + var(--wfz, 0px)); color: var(--hk-muted); }
+
+/* Пресеты */
+.hk-preset-row { display: flex; flex-wrap: wrap; gap: 7px; }
+.hk-preset-pill {
+  display: inline-flex;
+  align-items: stretch;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--hk-rim) 52%, #000);
+  background: var(--hk-well);
+  overflow: hidden;
+}
+.hk-preset-pill.is-custom { border-color: color-mix(in srgb, var(--hk-fg) 52%, var(--hk-rim)); }
+.hk-preset-apply {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: none;
+  background: transparent;
+  color: var(--hk-ink-hi);
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+  font-size: calc(11.5px + var(--wfz, 0px));
+  cursor: pointer;
+}
+.hk-preset-apply:hover { background: color-mix(in srgb, var(--hk-rim) 18%, transparent); color: #ffffff; }
+.hk-preset-apply i { color: var(--hk-rim-hi); }
+.hk-preset-apply em { font-style: normal; font-family: var(--cs-f-num, monospace); font-size: 10.5px; color: var(--hk-fg); }
+.hk-preset-del {
+  padding: 0 7px;
+  border: none;
+  border-left: 1px solid var(--hk-line);
+  background: transparent;
+  color: var(--hk-danger);
+  cursor: pointer;
+}
+.hk-preset-del:hover { background: color-mix(in srgb, var(--hk-danger) 24%, transparent); color: #fff; }
+
+/* Персональные карточки игроков */
+.hk-player-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.hk-player-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--hk-line) 75%, transparent);
+  background: var(--hk-well);
+  transition: border-color 0.14s, background-color 0.14s;
+}
+.hk-player-card.is-sel {
+  border-color: color-mix(in srgb, var(--hk-fg) 68%, var(--hk-rim));
+  background: color-mix(in srgb, var(--hk-fg) 10%, var(--hk-well));
+}
+.hk-player-card.is-off { opacity: 0.62; }
+.hk-player-pick {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.hk-player-ava {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 2px;
+  object-fit: cover;
+  border: 1px solid var(--hk-rim);
+  background: #050708;
+}
+.hk-player-meta { min-width: 0; }
+.hk-player-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  font-size: calc(12.5px + var(--wfz, 0px));
+  color: var(--hk-ink-hi);
+}
+.hk-online-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #5c6670;
+  flex: 0 0 7px;
+}
+.hk-online-dot.on { background: var(--hk-ok); box-shadow: 0 0 6px var(--hk-ok); }
+.hk-player-char {
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+  font-size: calc(11px + var(--wfz, 0px));
+  color: var(--hk-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hk-player-push { flex: 0 0 auto; }
+
+/* Привязанный объект, формы и сворачиваемая тонкая настройка */
+.hk-link-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--hk-fg) 55%, var(--hk-rim));
+  background: color-mix(in srgb, var(--hk-fg) 14%, var(--hk-well));
+  color: var(--hk-fg);
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+  font-size: calc(11.5px + var(--wfz, 0px));
+}
+.hk-link-clear { border: none; background: transparent; color: var(--hk-danger); font-weight: 700; cursor: pointer; padding: 0 3px; }
+
+.hk-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.hk-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+  font-size: calc(12px + var(--wfz, 0px));
+  color: var(--hk-muted);
+}
+.hk-field.wide { grid-column: 1 / -1; }
+.hk-field input[type="text"],
+.hk-field input[type="number"] {
+  padding: 6px 9px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--hk-rim) 55%, #000);
+  background: var(--hk-well);
+  color: var(--hk-ink-hi);
+}
+.hk-field small { color: var(--hk-muted); font-family: var(--cs-f-body, Georgia, serif); font-size: calc(11.5px + var(--wfz, 0px)); }
+.hk-check-row { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; }
+.hk-form-bar { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.hk-check { display: inline-flex; align-items: center; gap: 7px; font-family: var(--cs-f-ui, "WH Oswald", sans-serif); font-size: calc(12px + var(--wfz, 0px)); color: var(--hk-ink); cursor: pointer; }
+
+.hk-tune-box {
+  margin-top: 12px;
+  border: 1px solid var(--hk-line);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--hk-well) 90%, transparent);
+}
+.hk-tune-box > summary {
+  padding: 8px 11px;
+  cursor: pointer;
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+  font-size: calc(12px + var(--wfz, 0px));
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--hk-rim-hi);
+}
+.hk-tune-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  padding: 10px 11px;
+  border-top: 1px solid color-mix(in srgb, var(--hk-line) 65%, transparent);
+}
+.hk-tune-foot { padding: 0 11px 10px; display: flex; justify-content: flex-end; }
+
+/* Галерея 7 механик */
+.hk-cat-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border: 1px solid var(--hk-line);
+  border-radius: 3px;
+  background: var(--hk-well);
+}
+.hk-cat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+.hk-cat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 13px;
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--hk-rim) 48%, #000);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--hk-plate2) 76%, transparent), color-mix(in srgb, var(--hk-well) 94%, transparent));
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.08), 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+.hk-cat-card:hover { border-color: var(--hk-rim-hi); }
+.hk-cat-top { display: flex; align-items: center; gap: 10px; }
+.hk-cat-ico {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--hk-rim) 58%, #000);
+  background: var(--hk-well);
+  color: var(--hk-fg);
+  font-size: 15px;
+}
+.hk-cat-head h4 { margin: 0; font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif); font-size: calc(14.5px + var(--wfz2, 0px)); color: var(--hk-ink-hi); }
+.hk-cat-sub { font-family: var(--cs-f-ui, "WH Oswald", sans-serif); font-size: calc(11px + var(--wfz, 0px)); color: var(--hk-rim-hi); }
+.hk-cat-desc { margin: 0; flex: 1 1 auto; font-size: calc(12px + var(--wfz, 0px)); color: var(--hk-ink); line-height: 1.42; }
+.hk-cat-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 6px; border-top: 1px solid color-mix(in srgb, var(--hk-line) 55%, transparent); }
+.hk-cat-tag { font-family: var(--cs-f-ui, "WH Oswald", sans-serif); font-size: calc(11px + var(--wfz, 0px)); color: var(--hk-muted); }
+.hk-cat-btns { display: flex; gap: 6px; flex: 0 0 auto; }
+
+/* Живой трекер вызовов ГМа */
+.hk-track-list { display: flex; flex-direction: column; gap: 8px; }
+.hk-track-card {
+  padding: 9px 11px;
+  border-radius: 2px;
+  border: 1px solid var(--hk-line);
+  background: var(--hk-well);
+}
+.hk-track-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+.hk-track-head strong { color: var(--hk-ink-hi); font-size: calc(13px + var(--wfz, 0px)); margin-right: 8px; }
+.hk-track-meta { font-family: var(--cs-f-ui, "WH Oswald", sans-serif); font-size: calc(11.5px + var(--wfz, 0px)); color: var(--hk-rim-hi); }
+.hk-track-acts { display: flex; gap: 6px; }
+.hk-track-recs { display: flex; flex-direction: column; gap: 4px; }
+.hk-track-rec {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 2px;
+  border-left: 3px solid var(--hk-line);
+  background: color-mix(in srgb, var(--hk-plate) 70%, transparent);
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+  font-size: calc(12px + var(--wfz, 0px));
+}
+.hk-track-rec.is-opened, .hk-track-rec.is-sent { border-left-color: var(--hk-warn); }
+.hk-track-rec.is-won { border-left-color: var(--hk-ok); }
+.hk-track-rec.is-won .hk-track-st { color: var(--hk-ok); font-weight: 700; }
+.hk-track-rec.is-lost { border-left-color: var(--hk-danger); }
+.hk-track-rec.is-lost .hk-track-st { color: var(--hk-danger); font-weight: 700; }
+.hk-track-rec.is-cancelled, .hk-track-rec.is-recalled { opacity: 0.65; }
+.hk-track-who { color: var(--hk-ink-hi); font-weight: 600; }
+.hk-track-det { font-family: var(--cs-f-num, monospace); color: var(--hk-muted); }
+
+/* Поля замка Warhammer DBC в стандартном WallConfig Foundry */
+.wh-wall-hack-fs {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.35));
+  border-radius: 3px;
+}
+.wh-wall-hack-fs legend { padding: 0 6px; font-weight: 700; color: var(--cs-rim-hi, #f0d48a); }
+
+/* ── 14. Многоэтапные цепочки, тост ГМа, зацепка, запросы и Живой пульт ──── */
+
+.hk-chain-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--hk-rim) 48%, #000);
+  background: var(--hk-well);
+}
+.hk-cdot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid var(--hk-line);
+  background: var(--hk-plate);
+}
+.hk-cdot.cur {
+  border-color: var(--hk-rim-hi);
+  background: var(--hk-rim-hi);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--hk-rim-hi) 65%, transparent);
+}
+.hk-cdot.done {
+  border-color: var(--hk-ok);
+  background: var(--hk-ok);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--hk-ok) 60%, transparent);
+}
+.hk-clock-pill.is-inf {
+  border-color: color-mix(in srgb, var(--hk-rim) 55%, #000);
+  color: var(--hk-rim-hi);
+}
+
+.hk-stage-toast {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  padding: 6px 14px;
+  border-radius: 2px;
+  border: 1px solid var(--hk-rim-hi);
+  background: linear-gradient(180deg, var(--hk-plate2), var(--hk-well));
+  color: var(--hk-ink-hi);
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+  font-size: calc(12px + var(--wfz, 0px));
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.82), 0 0 12px color-mix(in srgb, var(--hk-fg) 35%, transparent);
+  pointer-events: none;
+}
+.hk-stage-toast[hidden] { display: none; }
+
+.hk-res-clue {
+  margin: 0 0 14px;
+  padding: 9px 12px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--hk-rim-hi) 65%, #000);
+  background: color-mix(in srgb, var(--hk-fg) 10%, var(--hk-well));
+  color: var(--hk-ink-hi);
+  font-size: calc(12.5px + var(--wfz, 0px));
+  line-height: 1.45;
+  text-align: left;
+}
+.hk-res-clue[hidden] { display: none; }
+
+.wh-cog-clue {
+  margin-top: 6px;
+  padding: 5px 8px;
+  border-left: 2px solid var(--cs-rim-hi, #f0d48a);
+  background: rgba(0, 0, 0, 0.25);
+  font-size: 12px;
+}
+.wh-cog-clue.is-bad {
+  border-left-color: var(--wh-fail, #ff6b6b);
+  color: color-mix(in srgb, var(--wh-fail, #ff6b6b) 85%, #fff);
+}
+
+/* Входящие запросы игроков на взлом */
+.hk-req-strip {
+  flex: 0 0 auto;
+  padding: 8px 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--hk-warn) 58%, #000);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--hk-warn) 16%, var(--hk-well)), var(--hk-well));
+}
+.hk-req-head {
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+  font-size: calc(11.5px + var(--wfz, 0px));
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--hk-warn);
+  margin-bottom: 6px;
+}
+.hk-req-list { display: flex; flex-direction: column; gap: 5px; }
+.hk-req-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--hk-warn) 42%, #000);
+  background: color-mix(in srgb, var(--hk-plate) 88%, #000);
+}
+.hk-req-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: calc(12px + var(--wfz, 0px));
+  color: var(--hk-ink-hi);
+}
+.hk-req-act { color: var(--hk-muted); }
+.hk-req-tgt { color: var(--hk-rim-hi); font-weight: 600; }
+.hk-req-meta {
+  font-style: normal;
+  font-family: var(--cs-f-num, monospace);
+  font-size: 11px;
+  color: var(--hk-fg);
+}
+.hk-req-btns { display: flex; gap: 5px; flex: 0 0 auto; }
+
+/* Обновлённые карточки игроков в Конструкторе ГМа */
+.hk-player-card { cursor: pointer; }
+.hk-player-meta { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.hk-player-live {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--hk-warn) 65%, #000);
+  background: color-mix(in srgb, var(--hk-warn) 18%, var(--hk-well));
+  color: var(--hk-warn);
+  font-style: normal;
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+.hk-player-actor-sel {
+  width: 100%;
+  max-width: 100%;
+  padding: 2px 5px;
+  font-size: calc(11px + var(--wfz, 0px));
+}
+
+/* Редактор цепочки этапов, спаренные поля, textarea и последствия */
+.hk-inline-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.hk-field textarea {
+  padding: 6px 9px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--hk-rim) 55%, #000);
+  background: var(--hk-well);
+  color: var(--hk-ink-hi);
+  font-family: var(--cs-f-num, Consolas, monospace);
+  font-size: calc(12px + var(--wfz, 0px));
+  resize: vertical;
+  min-height: 46px;
+}
+.hk-check.wide { grid-column: 1 / -1; }
+
+.hk-stage-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.hk-stage-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--hk-rim) 45%, #000);
+  background: var(--hk-well);
+  color: var(--hk-ink);
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+  font-size: calc(12px + var(--wfz, 0px));
+  cursor: pointer;
+}
+.hk-stage-pill:hover { border-color: var(--hk-rim-hi); color: #ffffff; }
+.hk-stage-pill.is-active {
+  border-color: color-mix(in srgb, var(--hk-fg) 70%, var(--hk-rim-hi));
+  background: color-mix(in srgb, var(--hk-fg) 16%, var(--hk-plate2));
+  color: #ffffff;
+  font-weight: 700;
+}
+.hk-stage-pill i { color: var(--hk-rim-hi); }
+.hk-stage-pill em {
+  font-style: normal;
+  font-family: var(--cs-f-num, monospace);
+  font-size: 10.5px;
+  color: var(--hk-fg);
+}
+
+.hk-cons-box {
+  margin-top: 10px;
+  border: 1px solid var(--hk-line);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--hk-well) 90%, transparent);
+}
+.hk-cons-box > summary {
+  padding: 8px 11px;
+  cursor: pointer;
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+  font-size: calc(12px + var(--wfz, 0px));
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--hk-rim-hi);
+}
+.hk-cons-box > .hk-form-grid {
+  padding: 10px 11px;
+  border-top: 1px solid color-mix(in srgb, var(--hk-line) 65%, transparent);
+}
+
+/* Библиотека: тег и мини-тумблер «Сами» */
+.hk-tag-chip {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 5px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--hk-fg) 52%, #000);
+  background: color-mix(in srgb, var(--hk-fg) 14%, var(--hk-well));
+  color: var(--hk-fg);
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+  font-size: 10px;
+  vertical-align: 1px;
+}
+.hk-mini-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--hk-line) 85%, transparent);
+  background: color-mix(in srgb, var(--hk-plate) 82%, #000);
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+  font-size: calc(11px + var(--wfz, 0px));
+  color: var(--hk-ink);
+  cursor: pointer;
+}
+
+/* Живой пульт ГМа (по каждому игроку отдельно) */
+.hk-live-list { display: flex; flex-direction: column; gap: 9px; }
+.hk-live-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 2px;
+  border: 1px solid var(--hk-line);
+  border-left: 3px solid var(--hk-line);
+  background: var(--hk-well);
+}
+.hk-live-card.is-sent,
+.hk-live-card.is-opened,
+.hk-live-card.is-progress {
+  border-left-color: var(--hk-warn);
+  box-shadow: inset 0 0 18px color-mix(in srgb, var(--hk-warn) 7%, transparent);
+}
+.hk-live-card.is-won { border-left-color: var(--hk-ok); }
+.hk-live-card.is-lost { border-left-color: var(--hk-danger); }
+.hk-live-card.is-cancelled,
+.hk-live-card.is-recalled { opacity: 0.72; }
+
+.hk-live-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.hk-live-who {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: calc(13px + var(--wfz, 0px));
+  color: var(--hk-ink-hi);
+}
+.hk-live-user { color: var(--hk-rim-hi); font-weight: 700; }
+.hk-live-actor { color: var(--hk-muted); font-size: calc(12px + var(--wfz, 0px)); }
+.hk-live-arrow { opacity: 0.45; }
+.hk-live-title { color: var(--hk-ink-hi); }
+
+.hk-live-state {
+  padding: 2px 8px;
+  border-radius: 2px;
+  border: 1px solid var(--hk-line);
+  background: var(--hk-plate);
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+  font-size: calc(11px + var(--wfz, 0px));
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--hk-muted);
+}
+.hk-live-state.is-sent,
+.hk-live-state.is-opened,
+.hk-live-state.is-progress { border-color: var(--hk-warn); color: var(--hk-warn); }
+.hk-live-state.is-won { border-color: var(--hk-ok); color: var(--hk-ok); }
+.hk-live-state.is-lost { border-color: var(--hk-danger); color: var(--hk-danger); }
+
+.hk-live-stats {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+  font-size: calc(12px + var(--wfz, 0px));
+  color: var(--hk-muted);
+}
+.hk-live-stats b { color: var(--hk-ink-hi); }
+.hk-live-stats .is-ok { color: var(--hk-ok); }
+.hk-live-clock {
+  font-family: var(--cs-f-num, monospace);
+  color: var(--hk-fg);
+  font-weight: 700;
+}
+.hk-live-summary {
+  font-size: calc(12px + var(--wfz, 0px));
+  color: var(--hk-ink);
+  opacity: 0.88;
+}
+.hk-live-btns { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+
+/* Быстрая кнопка ключа ГМа рядом с игроками в списке Foundry */
+.wh-pl-hack-btn {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px !important;
+  min-height: 0;
+  margin: 0 0 0 auto !important;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 2px;
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.42));
+  background: rgba(12, 16, 14, 0.72);
+  color: var(--cs-rim-hi, #f0d48a);
+  font-size: 11px;
+  line-height: 1 !important;
+  cursor: pointer;
+  opacity: 0.78;
+}
+.wh-pl-hack-btn:hover {
+  opacity: 1;
+  border-color: var(--cs-rim-hi, #f0d48a);
+  color: #ffffff;
+  background: rgba(24, 34, 28, 0.92);
+}

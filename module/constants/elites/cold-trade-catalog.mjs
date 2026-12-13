@@ -1,5 +1,5 @@
 // module/constants/elites/cold-trade-catalog.mjs
-// Закрытый Реестр Холодной Торговли (70 уникальных лотов контрабанды в 5 разделах)
+// Закрытый Реестр Холодной Торговли (71 уникальный лот контрабанды в 5 разделах) + Арсенал, моды и выдаваемое снаряжение
 // + ступени Сети Поставщиков (0–5), расчёт эффективной Редкости и генерация реальных Foundry Item.
 // Чистый модуль констант без зависимостей от module/automation/*.
 
@@ -809,7 +809,7 @@ export const COLD_TRADE_CATALOG = Object.freeze([
     nuance: "+1d5 Порчи и +1d5 Безумия; после боя штрафы и 2 Усталости возвращаются, а потребитель слышит отголоски криков 1d5 дней."
   },
 
-  // ══════════════════ IV. СВЕТСКИЕ ДИКОВИНКИ И АРСЕНАЛ (12) ══════════════
+  // ══════════════════ IV. СВЕТСКИЕ ДИКОВИНКИ И АРСЕНАЛ (13) ══════════════
   {
     id: "ct-jokaero-digital-rings",
     cat: "curios",
@@ -1022,6 +1022,33 @@ export const COLD_TRADE_CATALOG = Object.freeze([
     use: "Голографический ларец размером с игральную кость, записывающий и воспроизводящий сцены с идеальной чёткостью.",
     mechanics: "Хранит до 12 часов видео/аудио/ауспекс-логов; взлом шифра невозможен обычным имперским когитатором (−30 Security/Tech-Use).",
     nuance: "Охота за записанными на кубе уликами — готовый повод для визита ассасинов картеля."
+  },
+  {
+    id: "ct-splinter-needle-fan",
+    cat: "curios",
+    profiles: ["informant", "smuggler"],
+    name: "Веер-Игломёт Кабала",
+    en: "Kabalite Splinter Needle-Fan",
+    rarity: 2,
+    minNetwork: 1,
+    itemType: "weapon",
+    img: ICO_PISTOL,
+    weight: 0.4,
+    weaponData: {
+      weaponClass: "pistol",
+      weaponType: "exotic",
+      range: 12,
+      rof_single: 1, rof_semi: 0, rof_full: 0,
+      damage: "1d10",
+      damageType: "rending",
+      penetration: 1,
+      magazineMax: 6, magazineCur: 6,
+      reload: "Полное",
+      weaponProps: [{ key: "scatter", rating: 0, rating2: 0 }, { key: "toxic", rating: 1, rating2: 0 }]
+    },
+    use: "Складной бальный веер из чёрного кружева и посеребрённых пластин со скрытым веерным микро-иглострелом в кромке.",
+    mechanics: "Выпускает бесшумный веер отравленных микро-игл (12 м, Scatter, Toxic 1, 6 зар.); проходит досмотр как бальный аксессуар (+10 Sleight of Hand, не складывается с «Бархатным Кинжалом»).",
+    nuance: "После выстрела кромка веера едва заметно покрывается кристаллическим инеем — эксперт (Forbidden Lore: Xenos+0) сразу опознаёт ксенотех."
   },
   {
     id: "ct-commorragh-husk-shard",
@@ -1237,6 +1264,167 @@ export const COLD_TRADE_CATALOG = Object.freeze([
 export const COLD_TRADE_LOT_BY_ID = Object.freeze(
   Object.fromEntries(COLD_TRADE_CATALOG.map(l => [l.id, l]))
 );
+
+/** Фирменные модификации оружия Холодной Торговли (DoomBC Arsenal). */
+export const COLD_TRADE_WEAPON_MODS = Object.freeze([
+  {
+    id: "ct-mod-false-gem-chassis",
+    name: "Ювелирная Маскировка",
+    en: "False-Gem Chassis",
+    rarity: 1,
+    weight: 0.1,
+    req: "компактное оружие (пистолеты, дигитальное, одноручные клинки, Rng ≤ 20 м)",
+    effect: "Переделывает корпус под трость, веер, брошь, портсигар или ювелирный футляр. Даёт +10 Sleight of Hand на сокрытие (не складывается с «Бархатным Кинжалом») и −10 на обычный ручной обыск."
+  },
+  {
+    id: "ct-mod-stasis-venom-cell",
+    name: "Стазис-Капсула Токсина",
+    en: "Stasis Venom-Cell",
+    rarity: 2,
+    weight: 0.1,
+    req: "одноручный клинок или игломёт/дротикомёт (R-урон)",
+    effect: "Встроенный микро-резервуар стазиса в рукояти/стволе вмещает до 3 доз яда вектора Рана или контактного токсина и хранит их без выдыхания до 72 ч; Свободным действием (1/бой) подаёт дозу на лезвие или следующую иглу."
+  }
+]);
+
+/** Встроенные шаблоны базового выдаваемого снаряжения Холодного Торговца (фоллбек, если в базовых паках нет точного совпадения). */
+export const COLD_TRADE_ISSUED_GEAR = Object.freeze([
+  {
+    aliases: ["камзол с сетчатой подкладкой", "mesh-lined spire coat", "mesh armour", "сетчатая броня"],
+    doc: {
+      name: "Камзол с Сетчатой Подкладкой (Mesh Armour)",
+      type: "armor",
+      img: "systems/warhammer-dbc/assets/rogue-trader/cargo/cargo-relic.webp",
+      system: {
+        book: "houserules",
+        source: "Элитный архетип: Холодный Торговец",
+        armorType: "mesh",
+        head: 0, body: 4, arms: 4, legs: 4,
+        maxAgility: 0,
+        availability: 2,
+        quality: "good",
+        weight: 2,
+        special: "Тонкая термореактивная ксено-сетка, вшитая в подкладку парадного камзола (AP 4 Т/Р/Н, без штрафа к Ловкости, не выглядит как доспех на балу).",
+        equipped: true
+      }
+    }
+  },
+  {
+    aliases: ["скрытая кобура", "concealed holster"],
+    doc: {
+      name: "Скрытая Кобура (Concealed Holster)",
+      type: "gear",
+      img: ICO_RELIC,
+      system: {
+        book: "houserules",
+        source: "Элитный архетип: Холодный Торговец",
+        gearCategory: "equipment",
+        quantity: 1, weight: 0.2, availability: 1, quality: "common",
+        effect: "Прячет компактный пистолет, игломёт или кинжал под камзолом (+10 Sleight of Hand на сокрытие, выхват без задержки; не складывается с «Бархатным Кинжалом»)."
+      }
+    }
+  },
+  {
+    aliases: ["хим-инжектор", "хим инжектор", "chem injector", "инжектор"],
+    doc: {
+      name: "Хим-Инжектор (Chem Injector)",
+      type: "gear",
+      img: ICO_XENO,
+      system: {
+        book: "houserules",
+        source: "Элитный архетип: Холодный Торговец",
+        gearCategory: "medical",
+        quantity: 1, weight: 0.2, availability: 1, quality: "good",
+        effect: "Скрытый наручный или карманный авто-инжектор на 3 ампулы (Сыворотка Бледного Шпиля, антитоксины или стимуляторы вводятся Свободным действием)."
+      }
+    }
+  },
+  {
+    aliases: ["набор фальсификатора", "forgery kit"],
+    doc: {
+      name: "Набор Фальсификатора (Forgery Kit)",
+      type: "gear",
+      img: ICO_SCROLL,
+      system: {
+        book: "houserules",
+        source: "Элитный архетип: Холодный Торговец",
+        gearCategory: "tools",
+        quantity: 1, weight: 1, availability: 2, quality: "good",
+        effect: "Сургучные клише Администратума, микро-гравер, пергамент и химические смывки (+10 к Deceive/Trade на подделку грамот, ветеринарных паспортов и таможенных накладных)."
+      }
+    }
+  },
+  {
+    aliases: ["инфопланшет", "dataslate"],
+    doc: {
+      name: "Инфопланшет (Dataslate)",
+      type: "gear",
+      img: ICO_TECH,
+      system: {
+        book: "houserules",
+        source: "Элитный архетип: Холодный Торговец",
+        gearCategory: "tech",
+        quantity: 1, weight: 0.5, availability: 1, quality: "good",
+        effect: "Шифрованный салонный инфопланшет с двойным разделом памяти: парадные счета дома — на виду, реестр Холодной Торговли и явки Касбаллики — под био-замком."
+      }
+    }
+  }
+]);
+
+function _normArsenalKey(s) {
+  return String(s || "")
+    .toLowerCase()
+    .replace(/ё/g, "е")
+    .replace(/[-–—/«»"'.,()[\]:;]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Найти предмет из Закрытого Каталога, Модов или Выдаваемого Снаряжения Холодного Торговца по имени/алиасу.
+ * Возвращает готовый документ Foundry Item (`weapon` / `armor` / `drug` / `gear`) либо `null`.
+ */
+export function findColdTradeArsenalItemByName(query) {
+  const q = _normArsenalKey(query);
+  if (!q || q.length < 3) return null;
+
+  for (const lot of COLD_TRADE_CATALOG) {
+    const names = [lot.name, lot.en].map(_normArsenalKey).filter(Boolean);
+    if (names.some(n => n === q || (q.length >= 5 && (n.includes(q) || q.includes(n))))) {
+      return buildColdTradeItemData(lot);
+    }
+  }
+  for (const mod of COLD_TRADE_WEAPON_MODS) {
+    const names = [mod.name, mod.en].map(_normArsenalKey).filter(Boolean);
+    if (names.some(n => n === q || (q.length >= 5 && (n.includes(q) || q.includes(n))))) {
+      return {
+        name: `${mod.name} (${mod.en})`,
+        type: "gear",
+        img: ICO_TECH,
+        system: {
+          book: "houserules",
+          source: "Арсенал Холодной Торговли · DoomBC",
+          gearCategory: "mod",
+          quantity: 1,
+          weight: mod.weight ?? 0.1,
+          availability: mod.rarity,
+          quality: "good",
+          effect: mod.effect,
+          description: `Требование: ${mod.req}\n${mod.effect}`
+        }
+      };
+    }
+  }
+  for (const entry of COLD_TRADE_ISSUED_GEAR) {
+    if (entry.aliases.some(a => {
+      const na = _normArsenalKey(a);
+      return na === q || (q.length >= 5 && (na.includes(q) || q.includes(na)));
+    })) {
+      return structuredClone(entry.doc);
+    }
+  }
+  return null;
+}
 
 /** Проверка наличия таланта/трейта на актёре по RegExp. */
 export function hasActorTalentMatching(actor, matcher) {

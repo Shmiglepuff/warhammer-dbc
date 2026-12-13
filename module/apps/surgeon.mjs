@@ -343,15 +343,32 @@ export class SurgeonWindow extends HandlebarsApplicationMixin(ApplicationV2) {
 
   async _extractItemsForFrameSwap(itemsToExtract = []) {
     const names = [];
+    const patches = [];
     for (const old of itemsToExtract) {
       if (!old) continue;
-      await old.unsetFlag(NS, NS_INST);
+      const patch = { _id: old.id, [`flags.${NS}.-=${NS_INST}`]: null };
       if (old.system?.shield?.status === "active" || old.system?.shield?.equipped) {
-        const shPatch = { "system.shield.status": "inactive", "system.shield.equipped": false };
-        if (!old.system.shield.isSpecialRating) shPatch["system.shield.currentRating"] = 0;
-        await old.update(shPatch);
+        patch["system.shield.status"] = "inactive";
+        patch["system.shield.equipped"] = false;
+        if (!old.system.shield.isSpecialRating) patch["system.shield.currentRating"] = 0;
       }
+      patches.push(patch);
       names.push(splitImplantTitle(old.name).ru);
+    }
+    if (patches.length) {
+      if (typeof this.actor?.updateEmbeddedDocuments === "function") {
+        await this.actor.updateEmbeddedDocuments("Item", patches);
+      } else {
+        for (const old of itemsToExtract) {
+          if (!old) continue;
+          await old.unsetFlag(NS, NS_INST);
+          if (old.system?.shield?.status === "active" || old.system?.shield?.equipped) {
+            const shPatch = { "system.shield.status": "inactive", "system.shield.equipped": false };
+            if (!old.system.shield.isSpecialRating) shPatch["system.shield.currentRating"] = 0;
+            await old.update(shPatch);
+          }
+        }
+      }
     }
     return names;
   }
@@ -405,7 +422,7 @@ export class SurgeonWindow extends HandlebarsApplicationMixin(ApplicationV2) {
       }
       if (elig.reason === "stowed" && elig.stowedId) {
         this._busy = false;
-        return this._installFromKey(`own:${elig.stowedId}`);
+        return await this._installFromKey(`own:${elig.stowedId}`);
       }
 
       const framePlan = planFrameInstallTransition(liveImplants, entry.name, { actorRace: liveActor.system?.race });

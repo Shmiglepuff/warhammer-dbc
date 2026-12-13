@@ -234,25 +234,36 @@ export function computeStepBlocker(app, step) {
   }
   if (key === "training" && app._trainingPlan) {
     const wild = [...app._trainingPlan.skillPlan.choices, ...app._trainingPlan.talentPlan.choices].filter(c => c.type === "wild");
-    const required = wild.reduce((sum, c) => sum + c.count, 0);
-    const chosen = wild.reduce((sum, c) => {
+    let required = wild.reduce((sum, c) => sum + c.count, 0);
+    let chosen = wild.reduce((sum, c) => {
       const source = app._trainingPlan.skillPlan.choices.includes(c) ? S.skillChoices : S.talentChoices;
       const index = source === S.skillChoices ? app._trainingPlan.skillPlan.choices.indexOf(c) : app._trainingPlan.talentPlan.choices.indexOf(c);
       return sum + (source[index] || []).filter(v => String(v).trim()).length;
     }, 0);
+    app._trainingPlan.talentPlan.choices.forEach((c, i) => {
+      if (c.type !== "or" || !c.wildOptions) return;
+      const wMeta = c.wildOptions[S.talentChoices?.[i]];
+      if (!wMeta) return;
+      required += wMeta.count;
+      chosen += (S.talentOrSpecs?.[i] || []).slice(0, wMeta.count).filter(v => String(v).trim()).length;
+    });
     if (chosen < required) return `Заполните свободные специализации (${chosen}/${required})`;
   }
   if (key === "faith" && app._faithEligible()) {
-    if (!S.faith) return "Выберите традицию Имперской Веры";
-    if (imperialFaithByKey(S.faith)?.patron && !S.patronSaint.trim()) return "Укажите святого покровителя";
-    const count = app._prayerCount();
-    if (S.prayers.length !== count) return `Выберите известные Молитвы (${S.prayers.length}/${count})`;
+    const hasTrad = typeof app._hasFaithTradition === "function" ? app._hasFaithTradition() : true;
+    if (hasTrad) {
+      if (!S.faith) return "Выберите традицию Имперской Веры";
+      if (imperialFaithByKey(S.faith)?.patron && !S.patronSaint.trim()) return "Укажите святого покровителя";
+      const count = app._prayerCount();
+      if (S.prayers.length !== count) return `Выберите известные Молитвы (${S.prayers.length}/${count})`;
+    }
     if (app._startingMiracle() && !S.miracle) return "Выберите стартовое Чудо Веры";
   }
   if (key === "aspirations") {
-    if (isAeldariBranch(S.raceKey) && !S.aelAspirationsEnabled) return "";
-    const aspUn = app._aspirationFx?.().unresolved || [];
-    if (aspUn.length) return `Стремление «${aspUn[0].name}»: ${aspUn[0].reason}`;
+    if (!isAeldariBranch(S.raceKey) || S.aelAspirationsEnabled) {
+      const aspUn = app._aspirationFx?.().unresolved || [];
+      if (aspUn.length) return `Стремление «${aspUn[0].name}»: ${aspUn[0].reason}`;
+    }
     const divUn = app._divinationFx?.().unresolved || [];
     if (divUn.length) return `Предсказание: ${divUn[0].reason}`;
   }
@@ -320,7 +331,11 @@ export function computeStepSummary(app, step) {
     const bonusSkN = app._isAzurianeSkills?.() ? (S.racialBonusSkills || []).filter(v => String(v || "").trim()).length : 0;
     return `Навыки: ${skillPlan.fixed.length + skillPlan.choices.length + bonusSkN} · таланты: ${talentPlan.fixed.length + talentPlan.choices.length + freeN}`;
   }
-  if (key === "faith") return app._faithEligible() ? (imperialFaithByKey(S.faith)?.name || "Традиция не выбрана") : "Без традиции Культа";
+  if (key === "faith") {
+    if (!app._faithEligible()) return "Без традиции Культа";
+    const hasTrad = typeof app._hasFaithTradition === "function" ? app._hasFaithTradition() : true;
+    return hasTrad ? (imperialFaithByKey(S.faith)?.name || "Традиция не выбрана") : (S.miracle ? "Чудо Веры выбрано" : "Выберите Чудо Веры");
+  }
   if (key === "aspirations") {
     const div = app._divinationSelected?.().entry;
     if (isAeldariBranch(S.raceKey) && !S.aelAspirationsEnabled) return div ? `Предск.: ${div.name}` : "Пропущено (опционально)";

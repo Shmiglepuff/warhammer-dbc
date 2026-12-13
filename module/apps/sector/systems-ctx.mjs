@@ -274,7 +274,7 @@ export async function handleSectorFleetSocket(data, requester) {
 
     // Полностью пересчитываем курс на стороне ГМа (формулы, дистанции, опасности зон A.zones).
     // Любые клиентские formula/hazards/kind/est полностью игнорируются.
-    const plan = planCourse({ A: { ...A, routes: routePool }, nodes, inPoly }, from, to, { direct });
+    const plan = planCourse({ A: { ...A, routes: routePool }, nodes, inPoly }, from, to, { direct, isGM: isReqGM });
     if (!plan?.legs?.length) return;
     for (const leg of plan.legs) {
       if (leg.routeId) {

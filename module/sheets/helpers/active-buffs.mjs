@@ -319,8 +319,8 @@ export function applyActiveBuffsContext(context, actor, system, allItems = []) {
     });
   }
 
-  if (system?.frenzyActive) {
-    const tags = ["+10 WS/S/T/W", "−20 BS/Int/Fel"];
+  if (system?.wda?.frenzyActive || system?.conditions?.frenzied || system?.frenzyActive) {
+    const tags = ["+10 WS/S/W", "−20 BS/Int/Fel"];
     mechanicalStatesList.push({
       kind: "frenzy",
       name: "Ярость (Frenzy)",

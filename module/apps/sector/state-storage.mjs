@@ -50,12 +50,12 @@ export const PALETTE = [
 ];
 
 export const ZONE_KINDS = {
-  warpstorm: { label: "Варп-шторм",          color: "#6e3a86", icon: "fa-hurricane" },
-  nebula:    { label: "Туманность",          color: "#3e6a86", icon: "fa-cloud" },
-  void:      { label: "Мёртвая пустота",     color: "#4a4a4a", icon: "fa-circle-notch" },
-  xenos:     { label: "Территория ксеносов", color: "#5a7a2e", icon: "fa-dragon" },
-  chaos:     { label: "Владения Хаоса",      color: "#8e1b24", icon: "fa-skull" },
-  hazard:    { label: "Запретная зона",      color: "#8a5a1e", icon: "fa-triangle-exclamation" }
+  warpstorm: { label: "Варп-шторм",          short: "Варп-шторм",      color: "#6e3a86", icon: "fa-hurricane" },
+  nebula:    { label: "Туманность",          short: "Туманность",      color: "#3e6a86", icon: "fa-cloud" },
+  void:      { label: "Мёртвая пустота",     short: "Мёртвая пустота", color: "#6c7686", icon: "fa-circle-half-stroke" },
+  xenos:     { label: "Территория ксеносов", short: "Ксеносы",         color: "#5a7a2e", icon: "fa-dragon" },
+  chaos:     { label: "Владения Хаоса",      short: "Хаос",            color: "#8e1b24", icon: "fa-skull" },
+  hazard:    { label: "Запретная зона",      short: "Запретная зона",  color: "#8a5a1e", icon: "fa-triangle-exclamation" }
 };
 
 export const ROUTE_KINDS = {

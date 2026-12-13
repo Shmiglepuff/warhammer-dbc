@@ -12,6 +12,7 @@ import {
   HACK_METHODS,
   SCRAPCODE_STATES
 } from "../constants/noosphere-hacking.mjs";
+import { HACK_GAME_TYPES } from "../constants/hacking-minigames.mjs";
 import { rollIcon } from "../constants/roll-icons.mjs";
 import { techIcon } from "../constants/tech-icons.mjs";
 import { WhDialog } from "../helpers/dialog.mjs";
@@ -83,6 +84,7 @@ export function openCyberHackConsole(actor, { defaultMethod = "" } = {}) {
     `<option value="${esc(t.key)}" ${t.key === "medium" ? "selected" : ""}>${esc(t.label)}</option>`
   ).join("");
 
+  const isGM = Boolean(game.user?.isGM);
   const content = `<div class="cyh-dlg cyh-console">
     <div class="cyh-top-stats">
       <span>Tech-Use(I): <b>${atkDef.techUseTotal}</b></span>
@@ -112,6 +114,7 @@ export function openCyberHackConsole(actor, { defaultMethod = "" } = {}) {
       <label class="nsx-field" id="cyh-x-wrap" style="display:none"><span>Усиление X (⚙)</span><input id="cyh-x" type="number" min="1" max="10" value="1"/><small>Трата Когниции на усиление</small></label>
       <label class="nsx-field" id="cyh-ward-wrap"><span>Инфограждение цели</span><input id="cyh-ward" type="number" min="0" max="20" value="0"/><small>Авто-Успехи защиты узла (0 = нет)</small></label>
       <label class="nsx-field"><span>Доп. модификатор (±)</span><input id="cyh-mod" type="number" value="0"/><small>Ситуац. бонус/штраф ГМа</small></label>
+      ${isGM ? `<label class="nsx-field"><span>Мини-игра (ГМ)</span><select id="cyh-minigame"><option value="auto">Автоподбор</option>${HACK_GAME_TYPES.map(g => `<option value="${esc(g.key)}">${esc(g.short)}</option>`).join("")}</select><small>Для кнопки «Мини-игра»</small></label>` : ""}
     </div>
 
     <div class="cyh-preview" id="cyh-preview"></div>
@@ -226,9 +229,128 @@ export function openCyberHackConsole(actor, { defaultMethod = "" } = {}) {
       syncItems();
     },
     buttons: {
+      ...(isGM ? {
+        minigame: {
+          icon: '<i class="fa-solid fa-microchip"></i>',
+          label: "Мини-игра (ГМ)",
+          callback: async (html) => {
+            const root = html?.[0] ?? html;
+            const q = (s) => root.querySelector(s);
+            const methodKey = q("#cyh-method").value;
+            const method = HACK_METHODS[methodKey] || HACK_METHODS.electronic;
+            const actorUuid = q("#cyh-actor").value;
+            const targetActor = targets.find(t => t.uuid === actorUuid)?.actor || null;
+            const itemId = q("#cyh-item").value;
+            const targetItem = targetActor?.items?.get?.(itemId) || null;
+            const secKey = q("#cyh-sec").value || "medium";
+            const objName = String(q("#cyh-obj")?.value || "").trim();
+            const xVal = Math.max(1, parseInt(q("#cyh-x")?.value, 10) || 1);
+            const manualWard = Math.max(0, parseInt(q("#cyh-ward")?.value, 10) || 0);
+            const extraMod = parseInt(q("#cyh-mod")?.value, 10) || 0;
+            const chosenGame = String(q("#cyh-minigame")?.value || "auto");
+            const targetTitle = targetItem
+              ? `${targetActor?.name ? `${targetActor.name}: ` : ""}${targetItem.name}`
+              : (targetActor?.name || objName || "Электронный узел");
+
+            const itemWard = targetItem
+              ? computeItemEffectiveWard(targetItem, targetActor, { attackKind: method.attackKind || "nootheurgy" }).total
+              : manualWard;
+
+            if (methodKey !== "electronic") {
+              const precheck = evaluateOpposedCyberHack({
+                attacker: actor, defenderActor: targetActor, targetItem,
+                methodKey, xVal, extraMod,
+                manualWard: targetItem ? null : manualWard,
+                attackerRoll: 50, defenderRoll: 50
+              });
+              if (precheck.blocked) return ui.notifications?.warn(precheck.blockedReason);
+              const cogCost = method.variableX ? xVal : (method.cogCost || 0);
+              if (cogCost > 0) {
+                if (!actor.system?.cognition) return ui.notifications?.warn(`У персонажа нет запаса Когниции (нужно ${cogCost} ⚙).`);
+                const curCog = Number(actor.system.cognition.value) || 0;
+                if (curCog < cogCost) return ui.notifications?.warn(`Недостаточно Когниции: нужно ${cogCost} ⚙, есть ${curCog} ⚙.`);
+              }
+            }
+
+            const ctx = method.group === "vox" ? "vox"
+              : (method.group === "scrapcode" || methodKey === "repairScrapcode") ? "scrapcode"
+              : (methodKey === "electronic" ? "cyber_item" : "noosphere");
+
+            const { openHackMinigame } = await import("./hacking/app.mjs");
+            const mg = await openHackMinigame({
+              actor,
+              targetTitle: `${method.short}: ${targetTitle}`,
+              security: secKey,
+              infoWard: itemWard,
+              extraMod,
+              gameKey: chosenGame,
+              context: ctx,
+              postChat: false,
+              _authorized: true
+            });
+            if (!mg || mg.mode === "cancelled") return;
+
+            if (methodKey === "electronic") {
+              let patched = false;
+              if (mg.ok && targetActor && targetItem) {
+                patched = await applyCyberItemPatch(targetActor, targetItem, {
+                  "system.cyber.hacked": { active: true, mode: "unlocked", by: actor.name, dos: Math.max(1, mg.dos || 1), roundsLeft: 0 }
+                });
+              }
+              await ChatMessage.create(applyChatMode({
+                speaker: ChatMessage.getSpeaker({ actor }),
+                content: `<div class="wh-roll-result wh-tech-chat-card">
+                  <div class="roll-header">${rollIcon("gear", "#74e8ff")}Электронный взлом (мини-игра): ${esc(targetTitle)}</div>
+                  <div class="roll-threshold">Сложность: Ур. ${mg.level}/10${itemWard ? ` · Инфограждение ${itemWard}` : ""} · ${esc(mg.summary)}</div>
+                  <div class="roll-outcome">${mg.ok
+                    ? `<span class="roll-success">Взлом успешен — ${Math.max(1, mg.dos || 1)} ${_degWord(Math.max(1, mg.dos || 1))}${patched ? " · статус предмета обновлён" : ""}!</span>`
+                    : `<span class="roll-failure">Вторжение прервано (ошибок: ${mg.mistakes}).</span>`}</div>
+                </div>`
+              }, chatMode()));
+              return;
+            }
+
+            const cogCost = method.variableX ? xVal : (method.cogCost || 0);
+            if (cogCost > 0 && actor.isOwner && actor.system?.cognition) {
+              const curCog = Number(actor.system.cognition.value) || 0;
+              await actor.update({ "system.cognition.value": Math.max(0, curCog - cogCost) });
+            }
+
+            const synthRes = evaluateOpposedCyberHack({
+              attacker: actor,
+              defenderActor: targetActor,
+              targetItem,
+              methodKey,
+              xVal,
+              extraMod,
+              manualWard: targetItem ? null : manualWard,
+              attackerRoll: mg.ok ? 1 : 100,
+              defenderRoll: mg.ok ? 100 : 1
+            });
+            if (!mg.ok && synthRes.fatigueGain > 0 && actor.isOwner) {
+              const { addFatigue } = await import("../combat/fatigue.mjs");
+              await addFatigue(actor, synthRes.fatigueGain);
+            }
+            let patched = false;
+            if (mg.ok && synthRes.itemPatch && targetActor && targetItem) {
+              patched = await applyCyberItemPatch(targetActor, targetItem, synthRes.itemPatch);
+            }
+            await ChatMessage.create(applyChatMode({
+              speaker: ChatMessage.getSpeaker({ actor }),
+              content: `<div class="wh-roll-result wh-tech-chat-card">
+                <div class="roll-header">${techIcon("cognition")} ${esc(method.short)} (мини-игра): ${esc(targetTitle)}</div>
+                <div class="roll-threshold">Ур. ${mg.level}/10${cogCost ? ` · −${cogCost} ⚙` : ""} · ${esc(mg.summary)}</div>
+                <div class="roll-outcome">${mg.ok
+                  ? `<span class="roll-success">${esc(synthRes.outcomeSummary)}${patched ? " (предмет обновлён)" : ""}</span>`
+                  : `<span class="roll-failure">${esc(synthRes.outcomeSummary)}</span>`}</div>
+              </div>`
+            }, chatMode()));
+          }
+        }
+      } : {}),
       run: {
-        icon: '<i class="fa-solid fa-terminal"></i>',
-        label: "Выполнить взлом",
+        icon: '<i class="fa-solid fa-dice-d20"></i>',
+        label: "Бросок 1d100",
         callback: async (html) => {
           const root = html?.[0] ?? html;
           const q = (s) => root.querySelector(s);

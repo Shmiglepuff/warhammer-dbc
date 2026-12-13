@@ -101,12 +101,12 @@
 .warhammer-dbc .nav-tab .nav-add-btn {
   display: inline-flex; align-items: center; justify-content: center; width: 19px; height: 19px; padding: 0; margin-left: 6px;
   background: color-mix(in srgb, var(--nv) 24%, transparent); border: 1px solid var(--nv);
-  border-radius: 3px; cursor: pointer; font-size: 0.95em; line-height: 1; color: var(--c-f0ecff); flex-shrink: 0; transition: all 0.13s;
+  border-radius: 3px; cursor: pointer; font-size: 0.95em; line-height: 1; color: var(--c-f0ecff); flex-shrink: 0; transition: color 0.13s, background-color 0.13s, border-color 0.13s, box-shadow 0.13s, transform 0.13s, opacity 0.13s;
 }
 .warhammer-dbc .nav-tab .nav-add-btn:hover { background: color-mix(in srgb, var(--nv) 42%, transparent); box-shadow: 0 0 10px -2px var(--nv); }
 .warhammer-dbc .nav-tab .nav-activate-btn {
   width: auto; padding: 3px 11px; border-radius: 4px; cursor: pointer; font-family: inherit;
-  font-size: 0.82em; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; color: var(--c-f2ecff); transition: all 0.14s;
+  font-size: 0.82em; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; color: var(--c-f2ecff); transition: color 0.14s, background-color 0.14s, border-color 0.14s, box-shadow 0.14s, transform 0.14s, opacity 0.14s;
   background: linear-gradient(180deg, color-mix(in srgb, var(--nv) 46%, var(--c-120f22)), color-mix(in srgb, var(--nv) 26%, var(--c-0b0916)));
   border: 1px solid var(--nv); box-shadow: 0 0 12px -5px var(--nv);
 }

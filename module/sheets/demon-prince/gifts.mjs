@@ -95,7 +95,7 @@ export function buildGiftItems(def, giftId, favorAtBuy, x, extra) {
     }
     case "daemonFlight":
       return {
-        items: [trait("Flyer (2×A.b)", "Трейт Flyer: скорость полёта = 2×A.b. Крылья декоративны и для полёта не нужны.", {}, 2, "icons/svg/wing.svg")],
+        items: [trait("Flyer (2×A.b)", "Трейт Flyer: скорость полёта = 2×A.b. Крылья декоративны и для полёта не нужны.", { flyerAgMult: 2 }, 2, "icons/svg/wing.svg")],
         notes: ["Добавлен Трейт Flyer (2×A.b)."]
       };
     case "soulRip":

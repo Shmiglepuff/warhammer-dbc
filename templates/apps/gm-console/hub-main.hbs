@@ -1,0 +1,18 @@
+{{!-- Хаб кампании — корневой каркас с 5 вкладками --}}
+<section class="gmc-hub">
+  <nav class="gmc-tabs" role="tablist">
+    <button type="button" class="gmc-tab{{#if isTabBeats}} is-on{{/if}}" data-action="setTab" data-tab="beats"><i class="fa-solid fa-clapperboard"></i> План сессии</button>
+    <button type="button" class="gmc-tab{{#if isTabLog}} is-on{{/if}}" data-action="setTab" data-tab="log"><i class="fa-solid fa-scroll"></i> Летопись ({{logCount}})</button>
+    <button type="button" class="gmc-tab{{#if isTabCrm}} is-on{{/if}}" data-action="setTab" data-tab="crm"><i class="fa-solid fa-address-book"></i> Реестр НИП ({{npcs.length}})</button>
+    <button type="button" class="gmc-tab{{#if isTabFronts}} is-on{{/if}}" data-action="setTab" data-tab="fronts"><i class="fa-solid fa-fire"></i> Фронты ({{fronts.length}})</button>
+    <button type="button" class="gmc-tab{{#if isTabWizard}} is-on{{/if}}" data-action="setTab" data-tab="wizard"><i class="fa-solid fa-flag-checkered"></i> Конец сессии</button>
+  </nav>
+
+  <div class="gmc-pane">
+    {{#if isTabBeats}}{{> "systems/warhammer-dbc/templates/apps/gm-console/hub-beats.hbs"}}{{/if}}
+    {{#if isTabLog}}{{> "systems/warhammer-dbc/templates/apps/gm-console/hub-log.hbs"}}{{/if}}
+    {{#if isTabCrm}}{{> "systems/warhammer-dbc/templates/apps/gm-console/hub-crm.hbs"}}{{/if}}
+    {{#if isTabFronts}}{{> "systems/warhammer-dbc/templates/apps/gm-console/hub-fronts.hbs"}}{{/if}}
+    {{#if isTabWizard}}{{> "systems/warhammer-dbc/templates/apps/gm-console/hub-wizard.hbs"}}{{/if}}
+  </div>
+</section>

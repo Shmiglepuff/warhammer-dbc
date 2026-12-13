@@ -4,8 +4,132 @@
 import { esc } from "../../helpers/html.mjs";
 import { packDocs } from "../../helpers/pack-cache.mjs";
 import { cleanNorm } from "../../helpers/utils.mjs";
-import { Dialog, TALENT_ALIAS, TALENT_CHOICE_SEP, ruSpec, ruTalentEntry } from "./shared.mjs";
+import { Dialog, TALENT_ALIAS, ruSpec, ruTalentEntry } from "./shared.mjs";
 import { describeTalentEntry } from "./talent-describe.mjs";
+
+const STACKABLE_TALENTS = new Set(["psy rating", "sound constitution"]);
+
+const EDITORIAL_PAREN_RE = /^(?:корбук|глава|стр\.?|книга|если\s|при\s+(?:совпадении|дубле|выборе|избирательном)|в\s+пределах|компенсируется|покрывает|засчитывается|суммарно\s+на|под\s+выбранн|без\s+требования|выдаётся|взамен|пилотирование|\+1\s*к\s*б?pr|дополнительно\s+weapon|и\s+weapon\s+training)/i;
+
+const NON_TALENT_SKILL_RE = /^(?:Linguistics|Common Lore|Forbidden Lore|Scholastic Lore|Com\.?\s*Lore|For\.?\s*Lore|Schol\.?\s*Lore|Operate|Navigation|Trade)\b.*\+\d+/i;
+
+const PURE_XP_RE = /^\s*\+?\d[\d\s]*(?:xp|хр|опыта)(?=\s|$|[.,;)])/i;
+
+function splitTopLevelDelim(str, isSep) {
+  const out = [];
+  let depth = 0, cur = "";
+  const s = String(str || "");
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === "(") depth++;
+    else if (ch === ")") depth = Math.max(0, depth - 1);
+    const step = depth === 0 ? isSep(s, i) : 0;
+    if (step > 0) {
+      if (cur.trim()) out.push(cur.trim());
+      cur = "";
+      i += step - 1;
+    } else {
+      cur += ch;
+    }
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+
+/** Срезает хвостовые библиографические/комментарийные скобки «(корбук, стр. 97; ...)» и «(глава IV)», извлекая вложенные «и Weapon Training (...)». */
+export function stripEditorialTalentParens(raw) {
+  let s = String(raw || "").trim();
+  const extras = [];
+  // Убираем хвостовой комментарий после «; ...» и «. Если ...» на верхнем уровне скобок.
+  let depth = 0;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === "(") depth++;
+    else if (ch === ")") depth = Math.max(0, depth - 1);
+    else if (depth === 0) {
+      if (ch === ";") { s = s.slice(0, i).trim(); break; }
+      if (ch === "." && /^\.\s+(?:Если|При\s+совпадении|В\s+случае)/i.test(s.slice(i))) {
+        s = s.slice(0, i).trim();
+        break;
+      }
+    }
+  }
+  s = s.replace(/[.;]+$/g, "").trim();
+  // Убираем ведущий русский союз перед английским талантом: «а также на выбор Exotic Weapon Training...».
+  s = s.replace(/^а\s+также\s+(?:на\s+выбор\s+)?(?=[A-Z])/i, "").trim();
+  // Убираем хвостовое «на выбор [под стартовое оружие]» до снятия библиографических скобок.
+  s = s.replace(/\s+на\s+выбор(?:\s+под\s+стартовое\s+оружие)?$/i, "").trim();
+  // Снимаем хвостовые редакционные скобки.
+  while (s.endsWith(")")) {
+    let d = 0, open = -1;
+    for (let i = s.length - 1; i >= 0; i--) {
+      if (s[i] === ")") d++;
+      else if (s[i] === "(") {
+        d--;
+        if (d === 0) { open = i; break; }
+      }
+    }
+    if (open <= 0) break;
+    const inside = s.slice(open + 1, -1).trim();
+    if (!EDITORIAL_PAREN_RE.test(inside)) break;
+    // Особый случай: «Weapon Training (Shock) (и Weapon Training (Chain), если ещё не изучен)»
+    const extraM = inside.match(/^и\s+([A-Z][A-Za-z\- ']+(?:\s*\([^)]*\))?)/);
+    if (extraM) extras.push(extraM[1].trim());
+    s = s.slice(0, open).trim();
+  }
+  s = s.replace(/\s+на\s+выбор(?:\s+под\s+стартовое\s+оружие)?$/i, "").trim();
+  return { text: s.replace(/[.;]+$/g, "").trim(), extras };
+}
+
+/** Разделяет альтернативы «или» / «/» ТОЛЬКО на верхнем уровне (не внутри скобок и не двуязычные «EN / RU»). */
+export function splitTopLevelTalentOr(entry) {
+  const s = String(entry || "").trim();
+  if (!s) return [];
+  // Сначала режем по « или » на верхнем уровне.
+  const byOr = splitTopLevelDelim(s, (str, idx) => {
+    const m = str.slice(idx).match(/^\s+или\s+/i);
+    return m ? m[0].length : 0;
+  });
+  const out = [];
+  for (const part of byOr) {
+    // Режем по «/» на верхнем уровне, только если это не двуязычное имя «English / Русский».
+    const bySlash = splitTopLevelDelim(part, (str, idx) => (str[idx] === "/" ? 1 : 0));
+    if (bySlash.length === 2 && !/[а-яё]/i.test(bySlash[0]) && /[а-яё]/i.test(bySlash[1])) {
+      out.push(part.trim());
+    } else if (bySlash.length > 1) {
+      for (const p of bySlash) out.push(p.trim());
+    } else {
+      out.push(part.trim());
+    }
+  }
+  return out.filter(Boolean);
+}
+
+/** Разбирает одну очищенную запись таланта: базовое имя, специализацию, кратность (×N) и флаг стекуемости. */
+export function parseTalentEntry(raw) {
+  const { text } = stripEditorialTalentParens(raw);
+  if (!text) return null;
+  // Двуязычная запись «Bastion of Iron Will / Оплот Железной Воли» → берём английскую часть.
+  let work = text;
+  const slashParts = splitTopLevelDelim(work, (str, idx) => (str[idx] === "/" ? 1 : 0));
+  if (slashParts.length === 2 && !/[а-яё]/i.test(slashParts[0]) && /[а-яё]/i.test(slashParts[1])) {
+    work = slashParts[0].trim();
+  }
+  const m = work.match(/^([^(]+?)\s*(?:\(([^)]*)\))?\s*$/);
+  const rawBase = (m ? m[1] : work).replace(/[.;]+$/g, "").trim();
+  let spec = (m && m[2]) ? m[2].trim() : "";
+  const canonical = TALENT_ALIAS[cleanNorm(rawBase)] || cleanNorm(rawBase);
+  const stackable = STACKABLE_TALENTS.has(canonical);
+  let count = 1;
+  if (stackable) {
+    const cm = spec.match(/^[×xх+]\s*(\d+)$/i) || spec.match(/^(\d+)$/);
+    if (cm) {
+      count = Math.max(1, Number(cm[1]) || 1);
+      spec = "";
+    }
+  }
+  return { raw: text, baseName: rawBase, canonical, spec, count, stackable };
+}
 
 function normImplantName(s) {
   return String(s || "")
@@ -86,14 +210,20 @@ export function splitTopLevel(str) {
   return out.map(s => s.trim()).filter(Boolean);
 }
 
-export async function createTalentsFromList(actor, list, source = "") {
+export async function createTalentsFromList(actor, list, source = "", { stackOnExisting = false, idempotentStackable = false } = {}) {
   if (!Array.isArray(list) || !list.length) return 0;
-  const keyOf = (n, s) => `${n}|${s || ""}`;
+  const keyOf = (n, s) => `${cleanNorm(n)}|${cleanNorm(s)}`;
+  const canonOfItem = (name) => {
+    const en = String(name || "").split("/")[0].replace(/\s*\([^)]*\)\s*$/, "").trim();
+    const n = cleanNorm(en);
+    return TALENT_ALIAS[n] || n;
+  };
   const srcTrim = String(source || "").trim();
   const srcNote = srcTrim ? `Стартовый талант: ${srcTrim}` : "";
-  // Считаем только таланты, уже выданные ЭТИМ же источником (чтобы повторный запуск мастера не дублировал),
-  // но не блокируем выдачу из других меню, элиток, свободных выборов или при ручных дублях.
+  // Считаем только таланты, уже выданные ЭТИМ же источником (идемпотентность при повторном прогоне мастера),
+  // не блокируя выдачу из других меню, элиток, свободных выборов или при ручных дублях.
   const sameSourceCounts = new Map();
+  const sameSourceStackCounts = new Map();
   if (srcTrim) {
     for (const i of actor.items) {
       if (i.type !== "talent") continue;
@@ -102,64 +232,194 @@ export async function createTalentsFromList(actor, list, source = "") {
       if (itemSrc !== srcTrim && itemNote !== srcNote) continue;
       const k = keyOf(i.name, i.system?.specialization);
       sameSourceCounts.set(k, (sameSourceCounts.get(k) || 0) + 1);
+      const c = canonOfItem(i.name);
+      if (STACKABLE_TALENTS.has(c)) sameSourceStackCounts.set(c, (sameSourceStackCounts.get(c) || 0) + 1);
     }
   }
   let lib = [];
   try {
-    const pack = game.packs.get("warhammer-dbc.talents");
+    const pack = globalThis.game?.packs?.get?.("warhammer-dbc.talents");
     if (pack) lib = await packDocs(pack.collection);
   } catch (e) { /* библиотека недоступна — создадим заглушки */ }
-  const clean = s => String(s || "").replace(/[.;]+$/g, "").trim();
   const byEng = new Map();
-  for (const d of lib) byEng.set(cleanNorm(d.name.split("/")[0]), d);
+  for (const d of lib) {
+    const k = cleanNorm(String(d.name || "").split("/")[0]);
+    if (k && !byEng.has(k)) byEng.set(k, d);
+  }
+
+  const buildItemData = (p, hit) => {
+    const fullName = hit ? hit.name : (p.spec ? `${p.baseName} (${p.spec})` : p.baseName);
+    if (hit) {
+      const sys = typeof hit.toObject === "function" ? hit.toObject().system : JSON.parse(JSON.stringify(hit.system || {}));
+      sys.cost = 0;
+      sys.granted = true;
+      if (p.spec) sys.specialization = p.spec;
+      else if (p.stackable) sys.specialization = "";
+      if (source) sys.notes = `Стартовый талант: ${source}`;
+      return { name: fullName, type: "talent", img: hit.img || "icons/svg/book.svg", system: sys };
+    }
+    return {
+      name: fullName,
+      type: "talent",
+      system: {
+        tier: 1,
+        cost: 0,
+        granted: true,
+        specialization: p.spec,
+        benefit: source ? `Стартовый талант (${source}) — уточните выбор вручную.` : ""
+      }
+    };
+  };
+
   const toCreate = [];
+  const seen = new Set();
+  const stackPending = new Map(); // canonical -> { parsed, hit, want }
+
   for (const raw of list) {
-    if (!raw) continue;
-    const cleaned = clean(raw);
-    const m = cleaned.match(/^([^(]+?)\s*(?:\(([^)]*)\))?\s*$/);
-    const baseName = clean(m ? m[1] : cleaned);
-    const spec = (m && m[2]) ? m[2].trim() : "";
-    const hit = byEng.get(cleanNorm(baseName)) || byEng.get(TALENT_ALIAS[cleanNorm(baseName)] || "\0");
-    const fullName = hit ? hit.name : cleaned;
-    const key = keyOf(fullName, spec);
-    const stackable = isStackableTalent(fullName, hit) || isStackableTalent(baseName, hit);
-    const prev = sameSourceCounts.get(key) || 0;
-    if (srcTrim && !stackable && prev > 0) {
-      sameSourceCounts.set(key, prev - 1);
+    if (!raw || PURE_XP_RE.test(String(raw))) continue;
+    const p = parseTalentEntry(raw);
+    if (!p || !p.baseName) continue;
+    const hit = byEng.get(p.canonical) || byEng.get(cleanNorm(p.baseName));
+    if (p.stackable) {
+      const cur = stackPending.get(p.canonical);
+      if (cur) cur.want += p.count;
+      else stackPending.set(p.canonical, { parsed: p, hit, want: p.count });
       continue;
     }
-    if (hit) {
-      const sys = hit.toObject().system;
-      if (spec) sys.specialization = spec;
-      if (source) sys.notes = srcNote;
-      toCreate.push({ name: fullName, type: "talent", img: hit.img, system: sys });
-    } else {
-      toCreate.push({
-        name: cleaned,
-        type: "talent",
-        system: {
-          tier: 1,
-          specialization: spec,
-          benefit: source ? `Стартовый талант (${source}) — уточните выбор вручную.` : ""
-        }
-      });
+    const fullName = hit ? hit.name : p.raw;
+    const key = keyOf(fullName, p.spec);
+    const repeatable = isStackableTalent(fullName, hit) || isStackableTalent(p.baseName, hit);
+    if (!repeatable) {
+      const prev = sameSourceCounts.get(key) || 0;
+      if (srcTrim && prev > 0) {
+        sameSourceCounts.set(key, prev - 1);
+        continue;
+      }
+      if (seen.has(key)) continue;
+      seen.add(key);
+    }
+    toCreate.push(buildItemData(p, hit));
+  }
+
+  for (const [canon, { parsed, hit, want }] of stackPending.entries()) {
+    const haveSame = sameSourceStackCounts.get(canon) || 0;
+    const addN = (!stackOnExisting && idempotentStackable) ? Math.max(0, want - haveSame) : want;
+    for (let i = 0; i < addN; i++) {
+      toCreate.push(buildItemData(parsed, hit));
     }
   }
+
   if (toCreate.length) await actor.createEmbeddedDocuments("Item", toCreate);
   return toCreate.length;
 }
 
+function isValidTalentAtom(raw) {
+  const { text } = stripEditorialTalentParens(raw);
+  if (!text) return false;
+  if (PURE_XP_RE.test(text)) return true;
+  let head = text.split("(")[0].trim();
+  const slashParts = splitTopLevelDelim(head, (str, idx) => (str[idx] === "/" ? 1 : 0));
+  if (slashParts.length === 2 && !/[а-яё]/i.test(slashParts[0]) && /[а-яё]/i.test(slashParts[1])) {
+    head = slashParts[0].trim();
+  }
+  return /^[A-Za-z]/.test(head) && !/[а-яё]/i.test(head);
+}
+
+function parseWildCount(text) {
+  const s = String(text || "");
+  const dm = s.match(/\d+/);
+  if (dm) return Math.max(1, parseInt(dm[0], 10) || 1);
+  if (/\b(?:четыр[её]|four)\b/i.test(s)) return 4;
+  if (/(?:^|[^\p{L}])(?:три|тр[её]х|three)(?=$|[^\p{L}])/iu.test(s)) return 3;
+  if (/(?:^|[^\p{L}])(?:два|две|двух|two)(?=$|[^\p{L}])/iu.test(s)) return 2;
+  return 1;
+}
+
+function expandNestedSpecOptions(entry) {
+  const m = String(entry || "").match(/^([^(]+?)\s*\(([^)]*)\)\s*$/);
+  if (!m) return null;
+  const base = m[1].replace(/[.;]+$/g, "").trim();
+  const inside = m[2].trim();
+  const insideClean = inside.replace(/\s+[—–-]\s+.*$/, "").trim();
+  if (/^two[\s-]+weapon[\s-]+wielder$/i.test(base) && /люб/i.test(insideClean)) {
+    return [`${base} (Melee)`, `${base} (Ranged)`];
+  }
+  if (/\s+или\s+/i.test(insideClean)) {
+    const specOpts = insideClean.split(/\s*,\s*|\s+или\s+/i).map(x => x.trim()).filter(Boolean);
+    if (specOpts.length > 1) return specOpts.map(sp => `${base} (${sp})`);
+  }
+  if (insideClean.includes("/") && !/[а-яё]/i.test(insideClean)) {
+    const specOpts = insideClean.split(/\s*\/\s*/).map(x => x.trim()).filter(Boolean);
+    if (specOpts.length > 1) return specOpts.map(sp => `${base} (${sp})`);
+  }
+  return null;
+}
+
 export async function buildStartingTalentPlan(rawList) {
-  const entries = [];
-  for (const r of (rawList || [])) for (const e of splitTopLevel(String(r))) entries.push(e);
-  const real = entries.filter(e => !/\d\s*(xp|хр)/i.test(e) && !/талант/i.test(e));
-  const special = entries.filter(e => !real.includes(e));
+  const rawTokens = [];
+  const special = [];
+  for (const r of (rawList || [])) {
+    let full = String(r || "").trim();
+    if (!full) continue;
+    // Отсекаем хвостовое предложение-оговорку («. Если какой-либо из указанных талантов...»),
+    // чтобы его запятые не порождали мусорные токены.
+    let depth = 0;
+    for (let i = 0; i < full.length; i++) {
+      const ch = full[i];
+      if (ch === "(") depth++;
+      else if (ch === ")") depth = Math.max(0, depth - 1);
+      else if (depth === 0 && ch === "." && /^\.\s+(?:Если\s+(?:какой-либо|один\s+из)|При\s+совпадении)/i.test(full.slice(i))) {
+        const tail = full.slice(i + 1).trim();
+        if (tail) special.push(tail);
+        full = full.slice(0, i).trim();
+        break;
+      }
+    }
+    for (const e of splitTopLevel(full)) rawTokens.push(e);
+  }
+
+  const real = [];
+  for (const tok of rawTokens) {
+    if (PURE_XP_RE.test(tok) || /\d[\d\s]*(?:xp|хр|опыта)\s+на\s+(?:психосил|техночудес)/i.test(tok)) {
+      special.push(tok);
+      continue;
+    }
+    if (/бесплатн[а-яё]*\s+техночуд/i.test(tok) || NON_TALENT_SKILL_RE.test(tok)) {
+      special.push(tok);
+      continue;
+    }
+    const { text, extras } = stripEditorialTalentParens(tok);
+    if (!text || !/^[A-Za-z]/.test(text)) {
+      special.push(tok);
+      continue;
+    }
+    // Союз «и» между двумя талантами: «Weapon Training (Bolt) и Weapon Training (Power)».
+    const conjParts = splitTopLevelDelim(text, (str, idx) => {
+      const m = str.slice(idx).match(/^\s+и\s+(?=[A-Z])/);
+      return m ? m[0].length : 0;
+    });
+    const validParts = [];
+    let allValid = true;
+    for (const cp of conjParts) {
+      const alts = splitTopLevelTalentOr(cp);
+      if (!alts.length || !alts.every(isValidTalentAtom)) { allValid = false; break; }
+      validParts.push(cp);
+    }
+    if (!allValid) {
+      special.push(tok);
+      continue;
+    }
+    for (const p of validParts) real.push(p);
+    for (const ex of extras) if (isValidTalentAtom(ex)) real.push(ex);
+  }
 
   let lib = [];
-  try { const p = game.packs.get("warhammer-dbc.talents"); if (p) lib = await packDocs(p.collection); } catch (e) {}
-  const clean = s => String(s || "").replace(/[.;]+$/g, "").trim();
+  try {
+    const p = globalThis.game?.packs?.get?.("warhammer-dbc.talents");
+    if (p) lib = await packDocs(p.collection);
+  } catch (e) {}
   const byEng = new Map();
-  for (const d of lib) byEng.set(cleanNorm(d.name.split("/")[0]), d);
+  for (const d of lib) byEng.set(cleanNorm(String(d.name || "").split("/")[0]), d);
   const find = base => byEng.get(cleanNorm(base)) || byEng.get(TALENT_ALIAS[cleanNorm(base)] || "\0");
   const optsOf = base => {
     const s = find(base)?.system?.specialization || "";
@@ -169,26 +429,87 @@ export async function buildStartingTalentPlan(rawList) {
 
   const fixed = [], choices = [];
   for (const e of real) {
-    if (TALENT_CHOICE_SEP.test(e)) {
-      const options = e.split(TALENT_CHOICE_SEP).map(s => s.trim()).filter(Boolean);
-      choices.push({ type: "or", raw: e, options, optionInfo: options.map(o => describeTalentEntry(o, lib)) });
-    } else {
-      const m = clean(e).match(/^(.*?)\s*\(([^)]*)\)\s*$/);
-      if (m && /люб/i.test(m[2])) {
-        const count = parseInt((m[2].match(/\d+/) || ["1"])[0], 10) || 1;
-        const base = clean(m[1]);
-        choices.push({ type: "wild", raw: e, base, count, opts: optsOf(m[1]), baseInfo: describeTalentEntry(base, lib) });
-      } else fixed.push(e);
+    const topAlts = splitTopLevelTalentOr(e);
+    if (topAlts.length > 1) {
+      const options = [];
+      for (const a of topAlts) {
+        if (PURE_XP_RE.test(a)) { options.push(a.trim()); continue; }
+        const cleaned = stripEditorialTalentParens(a).text || a.trim();
+        if (!cleaned) continue;
+        const expanded = expandNestedSpecOptions(cleaned);
+        if (expanded) options.push(...expanded);
+        else options.push(cleaned);
+      }
+      const wildOptions = {};
+      for (const opt of options) {
+        const wm = opt.match(/^([^(]+?)\s*\(([^)]*)\)\s*$/);
+        if (wm && /люб|\d+\s+(?:групп|организац)[а-яё]*\s+на\s+выбор/i.test(wm[2])) {
+          const wBase = wm[1].replace(/[.;]+$/g, "").trim();
+          wildOptions[opt] = { base: wBase, count: parseWildCount(wm[2]), opts: optsOf(wBase) };
+        }
+      }
+      const hasWildOpts = Object.keys(wildOptions).length > 0;
+      choices.push({
+        type: "or",
+        raw: e,
+        options,
+        optionInfo: options.map(o => describeTalentEntry(o, lib)),
+        ...(hasWildOpts ? { wildOptions } : {})
+      });
+      continue;
     }
+    // Проверяем скобки: «(любые 2)», «(Las, Primary, любые 2)», «(1 группа на выбор)» или варианты «(Las/SP/Shock)», «(Еретики, Ксеносы или Псайкеры)».
+    const m = e.match(/^([^(]+?)\s*\(([^)]*)\)\s*$/);
+    if (m) {
+      const base = m[1].replace(/[.;]+$/g, "").trim();
+      const inside = m[2].trim();
+      if (/люб|\d+\s+(?:групп|организац)[а-яё]*\s+на\s+выбор/i.test(inside)) {
+        const beforeSemi = inside.split(";")[0];
+        const parts = beforeSemi.split(",").map(x => x.trim()).filter(Boolean);
+        const wildIdx = parts.findIndex(p => /люб|\d+\s+(?:групп|организац)[а-яё]*\s+на\s+выбор/i.test(p));
+        const fixedSpecs = wildIdx > 0
+          ? parts.slice(0, wildIdx).filter(p => !EDITORIAL_PAREN_RE.test(p) && !/^(?:корбук|стр\.?|глава)/i.test(p))
+          : [];
+        if (fixedSpecs.length) {
+          fixed.push(`${base} (${fixedSpecs.join(", ")})`);
+        }
+        const wildPart = wildIdx >= 0 ? parts[wildIdx] : inside;
+        const count = parseWildCount(wildPart);
+        choices.push({
+          type: "wild",
+          raw: fixedSpecs.length ? `${base} (${wildPart})` : e,
+          base,
+          count,
+          opts: optsOf(base),
+          baseInfo: describeTalentEntry(base, lib)
+        });
+        continue;
+      }
+      const expanded = expandNestedSpecOptions(e);
+      if (expanded) {
+        choices.push({ type: "or", raw: e, options: expanded, optionInfo: expanded.map(o => describeTalentEntry(o, lib)) });
+        continue;
+      }
+    }
+    fixed.push(e);
   }
   return { fixed, fixedInfo: fixed.map(f => describeTalentEntry(f, lib)), choices, special };
 }
 
-export async function applyStartingTalents(sheet, rawList, source = "", talentPicks = null) {
+export async function applyStartingTalents(sheet, rawList, source = "", talentPicks = null, opts = {}) {
   const plan = await buildStartingTalentPlan(rawList);
   if (!plan.fixed.length && !plan.choices.length) return 0;
   const chosen = talentPicks ?? await promptTalentChoices(plan.choices, ruTalentEntry);
-  return await createTalentsFromList(sheet.actor, [...plan.fixed, ...chosen], source);
+  // Если среди выборов вместо таланта взята альтернатива «+500 опыта» (напр. Лесной Владыка) — начисляем XP.
+  const xpBonus = (chosen || []).reduce((sum, raw) => {
+    const m = String(raw || "").match(/^\s*\+?(\d[\d\s]*)(?:xp|хр|опыта)(?=\s|$|[.,;)])/i);
+    return sum + (m ? (Number(m[1].replace(/\s+/g, "")) || 0) : 0);
+  }, 0);
+  if (xpBonus > 0 && typeof sheet?.actor?.update === "function") {
+    const curTotal = Number(sheet.actor.system?.experience?.total) || 0;
+    await sheet.actor.update({ "system.experience.total": curTotal + xpBonus });
+  }
+  return await createTalentsFromList(sheet.actor, [...plan.fixed, ...chosen], source, opts);
 }
 
 export function promptTalentChoices(choices, nameOf = (s => String(s))) {

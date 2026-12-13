@@ -111,7 +111,7 @@ export function buildAttackDialogModel(sheet, item, techniqueOpts = {}) {
   const tgtJointAimMod = tgtActor?.system?.armorQualityMods?.jointAimMod ?? 0;
   const isLaserAttack = !isMelee && (
     String((!isMelee && ammoSys?.damageSubtype) || modFx.damageSubtype || atkProfile?.damageSubtype || sys.damageSubtype || "").toLowerCase() === "ls"
-    || sys.weaponType === "las"
+    || sys.weaponType === "laser" || sys.weaponType === "las"
   );
   const vehDef = tgtIsVehicle
     ? vehicleTargetAttackMods(tgtActor, { isMelee, isPointBlank: false, isLaser: isLaserAttack })
@@ -297,12 +297,12 @@ export function buildAttackDialogModel(sheet, item, techniqueOpts = {}) {
 
   // Эффективные параметры оружия для шапки диалога (профиль + боеприпас + моды + хват + S.b).
   const effDmgRaw = (atkProfile?.damage || sys.damage || "").trim();
-  const flatDmgDelta = (Number(modFx.dmgMod) || 0) + (!isMelee ? (Number(ammoSys?.dmgMod) || 0) : 0) + (gripDef?.dmgFlat || 0);
+  const flatDmgDelta = (Number(modFx.damageMod ?? modFx.dmgMod) || 0) + (!isMelee ? (Number(ammoSys?.damageMod ?? ammoSys?.dmgMod) || 0) : 0) + (gripDef?.dmgFlat || 0);
   const effDmgDisp = effDmgRaw
     ? `${effDmgRaw}${flatDmgDelta ? (flatDmgDelta > 0 ? `+${flatDmgDelta}` : `${flatDmgDelta}`) : ""}${gripDef?.sbHalf ? " (½S.b)" : ""}`
     : "";
   const basePen = atkProfile ? (Number(atkProfile.penetration) || 0) : (Number(sys.penetration) || 0);
-  const effPenDisp = Math.max(0, basePen + (Number(modFx.penMod) || 0) + (!isMelee ? (Number(ammoSys?.penMod) || 0) : 0));
+  const effPenDisp = Math.max(0, basePen + (Number(modFx.penMod) || 0) + (!isMelee ? (Number(ammoSys?.penetrationMod ?? ammoSys?.penMod) || 0) : 0));
 
   return {
     actor, item, sys, techniqueOpts,

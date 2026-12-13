@@ -79,7 +79,7 @@ function openRuleEditorDialog(actor, { kind = "special", idx = null } = {}) {
           const text = String(html.find("#vr-text").val() || "").trim();
           if (!name) return ui.notifications.warn("Укажите название правила.");
           const list = foundry.utils.deepClone(actor.system[targetField] || []);
-          const entry = { id: existing?.id || foundry.utils.randomID(), name, tag, text };
+          const entry = { ...(existing || {}), id: existing?.id || foundry.utils.randomID(), name, tag, text };
           if (isEdit && idx < list.length) list[idx] = entry;
           else list.push(entry);
           await actor.update({ [`system.${targetField}`]: list });

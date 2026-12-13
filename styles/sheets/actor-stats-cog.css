@@ -25,7 +25,7 @@
 .warhammer-dbc .stats-cog .side-bonus-row { display: flex; justify-content: space-between; font-size: 0.8em; color: oklch(from var(--c-8fbf9c) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); padding: 1px 0; }
 .warhammer-dbc .stats-cog .side-bonus-val { color: var(--cg); font-weight: 700; text-shadow: 0 0 6px color-mix(in srgb, var(--th-acc, var(--c-4dffa6)) 35%, transparent); }
 .warhammer-dbc .stats-cog .side-roll-btn {
-  width: 100%; margin-top: 5px; font-family: inherit; font-size: 0.82em; letter-spacing: 0.02em; border-radius: 3px; cursor: pointer; transition: all 0.13s;
+  width: 100%; margin-top: 5px; font-family: inherit; font-size: 0.82em; letter-spacing: 0.02em; border-radius: 3px; cursor: pointer; transition: color 0.13s, background-color 0.13s, border-color 0.13s, box-shadow 0.13s, transform 0.13s, opacity 0.13s;
   background: linear-gradient(180deg, var(--c-0e2a1a), var(--c-08160e)); border: 1px solid var(--cg-line); color: oklch(from var(--c-c8ffe4) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0)));
 }
 .warhammer-dbc .stats-cog .side-roll-btn:hover { border-color: var(--cg); box-shadow: 0 0 12px -4px var(--cg); color: var(--th-text-hi, var(--c-eafff4)); }
@@ -93,7 +93,7 @@
 .warhammer-dbc .abil-cog .talent-tier-cell, .warhammer-dbc .abil-cog .trait-rating-cell { text-align: center; color: var(--cg); font-weight: 700; text-shadow: 0 0 6px color-mix(in srgb, var(--th-acc, var(--c-4dffa6)) 35%, transparent); }
 .warhammer-dbc .abil-cog .talent-apt-cell, .warhammer-dbc .abil-cog .talent-req-cell, .warhammer-dbc .abil-cog .trait-fx-cell { color: oklch(from var(--c-8fbf9c) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); font-size: 0.9em; }
 .warhammer-dbc .abil-cog .ability-detail-toggle {
-  background: transparent; border: 1px solid var(--cg-line); color: var(--cg); border-radius: 3px; cursor: pointer; transition: all 0.12s; line-height: 1;
+  background: transparent; border: 1px solid var(--cg-line); color: var(--cg); border-radius: 3px; cursor: pointer; transition: color 0.12s, background-color 0.12s, border-color 0.12s, box-shadow 0.12s, transform 0.12s, opacity 0.12s; line-height: 1;
 }
 .warhammer-dbc .abil-cog .ability-detail-toggle:hover { border-color: var(--cg); box-shadow: 0 0 8px -2px var(--cg); }
 .warhammer-dbc .abil-cog .ability-detail-row td { background: rgba(0, 0, 0, 0.35); padding: 0 !important; }
@@ -102,12 +102,12 @@
 .warhammer-dbc .abil-cog .items-empty td { color: oklch(from var(--c-6f9a84) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); font-style: italic; text-align: center; padding: 10px 8px; }
 .warhammer-dbc .abil-cog .talent-add-btn, .warhammer-dbc .abil-cog .trait-add-btn, .warhammer-dbc .abil-cog .mutation-add-btn,
 .warhammer-dbc .abil-cog .path-add-btn, .warhammer-dbc .abil-cog .gene-toggle-btn, .warhammer-dbc .abil-cog .paths-toggle-btn {
-  font-family: inherit; color: var(--th-text-hi, var(--c-d8ffe8)); background: color-mix(in srgb, var(--cg) 20%, transparent); border: 1px solid var(--cg-line); border-radius: 3px; cursor: pointer; transition: all 0.13s;
+  font-family: inherit; color: var(--th-text-hi, var(--c-d8ffe8)); background: color-mix(in srgb, var(--cg) 20%, transparent); border: 1px solid var(--cg-line); border-radius: 3px; cursor: pointer; transition: color 0.13s, background-color 0.13s, border-color 0.13s, box-shadow 0.13s, transform 0.13s, opacity 0.13s;
 }
 .warhammer-dbc .abil-cog .talent-add-btn:hover, .warhammer-dbc .abil-cog .trait-add-btn:hover, .warhammer-dbc .abil-cog .mutation-add-btn:hover,
 .warhammer-dbc .abil-cog .path-add-btn:hover, .warhammer-dbc .abil-cog .gene-toggle-btn:hover, .warhammer-dbc .abil-cog .paths-toggle-btn:hover { border-color: var(--cg); box-shadow: 0 0 10px -3px var(--cg); }
 .warhammer-dbc .abil-cog .gene-apply-btn, .warhammer-dbc .abil-cog .ynnari-apply-btn, .warhammer-dbc .abil-cog .harlequin-apply-btn {
-  font-family: inherit; color: var(--c-150a00); background: linear-gradient(180deg, var(--c-ffcf6e), var(--cg-fire)); border: 1px solid var(--cg-fire); border-radius: 3px; cursor: pointer; font-weight: 700; transition: all 0.13s;
+  font-family: inherit; color: var(--c-150a00); background: linear-gradient(180deg, var(--c-ffcf6e), var(--cg-fire)); border: 1px solid var(--cg-fire); border-radius: 3px; cursor: pointer; font-weight: 700; transition: color 0.13s, background-color 0.13s, border-color 0.13s, box-shadow 0.13s, transform 0.13s, opacity 0.13s;
 }
 .warhammer-dbc .abil-cog .gene-apply-btn:hover, .warhammer-dbc .abil-cog .ynnari-apply-btn:hover, .warhammer-dbc .abil-cog .harlequin-apply-btn:hover { box-shadow: 0 0 12px -3px var(--cg-fire); }
 .warhammer-dbc .abil-cog .gene-seed-hint { color: oklch(from var(--c-7fae95) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); font-style: italic; }

@@ -1,0 +1,116 @@
+{{!-- Ширма ГМа: шапка, сцена (Пауза/Бой/Среда/Завеса/Ужас/Свет), быстрые действия и 5 режимов стола --}}
+<header class="gmc-head">
+  <div class="gmc-head-top">
+    <div class="gmc-brand">
+      <span class="gmc-sigil"><i class="fa-solid fa-crown" aria-hidden="true"></i></span>
+      <div class="gmc-brand-tx">
+        <h2>Пульт Ведущего</h2>
+        <div class="gmc-sub">
+          <span>Отряд: <b>{{heroes.length}}</b></span>
+          <i>·</i>
+          <span>{{sceneName}}</span>
+          <i>·</i>
+          <span>Shift+G · Ctrl+K</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="gmc-scene-strip" aria-label="Параметры текущей сцены">
+      <button type="button" class="gmc-btn gmc-btn-sm {{#if isPaused}}gmc-btn-danger{{/if}}" data-action="togglePause" data-tooltip="Поставить / снять Паузу игры (Space)">
+        <i class="fa-solid {{#if isPaused}}fa-play{{else}}fa-pause{{/if}}" aria-hidden="true"></i> {{#if isPaused}}Пауза!{{else}}Идёт{{/if}}
+      </button>
+      <button type="button" class="gmc-btn gmc-btn-sm {{#if combatActive}}gmc-btn-pri{{/if}}" data-action="quickCombat" data-tooltip="{{combatTip}}">
+        <i class="fa-solid fa-swords" aria-hidden="true"></i> {{combatLabel}}
+      </button>
+      <button type="button" class="gmc-btn gmc-btn-sm" data-action="launch" data-app="environment" data-tooltip="Окружающая среда сцены (клик — настроить)">
+        <i class="fa-solid fa-cloud-bolt" aria-hidden="true"></i> {{sceneEnvLabel}}
+      </button>
+      <div class="gmc-scene-pill" data-tooltip="Истончение Завесы Варпа сцены">
+        <span class="gmc-sp-lbl">Завеса</span>
+        <button type="button" class="gmc-sp-btn" data-action="shiftVeil" data-delta="-1" aria-label="Укрепить Завесу">−</button>
+        <b class="gmc-sp-val">{{sceneVeil}}</b>
+        <button type="button" class="gmc-sp-btn" data-action="shiftVeil" data-delta="1" aria-label="Истончить Завесу">+</button>
+      </div>
+      <div class="gmc-scene-pill" data-tooltip="Уровень Ужаса (Liber Noctis)">
+        <span class="gmc-sp-lbl">Ужас</span>
+        <button type="button" class="gmc-sp-btn" data-action="shiftTerror" data-delta="-1" aria-label="Снизить Ужас">−</button>
+        <b class="gmc-sp-val">{{sceneTerror}}</b>
+        <button type="button" class="gmc-sp-btn" data-action="shiftTerror" data-delta="1" aria-label="Повысить Ужас">+</button>
+      </div>
+      <button type="button" class="gmc-btn gmc-btn-sm" data-action="cycleLight" data-tooltip="Переключить освещение сцены (Яркий / Свет / Полутьма / Тьма)">
+        <i class="fa-solid fa-moon" aria-hidden="true"></i> {{sceneLightLabel}}
+      </button>
+    </div>
+
+    <nav class="gmc-top-acts" aria-label="Быстрые инструменты">
+      <button type="button" class="gmc-cmd-trigger" data-action="openPalette" data-tooltip="Командная палитра (Ctrl+K)">
+        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><span>Команды…</span><kbd>Ctrl+K</kbd>
+      </button>
+      <button type="button" class="gmc-btn" data-action="launch" data-app="quickNpc" data-tooltip="Импровизированный NPC 40k за 5 секунд"><i class="fa-solid fa-bolt"></i> НИП</button>
+      <button type="button" class="gmc-btn" data-action="launch" data-app="tableLoot" data-tooltip="Стол Лута — собрать трофеи с побеждённых в чат"><i class="fa-solid fa-box-open"></i> Лут</button>
+      <button type="button" class="gmc-btn" data-action="launch" data-app="campaignHub" data-tooltip="Хаб кампании: План сессии, Запуск эпизода, Летопись, CRM, Фронты"><i class="fa-solid fa-chess-rook"></i> Хаб</button>
+      <button type="button" class="gmc-btn" data-action="launch" data-app="clocks" data-tooltip="Часы прогресса и синхронный таймер"><i class="fa-solid fa-clock"></i> Часы</button>
+      <button type="button" class="gmc-btn" data-action="launch" data-app="soundboard" data-tooltip="Гибридный Звуковой пульт (12 40k SFX + плейлисты + автомузыка боя)"><i class="fa-solid fa-music"></i> Звук</button>
+      <button type="button" class="gmc-btn" data-action="launch" data-app="handouts" data-tooltip="Раздатки с секретами и Прожектор арта"><i class="fa-solid fa-envelope-open-text"></i> Раздатки</button>
+    </nav>
+  </div>
+
+  <nav class="gmc-dock" aria-label="5 режимов стола">
+    <div class="gmc-mode-tabs" role="tablist">
+      <button type="button" class="gmc-mode-tab{{#if isModeCombat}} is-on{{/if}}" data-action="setTableMode" data-mode="combat" role="tab"><i class="fa-solid fa-crosshairs"></i> Бой</button>
+      <button type="button" class="gmc-mode-tab{{#if isModeTravel}} is-on{{/if}}" data-action="setTableMode" data-mode="travel" role="tab"><i class="fa-solid fa-shuttle-space"></i> Пустота</button>
+      <button type="button" class="gmc-mode-tab{{#if isModeCity}} is-on{{/if}}" data-action="setTableMode" data-mode="city" role="tab"><i class="fa-solid fa-city"></i> Улей</button>
+      <button type="button" class="gmc-mode-tab{{#if isModePrep}} is-on{{/if}}" data-action="setTableMode" data-mode="prep" role="tab"><i class="fa-solid fa-hammer"></i> Подготовка</button>
+      <button type="button" class="gmc-mode-tab{{#if isModeAll}} is-on{{/if}}" data-action="setTableMode" data-mode="all" role="tab">Все</button>
+    </div>
+
+    <div class="gmc-dock-tools">
+      {{#if showCombatTools}}
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="encounterDirector" data-tooltip="Конструктор Столкновений, оценка угрозы и Волны подкреплений"><i class="fa-solid fa-skull-crossbones"></i> Столкновения</button>
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="chaseStealth" data-tooltip="Трекер Погони 40k и шкала Скрытности / Тревоги сектора"><i class="fa-solid fa-person-running"></i> Погоня / Тревога</button>
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="bestiary"><i class="fa-solid fa-skull"></i> Бестиарий</button>
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="squadGen" data-tooltip="Генератор отряда (Кузница Бестиария)"><i class="fa-solid fa-people-group"></i> Отряд</button>
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="battleHq"><i class="fa-solid fa-chess-rook"></i> Штаб Битв</button>
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="commandConsole"><i class="fa-solid fa-bullhorn"></i> Командование</button>
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="hackHub"><i class="fa-solid fa-key"></i> Взлом (ГМ)</button>
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="volleyAttack" data-tooltip="Массовая атака выделенных врагов (Превосходство +10/+20 или Залп)"><i class="fa-solid fa-users-rays"></i> Залп / Толпа</button>
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="batchTokens" data-tooltip="Массовый урон/хил/статус по выделенным токенам"><i class="fa-solid fa-users-gear"></i> Токены</button>
+      {{/if}}
+
+      {{#if showTravelTools}}
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="downtime" data-tooltip="Межсезонье и Варп-перелёт (лечение, тренировки, ФП, ремонт корабля)"><i class="fa-solid fa-hourglass-half"></i> Межсезонье</button>
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="sector"><i class="fa-solid fa-circle-nodes"></i> Карта Сектора</button>
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="systemsOverview" data-tooltip="Протекторат: Договоры и Хартии, Дипломатия, Кризисы, миры и цикл"><i class="fa-solid fa-globe"></i> Протекторат</button>
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="environment"><i class="fa-solid fa-cloud-bolt"></i> Среда</button>
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="veil"><i class="fa-solid fa-hand-sparkles"></i> Завеса</button>
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="tarot" data-tooltip="Таро Императора и «Глас Таро» (толкование раскладов и заметки ГМа)"><i class="fa-solid fa-wand-sparkles"></i> Таро</button>
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="nightWidget"><i class="fa-solid fa-moon"></i> Панель Ночи</button>
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="nightGuide" data-tooltip="Кодекс Ночи (Liber Noctis DarkCore v3): правила, пути, видения"><i class="fa-solid fa-book-skull"></i> Кодекс Ночи</button>
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="sceneNexus"><i class="fa-solid fa-diagram-project"></i> Нексус Сцен</button>
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="shipForge"><i class="fa-solid fa-shuttle-space"></i> Верфь</button>
+      {{/if}}
+
+      {{#if showCityTools}}
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="trade" data-tooltip="Биржа и Обмен: бартер, торг, реквизиция и локальные площадки мира"><i class="fa-solid fa-scale-balanced"></i> Торговля</button>
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="marketEditor" data-tooltip="Создать или настроить торговую площадку кампании (ГМ)"><i class="fa-solid fa-store"></i> Рынки (ГМ)</button>
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="relations" data-tooltip="Паутина Связей: официальные и личные связи, фракции, выделение рамкой"><i class="fa-solid fa-share-nodes"></i> Паутина Связей</button>
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="cogitator"><i class="fa-solid fa-terminal"></i> Когитаторы</button>
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="cyberHack" data-tooltip="Кибервзлом Ноосферы (для выделенного актёра)"><i class="fa-solid fa-microchip"></i> Ноосфера</button>
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="craft"><i class="fa-solid fa-flask"></i> Крафт и Био</button>
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="surgeon"><i class="fa-solid fa-kit-medical"></i> Хирургеон</button>
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="spotlight"><i class="fa-solid fa-image"></i> Прожектор</button>
+      {{/if}}
+
+      {{#if showPrepTools}}
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="gmGenerators" data-tooltip="Кузница Тайников из 23 паков, Скейлер врагов, Конструктор Миссии под ключ"><i class="fa-solid fa-wand-magic-sparkles"></i> Генераторы 40k</button>
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="catalogGrant" data-tooltip="Выдать предмет из 23 компендиумов выделенному герою"><i class="fa-solid fa-book-open"></i> Каталог 23 паков</button>
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="systemSettings" data-tooltip="Единый пульт настроек системы, 7 тем и хоумрулов"><i class="fa-solid fa-sliders"></i> Настройки</button>
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="syncWorld" data-tooltip="Синхронизировать актёров мира с актуальными библиотеками"><i class="fa-solid fa-arrows-rotate"></i> Синхр. мира</button>
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="rigManager"><i class="fa-solid fa-robot"></i> Риги</button>
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="endSession"><i class="fa-solid fa-flag-checkered"></i> Конец сессии</button>
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="changelog" data-tooltip="История изменений и обновлений Warhammer DBC"><i class="fa-solid fa-scroll"></i> Версии</button>
+      <button type="button" class="gmc-dock-btn" data-action="launch" data-app="enrichersHelp"><i class="fa-solid fa-code"></i> 13 Тегов</button>
+      {{/if}}
+    </div>
+  </nav>
+</header>

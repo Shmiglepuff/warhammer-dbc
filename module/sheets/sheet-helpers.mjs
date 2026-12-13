@@ -24,7 +24,7 @@ export { CONDITIONS_DEF, buildSkillDisplay, buildShieldData };
  */
 export function buildGetData(actor, tabNeed = null) {
   const system   = actor.system;
-  const allItems = actor.items.contents;
+  const allItems = actor.items?.contents ?? Array.from(actor.items || []);
   const need     = (tab) => !tabNeed || !!tabNeed[tab];
   const needBlk  = (blk) => needContextBlock(tabNeed, blk);
 
@@ -38,7 +38,7 @@ export function buildGetData(actor, tabNeed = null) {
   };
 
   if (needBlk("statsSkills"))   applyStatsSkillsContext(context, system);
-  if (needBlk("advance"))       applyAdvanceContext(context, system, allItems);
+  if (needBlk("advance"))       applyAdvanceContext(context, system, allItems, actor);
   if (needBlk("combatWeapons")) applyCombatWeaponsContext(context, actor, system, allItems);
   if (needBlk("gear"))          applyGearContext(context, allItems);
 

@@ -2,44 +2,22 @@
 // Слушатели вкладки «Развитие»: навыки, групповые навыки, их ★-пометки и контекстное меню.
 
 import {
-  applyRacialAffinity, aptitudeCat, charAptitudeSet,
   crystalMindInsanity, hasCrystalMind, isPsyniscienceRankBlocked, skillCostXP
 } from "../../../constants/advancement.mjs";
-import { forbiddenCor, friendlier, pathSkillStatus } from "../../../constants/aeldari-path-engine.mjs";
-import { cultureCat } from "../../../constants/legions.mjs";
+import { forbiddenCor, pathSkillStatus } from "../../../constants/aeldari-path-engine.mjs";
 import { GROUP_SKILLS_DEF, SKILLS_DEF } from "../../../constants/skills.mjs";
-import { isImperialLoyalist } from "../../../constants/races.mjs";
-import { cultFxOf } from "../shared.mjs";
 import { esc } from "../../../helpers/html.mjs";
 import { applyChatMode, chatMode } from "../../../helpers/utils.mjs";
 import { openContextMenu, closeContextMenu } from "../../v2/dom-compat.mjs";
-import { loyalAffilFriendly, notifyCrystalMindInsanity } from "./advance-chars.mjs";
+import { skillCatFor } from "../../helpers/skill-affinity.mjs";
+import { notifyCrystalMindInsanity } from "./advance-chars.mjs";
+
+export { skillCatFor };
 
 export const SKILL_RANK_STEPS = Object.freeze({
   untrained: 0, knows: 1, trained: 2, veteran: 3, expert: 4
 });
 const RANK_KEYS = ["untrained", "knows", "trained", "veteran", "expert"];
-
-export function skillCatFor(actor, def, entryChar, id = null) {
-  const apts = charAptitudeSet(actor.system.aptitudes);
-  const itemApts = [entryChar || def?.char, def?.apt2].filter(Boolean);
-  const skillName = def?.label || def?.name || "";
-  const _cc = cultureCat("skill", skillName, "", cultFxOf(actor))
-    || (loyalAffilFriendly(actor, skillName) ? "ally" : null);
-  // Пуританин (Книга Трона Revised, стр. 13): Forbidden Lore (Daemons, Warp, Heresy) всегда враждебны.
-  const specTxt = typeof id === "object"
-    ? `${id?.group || ""} ${id?.specialty || id?.spec || ""} ${id?.skill || ""}`
-    : String(id || "");
-  const puritanHostile = isImperialLoyalist(actor) && actor.system.loyalMindset === "puritan"
-    && /Forbidden Lore|Запретн/i.test(`${skillName} ${specTxt}`)
-    && /Daemons|Warp|Heresy|Демон|Варп|Ерес/i.test(`${specTxt} ${skillName}`);
-  let cat = puritanHostile ? "enemy" : (_cc || (def?.alwaysFriendly ? "ally" : aptitudeCat(apts, itemApts)));
-  if (!puritanHostile && !_cc) {
-    cat = applyRacialAffinity(cat, actor, "skill", id || skillName);
-  }
-  if (id && pathSkillStatus(actor.system, id).friendly) cat = friendlier(cat);
-  return { cat, itemApts, apts };
-}
 
 export function skillCumCostFor(actor, def, rank, entryChar, grantedRank, id = null) {
   const { cat, itemApts, apts } = skillCatFor(actor, def, entryChar, id);

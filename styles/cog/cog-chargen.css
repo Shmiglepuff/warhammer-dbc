@@ -277,7 +277,7 @@
 .wh-cgn.wh-cog.wh-holo .cg-radar .rg { fill: none; stroke: var(--ph-line); stroke-width: 1; }
 .wh-cgn.wh-cog.wh-holo .cg-radar .sp { stroke: rgba(var(--cr-5fd39a), 0.18); }
 .wh-cgn.wh-cog.wh-holo .cg-radar .pb { fill: rgba(var(--cr-e6c983), 0.08); stroke: var(--br); stroke-width: 1; stroke-dasharray: 3 3; }
-.wh-cgn.wh-cog.wh-holo .cg-radar .pt { fill: rgba(var(--cr-9dffc9), 0.18); stroke: var(--ph); stroke-width: 1.6; filter: drop-shadow(0 0 4px rgba(var(--cr-9dffc9), 0.6)); transition: all .4s; }
+.wh-cgn.wh-cog.wh-holo .cg-radar .pt { fill: rgba(var(--cr-9dffc9), 0.18); stroke: var(--ph); stroke-width: 1.6; filter: drop-shadow(0 0 4px rgba(var(--cr-9dffc9), 0.6)); transition: fill .4s, stroke .4s, filter .4s, opacity .4s; }
 .wh-cgn.wh-cog.wh-holo .cg-radar .dt { fill: var(--ph-hi); }
 .wh-cgn.wh-cog.wh-holo .cg-radar text { font: 700 calc(9.5px + var(--wfz, 0px)) var(--fl); fill: var(--ph-mid); text-anchor: middle; letter-spacing: .06em; }
 .wh-cgn.wh-cog.wh-holo .cg-radar tspan { font: 700 calc(10px + var(--wfz, 0px)) var(--fd); fill: var(--ph-hi); }

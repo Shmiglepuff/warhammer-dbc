@@ -261,6 +261,11 @@ html .application.wh-cog.wh-holo.character .window-content .cbx-wv input:focus,
 html .application.wh-cog.wh-holo.character .window-content .tcx-g-read input:focus {
   border-bottom-color: var(--cs-rim-hi) !important;
 }
+html .application.wh-cog.wh-holo.character .window-content .tcx-g-read input:is(.cognition-max-input, .energy-max-input) {
+  font-size: 18px !important;
+  width: 42px !important;
+  opacity: 0.85;
+}
 html .application.wh-cog.wh-holo.character .cbx-wbar {
   height: 15px !important;
   min-height: 15px !important;

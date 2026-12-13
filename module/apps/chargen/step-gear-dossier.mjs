@@ -21,7 +21,7 @@ import { isDivinationsEnabled } from "../../helpers/houserules.mjs";
 import { esc } from "../../helpers/html.mjs";
 import {
   GP_KINDS, GP_QUALITY, gearPointCost, CH, ROMAN, APT_MAX, ALIGNS, walksPaths,
-  truebornBonusGp, HALF_ELDAR_UNNATURAL_META
+  truebornBonusGp
 } from "./constants.mjs";
 import { filterRemovedTraits } from "../../sheets/character/creation/race-legion.mjs";
 import { qualityMix, gearDescriptionHTML, capFirst, radarSVG } from "./visuals.mjs";
@@ -43,9 +43,10 @@ export class CharGenGearDossierMixin {
   _gearSignature() {
     const S = this.S;
     const hasAW = this._gearTalentNames().some(t => /ancient\s+warrior|древний\s+воин/i.test(String(t)));
-    return JSON.stringify([S.raceKey, S.subKey, S.align, S.ynnariPast, S.harlequinPast, S.archKey, hasAW]);
+    return JSON.stringify([S.raceKey, S.subKey, S.align, S.ynnariPast, S.harlequinPast, S.harlequinMasque, S.archKey, hasAW]);
   }
   _invalidateGear() {
+    this._preserveGearOnFirstPrepare = false;
     this._gearSignatureValue = "";
     this._gearPlan = null;
     this.S.gearPicks = [];
@@ -54,7 +55,11 @@ export class CharGenGearDossierMixin {
   }
   async _prepareGear() {
     const S = this.S, signature = this._gearSignature();
-    if (signature !== this._gearSignatureValue) {
+    if (this._preserveGearOnFirstPrepare) {
+      this._preserveGearOnFirstPrepare = false;
+      this._gearSignatureValue = signature;
+      this._gearOptionCache = new Map();
+    } else if (signature !== this._gearSignatureValue) {
       this._gearSignatureValue = signature;
       S.gearPicks = []; S.gearRefs = {};
       this._gearOptionCache = new Map();
@@ -65,6 +70,8 @@ export class CharGenGearDossierMixin {
     const base = {
       race, past, sub, arch,
       raceKey: S.raceKey, subKey: S.subKey, archKey: S.archKey, align: S.align,
+      ynnariPast: S.ynnariPast, harlequinPast: S.harlequinPast, harlequinMasque: S.harlequinMasque,
+      aeldariOrigin: { harlequinMasque: S.harlequinMasque || "" },
       isAstartes: S.raceKey === "astartes", talents
     };
     let plan = this.sheet._buildCreationGearPlan({ ...base, picks: S.gearPicks });
@@ -176,6 +183,8 @@ export class CharGenGearDossierMixin {
       const ctx = {
         race, past, sub, arch,
         raceKey: this.S.raceKey, subKey: this.S.subKey, archKey: this.S.archKey, align: this.S.align,
+        ynnariPast: this.S.ynnariPast, harlequinPast: this.S.harlequinPast, harlequinMasque: this.S.harlequinMasque,
+        aeldariOrigin: { harlequinMasque: this.S.harlequinMasque || "" },
         isAstartes: this.S.raceKey === "astartes", talents
       };
       const reqKind = kind === "implants" ? "implant" : kind === "armor" ? "armor" : "gear";
@@ -326,9 +335,13 @@ export class CharGenGearDossierMixin {
     const originTraits = [...(bundle?.originTraits || []), ...(hwFx.traits || [])];
     const row = (k, v) => v ? `<div class="dr"><span>${k}</span><b>${esc(v)}</b></div>` : "";
     const blocked = this._firstBlocked();
+    const raceXpCost = Math.max(0, Number(race?.cost) || 0);
+    const raceMinXp = Math.max(raceXpCost, Number(race?.minStartXp) || 0);
     const subXpCost = Math.max(0, Number(sub?.cost) || 0);
+    const totalOriginXpCost = raceXpCost + subXpCost;
+    const minNeededXp = Math.max(raceMinXp, totalOriginXpCost);
     const startXpVal = Math.max(0, Number(S.xpStart) || 0);
-    const xpShort = subXpCost > 0 && startXpVal < subXpCost;
+    const xpShort = minNeededXp > 0 && startXpVal < minNeededXp;
     const shiftsSummary = this._validCharShifts()
       .map(sh => `${CHARACTERISTICS[sh.from]?.abbr || sh.from}−5 → ${CHARACTERISTICS[sh.to]?.abbr || sh.to}+5`)
       .join(", ");
@@ -340,7 +353,7 @@ export class CharGenGearDossierMixin {
           const mode = S.halfEldarUnnaturalMode === "one4" ? "one4" : "two2";
           const stats = (S.halfEldarUnnaturalStats || []).filter(Boolean).slice(0, mode === "one4" ? 1 : 2);
           const unnatPart = stats.length
-            ? stats.map(k => `Unnatural ${HALF_ELDAR_UNNATURAL_META[k]?.abbr || k} (+${mode === "one4" ? 4 : 2})`).join(", ")
+            ? stats.map(k => `Unnatural ${CHARACTERISTICS[k]?.abbr || k.toUpperCase()} (+${mode === "one4" ? 4 : 2})`).join(", ")
             : "";
           const psyMap = { none: "не псайкер", bound: "Связанный псайкер", unbound: "Несвязанный псайкер" };
           return [unnatPart, psyMap[S.halfEldarPsyker] || "не псайкер"].filter(Boolean).join(" · ");
@@ -386,7 +399,7 @@ export class CharGenGearDossierMixin {
             <input type="text" class="cg-name" data-name value="${esc(S.name)}" placeholder="Имя персонажа"/>
             <div class="cg-file-rows">
               ${row("Раса", race?.label)}${row("Прошлое", past?.label)}${row("Субраса", sub?.label || (S.subKey && SUBRACES[S.subKey]))}
-              ${(startXpVal > 0 || subXpCost > 0) ? row("Стартовый опыт", subXpCost > 0 ? `${startXpVal} XP (−${subXpCost} XP субраса → ${startXpVal - subXpCost} XP)` : `${startXpVal} XP`) : ""}
+              ${(startXpVal > 0 || totalOriginXpCost > 0) ? row("Стартовый опыт", totalOriginXpCost > 0 ? `${startXpVal} XP (−${totalOriginXpCost} XP ${raceXpCost && subXpCost ? "раса+субраса" : raceXpCost ? "раса" : "субраса"} → ${startXpVal - totalOriginXpCost} XP)` : `${startXpVal} XP`) : ""}
               ${S.charMode === "pointbuy" ? row("Распределение", `Сборка (${this._pointBuySpent()} / ${this._pointBuyBudget()} очк.)`) : ""}
               ${shiftsSummary ? row("Смещение хар-к", shiftsSummary) : ""}
               ${S.subKey === "grayman" ? row("Серый Человек", "Связанный псайкер (PR 1) · Blur, Compel, Deja Vu, Invisibility (+1 бPR)") : ""}
@@ -436,7 +449,7 @@ export class CharGenGearDossierMixin {
         <h5>Снаряжение <em>${(this._gearPlan?.resolved.length || 0) + Object.values(S.gearRefs).reduce((sum, refs) => sum + refs.length, 0)}</em></h5>
         <p class="cg-hint">Комплект и все ручные выборы зафиксированы на этапе «Снаряжение» и будут выданы без дополнительных окон.</p>
         <p class="cg-hint">Характеристики, раны и влияние заполняются только там, где на листе пусто; недостающие черты, таланты и навыки добавятся бесплатно. Повторный запуск безопасен.</p>
-        ${xpShort ? `<div class="cg-boon warn"><h5><i class="fa-solid fa-triangle-exclamation"></i>Недостаточно стартового опыта для субрасы</h5><p>Субраса «${esc(sub?.label || SUBRACES[S.subKey] || S.subKey)}» стоит ${subXpCost} XP, а стартовый опыт равен ${startXpVal} XP (доступный опыт станет ${startXpVal - subXpCost} XP). Можно создать по решению ГМа или повысить XP на этапе «Происхождение».</p></div>` : ""}
+        ${xpShort ? `<div class="cg-boon warn"><h5><i class="fa-solid fa-triangle-exclamation"></i>Недостаточно стартового опыта для происхождения</h5><p>${raceXpCost > 0 ? `Раса «${esc(race?.label || S.raceKey)}» стоит ${raceXpCost} XP${raceMinXp > raceXpCost ? ` (минимум кампании ${raceMinXp} XP)` : ""}. ` : ""}${subXpCost > 0 ? `Субраса «${esc(sub?.label || SUBRACES[S.subKey] || S.subKey)}» стоит ${subXpCost} XP. ` : ""}Стартовый опыт равен ${startXpVal} XP (нужно не менее ${minNeededXp} XP, остаток станет ${startXpVal - totalOriginXpCost} XP). Можно создать по решению ГМа или повысить XP на этапе «Происхождение».</p></div>` : ""}
         ${blocked >= 0 ? `<div class="cg-warn"><i class="fa-solid fa-triangle-exclamation"></i>Не заполнен этап «${esc(this._stepMeta(blocked).title)}»: ${esc(this._blocker(blocked))}. <a data-go="${blocked}">Перейти</a></div>` : ""}
         <span class="cg-stamp"><i class="cg-aquila"></i>ВНЕСЁН В РЕЕСТР</span>
       </div>
@@ -473,15 +486,20 @@ export class CharGenGearDossierMixin {
       <h5>Таланты <em>${rawTalents.length}</em></h5><div class="cg-traits">${talChips}</div>`;
   }
 
-  /** Досье: Вера — традиция, Молитвы, стартовое Чудо и стартовые Очки Судьбы. */
+  /** Досье: Вера — традиция, Молитвы, стартовое Чудо и стартовые Очки Веры. */
   _dossierFaith() {
     if (!this._faithEligible()) return "";
     const S = this.S;
-    const prayers = (this._cachedPrayerOptions?.() || this._faithOptions?.get("Молитва Воодушевления:all") || this._faithOptions?.get("Молитва Воодушевления") || []).filter(o => S.prayers.includes(o.id));
+    const hasTrad = typeof this._hasFaithTradition === "function" ? this._hasFaithTradition() : true;
+    const prayers = hasTrad ? (this._cachedPrayerOptions?.() || this._faithOptions?.get("Молитва Воодушевления:all") || this._faithOptions?.get("Молитва Воодушевления") || []).filter(o => S.prayers.includes(o.id)) : [];
     const miracle = (this._cachedMiracleOptions?.() || this._faithOptions?.get("Чудо Веры:c1") || this._faithOptions?.get("Чудо Веры") || []).find(o => o.id === S.miracle);
-    return `<h5>Вера <em>${esc(imperialFaithByKey(S.faith)?.name || "традиция не выбрана")}</em></h5>
+    const hasTrueFaithArch = ["loyal06", "loyal08"].includes(S.archKey);
+    const heading = hasTrad
+      ? (imperialFaithByKey(S.faith)?.name || "традиция не выбрана")
+      : "Кровь Святого · стартовое Чудо";
+    return `<h5>Вера <em>${esc(heading)}</em></h5>
       <div class="cg-traits">${prayers.map(o => `<span class="cg-trait" data-tooltip="${esc(o.benefit)}"><i class="fa-solid fa-book-open"></i> ${esc(o.name)}</span>`).join("")}
       ${miracle ? `<span class="cg-trait" data-tooltip="${esc(miracle.benefit)}"><i class="fa-solid fa-sun"></i> ${esc(miracle.name)}</span>` : ""}</div>
-      ${this._startingMiracle() ? `<p class="cg-hint">Истинная Вера: +3 Очка Веры к запасу Очков Судьбы. Запас выставится полным при внесении в реестр.</p>` : ""}`;
+      ${hasTrueFaithArch ? `<p class="cg-hint">Истинная Вера: отдельный запас 3 Очка Веры. Запас выставится полным при внесении в реестр.</p>` : (this._startingMiracle() ? `<p class="cg-hint">Кровь Святого: первое Чудо Веры I Круга выдаётся бесплатно.</p>` : "")}`;
   }
 }

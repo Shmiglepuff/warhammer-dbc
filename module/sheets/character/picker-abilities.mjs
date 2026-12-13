@@ -3,7 +3,7 @@
 
 import {
   ALIGN_LABEL, CHAR_APTITUDES, charAptitudeSet, crystalMindInsanity,
-  dynamicAptKind, hasCrystalMind, resolveTalentAptitudes, specialTalentCostXP,
+  dynamicAptKind, hasCrystalMind, racialAffinityShift, resolveTalentAptitudes, specialTalentCostXP,
   talentAffinityCat, talentApts, talentCostXP, virtueCatForItem
 } from "../../constants/advancement.mjs";
 import { APTITUDES, CHARACTERISTICS } from "../../constants/characteristics.mjs";
@@ -78,7 +78,7 @@ export function dynamicTalentOptions(actor, doc, kind, charApts) {
        ...Object.entries(GROUP_SKILLS_DEF).map(([k, v]) => [k, `${v.label} (группа)`])];
   return src.map(([key, label]) => {
     const apts = resolveTalentAptitudes(doc.name, doc.system?.aptitudes || [], key, defs);
-    const cultCat = cultureCat("talent", label, branch, cultFxOf(actor))
+    const cultCat = cultureCat("talent", doc.name, branch, cultFxOf(actor))
       || (pickerAffilFriendly(actor, doc.name) ? "ally" : null)
       || virtueCatForItem(actor, godOrVirtue);
     const talOpts = { branch, name: doc.name, alwaysHostile: !!doc.system?.alwaysHostile, tier };
@@ -189,7 +189,13 @@ export async function openItemPicker(sheet, kind) {
         const tier = (kind === "talent" && d.system.tier) ? `<span class="pick-tier">Ур.${d.system.tier}</span>` : "";
         const ben = esc(d.system.benefit || d.system.description || "—").replace(/\n/g, "<br>");
         const reqRows = kind === "talent" ? talentReqRows(d, actor, reqOpts) : [];
-        if (kind === "talent") reqCache.set(d.id, reqRows);
+        if (kind === "talent") {
+          const branch = talentGroupOf(d.name) || (d.folder?.name ?? d.folder ?? "");
+          if (racialAffinityShift(actor, "talent", [branch, d.name]).locked) {
+            reqRows.push({ text: "Аэльдарии: ветка «Смелость» открывается после 2500 XP", ok: false });
+          }
+          reqCache.set(d.id, reqRows);
+        }
         const failedReqs = reqRows.filter(r => r.ok === false);
         const reqOk = failedReqs.length === 0;
         const isMyElite = kind === "talent" && /^Элитный\s+архетип\s*:/i.test(String(d.system.specialization || "")) && reqRows.some(r => r.isElite && r.ok === true);

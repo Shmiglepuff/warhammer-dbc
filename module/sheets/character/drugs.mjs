@@ -202,16 +202,21 @@ export class DrugMixin {
 
     const clearActiveDrugsOnTarget = async () => {
       if (!fx.counteractsDrugs) return;
-      for (const drugItem of actor.items.filter(
+      const toClear = actor.items.filter(
         i => i.type === "drug" && i.id !== item.id && i.system.activeEffect?.isActive
-      )) {
-        await drugItem.update({
-          "system.activeEffect.isActive":        false,
-          "system.activeEffect.isAfterEffect":   false,
-          "system.activeEffect.roundsRemaining": 0,
-          "system.activeEffect.charDamageStat":   "",
-          "system.activeEffect.charDamageAmount": 0
-        });
+      );
+      if (!toClear.length) return;
+      const patch = {
+        "system.activeEffect.isActive":        false,
+        "system.activeEffect.isAfterEffect":   false,
+        "system.activeEffect.roundsRemaining": 0,
+        "system.activeEffect.charDamageStat":   "",
+        "system.activeEffect.charDamageAmount": 0
+      };
+      if (typeof actor.updateEmbeddedDocuments === "function") {
+        await actor.updateEmbeddedDocuments("Item", toClear.map(d => ({ _id: d.id, ...patch })));
+      } else {
+        for (const drugItem of toClear) await drugItem.update(patch);
       }
     };
 

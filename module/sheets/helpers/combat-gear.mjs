@@ -150,7 +150,7 @@ export function applyCombatWeaponsContext(context, actor, system, allItems) {
     const effClipMax  = (melee || isThrown) ? 0 : effectiveClip(i, modFx, loadedAmmo);
     const effRof      = effectiveRoF(i, modFx, loadedAmmo);
     const basePen     = activeProf ? (Number(activeProf.penetration) || 0) : (Number(s.penetration) || 0);
-    const effPen      = Math.max(0, basePen + (Number(modFx.penMod) || 0) + (Number(ammoSys?.penMod) || 0));
+    const effPen      = Math.max(0, basePen + (Number(modFx.penMod) || 0) + (Number(ammoSys?.penetrationMod ?? ammoSys?.penMod) || 0));
     const hasBalSet   = modFx.balanceSet !== "" && modFx.balanceSet !== null && modFx.balanceSet !== undefined && Number.isFinite(Number(modFx.balanceSet));
     const effBalance  = melee
       ? weaponEffectiveBalance(i, {
@@ -162,7 +162,7 @@ export function applyCombatWeaponsContext(context, actor, system, allItems) {
     const qAuto       = qualityEffects(i).auto;
     const qDmgMod     = melee ? (qAuto.damageMod || 0) : 0;
     const qTestMod    = melee ? (qAuto.testMod   || 0) : 0;
-    const totalDmgMod = (Number(modFx.dmgMod ?? modFx.damageMod) || 0) + (Number(ammoSys?.dmgMod) || 0) + qDmgMod + (gripDef?.dmgFlat || 0);
+    const totalDmgMod = (Number(modFx.damageMod ?? modFx.dmgMod) || 0) + (Number(ammoSys?.damageMod ?? ammoSys?.dmgMod) || 0) + qDmgMod + (gripDef?.dmgFlat || 0);
     const dmgBaseStr  = (activeProf?.damage || s.damage || "").trim();
     const dmgSuffix   = (totalDmgMod ? ` ${totalDmgMod > 0 ? "+" : ""}${totalDmgMod}` : "") + (gripDef?.sbHalf ? " (½S.b)" : "");
     const dmgTypeKey  = activeProf?.damageType || s.damageType;

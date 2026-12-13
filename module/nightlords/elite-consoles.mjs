@@ -338,6 +338,7 @@ async function coAction(actor, st, act, d) {
     if (!res?.name) return;
     const isCover = !!res.cover;
     const terrorGain = isCover ? 1 : (st.nobleWrath ? 3 : 2);
+    const terrorBefore = Number(sceneState().terror) || 0;
     st.ashes.push({ name: res.name, real: !isCover });
     if (game.combat) st.ashRound = roundKey();
     await save(actor, st); await gainRes(actor, 1, "Контекар");
@@ -358,7 +359,9 @@ async function coAction(actor, st, act, d) {
     const extra = n === 3 ? " <b>Гнев знати пробуждён:</b> +10 к атакам и +20 к тестам Подавления до конца сцены."
       : (n >= 5 && realN >= 2) ? " <b>Сцена вычеркнута из истории:</b> Ужас не падает ниже 6, пока Контекар на поле."
       : "";
-    if (n >= 5 && realN >= 2) await nightOp({ terror: { set: Math.max(6, sceneState().terror) }, reason: "Летопись Пепла: 5 записей (≥2 истинных)" });
+    if (n >= 5 && realN >= 2 && (terrorBefore + terrorGain) < 6) {
+      await nightOp({ terror: { set: 6 }, reason: "Летопись Пепла: 5 записей (≥2 истинных)" });
+    }
     return say(actor, isCover ? "Стереть в Пыль" : "Выжженная Земля", `${esc(actor.name)} уничтожает: <b>${esc(res.name)}</b>. Ужас <b>+${terrorGain}</b>, Опустошение <b>+1</b>.${horde}${extra}`, rolls);
   }
   if (act === "co-wrath") {

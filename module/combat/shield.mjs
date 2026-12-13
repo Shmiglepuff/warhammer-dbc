@@ -148,6 +148,9 @@ async function _enforceSingleShieldPerNature(actor, newItem, newSys) {
   const newOverloads = (newSys.overloadThreshold || 0) > 0;
   let selfOverload = false;
 
+  const itemUpdates = [];
+  const chatEvents = [];
+
   for (const other of others) {
     const { sys: os, p: op } = _sstate(other);
     const otherDeflector = os.shieldType === "deflector";
@@ -155,33 +158,47 @@ async function _enforceSingleShieldPerNature(actor, newItem, newSys) {
     // Дефлектор с любой стороны: не вызывает перегрузки, но по стр. 240 активным
     // остаётся только один щит каждой природы — прежний просто выключается.
     if (newDeflector || otherDeflector) {
-      await other.update(_deactivatePatch(op, os, "inactive"));
-      await _shieldChatMsg(actor, other,
+      itemUpdates.push({ other, patch: _deactivatePatch(op, os, "inactive") });
+      chatEvents.push([
+        other,
         `${rollIcon("shield","#ff6b6b")}Щит выключен`,
         `${esc(other.name)} выключен без перегрузки (Дефлектор): активен только один ${_shieldNatureLabel(nature).toLowerCase()} щит.`,
         "shield-msg-off"
-      );
+      ]);
       continue;
     }
 
     if (newOverloads && otherOverloads) {
       // Взаимная перегрузка: гаснут оба.
       selfOverload = true;
-      await other.update(_deactivatePatch(op, os, "overloaded"));
-      await _shieldChatMsg(actor, other,
+      itemUpdates.push({ other, patch: _deactivatePatch(op, os, "overloaded") });
+      chatEvents.push([
+        other,
         `${rollIcon("warn","#ffb84d")}Взаимная перегрузка`,
         `${esc(other.name)} перегружен: активирован второй ${_shieldNatureLabel(nature).toLowerCase()} щит той же природы.`,
         "shield-msg-overload"
-      );
+      ]);
     } else {
       // Хотя бы один неперегружаемый — прежний просто выключается.
-      await other.update(_deactivatePatch(op, os, "inactive"));
-      await _shieldChatMsg(actor, other,
+      itemUpdates.push({ other, patch: _deactivatePatch(op, os, "inactive") });
+      chatEvents.push([
+        other,
         `${rollIcon("shield","#ff6b6b")}Щит выключен`,
         `${esc(other.name)} выключен: одновременно активен только один ${_shieldNatureLabel(nature).toLowerCase()} щит.`,
         "shield-msg-off"
-      );
+      ]);
     }
+  }
+
+  if (itemUpdates.length) {
+    if (typeof actor.updateEmbeddedDocuments === "function") {
+      await actor.updateEmbeddedDocuments("Item", itemUpdates.map(({ other, patch }) => ({ _id: other.id, ...patch })));
+    } else {
+      for (const { other, patch } of itemUpdates) await other.update(patch);
+    }
+  }
+  for (const [other, title, body, cls] of chatEvents) {
+    await _shieldChatMsg(actor, other, title, body, cls);
   }
   return { selfOverload };
 }

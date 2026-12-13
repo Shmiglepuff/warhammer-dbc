@@ -264,7 +264,10 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     this._applyThemeClasses();
     if (!this._onRelationsSync) {
       this._onRelationsSync = () => {
-        if (this.rendered && (this._legacyTabs?.primary === "relations" || this._whWarm?.has?.("relations"))) {
+        const warmRel = Array.isArray(this._whWarm)
+          ? this._whWarm.includes("relations")
+          : Boolean(this._whWarm?.has?.("relations"));
+        if (this.rendered && (this._legacyTabs?.primary === "relations" || warmRel)) {
           this.render();
         }
       };
@@ -410,12 +413,10 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
         const rootEl = this.element instanceof HTMLElement ? this.element : html[0];
         const MAX = 11;
         let eyeRaf = 0, lastX = 0, lastY = 0;
-        const isHidden = () => !eyeSvg.isConnected
-          || !eyeSvg.closest(".tab.active")
-          || eyeSvg.getBoundingClientRect().width === 0;
+        const isQuickHidden = () => !eyeSvg.isConnected || !eyeSvg.closest(".tab.active");
         const updateEye = () => {
           eyeRaf = 0;
-          if (isHidden()) return;
+          if (isQuickHidden()) return;
           const r = eyeSvg.getBoundingClientRect();
           if (!r.width) return;
           let dx = (lastX - (r.left + r.width / 2)) / (r.width / 2);
@@ -425,7 +426,7 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
           eyeMove.style.transform = `translate(${(dx * MAX).toFixed(2)}px, ${(dy * MAX).toFixed(2)}px)`;
         };
         const onEye = (ev) => {
-          if (isHidden()) return;
+          if (isQuickHidden()) return;
           lastX = ev.clientX; lastY = ev.clientY;
           if (!eyeRaf) eyeRaf = requestAnimationFrame(updateEye);
         };
@@ -540,6 +541,10 @@ applyMixins(WarhammerCharacterSheet, [
   PowerMixin
 ]);
 
+WarhammerCharacterSheet.prototype._splitTopLevel = function _splitTopLevel(str) {
+  return splitTopLevel(str);
+};
+
 function _installLazyMixin(ensureName, loader, methods) {
   let promise = null;
   WarhammerCharacterSheet.prototype[ensureName] = function () {
@@ -554,10 +559,14 @@ function _installLazyMixin(ensureName, loader, methods) {
     return promise;
   };
   for (const method of methods) {
-    WarhammerCharacterSheet.prototype[method] = async function (...args) {
+    const stub = async function (...args) {
       await this[ensureName]();
+      if (this[method] === stub) {
+        throw new Error(`warhammer-dbc | lazy mixin ${ensureName} did not define ${method}`);
+      }
       return this[method](...args);
     };
+    WarhammerCharacterSheet.prototype[method] = stub;
   }
 }
 
@@ -615,8 +624,12 @@ for (const method of [
   "_applyLegion",
   "_grantCreationSkills"
 ]) {
-  WarhammerCharacterSheet.prototype[method] = async function (...args) {
+  const stub = async function (...args) {
     await this._ensureCreationMixin();
+    if (this[method] === stub) {
+      throw new Error(`warhammer-dbc | CreationMixin did not define ${method}`);
+    }
     return this[method](...args);
   };
+  WarhammerCharacterSheet.prototype[method] = stub;
 }

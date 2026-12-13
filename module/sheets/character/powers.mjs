@@ -314,6 +314,7 @@ export class PowerMixin {
     ].filter(Boolean).join(" · ");
     await ChatMessage.create(applyChatMode({
       speaker: ChatMessage.getSpeaker({ actor: this.actor }),
+      flags: { "warhammer-dbc": { charKey, testMeta: { threshold, charKey } } },
       content: `<div class="wh-roll-result">
         <div class="roll-header">${rollIcon("chart", "#e5c76b")}Молитва: ${esc(item.name)}</div>
         ${item.system.notes ? `<div class="roll-threshold"><i>${esc(item.system.notes)}</i></div>` : ""}

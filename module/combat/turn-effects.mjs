@@ -243,7 +243,10 @@ export async function startOfTurn(actor) {
     }
     if (actor.system.isTechpriest) {
       const cog = actor.system.cognition || { value: 0, max: 0, regen: 0 };
-      const regen = Number(cog.regen) || Math.ceil((actor.system.characteristics?.int?.bonus ?? 0) / 2);
+      const rawRegen = cog.regen;
+      const regen = (rawRegen !== undefined && rawRegen !== null && rawRegen !== "" && Number.isFinite(Number(rawRegen)))
+        ? Math.max(0, Number(rawRegen))
+        : Math.ceil((actor.system.characteristics?.int?.bonus ?? 0) / 2);
       const upkeep = summary.cogTotal;
       const curCog = Number(cog.value) || 0;
       const maxCog = Number(cog.max) || 0;

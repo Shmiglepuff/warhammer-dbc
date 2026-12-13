@@ -147,9 +147,11 @@ test("Когитатор: дедупликация встроенных ссыл
 
 test("История изменений: реестр релизов, Markdown-экспорт и кнопка в сайдбаре настроек", () => {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const manifest = JSON.parse(readFileSync(path.join(root, "system.json"), "utf8"));
   assert.ok(CHANGELOG_RELEASES.length >= 5);
+  assert.equal(CHANGELOG_RELEASES[0].version, manifest.version, "Верхняя запись changelogs.mjs должна совпадать с system.json");
   const md = formatReleaseMarkdown(CHANGELOG_RELEASES[0]);
-  assert.match(md, /## v0\.7\.0/);
+  assert.match(md, new RegExp(`## v${manifest.version.replace(/\./g, "\\.")}`));
   assert.equal(existsSync(path.join(root, "CHANGELOG.md")), true);
   const bootSrc = readFileSync(path.join(root, "module/apps/settings/boot.mjs"), "utf8");
   assert.match(bootSrc, /whs-sidebar-changelog/);

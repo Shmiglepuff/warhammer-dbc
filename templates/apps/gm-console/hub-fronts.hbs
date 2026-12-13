@@ -1,0 +1,26 @@
+{{!-- Хаб кампании: Фронты и Угрозы со связкой с Часами прогресса --}}
+<div class="gmc-card-box">
+  <div class="gmc-row-flex">
+    <span class="gmc-cap"><i class="fa-solid fa-fire"></i> Фронты и зловещие предзнаменования</span>
+    <button type="button" class="gmc-btn gmc-btn-sm gmc-btn-pri" data-action="addFront"><i class="fa-solid fa-plus"></i> Новый фронт</button>
+  </div>
+  {{#each fronts}}
+  <div class="gmc-block">
+    <div class="gmc-row-flex">
+      <b>{{name}}</b>
+      <div class="gmc-row-flex" style="gap:4px">
+        {{#if clockId}}
+        <button type="button" class="gmc-btn gmc-btn-sm" data-action="tickFrontClock" data-clock-id="{{clockId}}" data-delta="-1">−</button>
+        <span class="gmc-pill is-warn">{{clockText}}</span>
+        <button type="button" class="gmc-btn gmc-btn-sm" data-action="tickFrontClock" data-clock-id="{{clockId}}" data-delta="1">+1</button>
+        {{/if}}
+        <button type="button" class="gmc-ico-btn" data-action="deleteFront" data-id="{{id}}" title="Удалить фронт"><i class="fa-solid fa-trash"></i></button>
+      </div>
+    </div>
+    {{#if goal}}<div class="gmc-small"><b>Цель:</b> {{goal}}</div>{{/if}}
+    {{#if portents}}<div class="gmc-muted" style="white-space:pre-line;margin-top:3px">{{portents}}</div>{{/if}}
+  </div>
+  {{else}}
+  <p class="gmc-muted">Фронтов пока нет. Создайте угрозу (культ, флот Хаоса, инквизиторский трибунал) и привяжите её к Часам прогресса!</p>
+  {{/each}}
+</div>

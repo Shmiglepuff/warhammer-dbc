@@ -77,7 +77,7 @@ export function renderTools() {
   const navTools = TOOLS.filter(t => t.group === "nav").map(mkBtn).join("");
   const addTools = TOOLS.filter(t => t.group === "add").map(mkBtn).join("");
   const zoneSub = D.tool === "zone"
-    ? `<div class="sx-tool-sub"><small>Тип новой зоны</small><div class="sx-tool-chips">${Object.entries(ZONE_KINDS).map(([k, z]) => `<a class="sx-tchip ${D.zoneKind === k ? "on" : ""}" data-act="set-zone-kind" data-kind="${esc(k)}" style="--c:${z.color}" data-tooltip="${esc(z.label)}"><i class="fa-solid ${z.icon}"></i><span>${esc(z.label.replace("Территория ", "").replace("Владения ", ""))}</span></a>`).join("")}</div></div>`
+    ? `<div class="sx-tool-sub"><small>Тип новой зоны</small><div class="sx-tool-chips">${Object.entries(ZONE_KINDS).map(([k, z]) => `<a class="sx-tchip ${D.zoneKind === k ? "on" : ""}" data-act="set-zone-kind" data-kind="${esc(k)}" style="--c:${z.color}" data-tooltip="${esc(z.label)}"><i class="fa-solid ${z.icon}"></i><span>${esc(z.short || z.label)}</span></a>`).join("")}</div></div>`
     : "";
   const routeSub = D.tool === "route"
     ? `<div class="sx-tool-sub"><small>Тип маршрута</small><div class="sx-tool-chips">${Object.entries(ROUTE_KINDS).map(([k, r]) => `<a class="sx-tchip ${D.routeKind === k ? "on" : ""}" data-act="set-route-kind" data-kind="${esc(k)}" style="--c:${r.color}" data-tooltip="${esc(r.label)}${r.note ? ` · ${esc(r.note)}` : ""}"><i class="fa-solid fa-route"></i><span>${esc(r.label)}</span></a>`).join("")}</div></div>`
@@ -244,7 +244,7 @@ export function renderLegend() {
     ["xenos",    "Ксеносы"],
     ...(game.user?.isGM ? [["chaos", "Скверна (ГМ)"]] : [])
   ].map(([k, l]) => `<span><img class="lg-role-art" src="${esc(ROLE_ART[k])}" alt=""/>${l}</span>`).join("");
-  const zones = Object.values(ZONE_KINDS).map(z => `<span><i class="lg-zone" style="--c:${z.color}"></i>${z.label}</span>`).join("");
+  const zones = Object.entries(ZONE_KINDS).map(([k, z]) => `<span><i class="lg-zone${k === "void" ? " lg-void" : (k === "hazard" ? " lg-hazard" : "")}" style="--c:${z.color}"></i>${z.label}</span>`).join("");
   return `<a class="sx-leg-btn ${D.legend ? "on" : ""}" data-act="legend"><i class="fa-solid fa-scroll"></i>Условные обозначения<i class="fa-solid ${D.legend ? "fa-chevron-down" : "fa-chevron-up"}"></i></a>
     ${D.legend ? `<div class="sx-leg-body">
       <div class="sx-leg-sec"><b>Светила</b>${stars}</div>

@@ -1,0 +1,50 @@
+{{!-- Часы прогресса и синхронный таймер --}}
+<section class="gmc-pane">
+  <div class="gmc-card-box">
+    <div class="gmc-row-flex">
+      <span class="gmc-cap"><i class="fa-solid fa-stopwatch"></i> Синхронный таймер игрокам</span>
+      <div class="gmc-row-flex" style="gap:4px">
+        <button type="button" class="gmc-btn gmc-btn-sm" data-action="quickTimer" data-sec="30">30с</button>
+        <button type="button" class="gmc-btn gmc-btn-sm" data-action="quickTimer" data-sec="60">1 мин</button>
+        <button type="button" class="gmc-btn gmc-btn-sm" data-action="quickTimer" data-sec="180">3 мин</button>
+        <button type="button" class="gmc-btn gmc-btn-sm" data-action="quickTimer" data-sec="300">5 мин</button>
+        <button type="button" class="gmc-btn gmc-btn-sm gmc-btn-danger" data-action="stopTimer"><i class="fa-solid fa-stop"></i> Стоп</button>
+      </div>
+    </div>
+    <div class="gmc-row-flex" style="margin-top:4px">
+      <input type="text" name="cdLabel" value="{{timerLabel}}" style="flex:1" placeholder="Подпись таймера (напр. «До штурма шлюза»)">
+      <input type="number" name="cdSec" value="60" min="5" max="3600" style="width:76px" aria-label="Секунд">
+      <button type="button" class="gmc-btn gmc-btn-sm gmc-btn-pri" data-action="startCustomTimer"><i class="fa-solid fa-play"></i> Старт</button>
+    </div>
+  </div>
+
+  <div class="gmc-card-box">
+    <div class="gmc-row-flex">
+      <span class="gmc-cap"><i class="fa-solid fa-clock"></i> Часы прогресса ({{clocks.length}})</span>
+      <button type="button" class="gmc-btn gmc-btn-sm gmc-btn-pri" data-action="addClock"><i class="fa-solid fa-plus"></i> Новые часы</button>
+    </div>
+
+    {{#each clocks}}
+    <div class="gmc-block">
+      <div class="gmc-row-flex">
+        <div class="gmc-row-flex" style="gap:8px">
+          <div class="gmc-clock-svg">{{{svg}}}</div>
+          <div>
+            <b>{{name}}</b>
+            <div class="gmc-small">{{filled}} / {{segments}} · {{#if visibleToPlayers}}Видно игрокам{{else}}Скрыто (ГМ){{/if}}{{#if pinned}} · На HUD{{/if}}</div>
+          </div>
+        </div>
+        <div class="gmc-row-flex" style="gap:4px">
+          <button type="button" class="gmc-btn gmc-btn-sm" data-action="tickClock" data-id="{{id}}" data-delta="-1">−1</button>
+          <button type="button" class="gmc-btn gmc-btn-sm gmc-btn-pri" data-action="tickClock" data-id="{{id}}" data-delta="1">+1</button>
+          <button type="button" class="gmc-ico-btn" data-action="togglePin" data-id="{{id}}" title="Закрепить на HUD"><i class="fa-solid fa-thumbtack"></i></button>
+          <button type="button" class="gmc-ico-btn" data-action="toggleVis" data-id="{{id}}" title="Показать / скрыть игрокам"><i class="fa-solid {{#if visibleToPlayers}}fa-eye{{else}}fa-eye-slash{{/if}}"></i></button>
+          <button type="button" class="gmc-ico-btn" data-action="deleteClock" data-id="{{id}}" title="Удалить"><i class="fa-solid fa-trash"></i></button>
+        </div>
+      </div>
+    </div>
+    {{else}}
+    <p class="gmc-muted">Часов прогресса пока нет. Нажмите «+ Новые часы» — закреплённые часы отображаются справа сверху (левее сайдбара).</p>
+    {{/each}}
+  </div>
+</section>

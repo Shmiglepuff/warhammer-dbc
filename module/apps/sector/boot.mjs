@@ -11,6 +11,22 @@ const EL_ID = "wh-sector";
 
 let _mod = null;
 let _loading = null;
+let _deleteHooked = false;
+
+function _atlasContainsActor(actorId) {
+  if (!actorId || !globalThis.game?.settings) return false;
+  try {
+    const raw = game.settings.get(NS, KEY);
+    if (!raw || typeof raw !== "object") return false;
+    const scanAtlas = (a) => Boolean(a && (a.pos?.[actorId] || a.ships?.[actorId] || a.plan?.ship === actorId || a.routes?.some?.(r => r?.a === actorId || r?.b === actorId)));
+    if (scanAtlas(raw)) return true;
+    const atlases = raw.atlases;
+    if (atlases && typeof atlases === "object") {
+      for (const a of Object.values(atlases)) if (scanAtlas(a)) return true;
+    }
+  } catch { /* ignore */ }
+  return false;
+}
 
 function _updateHandleLabel() {
   const lbl = globalThis.document?.querySelector?.(`#${EL_ID} .sx-handle-name`);
@@ -74,6 +90,17 @@ export function initSectorDrawer() {
     el.querySelector('[data-act="toggle"]')?.addEventListener("click", ev => {
       ev.preventDefault();
       toggleSectorDrawer(true);
+    });
+  }
+  if (!_deleteHooked && globalThis.Hooks?.on) {
+    _deleteHooked = true;
+    Hooks.on("deleteActor", (a) => {
+      if (_mod || !globalThis.game?.user?.isGM) return;
+      if (a?.type !== "starSystem" && a?.type !== "ship") return;
+      if (!_atlasContainsActor(a.id)) return;
+      import("./state-storage.mjs")
+        .then(m => m.purgeDeletedActor(a))
+        .catch(err => console.warn("warhammer-dbc | sector boot purgeDeletedActor:", err));
     });
   }
   _updateHandleLabel();

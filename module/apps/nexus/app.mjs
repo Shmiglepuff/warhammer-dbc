@@ -8,7 +8,7 @@ import {
   createSubgroup, renameSubgroup, deleteSubgroup, assignSceneToSub, unassignScene,
   normalizeNightTerror, writeGroupNight, writeSubgroupNight, clearSubgroupNight
 } from "../../constants/scene-nexus.mjs";
-import { openVeilMystic } from "../veil.mjs";
+import { openVeilMystic } from "../veil/boot.mjs";
 import { openEnvironment } from "../environment.mjs";
 import { applyNightToScenes } from "../../nightlords/core.mjs";
 import { esc } from "../../helpers/html.mjs";
@@ -258,12 +258,12 @@ export class SceneNexus extends WhAppBase {
 
     // Создать группу
     el.querySelectorAll("[data-act=addGroup]").forEach(b => b.addEventListener("click", async () => {
-      const g = await createGroup("Новая группа");
-      if (g?.id) {
+      const gid = await createGroup("Новая группа");
+      if (typeof gid === "string" && gid) {
         this._editMode = true;
         try { localStorage.setItem("wh-nexus-edit", "1"); } catch { /* приватный режим */ }
-        this._activeGroup = g.id;
-        try { localStorage.setItem("wh-nexus-group", g.id); } catch { /* приватный режим */ }
+        this._activeGroup = gid;
+        try { localStorage.setItem("wh-nexus-group", gid); } catch { /* приватный режим */ }
       }
       this.render();
     }));

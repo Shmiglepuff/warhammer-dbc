@@ -71,6 +71,11 @@ export function applyCharChanges(actor, system, buckets, modes, index) {
         unnaturalDelta = applyNumericMode(unnaturalDelta, ch.mode, ch.value, modes);
       }
       unnaturalDelta = Math.round(unnaturalDelta);
+      const aeUnDelta = unnaturalDelta - state.unnaturalDelta;
+      if (aeUnDelta !== 0) {
+        system.aeUnnaturalBonus ??= {};
+        system.aeUnnaturalBonus[stat] = (Number(system.aeUnnaturalBonus[stat]) || 0) + aeUnDelta;
+      }
     }
 
     let newBonus = Math.floor(newTotal / 10) + unnaturalDelta;

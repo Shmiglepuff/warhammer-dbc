@@ -1,0 +1,82 @@
+{{!-- Генераторы ГМ 40k «Под Ключ»: Тайники, Скейлер врагов, Конструктор миссии --}}
+<section class="gmc-hub">
+  <nav class="gmc-tabs" role="tablist">
+    <button type="button" class="gmc-tab{{#if isLoot}} is-on{{/if}}" data-action="setTab" data-tab="loot"><i class="fa-solid fa-box-open"></i> Кузница Тайников</button>
+    <button type="button" class="gmc-tab{{#if isScaler}} is-on{{/if}}" data-action="setTab" data-tab="scaler"><i class="fa-solid fa-dna"></i> Скейлер Врагов</button>
+    <button type="button" class="gmc-tab{{#if isMission}} is-on{{/if}}" data-action="setTab" data-tab="mission"><i class="fa-solid fa-scroll"></i> Миссия под ключ</button>
+  </nav>
+
+  <div class="gmc-pane">
+    {{#if isLoot}}
+    <div class="gmc-card-box">
+      <span class="gmc-cap"><i class="fa-solid fa-box-open"></i> Генератор тайника из 23 компендиумов системы</span>
+      <p class="gmc-muted">Тянет реальные предметы (оружие, броню, моды, импланты, химию, щиты) и выкладывает готовый Стол Лута в чат.</p>
+      <div class="gmc-form-grid">
+        <label><span>Тип тайника</span>
+          <select name="lootArch">{{#each lootArchetypes}}<option value="{{key}}">{{label}}</option>{{/each}}</select>
+        </label>
+        <label><span>Количество предметов</span>
+          <input type="number" name="lootCount" value="4" min="1" max="12">
+        </label>
+        <label class="gmc-span2"><span>Название тайника</span>
+          <input type="text" name="lootTitle" placeholder="Схрон в шпилях подулья…">
+        </label>
+      </div>
+      <div class="gmc-row-flex">
+        <button type="button" class="gmc-btn gmc-btn-pri" data-action="rollLootCache"><i class="fa-solid fa-dice-d20"></i> Собрать и выложить в Стол Лута</button>
+      </div>
+    </div>
+    {{/if}}
+
+    {{#if isScaler}}
+    <div class="gmc-card-box">
+      <span class="gmc-cap"><i class="fa-solid fa-dna"></i> Скейлер и мутация существующего противника</span>
+      <p class="gmc-muted">Клонирует выбранного NPC из мира, пересчитывает Раны, характеристики и броню, и опционально выставляет токен.</p>
+      <div class="gmc-form-grid">
+        <label class="gmc-span2"><span>Базовый актёр мира</span>
+          <select name="scaleActor">{{#each npcActors}}<option value="{{id}}">{{name}}</option>{{/each}}</select>
+        </label>
+        <label><span>Шаблон усиления</span>
+          <select name="scaleTpl">{{#each scaleTemplates}}<option value="{{key}}">{{label}}</option>{{/each}}</select>
+        </label>
+        <label><span>Новое имя (опц.)</span>
+          <input type="text" name="scaleName" placeholder="Автопрефикс…">
+        </label>
+      </div>
+      <div class="gmc-row-flex">
+        <label class="gmc-small" style="display:inline-flex;align-items:center;gap:5px"><input type="checkbox" name="scaleSpawn" checked> Сразу выставить токен на сцену</label>
+        <button type="button" class="gmc-btn gmc-btn-pri" data-action="runScaler"><i class="fa-solid fa-clone"></i> Клонировать и усилить</button>
+      </div>
+    </div>
+    {{/if}}
+
+    {{#if isMission}}
+    <div class="gmc-card-box">
+      <div class="gmc-row-flex">
+        <span class="gmc-cap"><i class="fa-solid fa-scroll"></i> Конструктор Контракта / Операции 40k</span>
+        <div class="gmc-row-flex" style="gap:5px">
+          <button type="button" class="gmc-btn gmc-btn-sm" data-action="rollMission"><i class="fa-solid fa-dice"></i> Сгенерировать</button>
+          {{#if mission}}
+          <button type="button" class="gmc-btn gmc-btn-sm gmc-btn-pri" data-action="pushMissionToHub"><i class="fa-solid fa-chess-rook"></i> В Хаб Кампании</button>
+          <button type="button" class="gmc-btn gmc-btn-sm" data-action="postMissionChat"><i class="fa-solid fa-paper-plane"></i> В чат ГМу</button>
+          {{/if}}
+        </div>
+      </div>
+      {{#if mission}}
+      <div class="gmc-block">
+        <div><b>Операция:</b> {{mission.title}}</div>
+        <div><b>Заказчик:</b> {{mission.patron}}</div>
+        <div><b>Локация:</b> {{mission.location}}</div>
+        <div><b>Цель:</b> {{mission.objective}}</div>
+        <div><b>Скрытый поворот:</b> {{mission.twist}}</div>
+        <div><b>Награда:</b> {{mission.rewardText}}</div>
+        <div style="margin-top:6px"><b>3 зацепки:</b></div>
+        {{#each mission.clues}}<div class="gmc-small">• {{this}}</div>{{/each}}
+      </div>
+      {{else}}
+      <p class="gmc-muted">Нажмите «Сгенерировать» — и за 1 клик отправьте операцию в Хаб Кампании (создаст Эпизод, 3 зацепки и Фронт с Часами).</p>
+      {{/if}}
+    </div>
+    {{/if}}
+  </div>
+</section>

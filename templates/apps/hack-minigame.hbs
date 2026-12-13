@@ -1,0 +1,106 @@
+<div class="hk-shell" data-hk-root data-game="{{gameKey}}" data-tier="{{tier}}">
+  <header class="hk-head">
+    <div class="hk-head-left">
+      <div class="hk-ico-badge" aria-hidden="true">
+        <i class="fa-solid {{gameMeta.icon}}"></i>
+      </div>
+      <div class="hk-head-titles">
+        <h2 class="hk-title">{{targetTitle}}</h2>
+        <div class="hk-sub">
+          <span class="hk-sub-mech">{{stageHeading}}</span>
+          <span class="hk-sep">·</span>
+          <span>{{operatorLabel}}</span>
+          {{#if assistSummaryTip}}
+          <span class="hk-assist-dot" data-tooltip="{{assistSummaryTip}}"><i class="fa-solid fa-sliders"></i> {{assistShortTag}}</span>
+          {{/if}}
+        </div>
+      </div>
+    </div>
+
+    <div class="hk-head-right">
+      {{#if hasMultiStages}}
+      <div class="hk-chain-pips" data-tooltip="Этап {{stageNum}} из {{stageCount}}">
+        {{#each stageDots}}
+        <span class="hk-cdot {{#if this.done}}done{{/if}} {{#if this.cur}}cur{{/if}}" data-tooltip="{{this.title}}"></span>
+        {{/each}}
+      </div>
+      {{/if}}
+      {{#if allowSwitch}}
+      <select class="hk-mech-select" data-hk-switch title="Сменить механику взлома">
+        {{#each allGames}}
+        <option value="{{this.key}}" {{#if this.selected}}selected{{/if}}>{{this.short}}</option>
+        {{/each}}
+      </select>
+      {{/if}}
+      <span class="hk-tier-pill" style="--hk-tier-col: {{tierMeta.color}}" data-tooltip="{{tierMeta.desc}}">
+        {{tierMeta.label}} · {{level}}/10
+      </span>
+      <div class="hk-clock-pill {{#if noTimer}}is-inf{{/if}}" data-hk-timer data-tooltip="{{#if noTimer}}Без ограничения времени{{else}}Оставшееся время{{/if}}">
+        <i class="fa-solid {{#if noTimer}}fa-infinity{{else}}fa-stopwatch{{/if}}"></i>
+        <span data-hk-clock>{{initialClock}}</span>
+      </div>
+      <button type="button" class="hk-icon-btn" data-hk-mute data-tooltip="Звук терминала">
+        <i class="fa-solid {{#if muted}}fa-volume-xmark{{else}}fa-volume-high{{/if}}"></i>
+      </button>
+    </div>
+
+    {{#unless noTimer}}
+    <div class="hk-timer-edge" aria-hidden="true">
+      <div class="hk-timer-fill" data-hk-tfill style="width: {{initialBarPct}}%"></div>
+    </div>
+    {{/unless}}
+  </header>
+
+  {{#if gmNote}}
+  <div class="hk-gm-banner">
+    <i class="fa-solid fa-scroll"></i>
+    <span>{{gmNote}}</span>
+  </div>
+  {{/if}}
+
+  <main class="hk-stage-wrap">
+    <div class="hk-stage" data-hk-stage></div>
+
+    <div class="hk-stage-toast" data-hk-toast hidden></div>
+
+    <div class="hk-overlay" data-hk-overlay hidden>
+      <div class="hk-result-card" data-hk-rescard>
+        <div class="hk-res-ico" data-hk-resico></div>
+        <h3 class="hk-res-title" data-hk-restitle></h3>
+        <p class="hk-res-summary" data-hk-ressummary></p>
+        <div class="hk-res-clue" data-hk-resclue hidden></div>
+        <div class="hk-res-stats" data-hk-resstats></div>
+        <div class="hk-res-actions">
+          {{#if canRetry}}
+          <button type="button" class="hk-btn" data-hk-retry><i class="fa-solid fa-rotate-right"></i> Повторить</button>
+          {{/if}}
+          <button type="button" class="hk-btn primary" data-hk-close-res><i class="fa-solid fa-check"></i> Продолжить</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="hk-foot">
+    <div class="hk-foot-left">
+      <button type="button" class="hk-btn" data-hk-hint {{#unless hintsLeft}}disabled{{/unless}}>
+        <i class="fa-solid fa-lightbulb"></i> Подсказка (<span data-hk-hint-cnt>{{hintsLeft}}</span>)
+      </button>
+      {{#if canRetry}}
+      <button type="button" class="hk-btn" data-hk-restart data-tooltip="Сгенерировать заново">
+        <i class="fa-solid fa-arrows-rotate"></i> Заново
+      </button>
+      {{/if}}
+    </div>
+
+    <div class="hk-foot-right">
+      {{#if allowDiceFallback}}
+      <button type="button" class="hk-btn dice" data-hk-dice data-tooltip="Разрешить взлом броском 1d100 ({{assist.skillLabel}})">
+        <i class="fa-solid fa-dice-d20"></i> 1d100 ({{assist.d100Threshold}}%)
+      </button>
+      {{/if}}
+      <button type="button" class="hk-btn danger" data-hk-cancel>
+        <i class="fa-solid fa-xmark"></i> Прервать
+      </button>
+    </div>
+  </footer>
+</div>

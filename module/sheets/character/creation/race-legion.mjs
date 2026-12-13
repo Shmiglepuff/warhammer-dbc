@@ -106,10 +106,10 @@ export class RaceLegionCreationMixin {
    * (и авто-эффектами, где есть числовые бонусы — Unnatural и т.п.). Повторный
    * запуск обновляет: старые легион-Черты (source «Легион») удаляются.
    */
-  async _applyLegion() {
+  async _applyLegion({ silent = false, autoCurse = false } = {}) {
     const gs = this.actor.system.geneSeed || {};
     const legion  = getLegion(gs.legion || "");
-    if (!legion) return ui.notifications.warn("Сначала выберите Легион на вкладке «Записи».");
+    if (!legion) return silent ? 0 : ui.notifications.warn("Сначала выберите Легион на вкладке «Записи».");
     const chapter = getChapter(gs.legion || "", gs.chapter || "");
     const effName = chapter ? `${legion.num} ${chapter.name}` : `${legion.num} ${legion.name}`;
     const geneseed = chapter ? chapter.geneseed : legion.geneseed;
@@ -151,11 +151,19 @@ export class RaceLegionCreationMixin {
         });
       }
       await this._syncGeneOrganItems();
-      ui.notifications.info(`Легион применён: ${effName}. Создано Черт: ${n}${effects ? " (числовые бонусы Геносемени применены)" : ""}.`);
+      if (!silent) {
+        ui.notifications.info(`Легион применён: ${effName}. Создано Черт: ${n}${effects ? " (числовые бонусы Геносемени применены)" : ""}.`);
+      }
+      return n;
     };
 
-    // Если у проклятья есть варианты — даём выбрать и ждём решения пользователя.
+    // Если у проклятья есть варианты — при создании выбираем подходящее по мировоззрению без модала.
     if (choices && choices.length) {
+      if (autoCurse) {
+        const align = this.actor.system.alignment || "loyalist";
+        const picked = align === "loyalist" ? choices[0] : (choices[1] || choices[0]);
+        return await apply(picked);
+      }
       return new Promise(resolve => {
         let settled = false;
         const finish = (promise) => {

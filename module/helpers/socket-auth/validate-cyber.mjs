@@ -26,6 +26,9 @@ export function validateCyberItemPatch(msg, { users, actor, item, token = null, 
 
   const ownsActor = hasOwnerPerm(actor, requester);
   if (!requester.isGM && !ownsActor) {
+    if (token?.parent?.tokens && !scene) {
+      return { ok: false, reason: "Target token is on an unauthorized scene" };
+    }
     if (!userOwnsAnySceneOrCombatActor(requester, { combat, scene })) {
       return { ok: false, reason: "Requester owns no participating actor" };
     }

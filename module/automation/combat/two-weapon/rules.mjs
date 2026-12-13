@@ -381,7 +381,7 @@ export function computeTwoWeaponAttackThreshold(actor, weapon, handPenalty = 0, 
   const isMelee = isMeleeWeapon(weapon);
   const isThrown = isThrownWeapon(weapon);
   const charKey = isMelee ? "ws" : "bs";
-  const rofMode = isMelee ? "melee" : (isThrown ? "throw" : "single");
+  const rofMode = opts.rofMode || (isMelee ? "melee" : (isThrown ? "throw" : "single"));
 
   const statTotal = Number(actor?.system?.characteristics?.[charKey]?.total ?? actor?.system?.characteristics?.[charKey]?.value ?? 0) || 0;
   const atkBonus = Number(weapon?.system?.attackBonus) || 0;
@@ -394,7 +394,10 @@ export function computeTwoWeaponAttackThreshold(actor, weapon, handPenalty = 0, 
   const loadedAmmo = findLoadedAmmo(actor, weapon);
   const ammoMod = isMelee ? 0 : (Number(loadedAmmo?.system?.attackMod) || 0);
   const stanceBonus = (isMelee && actor?.system?.meleeStance === "aggressive") ? 10 : 0;
-  const rofBonus = rofMode === "throw" ? 0 : 10;
+  const rofBonus = rofMode === "throw" ? 0
+    : rofMode === "semi" ? 0
+    : rofMode === "full" ? -10
+    : 10;
 
   const fat = evaluateFatiguePenalty(actor, charKey);
   const cond = actor?.system?.conditions || {};
@@ -407,13 +410,14 @@ export function computeTwoWeaponAttackThreshold(actor, weapon, handPenalty = 0, 
   const commandBonus = Number(opts.commandBonus) || 0;
   const aimBonus = Number(opts.aimBonus) || 0;
   const rangeMod = Number(opts.rangeMod) || 0;
+  const targetMod = Number(opts.targetMod) || 0;
   const defensiveBlocked = Boolean(MELEE_STANCES[actor?.system?.meleeStance || "standard"]?.noAttack);
 
   const threshold = autoFailBlinded
     ? 0
     : statTotal + atkBonus + qMod + modAttackMod + wpAttackMod + ammoMod
       + stanceBonus + rofBonus + fat.penalty + pronePen + pinnedPen + blindedPen
-      + talentMod + commandBonus + aimBonus + rangeMod
+      + talentMod + commandBonus + aimBonus + rangeMod + targetMod
       + (Number(handPenalty) || 0) + (Number(extraMod) || 0);
 
   return {

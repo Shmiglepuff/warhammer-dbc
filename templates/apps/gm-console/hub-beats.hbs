@@ -1,0 +1,54 @@
+{{!-- Хаб кампании: План сессии (Lazy DM Run-of-Show) --}}
+<div class="gmc-card-box">
+  <div class="gmc-row-flex">
+    <span class="gmc-cap">Сессия #{{session.number}}</span>
+    <input type="text" name="hubTitle" value="{{session.title}}" style="flex:1;min-width:180px" placeholder="Название главы…">
+    <button type="button" class="gmc-btn gmc-btn-sm" data-action="addBeat"><i class="fa-solid fa-plus"></i> Эпизод</button>
+  </div>
+  <label class="gmc-small">Сильное начало (Strong Start)</label>
+  <textarea name="hubStrongStart" class="gmc-textarea" style="min-height:66px" placeholder="С чего открывается сцена в первые 60 секунд?">{{session.strongStart}}</textarea>
+</div>
+
+<div class="gmc-card-box">
+  <div class="gmc-row-flex">
+    <span class="gmc-cap"><i class="fa-solid fa-film"></i> Сцены-эпизоды (запуск в 1 клик)</span>
+    <small class="gmc-muted">Сцена + телепорт Нексуса + музыка + Завеса/Ужас/Свет + звук + запись в лог</small>
+  </div>
+  {{#each beats}}
+  <div class="gmc-block" data-beat-id="{{id}}">
+    <div class="gmc-row-flex">
+      <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer">
+        <input type="checkbox" data-action="toggleBeatDone" data-id="{{id}}" {{#if done}}checked{{/if}}>
+        <b style="{{#if done}}text-decoration:line-through;opacity:0.6{{/if}}">{{title}}</b>
+      </label>
+      <div class="gmc-row-flex" style="gap:4px">
+        <button type="button" class="gmc-btn gmc-btn-sm gmc-btn-pri" data-action="launchBeat" data-id="{{id}}"><i class="fa-solid fa-play"></i> Пуск</button>
+        <button type="button" class="gmc-ico-btn" data-action="editBeat" data-id="{{id}}" title="Настроить сцену"><i class="fa-solid fa-pen"></i></button>
+        <button type="button" class="gmc-ico-btn" data-action="deleteBeat" data-id="{{id}}" title="Удалить"><i class="fa-solid fa-trash"></i></button>
+      </div>
+    </div>
+    {{#if summary}}<p class="gmc-muted" style="margin-top:4px">{{summary}}</p>{{/if}}
+    <div class="gmc-small" style="margin-top:4px">{{tagsText}}</div>
+  </div>
+  {{else}}
+  <p class="gmc-muted">Эпизодов пока нет — нажмите «+ Эпизод», чтобы привязать сцену, музыку, Завесу, Ужас и раздатку к одной кнопке «Пуск».</p>
+  {{/each}}
+</div>
+
+<div class="gmc-card-box">
+  <div class="gmc-row-flex">
+    <span class="gmc-cap"><i class="fa-solid fa-key"></i> Секреты и зацепки ({{secretsDone}}/{{secrets.length}})</span>
+    <button type="button" class="gmc-btn gmc-btn-sm" data-action="addSecret"><i class="fa-solid fa-plus"></i> Зацепка</button>
+  </div>
+  {{#each secrets}}
+  <div class="gmc-row-flex" style="border-bottom:1px dotted rgba(255,255,255,0.08);padding:3px 0">
+    <label style="display:flex;align-items:center;gap:6px;flex:1;cursor:pointer">
+      <input type="checkbox" data-action="toggleSecret" data-id="{{id}}" {{#if done}}checked{{/if}}>
+      <span style="{{#if done}}text-decoration:line-through;opacity:0.6{{/if}}">{{text}}</span>
+    </label>
+    <button type="button" class="gmc-ico-btn" data-action="deleteSecret" data-id="{{id}}" title="Удалить"><i class="fa-solid fa-xmark"></i></button>
+  </div>
+  {{else}}
+  <p class="gmc-muted">Добавьте 5–10 фактов, которые игроки могут узнать в этой сессии.</p>
+  {{/each}}
+</div>

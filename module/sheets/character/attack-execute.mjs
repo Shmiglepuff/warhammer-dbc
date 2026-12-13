@@ -211,9 +211,10 @@ export async function showAttackDialogNoWeapon(sheet, techDef) {
   const hit = test.success;
   const deg = test.deg;
   const wsB = Math.max(1, actor.system.characteristics.ws?.bonus ?? 1);
+  const maskExtraHit = Number(actor.system?.harlequinMaskPassive?.swiftLightningExtraHit) || 0;
   const hitsCount = !hit ? 0
-    : techDef.isLightning ? Math.min(deg, wsB)
-    : techDef.isSwift ? Math.min(Math.ceil(deg / 2), wsB)
+    : techDef.isLightning ? Math.min(deg, wsB) + maskExtraHit
+    : techDef.isSwift ? Math.min(Math.ceil(deg / 2), wsB) + maskExtraHit
     : 1;
   const hitsNote = hitsCount > 1 ? ` (${hitsCount} попадани${hitsCount < 5 ? "я" : "й"})` : "";
   const rollMode = chatMode();
@@ -231,16 +232,20 @@ export async function showAttackDialogNoWeapon(sheet, techDef) {
     : (HIT_LOC_RANGES.find(([a, b]) => locRoll >= a && locRoll <= b)?.[2] || "Торс");
 
   const evCrit = test.critSuccess ? -30 : 0;
+  const stanceEvMod = MELEE_STANCES[stance]?.targetEvadeMod ?? 0;
+  const dodgeExtra = evCrit + stanceEvMod + (Number(techDef.targetDodgeMod) || 0);
+  const parryExtra = evCrit + stanceEvMod + (Number(techDef.targetParryMod) || 0);
   const evCost = techDef.cheapShot ? 2 : 1;
   const atkSize = Number(actor.system?.sizeTotal ?? actor.system?.size) || 0;
   const unarmedParry = techDef.headerSuffix ? 0 : 20;
+  const fmtMod = m => m !== 0 ? ` (${m > 0 ? "+" : ""}${m})` : "";
   const defButtons = hit ? `
     <div class="roll-defense-section">
       <div class="roll-defense-title">${rollIcon("shield","#4dffa6")}Защита цели (выберите токен защищающегося):</div>
       <div class="roll-defense-btns">
-        <button class="wh-dodge-btn" type="button" data-extra-mod="${evCrit}" data-hits="${Math.max(1, hitsCount)}" data-cost="${evCost}">Уклонение</button>
-        <button class="wh-parry-btn" type="button" data-extra-mod="${evCrit}" data-hits="${Math.max(1, hitsCount)}" data-cost="${evCost}"
-          data-attacker-size="${atkSize}" data-unarmed-attack="${unarmedParry ? 1 : 0}">Парирование</button>
+        <button class="wh-dodge-btn" type="button" data-extra-mod="${dodgeExtra}" data-hits="${Math.max(1, hitsCount)}" data-cost="${evCost}">Уклонение${fmtMod(dodgeExtra)}</button>
+        <button class="wh-parry-btn" type="button" data-extra-mod="${parryExtra}" data-hits="${Math.max(1, hitsCount)}" data-cost="${evCost}"
+          data-attacker-size="${atkSize}" data-unarmed-attack="${unarmedParry ? 1 : 0}">Парирование${fmtMod(parryExtra)}</button>
       </div>
     </div>` : "";
 
@@ -345,7 +350,20 @@ export async function showAttackDialogNoWeapon(sheet, techDef) {
         ${defButtons}
       </div>`,
     rolls: allRolls, sound: CONFIG.sounds.dice,
-    flags: { "warhammer-dbc": { targets: targetDocs.map(t => t.uuid) } }
+    flags: {
+      "warhammer-dbc": {
+        targets: targetDocs.map(t => t.uuid),
+        attack: {
+          actorId: actor.id,
+          actorUuid: actor.uuid || "",
+          tokenUuid: attackerTokenUuid,
+          itemId: "",
+          charKey: "ws",
+          threshold: final,
+          rofMode: "melee"
+        }
+      }
+    }
   }, rollMode);
   await ChatMessage.create(msgData);
 }

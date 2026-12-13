@@ -37,7 +37,10 @@ function findSnapSystem(p, radius) {
 
 export function wireCanvasPointers(el) {
   const svgOf = () => el.querySelector(".sx-map");
+  const sysViewOf = () => el.querySelector(".sx-sysview");
   let _panRaf = 0, _panNext = null;
+  let _svRaf = 0;
+  let _dragRaf = 0, _dragEv = null, _dragSvg = null;
   let _shipSnapEl = null;
 
   const clearShipDragFx = (svg = svgOf()) => {
@@ -131,6 +134,9 @@ export function wireCanvasPointers(el) {
   });
 
   const cancelDrag = () => {
+    if (_svRaf) { cancelAnimationFrame(_svRaf); _svRaf = 0; }
+    if (_dragRaf) { cancelAnimationFrame(_dragRaf); _dragRaf = 0; }
+    _dragEv = null; _dragSvg = null;
     if (D.drag?.mode === "ship" && D.drag.shipEl) {
       D.drag.shipEl.setAttribute("transform", D.drag.shipBaseAttr || "");
       D.drag.shipEl.classList.remove("dragging");
@@ -141,38 +147,19 @@ export function wireCanvasPointers(el) {
   el.addEventListener("pointercancel", cancelDrag);
   el.addEventListener("lostpointercapture", cancelDrag);
 
-  el.addEventListener("pointermove", ev => {
-    if (RT.svDrag) {
-      const dx = ev.clientX - RT.svDrag.x, dy = ev.clientY - RT.svDrag.y;
-      if (!RT.svMoved && Math.hypot(dx, dy) < 4) return;
-      RT.svMoved = true;
-      RT.svCam = { ...RT.svCam, x: RT.svDrag.cx + dx, y: RT.svDrag.cy + dy };
-      applyCam(el.querySelector(".sx-sysview"));
-      return;
-    }
-    const svg = ev.target.closest?.(".sx-map") || (D.drag ? svgOf() : null);
-    if (!svg) return;
-    if (!D.drag && editing() && (D.pts.length || D.routeFrom)) {
-      D.cursor = svgPoint(svg, ev);
-      drawDraft(svg);
-      return;
-    }
-    if (!D.drag) return;
-    const dx = ev.clientX - D.drag.start[0], dy = ev.clientY - D.drag.start[1];
-    if (!D.drag.moved && Math.hypot(dx, dy) < 4) return;
-    D.drag.moved = true;
-    const m = D.drag.mode, t = D.drag.tgt;
-    if (m === "pan") {
-      const kk = svgScale(svg, D.drag.view0);
-      _panNext = { x: D.drag.view0.x - dx * kk, y: D.drag.view0.y - dy * kk, w: D.drag.view0.w };
-      if (!_panRaf) {
-        _panRaf = requestAnimationFrame(() => {
-          _panRaf = 0;
-          if (_panNext) { setView(_panNext, false); _panNext = null; }
-        });
+  const applyEntityDragFrame = () => {
+    _dragRaf = 0;
+    const ev = _dragEv, svg = _dragSvg;
+    _dragEv = null; _dragSvg = null;
+    if (!ev || !svg) return;
+    if (!D.drag) {
+      if (editing() && (D.pts.length || D.routeFrom)) {
+        D.cursor = svgPoint(svg, ev);
+        drawDraft(svg);
       }
       return;
     }
+    const m = D.drag.mode, t = D.drag.tgt;
     const p = svgPoint(svg, ev);
     if (m === "ship") {
       const g = D.drag.shipEl || svg.querySelector(`.sx-ship[data-id="${t.id}"]`);
@@ -182,7 +169,10 @@ export function wireCanvasPointers(el) {
         g.classList.add("dragging");
         g.setAttribute("transform", `translate(${nx.toFixed(1)} ${ny.toFixed(1)})`);
       }
-      svg.querySelectorAll(".sx-tether").forEach(ln => { ln.style.opacity = "0.18"; });
+      if (!D.drag._tethersDimmed) {
+        D.drag._tethersDimmed = true;
+        svg.querySelectorAll(".sx-tether").forEach(ln => { ln.style.opacity = "0.18"; });
+      }
       const snapR = Math.max(44, 48 * svgScale(svg));
       const snap = findSnapSystem(p, snapR);
       const nextSnapEl = snap ? svg.querySelector(`.sx-sys[data-id="${snap.id}"]`) : null;
@@ -223,7 +213,10 @@ export function wireCanvasPointers(el) {
       const o = D.drag.p0, tr = `translate(${p[0] - o[0]} ${p[1] - o[1]})`;
       svg.querySelector(`.sx-sys[data-id="${t.id}"]`)?.setAttribute("transform", tr);
       svg.querySelector(`.sx-sys-name[data-for="${t.id}"]`)?.setAttribute("transform", tr);
-      svg.querySelectorAll(".sx-route").forEach(r => r.style.opacity = ".25");
+      if (!D.drag._routesDimmed) {
+        D.drag._routesDimmed = true;
+        svg.querySelectorAll(".sx-route").forEach(r => { r.style.opacity = ".25"; });
+      }
     } else if (m === "label") {
       const g = svg.querySelector(`.sx-label[data-id="${t.id}"]`);
       const nx = D.drag.origPos ? D.drag.origPos[0] + (p[0] - D.drag.p0[0]) : p[0];
@@ -241,10 +234,58 @@ export function wireCanvasPointers(el) {
         shp.querySelectorAll("[data-deco]").forEach(pa => { pa.style.display = "none"; });
       }
     }
-  });
+  };
+
+  el.addEventListener("pointermove", ev => {
+    if (RT.svDrag) {
+      const dx = ev.clientX - RT.svDrag.x, dy = ev.clientY - RT.svDrag.y;
+      if (!RT.svMoved && Math.hypot(dx, dy) < 4) return;
+      RT.svMoved = true;
+      RT.svCam = { ...RT.svCam, x: RT.svDrag.cx + dx, y: RT.svDrag.cy + dy };
+      if (!_svRaf) {
+        _svRaf = requestAnimationFrame(() => {
+          _svRaf = 0;
+          const host = sysViewOf();
+          if (host) applyCam(host);
+        });
+      }
+      return;
+    }
+    const svg = ev.target.closest?.(".sx-map") || (D.drag ? svgOf() : null);
+    if (!svg) return;
+    if (!D.drag && editing() && (D.pts.length || D.routeFrom)) {
+      _dragEv = { clientX: ev.clientX, clientY: ev.clientY };
+      _dragSvg = svg;
+      if (!_dragRaf) _dragRaf = requestAnimationFrame(applyEntityDragFrame);
+      return;
+    }
+    if (!D.drag) return;
+    const dx = ev.clientX - D.drag.start[0], dy = ev.clientY - D.drag.start[1];
+    if (!D.drag.moved && Math.hypot(dx, dy) < 4) return;
+    D.drag.moved = true;
+    if (D.drag.mode === "pan") {
+      const kk = svgScale(svg, D.drag.view0);
+      _panNext = { x: D.drag.view0.x - dx * kk, y: D.drag.view0.y - dy * kk, w: D.drag.view0.w };
+      if (!_panRaf) {
+        _panRaf = requestAnimationFrame(() => {
+          _panRaf = 0;
+          if (_panNext) { setView(_panNext, false); _panNext = null; }
+        });
+      }
+      return;
+    }
+    _dragEv = { clientX: ev.clientX, clientY: ev.clientY };
+    _dragSvg = svg;
+    if (!_dragRaf) _dragRaf = requestAnimationFrame(applyEntityDragFrame);
+  }, { passive: true });
 
   el.addEventListener("pointerup", safeAsync("pointerup", async ev => {
     if (RT.svDrag) {
+      if (_svRaf) {
+        cancelAnimationFrame(_svRaf); _svRaf = 0;
+        const host = sysViewOf();
+        if (host) applyCam(host);
+      }
       const d = RT.svDrag; RT.svDrag = null;
       if (!RT.svMoved) await svActivate(d.tgt);
       RT.svMoved = false;
@@ -252,6 +293,8 @@ export function wireCanvasPointers(el) {
     }
     const svg = svgOf();
     if (!D.drag || !svg) return;
+    if (_dragRaf) { cancelAnimationFrame(_dragRaf); _dragRaf = 0; }
+    _dragEv = null; _dragSvg = null;
     const drag = D.drag; D.drag = null;
     if (_panRaf) { cancelAnimationFrame(_panRaf); _panRaf = 0; }
     if (_panNext) { setView(_panNext, false); _panNext = null; }

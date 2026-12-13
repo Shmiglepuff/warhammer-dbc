@@ -34,7 +34,13 @@ function _normPropEntry(p) {
   if (!p) return null;
   if (typeof p === "string") return p ? { key: p, rating: 0, rating2: 0 } : null;
   if (!p.key) return null;
-  return { key: String(p.key), rating: p.rating ?? 0, rating2: p.rating2 ?? 0 };
+  return {
+    key: String(p.key),
+    rating: p.rating ?? 0,
+    rating2: p.rating2 ?? 0,
+    ...(p.ratingText ? { ratingText: String(p.ratingText) } : {}),
+    ...(p.rating2Text ? { rating2Text: String(p.rating2Text) } : {})
+  };
 }
 
 /**

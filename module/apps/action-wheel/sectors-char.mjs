@@ -328,6 +328,67 @@ export function charSectors(actor, token, openFoundryHud) {
     });
   }
 
+  // Сектор «Взлом» — Консоль Кибервойны (1d100), двери сцены (запрос ГМу / opt-in) и Конструктор ГМа
+  const isGmUser = Boolean(game.user?.isGM);
+  const lockedState = CONST.WALL_DOOR_STATES?.LOCKED ?? 2;
+  const sceneLockedDoors = [...(canvas?.scene?.walls || [])].filter(w =>
+    w && Number(w.door) > 0 && Number(w.ds) === lockedState
+    && w.getFlag?.("warhammer-dbc", "hackBlocked") !== true
+    && (Number(w.door) !== 2 || isGmUser)
+  );
+  const hasHackSkill = (sys.skills?.techUse?.rank && sys.skills.techUse.rank !== "untrained")
+    || (sys.skills?.security?.rank && sys.skills.security.rank !== "untrained")
+    || tech.length > 0;
+  if (isGmUser || hasHackSkill || sceneLockedDoors.length > 0) {
+    const hackItems = [];
+    if (isGmUser) {
+      hackItems.push({
+        group: "Управление ГМа",
+        label: "Конструктор Взломов",
+        sub: "7 механик · ГМ",
+        gi: "key",
+        tip: "Открыть Конструктор мини-игр взлома ГМа (цепочки, библиотека, персональная выдача и живой пульт)",
+        ...closeAfter(() => import("../hacking/boot.mjs").then(m => m.openHackHub({ actor })))
+      });
+    }
+    if (isGmUser || hasHackSkill) {
+      hackItems.push({
+        group: "Терминалы",
+        label: "Консоль Кибервойны",
+        sub: "Ноосфера / Вокс",
+        gi: "circuitry",
+        tip: "Электронный взлом предметов, Нумерика, Скрапкод, Техзорцизм и перехват Вокса",
+        ...closeAfter(() => import("../cyber-hack-console.mjs").then(m => m.openCyberHackConsole(actor)))
+      });
+    }
+    for (let di = 0; di < Math.min(4, sceneLockedDoors.length); di++) {
+      const w = sceneLockedDoors[di];
+      const kind = String(w.getFlag?.("warhammer-dbc", "hackLockKind") || "mechanical");
+      const lv = Math.max(1, Math.min(10, Math.trunc(Number(w.getFlag?.("warhammer-dbc", "hackLevel")) || 4)));
+      const dName = String(w.getFlag?.("warhammer-dbc", "hackName") || "").trim() || `Дверь #${di + 1}`;
+      const selfOk = isGmUser || w.getFlag?.("warhammer-dbc", "hackPlayerSelf") === true;
+      hackItems.push({
+        group: "Запертые двери сцены",
+        label: shortName(dName, 24),
+        sub: selfOk ? `${kind === "mechanical" ? "Отмычка" : "Взлом"} · Ур.${lv}` : "Запрос ГМу",
+        gi: kind === "mechanical" ? "key" : "padlock",
+        tip: selfOk
+          ? `Взломать запертую дверь «${dName}» (Уровень сложности ${lv}/10)`
+          : `Отправить запрос ГМу на взлом запертой двери «${dName}»`,
+        ...closeAfter(() => import("../hacking/boot.mjs").then(m => m.openDoorHack(w, actor)))
+      });
+    }
+    if (hackItems.length) {
+      sectors.push({
+        key: "hack", label: "Взлом", gi: "key",
+        hint: isGmUser
+          ? "Конструктор мини-игр взлома ГМа, запертые двери на сцене и Консоль Кибервойны."
+          : "Консоль Кибервойны и запросы на взлом запертых дверей сцены.",
+        items: hackItems
+      });
+    }
+  }
+
   const mv = sys.movement || {};
   sectors.push({
     key: "move", label: "Ход", gi: "boot-prints",

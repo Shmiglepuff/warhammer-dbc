@@ -142,8 +142,13 @@ export function validateDamageRelay(msg, { users, actor, token = null, message =
         return { ok: false, reason: "Requester owns no participating actor" };
       }
     }
-    if (!hasOwnerPerm(actor, requester) && !actorIsVisibleOnSceneOrCombat(actor, token, { combat, scene })) {
-      return { ok: false, reason: "Cannot apply damage to hidden or off-scene actor" };
+    if (!hasOwnerPerm(actor, requester)) {
+      if (token?.parent?.tokens && !scene) {
+        return { ok: false, reason: "Target token is on an unauthorized scene" };
+      }
+      if (!actorIsVisibleOnSceneOrCombat(actor, token, { combat, scene })) {
+        return { ok: false, reason: "Cannot apply damage to hidden or off-scene actor" };
+      }
     }
   }
 

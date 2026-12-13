@@ -348,10 +348,10 @@ Hooks.once("ready", () => {
     if (!requester || typeof data?.actorUuid !== "string" || typeof data?.itemId !== "string") return;
     const doc = await fromUuid(data.actorUuid);
     const actor = doc?.actor ?? doc;
-    const token = doc?.documentName === "Token" ? doc : null;
+    const token = doc?.documentName === "Token" ? doc : (actor?.token ?? null);
     const item = actor?.items?.get?.(data.itemId);
     if (!actor || !item) return;
-    const scene = resolveAuthorizedScene(token?.parent?.id || data.sceneId || null, { scenes: game.scenes, requester });
+    const scene = resolveAuthorizedScene(token, requester);
     const res = validateCyberItemPatch(
       { userId: requester.id, patch: data.patch },
       { users: game.users, actor, item, token, combat: game.combat, scene }
