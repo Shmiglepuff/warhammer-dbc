@@ -303,7 +303,9 @@ export function propagateSecondaryCharPools(actor, system, { deltaSb = 0, deltaT
       system.cognition.max = Math.max(0, (Number(system.cognition.max) || 0) + deltaIb);
     }
     if (system.cognition.regen !== undefined) {
-      system.cognition.regen = Math.ceil(ib / 2);
+      const prevIb = Math.max(0, ib - deltaIb);
+      const regenDelta = Math.ceil(ib / 2) - Math.ceil(prevIb / 2);
+      system.cognition.regen = Math.max(0, (Number(system.cognition.regen) || 0) + regenDelta);
     }
   }
   if (deltaIb && system.energy && typeof system.energy === "object") {

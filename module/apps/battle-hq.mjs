@@ -20,7 +20,16 @@ const BaseApp = (_api.ApplicationV2 && _api.HandlebarsApplicationMixin)
   : class {};
 
 let _inst = null;
+let _syncWired = false;
 export function openBattleHQ(tab = "roster") {
+  if (!_syncWired && typeof globalThis.Hooks?.on === "function") {
+    _syncWired = true;
+    globalThis.Hooks.on("updateSetting", (setting) => {
+      if (setting?.key === `warhammer-dbc.${SETTING_KEY}` && _inst?.rendered) {
+        _inst.render();
+      }
+    });
+  }
   if (!_inst) _inst = new BattleHQ();
   if (tab) _inst._tab = tab;
   _inst.render({ force: true });

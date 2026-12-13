@@ -105,7 +105,7 @@ async function _syncSigilAndTokens(actor, sigilPaths, meta, extraUpd, logTag) {
       for (const scene of game.scenes ?? []) {
         for (const t of scene.tokens) if (t.actorId === actor.id && t.actorLink) queueTok(t);
       }
-      for (const t of actor.getActiveTokens?.() ?? []) queueTok(t.document);
+      for (const t of actor.getActiveTokens?.(true) ?? []) queueTok(t.document);
     }
     for (const [scene, map] of byScene) {
       const updates = [...map.values()];

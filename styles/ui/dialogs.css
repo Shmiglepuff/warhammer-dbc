@@ -377,7 +377,7 @@
 .wh-wizard-form .wiz-sets { display: flex; gap: 8px; }
 .wh-wizard-form .wiz-set {
   flex: 1 1 0; cursor: pointer; padding: 5px 7px; border-radius: 4px;
-  border: 1px solid var(--wh-border, var(--c-1f6f4a)); background: rgba(0, 0, 0, 0.2); transition: all .1s;
+  border: 1px solid var(--wh-border, var(--c-1f6f4a)); background: rgba(0, 0, 0, 0.2); transition: color .1s, background-color .1s, border-color .1s, box-shadow .1s, transform .1s, opacity .1s;
 }
 .wh-wizard-form .wiz-set:hover { border-color: var(--c-4dffa6); }
 .wh-wizard-form .wiz-set.active {
@@ -511,7 +511,7 @@ body.wh-aiming #board, body.wh-aiming canvas {
 .wh-psy-manifest .pm-mode {
   flex: 1; cursor: pointer; font-size: .82em; font-weight: 700; padding: 5px 4px;
   border: 1px solid var(--c-3a2a5a); border-radius: 4px; letter-spacing: .02em;
-  background: rgba(var(--cr-281a40), 0.4); color: var(--c-b8a8d8); transition: all .12s;
+  background: rgba(var(--cr-281a40), 0.4); color: var(--c-b8a8d8); transition: color .12s, background-color .12s, border-color .12s, box-shadow .12s, transform .12s, opacity .12s;
 }
 .wh-psy-manifest .pm-mode:hover { border-color: var(--c-b06cd9); color: var(--c-e8d9ff); }
 .wh-psy-manifest .pm-mode.is-on {
@@ -737,7 +737,7 @@ body.wh-aiming #board, body.wh-aiming canvas {
 .wh-atk-v2 .av-pill span {
   display: inline-block; font-size: .8em; font-weight: 600; padding: 3px 10px;
   border: 1px solid var(--c-1f6f4a); border-radius: 12px; color: var(--c-b8ffd8);
-  background: rgba(var(--cr-1f6f4a), 0.18); transition: all .12s;
+  background: rgba(var(--cr-1f6f4a), 0.18); transition: color .12s, background-color .12s, border-color .12s, box-shadow .12s, transform .12s, opacity .12s;
 }
 .wh-atk-v2 .av-pill:hover span { border-color: var(--c-4dffa6); color: var(--c-d8ffe8); }
 .wh-atk-v2 .av-pill:has(input:checked) span {

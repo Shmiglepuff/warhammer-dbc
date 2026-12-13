@@ -68,19 +68,44 @@ export function actorIsVisibleOnSceneOrCombat(actor, token, { combat, scene } = 
   if (!actor) return false;
   if (token?.hidden === true || actor.hidden === true || actor.token?.hidden === true) return false;
   if (actor.parent && typeof actor.parent.hidden === "boolean" && actor.parent.hidden) return false;
+
+  const hasTokenScene = Boolean(token?.parent?.tokens);
+  if (hasTokenScene) {
+    if (scene && token.parent === scene) {
+      for (const t of (scene.tokens ?? [])) {
+        if (!t || t.hidden) continue;
+        if (t === token || (t.uuid && t.uuid === token.uuid) || (t.id && t.id === token.id)) return true;
+      }
+    }
+    for (const c of (combat?.combatants ?? [])) {
+      if (!c || c.hidden || c.token?.hidden) continue;
+      if (c.token === token || (token.id && c.tokenId === token.id && (!c.sceneId || c.sceneId === token.parent.id))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   if (!combat && !scene) return true;
 
   const actorId = actor.id ?? null;
   const tokens = scene?.tokens ?? [];
   for (const t of tokens) {
     if (!t || t.hidden) continue;
-    if (token && (t === token || (t.uuid && t.uuid === token.uuid) || (t.id && t.id === token.id))) return true;
-    if (actorId && (t.actor?.id === actorId || t.actorId === actorId)) return true;
+    if (token) {
+      if (t === token || (t.uuid && t.uuid === token.uuid) || (t.id && t.id === token.id)) return true;
+    } else if (actorId && (t.actor?.id === actorId || t.actorId === actorId)) {
+      return true;
+    }
   }
   const combatants = combat?.combatants ?? [];
   for (const c of combatants) {
     if (!c || c.hidden || c.token?.hidden) continue;
-    if (actorId && (c.actor?.id === actorId || c.actorId === actorId)) return true;
+    if (token) {
+      if (c.token === token || (token.id && c.tokenId === token.id)) return true;
+    } else if (actorId && (c.actor?.id === actorId || c.actorId === actorId)) {
+      return true;
+    }
   }
   return false;
 }

@@ -116,8 +116,8 @@ export class RelationsGraphApp extends BaseApp {
 
   async _createOrSelectLink(fromId, toId) {
     if (!fromId || !toId || fromId === toId) return false;
-    const reg = loadRelationsRegistry();
-    const existing = reg.links.find(l =>
+    const visReg = getVisibleRegistry(game.user, loadRelationsRegistry());
+    const existing = visReg.links.find(l =>
       (l.fromId === fromId && l.toId === toId)
       || (l.mutual && l.fromId === toId && l.toId === fromId)
     );
@@ -133,8 +133,8 @@ export class RelationsGraphApp extends BaseApp {
       this._pendingSelectPair = null;
       return false;
     }
-    const nextReg = loadRelationsRegistry();
-    const created = nextReg.links.find(l =>
+    const nextVis = getVisibleRegistry(game.user, loadRelationsRegistry());
+    const created = nextVis.links.find(l =>
       (l.fromId === fromId && l.toId === toId) || (l.fromId === toId && l.toId === fromId)
     );
     if (created) {
@@ -457,25 +457,36 @@ export class RelationsGraphApp extends BaseApp {
     });
   }
 
-  _applyStageTransform(root) {
-    const vp = root?.querySelector?.(".rg-viewport");
+  _getStageCache(root) {
+    if (this._stageCache?.root === root && this._stageCache.vp?.isConnected) return this._stageCache;
+    const vp = root?.querySelector?.(".rg-viewport") || null;
+    const svgWorld = root?.querySelector?.(".rg-svg-world") || null;
+    const zLbl = root?.querySelector?.(".rg-zoom-pct") || null;
+    const elblScales = root ? [...root.querySelectorAll(".rg-elbl-scale")] : [];
+    const nodes = root ? [...root.querySelectorAll(".rg-node[data-wx]")] : [];
+    this._stageCache = { root, vp, svgWorld, zLbl, elblScales, nodes, lastZoom: null };
+    return this._stageCache;
+  }
+
+  _applyStageTransform(root, { zoomChanged = true } = {}) {
+    const cache = this._getStageCache(root);
     const px = Math.round(this.panX);
     const py = Math.round(this.panY);
     const z = this.zoom;
-    const inv = _invEdgeScale(z);
-    if (vp) vp.style.setProperty("--rg-z", String(z));
-    const svgWorld = root?.querySelector?.(".rg-svg-world");
-    if (svgWorld) svgWorld.setAttribute("transform", `translate(${px} ${py}) scale(${z})`);
-    root?.querySelectorAll?.(".rg-elbl-scale").forEach(el => {
-      el.setAttribute("transform", `scale(${inv})`);
-    });
-    root?.querySelectorAll?.(".rg-node[data-wx]").forEach(el => {
+    const needZoom = zoomChanged || cache.lastZoom !== z;
+    if (needZoom) {
+      const inv = _invEdgeScale(z);
+      if (cache.vp) cache.vp.style.setProperty("--rg-z", String(z));
+      for (const el of cache.elblScales) el.setAttribute("transform", `scale(${inv})`);
+      if (cache.zLbl) cache.zLbl.textContent = `${Math.round(z * 100)}%`;
+      cache.lastZoom = z;
+    }
+    if (cache.svgWorld) cache.svgWorld.setAttribute("transform", `translate(${px} ${py}) scale(${z})`);
+    for (const el of cache.nodes) {
       const wx = Number(el.dataset.wx) || 0;
       const wy = Number(el.dataset.wy) || 0;
       el.style.transform = `translate3d(${Math.round(px + wx * z)}px,${Math.round(py + wy * z)}px,0) translate(-50%,-50%)`;
-    });
-    const zLbl = root?.querySelector?.(".rg-zoom-pct");
-    if (zLbl) zLbl.textContent = `${Math.round(z * 100)}%`;
+    }
   }
 
   async _onRender(context, options) {
@@ -831,11 +842,16 @@ export class RelationsGraphApp extends BaseApp {
     globalThis.window?.addEventListener?.("keydown", this._onKeyDown);
 
     if (this.connectMode && this.connectFromId && wirePreview) {
-      vp.addEventListener("pointermove", (ev) => {
-        if (!this.connectMode || !this.connectFromId) return;
+      let wireRaf = 0;
+      let wirePt = null;
+      let wireVpRect = null;
+      const flushWire = () => {
+        wireRaf = 0;
+        const pt = wirePt;
+        if (!pt || !this.connectMode || !this.connectFromId) return;
         const src = this._lastPositions[this.connectFromId];
         if (!src) return;
-        const hitNode = ev.target?.closest?.(".rg-node[data-node-id]");
+        const hitNode = pt.hitNode;
         const targetId = hitNode?.dataset?.nodeId || "";
         const validTarget = Boolean(targetId && targetId !== this.connectFromId);
         if (hoverTargetEl && hoverTargetEl !== (validTarget ? hitNode : null)) {
@@ -849,25 +865,37 @@ export class RelationsGraphApp extends BaseApp {
           tx = this._lastPositions[targetId].x;
           ty = this._lastPositions[targetId].y;
         } else {
-          const rect = vp.getBoundingClientRect();
-          tx = (ev.clientX - rect.left - this.panX) / this.zoom;
-          ty = (ev.clientY - rect.top - this.panY) / this.zoom;
+          if (!wireVpRect) wireVpRect = vp.getBoundingClientRect();
+          tx = (pt.x - wireVpRect.left - this.panX) / this.zoom;
+          ty = (pt.y - wireVpRect.top - this.panY) / this.zoom;
         }
         const c = _edgeCurve(src.x, src.y, tx, ty, 16);
         wirePreview.setAttribute("d", c.path);
-      });
-      vp.addEventListener("pointerleave", clearWirePreview);
+      };
+      const resetWire = () => {
+        if (wireRaf) { cancelAnimationFrame(wireRaf); wireRaf = 0; }
+        wirePt = null;
+        wireVpRect = null;
+        clearWirePreview();
+      };
+      vp.addEventListener("pointermove", (ev) => {
+        if (!this.connectMode || !this.connectFromId) return;
+        wirePt = { x: ev.clientX, y: ev.clientY, hitNode: ev.target?.closest?.(".rg-node[data-node-id]") || null };
+        if (!wireRaf) wireRaf = requestAnimationFrame(flushWire);
+      }, { passive: true });
+      vp.addEventListener("pointerleave", resetWire);
       vp.addEventListener("contextmenu", (ev) => {
         if (!this.connectMode) return;
         ev.preventDefault();
         this.connectMode = false;
         this.connectFromId = "";
-        clearWirePreview();
+        resetWire();
         this.render();
       });
     }
 
     let panDrag = null;
+    let panRaf = 0;
     vp.addEventListener("pointerdown", (ev) => {
       clearDropHighlight();
       if (ev.button !== 0 && ev.button !== 1) return;
@@ -883,10 +911,20 @@ export class RelationsGraphApp extends BaseApp {
       if (Math.hypot(dx, dy) > 4) panDrag.moved = true;
       this.panX = panDrag.px + dx;
       this.panY = panDrag.py + dy;
-      this._applyStageTransform(root);
-    });
+      if (!panRaf) {
+        panRaf = requestAnimationFrame(() => {
+          panRaf = 0;
+          this._applyStageTransform(root, { zoomChanged: false });
+        });
+      }
+    }, { passive: true });
     const endPan = (ev) => {
       if (!panDrag) return;
+      if (panRaf) {
+        cancelAnimationFrame(panRaf);
+        panRaf = 0;
+        this._applyStageTransform(root, { zoomChanged: false });
+      }
       const wasMoved = panDrag.moved;
       panDrag = null;
       vp.classList.remove("is-panning");

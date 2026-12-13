@@ -48,7 +48,7 @@ export function warpGod(key) { return WARP_GODS_MAP[key] || null; }
 export function defaultVeil() {
   const factors = {};
   for (const f of VEIL_FACTORS) factors[f.key] = false;
-  return { base: 0, factors, manual: 0, god: "", rituals: [], log: [] };
+  return { base: 0, factors, manual: 0, god: "", rituals: [], log: [], anomalies: [] };
 }
 
 // Суммарное Истончение из состояния завесы.

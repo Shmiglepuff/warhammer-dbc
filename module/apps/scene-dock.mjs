@@ -439,6 +439,8 @@ function renderDockHTML(m, open, hidden = false) {
 
       <div class="wh-sd-cmd-title">ПАНЕЛЬ УПРАВЛЕНИЯ</div>
       <div class="wh-sd-quick" role="group" aria-label="Панель управления системой">
+        ${m.isGM ? `<div role="button" tabindex="0" class="wh-sd-qbtn wh-sd-qbtn-wide" data-sd-act="gmConsole" data-tooltip="Пульт Ведущего 2.0 (Shift+G) — отряд, режимы стола, проверки, таблицы 40k, Хаб кампании"><i class="fa-solid fa-crown" aria-hidden="true"></i><span>Пульт Ведущего (Shift+G)</span></div>` : ""}
+        <div role="button" tabindex="0" class="wh-sd-qbtn wh-sd-qbtn-wide" data-sd-act="palette" data-tooltip="Командная палитра (Ctrl+K) — быстрый поиск, навыки, оружие, окна и /команды"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><span>Палитра команд (Ctrl+K)</span></div>
         <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="nexus" data-tooltip="Нексус Сцен — галерея локаций, групп и переходов"><i class="fa-solid fa-diagram-project" aria-hidden="true"></i><span>Нексус Сцен</span></div>
         <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="sector" data-tooltip="Картограф Сектора и обзор звёздных систем"><i class="fa-solid fa-circle-nodes" aria-hidden="true"></i><span>Карта Сектора</span></div>
         <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="relations" data-tooltip="Паутина Связей — граф отношений, интриг и фракций"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i><span>Паутина Связей</span></div>
@@ -447,7 +449,8 @@ function renderDockHTML(m, open, hidden = false) {
         <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="tarot" data-tooltip="Таро Императора — расклады, справочник карт и ритуал гадания"><i class="fa-solid fa-wand-sparkles" aria-hidden="true"></i><span>Таро Императора</span></div>
         <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="battles" data-tooltip="Штаб Битв — боевые сводки и тактика"><i class="fa-solid fa-chess-rook" aria-hidden="true"></i><span>Штаб Битв</span></div>
         <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="command" data-tooltip="Командный Пульт"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i><span>Командование</span></div>
-        <div role="button" tabindex="0" class="wh-sd-qbtn wh-sd-qbtn-wide" data-sd-act="craft" data-tooltip="Мастерская — Крафт, Исследования и Биолаборатория (также доступна во вкладке «Снаряжение» чарника)"><i class="fa-solid fa-hammer" aria-hidden="true"></i><span>Крафт и Исследования</span></div>
+        ${m.isGM ? `<div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="hack" data-tooltip="Конструктор Взломов ГМа — 7 мини-игр, цепочки, персональная выдача игрокам и живой пульт"><i class="fa-solid fa-key" aria-hidden="true"></i><span>Взлом (ГМ)</span></div>` : ""}
+        <div role="button" tabindex="0" class="wh-sd-qbtn${m.isGM ? "" : " wh-sd-qbtn-wide"}" data-sd-act="craft" data-tooltip="Мастерская — Крафт, Исследования и Биолаборатория (также доступна во вкладке «Снаряжение» чарника)"><i class="fa-solid fa-hammer" aria-hidden="true"></i><span>Крафт и Исследования</span></div>
       </div>
     </div>` : "";
 
@@ -585,6 +588,9 @@ function wireDockInteractions(el) {
       else if (act === "relations") _callbacks.openRelationsGraph?.();
       else if (act === "battles") _callbacks.openBattleHQ?.();
       else if (act === "command") _callbacks.openCommandConsole?.();
+      else if (act === "hack") { if (globalThis.game?.user?.isGM) _callbacks.openHackHub?.(); }
+      else if (act === "gmConsole") { if (globalThis.game?.user?.isGM) _callbacks.openGmScreen?.(); }
+      else if (act === "palette") _callbacks.openCommandPalette?.();
       else if (act === "craft") _callbacks.openCraftWorkshop?.();
       else if (act === "night") {
         import("../nightlords/widget.mjs").then(m => m.toggleNightWidget()).catch(() => {});

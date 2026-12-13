@@ -20,7 +20,7 @@ export async function _showContestDialog(actor, techDef, weapon = null) {
   // Определяем активное рукопашное оружие (если не передано)
   if (!weapon) {
     const { mainId, offId } = handWeaponIds(actor);
-    const melee = [...(actor.items ?? [])].filter(i => i.type === "weapon" && i.system?.equipped && (i.system.weaponClass === "melee" || i.system.weaponClass === "thrown"));
+    const melee = [...(actor.items ?? [])].filter(i => i.type === "weapon" && i.system?.equipped && (i.system.weaponClass === "melee" || (i.system.weaponClass === "thrown" && i.system.weaponType !== "grenade")));
     weapon = melee.find(w => w.id === mainId) || melee.find(w => w.id === offId) || melee[0] || null;
   }
 

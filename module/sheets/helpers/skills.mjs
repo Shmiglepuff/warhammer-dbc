@@ -6,6 +6,7 @@ import { SKILLS_DEF, GROUP_SKILLS_DEF }                         from "../../cons
 import { aptitudeCat, charAptitudeSet }                         from "../../constants/advancement.mjs";
 import { activeRows, pathSkillStatus, friendlier }              from "../../constants/aeldari-path-engine.mjs";
 import { gearNameRu }                                           from "../../constants/gear-localization.mjs";
+import { skillCatFor }                                          from "./skill-affinity.mjs";
 
 const RANK_N = Object.fromEntries(Object.keys(SKILL_RANKS).map((k, i) => [k, i]));   // untrained 0 … expert 4
 const rankPips = (rank) => [1, 2, 3, 4].map(n => ({ on: n <= (RANK_N[rank] ?? 0) }));
@@ -96,7 +97,7 @@ export function applyStatsSkillsContext(context, system) {
 }
 
 /** Заполнить контекст вкладки «Развитие» (навыки, групповые навыки, купленные таланты и склонности). */
-export function applyAdvanceContext(context, system, allItems) {
+export function applyAdvanceContext(context, system, allItems, actor = null) {
   const _skApts = charAptitudeSet(system.aptitudes);
   // Пути Аэльдари: Дружественный навык текущего Пути — на ступень дешевле, Запретный — Порча.
   const _hasPaths = activeRows(system).some(r => r.key);
@@ -114,6 +115,9 @@ export function applyAdvanceContext(context, system, allItems) {
   context.skillsAdvance = Object.entries(SKILLS_DEF).map(([key, def]) => {
     const sk   = system.skills?.[key] || {};
     const mark = pathMark({ skill: key });
+    const aptCat = actor
+      ? skillCatFor(actor, def, def.char, { skill: key }).cat
+      : pathCat(aptitudeCat(_skApts, [def.char, def.apt2]), mark);
     return {
       key,
       label:       def.label,
@@ -125,7 +129,7 @@ export function applyAdvanceContext(context, system, allItems) {
       total:       sk.total ?? -20,
       cost:        sk.cost  ?? 0,
       pathMark:    mark,
-      aptCat:      pathCat(aptitudeCat(_skApts, [def.char, def.apt2]), mark)
+      aptCat
     };
   });
 
@@ -133,16 +137,22 @@ export function applyAdvanceContext(context, system, allItems) {
     const entries = system.groupSkills?.[groupKey] ?? [];
     // Только Ремесло (trade) позволяет выбирать базовую характеристику у каждого спец-навыка.
     const selectable = groupKey === "trade";
+    const groupAptCat = actor
+      ? skillCatFor(actor, def, def.char, { group: groupKey }).cat
+      : (def.alwaysFriendly ? "ally" : aptitudeCat(_skApts, [def.char, def.apt2]));
     return {
       groupKey,
       label:  def.label,
       selectable,
       char:   CHARACTERISTICS[def.char]?.abbr ?? def.char,
-      // Отношение группы к склонностям (стр. 24) — по [char группы, apt2].
-      aptCat: def.alwaysFriendly ? "ally" : aptitudeCat(_skApts, [def.char, def.apt2]),
+      // Отношение группы к склонностям (стр. 24) — с учётом Добродетели, культуры и расовых правил.
+      aptCat: groupAptCat,
       entries: entries.map((e, i) => {
         const charKey = e.char || def.char;
         const mark    = pathMark({ group: groupKey, spec: e.specialty });
+        const entryAptCat = actor
+          ? skillCatFor(actor, def, charKey, { group: groupKey, spec: e.specialty, specialty: e.specialty }).cat
+          : pathCat(def.alwaysFriendly ? "ally" : aptitudeCat(_skApts, [charKey, def.apt2]), mark);
         return {
           ...e,
           index:       i,
@@ -151,7 +161,7 @@ export function applyAdvanceContext(context, system, allItems) {
           grantedRank: e.grantedRank ?? "untrained",
           isGranted:   (e.grantedRank ?? "untrained") !== "untrained",
           pathMark:    mark,
-          aptCat:      pathCat(def.alwaysFriendly ? "ally" : aptitudeCat(_skApts, [charKey, def.apt2]), mark),
+          aptCat:      entryAptCat,
           charOptions: GS_CHAR_KEYS.map(k => ({
             key:      k,
             abbr:     CHARACTERISTICS[k]?.abbr ?? k.toUpperCase(),

@@ -1,0 +1,309 @@
+// module/apps/gm-console/boot.mjs
+// Лёгкая ленивая точка входа «Пульта ведущего 2.0» (0 тяжёлых статических импортов!).
+// Регистрирует сокеты, настройки, хоткеи (Shift+G / Ctrl+K), диспетчер чата, broadcast-слушатели,
+// кнопку Art Spotlight в TokenHUD и авто-летопись Хаба кампании.
+
+import { SYS, setting } from "./util.mjs";
+import { initGmConsoleSocket, registerLazyGMHandler, registerBroadcast } from "./sockets.mjs";
+import { registerGmConsoleChatListeners, registerLazyChatAction } from "./chat-actions.mjs";
+import { registerGmConsoleSettings } from "./settings.mjs";
+
+let _booted = false;
+
+/** Thenable-прокси для ленивого открытия окон (совместим с sync и await). */
+export function lazyOpenHandle(loader, { queuedMethods = [] } = {}) {
+  const state = { app: null, tail: null };
+  const queuedSet = new Set(["render", "close", ...queuedMethods]);
+  const ready = Promise.resolve().then(loader).then(app => {
+    state.app = app ?? null;
+    return app;
+  });
+  state.tail = ready;
+  return new Proxy({}, {
+    get(_target, prop) {
+      if (prop === "then") return (onF, onR) => state.tail.then(onF, onR);
+      if (prop === "catch") return (onR) => state.tail.catch(onR);
+      if (prop === "finally") return (onF) => state.tail.finally(onF);
+      if (state.app) {
+        const v = state.app[prop];
+        return typeof v === "function" ? v.bind(state.app) : v;
+      }
+      if (prop === "rendered") return false;
+      if (queuedSet.has(prop)) {
+        return (...args) => {
+          const next = state.tail.then(app => app?.[prop]?.(...args));
+          state.tail = next.then(() => state.app, () => state.app);
+          return next;
+        };
+      }
+      return undefined;
+    },
+    set(_target, prop, value) {
+      if (state.app) { state.app[prop] = value; return true; }
+      state.tail = state.tail.then(app => { if (app) app[prop] = value; return app; });
+      return true;
+    }
+  });
+}
+
+let _gmScreenP = null;
+const loadGmScreen = () => (_gmScreenP ??= import("./gm-screen.mjs"));
+const loadQuick = () => import("./quick-actions.mjs");
+const loadHub = () => import("./campaign-hub.mjs");
+const loadClocks = () => import("./clocks-timers.mjs");
+const loadSound = () => import("./soundboard.mjs");
+const loadHandouts = () => import("./handouts-spotlight.mjs");
+const loadPalette = () => import("./command-palette.mjs");
+
+export function openGmScreenLazy() {
+  if (!globalThis.game?.user?.isGM) return null;
+  return lazyOpenHandle(() => loadGmScreen().then(m => m.GmScreen.open()));
+}
+
+export function toggleGmScreenLazy() {
+  if (!globalThis.game?.user?.isGM) return null;
+  const existing = globalThis.foundry?.applications?.instances?.get?.("wh-gmc-screen");
+  if (existing?.rendered) return existing.close();
+  return openGmScreenLazy();
+}
+
+export const openCommandPaletteLazy = (...a) => loadPalette().then(m => m.toggleCommandPalette(...a));
+export const openCampaignHubLazy = (...a) => loadHub().then(m => m.openCampaignHub(...a));
+export const openClocksTimersLazy = (...a) => loadClocks().then(m => m.openClocksTimers(...a));
+export const openSoundboardLazy = (...a) => loadSound().then(m => m.openSoundboard(...a));
+export const openHandoutsLazy = (...a) => loadHandouts().then(m => m.openHandoutsApp(...a));
+export const openImprovNpcLazy = (...a) => loadQuick().then(m => m.openImprovNpcDialog(...a));
+export const openCheckPromptLazy = (...a) => loadQuick().then(m => m.openCheckPromptDialog(...a));
+export const openTableLootLazy = (...a) => loadQuick().then(m => m.openTableLootDialog(...a));
+export const openChaseStealthLazy = (...a) => import("./chase-stealth-40k.mjs").then(m => m.openChaseStealth(...a));
+export const openEncounterDirectorLazy = (...a) => import("./encounter-director.mjs").then(m => m.openEncounterDirector(...a));
+export const triggerEncounterWaveLazy = (...a) => import("./encounter-director.mjs").then(m => m.triggerEncounterWave(...a));
+export const openGmGeneratorsLazy = (...a) => import("./gm-generators-40k.mjs").then(m => m.openGmGenerators(...a));
+export const openDowntime40kLazy = (...a) => import("./downtime-40k.mjs").then(m => m.openDowntime40k(...a));
+
+export function initGmConsoleBoot() {
+  if (_booted) return;
+  _booted = true;
+
+  const HooksRef = globalThis.Hooks;
+  if (!HooksRef?.once || !HooksRef?.on) return;
+
+  HooksRef.once("init", () => {
+    registerGmConsoleSettings();
+    registerGmConsoleChatListeners();
+
+    // Регистрация хоткеев Shift+G (Ширма ГМа) и Ctrl+K (Палитра ГМа/Игрока)
+    if (globalThis.game?.keybindings?.register) {
+      globalThis.game.keybindings.register(SYS, "gmcScreen", {
+        name: "Пульт ведущего (Ширма ГМа)",
+        hint: "Открыть или закрыть Пульт ведущего: отряд, 5 режимов стола, справочник и таблицы 40k.",
+        editable: [{ key: "KeyG", modifiers: ["Shift"] }],
+        restricted: true,
+        onDown: () => { toggleGmScreenLazy(); return true; }
+      });
+      globalThis.game.keybindings.register(SYS, "gmcPalette", {
+        name: "Командная палитра (Ctrl+K)",
+        hint: "Быстрый поиск и запуск: ГМу — окна, сцены, актёры и /команды; игроку — оружие, силы, навыки и безопасные окна.",
+        editable: [{ key: "KeyK", modifiers: ["Control"] }],
+        restricted: false,
+        onDown: () => { openCommandPaletteLazy(); return true; }
+      });
+    }
+
+    // Ленивые кнопки чата
+    for (const act of ["gmRevealTable", "gmCopyToNotes", "gmPromptCheck"]) {
+      registerLazyChatAction(act, loadGmScreen);
+    }
+    for (const act of [
+      "quickNpcSpawn", "quickNpcReroll",
+      "claimTableLootItem", "distributeAllTableLoot",
+      "rollPromptCheck", "closeCheckPrompt"
+    ]) {
+      registerLazyChatAction(act, loadQuick);
+    }
+
+    // Ленивые GM-сокет обработчики
+    registerLazyGMHandler("tableLootClaim", loadQuick);
+    registerLazyGMHandler("recordPromptCheck", loadQuick);
+    registerLazyGMHandler("decodeHandoutSecret", loadHandouts);
+
+    // 5 Broadcast-каналов (СТРОГАЯ проверка senderId.isGM!)
+    registerBroadcast("gmSound", (data, senderId) => {
+      if (!globalThis.game?.users?.get?.(senderId)?.isGM) return;
+      if (data?.key || data?.src) loadSound().then(m => m.playLocalSfx?.(data)).catch(() => {});
+    });
+
+    registerBroadcast("combatNextUp", (data, senderId) => {
+      if (!globalThis.game?.users?.get?.(senderId)?.isGM) return;
+      if (!data?.userIds?.includes?.(globalThis.game?.user?.id)) return;
+      if (!setting("gmcCombatNextUpAlert", true)) return;
+      const who = data.name ? ` (${data.name})` : "";
+      globalThis.ui?.notifications?.info?.(data.nudge
+        ? `Ведущий напоминает: сейчас ваш ход${who}!`
+        : `Приготовьтесь: ваш ход следующий${who}!`);
+    });
+
+    registerBroadcast("gmTimer", (data, senderId) => {
+      if (!globalThis.game?.users?.get?.(senderId)?.isGM) return;
+      loadClocks().then(m => m.handleTimerBroadcast?.(data, senderId)).catch(() => {});
+    });
+
+    registerBroadcast("artSpotlight", (data, senderId) => {
+      if (!globalThis.game?.users?.get?.(senderId)?.isGM) return;
+      loadHandouts().then(m => m.renderArtSpotlightOverlay?.(data)).catch(() => {});
+    });
+
+    registerBroadcast("whHandout", (data, senderId) => {
+      if (!globalThis.game?.users?.get?.(senderId)?.isGM) return;
+      loadHandouts().then(m => m.renderHandoutOverlay?.(data)).catch(() => {});
+    });
+
+    // Регистрация 11 inline-enrichers (Этап 8 подгрузит enrichers.mjs на init)
+    import("./enrichers.mjs").then(m => m.registerGmConsoleEnrichers?.()).catch(() => {});
+  });
+
+  // Ленивое подключение расширений Трекера боя 40k (без статических импортов combat -> apps)
+  let _combatModLoaded = false;
+  const ensureCombatMod = () => {
+    if (_combatModLoaded) return;
+    _combatModLoaded = true;
+    import("./combat-enhancements.mjs").then(m => {
+      m.registerCombatEnhancements?.();
+      if (globalThis.ui?.combat?.rendered) globalThis.ui.combat.render();
+    }).catch(() => { _combatModLoaded = false; });
+  };
+  HooksRef.on("renderCombatTracker", ensureCombatMod);
+  HooksRef.on("combatStart", ensureCombatMod);
+
+  HooksRef.once("ready", () => {
+    initGmConsoleSocket();
+
+    // Экспорт в game.warhammerDBC для макросов и модулей
+    globalThis.game.warhammerDBC = globalThis.foundry.utils.mergeObject(globalThis.game.warhammerDBC || {}, {
+      openGmScreen: openGmScreenLazy,
+      toggleGmScreen: toggleGmScreenLazy,
+      openCommandPalette: openCommandPaletteLazy,
+      openCampaignHub: openCampaignHubLazy,
+      openClocksTimers: openClocksTimersLazy,
+      openSoundboard: openSoundboardLazy,
+      openHandouts: openHandoutsLazy,
+      openImprovNpc: openImprovNpcLazy,
+      openCheckPrompt: openCheckPromptLazy,
+      openTableLoot: openTableLootLazy,
+      openChaseStealth: openChaseStealthLazy,
+      openEncounterDirector: openEncounterDirectorLazy,
+      triggerEncounterWave: triggerEncounterWaveLazy,
+      openGmGenerators: openGmGeneratorsLazy,
+      openDowntime40k: openDowntime40kLazy
+    });
+
+    // Подтянуть закреплённые Часы прогресса HUD при входе в мир
+    try {
+      const store = setting("gmcProgressClocks", null);
+      if (store?.clocks?.some(c => c.pinned && (globalThis.game.user.isGM || c.visibleToPlayers))) {
+        loadClocks().then(m => m.renderClocksHud?.()).catch(() => {});
+      }
+      const ap = setting("gmcCombatAutoPlaylist", null);
+      if (globalThis.game.user.isGM && ap?.enabled) {
+        loadSound().then(m => m.registerCombatAudioHooks?.()).catch(() => {});
+      }
+    } catch { /* ignore */ }
+  });
+
+  // Авто-музыка боя при старте боя (ленивый перехват)
+  HooksRef.on("combatStart", () => {
+    if (!globalThis.game?.users?.activeGM?.isSelf) return;
+    try {
+      if (setting("gmcCombatAutoPlaylist", null)?.enabled) {
+        loadSound().then(m => {
+          const newly = m.registerCombatAudioHooks?.();
+          if (newly) {
+            const cfg = m.readAutoPlaylistConfig?.();
+            if (cfg?.combatPlaylistId) m.playMoodPlaylist?.(cfg.combatPlaylistId);
+          }
+        }).catch(() => {});
+      }
+    } catch { /* ignore */ }
+  });
+
+  // Дебаунс-обновление только секции `party` в открытой Ширме ГМа (не сбрасывает ввод в других колонках!)
+  let partyQueued = false;
+  const refreshParty = () => {
+    const app = globalThis.foundry?.applications?.instances?.get?.("wh-gmc-screen");
+    if (!app?.rendered || partyQueued) return;
+    partyQueued = true;
+    const raf = globalThis.requestAnimationFrame || ((fn) => setTimeout(fn, 16));
+    raf(() => {
+      partyQueued = false;
+      if (app?.rendered) app.render({ parts: ["party"] });
+    });
+  };
+  for (const h of ["updateActor", "createActor", "deleteActor"]) {
+    HooksRef.on(h, (doc) => { if (doc?.type === "character" || doc?.type === "ship") refreshParty(); });
+  }
+  HooksRef.on("pauseGame", () => {
+    const app = globalThis.foundry?.applications?.instances?.get?.("wh-gmc-screen");
+    if (app?.rendered) app.render({ parts: ["head"] });
+  });
+  for (const h of ["createItem", "deleteItem", "createActiveEffect", "updateActiveEffect", "deleteActiveEffect"]) {
+    HooksRef.on(h, (doc) => { if (doc?.parent?.type === "character") refreshParty(); });
+  }
+
+  // Кнопка «Показать портрет игрокам» (Art Spotlight) прямо в TokenHUD (только ГМ)
+  HooksRef.on("renderTokenHUD", (hud, html) => {
+    if (!globalThis.game?.user?.isGM) return;
+    const root = html instanceof globalThis.HTMLElement ? html : html?.[0];
+    const col = root?.querySelector(".col.right");
+    if (!col || col.querySelector(".gmc-spotlight-hud")) return;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "control-icon gmc-spotlight-hud";
+    btn.dataset.tooltip = "Прожектор арта — показать портрет игрокам";
+    btn.innerHTML = '<i class="fa-solid fa-image"></i>';
+    btn.addEventListener("click", ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const tok = hud?.object;
+      const actor = tok?.actor;
+      if (!actor) return;
+      const alias = String(actor.getFlag?.(SYS, "hiddenName") || "").trim();
+      loadHandouts().then(m => m.showArtSpotlight?.({
+        img: actor.img || tok.document?.texture?.src,
+        title: alias || tok.name,
+        subtitle: "",
+        actorUuid: actor.uuid
+      }));
+    });
+    col.append(btn);
+  });
+
+  // Авто-летопись сессии Хаба кампании (при включённой записи)
+  HooksRef.on("deleteCombat", (combat) => {
+    if (!globalThis.game?.users?.activeGM?.isSelf || !combat?.started || !(combat.round >= 1)) return;
+    try {
+      if (!setting("gmcCampaignHub", null)?.log?.recording) return;
+      const foes = [...(combat.combatants || [])]
+        .filter(c => c.actor && !c.actor.hasPlayerOwner && c.isDefeated)
+        .map(c => c.name);
+      const text = `Завершён бой (${combat.round} р.)${foes.length ? ` — повержены: ${foes.slice(0, 6).join(", ")}` : ""}.`;
+      loadHub().then(m => m.appendSessionLog?.(text, { category: "combat", isPublic: true })).catch(() => {});
+    } catch { /* ignore */ }
+  });
+
+  HooksRef.on("createChatMessage", (msg) => {
+    if (!globalThis.game?.users?.activeGM?.isSelf) return;
+    const rw = msg?.flags?.[SYS]?.gmcReward;
+    if (!rw) return;
+    try {
+      if (!setting("gmcCampaignHub", null)?.log?.recording) return;
+      const bits = [
+        rw.xp ? `${rw.xp} XP` : "",
+        rw.pf ? `${rw.pf} ФП` : "",
+        rw.fate ? `${rw.fate} Судьба/Бесч.` : ""
+      ].filter(Boolean);
+      if (bits.length) {
+        loadHub().then(m => m.appendSessionLog?.(`Награда отряду: ${bits.join(", ")}.`, { category: "reward", isPublic: true })).catch(() => {});
+      }
+    } catch { /* ignore */ }
+  });
+}

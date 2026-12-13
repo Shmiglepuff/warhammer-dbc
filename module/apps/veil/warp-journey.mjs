@@ -132,11 +132,12 @@ export const journeyActions = {
     const row = lookupTable(JOURNEY_DURATION, r.total);
     const dRoll = await new Roll(row.formula).evaluate();
     const mult = app.journey.stabilityMult || 1;
-    const base = dRoll.total * mult;
+    const engMult = app.journey.warpEngineDmg ? 2 : 1;
+    const base = dRoll.total * mult * engMult;
     app.journey.baseDuration = base;
     app.render(false);
     await postJourneyCard(`${veilIcon("hourglass")} Длительность странствия`, "stable",
-      `<div class="roll-dice">1d10: <b>${r.total}</b> — ${esc(row.ex)}</div><div class="roll-threshold">${row.formula} = ${dRoll.total}${mult > 1 ? ` × ${mult}` : ""} = <b>${base}</b> дн. (исходное)</div><div class="roll-threshold" style="font-size:0.8em;opacity:0.8;">МИ не оглашает игрокам.</div>`, [r, dRoll]);
+      `<div class="roll-dice">1d10: <b>${r.total}</b> — ${esc(row.ex)}</div><div class="roll-threshold">${row.formula} = ${dRoll.total}${mult > 1 ? ` × ${mult}` : ""}${engMult > 1 ? ` × 2 (повреждён варп-двигатель)` : ""} = <b>${base}</b> дн. (исходное)</div><div class="roll-threshold" style="font-size:0.8em;opacity:0.8;">МИ не оглашает игрокам.</div>`, [r, dRoll]);
   },
 
   async readOmens(app) {

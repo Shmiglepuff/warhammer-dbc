@@ -191,9 +191,12 @@ export class PowersCreationMixin {
       || [...used].some(key => NAVIGATOR_MUTATION_BY_KEY[key]?.incompatible?.includes(mutation.key));
 
     if (house.mutationChoices) {
-      const key = house.mutationChoices.includes(mutationKey) ? mutationKey : house.mutationChoices[0];
-      const mutation = NAVIGATOR_MUTATION_BY_KEY[key];
-      if (mutation && !incompatible(mutation)) selected.push({ mutation, roll: null });
+      const have = flagged.filter(item => item.getFlag("warhammer-dbc", "navigatorMutation.houseKey") === house.key).length;
+      if (have < 1) {
+        const key = house.mutationChoices.includes(mutationKey) ? mutationKey : house.mutationChoices[0];
+        const mutation = NAVIGATOR_MUTATION_BY_KEY[key];
+        if (mutation && !incompatible(mutation)) selected.push({ mutation, roll: null });
+      }
     } else {
       const have = flagged.filter(item => item.getFlag("warhammer-dbc", "navigatorMutation.houseKey") === house.key).length;
       let guard = 0;

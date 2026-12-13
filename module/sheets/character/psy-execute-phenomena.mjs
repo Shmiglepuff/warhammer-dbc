@@ -14,9 +14,14 @@ import { eldarNormalPhenomena, psyActorItems } from "./psy-rules.mjs";
  */
 export async function resolveLoyalAndAstralEffects({
   actor, item, sys, isLoyal, curCorVal, success, deg,
-  astroDistObj, astroIntObj, astroDistMod, actorUpdates, loyalNotes
+  astroDistObj, astroIntObj, astroDistMod, actorUpdates, corAcc = null, loyalNotes
 }) {
   const extraRolls = [];
+  const addFailureCor = (amt) => {
+    if (!amt) return;
+    if (corAcc) corAcc.failure = (Number(corAcc.failure) || 0) + amt;
+    else actorUpdates["system.corruption.value"] = (actorUpdates["system.corruption.value"] ?? curCorVal) + amt;
+  };
 
   if (isLoyal) {
     const disc = sys.discipline || "";
@@ -25,11 +30,11 @@ export async function resolveLoyalAndAstralEffects({
     if (isDivine) {
       const cr = await new Roll("1d5").evaluate();
       extraRolls.push(cr);
-      actorUpdates["system.corruption.value"] = (actorUpdates["system.corruption.value"] ?? curCorVal) + cr.total;
+      addFailureCor(cr.total);
       loyalNotes.push(`<b>Запретная Божественная дисциплина:</b> тяжкое Прегрешение и <b>+${cr.total} Порчи от Провала</b> (1d5).`);
     } else if (disc === "sorcery" || disc === "toadSorcery") {
       if (success) {
-        actorUpdates["system.corruption.value"] = (actorUpdates["system.corruption.value"] ?? curCorVal) + 1;
+        addFailureCor(1);
         loyalNotes.push("<b>Колдовство (только Радикалы):</b> +1 Порча от Провала за успешную манифестацию (пуритане карают как ересь).");
       } else {
         loyalNotes.push("<b>Колдовство:</b> доступно только Радикалам (пуритане карают как ересь).");
@@ -44,7 +49,7 @@ export async function resolveLoyalAndAstralEffects({
         } else if (curCorVal <= 59) {
           addC = 1;
         }
-        if (addC) actorUpdates["system.corruption.value"] = (actorUpdates["system.corruption.value"] ?? curCorVal) + addC;
+        if (addC) addFailureCor(addC);
         loyalNotes.push(`<b>Пагубная Демонология (только Радикалы):</b>${addC ? ` <b>+${addC} Порчи от Провала</b>` : ""} (+1 за час поддержания).`);
       } else if (curCorVal >= 30) {
         loyalNotes.push(`<b>Чистая Демонология (Cor ${curCorVal} ≥ 30):</b> обжигает псайкера по правилам корбука (стр. 309).`);
@@ -57,7 +62,7 @@ export async function resolveLoyalAndAstralEffects({
       if (isIX) {
         loyalNotes.push("Сангвинария (IX Легион): без Порчи при использовании крови врагов в бою (−10 соц. тесты с пуританами при раскрытии).");
       } else if (success) {
-        actorUpdates["system.corruption.value"] = (actorUpdates["system.corruption.value"] ?? curCorVal) + 1;
+        addFailureCor(1);
         loyalNotes.push("<b>Магия Крови (приравнена к Колдовству):</b> только Радикалам; <b>+1 Порча от Провала</b>.");
       }
     }

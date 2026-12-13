@@ -259,9 +259,11 @@ export const ShipWeaponsFireMixin = {
     if (wt === "lance")        { hitsRaw = 1 + Math.floor(deg / 3); ignoreArmour = true;  sumDamage = false; }
     else if (wt === "torpedo") { hitsRaw = Math.min(deg, launched); ignoreArmour = warheadIgnoreArmour; shieldsApply = false; sumDamage = false; }
     else if (wt === "nova")    {
-      // Нова-орудие (стр. 139): при 3+ СУ — 1d5+2 попаданий вместо 1d5.
-      const novaFormula = deg >= 3 ? "1d5+2" : "1d5";
-      hitsRaw = (await (new Roll(novaFormula)).evaluate().then(r => { allRolls.push(r); return r.total; }));
+      // Нова-орудие (стр. 139): при попадании с 3+ СУ — 1d5+2 попаданий вместо 1d5; при промахе бросок не делаем.
+      if (hit) {
+        const novaFormula = deg >= 3 ? "1d5+2" : "1d5";
+        hitsRaw = (await (new Roll(novaFormula)).evaluate().then(r => { allRolls.push(r); return r.total; }));
+      }
       ignoreArmour = true; sumDamage = false;
     }
     else                       { hitsRaw = deg; }                 // макробатарея и пр.

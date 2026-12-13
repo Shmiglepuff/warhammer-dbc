@@ -315,6 +315,7 @@ export function bindArmorHistoryListeners(sheet, html) {
   });
 
   // ── Ручное добавление особенности из выпадашки ────────────────────────────
+  html.find(".pa-manual-select").on("change", ev => ev.stopPropagation());
   html.find(".pa-add-manual-btn").on("click", async ev => {
     ev.preventDefault();
     const id = html.find(".pa-manual-select").val();

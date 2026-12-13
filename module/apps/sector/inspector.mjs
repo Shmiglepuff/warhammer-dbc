@@ -308,7 +308,8 @@ function inspShip(f, ctx) {
   const where = f.inWarp ? "В Имматериуме" : ctx.byId[f.sys]?.name || "—";
   const bodyName = f.body && ctx.byId[f.sys] ? ctx.byId[f.sys].actor.items.get(f.body)?.name : "";
   const navI = shipNavigator(a), nav = navI ? navSkill(navI.actor) : null;
-  const sup = Number(sys.supplies?.value) || 0, supMax = Number(sys.derived?.supplies?.max) || Number(sys.supplies?.max) || 6;
+  const supMax = Number(sys.derived?.supplies?.max) || Number(sys.supplies?.max) || 6;
+  const sup = sys.derived?.supplies?.value ?? (Number(sys.supplies?.value) || 0);
   const plan = (D.plan?.ship === f.id ? D.plan : null) || (ctx.A.plan?.ship === f.id ? ctx.A.plan : null);
   const shared = !!plan && plan === ctx.A.plan;
   const KIND = { stable: "Стабильный", unstable: "Нестабильный", perilous: "Гибельный", uncharted: "Неизведанный" };

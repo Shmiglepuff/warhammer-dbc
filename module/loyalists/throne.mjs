@@ -81,9 +81,14 @@ export async function rollTrial(actor) {
 /** Стартовые значения при создании: 1d10 Порчи (Печать Генокода) и 1d5 Притязания. */
 export async function initGodProperty(actor) {
   if (!godOwner(actor)) return;
+  if (actor.getFlag?.("warhammer-dbc", "godPropertyInit") || (Number(actor.system?.godClaim) || 0) > 0) return;
   const cor = await new Roll("1d10").evaluate(), claim = await new Roll("1d5").evaluate();
   // Печать Генокода — стартовое значение, а не «полученная Порча»: Притязание от неё не растёт.
-  await actor.update({ "system.corruption.value": Math.max(Number(actor.system.corruption?.value) || 0, cor.total), "system.godClaim": claim.total }, { whNoClaim: true });
+  await actor.update({
+    "system.corruption.value": Math.max(Number(actor.system.corruption?.value) || 0, cor.total),
+    "system.godClaim": claim.total,
+    "flags.warhammer-dbc.godPropertyInit": true
+  }, { whNoClaim: true });
   ChatMessage.create(applyChatMode({ speaker: ChatMessage.getSpeaker({ actor }), rolls: [cor, claim],
     content: card(`Собственность ${GOD_RU[godOwner(actor)]}: ${esc(actor.name)}`, `<div class="roll-outcome">Печать Генокода: <b>${cor.total}</b> Порчи. Притязание: <b>${claim.total}</b>.</div>`) }, chatMode()));
 }

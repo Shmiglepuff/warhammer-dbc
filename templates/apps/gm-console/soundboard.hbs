@@ -1,0 +1,55 @@
+{{!-- Гибридный Звуковой пульт: 12 процедурных 40k SFX + пользовательские пэды + автомузыка боя --}}
+<section class="gmc-pane">
+  <div class="gmc-card-box">
+    <span class="gmc-cap"><i class="fa-solid fa-wave-square"></i> 12 встроенных процедурных 40k SFX (всем игрокам)</span>
+    <div class="gmc-pad-grid">
+      {{#each builtinPads}}
+      <button type="button" class="gmc-sfx-pad" data-action="playPad" data-key="{{key}}">
+        <i class="{{icon}}" aria-hidden="true"></i>
+        <b>{{label}}</b>
+        <small>{{desc}}</small>
+      </button>
+      {{/each}}
+    </div>
+  </div>
+
+  <div class="gmc-card-box">
+    <div class="gmc-row-flex">
+      <span class="gmc-cap"><i class="fa-solid fa-file-audio"></i> Пользовательские аудио-пэды ({{customPads.length}})</span>
+      <button type="button" class="gmc-btn gmc-btn-sm gmc-btn-pri" data-action="addCustomPad"><i class="fa-solid fa-plus"></i> Добавить файл</button>
+    </div>
+    {{#if customPads.length}}
+    <div class="gmc-pad-grid">
+      {{#each customPads}}
+      <div class="gmc-sfx-pad" style="position:relative">
+        <button type="button" class="gmc-btn gmc-btn-sm" style="width:100%" data-action="playCustomPad" data-src="{{src}}" data-vol="{{vol}}"><i class="fa-solid fa-play"></i> {{label}}</button>
+        <button type="button" class="gmc-ico-btn" style="align-self:flex-end" data-action="deleteCustomPad" data-id="{{id}}" title="Удалить"><i class="fa-solid fa-trash"></i></button>
+      </div>
+      {{/each}}
+    </div>
+    {{else}}
+    <p class="gmc-muted">Добавьте собственные .ogg/.mp3/.wav файлы для мгновенного проигрывания всем игрокам.</p>
+    {{/if}}
+  </div>
+
+  <div class="gmc-card-box">
+    <div class="gmc-row-flex">
+      <span class="gmc-cap"><i class="fa-solid fa-music"></i> Авто-музыка боя (Foundry Playlists)</span>
+      <label class="gmc-small" style="display:inline-flex;align-items:center;gap:5px;cursor:pointer">
+        <input type="checkbox" name="apEnabled" {{#if auto.enabled}}checked{{/if}}> Включить автопереключение
+      </label>
+    </div>
+    <div class="gmc-form-grid">
+      <label><span>Боевой плейлист (combatStart)</span>
+        <select name="apCombat"><option value="">— не выбран —</option>{{#each playlists}}<option value="{{id}}"{{#if isCombat}} selected{{/if}}>{{name}}</option>{{/each}}</select>
+      </label>
+      <label><span>Мирный плейлист (deleteCombat)</span>
+        <select name="apCalm"><option value="">— не выбран —</option>{{#each playlists}}<option value="{{id}}"{{#if isCalm}} selected{{/if}}>{{name}}</option>{{/each}}</select>
+      </label>
+    </div>
+    <div class="gmc-row-flex">
+      <button type="button" class="gmc-btn gmc-btn-sm" data-action="saveAutoPlaylist"><i class="fa-solid fa-floppy-disk"></i> Сохранить авто-музыку</button>
+      <button type="button" class="gmc-btn gmc-btn-sm" data-action="stopAllMusic"><i class="fa-solid fa-volume-xmark"></i> Остановить всю музыку</button>
+    </div>
+  </div>
+</section>

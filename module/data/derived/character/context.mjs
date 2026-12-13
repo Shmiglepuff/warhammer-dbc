@@ -35,6 +35,7 @@ export function buildCharacterContext(actor, system = actor.system) {
     implant: [],
     psychicPower: [],
     techPower: [],
+    navigatorPower: [],
     drug: [],
     disease: [],
     gearAndTool: [],
@@ -67,6 +68,9 @@ export function buildCharacterContext(actor, system = actor.system) {
         break;
       case "techPower":
         buckets.techPower.push(it);
+        break;
+      case "navigatorPower":
+        buckets.navigatorPower.push(it);
         break;
       case "drug":
         buckets.drug.push(it);

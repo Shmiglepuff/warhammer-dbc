@@ -9,6 +9,7 @@ import { navigatorHouseByKey } from "../../../constants/navigator-houses.mjs";
 import { isAeldariBranch, effectiveAeldariBranch, computeAeldariOriginBundle } from "../../../constants/aeldari-chargen.mjs";
 import { resolveHomeworldEffects } from "../../../constants/homeworlds.mjs";
 import { applyCharShifts, charShiftBudget, parseFateRollTable, evaluateFateRoll } from "../../../apps/chargen/constants.mjs";
+import { flushTalentHookQueue } from "../../../helpers/talent-queue.mjs";
 
 export function getFlagSafe(doc, scope, key) {
   if (typeof doc?.getFlag === "function") return doc.getFlag(scope, key);
@@ -25,6 +26,7 @@ export function prepareCreationContext(sheet, params) {
     freeTalentPicks = null, psychicPicks = null, techPicks = null,
     navigatorHouse = null, spliceAdaptations = null,
     infValue = null, gearPointPicks = null, loyal = null, aeldariOrigin = null,
+    archCharPicks = null, subCharPicks = null,
     fateRollValue = null, halfEldarChoices = null
   } = params;
 
@@ -34,15 +36,19 @@ export function prepareCreationContext(sheet, params) {
   const aelEffBranch = isAelBranch
     ? effectiveAeldariBranch(raceKey, raceKey === "ynnari" ? ynnariPast : harlequinPast)
     : "";
-  const aelBundle = isAelBranch
+  const mergedArchPicks = archCharPicks || aeldariOrigin?.archCharPicks || {};
+  const mergedSubPicks = subCharPicks || aeldariOrigin?.subCharPicks || {};
+  const aelBundle = (isAelBranch || arch?.charChoice || sub?.charChoice)
     ? computeAeldariOriginBundle({
-        raceKey,
+        raceKey: isAelBranch ? raceKey : "",
         ynnariPast: raceKey === "ynnari" ? (ynnariPast || "") : "",
         harlequinPast: raceKey === "harlequin" ? (harlequinPast || "") : "",
-        ...(aeldariOrigin || {}),
-        world: aeldariOrigin?.world || aeldariOrigin?.aelWorld || "",
-        band: aeldariOrigin?.band || aeldariOrigin?.aelBand || "",
-        aelBandNoStats: Boolean(aeldariOrigin?.bandNoStats ?? aeldariOrigin?.aelBandNoStats)
+        ...(isAelBranch ? (aeldariOrigin || {}) : {}),
+        world: isAelBranch ? (aeldariOrigin?.world || aeldariOrigin?.aelWorld || "") : "",
+        band: isAelBranch ? (aeldariOrigin?.band || aeldariOrigin?.aelBand || "") : "",
+        aelBandNoStats: isAelBranch ? Boolean(aeldariOrigin?.bandNoStats ?? aeldariOrigin?.aelBandNoStats) : false,
+        archCharPicks: mergedArchPicks,
+        subCharPicks: mergedSubPicks
       }, { arch, sub })
     : null;
   const psyAwakeningOn = Boolean(aeldariOrigin?.psyAwakening && ["azuriane", "exodite"].includes(aelEffBranch));
@@ -95,6 +101,11 @@ export async function applyCreationActorState(sheet, ctx) {
     "system.ynnariPast":     raceKey === "ynnari" ? (ynnariPast || "") : "",
     "system.harlequinPast":  raceKey === "harlequin" ? (harlequinPast || "") : ""
   };
+  const godNameMap = { "слаанеш": "slaanesh", "нургл": "nurgle", "кхорн": "khorne", "тзинч": "tzeentch", "slaanesh": "slaanesh", "nurgle": "nurgle", "khorne": "khorne", "tzeentch": "tzeentch" };
+  const forcedGod = raceKey === "naga"
+    ? "slaanesh"
+    : godNameMap[String(sub?.god || "").trim().toLowerCase()] || "";
+  if (forcedGod) updates["system.patronGod"] = forcedGod;
 
   if (isAelBranch && aeldariOrigin) {
     updates["system.world"]             = aeldariOrigin.world || aeldariOrigin.aelWorld || "";
@@ -105,6 +116,10 @@ export async function applyCreationActorState(sheet, ctx) {
     updates["system.harlequinRoleMask"] = aeldariOrigin.harlequinRoleMask || "";
     updates["system.exoditeWorld"]      = aeldariOrigin.exoditeWorld || "";
     updates["system.exoditeWorldName"]  = aeldariOrigin.exoditeWorldName || "";
+  }
+  if (isAelBranch) {
+    updates["flags.warhammer-dbc.ynnariRevenant"] = Boolean(ynnariRevenantOn);
+    updates["flags.warhammer-dbc.psyAwakening"]   = Boolean(psyAwakeningOn);
   }
   if (tradition) {
     updates["system.imperialFaith.traditionKey"] = tradition.key;
@@ -124,13 +139,21 @@ export async function applyCreationActorState(sheet, ctx) {
   if (startingXp != null && Number(startingXp) > (Number(actor.system.experience?.total) || 0)) {
     updates["system.experience.total"] = Math.max(0, Number(startingXp) || 0);
   }
+  const prevRaceXp = Number(getFlagSafe(actor, "warhammer-dbc", "raceXpCost")) || 0;
+  const nextRaceXp = Math.max(0, Number(race?.cost) || 0);
   const prevSubXp = Number(getFlagSafe(actor, "warhammer-dbc", "subraceXpCost")) || 0;
   const nextSubXp = Math.max(0, Number(sub?.cost) || 0);
-  if (nextSubXp !== prevSubXp) {
+  if (nextRaceXp !== prevRaceXp || nextSubXp !== prevSubXp) {
     const curOther = Number(actor._source?.system?.experience?.spentOther ?? actor.system.experience?.spentOther) || 0;
-    updates["system.experience.spentOther"] = Math.max(0, curOther - prevSubXp + nextSubXp);
-    updates["flags.warhammer-dbc.subraceXpCost"] = nextSubXp;
-    updates["flags.warhammer-dbc.subraceXpLabel"] = nextSubXp > 0 ? (sub?.label || subraceKey || "") : "";
+    updates["system.experience.spentOther"] = Math.max(0, curOther - prevRaceXp + nextRaceXp - prevSubXp + nextSubXp);
+    if (nextRaceXp !== prevRaceXp) {
+      updates["flags.warhammer-dbc.raceXpCost"] = nextRaceXp;
+      updates["flags.warhammer-dbc.raceXpLabel"] = nextRaceXp > 0 ? (race?.label || raceKey || "") : "";
+    }
+    if (nextSubXp !== prevSubXp) {
+      updates["flags.warhammer-dbc.subraceXpCost"] = nextSubXp;
+      updates["flags.warhammer-dbc.subraceXpLabel"] = nextSubXp > 0 ? (sub?.label || subraceKey || "") : "";
+    }
   }
   if (sub?.charMods && Object.keys(sub.charMods).length) {
     updates["flags.warhammer-dbc.subraceCharMods"] = { ...sub.charMods };
@@ -189,6 +212,9 @@ export async function applyCreationActorState(sheet, ctx) {
       updates["system.insanity.value"] = Math.floor(curIns / 2);
       updates["flags.warhammer-dbc.crystalMindHalved"] = true;
     }
+  } else if ((Number(divFx?.insanity) || 0) > 0 && !getFlagSafe(actor, "warhammer-dbc", "divInsanityApplied")) {
+    updates["system.insanity.value"] = (Number(actor.system.insanity?.value) || 0) + (Number(divFx.insanity) || 0);
+    updates["flags.warhammer-dbc.divInsanityApplied"] = true;
   }
 
   if (raceKey !== "custodes" && aspirList?.length) updates["system.aspirations"] = aspirList;
@@ -270,7 +296,7 @@ export async function applyCreationActorState(sheet, ctx) {
     updates["system.loyalOrigin"] = loyal.origin || "";
     for (const [k, v] of Object.entries(loyal.mods || {})) {
       const path = `system.characteristics.${k}.base`;
-      if (updates[path] != null) updates[path] += v;
+      if (updates[path] != null) updates[path] = Math.max(1, updates[path] + Number(v));
     }
   }
   if (aelBundle) {
@@ -319,45 +345,68 @@ export async function applyCreationPostPools(sheet, ctx, { rolledRaceFate }) {
   const actor = sheet.actor;
   const { raceKey, race, past, sub, arch, isAelBranch, aelPrBonus, psyAwakeningOn, ynnariRevenantOn, divFx } = ctx;
 
+  // Ждём завершения всех отложенных хуков талантов (Psy Rating / Sound Constitution), чтобы не было гонки обновлений.
+  await flushTalentHookQueue(actor);
+
+  const wasSetupDone = Boolean(getFlagSafe(actor, "warhammer-dbc", "setupDone"));
   if (typeof actor.setFlag === "function") await actor.setFlag("warhammer-dbc", "setupDone", true);
 
   const postPools = {};
+  const prRawText = [race?.talents, past?.talents, sub?.talents, arch?.talents, arch?.trait?.benefit].flat().filter(Boolean).join(" ");
+  let startPR = 0;
+  for (const m of prRawText.matchAll(/Psy Rating\s*\(\s*[×xх+]\s*(\d+)\s*\)/gi)) startPR = Math.max(startPR, Number(m[1]) || 0);
   if (isAelBranch) {
-    const prRawText = [race?.talents, past?.talents, sub?.talents, arch?.talents, arch?.trait?.benefit].flat().filter(Boolean).join(" ");
-    let startPR = 0;
-    for (const m of prRawText.matchAll(/Psy Rating\s*\(\s*[×x]\s*(\d+)\s*\)/gi)) startPR = Math.max(startPR, Number(m[1]) || 0);
     for (const m of prRawText.matchAll(/\bPR\s*(\d+)/gi)) startPR = Math.max(startPR, Number(m[1]) || 0);
-    let targetPR = startPR + aelPrBonus + (psyAwakeningOn ? 2 : 0);
-    if (ynnariRevenantOn) targetPR = Math.max(1, targetPR);
-    const curPR = Number(actor.system.psyker?.rating) || 0;
-    if (targetPR > curPR) {
-      postPools["system.psyker.rating"] = targetPR;
-      postPools["system.isPsyker"] = true;
-    }
+  }
+  const subBasePR = (sub?.isPsyker || ctx.subraceKey === "grayman") ? (Number(sub?.psyRating) || 1) : 0;
+  const curPR = Number(actor._source?.system?.psyker?.rating ?? actor.system.psyker?.rating) || 0;
+  const prevOriginPR = Number(getFlagSafe(actor, "warhammer-dbc", "creationOriginPrBonus")) || 0;
+  const wantOriginPR = isAelBranch ? ((Number(aelPrBonus) || 0) + (psyAwakeningOn ? 2 : 0)) : 0;
+  const deltaOriginPR = Math.max(0, wantOriginPR - prevOriginPR);
+  let nextPR = Math.max(curPR, subBasePR + startPR) + deltaOriginPR;
+  if (isAelBranch && ynnariRevenantOn) nextPR = Math.max(1, nextPR);
+  if (nextPR > curPR) {
+    postPools["system.psyker.rating"] = nextPR;
+    postPools["system.isPsyker"] = true;
+  }
+  if (deltaOriginPR > 0) {
+    postPools["flags.warhammer-dbc.creationOriginPrBonus"] = wantOriginPR;
   }
 
   const extraInfPt = Number(divFx?.infPoint) || 0;
+  const addDivFateMod = extraInfPt > 0 && raceKey !== "drukhari" && !getFlagSafe(actor, "warhammer-dbc", "divInfPointApplied");
   if (rolledRaceFate != null && raceKey !== "drukhari") {
-    const targetFate = rolledRaceFate + (extraInfPt > 0 && !getFlagSafe(actor, "warhammer-dbc", "divInfPointApplied") ? extraInfPt : 0);
-    postPools["system.fate.base"] = targetFate;
-    postPools["system.fate.max"] = targetFate;
-    postPools["system.fate.value"] = targetFate;
-    if (extraInfPt > 0 && !getFlagSafe(actor, "warhammer-dbc", "divInfPointApplied")) {
-      postPools["flags.warhammer-dbc.divInfPointApplied"] = true;
-    }
-  } else if (extraInfPt > 0 && raceKey !== "drukhari" && !getFlagSafe(actor, "warhammer-dbc", "divInfPointApplied")) {
-    const curMax = Math.max(Number(actor._source?.system?.fate?.max) || 0, Number(actor.system.fate?.max) || 0);
-    const nextMax = curMax + extraInfPt;
-    postPools["system.fate.max"] = nextMax;
-    postPools["system.fate.value"] = Math.max(Number(actor.system.fate?.value) || 0, nextMax);
+    postPools["system.fate.base"] = rolledRaceFate;
+    postPools["flags.warhammer-dbc.fateRollValue"] = rolledRaceFate;
+  }
+  if (addDivFateMod) {
+    const prevMod = Number(getFlagSafe(actor, "warhammer-dbc", "fateMaxMod")) || 0;
+    postPools["flags.warhammer-dbc.fateMaxMod"] = prevMod + extraInfPt;
     postPools["flags.warhammer-dbc.divInfPointApplied"] = true;
-  } else if (raceKey !== "drukhari" && (actor.system.alignment === "loyalist" || isAelBranch) && (actor.system.fate?.max || 0) > (actor.system.fate?.value || 0)) {
-    postPools["system.fate.value"] = actor.system.fate.max;
   }
 
   if (actor.system.hasTrueFaith && (actor.system.faithPoints?.max || 0) > (actor.system.faithPoints?.value || 0)) {
     postPools["system.faithPoints.value"] = actor.system.faithPoints.max;
   }
   if (Object.keys(postPools).length) await actor.update(postPools);
+
+  if (raceKey !== "drukhari" && actor.system.fate) {
+    const curVal = Number(actor.system.fate.value) || 0;
+    const derivedMax = Number(actor.system.fate.max) || 0;
+    const targetVal = (rolledRaceFate != null && derivedMax === 0 && !isAelBranch)
+      ? Math.max(0, rolledRaceFate + (addDivFateMod ? extraInfPt : 0))
+      : derivedMax;
+    if (!wasSetupDone) {
+      if (targetVal !== curVal) {
+        await actor.update({ "system.fate.value": targetVal });
+      }
+    } else if (curVal > derivedMax) {
+      await actor.update({ "system.fate.value": derivedMax });
+    } else if (addDivFateMod && curVal < derivedMax) {
+      await actor.update({ "system.fate.value": Math.min(derivedMax, curVal + extraInfPt) });
+    } else if (rolledRaceFate != null && curVal === 0 && targetVal > 0) {
+      await actor.update({ "system.fate.value": targetVal });
+    }
+  }
   sheet._applyThemeClasses?.();
 }

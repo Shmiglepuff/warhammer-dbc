@@ -78,7 +78,8 @@ function effectiveWeaponBalance(weapon, modBalance = 0, balanceSet = "") {
   const sys = weapon.system || {};
   const cls = sys.weaponClass || "melee";
   const hasSet = balanceSet !== "" && balanceSet !== null && balanceSet !== undefined && Number.isFinite(Number(balanceSet));
-  if (cls !== "melee" && cls !== "thrown") {
+  const isMeleeOrThrown = cls === "melee" || (cls === "thrown" && sys.weaponType !== "grenade");
+  if (!isMeleeOrThrown) {
     return hasSet ? clamp(Number(balanceSet), -2, 2) : (cls === "pistol" ? -1 : -2);
   }
   const base = hasSet ? Number(balanceSet) : ((parseInt(sys.balance ?? 0, 10) || 0) + (Number(modBalance) || 0));
@@ -95,7 +96,7 @@ function effectiveWeaponBalance(weapon, modBalance = 0, balanceSet = "") {
 function evaluateParryWeapon(actor, { unarmedAttack = false } = {}) {
   const items = actorItems(actor);
   const equipped = items.filter(i => i.type === "weapon" && i.system?.equipped);
-  const meleeList = equipped.filter(i => i.system?.weaponClass === "melee" || i.system?.weaponClass === "thrown");
+  const meleeList = equipped.filter(i => i.system?.weaponClass === "melee" || (i.system?.weaponClass === "thrown" && i.system?.weaponType !== "grenade"));
   const mainId = getFlag(actor, NS, "hudMainHand");
   const offId = getFlag(actor, NS, "hudOffHand");
 

@@ -269,8 +269,9 @@ export async function autoResolveAttackMessage(message, dmgFromDataset) {
           evaded = r.evaded || 0;
           verb = "Уклонение";
         }
-      } else if (pick === "swerve" && swerveBtn) {
-        const r = await _performSwerve(actor, parseInt(swerveBtn.dataset.extraMod || "0", 10) || 0, hits.length, evCost);
+      } else if (pick === "swerve" && (swerveBtn || dodgeBtn)) {
+        const swEl = swerveBtn || dodgeBtn;
+        const r = await _performSwerve(actor, parseInt(swEl.dataset.extraMod || "0", 10) || 0, hits.length, evCost);
         if (r?.ok) {
           await spendReaction(actor, 1, "swerve");
           evaded = r.evaded || 0;

@@ -102,7 +102,7 @@ export function hudData(actor) {
       + (ammo ? (Number(ammo.system?.penMod ?? ammo.system?.penetrationMod) || 0) : 0)
     );
     const baseDmg = (activeProf?.damage || g.damage || "").trim();
-    const flatDmgMod = (Number(modFx.dmgMod ?? modFx.damageMod) || 0) + (!melee && ammo ? (Number(ammo.system?.dmgMod) || 0) : 0) + (melee ? (qAuto.damageMod || 0) : 0) + (activeGripFx?.dmgFlat || 0);
+    const flatDmgMod = (Number(modFx.damageMod ?? modFx.dmgMod) || 0) + (!melee && ammo ? (Number(ammo.system?.damageMod ?? ammo.system?.dmgMod) || 0) : 0) + (melee ? (qAuto.damageMod || 0) : 0) + (activeGripFx?.dmgFlat || 0);
     const effDmg = baseDmg
       ? `${baseDmg}${flatDmgMod ? (flatDmgMod > 0 ? `+${flatDmgMod}` : `${flatDmgMod}`) : ""}${activeGripFx?.sbHalf ? " (½S.b)" : ""}`
       : "";
@@ -253,7 +253,7 @@ export function hudData(actor) {
     { on: c.blinded,       label: `ОСЛЕПЛЁН${c.blindedRounds ? ` (${c.blindedRounds}р)` : ""}`, tip: "Ослеплён: −30 к ближнему бою и Избеганиям, стрельба невозможна", bad: true },
     { on: c.prone,         label: "ЛЕЖИТ", tip: "Лежит: −20 к WS и Dodge; рукопашные по цели +20, стрельба −20" },
     { on: c.deafened,      label: "ОГЛОХ", tip: "Оглох: автопровал слуховых тестов, −20 к Внимательности" },
-    { on: (Number(c.radiation) || 0) > 0, label: `РАДИАЦИЯ ${c.radiation}`, tip: `Облучение (ур. ${c.radiation}): постепенная Усталость и урон T`, bad: Number(c.radiation) >= 3 },
+    { on: Boolean(c.radiation) || (Number(c.radiationLevel) || 0) > 0, label: (Number(c.radiationLevel) || 0) > 0 ? `РАДИАЦИЯ ${Number(c.radiationLevel)}` : "РАДИАЦИЯ", tip: `Облучение (ур. ${Number(c.radiationLevel) || 1}): постепенная Усталость и урон T`, bad: (Number(c.radiationLevel) || 0) >= 3 },
     { on: c.hallucinogenic, label: "ГАЛЛЮЦ.", tip: "Галлюцинации: искажённое восприятие, см. эффекты газа" },
     { on: c.crippling,     label: "УВЕЧЬЕ", tip: "Калечащее ранение: −20 к действиям повреждённой конечностью", bad: true },
     { on: c.addicted,      label: "ЗАВИСИМ.", tip: "Зависимость от стимуляторов/препаратов" },

@@ -49,7 +49,7 @@ export function readDriverOperateTotal(driverActor, chassisType, eldarWalker = f
     };
     const prefRe = CHASSIS_RE[chassisType] || null;
     const totals = grp
-      .map(e => ({ name: String(e?.name || ""), total: Number(e?.total) }))
+      .map(e => ({ name: String(e?.specialty || e?.name || e?.spec || ""), total: Number(e?.total) }))
       .filter(e => Number.isFinite(e.total));
     if (totals.length) {
       const matched = prefRe ? totals.filter(e => prefRe.test(e.name)) : [];

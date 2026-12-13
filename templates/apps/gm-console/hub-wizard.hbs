@@ -1,0 +1,16 @@
+{{!-- Хаб кампании: 30-секундный Мастер завершения сессии --}}
+<div class="gmc-card-box">
+  <span class="gmc-cap"><i class="fa-solid fa-flag-checkered"></i> Мастер завершения сессии #{{session.number}}</span>
+  <p class="gmc-muted">Выдайте награду отряду, скопируйте итог в Discord, сохраните хронику в Журнал и начните следующую главу (нераскрытые секреты перейдут автоматически).</p>
+
+  <div class="gmc-form-grid">
+    <label><span>Опыт отряду (XP)</span><input type="number" name="wizXp" value="300" step="50"></label>
+    <label><span>Фактор Прибыли (ФП)</span><input type="number" name="wizPf" value="0" step="1"></label>
+    <label class="gmc-span2"><span>Название следующей главы (#{{nextSessionNumber}})</span><input type="text" name="wizNextTitle" placeholder="Глава {{nextSessionNumber}}…"></label>
+  </div>
+
+  <div class="gmc-row-flex" style="margin-top:6px">
+    <button type="button" class="gmc-btn" data-action="copyDiscord" data-secrets="0"><i class="fa-brands fa-discord"></i> Скопировать Discord MD</button>
+    <button type="button" class="gmc-btn gmc-btn-pri" data-action="finishSession"><i class="fa-solid fa-check-double"></i> Завершить сессию и выдать награды</button>
+  </div>
+</div>

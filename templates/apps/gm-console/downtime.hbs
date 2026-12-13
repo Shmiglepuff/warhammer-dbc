@@ -1,0 +1,38 @@
+{{!-- Межсезонье и Варп-Перелёт Отряда 40k --}}
+<section class="gmc-pane">
+  <div class="gmc-card-box">
+    <div class="gmc-row-flex">
+      <span class="gmc-cap"><i class="fa-solid fa-hourglass-half"></i> Межсезонье / Варп-перелёт</span>
+      <div class="gmc-row-flex" style="gap:6px">
+        <label class="gmc-small" style="display:inline-flex;align-items:center;gap:4px">
+          <span>Дней:</span>
+          <input type="number" name="dtDays" value="{{days}}" min="1" max="180" style="width:68px">
+        </label>
+        <label class="gmc-small" style="display:inline-flex;align-items:center;gap:4px">
+          <input type="checkbox" name="dtShip" {{#if hasShip}}checked{{else}}disabled{{/if}}> Ремонт флагмана
+        </label>
+      </div>
+    </div>
+    <p class="gmc-muted">Выберите занятие для каждого героя на время стоянки или перелёта в Варпе. Итоги применятся автоматически, попадут в чат и в Летопись Хаба.</p>
+  </div>
+
+  <div class="gmc-card-box">
+    {{#each heroes}}
+    <div class="gmc-row-flex" style="border-bottom:1px solid rgba(255,255,255,0.08);padding:5px 0" data-dt-actor="{{id}}">
+      <img src="{{img}}" alt="" width="28" height="28" style="border-radius:3px;object-fit:cover">
+      <b style="min-width:130px">{{name}}</b>
+      <select name="dtAct_{{id}}" style="flex:1">
+        {{#each ../activities}}<option value="{{key}}">{{label}}</option>{{/each}}
+      </select>
+      <input type="text" name="dtNote_{{id}}" style="flex:1" placeholder="Заметка / цель…">
+    </div>
+    {{else}}
+    <p class="gmc-muted">Героев отряда не найдено.</p>
+    {{/each}}
+  </div>
+
+  <div class="gmc-row-flex">
+    <button type="button" class="gmc-btn" data-action="openCraft"><i class="fa-solid fa-flask"></i> Мастерская Крафта</button>
+    <button type="button" class="gmc-btn gmc-btn-pri" data-action="runDowntime"><i class="fa-solid fa-play"></i> Провести межсезонье</button>
+  </div>
+</section>

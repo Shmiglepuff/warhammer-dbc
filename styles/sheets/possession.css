@@ -97,7 +97,7 @@
   padding: 5px 14px; font-size: 0.9em; font-weight: 700; cursor: pointer; border-radius: 5px;
   letter-spacing: 0.04em; text-transform: uppercase;
   background: color-mix(in srgb, var(--gc) 28%, var(--c-140b22)); color: var(--c-f4ecff);
-  border: 1px solid var(--gc); box-shadow: 0 0 14px -4px var(--gc); transition: all 0.15s;
+  border: 1px solid var(--gc); box-shadow: 0 0 14px -4px var(--gc); transition: color 0.15s, background-color 0.15s, border-color 0.15s, box-shadow 0.15s, transform 0.15s, opacity 0.15s;
 }
 .warhammer-dbc .poss-manifest-btn:hover { background: color-mix(in srgb, var(--gc) 46%, var(--c-140b22)); box-shadow: 0 0 18px -2px var(--gc); }
 .warhammer-dbc .poss-dw { display: flex; align-items: center; gap: 4px; font-size: 0.7em; color: var(--c-9a8fc0); }
@@ -173,7 +173,7 @@
 .warhammer-dbc .poss-gift-list { display: flex; flex-wrap: wrap; gap: 5px; }
 .warhammer-dbc .poss-gift {
   display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 12px; cursor: help;
-  background: rgba(0, 0, 0, 0.32); border: 1px solid var(--c-2c1f46); transition: all 0.12s;
+  background: rgba(0, 0, 0, 0.32); border: 1px solid var(--c-2c1f46); transition: color 0.12s, background-color 0.12s, border-color 0.12s, box-shadow 0.12s, transform 0.12s, opacity 0.12s;
 }
 .warhammer-dbc .poss-gift:hover {
   border-color: var(--gc); background: color-mix(in srgb, var(--gc) 16%, rgba(0, 0, 0, 0.32));

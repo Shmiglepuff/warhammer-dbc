@@ -1,0 +1,35 @@
+{{!-- Хаб кампании: Авто-летопись сессии и Discord-сводка --}}
+<div class="gmc-card-box">
+  <div class="gmc-row-flex">
+    <button type="button" class="gmc-btn {{#if log.recording}}gmc-btn-danger{{else}}gmc-btn-pri{{/if}}" data-action="toggleRecording">
+      <i class="fa-solid {{#if log.recording}}fa-stop{{else}}fa-circle-dot{{/if}}"></i>
+      {{#if log.recording}}Идёт автозапись (Стоп){{else}}Включить автозапись{{/if}}
+    </button>
+    <div class="gmc-row-flex" style="gap:5px">
+      <button type="button" class="gmc-btn gmc-btn-sm" data-action="copyDiscord" data-secrets="0"><i class="fa-brands fa-discord"></i> Discord (игрокам)</button>
+      <button type="button" class="gmc-btn gmc-btn-sm" data-action="copyDiscord" data-secrets="1"><i class="fa-solid fa-copy"></i> Полный MD</button>
+      <button type="button" class="gmc-btn gmc-btn-sm" data-action="saveJournal"><i class="fa-solid fa-book"></i> В Журнал</button>
+    </div>
+  </div>
+  <div class="gmc-row-flex" style="margin-top:4px">
+    <input type="text" name="hubLogInput" style="flex:1" placeholder="Быстрая запись события в летопись…">
+    <label class="gmc-small" style="display:inline-flex;align-items:center;gap:4px">
+      <input type="checkbox" name="hubLogPublic" checked> Игрокам
+    </label>
+    <button type="button" class="gmc-btn gmc-btn-sm" data-action="addLogEntry"><i class="fa-solid fa-plus"></i> Добавить</button>
+  </div>
+</div>
+
+<div class="gmc-card-box">
+  {{#each logEntries}}
+  <div class="gmc-row-flex" style="border-bottom:1px solid rgba(255,255,255,0.07);padding:4px 0">
+    <div style="flex:1;min-width:0">
+      <span class="gmc-small">[{{timeLabel}}] {{#unless isPublic}}<b>(Тайно)</b> {{/unless}}</span>
+      <span>{{text}}</span>
+    </div>
+    <button type="button" class="gmc-ico-btn" data-action="deleteLogEntry" data-id="{{id}}" title="Удалить"><i class="fa-solid fa-xmark"></i></button>
+  </div>
+  {{else}}
+  <p class="gmc-muted">Летопись пока пуста. При включённой автозаписи завершённые бои, запуски сцен и награды записываются сами.</p>
+  {{/each}}
+</div>

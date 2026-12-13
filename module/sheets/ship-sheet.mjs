@@ -131,8 +131,10 @@ for (const method of [
   "_rollShipCrit", "_rollMutiny", "_showMutinyQuell", "_showCrewRecovery", "_showBridgeActionDialog",
   "_showOrbitalBombardDialog", "_showFighterDialog", "_showCraftAttack", "_onDropActor", "_onDropApothecarionActor"
 ]) {
-  WarhammerShipSheet.prototype[method] = async function (...args) {
+  const stub = async function (...args) {
     await _ensureShipRuntime(WarhammerShipSheet);
+    if (this[method] === stub) throw new Error(`warhammer-dbc | ship runtime did not define ${method}`);
     return this[method](...args);
   };
+  WarhammerShipSheet.prototype[method] = stub;
 }

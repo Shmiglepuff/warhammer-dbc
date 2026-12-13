@@ -99,7 +99,7 @@ export function extractLiveInputs(atlasData = null) {
         shipType: s.shipType || "frigate",
         rel: s.shipRelation || "neutral",
         sysId: pos.sys || "", bodyId: pos.body || "",
-        supplies: Number(s.supplies?.value) || 0,
+        supplies: s.derived?.supplies?.value ?? (Number(s.supplies?.value) || 0),
         suppliesMax: Number(s.derived?.supplies?.max) || Number(s.supplies?.max) || SHIP_MAX_SUPPLIES,
         hullValue: Number(s.hullIntegrity?.value) || 0,
         hullMax: Number(s.derived?.hullIntegrityMax) || Number(s.hullIntegrity?.max) || 0

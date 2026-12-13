@@ -30,8 +30,7 @@ function _getTalentLookup() {
 export function describeTalentEntry(raw, extraDocs = []) {
   const clean = String(raw || "").replace(/[.;]+$/g, "").trim();
   if (!clean) return null;
-  const match = clean.match(/^(.*?)\s*\(([^)]*)\)\s*$/);
-  const base = (match?.[1] || clean).trim();
+  const base = clean.split("(")[0].split("/")[0].trim();
   const keys = [_norm(clean), _norm(base), TALENT_ALIAS[_norm(base)], TALENT_ALIAS[_norm(clean)]].filter(Boolean);
   let doc = null;
   if (Array.isArray(extraDocs) && extraDocs.length) {

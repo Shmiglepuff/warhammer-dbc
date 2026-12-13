@@ -40,7 +40,7 @@
     radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--bc-teal) 8%, transparent), transparent 65%),
     linear-gradient(180deg, var(--bc-scr2), var(--bc-scr));
   border: 1px solid var(--bc-line); border-radius: 4px; cursor: pointer;
-  color: var(--bc-teal-dim); transition: all 0.15s;
+  color: var(--bc-teal-dim); transition: color 0.15s, background-color 0.15s, border-color 0.15s, box-shadow 0.15s, transform 0.15s, opacity 0.15s;
 }
 .warhammer-dbc .bc-surgeon-btn:hover {
   border-color: var(--bc-teal);

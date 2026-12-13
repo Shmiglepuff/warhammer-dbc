@@ -28,7 +28,8 @@ export const TALENT_ALIAS = {
   "minion":               "minion of chaos",
   "erudite infernal":     "erudite-infernal",
   "clues from the crowd": "clues from the crowds",
-  "sure stitch":          "sure strike"
+  "sure stitch":          "sure strike",
+  "enemy 1":              "enemy"
 };
 
 // Отображение исходных книжных строк в мастере. Машинные имена не меняем:
@@ -38,10 +39,31 @@ export function displayName(raw) {
   return parts.length > 1 ? parts.at(-1) : (parts[0] || "");
 }
 
+const _EDITORIAL_TAIL_RE = /^(?:корбук|глава|стр\.?|книга|если\s|при\s+(?:совпадении|дубле|выборе|избирательном)|в\s+пределах|компенсируется|покрывает|засчитывается|суммарно\s+на|под\s+выбранн|без\s+требования|выдаётся|взамен|пилотирование|\+1\s*к\s*б?pr|дополнительно\s+weapon|и\s+weapon\s+training)/i;
+
+function _stripEditorialParensForDisplay(raw) {
+  let s = String(raw || "").replace(/[.;]+$/g, "").trim();
+  while (s.endsWith(")")) {
+    let depth = 0, open = -1;
+    for (let i = s.length - 1; i >= 0; i--) {
+      if (s[i] === ")") depth++;
+      else if (s[i] === "(") {
+        depth--;
+        if (depth === 0) { open = i; break; }
+      }
+    }
+    if (open <= 0) break;
+    const inside = s.slice(open + 1, -1).trim();
+    if (!_EDITORIAL_TAIL_RE.test(inside)) break;
+    s = s.slice(0, open).trim();
+  }
+  return s;
+}
+
 export function ruTalentEntry(raw) {
-  const clean = String(raw || "").replace(/[.;]+$/g, "").trim();
+  const clean = _stripEditorialParensForDisplay(raw);
   if (!clean) return "";
-  if (clean.includes("/") && /[а-яё]/i.test(clean.split("/").at(-1))) return displayName(clean);
+  if (clean.includes("/") && !clean.includes("(") && /[а-яё]/i.test(clean.split("/").at(-1))) return displayName(clean);
   const match = clean.match(/^(.*?)\s*\(([^)]*)\)\s*$/);
   const base = (match?.[1] || clean).trim();
   const spec = match?.[2] ? ` (${_ruInsideSpecs(match[2])})` : "";
@@ -60,9 +82,10 @@ export function ruTalentString(raw) {
     else current += char;
   }
   if (current.trim()) entries.push(current);
-  return entries.map(entry => entry.split(/\s+или\s+/).map(part => {
-    if (!part.includes("/") || /[а-яё]/i.test(part)) return ruTalentEntry(part);
-    return part.split(/\s*\/\s*/).map(ruTalentEntry).join(" или ");
+  return entries.map(entry => _splitTopLevelOr(entry).map(part => {
+    const t = part.trim();
+    if (!t.includes("/") || t.includes("(") || /[а-яё]/i.test(t)) return ruTalentEntry(t);
+    return t.split(/\s*\/\s*/).map(ruTalentEntry).join(" или ");
   }).join(" или ")).join(", ");
 }
 
@@ -111,7 +134,10 @@ export const _SPEC_RU = {
   // Типы оружия
   "bolt":"Болтерное","flame":"Зажигательное","grav":"Гравитонное","las":"Лазерное","launcher":"Пусковое",
   "melta":"Мельта","plasma":"Плазма","power":"Силовое","shock":"Шоковое","chain":"Цепное","bow":"Лук",
-  "solid projectile":"Твердотельное","primary":"Основное","primitive":"Примитивное","exotic":"Экзотическое",
+  "solid projectile":"Твердотельное","sp":"Твердотельное","primary":"Основное","primitive":"Примитивное","exotic":"Экзотическое",
+  "melee":"Ближний бой","ranged":"Дальний бой","both":"Оба",
+  "dartcaster":"Дротикомёт","exitus":"Экзитус","neural shredder":"Нейральный Шредер","c'tan phase knife":"Фазовый Нож К'Тан",
+  "neuro gauntlet":"Нейроперчатка","executioner pistol":"Пистолет Палача",
   "flechette":"Флешетты","needle":"Игольное","needler":"Игольное","galvanic":"Гальваническое","rad":"Радиационное",
   "shuriken":"Сюрикеновое","splinter":"Осколочное","darklight":"Тёмносветовое","monofilament":"Моносетевое",
   "fusion":"Фузионное","prisma":"Призменное","wraithbone":"Психокостяное","vibro":"Вибро",
@@ -122,7 +148,12 @@ export const _SPEC_RU = {
   // Все знания, языки и ремёсла — из единого словаря constants/skills.mjs
   ...SKILL_SPECIALTY_RU
 };
-export const _norm = s => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
+export const _norm = s => String(s || "")
+  .replace(/[’‘`]/g, "'")
+  .replace(/[–—−]/g, "-")
+  .toLowerCase()
+  .replace(/\s+/g, " ")
+  .trim();
 export function ruSpec(x) {
   const s = String(x || "").trim();
   const k = _norm(s);
@@ -407,6 +438,20 @@ export async function _applyEffectExtras(target, fx) {
 
   return { updates, lines, rolls };
 
+}
+
+/** Разделяет строку по запятым верхнего уровня (не внутри скобок). */
+export function splitTopLevel(str) {
+  const out = [];
+  let depth = 0, cur = "";
+  for (const ch of String(str || "")) {
+    if (ch === "(") depth++;
+    else if (ch === ")") depth = Math.max(0, depth - 1);
+    if (ch === "," && depth === 0) { out.push(cur); cur = ""; }
+    else cur += ch;
+  }
+  if (cur.trim()) out.push(cur);
+  return out.map(s => s.trim()).filter(Boolean);
 }
 
 /** Подмешивает методы классов-миксинов в прототип листа (дескрипторы как есть). */

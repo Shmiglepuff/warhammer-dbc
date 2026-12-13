@@ -109,7 +109,7 @@
               <div class="hx-panel-h"><span>Оружие</span><em>выстрелов: {{d.rangedShots}} · целей бл.: {{d.meleeTargets}}</em>
                 <button type="button" class="hx-add" data-item-create="weapon" data-tooltip="Добавить оружие">＋</button></div>
               {{#each weapons as |w|}}
-              <div class="hx-wrow">
+              <div class="hx-wrow" data-item-id="{{w.id}}">
                 <span class="hx-wname"><b>{{w.name}}</b><small>{{w.cls}}{{#if w.sys.range}} · {{w.sys.range}} м{{/if}}{{#if w.sys.special}} · {{w.sys.special}}{{/if}}</small></span>
                 <span class="hx-wdmg">{{w.sys.damage}}{{#if w.sys.penetration}}<small>Пб {{w.sys.penetration}}</small>{{/if}}</span>
                 <span class="hx-wtools">
@@ -146,7 +146,7 @@
           <div class="hx-panel">
             <div class="hx-panel-h"><span>Черты и таланты</span><button type="button" class="hx-add" data-item-create="talent" data-tooltip="Добавить черту">＋</button></div>
             {{#each talents as |t|}}
-            <div class="hx-trow">
+            <div class="hx-trow" data-item-id="{{t.id}}">
               <span class="hx-tname">{{t.name}}</span>
               <span class="hx-tdesc">{{t.summary}}</span>
               <span class="hx-wtools">

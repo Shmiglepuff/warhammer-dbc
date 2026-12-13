@@ -114,28 +114,33 @@ export class CharGenOriginMixin {
     const traits = displayRaceTraits.map(traitChip).join("");
     const pastTraits = (pastR?.traits || []).map(traitChip).join("");
     const subTraits = (sub?.traits || []).map(traitChip).join("");
-    const subs = inheritedSubracesOf(S.raceKey, S.ynnariPast, S.harlequinPast).filter(k => SUBRACES[k]);
+    const subs = inheritedSubracesOf(S.raceKey, S.ynnariPast, S.harlequinPast)
+      .filter(k => SUBRACES[k] && (!SUBRACE_DATA[k]?.loyalOnly || S.align === "loyalist"));
     const isInheritedSub = S.raceKey === "ynnari" || S.raceKey === "harlequin";
     const modTags = d => Object.entries(d?.charMods || {}).map(([c, v]) => `<span class="cg-tag ${v > 0 ? "up" : "down"}">${CHARACTERISTICS[c]?.abbr || c} ${v > 0 ? "+" : ""}${v}</span>`).join("");
     const subChoicePicker = bundle?.subChoiceSpecs?.length
       ? renderChoicePickersHtml(bundle.subChoiceSpecs, S.subCharPicks, "sub-pick", { title: `${sub?.label || "Субраса"}: выбор характеристик` })
       : "";
+    const raceXpCost = Math.max(0, Number(r?.cost) || 0);
+    const raceMinXp = Math.max(raceXpCost, Number(r?.minStartXp) || 0);
     const subXpCost = Math.max(0, Number(sub?.cost) || 0);
+    const totalOriginXpCost = raceXpCost + subXpCost;
+    const minNeededXp = Math.max(raceMinXp, totalOriginXpCost);
     const startXpVal = Math.max(0, Number(S.xpStart) || 0);
-    const xpShort = subXpCost > 0 && startXpVal < subXpCost;
+    const xpShort = minNeededXp > 0 && startXpVal < minNeededXp;
     const xpPresets = [0, 1000, 2500, 3000, 6000, 9000, 12000, 20000];
     const xpBarHtml = `<div class="cg-sec cg-xp-sec">
-      <h4><i class="fa-solid fa-coins"></i>Стартовый опыт кампании (XP) <small>влияет на субрасу, Шаги Путей и таланты «Смелости»</small></h4>
+      <h4><i class="fa-solid fa-coins"></i>Стартовый опыт кампании (XP) <small>влияет на цену расы/субрасы, Шаги Путей и таланты «Смелости»</small></h4>
       <div class="cg-xp-bar">
         <label class="cg-xp-field"><span>Стартовый XP</span><input type="number" class="cg-xp-input" data-xp-start value="${startXpVal}" min="0" step="100"/></label>
         <div class="cg-pills cg-xp-presets">${xpPresets.map(v => `<a class="cg-pill ${startXpVal === v ? "on" : ""}" data-xp-preset="${v}">${v}</a>`).join("")}</div>
       </div>
-      ${subXpCost > 0 ? `<div class="cg-boon ${xpShort ? "warn" : "ok"} cg-sub-xp-box">
-        <h5><i class="fa-solid ${xpShort ? "fa-triangle-exclamation" : "fa-circle-check"}"></i>Субраса «${esc(sub?.label || SUBRACES[S.subKey] || S.subKey)}»: −${subXpCost} XP</h5>
+      ${minNeededXp > 0 ? `<div class="cg-boon ${xpShort ? "warn" : "ok"} cg-sub-xp-box">
+        <h5><i class="fa-solid ${xpShort ? "fa-triangle-exclamation" : "fa-circle-check"}"></i>${raceXpCost > 0 ? `Раса «${esc(r?.label || S.raceKey)}»: −${raceXpCost} XP${raceMinXp > raceXpCost ? ` (мин. ${raceMinXp} XP)` : ""}` : ""}${raceXpCost > 0 && subXpCost > 0 ? " · " : ""}${subXpCost > 0 ? `Субраса «${esc(sub?.label || SUBRACES[S.subKey] || S.subKey)}»: −${subXpCost} XP` : ""}</h5>
         <p>${xpShort
-          ? `Стартовый опыт (${startXpVal} XP) меньше цены субрасы (${subXpCost} XP). Можно продолжить по решению ГМа (доступный опыт уйдёт в минус) или поднять стартовый XP.`
-          : `После вычета цены субрасы останется свободно <b>${startXpVal - subXpCost} XP</b>.`}</p>
-        ${xpShort ? `<div class="cg-xp-fix"><a class="cg-pill on" data-xp-preset="${subXpCost}"><i class="fa-solid fa-arrow-up"></i>Установить стартовый XP = ${subXpCost}</a></div>` : ""}
+          ? `Стартовый опыт (${startXpVal} XP) меньше требуемого (${minNeededXp} XP). Можно продолжить по решению ГМа или поднять стартовый XP.`
+          : `После вычета стартовой цены (${totalOriginXpCost} XP) останется свободно <b>${startXpVal - totalOriginXpCost} XP</b>.`}</p>
+        ${xpShort ? `<div class="cg-xp-fix"><a class="cg-pill on" data-xp-preset="${minNeededXp}"><i class="fa-solid fa-arrow-up"></i>Установить стартовый XP = ${minNeededXp}</a></div>` : ""}
       </div>` : ""}
       ${walksPaths(S) ? `<p class="cg-hint"><i class="fa-solid fa-route"></i> Стартовых Шагов Путей Азуриан при ${startXpVal} XP: <b>${this._pathStepBudget()}</b> (4 базовых + ${this._pathStepBudget() - 4} за стартовый XP).</p>` : ""}
     </div>`;

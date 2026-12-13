@@ -174,8 +174,9 @@ export function registerLoyalistMechanics() {
     if (hasItem(actor, /Клятва Моментус|Oath of Momentus/i, "trait"))
       res.hit.push({ key: "loy-cust-oath", label: "Клятва Моментус (цель Клятвы)", mod: 10, auto: false });
 
-    // Живой Святой (Сосуд Императора, Cor 0): +1d10 против демонов
-    if ((Number(sys.sainthood) || 0) >= 3 && corOf(actor) === 0)
+    // Живой Святой (Сосуд Императора, Cor 0, не подавлен): +1d10 против демонов
+    const saintSup = corOf(actor) > 0 || !!actor.getFlag?.(SYS, "saintSuppressed");
+    if ((Number(sys.sainthood) || 0) >= 3 && !saintSup)
       res.toggles.push({ key: "loy-saint-vessel", label: "Сосуд Императора: цель — демон (+1d10 урона, Sanctified)" });
 
     // Активная боевая Молитва (Revised, стр. 190)
@@ -211,15 +212,21 @@ export function registerLoyalistMechanics() {
     const out = [];
     const sys = actor.system || {};
 
-    // Живой Святой: всё оружие Sanctified (при Cor 0), против демонов +1d10
-    if ((Number(sys.sainthood) || 0) >= 3 && corOf(actor) === 0) {
+    // Живой Святой: всё оружие Sanctified (при Cor 0 и без подавления), против демонов +1d10
+    const saintSup = corOf(actor) > 0 || !!actor.getFlag?.(SYS, "saintSuppressed");
+    const hasActiveSanctifiedFlesh = actor.items?.some?.(i =>
+      i.type === "trait"
+      && /Sanctified Flesh|Освящ[её]нная Плоть/i.test(String(i.name || ""))
+      && !(i.getFlag?.(SYS, "saintNature") && saintSup)
+    );
+    if ((Number(sys.sainthood) || 0) >= 3 && !saintSup) {
       const vsDaemon = toggles.includes("loy-saint-vessel");
       out.push({
         props: [{ key: "sanctified" }],
         bonusDice: vsDaemon ? 1 : 0,
         label: vsDaemon ? "Сосуд Императора: Sanctified, +1d10 по демону" : "Сосуд Императора: Sanctified"
       });
-    } else if (hasItem(actor, /Sanctified Flesh|Освящ[её]нная Плоть/i, "trait")
+    } else if (hasActiveSanctifiedFlesh
       && (!weapon || /natural|естествен|когт|укус|клык|рог|безоруж/i.test(`${weapon.name || ""} ${weapon.system?.special || ""}`))) {
       out.push({ props: [{ key: "sanctified" }], label: "Sanctified Flesh: безоружные/естественные атаки освящены (демоны в контакте или Борьбе получают 1d5 непогл. E Sanctified в начале каждого Хода)" });
     }

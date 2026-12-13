@@ -112,6 +112,7 @@ export async function applyDamageToActor(actor, damageData = {}) {
     critBonus = 0,
     shieldRatingPenalty = 0,
     baneRating = 0,
+    extremeLevel = 0,
     unsoakable = false
   } = damageData;
 
@@ -141,7 +142,7 @@ export async function applyDamageToActor(actor, damageData = {}) {
   const {
     armorKey, sub, phys, rawDamage,
     tb, armorAP, effArmorAP, effectivePenetration, totalAbsorption,
-    armorNotes, distRating, hasDistortion, isRearAttack
+    armorNotes, distRating, hasDistortion, isRearAttack, extreme: calcExtreme
   } = calc;
   let netDamage = calc.netDamage;
 
@@ -255,17 +256,26 @@ export async function applyDamageToActor(actor, damageData = {}) {
   // Итоговый непоглощённый урон (после effCritBonus и True Grit, включая снятое с аблативных слоёв).
   const pierced = netDamage + armorAblativeAbsorbed + tempAblativeAbsorbed;
 
+  let extremeCritLevel = 0;
   if (netDamage > 0) {
+    const isLegHit = armorKey === "leftLeg" || armorKey === "rightLeg";
+    const legCritMod = (isLegHit && !damageData.calledShot) ? (Number(absorption.critLegMod) || 0) : 0;
     if (currentWounds >= netDamage) {
       newWounds = currentWounds - netDamage;
+      const rawExtremeLvl = Math.max(0, Number(extremeLevel) || 0);
+      if (calcExtreme && rawExtremeLvl > 0) {
+        extremeCritLevel = Math.max(0, rawExtremeLvl + legCritMod);
+        if (legCritMod !== 0) {
+          armorNotes.push(`Защита ног (Экстр. Крит. Эффект): ${legCritMod > 0 ? "+" : ""}${legCritMod} (ур. ${rawExtremeLvl} → ${extremeCritLevel})`);
+        }
+        critEffect = extremeCritLevel > 0 ? getCriticalEffect(damageType, hitLocation, extremeCritLevel) : null;
+      }
     } else {
       const overflow = netDamage - currentWounds;
       newWounds      = 0;
       newCritical    = currentCritical + overflow;
       gotCritical    = true;
 
-      const isLegHit = armorKey === "leftLeg" || armorKey === "rightLeg";
-      const legCritMod = (isLegHit && !damageData.calledShot) ? (Number(absorption.critLegMod) || 0) : 0;
       let critEffectLevel = newCritical;
       if (legCritMod !== 0) {
         critEffectLevel = Math.max(0, newCritical + legCritMod);
@@ -325,7 +335,7 @@ export async function applyDamageToActor(actor, damageData = {}) {
   // Насмешка Над Жизнью (Нургл) и Сус-ан Мембрана (Астартес, Раны не ниже −15).
   // Для Сус-ан сначала даём откатиться условному спасброску крита (напр. T+0) через applyCriticalEffects:
   // кнопка Сус-ан W+30 появляется ТОЛЬКО если спасбросок провален или крит безусловно смертелен.
-  const canSusan = Boolean(gotCritical && newCritical <= 15 && actor.type === "character" && phys.susan);
+  const canSusan = Boolean(((gotCritical && newCritical <= 15) || extremeCritLevel > 0) && actor.type === "character" && phys.susan);
   const mockery = Boolean(gotCritical && !sanctified && (
     (actor.type === "daemon" && actor.system.allegiance === "nurgle")
     || actor.items?.some(i => i.type === "trait" && /Mockery of Life|Насмешка Над Жизнью/i.test(i.name))
@@ -348,7 +358,13 @@ export async function applyDamageToActor(actor, damageData = {}) {
       ${critFx.html}
       ${susan ? `<button type="button" class="wh-susan-btn" data-actor-id="${esc(actor.id)}" data-actor-uuid="${esc(actor.uuid || "")}" data-token-id="${esc(actor.token?.id || "")}">${rollIcon("heart", "#8fd0ff")}Сус-ан Мембрана: тест W+30</button>` : ""}
       ${mockery ? `<button type="button" class="wh-mockery-btn" data-actor-id="${esc(actor.id)}" data-actor-uuid="${esc(actor.uuid || "")}" data-token-id="${esc(actor.token?.id || "")}" data-lethal="${deadly ? 1 : 0}">${rollIcon("skull", "#8ec957")}Насмешка Над Жизнью: тест T+10 (остаться на 0 Ран)</button>` : ""}
-    </div>` : "";
+    </div>` : (extremeCritLevel > 0 && critEffect ? `
+    <div class="dmg-critical-block">
+      <b>Экстремальный критический эффект</b> · уровень: <b>${extremeCritLevel}</b>
+      <div class="roll-crit-effect">${critEffect}</div>
+      ${critFx.html}
+      ${susan ? `<button type="button" class="wh-susan-btn" data-actor-id="${esc(actor.id)}" data-actor-uuid="${esc(actor.uuid || "")}" data-token-id="${esc(actor.token?.id || "")}">${rollIcon("heart", "#8fd0ff")}Сус-ан Мембрана: тест W+30</button>` : ""}
+    </div>` : "");
 
   const shieldFailNote = (shieldResult && !shieldResult.blocked) ? `
     <div class="roll-threshold" style="color:#c07000;">

@@ -37,13 +37,20 @@ export class CharGenDraftStorageMixin {
         down: [String(hit.down?.[0] || ""), String(hit.down?.[1] || "")]
       };
     });
-    const validWorld = AELDARI_WORLDS.some(w => w.id === sys.bio?.world) ? sys.bio.world : "";
-    const validBand = AELDARI_CORSAIR_BANDS.some(b => b.id === sys.bio?.band) ? sys.bio.band : "";
-    const validDist = DRUKHARI_DISTRICTS.some(d => d.id === sys.bio?.drukhariDistrict) ? sys.bio.drukhariDistrict : "";
-    const validFac = ALL_DRUKHARI_FACTIONS.some(f => f.id === sys.bio?.drukhariFaction) ? sys.bio.drukhariFaction : "";
-    const validMasque = HARLEQUIN_MASQUES.some(m => m.id === sys.bio?.harlequinMasque) ? sys.bio.harlequinMasque : "";
-    const validRole = HARLEQUIN_ROLE_MASKS.some(m => m.id === sys.bio?.harlequinRoleMask) ? sys.bio.harlequinRoleMask : "light";
-    const validExW = EXODITE_MAIDEN_WORLDS.some(w => w.id === sys.bio?.exoditeWorld) ? sys.bio.exoditeWorld : "standard";
+    const rawWorld = sys.world || sys.bio?.world;
+    const rawBand = sys.band || sys.bio?.band;
+    const rawDist = sys.drukhariDistrict || sys.bio?.drukhariDistrict;
+    const rawFac = sys.drukhariFaction || sys.bio?.drukhariFaction;
+    const rawMasque = sys.harlequinMasque || sys.bio?.harlequinMasque;
+    const rawRole = sys.harlequinRoleMask || sys.bio?.harlequinRoleMask;
+    const rawExW = sys.exoditeWorld || sys.bio?.exoditeWorld;
+    const validWorld = AELDARI_WORLDS.some(w => w.id === rawWorld) ? rawWorld : "";
+    const validBand = AELDARI_CORSAIR_BANDS.some(b => b.id === rawBand) ? rawBand : "";
+    const validDist = DRUKHARI_DISTRICTS.some(d => d.id === rawDist) ? rawDist : "";
+    const validFac = ALL_DRUKHARI_FACTIONS.some(f => f.id === rawFac) ? rawFac : "";
+    const validMasque = HARLEQUIN_MASQUES.some(m => m.id === rawMasque) ? rawMasque : "";
+    const validRole = HARLEQUIN_ROLE_MASKS.some(m => m.id === rawRole) ? rawRole : "light";
+    const validExW = EXODITE_MAIDEN_WORLDS.some(w => w.id === rawExW) ? rawExW : "standard";
     const initFacCat = DRUKHARI_WYCH_CULTS.some(f => f.id === validFac) ? "cults"
       : DRUKHARI_COVENS.some(f => f.id === validFac) ? "covens" : "kabals";
     this.S = {
@@ -54,14 +61,14 @@ export class CharGenDraftStorageMixin {
       drukhariDistrict: validDist, drukhariFaction: validFac, drukhariFactionNoStats: false, drukhariDropImmortality: false,
       infDropRoll: 0,
       harlequinMasque: validMasque, harlequinRoleMask: validRole,
-      exoditeWorld: validExW, exoditeWorldName: String(sys.bio?.exoditeWorldName || ""),
-      ynnariRevenant: Boolean(sys.bio?.ynnariRevenant),
-      psyAwakening: Boolean(sys.psyker?.psyAwakening),
+      exoditeWorld: validExW, exoditeWorldName: String(sys.exoditeWorldName || sys.bio?.exoditeWorldName || ""),
+      ynnariRevenant: Boolean(this.actor.getFlag?.("warhammer-dbc", "ynnariRevenant") ?? sys.bio?.ynnariRevenant),
+      psyAwakening: Boolean(this.actor.getFlag?.("warhammer-dbc", "psyAwakening") ?? sys.psyker?.psyAwakening),
       aelOriginPicks: {}, archCharPicks: {}, subCharPicks: {},
       aelOriginTab: "", aelOriginQuery: "", drukhariFactionCat: initFacCat,
       aelAspirationsEnabled: isAeldariBranch(rk) ? savedAsp.length > 0 : false,
       navigatorHouse: Object.values(NAVIGATOR_HOUSES).find(h => h.name === sys.navigatorHouse || h.title === sys.navigatorHouse)?.key || "",
-      navigatorMutation: "",
+      navigatorMutation: String(this.actor.items?.find?.(it => it.type === "mutation" && it.getFlag?.("warhammer-dbc", "navigatorMutation.key"))?.getFlag?.("warhammer-dbc", "navigatorMutation.key") || ""),
       spliceBase: { sensory: "", defensive: "", offensive: "" },
       spliceExtras: [],
       spliceUnnatural: "",
@@ -76,7 +83,7 @@ export class CharGenDraftStorageMixin {
       divination: {
         id: String(sys.bio?.divinationId || ""),
         roll: Number(sys.bio?.divinationRoll) || 0,
-        up: "", down: "", talent: "", autoApply: true
+        up: "", down: "", talent: "", customSpec: "", autoApply: true
       },
       homeworld: {
         ...EMPTY_HOMEWORLD_STATE(),
@@ -96,12 +103,13 @@ export class CharGenDraftStorageMixin {
       halfEldarPsyker: "none",
       aptitudes: [...new Set((Array.isArray(sys.aptitudes) ? sys.aptitudes : []).map(aptitudeKey).filter(k => k && k !== "general"))].slice(0, APT_MAX),
       aptSwapSlot: null,
-      skillChoices: [], talentChoices: [], psyPicks: [], psySearch: "", techPicks: [], techSearch: "",
+      skillChoices: [], talentChoices: [], talentOrSpecs: {}, psyPicks: [], psySearch: "", techPicks: [], techSearch: "",
       freeTalentPicks: { t1: [], t2: [], t3: [] }, freeTalentTab: "t1", freeTalentSearch: "",
       racialBonusSkills: ["", ""], skillUpgrades: {},
       gearPicks: [], gearRefs: {}, gearSearch: {}, gearDetail: "",
-      loyMindset: sys.loyalMindset || "puritan", loyOrigin: sys.loyalOrigin || "", loyPick: [], loyAffil: "",
-      infBonus: Math.ceil((CONFIG.Dice.randomUniform?.() ?? Math.random()) * 5) || 1, infArch: null, infArchRolls: [], gp: [], gpKind: "weapons", gpSearch: "",
+      loyMindset: sys.loyalMindset || "puritan", loyOrigin: sys.loyalOrigin || "", loyPick: [],
+      loyAffil: String(sys.loyalAffil || "").includes(":") ? String(sys.loyalAffil).split(":").slice(1).join(":") : String(sys.loyalAffil || ""),
+      infBonus: Math.ceil((globalThis.CONFIG?.Dice?.randomUniform?.() ?? Math.random()) * 5) || 1, infArch: null, infArchRolls: [], gp: [], gpKind: "weapons", gpSearch: "",
       tarot: null,
       name: this.actor.name, img: this.actor.img,
       paths: (Array.isArray(sys.paths) ? sys.paths : Object.values(sys.paths || {}))
@@ -118,7 +126,9 @@ export class CharGenDraftStorageMixin {
     if (this.S.subKey && !inheritedSubracesOf(rk, this.S.ynnariPast, this.S.harlequinPast).includes(this.S.subKey)) {
       this.S.subKey = "";
     }
-    const arch = Object.entries(ARCHETYPES).find(([, a]) => a.name === sys.archetype);
+    const archList = typeof this._archList === "function" ? this._archList() : [];
+    const arch = archList.find(([, a]) => a.name === sys.archetype)
+      || Object.entries(ARCHETYPES).find(([, a]) => a.name === sys.archetype);
     if (arch && archetypesFor(rk, this.S.subKey).some(([k]) => k === arch[0])) this.S.archKey = arch[0];
     this._newSets();
   }
@@ -271,9 +281,10 @@ export class CharGenDraftStorageMixin {
         S.aspirAutoApply = S.aspirAutoApply !== false;
         this._syncAspirationTables?.();
         S.divination = {
-          id: "", roll: 0, up: "", down: "", talent: "", autoApply: true,
+          id: "", roll: 0, up: "", down: "", talent: "", customSpec: "", autoApply: true,
           ...(S.divination && typeof S.divination === "object" ? S.divination : {})
         };
+        if (!S.talentOrSpecs || typeof S.talentOrSpecs !== "object" || Array.isArray(S.talentOrSpecs)) S.talentOrSpecs = {};
         const rawHw = S.homeworld && typeof S.homeworld === "object" && !Array.isArray(S.homeworld) ? S.homeworld : {};
         S.homeworld = {
           ...EMPTY_HOMEWORLD_STATE(),
@@ -294,6 +305,8 @@ export class CharGenDraftStorageMixin {
         this._dropUnavailableArch();
         const byKey = typeof d.stepKey === "string" ? STEPS.findIndex(st => st.key === d.stepKey) : -1;
         S.step = byKey >= 0 ? byKey : Math.max(0, Math.min(STEPS.length - 1, Number(S.step) || 0));
+        this._preserveTrainingOnFirstPrepare = true;
+        this._preserveGearOnFirstPrepare = true;
         return d.at;
       }
     } catch (err) {

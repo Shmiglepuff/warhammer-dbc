@@ -183,6 +183,7 @@ function makeCharacterActorDefaults(overrides = {}) {
     cognition: {
       value: 0,
       max: 0,
+      bonusMax: 0,
       regen: 0
     },
     energy: {

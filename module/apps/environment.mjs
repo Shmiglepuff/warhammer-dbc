@@ -53,8 +53,8 @@ export class EnvironmentApp extends WhAppBase {
     const isGM  = game.user.isGM;
     const scene = currentScene();
     const scope = this._uiState.scope || null;
-    const subFound = (scope?.groupId && scope?.subId)
-      ? getSubgroup(scope.groupId, scope.subId)
+    const subFound = scope?.groupId
+      ? (scope.subId ? getSubgroup(scope.groupId, scope.subId) : null)
       : (scene ? primarySubgroupForScene(scene.id) : null);
     const group = (scope?.groupId ? getGroup(scope.groupId) : null)
       || subFound?.group

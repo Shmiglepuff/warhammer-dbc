@@ -85,9 +85,14 @@ export function prepareVehicleData(actor, system = actor.system) {
     ? seatedOperate
     : (manualOperate > 0 ? manualOperate : (tf.autonomousOperate || manualOperate));
 
-  const isDreadnought = system.dreadnought?.enabled === true
+  const AELDARI_FACTIONS = new Set(["asuryani", "drukhari", "harlequins", "exodites"]);
+  const isAeldari = AELDARI_FACTIONS.has(system.faction) || system.book === "aeldari-tech";
+  const isDaemonShell = Boolean(system.daemonShell?.enabled || system.houserule === "daemonShells");
+  const isDreadnought = !isAeldari && !isDaemonShell && (
+    system.dreadnought?.enabled === true
     || system.faction === "dreadnought"
-    || /дредноут|dreadnought/i.test(`${actor?.name || ""} ${system.vehicleClass || ""}`);
+    || /дредноут|dreadnought/i.test(`${actor?.name || ""} ${system.vehicleClass || ""}`)
+  );
 
   system.derived = {
     chassisType:  type,

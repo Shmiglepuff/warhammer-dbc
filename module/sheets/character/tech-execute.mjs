@@ -255,8 +255,8 @@ export async function executeTechActivation(sheet, item, planOpts = {}) {
       hitsNote = "Дыхание / шаблон: попадание по всем целям в области, провалившим тест A+0.";
     }
 
-    const areaHit = ["blast", "breath"].includes(shootType)
-      || atkProps.some(p => p.key === "blast" || p.key === "spray");
+    const isBlast = shootType === "blast" || atkProps.some(p => p.key === "blast");
+    const areaHit = isBlast || shootType === "breath" || atkProps.some(p => p.key === "spray");
 
     let locRollVal = 50;
     let locSourceNote = "";
@@ -275,7 +275,9 @@ export async function executeTechActivation(sheet, item, planOpts = {}) {
       ? "Торс"
       : (HIT_LOCATIONS.find(l => locRollVal >= l.min && locRollVal <= l.max)?.label ?? "Торс");
     const locFor = (h) => (hits > 1 && h >= 2) ? "Торс" : baseLoc;
-    const hordeHits = (atkProps.find(p => p.key === "blast")?.rating || 0)
+    const blastRaw = atkProps.find(p => p.key === "blast")?.rating;
+    const blastNum = Number.isFinite(Number(blastRaw)) ? Math.max(0, Number(blastRaw)) : 0;
+    const hordeHits = blastNum
       + (atkProps.some(p => p.key === "flame") ? 1 : 0);
     const stunOnly = Boolean(wpAuto.stunOnly) || atkProps.some(p => p.key === "stun" || p.key === "nonLethal");
     const propsCsv = atkProps.map(p => p.key).join(",");
@@ -333,7 +335,8 @@ export async function executeTechActivation(sheet, item, planOpts = {}) {
               data-change-rating="${wpAuto.changeRating || 0}" data-bane-rating="${wpAuto.baneRating || 0}"
               data-distortion="${wpAuto.distortionRating || 0}"
               data-distortion-rating="${wpAuto.distortionRating || 0}"
-              data-blast="${areaHit ? 1 : 0}">
+              data-blast="${isBlast ? 1 : 0}"
+              data-template="${areaHit ? 1 : 0}">
               ${dmgRoll.total} → ${esc(loc)}
             </button>
             ${exLine}

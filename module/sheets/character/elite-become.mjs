@@ -3,10 +3,13 @@
 // Разбор и проверка требований вынесены в module/sheets/character/elite-requirements.mjs.
 
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
+import { inferMechanicalTraitEffects } from "../../constants/trait-effects.mjs";
 import { archetypeArtKey, artFrame } from "../../constants/archetype-art.mjs";
 import { eliteEmblemPath, eliteEmblemUrl } from "../../constants/elite-icons.mjs";
+import { ruSpecialty, specialtyMatches } from "../../constants/skills.mjs";
 import { packDocs } from "../../helpers/pack-cache.mjs";
 import { esc } from "../../helpers/html.mjs";
+import { flushTalentHookQueue } from "../../helpers/talent-queue.mjs";
 import { applyChatMode, chatMode } from "../../helpers/utils.mjs";
 import {
   actorEliteEntries, calcEliteXpCost, chosenEliteSlotLimit,
@@ -14,18 +17,198 @@ import {
   formatEliteSummary, isPitFighterActor
 } from "../../helpers/elites.mjs";
 import { grantResolvedEliteGear } from "../../automation/rules/elite-gear.mjs";
-import { ruGearString, ruTalentString, ruTraitEntry } from "./shared.mjs";
+import { ruGearString, ruTalentString, ruTraitEntry, splitTopLevel } from "./shared.mjs";
 import { CH, enOf, orOptions, eliteReqRows, eliteCharParts, eliteTalentNames } from "./elite-requirements.mjs";
 
 export { orOptions, checkToken, eliteReqRows, talentReqRows, eliteCharParts, eliteTalentNames } from "./elite-requirements.mjs";
 
 const NS = "warhammer-dbc";
 
+const TRAIT_EDITORIAL_PAREN_RE = /^(?:корбук|глава|стр\.?|все\s+трейты|боевые\s+трейты|сросшийся\s+ранец|если\s+персонаж|при\s+сохранении|unnatural\s+)/i;
+
+const FREE_TALENT_ACTUALLY_TRAIT_RE = /^(?:Fanatic|Unnatural\s+Senses|Warp\s+Sight)(?:\s*\([^)]*\))?$/i;
+
+/** Снимает хвостовые редакционные скобки с трейта («Unnatural W (+1) (корбук, стр. 110; ...)» → «Unnatural W (+1)»). */
+export function stripEditorialTraitParens(raw) {
+  let s = String(raw || "").trim();
+  let note = "";
+  while (s.endsWith(")")) {
+    let d = 0, open = -1;
+    for (let i = s.length - 1; i >= 0; i--) {
+      if (s[i] === ")") d++;
+      else if (s[i] === "(") {
+        d--;
+        if (d === 0) { open = i; break; }
+      }
+    }
+    if (open <= 0) break;
+    const inside = s.slice(open + 1, -1).trim();
+    if (!TRAIT_EDITORIAL_PAREN_RE.test(inside)) break;
+    note = note ? `${inside}; ${note}` : inside;
+    s = s.slice(0, open).trim();
+  }
+  return { text: s.replace(/[.;]+$/g, "").trim(), note };
+}
+
+function enrichTraitItemEffects(itemData) {
+  const inferred = inferMechanicalTraitEffects(itemData?.name);
+  if (!inferred) return itemData;
+  const fx = itemData.system?.effects || {};
+  const hasAny = Boolean(
+    (fx.charBonusStat && fx.charBonusValue)
+    || (Array.isArray(fx.charBonuses) && fx.charBonuses.length)
+    || fx.fearRating || fx.armourAll || fx.machine || fx.flyer
+  );
+  if (hasAny) return itemData;
+  itemData.system = {
+    ...(itemData.system || {}),
+    hasRating: itemData.system?.hasRating || inferred.hasRating,
+    rating: Number(itemData.system?.rating) || inferred.rating,
+    effects: { ...fx, ...inferred.effects }
+  };
+  return itemData;
+}
+
+const RANK_ORDER = ["untrained", "knows", "trained", "veteran", "expert"];
+const RANK_IDX = { untrained: 0, knows: 1, trained: 2, veteran: 3, expert: 4 };
+const rankFromBonus = (b) => (b >= 30 ? "expert" : b >= 20 ? "veteran" : b >= 10 ? "trained" : "knows");
+
+async function grantEliteSkills(actor, entry) {
+  const rawList = [entry?.freeSkills, entry?.freeTalents].filter(Boolean).join("; ");
+  if (!rawList) return [];
+  const granted = [];
+  const upd = {};
+  const grpCache = {};
+  const getGrp = (gk) => (grpCache[gk] ??= JSON.parse(JSON.stringify(actor.system?.groupSkills?.[gk] || [])));
+  const setGroupSkill = (gk, specRaw, { minRank = "knows", stepUp = false, maxRank = "expert" } = {}) => {
+    const arr = getGrp(gk);
+    const ru = ruSpecialty(specRaw);
+    let ent = arr.find(e => specialtyMatches(e.specialty, ru));
+    const maxI = RANK_IDX[maxRank] ?? 4;
+    if (!ent) {
+      const r = RANK_ORDER[Math.min(maxI, RANK_IDX[minRank] ?? 1)];
+      arr.push({ specialty: ru, rank: r, grantedRank: r, cost: 0 });
+      granted.push(`${ru} (${r === "knows" ? "+0" : `+${(RANK_IDX[r] - 1) * 10}`})`);
+      return;
+    }
+    const curI = Math.max(RANK_IDX[ent.rank] || 0, RANK_IDX[ent.grantedRank] || 0);
+    const targetI = stepUp ? Math.min(maxI, Math.max(RANK_IDX[minRank] ?? 1, curI + 1)) : Math.max(curI, RANK_IDX[minRank] ?? 1);
+    if (targetI > curI) {
+      const nextR = RANK_ORDER[targetI];
+      ent.rank = nextR;
+      if ((RANK_IDX[ent.grantedRank] || 0) < targetI) ent.grantedRank = nextR;
+      ent.cost = 0;
+      granted.push(`${ru} (+${(targetI - 1) * 10})`);
+    }
+  };
+
+  if (entry?.freeSkills) {
+    const fs = String(entry.freeSkills);
+    const flMap = { "common lore": "commonLore", "forbidden lore": "forbiddenLore", "scholastic lore": "scholasticLore", "operate": "operate", "linguistics": "linguistics" };
+    // 1. «повышает Forbidden Lore (Daemons) до +30» / «на одну ступень»
+    for (const m of fs.matchAll(/(Common Lore|Forbidden Lore|Scholastic Lore|Operate|Linguistics)\s*\(([^)]+)\)(?:\s*\+(\d+)|\s+до\s*\+(\d+)|\s+на\s+одну\s+ступень)?/gi)) {
+      const gk = flMap[m[1].toLowerCase()];
+      if (!gk) continue;
+      const spec = m[2].split("/")[0].trim();
+      const plus = m[3] != null ? Number(m[3]) : (m[4] != null ? Number(m[4]) : null);
+      const tailSnippet = fs.slice(m.index, m.index + m[0].length + 80);
+      const stepUp = /на\s+одну\s+ступень|повышается\s+на\s*\+10/i.test(tailSnippet);
+      setGroupSkill(gk, spec, {
+        minRank: plus != null ? rankFromBonus(plus) : "knows",
+        stepUp
+      });
+    }
+    // 2. Простой навык «Logic+0» (Магос Доминус)
+    if (/\bLogic\s*\+0\b/i.test(fs)) {
+      const cur = actor.system?.skills?.logic?.rank || "untrained";
+      if ((RANK_IDX[cur] || 0) < 1) {
+        upd["system.skills.logic.rank"] = "knows";
+        upd["system.skills.logic.grantedRank"] = "knows";
+        upd["system.skills.logic.cost"] = 0;
+        granted.push("Логика (+0)");
+      }
+    }
+  }
+  // 3. Особый случай Сестры Тишины: Linguistics (Thoughtmark / Мыслезнак)+10 в freeTalents
+  if (/Linguistics\s*\(\s*Thoughtmark/i.test(String(entry?.freeTalents || ""))) {
+    setGroupSkill("linguistics", "Thoughtmark", { minRank: "trained" });
+  }
+
+  for (const [gk, arr] of Object.entries(grpCache)) upd[`system.groupSkills.${gk}`] = arr;
+  if (Object.keys(upd).length) await actor.update(upd);
+  return granted;
+}
+
+function safeMergeFlag(baseFlags, flag) {
+  if (globalThis.foundry?.utils?.mergeObject && globalThis.foundry?.utils?.deepClone) {
+    return foundry.utils.mergeObject(foundry.utils.deepClone(baseFlags || {}), flag, { inplace: false });
+  }
+  const copy = JSON.parse(JSON.stringify(baseFlags || {}));
+  copy[NS] = { ...(copy[NS] || {}), ...(flag?.[NS] || {}) };
+  return copy;
+}
+
+async function grantElitePowers(actor, entry, flag) {
+  const granted = [];
+  const mergeFlag = (baseFlags) => safeMergeFlag(baseFlags, flag);
+  // 1. Стартовые психосилы (Боевой Астропат: Mind Link, при наличии — Inspire)
+  if (entry?.freePowers) {
+    const fp = String(entry.freePowers);
+    const candidates = [];
+    const primaryM = fp.match(/^([A-Z][A-Za-z\- ']+)/);
+    if (primaryM) candidates.push(primaryM[1].trim());
+    const altM = fp.match(/взамен\s+выдаётся\s+([A-Z][A-Za-z\- ']+)/i);
+    if (altM) candidates.push(altM[1].trim());
+    const pPack = globalThis.game?.packs?.get?.("warhammer-dbc.psychic-powers");
+    if (pPack && candidates.length) {
+      const docs = await packDocs(pPack.collection).catch(() => []);
+      const existing = new Set(actor.items.filter(i => i.type === "psychicPower").map(i => enOf(i.name)));
+      for (const want of candidates) {
+        if (existing.has(want.toLowerCase())) continue;
+        const hit = docs.find(d => enOf(d.name) === want.toLowerCase());
+        if (!hit) continue;
+        const itemData = typeof hit.toObject === "function" ? hit.toObject() : JSON.parse(JSON.stringify(hit));
+        delete itemData._id; delete itemData.folder; delete itemData.sort;
+        itemData.system = { ...(itemData.system || {}), cost: 0 };
+        itemData.flags = mergeFlag(itemData.flags);
+        await actor.createEmbeddedDocuments("Item", [itemData]);
+        granted.push(hit.name);
+        break;
+      }
+    }
+  }
+  // 2. Стартовые техночудеса, вписанные в freeTalents (Магос Биологис: Sanctus Purge; Лексмеханик: Logis Input)
+  const ft = String(entry?.freeTalents || "");
+  const techMatches = [...ft.matchAll(/бесплатн[а-яё]*\s+Техночуд[а-яё]*\s+([A-Z][A-Za-z\- ']+)/gi)];
+  if (techMatches.length) {
+    const tPack = globalThis.game?.packs?.get?.("warhammer-dbc.tech-powers");
+    if (tPack) {
+      const docs = await packDocs(tPack.collection).catch(() => []);
+      const existing = new Set(actor.items.filter(i => i.type === "techPower").map(i => enOf(i.name)));
+      const toCreate = [];
+      for (const tm of techMatches) {
+        const want = tm[1].trim();
+        if (existing.has(want.toLowerCase())) continue;
+        const hit = docs.find(d => enOf(d.name) === want.toLowerCase());
+        if (!hit) continue;
+        const itemData = typeof hit.toObject === "function" ? hit.toObject() : JSON.parse(JSON.stringify(hit));
+        delete itemData._id; delete itemData.folder; delete itemData.sort;
+        itemData.system = { ...(itemData.system || {}), cost: 0 };
+        itemData.flags = mergeFlag(itemData.flags);
+        toCreate.push(itemData);
+        existing.add(want.toLowerCase());
+        granted.push(hit.name);
+      }
+      if (toCreate.length) await actor.createEmbeddedDocuments("Item", toCreate);
+    }
+  }
+  return granted;
+}
+
 export class EliteBecomeMixin {
   /** Окно Становления: требования, выборы, флажки — затем выдача. */
   async _becomeElite(entry) {
-    const split = (s) => this._splitTopLevel(s);
-    const req = eliteReqRows(entry, this.actor, split, { talentNames: await eliteTalentNames() });
+    const split = (s) => splitTopLevel(s);
     const charParts = eliteCharParts(entry.charBonus);
     const traitTokens = split(entry.freeTraits || "");
     const existing = actorEliteEntries(this.actor);
@@ -39,10 +222,25 @@ export class EliteBecomeMixin {
     const chosenLimit = chosenEliteSlotLimit(this.actor);
     const exoPathDiscount = exoditeIgnoresPathReq(this.actor, entry);
     const canBurnFateNow = (Number(this.actor.system.fate?.max) || 0) >= 1;
+    const ASSASSIN_NAMES = new Set(["Виндикар", "Каллидус", "Эверсор", "Кулексус", "Ванус", "Вененум"]);
+    const isTargetAssassin = entry.group === "Официо Ассасинорум" || ASSASSIN_NAMES.has(entry.name);
+    const hasExistingAssassin = existing.some(e => ASSASSIN_NAMES.has(e.name));
+    const assassinConflict = !alreadyOwned && existing.length > 0 && (isTargetAssassin || hasExistingAssassin);
+    const isRiteAscension = /^Инквизитор$/i.test(entry.name) && existing.some(e => /^Дознаватель$/i.test(e.name));
+    const useAddByDefault = existing.length > 0 && !alreadyOwned && !assassinConflict;
+    const initialCost = useAddByDefault ? addCost : replaceCost;
+    const addMult = (isRiteAscension || isPitGladiator) ? 1 : eliteMultiplier(addIdx);
+    const initialMult = useAddByDefault ? addMult : 1;
+    const req = eliteReqRows(entry, this.actor, split, {
+      talentNames: await eliteTalentNames(),
+      effectiveXpCost: initialCost,
+      replace: !useAddByDefault
+    });
 
     const localizeTraitTok = (tok) => {
-      const m = String(tok).trim().match(/^(.*?)\s*(\([^)]*\))?$/);
-      const base = (m?.[1] || tok).trim(), suf = m?.[2] ? ` ${m[2]}` : "";
+      const { text } = stripEditorialTraitParens(tok);
+      const m = text.match(/^(.*?)\s*(\([^)]*\))?$/);
+      const base = (m?.[1] || text).trim(), suf = m?.[2] ? ` ${m[2]}` : "";
       const un = base.match(/^Unnatural\s+(\S+)$/i);
       if (un && CH[un[1]]) return `Сверхъестественная характеристика (${CHARACTERISTICS[CH[un[1]]]?.label || un[1]})${suf}`;
       const alias = base === "Touched by the Fate" ? "Touched by the Fates" : base;
@@ -81,15 +279,6 @@ export class EliteBecomeMixin {
       : emblemUrl
         ? `--art:url('${emblemUrl}');--art-size:auto 160%;--art-pos:92% 50%`
         : "";
-    const ASSASSIN_NAMES = new Set(["Виндикар", "Каллидус", "Эверсор", "Кулексус", "Ванус", "Вененум"]);
-    const isTargetAssassin = entry.group === "Официо Ассасинорум" || ASSASSIN_NAMES.has(entry.name);
-    const hasExistingAssassin = existing.some(e => ASSASSIN_NAMES.has(e.name));
-    const assassinConflict = !alreadyOwned && existing.length > 0 && (isTargetAssassin || hasExistingAssassin);
-    const isRiteAscension = /^Инквизитор$/i.test(entry.name) && existing.some(e => /^Дознаватель$/i.test(e.name));
-    const useAddByDefault = existing.length > 0 && !alreadyOwned && !assassinConflict;
-    const initialCost = useAddByDefault ? addCost : replaceCost;
-    const addMult = (isRiteAscension || isPitGladiator) ? 1 : eliteMultiplier(addIdx);
-    const initialMult = useAddByDefault ? addMult : 1;
 
     const reqHtml = req.length ? `
       <div class="eb-req-summary ${reqSummaryState}">
@@ -160,10 +349,10 @@ export class EliteBecomeMixin {
                 ${choiceCharRows ? `<div class="eb-choices">${choiceCharRows}</div>` : ""}
               </div>
               ${traitChoiceRows ? `<div class="eb-gift wide"><div class="eb-gift-lbl">Выборы трейтов</div><div class="eb-choices">${traitChoiceRows}</div></div>` : ""}
-              ${entry.freeSkills ? `<div class="eb-gift wide"><div class="eb-gift-lbl">Стартовые навыки (добавить вручную)</div><p>${esc(entry.freeSkills)}</p></div>` : ""}
+              ${entry.freeSkills ? `<div class="eb-gift wide"><div class="eb-gift-lbl">Стартовые навыки</div><p>${esc(entry.freeSkills)}</p></div>` : ""}
               ${entry.freeTraits ? `<div class="eb-gift"><div class="eb-gift-lbl">Стартовые трейты</div><p>${esc(localizeTraitsList(entry.freeTraits))}</p></div>` : ""}
               ${entry.freeTalents ? `<div class="eb-gift"><div class="eb-gift-lbl">Стартовые таланты</div><p>${esc(ruTalentString(entry.freeTalents))}</p></div>` : ""}
-              ${entry.freePowers ? `<div class="eb-gift wide"><div class="eb-gift-lbl">Стартовые силы (добавить вручную)</div><p>${esc(entry.freePowers)}</p></div>` : ""}
+              ${entry.freePowers ? `<div class="eb-gift wide"><div class="eb-gift-lbl">Стартовые силы</div><p>${esc(entry.freePowers)}</p></div>` : ""}
               ${archTraitsHtml}
               ${entry.costOfPath ? `<div class="eb-gift wide"><div class="eb-gift-lbl">Цена пути / Ограничения</div><p>${esc(entry.costOfPath)}</p></div>` : ""}
               ${entry.gear ? `<div class="eb-gift wide"><div class="eb-gift-lbl">Стартовое снаряжение (при старте с архетипом)</div><p>${esc(ruGearString(entry.gear))}</p></div>` : ""}
@@ -296,11 +485,12 @@ export class EliteBecomeMixin {
     const markers = items.filter(i => i.getFlag(NS, "eliteMarker"));
     const mk = markers.reduce((acc, m) => {
       const d = m.getFlag(NS, "eliteMarker") || {};
-      acc.wounds += Number(d.wounds) || 0;
-      acc.cor    += Number(d.cor)    || 0;
-      acc.ins    += Number(d.ins)    || 0;
+      acc.wounds    += Number(d.wounds)    || 0;
+      acc.cor       += Number(d.cor)       || 0;
+      acc.ins       += Number(d.ins)       || 0;
+      acc.psyRating += Number(d.psyRating) || 0;
       return acc;
-    }, { wounds: 0, cor: 0, ins: 0 });
+    }, { wounds: 0, cor: 0, ins: 0, psyRating: 0 });
     const s = this.actor.system;
     const upd = {};
     if (mk.wounds) {
@@ -312,7 +502,12 @@ export class EliteBecomeMixin {
     }
     if (mk.cor) upd["system.corruption.value"] = Math.max(0, (s.corruption?.value || 0) - mk.cor);
     if (mk.ins) upd["system.insanity.value"] = Math.max(0, (s.insanity?.value || 0) - mk.ins);
+    if (mk.psyRating) {
+      const basePR = Number(this.actor._source?.system?.psyker?.rating ?? s.psyker?.rating) || 0;
+      upd["system.psyker.rating"] = Math.max(0, basePR - mk.psyRating);
+    }
     await this.actor.deleteEmbeddedDocuments("Item", items.map(i => i.id));
+    await flushTalentHookQueue(this.actor);
     if (Object.keys(upd).length) await this.actor.update(upd);
   }
 
@@ -351,8 +546,8 @@ export class EliteBecomeMixin {
         upd["system.wounds.max"] = Math.max(0, baseMax + wounds);
         upd["system.wounds.value"] = Math.max(0, (s.wounds?.value || 0) + wounds);
       }
-      if (cor) upd["system.corruption.value"] = (s.corruption?.value || 0) + cor;
-      if (ins) upd["system.insanity.value"] = (s.insanity?.value || 0) + ins;
+      if (cor) upd["system.corruption.value"] = Math.max(0, (s.corruption?.value || 0) + cor);
+      if (ins) upd["system.insanity.value"] = Math.max(0, (s.insanity?.value || 0) + ins);
       if (Object.keys(upd).length) await this.actor.update(upd);
 
       const marker = {
@@ -369,8 +564,8 @@ export class EliteBecomeMixin {
 
       const traitDocs = await packDocs("warhammer-dbc.traits").catch(() => []);
       const own = traitDocs.filter(d => d.folder?.name === entry.name && d.folder?.folder?.name === "Элитные архетипы");
-      const mergeFlag = (baseFlags) => foundry.utils.mergeObject(foundry.utils.deepClone(baseFlags || {}), flag, { inplace: false });
-      const ownTraitsData = own.length
+      const mergeFlag = (baseFlags) => safeMergeFlag(baseFlags, flag);
+      const ownTraitsData = (own.length
         ? own.map(d => {
             const o = d.toObject();
             delete o._id;
@@ -389,24 +584,70 @@ export class EliteBecomeMixin {
               effects: { charBonusStat: "", charBonusValue: 0, charBonuses: [], charValueBonuses: [], armourAll: 0, fearRating: 0, sizeMod: 0, initMod: 0, speedMod: 0 }
             },
             flags: mergeFlag({})
-          }));
+          }))).map(enrichTraitItemEffects);
+
+      // Отделяем трейты, ошибочно указанные в freeTalents (напр. Мастер Казней: Fanatic, Unnatural Senses, Warp Sight).
+      const extraTraitsFromTalents = [];
+      const filteredTalentToks = [];
+      if (entry.freeTalents) {
+        for (const tok of splitTopLevel(entry.freeTalents)) {
+          if (FREE_TALENT_ACTUALLY_TRAIT_RE.test(tok.trim())) extraTraitsFromTalents.push(tok.trim());
+          else filteredTalentToks.push(tok);
+        }
+      }
+
       const create = [marker, ...ownTraitsData];
+      let grantedMechImplants = 0;
       for (const [i, raw] of traitTokens.entries()) {
         const tok = /\s+или\s+/i.test(raw) ? (form[`trait-${i}`] || orOptions(raw)[0]) : raw;
+        if (/^Mechanicum\s+Implants\b/i.test(stripEditorialTraitParens(tok).text)) {
+          if (typeof this._grantMechanicusImplants === "function") {
+            grantedMechImplants += await this._grantMechanicusImplants();
+          }
+          continue;
+        }
         create.push(this._eliteTraitData(tok, traitDocs, flag));
       }
-      await this.actor.createEmbeddedDocuments("Item", create);
+      for (const extraT of extraTraitsFromTalents) {
+        create.push(this._eliteTraitData(extraT, traitDocs, flag));
+      }
+      const createdBase = await this.actor.createEmbeddedDocuments("Item", create);
+      const markerDoc = createdBase?.find?.(i => i.getFlag?.(NS, "eliteMarker")) || null;
       log.push(`трейты: ${create.length - 1}`);
+      if (grantedMechImplants) log.push(`импланты Механикум: ${grantedMechImplants}`);
 
-      if (entry.freeTalents) {
+      if (filteredTalentToks.length) {
+        const prBefore = Number(this.actor._source?.system?.psyker?.rating ?? this.actor.system?.psyker?.rating) || 0;
         const before = new Set(this.actor.items.map(i => i.id));
-        await this._applyStartingTalents([entry.freeTalents], `Элитный архетип: ${entry.name}`);
+        await this._applyStartingTalents([filteredTalentToks.join(", ")], `Элитный архетип: ${entry.name}`, null, { stackOnExisting: true });
+        await flushTalentHookQueue(this.actor);
         const added = this.actor.items.filter(i => i.type === "talent" && !before.has(i.id));
         if (added.length) {
-          await this.actor.updateEmbeddedDocuments("Item", added.map(i => ({ _id: i.id, "system.granted": true, [`flags.${NS}.eliteGrant`]: entry.name })));
+          await this.actor.updateEmbeddedDocuments("Item", added.map(i => ({
+            _id: i.id, "system.granted": true, "system.cost": 0, [`flags.${NS}.eliteGrant`]: entry.name
+          })));
         }
         log.push(`таланты: ${added.length}`);
+        const addedPsy = added.filter(i => /^Psy Rating\b/i.test(String(i.name || "").split("/")[0].trim())).length;
+        if (addedPsy > 0) {
+          const prAfter = Number(this.actor._source?.system?.psyker?.rating ?? this.actor.system?.psyker?.rating) || 0;
+          let finalPR = prAfter;
+          // Фоллбэк (если хук createItem не сработал — напр. в headless-тесте без Hooks): поднимаем бPR напрямую и пишем в маркер.
+          if (prAfter === prBefore) {
+            finalPR = prBefore + addedPsy;
+            await this.actor.update({ "system.psyker.rating": finalPR, "system.isPsyker": true });
+            if (markerDoc?.update) {
+              await markerDoc.update({ [`flags.${NS}.eliteMarker.psyRating`]: addedPsy });
+            }
+          }
+          log.push(`бPR +${addedPsy} (PR ${finalPR})`);
+        }
       }
+
+      const grantedSkills = await grantEliteSkills(this.actor, entry);
+      if (grantedSkills.length) log.push(`навыки: ${grantedSkills.join(", ")}`);
+      const grantedPowers = await grantElitePowers(this.actor, entry, flag);
+      if (grantedPowers.length) log.push(`силы: ${grantedPowers.join(", ")}`);
     }
 
     let gearResult = null;
@@ -440,42 +681,63 @@ export class EliteBecomeMixin {
     }, chatMode()));
   }
 
-  /** Стартовый трейт по строке книги: Unnatural X (+N), Fear (N), Daemonic (N), Natural Armour (N) — с эффектами. */
+  /** Стартовый трейт по строке книги: Unnatural X (+N), Fear (N), Daemonic (N), Natural Armour (N), Machine (N), Flyer (N) — с эффектами. */
   _eliteTraitData(tok, traitDocs, flag) {
-    const m = String(tok).trim().match(/^(.*?)\s*(?:\(([^)]*)\))?$/);
-    const base = (m?.[1] || tok).trim(), arg = (m?.[2] || "").trim();
+    const { text: cleanTok, note: editorialNote } = stripEditorialTraitParens(tok);
+    const m = cleanTok.match(/^(.*?)\s*(?:\(([^)]*)\))?$/);
+    const base = (m?.[1] || cleanTok).trim(), arg = (m?.[2] || "").trim();
     const num = Number((arg.match(/[+-]?\d+/) || [])[0]) || 0;
     const fx = { charBonusStat: "", charBonusValue: 0, armourAll: 0, fearRating: 0, sizeMod: 0 };
     const un = base.match(/^Unnatural\s+(\S+)$/i);
     if (un && CH[un[1]]) {
       const k = CH[un[1]];
+      // Особая запись «4/+2» (Авангард Связанных Душами, Клинковое Воинство): 4, если ещё нет Unnatural по этой х-ке, иначе +2.
+      let val = num;
+      const condM = arg.match(/^(\d+)\s*\/\s*\+?(\d+)$/);
+      if (condM) {
+        const alreadyHas = (this.actor?.items || []).some(i =>
+          i.type === "trait" && (
+            (i.system?.effects?.charBonusStat === k && (Number(i.system?.effects?.charBonusValue) || 0) > 0)
+            || (Array.isArray(i.system?.effects?.charBonuses) && i.system.effects.charBonuses.some(cb => cb?.stat === k && (Number(cb.value) || 0) > 0))
+          )
+        );
+        val = alreadyHas ? Number(condM[2]) : Number(condM[1]);
+      }
       return {
-        name: `Unnatural ${un[1]} (+${num}) / Сверхъест. ${CHARACTERISTICS[k]?.label || un[1]}`,
+        name: `Unnatural ${un[1]} (+${val}) / Сверхъест. ${CHARACTERISTICS[k]?.label || un[1]}`,
         type: "trait",
         flags: flag,
         system: {
-          benefit: `+${num} к бонусу ${CHARACTERISTICS[k]?.abbr || un[1]} (Unnatural).`,
+          benefit: `+${val} к бонусу ${CHARACTERISTICS[k]?.abbr || un[1]} (Unnatural).${editorialNote ? ` ${editorialNote}` : ""}`,
           source: "Элитный архетип",
-          effects: { ...fx, charBonusStat: k, charBonusValue: num }
+          hasRating: true,
+          rating: val,
+          effects: { ...fx, charBonusStat: k, charBonusValue: val }
         }
       };
     }
-    const hit = traitDocs.find(d => enOf(d.name) === base.toLowerCase());
-    const data = hit ? hit.toObject() : { name: tok, type: "trait", system: { benefit: "Стартовый трейт элитного архетипа.", source: "Элитный архетип" } };
+    const baseEn = base.split("/")[0].trim().toLowerCase();
+    const hit = traitDocs.find(d => enOf(d.name) === baseEn);
+    const data = hit ? hit.toObject() : { name: cleanTok, type: "trait", system: { benefit: "Стартовый трейт элитного архетипа.", source: "Элитный архетип" } };
     delete data._id;
     delete data.folder;
     delete data.sort;
-    data.flags = foundry.utils.mergeObject(foundry.utils.deepClone(data.flags || {}), flag, { inplace: false });
+    data.flags = safeMergeFlag(data.flags, flag);
     data.system = { ...(data.system || {}) };
     if (arg) {
       if (num && (hit?.system?.hasRating ?? true)) { data.system.hasRating = true; data.system.rating = num; }
       else data.system.notes = `${data.system.notes || ""} ${arg}`.trim();
-      if (!hit) data.name = tok;
+      if (!hit) data.name = cleanTok;
+    }
+    if (editorialNote) {
+      data.system.notes = `${data.system.notes || ""}${data.system.notes ? " · " : ""}${editorialNote}`.trim();
     }
     data.system.effects = { ...fx, ...(data.system.effects || {}) };
-    if (/^Fear$/i.test(base) && num) data.system.effects.fearRating = num;
-    if (/^Daemonic$/i.test(base) && num) Object.assign(data.system.effects, { charBonusStat: "t", charBonusValue: num });
-    if (/^Natural Armou?r$/i.test(base) && num) data.system.effects.armourAll = num;
+    if (/^Fear$/i.test(baseEn) && num) data.system.effects.fearRating = num;
+    if (/^Daemonic$/i.test(baseEn) && num) Object.assign(data.system.effects, { charBonusStat: "t", charBonusValue: num });
+    if (/^Natural Armou?r$/i.test(baseEn) && num) data.system.effects.armourAll = num;
+    if (/^Machine$/i.test(baseEn) && num) { data.system.effects.armourAll = num; data.system.effects.machine = num; }
+    if (/^Flyer$/i.test(baseEn) && num) data.system.effects.flyer = num;
     return data;
   }
 }

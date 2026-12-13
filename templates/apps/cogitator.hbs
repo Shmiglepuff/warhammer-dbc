@@ -22,6 +22,8 @@
       <label class="cog-b-crt"><input type="checkbox" name="hackable" {{#if hackable}}checked{{/if}}/> Можно взломать (Tech-Use + Security)</label>
       <label class="cog-b-crt">Защита <select name="security">{{#each securityOptions as |o|}}<option value="{{o.key}}" {{#if o.selected}}selected{{/if}}>{{o.label}} ({{o.modStr}})</option>{{/each}}</select></label>
       <label class="cog-b-crt" data-tooltip="Инфограждение (DoomBC стр. 368): авто-Ст.У. защиты от вторжения и ноотургии">Инфограждение <input type="number" name="info-ward" value="{{infoWard}}" min="0" max="20" style="width:52px;"/></label>
+      <label class="cog-b-crt" data-tooltip="Механика интерактивного взлома этого когитатора">Мини-игра <select name="hack-game">{{#each hackGameOptions as |o|}}<option value="{{o.key}}" {{#if o.selected}}selected{{/if}}>{{o.label}}</option>{{/each}}</select></label>
+      <label class="cog-b-crt" data-tooltip="Если снято — игроки при взломе отправляют запрос ГМу на мини-игру или бросают 1d100"><input type="checkbox" name="allow-player-self-hack" {{#if allowPlayerSelfHack}}checked{{/if}}/> Игроки запускают мини-игру сами</label>
     </div>
     <div class="cog-b-access">
       <span class="cog-b-access-lbl">Двоичный код (текст «техножрец») читают:</span>
@@ -150,6 +152,7 @@
     <span class="cog-sec">ЗАЩИТА: {{secLabel}}{{#if infoWard}} · ИНФ.{{infoWard}}{{/if}}</span>
     {{#if lockLeft}}<span class="cog-lock">БЛОКИРОВКА <b>{{lockLeft}}</b> С</span>{{/if}}
     {{#if hackable}}<button type="button" class="cog-hackbtn" data-act="hack" title="Попытка взлома (Tech-Use + Security)"><i class="fa-solid fa-bolt"></i> Взлом</button>{{/if}}
+    {{#if (and isGM hackable)}}<button type="button" class="cog-hackbtn" data-act="push-hack" title="Выдать мини-игру взлома этого когитатора персонально игроку"><i class="fa-solid fa-paper-plane"></i> Игроку</button>{{/if}}
     {{#if (and isGM hasHackedAny)}}<button type="button" class="cog-hackbtn" data-act="reset-hacks" title="Сбросить взлом и снова заблокировать"><i class="fa-solid fa-lock"></i> Сброс</button>{{/if}}
     {{#if isGM}}<button type="button" class="cog-hackbtn" data-act="pin-scene" title="Поставить кнопкой на сцену"><i class="fa-solid fa-map-pin"></i> На сцену</button>{{/if}}
     {{#if isGM}}<button type="button" class="cog-hackbtn" data-act="edit" title="Режим правки"><i class="fa-solid fa-pen"></i> Правка</button>{{/if}}

@@ -3,7 +3,7 @@
 
 import { MELEE_STANCES, GRIPS, resolveWeaponGrips, gripEffects } from "../../constants/combat.mjs";
 import { resolveWeaponPropsList, aggregateAuto } from "../weapon-properties.mjs";
-import { getModEffects, mergeWeaponPropEntries, effectiveRange, effectiveClip } from "../weapon-mods.mjs";
+import { getModEffects, mergeWeaponPropEntries, effectiveRange, effectiveClip, effectiveRoF } from "../weapon-mods.mjs";
 import { qualityEffects } from "../../constants/quality.mjs";
 import { talentAttackContext } from "../../constants/talent-mechanics.mjs";
 import { getCommandModifiers } from "../command.mjs";
@@ -92,7 +92,7 @@ export async function executeQuickAttack(actor, item, targetToken = null) {
   const tgtActor = tgt?.actor ?? null;
   const isLaserAttack = !isMelee && (
     String(loadedAmmo?.system?.damageSubtype || modFx.damageSubtype || sys.damageSubtype || "").toLowerCase() === "ls"
-    || sys.weaponType === "las"
+    || sys.weaponType === "laser" || sys.weaponType === "las"
   );
   const vehDef = tgtActor?.type === "vehicle"
     ? vehicleTargetAttackMods(tgtActor, { isMelee, isPointBlank: pointBlank, isLaser: isLaserAttack })
@@ -108,12 +108,22 @@ export async function executeQuickAttack(actor, item, targetToken = null) {
   if (!isMelee && ac.pinned) atkCondMod -= 20;
   const isEncumbered = (Number(actor.system?.encumbrance?.current) || 0) > (Number(actor.system?.encumbrance?.max) || Infinity);
   if (isEncumbered) atkCondMod -= 10;
+  if (!isMelee && !isThrown && sys.weaponClass === "heavy" && !tCtx.range?.has("noUnbraced")) {
+    atkCondMod += wp.gyroStabilized ? -10 : -30;
+  }
 
   const cmdAtk = getCommandModifiers(actor, { kind: "attack", isMelee });
   const fatPen = evaluateFatiguePenalty(actor, charKey).penalty;
-  const rofMode = isMelee ? "melee" : (isThrown ? "throw" : "single");
-  // Стандартная рукопашная +10, одиночный выстрел +10 (+singleShotMod), метательное ±0 (корбук, стр. 35, 37)
-  const rofBonus = isMelee ? 10 : (rofMode === "single" ? (10 + (modFx.singleShotMod || 0)) : 0);
+  const effRof = (!isMelee && !isThrown) ? effectiveRoF(item, modFx, loadedAmmo) : null;
+  const rofMode = isMelee ? "melee"
+    : isThrown ? "throw"
+    : (effRof.single > 0 ? "single" : effRof.semi > 0 ? "semi" : effRof.full > 0 ? "full" : "single");
+  // Стандартная рукопашная +10, одиночный +10, короткая очередь 0, длинная очередь −10, метательное ±0 (корбук, стр. 35, 37)
+  const rofBonus = isMelee ? 10
+    : rofMode === "single" ? (10 + (modFx.singleShotMod || 0))
+    : rofMode === "semi" ? (modFx.semiMod || 0)
+    : rofMode === "full" ? (-10 + (modFx.fullMod || 0))
+    : 0;
   const aimBlocked = Boolean(wp.noAim || (vehDef?.blockAim && !pointBlank));
   const aimBonus = computeAimBonus(curAim, wp, rofMode, { blocked: aimBlocked, extraAimMod: aimExtra });
   const talentHitMod = (tCtx.hit || [])

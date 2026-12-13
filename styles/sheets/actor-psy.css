@@ -160,12 +160,12 @@
 .warhammer-dbc .psy-add-btn {
   display: inline-flex; align-items: center; justify-content: center; width: 19px; height: 19px; padding: 0;
   background: color-mix(in srgb, var(--pc) 24%, transparent); border: 1px solid var(--pc);
-  border-radius: 3px; cursor: pointer; font-size: 0.95em; line-height: 1; color: var(--c-eef4ff); flex-shrink: 0; transition: all 0.13s;
+  border-radius: 3px; cursor: pointer; font-size: 0.95em; line-height: 1; color: var(--c-eef4ff); flex-shrink: 0; transition: color 0.13s, background-color 0.13s, border-color 0.13s, box-shadow 0.13s, transform 0.13s, opacity 0.13s;
 }
 .warhammer-dbc .psy-add-btn:hover { background: color-mix(in srgb, var(--pc) 42%, transparent); box-shadow: 0 0 10px -2px var(--pc); }
 .warhammer-dbc .psy-manifest-btn {
   width: auto; padding: 3px 11px; border-radius: 4px; cursor: pointer; font-family: inherit;
-  font-size: 0.82em; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; transition: all 0.14s;
+  font-size: 0.82em; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; transition: color 0.14s, background-color 0.14s, border-color 0.14s, box-shadow 0.14s, transform 0.14s, opacity 0.14s;
   color: var(--c-f2f6ff); background: linear-gradient(180deg, color-mix(in srgb, var(--pc) 46%, var(--c-10141c)), color-mix(in srgb, var(--pc) 26%, var(--c-0b0e14)));
   border: 1px solid var(--pc); box-shadow: 0 0 12px -5px var(--pc);
 }
@@ -178,7 +178,7 @@
 .warhammer-dbc .psy-other-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px; }
 .warhammer-dbc .psy-action-btn {
   display: inline-flex; align-items: center; gap: 7px; width: auto; padding: 6px 13px; border-radius: 6px; cursor: pointer;
-  font-family: inherit; font-size: 0.84em; font-weight: 600; color: var(--c-dfe8f6); transition: all 0.14s;
+  font-family: inherit; font-size: 0.84em; font-weight: 600; color: var(--c-dfe8f6); transition: color 0.14s, background-color 0.14s, border-color 0.14s, box-shadow 0.14s, transform 0.14s, opacity 0.14s;
   background: linear-gradient(180deg, rgba(var(--cr-141a24), 0.9), rgba(var(--cr-0a0d14), 0.95));
   border: 1px solid color-mix(in srgb, var(--pc) 40%, var(--c-2a3340));
 }

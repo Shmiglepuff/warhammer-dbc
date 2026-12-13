@@ -20,7 +20,7 @@
 }
 .cog-link {
   color: var(--cog-accent); cursor: pointer; text-decoration: none;
-  text-shadow: 0 0 6px var(--cog-accent); border-radius: 2px; transition: all 0.1s;
+  text-shadow: 0 0 6px var(--cog-accent); border-radius: 2px; transition: color 0.1s, background-color 0.1s, border-color 0.1s, box-shadow 0.1s, transform 0.1s, opacity 0.1s;
 }
 .cog-link:hover, .cog-link:focus { background: var(--cog-accent); color: var(--cog-bg); outline: none; text-shadow: none; }
 .cog-footer { flex: 0 0 auto; display: flex; gap: 10px; padding-top: 10px; margin-top: 8px; border-top: 1px dashed var(--cog-fg); flex-wrap: wrap; }

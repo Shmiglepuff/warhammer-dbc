@@ -144,6 +144,12 @@ async function _executeSoulBurn(attacker, target, targetTok = null, { attackMess
       else { newC = curC + (remDmg - curW); newW = 0; }
     }
 
+    const isVeh = target.type === "vehicle";
+    const curS  = Number(target.system?.structure?.value) || 0;
+    const curSC = Number(target.system?.structure?.critical) || 0;
+    const newS  = Math.max(0, curS - dmg);
+    const newSC = curSC + Math.max(0, dmg - curS);
+
     let relayTag = "";
     if (target.isOwner) {
       await _applySoulBurnDamageToTarget(target, dmg);
@@ -162,12 +168,6 @@ async function _executeSoulBurn(attacker, target, targetTok = null, { attackMess
       ui.notifications?.warn("Нужен активный ГМ, чтобы применить урон Выжигания Души к чужому персонажу.");
       relayTag = " (требуется ГМ)";
     }
-
-    const isVeh = target.type === "vehicle";
-    const curS  = Number(target.system?.structure?.value) || 0;
-    const curSC = Number(target.system?.structure?.critical) || 0;
-    const newS  = Math.max(0, curS - dmg);
-    const newSC = curSC + Math.max(0, dmg - curS);
 
     const maxW   = target.system.wounds?.max ?? 0;
     const isDaemon = target.type === "daemon" || target.type === "demonPrince"

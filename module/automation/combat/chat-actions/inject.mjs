@@ -324,6 +324,8 @@ export function registerChatActions() {
             messageId: msgId,
             charKey,
             rofMode: atkFlag?.rofMode,
+            aimTarget: atkFlag?.aimTarget ?? null,
+            attackOpts: atkFlag?.opts || {},
             alreadyIncremented: cardKind === "bleeding",
             threshold: parsedThr ?? (Number(actingActor.system?.characteristics?.[charKey]?.total) || 0),
             contextLabel: headerText,

@@ -1,0 +1,67 @@
+{{!-- Конструктор Столкновений и Волн Подкреплений 40k --}}
+<section class="gmc-hub">
+  <div class="gmc-pane">
+    <div class="gmc-card-box">
+      <div class="gmc-row-flex">
+        <span class="gmc-cap"><i class="fa-solid fa-skull-crossbones"></i> Текущая волна ({{rosterCount}} бойцов)</span>
+        <span class="gmc-pill is-{{threat.tone}}">{{threat.label}} (Угроза {{threat.score}} vs Отряд {{threat.partyPower}})</span>
+      </div>
+      <div class="gmc-row-flex">
+        <input type="text" name="waveName" value="{{waveName}}" style="flex:1" placeholder="Название волны (напр. «Засада культистов»)">
+        <button type="button" class="gmc-btn gmc-btn-sm" data-action="savePreset"><i class="fa-solid fa-floppy-disk"></i> Сохранить волну</button>
+        <button type="button" class="gmc-btn gmc-btn-sm gmc-btn-pri" data-action="deployWave" data-combat="1"><i class="fa-solid fa-swords"></i> Выставить + Бой</button>
+        <button type="button" class="gmc-btn gmc-btn-sm" data-action="deployWave" data-combat="0"><i class="fa-solid fa-chess-pawn"></i> Только токены</button>
+      </div>
+
+      {{#each roster}}
+      <div class="gmc-row-flex" style="border-bottom:1px solid rgba(255,255,255,0.07);padding:3px 0">
+        <img src="{{img}}" alt="" width="24" height="24" style="border-radius:2px;object-fit:cover">
+        <b style="flex:1">{{name}}</b>
+        <select data-roster-scale="{{idx}}" style="width:130px">
+          {{#each scales}}<option value="{{key}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}
+        </select>
+        <button type="button" class="gmc-ico-btn" data-action="qtyDelta" data-idx="{{idx}}" data-delta="-1">−</button>
+        <b style="min-width:22px;text-align:center">{{qty}}</b>
+        <button type="button" class="gmc-ico-btn" data-action="qtyDelta" data-idx="{{idx}}" data-delta="1">+</button>
+        <button type="button" class="gmc-ico-btn" data-action="removeRoster" data-idx="{{idx}}"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      {{else}}
+      <p class="gmc-muted">Выберите противников из каталога ниже (Бестиарий 265+, Техника 40+ и актёры мира).</p>
+      {{/each}}
+    </div>
+
+    {{#if presets.length}}
+    <div class="gmc-card-box">
+      <span class="gmc-cap-sub">Сохранённые волны подкреплений (работают через [[/wave Название]] и Хаб кампании)</span>
+      {{#each presets}}
+      <div class="gmc-row-flex" style="padding:2px 0">
+        <span><b>{{name}}</b> <small class="gmc-muted">({{totalUnits}} бойцов)</small></span>
+        <div class="gmc-row-flex" style="gap:4px">
+          <button type="button" class="gmc-btn gmc-btn-sm gmc-btn-pri" data-action="runPreset" data-id="{{id}}"><i class="fa-solid fa-play"></i> Выпустить</button>
+          <button type="button" class="gmc-btn gmc-btn-sm" data-action="loadPreset" data-id="{{id}}">Загрузить</button>
+          <button type="button" class="gmc-ico-btn" data-action="deletePreset" data-id="{{id}}"><i class="fa-solid fa-trash"></i></button>
+        </div>
+      </div>
+      {{/each}}
+    </div>
+    {{/if}}
+
+    <div class="gmc-card-box">
+      <div class="gmc-row-flex">
+        <input type="search" name="encFind" value="{{query}}" style="flex:1" placeholder="Поиск врага по имени (Бестиарий / Техника / Мир)…">
+        <button type="button" class="gmc-btn gmc-btn-sm" data-action="openBestiary"><i class="fa-solid fa-skull"></i> Кузница Бестиария</button>
+      </div>
+      <div style="max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:3px">
+        {{#each catalog}}
+        <div class="gmc-row-flex" style="padding:3px 5px;background:var(--gmc-bg-0);border-radius:2px">
+          <img src="{{img}}" alt="" width="22" height="22" style="border-radius:2px;object-fit:cover">
+          <span style="flex:1;font-size:12px"><b>{{name}}</b> <small class="gmc-muted">· {{source}}</small></span>
+          <button type="button" class="gmc-btn gmc-btn-sm" data-action="addCatalog" data-uuid="{{uuid}}"><i class="fa-solid fa-plus"></i></button>
+        </div>
+        {{else}}
+        <p class="gmc-muted">Совпадений не найдено.</p>
+        {{/each}}
+      </div>
+    </div>
+  </div>
+</section>

@@ -84,7 +84,9 @@ export function validateAttackResolution(msg, {
   if (!message) return { ok: false, reason: "ChatMessage not found" };
 
   const attackFlag = flagOf(message, "attack");
-  if (!attackFlag) return { ok: false, reason: "Target message is not an attack card" };
+  const hasTargetsCard = Array.isArray(flagOf(message, "targets"))
+    || String(message?.content || "").includes("wh-apply-dmg-btn");
+  if (!attackFlag && !hasTargetsCard) return { ok: false, reason: "Target message is not an attack card" };
   if (!isPlainObject(msg?.resolution)) return { ok: false, reason: "Invalid resolution payload" };
 
   const cleanCheck = sanitizeResolutionEntry(msg.resolution, { allowByTarget: true });

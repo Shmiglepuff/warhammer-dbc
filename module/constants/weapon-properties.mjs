@@ -404,7 +404,7 @@ export const WEAPON_PROPERTIES = {
     key: "rad", label: "Рад", en: "Rad", rating: true, cat: "ranged",
     desc: "Облучает цель ионизирующей радиацией. Если попадание пробило броню, цель получает X урона в T (машины не иммунны). Живые существа, получившие за бой 10+ урона в T от радиации, после боя проходят T+0 или получают лучевую болезнь (1 урона в T каждые 8 часов; лечение — 20 Успехов Medicae−30, тест раз в сутки).",
     reminder: "☢️ Рад (X): при пробитии брони — X урона в T; 10+ за бой → T+0 или лучевая болезнь",
-    auto: { targetEffect: { condition: "radiation", testChar: "t", testMod: 0, onUnsoaked: true } }
+    auto: { targetEffect: { kind: "rad", condition: "radiation", onUnsoaked: true } }
   },
 
   razorSharp: {

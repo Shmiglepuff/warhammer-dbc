@@ -60,6 +60,7 @@ export function collectCharacterModifiers(ctx) {
   let implantCompBonus = 0;
   const techFocusInstalled = [];
   let itemFlyerRating = 0;
+  let itemFlyerAgMult = 0;
   let itemReactionsMod = 0;
   const sustainedSelfPowers = [];
   const sustainedTechPowers = [];
@@ -363,10 +364,18 @@ export function collectCharacterModifiers(ctx) {
     if (e.speedMod)    traitSpeedMod  += e.speedMod;
     if (e.woundsBonus) traitWoundsBonus += Number(e.woundsBonus) || 0;
     let flyerVal = t !== "armorMod" ? (Number(e.flyer) || 0) : 0;
-    if (!flyerVal && t === "trait" && /^(?:Flyer|Пол[ёе]т|Летун)(?:$|[^а-яёa-z])/i.test(nmTrim)) {
-      flyerVal = Number(item.system?.rating) || Number(nmTrim.match(/\(\s*(\d+)\s*\)/)?.[1]) || 0;
+    let flyerAgMult = t !== "armorMod" ? (Number(e.flyerAgMult) || 0) : 0;
+    if (t === "trait" && /^(?:Flyer|Пол[ёе]т|Летун)(?:$|[^а-яёa-z])/i.test(nmTrim)) {
+      const agMultM = nmTrim.match(/\(\s*(?:A\.?b\s*[×x*]\s*(\d+)|(\d+)\s*[×x*]\s*A\.?b)\s*\)/i);
+      if (agMultM) {
+        flyerAgMult = Math.max(flyerAgMult, Number(agMultM[1] || agMultM[2]) || 0);
+        flyerVal = 0;
+      } else if (!flyerVal) {
+        flyerVal = Number(item.system?.rating) || Number(nmTrim.match(/\(\s*(\d+)\s*\)/)?.[1]) || 0;
+      }
     }
     if (flyerVal > 0) itemFlyerRating = Math.max(itemFlyerRating, flyerVal);
+    if (flyerAgMult > 0) itemFlyerAgMult = Math.max(itemFlyerAgMult, flyerAgMult);
     if (e.reactionsMod) itemReactionsMod += Number(e.reactionsMod) || 0;
   }
 
@@ -599,6 +608,7 @@ export function collectCharacterModifiers(ctx) {
     implantCompBonus,
     techFocusInstalled,
     itemFlyerRating,
+    itemFlyerAgMult,
     itemReactionsMod,
     sustainedSelfPowers,
     sustainedTechPowers,

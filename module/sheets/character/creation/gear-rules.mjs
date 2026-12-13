@@ -63,9 +63,20 @@ export function creationGearRarity(doc) {
  */
 function parseTierQualities(label) {
   const s = String(label || "");
-  if (!/\s+или\s+/i.test(s)) return null;
-  const inside = s.match(/\(([^)]+)\)/)?.[1] || s;
-  const parts = inside.split(/\s+или\s+/i).map(p => p.trim()).filter(Boolean);
+  if (!/\s+или\s+|\//i.test(s)) return null;
+  let source = "";
+  for (const m of s.matchAll(/\(([^)]+)\)/g)) {
+    if ((m[1].match(/R\s*-?\d+/gi) || []).length >= 2) { source = m[1]; break; }
+  }
+  if (!source) {
+    const firstR = s.search(/R\s*-?\d+/i);
+    if (firstR >= 0 && (s.slice(firstR).match(/R\s*-?\d+/gi) || []).length >= 2) {
+      source = s.slice(firstR);
+    } else {
+      return null;
+    }
+  }
+  const parts = source.split(/\s+или\s+|\s*\/\s*|\s*,\s*/i).map(p => p.trim()).filter(Boolean);
   if (parts.length < 2) return null;
   const tiers = [];
   for (const part of parts) {
@@ -178,28 +189,30 @@ export function effectiveGearRarity(doc, context = {}, folderPath = creationGear
   const custodes = has(/custodes|кустод/);
   const primaris = isPrimarisContext(context);
   const astartes = !!context.isAstartes || primaris || has(/astartes|астартес/);
-  const isYnnari = raceKey === "ynnari" || /ynnari|иннари/.test(raceLabel) || has(/ynnari|иннари/);
-  const isHarlequin = raceKey === "harlequin" || /harlequin|арлекин/.test(raceLabel) || (!isYnnari && has(/harlequin|арлекин/));
-  const isExodite = raceKey === "exodite" || /exodite|экзодит/.test(raceLabel) || (!isYnnari && !isHarlequin && has(/exodite|экзодит/));
-  const isDrukhari = raceKey === "drukhari" || /drukhari|друкхари/.test(raceLabel) || (!isYnnari && !isHarlequin && has(/drukhari|друкхари/));
+  const isHalfEldar = raceKey === "halfeldar" || /halfeldar|полуэльдар/.test(raceLabel);
+  const halfEldarAeldariArch = isHalfEldar && /азуриан|azuriane|путь\s+аэльдари|аэльдари/i.test(String(context.arch?.group || ""));
+  const isYnnari = raceKey === "ynnari" || /ynnari|иннари/.test(raceLabel) || (!isHalfEldar && has(/ynnari|иннари/));
+  const isHarlequin = raceKey === "harlequin" || /harlequin|арлекин/.test(raceLabel) || (!isHalfEldar && !isYnnari && has(/harlequin|арлекин/));
+  const isExodite = raceKey === "exodite" || /exodite|экзодит/.test(raceLabel) || (!isHalfEldar && !isYnnari && !isHarlequin && has(/exodite|экзодит/));
+  const isDrukhari = raceKey === "drukhari" || /drukhari|друкхари/.test(raceLabel) || (!isHalfEldar && !isYnnari && !isHarlequin && has(/drukhari|друкхари/));
   const isAzuriane = raceKey === "azuriane" || /azuriane|азуриан/.test(raceLabel)
-    || (!isYnnari && !isHarlequin && !isExodite && !isDrukhari && has(/azuriane|азуриан|aeldari|eldar|эльдар/));
+    || (!isHalfEldar && !isYnnari && !isHarlequin && !isExodite && !isDrukhari && has(/azuriane|азуриан|aeldari|eldar|эльдар/));
   const hqDrukhariUnlock = isHarlequin && (
     pastKey === "drukhari"
     || /drukhari|друкхари/.test(pastLabel)
     || /^(shatteredMirage|brokenMirage)$/i.test(masqueId)
     || /разбитого миража|shattered\s*mirage|broken\s*mirage/i.test(masqueId)
   );
-  const drukhari = isDrukhari || isYnnari || hqDrukhariUnlock || has(/drukhari|друкхари/);
-  const harlequin = isHarlequin || isYnnari || has(/harlequin|арлекин/);
-  const aeldari = isAzuriane || isExodite || isHarlequin || isYnnari
-    || (!isDrukhari && has(/aeldari|eldar|эльдар|азуриан|ynnari|иннари|exodite|экзодит/));
+  const drukhari = isDrukhari || isYnnari || hqDrukhariUnlock || (!isHalfEldar && has(/drukhari|друкхари/));
+  const harlequin = isHarlequin || isYnnari || (!isHalfEldar && has(/harlequin|арлекин/));
+  const aeldari = isAzuriane || isExodite || isHarlequin || isYnnari || halfEldarAeldariArch
+    || (!isHalfEldar && !isDrukhari && has(/aeldari|eldar|эльдар|азуриан|ynnari|иннари|exodite|экзодит/));
   const anyEldar = drukhari || harlequin || aeldari;
   const align = String(context.align || "").toLowerCase();
   const heretic = align === "heretic" || has(/хаос|еретик|варп-кузнец|темн[а-я]*\s+механик/);
   const renegade = align === "renegade" || has(/ренегат|еретех/);
   const chaos = heretic || renegade || has(/chaos/);
-  const imperial = !anyEldar && !heretic;
+  const imperial = (!anyEldar || isHalfEldar) && !heretic;
   const mechanicus = !!context.arch?.isTechpriest || !!context.arch?.grantsImplants
     || has(/механик|mechanic|техножрец|еретех|технодесант|варп-кузнец|магос/);
   const skitarii = !!context.arch?.grantsWarPlate || has(/скитар|skitarii/);
@@ -226,7 +239,7 @@ export function effectiveGearRarity(doc, context = {}, folderPath = creationGear
   if (!anyEldar && itemAnyEldar) {
     shift = 3;
     reason = "ксеноснаряжение +3";
-  } else if (anyEldar && !itemAnyEldar && doc?.type === "implant") {
+  } else if (anyEldar && !isHalfEldar && !itemAnyEldar && doc?.type === "implant") {
     shift = itemPsybernetic ? 2 : 1;
     reason = itemPsybernetic ? "подгонка пси-кибернетики +2" : "подгонка аугметики +1";
   }

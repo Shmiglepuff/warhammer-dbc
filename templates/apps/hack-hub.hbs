@@ -1,0 +1,80 @@
+<div class="hk-hub-shell" data-hkhub-root>
+  <header class="hk-hub-head">
+    <div class="hk-hub-brand">
+      <div class="hk-ico-badge" aria-hidden="true"><i class="fa-solid fa-key"></i></div>
+      <div>
+        <h2 class="hk-hub-title">Конструктор Взломов ГМа</h2>
+        <div class="hk-hub-sub">
+          Персональная выдача мини-игр каждому игроку · Цепочки 1–5 этапов · Живой пульт
+        </div>
+      </div>
+    </div>
+
+    <div class="hk-hub-head-actions">
+      {{#if actor}}
+      <button type="button" class="hk-btn" data-hkhub-cyber data-tooltip="Ноосфера, Нумерика, Скрапкод, Техзорцизм и взлом предметов (ГМ)">
+        <i class="fa-solid fa-microchip"></i> Кибервойна
+      </button>
+      {{/if}}
+      <button type="button" class="hk-icon-btn" data-hkhub-refresh data-tooltip="Обновить сцену и статусы">
+        <i class="fa-solid fa-arrows-rotate"></i>
+      </button>
+    </div>
+  </header>
+
+  {{#if requests.length}}
+  <div class="hk-req-strip" role="region" aria-label="Входящие запросы игроков на взлом">
+    <div class="hk-req-head">
+      <span><i class="fa-solid fa-bell"></i> Входящие запросы игроков ({{requests.length}})</span>
+    </div>
+    <div class="hk-req-list">
+      {{#each requests}}
+      <div class="hk-req-row">
+        <div class="hk-req-info">
+          <strong>{{this.userName}}</strong>{{#if this.actorName}} <span class="hk-req-act">({{this.actorName}})</span>{{/if}}
+          <span class="hk-req-tgt">→ {{this.targetTitle}}</span>
+          <em class="hk-req-meta">Ур. {{this.level}} · {{this.gameLabel}}</em>
+        </div>
+        <div class="hk-req-btns">
+          <button type="button" class="hk-btn primary sm" data-hkreq-quick="{{this.requestId}}" data-tooltip="Сразу выдать мини-игру лично игроку {{this.userName}}">
+            <i class="fa-solid fa-bolt"></i> Выдать
+          </button>
+          <button type="button" class="hk-btn sm" data-hkreq-load="{{this.requestId}}" data-tooltip="Загрузить в конструктор для тонкой настройки">
+            <i class="fa-solid fa-sliders"></i> Настроить
+          </button>
+          <button type="button" class="hk-btn sm" data-hkreq-dismiss="{{this.requestId}}" data-tooltip="Отклонить запрос">×</button>
+        </div>
+      </div>
+      {{/each}}
+    </div>
+  </div>
+  {{/if}}
+
+  <nav class="hk-hub-tabs" role="tablist">
+    <button type="button" class="hk-tab {{#if isTabDesigner}}active{{/if}}" data-hkhub-tab="designer">
+      <i class="fa-solid fa-sliders"></i> Конструктор и Выдача
+    </button>
+    <button type="button" class="hk-tab {{#if isTabLibrary}}active{{/if}}" data-hkhub-tab="library">
+      <i class="fa-solid fa-book-bookmark"></i> Библиотека и Объекты
+      {{#if lockedDoorsCount}}<span class="hk-tab-badge">{{lockedDoorsCount}}</span>{{/if}}
+    </button>
+    <button type="button" class="hk-tab {{#if isTabLive}}active{{/if}}" data-hkhub-tab="live">
+      <i class="fa-solid fa-tower-broadcast"></i> Живой пульт
+      <span class="hk-tab-badge is-live" data-hkhub-live-badge {{#unless activeChallengesCount}}hidden{{/unless}}>{{activeChallengesCount}}</span>
+    </button>
+  </nav>
+
+  <div class="hk-hub-body">
+    {{#if isTabDesigner}}
+    {{> "systems/warhammer-dbc/templates/apps/hack-hub-gm.hbs"}}
+    {{/if}}
+
+    {{#if isTabLibrary}}
+    {{> "systems/warhammer-dbc/templates/apps/hack-hub-library.hbs"}}
+    {{/if}}
+
+    {{#if isTabLive}}
+    {{> "systems/warhammer-dbc/templates/apps/hack-hub-live.hbs"}}
+    {{/if}}
+  </div>
+</div>

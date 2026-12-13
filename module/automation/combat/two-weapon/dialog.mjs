@@ -18,8 +18,10 @@ import { MELEE_STANCES } from "../../../constants/combat.mjs";
 import { talentAttackContext } from "../../../constants/talent-mechanics.mjs";
 import { getCommandModifiers } from "../../../combat/command.mjs";
 import { _executeAttackRoll } from "../../../combat/attack.mjs";
-import { getModEffects, mergeWeaponPropEntries } from "../../../combat/weapon-mods.mjs";
+import { getModEffects, mergeWeaponPropEntries, effectiveRange, effectiveRoF } from "../../../combat/weapon-mods.mjs";
 import { resolveWeaponPropsList, aggregateAuto } from "../../../combat/weapon-properties.mjs";
+import { computeAimBonus, computeTargetAttackModifiers } from "../../../combat/target-modifiers.mjs";
+import { vehicleTargetAttackMods } from "../../../combat/vehicle-defense.mjs";
 import {
   calcTwoWeaponPenalty,
   reloadActionCost,
@@ -49,24 +51,83 @@ async function runSingleHandAttack(actor, weapon, handPenalty, extraMod, handLab
   let modAttackMod;
   let singleShotMod = 0;
   let wpAttackMod = 0;
+  let wp = {};
+  let modFx = {};
+  let loadedAmmo = null;
   let talentMod = 0;
   let commandBonus = 0;
   const isMelee = isMeleeWeapon(weapon);
   const isThrown = isThrownWeapon(weapon);
-  const rofMode = isMelee ? "melee" : (isThrown ? "throw" : "single");
+  let rofMode = isMelee ? "melee" : (isThrown ? "throw" : "single");
 
   try {
-    const modFx = getModEffects(actor, weapon);
-    modAttackMod = Number(modFx?.attackMod) || 0;
-    if (rofMode === "single") {
-      singleShotMod = Number(modFx?.singleShotMod) || 0;
+    modFx = getModEffects(actor, weapon);
+    const ammoId = weapon?.system?.loadedAmmoId;
+    if (!isMelee && ammoId) {
+      loadedAmmo = typeof actor?.items?.get === "function"
+        ? actor.items.get(ammoId)
+        : [...(actor?.items || [])].find(i => i?.id === ammoId) || null;
     }
-    const merged = mergeWeaponPropEntries(weapon, modFx);
-    const wp = aggregateAuto(resolveWeaponPropsList(merged));
+    if (!isMelee && !isThrown) {
+      const effRof = effectiveRoF(weapon, modFx, loadedAmmo);
+      rofMode = effRof.single > 0 ? "single" : effRof.semi > 0 ? "semi" : effRof.full > 0 ? "full" : "single";
+    }
+    modAttackMod = Number(modFx?.attackMod) || 0;
+    if (rofMode === "single") singleShotMod = Number(modFx?.singleShotMod) || 0;
+    else if (rofMode === "semi") modAttackMod += Number(modFx?.semiMod) || 0;
+    else if (rofMode === "full") modAttackMod += Number(modFx?.fullMod) || 0;
+    const merged = mergeWeaponPropEntries(weapon, modFx, loadedAmmo);
+    wp = aggregateAuto(resolveWeaponPropsList(merged));
     wpAttackMod = Number(wp?.attackMod) || 0;
   } catch {
     // Фоллбэк без Foundry global (foundry.utils.deepClone)
   }
+
+  let rangeMod = 0;
+  let shortRange = false;
+  let pointBlank = false;
+  let targetMod = 0;
+  let helpless = false;
+  let aimBonus = 0;
+  let aimed = false;
+  try {
+    const tgt = [...(globalThis.game?.user?.targets ?? [])][0] || null;
+    const tgtActor = tgt?.actor ?? null;
+    if (!isMelee && tgt && globalThis.canvas?.grid?.measurePath) {
+      const myTok = actor.token?.object || actor.getActiveTokens?.()[0] || null;
+      if (myTok?.center && tgt.center) {
+        const measured = globalThis.canvas.grid.measurePath([myTok.center, tgt.center]);
+        const dist = Number(measured?.distance) || 0;
+        const maxRng = effectiveRange(weapon, modFx, loadedAmmo, actor);
+        if (dist > 0 && maxRng > 0) {
+          if (dist <= 3) { pointBlank = true; shortRange = true; rangeMod = 30; }
+          else if (dist <= maxRng / 2) { shortRange = true; rangeMod = 10; }
+          else if (dist <= maxRng) { rangeMod = 0; }
+          else if (dist <= maxRng * 2) { rangeMod = -10; }
+          else if (dist <= maxRng * 3) { rangeMod = -30; }
+          else { rangeMod = -30; }
+        }
+      }
+    }
+    const isLaser = !isMelee && (weapon?.system?.weaponType === "laser" || weapon?.system?.weaponType === "las");
+    const vehDef = tgtActor?.type === "vehicle"
+      ? vehicleTargetAttackMods(tgtActor, { isMelee, isPointBlank: pointBlank, isLaser })
+      : null;
+    const tgtMods = computeTargetAttackModifiers(tgtActor, { isMelee, pointBlank, wp, vehDef });
+    targetMod = Number(tgtMods?.totalMod) || 0;
+    helpless = Boolean(tgtMods?.helpless);
+    const curAim = actor?.system?.aiming || "none";
+    const aimBlocked = Boolean(wp.noAim || (vehDef?.blockAim && !pointBlank));
+    if (curAim !== "none" && !aimBlocked) {
+      const aimExtra = (Number(modFx?.aimMod) || 0) + (Number(loadedAmmo?.system?.aimMod) || 0);
+      aimBonus = computeAimBonus(curAim, wp, rofMode, { blocked: false, extraAimMod: aimExtra });
+      aimed = true;
+      if (typeof actor.update === "function") await actor.update({ "system.aiming": "none" });
+    }
+  } catch {
+    // Фоллбэк без сцены / Foundry globals
+  }
+
   try {
     const tCtx = talentAttackContext(actor, weapon, { isMelee });
     for (const h of (tCtx?.hit || [])) {
@@ -85,15 +146,23 @@ async function runSingleHandAttack(actor, weapon, handPenalty, extraMod, handLab
   }
 
   const calc = computeTwoWeaponAttackThreshold(actor, weapon, handPenalty, extraMod, {
+    rofMode,
     modAttackMod,
     singleShotMod,
     wpAttackMod,
     talentMod,
-    commandBonus
+    commandBonus,
+    aimBonus,
+    rangeMod,
+    targetMod
   });
 
   if (typeof _executeAttackRoll === "function" && typeof globalThis.Roll === "function") {
     await _executeAttackRoll(actor, weapon, calc.charKey, calc.threshold, calc.rofMode, null, {
+      shortRange,
+      pointBlank,
+      helpless,
+      aimed,
       attackNote: `Бой двумя оружиями (${handLabel}): ${formatSigned(handPenalty)}${extraMod ? `, доп. ${formatSigned(extraMod)}` : ""}`
     });
     return { ok: true, usedSystem: true, threshold: calc.threshold, calc };

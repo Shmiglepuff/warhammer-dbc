@@ -335,7 +335,7 @@
 .warhammer-dbc.vehicle-sheet .veh-fire-item .veh-fire-weapon,
 .warhammer-dbc.vehicle-sheet .veh-add-bar .veh-add-stations {
   background: linear-gradient(180deg, var(--c-0e2a1a), var(--c-08160e)); border: 1px solid var(--cg-line);
-  color: var(--wh-text-dark); letter-spacing: 0.02em; transition: all 0.13s;
+  color: var(--wh-text-dark); letter-spacing: 0.02em; transition: color 0.13s, background-color 0.13s, border-color 0.13s, box-shadow 0.13s, transform 0.13s, opacity 0.13s;
 }
 .warhammer-dbc.vehicle-sheet .veh-action-btns button:hover,
 .warhammer-dbc.vehicle-sheet .veh-fire-item .veh-fire-weapon:hover,

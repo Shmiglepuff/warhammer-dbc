@@ -39,12 +39,12 @@ const SINGLE_CHAR_MAP = Object.freeze({
 
 function _parseCardThreshold(content) {
   const s = String(content || "");
-  const arrowMatches = [...s.matchAll(/Порог[^<]*?:?\s*<b>[-−+]?\d+<\/b>\s*→\s*<b>([-−+]?\d+)<\/b>/gi)];
+  const arrowMatches = [...s.matchAll(/(?:Порог|Предел)[^<]*?:?\s*<b>[-−+]?\d+<\/b>\s*→\s*<b>([-−+]?\d+)<\/b>/gi)];
   if (arrowMatches.length) {
     const n = parseInt(arrowMatches.at(-1)[1].replace("−", "-"), 10);
     if (Number.isFinite(n)) return n;
   }
-  const matches = [...s.matchAll(/Порог[^<]*?:?\s*<b>([-−+]?\d+)<\/b>/gi)];
+  const matches = [...s.matchAll(/(?:Порог|Предел)[^<]*?:?\s*<b>([-−+]?\d+)<\/b>/gi)];
   if (!matches.length) return null;
   const n = parseInt(matches.at(-1)[1].replace("−", "-"), 10);
   return Number.isFinite(n) ? n : null;

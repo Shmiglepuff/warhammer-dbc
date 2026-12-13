@@ -73,9 +73,11 @@ export function unnaturalRating(actor, charKey) {
   const rawTrait = Number(s.traitCharBonus?.[k]) || 0;
   const armorUnS = k === "s" ? (Number(s.armorUnS) || 0) : 0;
   const baseTrait = (k === "s" && armorUnS > 0) ? Math.max(rawTrait, armorUnS) : rawTrait;
-  return baseTrait - (k === "t" ? (Number(s.daemonicTb) || 0) : 0)
+  const traitWithoutDaemon = Math.max(0, baseTrait - (k === "t" ? (Number(s.daemonicTb) || 0) : 0));
+  return Math.max(0, traitWithoutDaemon
        + (Number(s.pathCharBonus?.[k]) || 0)
-       + (Number(s.characteristics?.[k]?.supernatural) || 0);
+       + (Number(s.aeUnnaturalBonus?.[k]) || 0)
+       + (Number(s.characteristics?.[k]?.supernatural) || 0));
 }
 
 /**

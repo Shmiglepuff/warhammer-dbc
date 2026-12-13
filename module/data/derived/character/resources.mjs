@@ -153,8 +153,12 @@ export function prepareResources(ctx) {
       const indepCap = Math.min(2, goldBlood + saintBlood + blessed);
       computedMax = Math.max(base, (chars.inf?.bonus ?? 0) + touched + indepCap);
       if (corNow >= 40) computedMax = Math.max(1, computedMax - 1);
+    } else if (system.race === "sslyth") {
+      const ssBase = Math.max(0, Number(actor?._source?.system?.fate?.base ?? system.fate?.base) || Number(_getFlag(actor, "warhammer-dbc", "fateRollValue")) || base || 1);
+      const blessed = items.some(i => itemHasMech(i, "blessed")) ? 1 : 0;
+      computedMax = ssBase + blessed;
     } else {
-      const heir = system.subrace === "heir" ? 1 : 0;
+      const heir = (system.subrace === "inheritor" || system.subrace === "heir") ? 1 : 0;
       const stepchild = (system.race === "beastman" && system.subrace !== "tzaangor") ? 1 : 0;
       const blunted = items.filter(i => itemHasMech(i, "blunted"))
         .reduce((m, i) => Math.max(m, Number(i.system?.rating) || Number(String(i.name).match(/\((\d+)\)/)?.[1]) || 1), 0);
@@ -213,8 +217,12 @@ export function prepareResources(ctx) {
     // DoomBC Core стр. 105: Virtual Memory (+2⚙/стек) работает ТОЛЬКО при подключении к Ноосфере.
     // Фреймы: Максимус (+5⚙ макс.), Лексмеханик (+1⚙/Ход), Эксплоратор (−1⚙/Ход), Абейянт (+2⚙/Ход, Poor +1⚙).
     const virtBonus = noosState.connected ? virtMem * 2 : 0;
-    system.cognition.max   = Math.max(0, ib + virtBonus + (frameState?.cognitionMaxMod || 0));
-    system.cognition.regen = Math.max(0, Math.ceil(ib / 2) + (frameState?.cognitionRegenMod || 0) + implantCogRegenBonus);
+    const autoMax = Math.max(0, ib + virtBonus + (frameState?.cognitionMaxMod || 0));
+    const manualMod = Math.trunc(Number(actor?._source?.system?.cognition?.bonusMax ?? system.cognition.bonusMax) || 0);
+    system.cognition.autoMax  = autoMax;
+    system.cognition.bonusMax = manualMod;
+    system.cognition.max      = Math.max(0, autoMax + manualMod);
+    system.cognition.regen    = Math.max(0, Math.ceil(ib / 2) + (frameState?.cognitionRegenMod || 0) + implantCogRegenBonus);
     if ((system.cognition.value || 0) > system.cognition.max) {
       system.cognition.value = system.cognition.max;
     }

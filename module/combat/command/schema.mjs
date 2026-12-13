@@ -69,12 +69,21 @@ export function sanitizeSquadPayload(raw, prev = null, { memberFilter = null } =
     ? raw.id
     : (prev?.id || foundry.utils.randomID(10));
   const commanderId = typeof raw.commanderId === "string" ? raw.commanderId.slice(0, 48) : (prev?.commanderId || "");
-  const commanderUuid = typeof raw.commanderUuid === "string" ? raw.commanderUuid.slice(0, 160) : (prev?.commanderUuid || "");
+  const cmdIdChanged = typeof raw.commanderId === "string" && prev && raw.commanderId !== prev.commanderId;
+  const rawCmdUuid = typeof raw.commanderUuid === "string" ? raw.commanderUuid.slice(0, 160) : "";
+  const commanderUuid = (cmdIdChanged && (!rawCmdUuid || rawCmdUuid === (prev?.commanderUuid || "")))
+    ? (commanderId ? (globalThis.game?.actors?.get?.(commanderId)?.uuid || "") : "")
+    : (typeof raw.commanderUuid === "string" ? rawCmdUuid : (prev?.commanderUuid || ""));
   const leaderId = typeof raw.leaderId === "string" ? raw.leaderId.slice(0, 48) : (prev?.leaderId || "");
-  const leaderUuid = typeof raw.leaderUuid === "string" ? raw.leaderUuid.slice(0, 160) : (prev?.leaderUuid || "");
+  const ldrIdChanged = typeof raw.leaderId === "string" && prev && raw.leaderId !== prev.leaderId;
+  const rawLdrUuid = typeof raw.leaderUuid === "string" ? raw.leaderUuid.slice(0, 160) : "";
+  const leaderUuid = (ldrIdChanged && (!rawLdrUuid || rawLdrUuid === (prev?.leaderUuid || "")))
+    ? (leaderId ? (globalThis.game?.actors?.get?.(leaderId)?.uuid || "") : "")
+    : (typeof raw.leaderUuid === "string" ? rawLdrUuid : (prev?.leaderUuid || ""));
   const cmdActor = resolveCmdActor({ uuid: commanderUuid, id: commanderId });
   const hasCam = cmdActor ? detectLeadershipTalents(cmdActor).flags.camaraderie : false;
-  const baseCohesion = clampStartCohesion(Number(raw.baseCohesion ?? prev?.baseCohesion ?? 10) || 10, hasCam);
+  const rawBase = Number(raw.baseCohesion ?? prev?.baseCohesion ?? 10);
+  const baseCohesion = clampStartCohesion(Number.isFinite(rawBase) ? rawBase : 10, hasCam);
   const cohesion = clampCohesion(Number(raw.cohesion ?? prev?.cohesion ?? baseCohesion) || 0);
   const role = VALID_ROLES.has(raw.role) ? raw.role : (prev?.role || "commander");
   const presenceMode = VALID_PRESENCE_MODES.has(raw.presenceMode) ? raw.presenceMode : (prev?.presenceMode || "extreme");

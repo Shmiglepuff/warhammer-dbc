@@ -77,7 +77,6 @@ export async function applyCreationOrigins(sheet, ctx) {
         : tr.name;
       if (existingNames.has(traitName)) continue;
       existingNames.add(traitName);
-      const roleFx = (isRoleMask && aelBundle.roleMaskObj.id === "light") ? { initMod: 1, speedMod: 1 } : {};
       toCreate.push({
         name: traitName,
         type: "trait",
@@ -87,7 +86,7 @@ export async function applyCreationOrigins(sheet, ctx) {
           source: tr.source || "Происхождение Аэльдари",
           hasRating: false,
           rating: 0,
-          effects: { charBonusStat: "", charBonusValue: 0, armourAll: 0, fearRating: 0, sizeMod: 0, ...roleFx }
+          effects: { charBonusStat: "", charBonusValue: 0, armourAll: 0, fearRating: 0, sizeMod: 0 }
         }
       });
     }

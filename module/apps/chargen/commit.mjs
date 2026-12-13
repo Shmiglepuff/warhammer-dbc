@@ -83,6 +83,8 @@ export class CharGenCommitMixin {
           : null,
         activePathKey: walksPaths(S) ? (S.activePathKey || "") : undefined,
         aeldariOrigin,
+        archCharPicks: { ...(S.archCharPicks || {}) },
+        subCharPicks: { ...(S.subCharPicks || {}) },
         archKey: S.archKey, ynnariPast: S.ynnariPast, harlequinPast: S.harlequinPast,
         navigatorHouse: this.navigatorHouse ? { key: this.navigatorHouse.key, mutationKey: S.navigatorMutation } : null,
         spliceAdaptations: S.raceKey === "splice"

@@ -60,14 +60,18 @@ export function registerActionWheel() {
   const C = CONFIG.Token?.hudClass ?? foundry.applications?.hud?.TokenHUD;
   if (!C || C.prototype._whWheel) return;
   const orig = C.prototype.bind;
+  let bindSeq = 0;
   C.prototype.bind = async function (object, ...rest) {
+    const seq = ++bindSeq;
     if (shouldOpenWheel(object)) {
       try { await this.close?.(); } catch { /* ignore */ }
       try {
         const m = await _loadWheel();
+        if (seq !== bindSeq || !object?.actor) return this;
         m.openWheel(object);
       } catch (err) {
         console.error("warhammer-dbc | action-wheel load:", err);
+        if (seq !== bindSeq) return this;
         return await orig.call(this, object, ...rest);
       }
       return this;

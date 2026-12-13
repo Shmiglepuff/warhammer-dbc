@@ -24,7 +24,7 @@ import {
   splitTopLevel,
   parseEliteCharParts
 } from "./utils.mjs";
-import { resolveCanonicalItem, diffItemPatch } from "./match-diff.mjs";
+import { resolveCanonicalItem, diffItemPatch, canonicalEffectsFor } from "./match-diff.mjs";
 
 function computeUpdatedMarkerBonuses(charParts, prevBonuses = []) {
   const usedPrev = new Set();
@@ -339,7 +339,7 @@ function planEliteSync(actor, catalog, items, { actorPatch, mergeItemUpdate, ite
       const resetSystem = {
         ...cloneVal(TRAIT_SYSTEM_RESET),
         ...newSys,
-        effects: {
+        effects: canonicalEffectsFor("trait", newSys.effects) || {
           ...cloneVal(TRAIT_FX0),
           ...(newSys.effects && typeof newSys.effects === "object" ? newSys.effects : {})
         }

@@ -31,7 +31,7 @@ const ORIGIN_EXTRAS = {
   "Сломанный Пленник":          {},
   "Наёмник по Контракту":       { skills: ["Charm", "Deceive"] },
   "Последний из Павшей Банды":  { skills: ["Survival"] },
-  "Падший":                     { skills: ["Forbidden Lore (Astartes)+10"] },
+  "Падший":                     { skills: ["Forbidden Lore (Astartes)+10"], talents: ["Hatred (Тёмные Ангелы)"] },
   "Призванный Видением":        {}
 };
 const build = (list, prefix, cloaked) => list.map((o, i) => ({

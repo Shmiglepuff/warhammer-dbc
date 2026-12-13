@@ -160,6 +160,7 @@ export function bindCombat(html) {
       const okProp = mProps.some(p => techDef.propReq.includes(p.key));
       if (!okProp) {
         ui.notifications.warn(`Приём «${techDef.label}» требует оружие со свойством ${techDef.propReq.join(" или ")}.`);
+        return;
       }
     }
 

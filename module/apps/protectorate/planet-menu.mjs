@@ -7,7 +7,10 @@ import {
 } from "../../constants/star-system.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { WhDialog } from "../../helpers/dialog.mjs";
-import { openEditImprovementDialog, openTitheDialog } from "./dialogs.mjs";
+import { openEditImprovementDialog, openTitheDialog, openBuildImprovementDialog as openStrategicBuildDialog } from "./dialogs.mjs";
+import { extractiumList } from "./state.mjs";
+import { getProtectorateState, invalidateProtectorateCache } from "./store.mjs";
+import { enqueueBuild } from "./actions.mjs";
 
 const RAW_KEYS = Object.entries(RESOURCE_TYPES).filter(([, d]) => d.cat === "raw").map(([k]) => k);
 
@@ -54,12 +57,15 @@ export function openPlanetContextMenu(ev, actorId, itemId, onRefresh = null) {
   const actor = game.actors.get(actorId);
   const item = actor?.items.get(itemId);
   if (!item) return;
+  const isGM = !!game.user?.isGM;
+  if (!isGM && !actor.isOwner) return;
 
   const doRefresh = () => {
+    invalidateProtectorateCache();
     if (typeof onRefresh === "function") onRefresh();
   };
   const base = item.system.resources || {};
-  const inst = Array.isArray(item.system.extractiums) ? [...item.system.extractiums] : [];
+  const inst = extractiumList(item.system.extractiums);
   const avail = RAW_KEYS.filter(k => (Number(base[k]) || 0) > 0);
 
   closePlanetContextMenu();
@@ -79,7 +85,7 @@ export function openPlanetContextMenu(ev, actorId, itemId, onRefresh = null) {
   };
   _closePlanetMenu = cleanup;
 
-  if (avail.length) {
+  if (isGM && avail.length) {
     const sec = document.createElement("div");
     sec.className = "wh-extr-sub";
     sec.textContent = "ЭКСТРАКЦИУМЫ";
@@ -93,7 +99,17 @@ export function openPlanetContextMenu(ev, actorId, itemId, onRefresh = null) {
       it.addEventListener("click", async () => {
         cleanup();
         try {
-          await item.update({ "system.extractiums": on ? inst.filter(x => x !== k) : [...inst, k] });
+          if (on) {
+            await item.update({ "system.extractiums": inst.filter(x => x !== k) });
+          } else {
+            const st = getProtectorateState();
+            await enqueueBuild(actor, item, {
+              kind: "extractium",
+              label: `Экстракциум: ${RESOURCE_TYPES[k]?.label || k}`,
+              cat: "extractium",
+              payload: { resourceKey: k }
+            }, { instant: !!st.sandboxMode });
+          }
           doRefresh();
         } catch (err) {
           console.error("warhammer-dbc | planet-menu extractium toggle:", err);
@@ -104,11 +120,12 @@ export function openPlanetContextMenu(ev, actorId, itemId, onRefresh = null) {
     }
   }
 
-  const imps = item.system.improvements || [];
+  const rawImps = item.system.improvements || [];
+  const imps = isGM ? rawImps : rawImps.filter(im => !im.hidden && (!im.secret || !!item.system.revealed));
   if (imps.length > 0) {
     const impSec = document.createElement("div");
     impSec.className = "wh-extr-sub";
-    impSec.textContent = `УЛУЧШЕНИЯ · ${imps.length} (✎ · ✕)`;
+    impSec.textContent = isGM ? `УЛУЧШЕНИЯ · ${imps.length} (✎ · ✕)` : `УЛУЧШЕНИЯ · ${imps.length}`;
     menu.appendChild(impSec);
     const listBox = document.createElement("div");
     listBox.className = "wh-imp-list";
@@ -118,45 +135,47 @@ export function openPlanetContextMenu(ev, actorId, itemId, onRefresh = null) {
       const it = document.createElement("div");
       it.className = "wh-extr-item wh-imp-row";
       it.setAttribute("data-tooltip", impTooltip(imp, cat));
-      it.innerHTML = `<span class="wh-imp-name">${cat ? `<img src="${esc(cat.svg)}"/>` : ""}<span class="wh-imp-txt">${esc(imp.name)}</span></span><span class="wh-imp-tools"><b class="wh-imp-edit" data-tooltip="Изменить улучшение">✎</b><b class="wh-imp-del" data-tooltip="Удалить" style="color:#f66;">✕</b></span>`;
-      it.querySelector(".wh-imp-edit").addEventListener("click", clickEv => {
-        clickEv.stopPropagation();
-        cleanup();
-        openEditImprovementDialog(actor, item, imp, doRefresh);
-      });
-      it.querySelector(".wh-imp-del").addEventListener("click", async clickEv => {
-        clickEv.stopPropagation();
-        cleanup();
-        try {
-          await item.update({ "system.improvements": (item.system.improvements || []).filter(x => x.id !== imp.id) });
-          doRefresh();
-        } catch (err) {
-          console.error("warhammer-dbc | planet-menu delete improvement:", err);
-          ui.notifications?.error?.("Не удалось удалить улучшение.");
-        }
-      });
+      it.innerHTML = `<span class="wh-imp-name">${cat ? `<img src="${esc(cat.svg)}"/>` : ""}<span class="wh-imp-txt">${esc(imp.name)}</span></span>${isGM ? `<span class="wh-imp-tools"><b class="wh-imp-edit" data-tooltip="Изменить улучшение">✎</b><b class="wh-imp-del" data-tooltip="Удалить" style="color:#f66;">✕</b></span>` : ""}`;
+      if (isGM) {
+        it.querySelector(".wh-imp-edit")?.addEventListener("click", clickEv => {
+          clickEv.stopPropagation();
+          cleanup();
+          openEditImprovementDialog(actor, item, imp, doRefresh);
+        });
+        it.querySelector(".wh-imp-del")?.addEventListener("click", async clickEv => {
+          clickEv.stopPropagation();
+          cleanup();
+          try {
+            await item.update({ "system.improvements": (item.system.improvements || []).filter(x => x.id !== imp.id) });
+            doRefresh();
+          } catch (err) {
+            console.error("warhammer-dbc | planet-menu delete improvement:", err);
+            ui.notifications?.error?.("Не удалось удалить улучшение.");
+          }
+        });
+      }
       listBox.appendChild(it);
     }
   }
 
-  const sep = document.createElement("div");
-  sep.className = "wh-extr-sub";
-  sep.textContent = "ДЕЙСТВИЯ";
-  menu.appendChild(sep);
+  if (isGM) {
+    const sep = document.createElement("div");
+    sep.className = "wh-extr-sub";
+    sep.textContent = "ДЕЙСТВИЯ";
+    menu.appendChild(sep);
 
-  const build = document.createElement("div");
-  build.className = "wh-extr-item";
-  build.innerHTML = `<span>🏗 Построить улучшение…</span>`;
-  build.addEventListener("click", () => { cleanup(); openBuildImprovementDialog(actor, item, doRefresh); });
-  menu.appendChild(build);
+    const build = document.createElement("div");
+    build.className = "wh-extr-item";
+    build.innerHTML = `<span>🏗 Построить улучшение…</span>`;
+    build.addEventListener("click", () => { cleanup(); openStrategicBuildDialog(actor, item, doRefresh); });
+    menu.appendChild(build);
 
-  const tithe = document.createElement("div");
-  tithe.className = "wh-extr-item";
-  tithe.innerHTML = `<span>🏛 Десятина…</span>`;
-  tithe.addEventListener("click", () => { cleanup(); openTitheDialog(actor, item, doRefresh); });
-  menu.appendChild(tithe);
+    const tithe = document.createElement("div");
+    tithe.className = "wh-extr-item";
+    tithe.innerHTML = `<span>🏛 Десятина…</span>`;
+    tithe.addEventListener("click", () => { cleanup(); openTitheDialog(actor, item, doRefresh); });
+    menu.appendChild(tithe);
 
-  if (game.user.isGM) {
     const cap = document.createElement("div");
     cap.className = "wh-extr-item";
     cap.innerHTML = `<span>★ Назначить столицей</span>`;

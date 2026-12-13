@@ -74,5 +74,6 @@ export const SKILL_RANKS = {
   knows:     { label: "Знает",           bonus:   0 },
   trained:   { label: "Тренированное",   bonus:  10 },
   veteran:   { label: "Опытный",         bonus:  20 },
-  expert:    { label: "Ветеран",         bonus:  30 }
+  expert:    { label: "Ветеран",         bonus:  30 },
+  master:    { label: "Мастер",          bonus:  40 }
 };

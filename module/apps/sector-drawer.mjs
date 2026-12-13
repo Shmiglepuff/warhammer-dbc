@@ -107,11 +107,16 @@ export function initSectorDrawer() {
       if (i?.parent?.type === "starSystem" || (i?.parent?.type === "ship" && atlasRaw()?.ships?.[i.parent.id])) refreshSectorDrawer();
     });
   }
+  let resizeRaf = 0;
   window.addEventListener("resize", () => {
-    if (!D.open || D.tab !== "map") return;
-    if (D.layer === "system") { const host = document.querySelector(`#${EL_ID} .sx-sysview`); if (host) applyCam(host); }
-    else scheduleMap();
-  });
+    if (!D.open || D.tab !== "map" || resizeRaf) return;
+    resizeRaf = requestAnimationFrame(() => {
+      resizeRaf = 0;
+      if (!D.open || D.tab !== "map") return;
+      if (D.layer === "system") { const host = document.querySelector(`#${EL_ID} .sx-sysview`); if (host) applyCam(host); }
+      else scheduleMap();
+    });
+  }, { passive: true });
 }
 
 export function toggleSectorDrawer(force) {

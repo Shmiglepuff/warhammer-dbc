@@ -5,6 +5,7 @@
 
 import { CHARACTERISTICS } from "../../../constants/characteristics.mjs";
 import { removeAblativeLayer } from "../../../automation/combat/ablative-undo.mjs";
+import { toggleFrenzy } from "../../../automation/core/derived/frenzy.mjs";
 import { WhDialog as Dialog } from "../../../helpers/dialog.mjs";
 import { esc } from "../../../helpers/html.mjs";
 import { buildPsySustainUpdate } from "../shared.mjs";
@@ -240,27 +241,41 @@ export function bindActiveBuffs(html) {
     });
   });
 
-  // Отключить все включённые не-статусные ActiveEffect на актёре в 1 клик.
+  // Отключить все включённые не-статусные ActiveEffect (как на актёре, так и перенесённые с предметов) в 1 клик.
   rootEl.querySelectorAll(".ae-disable-all-btn").forEach(btn => {
     if (btn.dataset.whEditBound) return;
     btn.dataset.whEditBound = "1";
     btn.addEventListener("click", async ev => {
       ev.preventDefault(); ev.stopPropagation();
-      const updates = [];
-      for (const ef of (this.actor.effects || [])) {
-        if (ef.disabled) continue;
+      const isToggleable = (ef) => {
+        if (!ef || ef.disabled) return false;
         const changes = Array.isArray(ef.changes) ? ef.changes : [];
         const hasPsy = Boolean(ef.flags?.["warhammer-dbc"]?.psyEffect);
         const statuses = ef.statuses ? [...ef.statuses] : [];
-        if (!changes.length && !hasPsy && statuses.length) continue;
-        updates.push({ _id: ef.id, disabled: true });
+        return !(!changes.length && !hasPsy && statuses.length);
+      };
+      const actorUpdates = [];
+      for (const ef of (this.actor.effects || [])) {
+        if (isToggleable(ef)) actorUpdates.push({ _id: ef.id, disabled: true });
       }
-      if (!updates.length) {
+      const itemUpdates = [];
+      for (const item of (this.actor.items || [])) {
+        const ids = [];
+        for (const ef of (item.effects || [])) {
+          if (ef.transfer && isToggleable(ef)) ids.push({ _id: ef.id, disabled: true });
+        }
+        if (ids.length) itemUpdates.push({ item, updates: ids });
+      }
+      if (!actorUpdates.length && !itemUpdates.length) {
         ui.notifications?.info("Нет активных эффектов для отключения.");
         return;
       }
       try {
-        await this.actor.updateEmbeddedDocuments("ActiveEffect", updates);
+        if (actorUpdates.length) await this.actor.updateEmbeddedDocuments("ActiveEffect", actorUpdates);
+        for (const { item, updates } of itemUpdates) {
+          await item.updateEmbeddedDocuments("ActiveEffect", updates);
+        }
+        if (itemUpdates.length) this.render(false);
       } catch (err) {
         console.error("warhammer-dbc | disable all ActiveEffects:", err);
         ui.notifications?.error(`Не удалось отключить эффекты: ${err?.message || err}`);
@@ -299,7 +314,7 @@ export function bindActiveBuffs(html) {
         } else if (kind === "ablative" && layerId) {
           await removeAblativeLayer(this.actor, layerId);
         } else if (kind === "frenzy") {
-          await this.actor.update({ "system.frenzyActive": false });
+          await toggleFrenzy(this.actor, false);
         } else if (kind === "stance") {
           await this.actor.update({ "system.meleeStance": "standard" });
         }

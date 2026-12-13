@@ -264,7 +264,7 @@ export const RACES = {
     woundsMod: -4,
     bonusRolls: 1, bonusPoints: 4, charShift: 1,
     size: -1,
-    skills:  "Common Lore (любые 2), Linguistics (Low Gothic), Sleight of Hand +10, Stealth +10, Trade (Cook + любое 1)",
+    skills:  "Common Lore (любые 2), Linguistics (Low Gothic), Sleight of Hand +10, Stealth +10, Trade (Cook, любое 1)",
     gear:    "5 элементов до R1 (2 Good.Q, 1 Best.Q), Vox-Bead",
     talents: ["Combat Sense", "Heightened Senses (Sight, Smell, Taste)"],
     traits: [
@@ -651,6 +651,7 @@ export const SUBRACE_DATA = {
   // ── Субрасы Зверолюда (посвящённые Богам Хаоса) ─────────────────────────
   slaangor: {
     label: "Слаангор", cost: 750, god: "Слаанеш", parent: "beastman",
+    removesTraits: ["Digitigrade"],
     effect: "Не может потерять покровительство Слаанеш. +5 A, +5 P, Трейт Digitigrade (3). За полное действие и Очко Бесчестия превращает руку в Клешню (Deadly Natural Weapons) до конца боя/сцены. Искушение наслаждением — тест W+10. Открывает доступ к Таланту 3-го ур. Slaangor Fiendblood (приобретается за XP).",
     charMods: { ag: 5, per: 5 },
     traits: [

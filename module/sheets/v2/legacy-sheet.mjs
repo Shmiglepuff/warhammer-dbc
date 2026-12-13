@@ -307,7 +307,7 @@ export function LegacySheetMixin(Base) {
       if (typeof this._onDrop !== "function" && typeof this._canDragDrop !== "function") return;
       if (part.dataset) part.dataset.whDragBound = "1";
       new DragDropCls({
-        dragSelector: null,
+        dragSelector: "[data-item-id]:not([draggable='false'])",
         dropSelector: null,
         permissions: {
           dragstart: this._canDragStart.bind(this),

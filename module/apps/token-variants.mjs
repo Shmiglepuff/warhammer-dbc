@@ -36,8 +36,9 @@ function currentImg(tokenDoc) {
  */
 async function applyVariant(tokenDoc, img, alsoPrototype) {
   await tokenDoc.update({ "texture.src": img });
-  if (alsoPrototype && tokenDoc.actor?.isOwner) {
-    await tokenDoc.actor.update({ "prototypeToken.texture.src": img });
+  const protoActor = tokenDoc.baseActor ?? globalThis.game?.actors?.get?.(tokenDoc.actorId) ?? tokenDoc.actor;
+  if (alsoPrototype && protoActor?.isOwner) {
+    await protoActor.update({ "prototypeToken.texture.src": img });
   }
 }
 

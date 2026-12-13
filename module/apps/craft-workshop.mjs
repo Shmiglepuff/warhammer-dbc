@@ -112,8 +112,8 @@ export class CraftWorkshop extends BaseApp {
     if (proj._draft) {
       const clean = { ...proj };
       delete clean._draft;
-      delete proj._draft;
       ok = await upsertCraftProject(clean);
+      if (ok) delete proj._draft;
     } else {
       ok = await patchCraftProject(proj.id, patch);
     }
@@ -131,7 +131,7 @@ export class CraftWorkshop extends BaseApp {
 
   async _prepareContext(options) {
     registerCraftRefresher(this._onWorldSync);
-    this._loadFromWorld();
+    if (!this.projects?.length) this._loadFromWorld();
     await ensureTemplates(CRAFT_SUBTEMPLATES);
     return { ...(await super._prepareContext(options)), ...this.getData() };
   }

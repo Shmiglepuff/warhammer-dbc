@@ -154,8 +154,9 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
     }
     const ratingVal = parseInt(ds.wpRating || dmgFormula || "0", 10) || 0;
     const haywireBonus = parseInt(ds.wpHaywireMod || "0", 10) || 0;
+    const armorHaywireRed = actor.type !== "vehicle" ? Math.max(0, Number(actor.system?.absorption?.haywireReduce) || 0) : 0;
     const hRoll = await new Roll("1d10").evaluate();
-    const hVal  = hRoll.total + haywireBonus;
+    const hVal  = hRoll.total + haywireBonus - armorHaywireRed;
     const entry = haywireTableResult(hVal);
     const radiusNote = ratingVal > 0 ? ` · Радиус сферы: <b>${ratingVal} м</b>` : "";
     const warpNote = (actor.type === "vehicle" && isHaywireImmune && isWarpOrPsy)
@@ -165,13 +166,70 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
       speaker: ChatMessage.getSpeaker({ actor }),
       content: `<div class="wh-roll-result">
         <div class="roll-header">${rollIcon("bolt", "#6fe6ff")}${safeLabel} → ${esc(actor.name)}</div>
-        <div class="roll-dice">1d10${haywireBonus ? ` ${haywireBonus > 0 ? "+" : ""}${haywireBonus}` : ""} = <b>${hVal}</b>${radiusNote}</div>
+        <div class="roll-dice">1d10${haywireBonus ? ` ${haywireBonus > 0 ? "+" : ""}${haywireBonus}` : ""}${armorHaywireRed ? ` − ${armorHaywireRed} (броня)` : ""} = <b>${hVal}</b>${radiusNote}</div>
         <div class="roll-outcome"><b>${esc(entry.tier)} (${esc(entry.range)}):</b> ${esc(entry.text)}</div>
         ${warpNote}
         <div class="roll-threshold" style="font-size:0.82em;opacity:.85;">Интенсивность поля снижается на 2 в конце каждого Хода.</div>
       </div>`,
       rolls: [hRoll],
       sound: CONFIG.sounds.dice
+    }, rollMode));
+    return;
+  }
+
+  // Рад (X) (DoomBC, стр. 168): автоматический урон X в T при пробитии брони; 10+ за бой → T+0 после боя.
+  if (kind === "rad" || propKey === "rad") {
+    const rawRad = String(ds.wpRating || dmgFormula || "1").trim() || "1";
+    const radRolls = [];
+    let radDmg = 1;
+    const canRollRad = typeof globalThis.Roll?.validate !== "function" || globalThis.Roll.validate(rawRad);
+    if (canRollRad) {
+      try {
+        const rRoll = await new Roll(rawRad).evaluate();
+        radRolls.push(rRoll);
+        radDmg = Math.max(1, Number(rRoll.total) || 1);
+      } catch {
+        radDmg = Math.max(1, parseInt(rawRad, 10) || 1);
+      }
+    } else {
+      radDmg = Math.max(1, parseInt(rawRad, 10) || 1);
+    }
+    const curRad = Math.max(0, Number(actor.system?.conditions?.radiationLevel) || 0);
+    const nextRad = curRad + radDmg;
+    const patch = {
+      "system.conditions.radiation": true,
+      "system.conditions.radiationLevel": nextRad
+    };
+    let tDmgLine = "";
+    if (actor.type !== "vehicle") {
+      const curTDmg = Math.max(0, Number(actor.system?.charDamage?.t) || 0);
+      const nextTDmg = curTDmg + radDmg;
+      patch["system.charDamage.t"] = nextTDmg;
+      tDmgLine = ` · Урон в Стойкость (T): <b>+${radDmg}</b> (всего: <b>${nextTDmg}</b>)`;
+    }
+    const okPatch = await _commitTargetPatch(token, actor, patch, attackMessageId);
+    const sicknessWarn = (actor.type !== "vehicle" && nextRad >= 10)
+      ? `<div class="roll-threshold" style="color:#ff9b6a;"><b>⚠️ Накоплено ${nextRad} ≥ 10 урона от радиации:</b> после боя цель проходит тест <b>T+0</b> или получает лучевую болезнь.</div>`
+      : "";
+    await ChatMessage.create(applyChatMode({
+      speaker: ChatMessage.getSpeaker({ actor }),
+      content: `<div class="wh-roll-result">
+        <div class="roll-header">${rollIcon("skull", "#b8ff6b")}${safeLabel} (${esc(rawRad)}) → ${esc(actor.name)}</div>
+        <div class="roll-dice">Облучение: <b>${radDmg}</b>${tDmgLine}</div>
+        <div class="roll-threshold">Накопленная радиация за бой: <b>${nextRad}</b>${!actor.isOwner && okPatch ? " (отправлено ГМу)" : ""}</div>
+        ${sicknessWarn}
+      </div>`,
+      rolls: radRolls,
+      ...(radRolls.length ? { sound: CONFIG.sounds.dice } : {})
+    }, rollMode));
+    return;
+  }
+
+  // Иммунитет брони к Ослеплению (Авто-чувства, Фотовизор и т.п.)
+  if (condition === "blinded" && actor.system?.absorption?.immuneBlinding) {
+    await ChatMessage.create(applyChatMode({
+      speaker: ChatMessage.getSpeaker({ actor }),
+      content: `<div class="wh-roll-result"><div class="roll-header">${safeLabel} → ${esc(actor.name)}</div><div class="roll-outcome"><span class="roll-success">Иммунитет к Ослеплению (системы брони / визор) — эффект не наложен.</span></div></div>`
     }, rollMode));
     return;
   }
@@ -201,7 +259,7 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
   // Тест сопротивления цели
   let resisted = false, rollHtml = "", deg = 1;
   let effChar = testChar;
-  if (kind === "monofilament") {
+  if (kind === "monofilament" || propKey === "snare") {
     const agV = actor.system.characteristics?.ag?.total ?? 0;
     const sV  = actor.system.characteristics?.s?.total ?? 0;
     effChar = agV >= sV ? "ag" : "s";
@@ -271,12 +329,14 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
         update[`system.conditions.${levelField}`] = Math.max(cur, lvl);
         applied.push(`${safeLabel} (${useRounds ? "раундов" : "ур."}: ${lvl})`);
       } else {
+        const poisonRnd = (cond === "poisoned" && perDoP) ? (oddDoP ? Math.ceil(deg / 2) : deg) : 0;
         applied.push(
           cond === "prone" ? "Сбита с ног"
             : cond === "helpless" ? "Беспомощна"
               : cond === "pinned" ? (kind === "monofilament" ? "Связана (Моносеть)" : "Прижата")
                 : cond === "stupor" ? "Ступор (Сновидение)"
-                  : safeLabel
+                  : (cond === "poisoned" && poisonRnd > 0) ? `${safeLabel} (раундов: ${poisonRnd})`
+                    : safeLabel
         );
       }
     }
@@ -340,6 +400,9 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
 
   // Доп. урон (с проверкой Roll.validate + try/catch для защиты от неразбираемых формул вроде "Xd5")
   let dmgNote = "";
+  const toxicCustomDmg = (propKey === "toxic" && String(ds.wpRating2 || "").trim() && String(ds.wpRating2).trim() !== "0")
+    ? String(ds.wpRating2).trim()
+    : "";
   const effDmgFormula = isFlame ? ""
     : (kind === "vibro" && actor.type === "vehicle") ? ""
     : (kind === "distortion" && actor.type === "vehicle") ? String(ratingVal)
@@ -347,7 +410,7 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
     : (!resisted && kind === "bane") ? String(deg)
     : (!resisted && (kind === "vibro" || kind === "distortion")) ? String(ratingVal + deg)
     : (kind === "monofilament" || kind === "challenge") ? ""
-    : String(dmgFormula || "").trim();
+    : (toxicCustomDmg || String(dmgFormula || "").trim());
   if (!resisted && effDmgFormula) {
     const canRoll = typeof globalThis.Roll?.validate !== "function" || globalThis.Roll.validate(effDmgFormula);
     if (canRoll) {
@@ -357,7 +420,7 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
         const dmg = Math.max(0, Number(dmgRoll.total) || 0);
         if (dmg > 0) {
           const extraDmgType = kind === "grav" ? "impact"
-            : kind === "bane" ? "chemical"
+            : (kind === "bane" || propKey === "toxic") ? "chemical"
             : (kind === "distortion" || kind === "vibro") ? "blast"
             : "energy";
           const extraSubtype = kind === "grav" ? "Cr" : "";

@@ -19,9 +19,10 @@
     <div class="tcx-gauge tcx-cog">
       <div class="tcx-g-head">{{{techIcon "cognition"}}} <span>КОГНИЦИЯ</span>
         {{#if cognition.upkeep}}<em class="tcx-upkeep" data-tooltip="Поддержание активных Процессов и Славословий за ход">−{{cognition.upkeep}}/ход</em>{{/if}}
+        {{#if cognition.bonusMax}}<button type="button" class="cognition-max-reset tcx-bonus cg-raw" data-tooltip="Ручная поправка пула ({{cognition.bonusMaxStr}} от авто {{cognition.autoMax}}). Клик — вернуть авторасчёт (Int.b + бонусы)">{{cognition.bonusMaxStr}}</button>{{/if}}
         <button type="button" class="cognition-rest-btn tcx-mini" data-tooltip="Начало Хода: +½ Int.b Когниции{{#if cognition.upkeep}} (учитывает поддержание −{{cognition.upkeep}}/ход){{/if}}">↻ +{{system.cognition.regen}}</button>
       </div>
-      <div class="tcx-g-read"><input type="number" class="cognition-input" value="{{system.cognition.value}}" min="0"/><span>/</span><b data-tooltip="Пул = Int.b">{{system.cognition.max}}</b></div>
+      <div class="tcx-g-read"><input type="number" class="cognition-input" value="{{system.cognition.value}}" min="0" data-tooltip="Текущий запас Когниции"/><span>/</span><input type="number" class="cognition-max-input" value="{{system.cognition.max}}" min="0" data-tooltip="Максимум Когниции (авто: {{cognition.autoMax}} от Int.b и бонусов; можно изменить вручную, пустое поле — сброс на авто)"/></div>
       <div class="tcx-g-pips">{{#each cognition.pips as |p|}}<i class="{{#if p.on}}on{{/if}}"></i>{{/each}}{{#unless cognition.pips.length}}<em>— пул 0 —</em>{{/unless}}</div>
     </div>
 

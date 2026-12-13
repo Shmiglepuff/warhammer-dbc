@@ -20,6 +20,9 @@ import { LOYALIST_ELITES } from "./loyalists.mjs";
 import { NL_ELITES } from "./nightlords-elites.mjs";
 import { CUSTOM_ELITES } from "./elites/zagonshchik.mjs";
 import { eliteEmblemPath } from "./elite-icons.mjs";
+import { inferMechanicalTraitEffects } from "./trait-effects.mjs";
+
+export { inferMechanicalTraitEffects };
 
 const IMG_TRAIT  = "icons/svg/upgrade.svg";
 const IMG_TALENT = "icons/svg/aura.svg";
@@ -1756,14 +1759,20 @@ ELITE_ARCHETYPES.push(...TOAD_ELITES.map(e => ({
 ELITE_ARCHETYPES.push(...CUSTOM_ELITES);
 
 // ── Билдеры для компендиумов ────────────────────────────────────────────────
-const traitItem = (arch, [name, text]) => ({
-  name, type: "trait", img: eliteEmblemPath(arch) || IMG_TRAIT,
-  folderParent: ROOT, folder: arch.name,
-  system: {
-    description: "", notes: "", benefit: text, source: `Элитный архетип: ${arch.name}`,
-    hasRating: false, rating: 0, hasRating2: false, rating2: 0, effects: { ...FX0 }
-  }
-});
+const traitItem = (arch, [name, text]) => {
+  const inferred = inferMechanicalTraitEffects(name);
+  return {
+    name, type: "trait", img: eliteEmblemPath(arch) || IMG_TRAIT,
+    folderParent: ROOT, folder: arch.name,
+    system: {
+      description: "", notes: "", benefit: text, source: `Элитный архетип: ${arch.name}`,
+      hasRating: inferred?.hasRating ?? false,
+      rating: inferred?.rating ?? 0,
+      hasRating2: false, rating2: 0,
+      effects: { ...FX0, ...(inferred?.effects || {}) }
+    }
+  };
+};
 
 // Бог таланта берётся из первого токена строки Требований (все реквизиты
 // начинаются с бога: «Слаанеш, …», «Неделимый, …» и т.п.), иначе — бог архетипа.

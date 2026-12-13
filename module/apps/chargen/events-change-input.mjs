@@ -123,11 +123,24 @@ export async function handleCharGenChange(app, ev) {
     setPickSlot(S.subCharPicks, specId, Number(slotStr) || 0, t.value);
     app.render();
   }
-  else if (t.matches("[data-cult]")) { S.cultLegion = t.value; S.cultChapter = ""; app._nlRevalidate(); app._invalidateTraining(); app.render(); }
+  else if (t.matches("[data-cult]")) { S.cultLegion = t.value; S.cultChapter = ""; app._nlRevalidate(); app._dropUnavailableArch(); app._invalidateTraining(); app.render(); }
   else if (t.matches("[data-cultch]")) { S.cultChapter = t.value; app._invalidateTraining(); app.render(); }
   else if (t.matches("[data-agroup-select]")) { S.archGroup = t.value; app.render(); }
   else if (t.matches("[data-skill-choice]")) { S.skillChoices[Number(t.dataset.skillChoice)] = t.value; app._refreshTraining(); app._saveDraft(); }
-  else if (t.matches("[data-talent-choice]")) { S.talentChoices[Number(t.dataset.talentChoice)] = t.value; app._refreshTraining(); app._saveDraft(); }
+  else if (t.matches("[data-talent-choice]")) {
+    const idx = Number(t.dataset.talentChoice);
+    S.talentChoices[idx] = t.value;
+    if (S.talentOrSpecs?.[idx]) delete S.talentOrSpecs[idx];
+    const ch = app._trainingPlan?.talentPlan?.choices?.[idx];
+    if (ch?.wildOptions) app.render();
+    else { app._refreshTraining(); app._saveDraft(); }
+  }
+  else if (t.matches("[data-talent-or-spec]")) {
+    const [idx, slot] = t.dataset.talentOrSpec.split(":").map(Number);
+    S.talentOrSpecs ||= {};
+    (S.talentOrSpecs[idx] ||= [])[slot] = t.value;
+    app._refreshTraining(); app._saveDraft();
+  }
   else if (updateTrainingWild(app, t)) { app._refreshTraining(); app._saveDraft(); }
   else if (t.matches("[data-psy-power]")) {
     const id = t.dataset.psyPower, at = S.psyPicks.indexOf(id);
@@ -188,9 +201,14 @@ export async function handleCharGenChange(app, ev) {
   }
   else if (t.matches("[data-div-select]")) {
     S.divination = {
-      id: t.value, roll: 0, up: "", down: "", talent: "",
+      id: t.value, roll: 0, up: "", down: "", talent: "", customSpec: "",
       autoApply: S.divination?.autoApply !== false
     };
+    app.render();
+  }
+  else if (t.matches("[data-div-custom-spec]")) {
+    S.divination ||= { id: "", roll: 0, up: "", down: "", talent: "", customSpec: "", autoApply: true };
+    S.divination.customSpec = String(t.value || "").trim();
     app.render();
   }
   else if (t.matches("[data-div-auto]")) {
@@ -230,6 +248,25 @@ export function handleCharGenInput(app, ev) {
     if (empty) empty.hidden = visible > 0;
     const countEl = app.element.querySelector("[data-hw-shown]");
     if (countEl) countEl.textContent = String(visible);
+    app._saveDraft();
+    return;
+  }
+  if (t.matches("[data-div-custom-spec]")) {
+    app.S.divination ||= { id: "", roll: 0, up: "", down: "", talent: "", customSpec: "", autoApply: true };
+    app.S.divination.customSpec = t.value;
+    const wrap = t.closest(".cg-aspir-sub");
+    if (wrap) wrap.classList.toggle("need", app.S.divination.autoApply !== false && !t.value.trim());
+    const block = app._blocker(app.S.step);
+    const next = app.element.querySelector('[data-act="next"]');
+    if (next) next.disabled = !!block;
+    app._saveDraft();
+    return;
+  }
+  if (t.matches("[data-talent-or-spec]")) {
+    const [idx, slot] = t.dataset.talentOrSpec.split(":").map(Number);
+    app.S.talentOrSpecs ||= {};
+    (app.S.talentOrSpecs[idx] ||= [])[slot] = t.value;
+    app._refreshTraining();
     app._saveDraft();
     return;
   }

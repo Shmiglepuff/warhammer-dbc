@@ -126,7 +126,7 @@ export class SkillsGrantCreationMixin {
         }
         if (im && GRP[norm(im[1])] && /люб/i.test(im[2])) {
           const base = im[1].trim(), suffix = im[3] || "", gkey = GRP[norm(base)];
-          const partsIn = splitTopComma(im[2]);
+          const partsIn = splitTopComma(im[2]).flatMap(p => p.split(/\s*\+\s*/)).map(s => s.trim()).filter(Boolean);
           const named = partsIn.filter(p => !/люб/i.test(p)), wild = partsIn.filter(p => /люб/i.test(p));
           if (named.length) {
             const fixedStr = `${base} (${named.join(", ")})${suffix}`;
@@ -212,7 +212,7 @@ export class SkillsGrantCreationMixin {
           // специализация + N свободных слотов. Раньше вся запись уходила в
           // «любое», и War терялся — поэтому части разбираем по отдельности.
           const parts   = COMBINED_SPECS.has(norm(inside))
-            ? [inside] : splitTopComma(inside);
+            ? [inside] : splitTopComma(inside).flatMap(p => /люб/i.test(inside) ? p.split(/\s*\+\s*/) : [p]).map(s => s.trim()).filter(Boolean);
           const wildPs  = parts.filter(p => /люб/i.test(p));
           const namedPs = parts.filter(p => !/люб/i.test(p));
           if (wildPs.length) {

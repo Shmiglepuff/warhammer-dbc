@@ -40,7 +40,10 @@ export const DIVINATIONS = Object.freeze([
   D("div05", 14, 17,
     "Будь благом братьям и погибелью врагам",
     "Талант Hatred (любая) и Peer (повязанные с персонажем)",
-    { talents: ["Hatred (любая)", "Peer"] }),
+    {
+      talents: ["Peer (повязанные с персонажем)"],
+      customTalent: { base: "Hatred", placeholder: "Напр.: Еретики, Ксеносы, Псайкеры…" }
+    }),
 
   D("div06", 18, 21,
     "Мудрые учатся на чужих ошибках",
@@ -222,6 +225,14 @@ export function resolveDivinationEffects(pick) {
       talents.push(obj.talent);
     } else {
       unresolved.push({ id: entry.id, name: entry.name, field: "talent", reason: "выберите талант" });
+    }
+  }
+
+  if (fx.customTalent?.base) {
+    const spec = String(obj.customSpec || "").trim();
+    talents.push(spec ? `${fx.customTalent.base} (${spec})` : `${fx.customTalent.base} (любая)`);
+    if (!spec) {
+      unresolved.push({ id: entry.id, name: entry.name, field: "customSpec", reason: `укажите специализацию для ${fx.customTalent.base}` });
     }
   }
 

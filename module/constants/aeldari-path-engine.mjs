@@ -428,18 +428,33 @@ export async function grantPathGifts(actor, row, packDocs) {
   const wantTal = [...new Set(reachedGrades.flatMap(x => x.facts.talents))];
   if (wantTal.length) {
     const lib = await packDocs("warhammer-dbc.talents");
-    const owned = new Set(actor.items.filter(i => i.type === "talent").map(i => norm(i.name.split(" / ")[0])));
+    const parseTalKey = (name, explicitSpec = "") => {
+      const en = String(name || "").split(" / ")[0].trim();
+      const m = en.match(/^([^(]+?)\s*(?:\(([^)]*)\))?\s*$/);
+      const base = norm(m?.[1] || en);
+      const spec = norm(explicitSpec || m?.[2] || "");
+      return { base, spec, key: `${base}|${spec}` };
+    };
+    const owned = new Set(
+      actor.items
+        .filter(i => i.type === "talent")
+        .map(i => parseTalKey(i.name, i.system?.specialization || "").key)
+    );
     for (const t of wantTal) {
-      const base = norm(t.replace(/\s*\([^)]*\)/, ""));
-      if (owned.has(norm(t)) || owned.has(base)) continue;
-      const doc = lib.find(d => norm(d.name.split(" / ")[0]) === norm(t)) || lib.find(d => norm(d.name.split(" / ")[0]) === base);
+      const rawSpec = t.match(/\(([^)]+)\)/)?.[1]?.trim() || "";
+      const { base, key } = parseTalKey(t, rawSpec);
+      if (!base) continue;
+      if (owned.has(key) || (!rawSpec && owned.has(`${base}|`))) continue;
+      const doc = lib.find(d => norm(d.name.split(" / ")[0]) === norm(t))
+        || lib.find(d => norm(d.name.split(" / ")[0].replace(/\s*\([^)]*\)/, "")) === base);
       if (!doc) { missing.push(t); continue; }
       const data = typeof doc.toObject === "function" ? doc.toObject() : JSON.parse(JSON.stringify(doc));
       delete data._id;
       setProp(data, "system.granted", true);
       setProp(data, "system.source", `Путь: ${path.label}`);
+      if (rawSpec) setProp(data, "system.specialization", rawSpec);
       toCreate.push(data);
-      owned.add(norm(t));
+      owned.add(key);
       nTal++;
     }
   }

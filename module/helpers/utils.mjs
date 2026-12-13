@@ -248,9 +248,16 @@ export function normStr(s) {
   return String(s ?? "").toLowerCase().replace(/\s+/g, " ").trim();
 }
 
-/** Нормализует имя из списков (талантов/черт): убирает хвостовую пунктуацию и схлопывает пробелы. */
+/** Нормализует имя из списков (талантов/черт): убирает хвостовую пунктуацию, унифицирует апострофы/тире и схлопывает пробелы. */
 export function cleanNorm(s) {
-  return String(s ?? "").trim().replace(/[.;]+$/g, "").trim().toLowerCase().replace(/\s+/g, " ");
+  return String(s ?? "")
+    .replace(/[’‘`]/g, "'")
+    .replace(/[–—−]/g, "-")
+    .trim()
+    .replace(/[.;]+$/g, "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
 }
 
 /** Безопасно возвращает массив предметов актора из Foundry Collection или plain Array. */

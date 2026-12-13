@@ -3,6 +3,9 @@
 // Sound Constitution — +1 к максимуму Ран за каждое взятие (стр. 66).
 // Срабатывает только у пользователя, который добавил/удалил предмет.
 import { TALENT_MECH } from "../constants/talent-mechanics.mjs";
+import { enqueueTalentHook, flushTalentHookQueue } from "../helpers/talent-queue.mjs";
+
+export { flushTalentHookQueue };
 
 function onAddFx(item) {
   if (item?.type !== "talent" || !item.parent || item.parent.documentName !== "Actor") return null;
@@ -10,24 +13,12 @@ function onAddFx(item) {
   return TALENT_MECH[en]?.onAdd || null;
 }
 
-const _actorQueues = new Map();
-
-function _enqueueActorUpdate(actorKey, task) {
-  const prev = _actorQueues.get(actorKey) || Promise.resolve();
-  const next = prev.catch(() => {}).then(task);
-  const tracked = next.finally(() => {
-    if (_actorQueues.get(actorKey) === tracked) _actorQueues.delete(actorKey);
-  });
-  _actorQueues.set(actorKey, tracked);
-  return tracked;
-}
-
 function applyOnAdd(item, sign) {
   const fx = onAddFx(item);
   if (!fx) return;
   const a = item.parent;
   const key = a.uuid || a.id;
-  return _enqueueActorUpdate(key, async () => {
+  return enqueueTalentHook(key, async () => {
     try {
       const upd = {};
       const notes = [];
@@ -58,5 +49,7 @@ function applyOnAdd(item, sign) {
   });
 }
 
-Hooks.on("createItem", (item, _o, userId) => { if (userId === game.user.id) applyOnAdd(item, +1); });
-Hooks.on("deleteItem", (item, _o, userId) => { if (userId === game.user.id) applyOnAdd(item, -1); });
+if (globalThis.Hooks?.on) {
+  Hooks.on("createItem", (item, _o, userId) => { if (userId === globalThis.game?.user?.id) applyOnAdd(item, +1); });
+  Hooks.on("deleteItem", (item, _o, userId) => { if (userId === globalThis.game?.user?.id) applyOnAdd(item, -1); });
+}

@@ -65,7 +65,8 @@ export function aggregateAuto(props) {
   for (const p of props) {
     const au = p.def.auto;
     if (!au) continue;
-    const r = p.rating || 0;
+    const r = Number.isFinite(Number(p.rating)) ? Number(p.rating) : 0;
+    const r2 = Number.isFinite(Number(p.rating2)) ? Number(p.rating2) : 0;
 
     if (au.attackMod)     a.attackMod += au.attackMod;
     if (au.noAim)         a.noAim = true;
@@ -118,12 +119,15 @@ export function aggregateAuto(props) {
     if (au.smoke !== undefined)       a.smokeRating      = Math.max(a.smokeRating, r);
     if (au.linger !== undefined) {
       a.lingerRating = Math.max(a.lingerRating, r);
-      a.lingerDrift  = Math.max(a.lingerDrift, p.rating2 || 0);
+      a.lingerDrift  = Math.max(a.lingerDrift, r2);
     }
     if (au.arc !== undefined) {
       a.arcRating = Math.max(a.arcRating, r);
-      if (typeof p.rating2 === "string" && p.rating2.trim()) a.arcDamage = p.rating2.trim();
-      else if (typeof a.arcDamage !== "string") a.arcDamage = Math.max(Number(a.arcDamage) || 0, Number(p.rating2) || 0);
+      const arcTxt = (typeof p.rating2Text === "string" && p.rating2Text.trim())
+        ? p.rating2Text.trim()
+        : (typeof p.rating2 === "string" && p.rating2.trim() ? p.rating2.trim() : "");
+      if (arcTxt) a.arcDamage = arcTxt;
+      else if (typeof a.arcDamage !== "string") a.arcDamage = Math.max(Number(a.arcDamage) || 0, r2);
     }
     if (au.hefty) { a.hefty = true; if (typeof au.hefty === "string") a.heftyType = au.hefty; }
     if (au.carbine)        a.carbine = true;
@@ -222,8 +226,8 @@ export function jamThreshold(auto) {
 /** Подставляет рейтинги X/Y в текст напоминания (с экранированием). */
 function fillRating(text, p) {
   let t = String(text || "");
-  if (p.def.rating)  t = t.replace(/\bX\b/g, esc(p.rating ?? 0));
-  if (p.def.rating2) t = t.replace(/\bY\b/g, esc(p.rating2 ?? 0));
+  if (p.def.rating)  t = t.replace(/\bX\b/g, esc(p.ratingText || (p.rating ?? 0)));
+  if (p.def.rating2) t = t.replace(/\bY\b/g, esc(p.rating2Text || (p.rating2 ?? 0)));
   return t;
 }
 
@@ -259,11 +263,11 @@ export function buildTargetEffectButtons(props, { hit, netDamageKnown = false, h
     const te = p.def.auto?.targetEffect;
     if (!te) continue;
 
-    const r       = p.rating || 0;
+    const r       = Number.isFinite(Number(p.rating)) ? Number(p.rating) : 0;
     const testMod = (te.testMod ?? 0) + (te.testPerRating ? te.testPerRating * r : 0);
 
     // Особые «зональные» эффекты без per-target теста — выводим как заметку
-    const INTERACTIVE_KINDS = new Set(["grav", "bane", "challenge", "monofilament", "vibro", "distortion", "haywire"]);
+    const INTERACTIVE_KINDS = new Set(["grav", "bane", "challenge", "monofilament", "vibro", "distortion", "haywire", "rad"]);
     if (te.kind && !INTERACTIVE_KINDS.has(te.kind)) {
       btns.push(`<div class="roll-wprop-note">${fillRating(p.def.reminder || p.def.label, p)}</div>`);
       continue;
@@ -273,12 +277,14 @@ export function buildTargetEffectButtons(props, { hit, netDamageKnown = false, h
     // Эффекты «при непоглощённом уроне» показываем кнопку только если урон прошёл
     if (te.onUnsoaked && netDamageKnown && !hadUnsoaked) continue;
 
-    const rawRating = p.rating ?? "";
+    const effRating  = p.ratingText || (p.rating ?? "");
+    const effRating2 = p.rating2Text || (p.rating2 ?? "");
     const data = [
       `data-wp-key="${esc(p.key)}"`,
       `data-wp-label="${esc(p.def.label)}"`,
       `data-wp-kind="${esc(te.kind ?? "")}"`,
-      `data-wp-rating="${esc(rawRating)}"`,
+      `data-wp-rating="${esc(effRating)}"`,
+      `data-wp-rating2="${esc(effRating2)}"`,
       `data-wp-condition="${esc(te.condition ?? "")}"`,
       `data-wp-test-char="${esc(te.testChar ?? "")}"`,
       `data-wp-test-mod="${testMod}"`,
@@ -286,7 +292,7 @@ export function buildTargetEffectButtons(props, { hit, netDamageKnown = false, h
       `data-wp-odd-dop="${te.oddDoP ? 1 : 0}"`,
       `data-wp-rounds="${te.rounds ? 1 : 0}"`,
       `data-wp-fixed-rounds="${te.fixedRounds ?? 0}"`,
-      `data-wp-damage="${esc(te.damageFromRating ? (p.rating || "") : (te.damage ?? ""))}"`
+      `data-wp-damage="${esc(te.damageFromRating ? (effRating || "") : (te.damage ?? ""))}"`
     ].join(" ");
 
     const testStr = te.testChar

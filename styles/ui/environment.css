@@ -50,7 +50,7 @@
   display: flex; align-items: center; gap: 9px; width: 100%; text-align: left; cursor: pointer;
   background: var(--c-0a1c12); color: var(--c-a8d8c0); border: 1px solid var(--c-1f4f38); border-left: 3px solid transparent;
   border-radius: 4px; padding: 8px 10px; font-size: 0.9em; font-weight: 600; letter-spacing: 0.02em;
-  transition: all 0.13s;
+  transition: color 0.13s, background-color 0.13s, border-color 0.13s, box-shadow 0.13s, transform 0.13s, opacity 0.13s;
 }
 .wh-env-navitem:hover { background: var(--c-10301f); color: var(--c-d8ffe8); }
 .wh-env-navitem.active {
@@ -93,7 +93,7 @@
 .wh-env-weather-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
 .wh-env-weather {
   display: flex; flex-direction: column; align-items: center; gap: 5px; cursor: pointer; padding: 9px 5px;
-  background: rgba(0, 0, 0, 0.3); border: 1px solid var(--c-22503a); border-radius: 7px; transition: all 0.14s;
+  background: rgba(0, 0, 0, 0.3); border: 1px solid var(--c-22503a); border-radius: 7px; transition: color 0.14s, background-color 0.14s, border-color 0.14s, box-shadow 0.14s, transform 0.14s, opacity 0.14s;
 }
 .wh-env-weather:hover { border-color: var(--c); transform: translateY(-2px); box-shadow: 0 0 12px -4px var(--c); }
 .wh-env-weather.sel { border-color: var(--c); box-shadow: inset 0 0 18px -6px var(--c), 0 0 12px -4px var(--c); background: color-mix(in srgb, var(--c) 12%, rgba(0, 0, 0, 0.3)); }

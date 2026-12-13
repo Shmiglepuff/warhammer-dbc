@@ -1,0 +1,40 @@
+{{!-- Ширма ГМа: правая колонка — 9 встроенных таблиц Warhammer 40k и мировые RollTables --}}
+<section class="gmc-col gmc-tables">
+  <div class="gmc-col-head">
+    <span class="gmc-cap"><i class="fa-solid fa-dice-d20" aria-hidden="true"></i> Таблицы 40k</span>
+    <label class="gmc-whisper-toggle" data-tooltip="Если включено — итог броска виден только ГМу (с кнопкой «Показать игрокам»)">
+      <input type="checkbox" name="gmcTableWhisper" {{#if tableWhisper}}checked{{/if}}>
+      <span>Шёпот ГМу</span>
+    </label>
+  </div>
+
+  <input type="search" name="gmcTableFind" class="gmc-find" value="{{tableFilter}}" placeholder="Поиск таблицы…" aria-label="Поиск таблицы">
+
+  <div class="gmc-scroll">
+    <div class="gmc-block">
+      <span class="gmc-cap-sub">Канонические таблицы системы</span>
+      <div class="gmc-tbl-list">
+        {{#each builtinTables}}
+        <button type="button" class="gmc-tbl-btn" data-action="rollBuiltinTable" data-key="{{key}}" data-tooltip="{{hint}}">
+          <i class="{{icon}}" aria-hidden="true"></i>
+          <span>{{label}}</span>
+        </button>
+        {{/each}}
+      </div>
+    </div>
+
+    <div class="gmc-block">
+      <span class="gmc-cap-sub">Таблицы мира (RollTables · {{worldTables.length}})</span>
+      <div class="gmc-tbl-list">
+        {{#each worldTables}}
+        <button type="button" class="gmc-tbl-btn" data-action="rollWorldTable" data-uuid="{{uuid}}">
+          <i class="fa-solid fa-table-list" aria-hidden="true"></i>
+          <span>{{name}}</span>
+        </button>
+        {{else}}
+        <p class="gmc-muted">В мире пока нет пользовательских RollTables — вы можете использовать 9 встроенных таблиц 40k выше или создать свои на вкладке таблиц Foundry.</p>
+        {{/each}}
+      </div>
+    </div>
+  </div>
+</section>

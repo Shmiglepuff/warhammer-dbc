@@ -6,7 +6,7 @@ import { imperialFaithByKey } from "../../constants/imperial-faith.mjs";
 import {
   SPLICE_ADAPTATION_BY_KEY, SPLICE_UNNATURAL_STATS, SPLICE_MAX_EXTRAS, computeSpliceSummary
 } from "../../constants/splice-adaptations.mjs";
-import { SUBRACE_DATA } from "../../constants/races.mjs";
+import { RACES, SUBRACE_DATA } from "../../constants/races.mjs";
 import { isAeldariBranch } from "../../constants/aeldari-chargen.mjs";
 import { PATH_STEP_COST, pathStepsUsed } from "./constants.mjs";
 import { clearPrefixedPicks, ensureHomeworldState } from "./pick-helpers.mjs";
@@ -36,10 +36,13 @@ export async function handleOriginClick(app, _t, d) {
       S.spliceExtras = [];
       S.spliceUnnatural = "";
     }
-    S.infArch = null; S.infArchRolls = []; S.loyAffil = ""; S.loyOrigin = ""; S.loyPick = [];
+    S.infArch = null; S.infArchRolls = []; S.loyAffil = ""; S.loyOrigin = ""; S.loyPick = []; S.gp = [];
+    const raceMinXp = Number(RACES[S.raceKey]?.minStartXp) || 0;
+    if (raceMinXp > 0 && (Number(S.xpStart) || 0) < raceMinXp) S.xpStart = raceMinXp;
     app._syncAspirationTables?.();
     app._dropUnavailableArch();
     app._invalidateGear();
+    if (app._pointBuyLeft?.() < 0) app._resetPointBuy?.();
     app._newSets();
     app.render();
     return true;
@@ -61,6 +64,7 @@ export async function handleOriginClick(app, _t, d) {
       S.charShifts = S.charShifts.slice(0, shiftCap);
     }
     app._dropUnavailableArch(); app._invalidateGear(); app._invalidateTraining();
+    if (app._pointBuyLeft?.() < 0) app._resetPointBuy?.();
     if (prevBonus !== nextBonus) app._newSets();
     app.render();
     return true;
@@ -111,6 +115,9 @@ export async function handleOriginClick(app, _t, d) {
     S.subKey = ""; S.paths = []; S.activePathKey = ""; S.archKey = ""; S.archGroup = ""; S.infArch = null; S.infArchRolls = [];
     app._resetAeldariOriginFields({ keepPast: true });
     app._dropUnavailableArch();
+    const shiftCap = app._charShiftLimit();
+    if (Array.isArray(S.charShifts) && S.charShifts.length > shiftCap) S.charShifts = S.charShifts.slice(0, shiftCap);
+    if (app._pointBuyLeft?.() < 0) app._resetPointBuy?.();
     app._invalidateGear();
     app._newSets();
     app.render();
@@ -259,6 +266,7 @@ export async function handleOriginClick(app, _t, d) {
     if (S.align !== "loyalist") {
       S.loyOrigin = ""; S.loyPick = []; S.virtue = "";
       S.faith = ""; S.patronSaint = ""; S.prayers = []; S.miracle = "";
+      if (S.subKey && SUBRACE_DATA[S.subKey]?.loyalOnly) S.subKey = "";
     }
     app._syncAspirationTables?.(); app._dropUnavailableArch(); app._invalidateGear();
     app.render();
@@ -266,8 +274,10 @@ export async function handleOriginClick(app, _t, d) {
   }
   if (d.agroup != null) { S.archGroup = d.agroup; app.render(); return true; }
   if (d.arch) {
+    const prevAffilKind = app._affilKind?.();
     if (S.archKey !== d.arch) S.archCharPicks = {};
     S.archKey = d.arch;
+    if (app._affilKind?.() !== prevAffilKind) S.loyAffil = "";
     S.infArch = null; S.infArchRolls = [];
     app._invalidateGear();
     S.prayers = S.prayers.slice(0, app._prayerCount());
@@ -299,7 +309,7 @@ export async function handleOriginClick(app, _t, d) {
   }
   if (d.legion) {
     S.legion = d.legion === S.legion ? "" : d.legion; S.chapter = "";
-    app._nlRevalidate(); app._invalidateTraining();
+    app._nlRevalidate(); app._dropUnavailableArch(); app._invalidateTraining();
     app.render();
     return true;
   }

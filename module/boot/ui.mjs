@@ -8,6 +8,8 @@ import { initSelectSkin } from "../ui/select-skin.mjs";
 import { registerCogitatorAudioSettings, initCogitatorAudio } from "../ui/cogitator-audio.mjs";
 import { veilShift } from "../helpers/veil-state.mjs";
 import { initVeilBoot, openTarotReader, openVeilMystic } from "../apps/veil/boot.mjs";
+import { initHackingBoot, openHackHub, openHackMinigame } from "../apps/hacking/boot.mjs";
+import { initGmConsoleBoot, openGmScreenLazy, openCommandPaletteLazy } from "../apps/gm-console/boot.mjs";
 import { mountSceneDock, refreshSceneDock, scheduleSceneDock } from "../apps/scene-dock.mjs";
 import { registerSystemSettingsUI } from "../apps/settings/boot.mjs";
 import { addSceneControlTools } from "../automation/apps/hotbar-macros.mjs";
@@ -20,6 +22,8 @@ import { registerRelationsSync, syncKnownNpcActorSnapshot } from "../apps/relati
 
 registerSystemSettingsUI();
 initVeilBoot();
+initHackingBoot();
+initGmConsoleBoot();
 initSidebarRail();
 initDirectoryIcons();
 
@@ -48,7 +52,7 @@ export const refreshSceneNexus = () => { _nexusMod?.refreshSceneNexus?.(); };
 // ── Кнопка «Обзор звёздных систем» в меню управления сценой ───────────────────
 // Доступ-фолбэк (на случай иной версии API контролов): game.warhammerDBC.openSystemsOverview()
 Hooks.once("ready", () => {
-  game.warhammerDBC = foundry.utils.mergeObject(game.warhammerDBC || {}, { openSystemsOverview, toggleSectorDrawer, openCraftWorkshop, openRelationsGraph, openCogitatorManager, openBestiary, openTarotReader, openRigManager, openSurgeon, openVeilMystic, veilShift, openSceneNexus, openEnvironment, openBattleHQ, openCommandConsole, migrateWeaponGrips, applySidebarRail });
+  game.warhammerDBC = foundry.utils.mergeObject(game.warhammerDBC || {}, { openSystemsOverview, toggleSectorDrawer, openCraftWorkshop, openRelationsGraph, openCogitatorManager, openBestiary, openTarotReader, openRigManager, openSurgeon, openVeilMystic, veilShift, openSceneNexus, openEnvironment, openBattleHQ, openCommandConsole, openHackHub, openHackMinigame, migrateWeaponGrips, applySidebarRail });
 });
 
 // Кузница живёт в нижней панели вкладки актёров, а не в отдельном меню сцены.
@@ -167,6 +171,19 @@ Hooks.once("init", () => {
     }
   });
 });
+Hooks.once("ready", () => {
+  if (game.user?.isGM) return;
+  try {
+    const val = game.settings?.get?.("warhammer-dbc", "cogCastState");
+    if (val && (val.op === "open" || val.op === "page") && val.journalId) {
+      import("../apps/cogitator.mjs")
+        .then(m => m.castShow(val.op, val))
+        .catch(err => console.warn("warhammer-dbc | cogCastState hydrate:", err));
+    }
+  } catch (err) {
+    console.warn("warhammer-dbc | cogCastState ready:", err);
+  }
+});
 // Колесо действий вместо меню токена (ПКМ по своему персонажу/кораблю).
 Hooks.once("init", () => registerActionWheel());
 Hooks.once("ready", () => initSectorDrawer());
@@ -239,6 +256,8 @@ Hooks.on("updateUser", (_user, changes) => {
           k === "gmReq" || k.startsWith("gmReq.") || k.startsWith("-=gmReq")
           || k === "nexusReq" || k === "-=nexusReq"
           || k === "nexusGoto" || k === "-=nexusGoto"
+          || k === "hackChallenge" || k === "-=hackChallenge"
+          || k === "hackLiveCmd" || k === "-=hackLiveCmd"
         );
         if (relayOnly) return;
       }
@@ -310,7 +329,10 @@ const dockCallbacks = {
   openRelationsGraph,
   openBattleHQ,
   openCommandConsole,
-  openCraftWorkshop
+  openHackHub,
+  openCraftWorkshop,
+  openGmScreen: openGmScreenLazy,
+  openCommandPalette: openCommandPaletteLazy
 };
 Hooks.on("renderSceneNavigation", (_app, element) => {
   const root = element instanceof HTMLElement ? element : element?.[0];

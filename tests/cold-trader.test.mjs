@@ -12,6 +12,9 @@ import {
   COLD_TRADE_NETWORK_TIERS,
   COLD_TRADE_CATALOG,
   COLD_TRADE_LOT_BY_ID,
+  COLD_TRADE_WEAPON_MODS,
+  COLD_TRADE_ISSUED_GEAR,
+  findColdTradeArsenalItemByName,
   evaluateColdTradeLot,
   buildColdTradeItemData,
   rollColdTradeLead
@@ -32,7 +35,7 @@ import { eliteEmblemPath } from "../module/constants/elite-icons.mjs";
 import { archetypeArtKey } from "../module/constants/archetype-art.mjs";
 import { eliteRaceMatch, parseEliteBaseXp } from "../module/helpers/elites.mjs";
 import { eliteReqRows, eliteCharParts } from "../module/sheets/character/elite-requirements.mjs";
-import { parseGearTokens, buildEliteTraitItems, buildEliteTalentItems } from "../module/automation/rules/elite-gear.mjs";
+import { parseGearTokens, grantResolvedEliteGear, buildEliteTraitItems, buildEliteTalentItems } from "../module/automation/rules/elite-gear.mjs";
 import { EXTRA_TALENT_MECH } from "../module/automation/rules/talent-pack.mjs";
 import {
   CORE_ELITE_ENGINES,
@@ -164,16 +167,33 @@ test("eliteReqRows корректно проверяет все требован
   assert.equal(loreRow3.ok, false, "Без Lore/Medicae/Survival требование должно быть не выполнено");
 });
 
-test("parseGearTokens разбирает сбалансированное стартовое снаряжение Холодного Торговца", () => {
+test("parseGearTokens и grantResolvedEliteGear выдают полный фирменный набор оружия и снаряжения Холодного Торговца", async () => {
   const tokens = parseGearTokens(COLD_TRADER_ELITE.gear);
-  assert.equal(tokens.length, 6);
-  assert.equal(tokens[0].name, "Needler Pistol или Digital Laser");
-  assert.equal(tokens[1].name, "Concealed Holster");
-  assert.equal(tokens[2].name, "Mesh Armour");
-  assert.equal(tokens[3].name, "Chem Injector");
-  assert.equal(tokens[4].name, "Forgery Kit");
-  assert.equal(tokens[5].name, "Dataslate");
-  assert.equal(tokens[5].quality, "good");
+  assert.equal(tokens.length, 10);
+  assert.ok(tokens[0].name.includes("Пистолет «Шёпот Шпиля»"));
+  assert.ok(tokens[1].name.includes("Трость / Веер из Моно-Кости"));
+  assert.equal(tokens[2].alias, "Mesh Armour");
+  assert.equal(tokens[8].quality, "good");
+  assert.equal(tokens[9].qty, 2);
+
+  const created = [];
+  const actor = makeColdTraderActor();
+  actor.createEmbeddedDocuments = async (_kind, docs) => { created.push(...docs); return docs; };
+
+  const res = await grantResolvedEliteGear(actor, COLD_TRADER_ELITE.gear, {
+    eliteName: "Холодный Торговец",
+    packDocsMap: {},
+    postChat: false
+  });
+  assert.equal(res.unmatched.length, 0, `Не должно быть ненайденного стартового снаряжения: ${res.unmatched.map(u => u.raw).join(", ")}`);
+  assert.equal(created.length, 10);
+  assert.ok(created.some(i => i.type === "weapon" && /Шёпот Шпиля/.test(i.name)));
+  assert.ok(created.some(i => i.type === "weapon" && /Моно-Кости/.test(i.name)));
+  assert.ok(created.some(i => i.type === "armor" && /Mesh Armour/i.test(i.name)));
+  assert.ok(created.some(i => i.type === "drug" && i.system.quantity === 2));
+  assert.equal(COLD_TRADE_WEAPON_MODS.length, 2);
+  assert.ok(findColdTradeArsenalItemByName("Ювелирная Маскировка"));
+  assert.ok(findColdTradeArsenalItemByName("Стазис-Капсула Токсина"));
 });
 
 test("Холодный Торговец работает без Следа Инквизиции: вместо него Сеть Поставщиков и Enemy 1 (Конкурирующий картель)", () => {
@@ -306,10 +326,10 @@ test("EXTRA_TALENT_MECH содержит живые модификаторы д�
   }
 });
 
-test("Каталог Холодного Торговца: все 70 лотов, 5 разделов, 6 ступеней Сети, не-комморрские звери, статблок Клёппы и расчёт Редкости", () => {
+test("Каталог Холодного Торговца: все 71 лот, 5 разделов, 6 ступеней Сети, не-комморрские звери, статблок Клёппы и расчёт Редкости", () => {
   assert.equal(COLD_TRADE_CATEGORIES.length, 5);
   assert.equal(COLD_TRADE_NETWORK_TIERS.length, 6);
-  assert.equal(COLD_TRADE_CATALOG.length, 70);
+  assert.equal(COLD_TRADE_CATALOG.length, 71);
 
   const ids = new Set();
   const catCounts = {};
@@ -331,8 +351,9 @@ test("Каталог Холодного Торговца: все 70 лотов, 
       }
     }
   }
-  assert.deepEqual(catCounts, { fauna: 22, biotech: 12, rejuvenat: 12, curios: 12, services: 12 });
+  assert.deepEqual(catCounts, { fauna: 22, biotech: 12, rejuvenat: 12, curios: 13, services: 12 });
   assert.equal(r4Count, 11, "Ожидается 11 легендарных лотов R 4 (Тайный Контракт)");
+  assert.ok(COLD_TRADE_LOT_BY_ID["ct-splinter-needle-fan"], "Веер-Игломёт Кабала должен быть в арсенале");
 
   // Не-комморрские ксено-звери (Сампкрок, Сквиг, Лицехват, Круутокс, Драколит, Кнарлок, Психнейн, Баргеси R4)
   for (const id of [

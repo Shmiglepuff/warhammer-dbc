@@ -18,6 +18,7 @@
   "esmodules": [
     "warhammer-dbc.mjs"
   ],
+  "socket": true,
   "styles": [
     "styles/warhammer-dbc.css",
     "styles/automation.css"

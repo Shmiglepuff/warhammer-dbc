@@ -183,17 +183,62 @@ export function bindPowers(html) {
     const item = this.actor.items.get(ev.currentTarget.dataset.itemId);
     if (item) this._activateTechMiracle(item, { quick: Boolean(ev.shiftKey) });
   });
+  html.find(".cognition-input, .cognition-max-input, .energy-input, .energy-max-input").on("focus", ev => {
+    try { ev.currentTarget.select(); } catch {}
+  });
   html.find(".cognition-input").change(ev => {
     ev.stopPropagation();
-    this.actor.update({ "system.cognition.value": parseInt(ev.currentTarget.value) || 0 });
+    const raw = Math.max(0, parseInt(ev.currentTarget.value, 10) || 0);
+    const cog = this.actor.system.cognition || {};
+    const curMax = Math.max(0, Number(cog.max) || 0);
+    const autoMax = Math.max(0, Number(cog.autoMax ?? curMax) || 0);
+    if (curMax <= 0 && raw > 0) {
+      this.actor.update({
+        "system.cognition.bonusMax": raw - autoMax,
+        "system.cognition.value": raw
+      });
+      return;
+    }
+    const next = curMax > 0 ? Math.min(curMax, raw) : raw;
+    ev.currentTarget.value = String(next);
+    this.actor.update({ "system.cognition.value": next });
+  });
+  html.find(".cognition-max-input").change(ev => {
+    ev.stopPropagation();
+    const txt = String(ev.currentTarget.value ?? "").trim();
+    const cog = this.actor.system.cognition || {};
+    const autoMax = Math.max(0, Number(cog.autoMax ?? cog.max) || 0);
+    if (txt === "") {
+      this.actor.update({ "system.cognition.bonusMax": 0 });
+      return;
+    }
+    const desired = Math.max(0, parseInt(txt, 10) || 0);
+    this.actor.update({ "system.cognition.bonusMax": desired - autoMax });
+  });
+  html.find(".cognition-max-reset").click(ev => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    this.actor.update({ "system.cognition.bonusMax": 0 });
   });
   html.find(".energy-input").change(ev => {
     ev.stopPropagation();
-    this.actor.update({ "system.energy.value": parseInt(ev.currentTarget.value) || 0 });
+    const raw = Math.max(0, parseInt(ev.currentTarget.value, 10) || 0);
+    const en = this.actor.system.energy || {};
+    const maxTotal = Math.max(0, Number(en.maxTotal ?? en.max) || 0);
+    if (maxTotal <= 0 && raw > 0) {
+      this.actor.update({
+        "system.energy.max": raw,
+        "system.energy.value": raw
+      });
+      return;
+    }
+    const next = maxTotal > 0 ? Math.min(maxTotal, raw) : raw;
+    ev.currentTarget.value = String(next);
+    this.actor.update({ "system.energy.value": next });
   });
   html.find(".energy-max-input").change(ev => {
     ev.stopPropagation();
-    this.actor.update({ "system.energy.max": parseInt(ev.currentTarget.value) || 0 });
+    this.actor.update({ "system.energy.max": Math.max(0, parseInt(ev.currentTarget.value, 10) || 0) });
   });
   html.find(".cognition-rest-btn").click(async ev => {
     ev.preventDefault();

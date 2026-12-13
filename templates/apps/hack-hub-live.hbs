@@ -1,0 +1,63 @@
+<section class="hk-hub-section">
+  <div class="hk-sec-head">
+    <h3><i class="fa-solid fa-tower-broadcast"></i> Живой пульт ГМа (по каждому игроку)</h3>
+    <span class="hk-sec-hint">Прогресс обновляется в реальном времени · Кнопки действуют на конкретного игрока</span>
+  </div>
+
+  {{#if challenges.length}}
+  <div class="hk-live-list">
+    {{#each challenges}}
+    <div class="hk-live-card is-{{this.state}}">
+      <div class="hk-live-top">
+        <div class="hk-live-who">
+          <span class="hk-live-user"><i class="fa-solid fa-user"></i> {{this.userName}}</span>
+          {{#if this.actorName}}<span class="hk-live-actor">({{this.actorName}})</span>{{/if}}
+          <span class="hk-live-arrow">→</span>
+          <strong class="hk-live-title">{{this.targetTitle}}</strong>
+        </div>
+        <span class="hk-live-state is-{{this.state}}">{{this.stateLabel}}</span>
+      </div>
+
+      <div class="hk-live-stats">
+        <span><i class="fa-solid fa-layer-group"></i> Этап {{this.stageNum}}/{{this.stageCount}}</span>
+        <span><i class="fa-solid fa-microchip"></i> {{this.gameLabel}} · Ур. {{this.level}}</span>
+        {{#if this.isActive}}
+        <span class="hk-live-clock"><i class="fa-regular fa-clock"></i> {{this.clockText}}</span>
+        {{else}}
+        <span><i class="fa-regular fa-clock"></i> {{this.elapsedText}}</span>
+        {{/if}}
+        <span>Ошибок: <b>{{this.mistakes}}</b></span>
+        {{#if this.isWon}}<span class="is-ok">Успехи: <b>{{this.dos}}</b></span>{{/if}}
+      </div>
+
+      {{#if this.summary}}
+      <div class="hk-live-summary">{{this.summary}}</div>
+      {{/if}}
+
+      <div class="hk-live-btns">
+        {{#if this.isActive}}
+        <button type="button" class="hk-btn sm" data-hklive-cmd="add_time" data-hklive-id="{{this.challengeId}}" data-hklive-amt="15" {{#if this.noTimer}}disabled{{/if}} data-tooltip="Добавить +15 секунд к таймеру этого игрока">
+          <i class="fa-solid fa-clock"></i> +15 с
+        </button>
+        <button type="button" class="hk-btn sm" data-hklive-cmd="add_hint" data-hklive-id="{{this.challengeId}}" data-hklive-amt="1" data-tooltip="Выдать +1 подсказку этому игроку">
+          <i class="fa-solid fa-lightbulb"></i> +1 подск.
+        </button>
+        <button type="button" class="hk-btn primary sm" data-hklive-cmd="force_win" data-hklive-id="{{this.challengeId}}" data-tooltip="Немедленно засчитать успешный взлом (с авто-последствиями)">
+          <i class="fa-solid fa-check"></i> Засчитать
+        </button>
+        <button type="button" class="hk-btn danger sm" data-hklive-cmd="recall" data-hklive-id="{{this.challengeId}}" data-tooltip="Закрыть окно взлома у этого игрока">
+          <i class="fa-solid fa-ban"></i> Отозвать
+        </button>
+        {{else}}
+        <button type="button" class="hk-btn sm" data-hklive-resend="{{this.challengeId}}" data-tooltip="Выдать новый сеанс этого же узла игроку {{this.userName}}">
+          <i class="fa-solid fa-rotate-right"></i> Выдать снова
+        </button>
+        {{/if}}
+      </div>
+    </div>
+    {{/each}}
+  </div>
+  {{else}}
+  <div class="hk-empty">Активных или недавних персональных взломов пока нет. Выберите игрока во вкладке «Конструктор и Выдача» и нажмите «Выдать».</div>
+  {{/if}}
+</section>

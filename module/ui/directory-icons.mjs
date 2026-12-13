@@ -118,6 +118,24 @@ export function enhanceDirectoryIcons(app, element) {
 }
 
 let _installed = false;
+const _rootObservers = new WeakMap();
+const _appObservers = new Map();
+
+function disconnectObserverForRoot(root) {
+  const entry = root ? _rootObservers.get(root) : null;
+  if (!entry) return;
+  if (entry.raf) { cancelAnimationFrame(entry.raf); entry.raf = 0; }
+  entry.obs.disconnect();
+  _rootObservers.delete(root);
+  if (root.dataset) delete root.dataset.whDirObs;
+}
+
+function disconnectObserverForApp(app) {
+  const entry = app ? _appObservers.get(app) : null;
+  if (!entry) return;
+  _appObservers.delete(app);
+  disconnectObserverForRoot(entry.root);
+}
 
 /** Идемпотентная регистрация хуков иконок для всех компендиумов и вкладки Предметов (v13 & v14). */
 export function initDirectoryIcons() {
@@ -128,22 +146,39 @@ export function initDirectoryIcons() {
     try {
       enhanceDirectoryIcons(app, html);
       const root = html instanceof HTMLElement ? html : html?.[0];
-      if (root && !root.dataset.whDirObs && typeof MutationObserver === "function") {
+      if (root && !_rootObservers.has(root) && typeof MutationObserver === "function") {
+        // Если у того же app ранее был другой root DOM — отключаем старый observer.
+        if (app && _appObservers.has(app)) disconnectObserverForApp(app);
         root.dataset.whDirObs = "1";
-        let raf = 0;
+        const state = { root, obs: null, raf: 0 };
         const obs = new MutationObserver(() => {
-          if (raf) return;
-          raf = requestAnimationFrame(() => {
-            raf = 0;
+          if (!root.isConnected) {
+            disconnectObserverForRoot(root);
+            if (app && _appObservers.get(app) === state) _appObservers.delete(app);
+            return;
+          }
+          if (state.raf) return;
+          state.raf = requestAnimationFrame(() => {
+            state.raf = 0;
+            if (!root.isConnected) {
+              disconnectObserverForRoot(root);
+              if (app && _appObservers.get(app) === state) _appObservers.delete(app);
+              return;
+            }
             try { enhanceDirectoryIcons(app, root); } catch { /* ignore */ }
           });
         });
+        state.obs = obs;
+        _rootObservers.set(root, state);
+        if (app) _appObservers.set(app, state);
         obs.observe(root, { childList: true, subtree: true });
       }
     } catch (err) {
       console.warn("warhammer-dbc | directory-icons:", err);
     }
   };
+
+  const onClose = (app) => disconnectObserverForApp(app);
 
   Hooks.on("renderCompendium", onRender);
   Hooks.on("renderItemDirectory", onRender);
@@ -152,4 +187,8 @@ export function initDirectoryIcons() {
     const docName = app?.collection?.documentName || app?.documentName || "";
     if (docName === "Item") onRender(app, html);
   });
+  Hooks.on("closeCompendium", onClose);
+  Hooks.on("closeItemDirectory", onClose);
+  Hooks.on("closeDocumentDirectory", onClose);
+  Hooks.on("closeApplicationV2", onClose);
 }

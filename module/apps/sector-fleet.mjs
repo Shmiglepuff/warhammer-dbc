@@ -115,10 +115,9 @@ function crosses(a, b, poly, inPoly) {
  * либо — если связи нет или выбран прямой прыжок — одним «неизведанным» отрезком.
  * ctx: { A, nodes, inPoly }
  */
-export function planCourse(ctx, from, to, { direct = false } = {}) {
+export function planCourse(ctx, from, to, { direct = false, isGM = game.user.isGM } = {}) {
   const { A, nodes, inPoly } = ctx;
   if (!nodes[from] || !nodes[to] || from === to) return null;
-  const isGM = game.user.isGM;
   const routes = A.routes.filter(r => nodes[r.a] && nodes[r.b] && (isGM || !r.gmOnly));
   let path = null;
   if (!direct) {
@@ -292,7 +291,8 @@ export async function executeCourse(ctx, shipId, plan) {
   A.plan = null;
   await ctx.saveAtlas(A);
   if (months > 0 && ship.system.supplies) {
-    await ship.update({ "system.supplies.value": Math.max(0, (Number(ship.system.supplies.value) || 0) - months) });
+    const curSup = ship.system.derived?.supplies?.value ?? (Number(ship.system.supplies.value) || 0);
+    await ship.update({ "system.supplies.value": Math.max(0, curSup - months) });
   }
   try { await game.time.advance(totalDays * 86400); } catch (e) { /* время мира недоступно */ }
   try {
@@ -501,7 +501,8 @@ export async function surveyRoute(ctx, routeId) {
 export async function auspexScanBody(sysActor, bodyItem, shipActor, atlasData = null) {
   if (!sysActor || !bodyItem) return false;
   if (bodyItem.system.scouted) { ui.notifications?.info(`${bodyItem.name} уже разведано.`); return false; }
-  const det = Math.max(10, Number(shipActor?.system?.chars?.detection) || 25);
+  const rawDet = shipActor?.system?.derived?.chars?.detection ?? shipActor?.system?.chars?.detection;
+  const det = Math.max(10, Number.isFinite(Number(rawDet)) && (shipActor?.system?.derived?.hasHull || Number(rawDet) > 0) ? Number(rawDet) : 25);
   let surveyBonus = 0;
   try {
     const eng = await import("./protectorate-engine.mjs");

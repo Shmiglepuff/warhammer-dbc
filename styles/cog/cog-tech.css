@@ -25,7 +25,10 @@
 .wh-cog .tcx-g-read span { color: var(--cog-phos-dim); }
 .wh-cog .tcx-g-read b { font: 700 calc(16px + var(--wfz2, 0px)) var(--cog-font-data); color: var(--cog-phos-dim); }
 .wh-cog.wh-cog.wh-holo .tcx-g-read input { width: 52px; height: 28px; text-align: center; font: 700 20px var(--cog-font-data); }
-.wh-cog.wh-cog.wh-holo .tcx-g-read input.energy-max-input { width: 44px; height: 22px; font-size: calc(14px + var(--wfz2, 0px)); color: var(--cog-phos-dim); }
+.wh-cog.wh-cog.wh-holo .tcx-g-read input.energy-max-input,
+.wh-cog.wh-cog.wh-holo .tcx-g-read input.cognition-max-input { width: 44px; height: 22px; font-size: calc(14px + var(--wfz2, 0px)); color: var(--cog-phos-dim); }
+.wh-cog .tcx-g-head button.tcx-bonus { padding: 0 5px; height: 18px; min-height: 0; border: 1px solid rgba(var(--cr-ff9a3c), 0.45); background: rgba(0, 0, 0, 0.35); cursor: pointer; }
+.wh-cog .tcx-g-head button.tcx-bonus:hover { border-color: var(--mc); color: #ffffff; }
 .wh-cog .tcx-g-pips, .wh-cog .tcx-g-cells { display: flex; flex-wrap: wrap; gap: 3px; }
 .wh-cog .tcx-g-pips i { width: 11px; height: 11px; border-radius: 50%; border: 1px solid rgba(var(--cr-74e8ff), 0.5); background: rgba(0, 0, 0, 0.5); }
 .wh-cog .tcx-g-pips i.on { background: var(--c-74e8ff); box-shadow: 0 0 6px var(--c-74e8ff); }

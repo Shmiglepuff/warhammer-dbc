@@ -1,6 +1,6 @@
 // module/sheets/character/elite.mjs — методы листа персонажа (рефакторинг 2026-10-26)
 import { HAEM_FLESH_TRAITS, HAEM_STAGES, HAEM_TRAIT_MAP, HAEM_WARP_TRAITS, haemState, traitCost } from "../../constants/haemonculus.mjs";
-import { centerPicker, Dialog, pickerPos } from "./shared.mjs";
+import { centerPicker, Dialog, pickerPos, splitTopLevel } from "./shared.mjs";
 import { eliteReqRows, eliteTalentNames } from "./elite-become.mjs";
 import { packIndex } from "../../helpers/pack-cache.mjs";
 import { eliteCard, eliteDossier, eliteSearchText, eliteTalents, esc, indexEliteTalents } from "./elite-view.mjs";
@@ -41,9 +41,18 @@ export class EliteMixin {
     const ownedList = actorEliteList(this.actor);
     const ownedSet = new Set(ownedList);
     const cur = ownedList[0] || this.actor.system.eliteArchetype || "";
-    const ownedNames = new Set(this.actor.items.filter(i => i.type === "talent")
-      .map(i => String(i.name || "").split("/")[0].trim().toLowerCase()));
-    const split = s => this._splitTopLevel(s);
+    const ownedNames = new Set();
+    for (const it of this.actor.items) {
+      if (it.type !== "talent" && it.type !== "trait") continue;
+      for (const part of String(it.name || "").split("/")) {
+        const p = part.trim().toLowerCase();
+        if (!p) continue;
+        ownedNames.add(p);
+        const base = p.replace(/\s*\([^)]*\)\s*$/, "").trim();
+        if (base) ownedNames.add(base);
+      }
+    }
+    const split = s => splitTopLevel(s);
     const byName = (a, b) => a.entry.name.localeCompare(b.entry.name, "ru");
     const records = ELITE_ARCHETYPES.map((entry, index) => {
       const reqRows = eliteReqRows(entry, this.actor, split, { talentNames, ownedTalents: ownedNames });
@@ -279,7 +288,7 @@ export class EliteMixin {
   async _haemToggleTrait(kind, key) {
     const def = HAEM_TRAIT_MAP[kind]?.[key];
     if (!def) return;
-    const list = foundry.utils.duplicate(this.actor.system.haemonculus?.[kind] || []);
+    const list = foundry.utils.deepClone(this.actor.system.haemonculus?.[kind] || []);
     const i = list.findIndex(e => e.key === key);
     if (i >= 0) list.splice(i, 1);
     else list.push({ key, ranks: 1 });
@@ -290,7 +299,7 @@ export class EliteMixin {
   async _haemRank(kind, key, delta) {
     const def = HAEM_TRAIT_MAP[kind]?.[key];
     if (!def || def.up == null) return;
-    const list = foundry.utils.duplicate(this.actor.system.haemonculus?.[kind] || []);
+    const list = foundry.utils.deepClone(this.actor.system.haemonculus?.[kind] || []);
     const e = list.find(x => x.key === key);
     if (!e) return;
     e.ranks = Math.max(1, (Number(e.ranks) || 1) + delta);

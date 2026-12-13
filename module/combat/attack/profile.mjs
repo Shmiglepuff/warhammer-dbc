@@ -202,7 +202,10 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
     } else {
       const op = sys.offProfile;
       if (op?.damage) {
-        effDamage = String(op.damage).replace(/\s+[REIXCРЕИ](?:\([A-Za-z]+\))?\s*$/, "").trim();
+        const opTag = String(op.damage).match(/\s+([REIXCРЕИ])(?:\(([A-Za-z]+)\))?\s*$/);
+        effDamage = opTag ? String(op.damage).slice(0, opTag.index).trim() : String(op.damage).trim();
+        if (op.damageType) effDmgType = op.damageType;
+        effDmgSubtype = op.damageSubtype || opTag?.[2] || "";
         if (gripDmgFlat) effDamage = `${effDamage}${gripDmgFlat > 0 ? "+" : ""}${gripDmgFlat}`;
         offPenMod = (Number(op.penetration) || 0) - effPen0;
         offNote = `Оружие выключено: работает как «${op.name}» (${op.damage}, Проб. ${Number(op.penetration) || 0}).`;

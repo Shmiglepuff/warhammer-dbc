@@ -15,6 +15,13 @@ export class ApplyCreationMixin {
     const { appliedPaths, rolledRaceFate, nextSubXp } = await applyCreationActorState(this, ctx);
     const { traits: originTraits, nlx } = await applyCreationOrigins(this, ctx);
     const grants = await applyCreationGrants(this, ctx, { appliedPaths, nlx });
+    if (ctx.raceKey === "astartes") {
+      if (ctx.geneSeed?.legion && typeof this._applyLegion === "function") {
+        await this._applyLegion({ silent: true, autoCurse: true });
+      } else if (typeof this._syncGeneOrganItems === "function") {
+        await this._syncGeneOrganItems();
+      }
+    }
     await applyCreationPostPools(this, ctx, { rolledRaceFate });
 
     const totalTraits = originTraits + grants.traits;

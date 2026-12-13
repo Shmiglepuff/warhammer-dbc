@@ -25,6 +25,7 @@ export const CONDITION_LABELS = Object.freeze({
   exhausted: "Истощение",
   fear: "Страх",
   shock: "Шок",
+  radiation: "Радиация",
   dead: "Мёртв"
 });
 

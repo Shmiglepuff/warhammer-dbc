@@ -27,7 +27,7 @@ export class CharGenPowersMixin {
     return archGrant + awakeningBonus;
   }
 
-  /** Ограничение дисциплин, указанное в скобках после «на Психосилы (...)», если есть. */
+  /** Ограничение дисциплин, указанное в скобках после «на Психосилы (...)», если это строгий список, а не минимальная квота. */
   _psyDisciplineLimit() {
     const plan = this._trainingPlan;
     if (!plan) return null;
@@ -35,21 +35,42 @@ export class CharGenPowersMixin {
     const m = text.match(/психосил[а-я]*\s*\(([^)]+)\)/i);
     if (!m) return null;
     const raw = m[1].toLocaleLowerCase("ru");
-    const allowed = [];
+    // «не менее 500 xp в Телепатию или Астропатию» — минимальная квота, а не запрет остальных дисциплин.
+    if (/не\s+менее|минимум/i.test(raw)) return null;
+    const allowedDiscs = [];
+    const allowedSubtypes = [];
     for (const [key, meta] of Object.entries(PSY_DISCIPLINES)) {
       const lbl = String(meta?.label || "").toLocaleLowerCase("ru");
-      if ((lbl && raw.includes(lbl)) || raw.includes(key.toLowerCase())) allowed.push(key);
+      if ((lbl && raw.includes(lbl)) || raw.includes(key.toLowerCase())) allowedDiscs.push(key);
+      for (const st of (meta?.subtypes || [])) {
+        const stLow = String(st || "").toLocaleLowerCase("ru");
+        if (stLow && raw.includes(stLow)) allowedSubtypes.push(stLow);
+      }
     }
-    return allowed.length ? new Set(allowed) : null;
+    if (!allowedDiscs.length && !allowedSubtypes.length) return null;
+    return { disciplines: new Set(allowedDiscs), subtypes: new Set(allowedSubtypes) };
+  }
+
+  /** Подсказка по минимальной квоте или рекомендованным школам из скобок после «на Психосилы (...)». */
+  _psyQuotaHint() {
+    const plan = this._trainingPlan;
+    if (!plan) return "";
+    const text = [...plan.talentPlan.special, ...plan.talentNotes].join(" ");
+    const m = text.match(/психосил[а-я]*\s*\(([^)]+)\)/i);
+    return m ? m[1].trim() : "";
   }
 
   _startingPsyRating() {
     const S = this.S;
     const { race, past, sub, arch } = this.resolved;
     const raw = [race?.talents, past?.talents, sub?.talents, arch?.talents, arch?.trait?.benefit].flat().filter(Boolean).join(" ");
-    let rating = Number(this.actor.system.psyker?.rating) || 0;
-    for (const match of raw.matchAll(/Psy Rating\s*\(\s*[×x]\s*(\d+)\s*\)/gi)) rating = Math.max(rating, Number(match[1]) || 0);
-    for (const match of raw.matchAll(/\bPR\s*(\d+)/gi)) rating = Math.max(rating, Number(match[1]) || 0);
+    let fromTalents = 0;
+    for (const match of raw.matchAll(/Psy Rating\s*\(\s*[×xх+]\s*(\d+)\s*\)/gi)) fromTalents = Math.max(fromTalents, Number(match[1]) || 0);
+    if (isAeldariBranch(S.raceKey)) {
+      for (const match of raw.matchAll(/\bPR\s*(\d+)/gi)) fromTalents = Math.max(fromTalents, Number(match[1]) || 0);
+    }
+    const subBase = (sub?.isPsyker || S.subKey === "grayman") ? (Number(sub?.psyRating) || 1) : 0;
+    let rating = Math.max(Number(this.actor.system.psyker?.rating) || 0, subBase + fromTalents);
     const bundle = this._aeldariBundle?.();
     if (bundle?.prBonus) rating += Number(bundle.prBonus) || 0;
     const eff = effectiveAeldariBranch(S.raceKey, S.ynnariPast);
@@ -73,15 +94,31 @@ export class CharGenPowersMixin {
       if (doc.type !== "psychicPower") return false;
       const cost = Number(doc.system.cost) || 0, required = Number(doc.system.prRequired) || 0;
       if (cost <= 0 || cost > budget || required > pr) return false;
-      if (discLimit) return discLimit.has(doc.system.discipline);
+      if (discLimit) {
+        const subLow = String(doc.system.subtype || "").toLocaleLowerCase("ru");
+        const hitDisc = discLimit.disciplines.size > 0 && discLimit.disciplines.has(doc.system.discipline);
+        const hitSub = discLimit.subtypes.size > 0 && discLimit.subtypes.has(subLow);
+        return hitDisc || hitSub;
+      }
       const group = PSY_DISCIPLINES[doc.system.discipline]?.group || "";
       if (aeldariBranch) {
         if (group === "Фундаментальные") return true;
         if (group === "Аэльдари") return allowedAeldariDiscs.has(doc.system.discipline);
         return false;
       }
-      if (this.S.align === "loyalist") return ["Фундаментальные", "Регулярные"].includes(group);
-      return !["Аэльдари", "Жабья Книга"].includes(group);
+      if (this.S.align === "loyalist") {
+        const disc = doc.system.discipline;
+        const sub = String(doc.system.subtype || "");
+        const isRadical = this.S.loyMindset === "radical";
+        if (group === "Фундаментальные") return true;
+        if (disc === "thaumaturgy") return true;
+        if (disc === "daemonology") return isRadical || !/пагубн/i.test(sub);
+        if (isRadical && disc === "sorcery") return true;
+        if (this.S.raceKey === "astartes" && (disc === "librarium" || disc === "toadAstartes")) return true;
+        if (/инквиз|аколит/i.test(this.arch?.name || "") && disc === "toadInquisition") return true;
+        return false;
+      }
+      return !["Аэльдари", "Жабья Книга", "Книга Трона"].includes(group);
     }).map(doc => {
       const name = displayName(doc.name), discipline = PSY_DISCIPLINES[doc.system.discipline]?.label || doc.system.discipline || "Без дисциплины";
       return {
@@ -120,7 +157,16 @@ export class CharGenPowersMixin {
     if (!budget) return aelBanner;
     const spent = this._psySpent(), selected = new Set(S.psyPicks || []);
     const discLimit = this._psyDisciplineLimit();
-    const limitNote = discLimit ? ` · дисциплины: ${[...discLimit].map(k => PSY_DISCIPLINES[k]?.label || k).join(", ")}` : "";
+    const quotaHint = !discLimit ? this._psyQuotaHint() : "";
+    const limitLabels = discLimit
+      ? [
+          ...[...(discLimit.disciplines || [])].map(k => PSY_DISCIPLINES[k]?.label || k),
+          ...[...(discLimit.subtypes || [])].map(st => st.replace(/(^|\s)([а-яёa-z])/gi, (_m, sp, ch) => sp + ch.toLocaleUpperCase("ru")))
+        ]
+      : [];
+    const limitNote = limitLabels.length
+      ? ` · дисциплины: ${limitLabels.join(", ")}`
+      : (quotaHint ? ` · условие архетипа: ${quotaHint}` : "");
     const groups = new Map();
     for (const option of this._psyOptions || []) {
       if (!groups.has(option.discipline)) groups.set(option.discipline, []);

@@ -205,7 +205,7 @@ export function initSelectSkin() {
   document.addEventListener("close", onDialogClose, true);
   window.addEventListener("resize", onViewportChange, { passive: true });
   window.addEventListener("blur", onViewportChange, { passive: true });
-  document.addEventListener("scroll", onViewportChange, true);
+  document.addEventListener("scroll", onViewportChange, { capture: true, passive: true });
   if (globalThis.Hooks?.on) {
     Hooks.on("renderApplicationV2", onAppLifecycle);
     Hooks.on("closeApplicationV2", onAppLifecycle);

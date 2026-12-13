@@ -273,8 +273,12 @@ export function applyTechContext(context, system, allItems) {
   });
 
   const cogVal = system.cognition?.value ?? 0, cogMax = system.cognition?.max ?? 0;
+  const cogBonusMax = Math.trunc(Number(system.cognition?.bonusMax) || 0);
   context.cognition = {
-    value: cogVal, max: cogMax, regen: system.cognition?.regen ?? 0,
+    value: cogVal, max: cogMax, autoMax: system.cognition?.autoMax ?? cogMax,
+    bonusMax: cogBonusMax,
+    bonusMaxStr: cogBonusMax > 0 ? `+${cogBonusMax}` : `${cogBonusMax}`,
+    regen: system.cognition?.regen ?? 0,
     upkeep: upkeep.cogTotal,
     pips: Array.from({ length: Math.min(14, Math.max(0, cogMax)) }, (_, i) => ({ on: (i + 1) <= cogVal }))
   };

@@ -60,7 +60,7 @@
 .wv-defile .dfl-drop {
   border: 2px dashed color-mix(in srgb, var(--gc) 45%, var(--c-33244d)); border-radius: 8px;
   min-height: 92px; display: flex; align-items: center; justify-content: center;
-  background: rgba(0, 0, 0, 0.25); transition: all 0.15s; padding: 8px;
+  background: rgba(0, 0, 0, 0.25); transition: color 0.15s, background-color 0.15s, border-color 0.15s, box-shadow 0.15s, transform 0.15s, opacity 0.15s; padding: 8px;
 }
 .wv-defile .dfl-drop.dragover { border-color: var(--gc); background: color-mix(in srgb, var(--gc) 16%, rgba(0, 0, 0, 0.25)); box-shadow: 0 0 20px -4px var(--gc); }
 .wv-defile .dfl-drop.has { border-style: solid; }
@@ -118,7 +118,7 @@
 .wv-defile .dfl-btn {
   flex: 1; padding: 8px; border-radius: 6px; cursor: pointer; font-size: 0.9em; font-weight: 700;
   background: color-mix(in srgb, var(--gc) 18%, var(--c-140b22)); color: var(--c-e6dbff);
-  border: 1px solid color-mix(in srgb, var(--gc) 45%, var(--c-2c1f46)); transition: all 0.15s;
+  border: 1px solid color-mix(in srgb, var(--gc) 45%, var(--c-2c1f46)); transition: color 0.15s, background-color 0.15s, border-color 0.15s, box-shadow 0.15s, transform 0.15s, opacity 0.15s;
 }
 .wv-defile .dfl-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--gc) 34%, var(--c-140b22)); box-shadow: 0 0 14px -4px var(--gc); }
 .wv-defile .dfl-btn.primary { border-color: var(--gc); text-transform: uppercase; letter-spacing: 0.04em; }

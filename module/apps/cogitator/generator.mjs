@@ -89,7 +89,7 @@ export async function quickGenerate(defaultPreset = "imperial") {
     const app = openCogitator(j.id, false);
     if (res.cast) {
       await app._lastRenderPromise;
-      CogCast.start(app);
+      await CogCast.start(app);
       await app.render(false);
     } else {
       await app._lastRenderPromise;

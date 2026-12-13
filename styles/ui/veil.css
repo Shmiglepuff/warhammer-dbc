@@ -51,7 +51,7 @@
   flex: 0 0 auto; width: auto; height: auto; min-height: 0; padding: 6px 18px; cursor: pointer; font-family: inherit;
   font-size: 0.9em; font-weight: 600; letter-spacing: 0.03em;
   color: var(--c-9a8fc0); background: transparent; border: 1px solid transparent;
-  border-bottom: none; border-radius: 6px 6px 0 0; transition: all 0.14s;
+  border-bottom: none; border-radius: 6px 6px 0 0; transition: color 0.14s, background-color 0.14s, border-color 0.14s, box-shadow 0.14s, transform 0.14s, opacity 0.14s;
 }
 .wh-veil-app .wv-tab:hover { color: var(--wv-text); background: rgba(var(--cr-b477ff), 0.08); }
 .wh-veil-app .wv-tab.on {

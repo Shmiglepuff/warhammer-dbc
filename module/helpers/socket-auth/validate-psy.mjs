@@ -146,10 +146,15 @@ function sanitizePsyEffectData(rawEd, powerName) {
       const addProps = [];
       for (const p of (Array.isArray(wb.addProps) ? wb.addProps.slice(0, 12) : [])) {
         if (!isPlainObject(p) || typeof p.key !== "string" || !p.key.trim()) continue;
+        const cleanTxt = (v) => (typeof v === "string" && /^[0-9dD+\-−\s×x*a-zA-Zа-яА-ЯёЁ./()]{1,24}$/.test(v.trim())) ? v.trim() : "";
+        const rt1 = cleanTxt(p.ratingText) || (typeof p.rating === "string" && !Number.isFinite(Number(p.rating)) ? cleanTxt(p.rating) : "");
+        const rt2 = cleanTxt(p.rating2Text) || (typeof p.rating2 === "string" && !Number.isFinite(Number(p.rating2)) ? cleanTxt(p.rating2) : "");
         addProps.push({
           key: p.key.trim().slice(0, 32),
           ...(p.rating != null ? { rating: clampInt(p.rating, 0, 50, 0) } : {}),
-          ...(p.rating2 != null ? { rating2: clampInt(p.rating2, -50, 50, 0) } : {})
+          ...(p.rating2 != null ? { rating2: clampInt(p.rating2, -50, 50, 0) } : {}),
+          ...(rt1 ? { ratingText: rt1 } : {}),
+          ...(rt2 ? { rating2Text: rt2 } : {})
         });
       }
       cleanWeaponBuff = {
@@ -292,6 +297,9 @@ export function validatePsyApply(msg, {
 
     for (const { actor, token } of resolvedList) {
       if (hasOwnerPerm(actor, requester)) continue;
+      if (token?.parent?.tokens && !scene) {
+        return { ok: false, reason: "Target token is on an unauthorized scene" };
+      }
       if (!actorIsVisibleOnSceneOrCombat(actor, token, { combat, scene })) {
         return { ok: false, reason: "Cannot apply psy effect to hidden or off-scene actor" };
       }

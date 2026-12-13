@@ -604,6 +604,9 @@ html .application.wh-cog.wh-holo.character .cg-head.is-min.sheet-header {
   padding: 7px 12px !important;
   gap: 10px !important;
 }
+html .application.wh-cog.wh-holo.character .cg-head.is-min :is(.cg-crest, .cg-plate, .cg-fields, .cg-dossier-top, .cg-fatigue .cg-btnrow, .cg-fatigue .cg-segbar, .cg-wizard, .cg-candles) {
+  display: none !important;
+}
 html .application.wh-cog.wh-holo.character .cg-head.is-min .cg-frame { width: 56px !important; height: 68px !important; }
 html .application.wh-cog.wh-holo.character .cg-head.is-min .cg-meter { border-width: 5px !important; padding: 2px 5px !important; }
 

@@ -204,6 +204,13 @@ export class CharGenAspirationsMixin {
           <div class="cg-pills">${fx.talentChoice.map(t => `<a class="cg-pill ${div.talent === t ? "on" : ""}" data-div-talent="${esc(t)}">${esc(ruTalentEntry(t))}</a>`).join("")}</div>
         </div>`;
       }
+      if (fx.customTalent?.base) {
+        const miss = autoOn && !String(div.customSpec || "").trim();
+        pickers += `<div class="cg-aspir-sub ${miss ? "need" : ""}">
+          <span class="cg-aspir-sub-lbl">Специализация ${esc(ruTalentEntry(fx.customTalent.base))}:</span>
+          <input type="text" class="cg-aspir-input" data-div-custom-spec value="${esc(div.customSpec || "")}" placeholder="${esc(fx.customTalent.placeholder || "Специализация")}" maxlength="60"/>
+        </div>`;
+      }
     }
 
     return `<section class="cg-sec cg-div-sec">

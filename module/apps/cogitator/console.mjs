@@ -2,6 +2,7 @@
 // Консоль когитатора (просмотр / правка / взлом / дневник) и live-хуки JournalEntry.
 
 import { COG_SECURITY } from "../cogitator-gen.mjs";
+import { HACK_GAME_TYPES } from "../../constants/hacking-minigames.mjs";
 import { WhAppBase } from "../../sheets/v2/legacy-app.mjs";
 import {
   NS, FLAG, secLabel, defaultCogitator,
@@ -202,8 +203,14 @@ export class CogitatorConsole extends WhAppBase {
         title: d.title, theme: d.theme,
         clickableTokens: !!d.clickableTokens,
         hackable: d.hackable !== false,
+        allowPlayerSelfHack: d.allowPlayerSelfHack === true,
         infoWard: Math.max(0, Math.trunc(Number(d.infoWard) || 0)),
         securityOptions: COG_SECURITY.map(o => ({ ...o, modStr: (o.mod >= 0 ? "+" : "") + o.mod, selected: o.key === (d.security || "mid") })),
+        hackGameOptions: [
+          { key: "auto", label: "Автоподбор", selected: !d.hackGame || d.hackGame === "auto" },
+          ...HACK_GAME_TYPES.map(g => ({ key: g.key, label: `${g.short} — ${g.label}`, selected: d.hackGame === g.key })),
+          { key: "dice", label: "Только бросок 1d100", selected: d.hackGame === "dice" }
+        ],
         binTechpriest: acc.techpriest !== false,
         players: game.users.filter(u => !u.isGM).map(u => ({ id: u.id, name: u.name, allowed: (acc.users || []).includes(u.id) })),
         startPage: d.startPage,
@@ -348,6 +355,21 @@ export class CogitatorConsole extends WhAppBase {
         }, 1000);
       }
       el.querySelector("[data-act=hack]")?.addEventListener("click", () => this._hack());
+      el.querySelector("[data-act=push-hack]")?.addEventListener("click", () => {
+        if (!game.user?.isGM) return;
+        const d = getCog(this.journal);
+        const page = this._page(d, this.currentPageId);
+        import("../hacking/boot.mjs").then(m => m.openHackHub({
+          tab: "designer",
+          prefill: {
+            targetTitle: d?.title || this.journal?.name || "Когитатор",
+            security: d?.security || "mid",
+            infoWard: Math.max(0, Math.trunc(Number(d?.infoWard) || 0)),
+            gameKey: (d?.hackGame && d.hackGame !== "dice") ? d.hackGame : "auto",
+            linkedCogitator: page ? { journalId: this.journalId, pageId: page.id, label: `${d?.title || "Когитатор"} · ${page.name}` } : null
+          }
+        })).catch(() => {});
+      });
       el.querySelector("[data-act=reset-hacks]")?.addEventListener("click", () => this._resetHacks());
       el.querySelector("[data-act=pin-scene]")?.addEventListener("click", () => {
         import("./scene-pins.mjs").then(m => m.startPinPlacement(this.journalId)).catch(() => {});
@@ -388,6 +410,7 @@ export class CogitatorConsole extends WhAppBase {
       const scraps = el.querySelectorAll(".cog-scrapcode[data-len]");
       if (scraps.length) {
         this._scrapTimer = setInterval(() => {
+          if (!this.rendered) { this._stopScrap(); return; }
           if (document.hidden) return;
           scraps.forEach(s => { s.textContent = scrapText(Number(s.dataset.len) || 40); });
         }, 140);
