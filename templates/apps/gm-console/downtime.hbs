@@ -18,8 +18,8 @@
 
   <div class="gmc-card-box">
     {{#each heroes}}
-    <div class="gmc-row-flex" style="border-bottom:1px solid rgba(255,255,255,0.08);padding:5px 0" data-dt-actor="{{id}}">
-      <img src="{{img}}" alt="" width="28" height="28" style="border-radius:3px;object-fit:cover">
+    <div class="gmc-list-row" data-dt-actor="{{id}}">
+      <img src="{{img}}" alt="" width="28" height="28" style="border-radius:4px;object-fit:cover;border:1px solid var(--gmc-rim)">
       <b style="min-width:130px">{{name}}</b>
       <select name="dtAct_{{id}}" style="flex:1">
         {{#each ../activities}}<option value="{{key}}">{{label}}</option>{{/each}}

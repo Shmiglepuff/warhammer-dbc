@@ -215,15 +215,24 @@ html body .application.wh-gmc-app.wh-gmc-screen > .window-content {
   color: #fff; border-color: var(--gmc-rim-hi);
 }
 .gmc-dock-tools {
-  display: flex; flex-wrap: wrap; gap: 4px;
-  padding-top: 5px;
+  display: flex; flex-wrap: wrap; gap: 5px;
+  padding-top: 6px;
   border-top: 1px solid color-mix(in srgb, var(--gmc-rim) 24%, #000);
+}
+.gmc-dock-tools.is-grouped { flex-direction: column; gap: 5px; }
+.gmc-dock-group {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
+}
+.gmc-dock-cat {
+  min-width: 72px; font-size: 10px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.06em; color: var(--gmc-muted);
 }
 .gmc-dock-btn {
   display: inline-flex; align-items: center; gap: 5px;
-  height: 24px; padding: 0 8px; font-size: 11px; cursor: pointer;
+  height: 26px; padding: 0 9px; font-size: 11.5px; cursor: pointer;
   background: var(--gmc-bg-0); color: var(--gmc-ink);
-  border: 1px solid color-mix(in srgb, var(--gmc-rim) 38%, #000); border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--gmc-rim) 34%, #000); border-radius: 4px;
+  transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
 }
 .gmc-dock-btn:hover { border-color: var(--gmc-rim-hi); color: var(--gmc-ink-hi); background: var(--gmc-bg-2); }
 
@@ -259,16 +268,18 @@ html body .application.wh-gmc-app.wh-gmc-screen > .window-content {
 
 /* ── Карточка героя ───────────────────────────────────────────────────────── */
 .gmc-hero {
-  display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px;
-  padding: 7px; border-radius: 3px;
+  display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 9px;
+  padding: 9px; border-radius: 5px;
   background: var(--gmc-bg-0);
-  border: 1px solid color-mix(in srgb, var(--gmc-rim) 42%, #000);
+  border: 1px solid color-mix(in srgb, var(--gmc-rim) 34%, #000);
+  transition: border-color 0.12s ease;
 }
+.gmc-hero:hover { border-color: color-mix(in srgb, var(--gmc-rim) 62%, #000); }
 .gmc-hero.is-crit { border-color: #c93b3b; }
 .gmc-hero-left { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .gmc-avatar-wrap { position: relative; cursor: pointer; }
 .gmc-face {
-  width: 44px; height: 44px; object-fit: cover; border-radius: 3px;
+  width: 44px; height: 44px; object-fit: cover; border-radius: 4px;
   border: 1px solid var(--gmc-rim); display: block;
 }
 .gmc-dot {
@@ -276,28 +287,33 @@ html body .application.wh-gmc-app.wh-gmc-screen > .window-content {
   border-radius: 50%; background: #555; border: 1px solid #000;
 }
 .gmc-dot.is-on { background: #37c86c; }
-.gmc-hero-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.gmc-hero-body { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .gmc-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .gmc-hero-name {
-  font-weight: 700; font-size: 13px; color: var(--gmc-ink-hi);
+  font-weight: 700; font-size: 13.5px; color: var(--gmc-ink-hi);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
 }
 .gmc-hero-name:hover { color: var(--gmc-rim-hi); }
-.gmc-hero-mini { display: inline-flex; gap: 3px; flex-shrink: 0; }
+.gmc-hero-mini { display: inline-flex; gap: 2px; flex-shrink: 0; }
 .gmc-ico-btn {
-  width: 22px; height: 22px; padding: 0; display: grid; place-items: center;
-  background: var(--gmc-bg-2); color: var(--gmc-ink);
-  border: 1px solid color-mix(in srgb, var(--gmc-rim) 40%, #000);
-  border-radius: 2px; cursor: pointer; font-size: 11px;
+  width: 24px; height: 24px; padding: 0; display: grid; place-items: center;
+  background: transparent; color: color-mix(in srgb, var(--gmc-ink) 74%, transparent);
+  border: 1px solid transparent;
+  border-radius: 4px; cursor: pointer; font-size: 11.5px;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
-.gmc-ico-btn:hover { border-color: var(--gmc-rim-hi); color: #fff; }
+.gmc-ico-btn:hover {
+  background: var(--gmc-bg-2);
+  border-color: color-mix(in srgb, var(--gmc-rim-hi) 70%, #000);
+  color: #fff;
+}
 
-.gmc-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.gmc-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
 .gmc-bar {
-  position: relative; height: 19px; padding: 0 6px; border-radius: 2px; overflow: hidden;
+  position: relative; height: 21px; padding: 0 7px; border-radius: 3px; overflow: hidden;
   display: flex; align-items: center; justify-content: space-between;
-  background: #0a0c10; border: 1px solid color-mix(in srgb, var(--gmc-rim) 45%, #000);
-  font-size: 10.5px; color: #fff; text-align: left;
+  background: #0a0c10; border: 1px solid color-mix(in srgb, var(--gmc-rim) 40%, #000);
+  font-size: 11px; color: #fff; text-align: left;
 }
 button.gmc-bar { cursor: pointer; width: 100%; }
 .gmc-bar::before {
@@ -366,7 +382,7 @@ button.gmc-bar { cursor: pointer; width: 100%; }
 }
 .gmc-diff-tile {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  padding: 8px 3px 7px; border-radius: 4px; cursor: pointer;
+  padding: 7px 2px 6px; border-radius: 4px; cursor: pointer;
   background: linear-gradient(180deg, var(--gmc-bg-2), var(--gmc-bg-0));
   border: 1px solid color-mix(in srgb, var(--gmc-rim) 48%, #000);
   color: var(--gmc-ink-hi); text-align: center;
@@ -378,11 +394,11 @@ button.gmc-bar { cursor: pointer; width: 100%; }
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
 }
 .gmc-diff-tile b {
-  font-family: var(--gmc-f-title); font-size: 16px; line-height: 1.05; font-weight: 700;
+  font-family: var(--gmc-f-title); font-size: 15.5px; line-height: 1.05; font-weight: 700;
   color: var(--gmc-rim-hi);
 }
 .gmc-diff-tile span {
-  font-size: 9px; text-transform: uppercase; letter-spacing: 0.04em;
+  font-size: 8.5px; text-transform: uppercase; letter-spacing: 0.01em;
   color: var(--gmc-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
 }
 .gmc-diff-tile.is-easy b   { color: #67d48e; }
@@ -391,8 +407,17 @@ button.gmc-bar { cursor: pointer; width: 100%; }
 .gmc-diff-tile.is-deadly b { color: #ef6363; }
 
 .gmc-ref-acc summary { cursor: pointer; list-style: none; }
-.gmc-ref-rows { list-style: none; margin: 5px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: 11px; }
-.gmc-ref-rows li { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px dotted color-mix(in srgb, var(--gmc-rim) 24%, transparent); padding: 2px 3px; }
+.gmc-ref-acc summary::-webkit-details-marker { display: none; }
+.gmc-acc-sum {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+  color: color-mix(in srgb, var(--gmc-rim-hi) 86%, var(--gmc-ink));
+  user-select: none;
+}
+.gmc-acc-sum i { font-size: 10px; opacity: 0.7; transition: transform 0.14s ease; }
+.gmc-ref-acc[open] > .gmc-acc-sum i { transform: rotate(180deg); }
+.gmc-ref-rows { list-style: none; margin: 7px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; }
+.gmc-ref-rows li { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); padding: 3px 4px; }
 .gmc-ref-rows b { color: var(--gmc-ink-hi); text-align: right; }
 .gmc-ref-click li { cursor: pointer; border-radius: 2px; }
 .gmc-ref-click li:hover { background: var(--gmc-bg-2); }
@@ -410,9 +435,10 @@ button.gmc-bar { cursor: pointer; width: 100%; }
 }
 .gmc-ntab.is-on { color: var(--gmc-ink-hi); border-color: var(--gmc-rim-hi); background: var(--gmc-bg-2); }
 .gmc-textarea {
-  width: 100%; min-height: 120px; resize: vertical; padding: 6px;
-  background: var(--gmc-bg-1); color: var(--gmc-ink-hi);
-  border: 1px solid color-mix(in srgb, var(--gmc-rim) 45%, #000); border-radius: 2px; font-size: 12px;
+  width: 100%; min-height: 120px; resize: vertical; padding: 7px 9px;
+  font-family: var(--gmc-f-ui); line-height: 1.4;
+  background: var(--gmc-bg-0); color: var(--gmc-ink-hi);
+  border: 1px solid color-mix(in srgb, var(--gmc-rim) 42%, #000); border-radius: 4px; font-size: 12.5px;
 }
 .gmc-scene-note-cap { font-size: 11px; color: var(--gmc-muted); margin-bottom: 4px; }
 .gmc-scene-preview {
@@ -630,32 +656,56 @@ button.gmc-bar { cursor: pointer; width: 100%; }
 #combat.is-gmc-lightning .combatant { padding-top: 2px !important; padding-bottom: 2px !important; }
 #combat.is-gmc-lightning .whc-vitals { margin-top: 1px !important; }
 
-/* ── Хаб кампании, Часы, Звук, Раздатки ───────────────────────────────────── */
+/* ── Хаб кампании, Часы, Звук, Раздатки, Столкновения, Погоня, Генераторы ── */
+.gmc-hub {
+  display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden;
+}
 .gmc-tabs {
-  display: flex; gap: 4px; padding: 7px 10px; background: var(--gmc-bg-1);
-  border-bottom: 1px solid color-mix(in srgb, var(--gmc-rim) 45%, #000); flex-shrink: 0;
+  display: flex; flex-wrap: wrap; gap: 5px; padding: 8px 12px;
+  background: var(--gmc-bg-1);
+  border-bottom: 1px solid color-mix(in srgb, var(--gmc-rim) 38%, #000);
+  flex-shrink: 0;
 }
 .gmc-tab {
-  height: 28px; padding: 0 11px; font-size: 12px; cursor: pointer;
-  background: var(--gmc-bg-0); color: var(--gmc-muted);
-  border: 1px solid color-mix(in srgb, var(--gmc-rim) 40%, #000); border-radius: 3px;
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 31px; padding: 0 13px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  background: transparent; color: var(--gmc-muted);
+  border: 1px solid transparent; border-radius: 4px;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
 }
-.gmc-tab.is-on { background: color-mix(in srgb, var(--gmc-acc) 45%, var(--gmc-bg-1)); color: #fff; border-color: var(--gmc-rim-hi); }
-.gmc-pane { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.gmc-tab:hover { background: rgba(255, 255, 255, 0.04); color: var(--gmc-ink-hi); }
+.gmc-tab.is-on {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gmc-acc) 48%, var(--gmc-bg-1)), color-mix(in srgb, var(--gmc-acc) 26%, var(--gmc-bg-0)));
+  color: #fff; border-color: color-mix(in srgb, var(--gmc-rim-hi) 76%, transparent);
+}
+.gmc-pane {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding: 12px 14px; display: flex; flex-direction: column; gap: 11px;
+}
 .gmc-card-box {
-  background: var(--gmc-bg-1); border: 1px solid color-mix(in srgb, var(--gmc-rim) 45%, #000);
-  border-radius: 3px; padding: 9px; display: flex; flex-direction: column; gap: 6px;
+  background: var(--gmc-bg-1);
+  border: 1px solid color-mix(in srgb, var(--gmc-rim) 36%, #000);
+  border-radius: 5px; padding: 12px 14px; display: flex; flex-direction: column; gap: 9px;
 }
+.gmc-list-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 9px;
+  padding: 6px 8px; border-radius: 4px;
+  background: var(--gmc-bg-0);
+  border: 1px solid color-mix(in srgb, var(--gmc-rim) 22%, transparent);
+}
+.gmc-list-row:hover { border-color: color-mix(in srgb, var(--gmc-rim) 44%, transparent); }
 .gmc-row-flex { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.gmc-pad-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 7px; }
+.gmc-pad-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
 .gmc-sfx-pad {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 9px;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px 11px;
   background: var(--gmc-bg-0); color: var(--gmc-ink-hi); cursor: pointer;
-  border: 1px solid color-mix(in srgb, var(--gmc-rim) 50%, #000); border-radius: 3px; text-align: left;
+  border: 1px solid color-mix(in srgb, var(--gmc-rim) 36%, #000); border-radius: 5px; text-align: left;
+  transition: border-color 0.12s ease, background 0.12s ease;
 }
 .gmc-sfx-pad:hover { border-color: var(--gmc-rim-hi); background: var(--gmc-bg-2); }
 .gmc-sfx-pad i { font-size: 16px; color: var(--gmc-rim-hi); }
-.gmc-sfx-pad small { font-size: 10px; color: var(--gmc-muted); }
+.gmc-sfx-pad b { font-size: 12.5px; }
+.gmc-sfx-pad small { font-size: 10.5px; color: var(--gmc-muted); line-height: 1.3; }
 
 /* ── HUD: Часы прогресса (справа сверху, левее сайдбара) и Таймер (ниже Картографа) ── */
 #wh-clocks-hud {

@@ -14,16 +14,16 @@
       </div>
 
       {{#each roster}}
-      <div class="gmc-row-flex" style="border-bottom:1px solid rgba(255,255,255,0.07);padding:3px 0">
-        <img src="{{img}}" alt="" width="24" height="24" style="border-radius:2px;object-fit:cover">
+      <div class="gmc-list-row">
+        <img src="{{img}}" alt="" width="26" height="26" style="border-radius:3px;object-fit:cover">
         <b style="flex:1">{{name}}</b>
-        <select data-roster-scale="{{idx}}" style="width:130px">
+        <select data-roster-scale="{{idx}}" style="width:132px">
           {{#each scales}}<option value="{{key}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}
         </select>
         <button type="button" class="gmc-ico-btn" data-action="qtyDelta" data-idx="{{idx}}" data-delta="-1">−</button>
         <b style="min-width:22px;text-align:center">{{qty}}</b>
         <button type="button" class="gmc-ico-btn" data-action="qtyDelta" data-idx="{{idx}}" data-delta="1">+</button>
-        <button type="button" class="gmc-ico-btn" data-action="removeRoster" data-idx="{{idx}}"><i class="fa-solid fa-xmark"></i></button>
+        <button type="button" class="gmc-ico-btn" data-action="removeRoster" data-idx="{{idx}}" title="Убрать"><i class="fa-solid fa-xmark"></i></button>
       </div>
       {{else}}
       <p class="gmc-muted">Выберите противников из каталога ниже (Бестиарий 265+, Техника 40+ и актёры мира).</p>
@@ -34,12 +34,12 @@
     <div class="gmc-card-box">
       <span class="gmc-cap-sub">Сохранённые волны подкреплений (работают через [[/wave Название]] и Хаб кампании)</span>
       {{#each presets}}
-      <div class="gmc-row-flex" style="padding:2px 0">
+      <div class="gmc-list-row">
         <span><b>{{name}}</b> <small class="gmc-muted">({{totalUnits}} бойцов)</small></span>
         <div class="gmc-row-flex" style="gap:4px">
           <button type="button" class="gmc-btn gmc-btn-sm gmc-btn-pri" data-action="runPreset" data-id="{{id}}"><i class="fa-solid fa-play"></i> Выпустить</button>
           <button type="button" class="gmc-btn gmc-btn-sm" data-action="loadPreset" data-id="{{id}}">Загрузить</button>
-          <button type="button" class="gmc-ico-btn" data-action="deletePreset" data-id="{{id}}"><i class="fa-solid fa-trash"></i></button>
+          <button type="button" class="gmc-ico-btn" data-action="deletePreset" data-id="{{id}}" title="Удалить"><i class="fa-solid fa-trash"></i></button>
         </div>
       </div>
       {{/each}}
@@ -51,11 +51,11 @@
         <input type="search" name="encFind" value="{{query}}" style="flex:1" placeholder="Поиск врага по имени (Бестиарий / Техника / Мир)…">
         <button type="button" class="gmc-btn gmc-btn-sm" data-action="openBestiary"><i class="fa-solid fa-skull"></i> Кузница Бестиария</button>
       </div>
-      <div style="max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:3px">
+      <div style="max-height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:4px">
         {{#each catalog}}
-        <div class="gmc-row-flex" style="padding:3px 5px;background:var(--gmc-bg-0);border-radius:2px">
-          <img src="{{img}}" alt="" width="22" height="22" style="border-radius:2px;object-fit:cover">
-          <span style="flex:1;font-size:12px"><b>{{name}}</b> <small class="gmc-muted">· {{source}}</small></span>
+        <div class="gmc-list-row">
+          <img src="{{img}}" alt="" width="24" height="24" style="border-radius:3px;object-fit:cover">
+          <span style="flex:1;font-size:12.5px"><b>{{name}}</b> <small class="gmc-muted">· {{source}}</small></span>
           <button type="button" class="gmc-btn gmc-btn-sm" data-action="addCatalog" data-uuid="{{uuid}}"><i class="fa-solid fa-plus"></i></button>
         </div>
         {{else}}

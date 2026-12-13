@@ -9,14 +9,14 @@
 
 <div class="gmc-card-box">
   {{#each npcs}}
-  <div class="gmc-row-flex" style="border-bottom:1px solid rgba(255,255,255,0.07);padding:5px 0">
-    <img src="{{img}}" alt="" width="34" height="34" style="border-radius:3px;object-fit:cover;border:1px solid var(--gmc-rim)">
+  <div class="gmc-list-row">
+    <img src="{{img}}" alt="" width="34" height="34" style="border-radius:4px;object-fit:cover;border:1px solid var(--gmc-rim)">
     <div style="flex:1;min-width:0">
       <div><b>{{name}}</b> <span class="gmc-pill is-{{statusTone}}">{{statusLabel}}</span> <small class="gmc-muted">{{attitudeLabel}}</small></div>
       <div class="gmc-small">{{#if faction}}{{faction}} · {{/if}}{{#if location}}{{location}} · {{/if}}{{#if voice}}{{voice}}{{/if}}</div>
       {{#if notes}}<div class="gmc-muted">{{notes}}</div>{{/if}}
     </div>
-    <div class="gmc-row-flex" style="gap:4px">
+    <div class="gmc-row-flex" style="gap:3px">
       <button type="button" class="gmc-ico-btn" data-action="editNpcMeta" data-uuid="{{uuid}}" title="Редактировать досье CRM"><i class="fa-solid fa-pen"></i></button>
       <button type="button" class="gmc-ico-btn" data-action="openActor" data-uuid="{{uuid}}" title="Открыть лист"><i class="fa-solid fa-user"></i></button>
     </div>

@@ -41,10 +41,10 @@
     <button type="button" class="gmc-btn gmc-btn-sm" data-action="addSecret"><i class="fa-solid fa-plus"></i> Зацепка</button>
   </div>
   {{#each secrets}}
-  <div class="gmc-row-flex" style="border-bottom:1px dotted rgba(255,255,255,0.08);padding:3px 0">
-    <label style="display:flex;align-items:center;gap:6px;flex:1;cursor:pointer">
+  <div class="gmc-list-row">
+    <label style="display:flex;align-items:center;gap:7px;flex:1;cursor:pointer">
       <input type="checkbox" data-action="toggleSecret" data-id="{{id}}" {{#if done}}checked{{/if}}>
-      <span style="{{#if done}}text-decoration:line-through;opacity:0.6{{/if}}">{{text}}</span>
+      <span style="{{#if done}}text-decoration:line-through;opacity:0.55{{/if}}">{{text}}</span>
     </label>
     <button type="button" class="gmc-ico-btn" data-action="deleteSecret" data-id="{{id}}" title="Удалить"><i class="fa-solid fa-xmark"></i></button>
   </div>

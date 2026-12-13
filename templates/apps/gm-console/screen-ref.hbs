@@ -1,7 +1,7 @@
-{{!-- Ширма ГМа: средняя колонка — Шкала сложности 40k (6 плиток + поправки) и боевые памятки --}}
+{{!-- Ширма ГМа: средняя колонка — Шкала сложности 40k (6 плиток + сворачиваемые памятки) --}}
 <section class="gmc-col gmc-ref">
   <div class="gmc-col-head">
-    <span class="gmc-cap"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i> Сложность проверки</span>
+    <span class="gmc-cap"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i> Сложность и правила</span>
     <small class="gmc-hint-inline">клик → мод · Shift → в чат</small>
   </div>
 
@@ -15,8 +15,8 @@
       {{/each}}
     </div>
 
-    <div class="gmc-block">
-      <span class="gmc-cap-sub">Полная шкала поправок 40k</span>
+    <details class="gmc-block gmc-ref-acc">
+      <summary class="gmc-acc-sum"><span>Полная шкала поправок 40k</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
       <ul class="gmc-ref-rows gmc-ref-click">
         {{#each extraDiffRows}}
         <li class="is-{{tone}}" role="button" tabindex="0" data-action="applyDiffMod" data-mod="{{mod}}" data-label="{{label}}" data-tooltip="Клик — подставить {{signed}}, Shift+клик — запрос партии">
@@ -25,11 +25,11 @@
         </li>
         {{/each}}
       </ul>
-    </div>
+    </details>
 
     {{#each combatRefs}}
-    <details class="gmc-block gmc-ref-acc" open>
-      <summary class="gmc-cap-sub">{{title}}</summary>
+    <details class="gmc-block gmc-ref-acc"{{#if @first}} open{{/if}}>
+      <summary class="gmc-acc-sum"><span>{{title}}</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
       <ul class="gmc-ref-rows">
         {{#each rows}}
         <li><span>{{this.[0]}}</span><b>{{this.[1]}}</b></li>

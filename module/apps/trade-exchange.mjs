@@ -188,6 +188,8 @@ export class TradeExchangeApp extends BaseApp {
       offerCustomRarity: 1,
       offerCustomQuality: "common",
       offerServiceKey: "blood_oath",
+      offerFoldOpen: false,
+      wantFoldOpen: false,
       reqRarity: 0,
       reqQuality: "common",
       reqScale: "single",
@@ -362,7 +364,14 @@ export class TradeExchangeApp extends BaseApp {
       marketGroups,
       relations: TRADE_RELATIONS.map(r => ({ ...r, selected: r.val === Number(st.relation) })),
       tactics: Object.values(TRADE_TACTICS).map(t => ({ ...t, selected: t.key === st.tactic, skillVal: pc ? actorSkillTotal(pc, t.skill) : 40 })),
-      rarities: TRADE_RARITY_TABLE.map(r => ({ ...r, selectedWant: r.r === Number(st.wantRarity), selectedOffer: r.r === Number(st.offerCustomRarity), selectedReq: r.r === Number(st.reqRarity) })),
+      rarities: TRADE_RARITY_TABLE.map(r => ({
+        ...r,
+        reqModSigned: r.reqMod > 0 ? `+${r.reqMod}` : (r.reqMod < 0 ? `−${Math.abs(r.reqMod)}` : "0"),
+        tone: r.r <= -2 ? "abundant" : r.r <= 0 ? "common" : r.r <= 2 ? "rare" : "relic",
+        selectedWant: r.r === Number(st.wantRarity),
+        selectedOffer: r.r === Number(st.offerCustomRarity),
+        selectedReq: r.r === Number(st.reqRarity)
+      })),
       qualities: Object.values(TRADE_QUALITY).map(q => ({ ...q, selectedWant: q.key === st.wantQuality, selectedOffer: q.key === st.offerCustomQuality, selectedReq: q.key === st.reqQuality })),
       scales: Object.values(TRADE_SCALES).filter(s => !s.isCargo).map(s => ({ ...s, selectedWant: s.key === st.wantScale, selectedReq: s.key === st.reqScale })),
       cargoPresets: SHIP_CARGO_PRESETS.map((p, idx) => ({ idx, name: p.name, lc: p.system.lc, r: p.system.rarity >= 0 ? `+${p.system.rarity}` : `−${Math.abs(p.system.rarity)}`, selected: idx === Number(st.wantPresetIdx) })),
@@ -381,6 +390,13 @@ export class TradeExchangeApp extends BaseApp {
     decorateCogFrame(el);
     if (el.dataset.txDelegated === "1") return;
     el.dataset.txDelegated = "1";
+
+    el.addEventListener("toggle", (ev) => {
+      const det = ev.target;
+      if (!det?.dataset?.txFold) return;
+      if (det.dataset.txFold === "offer") this.tradeState.offerFoldOpen = Boolean(det.open);
+      if (det.dataset.txFold === "want") this.tradeState.wantFoldOpen = Boolean(det.open);
+    }, true);
 
     el.addEventListener("change", (ev) => {
       const target = ev.target?.closest?.("[data-tx-field]");
@@ -576,7 +592,7 @@ export class TradeExchangeApp extends BaseApp {
       return `<div class="tx-inv-row${dem.blocked ? " is-ban" : ""}">
         <div class="tx-inv-main"><b>${esc(it.name)}</b><small>R ${lot.rarity >= 0 ? `+${lot.rarity}` : lot.rarity} · ${esc(dem.label)}</small></div>
         <b class="tx-inv-val">${eff} ОЦ</b>
-        <button type="button" class="tx-btn-sm" data-inv-add="${esc(it.id)}" ${dem.blocked ? "disabled" : ""}>+ В чашу</button>
+        <button type="button" class="cg-raw tx-btn-sm" data-inv-add="${esc(it.id)}" ${dem.blocked ? "disabled" : ""}>+ В чашу</button>
       </div>`;
     }).join("");
 

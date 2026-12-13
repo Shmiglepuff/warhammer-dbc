@@ -233,7 +233,7 @@ export class GmScreen extends BaseApp {
       difficulties: DIFFICULTY_SCALE_40K.map(d => ({ ...d, signed: signedMod(d.mod) })),
       quickDiffTiles: [30, 10, 0, -10, -20, -30].map(m => {
         const d = DIFFICULTY_SCALE_40K.find(x => x.mod === m) || { mod: m, label: String(m), tone: "norm" };
-        const shortMap = { 30: "Легко", 10: "Обычно", 0: "Вызов", "-10": "Сложно", "-20": "Трудно", "-30": "Оч. трудно" };
+        const shortMap = { 30: "Легко", 10: "Обычно", 0: "Вызов", "-10": "Сложно", "-20": "Трудно", "-30": "Тяжело" };
         return { ...d, short: shortMap[String(m)] || d.label, signed: signedMod(d.mod) };
       }),
       extraDiffRows: DIFFICULTY_SCALE_40K
