@@ -59,7 +59,92 @@
       </div>
       {{/each}}
     </div>
-    {{#if readHint}}<div class="tr-hintbox"><b>Толкование:</b> {{readHint}}</div>{{/if}}
+    {{#if reading}}
+    <section class="tr-oracle tr-tone-{{reading.verdict.tone}}" aria-label="Толкование расклада Таро">
+      <div class="tr-oracle-head">
+        <div class="tr-oracle-title">
+          <span class="tr-oracle-medallion"><img src="{{reading.verdict.icon}}" alt="" loading="lazy" decoding="async"/></span>
+          <span class="tr-oracle-verdict">{{reading.verdict.label}}</span>
+        </div>
+        <button type="button" data-act="tvariation" class="cg-raw tr-oracle-reroll" data-tooltip="Показать иную формулировку того же расклада">
+          <i class="fa-solid fa-rotate"></i>Новый ракурс
+        </button>
+      </div>
+
+      <div class="tr-oracle-chips">
+        <span class="tr-or-chip tone">{{reading.verdict.shortLabel}}</span>
+        <span class="tr-or-chip scale">{{reading.scale.label}}</span>
+        <span class="tr-or-chip vault">{{reading.vault.label}} · {{reading.vault.upCount}}↑ / {{reading.vault.revCount}}↓</span>
+        {{#each reading.domains as |dom|}}<span class="tr-or-chip dom">{{dom.label}}</span>{{/each}}
+      </div>
+
+      {{#if reading.ritualNote}}
+      <div class="tr-oracle-ritual {{reading.ritualNote.kind}}">{{reading.ritualNote.text}}</div>
+      {{/if}}
+
+      <div class="tr-oracle-scroll">
+        <p class="tr-oracle-summary">{{reading.summaryText}}</p>
+        <div class="tr-oracle-suit">{{reading.suitSynthesis}}</div>
+      </div>
+
+      {{#if reading.threads.length}}
+      <div class="tr-oracle-threads">
+        {{#each reading.threads as |th|}}
+        <div class="tr-or-thread tr-tone-{{th.tone}}">
+          <div class="tr-or-th-head">
+            <span class="tr-or-th-lbl">{{th.label}}</span>
+            {{#if th.cardsLabel}}<span class="tr-or-th-cards">{{th.cardsLabel}}</span>{{/if}}
+          </div>
+          <div class="tr-or-th-txt">{{th.text}}</div>
+        </div>
+        {{/each}}
+      </div>
+      {{/if}}
+
+      {{#if reading.trajectory}}
+      <div class="tr-oracle-traj">
+        <span class="tr-or-traj-ico"><img src="systems/warhammer-dbc/assets/rogue-trader/ui/rt-compass-rose.webp" alt="" loading="lazy" decoding="async"/></span>
+        <div class="tr-or-traj-body">
+          <span class="tr-or-traj-lbl">Вектор исхода — {{reading.trajectory.label}}:</span>
+          <span class="tr-or-traj-txt">{{reading.trajectory.text}}</span>
+        </div>
+      </div>
+      {{/if}}
+
+      {{#if reading.constellations.length}}
+      <div class="tr-oracle-consts">
+        {{#each reading.constellations as |cs|}}
+        <div class="tr-or-const tr-tone-{{cs.tone}}">
+          <span class="tr-or-const-ico"><img src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/psy/psy-divination.webp" alt="" loading="lazy" decoding="async"/></span>
+          <div class="tr-or-const-body">
+            <span class="tr-or-const-t">Созвездие «{{cs.title}}»:</span>
+            <span class="tr-or-const-d">{{cs.text}}</span>
+          </div>
+        </div>
+        {{/each}}
+      </div>
+      {{/if}}
+
+      {{#if @root.isGM}}
+      <details class="tr-gm-notes">
+        <summary>Шёпот пластин и заметка Мастера</summary>
+        <div class="tr-gm-body">
+          {{#if reading.gmAdvice.visionText}}
+          <div class="tr-gm-vision">
+            <span class="tr-gm-ico"><img src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-rosette.webp" alt="" loading="lazy" decoding="async"/></span>
+            <span><b>Видение на карте «{{reading.gmAdvice.visionCard}}»:</b> {{reading.gmAdvice.visionText}}</span>
+          </div>
+          {{/if}}
+          {{#if reading.gmAdvice.hooks.length}}
+          <ul class="tr-gm-hooks">
+            {{#each reading.gmAdvice.hooks as |hk|}}<li>{{hk}}</li>{{/each}}
+          </ul>
+          {{/if}}
+        </div>
+      </details>
+      {{/if}}
+    </section>
+    {{/if}}
     <div class="tr-footer"><button type="button" data-act="tpost" class="cg-raw tr-btn primary">{{{veilIcon "announce"}}}Огласить пророчество</button></div>
   {{/if}}
 

@@ -16,8 +16,10 @@ import { fileURLToPath } from "node:url";
 import { flipKeyboardLayout, signedMod } from "../module/apps/gm-console/util.mjs";
 import {
   resolveSkillKey, resolveStatusId, getHeroCardData, verifyCheckMessage,
-  extractLootFromActor, computeSkillInfo
+  extractLootFromActor, computeSkillInfo, BUILTIN_TABLES_40K, rollBuiltin40kTable
 } from "../module/apps/gm-console/adapter.mjs";
+import { mountGmConsoleLauncher } from "../module/apps/gm-console/boot.mjs";
+import { applyRelationsOpAsGM } from "../module/apps/relations/store.mjs";
 import { computeOutnumberingBonus } from "../module/apps/gm-console/combat-enhancements.mjs";
 import { buildPublicHandoutPayload } from "../module/apps/gm-console/handouts-spotlight.mjs";
 import { buildClockSvg } from "../module/apps/gm-console/clocks-timers.mjs";
@@ -149,7 +151,7 @@ test("extractLootFromActor filters out natural weapons and traits", () => {
   assert.deepEqual(loot.map(x => x.name), ["Болт-пистолет", "Фраг-граната"]);
 });
 
-test("All 11 inline enricher tags parse cleanly in Russian and English", () => {
+test("All 13 inline enricher tags parse cleanly in Russian and English", () => {
   const samples = [
     ["check", "awareness -20", "check"],
     ["проверка", "бдительность -20", "check"],
@@ -167,14 +169,63 @@ test("All 11 inline enricher tags parse cleanly in Russian and English", () => {
     ["terror", "+1 dark", "terror"],
     ["взлом", "", "hack"],
     ["wave", "Засада", "wave"],
-    ["волна", "Десант", "wave"]
+    ["волна", "Десант", "wave"],
+    ["trade", "black_market", "trade"],
+    ["торговля", "Чёрный рынок", "trade"],
+    ["биржа", "", "trade"]
   ];
   for (const [cmd, args, expected] of samples) {
     const parsed = parseEnricherTag(cmd, args);
     assert.ok(parsed, `failed to parse /${cmd}`);
     assert.equal(parsed.cmd, expected);
   }
+  assert.equal(parseEnricherTag("trade", "").gmOnly, false);
   assert.equal(parseEnricherTag("unknowncmd", ""), null);
+});
+
+test("v0.7.0 integration: Curze Visions table, GM-only launcher, and personal/official bond coexistence", async () => {
+  assert.ok(BUILTIN_TABLES_40K.some(t => t.key === "curzeVisions"), "curzeVisions must be in BUILTIN_TABLES_40K");
+  const vision = await rollBuiltin40kTable("curzeVisions", { silent: true });
+  assert.ok(vision && vision.title && vision.body, "curzeVisions roll must return title & body");
+
+  // Launcher must stay invisible for non-GM users
+  const prevGame = globalThis.game;
+  try {
+    globalThis.game = { user: { isGM: false } };
+    assert.equal(mountGmConsoleLauncher(), null);
+
+    // Personal + official bond coexistence on the exact same actor pair
+    let savedReg = { knownNpcs: {}, factions: {}, links: [], layout: {} };
+    const gmUser = { id: "gm1", isGM: true };
+    const actors = new Map([
+      ["pcA", { id: "pcA", type: "character", hasPlayerOwner: true }],
+      ["pcB", { id: "pcB", type: "character", hasPlayerOwner: true }]
+    ]);
+    globalThis.game = {
+      user: gmUser,
+      users: { activeGM: gmUser },
+      actors: { get: (id) => actors.get(id) || null, contents: [...actors.values()] },
+      settings: {
+        get: () => savedReg,
+        set: async (_ns, _key, val) => { savedReg = val; }
+      }
+    };
+    const okOff = await applyRelationsOpAsGM({
+      op: "upsertLink",
+      link: { fromId: "pcA", toId: "pcB", bondScope: "official", kind: "contact", trust: 1 }
+    }, gmUser);
+    assert.equal(okOff, true);
+    const okPers = await applyRelationsOpAsGM({
+      op: "upsertLink",
+      link: { fromId: "pcA", toId: "pcB", bondScope: "personal", personalKind: "friend", affinity: 65 }
+    }, gmUser);
+    assert.equal(okPers, true);
+    assert.equal(savedReg.links.length, 2, "official and personal links between same pair must coexist!");
+    assert.ok(savedReg.links.some(l => l.bondScope === "official"));
+    assert.ok(savedReg.links.some(l => l.bondScope === "personal" && l.personalKind === "friend"));
+  } finally {
+    globalThis.game = prevGame;
+  }
 });
 
 test("SVG clock builder renders valid segmented clock", () => {

@@ -5,6 +5,7 @@ import { esc } from "../../helpers/html.mjs";
 import {
   NS, W, H, PALETTE, ZONE_KINDS, CANVAS_PRESETS, MIN_W, MAX_W, MIN_H, MAX_H, atlasRaw
 } from "./state-storage.mjs";
+import { NEBULA_VARIANTS, XENOS_VARIANTS } from "./map-backdrop.mjs";
 
 /**
  * Оборачивает DOM-обработчик (синхронный или async): синхронная часть выполняется немедленно
@@ -28,16 +29,19 @@ export function safeAsync(label, fn) {
   };
 }
 
-export async function promptRegion(kind) {
+export async function promptRegion(kind, { defaultKind = "warpstorm" } = {}) {
   const regions = game.settings.get(NS, "regions") || [];
   const color = PALETTE[((atlasRaw()?.subsectors?.length || 0) + 1) % PALETTE.length];
+  const initZoneKind = ZONE_KINDS[defaultKind] ? defaultKind : "warpstorm";
   const content = `
     <div class="sx-dlg">
       <label>Название ${kind === "sector" ? "сектора" : kind === "zone" ? "зоны" : "субсектора"}
         <input type="text" name="name" list="sx-dlg-regions" autofocus/>
         ${kind === "subsector" ? `<datalist id="sx-dlg-regions">${regions.map(r => `<option value="${esc(r)}">`).join("")}</datalist>` : ""}
       </label>
-      ${kind === "zone" ? `<label>Тип<select name="kind">${Object.entries(ZONE_KINDS).map(([k, d]) => `<option value="${esc(k)}">${esc(d.label)}</option>`).join("")}</select></label>
+      ${kind === "zone" ? `<label>Тип<select name="kind">${Object.entries(ZONE_KINDS).map(([k, d]) => `<option value="${esc(k)}" ${k === initZoneKind ? "selected" : ""}>${esc(d.label)}</option>`).join("")}</select></label>
+        <label class="sx-dlg-nebvar" style="display:none">Вид туманности<select name="nebVariant">${Object.entries(NEBULA_VARIANTS).map(([vk, vd]) => `<option value="${esc(vk)}">${esc(vd.label)}</option>`).join("")}</select></label>
+        <label class="sx-dlg-xenosvar" style="display:none">Символ фракции ксеносов<select name="xenosVariant">${Object.entries(XENOS_VARIANTS).map(([vk, vd]) => `<option value="${esc(vk)}">${esc(vd.label)}</option>`).join("")}</select></label>
         <label class="sx-dlg-check"><input type="checkbox" name="gmOnly" checked/> Скрыть от игроков</label>`
         : kind === "subsector" ? `<label>Цвет<input type="color" name="color" value="${esc(color)}"/></label>` : ""}
       ${kind === "subsector" ? `<p class="sx-dlg-hint">Совпадающее имя свяжет контур с существующим регионом систем.</p>` : ""}
@@ -46,14 +50,32 @@ export async function promptRegion(kind) {
     classes: ["warhammer-dbc", "wh-sx-dlg"],
     window: { title: kind === "sector" ? "Новый сектор" : kind === "zone" ? "Новая зона" : "Новый субсектор" },
     content,
+    render: (_ev, dialog) => {
+      if (kind !== "zone") return;
+      const root = dialog?.element ?? dialog;
+      const kSel = root?.querySelector?.('select[name="kind"]');
+      const vRow = root?.querySelector?.(".sx-dlg-nebvar");
+      const xRow = root?.querySelector?.(".sx-dlg-xenosvar");
+      const sync = () => {
+        if (vRow && kSel) vRow.style.display = kSel.value === "nebula" ? "" : "none";
+        if (xRow && kSel) xRow.style.display = kSel.value === "xenos" ? "" : "none";
+      };
+      kSel?.addEventListener("change", sync);
+      sync();
+    },
     ok: {
       label: "Создать",
-      callback: (_ev, btn) => ({
-        name: btn.form.elements.name.value.trim(),
-        color: btn.form.elements.color?.value,
-        kind: btn.form.elements.kind?.value,
-        gmOnly: btn.form.elements.gmOnly?.checked
-      })
+      callback: (_ev, btn) => {
+        const k = btn.form.elements.kind?.value;
+        return {
+          name: btn.form.elements.name.value.trim(),
+          color: btn.form.elements.color?.value,
+          kind: k,
+          variant: k === "nebula" ? (btn.form.elements.nebVariant?.value || "ion")
+            : k === "xenos" ? (btn.form.elements.xenosVariant?.value || "ordo") : "",
+          gmOnly: btn.form.elements.gmOnly?.checked
+        };
+      }
     },
     rejectClose: false
   }).catch(err => {

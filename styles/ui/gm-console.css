@@ -7,6 +7,7 @@
 .wh-gmc-app,
 .wh-gmc-dlg,
 #wh-gmc-palette,
+#wh-gmc-launcher,
 #wh-clocks-hud,
 #wh-countdown-hud,
 #wh-art-spotlight,
@@ -484,7 +485,8 @@ button.gmc-bar { cursor: pointer; width: 100%; }
   position: fixed; top: 64px; right: 332px; z-index: 68;
   display: flex; flex-direction: column; gap: 6px; max-width: 240px; pointer-events: auto;
 }
-body.sidebar-collapsed #wh-clocks-hud { right: 56px; }
+body.sidebar-collapsed #wh-clocks-hud,
+body:has(#sidebar.collapsed) #wh-clocks-hud { right: 56px; }
 .gmc-clock-chip {
   display: flex; align-items: center; gap: 8px; padding: 5px 8px;
   background: var(--gmc-bg-0); border: 1px solid var(--gmc-rim); border-radius: 3px;
@@ -575,4 +577,56 @@ body.sidebar-collapsed #wh-clocks-hud { right: 56px; }
 .gmc-ship-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .gmc-ship-meta b { font-size: 12px; color: var(--gmc-ink-hi); cursor: pointer; }
 .gmc-ship-meta small { font-size: 10.5px; color: var(--gmc-muted); }
+
+/* ── Отдельная кованая кнопка «Пульт ГМ» на канвасе (строго ГМ, 7 тем) ───── */
+#wh-gmc-launcher {
+  position: fixed; top: 8px; right: 326px; z-index: 66;
+  display: inline-flex; align-items: center; gap: 7px;
+  height: 36px; padding: 0 11px 0 8px; margin: 0;
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--cs-bg-1, #151b26) 94%, var(--cs-rim, #8a7347) 6%),
+    color-mix(in srgb, var(--cs-bg-0, #0c1017) 96%, #000 4%));
+  color: var(--cs-ink-hi, #f4ead6);
+  border: 1.5px solid var(--cs-rim, #8a7347);
+  border-radius: 4px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.85), inset 0 1px 0 color-mix(in srgb, var(--cs-rim-hi, #e2c57e) 35%, transparent);
+  font-family: var(--cs-f-title, Georgia, serif);
+  cursor: pointer; user-select: none; touch-action: none;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, right 0.18s ease, transform 0.12s ease;
+}
+body.sidebar-collapsed #wh-gmc-launcher:not(.is-dragged),
+body:has(#sidebar.collapsed) #wh-gmc-launcher:not(.is-dragged) { right: 56px; }
+#wh-gmc-launcher:hover {
+  border-color: var(--cs-rim-hi, #e2c57e);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.92), 0 0 12px color-mix(in srgb, var(--cs-glow, rgba(226, 197, 126, 0.45)) 55%, transparent);
+}
+#wh-gmc-launcher.is-open {
+  border-color: var(--cs-rim-hi, #e2c57e);
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--cs-acc, #b83228) 38%, var(--cs-bg-1, #151b26)),
+    color-mix(in srgb, var(--cs-acc, #b83228) 22%, var(--cs-bg-0, #0c1017)));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.92), 0 0 14px color-mix(in srgb, var(--cs-acc, #b83228) 55%, transparent);
+}
+#wh-gmc-launcher.is-dragging { cursor: grabbing; transition: none; opacity: 0.92; }
+#wh-gmc-launcher .gmc-lch-sigil {
+  width: 22px; height: 22px; border-radius: 3px; flex-shrink: 0;
+  display: grid; place-items: center;
+  background: color-mix(in srgb, var(--cs-acc, #b83228) 32%, var(--cs-bg-0, #0c1017));
+  border: 1px solid color-mix(in srgb, var(--cs-rim-hi, #e2c57e) 65%, #000);
+  color: var(--cs-rim-hi, #e2c57e); font-size: 11px;
+}
+#wh-gmc-launcher .gmc-lch-tx b {
+  font-size: 11.5px; letter-spacing: 0.08em; font-weight: 700;
+  color: var(--cs-ink-hi, #f4ead6); white-space: nowrap;
+}
+#wh-gmc-launcher .gmc-lch-kbd {
+  font-family: Consolas, monospace; font-size: 9.5px; padding: 1px 4px; border-radius: 2px;
+  background: rgba(0, 0, 0, 0.42); color: var(--cs-rim-hi, #e2c57e);
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #8a7347) 55%, #000);
+}
+
+/* ── Поверх полноэкранного Картографа Сектора (#wh-sector.open) ──────────── */
+body:has(#wh-sector.open) :is(.wh-gmc-app, .wh-gmc-dlg) { z-index: 255 !important; }
+body:has(#wh-sector.open) :is(#wh-art-spotlight, #wh-handout-overlay) { z-index: 265 !important; }
+
 

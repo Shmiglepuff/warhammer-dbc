@@ -8,14 +8,14 @@ import {
 } from "./state-storage.mjs";
 import { dist, inPoly } from "./geometry.mjs";
 import { assignRegions } from "./systems-ctx.mjs";
-import { centerOn, enterSystem, drawDraft } from "./map-render.mjs";
+import { centerOn, enterSystem, drawDraft, toolHint } from "./map-render.mjs";
 import {
   promptRegion, promptMapLabel, promptNewSystem, confirmDeleteContour
 } from "./editor-dialogs.mjs";
 
 export function select(kind, id) {
   if (kind && (D.sel?.kind !== kind || D.sel?.id !== id)) {
-    D.itab[kind === "subsector" || kind === "sector" ? "region" : kind] = "main";
+    D.itab[kind === "subsector" || kind === "sector" ? "region" : kind] = editing() ? "edit" : "main";
   }
   D.sel = kind ? { kind, id } : null;
   if (!kind || D.editShape?.id !== id) D.editShape = null;
@@ -26,7 +26,7 @@ export async function finishPolygon() {
   const pts = D.pts.slice(), kind = D.tool;
   D.pts = []; D.cursor = null;
   if (pts.length < 3) { CB.refresh(); return; }
-  const res = await promptRegion(kind);
+  const res = await promptRegion(kind, { defaultKind: D.zoneKind });
   if (!res) { CB.refresh(); return; }
   const A = atlas(), id = rid();
   let metaPatch = null;
@@ -42,7 +42,9 @@ export async function finishPolygon() {
     const regions = game.settings.get(NS, "regions") || [];
     if (!regions.includes(name)) await game.settings.set(NS, "regions", [...regions, name]);
   } else {
-    A.zones.push({ id, name: res.name || "", kind: res.kind || "warpstorm", poly: pts, desc: "", gmOnly: !!res.gmOnly });
+    const zObj = { id, name: res.name || "", kind: res.kind || D.zoneKind || "warpstorm", poly: pts, desc: "", gmOnly: !!res.gmOnly };
+    if ((zObj.kind === "nebula" || zObj.kind === "xenos") && res.variant) zObj.variant = res.variant;
+    A.zones.push(zObj);
   }
   D.sel = { kind, id }; D.tool = "select";
   await saveAtlas(A, { metaPatch });
@@ -51,6 +53,7 @@ export async function finishPolygon() {
 
 export function pickShip(id) {
   D.sel = { kind: "ship", id };
+  if (RT.ctx?.fleetById?.[id]?.canMove) D.activeShip = id;
   CB.refresh();
 }
 
@@ -82,7 +85,7 @@ export async function setCourse(shipId, to, direct) {
   if (!plan) return;
   if (!direct && !plan.viaRoutes) ui.notifications.info("Известных маршрутов туда нет — курс проложен прямым прыжком.");
   plan.ship = shipId; plan.by = game.user.id;
-  D.course = null; D.sel = { kind: "ship", id: shipId };
+  D.course = null; D.activeShip = shipId; D.sel = { kind: "ship", id: shipId };
   if (game.user.isGM) { D.plan = null; A.plan = plan; await saveAtlas(A); }
   else { D.plan = plan; CB.refresh(); }
 }
@@ -95,6 +98,7 @@ export async function editSel(A, f, val) {
   if (!obj) return;
   const oldName = obj.name;
   obj[f] = val;
+  if (s.kind === "zone" && f === "kind") obj.variant = "";
   await saveAtlas(A);
   if (s.kind === "subsector" && f === "name" && oldName && val && oldName !== val) {
     const regions = (game.settings.get(NS, "regions") || []).map(r => (r === oldName ? val : r));
@@ -143,10 +147,13 @@ export async function onMapClick(p, t) {
     return;
   }
   if (["sector", "subsector", "zone"].includes(tool)) {
-    const k = D.view.w / (document.querySelector(`#${EL_ID} .sx-map`)?.clientWidth || 1000);
+    const mapSvg = document.querySelector(`#${EL_ID} .sx-map`);
+    const k = D.view.w / (mapSvg?.clientWidth || 1000);
     if (D.pts.length >= 3 && dist(p, D.pts[0]) < 12 * k) { await finishPolygon(); return; }
     D.pts.push([Math.round(p[0]), Math.round(p[1])]);
-    drawDraft(document.querySelector(`#${EL_ID} .sx-map`));
+    drawDraft(mapSvg);
+    const hEl = document.querySelector(`#${EL_ID} .sx-hint`);
+    if (hEl) hEl.innerHTML = toolHint();
     return;
   }
   const A = atlas();
@@ -158,7 +165,7 @@ export async function onMapClick(p, t) {
     D.routeFrom = null; D.cursor = null;
     if (!A.routes.some(r => (r.a === a && r.b === b) || (r.a === b && r.b === a))) {
       const id = rid();
-      A.routes.push({ id, a, b, kind: "stable", note: "" });
+      A.routes.push({ id, a, b, kind: D.routeKind || "stable", note: "" });
       D.sel = { kind: "route", id };
       await saveAtlas(A);
     } else CB.refresh();

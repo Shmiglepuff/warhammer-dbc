@@ -22,9 +22,12 @@ export function newPage(name = "Новая страница") {
     actions: [],
     image: "",
     input: false,
+    inputMode: "log",
     inputShared: false,
     inputText: "",
-    entries: {}
+    entries: {},
+    logEntries: [],
+    userLogs: {}
   };
 }
 
@@ -56,11 +59,104 @@ export function defaultCogitator(title = "НОВЫЙ КОГИТАТОР") {
     theme: { fg: "#33ff66", bg: "#020a04", accent: "#8dffb0", crt: true },
     clickableTokens: true,
     infoWard: 0,
+    ownerUserId: "",
+    ownerUserIds: [],
     hackedPages: [],
     binaryAccess: { techpriest: true, users: [] },
     startPage: p.id,
     pages: [p]
   };
+}
+
+/** Нормализованный массив ID игроков-владельцев (совместим со старым одиночным ownerUserId). */
+export function getCogOwnerIds(cog) {
+  const out = [];
+  const seen = new Set();
+  const push = (v) => {
+    const s = typeof v === "string" ? v.trim() : "";
+    if (s && !seen.has(s)) { seen.add(s); out.push(s); }
+  };
+  if (Array.isArray(cog?.ownerUserIds)) {
+    for (const id of cog.ownerUserIds) push(id);
+  }
+  push(cog?.ownerUserId);
+  return out;
+}
+
+/** Собрать патч `ownership.*` для JournalEntry при обновлении списка владельцев-игроков. */
+export function buildOwnerOwnershipPatch(prevIds = [], nextIds = [], { makePrivate = null } = {}) {
+  const L = globalThis.CONST?.DOCUMENT_OWNERSHIP_LEVELS || { NONE: 0, OBSERVER: 2, OWNER: 3, INHERIT: -1 };
+  const prevSet = new Set((prevIds || []).filter(Boolean));
+  const nextSet = new Set((nextIds || []).filter(Boolean));
+  const patch = {};
+  for (const uid of prevSet) {
+    if (!nextSet.has(uid)) patch[`ownership.${uid}`] = L.INHERIT ?? -1;
+  }
+  for (const uid of nextSet) {
+    patch[`ownership.${uid}`] = L.OWNER ?? 3;
+  }
+  if (makePrivate === true) patch["ownership.default"] = L.NONE ?? 0;
+  else if (makePrivate === false) patch["ownership.default"] = L.OBSERVER ?? 2;
+  return patch;
+}
+
+/** Может ли пользователь редактировать когитатор (ГМ или любой из назначенных владельцев-игроков). */
+export function canEditCogitator(journal, user = globalThis.game?.user) {
+  if (!user) return false;
+  if (user.isGM) return true;
+  if (!journal) return false;
+  const cog = getCog(journal);
+  if (getCogOwnerIds(cog).includes(user.id)) return true;
+  const L = globalThis.CONST?.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3;
+  return Boolean(journal.isOwner || journal.testUserPermission?.(user, L));
+}
+
+/** Целевые страницы, которые уже представлены кликабельными ссылками в тексте экрана (чтобы не дублировать их кнопками снизу). */
+export function extractInlineLinkTargets(page, clickableTokens = true) {
+  const targets = new Set();
+  if (!clickableTokens || !page) return targets;
+  const body = String(page.body || "");
+  const re = /【L:([^:】]+):([^】]*)】[\s\S]*?【\/L】/g;
+  let m;
+  while ((m = re.exec(body))) {
+    if (m[1]) targets.add(m[1]);
+  }
+  for (const l of (page.links || [])) {
+    const tok = String(l?.token || "").trim();
+    if (tok && l?.target && body.includes(tok)) targets.add(l.target);
+  }
+  return targets;
+}
+
+/** Формат компактной метки времени для ленты когитатора-дневника. */
+export function formatCogTimestamp(ts = Date.now()) {
+  const d = new Date(Number(ts) || Date.now());
+  const p2 = n => String(n).padStart(2, "0");
+  return `${p2(d.getDate())}.${p2(d.getMonth() + 1)} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+}
+
+/** Вставить новую запись на вершину ленты (сверху вниз, как журнал Barotrauma). */
+export function prependDiaryLogEntry(list, entry, max = 300) {
+  const prev = Array.isArray(list) ? list : [];
+  const text = String(entry?.text ?? "").trim().slice(0, 4000);
+  if (!text) return [...prev];
+  const ts = Number(entry?.ts) || Date.now();
+  const next = {
+    id: String(entry?.id || `${ts.toString(36)}-${Math.random().toString(36).slice(2, 7)}`),
+    ts,
+    stamp: String(entry?.stamp || formatCogTimestamp(ts)),
+    authorId: String(entry?.authorId || ""),
+    author: String(entry?.author || ""),
+    text
+  };
+  return [next, ...prev].slice(0, Math.max(1, max));
+}
+
+/** Удалить запись из ленты по id. */
+export function removeDiaryLogEntry(list, entryId) {
+  const prev = Array.isArray(list) ? list : [];
+  if (!entryId) return [...prev];
+  return prev.filter(e => e && e.id !== entryId);
 }
 
 /**

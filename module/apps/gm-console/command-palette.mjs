@@ -27,13 +27,16 @@ const SLASH_HINTS = [
   { cmd: "/статус оглушен",      desc: "Повесить/снять статус WH_STATUSES выделенным" },
   { cmd: "/порча +3",            desc: "Начислить Порчу (/безумие, /усталость) выделенным" },
   { cmd: "/опыт +200",           desc: "Выдать Опыт (/фп +1 — Фактор Прибыли) отряду" },
-  { cmd: "/таблица крит",        desc: "Бросить 40k-таблицу (крит/шок/феномен/варп/таро/имя)" },
+  { cmd: "/таблица крит",        desc: "Бросить 40k-таблицу (крит/шок/феномен/варп/таро/видения/имя)" },
   { cmd: "/таймер 60 Тревога",   desc: "Запустить синхронный таймер обратного отсчёта" },
   { cmd: "/часы +1",             desc: "Продвинуть Часы прогресса" },
   { cmd: "/звук тревога",        desc: "Проиграть 40k SFX всем игрокам" },
   { cmd: "/волна Засада",        desc: "Выпустить сохранённую волну подкреплений на сцену и в бой" },
   { cmd: "/погоня",              desc: "Открыть трекер Погони и Скрытности / Тревоги 40k" },
   { cmd: "/тайник",              desc: "Собрать случайный тайник из 23 паков в Стол Лута" },
+  { cmd: "/торговля",            desc: "Открыть Биржу и Обмен (/рынок — редактор площадок ГМа)" },
+  { cmd: "/кодекс",              desc: "Открыть Кодекс Ночи (/банда — сгенерировать банду VIII)" },
+  { cmd: "/вбой",                desc: "Добавить выделенные токены в бой без броска инициативы" },
   { cmd: "/межсезонье",          desc: "Открыть Межсезонье и Варп-перелёт отряда" },
   { cmd: "/пауза",               desc: "Поставить / снять Паузу игры (/бой — след. ход)" },
   { cmd: "/нпс Культист",        desc: "Создать импровизированного NPC 40k (/лут — Стол Лута)" }
@@ -74,6 +77,7 @@ function buildGmTools() {
     { id: "gm:handouts",   group: "Стол",      icon: "fa-solid fa-envelope-open-text", title: "Раздатки и Прожектор арта", sub: "4 стиля раздаток, серверные секреты и показ арта", priority: 88, run: () => api.openHandouts?.() },
     { id: "gm:volley",     group: "Бой",       icon: "fa-solid fa-users-rays",      title: "Залп / Превосходство числом 40k", sub: "Групповая атака выделенных врагов (+10/+20)", priority: 86, run: () => import("./combat-enhancements.mjs").then(m => m.openOutnumberingVolleyDialog()) },
     { id: "gm:batch",      group: "Бой",       icon: "fa-solid fa-users-gear",      title: "Массовая правка токенов", sub: "Урон (Blast), исцеление, статусы по выделению", priority: 86, run: () => import("./combat-enhancements.mjs").then(m => m.openBatchTokensDialog()) },
+    { id: "gm:addNoRoll",  group: "Бой",       icon: "fa-solid fa-user-plus",       title: "В бой без броска инициативы", sub: "Добавить выделенные токены в Трекер боя с ручной инициативой", priority: 84, run: () => import("../../combat/initiative.mjs").then(m => m.addSelectedTokensToCombat({ rollInitiative: false })) },
     { id: "gm:encounter",  group: "Бой",       icon: "fa-solid fa-skull-crossbones", title: "Конструктор Столкновений и Волн", sub: "Баланс угрозы отряда, масштабирование, сохранённые волны", priority: 89, run: () => api.openEncounterDirector?.() },
     { id: "gm:chase",      group: "Бой",       icon: "fa-solid fa-person-running",  title: "Погоня и Скрытность / Тревога 40k", sub: "4 режима погони, осложнения, шкала Тревоги с автоволной", priority: 88, run: () => api.openChaseStealth?.() },
     { id: "gm:hack",       group: "Бой",       icon: "fa-solid fa-key",             title: "Конструктор Взломов ГМа", sub: "7 мини-игр, цепочки, персональная выдача и живой пульт", priority: 86, run: () => api.openHackHub?.() },
@@ -82,6 +86,8 @@ function buildGmTools() {
     { id: "gm:shipForge",  group: "Пустота",   icon: "fa-solid fa-shuttle-space",   title: "Корабельная Верфь (Ship Forge)", sub: "Создание пустотных кораблей", priority: 78, run: () => api.openBestiary?.({ tab: "ships" }) },
     { id: "gm:downtime",   group: "Пустота",   icon: "fa-solid fa-hourglass-half",  title: "Межсезонье и Варп-Перелёт", sub: "Лечение, тренировки, ФП, очищение, ремонт флагмана", priority: 84, run: () => api.openDowntime40k?.() },
     { id: "gm:night",      group: "Пустота",   icon: "fa-solid fa-moon",            title: "Панель Ужаса и Света (Ночь)", sub: "Liber Noctis — виджет Ужаса сцены", priority: 78, run: () => import("../../nightlords/widget.mjs").then(m => m.toggleNightWidget?.()) },
+    { id: "gm:nightGuide", group: "Пустота",   icon: "fa-solid fa-book-skull",      title: "Кодекс Ночи (Liber Noctis DarkCore v3)", sub: "Справочник Повелителей Ночи, видения, трофеи, пути", priority: 77, run: () => import("../../nightlords/guide.mjs").then(m => m.openNightGuide?.()) },
+    { id: "gm:warband",    group: "Пустота",   icon: "fa-solid fa-crow",            title: "Генератор банды Повелителей Ночи", sub: "Случайная банда VIII Легиона, корабль и причуда в чат", priority: 74, run: () => import("../../nightlords/guide.mjs").then(m => m.rollWarband?.()) },
     { id: "gm:generators", group: "Подготовка", icon: "fa-solid fa-wand-magic-sparkles", title: "Генераторы ГМ 40k «Под Ключ»", sub: "Кузница Тайников (23 пака), Скейлер врагов, Конструктор Миссии", priority: 88, run: () => api.openGmGenerators?.() },
     { id: "gm:settings",   group: "Подготовка", icon: "fa-solid fa-sliders",        title: "Настройки Warhammer DBC (7 тем и хоумрулы)", sub: "Облик, звук, бой, правила, архив", priority: 82, run: () => api.openSettings?.() },
     { id: "gm:syncWorld",  group: "Подготовка", icon: "fa-solid fa-arrows-rotate",  title: "Синхронизация актёров мира", sub: "Обновить актёров из актуальных библиотек", priority: 72, run: () => api.syncWorldActors?.({ reason: "manual" }) },
@@ -89,17 +95,21 @@ function buildGmTools() {
     { id: "gm:battleHq",   group: "Бой",       icon: "fa-solid fa-shield-halved",   title: "Штаб Битв (Масштабные сражения)", sub: "Формирования и столкновения армий", priority: 80, run: () => api.openBattleHQ?.() },
     { id: "gm:command",    group: "Бой",       icon: "fa-solid fa-bullhorn",        title: "Командный Пульт отрядов", sub: "Приказы и модификаторы командования", priority: 80, run: () => api.openCommandConsole?.() },
     { id: "gm:sector",     group: "Пустота",   icon: "fa-solid fa-circle-nodes",    title: "Картограф Сектора", sub: "Карта сектора и варп-маршруты", priority: 82, run: () => api.toggleSectorDrawer?.(true) },
-    { id: "gm:protector",  group: "Пустота",   icon: "fa-solid fa-globe",           title: "Протекторат и Обзор систем", sub: "Звёздные системы и владения", priority: 78, run: () => api.openSystemsOverview?.() },
+    { id: "gm:protector",  group: "Пустота",   icon: "fa-solid fa-globe",           title: "Протекторат (Договоры, Дипломатия, Кризисы)", sub: "Рукописные хартии, кризисы, миры и цикл Протектората", priority: 80, run: () => api.openSystemsOverview?.() },
     { id: "gm:env",        group: "Пустота",   icon: "fa-solid fa-cloud-bolt",      title: "Окружающая Среда и Погода", sub: "21 погода/пустота, температура, гравитация, радиация", priority: 82, run: () => api.openEnvironment?.() },
     { id: "gm:veil",       group: "Пустота",   icon: "fa-solid fa-hand-sparkles",   title: "Завеса Варпа и Мистика", sub: "Истончение Завесы, феномены и ритуалы", priority: 82, run: () => api.openVeilMystic?.() },
-    { id: "gm:tarot",      group: "Пустота",   icon: "fa-solid fa-wand-sparkles",   title: "Таро Императора", sub: "Расклады и гадание", priority: 76, run: () => api.openTarotReader?.() },
+    { id: "gm:tarot",      group: "Пустота",   icon: "fa-solid fa-wand-sparkles",   title: "Таро Императора и «Глас Таро»", sub: "Расклады, толкователь карт и заметки ГМа", priority: 78, run: () => api.openTarotReader?.() },
     { id: "gm:nexus",      group: "Сцены",     icon: "fa-solid fa-diagram-project", title: "Нексус Сцен", sub: "Группы сцен, доступы и телепортация отряда", priority: 84, run: () => api.openSceneNexus?.() },
-    { id: "gm:relations",  group: "Улей",      icon: "fa-solid fa-share-nodes",     title: "Паутина Связей (Досье и NPC)", sub: "Граф отношений, интриги, видимость НПС", priority: 82, run: () => api.openRelationsGraph?.() },
+    { id: "gm:trade",      group: "Улей",      icon: "fa-solid fa-scale-balanced",  title: "Биржа и Обмен (Торговля)", sub: "Бартер, торг, реквизиция, контрабанда и площадки мира", priority: 85, run: () => api.openTradeExchange?.() },
+    { id: "gm:marketEd",   group: "Улей",      icon: "fa-solid fa-store",           title: "Редактор торговых площадок (ГМ)", sub: "Создать локальный рынок, настроить спрос, запреты и маржу", priority: 81, run: () => import("../trade-market-editor.mjs").then(m => m.openMarketEditorDialog?.()) },
+    { id: "gm:relations",  group: "Улей",      icon: "fa-solid fa-share-nodes",     title: "Паутина Связей (Досье, Личные и Фракции)", sub: "Официальные и личные связи, фракции, выделение рамкой", priority: 82, run: () => api.openRelationsGraph?.() },
+    { id: "gm:faction",    group: "Улей",      icon: "fa-solid fa-flag",            title: "Создать Фракцию (Паутина Связей)", sub: "Добавить дом, орден или картель на граф и в Протекторат", priority: 76, run: () => import("../relations/dialogs.mjs").then(m => m.openFactionDialog?.()) },
     { id: "gm:cog",        group: "Улей",      icon: "fa-solid fa-terminal",        title: "Менеджер Когитаторов", sub: "Терминалы и трансляция игрокам", priority: 78, run: () => api.openCogitatorManager?.() },
     { id: "gm:craft",      group: "Улей",      icon: "fa-solid fa-flask",           title: "Мастерская Крафта и Биолаборатория", sub: "Проекты, исследования и создание снаряжения", priority: 76, run: () => api.openCraftWorkshop?.() },
     { id: "gm:surgeon",    group: "Улей",      icon: "fa-solid fa-kit-medical",     title: "Хирургеон / Аугметика", sub: "Операции и имплантация", priority: 74, run: () => api.openSurgeon?.() },
     { id: "gm:rig",        group: "Подготовка", icon: "fa-solid fa-robot",          title: "Менеджер Ригов", sub: "Настройка ригов и экзоскелетов", priority: 70, run: () => api.openRigManager?.() },
-    { id: "gm:enrichers",  group: "Справка",   icon: "fa-solid fa-code",            title: "Справочник 11 inline-тегов", sub: "[[/check]], [[/damage]], [[/veil]], [[/terror]], [[/hack]]…", priority: 72, run: () => import("./enrichers.mjs").then(m => m.openEnrichersGuideDialog()) }
+    { id: "gm:changelog",  group: "Справка",   icon: "fa-solid fa-scroll",          title: "История изменений Warhammer DBC", sub: "Журнал всех релизов и новых механик", priority: 70, run: () => import("../changelog.mjs").then(m => m.openChangelog?.()) },
+    { id: "gm:enrichers",  group: "Справка",   icon: "fa-solid fa-code",            title: "Справочник 13 inline-тегов", sub: "[[/check]], [[/damage]], [[/veil]], [[/terror]], [[/hack]], [[/trade]]…", priority: 72, run: () => import("./enrichers.mjs").then(m => m.openEnrichersGuideDialog()) }
   ];
 }
 
@@ -110,10 +120,12 @@ function buildPlayerTools(actor) {
     list.push({ id: "pl:sheet", group: "Мой персонаж", icon: "fa-solid fa-user-shield", title: `Лист: ${actor.name}`, sub: "Открыть лист персонажа", priority: 105, run: () => actor.sheet?.render?.(true) });
   }
   list.push(
-    { id: "pl:relations", group: "Окна", icon: "fa-solid fa-share-nodes",   title: "Паутина Связей", sub: "Знакомые НПС и граф связей", priority: 75, run: () => api.openRelationsGraph?.() },
-    { id: "pl:sector",    group: "Окна", icon: "fa-solid fa-circle-nodes",  title: "Карта Сектора", sub: "Известные системы и маршруты", priority: 72, run: () => api.toggleSectorDrawer?.(true) },
-    { id: "pl:veil",      group: "Окна", icon: "fa-solid fa-hand-sparkles", title: "Завеса и Таро", sub: "Состояние Завесы и Таро Императора", priority: 70, run: () => api.openVeilMystic?.() },
-    { id: "pl:cog",       group: "Окна", icon: "fa-solid fa-terminal",      title: "Когитаторы", sub: "Открытые терминалы", priority: 68, run: () => api.openCogitatorManager?.() }
+    { id: "pl:trade",     group: "Окна", icon: "fa-solid fa-scale-balanced", title: "Биржа и Обмен", sub: "Бартер, реквизиция и торговые площадки", priority: 76, run: () => api.openTradeExchange?.() },
+    { id: "pl:relations", group: "Окна", icon: "fa-solid fa-share-nodes",    title: "Паутина Связей", sub: "Знакомые НПС, личные связи и фракции", priority: 75, run: () => api.openRelationsGraph?.() },
+    { id: "pl:sector",    group: "Окна", icon: "fa-solid fa-circle-nodes",   title: "Карта Сектора", sub: "Известные системы и маршруты", priority: 72, run: () => api.toggleSectorDrawer?.(true) },
+    { id: "pl:veil",      group: "Окна", icon: "fa-solid fa-hand-sparkles",  title: "Завеса и Таро", sub: "Состояние Завесы и Таро Императора", priority: 70, run: () => api.openVeilMystic?.() },
+    { id: "pl:cog",       group: "Окна", icon: "fa-solid fa-terminal",       title: "Когитаторы", sub: "Открытые терминалы", priority: 68, run: () => api.openCogitatorManager?.() },
+    { id: "pl:changelog", group: "Окна", icon: "fa-solid fa-scroll",         title: "История изменений", sub: "Что нового в текущей версии системы", priority: 60, run: () => import("../changelog.mjs").then(m => m.openChangelog?.()) }
   );
   if (actor?.system?.craftAvailable) {
     list.push({ id: "pl:craft", group: "Окна", icon: "fa-solid fa-flask", title: "Крафт и Исследования", sub: "Личная мастерская", priority: 74, run: () => api.openCraftWorkshop?.() });
@@ -296,7 +308,7 @@ export function matchSlashCommands(raw) {
   // /таблица <ключ>
   if ("таблица".startsWith(head) || "table".startsWith(head)) {
     const q = normName(rest);
-    const hits = BUILTIN_TABLES_40K.filter(t => !q || normName(t.label).includes(q) || normName(t.key).includes(q)).slice(0, 5);
+    const hits = BUILTIN_TABLES_40K.filter(t => !q || normName(t.label).includes(q) || normName(t.key).includes(q)).slice(0, 8);
     for (const t of hits) {
       out.push({
         id: `slash:tbl:${t.key}`, group: "Таблицы 40k", icon: t.icon,
@@ -430,6 +442,54 @@ export function matchSlashCommands(raw) {
       id: "slash:settings", group: "Управление", icon: "fa-solid fa-sliders",
       title: "/настройки — Пульт настроек Warhammer DBC", sub: "7 тем, звук, хоумрулы и архив", priority: 280,
       run: () => globalThis.game?.warhammerDBC?.openSettings?.()
+    });
+  }
+  if ("торговля".startsWith(head) || "биржа".startsWith(head) || "trade".startsWith(head)) {
+    out.push({
+      id: "slash:trade", group: "Улей", icon: "fa-solid fa-scale-balanced",
+      title: rest ? `/торговля ${rest}` : "/торговля — Биржа и Обмен",
+      sub: "Бартер, торг, реквизиция и локальные площадки мира", priority: 285,
+      run: async () => {
+        const api = globalThis.game?.warhammerDBC;
+        if (!rest) return api?.openTradeExchange?.();
+        const { getActiveTradeMarkets } = await import("../trade-market-editor.mjs");
+        const q = normName(rest);
+        const hit = getActiveTradeMarkets().find(m => normName(m.key) === q || normName(m.name).includes(q) || normName(m.short).includes(q));
+        return api?.openTradeExchange?.(hit ? { marketKey: hit.key } : undefined);
+      }
+    });
+  }
+  if ("рынок".startsWith(head) || "market".startsWith(head)) {
+    out.push({
+      id: "slash:market", group: "Улей", icon: "fa-solid fa-store",
+      title: "/рынок — Редактор торговых площадок (ГМ)",
+      sub: "Создать новую локальную площадку кампании", priority: 280,
+      run: () => import("../trade-market-editor.mjs").then(m => m.openMarketEditorDialog?.())
+    });
+  }
+  if ("кодекс".startsWith(head) || "codex".startsWith(head)) {
+    out.push({
+      id: "slash:codex", group: "Пустота", icon: "fa-solid fa-book-skull",
+      title: "/кодекс — Кодекс Ночи (Liber Noctis DarkCore v3)",
+      sub: "Справочник Повелителей Ночи, правила и пути", priority: 278,
+      run: () => import("../../nightlords/guide.mjs").then(m => m.openNightGuide?.())
+    });
+  }
+  if ("банда".startsWith(head) || "warband".startsWith(head)) {
+    out.push({
+      id: "slash:warband", group: "Пустота", icon: "fa-solid fa-crow",
+      title: "/банда — Генератор банды Повелителей Ночи",
+      sub: "Случайная банда VIII Легиона, корабль и причуда в чат", priority: 278,
+      run: () => import("../../nightlords/guide.mjs").then(m => m.rollWarband?.())
+    });
+  }
+  if ("вбой".startsWith(head) || "stage".startsWith(head)) {
+    const cnt = globalThis.canvas?.tokens?.controlled?.length ?? 0;
+    out.push({
+      id: "slash:stage", group: "40k Бой", icon: "fa-solid fa-user-plus",
+      title: `/вбой — добавить в бой без броска инициативы (токенов: ${cnt})`,
+      sub: "Поместить выделенные токены в Трекер боя для ручной инициативы", priority: 285,
+      run: () => import("../../combat/initiative.mjs").then(m => m.addSelectedTokensToCombat({ rollInitiative: false }))
     });
   }
 

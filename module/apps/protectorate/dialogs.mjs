@@ -3,7 +3,7 @@
 
 import {
   RESOURCE_TYPES, RESOURCE_ICONS, TITHE_GRADES, TITHE_RATES, WORLD_CLASSES,
-  IMP_CATEGORIES, improvementPool, makeImprovement, improvementOutput
+  IMP_CATEGORIES, improvementPool, makeImprovement, improvementOutput, improvementFlow, improvementEffects
 } from "../../constants/star-system.mjs";
 import {
   COLONY_TIERS, BUILD_COSTS, COLONIZE_COST,
@@ -27,8 +27,12 @@ export const fmtCost = (cost = {}) => Object.entries(cost)
   .join(" · ");
 
 export const costChipsHtml = (cost = {}, cls = "cost") => Object.entries(cost)
-  .filter(([, v]) => Number(v) > 0)
-  .map(([k, v]) => `<span class="${cls}" data-tooltip="${esc(RESOURCE_TYPES[k]?.label || k)}"><img src="${RESOURCE_ICONS[k]}" alt=""/>${cls === "cost" ? "−" : "+"}${v}</span>`)
+  .filter(([k, v]) => Number(v) > 0 && Boolean(RESOURCE_TYPES[k] || RESOURCE_ICONS[k]))
+  .map(([k, v]) => {
+    const ico = RESOURCE_ICONS[k];
+    const lbl = RESOURCE_TYPES[k]?.label || k;
+    return `<span class="${cls}" data-tooltip="${esc(lbl)}">${ico ? `<img src="${ico}" alt=""/>` : `${esc(lbl)} `}${cls === "cost" ? "−" : "+"}${v}</span>`;
+  })
   .join("");
 
 export function openAcquisitionDialog(atlasData = null) {
@@ -115,6 +119,26 @@ export function openBuildImprovementDialog(sysActor, bodyItem, onDone) {
   const existing = new Set((s.improvements || []).map(i => i.name));
   const avail = pool.filter(p => !existing.has(p.n));
 
+  const fmtImpPreview = (p) => {
+    if (!p) return "";
+    const { gives, spends } = improvementFlow({ res: p.r, cat: p.c });
+    const fx = improvementEffects(p);
+    const g = Object.entries(gives).map(([k, v]) => `${RESOURCE_TYPES[k]?.label || k} +${v}`).join(", ");
+    const s = Object.entries(spends).map(([k, v]) => `${RESOURCE_TYPES[k]?.label || k} −${v}`).join(", ");
+    const fxParts = [
+      fx.def ? `Оборона +${fx.def}` : "",
+      fx.order ? `Порядок ${fx.order > 0 ? "+" : ""}${fx.order}` : "",
+      fx.orderDrift ? `Дрейф ${fx.orderDrift > 0 ? "+" : ""}${fx.orderDrift}/ц.` : "",
+      fx.pf ? `ФП +${fx.pf}` : "",
+      fx.shipyard ? "Верфь (−30% ремонт)" : "",
+      fx.scrutiny ? `Ордосы +${fx.scrutiny}` : ""
+    ].filter(Boolean).join(" · ");
+    return `<div>${esc(p.d || "")}</div>
+      ${g ? `<div style="color:#8cf0a0;margin-top:3px"><b>Даёт:</b> ${esc(g)}</div>` : ""}
+      ${s ? `<div style="color:#f0968a"><b>Тратит:</b> ${esc(s)}</div>` : ""}
+      ${fxParts ? `<div style="color:#e8ca82"><b>Эффекты:</b> ${esc(fxParts)}</div>` : ""}`;
+  };
+
   const html = `<div class="sx-dlg">
     <p class="sx-dlg-hint">${st.sandboxMode ? "Режим Песочницы: постройка завершится мгновенно и без траты складов." : "Стоимость списывается со складов Протектората; постройка идёт в очередь циклов."}</p>
     <label><span>Проект развития</span>
@@ -124,6 +148,7 @@ export function openBuildImprovementDialog(sysActor, bodyItem, onDone) {
         return `<option value="${i}">${esc(p.n)} [${esc(catLbl)}] · ${st.sandboxMode ? "мгновенно" : `${sp.cycles} ц. (${fmtCost(sp.cost)})`}</option>`;
       }).join("")}<option value="_custom">— Свой проект (вручную) —</option></select>
     </label>
+    <div class="px-imp-preview" data-imp-preview></div>
     <div data-custom-fields style="display:none">
       <label><span>Название</span><input type="text" name="cname" placeholder="Название сооружения"/></label>
       <label><span>Категория</span><select name="ccat">${Object.entries(IMP_CATEGORIES).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join("")}</select></label>
@@ -163,8 +188,16 @@ export function openBuildImprovementDialog(sysActor, bodyItem, onDone) {
       const root = domRoot(h);
       const sel = root?.querySelector?.("[name=preset]");
       const box = root?.querySelector?.("[data-custom-fields]");
+      const prev = root?.querySelector?.("[data-imp-preview]");
       if (!sel || !box) return;
-      const toggle = () => { box.style.display = sel.value === "_custom" ? "block" : "none"; };
+      const toggle = () => {
+        const isCust = sel.value === "_custom";
+        box.style.display = isCust ? "block" : "none";
+        if (prev) {
+          prev.style.display = isCust ? "none" : "block";
+          prev.innerHTML = isCust ? "" : fmtImpPreview(avail[Number(sel.value)]);
+        }
+      };
       sel.addEventListener("change", toggle);
       toggle();
     }

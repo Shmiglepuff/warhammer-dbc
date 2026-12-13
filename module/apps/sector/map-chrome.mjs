@@ -4,17 +4,19 @@
 import { STAR_CLASSES } from "../../constants/star-system.mjs";
 import { planCourse } from "../sector-fleet.mjs";
 import { esc } from "../../helpers/html.mjs";
-import { NS, STAR_COLOR, ZONE_KINDS, ROUTE_KINDS, TOOLS, D, plural } from "./state-storage.mjs";
+import { NS, STAR_COLOR, ZONE_KINDS, ROUTE_KINDS, TOOLS, D, plural, isProtectorateEnabled } from "./state-storage.mjs";
 import { dist, inPoly } from "./geometry.mjs";
-import { MAP_ART } from "./map-backdrop.mjs";
+import { activeCommandShip } from "./systems-ctx.mjs";
+import { MAP_ART, ROLE_ART } from "./map-backdrop.mjs";
 
 export function renderOverlays() {
+  const protOn = isProtectorateEnabled();
   const OVS = [
     { k: "normal",       icon: "fa-map",                  label: "Карта" },
-    { k: "protectorate", icon: "fa-crown",                label: "Снабжение" },
+    protOn ? { k: "protectorate", icon: "fa-crown",       label: "Снабжение" } : null,
     { k: "resources",    icon: "fa-gem",                  label: "Ресурсы" },
     { k: "threats",      icon: "fa-triangle-exclamation", label: "Угрозы" }
-  ];
+  ].filter(Boolean);
   return OVS.map(o => `<a class="sx-ov-btn ${D.overlay === o.k ? "on" : ""}" data-ov="${o.k}" data-tooltip="Тактический слой: ${o.label}"><i class="fa-solid ${o.icon}"></i><span>${o.label}</span></a>`).join("")
     + `<a class="sx-ov-btn ${D.ruler ? "on" : ""}" data-act="ruler-toggle" data-tooltip="Дальномер: выберите две системы для расчёта дистанции и перелёта"><i class="fa-solid fa-ruler"></i></a>`;
 }
@@ -33,7 +35,8 @@ export function renderRulerBanner(ctx) {
 
 export function renderHead(ctx) {
   const { systems, A, sectorName, atlases = [], activeAtlasId = "" } = ctx;
-  const prot = systems.filter(s => s.prot).length;
+  const protOn = isProtectorateEnabled();
+  const prot = protOn ? systems.filter(s => s.prot).length : 0;
   const hab = systems.reduce((n, s) => n + (s.habitable || 0), 0);
   const hidden = game.user.isGM ? systems.filter(s => !s.discovered).length : 0;
   const crest = game.settings.get(NS, "dynastyCrest") || "";
@@ -62,30 +65,69 @@ export function renderHead(ctx) {
       <datalist id="sx-sys-list">${systems.map(s => `<option value="${esc(s.name)}">`).join("")}</datalist></div>
     <nav class="sx-tabs">
       <a class="${D.tab === "map" ? "active" : ""}" data-tab="map"><i class="fa-solid fa-map"></i>Карта</a>
-      <a class="${D.tab === "prot" ? "active" : ""}" data-tab="prot"><i class="fa-solid fa-crown"></i>Протекторат</a>
+      ${protOn ? `<a class="${D.tab === "prot" ? "active" : ""}" data-tab="prot"><i class="fa-solid fa-crown"></i>Протекторат</a>` : ""}
     </nav>
     ${game.user.isGM && D.tab === "map" ? `<a class="sx-editbtn ${D.edit ? "on" : ""}" data-act="edit-mode" data-tooltip="${D.edit ? "Закончить правку карты" : "Рисовать сектора, субсекторы, зоны, маршруты; расставлять системы"}"><i class="fa-solid ${D.edit ? "fa-check" : "fa-pen-ruler"}"></i>${D.edit ? "Готово" : "Редактор карты"}</a>` : ""}
+    <a class="sx-close-btn" data-act="toggle" data-tooltip="Свернуть полноэкранную панель (Esc)"><i class="fa-solid fa-chevron-up"></i><span>Свернуть</span></a>
 `;
 }
 
 export function renderTools() {
-  return TOOLS.map(t => `<a class="sx-tool ${D.tool === t.key ? "active" : ""}" data-tool="${t.key}" data-tooltip="${t.label}" data-tooltip-direction="RIGHT"><i class="fa-solid ${t.icon}"></i></a>`).join("")
-    + `<span class="sx-tools-sep"></span>
-       <a class="sx-tool" data-act="auto-place" data-tooltip="Расставить системы без места по их субсекторам" data-tooltip-direction="RIGHT"><i class="fa-solid fa-wand-magic-sparkles"></i></a>`;
+  const mkBtn = t => `<a class="sx-tool ${D.tool === t.key ? "active" : ""} ${t.key === "erase" ? "is-danger" : ""}" data-tool="${t.key}" data-tooltip="${esc(t.label)}" data-tooltip-direction="RIGHT"><i class="fa-solid ${t.icon}"></i><span>${esc(t.short || t.label)}</span></a>`;
+  const navTools = TOOLS.filter(t => t.group === "nav").map(mkBtn).join("");
+  const addTools = TOOLS.filter(t => t.group === "add").map(mkBtn).join("");
+  const zoneSub = D.tool === "zone"
+    ? `<div class="sx-tool-sub"><small>Тип новой зоны</small><div class="sx-tool-chips">${Object.entries(ZONE_KINDS).map(([k, z]) => `<a class="sx-tchip ${D.zoneKind === k ? "on" : ""}" data-act="set-zone-kind" data-kind="${esc(k)}" style="--c:${z.color}" data-tooltip="${esc(z.label)}"><i class="fa-solid ${z.icon}"></i><span>${esc(z.short || z.label)}</span></a>`).join("")}</div></div>`
+    : "";
+  const routeSub = D.tool === "route"
+    ? `<div class="sx-tool-sub"><small>Тип маршрута</small><div class="sx-tool-chips">${Object.entries(ROUTE_KINDS).map(([k, r]) => `<a class="sx-tchip ${D.routeKind === k ? "on" : ""}" data-act="set-route-kind" data-kind="${esc(k)}" style="--c:${r.color}" data-tooltip="${esc(r.label)}${r.note ? ` · ${esc(r.note)}` : ""}"><i class="fa-solid fa-route"></i><span>${esc(r.label)}</span></a>`).join("")}</div></div>`
+    : "";
+  return `<div class="sx-tools-hd"><i class="fa-solid fa-compass-drafting"></i><span>Редактор</span></div>
+    <div class="sx-tools-grp"><small>Правка</small>${navTools}</div>
+    <div class="sx-tools-grp"><small>Добавить на карту</small>${addTools}${zoneSub}${routeSub}</div>
+    <div class="sx-tools-grp sx-tools-util"><small>Действия</small>
+      <a class="sx-tool" data-act="auto-place" data-tooltip="Расставить системы без места по их субсекторам" data-tooltip-direction="RIGHT"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Авто-расстановка</span></a>
+      <a class="sx-tool" data-act="relax" data-tooltip="Раздвинуть слишком тесные звёзды внутри их субсекторов" data-tooltip-direction="RIGHT"><i class="fa-solid fa-up-right-and-down-left-from-center"></i><span>Разредить звёзды</span></a>
+      <a class="sx-tool" data-act="edit-sector-home" data-tooltip="Открыть общие настройки сектора, размер карты и пресеты" data-tooltip-direction="RIGHT"><i class="fa-solid fa-sliders"></i><span>Свойства сектора</span></a>
+    </div>`;
 }
 
 export function toolHint() {
+  if (D.editShape) {
+    return `<span class="sx-hint-tx"><i class="fa-solid fa-bezier-curve"></i><b>Правка контура:</b> тяните вершины · двойной клик по грани — новая точка · ПКМ по точке — удалить</span>
+      <span class="sx-hint-acts"><button type="button" data-act="hint-done-shape" class="go"><i class="fa-solid fa-check"></i>Готово</button></span>`;
+  }
+  if (["sector", "subsector", "zone"].includes(D.tool) && D.pts?.length) {
+    const n = D.pts.length;
+    const canClose = n >= 3;
+    return `<span class="sx-hint-tx"><i class="fa-solid fa-draw-polygon"></i><b>Контур:</b> точек ${n}${canClose ? " · можно замкнуть" : " · поставьте минимум 3 точки"}</span>
+      <span class="sx-hint-acts">
+        ${canClose ? `<button type="button" data-act="hint-finish-poly" class="go"><i class="fa-solid fa-check"></i>Замкнуть</button>` : ""}
+        <button type="button" data-act="hint-undo-pt" data-tooltip="Убрать последнюю точку (Backspace)"><i class="fa-solid fa-rotate-left"></i>Назад</button>
+        <button type="button" data-act="hint-cancel" class="bad" data-tooltip="Отменить (Esc)"><i class="fa-solid fa-xmark"></i>Отмена</button>
+      </span>`;
+  }
+  if (D.tool === "route" && D.routeFrom) {
+    const fromName = game.actors?.get?.(D.routeFrom)?.name || "звезды";
+    return `<span class="sx-hint-tx"><i class="fa-solid fa-route"></i>Маршрут от <b>${esc(fromName)}</b> → кликните по второй звезде</span>
+      <span class="sx-hint-acts"><button type="button" data-act="hint-cancel" class="bad"><i class="fa-solid fa-xmark"></i>Отмена</button></span>`;
+  }
+  if (D.tool === "system" && D.placing) {
+    const pName = game.actors?.get?.(D.placing)?.name || "систему";
+    return `<span class="sx-hint-tx"><i class="fa-solid fa-sun"></i>Кликните по карте, чтобы поставить <b>${esc(pName)}</b></span>
+      <span class="sx-hint-acts"><button type="button" data-act="hint-cancel" class="bad"><i class="fa-solid fa-xmark"></i>Отмена</button></span>`;
+  }
   const hints = {
-    select: "Клик — выбрать · перетащить систему или подпись — переставить (субсектор определится сам) · фон — сдвиг · колесо — масштаб",
-    sector: "Клики — вершины контура сектора · замкнуть: клик по первой точке, двойной клик или Enter · Backspace — убрать точку · Esc — отмена",
-    subsector: "Клики — вершины субсектора · замкнуть: клик по первой точке, двойной клик или Enter · Esc — отмена",
-    zone: "Клики — вершины зоны · замкнуть: клик по первой точке или Enter",
-    route: D.routeFrom ? "Выберите вторую систему маршрута · Esc — отмена" : "Клик по первой системе маршрута",
-    label: "Клик в точку подписи",
-    system: D.placing ? "Клик — поставить выбранную систему сюда" : "Клик — создать новую систему в этой точке",
-    erase: "Клик по элементу — удалить"
+    select: "<b>Выбор:</b> клик — выделить и править справа · тянуть звезду/подпись — переставить · фон — сдвиг",
+    sector: "<b>Контур сектора:</b> кликайте вершины границы на карте (мин. 3 точки)",
+    subsector: "<b>Субсектор:</b> кликайте вершины области на карте (мин. 3 точки)",
+    zone: `<b>Новая зона (${esc(ZONE_KINDS[D.zoneKind]?.label || "Зона")}):</b> кликайте вершины области на карте (мин. 3 точки)`,
+    route: `<b>Варп-маршрут (${esc(ROUTE_KINDS[D.routeKind]?.label || "Стабильный")}):</b> кликните первую, затем вторую звезду`,
+    label: "<b>Подпись:</b> кликните в нужную точку карты",
+    system: "<b>Новая система:</b> кликните по карте, чтобы создать звезду в этой точке",
+    erase: "<b>Ластик:</b> кликните по любому элементу карты, чтобы удалить его"
   };
-  return `<i class="fa-solid fa-pen-ruler"></i> ${hints[D.tool] || ""}`;
+  return `<span class="sx-hint-tx"><i class="fa-solid fa-pen-ruler"></i>${hints[D.tool] || ""}</span>`;
 }
 
 export function renderCartouche(ctx) {
@@ -106,8 +148,79 @@ export function renderCartouche(ctx) {
     </div>`;
 }
 
+export function renderFleetHelm(ctx) {
+  const controllable = (ctx?.fleet || []).filter(f => f.canMove);
+  if (!controllable.length) return "";
+  const ship = activeCommandShip(ctx);
+  if (!ship) return "";
+  const isGM = !!game.user?.isGM;
+  const plan = (D.plan?.ship === ship.id ? D.plan : null) || (ctx.A?.plan?.ship === ship.id ? ctx.A.plan : null);
+  const shared = !!plan && plan === ctx.A?.plan;
+  const where = ship.inWarp ? "В Имматериуме" : (ctx.byId?.[ship.sys]?.name || "—");
+  const sysData = ship.actor?.system || {};
+  const sup = Number(sysData.supplies?.value) || 0;
+  const supMax = Number(sysData.derived?.supplies?.max) || Number(sysData.supplies?.max) || 6;
+  const shipPicker = controllable.length > 1
+    ? `<select class="sx-helm-pick" data-helm-ship data-tooltip="Переключить активный корабль">${controllable.map(f => `<option value="${esc(f.id)}" ${f.id === ship.id ? "selected" : ""}>${esc(f.name)}</option>`).join("")}</select>`
+    : `<b class="sx-helm-nm">${esc(ship.name)}</b>`;
+
+  let bodyHtml;
+  if (plan) {
+    const mn = plan.legs.reduce((n, l) => n + (l.est?.[0] ?? 0), 0);
+    const mx = plan.legs.reduce((n, l) => n + (l.est?.[1] ?? 0), 0);
+    const toName = ctx.nodes?.[plan.to]?.name || "?";
+    const legsLbl = plan.legs.length > 1 ? `${plan.legs.length} отр.` : "1 отр.";
+    bodyHtml = `
+      <span class="sx-helm-sep" aria-hidden="true"></span>
+      <span class="sx-helm-route" data-tooltip="Проложенный курс корабля">
+        <i class="fa-solid fa-route"></i><b>${esc(toName)}</b><em>${legsLbl} · ${mn}–${mx} сут.</em>
+      </span>
+      <div class="sx-helm-acts">
+        <button type="button" data-act="ship-direct" data-tooltip="${plan.direct ? "Проложить по известным маршрутам" : "Проложить напрямую без маршрутов"}"><i class="fa-solid ${plan.direct ? "fa-route" : "fa-bolt"}"></i>${plan.direct ? "По маршрутам" : "Напрямую"}</button>
+        ${isGM
+          ? `<button type="button" data-act="ship-exec" class="go" data-tooltip="Полный варп-переход со всеми проверками Навигатора и столкновениями"><i class="fa-solid fa-hurricane"></i>Варп-переход</button>
+             ${plan.legs.length > 1 ? `<button type="button" data-act="ship-exec-one" data-tooltip="Пройти только 1-й отрезок до ближайшей промежуточной системы и остановиться"><i class="fa-solid fa-forward-step"></i>1 шаг</button>` : ""}
+             <button type="button" data-act="ship-exec-free" data-tooltip="Переместить в систему назначения без бросков"><i class="fa-solid fa-location-arrow"></i>Без проверки</button>`
+          : `${shared ? "" : `<button type="button" data-act="ship-send" class="go" data-tooltip="Отправить проложенный курс Мастеру"><i class="fa-solid fa-paper-plane"></i>Мастеру</button>`}
+             <button type="button" data-act="ship-exec-free" data-tooltip="Перейти без проверки (при активном Мастере)"><i class="fa-solid fa-location-arrow"></i>Без проверки</button>`}
+        <button type="button" data-act="ship-uncourse" class="bad icon-only" data-tooltip="Сбросить курс"><i class="fa-solid fa-xmark"></i></button>
+      </div>`;
+  } else {
+    const coursing = D.course === ship.id;
+    bodyHtml = `
+      <span class="sx-helm-sep" aria-hidden="true"></span>
+      <div class="sx-helm-acts">
+        ${!ship.inWarp && ship.sys ? `<button type="button" data-act="helm-course" class="${coursing ? "on" : "go"}" data-tooltip="Включить режим прокладки курса (или просто кликните ПКМ по любой звезде)"><i class="fa-solid fa-route"></i>${coursing ? "Выберите звезду…" : "Проложить курс"}</button>` : ""}
+        <span class="sx-helm-tip" data-tooltip="Правый клик по любой звезде мгновенно прокладывает или меняет курс корабля; перетаскивание иконки корабля перемещает его без проверки"><i class="fa-solid fa-computer-mouse"></i>ПКМ по звезде — курс</span>
+      </div>`;
+  }
+
+  return `<div class="sx-helm ${plan ? "has-plan" : ""}" data-helm-id="${esc(ship.id)}">
+    <div class="sx-helm-id" role="button" tabindex="0" data-act="helm-focus" data-tooltip="Выбрать корабль «${esc(ship.name)}» и центрировать камеру">
+      <img class="sx-helm-ico" src="${esc(ship.img || "icons/svg/mystery-man.svg")}" alt="" decoding="async"/>
+      <span class="sx-helm-tx">
+        ${shipPicker}
+        <small>${esc(where)} · <span class="${sup <= 1 ? "bad" : ""}">${sup}/${supMax} мес.</span></small>
+      </span>
+    </div>
+    ${bodyHtml}
+  </div>`;
+}
+
 export function renderLegend() {
-  const routes = Object.values(ROUTE_KINDS).map(k => `<span><svg width="26" height="6"><line x1="0" y1="3" x2="26" y2="3" stroke="${k.color}" stroke-width="2" stroke-dasharray="${k.dash}"/></svg>${k.label}</span>`).join("");
+  const swatchSvg = (key, color) => {
+    if (key === "stable") {
+      return `<svg width="32" height="12" viewBox="0 0 32 12"><path d="M1 6 Q16 3 31 6" fill="none" stroke="${color}" stroke-width="5" stroke-opacity=".22"/><path d="M1 6 Q16 3 31 6" fill="none" stroke="${color}" stroke-width="1.8"/></svg>`;
+    }
+    if (key === "unstable") {
+      return `<svg width="32" height="12" viewBox="0 0 32 12"><path d="M1 6 Q9 2 16 6 T31 6" fill="none" stroke="${color}" stroke-width="5" stroke-opacity=".20"/><path d="M1 7 Q9 10 16 6 T31 5" fill="none" stroke="${color}" stroke-width=".9" stroke-opacity=".55"/><path d="M1 6 Q9 2 16 6 T31 6" fill="none" stroke="${color}" stroke-width="1.6"/></svg>`;
+    }
+    if (key === "perilous") {
+      return `<svg width="32" height="12" viewBox="0 0 32 12"><path d="M1 6 L7 3 L12 8 L18 2 L24 9 L31 6" fill="none" stroke="${color}" stroke-width="6" stroke-opacity=".24"/><path d="M1 6 L8 9 L15 4 L22 10 L31 6 M12 8 L14 11 M18 2 L20 0" fill="none" stroke="${color}" stroke-width=".85" stroke-opacity=".65"/><path d="M1 6 L7 3 L12 8 L18 2 L24 9 L31 6" fill="none" stroke="${color}" stroke-width="1.6"/></svg>`;
+    }
+    return `<svg width="32" height="12" viewBox="0 0 32 12"><path d="M1 6 L6 2 L11 9 L16 3 L21 10 L26 2 L31 6" fill="none" stroke="${color}" stroke-width="7" stroke-opacity=".24"/><path d="M1 6 L8 10 L14 2 L20 9 L27 3 L31 6 M9 9 L11 11 M16 3 L19 1 M22 9 L25 11" fill="none" stroke="${color}" stroke-width=".8" stroke-opacity=".68"/><path d="M1 6 L6 2 L11 9 L16 3 L21 10 L26 2 L31 6" fill="none" stroke="${color}" stroke-width="1.4" stroke-dasharray="5 2.5"/></svg>`;
+  };
+  const routes = Object.entries(ROUTE_KINDS).map(([key, k]) => `<span>${swatchSvg(key, k.color)}${k.label}</span>`).join("");
   const stars = [
     ["yellowDwarf", "Жёлтый карлик"],
     ["orangeDwarf", "Оранжевый"],
@@ -120,17 +233,18 @@ export function renderLegend() {
     ["blackHole",   "Чёрная дыра"]
   ].map(([k, l]) => `<span><i class="lg-dot${k === "blackHole" ? " lg-bh" : ""}" style="--c:${STAR_COLOR[k]}"></i>${l}</span>`).join("");
   const roles = [
-    ["#efd082", "fa-city",           "Улей"],
-    ["#df6848", "fa-gear",           "Кузница"],
-    ["#9ec2e6", "fa-shield-halved",  "Крепость"],
-    ["#f6df98", "fa-sun",            "Святыня"],
-    ["#88cf88", "fa-wheat-awn",      "Агримир"],
-    ["#8ad4ff", "fa-eye",            "Маяк"],
-    ["#dbb872", "fa-anchor",         "Верфь / Порт"],
-    ["#e08448", "fa-skull-crossbones","Пираты"],
-    ["#7ad47a", "fa-biohazard",      "Ксеносы"]
-  ].map(([c, ico, l]) => `<span><i class="fa-solid ${ico} lg-role-ico" style="color:${c}"></i>${l}</span>`).join("");
-  const zones = Object.values(ZONE_KINDS).map(z => `<span><i class="lg-zone" style="--c:${z.color}"></i>${z.label}</span>`).join("");
+    ["hive",     "Улей"],
+    ["forge",    "Кузница"],
+    ["fortress", "Крепость"],
+    ["shrine",   "Святыня"],
+    ["agri",     "Агримир"],
+    ["beacon",   "Маяк"],
+    ["shipyard", "Верфь / Порт"],
+    ["pirate",   "Пираты"],
+    ["xenos",    "Ксеносы"],
+    ...(game.user?.isGM ? [["chaos", "Скверна (ГМ)"]] : [])
+  ].map(([k, l]) => `<span><img class="lg-role-art" src="${esc(ROLE_ART[k])}" alt=""/>${l}</span>`).join("");
+  const zones = Object.entries(ZONE_KINDS).map(([k, z]) => `<span><i class="lg-zone${k === "void" ? " lg-void" : (k === "hazard" ? " lg-hazard" : "")}" style="--c:${z.color}"></i>${z.label}</span>`).join("");
   return `<a class="sx-leg-btn ${D.legend ? "on" : ""}" data-act="legend"><i class="fa-solid fa-scroll"></i>Условные обозначения<i class="fa-solid ${D.legend ? "fa-chevron-down" : "fa-chevron-up"}"></i></a>
     ${D.legend ? `<div class="sx-leg-body">
       <div class="sx-leg-sec"><b>Светила</b>${stars}</div>

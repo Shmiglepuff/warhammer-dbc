@@ -7,7 +7,7 @@ import { effRes, visibleImps } from "../../constants/star-view.mjs";
 import { fleetList, canCommand, orbitShip, moveShipFree, planCourse, legFormula } from "../sector-fleet.mjs";
 import { sendGmRequest } from "../../helpers/socket-auth.mjs";
 import {
-  NS, ROUTE_KINDS, PRIMARY_ID, atlas, rawEnvelope, atlasEntries,
+  NS, ROUTE_KINDS, PRIMARY_ID, D, atlas, rawEnvelope, atlasEntries,
   activeAtlasId, activeAtlasMeta, activeAtlasName, saveAtlasById,
   placedElsewhereSet, findAtlasIdForShip, listAtlasEntries, readAtlasFromEnvelope
 } from "./state-storage.mjs";
@@ -125,6 +125,21 @@ export function travelEstimate(route, nodes, A = null) {
   const row = legFormula(a, b, A);
   const k = ROUTE_KINDS[route.kind] || ROUTE_KINDS.stable;
   return { formula: row.formula, ex: row.ex, mult: k.mult, note: k.note };
+}
+
+/** Подобрать активный управляемый корабль для быстрых команд (ПКМ по звезде, панель мостика, «Курс сюда»). */
+export function activeCommandShip(ctx) {
+  const fleet = ctx?.fleet || [];
+  const controllable = fleet.filter(f => f.canMove);
+  if (!controllable.length) return null;
+  const byId = id => controllable.find(f => f.id === id) || null;
+  return (D.sel?.kind === "ship" && byId(D.sel.id))
+    || (D.course && byId(D.course))
+    || (D.activeShip && byId(D.activeShip))
+    || (D.plan?.ship && byId(D.plan.ship))
+    || (ctx?.A?.plan?.ship && byId(ctx.A.plan.ship))
+    || controllable.find(f => f.rel === "player")
+    || controllable[0];
 }
 
 /** Снимок контекста карты сектора для рендера, инспектора и интерактивности. */

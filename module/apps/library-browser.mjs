@@ -1,4 +1,10 @@
-// Общий браузер предметов компендиев: поиск, группы, описания и копирование на актора.
+// module/apps/library-browser.mjs
+// ════════════════════════════════════════════════════════════════════════════
+//  Общий браузер библиотек компендиумов (Псайкана, Техночудеса, Корабельные
+//  узлы, Снаряжение/Черты техники, Болезни, Химия и т.д.) в 7-темном
+//  Реликварии со сплит-панелью досье, живым поиском и поддержкой onPick.
+// ════════════════════════════════════════════════════════════════════════════
+
 import { Dialog, centerPicker, pickerPos } from "../sheets/character/shared.mjs";
 import { gearNameRu } from "../constants/gear-localization.mjs";
 import { packDocs } from "../helpers/pack-cache.mjs";
@@ -6,38 +12,19 @@ import { esc } from "../helpers/html.mjs";
 import { isHouseruleDocAllowed } from "../helpers/houserules.mjs";
 import { resolveSheetItemIcon } from "../helpers/hud-icons.mjs";
 
-const DISEASE_TYPE_LABELS = {
-  common: "Обычная",
-  artificial: "Искусственная",
-  warp: "Варп"
-};
-const DISEASE_SEV_LABELS = {
-  light: "Лёгкая",
-  severe: "Тяжёлая",
-  deadly: "Смертельная"
-};
-const DISEASE_GOD_LABELS = {
-  nurgle: "Нургл",
-  tzeentch: "Тзинч",
-  slaanesh: "Слаанеш",
-  khorne: "Кхорн",
-  other: "Иное"
-};
+const DISEASE_TYPE_LABELS = { common: "Обычная", artificial: "Искусственная", warp: "Варп" };
+const DISEASE_SEV_LABELS = { light: "Лёгкая", severe: "Тяжёлая", deadly: "Смертельная" };
+const DISEASE_GOD_LABELS = { nurgle: "Нургл", tzeentch: "Тзинч", slaanesh: "Слаанеш", khorne: "Кхорн", other: "Иное" };
 const VEH_GEAR_CAT_LABELS = {
-  general: "Общее",
-  dreadnought: "Дредноут",
-  throne: "Книга Трона",
-  aeldari: "Аэльдари",
-  drukhari: "Друкхари",
-  harlequin: "Арлекины",
-  exodite: "Экзодиты",
-  daemonShell: "Дем. оболочка"
+  general: "Общее", dreadnought: "Дредноут", throne: "Книга Трона",
+  aeldari: "Аэльдари", drukhari: "Друкхари", harlequin: "Арлекины",
+  exodite: "Экзодиты", daemonShell: "Дем. оболочка"
 };
-const BOOK_SHORT_LABELS = {
-  machines: "Техника",
-  "aeldari-tech": "Аэльдари",
-  throne: "Книга Трона",
-  houserules: "Хоумрул"
+const BOOK_SHORT_LABELS = { machines: "Техника", "aeldari-tech": "Аэльдари", throne: "Книга Трона", houserules: "Хоумрул" };
+const COMP_KIND_LABELS = {
+  hull: "Корпус", drive: "Двигатель", warp: "Варп-двигатель", gellar: "Поле Геллера",
+  voidShield: "Пустотный щит", bridge: "Мостик", lifeSustainer: "Жизнеобеспечение", quarters: "Отсеки",
+  augur: "Ауспик", weapon: "Орудие", hold: "Трюм", supplemental: "Улучшение"
 };
 
 export function itemDisplayName(name) {
@@ -73,57 +60,93 @@ function descriptionOf(doc) {
   return s.benefit || s.description || s.notes || s.effect || "Описание не заполнено.";
 }
 
-function metaOf(doc) {
+function metaListOf(doc) {
   const s = doc.system || {};
   const values = [];
   if (doc.type === "talent" && s.tier) values.push(`Ур. ${s.tier}`);
   if (s.prRequired) values.push(`PR ${s.prRequired}`);
   if (s.requirement && !/^(нет|none|—|-)$/i.test(String(s.requirement).trim())) values.push(s.requirement);
   if (doc.type === "component") {
-    const kind = { hull: "Корпус", drive: "Двигатель", warp: "Варп-двигатель", gellar: "Поле Геллера",
-      voidShield: "Пустотный щит", bridge: "Мостик", lifeSustainer: "Жизнеобеспечение", quarters: "Отсеки",
-      augur: "Ауспик", weapon: "Орудие", hold: "Трюм", supplemental: "Улучшение" }[s.kind];
-    if (kind) values.push(kind);
+    if (COMP_KIND_LABELS[s.kind]) values.push(COMP_KIND_LABELS[s.kind]);
     if (Number(s.power)) values.push(`Энергия ${s.power}`);
     if (Number(s.space)) values.push(`Место ${s.space}`);
   }
   if (doc.type === "disease") {
-    const tLabel = DISEASE_TYPE_LABELS[s.diseaseType];
-    if (tLabel) values.push(tLabel);
+    if (DISEASE_TYPE_LABELS[s.diseaseType]) values.push(DISEASE_TYPE_LABELS[s.diseaseType]);
     if (DISEASE_SEV_LABELS[s.severity]) values.push(DISEASE_SEV_LABELS[s.severity]);
     if (DISEASE_GOD_LABELS[s.god]) values.push(DISEASE_GOD_LABELS[s.god]);
     if (s.poxFamily) values.push("Поксы");
   }
   if (doc.type === "vehicleGear") {
-    const cat = VEH_GEAR_CAT_LABELS[s.category];
-    if (cat) values.push(cat);
+    if (VEH_GEAR_CAT_LABELS[s.category]) values.push(VEH_GEAR_CAT_LABELS[s.category]);
     if (s.compatible) values.push(s.compatible);
     const av = Number(s.availability);
     if (Number.isFinite(av)) values.push(`R ${av > 0 ? `+${av}` : av}`);
   }
   if (doc.type === "vehicleTrait") {
-    const bk = BOOK_SHORT_LABELS[s.book];
-    if (bk) values.push(bk);
+    if (BOOK_SHORT_LABELS[s.book]) values.push(BOOK_SHORT_LABELS[s.book]);
     if (s.ratingLabel) values.push(`(${s.ratingLabel})`);
     else if (s.hasRating) values.push(s.hasRating3 ? "(X/Y/Z)" : s.hasRating2 ? "(X/Y)" : "(X)");
   }
-  return values.join(" · ");
+  return values;
 }
 
 function badgesOf(doc) {
   const s = doc.system || {};
   const pills = [];
-  if (s.fanmade) {
-    pills.push(`<span class="pick-tag pick-tag-fan" data-tooltip="Авторская болезнь (В)">(В)</span>`);
-  }
-  if (s.houserule) {
-    pills.push(`<span class="pick-tag pick-tag-hr" data-tooltip="Контент хоумрула">Хоумрул</span>`);
-  }
+  if (s.fanmade) pills.push(`<span class="pick-tag pick-tag-fan" data-tooltip="Авторская запись (В)">(В)</span>`);
+  if (s.houserule) pills.push(`<span class="pick-tag pick-tag-hr" data-tooltip="Контент хоумрула">Хоумрул</span>`);
   return pills.join("");
 }
 
+function buildLibDossier(entry, { actorName, onPick, pickLabel }) {
+  if (!entry) {
+    return `<div class="lb-detail-empty"><i class="fa-solid fa-book-open"></i><b>Выберите запись из каталога</b><small>Здесь отображается полное описание, требования и кнопка выдачи.</small></div>`;
+  }
+  const { doc, label, name, iconSrc, metaArr, id } = entry;
+  const s = doc.system || {};
+  const stats = [];
+  if (s.discipline) stats.push(["Дисциплина", s.discipline]);
+  if (s.action) stats.push(["Действие", s.action]);
+  if (s.range) stats.push(["Дальность", s.range]);
+  if (s.sustained) stats.push(["Поддержание", String(s.sustained)]);
+  if (s.prRequired) stats.push(["Порог PR", String(s.prRequired)]);
+  if (s.xpCost || s.cost) stats.push(["Цена XP", String(s.xpCost || s.cost)]);
+  if (doc.type === "component") {
+    if (COMP_KIND_LABELS[s.kind]) stats.push(["Тип узла", COMP_KIND_LABELS[s.kind]]);
+    if (s.power != null) stats.push(["Энергия", String(s.power)]);
+    if (s.space != null) stats.push(["Место", String(s.space)]);
+    if (s.sp != null) stats.push(["Очки корабля", String(s.sp)]);
+  }
+  if (s.availability != null && Number.isFinite(Number(s.availability))) {
+    const av = Number(s.availability);
+    stats.push(["Редкость", `R ${av > 0 ? `+${av}` : av}`]);
+  }
+  if (!stats.length && metaArr.length) {
+    metaArr.slice(0, 4).forEach((m, i) => stats.push([i === 0 ? "Параметр" : "Деталь", m]));
+  }
+  const showAlt = name.toLowerCase() !== String(doc.name || "").trim().toLowerCase();
+  const ctaText = typeof onPick === "function" ? (pickLabel || "Выбрать") : `Добавить на лист «${actorName}»`;
+
+  return `<div class="lb-dos">
+    <header class="lb-dos-head">
+      <div class="lb-dos-ico"><img src="${esc(iconSrc)}" alt=""/></div>
+      <div class="lb-dos-title">
+        <div class="lb-dos-crumb">${esc(label)}</div>
+        <h3>${esc(name)}</h3>
+        ${showAlt ? `<div class="lb-dos-sub">${esc(doc.name)}</div>` : ""}
+      </div>
+    </header>
+    ${stats.length ? `<div class="lb-dos-stats">${stats.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div>` : ""}
+    <div class="lb-dos-body">${esc(descriptionOf(doc)).replace(/\n/g, "<br>")}</div>
+    <footer class="lb-dos-foot">
+      <button type="button" class="lb-dos-cta" data-add="${esc(id)}"><i class="fa-solid fa-plus"></i> ${esc(ctaText)}</button>
+    </footer>
+  </div>`;
+}
+
 /**
- * Открывает библиотеку и копирует выбранные Item-документы на актора.
+ * Открывает библиотеку и копирует выбранные Item-документы на актора (или в onPick).
  * filter получает документ; prepare получает plain object перед созданием.
  */
 export async function openLibraryBrowser(actor, {
@@ -133,6 +156,8 @@ export async function openLibraryBrowser(actor, {
   groupBy = null,
   prepare = null,
   custom = null,
+  onPick = null,
+  pickLabel = "+ Выбрать",
   includeDisabledHouserules = false,
   empty = "В этой библиотеке пока нет доступных записей."
 } = {}) {
@@ -154,44 +179,60 @@ export async function openLibraryBrowser(actor, {
   }
 
   const groups = new Map();
-  for (const entry of documents) {
-    const { doc } = entry;
-    const group = groupBy?.(doc) || folderLabel(doc) || doc.system?.discipline || doc.system?.powerKind || "Библиотека";
-    if (!groups.has(group)) groups.set(group, []);
-    groups.get(group).push(entry);
+  const byId = new Map();
+  for (const raw of documents) {
+    const { doc, pack } = raw;
+    const label = groupBy?.(doc) || folderLabel(doc) || doc.system?.discipline || doc.system?.powerKind || "Библиотека";
+    const id = `${pack}|${doc.id}`;
+    const name = itemDisplayName(doc.name);
+    const iconSrc = resolveSheetItemIcon(doc, { folderHint: label });
+    const metaArr = metaListOf(doc);
+    const meta = metaArr.join(" · ");
+    const searchStr = `${doc.name} ${name} ${label} ${meta} ${doc.system?.compatible || ""}`.toLocaleLowerCase("ru");
+    const entry = { id, doc, pack, label, name, iconSrc, metaArr, meta, badges: badgesOf(doc), searchStr };
+    byId.set(id, entry);
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label).push(entry);
   }
   const ordered = [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0], "ru"));
-  for (const [, entries] of ordered) entries.sort((a, b) => itemDisplayName(a.doc.name).localeCompare(itemDisplayName(b.doc.name), "ru"));
+  for (const [, entries] of ordered) entries.sort((a, b) => a.name.localeCompare(b.name, "ru"));
 
-  const body = ordered.map(([label, entries]) => `<section class="pick-group">
-    <button type="button" class="pick-group-head" data-group-toggle aria-expanded="false">${esc(label)}<span class="pick-count">${entries.length}</span></button>
-    <div class="pick-group-body pick-hidden">${entries.map(({ doc, pack }) => {
-      const id = `${pack}|${doc.id}`;
-      const name = itemDisplayName(doc.name);
-      const iconSrc = resolveSheetItemIcon(doc, { folderHint: label });
-      const meta = metaOf(doc);
-      const badges = badgesOf(doc);
-      const searchStr = `${doc.name} ${name} ${label} ${meta} ${doc.system?.compatible || ""}`.toLocaleLowerCase("ru");
-      return `<article class="pick-row" data-entry="${esc(id)}" data-search="${esc(searchStr)}">
-        <div class="pick-head">
-          <button type="button" class="pick-exp" data-expand aria-label="Показать описание">▸</button>
-          <img class="pick-ico" src="${esc(iconSrc)}" alt="" loading="lazy"/>
-          <span class="pick-name" data-expand data-tooltip="${esc(doc.name)}">${esc(name)}</span>
-          ${badges}
-          ${meta ? `<span class="pick-req">${esc(meta)}</span>` : ""}
-          <button type="button" class="pick-add" data-add="${esc(id)}" data-tooltip="Добавить: ${esc(name)}"><i class="fa-solid fa-plus"></i></button>
-        </div>
-        <div class="pick-desc pick-hidden">${esc(descriptionOf(doc)).replace(/\n/g, "<br>")}</div>
-      </article>`;
-    }).join("")}</div></section>`).join("");
+  const firstEntry = ordered[0]?.[1]?.[0] || null;
+  let selectedId = firstEntry?.id || "";
 
-  const content = `<div class="wh-item-picker wh-library-browser">
-    <div class="pick-top"><input type="search" class="pick-search" placeholder="Название на русском или английском…" autocomplete="off"/>
-      ${custom ? `<button type="button" class="pick-custom" data-custom><i class="fa-solid fa-pen"></i> ${esc(custom.label || "Создать своё")}</button>` : ""}</div>
-    <div class="pick-list">${body || `<div class="pick-library-empty"><i class="fa-solid fa-book-open"></i><p>${esc(empty)}</p></div>`}</div>
+  const body = ordered.map(([label, entries], gIdx) => {
+    const openFirst = gIdx === 0;
+    return `<section class="pick-group">
+      <button type="button" class="pick-group-head" data-group-toggle aria-expanded="${String(openFirst)}">${esc(label)}<span class="pick-count">${entries.length}</span></button>
+      <div class="pick-group-body${openFirst ? "" : " pick-hidden"}">${entries.map(e => `
+        <article class="pick-row${e.id === selectedId ? " is-sel" : ""}" data-entry="${esc(e.id)}" data-search="${esc(e.searchStr)}">
+          <div class="pick-head">
+            <img class="pick-ico" src="${esc(e.iconSrc)}" alt="" loading="lazy"/>
+            <span class="pick-name" data-tooltip="${esc(e.doc.name)}">${esc(e.name)}</span>
+            ${e.badges}
+            ${e.meta ? `<span class="pick-req">${esc(e.meta)}</span>` : ""}
+            <button type="button" class="pick-add" data-add="${esc(e.id)}" data-tooltip="${esc(typeof onPick === "function" ? pickLabel : `Добавить: ${e.name}`)}"><i class="fa-solid fa-plus"></i></button>
+          </div>
+        </article>`).join("")}</div>
+    </section>`;
+  }).join("");
+
+  const groupOptions = ordered.length > 1
+    ? `<select class="pick-grp" aria-label="Раздел"><option value="">Все разделы (${documents.length})</option>${ordered.map(([l, arr]) => `<option value="${esc(l)}">${esc(l)} (${arr.length})</option>`).join("")}</select>`
+    : "";
+
+  const content = `<div class="wh-item-picker wh-library-browser lb-shell lb-two-col">
+    <section class="lb-center">
+      <div class="pick-top lb-toolbar">
+        <div class="lb-search-wrap"><i class="fa-solid fa-magnifying-glass"></i><input type="search" class="pick-search lb-search" placeholder="Поиск по названию, тегу или параметрам…" autocomplete="off"/></div>
+        ${groupOptions}
+        ${custom ? `<button type="button" class="pick-custom" data-custom><i class="fa-solid fa-pen"></i> ${esc(custom.label || "Создать своё")}</button>` : ""}
+      </div>
+      <div class="pick-list lb-list">${body || `<div class="pick-library-empty"><i class="fa-solid fa-book-open"></i><p>${esc(empty)}</p></div>`}</div>
+    </section>
+    <aside class="lb-detail" aria-label="Досье записи"></aside>
   </div>`;
 
-  const byId = new Map(documents.map(entry => [`${entry.pack}|${entry.doc.id}`, entry.doc]));
   const dialog = new Dialog({
     title,
     content,
@@ -200,76 +241,119 @@ export async function openLibraryBrowser(actor, {
       centerPicker(html);
       const root = html instanceof HTMLElement ? html : html?.[0];
       if (!root) return;
-      root.querySelector(".pick-search")?.addEventListener("input", ev => {
-        const query = String(ev.currentTarget.value || "").trim().toLocaleLowerCase("ru");
-        root.querySelectorAll(".pick-row").forEach(row => { row.hidden = !!query && !row.dataset.search.includes(query); });
-        root.querySelectorAll(".pick-group").forEach(group => {
-          const visible = [...group.querySelectorAll(".pick-row")].some(row => !row.hidden);
-          group.hidden = !visible;
-          group.querySelector(".pick-group-body")?.classList.toggle("pick-hidden", !query);
-          group.querySelector("[data-group-toggle]")?.setAttribute("aria-expanded", String(!!query));
+      const detailEl = root.querySelector(".lb-detail");
+      const searchEl = root.querySelector(".pick-search");
+      const grpEl = root.querySelector(".pick-grp");
+
+      const updateDetail = () => {
+        if (!detailEl) return;
+        const dossier = buildLibDossier(byId.get(selectedId) || null, {
+          actorName: actor?.name || "персонажа",
+          onPick,
+          pickLabel
         });
-      });
-      root.querySelectorAll("[data-group-toggle]").forEach(btn => btn.addEventListener("click", ev => {
-        ev.preventDefault();
-        const button = ev.currentTarget;
-        const expanded = button.getAttribute("aria-expanded") !== "true";
-        button.setAttribute("aria-expanded", String(expanded));
-        button.closest(".pick-group")?.querySelector(".pick-group-body")?.classList.toggle("pick-hidden", !expanded);
-      }));
-      root.querySelectorAll("[data-expand]").forEach(el => el.addEventListener("click", ev => {
-        ev.preventDefault();
-        const row = ev.currentTarget.closest(".pick-row");
-        if (!row) return;
-        const desc = row.querySelector(".pick-desc");
-        const shown = desc?.classList.toggle("pick-hidden") === false;
-        const exp = row.querySelector(".pick-exp");
-        if (exp) exp.textContent = shown ? "▾" : "▸";
-      }));
-      root.querySelectorAll("[data-add]").forEach(btn => btn.addEventListener("click", async ev => {
-        ev.preventDefault();
-        const button = ev.currentTarget;
-        if (button.disabled) return;
-        const source = byId.get(button.dataset.add);
-        if (!source) return;
-        button.disabled = true;
+        detailEl.innerHTML = dossier;
+      };
+
+      const applyFilters = () => {
+        const query = String(searchEl?.value || "").trim().toLocaleLowerCase("ru");
+        const grpVal = String(grpEl?.value || "");
+        root.querySelectorAll(".pick-group").forEach(group => {
+          const gLabel = group.querySelector("[data-group-toggle]")?.childNodes?.[0]?.textContent?.trim() || "";
+          const grpMatch = !grpVal || gLabel === grpVal;
+          let visible = false;
+          group.querySelectorAll(".pick-row").forEach(row => {
+            const ok = grpMatch && (!query || (row.dataset.search || "").includes(query));
+            row.hidden = !ok;
+            if (ok) visible = true;
+          });
+          group.hidden = !visible;
+          if (query || grpVal) {
+            group.querySelector(".pick-group-body")?.classList.toggle("pick-hidden", !visible);
+            group.querySelector("[data-group-toggle]")?.setAttribute("aria-expanded", String(visible));
+          }
+        });
+      };
+
+      const commitAdd = async (id, button) => {
+        if (!id || button?.disabled) return;
+        const entry = byId.get(id);
+        if (!entry) return;
+        if (button) button.disabled = true;
         try {
-          const data = source.toObject();
-          delete data._id;
-          delete data.folder;
-          delete data.sort;
-          if (prepare) prepare(data, source);
-          const [created] = await actor.createEmbeddedDocuments("Item", [data]);
-          button.closest(".pick-row")?.classList.add("just-added");
-          ui.notifications.info(`${itemDisplayName(source.name)} — добавлено на лист «${actor.name}».`);
-          if (created && !actor.sheet?.rendered) actor.sheet?.render(true);
+          if (typeof onPick === "function") {
+            await onPick(entry.doc);
+          } else if (actor) {
+            const data = entry.doc.toObject();
+            delete data._id;
+            delete data.folder;
+            delete data.sort;
+            if (prepare) prepare(data, entry.doc);
+            const [created] = await actor.createEmbeddedDocuments("Item", [data]);
+            ui.notifications.info(`${entry.name} — добавлено на лист «${actor.name}».`);
+            if (created && !actor.sheet?.rendered) actor.sheet?.render(true);
+          }
+          root.querySelector(`.pick-row[data-entry="${CSS.escape(id)}"]`)?.classList.add("just-added");
         } catch (error) {
           console.error("Warhammer DBC | library browser", error);
           ui.notifications.error("Не удалось добавить предмет из библиотеки.");
-        } finally { button.disabled = false; }
-      }));
-      root.querySelectorAll("[data-custom]").forEach(btn => btn.addEventListener("click", async ev => {
-        ev.preventDefault();
-        const button = ev.currentTarget;
-        if (!custom || button.disabled) return;
-        button.disabled = true;
-        try {
-          const data = typeof custom.data === "function" ? await custom.data() : foundry.utils.deepClone(custom.data);
-          if (!data) return;
-          const [created] = await actor.createEmbeddedDocuments("Item", [data]);
-          dialog.close();
-          created?.sheet?.render(true);
-        } catch (error) {
-          console.error("Warhammer DBC | library browser custom", error);
-          ui.notifications?.error("Не удалось создать пользовательский предмет.");
         } finally {
-          button.disabled = false;
+          if (button) button.disabled = false;
         }
-      }));
+      };
+
+      searchEl?.addEventListener("input", applyFilters);
+      grpEl?.addEventListener("change", applyFilters);
+
+      root.addEventListener("click", ev => {
+        const gBtn = ev.target?.closest?.("[data-group-toggle]");
+        if (gBtn) {
+          ev.preventDefault();
+          const expanded = gBtn.getAttribute("aria-expanded") !== "true";
+          gBtn.setAttribute("aria-expanded", String(expanded));
+          gBtn.closest(".pick-group")?.querySelector(".pick-group-body")?.classList.toggle("pick-hidden", !expanded);
+          return;
+        }
+        const addBtn = ev.target?.closest?.("[data-add]");
+        if (addBtn) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          commitAdd(addBtn.dataset.add, addBtn);
+          return;
+        }
+        const customBtn = ev.target?.closest?.("[data-custom]");
+        if (customBtn && custom && !customBtn.disabled) {
+          ev.preventDefault();
+          customBtn.disabled = true;
+          Promise.resolve(typeof custom.data === "function" ? custom.data() : foundry.utils.deepClone(custom.data))
+            .then(async data => {
+              if (!data || !actor) return;
+              const [created] = await actor.createEmbeddedDocuments("Item", [data]);
+              dialog.close();
+              created?.sheet?.render(true);
+            })
+            .catch(err => {
+              console.error("Warhammer DBC | library browser custom", err);
+              ui.notifications?.error("Не удалось создать пользовательский предмет.");
+            })
+            .finally(() => { customBtn.disabled = false; });
+          return;
+        }
+        const row = ev.target?.closest?.(".pick-row[data-entry]");
+        if (row) {
+          selectedId = row.dataset.entry;
+          root.querySelectorAll(".pick-row.is-sel").forEach(n => n.classList.remove("is-sel"));
+          row.classList.add("is-sel");
+          updateDetail();
+        }
+      });
+
+      updateDetail();
     }
   }, {
-    ...pickerPos(820, 700),
-    classes: ["dialog", "warhammer-dbc", "wh-holo", "wh-item-picker-dialog", "wh-library-browser-dialog"]
+    ...pickerPos(1040, 720),
+    classes: ["dialog", "warhammer-dbc", "wh-cog", "wh-holo", "wh-item-picker-dialog", "wh-library-browser-dialog"],
+    resizable: true
   });
   dialog.render(true);
   return dialog;

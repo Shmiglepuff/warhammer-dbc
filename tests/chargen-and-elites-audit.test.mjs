@@ -224,7 +224,7 @@ test("2. Все 151 элитки, базовые архетипы и расы: �
     const dg = makeMockActor();
     const added1 = await createTalentsFromList(dg, ["Sound Constitution", "Sound Constitution", "Sound Constitution", "Sound Constitution"], "Гвардия Смерти");
     assert.equal(added1, 4, "Sound Constitution ×4 обязан создать 4 предмета");
-    const added2 = await createTalentsFromList(dg, ["Sound Constitution", "Sound Constitution", "Sound Constitution", "Sound Constitution"], "Гвардия Смерти");
+    const added2 = await createTalentsFromList(dg, ["Sound Constitution", "Sound Constitution", "Sound Constitution", "Sound Constitution"], "Гвардия Смерти", { idempotentStackable: true });
     assert.equal(added2, 0, "Повторный прогон создания должен быть идемпотентен");
   });
 });

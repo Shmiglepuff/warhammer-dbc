@@ -50,7 +50,7 @@ export class VeilMystic extends WhAppBase {
     this._uiState = { tab: "veil", navId: "", godPicker: false, scope: null };
     this.ritual = _newRitual();
     this.journey = _newJourney();
-    this.tarot = { subtab: "reading", spread: "cross", question: "", teomant: "", quirit: "", slots: _tarotSlots("cross") };
+    this.tarot = { subtab: "reading", spread: "cross", question: "", teomant: "", quirit: "", variation: 0, lastRitual: null, slots: _tarotSlots("cross") };
     this.defile = _newDefile();
     this._defileWeaponCache = new Map();
     this._defileWeaponLoading = new Set();
@@ -170,7 +170,7 @@ export class VeilMystic extends WhAppBase {
   _tarotHint() { return tarotHint(this.tarot); }
   _tarotData() { return buildTarotData(this.tarot); }
   _tarotPost() { postTarotReading(this.tarot); }
-  _tarotRitual() { openTarotRitualDialog(this.tarot); }
+  _tarotRitual(onDone = null) { openTarotRitualDialog(this.tarot, onDone); }
 
   // ── Осквернение ──
   _defileWeapon() { return getDefileWeaponSync(this); }

@@ -482,7 +482,13 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     if (!this.isEditable) return;
 
     if (need("elitePick")) {
-      html.find(".elite-pick-btn").click(() => this._showElitePicker());
+      html.find(".elite-pick-btn").click(ev => {
+        ev.preventDefault();
+        Promise.resolve(this._showElitePicker()).catch(err => {
+          console.error("warhammer-dbc | _showElitePicker:", err);
+          ui.notifications?.error(`Не удалось открыть реестр элитных архетипов: ${err?.message || err}`);
+        });
+      });
     }
 
     if (need("haemEdit")) {
@@ -563,6 +569,12 @@ function _installLazyMixin(ensureName, loader, methods) {
     WarhammerCharacterSheet.prototype[method] = stub;
   }
 }
+
+// Синхронный разбор списков верхнего уровня должен быть доступен всегда,
+// не дожидаясь ленивой загрузки PickerMixin (используется в EliteMixin / EliteBecomeMixin).
+WarhammerCharacterSheet.prototype._splitTopLevel = function _splitTopLevel(str) {
+  return splitTopLevel(str);
+};
 
 // Ленивая подгрузка тяжёлых модальных миксинов (~420 КБ, 28 файлов) — устанавливаются
 // на прототип WarhammerCharacterSheet ровно один раз при первом вызове.

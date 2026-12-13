@@ -433,6 +433,13 @@ test("Rogue Trader UI assets exist and Scene Dock uses euphonic 'АУСПЕКС 
     "assets/rogue-trader/ui/rt-hud-chassis-tzeentch.webp",
     "assets/rogue-trader/ui/rt-hud-chassis-slaanesh.webp",
     "assets/rogue-trader/ui/rt-hud-chassis-undivided.webp",
+    "assets/rogue-trader/ui/rt-dock-chassis.webp",
+    "assets/rogue-trader/ui/rt-dock-chassis-night.webp",
+    "assets/rogue-trader/ui/rt-dock-chassis-khorne.webp",
+    "assets/rogue-trader/ui/rt-dock-chassis-nurgle.webp",
+    "assets/rogue-trader/ui/rt-dock-chassis-tzeentch.webp",
+    "assets/rogue-trader/ui/rt-dock-chassis-slaanesh.webp",
+    "assets/rogue-trader/ui/rt-dock-chassis-undivided.webp",
     "assets/rogue-trader/ui/rt-wing-finial-night.webp",
     "assets/rogue-trader/ui/rt-wing-finial-khorne.webp",
     "assets/rogue-trader/ui/rt-wing-finial-nurgle.webp",
@@ -1413,8 +1420,8 @@ test("3D-axis rotating RGBA WebP celestials, classic Black Hole, clean stars, en
   assert.ok(!mapSvgSrc.includes("MAP_ART.keyRing") && !mapSvgSrc.includes("MAP_ART.protRing") && !mapSvgSrc.includes("MAP_ART.reticle"),
     "map-svg.mjs must not overlay heavy metallic ring/reticle images around stars");
   assert.ok(!mapSvgSrc.includes('class="spk"'), "map-svg.mjs must not draw cross spike lines on stars");
-  assert.ok(mapSvgSrc.includes("sec-outline") && mapSvgSrc.includes("hazardAnchor"),
-    "map-svg.mjs must render clean open-space sector outline (edit/sel only) and center hazard rings on enclosed systems");
+  assert.ok(mapSvgSrc.includes("sec-outline") && mapSvgSrc.includes("hazard-hatch") && mapSvgSrc.includes("hazard-cordon") && mapSvgSrc.includes("void-abyss"),
+    "map-svg.mjs must render clean open-space sector outline, exact-contour Imperial Interdiction hazard zones, and starless pitch-black dead void zones");
 });
 
 test("resolveCelestialBodyIcon prioritizes molten lava worlds over corrosive fumes", async () => {
@@ -1596,9 +1603,27 @@ test("Craft Workshop 7-theme Reliquary overhaul resolves all painted assets and 
 });
 
 test("Cogitator 3.0: scene pins projection, interactive preset actions, persistent hacks & 7-theme Reliquary CSS", async () => {
-  const { listSceneCogPins, projectWorldToScreen, SCENE_PINS_FLAG } = await import("../module/apps/cogitator/scene-pins.mjs");
-  const { defaultCogitator, newCogAction, countCogActions } = await import("../module/apps/cogitator/model.mjs");
+  const { listSceneCogPins, projectWorldToScreen, clampPinSize, DEFAULT_PIN_SIZE, PIN_SIZE_PRESETS, SCENE_PINS_FLAG } = await import("../module/apps/cogitator/scene-pins.mjs");
+  const { defaultCogitator, newCogAction, countCogActions, getCogOwnerIds, buildOwnerOwnershipPatch, canEditCogitator } = await import("../module/apps/cogitator/model.mjs");
   const { generateCogitator, COG_PRESETS } = await import("../module/apps/cogitator-gen.mjs");
+
+  // Multi-owner normalization & ownership diff
+  assert.deepEqual(getCogOwnerIds({ ownerUserId: "u1", ownerUserIds: ["u1", "u2", "u3", "u2"] }), ["u1", "u2", "u3"]);
+  assert.deepEqual(getCogOwnerIds({ ownerUserId: "legacy1" }), ["legacy1"]);
+  const ownPatch = buildOwnerOwnershipPatch(["u1", "u2"], ["u2", "u3"], { makePrivate: true });
+  assert.equal(ownPatch["ownership.u1"], -1);
+  assert.equal(ownPatch["ownership.u3"], 3);
+  assert.equal(ownPatch["ownership.default"], 0);
+  const fakeJournal = { getFlag: () => ({ ownerUserIds: ["u2", "u3"] }) };
+  assert.equal(canEditCogitator(fakeJournal, { id: "u3", isGM: false }), true);
+  assert.equal(canEditCogitator(fakeJournal, { id: "u9", isGM: false }), false);
+
+  // Scene pin size clamping & presets
+  assert.equal(clampPinSize(undefined), DEFAULT_PIN_SIZE);
+  assert.equal(clampPinSize(10), 36);
+  assert.equal(clampPinSize(500), 240);
+  assert.equal(clampPinSize(88.4), 88);
+  assert.ok(PIN_SIZE_PRESETS.length >= 4);
 
   const fakeScene = {
     flags: {
@@ -1629,7 +1654,12 @@ test("Cogitator 3.0: scene pins projection, interactive preset actions, persiste
   for (const presetKey of Object.keys(COG_PRESETS)) {
     const gen = generateCogitator({ preset: presetKey });
     assert.equal(gen.clickableTokens, true, `Preset ${presetKey} should enable clickable links`);
-    assert.ok(countCogActions(gen) >= 2, `Preset ${presetKey} should include >= 2 interactive actions`);
+    if (COG_PRESETS[presetKey].diary) {
+      assert.equal(gen.pages[0]?.input, true, "Diary preset start page should be an input log page");
+      assert.equal(gen.pages[0]?.inputMode, "log", "Diary preset should use top-down Barotrauma log mode");
+    } else {
+      assert.ok(countCogActions(gen) >= 2, `Preset ${presetKey} should include >= 2 interactive actions`);
+    }
   }
 
   const entryCss = fs.readFileSync(path.join(ROOT_DIR, "styles/warhammer-dbc.css"), "utf8");
@@ -1639,10 +1669,76 @@ test("Cogitator 3.0: scene pins projection, interactive preset actions, persiste
   const css = fs.readFileSync(relPath, "utf8");
   assert.ok(!/Consolas/i.test(css), "cog-cogitator-reliquary.css must not use Consolas");
   assert.ok(!/backdrop-filter/i.test(css), "cog-cogitator-reliquary.css must not use backdrop-filter");
-  assert.ok(css.includes("#wh-cog-scene-pins") && css.includes(".wh-cog-pin") && css.includes(".cog-act-deck"), "Must style scene pins and action deck");
+  assert.ok(css.includes("#wh-cog-scene-pins") && css.includes(".wh-cog-pin-plate") && css.includes(".cog-act-deck") && css.includes(".cge-studio"), "Must style scene pins, action deck, and 3-tab Cogitator Studio");
   for (const m of css.matchAll(/url\(["']?([^"')]+)["']?\)/g)) {
     if (/^(?:data:|https?:)/i.test(m[1])) continue;
     const resolved = path.resolve(path.dirname(relPath), m[1].split("?")[0]);
     assert.ok(fs.existsSync(resolved), `Missing cogitator reliquary asset: ${m[1]}`);
   }
+});
+
+test("Combat QoL: auto-skip dead turns, turn-dock state & sector fitViewRect framing", async () => {
+  const { isCombatantDead, findNextLivingTurn } = await import("../module/combat/initiative.mjs");
+  const { buildTurnDockState } = await import("../module/combat/turn-dock.mjs");
+  const { fitViewRect } = await import("../module/apps/sector/atlas-geometry.mjs");
+
+  const turns = [
+    { id: "c0", name: "Драйзен", defeated: false, isOwner: true },
+    { id: "c1", name: "Культист 1", defeated: true },
+    { id: "c2", name: "Культист 2", defeated: false, actor: { statuses: new Set(["dead"]) } },
+    { id: "c3", name: "Мирена", defeated: false, isOwner: false }
+  ];
+  assert.equal(isCombatantDead(turns[0]), false);
+  assert.equal(isCombatantDead(turns[1]), true);
+  assert.equal(isCombatantDead(turns[2]), true);
+  assert.deepEqual(findNextLivingTurn(turns, 0, 1), { turn: 3, roundDelta: 0 });
+  assert.deepEqual(findNextLivingTurn(turns, 3, 1), { turn: 0, roundDelta: 1 });
+  assert.deepEqual(findNextLivingTurn(turns, 3, -1), { turn: 0, roundDelta: 0 });
+  assert.equal(findNextLivingTurn([{ id: "d1", defeated: true }, { id: "d2", defeated: true }], 0, 1), null);
+
+  const dockSt = buildTurnDockState(
+    { id: "cmb1", started: true, round: 2, combatant: turns[0], turns },
+    { isGM: false }
+  );
+  assert.equal(dockSt.round, 2);
+  assert.equal(dockSt.isMyTurn, true);
+  assert.equal(dockSt.canPass, true);
+  assert.equal(dockSt.nextName, "Мирена");
+  assert.equal(buildTurnDockState({ started: false, combatant: turns[0], turns }, { isGM: true }), null);
+
+  const tight = fitViewRect({ width: 2000, height: 1200, pos: { s1: [400, 300], s2: [1400, 350], s3: [1000, 900] } });
+  assert.ok(tight.w < 2000, `fitViewRect should frame placed systems tighter than full canvas, got ${tight.w}`);
+  const blank = fitViewRect({ width: 2000, height: 1200, pos: {} });
+  assert.ok(blank.w >= 2000, "fitViewRect on empty atlas should fit full canvas");
+});
+
+test("Sector Map v0.7.0: 10 painted role medallions, 1:1 HD zoom, fullscreen drawer & RT warp streams", async () => {
+  const { ROLE_ART, warpRoutePaths } = await import("../module/apps/sector/map-backdrop.mjs");
+  const expectedRoles = ["forge", "hive", "fortress", "shrine", "agri", "beacon", "shipyard", "pirate", "xenos", "chaos"];
+  for (const r of expectedRoles) {
+    assert.ok(ROLE_ART[r], `ROLE_ART missing ${r}`);
+    const rel = `assets/rogue-trader/sector/role-${r}.webp`;
+    const full = path.join(ROOT_DIR, rel);
+    assert.ok(fs.existsSync(full), `Missing painted medallion asset: ${rel}`);
+    assert.ok(fs.statSync(full).size > 4000, `Medallion asset too small: ${rel}`);
+  }
+  const st = warpRoutePaths([100, 100], [420, 260], "r1", "stable");
+  const pe = warpRoutePaths([100, 100], [420, 260], "r2", "perilous");
+  const uc = warpRoutePaths([100, 100], [420, 260], "r3", "uncharted");
+  assert.ok(st.main.startsWith("M100.0 100.0") && st.fray1.length > 10 && st.spurs === "");
+  assert.ok(pe.fray1.length > 20 && pe.fray2.length > 20 && pe.spurs.length > 10);
+  assert.ok(uc.fray1.length > 20 && uc.fray2.length > 20 && uc.spurs.length > 10);
+
+  const mapSvg = fs.readFileSync(path.join(ROOT_DIR, "module/apps/sector/map-svg.mjs"), "utf8");
+  assert.ok(mapSvg.includes('class="rb-art"') && !mapSvg.includes('class="rb-bg"') && mapSvg.includes("warpRoutePaths"),
+    "map-svg.mjs must render painted role medallions (rb-art) and Rogue Trader multi-filament warp routes");
+  const sysRen = fs.readFileSync(path.join(ROOT_DIR, "module/apps/sector/system-render.mjs"), "utf8");
+  assert.ok(sysRen.includes("sv-cam-hd") && sysRen.includes("sv-orb-hd") && sysRen.includes("sv-moon-hd") && sysRen.includes("sv-belt-hd"),
+    "system-render.mjs must use 1:1 screen-space HD orbits to keep zoomed planets/stations razor-sharp");
+  const chrome = fs.readFileSync(path.join(ROOT_DIR, "module/apps/sector/map-chrome.mjs"), "utf8");
+  assert.ok(chrome.includes("lg-role-art") && chrome.includes("sx-tools-grp") && chrome.includes("hint-finish-poly") && chrome.includes("sx-close-btn"),
+    "map-chrome.mjs must render painted legend medallions, grouped labeled editor dock, interactive polygon buttons, and top-right collapse button");
+  const css = fs.readFileSync(path.join(ROOT_DIR, "styles/cog/cog-sector-reliquary.css"), "utf8");
+  assert.ok(css.includes("width: 100vw;") && css.includes("height: 100vh;") && css.includes(".sx-route.r-perilous path.spurs"),
+    "cog-sector-reliquary.css must enable fullscreen sector drawer and Rogue Trader warp route styles");
 });

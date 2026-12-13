@@ -124,7 +124,7 @@ export async function resolvePsyPhenomenaAndWarpShock({
   } else if (PATH.phenOnly88_99) {
     phenomena = (effMode === "normal") && (rv === 88 || rv === 99);
   } else if (PATH.phenOnly99) {
-    phenomena = rv === 99;
+    phenomena = (effMode === "normal") && rv === 99;
   } else if (opts.eldar) {
     if (effMode === "safe") {
       phenomena = false;
@@ -199,8 +199,7 @@ export async function resolvePsyPhenomenaAndWarpShock({
 
     if (phen.peril) {
       perilTriggered = true;
-      let pathPerils = PATH.perilsMod || 0;
-      if (opts.path === "sigilliteRunes" && curCorVal >= 31) pathPerils = 0;
+      const pathPerils = PATH.perilsMod || 0;
       let combinedReduce = (tpfx.perilsMod || 0) + pathPerils;
       if (PATH.perilsCap && combinedReduce < PATH.perilsCap) combinedReduce = PATH.perilsCap;
       const perilMod = (toadPhenOn() ? phenMod : 0) + combinedReduce;

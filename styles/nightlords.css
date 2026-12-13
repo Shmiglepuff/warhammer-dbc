@@ -17,11 +17,10 @@
 
 /* ══════════════════════ ВИДЖЕТ ══════════════════════ */
 #wh-nl-widget {
-  position: fixed; z-index: 58; width: 236px; pointer-events: auto; user-select: none;
-  font-family: var(--nl-font); color: var(--nl-bone);
-  background: linear-gradient(170deg, var(--c-0d1428), var(--nl-ink));
-  border: 1px solid var(--nl-line); border-radius: 6px; overflow: hidden;
-  box-shadow: 0 8px 24px #000000, inset 0 0 30px -16px var(--nl-bolt);
+  position: fixed; z-index: 58; width: 248px; pointer-events: auto; user-select: none;
+  font-family: var(--cs-f-ui, var(--nl-font)); color: var(--rt-bone, var(--nl-bone));
+  background: var(--nl-ink); border: 1px solid var(--nl-line); border-radius: 5px;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.72); overflow: hidden;
 }
 #wh-nl-widget.collapsed .nlw-body { display: none; }
 #wh-nl-widget.collapsed .nlw-collapse { transform: rotate(-90deg); }
@@ -265,130 +264,53 @@ body.wh-hud-on #wh-nl-widget { bottom: auto; }
 .nlw-close:hover { color: var(--nl-blood-hi); }
 .nlw-log li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* ══════════════════════ ВИЗУАЛЬНАЯ ШКАЛА УРОВНЯ СТРАХА (HUD) ══════════════════════ */
+/* ══════════════════════ ВИЗУАЛЬНАЯ ШКАЛА УРОВНЯ СТРАХА ══════════════════════ */
+/* Живописное оформление 7-темного Реликвария — в styles/cog/cog-combat-wheel-reliquary.css */
 #wh-fear-hud {
   position: fixed;
   z-index: 57;
   pointer-events: auto;
   user-select: none;
-  font-family: var(--nl-font);
-  color: var(--nl-bone);
+  font-family: var(--cs-f-ui, var(--nl-font));
+  color: var(--rt-bone, var(--nl-bone));
 }
 .wh-fh-inner {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 5px 9px;
-  border-radius: 5px;
-  border: 1px solid var(--nl-line);
-  background: linear-gradient(175deg, rgba(13, 20, 40, 0.94), rgba(5, 7, 13, 0.95));
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.85), inset 0 0 20px -12px var(--nl-bolt);
-  transition: border-color 0.2s, box-shadow 0.2s;
-}
-.wh-fh-inner.t3 { border-color: rgba(196, 30, 42, 0.65); }
-.wh-fh-inner.t6 {
-  border-color: var(--nl-blood);
-  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.9), 0 0 16px -4px rgba(196, 30, 42, 0.55), inset 0 0 18px -8px var(--nl-blood);
-}
-.wh-fh-inner.t9 {
-  border-color: var(--nl-blood-hi);
-  box-shadow: 0 6px 26px rgba(0, 0, 0, 0.95), 0 0 22px -2px rgba(255, 74, 82, 0.7), inset 0 0 24px -6px var(--nl-blood-hi);
+  padding: 2px 7px;
 }
 .wh-fh-drag {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   cursor: grab;
   white-space: nowrap;
 }
+.wh-fh-drag:active { cursor: grabbing; }
+.wh-fh-crest-wrap {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  padding: 5px;
+  display: grid;
+  place-items: center;
+}
 .wh-fh-crest {
-  width: 22px;
-  height: 22px;
+  width: 100%;
+  height: 100%;
   border-radius: 50%;
   object-fit: cover;
-  border: 1px solid var(--nl-line);
-  background: #05070d;
-  flex: 0 0 auto;
+  border: 0 !important;
+  display: block;
 }
-.wh-fh-lbl {
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  color: var(--nl-bolt);
-  text-transform: uppercase;
-}
-.wh-fh-val {
-  font-size: 16px;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  color: var(--nl-bone);
-}
-.wh-fh-inner.t3 .wh-fh-val { color: #ffb0a0; }
-.wh-fh-inner.t6 .wh-fh-val, .wh-fh-inner.t9 .wh-fh-val { color: var(--nl-blood-hi); text-shadow: 0 0 8px rgba(196, 30, 42, 0.8); }
-.wh-fh-max { font-size: 10px; color: var(--nl-mute); margin-left: -4px; }
-.wh-fh-pips {
-  display: grid;
-  grid-template-columns: repeat(10, 10px);
-  gap: 2px;
-}
-.wh-fh-pips i {
-  height: 13px;
-  border-radius: 2px;
-  background: var(--c-1a2340);
-  border: 1px solid var(--c-222e52);
-}
+.wh-fh-counter { display: inline-flex; align-items: baseline; gap: 2px; }
+.wh-fh-pips { display: grid; grid-template-columns: repeat(10, 11px); gap: 3px; }
 .wh-fh-pips i[data-fh-set] { cursor: pointer; }
-.wh-fh-pips i.mark { border-right: 2px solid var(--nl-bolt); }
-.wh-fh-pips i.on {
-  background: linear-gradient(180deg, var(--nl-blood-hi), var(--nl-blood));
-  border-color: var(--c-7a0f17);
-  box-shadow: 0 0 5px rgba(255, 74, 82, 0.45);
-}
-.wh-fh-pm { display: inline-flex; gap: 2px; }
-.wh-fh-pm button {
-  width: 20px; height: 20px; min-height: 0; padding: 0; margin: 0;
-  display: grid; place-items: center;
-  border: 1px solid var(--nl-line); border-radius: 3px;
-  background: var(--nl-deep); color: var(--nl-bone); cursor: pointer;
-  font-size: 12px; line-height: 1;
-}
-.wh-fh-pm button:hover { border-color: var(--nl-bolt); color: #ffffff; }
-.wh-fh-light {
-  width: auto; height: 22px; min-height: 0; padding: 0 7px; margin: 0;
-  display: inline-flex; align-items: center; gap: 4px;
-  border: 1px solid var(--nl-line); border-radius: 3px;
-  background: var(--nl-deep); color: var(--nl-mute);
-  font-family: var(--nl-font); font-size: 10.5px; letter-spacing: 0.04em; white-space: nowrap;
-  cursor: pointer;
-}
-.wh-fh-light:disabled { cursor: default; opacity: 0.92; }
-.wh-fh-light.is-dark {
-  background: rgba(19, 32, 74, 0.9);
-  border-color: var(--nl-bolt);
-  color: var(--nl-bolt);
-}
-.wh-fh-light:not(:disabled):hover { border-color: var(--nl-bolt); color: #ffffff; }
-.wh-fh-tier {
-  font-size: 10.5px;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  padding: 2px 6px;
-  border-radius: 3px;
-  border: 1px solid rgba(143, 196, 255, 0.25);
-  background: rgba(10, 16, 32, 0.75);
-  color: var(--nl-mute);
-  white-space: nowrap;
-}
-.wh-fh-inner.t3 .wh-fh-tier { color: #ffb0a0; border-color: rgba(196, 30, 42, 0.5); }
-.wh-fh-inner.t6 .wh-fh-tier, .wh-fh-inner.t9 .wh-fh-tier { color: #ffffff; background: rgba(122, 15, 23, 0.65); border-color: var(--nl-blood-hi); }
-.wh-fh-tools { display: inline-flex; align-items: center; gap: 2px; }
-.wh-fh-icon {
-  width: 20px; height: 20px; min-height: 0; padding: 0; margin: 0;
-  display: grid; place-items: center;
-  border: 1px solid transparent; border-radius: 3px;
-  background: transparent; color: var(--nl-mute); cursor: pointer; font-size: 10.5px;
-}
-.wh-fh-icon:hover { color: var(--nl-bone); border-color: var(--nl-line); }
+.wh-fh-pm { display: inline-flex; gap: 3px; }
+.wh-fh-tools { display: inline-flex; align-items: center; gap: 3px; }
 #wh-fear-hud.collapsed .wh-fh-pips,
 #wh-fear-hud.collapsed .wh-fh-pm,
 #wh-fear-hud.collapsed .wh-fh-light,

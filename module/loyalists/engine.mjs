@@ -21,33 +21,22 @@ const RESET_HINT = {
   session: "полный запас в начале сессии"
 };
 
-/** Доп. двигатель для Сигиллита (Книга Трона Revised, гл. V, стр. 169–170: Рунный Реестр). */
+/** Доп. двигатель для Последователя Ордена Сигиллитов («Жабья Книга Псайкеров», автор — Жаба). */
 const SIGILLITE_ENGINE = {
-  key: "eng", trait: "Рунный Реестр", label: "Боевые Руны", icon: "rune-stone",
+  key: "eng", trait: "Магия Сигиллитов", label: "Руны Сигиллитов", icon: "rune-stone",
   max: "sigillite", reset: "combat", start: "sigillite",
-  gain: "Начало боя: I.b (+½ I.b▲ с Rune Calculator). В начале Хода: +½ бPR (▲) + бонус FL(Archeotech) (+1 при +20, +2 при +30/Mastery). Макс. 10+I.b (+4 за Rune Library, потолок 25).",
+  gain: "Начало боя: бPR Рун (+I.b в первый ход за каждый ранг Rune Calculator, до 3×). В начале Хода: +бPR Рун и +1 за каждую ступень FL (Archeotech) вплоть до +5 (+30 и Mastery). Макс.: 20 (+I.b и +1 за ступень FL (Archeotech) за каждый ранг Rune Library, до 3×).",
   spends: [
-    { name: "Ускоренный Росчерк (4 Руны)", cost: 4, text: "1/Раунд: снижает время манифестации Руны с Полного действия до Полудействия (не для Длительных, Шторма и сил PR 7+)." },
-    { name: "Взлом Плетения (4 Руны)", cost: 4, text: "1/бой при Пси-Капюшоне / Deny the Witch: +15 к подавлению; при полной отмене союзники в бPR×5 м получают +15 сопротивления до конца сцены, а Сигиллит может 1/бой повторить копию за (треб. бPR×2) Рун." },
-    { name: "Рунный Удар +1 эPR (4 Руны)", cost: 4, text: "1/Раунд (талант Rune Strike): до броска по Пути «Руны Сигиллитов» даёт +1 эPR следующей манифестации (без возврата при провале).", fx: { psyEpr: 1 } },
-    { name: "Рунный Удар +2 эPR (8 Рун)", cost: 8, text: "1/Раунд (талант Rune Strike): до броска по Пути «Руны Сигиллитов» даёт +2 эPR (с Глубоким Счислением суммарно макс. +3 эPR; без возврата).", fx: { psyEpr: 2 } },
-    { name: "Сброс Рун (Ярость / Оглушение)", cost: 0, text: "Цена Пути (Тайна и Нестабильность Шифра): при Frenzy или Оглушении боевой запас Рун немедленно сбрасывается до 0.", fx: { resetZero: true } }
+    { name: "Рунный Удар +1 эPR (4 Руны)", cost: 4, text: "Талант Rune Strike (можно применять несколько раз до манифестации): +1 эPR в расчёте всех эффектов. При провале манифестации псайкер может вернуть I.b Рун.", fx: { psyEpr: 1 } },
+    { name: "Рунный Удар +2 эPR (8 Рун)", cost: 8, text: "Талант Rune Strike (повторное усиление, 2×4 Руны): +2 эPR в расчёте всех эффектов. При провале манифестации псайкер может вернуть I.b Рун.", fx: { psyEpr: 2 } },
+    { name: "Возврат I.b Рун при провале", cost: 0, text: "Талант Rune Strike: при провальной манифестации с тратой Рун на усиление псайкер возвращает I.b Рун (увеличьте запас вручную на +I.b)." }
   ]
 };
 
-/** Начальный боевой запас Рун Сигиллита в начале боя (стр. 169–170). */
-export function sigilliteStartRunes(actor) {
-  const ib = Math.max(0, Number(actor?.system?.characteristics?.int?.bonus) || Math.floor((Number(actor?.system?.characteristics?.int?.total) || 0) / 10));
-  const hasCalc = (actor?.items || []).some(i => i.type === "talent" && /Rune Calculator|Вычислитель Рун/i.test(i.name || ""));
-  const base = ib + (hasCalc ? Math.ceil(ib / 2) : 0);
-  return Math.min(engineMax(actor, SIGILLITE_ENGINE), base);
-}
-
-/** Прирост Рун Сигиллита в начале его Хода (стр. 169): ½ бPR (▲) + (+1 при FL Archeotech+20, +2 при +30/Mastery). */
-const GROUP_RANK_ADV = { knows: 0, trained: 10, veteran: 20, expert: 30, master: 40 };
-export function sigilliteTurnGain(actor) {
-  const bpr = Math.max(1, Number(actor?.system?.psyker?.rating) || 1);
-  let archBonus = 0;
+/** Ступени навыка Forbidden Lore (Archeotech): +0 → 1, +10 → 2, +20 → 3, +30 → 4, Mastery → 5 (макс. 5). */
+const GROUP_RANK_STEPS = { knows: 1, trained: 2, veteran: 3, expert: 4, master: 5 };
+export function flArcheotechSteps(actor) {
+  let steps = 0;
   const gFl = actor?.system?.groupSkills?.forbiddenLore;
   const legacyFl = actor?.system?.skills?.forbiddenLore;
   const specs = Array.isArray(gFl) ? gFl
@@ -55,12 +44,40 @@ export function sigilliteTurnGain(actor) {
   for (const sp of specs) {
     if (!/archeotech|археотех/i.test(sp?.specialty || sp?.name || sp?.spec || "")) continue;
     const rStr = typeof sp?.rank === "string" ? sp.rank.toLowerCase() : "";
-    const adv = (rStr in GROUP_RANK_ADV) ? GROUP_RANK_ADV[rStr] : (Number(sp?.adv ?? sp?.bonus ?? -1));
-    const rankNum = Number(sp?.rank ?? sp?.level ?? 0) || 0;
-    if (sp?.mastery || rStr === "master" || rStr === "expert" || rankNum >= 4 || adv >= 30) archBonus = Math.max(archBonus, 2);
-    else if (rStr === "veteran" || rankNum >= 3 || adv >= 20) archBonus = Math.max(archBonus, 1);
+    let s = 0;
+    if (sp?.mastery || rStr === "master") s = 5;
+    else if (rStr in GROUP_RANK_STEPS) s = GROUP_RANK_STEPS[rStr];
+    else {
+      const rankNum = Number(sp?.rank ?? sp?.level ?? 0) || 0;
+      const adv = Number(sp?.adv ?? sp?.bonus ?? -1);
+      if (rankNum >= 5 || adv >= 40) s = 5;
+      else if (rankNum >= 4 || adv >= 30) s = 4;
+      else if (rankNum >= 3 || adv >= 20) s = 3;
+      else if (rankNum >= 2 || adv >= 10) s = 2;
+      else if (rankNum >= 1 || adv >= 0) s = 1;
+    }
+    if (s > steps) steps = s;
   }
-  return Math.ceil(bpr / 2) + archBonus;
+  return Math.min(5, steps);
+}
+
+/** Начальный запас Рун Последователя Ордена Сигиллитов в начале боя («Жабья Книга»): бPR Рун. */
+export function sigilliteStartRunes(actor) {
+  const bpr = Math.max(1, Number(actor?.system?.psyker?.rating) || 1);
+  return Math.min(engineMax(actor, SIGILLITE_ENGINE), bpr);
+}
+
+/** Бонус Рун на первом ходу в бою от таланта Rune Calculator / Вычислитель Рун (до 3×: +I.b за ранг). */
+export function sigilliteFirstTurnBonus(actor) {
+  const ib = Math.max(0, Number(actor?.system?.characteristics?.int?.bonus) || Math.floor((Number(actor?.system?.characteristics?.int?.total) || 0) / 10));
+  const calcRanks = Math.min(3, (actor?.items || []).filter(i => i.type === "talent" && /Rune Calculator|Вычислитель Рун/i.test(i.name || "")).length);
+  return calcRanks * ib;
+}
+
+/** Прирост Рун Сигиллита в начале его Хода («Жабья Книга»): бPR + ступени FL (Archeotech) (1..5). */
+export function sigilliteTurnGain(actor) {
+  const bpr = Math.max(1, Number(actor?.system?.psyker?.rating) || 1);
+  return bpr + flArcheotechSteps(actor);
 }
 
 const LEGACY_ELITE_ALIASES = { "Караул Смерти": "Ветеран Караула Смерти" };
@@ -79,9 +96,10 @@ export function engineMax(actor, e = engineOf(actor)) {
   if (typeof e.max === "number") return e.max;
   if (e.max === "pr") return Math.max(1, Number(actor.system?.psyker?.rating) || 1);
   if (e.max === "sigillite") {
-    const ib = Number(actor.system?.characteristics?.int?.bonus) || Math.floor((Number(actor.system?.characteristics?.int?.total) || 0) / 10);
-    const libRanks = Math.min(2, (actor?.items || []).filter(i => i.type === "talent" && /Rune Library|Библиотека Рун/i.test(i.name || "")).length);
-    return Math.min(25, 10 + Math.max(0, ib) + libRanks * 4);
+    const ib = Math.max(0, Number(actor.system?.characteristics?.int?.bonus) || Math.floor((Number(actor.system?.characteristics?.int?.total) || 0) / 10));
+    const libRanks = Math.min(3, (actor?.items || []).filter(i => i.type === "talent" && /Rune Library|Библиотека Рун/i.test(i.name || "")).length);
+    const steps = flArcheotechSteps(actor);
+    return 20 + libRanks * (ib + steps);
   }
   return Math.max(1, Number(actor.system.characteristics?.[e.max]?.bonus) || 0);
 }
@@ -295,7 +313,7 @@ export function wireEngine(html, actor) {
 
 let _registered = false;
 
-/** Начало боя: двигатели combat → максимум (Сигиллит → I.b + Calc), earn → 0; ход Сигиллита → +½ бPR(▲) + FL(Archeotech). */
+/** Начало боя: двигатели combat → максимум (Сигиллит → бPR), earn → 0; ход Сигиллита → +бPR + ступени FL(Archeotech) (+I.b×Calc в 1-м раунде). */
 export function registerLoyalEngines() {
   if (_registered || typeof Hooks === "undefined") return;
   _registered = true;
@@ -317,7 +335,8 @@ export function registerLoyalEngines() {
     if (movedForward && (diff.turn !== undefined || diff.round !== undefined)) {
       const a = combat.combatant?.actor;
       if (a && engineOf(a) === SIGILLITE_ENGINE) {
-        await setEngineValue(a, engineValue(a) + sigilliteTurnGain(a));
+        const firstTurnExtra = curRound === 1 ? sigilliteFirstTurnBonus(a) : 0;
+        await setEngineValue(a, engineValue(a) + sigilliteTurnGain(a) + firstTurnExtra);
       }
     }
   });

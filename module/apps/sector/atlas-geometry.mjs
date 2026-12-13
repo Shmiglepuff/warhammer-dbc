@@ -66,12 +66,33 @@ export function atlasSize(A) {
   return clampSize(A?.width ?? W, A?.height ?? H);
 }
 
-/** Центрированный viewBox, гарантирующий видимость рамки и подписей сетки. */
+/** Центрированный viewBox, плотно вписывающий сектор и звёздные системы без лишних пустых полей. */
 export function fitViewRect(A) {
   const { w, h } = atlasSize(A);
   const aspect = h / w;
-  const padX = Math.max(48, w * 0.03);
-  const padY = Math.max(42, h * 0.035);
+  const pts = Object.values(A?.pos || {}).filter(p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]));
+  if (pts.length >= 3) {
+    let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+    for (const [px, py] of pts) {
+      if (px < x1) x1 = px;
+      if (py < y1) y1 = py;
+      if (px > x2) x2 = px;
+      if (py > y2) y2 = py;
+    }
+    const spanX = Math.max(420, x2 - x1);
+    const spanY = Math.max(280, y2 - y1);
+    const padX = Math.max(150, spanX * 0.14);
+    const padY = Math.max(125, spanY * 0.17);
+    const boxW = Math.min(w * 1.04, spanX + padX * 2);
+    const boxH = Math.min(h * 1.04, spanY + padY * 2);
+    const vw = Math.max(boxW, boxH / aspect);
+    const vh = vw * aspect;
+    const cx = (x1 + x2) / 2;
+    const cy = (y1 + y2) / 2;
+    return { x: cx - vw / 2, y: cy - vh / 2, w: vw, h: vh };
+  }
+  const padX = Math.max(36, w * 0.02);
+  const padY = Math.max(32, h * 0.025);
   const vw = Math.max(w + padX * 2, (h + padY * 2) / aspect);
   const vh = vw * aspect;
   return { x: (w - vw) / 2, y: (h - vh) / 2, w: vw, h: vh };

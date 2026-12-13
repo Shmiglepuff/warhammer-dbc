@@ -1,7 +1,7 @@
 // module/sheets/vehicle-sheet.mjs
 // Тонкий фасад листа техники: лениво подгружает ./vehicle/runtime.mjs (~92 КБ, 9 файлов).
 
-import { WhActorSheetBase } from "./v2/legacy-sheet.mjs";
+import { WhActorSheetBase, claimDropEvent } from "./v2/legacy-sheet.mjs";
 import { ensureVehicleTemplates } from "../helpers/template-loader.mjs";
 import { closeContextMenu } from "./v2/dom-compat.mjs";
 
@@ -46,6 +46,7 @@ export class WarhammerVehicleSheet extends WhActorSheetBase {
     let data = null;
     try { data = JSON.parse(event?.dataTransfer?.getData("text/plain") || "null"); } catch { /* нет данных */ }
     if (data && (data.type === "Token" || data.type === "Actor")) {
+      if (!claimDropEvent(event)) return false;
       return this._onDropActor(event, data);
     }
     return super._onDrop(event);

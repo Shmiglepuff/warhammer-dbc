@@ -2,9 +2,14 @@
 // Обработчики кликов, изменений полей и сабмита форм вкладки «Протекторат».
 
 import { RESOURCE_TYPES } from "../../constants/star-system.mjs";
-import { WARRANT_AGES, pickProtectorateEvent } from "../../constants/protectorate.mjs";
+import {
+  WARRANT_AGES, pickProtectorateEvent, CONTRACT_STYLES, CONTRACT_STATUSES, clampStanding,
+  defaultProtectorateState
+} from "../../constants/protectorate.mjs";
 import { WhDialog } from "../../helpers/dialog.mjs";
 import { esc } from "../../helpers/html.mjs";
+import { getVisibleFactions } from "../relations/store.mjs";
+import { purgeActorFromEnvelope } from "../sector/atlas-store.mjs";
 import { NS, RES_KEYS, extractiumList, canManageProtectorate } from "./state.mjs";
 import {
   getLiveProtectorate, getProtectorateState, saveProtectorateState, invalidateProtectorateCache
@@ -18,9 +23,17 @@ import {
 } from "./actions.mjs";
 import {
   openAcquisitionDialog, openBuildImprovementDialog, openWorldMetaDialog,
-  openStockpileDialog, openColonizeDialog, openContractDialog,
+  openStockpileDialog, openColonizeDialog,
   openEditImprovementDialog, openTitheDialog
 } from "./dialogs.mjs";
+import {
+  openHandcraftedContractDialog,
+  openContractReaderDialog,
+  openDiplomacyDialog,
+  openCrisisEditorDialog,
+  openCustomEventDialog,
+  postLoreCardToChat
+} from "./dialogs-lore.mjs";
 
 export async function handleProtectorateAction(act, btn, D, hooks) {
   const { render, openMapSystem, atlasData } = hooks;
@@ -136,18 +149,18 @@ export async function handleProtectorateAction(act, btn, D, hooks) {
       const roll = Math.floor(Math.random() * 100) + 1;
       const ev = pickProtectorateEvent(roll);
       const snap = getLiveProtectorate(atlasData);
-      if (ev.crisis && snap.systems.length) {
+      if (ev.crisis) {
         const st = getProtectorateState();
-        const tgt = snap.systems[Math.floor(Math.random() * snap.systems.length)];
-        const b = tgt.bodies.find(x => x.isColony) || tgt.bodies[0];
+        const tgt = snap.systems.length ? snap.systems[Math.floor(Math.random() * snap.systems.length)] : null;
+        const b = tgt ? (tgt.bodies.find(x => x.isColony) || tgt.bodies[0]) : null;
         st.crises.unshift({
           id: foundry.utils.randomID(), eventId: ev.id, title: ev.title, desc: ev.desc,
-          sysId: tgt.id, sysName: tgt.name, bodyId: b?.id || "", bodyName: b?.name || "",
+          sysId: tgt?.id || "", sysName: tgt?.name || "Весь Протекторат", bodyId: b?.id || "", bodyName: b?.name || "",
           severity: ev.crisis.severity, effect: foundry.utils.deepClone(ev.crisis.effect || {}),
           options: foundry.utils.deepClone(ev.crisis.options || []), startedCycle: st.cycle
         });
         await saveProtectorateState(st);
-        ui.notifications.warn(`1d100 = ${roll}: новый кризис «${ev.title}» в системе ${tgt.name}!`);
+        ui.notifications.warn(`1d100 = ${roll}: новый кризис «${ev.title}» (${tgt ? `система ${tgt.name}` : "весь Протекторат"})!`);
       } else if (ev.immediate) {
         const st = getProtectorateState();
         if (ev.immediate.stockpile) {
@@ -286,6 +299,114 @@ export async function handleProtectorateAction(act, btn, D, hooks) {
       await repairShipAtProtectorate(sh, sy);
       render(); return;
     }
+    case "ship-exclude": {
+      if (!isGM) return;
+      const shipId = btn.dataset.ship;
+      const sh = game.actors.get(shipId);
+      if (!shipId || !sh) return;
+      const purgeMapShip = async () => {
+        const raw = game.settings.get(NS, "sectorAtlas") || {};
+        const { changed, raw: nextRaw } = purgeActorFromEnvelope(raw, shipId, "ship");
+        if (changed) await game.settings.set(NS, "sectorAtlas", nextRaw);
+      };
+      const addExcluded = async () => {
+        const st = getProtectorateState();
+        if (!st.excludedShips.includes(shipId)) st.excludedShips.push(shipId);
+        await saveProtectorateState(st);
+      };
+      new WhDialog({
+        title: `Убрать корабль — ${sh.name}`,
+        content: `<p>Что сделать с кораблём <b>«${esc(sh.name)}»</b>?</p>
+          <ul style="margin:6px 0 0 18px;font-size:12px;line-height:1.45">
+            <li><b>Убрать из Протектората</b> — перестанет потреблять припасы/ресурсы Протектората (можно вернуть позже).</li>
+            <li><b>Убрать и с карты</b> — исключить из Протектората и снять маркер со всех карт секторов.</li>
+            <li><b>Удалить актёра</b> — безвозвратно удалить корабль из мира Foundry.</li>
+          </ul>`,
+        buttons: {
+          protOnly: {
+            icon: '<i class="fa-solid fa-eye-slash"></i>',
+            label: "Из Протектората",
+            callback: async () => {
+              await addExcluded();
+              ui.notifications?.info(`Корабль «${sh.name}» исключён из флота Протектората.`);
+              render();
+            }
+          },
+          protAndMap: {
+            icon: '<i class="fa-solid fa-anchor-circle-xmark"></i>',
+            label: "И с карты",
+            callback: async () => {
+              await addExcluded();
+              await purgeMapShip();
+              ui.notifications?.info(`Корабль «${sh.name}» убран из Протектората и снят с карты сектора.`);
+              render();
+            }
+          },
+          deleteActor: {
+            icon: '<i class="fa-solid fa-trash"></i>',
+            label: "Удалить актёра",
+            callback: async () => {
+              await purgeMapShip();
+              const st = getProtectorateState();
+              st.excludedShips = st.excludedShips.filter(x => x !== shipId);
+              await saveProtectorateState(st);
+              await sh.delete();
+              invalidateProtectorateCache();
+              ui.notifications?.info(`Актёр корабля «${sh.name}» удалён из мира.`);
+              render();
+            }
+          },
+          cancel: { label: "Отмена" }
+        },
+        default: "protOnly"
+      }, { width: 520, classes: ["warhammer-dbc", "wh-sx-dlg"] }).render(true);
+      return;
+    }
+    case "ship-restore": {
+      if (!isGM) return;
+      const shipId = btn.dataset.ship;
+      const st = getProtectorateState();
+      st.excludedShips = (st.excludedShips || []).filter(x => x !== shipId);
+      await saveProtectorateState(st);
+      ui.notifications?.info("Корабль возвращён во флот Протектората.");
+      render(); return;
+    }
+    case "prot-disable": {
+      if (!isGM) return;
+      const st = getProtectorateState();
+      st.enabled = false;
+      await saveProtectorateState(st);
+      D.tab = "map";
+      if (D.overlay === "protectorate") D.overlay = "normal";
+      ui.notifications?.info("Протекторат скрыт. Вернуть его можно в «Редакторе карты → Правка».");
+      render(); return;
+    }
+    case "prot-delete": {
+      if (!isGM) return;
+      const ok = await WhDialog.confirm({
+        title: "Удалить Протекторат?",
+        content: `<p>Все системы будут выведены из-под власти Протектората, а склады, Патент, дипломатия, контракты, кризисы и Летопись — <b>полностью очищены</b>.</p>
+          <p>Вкладка «Протекторат» скроется с карты сектора. При желании вы сможете основать новый Протекторат в <b>«Редакторе карты → Правка»</b>.</p>`,
+        defaultYes: false
+      });
+      if (!ok) return;
+      const protSystems = game.actors.filter(a => a.type === "starSystem" && a.system?.inProtectorate);
+      if (protSystems.length) {
+        await Actor.updateDocuments(protSystems.map(a => ({ _id: a.id, "system.inProtectorate": false })));
+      }
+      await set("protectorateCapital", "");
+      await set("protectorateContracts", []);
+      await set("protectorateOtherCosts", {});
+      await set("playerDynasty", "");
+      await set("dynastyMotto", "");
+      await saveProtectorateState({ ...defaultProtectorateState(), enabled: false });
+      D.tab = "map";
+      D.protSys = "";
+      if (D.overlay === "protectorate") D.overlay = "normal";
+      invalidateProtectorateCache();
+      ui.notifications?.info("Протекторат полностью удалён и отключён.");
+      render(); return;
+    }
 
     case "add-sys": {
       if (!game.user.isGM) return;
@@ -309,17 +430,139 @@ export async function handleProtectorateAction(act, btn, D, hooks) {
       render(); return;
     }
 
-    case "contract-add": if (isGM) openContractDialog(null, () => { invalidateProtectorateCache(); render(); }); return;
+    case "contract-read": {
+      const c = (game.settings.get(NS, "protectorateContracts") || []).find(x => x.id === btn.dataset.id);
+      if (c) openContractReaderDialog(c, {
+        isGM,
+        onUpdated: () => { invalidateProtectorateCache(); render(); },
+        onEdit: isGM ? (cur) => openHandcraftedContractDialog(cur, {
+          factions: getVisibleFactions(game.user),
+          onSave: () => { invalidateProtectorateCache(); render(); }
+        }) : null
+      });
+      return;
+    }
+    case "contract-chat": {
+      if (!isGM) return;
+      const c = (game.settings.get(NS, "protectorateContracts") || []).find(x => x.id === btn.dataset.id);
+      if (!c) return;
+      const sty = CONTRACT_STYLES[c.style] || CONTRACT_STYLES.imperial;
+      const cst = CONTRACT_STATUSES[c.status || "active"] || CONTRACT_STATUSES.active;
+      const obls = (c.obligations || []).map(o => `<li>${o.done ? "☑" : "☐"} ${esc(o.text)}</li>`).join("");
+      await postLoreCardToChat({
+        icon: sty.icon, heading: sty.label, title: c.name || "Хартия",
+        subtitle: [c.counterparty, c.sealDate, c.deadline].filter(Boolean).join(" · "),
+        badge: cst.label, badgeColor: cst.color,
+        bodyHtml: `${c.preamble ? `<div><em>«${esc(c.preamble)}»</em></div>` : ""}${c.clauses ? `<div style="white-space:pre-wrap;margin-top:4px">${esc(c.clauses)}</div>` : ""}${obls ? `<ul style="margin:5px 0 0 16px">${obls}</ul>` : ""}`,
+        footerHtml: [c.gain ? `Выгоды: ${esc(c.gain)}` : "", c.breachPenalty ? `Кара за нарушение: ${esc(c.breachPenalty)}` : ""].filter(Boolean).join(" · ")
+      });
+      return;
+    }
+    case "contract-add": if (isGM) openHandcraftedContractDialog(null, { factions: getVisibleFactions(game.user), onSave: () => { invalidateProtectorateCache(); render(); } }); return;
     case "contract-edit": {
       if (!isGM) return;
       const c = (game.settings.get(NS, "protectorateContracts") || []).find(x => x.id === btn.dataset.id);
-      if (c) openContractDialog(c, () => { invalidateProtectorateCache(); render(); });
+      if (c) openHandcraftedContractDialog(c, { factions: getVisibleFactions(game.user), onSave: () => { invalidateProtectorateCache(); render(); } });
       return;
     }
     case "contract-del": {
       if (!isGM) return;
       const ok = await WhDialog.confirm({ title: "Разорвать контракт?", content: "<p>Убрать контракт из списка протектората?</p>" });
       if (ok) { await set("protectorateContracts", (game.settings.get(NS, "protectorateContracts") || []).filter(c => c.id !== btn.dataset.id)); invalidateProtectorateCache(); render(); }
+      return;
+    }
+    case "dip-add": {
+      if (!isGM) return;
+      const contracts = game.settings.get(NS, "protectorateContracts") || [];
+      openDiplomacyDialog(null, { contracts, factions: getVisibleFactions(game.user), onSave: render });
+      return;
+    }
+    case "dip-edit": {
+      if (!isGM) return;
+      const st = getProtectorateState();
+      const d = (st.diplomacy || []).find(x => x.id === btn.dataset.id);
+      const contracts = game.settings.get(NS, "protectorateContracts") || [];
+      if (d) openDiplomacyDialog(d, { contracts, factions: getVisibleFactions(game.user), onSave: render });
+      return;
+    }
+    case "dip-step": {
+      if (!isGM) return;
+      const st = getProtectorateState();
+      const d = (st.diplomacy || []).find(x => x.id === btn.dataset.id);
+      if (!d) return;
+      d.standing = clampStanding((d.standing || 0) + (Number(btn.dataset.d) || 0));
+      await saveProtectorateState(st);
+      render(); return;
+    }
+    case "dip-del": {
+      if (!isGM) return;
+      const ok = await WhDialog.confirm({ title: "Удалить дипломатическую сторону?", content: "<p>Убрать эту фракцию из дипломатии Протектората?</p>" });
+      if (!ok) return;
+      const st = getProtectorateState();
+      st.diplomacy = (st.diplomacy || []).filter(x => x.id !== btn.dataset.id);
+      await saveProtectorateState(st);
+      render(); return;
+    }
+    case "crisis-add": {
+      if (!isGM) return;
+      const snap = getLiveProtectorate(atlasData);
+      const contracts = game.settings.get(NS, "protectorateContracts") || [];
+      openCrisisEditorDialog(null, { snap, contracts, onSave: render });
+      return;
+    }
+    case "crisis-edit": {
+      if (!isGM) return;
+      const st = getProtectorateState();
+      const cr = (st.crises || []).find(x => x.id === btn.dataset.cid);
+      if (!cr) return;
+      const snap = getLiveProtectorate(atlasData);
+      const contracts = game.settings.get(NS, "protectorateContracts") || [];
+      openCrisisEditorDialog(cr, { snap, contracts, onSave: render });
+      return;
+    }
+    case "crisis-chat": {
+      if (!isGM) return;
+      const st = getProtectorateState();
+      const cr = (st.crises || []).find(x => x.id === btn.dataset.cid);
+      if (!cr) return;
+      await postLoreCardToChat({
+        icon: "fa-triangle-exclamation", heading: "Тревога Протектората",
+        title: cr.title,
+        subtitle: [cr.sysName, cr.bodyName, cr.subtitle, cr.factionName].filter(Boolean).join(" · "),
+        badge: cr.severity === "critical" ? "Критический" : (cr.severity === "high" ? "Высокий" : "Кризис"),
+        badgeColor: cr.severity === "critical" ? "#e84848" : "#e09a52",
+        bodyHtml: `<div style="white-space:pre-wrap">${esc(cr.desc || "")}</div>`,
+        footerHtml: (cr.options || []).length ? `Пути решения: ${cr.options.map(o => esc(o.label)).join(" · ")}` : ""
+      });
+      return;
+    }
+    case "event-add": {
+      if (!isGM) return;
+      const snap = getLiveProtectorate(atlasData);
+      openCustomEventDialog(null, { snap, onSave: render });
+      return;
+    }
+    case "hist-edit": {
+      if (!isGM) return;
+      const idx = Number(btn.dataset.idx);
+      const st = getProtectorateState();
+      const entry = st.history[idx];
+      if (!entry) return;
+      openCustomEventDialog(entry, { entryIndex: idx, onSave: render });
+      return;
+    }
+    case "hist-chat": {
+      if (!isGM) return;
+      const idx = Number(btn.dataset.idx);
+      const st = getProtectorateState();
+      const h = st.history[idx];
+      if (!h) return;
+      await postLoreCardToChat({
+        icon: "fa-feather-pointed", heading: "Летопись Протектората",
+        title: h.eventTitle || `Цикл #${h.cycle}`,
+        subtitle: [h.dateLabel, `Цикл #${h.cycle}`, h.crisisTarget].filter(Boolean).join(" · "),
+        bodyHtml: h.note ? `<div style="white-space:pre-wrap">${esc(h.note)}</div>` : ""
+      });
       return;
     }
     case "reg-del": if (isGM) { await set("regions", (game.settings.get(NS, "regions") || []).filter(x => x !== btn.dataset.v)); render(); } return;

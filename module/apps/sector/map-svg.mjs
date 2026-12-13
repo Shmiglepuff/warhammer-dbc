@@ -5,55 +5,57 @@ import { fleetList } from "../sector-fleet.mjs";
 import { esc } from "../../helpers/html.mjs";
 import {
   STAR_COLOR, ZONE_KINDS, ROUTE_KINDS,
-  D, RT, CB, editing, findShape, atlasSize, mergedProtectorateAtlas
+  D, RT, CB, editing, findShape, atlasRaw, atlasSize, fitViewRect, mergedProtectorateAtlas
 } from "./state-storage.mjs";
 import { ptsAttr, dist, inPoly, smoothPath, placeArea, bbox, hashStr } from "./geometry.mjs";
 import { getProtEng } from "./protectorate-tab.mjs";
 import {
-  STAR_SCALE, STAR_BRIGHT, ZONE_ART, MAP_ART, starAnimUrl,
-  svgScale, routeCurve, buildMapBackdrop
+  STAR_SCALE, STAR_BRIGHT, ZONE_ART, NEBULA_VARIANTS, XENOS_VARIANTS, ROLE_ART, MAP_ART, starAnimUrl,
+  svgScale, routeCurve, warpRoutePaths, buildMapBackdrop
 } from "./map-backdrop.mjs";
 
-// Компактные векторные эмблемы специализации систем (100% чёткий SVG без кривого системного эмодзи)
+// Метаданные живописных картографических медальонов специализации систем (role-*.webp)
 const ROLE_META = {
-  forge:    { color: "#df6848", title: "Мир-кузница / Механикус", d: "M0-4.6L1-3.4L2.4-3.8L2.8-2.4L4.2-2.2L3.6-.8L4.6 0L3.6.8L4.2 2.2L2.8 2.4L2.4 3.8L1 3.4L0 4.6L-1 3.4L-2.4 3.8L-2.8 2.4L-4.2 2.2L-3.6.8L-4.6 0L-3.6-.8L-4.2-2.2L-2.8-2.4L-2.4-3.8L-1-3.4ZM0-1.9A1.9 1.9 0 1 0 0 1.9A1.9 1.9 0 1 0 0-1.9Z" },
-  hive:     { color: "#efd082", title: "Мир-улей",                d: "M-3.4 3.8V-.8L-2-2.2V3.8ZM-1.2 3.8V-3.2L0-4.8L1.2-3.2V3.8ZM2 3.8V-1.8L3.4-.6V3.8ZM-4.2 3.8H4.2V4.7H-4.2Z" },
-  fortress: { color: "#9ec2e6", title: "Мир-крепость / Флот",     d: "M0-4.5L3.8-2.8V.6C3.8 2.8 2 4.1 0 4.8C-2 4.1-3.8 2.8-3.8.6V-2.8ZM0-2.4V2.5M-1.9-.3H1.9" },
-  shrine:   { color: "#f6df98", title: "Кардинальский мир / Собор", d: "M0-4.7L.9-1.2L4.4 0L.9 1.2L0 4.7L-.9 1.2L-4.4 0L-.9-1.2Z" },
-  agri:     { color: "#88cf88", title: "Агримир",                 d: "M0 4.4V-3.8M0 1.8C-2.4 1.6-3.4.2-3.4-1.4C-1.8-1.2-.6-.2 0 1.2M0 .4C2.4.2 3.4-1.2 3.4-2.8C1.8-2.6.6-1.6 0-.2M0-1.6C-1.6-2-2.2-3.1-2-4.2C-.8-3.8-.2-2.8 0-1.6" },
-  beacon:   { color: "#8ad4ff", title: "Маяк Навигаторов",        d: "M-4.5 0C-2.8-2.6 2.8-2.6 4.5 0C2.8 2.6-2.8 2.6-4.5 0ZM0-1.7A1.7 1.7 0 1 0 0 1.7A1.7 1.7 0 1 0 0-1.7Z" },
-  shipyard: { color: "#dbb872", title: "Верфь / Вольный порт",    d: "M0-4.2A1.3 1.3 0 1 0 0-1.6A1.3 1.3 0 1 0 0-4.2ZM0-1.6V4.1M-2.6-1H2.6M-3.6 1.8C-3 3.4-1.6 4.2 0 4.2C1.6 4.2 3 3.4 3.6 1.8" },
-  pirate:   { color: "#e08448", title: "Пиратская гавань / Рейдеры", d: "M-3.5-3.5L3.5 3.5M3.5-3.5L-3.5 3.5M-1.5-4L0-2.5L1.5-4M-3.8 1.5L-1.8 3.5M3.8 1.5L1.8 3.5" },
-  xenos:    { color: "#7ad47a", title: "Присутствие ксеносов",    d: "M0-4.4L3.8 2.8H-3.8ZM0-1.6L1.5 1.4H-1.5Z" },
-  chaos:    { color: "#e04854", title: "Очаг Скверны (ГМ)",       d: "M0-4.8V4.8M-4.8 0H4.8M-3.4-3.4L3.4 3.4M3.4-3.4L-3.4 3.4" }
+  forge:    { color: "#df6848", title: "Мир-кузница / Механикус" },
+  hive:     { color: "#efd082", title: "Мир-улей" },
+  fortress: { color: "#9ec2e6", title: "Мир-крепость / Флот" },
+  shrine:   { color: "#f6df98", title: "Кардинальский мир / Собор" },
+  agri:     { color: "#88cf88", title: "Агримир" },
+  beacon:   { color: "#8ad4ff", title: "Маяк Навигаторов" },
+  shipyard: { color: "#dbb872", title: "Верфь / Вольный порт" },
+  pirate:   { color: "#e08448", title: "Пиратская гавань / Рейдеры" },
+  xenos:    { color: "#7ad47a", title: "Присутствие ксеносов" },
+  chaos:    { color: "#e04854", title: "Очаг Скверны (ГМ)" }
 };
-const STROKE_ROLES = new Set(["fortress", "agri", "shipyard", "pirate", "chaos"]);
 
 function roleBadgeSvg(role, cx, cy, k) {
   const m = ROLE_META[role];
-  if (!m) return "";
-  const sc = k * 0.96;
-  const br = 6.2 * k;
-  const drawAttr = STROKE_ROLES.has(role)
-    ? `fill="none" stroke="${m.color}" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"`
-    : `fill="${m.color}" stroke="none"`;
+  const art = ROLE_ART[role];
+  if (!m || !art) return "";
+  const sz = 16.5 * k;
+  const half = sz / 2;
   return `<g class="sx-role-badge role-${role}" transform="translate(${cx.toFixed(1)} ${cy.toFixed(1)})">
-    <circle class="rb-bg" r="${br.toFixed(2)}" stroke="${m.color}"/>
-    <g transform="scale(${sc.toFixed(3)})"><path d="${m.d}" ${drawAttr}/></g>
+    <title>${esc(m.title)}</title>
+    <image class="rb-art" href="${art}" x="${(-half).toFixed(2)}" y="${(-half).toFixed(2)}" width="${sz.toFixed(2)}" height="${sz.toFixed(2)}" preserveAspectRatio="xMidYMid meet"/>
   </g>`;
 }
 
-/** Лёгкий невесомый астрографический контур ключевой/столичной звезды (4 открытые дуги без обода и торчащих рисок). */
+/** Лёгкий невесомый астрографический контур ключевой/столичной звезды (4 открытые дуги + микро-засечки без тяжёлого обода). */
 function keyAstroCueSvg(x, y, rad) {
   const arcs = [];
   for (const deg of [45, 135, 225, 315]) {
-    const a1 = (deg - 24) * Math.PI / 180;
-    const a2 = (deg + 24) * Math.PI / 180;
+    const a1 = (deg - 26) * Math.PI / 180;
+    const a2 = (deg + 26) * Math.PI / 180;
     const x1 = (x + Math.cos(a1) * rad).toFixed(1), y1 = (y + Math.sin(a1) * rad).toFixed(1);
     const x2 = (x + Math.cos(a2) * rad).toFixed(1), y2 = (y + Math.sin(a2) * rad).toFixed(1);
     arcs.push(`M${x1} ${y1}A${rad.toFixed(1)} ${rad.toFixed(1)} 0 0 1 ${x2} ${y2}`);
   }
-  return `<path class="sx-key-arc" d="${arcs.join("")}"/>`;
+  const tIn = rad * 0.88, tOut = rad * 1.18;
+  for (const deg of [0, 90, 180, 270]) {
+    const a = deg * Math.PI / 180;
+    arcs.push(`M${(x + Math.cos(a) * tIn).toFixed(1)} ${(y + Math.sin(a) * tIn).toFixed(1)}L${(x + Math.cos(a) * tOut).toFixed(1)} ${(y + Math.sin(a) * tOut).toFixed(1)}`);
+  }
+  return `<circle class="sx-key-inner" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(rad * 0.72).toFixed(1)}"/><path class="sx-key-arc" d="${arcs.join("")}"/>`;
 }
 
 /** Чёткие невесомые уголки выделения выбранной системы (без массивной металлической рамки). */
@@ -89,46 +91,73 @@ export function renderMap(el, ctx) {
   const v = D.view;
   RT.lastRenderW = v.w;
   svg.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`);
-  const k = svgScale(svg, v);
+  const baseView = fitViewRect(A);
+  const k = svgScale(svg, baseView);
   svg.style.setProperty("--k", k);
   const isGM = game.user.isGM, ed = editing();
   const sel = D.sel || {};
   const isSel = (kd, id) => sel.kind === kd && sel.id === id;
   const vis = s => isGM || !s.gmOnly;
-  const fs = 11.8 * k;
+  const fs = 12.6 * k;
 
   const { w: cw, h: ch } = atlasSize(A);
   const visSectors = A.sectors.filter(vis);
   const backdrop = buildMapBackdrop(cw, ch, k, visSectors);
   const placed = systems.filter(s => s.pos);
-  const hazardAnchor = new Map();
+  const xenosAnchor = new Map();
 
-  const zones = A.zones.filter(vis).map(z => {
+  const zoneArea = z => {
+    const b = bbox(z.poly);
+    return Math.max(1, (b.x2 - b.x) * (b.y2 - b.y));
+  };
+  const visZones = A.zones.filter(vis).slice().sort((a, b) => zoneArea(b) - zoneArea(a));
+  const zones = visZones.map(z => {
     const kd = ZONE_KINDS[z.kind] || ZONE_KINDS.hazard;
-    const d = smoothPath(z.poly);
     const b = bbox(z.poly);
     const bw = Math.max(80, b.x2 - b.x), bh = Math.max(80, b.y2 - b.y);
     let cx = (b.x + b.x2) / 2, cy = (b.y + b.y2) / 2;
-    const art = ZONE_ART[z.kind] || ZONE_ART.hazard;
-    let aw, ah, rot = 0;
+    const d = smoothPath(z.poly);
+
+    if (z.kind === "xenos") {
+      const xArt = XENOS_VARIANTS[z.variant]?.art || XENOS_VARIANTS.ordo.art;
+      const side = Math.max(96, Math.min(bw, bh) * 0.88);
+      xenosAnchor.set(z.id, { cx, cy, r: side * 0.48 });
+      return `<g class="sx-zone z-xenos ${isSel("zone", z.id) ? "sel" : ""} ${z.gmOnly ? "gmonly" : ""}" data-k="zone" data-id="${z.id}" style="--c:${kd.color}">
+        <image class="zone-art xenos-emblem" href="${xArt}" x="${(cx - side / 2).toFixed(1)}" y="${(cy - side / 2).toFixed(1)}" width="${side.toFixed(1)}" height="${side.toFixed(1)}" preserveAspectRatio="xMidYMid meet"/>
+        <path class="body" d="${d}"/></g>`;
+    }
+
+    if (z.kind === "void") {
+      return `<g class="sx-zone z-void ${isSel("zone", z.id) ? "sel" : ""} ${z.gmOnly ? "gmonly" : ""}" data-k="zone" data-id="${z.id}" style="--c:${kd.color}">
+        <path class="void-fade f5" d="${d}"/>
+        <path class="void-fade f4" d="${d}"/>
+        <path class="void-fade f3" d="${d}"/>
+        <path class="void-fade f2" d="${d}"/>
+        <path class="void-fade f1" d="${d}"/>
+        <path class="void-abyss" d="${d}"/>
+        <path class="body" d="${d}"/></g>`;
+    }
+
     if (z.kind === "hazard") {
-      // Если кордон/карантин окружает конкретную систему (например «Осуждённый-IX»),
-      // жёстко центрируем кольцо ровно на её координатах — без смещения на любом масштабе.
-      const inside = placed.filter(s => inPoly(s.pos, z.poly));
-      if (inside.length === 1) {
-        cx = inside[0].pos[0];
-        cy = inside[0].pos[1];
-      }
-      const side = Math.min(bw, bh) * 1.14;
-      aw = side; ah = side; rot = 0;
-      hazardAnchor.set(z.id, { cx, cy, r: side * 0.44 });
-    } else if (bh > bw * 1.16) {
-      aw = bh * 1.24;
-      ah = Math.max(bw * 1.32, aw * 0.72);
+      return `<g class="sx-zone z-hazard ${isSel("zone", z.id) ? "sel" : ""} ${z.gmOnly ? "gmonly" : ""}" data-k="zone" data-id="${z.id}" style="--c:${kd.color}">
+        <path class="hazard-hatch" d="${d}" fill="url(#sxHazardHatch)"/>
+        <path class="hazard-glow" d="${d}"/>
+        <path class="hazard-cordon" d="${d}"/>
+        <path class="body" d="${d}"/></g>`;
+    }
+
+    const art = z.kind === "nebula"
+      ? (NEBULA_VARIANTS[z.variant]?.art || ZONE_ART.nebula)
+      : (ZONE_ART[z.kind] || ZONE_ART.hazard);
+    let aw, ah, rot = 0;
+    const stormScale = (z.kind === "warpstorm" || z.kind === "chaos") ? 1.04 : 1.22;
+    if (bh > bw * 1.16) {
+      aw = bh * stormScale;
+      ah = Math.max(bw * (stormScale + 0.06), aw * 0.72);
       rot = 90 + ((hashStr(z.id) % 21) - 10);
     } else {
-      aw = Math.max(bw * 1.26, bh * 1.32);
-      ah = Math.max(bh * 1.26, aw * 0.72);
+      aw = Math.max(bw * stormScale, bh * (stormScale + 0.06));
+      ah = Math.max(bh * stormScale, aw * 0.72);
       rot = (hashStr(z.id) % 29) - 14;
     }
     const tr = rot ? ` transform="rotate(${rot} ${cx.toFixed(1)} ${cy.toFixed(1)})"` : "";
@@ -157,17 +186,27 @@ export function renderMap(el, ctx) {
   const ov = D.overlay || "normal";
 
   const allPos = placed.map(s => s.pos);
+  const routeByPair = new Map();
   const routes = A.routes.filter(r => nodes[r.a] && nodes[r.b] && vis(r)).map(r => {
-    const a = nodes[r.a].pos, b = nodes[r.b].pos, kd = ROUTE_KINDS[r.kind] || ROUTE_KINDS.stable;
+    const a = nodes[r.a].pos, b = nodes[r.b].pos;
+    const kind = r.kind || "stable";
+    const kd = ROUTE_KINDS[kind] || ROUTE_KINDS.stable;
     const isCorr = ov === "protectorate" && corridors?.has(r.id);
     const dimR = ov === "protectorate" && !isCorr;
-    const { d } = routeCurve(a, b, r.id, allPos);
-    const dash = isCorr ? "" : (kd.dash || "");
-    const dashAttr = dash ? ` stroke-dasharray="${dash}"` : "";
-    return `<g class="sx-route r-${r.kind || "stable"} ${isSel("route", r.id) ? "sel" : ""} ${isCorr ? "corridor" : ""} ${dimR ? "dim" : ""} ${r.gmOnly ? "gmonly" : ""}" data-k="route" data-id="${r.id}" style="--c:${kd.color}">
-      <path class="hit" d="${d}" fill="none"/>
-      <path class="under" d="${d}" fill="none"${dashAttr}/>
-      <path class="ln" d="${d}" fill="none"${dashAttr}/></g>`;
+    const stream = warpRoutePaths(a, b, r.id, isCorr ? "stable" : kind, allPos);
+    routeByPair.set(`${r.a}|${r.b}`, { a, b, cx: stream.cx, cy: stream.cy, d: stream.d });
+    routeByPair.set(`${r.b}|${r.a}`, { a: b, b: a, cx: stream.cx, cy: stream.cy, d: `M${b[0].toFixed(1)} ${b[1].toFixed(1)} Q${stream.cx.toFixed(1)} ${stream.cy.toFixed(1)} ${a[0].toFixed(1)} ${a[1].toFixed(1)}` });
+    const mainD = isCorr ? stream.d : stream.main;
+    const fray1 = stream.fray1 ? `<path class="fray fray-1" d="${stream.fray1}" fill="none"/>` : "";
+    const fray2 = stream.fray2 ? `<path class="fray fray-2" d="${stream.fray2}" fill="none"/>` : "";
+    const spurs = stream.spurs ? `<path class="spurs" d="${stream.spurs}" fill="none"/>` : "";
+    return `<g class="sx-route r-${kind} ${isSel("route", r.id) ? "sel" : ""} ${isCorr ? "corridor" : ""} ${dimR ? "dim" : ""} ${r.gmOnly ? "gmonly" : ""}" data-k="route" data-id="${r.id}" style="--c:${kd.color}">
+      <path class="hit" d="${stream.d}" fill="none"/>
+      <path class="haze" d="${stream.d}" fill="none"/>
+      <path class="glow" d="${mainD}" fill="none"/>
+      ${fray2}${fray1}${spurs}
+      <path class="under" d="${mainD}" fill="none"/>
+      <path class="ln" d="${mainD}" fill="none"/></g>`;
   }).join("");
 
   const R = 5.2 * k;
@@ -214,11 +253,6 @@ export function renderMap(el, ctx) {
       const pr = r * (s.key || s.capital ? 3.12 : 2.52);
       parts.push(`<circle class="sx-prot-arc" cx="${x}" cy="${y}" r="${pr.toFixed(1)}"/>`);
     }
-    // Логический микро-знак специализации системы (кузница, улей, крепость, святыня, агри, маяк, верфь, пираты, ксеносы, скверна)
-    if (!s.lost && s.role && ROLE_META[s.role]) {
-      const badgeDist = (s.key || s.capital) ? r * 2.42 : r * 2.08;
-      parts.push(roleBadgeSvg(s.role, x + badgeDist * 0.86, y + badgeDist * 0.62, k));
-    }
     if (ov === "protectorate" && s.prot && sup) {
       parts.push(`<circle class="sup-ring ${sup.connected ? "" : "iso"}" cx="${x}" cy="${y}" r="${r * 3.8}" style="--sc:${sup.color}"/>`);
     }
@@ -228,6 +262,11 @@ export function renderMap(el, ctx) {
     }
     if (isGM && s.chaos) parts.push(`<circle class="cring" cx="${x}" cy="${y}" r="${r * 2.55}"/>`);
     if (!s.discovered && isGM) parts.push(`<circle class="hring" cx="${x}" cy="${y}" r="${r * 2.95}"/>`);
+    // Живописный медальон специализации системы всегда поверх колец (cring / hring / sup-ring), без наложения штриховки
+    if (!s.lost && s.role && ROLE_META[s.role]) {
+      const badgeDist = (s.key || s.capital) ? r * 2.55 : r * 2.22;
+      parts.push(roleBadgeSvg(s.role, x + badgeDist * 0.9, y + badgeDist * 0.66, k));
+    }
     if (selNow) {
       parts.push(selBracketsSvg(x, y, Math.max(R * 3.45, r * 2.85), R * 1.12));
     }
@@ -334,16 +373,18 @@ export function renderMap(el, ctx) {
     if (showNm) boxes.push([pillRect[0] - pad, pillRect[1] - pad, pillRect[2] + pad, pillRect[3] + pad]);
 
     const pillX = pillRect[0] - sx, pillY = pillRect[1] - sy;
-    const txtX = dir === "left" ? (pillX + nmW - 7 * k) : dir === "above" ? 0 : (pillX + 7 * k);
+    const barW = 3.2 * k;
+    const txtX = dir === "left" ? (pillX + nmW - 7 * k) : dir === "above" ? 0 : (pillX + barW + 6 * k);
     const txtY = pillY + nmH * 0.68;
     const anchor = dir === "left" ? "end" : dir === "above" ? "middle" : "start";
 
     const shipArt = shipArtFor(f);
     const shipSz = R * 8.2;
     const shipHalf = shipSz / 2;
-    const badge = rot => `<circle class="ping" r="${(R * 3.25).toFixed(2)}"/><circle class="disc" r="${(R * 2.85).toFixed(2)}"/>
+    const badge = rot => `<circle class="ping" r="${(R * 3.45).toFixed(2)}"/><circle class="disc" r="${(R * 2.85).toFixed(2)}"/>
       <image class="ship-art" href="${shipArt}" x="${(-shipHalf).toFixed(1)}" y="${(-shipHalf).toFixed(1)}" width="${shipSz.toFixed(1)}" height="${shipSz.toFixed(1)}" transform="rotate(${rot})" preserveAspectRatio="xMidYMid meet"/>
-      <g class="nm-tag"><rect class="nm-bg" x="${pillX.toFixed(1)}" y="${pillY.toFixed(1)}" width="${nmW.toFixed(1)}" height="${nmH.toFixed(1)}" rx="${(3 * k).toFixed(1)}"/>
+      <g class="nm-tag"><rect class="nm-bg" x="${pillX.toFixed(1)}" y="${pillY.toFixed(1)}" width="${nmW.toFixed(1)}" height="${nmH.toFixed(1)}" rx="${(2 * k).toFixed(1)}"/>
+      <rect class="nm-bar" x="${(dir === "left" ? pillX + nmW - barW : pillX).toFixed(1)}" y="${(pillY + 1 * k).toFixed(1)}" width="${barW.toFixed(1)}" height="${(nmH - 2 * k).toFixed(1)}" rx="${(1 * k).toFixed(1)}"/>
       <text class="nm" x="${txtX.toFixed(1)}" y="${txtY.toFixed(1)}" text-anchor="${anchor}" style="font-size:${sFs.toFixed(2)}px">${esc(f.name)}</text></g>`;
     const cls = `sx-ship ${selS ? "sel" : ""} ${f.hidden ? "gmonly" : ""} r-${f.rel}`;
     if (jump && jump.ship === f.id) {
@@ -366,25 +407,26 @@ export function renderMap(el, ctx) {
   }
   for (const z of A.zones.filter(vis)) {
     const kd = ZONE_KINDS[z.kind] || ZONE_KINDS.hazard;
-    const ha = hazardAnchor.get(z.id);
-    if (ha) {
+    const xa = xenosAnchor.get(z.id);
+    if (xa) {
       const zName = z.name || kd.label;
-      const zFs = 11.2 * k;
+      const zFs = 11.4 * k;
       const w = zName.length * zFs * 0.72 + zFs * 0.5;
       const h = zFs * 1.18;
-      // Строго по центру кольца (ha.cx): сначала пробуем снизу под кольцом, затем сверху — без наложения на имя субсектора и системы
-      const yCand = [ha.cy + ha.r + zFs * 1.05, ha.cy - ha.r - 6 * k];
+      // Над эмблемой ксеносов (или снизу, если сверху тесно), чтобы текст не наезжал на знак фракции
+      const yCand = [xa.cy - xa.r - 6 * k, xa.cy + xa.r + zFs * 1.15];
       let ly = yCand[0], bestPen = Infinity;
       for (const y of yCand) {
-        const b = [ha.cx - w / 2, y - h, ha.cx + w / 2, y + 2 * k];
+        const b = [xa.cx - w / 2, y - h, xa.cx + w / 2, y + 2 * k];
         const pen = boxAreaHit(b);
         if (pen < bestPen) { bestPen = pen; ly = y; if (pen === 0) break; }
       }
-      boxes.push([ha.cx - w / 2, ly - h, ha.cx + w / 2, ly + 2 * k]);
-      areaSvg.push(`<text class="sx-zone-name ${isSel("zone", z.id) ? "sel" : ""}" x="${ha.cx.toFixed(1)}" y="${ly.toFixed(1)}" style="font-size:${zFs.toFixed(2)}px;--c:${kd.color}" data-k="zone" data-id="${z.id}">${esc(zName)}</text>`);
+      boxes.push([xa.cx - w / 2, ly - h, xa.cx + w / 2, ly + 2 * k]);
+      areaSvg.push(`<text class="sx-zone-name z-xenos ${isSel("zone", z.id) ? "sel" : ""}" x="${xa.cx.toFixed(1)}" y="${ly.toFixed(1)}" style="font-size:${zFs.toFixed(2)}px;--c:${kd.color}" data-k="zone" data-id="${z.id}">${esc(zName)}</text>`);
       continue;
     }
-    putArea(`sx-zone-name ${isSel("zone", z.id) ? "sel" : ""}`, z.name || kd.label, z.poly, kd.color, 13, 8.5, 0.72, { k: "zone", id: z.id });
+    const zTitle = z.name || kd.label;
+    putArea(`sx-zone-name z-${z.kind} ${isSel("zone", z.id) ? "sel" : ""}`, zTitle, z.poly, kd.color, 13, 8.5, 0.72, { k: "zone", id: z.id });
   }
   const labels = A.labels.filter(vis).map(l =>
     `<text class="sx-label ${isSel("label", l.id) ? "sel" : ""}" data-k="label" data-id="${l.id}" x="${l.x}" y="${l.y}" style="font-size:${(l.size || 20) * Math.max(1, k * 0.78)}px; ${l.color ? `fill:${l.color}` : ""}">${esc(l.text)}</text>`
@@ -393,16 +435,38 @@ export function renderMap(el, ctx) {
   const plan = D.plan || A.plan;
   let courseSvg = "";
   if (plan?.legs?.length && !ed) {
-    const ids = [plan.legs[0].a, ...plan.legs.map(l => l.b)];
-    const pts = ids.map(id => nodes[id]?.pos).filter(Boolean);
-    if (pts.length >= 2) {
-      courseSvg = `<polyline class="sx-course-under" points="${ptsAttr(pts)}"/><polyline class="sx-course ${plan.direct ? "direct" : ""}" points="${ptsAttr(pts)}"/>`
-        + plan.legs.map(l => {
-          const a = nodes[l.a]?.pos, b = nodes[l.b]?.pos;
-          if (!a || !b) return "";
-          return `<text class="sx-course-lbl" x="${(a[0] + b[0]) / 2}" y="${(a[1] + b[1]) / 2 - 6 * k}" style="font-size:${10.5 * k}px">${esc(l.formula)} сут.${l.hazards.length ? " ⚠" : ""}</text>`;
-        }).join("")
-        + `<circle class="sx-course-end" cx="${pts.at(-1)[0]}" cy="${pts.at(-1)[1]}" r="${R * 3.4}"/>`;
+    const legPaths = [];
+    const legTags = [];
+    let endPt = null;
+    for (const l of plan.legs) {
+      const a = nodes[l.a]?.pos, b = nodes[l.b]?.pos;
+      if (!a || !b) continue;
+      endPt = b;
+      const hitRoute = !plan.direct ? routeByPair.get(`${l.a}|${l.b}`) : null;
+      const segD = hitRoute
+        ? hitRoute.d
+        : `M${a[0].toFixed(1)} ${a[1].toFixed(1)} L${b[0].toFixed(1)} ${b[1].toFixed(1)}`;
+      legPaths.push(segD);
+      // Точная середина квадратичной дуги (t = 0.5)
+      const mx = hitRoute ? (0.25 * a[0] + 0.5 * hitRoute.cx + 0.25 * b[0]) : ((a[0] + b[0]) / 2);
+      const my = hitRoute ? (0.25 * a[1] + 0.5 * hitRoute.cy + 0.25 * b[1]) : ((a[1] + b[1]) / 2);
+      const txt = `${l.formula} сут.${l.hazards.length ? " ⚠" : ""}`;
+      const cFs = 10.2 * k;
+      const pw = txt.length * cFs * 0.62 + 14 * k;
+      const ph = cFs * 1.68;
+      const ly = my - 11 * k;
+      legTags.push(`<g class="sx-course-tag">
+        <rect class="sx-course-pill" x="${(mx - pw / 2).toFixed(1)}" y="${(ly - ph * 0.74).toFixed(1)}" width="${pw.toFixed(1)}" height="${ph.toFixed(1)}" rx="${(2.5 * k).toFixed(1)}"/>
+        <text class="sx-course-lbl" x="${mx.toFixed(1)}" y="${ly.toFixed(1)}" style="font-size:${cFs.toFixed(2)}px">${esc(txt)}</text>
+      </g>`);
+    }
+    if (legPaths.length && endPt) {
+      const allD = legPaths.join(" ");
+      courseSvg = `<path class="sx-course-glow ${plan.direct ? "direct" : ""}" d="${allD}" fill="none"/>`
+        + `<path class="sx-course-under" d="${allD}" fill="none"/>`
+        + `<path class="sx-course ${plan.direct ? "direct" : ""}" d="${allD}" fill="none"/>`
+        + legTags.join("")
+        + `<circle class="sx-course-end" cx="${endPt[0].toFixed(1)}" cy="${endPt[1].toFixed(1)}" r="${(R * 3.6).toFixed(1)}"/>`;
     }
   }
 
@@ -429,7 +493,7 @@ export function renderMap(el, ctx) {
   }
 
   svg.innerHTML = backdrop
-    + `<g class="sx-l-zones">${zones}</g><g class="sx-l-subs">${subs}</g><g class="sx-l-sectors">${sectors}</g>`
+    + `<g class="sx-l-sectors">${sectors}</g><g class="sx-l-subs">${subs}</g><g class="sx-l-zones">${zones}</g>`
     + `<g class="sx-l-routes">${routes}</g><g class="sx-l-course">${courseSvg}${rulerSvg}</g><g class="sx-l-sys">${sysSvg}</g>`
     + `<g class="sx-l-areas">${areaSvg.join("")}</g><g class="sx-l-names">${labelSvg.join("")}${resOverlaySvg.join("")}</g>`
     + `<g class="sx-l-ships">${shipsSvg}</g><g class="sx-l-labels">${labels}</g>`
@@ -448,7 +512,7 @@ export function renderMap(el, ctx) {
 export function drawDraft(svg) {
   const layer = svg?.querySelector(".sx-l-edit");
   if (!layer) return;
-  const k = svgScale(svg);
+  const k = svgScale(svg, fitViewRect(RT.ctx?.A || atlasRaw()));
   let edit = "";
   if (D.pts.length) {
     const pv = D.cursor ? [...D.pts, D.cursor] : D.pts;

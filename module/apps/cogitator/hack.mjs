@@ -7,7 +7,7 @@ import { computeActorCyberDefense, resolveSkillEffectiveTotal } from "../../help
 import { WhDialog } from "../../helpers/dialog.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { sendGmRequest } from "../../helpers/socket-auth.mjs";
-import { NS, FLAG, secMod, secLabel, getCog } from "./model.mjs";
+import { NS, FLAG, secMod, secLabel, getCog, prependDiaryLogEntry, removeDiaryLogEntry, formatCogTimestamp } from "./model.mjs";
 
 export function findHackerActor() {
   const tok = canvas?.tokens?.controlled?.find(t => t.actor?.isOwner)?.actor;
@@ -196,19 +196,48 @@ export async function runCogitatorHack(app) {
   }
 }
 
-export async function saveCogitatorDiary(app, text) {
+export async function saveCogitatorDiary(app, payload) {
   const j = app.journal; if (!j) return;
   const d = getCog(j);
   const page = app._page(d, app.currentPageId);
   if (!page?.input) return;
   const shared = !!page.inputShared;
-  const val = String(text ?? "").slice(0, 20000);
+  const req = (payload && typeof payload === "object")
+    ? payload
+    : { op: "note", text: String(payload ?? "") };
+  const op = req.op || "note";
+  const val = String(req.text ?? "").slice(0, op === "log-add" ? 4000 : 20000);
+  if (op === "log-add" && !val.trim()) return;
+
   if (game.user.isGM || j.isOwner) {
     try {
       const pages = foundry.utils.deepClone(d.pages || []);
       const pg = pages.find(p => p.id === page.id); if (!pg) return;
-      if (shared) pg.inputText = val;
-      else { (pg.entries ||= {})[game.user.id] = val; }
+      if (op === "log-add") {
+        const entry = {
+          ts: Date.now(),
+          stamp: formatCogTimestamp(Date.now()),
+          authorId: game.user.id,
+          author: game.user.name || "Оператор",
+          text: val.trim()
+        };
+        if (shared) pg.logEntries = prependDiaryLogEntry(pg.logEntries, entry);
+        else {
+          pg.userLogs ||= {};
+          pg.userLogs[game.user.id] = prependDiaryLogEntry(pg.userLogs[game.user.id], entry);
+        }
+      } else if (op === "log-del") {
+        const entryId = String(req.entryId || "");
+        const targetUid = String(req.targetUserId || game.user.id);
+        if (shared) pg.logEntries = removeDiaryLogEntry(pg.logEntries, entryId);
+        else {
+          pg.userLogs ||= {};
+          pg.userLogs[targetUid] = removeDiaryLogEntry(pg.userLogs[targetUid], entryId);
+        }
+      } else {
+        if (shared) pg.inputText = val;
+        else { (pg.entries ||= {})[game.user.id] = val; }
+      }
       await j.update({ [`flags.${NS}.${FLAG}.pages`]: pages });
     } catch (err) {
       console.error("warhammer-dbc | cogitatorDiary save:", err);
@@ -219,9 +248,13 @@ export async function saveCogitatorDiary(app, text) {
       const sent = await sendGmRequest("cogitatorDiary", {
         journalId: app.journalId,
         pageId: page.id,
-        text: val
+        op,
+        text: val,
+        entryId: req.entryId || ""
       });
-      app.cmdMsg = sent ? "> ЗАПИСЬ ОТПРАВЛЕНА" : "> НЕТ АКТИВНОГО ГМ: ЗАПИСЬ НЕ СОХРАНЕНА";
+      app.cmdMsg = !sent
+        ? "> НЕТ АКТИВНОГО ГМ: ИЗМЕНЕНИЕ НЕ СОХРАНЕНО"
+        : (op === "log-del" ? "> ЗАПИСЬ УДАЛЕНА" : "> ЗАПИСЬ ОТПРАВЛЕНА");
     } catch (err) {
       console.warn("warhammer-dbc | cogitatorDiary:", err);
       app.cmdMsg = "> ОШИБКА ПЕРЕДАЧИ ЗАПИСИ";

@@ -411,9 +411,17 @@ export class GearGrantCreationMixin {
         return null;
       };
 
-      const existing = new Map();
+      // Для идемпотентности повторного прогона учитываем ТОЛЬКО предметы,
+      // ранее выданные самим мастером (creationGear: true), не блокируя ручное снаряжение
+      // и не срезая перекрывающиеся стартовые предметы расы/архетипа/свободного выбора.
+      const existingCreation = new Map();
       for (const item of this.actor.items) {
-        const k = normGear(item.name); existing.set(k, (existing.get(k) || 0) + 1);
+        const isCreation = typeof item.getFlag === "function"
+          ? Boolean(item.getFlag("warhammer-dbc", "creationGear"))
+          : Boolean(item.flags?.["warhammer-dbc"]?.creationGear);
+        if (!isCreation) continue;
+        const k = normGear(item.name);
+        existingCreation.set(k, (existingCreation.get(k) || 0) + 1);
       }
 
       const toCreate = [];
@@ -440,13 +448,12 @@ export class GearGrantCreationMixin {
         : [];
       const libDocMap = new Map(libKeys.map((k, i) => [k, libDocsArr[i]]));
 
-      const existingCreation = new Map();
+      const implantCounts = new Map();
       for (const item of this.actor.items) {
-        if (item.getFlag?.("warhammer-dbc", "creationGear")) {
-          const k = normGear(item.name); existingCreation.set(k, (existingCreation.get(k) || 0) + 1);
-        }
+        if (item.type !== "implant" && item.type !== "cybernetic") continue;
+        const k = normGear(item.name);
+        if (k) implantCounts.set(k, (implantCounts.get(k) || 0) + 1);
       }
-      const libPickedCounts = new Map();
       for (const [ri, pick] of libEntries) {
         let slotIdx = 0;
         let fulfilled = 0;
@@ -455,12 +462,15 @@ export class GearGrantCreationMixin {
           if (!doc) continue;
           const curSlot = slotIdx++;
           const dk = normGear(doc.name);
-          const nextPickN = (libPickedCounts.get(dk) || 0) + 1;
-          libPickedCounts.set(dk, nextPickN);
           // При повторном запуске создания не дублируем уже выданные creationGear-копии; парные импланты <= 2, остальные импланты <= 1.
-          if ((existingCreation.get(dk) || 0) >= nextPickN) { fulfilled++; continue; }
+          const prevCreation = existingCreation.get(dk) || 0;
+          if (prevCreation > 0) {
+            existingCreation.set(dk, prevCreation - 1);
+            fulfilled++;
+            continue;
+          }
           const isImp = doc.type === "implant" || doc.type === "cybernetic";
-          if (isImp && (existing.get(dk) || 0) >= (isPairedImplant(doc) ? 2 : 1)) { fulfilled++; continue; }
+          if (isImp && (implantCounts.get(dk) || 0) >= (isPairedImplant(doc) ? 2 : 1)) { fulfilled++; continue; }
           const data = doc.toObject(); delete data._id; delete data.folder; delete data.sort;
           const itemRarity = creationGearRarity(doc);
           const itemQuality = resolveRequestQuality(pick, itemRarity, curSlot);
@@ -469,7 +479,10 @@ export class GearGrantCreationMixin {
           data.flags = { ...(data.flags || {}), "warhammer-dbc": {
             ...((data.flags || {})["warhammer-dbc"] || {}), creationGear: true,
             ...(isImp ? { installed: true } : {}) } };
-          toCreate.push(data); existing.set(dk, (existing.get(dk) || 0) + 1); fulfilled++; created.push(doc.name);
+          toCreate.push(data);
+          if (isImp) implantCounts.set(dk, (implantCounts.get(dk) || 0) + 1);
+          fulfilled++;
+          created.push(doc.name);
         }
         if (fulfilled) matched.set(ri, true);
       }
@@ -496,14 +509,18 @@ export class GearGrantCreationMixin {
       const fixedDocMap = new Map(fixedKeys.map((k, i) => [k, fixedDocsArr[i]]));
 
       const linkedRefs = new Map();
+      const linkedSeen = new Set();
       for (const { ri, r, qty, refKey } of fixedPending) {
         const doc = fixedDocMap.get(refKey);
         if (!doc) continue;
         const key = normGear(doc.name);
-        const have = existing.get(key) || 0;
+        const alreadyHave = existingCreation.get(key) || 0;
+        const skipCount = Math.min(alreadyHave, qty);
+        if (skipCount > 0) existingCreation.set(key, alreadyHave - skipCount);
+        const addQty = Math.max(0, qty - skipCount);
         const quality = /best\.?q/i.test(r) ? "best" : /good\.?q/i.test(r) ? "good" : /poor\.?q/i.test(r) ? "poor" : "common";
         const isImplant = doc.type === "implant" || doc.type === "cybernetic";
-        for (let n = have; n < qty; n++) {
+        for (let n = 0; n < addQty; n++) {
           const data = doc.toObject();
           delete data._id; delete data.folder; delete data.sort;
           data.system = { ...(data.system || {}), quality,
@@ -513,12 +530,15 @@ export class GearGrantCreationMixin {
             ...(isImplant ? { installed: true } : {}) } };
           toCreate.push(data);
         }
-        existing.set(key, Math.max(have, qty));
         // Встроенный Болт-Каст Кустодиев выдаётся отдельным боевым профилем.
         const linkedName = LINKED_CUSTODES_WEAPONS[doc.name];
-        if (linkedName && !(existing.get(normGear(linkedName)) > 0)) {
-          const linkedRef = index.get(normGear(linkedName));
-          if (linkedRef) linkedRefs.set(`${linkedRef.pack.collection}|${linkedRef.id}`, linkedRef);
+        const linkedKey = linkedName ? normGear(linkedName) : "";
+        if (linkedName && !linkedSeen.has(linkedKey) && !(existingCreation.get(linkedKey) > 0)) {
+          const linkedRef = index.get(linkedKey);
+          if (linkedRef) {
+            linkedRefs.set(`${linkedRef.pack.collection}|${linkedRef.id}`, linkedRef);
+            linkedSeen.add(linkedKey);
+          }
         }
         matched.set(ri, true); created.push(doc.name);
       }

@@ -6,8 +6,9 @@ import { HACK_GAME_TYPES } from "../../constants/hacking-minigames.mjs";
 import { WhAppBase } from "../../sheets/v2/legacy-app.mjs";
 import {
   NS, FLAG, secLabel, defaultCogitator,
-  userQualifiesBinary, pageCommands, getCog, isCog,
-  _consoles, refreshCogManager
+  userQualifiesBinary, canEditCogitator, getCogOwnerIds, buildOwnerOwnershipPatch,
+  pageCommands, extractInlineLinkTargets,
+  getCog, isCog, _consoles, refreshCogManager
 } from "./model.mjs";
 import { scrapText, buildCogStyle, safeImgUrl, renderBody } from "./render-text.mjs";
 import { bootLines, runBoot, typeOut } from "./effects.mjs";
@@ -38,9 +39,11 @@ export class CogitatorConsole extends WhAppBase {
     super(foundry.utils.mergeObject({ id: "wh-cog-" + journalId }, options, { inplace: false }));
     this.journalId = journalId;
     this.mode = "view";
+    this.editTab = "pages";
     this.currentPageId = null;
     this.selectedPageId = null;
     this.draft = null;
+    this.draftPrivate = false;
     this.cmdMsg = "";
     this.asPlayer = false;
     this._booted = false;
@@ -52,7 +55,7 @@ export class CogitatorConsole extends WhAppBase {
     this._sess = sess;
     this.unlocked = sess.unlocked;
     this.found = [];
-    if (edit && game.user.isGM) this._initDraft();
+    if (edit && canEditCogitator(this.journal)) this._initDraft();
   }
   get lockUntil() { return this._sess?.lockUntil || 0; }
   set lockUntil(v) { if (this._sess) this._sess.lockUntil = Number(v) || 0; }
@@ -69,11 +72,25 @@ export class CogitatorConsole extends WhAppBase {
     this._stopLockTimer();
     this._stopScrap();
     this.draft = foundry.utils.deepClone(getCog(this.journal)) || defaultCogitator();
+    const normOwners = getCogOwnerIds(this.draft);
+    this.draft.ownerUserIds = normOwners;
+    this.draft.ownerUserId = normOwners[0] || "";
+    const L = globalThis.CONST?.DOCUMENT_OWNERSHIP_LEVELS?.OBSERVER ?? 2;
+    this.draftPrivate = (this.journal?.ownership?.default ?? 0) < L;
+    this.editTab = "pages";
     this.selectedPageId = this.draft.startPage || this.draft.pages[0]?.id;
     this.mode = "edit";
+    if (this.rendered && typeof this.setPosition === "function") {
+      const w = Number(this.position?.width) || 0;
+      const h = Number(this.position?.height) || 0;
+      if (w < 880 || h < 660) {
+        this.setPosition({ width: Math.max(880, w), height: Math.max(660, h) });
+      }
+    }
   }
   _getHeaderControls() {
     const controls = super._getHeaderControls ? super._getHeaderControls() : [];
+    const canEdit = canEditCogitator(this.journal);
     if (game.user.isGM) {
       controls.unshift(
         {
@@ -105,18 +122,20 @@ export class CogitatorConsole extends WhAppBase {
             else await CogCast.start(this);
             this.render(false);
           }
-        },
-        {
-          action: "cog-edit",
-          icon: "fa-solid fa-pen",
-          label: "Правка ⇄ Консоль",
-          onClick: () => {
-            if (this.mode === "edit") { this.draft = null; this.mode = "view"; this.currentPageId = null; }
-            else { this._initDraft(); }
-            this.render(false);
-          }
         }
       );
+    }
+    if (canEdit) {
+      controls.unshift({
+        action: "cog-edit",
+        icon: "fa-solid fa-pen",
+        label: "Правка ⇄ Консоль",
+        onClick: () => {
+          if (this.mode === "edit") { this.draft = null; this.mode = "view"; this.currentPageId = null; }
+          else { this._initDraft(); }
+          this.render(false);
+        }
+      });
     }
     return controls;
   }
@@ -192,15 +211,37 @@ export class CogitatorConsole extends WhAppBase {
     const j = this.journal;
     if (!j) return { missing: true };
     const isGM = game.user.isGM;
+    const canEdit = canEditCogitator(j);
 
     if (this.mode === "edit") {
       const d = this.draft;
       const page = this._page(d, this.selectedPageId);
       this.selectedPageId = page?.id || null;
       const acc = d.binaryAccess ||= { techpriest: true, users: [] };
+      const ownerIds = getCogOwnerIds(d);
+      const ownerSet = new Set(ownerIds);
+      const resolvedInputMode = page?.inputMode || ((page?.inputText || Object.keys(page?.entries || {}).length > 0) ? "note" : "log");
+      const activeTab = (this.editTab === "access" && !isGM) ? "pages" : (this.editTab || "pages");
+      const themeSwatches = [
+        { key: "imperial", label: "Изумруд", fg: "#33ff66", bg: "#020a04", accent: "#8dffb0" },
+        { key: "medical", label: "Медблок", fg: "#6be3ff", bg: "#02090e", accent: "#c8f4ff" },
+        { key: "mechanicus", label: "Механикус", fg: "#ffae33", bg: "#0d0702", accent: "#ffd98a" },
+        { key: "night", label: "Нострамо", fg: "#9ac4ff", bg: "#050814", accent: "#e0edff" },
+        { key: "heretic", label: "Скрапкод", fg: "#ff5447", bg: "#0e0303", accent: "#ff9f94" },
+        { key: "warp", label: "Эмпирей", fg: "#c77dff", bg: "#090312", accent: "#e8c5ff" }
+      ];
       return {
-        edit: true, isGM,
+        edit: true, isGM, canEdit,
+        editTab: activeTab,
+        isPagesTab: activeTab === "pages",
+        isAccessTab: activeTab === "access",
+        isAppearanceTab: activeTab === "appearance",
         title: d.title, theme: d.theme,
+        themeSwatches,
+        ownerIds,
+        ownersCount: ownerIds.length,
+        draftPrivate: !!this.draftPrivate,
+        ownerPlayers: game.users.filter(u => !u.isGM).map(u => ({ id: u.id, name: u.name, selected: ownerSet.has(u.id) })),
         clickableTokens: !!d.clickableTokens,
         hackable: d.hackable !== false,
         allowPlayerSelfHack: d.allowPlayerSelfHack === true,
@@ -214,13 +255,23 @@ export class CogitatorConsole extends WhAppBase {
         binTechpriest: acc.techpriest !== false,
         players: game.users.filter(u => !u.isGM).map(u => ({ id: u.id, name: u.name, allowed: (acc.users || []).includes(u.id) })),
         startPage: d.startPage,
+        pagesCount: d.pages.length,
+        canDeletePage: d.pages.length > 1,
         pages: d.pages.map((p, i) => ({
           id: p.id, name: p.name, selected: p.id === this.selectedPageId,
+          isStart: p.id === d.startPage,
+          hasInput: !!p.input,
+          actionsCount: (p.actions || []).length,
+          linksCount: (p.links || []).length,
           idx: i, isFirst: i === 0, isLast: i === d.pages.length - 1
         })),
         page: page ? {
           ...page,
+          isStart: page.id === d.startPage,
+          inputMode: resolvedInputMode,
           prompt: page.prompt ?? "ВВЕДИТЕ КОМАНДУ:",
+          previewImg: safeImgUrl(page.image || ""),
+          editorStyle: buildCogStyle(d, page),
           links: (page.links || []).map((lk, i) => ({ idx: i, token: lk.token, command: lk.command || "", target: lk.target })),
           actions: (page.actions || []).map((a, i) => ({
             idx: i, id: a.id, label: a.label || "", type: a.type || "toggle",
@@ -229,6 +280,7 @@ export class CogitatorConsole extends WhAppBase {
           })),
           pageOptions: d.pages.map(pp => ({ id: pp.id, name: pp.name }))
         } : null,
+        previewStyle: buildCogStyle(d, null),
         pageOptions: d.pages.map(pp => ({ id: pp.id, name: pp.name }))
       };
     }
@@ -239,15 +291,48 @@ export class CogitatorConsole extends WhAppBase {
     const asPlayer = isGM && this.asPlayer;
     const qualifies = asPlayer ? false : userQualifiesBinary(d);
     const gmView = isGM && !asPlayer;
+    const ownerNames = getCogOwnerIds(d).map(uid => game.users.get(uid)?.name || "").filter(Boolean);
+    const ownerName = ownerNames.length <= 2
+      ? ownerNames.join(", ")
+      : `${ownerNames.slice(0, 2).join(", ")} +${ownerNames.length - 2}`;
+    const ownerFullNames = ownerNames.join(", ");
     const inputPage   = !!page?.input;
     const inputShared = !!page?.inputShared;
-    const inputValue  = inputPage
+    const inputMode = inputPage
+      ? (page.inputMode || ((page.inputText || Object.keys(page.entries || {}).length > 0) ? "note" : "log"))
+      : "note";
+    const isLogMode = inputPage && inputMode === "log";
+    const isNoteMode = inputPage && inputMode !== "log";
+    const inputValue  = isNoteMode
       ? (inputShared ? (page.inputText || "") : ((page.entries || {})[game.user.id] || ""))
       : "";
-    const diaryEntries = (isGM && inputPage && !inputShared)
+    const diaryEntries = (isGM && isNoteMode && !inputShared)
       ? Object.entries(page.entries || {})
           .map(([uid, txt]) => ({ name: game.users.get(uid)?.name || uid, text: txt }))
           .filter(e => e.text && e.text.trim())
+      : [];
+    const rawLogList = isLogMode
+      ? (inputShared
+        ? (Array.isArray(page.logEntries) ? page.logEntries : [])
+        : (Array.isArray(page.userLogs?.[game.user.id]) ? page.userLogs[game.user.id] : []))
+      : [];
+    const logFeed = rawLogList.map(e => ({
+      id: e.id,
+      stamp: e.stamp || "",
+      author: e.author || "",
+      showAuthor: inputShared && Boolean(e.author),
+      text: e.text || "",
+      targetUserId: game.user.id,
+      canDel: Boolean(isGM || canEdit || e.authorId === game.user.id)
+    }));
+    const gmLogArchives = (isGM && !asPlayer && isLogMode && !inputShared)
+      ? Object.entries(page.userLogs || {})
+          .filter(([uid, arr]) => uid !== game.user.id && Array.isArray(arr) && arr.length)
+          .map(([uid, arr]) => ({
+            uid,
+            name: game.users.get(uid)?.name || uid,
+            entries: arr.map(e => ({ id: e.id, stamp: e.stamp || "", text: e.text || "", targetUserId: uid }))
+          }))
       : [];
     const pageChanged = this._typedPage !== page?.id;
     const boot = !this._booted;
@@ -256,10 +341,13 @@ export class CogitatorConsole extends WhAppBase {
     const hasLockedActions = (page?.actions || []).some(a => a.locked);
     const hasSecrets = /【B】/.test(page?.body || "") || (page?.links || []).some(l => !l.token && l.command) || hasLockedActions;
     const namesById = Object.fromEntries((d?.pages || []).map(p => [p.id, p.name]));
+    const inlineTargets = extractInlineLinkTargets(page, d?.clickableTokens !== false);
     const seenTargets = new Set();
     const navButtons = [];
     for (const c of pageCommands(page)) {
       if (!c.target || seenTargets.has(c.target)) continue;
+      // Не дублируем пункты меню, которые уже кликабельны прямо внутри экрана терминала
+      if (inlineTargets.has(c.target)) continue;
       // Не раскрываем скрытые парольные ссылки в панели навигации (если страница ещё не взломана)
       const isHiddenPass = (page?.links || []).some(l => l.target === c.target && !l.token && l.command);
       if (isHiddenPass && !gmView && !pageUnlocked) continue;
@@ -270,7 +358,10 @@ export class CogitatorConsole extends WhAppBase {
         label: namesById[c.target] || c.cmd.toUpperCase()
       });
     }
-    const showBack = Boolean(d?.startPage && page?.id && d.startPage !== page.id && !seenTargets.has(d.startPage));
+    const showBack = Boolean(
+      d?.startPage && page?.id && d.startPage !== page.id
+      && !seenTargets.has(d.startPage) && !inlineTargets.has(d.startPage)
+    );
     const actionButtons = (page?.actions || []).map(a => {
       const blocked = Boolean(a.locked) && !gmView && !pageUnlocked;
       const active = a.type === "clue" ? !!a.claimed : !!a.state;
@@ -285,7 +376,7 @@ export class CogitatorConsole extends WhAppBase {
       return { id: a.id, label: a.label, type: a.type, blocked, active, badge, icon };
     });
     return {
-      edit: false, isGM, asPlayer,
+      edit: false, isGM, canEdit, asPlayer, ownerName, ownerFullNames,
       boot, typeIt: pageChanged && !boot, pageId: page?.id || "",
       bootLines: boot ? bootLines(d) : [],
       broadcasting: isGM && CogCast.isCasting(this.journalId),
@@ -298,7 +389,7 @@ export class CogitatorConsole extends WhAppBase {
       imageUrl: safeImgUrl(page?.image || ""),
       bodyHtml: renderBody(page, { clickable: d?.clickableTokens !== false, qualifies, gmView, unlocked: pageUnlocked }),
       navButtons, showBack, actionButtons,
-      inputPage, inputShared, inputValue, diaryEntries,
+      inputPage, inputShared, isLogMode, isNoteMode, inputValue, diaryEntries, logFeed, gmLogArchives,
       prompt: (page?.prompt ?? "ВВЕДИТЕ КОМАНДУ:"),
       cmdMsg: this.cmdMsg || "",
       style: buildCogStyle(d, page),
@@ -377,29 +468,82 @@ export class CogitatorConsole extends WhAppBase {
       el.querySelectorAll("[data-cog-action]").forEach(b => b.addEventListener("click", () => this._runAction(b.dataset.cogAction)));
       el.querySelector("[data-act=caststop]")?.addEventListener("click", () => { CogCast.stop(); this.render(false); });
       if (game.user.isGM && CogCast.isCasting(this.journalId)) CogCast.page(this);
+      // Защита системных комбинаций Ctrl+C / Ctrl+V / Ctrl+X / Ctrl+A / Ctrl+Z от перехвата глобальными хоткеями Foundry
+      const guardClipboardKeys = (node) => {
+        node?.addEventListener("keydown", (ev) => {
+          if (ev.ctrlKey || ev.metaKey) {
+            ev.stopPropagation();
+            return;
+          }
+          if (ev.key !== "Escape") ev.stopPropagation();
+        });
+      };
+      screen?.addEventListener("keydown", (ev) => {
+        if ((ev.ctrlKey || ev.metaKey) && globalThis.getSelection?.()?.toString()) {
+          ev.stopPropagation();
+        }
+      });
+
       const cmdInput = el.querySelector(".cog-cmd-input") || el.querySelector(".cog-hidden-input");
       const echo = el.querySelector(".cog-echo");
       el.querySelector("[data-act=submit-cmd]")?.addEventListener("click", () => {
         if (cmdInput) this._submitCommand(cmdInput.value);
       });
       if (cmdInput) {
+        guardClipboardKeys(cmdInput);
         const focus = () => { try { cmdInput.focus(); } catch { /* ignore */ } };
-        if (!el.querySelector(".cog-input")) setTimeout(focus, 30);
+        if (!el.querySelector(".cog-input, .cog-log-input")) setTimeout(focus, 30);
         cmdInput.addEventListener("input", () => { if (echo) echo.textContent = cmdInput.value; });
         cmdInput.addEventListener("keydown", (ev) => {
           if (ev.key === "Enter") { ev.preventDefault(); this._submitCommand(cmdInput.value); }
           else if (ev.key === "Escape") { cmdInput.value = ""; if (echo) echo.textContent = ""; }
         });
-        screen?.addEventListener("mousedown", (e) => {
-          if (e.target.closest("a,button,input,textarea,select")) return;
-          setTimeout(focus, 0);
+        screen?.addEventListener("click", (e) => {
+          if (globalThis.getSelection?.()?.toString()) return;
+          if (e.target.closest("a,button,input,textarea,select,.cog-body,.cog-log-feed,.cog-diary-all")) return;
+          focus();
         });
       }
 
+      const logInput = el.querySelector(".cog-log-input");
+      if (logInput) {
+        guardClipboardKeys(logInput);
+        const growLog = () => {
+          logInput.style.height = "auto";
+          logInput.style.height = Math.min(140, Math.max(32, logInput.scrollHeight)) + "px";
+        };
+        const submitLog = async () => {
+          const txt = logInput.value.trim();
+          if (!txt) return;
+          logInput.value = "";
+          growLog();
+          await this._saveDiary({ op: "log-add", text: txt });
+          setTimeout(() => {
+            this.element?.querySelector?.(".cog-log-input")?.focus();
+          }, 20);
+        };
+        logInput.addEventListener("input", growLog);
+        logInput.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter" && !ev.shiftKey) {
+            ev.preventDefault();
+            submitLog();
+          }
+        });
+        el.querySelector("[data-act=log-add]")?.addEventListener("click", submitLog);
+        setTimeout(() => { growLog(); try { logInput.focus(); } catch { /* ignore */ } }, 25);
+      }
+      el.querySelectorAll("[data-log-del]").forEach(btn => btn.addEventListener("click", async () => {
+        const entryId = btn.dataset.logDel || "";
+        const targetUserId = btn.dataset.logUid || game.user.id;
+        if (!entryId) return;
+        await this._saveDiary({ op: "log-del", entryId, targetUserId });
+      }));
+
       const diaryTa = el.querySelector(".cog-input");
       if (diaryTa) {
+        guardClipboardKeys(diaryTa);
         diaryTa.addEventListener("mousedown", e => e.stopPropagation());
-        diaryTa.addEventListener("change", () => this._saveDiary(diaryTa.value));
+        diaryTa.addEventListener("change", () => this._saveDiary({ op: "note", text: diaryTa.value }));
         diaryTa.addEventListener("keydown", ev => {
           if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); diaryTa.blur(); }
         });
@@ -419,22 +563,44 @@ export class CogitatorConsole extends WhAppBase {
     }
 
     if (this.mode === "edit") {
+      el.addEventListener("keydown", ev => {
+        if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "s") {
+          ev.preventDefault();
+          ev.stopPropagation();
+          this._save();
+        }
+      });
+      el.querySelectorAll("input, textarea").forEach(inp => inp.addEventListener("keydown", ev => {
+        if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "s") return;
+        if (ev.ctrlKey || ev.metaKey || ev.key !== "Escape") ev.stopPropagation();
+      }));
       wireEditListeners(this, el, () => this.render(false));
     }
   }
 
   _enterEdit() {
-    if (!game.user.isGM) return;
+    if (!canEditCogitator(this.journal)) return;
     this._initDraft(); this.render(false);
   }
 
   async _save() {
     if (this._saving || !this.draft) return;
     const j = this.journal;
-    if (!j) return;
+    if (!j || !canEditCogitator(j)) return;
     this._saving = true;
     try {
-      await j.update({ name: "Когитатор: " + (this.draft.title || "без имени"), [`flags.${NS}.${FLAG}`]: this.draft });
+      const prevOwners = getCogOwnerIds(getCog(j));
+      const nextOwners = getCogOwnerIds(this.draft);
+      this.draft.ownerUserIds = nextOwners;
+      this.draft.ownerUserId = nextOwners[0] || "";
+      const patch = {
+        name: "Когитатор: " + (this.draft.title || "без имени"),
+        [`flags.${NS}.${FLAG}`]: this.draft
+      };
+      if (game.user.isGM) {
+        Object.assign(patch, buildOwnerOwnershipPatch(prevOwners, nextOwners, { makePrivate: Boolean(this.draftPrivate) }));
+      }
+      await j.update(patch);
       this.draft = null;
       this.mode = "view";
       this.currentPageId = null;
@@ -455,7 +621,7 @@ export function openCogitator(journalId, edit = false) {
   if (!app) {
     app = new CogitatorConsole(journalId, edit);
     _consoles.set(journalId, app);
-  } else if (edit && game.user.isGM && app.mode !== "edit") {
+  } else if (edit && canEditCogitator(app.journal) && app.mode !== "edit") {
     app._initDraft();
   }
   app._lastRenderPromise = Promise.resolve(app.render(true)).catch(err => {

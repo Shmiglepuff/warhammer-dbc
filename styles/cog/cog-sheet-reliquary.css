@@ -43,8 +43,8 @@ html {
   --cs-sec-flt:     none;
   --cs-scan-flt:    hue-rotate(6deg) saturate(1.15) brightness(1.12) contrast(1.06);
   --cs-f-title:   "WH Cormorant SC", "WH Forum", Georgia, serif;
-  --cs-f-ui:      "WH Oswald", "WH PT Sans Narrow", sans-serif;
-  --cs-f-num:     "WH Tektur", "WH Oswald", sans-serif;
+  --cs-f-ui:      "WH Philosopher", "WH PT Sans Narrow", sans-serif;
+  --cs-f-num:     "WH Jura", "WH Cuprum", sans-serif;
   --cs-f-body:    "WH PT Serif", Georgia, serif;
 }
 
@@ -79,7 +79,10 @@ html.wh-theme-night {
   --cs-tab-act-flt: saturate(0.42) hue-rotate(185deg) brightness(1.02) contrast(1.06);
   --cs-sec-flt:     none;
   --cs-scan-flt:    hue-rotate(62deg) saturate(1.15) brightness(1.18) contrast(1.10);
-  --cs-f-title:   "WH Playfair Display SC", "WH Cormorant SC", Georgia, serif;
+  --cs-f-title:   "WH Spectral SC", "WH Cormorant SC", Georgia, serif;
+  --cs-f-ui:      "WH Cuprum", "WH PT Sans Narrow", sans-serif;
+  --cs-f-num:     "WH Jura", "WH Cuprum", sans-serif;
+  --cs-f-body:    "WH Spectral", "WH PT Serif", Georgia, serif;
 }
 
 /* ── Хаос · Кхорн (по умолчанию для Скверны) ── */
@@ -113,8 +116,10 @@ html.wh-theme-chaos {
   --cs-tab-act-flt: hue-rotate(-24deg) saturate(1.36) brightness(0.95);
   --cs-sec-flt:     none;
   --cs-scan-flt:    hue-rotate(-142deg) saturate(1.85) brightness(1.08) contrast(1.12);
-  --cs-f-title:   "WH Cormorant SC", Georgia, serif;
-  --cs-f-body:    "WH Cormorant Garamond", "WH PT Serif", Georgia, serif;
+  --cs-f-title:   "WH Alegreya SC", "WH Cormorant SC", Georgia, serif;
+  --cs-f-ui:      "WH Cuprum", "WH Philosopher", sans-serif;
+  --cs-f-num:     "WH Jura", "WH Cuprum", sans-serif;
+  --cs-f-body:    "WH Cormorant Garamond", "WH Spectral", Georgia, serif;
 }
 
 /* ── Хаос · Нургл ── */
@@ -147,6 +152,9 @@ html.wh-theme-chaos.wh-accent-nurgle {
   --cs-tab-act-flt: hue-rotate(36deg) saturate(1.06) brightness(0.96);
   --cs-sec-flt:     none;
   --cs-scan-flt:    hue-rotate(-62deg) saturate(1.45) brightness(1.10) contrast(1.08);
+  --cs-f-title:     "WH Vollkorn SC", "WH Alegreya SC", Georgia, serif;
+  --cs-f-ui:        "WH Philosopher", "WH Cuprum", sans-serif;
+  --cs-f-body:      "WH PT Serif", Georgia, serif;
 }
 
 /* ── Хаос · Тзинч (Тысяча Сынов) ── */
@@ -179,6 +187,9 @@ html.wh-theme-chaos.wh-accent-tzeentch {
   --cs-tab-act-flt: saturate(1.18) brightness(1.04);
   --cs-sec-flt:     none;
   --cs-scan-flt:    hue-rotate(46deg) saturate(1.50) brightness(1.18) contrast(1.10);
+  --cs-f-title:     "WH Cormorant SC", "WH Spectral SC", Georgia, serif;
+  --cs-f-ui:        "WH Philosopher", "WH Cuprum", sans-serif;
+  --cs-f-body:      "WH Spectral", Georgia, serif;
 }
 
 /* ── Хаос · Слаанеш ── */
@@ -211,6 +222,9 @@ html.wh-theme-chaos.wh-accent-slaanesh {
   --cs-tab-act-flt: hue-rotate(-68deg) saturate(0.96) brightness(1.04);
   --cs-sec-flt:     none;
   --cs-scan-flt:    hue-rotate(166deg) saturate(1.25) brightness(1.12) contrast(1.08);
+  --cs-f-title:     "WH Cormorant SC", "WH Playfair Display SC", Georgia, serif;
+  --cs-f-ui:        "WH Philosopher", "WH Spectral", sans-serif;
+  --cs-f-body:      "WH Cormorant Garamond", "WH Spectral", Georgia, serif;
 }
 
 /* ── Хаос · Неделимый (Чёрный Легион) ── */
@@ -243,6 +257,9 @@ html.wh-theme-chaos.wh-accent-undivided {
   --cs-tab-act-flt: saturate(1.04) brightness(1.0);
   --cs-sec-flt:     none;
   --cs-scan-flt:    hue-rotate(-104deg) saturate(1.50) brightness(1.16) contrast(1.10);
+  --cs-f-title:     "WH Alegreya SC", "WH Cormorant SC", Georgia, serif;
+  --cs-f-ui:        "WH Cuprum", "WH Philosopher", sans-serif;
+  --cs-f-body:      "WH Spectral", "WH PT Serif", Georgia, serif;
 }
 
 /* Совместимость с Янтарным логисом и Высоким контрастом */
@@ -459,11 +476,12 @@ html .application.wh-cog.wh-holo.character .cg-frame .cg-portrait {
   object-position: 50% 18% !important;
   clip-path: var(--cs-p-clip) !important;
   background: #040507 !important;
-  filter: contrast(1.06) saturate(0.96) !important;
+  filter: none !important;
+  image-rendering: auto !important;
   transition: filter 0.16s ease;
 }
 html .application.wh-cog.wh-holo.character .cg-frame:hover .cg-portrait {
-  filter: contrast(1.10) saturate(1.04) brightness(1.06) !important;
+  filter: brightness(1.07) saturate(1.04) !important;
 }
 
 /* Аккуратная кованая бирка под портретом */
@@ -581,13 +599,53 @@ html .application.wh-cog.wh-holo.character .cg-meter .fate-values input {
   height: 24px !important;
   width: 36px !important;
 }
-html .application.wh-cog.wh-holo.character .cg-fuse.cg-candle.on {
-  border-color: var(--cs-acc) !important;
-  box-shadow: 0 0 8px var(--cs-glow), inset 0 0 6px var(--cs-glow) !important;
+html .application.wh-cog.wh-holo.character .cg-fuses.cg-candles.fate-pips {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  margin-top: 4px !important;
+  padding: 2px 0 1px !important;
 }
-html .application.wh-cog.wh-holo.character .cg-fuse.cg-candle.on::before {
-  background: linear-gradient(180deg, #ffffff 0%, var(--cs-acc-hi) 30%, var(--cs-acc) 82%, var(--cs-rim) 100%) !important;
-  box-shadow: 0 0 8px var(--cs-acc) !important;
+html .application.wh-cog.wh-holo.character .cg-fuse.cg-candle.fate-pip {
+  position: relative !important;
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  min-height: 28px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: var(--rt-fate-pip-url, url("../../assets/rogue-trader/sheet/fate-imperium.webp")) center / contain no-repeat !important;
+  cursor: pointer !important;
+  transition: transform 0.16s ease, filter 0.16s ease, opacity 0.16s ease !important;
+}
+html .application.wh-cog.wh-holo.character .cg-fuse.cg-candle.fate-pip::before,
+html .application.wh-cog.wh-holo.character .cg-fuse.cg-candle.fate-pip::after {
+  display: none !important;
+  content: none !important;
+}
+html .application.wh-cog.wh-holo.character .cg-fuse.cg-candle.fate-pip.on {
+  opacity: 1 !important;
+  filter: drop-shadow(0 0 6px var(--cs-glow)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.92)) saturate(1.1) brightness(1.06) !important;
+}
+html .application.wh-cog.wh-holo.character .cg-fuse.cg-candle.fate-pip.is-spent,
+html .application.wh-cog.wh-holo.character .cg-fuse.cg-candle.fate-pip:not(.on) {
+  opacity: 0.36 !important;
+  filter: grayscale(0.9) brightness(0.55) contrast(0.92) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85)) !important;
+}
+html .application.wh-cog.wh-holo.character .cg-fuse.cg-candle.fate-pip:hover {
+  transform: scale(1.14) translateY(-1px) !important;
+  opacity: 1 !important;
+  filter: drop-shadow(0 0 9px var(--cs-glow)) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.95)) brightness(1.14) !important;
+}
+html .application.wh-cog.wh-holo.character .cg-fuse.cg-candle.fate-pip.is-spent:hover,
+html .application.wh-cog.wh-holo.character .cg-fuse.cg-candle.fate-pip:not(.on):hover {
+  opacity: 0.68 !important;
+  filter: grayscale(0.45) brightness(0.84) drop-shadow(0 0 6px var(--cs-glow)) !important;
 }
 html .application.wh-cog.wh-holo.character .cg-collapse {
   width: 24px !important;
@@ -622,10 +680,37 @@ html .application.wh-cog.wh-holo.character .character-sheet > .dp-ip-strip {
 }
 html .application.wh-cog.wh-holo.character .dp-ip-label { font-family: var(--cs-f-title) !important; color: var(--cs-rim-hi) !important; }
 html .application.wh-cog.wh-holo.character .dp-ip-value { font-family: var(--cs-f-num) !important; color: var(--cs-ink-hi) !important; }
-html .application.wh-cog.wh-holo.character .dp-ip-pip.on {
-  background: var(--cs-acc) !important;
-  border-color: var(--cs-acc-hi) !important;
-  box-shadow: 0 0 6px var(--cs-glow) !important;
+html .application.wh-cog.wh-holo.character .dp-ip-pips,
+html .application.warhammer-dbc.demon-prince .dp-ip-pips {
+  display: flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  flex-wrap: wrap !important;
+}
+html .application.wh-cog.wh-holo.character .dp-ip-pip,
+html .application.warhammer-dbc.demon-prince .dp-ip-pip {
+  width: 24px !important;
+  height: 24px !important;
+  min-width: 24px !important;
+  min-height: 24px !important;
+  padding: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: var(--rt-fate-pip-url, url("../../assets/rogue-trader/sheet/fate-imperium.webp")) center / contain no-repeat !important;
+  opacity: 0.34 !important;
+  filter: grayscale(0.9) brightness(0.55) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85)) !important;
+  transition: transform 0.14s ease, filter 0.14s ease, opacity 0.14s ease !important;
+}
+html .application.wh-cog.wh-holo.character .dp-ip-pip.on,
+html .application.warhammer-dbc.demon-prince .dp-ip-pip.on {
+  background: var(--rt-fate-pip-url, url("../../assets/rogue-trader/sheet/fate-imperium.webp")) center / contain no-repeat !important;
+  opacity: 1 !important;
+  filter: drop-shadow(0 0 6px var(--cs-glow)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.92)) saturate(1.1) brightness(1.06) !important;
+}
+html .application.wh-cog.wh-holo.character .dp-ip-pip:hover,
+html .application.warhammer-dbc.demon-prince .dp-ip-pip:hover {
+  transform: scale(1.14) translateY(-1px) !important;
 }
 html .application.wh-cog.wh-holo.character .dp-ip-bound {
   border: 3px solid transparent !important;
@@ -663,9 +748,11 @@ html .application.wh-cog.wh-holo.character .window-content > div:has(> nav.sheet
   box-shadow: none !important;
   filter: var(--cs-tab-flt) drop-shadow(0 2px 5px rgba(0, 0, 0, 0.75));
   font-family: var(--cs-f-ui) !important;
-  font-size: calc(11.5px + var(--wfz, 0px)) !important;
+  font-size: calc(12px + var(--wfz, 0px)) !important;
   font-weight: 600 !important;
-  letter-spacing: 0.09em !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0.065em !important;
+  font-size-adjust: 0.50;
   color: var(--cs-ink) !important;
   transition: transform 0.12s ease, filter 0.14s ease, color 0.14s ease;
 }
@@ -2243,6 +2330,120 @@ html .application.wh-cog.wh-holo.character :is(.items-table, .gear-table, .char-
 html .application.wh-cog.wh-holo.character :is(.items-table, .gear-table, .char-table-edit, .skills-advance-table) td {
   border-bottom-color: color-mix(in srgb, var(--cs-rim) 14%, transparent) !important;
   color: var(--cs-ink) !important;
+}
+
+/* ── Полоса активных состояний (.cg-conds-strip): 7-темный реликвийный ауспекс-блок ── */
+html .application.wh-cog.wh-holo.character .cg-conds-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px !important;
+  margin: 5px 10px 3px !important;
+  padding: 3px 8px 3px 6px !important;
+  border: 6px solid transparent !important;
+  border-left-width: 9px !important;
+  border-right-width: 9px !important;
+  border-radius: 0 !important;
+  border-image: var(--rt-chat-auspex-url, url("../../assets/rogue-trader/ui/rt-chat-auspex-well.webp")) 24 34 24 34 fill / 6px 9px stretch !important;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, #d63a3e 20%, transparent), color-mix(in srgb, var(--cs-acc) 7%, transparent) 46%, transparent 85%),
+    color-mix(in srgb, var(--cs-bg-0) 90%, transparent) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.12) !important;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.78));
+}
+html .application.wh-cog.wh-holo.character .cg-conds-lbl {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  margin-right: 2px !important;
+  padding-right: 9px !important;
+  border-right: 1px solid color-mix(in srgb, var(--cs-rim) 45%, transparent);
+  font-family: var(--cs-f-title) !important;
+  font-size: calc(11.5px + var(--wfz, 0px)) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.14em !important;
+  color: var(--cs-rim-hi) !important;
+  text-shadow: 0 1px 4px #000000 !important;
+}
+html .application.wh-cog.wh-holo.character .cg-conds-ico {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.94)) drop-shadow(0 0 5px rgba(226, 74, 68, 0.45));
+}
+html .application.wh-cog.wh-holo.character .cg-conds-ico img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  display: block;
+  border: none !important;
+}
+html .application.wh-cog.wh-holo.character .cg-cond-chip {
+  position: relative;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  height: auto !important;
+  min-height: 24px !important;
+  padding: 1px 6px 1px 5px !important;
+  border: 4px solid transparent !important;
+  border-left-width: 6px !important;
+  border-right-width: 6px !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 6px stretch !important;
+  background: color-mix(in srgb, var(--cc, #e65c4f) 14%, var(--cs-bg-0)) !important;
+  color: var(--cs-ink-hi) !important;
+  font-family: var(--cs-f-ui) !important;
+  font-size: calc(11px + var(--wfz, 0px)) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.05em !important;
+  text-shadow: 0 1px 3px #000000;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.72));
+  transition: filter 0.14s ease, transform 0.12s ease, color 0.14s ease;
+}
+html .application.wh-cog.wh-holo.character .cg-cond-chip::before {
+  content: "";
+  flex: 0 0 6px;
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  background: var(--cc, #e65c4f);
+  box-shadow: 0 0 6px var(--cc, #e65c4f), 0 0 0 1px rgba(0, 0, 0, 0.7);
+}
+html .application.wh-cog.wh-holo.character .cg-cond-chip:hover {
+  color: #ffffff !important;
+  filter: brightness(1.22) drop-shadow(0 0 7px color-mix(in srgb, var(--cc, var(--cs-acc)) 58%, transparent));
+  transform: translateY(-1px);
+}
+html .application.wh-cog.wh-holo.character .cg-cond-chip:focus-visible {
+  outline: 2px solid var(--cs-rim-hi);
+  outline-offset: 1px;
+}
+html .application.wh-cog.wh-holo.character .cg-cond-chip b {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 17px !important;
+  height: 16px !important;
+  padding: 0 4px !important;
+  border-radius: 1px !important;
+  border: 1px solid color-mix(in srgb, var(--cc, var(--cs-rim)) 68%, #000) !important;
+  background: color-mix(in srgb, var(--cc, var(--cs-acc)) 26%, #05070c) !important;
+  font-family: var(--cs-f-num) !important;
+  font-size: calc(10px + var(--wfz, 0px)) !important;
+  font-weight: 700 !important;
+  color: #ffffff !important;
+  text-shadow: 0 1px 2px #000000;
+}
+
+/* Выравнивание визуального кегля смешанных гарнитур в старых браузерах без font-size-adjust */
+@supports not (font-size-adjust: from-font) {
+  html .application.wh-cog.wh-holo.character .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item {
+    font-size: calc(12px + var(--wfz, 0px)) !important;
+    line-height: 1.24 !important;
+  }
 }
 
 /* Редактор текста / Записи: комфортный книжный шрифт */

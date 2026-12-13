@@ -52,7 +52,7 @@ export class EliteMixin {
         if (base) ownedNames.add(base);
       }
     }
-    const split = s => splitTopLevel(s);
+    const split = s => (typeof this._splitTopLevel === "function" ? this._splitTopLevel(s) : splitTopLevel(s));
     const byName = (a, b) => a.entry.name.localeCompare(b.entry.name, "ru");
     const records = ELITE_ARCHETYPES.map((entry, index) => {
       const reqRows = eliteReqRows(entry, this.actor, split, { talentNames, ownedTalents: ownedNames });

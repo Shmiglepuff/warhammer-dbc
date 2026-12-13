@@ -138,3 +138,91 @@ export function computeGraphLayout(nodes, edges, savedLayout = {}, { focusId = "
   }
   return out;
 }
+
+/**
+ * Возвращает список ID узлов, чьи мировые координаты попадают в прямоугольник выделения `rect`.
+ * `pad` расширяет хитбокс (по умолчанию ~радиус портрета узла), чтобы задевание края выделяло узел.
+ */
+export function selectNodesInRect(positions, rect, { pad = 0 } = {}) {
+  if (!positions || !rect) return [];
+  const x1 = Math.min(Number(rect.x1) || 0, Number(rect.x2) || 0) - pad;
+  const x2 = Math.max(Number(rect.x1) || 0, Number(rect.x2) || 0) + pad;
+  const y1 = Math.min(Number(rect.y1) || 0, Number(rect.y2) || 0) - pad;
+  const y2 = Math.max(Number(rect.y1) || 0, Number(rect.y2) || 0) + pad;
+  const hit = [];
+  for (const [id, p] of Object.entries(positions)) {
+    if (!p || !Number.isFinite(Number(p.x)) || !Number.isFinite(Number(p.y))) continue;
+    const x = Number(p.x);
+    const y = Number(p.y);
+    if (x >= x1 && x <= x2 && y >= y1 && y <= y2) hit.push(id);
+  }
+  return hit;
+}
+
+/**
+ * Выравнивает выбранную группу узлов вокруг их общего центра масс:
+ * `row` (в ряд), `col` (в столбец), `grid` (сеткой) или `circle` (кругом).
+ */
+export function arrangeNodesGroup(positions, nodeIds, mode = "row", { gapX = 175, gapY = 148 } = {}) {
+  const valid = [...new Set(Array.isArray(nodeIds) ? nodeIds : [])]
+    .filter(id => positions?.[id] && Number.isFinite(Number(positions[id].x)) && Number.isFinite(Number(positions[id].y)));
+  if (valid.length < 2) return {};
+
+  let sumX = 0;
+  let sumY = 0;
+  for (const id of valid) {
+    sumX += Number(positions[id].x);
+    sumY += Number(positions[id].y);
+  }
+  const cx = sumX / valid.length;
+  const cy = sumY / valid.length;
+  const out = {};
+
+  if (mode === "row") {
+    const sorted = [...valid].sort((a, b) => (positions[a].x - positions[b].x) || (positions[a].y - positions[b].y));
+    const startX = cx - ((sorted.length - 1) * gapX) / 2;
+    sorted.forEach((id, i) => {
+      out[id] = { x: Math.round(startX + i * gapX), y: Math.round(cy) };
+    });
+    return out;
+  }
+
+  if (mode === "col") {
+    const sorted = [...valid].sort((a, b) => (positions[a].y - positions[b].y) || (positions[a].x - positions[b].x));
+    const startY = cy - ((sorted.length - 1) * gapY) / 2;
+    sorted.forEach((id, i) => {
+      out[id] = { x: Math.round(cx), y: Math.round(startY + i * gapY) };
+    });
+    return out;
+  }
+
+  if (mode === "grid") {
+    const sorted = [...valid].sort((a, b) => (positions[a].y - positions[b].y) || (positions[a].x - positions[b].x));
+    const cols = Math.ceil(Math.sqrt(sorted.length));
+    const rows = Math.ceil(sorted.length / cols);
+    const startX = cx - ((cols - 1) * gapX) / 2;
+    const startY = cy - ((rows - 1) * gapY) / 2;
+    sorted.forEach((id, idx) => {
+      const r = Math.floor(idx / cols);
+      const c = idx % cols;
+      out[id] = { x: Math.round(startX + c * gapX), y: Math.round(startY + r * gapY) };
+    });
+    return out;
+  }
+
+  // circle
+  const sorted = [...valid].sort((a, b) => {
+    const aa = Math.atan2(positions[a].y - cy, positions[a].x - cx);
+    const ab = Math.atan2(positions[b].y - cy, positions[b].x - cx);
+    return aa - ab;
+  });
+  const radius = Math.max(135, Math.round((sorted.length * 145) / (2 * Math.PI)));
+  sorted.forEach((id, i) => {
+    const angle = -Math.PI / 2 + (2 * Math.PI * i) / sorted.length;
+    out[id] = {
+      x: Math.round(cx + Math.cos(angle) * radius),
+      y: Math.round(cy + Math.sin(angle) * radius)
+    };
+  });
+  return out;
+}

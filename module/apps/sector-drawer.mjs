@@ -19,11 +19,11 @@ import {
   EL_ID, ZONE_KINDS, ROUTE_KINDS,
   D, RT, editing, setOpenFlag, registerSectorSettings, registerSectorCallbacks,
   atlas, atlasRaw, rawEnvelope, inspObjKey, fitViewRect,
-  activeAtlasName, setActiveAtlas, purgeDeletedActor, findAtlasIdForSystem
+  activeAtlasName, setActiveAtlas, purgeDeletedActor, findAtlasIdForSystem, isProtectorateEnabled
 } from "./sector/state-storage.mjs";
 import { buildCtx, handleSectorFleetSocket } from "./sector/systems-ctx.mjs";
 import {
-  renderHead, renderTools, toolHint, renderCartouche, renderLegend,
+  renderHead, renderTools, toolHint, renderCartouche, renderFleetHelm, renderLegend,
   renderOverlays, renderRulerBanner, renderMap, renderSystemLayer,
   scheduleMap, setView, enterSystem, applyCam
 } from "./sector/map-render.mjs";
@@ -83,7 +83,7 @@ export function initSectorDrawer() {
             <image class="compass-art" href="${esc(compassImg)}" x="-45" y="-45" width="90" height="90" preserveAspectRatio="xMidYMid meet"/>
             <text y="-49">С</text><text y="56">Ю</text><text x="51" y="3.5">В</text><text x="-51" y="3.5">З</text>
           </svg>
-          <div class="sx-cartouche"></div><div class="sx-overlays"></div><div class="sx-ruler-slot"></div><div class="sx-mapctl"><a data-act="map-zoom" data-z="0.78" data-tooltip="Приблизить"><i class="fa-solid fa-plus"></i></a><a data-act="map-zoom" data-z="1.28" data-tooltip="Отдалить"><i class="fa-solid fa-minus"></i></a><a data-act="map-fit" data-tooltip="Показать весь сектор"><i class="fa-solid fa-expand"></i></a></div><div class="sx-legend"></div><div class="sx-hint"></div>
+          <div class="sx-cartouche"></div><div class="sx-overlays"></div><div class="sx-ruler-slot"></div><div class="sx-helm-slot"></div><div class="sx-mapctl"><a data-act="map-zoom" data-z="0.78" data-tooltip="Приблизить"><i class="fa-solid fa-plus"></i></a><a data-act="map-zoom" data-z="1.28" data-tooltip="Отдалить"><i class="fa-solid fa-minus"></i></a><a data-act="map-fit" data-tooltip="Показать весь сектор"><i class="fa-solid fa-expand"></i></a></div><div class="sx-legend"></div><div class="sx-hint"></div>
         </div>
         <aside class="sx-insp"></aside>
         <div class="sx-prot"></div>
@@ -157,6 +157,10 @@ export function refreshSectorDrawer() {
     el.classList.toggle("is-edit", editing());
     el.querySelector(".sx-handle-name").textContent = activeAtlasName();
     if (!D.open) return;
+    if (!isProtectorateEnabled()) {
+      if (D.tab === "prot") D.tab = "map";
+      if (D.overlay === "protectorate") D.overlay = "normal";
+    }
     RT.ctx = buildCtx();
     const headEl = el.querySelector(".sx-head");
     const activeSearch = document.activeElement?.matches?.(`#${EL_ID} [data-f="search"]`);
@@ -181,6 +185,7 @@ export function refreshSectorDrawer() {
       el.querySelector(".sx-cartouche").innerHTML = renderCartouche(RT.ctx);
       el.querySelector(".sx-overlays").innerHTML = renderOverlays();
       el.querySelector(".sx-ruler-slot").innerHTML = D.layer === "sector" ? renderRulerBanner(RT.ctx) : "";
+      el.querySelector(".sx-helm-slot").innerHTML = D.layer === "sector" && !editing() ? renderFleetHelm(RT.ctx) : "";
       el.querySelector(".sx-legend").innerHTML = renderLegend();
       el.querySelector(".sx-hint").innerHTML = editing() ? toolHint()
         : D.ruler ? `<i class="fa-solid fa-ruler"></i> Режим дальномера: кликните по двум системам на карте · Esc — выход`

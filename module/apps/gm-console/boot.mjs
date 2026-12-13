@@ -81,6 +81,144 @@ export const triggerEncounterWaveLazy = (...a) => import("./encounter-director.m
 export const openGmGeneratorsLazy = (...a) => import("./gm-generators-40k.mjs").then(m => m.openGmGenerators(...a));
 export const openDowntime40kLazy = (...a) => import("./downtime-40k.mjs").then(m => m.openDowntime40k(...a));
 
+const LAUNCHER_ID = "wh-gmc-launcher";
+const LAUNCHER_POS_KEY = "wh-gmc-launcher-pos";
+
+function clampLauncherPos(left, top, el) {
+  const w = el?.offsetWidth || 148;
+  const h = el?.offsetHeight || 36;
+  const maxX = Math.max(8, (globalThis.window?.innerWidth || 1280) - w - 8);
+  const maxY = Math.max(8, (globalThis.window?.innerHeight || 720) - h - 8);
+  return {
+    left: Math.round(Math.min(maxX, Math.max(8, Number(left) || 8))),
+    top: Math.round(Math.min(maxY, Math.max(8, Number(top) || 8)))
+  };
+}
+
+/** Смонтировать отдельную кованую кнопку «Пульт ГМ» прямо на канвас (строго только ГМ). */
+export function mountGmConsoleLauncher() {
+  if (!globalThis.game?.user?.isGM) return null;
+  const doc = globalThis.document;
+  if (!doc?.body) return null;
+  const existing = doc.getElementById(LAUNCHER_ID);
+  if (existing) return existing;
+
+  const btn = doc.createElement("button");
+  btn.id = LAUNCHER_ID;
+  btn.type = "button";
+  btn.className = "wh-gmc-launcher";
+  btn.setAttribute("aria-label", "Пульт Ведущего (Shift+G)");
+  btn.dataset.tooltip = "Пульт Ведущего (Shift+G) · ЛКМ: Пульт ГМа · ПКМ: Палитра (Ctrl+K) · Перетащить: сдвинуть · Shift+ПКМ: вернуть на место";
+  btn.innerHTML = `<span class="gmc-lch-sigil" aria-hidden="true"><i class="fa-solid fa-crown"></i></span>`
+    + `<span class="gmc-lch-tx"><b>ПУЛЬТ ГМ</b></span>`
+    + `<kbd class="gmc-lch-kbd" aria-hidden="true">⇧G</kbd>`;
+
+  const applySavedPos = () => {
+    try {
+      const raw = globalThis.localStorage?.getItem?.(LAUNCHER_POS_KEY);
+      if (!raw) return;
+      const pos = JSON.parse(raw);
+      if (Number.isFinite(pos?.left) && Number.isFinite(pos?.top)) {
+        const clamped = clampLauncherPos(pos.left, pos.top, btn);
+        btn.classList.add("is-dragged");
+        btn.style.left = `${clamped.left}px`;
+        btn.style.top = `${clamped.top}px`;
+        btn.style.right = "auto";
+      }
+    } catch { /* ignore */ }
+  };
+
+  const resetPos = () => {
+    btn.classList.remove("is-dragged");
+    btn.style.left = "";
+    btn.style.top = "";
+    btn.style.right = "";
+    try { globalThis.localStorage?.removeItem?.(LAUNCHER_POS_KEY); } catch { /* ignore */ }
+  };
+
+  let drag = null;
+  let suppressClick = false;
+
+  btn.addEventListener("pointerdown", (ev) => {
+    if (ev.button !== 0) return;
+    const rect = btn.getBoundingClientRect();
+    drag = {
+      pointerId: ev.pointerId,
+      startX: ev.clientX,
+      startY: ev.clientY,
+      origLeft: rect.left,
+      origTop: rect.top,
+      moved: false
+    };
+    btn.setPointerCapture?.(ev.pointerId);
+  });
+
+  btn.addEventListener("pointermove", (ev) => {
+    if (!drag || ev.pointerId !== drag.pointerId) return;
+    const dx = ev.clientX - drag.startX;
+    const dy = ev.clientY - drag.startY;
+    if (!drag.moved && Math.hypot(dx, dy) < 6) return;
+    drag.moved = true;
+    const clamped = clampLauncherPos(drag.origLeft + dx, drag.origTop + dy, btn);
+    btn.classList.add("is-dragged", "is-dragging");
+    btn.style.left = `${clamped.left}px`;
+    btn.style.top = `${clamped.top}px`;
+    btn.style.right = "auto";
+  });
+
+  const endDrag = (ev) => {
+    if (!drag || (ev && ev.pointerId !== drag.pointerId)) return;
+    const wasMoved = drag.moved;
+    btn.releasePointerCapture?.(drag.pointerId);
+    drag = null;
+    btn.classList.remove("is-dragging");
+    if (wasMoved) {
+      suppressClick = true;
+      setTimeout(() => { suppressClick = false; }, 120);
+      const rect = btn.getBoundingClientRect();
+      try {
+        globalThis.localStorage?.setItem?.(LAUNCHER_POS_KEY, JSON.stringify({ left: Math.round(rect.left), top: Math.round(rect.top) }));
+      } catch { /* ignore */ }
+    }
+  };
+  btn.addEventListener("pointerup", endDrag);
+  btn.addEventListener("pointercancel", endDrag);
+
+  btn.addEventListener("click", (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (suppressClick) return;
+    toggleGmScreenLazy();
+  });
+
+  btn.addEventListener("contextmenu", (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (ev.shiftKey) {
+      resetPos();
+      globalThis.ui?.notifications?.info?.("Позиция кнопки «Пульт ГМ» сброшена.");
+      return;
+    }
+    openCommandPaletteLazy();
+  });
+
+  doc.body.appendChild(btn);
+  applySavedPos();
+  if (globalThis.foundry?.applications?.instances?.get?.("wh-gmc-screen")?.rendered) {
+    btn.classList.add("is-open");
+  }
+
+  globalThis.window?.addEventListener?.("resize", () => {
+    if (!btn.classList.contains("is-dragged")) return;
+    const rect = btn.getBoundingClientRect();
+    const clamped = clampLauncherPos(rect.left, rect.top, btn);
+    btn.style.left = `${clamped.left}px`;
+    btn.style.top = `${clamped.top}px`;
+  });
+
+  return btn;
+}
+
 export function initGmConsoleBoot() {
   if (_booted) return;
   _booted = true;
@@ -196,6 +334,9 @@ export function initGmConsoleBoot() {
       openGmGenerators: openGmGeneratorsLazy,
       openDowntime40k: openDowntime40kLazy
     });
+
+    // Отдельная кнопка «Пульт ГМ» на канвасе (строго только ГМ)
+    try { mountGmConsoleLauncher(); } catch { /* ignore */ }
 
     // Подтянуть закреплённые Часы прогресса HUD при входе в мир
     try {

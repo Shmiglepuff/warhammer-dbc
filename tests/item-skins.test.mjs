@@ -650,6 +650,7 @@ test("all 71 unique weapon models, Custodes Auramite armor, 8 Psy, 8 Tech & 16 G
     ["unq-webber",               "Паутинник", {}],
     ["unq-needler",              "Игловинтовка", {}],
     ["unq-chainglaive",          "Нострамская Пилоглефа", {}],
+    ["unq-nl-relic-claw",        "«Милосердие» и «Прощение»", {}],
     ["unq-nl-relic-claw",        "Коготь Последней Ночи", {}],
     ["unq-flayer-cleaver",       "Тесак Мясника", {}],
     ["unq-sonic-blaster",        "Бластмастер [Альт]", {}],
@@ -762,6 +763,7 @@ test("unique, relic, xenos, Mechanicus, Night Lords & Daemon weapons auto-resolv
   // Named relics & exotic faction weapons keep their authentic origin sheet skin & dedicated unique model
   const cases = [
     ["Нострамская Пилоглефа", "melee", "exotic", "nightlords", `${HUD_ICON_DIR}/unique/unq-chainglaive.webp`],
+    ["«Милосердие» и «Прощение»", "melee", "power", "nightlords", `${HUD_ICON_DIR}/unique/unq-nl-relic-claw.webp`],
     ["Коготь Последней Ночи", "melee", "exotic", "nightlords", `${HUD_ICON_DIR}/unique/unq-nl-relic-claw.webp`],
     ["Жнец Людей", "melee", "exotic", "nurgle", `${HUD_ICON_DIR}/unique/unq-manreaper.webp`],
     ["Бластмастер [Альт]", "basic", "exotic", "slaanesh", `${HUD_ICON_DIR}/unique/unq-sonic-blaster.webp`],

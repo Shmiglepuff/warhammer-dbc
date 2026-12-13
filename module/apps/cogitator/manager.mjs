@@ -6,7 +6,8 @@ import { esc } from "../../helpers/html.mjs";
 import { COG_PRESETS } from "../cogitator-gen.mjs";
 import { WhAppBase } from "../../sheets/v2/legacy-app.mjs";
 import {
-  secLabel, userQualifiesBinary, getCog, listCogitators, countCogActions,
+  NS, FLAG, secLabel, userQualifiesBinary, canEditCogitator, getCogOwnerIds, buildOwnerOwnershipPatch,
+  getCog, listCogitators, countCogActions,
   ensureCogRoot, cogRoot, cogSubfolders, createCogitator,
   _consoles, getCogManager, setCogManager
 } from "./model.mjs";
@@ -16,7 +17,7 @@ import { openCogitator } from "./console.mjs";
 import { quickGenerate } from "./generator.mjs";
 import {
   listSceneCogPins, startPinPlacement, updateSceneCogPin,
-  removeSceneCogPin, panToSceneCogPin
+  removeSceneCogPin, panToSceneCogPin, clampPinSize, promptPinSize
 } from "./scene-pins.mjs";
 
 export class CogitatorManager extends WhAppBase {
@@ -58,6 +59,7 @@ export class CogitatorManager extends WhAppBase {
         id: p.id,
         journalId: p.journalId,
         label: p.label || d.title || j.name,
+        size: clampPinSize(p.size),
         hidden: !!p.hidden,
         locked: !!p.locked && !(Array.isArray(d.hackedPages) && d.hackedPages.length),
         fg: safeCssColor(d?.theme?.fg, "#33ff66"),
@@ -87,12 +89,25 @@ export class CogitatorManager extends WhAppBase {
       const pinCount = pinCountByJournal.get(j.id) || 0;
       const actionsCount = countCogActions(d);
       const hacked = Array.isArray(d?.hackedPages) && d.hackedPages.length > 0;
+      const ownerIds = getCogOwnerIds(d);
+      const ownerNames = ownerIds.map(uid => game.users.get(uid)?.name || "").filter(Boolean);
+      const ownerName = ownerNames.length <= 2
+        ? ownerNames.join(", ")
+        : `${ownerNames.slice(0, 2).join(", ")} +${ownerNames.length - 2}`;
+      const ownerFullNames = ownerNames.join(", ");
+      const canEdit = canEditCogitator(j);
       return {
         id: j.id,
         title: d?.title || j.name,
         pages: d?.pages?.length || 0,
         actionsCount,
         hacked,
+        ownerUserId: ownerIds[0] || "",
+        ownerIds,
+        hasOwners: ownerIds.length > 0,
+        ownerName,
+        ownerFullNames,
+        canEdit,
         onScene: pinCount > 0,
         pinCount,
         preview,
@@ -101,7 +116,7 @@ export class CogitatorManager extends WhAppBase {
         icon: COG_PRESETS[d?.preset]?.icon || "fa-terminal",
         sec: secLabel(d?.security).toLowerCase(),
         casting: CogCast.isCasting(j.id),
-        playerAccess: (j.ownership?.default ?? 0) >= L.OBSERVER,
+        playerAccess: (j.ownership?.default ?? 0) >= L.OBSERVER || ownerIds.length > 0,
         folderId: groupFolderId
       };
     });
@@ -207,6 +222,11 @@ export class CogitatorManager extends WhAppBase {
     el.querySelectorAll("[data-pin-pan]").forEach(b => b.addEventListener("click", () => {
       panToSceneCogPin(b.dataset.pinPan);
     }));
+    el.querySelectorAll("[data-pin-size]").forEach(b => b.addEventListener("click", async () => {
+      const pid = b.dataset.pinSize;
+      const cur = listSceneCogPins(canvas?.scene).find(p => p.id === pid);
+      if (cur) await promptPinSize(cur);
+    }));
     el.querySelectorAll("[data-pin-vis]").forEach(b => b.addEventListener("click", async () => {
       const pid = b.dataset.pinVis;
       const cur = listSceneCogPins(canvas?.scene).find(p => p.id === pid);
@@ -270,6 +290,53 @@ export class CogitatorManager extends WhAppBase {
       const L = CONST.DOCUMENT_OWNERSHIP_LEVELS;
       const cur = j.ownership?.default ?? 0;
       await j.update({ "ownership.default": cur >= L.OBSERVER ? L.NONE : L.OBSERVER });
+      this.render(false);
+    }));
+    el.querySelectorAll("[data-owner]").forEach(b => b.addEventListener("click", async () => {
+      if (!game.user.isGM) return;
+      const j = game.journal.get(b.dataset.owner);
+      const cog = j ? getCog(j) : null;
+      if (!j || !cog) return;
+      const prevIds = getCogOwnerIds(cog);
+      const prevSet = new Set(prevIds);
+      const L = CONST.DOCUMENT_OWNERSHIP_LEVELS;
+      const isPrivate = (j.ownership?.default ?? 0) < L.OBSERVER;
+      const players = game.users.filter(u => !u.isGM);
+      const chips = players.length
+        ? players.map(u => `<label class="cgq-owner-chip"><input type="checkbox" name="uids" value="${esc(u.id)}" ${prevSet.has(u.id) ? "checked" : ""}/><span>${esc(u.name)}</span></label>`).join("")
+        : `<p class="cog-dlg-hint">В мире пока нет игроков (кроме ГМа).</p>`;
+      const res = await foundry.applications.api.DialogV2.prompt({
+        classes: ["warhammer-dbc"],
+        window: { title: `Владельцы когитатора — ${cog.title || j.name}` },
+        content: `<div class="cog-dlg">
+          <div class="cgq-owners">
+            <span class="cgq-owners-lbl">Игроки-владельцы (могут сами редактировать когитатор и вести журнал):</span>
+            <div class="cgq-owners-grid">${chips}</div>
+          </div>
+          <label style="flex-direction:row;align-items:center;gap:6px;margin-top:8px;">
+            <input type="checkbox" name="priv" ${isPrivate ? "checked" : ""}/>
+            <span>Сделать приватным (видят только выбранные владельцы и ГМ)</span>
+          </label>
+        </div>`,
+        ok: {
+          label: "Сохранить",
+          callback: (_e, btn) => ({
+            uids: [...(btn.form?.querySelectorAll('input[name="uids"]:checked') || [])].map(cb => cb.value).filter(Boolean),
+            priv: Boolean(btn.form?.elements?.priv?.checked)
+          })
+        },
+        rejectClose: false
+      });
+      if (!res) return;
+      const nextIds = [...new Set(res.uids)];
+      const patch = {
+        [`flags.${NS}.${FLAG}.ownerUserIds`]: nextIds,
+        [`flags.${NS}.${FLAG}.ownerUserId`]: nextIds[0] || "",
+        ...buildOwnerOwnershipPatch(prevIds, nextIds, { makePrivate: res.priv })
+      };
+      await j.update(patch);
+      const names = nextIds.map(id => game.users.get(id)?.name || id);
+      ui.notifications?.info(names.length ? `Владельцы когитатора: ${names.join(", ")}.` : "Все личные владельцы сняты.");
       this.render(false);
     }));
     el.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", async () => {

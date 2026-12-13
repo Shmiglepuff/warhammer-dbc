@@ -208,7 +208,7 @@ async function grantElitePowers(actor, entry, flag) {
 export class EliteBecomeMixin {
   /** Окно Становления: требования, выборы, флажки — затем выдача. */
   async _becomeElite(entry) {
-    const split = (s) => splitTopLevel(s);
+    const split = (s) => (typeof this._splitTopLevel === "function" ? this._splitTopLevel(s) : splitTopLevel(s));
     const charParts = eliteCharParts(entry.charBonus);
     const traitTokens = split(entry.freeTraits || "");
     const existing = actorEliteEntries(this.actor);

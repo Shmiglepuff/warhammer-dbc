@@ -116,8 +116,8 @@ export async function killTheLight(actor) {
 
 export async function rollVision(actor, NL) {
   const twice = hasTalent(actor, "Father's Sight");
-  const rolls = [await new Roll("1d10").evaluate(), ...(twice ? [await new Roll("1d10").evaluate()] : [])];
-  const vs = rolls.map(r => NL.visions.find(x => x.roll === r.total));
+  const rolls = [await new Roll("1d20").evaluate(), ...(twice ? [await new Roll("1d20").evaluate()] : [])];
+  const vs = rolls.map(r => NL.visions.find(x => x.roll === r.total) || NL.visions[0]);
   let pick = 0;
   if (twice) {
     const choice = await DialogV2().wait({

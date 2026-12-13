@@ -34,14 +34,17 @@ export const SHIP_TINT = { player: "#e2c26e", ally: "#8fa8c8", enemy: "#c0503a",
 export const ROUTE_STAB_MOD = { stable: -2, unstable: 1, perilous: 3, uncharted: 4 };
 const MULT = { "×1/4": 0.25, "×1/2": 0.5, "×3/4": 0.75, "×1": 1, "×2": 2, "×3": 3, "×4": 4 };
 
-/** Формула длительности отрезка по расстоянию на карте (как оценка маршрута). */
+/** Формула базовой длительности одного варп-отрезка по его протяжённости на карте.
+ *  Границы имперских субсекторов на варп-течения не влияют — соседние системы
+ *  на сравнимой дистанции получают одинаковую базовую формулу, а длительность
+ *  корректируется стабильностью маршрута и мастерством Навигатора. */
 export function legFormula(a, b, A = null) {
   const sc = distScale(A);
   const d = dist(a.pos, b.pos);
-  const sameSub = a.region && a.region === b.region;
-  const row = (sameSub && d < 230 * sc) ? JOURNEY_DURATION[0] : sameSub ? JOURNEY_DURATION[1]
-            : d < 900 * sc ? JOURNEY_DURATION[2] : JOURNEY_DURATION[3];
-  return row;
+  if (d <= 480 * sc) return JOURNEY_DURATION[0];
+  if (d <= 920 * sc) return JOURNEY_DURATION[1];
+  if (d <= 1650 * sc) return JOURNEY_DURATION[2];
+  return JOURNEY_DURATION[3];
 }
 /** Мин/макс по формуле вида «2d10+10». */
 function formulaRange(f) {
@@ -152,7 +155,7 @@ export function planCourse(ctx, from, to, { direct = false, isGM = game.user.isG
     const [mn, mx] = formulaRange(row.formula);
     const kindMult = { stable: 1, unstable: 2, perilous: 2, uncharted: 3 }[kind] || 1;
     return { a, b, aName: na.name, bName: nb.name, kind, routeId: route?.id || "", formula: row.formula, ex: row.ex,
-             d: Math.round(dist(na.pos, nb.pos)), hazards, est: [mn * kindMult, mx * kindMult] };
+             d: Math.round(dist(na.pos, nb.pos)), hazards, kindMult, baseEst: [mn, mx], est: [mn * kindMult, mx * kindMult] };
   });
   return { from, to, legs, viaRoutes, direct: !viaRoutes };
 }
@@ -173,7 +176,7 @@ let _courseBusy = false;
  * Совершить переход по курсу. ctx: { A, nodes, systems(byId), saveAtlas, subsectorOf(sysId)->name }
  * Возвращает итоговый атлас (уже сохранённый).
  */
-export async function executeCourse(ctx, shipId, plan) {
+export async function executeCourse(ctx, shipId, plan, { singleLeg = false } = {}) {
   if (!game.user.isGM) return;
   if (_courseBusy) {
     ui.notifications?.warn("Варп-переход уже выполняется.");
@@ -183,16 +186,18 @@ export async function executeCourse(ctx, shipId, plan) {
   const ship = game.actors.get(shipId);
   const entry = A.ships?.[shipId];
   if (!ship || !entry || !plan?.legs?.length) return;
+  const legsToRun = singleLeg ? plan.legs.slice(0, 1) : plan.legs;
+  const remainingLegs = singleLeg && plan.legs.length > 1 ? plan.legs.slice(1) : [];
   _courseBusy = true;
   try {
   const navInfo = shipNavigator(ship);
   const nav = navInfo ? navSkill(navInfo.actor) : null;
   const veilT = currentVeilTotal(), veilMod = veilNavMod(veilT);
   const gmLines = [], rolls = [];
-  let totalDays = 0, at = plan.legs[0].a, diverted = null, lost = false;
+  let totalDays = 0, at = legsToRun[0].a, diverted = null, lost = false;
   const newlyCharted = [];
 
-  for (const [i, leg] of plan.legs.entries()) {
+  for (const [i, leg] of legsToRun.entries()) {
     const L = { head: `${i + 1}. ${esc(leg.aName)} → ${esc(leg.bName)}`, lines: [] };
     // 1. Стабильность
     const sR = await roll("1d10"); rolls.push(sR);
@@ -285,10 +290,12 @@ export async function executeCourse(ctx, shipId, plan) {
   entry.dayAcc = acc % 30;
   entry.sys = at || ""; entry.body = ""; entry.inWarp = lost;
   // Пройденный путь (для анимации у всех): до места выхода.
-  const path = [plan.legs[0].a, ...plan.legs.slice(0, gmLines.length).map(l => l.b)];
+  const path = [legsToRun[0].a, ...legsToRun.slice(0, gmLines.length).map(l => l.b)];
   if (diverted) path[path.length - 1] = diverted;
   A.jump = { id: foundry.utils.randomID(8), ship: shipId, path: lost ? path.slice(0, -1) : path, at: Date.now() };
-  A.plan = null;
+  A.plan = (!lost && !diverted && remainingLegs.length)
+    ? { ...plan, from: at, legs: remainingLegs }
+    : null;
   await ctx.saveAtlas(A);
   if (months > 0 && ship.system.supplies) {
     const curSup = ship.system.derived?.supplies?.value ?? (Number(ship.system.supplies.value) || 0);
@@ -303,11 +310,13 @@ export async function executeCourse(ctx, shipId, plan) {
   } catch (e) { console.warn("warhammer-dbc | protectorate addDaysToCycle:", e); }
 
   // ── Чат ──
-  const fromName = nodes[plan.legs[0].a]?.name || "?";
+  const fromName = nodes[legsToRun[0].a]?.name || "?";
   const arrive = lost ? "затерян в Имматериуме" : (nodes[at]?.name || "?");
-  const planned = nodes[plan.to]?.name || "?";
+  const targetId = legsToRun[legsToRun.length - 1]?.b || plan.to;
+  const planned = nodes[targetId]?.name || "?";
   const outcome = lost ? `<span class="bad">Корабль не вышел из варпа.</span>`
     : diverted ? `<span class="bad">Сбились с курса: вместо «${esc(planned)}» — «${esc(arrive)}».</span>`
+    : remainingLegs.length ? `Промежуточный выход у «${esc(arrive)}» (осталось отрезков: ${remainingLegs.length}).`
     : `Выход у цели.`;
   await ChatMessage.create({
     speaker: { alias: "Варп-навигация" },

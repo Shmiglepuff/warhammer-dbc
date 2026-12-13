@@ -414,7 +414,7 @@ export function resolveUniqueWeaponSkin(item, { owned = false } = {}) {
   const name = String(item.name || "").trim().toLowerCase();
   if (!name) return "";
 
-  if (/нострамск[а-яё]*\s+пилоглеф|когт[а-яё]*\s+ночи|когот[ья]\s+последней\s+ночи|эхо\s+[«"]?ш[её]пота\s+ночи|тесак\s+мясника|цепь\s+с\s+крюками|визг-?пистолет|болтер\s+[«"]?полночь|nostraman\s+chainglaive/i.test(name)) {
+  if (/нострамск[а-яё]*\s+пилоглеф|когт[а-яё]*\s+ночи|милосерди[ея].{0,10}прощени[ея]|mercy\s*(?:&|and)\s*forgiveness|когот[ья]\s+последней\s+ночи|эхо\s+[«"]?ш[её]пота\s+ночи|тесак\s+мясника|цепь\s+с\s+крюками|визг-?пистолет|болтер\s+[«"]?полночь|nostraman\s+chainglaive/i.test(name)) {
     return "nightlords";
   }
   if (/звуков[а-яё]*\s+(?:пистолет|бластер)|бластмастер|сирена\s+рока|какофони|плеть\s+мучени|sonic\s+blaster|blastmaster|doom\s+siren/i.test(name)) {

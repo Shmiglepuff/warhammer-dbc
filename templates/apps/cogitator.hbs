@@ -2,205 +2,240 @@
 <div class="cog-screen"><pre class="cog-body">Журнал когитатора не найден.</pre></div>
 {{else}}
 {{#if edit}}
+{{!-- ── Режим правки: 3-вкладочная студия когитатора ── --}}
+<div class="wh-cog-builder cge-studio">
+  <header class="cge-bar">
+    <label class="cge-title-wrap"><span class="cge-micro">КОГИТАТОР</span><input type="text" name="cog-title" class="cge-title-inp" value="{{title}}" placeholder="Название когитатора…"/></label>
+    <nav class="cge-tabs" role="tablist" aria-label="Разделы редактора">
+      <button type="button" class="cg-raw cge-tab {{#if isPagesTab}}on{{/if}}" role="tab" aria-selected="{{#if isPagesTab}}true{{else}}false{{/if}}" data-edit-tab="pages"><i class="fa-solid fa-file-lines" aria-hidden="true"></i><span>Страницы</span><em>{{pagesCount}}</em></button>
+      {{#if isGM}}<button type="button" class="cg-raw cge-tab {{#if isAccessTab}}on{{/if}}" role="tab" aria-selected="{{#if isAccessTab}}true{{else}}false{{/if}}" data-edit-tab="access"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i><span>Доступ</span><em data-owners-count {{#unless ownersCount}}hidden{{/unless}}>{{ownersCount}}</em></button>{{/if}}
+      <button type="button" class="cg-raw cge-tab {{#if isAppearanceTab}}on{{/if}}" role="tab" aria-selected="{{#if isAppearanceTab}}true{{else}}false{{/if}}" data-edit-tab="appearance"><i class="fa-solid fa-palette" aria-hidden="true"></i><span>Оформление</span></button>
+    </nav>
+  </header>
 
-{{!-- ── Режим правки (ГМ) ── --}}
-<div class="wh-cog-builder">
-  <div class="cog-b-scroll">
-  <div class="cog-b-top">
-    <label class="cog-b-titlelbl">Название когитатора<input type="text" name="cog-title" value="{{title}}"/></label>
-    <div class="cog-b-theme">
-      <label>Текст<input type="color" name="theme-fg" value="{{theme.fg}}"/></label>
-      <label>Фон<input type="color" name="theme-bg" value="{{theme.bg}}"/></label>
-      <label>Акцент<input type="color" name="theme-accent" value="{{theme.accent}}"/></label>
-      <label class="cog-b-crt"><input type="checkbox" name="theme-crt" {{#if theme.crt}}checked{{/if}}/> CRT-эффект</label>
-      <label>Стартовая
-        <select name="start-page">{{#each pageOptions as |o|}}<option value="{{o.id}}" {{#if (eq o.id ../startPage)}}selected{{/if}}>{{o.name}}</option>{{/each}}</select>
-      </label>
-    </div>
-    <div class="cog-b-access">
-      <label class="cog-b-crt"><input type="checkbox" name="clickable-tokens" {{#if clickableTokens}}checked{{/if}}/> Кликабельные ссылки в тексте</label>
-      <label class="cog-b-crt"><input type="checkbox" name="hackable" {{#if hackable}}checked{{/if}}/> Можно взломать (Tech-Use + Security)</label>
-      <label class="cog-b-crt">Защита <select name="security">{{#each securityOptions as |o|}}<option value="{{o.key}}" {{#if o.selected}}selected{{/if}}>{{o.label}} ({{o.modStr}})</option>{{/each}}</select></label>
-      <label class="cog-b-crt" data-tooltip="Инфограждение (DoomBC стр. 368): авто-Ст.У. защиты от вторжения и ноотургии">Инфограждение <input type="number" name="info-ward" value="{{infoWard}}" min="0" max="20" style="width:52px;"/></label>
-      <label class="cog-b-crt" data-tooltip="Механика интерактивного взлома этого когитатора">Мини-игра <select name="hack-game">{{#each hackGameOptions as |o|}}<option value="{{o.key}}" {{#if o.selected}}selected{{/if}}>{{o.label}}</option>{{/each}}</select></label>
-      <label class="cog-b-crt" data-tooltip="Если снято — игроки при взломе отправляют запрос ГМу на мини-игру или бросают 1d100"><input type="checkbox" name="allow-player-self-hack" {{#if allowPlayerSelfHack}}checked{{/if}}/> Игроки запускают мини-игру сами</label>
-    </div>
-    <div class="cog-b-access">
-      <span class="cog-b-access-lbl">Двоичный код (текст «техножрец») читают:</span>
-      <label class="cog-b-crt"><input type="checkbox" name="bin-techpriest" {{#if binTechpriest}}checked{{/if}}/> техножрецы</label>
-      {{#each players as |p|}}<label class="cog-b-crt"><input type="checkbox" data-binuser="{{p.id}}" {{#if p.allowed}}checked{{/if}}/> {{p.name}}</label>{{/each}}
-    </div>
-  </div>
-
-  <div class="cog-b-main">
-    <div class="cog-b-pages">
-      <div class="cog-b-pages-head">СТРАНИЦЫ</div>
-      <input type="text" class="cog-b-pagefilter" placeholder="Поиск страницы…" spellcheck="false"/>
-      {{#each pages as |p|}}
-      <div class="cog-b-pagerow" data-pagerow="{{p.id}}">
-        <button type="button" data-selpage="{{p.id}}" class="cog-b-pagebtn {{#if p.selected}}active{{/if}}">{{p.name}}</button>
-        <button type="button" class="cog-b-pmove" data-moveup="{{p.id}}" title="Выше" {{#if p.isFirst}}disabled{{/if}}>▲</button>
-        <button type="button" class="cog-b-pmove" data-movedown="{{p.id}}" title="Ниже" {{#if p.isLast}}disabled{{/if}}>▼</button>
-      </div>
-      {{/each}}
-      <button type="button" data-act="addpage" class="cog-b-add">＋ Страница</button>
-    </div>
-
-    <div class="cog-b-page">
-      {{#if page}}
-      <div class="cog-b-row">
-        <label>Имя (в списке)<input type="text" name="page-name" value="{{page.name}}"/></label>
-        <label>Заголовок (шапка)<input type="text" name="page-title" value="{{page.title}}"/></label>
-      </div>
-      <label class="cog-b-promptlbl">Приглашение ввода<input type="text" name="page-prompt" value="{{page.prompt}}" placeholder="ВВЕДИТЕ КОМАНДУ:"/></label>
-      <label class="cog-b-bodylbl">Текст страницы (ASCII-рамки сохраняются · выделите текст и нажмите ПКМ для ссылок/секретов)
-        <textarea name="page-body" class="cog-b-body" spellcheck="false">{{page.body}}</textarea>
-      </label>
-      <div class="cog-b-row cog-b-row-color">
-        <label>Цвет страницы<input type="color" name="page-color" value="{{#if page.color}}{{page.color}}{{else}}#33ff66{{/if}}"/></label>
-        <button type="button" name="page-color-clear" class="cog-b-small">Сброс (тема)</button>
-        <button type="button" data-act="delpage" class="cog-b-small del">Удалить страницу</button>
-      </div>
-      <div class="cog-b-row">
-        <label>Изображение (эффект когитатора применяется в консоли)<input type="text" name="page-image" value="{{page.image}}" placeholder="путь/ссылка на картинку"/></label>
-        <button type="button" data-act="pickimg" class="cog-b-small">Выбрать</button>
-        <button type="button" data-act="clearimg" class="cog-b-small">Убрать</button>
-      </div>
-      <div class="cog-b-access">
-        <label class="cog-b-crt"><input type="checkbox" name="page-input" {{#if page.input}}checked{{/if}}/> Страница-дневник (игроки вводят текст прямо в консоли)</label>
-        <label class="cog-b-crt"><input type="checkbox" name="page-input-shared" {{#if page.inputShared}}checked{{/if}}/> Общий текст (иначе — личная у каждого)</label>
-      </div>
-
-      <details class="cog-b-links-details" {{#if page.actions.length}}open{{/if}}>
-        <summary class="cog-b-links-summary">Интерактивные действия и рычаги ({{page.actions.length}})</summary>
-        <div class="cog-b-links">
-          <div class="cog-b-links-head">
-            <span>СИСТЕМЫ СТРАНИЦЫ</span>
-            <select name="new-action-type" class="cog-b-acttype">
-              <option value="toggle">Переключатель системы</option>
-              <option value="sceneDoors">Двери/шлюзы на сцене</option>
-              <option value="clue">Выгрузить зацепку в чат</option>
-              <option value="alarm">Сирена тревоги</option>
-            </select>
-            <button type="button" data-act="addaction" class="cog-b-small">＋ Действие</button>
-          </div>
-          {{#each page.actions as |a|}}
-          <div class="cog-b-actrow">
-            <div class="cog-b-actrow-top">
-              <input type="text" data-actlabel="{{a.idx}}" value="{{a.label}}" placeholder="Название действия"/>
-              <select data-acttype="{{a.idx}}">
-                <option value="toggle" {{#if (eq a.type 'toggle')}}selected{{/if}}>Тумблер</option>
-                <option value="sceneDoors" {{#if (eq a.type 'sceneDoors')}}selected{{/if}}>Двери сцены</option>
-                <option value="clue" {{#if (eq a.type 'clue')}}selected{{/if}}>Зацепка в чат</option>
-                <option value="alarm" {{#if (eq a.type 'alarm')}}selected{{/if}}>Тревога</option>
-              </select>
-              <label class="cog-b-crt"><input type="checkbox" data-actlocked="{{a.idx}}" {{#if a.locked}}checked{{/if}}/> После взлома</label>
-              <button type="button" data-actdel="{{a.idx}}" class="cog-b-small del">✕</button>
+  <div class="cge-body">
+    {{#if isPagesTab}}
+    <div class="cge-pages-split">
+      <aside class="cge-sidebar" aria-label="Список страниц">
+        <div class="cge-side-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="text" class="cog-b-pagefilter" placeholder="Поиск страницы…" spellcheck="false"/></div>
+        <div class="cge-pagelist">
+          {{#each pages as |p|}}
+          <div class="cge-pageitem {{#if p.selected}}on{{/if}}" data-pagerow="{{p.id}}">
+            <button type="button" class="cg-raw cge-pagesel" data-selpage="{{p.id}}" title="{{p.name}}">{{#if p.isStart}}<i class="fa-solid fa-star cge-star" title="Стартовая страница"></i>{{else}}<i class="fa-regular fa-file-lines cge-fdoc"></i>{{/if}}<span class="cge-pagename">{{p.name}}</span>{{#if p.hasInput}}<i class="fa-solid fa-book-journal-whills cge-pflag" title="Страница-дневник"></i>{{/if}}{{#if p.actionsCount}}<span class="cge-pcnt" title="Интерактивных действий: {{p.actionsCount}}">{{p.actionsCount}}</span>{{/if}}</button>
+            <div class="cge-pmoves">
+              <button type="button" class="cg-raw cge-pmv" data-moveup="{{p.id}}" title="Выше" {{#if p.isFirst}}disabled{{/if}}><i class="fa-solid fa-chevron-up"></i></button>
+              <button type="button" class="cg-raw cge-pmv" data-movedown="{{p.id}}" title="Ниже" {{#if p.isLast}}disabled{{/if}}><i class="fa-solid fa-chevron-down"></i></button>
             </div>
-            {{#if a.isToggleLike}}
-            <div class="cog-b-actrow-mid">
-              <input type="text" data-actoff="{{a.idx}}" value="{{a.offLabel}}" placeholder="Выкл (напр. ЗАПЕРТ)"/>
-              <input type="text" data-acton="{{a.idx}}" value="{{a.onLabel}}" placeholder="Вкл (напр. ОТКРЫТ)"/>
-            </div>
-            {{/if}}
-            <input type="text" data-acttext="{{a.idx}}" value="{{a.text}}" placeholder="Сообщение в чат при активации…"/>
           </div>
           {{/each}}
         </div>
-      </details>
+        <button type="button" data-act="addpage" class="cg-raw cge-addpage"><i class="fa-solid fa-plus"></i> Новая страница</button>
+      </aside>
 
-      <details class="cog-b-links-details">
-      <summary class="cog-b-links-summary">Команды / пароли — список ({{page.links.length}})</summary>
-      <div class="cog-b-links">
-        <div class="cog-b-links-head">КОМАНДЫ <button type="button" data-act="addlink" class="cog-b-small">＋ Команда</button></div>
-        <div class="cog-b-links-hint">Токен — кликабельный текст. Команда — что вводит игрок. Пароль — токен пустой + команда.</div>
-        <div class="cog-b-link cog-b-link-head"><span class="cog-b-token">Токен</span><span class="cog-b-cmd">Команда/пароль</span><span class="cog-b-arrow"></span><span>Переход на</span><span></span></div>
-        {{#each page.links as |lk|}}
-        <div class="cog-b-link">
-          <input type="text" data-linktoken="{{lk.idx}}" value="{{lk.token}}" placeholder="[1]" class="cog-b-token"/>
-          <input type="text" data-linkcmd="{{lk.idx}}" value="{{lk.command}}" placeholder="авто" class="cog-b-cmd"/>
-          <span class="cog-b-arrow">→</span>
-          <select data-linktarget="{{lk.idx}}">{{#each ../page.pageOptions as |o|}}<option value="{{o.id}}" {{#if (eq o.id lk.target)}}selected{{/if}}>{{o.name}}</option>{{/each}}</select>
-          <button type="button" data-linkdel="{{lk.idx}}" class="cog-b-small del">✕</button>
+      <section class="cge-editor">
+        {{#if page}}
+        <div class="cge-page-head">
+          <label class="cge-field"><span>Имя в списке</span><input type="text" name="page-name" value="{{page.name}}" placeholder="Название раздела…"/></label>
+          <label class="cge-field"><span>Заголовок шапки</span><input type="text" name="page-title" value="{{page.title}}" placeholder="ЗАГОЛОВОК"/></label>
+          <div class="cge-page-tools">
+            <button type="button" class="cg-raw cge-toolbtn {{#if page.isStart}}on{{/if}}" data-act="setstart" title="{{#if page.isStart}}Это стартовая страница{{else}}Сделать стартовой страницей{{/if}}"><i class="fa-solid fa-star"></i></button>
+            <button type="button" class="cg-raw cge-toolbtn del" data-act="delpage" title="Удалить эту страницу" {{#unless canDeletePage}}disabled{{/unless}}><i class="fa-solid fa-trash"></i></button>
+          </div>
         </div>
-        {{/each}}
-      </div>
-      </details>
-      {{/if}}
+        <div class="cge-fmtbar" role="toolbar" aria-label="Вставка элементов в текст">
+          <button type="button" class="cg-raw cge-fmtbtn" data-fmt="link" title="Сделать выделенный текст (или вставить новую) ссылкой на страницу"><i class="fa-solid fa-link"></i> Ссылка</button>
+          <button type="button" class="cg-raw cge-fmtbtn" data-fmt="secret" title="Скрыть выделенный текст до взлома 【B】…【/B】"><i class="fa-solid fa-lock"></i> Секрет</button>
+          <button type="button" class="cg-raw cge-fmtbtn" data-fmt="tp" title="Двоичный код (видят техножрецы) 【TP】…【/TP】"><i class="fa-solid fa-gear"></i> Техножрец</button>
+          <button type="button" class="cg-raw cge-fmtbtn" data-fmt="scrap" title="Красный мерцающий скрапкод 【S】…【/S】"><i class="fa-solid fa-skull"></i> Скрапкод</button>
+          <button type="button" class="cg-raw cge-fmtbtn" data-fmt="pass" title="Добавить скрытый пароль / секретную команду перехода"><i class="fa-solid fa-key"></i> Пароль</button>
+          <button type="button" class="cg-raw cge-fmtbtn" data-fmt="banner" title="Вставить ASCII-рамку заголовка"><i class="fa-solid fa-heading"></i> Рамка</button>
+        </div>
+        <textarea name="page-body" class="cge-textarea" style="{{page.editorStyle}}" spellcheck="false" placeholder="Текст терминала… Выделите фрагмент и нажмите кнопку выше или ПКМ.">{{page.body}}</textarea>
+
+        <div class="cge-extras">
+          <details class="cge-card-det" {{#if page.actions.length}}open{{/if}}>
+            <summary class="cge-card-sum"><i class="fa-solid fa-sliders"></i> <span>Интерактивные действия и рычаги</span> <em>{{page.actions.length}}</em></summary>
+            <div class="cge-card-in">
+              <div class="cge-addrow">
+                <select name="new-action-type" class="cog-b-acttype"><option value="toggle">Переключатель системы</option><option value="sceneDoors">Двери/шлюзы на сцене</option><option value="clue">Выгрузить зацепку в чат</option><option value="alarm">Сирена тревоги</option></select>
+                <button type="button" data-act="addaction" class="cg-raw cge-mini-btn"><i class="fa-solid fa-plus"></i> Добавить действие</button>
+              </div>
+              {{#each page.actions as |a|}}
+              <div class="cog-b-actrow">
+                <div class="cog-b-actrow-top">
+                  <input type="text" data-actlabel="{{a.idx}}" value="{{a.label}}" placeholder="Название действия"/>
+                  <select data-acttype="{{a.idx}}"><option value="toggle" {{#if (eq a.type 'toggle')}}selected{{/if}}>Тумблер</option><option value="sceneDoors" {{#if (eq a.type 'sceneDoors')}}selected{{/if}}>Двери сцены</option><option value="clue" {{#if (eq a.type 'clue')}}selected{{/if}}>Зацепка в чат</option><option value="alarm" {{#if (eq a.type 'alarm')}}selected{{/if}}>Тревога</option></select>
+                  <label class="cge-check-inline"><input type="checkbox" data-actlocked="{{a.idx}}" {{#if a.locked}}checked{{/if}}/><span>После взлома</span></label>
+                  <button type="button" data-actdel="{{a.idx}}" class="cg-raw cge-icon-del" title="Удалить действие"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                {{#if a.isToggleLike}}<div class="cog-b-actrow-mid"><input type="text" data-actoff="{{a.idx}}" value="{{a.offLabel}}" placeholder="Выкл (напр. ЗАПЕРТ)"/><input type="text" data-acton="{{a.idx}}" value="{{a.onLabel}}" placeholder="Вкл (напр. ОТКРЫТ)"/></div>{{/if}}
+                <input type="text" data-acttext="{{a.idx}}" value="{{a.text}}" placeholder="Сообщение в чат при активации…"/>
+              </div>
+              {{/each}}
+            </div>
+          </details>
+
+          <details class="cge-card-det" {{#if page.links.length}}open{{/if}}>
+            <summary class="cge-card-sum"><i class="fa-solid fa-key"></i> <span>Команды и скрытые пароли</span> <em>{{page.links.length}}</em></summary>
+            <div class="cge-card-in">
+              <div class="cge-addrow"><span class="cge-hint">Пустой токен + команда = скрытый пароль, не видный на экране.</span><button type="button" data-act="addlink" class="cg-raw cge-mini-btn"><i class="fa-solid fa-plus"></i> Команда</button></div>
+              {{#if page.links.length}}<div class="cog-b-link cog-b-link-head"><span class="cog-b-token">Токен</span><span class="cog-b-cmd">Команда/пароль</span><span class="cog-b-arrow"></span><span>Страница</span><span></span></div>{{/if}}
+              {{#each page.links as |lk|}}
+              <div class="cog-b-link"><input type="text" data-linktoken="{{lk.idx}}" value="{{lk.token}}" placeholder="[1]" class="cog-b-token"/><input type="text" data-linkcmd="{{lk.idx}}" value="{{lk.command}}" placeholder="авто" class="cog-b-cmd"/><span class="cog-b-arrow">→</span><select data-linktarget="{{lk.idx}}">{{#each ../page.pageOptions as |o|}}<option value="{{o.id}}" {{#if (eq o.id lk.target)}}selected{{/if}}>{{o.name}}</option>{{/each}}</select><button type="button" data-linkdel="{{lk.idx}}" class="cg-raw cge-icon-del" title="Удалить"><i class="fa-solid fa-xmark"></i></button></div>
+              {{/each}}
+            </div>
+          </details>
+
+          <details class="cge-card-det" {{#if (or page.input page.image page.color)}}open{{/if}}>
+            <summary class="cge-card-sum"><i class="fa-solid fa-sliders"></i> <span>Дневник, картинка и доп. параметры страницы</span></summary>
+            <div class="cge-card-in cge-extra-grid">
+              <div class="cge-extra-block">
+                <label class="cge-check-row"><input type="checkbox" name="page-input" {{#if page.input}}checked{{/if}}/><span><b>Страница-дневник</b> — ввод записей прямо в консоли</span></label>
+                {{#if page.input}}<div class="cge-subrow"><label class="cge-field"><span>Формат записей</span><select name="page-input-mode"><option value="log" {{#if (eq page.inputMode 'log')}}selected{{/if}}>Лента записей (сверху вниз)</option><option value="note" {{#if (eq page.inputMode 'note')}}selected{{/if}}>Свободный блокнот</option></select></label><label class="cge-check-row"><input type="checkbox" name="page-input-shared" {{#if page.inputShared}}checked{{/if}}/><span>Общий журнал (иначе личный у каждого)</span></label></div>{{/if}}
+              </div>
+              <div class="cge-extra-block">
+                <div class="cge-img-row"><label class="cge-field"><span>Изображение на экране (с CRT-фильтром)</span><input type="text" name="page-image" value="{{page.image}}" placeholder="путь к картинке…"/></label><button type="button" data-act="pickimg" class="cg-raw cge-mini-btn">Выбрать</button>{{#if page.image}}<button type="button" data-act="clearimg" class="cg-raw cge-mini-btn del">Убрать</button>{{/if}}</div>
+                {{#if page.previewImg}}<img class="cge-img-thumb" src="{{page.previewImg}}" alt=""/>{{/if}}
+              </div>
+              <div class="cge-extra-block cge-subrow">
+                <label class="cge-field"><span>Приглашение командной строки</span><input type="text" name="page-prompt" value="{{page.prompt}}" placeholder="ВВЕДИТЕ КОМАНДУ:"/></label>
+                <div class="cge-color-field"><span>Свой цвет текста</span><div class="cge-color-row"><input type="color" name="page-color" value="{{#if page.color}}{{page.color}}{{else}}{{theme.fg}}{{/if}}"/><button type="button" name="page-color-clear" class="cg-raw cge-mini-btn">Как у темы</button></div></div>
+              </div>
+            </div>
+          </details>
+        </div>
+        {{/if}}
+      </section>
     </div>
-  </div>
+
+    {{else if isAccessTab}}
+    <div class="cge-panel-scroll">
+      <section class="cge-card">
+        <header class="cge-card-h">
+          <div><h3><i class="fa-solid fa-users"></i> Владельцы когитатора (мультивыбор)</h3><p>Выбранные игроки смогут сами открывать «Правку», редактировать страницы, оформление и вести записи.</p></div>
+          {{#if ownerPlayers.length}}<div class="cge-card-acts"><button type="button" class="cg-raw cge-mini-btn" data-owners-all>Всех</button><button type="button" class="cg-raw cge-mini-btn" data-owners-none>Снять всех</button></div>{{/if}}
+        </header>
+        {{#if ownerPlayers.length}}
+        <div class="cge-chip-grid">{{#each ownerPlayers as |u|}}<label class="cge-chip {{#if u.selected}}on{{/if}}"><input type="checkbox" data-owner-user="{{u.id}}" {{#if u.selected}}checked{{/if}}/><i class="fa-solid fa-user-check cge-chip-ic" aria-hidden="true"></i><span>{{u.name}}</span></label>{{/each}}</div>
+        {{else}}<p class="cge-empty-note">В мире пока нет созданных игроков (кроме Мастера).</p>{{/if}}
+        <label class="cge-check-row cge-priv-row"><input type="checkbox" name="draft-private" {{#if draftPrivate}}checked{{/if}}/><span><b>Приватный когитатор</b> — скрыт от остальных игроков (видят только выбранные владельцы и ГМ)</span></label>
+      </section>
+
+      <section class="cge-card">
+        <header class="cge-card-h"><div><h3><i class="fa-solid fa-lock"></i> Защита и взлом</h3><p>Параметры проверки Tech-Use / Security при попытке вскрыть заблокированные данные или рычаги.</p></div></header>
+        <div class="cge-sec-grid">
+          <label class="cge-check-row"><input type="checkbox" name="hackable" {{#if hackable}}checked{{/if}}/><span><b>Можно взломать</b> (кнопка «ВЗЛОМ» в консоли)</span></label>
+          <label class="cge-field"><span>Уровень защиты</span><select name="security">{{#each securityOptions as |o|}}<option value="{{o.key}}" {{#if o.selected}}selected{{/if}}>{{o.label}} ({{o.modStr}})</option>{{/each}}</select></label>
+          <label class="cge-field" data-tooltip="Инфограждение (DoomBC стр. 368): авто-Ст.У. защиты от вторжения и ноотургии"><span>Инфограждение (0–20)</span><input type="number" name="info-ward" value="{{infoWard}}" min="0" max="20"/></label>
+          <label class="cge-field" data-tooltip="Механика интерактивного взлома этого когитатора"><span>Мини-игра взлома</span><select name="hack-game">{{#each hackGameOptions as |o|}}<option value="{{o.key}}" {{#if o.selected}}selected{{/if}}>{{o.label}}</option>{{/each}}</select></label>
+          <label class="cge-check-row" data-tooltip="Если снято — игроки при взломе отправляют запрос ГМу на мини-игру или бросают 1d100"><input type="checkbox" name="allow-player-self-hack" {{#if allowPlayerSelfHack}}checked{{/if}}/><span><b>Игроки запускают мини-игру сами</b> (иначе — через выдачу ГМа)</span></label>
+        </div>
+      </section>
+
+      <section class="cge-card">
+        <header class="cge-card-h"><div><h3><i class="fa-solid fa-microchip"></i> Бинарный кант (текст «Техножрец»)</h3><p>Кто автоматически расшифровывает фрагменты <code>【TP】…【/TP】</code> вместо потока 0 и 1.</p></div></header>
+        <label class="cge-check-row"><input type="checkbox" name="bin-techpriest" {{#if binTechpriest}}checked{{/if}}/><span>Все персонажи-техножрецы читают автоматически</span></label>
+        {{#if players.length}}<div class="cge-chip-grid" style="margin-top:8px;">{{#each players as |p|}}<label class="cge-chip {{#if p.allowed}}on{{/if}}"><input type="checkbox" data-binuser="{{p.id}}" {{#if p.allowed}}checked{{/if}}/><i class="fa-solid fa-code cge-chip-ic" aria-hidden="true"></i><span>{{p.name}}</span></label>{{/each}}</div>{{/if}}
+      </section>
+    </div>
+
+    {{else}}
+    <div class="cge-panel-scroll">
+      <div class="cge-appear-grid">
+        <section class="cge-card">
+          <header class="cge-card-h"><div><h3><i class="fa-solid fa-swatchbook"></i> Цветовая схема люминофора</h3><p>Выберите готовый пресет 40k или настройте цвета вручную.</p></div></header>
+          <div class="cge-swatches">{{#each themeSwatches as |sw|}}<button type="button" class="cg-raw cge-swatch" data-swatch-fg="{{sw.fg}}" data-swatch-bg="{{sw.bg}}" data-swatch-accent="{{sw.accent}}" style="--sw-fg:{{sw.fg}}; --sw-bg:{{sw.bg}}; --sw-acc:{{sw.accent}};"><span class="cge-sw-dot"></span><span>{{sw.label}}</span></button>{{/each}}</div>
+          <div class="cge-colors-row">
+            <label class="cge-color-field"><span>Текст</span><input type="color" name="theme-fg" value="{{theme.fg}}"/></label>
+            <label class="cge-color-field"><span>Фон</span><input type="color" name="theme-bg" value="{{theme.bg}}"/></label>
+            <label class="cge-color-field"><span>Акцент</span><input type="color" name="theme-accent" value="{{theme.accent}}"/></label>
+          </div>
+        </section>
+        <section class="cge-card">
+          <header class="cge-card-h"><div><h3><i class="fa-solid fa-desktop"></i> Предпросмотр экрана</h3><p>Так терминал будет выглядеть у игроков.</p></div></header>
+          <div class="cge-preview-box {{#if theme.crt}}cog-crt{{/if}}" style="{{previewStyle}}">
+            <div class="cge-pv-line">===================================</div>
+            <div class="cge-pv-line">  {{title}}</div>
+            <div class="cge-pv-line">===================================</div>
+            <div class="cge-pv-line">ДУХ МАШИНЫ: ПРОБУЖДЁН</div>
+            <div class="cge-pv-line cge-pv-acc">&gt; [1] ГЛАВНЫЙ РЕЕСТР · [2] ЛОГИ</div>
+          </div>
+        </section>
+      </div>
+      <section class="cge-card">
+        <header class="cge-card-h"><div><h3><i class="fa-solid fa-sliders"></i> Поведение терминала</h3></div></header>
+        <div class="cge-sec-grid">
+          <label class="cge-check-row"><input type="checkbox" name="theme-crt" {{#if theme.crt}}checked{{/if}}/><span><b>CRT-эффект</b> (сканлайны и виньетка монитора)</span></label>
+          <label class="cge-check-row"><input type="checkbox" name="clickable-tokens" {{#if clickableTokens}}checked{{/if}}/><span><b>Кликабельные ссылки</b> прямо в тексте экрана</span></label>
+          <label class="cge-field"><span>Стартовая страница при открытии</span><select name="start-page">{{#each pageOptions as |o|}}<option value="{{o.id}}" {{#if (eq o.id ../startPage)}}selected{{/if}}>{{o.name}}</option>{{/each}}</select></label>
+        </div>
+      </section>
+    </div>
+    {{/if}}
   </div>
 
-  <div class="cog-b-actions">
-    <button type="button" data-act="save" class="cog-b-btn primary">Сохранить</button>
-    <button type="button" data-act="cancel" class="cog-b-btn">Отмена</button>
-  </div>
+  <footer class="cge-footer">
+    <span class="cge-foot-hint"><i class="fa-regular fa-keyboard"></i> Ctrl+S — сохранить · Ctrl+C / Ctrl+V работают штатно</span>
+    <div class="cge-foot-btns"><button type="button" data-act="cancel" class="cg-raw cge-btn">Отмена</button><button type="button" data-act="save" class="cg-raw cge-btn primary"><i class="fa-solid fa-check"></i> Сохранить</button></div>
+  </footer>
 </div>
 
 {{else}}
-
 {{!-- ── Режим консоли (просмотр и взаимодействие) ── --}}
 <div class="cog-screen {{#if crt}}cog-crt{{/if}} {{#if typeIt}}type-it{{/if}}" style="{{style}}" data-page="{{pageId}}">
-  {{#if boot}}<div class="cog-boot">
-    <div class="bk">{{#each bootLines}}<div class="bl" data-t="{{this}}"></div>{{/each}}</div>
-    <div class="bf"><span>ЗАГРУЗКА ДУХА МАШИНЫ</span><span class="bb"><i></i></span><span class="bp">0%</span></div>
-  </div>{{/if}}
+  {{#if boot}}<div class="cog-boot"><div class="bk">{{#each bootLines}}<div class="bl" data-t="{{this}}"></div>{{/each}}</div><div class="bf"><span>ЗАГРУЗКА ДУХА МАШИНЫ</span><span class="bb"><i></i></span><span class="bp">0%</span></div></div>{{/if}}
   <div class="cog-status">
     {{#if asPlayer}}<span class="cog-asplayer">◉ ГЛАЗАМИ ИГРОКА</span>{{/if}}
+    {{#if ownerName}}<span class="cog-owner-tag" title="Владельцы: {{ownerFullNames}}"><i class="fa-solid fa-users"></i> {{ownerName}}</span>{{/if}}
     {{#if broadcasting}}<span class="cog-casting"><span class="led"></span>В ЭФИРЕ <a data-act="caststop" title="Остановить трансляцию">■ СТОП</a></span>{{/if}}
     {{#if pageUnlocked}}<span class="cog-unlocked"><i class="fa-solid fa-unlock"></i> ВЗЛОМАН</span>{{/if}}
     <span class="cog-sec">ЗАЩИТА: {{secLabel}}{{#if infoWard}} · ИНФ.{{infoWard}}{{/if}}</span>
     {{#if lockLeft}}<span class="cog-lock">БЛОКИРОВКА <b>{{lockLeft}}</b> С</span>{{/if}}
-    {{#if hackable}}<button type="button" class="cog-hackbtn" data-act="hack" title="Попытка взлома (Tech-Use + Security)"><i class="fa-solid fa-bolt"></i> Взлом</button>{{/if}}
-    {{#if (and isGM hackable)}}<button type="button" class="cog-hackbtn" data-act="push-hack" title="Выдать мини-игру взлома этого когитатора персонально игроку"><i class="fa-solid fa-paper-plane"></i> Игроку</button>{{/if}}
-    {{#if (and isGM hasHackedAny)}}<button type="button" class="cog-hackbtn" data-act="reset-hacks" title="Сбросить взлом и снова заблокировать"><i class="fa-solid fa-lock"></i> Сброс</button>{{/if}}
-    {{#if isGM}}<button type="button" class="cog-hackbtn" data-act="pin-scene" title="Поставить кнопкой на сцену"><i class="fa-solid fa-map-pin"></i> На сцену</button>{{/if}}
-    {{#if isGM}}<button type="button" class="cog-hackbtn" data-act="edit" title="Режим правки"><i class="fa-solid fa-pen"></i> Правка</button>{{/if}}
+    {{#if hackable}}<button type="button" class="cog-hackbtn" data-act="hack" title="Попытка взлома (Tech-Use + Security)"><i class="fa-solid fa-bolt"></i> ВЗЛОМ</button>{{/if}}
+    {{#if (and isGM hackable)}}<button type="button" class="cog-hackbtn" data-act="push-hack" title="Выдать мини-игру взлома этого когитатора персонально игроку"><i class="fa-solid fa-paper-plane"></i> ИГРОКУ</button>{{/if}}
+    {{#if (and isGM hasHackedAny)}}<button type="button" class="cog-hackbtn" data-act="reset-hacks" title="Сбросить взлом и снова заблокировать"><i class="fa-solid fa-lock"></i> СБРОС</button>{{/if}}
+    {{#if isGM}}<button type="button" class="cog-hackbtn" data-act="pin-scene" title="Поставить кнопкой на сцену"><i class="fa-solid fa-map-pin"></i> НА СЦЕНУ</button>{{/if}}
+    {{#if canEdit}}<button type="button" class="cog-hackbtn" data-act="edit" title="Режим правки"><i class="fa-solid fa-pen"></i> ПРАВКА</button>{{/if}}
   </div>
   {{#if imageUrl}}<div class="cog-image-frame"><img class="cog-image" src="{{imageUrl}}" alt="" loading="lazy" decoding="async"/></div>{{/if}}
-  <pre class="cog-body">{{{bodyHtml}}}</pre>
-
+  <pre class="cog-body {{#if isLogMode}}is-compact{{/if}}">{{{bodyHtml}}}</pre>
   {{#if actionButtons.length}}
   <div class="cog-act-deck" role="group" aria-label="Системные действия когитатора">
-    {{#each actionButtons as |a|}}
-    <button type="button" class="cog-act-btn t-{{a.type}} {{#if a.active}}is-on{{/if}} {{#if a.blocked}}is-locked{{/if}}" data-cog-action="{{a.id}}">
-      <i class="fa-solid {{a.icon}}" aria-hidden="true"></i>
-      <span class="cog-act-lbl">{{a.label}}</span>
-      <em class="cog-act-st">{{a.badge}}</em>
-    </button>
-    {{/each}}
+    {{#each actionButtons as |a|}}<button type="button" class="cog-act-btn t-{{a.type}} {{#if a.active}}is-on{{/if}} {{#if a.blocked}}is-locked{{/if}}" data-cog-action="{{a.id}}"><span class="cog-act-led" aria-hidden="true"></span><i class="fa-solid {{a.icon}}" aria-hidden="true"></i><span class="cog-act-lbl">{{a.label}}</span><em class="cog-act-st">[{{a.badge}}]</em></button>{{/each}}
   </div>
   {{/if}}
-
   {{#if (or navButtons.length showBack)}}
   <div class="cog-nav-deck" role="group" aria-label="Разделы когитатора">
-    {{#if showBack}}<button type="button" class="cog-nav-chip back" data-act="back"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Меню</button>{{/if}}
-    {{#each navButtons as |n|}}
-    <button type="button" class="cog-nav-chip cog-link" data-target="{{n.target}}"><b>[{{n.cmd}}]</b> {{n.label}}</button>
-    {{/each}}
+    {{#if showBack}}<button type="button" class="cog-nav-chip back" data-act="back"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> [0] МЕНЮ</button>{{/if}}
+    {{#each navButtons as |n|}}<button type="button" class="cog-nav-chip cog-link" data-target="{{n.target}}"><b>[{{n.cmd}}]</b> {{n.label}}</button>{{/each}}
   </div>
   {{/if}}
-
-  {{#if inputPage}}
-  <div class="cog-diary">
-    <div class="cog-diary-head">&gt; {{#if inputShared}}ОБЩИЙ ТЕРМИНАЛ ВВОДА{{else}}ЛИЧНАЯ ЗАПИСЬ{{/if}} <span class="cog-diary-hint">// печатайте ниже — сохраняется автоматически (Ctrl+Enter)</span></div>
-    <textarea class="cog-input" spellcheck="false" placeholder="_">{{inputValue}}</textarea>
-    {{#if diaryEntries.length}}
-    <div class="cog-diary-all">
-      <div class="cog-diary-all-h">&gt;&gt; АРХИВ ЗАПИСЕЙ</div>
-      {{#each diaryEntries}}<div class="cog-diary-entry"><span class="cog-diary-who">{{this.name}}:</span> {{this.text}}</div>{{/each}}
+  {{#if isLogMode}}
+  <div class="cog-log">
+    <div class="cog-log-compose"><span class="cog-log-caret" aria-hidden="true">.&gt;</span><textarea class="cog-log-input" rows="1" spellcheck="false" placeholder="Новая запись в журнал… (Enter — записать, Shift+Enter — перенос)"></textarea><button type="button" class="cog-log-send" data-act="log-add" title="Добавить запись наверх ленты (Enter)">[+ ЗАПИСЬ]</button></div>
+    <div class="cog-log-feed" role="log" aria-live="polite">
+      {{#each logFeed as |e|}}
+      <div class="cog-log-row"><span class="cog-log-mark" aria-hidden="true">.&gt;</span><div class="cog-log-msg"><div class="cog-log-meta">{{#if e.stamp}}<span class="cog-log-ts">[{{e.stamp}}]</span>{{/if}}{{#if e.showAuthor}}<span class="cog-log-who">{{e.author}}</span>{{/if}}</div><div class="cog-log-text">{{e.text}}</div></div>{{#if e.canDel}}<button type="button" class="cog-log-del" data-log-del="{{e.id}}" data-log-uid="{{e.targetUserId}}" title="Удалить запись" aria-label="Удалить запись">✕</button>{{/if}}</div>
+      {{else}}<div class="cog-log-empty">.&gt; ЛЕНТА ЖУРНАЛА ПУСТА — ВВЕДИТЕ СООБЩЕНИЕ ВЫШЕ</div>{{/each}}
+      {{#if gmLogArchives.length}}
+      <div class="cog-diary-all">
+        <div class="cog-diary-all-h">&gt;&gt; ЛИЧНЫЕ ЛЕНТЫ ИГРОКОВ (ВИДИТ ГМ)</div>
+        {{#each gmLogArchives as |ga|}}<div class="cog-diary-entry"><span class="cog-diary-who">{{ga.name}}:</span></div>{{#each ga.entries as |ge|}}<div class="cog-log-row is-arch"><span class="cog-log-mark">.&gt;</span><div class="cog-log-msg"><span class="cog-log-ts">[{{ge.stamp}}]</span> <span class="cog-log-text">{{ge.text}}</span></div><button type="button" class="cog-log-del" data-log-del="{{ge.id}}" data-log-uid="{{ge.targetUserId}}" title="Удалить запись">✕</button></div>{{/each}}{{/each}}
+      </div>
+      {{/if}}
     </div>
-    {{/if}}
+  </div>
+  {{/if}}
+  {{#if isNoteMode}}
+  <div class="cog-diary">
+    <div class="cog-diary-head">&gt; {{#if inputShared}}ОБЩИЙ БЛОКНОТ{{else}}ЛИЧНАЯ ЗАПИСЬ{{/if}} <span class="cog-diary-hint">// печатайте ниже — сохраняется автоматически (Ctrl+Enter)</span></div>
+    <textarea class="cog-input" spellcheck="false" placeholder="_">{{inputValue}}</textarea>
+    {{#if diaryEntries.length}}<div class="cog-diary-all"><div class="cog-diary-all-h">&gt;&gt; АРХИВ ЗАПИСЕЙ</div>{{#each diaryEntries}}<div class="cog-diary-entry"><span class="cog-diary-who">{{this.name}}:</span> {{this.text}}</div>{{/each}}</div>{{/if}}
   </div>
   {{/if}}
   {{#if found.length}}<div class="cog-found">&gt;&gt; ОБНАРУЖЕНЫ СКРЫТЫЕ КОМАНДЫ:{{#each found}}<div>   {{this}}</div>{{/each}}</div>{{/if}}
   {{#if cmdMsg}}<div class="cog-error">{{cmdMsg}}</div>{{/if}}
-  <div class="cog-cmdline">
-    <span class="cog-prompt">{{prompt}}</span>
-    <input class="cog-cmd-input" type="text" placeholder="команда, номер или пароль…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"/>
-    <button type="button" class="cog-cmd-send" data-act="submit-cmd" title="Отправить команду (Enter)">↵ Ввод</button>
-  </div>
+  <div class="cog-cmdline"><span class="cog-prompt">{{prompt}}</span><input class="cog-cmd-input" type="text" placeholder="команда, номер или пароль…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"/><button type="button" class="cog-cmd-send" data-act="submit-cmd" title="Отправить команду (Enter)">[↵ ВВОД]</button></div>
 </div>
-
 {{/if}}
 {{/if}}

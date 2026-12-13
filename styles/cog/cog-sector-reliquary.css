@@ -68,11 +68,11 @@
   --sx-sec-inner:   #cfa95c;
   --sx-sec-hair:    rgba(130, 244, 184, 0.42);
   --sx-sec-sel:     #f7dfa0;
-  --sx-route-st:    #d8c892;
-  --sx-route-un:    #d09644;
-  --sx-route-pe:    #d84c52;
-  --sx-route-uc:    #8da2a8;
-  --sx-route-cor:   #5bf0a8;
+  --sx-route-st:    #ecd496;
+  --sx-route-un:    #dfa046;
+  --sx-route-pe:    #e85258;
+  --sx-route-uc:    #9bb4bc;
+  --sx-route-cor:   #62f4b0;
   --sx-sys-lbl:     #eef4ea;
   --sx-sys-key:     #ffe59c;
   --sx-ruler:       #76f0c8;
@@ -139,11 +139,11 @@ html.wh-theme-night .wh-extr-menu.sx-menu {
   --sx-sec-inner:   #a8bce0;
   --sx-sec-hair:    rgba(232, 68, 82, 0.56);
   --sx-sec-sel:     #ff7c8a;
-  --sx-route-st:    #b4ccf4;
-  --sx-route-un:    #d49254;
-  --sx-route-pe:    #ee4858;
-  --sx-route-uc:    #7c8fb4;
-  --sx-route-cor:   #78c8ff;
+  --sx-route-st:    #cadcf8;
+  --sx-route-un:    #e4a05c;
+  --sx-route-pe:    #f45464;
+  --sx-route-uc:    #8ea4cc;
+  --sx-route-cor:   #86d2ff;
   --sx-sys-lbl:     #e8effc;
   --sx-sys-key:     #ffd0d6;
   --sx-ruler:       #88ccff;
@@ -507,62 +507,77 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
    ═══════════════════════════════════════════════════════════════════════════ */
 #wh-sector {
   color: var(--sx-ink);
+  z-index: 68;
+}
+/* Диалоги, листы и файловый выбор поверх полноэкранной шторки Картографа/Протектората */
+body:has(#wh-sector.open) :is(.application, .app):is(.filepicker, .file-picker) {
+  z-index: 260 !important;
+}
+body:has(#wh-sector.open) :is(#context-menu, .wh-extr-menu) {
+  z-index: 270 !important;
 }
 
+/* Полноэкранная выкидная шторка — Карта сектора, Система, Редактор и Протекторат на весь экран */
 #wh-sector .sx-panel {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  translate: 0 -102%;
   box-sizing: border-box;
   border: 0 solid transparent;
-  border-radius: 0 0 6px 6px;
-  padding: 0 7px 7px;
+  border-radius: 0;
+  padding: 0;
   background: var(--sx-bg-0);
-  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
-  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
-  border-image-width: 0 var(--rt-chat-panel-biw, 11px) var(--rt-chat-panel-biw, 11px) var(--rt-chat-panel-biw, 11px);
-  border-image-repeat: stretch;
+  border-image: none;
   box-shadow: 0 22px 64px rgba(0, 0, 0, 0.94);
+}
+#wh-sector.open .sx-panel {
+  translate: 0 0;
 }
 #wh-sector .sx-panel::after {
   display: none;
 }
 
-/* Нижний замок «Свернуть» — кованая пластина + 7-темные фракционные крылья */
+/* Нижний висячий замок скрываем в полноэкранном режиме (кнопка «Свернуть» перенесена в правый край шапки) */
 #wh-sector .sx-handle-close {
-  position: absolute;
-  padding: 6px 28px 7px;
-  gap: 10px;
-  font: 700 calc(11.5px + var(--wfz, 0px)) var(--f-engrave);
-  letter-spacing: 0.22em;
+  display: none !important;
+}
+
+/* Кнопка «Свернуть» в правом углу шапки */
+#wh-sector .sx-close-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 13px;
+  margin-left: 4px;
+  flex: none;
+  cursor: pointer;
+  text-decoration: none;
+  font: 700 calc(11px + var(--wfz, 0px)) var(--f-label);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
   color: var(--sx-edge-hi);
   border: 0 solid transparent;
   border-radius: 0;
   background: transparent;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
   border-image-slice: 26 34 26 34 fill;
-  border-image-width: 6px 10px;
+  border-image-width: 6px 8px;
   border-image-repeat: stretch;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.88);
-  transition: color 0.16s ease, box-shadow 0.16s ease;
+  transition: color 0.14s ease, box-shadow 0.14s ease;
 }
-#wh-sector .sx-handle-close::before,
-#wh-sector .sx-handle-close::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  width: 34px;
-  height: 22px;
-  translate: 0 -50%;
-  pointer-events: none;
-  background: var(--rt-finial-url, url("../../assets/rogue-trader/ui/rt-wing-finial.webp")) center / contain no-repeat;
-}
-#wh-sector .sx-handle-close::before { left: -30px; }
-#wh-sector .sx-handle-close::after  { right: -30px; transform: scaleX(-1); }
-#wh-sector .sx-handle-close i {
+#wh-sector .sx-close-btn i {
   color: var(--sx-acc);
-  font-size: 10px;
+  font-size: 11px;
 }
-#wh-sector .sx-handle-close:hover {
+#wh-sector .sx-close-btn:hover {
   color: #ffffff;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.94), 0 0 14px var(--sx-acc-glow);
+  box-shadow: inset 0 0 12px var(--sx-acc-dim), 0 0 10px var(--sx-acc-glow);
 }
 
 /* Шапка Картографа — живописная 7-темная кованая переборка cs-header */
@@ -787,8 +802,23 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   box-shadow: inset 0 0 10px var(--sx-rim-glow);
 }
 #wh-sector .sx-editbtn.on {
-  color: var(--sx-acc-hi);
-  box-shadow: inset 0 0 16px var(--sx-acc-dim), 0 0 14px var(--sx-acc-glow);
+  border: 0 solid transparent !important;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 6px 8px !important;
+  border-image-repeat: stretch !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sx-acc) 30%, rgba(12, 20, 18, 0.92)), rgba(6, 10, 12, 0.96)) !important;
+  color: #ffffff !important;
+  text-shadow: 0 1px 4px #000000, 0 0 8px color-mix(in srgb, var(--sx-acc) 55%, transparent);
+  box-shadow: inset 0 0 16px color-mix(in srgb, var(--sx-acc) 32%, transparent), 0 0 14px color-mix(in srgb, var(--sx-acc) 48%, transparent);
+  filter: brightness(1.14);
+}
+#wh-sector .sx-editbtn.on i {
+  color: var(--sx-acc-hi, #7ef5bc);
+}
+#wh-sector .sx-editbtn.on:hover {
+  filter: brightness(1.26);
+  box-shadow: inset 0 0 20px color-mix(in srgb, var(--sx-acc) 42%, transparent), 0 0 18px color-mix(in srgb, var(--sx-acc) 62%, transparent);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -824,48 +854,98 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   fill: var(--sx-void-tint);
   pointer-events: none;
 }
+#wh-sector .sx-cosmos-band {
+  pointer-events: none;
+}
 #wh-sector .sx-grid line {
   stroke: var(--sx-grid-ln);
-  stroke-width: 0.8px;
+  stroke-width: 0.75px;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+#wh-sector.is-edit .sx-grid line {
+  opacity: 1;
 }
 #wh-sector .sx-astrolabe .ring {
   stroke: var(--sx-astro-ring);
-  stroke-width: 0.85px;
+  stroke-width: 0.9px;
+}
+#wh-sector .sx-astrolabe .ring.main {
+  stroke: var(--sx-astro-tick);
+  stroke-width: 1.05px;
+  stroke-opacity: 0.45;
+}
+#wh-sector .sx-astrolabe .ring.faint {
+  stroke: var(--sx-astro-ring);
+  stroke-opacity: 0.55;
+  stroke-dasharray: 2 10;
 }
 #wh-sector .sx-astrolabe .ring.dash {
   stroke: var(--sx-astro-dash);
-  stroke-dasharray: 4 7;
+  stroke-dasharray: 4 8;
 }
 #wh-sector .sx-astrolabe .ray {
   stroke: var(--sx-astro-ray);
   stroke-width: 0.75px;
 }
+#wh-sector .sx-astrolabe .ray.card {
+  stroke: var(--sx-astro-ring);
+  stroke-opacity: 0.62;
+  stroke-dasharray: 6 10;
+}
 #wh-sector .sx-astrolabe .dial-tick {
   stroke: var(--sx-astro-ring);
   stroke-width: 0.85px;
-  opacity: 0.85;
+  opacity: 0.72;
 }
 #wh-sector .sx-astrolabe .dial-tick.maj {
   stroke: var(--sx-astro-tick);
-  stroke-width: 1.15px;
+  stroke-width: 1.2px;
+  opacity: 0.92;
+}
+#wh-sector .sx-astrolabe .astro-deg {
+  fill: var(--sx-astro-tick);
+  font-family: var(--f-data);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-anchor: middle;
+  opacity: 0.55;
+  pointer-events: none;
 }
 #wh-sector .sx-astrolabe .tick {
   stroke: var(--sx-astro-tick);
-  stroke-width: 0.95px;
+  stroke-width: 0.85px;
+  opacity: 0.42;
 }
 #wh-sector .sx-astrolabe .corner {
   stroke: var(--sx-astro-corn);
   stroke-width: 1.55px;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+#wh-sector.is-edit .sx-astrolabe .corner {
+  opacity: 1;
 }
 #wh-sector .sx-frame {
   stroke: var(--sx-frame-ln);
   stroke-width: 1.1px;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+#wh-sector.is-edit .sx-frame {
+  opacity: 1;
 }
 #wh-sector .sx-gridlbl text {
   fill: var(--sx-grid-txt);
   font-family: var(--f-data);
   font-weight: 700;
   letter-spacing: 0.14em;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+#wh-sector.is-edit .sx-gridlbl text {
+  opacity: 1;
 }
 #wh-sector .sx-outside {
   fill: transparent;
@@ -874,27 +954,188 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   fill: rgba(2, 5, 8, 0.28);
 }
 
-/* Живописные космические феномены (zone-*.webp вместо SVG feTurbulence) */
+/* Живописные космические феномены и кликабельные контуры зон угроз */
+#wh-sector .sx-zone {
+  cursor: pointer;
+}
 #wh-sector .sx-zone .zone-art {
   pointer-events: none;
-  opacity: 0.86;
-  transition: opacity 0.2s ease;
+  opacity: 0.72;
+  transition: opacity 0.22s ease;
+}
+#wh-sector .sx-zone:not(.z-xenos) .body {
+  fill: transparent;
+}
+#wh-sector .sx-zone .body {
+  stroke: var(--c);
+  stroke-opacity: 0.16;
+  stroke-width: 1px;
+  stroke-dasharray: 3 7;
+  vector-effect: non-scaling-stroke;
+  pointer-events: all;
+  cursor: pointer;
+  transition: stroke-opacity 0.18s ease, stroke-width 0.18s ease, fill-opacity 0.18s ease;
+}
+#wh-sector.is-edit .sx-zone .body {
+  stroke-opacity: 0.56;
 }
 #wh-sector .sx-zone:hover .zone-art,
+#wh-sector .sx-zone.hover .zone-art,
 #wh-sector .sx-zone.sel .zone-art {
-  opacity: 1;
+  opacity: 0.94;
 }
-#wh-sector .sx-zone.z-warpstorm .zone-art { opacity: 0.92; }
-#wh-sector .sx-zone.z-chaos .zone-art     { opacity: 0.88; }
-#wh-sector .sx-zone.z-void .zone-art      { opacity: 0.92; }
-#wh-sector .sx-zone.z-hazard .zone-art    { opacity: 0.95; }
-#wh-sector .sx-zone.z-hazard .body {
-  stroke: #d9a046;
+#wh-sector .sx-zone.z-warpstorm .zone-art { opacity: 0.58; }
+#wh-sector .sx-zone.z-chaos .zone-art     { opacity: 0.64; }
+
+/* Мёртвая пустота — чистое глубокое чёрное затмение космоса без звёзд и дымки, мягкий 60 FPS ступенчатый край без CPU-фильтров */
+#wh-sector .sx-zone.z-void .void-fade {
+  fill: none;
+  stroke: #010205;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+#wh-sector .sx-zone.z-void .void-fade.f5 { stroke-width: 120px; stroke-opacity: 0.14; }
+#wh-sector .sx-zone.z-void .void-fade.f4 { stroke-width: 82px;  stroke-opacity: 0.22; }
+#wh-sector .sx-zone.z-void .void-fade.f3 { stroke-width: 52px;  stroke-opacity: 0.34; }
+#wh-sector .sx-zone.z-void .void-fade.f2 { stroke-width: 28px;  stroke-opacity: 0.54; }
+#wh-sector .sx-zone.z-void .void-fade.f1 { stroke-width: 12px;  stroke-opacity: 0.80; }
+#wh-sector .sx-zone.z-void .void-abyss {
+  fill: #010104;
+  fill-opacity: 1;
+  stroke: none;
+  pointer-events: none;
+}
+#wh-sector .sx-zone.z-void .body {
+  fill: transparent;
+  stroke: #7c8799;
   stroke-opacity: 0;
   stroke-width: 1px;
-  stroke-dasharray: 5 5;
+  stroke-dasharray: 4 7;
 }
+#wh-sector.is-edit .sx-zone.z-void .body {
+  stroke-opacity: 0.48;
+}
+#wh-sector .sx-zone.z-void:hover .body,
+#wh-sector .sx-zone.z-void.hover .body,
+#wh-sector .sx-zone.z-void.sel .body {
+  stroke: #a8b4c7;
+  stroke-opacity: 0.78;
+}
+#wh-sector .sx-zone-name.z-void {
+  fill: #8d97a8;
+  opacity: 0.82;
+}
+#wh-sector .sx-leg-sec .lg-zone.lg-void {
+  background: radial-gradient(circle, #010104 52%, rgba(1, 2, 5, 0.35) 100%) !important;
+  border-color: #4b5566 !important;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.95);
+}
+/* Запретная зона (Имперский Интердикт / карантин) — точная штриховка и чёткий двойной кордон по нарисованному контуру */
+#wh-sector .sx-zone.z-hazard .hazard-hatch {
+  stroke: none;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+#wh-sector .sx-zone.z-hazard .hazard-glow {
+  fill: none;
+  stroke: #c43622;
+  stroke-width: 7px;
+  stroke-opacity: 0.22;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+#wh-sector .sx-zone.z-hazard .hazard-cordon {
+  fill: none;
+  stroke: #e2863b;
+  stroke-width: 1.8px;
+  stroke-opacity: 0.84;
+  stroke-dasharray: 10 5 2 5;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+  transition: stroke 0.18s ease, stroke-opacity 0.18s ease, stroke-width 0.18s ease;
+}
+#wh-sector .sx-zone.z-hazard .body {
+  fill: transparent;
+  stroke: #d96432;
+  stroke-opacity: 0;
+  stroke-width: 1.2px;
+  stroke-dasharray: 4 5;
+}
+#wh-sector.is-edit .sx-zone.z-hazard .body {
+  stroke-opacity: 0.45;
+}
+#wh-sector .sx-zone.z-hazard:hover .hazard-cordon,
+#wh-sector .sx-zone.z-hazard.hover .hazard-cordon,
+#wh-sector .sx-zone.z-hazard.sel .hazard-cordon {
+  stroke: #ffae5c;
+  stroke-opacity: 1;
+  stroke-width: 2.3px;
+}
+#wh-sector .sx-zone.z-hazard:hover .hazard-glow,
+#wh-sector .sx-zone.z-hazard.hover .hazard-glow,
+#wh-sector .sx-zone.z-hazard.sel .hazard-glow {
+  stroke-opacity: 0.42;
+}
+#wh-sector .sx-zone-name.z-hazard {
+  font-style: normal;
+  font-variant: small-caps;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  fill: #e89b50;
+}
+#wh-sector .sx-leg-sec .lg-zone.lg-hazard {
+  background: repeating-linear-gradient(-45deg, rgba(217, 78, 42, 0.55) 0 3px, rgba(122, 21, 16, 0.25) 3px 6px) !important;
+  border: 1.5px dashed #e2863b !important;
+}
+
+/* Территория ксеносов — полупрозрачный однотонный знак фракции и мягкая дымка вместо резкого пунктира */
+#wh-sector .sx-zone.z-xenos .zone-art.xenos-emblem {
+  opacity: 0.44;
+  transition: opacity 0.2s ease, filter 0.2s ease;
+}
+#wh-sector .sx-zone.z-xenos .body {
+  fill: rgba(114, 224, 120, 0.028);
+  stroke: #8bd97c;
+  stroke-opacity: 0;
+  stroke-width: 1px;
+  stroke-dasharray: 3 7;
+  pointer-events: all;
+}
+#wh-sector.is-edit .sx-zone.z-xenos .body {
+  stroke-opacity: 0.48;
+}
+#wh-sector .sx-zone.z-xenos:hover .zone-art.xenos-emblem,
+#wh-sector .sx-zone.z-xenos.hover .zone-art.xenos-emblem,
+#wh-sector .sx-zone.z-xenos.sel .zone-art.xenos-emblem {
+  opacity: 0.78;
+  filter: drop-shadow(0 0 12px rgba(142, 224, 134, 0.42));
+}
+#wh-sector .sx-zone.z-xenos:hover .body,
+#wh-sector .sx-zone.z-xenos.hover .body,
+#wh-sector .sx-zone.z-xenos.sel .body {
+  fill: rgba(114, 224, 120, 0.068);
+  stroke: #a6ea9a;
+  stroke-opacity: 0.34;
+  stroke-width: 1px;
+  stroke-dasharray: 3 7;
+}
+#wh-sector .sx-zone-name.z-xenos {
+  font-style: normal;
+  font-variant: small-caps;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  fill: #a6e698;
+}
+#wh-sector .sx-zone-name.hover {
+  opacity: 1;
+  fill: var(--sx-edge-hi, #f0dca0);
+}
+
 #wh-sector .sx-zone:hover .body,
+#wh-sector .sx-zone.hover .body,
 #wh-sector .sx-zone.sel .body {
   stroke-opacity: 0.92;
   stroke-width: 1.6px;
@@ -924,15 +1165,15 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   stroke-opacity: 0.85;
 }
 
-/* Субсекторы — чистый космос в покое; мягкая полупрозрачная область и деликатный штрих проявляются только при наведении, выборе или в редакторе */
+/* Субсекторы — деликатная атмосферная тонировка провинций и едва заметная граница в покое; раскрываются при наведении/выборе */
 #wh-sector .sx-sub .fill {
   fill: var(--c);
-  fill-opacity: 0;
+  fill-opacity: 0.045;
   stroke: none;
   transition: fill-opacity 0.24s ease;
 }
 #wh-sector.is-edit .sx-sub .fill {
-  fill-opacity: 0.06;
+  fill-opacity: 0.08;
 }
 #wh-sector .sx-sub:hover .fill,
 #wh-sector .sx-sub.hover .fill {
@@ -944,33 +1185,33 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
 #wh-sector .sx-sub .edge {
   fill: none;
   stroke: var(--c);
-  stroke-opacity: 0;
-  stroke-width: 0.9px;
-  stroke-dasharray: 3 6;
+  stroke-opacity: 0.22;
+  stroke-width: 0.95px;
+  stroke-dasharray: 2.5 6.5;
   stroke-linecap: round;
   pointer-events: none;
   transition: stroke-opacity 0.22s ease, stroke-width 0.2s ease;
 }
 #wh-sector.is-edit .sx-sub .edge {
-  stroke-opacity: 0.48;
+  stroke-opacity: 0.52;
 }
 #wh-sector .sx-sub:hover .edge,
 #wh-sector .sx-sub.hover .edge {
   stroke: color-mix(in srgb, var(--c) 82%, #ffffff);
-  stroke-opacity: 0.68;
-  stroke-width: 1.2px;
+  stroke-opacity: 0.72;
+  stroke-width: 1.25px;
 }
 #wh-sector .sx-sub.sel .edge {
   stroke: color-mix(in srgb, var(--c) 76%, #ffffff);
-  stroke-opacity: 0.88;
+  stroke-opacity: 0.90;
   stroke-width: 1.45px;
   stroke-dasharray: 5 4;
 }
 #wh-sector .sx-sub-name {
-  fill: color-mix(in srgb, var(--c, #c49e56) 46%, var(--sx-ink-hi));
+  fill: color-mix(in srgb, var(--c, #c49e56) 52%, var(--sx-ink-hi));
   font-family: var(--f-engrave);
-  opacity: 0.72;
-  letter-spacing: 0.22em;
+  opacity: 0.48;
+  letter-spacing: 0.26em;
   transition: opacity 0.2s ease;
 }
 #wh-sector .sx-sub-name.hover,
@@ -979,27 +1220,103 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   opacity: 0.96;
 }
 
-/* Варп-маршруты — чистые светящиеся навигационные дуги без тяжёлой сплошной чёрной подложки */
-#wh-sector .sx-route path.under {
-  stroke: rgba(2, 4, 9, 0.46);
-  stroke-width: 2.2px;
+/* Варп-маршруты в стиле Warhammer 40,000: Rogue Trader — 4 уровня опасности с многослойным размывающимся ореолом, переплетающимися нитями и рваными трещинами (60 FPS без SVG-фильтров) */
+#wh-sector .sx-route :is(path.haze, path.glow, path.fray, path.spurs, path.under, path.ln) {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
 }
-#wh-sector .sx-route.r-stable path.ln    { stroke: var(--sx-route-st); stroke-width: 1.5px; stroke-opacity: 0.88; }
-#wh-sector .sx-route.r-unstable path.ln  { stroke: var(--sx-route-un); stroke-width: 1.25px; stroke-opacity: 0.82; }
-#wh-sector .sx-route.r-perilous path.ln  { stroke: var(--sx-route-pe); stroke-width: 1.3px; stroke-opacity: 0.88; }
-#wh-sector .sx-route.r-uncharted path.ln { stroke: var(--sx-route-uc); stroke-width: 1.05px; stroke-opacity: 0.64; }
-#wh-sector .sx-route.corridor path.ln    { stroke: var(--sx-route-cor); stroke-width: 2.3px; stroke-opacity: 0.96; }
+#wh-sector .sx-route path.haze {
+  stroke: #56c98e;
+  stroke-width: 11px;
+  stroke-opacity: 0.06;
+}
+#wh-sector .sx-route path.glow {
+  stroke: #6ad69c;
+  stroke-width: 5.5px;
+  stroke-opacity: 0.16;
+}
+#wh-sector .sx-route path.fray-1 {
+  stroke: #6ad69c;
+  stroke-width: 0.85px;
+  stroke-opacity: 0.28;
+}
+#wh-sector .sx-route path.fray-2 {
+  stroke: #6ad69c;
+  stroke-width: 0.75px;
+  stroke-opacity: 0.22;
+}
+#wh-sector .sx-route path.spurs {
+  stroke: #e86a30;
+  stroke-width: 0.85px;
+  stroke-opacity: 0.56;
+}
+#wh-sector .sx-route path.under {
+  stroke: rgba(2, 4, 9, 0.52);
+  stroke-width: 2.6px;
+}
+#wh-sector .sx-route.r-stable path.ln {
+  stroke: #76e2a6;
+  stroke-width: 1.75px;
+  stroke-opacity: 0.92;
+}
+
+/* Нестабильный — дрожащий янтарно-золотой поток с переплетающимися струями */
+#wh-sector .sx-route.r-unstable path.haze   { stroke: #d89c32; stroke-width: 14px; stroke-opacity: 0.075; }
+#wh-sector .sx-route.r-unstable path.glow   { stroke: #e8b84e; stroke-width: 7px;  stroke-opacity: 0.17; }
+#wh-sector .sx-route.r-unstable path.fray-1 { stroke: #f0c662; stroke-width: 1.0px; stroke-opacity: 0.46; }
+#wh-sector .sx-route.r-unstable path.fray-2 { stroke: #c9862c; stroke-width: 0.85px; stroke-opacity: 0.30; stroke-dasharray: 8 5; }
+#wh-sector .sx-route.r-unstable path.ln     { stroke: #f2c860; stroke-width: 1.65px; stroke-opacity: 0.92; }
+
+/* Гибельный — угрожающий оранжево-огненный разлом с трещинами и размытым багровым шлейфом */
+#wh-sector .sx-route.r-perilous path.haze   { stroke: #d84220; stroke-width: 18px; stroke-opacity: 0.10; }
+#wh-sector .sx-route.r-perilous path.glow   { stroke: #ee6a32; stroke-width: 9.5px; stroke-opacity: 0.22; }
+#wh-sector .sx-route.r-perilous path.fray-1 { stroke: #f27e3a; stroke-width: 1.05px; stroke-opacity: 0.68; }
+#wh-sector .sx-route.r-perilous path.fray-2 { stroke: #b83222; stroke-width: 0.95px; stroke-opacity: 0.54; }
+#wh-sector .sx-route.r-perilous path.spurs  { stroke: #f06e34; stroke-width: 0.95px; stroke-opacity: 0.66; }
+#wh-sector .sx-route.r-perilous path.ln     { stroke: #ff8c42; stroke-width: 1.7px;  stroke-opacity: 0.95; }
+
+/* Неизведанный / Смертельный — кроваво-багровые рваные капилляры, распадающиеся в пустоту */
+#wh-sector .sx-route.r-uncharted path.haze   { stroke: #8c1624; stroke-width: 21px; stroke-opacity: 0.13; }
+#wh-sector .sx-route.r-uncharted path.glow   { stroke: #c42838; stroke-width: 10.5px; stroke-opacity: 0.22; }
+#wh-sector .sx-route.r-uncharted path.fray-1 { stroke: #d43846; stroke-width: 1.05px; stroke-opacity: 0.72; }
+#wh-sector .sx-route.r-uncharted path.fray-2 { stroke: #8c2030; stroke-width: 0.9px;  stroke-opacity: 0.58; stroke-dasharray: 6 3; }
+#wh-sector .sx-route.r-uncharted path.spurs  { stroke: #c82c3a; stroke-width: 0.9px;  stroke-opacity: 0.68; }
+#wh-sector .sx-route.r-uncharted path.under  { stroke: rgba(18, 2, 6, 0.62); stroke-width: 2.2px; stroke-dasharray: 12 4 3 4; }
+#wh-sector .sx-route.r-uncharted path.ln     { stroke: #e04452; stroke-width: 1.45px; stroke-opacity: 0.90; stroke-dasharray: 12 4 3 4; }
+
+/* Наведение, выбор и коридоры снабжения Протектората */
+#wh-sector .sx-route:hover path.glow,
+#wh-sector .sx-route.sel path.glow {
+  stroke-opacity: 0.34;
+}
+#wh-sector .sx-route:hover path.ln,
+#wh-sector .sx-route.sel path.ln {
+  stroke-width: 2.3px;
+  stroke-opacity: 1;
+}
+#wh-sector .sx-route.corridor path.haze   { stroke: var(--sx-route-cor); stroke-width: 14px; stroke-opacity: 0.12; }
+#wh-sector .sx-route.corridor path.glow   { stroke: var(--sx-route-cor); stroke-width: 7px;  stroke-opacity: 0.26; }
+#wh-sector .sx-route.corridor path.fray-1 { stroke: var(--sx-route-cor); stroke-opacity: 0.45; }
+#wh-sector .sx-route.corridor path.ln     { stroke: var(--sx-route-cor); stroke-width: 2.4px; stroke-opacity: 0.98; }
 
 /* Живописные 3D-вращающиеся звёзды, чёрные дыры, невесомые астрографические метки и микро-эмблемы */
-#wh-sector .sx-sys :is(.star-art, .bh-art, .lost-art, .sx-key-arc, .sx-prot-arc, .sx-sel-reticle, .sx-star-link, .sx-role-badge) {
+#wh-sector .sx-sys :is(.star-art, .bh-art, .lost-art, .sx-key-inner, .sx-key-arc, .sx-prot-arc, .sx-sel-reticle, .sx-star-link, .sx-role-badge) {
   pointer-events: none;
+}
+#wh-sector .sx-sys .sx-key-inner {
+  fill: none;
+  stroke: var(--sx-edge-hi);
+  stroke-width: 0.75px;
+  stroke-dasharray: 2 3.5;
+  stroke-opacity: 0.44;
 }
 #wh-sector .sx-sys .sx-key-arc {
   fill: none;
   stroke: var(--sx-edge-hi);
-  stroke-width: 1.05px;
+  stroke-width: 1.15px;
   stroke-linecap: round;
-  stroke-opacity: 0.62;
+  stroke-opacity: 0.72;
 }
 #wh-sector .sx-sys:hover .sx-key-arc,
 #wh-sector .sx-sys.sel .sx-key-arc {
@@ -1026,14 +1343,14 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   stroke-width: 0.85px;
   stroke-dasharray: 2 2.5;
 }
-#wh-sector .sx-sys .sx-role-badge .rb-bg {
-  fill: rgba(5, 8, 14, 0.90);
-  stroke-width: 1px;
-  stroke-opacity: 0.78;
+#wh-sector .sx-sys .sx-role-badge .rb-art {
+  pointer-events: none;
+  transition: opacity 0.14s ease;
+  opacity: 0.96;
 }
-#wh-sector .sx-sys:hover .sx-role-badge .rb-bg {
-  fill: rgba(14, 18, 28, 0.96);
-  stroke-opacity: 1;
+#wh-sector .sx-sys:hover .sx-role-badge .rb-art,
+#wh-sector .sx-sys.sel .sx-role-badge .rb-art {
+  opacity: 1;
 }
 #wh-sector .sx-sys:hover .halo {
   opacity: 1;
@@ -1042,6 +1359,14 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
 #wh-sector .sx-leg-sec .lg-dot.lg-bh {
   background: radial-gradient(circle, #040308 0 46%, #f0a448 64%, #7a2c0c 100%);
   box-shadow: 0 0 5px #e69a42;
+}
+#wh-sector .sx-leg-sec .lg-role-art {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  flex: none;
+  display: inline-block;
+  border: none;
 }
 #wh-sector .sx-leg-sec .lg-role-ico {
   font-size: 10px;
@@ -1087,9 +1412,14 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
 #wh-sector .sx-sys-name {
   fill: var(--sx-sys-lbl);
   font-family: var(--f-engrave);
+  paint-order: stroke;
+  stroke: rgba(2, 5, 11, 0.96);
+  stroke-width: 3.8px;
+  stroke-linejoin: round;
 }
 #wh-sector .sx-sys-name.key {
   fill: var(--sx-sys-key);
+  font-weight: 700;
 }
 #wh-sector .sx-res-tag {
   fill: var(--sx-edge-hi);
@@ -1099,14 +1429,39 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   stroke: var(--sx-ruler);
   fill: var(--sx-ruler);
 }
+#wh-sector .sx-course-glow {
+  stroke: var(--sx-acc);
+  stroke-width: 9px;
+  stroke-opacity: 0.24;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+#wh-sector .sx-course-glow.direct {
+  stroke: #f0824a;
+  stroke-opacity: 0.26;
+}
 #wh-sector .sx-course {
   stroke: var(--sx-acc-hi);
+  stroke-width: 2.4px;
+  stroke-linecap: round;
+}
+#wh-sector .sx-course.direct {
+  stroke: #ff9c68;
 }
 #wh-sector .sx-course-end {
-  stroke: var(--sx-acc);
+  stroke: var(--sx-acc-hi);
+  stroke-width: 1.8px;
+}
+#wh-sector .sx-course-pill {
+  fill: rgba(4, 8, 16, 0.94);
+  stroke: color-mix(in srgb, var(--sx-acc) 75%, var(--sx-edge-hi));
+  stroke-width: 1px;
+  pointer-events: none;
 }
 #wh-sector .sx-course-lbl {
-  fill: var(--sx-acc-hi);
+  fill: #ffffff;
+  stroke: none;
+  letter-spacing: 0.05em;
 }
 
 /* Живописные миниатюры кораблей и перетаскивание на карте */
@@ -1117,18 +1472,27 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   cursor: grabbing;
 }
 #wh-sector .sx-ship .disc {
-  fill: color-mix(in srgb, var(--c) 20%, rgba(4, 7, 14, 0.72));
-  stroke: var(--c);
+  fill: color-mix(in srgb, var(--c) 24%, rgba(3, 6, 14, 0.88));
+  stroke: color-mix(in srgb, var(--c) 82%, #ffffff);
   stroke-width: 1.5px;
-  stroke-opacity: 0.88;
+  stroke-opacity: 0.92;
   filter: none;
 }
 #wh-sector .sx-ship .ship-art {
   pointer-events: none;
 }
 #wh-sector .sx-ship .nm-bg {
-  fill: rgba(5, 8, 16, 0.90);
-  stroke: color-mix(in srgb, var(--c) 70%, var(--sx-edge-hi));
+  fill: rgba(4, 7, 15, 0.94);
+  stroke: color-mix(in srgb, var(--c) 58%, var(--sx-edge-soft));
+  stroke-width: 0.95px;
+}
+#wh-sector .sx-ship .nm-bar {
+  fill: var(--c);
+  pointer-events: none;
+}
+#wh-sector .sx-ship .nm {
+  fill: #f4efe2;
+  stroke: none;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -1357,7 +1721,11 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   border-color: var(--sx-edge-hi);
 }
 #wh-sector .sx-hint {
-  padding: 7px 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 82%;
+  padding: 7px 14px;
   border: 0 solid transparent;
   border-radius: 0;
   color: var(--sx-ink);
@@ -1366,10 +1734,60 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   border-image-slice: var(--rt-chat-panel-slice, 78) fill;
   border-image-width: 8px;
   border-image-repeat: stretch;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.8);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.85);
+  pointer-events: auto;
+  z-index: 6;
+}
+#wh-sector .sx-hint .sx-hint-tx {
+  display: block;
+  font-family: "WH PT Serif", Georgia, "Segoe UI", serif;
+  font-variant: normal;
+  text-transform: none;
+  font-size: calc(12px + var(--wfz, 0px));
+  line-height: 1.38;
+}
+#wh-sector .sx-hint .sx-hint-tx i {
+  margin-right: 6px;
+}
+#wh-sector .sx-hint .sx-hint-tx b {
+  color: var(--sx-acc-hi);
 }
 #wh-sector .sx-hint i {
   color: var(--sx-acc);
+}
+#wh-sector .sx-hint .sx-hint-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+}
+#wh-sector .sx-hint .sx-hint-acts button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--sx-edge);
+  border-radius: 2px;
+  background: var(--sx-well);
+  color: var(--sx-ink-hi);
+  font: 700 calc(10.5px + var(--wfz, 0px)) var(--f-label);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+#wh-sector .sx-hint .sx-hint-acts button:hover {
+  border-color: var(--sx-acc-hi);
+  color: #ffffff;
+}
+#wh-sector .sx-hint .sx-hint-acts button.go {
+  border-color: var(--sx-acc);
+  background: color-mix(in srgb, var(--sx-acc) 26%, var(--sx-well));
+  color: #ffffff;
+}
+#wh-sector .sx-hint .sx-hint-acts button.bad {
+  border-color: color-mix(in srgb, var(--sx-danger) 65%, var(--sx-edge));
+  color: var(--sx-danger);
 }
 
 /* Всплывающая карточка сканирования у курсора — 9-slice реликвариевая рамка */
@@ -1390,39 +1808,176 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
 #wh-sector .sv-hover small {
   color: var(--sx-acc);
 }
+#wh-sector .sv-hover .hc-desc,
+#wh-sector .sv-hover p {
+  font-family: "WH PT Serif", Georgia, "Segoe UI", serif;
+  font-variant: normal;
+  text-transform: none;
+  letter-spacing: 0.01em;
+  font-size: calc(12px + var(--wfz, 0px));
+  line-height: 1.42;
+  color: var(--sx-ink);
+}
 #wh-sector .sv-hover .hc-hint {
   color: var(--sx-ink-dim);
+  font-variant: normal;
+  text-transform: none;
 }
 
-/* Панель инструментов редактора карты (ГМ) */
+/* Панель инструментов редактора карты (ГМ) — удобная студия с подписями и группами */
+#wh-sector .sx-body {
+  grid-template-columns: auto minmax(0, 1fr) clamp(380px, 25vw, 444px);
+}
+#wh-sector .px {
+  grid-template-columns: clamp(275px, 20vw, 330px) minmax(0, 1fr) clamp(360px, 26vw, 450px);
+}
+#wh-sector .sx-sec-pick {
+  max-width: 280px;
+}
 #wh-sector .sx-tools {
-  padding: 7px 6px;
-  gap: 5px;
+  width: 192px;
+  padding: 9px 8px 12px;
+  gap: 10px;
   border-right: 1.5px solid var(--sx-edge);
   background:
-    linear-gradient(180deg, rgba(4, 7, 12, 0.52), rgba(3, 5, 10, 0.78)),
+    linear-gradient(180deg, rgba(4, 7, 12, 0.62), rgba(3, 5, 10, 0.86)),
     var(--cs-canvas-url, url("../../assets/rogue-trader/sheet/cs-canvas-bg-imperium.webp")) center top / cover no-repeat;
+  box-shadow: inset -6px 0 16px rgba(0, 0, 0, 0.52);
+}
+#wh-sector .sx-tools:empty {
+  width: 0;
+  padding: 0;
+  border: none;
+}
+#wh-sector .sx-tools-hd {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 6px 7px;
+  border-bottom: 1px solid var(--sx-edge-soft);
+  font: 700 calc(11px + var(--wfz, 0px)) var(--f-label);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--sx-acc-hi);
+}
+#wh-sector .sx-tools-grp {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+#wh-sector .sx-tools-grp > small {
+  padding: 0 4px 2px;
+  font: 700 calc(9.5px + var(--wfz, 0px)) var(--f-label);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--sx-ink-faint);
 }
 #wh-sector .sx-tool {
+  width: 100%;
+  height: auto;
+  min-height: 31px;
+  padding: 5px 9px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  text-decoration: none;
   border: 0 solid transparent;
   border-radius: 0;
-  color: var(--sx-ink-dim);
+  color: var(--sx-ink);
   background: transparent;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
   border-image-slice: 26 34 26 34 fill;
   border-image-width: 6px 8px;
   border-image-repeat: stretch;
+  font: 600 calc(11.5px + var(--wfz, 0px)) var(--f-label);
+  letter-spacing: 0.02em;
+  transition: color 0.14s ease, box-shadow 0.14s ease;
+}
+#wh-sector .sx-tool i {
+  width: 15px;
+  text-align: center;
+  flex: none;
+  color: var(--sx-edge-hi);
+}
+#wh-sector .sx-tool span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 #wh-sector .sx-tool:hover {
   color: #ffffff;
   box-shadow: inset 0 0 10px var(--sx-rim-glow);
 }
 #wh-sector .sx-tool.active {
+  color: #ffffff;
+  box-shadow: inset 0 0 16px var(--sx-acc-dim), 0 0 10px var(--sx-acc-glow);
+}
+#wh-sector .sx-tool.active i {
   color: var(--sx-acc-hi);
-  box-shadow: inset 0 0 14px var(--sx-acc-dim), 0 0 10px var(--sx-acc-glow);
+}
+#wh-sector .sx-tool.is-danger i {
+  color: var(--sx-danger);
+}
+#wh-sector .sx-tool.is-danger.active {
+  color: #ffdad6;
+  box-shadow: inset 0 0 16px var(--sx-danger-bg), 0 0 10px color-mix(in srgb, var(--sx-danger) 50%, transparent);
+}
+#wh-sector .sx-tool-sub {
+  margin: 2px 0 3px;
+  padding: 6px 7px;
+  border: 1px solid var(--sx-edge-soft);
+  border-left: 2px solid var(--sx-acc);
+  background: rgba(4, 7, 12, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+#wh-sector .sx-tool-sub > small {
+  font: 700 calc(9.5px + var(--wfz, 0px)) var(--f-label);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sx-acc-hi);
+}
+#wh-sector .sx-tool-chips {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+#wh-sector .sx-tchip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 1px solid var(--sx-edge-soft);
+  background: rgba(6, 10, 16, 0.72);
+  color: var(--sx-ink-dim);
+  font: 600 calc(10.5px + var(--wfz, 0px)) var(--f-label);
+  cursor: pointer;
+  text-decoration: none;
+}
+#wh-sector .sx-tchip i {
+  width: 13px;
+  text-align: center;
+  color: var(--c, var(--sx-acc));
+}
+#wh-sector .sx-tchip:hover {
+  color: #ffffff;
+  border-color: var(--c, var(--sx-edge-hi));
+}
+#wh-sector .sx-tchip.on {
+  color: #ffffff;
+  border-color: var(--c, var(--sx-acc-hi));
+  background: color-mix(in srgb, var(--c, var(--sx-acc)) 26%, rgba(8, 12, 18, 0.92));
 }
 #wh-sector .sx-tools-sep {
   background: var(--sx-edge-soft);
+}
+#wh-sector .sx-edit-checks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 8px;
+  margin: 6px 0 8px;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -1554,14 +2109,35 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   box-shadow: inset 0 0 10px var(--sx-danger-bg);
 }
 
-/* Вкладки досье */
+/* Вкладки досье — чистая сетка без обрезанных «ПРАВ… / Т… / РЕСУР…» */
 #wh-sector .ix-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  padding: 4px 6px 0;
   border-top-color: var(--sx-edge-soft);
-  background: rgba(0, 0, 0, 0.36);
+  background: rgba(0, 0, 0, 0.42);
+}
+#wh-sector .ix-tabs:has(> a:nth-child(5)) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  padding: 5px 6px 6px;
 }
 #wh-sector .ix-tabs a {
+  padding: 7px 5px 6px;
+  gap: 4px;
+  letter-spacing: 0.04em;
+  font-size: calc(10px + var(--wfz, 0px));
   color: var(--sx-ink-dim);
   transition: color 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+}
+#wh-sector .ix-tabs:has(> a:nth-child(5)) a {
+  padding: 5px 4px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-bottom: 2px solid transparent;
+  background: rgba(8, 12, 18, 0.52);
+  border-radius: 2px;
 }
 #wh-sector .ix-tabs a:hover {
   color: var(--sx-ink-hi);
@@ -1570,6 +2146,9 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   color: var(--sx-ink-hi);
   border-bottom-color: var(--sx-acc);
   background: linear-gradient(0deg, var(--sx-acc-dim), transparent);
+}
+#wh-sector .ix-tabs a[data-itab$=":edit"] {
+  color: var(--sx-acc-hi);
 }
 #wh-sector .ix-tabs a em {
   color: var(--sx-ink-hi);
@@ -1731,8 +2310,14 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
 #wh-sector .sx-res b     { color: var(--sx-ink-hi); }
 
 #wh-sector .sx-desc {
-  padding: 10px 13px;
+  padding: 11px 14px;
   color: var(--sx-ink);
+  font-family: "WH PT Serif", Georgia, "Segoe UI", serif !important;
+  font-variant: normal !important;
+  text-transform: none !important;
+  font-size: calc(13px + var(--wfz, 0px)) !important;
+  line-height: 1.54 !important;
+  letter-spacing: 0.01em !important;
   border: 0 solid transparent;
   background: transparent;
   border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
@@ -1744,6 +2329,11 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
 #wh-sector .ix-note.call,
 #wh-sector .sx-callout {
   padding: 9px 12px;
+  font-family: "WH PT Serif", Georgia, "Segoe UI", serif !important;
+  font-variant: normal !important;
+  text-transform: none !important;
+  font-size: calc(12.5px + var(--wfz, 0px)) !important;
+  line-height: 1.48 !important;
   border: 0 solid transparent;
   background: transparent;
   border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
@@ -1754,6 +2344,11 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
 }
 #wh-sector .ix-note.rule {
   padding: 8px 12px;
+  font-family: "WH PT Serif", Georgia, "Segoe UI", serif !important;
+  font-variant: normal !important;
+  text-transform: none !important;
+  font-size: calc(12.5px + var(--wfz, 0px)) !important;
+  line-height: 1.48 !important;
   border: 0 solid transparent;
   background: transparent;
   border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
@@ -1810,9 +2405,16 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   background: var(--sx-well);
 }
 #wh-sector .sx-fld :is(input[type="text"], input[type="number"], select, textarea),
-#wh-sector .sx-shipplace :is(select, input[type="text"]) {
-  padding-left: 8px;
-  padding-right: 8px;
+#wh-sector .sx-shipplace :is(select, input[type="text"]),
+#wh-sector .px-edict select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 5px 10px;
+  line-height: 1.28;
+  font-family: var(--cs-f-ui, var(--f-label));
+  font-size: calc(12.5px + var(--wfz, 0px));
   color: var(--sx-ink-hi);
   border: 0 solid transparent;
   border-radius: 0;
@@ -1822,7 +2424,79 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   border-image-width: 6px 8px;
   border-image-repeat: stretch;
 }
+#wh-sector .sx-fld :is(input[type="text"], input[type="number"], select),
+#wh-sector .sx-shipplace :is(select, input[type="text"]),
+#wh-sector .px-edict select {
+  height: auto;
+  min-height: 32px;
+}
+#wh-sector .sx-fld select,
+#wh-sector .sx-shipplace select,
+#wh-sector .px-edict select,
+.warhammer-dbc.wh-sx-dlg select {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#wh-sector .sx-fld select::picker-icon,
+#wh-sector .sx-shipplace select::picker-icon,
+#wh-sector .px-edict select::picker-icon,
+.warhammer-dbc.wh-sx-dlg select::picker-icon {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding-left: 6px;
+  color: var(--sx-edge-hi);
+}
+#wh-sector .sx-fld > span {
+  line-height: 1.25;
+  letter-spacing: 0.09em;
+  color: var(--sx-ink-dim);
+}
+#wh-sector .px-hint,
+#wh-sector .px-edict small {
+  font-family: var(--cs-f-body, "WH Spectral", Georgia, serif);
+  font-size: calc(11.5px + var(--wfz, 0px));
+  line-height: 1.42;
+  color: var(--sx-ink-dim);
+}
+#wh-sector .px-checkgrid {
+  gap: 5px;
+}
+#wh-sector .px-pill {
+  min-height: 32px;
+  padding: 5px 8px;
+  line-height: 1.24;
+  font-size: calc(11.5px + var(--wfz, 0px));
+}
+#wh-sector .px-pill i {
+  flex: 0 0 auto;
+}
+#wh-sector .px-pill span {
+  min-width: 0;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: break-word;
+}
+#wh-sector .px-costs label {
+  min-height: 32px;
+  padding: 4px 8px;
+}
+#wh-sector .px-costs input {
+  height: 24px;
+  line-height: 1.2;
+  padding: 1px 6px;
+  box-sizing: border-box;
+}
+#wh-sector .px-crisis-card header > div:first-of-type {
+  flex: 1 1 auto;
+  min-width: 0;
+}
 #wh-sector .sx-fld :is(input, select, textarea):focus,
+#wh-sector .px-edict select:focus,
 #wh-sector .sx-shipplace select:focus {
   box-shadow: 0 0 10px var(--sx-acc-glow);
   outline: none;
@@ -1947,9 +2621,16 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
 #wh-sector .px-pf-meta > span { color: var(--sx-ink-hi); }
 #wh-sector .px-pf-meta > em   { color: var(--sx-ink-dim); }
 
+#wh-sector .px-w-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
 #wh-sector .px-pf-acts button,
 #wh-sector .px-cycle-acts button,
 #wh-sector .px-w-acts button {
+  min-width: 0;
   border: 0 solid transparent;
   border-radius: 0;
   color: var(--sx-edge-hi);
@@ -1959,6 +2640,11 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   border-image-width: 6px 8px;
   border-image-repeat: stretch;
 }
+#wh-sector .px-w-acts button:is(.px-mini, [data-pact="pacify"], [data-pact="world-meta"], [data-pact="tithe"], [data-pact="capital"]) {
+  flex: 0 0 28px;
+  width: 28px;
+  padding: 0;
+}
 #wh-sector .px-pf-acts button:hover:not(:disabled),
 #wh-sector .px-cycle-acts button:hover:not(:disabled),
 #wh-sector .px-w-acts button:hover:not(:disabled) {
@@ -1966,9 +2652,14 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   box-shadow: inset 0 0 10px var(--sx-acc-dim), 0 0 8px var(--sx-acc-glow);
 }
 #wh-sector .px-pf-acts button.go,
-#wh-sector .px-cycle-acts button.go {
+#wh-sector .px-cycle-acts button.go,
+#wh-sector .px-w-acts button.go {
   color: #ffffff;
-  box-shadow: inset 0 0 14px var(--sx-rim-glow);
+  background: transparent;
+  box-shadow: inset 0 0 14px var(--sx-acc-dim), 0 0 8px var(--sx-acc-glow);
+}
+#wh-sector .px-world.dim {
+  opacity: 0.88;
 }
 #wh-sector .px-cycle-acts button.on,
 #wh-sector .px-w-acts button.on {
@@ -2099,12 +2790,38 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
 }
 #wh-sector .px-raw.on i { color: var(--sx-acc-hi); }
 
-/* Правая колонка Протектората (Баланс, Контракты, Указы, Флот, Кризисы, Летопись) */
+/* Правая колонка Протектората (Баланс, Патент, Договоры, Флот, События, Справка, ГМ) */
 #wh-sector .px-tabs {
   background:
     linear-gradient(180deg, rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.48)),
     var(--cs-header-url, url("../../assets/rogue-trader/sheet/cs-header-imperium.webp")) center / cover no-repeat;
   border-bottom-color: var(--sx-edge);
+}
+#wh-sector .px-tabs:has(> a:nth-child(7)) {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 3px;
+  padding: 5px 6px 6px;
+}
+#wh-sector .px-tabs:has(> a:nth-child(7)) > a:nth-child(-n+4) {
+  grid-column: span 3;
+}
+#wh-sector .px-tabs:has(> a:nth-child(7)) > a:nth-child(n+5) {
+  grid-column: span 4;
+}
+#wh-sector .px-tabs a {
+  padding: 6px 4px 5px;
+  gap: 3px;
+  font-size: calc(10px + var(--wfz, 0px));
+  line-height: 1.15;
+  text-align: center;
+}
+#wh-sector .px-tabs a span {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 #wh-sector .sx-balgrp h4 {
   margin: 10px 0 6px;
@@ -2212,6 +2929,14 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   font-family: var(--f-label);
 }
 .warhammer-dbc.wh-sx-dlg :is(input[type="text"], input[type="number"], select, textarea) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 5px 10px;
+  line-height: 1.3;
+  font-family: var(--cs-f-ui, var(--f-label));
+  font-size: calc(12.5px + var(--wfz, 0px));
   color: var(--sx-ink-hi);
   border: 0 solid transparent;
   border-radius: 0;
@@ -2220,6 +2945,10 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   border-image-slice: 40 50 40 50 fill;
   border-image-width: 6px 8px;
   border-image-repeat: stretch;
+}
+.warhammer-dbc.wh-sx-dlg :is(input[type="text"], input[type="number"], select) {
+  height: auto;
+  min-height: 32px;
 }
 .warhammer-dbc.wh-sx-dlg .dialog-buttons button {
   border: 0 solid transparent;
@@ -2555,22 +3284,99 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   height: 102%;
 }
 
-/* Разнесение планет по квадрантам (работает и в движении, и на паузе / wh-anim-off) */
-#wh-sector .sv-orbit {
-  transform: rotate(var(--ang, 0deg));
+/* HD-орбиты без заморозки масштаба композитора Chromium:
+   убираем CSS-анимации вращения и off-screen drop-shadow с <img>, чтобы 512px станции и планеты
+   оставались кристально чёткими на любом приближении! */
+/* True 1:1 Screen-Space HD System Camera — 512px станции, планеты и пояса всегда в нативных экранных пикселях */
+#wh-sector .sv-cam.sv-cam-hd {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: none !important;
 }
-#wh-sector .sv-upright {
-  transform: rotate(calc(var(--ang, 0deg) * -1));
+#wh-sector .sv-cam.sv-cam-hd > .sv-back {
+  width: 100%;
+  height: 100%;
 }
-#wh-sector .sv-glyph.art.art-up img {
-  transform: rotate(calc(var(--ang, 0deg) * -1));
+#wh-sector .sv-cam.sv-cam-hd .sv-sun {
+  --d: calc(var(--d0, 84px) * var(--sv-s, 1));
 }
-#wh-sector .sv-moon-orbit {
-  transform: rotate(var(--mang, 0deg));
+#wh-sector .sv-cam.sv-cam-hd .sv-body,
+#wh-sector .sv-cam.sv-cam-hd .sv-moon,
+#wh-sector .sv-cam.sv-cam-hd .sv-glyph.art {
+  --sz: calc(var(--sz0, 44px) * var(--sv-s, 1));
 }
-#wh-sector .sv-moon-up,
-#wh-sector .sv-glyph.art.art-mup img {
-  transform: rotate(calc((var(--ang, 0deg) + var(--mang, 0deg)) * -1));
+#wh-sector .sv-cam.sv-cam-hd .sv-belt .sv-belt-art {
+  width: calc(var(--diam0, 600px) * var(--sv-s, 1));
+  height: calc(var(--diam0, 600px) * var(--sv-s, 1));
+}
+#wh-sector .sv-cam.sv-cam-hd .sv-mark.m-derelict .sv-glyph.art { --sz0: 66px; }
+#wh-sector .sv-cam.sv-cam-hd .sv-mark.m-warpGate .sv-glyph.art { --sz0: 58px; }
+#wh-sector .sv-cam.sv-cam-hd .sv-mark.m-anomaly .sv-glyph.art  { --sz0: 62px; }
+#wh-sector .sv-cam.sv-cam-hd .sv-mark.m-signal .sv-glyph.art   { --sz0: 52px; }
+#wh-sector .sv-cam.sv-cam-hd .sv-mark.m-other .sv-glyph.art    { --sz0: 46px; }
+#wh-sector .sv-cam.sv-cam-hd .sv-mark.far .sv-glyph.art        { --sz0: 30px; }
+#wh-sector .sv-cam.sv-cam-hd .sv-cloud.c-asteroidField img     { width: calc(176px * var(--sv-s, 1)); height: calc(176px * var(--sv-s, 1)); }
+#wh-sector .sv-cam.sv-cam-hd .sv-cloud.c-asteroidCluster img   { width: calc(148px * var(--sv-s, 1)); height: calc(148px * var(--sv-s, 1)); }
+#wh-sector .sv-cam.sv-cam-hd .sv-cloud.c-dustCloud img         { width: calc(156px * var(--sv-s, 1)); height: calc(156px * var(--sv-s, 1)); }
+#wh-sector .sv-cam.sv-cam-hd .sv-cloud.c-radiationField img    { width: calc(128px * var(--sv-s, 1)); height: calc(128px * var(--sv-s, 1)); }
+#wh-sector .sv-cam.sv-cam-hd .sv-cloud.c-gravityRiptide img    { width: calc(108px * var(--sv-s, 1)); height: calc(108px * var(--sv-s, 1)); }
+#wh-sector .sv-cam.sv-cam-hd .sv-cloud.far img                 { width: calc(58px * var(--sv-s, 1));  height: calc(58px * var(--sv-s, 1)); }
+#wh-sector .sv-cam.sv-cam-hd .sv-mv .sv-glyph.sv-mv-point      { --sz: clamp(32px, calc(56px * var(--sv-s, 1)), 74px); }
+#wh-sector .sv-cam.sv-cam-hd .sv-umbra {
+  height: calc(var(--sz, 36px) * 5.0 + 110px * var(--sv-s, 1));
+}
+#wh-sector .sv-orbit.sv-orb-hd {
+  width: 0;
+  height: 0;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  animation: none !important;
+  transform: none !important;
+}
+#wh-sector .sv-orbit.sv-orb-hd > .sv-carrier {
+  left: 0;
+  top: 0;
+}
+#wh-sector .sv-orbit.sv-orb-hd .sv-upright {
+  animation: none !important;
+  transform: none !important;
+}
+#wh-sector .sv-orbit.sv-orb-hd .sv-glyph.art,
+#wh-sector .sv-orbit.sv-orb-hd .sv-glyph.art img,
+#wh-sector .sv-moon-orbit.sv-moon-hd .sv-glyph.art,
+#wh-sector .sv-moon-orbit.sv-moon-hd .sv-glyph.art img {
+  animation: none !important;
+  transform: none !important;
+  filter: none;
+}
+#wh-sector .sv-moon-orbit.sv-moon-hd {
+  width: 0;
+  height: 0;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  animation: none !important;
+  transform: none !important;
+}
+#wh-sector .sv-moon-orbit.sv-moon-hd > .sv-moon {
+  left: 0;
+  top: 0;
+}
+#wh-sector .sv-moon-orbit.sv-moon-hd .sv-moon-up {
+  animation: none !important;
+  transform: none !important;
+}
+#wh-sector .sv-belt.sv-belt-hd {
+  animation: none !important;
+  transform: none !important;
+}
+#wh-sector .sv-mark .sv-glyph.art {
+  filter: none;
+}
+#wh-sector .sv-body .sv-umbra {
+  transform-origin: 50% 100%;
 }
 
 /* Дальняя астролябия, подписи зон, расстояние маркера корабля и панорама «вдали» */
@@ -2799,3 +3605,498 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   stroke-dasharray: 4 7;
   stroke-opacity: 0.65;
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   10. БЫСТРЫЙ МОСТИК ФЛОТА НА КАРТЕ СЕКТОРА (.sx-helm) И ПРЕДПРОСМОТР КУРСА
+   ═══════════════════════════════════════════════════════════════════════════ */
+#wh-sector .sx-helm-slot {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  z-index: 4;
+  max-width: calc(100% - 210px);
+  pointer-events: none;
+}
+#wh-sector .sx-mapwrap.in-sys .sx-helm-slot { display: none; }
+#wh-sector .sx-mapwrap:has(.sx-helm) .sx-hint { bottom: 60px; }
+#wh-sector .sx-mapwrap:has(.sx-helm) .sx-compass { bottom: 62px; }
+
+#wh-sector .sx-helm {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 7px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px 8px 4px 6px;
+  border: 6px solid transparent;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: 7px;
+  border-image-repeat: stretch;
+  background: color-mix(in srgb, var(--sx-bg-0, #06090e) 92%, transparent);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.88);
+  color: var(--sx-ink-hi);
+}
+#wh-sector .sx-helm-id {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  min-width: 0;
+  flex: 0 0 auto;
+  transition: filter 0.14s ease;
+}
+#wh-sector .sx-helm-id:hover { filter: brightness(1.16); }
+#wh-sector .sx-helm-ico {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  object-fit: cover;
+  border-radius: 3px;
+  border: 1px solid var(--sx-edge);
+  background: #04070c;
+}
+#wh-sector .sx-helm-tx {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  line-height: 1.1;
+}
+#wh-sector .sx-helm-nm {
+  font: 700 11.5px/1.15 var(--cs-f-title, var(--f-engrave, "WH Spectral SC", Georgia, serif));
+  color: var(--sx-ink-hi);
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+#wh-sector .sx-helm-pick {
+  height: 23px;
+  min-width: 156px;
+  max-width: 260px;
+  padding: 0 22px 0 7px;
+  border: 1px solid var(--sx-edge);
+  border-radius: 2px;
+  background: rgba(5, 8, 13, 0.92);
+  color: var(--sx-ink-hi);
+  font: 700 11.5px/1 var(--cs-f-title, "WH Spectral SC", Georgia, serif);
+}
+/* Адаптивное вмещение текста в строках досье, KPI-плитках и заголовках без обрубания названий */
+#wh-sector .ix-title b,
+#wh-sector .ix-title em {
+  line-height: 1.22;
+  overflow-wrap: break-word;
+}
+#wh-sector .ix-kpis small {
+  font-size: calc(9.5px + var(--wfz, 0px));
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+}
+#wh-sector .ix-row {
+  flex-wrap: wrap;
+  row-gap: 2px;
+  padding: 6px 8px;
+}
+#wh-sector .ix-row .nm {
+  flex: 1 1 56%;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.24;
+  overflow-wrap: anywhere;
+}
+#wh-sector .ix-row em {
+  flex: 0 1 auto;
+  max-width: 100%;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  text-align: right;
+  line-height: 1.24;
+}
+#wh-sector .sx-helm-tx small {
+  font: 600 9.5px/1.1 var(--cs-f-ui, "WH Cuprum", sans-serif);
+  color: var(--sx-ink-dim);
+  white-space: nowrap;
+}
+#wh-sector .sx-helm-tx small .bad { color: var(--sx-danger); font-weight: 700; }
+
+#wh-sector .sx-helm-sep {
+  width: 1px;
+  height: 22px;
+  flex: 0 0 1px;
+  background: color-mix(in srgb, var(--sx-edge) 45%, transparent);
+}
+#wh-sector .sx-helm-route {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 600 11px/1.15 var(--cs-f-ui, "WH Cuprum", sans-serif);
+  white-space: nowrap;
+  min-width: 0;
+}
+#wh-sector .sx-helm-route i { color: var(--sx-edge-hi); font-size: 10.5px; }
+#wh-sector .sx-helm-route b { color: #ffffff; font-family: var(--cs-f-title, "WH Spectral SC", Georgia, serif); }
+#wh-sector .sx-helm-route em {
+  font-style: normal;
+  font-family: var(--cs-f-num, "WH Jura", sans-serif);
+  font-variant-numeric: tabular-nums;
+  color: var(--sx-acc-hi, var(--sx-edge-hi));
+}
+
+#wh-sector .sx-helm-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+  flex: 0 0 auto;
+}
+#wh-sector .sx-helm-acts button {
+  height: 26px;
+  padding: 0 7px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
+  border-image-slice: 26 34 26 34 fill;
+  border-image-width: 5px 6px;
+  border-image-repeat: stretch;
+  color: var(--sx-edge-hi);
+  font: 700 10.5px/1 var(--cs-f-ui, "WH Cuprum", sans-serif);
+  letter-spacing: 0.03em;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: filter 0.13s ease, color 0.13s ease;
+}
+#wh-sector .sx-helm-acts button:hover { filter: brightness(1.22); color: #ffffff; }
+#wh-sector .sx-helm-acts button.go {
+  color: #ffffff;
+  filter: drop-shadow(0 0 6px var(--sx-acc-glow));
+}
+#wh-sector .sx-helm-acts button.on {
+  color: var(--sx-acc-hi);
+  box-shadow: inset 0 0 12px var(--sx-acc-dim);
+}
+#wh-sector .sx-helm-acts button.bad { color: var(--sx-danger); }
+#wh-sector .sx-helm-acts button.icon-only { padding: 0 7px; }
+#wh-sector .sx-helm-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: 600 10.5px/1 var(--cs-f-ui, "WH Cuprum", sans-serif);
+  color: var(--sx-ink-dim);
+  padding: 0 3px;
+  white-space: nowrap;
+}
+#wh-sector .sx-helm-tip i { color: var(--sx-edge); font-size: 10px; }
+
+/* Множитель стабильности рядом с формулой отрезка в досье курса */
+#wh-sector .sx-leg b {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+#wh-sector .sx-leg-mult {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--sx-edge) 50%, transparent);
+  background: rgba(0, 0, 0, 0.42);
+  color: var(--sx-edge-hi);
+}
+
+/* Живой пунктир предпросмотра курса при наведении на звезду */
+#wh-sector .sx-course-preview {
+  fill: none;
+  stroke: var(--sx-edge-hi, #e8ca82);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 8 6;
+  stroke-opacity: 0.88;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+  filter: drop-shadow(0 0 5px var(--sx-acc-glow));
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   11. ПРОТЕКТОРАТ v0.7.0 — ДИПЛОМАТИЯ, РУКОПИСНЫЕ ХАРТИИ И ПРОФИЛИ МИРОВ
+   ═══════════════════════════════════════════════════════════════════════════ */
+#wh-sector .px-w-traits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+#wh-sector .px-wtrait {
+  display: inline-flex;
+  align-items: center;
+  padding: 1.5px 6px;
+  font: 600 9.5px/1.2 var(--cs-f-ui, "WH Cuprum", sans-serif);
+  letter-spacing: 0.04em;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--sx-edge) 40%, transparent);
+  background: rgba(6, 10, 16, 0.84);
+  color: var(--sx-ink);
+  cursor: help;
+}
+#wh-sector .px-wtrait.t-class { border-color: color-mix(in srgb, var(--sx-edge-hi) 68%, transparent); color: var(--sx-edge-hi); }
+#wh-sector .px-wtrait.t-good  { border-color: rgba(114, 214, 152, 0.5); color: #9be8b8; background: rgba(24, 62, 42, 0.36); }
+#wh-sector .px-wtrait.t-mix   { border-color: rgba(224, 168, 86, 0.48); color: #f0ca86; background: rgba(74, 52, 18, 0.32); }
+#wh-sector .px-wtrait.t-warn  { border-color: rgba(224, 96, 96, 0.55);  color: #f49b9b; background: rgba(86, 22, 26, 0.36); }
+
+/* Дипломатия Протектората (.px-dip-card) */
+#wh-sector .px-dip-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  border: 1px solid color-mix(in srgb, var(--dc, var(--sx-edge)) 42%, transparent);
+  border-left: 3px solid var(--dc, var(--sx-edge));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--dc, var(--sx-edge)) 9%, rgba(8, 12, 20, 0.92)), rgba(5, 8, 14, 0.94));
+}
+#wh-sector .px-dip-top {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 7px;
+}
+#wh-sector .px-dip-img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  border: 1px solid color-mix(in srgb, var(--dc, var(--sx-edge)) 60%, #000);
+  border-radius: 5px;
+  background: #060910;
+}
+#wh-sector .px-dip-id { min-width: 0; }
+#wh-sector .px-dip-id b { display: block; font: 700 12.5px/1.2 var(--cs-f-title, "WH Spectral SC", serif); color: var(--sx-ink-hi); }
+#wh-sector .px-dip-id small { display: block; font: 600 10px/1.2 var(--cs-f-ui, "WH Cuprum", sans-serif); color: var(--sx-ink-dim); margin-top: 2px; }
+#wh-sector .px-dip-val { font: 700 13px/1 var(--cs-f-num, "WH Jura", sans-serif); font-variant-numeric: tabular-nums; }
+#wh-sector .px-dip-tools,
+#wh-sector .px-cr-tools { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; }
+#wh-sector .px-dip-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  border: 1px solid color-mix(in srgb, var(--sx-edge) 50%, transparent);
+  background: rgba(154, 118, 44, 0.14);
+  color: var(--sx-edge-hi);
+  font: 600 10.5px/1.2 var(--cs-f-ui, "WH Cuprum", sans-serif);
+  cursor: pointer;
+}
+#wh-sector .px-dip-link:hover { border-color: var(--sx-edge-hi); color: #ffffff; }
+#wh-sector .px-dip-clause { font: italic 400 11px/1.38 var(--cs-f-body, "WH Spectral", serif); color: var(--sx-ink); }
+#wh-sector .px-dip-obl,
+#wh-sector .px-dip-note { font: 400 10.8px/1.38 var(--cs-f-body, "WH Spectral", serif); color: var(--sx-ink-dim); white-space: pre-wrap; }
+#wh-sector .px-dip-fx { display: flex; flex-wrap: wrap; gap: 4px; }
+#wh-sector .px-dip-fx span {
+  padding: 1px 6px;
+  font: 700 9.5px/1.2 var(--cs-f-num, "WH Jura", sans-serif);
+  border: 1px solid color-mix(in srgb, var(--dc, var(--sx-edge)) 45%, transparent);
+  background: rgba(5, 8, 14, 0.85);
+  color: var(--sx-ink-hi);
+}
+#wh-sector .px-dip-gmnote {
+  display: block;
+  padding: 4px 7px;
+  background: rgba(168, 118, 28, 0.16);
+  border-left: 2px solid #e6b85c;
+  color: #f4dca5;
+  font-size: 10.5px;
+  line-height: 1.38;
+  white-space: pre-wrap;
+}
+
+/* Рукописные контракты в списке Протектората */
+#wh-sector .px-charter-card {
+  border-left: 3px solid var(--ch-c, var(--sx-edge)) !important;
+}
+#wh-sector .px-charter-card.is-inactive { opacity: 0.72; }
+#wh-sector .px-charter-card > header.px-ch-hdr {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  margin-bottom: 5px;
+}
+#wh-sector .px-ch-hdr-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+#wh-sector .px-ch-hdr-top > i {
+  margin-top: 2px;
+  flex: none;
+}
+#wh-sector .px-ch-hdr-top b {
+  display: block;
+  line-height: 1.24;
+  overflow-wrap: break-word;
+}
+#wh-sector .px-ch-hdr-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+#wh-sector .px-ch-open { flex: 1 1 auto; min-width: 0; color: inherit; cursor: pointer; }
+#wh-sector .px-ch-open:hover b { color: #ffffff; text-decoration: underline; }
+#wh-sector .px-ch-pill {
+  padding: 1px 6px;
+  border: 1px solid color-mix(in srgb, var(--stc, #9ab38a) 55%, transparent);
+  color: var(--stc, #9ab38a);
+  background: rgba(4, 7, 13, 0.86);
+  font: 700 9px/1.2 var(--cs-f-ui, "WH Cuprum", sans-serif);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#wh-sector .px-ch-sub { font: 600 10px/1.25 var(--cs-f-ui, "WH Cuprum", sans-serif); color: var(--sx-ink-dim); margin-top: 2px; }
+#wh-sector .px-ch-pre { font: italic 400 11px/1.38 var(--cs-f-body, "WH Spectral", serif); color: var(--sx-edge-hi); margin-top: 3px; }
+#wh-sector .px-ch-oblsum { font: 600 10.5px/1.25 var(--cs-f-ui, "WH Cuprum", sans-serif); color: var(--sx-ink); margin-top: 3px; }
+#wh-sector .px-ch-warn { font: 600 10px/1.3 var(--cs-f-ui, "WH Cuprum", sans-serif); color: #f08e8e; margin-top: 3px; }
+#wh-sector .px-cr-links { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; font-size: 10.5px; color: var(--sx-edge-hi); }
+#wh-sector .px-cr-links a { color: var(--sx-edge-hi); text-decoration: underline; cursor: pointer; }
+#wh-sector .px-hist-note { white-space: pre-wrap; color: var(--sx-ink); }
+
+/* Иллюминированный просмотрщик грамоты / хартии (.px-charter) */
+.px-charter {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 2px solid color-mix(in srgb, var(--ch-c, #e2c26e) 58%, transparent);
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--ch-c, #e2c26e) 12%, transparent), transparent 65%),
+    linear-gradient(180deg, rgba(14, 17, 26, 0.96), rgba(8, 10, 16, 0.98));
+  color: var(--cs-ink, #e8e1d0);
+}
+.px-ch-head { display: flex; align-items: center; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid color-mix(in srgb, var(--ch-c, #e2c26e) 38%, transparent); }
+.px-ch-seal {
+  width: 52px;
+  height: 52px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  color: var(--ch-c, #e2c26e);
+  border: 2px solid var(--ch-c, #e2c26e);
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--ch-c, #e2c26e) 26%, #140f08), #07090f);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--ch-c, #e2c26e) 30%, transparent);
+}
+.px-ch-title small { display: block; font: 700 9.5px/1.2 var(--cs-f-ui, sans-serif); letter-spacing: 0.16em; color: var(--ch-c, #e2c26e); }
+.px-ch-title h3 { margin: 2px 0 4px; font: 700 17px/1.2 var(--cs-f-title, Georgia, serif); color: #fff8e6; }
+.px-ch-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 11px; color: var(--cs-muted, #9ea8ba); }
+.px-ch-st {
+  padding: 1px 7px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  border: 1px solid color-mix(in srgb, var(--stc, #9ab38a) 55%, transparent);
+  color: var(--stc, #9ab38a);
+  background: rgba(5, 8, 14, 0.85);
+}
+.px-ch-preamble {
+  margin: 0;
+  padding: 7px 11px;
+  border-left: 3px solid var(--ch-c, #e2c26e);
+  background: color-mix(in srgb, var(--ch-c, #e2c26e) 9%, rgba(5, 8, 14, 0.72));
+  font: italic 400 12.5px/1.45 var(--cs-f-body, Georgia, serif);
+  color: #f4e6c2;
+}
+.px-ch-clauses {
+  padding: 9px 11px;
+  background: rgba(4, 7, 13, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font: 400 12px/1.52 var(--cs-f-body, Georgia, serif);
+  white-space: pre-wrap;
+}
+.px-ch-sec { display: flex; flex-direction: column; gap: 5px; }
+.px-ch-sec-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 700 10.5px/1.2 var(--cs-f-ui, sans-serif);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ch-c, #e2c26e);
+}
+.px-ch-sec-h em { font-style: normal; font-family: var(--cs-f-num, monospace); color: #fff; }
+.px-ch-obls { display: flex; flex-direction: column; gap: 4px; }
+.px-ch-obl {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 5px 8px;
+  background: rgba(6, 10, 16, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12px;
+  cursor: pointer;
+}
+.px-ch-obl.is-done span { text-decoration: line-through; opacity: 0.62; }
+.px-charter .px-cchips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+.px-charter .px-cchips span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  font: 700 11.5px/1.2 var(--cs-f-num, "WH Jura", sans-serif);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(5, 8, 14, 0.85);
+}
+.px-charter .px-cchips img {
+  width: 14px;
+  height: 14px;
+  border: none;
+  flex: none;
+  object-fit: contain;
+}
+.px-charter .px-cchips .cost {
+  color: #f08e8e;
+  border-color: rgba(216, 106, 106, 0.5);
+}
+.px-charter .px-cchips .gain {
+  color: #9be8b8;
+  border-color: rgba(114, 214, 152, 0.48);
+}
+.px-ch-breach {
+  padding: 7px 10px;
+  border: 1px solid rgba(216, 106, 106, 0.45);
+  background: rgba(96, 20, 24, 0.25);
+  color: #f6b0b0;
+  font-size: 11.5px;
+}
+.px-ch-gmnote {
+  padding: 7px 10px;
+  border-left: 2px solid #e6b85c;
+  background: rgba(168, 118, 28, 0.16);
+  color: #f4dca5;
+  font-size: 11.5px;
+  white-space: pre-wrap;
+}
+
+/* Вспомогательные сетки диалогов Протектората */
+.px-lore-dlg { display: flex; flex-direction: column; gap: 8px; max-height: 70vh; overflow-y: auto; padding-right: 4px; }
+.px-dlg-row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.px-dlg-row4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.px-fold { padding: 6px 8px; border: 1px solid color-mix(in srgb, var(--cs-rim, #b8924a) 30%, transparent); background: rgba(4, 7, 13, 0.65); }
+.px-fold summary { cursor: pointer; font: 700 11px/1.3 var(--cs-f-ui, sans-serif); color: var(--cs-rim-hi, #e8ca82); letter-spacing: 0.04em; }
+.px-cropt-ed { padding: 7px 8px; margin-top: 6px; border: 1px solid rgba(255, 255, 255, 0.09); background: rgba(7, 11, 18, 0.8); display: flex; flex-direction: column; gap: 5px; }
+.px-imp-preview { padding: 7px 9px; margin-top: 6px; background: rgba(5, 9, 15, 0.82); border: 1px solid color-mix(in srgb, var(--cs-rim, #b8924a) 32%, transparent); font-size: 11.5px; line-height: 1.42; }
+.is-gm-fld textarea { border-color: rgba(230, 184, 92, 0.55) !important; background: rgba(34, 24, 8, 0.52) !important; }

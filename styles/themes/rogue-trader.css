@@ -30,6 +30,7 @@ html {
   --rt-wax:     #8f1814;
   --rt-sigil-url: url("../../assets/rogue-trader/icons/rt-aquila.webp");
   --rt-chassis-url: url("../../assets/rogue-trader/ui/rt-hud-chassis.webp");
+  --rt-dock-chassis-url: url("../../assets/rogue-trader/ui/rt-dock-chassis.webp");
   --rt-ship-chassis-url: url("../../assets/rogue-trader/ui/rt-ship-chassis.webp");
   --rt-finial-url: url("../../assets/rogue-trader/ui/rt-wing-finial.webp");
   --rt-chat-panel-url: url("../../assets/rogue-trader/ui/rt-chat-panel.webp");
@@ -44,6 +45,7 @@ html {
   --rt-rail-plate-url: url("../../assets/rogue-trader/ui/rt-rail-plate.webp");
   --rt-rail-btn-url: url("../../assets/rogue-trader/ui/rt-rail-btn.webp");
   --rt-rail-btn-act-url: url("../../assets/rogue-trader/ui/rt-rail-btn-active.webp");
+  --rt-fate-pip-url: url("../../assets/rogue-trader/sheet/fate-imperium.webp");
   --rt-ornament-filter: none;
   --rt-crt-well: #06150f;
   --rt-crt-edge: rgba(91, 240, 168, 0.28);
@@ -69,6 +71,7 @@ html.wh-theme-chaos {
   --rt-acc-glow: color-mix(in srgb, var(--wt-acc, #e2412f) 46%, transparent);
   --rt-sigil-url: url("../../assets/elite-icons/elite-khorne.webp");
   --rt-chassis-url: url("../../assets/rogue-trader/ui/rt-hud-chassis-khorne.webp");
+  --rt-dock-chassis-url: url("../../assets/rogue-trader/ui/rt-dock-chassis-khorne.webp");
   --rt-ship-chassis-url: url("../../assets/rogue-trader/ui/rt-ship-chassis-khorne.webp");
   --rt-finial-url: url("../../assets/rogue-trader/ui/rt-wing-finial-khorne.webp");
   --rt-chat-panel-url: url("../../assets/rogue-trader/ui/rt-chat-panel-khorne.webp");
@@ -83,6 +86,7 @@ html.wh-theme-chaos {
   --rt-rail-plate-url: url("../../assets/rogue-trader/ui/rt-rail-plate-khorne.webp");
   --rt-rail-btn-url: url("../../assets/rogue-trader/ui/rt-rail-btn-khorne.webp");
   --rt-rail-btn-act-url: url("../../assets/rogue-trader/ui/rt-rail-btn-active-khorne.webp");
+  --rt-fate-pip-url: url("../../assets/rogue-trader/sheet/fate-khorne.webp");
   --rt-ornament-filter: hue-rotate(-14deg) saturate(1.14) brightness(0.86) contrast(1.1);
   --rt-crt-well: color-mix(in srgb, var(--wt-acc, #e2412f) 11%, #090303);
   --rt-crt-edge: color-mix(in srgb, var(--wt-acc, #e2412f) 34%, transparent);
@@ -94,6 +98,7 @@ html.wh-theme-chaos.wh-accent-nurgle {
   --rt-title:   #eef3dc; --rt-bone:    #dfe7c8; --rt-muted:   #9fb083;
   --rt-sigil-url: url("../../assets/elite-icons/elite-nurgle.webp");
   --rt-chassis-url: url("../../assets/rogue-trader/ui/rt-hud-chassis-nurgle.webp");
+  --rt-dock-chassis-url: url("../../assets/rogue-trader/ui/rt-dock-chassis-nurgle.webp");
   --rt-ship-chassis-url: url("../../assets/rogue-trader/ui/rt-ship-chassis-nurgle.webp");
   --rt-finial-url: url("../../assets/rogue-trader/ui/rt-wing-finial-nurgle.webp");
   --rt-chat-panel-url: url("../../assets/rogue-trader/ui/rt-chat-panel-nurgle.webp");
@@ -108,6 +113,7 @@ html.wh-theme-chaos.wh-accent-nurgle {
   --rt-rail-plate-url: url("../../assets/rogue-trader/ui/rt-rail-plate-nurgle.webp");
   --rt-rail-btn-url: url("../../assets/rogue-trader/ui/rt-rail-btn-nurgle.webp");
   --rt-rail-btn-act-url: url("../../assets/rogue-trader/ui/rt-rail-btn-active-nurgle.webp");
+  --rt-fate-pip-url: url("../../assets/rogue-trader/sheet/fate-nurgle.webp");
   --rt-ornament-filter: hue-rotate(24deg) saturate(0.84) brightness(0.90) contrast(1.06);
 }
 html.wh-theme-chaos.wh-accent-tzeentch {
@@ -117,6 +123,7 @@ html.wh-theme-chaos.wh-accent-tzeentch {
   --rt-title:   #f2ebff; --rt-bone:    #e3d7f8; --rt-muted:   #a796ca;
   --rt-sigil-url: url("../../assets/elite-icons/elite-tzeentch.webp");
   --rt-chassis-url: url("../../assets/rogue-trader/ui/rt-hud-chassis-tzeentch.webp");
+  --rt-dock-chassis-url: url("../../assets/rogue-trader/ui/rt-dock-chassis-tzeentch.webp");
   --rt-ship-chassis-url: url("../../assets/rogue-trader/ui/rt-ship-chassis-tzeentch.webp");
   --rt-finial-url: url("../../assets/rogue-trader/ui/rt-wing-finial-tzeentch.webp");
   --rt-chat-panel-url: url("../../assets/rogue-trader/ui/rt-chat-panel-tzeentch.webp");
@@ -131,6 +138,7 @@ html.wh-theme-chaos.wh-accent-tzeentch {
   --rt-rail-plate-url: url("../../assets/rogue-trader/ui/rt-rail-plate-tzeentch.webp");
   --rt-rail-btn-url: url("../../assets/rogue-trader/ui/rt-rail-btn-tzeentch.webp");
   --rt-rail-btn-act-url: url("../../assets/rogue-trader/ui/rt-rail-btn-active-tzeentch.webp");
+  --rt-fate-pip-url: url("../../assets/rogue-trader/sheet/fate-tzeentch.webp");
   --rt-ornament-filter: saturate(1.18) brightness(1.04) contrast(1.06);
 }
 html.wh-theme-chaos.wh-accent-slaanesh {
@@ -140,6 +148,7 @@ html.wh-theme-chaos.wh-accent-slaanesh {
   --rt-title:   #f9e8f6; --rt-bone:    #ecd6e9; --rt-muted:   #bf92b8;
   --rt-sigil-url: url("../../assets/elite-icons/elite-slaanesh.webp");
   --rt-chassis-url: url("../../assets/rogue-trader/ui/rt-hud-chassis-slaanesh.webp");
+  --rt-dock-chassis-url: url("../../assets/rogue-trader/ui/rt-dock-chassis-slaanesh.webp");
   --rt-ship-chassis-url: url("../../assets/rogue-trader/ui/rt-ship-chassis-slaanesh.webp");
   --rt-finial-url: url("../../assets/rogue-trader/ui/rt-wing-finial-slaanesh.webp");
   --rt-chat-panel-url: url("../../assets/rogue-trader/ui/rt-chat-panel-slaanesh.webp");
@@ -154,6 +163,7 @@ html.wh-theme-chaos.wh-accent-slaanesh {
   --rt-rail-plate-url: url("../../assets/rogue-trader/ui/rt-rail-plate-slaanesh.webp");
   --rt-rail-btn-url: url("../../assets/rogue-trader/ui/rt-rail-btn-slaanesh.webp");
   --rt-rail-btn-act-url: url("../../assets/rogue-trader/ui/rt-rail-btn-active-slaanesh.webp");
+  --rt-fate-pip-url: url("../../assets/rogue-trader/sheet/fate-slaanesh.webp");
   --rt-ornament-filter: hue-rotate(-52deg) saturate(0.65) brightness(1.02) contrast(1.06);
 }
 html.wh-theme-chaos.wh-accent-undivided {
@@ -163,6 +173,7 @@ html.wh-theme-chaos.wh-accent-undivided {
   --rt-title:   #f5ebd5; --rt-bone:    #e8dac0; --rt-muted:   #b4a082;
   --rt-sigil-url: url("../../assets/elite-icons/elite-chaos-undivided.webp");
   --rt-chassis-url: url("../../assets/rogue-trader/ui/rt-hud-chassis-undivided.webp");
+  --rt-dock-chassis-url: url("../../assets/rogue-trader/ui/rt-dock-chassis-undivided.webp");
   --rt-ship-chassis-url: url("../../assets/rogue-trader/ui/rt-ship-chassis-undivided.webp");
   --rt-finial-url: url("../../assets/rogue-trader/ui/rt-wing-finial-undivided.webp");
   --rt-chat-panel-url: url("../../assets/rogue-trader/ui/rt-chat-panel-undivided.webp");
@@ -177,6 +188,7 @@ html.wh-theme-chaos.wh-accent-undivided {
   --rt-rail-plate-url: url("../../assets/rogue-trader/ui/rt-rail-plate-undivided.webp");
   --rt-rail-btn-url: url("../../assets/rogue-trader/ui/rt-rail-btn-undivided.webp");
   --rt-rail-btn-act-url: url("../../assets/rogue-trader/ui/rt-rail-btn-active-undivided.webp");
+  --rt-fate-pip-url: url("../../assets/rogue-trader/sheet/fate-undivided.webp");
   --rt-ornament-filter: saturate(0.88) brightness(0.92) contrast(1.08);
 }
 
@@ -200,6 +212,7 @@ html.wh-theme-night {
   --rt-acc-glow: rgba(143, 196, 255, 0.40);
   --rt-sigil-url: url("../../assets/elite-icons/elite-nightlords.webp");
   --rt-chassis-url: url("../../assets/rogue-trader/ui/rt-hud-chassis-night.webp");
+  --rt-dock-chassis-url: url("../../assets/rogue-trader/ui/rt-dock-chassis-night.webp");
   --rt-ship-chassis-url: url("../../assets/rogue-trader/ui/rt-ship-chassis-night.webp");
   --rt-finial-url: url("../../assets/rogue-trader/ui/rt-wing-finial-night.webp");
   --rt-chat-panel-url: url("../../assets/rogue-trader/ui/rt-chat-panel-night.webp");
@@ -214,6 +227,7 @@ html.wh-theme-night {
   --rt-rail-plate-url: url("../../assets/rogue-trader/ui/rt-rail-plate-night.webp");
   --rt-rail-btn-url: url("../../assets/rogue-trader/ui/rt-rail-btn-night.webp");
   --rt-rail-btn-act-url: url("../../assets/rogue-trader/ui/rt-rail-btn-active-night.webp");
+  --rt-fate-pip-url: url("../../assets/rogue-trader/sheet/fate-night.webp");
   --rt-ornament-filter: saturate(0.30) brightness(1.04) contrast(1.1);
   --rt-crt-well: #060c1d;
   --rt-crt-edge: rgba(143, 196, 255, 0.28);
@@ -601,28 +615,28 @@ html.wh-accent-undivided .wtm-chaos .wtm-sigil::before { background-image: url("
     inset 0 1px 0 rgba(255, 236, 184, 0.22);
 }
 
-/* Шапка Империума: благородная тёмная кованая бронза с позолоченным текстом во всех окнах Foundry */
-html:not(.wh-theme-chaos):not(.wh-theme-night) :is(.app.window-app, .application):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg) > .window-header {
+/* Шапка Империума: резерв низкой специфичности (:where) для окон вне Реликвария */
+html:not(:where(.wh-theme-chaos, .wh-theme-night)) :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header {
   background:
     linear-gradient(90deg, rgba(232, 202, 130, 0.14), rgba(232, 202, 130, 0.04) 36%, transparent 72%),
-    linear-gradient(180deg, #272014 0%, #17130c 52%, #0e0b07 100%) !important;
-  border-bottom: 1px solid #b8924a !important;
+    linear-gradient(180deg, #272014 0%, #17130c 52%, #0e0b07 100%);
+  border-bottom: 1px solid #b8924a;
   box-shadow:
     inset 0 1px 0 rgba(255, 236, 184, 0.34),
     inset 0 -1px 0 rgba(0, 0, 0, 0.85),
-    0 3px 12px rgba(0, 0, 0, 0.72) !important;
-  color: #f3e6c8 !important;
+    0 3px 12px rgba(0, 0, 0, 0.72);
+  color: #f3e6c8;
 }
-html:not(.wh-theme-chaos):not(.wh-theme-night) :is(.app.window-app, .application):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg) > .window-header .window-title {
-  color: #f4e6c6 !important;
-  text-shadow: 0 1px 4px #000000, 0 0 12px rgba(232, 202, 130, 0.25) !important;
+html:not(:where(.wh-theme-chaos, .wh-theme-night)) :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header .window-title {
+  color: #f4e6c6;
+  text-shadow: 0 1px 4px #000000, 0 0 12px rgba(232, 202, 130, 0.25);
 }
-html:not(.wh-theme-chaos):not(.wh-theme-night) :is(.app.window-app, .application):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg) > .window-header::before {
-  background: linear-gradient(180deg, #f5dfa2, #b8924a) !important;
-  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.9)) !important;
+html:not(:where(.wh-theme-chaos, .wh-theme-night)) :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header::before {
+  background: linear-gradient(180deg, #f5dfa2, #b8924a);
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.9));
 }
-html:not(.wh-theme-chaos):not(.wh-theme-night) :is(.app.window-app, .application):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg) > .window-header :is(.header-control, .header-button) {
-  color: #e8ca82 !important;
+html:not(:where(.wh-theme-chaos, .wh-theme-night)) :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header :where(.header-control, .header-button) {
+  color: #e8ca82;
 }
 html:not(.wh-theme-chaos):not(.wh-theme-night) .application.wh-cog.wh-cog > .window-header::after {
   background: linear-gradient(90deg, transparent, rgba(232, 202, 130, 0.42) 18%, rgba(232, 202, 130, 0.42) 82%, transparent);

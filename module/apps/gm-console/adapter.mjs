@@ -875,8 +875,9 @@ export const BUILTIN_TABLES_40K = Object.freeze([
   { key: "perils",    label: "Варп-Прорыв (Perils)",        icon: "fa-solid fa-fire-flame-curved", hint: "1d100 по PSY_PERILS" },
   { key: "warpEnc",   label: "Варп-столкновение",           icon: "fa-solid fa-hurricane",    hint: "1d100 по WARP_ENCOUNTERS" },
   { key: "mutation",  label: "Мутация Хаоса",               icon: "fa-solid fa-dna",          hint: "Случайная мутация из каталога" },
-  { key: "tarot",     label: "Карта Таро Императора",       icon: "fa-solid fa-wand-sparkles", hint: "Случайная карта Аркана" },
-  { key: "name40k",   label: "Имя / Титул 40k",             icon: "fa-solid fa-signature",    hint: "Готик-имя для NPC или локации" }
+  { key: "tarot",        label: "Карта Таро Императора",       icon: "fa-solid fa-wand-sparkles", hint: "Случайная карта Аркана" },
+  { key: "curzeVisions", label: "Видения Кёрза (1d20)",        icon: "fa-solid fa-eye",           hint: "Liber Noctis · 20 видений проклятого провидца" },
+  { key: "name40k",      label: "Имя / Титул 40k",             icon: "fa-solid fa-signature",     hint: "Готик-имя для NPC или локации" }
 ]);
 
 const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
@@ -938,6 +939,14 @@ export async function rollBuiltin40kTable(tableKey, { whisper = true, silent = f
     title = `${card.name || card.title || "Аркан"}${reversed ? " (Перевёрнутая)" : ""}`;
     subtitle = "Таро Императора";
     body = (reversed ? (card.reversed || card.inverted || card.meaningRev) : (card.upright || card.meaning || card.desc)) || card.text || "";
+  } else if (tableKey === "curzeVisions") {
+    const { nlData } = await import("../../nightlords/core.mjs");
+    const nl = await nlData();
+    const pool = Array.isArray(nl?.visions) ? nl.visions : [];
+    const hit = pool.length ? pickOne(pool) : { roll: 1, name: "Тень Тсагуальсы", text: "Мрачное предзнаменование." };
+    title = `${hit.name || "Видение"} (${hit.roll ?? randInt(1, 20)})`;
+    subtitle = "Видения Кёрза · Liber Noctis (1d20)";
+    body = hit.text || "";
   } else if (tableKey === "name40k") {
     const mod = await import("../../constants/name-gen.mjs");
     const gen = typeof mod.generateGothicName === "function" ? mod.generateGothicName()

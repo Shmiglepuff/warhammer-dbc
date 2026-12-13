@@ -63,7 +63,7 @@ function sunHTML(st, extraCls = "") {
   const sc = st?.system.starClass || "yellowDwarf";
   const col = STAR_TINT[sc] || "#e9c46a", d = STAR_SIZE[sc] || 84;
   const art = planetSprite(st || { system: { bodyType: "star", starClass: sc } }, true);
-  return `<div class="sv-sun art-sun k-${sc} ${extraCls}" data-body="${st?.id || ""}" data-hn="${esc(st?.name || "Звезда")}" data-ht="${esc(STAR_CLASSES[sc] || "Звезда")}" style="--c:${col};--d:${d}px">
+  return `<div class="sv-sun art-sun k-${sc} ${extraCls}" data-body="${st?.id || ""}" data-hn="${esc(st?.name || "Звезда")}" data-ht="${esc(STAR_CLASSES[sc] || "Звезда")}" style="--c:${col};--d0:${d}px">
     <i class="halo"></i><i class="corona"></i><i class="disk"><img class="sun-img" src="${art}" alt="" draggable="false"/></i></div>`;
 }
 
@@ -71,19 +71,19 @@ function planetHTML(b, size, opts, up = true) {
   const s = b.system, isGM = opts.isGM;
   const rotCls = up ? "art-up" : "art-mup";
   if (masked(b, isGM)) {
-    return `<span class="sv-glyph art g-signal ${rotCls}" style="--sz:${size}px"><img src="${objectSprite(b, isGM)}" alt="" draggable="false"/></span>`;
+    return `<span class="sv-glyph art g-signal ${rotCls}" style="--sz0:${size}px"><img src="${objectSprite(b, isGM)}" alt="" draggable="false"/></span>`;
   }
   const t = s.bodyType;
   if (!["planet", "moon", "gasGiant"].includes(t)) {
     const ownK = (isGM || s.scouted) ? (ownerInfo(s)?.key || "none") : "none";
     const art = objectSprite(b, isGM);
-    return `<span class="sv-glyph art g-${t} own-${ownK} ${rotCls}" style="--sz:${size}px"><img src="${art}" alt="" draggable="false"/></span>`;
+    return `<span class="sv-glyph art g-${t} own-${ownK} ${rotCls}" style="--sz0:${size}px"><img src="${art}" alt="" draggable="false"/></span>`;
   }
   const lk = bodyLook(s, b.id);
   const art = planetSprite(b, isGM);
   const exoCls = t === "gasGiant" && s.exotic ? "is-exotic" : "";
   const ringedCls = (art.includes("-ring.webp") || art.includes("planet-forge-0.webp")) ? "is-ringed" : "";
-  return `<span class="sv-glyph art pl-art k-${lk.kind} ${t === "gasGiant" ? "is-gas" : ""} ${ringedCls} ${exoCls} ${isGM && !s.scouted ? "unsc" : ""} ${rotCls}" style="--sz:${size}px;--atm:${lk.atm || "transparent"}">
+  return `<span class="sv-glyph art pl-art k-${lk.kind} ${t === "gasGiant" ? "is-gas" : ""} ${ringedCls} ${exoCls} ${isGM && !s.scouted ? "unsc" : ""} ${rotCls}" style="--sz0:${size}px;--atm:${lk.atm || "transparent"}">
     <img src="${art}" alt="" draggable="false"/>
   </span>`;
 }
@@ -187,9 +187,9 @@ export function systemLayerHTML(actor, opts = {}) {
     const far = gr.gi > 0 ? "far" : "";
     if (st.length > 1) {
       const pair = st.slice(0, 2).map((s, i) => `<div class="sv-pair-arm" style="--a:${i * 180}deg">${sunHTML(s, `small ${far}`)}</div>`).join("");
-      return `<div class="sv-grp" style="left:${gr.c[0]}px;top:${gr.c[1]}px"><div class="sv-pair ${far}">${pair}</div></div>`;
+      return `<div class="sv-grp sv-proj" data-wx="${gr.c[0]}" data-wy="${gr.c[1]}" style="left:${gr.c[0]}px;top:${gr.c[1]}px"><div class="sv-pair ${far}">${pair}</div></div>`;
     }
-    return `<div class="sv-grp" style="left:${gr.c[0]}px;top:${gr.c[1]}px">${sunHTML(st[0], far)}</div>`;
+    return `<div class="sv-grp sv-proj" data-wx="${gr.c[0]}" data-wy="${gr.c[1]}" style="left:${gr.c[0]}px;top:${gr.c[1]}px">${sunHTML(st[0], far)}</div>`;
   }).join("");
 
   const topIdSet = new Set([
@@ -204,27 +204,35 @@ export function systemLayerHTML(actor, opts = {}) {
     const b = o.b, s = b.system, size = Math.round(bodySize(s, o.main) * (gr.gi > 0 ? 0.62 : 1));
     const dur = orbitDur(o.r * (gr.gi > 0 ? 3 : 1)), del = phaseDelay(dur, hashStr(b.id));
     const ang = (ORBIT_ANGLES[oIdx % ORBIT_ANGLES.length] + sysAngleShift + (hashStr(b.id) % 19) - 9 + 360) % 360;
+    const a0Deg = (ang + ((-del / Math.max(1, dur)) * 360) + 360) % 360;
+    const a0Rad = (a0Deg * Math.PI) / 180;
+    const bx = gr.c[0] + Math.sin(a0Rad) * o.r;
+    const by = gr.c[1] - Math.cos(a0Rad) * o.r;
     const moons = kids(b.id).map((m, k) => {
       const ms = bodySize(m.system, false, true), mr = size / 2 + 16 + k * 14, md = 70 + k * 30;
       const mdel = phaseDelay(md, hashStr(m.id));
       const mang = (55 + k * 135 + (hashStr(m.id) % 40)) % 360;
+      const ma0Deg = (mang + ((-mdel / Math.max(1, md)) * 360) + 360) % 360;
+      const ma0Rad = (ma0Deg * Math.PI) / 180;
+      const mx = Math.sin(ma0Rad) * mr;
+      const my = -Math.cos(ma0Rad) * mr;
       const mShips = shipsHTML(ships, m.id);
-      return `<div class="sv-moon-orbit" style="--mr:${mr}px;--md:${md}s;--mdel:${mdel}s;--mang:${mang}deg">
-        <div class="sv-moon ${m.id === sel ? "sel" : ""}" data-body="${m.id}" ${hoverAttrs(m, isGM)} style="--sz:${ms}px">${planetHTML(m, ms, opts, false)}${mShips ? `<span class="sv-moon-up"><span class="sv-upright">${mShips}</span></span>` : ""}</div></div>`;
+      return `<div class="sv-moon-orbit sv-moon-hd" data-mr="${mr.toFixed(1)}" data-ma0="${ma0Deg.toFixed(2)}" data-md="${md}" style="left:${mx.toFixed(1)}px;top:${my.toFixed(1)}px">
+        <div class="sv-moon ${m.id === sel ? "sel" : ""}" data-body="${m.id}" ${hoverAttrs(m, isGM)} style="--sz0:${ms}px">${planetHTML(m, ms, opts, false)}${mShips ? `<span class="sv-moon-up"><span class="sv-upright">${mShips}</span></span>` : ""}</div></div>`;
     }).join("");
     const name = masked(b, isGM) ? "Неопознанный сигнал" : b.name;
     const own = (isGM || s.scouted) && !masked(b, isGM) ? ownerInfo(s) : null;
     const major = o.main || ((isGM || s.scouted) && !masked(b, isGM) && !!(s.worldClass || s.population?.size || ["planet", "gasGiant", "station"].includes(s.bodyType)));
     const isPlanetish = ["planet", "gasGiant"].includes(s.bodyType) && !masked(b, isGM);
     const isRingedBody = isPlanetish && bodyLook(s, b.id).ring;
-    const umbraHTML = (isPlanetish && gr.gi === 0) ? `<i class="sv-umbra" aria-hidden="true"></i>` : "";
+    const umbraHTML = (isPlanetish && gr.gi === 0) ? `<i class="sv-umbra" style="rotate:${a0Deg.toFixed(1)}deg" aria-hidden="true"></i>` : "";
     const meta = (isPlanetish && gr.gi === 0) ? bodyCatalogMeta(b, isGM) : null;
     const cogHTML = meta
       ? `<span class="sv-cog-top" aria-hidden="true"><em>${meta.top}</em><b>${meta.id}</b></span><span class="sv-cog-bot" aria-hidden="true"><i>${meta.glyph}</i><em>${meta.subCode}</em></span>`
       : "";
-    return `<div class="sv-orbit" style="left:${gr.c[0]}px;top:${gr.c[1]}px;--r:${o.r}px;--dur:${dur}s;--del:${del}s;--ang:${ang}deg">
+    return `<div class="sv-orbit sv-orb-hd" data-cx="${gr.c[0]}" data-cy="${gr.c[1]}" data-r="${o.r}" data-a0="${a0Deg.toFixed(2)}" data-dur="${dur}" style="left:${bx.toFixed(1)}px;top:${by.toFixed(1)}px;--ang:${a0Deg.toFixed(1)}deg">
       <div class="sv-carrier">
-        <div class="sv-body ${b.id === sel ? "sel" : ""} ${o.main ? "main" : ""} ${isRingedBody ? "has-ring" : ""} ${major && gr.gi === 0 ? "" : "minor"} t-${s.bodyType} own-${own?.key || "none"}" data-body="${b.id}" ${hoverAttrs(b, isGM)} style="--sz:${size}px">
+        <div class="sv-body ${b.id === sel ? "sel" : ""} ${o.main ? "main" : ""} ${isRingedBody ? "has-ring" : ""} ${major && gr.gi === 0 ? "" : "minor"} t-${s.bodyType} own-${own?.key || "none"}" data-body="${b.id}" ${hoverAttrs(b, isGM)} style="--sz0:${size}px">
           ${umbraHTML}<i class="sv-rt-halo" aria-hidden="true"></i>${planetHTML(b, size, opts)}${moons}
           <span class="sv-upright">${cogHTML}<span class="sv-lbl">${RT_BRACKET_SVG}${o.main ? `<i class="sv-main-star" aria-hidden="true"></i>` : ""}${own && own.key !== "abandoned" ? `<i class="own-dot own-${own.key}"></i>` : ""}<span class="sv-lbl-txt">${esc(name)}</span></span>${shipsHTML(ships, b.id)}</span>
         </div>
@@ -232,10 +240,11 @@ export function systemLayerHTML(actor, opts = {}) {
   })).join("");
 
   const beltsHTML = L.belts.map(o => {
-    const dur = orbitDur(o.r) * 3.4;
+    const dur = Math.round(orbitDur(o.r) * 3.4);
     const diam = Math.round(o.r * 2.395);
     const beltArt = `${ART}/sprites/belt-rock-${hashStr(o.b.id) % 2}.webp`;
-    return `<div class="sv-belt ${o.b.id === sel ? "sel" : ""}" data-body="${o.b.id}" style="left:${o.gr.c[0]}px;top:${o.gr.c[1]}px;--r:${o.r}px;--diam:${diam}px;--dur:${dur}s;--del:${phaseDelay(dur, hashStr(o.b.id))}s"><img class="sv-belt-art" src="${beltArt}" alt="" draggable="false"/></div>`;
+    const b0Deg = hashStr(o.b.id) % 360;
+    return `<div class="sv-belt sv-belt-hd sv-proj ${o.b.id === sel ? "sel" : ""}" data-body="${o.b.id}" data-wx="${o.gr.c[0]}" data-wy="${o.gr.c[1]}" data-a0="${b0Deg}" data-dur="${dur}" style="left:${o.gr.c[0]}px;top:${o.gr.c[1]}px;--r:${o.r}px;--diam0:${diam}px"><img class="sv-belt-art" src="${beltArt}" style="rotate:${b0Deg}deg" alt="" draggable="false"/></div>`;
   }).join("");
 
   const staticsHTML = L.statics.map(st => {
@@ -245,11 +254,11 @@ export function systemLayerHTML(actor, opts = {}) {
     const far = st.gr.gi > 0 ? "far" : "";
     const art = objectSprite(b, isGM);
     if (CLOUD_SPRITE[t]) {
-      return `<div class="sv-cloud c-${t} ${far} ${b.id === sel ? "sel" : ""}" data-body="${b.id}" ${hoverAttrs(b, isGM)} style="left:${st.x.toFixed(0)}px;top:${st.y.toFixed(0)}px;--rot:${h % 360}deg"><img src="${art}" alt="" draggable="false"/><span class="sv-lbl">${esc(name)}</span>${shipsHTML(ships, b.id)}</div>`;
+      return `<div class="sv-cloud sv-proj c-${t} ${far} ${b.id === sel ? "sel" : ""}" data-body="${b.id}" data-wx="${st.x.toFixed(1)}" data-wy="${st.y.toFixed(1)}" ${hoverAttrs(b, isGM)} style="left:${st.x.toFixed(0)}px;top:${st.y.toFixed(0)}px;--rot:${h % 360}deg"><img src="${art}" alt="" draggable="false"/><span class="sv-lbl">${esc(name)}</span>${shipsHTML(ships, b.id)}</div>`;
     }
     const own = !mk && (isGM || s.scouted) ? ownerInfo(s) : null;
     const tilt = t === "derelict" ? ((h % 35) - 17) : 0;
-    return `<div class="sv-mark m-${t} ${far} own-${own?.key || "none"} ${b.id === sel ? "sel" : ""}" data-body="${b.id}" ${hoverAttrs(b, isGM)} style="left:${st.x.toFixed(0)}px;top:${st.y.toFixed(0)}px;--tilt:${tilt}deg"><span class="sv-glyph art g-${t}"><img src="${art}" alt="" draggable="false"/></span><span class="sv-lbl">${esc(name)}</span>${shipsHTML(ships, b.id)}</div>`;
+    return `<div class="sv-mark sv-proj m-${t} ${far} own-${own?.key || "none"} ${b.id === sel ? "sel" : ""}" data-body="${b.id}" data-wx="${st.x.toFixed(1)}" data-wy="${st.y.toFixed(1)}" ${hoverAttrs(b, isGM)} style="left:${st.x.toFixed(0)}px;top:${st.y.toFixed(0)}px;--tilt:${tilt}deg"><span class="sv-glyph art g-${t}"><img src="${art}" alt="" draggable="false"/></span><span class="sv-lbl">${esc(name)}</span>${shipsHTML(ships, b.id)}</div>`;
   }).join("");
 
   const mvSvg = `<svg class="mv-svg" viewBox="-36 -36 72 72" aria-hidden="true">
@@ -260,9 +269,9 @@ export function systemLayerHTML(actor, opts = {}) {
     <circle class="mv-inner" r="4.2"/>
     <circle class="mv-dot" r="1.8"/>
   </svg>`;
-  const mvHTML = `<div class="sv-mv" style="left:${mv.x.toFixed(0)}px;top:${mv.y.toFixed(0)}px" data-hn="Точка Мандевилля" data-ht="Навигационная координата безопасного выхода и входа в варп"><span class="sv-glyph g-mandeville sv-mv-point">${mvSvg}</span><span class="sv-lbl">${RT_BRACKET_SVG}<span class="sv-lbl-txt">Точка Мандевилля</span></span>${shipsHTML(ships, "")}</div>`;
+  const mvHTML = `<div class="sv-mv sv-proj" data-wx="${mv.x.toFixed(1)}" data-wy="${mv.y.toFixed(1)}" style="left:${mv.x.toFixed(0)}px;top:${mv.y.toFixed(0)}px" data-hn="Точка Мандевилля" data-ht="Навигационная координата безопасного выхода и входа в варп"><span class="sv-glyph g-mandeville sv-mv-point">${mvSvg}</span><span class="sv-lbl">${RT_BRACKET_SVG}<span class="sv-lbl-txt">Точка Мандевилля</span></span>${shipsHTML(ships, "")}</div>`;
 
-  const html = `<div class="sv-cam" data-ext="${Math.round(L.ext)}">${back}${beltsHTML}${staticsHTML}${sunsHTML}${orbitsHTML}${mvHTML}</div>`;
+  const html = `<div class="sv-cam sv-cam-hd" data-ext="${Math.round(L.ext)}">${back}${beltsHTML}${staticsHTML}${sunsHTML}${orbitsHTML}${mvHTML}</div>`;
   return { html, sig, ext: L.ext };
 }
 

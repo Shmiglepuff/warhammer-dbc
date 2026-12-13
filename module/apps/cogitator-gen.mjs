@@ -69,6 +69,11 @@ export const COG_PRESETS = {
     label: "Осквернённый когитатор", icon: "fa-skull", desc: "Еретический узел: скрапкод, культ, тёмные ритуалы.",
     theme: { fg: "#ff3b4a", bg: "#0a0204", accent: "#ff9aa6", crt: true },
     sections: ["cult", "rites", "log", "personnel", "alerts"], scrap: true
+  },
+  diary: {
+    label: "Личный журнал / Хроника", icon: "fa-book-journal-whills", desc: "Личный когитатор игрока: лента записей сверху вниз (как в Barotrauma) и блокнот.",
+    theme: { fg: "#b48cff", bg: "#06040d", accent: "#e2ccff", crt: true },
+    sections: [], diary: true
   }
 };
 
@@ -125,8 +130,54 @@ const SECTIONS = {
 export function generateCogitator(opts = {}) {
   const P = COG_PRESETS[opts.preset] || COG_PRESETS.imperial;
   const ctx = { binary: !!P.binary, scrap: !!P.scrap || !!opts.damaged, secret: opts.secret !== false };
-  const title = (opts.title || `${P.label} ${hex(3)}`).toUpperCase();
-  const owner = opts.owner || pick(PLACES);
+  const title = (opts.title || (P.diary ? `ЛИЧНЫЙ КОГИТАТОР ${hex(3)}` : `${P.label} ${hex(3)}`)).toUpperCase();
+  const owner = opts.owner || (P.diary ? "ПЕРСОНАЛЬНЫЙ УЗЕЛ" : pick(PLACES));
+  const mkPage = (id, name, body, extra = {}) => ({
+    id, name, title: name.toUpperCase(), body, color: "", prompt: "ВВЕДИТЕ КОМАНДУ:", links: [], actions: [],
+    image: "", input: false, inputMode: "log", inputShared: false, inputText: "", entries: {}, logEntries: [], userLogs: {}, ...extra
+  });
+
+  const normOwners = [...new Set([
+    ...(Array.isArray(opts.ownerUserIds) ? opts.ownerUserIds : []),
+    ...(opts.ownerUserId ? [opts.ownerUserId] : [])
+  ].map(s => String(s || "").trim()).filter(Boolean))];
+  if (P.diary) {
+    const logId = rid();
+    const notesId = rid();
+    const logBody = [
+      banner(title, `// ${owner.toUpperCase()} //`),
+      "",
+      `  ДУХ МАШИНЫ: ПРОБУЖДЁН   ДАТА: ${M41()}`,
+      `  РАЗДЕЛЫ: 【L:${notesId}:1】[1] СВОБОДНЫЙ БЛОКНОТ【/L】`,
+      rule("-")
+    ].join("\n");
+    const notesBody = [
+      banner("СВОБОДНЫЙ БЛОКНОТ", `// ${owner.toUpperCase()} //`),
+      `  【L:${logId}:0】[0] НАЗАД В ЛЕНТУ ЖУРНАЛА【/L】`,
+      rule("-")
+    ].join("\n");
+    return {
+      title,
+      theme: { ...P.theme },
+      clickableTokens: true,
+      ownerUserId: normOwners[0] || "",
+      ownerUserIds: normOwners,
+      hackedPages: [],
+      binaryAccess: { techpriest: true, users: [] },
+      security: "open",
+      hackable: false,
+      preset: "diary",
+      password: "",
+      corrupted: false,
+      damaged: false,
+      startPage: logId,
+      pages: [
+        mkPage(logId, "Лента журнала", logBody, { input: true, inputMode: "log", inputShared: !!opts.inputShared, prompt: "КОМАНДА:" }),
+        mkPage(notesId, "Свободный блокнот", notesBody, { input: true, inputMode: "note", inputShared: !!opts.inputShared, prompt: "КОМАНДА:" })
+      ]
+    };
+  }
+
   const maxSections = Array.isArray(P.sections) && P.sections.length ? P.sections.length : 5;
   const count = Math.max(2, Math.min(maxSections, Number(opts.pages) || 4));
   const sectionKeys = P.sections.slice(0, count);
@@ -154,11 +205,6 @@ export function generateCogitator(opts = {}) {
     "",
     rule("-")
   ].filter(l => l != null).join("\n");
-
-  const mkPage = (id, name, body, extra = {}) => ({
-    id, name, title: name.toUpperCase(), body, color: "", prompt: "ВВЕДИТЕ КОМАНДУ:", links: [], actions: [],
-    image: "", input: false, inputShared: false, inputText: "", entries: {}, ...extra
-  });
   const presetActions = {
     imperial: [
       { id: rid(), type: "sceneDoors", label: "Гермошлюзы сектора", onLabel: "ОТКРЫТЫ", offLabel: "ЗАПЕРТЫ", state: false, locked: true, text: "Команда переведена на приводы переборок сектора." },
@@ -205,6 +251,8 @@ export function generateCogitator(opts = {}) {
 
   return {
     title, theme: { ...P.theme }, clickableTokens: true,
+    ownerUserId: normOwners[0] || "",
+    ownerUserIds: normOwners,
     hackedPages: [],
     binaryAccess: { techpriest: true, users: [] },
     security: opts.security || "mid", hackable: true,

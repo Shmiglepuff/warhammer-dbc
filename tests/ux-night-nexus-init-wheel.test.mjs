@@ -249,3 +249,87 @@ test("Все 6 новых переключателей доступны в сх�
     assert.ok(SETTING_MAP[key], `Отсутствует настройка '${key}' в SETTING_MAP`);
   }
 });
+
+test("Liber Noctis DarkCore v3: 2 новых слуги, Видения Кёрза d20, Милосердие и Прощение, таблицы и герои Септимус/Децимус", async () => {
+  const { NL } = await import("../module/constants/nightlords-data.mjs");
+  const { NL_ARCHETYPES, NL_WEAPONS, NL_WEAPONS_OBSOLETE, NL_BESTIARY } = await import("../module/constants/nightlords-library.mjs");
+  const { ARCHETYPES } = await import("../module/constants/archetypes.mjs");
+  const { isAstartesBestiaryRecord } = await import("../module/constants/bestiary-portraits.mjs");
+
+  // 1. Два новых смертных архетипа «Смертные Слуги Легиона» + портреты на диске
+  assert.equal(NL_ARCHETYPES.nl09?.name, "Арбитр-Отступник");
+  assert.equal(NL_ARCHETYPES.nl09?.race, "human");
+  assert.deepEqual(NL_ARCHETYPES.nl09?.charBonus, { t: 5, per: 2 });
+  assert.equal(NL_ARCHETYPES.nl09?.trait?.name, "Закон Ночи");
+  assert.equal(NL_ARCHETYPES.nl10?.name, "Оружейник Когтя");
+  assert.equal(NL_ARCHETYPES.nl10?.race, "human");
+  assert.deepEqual(NL_ARCHETYPES.nl10?.charBonus, { int: 5, ag: 2 });
+  assert.equal(NL_ARCHETYPES.nl10?.trait?.name, "Руки Кузницы и Штурвала");
+  assert.ok(ARCHETYPES.nl09 && ARCHETYPES.nl10, "nl09/nl10 registered in global ARCHETYPES");
+  assert.ok(NL_ARCHETYPES.nl09.extraTraits?.some(t => t.name === "Отмеченный Ночью"));
+  assert.ok(NL_ARCHETYPES.nl10.extraTraits?.some(t => t.name === "Отмеченный Ночью"));
+
+  // 2. Таблица «Видения Кёрза» расширена до d20, а логика броска использует 1d20
+  assert.equal(NL.visions.length, 20);
+  assert.deepEqual(NL.visions.map(v => v.roll), Array.from({ length: 20 }, (_, i) => i + 1));
+  assert.equal(NL.visions[10].name, "Погасшие факелы Тсагуальсы");
+  assert.equal(NL.visions[19].name, "Последний смех Призрака");
+  const tabActSrc = fs.readFileSync(path.join(ROOT, "module/nightlords/tab-actions.mjs"), "utf8");
+  const tabRenSrc = fs.readFileSync(path.join(ROOT, "module/nightlords/tab-render.mjs"), "utf8");
+  const guideSrc  = fs.readFileSync(path.join(ROOT, "module/nightlords/guide.mjs"), "utf8");
+  assert.match(tabActSrc, /new Roll\("1d20"\)/);
+  assert.doesNotMatch(tabActSrc, /rollVision[\s\S]*?1d10/);
+  assert.match(tabRenSrc, /fa-dice-d20/);
+  assert.match(guideSrc, /бросок d20 раз в сессию/);
+
+  // 3. Реликвия «Милосердие» и «Прощение» (R 9, Best.Q, Proven 4, Razor Sharp)
+  assert.ok(!NL.arsenal.relics.some(r => r.name === "Коготь Последней Ночи"));
+  const mercyData = NL.arsenal.relics.find(r => r.name === "«Милосердие» и «Прощение»");
+  assert.equal(mercyData?.r, 9);
+  const mercyItem = NL_WEAPONS.find(w => w.name === "«Милосердие» и «Прощение»");
+  assert.ok(mercyItem, "«Милосердие» и «Прощение» present in NL_WEAPONS");
+  assert.equal(mercyItem.system.availability, 9);
+  assert.equal(mercyItem.system.quality, "best");
+  assert.equal(mercyItem.system.damage, "1d10+5");
+  assert.equal(mercyItem.system.penetration, 7);
+  assert.ok(mercyItem.system.weaponProps.some(p => p.key === "proven" && p.rating === 4));
+  assert.ok(mercyItem.system.weaponProps.some(p => p.key === "razorSharp"));
+  assert.ok(NL_WEAPONS_OBSOLETE.includes("Коготь Последней Ночи"));
+
+  // 4. Глава II (нострамский) и Глава IX (тайна банды #10)
+  const aveRow = NL.nostraman.find(r => r[0].includes("Ave Dominus Nox"));
+  assert.equal(aveRow?.[0], "Ave Dominus Nox (Высокий Готик)");
+  assert.match(aveRow?.[2] || "", /Высоком Готике/);
+  assert.match(NL.lore.legion, /\*\*Ave Dominus Nox \(Высокий Готик\)\*\*/);
+  const secret10 = NL.warbands.tables.secret.find(r => r[0] === "10");
+  assert.match(secret10?.[1] || "", /тайника Кёрза на Тсагуальсе/);
+
+  // 5. Герои Септимус и Децимус в NL_BESTIARY + портреты на диске
+  const septimus = NL_BESTIARY.find(h => h.name === "Септимус");
+  const decimus  = NL_BESTIARY.find(h => h.name === "Децимус");
+  assert.ok(septimus, "Септимус добавлен в NL_BESTIARY");
+  assert.ok(decimus,  "Децимус добавлен в NL_BESTIARY");
+  assert.equal(septimus.system.race, "human");
+  assert.equal(septimus.system.wounds.max, 12);
+  assert.equal(isAstartesBestiaryRecord(septimus), false, "Септимус — смертный, не Астартес");
+  assert.ok(septimus.kit.some(k => k.inline?.type === "weapon" && /Laspistol/i.test(k.inline.name) && k.inline.system.weaponType === "laser"));
+  assert.ok(septimus.kit.some(k => k.inline?.type === "armor" && k.inline.system.armorType === "flak" && k.inline.system.body === 3));
+  assert.equal(decimus.system.race, "astartes");
+  assert.equal(decimus.system.geneSeed.legion, "VIII");
+  assert.equal(decimus.system.wounds.max, 36);
+  assert.equal(isAstartesBestiaryRecord(decimus), true, "Децимус — Астартес VIII Легиона");
+  assert.ok(decimus.kit.some(k => k.inline?.type === "weapon" && /Аурум/.test(k.inline.name) && k.inline.system.weaponType === "power"));
+  assert.ok(decimus.kit.some(k => k.inline?.type === "weapon" && /Малхариона/.test(k.inline.name) && k.inline.system.weaponProps.some(p => p.key === "storm")));
+
+  for (const rel of [
+    "assets/chargen-art/arch-nl-rogue-arbiter.webp",
+    "assets/chargen-art/arch-nl-armourer.webp",
+    "assets/nightlords/p-rogue-arbiter.webp",
+    "assets/nightlords/h-septimus.webp",
+    "assets/nightlords/h-octavia.webp",
+    "assets/nightlords/h-octavia-septimus.webp",
+    "assets/nightlords/h-decimus.webp"
+  ]) {
+    assert.ok(fs.existsSync(path.join(ROOT, rel)), `Отсутствует портрет ${rel}`);
+  }
+});

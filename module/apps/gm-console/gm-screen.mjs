@@ -245,6 +245,7 @@ export class GmScreen extends BaseApp {
 
   _onRender(context, options) {
     super._onRender?.(context, options);
+    globalThis.document?.getElementById?.("wh-gmc-launcher")?.classList?.add("is-open");
     const el = this.element;
     if (!el) return;
     decorateApp(el);
@@ -301,6 +302,11 @@ export class GmScreen extends BaseApp {
       tpl.innerHTML = String(context.sceneNotesHtml);
       previewBox.append(tpl.content.cloneNode(true));
     }
+  }
+
+  async close(options) {
+    globalThis.document?.getElementById?.("wh-gmc-launcher")?.classList?.remove("is-open");
+    return super.close?.(options);
   }
 
   #selectedPartyActors() {
@@ -416,7 +422,10 @@ export class GmScreen extends BaseApp {
       case "veil":              return api.openVeilMystic?.();
       case "tarot":             return api.openTarotReader?.();
       case "nightWidget":       return (await import("../../nightlords/widget.mjs")).toggleNightWidget?.();
+      case "nightGuide":        return (await import("../../nightlords/guide.mjs")).openNightGuide?.();
       case "sceneNexus":        return api.openSceneNexus?.();
+      case "trade":             return api.openTradeExchange?.();
+      case "marketEditor":      return (await import("../trade-market-editor.mjs")).openMarketEditorDialog?.();
       case "relations":         return api.openRelationsGraph?.();
       case "cogitator":         return api.openCogitatorManager?.();
       case "cyberHack": {
@@ -428,6 +437,7 @@ export class GmScreen extends BaseApp {
       case "surgeon":           return api.openSurgeon?.(globalThis.canvas?.tokens?.controlled?.[0]?.actor || getPartyActors()[0]);
       case "rigManager":        return api.openRigManager?.(globalThis.canvas?.tokens?.controlled?.[0]?.actor || getPartyActors()[0]);
       case "systemSettings":    return api.openSettings?.();
+      case "changelog":         return (await import("../changelog.mjs")).openChangelog?.();
       case "syncWorld":         return api.syncWorldActors?.({ reason: "manual" });
       case "catalogGrant": {
         const a = globalThis.canvas?.tokens?.controlled?.[0]?.actor || getPartyActors()[0];

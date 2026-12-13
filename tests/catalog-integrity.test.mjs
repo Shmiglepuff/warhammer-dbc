@@ -194,7 +194,9 @@ test("1. Количества библиотек и 0 потерянных за�
     "aeldari-branches|gear|Webway Portal Generator / Портативный Портал Паутины", // → Webway Portal / Портал Паутины
     "aeldari-branches|gear|Flip Belt / Пояс Прыгуна Арлекина",         // → Geirgilath / Арлекинский Ремень Кувырков
     "aeldari-branches|gear|Holo-Suit / Голо-Костюм Арлекина",          // → Голокостюм (Dathedi)
-    "aeldari-branches|gear|Mask of Secrets / Маска Тайн Арлекина"      // → Маска Секретов (броня)
+    "aeldari-branches|gear|Mask of Secrets / Маска Тайн Арлекина",      // → Маска Секретов (броня)
+    // Заменённая реликвия Liber Noctis DarkCore v3 (v0.7.0):
+    "nightlords|weapon|Коготь Последней Ночи"                           // → «Милосердие» и «Прощение» (NL_WEAPONS_OBSOLETE)
   ]);
 
   const missingItems = [];

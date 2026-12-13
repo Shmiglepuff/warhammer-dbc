@@ -126,6 +126,7 @@ const ZONES = [
   {
     name: "Полоса Пропавших",
     kind: "xenos",
+    variant: "drukhari",
     poly: [
       [1495, 185], [1660, 175], [1815, 230], [1835, 345],
       [1725, 378], [1565, 350], [1485, 270]
@@ -217,6 +218,103 @@ const body = (id, name, sys = {}, extra = {}) => {
   item.img = extra.img || resolveCelestialBodyIcon(item);
   return item;
 };
+
+export const SILENCE_REACH_TRADE_MARKETS = Object.freeze([
+  {
+    key: "hook_hunters",
+    group: "Станция «Сумеречный Крюк»",
+    name: "Охотники Пустоты (Ксенотех)",
+    short: "Охотники Пустоты",
+    reqPolicy: "forbidden",
+    jurisdiction: "Станция отступников · 1-е Клеймо",
+    spread: 0.22,
+    brokerSkill: 50,
+    maxRarity: 4,
+    acceptsHeretic: true,
+    acceptsXenos: true,
+    acceptsContraband: true,
+    desc: "Холодные торговцы, ксеноброкеры и контрабандисты Сумеречного Крюка. Имперские бумаги здесь вызывают смех — расчёт идёт ксенотрофеями, редкой химией, стазис-фауной и драгметаллом.",
+    demand: {
+      xenoArtefacts: 1.45, xenoFauna: 1.35, archeotech: 1.35, contraband: 1.30,
+      medicaments: 1.25, luxury: 1.20, slave_noble: 1.35, dataCharts: 1.20,
+      provisions: 0.65, minerals: 0.60, materials: 0.65, holyGifts: 0.45
+    }
+  },
+  {
+    key: "hook_covenant",
+    group: "Станция «Сумеречный Крюк»",
+    name: "Пепельный Завет (Культ и XVII Легион)",
+    short: "Пепельный Завет",
+    reqPolicy: "chaos_only",
+    jurisdiction: "Станция отступников · 2-е Клеймо",
+    spread: 0.25,
+    brokerSkill: 52,
+    maxRarity: 4,
+    acceptsHeretic: true,
+    acceptsXenos: true,
+    acceptsContraband: true,
+    desc: "Тёмные проповедники и советники Несущих Слово. Имперская реквизиция мертва; в цене пленные псайкеры, жертвенные рабы, запретные гримуары, варп-реликвии и геносемя.",
+    demand: {
+      hereticTrophies: 1.45, slave_psyker: 1.55, slave_sacrificial: 1.50, geneseed: 1.55,
+      livingCargo: 1.30, dataCharts: 1.20, rareMinerals: 1.25, ammo: 1.15,
+      provisions: 0.65, materials: 0.65, holyGifts: 0.55, minerals: 0.60
+    }
+  },
+  {
+    key: "hook_cleaver",
+    group: "Станция «Сумеречный Крюк»",
+    name: "Железная Сеча (Яма и Разорители)",
+    short: "Железная Сеча",
+    reqPolicy: "forbidden",
+    jurisdiction: "Станция отступников · 3-е Клеймо",
+    spread: 0.20,
+    brokerSkill: 42,
+    maxRarity: 3,
+    acceptsHeretic: true,
+    acceptsXenos: true,
+    acceptsContraband: true,
+    desc: "Абордажники, наёмники и хозяева бойцовской ямы «Последний Варп-прыжок». Берут оружие, броню, взрывчатку, боевые стимуляторы, боевых рабов и выпивку.",
+    demand: {
+      weaponry: 1.35, armor: 1.35, ammo: 1.35, explosives: 1.35,
+      slave_combat: 1.45, livingCargo: 1.25, medicaments: 1.25, provisions: 1.15,
+      holyGifts: 0.40, dataCharts: 0.70, luxury: 0.80
+    }
+  },
+  {
+    key: "hook_leviathan",
+    group: "Станция «Сумеречный Крюк»",
+    name: "Доки «Чрево Левиафана» (Верфь)",
+    short: "Чрево Левиафана",
+    reqPolicy: "forbidden",
+    jurisdiction: "Станция отступников · Сухие стапели",
+    spread: 0.18,
+    brokerSkill: 46,
+    maxRarity: 3,
+    acceptsHeretic: true,
+    acceptsXenos: true,
+    acceptsContraband: true,
+    desc: "Вырубленные в древнем крейсере ремонтные доки. Чинят корабли всех мастей — но строго за запчасти, срезанные с судов узлы, адамантий, топливо и технорабов.",
+    demand: {
+      parts: 1.45, machinery: 1.35, slave_tech: 1.45, archeotech: 1.45,
+      plasma: 1.35, fuel: 1.30, materials: 1.30, rareMinerals: 1.35,
+      minerals: 1.25, livingCargo: 1.20, voidTrophies: 1.25, chemicals: 1.20,
+      holyGifts: 0.35, luxury: 0.70
+    }
+  }
+]);
+
+export async function ensureSilenceReachTradeMarkets() {
+  if (!globalThis.game?.user?.isGM || !globalThis.game?.settings) return false;
+  let cur = [];
+  try { cur = globalThis.game.settings.get(NS, "customTradeMarkets") || []; } catch { cur = []; }
+  const existing = new Set((Array.isArray(cur) ? cur : []).map(m => m?.key));
+  const additions = SILENCE_REACH_TRADE_MARKETS
+    .filter(m => !existing.has(m.key))
+    .map(m => ({ ...m, demand: { ...m.demand }, isCustom: true }));
+  if (!additions.length) return false;
+  await globalThis.game.settings.set(NS, "customTradeMarkets", [...(Array.isArray(cur) ? cur : []), ...additions]);
+  return true;
+}
 
 /** Полный каталог 19 звёздных систем сектора «Предел Безмолвия». */
 export function buildSilenceReachBlueprint() {
@@ -1738,6 +1836,7 @@ export async function installSilenceReachSector({ confirm = true } = {}) {
   const existingRegions = game.settings.get(NS, "regions") || [];
   await game.settings.set(NS, "regions", [...new Set([...existingRegions, ...bp.subsectors.map(s => s.name)])]);
   await saveAtlasById(targetSlotId, nextAtlas, { name: SECTOR_NAME, presetKey: "silence-reach" });
+  try { await ensureSilenceReachTradeMarkets(); } catch (e) { console.warn("warhammer-dbc | Silence Reach trade markets:", e); }
 
   setActiveAtlas(targetSlotId);
   D.edit = false;

@@ -151,20 +151,48 @@ function sameBilingualImplant(a, b) {
   return ha.some(p => hb.includes(p));
 }
 
+const REPEATABLE_TALENT_RE = /\b(sound constitution|rune library|rune calculator|psy rating|weapon training|exotic weapon training|peer|enemy|resistance|hatred|infused knowledge|flesh render|lesser minion of chaos|minion of chaos|greater minion of chaos|favoured by the warp|warp lock|hardy|talented|skill mastery|characteristic training)\b|крепкое телосложение|библиотека рун|вычислитель рун|пси-?рейтинг|владение оружием|экзотическое оружие|свой среди|враг|сопротивляемость|ненависть|приспешник/i;
+const REPEATABLE_TEXT_RE = /можно\s+взять\s+(?:до\s+\d+|несколько|многократно|повторно)|брать\s+(?:до\s+\d+|несколько|повторно)|multiple\s+times|more\s+than\s+once|each\s+time\s+this\s+talent\s+is\s+taken/i;
+
+export function isStackableTalent(name = "", doc = null) {
+  if (REPEATABLE_TALENT_RE.test(String(name || ""))) return true;
+  const txt = `${doc?.system?.benefit || ""} ${doc?.system?.notes || ""}`;
+  return REPEATABLE_TEXT_RE.test(txt);
+}
+
 export async function createTraitsFromList(actor, list, source = "") {
   if (!Array.isArray(list) || !list.length) return 0;
-  const existing = new Set(actor.items.filter(i => i.type === "trait").map(i => i.name));
-  const toCreate = list.filter(t => t?.name && !existing.has(t.name)).map(t => ({
-    name: t.name,
-    type: "trait",
-    system: {
-      benefit:   t.benefit || "",
-      source,
-      hasRating: t.hasRating || false,
-      rating:    t.rating || 0,
-      effects: { charBonusStat: "", charBonusValue: 0, armourAll: 0, fearRating: 0, sizeMod: 0, ...(t.effects || {}) }
+  const srcTrim = String(source || "").trim();
+  // Защищаем от дублей только при повторном прогоне того же источника (идемпотентность).
+  // Черты из других источников или выданные вручную больше не блокируют выдачу из меню.
+  const sameSourceCounts = new Map();
+  if (srcTrim) {
+    for (const i of actor.items) {
+      if (i.type !== "trait") continue;
+      if (String(i.system?.source || "").trim() !== srcTrim) continue;
+      sameSourceCounts.set(i.name, (sameSourceCounts.get(i.name) || 0) + 1);
     }
-  }));
+  }
+  const toCreate = [];
+  for (const t of list) {
+    if (!t?.name) continue;
+    const prev = sameSourceCounts.get(t.name) || 0;
+    if (srcTrim && prev > 0) {
+      sameSourceCounts.set(t.name, prev - 1);
+      continue;
+    }
+    toCreate.push({
+      name: t.name,
+      type: "trait",
+      system: {
+        benefit:   t.benefit || "",
+        source,
+        hasRating: t.hasRating || false,
+        rating:    t.rating || 0,
+        effects: { charBonusStat: "", charBonusValue: 0, armourAll: 0, fearRating: 0, sizeMod: 0, ...(t.effects || {}) }
+      }
+    });
+  }
   if (toCreate.length) await actor.createEmbeddedDocuments("Item", toCreate);
   return toCreate.length;
 }
@@ -182,7 +210,7 @@ export function splitTopLevel(str) {
   return out.map(s => s.trim()).filter(Boolean);
 }
 
-export async function createTalentsFromList(actor, list, source = "", { stackOnExisting = false } = {}) {
+export async function createTalentsFromList(actor, list, source = "", { stackOnExisting = false, idempotentStackable = false } = {}) {
   if (!Array.isArray(list) || !list.length) return 0;
   const keyOf = (n, s) => `${cleanNorm(n)}|${cleanNorm(s)}`;
   const canonOfItem = (name) => {
@@ -190,13 +218,23 @@ export async function createTalentsFromList(actor, list, source = "", { stackOnE
     const n = cleanNorm(en);
     return TALENT_ALIAS[n] || n;
   };
-  const existing = new Set(actor.items.filter(i => i.type === "talent")
-    .map(i => keyOf(i.name, i.system?.specialization)));
-  const existingStackCounts = new Map();
-  for (const it of actor.items) {
-    if (it.type !== "talent") continue;
-    const c = canonOfItem(it.name);
-    if (STACKABLE_TALENTS.has(c)) existingStackCounts.set(c, (existingStackCounts.get(c) || 0) + 1);
+  const srcTrim = String(source || "").trim();
+  const srcNote = srcTrim ? `Стартовый талант: ${srcTrim}` : "";
+  // Считаем только таланты, уже выданные ЭТИМ же источником (идемпотентность при повторном прогоне мастера),
+  // не блокируя выдачу из других меню, элиток, свободных выборов или при ручных дублях.
+  const sameSourceCounts = new Map();
+  const sameSourceStackCounts = new Map();
+  if (srcTrim) {
+    for (const i of actor.items) {
+      if (i.type !== "talent") continue;
+      const itemSrc = String(i.system?.source || "").trim();
+      const itemNote = String(i.system?.notes || "").trim();
+      if (itemSrc !== srcTrim && itemNote !== srcNote) continue;
+      const k = keyOf(i.name, i.system?.specialization);
+      sameSourceCounts.set(k, (sameSourceCounts.get(k) || 0) + 1);
+      const c = canonOfItem(i.name);
+      if (STACKABLE_TALENTS.has(c)) sameSourceStackCounts.set(c, (sameSourceStackCounts.get(c) || 0) + 1);
+    }
   }
   let lib = [];
   try {
@@ -250,14 +288,22 @@ export async function createTalentsFromList(actor, list, source = "", { stackOnE
     }
     const fullName = hit ? hit.name : p.raw;
     const key = keyOf(fullName, p.spec);
-    if (existing.has(key) || seen.has(key)) continue;
-    seen.add(key);
+    const repeatable = isStackableTalent(fullName, hit) || isStackableTalent(p.baseName, hit);
+    if (!repeatable) {
+      const prev = sameSourceCounts.get(key) || 0;
+      if (srcTrim && prev > 0) {
+        sameSourceCounts.set(key, prev - 1);
+        continue;
+      }
+      if (seen.has(key)) continue;
+      seen.add(key);
+    }
     toCreate.push(buildItemData(p, hit));
   }
 
   for (const [canon, { parsed, hit, want }] of stackPending.entries()) {
-    const have = existingStackCounts.get(canon) || 0;
-    const addN = stackOnExisting ? want : Math.max(0, want - have);
+    const haveSame = sameSourceStackCounts.get(canon) || 0;
+    const addN = (!stackOnExisting && idempotentStackable) ? Math.max(0, want - haveSame) : want;
     for (let i = 0; i < addN; i++) {
       toCreate.push(buildItemData(parsed, hit));
     }

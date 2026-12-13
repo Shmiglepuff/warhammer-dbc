@@ -463,6 +463,12 @@ html .application.wh-cog-manager .cgm-badge.pin {
   color: var(--cs-rim-hi);
 }
 
+html .application.wh-cog-manager .cgm-badge.own {
+  border-color: #c698ff;
+  color: #e6d2ff;
+  background: rgba(34, 18, 56, 0.88);
+}
+
 html .application.wh-cog-manager .cgm-badge.ok {
   border-color: #5bf0a8;
   color: #5bf0a8;
@@ -524,35 +530,61 @@ html .application.wh-cog-manager .cgm-actions button:hover {
   filter: brightness(1.24) drop-shadow(0 0 6px var(--cs-glow));
 }
 
-/* ── 2. Консоль Когитатора: интерактивные действия, навигация, видимая строка ввода ── */
+/* ── 2. Консоль Когитатора: аутентичные когитаторные CRT-кнопки, дневник-лента и терминальный ввод ── */
+html .application.wh-cogterm .cog-owner-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 7px;
+  font-family: var(--wf-data, var(--cs-f-num, monospace));
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cog-accent);
+  border: 1px solid color-mix(in srgb, var(--cog-accent) 55%, transparent);
+  background: color-mix(in srgb, var(--cog-accent) 12%, rgba(0, 0, 0, 0.55));
+}
+
 html .application.wh-cogterm .cog-unlocked {
   padding: 1px 8px;
+  font-family: var(--wf-data, var(--cs-f-num, monospace));
   color: #5bf0a8;
-  border: 1px solid rgba(91, 240, 168, 0.55);
-  background: rgba(12, 48, 30, 0.55);
+  border: 1px solid rgba(91, 240, 168, 0.6);
+  background: rgba(8, 36, 22, 0.65);
+  box-shadow: inset 0 0 8px rgba(91, 240, 168, 0.2);
 }
 
 html .application.wh-cogterm .cog-hackbtn {
   margin-top: 0 !important;
   padding: 2px 9px !important;
   min-height: 24px !important;
-  border: 4px solid transparent !important;
-  border-style: solid !important;
-  border-image-source: var(--rt-chat-btn-url) !important;
-  border-image-slice: 26 34 26 34 fill !important;
-  border-image-width: 4px 6px !important;
-  border-image-repeat: stretch !important;
-  background: transparent !important;
-  color: var(--cs-ink-hi) !important;
-  font-family: var(--cs-f-ui) !important;
+  height: auto !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  border: 1px solid color-mix(in srgb, var(--cog-fg) 56%, transparent) !important;
+  border-image: none !important;
+  border-radius: 1px !important;
+  background: color-mix(in srgb, var(--cog-fg) 9%, var(--cog-bg, #020a04)) !important;
+  color: var(--cog-fg) !important;
+  font-family: var(--wf-data, var(--cs-f-num, monospace)) !important;
+  font-size: 10.5px !important;
   font-weight: 700 !important;
-  text-shadow: 0 1px 3px #000 !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase !important;
+  text-shadow: 0 0 5px color-mix(in srgb, var(--cog-fg) 55%, transparent) !important;
+  box-shadow: inset 0 0 10px color-mix(in srgb, var(--cog-fg) 10%, transparent) !important;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
 }
 
 html .application.wh-cogterm .cog-hackbtn:hover {
-  background: transparent !important;
-  color: #ffffff !important;
-  filter: brightness(1.24) drop-shadow(0 0 7px var(--cs-glow));
+  background: var(--cog-fg) !important;
+  border-color: var(--cog-accent, var(--cog-fg)) !important;
+  color: var(--cog-bg, #020a04) !important;
+  text-shadow: none !important;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--cog-fg) 55%, transparent) !important;
+  filter: none;
 }
 
 html .application.wh-cogterm .cog-act-deck {
@@ -562,7 +594,7 @@ html .application.wh-cogterm .cog-act-deck {
   gap: 6px;
   margin-top: 8px;
   padding-top: 8px;
-  border-top: 1px solid color-mix(in srgb, var(--cog-fg) 28%, transparent);
+  border-top: 1px dashed color-mix(in srgb, var(--cog-fg) 36%, transparent);
 }
 
 html .application.wh-cogterm .cog-act-btn {
@@ -570,42 +602,71 @@ html .application.wh-cogterm .cog-act-btn {
   align-items: center;
   gap: 8px;
   height: auto !important;
-  min-height: 36px !important;
+  min-height: 34px !important;
   line-height: 1.25 !important;
   padding: 5px 10px !important;
   cursor: pointer;
-  border: 5px solid transparent !important;
-  border-radius: 0 !important;
-  border-image-source: var(--rt-chat-btn-url) !important;
-  border-image-slice: 26 34 26 34 fill !important;
-  border-image-width: 5px 8px !important;
-  border-image-repeat: stretch !important;
-  background: transparent !important;
-  color: var(--cs-ink-hi) !important;
-  font-family: var(--cs-f-ui) !important;
+  border: 1px solid color-mix(in srgb, var(--cog-fg) 52%, transparent) !important;
+  border-left: 3px solid var(--cog-fg) !important;
+  border-image: none !important;
+  border-radius: 1px !important;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--cog-fg) 12%, var(--cog-bg, #020a04)), color-mix(in srgb, var(--cog-fg) 4%, var(--cog-bg, #020a04))) !important;
+  color: var(--cog-fg) !important;
+  font-family: var(--wf-data, var(--cs-f-num, monospace)) !important;
   font-weight: 700;
-  font-size: calc(12px + var(--wfz, 0px));
+  font-size: calc(11.5px + var(--wfz, 0px));
+  letter-spacing: 0.04em;
   text-align: left;
+  text-shadow: 0 0 4px color-mix(in srgb, var(--cog-fg) 42%, transparent);
+  box-shadow: inset 0 0 14px color-mix(in srgb, var(--cog-fg) 8%, transparent) !important;
+  transition: background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+html .application.wh-cogterm .cog-act-led {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--cog-fg) 45%, #000);
+  border: 1px solid var(--cog-fg);
+}
+
+html .application.wh-cogterm .cog-act-btn.is-on .cog-act-led {
+  background: var(--cog-accent, var(--cog-fg));
+  box-shadow: 0 0 7px var(--cog-accent, var(--cog-fg));
+}
+
+html .application.wh-cogterm .cog-act-btn.t-alarm.is-on .cog-act-led {
+  background: #ff5a4d;
+  border-color: #ff9a92;
+  box-shadow: 0 0 8px #ff5a4d;
+}
+
+html .application.wh-cogterm .cog-act-btn.is-locked .cog-act-led {
+  background: #ffbf52;
+  border-color: #ffe299;
 }
 
 html .application.wh-cogterm .cog-act-btn > i {
-  color: var(--cog-accent, var(--cs-rim-hi));
+  color: var(--cog-accent, var(--cog-fg));
+  font-size: 11px;
 }
 
 html .application.wh-cogterm .cog-act-lbl {
   flex: 1;
   min-width: 0;
+  text-transform: uppercase;
 }
 
 html .application.wh-cogterm .cog-act-st {
   flex: none;
   padding: 1px 6px;
   font-style: normal;
-  font-family: var(--cs-f-num);
+  font-family: var(--wf-data, var(--cs-f-num, monospace));
   font-size: calc(10px + var(--wfz, 0px));
   letter-spacing: 0.08em;
-  color: var(--cog-fg);
-  border: 1px solid color-mix(in srgb, var(--cog-fg) 45%, transparent);
+  color: var(--cog-accent, var(--cog-fg));
+  border: 1px solid color-mix(in srgb, var(--cog-fg) 42%, transparent);
   background: rgba(0, 0, 0, 0.55);
 }
 
@@ -621,6 +682,7 @@ html .application.wh-cogterm .cog-act-btn.t-alarm.is-on .cog-act-st {
 
 html .application.wh-cogterm .cog-act-btn.is-locked {
   opacity: 0.72;
+  border-left-color: #ffbf52 !important;
 }
 
 html .application.wh-cogterm .cog-act-btn.is-locked .cog-act-st {
@@ -629,47 +691,231 @@ html .application.wh-cogterm .cog-act-btn.is-locked .cog-act-st {
 }
 
 html .application.wh-cogterm .cog-act-btn:hover {
-  filter: brightness(1.20) drop-shadow(0 0 8px color-mix(in srgb, var(--cog-fg) 45%, transparent));
+  background: color-mix(in srgb, var(--cog-fg) 20%, var(--cog-bg, #020a04)) !important;
+  border-color: var(--cog-accent, var(--cog-fg)) !important;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--cog-fg) 34%, transparent), inset 0 0 16px color-mix(in srgb, var(--cog-fg) 16%, transparent) !important;
+  filter: none;
 }
 
 html .application.wh-cogterm .cog-nav-deck {
   flex: none;
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 6px;
   margin-top: 8px;
 }
 
 html .application.wh-cogterm .cog-nav-chip {
-  min-height: 28px;
-  padding: 2px 10px;
+  min-height: 26px;
+  height: auto !important;
+  padding: 2px 10px !important;
   display: inline-flex;
   align-items: center;
   gap: 5px;
   cursor: pointer;
-  border: 4px solid transparent !important;
-  border-radius: 0 !important;
-  border-image-source: var(--rt-chat-well-url) !important;
-  border-image-slice: 40 50 40 50 fill !important;
-  border-image-width: 4px 6px !important;
-  border-image-repeat: stretch !important;
-  background: transparent !important;
+  border: 1px solid color-mix(in srgb, var(--cog-fg) 52%, transparent) !important;
+  border-image: none !important;
+  border-radius: 1px !important;
+  background: color-mix(in srgb, var(--cog-fg) 8%, var(--cog-bg, #020a04)) !important;
   color: var(--cog-fg) !important;
-  font-family: var(--cs-f-ui) !important;
-  font-weight: 600;
-  font-size: calc(11.5px + var(--wfz, 0px));
+  font-family: var(--wf-data, var(--cs-f-num, monospace)) !important;
+  font-weight: 700;
+  font-size: calc(11px + var(--wfz, 0px));
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-shadow: 0 0 4px color-mix(in srgb, var(--cog-fg) 45%, transparent);
 }
 
 html .application.wh-cogterm .cog-nav-chip b {
-  font-family: var(--cs-f-num);
-  color: var(--cog-accent, var(--cs-rim-hi));
+  font-family: inherit;
+  color: var(--cog-accent, var(--cog-fg));
 }
 
 html .application.wh-cogterm .cog-nav-chip:hover {
-  border-image-source: var(--rt-chat-btn-url) !important;
-  border-image-slice: 26 34 26 34 fill !important;
-  color: #ffffff !important;
-  filter: brightness(1.18);
+  background: var(--cog-fg) !important;
+  border-color: var(--cog-accent, var(--cog-fg)) !important;
+  color: var(--cog-bg, #020a04) !important;
+  text-shadow: none !important;
+  filter: none;
+}
+
+html .application.wh-cogterm .cog-nav-chip:hover b {
+  color: var(--cog-bg, #020a04);
+}
+
+/* ── Лента записей когитатора-дневника (сверху вниз, в стиле Barotrauma) ── */
+html .application.wh-cogterm .cog-log {
+  flex: 1 1 auto;
+  min-height: 150px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+  overflow: hidden;
+}
+
+html .application.wh-cogterm .cog-log-compose {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 6px 8px;
+  border: 1px solid color-mix(in srgb, var(--cog-fg) 55%, transparent);
+  background: color-mix(in srgb, var(--cog-fg) 7%, rgba(0, 0, 0, 0.52));
+  box-shadow: inset 0 0 12px color-mix(in srgb, var(--cog-fg) 10%, transparent);
+}
+
+html .application.wh-cogterm .cog-log-caret {
+  flex: none;
+  padding-top: 5px;
+  font-weight: 700;
+  color: var(--cog-accent, var(--cog-fg));
+  text-shadow: 0 0 6px currentColor;
+}
+
+html .application.wh-cogterm .cog-log-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 30px;
+  max-height: 140px;
+  padding: 4px 2px !important;
+  margin: 0 !important;
+  resize: none;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  color: var(--cog-fg) !important;
+  font-family: var(--wf-data, var(--cs-f-num, monospace)) !important;
+  font-size: calc(12.5px + var(--wfz, 0px)) !important;
+  line-height: 1.4 !important;
+  text-shadow: 0 0 4px color-mix(in srgb, var(--cog-fg) 42%, transparent);
+  caret-color: var(--cog-accent, var(--cog-fg));
+}
+
+html .application.wh-cogterm .cog-log-input::placeholder {
+  color: color-mix(in srgb, var(--cog-fg) 44%, transparent);
+}
+
+html .application.wh-cogterm .cog-log-send {
+  flex: none;
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 0 10px !important;
+  border: 1px solid color-mix(in srgb, var(--cog-fg) 62%, transparent) !important;
+  border-image: none !important;
+  border-radius: 1px !important;
+  background: color-mix(in srgb, var(--cog-fg) 14%, var(--cog-bg, #020a04)) !important;
+  color: var(--cog-accent, var(--cog-fg)) !important;
+  font-family: var(--wf-data, var(--cs-f-num, monospace)) !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.06em !important;
+  cursor: pointer;
+}
+
+html .application.wh-cogterm .cog-log-send:hover {
+  background: var(--cog-fg) !important;
+  color: var(--cog-bg, #020a04) !important;
+}
+
+html .application.wh-cogterm .cog-log-feed {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 4px 2px 6px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+html .application.wh-cogterm .cog-log-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 7px;
+  padding: 5px 8px;
+  border-left: 2px solid color-mix(in srgb, var(--cog-fg) 52%, transparent);
+  background: color-mix(in srgb, var(--cog-fg) 5%, rgba(0, 0, 0, 0.32));
+}
+
+html .application.wh-cogterm .cog-log-row:first-child {
+  border-left-color: var(--cog-accent, var(--cog-fg));
+  background: color-mix(in srgb, var(--cog-fg) 10%, rgba(0, 0, 0, 0.38));
+}
+
+html .application.wh-cogterm .cog-log-mark {
+  font-weight: 700;
+  color: var(--cog-accent, var(--cog-fg));
+  text-shadow: 0 0 5px currentColor;
+  user-select: none;
+}
+
+html .application.wh-cogterm .cog-log-msg {
+  min-width: 0;
+}
+
+html .application.wh-cogterm .cog-log-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 1px;
+}
+
+html .application.wh-cogterm .cog-log-ts {
+  font-size: 10.5px;
+  opacity: 0.68;
+  letter-spacing: 0.04em;
+}
+
+html .application.wh-cogterm .cog-log-who {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--cog-accent, var(--cog-fg));
+}
+
+html .application.wh-cogterm .cog-log-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: calc(12.5px + var(--wfz, 0px));
+  line-height: 1.42;
+  color: var(--cog-fg);
+  text-shadow: 0 0 3px color-mix(in srgb, var(--cog-fg) 38%, transparent);
+}
+
+html .application.wh-cogterm .cog-log-del {
+  width: 20px !important;
+  height: 20px !important;
+  min-height: 20px !important;
+  padding: 0 !important;
+  border: 1px solid transparent !important;
+  border-image: none !important;
+  background: transparent !important;
+  color: color-mix(in srgb, var(--cog-fg) 48%, transparent) !important;
+  font-family: var(--wf-data, monospace) !important;
+  font-size: 11px !important;
+  line-height: 1 !important;
+  cursor: pointer;
+  opacity: 0.38;
+  transition: opacity 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+html .application.wh-cogterm .cog-log-row:hover .cog-log-del {
+  opacity: 1;
+}
+
+html .application.wh-cogterm .cog-log-del:hover {
+  color: #ff6b6b !important;
+  border-color: rgba(255, 107, 107, 0.55) !important;
+}
+
+html .application.wh-cogterm .cog-log-empty {
+  padding: 12px 8px;
+  opacity: 0.52;
+  font-size: 11.5px;
+  letter-spacing: 0.05em;
 }
 
 html .application.wh-cogterm .cog-cmdline {
@@ -678,8 +924,11 @@ html .application.wh-cogterm .cog-cmdline {
   gap: 8px !important;
   margin-top: 8px !important;
   padding: 5px 8px !important;
-  border: 4px solid transparent !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 fill / 4px 6px stretch !important;
+  border: 1px solid color-mix(in srgb, var(--cog-fg) 54%, transparent) !important;
+  border-image: none !important;
+  border-radius: 1px !important;
+  background: color-mix(in srgb, var(--cog-fg) 6%, rgba(0, 0, 0, 0.55)) !important;
+  box-shadow: inset 0 0 12px color-mix(in srgb, var(--cog-fg) 10%, transparent) !important;
 }
 
 html .application.wh-cogterm .cog-cmd-input {
@@ -690,8 +939,8 @@ html .application.wh-cogterm .cog-cmd-input {
   background: transparent !important;
   box-shadow: none !important;
   color: var(--cog-fg) !important;
-  font-family: var(--cs-f-num) !important;
-  font-size: calc(13px + var(--wfz, 0px)) !important;
+  font-family: var(--wf-data, var(--cs-f-num, monospace)) !important;
+  font-size: calc(12.5px + var(--wfz, 0px)) !important;
 }
 
 html .application.wh-cogterm .cog-cmd-input::placeholder {
@@ -702,6 +951,587 @@ html .application.wh-cogterm .cog-cmd-send {
   flex: none;
   height: 26px !important;
   padding: 0 10px !important;
+  border: 1px solid color-mix(in srgb, var(--cog-fg) 62%, transparent) !important;
+  border-image: none !important;
+  border-radius: 1px !important;
+  background: color-mix(in srgb, var(--cog-fg) 12%, var(--cog-bg, #020a04)) !important;
+  color: var(--cog-fg) !important;
+  font-family: var(--wf-data, var(--cs-f-num, monospace)) !important;
+  font-weight: 700;
+  font-size: calc(11px + var(--wfz, 0px));
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+html .application.wh-cogterm .cog-cmd-send:hover {
+  background: var(--cog-fg) !important;
+  color: var(--cog-bg, #020a04) !important;
+}
+
+/* ── 2B. 3-вкладочная студия редактирования когитатора (.cge-studio) ── */
+html .application.wh-cogterm .wh-cog-builder.cge-studio {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% -12%, color-mix(in srgb, var(--cs-acc) 12%, transparent), transparent 56%),
+    linear-gradient(180deg, rgba(3, 6, 12, 0.72), rgba(2, 4, 8, 0.94)),
+    var(--cs-canvas-url) center / cover no-repeat;
+  color: var(--cs-ink, #e5dac2);
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+}
+
+html .application.wh-cogterm .cge-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 55%, #000);
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0.54)),
+    var(--cs-header-url) center / 100% 100% no-repeat;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.62);
+}
+
+html .application.wh-cogterm .cge-title-wrap {
+  flex: 1 1 240px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 8px;
+  border: 4px solid transparent;
+  border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 fill / 4px 6px stretch;
+}
+
+html .application.wh-cogterm .cge-micro {
+  flex: none;
+  font-family: var(--cs-f-title, Georgia, serif);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--cs-rim-hi, #e8ca82);
+}
+
+html .application.wh-cogterm .cge-title-inp {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 26px !important;
+  padding: 0 4px !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--cs-ink-hi, #f6efe0) !important;
+  font-family: var(--cs-f-title, Georgia, serif) !important;
+  font-size: calc(14px + var(--wfz, 0px)) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.06em !important;
+}
+
+html .application.wh-cogterm .cge-tabs {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+html .application.wh-cogterm .cge-tab {
+  min-height: 32px !important;
+  height: 32px !important;
+  padding: 0 12px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  cursor: pointer;
+  border: 4px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-well-url) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 4px 6px !important;
+  border-image-repeat: stretch !important;
+  background: color-mix(in srgb, var(--cs-bg-0) 76%, transparent) !important;
+  color: var(--cs-muted) !important;
+  font-family: var(--cs-f-title, Georgia, serif) !important;
+  font-size: calc(11.5px + var(--wfz, 0px)) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase !important;
+  box-shadow: none !important;
+}
+
+html .application.wh-cogterm .cge-tab em {
+  font-style: normal;
+  font-family: var(--cs-f-num, sans-serif);
+  font-size: 11px;
+  padding: 0 5px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--cs-rim) 22%, rgba(0, 0, 0, 0.65));
+  color: var(--cs-rim-hi);
+}
+
+html .application.wh-cogterm .cge-tab.on,
+html .application.wh-cogterm .cge-tab:hover {
+  border-image-source: var(--rt-chat-btn-url) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  color: #ffffff !important;
+  filter: brightness(1.16) drop-shadow(0 0 7px var(--cs-glow));
+}
+
+html .application.wh-cogterm .cge-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Вкладка «Страницы»: полноразмерная 2-колоночная студия */
+html .application.wh-cogterm .cge-pages-split {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr);
+  overflow: hidden;
+}
+
+html .application.wh-cogterm .cge-sidebar {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 10px;
+  gap: 8px;
+  border-right: 1px solid color-mix(in srgb, var(--cs-rim) 40%, #000);
+  background: color-mix(in srgb, var(--cs-bg-0) 84%, transparent);
+}
+
+html .application.wh-cogterm .cge-side-search {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 8px;
+  border: 4px solid transparent;
+  border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 fill / 4px 5px stretch;
+}
+
+html .application.wh-cogterm .cge-side-search i {
+  color: var(--cs-muted);
+  font-size: 11px;
+}
+
+html .application.wh-cogterm .cge-side-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--cs-ink-hi) !important;
+  font-size: 12px !important;
+}
+
+html .application.wh-cogterm .cge-pagelist {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-right: 2px;
+}
+
+html .application.wh-cogterm .cge-pageitem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px;
+  border: 4px solid transparent;
+  border-image-source: var(--rt-chat-well-url);
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 4px 5px;
+  border-image-repeat: stretch;
+  background: color-mix(in srgb, var(--cs-bg-0) 70%, transparent);
+  transition: filter 0.12s ease;
+}
+
+html .application.wh-cogterm .cge-pageitem.on {
+  border-image-source: var(--rt-chat-btn-url);
+  border-image-slice: 26 34 26 34 fill;
+  filter: brightness(1.16) drop-shadow(0 0 6px var(--cs-glow));
+}
+
+html .application.wh-cogterm .cge-pagesel {
+  min-width: 0;
+  width: 100%;
+  min-height: 28px !important;
+  height: auto !important;
+  padding: 3px 6px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  text-align: left;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--cs-ink) !important;
+  font-family: var(--cs-f-ui) !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+}
+
+html .application.wh-cogterm .cge-pageitem.on .cge-pagesel {
+  color: #ffffff !important;
+}
+
+html .application.wh-cogterm .cge-star {
+  flex: none;
+  font-size: 10px;
+  color: var(--cs-rim-hi, #f0cf7b);
+}
+
+html .application.wh-cogterm .cge-fdoc {
+  flex: none;
+  font-size: 10px;
+  color: var(--cs-muted);
+  opacity: 0.72;
+}
+
+html .application.wh-cogterm .cge-pagename {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html .application.wh-cogterm .cge-pflag {
+  flex: none;
+  font-size: 10px;
+  color: var(--cs-acc);
+}
+
+html .application.wh-cogterm .cge-pcnt {
+  flex: none;
+  padding: 0 4px;
+  font-family: var(--cs-f-num, sans-serif);
+  font-size: 10px;
+  color: var(--cs-rim-hi);
+  background: rgba(0, 0, 0, 0.55);
+  border-radius: 2px;
+}
+
+html .application.wh-cogterm .cge-pmoves {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  opacity: 0.45;
+  transition: opacity 0.12s ease;
+}
+
+html .application.wh-cogterm .cge-pageitem:hover .cge-pmoves,
+html .application.wh-cogterm .cge-pageitem.on .cge-pmoves {
+  opacity: 1;
+}
+
+html .application.wh-cogterm .cge-pmv {
+  width: 18px !important;
+  height: 13px !important;
+  min-height: 13px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  display: grid !important;
+  place-items: center !important;
+  border: none !important;
+  background: transparent !important;
+  color: var(--cs-muted) !important;
+  font-size: 8px !important;
+  cursor: pointer;
+}
+
+html .application.wh-cogterm .cge-pmv:hover:not(:disabled) {
+  color: #ffffff !important;
+}
+
+html .application.wh-cogterm .cge-pmv:disabled {
+  opacity: 0.22;
+  cursor: default;
+}
+
+html .application.wh-cogterm .cge-addpage {
+  flex: none;
+  width: 100%;
+  height: 32px !important;
+  min-height: 32px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  border: 5px solid transparent !important;
+  border-image-source: var(--rt-chat-btn-url) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 5px 8px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  color: var(--cs-rim-hi) !important;
+  font-family: var(--cs-f-title, Georgia, serif) !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase !important;
+  cursor: pointer;
+}
+
+html .application.wh-cogterm .cge-addpage:hover {
+  color: #ffffff !important;
+  filter: brightness(1.2) drop-shadow(0 0 7px var(--cs-glow));
+}
+
+/* Правая панель редактора страницы */
+html .application.wh-cogterm .cge-editor {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+html .application.wh-cogterm .cge-page-head {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+}
+
+html .application.wh-cogterm .cge-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+html .application.wh-cogterm .cge-field > span,
+html .application.wh-cogterm .cge-color-field > span {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cs-muted);
+}
+
+html .application.wh-cogterm .cge-studio input[type="text"],
+html .application.wh-cogterm .cge-studio input[type="number"],
+html .application.wh-cogterm .cge-studio select {
+  height: 30px;
+  padding: 2px 9px;
+  border: 1px solid color-mix(in srgb, var(--cs-rim) 48%, #000) !important;
+  border-radius: 2px !important;
+  background: color-mix(in srgb, var(--cs-bg-0) 92%, #000) !important;
+  color: var(--cs-ink-hi) !important;
+  font-family: var(--cs-f-ui) !important;
+  font-size: 12.5px !important;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.55) !important;
+}
+
+html .application.wh-cogterm .cge-studio input[type="text"]:focus,
+html .application.wh-cogterm .cge-studio input[type="number"]:focus,
+html .application.wh-cogterm .cge-studio select:focus {
+  border-color: var(--cs-rim-hi) !important;
+  outline: none !important;
+}
+
+html .application.wh-cogterm .cge-page-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+html .application.wh-cogterm .cge-toolbtn {
+  width: 30px !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  padding: 0 !important;
+  display: grid !important;
+  place-items: center !important;
+  border: none !important;
+  background: var(--rt-rail-btn-url) center / 100% 100% no-repeat !important;
+  color: var(--cs-muted) !important;
+  cursor: pointer;
+}
+
+html .application.wh-cogterm .cge-toolbtn.on {
+  background: var(--rt-rail-btn-act-url) center / 100% 100% no-repeat !important;
+  color: var(--cs-rim-hi) !important;
+}
+
+html .application.wh-cogterm .cge-toolbtn:hover:not(:disabled) {
+  color: #ffffff !important;
+  filter: brightness(1.22);
+}
+
+html .application.wh-cogterm .cge-toolbtn.del:hover:not(:disabled) {
+  color: #ff7a6e !important;
+}
+
+html .application.wh-cogterm .cge-toolbtn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Видимая панель быстрого форматирования текста */
+html .application.wh-cogterm .cge-fmtbar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 7px;
+  border: 4px solid transparent;
+  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 6px stretch;
+}
+
+html .application.wh-cogterm .cge-fmtbtn {
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 0 9px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  border: 4px solid transparent !important;
+  border-image-source: var(--rt-chat-well-url) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 4px 5px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  color: var(--cs-ink) !important;
+  font-family: var(--cs-f-ui) !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+}
+
+html .application.wh-cogterm .cge-fmtbtn i {
+  color: var(--cs-rim-hi);
+  font-size: 10.5px;
+}
+
+html .application.wh-cogterm .cge-fmtbtn:hover {
+  border-image-source: var(--rt-chat-btn-url) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  color: #ffffff !important;
+  filter: brightness(1.18);
+}
+
+/* Большое CRT-поле редактирования текста страницы */
+html .application.wh-cogterm .cge-textarea {
+  flex: 1 0 240px;
+  width: 100%;
+  min-height: 240px;
+  padding: 12px 14px !important;
+  resize: vertical;
+  border: 1px solid color-mix(in srgb, var(--cog-fg, #33ff66) 52%, rgba(255, 255, 255, 0.14)) !important;
+  border-radius: 2px !important;
+  background: var(--cog-bg, #020a04) !important;
+  color: var(--cog-fg, #33ff66) !important;
+  font-family: var(--wf-data, var(--cs-f-num, monospace)) !important;
+  font-size: calc(12.5px + var(--wfz, 0px)) !important;
+  line-height: 1.45 !important;
+  white-space: pre !important;
+  overflow: auto;
+  box-shadow: inset 0 0 26px rgba(0, 0, 0, 0.72) !important;
+  caret-color: var(--cog-accent, #8dffb0);
+}
+
+html .application.wh-cogterm .cge-textarea:focus {
+  border-color: var(--cog-accent, var(--cog-fg, #5bf0a8)) !important;
+  outline: none !important;
+}
+
+/* Аккуратные сворачиваемые секции ниже текста */
+html .application.wh-cogterm .cge-extras {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+html .application.wh-cogterm .cge-card-det {
+  border: 6px solid transparent;
+  border-image-source: var(--rt-chat-well-url);
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 6px 8px;
+  border-image-repeat: stretch;
+  background: color-mix(in srgb, var(--cs-bg-0) 86%, transparent);
+}
+
+html .application.wh-cogterm .cge-card-sum {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  cursor: pointer;
+  list-style: none;
+  font-family: var(--cs-f-title, Georgia, serif);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cs-ink-hi);
+}
+
+html .application.wh-cogterm .cge-card-sum i {
+  color: var(--cs-rim-hi);
+}
+
+html .application.wh-cogterm .cge-card-sum em {
+  margin-left: auto;
+  font-style: normal;
+  font-family: var(--cs-f-num, sans-serif);
+  padding: 0 6px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--cs-rim) 20%, rgba(0, 0, 0, 0.7));
+  color: var(--cs-rim-hi);
+}
+
+html .application.wh-cogterm .cge-card-in {
+  padding: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--cs-rim) 28%, #000);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+html .application.wh-cogterm .cge-addrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+html .application.wh-cogterm .cge-hint {
+  font-size: 11.5px;
+  color: var(--cs-muted);
+}
+
+html .application.wh-cogterm .cge-mini-btn {
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 0 11px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
   border: 4px solid transparent !important;
   border-image-source: var(--rt-chat-btn-url) !important;
   border-image-slice: 26 34 26 34 fill !important;
@@ -710,18 +1540,396 @@ html .application.wh-cogterm .cog-cmd-send {
   background: transparent !important;
   color: var(--cs-ink-hi) !important;
   font-family: var(--cs-f-ui) !important;
-  font-weight: 700;
-  font-size: calc(11px + var(--wfz, 0px));
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
   cursor: pointer;
+}
+
+html .application.wh-cogterm .cge-mini-btn:hover {
+  color: #ffffff !important;
+  filter: brightness(1.2);
+}
+
+html .application.wh-cogterm .cge-mini-btn.del:hover {
+  color: #ff7a6e !important;
+}
+
+html .application.wh-cogterm .cge-icon-del {
+  width: 26px !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 0 !important;
+  display: grid !important;
+  place-items: center !important;
+  border: none !important;
+  background: var(--rt-rail-btn-url) center / 100% 100% no-repeat !important;
+  color: #ff8e84 !important;
+  cursor: pointer;
+}
+
+html .application.wh-cogterm .cge-extra-grid {
+  gap: 10px;
+}
+
+html .application.wh-cogterm .cge-extra-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 22%, #000);
+}
+
+html .application.wh-cogterm .cge-extra-block:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+html .application.wh-cogterm .cge-subrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+}
+
+html .application.wh-cogterm .cge-img-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+html .application.wh-cogterm .cge-img-row .cge-field {
+  flex: 1 1 auto;
+}
+
+html .application.wh-cogterm .cge-img-thumb {
+  max-height: 96px;
+  max-width: 180px;
+  object-fit: contain;
+  border: 1px solid color-mix(in srgb, var(--cs-rim) 55%, #000);
+  background: #020508;
+}
+
+html .application.wh-cogterm .cge-color-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+html .application.wh-cogterm .cge-color-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+html .application.wh-cogterm .cge-studio input[type="color"] {
+  width: 44px;
+  height: 30px;
+  padding: 2px;
+  border: 1px solid color-mix(in srgb, var(--cs-rim) 55%, #000);
+  background: #04070c;
+  cursor: pointer;
+}
+
+/* Вкладки «Доступ и владельцы» и «Оформление» */
+html .application.wh-cogterm .cge-panel-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+html .application.wh-cogterm .cge-card {
+  padding: 10px 12px 12px;
+  border: 9px solid transparent;
+  border-image-source: var(--rt-chat-panel-url);
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: min(var(--rt-chat-panel-biw, 12px), 13px);
+  border-image-repeat: stretch;
+  background: color-mix(in srgb, var(--cs-bg-0) 90%, transparent);
+}
+
+html .application.wh-cogterm .cge-card-h {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 34%, #000);
+}
+
+html .application.wh-cogterm .cge-card-h h3 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--cs-f-title, Georgia, serif);
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cs-ink-hi);
+  border: none;
+}
+
+html .application.wh-cogterm .cge-card-h h3 i {
+  color: var(--cs-rim-hi);
+}
+
+html .application.wh-cogterm .cge-card-h p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: var(--cs-muted);
+}
+
+html .application.wh-cogterm .cge-card-acts {
+  display: flex;
+  gap: 5px;
+  flex: none;
+}
+
+html .application.wh-cogterm .cge-chip-grid,
+.cgq-owners-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+html .application.wh-cogterm .cge-chip,
+.cgq-owner-chip {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 7px !important;
+  padding: 5px 11px !important;
+  margin: 0 !important;
+  cursor: pointer;
+  border: 4px solid transparent;
+  border-image-source: var(--rt-chat-well-url);
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 4px 6px;
+  border-image-repeat: stretch;
+  background: color-mix(in srgb, var(--cs-bg-0, #060910) 80%, transparent);
+  color: var(--cs-muted, #9aa6c2);
+  font-family: var(--cs-f-ui, sans-serif);
+  font-size: 12.5px;
+  font-weight: 700;
+  user-select: none;
+  transition: filter 0.12s ease, color 0.12s ease;
+}
+
+html .application.wh-cogterm .cge-chip input,
+.cgq-owner-chip input {
+  margin: 0;
+  accent-color: var(--cs-rim-hi, #e8ca82);
+}
+
+html .application.wh-cogterm .cge-chip-ic {
+  font-size: 11px;
+  opacity: 0.45;
+}
+
+html .application.wh-cogterm .cge-chip.on,
+html .application.wh-cogterm .cge-chip:has(input:checked),
+.cgq-owner-chip:has(input:checked) {
+  border-image-source: var(--rt-chat-btn-url);
+  border-image-slice: 26 34 26 34 fill;
+  color: #ffffff;
+  filter: brightness(1.16) drop-shadow(0 0 7px var(--cs-glow, rgba(143, 196, 255, 0.38)));
+}
+
+html .application.wh-cogterm .cge-chip.on .cge-chip-ic,
+html .application.wh-cogterm .cge-chip:has(input:checked) .cge-chip-ic {
+  opacity: 1;
+  color: var(--cs-rim-hi, #f0d48a);
+}
+
+.cgq-owners {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0;
+}
+
+.cgq-owners-lbl {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--cs-muted, #9aa6c2);
+}
+
+html .application.wh-cogterm .cge-check-row,
+html .application.wh-cogterm .cge-check-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  color: var(--cs-ink);
+  font-size: 12.5px;
+}
+
+html .application.wh-cogterm .cge-priv-row {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--cs-rim) 26%, #000);
+}
+
+html .application.wh-cogterm .cge-sec-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  align-items: end;
+  gap: 12px;
+}
+
+html .application.wh-cogterm .cge-appear-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 12px;
+}
+
+html .application.wh-cogterm .cge-swatches {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin-bottom: 10px;
+}
+
+html .application.wh-cogterm .cge-swatch {
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 9px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  border: 1px solid color-mix(in srgb, var(--sw-fg) 55%, transparent) !important;
+  border-radius: 2px !important;
+  background: var(--sw-bg) !important;
+  color: var(--sw-fg) !important;
+  font-family: var(--wf-data, var(--cs-f-num, monospace)) !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.04em !important;
+  cursor: pointer;
+}
+
+html .application.wh-cogterm .cge-swatch:hover {
+  border-color: var(--sw-acc) !important;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--sw-fg) 42%, transparent);
+}
+
+html .application.wh-cogterm .cge-sw-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--sw-fg);
+  box-shadow: 0 0 6px var(--sw-fg);
+  flex: none;
+}
+
+html .application.wh-cogterm .cge-colors-row {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+html .application.wh-cogterm .cge-preview-box {
+  position: relative;
+  overflow: hidden;
+  padding: 12px 14px;
+  min-height: 128px;
+  border: 1px solid color-mix(in srgb, var(--cog-fg, #33ff66) 55%, transparent);
+  background: var(--cog-bg, #020a04);
+  color: var(--cog-fg, #33ff66);
+  font-family: var(--wf-data, var(--cs-f-num, monospace));
+  font-size: 11.5px;
+  line-height: 1.5;
+  text-shadow: 0 0 4px color-mix(in srgb, var(--cog-fg, #33ff66) 45%, transparent);
+}
+
+html .application.wh-cogterm .cge-pv-acc {
+  margin-top: 6px;
+  color: var(--cog-accent, #8dffb0);
+}
+
+html .application.wh-cogterm .cge-empty-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--cs-muted);
+}
+
+/* Нижняя фиксированная панель кнопок Сохранить / Отмена (никогда не перекрывает контент) */
+html .application.wh-cogterm .cge-footer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 14px;
+  border-top: 1px solid color-mix(in srgb, var(--cs-rim) 52%, #000);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-1) 94%, transparent), var(--cs-bg-0));
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.72);
+}
+
+html .application.wh-cogterm .cge-foot-hint {
+  font-size: 11.5px;
+  color: var(--cs-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+html .application.wh-cogterm .cge-foot-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+html .application.wh-cogterm .cge-btn {
+  min-width: 112px;
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 16px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 7px !important;
+  border: 5px solid transparent !important;
+  border-image-source: var(--rt-chat-well-url) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 5px 8px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  color: var(--cs-ink) !important;
+  font-family: var(--cs-f-title, Georgia, serif) !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase !important;
+  cursor: pointer;
+}
+
+html .application.wh-cogterm .cge-btn.primary {
+  border-image-source: var(--rt-chat-btn-url) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  color: #ffffff !important;
+  filter: brightness(1.12) drop-shadow(0 0 8px var(--cs-glow));
+}
+
+html .application.wh-cogterm .cge-btn:hover {
+  color: #ffffff !important;
+  filter: brightness(1.24) drop-shadow(0 0 9px var(--cs-glow));
 }
 
 /* Редактор действий в конструкторе */
 html .application.wh-cogterm .cog-b-actrow {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 6px 8px;
-  margin-top: 6px;
+  gap: 5px;
+  padding: 7px 9px;
   border: 4px solid transparent;
   border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 6px stretch;
 }
@@ -733,16 +1941,13 @@ html .application.wh-cogterm .cog-b-actrow-mid {
   gap: 6px;
 }
 
-html .application.wh-cogterm .cog-b-actrow-top > input {
-  flex: 1;
-  min-width: 120px;
-}
-
+html .application.wh-cogterm .cog-b-actrow-top > input,
 html .application.wh-cogterm .cog-b-actrow-mid > input {
   flex: 1;
+  min-width: 110px;
 }
 
-/* ── 3. Интерактивные кнопки когитаторов на сцене (#wh-cog-scene-pins) ── */
+/* ── 3. Хорошо заметные кнопки-мониторы когитаторов на сцене (#wh-cog-scene-pins) ── */
 #wh-cog-scene-pins {
   position: fixed;
   inset: 0;
@@ -752,105 +1957,183 @@ html .application.wh-cogterm .cog-b-actrow-mid > input {
 }
 
 .wh-cog-pin {
+  --pin-size: 68px;
   position: fixed;
   left: 0;
   top: 0;
   pointer-events: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  width: auto !important;
-  height: auto !important;
-  min-height: 36px !important;
-  max-width: 360px !important;
-  line-height: 1.2 !important;
-  padding: 6px 14px 6px 11px !important;
+  display: grid !important;
+  place-items: center !important;
+  width: var(--pin-size) !important;
+  height: var(--pin-size) !important;
+  min-width: var(--pin-size) !important;
+  min-height: var(--pin-size) !important;
+  padding: 0 !important;
   margin: 0;
   cursor: pointer;
-  border: 6px solid transparent !important;
+  border: none !important;
+  border-image: none !important;
   border-radius: 0 !important;
-  border-image-source: var(--rt-chat-btn-url) !important;
-  border-image-slice: 26 34 26 34 fill !important;
-  border-image-width: 6px 9px !important;
-  border-image-repeat: stretch !important;
-  background: color-mix(in srgb, var(--cs-bg-0, #060910) 92%, transparent) !important;
-  color: var(--cs-ink-hi, #f4ecda) !important;
-  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif) !important;
-  font-weight: 700 !important;
-  font-size: 12.5px !important;
-  letter-spacing: 0.06em !important;
-  text-transform: uppercase;
-  text-shadow: 0 2px 4px #000;
-  white-space: nowrap;
-  filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.92)) drop-shadow(0 0 6px color-mix(in srgb, var(--pin-fg, #33ff66) 28%, transparent));
+  background: transparent !important;
+  box-shadow: none !important;
+  overflow: visible !important;
   transition: filter 0.16s ease;
   will-change: transform;
 }
 
-.wh-cog-pin:hover {
-  color: #ffffff !important;
-  filter: brightness(1.22) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.95)) drop-shadow(0 0 11px color-mix(in srgb, var(--pin-fg, #33ff66) 62%, transparent));
+.wh-cog-pin-halo {
+  position: absolute;
+  inset: -4px;
+  border-radius: 7px;
+  pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--pin-fg, #33ff66) 28%, transparent) 38%, transparent 72%);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.92),
+    0 0 14px color-mix(in srgb, var(--pin-fg, #33ff66) 52%, transparent),
+    0 6px 18px rgba(0, 0, 0, 0.92);
+  opacity: 0.92;
+  transition: box-shadow 0.16s ease, opacity 0.16s ease;
+}
+
+.wh-cog-pin-plate {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: max(4px, calc(var(--pin-size) * 0.08));
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  border-radius: 5px;
+  border: 2px solid color-mix(in srgb, var(--pin-fg, #33ff66) 82%, #ffffff);
+  background:
+    var(--rt-chat-ico-url, url("../../assets/rogue-trader/ui/rt-chat-ico-frame.webp")) center / 100% 100% no-repeat,
+    radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--pin-fg, #33ff66) 22%, #071214), rgba(3, 7, 10, 0.96) 78%);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.85),
+    inset 0 0 12px color-mix(in srgb, var(--pin-fg, #33ff66) 28%, transparent);
+  pointer-events: none;
+}
+
+.wh-cog-pin-art {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  border: none !important;
+  pointer-events: none;
+  filter: contrast(1.08) brightness(1.12) drop-shadow(0 2px 5px rgba(0, 0, 0, 0.85));
+}
+
+.wh-cog-pin:hover .wh-cog-pin-halo {
+  opacity: 1;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.96),
+    0 0 22px color-mix(in srgb, var(--pin-fg, #33ff66) 85%, #ffffff),
+    0 8px 22px rgba(0, 0, 0, 0.96);
+}
+
+.wh-cog-pin:hover .wh-cog-pin-plate {
+  border-color: #ffffff;
+  filter: brightness(1.16);
 }
 
 .wh-cog-pin:focus-visible {
-  outline: 2px solid var(--cs-rim-hi, #f0d48a);
-  outline-offset: 2px;
+  outline: 2px solid #ffffff;
+  outline-offset: 4px;
 }
 
 .wh-cog-pin.is-hidden {
   opacity: 0.62;
-  filter: grayscale(0.35) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.85));
+  filter: grayscale(0.35);
 }
 
 .wh-cog-pin.is-dragging {
   cursor: grabbing;
-  filter: brightness(1.28) drop-shadow(0 8px 18px rgba(0, 0, 0, 0.96));
+  filter: brightness(1.22);
 }
 
 .wh-cog-pin-led {
-  width: 8px;
-  height: 8px;
-  flex: none;
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: clamp(9px, calc(var(--pin-size) * 0.17), 15px);
+  height: clamp(9px, calc(var(--pin-size) * 0.17), 15px);
   border-radius: 50%;
+  border: 2px solid #04070a;
   background: var(--pin-fg, #33ff66);
-  box-shadow: 0 0 7px var(--pin-fg, #33ff66);
+  box-shadow: 0 0 9px var(--pin-fg, #33ff66), 0 0 3px #ffffff;
+  pointer-events: none;
 }
 
 .wh-cog-pin.is-locked .wh-cog-pin-led {
   background: #ff5a4d;
-  box-shadow: 0 0 7px #ff5a4d;
+  box-shadow: 0 0 9px #ff5a4d;
 }
 
-.wh-cog-pin-ico {
-  font-size: 13px;
-  color: var(--pin-fg, var(--cs-rim-hi));
-}
-
-.wh-cog-pin-lbl {
-  overflow: hidden;
-  text-overflow: ellipsis;
+.wh-cog-pin-st,
+.wh-cog-pin-hid {
+  position: absolute;
+  bottom: -4px;
+  width: clamp(18px, calc(var(--pin-size) * 0.3), 26px);
+  height: clamp(18px, calc(var(--pin-size) * 0.3), 26px);
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  font-size: clamp(9px, calc(var(--pin-size) * 0.15), 13px);
+  background: rgba(4, 7, 12, 0.95);
+  border: 1.5px solid rgba(255, 191, 82, 0.85);
+  color: #ffcf6e;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
 }
 
 .wh-cog-pin-st {
-  font-size: 11px;
-  color: #ffbf52;
+  right: -4px;
 }
 
 .wh-cog-pin-st.ok {
   color: #5bf0a8;
+  border-color: rgba(91, 240, 168, 0.85);
 }
 
 .wh-cog-pin-hid {
-  padding: 1px 4px;
-  font-family: var(--cs-f-ui, sans-serif);
-  font-size: 9px;
-  letter-spacing: 0.1em;
-  color: #ffbf52;
-  background: rgba(0, 0, 0, 0.72);
-  border: 1px solid rgba(255, 191, 82, 0.5);
+  left: -4px;
+  color: #d6e0f0;
+  border-color: rgba(200, 210, 226, 0.65);
 }
 
-/* Баннер режима размещения кнопки на сцене */
+.wh-cog-pin-tip {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 6px);
+  transform: translateX(-50%) translateY(-2px);
+  padding: 2px 9px;
+  white-space: nowrap;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--wf-data, var(--cs-f-num, monospace));
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--pin-fg, #8dffb0) 85%, #ffffff);
+  background: rgba(3, 7, 11, 0.94);
+  border: 1px solid color-mix(in srgb, var(--pin-fg, #33ff66) 72%, #ffffff);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.92), 0 0 8px color-mix(in srgb, var(--pin-fg, #33ff66) 28%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+
+.wh-cog-pin.has-label .wh-cog-pin-tip,
+.wh-cog-pin:hover .wh-cog-pin-tip,
+.wh-cog-pin:focus-visible .wh-cog-pin-tip {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Баннер режима размещения кнопки на сцене (с выбором размера) */
 body.wh-cog-placing #board {
   cursor: crosshair !important;
 }
@@ -864,6 +2147,7 @@ body.wh-cog-placing #board {
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
   padding: 8px 14px;
   border: 8px solid transparent;
   border-image-source: var(--rt-chat-panel-url);
@@ -879,6 +2163,57 @@ body.wh-cog-placing #board {
 
 #wh-cog-place-bar .wh-cpb-ico {
   color: var(--cs-rim-hi, #f0d48a);
+}
+
+#wh-cog-place-bar .wh-cpb-sizes {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #b69049) 35%, transparent);
+  background: rgba(0, 0, 0, 0.45);
+}
+
+#wh-cog-place-bar .wh-cpb-szlbl {
+  font-size: 11px;
+  color: var(--cs-muted, #9aa6c2);
+}
+
+#wh-cog-place-bar .wh-cpb-sz,
+.wh-cp-preset {
+  height: 22px;
+  min-width: 26px;
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #b69049) 45%, #000);
+  background: rgba(8, 13, 20, 0.85);
+  color: var(--cs-ink, #e5dac2);
+  font-family: var(--cs-f-num, sans-serif);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#wh-cog-place-bar .wh-cpb-sz.on,
+#wh-cog-place-bar .wh-cpb-sz:hover,
+.wh-cp-preset.on,
+.wh-cp-preset:hover {
+  border-color: var(--cs-rim-hi, #f0d48a);
+  background: color-mix(in srgb, var(--cs-acc, #5bf0a8) 24%, #0b1622);
+  color: #ffffff;
+}
+
+#wh-cog-place-bar .wh-cpb-px {
+  font-style: normal;
+  font-family: var(--cs-f-num, sans-serif);
+  font-size: 11px;
+  color: var(--cs-rim-hi, #f0d48a);
+  margin-left: 2px;
+}
+
+.wh-cp-presets {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
 }
 
 #wh-cog-place-bar .wh-cpb-btn {
@@ -905,22 +2240,97 @@ body.wh-cog-placing #board {
   filter: brightness(1.22);
 }
 
-/* ПКМ-меню кнопки на сцене */
+/* ПКМ-меню кнопки на сцене (с живым ползунком размера) */
 .wh-cog-pinctx {
   position: fixed;
   z-index: 1060;
-  min-width: 230px;
-  padding: 6px;
+  min-width: 260px;
+  padding: 7px;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   border: 9px solid transparent;
   border-image-source: var(--rt-chat-panel-url);
   border-image-slice: var(--rt-chat-panel-slice, 78) fill;
   border-image-width: 10px;
   border-image-repeat: stretch;
-  background: color-mix(in srgb, var(--cs-bg-0, #060910) 95%, transparent);
+  background: color-mix(in srgb, var(--cs-bg-0, #060910) 96%, transparent);
   filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.95));
+}
+
+.wh-cog-pinctx-size {
+  padding: 6px 8px 8px;
+  margin-bottom: 3px;
+  border: 4px solid transparent;
+  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 6px stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.wh-cog-pinctx-szh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--cs-ink-hi, #f4ecda);
+}
+
+.wh-cog-pinctx-szh i {
+  color: var(--cs-rim-hi, #f0d48a);
+  margin-right: 4px;
+}
+
+.wh-cog-pinctx-px {
+  font-family: var(--cs-f-num, sans-serif);
+  color: var(--cs-rim-hi, #f0d48a);
+}
+
+.wh-cog-pinctx-range {
+  width: 100%;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--cs-rim-hi, #f0d48a);
+  background: transparent;
+  cursor: pointer;
+}
+
+.wh-cog-pinctx-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--cs-rim, #b69049) 42%, rgba(255, 255, 255, 0.14));
+}
+
+.wh-cog-pinctx-range::-webkit-slider-thumb {
+  margin-top: -5px;
+}
+
+.wh-cog-pinctx-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.wh-cog-pinctx-szbtn {
+  height: 22px !important;
+  min-height: 22px !important;
+  padding: 0 4px !important;
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #b69049) 42%, #000) !important;
+  border-radius: 2px !important;
+  background: rgba(8, 13, 20, 0.9) !important;
+  color: var(--cs-ink, #e5dac2) !important;
+  font-family: var(--cs-f-num, sans-serif) !important;
+  font-size: 10.5px !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+}
+
+.wh-cog-pinctx-szbtn.on,
+.wh-cog-pinctx-szbtn:hover {
+  border-color: var(--cs-rim-hi, #f0d48a) !important;
+  background: color-mix(in srgb, var(--cs-acc, #5bf0a8) 26%, #0d1924) !important;
+  color: #ffffff !important;
 }
 
 .wh-cog-pinctx-item {
@@ -929,6 +2339,7 @@ body.wh-cog-placing #board {
   padding: 4px 10px;
   display: flex;
   align-items: center;
+  justify-content: flex-start !important;
   gap: 8px;
   text-align: left;
   cursor: pointer;

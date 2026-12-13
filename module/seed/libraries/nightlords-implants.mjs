@@ -28,9 +28,13 @@ export function registerNightlordsAndImplantSeeders() {
     await _fillModLibrary("warhammer-dbc.armor-mods", L.NL_ARMOR_MODS);
     await _fillModLibrary("warhammer-dbc.gear", L.NL_GEAR);
 
-    // Некрокузнец: записи прежней версии (Пять Идеалов, Фрейм Хранителя Гробниц, Перехват Команд как талант).
+    // Некрокузнец и переименованные реликвии Liber Noctis v3: чистка устаревших записей.
     const failures = [];
-    for (const [packId, names] of [["warhammer-dbc.traits", L.NL_NECRO_OBSOLETE.traits], ["warhammer-dbc.talents", L.NL_NECRO_OBSOLETE.talents]]) {
+    for (const [packId, names] of [
+      ["warhammer-dbc.traits", L.NL_NECRO_OBSOLETE.traits],
+      ["warhammer-dbc.talents", L.NL_NECRO_OBSOLETE.talents],
+      ["warhammer-dbc.weapons", L.NL_WEAPONS_OBSOLETE || []]
+    ]) {
       try {
         const pack = game.packs.get(packId); if (!pack || !seedMode.sync) continue;
         const gone = (await pack.getIndex()).filter(e => names.includes(e.name)).map(e => e._id);

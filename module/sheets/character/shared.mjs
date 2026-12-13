@@ -440,7 +440,7 @@ export async function _applyEffectExtras(target, fx) {
 
 }
 
-/** Разделяет строку по запятым верхнего уровня (не внутри скобок). */
+/** Разделяет строку по запятым верхнего уровня (вне круглых скобок). */
 export function splitTopLevel(str) {
   const out = [];
   let depth = 0, cur = "";

@@ -206,7 +206,7 @@ export async function executePsychotest(sheet, item, opts) {
       const curPool = engineValue(actor);
       const nextPool = Math.max(0, curPool - runeCost);
       await setEngineValue(actor, nextPool);
-      loyalNotes.push(`Рунный Реестр: списано <b>${runeCost}</b> Рун (треб. бPR ${sys.prRequired || 1}×2; остаток: <b>${nextPool}</b>${curPool < runeCost ? " — нехватка Рун!" : ""})`);
+      loyalNotes.push(`Руны Сигиллитов: списано <b>${runeCost}</b> Рун (треб. бPR ${sys.prRequired || 1}×2; остаток: <b>${nextPool}</b>${curPool < runeCost ? " — нехватка Рун!" : ""})`);
     } else {
       loyalNotes.push("Руны Сигиллитов: обычная выученная психосила — Руны Реестра не тратятся.");
     }

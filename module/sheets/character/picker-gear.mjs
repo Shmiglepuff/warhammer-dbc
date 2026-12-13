@@ -1,168 +1,538 @@
 // module/sheets/character/picker-gear.mjs
-// Пикер снаряжения из компендиумов (оружие, броня, щиты, боеприпасы, инструменты, импланты).
+// ════════════════════════════════════════════════════════════════════════════
+//  Единая Библиотека Арсенала и Снаряжения (Warhammer DBC · 7-темный Реликварий).
+//  Поддерживает два режима:
+//    • Лист персонажа (`openGearPicker(sheet)`): выдача предмета на актёра;
+//    • Биржа и Обмен (`openArsenalBrowser({ onPick, tradeSide, market })`):
+//      выбор предмета прямо в чаши «Получаем» / «Отдаём» с расчётом ОЦ и спроса.
+// ════════════════════════════════════════════════════════════════════════════
 
-import { DAMAGE_TYPES } from "../../constants/items.mjs";
+import { DAMAGE_TYPES, AVAILABILITY } from "../../constants/items.mjs";
+import { gearNameRu } from "../../constants/gear-localization.mjs";
+import { WEAPON_PROPERTIES } from "../../constants/weapon-properties.mjs";
+import {
+  TRADE_QUALITY,
+  TRADE_SCALES,
+  computeLotBaseValue,
+  itemDocToTradeLot,
+  marketDemandForLot,
+  parseItemAvailability
+} from "../../constants/trade-barter.mjs";
 import { esc } from "../../helpers/html.mjs";
+import { isHouseruleDocAllowed } from "../../helpers/houserules.mjs";
+import { resolveSheetItemIcon } from "../../helpers/hud-icons.mjs";
 import { packDocs } from "../../helpers/pack-cache.mjs";
 import { IMPL_CAT } from "../helpers/combat-gear.mjs";
 import { Dialog, centerPicker, pickerPos } from "./shared.mjs";
 
 const IMPL_QUAL_LABEL = { poor: "Poor.Q", common: "Comm.Q", good: "Good.Q", best: "Best.Q", artisan: "Arts.Q" };
 
-const GEAR_PACKS = [
-  { id: "warhammer-dbc.weapons",    label: "Оружие" },
-  { id: "warhammer-dbc.armor",      label: "Броня" },
-  { id: "warhammer-dbc.shields",    label: "Силовые щиты" },
-  { id: "warhammer-dbc.ammunition", label: "Боеприпасы" },
-  { id: "warhammer-dbc.gear",       label: "Снаряжение" },
-  { id: "warhammer-dbc.tools",      label: "Инструменты" },
-  { id: "warhammer-dbc.implants",   label: "Импланты" }
-];
+export const GEAR_PACKS = Object.freeze([
+  { key: "weapons",         id: "warhammer-dbc.weapons",         label: "Оружие",           icon: "fa-crosshairs" },
+  { key: "armor",           id: "warhammer-dbc.armor",           label: "Броня",            icon: "fa-shield-halved" },
+  { key: "shields",         id: "warhammer-dbc.shields",         label: "Силовые щиты",     icon: "fa-circle-radiation" },
+  { key: "weapon-mods",     id: "warhammer-dbc.weapon-mods",     label: "Моды оружия",      icon: "fa-screwdriver-wrench" },
+  { key: "armor-mods",      id: "warhammer-dbc.armor-mods",      label: "Моды брони",       icon: "fa-layer-group" },
+  { key: "armour-systems",  id: "warhammer-dbc.armour-systems",  label: "Системы брони",    icon: "fa-microchip" },
+  { key: "ammunition",      id: "warhammer-dbc.ammunition",      label: "Боеприпасы",       icon: "fa-burst" },
+  { key: "gear",            id: "warhammer-dbc.gear",            label: "Снаряжение",       icon: "fa-toolbox" },
+  { key: "tools",           id: "warhammer-dbc.tools",           label: "Инструменты",      icon: "fa-wrench" },
+  { key: "chemistry",       id: "warhammer-dbc.chemistry",       label: "Химия и стимы",    icon: "fa-flask" },
+  { key: "implants",        id: "warhammer-dbc.implants",        label: "Импланты",         icon: "fa-heart-pulse" },
+  { key: "ship-components", id: "warhammer-dbc.ship-components", label: "Узлы корабля",     icon: "fa-rocket", shipOnly: true }
+]);
 
-function gearStatLine(d) {
-  const g = d.system || {};
+const SHIP_COMP_KIND_RU = {
+  hull: "Корпус", drive: "Двигатель", warp: "Варп-двигатель", gellar: "Поле Геллера",
+  voidShield: "Пустотный щит", bridge: "Мостик", lifeSustainer: "Жизнеобеспечение",
+  quarters: "Отсеки", augur: "Ауспик", weapon: "Орудие", hold: "Трюм", supplemental: "Улучшение"
+};
+
+function rarityBadgeText(r) {
+  return r > 0 ? `R +${r}` : r < 0 ? `R −${Math.abs(r)}` : "R 0";
+}
+
+function rarityTone(r) {
+  if (r >= 3) return "legend";
+  if (r >= 1) return "rare";
+  if (r <= -2) return "common";
+  return "scarce";
+}
+
+function gearChips(doc) {
+  const g = doc.system || {};
   const bits = [];
-  if (d.type === "weapon") {
-    if (g.damage) bits.push(`${g.damage}${g.damageType ? " " + (DAMAGE_TYPES[g.damageType] || g.damageType) : ""}`);
-    if (g.penetration) bits.push(`Проб. ${g.penetration}`);
+  if (doc.type === "weapon") {
+    if (g.damage) bits.push(`${g.damage}${g.damageType ? ` ${DAMAGE_TYPES[g.damageType] || g.damageType}` : ""}`);
+    if (Number(g.penetration)) bits.push(`Проб. ${g.penetration}`);
     if (g.range) bits.push(`${g.range}м`);
-    const rof = [g.rof_single, g.rof_semi, g.rof_full].filter(x => x != null);
-    if (rof.length && (g.rof_semi || g.rof_full)) bits.push(`RoF ${g.rof_single || "–"}/${g.rof_semi || "–"}/${g.rof_full || "–"}`);
-  } else if (d.type === "armor") {
+    if (g.rof_semi || g.rof_full) bits.push(`RoF ${g.rof_single || "–"}/${g.rof_semi || "–"}/${g.rof_full || "–"}`);
+  } else if (doc.type === "armor") {
     bits.push(`AP ${g.head || 0}/${g.body || 0}/${g.leftArm || 0}/${g.leftLeg || 0}`);
     if (g.strengthBonus) bits.push(`S +${g.strengthBonus}`);
-  } else if (d.type === "forcefield") {
-    bits.push(`Щит ${g.ratingMin || 1}-${g.ratingMax || 0}`);
-  } else if (d.type === "implant" || d.type === "cybernetic") {
+  } else if (doc.type === "forcefield") {
+    bits.push(`Щит ${g.ratingMin || 1}–${g.ratingMax || 0}`);
+    if (g.overload) bits.push(`Перегр. ${g.overload}`);
+  } else if (doc.type === "implant" || doc.type === "cybernetic") {
     const catLbl = IMPL_CAT[g.category] ?? g.category;
     if (catLbl) bits.push(catLbl);
     const qLbl = IMPL_QUAL_LABEL[g.quality];
     if (qLbl) bits.push(qLbl);
+  } else if (doc.type === "component") {
+    if (SHIP_COMP_KIND_RU[g.kind]) bits.push(SHIP_COMP_KIND_RU[g.kind]);
+    if (Number(g.power)) bits.push(`Эн. ${g.power}`);
+    if (Number(g.space)) bits.push(`Мес. ${g.space}`);
+  } else if (doc.type === "armorMod" || doc.type === "weaponMod") {
+    if (g.slot) bits.push(g.slot);
+    if (g.group) bits.push(g.group);
+  } else if (doc.type === "drug") {
+    if (g.duration) bits.push(g.duration);
   }
-  if (g.weight) bits.push(`${g.weight}кг`);
-  if (g.availability != null) bits.push(`R ${g.availability}`);
-  return bits.join(" · ");
+  if (Number(g.weight) > 0) bits.push(`${g.weight} кг`);
+  return bits;
 }
 
-export async function openGearPicker(sheet) {
-  const actor = sheet.actor;
-  const loaded = await Promise.all(GEAR_PACKS.map(async p => {
+function weaponPropLabels(doc) {
+  const raw = doc.system?.properties;
+  if (!raw) return [];
+  const list = Array.isArray(raw) ? raw : (typeof raw === "object" ? Object.keys(raw).filter(k => raw[k]) : []);
+  return list.map(p => {
+    const key = typeof p === "string" ? p : p?.key;
+    const rating = typeof p === "object" ? p?.rating : null;
+    const def = WEAPON_PROPERTIES[key];
+    const lbl = def?.label || key;
+    return rating ? `${lbl} (${rating})` : lbl;
+  }).filter(Boolean);
+}
+
+function tradePricePreview(doc, { market = null, tradeSide = "want", quality = null, qty = 1, scale = "single", markets = null } = {}) {
+  const lot = itemDocToTradeLot(doc, { qualityOverride: quality, qty, scale });
+  const base = computeLotBaseValue(lot);
+  if (!market) return { base, effective: base, demand: { mult: 1, status: "norm", label: "База", blocked: false } };
+  const dem = marketDemandForLot(market, lot, tradeSide, markets || [market]);
+  if (dem.blocked) return { base, effective: 0, demand: dem };
+  const spread = tradeSide === "want" ? (1 + (Number(market.spread) || 0)) : 1;
+  return { base, effective: Math.round(base * dem.mult * spread), demand: dem };
+}
+
+function buildDossierHtml(entry, { isTradeMode, tradeSide, market, markets, pickLabel, actorName, selQuality, selScale, selQty }) {
+  if (!entry) {
+    return `<div class="lb-detail-empty"><i class="fa-solid fa-book-open"></i><b>Выберите позицию из реестра</b><small>Клик по любой строке откроет полное досье, характеристики и параметры выдачи.</small></div>`;
+  }
+  const { doc, packMeta, folderLabel, displayName, iconSrc, rarity } = entry;
+  const g = doc.system || {};
+  const rText = AVAILABILITY[String(rarity)] || rarityBadgeText(rarity);
+  const price = tradePricePreview(doc, { market, tradeSide, quality: selQuality, qty: selQty, scale: selScale, markets });
+
+  const stats = [];
+  if (doc.type === "weapon") {
+    if (g.class) stats.push(["Класс", g.class]);
+    if (g.damage) stats.push(["Урон", `${g.damage}${g.damageType ? ` (${DAMAGE_TYPES[g.damageType] || g.damageType})` : ""}`]);
+    stats.push(["Пробитие", String(g.penetration ?? 0)]);
+    if (g.range) stats.push(["Дальность", `${g.range} м`]);
+    if (g.rof_single || g.rof_semi || g.rof_full) stats.push(["Скорострельность", `${g.rof_single || "–"}/${g.rof_semi || "–"}/${g.rof_full || "–"}`]);
+    if (g.clip?.max) stats.push(["Магазин", `${g.clip.max}`]);
+    if (g.reload) stats.push(["Перезарядка", g.reload]);
+  } else if (doc.type === "armor") {
+    stats.push(["Голова / Торс", `${g.head || 0} / ${g.body || 0}`]);
+    stats.push(["Руки / Ноги", `${g.leftArm || 0} / ${g.leftLeg || 0}`]);
+    if (g.maxAg) stats.push(["Макс. Ловкость", String(g.maxAg)]);
+    if (g.strengthBonus) stats.push(["Бонус Силы", `+${g.strengthBonus}`]);
+  } else if (doc.type === "forcefield") {
+    stats.push(["Рейтинг поля", `${g.ratingMin || 1}–${g.ratingMax || 0}`]);
+    if (g.overload) stats.push(["Перегрузка", String(g.overload)]);
+  } else if (doc.type === "component") {
+    if (SHIP_COMP_KIND_RU[g.kind]) stats.push(["Тип узла", SHIP_COMP_KIND_RU[g.kind]]);
+    if (g.power != null) stats.push(["Энергия", String(g.power)]);
+    if (g.space != null) stats.push(["Место", String(g.space)]);
+    if (g.sp != null) stats.push(["Очки корабля", String(g.sp)]);
+  } else if (doc.type === "implant" || doc.type === "cybernetic") {
+    if (g.category) stats.push(["Категория", IMPL_CAT[g.category] || g.category]);
+  }
+  if (Number(g.weight) > 0) stats.push(["Вес", `${g.weight} кг`]);
+  stats.push(["Редкость", rText]);
+  stats.push(["Базовая цена", `${price.base} ОЦ`]);
+
+  const props = weaponPropLabels(doc);
+  const descRaw = [g.special, g.effect, g.benefit, g.description, g.notes].filter(Boolean).join("\n\n") || "Описание отсутствует.";
+  const showAltName = displayName.toLowerCase() !== String(doc.name || "").trim().toLowerCase();
+  const hasQualityField = ["weapon", "armor", "implant", "cybernetic", "gear", "tool", "forcefield"].includes(doc.type);
+
+  const qualOpts = Object.values(TRADE_QUALITY)
+    .map(q => `<option value="${q.key}" ${q.key === selQuality ? "selected" : ""}>${esc(q.label)}</option>`).join("");
+  const scaleOpts = Object.values(TRADE_SCALES).filter(s => !s.isCargo)
+    .map(s => `<option value="${s.key}" ${s.key === selScale ? "selected" : ""}>${esc(s.label)}</option>`).join("");
+
+  const ctaLabel = isTradeMode
+    ? `${pickLabel} (${price.effective} ОЦ)`
+    : `Добавить на лист «${actorName}»`;
+
+  return `<div class="lb-dos">
+    <header class="lb-dos-head">
+      <div class="lb-dos-ico"><img src="${esc(iconSrc)}" alt=""/></div>
+      <div class="lb-dos-title">
+        <div class="lb-dos-crumb">${esc(packMeta.label)} · ${esc(folderLabel)}</div>
+        <h3>${esc(displayName)}</h3>
+        ${showAltName ? `<div class="lb-dos-sub">${esc(doc.name)}</div>` : ""}
+      </div>
+    </header>
+    <div class="lb-dos-badges">
+      <span class="lb-rpill is-${rarityTone(rarity)}">${esc(rText)}</span>
+      ${isTradeMode && market
+        ? `<span class="lb-dpill is-${esc(price.demand.status)}">${esc(price.demand.label)} · <b>${price.effective} ОЦ</b></span>`
+        : `<span class="lb-dpill is-norm">Оценка: <b>${price.base} ОЦ</b></span>`}
+    </div>
+    <div class="lb-dos-stats">
+      ${stats.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}
+    </div>
+    ${props.length ? `<div class="lb-dos-props">${props.map(p => `<span>${esc(p)}</span>`).join("")}</div>` : ""}
+    <div class="lb-dos-body">${esc(descRaw).replace(/\n/g, "<br>")}</div>
+    <footer class="lb-dos-foot">
+      ${(isTradeMode || hasQualityField) ? `<div class="lb-dos-opts">
+        <select data-lb-qual aria-label="Качество">${qualOpts}</select>
+        ${isTradeMode ? `<input type="number" data-lb-qty value="${selQty}" min="1" max="50" data-tooltip="Количество" aria-label="Количество"/><select data-lb-scale class="lb-opt-full" aria-label="Масштаб">${scaleOpts}</select>` : ""}
+      </div>` : ""}
+      <button type="button" class="lb-dos-cta" data-lb-commit="${esc(entry.id)}" ${isTradeMode && price.demand.blocked ? "disabled" : ""}>
+        <i class="fa-solid ${isTradeMode ? "fa-scale-balanced" : "fa-plus"}"></i> ${esc(ctaLabel)}
+      </button>
+    </footer>
+  </div>`;
+}
+
+/**
+ * Единая 7-темная Библиотека Арсенала (Реликварий).
+ * Работает как для листа персонажа (`actor`), так и в режиме выбора для Биржи (`onPick`).
+ */
+export async function openArsenalBrowser({
+  actor = null,
+  title = "Библиотека Арсенала и Снаряжения",
+  initialTab = "weapons",
+  includeShip = false,
+  onPick = null,
+  pickLabel = "+ В запрос",
+  tradeSide = "want",
+  market = null,
+  markets = null
+} = {}) {
+  const isTradeMode = typeof onPick === "function";
+  const wantPacks = GEAR_PACKS.filter(p => !p.shipOnly || includeShip || initialTab === p.key);
+
+  const loaded = await Promise.all(wantPacks.map(async p => {
     const pack = game.packs.get(p.id);
     if (!pack) return null;
-    const docs = await packDocs(pack.collection);
-    return docs.length ? { p, docs } : null;
+    const rawDocs = await packDocs(pack.collection);
+    const docs = rawDocs.filter(d => isHouseruleDocAllowed(d));
+    return docs.length ? { packMeta: p, docs } : null;
   }));
 
-  const groups = [];
-  for (const entry of loaded) {
-    if (!entry) continue;
-    const { p, docs } = entry;
+  const categories = [];
+  const entryById = new Map();
+
+  for (const loadedPack of loaded) {
+    if (!loadedPack) continue;
+    const { packMeta, docs } = loadedPack;
     const byFolder = new Map();
-    for (const d of docs) {
-      const f = d.folder;
+    const entries = [];
+    for (const doc of docs) {
+      const f = doc.folder;
       const parent = f?.folder?.name || "";
-      const label = f ? (parent ? `${parent} · ${f.name}` : f.name) : "Прочее";
-      if (!byFolder.has(label)) byFolder.set(label, []);
-      byFolder.get(label).push(d);
+      const folderLabel = f ? (parent ? `${parent} · ${f.name}` : f.name) : "Общий раздел";
+      const displayName = gearNameRu(doc.name);
+      const rarity = parseItemAvailability(doc.system?.availability ?? doc.system?.rarity ?? 0);
+      const chips = gearChips(doc);
+      const iconSrc = resolveSheetItemIcon(doc, { folderHint: folderLabel });
+      const id = `${packMeta.key}|${doc.id}`;
+      const hay = `${doc.name} ${displayName} ${folderLabel} ${chips.join(" ")} ${doc.system?.special || ""}`.toLocaleLowerCase("ru");
+      const entry = { id, doc, packMeta, folderLabel, displayName, rarity, chips, iconSrc, hay };
+      entryById.set(id, entry);
+      entries.push(entry);
+      if (!byFolder.has(folderLabel)) byFolder.set(folderLabel, []);
+      byFolder.get(folderLabel).push(entry);
     }
-    groups.push({ pack: p, folders: [...byFolder.entries()].sort((a, b) => a[0].localeCompare(b[0], "ru")) });
+    const folders = [...byFolder.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0], "ru"))
+      .map(([label, items]) => ({
+        label,
+        items: items.sort((a, b) => a.displayName.localeCompare(b.displayName, "ru"))
+      }));
+    categories.push({ packMeta, folders, entries });
   }
-  if (!groups.length) return ui.notifications.warn("Компендиумы снаряжения не найдены.");
 
-  const rowHtml = (d) => `
-    <div class="pick-row" data-name="${esc(String(d.name).toLowerCase())}">
-      <div class="pick-head">
-        <button type="button" class="pick-exp" data-tooltip="Показать описание">▸</button>
-        <span class="pick-name" data-tooltip="Раскрыть">${esc(d.name)}</span>
-        <span class="pick-req">${esc(gearStatLine(d))}</span>
-        <button type="button" class="pick-add" data-uuid="${d.uuid}" data-tooltip="Добавить на лист">＋</button>
+  if (!categories.length) {
+    return ui.notifications.warn("Компендиумы арсенала не найдены.");
+  }
+
+  let activeCatKey = categories.some(c => c.packMeta.key === initialTab)
+    ? initialTab
+    : categories[0].packMeta.key;
+  let searchQuery = "";
+  let rarityFilter = "all";
+  let selectedId = categories.find(c => c.packMeta.key === activeCatKey)?.folders[0]?.items[0]?.id || "";
+  let selQuality = "common";
+  let selScale = "single";
+  let selQty = 1;
+  const collapsedFolders = new Set();
+
+  const matchesFilters = (entry) => {
+    if (searchQuery && !entry.hay.includes(searchQuery)) return false;
+    if (rarityFilter === "common" && entry.rarity > 0) return false;
+    if (rarityFilter === "rare" && (entry.rarity < 1 || entry.rarity > 2)) return false;
+    if (rarityFilter === "legend" && entry.rarity < 3) return false;
+    return true;
+  };
+
+  const renderRail = () => categories.map(cat => {
+    const hits = (searchQuery || rarityFilter !== "all")
+      ? cat.entries.filter(matchesFilters).length
+      : cat.entries.length;
+    const isOn = cat.packMeta.key === activeCatKey;
+    const isDim = (searchQuery || rarityFilter !== "all") && hits === 0;
+    return `<button type="button" class="lb-rtab${isOn ? " is-on" : ""}${isDim ? " is-empty" : ""}" data-lb-cat="${esc(cat.packMeta.key)}">
+      <i class="fa-solid ${esc(cat.packMeta.icon)}"></i>
+      <span class="lb-rtab-lbl">${esc(cat.packMeta.label)}</span>
+      <b class="lb-rtab-cnt">${hits}</b>
+    </button>`;
+  }).join("");
+
+  const renderCatalog = () => {
+    const cat = categories.find(c => c.packMeta.key === activeCatKey) || categories[0];
+    if (!cat) return "";
+    const forceExpand = Boolean(searchQuery || rarityFilter !== "all");
+    let visibleTotal = 0;
+    const chunks = [];
+    for (const folder of cat.folders) {
+      const items = forceExpand ? folder.items.filter(matchesFilters) : folder.items;
+      if (!items.length) continue;
+      visibleTotal += items.length;
+      const fKey = `${cat.packMeta.key}|${folder.label}`;
+      const isClosed = !forceExpand && collapsedFolders.has(fKey);
+      const rows = items.map(e => {
+        const isSel = e.id === selectedId;
+        const price = isTradeMode ? tradePricePreview(e.doc, { market, tradeSide, markets }) : null;
+        return `<div class="lb-row${isSel ? " is-sel" : ""}${price?.demand?.blocked ? " is-ban" : ""}" data-lb-id="${esc(e.id)}">
+          <img class="lb-ico" src="${esc(e.iconSrc)}" alt="" loading="lazy"/>
+          <div class="lb-row-main">
+            <b class="lb-row-name" data-tooltip="${esc(e.doc.name)}">${esc(e.displayName)}</b>
+            ${e.chips.length ? `<small class="lb-row-chips">${esc(e.chips.slice(0, 4).join(" · "))}</small>` : ""}
+          </div>
+          <span class="lb-rpill is-${rarityTone(e.rarity)}">${esc(rarityBadgeText(e.rarity))}</span>
+          ${isTradeMode ? `<span class="lb-vpill is-${esc(price.demand.status)}">${price.effective} ОЦ</span>` : ""}
+          <button type="button" class="lb-add" data-lb-quick="${esc(e.id)}" data-tooltip="${esc(isTradeMode ? pickLabel : "Добавить на лист")}" ${price?.demand?.blocked ? "disabled" : ""}><i class="fa-solid fa-plus"></i></button>
+        </div>`;
+      }).join("");
+      chunks.push(`<section class="lb-grp${isClosed ? " is-closed" : ""}" data-lb-grp="${esc(fKey)}">
+        <button type="button" class="lb-grp-h" data-lb-toggle="${esc(fKey)}" aria-expanded="${String(!isClosed)}">
+          <span class="lb-caret">${isClosed ? "▸" : "▾"}</span>
+          <b>${esc(folder.label)}</b>
+          <span class="lb-cnt">${items.length}</span>
+        </button>
+        <div class="lb-grp-body">${rows}</div>
+      </section>`);
+    }
+    if (!visibleTotal) {
+      return `<div class="lb-empty"><i class="fa-solid fa-magnifying-glass"></i><p>В разделе «${esc(cat.packMeta.label)}» совпадений не найдено.</p></div>`;
+    }
+    return chunks.join("");
+  };
+
+  const subtitle = isTradeMode && market
+    ? `Площадка: ${market.short} · ${tradeSide === "want" ? "Выбор в запрос (Получаем)" : "Выбор в предложение (Отдаём)"}`
+    : (actor ? `Получатель: ${actor.name}` : "Справочный каталог Warhammer DBC");
+
+  const content = `<div class="wh-item-picker wh-gear-picker lb-shell">
+    <aside class="lb-rail" role="tablist" aria-label="Разделы арсенала"></aside>
+    <section class="lb-center">
+      <div class="lb-toolbar">
+        <div class="lb-search-wrap"><i class="fa-solid fa-magnifying-glass"></i><input type="search" class="lb-search" placeholder="Поиск по названию, свойству, разделу…" autocomplete="off"/></div>
+        <select class="lb-rflt" aria-label="Фильтр редкости">
+          <option value="all">Все редкости</option>
+          <option value="common">Обычные (R ≤ 0)</option>
+          <option value="rare">Редкие (R +1..+2)</option>
+          <option value="legend">Легендарные (R +3..+5)</option>
+        </select>
+        <button type="button" class="lb-tbtn" data-lb-foldall="1" data-tooltip="Свернуть / развернуть все разделы"><i class="fa-solid fa-bars-staggered"></i></button>
       </div>
-      <div class="pick-desc" style="display:none;">${esc(d.system?.special || d.system?.effect || d.system?.description || "—")}</div>
-    </div>`;
+      <div class="lb-substrip"><span>${esc(subtitle)}</span><b class="lb-total"></b></div>
+      <div class="lb-list"></div>
+    </section>
+    <aside class="lb-detail" aria-label="Досье предмета"></aside>
+  </div>`;
 
-  const tabs = groups.map((g, i) =>
-    `<button type="button" class="gp-tab${i === 0 ? " is-on" : ""}" data-tab="${i}" data-hits="">${esc(g.pack.label)}</button>`).join("");
-  const panes = groups.map((g, i) => `
-    <div class="gp-pane" data-pane="${i}" style="${i === 0 ? "" : "display:none;"}">
-      ${g.folders.map(([label, docs]) => `
-        <div class="pick-group">
-          <div class="pick-group-head">${esc(label)} <span class="pick-count">${docs.length}</span></div>
-          <div class="pick-group-body">${docs.sort((a, b) => a.name.localeCompare(b.name, "ru")).map(rowHtml).join("")}</div>
-        </div>`).join("")}
-    </div>`).join("");
-
-  new Dialog({
-    title: "📚 Библиотека снаряжения",
-    content: `<div class="wh-item-picker wh-gear-picker">
-      <div class="pick-top"><input type="text" class="pick-search" placeholder="Поиск по названию…"/></div>
-      <div class="gp-tabs">${tabs}</div>
-      <div class="pick-list">${panes}</div>
-    </div>`,
-    buttons: { close: { label: "Закрыть" } },
-    default: "close",
+  const dialog = new Dialog({
+    title,
+    content,
+    buttons: {},
     render: html => {
       centerPicker(html);
-      const root = html.find(".wh-gear-picker")[0];
-      if (root) requestAnimationFrame(() => {
-        const topH = root.querySelector(".pick-top")?.offsetHeight ?? 0;
-        const tabH = root.querySelector(".gp-tabs")?.offsetHeight ?? 0;
-        root.style.setProperty("--pick-top-h", `${topH}px`);
-        root.style.setProperty("--gp-tabs-h", `${topH + tabH}px`);
-      });
-      html.find(".gp-tab").on("click", ev => {
-        const idx = ev.currentTarget.dataset.tab;
-        html.find(".gp-tab").removeClass("is-on");
-        ev.currentTarget.classList.add("is-on");
-        html.find(".gp-pane").each((_, p) => { p.style.display = p.dataset.pane === idx ? "" : "none"; });
-      });
-      html.find(".pick-add").on("click", async ev => {
-        ev.preventDefault(); ev.stopPropagation();
-        const row = ev.currentTarget.closest(".pick-row");
-        const doc = await fromUuid(ev.currentTarget.dataset.uuid);
-        if (!doc) return;
-        const obj = doc.toObject();
-        delete obj._id;
-        delete obj.folder;
-        delete obj.sort;
-        await actor.createEmbeddedDocuments("Item", [obj]);
-        ui.notifications.info(`Добавлено: ${doc.name}`);
-        row?.classList.add("just-added");
-      });
-      const toggle = (r) => {
-        const d = r.querySelector(".pick-desc"), e = r.querySelector(".pick-exp");
-        const open = d.style.display !== "none";
-        d.style.display = open ? "none" : "block";
-        e.textContent = open ? "▸" : "▾";
+      const root = html instanceof HTMLElement ? html : html?.[0];
+      if (!root) return;
+      const railEl = root.querySelector(".lb-rail");
+      const listEl = root.querySelector(".lb-list");
+      const detailEl = root.querySelector(".lb-detail");
+      const totalEl = root.querySelector(".lb-total");
+      const searchEl = root.querySelector(".lb-search");
+      const rfltEl = root.querySelector(".lb-rflt");
+
+      const updateDetail = () => {
+        if (!detailEl) return;
+        const entry = entryById.get(selectedId) || null;
+        const dossier = buildDossierHtml(entry, {
+          isTradeMode, tradeSide, market, markets, pickLabel,
+          actorName: actor?.name || "персонажа",
+          selQuality, selScale, selQty
+        });
+        detailEl.innerHTML = dossier;
       };
-      html.find(".pick-exp").on("click", ev => { ev.preventDefault(); toggle(ev.currentTarget.closest(".pick-row")); });
-      html.find(".pick-name").on("click", ev => toggle(ev.currentTarget.closest(".pick-row")));
-      html.find(".pick-search").on("input", ev => {
-        const q = ev.currentTarget.value.toLowerCase().trim();
-        html.find(".pick-row").each((_, r) => {
-          r.classList.toggle("pick-hidden", !!q && !(r.dataset.name || "").includes(q));
-        });
-        html.find(".pick-group").each((_, g) => {
-          g.style.display = g.querySelectorAll(".pick-row:not(.pick-hidden)").length ? "" : "none";
-        });
-        let firstHit = -1, total = 0;
-        html.find(".gp-pane").each((_, pane) => {
-          const n = pane.querySelectorAll(".pick-row:not(.pick-hidden)").length;
-          total += n;
-          if (n && firstHit < 0) firstHit = Number(pane.dataset.pane);
-          const tab = html.find(`.gp-tab[data-tab="${pane.dataset.pane}"]`)[0];
-          if (tab) {
-            tab.dataset.hits = q ? String(n) : "";
-            tab.classList.toggle("gp-tab-empty", !!q && !n);
+
+      const renderAll = ({ autoSwitch = false } = {}) => {
+        if (autoSwitch && (searchQuery || rarityFilter !== "all")) {
+          const curCat = categories.find(c => c.packMeta.key === activeCatKey);
+          const curHits = curCat ? curCat.entries.filter(matchesFilters).length : 0;
+          if (!curHits) {
+            const firstMatch = categories.find(c => c.entries.some(matchesFilters));
+            if (firstMatch) activeCatKey = firstMatch.packMeta.key;
           }
-        });
-        const active = html.find(".gp-tab.is-on")[0];
-        const activeHits = active ? Number(active.dataset.hits || 0) : 0;
-        if (q && !activeHits && firstHit >= 0) html.find(`.gp-tab[data-tab="${firstHit}"]`).trigger("click");
-        html.find(".gp-empty").remove();
-        if (q && !total) {
-          html.find(".pick-list").append('<div class="gp-empty">Ничего не найдено</div>');
+        }
+        if (railEl) railEl.innerHTML = renderRail();
+        if (listEl) listEl.innerHTML = renderCatalog();
+        const cat = categories.find(c => c.packMeta.key === activeCatKey);
+        const vis = cat ? cat.entries.filter(matchesFilters).length : 0;
+        if (totalEl) totalEl.textContent = `${vis} поз.`;
+        if (cat && !cat.entries.some(e => e.id === selectedId && matchesFilters(e))) {
+          const first = cat.entries.find(matchesFilters);
+          if (first) {
+            selectedId = first.id;
+            selQuality = TRADE_QUALITY[first.doc.system?.quality] ? first.doc.system.quality : "common";
+          }
+        }
+        updateDetail();
+      };
+
+      const commitEntry = async (entryId, { fromDetail = false, btn = null } = {}) => {
+        const entry = entryById.get(entryId);
+        if (!entry) return;
+        const quality = fromDetail ? selQuality : (TRADE_QUALITY[entry.doc.system?.quality] ? entry.doc.system.quality : "common");
+        const scale = fromDetail ? selScale : "single";
+        const qty = fromDetail ? selQty : 1;
+        if (btn) btn.disabled = true;
+        try {
+          if (isTradeMode) {
+            await onPick(entry.doc, { quality, scale, qty });
+          } else if (actor) {
+            const obj = entry.doc.toObject();
+            delete obj._id;
+            delete obj.folder;
+            delete obj.sort;
+            if (fromDetail && obj.system && "quality" in obj.system) obj.system.quality = quality;
+            await actor.createEmbeddedDocuments("Item", [obj]);
+            ui.notifications.info(`${entry.displayName} — добавлено на лист «${actor.name}».`);
+          }
+          const row = listEl?.querySelector(`.lb-row[data-lb-id="${CSS.escape(entryId)}"]`);
+          row?.classList.add("just-added");
+        } catch (err) {
+          console.error("Warhammer DBC | ArsenalBrowser commit:", err);
+          ui.notifications.error("Не удалось добавить предмет из библиотеки.");
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      };
+
+      railEl?.addEventListener("click", ev => {
+        const btn = ev.target?.closest?.("[data-lb-cat]");
+        if (!btn) return;
+        activeCatKey = btn.dataset.lbCat;
+        if (listEl) listEl.scrollTop = 0;
+        renderAll();
+      });
+
+      listEl?.addEventListener("click", ev => {
+        const toggleBtn = ev.target?.closest?.("[data-lb-toggle]");
+        if (toggleBtn) {
+          const fKey = toggleBtn.dataset.lbToggle;
+          if (collapsedFolders.has(fKey)) collapsedFolders.delete(fKey);
+          else collapsedFolders.add(fKey);
+          const grp = toggleBtn.closest(".lb-grp");
+          const closed = collapsedFolders.has(fKey);
+          grp?.classList.toggle("is-closed", closed);
+          toggleBtn.setAttribute("aria-expanded", String(!closed));
+          const caret = toggleBtn.querySelector(".lb-caret");
+          if (caret) caret.textContent = closed ? "▸" : "▾";
+          return;
+        }
+        const quickBtn = ev.target?.closest?.("[data-lb-quick]");
+        if (quickBtn) {
+          ev.stopPropagation();
+          commitEntry(quickBtn.dataset.lbQuick, { fromDetail: false, btn: quickBtn });
+          return;
+        }
+        const row = ev.target?.closest?.("[data-lb-id]");
+        if (row) {
+          selectedId = row.dataset.lbId;
+          const entry = entryById.get(selectedId);
+          selQuality = TRADE_QUALITY[entry?.doc?.system?.quality] ? entry.doc.system.quality : "common";
+          selScale = "single";
+          selQty = 1;
+          listEl.querySelectorAll(".lb-row.is-sel").forEach(n => n.classList.remove("is-sel"));
+          row.classList.add("is-sel");
+          updateDetail();
         }
       });
+
+      detailEl?.addEventListener("change", ev => {
+        const t = ev.target;
+        if (t.matches?.("[data-lb-qual]")) { selQuality = t.value; updateDetail(); }
+        else if (t.matches?.("[data-lb-scale]")) { selScale = t.value; updateDetail(); }
+        else if (t.matches?.("[data-lb-qty]")) { selQty = Math.max(1, Number(t.value) || 1); updateDetail(); }
+      });
+
+      detailEl?.addEventListener("click", ev => {
+        const btn = ev.target?.closest?.("[data-lb-commit]");
+        if (!btn || btn.disabled) return;
+        commitEntry(btn.dataset.lbCommit, { fromDetail: true, btn });
+      });
+
+      root.querySelector("[data-lb-foldall]")?.addEventListener("click", () => {
+        const cat = categories.find(c => c.packMeta.key === activeCatKey);
+        if (!cat) return;
+        const keys = cat.folders.map(f => `${cat.packMeta.key}|${f.label}`);
+        const anyOpen = keys.some(k => !collapsedFolders.has(k));
+        for (const k of keys) {
+          if (anyOpen) collapsedFolders.add(k);
+          else collapsedFolders.delete(k);
+        }
+        if (listEl) listEl.innerHTML = renderCatalog();
+      });
+
+      let timer = 0;
+      searchEl?.addEventListener("input", () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          searchQuery = String(searchEl.value || "").trim().toLocaleLowerCase("ru");
+          renderAll({ autoSwitch: true });
+        }, 45);
+      });
+      rfltEl?.addEventListener("change", () => {
+        rarityFilter = rfltEl.value || "all";
+        renderAll({ autoSwitch: true });
+      });
+
+      renderAll();
     }
-  }, { classes: ["dialog", "warhammer-dbc", "wh-holo", "wh-item-picker-dialog"], ...pickerPos(700, 680) }).render(true);
+  }, {
+    classes: ["dialog", "warhammer-dbc", "wh-cog", "wh-holo", "wh-item-picker-dialog", "wh-library-browser-dialog", "wh-arsenal-dialog"],
+    ...pickerPos(1120, 740),
+    resizable: true
+  });
+  dialog.render(true);
+  return dialog;
+}
+
+/** Обратная совместимость: кнопка «📚 Библиотека» на вкладке «Снаряжение» листа персонажа. */
+export async function openGearPicker(sheet, options = {}) {
+  return openArsenalBrowser({
+    actor: sheet?.actor || null,
+    title: "Библиотека Арсенала и Снаряжения",
+    includeShip: false,
+    ...options
+  });
 }

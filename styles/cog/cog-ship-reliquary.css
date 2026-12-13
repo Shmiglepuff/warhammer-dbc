@@ -295,11 +295,12 @@ html .application.wh-cog.wh-holo.ship .shx-reliq img {
   object-position: center !important;
   clip-path: var(--cs-p-clip) !important;
   background: #040507 !important;
-  filter: contrast(1.06) saturate(0.98) !important;
+  filter: none !important;
+  image-rendering: auto !important;
   transition: filter 0.16s ease;
 }
 html .application.wh-cog.wh-holo.ship .shx-reliq:hover img {
-  filter: contrast(1.1) brightness(1.08) !important;
+  filter: brightness(1.07) !important;
 }
 
 /* Центр шапки: гравированное имя и 4 поля опознания */

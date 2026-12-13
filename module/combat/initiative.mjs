@@ -18,6 +18,98 @@ import { esc } from "../helpers/html.mjs";
 
 const SYS = "warhammer-dbc";
 const SETTING = "autoInitiative";
+const SKIP_DEAD_SETTING = "autoSkipDefeated";
+let _suppressAutoInitUntil = 0;
+
+/** Временно подавить автоброс инициативы (например, при Shift+клике в Token HUD или добавлении без броска). */
+export function suppressAutoInitiative(ms = 2500) {
+  _suppressAutoInitUntil = Math.max(_suppressAutoInitUntil, Date.now() + Math.max(0, Number(ms) || 0));
+}
+
+/** Включён ли автопропуск хода мёртвых/побеждённых участников боя. */
+export function isAutoSkipDefeatedOn() {
+  try { return game.settings.get(SYS, SKIP_DEAD_SETTING) !== false; }
+  catch { return true; }
+}
+
+/** Включён ли автоброс инициативы при добавлении в бой. */
+export function isAutoInitiativeOn() {
+  try { return game.settings.get(SYS, SETTING) !== false; }
+  catch { return true; }
+}
+
+/** Является ли участник боя мёртвым/побеждённым (Node-safe). */
+export function isCombatantDead(cb) {
+  if (!cb) return false;
+  if (cb.isDefeated === true || cb.defeated === true) return true;
+  if (cb.actor?.statuses?.has?.("dead")) return true;
+  return false;
+}
+
+/**
+ * Найти следующего живого участника в списке `turns` в направлении `direction` (+1 вперёд / -1 назад).
+ * Возвращает `{ turn, roundDelta }` или `null`, если живых участников нет (защита от бесконечного цикла).
+ */
+export function findNextLivingTurn(turns, currentTurn, direction = 1, isDeadFn = isCombatantDead) {
+  const list = Array.isArray(turns) ? turns : [];
+  const n = list.length;
+  if (!n) return null;
+  const dir = direction < 0 ? -1 : 1;
+  const hasCur = Number.isInteger(currentTurn) && currentTurn >= 0 && currentTurn < n;
+  if (!hasCur) {
+    for (let i = 0; i < n; i++) {
+      if (!isDeadFn(list[i])) return { turn: i, roundDelta: 0 };
+    }
+    return null;
+  }
+  for (let step = 1; step <= n; step++) {
+    const raw = currentTurn + dir * step;
+    const turn = ((raw % n) + n) % n;
+    const roundDelta = raw >= n ? Math.floor(raw / n) : (raw < 0 ? -Math.ceil(Math.abs(raw) / n) : 0);
+    if (!isDeadFn(list[turn])) return { turn, roundDelta };
+  }
+  return null;
+}
+
+/** Добавить выделенные на сцене токены в активный бой БЕЗ автоброска инициативы (ГМ). */
+export async function addSelectedTokensToCombat({ rollInitiative = false } = {}) {
+  if (!game.user?.isGM) return [];
+  const controlled = (canvas?.tokens?.controlled || []).filter(t => t?.document && t?.actor);
+  if (!controlled.length) {
+    ui.notifications?.warn("Выделите один или несколько токенов на сцене, чтобы добавить их в бой.");
+    return [];
+  }
+  const scene = canvas?.scene;
+  if (!scene) return [];
+  let combat = game.combat;
+  if (!combat) {
+    combat = await Combat.create({ scene: scene.id, active: true });
+  }
+  const existingTokenIds = new Set(combat.combatants.map(c => c.tokenId).filter(Boolean));
+  const toAdd = controlled.filter(t => !existingTokenIds.has(t.document.id));
+  if (!toAdd.length) {
+    ui.notifications?.info("Все выделенные токены уже участвуют в текущем бою.");
+    return [];
+  }
+  if (!rollInitiative) suppressAutoInitiative(3000);
+  const docs = toAdd.map(t => ({
+    tokenId: t.document.id,
+    sceneId: scene.id,
+    actorId: t.actor.id,
+    hidden: Boolean(t.document.hidden),
+    flags: rollInitiative ? undefined : { [SYS]: { skipAutoInit: true } }
+  }));
+  const created = await combat.createEmbeddedDocuments("Combatant", docs);
+  if (rollInitiative && created.length) {
+    await autoRollInitiative(combat, created.map(c => c.id));
+  }
+  ui.notifications?.info(
+    rollInitiative
+      ? `В бой добавлено токенов: ${created.length} (с броском Инициативы).`
+      : `В бой добавлено токенов без броска Инициативы: ${created.length}.`
+  );
+  return created;
+}
 const isKnife = (w) => /(^|;)\s*Нож/.test(String(w.system?.special || "")) || /Нож|Кинжал|Knife|Dagger/i.test(w.name);
 const isPistol = (w) => w.system?.weaponClass === "pistol";
 
@@ -214,9 +306,51 @@ export class WhCombatant extends BaseCombatant {
   }
 }
 
+/** Бой Warhammer DBC: чистый автопропуск мёртвых/побеждённых без лишних тиков на трупах. */
+const BaseCombat = globalThis.Combat ?? class {};
+export class WhCombat extends BaseCombat {
+  async startCombat() {
+    const res = await super.startCombat();
+    if (isAutoSkipDefeatedOn() && this.combatant && isCombatantDead(this.combatant)) {
+      const next = findNextLivingTurn(this.turns, -1, 1, isCombatantDead);
+      if (next && next.turn !== this.turn) {
+        await this.update({ turn: next.turn }, { direction: 1 });
+      }
+    }
+    return res;
+  }
+
+  async nextTurn() {
+    const skip = isAutoSkipDefeatedOn() || Boolean(this.settings?.skipDefeated);
+    if (!skip || !Array.isArray(this.turns) || !this.turns.length) return super.nextTurn();
+    const res = findNextLivingTurn(this.turns, this.turn, 1, isCombatantDead);
+    if (!res) return super.nextTurn();
+    const nextRound = (this.round || 0) + res.roundDelta;
+    const advanceTime = res.roundDelta > 0
+      ? (CONFIG.time?.roundTime ?? 6) * res.roundDelta
+      : (CONFIG.time?.turnTime ?? 0);
+    return this.update({ round: nextRound, turn: res.turn }, { advanceTime, direction: 1 });
+  }
+
+  async previousTurn() {
+    const skip = isAutoSkipDefeatedOn() || Boolean(this.settings?.skipDefeated);
+    if (!skip || !Array.isArray(this.turns) || !this.turns.length) return super.previousTurn();
+    const res = findNextLivingTurn(this.turns, this.turn, -1, isCombatantDead);
+    if (!res) return super.previousTurn();
+    const nextRound = (this.round || 0) + res.roundDelta;
+    if (nextRound < 1) return super.previousTurn();
+    const advanceTime = res.roundDelta < 0
+      ? (CONFIG.time?.roundTime ?? 6) * res.roundDelta
+      : -(CONFIG.time?.turnTime ?? 0);
+    return this.update({ round: nextRound, turn: res.turn }, { advanceTime, direction: -1 });
+  }
+}
+
 /** Бросить Инициативу участникам: игровым — открыто, NPC — для ГМа. */
-export async function autoRollInitiative(combat, ids) {
-  const need = ids.map(id => combat.combatants.get(id)).filter(c => c && c.initiative == null && c.actor);
+export async function autoRollInitiative(combat, ids, { respectSkipFlag = false } = {}) {
+  const need = ids
+    .map(id => combat.combatants.get(id))
+    .filter(c => c && c.initiative == null && c.actor && (!respectSkipFlag || !c.getFlag?.(SYS, "skipAutoInit")));
   if (!need.length) return;
   const pcs = need.filter(c => c.hasPlayerOwner).map(c => c.id);
   const npcs = need.filter(c => !c.hasPlayerOwner).map(c => c.id);
@@ -232,32 +366,59 @@ let _initiativeRegistered = false;
 export function registerInitiative() {
   if (_initiativeRegistered) return;
   _initiativeRegistered = true;
+  CONFIG.Combat.documentClass = WhCombat;
   CONFIG.Combatant.documentClass = WhCombatant;
-  game.settings.register(SYS, SETTING, {
+  game.settings.register(SYS, "autoInitiative", {
     name: "Автоброс Инициативы",
-    hint: "Участник, добавленный в бой, сразу бросает Инициативу по правилам (A.b / I.b / P.b, Lightning Reflexes, Paranoia, Fastest Hand; техника — по водителю). NPC без игроков — скрытым броском для ГМа.",
-    scope: "world", config: true, type: Boolean, default: true
+    hint: "Участник, добавленный в бой, сразу бросает Инициативу по правилам (A.b / I.b / P.b, Lightning Reflexes, Paranoia, Fastest Hand; техника — по водителю). NPC без игроков — скрытым броском для ГМа. Shift+клик по иконке боя в Token HUD всегда добавляет без броска.",
+    scope: "world", config: true, type: Boolean, default: true,
+    onChange: () => { if (ui.combat?.rendered) ui.combat.render(); }
+  });
+  game.settings.register(SYS, "autoSkipDefeated", {
+    name: "Автопропуск хода мёртвых",
+    hint: "При переходе хода побеждённые и мёртвые участники боя (значок черепа / defeated) пропускаются автоматически.",
+    scope: "world", config: true, type: Boolean, default: true,
+    onChange: () => { if (ui.combat?.rendered) ui.combat.render(); }
   });
 
-  // Добавили в бой — бросить (пачкой: токены обычно добавляют группой).
+  // Token HUD: Shift+клик по стандартной кнопке «В бой» добавляет токен без автоброска Инициативы.
+  Hooks.on("renderTokenHUD", (_hud, html) => {
+    if (!game.user?.isGM) return;
+    const root = html instanceof HTMLElement ? html : html?.[0];
+    const btn = root?.querySelector?.('[data-action="combat"]');
+    if (!btn || btn.dataset.whShiftInitWired) return;
+    btn.dataset.whShiftInitWired = "1";
+    const oldTip = btn.getAttribute("data-tooltip") || btn.getAttribute("title") || "В бой";
+    btn.setAttribute("data-tooltip", `${oldTip} (Shift+клик — без броска Инициативы)`);
+    btn.addEventListener("pointerdown", (ev) => {
+      if (ev.shiftKey) suppressAutoInitiative(3000);
+    }, true);
+    btn.addEventListener("click", (ev) => {
+      if (ev.shiftKey) suppressAutoInitiative(3000);
+    }, true);
+  });
+
+  // Добавили в бой — бросить (пачкой: токены обычно добавляют группой), если не отключено и не подавлено Shift/флагом.
   const pending = new Map();
   Hooks.on("createCombatant", (cb) => {
-    if (game.users.activeGM?.id !== game.user.id || !game.settings.get(SYS, SETTING)) return;
+    if (game.users.activeGM?.id !== game.user.id) return;
+    if (!isAutoInitiativeOn() || Date.now() < _suppressAutoInitUntil || cb.getFlag?.(SYS, "skipAutoInit")) return;
     const combat = cb.parent; if (!combat) return;
     const set = pending.get(combat.id) || { ids: new Set(), t: null };
     set.ids.add(cb.id); clearTimeout(set.t);
     set.t = setTimeout(() => {
       pending.delete(combat.id);
       if (game.combats?.has?.(combat.id)) {
-        autoRollInitiative(combat, [...set.ids]).catch(err => console.warn("warhammer-dbc | autoRollInitiative:", err));
+        autoRollInitiative(combat, [...set.ids], { respectSkipFlag: true })
+          .catch(err => console.warn("warhammer-dbc | autoRollInitiative:", err));
       }
     }, 250);
     pending.set(combat.id, set);
   });
-  // Старт боя — добросить тех, кто остался без Инициативы.
+  // Старт боя — добросить тех, кто остался без Инициативы (кроме добавленных явно без броска).
   Hooks.on("combatStart", (combat) => {
-    if (game.users.activeGM?.id !== game.user.id || !game.settings.get(SYS, SETTING)) return;
-    autoRollInitiative(combat, combat.combatants.map(c => c.id));
+    if (game.users.activeGM?.id !== game.user.id || !isAutoInitiativeOn()) return;
+    autoRollInitiative(combat, combat.combatants.map(c => c.id), { respectSkipFlag: true });
   });
 
   // Карточка броска: из чего сложилась Инициатива.

@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { RELATION_KINDS, NPC_STATUSES, TRUST_SCALE, formatTrustSigned, trustLabel } from "../module/constants/relations.mjs";
-import { computeGraphLayout } from "../module/apps/relations/layout.mjs";
+import { computeGraphLayout, selectNodesInRect, arrangeNodesGroup } from "../module/apps/relations/layout.mjs";
 import {
   NS,
   RELATIONS_SETTING,
@@ -317,4 +317,111 @@ test("Relations tab wiring keeps HOT_TEMPLATES <= 15, HBS < 300 LOC, and registe
   // 4. Вертикальная центровка однострочных полей и селектов в шапке листа
   const reqCss = fs.readFileSync(path.join(ROOT, "styles/cog/cog-sheet-reliquary.css"), "utf8");
   assert.match(reqCss, /line-height:\s*1\s*!important;/);
+
+  // 5. Выделение рамкой и групповые действия в «Паутине Связей»
+  assert.match(graphHbs, /class="rg-marquee"/);
+  assert.match(graphHbs, /data-act="toggle-drag-tool"/);
+  assert.match(graphHbs, /data-act="multi-arrange"/);
+  assert.match(graphHbs, /is-multi-sel/);
+  assert.match(relCss, /\.rg-marquee\s*\{/);
+  assert.match(relCss, /\.rg-node\.is-multi-sel \.rg-node-orb/);
+});
+
+test("selectNodesInRect and arrangeNodesGroup handle marquee selection and group alignment cleanly", () => {
+  const positions = {
+    n1: { x: 100, y: 100 },
+    n2: { x: 240, y: 130 },
+    n3: { x: 380, y: 110 },
+    n4: { x: 800, y: 600 }
+  };
+
+  // Перевёрнутый прямоугольник (тянули справа-налево и снизу-вверх)
+  const hit1 = selectNodesInRect(positions, { x1: 400, y1: 180, x2: 80, y2: 80 });
+  assert.deepEqual(hit1.sort(), ["n1", "n2", "n3"]);
+
+  // Учёт pad (задевание края портрета узла)
+  const hitPad = selectNodesInRect(positions, { x1: 120, y1: 120, x2: 220, y2: 140 }, { pad: 28 });
+  assert.deepEqual(hitPad.sort(), ["n1", "n2"]);
+
+  // Выравнивание в ряд сохраняет центр масс и равномерный шаг
+  const row = arrangeNodesGroup(positions, ["n3", "n1", "n2"], "row", { gapX: 160 });
+  assert.equal(Object.keys(row).length, 3);
+  assert.equal(row.n1.y, row.n2.y);
+  assert.equal(row.n2.y, row.n3.y);
+  assert.equal(row.n2.x - row.n1.x, 160);
+  assert.equal(row.n3.x - row.n2.x, 160);
+
+  // Выравнивание в столбец
+  const col = arrangeNodesGroup(positions, ["n1", "n2", "n3"], "col", { gapY: 140 });
+  assert.equal(col.n1.x, col.n2.x);
+  assert.equal(col.n3.y - col.n1.y, 140);
+  assert.equal(col.n2.y - col.n3.y, 140);
+
+  // Сетка и круг для 4 узлов — без наложений
+  const grid = arrangeNodesGroup(positions, ["n1", "n2", "n3", "n4"], "grid", { gapX: 170, gapY: 140 });
+  assert.equal(Object.keys(grid).length, 4);
+  const circle = arrangeNodesGroup(positions, ["n1", "n2", "n3", "n4"], "circle");
+  assert.equal(Object.keys(circle).length, 4);
+  for (const a of Object.keys(circle)) {
+    for (const b of Object.keys(circle)) {
+      if (a >= b) continue;
+      assert.ok(Math.hypot(circle[a].x - circle[b].x, circle[a].y - circle[b].y) >= 120);
+    }
+  }
+
+  // Меньше 2 узлов — ничего не меняет
+  assert.deepEqual(arrangeNodesGroup(positions, ["n1"], "row"), {});
+});
+
+test("relations store supports batchSetKnownScope and batch removeNodeIds for multi-selection (GM only)", async () => {
+  const prevGame = globalThis.game;
+  const settingsStore = new Map([[`${NS}.${RELATIONS_SETTING}`, {
+    knownNpcs: {},
+    factions: { fac_1: { id: "fac_1", name: "Ордо Ксенос", scope: "all" } },
+    links: [],
+    layout: {
+      npc1: { x: 100, y: 100, pinned: true },
+      npc2: { x: 200, y: 100, pinned: true },
+      pc1: { x: 300, y: 100, pinned: true }
+    }
+  }]]);
+  const gm = { id: "gm1", isGM: true };
+  const p1 = { id: "u1", isGM: false };
+  const actors = [
+    { id: "pc1", name: "Кесарион", type: "character", hasPlayerOwner: true, ownership: { u1: 3 } },
+    { id: "npc1", name: "Вольфрам", type: "character", hasPlayerOwner: false, ownership: {} },
+    { id: "npc2", name: "Брутус", type: "character", hasPlayerOwner: false, ownership: {} }
+  ];
+  const actorMap = new Map(actors.map(a => [a.id, a]));
+  try {
+    globalThis.game = {
+      user: gm,
+      users: { activeGM: gm, contents: [gm, p1] },
+      actors: { contents: actors, get: (id) => actorMap.get(id) || null },
+      settings: {
+        get: (ns, key) => settingsStore.get(`${ns}.${key}`),
+        set: async (ns, key, val) => { settingsStore.set(`${ns}.${key}`, structuredClone(val)); }
+      }
+    };
+
+    // Игрок не может массово менять видимость
+    assert.equal(await applyRelationsOpAsGM({ op: "batchSetKnownScope", actorIds: ["npc1", "npc2"], scope: "all" }, p1), false);
+
+    // ГМ открывает сразу обоих НПС (пропуская pc1 и fac_1)
+    assert.equal(await applyRelationsOpAsGM({ op: "batchSetKnownScope", actorIds: ["npc1", "npc2", "pc1", "fac_1"], scope: "all" }, gm), true);
+    const regAfterOpen = loadRelationsRegistry();
+    assert.equal(regAfterOpen.knownNpcs.npc1?.scope, "all");
+    assert.equal(regAfterOpen.knownNpcs.npc2?.scope, "all");
+    assert.equal(regAfterOpen.knownNpcs.pc1, undefined);
+
+    // ГМ массово скрывает обратно и убирает со схемы batch removeNodeIds
+    assert.equal(await applyRelationsOpAsGM({ op: "batchSetKnownScope", actorIds: ["npc1", "npc2"], scope: "none" }, gm), true);
+    assert.equal(await applyRelationsOpAsGM({ op: "saveLayout", removeNodeIds: ["npc1", "npc2"] }, gm), true);
+    const regAfterRem = loadRelationsRegistry();
+    assert.equal(regAfterRem.layout.npc1, undefined);
+    assert.equal(regAfterRem.layout.npc2, undefined);
+    assert.deepEqual(regAfterRem.layout.pc1, { x: 300, y: 100, pinned: true });
+  } finally {
+    globalThis.game = prevGame;
+  }
 });

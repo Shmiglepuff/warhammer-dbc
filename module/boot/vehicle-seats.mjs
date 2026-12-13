@@ -251,9 +251,47 @@ Hooks.once("ready", () => {
       const pages = foundry.utils.deepClone(cog.pages || []);
       const page = pages.find(p => p.id === data.pageId);
       if (!page || !page.input) return;
-      const text = String(data.text ?? "").slice(0, 20000);
-      if (page.inputShared) page.inputText = text;
-      else { (page.entries ||= {})[requester.id] = text; }   // всегда под id отправителя
+      const op = String(data.op || "note");
+      if (op === "log-add") {
+        const text = String(data.text ?? "").trim().slice(0, 4000);
+        if (!text) return;
+        const ts = Date.now();
+        const dNow = new Date(ts);
+        const p2 = n => String(n).padStart(2, "0");
+        const entry = {
+          id: `${ts.toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+          ts,
+          stamp: `${p2(dNow.getDate())}.${p2(dNow.getMonth() + 1)} ${p2(dNow.getHours())}:${p2(dNow.getMinutes())}`,
+          authorId: requester.id,
+          author: requester.name || "Оператор",
+          text
+        };
+        if (page.inputShared) {
+          page.logEntries = [entry, ...(Array.isArray(page.logEntries) ? page.logEntries : [])].slice(0, 300);
+        } else {
+          page.userLogs ||= {};
+          const prev = Array.isArray(page.userLogs[requester.id]) ? page.userLogs[requester.id] : [];
+          page.userLogs[requester.id] = [entry, ...prev].slice(0, 300);
+        }
+      } else if (op === "log-del") {
+        const eid = String(data.entryId || "");
+        if (!eid) return;
+        const isCogOwner = requester.isGM || cog.ownerUserId === requester.id;
+        if (page.inputShared) {
+          const list = Array.isArray(page.logEntries) ? page.logEntries : [];
+          const hit = list.find(e => e?.id === eid);
+          if (!hit || (!isCogOwner && hit.authorId !== requester.id)) return;
+          page.logEntries = list.filter(e => e?.id !== eid);
+        } else {
+          page.userLogs ||= {};
+          const prev = Array.isArray(page.userLogs[requester.id]) ? page.userLogs[requester.id] : [];
+          page.userLogs[requester.id] = prev.filter(e => e?.id !== eid);
+        }
+      } else {
+        const text = String(data.text ?? "").slice(0, 20000);
+        if (page.inputShared) page.inputText = text;
+        else { (page.entries ||= {})[requester.id] = text; }   // всегда под id отправителя
+      }
       await j.update({ "flags.warhammer-dbc.cogitator.pages": pages });
     });
   });

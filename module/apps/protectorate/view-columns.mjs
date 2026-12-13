@@ -1,7 +1,10 @@
 // module/apps/protectorate/view-columns.mjs
 // Левая колонка (Династия/ФП/Цикл), центральная колонка (Миры/Очереди) и сборка renderProtectorateView.
 
-import { RESOURCE_TYPES, RESOURCE_ICONS, TITHE_GRADES, WORLD_CLASSES, IMP_CATEGORIES } from "../../constants/star-system.mjs";
+import {
+  RESOURCE_TYPES, RESOURCE_ICONS, TITHE_GRADES, WORLD_CLASSES, IMP_CATEGORIES,
+  improvementFlow, improvementEffects
+} from "../../constants/star-system.mjs";
 import {
   WARRANT_AGES, WARRANT_ORIGINS, COLONY_TIERS, nextColonyTier,
   EXTRACTIUM_BUILD, COLONIZE_COST, PACIFY_COST
@@ -37,6 +40,8 @@ export function renderProtectorateView(D, atlasData) {
     pf.domainBonus ? `Миры и линии: +${pf.domainBonus}` : "",
     pf.economyBonus ? `Профицит: +${pf.economyBonus}` : "",
     pf.edictMod ? `Указы/Кризисы: ${pf.edictMod >= 0 ? "+" : ""}${pf.edictMod}` : "",
+    pf.diplomacyMod ? `Дипломатия: ${pf.diplomacyMod >= 0 ? "+" : ""}${pf.diplomacyMod}` : "",
+    pf.contractMod ? `Контракты: ${pf.contractMod >= 0 ? "+" : ""}${pf.contractMod}` : "",
     pf.deficitPenalty ? `Дефицит: −${pf.deficitPenalty}` : "",
     pf.tempBonus ? `Врем. бонус: +${pf.tempBonus}` : "",
     pf.tempBurn ? `Сжигание ФП: −${pf.tempBurn}` : ""
@@ -164,9 +169,13 @@ export function renderProtectorateView(D, atlasData) {
           <div class="px-w-tags">
             <span class="px-wtag" style="--tc:${b.supply.color}" data-tooltip="${esc(b.supply.label)} · эффективность ${Math.round(b.supply.eff * 100)}%"><i class="fa-solid ${b.supply.icon}"></i>${Math.round(b.supply.eff * 100)}%</span>
             ${b.hasShipyard ? `<span class="px-wtag" style="--tc:#8fb3d9" data-tooltip="Орбитальная верфь/доки: скидка 30% на ремонт кораблей"><i class="fa-solid fa-wrench"></i>Верфь</span>` : ""}
+            ${b.worldOrderDrift ? `<span class="px-wtag" style="--tc:${b.worldOrderDrift > 0 ? "#9ab38a" : "#d86a6a"}" data-tooltip="Собственный дрейф Порядка мира за цикл (класс + постройки)"><i class="fa-solid fa-scale-balanced"></i>${b.worldOrderDrift > 0 ? "+" : ""}${b.worldOrderDrift}/ц.</span>` : ""}
             ${b.governor ? `<span class="px-wtag gov" data-tooltip="Наместник / Губернатор">${esc(b.governor)}</span>` : ""}
           </div>
-        </div>` : ""}
+        </div>
+        ${b.profile?.traits?.length ? `<div class="px-w-traits">${b.profile.traits.map(tr =>
+          `<span class="px-wtrait t-${esc(tr.tone)}" data-tooltip="${esc(tr.tip)}">${esc(tr.label)}</span>`
+        ).join("")}</div>` : ""}` : ""}
 
       ${b.crises.length ? b.crises.map(cr => `
         <div class="px-w-crisis">
@@ -200,7 +209,20 @@ export function renderProtectorateView(D, atlasData) {
       ${b.isColony ? `<div class="px-w-lbl">Развитие колонии (${b.improvements.length} / ${b.tier.maxImps})</div>
         <div class="px-imps">${b.improvements.length ? b.improvements.map(im => {
           const cat = IMP_CATEGORIES[im.cat];
-          return `<span class="px-imp" data-tooltip="${esc(im.desc || im.name)}">
+          const fl = improvementFlow(im);
+          const fx = improvementEffects(im);
+          const givesTx = Object.entries(fl.gives).map(([k, v]) => `${RESOURCE_TYPES[k]?.label || k} +${v}`).join(", ");
+          const spendsTx = Object.entries(fl.spends).map(([k, v]) => `${RESOURCE_TYPES[k]?.label || k} −${v}`).join(", ");
+          const fxTx = [
+            fx.def ? `Оборона +${fx.def}` : "",
+            fx.order ? `Порядок ${fx.order > 0 ? "+" : ""}${fx.order}` : "",
+            fx.orderDrift ? `Дрейф ${fx.orderDrift > 0 ? "+" : ""}${fx.orderDrift}/ц.` : "",
+            fx.pf ? `ФП +${fx.pf}` : "",
+            fx.shipyard ? "Верфь" : "",
+            fx.scrutiny ? `Ордосы +${fx.scrutiny}` : ""
+          ].filter(Boolean).join(" · ");
+          const tip = [im.desc || im.name, givesTx ? `Даёт: ${givesTx}` : "", spendsTx ? `Тратит: ${spendsTx}` : "", fxTx ? `Эффекты: ${fxTx}` : ""].filter(Boolean).join(" | ");
+          return `<span class="px-imp" data-tooltip="${esc(tip)}">
             ${cat?.svg ? `<img src="${cat.svg}" alt=""/>` : ""}<span>${esc(im.name)}</span>
             ${canEditBody ? `<a data-pact="imp-edit" data-sys="${s.id}" data-body="${b.id}" data-id="${im.id}" data-tooltip="Править"><i class="fa-solid fa-pen"></i></a>
                          <a class="bad" data-pact="imp-del" data-sys="${s.id}" data-body="${b.id}" data-id="${im.id}" data-tooltip="Снести"><i class="fa-solid fa-xmark"></i></a>` : ""}

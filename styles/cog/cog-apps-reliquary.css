@@ -12,82 +12,308 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   1. ЕДИНЫЙ 7-ТЕМНЫЙ КОРПУС ПРИКЛАДНЫХ ОКОН + ШАПКА + <select>
+   1. ЕДИНЫЙ 7-ТЕМНЫЙ КОРПУС ВСЕХ ПЛАВАЮЩИХ ОКОН + ШАПКА + <select>
+   Единая 12px скульптурная металлическая рама Реликвария (как у чарлиста)
+   для всех прикладных окон системы и плавающих окон ядра Foundry.
    ═══════════════════════════════════════════════════════════════════════════ */
-html .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg, .wh-rel-graph, .wh-hack-app, .wh-hack-hub, .wh-gmc-app) {
+html body :is(
+  .app.window-app,
+  .application:has(> .window-header)
+):not(:where(
+  #sidebar, #hotbar, #players, #scene-controls, #scene-navigation,
+  #chat-notifications, #notifications, #fps, #pause, #wh-sector, #wh-hud,
+  #wh-world-auspex, #wh-nl-widget, #wh-env-widget, #camera-views, .tour,
+  .wh-cog.wh-holo.character, .wh-cog.wh-holo.ship, .wh-cog.wh-holo.item,
+  .wh-cog.vehicle, .wh-cog.star-system, .wh-cog.horde, .wh-cog.daemon, .wh-cog.demon-prince,
+  .dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog,
+  .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog
+)),
+html body .application:is(
+  .wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade,
+  .wh-item-picker-dialog, .wh-library-browser-dialog,
+  .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
+  .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
+  .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+) {
   background: var(--cs-bg-0) !important;
-  border: 11px solid transparent !important;
+  border: 12px solid transparent !important;
   border-radius: 3px !important;
-  border-image: var(--cs-panel-url) 76 fill / 11px stretch !important;
-  box-shadow: 0 20px 52px rgba(0, 0, 0, 0.92), 0 0 0 1px rgba(0, 0, 0, 0.95) !important;
+  border-image: var(--cs-panel-url) 76 fill / 12px stretch !important;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.90), 0 0 0 1px rgba(0, 0, 0, 0.95) !important;
   overflow: visible;
 }
-html .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg, .wh-rel-graph, .wh-hack-app, .wh-hack-hub, .wh-gmc-app).minimized {
+html body :is(
+  .app.window-app,
+  .application:has(> .window-header)
+):not(:where(
+  #sidebar, #hotbar, #players, #scene-controls, #scene-navigation,
+  #chat-notifications, #notifications, #fps, #pause, #wh-sector, #wh-hud,
+  #wh-world-auspex, #wh-nl-widget, #wh-env-widget, #camera-views, .tour,
+  .wh-cog.wh-holo.character, .wh-cog.wh-holo.ship, .wh-cog.wh-holo.item,
+  .wh-cog.vehicle, .wh-cog.star-system, .wh-cog.horde, .wh-cog.daemon, .wh-cog.demon-prince,
+  .dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog,
+  .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog
+)).minimized,
+html body .application:is(
+  .wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade,
+  .wh-item-picker-dialog, .wh-library-browser-dialog,
+  .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
+  .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
+  .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+).minimized {
   border-width: 0 !important;
   border-image: none !important;
 }
-html .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg, .wh-rel-graph, .wh-hack-app, .wh-hack-hub, .wh-gmc-app) > .whc-casing :is(.whc-bezel, .whc-gland, .whc-rivet, .whc-seal) {
+html body .application.wh-cog > .whc-casing :is(.whc-bezel, .whc-gland, .whc-rivet, .whc-seal),
+html body .application:is(
+  .wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade,
+  .wh-item-picker-dialog, .wh-library-browser-dialog,
+  .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
+  .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
+  .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+) > .whc-casing :is(.whc-bezel, .whc-gland, .whc-rivet, .whc-seal) {
   display: none !important;
 }
 
-/* Шапка окон с цветным геральдическим гербом текущей темы */
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg, .wh-rel-graph, .wh-hack-app, .wh-hack-hub, .wh-gmc-app) > .window-header {
+/* Шапка всех плавающих окон — вровень с 12px рамой, с геральдическим гербом темы (как у чарлиста) */
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body :is(
+  .app.window-app,
+  .application:has(> .window-header)
+):not(:where(
+  #sidebar, #hotbar, #players, #scene-controls, #scene-navigation,
+  #chat-notifications, #notifications, #fps, #pause, #wh-sector, #wh-hud,
+  #wh-world-auspex, #wh-nl-widget, #wh-env-widget, #camera-views, .tour,
+  .wh-cog.wh-holo.character, .wh-cog.wh-holo.ship, .wh-cog.wh-holo.item,
+  .wh-cog.vehicle, .wh-cog.star-system, .wh-cog.horde, .wh-cog.daemon, .wh-cog.demon-prince,
+  .dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog,
+  .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog
+)) > .window-header,
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body .application:is(
+  .wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade,
+  .wh-item-picker-dialog, .wh-library-browser-dialog,
+  .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
+  .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
+  .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+) > .window-header {
+  position: relative !important;
+  z-index: 65 !important;
   min-height: 36px !important;
-  margin: -11px -11px 0 -11px !important;
-  padding: 0 12px 0 44px !important;
+  margin: -12px -12px 0 -12px !important;
+  padding: 0 12px 0 46px !important;
   border: none !important;
   border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 72%, #000) !important;
   background:
-    linear-gradient(90deg, color-mix(in srgb, var(--cs-acc) 16%, transparent) 0%, transparent 44%, color-mix(in srgb, var(--cs-rim) 12%, transparent) 100%),
+    linear-gradient(90deg, color-mix(in srgb, var(--cs-acc) 16%, transparent) 0%, transparent 38%, color-mix(in srgb, var(--cs-rim) 12%, transparent) 100%),
     linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-1) 92%, var(--cs-rim) 8%), var(--cs-bg-0)) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.22), 0 4px 12px rgba(0, 0, 0, 0.78) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.24), 0 4px 14px rgba(0, 0, 0, 0.78) !important;
+  color: var(--cs-ink-hi) !important;
 }
-html .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg, .wh-rel-graph, .wh-hack-app, .wh-hack-hub, .wh-gmc-app).minimized > .window-header {
+html body :is(
+  .app.window-app,
+  .application:has(> .window-header)
+):not(:where(
+  #sidebar, #hotbar, #players, #scene-controls, #scene-navigation,
+  #chat-notifications, #notifications, #fps, #pause, #wh-sector, #wh-hud,
+  #wh-world-auspex, #wh-nl-widget, #wh-env-widget, #camera-views, .tour,
+  .wh-cog.wh-holo.character, .wh-cog.wh-holo.ship, .wh-cog.wh-holo.item,
+  .wh-cog.vehicle, .wh-cog.star-system, .wh-cog.horde, .wh-cog.daemon, .wh-cog.demon-prince,
+  .dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog,
+  .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog
+)).minimized > .window-header,
+html body .application:is(
+  .wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade,
+  .wh-item-picker-dialog, .wh-library-browser-dialog,
+  .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
+  .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
+  .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+).minimized > .window-header {
   margin: 0 !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body :is(.app.window-app, .application).warhammer-dbc:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg, .wh-rel-graph, .wh-hack-app, .wh-hack-hub, .wh-gmc-app) > .window-header::before {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body :is(
+  .app.window-app,
+  .application:has(> .window-header)
+):not(:where(
+  #sidebar, #hotbar, #players, #scene-controls, #scene-navigation,
+  #chat-notifications, #notifications, #fps, #pause, #wh-sector, #wh-hud,
+  #wh-world-auspex, #wh-nl-widget, #wh-env-widget, #camera-views, .tour,
+  .wh-cog.wh-holo.character, .wh-cog.wh-holo.ship, .wh-cog.wh-holo.item,
+  .wh-cog.vehicle, .wh-cog.star-system, .wh-cog.horde, .wh-cog.daemon, .wh-cog.demon-prince,
+  .dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog,
+  .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog
+)) > .window-header::before,
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body .application:is(
+  .wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade,
+  .wh-item-picker-dialog, .wh-library-browser-dialog,
+  .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
+  .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
+  .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+) > .window-header::before {
   content: "" !important;
   position: absolute !important;
   left: 10px !important;
   top: 50% !important;
   transform: translateY(-50%) !important;
-  width: 24px !important;
-  height: 24px !important;
+  width: 26px !important;
+  height: 26px !important;
+  margin: 0 !important;
   opacity: 1 !important;
   -webkit-mask: none !important;
           mask: none !important;
   background: var(--rt-sigil-url) center / cover no-repeat !important;
   clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%) !important;
-  box-shadow: 0 0 0 1px var(--cs-rim-hi), 0 0 6px var(--cs-glow);
+  box-shadow: 0 0 0 1px var(--cs-rim);
   filter: drop-shadow(0 2px 5px #000000) !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg, .wh-rel-graph, .wh-hack-app, .wh-hack-hub, .wh-gmc-app) > .window-header::after {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body :is(
+  .app.window-app,
+  .application:has(> .window-header)
+):not(:where(
+  #sidebar, #hotbar, #players, #scene-controls, #scene-navigation,
+  #chat-notifications, #notifications, #fps, #pause, #wh-sector, #wh-hud,
+  #wh-world-auspex, #wh-nl-widget, #wh-env-widget, #camera-views, .tour,
+  .wh-cog.wh-holo.character, .wh-cog.wh-holo.ship, .wh-cog.wh-holo.item,
+  .wh-cog.vehicle, .wh-cog.star-system, .wh-cog.horde, .wh-cog.daemon, .wh-cog.demon-prince,
+  .dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog,
+  .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog
+)) > .window-header :is(.window-icon),
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body .application:is(
+  .wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade,
+  .wh-item-picker-dialog, .wh-library-browser-dialog,
+  .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
+  .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
+  .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+) > .window-header :is(.window-icon) {
   display: none !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg, .wh-rel-graph, .wh-hack-app, .wh-hack-hub, .wh-gmc-app) > .window-header .window-title {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body :is(
+  .app.window-app,
+  .application:has(> .window-header)
+):not(:where(
+  #sidebar, #hotbar, #players, #scene-controls, #scene-navigation,
+  #chat-notifications, #notifications, #fps, #pause, #wh-sector, #wh-hud,
+  #wh-world-auspex, #wh-nl-widget, #wh-env-widget, #camera-views, .tour,
+  .wh-cog.wh-holo.character, .wh-cog.wh-holo.ship, .wh-cog.wh-holo.item,
+  .wh-cog.vehicle, .wh-cog.star-system, .wh-cog.horde, .wh-cog.daemon, .wh-cog.demon-prince,
+  .dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog,
+  .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog
+)) > .window-header::after,
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body .application:is(
+  .wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade,
+  .wh-item-picker-dialog, .wh-library-browser-dialog,
+  .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
+  .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
+  .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+) > .window-header::after {
+  display: none !important;
+}
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body :is(
+  .app.window-app,
+  .application:has(> .window-header)
+):not(:where(
+  #sidebar, #hotbar, #players, #scene-controls, #scene-navigation,
+  #chat-notifications, #notifications, #fps, #pause, #wh-sector, #wh-hud,
+  #wh-world-auspex, #wh-nl-widget, #wh-env-widget, #camera-views, .tour,
+  .wh-cog.wh-holo.character, .wh-cog.wh-holo.ship, .wh-cog.wh-holo.item,
+  .wh-cog.vehicle, .wh-cog.star-system, .wh-cog.horde, .wh-cog.daemon, .wh-cog.demon-prince,
+  .dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog,
+  .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog
+)) > .window-header .window-title,
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body .application:is(
+  .wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade,
+  .wh-item-picker-dialog, .wh-library-browser-dialog,
+  .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
+  .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
+  .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+) > .window-header .window-title {
   font-family: var(--cs-f-title) !important;
-  font-size: calc(15.5px + var(--wfz2, 0px)) !important;
-  letter-spacing: 0.1em !important;
+  font-size: calc(16px + var(--wfz2, 0px)) !important;
+  letter-spacing: 0.11em !important;
   color: var(--cs-ink-hi) !important;
   text-shadow: 0 2px 6px #000000 !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg, .wh-rel-graph, .wh-hack-app, .wh-hack-hub, .wh-gmc-app) > .window-header :is(.header-control, .header-button) {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body .application:has(> .window-header):not(:where(
+  #sidebar, #hotbar, #players, #scene-controls, #scene-navigation,
+  #chat-notifications, #notifications, #fps, #pause, #wh-sector, #wh-hud,
+  #wh-world-auspex, #wh-nl-widget, #wh-env-widget, #camera-views, .tour,
+  .wh-cog.wh-holo.character, .wh-cog.wh-holo.ship, .wh-cog.wh-holo.item,
+  .wh-cog.vehicle, .wh-cog.star-system, .wh-cog.horde, .wh-cog.daemon, .wh-cog.demon-prince,
+  .dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog,
+  .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog
+)) > .window-header :is(.header-control, .header-button),
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body .application:is(
+  .wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade,
+  .wh-item-picker-dialog, .wh-library-browser-dialog,
+  .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
+  .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
+  .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+) > .window-header :is(.header-control, .header-button) {
   width: 24px !important;
   height: 24px !important;
   min-height: 24px !important;
+  padding: 0 !important;
   border: none !important;
   border-radius: 0 !important;
   background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat !important;
   color: var(--cs-rim-hi) !important;
   box-shadow: none !important;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.88));
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg, .wh-rel-graph, .wh-hack-app, .wh-hack-hub, .wh-gmc-app) > .window-header :is(.header-control, .header-button):hover {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body .application:has(> .window-header):not(:where(
+  #sidebar, #hotbar, #players, #scene-controls, #scene-navigation,
+  #chat-notifications, #notifications, #fps, #pause, #wh-sector, #wh-hud,
+  #wh-world-auspex, #wh-nl-widget, #wh-env-widget, #camera-views, .tour,
+  .wh-cog.wh-holo.character, .wh-cog.wh-holo.ship, .wh-cog.wh-holo.item,
+  .wh-cog.vehicle, .wh-cog.star-system, .wh-cog.horde, .wh-cog.daemon, .wh-cog.demon-prince,
+  .dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog,
+  .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog
+)) > .window-header :is(.header-control, .header-button):hover,
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body .application:is(
+  .wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade,
+  .wh-item-picker-dialog, .wh-library-browser-dialog,
+  .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
+  .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
+  .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+) > .window-header :is(.header-control, .header-button):hover {
   color: #ffffff !important;
   filter: brightness(1.24) drop-shadow(0 0 6px var(--cs-glow));
 }
+/* Кнопки шапки V1-окон (текст + иконка) без обрезания ширины */
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body .app.window-app:not(:where(.dialog, .wh-cog)) > .window-header .header-button {
+  color: var(--cs-rim-hi) !important;
+  text-shadow: 0 1px 3px #000000 !important;
+}
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body .app.window-app:not(:where(.dialog, .wh-cog)) > .window-header .header-button:hover {
+  color: #ffffff !important;
+  text-shadow: 0 0 8px var(--cs-glow) !important;
+}
+/* Внутренняя область прикладных окон сидит вплотную к 12px раме без двойных отступов */
+html body .application:is(
+  .wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade,
+  .wh-item-picker-dialog, .wh-library-browser-dialog,
+  .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
+  .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
+  .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+) > .window-content {
+  margin: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
 
 /* Выпадающие списки с видимой золотой стрелкой во всех окнах */
-html .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-rig, .wh-sx-dlg, .wh-rel-graph, .wh-hack-app, .wh-hack-hub, .wh-gmc-app) .window-content select {
+html .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade, .wh-item-picker-dialog, .wh-library-browser-dialog, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg, .wh-rel-graph, .wh-hack-app, .wh-hack-hub, .wh-gmc-app) .window-content select {
   min-height: 28px !important;
   padding: 2px 24px 2px 8px !important;
   border: 1px solid color-mix(in srgb, var(--cs-rim) 56%, #000) !important;
@@ -105,7 +331,7 @@ html .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .w
   font-family: var(--cs-f-ui) !important;
   cursor: pointer;
 }
-html .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-rig, .wh-sx-dlg, .wh-rel-graph, .wh-hack-app, .wh-hack-hub, .wh-gmc-app) .window-content select option {
+html .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade, .wh-item-picker-dialog, .wh-library-browser-dialog, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg, .wh-rel-graph, .wh-hack-app, .wh-hack-hub, .wh-gmc-app) .window-content select option {
   background-color: var(--cs-bg-1) !important;
   color: var(--cs-ink-hi) !important;
 }
@@ -220,13 +446,17 @@ html .application.wh-veil .tr-slot-sig {
   padding: 2px 7px !important;
 }
 html .application.wh-veil .vx-rail {
-  border-right: 1px solid color-mix(in srgb, var(--cs-rim) 55%, #000) !important;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.58), rgba(0, 0, 0, 0.82)) !important;
+  border-right: 1px solid color-mix(in srgb, var(--cs-rim) 58%, #000) !important;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.44), rgba(0, 0, 0, 0.78)),
+    var(--cs-bg-0) !important;
+  box-shadow: inset -8px 0 20px rgba(0, 0, 0, 0.65) !important;
 }
 /* Скульптурный 12-сегментный обод циферблата вокруг Окулуса Завесы */
 html .application.wh-veil .vx-rail-orb {
-  width: 112px !important;
-  height: 112px !important;
+  width: 108px !important;
+  height: 108px !important;
+  margin: 14px auto 8px !important;
   padding: 12px !important;
   background:
     radial-gradient(circle, rgba(6, 4, 10, 0.90) 0 54%, transparent 72%),
@@ -234,18 +464,128 @@ html .application.wh-veil .vx-rail-orb {
   box-shadow: 0 0 calc(8px + var(--warp) * 20px) color-mix(in srgb, var(--t) 44%, transparent) !important;
   filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.92));
 }
-html .application.wh-veil .vx-navbtn {
-  border: 5px solid transparent !important;
+html .application.wh-veil .vx-rail-scene {
+  margin: 0 10px 6px !important;
+  padding: 6px 10px 7px !important;
+  gap: 2px !important;
+  border: 6px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 28 18 28 fill / 5px 7px stretch !important;
+  border-image: var(--rt-chat-well-url) 40 50 40 50 fill / 6px 8px stretch !important;
+  background: color-mix(in srgb, var(--cs-bg-0) 76%, transparent) !important;
+}
+html .application.wh-veil .vx-rail-scene small {
+  font-family: var(--cs-f-ui) !important;
+  color: var(--cs-muted) !important;
+}
+html .application.wh-veil .vx-rail-scene span {
+  font-family: var(--cs-f-title) !important;
+  color: var(--cs-rim-hi) !important;
+  line-height: 1.22 !important;
+  text-shadow: 0 1px 4px #000000;
+}
+html .application.wh-veil .vx-nav {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  gap: 6px !important;
+  padding: 6px 9px 8px !important;
+  scrollbar-width: thin;
+}
+/* Скульптурные 9-slice вкладки в точных пропорциях чарлиста (72px торцы, нулевой сдвиг при переключении) */
+html .application.wh-veil .vx-navbtn {
+  box-sizing: border-box !important;
+  min-height: 52px !important;
+  padding: 4px 6px 4px 2px !important;
+  gap: 9px !important;
+  border: 6px solid transparent !important;
+  border-left-width: 13px !important;
+  border-right-width: 12px !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 72 18 72 fill / 6px 12px 6px 13px stretch !important;
   background: transparent !important;
-  filter: var(--cs-tab-flt, none);
+  box-shadow: none !important;
+  filter: var(--cs-tab-flt, none) drop-shadow(0 2px 6px rgba(0, 0, 0, 0.78));
+  transition: transform 0.12s ease, filter 0.14s ease, color 0.14s ease;
+}
+html .application.wh-veil .vx-navbtn:hover {
+  transform: translateX(2px);
+  filter: var(--cs-tab-flt, none) brightness(1.18) drop-shadow(0 0 8px color-mix(in srgb, var(--nc) 45%, transparent));
+}
+html .application.wh-veil .vx-navbtn:focus-visible {
+  outline: 2px solid var(--cs-rim-hi);
+  outline-offset: -2px;
 }
 html .application.wh-veil .vx-navbtn.on {
-  border-image-source: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") !important;
-  filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 7px color-mix(in srgb, var(--nc) 55%, transparent));
+  border-image: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") 18 76 18 84 fill / 6px 12px 6px 13px stretch !important;
+  filter: var(--cs-tab-act-flt, none) drop-shadow(0 3px 8px rgba(0, 0, 0, 0.90)) drop-shadow(0 0 8px color-mix(in srgb, var(--nc) 55%, transparent));
+  transform: translateX(2px);
 }
 html .application.wh-veil .vx-navbtn.on::before { display: none !important; }
+html .application.wh-veil .vx-nav-ico {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  filter: saturate(0.84) brightness(0.92) drop-shadow(0 2px 5px rgba(0, 0, 0, 0.94));
+  transition: filter 0.14s ease, transform 0.14s ease;
+}
+html .application.wh-veil .vx-nav-ico img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  display: block;
+  border: none !important;
+}
+html .application.wh-veil .vx-navbtn:hover .vx-nav-ico {
+  filter: saturate(1.06) brightness(1.10) drop-shadow(0 2px 6px rgba(0, 0, 0, 0.96));
+}
+html .application.wh-veil .vx-navbtn.on .vx-nav-ico {
+  filter: saturate(1.16) brightness(1.14) drop-shadow(0 0 6px color-mix(in srgb, var(--nc) 68%, transparent)) drop-shadow(0 2px 5px rgba(0, 0, 0, 0.96));
+  transform: scale(1.05);
+}
+html .application.wh-veil .vx-navbtn > span:last-child {
+  gap: 1px;
+  min-width: 0;
+}
+html .application.wh-veil .vx-navbtn b {
+  font-family: var(--cs-f-ui) !important;
+  font-size: calc(12.5px + var(--wfz, 0px)) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.07em !important;
+  line-height: 1.15 !important;
+  color: var(--cs-ink) !important;
+  text-shadow: 0 1px 4px #000000;
+}
+html .application.wh-veil .vx-navbtn small {
+  font-family: var(--cs-f-ui) !important;
+  font-size: calc(10px + var(--wfz, 0px)) !important;
+  letter-spacing: 0.02em;
+  line-height: 1.2 !important;
+  color: var(--cs-muted) !important;
+}
+html .application.wh-veil .vx-navbtn.on b {
+  color: #ffffff !important;
+  text-shadow: 0 1px 4px #000000, 0 0 10px var(--cs-glow) !important;
+}
+html .application.wh-veil .vx-navbtn.on small {
+  color: var(--cs-rim-hi) !important;
+}
+html .application.wh-veil .vx-rail-foot {
+  flex: 0 0 auto !important;
+  padding: 9px 12px 11px !important;
+  border-top: 1px solid color-mix(in srgb, var(--cs-rim) 42%, #000) !important;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.25), rgba(0, 0, 0, 0.56)) !important;
+  text-align: center;
+}
+html .application.wh-veil .vx-rail-mot {
+  font-family: var(--cs-f-title) !important;
+  font-size: calc(10.5px + var(--wfz, 0px)) !important;
+  line-height: 1.32 !important;
+  letter-spacing: 0.05em;
+  color: var(--cs-muted) !important;
+  text-shadow: 0 1px 3px #000000;
+}
 
 /* Панели вкладок Завесы, Ритуалов, Навигации, Осквернения и Таро */
 html .application.wh-veil :is(.vx-panel, .vx-card, .tr-top, .tr-slot, .tr-guide-sec, .dfl-card, .dfl-panel) {
@@ -348,6 +688,396 @@ html .application.wh-veil .tr-gc-frame,
   border-image-width: 5px 7px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
+}
+
+/* ── Блок «Глас Таро» (.tr-oracle): 7-темный скульптурный Reliquary 9-slice ── */
+html .application.wh-veil .tr-oracle {
+  position: relative;
+  --or-acc: var(--cs-rim-hi);
+  margin-top: 14px !important;
+  padding: 12px 14px 14px !important;
+  border: 11px solid transparent !important;
+  border-radius: 2px !important;
+  border-image: var(--cs-panel-url) 76 fill / 11px stretch !important;
+  background:
+    radial-gradient(ellipse at 18% 0%, color-mix(in srgb, var(--or-acc) 18%, transparent), transparent 56%),
+    radial-gradient(ellipse at 86% 100%, color-mix(in srgb, var(--cs-rim) 12%, transparent), transparent 48%),
+    linear-gradient(180deg, rgba(4, 5, 10, 0.56), rgba(3, 4, 8, 0.78)),
+    var(--cs-canvas-url) center / cover no-repeat !important;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.78), inset 0 0 28px rgba(0, 0, 0, 0.55) !important;
+  gap: 10px !important;
+}
+html .application.wh-veil .tr-oracle.tr-tone-favorable,
+.wh-tarot-reading .tr-chat-oracle.tr-tone-favorable  { --or-acc: var(--c-7fd88b); }
+html .application.wh-veil .tr-oracle.tr-tone-ambivalent,
+.wh-tarot-reading .tr-chat-oracle.tr-tone-ambivalent { --or-acc: var(--cs-rim-hi, var(--c-d9b869)); }
+html .application.wh-veil .tr-oracle.tr-tone-volatile,
+.wh-tarot-reading .tr-chat-oracle.tr-tone-volatile   { --or-acc: var(--c-ffbf52); }
+html .application.wh-veil .tr-oracle.tr-tone-ominous,
+.wh-tarot-reading .tr-chat-oracle.tr-tone-ominous    { --or-acc: #e59352; }
+html .application.wh-veil .tr-oracle.tr-tone-dire,
+.wh-tarot-reading .tr-chat-oracle.tr-tone-dire       { --or-acc: #ff5a4d; }
+html .application.wh-veil .tr-oracle.tr-tone-cursed,
+.wh-tarot-reading .tr-chat-oracle.tr-tone-cursed     { --or-acc: #d492f0; }
+
+/* Резная шапка вердикта (cs-sec-bar + медальон --rt-chat-dial-url) */
+html .application.wh-veil .tr-oracle-head {
+  padding: 5px 10px 5px 8px !important;
+  margin: -2px -2px 2px !important;
+  border: 4px solid transparent !important;
+  border-left-width: 12px !important;
+  border-right-width: 12px !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 12px stretch !important;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--or-acc) 16%, transparent), transparent 64%) !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55) !important;
+}
+html .application.wh-veil .tr-oracle-title {
+  gap: 10px !important;
+  font-family: var(--cs-f-title) !important;
+  font-size: calc(15px + var(--wfz2, 0px)) !important;
+  letter-spacing: 0.1em !important;
+  color: var(--cs-ink-hi) !important;
+  text-shadow: 0 2px 5px #000, 0 0 12px color-mix(in srgb, var(--or-acc) 45%, transparent) !important;
+}
+html .application.wh-veil .tr-oracle-verdict {
+  color: color-mix(in srgb, var(--or-acc) 72%, var(--cs-ink-hi)) !important;
+}
+html .application.wh-veil .tr-oracle-medallion {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  padding: 5px;
+  display: grid;
+  place-items: center;
+  background: var(--rt-chat-dial-url, url("../../assets/rogue-trader/ui/rt-chat-dial.webp")) center / 100% 100% no-repeat !important;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--or-acc) 55%, transparent));
+}
+html .application.wh-veil .tr-oracle-medallion img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border: 0 !important;
+  border-radius: 50%;
+  display: block;
+}
+
+/* Кнопка «Новый ракурс» — та же кованая кнопка --rt-chat-btn-url, что и «Огласить пророчество» */
+html .application.wh-veil .tr-oracle-reroll {
+  border: 5px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-btn-url) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 5px 7px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  padding: 2px 11px !important;
+  color: var(--cs-ink-hi) !important;
+  font-family: var(--cs-f-ui) !important;
+  font-weight: 700 !important;
+  font-size: calc(10.5px + var(--wfz, 0px)) !important;
+  letter-spacing: 0.08em !important;
+  text-shadow: 0 1px 3px #000 !important;
+  box-shadow: none !important;
+}
+html .application.wh-veil .tr-oracle-reroll:hover {
+  color: #ffffff !important;
+  filter: brightness(1.24) drop-shadow(0 0 7px var(--cs-glow));
+}
+
+/* Мета-печати сфер и баланса (кованые мини-плашки cs-mini-plate.webp) */
+html .application.wh-veil .tr-oracle-chips { gap: 6px !important; }
+html .application.wh-veil .tr-or-chip {
+  padding: 2px 9px !important;
+  border: 4px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 3px 5px stretch !important;
+  background: color-mix(in srgb, var(--cs-bg-0) 76%, transparent) !important;
+  color: var(--cs-ink) !important;
+  font-family: var(--cs-f-ui) !important;
+  font-size: calc(10.5px + var(--wfz, 0px)) !important;
+  letter-spacing: 0.06em !important;
+  text-shadow: 0 1px 2px #000;
+}
+html .application.wh-veil .tr-or-chip.tone {
+  color: color-mix(in srgb, var(--or-acc) 82%, #ffffff) !important;
+  font-weight: 700 !important;
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--or-acc) 40%, transparent));
+}
+html .application.wh-veil .tr-or-chip.dom {
+  color: var(--cs-rim-hi) !important;
+}
+
+/* Плашка результата ритуала (высеченная ниша --rt-chat-well-url) */
+html .application.wh-veil .tr-oracle-ritual {
+  padding: 7px 12px !important;
+  border: 5px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-well-url) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 5px 7px !important;
+  border-image-repeat: stretch !important;
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.55) !important;
+}
+html .application.wh-veil .tr-oracle-ritual.corrupted {
+  background: radial-gradient(ellipse at 12% 50%, rgba(255, 74, 90, 0.22), rgba(14, 4, 6, 0.72) 72%) !important;
+  color: #ffb8b0 !important;
+}
+html .application.wh-veil .tr-oracle-ritual.pure {
+  background: radial-gradient(ellipse at 12% 50%, color-mix(in srgb, var(--c-7fd88b) 18%, transparent), rgba(4, 12, 8, 0.7) 72%) !important;
+  color: var(--c-7fd88b) !important;
+}
+
+/* Основной свиток пророчества (углублённая ниша --rt-chat-well-url) */
+html .application.wh-veil .tr-oracle-scroll {
+  padding: 10px 14px !important;
+  border: 6px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-well-url) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 6px 8px !important;
+  border-image-repeat: stretch !important;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.44), rgba(0, 0, 0, 0.64)),
+    color-mix(in srgb, var(--cs-bg-0) 80%, transparent) !important;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+html .application.wh-veil .tr-oracle-summary {
+  font-family: var(--wf-body, "WH PT Serif", Georgia, serif) !important;
+  font-size: calc(13.5px + var(--wfz, 0px)) !important;
+  line-height: 1.56 !important;
+  color: var(--cs-ink-hi) !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+html .application.wh-veil .tr-oracle-suit {
+  padding-top: 7px;
+  border-top: 1px solid color-mix(in srgb, var(--cs-rim) 36%, transparent);
+  font-family: var(--wf-body, "WH PT Serif", Georgia, serif) !important;
+  font-size: calc(12px + var(--wfz, 0px)) !important;
+  color: var(--cs-rim-hi) !important;
+  opacity: 0.92;
+}
+
+/* Карточки структурных нитей (кованые пластины --rt-chat-well-url + шапка cs-mini-plate) */
+html .application.wh-veil .tr-oracle-threads { gap: 9px !important; }
+html .application.wh-veil .tr-or-thread {
+  padding: 9px 11px !important;
+  border: 6px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-well-url) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 6px 8px !important;
+  border-image-repeat: stretch !important;
+  background:
+    radial-gradient(ellipse at 0% 0%, color-mix(in srgb, var(--or-acc) 16%, transparent), transparent 68%),
+    color-mix(in srgb, var(--cs-bg-0) 84%, transparent) !important;
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--or-acc) 75%, transparent) !important;
+}
+html .application.wh-veil .tr-or-th-head {
+  padding-bottom: 5px;
+  margin-bottom: 6px !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--or-acc) 32%, transparent);
+}
+html .application.wh-veil .tr-or-th-lbl {
+  font-family: var(--cs-f-title) !important;
+  font-size: calc(11.5px + var(--wfz, 0px)) !important;
+  letter-spacing: 0.08em !important;
+  color: color-mix(in srgb, var(--or-acc) 78%, var(--cs-ink-hi)) !important;
+  text-shadow: 0 1px 3px #000;
+}
+html .application.wh-veil .tr-or-th-cards {
+  font-family: var(--cs-f-num) !important;
+  font-size: calc(10.5px + var(--wfz, 0px)) !important;
+  color: var(--cs-muted) !important;
+}
+html .application.wh-veil .tr-or-th-txt {
+  font-family: var(--wf-body, "WH PT Serif", Georgia, serif) !important;
+  font-size: calc(12.5px + var(--wfz, 0px)) !important;
+  line-height: 1.48 !important;
+  color: var(--cs-ink) !important;
+}
+
+/* Вектор исхода — скульптурная ниша ауспекса (--rt-chat-auspex-url + компасная роза в --rt-chat-ico-url) */
+html .application.wh-veil .tr-oracle-traj {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px !important;
+  border: 6px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-auspex-url, url("../../assets/rogue-trader/ui/rt-chat-auspex-well.webp")) !important;
+  border-image-slice: 24 34 24 34 fill !important;
+  border-image-width: 6px 8px !important;
+  border-image-repeat: stretch !important;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--or-acc) 14%, transparent), rgba(0, 0, 0, 0.55) 55%),
+    color-mix(in srgb, var(--cs-bg-0) 86%, transparent) !important;
+  font-family: var(--wf-body, "WH PT Serif", Georgia, serif) !important;
+  font-size: calc(12.5px + var(--wfz, 0px)) !important;
+  color: var(--cs-ink-hi) !important;
+}
+html .application.wh-veil .tr-or-traj-ico,
+html .application.wh-veil .tr-or-const-ico,
+html .application.wh-veil .tr-gm-ico {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  padding: 4px;
+  display: grid;
+  place-items: center;
+  background: var(--rt-chat-ico-url) center / 100% 100% no-repeat !important;
+}
+html .application.wh-veil .tr-or-traj-ico img,
+html .application.wh-veil .tr-or-const-ico img,
+html .application.wh-veil .tr-gm-ico img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border: 0 !important;
+  display: block;
+}
+html .application.wh-veil .tr-or-traj-body,
+html .application.wh-veil .tr-or-const-body { flex: 1 1 auto; min-width: 0; }
+html .application.wh-veil .tr-or-traj-lbl {
+  font-family: var(--cs-f-title) !important;
+  letter-spacing: 0.06em;
+  color: color-mix(in srgb, var(--or-acc) 80%, var(--cs-ink-hi)) !important;
+}
+
+/* Редкие Созвездия Таро (резная табличка --rt-chat-panel-url) */
+html .application.wh-veil .tr-or-const {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px !important;
+  border: 7px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-panel-url) !important;
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill !important;
+  border-image-width: 8px !important;
+  border-image-repeat: stretch !important;
+  background:
+    radial-gradient(ellipse at 10% 50%, color-mix(in srgb, var(--or-acc) 22%, transparent), transparent 64%),
+    color-mix(in srgb, var(--cs-bg-0) 90%, transparent) !important;
+  color: var(--cs-ink-hi) !important;
+  font-family: var(--wf-body, "WH PT Serif", Georgia, serif) !important;
+  filter: drop-shadow(0 2px 8px color-mix(in srgb, var(--or-acc) 28%, rgba(0, 0, 0, 0.7)));
+}
+html .application.wh-veil .tr-or-const-t {
+  font-family: var(--cs-f-title) !important;
+  letter-spacing: 0.06em;
+  color: color-mix(in srgb, var(--or-acc) 85%, #ffffff) !important;
+}
+
+/* Спойлер Мастера (<details class="tr-gm-notes"> на вкладке cs-tab-idle / cs-tab-active + ниша cs-well-slot) */
+html .application.wh-veil .tr-gm-notes {
+  border-top: none !important;
+  padding-top: 2px !important;
+}
+html .application.wh-veil .tr-gm-notes > summary {
+  padding: 5px 14px !important;
+  border: 4px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 28 18 28 fill / 4px 7px stretch !important;
+  background: transparent !important;
+  font-family: var(--cs-f-title) !important;
+  font-size: calc(11.5px + var(--wfz, 0px)) !important;
+  letter-spacing: 0.09em !important;
+  color: var(--cs-rim-hi) !important;
+  text-shadow: 0 1px 3px #000;
+}
+html .application.wh-veil .tr-gm-notes > summary:hover {
+  color: #ffffff !important;
+  filter: brightness(1.18);
+}
+html .application.wh-veil .tr-gm-notes[open] > summary {
+  border-image-source: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") !important;
+  color: #ffffff !important;
+  filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 6px var(--cs-glow));
+}
+html .application.wh-veil .tr-gm-body {
+  margin-top: 6px !important;
+  padding: 9px 12px !important;
+  border: 5px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 fill / 4px 6px stretch !important;
+  background: color-mix(in srgb, var(--cs-bg-0) 86%, transparent) !important;
+  font-family: var(--wf-body, "WH PT Serif", Georgia, serif) !important;
+  font-size: calc(12px + var(--wfz, 0px)) !important;
+  color: var(--cs-ink) !important;
+}
+html .application.wh-veil .tr-gm-vision {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  color: var(--cs-ink-hi) !important;
+  padding-bottom: 7px;
+  margin-bottom: 7px !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 34%, transparent);
+}
+html .application.wh-veil .tr-gm-hooks li::marker { color: var(--cs-rim-hi); }
+
+/* ── Блок «Глас Таро» в карточке чата (.wh-tarot-reading .tr-chat-oracle) ── */
+.wh-tarot-reading .tr-chat-oracle {
+  border: 6px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-well-url) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 6px 8px !important;
+  border-image-repeat: stretch !important;
+  background:
+    radial-gradient(ellipse at 18% 0%, color-mix(in srgb, var(--or-acc) 16%, transparent), transparent 62%),
+    color-mix(in srgb, var(--rt-shell-0, #0b0812) 92%, transparent) !important;
+  padding: 8px 10px 10px !important;
+  margin: 4px 8px 8px !important;
+}
+.wh-tarot-reading .tr-co-head {
+  display: flex !important;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px !important;
+  border: 4px solid transparent !important;
+  border-left-width: 10px !important;
+  border-right-width: 10px !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 10px stretch !important;
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif) !important;
+  color: color-mix(in srgb, var(--or-acc) 78%, #ffffff) !important;
+  letter-spacing: 0.08em !important;
+  text-shadow: 0 1px 3px #000;
+}
+.wh-tarot-reading .tr-co-ico {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  padding: 3px;
+  display: grid;
+  place-items: center;
+  background: var(--rt-chat-dial-url, url("../../assets/rogue-trader/ui/rt-chat-dial.webp")) center / 100% 100% no-repeat;
+}
+.wh-tarot-reading .tr-co-ico img { width: 100%; height: 100%; object-fit: contain; border: 0; border-radius: 50%; display: block; }
+.wh-tarot-reading .tr-co-chip {
+  padding: 1px 7px !important;
+  border: 3px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 3px 4px stretch !important;
+  background: transparent !important;
+}
+.wh-tarot-reading .tr-co-traj {
+  padding: 6px 8px !important;
+  border: 5px solid transparent !important;
+  border-image-source: var(--rt-chat-auspex-url, url("../../assets/rogue-trader/ui/rt-chat-auspex-well.webp")) !important;
+  border-image-slice: 24 34 24 34 fill !important;
+  border-image-width: 5px 7px !important;
+  border-image-repeat: stretch !important;
+  background: rgba(0, 0, 0, 0.35) !important;
+}
+.wh-tarot-reading .tr-co-const {
+  padding: 5px 8px !important;
+  border: 4px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 6px stretch !important;
+  background: color-mix(in srgb, var(--or-acc) 12%, rgba(0, 0, 0, 0.45)) !important;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════

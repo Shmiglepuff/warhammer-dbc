@@ -51,7 +51,7 @@ export async function applyCreationGrants(sheet, ctx, { appliedPaths, nlx }) {
     : talentPicks;
 
   const srcLabel = `${race?.label || raceKey}${arch ? ` / ${arch.name}` : ""}`;
-  let talents = await sheet._applyStartingTalents(talFiltered, srcLabel, picksFiltered);
+  let talents = await sheet._applyStartingTalents(talFiltered, srcLabel, picksFiltered, { idempotentStackable: true });
 
   const rawFreeList = Array.isArray(freeTalentPicks)
     ? freeTalentPicks

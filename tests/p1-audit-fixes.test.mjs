@@ -153,18 +153,20 @@ test("P1-3: C-09 дедупликация psyEffect AE + sustained power, H-05 a
 });
 
 test("P1-4: Лоялисты (veteran=20/expert=30, Обет Крестоносца 5, Псалом Непоколебимых) и Повелители Ночи (Октавия)", async () => {
-  const mkSig = (rank) => ({
+  const mkSig = (rank, mastery = false) => ({
     type: "character",
     system: {
-      eliteArchetype: "Сигиллит",
+      eliteArchetype: "Последователь Ордена Сигиллитов",
       characteristics: { int: { total: 40, bonus: 4 } },
-      psyker: { rating: 4, currentRating: 4 },
-      groupSkills: { forbiddenLore: [{ specialty: "Archeotech", rank }] }
+      psyker: { rating: 6, currentRating: 6 },
+      groupSkills: { forbiddenLore: [{ specialty: "Archeotech", rank, mastery }] }
     },
     items: []
   });
-  assert.equal(sigilliteTurnGain(mkSig("veteran")), 3, "veteran (+20) даёт +1 руну (ceil(4/2)+1 = 3)");
-  assert.equal(sigilliteTurnGain(mkSig("expert")), 4, "expert (+30) даёт +2 руны (ceil(4/2)+2 = 4)");
+  assert.equal(sigilliteTurnGain(mkSig("knows")), 7, "knows (+0) даёт +1 руну (6+1 = 7)");
+  assert.equal(sigilliteTurnGain(mkSig("veteran")), 9, "veteran (+20) даёт +3 руны (6+3 = 9)");
+  assert.equal(sigilliteTurnGain(mkSig("expert")), 10, "expert (+30) даёт +4 руны (6+4 = 10)");
+  assert.equal(sigilliteTurnGain(mkSig("expert", true)), 11, "Mastery даёт +5 рун (6+5 = 11)");
 
   const crusader = {
     items: [],

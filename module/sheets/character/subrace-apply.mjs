@@ -109,12 +109,33 @@ export function planSubraceTransition(actor, prevKey = "", nextKey = "") {
 
   const keptItems = items.filter(it => !removeSet.has(it.id));
 
-  // 4. Недостающие черты новой субрасы.
+  // 4. Недостающие черты новой субрасы (пропускаем только уже выданные этой же субрасой,
+  //    чтобы рейтинговые/накладывающиеся черты вроде Unnatural не терялись из-за совпадения с базовой расой).
+  const isRatedTraitDef = (tr) => {
+    const fx = tr?.effects || {};
+    return Boolean(
+      tr?.hasRating
+      || Number(tr?.rating) > 0
+      || Number(fx.charBonusValue) > 0
+      || Number(fx.armourAll) > 0
+      || Number(fx.naturalArmour) > 0
+      || Number(fx.fearRating) > 0
+      || Number(fx.woundsBonus) > 0
+      || Number(fx.sizeMod) !== 0
+    );
+  };
   const traitsToCreate = [];
   if (nextSub && Array.isArray(nextSub.traits)) {
     for (const tr of nextSub.traits) {
       if (!tr?.name) continue;
-      if (keptItems.some(it => itemMatchesTraitDef(it, tr))) continue;
+      const alreadyFromSub = keptItems.some(it => {
+        if (!itemMatchesTraitDef(it, tr)) return false;
+        const fromThisSub = getFlagSafe(it, NS, "subraceGrant") === next
+          || String(it.system?.source || "").trim() === String(nextSub.label || next).trim();
+        if (fromThisSub) return true;
+        return !isRatedTraitDef(tr) && String(it.name || "").trim().toLowerCase() === String(tr.name || "").trim().toLowerCase();
+      });
+      if (alreadyFromSub) continue;
       const fx = tr.effects || {};
       traitsToCreate.push({
         name: tr.name,

@@ -339,4 +339,11 @@ test("v0.5.2 Architecture, CSS Bundling & Boot Guards", () => {
   assert.equal(/^import\s+.*preset-silence-reach/m.test(wireSrc), false, "preset-silence-reach.mjs нельзя импортировать статически");
   assert.match(wireSrc, /await import\("\.\/preset-silence-reach\.mjs"\)/);
   assert.match(wireSrc, /isContentEditable/);
+
+  // Элементы карты сектора и подписи слоя системы не раздуваются при скролле (фиксированный базовый k и 1:1 screen-space HD-камера с --inv = 1)
+  const mapSvgSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/map-svg.mjs"), "utf8");
+  const mapCamSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/map-camera.mjs"), "utf8");
+  assert.match(mapSvgSrc, /const baseView = fitViewRect\(A\);\s*const k = svgScale\(svg, baseView\);/);
+  assert.match(mapCamSrc, /host\.style\.setProperty\("--inv", "1"\);/);
+  assert.match(mapCamSrc, /projectSystemScene/);
 });

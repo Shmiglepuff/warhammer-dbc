@@ -11,7 +11,7 @@
   --f-engrave: var(--wf-engrave, "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif);
   --f-label: var(--wf-label, "Bahnschrift SemiCondensed", "Bahnschrift", "Arial Narrow", sans-serif);
   --f-data: var(--wf-data, "Consolas", "Lucida Console", monospace);
-  position: fixed; left: 0; right: 0; top: 0; z-index: 90; pointer-events: none;
+  position: fixed; left: 0; right: 0; top: 0; z-index: 68; pointer-events: none;
   font-family: var(--f-label); color: var(--bone);
 }
 #wh-sector .sx-panel {
@@ -170,7 +170,7 @@ body:not(.wh-anim-full) #wh-sector .sx-ship .disc { filter: none; }
 #wh-sector .gmonly { opacity: .55; }
 
 #wh-sector .sx-zone .mist { fill: color-mix(in srgb, var(--c) 45%, transparent); stroke: none; opacity: .55; pointer-events: none; }
-#wh-sector .sx-zone .body { fill: url(#sxHatchR); stroke: color-mix(in srgb, var(--c) 70%, #000000); stroke-width: 1; stroke-dasharray: 2 5; cursor: pointer; }
+#wh-sector .sx-zone .body { stroke: color-mix(in srgb, var(--c) 70%, #000000); stroke-width: 1; stroke-dasharray: 2 5; cursor: pointer; }
 #wh-sector .sx-zone.z-warpstorm .mist { animation: sxStorm 8s ease-in-out infinite alternate; }
 @keyframes sxStorm { from { opacity: .4; } to { opacity: .7; } }
 #wh-sector .sx-zone.sel .body { stroke-width: 2; stroke-dasharray: none; }

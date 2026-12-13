@@ -29,49 +29,80 @@ html :is(.app, .application).wh-scene-nexus {
   --nx-f-num:   var(--cs-f-num, var(--wf-data, "WH Tektur", sans-serif));
   --nx-f-body:  var(--cs-f-body, var(--wf-body, "WH PT Serif", Georgia, serif));
 
-  border: 1.5px solid color-mix(in srgb, var(--nx-rim) 78%, #000) !important;
-  border-radius: 2px !important;
+  border: 12px solid transparent !important;
+  border-radius: 3px !important;
+  border-image: var(--cs-panel-url) 76 fill / 12px stretch !important;
   box-shadow:
-    0 18px 54px rgba(0, 0, 0, 0.94),
-    0 0 0 1px rgba(0, 0, 0, 0.92),
-    inset 0 1px 0 color-mix(in srgb, var(--nx-rim-hi) 26%, transparent) !important;
-  background: var(--nx-shell-0) !important;
+    0 18px 48px rgba(0, 0, 0, 0.90),
+    0 0 0 1px rgba(0, 0, 0, 0.95) !important;
+  background: var(--cs-bg-0, var(--nx-shell-0)) !important;
+  overflow: visible;
+}
+html :is(.app, .application).wh-scene-nexus.minimized {
+  border-width: 0 !important;
+  border-image: none !important;
 }
 
 html :is(.window-app, .application).wh-scene-nexus > .window-header {
-  position: relative;
-  min-height: 38px;
-  padding: 0 12px !important;
-  border-bottom: 1px solid color-mix(in srgb, var(--nx-rim) 58%, #000) !important;
+  position: relative !important;
+  min-height: 36px !important;
+  margin: -12px -12px 0 -12px !important;
+  padding: 0 12px 0 46px !important;
+  border: none !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim, var(--nx-rim)) 72%, #000) !important;
   background:
-    linear-gradient(90deg, color-mix(in srgb, var(--nx-acc) 16%, transparent), transparent 46%),
-    linear-gradient(180deg, var(--nx-shell-2), var(--nx-shell-0)) !important;
-  color: var(--nx-title) !important;
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--nx-rim-hi) 24%, transparent);
+    linear-gradient(90deg, color-mix(in srgb, var(--cs-acc, var(--nx-acc)) 16%, transparent) 0%, transparent 38%, color-mix(in srgb, var(--cs-rim, var(--nx-rim)) 12%, transparent) 100%),
+    linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-1, var(--nx-shell-2)) 92%, var(--cs-rim, var(--nx-rim)) 8%), var(--cs-bg-0, var(--nx-shell-0))) !important;
+  color: var(--cs-ink-hi, var(--nx-title)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.24), 0 4px 14px rgba(0, 0, 0, 0.78) !important;
+}
+html :is(.window-app, .application).wh-scene-nexus.minimized > .window-header {
+  margin: 0 !important;
 }
 html :is(.window-app, .application).wh-scene-nexus > .window-header::before {
-  content: "";
-  width: 22px;
-  height: 22px;
-  flex: 0 0 22px;
-  margin-right: 4px;
-  background: var(--rt-sigil-url) center / contain no-repeat;
-  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.9));
+  content: "" !important;
+  position: absolute !important;
+  left: 10px !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  width: 26px !important;
+  height: 26px !important;
+  margin: 0 !important;
+  opacity: 1 !important;
+  -webkit-mask: none !important;
+          mask: none !important;
+  background: var(--rt-sigil-url) center / cover no-repeat !important;
+  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%) !important;
+  box-shadow: 0 0 0 1px var(--cs-rim, var(--nx-rim));
+  filter: drop-shadow(0 2px 5px #000000) !important;
+}
+html :is(.window-app, .application).wh-scene-nexus > .window-header::after,
+html :is(.window-app, .application).wh-scene-nexus > .window-header .window-icon {
+  display: none !important;
 }
 html :is(.window-app, .application).wh-scene-nexus > .window-header .window-title {
   font-family: var(--nx-f-title) !important;
   font-size: calc(16px + var(--wfz2, 0px)) !important;
   font-weight: 700 !important;
-  letter-spacing: 0.1em !important;
-  color: var(--nx-title) !important;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.95);
+  letter-spacing: 0.11em !important;
+  color: var(--cs-ink-hi, var(--nx-title)) !important;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95) !important;
 }
 html :is(.window-app, .application).wh-scene-nexus > .window-header :is(.header-control, .header-button) {
-  color: var(--nx-rim-hi) !important;
+  width: 24px !important;
+  height: 24px !important;
+  min-height: 24px !important;
+  padding: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat !important;
+  box-shadow: none !important;
+  color: var(--cs-rim-hi, var(--nx-rim-hi)) !important;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.9));
 }
 html :is(.window-app, .application).wh-scene-nexus > .window-header :is(.header-control, .header-button):hover {
   color: #ffffff !important;
-  text-shadow: 0 0 8px var(--nx-glow);
+  filter: brightness(1.24) drop-shadow(0 0 6px var(--cs-glow, var(--nx-glow)));
 }
 
 html :is(.window-app, .application).wh-scene-nexus > .window-content {

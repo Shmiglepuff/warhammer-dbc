@@ -370,10 +370,11 @@ html.wh-theme-chaos.wh-accent-nurgle .whx-stage {
   object-position: 50% 24%;
   display: block;
   border: none;
-  filter: contrast(1.06) saturate(0.98);
+  filter: none;
+  image-rendering: auto;
   transition: transform 0.2s ease, filter 0.2s ease;
 }
-.whx-orb-port:hover img { transform: scale(1.05); filter: contrast(1.1) brightness(1.08); }
+.whx-orb-port:hover img { transform: scale(1.05); filter: brightness(1.08); }
 
 /* Радиальная шкала здоровья по внутреннему ободу портрета (целиком видна внутри выреза оправы) */
 .whx-hp-ring {

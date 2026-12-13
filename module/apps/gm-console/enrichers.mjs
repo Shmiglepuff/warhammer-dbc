@@ -26,7 +26,8 @@ const CMD_MAP = Object.freeze({
   veil: "veil", завеса: "veil",
   terror: "terror", ужас: "terror",
   hack: "hack", взлом: "hack",
-  wave: "wave", волна: "wave"
+  wave: "wave", волна: "wave",
+  trade: "trade", торговля: "trade", биржа: "trade", рынок: "trade"
 });
 
 const CMD_META = Object.freeze({
@@ -42,7 +43,8 @@ const CMD_META = Object.freeze({
   veil:   { icon: "fa-solid fa-hand-sparkles", gmOnly: true,  label: "Завеса" },
   terror: { icon: "fa-solid fa-skull",         gmOnly: true,  label: "Ужас" },
   hack:   { icon: "fa-solid fa-key",           gmOnly: true,  label: "Взлом" },
-  wave:   { icon: "fa-solid fa-skull-crossbones", gmOnly: true, label: "Волна" }
+  wave:   { icon: "fa-solid fa-skull-crossbones", gmOnly: true, label: "Волна" },
+  trade:  { icon: "fa-solid fa-scale-balanced", gmOnly: false, label: "Торговля" }
 });
 
 /** Разобрать строку внутри [[/...]] в структуру { cmd, args, label } (100% Node-тестируемая). */
@@ -202,6 +204,16 @@ async function runEnricherAction(cmd, args) {
     const m = await import("./encounter-director.mjs");
     return name ? m.triggerEncounterWave(name, { startCombat: true }) : m.openEncounterDirector();
   }
+
+  if (cmd === "trade") {
+    const api = globalThis.game?.warhammerDBC;
+    const raw = args.replace(/^["«']|["»']$/g, "").trim();
+    if (!raw) return api?.openTradeExchange?.();
+    const { getActiveTradeMarkets } = await import("../trade-market-editor.mjs");
+    const q = normName(raw);
+    const hit = getActiveTradeMarkets().find(m => normName(m.key) === q || normName(m.name).includes(q) || normName(m.short).includes(q));
+    return api?.openTradeExchange?.(hit ? { marketKey: hit.key } : undefined);
+  }
   return null;
 }
 
@@ -256,13 +268,14 @@ export function openEnrichersGuideDialog() {
     ["[[/clock Охота +1]]", "Продвинуть Часы прогресса"],
     ["[[/veil +2 Ритуал]]", "Сдвинуть Завесу Варпа текущей сцены"],
     ["[[/terror +1 dark]] · [[/hack]]", "Ужас/Свет сцены (Liber Noctis) или открыть Пульт Взломов ГМа"],
-    ["[[/wave Засада]] / [[/волна Засада]]", "Выпустить сохранённую волну подкреплений сеткой на сцену и в бой"]
+    ["[[/wave Засада]] / [[/волна Засада]]", "Выпустить сохранённую волну подкреплений сеткой на сцену и в бой"],
+    ["[[/trade]] / [[/торговля Чёрный]]", "Открыть Биржу и Обмен (опционально — сразу на указанной площадке)"]
   ];
   const html = `<table class="gmc-mini-tbl"><thead><tr><th>Тег</th><th>Действие</th></tr></thead><tbody>`
     + rows.map(([code, desc]) => `<tr><td><code>${esc(code)}</code></td><td>${esc(desc)}</td></tr>`).join("")
     + `</tbody></table>`;
   return DialogV2?.prompt?.({
-    window: { title: "Справочник 12 inline-тегов Warhammer DBC" },
+    window: { title: "Справочник 13 inline-тегов Warhammer DBC" },
     classes: ["warhammer-dbc", "wh-gmc-dlg"],
     position: { width: 680 },
     content: html,

@@ -14,12 +14,12 @@ import { esc } from "../../helpers/html.mjs";
 import {
   STAR_COLOR, FACTION, PALETTE, ZONE_KINDS, ROUTE_KINDS,
   CANVAS_PRESETS, MIN_W, MAX_W, MIN_H, MAX_H,
-  D, editing, plural, atlasSize, distScale, rawEnvelope, activeAtlasId, findAtlasIdForShip
+  D, editing, plural, atlasSize, distScale, rawEnvelope, activeAtlasId, findAtlasIdForShip, isProtectorateEnabled
 } from "./state-storage.mjs";
-import { inPoly, dist } from "./geometry.mjs";
-import { travelEstimate, regionList } from "./systems-ctx.mjs";
+import { inPoly, dist, bbox } from "./geometry.mjs";
+import { travelEstimate, regionList, activeCommandShip } from "./systems-ctx.mjs";
 import { worldJournals } from "./journal-import.mjs";
-import { starAnimUrl } from "./map-backdrop.mjs";
+import { starAnimUrl, NEBULA_VARIANTS, XENOS_VARIANTS } from "./map-backdrop.mjs";
 
 const SECTOR_CREST_ART = globalThis.foundry?.utils?.getRoute?.("systems/warhammer-dbc/assets/rogue-trader/sector/map-crest-sector.webp")
   ?? "/systems/warhammer-dbc/assets/rogue-trader/sector/map-crest-sector.webp";
@@ -120,14 +120,31 @@ function inspOverview(ctx) {
     const key = inside.filter(x => x.key || x.capital).map(x => x.name)[0];
     return `<a class="ix-card" data-pick="subsector" data-id="${s.id}" style="--c:${s.color || "#9c8a5a"}"><b>${esc(s.name)}</b><small>${inside.length} ${plural(inside.length, "система", "системы", "систем")} · ${hab} обит.</small>${key ? `<em>✠ ${esc(key)}</em>` : ""}</a>`;
   }).join("");
+  const zoneRowsHtml = list => list.map(z => {
+    const kd = ZONE_KINDS[z.kind] || ZONE_KINDS.hazard;
+    return ixRow({
+      icon: `<i class="fa-solid ${kd.icon}" style="color:${kd.color}"></i>`,
+      name: z.name || kd.label,
+      meta: `${kd.label}${z.gmOnly ? " · ГМ" : ""}`,
+      data: { pick: "zone", id: z.id }
+    });
+  }).join("");
+  const visZones = (A.zones || []).filter(z => isGM || !z.gmOnly)
+    .slice().sort((a, b) => (a.name || "").localeCompare(b.name || "", "ru"));
   const empty = !A.sectors.length && !A.subsectors.length && !placed.length;
+  const protOn = isProtectorateEnabled();
   const tabMain = `
     ${sec?.desc ? `<div class="sx-desc">${esc(sec.desc)}</div>` : ""}
     ${empty ? ixNote(isGM ? `Карта пуста. Включите <b>«Редактор карты»</b>: нарисуйте сектор и субсекторы, поставьте системы — или импортируйте сектор из журнала.` : "Картографы ещё не нанесли этот сектор на карту.", "call") : ""}
-    ${ixKpis([{ v: placed.length, l: plural(placed.length, "система", "системы", "систем") }, { v: placed.reduce((n, s) => n + (s.habitable || 0), 0), l: "обитаемых" },
-              { v: placed.filter(s => s.prot).length, l: "протекторат", tip: "Систем в протекторате" }, { v: fleet.length, l: "кораблей" }])}
+    ${ixKpis([
+      { v: placed.length, l: plural(placed.length, "система", "системы", "систем") },
+      { v: placed.reduce((n, s) => n + (s.habitable || 0), 0), l: "обитаемых" },
+      protOn ? { v: placed.filter(s => s.prot).length, l: "протекторат", tip: "Систем в протекторате" } : null,
+      { v: fleet.length, l: "кораблей" }
+    ].filter(Boolean))}
     ${ixSec("Присутствие", presence)}
-    ${ixSec("Субсекторы", subCards ? `<div class="ix-cards">${subCards}</div>` : ixNote("Субсекторы не нанесены."))}`;
+    ${ixSec("Субсекторы", subCards ? `<div class="ix-cards">${subCards}</div>` : ixNote("Субсекторы не нанесены."))}
+    ${visZones.length ? ixSec("Космические зоны и угрозы", zoneRowsHtml(visZones), String(visZones.length)) : ""}`;
   // Системы — группами по субсекторам, с поиском
   const groups = {};
   const q = (D.ixq || "").trim().toLowerCase();
@@ -184,6 +201,9 @@ function inspOverview(ctx) {
     ${ixSec("Расстановка", `${ixNote("Раздвинуть слишком тесные системы внутри их субсекторов (маршруты и подписи сохраняются).")}
       <div class="sx-btns"><button type="button" data-act="relax"><i class="fa-solid fa-up-right-and-down-left-from-center"></i>Разредить звёзды</button>
       <button type="button" data-act="auto-place"><i class="fa-solid fa-wand-magic-sparkles"></i>Расставить «не на карте»</button></div>`)}
+    ${!protOn ? ixSec("Протекторат отключён", `
+      ${ixNote("Консоль Протектората скрыта на карте сектора. Включите её снова, если вашей кампании потребуются колонии, контракты и Фактор Прибыли.")}
+      <div class="sx-btns"><button type="button" data-act="prot-enable" class="go"><i class="fa-solid fa-crown"></i>Основать / вернуть Протекторат</button></div>`) : ""}
     ${ixSec("Начать с нуля", `${ixNote("Для своего сектора: стереть контуры, маршруты, расстановку и корабли. Сами системы останутся в мире.")}
       <div class="sx-btns">
         <button type="button" data-act="preset-silence-reach" data-tooltip="Развернуть готовый проработанный сектор «Предел Безмолвия» (М42, Восточный край Империума Нигилус, 4 субсектора, 19 систем)"><i class="fa-solid fa-moon"></i>Сектор «Предел Безмолвия»</button>
@@ -201,7 +221,7 @@ function inspOverview(ctx) {
     key: "sector", kind: "sector", icon: `<span class="ix-seal ix-seal-art"><img src="${esc(SECTOR_CREST_ART)}" alt=""/></span>`, title: sec?.name || sectorName,
     sub: sec?.subtitle || "Имперская картографическая проекция",
     badges: [unplaced.length ? ixBadge(`Не на карте: ${unplaced.length}`, "dim", "fa-map-pin") : ""],
-    acts: [{ act: "map-fit", icon: "fa-expand", label: "Вся карта" }, { act: "tab-prot", icon: "fa-crown", label: "Протекторат" }],
+    acts: [{ act: "map-fit", icon: "fa-expand", label: "Вся карта" }, protOn ? { act: "tab-prot", icon: "fa-crown", label: "Протекторат" } : null].filter(Boolean),
     tabs: [
       ed ? { key: "edit", label: "Правка", icon: "fa-pen-ruler", html: tabEdit } : null,
       { key: "main", label: "Обзор", icon: "fa-scroll", html: tabMain },
@@ -259,10 +279,22 @@ function inspSystem(s, ctx) {
       ${s.journal ? `<button type="button" data-act="sys-journal"><i class="fa-solid fa-book"></i>Журнал</button>` : ""}
     </div>` : null;
   const tabEdit = ed ? `
+    <label class="sx-fld"><span>Название системы</span><input type="text" data-sys-f="name" value="${esc(s.name)}"/></label>
+    <label class="sx-fld"><span>Класс звезды</span><select data-sys-f="starClass">${Object.entries(STAR_CLASSES).map(([k, lbl]) => `<option value="${esc(k)}" ${k === s.starClass ? "selected" : ""}>${esc(lbl)}</option>`).join("")}</select></label>
     <label class="sx-fld"><span>Субсектор</span><select data-sys-f="region"><option value="">— вне субсектора —</option>${regionList(A).map(r => `<option ${r === s.region ? "selected" : ""}>${esc(r)}</option>`).join("")}</select></label>
-    <label class="sx-check"><input type="checkbox" data-flag="key" ${s.key ? "checked" : ""}/><span>Ключевой мир (✠ на карте)</span></label>
-    <label class="sx-check"><input type="checkbox" data-flag="lost" ${s.lost ? "checked" : ""}/><span>Потерянный мир (☠)</span></label>
-    <div class="sx-btns"><button type="button" data-act="sys-unplace" class="bad"><i class="fa-solid fa-map-pin"></i>Убрать с карты</button></div>` : null;
+    <div class="sx-edit-checks">
+      <label class="sx-check"><input type="checkbox" data-sys-f="discovered" ${s.discovered ? "checked" : ""}/><span>Видна игрокам</span></label>
+      <label class="sx-check"><input type="checkbox" data-sys-f="inProtectorate" ${s.prot ? "checked" : ""}/><span>Протекторат</span></label>
+      <label class="sx-check"><input type="checkbox" data-flag="key" ${s.key ? "checked" : ""}/><span>Ключевой мир (✦)</span></label>
+      <label class="sx-check"><input type="checkbox" data-flag="lost" ${s.lost ? "checked" : ""}/><span>Потерянный мир (☠)</span></label>
+    </div>
+    <div class="sx-btns">
+      <button type="button" data-act="sys-open"><i class="fa-solid fa-book-open"></i>Открыть лист</button>
+      ${canComplete(s.actor) ? `<button type="button" data-act="sys-complete"><i class="fa-solid fa-wand-magic-sparkles"></i>Достроить тела</button>` : ""}
+      <button type="button" data-act="sys-unplace" class="bad"><i class="fa-solid fa-map-pin"></i>Убрать с карты</button>
+    </div>` : null;
+  const cmdShip = activeCommandShip(ctx);
+  const canCourseHere = !!(cmdShip && cmdShip.sys && !cmdShip.inWarp && cmdShip.sys !== s.id && s.pos);
   return ixFrame({
     key: "system", kind: "system", accent: STAR_COLOR[s.starClass] || "#e9c46a",
     crumbs: [crumbSector(ctx), s.region ? { label: s.region, data: sub ? { pick: "subsector", id: sub.id } : null } : null],
@@ -274,6 +306,7 @@ function inspSystem(s, ctx) {
       isGM && s.chaos ? ixBadge("Скверна", "bad", "fa-skull-crossbones") : "",
       s.signals ? ixBadge(`Сигналов: ${s.signals}`, "warn", "fa-satellite-dish") : ""],
     acts: [inLayer ? { act: "sys-exit", icon: "fa-arrow-left-long", label: "К сектору" } : { act: "sys-enter", icon: "fa-magnifying-glass-plus", label: "Войти", cls: "pri" },
+      canCourseHere ? { act: "sys-course-here", icon: "fa-route", label: "Курс сюда", cls: "go" } : null,
       s.canOpen ? { act: "sys-open", icon: "fa-book-open", label: "Лист" } : null,
       !inLayer ? { act: "sys-center", icon: "fa-crosshairs", label: "Центр" } : null],
     tabs: [
@@ -345,12 +378,18 @@ function inspShip(f, ctx) {
   let tabCourse;
   if (plan) {
     const mn = plan.legs.reduce((n, l) => n + l.est[0], 0), mx = plan.legs.reduce((n, l) => n + l.est[1], 0);
+    const bmn = plan.legs.reduce((n, l) => n + (l.baseEst ? l.baseEst[0] : l.est[0]), 0);
+    const bmx = plan.legs.reduce((n, l) => n + (l.baseEst ? l.baseEst[1] : l.est[1]), 0);
+    const hasMult = bmn !== mn || bmx !== mx;
     const by = plan.by && plan.by !== game.user.id ? game.users.get(plan.by)?.name : "";
     tabCourse = `<div class="sx-course-box">
       <div class="sx-course-to"><small>Цель</small><b>${esc(ctx.nodes[plan.to]?.name || "")}</b></div>
-      ${plan.legs.map((l, i) => `<div class="sx-leg"><span class="n">${i + 1}</span><span class="t">${esc(l.aName)} → ${esc(l.bName)}<small style="color:${ROUTE_KINDS[l.kind]?.color || "#9c8a5a"}">${KIND[l.kind]}${l.routeId ? "" : " · вне маршрутов"}</small></span><b>${esc(l.formula)}</b></div>
-        ${l.hazards.map(h => `<div class="sx-leg-hz"><i class="fa-solid fa-triangle-exclamation"></i>${esc(h.name)}: ${h.kind === "warpstorm" ? "−20 к навигации, шторм" : "+10 к Галлюцинациям"}</div>`).join("")}`).join("")}
-      <div class="sx-est"><b>${mn}–${mx}</b><small>сут. по формулам; стабильность и Навигатор изменят срок</small></div>
+      ${plan.legs.map((l, i) => {
+        const km = l.kindMult || (l.kind === "uncharted" ? 3 : l.kind === "stable" ? 1 : 2);
+        return `<div class="sx-leg"><span class="n">${i + 1}</span><span class="t">${esc(l.aName)} → ${esc(l.bName)}<small style="color:${ROUTE_KINDS[l.kind]?.color || "#9c8a5a"}">${KIND[l.kind]}${l.routeId ? "" : " · вне маршрутов"}</small></span><b>${esc(l.formula)}${km > 1 ? `<em class="sx-leg-mult" data-tooltip="Ожидаемый множитель стабильности маршрута (1d10)">×${km}</em>` : ""}</b></div>
+        ${l.hazards.map(h => `<div class="sx-leg-hz"><i class="fa-solid fa-triangle-exclamation"></i>${esc(h.name)}: ${h.kind === "warpstorm" ? "−20 к навигации, шторм" : "+10 к Галлюцинациям"}</div>`).join("")}`;
+      }).join("")}
+      <div class="sx-est"><b>${mn}–${mx}</b><small>сут.${hasMult ? ` (база ${bmn}–${bmx} × стабильность)` : ""}; бросок стабильности и Навигатор уточнят срок</small></div>
       ${plan.direct ? ixNote("Прямой прыжок вне известных маршрутов: стабильность хуже, путь не записан.") : ""}
       ${by ? ixNote(`Курс проложил: ${esc(by)}`) : ""}
       <div class="sx-btns">
@@ -360,7 +399,7 @@ function inspShip(f, ctx) {
       ${isGM ? `<div class="sx-btns main">
           <button type="button" data-act="ship-exec" class="go" data-tooltip="Полный варп-переход с проверками Навигатора, стабильности и столкновений"><i class="fa-solid fa-hurricane"></i>Варп-переход</button>
           <button type="button" data-act="ship-exec-free" data-tooltip="Перейти в систему назначения сразу, без бросков и проверок"><i class="fa-solid fa-location-arrow"></i>Без проверки</button>
-        </div>`
+        </div>${plan.legs.length > 1 ? `<div class="sx-btns"><button type="button" data-act="ship-exec-one" data-tooltip="Пройти только 1-й отрезок до «${esc(plan.legs[0].bName)}» и оставить остаток маршрута"><i class="fa-solid fa-forward-step"></i>Пройти 1 отрезок → ${esc(plan.legs[0].bName)}</button></div>` : ""}`
         : `<div class="sx-btns main">
             ${shared ? "" : `<button type="button" data-act="ship-send"><i class="fa-solid fa-paper-plane"></i>Передать Мастеру</button>`}
             ${f.canMove ? `<button type="button" data-act="ship-exec-free" class="go" data-tooltip="Перейти в систему назначения без проверки (при активном Мастере)"><i class="fa-solid fa-location-arrow"></i>Без проверки</button>` : ""}
@@ -368,7 +407,7 @@ function inspShip(f, ctx) {
     </div>`;
   } else {
     tabCourse = (f.canMove && !f.inWarp && f.sys
-      ? `${ixNote(D.course === f.id ? "Выберите систему назначения на карте сектора · Esc — отмена." : "Курс прокладывается по известным варп-маршрутам; без них — прямым прыжком.", D.course === f.id ? "call" : "")}
+      ? `${ixNote(D.course === f.id ? "Выберите систему назначения на карте сектора · ПКМ или Esc — отмена." : "ПКМ по любой звезде на карте мгновенно прокладывает курс. Можно также перетащить иконку корабля на звезду (без проверки).", D.course === f.id ? "call" : "")}
          <div class="sx-btns main"><button type="button" data-act="ship-course" class="${D.course === f.id ? "on" : "go"}"><i class="fa-solid fa-route"></i>${D.course === f.id ? "Выбор цели…" : "Проложить курс"}</button></div>`
       : ixNote(f.inWarp ? "Корабль в варпе — выберите систему ниже, чтобы вывести его без проверки." : "Курс прокладывает капитан корабля или Мастер.")) + freeMoveBox;
   }
@@ -383,7 +422,7 @@ function inspShip(f, ctx) {
     acts: [f.sys && !f.inWarp ? { act: "ship-goto", icon: "fa-magnifying-glass-plus", label: "К кораблю" } : null,
       { act: "ship-sheet", icon: "fa-book-open", label: "Лист" },
       isGM ? { act: "ship-hide", icon: f.hidden ? "fa-eye" : "fa-eye-slash", label: f.hidden ? "Показать" : "Скрыть" } : null,
-      isGM ? { act: "ship-remove", icon: "fa-anchor-circle-xmark", label: "Снять", cls: "bad" } : null],
+      isGM ? { act: "ship-remove", icon: "fa-trash", label: "Убрать", cls: "bad" } : null],
     tabs: [{ key: "course", label: "Курс", icon: "fa-route", html: tabCourse }, { key: "ship", label: "Корабль", icon: "fa-shuttle-space", html: tabShip }],
     tab: tabOf("ship")
   });
@@ -398,10 +437,29 @@ function inspRegion(r, kind, ctx) {
   for (const s of inside) for (const [k, v] of Object.entries(s.res)) res[k] = (res[k] || 0) + v;
   const hab = inside.reduce((n, s) => n + (s.habitable || 0), 0);
   const keys = inside.filter(s => s.key || s.capital);
+  const regZones = (ctx.A?.zones || []).filter(z => {
+    if (!isGM && z.gmOnly) return false;
+    if (!z.poly?.length || !r.poly?.length) return false;
+    const b = bbox(z.poly);
+    const center = [(b.x + b.x2) / 2, (b.y + b.y2) / 2];
+    return inPoly(center, r.poly)
+      || z.poly.some(pt => inPoly(pt, r.poly))
+      || r.poly.some(pt => inPoly(pt, z.poly));
+  });
+  const regZonesHtml = regZones.map(z => {
+    const kd = ZONE_KINDS[z.kind] || ZONE_KINDS.hazard;
+    return ixRow({
+      icon: `<i class="fa-solid ${kd.icon}" style="color:${kd.color}"></i>`,
+      name: z.name || kd.label,
+      meta: `${kd.label}${z.gmOnly ? " · ГМ" : ""}`,
+      data: { pick: "zone", id: z.id }
+    });
+  }).join("");
   const tabMain = `
     ${r.desc ? `<div class="sx-desc">${esc(r.desc)}</div>` : ixNote(isGM ? "Описания нет — его можно написать в «Редакторе карты»." : "Картографы не оставили пояснений.")}
     ${ixKpis([{ v: inside.length, l: plural(inside.length, "система", "системы", "систем") }, { v: hab, l: "обитаемых" }, { v: inside.filter(s => s.prot).length, l: "протекторат" }])}
     ${ixSec("Ключевые миры", keys.map(s => sysRow(s, esc(STAR_CLASSES[s.starClass] || ""))).join(""))}
+    ${regZones.length ? ixSec("Космические зоны и угрозы", regZonesHtml, String(regZones.length)) : ""}
     ${ixSec("Ресурсы", Object.keys(res).length ? resChips(res) : "", isGM ? "" : "разведанные")}`;
   const tabSys = inside.map(s => sysRow(s, s.lost ? "☠ потерян" : s.habitable ? `${s.habitable} обит.` : "")).join("") || ixNote("Систем нет.");
   const tabEdit = ed ? `
@@ -447,16 +505,21 @@ function inspZone(z, ctx) {
     ${ed ? ixSec("Правка", `
       <label class="sx-fld"><span>Название</span><input type="text" data-f="name" value="${esc(z.name || "")}" placeholder="${kd.label}"/></label>
       <label class="sx-fld"><span>Тип</span><select data-f="kind">${Object.entries(ZONE_KINDS).map(([key, d]) => `<option value="${key}" ${key === z.kind ? "selected" : ""}>${d.label}</option>`).join("")}</select></label>
+      ${z.kind === "nebula" ? `<label class="sx-fld"><span>Вид туманности</span><select data-f="variant">${Object.entries(NEBULA_VARIANTS).map(([vk, vd]) => `<option value="${vk}" ${vk === (z.variant || "ion") ? "selected" : ""}>${esc(vd.label)}</option>`).join("")}</select></label>` : ""}
+      ${z.kind === "xenos" ? `<label class="sx-fld"><span>Символ фракции ксеносов</span><select data-f="variant">${Object.entries(XENOS_VARIANTS).map(([vk, vd]) => `<option value="${vk}" ${vk === (z.variant || "ordo") ? "selected" : ""}>${esc(vd.label)}</option>`).join("")}</select></label>` : ""}
       <label class="sx-fld"><span>Описание</span><textarea data-f="desc" rows="4">${esc(z.desc || "")}</textarea></label>
       <label class="sx-check"><input type="checkbox" data-f="gmOnly" ${z.gmOnly ? "checked" : ""}/><span>Скрыть от игроков</span></label>
       <div class="sx-btns">
         <button type="button" data-act="edit-shape" class="${D.editShape?.id === z.id ? "on" : ""}"><i class="fa-solid fa-bezier-curve"></i>${D.editShape?.id === z.id ? "Готово" : "Править контур"}</button>
         <button type="button" data-act="del-shape" class="bad"><i class="fa-solid fa-trash"></i>Удалить</button>
       </div>`) : ""}`;
+  const subLbl = z.kind === "xenos"
+    ? `${kd.label} · ${(XENOS_VARIANTS[z.variant] || XENOS_VARIANTS.ordo).label}`
+    : kd.label;
   return ixFrame({
     key: "zone", kind: "zone", accent: kd.color, crumbs: [crumbSector(ctx)],
     icon: `<span class="ix-sw" style="--c:${kd.color}"><i class="fa-solid ${kd.icon}"></i></span>`,
-    title: z.name || kd.label, sub: kd.label,
+    title: z.name || kd.label, sub: subLbl,
     badges: [isGM && z.gmOnly ? ixBadge("Скрыта от игроков", "dim", "fa-eye-slash") : ""],
     acts: [{ act: "shape-center", icon: "fa-crosshairs", label: "Показать" }],
     tabs: [{ key: "main", label: "Обзор", icon: "fa-scroll", html: body }]

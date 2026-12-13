@@ -39,6 +39,7 @@
         </button>
         <button type="button" class="cg-raw cgm-spin-ic" data-open="{{sp.journalId}}" title="Открыть консоль" aria-label="Открыть консоль"><i class="fa-solid fa-terminal"></i></button>
         {{#if ../isGM}}
+        <button type="button" class="cg-raw cgm-spin-ic" data-pin-size="{{sp.id}}" title="Размер кнопки на сцене ({{sp.size}} px)" aria-label="Размер"><i class="fa-solid fa-up-right-and-down-left-from-center"></i></button>
         <button type="button" class="cg-raw cgm-spin-ic {{#unless sp.hidden}}on{{/unless}}" data-pin-vis="{{sp.id}}" title="{{#if sp.hidden}}Показать игрокам{{else}}Скрыть от игроков{{/if}}" aria-label="Видимость"><i class="fa-solid {{#if sp.hidden}}fa-eye-slash{{else}}fa-eye{{/if}}"></i></button>
         <button type="button" class="cg-raw cgm-spin-ic del" data-pin-del="{{sp.id}}" title="Убрать со сцены" aria-label="Убрать со сцены"><i class="fa-solid fa-xmark"></i></button>
         {{/if}}
@@ -82,6 +83,7 @@
           <span class="cgm-scan"></span>
           <div class="cgm-badges">
             {{#if c.casting}}<span class="cgm-badge air"><span class="led"></span>ЭФИР</span>{{/if}}
+            {{#if c.ownerName}}<span class="cgm-badge own" title="Владельцы: {{c.ownerFullNames}}"><i class="fa-solid fa-users"></i> {{c.ownerName}}</span>{{/if}}
             {{#if c.onScene}}<span class="cgm-badge pin"><i class="fa-solid fa-map-pin"></i> СЦЕНА{{#if (gt c.pinCount 1)}} ×{{c.pinCount}}{{/if}}</span>{{/if}}
             {{#if c.hacked}}<span class="cgm-badge ok"><i class="fa-solid fa-unlock"></i> ВЗЛОМАН</span>{{/if}}
           </div>
@@ -96,9 +98,12 @@
           {{#if ../../isGM}}
           <button type="button" class="cg-raw {{#if c.onScene}}on{{/if}}" data-pin="{{c.id}}" title="Поставить кнопкой на текущую сцену" aria-label="На сцену"><i class="fa-solid fa-map-pin"></i></button>
           <button type="button" class="cg-raw" data-edit="{{c.id}}" title="Редактировать" aria-label="Правка"><i class="fa-solid fa-pen"></i></button>
+          <button type="button" class="cg-raw {{#if c.hasOwners}}on{{/if}}" data-owner="{{c.id}}" title="{{#if c.ownerFullNames}}Владельцы: {{c.ownerFullNames}} (настроить){{else}}Назначить игроков-владельцев{{/if}}" aria-label="Владельцы"><i class="fa-solid fa-users"></i></button>
           <button type="button" class="cg-raw {{#if c.casting}}on{{/if}}" data-cast="{{c.id}}" title="{{#if c.casting}}Остановить трансляцию{{else}}Вывести всем на экран{{/if}}" aria-label="Трансляция"><i class="fa-solid fa-tower-broadcast"></i></button>
           <button type="button" class="cg-raw {{#if c.playerAccess}}on{{/if}}" data-access="{{c.id}}" title="{{#if c.playerAccess}}Игроки видят — скрыть{{else}}Только ГМ — открыть игрокам{{/if}}" aria-label="Доступ игрокам"><i class="fa-solid {{#if c.playerAccess}}fa-eye{{else}}fa-eye-slash{{/if}}"></i></button>
           <button type="button" class="cg-raw del" data-del="{{c.id}}" title="Удалить" aria-label="Удалить"><i class="fa-solid fa-trash"></i></button>
+          {{else if c.canEdit}}
+          <button type="button" class="cg-raw on" data-edit="{{c.id}}" title="Редактировать мой личный когитатор" aria-label="Правка"><i class="fa-solid fa-pen"></i></button>
           {{/if}}
         </div>
       </div>

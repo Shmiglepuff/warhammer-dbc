@@ -19,6 +19,20 @@ import { activateLegacyTabs, activateLegacyTab } from "./legacy-tabs.mjs";
 
 export { wrapLegacyDom, randomLitany, decorateCogFrame, themedCant, binaryCant };
 
+const _CLAIMED_DROP_EVENTS = new WeakSet();
+
+/**
+ * Помечает DOM-событие drop как уже обработанное, чтобы оно не сработало повторно
+ * при всплытии между дочерним part и корневым this.element (Foundry v13+/v14+ ActorSheetV2).
+ */
+export function claimDropEvent(event) {
+  if (!event || typeof event !== "object") return true;
+  if (_CLAIMED_DROP_EVENTS.has(event)) return false;
+  _CLAIMED_DROP_EVENTS.add(event);
+  event.stopPropagation?.();
+  return true;
+}
+
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 
@@ -270,6 +284,7 @@ export function LegacySheetMixin(Base) {
     }
 
     async _onDrop(event) {
+      if (!claimDropEvent(event)) return false;
       const TextEditorCls = globalThis.foundry?.applications?.ux?.TextEditor?.implementation ?? globalThis.TextEditor;
       let data = TextEditorCls?.getDragEventData?.(event) ?? null;
       if (!data) {
@@ -299,6 +314,10 @@ export function LegacySheetMixin(Base) {
     }
 
     _bindLegacyDragDrop(part) {
+      // Foundry v13+/v14+ ActorSheetV2 уже привязывает встроенный this._dragDrop к this.element
+      // в super._onRender; повторная привязка DragDrop на дочерний part приводит к двойному
+      // вызову _onDrop при всплытии события и дублированию перетаскиваемых предметов.
+      if (this._dragDrop) return;
       if (!part || part.dataset?.whDragBound) return;
       const DragDropCls = globalThis.foundry?.applications?.ux?.DragDrop?.implementation
         ?? globalThis.foundry?.applications?.ux?.DragDrop

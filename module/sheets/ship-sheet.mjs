@@ -1,6 +1,6 @@
 // module/sheets/ship-sheet.mjs — фасад листа корабля; функциональные блоки в module/sheets/ship/*.mjs.
 // Тяжёлые подсистемы корабля (~430 КБ, 15 файлов) подгружаются лениво из ./ship/runtime.mjs при первом открытии листа.
-import { WhActorSheetBase } from "./v2/legacy-sheet.mjs";
+import { WhActorSheetBase, claimDropEvent } from "./v2/legacy-sheet.mjs";
 import { closeContextMenu } from "./v2/dom-compat.mjs";
 import { ensureShipTemplates } from "../helpers/template-loader.mjs";
 
@@ -74,6 +74,7 @@ export class WarhammerShipSheet extends WhActorSheetBase {
       try { data = JSON.parse(event?.dataTransfer?.getData("text/plain") || ""); } catch (e) {}
     }
     if (data && (data.type === "Token" || data.type === "Actor")) {
+      if (!claimDropEvent(event)) return false;
       if (await this._onDropApothecarionActor(event, data)) return true;
       return this._onDropActor(event, data);
     }

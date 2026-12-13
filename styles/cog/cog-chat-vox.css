@@ -1310,52 +1310,131 @@ html .chat-message.wh-vx-msg .wh-vx-fold > summary em {
 }
 
 /* Расклад Таро Императора */
+.chat-message.wh-vx-msg .wh-tarot-reading .tr-question {
+  padding: 5px 4px 2px;
+  font: italic 12px/1.35 var(--vx-f-body);
+  color: var(--vx-ink-hi);
+}
 .chat-message.wh-vx-msg .wh-tarot-reading .tr-meta,
 .chat-message.wh-vx-msg .wh-tarot-reading .tr-hint {
   font: 400 11px/1.35 var(--vx-f-body);
   color: var(--vx-muted);
   margin: 2px 0 5px;
+  padding: 2px 4px;
+}
+.chat-message.wh-vx-msg .wh-tarot-reading .tr-chat-oracle {
+  font: 400 11.5px/1.4 var(--vx-f-body);
+  color: var(--vx-ink);
+  margin: 6px 0 0 !important;
+  padding: 8px 9px !important;
+  box-sizing: border-box;
+  width: 100%;
+  overflow-wrap: break-word;
 }
 .chat-message.wh-vx-msg .wh-tarot-reading .tr-cards {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
+  padding: 4px 0 !important;
 }
 .chat-message.wh-vx-msg .wh-tarot-reading .wh-tarot-card {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
-  gap: 7px;
-  padding: 6px;
-  border: 1px solid color-mix(in srgb, var(--vx-rim) 36%, transparent);
-  background: rgba(6, 8, 12, 0.64);
-  border-radius: 2px;
+  grid-template-columns: 62px minmax(0, 1fr);
+  column-gap: 8px;
+  row-gap: 5px;
+  align-items: start;
+  padding: 6px 7px !important;
+  box-sizing: border-box;
+  width: 100%;
+  overflow: hidden;
+}
+.chat-message.wh-vx-msg .wh-tarot-reading .wh-tarot-card.empty {
+  display: block;
 }
 .chat-message.wh-vx-msg .wh-tarot-reading .tc-pos {
   grid-column: 1 / -1;
-  font: 600 9.5px/1.1 var(--vx-f-ui);
-  letter-spacing: 0.1em;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  font: 700 9.5px/1.2 var(--vx-f-ui);
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--vx-acc);
+  padding-bottom: 3px;
+  border-bottom: 1px solid color-mix(in srgb, var(--vx-rim) 24%, transparent);
+}
+.chat-message.wh-vx-msg .wh-tarot-reading .tc-sig {
+  padding: 1px 5px;
+  font-size: 8.5px;
+  line-height: 1.25;
+  letter-spacing: 0.06em;
+  border-radius: 2px;
+}
+.chat-message.wh-vx-msg .wh-tarot-reading .tc-frame {
+  grid-column: 1;
+  width: 62px !important;
+  max-width: 62px !important;
+  height: auto !important;
+  aspect-ratio: 2 / 3;
+  margin: 0 !important;
+  align-self: start;
+  border-radius: 3px;
+  overflow: hidden;
+  box-sizing: border-box;
+  background: #040508;
 }
 .chat-message.wh-vx-msg .wh-tarot-reading .tc-art {
-  width: 44px;
-  height: auto;
-  border-radius: 2px;
-  border: 1px solid color-mix(in srgb, var(--vx-rim) 48%, transparent);
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover;
+  display: block;
+  border: none !important;
+  border-radius: 0;
+}
+.chat-message.wh-vx-msg .wh-tarot-reading .tc-text {
+  grid-column: 2;
+  min-width: 0;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 .chat-message.wh-vx-msg .wh-tarot-reading .tc-name {
-  font: 700 12px/1.2 var(--vx-f-title);
+  font: 700 12px/1.22 var(--vx-f-title);
   color: var(--vx-ink-hi);
+  margin: 0;
+  overflow-wrap: break-word;
+}
+.chat-message.wh-vx-msg .wh-tarot-reading .wh-tarot-card.reversed .tc-name {
+  color: var(--tr-rev, #d492f0);
+}
+.chat-message.wh-vx-msg .wh-tarot-reading .tc-suit {
+  display: inline-block;
+  font: 500 9.5px/1.2 var(--vx-f-ui);
+  color: var(--vx-muted);
 }
 .chat-message.wh-vx-msg .wh-tarot-reading .tc-orient {
-  font: 600 10px/1.2 var(--vx-f-ui);
+  font: 600 10px/1.25 var(--vx-f-ui);
   color: var(--vx-muted);
+  margin: 2px 0 3px;
+}
+.chat-message.wh-vx-msg .wh-tarot-reading .wh-tarot-card.reversed .tc-orient {
+  color: color-mix(in srgb, var(--tr-rev, #d492f0) 85%, #fff);
 }
 .chat-message.wh-vx-msg .wh-tarot-reading .tc-mean,
 .chat-message.wh-vx-msg .wh-tarot-reading .tc-change {
-  font: 400 11px/1.35 var(--vx-f-body);
+  font: 400 11px/1.36 var(--vx-f-body);
   color: var(--vx-ink);
   margin-top: 2px;
+  overflow-wrap: break-word;
+}
+.chat-message.wh-vx-msg .wh-tarot-reading .tc-change {
+  font-size: 10.5px;
+  font-style: italic;
+  color: var(--vx-muted);
+  margin-top: 4px;
+  padding-top: 3px;
+  border-top: 1px dotted color-mix(in srgb, var(--vx-rim) 26%, transparent);
 }
 
 .chat-message.wh-vx-msg .shx-apo-chat .shx-apo-chat-res {
