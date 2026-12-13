@@ -117,7 +117,7 @@
           {{#if system.fateMaxAuto}}<input type="number" value="{{system.fate.max}}" readonly data-tooltip="Авторасчёт: W.b × (1 + «Бездонная Душа»)"/>{{else if fateLoyalAuto}}<input type="number" value="{{system.fate.max}}" readonly data-tooltip="Книга Трона Revised: максимум = Inf.b + max(Touched by the Fate) + до +2 (Кровь Святого, Золотая Кровь, Blessed при Cor ≤ 20); −1 при Порче 40+ (мин. 1). Очки Веры от True Faith выводятся отдельной шкалой."/>{{else}}<input type="number" name="system.fate.max" value="{{fateBaseMax}}" min="0" data-tooltip="Базовый максимум."/>{{/if}}
         </span>
       </div>
-      {{#if fatePips.length}}<div class="cg-candles cg-fuses fate-pips" data-tooltip="{{fateLabel}} — клик по капсуле тратит или восстанавливает очко">{{#each fatePips as |p|}}<button type="button" class="cg-candle cg-fuse fate-pip cg-raw {{#if p.on}}on{{else}}is-spent{{/if}}" data-fate-idx="{{@index}}" aria-pressed="{{#if p.on}}true{{else}}false{{/if}}" data-tooltip="{{#if p.on}}АКТИВНО (клик — потратить){{else}}OFFLINE / SPENT (клик — восстановить){{/if}}"></button>{{/each}}</div>{{/if}}
+      {{#if fatePips.length}}<div class="cg-candles cg-fuses fate-pips" data-tooltip="{{fateLabel}} — клик по медальону тратит или восстанавливает очко">{{#each fatePips as |p|}}<button type="button" class="cg-candle cg-fuse fate-pip cg-raw {{#if p.on}}on{{else}}is-spent{{/if}}" data-fate-idx="{{@index}}" aria-pressed="{{#if p.on}}true{{else}}false{{/if}}" data-tooltip="{{#if p.on}}Активно (клик — потратить){{else}}Потрачено (клик — восстановить){{/if}}"></button>{{/each}}</div>{{/if}}
     </div>
 
     {{#if system.hasTrueFaith}}

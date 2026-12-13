@@ -67,7 +67,11 @@ export async function applyCreationOrigins(sheet, ctx) {
         .map(i => i.id);
       if (staleRoleIds.length) await actor.deleteEmbeddedDocuments("Item", staleRoleIds);
     }
-    const existingNames = new Set(actor.items.filter(i => i.type === "trait").map(i => i.name));
+    const existingBySrc = new Set(
+      actor.items
+        .filter(i => i.type === "trait")
+        .map(i => `${String(i.system?.source || "").trim()}|${i.name}`)
+    );
     const toCreate = [];
     for (const tr of aelBundle.originTraits) {
       if (!tr?.name) continue;
@@ -75,8 +79,10 @@ export async function applyCreationOrigins(sheet, ctx) {
       const traitName = isRoleMask
         ? `Роль Труппы: ${aelBundle.roleMaskObj.name} (${aelBundle.roleMaskObj.rune})`
         : tr.name;
-      if (existingNames.has(traitName)) continue;
-      existingNames.add(traitName);
+      const traitSrc = String(tr.source || "Происхождение Аэльдари").trim();
+      const srcKey = `${traitSrc}|${traitName}`;
+      if (existingBySrc.has(srcKey)) continue;
+      existingBySrc.add(srcKey);
       const roleFx = (isRoleMask && aelBundle.roleMaskObj.id === "light") ? { initMod: 1, speedMod: 1 } : {};
       toCreate.push({
         name: traitName,
@@ -224,7 +230,7 @@ export async function applyCreationLoyalistOrigin(sheet, ctx) {
     const o = originByKey(loyal.origin);
     if (o) {
       const originTraitName = `Происхождение: ${o.name} — ${o.feature}`;
-      const alreadyHas = actor.items.some(i => i.type === "trait" && i.name === originTraitName);
+      const alreadyHas = actor.items.some(i => i.type === "trait" && i.name === originTraitName && i.system?.source === "Книга Трона Revised, гл. II");
       if (!alreadyHas) {
         await actor.createEmbeddedDocuments("Item", [{
           name: originTraitName,

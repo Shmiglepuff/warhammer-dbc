@@ -409,6 +409,20 @@ export async function _applyEffectExtras(target, fx) {
 
 }
 
+/** Разбивает строку по запятым верхнего уровня (вне круглых скобок). */
+export function splitTopLevel(str) {
+  const out = [];
+  let depth = 0, cur = "";
+  for (const ch of String(str || "")) {
+    if (ch === "(") depth++;
+    else if (ch === ")") depth = Math.max(0, depth - 1);
+    if (ch === "," && depth === 0) { out.push(cur); cur = ""; }
+    else cur += ch;
+  }
+  if (cur.trim()) out.push(cur);
+  return out.map(s => s.trim()).filter(Boolean);
+}
+
 /** Подмешивает методы классов-миксинов в прототип листа (дескрипторы как есть). */
 export function applyMixins(target, mixins) {
   for (const M of mixins) {

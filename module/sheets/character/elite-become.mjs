@@ -14,7 +14,7 @@ import {
   formatEliteSummary, isPitFighterActor
 } from "../../helpers/elites.mjs";
 import { grantResolvedEliteGear } from "../../automation/rules/elite-gear.mjs";
-import { ruGearString, ruTalentString, ruTraitEntry } from "./shared.mjs";
+import { ruGearString, ruTalentString, ruTraitEntry, splitTopLevel } from "./shared.mjs";
 import { CH, enOf, orOptions, eliteReqRows, eliteCharParts, eliteTalentNames } from "./elite-requirements.mjs";
 
 export { orOptions, checkToken, eliteReqRows, talentReqRows, eliteCharParts, eliteTalentNames } from "./elite-requirements.mjs";
@@ -24,7 +24,7 @@ const NS = "warhammer-dbc";
 export class EliteBecomeMixin {
   /** Окно Становления: требования, выборы, флажки — затем выдача. */
   async _becomeElite(entry) {
-    const split = (s) => this._splitTopLevel(s);
+    const split = (s) => (typeof this._splitTopLevel === "function" ? this._splitTopLevel(s) : splitTopLevel(s));
     const req = eliteReqRows(entry, this.actor, split, { talentNames: await eliteTalentNames() });
     const charParts = eliteCharParts(entry.charBonus);
     const traitTokens = split(entry.freeTraits || "");

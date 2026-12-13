@@ -170,13 +170,68 @@
   font-family: var(--cs-f-ui, "WH Oswald", sans-serif) !important;
   letter-spacing: 0.03em;
 }
-:is(#combat, #combat-popout, .combat-sidebar) li.combatant .token-initiative .initiative {
-  border: 3px solid transparent !important;
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant .token-initiative {
+  align-self: center !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant .token-initiative :is(.initiative, .whc-init-btn) {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  min-width: 50px !important;
+  width: auto !important;
+  margin: 0 !important;
+  padding: 0 9px !important;
+  box-sizing: border-box !important;
+  border: 5px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 3px 5px stretch !important;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 5px 7px !important;
+  border-image-repeat: stretch !important;
   background: transparent !important;
-  padding: 2px 7px !important;
+  box-shadow: none !important;
   font-family: var(--cs-f-num, "WH Tektur", sans-serif) !important;
+  font-size: calc(12.5px + var(--wfz, 0px)) !important;
+  font-weight: 700 !important;
+  font-variant-numeric: tabular-nums;
+  line-height: 1 !important;
+  letter-spacing: 0.02em;
+  color: var(--rt-title, #f3e6c8) !important;
+  cursor: pointer;
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant .token-initiative .whc-init-btn:hover {
+  color: #ffffff !important;
+  filter: brightness(1.22) drop-shadow(0 0 6px var(--rt-acc-glow, rgba(91, 240, 168, 0.42)));
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant .token-initiative .whc-init-input {
+  width: 56px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  margin: 0 !important;
+  padding: 0 6px !important;
+  box-sizing: border-box !important;
+  border: 5px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp")) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 5px 7px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #ffffff !important;
+  font-family: var(--cs-f-num, "WH Tektur", sans-serif) !important;
+  font-size: calc(12.5px + var(--wfz, 0px)) !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  text-align: center !important;
+  filter: brightness(1.2) drop-shadow(0 0 6px var(--rt-acc-glow, rgba(91, 240, 168, 0.45)));
 }
 :is(#combat, #combat-popout, .combat-sidebar) .whc-bar {
   height: 7px !important;
@@ -448,6 +503,217 @@
   color: #ffffff !important;
 }
 
+/* ── Плашка «Уровень страха» (#wh-fear-hud) — 7-темный Реликварий ── */
+#wh-fear-hud .wh-fh-inner {
+  padding: 3px 9px;
+  border: 10px solid transparent;
+  border-radius: 2px;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: min(var(--rt-chat-panel-biw, 12px), 13px);
+  border-image-repeat: stretch;
+  background:
+    radial-gradient(ellipse at 22% 50%, color-mix(in srgb, var(--rt-acc, #d4323c) 14%, transparent), transparent 62%),
+    color-mix(in srgb, var(--rt-shell-0, #050812) 94%, transparent);
+  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.92));
+  transition: filter 0.2s ease, background 0.2s ease;
+}
+#wh-fear-hud .wh-fh-inner::before,
+#wh-fear-hud .wh-fh-inner::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 34px;
+  height: 22px;
+  pointer-events: none;
+  background: var(--rt-finial-url, url("../../assets/rogue-trader/ui/rt-wing-finial.webp")) center / contain no-repeat;
+  opacity: 0.92;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.9));
+}
+#wh-fear-hud .wh-fh-inner::before {
+  left: -34px;
+  transform: translateY(-50%) scaleX(-1);
+}
+#wh-fear-hud .wh-fh-inner::after {
+  right: -34px;
+  transform: translateY(-50%);
+}
+#wh-fear-hud.collapsed .wh-fh-inner::before,
+#wh-fear-hud.collapsed .wh-fh-inner::after {
+  display: none;
+}
+#wh-fear-hud .wh-fh-inner.t3 {
+  background:
+    radial-gradient(ellipse at 28% 50%, rgba(196, 30, 42, 0.22), transparent 68%),
+    color-mix(in srgb, var(--rt-shell-0, #050812) 94%, transparent);
+}
+#wh-fear-hud .wh-fh-inner.t6 {
+  background:
+    radial-gradient(ellipse at 32% 50%, rgba(212, 34, 46, 0.34), transparent 72%),
+    color-mix(in srgb, var(--rt-shell-0, #050812) 94%, transparent);
+  filter: drop-shadow(0 8px 22px rgba(0, 0, 0, 0.94)) drop-shadow(0 0 12px rgba(196, 30, 42, 0.45));
+}
+#wh-fear-hud .wh-fh-inner.t9 {
+  background:
+    radial-gradient(ellipse at 35% 50%, rgba(235, 42, 56, 0.44), transparent 76%),
+    color-mix(in srgb, var(--rt-shell-0, #050812) 94%, transparent);
+  filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.96)) drop-shadow(0 0 18px rgba(255, 56, 70, 0.62));
+}
+#wh-fear-hud .wh-fh-crest-wrap {
+  background: var(--rt-chat-dial-url, url("../../assets/rogue-trader/ui/rt-chat-dial.webp")) center / 100% 100% no-repeat;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.9));
+}
+#wh-fear-hud .wh-fh-lbl {
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  color: var(--rt-title, #f3ebda);
+  text-transform: uppercase;
+  text-shadow: 0 1px 4px #000000;
+}
+#wh-fear-hud .wh-fh-counter {
+  padding: 2px 7px;
+  border: 4px solid transparent;
+  border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 fill / 4px 5px stretch;
+}
+#wh-fear-hud .wh-fh-val {
+  font-family: var(--cs-f-num, "WH Tektur", sans-serif);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--rt-title, #f3ebda);
+  text-shadow: 0 1px 4px #000000;
+}
+#wh-fear-hud .wh-fh-inner.t3 .wh-fh-val { color: #ffb3a6; }
+#wh-fear-hud .wh-fh-inner.t6 .wh-fh-val,
+#wh-fear-hud .wh-fh-inner.t9 .wh-fh-val {
+  color: #ff5b66;
+  text-shadow: 0 0 10px rgba(255, 62, 74, 0.85);
+}
+#wh-fear-hud .wh-fh-max {
+  font-family: var(--cs-f-num, "WH Tektur", sans-serif);
+  font-size: 10px;
+  color: var(--rt-muted, #9aa6c2);
+}
+#wh-fear-hud .wh-fh-pips {
+  padding: 3px 6px;
+  border: 4px solid transparent;
+  border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 fill / 4px 6px stretch;
+}
+#wh-fear-hud .wh-fh-pips i {
+  height: 14px;
+  border-radius: 1px;
+  background: linear-gradient(180deg, rgba(16, 22, 34, 0.92), rgba(7, 10, 16, 0.96));
+  border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 30%, rgba(0, 0, 0, 0.9));
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.85);
+  transition: transform 0.12s ease, filter 0.14s ease, background 0.16s ease;
+}
+#wh-fear-hud .wh-fh-pips i[data-fh-set]:hover {
+  border-color: var(--rt-rim-hi, #e8ca82);
+  transform: translateY(-1px);
+}
+#wh-fear-hud .wh-fh-pips i.mark {
+  border-right: 2px solid color-mix(in srgb, var(--rt-rim-hi, #e8ca82) 82%, transparent);
+}
+#wh-fear-hud .wh-fh-pips i.on {
+  background: linear-gradient(180deg, #ff7076 0%, #d4202c 52%, #740a12 100%);
+  border-color: #ff8e92;
+  box-shadow: 0 0 7px rgba(235, 42, 54, 0.65), inset 0 1px 0 rgba(255, 220, 220, 0.45);
+}
+#wh-fear-hud .wh-fh-pm button,
+#wh-fear-hud .wh-fh-icon {
+  width: 24px !important;
+  height: 24px !important;
+  min-width: 24px !important;
+  min-height: 24px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  display: grid !important;
+  place-items: center !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat !important;
+  box-shadow: none !important;
+  line-height: 1;
+  cursor: pointer;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.85));
+}
+#wh-fear-hud .wh-fh-pm button {
+  color: var(--rt-title, #f3ebda) !important;
+  font-family: var(--cs-f-num, sans-serif);
+  font-size: 13px;
+  font-weight: 700;
+}
+#wh-fear-hud .wh-fh-icon {
+  color: var(--rt-muted, #9aa6c2) !important;
+  font-size: 10.5px;
+}
+#wh-fear-hud .wh-fh-pm button:hover,
+#wh-fear-hud .wh-fh-icon:hover {
+  color: #ffffff !important;
+  filter: brightness(1.24) drop-shadow(0 0 6px var(--rt-acc-glow, rgba(143, 196, 255, 0.45)));
+}
+#wh-fear-hud .wh-fh-light {
+  width: auto !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 0 10px !important;
+  margin: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  border: 4px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 4px 7px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--rt-bone, #e6ddc8) !important;
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px #000000;
+  cursor: pointer;
+}
+#wh-fear-hud .wh-fh-light:disabled { cursor: default; opacity: 0.92; }
+#wh-fear-hud .wh-fh-light.is-dark {
+  color: #9ed0ff !important;
+  filter: drop-shadow(0 0 6px rgba(102, 168, 255, 0.42));
+}
+#wh-fear-hud .wh-fh-light:not(:disabled):hover {
+  color: #ffffff !important;
+  filter: brightness(1.22) drop-shadow(0 0 7px var(--rt-acc-glow, rgba(143, 196, 255, 0.5)));
+}
+#wh-fear-hud .wh-fh-tier {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 9px;
+  border: 4px solid transparent;
+  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 6px stretch;
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--rt-muted, #9aa6c2);
+  text-shadow: 0 1px 3px #000000;
+  white-space: nowrap;
+}
+#wh-fear-hud .wh-fh-inner.t3 .wh-fh-tier { color: #ffb3a6; }
+#wh-fear-hud .wh-fh-inner.t6 .wh-fh-tier,
+#wh-fear-hud .wh-fh-inner.t9 .wh-fh-tier {
+  color: #ffe3e5;
+  filter: drop-shadow(0 0 8px rgba(220, 32, 46, 0.65));
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    4. СИСТЕМНЫЕ ПАНЕЛИ КАНВАСА (#context-menu, .wh-context-menu, #players, #hotbar)
    ═══════════════════════════════════════════════════════════════════════════ */
@@ -490,17 +756,63 @@ menu#context-menu {
   color: #ffffff !important;
 }
 
-/* Список игроков (#players) и панель макросов (#hotbar) */
-#players {
+/* Список игроков (#players — корректно для Foundry v14 #players-active/#players-inactive и v13 fallback) */
+#players:has(#players-active) {
+  border: none !important;
+  border-image: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: none !important;
+  padding: 0 !important;
+  overflow: visible !important;
+}
+#players:not(:has(#players-active)),
+#players #players-active,
+#players #players-inactive {
   border: 9px solid transparent !important;
   border-radius: 2px !important;
   border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp")) !important;
   border-image-slice: var(--rt-chat-panel-slice, 78) fill !important;
-  border-image-width: 10px !important;
+  border-image-width: min(var(--rt-chat-panel-biw, 11px), 13px) !important;
   border-image-repeat: stretch !important;
-  background: var(--rt-shell-0, #060908) !important;
+  background: color-mix(in srgb, var(--rt-shell-0, #060908) 94%, transparent) !important;
   box-shadow: none !important;
-  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.9));
+  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.9));
+  color: var(--rt-bone, #e7dec9) !important;
+  box-sizing: border-box !important;
+}
+#players #players-active,
+#players #players-inactive {
+  width: auto !important;
+  min-width: 224px !important;
+  max-width: 288px !important;
+  padding: 4px 8px !important;
+  margin: 0 !important;
+}
+#players #players-active .players-list,
+#players #players-inactive .players-list {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+}
+#players #players-active .player,
+#players #players-inactive .player {
+  min-width: 0;
+  color: var(--rt-bone, #e7dec9) !important;
+}
+#players #players-active .player-name,
+#players #players-inactive .player-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--rt-title, #f3e6c8) !important;
+}
+#players #performance-stats {
+  border-top: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 28%, transparent);
+  margin-top: 4px;
+  padding-top: 4px;
+  color: var(--rt-muted, #97b3a4) !important;
 }
 #hotbar #action-bar .slot {
   border: none !important;
@@ -519,4 +831,243 @@ menu#context-menu {
   border-radius: 0 !important;
   background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat !important;
   color: var(--rt-rim-hi, #e8ca82) !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   5. ПАНЕЛЬ БЫСТРОЙ ПЕРЕДАЧИ ХОДА ВНИЗУ (#wh-turn-dock) И КНОПКИ ГМа В ТРЕКЕРЕ
+   ═══════════════════════════════════════════════════════════════════════════ */
+:is(#combat, #combat-popout, .combat-sidebar) .whc-gm-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 5px 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 32%, #000);
+  background: color-mix(in srgb, var(--rt-shell-0, #060908) 92%, transparent);
+}
+:is(#combat, #combat-popout, .combat-sidebar) .whc-gm-btn {
+  min-height: 26px !important;
+  height: auto !important;
+  padding: 3px 5px !important;
+  margin: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  border: 4px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp")) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 4px 5px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  color: var(--rt-muted, #97b3a4) !important;
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif) !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.03em !important;
+  line-height: 1.15 !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+:is(#combat, #combat-popout, .combat-sidebar) .whc-gm-btn.on,
+:is(#combat, #combat-popout, .combat-sidebar) .whc-gm-btn.is-add {
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  color: var(--rt-title, #f3e6c8) !important;
+}
+:is(#combat, #combat-popout, .combat-sidebar) .whc-gm-btn.is-add i,
+:is(#combat, #combat-popout, .combat-sidebar) .whc-gm-btn.on i {
+  color: var(--rt-acc, #5bf0a8);
+}
+:is(#combat, #combat-popout, .combat-sidebar) .whc-gm-btn:hover {
+  color: #ffffff !important;
+  filter: brightness(1.2) drop-shadow(0 0 6px var(--rt-acc-glow, rgba(91, 240, 168, 0.36)));
+}
+
+/* Нижняя плашка быстрой передачи хода (#wh-turn-dock) */
+#wh-turn-dock {
+  position: fixed;
+  z-index: 62;
+  pointer-events: auto;
+  user-select: none;
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+  color: var(--rt-bone, #e7dec9);
+}
+#wh-turn-dock .whtd-inner {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 10px;
+  border: 9px solid transparent;
+  border-radius: 2px;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: min(var(--rt-chat-panel-biw, 12px), 13px);
+  border-image-repeat: stretch;
+  background:
+    radial-gradient(ellipse at 25% 50%, color-mix(in srgb, var(--rt-acc, #5bf0a8) 16%, transparent), transparent 65%),
+    color-mix(in srgb, var(--rt-shell-0, #060908) 95%, transparent);
+  filter: drop-shadow(0 8px 22px rgba(0, 0, 0, 0.94));
+}
+#wh-turn-dock.is-my-turn .whtd-inner {
+  background:
+    radial-gradient(ellipse at 30% 50%, color-mix(in srgb, var(--rt-acc, #5bf0a8) 28%, transparent), transparent 72%),
+    color-mix(in srgb, var(--rt-shell-0, #060908) 95%, transparent);
+  filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.96)) drop-shadow(0 0 12px var(--rt-acc-glow, rgba(91, 240, 168, 0.45)));
+}
+#wh-turn-dock .whtd-inner::before,
+#wh-turn-dock .whtd-inner::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 30px;
+  height: 20px;
+  pointer-events: none;
+  background: var(--rt-finial-url, url("../../assets/rogue-trader/ui/rt-wing-finial.webp")) center / contain no-repeat;
+  opacity: 0.92;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.9));
+}
+#wh-turn-dock .whtd-inner::before { left: -30px; transform: translateY(-50%) scaleX(-1); }
+#wh-turn-dock .whtd-inner::after { right: -30px; transform: translateY(-50%); }
+
+#wh-turn-dock .whtd-drag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: grab;
+}
+#wh-turn-dock .whtd-drag:active { cursor: grabbing; }
+#wh-turn-dock .whtd-port {
+  width: 32px !important;
+  height: 32px !important;
+  min-width: 32px !important;
+  min-height: 32px !important;
+  padding: 4px !important;
+  margin: 0 !important;
+  display: grid !important;
+  place-items: center !important;
+  border: none !important;
+  background: var(--rt-chat-dial-url, url("../../assets/rogue-trader/ui/rt-chat-dial.webp")) center / 100% 100% no-repeat !important;
+  cursor: pointer;
+}
+#wh-turn-dock .whtd-port img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 0 !important;
+}
+#wh-turn-dock .whtd-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  max-width: 240px;
+}
+#wh-turn-dock .whtd-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#wh-turn-dock .whtd-round {
+  padding: 0 5px;
+  font-family: var(--cs-f-num, sans-serif);
+  font-weight: 700;
+  color: var(--rt-rim-hi, #e8ca82);
+  background: color-mix(in srgb, var(--rt-rim, #b69049) 20%, rgba(0, 0, 0, 0.75));
+  border-radius: 2px;
+}
+#wh-turn-dock .whtd-eyebrow {
+  font-weight: 700;
+  color: var(--rt-muted, #97b3a4);
+}
+#wh-turn-dock.is-my-turn .whtd-eyebrow {
+  color: var(--rt-acc-hi, #b5ffda);
+  text-shadow: 0 0 8px var(--rt-acc-glow, rgba(91, 240, 168, 0.55));
+}
+#wh-turn-dock .whtd-next {
+  color: var(--rt-muted, #97b3a4);
+  opacity: 0.85;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 110px;
+}
+#wh-turn-dock .whtd-name {
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--rt-title, #f3e6c8);
+  text-shadow: 0 1px 4px #000000;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#wh-turn-dock .whtd-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+#wh-turn-dock .whtd-prev {
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  min-height: 28px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  display: grid !important;
+  place-items: center !important;
+  border: none !important;
+  background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat !important;
+  color: var(--rt-muted, #97b3a4) !important;
+  font-size: 11px;
+  cursor: pointer;
+}
+#wh-turn-dock .whtd-prev:hover {
+  color: #ffffff !important;
+  filter: brightness(1.24) drop-shadow(0 0 6px var(--rt-acc-glow, rgba(91, 240, 168, 0.4)));
+}
+#wh-turn-dock .whtd-pass {
+  height: 30px !important;
+  min-height: 30px !important;
+  padding: 0 13px !important;
+  margin: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  border: 5px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 5px 8px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  color: #ffffff !important;
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif) !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase !important;
+  text-shadow: 0 1px 4px #000000 !important;
+  white-space: nowrap;
+  cursor: pointer;
+  filter: brightness(1.1) drop-shadow(0 2px 6px rgba(0, 0, 0, 0.9));
+}
+#wh-turn-dock .whtd-pass i {
+  color: var(--rt-rim-hi, #e8ca82);
+}
+#wh-turn-dock .whtd-pass:hover {
+  filter: brightness(1.28) drop-shadow(0 0 10px var(--rt-acc-glow, rgba(91, 240, 168, 0.55)));
+}
+#wh-turn-dock .whtd-pass:disabled,
+#wh-turn-dock .whtd-prev:disabled {
+  opacity: 0.5;
+  cursor: wait;
 }

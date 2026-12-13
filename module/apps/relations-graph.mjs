@@ -4,34 +4,60 @@
 
 import {
   RELATION_KINDS,
+  PERSONAL_RELATION_KINDS,
   TRUST_SCALE,
   relationKindMeta,
+  personalKindMeta,
+  linkKindMeta,
   npcStatusMeta,
   trustLabel,
-  formatTrustSigned
+  formatTrustSigned,
+  clampAffinity,
+  affinityLabel,
+  affinityColor,
+  formatAffinitySigned,
+  trustToAffinity,
+  affinityToTrust,
+  isFactionNodeId
 } from "../constants/relations.mjs";
 import { decorateCogFrame } from "../sheets/v2/legacy-sheet.mjs";
 import { hasOwnerPerm } from "../helpers/socket-auth.mjs";
-import { computeGraphLayout } from "./relations/layout.mjs";
+import { computeGraphLayout, selectNodesInRect, arrangeNodesGroup } from "./relations/layout.mjs";
 import {
   loadRelationsRegistry,
   getVisibleRegistry,
   resolveNodeProfile,
   canUserSeeNode,
   canUserWriteLink,
+  ownedActorIdsForUser,
   upsertRelationLink,
   deleteRelationLink,
   setKnownNpc,
+  batchSetKnownNpcScope,
+  upsertFaction,
   saveRelationsLayout,
   registerRelationsRefresher,
   unregisterRelationsRefresher
 } from "./relations/store.mjs";
-import { openRelationLinkDialog, openKnownNpcsManager, openNpcDossierDialog } from "./relations/dialogs.mjs";
+import {
+  openRelationLinkDialog,
+  openKnownNpcsManager,
+  openNpcDossierDialog,
+  openFactionDialog,
+  openFactionAttitudeDialog
+} from "./relations/dialogs.mjs";
 
 const _api = globalThis.foundry?.applications?.api || {};
 const BaseApp = (_api.ApplicationV2 && _api.HandlebarsApplicationMixin)
   ? _api.HandlebarsApplicationMixin(_api.ApplicationV2)
   : class {};
+
+const LEGEND_GROUP_DEFS = Object.freeze([
+  { id: "bonds",     title: "Союзы и кровь",      icon: "fa-shield-halved", keys: ["ally", "brotherhood", "romance", "family"] },
+  { id: "hierarchy", title: "Иерархия и служба",  icon: "fa-crown",         keys: ["mentor", "patron", "vassal"] },
+  { id: "intrigue",  title: "Интриги и расчёт",   icon: "fa-scale-balanced",keys: ["bond", "debt", "contact", "neutral"] },
+  { id: "hostility", title: "Конфликт и вражда",  icon: "fa-skull",         keys: ["suspicion", "rival", "betrayer", "enemy"] }
+]);
 
 function _edgeCurve(ax, ay, bx, by, curveOffset = 18) {
   const mx = (ax + bx) / 2;
@@ -83,13 +109,17 @@ export class RelationsGraphApp extends BaseApp {
     super(foundry.utils.mergeObject({ position: pos }, options, { inplace: false }));
     this.focusActorId = options.focusActorId || "";
     this.onlyFocusCircle = Boolean(options.onlyFocusCircle);
+    this.selectedNodeIds = new Set(options.focusActorId ? [options.focusActorId] : []);
     this.selectedNodeId = options.focusActorId || "";
     this.selectedEdgeId = options.selectedEdgeId || "";
+    this.scopeFilter = "all";
     this.kindFilter = "all";
     this.searchQuery = "";
     this.showHidden = true;
     this.connectMode = false;
     this.connectFromId = "";
+    this.dragTool = "select";
+    this._spaceHeld = false;
     this.panX = 0;
     this.panY = 0;
     this.zoom = 1;
@@ -98,6 +128,13 @@ export class RelationsGraphApp extends BaseApp {
     this._lastPositions = {};
     this._onSync = () => { if (this.rendered) this.render(); };
     registerRelationsRefresher(this._onSync);
+  }
+
+  _setSelection(ids = []) {
+    const uniq = [...new Set((ids || []).filter(Boolean))];
+    this.selectedNodeIds = new Set(uniq);
+    this.selectedNodeId = uniq.length === 1 ? uniq[0] : "";
+    if (uniq.length > 0) this.selectedEdgeId = "";
   }
 
   async close(options) {
@@ -110,6 +147,11 @@ export class RelationsGraphApp extends BaseApp {
       globalThis.window?.removeEventListener?.("keydown", this._onKeyDown);
       this._onKeyDown = null;
     }
+    if (this._onKeyUp) {
+      globalThis.window?.removeEventListener?.("keyup", this._onKeyUp);
+      this._onKeyUp = null;
+    }
+    this._spaceHeld = false;
     if (_graphInstance === this) _graphInstance = null;
     return super.close(options);
   }
@@ -122,8 +164,8 @@ export class RelationsGraphApp extends BaseApp {
       || (l.mutual && l.fromId === toId && l.toId === fromId)
     );
     if (existing) {
+      this._setSelection([]);
       this.selectedEdgeId = existing.id;
-      this.selectedNodeId = "";
       this.render();
       return true;
     }
@@ -139,8 +181,8 @@ export class RelationsGraphApp extends BaseApp {
     );
     if (created) {
       this._pendingSelectPair = null;
+      this._setSelection([]);
       this.selectedEdgeId = created.id;
-      this.selectedNodeId = "";
       this.render();
     }
     return true;
@@ -149,12 +191,12 @@ export class RelationsGraphApp extends BaseApp {
   setFocus(actorId, { edgeId = "", onlyCircle = false } = {}) {
     if (actorId) {
       this.focusActorId = actorId;
-      this.selectedNodeId = edgeId ? "" : actorId;
+      this._setSelection(edgeId ? [] : [actorId]);
       this.onlyFocusCircle = Boolean(onlyCircle);
     }
     if (edgeId) {
+      this._setSelection([]);
       this.selectedEdgeId = edgeId;
-      this.selectedNodeId = "";
     }
     this._needsFit = true;
     if (this.rendered) this.render();
@@ -168,20 +210,45 @@ export class RelationsGraphApp extends BaseApp {
 
     let baseLinks = vis.links;
     if (isGM && !this.showHidden) baseLinks = baseLinks.filter(l => !l.gmHidden);
-    const kindCountMap = {};
-    for (const l of baseLinks) kindCountMap[l.kind] = (kindCountMap[l.kind] || 0) + 1;
-    let links = this.kindFilter !== "all" ? baseLinks.filter(l => l.kind === this.kindFilter) : baseLinks;
+    const officialCount = baseLinks.filter(l => l.bondScope !== "personal").length;
+    const personalCount = baseLinks.filter(l => l.bondScope === "personal").length;
+    const factionCount = Object.keys(vis.factions || {}).length;
 
-    // Собираем видимые узлы: участники связей + партийные ПК + знакомые НПС + вынесенные ГМом на карту узлы + фокусный актёр
+    let scopedLinks = baseLinks;
+    if (this.scopeFilter === "official") scopedLinks = baseLinks.filter(l => l.bondScope !== "personal");
+    else if (this.scopeFilter === "personal") scopedLinks = baseLinks.filter(l => l.bondScope === "personal");
+    else if (this.scopeFilter === "factions") scopedLinks = baseLinks.filter(l => isFactionNodeId(l.fromId) || isFactionNodeId(l.toId));
+
+    const kindCountMap = {};
+    const pKindCountMap = {};
+    for (const l of scopedLinks) {
+      if (l.bondScope === "personal") pKindCountMap[l.personalKind || "colleague"] = (pKindCountMap[l.personalKind || "colleague"] || 0) + 1;
+      else kindCountMap[l.kind] = (kindCountMap[l.kind] || 0) + 1;
+    }
+
+    let links = scopedLinks;
+    if (this.kindFilter !== "all") {
+      if (this.kindFilter.startsWith("p:")) {
+        const pk = this.kindFilter.slice(2);
+        links = scopedLinks.filter(l => l.bondScope === "personal" && (l.personalKind || "colleague") === pk);
+      } else {
+        links = scopedLinks.filter(l => l.bondScope !== "personal" && l.kind === this.kindFilter);
+      }
+    }
+
+    // Собираем видимые узлы: участники связей + партийные ПК + знакомые НПС + фракции + вынесенные ГМом узлы + фокус
     const nodeIds = new Set();
     for (const l of links) { nodeIds.add(l.fromId); nodeIds.add(l.toId); }
     for (const a of (globalThis.game?.actors?.contents ?? globalThis.game?.actors ?? [])) {
       if (a && a.type === "character" && a.hasPlayerOwner) nodeIds.add(a.id);
     }
-    for (const id of Object.keys(vis.knownNpcs || {})) nodeIds.add(id);
-    for (const id of Object.keys(vis.layout || {})) {
-      if (!canUserSeeNode(id, rawReg, user)) continue;
-      if (globalThis.game?.actors?.get?.(id) || vis.knownNpcs?.[id]) nodeIds.add(id);
+    for (const id of Object.keys(vis.factions || {})) nodeIds.add(id);
+    if (this.scopeFilter !== "factions") {
+      for (const id of Object.keys(vis.knownNpcs || {})) nodeIds.add(id);
+      for (const id of Object.keys(vis.layout || {})) {
+        if (!canUserSeeNode(id, rawReg, user)) continue;
+        if (globalThis.game?.actors?.get?.(id) || vis.knownNpcs?.[id] || vis.factions?.[id]) nodeIds.add(id);
+      }
     }
     if (this.focusActorId) nodeIds.add(this.focusActorId);
 
@@ -221,14 +288,22 @@ export class RelationsGraphApp extends BaseApp {
         (l.fromId === pp.fromId && l.toId === pp.toId) || (l.fromId === pp.toId && l.toId === pp.fromId)
       );
       if (found) {
+        this._setSelection([]);
         this.selectedEdgeId = found.id;
-        this.selectedNodeId = "";
         this._pendingSelectPair = null;
       }
     }
     const q = this.searchQuery.trim().toLowerCase();
-    const selNode = this.selectedNodeId && nodeIds.has(this.selectedNodeId) ? this.selectedNodeId : "";
-    const selEdge = this.selectedEdgeId && links.some(l => l.id === this.selectedEdgeId) ? this.selectedEdgeId : "";
+    const activeMultiIds = [...this.selectedNodeIds].filter(id => nodeIds.has(id));
+    if (activeMultiIds.length !== this.selectedNodeIds.size) {
+      this.selectedNodeIds = new Set(activeMultiIds);
+    }
+    const isMultiSel = activeMultiIds.length >= 2;
+    const selNode = !isMultiSel
+      ? (activeMultiIds[0] || (this.selectedNodeId && nodeIds.has(this.selectedNodeId) ? this.selectedNodeId : ""))
+      : "";
+    if (selNode && this.selectedNodeIds.size === 0) this.selectedNodeIds.add(selNode);
+    const selEdge = !isMultiSel && this.selectedEdgeId && links.some(l => l.id === this.selectedEdgeId) ? this.selectedEdgeId : "";
     const selNeighbors = new Set(selNode ? [selNode] : []);
     if (selNode) {
       for (const l of links) {
@@ -249,9 +324,12 @@ export class RelationsGraphApp extends BaseApp {
       const st = npcStatusMeta(p.status);
       const sub = [p.role, p.faction].filter(Boolean).join(" · ").slice(0, 36);
       const matchSearch = !q || `${p.name} ${p.role} ${p.faction}`.toLowerCase().includes(q);
+      const inMulti = isMultiSel && this.selectedNodeIds.has(p.id);
       let dimmed = !matchSearch;
       if (!dimmed && !this.connectMode && selNode && !selNeighbors.has(p.id)) dimmed = true;
       if (!dimmed && !this.connectMode && selEdgeObj && p.id !== selEdgeObj.fromId && p.id !== selEdgeObj.toId) dimmed = true;
+      const multiDim = !dimmed && !this.connectMode && isMultiSel && !inMulti;
+      const standing = p.isFaction ? clampAffinity(p.partyStanding) : 0;
       return {
         ...p,
         x: pt.x,
@@ -262,10 +340,15 @@ export class RelationsGraphApp extends BaseApp {
         statusLabel: st.label,
         statusColor: st.color,
         statusIcon: st.icon,
-        statusBadge: p.status !== "alive",
+        statusBadge: !p.isFaction && p.status !== "alive",
         showGmLock: isGM && !p.isParty && p.knownScope === "none",
+        standingText: p.isFaction ? formatAffinitySigned(standing) : "",
+        standingColor: p.isFaction ? affinityColor(standing) : "",
+        standingLabel: p.isFaction ? affinityLabel(standing) : "",
         linkCount: degreeMap.get(p.id) || 0,
         selected: p.id === selNode,
+        multiSelected: inMulti,
+        multiDim,
         isFocus: p.id === this.focusActorId,
         connectSource: this.connectMode && p.id === this.connectFromId,
         dimmed
@@ -273,27 +356,47 @@ export class RelationsGraphApp extends BaseApp {
     });
 
     const nodeById = new Map(nodes.map(n => [n.id, n]));
+    const pairCount = new Map();
+    for (const l of links) {
+      const pk = l.fromId < l.toId ? `${l.fromId}|${l.toId}` : `${l.toId}|${l.fromId}`;
+      pairCount.set(pk, (pairCount.get(pk) || 0) + 1);
+    }
     const edges = links.map(l => {
       const a = nodeById.get(l.fromId);
       const b = nodeById.get(l.toId);
-      const km = relationKindMeta(l.kind);
-      const curve = _edgeCurve(a?.x || 0, a?.y || 0, b?.x || 0, b?.y || 0, l.mutual ? 16 : 26);
+      const isPersonal = l.bondScope === "personal";
+      const km = linkKindMeta(l);
+      const pk = l.fromId < l.toId ? `${l.fromId}|${l.toId}` : `${l.toId}|${l.fromId}`;
+      const hasParallel = (pairCount.get(pk) || 0) > 1;
+      const offset = hasParallel ? (isPersonal ? -28 : 28) : (l.mutual ? 16 : 26);
+      const curve = _edgeCurve(a?.x || 0, a?.y || 0, b?.x || 0, b?.y || 0, offset);
       const matchSearch = !q
         || `${l.label} ${km.label} ${a?.name || ""} ${b?.name || ""}`.toLowerCase().includes(q);
       let dimmed = !matchSearch;
       if (!dimmed && selNode && l.fromId !== selNode && l.toId !== selNode) dimmed = true;
       if (!dimmed && selEdge && l.id !== selEdge) dimmed = true;
+      const multiDim = !dimmed && isMultiSel && !(this.selectedNodeIds.has(l.fromId) && this.selectedNodeIds.has(l.toId));
       const pillText = (l.label || km.short).slice(0, 32);
-      const trustBadge = l.trust !== 0 ? formatTrustSigned(l.trust) : "";
-      const svgLabel = `${l.gmHidden ? "⚑ " : ""}${pillText}`;
+      const aff = clampAffinity(l.affinity ?? 0);
+      const trustBadge = isPersonal
+        ? formatAffinitySigned(aff)
+        : (l.trust !== 0 ? formatTrustSigned(l.trust) : "");
+      const svgLabel = `${l.gmHidden ? "⚑ " : ""}${isPersonal ? "♦ " : ""}${pillText}`;
       const fullLen = svgLabel.length + (trustBadge ? trustBadge.length + 1 : 0);
       const pillW = Math.max(54, Math.round(fullLen * 7.4 + 20));
+      const strokeW = isPersonal
+        ? (2.2 + (Math.abs(aff) / 100) * 2.2).toFixed(1)
+        : (2.2 + Math.abs(l.trust) * 0.65).toFixed(1);
+      const markerKey = isPersonal ? `p-${l.personalKind || "colleague"}` : l.kind;
       return {
         ...l,
+        isPersonal,
         color: km.color,
         icon: km.icon,
         kindLabel: km.label,
-        strokeW: (2.2 + Math.abs(l.trust) * 0.65).toFixed(1),
+        markerKey,
+        curveOffset: offset,
+        strokeW,
         path: curve.path,
         mx: curve.mx,
         my: curve.my,
@@ -302,26 +405,52 @@ export class RelationsGraphApp extends BaseApp {
         pillW,
         pillX: -Math.round(pillW / 2),
         trustBadge,
-        tip: `${a?.name || "?"} ${l.mutual ? "⇄" : "→"} ${b?.name || "?"} · ${km.label} (${formatTrustSigned(l.trust)})${l.label ? ` · ${l.label}` : ""}`,
+        tip: `${a?.name || "?"} ${l.mutual ? "⇄" : "→"} ${b?.name || "?"} · ${isPersonal ? "Личная" : "Офиц."} · ${km.label} (${isPersonal ? formatAffinitySigned(aff) : formatTrustSigned(l.trust)})${l.label ? ` · ${l.label}` : ""}`,
         selected: l.id === selEdge,
-        dimmed
+        dimmed,
+        multiDim
       };
     });
 
-    // Инспектор выбранного узла
+    // Инспектор группового выделения (рамкой или Shift+кликом)
+    let multiSelection = null;
+    if (isMultiSel) {
+      const selItems = activeMultiIds
+        .map(id => nodeById.get(id))
+        .filter(Boolean)
+        .map(n => ({
+          id: n.id,
+          name: n.name,
+          img: n.img,
+          sub: n.sub,
+          isParty: n.isParty,
+          isFaction: n.isFaction,
+          knownScope: n.knownScope,
+          removable: isGM && !n.isParty && !n.isFaction && n.knownScope === "none" && n.linkCount === 0 && Boolean(vis.layout?.[n.id])
+        }));
+      multiSelection = {
+        count: selItems.length,
+        items: selItems,
+        npcCount: selItems.filter(n => !n.isParty && !n.isFaction).length,
+        removableCount: selItems.filter(n => n.removable).length
+      };
+    }
+
+    // Инспектор выбранного узла (персонаж, НПС или фракция)
     let selectedNode = null;
     if (selNode && nodeById.has(selNode)) {
       const sn = nodeById.get(selNode);
-      const snActor = globalThis.game?.actors?.get?.(selNode) || null;
+      const snActor = sn.isFaction ? null : (globalThis.game?.actors?.get?.(selNode) || null);
       const canAddLink = isGM || Boolean(snActor && hasOwnerPerm(snActor, user));
       const gmScopeLabel = isGM && !sn.isParty
-        ? (sn.knownScope === "all" ? "Знаком всем" : (sn.knownScope === "selected" ? `Знаком ${sn.allowedActorIds.length} ПК` : "Скрыт от игроков"))
+        ? (sn.knownScope === "all" ? (sn.isFaction ? "Видна всем" : "Знаком всем") : (sn.knownScope === "selected" ? `Открыта ${sn.allowedActorIds.length} ПК` : "Скрыта от игроков"))
         : "";
       const nodeLinks = edges
         .filter(e => e.fromId === selNode || e.toId === selNode)
         .map(e => {
           const otherId = e.fromId === selNode ? e.toId : e.fromId;
           const other = nodeById.get(otherId) || resolveNodeProfile(otherId, rawReg, user);
+          const score = e.isPersonal ? clampAffinity(e.affinity) : e.trust;
           return {
             id: e.id,
             otherName: other.name,
@@ -329,17 +458,64 @@ export class RelationsGraphApp extends BaseApp {
             color: e.color,
             kindLabel: e.kindLabel,
             label: e.label,
-            trustText: formatTrustSigned(e.trust),
-            trustCls: e.trust > 0 ? "is-pos" : (e.trust < 0 ? "is-neg" : "is-zero")
+            isPersonal: e.isPersonal,
+            trustText: e.isPersonal ? formatAffinitySigned(score) : formatTrustSigned(score),
+            trustCls: score > 0 ? "is-pos" : (score < 0 ? "is-neg" : "is-zero")
           };
         });
+
+      let factionView = null;
+      if (sn.isFaction) {
+        const fac = vis.factions?.[selNode] || rawReg.factions?.[selNode];
+        const partyVal = clampAffinity(fac?.partyStanding ?? 0);
+        const ownedIds = ownedActorIdsForUser(user);
+        const pcs = (globalThis.game?.actors?.contents ?? globalThis.game?.actors ?? [])
+          .filter(a => a && a.type === "character" && a.hasPlayerOwner)
+          .sort((a, b) => a.name.localeCompare(b.name, "ru"));
+        const standingRows = pcs
+          .filter(pc => Object.prototype.hasOwnProperty.call(fac?.standingByActor || {}, pc.id))
+          .map(pc => {
+            const v = clampAffinity(fac.standingByActor[pc.id]);
+            return {
+              id: pc.id, name: pc.name, img: resolveNodeProfile(pc.id, rawReg, user).img,
+              val: v, text: formatAffinitySigned(v), color: affinityColor(v), label: affinityLabel(v)
+            };
+          });
+        const attitudeRows = pcs
+          .filter(pc => Boolean(fac?.playerAttitudes?.[pc.id]))
+          .map(pc => {
+            const att = fac.playerAttitudes[pc.id];
+            const pk = personalKindMeta(att.personalKind);
+            const v = clampAffinity(att.affinity);
+            return {
+              actorId: pc.id, name: pc.name, img: resolveNodeProfile(pc.id, rawReg, user).img,
+              kindLabel: pk.label, kindColor: pk.color,
+              val: v, text: formatAffinitySigned(v), color: affinityColor(v),
+              note: att.note || "", canEdit: isGM || ownedIds.includes(pc.id)
+            };
+          });
+        factionView = {
+          id: selNode,
+          partyStanding: partyVal,
+          partyText: formatAffinitySigned(partyVal),
+          partyLabel: affinityLabel(partyVal),
+          partyColor: affinityColor(partyVal),
+          partyBarPct: Math.round((partyVal + 100) / 2),
+          standingRows,
+          attitudeRows,
+          canSetMyAttitude: isGM || ownedIds.length > 0,
+          gmNote: isGM ? (fac?.gmNote || "") : ""
+        };
+      }
+
       selectedNode = {
         ...sn,
         canAddLink,
-        canManageKnown: isGM && !sn.isParty,
+        canManageKnown: isGM && !sn.isParty && !sn.isFaction,
         allowedCount: sn.allowedActorIds?.length || 0,
-        canRemoveFromBoard: isGM && !sn.isParty && sn.knownScope === "none" && nodeLinks.length === 0 && Boolean(vis.layout?.[selNode]),
+        canRemoveFromBoard: isGM && !sn.isParty && !sn.isFaction && sn.knownScope === "none" && nodeLinks.length === 0 && Boolean(vis.layout?.[selNode]),
         gmScopeLabel,
+        factionView,
         links: nodeLinks
       };
     }
@@ -349,10 +525,13 @@ export class RelationsGraphApp extends BaseApp {
     if (selEdgeObj) {
       const fromP = nodeById.get(selEdgeObj.fromId) || resolveNodeProfile(selEdgeObj.fromId, rawReg, user);
       const toP = nodeById.get(selEdgeObj.toId) || resolveNodeProfile(selEdgeObj.toId, rawReg, user);
-      const km = relationKindMeta(selEdgeObj.kind);
+      const isPersonal = selEdgeObj.bondScope === "personal";
+      const km = linkKindMeta(selEdgeObj);
       const rawLink = rawReg.links.find(x => x.id === selEdgeObj.id) || selEdgeObj;
+      const aff = clampAffinity(selEdgeObj.affinity ?? 0);
       selectedEdge = {
         ...selEdgeObj,
+        isPersonal,
         fromName: fromP.name,
         fromImg: fromP.img,
         toName: toP.name,
@@ -362,8 +541,14 @@ export class RelationsGraphApp extends BaseApp {
         kindLabel: km.label,
         kindShort: km.short,
         kindOptions: RELATION_KINDS.map(k => ({ key: k.key, label: k.label, selected: k.key === selEdgeObj.kind })),
+        personalKindOptions: PERSONAL_RELATION_KINDS.map(k => ({ key: k.key, label: k.label, selected: k.key === (selEdgeObj.personalKind || "colleague") })),
         trustLabel: trustLabel(selEdgeObj.trust),
         trustText: formatTrustSigned(selEdgeObj.trust),
+        affinity: aff,
+        affinityText: formatAffinitySigned(aff),
+        affinityLabel: affinityLabel(aff),
+        affinityColor: affinityColor(aff),
+        affinityPct: Math.round((aff + 100) / 2),
         canEdit: canUserWriteLink(selEdgeObj.fromId, selEdgeObj.toId, rawReg, user, rawLink),
         trustPips: TRUST_SCALE.map(t => ({
           val: t.val,
@@ -378,6 +563,43 @@ export class RelationsGraphApp extends BaseApp {
     const focusName = this.focusActorId ? resolveNodeProfile(this.focusActorId, rawReg, user).name : "";
     const connectFromName = this.connectFromId ? resolveNodeProfile(this.connectFromId, rawReg, user).name : "";
 
+    const kindFilters = RELATION_KINDS.map(k => ({
+      ...k,
+      count: kindCountMap[k.key] || 0,
+      hasLinks: (kindCountMap[k.key] || 0) > 0,
+      active: k.key === this.kindFilter
+    }));
+    const personalKindFilters = PERSONAL_RELATION_KINDS.map(k => ({
+      ...k,
+      filterKey: `p:${k.key}`,
+      count: pKindCountMap[k.key] || 0,
+      hasLinks: (pKindCountMap[k.key] || 0) > 0,
+      active: this.kindFilter === `p:${k.key}`
+    }));
+    const markerDefs = [
+      ...RELATION_KINDS.map(k => ({ id: k.key, color: k.color })),
+      ...PERSONAL_RELATION_KINDS.map(k => ({ id: `p-${k.key}`, color: k.color }))
+    ];
+    const kindFilterByKey = new Map(kindFilters.map(k => [k.key, k]));
+    const legendGroups = [
+      {
+        id: "personal",
+        title: "Личные связи (−100…+100)",
+        icon: "fa-heart-pulse",
+        items: personalKindFilters.map(k => ({ ...k, key: k.filterKey })),
+        total: personalKindFilters.reduce((n, item) => n + item.count, 0)
+      },
+      ...LEGEND_GROUP_DEFS.map(g => {
+        const items = g.keys.map(k => kindFilterByKey.get(k)).filter(Boolean);
+        const total = items.reduce((n, item) => n + item.count, 0);
+        return { ...g, items, total };
+      })
+    ];
+
+    const activeKindFilters = this.scopeFilter === "personal"
+      ? personalKindFilters.map(k => ({ ...k, key: k.filterKey }))
+      : kindFilters.filter(k => !scopedLinks.length || k.count > 0 || k.active);
+
     return {
       isGM,
       nodes,
@@ -385,15 +607,23 @@ export class RelationsGraphApp extends BaseApp {
       hasNodes: nodes.length > 0,
       nodeCount: nodes.length,
       edgeCount: edges.length,
+      officialCount,
+      personalCount,
+      factionCount,
+      scopeFilter: this.scopeFilter,
+      multiSelection,
       selectedNode,
       selectedEdge,
+      dragTool: this.dragTool,
+      isSelectTool: this.dragTool === "select",
       focusName,
       onlyFocusCircle: this.onlyFocusCircle,
       kindFilter: this.kindFilter,
-      kindFilters: RELATION_KINDS.map(k => ({ ...k, count: kindCountMap[k.key] || 0, active: k.key === this.kindFilter })),
-      activeKindFilters: RELATION_KINDS
-        .map(k => ({ ...k, count: kindCountMap[k.key] || 0, active: k.key === this.kindFilter }))
-        .filter(k => !baseLinks.length || k.count > 0 || k.active),
+      hasKindFilter: this.kindFilter !== "all" || this.scopeFilter !== "all",
+      kindFilters,
+      markerDefs,
+      legendGroups,
+      activeKindFilters,
       searchQuery: this.searchQuery,
       showHidden: this.showHidden,
       connectMode: this.connectMode,
@@ -502,9 +732,73 @@ export class RelationsGraphApp extends BaseApp {
         t = setTimeout(() => { this.searchQuery = search.value; this.render(); }, 180);
       });
     }
+    on(".rg-pill[data-scope]", "click", e => {
+      this.scopeFilter = e.currentTarget.dataset.scope || "all";
+      this.kindFilter = "all";
+      this.render();
+    });
     on(".rg-pill[data-kind]", "click", e => {
       this.kindFilter = e.currentTarget.dataset.kind || "all";
       this.render();
+    });
+    const toggleLegKind = e => {
+      const next = e.currentTarget.dataset.kind || "all";
+      if (next === "all") { this.scopeFilter = "all"; this.kindFilter = "all"; }
+      else this.kindFilter = (this.kindFilter === next) ? "all" : next;
+      this.render();
+    };
+    on("[data-act=add-faction]", "click", () => openFactionDialog());
+    on("[data-act=edit-faction]", "click", e => {
+      const fid = e.currentTarget.dataset.fid || "";
+      const fac = loadRelationsRegistry().factions?.[fid];
+      if (fac) openFactionDialog({ faction: fac });
+    });
+    on("[data-act=fac-attitude]", "click", e => {
+      const fid = e.currentTarget.dataset.fid || "";
+      const aid = e.currentTarget.dataset.aid || "";
+      if (fid) openFactionAttitudeDialog({ factionId: fid, actorId: aid });
+    });
+    on("[data-act=fac-standing-step]", "click", async e => {
+      if (!globalThis.game?.user?.isGM) return;
+      const fid = e.currentTarget.dataset.fid || "";
+      const delta = Number(e.currentTarget.dataset.d) || 0;
+      const fac = loadRelationsRegistry().factions?.[fid];
+      if (!fac) return;
+      await upsertFaction({ ...fac, partyStanding: clampAffinity((fac.partyStanding || 0) + delta) });
+    });
+    on("[data-act=set-edge-scope]", "click", async e => {
+      const eid = e.currentTarget.dataset.edgeId || "";
+      const nextScope = e.currentTarget.dataset.bscope === "personal" ? "personal" : "official";
+      const link = loadRelationsRegistry().links.find(l => l.id === eid);
+      if (!link || link.bondScope === nextScope) return;
+      const nextAff = nextScope === "personal" ? (link.affinity || trustToAffinity(link.trust)) : link.affinity;
+      await upsertRelationLink({ ...link, bondScope: nextScope, affinity: clampAffinity(nextAff) });
+    });
+    on("[data-act=set-edge-pkind]", "change", async e => {
+      const eid = e.currentTarget.dataset.edgeId || "";
+      const personalKind = e.currentTarget.value || "colleague";
+      const link = loadRelationsRegistry().links.find(l => l.id === eid);
+      if (!link || link.personalKind === personalKind) return;
+      await upsertRelationLink({ ...link, bondScope: "personal", personalKind });
+    });
+    on("[data-act=set-affinity-range]", "change", async e => {
+      const eid = e.currentTarget.dataset.edgeId || "";
+      const aff = clampAffinity(e.currentTarget.value);
+      const link = loadRelationsRegistry().links.find(l => l.id === eid);
+      if (!link) return;
+      await upsertRelationLink({ ...link, bondScope: "personal", affinity: aff, trust: affinityToTrust(aff) });
+    });
+    on("[data-act=set-affinity-step]", "click", async e => {
+      const eid = e.currentTarget.dataset.edgeId || "";
+      const delta = Number(e.currentTarget.dataset.d) || 0;
+      const link = loadRelationsRegistry().links.find(l => l.id === eid);
+      if (!link) return;
+      const aff = clampAffinity((link.affinity || 0) + delta);
+      await upsertRelationLink({ ...link, bondScope: "personal", affinity: aff, trust: affinityToTrust(aff) });
+    });
+    on(".rg-leg-card[data-kind], .rg-leg-reset[data-kind]", "click", toggleLegKind);
+    on(".rg-leg-card[data-kind]", "keydown", e => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleLegKind(e); }
     });
     on("[data-act=toggle-circle]", "click", () => {
       this.onlyFocusCircle = !this.onlyFocusCircle;
@@ -514,6 +808,77 @@ export class RelationsGraphApp extends BaseApp {
     on("[data-act=toggle-hidden]", "click", () => {
       this.showHidden = !this.showHidden;
       this.render();
+    });
+    on("[data-act=toggle-drag-tool]", "click", () => {
+      this.dragTool = this.dragTool === "select" ? "pan" : "select";
+      this.render();
+    });
+    on("[data-act=multi-clear]", "click", () => {
+      this._setSelection([]);
+      this.render();
+    });
+    on("[data-act=multi-drop-one]", "click", e => {
+      e.stopPropagation();
+      const nid = e.currentTarget.dataset.nid || "";
+      if (!nid) return;
+      const next = [...this.selectedNodeIds].filter(id => id !== nid);
+      this._setSelection(next);
+      this.render();
+    });
+    on("[data-act=multi-arrange]", "click", async e => {
+      const mode = e.currentTarget.dataset.mode || "row";
+      const ids = [...this.selectedNodeIds];
+      if (ids.length < 2) return;
+      const arranged = arrangeNodesGroup(this._lastPositions, ids, mode);
+      const movedKeys = Object.keys(arranged);
+      if (!movedKeys.length) return;
+      const pinnedBatch = {};
+      for (const [id, pt] of Object.entries(this._lastPositions || {})) {
+        if (!Number.isFinite(pt?.x) || !Number.isFinite(pt?.y)) continue;
+        const nextPt = arranged[id] || { x: Math.round(pt.x), y: Math.round(pt.y) };
+        this._lastPositions[id] = nextPt;
+        this._localPos[id] = { x: nextPt.x, y: nextPt.y };
+        pinnedBatch[id] = { x: nextPt.x, y: nextPt.y, pinned: true };
+      }
+      if (globalThis.game?.user?.isGM) {
+        await saveRelationsLayout(pinnedBatch);
+      } else {
+        this.render();
+      }
+    });
+    on("[data-act=multi-scope]", "click", async e => {
+      if (!globalThis.game?.user?.isGM) return;
+      const scope = e.currentTarget.dataset.scope === "all" ? "all" : "none";
+      const reg = loadRelationsRegistry();
+      const user = globalThis.game?.user;
+      const npcIds = [...this.selectedNodeIds].filter(id => {
+        const p = resolveNodeProfile(id, reg, user);
+        return !p.isParty && !p.isFaction;
+      });
+      if (!npcIds.length) return;
+      const ok = await batchSetKnownNpcScope(npcIds, scope);
+      if (ok) {
+        ui.notifications?.info(scope === "all" ? `Открыто всем игрокам: ${npcIds.length} НПС.` : `Скрыто от игроков: ${npcIds.length} НПС.`);
+      }
+    });
+    on("[data-act=multi-remove]", "click", async () => {
+      if (!globalThis.game?.user?.isGM) return;
+      const reg = loadRelationsRegistry();
+      const user = globalThis.game?.user;
+      const linked = new Set();
+      for (const l of (reg.links || [])) { linked.add(l.fromId); linked.add(l.toId); }
+      const removable = [...this.selectedNodeIds].filter(id => {
+        const p = resolveNodeProfile(id, reg, user);
+        return !p.isParty && !p.isFaction && p.knownScope === "none" && !linked.has(id) && Boolean(reg.layout?.[id]);
+      });
+      if (!removable.length) return;
+      for (const id of removable) delete this._localPos[id];
+      const remSet = new Set(removable);
+      this._setSelection([...this.selectedNodeIds].filter(id => !remSet.has(id)));
+      const ok = await saveRelationsLayout({}, { removeNodeIds: removable });
+      if (ok) {
+        ui.notifications?.info(`Убрано со схемы: ${removable.length}.`);
+      }
     });
     on("[data-act=connect-mode]", "click", () => {
       if (this.connectMode) {
@@ -604,17 +969,16 @@ export class RelationsGraphApp extends BaseApp {
       const nid = e.currentTarget.dataset.nid || "";
       if (!nid || !globalThis.game?.user?.isGM) return;
       delete this._localPos[nid];
+      this._setSelection([...this.selectedNodeIds].filter(id => id !== nid));
       await saveRelationsLayout({}, { removeNodeId: nid });
-      if (this.selectedNodeId === nid) this.selectedNodeId = "";
     });
     on("[data-act=sel-node]", "click", e => {
-      this.selectedNodeId = e.currentTarget.dataset.nid || "";
-      this.selectedEdgeId = "";
+      this._setSelection([e.currentTarget.dataset.nid || ""]);
       this.render();
     });
     on(".rg-insp-row[data-edge-id]", "click", e => {
+      this._setSelection([]);
       this.selectedEdgeId = e.currentTarget.dataset.edgeId || "";
-      this.selectedNodeId = "";
       this.render();
     });
     on("[data-act=edit-edge]", "click", e => {
@@ -674,8 +1038,8 @@ export class RelationsGraphApp extends BaseApp {
 
     // Клик по рёбрам (линия + закреплённая на ней подпись внутри одного <g class="rg-edge">)
     const selectEdge = (eid) => {
+      this._setSelection([]);
       this.selectedEdgeId = eid;
-      this.selectedNodeId = "";
       this.render();
     };
     on(".rg-edge[data-edge-id]", "click", e => { e.stopPropagation(); selectEdge(e.currentTarget.dataset.edgeId || ""); });
@@ -782,8 +1146,7 @@ export class RelationsGraphApp extends BaseApp {
         // Сбросили на пустое место карты — размещаем ровно в точке курсора
         if (this.onlyFocusCircle) this.onlyFocusCircle = false;
         this._localPos[dropped.id] = { x: wx, y: wy };
-        this.selectedNodeId = dropped.id;
-        this.selectedEdgeId = "";
+        this._setSelection([dropped.id]);
         this._needsFit = false;
         const ok = await saveRelationsLayout({ [dropped.id]: { x: wx, y: wy, pinned: true } });
         if (ok) {
@@ -820,15 +1183,50 @@ export class RelationsGraphApp extends BaseApp {
     if (this._onKeyDown) {
       globalThis.window?.removeEventListener?.("keydown", this._onKeyDown);
     }
+    if (this._onKeyUp) {
+      globalThis.window?.removeEventListener?.("keyup", this._onKeyUp);
+    }
+    const isTypingTarget = (t) => Boolean(t?.closest?.("input, textarea, select, [contenteditable]"));
     this._onKeyDown = (ev) => {
-      if (ev.key === "Escape" && this.connectMode) {
-        this.connectMode = false;
-        this.connectFromId = "";
-        clearWirePreview();
-        this.render();
+      if (isTypingTarget(ev.target)) return;
+      if (ev.key === "Escape") {
+        if (this.connectMode) {
+          this.connectMode = false;
+          this.connectFromId = "";
+          clearWirePreview();
+          this.render();
+        } else if (this.selectedNodeIds.size || this.selectedNodeId || this.selectedEdgeId) {
+          this._setSelection([]);
+          this.selectedEdgeId = "";
+          this.render();
+        }
+        return;
+      }
+      const inWindow = Boolean(this.element?.contains?.(globalThis.document?.activeElement) || this.element?.matches?.(":hover"));
+      if (!inWindow) return;
+      if ((ev.ctrlKey || ev.metaKey) && String(ev.key || "").toLowerCase() === "a") {
+        const allIds = [...root.querySelectorAll(".rg-node[data-node-id]")].map(el => el.dataset.nodeId).filter(Boolean);
+        if (allIds.length) {
+          ev.preventDefault();
+          this._setSelection(allIds);
+          this.render();
+        }
+        return;
+      }
+      if (ev.code === "Space" && !ev.repeat) {
+        this._spaceHeld = true;
+        vp.classList.add("is-space-pan");
+        ev.preventDefault();
+      }
+    };
+    this._onKeyUp = (ev) => {
+      if (ev.code === "Space" && this._spaceHeld) {
+        this._spaceHeld = false;
+        vp.classList.remove("is-space-pan");
       }
     };
     globalThis.window?.addEventListener?.("keydown", this._onKeyDown);
+    globalThis.window?.addEventListener?.("keyup", this._onKeyUp);
 
     if (this.connectMode && this.connectFromId && wirePreview) {
       vp.addEventListener("pointermove", (ev) => {
@@ -857,55 +1255,150 @@ export class RelationsGraphApp extends BaseApp {
         wirePreview.setAttribute("d", c.path);
       });
       vp.addEventListener("pointerleave", clearWirePreview);
-      vp.addEventListener("contextmenu", (ev) => {
-        if (!this.connectMode) return;
+    }
+
+    // Индексация узлов для мгновенной подсветки рамкой и группового перетаскивания
+    const nodeElMap = new Map();
+    root.querySelectorAll(".rg-node[data-node-id]").forEach(el => {
+      if (el.dataset.nodeId) nodeElMap.set(el.dataset.nodeId, el);
+    });
+
+    const marqueeEl = vp.querySelector(".rg-marquee");
+    let panDrag = null;
+    let marquee = null;
+    let suppressCtxUntil = 0;
+
+    const marqueeWorldRect = (m) => ({
+      x1: (Math.min(m.x0, m.x1) - this.panX) / this.zoom,
+      y1: (Math.min(m.y0, m.y1) - this.panY) / this.zoom,
+      x2: (Math.max(m.x0, m.x1) - this.panX) / this.zoom,
+      y2: (Math.max(m.y0, m.y1) - this.panY) / this.zoom
+    });
+
+    const clearMarqueeVisual = () => {
+      vp.classList.remove("is-marqueeing");
+      if (marqueeEl) marqueeEl.style.display = "none";
+      nodeElMap.forEach(el => el.classList.remove("is-marquee-hit"));
+    };
+
+    vp.addEventListener("contextmenu", (ev) => {
+      if (this.connectMode) {
         ev.preventDefault();
         this.connectMode = false;
         this.connectFromId = "";
         clearWirePreview();
         this.render();
-      });
-    }
+        return;
+      }
+      if (Date.now() < suppressCtxUntil || !ev.target.closest(".rg-node")) {
+        ev.preventDefault();
+      }
+    });
 
-    let panDrag = null;
     vp.addEventListener("pointerdown", (ev) => {
       clearDropHighlight();
-      if (ev.button !== 0 && ev.button !== 1) return;
+      if (ev.button !== 0 && ev.button !== 1 && ev.button !== 2) return;
       if (ev.target.closest(".rg-node, .rg-elbl-g, .rg-zoom-hud, .rg-conn-hint")) return;
-      panDrag = { sx: ev.clientX, sy: ev.clientY, px: this.panX, py: this.panY, moved: false };
-      vp.classList.add("is-panning");
-      vp.setPointerCapture?.(ev.pointerId);
+      vp.focus?.({ preventScroll: true });
+
+      const wantPan = ev.button === 1 || ev.button === 2
+        || (ev.button === 0 && (this.connectMode || this._spaceHeld || (this.dragTool === "pan" && !ev.shiftKey)));
+      if (wantPan) {
+        panDrag = { sx: ev.clientX, sy: ev.clientY, px: this.panX, py: this.panY, button: ev.button, moved: false };
+        vp.classList.add("is-panning");
+        vp.setPointerCapture?.(ev.pointerId);
+        return;
+      }
+
+      if (ev.button === 0 && !this.connectMode) {
+        const rect = vp.getBoundingClientRect();
+        const x0 = ev.clientX - rect.left;
+        const y0 = ev.clientY - rect.top;
+        marquee = { x0, y0, x1: x0, y1: y0, rect, additive: Boolean(ev.shiftKey), moved: false };
+        vp.setPointerCapture?.(ev.pointerId);
+      }
     });
+
     vp.addEventListener("pointermove", (ev) => {
-      if (!panDrag) return;
-      const dx = ev.clientX - panDrag.sx;
-      const dy = ev.clientY - panDrag.sy;
-      if (Math.hypot(dx, dy) > 4) panDrag.moved = true;
-      this.panX = panDrag.px + dx;
-      this.panY = panDrag.py + dy;
-      this._applyStageTransform(root);
+      if (panDrag) {
+        const dx = ev.clientX - panDrag.sx;
+        const dy = ev.clientY - panDrag.sy;
+        if (Math.hypot(dx, dy) > 4) panDrag.moved = true;
+        this.panX = panDrag.px + dx;
+        this.panY = panDrag.py + dy;
+        this._applyStageTransform(root);
+        return;
+      }
+      if (!marquee) return;
+      const x1 = Math.max(0, Math.min(marquee.rect.width, ev.clientX - marquee.rect.left));
+      const y1 = Math.max(0, Math.min(marquee.rect.height, ev.clientY - marquee.rect.top));
+      marquee.x1 = x1;
+      marquee.y1 = y1;
+      if (!marquee.moved && Math.hypot(x1 - marquee.x0, y1 - marquee.y0) > 5) {
+        marquee.moved = true;
+        vp.classList.add("is-marqueeing");
+      }
+      if (!marquee.moved) return;
+      const left = Math.min(marquee.x0, x1);
+      const top = Math.min(marquee.y0, y1);
+      const w = Math.abs(x1 - marquee.x0);
+      const h = Math.abs(y1 - marquee.y0);
+      if (marqueeEl) {
+        marqueeEl.style.display = "block";
+        marqueeEl.style.left = `${Math.round(left)}px`;
+        marqueeEl.style.top = `${Math.round(top)}px`;
+        marqueeEl.style.width = `${Math.round(w)}px`;
+        marqueeEl.style.height = `${Math.round(h)}px`;
+      }
+      const hits = new Set(selectNodesInRect(this._lastPositions, marqueeWorldRect(marquee), { pad: 28 }));
+      nodeElMap.forEach((el, id) => {
+        el.classList.toggle("is-marquee-hit", hits.has(id));
+      });
     });
-    const endPan = (ev) => {
-      if (!panDrag) return;
-      const wasMoved = panDrag.moved;
-      panDrag = null;
-      vp.classList.remove("is-panning");
-      try { vp.releasePointerCapture?.(ev.pointerId); } catch { /* ignore */ }
-      if (!wasMoved) {
-        if (this.connectMode) {
-          this.connectMode = false;
-          this.connectFromId = "";
-          clearWirePreview();
-          this.render();
-        } else if (this.selectedNodeId || this.selectedEdgeId) {
-          this.selectedNodeId = "";
-          this.selectedEdgeId = "";
-          this.render();
+
+    const endVpGesture = (ev) => {
+      if (panDrag) {
+        const wasMoved = panDrag.moved;
+        const btn = panDrag.button;
+        panDrag = null;
+        vp.classList.remove("is-panning");
+        try { vp.releasePointerCapture?.(ev.pointerId); } catch { /* ignore */ }
+        if (btn === 2 && wasMoved) suppressCtxUntil = Date.now() + 260;
+        if (!wasMoved && btn === 0) {
+          if (this.connectMode) {
+            this.connectMode = false;
+            this.connectFromId = "";
+            clearWirePreview();
+            this.render();
+          } else if (this.selectedNodeIds.size || this.selectedNodeId || this.selectedEdgeId) {
+            this._setSelection([]);
+            this.selectedEdgeId = "";
+            this.render();
+          }
         }
+        return;
+      }
+      if (!marquee) return;
+      const m = marquee;
+      marquee = null;
+      clearMarqueeVisual();
+      try { vp.releasePointerCapture?.(ev.pointerId); } catch { /* ignore */ }
+      if (m.moved) {
+        const hits = selectNodesInRect(this._lastPositions, marqueeWorldRect(m), { pad: 28 });
+        const nextIds = m.additive ? [...this.selectedNodeIds, ...hits] : hits;
+        this._setSelection(nextIds);
+        if (!nextIds.length) this.selectedEdgeId = "";
+        this.render();
+        return;
+      }
+      if (!m.additive && (this.selectedNodeIds.size || this.selectedNodeId || this.selectedEdgeId)) {
+        this._setSelection([]);
+        this.selectedEdgeId = "";
+        this.render();
       }
     };
-    vp.addEventListener("pointerup", endPan);
-    vp.addEventListener("pointercancel", endPan);
+    vp.addEventListener("pointerup", endVpGesture);
+    vp.addEventListener("pointercancel", endVpGesture);
 
     // Предварительная индексация рёбер (линия + закреплённый текст внутри <g class="rg-edge">) для 60 FPS перетаскивания
     const edgesByNode = new Map();
@@ -913,10 +1406,12 @@ export class RelationsGraphApp extends BaseApp {
       const fid = g.dataset.from;
       const tid = g.dataset.to;
       if (!fid || !tid) return;
+      const mutual = !g.querySelector(".rg-edge-line")?.getAttribute("marker-end");
       const entry = {
         fid,
         tid,
-        mutual: !g.querySelector(".rg-edge-line")?.getAttribute("marker-end"),
+        mutual,
+        offset: Number(g.dataset.offset) || (mutual ? 16 : 26),
         paths: [...g.querySelectorAll("path")],
         tag: g.querySelector(".rg-elbl-g")
       };
@@ -926,18 +1421,22 @@ export class RelationsGraphApp extends BaseApp {
       if (tid !== fid) edgesByNode.get(tid).push(entry);
     });
 
-    const updateConnectedEdgesDom = (nid, nx, ny) => {
+    const updateConnectedEdgesBatch = (movedIds) => {
       const curPos = this._lastPositions;
-      curPos[nid] = { x: nx, y: ny };
-      const list = edgesByNode.get(nid);
-      if (!list) return;
-      for (const e of list) {
-        const pa = curPos[e.fid];
-        const pb = curPos[e.tid];
-        if (!pa || !pb) continue;
-        const c = _edgeCurve(pa.x, pa.y, pb.x, pb.y, e.mutual ? 16 : 26);
-        for (const p of e.paths) p.setAttribute("d", c.path);
-        if (e.tag) e.tag.setAttribute("transform", `translate(${c.mx} ${c.my})`);
+      const seenEdges = new Set();
+      for (const nid of movedIds) {
+        const list = edgesByNode.get(nid);
+        if (!list) continue;
+        for (const e of list) {
+          if (seenEdges.has(e)) continue;
+          seenEdges.add(e);
+          const pa = curPos[e.fid];
+          const pb = curPos[e.tid];
+          if (!pa || !pb) continue;
+          const c = _edgeCurve(pa.x, pa.y, pb.x, pb.y, e.offset);
+          for (const p of e.paths) p.setAttribute("d", c.path);
+          if (e.tag) e.tag.setAttribute("transform", `translate(${c.mx} ${c.my})`);
+        }
       }
     };
 
@@ -948,9 +1447,15 @@ export class RelationsGraphApp extends BaseApp {
         ev.stopPropagation();
         clearDropHighlight();
         const nid = nodeEl.dataset.nodeId;
-        const p = this._lastPositions[nid] || { x: Number(nodeEl.dataset.wx) || 0, y: Number(nodeEl.dataset.wy) || 0 };
-        drag = { nid, sx: ev.clientX, sy: ev.clientY, ox: p.x, oy: p.y, nx: p.x, ny: p.y, moved: false, raf: 0 };
-        nodeEl.classList.add("is-dragging");
+        const isGroup = !this.connectMode && !ev.shiftKey && this.selectedNodeIds.has(nid) && this.selectedNodeIds.size > 1;
+        const dragIds = isGroup ? [...this.selectedNodeIds].filter(id => nodeElMap.has(id)) : [nid];
+        const items = dragIds.map(id => {
+          const el = nodeElMap.get(id) || nodeEl;
+          const p = this._lastPositions[id] || { x: Number(el.dataset.wx) || 0, y: Number(el.dataset.wy) || 0 };
+          return { id, el, ox: p.x, oy: p.y, nx: p.x, ny: p.y };
+        });
+        drag = { nid, ids: dragIds, items, sx: ev.clientX, sy: ev.clientY, moved: false, shiftKey: Boolean(ev.shiftKey), raf: 0 };
+        for (const it of items) it.el.classList.add("is-dragging");
         vp.classList.add("is-dragging-node");
         nodeEl.setPointerCapture?.(ev.pointerId);
       });
@@ -960,16 +1465,21 @@ export class RelationsGraphApp extends BaseApp {
         const dy = (ev.clientY - drag.sy) / this.zoom;
         if (Math.hypot(dx, dy) > 4) drag.moved = true;
         if (!drag.moved) return;
-        drag.nx = Math.round(drag.ox + dx);
-        drag.ny = Math.round(drag.oy + dy);
+        for (const it of drag.items) {
+          it.nx = Math.round(it.ox + dx);
+          it.ny = Math.round(it.oy + dy);
+        }
         if (!drag.raf) {
           drag.raf = requestAnimationFrame(() => {
             if (!drag) return;
             drag.raf = 0;
-            nodeEl.dataset.wx = String(drag.nx);
-            nodeEl.dataset.wy = String(drag.ny);
-            nodeEl.style.transform = `translate3d(${Math.round(this.panX + drag.nx * this.zoom)}px,${Math.round(this.panY + drag.ny * this.zoom)}px,0) translate(-50%,-50%)`;
-            updateConnectedEdgesDom(drag.nid, drag.nx, drag.ny);
+            for (const it of drag.items) {
+              it.el.dataset.wx = String(it.nx);
+              it.el.dataset.wy = String(it.ny);
+              it.el.style.transform = `translate3d(${Math.round(this.panX + it.nx * this.zoom)}px,${Math.round(this.panY + it.ny * this.zoom)}px,0) translate(-50%,-50%)`;
+              this._lastPositions[it.id] = { x: it.nx, y: it.ny };
+            }
+            updateConnectedEdgesBatch(drag.ids);
           });
         }
       });
@@ -978,26 +1488,34 @@ export class RelationsGraphApp extends BaseApp {
         const d = drag;
         drag = null;
         if (d.raf) { cancelAnimationFrame(d.raf); d.raf = 0; }
-        nodeEl.classList.remove("is-dragging");
+        for (const it of d.items) it.el.classList.remove("is-dragging");
         vp.classList.remove("is-dragging-node");
         try { nodeEl.releasePointerCapture?.(ev.pointerId); } catch { /* ignore */ }
 
         if (d.moved) {
-          nodeEl.dataset.wx = String(d.nx);
-          nodeEl.dataset.wy = String(d.ny);
-          nodeEl.style.transform = `translate3d(${Math.round(this.panX + d.nx * this.zoom)}px,${Math.round(this.panY + d.ny * this.zoom)}px,0) translate(-50%,-50%)`;
-          updateConnectedEdgesDom(d.nid, d.nx, d.ny);
+          const movedMap = new Map();
+          for (const it of d.items) {
+            it.el.dataset.wx = String(it.nx);
+            it.el.dataset.wy = String(it.ny);
+            it.el.style.transform = `translate3d(${Math.round(this.panX + it.nx * this.zoom)}px,${Math.round(this.panY + it.ny * this.zoom)}px,0) translate(-50%,-50%)`;
+            this._lastPositions[it.id] = { x: it.nx, y: it.ny };
+            movedMap.set(it.id, { x: it.nx, y: it.ny });
+          }
+          updateConnectedEdgesBatch(d.ids);
           // Фиксируем текущие координаты ВСЕХ узлов на карте, чтобы остальные не пересчитывались и не разбегались
           const pinnedBatch = {};
           for (const [id, pt] of Object.entries(this._lastPositions || {})) {
             if (!Number.isFinite(pt?.x) || !Number.isFinite(pt?.y)) continue;
-            const px = id === d.nid ? d.nx : Math.round(pt.x);
-            const py = id === d.nid ? d.ny : Math.round(pt.y);
+            const mv = movedMap.get(id);
+            const px = mv ? mv.x : Math.round(pt.x);
+            const py = mv ? mv.y : Math.round(pt.y);
             this._localPos[id] = { x: px, y: py };
             pinnedBatch[id] = { x: px, y: py, pinned: true };
           }
-          this._localPos[d.nid] = { x: d.nx, y: d.ny };
-          pinnedBatch[d.nid] = { x: d.nx, y: d.ny, pinned: true };
+          for (const [id, mv] of movedMap.entries()) {
+            this._localPos[id] = { x: mv.x, y: mv.y };
+            pinnedBatch[id] = { x: mv.x, y: mv.y, pinned: true };
+          }
           if (globalThis.game?.user?.isGM) {
             await saveRelationsLayout(pinnedBatch);
           }
@@ -1029,8 +1547,16 @@ export class RelationsGraphApp extends BaseApp {
           return;
         }
 
-        this.selectedNodeId = d.nid;
-        this.selectedEdgeId = "";
+        if (d.shiftKey) {
+          const next = new Set(this.selectedNodeIds);
+          if (next.has(d.nid)) next.delete(d.nid);
+          else next.add(d.nid);
+          this._setSelection([...next]);
+          this.render();
+          return;
+        }
+
+        this._setSelection([d.nid]);
         this.render();
       };
       nodeEl.addEventListener("pointerup", finishNode);

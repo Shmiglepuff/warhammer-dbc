@@ -17,7 +17,7 @@ export function cancelViewAnim() {
   if (typeof resolve === "function") resolve(false);
 }
 
-export function setView(v, rerender = true) {
+export function setView(v, _rerender = false) {
   const rawA = atlasRaw();
   const { w: cw, h: ch } = atlasSize(rawA);
   const w = Math.max(220, Math.min(maxZoomW(rawA), v.w)), h = w * (ch / cw);
@@ -27,7 +27,6 @@ export function setView(v, rerender = true) {
   D.view = { x, y, w, h };
   const svg = typeof document !== "undefined" ? document.querySelector(`#${EL_ID} .sx-map`) : null;
   svg?.setAttribute("viewBox", `${D.view.x} ${D.view.y} ${D.view.w} ${D.view.h}`);
-  if (rerender) scheduleMap();
 }
 
 export function centerOn(p, w) {
@@ -97,6 +96,7 @@ export async function enterSystem(id, { animate = true } = {}) {
 export function exitSystem() {
   if (D.layer !== "system") return;
   ++_enterSeq;
+  stopSystemOrbitLoop();
   cancelViewAnim();
   const rawA = atlasRaw();
   const { w: cw, h: ch } = atlasSize(rawA);
@@ -119,6 +119,76 @@ export function svFit(host) {
   return { s, x: w / 2 - 700 * s, y: h / 2 - 700 * s };
 }
 
+function currentOrbitElapsedSec(now = performance.now()) {
+  const activeMs = _orbitEpoch ? (now - _orbitEpoch) : 0;
+  return (activeMs + _orbitPausedMs) / 1000;
+}
+
+/** Проецирует все тела и SVG-орбиты системы в 1:1 экранные пиксели (без GPU-растягивания transform:scale). */
+function projectSystemScene(host, now = performance.now()) {
+  if (!host || !RT.svCam) return;
+  const { x, y, s } = RT.svCam;
+  const vw = host.clientWidth || 1000;
+  const vh = host.clientHeight || 600;
+  const elapsedSec = currentOrbitElapsedSec(now);
+
+  host.style.setProperty("--sv-s", s.toFixed(4));
+  host.style.setProperty("--inv", "1");
+
+  const svg = host.querySelector(".sv-back");
+  if (svg && s > 0) {
+    svg.setAttribute("viewBox", `${(-x / s).toFixed(2)} ${(-y / s).toFixed(2)} ${(vw / s).toFixed(2)} ${(vh / s).toFixed(2)}`);
+  }
+
+  const statics = host.querySelectorAll(".sv-proj");
+  for (let i = 0; i < statics.length; i++) {
+    const n = statics[i];
+    const wx = Number(n.dataset.wx), wy = Number(n.dataset.wy);
+    if (Number.isFinite(wx) && Number.isFinite(wy)) {
+      n.style.left = `${(x + wx * s).toFixed(2)}px`;
+      n.style.top = `${(y + wy * s).toFixed(2)}px`;
+    }
+  }
+
+  const orbs = host.querySelectorAll(".sv-orb-hd");
+  for (let i = 0; i < orbs.length; i++) {
+    const o = orbs[i];
+    const cx = Number(o.dataset.cx) || 700;
+    const cy = Number(o.dataset.cy) || 700;
+    const r = Number(o.dataset.r) || 100;
+    const a0 = Number(o.dataset.a0) || 0;
+    const dur = Math.max(10, Number(o.dataset.dur) || 180);
+    const deg = (a0 + (elapsedSec / dur) * 360) % 360;
+    const rad = (deg * Math.PI) / 180;
+    const wx = cx + Math.sin(rad) * r;
+    const wy = cy - Math.cos(rad) * r;
+    o.style.left = `${(x + wx * s).toFixed(2)}px`;
+    o.style.top = `${(y + wy * s).toFixed(2)}px`;
+    const umbra = o.querySelector(".sv-umbra");
+    if (umbra) umbra.style.rotate = `${deg.toFixed(1)}deg`;
+  }
+
+  const moons = host.querySelectorAll(".sv-moon-hd");
+  for (let i = 0; i < moons.length; i++) {
+    const m = moons[i];
+    const mr = Number(m.dataset.mr) || 24;
+    const a0 = Number(m.dataset.ma0) || 0;
+    const md = Math.max(10, Number(m.dataset.md) || 80);
+    const rad = (((a0 + (elapsedSec / md) * 360) % 360) * Math.PI) / 180;
+    m.style.left = `${(Math.sin(rad) * mr * s).toFixed(2)}px`;
+    m.style.top = `${(-Math.cos(rad) * mr * s).toFixed(2)}px`;
+  }
+
+  const belts = host.querySelectorAll(".sv-belt-hd");
+  for (let i = 0; i < belts.length; i++) {
+    const b = belts[i];
+    const a0 = Number(b.dataset.a0) || 0;
+    const dur = Math.max(30, Number(b.dataset.dur) || 600);
+    const img = b.querySelector(".sv-belt-art");
+    if (img) img.style.rotate = `${((a0 + (elapsedSec / dur) * 360) % 360).toFixed(2)}deg`;
+  }
+}
+
 export function applyCam(host) {
   if (!RT.svCam || RT.svCam.id !== D.sysId) RT.svCam = { id: D.sysId, ...svFit(host) };
   const fit = svFit(host);
@@ -128,12 +198,55 @@ export function applyCam(host) {
   RT.svCam.x = Math.max(cx - maxPan, Math.min(cx + maxPan, RT.svCam.x));
   RT.svCam.y = Math.max(cy - maxPan, Math.min(cy + maxPan, RT.svCam.y));
   const cam = host.querySelector(".sv-cam");
-  if (cam) cam.style.transform = `translate(${RT.svCam.x}px, ${RT.svCam.y}px) scale(${RT.svCam.s})`;
-  host.style.setProperty("--inv", (1 / RT.svCam.s).toFixed(4));
+  if (cam) cam.style.transform = "";
+  projectSystemScene(host);
   const bg = host.querySelector(".sv-bg");
   host.classList.toggle("zoomed", RT.svCam.s > fit.s * 1.8);
   if (bg) {
     bg.style.transform = `translate(${((RT.svCam.x - fit.x) * 0.08).toFixed(1)}px, ${((RT.svCam.y - fit.y) * 0.08).toFixed(1)}px) scale(${(1 + Math.log2(Math.max(0.2, RT.svCam.s / fit.s)) * 0.05).toFixed(3)})`;
+  }
+}
+
+let _orbitRaf = 0;
+let _orbitLast = 0;
+let _orbitEpoch = 0;
+let _orbitPausedMs = 0;
+
+export function stopSystemOrbitLoop() {
+  if (_orbitRaf && typeof cancelAnimationFrame === "function") cancelAnimationFrame(_orbitRaf);
+  _orbitRaf = 0;
+}
+
+function tickSystemOrbits(now) {
+  _orbitRaf = 0;
+  if (!D.open || D.tab !== "map" || D.layer !== "system" || !D.spin) return;
+  if (document.documentElement?.classList?.contains("wh-anim-off")) return;
+  const host = document.querySelector(`#${EL_ID} .sx-sysview`);
+  if (!host?.isConnected) return;
+  if (!_orbitEpoch) _orbitEpoch = now;
+  if (now - _orbitLast >= 33) {
+    _orbitLast = now;
+    projectSystemScene(host, now);
+  }
+  _orbitRaf = requestAnimationFrame(tickSystemOrbits);
+}
+
+function syncSystemOrbitLoop() {
+  if (typeof requestAnimationFrame !== "function") return;
+  const shouldRun = D.open && D.tab === "map" && D.layer === "system" && D.spin
+    && !document.documentElement?.classList?.contains("wh-anim-off");
+  if (!shouldRun) {
+    if (_orbitEpoch) {
+      _orbitPausedMs += performance.now() - _orbitEpoch;
+      _orbitEpoch = 0;
+    }
+    stopSystemOrbitLoop();
+    return;
+  }
+  if (!_orbitRaf) {
+    _orbitEpoch = performance.now();
+    _orbitLast = 0;
+    _orbitRaf = requestAnimationFrame(tickSystemOrbits);
   }
 }
 
@@ -146,6 +259,8 @@ export function renderSystemLayer(el, ctx) {
   const { html, sig } = systemLayerHTML(actor, { isGM: game.user.isGM, sel: D.body || "", ships });
   host.classList.toggle("paused", !D.spin);
   if (sig !== RT.svSig || !host.querySelector(".sv-cam")) {
+    _orbitPausedMs = 0;
+    _orbitEpoch = 0;
     host.innerHTML = `<div class="sv-bg" style="background-image:url('${systemBackdrop(actor.id)}')"></div>` + html + `<div class="sv-hover"></div><div class="sv-ctl">
       <a data-act="sv-spin" data-tooltip="${D.spin ? "Остановить орбиты" : "Запустить орбиты"}"><i class="fa-solid ${D.spin ? "fa-pause" : "fa-play"}"></i></a>
       <a data-act="sv-zoom" data-z="1.25" data-tooltip="Приблизить"><i class="fa-solid fa-plus"></i></a>
@@ -161,6 +276,7 @@ export function renderSystemLayer(el, ctx) {
   }
   if (D.sel?.kind === "ship") host.querySelectorAll(`[data-ship="${D.sel.id}"]`).forEach(e => e.classList.add("sel"));
   applyCam(host);
+  syncSystemOrbitLoop();
 }
 
 export function svZoom(host, f, cx, cy) {
@@ -168,7 +284,7 @@ export function svZoom(host, f, cx, cy) {
   const r = host.getBoundingClientRect();
   const mx = (cx ?? r.left + r.width / 2) - r.left, my = (cy ?? r.top + r.height / 2) - r.top;
   const fit = svFit(host).s;
-  const ns = Math.max(fit * 0.55, Math.min(fit * 7, RT.svCam.s * f));
+  const ns = Math.max(fit * 0.55, Math.min(fit * 4.6, RT.svCam.s * f));
   if (f < 1 && RT.svCam.s <= fit * 0.62) { exitSystem(); return; }
   const k = ns / RT.svCam.s;
   RT.svCam = { ...RT.svCam, s: ns, x: mx - (mx - RT.svCam.x) * k, y: my - (my - RT.svCam.y) * k };

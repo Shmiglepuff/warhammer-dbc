@@ -5,6 +5,7 @@ import { registerActionWheel } from "../apps/action-wheel/boot.mjs";
 import { initSectorDrawer, toggleSectorDrawer } from "../apps/sector/boot.mjs";
 import { initTokenVariants } from "../apps/token-variants.mjs";
 import { initSelectSkin } from "../ui/select-skin.mjs";
+import { initSmoothThumbs } from "../ui/smooth-thumbs.mjs";
 import { registerCogitatorAudioSettings, initCogitatorAudio } from "../ui/cogitator-audio.mjs";
 import { veilShift } from "../helpers/veil-state.mjs";
 import { initVeilBoot, openTarotReader, openVeilMystic } from "../apps/veil/boot.mjs";
@@ -37,6 +38,7 @@ const openRigManager    = (...a) => import("../apps/rig-manager.mjs").then(m => 
 const openSurgeon       = (...a) => import("../apps/surgeon.mjs").then(m => m.openSurgeon(...a));
 const openBattleHQ      = (...a) => import("../apps/battle-hq.mjs").then(m => m.openBattleHQ(...a));
 const openCommandConsole = (...a) => import("../apps/command-console.mjs").then(m => m.openCommandConsole(...a));
+const openTradeExchange  = (...a) => import("../apps/trade-exchange.mjs").then(m => m.openTradeExchange(...a));
 const migrateWeaponGrips = (...a) => import("../migrations/weapon-grips.mjs").then(m => m.migrateWeaponGrips(...a));
 
 let _nexusMod = null;
@@ -48,7 +50,7 @@ export const refreshSceneNexus = () => { _nexusMod?.refreshSceneNexus?.(); };
 // ── Кнопка «Обзор звёздных систем» в меню управления сценой ───────────────────
 // Доступ-фолбэк (на случай иной версии API контролов): game.warhammerDBC.openSystemsOverview()
 Hooks.once("ready", () => {
-  game.warhammerDBC = foundry.utils.mergeObject(game.warhammerDBC || {}, { openSystemsOverview, toggleSectorDrawer, openCraftWorkshop, openRelationsGraph, openCogitatorManager, openBestiary, openTarotReader, openRigManager, openSurgeon, openVeilMystic, veilShift, openSceneNexus, openEnvironment, openBattleHQ, openCommandConsole, migrateWeaponGrips, applySidebarRail });
+  game.warhammerDBC = foundry.utils.mergeObject(game.warhammerDBC || {}, { openSystemsOverview, toggleSectorDrawer, openCraftWorkshop, openRelationsGraph, openCogitatorManager, openBestiary, openTarotReader, openRigManager, openSurgeon, openVeilMystic, veilShift, openSceneNexus, openEnvironment, openBattleHQ, openCommandConsole, openTradeExchange, migrateWeaponGrips, applySidebarRail });
 });
 
 // Кузница живёт в нижней панели вкладки актёров, а не в отдельном меню сцены.
@@ -142,6 +144,8 @@ Hooks.on("warhammerDbc.houserulesChanged", () => {
 Hooks.once("ready", () => initHUD());
 // Единое тематическое выпадающее меню для всех <select> (Firefox / Chrome / Electron)
 Hooks.once("ready", () => initSelectSkin());
+// Гладкое 2×-mipmap масштабирование мелких портретов и артов (убирает «лесенки» Skia/Chromium)
+Hooks.once("ready", () => initSmoothThumbs());
 // Звуковой движок когитатора и настройки анимаций
 Hooks.once("init", () => registerCogitatorAudioSettings());
 Hooks.once("init", () => registerCraftSync());
@@ -310,7 +314,8 @@ const dockCallbacks = {
   openRelationsGraph,
   openBattleHQ,
   openCommandConsole,
-  openCraftWorkshop
+  openCraftWorkshop,
+  openTradeExchange
 };
 Hooks.on("renderSceneNavigation", (_app, element) => {
   const root = element instanceof HTMLElement ? element : element?.[0];

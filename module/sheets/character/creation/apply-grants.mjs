@@ -59,9 +59,9 @@ export async function applyCreationGrants(sheet, ctx, { appliedPaths, nlx }) {
       ? [...(freeTalentPicks.t1 || []), ...(freeTalentPicks.t2 || []), ...(freeTalentPicks.t3 || [])]
       : []);
   if (rawFreeList.length) {
-    const cleanFree = [...new Set(rawFreeList
+    const cleanFree = rawFreeList
       .map(n => String(n || "").split("/")[0].trim())
-      .filter(n => n && !isRemovedTalent(n)))];
+      .filter(n => n && !isRemovedTalent(n));
     if (cleanFree.length) {
       talents += await sheet._createTalentsFromList(cleanFree, `${srcLabel} (свободный выбор)`);
     }

@@ -81,8 +81,8 @@ export function resolveCycleTransition(snapshot, rawState, opts = {}) {
   const allWorlds = snapshot.systems.flatMap(s => s.bodies.filter(b => b.isColony));
   for (const w of allWorlds) {
     const crisisDrift = w.crises.reduce((s, c) => s + (Number(c.effect?.orderDrift) || 0), 0);
-    let drift = mods.orderDrift + deficitOrderPen + crisisDrift;
-    const targetOrder = clamp(w.tier.orderBase + mods.orderBaseMod, 15, 95);
+    let drift = mods.orderDrift + (Number(w.worldOrderDrift) || 0) + deficitOrderPen + crisisDrift;
+    const targetOrder = clamp(w.defaultOrder ?? (w.tier.orderBase + mods.orderBaseMod), 15, 95);
     if (deficitOrderPen === 0 && crisisDrift === 0 && w.order < targetOrder) drift += 3;
     const newOrder = clamp(w.order + drift, 0, 100);
     next.worlds[w.id] = { ...(next.worlds[w.id] || {}), tier: next.worlds[w.id]?.tier || w.tierKey, order: newOrder };

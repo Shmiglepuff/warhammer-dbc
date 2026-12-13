@@ -17,6 +17,8 @@ import { getTurnBudget, setTurnBudget, spendAP, executeQuickAttack, isAutoCombat
 import { evaluateFatiguePenalty } from "../helpers/fatigue.mjs";
 import { gi } from "../helpers/gi.mjs";
 import { esc } from "../helpers/html.mjs";
+import { isAutoInitiativeOn, isAutoSkipDefeatedOn, addSelectedTokensToCombat } from "./initiative.mjs";
+import { registerTurnDock, scheduleTurnDock } from "./turn-dock.mjs";
 
 const SYS = "warhammer-dbc";
 
@@ -154,57 +156,23 @@ function mountManualInitiative(li, combat, cb) {
     return;
   }
 
-  const initSpan = box.querySelector(".initiative");
+  // Foundry v13/v14 выводит число в .initiative или .score — заменяем целиком одной кликабельной плашкой без дублей и лишних стрелок.
   const curText = fmtInitValue(cb.initiative);
-  const wrap = document.createElement("div");
-  wrap.className = "whc-init-editor";
-  for (const evt of ["pointerdown", "mousedown", "click", "dblclick"]) wrap.addEventListener(evt, stop);
-
-  if (game.user.isGM) {
-    const nudges = document.createElement("span");
-    nudges.className = "whc-init-nudges";
-    const up = document.createElement("button");
-    up.type = "button";
-    up.className = "whc-init-step";
-    up.dataset.tooltip = "Поднять на 1 позицию выше в порядке хода";
-    up.setAttribute("aria-label", "Поднять инициативу выше");
-    up.innerHTML = `<i class="fa-solid fa-caret-up" aria-hidden="true"></i>`;
-    up.addEventListener("click", async (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      const next = computeNudgeInitiative(combat.turns, cb.id, -1);
-      if (next != null) await applyCombatantInitiative(combat, cb, next);
-    });
-    const down = document.createElement("button");
-    down.type = "button";
-    down.className = "whc-init-step";
-    down.dataset.tooltip = "Опустить на 1 позицию ниже в порядке хода";
-    down.setAttribute("aria-label", "Опустить инициативу ниже");
-    down.innerHTML = `<i class="fa-solid fa-caret-down" aria-hidden="true"></i>`;
-    down.addEventListener("click", async (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      const next = computeNudgeInitiative(combat.turns, cb.id, 1);
-      if (next != null) await applyCombatantInitiative(combat, cb, next);
-    });
-    nudges.append(up, down);
-    wrap.appendChild(nudges);
-  }
-
   const badge = document.createElement("button");
   badge.type = "button";
   badge.className = "initiative whc-init-btn";
   badge.textContent = curText;
   badge.dataset.tooltip = "Клик — изменить инициативу вручную";
+  badge.setAttribute("aria-label", `Инициатива ${curText} — нажмите для правки`);
+  for (const evt of ["pointerdown", "mousedown", "dblclick"]) badge.addEventListener(evt, stop);
   badge.addEventListener("click", (ev) => {
     ev.preventDefault();
     ev.stopPropagation();
     openInlineInput(curText);
   });
-  wrap.appendChild(badge);
 
-  if (initSpan) initSpan.replaceWith(wrap);
-  else box.appendChild(wrap);
+  box.innerHTML = "";
+  box.appendChild(badge);
 }
 
 /** Жизненные показатели актора для полоски. */
@@ -481,6 +449,7 @@ let _trackerRegistered = false;
 export function registerTracker() {
   if (_trackerRegistered) return;
   _trackerRegistered = true;
+  registerTurnDock();
 
   try {
     game.settings.register(SYS, "manualInitiativeEdit", {
@@ -509,6 +478,41 @@ export function registerTracker() {
       li.querySelector(".token-name .name")?.insertAdjacentHTML("afterend", vitalsHtml(actor, cb, isActive));
       li.classList.add(`whc-type-${actor.type}`);
     }
+    root.querySelector(".whc-gm-bar")?.remove();
+    if (game.user.isGM) {
+      const autoInitOn = isAutoInitiativeOn();
+      const skipDeadOn = isAutoSkipDefeatedOn();
+      const gmBarHtml = `<div class="whc-gm-bar" role="toolbar" aria-label="Быстрые настройки боя ГМа">
+        <button type="button" class="cg-raw whc-gm-btn is-add" data-whc-gm="add-no-init" data-tooltip="Добавить выделенные на сцене токены в бой БЕЗ броска Инициативы (также работает Shift+клик в Token HUD)"><i class="fa-solid fa-user-plus" aria-hidden="true"></i><span>Без броска</span></button>
+        <button type="button" class="cg-raw whc-gm-btn ${autoInitOn ? "on" : ""}" data-whc-gm="toggle-auto-init" data-tooltip="Автоброс Инициативы при добавлении токенов в бой: ${autoInitOn ? "ВКЛ" : "ВЫКЛ"} (клик — переключить)"><i class="fa-solid fa-dice-d20" aria-hidden="true"></i><span>Авто-иниц: ${autoInitOn ? "ВКЛ" : "ВЫКЛ"}</span></button>
+        <button type="button" class="cg-raw whc-gm-btn ${skipDeadOn ? "on" : ""}" data-whc-gm="toggle-skip-dead" data-tooltip="Автоматически пропускать ход мёртвых/побеждённых: ${skipDeadOn ? "ВКЛ" : "ВЫКЛ"}"><i class="fa-solid fa-skull" aria-hidden="true"></i><span>Пропуск: ${skipDeadOn ? "ВКЛ" : "ВЫКЛ"}</span></button>
+      </div>`;
+      const header = root.querySelector(".combat-tracker-header");
+      const listEl = root.querySelector("ol.combat-tracker");
+      if (header) header.insertAdjacentHTML("afterend", gmBarHtml);
+      else if (listEl) listEl.insertAdjacentHTML("beforebegin", gmBarHtml);
+      const gmBar = root.querySelector(".whc-gm-bar");
+      gmBar?.addEventListener("click", async (ev) => {
+        const b = ev.target.closest("[data-whc-gm]");
+        if (!b) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        const act = b.dataset.whcGm;
+        if (act === "add-no-init") {
+          await addSelectedTokensToCombat({ rollInitiative: false });
+          return;
+        }
+        if (act === "toggle-auto-init") {
+          await game.settings.set(SYS, "autoInitiative", !isAutoInitiativeOn());
+          rerender();
+          return;
+        }
+        if (act === "toggle-skip-dead") {
+          await game.settings.set(SYS, "autoSkipDefeated", !isAutoSkipDefeatedOn());
+          rerender();
+        }
+      });
+    }
     root.querySelector(".whc-turn")?.remove();
     const panel = turnPanel(combat);
     const list = root.querySelector("ol.combat-tracker");
@@ -527,6 +531,7 @@ export function registerTracker() {
         }
       });
     }
+    scheduleTurnDock();
   });
   // Раны/состояния/ОД участника боя меняются — обновить трекер.
   Hooks.on("updateActor", (actor) => { if (inCombat(actor)) rerender(); });

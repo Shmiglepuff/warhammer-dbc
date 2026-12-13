@@ -20,12 +20,27 @@
       <span>{{sceneName}}</span>
       {{#if isGM}}{{#if subHasOverride}}<button type="button" class="cg-raw vx-sub-reset" data-act="clearSubVeil" data-tooltip="Убрать переопределение подгруппы и наследовать Завесу группы"><i class="fa-solid fa-rotate-left"></i> К группе</button>{{/if}}{{/if}}
     </div>
-    <nav class="vx-nav">
-      <button type="button" class="cg-raw vx-navbtn {{#if isVeil}}on{{/if}}" data-tab="veil">{{{veilIcon "eye"}}}<span><b>Завеса</b><small>{{levelLabel}}</small></span></button>
-      <button type="button" class="cg-raw vx-navbtn {{#if isRituals}}on{{/if}}" data-tab="rituals">{{{veilIcon "ritual"}}}<span><b>Ритуалы</b><small>призыв · проклятья · круги</small></span></button>
-      <button type="button" class="cg-raw vx-navbtn {{#if isNav}}on{{/if}}" data-tab="nav">{{{veilIcon "compass"}}}<span><b>Навигация</b><small>варп-путешествие</small></span></button>
-      <button type="button" class="cg-raw vx-navbtn gold {{#if isTarot}}on{{/if}}" data-tab="tarot">{{{veilIcon "star"}}}<span><b>Таро Императора</b><small>гадание и гайд</small></span></button>
-      <button type="button" class="cg-raw vx-navbtn chaos {{#if isDefile}}on{{/if}}" data-tab="defile">{{{veilIcon "demon"}}}<span><b>Осквернение</b><small>демоническое оружие</small></span></button>
+    <nav class="vx-nav" role="tablist" aria-orientation="vertical" aria-label="Разделы Завесы и Мистики">
+      <button type="button" role="tab" aria-selected="{{#if isVeil}}true{{else}}false{{/if}}" class="cg-raw vx-navbtn {{#if isVeil}}on{{/if}}" data-tab="veil">
+        <span class="vx-nav-ico" aria-hidden="true"><img src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/psy/psy-umbra.webp" alt="" decoding="async"/></span>
+        <span><b>Завеса</b><small>{{levelLabel}}</small></span>
+      </button>
+      <button type="button" role="tab" aria-selected="{{#if isRituals}}true{{else}}false{{/if}}" class="cg-raw vx-navbtn {{#if isRituals}}on{{/if}}" data-tab="rituals">
+        <span class="vx-nav-ico" aria-hidden="true"><img src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/psy/psy-chaos.webp" alt="" decoding="async"/></span>
+        <span><b>Ритуалы</b><small>призыв · проклятья</small></span>
+      </button>
+      <button type="button" role="tab" aria-selected="{{#if isNav}}true{{else}}false{{/if}}" class="cg-raw vx-navbtn {{#if isNav}}on{{/if}}" data-tab="nav">
+        <span class="vx-nav-ico" aria-hidden="true"><img src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/psy/psy-navigator.webp" alt="" decoding="async"/></span>
+        <span><b>Навигация</b><small>варп-путешествие</small></span>
+      </button>
+      <button type="button" role="tab" aria-selected="{{#if isTarot}}true{{else}}false{{/if}}" class="cg-raw vx-navbtn gold {{#if isTarot}}on{{/if}}" data-tab="tarot">
+        <span class="vx-nav-ico" aria-hidden="true"><img src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/psy/psy-divination.webp" alt="" decoding="async"/></span>
+        <span><b>Таро Императора</b><small>гадание и гайд</small></span>
+      </button>
+      <button type="button" role="tab" aria-selected="{{#if isDefile}}true{{else}}false{{/if}}" class="cg-raw vx-navbtn chaos {{#if isDefile}}on{{/if}}" data-tab="defile">
+        <span class="vx-nav-ico" aria-hidden="true"><img src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/psy/psy-daemonology.webp" alt="" decoding="async"/></span>
+        <span><b>Осквернение</b><small>демоническое оружие</small></span>
+      </button>
     </nav>
     <div class="vx-rail-foot">
       {{#if godMeta}}<span class="vx-god-tag"><i style="background:{{godColor}}"></i>Прорыв: {{godMeta.label}}</span>{{/if}}

@@ -11,6 +11,7 @@ import {
 import { CARGO_ICONS, resolveCargoIcon } from "../../constants/ship-cargo-icons.mjs";
 import { SHIP_DEFILEMENT_THRESHOLDS, findDistortion, findSubmutation } from "../../constants/ship-corruption.mjs";
 const openLibraryBrowser = (...args) => import("../../apps/library-browser.mjs").then(m => m.openLibraryBrowser(...args));
+const openTradeExchange  = (...args) => import("../../apps/trade-exchange.mjs").then(m => m.openTradeExchange(...args));
 import { chatMode, applyChatMode } from "../../helpers/utils.mjs";
 import { evalTest } from "../../helpers/test.mjs";
 import { esc } from "../../helpers/html.mjs";
@@ -846,6 +847,8 @@ export function bindCargoPublicListeners(sheet, html) {
 export function bindCrewCargoDefileListeners(sheet, html) {
   // Взять груз на борт: готовые партии Rogue Trader или пустой тип.
   html.find(".ship-create-cargo").click(() => sheet._showCargoPicker());
+  // Открыть Биржу и Обмен прямо с этим кораблём.
+  html.find(".ship-open-trade").click(() => openTradeExchange({ shipId: sheet.actor.id }));
   // Сгенерировать случайные торговые партии / трофеи.
   html.find(".ship-roll-cargo").click(() => sheet._showCargoContractDialog());
 

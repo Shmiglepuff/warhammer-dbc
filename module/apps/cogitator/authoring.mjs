@@ -1,10 +1,25 @@
 // module/apps/cogitator/authoring.mjs
-// ПКМ-меню авторинга, диалоги ссылок/паролей и слушатели режима правки консоли когитатора.
+// ПКМ-меню и панель быстрого форматирования авторинга, диалоги ссылок/паролей
+// и слушатели 3-вкладочной студии редактирования когитатора.
 
 import { esc } from "../../helpers/html.mjs";
-import { newPage, newCogAction } from "./model.mjs";
+import { newPage, newCogAction, getCogOwnerIds } from "./model.mjs";
 
 const FP = () => foundry.applications?.apps?.FilePicker?.implementation || globalThis.FilePicker;
+
+function wrapTextareaSelection(ta, page, pre, post, placeholder = "текст") {
+  if (!ta || !page) return;
+  const s = ta.selectionStart ?? ta.value.length;
+  const e = ta.selectionEnd ?? ta.value.length;
+  const sel = ta.value.slice(s, e) || placeholder;
+  const next = ta.value.slice(0, s) + pre + sel + post + ta.value.slice(e);
+  ta.value = next;
+  page.body = next;
+  const caretStart = s + pre.length;
+  const caretEnd = caretStart + sel.length;
+  ta.focus();
+  ta.setSelectionRange?.(caretStart, caretEnd);
+}
 
 export function showBodyContextMenu(app, ev, el) {
   const ta = el.querySelector("[name=page-body]");
@@ -35,9 +50,7 @@ export function showBodyContextMenu(app, ev, el) {
     menu.appendChild(b);
   };
   const wrapSel = (pre, post) => {
-    ta.value = ta.value.slice(0, s) + pre + ta.value.slice(s, e) + post + ta.value.slice(e);
-    page.body = ta.value;
-    app.render(false);
+    wrapTextareaSelection(ta, page, pre, post);
   };
   item("🔗 Сделать ссылкой…", () => { page.body = ta.value; openLinkDialog(app, ta, page, s, e); }, !hasSel);
   item("⚙ Требует техножреца (двоичный код)", () => wrapSel("【TP】", "【/TP】"), !hasSel);
@@ -59,16 +72,21 @@ export function showBodyContextMenu(app, ev, el) {
 
 export async function openLinkDialog(app, ta, page, s, e) {
   const sel = ta.value.slice(s, e);
+  const hasSel = sel.length > 0;
   const opts = app.draft.pages.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
   const res = await foundry.applications.api.DialogV2.prompt({
     classes: ["warhammer-dbc"],
-    window: { title: "Сделать ссылкой" },
-    content: `<div class="cog-dlg"><label>Переход на страницу<select name="tgt">${opts}</select></label>`
-      + `<label>Команда для ввода (пусто = из текста)<input name="cmd" placeholder="напр. 1"/></label>`
-      + `<div class="cog-dlg-hint">Текст «${esc(sel)}» станет ссылкой (кликабельной при включённых токенах; команда работает всегда).</div></div>`,
+    window: { title: "Вставить ссылку на страницу" },
+    content: `<div class="cog-dlg">
+      ${hasSel ? "" : `<label>Текст ссылки в консоли<input name="lbl" placeholder="напр. [1] АРХИВ" autofocus/></label>`}
+      <label>Переход на страницу<select name="tgt">${opts}</select></label>
+      <label>Команда для ввода (пусто = из текста)<input name="cmd" placeholder="напр. 1"/></label>
+      <div class="cog-dlg-hint">${hasSel ? `Текст «${esc(sel)}»` : "Указанный текст"} станет кликабельной ссылкой; команда сработает и через строку ввода.</div>
+    </div>`,
     ok: {
-      label: "Создать",
+      label: "Вставить",
       callback: (_ev, btn) => ({
+        lbl: (btn.form?.querySelector("[name=lbl]")?.value || "").trim(),
         tgt: btn.form?.querySelector("[name=tgt]")?.value || "",
         cmd: (btn.form?.querySelector("[name=cmd]")?.value || "").trim()
       })
@@ -78,8 +96,10 @@ export async function openLinkDialog(app, ta, page, s, e) {
   if (!app.rendered || !app.draft || !res) return;
   const livePage = app._page(app.draft, page?.id);
   if (!livePage) return;
+  const targetName = app.draft.pages.find(p => p.id === res.tgt)?.name || "РАЗДЕЛ";
+  const linkText = hasSel ? sel : (res.lbl || `[${res.cmd || "*"}] ${targetName.toUpperCase()}`);
   const src = ta.isConnected ? ta.value : (livePage.body || "");
-  const next = src.slice(0, s) + `【L:${res.tgt}:${res.cmd}】` + sel + `【/L】` + src.slice(e);
+  const next = src.slice(0, s) + `【L:${res.tgt}:${res.cmd}】` + linkText + `【/L】` + src.slice(e);
   if (ta.isConnected) ta.value = next;
   livePage.body = next;
   app.render(false);
@@ -112,36 +132,103 @@ export async function openPasswordDialog(app, page) {
 export function wireEditListeners(app, el, rerender) {
   const d = app.draft;
   if (!d) return;
-  el.querySelector("[name=cog-title]")?.addEventListener("change", e => { d.title = e.target.value; });
-  el.querySelector("[name=theme-fg]")?.addEventListener("change", e => { d.theme.fg = e.target.value; });
-  el.querySelector("[name=theme-bg]")?.addEventListener("change", e => { d.theme.bg = e.target.value; });
-  el.querySelector("[name=theme-accent]")?.addEventListener("change", e => { d.theme.accent = e.target.value; });
-  el.querySelector("[name=theme-crt]")?.addEventListener("change", e => { d.theme.crt = e.target.checked; });
+
+  // Переключение вкладок студии («Страницы» / «Доступ и владельцы» / «Оформление»)
+  el.querySelectorAll("[data-edit-tab]").forEach(btn => btn.addEventListener("click", () => {
+    const nextTab = btn.dataset.editTab || "pages";
+    if (nextTab === app.editTab) return;
+    app.editTab = nextTab;
+    rerender();
+  }));
+
+  el.querySelector("[name=cog-title]")?.addEventListener("input", e => { d.title = e.target.value; });
+
+  // Вкладка «Оформление» — живой предпросмотр и 1-кликовые пресеты
+  const syncPreview = () => {
+    const prev = el.querySelector(".cge-preview-box");
+    if (!prev) return;
+    prev.style.setProperty("--cog-fg", d.theme?.fg || "#33ff66");
+    prev.style.setProperty("--cog-bg", d.theme?.bg || "#020a04");
+    prev.style.setProperty("--cog-accent", d.theme?.accent || "#8dffb0");
+    prev.classList.toggle("cog-crt", !!d.theme?.crt);
+  };
+  el.querySelector("[name=theme-fg]")?.addEventListener("input", e => { d.theme.fg = e.target.value; syncPreview(); });
+  el.querySelector("[name=theme-bg]")?.addEventListener("input", e => { d.theme.bg = e.target.value; syncPreview(); });
+  el.querySelector("[name=theme-accent]")?.addEventListener("input", e => { d.theme.accent = e.target.value; syncPreview(); });
+  el.querySelector("[name=theme-crt]")?.addEventListener("change", e => { d.theme.crt = e.target.checked; syncPreview(); });
+  el.querySelectorAll("[data-swatch-fg]").forEach(b => b.addEventListener("click", () => {
+    d.theme.fg = b.dataset.swatchFg || d.theme.fg;
+    d.theme.bg = b.dataset.swatchBg || d.theme.bg;
+    d.theme.accent = b.dataset.swatchAccent || d.theme.accent;
+    rerender();
+  }));
   el.querySelector("[name=start-page]")?.addEventListener("change", e => { d.startPage = e.target.value; });
   el.querySelector("[name=clickable-tokens]")?.addEventListener("change", e => { d.clickableTokens = e.target.checked; });
+
+  // Вкладка «Доступ и владельцы» — мультивыбор игроков-владельцев, защита и бинарный кант
   el.querySelector("[name=hackable]")?.addEventListener("change", e => { d.hackable = e.target.checked; });
   el.querySelector("[name=security]")?.addEventListener("change", e => { d.security = e.target.value; });
   el.querySelector("[name=info-ward]")?.addEventListener("change", e => {
     d.infoWard = Math.max(0, Math.min(20, Math.trunc(Number(e.target.value) || 0)));
   });
+  el.querySelector("[name=draft-private]")?.addEventListener("change", e => {
+    app.draftPrivate = e.target.checked;
+  });
+
+  const setOwners = (ids) => {
+    const clean = [...new Set((ids || []).filter(Boolean))];
+    d.ownerUserIds = clean;
+    d.ownerUserId = clean[0] || "";
+  };
+  el.querySelectorAll("[data-owner-user]").forEach(cb => cb.addEventListener("change", e => {
+    const uid = cb.dataset.ownerUser;
+    const cur = getCogOwnerIds(d);
+    if (e.target.checked) setOwners([...cur, uid]);
+    else setOwners(cur.filter(x => x !== uid));
+    cb.closest(".cge-chip")?.classList.toggle("on", e.target.checked);
+    const badge = el.querySelector("[data-owners-count]");
+    if (badge) {
+      badge.textContent = String(d.ownerUserIds.length);
+      badge.hidden = d.ownerUserIds.length === 0;
+    }
+  }));
+  el.querySelector("[data-owners-all]")?.addEventListener("click", () => {
+    setOwners(game.users.filter(u => !u.isGM).map(u => u.id));
+    rerender();
+  });
+  el.querySelector("[data-owners-none]")?.addEventListener("click", () => {
+    setOwners([]);
+    rerender();
+  });
+
   d.binaryAccess ||= { techpriest: true, users: [] };
   el.querySelector("[name=bin-techpriest]")?.addEventListener("change", e => { d.binaryAccess.techpriest = e.target.checked; });
   el.querySelectorAll("[data-binuser]").forEach(cb => cb.addEventListener("change", e => {
-    const uid = cb.dataset.binuser; const arr = (d.binaryAccess.users ||= []);
-    if (e.target.checked) { if (!arr.includes(uid)) arr.push(uid); } else d.binaryAccess.users = arr.filter(x => x !== uid);
+    const uid = cb.dataset.binuser;
+    const arr = (d.binaryAccess.users ||= []);
+    if (e.target.checked) { if (!arr.includes(uid)) arr.push(uid); }
+    else d.binaryAccess.users = arr.filter(x => x !== uid);
+    cb.closest(".cge-chip")?.classList.toggle("on", e.target.checked);
   }));
 
-  el.querySelector("[name=page-body]")?.addEventListener("contextmenu", ev => { ev.preventDefault(); app._showBodyMenu(ev, el); });
-
-  el.querySelectorAll("[data-selpage]").forEach(b => b.addEventListener("click", () => { app.selectedPageId = b.dataset.selpage; rerender(); }));
-  el.querySelector("[data-act=addpage]")?.addEventListener("click", () => { const p = newPage(); d.pages.push(p); app.selectedPageId = p.id; rerender(); });
+  // Вкладка «Страницы» — список страниц, перестановка, поиск
+  el.querySelectorAll("[data-selpage]").forEach(b => b.addEventListener("click", () => {
+    app.selectedPageId = b.dataset.selpage;
+    rerender();
+  }));
+  el.querySelector("[data-act=addpage]")?.addEventListener("click", () => {
+    const p = newPage();
+    d.pages.push(p);
+    app.selectedPageId = p.id;
+    rerender();
+  });
 
   const pf = el.querySelector(".cog-b-pagefilter");
   if (pf) {
     pf.addEventListener("input", () => {
       const q = pf.value.trim().toLowerCase();
-      el.querySelectorAll(".cog-b-pagerow").forEach(row => {
-        const nm = (row.querySelector(".cog-b-pagebtn")?.textContent || "").toLowerCase();
+      el.querySelectorAll(".cge-pageitem").forEach(row => {
+        const nm = (row.querySelector(".cge-pagename")?.textContent || "").toLowerCase();
         row.style.display = (!q || nm.includes(q)) ? "" : "none";
       });
     });
@@ -150,52 +237,101 @@ export function wireEditListeners(app, el, rerender) {
     const i = d.pages.findIndex(p => p.id === id);
     const t = i + dir;
     if (i < 0 || t < 0 || t >= d.pages.length) return;
-    const [pg] = d.pages.splice(i, 1); d.pages.splice(t, 0, pg);
+    const [pg] = d.pages.splice(i, 1);
+    d.pages.splice(t, 0, pg);
     rerender();
   };
-  el.querySelectorAll("[data-moveup]").forEach(b => b.addEventListener("click", () => movePage(b.dataset.moveup, -1)));
-  el.querySelectorAll("[data-movedown]").forEach(b => b.addEventListener("click", () => movePage(b.dataset.movedown, +1)));
+  el.querySelectorAll("[data-moveup]").forEach(b => b.addEventListener("click", ev => { ev.stopPropagation(); movePage(b.dataset.moveup, -1); }));
+  el.querySelectorAll("[data-movedown]").forEach(b => b.addEventListener("click", ev => { ev.stopPropagation(); movePage(b.dataset.movedown, +1); }));
+  el.querySelector("[data-act=setstart]")?.addEventListener("click", () => {
+    if (app.selectedPageId) { d.startPage = app.selectedPageId; rerender(); }
+  });
   el.querySelector("[data-act=delpage]")?.addEventListener("click", () => {
     if (d.pages.length <= 1) return;
     d.pages = d.pages.filter(p => p.id !== app.selectedPageId);
     if (d.startPage === app.selectedPageId) d.startPage = d.pages[0].id;
-    app.selectedPageId = d.pages[0].id; rerender();
+    app.selectedPageId = d.pages[0].id;
+    rerender();
   });
 
+  // Редактор активной страницы
   const page = app._page(d, app.selectedPageId);
   if (page) {
+    const bodyTa = el.querySelector("[name=page-body]");
+    bodyTa?.addEventListener("contextmenu", ev => { ev.preventDefault(); app._showBodyMenu(ev, el); });
+    bodyTa?.addEventListener("input", e => { page.body = e.target.value; });
+
+    // Видимая панель быстрого форматирования текста над редактором
+    el.querySelectorAll("[data-fmt]").forEach(btn => btn.addEventListener("click", () => {
+      if (!bodyTa) return;
+      page.body = bodyTa.value;
+      const fmt = btn.dataset.fmt;
+      const s = bodyTa.selectionStart ?? bodyTa.value.length;
+      const e = bodyTa.selectionEnd ?? bodyTa.value.length;
+      if (fmt === "link") { openLinkDialog(app, bodyTa, page, s, e); return; }
+      if (fmt === "pass") { openPasswordDialog(app, page); return; }
+      if (fmt === "secret") { wrapTextareaSelection(bodyTa, page, "【B】", "【/B】", "СЕКРЕТНЫЕ ДАННЫЕ"); return; }
+      if (fmt === "tp") { wrapTextareaSelection(bodyTa, page, "【TP】", "【/TP】", "БИНАРНЫЙ КАНТ"); return; }
+      if (fmt === "scrap") { wrapTextareaSelection(bodyTa, page, "【S】", "【/S】", "СКРАПКОД"); return; }
+      if (fmt === "banner") {
+        const heading = (bodyTa.value.slice(s, e) || page.title || "ЗАГОЛОВОК").trim().toUpperCase();
+        const block = `=========================================\n  ${heading}\n=========================================\n`;
+        const next = bodyTa.value.slice(0, s) + block + bodyTa.value.slice(e);
+        bodyTa.value = next;
+        page.body = next;
+        bodyTa.focus();
+      }
+    }));
+
     el.querySelector("[name=page-name]")?.addEventListener("change", e => { page.name = e.target.value; rerender(); });
-    el.querySelector("[name=page-title]")?.addEventListener("change", e => { page.title = e.target.value; });
-    el.querySelector("[name=page-prompt]")?.addEventListener("change", e => { page.prompt = e.target.value; });
-    el.querySelector("[name=page-body]")?.addEventListener("change", e => { page.body = e.target.value; });
-    el.querySelector("[name=page-color]")?.addEventListener("change", e => { page.color = e.target.value; });
+    el.querySelector("[name=page-title]")?.addEventListener("input", e => { page.title = e.target.value; });
+    el.querySelector("[name=page-prompt]")?.addEventListener("input", e => { page.prompt = e.target.value; });
+    el.querySelector("[name=page-color]")?.addEventListener("input", e => {
+      page.color = e.target.value;
+      if (bodyTa) bodyTa.style.setProperty("--cog-fg", page.color);
+    });
     el.querySelector("[name=page-color-clear]")?.addEventListener("click", () => { page.color = ""; rerender(); });
     el.querySelector("[name=page-image]")?.addEventListener("change", e => { page.image = e.target.value.trim(); rerender(); });
     el.querySelector("[data-act=pickimg]")?.addEventListener("click", () => {
       new (FP())({ type: "image", current: page.image || "", callback: path => { page.image = path; rerender(); } }).browse();
     });
     el.querySelector("[data-act=clearimg]")?.addEventListener("click", () => { page.image = ""; rerender(); });
-    el.querySelector("[name=page-input]")?.addEventListener("change", e => { page.input = e.target.checked; rerender(); });
+    el.querySelector("[name=page-input]")?.addEventListener("change", e => {
+      page.input = e.target.checked;
+      if (page.input && !page.inputMode) page.inputMode = "log";
+      rerender();
+    });
+    el.querySelector("[name=page-input-mode]")?.addEventListener("change", e => { page.inputMode = e.target.value || "log"; });
     el.querySelector("[name=page-input-shared]")?.addEventListener("change", e => { page.inputShared = e.target.checked; });
-    el.querySelector("[data-act=addlink]")?.addEventListener("click", () => { (page.links ||= []).push({ token: "[1]", command: "", target: d.pages[0].id }); rerender(); });
-    el.querySelectorAll("[data-linktoken]").forEach(inp => inp.addEventListener("change", e => { page.links[Number(inp.dataset.linktoken)].token = e.target.value; }));
-    el.querySelectorAll("[data-linkcmd]").forEach(inp => inp.addEventListener("change", e => { page.links[Number(inp.dataset.linkcmd)].command = e.target.value; }));
+
+    el.querySelector("[data-act=addlink]")?.addEventListener("click", () => {
+      (page.links ||= []).push({ token: "[1]", command: "", target: d.pages[0].id });
+      rerender();
+    });
+    el.querySelectorAll("[data-linktoken]").forEach(inp => inp.addEventListener("input", e => { page.links[Number(inp.dataset.linktoken)].token = e.target.value; }));
+    el.querySelectorAll("[data-linkcmd]").forEach(inp => inp.addEventListener("input", e => { page.links[Number(inp.dataset.linkcmd)].command = e.target.value; }));
     el.querySelectorAll("[data-linktarget]").forEach(sel => sel.addEventListener("change", e => { page.links[Number(sel.dataset.linktarget)].target = e.target.value; }));
     el.querySelectorAll("[data-linkdel]").forEach(b => b.addEventListener("click", () => { page.links.splice(Number(b.dataset.linkdel), 1); rerender(); }));
+
     el.querySelector("[data-act=addaction]")?.addEventListener("click", () => {
       const selType = el.querySelector("[name=new-action-type]")?.value || "toggle";
       (page.actions ||= []).push(newCogAction(selType));
       rerender();
     });
-    el.querySelectorAll("[data-actlabel]").forEach(inp => inp.addEventListener("change", e => { page.actions[Number(inp.dataset.actlabel)].label = e.target.value; }));
+    el.querySelectorAll("[data-actlabel]").forEach(inp => inp.addEventListener("input", e => { page.actions[Number(inp.dataset.actlabel)].label = e.target.value; }));
     el.querySelectorAll("[data-acttype]").forEach(sel => sel.addEventListener("change", e => { page.actions[Number(sel.dataset.acttype)].type = e.target.value; rerender(); }));
     el.querySelectorAll("[data-actlocked]").forEach(cb => cb.addEventListener("change", e => { page.actions[Number(cb.dataset.actlocked)].locked = e.target.checked; }));
-    el.querySelectorAll("[data-acton]").forEach(inp => inp.addEventListener("change", e => { page.actions[Number(inp.dataset.acton)].onLabel = e.target.value; }));
-    el.querySelectorAll("[data-actoff]").forEach(inp => inp.addEventListener("change", e => { page.actions[Number(inp.dataset.actoff)].offLabel = e.target.value; }));
-    el.querySelectorAll("[data-acttext]").forEach(inp => inp.addEventListener("change", e => { page.actions[Number(inp.dataset.acttext)].text = e.target.value; }));
+    el.querySelectorAll("[data-acton]").forEach(inp => inp.addEventListener("input", e => { page.actions[Number(inp.dataset.acton)].onLabel = e.target.value; }));
+    el.querySelectorAll("[data-actoff]").forEach(inp => inp.addEventListener("input", e => { page.actions[Number(inp.dataset.actoff)].offLabel = e.target.value; }));
+    el.querySelectorAll("[data-acttext]").forEach(inp => inp.addEventListener("input", e => { page.actions[Number(inp.dataset.acttext)].text = e.target.value; }));
     el.querySelectorAll("[data-actdel]").forEach(b => b.addEventListener("click", () => { page.actions.splice(Number(b.dataset.actdel), 1); rerender(); }));
   }
 
   el.querySelector("[data-act=save]")?.addEventListener("click", () => app._save());
-  el.querySelector("[data-act=cancel]")?.addEventListener("click", () => { app.draft = null; app.mode = "view"; app.currentPageId = null; app.render(false); });
+  el.querySelector("[data-act=cancel]")?.addEventListener("click", () => {
+    app.draft = null;
+    app.mode = "view";
+    app.currentPageId = null;
+    app.render(false);
+  });
 }

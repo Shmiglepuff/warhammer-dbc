@@ -1,0 +1,386 @@
+// module/ui/smooth-thumbs.mjs
+// ════════════════════════════════════════════════════════════════════════════
+//  Гладкое многоступенчатое (2× mipmap) масштабирование мелких артов в UI.
+//  Устраняет «шакалы» (ступенчатый алиасинг Skia/Chromium при dpr=1) на
+//  портретах, миниатюрах, иконках HUD, картах Таро и списках, не трогая
+//  оригинальный атрибут `src` (подмена рендера идёт через `srcset` с blob URL).
+// ════════════════════════════════════════════════════════════════════════════
+
+const SKIP_SRC_RE = /^(?:data:|blob:)|(?:\.(?:svg|gif|webm|mp4|ogg|m4v)(?:[?#]|$))|(?:\/assets\/sector\/anim\/)/i;
+const SKIP_ANCESTOR_SEL = ".sx-sysview, .sv-cam";
+const BUCKETS = Object.freeze([48, 64, 80, 96, 128, 160, 192, 256, 320, 384, 512, 640]);
+const MAX_CACHE = 240;
+
+const _blobCache = new Map();     // key -> blobUrl (LRU: delete+set on hit)
+const _inFlight = new Map();      // key -> Promise<string|null>
+const _origDims = new Map();      // origSrc -> { w, h }
+const _tainted = new Set();       // origSrc that threw SecurityError on canvas
+const _pending = new Set();       // queued HTMLImageElements
+
+let _installed = false;
+let _flushScheduled = false;
+let _observer = null;
+let _visObserver = null;
+let _webpSupported = null;
+
+/** Проверить, нужно ли пропустить источник (вектор, анимация, data/blob). */
+export function shouldSkipSource(src) {
+  const s = String(src || "").trim();
+  if (!s) return true;
+  return SKIP_SRC_RE.test(s);
+}
+
+/**
+ * Вычисляет целевой размер гладкой mipmap-копии (с сохранением пропорций исходника).
+ * Возвращает `null`, если браузерный даунскейл и так ≤ threshold (алиасинга нет).
+ */
+export function computeSmoothTargetSize({
+  naturalWidth,
+  naturalHeight,
+  renderWidth,
+  renderHeight,
+  objectFit = "cover",
+  dpr = 1,
+  threshold = 2.1,
+  supersample = 1.5,
+  maxDim = 640
+} = {}) {
+  const nw = Number(naturalWidth) || 0;
+  const nh = Number(naturalHeight) || 0;
+  const rw = Number(renderWidth) || 0;
+  const rh = Number(renderHeight) || 0;
+  if (nw < 32 || nh < 32 || rw < 8 || rh < 8) return null;
+
+  const fit = String(objectFit || "cover").toLowerCase();
+  const scaleX = rw / nw;
+  const scaleY = rh / nh;
+  const cssScale = fit === "cover"
+    ? Math.max(scaleX, scaleY)
+    : Math.min(scaleX, scaleY);
+  if (!Number.isFinite(cssScale) || cssScale <= 0) return null;
+
+  const safeDpr = Math.max(1, Math.min(3, Number(dpr) || 1));
+  const physicalScale = cssScale * safeDpr;
+  const downscaleRatio = 1 / physicalScale;
+  if (downscaleRatio <= threshold) return null;
+
+  const origLong = Math.max(nw, nh);
+  const rawLong = origLong * physicalScale * supersample;
+  const capLong = Math.min(maxDim, Math.floor(origLong * 0.65));
+  if (capLong < 32) return null;
+
+  let targetLong = BUCKETS[BUCKETS.length - 1];
+  for (const b of BUCKETS) {
+    if (b >= rawLong) { targetLong = b; break; }
+  }
+  targetLong = Math.min(targetLong, capLong);
+  if (targetLong >= origLong * 0.72) return null;
+
+  const ratio = targetLong / origLong;
+  const width = Math.max(16, Math.round(nw * ratio));
+  const height = Math.max(16, Math.round(nh * ratio));
+  return { width, height, downscaleRatio };
+}
+
+function _isWebpSupported() {
+  if (_webpSupported !== null) return _webpSupported;
+  try {
+    const c = document.createElement("canvas");
+    c.width = 2;
+    c.height = 2;
+    _webpSupported = c.toDataURL("image/webp").startsWith("data:image/webp");
+  } catch {
+    _webpSupported = false;
+  }
+  return _webpSupported;
+}
+
+function _cacheGet(key) {
+  const url = _blobCache.get(key);
+  if (!url) return null;
+  _blobCache.delete(key);
+  _blobCache.set(key, url);
+  return url;
+}
+
+function _cacheSet(key, url) {
+  if (_blobCache.has(key)) _blobCache.delete(key);
+  _blobCache.set(key, url);
+  while (_blobCache.size > MAX_CACHE) {
+    const oldestKey = _blobCache.keys().next().value;
+    const oldestUrl = _blobCache.get(oldestKey);
+    _blobCache.delete(oldestKey);
+    // Освобождаем blob только если он прямо сейчас не привязан к живому <img>.
+    let inUse = false;
+    try {
+      if (oldestUrl && typeof document !== "undefined") {
+        for (const el of document.querySelectorAll("img[srcset]")) {
+          if (el.srcset === oldestUrl) { inUse = true; break; }
+        }
+      }
+    } catch { /* ignore */ }
+    if (!inUse && oldestUrl) {
+      try { URL.revokeObjectURL(oldestUrl); } catch { /* ignore */ }
+    }
+  }
+}
+
+/**
+ * Ступенчатый 2×-даунскейл в offscreen canvas: каждый шаг сжимает не более чем в 2 раза,
+ * поэтому каждый пиксель исходника участвует в усреднении — нулевой алиасинг.
+ */
+async function _buildMipmapBlob(sourceImg, targetW, targetH, origSrc) {
+  let srcCanvas = sourceImg;
+  let curW = sourceImg.naturalWidth;
+  let curH = sourceImg.naturalHeight;
+  if (!curW || !curH) return null;
+
+  try {
+    while (curW * 0.5 > targetW * 1.15 && curH * 0.5 > targetH * 1.15) {
+      const nextW = Math.max(targetW, Math.round(curW * 0.5));
+      const nextH = Math.max(targetH, Math.round(curH * 0.5));
+      const step = document.createElement("canvas");
+      step.width = nextW;
+      step.height = nextH;
+      const ctx = step.getContext("2d");
+      if (!ctx) return null;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(srcCanvas, 0, 0, curW, curH, 0, 0, nextW, nextH);
+      srcCanvas = step;
+      curW = nextW;
+      curH = nextH;
+    }
+
+    const out = document.createElement("canvas");
+    out.width = targetW;
+    out.height = targetH;
+    const ctx = out.getContext("2d");
+    if (!ctx) return null;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(srcCanvas, 0, 0, curW, curH, 0, 0, targetW, targetH);
+
+    const mime = _isWebpSupported() ? "image/webp" : "image/png";
+    const blob = await new Promise(res => out.toBlob(res, mime, 0.92));
+    if (!blob) return null;
+    return URL.createObjectURL(blob);
+  } catch (err) {
+    if (err?.name === "SecurityError") _tainted.add(origSrc);
+    return null;
+  }
+}
+
+function _loadFullImage(src) {
+  return new Promise(resolve => {
+    const loader = new Image();
+    loader.decoding = "async";
+    loader.onload = () => resolve(loader.naturalWidth > 0 ? loader : null);
+    loader.onerror = () => resolve(null);
+    loader.src = src;
+  });
+}
+
+function _ensureMipmapUrl(origSrc, sourceImg, targetW, targetH) {
+  const key = `${origSrc}|${targetW}x${targetH}`;
+  const cached = _cacheGet(key);
+  if (cached) return Promise.resolve(cached);
+  const existing = _inFlight.get(key);
+  if (existing) return existing;
+
+  const work = (async () => {
+    let img = sourceImg;
+    // Если на исходном <img> уже стоял старый srcset, подгружаем оригинал для чистого шага.
+    if (!img || img.srcset || img.naturalWidth < targetW) {
+      img = await _loadFullImage(origSrc);
+    }
+    if (!img) return null;
+    _origDims.set(origSrc, { w: img.naturalWidth, h: img.naturalHeight });
+    const url = await _buildMipmapBlob(img, targetW, targetH, origSrc);
+    if (url) _cacheSet(key, url);
+    return url;
+  })().finally(() => {
+    _inFlight.delete(key);
+  });
+
+  _inFlight.set(key, work);
+  return work;
+}
+
+/** Применить гладкое 2×-масштабирование к одному <img> (если он сжат >2.1×). */
+export async function smoothImage(img) {
+  if (!(img instanceof HTMLImageElement) || !img.isConnected) return false;
+  if (img.dataset.whNoSmooth === "1" || img.closest?.(SKIP_ANCESTOR_SEL)) {
+    if (img.dataset.whSmoothKey && img.hasAttribute("srcset")) {
+      delete img.dataset.whSmoothKey;
+      img.removeAttribute("srcset");
+    }
+    return false;
+  }
+  const origAttr = img.getAttribute("src");
+  if (shouldSkipSource(origAttr)) return false;
+  const origSrc = img.src;
+  if (shouldSkipSource(origSrc) || _tainted.has(origSrc)) return false;
+  if (!img.complete || img.naturalWidth === 0) return false;
+
+  // Если исходник изменился после прошлой обработки — сбрасываем устаревший srcset.
+  if (img.dataset.whSmoothSrc && img.dataset.whSmoothSrc !== origSrc) {
+    delete img.dataset.whSmoothSrc;
+    delete img.dataset.whSmoothKey;
+    if (img.hasAttribute("srcset")) img.removeAttribute("srcset");
+    return false;
+  }
+
+  // Запоминаем оригинальные пиксельные размеры до подмены srcset.
+  let dims = _origDims.get(origSrc);
+  if (!dims && !img.hasAttribute("srcset")) {
+    dims = { w: img.naturalWidth, h: img.naturalHeight };
+    _origDims.set(origSrc, dims);
+  }
+  if (!dims) return false;
+
+  const rect = img.getBoundingClientRect();
+  if (rect.width < 8 || rect.height < 8) {
+    // Элемент скрыт (неактивная вкладка / закрытый поповер): дождёмся появления на экране.
+    if (_visObserver) {
+      try { _visObserver.observe(img); } catch { /* ignore */ }
+    }
+    return false;
+  }
+
+  let objectFit = "cover";
+  try {
+    objectFit = getComputedStyle(img).objectFit || "fill";
+  } catch { /* ignore */ }
+
+  const plan = computeSmoothTargetSize({
+    naturalWidth: dims.w,
+    naturalHeight: dims.h,
+    renderWidth: rect.width,
+    renderHeight: rect.height,
+    objectFit,
+    dpr: globalThis.devicePixelRatio || 1
+  });
+
+  if (!plan) {
+    // Элемент вырос и больше не нуждается в уменьшенной копии — возвращаем оригинал.
+    if (img.dataset.whSmoothKey && img.hasAttribute("srcset")) {
+      delete img.dataset.whSmoothKey;
+      img.removeAttribute("srcset");
+    }
+    return false;
+  }
+
+  const key = `${origSrc}|${plan.width}x${plan.height}`;
+  if (img.dataset.whSmoothKey === key && img.hasAttribute("srcset")) return true;
+
+  const blobUrl = await _ensureMipmapUrl(origSrc, img, plan.width, plan.height);
+  if (!blobUrl || !img.isConnected || img.src !== origSrc) return false;
+
+  img.dataset.whSmoothSrc = origSrc;
+  img.dataset.whSmoothKey = key;
+  img.srcset = blobUrl;
+  return true;
+}
+
+function _queueImg(img) {
+  if (!(img instanceof HTMLImageElement)) return;
+  if (img.dataset.whNoSmooth === "1" || img.closest?.(SKIP_ANCESTOR_SEL)) return;
+  const attr = img.getAttribute("src");
+  if (shouldSkipSource(attr)) return;
+  _pending.add(img);
+  _scheduleFlush();
+}
+
+function _scheduleFlush() {
+  if (_flushScheduled) return;
+  _flushScheduled = true;
+  const run = () => {
+    _flushScheduled = false;
+    const batch = [];
+    for (const img of _pending) {
+      batch.push(img);
+      _pending.delete(img);
+      if (batch.length >= 16) break;
+    }
+    for (const img of batch) {
+      smoothImage(img).catch(() => {});
+    }
+    if (_pending.size > 0) _scheduleFlush();
+  };
+  if (typeof requestAnimationFrame === "function") {
+    requestAnimationFrame(run);
+  } else {
+    setTimeout(run, 16);
+  }
+}
+
+/** Поставить в очередь все <img> внутри контейнера. */
+export function smoothImagesIn(root) {
+  if (!root) return;
+  if (root instanceof HTMLImageElement) {
+    _queueImg(root);
+    return;
+  }
+  if (typeof root.querySelectorAll !== "function") return;
+  for (const img of root.querySelectorAll("img[src]")) {
+    _queueImg(img);
+  }
+}
+
+/** Глобальная активация гладкого масштабирования артов в UI Foundry. */
+export function initSmoothThumbs() {
+  if (_installed || typeof document === "undefined") return;
+  _installed = true;
+
+  // 1. Ловим завершение загрузки любого нового/перезагруженного <img>.
+  document.addEventListener("load", (ev) => {
+    const t = ev.target;
+    if (!(t instanceof HTMLImageElement)) return;
+    if (t.dataset.whSmoothKey && t.dataset.whSmoothSrc === t.src && t.hasAttribute("srcset")) return;
+    _queueImg(t);
+  }, true);
+
+  // 2. Следим за появлением скрытых <img> (переключение вкладок, поповеры, сайдбар).
+  if (typeof IntersectionObserver === "function") {
+    _visObserver = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const img = entry.target;
+        _visObserver.unobserve(img);
+        _queueImg(img);
+      }
+    }, { threshold: 0.01 });
+  }
+
+  // 3. Следим за добавлением DOM-узлов и сменой атрибута `src` (перерисовки листов/вкладок).
+  if (typeof MutationObserver === "function" && document.body) {
+    _observer = new MutationObserver((mutations) => {
+      for (const m of mutations) {
+        if (m.type === "attributes" && m.attributeName === "src" && m.target instanceof HTMLImageElement) {
+          const img = m.target;
+          if (img.dataset.whSmoothSrc && img.dataset.whSmoothSrc !== img.src) {
+            delete img.dataset.whSmoothSrc;
+            delete img.dataset.whSmoothKey;
+            if (img.hasAttribute("srcset")) img.removeAttribute("srcset");
+          }
+          _queueImg(img);
+        } else if (m.type === "childList") {
+          for (const node of m.addedNodes) {
+            if (node instanceof HTMLImageElement) _queueImg(node);
+            else if (node instanceof Element && node.querySelectorAll) smoothImagesIn(node);
+          }
+        }
+      }
+    });
+    _observer.observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["src"]
+    });
+  }
+
+  // 3. Обрабатываем уже отрендеренные <img> на экране (худ, док, сайдбар, открытые листы).
+  smoothImagesIn(document.body);
+}

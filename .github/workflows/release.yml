@@ -73,10 +73,14 @@ jobs:
           fi
           node --input-type=module -e '
             import fs from "node:fs";
+            import { CHANGELOG_RELEASES, formatReleaseMarkdown } from "./module/constants/changelogs.mjs";
             const tag = process.env.TAG;
             const repo = process.env.REPO;
+            const ver = tag.replace(/^v/, "");
+            const entry = CHANGELOG_RELEASES.find(r => r.version === ver) || CHANGELOG_RELEASES[0];
+            const changelogBody = entry ? formatReleaseMarkdown(entry) : `## Warhammer DBC \`${tag}\``;
             const notes = [
-              `## Warhammer DBC \`${tag}\``,
+              `# Warhammer DBC \`${tag}\``,
               "",
               "Релизная сборка системы **Warhammer DBC** для **Foundry VTT v13–v14** (оптимизирована под Radmin VPN: все слои CSS объединены и минифицированы в 2 файла).",
               "",
@@ -86,14 +90,9 @@ jobs:
               `https://github.com/${repo}/releases/latest/download/system.json`,
               "```",
               "",
-              "### Что нового в `v0.6.30`",
-              "- **Полная авторская колода Имперского Таро (`78 / 78` карт):**",
-              "  - Все **22 Старших Аркана** и **56 Младших Арканов** (Адептио, Дискордия, Экзутерия, Мандатио) полностью перерисованы в едином готическом витражно-абстрактном стиле 41-го тысячелетия на глубоком обсидиане с тонкой геометрической золотой рамкой.",
-              "  - На картах убраны вшитые подписи и цифры для чистого отображения прямых и перевёрнутых (`180°`) раскладов, а также исключена запрещённая символика Архиврага.",
-              "  - Каждая карта несёт собственную лорную визуальную метафору и оптимизирована под Radmin VPN (`832×1248`, progressive JPEG Q86 — вся колода из 78 карт весит всего **`19.20 MB`**).",
-              "- **Оформление раскладов (`styles/ui/tarot.css`):**",
-              "  - Обновлены пропорции карточек расклада и справочника на точный формат **`2 / 3`** с `object-fit: cover` для идеального прилегания рамок без пустых полей.",
-              "- **Верификация качества:** `npm run check` (`819` `.mjs`, `0` ошибок), `npm test` (**460 / 460 PASS**), `validate:strict` (`0` ошибок, `0` предупреждений), все `78 / 78` ассетов проверены в живом Foundry VTT (`HTTP 200`, `0` ошибок консоли)."
+              "---",
+              "",
+              changelogBody
             ].join("\n") + "\n";
             fs.writeFileSync("release-notes.md", notes, "utf8");
           '

@@ -225,12 +225,8 @@ export class SanityMixin {
     }, rollMode));
   }
 
-  /** Создаёт предмет-расстройство на акторе из записи библиотеки (без дублей по имени). */
+  /** Создаёт предмет-расстройство на акторе из записи библиотеки (повторное добавление не блокируется). */
   async _createDisorderItem(entry) {
-    if (this.actor.items.some(i => i.type === "mentalDisorder" && i.name === entry.name)) {
-      ui.notifications.info(`Расстройство «${entry.name}» уже есть.`);
-      return null;
-    }
     const baseSev = hasWeightOfAges(this.actor) ? 1 : 0;
     const [item] = await this.actor.createEmbeddedDocuments("Item", [{
       name: entry.name, type: "mentalDisorder",

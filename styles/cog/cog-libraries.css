@@ -1,0 +1,634 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   БИБЛИОТЕКИ И АРСЕНАЛ (Warhammer DBC · Единый 7-темный Реликварий)
+   Оформление для:
+     • Библиотеки Арсенала и Снаряжения (.wh-gear-picker / .wh-arsenal-dialog)
+     • Общего браузера компендиумов (.wh-library-browser / .wh-library-browser-dialog)
+     • Пикеров Талантов, Черт и Мутаций (.wh-item-picker / .wh-item-picker-dialog)
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. Окно и контейнер ── */
+.application.wh-item-picker-dialog .window-content,
+.application.wh-library-browser-dialog .window-content {
+  padding: 0 !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  background:
+    radial-gradient(ellipse at 18% 0%, color-mix(in srgb, var(--cs-acc, #5bf0a8) 9%, transparent), transparent 52%),
+    linear-gradient(180deg, var(--cs-bg-1, #0c1210), var(--cs-bg-0, #060908)) !important;
+}
+.application.wh-item-picker-dialog .dialog-form,
+.application.wh-library-browser-dialog .dialog-form {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  gap: 0 !important;
+}
+.application.wh-item-picker-dialog .dialog-content,
+.application.wh-library-browser-dialog .dialog-content {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+html body .application:is(.wh-arsenal-dialog, .wh-library-browser-dialog) :is(footer.form-footer, .dialog-buttons) {
+  display: none !important;
+}
+
+/* ── 2. Сплит-сетка .lb-shell (Рейка категорий · Каталог · Досье) ── */
+.wh-item-picker.lb-shell {
+  display: grid !important;
+  grid-template-columns: 186px minmax(0, 1fr) 318px;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  color: var(--cs-ink, #e2d8c2);
+  font-family: var(--cs-f-ui, "WH Cuprum", sans-serif);
+}
+.wh-item-picker.lb-shell.lb-two-col {
+  grid-template-columns: minmax(0, 1fr) 320px;
+}
+
+/* ── 3. Левая рейка разделов Арсенала ── */
+.lb-shell .lb-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 6px 8px 8px;
+  overflow-y: auto;
+  border-right: 1px solid color-mix(in srgb, var(--cs-rim, #b69049) 34%, transparent);
+  background: linear-gradient(180deg, rgba(4, 6, 10, 0.72), rgba(3, 5, 9, 0.90));
+}
+.lb-shell .lb-rtab {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 33px;
+  padding: 4px 8px;
+  border: 4px solid transparent;
+  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 76 18 84 fill / 4px 8px stretch;
+  background: transparent;
+  color: var(--cs-ink, #dcd3be);
+  font: 700 11.5px/1.15 var(--cs-f-ui, "WH Cuprum", sans-serif);
+  letter-spacing: 0.03em;
+  text-align: left;
+  cursor: pointer;
+  transition: filter 0.14s ease, color 0.14s ease;
+}
+.lb-shell .lb-rtab i {
+  width: 14px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--cs-rim-hi, #e8ca82);
+  opacity: 0.86;
+  flex: none;
+}
+.lb-shell .lb-rtab-lbl {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lb-shell .lb-rtab-cnt {
+  flex: none;
+  font: 700 10.5px/1 var(--cs-f-num, "WH Jura", sans-serif);
+  font-variant-numeric: tabular-nums;
+  padding: 2px 5px;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.45);
+  color: var(--cs-muted, #9aa4b2);
+}
+.lb-shell .lb-rtab:hover { filter: brightness(1.16); color: #ffffff; }
+.lb-shell .lb-rtab.is-on {
+  border-image: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") 18 76 18 84 fill / 4px 8px stretch;
+  color: #ffffff;
+  filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 6px var(--cs-glow, rgba(182, 144, 73, 0.34)));
+}
+.lb-shell .lb-rtab.is-on i,
+.lb-shell .lb-rtab.is-on .lb-rtab-cnt { color: #fff4d4; }
+.lb-shell .lb-rtab.is-empty { opacity: 0.36; }
+
+/* ── 4. Центральный каталог и панель фильтров ── */
+.lb-shell .lb-center {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.lb-shell .lb-toolbar,
+.wh-item-picker-dialog .wh-item-picker .pick-top {
+  position: static !important;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 9px !important;
+  border: none !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim, #b69049) 38%, transparent) !important;
+  background: linear-gradient(180deg, rgba(8, 12, 18, 0.88), rgba(5, 8, 12, 0.94)) !important;
+}
+.lb-shell .lb-search-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+.lb-shell .lb-search-wrap i {
+  position: absolute;
+  left: 10px;
+  z-index: 2;
+  font-size: 11px;
+  color: var(--cs-rim-hi, #e8ca82);
+  opacity: 0.78;
+  pointer-events: none;
+}
+html body .application.wh-item-picker-dialog .lb-shell .lb-search,
+html body .application.wh-library-browser-dialog .lb-shell .lb-search {
+  width: 100% !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  margin: 0 !important;
+  padding: 3px 10px 3px 30px !important;
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #b69049) 52%, transparent) !important;
+  border-image: none !important;
+  border-radius: 2px !important;
+  background: rgba(4, 7, 12, 0.94) !important;
+  color: var(--cs-ink-hi, #f4ecda) !important;
+  font: 600 12.5px/1.2 var(--cs-f-ui, "WH Cuprum", sans-serif) !important;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.72) !important;
+}
+.wh-item-picker-dialog .wh-item-picker:not(.lb-shell) .pick-search {
+  width: 100% !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  margin: 0 !important;
+  padding: 3px 10px !important;
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #b69049) 52%, transparent) !important;
+  border-image: none !important;
+  border-radius: 2px !important;
+  background: rgba(4, 7, 12, 0.94) !important;
+  color: var(--cs-ink-hi, #f4ecda) !important;
+  font: 600 12.5px/1.2 var(--cs-f-ui, "WH Cuprum", sans-serif) !important;
+}
+html body .application:is(.wh-item-picker-dialog, .wh-library-browser-dialog) :is(.pick-top, .lb-toolbar) select {
+  flex: 0 0 156px !important;
+  width: 156px !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  padding: 2px 24px 2px 8px !important;
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #b69049) 52%, transparent) !important;
+  border-image: none !important;
+  border-radius: 2px !important;
+  background-color: rgba(4, 7, 12, 0.94) !important;
+  color: var(--cs-ink-hi, #f4ecda) !important;
+  font: 600 12px/1.2 var(--cs-f-ui, "WH Cuprum", sans-serif) !important;
+}
+.lb-shell .lb-tbtn,
+.wh-item-picker-dialog .wh-item-picker .pick-custom {
+  flex: none;
+  height: 29px;
+  min-width: 29px;
+  padding: 0 9px;
+  border: 4px solid transparent !important;
+  border-image: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) 26 34 26 34 fill / 4px 6px stretch !important;
+  background: transparent !important;
+  color: var(--cs-rim-hi, #e8ca82) !important;
+  font: 700 11px/1 var(--cs-f-title, "WH Spectral SC", Georgia, serif) !important;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.lb-shell .lb-tbtn:hover,
+.wh-item-picker-dialog .wh-item-picker .pick-custom:hover { filter: brightness(1.22); color: #ffffff !important; }
+
+.lb-shell .lb-substrip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 10px;
+  font-size: 11px;
+  color: var(--cs-muted, #9aa4b2);
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim, #b69049) 22%, transparent);
+  background: rgba(3, 5, 9, 0.56);
+}
+.lb-shell .lb-substrip b {
+  font-family: var(--cs-f-num, "WH Jura", sans-serif);
+  color: var(--cs-rim-hi, #e8ca82);
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-shell .lb-list,
+.wh-item-picker-dialog .wh-item-picker .pick-list {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  padding: 6px 8px 10px !important;
+}
+
+/* ── 5. Секции папок и строки предметов (Реликварий) ── */
+.lb-shell .lb-grp,
+.wh-item-picker-dialog .wh-item-picker .pick-group {
+  margin-bottom: 7px !important;
+}
+.lb-shell .lb-grp-h,
+.wh-item-picker-dialog .wh-item-picker .pick-group-head {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 3;
+  display: flex !important;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 10px !important;
+  border: 4px solid transparent !important;
+  border-left-width: 12px !important;
+  border-right-width: 12px !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 12px stretch !important;
+  background: var(--cs-bg-1, #0c1210) !important;
+  color: var(--cs-rim-hi, #e8ca82) !important;
+  font: 700 11.5px/1.2 var(--cs-f-title, "WH Spectral SC", Georgia, serif) !important;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: left;
+  cursor: pointer;
+}
+.lb-shell .lb-grp-h b { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lb-shell .lb-cnt,
+.wh-item-picker-dialog .wh-item-picker .pick-count {
+  margin-left: auto;
+  font: 700 10.5px/1 var(--cs-f-num, "WH Jura", sans-serif) !important;
+  opacity: 0.85;
+  color: var(--cs-ink, #dcd3be);
+}
+.lb-shell .lb-grp.is-closed .lb-grp-body { display: none; }
+
+.lb-shell .lb-row,
+.wh-item-picker-dialog .wh-item-picker .pick-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim, #b69049) 18%, transparent) !important;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+.wh-item-picker-dialog .wh-item-picker:not(.lb-shell) .pick-row,
+.wh-item-picker-dialog .wh-library-browser .pick-row {
+  display: block;
+  padding: 0;
+}
+.lb-shell .lb-row:hover,
+.wh-item-picker-dialog .wh-item-picker .pick-row:hover {
+  background: color-mix(in srgb, var(--cs-rim, #b69049) 12%, transparent) !important;
+}
+.lb-shell .lb-row.is-sel,
+.wh-item-picker-dialog .wh-item-picker .pick-row.is-sel {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--cs-acc, #5bf0a8) 18%, transparent), color-mix(in srgb, var(--cs-rim, #b69049) 10%, transparent)) !important;
+  box-shadow: inset 2px 0 0 var(--cs-rim-hi, #e8ca82);
+}
+.lb-shell .lb-row.just-added,
+.wh-item-picker-dialog .wh-item-picker .pick-row.just-added {
+  background: rgba(74, 198, 128, 0.22) !important;
+}
+.lb-shell .lb-row.is-ban { opacity: 0.52; }
+
+.lb-shell .lb-ico,
+.wh-item-picker-dialog .wh-item-picker .pick-ico {
+  width: 28px !important;
+  height: 28px !important;
+  flex: none;
+  object-fit: cover;
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #b69049) 48%, transparent);
+  background: rgba(4, 6, 10, 0.86);
+  border-radius: 2px;
+}
+.lb-shell .lb-row-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.lb-shell .lb-row-name,
+.wh-item-picker-dialog .wh-item-picker .pick-name {
+  font: 600 12.5px/1.2 var(--cs-f-ui, "WH Cuprum", sans-serif) !important;
+  color: var(--cs-ink-hi, #f4ecda) !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lb-shell .lb-row-chips {
+  font-size: 10.5px;
+  color: var(--cs-muted, #9aa4b2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wh-item-picker-dialog .wh-item-picker .pick-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 6px;
+}
+.wh-item-picker-dialog .wh-item-picker .pick-req {
+  font-size: 11px !important;
+  color: var(--cs-muted, #9aa4b2) !important;
+  opacity: 0.92 !important;
+}
+
+/* Бейджи редкости и цены ОЦ */
+.lb-rpill {
+  flex: none;
+  padding: 2px 6px;
+  border-radius: 2px;
+  font: 700 10px/1 var(--cs-f-num, "WH Jura", sans-serif);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #b69049) 34%, transparent);
+  background: rgba(12, 16, 24, 0.78);
+  color: var(--cs-ink, #dcd3be);
+}
+.lb-rpill.is-common { color: #b6c0cc; border-color: rgba(154, 168, 186, 0.34); }
+.lb-rpill.is-scarce { color: #e8dca8; border-color: rgba(214, 186, 108, 0.44); }
+.lb-rpill.is-rare   { color: #96dcff; border-color: rgba(104, 192, 246, 0.48); background: rgba(22, 62, 98, 0.30); }
+.lb-rpill.is-legend { color: #ffdf88; border-color: rgba(244, 198, 84, 0.65); background: rgba(120, 78, 16, 0.36); }
+
+.lb-vpill {
+  flex: none;
+  min-width: 46px;
+  text-align: right;
+  font: 700 11px/1 var(--cs-f-num, "WH Jura", sans-serif);
+  font-variant-numeric: tabular-nums;
+  color: var(--cs-rim-hi, #e8ca82);
+}
+.lb-vpill.is-high { color: #96f2be; }
+.lb-vpill.is-low  { color: #e8be78; }
+.lb-vpill.is-forbidden,
+.lb-vpill.is-risk { color: #ff9c98; }
+
+.lb-shell .lb-add,
+.wh-item-picker-dialog .wh-item-picker .pick-add {
+  flex: none;
+  width: 24px !important;
+  height: 24px !important;
+  padding: 0 !important;
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #b69049) 56%, transparent) !important;
+  border-radius: 2px !important;
+  background: rgba(14, 18, 26, 0.92) !important;
+  color: var(--cs-rim-hi, #e8ca82) !important;
+  display: inline-grid !important;
+  place-items: center;
+  cursor: pointer;
+}
+.lb-shell .lb-add:hover:not(:disabled),
+.wh-item-picker-dialog .wh-item-picker .pick-add:hover:not(:disabled) {
+  background: var(--cs-rim, #b69049) !important;
+  color: #080a0e !important;
+}
+.lb-shell .lb-add:disabled { opacity: 0.38; cursor: not-allowed; }
+
+/* ── 6. Правая панель Досье предмета (.lb-detail) ── */
+.lb-shell .lb-detail {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  padding: 8px;
+  border-left: 1px solid color-mix(in srgb, var(--cs-rim, #b69049) 34%, transparent);
+  background: linear-gradient(180deg, rgba(6, 9, 14, 0.88), rgba(4, 6, 10, 0.96));
+}
+.lb-dos {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 8px 10px;
+  border: 8px solid transparent;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 8px 10px;
+  border-image-repeat: stretch;
+  background: rgba(5, 8, 12, 0.72);
+}
+.lb-dos-head { display: flex; align-items: center; gap: 10px; }
+.lb-dos-ico {
+  width: 52px;
+  height: 52px;
+  flex: none;
+  padding: 3px;
+  border: 1px solid color-mix(in srgb, var(--cs-rim-hi, #e8ca82) 64%, transparent);
+  background: rgba(4, 6, 10, 0.94);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.82);
+}
+.lb-dos-ico img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lb-dos-title { flex: 1 1 auto; min-width: 0; }
+.lb-dos-crumb {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cs-rim-hi, #e8ca82);
+  opacity: 0.84;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lb-dos-title h3 {
+  margin: 2px 0 0;
+  font: 700 15px/1.2 var(--cs-f-title, "WH Spectral SC", Georgia, serif);
+  color: var(--cs-ink-hi, #f4ecda);
+  border: none;
+}
+.lb-dos-sub { font-size: 11px; color: var(--cs-muted, #9aa4b2); margin-top: 1px; }
+
+.lb-dos-badges { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.lb-dpill {
+  padding: 2px 7px;
+  font-size: 10.5px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #b69049) 34%, transparent);
+  background: rgba(12, 16, 24, 0.8);
+  color: var(--cs-ink, #dcd3be);
+}
+.lb-dpill.is-high { color: #96f2be; border-color: rgba(112, 224, 158, 0.48); background: rgba(24, 82, 52, 0.30); }
+.lb-dpill.is-low  { color: #e8be78; border-color: rgba(212, 158, 72, 0.44); }
+.lb-dpill.is-forbidden,
+.lb-dpill.is-risk { color: #ff9c98; border-color: rgba(232, 78, 78, 0.56); background: rgba(120, 22, 26, 0.34); }
+
+.lb-dos-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+.lb-dos-stats > div {
+  padding: 4px 6px;
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #b69049) 24%, transparent);
+  background: rgba(4, 7, 12, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.lb-dos-stats span { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--cs-muted, #9aa4b2); }
+.lb-dos-stats b { font: 700 12px/1.15 var(--cs-f-num, "WH Jura", sans-serif); color: var(--cs-ink-hi, #f4ecda); font-variant-numeric: tabular-nums; }
+
+.lb-dos-props { display: flex; flex-wrap: wrap; gap: 4px; }
+.lb-dos-props span {
+  padding: 2px 6px;
+  font-size: 10.5px;
+  border: 1px solid color-mix(in srgb, var(--cs-acc, #5bf0a8) 38%, transparent);
+  background: color-mix(in srgb, var(--cs-acc, #5bf0a8) 10%, rgba(8, 12, 18, 0.85));
+  color: var(--cs-ink-hi, #f4ecda);
+}
+
+.lb-dos-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px 4px;
+  border-top: 1px solid color-mix(in srgb, var(--cs-rim, #b69049) 22%, transparent);
+  font: 400 12px/1.46 var(--cs-f-body, "WH Spectral", Georgia, serif);
+  color: var(--cs-ink, #dcd3be);
+}
+
+.lb-dos-foot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid color-mix(in srgb, var(--cs-rim, #b69049) 28%, transparent);
+}
+.lb-dos-opts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 54px;
+  gap: 5px;
+  align-items: center;
+  min-width: 0;
+}
+.lb-dos-opts:not(:has([data-lb-qty])) {
+  grid-template-columns: minmax(0, 1fr);
+}
+html body .application:is(.wh-item-picker-dialog, .wh-library-browser-dialog) .lb-dos-opts select {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  margin: 0 !important;
+  padding: 2px 24px 2px 8px !important;
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #b69049) 52%, transparent) !important;
+  border-image: none !important;
+  border-radius: 2px !important;
+  background-color: rgba(4, 7, 12, 0.94) !important;
+  color: var(--cs-ink-hi, #f4ecda) !important;
+  font: 600 12px/1.2 var(--cs-f-ui, "WH Cuprum", sans-serif) !important;
+  box-sizing: border-box !important;
+}
+.lb-dos-opts .lb-opt-full { grid-column: 1 / -1; }
+html body .application:is(.wh-item-picker-dialog, .wh-library-browser-dialog) .lb-dos-opts input[type="number"] {
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  margin: 0 !important;
+  padding: 2px 4px !important;
+  text-align: center !important;
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #b69049) 52%, transparent) !important;
+  border-image: none !important;
+  border-radius: 2px !important;
+  background: rgba(4, 7, 12, 0.94) !important;
+  color: var(--cs-ink-hi, #f4ecda) !important;
+  font: 700 12px/1 var(--cs-f-num, "WH Jura", sans-serif) !important;
+  font-variant-numeric: tabular-nums;
+  box-sizing: border-box !important;
+}
+.lb-dos-cta {
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 10px;
+  border: 4px solid transparent;
+  border-image: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) 26 34 26 34 fill / 4px 6px stretch;
+  background: transparent;
+  color: #fff6dc;
+  font: 700 12px/1.1 var(--cs-f-title, "WH Spectral SC", Georgia, serif);
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  filter: drop-shadow(0 0 6px var(--cs-glow, rgba(182, 144, 73, 0.34)));
+}
+.lb-dos-cta:hover:not(:disabled) { filter: brightness(1.2) drop-shadow(0 0 8px var(--cs-glow, rgba(182, 144, 73, 0.45))); color: #ffffff; }
+.lb-dos-cta:disabled { opacity: 0.4; cursor: not-allowed; filter: grayscale(0.6); }
+
+.lb-detail-empty,
+.lb-empty {
+  margin: auto;
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--cs-muted, #9aa4b2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.lb-detail-empty i,
+.lb-empty i { font-size: 24px; color: var(--cs-rim-hi, #e8ca82); opacity: 0.55; }
+.lb-detail-empty b { font: 700 13px/1.2 var(--cs-f-title, "WH Spectral SC", Georgia, serif); color: var(--cs-ink-hi, #f4ecda); }
+
+/* ── 7. Обновление единого стиля для пикеров Талантов / Черт / Мутаций ── */
+.wh-item-picker-dialog .wh-item-picker:not(.lb-shell) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  color: var(--cs-ink, #e2d8c2);
+  font-family: var(--cs-f-ui, "WH Cuprum", sans-serif);
+}
+.wh-item-picker-dialog .wh-item-picker:not(.lb-shell) .pick-desc {
+  background: rgba(4, 7, 12, 0.72) !important;
+  border-top: 1px solid color-mix(in srgb, var(--cs-rim, #b69049) 22%, transparent) !important;
+  color: var(--cs-ink, #dcd3be) !important;
+  font-family: var(--cs-f-body, "WH Spectral", Georgia, serif);
+}
+.wh-item-picker-dialog .wh-item-picker .pick-exp {
+  color: var(--cs-rim-hi, #e8ca82) !important;
+  border-color: color-mix(in srgb, var(--cs-rim, #b69049) 40%, transparent) !important;
+  background: rgba(8, 12, 18, 0.8) !important;
+}
+.wh-item-picker-dialog:not(.wh-library-browser-dialog) :is(footer.form-footer, .dialog-buttons) {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0 !important;
+  padding: 7px 10px !important;
+  border-top: 1px solid color-mix(in srgb, var(--cs-rim, #b69049) 34%, transparent) !important;
+  background: rgba(4, 7, 11, 0.9) !important;
+}
+.wh-item-picker-dialog:not(.wh-library-browser-dialog) :is(footer.form-footer, .dialog-buttons) button {
+  min-width: 120px;
+  height: 32px;
+  padding: 0 14px;
+  border: 4px solid transparent !important;
+  border-image: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) 26 34 26 34 fill / 4px 6px stretch !important;
+  background: transparent !important;
+  color: var(--cs-ink-hi, #f4ecda) !important;
+  font: 700 11.5px/1 var(--cs-f-title, "WH Spectral SC", Georgia, serif) !important;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.wh-item-picker-dialog:not(.wh-library-browser-dialog) :is(footer.form-footer, .dialog-buttons) button:hover {
+  filter: brightness(1.22);
+  color: #ffffff !important;
+}

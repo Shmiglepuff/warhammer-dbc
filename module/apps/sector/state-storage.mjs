@@ -59,31 +59,31 @@ export const ZONE_KINDS = {
 };
 
 export const ROUTE_KINDS = {
-  stable:    { label: "Стабильный",   color: "#c9b98a", dash: "",      mult: 1, note: "" },
-  unstable:  { label: "Нестабильный", color: "#b08a3a", dash: "10 6",  mult: 2, note: "Продолжительность ×2" },
-  perilous:  { label: "Гибельный",    color: "#9e2a2a", dash: "4 5",   mult: 2, note: "×2, +10 к Галлюцинациям" },
-  uncharted: { label: "Неизведанный", color: "#6e6a5e", dash: "1 6",   mult: 3, note: "Продолжительность ×3, маршрут не записан" }
+  stable:    { label: "Стабильный",   color: "#6ad69c", dash: "",      mult: 1, note: "" },
+  unstable:  { label: "Нестабильный", color: "#e8b84e", dash: "10 6",  mult: 2, note: "Продолжительность ×2" },
+  perilous:  { label: "Гибельный",    color: "#e86a30", dash: "4 5",   mult: 2, note: "×2, +10 к Галлюцинациям" },
+  uncharted: { label: "Неизведанный", color: "#c8323e", dash: "1 6",   mult: 3, note: "Продолжительность ×3, маршрут не записан" }
 };
 
 export const TOOLS = [
-  { key: "select",    icon: "fa-arrow-pointer", label: "Выбор и перемещение (системы, подписи)" },
-  { key: "sector",    icon: "fa-draw-polygon",  label: "Нарисовать сектор" },
-  { key: "subsector", icon: "fa-vector-square", label: "Нарисовать субсектор" },
-  { key: "zone",      icon: "fa-hurricane",     label: "Нарисовать зону (шторм, туманность, скверна…)" },
-  { key: "route",     icon: "fa-route",         label: "Проложить варп-маршрут: система → система" },
-  { key: "label",     icon: "fa-font",          label: "Подпись на карте" },
-  { key: "system",    icon: "fa-sun",           label: "Новая звёздная система в точке" },
-  { key: "erase",     icon: "fa-eraser",        label: "Ластик: удалить элемент карты" }
+  { key: "select",    group: "nav", icon: "fa-arrow-pointer", short: "Выбор / сдвиг",  label: "Выбирать элементы и перетаскивать системы и подписи" },
+  { key: "system",    group: "add", icon: "fa-sun",           short: "Система",        label: "Поставить новую или неразмещённую звёздную систему" },
+  { key: "route",     group: "add", icon: "fa-route",         short: "Варп-маршрут",   label: "Соединить две звёздные системы варп-маршрутом" },
+  { key: "subsector", group: "add", icon: "fa-vector-square", short: "Субсектор",      label: "Нарисовать область субсектора по точкам" },
+  { key: "zone",      group: "add", icon: "fa-hurricane",     short: "Зона / угроза",  label: "Нарисовать варп-шторм, туманность, территорию ксеносов…" },
+  { key: "sector",    group: "add", icon: "fa-draw-polygon",  short: "Контур сектора", label: "Нарисовать внешнюю границу сектора" },
+  { key: "label",     group: "add", icon: "fa-font",          short: "Подпись",        label: "Добавить картографическую пометку на карту" },
+  { key: "erase",     group: "nav", icon: "fa-eraser",        short: "Ластик",         label: "Удалить элемент карты по клику" }
 ];
 
 // ── Состояние шторки (клиентское) ────────────────────────────────────────
 export const D = {
   open: false, tab: "map", edit: false, tool: "select", sel: null,
-  atlasId: "",
+  atlasId: "", zoneKind: "warpstorm", routeKind: "stable",
   view: fitViewRect({ width: W, height: H }), pts: [], routeFrom: null,
   editShape: null, placing: null, search: "", cursor: null, drag: null,
   layer: "sector", sysId: null, body: null, prevView: null,   // слой системы (приближение к звезде)
-  course: null, plan: null, spin: true,                       // прокладка курса корабля
+  course: null, plan: null, activeShip: null, spin: true,     // прокладка курса корабля и активный флагман
   itab: {}, ixq: "",                                          // вкладки досье, фильтр списка систем
   protTab: "bal", protSys: "", protDynEdit: false,            // консоль Протектората v2
   overlay: "normal", ruler: false, rulerFrom: null, rulerTo: null, // слои карты и дальномер
@@ -125,6 +125,16 @@ export function registerSectorCallbacks(fns) {
 }
 
 export const editing = () => game.user.isGM && D.edit;
+
+/** Включён ли Протекторат в текущем мире (по умолчанию true; можно скрыть/удалить в «Протекторат → ГМ»). */
+export function isProtectorateEnabled() {
+  try {
+    const st = game.settings?.get?.(NS, "protectorateState");
+    return st?.enabled !== false;
+  } catch {
+    return true;
+  }
+}
 
 export function setOpenFlag(open) {
   D.open = !!open;

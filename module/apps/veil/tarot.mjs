@@ -6,6 +6,7 @@ import {
   TAROT_RITUAL_MODS, resolveTarotRitual,
   cardByN, cardTitle, cardSuitLine, cardImgSrc
 } from "../../constants/tarot.mjs";
+import { analyzeTarotSpread } from "../../helpers/tarot-oracle.mjs";
 import { chatMode, applyChatMode } from "../../helpers/utils.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { WhDialog } from "../../helpers/dialog.mjs";
@@ -28,18 +29,7 @@ export function tarotRandomAll(tarot) {
 }
 
 export function tarotHint(tarot) {
-  const drawn = tarot.slots.map(x => (x.cardN ? cardByN(x.cardN) : null)).filter(Boolean);
-  if (!drawn.length) return "";
-  const majors = drawn.filter(c => c.suit === "major");
-  const counts = {};
-  for (const c of drawn) if (c.suit !== "major") counts[c.suit] = (counts[c.suit] || 0) + 1;
-  let dom = null, dn = 0;
-  for (const k in counts) if (counts[k] > dn) { dn = counts[k]; dom = k; }
-  const majTxt = majors.length
-    ? `Тему задаёт Старшая Аркана: ${majors.map(m => m.name).join(", ")}.`
-    : "Нет Старших Арканов — дело касается смертных.";
-  const domTxt = dom ? ` Доминирует ${SUITS[dom]}: ${SUIT_HINTS[dom]}` : "";
-  return majTxt + domTxt;
+  return analyzeTarotSpread(tarot)?.plainText || "";
 }
 
 export function buildTarotData(tarot) {
@@ -69,14 +59,60 @@ export function buildTarotData(tarot) {
     key: k, label: SUITS[k], hint: SUIT_HINTS[k],
     cards: TAROT_DECK.filter(c => c.suit === k).map(c => ({ n: c.n, title: cardTitle(c), img: cardImgSrc(c), up: c.up, rev: c.rev, ch: c.ch }))
   }));
+  const reading = analyzeTarotSpread(tarot);
   return {
     isReading: tarot.subtab === "reading", isGuide: tarot.subtab === "guide",
     spreadKey: tarot.spread, spreadNote: sp.note,
     spreads: Object.entries(TAROT_SPREADS).map(([k, v]) => ({ key: k, label: v.label, selected: k === tarot.spread })),
     question: tarot.question, teomant: tarot.teomant, quirit: tarot.quirit,
-    tokens, suitGroups, slots, readHint: tarotHint(tarot),
+    tokens, suitGroups, slots,
+    reading,
+    readHint: reading?.plainText || "",
     guide: TAROT_GUIDE, guideSuits
   };
+}
+
+/** Безопасная HTML-сборка блока «Глас Таро» для карточки чата (без ГМ-заметок). */
+function renderChatOracleHtml(reading) {
+  if (!reading) return "";
+  const tone = esc(reading.verdict.tone || "ambivalent");
+  const chips = [
+    `<span class="tr-co-chip tone">${esc(reading.verdict.shortLabel)}</span>`,
+    `<span class="tr-co-chip">${esc(reading.scale.label)}</span>`,
+    `<span class="tr-co-chip">${esc(reading.vault.label)} (${reading.vault.upCount}↑ / ${reading.vault.revCount}↓)</span>`,
+    ...reading.domains.map(d => `<span class="tr-co-chip dom">${esc(d.label)}</span>`)
+  ].join("");
+
+  const ritualHtml = reading.ritualNote
+    ? `<div class="tr-co-ritual ${esc(reading.ritualNote.kind)}">${esc(reading.ritualNote.text)}</div>`
+    : "";
+
+  const threadsHtml = reading.threads.length
+    ? `<div class="tr-co-threads">${reading.threads.map(t => `<div class="tr-co-thread"><span class="tr-co-tlbl">${esc(t.label)}:</span> ${esc(t.text)}</div>`).join("")}</div>`
+    : "";
+
+  const trajHtml = reading.trajectory
+    ? `<div class="tr-co-traj"><b>Вектор — ${esc(reading.trajectory.label)}:</b> ${esc(reading.trajectory.text)}</div>`
+    : "";
+
+  const constHtml = reading.constellations.length
+    ? `<div class="tr-co-consts">${reading.constellations.map(c => `<div class="tr-co-const"><b>✦ ${esc(c.title)}:</b> ${esc(c.text)}</div>`).join("")}</div>`
+    : "";
+
+  const iconHtml = reading.verdict.icon
+    ? `<span class="tr-co-ico"><img src="${esc(reading.verdict.icon)}" alt=""/></span>`
+    : "";
+
+  return `<div class="tr-hint tr-chat-oracle tr-tone-${tone}">
+    <div class="tr-co-head">${iconHtml}<span>${esc(reading.verdict.label)}</span></div>
+    <div class="tr-co-chips">${chips}</div>
+    ${ritualHtml}
+    <div class="tr-co-sum">${esc(reading.summaryText)}</div>
+    <div class="tr-co-suit">${esc(reading.suitSynthesis)}</div>
+    ${threadsHtml}
+    ${trajHtml}
+    ${constHtml}
+  </div>`;
 }
 
 export function postTarotReading(tarot) {
@@ -95,8 +131,8 @@ export function postTarotReading(tarot) {
   if (tarot.quirit)  meta.push(`<span class="tr-meta-i"><b>Квирит:</b> ${esc(tarot.quirit)}</span>`);
   const metaHtml = meta.length ? `<div class="tr-meta">${meta.join("")}</div>` : "";
   const qHtml = tarot.question ? `<div class="tr-question">«${esc(tarot.question)}»</div>` : "";
-  const hint = tarotHint(tarot);
-  const hintHtml = hint ? `<div class="tr-hint">${esc(hint)}</div>` : "";
+  const reading = analyzeTarotSpread(tarot);
+  const hintHtml = renderChatOracleHtml(reading);
   ChatMessage.create({
     speaker: { alias: tarot.teomant ? `Теомант — ${tarot.teomant}` : "Таро Императора" },
     content: `<div class="wh-tarot-reading"><div class="tr-head">✦ ТАРО ИМПЕРАТОРА · ${esc(sp.label)} ✦</div>${qHtml}${metaHtml}<div class="tr-cards">${rows}</div>${hintHtml}</div>`
@@ -104,7 +140,7 @@ export function postTarotReading(tarot) {
 }
 
 /** Ритуал гадания Имперского Таро (For.Lore Warp−20, Жабья Книга Псайкеров). */
-export function openTarotRitualDialog(tarot) {
+export function openTarotRitualDialog(tarot, onDone = null) {
   const modRows = TAROT_RITUAL_MODS.map(m => `
     <label style="display:flex;gap:6px;align-items:center;margin:3px 0;font-size:0.86em;">
       <input type="checkbox" name="tmod" value="${m.key}" data-mod="${m.mod}"/>
@@ -145,6 +181,13 @@ export function openTarotRitualDialog(tarot) {
             rollVal = Math.min(r1.total, r2.total);
           }
           const res = resolveTarotRitual({ skillTotal: skillVal, modKeys: picked, extraMod, rollVal });
+          tarot.lastRitual = {
+            success: res.success,
+            deg: res.deg,
+            corruptedCards: res.corruptedCards,
+            lorelei: isLorelei
+          };
+          onDone?.();
           await ChatMessage.create(applyChatMode({
             speaker: { alias: "Таро Императора" },
             content: `<div class="wh-roll-result">
@@ -168,17 +211,18 @@ export function openTarotRitualDialog(tarot) {
 export function wireTarotListeners(app, el, rr) {
   const S = app.tarot;
   el.querySelectorAll("[data-ttab]").forEach(b => b.addEventListener("click", () => { S.subtab = b.dataset.ttab; rr(); }));
-  el.querySelector("[name=tspread]")?.addEventListener("change", e => { S.spread = e.target.value; S.slots = _tarotSlots(S.spread); rr(); });
+  el.querySelector("[name=tspread]")?.addEventListener("change", e => { S.spread = e.target.value; S.variation = 0; S.slots = _tarotSlots(S.spread); rr(); });
   el.querySelector("[name=tquestion]")?.addEventListener("change", e => { S.question = e.target.value; });
   el.querySelector("[name=tteomant]")?.addEventListener("change", e => { S.teomant = e.target.value; });
   el.querySelector("[name=tquirit]")?.addEventListener("change", e => { S.quirit = e.target.value; });
   el.querySelectorAll("[data-tpick]").forEach(sel => sel.addEventListener("change", e => { if (!e.target.value) return; S[sel.dataset.tpick] = e.target.value; rr(); }));
-  el.querySelectorAll("[data-tcardsel]").forEach(sel => sel.addEventListener("change", e => { const i = Number(sel.dataset.tcardsel); S.slots[i].cardN = e.target.value ? Number(e.target.value) : null; rr(); }));
-  el.querySelectorAll("[data-torient]").forEach(sel => sel.addEventListener("change", e => { const i = Number(sel.dataset.torient); S.slots[i].reversed = e.target.value === "rev"; rr(); }));
-  el.querySelectorAll("[data-trollslot]").forEach(b => b.addEventListener("click", () => { app._tarotRollSlot(Number(b.dataset.trollslot)); rr(); }));
-  el.querySelector("[data-act=tritual]")?.addEventListener("click", () => app._tarotRitual());
-  el.querySelector("[data-act=trandomall]")?.addEventListener("click", () => { app._tarotRandomAll(); rr(); });
-  el.querySelector("[data-act=tclear]")?.addEventListener("click", () => { S.slots = _tarotSlots(S.spread); rr(); });
+  el.querySelectorAll("[data-tcardsel]").forEach(sel => sel.addEventListener("change", e => { const i = Number(sel.dataset.tcardsel); S.slots[i].cardN = e.target.value ? Number(e.target.value) : null; S.variation = 0; rr(); }));
+  el.querySelectorAll("[data-torient]").forEach(sel => sel.addEventListener("change", e => { const i = Number(sel.dataset.torient); S.slots[i].reversed = e.target.value === "rev"; S.variation = 0; rr(); }));
+  el.querySelectorAll("[data-trollslot]").forEach(b => b.addEventListener("click", () => { app._tarotRollSlot(Number(b.dataset.trollslot)); S.variation = 0; rr(); }));
+  el.querySelector("[data-act=tritual]")?.addEventListener("click", () => app._tarotRitual(rr));
+  el.querySelector("[data-act=trandomall]")?.addEventListener("click", () => { app._tarotRandomAll(); S.variation = 0; rr(); });
+  el.querySelector("[data-act=tvariation]")?.addEventListener("click", () => { S.variation = (Number(S.variation) || 0) + 1; rr(); });
+  el.querySelector("[data-act=tclear]")?.addEventListener("click", () => { S.slots = _tarotSlots(S.spread); S.variation = 0; S.lastRitual = null; rr(); });
   el.querySelector("[data-act=tpost]")?.addEventListener("click", () => app._tarotPost());
 }
 

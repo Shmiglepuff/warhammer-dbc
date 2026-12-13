@@ -4,10 +4,14 @@
 import {
   RELATION_KINDS,
   TRUST_SCALE,
-  relationKindMeta,
+  linkKindMeta,
   npcStatusMeta,
   trustLabel,
-  formatTrustSigned
+  formatTrustSigned,
+  clampAffinity,
+  affinityLabel,
+  affinityColor,
+  formatAffinitySigned
 } from "../../constants/relations.mjs";
 import { hasOwnerPerm } from "../../helpers/socket-auth.mjs";
 import {
@@ -32,10 +36,13 @@ export function buildRelationsContext(actor, sheet = null) {
 
   const cards = rawList.map(({ link, otherId, direction }) => {
     const other = resolveNodeProfile(otherId, reg, user);
-    const km = relationKindMeta(link.kind);
+    const isPersonal = link.bondScope === "personal";
+    const km = linkKindMeta(link);
     const st = npcStatusMeta(other.status);
     const rawLink = reg.links.find(x => x.id === link.id) || link;
     const canEdit = canUserWriteLink(link.fromId, link.toId, reg, user, rawLink);
+    const aff = clampAffinity(link.affinity ?? 0);
+    const score = isPersonal ? aff : link.trust;
     return {
       id: link.id,
       otherId,
@@ -45,9 +52,10 @@ export function buildRelationsContext(actor, sheet = null) {
       otherFaction: other.faction,
       otherSub: [other.role, other.faction].filter(Boolean).join(" · "),
       otherIsParty: other.isParty,
+      otherIsFaction: other.isFaction,
       otherScope: other.knownScope,
       otherIsVisible: other.knownScope !== "none",
-      canQuickVis: isGM && !other.isParty,
+      canQuickVis: isGM && !other.isParty && !other.isFaction,
       quickVisTip: other.knownScope === "all"
         ? "НПС виден всем игрокам (клик — скрыть)"
         : (other.knownScope === "selected"
@@ -59,15 +67,19 @@ export function buildRelationsContext(actor, sheet = null) {
       statusLabel: st.label,
       statusColor: st.color,
       statusIcon: st.icon,
-      showStatusBadge: other.status !== "alive",
-      kind: link.kind,
-      kindLabel: km.label,
+      showStatusBadge: !other.isFaction && other.status !== "alive",
+      isPersonal,
+      kind: isPersonal ? `p:${link.personalKind || "colleague"}` : link.kind,
+      kindLabel: isPersonal ? `Личная · ${km.label}` : km.label,
       kindColor: km.color,
       kindIcon: km.icon,
       trust: link.trust,
-      trustLabel: trustLabel(link.trust),
-      trustText: formatTrustSigned(link.trust),
-      trustCls: link.trust > 0 ? "is-pos" : (link.trust < 0 ? "is-neg" : "is-zero"),
+      affinity: aff,
+      trustLabel: isPersonal ? affinityLabel(aff) : trustLabel(link.trust),
+      trustText: isPersonal ? formatAffinitySigned(aff) : formatTrustSigned(link.trust),
+      trustCls: score > 0 ? "is-pos" : (score < 0 ? "is-neg" : "is-zero"),
+      affinityColor: affinityColor(aff),
+      affinityPct: Math.round((aff + 100) / 2),
       trustPips: TRUST_SCALE.map(t => ({
         val: t.val,
         label: t.label,
@@ -82,7 +94,7 @@ export function buildRelationsContext(actor, sheet = null) {
       gmHidden: isGM && link.gmHidden,
       direction,
       canEdit,
-      hiddenByFilter: activeFilter !== "all" && link.kind !== activeFilter
+      hiddenByFilter: activeFilter !== "all" && (isPersonal ? `p:${link.personalKind || "colleague"}` : link.kind) !== activeFilter
     };
   }).sort((a, b) => Number(b.gmHidden) - Number(a.gmHidden) || (b.trust - a.trust) || a.otherName.localeCompare(b.otherName, "ru"));
 

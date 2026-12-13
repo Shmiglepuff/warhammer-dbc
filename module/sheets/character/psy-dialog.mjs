@@ -179,7 +179,7 @@ export function showManifestDialog(sheet, item) {
       </div>
       <div class="pm-note pm-rune-note" style="display:none"></div>
       <div class="pm-row pm-sig-ledger" style="display:none">
-        <label><input id="psy-sigillite-ledger" type="checkbox" checked/> Руна из Реестра (спишет ${Math.max(2, (Number(sys.prRequired) || 1) * 2)} Рун)</label>
+        <label><input id="psy-sigillite-ledger" type="checkbox" checked/> Руна Сигиллитов (спишет ${Math.max(2, (Number(sys.prRequired) || 1) * 2)} Рун)</label>
       </div>
       ${isAstroPow ? `
       <div class="pm-row">
@@ -326,11 +326,20 @@ export function wirePsyManifestPreview(sheet, html, m, dlg = null) {
     }
 
     let phenText = "";
+    const curPathObj = PSY_PATHS[path];
     if (plan.effMode === "safe") {
       phenText = "Феноменов нет";
     } else if (plan.effMode === "normal") {
-      phenText = m.isEldar ? "Феномен: дубль 66 / крит-провал" : "Феномен: дубль / 99";
-      if (m.failK && !m.isEldar) phenText += ` / провал: ${Math.max(1, 100 - m.failK * plan.fullEPR)}+`;
+      if (curPathObj?.phenOnly99) {
+        phenText = "Феномен: только на 99 (Прорыв −30)";
+      } else if (curPathObj?.phenOnly66) {
+        phenText = "Феномен: только дубль 66";
+      } else if (curPathObj?.phenOnly66_99) {
+        phenText = "Феномен: только 66 / 99";
+      } else {
+        phenText = m.isEldar ? "Феномен: дубль 66 / крит-провал" : "Феномен: дубль / 99";
+        if (m.failK && !m.isEldar) phenText += ` / провал: ${Math.max(1, 100 - m.failK * plan.fullEPR)}+`;
+      }
     } else {
       phenText = "Феномен гарантирован";
     }

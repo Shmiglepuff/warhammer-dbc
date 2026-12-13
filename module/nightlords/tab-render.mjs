@@ -167,7 +167,7 @@ function visionCard(actor, f, NL) {
   const living = hasTalent(actor, "Living the Vision");
   return card("vision", "fa-eye", "Видение сессии",
     `${cur ? `<div class="nlt-vision ${v.spent ? "spent" : ""}"><b>${cur.roll}. ${esc(cur.name)}</b><span>${esc(cur.text)}</span></div>` : `<p class="nlt-hint">В начале сессии проклятье крови показывает обрывок будущего.</p>`}
-     <div class="nlt-btns"><button type="button" data-nl="vis-roll"><i class="fa-solid fa-dice-d10"></i>${hasTalent(actor, "Father's Sight") ? "Бросить ×2" : "Бросить"}</button>
+     <div class="nlt-btns"><button type="button" data-nl="vis-roll" data-tooltip="Бросок 1d20 по таблице «Видения Кёрза» (гл. IV)"><i class="fa-solid fa-dice-d20"></i>${hasTalent(actor, "Father's Sight") ? "Бросить d20 ×2" : "Бросить d20"}</button>
       ${cur ? `<button type="button" data-nl="${living && !v.spent ? "living" : "vis-spent"}"><i class="fa-solid fa-check"></i>${v.spent ? "Вернуть" : "Сбылось"}</button>
       <button type="button" data-nl="vis-clear" data-tooltip="Забыть видение"><i class="fa-solid fa-eraser"></i></button>` : ""}</div>`,
     help("visions"));

@@ -425,21 +425,30 @@ export async function grantPathGifts(actor, row, packDocs) {
   };
 
   const toCreate = [];
+  const pathSource = `Путь: ${path.label}`;
   const wantTal = [...new Set(reachedGrades.flatMap(x => x.facts.talents))];
   if (wantTal.length) {
     const lib = await packDocs("warhammer-dbc.talents");
-    const owned = new Set(actor.items.filter(i => i.type === "talent").map(i => norm(i.name.split(" / ")[0])));
+    // Проверяем только таланты, уже выданные ЭТИМ Путём (и по полному имени + специализации),
+    // чтобы не блокировать Weapon Training (другая спец.), Sound Constitution или таланты из других источников.
+    const ownedFromPath = new Set(actor.items
+      .filter(i => i.type === "talent" && String(i.system?.source || "").trim() === pathSource)
+      .map(i => `${norm(i.name.split(" / ")[0])}|${norm(i.system?.specialization || "")}`));
     for (const t of wantTal) {
-      const base = norm(t.replace(/\s*\([^)]*\)/, ""));
-      if (owned.has(norm(t)) || owned.has(base)) continue;
+      const mSpec = String(t || "").match(/^([^(]+?)\s*\(([^)]+)\)\s*$/);
+      const base = norm(mSpec ? mSpec[1] : t);
+      const spec = mSpec ? mSpec[2].trim() : "";
+      const pathKey = `${base}|${norm(spec)}`;
+      if (ownedFromPath.has(pathKey) || ownedFromPath.has(`${norm(t)}|`)) continue;
       const doc = lib.find(d => norm(d.name.split(" / ")[0]) === norm(t)) || lib.find(d => norm(d.name.split(" / ")[0]) === base);
       if (!doc) { missing.push(t); continue; }
       const data = typeof doc.toObject === "function" ? doc.toObject() : JSON.parse(JSON.stringify(doc));
       delete data._id;
+      if (spec) setProp(data, "system.specialization", spec);
       setProp(data, "system.granted", true);
-      setProp(data, "system.source", `Путь: ${path.label}`);
+      setProp(data, "system.source", pathSource);
       toCreate.push(data);
-      owned.add(norm(t));
+      ownedFromPath.add(pathKey);
       nTal++;
     }
   }
@@ -448,10 +457,12 @@ export async function grantPathGifts(actor, row, packDocs) {
   if (wantTraits.length) {
     const lib = (await packDocs("warhammer-dbc.traits")) || [];
     const stripParen = s => norm(String(s || "").split(" / ")[0].replace(/\s*\([^)]*\)/g, ""));
-    const owned = new Set(actor.items.filter(i => i.type === "trait").map(i => stripParen(i.name)));
+    const ownedFromPath = new Set(actor.items
+      .filter(i => i.type === "trait" && String(i.system?.source || "").trim() === pathSource)
+      .map(i => stripParen(i.name)));
     for (const tr of wantTraits) {
       const base = stripParen(tr);
-      if (!base || owned.has(base)) continue;
+      if (!base || ownedFromPath.has(base)) continue;
       const ratingM = tr.match(/\(([+-]?\d+)/);
       const rating = ratingM ? Number(ratingM[1]) : null;
       const doc = lib.find(d => norm(d.name.split(" / ")[0]) === norm(tr))
@@ -467,13 +478,13 @@ export async function grantPathGifts(actor, row, packDocs) {
         };
       }
       setProp(data, "system.granted", true);
-      setProp(data, "system.source", `Путь: ${path.label}`);
+      setProp(data, "system.source", pathSource);
       if (rating != null) {
         setProp(data, "system.hasRating", true);
         setProp(data, "system.rating", rating);
       }
       toCreate.push(data);
-      owned.add(base);
+      ownedFromPath.add(base);
       nTraits++;
     }
   }

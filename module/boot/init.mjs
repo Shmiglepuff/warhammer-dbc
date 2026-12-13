@@ -225,6 +225,14 @@ Hooks.once("init", () => {
   game.settings.register("warhammer-dbc", "battleFormations", {
     scope: "world", config: false, type: Array, default: []
   });
+  // Биржа и Обмен: локальные торговые площадки этого мира (и скрытые базовые рынки).
+  const _notifyTradeMarkets = () => { try { Hooks.callAll("warhammerDbc.tradeMarketsChanged"); } catch (e) {} };
+  game.settings.register("warhammer-dbc", "customTradeMarkets", {
+    scope: "world", config: false, type: Array, default: [], onChange: _notifyTradeMarkets
+  });
+  game.settings.register("warhammer-dbc", "hiddenTradeMarkets", {
+    scope: "world", config: false, type: Array, default: [], onChange: _notifyTradeMarkets
+  });
   // Командование (DoomBC, стр. 51–52): отряды, Слаженность, Риск, Присутствие и активные Команды.
   registerCommandSystem();
   // Боевой Режиссёр: учёт ОД/Реакций, авто-резолв атак, авто-фокус хода, авто-отметка павших.

@@ -1,8 +1,11 @@
 // module/apps/protectorate/snapshot.mjs
 // Чистый расчёт снимка экономики, миров, флота и Фактора Прибыли Протектората.
 
-import { RESOURCE_TYPES, TITHE_RATES, improvementFlow } from "../../constants/star-system.mjs";
-import { COLONY_TIERS, orderBandFor, SUPPLY_STATES, SHIP_UPKEEP, SHIPYARD_RE } from "../../constants/protectorate.mjs";
+import { RESOURCE_TYPES, TITHE_RATES, improvementFlow, improvementEffects } from "../../constants/star-system.mjs";
+import {
+  COLONY_TIERS, orderBandFor, SUPPLY_STATES, SHIP_UPKEEP, SHIPYARD_RE,
+  CONTRACT_STATUSES, computeWorldProfile
+} from "../../constants/protectorate.mjs";
 import {
   RES_KEYS, RAW_KEYS, CORE_ECON_KEYS, CRIT_DEFICIT_KEYS,
   clamp, hasExtractium, normalizeProtectorateState, collectEdictModifiers
@@ -52,7 +55,12 @@ export function computeProtectorateSnapshot({
     if (bucket) bucket[k] = (bucket[k] || 0) + n;
   };
 
-  const protShips = ships.filter(sh => sh.rel === "player");
+  const excludedSet = new Set(Array.isArray(st.excludedShips) ? st.excludedShips : []);
+  const protShips = ships.filter(sh => sh.rel === "player" && !excludedSet.has(sh.id));
+  const excludedFleet = ships.filter(sh => sh.rel === "player" && excludedSet.has(sh.id)).map(sh => ({
+    id: sh.id, name: sh.name, shipType: sh.shipType || "frigate",
+    typeLabel: (SHIP_UPKEEP[sh.shipType] || SHIP_UPKEEP.frigate).label
+  }));
   const shipsBySys = new Map();
   for (const sh of protShips) {
     if (!sh.sysId) continue;
@@ -87,11 +95,29 @@ export function computeProtectorateSnapshot({
       const isColony = !!(b.hasPop || b.worldClass || imps.length || anyExtr || isCapital);
 
       const meta = st.worlds[b.id] || {};
+      const profile = computeWorldProfile(b, sys.features || []);
       const tierKey = isCapital ? "capital" : (COLONY_TIERS[meta.tier] ? meta.tier : defaultTierForBody(b, false));
       const tier = COLONY_TIERS[tierKey] || COLONY_TIERS.colony;
-      const defaultOrder = clamp(tier.orderBase + mods.orderBaseMod, 10, 95);
+      const effectiveMaxImps = Math.max(2, tier.maxImps + (profile.maxImpsDelta || 0));
+
+      let impDef = 0, impOrder = 0, impOrderDrift = 0, impPf = 0, impScrutiny = 0, impShipyard = false;
+      for (const im of imps) {
+        const fx = improvementEffects(im);
+        if (fx.def) impDef += Number(fx.def) || 0;
+        if (fx.order) {
+          const ord = Number(fx.order) || 0;
+          impOrder += (ord < 0 && mods.xenoSafe && im.cat === "arcane") ? Math.ceil(ord / 2) : ord;
+        }
+        if (fx.orderDrift) impOrderDrift += Number(fx.orderDrift) || 0;
+        if (fx.pf) impPf += Number(fx.pf) || 0;
+        if (fx.scrutiny) impScrutiny += Number(fx.scrutiny) || 0;
+        if (fx.shipyard) impShipyard = true;
+      }
+
+      const defaultOrder = clamp(tier.orderBase + mods.orderBaseMod + profile.orderBase + impOrder, 10, 95);
       const order = meta.order != null ? clamp(Math.round(Number(meta.order)), 0, 100) : defaultOrder;
       const band = orderBandFor(order);
+      const worldOrderDrift = (profile.orderDrift || 0) + impOrderDrift;
 
       const bodyCrises = [...sysCrises.filter(c => !c.bodyId || c.bodyId === b.id), ...(crisesByBody.get(b.id) || []).filter(c => c.sysId !== sys.id)];
       const crisisOutMul = bodyCrises.reduce((m, c) => {
@@ -105,9 +131,10 @@ export function computeProtectorateSnapshot({
         return m * (Number.isFinite(n) ? Math.max(0, n) : 1);
       }, 1);
 
-      const milCount = imps.filter(im => im.cat === "military").length;
-      const hasShipyard = b.bodyType === "station" || imps.some(im => SHIPYARD_RE.test(im.name || ""));
-      const defense = isColony ? Math.max(0, Math.round(tier.defBase + milCount * 10 + (Number(meta.garrison) || 0) * 5 + mods.defBonus + fleetDef)) : 0;
+      const hasShipyard = b.bodyType === "station" || impShipyard || imps.some(im => SHIPYARD_RE.test(im.name || ""));
+      const defense = isColony
+        ? Math.max(0, Math.round(tier.defBase + impDef + profile.defBonus + (Number(meta.garrison) || 0) * 5 + mods.defBonus + fleetDef))
+        : 0;
 
       const effMul = tier.outputMul * band.outputMul * sup.eff * crisisOutMul;
       const worldProd = {};
@@ -116,7 +143,10 @@ export function computeProtectorateSnapshot({
         if (b.hasPop || imps.length || anyExtr) activeWorlds++;
         orderSum += order;
         defenseTotal += defense;
-        tierPfSum += tier.pfValue;
+        tierPfSum += tier.pfValue + (profile.pfBonus || 0) + impPf;
+        mods.scrutiny += (profile.scrutiny || 0) + impScrutiny;
+        mods.raidRisk += (profile.raidRisk || 0);
+        if (profile.repairDiscount) mods.repairDiscount = Math.min(0.6, mods.repairDiscount + profile.repairDiscount);
         if (order >= 85) prosperousWorlds++;
         if (order < 35) troubledWorlds++;
       }
@@ -124,7 +154,8 @@ export function computeProtectorateSnapshot({
       for (const k of RAW_KEYS) {
         const ab = Number(res[k]) || 0;
         if (!hasExtractium(extr, k) || ab <= 0) continue;
-        const exMul = sup.eff * band.outputMul * crisisOutMul;
+        const wMul = profile.mul[k] ?? 1;
+        const exMul = sup.eff * band.outputMul * crisisOutMul * wMul;
         const out = exMul <= 0 ? 0 : Math.max(1, Math.round(ab * exMul));
         addInc(k, out, breakdown.extractiums);
         if (out > 0) worldProd[k] = (worldProd[k] || 0) + out;
@@ -134,7 +165,8 @@ export function computeProtectorateSnapshot({
       let mpIncome = 0;
       const baseMp = Number(res.manpower) || 0;
       if (b.hasPop && baseMp > 0) {
-        const effMp = Math.max(1, Math.round(baseMp * tier.outputMul * band.outputMul));
+        const wMpMul = profile.mul.manpower ?? 1;
+        const effMp = Math.max(1, Math.round(baseMp * tier.outputMul * band.outputMul * wMpMul));
         addInc("manpower", effMp, breakdown.population);
         worldProd.manpower = (worldProd.manpower || 0) + effMp;
         mpIncome += effMp;
@@ -143,7 +175,7 @@ export function computeProtectorateSnapshot({
       for (const im of imps) {
         const { gives, spends } = improvementFlow(im);
         for (const [k, v] of Object.entries(gives)) {
-          let m = effMul;
+          let m = effMul * (profile.mul[k] ?? 1);
           if (RESOURCE_TYPES[k]?.cat === "product") m *= mods.prodMul;
           if (k === "provisions") m *= mods.provMul;
           if (k === "plasteel" || k === "weapons") m *= mods.milProdMul;
@@ -186,8 +218,11 @@ export function computeProtectorateSnapshot({
       const bodyQueues = st.queues.filter(q => q.bodyId === b.id);
       bodiesOut.push({
         id: b.id, sysId: sys.id, name: b.name, bodyType: b.bodyType, worldClass: b.worldClass || "",
+        worldEnv: b.worldEnv || "",
         hasPop: !!b.hasPop, isCapital, isColony,
-        tierKey, tier, defaultOrder, order, orderBand: band, defense, hasShipyard,
+        tierKey, tier: { ...tier, maxImps: effectiveMaxImps }, effectiveMaxImps,
+        profile, worldOrderDrift, impDef, impOrder,
+        defaultOrder, order, orderBand: band, defense, hasShipyard,
         governor: meta.governor || "", garrison: Number(meta.garrison) || 0,
         supply: sup, tithe: b.tithe || "", titheRate: effRate, titheTotal,
         titheExempt: [...exSet],
@@ -220,12 +255,17 @@ export function computeProtectorateSnapshot({
   if (mods.plasteelTax > 0) addExp("plasteel", mods.plasteelTax, breakdown.obligations);
   for (const [k, v] of Object.entries(otherCosts || {})) addExp(k, v, breakdown.other);
 
+  let contractPfMod = 0;
   for (const c of (contracts || [])) {
+    const stDef = CONTRACT_STATUSES[c.status || "active"] || CONTRACT_STATUSES.active;
+    if (!stDef.active) continue;
     for (const [k, v] of Object.entries(c.cost || {})) addExp(k, v, breakdown.contractsOut);
     for (const [k, v] of Object.entries(c.income || {})) {
       const boosted = Math.round((Number(v) || 0) * (1 + mods.contractBonus));
       addInc(k, boosted, breakdown.contractsIn);
     }
+    if (c.pfDelta) contractPfMod += Math.round(Number(c.pfDelta) || 0);
+    if (c.orderDelta) mods.orderDrift += Math.round(Number(c.orderDelta) || 0);
   }
 
   const net = {};
@@ -240,6 +280,7 @@ export function computeProtectorateSnapshot({
   const positiveCore = CORE_ECON_KEYS.filter(k => net[k] > 0).length;
   const critUncovered = deficits.filter(d => d.critical && !d.covered).length;
   const crisisPfMod = st.crises.reduce((s, c) => s + (Number(c.effect?.pfMod) || 0), 0);
+  const diplomacyPfMod = Number(mods.diplomacyPfMod) || 0;
 
   const pfBreakdown = {
     warrantBase: mods.warrantBasePF,
@@ -247,13 +288,16 @@ export function computeProtectorateSnapshot({
     domainBonus: Math.floor(tierPfSum) + Math.floor(prosperousWorlds / 2) + Math.floor(connectedSystems / 2),
     economyBonus: Math.min(6, Math.floor(positiveCore / 2)),
     edictMod: mods.pfMod + crisisPfMod,
+    diplomacyMod: diplomacyPfMod,
+    contractMod: contractPfMod,
     deficitPenalty: Math.min(10, critUncovered * 2),
     tempBonus: st.pf.tempBonus,
     tempBurn: st.pf.tempBurn
   };
   const pfEffective = Math.max(1,
     pfBreakdown.warrantBase + pfBreakdown.earned + pfBreakdown.domainBonus + pfBreakdown.economyBonus
-    + pfBreakdown.edictMod - pfBreakdown.deficitPenalty + pfBreakdown.tempBonus - pfBreakdown.tempBurn
+    + pfBreakdown.edictMod + pfBreakdown.diplomacyMod + pfBreakdown.contractMod
+    - pfBreakdown.deficitPenalty + pfBreakdown.tempBonus - pfBreakdown.tempBurn
   );
 
   const avgOrder = totalWorlds > 0 ? Math.round(orderSum / totalWorlds) : 70;
@@ -265,6 +309,7 @@ export function computeProtectorateSnapshot({
     supply,
     systems: sysOut,
     fleet: fleetRows,
+    excludedFleet,
     income,
     expense,
     net,

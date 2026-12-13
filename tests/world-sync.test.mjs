@@ -258,32 +258,32 @@ test("3. Обновление Элитного Архетипа (Загонщи�
   assert.equal(second.itemDeletes.length, 0);
   assert.deepEqual(second.actorPatch, {});
 
-  // Проверка переименования Орден Сигиллитов → Сигиллит
+  // Проверка переименования Орден Сигиллитов / Сигиллит → Последователь Ордена Сигиллитов
   const sigActor = {
     name: "Агент Малкадора",
     type: "character",
     system: {
-      eliteArchetypes: [{ name: "Орден Сигиллитов", xp: 2000, order: 0 }],
-      eliteArchetype: "Орден Сигиллитов"
+      eliteArchetypes: [{ name: "Сигиллит", xp: 4000, order: 0 }],
+      eliteArchetype: "Сигиллит"
     },
     items: [
       {
         id: "mk_sig",
-        name: "Элитный архетип: Орден Сигиллитов",
+        name: "Элитный архетип: Сигиллит",
         type: "trait",
         img: "icons/svg/upgrade.svg",
-        flags: { [NS]: { eliteGrant: "Орден Сигиллитов", eliteMarker: { wounds: 0, cor: 0, ins: 0 } } },
+        flags: { [NS]: { eliteGrant: "Сигиллит", eliteMarker: { wounds: 0, cor: 0, ins: 0 } } },
         system: { benefit: "Старое", source: "Элитный архетип", effects: { charValueBonuses: [] } }
       }
     ]
   };
   const sigPlan = planActorSync(sigActor, catalog);
-  assert.equal(sigPlan.actorPatch["system.eliteArchetype"], "Сигиллит");
-  assert.equal(sigPlan.actorPatch["system.eliteArchetypes"][0].name, "Сигиллит");
+  assert.equal(sigPlan.actorPatch["system.eliteArchetype"], "Последователь Ордена Сигиллитов");
+  assert.equal(sigPlan.actorPatch["system.eliteArchetypes"][0].name, "Последователь Ордена Сигиллитов");
   const sigMk = sigPlan.itemUpdates.find(u => u._id === "mk_sig");
-  assert.equal(sigMk.name, "Элитный архетип: Сигиллит");
-  assert.equal(sigMk[`flags.${NS}.eliteGrant`], "Сигиллит");
-  assert.equal(sigPlan.itemCreates.length, 3, "Все 3 актуальных трейта Сигиллита добавлены");
+  assert.equal(sigMk.name, "Элитный архетип: Последователь Ордена Сигиллитов");
+  assert.equal(sigMk[`flags.${NS}.eliteGrant`], "Последователь Ордена Сигиллитов");
+  assert.equal(sigPlan.itemCreates.length, 1, "Каноничный трейт Магия Сигиллитов добавлен");
 });
 
 test("4. Выбор характеристики «WS или BS», дельта фиксированных Ран и защита lockSync", () => {

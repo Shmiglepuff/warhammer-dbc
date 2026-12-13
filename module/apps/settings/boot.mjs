@@ -10,6 +10,8 @@ const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? cl
 
 let _mod = null;
 let _loading = null;
+let _clMod = null;
+let _clLoading = null;
 let _registered = false;
 
 async function _loadSettings() {
@@ -25,37 +27,77 @@ async function _loadSettings() {
   return _loading;
 }
 
+async function _loadChangelog() {
+  if (_clMod) return _clMod;
+  if (!_clLoading) {
+    _clLoading = import("../changelog.mjs")
+      .then(m => (_clMod = m))
+      .catch(err => {
+        _clLoading = null;
+        throw err;
+      });
+  }
+  return _clLoading;
+}
+
 export async function openSystemSettings(options = {}) {
   const m = await _loadSettings();
   return m.openSystemSettings(options);
 }
 
+export async function openChangelog(options = {}) {
+  const m = await _loadChangelog();
+  return m.openChangelog(options);
+}
+
 function mountSettingsSidebarButton(element) {
   const root = element instanceof HTMLElement ? element : element?.[0];
-  if (!root || root.querySelector(".whs-sidebar-launch")) return;
+  if (!root) return;
 
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = "whs-sidebar-launch";
-  btn.dataset.tooltip = "Единый пульт настроек системы Warhammer DBC";
-  btn.innerHTML = `<span class="whs-sl-sigil" aria-hidden="true"></span>
-    <span class="whs-sl-text">
-      <strong>Настройки Warhammer DBC</strong>
-      <small>Облик · Звук · Бой · Правила · Архив</small>
-    </span>
-    <i class="fa-solid fa-chevron-right whs-sl-arr" aria-hidden="true"></i>`;
-  btn.addEventListener("click", ev => {
-    ev.preventDefault();
-    openSystemSettings();
-  });
+  let settingsBtn = root.querySelector(".whs-sidebar-launch");
+  if (!settingsBtn) {
+    settingsBtn = document.createElement("button");
+    settingsBtn.type = "button";
+    settingsBtn.className = "whs-sidebar-launch";
+    settingsBtn.dataset.tooltip = "Единый пульт настроек системы Warhammer DBC";
+    settingsBtn.innerHTML = `<span class="whs-sl-sigil" aria-hidden="true"></span>
+      <span class="whs-sl-text">
+        <strong>Настройки Warhammer DBC</strong>
+        <small>Облик · Звук · Бой · Правила · Архив</small>
+      </span>
+      <i class="fa-solid fa-chevron-right whs-sl-arr" aria-hidden="true"></i>`;
+    settingsBtn.addEventListener("click", ev => {
+      ev.preventDefault();
+      openSystemSettings();
+    });
 
-  const anchor = root.querySelector("section.settings, #settings-game, .settings-sidebar .settings");
-  if (anchor) {
-    const firstBtn = anchor.querySelector("button");
-    if (firstBtn) firstBtn.before(btn);
-    else anchor.prepend(btn);
-  } else {
-    root.prepend(btn);
+    const anchor = root.querySelector("section.settings, #settings-game, .settings-sidebar .settings");
+    if (anchor) {
+      const firstBtn = anchor.querySelector("button");
+      if (firstBtn) firstBtn.before(settingsBtn);
+      else anchor.prepend(settingsBtn);
+    } else {
+      root.prepend(settingsBtn);
+    }
+  }
+
+  if (!root.querySelector(".whs-sidebar-changelog")) {
+    const ver = String(globalThis.game?.system?.version || "").trim();
+    const clBtn = document.createElement("button");
+    clBtn.type = "button";
+    clBtn.className = "whs-sidebar-launch whs-sidebar-changelog";
+    clBtn.dataset.tooltip = "История изменений и заметки крупных релизов Warhammer DBC";
+    clBtn.innerHTML = `<span class="whs-sl-ico" aria-hidden="true"><i class="fa-solid fa-scroll"></i></span>
+      <span class="whs-sl-text">
+        <strong>История изменений${ver ? ` · v${ver}` : ""}</strong>
+        <small>Нововведения · Улучшения · Исправления</small>
+      </span>
+      <i class="fa-solid fa-chevron-right whs-sl-arr" aria-hidden="true"></i>`;
+    clBtn.addEventListener("click", ev => {
+      ev.preventDefault();
+      openChangelog();
+    });
+    settingsBtn.after(clBtn);
   }
 }
 
@@ -90,6 +132,14 @@ class LazySystemSettingsLauncher extends ApplicationV2 {
   }
 }
 
+class LazyChangelogLauncher extends ApplicationV2 {
+  static DEFAULT_OPTIONS = { id: "wh-changelog-menu-launcher" };
+  render() {
+    openChangelog().catch(err => console.error("warhammer-dbc | openChangelog:", err));
+    return this;
+  }
+}
+
 export function registerSystemSettingsUI() {
   if (_registered) return;
   _registered = true;
@@ -105,6 +155,14 @@ export function registerSystemSettingsUI() {
         type: LazySystemSettingsLauncher,
         restricted: false
       });
+      game.settings.registerMenu(SETTINGS_NS, "changelogViewer", {
+        name: "История изменений Warhammer DBC",
+        label: "Открыть журнал релизов",
+        hint: "Подробные чейнджлоги крупных и текущих обновлений системы.",
+        icon: "fa-solid fa-scroll",
+        type: LazyChangelogLauncher,
+        restricted: false
+      });
     } catch (err) {
       console.warn("warhammer-dbc | registerMenu systemSettingsHub:", err);
     }
@@ -116,7 +174,8 @@ export function registerSystemSettingsUI() {
   Hooks.once("ready", () => {
     game.warhammerDBC = foundry.utils.mergeObject(game.warhammerDBC || {}, {
       openSettings: openSystemSettings,
-      openSystemSettings
+      openSystemSettings,
+      openChangelog
     });
     const existingSidebar = document.getElementById("settings");
     if (existingSidebar) mountSettingsSidebarButton(existingSidebar);

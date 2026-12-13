@@ -3,7 +3,7 @@
 
 import {
   RESOURCE_TYPES, RESOURCE_ICONS, improvementPool, makeImprovement,
-  improvementFlow, IMP_CATEGORIES
+  improvementFlow, improvementEffects, IMP_CATEGORIES
 } from "../../constants/star-system.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { WhDialog } from "../../helpers/dialog.mjs";
@@ -18,20 +18,33 @@ function fmtResFlow(obj) {
     .map(([k, v]) => `${RESOURCE_TYPES[k]?.label || k} ${v > 0 ? "+" : ""}${v}`).join(", ");
 }
 
+function fmtFxSummary(imp) {
+  const fx = improvementEffects(imp);
+  return [
+    fx.def ? `Оборона +${fx.def}` : "",
+    fx.order ? `Порядок ${fx.order > 0 ? "+" : ""}${fx.order}` : "",
+    fx.orderDrift ? `Дрейф ${fx.orderDrift > 0 ? "+" : ""}${fx.orderDrift}/ц.` : "",
+    fx.pf ? `ФП +${fx.pf}` : "",
+    fx.shipyard ? "Верфь" : "",
+    fx.scrutiny ? `Ордосы +${fx.scrutiny}` : ""
+  ].filter(Boolean).join(" · ");
+}
+
 function impTooltip(imp, cat) {
   const lines = [`<b>${esc(imp.name)}</b>${cat ? ` — <i>${esc(cat.label)}</i>` : ""}`];
   if (imp.desc) lines.push(esc(imp.desc));
   const { gives, spends } = improvementFlow(imp);
-  const g = fmtResFlow(gives), s = fmtResFlow(spends);
+  const g = fmtResFlow(gives), s = fmtResFlow(spends), fx = fmtFxSummary(imp);
   if (g) lines.push(`<span style="color:#8cf0a0;">Даёт: ${esc(g)}</span>`);
   if (s) lines.push(`<span style="color:#f0968a;">Тратит: ${esc(s)}</span>`);
+  if (fx) lines.push(`<span style="color:#e8ca82;">Эффекты: ${esc(fx)}</span>`);
   return lines.join("<br>");
 }
 
 function impPlainSummary(p) {
   const { gives, spends } = improvementFlow({ res: p.r, cat: p.c });
-  const g = fmtResFlow(gives), s = fmtResFlow(spends);
-  return [g ? `Даёт: ${g}` : "", s ? `Тратит: ${s}` : ""].filter(Boolean).join("  ·  ");
+  const g = fmtResFlow(gives), s = fmtResFlow(spends), fx = fmtFxSummary(p);
+  return [g ? `Даёт: ${g}` : "", s ? `Тратит: ${s}` : "", fx ? `Эффекты: ${fx}` : ""].filter(Boolean).join("  ·  ");
 }
 
 function impPoolKey(s) {

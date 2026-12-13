@@ -17,10 +17,10 @@
 }
 .wh-cog .tcx-sigil { width: 90px; height: 90px; align-self: center; margin: 0; }
 .wh-cog .tcx-gauge { display: flex; flex-direction: column; gap: 5px; padding: 6px 8px; border: 1px solid rgba(var(--cr-ff9a3c), 0.3); background: rgba(0, 0, 0, 0.4); min-width: 0; }
-.wh-cog .tcx-g-head { display: flex; align-items: center; gap: 6px; font: 600 calc(10.5px + var(--wfz, 0px)) var(--cog-font-label); letter-spacing: .14em; color: var(--cog-brass-3); }
+.wh-cog .tcx-g-head { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; font: 600 calc(10.5px + var(--wfz, 0px)) var(--cog-font-label); letter-spacing: .08em; color: var(--cog-brass-3); }
 .wh-cog .tcx-g-head svg { width: 14px; height: 14px; flex: none; }
-.wh-cog .tcx-bonus { margin-left: auto; font: calc(10px + var(--wfz, 0px)) var(--cog-font-data); color: var(--mc); font-style: normal; }
-.wh-cog.wh-cog.wh-holo .tcx-mini { margin-left: auto; height: 20px; min-height: 0; padding: 0 7px; font-size: calc(10px + var(--wfz, 0px)); }
+.wh-cog .tcx-bonus { margin-left: auto; font: calc(10px + var(--wfz, 0px)) var(--cog-font-data); font-variant-numeric: tabular-nums; white-space: nowrap; flex: none; color: var(--mc); font-style: normal; }
+.wh-cog.wh-cog.wh-holo .tcx-mini { margin-left: auto; height: 20px; min-height: 0; padding: 0 7px; font-size: calc(10px + var(--wfz, 0px)); white-space: nowrap; flex: none; }
 .wh-cog .tcx-g-read { display: flex; align-items: baseline; gap: 4px; }
 .wh-cog .tcx-g-read span { color: var(--cog-phos-dim); }
 .wh-cog .tcx-g-read b { font: 700 calc(16px + var(--wfz2, 0px)) var(--cog-font-data); color: var(--cog-phos-dim); }

@@ -222,7 +222,7 @@ const PROP_KEY = {
   "Tearing": "tearing", "Felling": "felling", "Power Field": "powerField", "Precise": "precise", "Imprecise": "imprecise",
   "Crippling": "crippling", "Flexible": "flexible", "Snare": "snare", "Concussive": "concussive", "Proven": "proven",
   "Razor Sharp": "razorSharp", "[Legion]": "legion", "Legion": "legion", "Accurate": "accurate", "Reliable": "reliable",
-  "Extreme": "extreme", "Warp Weapon": "warpWeapon"
+  "Extreme": "extreme", "Warp Weapon": "warpWeapon", "Primitive": "primitive", "Storm": "storm"
 };
 
 export function parseWeaponProps(str) {
@@ -250,7 +250,7 @@ function meleeWeapon(w, over = {}) {
       weaponClass: "melee", weaponType: WTYPE[w.group] || "lowtech", range: reach[reach.length - 1] || 0, balance: num(w.bl),
       grips: String(w.grip).replace(/\[([^\]]+)\]/, "($1)"), profileLabel: w.type,
       rof_single: 0, rof_semi: 0, rof_full: 0, magazineCur: 0, magazineMax: 0, reload: "–",
-      ...d, penetration: num(w.pen), quality: "common", availability: over.r ?? num(w.r), weight: num(w.wt),
+      ...d, penetration: num(w.pen), quality: over.quality || "common", availability: over.r ?? num(w.r), weight: num(w.wt),
       special: `${w.type}; Хват ${w.grip}; Досягаемость ${w.rng}.${over.special ? " " + over.special : ""}`,
       description: over.desc || w.desc, weaponProps: [...merged.values()],
       ...(over.relic ? { legacyWeapon: true } : {})
@@ -274,12 +274,19 @@ function rangedWeapon(w) {
 
 const byKey = (k) => NL.arsenal.melee.find(w => w.key === k);
 const relic = (n) => NL.arsenal.relics.find(r => r.name === n);
+const LIGHTNING_CLAWS_BASE = {
+  name: "L. Молниевые Когти (пара)", group: "Power", grip: "Л+П", type: "Когти.Р",
+  rng: "1–2", dmg: "1d10+5 E", pen: "7", props: "Power Field, [Legion]", bl: "0", wt: "0.3кг", r: "9"
+};
+export const NL_WEAPONS_OBSOLETE = ["Коготь Последней Ночи"];
 const _NL_WEAPONS = [
   ...NL.arsenal.melee.map(w => meleeWeapon(w)),
   ...NL.arsenal.ranged.map(rangedWeapon),
-  meleeWeapon(byKey("Когти Ночи"), {
-    name: "Коготь Последней Ночи", relic: true, r: relic("Коготь Последней Ночи").r,
-    props: [{ key: "proven", rating: 3 }], desc: relic("Коготь Последней Ночи").text
+  meleeWeapon(LIGHTNING_CLAWS_BASE, {
+    name: "«Милосердие» и «Прощение»", relic: true, quality: "best",
+    r: relic("«Милосердие» и «Прощение»").r,
+    props: [{ key: "proven", rating: 4 }, { key: "razorSharp" }],
+    desc: relic("«Милосердие» и «Прощение»").text
   }),
   meleeWeapon(byKey("Нострамская Пилоглефа"), {
     name: "Эхо «Шёпота Ночи»", relic: true, r: relic("Эхо «Шёпота Ночи»").r,
@@ -481,24 +488,28 @@ function heroWeapons(line) {
       const bare = part.replace(/^L\.\s*/, "").replace(/\.$/, "").trim();
       if (/^(Bolter|Bolt Pistol)$/.test(bare)) kit.push({ pack: "weapons", q: [RU[bare]], equipped: true });
       else if (/^Narthecium$/i.test(bare)) kit.push({ pack: "gear", q: ["Нартециум", "Narthecium"] });
+      else if (/^(Auspex|Ауспекс)$/i.test(bare)) kit.push({ pack: "gear", q: ["Ауспекс", "Auspex"] });
       continue;
     }
     let name = m[1].split(" — ")[0].replace(/\s*\([^)]*\)\s*$/, "").replace(/^L\.\s*/, "").trim();
     name = RU[name] ? RU[name].replace(" (Астартес)", "") : name;
     const props = parseWeaponProps((m[6] || "").replace(/\.$/, ""));
-    const ranged = !!m[5] || /Bolt|Болт|Bolter/i.test(name);
+    const ranged = !!m[5] || /Bolt|Болт|Bolter|Laspistol|Лазпистолет/i.test(name);
+    const isLas = /Las|Лаз/i.test(name);
     const rofParts = ranged ? (m[5] ? m[5].split("/") : ["S", "2", "–"]) : ["0", "0", "0"];
     const rofSingle = ranged ? (rofParts[0] === "S" ? 1 : parseRofPart(rofParts[0])) : 0;
     const rofSemi = ranged ? parseRofPart(rofParts[1]) : 0;
     const rofFull = ranged ? parseRofPart(rofParts[2]) : 0;
+    const meleeType = /Когт|Claw|Клинок|Blade|Аурум|Power Field/i.test(part) ? "power"
+      : /ключ|Club|Нож|Knife|Primitive/i.test(part) ? "lowtech" : "chain";
     kit.push({
       inline: {
-        name: name.replace(/^L\.\s*/, ""), type: "weapon", img: `${ICON}/${ranged ? "weapon-basic" : "weapon-melee"}.svg`,
+        name: name.replace(/^L\.\s*/, ""), type: "weapon", img: `${ICON}/${ranged ? (/Pistol|Пистолет/i.test(name) ? "weapon-pistol" : "weapon-basic") : "weapon-melee"}.svg`,
         system: {
           weaponClass: ranged ? (/Pistol|Пистолет/i.test(name) ? "pistol" : "basic") : "melee",
-          weaponType: ranged ? "bolt" : /Когт|Claw|Клинок|Blade|глеф/i.test(name) ? "power" : "chain",
+          weaponType: ranged ? (isLas ? "laser" : "bolt") : meleeType,
           range: ranged ? (/Pistol|Пистолет/i.test(name) ? 30 : 100) : 2, damage: m[2].replace("−", "-"), damageType: DTYPE[m[3]] || "impact", penetration: Number(m[4]) || 0,
-          rof_single: rofSingle, rof_semi: rofSemi, rof_full: rofFull, magazineMax: ranged ? 24 : 0, magazineCur: ranged ? 24 : 0,
+          rof_single: rofSingle, rof_semi: rofSemi, rof_full: rofFull, magazineMax: ranged ? (isLas ? 30 : 24) : 0, magazineCur: ranged ? (isLas ? 30 : 24) : 0,
           reload: ranged ? "1" : "–", equipped: true, weaponProps: props, special: part.trim(), legacyWeapon: /реликт/i.test(part)
         }
       }
@@ -540,12 +551,13 @@ export const NL_BESTIARY = NL.heroes.map(h => {
   const notes = [`<p><b>${h.sub}</b></p>`, ...h.traits.map(([n, b]) => `<p><b>${n}.</b> ${b}</p>`),
     `<p><i>Статблок — Liber Noctis, гл. XI. Оружие: ${h.line["Оружие"] || "—"}</i></p>`].join("");
   const isOctavia = /Октавия/.test(h.name);
-  const astartes = !isOctavia;
+  const isSeptimus = /Септимус/.test(h.name);
+  const astartes = !isOctavia && !isSeptimus;
   return {
     name: h.name, folderParent: "Повелители Ночи", folder: "Герои Легиона",
     img: `systems/warhammer-dbc/assets/nightlords/${h.img}`,
     system: {
-      race: astartes ? "astartes" : "human", subrace: isOctavia ? "navigator" : "", alignment: /Октавия|Вариэль/.test(h.name) ? "renegade" : "heretic", size: 0,
+      race: astartes ? "astartes" : "human", subrace: isOctavia ? "navigator" : "", alignment: /Октавия|Септимус|Вариэль/.test(h.name) ? "renegade" : "heretic", size: 0,
       geneSeed: { origin: "", legion: astartes && !/Вариэль/.test(h.name) ? "VIII" : "", chapter: "" },
       ...(psyPr ? { isPsyker: true, psyker: { class: "unbound", rating: psyPr, currentRating: psyPr, sustain: 0 } } : {}),
       characteristics: chars, wounds: { value: num(h.wounds), max: num(h.wounds), critical: 0, firstAidUsed: false },
@@ -571,7 +583,7 @@ export const NL_BESTIARY = NL.heroes.map(h => {
       ...(ap ? [{
         inline: {
           name: `Доспех: ${h.name}`, type: "armor", img: `${ICON}/armor.svg`,
-          system: { armorType: "power", head: ap, body: ap, leftArm: ap, rightArm: ap, leftLeg: ap, rightLeg: ap, maxAgility: 100, equipped: true, special: h.line["Броня"] }
+          system: { armorType: astartes ? "power" : "flak", head: ap, body: ap, leftArm: ap, rightArm: ap, leftLeg: ap, rightLeg: ap, maxAgility: 100, equipped: true, special: h.line["Броня"] }
         }
       }] : []),
       ...talents

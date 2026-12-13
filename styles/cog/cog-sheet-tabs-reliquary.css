@@ -908,20 +908,69 @@ html .application.wh-cog.wh-holo.character :is(.gx-cy-b, .gear-history-badge, .g
   text-transform: uppercase !important;
   color: var(--cs-rim-hi) !important;
 }
-/* Установленные модификации под оружием/бронёй */
+/* Основные предметы снаряжения (броня, оружие и др.) — крупный заголовочный шрифт старше модов */
+html .application.wh-cog.wh-holo.character .gear-table tbody tr.item-row:not(.gear-modsub-row):not(.gear-free-row) td.item-name-cell {
+  font-family: var(--cs-f-title) !important;
+  font-size: calc(13.5px + var(--wfz2, 0px)) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.03em !important;
+  color: var(--cs-ink-hi) !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92) !important;
+}
+html .application.wh-cog.wh-holo.character .gear-table tbody tr.gear-host-row td {
+  height: 36px !important;
+  padding: 5px 6px !important;
+}
+html .application.wh-cog.wh-holo.character .gear-table tbody tr.gear-host-row td.item-name-cell {
+  font-size: calc(14px + var(--wfz2, 0px)) !important;
+}
+html .application.wh-cog.wh-holo.character .gear-table td.item-name-cell :is(.gear-helmet-btn, .gear-mods-toggle) {
+  font-family: var(--cs-f-num) !important;
+  font-size: calc(10.5px + var(--wfz, 0px)) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.04em !important;
+  vertical-align: middle !important;
+}
+/* Установленные модификации под оружием/бронёй — компактные подчинённые строки */
 html .application.wh-cog.wh-holo.character .gear-table tbody tr.gear-modsub-row {
-  background: linear-gradient(90deg, color-mix(in srgb, var(--cs-rim) 9%, rgba(5, 7, 11, 0.56)), rgba(5, 7, 11, 0.36) 65%) !important;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--cs-rim) 7%, rgba(5, 7, 11, 0.52)), rgba(5, 7, 11, 0.30) 65%) !important;
+}
+html .application.wh-cog.wh-holo.character .gear-table tbody tr.gear-modsub-row td {
+  height: 25px !important;
+  padding: 2px 6px !important;
+  font-size: calc(11px + var(--wfz, 0px)) !important;
 }
 html .application.wh-cog.wh-holo.character .gear-table tbody tr.gear-modsub-row td.gear-modsub-main {
-  border-left: 2px solid color-mix(in srgb, var(--cs-rim) 60%, transparent) !important;
+  border-left: 2px solid color-mix(in srgb, var(--cs-rim) 52%, transparent) !important;
 }
 html .application.wh-cog.wh-holo.character .gear-modsub-arrow {
-  color: var(--cs-rim-hi) !important;
+  color: var(--cs-muted) !important;
+  font-size: calc(11px + var(--wfz, 0px)) !important;
 }
 html .application.wh-cog.wh-holo.character .gear-modsub-name {
-  font-family: var(--cs-f-title) !important;
-  color: var(--cs-ink-hi) !important;
-  letter-spacing: 0.03em;
+  font-family: var(--cs-f-ui) !important;
+  font-size: calc(11.5px + var(--wfz, 0px)) !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.015em !important;
+  color: var(--cs-ink) !important;
+  text-shadow: none !important;
+}
+html .application.wh-cog.wh-holo.character .gear-modsub-row .gear-modsub-group {
+  padding: 1px 6px !important;
+  font-size: calc(9.5px + var(--wfz, 0px)) !important;
+}
+html .application.wh-cog.wh-holo.character .gear-modsub-row :is(.gear-mod-uninstall, .gear-modsub-power, .gear-modsub-toggle) {
+  border-width: 2px 4px !important;
+  border-image-width: 3px 5px !important;
+  min-height: 19px !important;
+  padding: 0 6px !important;
+  font-family: var(--cs-f-ui) !important;
+  font-size: calc(10px + var(--wfz, 0px)) !important;
+  line-height: 1.15 !important;
+}
+html .application.wh-cog.wh-holo.character .gear-modsub-row .gear-modsub-toggle {
+  min-width: 19px !important;
+  padding: 0 4px !important;
 }
 
 /* Блок «Модификации оружия / брони — не установлены» — 7-темный утопленный оружейный лоток */
@@ -976,12 +1025,12 @@ html .application.wh-cog.wh-holo.character .gear-free-table td.ability-toggle-ce
 html .application.wh-cog.wh-holo.character .gear-free-table tr.gear-free-row td.item-name-cell {
   width: auto !important;
   padding-left: 6px !important;
-  font-family: var(--cs-f-title) !important;
-  font-size: calc(13px + var(--wfz2, 0px)) !important;
-  font-weight: 700 !important;
-  letter-spacing: 0.03em !important;
-  color: var(--cs-ink-hi) !important;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9) !important;
+  font-family: var(--cs-f-ui) !important;
+  font-size: calc(12px + var(--wfz, 0px)) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.015em !important;
+  color: var(--cs-ink) !important;
+  text-shadow: none !important;
 }
 html .application.wh-cog.wh-holo.character .gear-free-table td.gear-free-group {
   width: 210px !important;
@@ -1348,13 +1397,70 @@ html .application.wh-cog.wh-holo.character .pgx-thr {
   color: var(--cs-ink-hi) !important;
   text-shadow: 0 1px 4px #000, 0 0 8px var(--cs-glow) !important;
 }
-html .application.wh-cog.wh-holo.character :is(.pgx-pr, .pgx-cost, .pgx-badge) {
+html .application.wh-cog.wh-holo.character :is(.pgx-pr, .pgx-cost) {
   border: 3px solid transparent !important;
   border-radius: 0 !important;
   border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 3px 5px stretch !important;
   background: transparent !important;
+  padding: 2px 7px !important;
+  font-family: var(--cs-f-num) !important;
+  font-variant-numeric: tabular-nums;
+}
+html .application.wh-cog.wh-holo.character .pgx-badge {
+  border: 3px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 3px 5px stretch !important;
+  background: transparent !important;
+  min-height: 22px !important;
+  height: auto !important;
+  padding: 2px 8px !important;
+  font-family: var(--cs-f-ui) !important;
+  font-size: calc(11px + var(--wfz, 0px)) !important;
+  font-weight: 600 !important;
+  line-height: 1.25 !important;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+html .application.wh-cog.wh-holo.character .pgx-badges .pgx-meta > span {
+  border: 3px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 fill / 3px 5px stretch !important;
+  background: transparent !important;
+  min-height: 22px !important;
+  height: auto !important;
+  padding: 2px 7px !important;
+  font-family: var(--cs-f-ui) !important;
+  font-size: calc(10.5px + var(--wfz, 0px)) !important;
+  font-weight: 600 !important;
+  line-height: 1.25 !important;
+  color: var(--cs-ink) !important;
+}
+html .application.wh-cog.wh-holo.character .pgx-badges .pgx-meta > span.pgx-iron.ok {
+  color: var(--cs-rim-hi) !important;
+}
+html .application.wh-cog.wh-holo.character .pgx-badges .pgx-meta > span.pgx-iron.miss {
+  color: #ff8c8c !important;
+}
+html .application.wh-cog.wh-holo.character .pgx-name b {
+  font-family: var(--cs-f-ui) !important;
+  font-size: calc(13.5px + var(--wfz, 0px)) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.02em;
+  color: var(--cs-ink-hi) !important;
+}
+html .application.wh-cog.wh-holo.character .pgx-name small {
+  font-family: var(--cs-f-body) !important;
+  font-size: calc(10.5px + var(--wfz, 0px)) !important;
+  color: var(--cs-muted) !important;
+}
+html .application.wh-cog.wh-holo.character .pgx-xp input {
+  width: 50px !important;
+  min-width: 50px !important;
+  min-height: 24px !important;
   padding: 1px 6px !important;
   font-family: var(--cs-f-num) !important;
+  font-size: calc(11.5px + var(--wfz, 0px)) !important;
+  font-variant-numeric: tabular-nums;
 }
 html .application.wh-cog.wh-holo.character .pgx-tgl {
   display: inline-grid !important;

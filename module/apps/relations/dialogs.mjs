@@ -6,12 +6,24 @@
 
 import {
   RELATION_KINDS,
+  PERSONAL_RELATION_KINDS,
   NPC_STATUSES,
   TRUST_SCALE,
+  FACTION_TYPES,
+  FACTION_CREST_PRESETS,
+  DEFAULT_FACTION_IMG,
   relationKindMeta,
+  personalKindMeta,
+  linkKindMeta,
   npcStatusMeta,
   trustLabel,
-  formatTrustSigned
+  formatTrustSigned,
+  clampAffinity,
+  affinityLabel,
+  affinityColor,
+  formatAffinitySigned,
+  trustToAffinity,
+  affinityToTrust
 } from "../../constants/relations.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { WhDialog } from "../../helpers/dialog.mjs";
@@ -21,9 +33,13 @@ import {
   resolveNodeProfile,
   resolveActorPortrait,
   getActorRelations,
+  ownedActorIdsForUser,
   upsertRelationLink,
   deleteRelationLink,
-  setKnownNpc
+  setKnownNpc,
+  upsertFaction,
+  deleteFaction,
+  setFactionPlayerAttitude
 } from "./store.mjs";
 
 function _partyCharacters() {
@@ -71,8 +87,13 @@ export function openRelationLinkDialog({ fromActorId, toActorId = "", link = nul
     return;
   }
 
+  const initScope = link?.bondScope === "personal" ? "personal" : "official";
   const initKind = link?.kind || "contact";
+  const initPersonalKind = link?.personalKind || "colleague";
   const initTrust = Number.isFinite(Number(link?.trust)) ? Number(link.trust) : 0;
+  const initAffinity = link?.bondScope === "personal" && Number.isFinite(Number(link?.affinity))
+    ? clampAffinity(link.affinity)
+    : (Number.isFinite(Number(link?.affinity)) ? clampAffinity(link.affinity) : trustToAffinity(initTrust));
   const initLabel = link?.label || "";
   const initNote = link?.note || "";
   const initGmNote = isGM ? (link?.gmNote || "") : "";
@@ -82,16 +103,19 @@ export function openRelationLinkDialog({ fromActorId, toActorId = "", link = nul
   const targetListHtml = targets.map(t => {
     const st = npcStatusMeta(t.status);
     const sel = t.id === initToId ? "is-selected" : "";
-    const tag = t.isParty
-      ? `<span class="reld-tag is-party">Партия</span>`
-      : (t.isKnown ? `<span class="reld-tag is-known">Знаком</span>` : `<span class="reld-tag is-hidden">Скрыт</span>`);
+    const tag = t.isFaction
+      ? `<span class="reld-tag is-faction">Фракция</span>`
+      : (t.isParty
+        ? `<span class="reld-tag is-party">Партия</span>`
+        : (t.isKnown ? `<span class="reld-tag is-known">Знаком</span>` : `<span class="reld-tag is-hidden">Скрыт</span>`));
+    const grp = t.isFaction ? "faction" : (t.isParty ? "party" : (t.isKnown ? "known" : "hidden"));
     const sub = [t.role, t.faction].filter(Boolean).join(" · ");
     return `
       <button type="button" class="reld-target cg-raw ${sel}"
         data-tid="${esc(t.id)}"
         data-search="${esc(`${t.name} ${t.role} ${t.faction}`.toLowerCase())}"
-        data-group="${t.isParty ? "party" : (t.isKnown ? "known" : "hidden")}"
-        data-is-npc="${t.isParty ? "0" : "1"}"
+        data-group="${grp}"
+        data-is-npc="${(!t.isParty && !t.isFaction) ? "1" : "0"}"
         data-is-known="${t.isKnown ? "1" : "0"}">
         <img src="${esc(t.img)}" alt=""/>
         <span class="reld-tinfo">
@@ -100,7 +124,7 @@ export function openRelationLinkDialog({ fromActorId, toActorId = "", link = nul
         </span>
         <span class="reld-tmeta">
           ${tag}
-          ${t.status !== "alive" ? `<span class="reld-st" style="--stc:${st.color}" data-tooltip="${esc(st.label)}"><i class="fa-solid ${st.icon}"></i></span>` : ""}
+          ${!t.isFaction && t.status !== "alive" ? `<span class="reld-st" style="--stc:${st.color}" data-tooltip="${esc(st.label)}"><i class="fa-solid ${st.icon}"></i></span>` : ""}
         </span>
       </button>`;
   }).join("");
@@ -112,11 +136,19 @@ export function openRelationLinkDialog({ fromActorId, toActorId = "", link = nul
     </button>
   `).join("");
 
+  const personalKindsHtml = PERSONAL_RELATION_KINDS.map(k => `
+    <button type="button" class="reld-pkind cg-raw ${k.key === initPersonalKind ? "is-on" : ""}"
+      data-pkind="${k.key}" data-def-aff="${k.defaultAffinity}" style="--rk:${k.color}" data-tooltip="${esc(k.desc)}">
+      <i class="fa-solid ${k.icon}"></i><span>${esc(k.label)}</span>
+    </button>
+  `).join("");
+
   const trustHtml = TRUST_SCALE.map(t => `
     <button type="button" class="reld-trust-pip cg-raw ${t.val === initTrust ? "is-on" : ""} ${t.val < 0 ? "is-neg" : (t.val > 0 ? "is-pos" : "is-zero")}"
       data-trust="${t.val}" data-tooltip="${esc(t.label)} (${formatTrustSigned(t.val)})">${formatTrustSigned(t.val)}</button>
   `).join("");
 
+  const hasFactions = targets.some(t => t.isFaction);
   const content = `
     <div class="wh-reld">
       <div class="reld-from">
@@ -129,7 +161,7 @@ export function openRelationLinkDialog({ fromActorId, toActorId = "", link = nul
 
       ${isEdit ? `<input type="hidden" name="toId" value="${esc(initToId)}"/>
         <div class="reld-fixed-to">
-          <span class="reld-lbl">Связанный персонаж</span>
+          <span class="reld-lbl">Связанный узел</span>
           <div class="reld-fixed-card">
             <img src="${esc(resolveNodeProfile(initToId, reg, user).img)}" alt=""/>
             <b>${esc(resolveNodeProfile(initToId, reg, user).name)}</b>
@@ -137,32 +169,75 @@ export function openRelationLinkDialog({ fromActorId, toActorId = "", link = nul
         </div>`
       : `<div class="reld-pick-wrap">
           <div class="reld-pick-head">
-            <span class="reld-lbl">${isGM ? "Выберите персонажа или НПС" : "Знакомые НПС и сопартийцы"}</span>
+            <span class="reld-lbl">${isGM ? "Выберите персонажа, НПС или фракцию" : "Знакомые НПС, сопартийцы и фракции"}</span>
             <input type="search" class="reld-search" placeholder="Поиск по имени или фракции…"/>
           </div>
-          ${isGM ? `<div class="reld-filter-row">
+          <div class="reld-filter-row">
             <button type="button" class="reld-flt cg-raw is-on" data-flt="all">Все (${targets.length})</button>
-            <button type="button" class="reld-flt cg-raw" data-flt="known">Знакомые</button>
             <button type="button" class="reld-flt cg-raw" data-flt="party">Партия</button>
-            <button type="button" class="reld-flt cg-raw" data-flt="hidden">Скрытые НПС</button>
-          </div>` : ""}
+            <button type="button" class="reld-flt cg-raw" data-flt="known">Знакомые</button>
+            ${hasFactions ? `<button type="button" class="reld-flt cg-raw" data-flt="faction">Фракции</button>` : ""}
+            ${isGM ? `<button type="button" class="reld-flt cg-raw" data-flt="hidden">Скрытые НПС</button>` : ""}
+          </div>
           <div class="reld-targets">${targetListHtml}</div>
           <input type="hidden" name="toId" value="${esc(initToId)}"/>
         </div>`}
 
       <div class="reld-section">
-        <span class="reld-lbl">Тип связи</span>
-        <div class="reld-kinds">${kindsHtml}</div>
-        <input type="hidden" name="kind" value="${esc(initKind)}"/>
+        <span class="reld-lbl">Контур отношений</span>
+        <div class="reld-scope-tabs">
+          <button type="button" class="reld-scope-btn cg-raw ${initScope === "official" ? "is-on" : ""}" data-bscope="official">
+            <i class="fa-solid fa-scroll"></i> Официальные связи <em>(−3…+3)</em>
+          </button>
+          <button type="button" class="reld-scope-btn cg-raw ${initScope === "personal" ? "is-on" : ""}" data-bscope="personal">
+            <i class="fa-solid fa-heart-pulse"></i> Личные связи <em>(−100…+100)</em>
+          </button>
+        </div>
+        <input type="hidden" name="bondScope" value="${initScope}"/>
       </div>
 
-      <div class="reld-section">
-        <div class="reld-trust-head">
-          <span class="reld-lbl">Отношение / Доверие</span>
-          <em class="reld-trust-cur">${esc(trustLabel(initTrust))} (${formatTrustSigned(initTrust)})</em>
+      <div class="reld-official-pane" style="${initScope === "official" ? "" : "display:none"}">
+        <div class="reld-section">
+          <span class="reld-lbl">Тип официальной связи</span>
+          <div class="reld-kinds">${kindsHtml}</div>
+          <input type="hidden" name="kind" value="${esc(initKind)}"/>
         </div>
-        <div class="reld-trust-row">${trustHtml}</div>
-        <input type="hidden" name="trust" value="${initTrust}"/>
+
+        <div class="reld-section">
+          <div class="reld-trust-head">
+            <span class="reld-lbl">Отношение / Доверие</span>
+            <em class="reld-trust-cur">${esc(trustLabel(initTrust))} (${formatTrustSigned(initTrust)})</em>
+          </div>
+          <div class="reld-trust-row">${trustHtml}</div>
+          <input type="hidden" name="trust" value="${initTrust}"/>
+        </div>
+      </div>
+
+      <div class="reld-personal-pane" style="${initScope === "personal" ? "" : "display:none"}">
+        <div class="reld-section">
+          <span class="reld-lbl">Личный статус</span>
+          <div class="reld-pkinds">${personalKindsHtml}</div>
+          <input type="hidden" name="personalKind" value="${esc(initPersonalKind)}"/>
+        </div>
+
+        <div class="reld-section">
+          <div class="reld-trust-head">
+            <span class="reld-lbl">Уровень личных взаимоотношений (−100…+100)</span>
+            <em class="reld-aff-cur" style="color:${affinityColor(initAffinity)}">${esc(affinityLabel(initAffinity))} (${formatAffinitySigned(initAffinity)})</em>
+          </div>
+          <div class="reld-aff-box">
+            <input type="range" class="reld-aff-range" name="affinity" min="-100" max="100" step="1" value="${initAffinity}"/>
+            <div class="reld-aff-steps">
+              <button type="button" class="cg-raw reld-aff-step" data-d="-25">−25</button>
+              <button type="button" class="cg-raw reld-aff-step" data-d="-10">−10</button>
+              <button type="button" class="cg-raw reld-aff-step" data-d="-5">−5</button>
+              <button type="button" class="cg-raw reld-aff-step" data-set="0">0</button>
+              <button type="button" class="cg-raw reld-aff-step" data-d="5">+5</button>
+              <button type="button" class="cg-raw reld-aff-step" data-d="10">+10</button>
+              <button type="button" class="cg-raw reld-aff-step" data-d="25">+25</button>
+            </div>
+          </div>
+        </div>
       </div>
 
       <label class="reld-fld">
@@ -176,7 +251,7 @@ export function openRelationLinkDialog({ fromActorId, toActorId = "", link = nul
       </label>
 
       <div class="reld-checks">
-        <label class="reld-chk"><input type="checkbox" name="mutual" ${initMutual ? "checked" : ""}/><span>Двусторонняя связь (отображается в листах обеих сторон)</span></label>
+        <label class="reld-chk"><input type="checkbox" name="mutual" ${initMutual ? "checked" : ""}/><span>Двусторонняя связь (отображается у обеих сторон)</span></label>
         ${isGM ? `
           <label class="reld-chk reld-reveal-wrap" style="display:none"><input type="checkbox" name="revealNpc" checked/><span>Открыть этого НПС как знакомого для <b>${esc(fromProf.name)}</b></span></label>
           <label class="reld-chk is-gm"><input type="checkbox" name="gmHidden" ${initHidden ? "checked" : ""}/><span>Скрытая интрига (видит только ГМ — скрыта от игроков)</span></label>
@@ -199,15 +274,23 @@ export function openRelationLinkDialog({ fromActorId, toActorId = "", link = nul
         const q = (s) => root?.querySelector?.(s);
         const targetId = String(q("input[name=toId]")?.value || "").trim();
         if (!targetId) {
-          ui.notifications?.warn("Выберите персонажа или НПС из списка.");
+          ui.notifications?.warn("Выберите персонажа, НПС или фракцию из списка.");
           return;
         }
+        const bondScope = q("input[name=bondScope]")?.value === "personal" ? "personal" : "official";
+        const affinityVal = clampAffinity(q("input[name=affinity]")?.value ?? 0);
+        const trustVal = bondScope === "personal"
+          ? affinityToTrust(affinityVal)
+          : (Number(q("input[name=trust]")?.value) || 0);
         const payload = {
           ...(isEdit ? { id: link.id } : {}),
           fromId: isEdit ? link.fromId : fromActorId,
           toId: isEdit ? link.toId : targetId,
+          bondScope,
           kind: q("input[name=kind]")?.value || "contact",
-          trust: Number(q("input[name=trust]")?.value) || 0,
+          personalKind: q("input[name=personalKind]")?.value || "colleague",
+          trust: trustVal,
+          affinity: bondScope === "personal" ? affinityVal : trustToAffinity(trustVal),
           label: q("input[name=label]")?.value || "",
           note: q("textarea[name=note]")?.value || "",
           mutual: Boolean(q("input[name=mutual]")?.checked),
@@ -249,9 +332,15 @@ export function openRelationLinkDialog({ fromActorId, toActorId = "", link = nul
       const root = html?.[0] || html;
       if (!root) return;
       const toInput = root.querySelector("input[name=toId]");
+      const scopeInput = root.querySelector("input[name=bondScope]");
       const kindInput = root.querySelector("input[name=kind]");
+      const pkindInput = root.querySelector("input[name=personalKind]");
       const trustInput = root.querySelector("input[name=trust]");
       const trustLbl = root.querySelector(".reld-trust-cur");
+      const affRange = root.querySelector("input[name=affinity]");
+      const affLbl = root.querySelector(".reld-aff-cur");
+      const offPane = root.querySelector(".reld-official-pane");
+      const perPane = root.querySelector(".reld-personal-pane");
       const revealWrap = root.querySelector(".reld-reveal-wrap");
 
       const updateRevealVis = (btn) => {
@@ -295,11 +384,45 @@ export function openRelationLinkDialog({ fromActorId, toActorId = "", link = nul
         applyFilter();
       }));
 
+      const scopeBtns = [...root.querySelectorAll(".reld-scope-btn")];
+      scopeBtns.forEach(sb => sb.addEventListener("click", () => {
+        const nextScope = sb.dataset.bscope === "personal" ? "personal" : "official";
+        scopeBtns.forEach(b => b.classList.toggle("is-on", b === sb));
+        if (scopeInput) scopeInput.value = nextScope;
+        if (offPane) offPane.style.display = nextScope === "official" ? "" : "none";
+        if (perPane) perPane.style.display = nextScope === "personal" ? "" : "none";
+      }));
+
       const kindBtns = [...root.querySelectorAll(".reld-kind")];
       kindBtns.forEach(kb => kb.addEventListener("click", () => {
         kindBtns.forEach(b => b.classList.remove("is-on"));
         kb.classList.add("is-on");
         if (kindInput) kindInput.value = kb.dataset.kind || "contact";
+      }));
+
+      const setAffDisplay = (val) => {
+        const v = clampAffinity(val);
+        if (affRange) affRange.value = String(v);
+        if (affLbl) {
+          affLbl.textContent = `${affinityLabel(v)} (${formatAffinitySigned(v)})`;
+          affLbl.style.color = affinityColor(v);
+        }
+        root.querySelectorAll(".reld-fpc-in").forEach(inp => {
+          inp.placeholder = formatAffinitySigned(v);
+        });
+      };
+      affRange?.addEventListener("input", () => setAffDisplay(affRange.value));
+      root.querySelectorAll(".reld-aff-step").forEach(btn => btn.addEventListener("click", () => {
+        if ("set" in btn.dataset) setAffDisplay(Number(btn.dataset.set) || 0);
+        else setAffDisplay((Number(affRange?.value) || 0) + (Number(btn.dataset.d) || 0));
+      }));
+
+      const pkindBtns = [...root.querySelectorAll(".reld-pkind")];
+      pkindBtns.forEach(kb => kb.addEventListener("click", () => {
+        pkindBtns.forEach(b => b.classList.remove("is-on"));
+        kb.classList.add("is-on");
+        if (pkindInput) pkindInput.value = kb.dataset.pkind || "colleague";
+        if (!isEdit && kb.dataset.defAff != null) setAffDisplay(Number(kb.dataset.defAff));
       }));
 
       const trustBtns = [...root.querySelectorAll(".reld-trust-pip")];
@@ -311,7 +434,7 @@ export function openRelationLinkDialog({ fromActorId, toActorId = "", link = nul
         if (trustLbl) trustLbl.textContent = `${trustLabel(val)} (${formatTrustSigned(val)})`;
       }));
     }
-  }, { classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-rel-dialog"], width: 620 }).render(true);
+  }, { classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-rel-dialog"], width: 640 }).render(true);
 }
 
 /**
@@ -619,7 +742,8 @@ export function openNpcDossierDialog(actorId, { onOpenGraph = null } = {}) {
   const relRows = rels.length
     ? rels.map(({ link, otherId }) => {
       const op = resolveNodeProfile(otherId, reg, user);
-      const km = relationKindMeta(link.kind);
+      const km = linkKindMeta(link);
+      const valText = link.bondScope === "personal" ? formatAffinitySigned(link.affinity) : formatTrustSigned(link.trust);
       return `
         <div class="reldos-rel">
           <img src="${esc(op.img)}" alt=""/>
@@ -627,7 +751,7 @@ export function openNpcDossierDialog(actorId, { onOpenGraph = null } = {}) {
             <b>${esc(op.name)}</b>
             <small style="color:${km.color}">${esc(km.label)}${link.label ? ` · ${esc(link.label)}` : ""}</small>
           </div>
-          <span class="reldos-trust">${formatTrustSigned(link.trust)}</span>
+          <span class="reldos-trust">${valText}</span>
         </div>`;
     }).join("")
     : `<div class="reldos-empty">Нет известных связей</div>`;
@@ -667,4 +791,373 @@ export function openNpcDossierDialog(actorId, { onOpenGraph = null } = {}) {
     buttons,
     default: "close"
   }, { classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-rel-dialog", "wh-reldos-dialog"], width: 460 }).render(true);
+}
+
+/**
+ * Диалог ГМа: создание или редактирование Фракции в Паутине Связей (с токеном, именем и отношением к игрокам).
+ */
+export function openFactionDialog({ faction = null, onSaved = null } = {}) {
+  if (!globalThis.game?.user?.isGM) return;
+  const isEdit = Boolean(faction?.id);
+  const f = faction || {
+    id: "", name: "", img: DEFAULT_FACTION_IMG, type: "dynasty",
+    summary: "", gmNote: "", scope: "all", allowedActorIds: [],
+    partyStanding: 0, standingByActor: {}
+  };
+  const pcs = _partyCharacters();
+  const typeOpts = FACTION_TYPES.map(t =>
+    `<option value="${t.key}" ${f.type === t.key ? "selected" : ""}>${esc(t.label)}</option>`
+  ).join("");
+  const presetsHtml = FACTION_CREST_PRESETS.map(p => `
+    <button type="button" class="cg-raw reld-crest-pre ${f.img === p.img ? "is-on" : ""}" data-img="${esc(p.img)}" data-tooltip="${esc(p.label)}">
+      <img src="${esc(p.img)}" alt=""/>
+    </button>`).join("");
+
+  const pcAllowedHtml = pcs.length
+    ? pcs.map(pc => {
+      const checked = (f.allowedActorIds || []).includes(pc.id);
+      return `<label class="relkm-pc-chk"><input type="checkbox" name="allowedPc" value="${esc(pc.id)}" ${checked ? "checked" : ""}/><img src="${esc(resolveActorPortrait(pc))}" alt=""/><span>${esc(pc.name)}</span></label>`;
+    }).join("")
+    : `<div class="relkm-empty">Нет персонажей игроков</div>`;
+
+  const pcStandingRows = pcs.length
+    ? pcs.map(pc => {
+      const hasOv = Object.prototype.hasOwnProperty.call(f.standingByActor || {}, pc.id);
+      const val = hasOv ? clampAffinity(f.standingByActor[pc.id]) : "";
+      return `<div class="reld-fpc-row">
+        <img src="${esc(resolveActorPortrait(pc))}" alt=""/>
+        <span>${esc(pc.name)}</span>
+        <input type="number" class="reld-fpc-in" data-aid="${esc(pc.id)}" min="-100" max="100" value="${val}" placeholder="${formatAffinitySigned(f.partyStanding)}" data-tooltip="Особое отношение к ${esc(pc.name)} (−100…+100). Пусто = общее (${formatAffinitySigned(f.partyStanding)})"/>
+      </div>`;
+    }).join("")
+    : "";
+
+  const content = `
+    <div class="wh-reld wh-fac-dlg">
+      <div class="reld-fac-top">
+        <div class="reld-fac-imgbox">
+          <img class="reld-fac-preview" src="${esc(f.img || DEFAULT_FACTION_IMG)}" alt=""/>
+          <button type="button" class="cg-raw reld-fac-pick" data-tooltip="Выбрать свой токен / герб фракции из файлов"><i class="fa-solid fa-image"></i> Токен</button>
+          <input type="hidden" name="img" value="${esc(f.img || DEFAULT_FACTION_IMG)}"/>
+        </div>
+        <div class="reld-fac-fields">
+          <label class="reld-fld">
+            <span class="reld-lbl">Название фракции / дома / синдиката</span>
+            <input type="text" name="name" value="${esc(f.name || "")}" maxlength="120" placeholder="Напр.: Торговая Гильдия Крюка, Ордо Ксенос…"/>
+          </label>
+          <label class="reld-fld">
+            <span class="reld-lbl">Тип силы</span>
+            <select name="type">${typeOpts}</select>
+          </label>
+        </div>
+      </div>
+
+      <div class="reld-section">
+        <span class="reld-lbl">Готовые гербы (или загрузите свой токен кнопкой «Токен»)</span>
+        <div class="reld-crest-grid">${presetsHtml}</div>
+      </div>
+
+      <div class="reld-section">
+        <div class="reld-trust-head">
+          <span class="reld-lbl">Отношение фракции к партии (−100…+100)</span>
+          <em class="reld-aff-cur" style="color:${affinityColor(f.partyStanding)}">${esc(affinityLabel(f.partyStanding))} (${formatAffinitySigned(f.partyStanding)})</em>
+        </div>
+        <div class="reld-aff-box">
+          <input type="range" class="reld-aff-range" name="partyStanding" min="-100" max="100" step="1" value="${clampAffinity(f.partyStanding)}"/>
+          <div class="reld-aff-steps">
+            <button type="button" class="cg-raw reld-aff-step" data-d="-25">−25</button>
+            <button type="button" class="cg-raw reld-aff-step" data-d="-10">−10</button>
+            <button type="button" class="cg-raw reld-aff-step" data-set="0">0</button>
+            <button type="button" class="cg-raw reld-aff-step" data-d="10">+10</button>
+            <button type="button" class="cg-raw reld-aff-step" data-d="25">+25</button>
+          </div>
+        </div>
+      </div>
+
+      ${pcStandingRows ? `<div class="reld-section">
+        <span class="reld-lbl">Особое отношение фракции к отдельным ПК (необязательно, пусто = общее)</span>
+        <div class="reld-fpc-list">${pcStandingRows}</div>
+      </div>` : ""}
+
+      <div class="reld-section">
+        <span class="reld-lbl">Видимость фракции игрокам</span>
+        <div class="relkm-scopes">
+          <label class="relkm-sc ${f.scope === "none" ? "is-on" : ""}"><input type="radio" name="scope" value="none" ${f.scope === "none" ? "checked" : ""}/><i class="fa-solid fa-eye-slash"></i><span>Скрыта</span></label>
+          <label class="relkm-sc ${f.scope === "all" ? "is-on" : ""}"><input type="radio" name="scope" value="all" ${f.scope === "all" ? "checked" : ""}/><i class="fa-solid fa-eye"></i><span>Всем игрокам</span></label>
+          <label class="relkm-sc ${f.scope === "selected" ? "is-on" : ""}"><input type="radio" name="scope" value="selected" ${f.scope === "selected" ? "checked" : ""}/><i class="fa-solid fa-users"></i><span>Выбранным ПК</span></label>
+        </div>
+      </div>
+      <div class="relkm-pcs" style="${f.scope === "selected" ? "" : "display:none"}">
+        <div class="relkm-pc-grid">${pcAllowedHtml}</div>
+      </div>
+
+      <label class="reld-fld">
+        <span class="reld-lbl">Публичное досье фракции (видно игрокам)</span>
+        <textarea name="summary" rows="2" maxlength="1200" placeholder="Влияние, интересы, известные лидеры, репутация…">${esc(f.summary || "")}</textarea>
+      </label>
+
+      <label class="reld-fld is-gm">
+        <span class="reld-lbl"><i class="fa-solid fa-eye-slash"></i> Секретная заметка ГМа (скрыта от игроков)</span>
+        <textarea name="gmNote" rows="2" maxlength="1200" placeholder="Тайные планы, скрытые покровители, уязвимости…">${esc(f.gmNote || "")}</textarea>
+      </label>
+    </div>`;
+
+  const buttons = {
+    save: {
+      icon: `<i class="fa-solid fa-check"></i>`,
+      label: isEdit ? "Сохранить фракцию" : "Создать фракцию",
+      callback: async (html) => {
+        const root = html?.[0] || html;
+        const q = (s) => root?.querySelector?.(s);
+        const name = String(q("input[name=name]")?.value || "").trim();
+        if (!name) {
+          ui.notifications?.warn("Введите название фракции.");
+          return;
+        }
+        const standingByActor = {};
+        root?.querySelectorAll?.(".reld-fpc-in")?.forEach(inp => {
+          const raw = String(inp.value || "").trim();
+          if (raw !== "" && Number.isFinite(Number(raw))) {
+            standingByActor[inp.dataset.aid] = clampAffinity(raw);
+          }
+        });
+        const payload = {
+          ...(isEdit ? { id: f.id } : {}),
+          name,
+          img: q("input[name=img]")?.value || DEFAULT_FACTION_IMG,
+          type: q("select[name=type]")?.value || "other",
+          partyStanding: clampAffinity(q("input[name=partyStanding]")?.value ?? 0),
+          standingByActor,
+          scope: q("input[name=scope]:checked")?.value || "all",
+          allowedActorIds: [...(root?.querySelectorAll?.("input[name=allowedPc]:checked") || [])].map(i => i.value),
+          summary: q("textarea[name=summary]")?.value || "",
+          gmNote: q("textarea[name=gmNote]")?.value || ""
+        };
+        const ok = await upsertFaction(payload);
+        if (ok) {
+          ui.notifications?.info(isEdit ? `Фракция «${name}» обновлена.` : `Фракция «${name}» добавлена в Паутину Связей.`);
+          if (typeof onSaved === "function") onSaved(payload);
+        }
+      }
+    },
+    ...(isEdit ? {
+      remove: {
+        icon: `<i class="fa-solid fa-trash"></i>`,
+        label: "Удалить",
+        callback: async () => {
+          await deleteFaction(f.id);
+          ui.notifications?.info(`Фракция «${f.name}» удалена.`);
+        }
+      }
+    } : {}),
+    cancel: { icon: `<i class="fa-solid fa-xmark"></i>`, label: "Отмена" }
+  };
+
+  new WhDialog({
+    title: isEdit ? `Фракция — ${f.name}` : "Новая фракция в Паутине Связей",
+    content,
+    buttons,
+    default: "save",
+    render: (html) => {
+      const root = html?.[0] || html;
+      if (!root) return;
+      const imgIn = root.querySelector("input[name=img]");
+      const prev = root.querySelector(".reld-fac-preview");
+      const setImg = (src) => {
+        if (!src) return;
+        if (imgIn) imgIn.value = src;
+        if (prev) prev.src = src;
+        root.querySelectorAll(".reld-crest-pre").forEach(b => b.classList.toggle("is-on", b.dataset.img === src));
+      };
+      root.querySelector(".reld-fac-pick")?.addEventListener("click", () => {
+        const FP = foundry.applications?.apps?.FilePicker?.implementation || globalThis.FilePicker;
+        new FP({ type: "image", current: imgIn?.value || "", callback: (p) => setImg(p) }).browse();
+      });
+      root.querySelectorAll(".reld-crest-pre").forEach(btn =>
+        btn.addEventListener("click", () => setImg(btn.dataset.img || ""))
+      );
+
+      const affRange = root.querySelector("input[name=partyStanding]");
+      const affLbl = root.querySelector(".reld-aff-cur");
+      const updAff = (val) => {
+        const v = clampAffinity(val);
+        if (affRange) affRange.value = String(v);
+        if (affLbl) {
+          affLbl.textContent = `${affinityLabel(v)} (${formatAffinitySigned(v)})`;
+          affLbl.style.color = affinityColor(v);
+        }
+        root.querySelectorAll(".reld-fpc-in").forEach(inp => {
+          inp.placeholder = formatAffinitySigned(v);
+        });
+      };
+      affRange?.addEventListener("input", () => updAff(affRange.value));
+      root.querySelectorAll(".reld-aff-step").forEach(btn => btn.addEventListener("click", () => {
+        if ("set" in btn.dataset) updAff(Number(btn.dataset.set) || 0);
+        else updAff((Number(affRange?.value) || 0) + (Number(btn.dataset.d) || 0));
+      }));
+
+      const pcsWrap = root.querySelector(".relkm-pcs");
+      const scopeLabels = [...root.querySelectorAll(".relkm-sc")];
+      root.querySelectorAll("input[name=scope]").forEach(rad => rad.addEventListener("change", () => {
+        scopeLabels.forEach(l => l.classList.toggle("is-on", Boolean(l.querySelector("input:checked"))));
+        if (pcsWrap) pcsWrap.style.display = rad.value === "selected" ? "" : "none";
+      }));
+    }
+  }, { classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-rel-dialog"], width: 620 }).render(true);
+}
+
+/**
+ * Диалог игрока (и ГМа): задать личное отношение своего персонажа к Фракции (−100…+100).
+ */
+export function openFactionAttitudeDialog({ factionId, actorId = "" } = {}) {
+  const user = globalThis.game?.user;
+  if (!user || !factionId) return;
+  const reg = loadRelationsRegistry();
+  const fac = reg.factions?.[factionId];
+  if (!fac) return;
+
+  const isGM = Boolean(user.isGM);
+  const pcs = _partyCharacters();
+  const ownedIds = new Set(ownedActorIdsForUser(user));
+  const allowedPcs = isGM ? pcs : pcs.filter(p => ownedIds.has(p.id));
+  if (!allowedPcs.length) {
+    ui.notifications?.warn("У вас нет персонажа игрока, чтобы задать личное отношение к фракции.");
+    return;
+  }
+
+  const initActorId = (actorId && allowedPcs.some(p => p.id === actorId)) ? actorId : allowedPcs[0].id;
+  const curAtt = fac.playerAttitudes?.[initActorId] || { affinity: 0, personalKind: "colleague", note: "" };
+
+  const pcOpts = allowedPcs.map(p =>
+    `<option value="${esc(p.id)}" ${p.id === initActorId ? "selected" : ""}>${esc(p.name)}</option>`
+  ).join("");
+  const pkHtml = PERSONAL_RELATION_KINDS.map(k => `
+    <button type="button" class="reld-pkind cg-raw ${k.key === curAtt.personalKind ? "is-on" : ""}"
+      data-pkind="${k.key}" data-def-aff="${k.defaultAffinity}" style="--rk:${k.color}" data-tooltip="${esc(k.desc)}">
+      <i class="fa-solid ${k.icon}"></i><span>${esc(k.label)}</span>
+    </button>`).join("");
+
+  const content = `
+    <div class="wh-reld">
+      <div class="reld-from">
+        <img src="${esc(fac.img || DEFAULT_FACTION_IMG)}" alt=""/>
+        <div>
+          <small>Личное отношение персонажа к фракции</small>
+          <b>${esc(fac.name)}</b>
+        </div>
+      </div>
+
+      ${allowedPcs.length > 1 ? `
+      <label class="reld-fld">
+        <span class="reld-lbl">Персонаж</span>
+        <select name="actorId">${pcOpts}</select>
+      </label>` : `<input type="hidden" name="actorId" value="${esc(initActorId)}"/>`}
+
+      <div class="reld-section">
+        <span class="reld-lbl">Как персонаж воспринимает эту фракцию</span>
+        <div class="reld-pkinds">${pkHtml}</div>
+        <input type="hidden" name="personalKind" value="${esc(curAtt.personalKind || "colleague")}"/>
+      </div>
+
+      <div class="reld-section">
+        <div class="reld-trust-head">
+          <span class="reld-lbl">Личная оценка (−100…+100)</span>
+          <em class="reld-aff-cur" style="color:${affinityColor(curAtt.affinity)}">${esc(affinityLabel(curAtt.affinity))} (${formatAffinitySigned(curAtt.affinity)})</em>
+        </div>
+        <div class="reld-aff-box">
+          <input type="range" class="reld-aff-range" name="affinity" min="-100" max="100" step="1" value="${clampAffinity(curAtt.affinity)}"/>
+          <div class="reld-aff-steps">
+            <button type="button" class="cg-raw reld-aff-step" data-d="-25">−25</button>
+            <button type="button" class="cg-raw reld-aff-step" data-d="-10">−10</button>
+            <button type="button" class="cg-raw reld-aff-step" data-set="0">0</button>
+            <button type="button" class="cg-raw reld-aff-step" data-d="10">+10</button>
+            <button type="button" class="cg-raw reld-aff-step" data-d="25">+25</button>
+          </div>
+        </div>
+      </div>
+
+      <label class="reld-fld">
+        <span class="reld-lbl">Личная заметка игрока</span>
+        <textarea name="note" rows="3" maxlength="600" placeholder="Почему персонаж так относится к этой фракции, личные счёты или ожидания…">${esc(curAtt.note || "")}</textarea>
+      </label>
+    </div>`;
+
+  const hasSaved = Boolean(fac.playerAttitudes?.[initActorId]);
+  const buttons = {
+    save: {
+      icon: `<i class="fa-solid fa-check"></i>`,
+      label: "Сохранить отношение",
+      callback: async (html) => {
+        const root = html?.[0] || html;
+        const q = (s) => root?.querySelector?.(s);
+        const aid = q("[name=actorId]")?.value || initActorId;
+        const ok = await setFactionPlayerAttitude({
+          factionId: fac.id,
+          actorId: aid,
+          affinity: clampAffinity(q("input[name=affinity]")?.value ?? 0),
+          personalKind: q("input[name=personalKind]")?.value || "colleague",
+          note: q("textarea[name=note]")?.value || ""
+        });
+        if (!ok) ui.notifications?.warn("Не удалось сохранить отношение (проверьте наличие ГМа в сети).");
+      }
+    },
+    ...(hasSaved ? {
+      clear: {
+        icon: `<i class="fa-solid fa-eraser"></i>`,
+        label: "Сбросить",
+        callback: async (html) => {
+          const root = html?.[0] || html;
+          const aid = root?.querySelector?.("[name=actorId]")?.value || initActorId;
+          await setFactionPlayerAttitude({ factionId: fac.id, actorId: aid, clear: true });
+        }
+      }
+    } : {}),
+    cancel: { icon: `<i class="fa-solid fa-xmark"></i>`, label: "Отмена" }
+  };
+
+  new WhDialog({
+    title: `Моё отношение — ${fac.name}`,
+    content,
+    buttons,
+    default: "save",
+    render: (html) => {
+      const root = html?.[0] || html;
+      if (!root) return;
+      const pkIn = root.querySelector("input[name=personalKind]");
+      const affRange = root.querySelector("input[name=affinity]");
+      const affLbl = root.querySelector(".reld-aff-cur");
+      const noteEl = root.querySelector("textarea[name=note]");
+      const pkBtns = [...root.querySelectorAll(".reld-pkind")];
+      const setAff = (val) => {
+        const v = clampAffinity(val);
+        if (affRange) affRange.value = String(v);
+        if (affLbl) {
+          affLbl.textContent = `${affinityLabel(v)} (${formatAffinitySigned(v)})`;
+          affLbl.style.color = affinityColor(v);
+        }
+        root.querySelectorAll(".reld-fpc-in").forEach(inp => {
+          inp.placeholder = formatAffinitySigned(v);
+        });
+      };
+      affRange?.addEventListener("input", () => setAff(affRange.value));
+      root.querySelectorAll(".reld-aff-step").forEach(btn => btn.addEventListener("click", () => {
+        if ("set" in btn.dataset) setAff(Number(btn.dataset.set) || 0);
+        else setAff((Number(affRange?.value) || 0) + (Number(btn.dataset.d) || 0));
+      }));
+      pkBtns.forEach(btn => btn.addEventListener("click", () => {
+        pkBtns.forEach(b => b.classList.remove("is-on"));
+        btn.classList.add("is-on");
+        if (pkIn) pkIn.value = btn.dataset.pkind || "colleague";
+        if (btn.dataset.defAff != null) setAff(Number(btn.dataset.defAff));
+      }));
+      root.querySelector("select[name=actorId]")?.addEventListener("change", (ev) => {
+        const nextAid = ev.currentTarget.value;
+        const att = fac.playerAttitudes?.[nextAid] || { affinity: 0, personalKind: "colleague", note: "" };
+        if (pkIn) pkIn.value = att.personalKind || "colleague";
+        pkBtns.forEach(b => b.classList.toggle("is-on", b.dataset.pkind === (att.personalKind || "colleague")));
+        setAff(att.affinity ?? 0);
+        if (noteEl) noteEl.value = att.note || "";
+      });
+    }
+  }, { classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-rel-dialog"], width: 520 }).render(true);
 }

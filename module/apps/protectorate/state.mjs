@@ -4,7 +4,8 @@
 import { RESOURCE_TYPES } from "../../constants/star-system.mjs";
 import {
   CYCLE_DAYS_DEFAULT, WARRANT_AGES, WARRANT_ORIGINS, WARRANT_PRIVILEGES, WARRANT_OBLIGATIONS,
-  DYNASTY_EDICTS, defaultEdicts, defaultProtectorateState
+  DYNASTY_EDICTS, defaultEdicts, defaultProtectorateState,
+  clampStanding, diplomacyBandFor
 } from "../../constants/protectorate.mjs";
 
 export const NS = "warhammer-dbc";
@@ -61,6 +62,27 @@ export function normalizeProtectorateState(raw = null) {
     ? raw.crises.filter(c => c && typeof c === "object").map(c => deepClonePlain(c))
     : [];
 
+  const diplomacy = Array.isArray(raw.diplomacy)
+    ? raw.diplomacy.filter(d => d && typeof d === "object").slice(0, 60).map(d => ({
+        id: String(d.id || rid()),
+        factionId: String(d.factionId || ""),
+        name: String(d.name || "Фракция").trim().slice(0, 120) || "Фракция",
+        img: String(d.img || "").trim().slice(0, 1024),
+        kind: String(d.kind || "dynasty"),
+        standing: clampStanding(d.standing ?? 0),
+        scopeLabel: String(d.scopeLabel || "Протекторат в целом").trim().slice(0, 120),
+        linkedContractId: String(d.linkedContractId || ""),
+        originClause: String(d.originClause || "").trim().slice(0, 400),
+        obligationsSummary: String(d.obligationsSummary || "").trim().slice(0, 600),
+        pfMod: clamp(Math.round(Number(d.pfMod) || 0), -10, 10),
+        orderDrift: clamp(Math.round(Number(d.orderDrift) || 0), -10, 10),
+        raidRisk: clamp(Math.round(Number(d.raidRisk) || 0), 0, 5),
+        scrutiny: clamp(Math.round(Number(d.scrutiny) || 0), 0, 5),
+        note: String(d.note || "").slice(0, 1200),
+        gmNote: String(d.gmNote || "").slice(0, 1200)
+      }))
+    : [];
+
   const history = Array.isArray(raw.history)
     ? raw.history.slice(0, 24).map(h => deepClonePlain(h))
     : [];
@@ -78,9 +100,15 @@ export function normalizeProtectorateState(raw = null) {
         }))
     : [];
 
+  const excludedShips = Array.isArray(raw.excludedShips)
+    ? [...new Set(raw.excludedShips.map(x => String(x || "").trim()).filter(Boolean))]
+    : [];
+
   const st = {
     ...base,
     ...raw,
+    enabled: raw.enabled !== false,
+    excludedShips,
     warrant: {
       ...base.warrant,
       ...(raw.warrant || {}),
@@ -93,6 +121,7 @@ export function normalizeProtectorateState(raw = null) {
     worlds,
     queues,
     crises,
+    diplomacy,
     history,
     cycleSnapshots
   };
@@ -128,6 +157,7 @@ export function collectEdictModifiers(state) {
     orderBaseMod: origin.orderMod || 0,
     defBonus: origin.defBonus || 0,
     pfMod: 0,
+    diplomacyPfMod: 0,
     scrutiny: origin.scrutiny || 0,
     raidRisk: 0,
     surveyBonus: 0,
@@ -184,8 +214,21 @@ export function collectEdictModifiers(state) {
     if (fx.surveyBonus) mods.surveyBonus += fx.surveyBonus;
   }
 
+  for (const dip of (st.diplomacy || [])) {
+    const bandFx = diplomacyBandFor(dip.standing)?.fx || {};
+    const pfDelta = (Number(bandFx.pfMod) || 0) + (Number(dip.pfMod) || 0);
+    mods.diplomacyPfMod += pfDelta;
+    if (bandFx.orderDrift) mods.orderDrift += bandFx.orderDrift;
+    if (dip.orderDrift) mods.orderDrift += dip.orderDrift;
+    if (bandFx.raidRisk) mods.raidRisk += bandFx.raidRisk;
+    if (dip.raidRisk) mods.raidRisk += dip.raidRisk;
+    if (dip.scrutiny) mods.scrutiny += dip.scrutiny;
+    if (bandFx.contractBonus) mods.contractBonus += bandFx.contractBonus;
+  }
+
   mods.titheMul = Math.max(0.25, mods.titheMul);
   mods.fleetUpkeepMul = Math.max(0.4, mods.fleetUpkeepMul);
   mods.repairDiscount = Math.min(0.6, mods.repairDiscount);
+  mods.contractBonus = Math.min(0.5, mods.contractBonus);
   return mods;
 }

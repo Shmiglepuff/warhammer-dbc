@@ -24,6 +24,7 @@ export {
   renderTools,
   toolHint,
   renderCartouche,
+  renderFleetHelm,
   renderLegend
 } from "./map-chrome.mjs";
 

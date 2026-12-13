@@ -283,9 +283,17 @@ export class GearGrantCreationMixin {
         return null;
       };
 
-      const existing = new Map();
+      // Для идемпотентности повторного прогона учитываем ТОЛЬКО предметы,
+      // ранее выданные самим мастером (creationGear: true), не блокируя ручное снаряжение
+      // и не срезая перекрывающиеся стартовые предметы расы/архетипа/свободного выбора.
+      const existingCreation = new Map();
       for (const item of this.actor.items) {
-        const k = normGear(item.name); existing.set(k, (existing.get(k) || 0) + 1);
+        const isCreation = typeof item.getFlag === "function"
+          ? Boolean(item.getFlag("warhammer-dbc", "creationGear"))
+          : Boolean(item.flags?.["warhammer-dbc"]?.creationGear);
+        if (!isCreation) continue;
+        const k = normGear(item.name);
+        existingCreation.set(k, (existingCreation.get(k) || 0) + 1);
       }
 
       const toCreate = [];
@@ -317,7 +325,6 @@ export class GearGrantCreationMixin {
         for (const value of pick.refs) {
           const doc = libDocMap.get(value);
           if (!doc) continue;
-          if ((existing.get(normGear(doc.name)) || 0) > 0) continue;
           const data = doc.toObject(); delete data._id; delete data.folder; delete data.sort;
           const itemRarity = creationGearRarity(doc);
           const itemQuality = resolveRequestQuality(pick, itemRarity, added);
@@ -326,7 +333,7 @@ export class GearGrantCreationMixin {
           data.flags = { ...(data.flags || {}), "warhammer-dbc": {
             ...((data.flags || {})["warhammer-dbc"] || {}), creationGear: true,
             ...(doc.type === "implant" ? { installed: true } : {}) } };
-          toCreate.push(data); existing.set(normGear(doc.name), 1); added++; created.push(doc.name);
+          toCreate.push(data); added++; created.push(doc.name);
         }
         if (added) matched.set(ri, true);
       }
@@ -353,14 +360,18 @@ export class GearGrantCreationMixin {
       const fixedDocMap = new Map(fixedKeys.map((k, i) => [k, fixedDocsArr[i]]));
 
       const linkedRefs = new Map();
+      const linkedSeen = new Set();
       for (const { ri, r, qty, refKey } of fixedPending) {
         const doc = fixedDocMap.get(refKey);
         if (!doc) continue;
         const key = normGear(doc.name);
-        const have = existing.get(key) || 0;
+        const alreadyHave = existingCreation.get(key) || 0;
+        const skipCount = Math.min(alreadyHave, qty);
+        if (skipCount > 0) existingCreation.set(key, alreadyHave - skipCount);
+        const addQty = Math.max(0, qty - skipCount);
         const quality = /best\.?q/i.test(r) ? "best" : /good\.?q/i.test(r) ? "good" : /poor\.?q/i.test(r) ? "poor" : "common";
         const isImplant = doc.type === "implant" || doc.type === "cybernetic";
-        for (let n = have; n < qty; n++) {
+        for (let n = 0; n < addQty; n++) {
           const data = doc.toObject();
           delete data._id; delete data.folder; delete data.sort;
           data.system = { ...(data.system || {}), quality,
@@ -370,12 +381,15 @@ export class GearGrantCreationMixin {
             ...(isImplant ? { installed: true } : {}) } };
           toCreate.push(data);
         }
-        existing.set(key, Math.max(have, qty));
         // Встроенный Болт-Каст Кустодиев выдаётся отдельным боевым профилем.
         const linkedName = LINKED_CUSTODES_WEAPONS[doc.name];
-        if (linkedName && !(existing.get(normGear(linkedName)) > 0)) {
-          const linkedRef = index.get(normGear(linkedName));
-          if (linkedRef) linkedRefs.set(`${linkedRef.pack.collection}|${linkedRef.id}`, linkedRef);
+        const linkedKey = linkedName ? normGear(linkedName) : "";
+        if (linkedName && !linkedSeen.has(linkedKey) && !(existingCreation.get(linkedKey) > 0)) {
+          const linkedRef = index.get(linkedKey);
+          if (linkedRef) {
+            linkedRefs.set(`${linkedRef.pack.collection}|${linkedRef.id}`, linkedRef);
+            linkedSeen.add(linkedKey);
+          }
         }
         matched.set(ri, true); created.push(doc.name);
       }

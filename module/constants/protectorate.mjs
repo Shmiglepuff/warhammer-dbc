@@ -396,10 +396,12 @@ export function pickProtectorateEvent(roll100) {
 export function defaultProtectorateState() {
   return {
     version: 1,
+    enabled: true,
     cycle: 1,
     daysInCycle: 0,
     cycleDays: CYCLE_DAYS_DEFAULT,
     sandboxMode: false,
+    excludedShips: [],
     warrant: {
       age: "millennial",
       origin: "sectorLord",
@@ -422,11 +424,183 @@ export function defaultProtectorateState() {
     worlds: {},
     // Очереди строительства: [{ id, sysId, bodyId, kind, label, cat, payload, cyclesLeft, cyclesTotal }]
     queues: [],
-    // Активные кризисы: [{ id, eventId, title, desc, sysId, bodyId, severity, effect, options, startedCycle }]
+    // Активные кризисы: [{ id, eventId, custom, title, subtitle, desc, sysId, bodyId, factionName, linkedContractId, severity, effect, options, startedCycle, gmNote }]
     crises: [],
+    // Дипломатия и взаимоотношения Протектората с фракциями/домами (−100…+100, привязка к контрактам)
+    diplomacy: [],
     // Летопись циклов (последние 24 записи)
     history: [],
     // Снимки состояния перед завершёнными циклами для отката (до 8 последних)
     cycleSnapshots: []
+  };
+}
+
+// ── 11. Рукописные Контракты, Хартии и Дипломатия Протектората ───────────
+
+export const CONTRACT_STYLES = Object.freeze({
+  imperial:   { key: "imperial",   label: "Имперская хартия",      color: "#e2c26e", icon: "fa-scroll",        seal: "ПЕЧАТЬ ПАТЕНТА" },
+  trade:      { key: "trade",      label: "Торговый вексель",      color: "#9ab38a", icon: "fa-scale-balanced",seal: "ВЕКСЕЛЬ ГИЛЬДИИ" },
+  blood:      { key: "blood",      label: "Кровавая клятва",       color: "#d86a6a", icon: "fa-droplet",       seal: "КЛЯТВА КРОВИ" },
+  mechanicus: { key: "mechanicus", label: "Бинарный протокол",     color: "#e08a52", icon: "fa-gears",         seal: "ПРОТОКОЛ ОМНИССИИ" },
+  xenos:      { key: "xenos",      label: "Тайный ксено-сговор",   color: "#4ed69a", icon: "fa-spider",        seal: "СГОВОР ПУСТОТЫ" },
+  debt:       { key: "debt",       label: "Древний долг Дома",     color: "#c78cf0", icon: "fa-hourglass-half",seal: "ВЕКОВОЙ ОБЕТ" }
+});
+
+export const CONTRACT_STATUSES = Object.freeze({
+  active:    { key: "active",    label: "Действует",   color: "#9ab38a", icon: "fa-circle-check",          active: true },
+  strained:  { key: "strained",  label: "Под угрозой", color: "#e09a52", icon: "fa-triangle-exclamation",  active: true },
+  breached:  { key: "breached",  label: "Нарушен",     color: "#d86a6a", icon: "fa-ban",                   active: false },
+  fulfilled: { key: "fulfilled", label: "Исполнен",    color: "#69b8ff", icon: "fa-award",                 active: false },
+  void:      { key: "void",      label: "Расторгнут",  color: "#8a96a8", icon: "fa-xmark",                 active: false }
+});
+
+export const DIPLOMACY_BANDS = Object.freeze([
+  { key: "unbreakable", min:  75, max:  100, label: "Нерушимая уния",      color: "#e2c26e", icon: "fa-crown",              fx: { pfMod: 2, orderDrift: 2, contractBonus: 0.10 } },
+  { key: "allied",      min:  45, max:   74, label: "Союзный пакт",        color: "#4ed69a", icon: "fa-handshake",          fx: { pfMod: 1, orderDrift: 1, contractBonus: 0.05 } },
+  { key: "partner",     min:  15, max:   44, label: "Торговое партнёрство",color: "#69b8ff", icon: "fa-scale-balanced",     fx: { contractBonus: 0.05 } },
+  { key: "neutral",     min: -14, max:   14, label: "Холодный нейтралитет",color: "#9aa8bd", icon: "fa-minus",              fx: {} },
+  { key: "wary",        min: -39, max:  -15, label: "Настороженность",     color: "#e0a458", icon: "fa-eye",                fx: {} },
+  { key: "hostile",     min: -74, max:  -40, label: "Холодная война",      color: "#e07052", icon: "fa-bolt",               fx: { raidRisk: 1, orderDrift: -1 } },
+  { key: "bloodFeud",   min: -100, max: -75, label: "Кровная вражда Домов",color: "#d84a4a", icon: "fa-skull-crossbones",   fx: { raidRisk: 2, orderDrift: -2, pfMod: -1 } }
+]);
+
+export function clampStanding(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(-100, Math.min(100, Math.round(n)));
+}
+
+export function diplomacyBandFor(val) {
+  const n = clampStanding(val);
+  return DIPLOMACY_BANDS.find(b => n >= b.min && n <= b.max) || DIPLOMACY_BANDS[3];
+}
+
+export function formatStandingSigned(val) {
+  const n = clampStanding(val);
+  return n > 0 ? `+${n}` : (n < 0 ? `−${Math.abs(n)}` : "0");
+}
+
+// ── 12. Профили классов, сред и физических черт миров Протектората ───────
+// Прозрачные и логичные модификаторы, делающие каждую планету стратегически уникальной.
+
+export const WORLD_CLASS_MODS = Object.freeze({
+  hive:       { label: "Улей",        mul: { manpower: 1.35, plasteel: 1.15, weapons: 1.15, provisions: 0.75 }, orderBase: -8,  defBonus: 10, maxImps: 1, tip: "Улей: +35% Раб. сила, +15% Пласталь/Оружие, +1 слот, +10 Оборона, −25% Провизия, −8 Порядок" },
+  forge:      { label: "Кузница",     mul: { tech: 1.35, plasteel: 1.20, archeotech: 1.15, provisions: 0.80 },  orderBase: -6,  defBonus: 15, repairDiscount: 0.15, tip: "Кузница: +35% Техника, +20% Пласталь, +15% Археотех, +15 Оборона, скидка ремонта, −6 Порядок" },
+  agri:       { label: "Агромир",     mul: { provisions: 1.40, organics: 1.35, tech: 0.85 },                    orderBase: 6,   defBonus: -10, tip: "Агромир: +40% Провизия, +35% Органика, +6 Порядок, −10 Оборона" },
+  civilised:  { label: "Цивилиз.",    mul: { plasteel: 1.10, provisions: 1.10, tech: 1.10, weapons: 1.10 },     orderBase: 6,   maxImps: 1, tip: "Цивилизованный: +10% ко всей продукции, +6 Порядок, +1 слот построек" },
+  civilized:  { label: "Цивилиз.",    mul: { plasteel: 1.10, provisions: 1.10, tech: 1.10, weapons: 1.10 },     orderBase: 6,   maxImps: 1, tip: "Цивилизованный: +10% ко всей продукции, +6 Порядок, +1 слот построек" },
+  industrial: { label: "Проммир",     mul: { plasteel: 1.30, weapons: 1.20, ore: 1.10, provisions: 0.85 },      orderBase: -4,  defBonus: 5,  tip: "Промышленный: +30% Пласталь, +20% Оружие, +10% Руда, −4 Порядок" },
+  mining:     { label: "Рудники",     mul: { ore: 1.35, adamantium: 1.30, promethium: 1.25, provisions: 0.85 }, orderBase: -6,  tip: "Добывающий: +35% Руда, +30% Адамантий, +25% Прометий, −6 Порядок" },
+  quarry:     { label: "Каменоломня", mul: { adamantium: 1.40, archeotech: 1.30, ore: 1.20, provisions: 0.80 }, orderBase: -8,  tip: "Каменоломня: +40% Адамантий, +30% Археотех, +20% Руда, −8 Порядок" },
+  fortress:   { label: "Крепость",    mul: { weapons: 1.25, manpower: 1.20, provisions: 0.85 },                 orderBase: 8,   defBonus: 30, tip: "Мир-крепость: +30 Оборона, +25% Оружие, +20% Раб. сила, +8 Порядок" },
+  knight:     { label: "Рыцарский",   mul: { weapons: 1.20, tech: 1.20 },                                       orderBase: 6,   defBonus: 22, tip: "Рыцарский мир: +22 Оборона, +20% Оружие и Техника, +6 Порядок" },
+  shrine:     { label: "Мир-храм",    mul: { archeotech: 1.25, manpower: 1.10 },                                orderBase: 14,  orderDrift: 2, pfBonus: 0.5, tip: "Мир-храм: +14 Порядок (+2/цикл), +25% Археотех, +0.5 ФП паломников" },
+  cardinal:   { label: "Кардинал.",   mul: { archeotech: 1.25, manpower: 1.15 },                                orderBase: 18,  orderDrift: 3, pfBonus: 1,   tip: "Кардинальский: +18 Порядок (+3/цикл), +1 ФП, +15% паломники" },
+  cemetery:   { label: "Кладбище",    mul: { archeotech: 1.30, manpower: 0.80 },                                orderBase: 10,  tip: "Мир-кладбище: +30% Археотех, +10 Порядок, −20% Раб. сила" },
+  pleasure:   { label: "Курорт",      mul: { provisions: 1.20, organics: 1.15 },                                orderBase: 10,  defBonus: -12, pfBonus: 2,  tip: "Мир удовольствий: +2 ФП, +10 Порядок, +20% Провизия, −12 Оборона" },
+  feudal:     { label: "Феодальный",  mul: { organics: 1.20, provisions: 1.20, manpower: 1.15, tech: 0.75 },    orderBase: 4,   defBonus: 5,  tip: "Феодальный: +20% Органика/Провизия, +15% Раб. сила, −25% Техника" },
+  feral:      { label: "Дикий мир",   mul: { manpower: 1.25, organics: 1.20, tech: 0.65 },                      orderBase: 0,   defBonus: 15, tip: "Дикий мир: +25% суровые рекруты, +15 Оборона, +20% Органика, −35% Техника" },
+  frontier:   { label: "Фронтир",     mul: { ore: 1.15, organics: 1.15, promethium: 1.15 },                     orderBase: -6,  defBonus: -5, surveyBonus: 5, tip: "Пограничный: +15% сырьё, +5 Разведка, −6 Порядок, −5 Оборона" },
+  research:   { label: "Научный",     mul: { tech: 1.35, archeotech: 1.30, xenotech: 1.25 },                    orderBase: 2,   defBonus: -10, tip: "Исследовательский: +35% Техника, +30% Археотех, +25% Ксенотех, −10 Оборона" },
+  penal:      { label: "Штрафной",    mul: { ore: 1.30, manpower: 1.25, plasteel: 1.10 },                       orderBase: -14, defBonus: 10, tip: "Штрафная колония: +30% Руда, +25% Раб. сила, +10 Оборона, −14 Порядок" },
+  warZone:    { label: "Фронт",       mul: { weapons: 1.25, ore: 1.15, provisions: 0.75 },                      orderBase: -16, defBonus: 15, tip: "Военная зона: +25% Оружие, +15 Оборона, −16 Порядок, −25% Провизия" },
+  quarantine: { label: "Карантин",    mul: { archeotech: 1.40, xenotech: 1.40, provisions: 0.70, plasteel: 0.75 }, orderBase: -20, scrutiny: 1, tip: "Карантин: +40% Археотех/Ксенотех, +1 Внимание Ордосов, −20 Порядок" }
+});
+
+export const WORLD_ENV_MODS = Object.freeze({
+  temperate: { label: "Умеренная среда", mul: { provisions: 1.10 },                                        orderBase: 5,   tone: "good", tip: "Умеренный климат: +10% Провизия, +5 Порядок" },
+  ocean:     { label: "Океанический",    mul: { provisions: 1.25, organics: 1.25, promethium: 1.10, ore: 0.90 }, orderBase: 2, tone: "good", tip: "Океан: +25% Провизия и Органика, +10% Прометий, −10% Руда" },
+  jungle:    { label: "Джунгли",         mul: { organics: 1.30, provisions: 1.10 },                        orderBase: -4,  defBonus: 10, tone: "mix",  tip: "Джунгли: +30% Органика, +10 Оборона (тяжёлый штурм), −4 Порядок" },
+  desert:    { label: "Пустыня",         mul: { promethium: 1.20, ore: 1.15, provisions: 0.85 },           orderBase: -3,  defBonus: 4,  tone: "mix",  tip: "Пустыня: +20% Прометий, +15% Руда, −15% Провизия" },
+  ice:       { label: "Ледяной",         mul: { phlogiston: 1.25, promethium: 1.20, provisions: 0.85 },    orderBase: -4,  defBonus: 8,  tone: "mix",  tip: "Лёд: +25% Флогистон, +20% Прометий, +8 Оборона, −15% Провизия" },
+  death:     { label: "Мир смерти",      mul: { organics: 1.25, manpower: 1.15, archeotech: 1.20, xenotech: 1.20, provisions: 0.80 }, orderBase: -10, defBonus: 25, tone: "warn", tip: "Мир смерти: +25 Оборона, +25% Органика, +20% Редкие, +15% элитные рекруты, −10 Порядок" },
+  dead:      { label: "Мёртвый мир",     mul: { ore: 1.25, adamantium: 1.20, provisions: 0.75 },           orderBase: -8,  tone: "warn", tip: "Мёртвый мир: +25% Руда, +20% Адамантий, −25% Провизия, −8 Порядок" }
+});
+
+export const GRAVITY_MODS = Object.freeze({
+  low:  { label: "Низк. гравитация",  mul: { tech: 1.10, plasteel: 1.05 }, maxImps: 1, tone: "good", tip: "Низкая гравитация: дешёвый орбитальный подъём (+10% Техника, +1 слот)" },
+  high: { label: "Высок. гравитация", mul: { ore: 1.15, adamantium: 1.20 }, defBonus: 6, orderBase: -4, tone: "mix", tip: "Высокая гравитация: богатые недра (+15% Руда, +20% Адамантий), +6 Оборона, −4 Порядок" }
+});
+
+export const ATMOSPHERE_MODS = Object.freeze({
+  pure:      { label: "Чистая атм.",    mul: { provisions: 1.10 }, orderBase: 4, tone: "good", tip: "Чистая атмосфера: +10% Провизия, +4 Порядок" },
+  toxic:     { label: "Токсич. атм.",   mul: { promethium: 1.15, phlogiston: 1.10 }, orderBase: -5, defBonus: 4, tone: "warn", tip: "Токсичная атмосфера: +15% Прометий, +4 Оборона, −5 Порядок" },
+  corrosive: { label: "Едкая атм.",     mul: { phlogiston: 1.20, promethium: 1.10 }, orderBase: -6, defBonus: 6, tone: "warn", tip: "Едкая атмосфера: +20% Флогистон, +6 Оборона, −6 Порядок" },
+  deadly:    { label: "Смерт. атм.",    mul: { phlogiston: 1.25, adamantium: 1.10, provisions: 0.80 }, orderBase: -8, defBonus: 10, tone: "warn", tip: "Смертельная атмосфера: +25% Флогистон, +10 Оборона, −8 Порядок" }
+});
+
+export const HABITABILITY_MODS = Object.freeze({
+  verdant:      { label: "Цветущий биом",  mul: { provisions: 1.15, organics: 1.15 }, orderBase: 4, tone: "good", tip: "Цветущая экосистема: +15% Провизия и Органика, +4 Порядок" },
+  inhospitable: { label: "Непригодный",    mul: { ore: 1.10, provisions: 0.85 }, orderBase: -4, tone: "warn", tip: "Непригодные условия: купольное проживание (−15% Провизия, +10% Руда, −4 Порядок)" }
+});
+
+export const BODY_SIZE_MODS = Object.freeze({
+  vast:       { label: "Огромный мир",   maxImps: 1, tone: "good", tip: "Огромный мир: +1 дополнительный слот построек" },
+  gargantuan: { label: "Гигантский мир", maxImps: 1, tone: "good", tip: "Гигантский масштаб: +1 дополнительный слот построек" },
+  small:      { label: "Малое тело",     maxImps: -1, tone: "mix", tip: "Малое тело: ограниченное пространство (−1 слот, минимум 2)" }
+});
+
+export const SYSTEM_FEATURE_MODS = Object.freeze({
+  bountiful:      { label: "Изобильная система", mul: { ore: 1.15, organics: 1.15, promethium: 1.15 }, tone: "good", tip: "Особенность системы: +15% к добыче сырья" },
+  haven:          { label: "Гавань",             orderBase: 6, defBonus: 6, tone: "good", tip: "Особенность системы: +6 Порядок и +6 Оборона" },
+  ruinedEmpire:   { label: "Руины Империи",      mul: { archeotech: 1.30 }, tone: "good", tip: "Особенность системы: +30% к Археотеху" },
+  illOmened:      { label: "Зловещая",           orderBase: -6, tone: "warn", tip: "Особенность системы: −6 к базовому Порядку" },
+  pirateDen:      { label: "Логово пиратов",     orderBase: -4, raidRisk: 1, tone: "warn", tip: "Особенность системы: повышен риск налётов (+1) и −4 Порядок" },
+  warpTurbulence: { label: "Варп-турбулентность",orderBase: -4, tone: "warn", tip: "Особенность системы: нестабильный варп (−4 Порядок)" }
+});
+
+/**
+ * Рассчитывает сводный профиль планеты из класса, среды, гравитации, атмосферы, обитаемости, размера и черт системы.
+ */
+export function computeWorldProfile(body = {}, sysFeatures = []) {
+  const mul = {};
+  const traits = [];
+  let orderBase = 0, orderDrift = 0, defBonus = 0, maxImpsDelta = 0;
+  let pfBonus = 0, scrutiny = 0, raidRisk = 0, surveyBonus = 0, repairDiscount = 0;
+
+  const apply = (entry, fallbackTone = "info") => {
+    if (!entry) return;
+    if (entry.mul) {
+      for (const [k, m] of Object.entries(entry.mul)) {
+        mul[k] = (mul[k] ?? 1) * m;
+      }
+    }
+    if (entry.orderBase) orderBase += entry.orderBase;
+    if (entry.orderDrift) orderDrift += entry.orderDrift;
+    if (entry.defBonus) defBonus += entry.defBonus;
+    if (entry.maxImps) maxImpsDelta += entry.maxImps;
+    if (entry.pfBonus) pfBonus += entry.pfBonus;
+    if (entry.scrutiny) scrutiny += entry.scrutiny;
+    if (entry.raidRisk) raidRisk += entry.raidRisk;
+    if (entry.surveyBonus) surveyBonus += entry.surveyBonus;
+    if (entry.repairDiscount) repairDiscount += entry.repairDiscount;
+    if (entry.label) traits.push({ label: entry.label, tone: entry.tone || fallbackTone, tip: entry.tip || entry.label });
+  };
+
+  if (body.worldClass && WORLD_CLASS_MODS[body.worldClass]) apply(WORLD_CLASS_MODS[body.worldClass], "class");
+  if (body.worldEnv && WORLD_ENV_MODS[body.worldEnv]) apply(WORLD_ENV_MODS[body.worldEnv], "mix");
+  if (body.gravity && GRAVITY_MODS[body.gravity]) apply(GRAVITY_MODS[body.gravity], "mix");
+  if (body.atmosphereType && ATMOSPHERE_MODS[body.atmosphereType]) apply(ATMOSPHERE_MODS[body.atmosphereType], "mix");
+  if (body.habitability && HABITABILITY_MODS[body.habitability]) apply(HABITABILITY_MODS[body.habitability], "mix");
+  if (body.bodySize && BODY_SIZE_MODS[body.bodySize]) apply(BODY_SIZE_MODS[body.bodySize], "mix");
+  for (const f of (Array.isArray(sysFeatures) ? sysFeatures : [])) {
+    if (SYSTEM_FEATURE_MODS[f]) apply(SYSTEM_FEATURE_MODS[f], "mix");
+  }
+
+  for (const k of Object.keys(mul)) {
+    mul[k] = Math.max(0.45, Math.min(2.0, Number(mul[k].toFixed(2))));
+  }
+  return {
+    mul,
+    orderBase,
+    orderDrift,
+    defBonus,
+    maxImpsDelta,
+    pfBonus,
+    scrutiny,
+    raidRisk,
+    surveyBonus,
+    repairDiscount,
+    traits
   };
 }

@@ -3,28 +3,30 @@
 
 import { completeSystem } from "../sector-system.mjs";
 import { executeCourse, moveShipFree, orbitShip, surveyRoute, auspexScanBody } from "../sector-fleet.mjs";
+import { WhDialog } from "../../helpers/dialog.mjs";
+import { esc } from "../../helpers/html.mjs";
 import {
   NS, D, RT, CB, atlas, atlasRaw, saveAtlas, rid, findShape,
   atlasSize, fitViewRect, maxZoomW, activeAtlasId, activeAtlasMeta, activeAtlasName,
   setActiveAtlas, createSectorAtlas, deleteSectorAtlas, setPrimarySectorAtlas,
-  resizeAtlasData, placeShipExclusive
+  resizeAtlasData, placeShipExclusive, purgeDeletedActor
 } from "./state-storage.mjs";
 import { bbox, inPoly, blobPoly } from "./geometry.mjs";
-import { fleetRequest } from "./systems-ctx.mjs";
+import { fleetRequest, activeCommandShip } from "./systems-ctx.mjs";
 import {
   ensureProtLoaded, handleProtClick, handleProtChange, handleProtSubmit, handleShipProtDock
 } from "./protectorate-tab.mjs";
 import { importJournal, worldToSystem, completeAll, clearMap, relaxAtlas, autoPlace } from "./journal-import.mjs";
 import {
   animateView, cancelViewAnim, centerOn, scheduleMap,
-  svFit, applyCam, svZoom, enterSystem, exitSystem, renderLegend
+  svFit, applyCam, svZoom, enterSystem, exitSystem, renderLegend, drawDraft, toolHint
 } from "./map-render.mjs";
 import { renderInspector } from "./inspector.mjs";
 import {
   safeAsync, promptNewSectorAtlas, confirmResizeClipped, confirmDeleteSector
 } from "./editor-dialogs.mjs";
 import {
-  select, svActivate, setCourse, editSel, deleteSel, doSearch
+  select, svActivate, setCourse, editSel, deleteSel, doSearch, finishPolygon
 } from "./editor-map-actions.mjs";
 
 export function wirePanelEvents(el, { installSilenceReachPreset } = {}) {
@@ -87,12 +89,48 @@ export function wirePanelEvents(el, { installSilenceReachPreset } = {}) {
     if (t.dataset.color && D.sel) { await editSel(getA(), t.dataset.f, t.dataset.color); return; }
 
     const sysA = D.sel?.kind === "system" ? game.actors.get(D.sel.id) : null;
+    const shipActId = () => (D.sel?.kind === "ship" ? D.sel.id : null)
+      || t.closest?.("[data-helm-id]")?.dataset.helmId
+      || activeCommandShip(RT.ctx)?.id
+      || null;
     switch (t.dataset.act) {
       case "toggle": cancelViewAnim(); CB.toggle(); break;
       case "edit-mode":
         cancelViewAnim();
         D.edit = !D.edit; D.tool = "select"; D.pts = []; D.routeFrom = null; D.placing = null; D.editShape = null; D.course = null;
-        if (D.edit && D.layer === "system") { D.layer = "sector"; D.body = null; }
+        if (D.edit) {
+          if (D.layer === "system") { D.layer = "sector"; D.body = null; }
+          D.itab.sector = "edit"; D.itab.system = "edit"; D.itab.region = "edit";
+        } else {
+          for (const k of ["sector", "system", "region"]) {
+            if (D.itab[k] === "edit") D.itab[k] = "main";
+          }
+        }
+        CB.refresh(); break;
+      case "set-zone-kind":
+        D.zoneKind = t.dataset.kind || "warpstorm";
+        CB.refresh(); break;
+      case "set-route-kind":
+        D.routeKind = t.dataset.kind || "stable";
+        CB.refresh(); break;
+      case "edit-sector-home":
+        D.sel = null; D.editShape = null; D.itab.sector = "edit";
+        CB.refresh(); break;
+      case "hint-done-shape":
+        D.editShape = null;
+        CB.refresh(); break;
+      case "hint-finish-poly":
+        await finishPolygon(); break;
+      case "hint-undo-pt":
+        if (D.pts?.length) {
+          D.pts.pop();
+          drawDraft(el.querySelector(".sx-map"));
+          const hEl = el.querySelector(".sx-hint");
+          if (hEl) hEl.innerHTML = toolHint();
+        }
+        break;
+      case "hint-cancel":
+        D.pts = []; D.cursor = null; D.routeFrom = null; D.placing = null; D.editShape = null;
         CB.refresh(); break;
       case "sys-enter": if (D.sel?.kind === "system") await enterSystem(D.sel.id); break;
       case "ix-home": if (D.layer === "system") exitSystem(); D.sel = null; D.body = null; CB.refresh(); break;
@@ -168,6 +206,16 @@ export function wirePanelEvents(el, { installSilenceReachPreset } = {}) {
         break;
       }
       case "tab-prot": cancelViewAnim(); D.tab = "prot"; CB.refresh(); break;
+      case "prot-enable": {
+        if (!game.user.isGM) break;
+        const cur = foundry.utils.deepClone(game.settings.get(NS, "protectorateState") || {});
+        cur.enabled = true;
+        await game.settings.set(NS, "protectorateState", cur);
+        D.tab = "prot";
+        ui.notifications?.info("Протекторат включён и снова доступен на карте сектора.");
+        CB.refresh();
+        break;
+      }
       case "relax": await relaxAtlas(); break;
       case "clear-map": await clearMap(); break;
       case "shape-center": {
@@ -235,12 +283,45 @@ export function wirePanelEvents(el, { installSilenceReachPreset } = {}) {
         await placeShipExclusive(id, sysA.id, "");
         break;
       }
-      case "ship-course":
-        D.course = D.course === D.sel?.id ? null : D.sel?.id;
+      case "helm-focus": {
+        if (ev.target.closest?.("[data-helm-ship]")) break;
+        const sid = t.closest?.("[data-helm-id]")?.dataset.helmId || activeCommandShip(RT.ctx)?.id;
+        if (!sid) break;
+        D.sel = { kind: "ship", id: sid };
+        D.activeShip = sid;
+        const e = atlasRaw()?.ships?.[sid];
+        const p = e?.sys ? atlasRaw()?.pos?.[e.sys] : null;
+        if (p) centerOn(p, 720);
+        CB.refresh();
+        break;
+      }
+      case "helm-course": {
+        const sid = t.closest?.("[data-helm-id]")?.dataset.helmId || activeCommandShip(RT.ctx)?.id;
+        if (!sid) break;
+        D.activeShip = sid;
+        D.course = D.course === sid ? null : sid;
         if (D.course && D.layer === "system") exitSystem(); else CB.refresh();
         break;
+      }
+      case "sys-course-here": {
+        const toSysId = D.sel?.kind === "system" ? D.sel.id : (D.layer === "system" ? D.sysId : null);
+        const cmd = activeCommandShip(RT.ctx);
+        if (!toSysId || !cmd) break;
+        if (D.layer === "system") exitSystem();
+        await setCourse(cmd.id, toSysId, false);
+        break;
+      }
+      case "ship-course": {
+        const sid = shipActId();
+        if (!sid) break;
+        D.activeShip = sid;
+        D.course = D.course === sid ? null : sid;
+        if (D.course && D.layer === "system") exitSystem(); else CB.refresh();
+        break;
+      }
       case "ship-uncourse": {
-        const sid = D.sel?.id, A = getA();
+        const sid = shipActId(), A = getA();
+        if (!sid) break;
         if (D.plan?.ship === sid) D.plan = null;
         if (A.plan?.ship === sid) {
           if (game.user.isGM) { A.plan = null; await saveAtlas(A); }
@@ -256,16 +337,19 @@ export function wirePanelEvents(el, { installSilenceReachPreset } = {}) {
         break;
       }
       case "ship-direct": {
+        const sid = shipActId();
         const A = atlasRaw();
-        const cur = (D.plan?.ship === D.sel?.id ? D.plan : null) || (A.plan?.ship === D.sel?.id ? A.plan : null);
+        const cur = (D.plan?.ship === sid ? D.plan : null) || (A.plan?.ship === sid ? A.plan : null);
         if (cur) await setCourse(cur.ship, cur.to, !cur.direct);
         break;
       }
-      case "ship-send":
-        if (D.plan) {
+      case "ship-send": {
+        const sid = shipActId();
+        const pl = D.plan?.ship === sid ? D.plan : D.plan;
+        if (pl) {
           if (!game.users?.activeGM) { ui.notifications.warn("Мастер вне сети — курс пока сохранён только у вас."); break; }
           try {
-            await fleetRequest("plan", { plan: D.plan });
+            await fleetRequest("plan", { plan: pl });
             ui.notifications.info("Курс передан Мастеру.");
             D.plan = null;
             CB.refresh();
@@ -275,16 +359,19 @@ export function wirePanelEvents(el, { installSilenceReachPreset } = {}) {
           }
         }
         break;
-      case "ship-exec": {
+      }
+      case "ship-exec":
+      case "ship-exec-one": {
+        const sid = shipActId();
         const A = getA();
-        const plan = (A.plan?.ship === D.sel?.id ? A.plan : null) || (D.plan?.ship === D.sel?.id ? D.plan : null);
+        const plan = (A.plan?.ship === sid ? A.plan : null) || (D.plan?.ship === sid ? D.plan : null);
         if (!plan || !game.user.isGM || !RT.ctx?.nodes) break;
         D.plan = null;
-        await executeCourse({ A, nodes: RT.ctx.nodes, inPoly, saveAtlas }, plan.ship, plan);
+        await executeCourse({ A, nodes: RT.ctx.nodes, inPoly, saveAtlas }, plan.ship, plan, { singleLeg: t.dataset.act === "ship-exec-one" });
         break;
       }
       case "ship-exec-free": {
-        const sid = D.sel?.id;
+        const sid = shipActId();
         const A = getA();
         const plan = (A.plan?.ship === sid ? A.plan : null) || (D.plan?.ship === sid ? D.plan : null);
         if (!plan || !sid || !RT.ctx?.nodes) break;
@@ -334,8 +421,50 @@ export function wirePanelEvents(el, { installSilenceReachPreset } = {}) {
       }
       case "ship-hide": { const A = getA(), e = A.ships[D.sel?.id]; if (e && game.user.isGM) { e.hidden = !e.hidden; await saveAtlas(A); } break; }
       case "ship-remove": {
-        const A = getA();
-        if (game.user.isGM && A.ships[D.sel?.id]) { delete A.ships[D.sel.id]; if (A.plan?.ship === D.sel.id) A.plan = null; D.sel = null; await saveAtlas(A); }
+        const sid = D.sel?.id;
+        const sh = sid ? game.actors.get(sid) : null;
+        if (!game.user.isGM || !sid) break;
+        const removeFromMap = async () => {
+          const A = getA();
+          if (A.ships[sid]) {
+            delete A.ships[sid];
+            if (A.plan?.ship === sid) A.plan = null;
+            D.sel = null;
+            await saveAtlas(A);
+          }
+        };
+        if (!sh) { await removeFromMap(); break; }
+        new WhDialog({
+          title: `Убрать корабль — ${sh.name}`,
+          content: `<p>Что сделать с кораблём <b>«${esc(sh.name)}»</b>?</p>
+            <ul style="margin:6px 0 0 18px;font-size:12px;line-height:1.45">
+              <li><b>Снять с карты</b> — убрать маркер с карты сектора (лист корабля останется в Актёрах).</li>
+              <li><b>Удалить актёра корабля</b> — полностью удалить корабль с карты, из Протектората и из мира Foundry.</li>
+            </ul>`,
+          buttons: {
+            mapOnly: {
+              icon: '<i class="fa-solid fa-anchor-circle-xmark"></i>',
+              label: "Снять с карты",
+              callback: async () => {
+                await removeFromMap();
+                ui.notifications?.info(`Корабль «${sh.name}» снят с карты сектора.`);
+              }
+            },
+            deleteActor: {
+              icon: '<i class="fa-solid fa-trash"></i>',
+              label: "Удалить актёра",
+              callback: async () => {
+                await purgeDeletedActor(sh);
+                D.sel = null;
+                await sh.delete();
+                ui.notifications?.info(`Корабль «${sh.name}» полностью удалён.`);
+                CB.refresh();
+              }
+            },
+            cancel: { label: "Отмена" }
+          },
+          default: "mapOnly"
+        }, { width: 480, classes: ["warhammer-dbc", "wh-sx-dlg"] }).render(true);
         break;
       }
       case "ship-orbit": {
@@ -385,6 +514,19 @@ export function wirePanelEvents(el, { installSilenceReachPreset } = {}) {
 
   el.addEventListener("change", safeAsync("change", async ev => {
     if (await handleProtChange(ev.target)) return;
+    if (ev.target.matches?.("[data-helm-ship]")) {
+      const sid = ev.target.value;
+      if (sid) {
+        D.activeShip = sid;
+        D.sel = { kind: "ship", id: sid };
+        D.course = null;
+        const e = atlasRaw()?.ships?.[sid];
+        const p = e?.sys ? atlasRaw()?.pos?.[e.sys] : null;
+        if (p) centerOn(p, 760);
+        CB.refresh();
+      }
+      return;
+    }
     if (ev.target.dataset.act === "atlas-switch") {
       cancelViewAnim();
       setActiveAtlas(ev.target.value);
@@ -395,7 +537,26 @@ export function wirePanelEvents(el, { installSilenceReachPreset } = {}) {
     if (f === "search") { doSearch(ev.target.value); return; }
     if (!game.user.isGM) return;
     if (f === "mapW" || f === "mapH" || f === "resizeMode") return;
-    if (sf && D.sel?.kind === "system") { const a = game.actors.get(D.sel.id); if (a) await a.update({ [`system.${sf}`]: ev.target.value }); return; }
+    if (sf && D.sel?.kind === "system") {
+      const a = game.actors.get(D.sel.id);
+      if (a) {
+        if (sf === "name") {
+          const nm = String(ev.target.value || "").trim();
+          if (nm) await a.update({ name: nm });
+        } else if (sf === "starClass") {
+          const star = a.items?.find(i => i.type === "celestialBody" && i.system?.bodyType === "star");
+          if (star) await star.update({ "system.starClass": ev.target.value });
+        } else if (sf === "discovered") {
+          const L = CONST.DOCUMENT_OWNERSHIP_LEVELS;
+          await a.update({ "ownership.default": ev.target.checked ? L.OBSERVER : L.NONE, "system.discovered": ev.target.checked });
+        } else if (sf === "inProtectorate") {
+          await a.update({ "system.inProtectorate": ev.target.checked });
+        } else {
+          await a.update({ [`system.${sf}`]: ev.target.value });
+        }
+      }
+      return;
+    }
     if (fl && D.sel?.kind === "system") { const A = atlas(); (A.flags[D.sel.id] ??= {})[fl] = ev.target.checked; await saveAtlas(A); return; }
     if (secF) {
       const A = atlas();

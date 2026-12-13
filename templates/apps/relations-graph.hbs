@@ -1,75 +1,49 @@
-{{!-- Паутина Связей — интерактивный граф персонажей и НПС (Warhammer DBC Reliquary) --}}
+{{!-- Паутина Связей — интерактивный граф персонажей, НПС и Фракций (Warhammer DBC Reliquary) --}}
 <div class="rg-root {{#if connectMode}}is-connecting{{/if}}">
   <header class="rg-bar">
     <div class="rg-bar-top">
-      <div class="rg-brand">
-        <i class="fa-solid fa-diagram-project" aria-hidden="true"></i>
-        <span>ПАУТИНА СВЯЗЕЙ</span>
-        <em class="rg-counts">{{nodeCount}} узл. · {{edgeCount}} св.</em>
-      </div>
-
-      <div class="rg-search-wrap">
-        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-        <input type="search" class="rg-search" value="{{searchQuery}}" placeholder="Поиск по графу…"/>
-      </div>
-
+      <div class="rg-brand"><i class="fa-solid fa-diagram-project" aria-hidden="true"></i><span>ПАУТИНА СВЯЗЕЙ</span><em class="rg-counts">{{nodeCount}} узл. · {{edgeCount}} св.{{#if factionCount}} · {{factionCount}} фр.{{/if}}</em></div>
+      <div class="rg-search-wrap"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" class="rg-search" value="{{searchQuery}}" placeholder="Поиск по графу…"/></div>
       <div class="rg-bar-acts">
-        {{#if focusName}}
-        <button type="button" class="cg-raw rg-btn {{#if onlyFocusCircle}}is-on{{/if}}" data-act="toggle-circle" data-tooltip="Переключить: всё полотно кампании или окружение «{{focusName}}»">
-          <i class="fa-solid fa-crosshairs"></i><span>{{#if onlyFocusCircle}}Окружение{{else}}Вся кампания{{/if}}</span>
-        </button>
-        {{/if}}
-        <button type="button" class="cg-raw rg-btn {{#if connectMode}}is-on{{/if}}" data-act="connect-mode" data-tooltip="Кликните по двум узлам на схеме, чтобы создать связь между ними">
-          <i class="fa-solid fa-link"></i><span>{{#if connectFromName}}Цель для {{connectFromName}}…{{else}}Связать{{/if}}</span>
-        </button>
-        <button type="button" class="cg-raw rg-btn" data-act="fit" data-tooltip="Вписать весь граф в окно">
-          <i class="fa-solid fa-maximize"></i><span>Вписать</span>
-        </button>
-        <button type="button" class="cg-raw rg-btn" data-act="autolayout" data-tooltip="Пересчитать красивую авто-раскладку узлов">
-          <i class="fa-solid fa-wand-magic-sparkles"></i><span>Раскладка</span>
-        </button>
+        {{#if focusName}}<button type="button" class="cg-raw rg-btn {{#if onlyFocusCircle}}is-on{{/if}}" data-act="toggle-circle" data-tooltip="Переключить: всё полотно кампании или окружение «{{focusName}}»"><i class="fa-solid fa-crosshairs"></i><span>{{#if onlyFocusCircle}}Окружение{{else}}Вся кампания{{/if}}</span></button>{{/if}}
+        <button type="button" class="cg-raw rg-btn {{#if connectMode}}is-on{{/if}}" data-act="connect-mode" data-tooltip="Кликните по двум узлам на схеме, чтобы создать связь между ними"><i class="fa-solid fa-link"></i><span>{{#if connectFromName}}Цель для {{connectFromName}}…{{else}}Связать{{/if}}</span></button>
+        <button type="button" class="cg-raw rg-btn {{#if isSelectTool}}is-on{{/if}}" data-act="toggle-drag-tool" data-tooltip="{{#if isSelectTool}}ЛКМ по фону: выделение рамкой (ПКМ/СКМ или Пробел — сдвиг). Нажмите для сдвига ЛКМ{{else}}ЛКМ по фону: сдвиг полотна (Shift+ЛКМ — рамка выделения). Нажмите для рамки ЛКМ{{/if}}"><i class="fa-solid {{#if isSelectTool}}fa-object-group{{else}}fa-hand{{/if}}"></i><span>{{#if isSelectTool}}Рамка{{else}}Сдвиг{{/if}}</span></button>
+        <button type="button" class="cg-raw rg-btn" data-act="fit" data-tooltip="Вписать весь граф в окно"><i class="fa-solid fa-maximize"></i><span>Вписать</span></button>
+        <button type="button" class="cg-raw rg-btn" data-act="autolayout" data-tooltip="Пересчитать красивую авто-раскладку узлов"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Раскладка</span></button>
         {{#if isGM}}
-        <button type="button" class="cg-raw rg-btn {{#if showHidden}}is-on{{/if}}" data-act="toggle-hidden" data-tooltip="Показывать скрытые интриги ГМа на графе">
-          <i class="fa-solid {{#if showHidden}}fa-eye{{else}}fa-eye-slash{{/if}}"></i><span>Скрытые</span>
-        </button>
-        <button type="button" class="cg-raw rg-btn is-accent" data-act="known-mgr" data-tooltip="Отметить НПС, знакомых игрокам (без показа статблока)">
-          <i class="fa-solid fa-user-check"></i><span>Знакомые НПС</span>
-        </button>
+        <button type="button" class="cg-raw rg-btn is-faction-btn" data-act="add-faction" data-tooltip="Создать отдельную фракцию с гербом и шкалой отношений (−100…+100)"><i class="fa-solid fa-shield-halved"></i><span>+ Фракция</span></button>
+        <button type="button" class="cg-raw rg-btn {{#if showHidden}}is-on{{/if}}" data-act="toggle-hidden" data-tooltip="Показывать скрытые интриги ГМа на графе"><i class="fa-solid {{#if showHidden}}fa-eye{{else}}fa-eye-slash{{/if}}"></i><span>Скрытые</span></button>
+        <button type="button" class="cg-raw rg-btn is-accent" data-act="known-mgr" data-tooltip="Отметить НПС, знакомых игрокам (без показа статблока)"><i class="fa-solid fa-user-check"></i><span>Знакомые НПС</span></button>
         {{/if}}
       </div>
     </div>
-
     <div class="rg-filters">
-      <button type="button" class="cg-raw rg-pill {{#if (eq kindFilter 'all')}}is-on{{/if}}" data-kind="all">Все</button>
+      <button type="button" class="cg-raw rg-pill rg-scope-pill {{#if (eq scopeFilter 'all')}}is-on{{/if}}" data-scope="all">Все</button>
+      <button type="button" class="cg-raw rg-pill rg-scope-pill {{#if (eq scopeFilter 'official')}}is-on{{/if}}" data-scope="official"><i class="fa-solid fa-scroll"></i><span>Официальные</span>{{#if officialCount}}<em>{{officialCount}}</em>{{/if}}</button>
+      <button type="button" class="cg-raw rg-pill rg-scope-pill {{#if (eq scopeFilter 'personal')}}is-on{{/if}}" data-scope="personal" style="--rk:#f06ea8"><i class="fa-solid fa-heart-pulse"></i><span>Личные</span>{{#if personalCount}}<em>{{personalCount}}</em>{{/if}}</button>
+      <button type="button" class="cg-raw rg-pill rg-scope-pill {{#if (eq scopeFilter 'factions')}}is-on{{/if}}" data-scope="factions" style="--rk:#e6b85c"><i class="fa-solid fa-shield-halved"></i><span>Фракции</span>{{#if factionCount}}<em>{{factionCount}}</em>{{/if}}</button>
+      <span class="rg-flt-sep" aria-hidden="true"></span>
       {{#each activeKindFilters as |k|}}
-      <button type="button" class="cg-raw rg-pill {{#if k.active}}is-on{{/if}}" data-kind="{{k.key}}" style="--rk:{{k.color}}">
-        <i class="fa-solid {{k.icon}}" aria-hidden="true"></i><span>{{k.label}}</span>{{#if k.count}}<em>{{k.count}}</em>{{/if}}
-      </button>
+      <button type="button" class="cg-raw rg-pill {{#if k.active}}is-on{{/if}}" data-kind="{{k.key}}" style="--rk:{{k.color}}"><i class="fa-solid {{k.icon}}" aria-hidden="true"></i><span>{{k.label}}</span>{{#if k.count}}<em>{{k.count}}</em>{{/if}}</button>
       {{/each}}
     </div>
   </header>
 
   <div class="rg-body">
-    <section class="rg-viewport" tabindex="0" style="--rg-z:{{zoom}}">
+    <section class="rg-viewport {{#if isSelectTool}}is-select-tool{{/if}}" tabindex="0" style="--rg-z:{{zoom}}">
       <div class="rg-grid-bg" aria-hidden="true"></div>
       {{#if hasNodes}}
       <div class="rg-stage">
         <svg class="rg-edges" width="100%" height="100%" overflow="visible">
-          <defs>
-            {{#each kindFilters as |k|}}
-            <marker id="rg-arr-{{k.key}}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="{{k.color}}"/>
-            </marker>
-            {{/each}}
-          </defs>
+          <defs>{{#each markerDefs as |m|}}<marker id="rg-arr-{{m.id}}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="{{m.color}}"/></marker>{{/each}}</defs>
           <g class="rg-svg-world" transform="translate({{panX}} {{panY}}) scale({{zoom}})">
             {{#each edges as |e|}}
-            <g class="rg-edge {{#if e.selected}}is-sel{{/if}} {{#if e.dimmed}}is-dim{{/if}} {{#if e.gmHidden}}is-secret{{/if}}" data-edge-id="{{e.id}}" data-from="{{e.fromId}}" data-to="{{e.toId}}" data-tooltip="{{e.tip}}">
+            <g class="rg-edge {{#if e.isPersonal}}is-personal{{/if}} {{#if e.selected}}is-sel{{/if}} {{#if e.dimmed}}is-dim{{/if}} {{#if e.multiDim}}is-mdim{{/if}} {{#if e.gmHidden}}is-secret{{/if}}" data-edge-id="{{e.id}}" data-from="{{e.fromId}}" data-to="{{e.toId}}" data-offset="{{e.curveOffset}}" data-tooltip="{{e.tip}}">
               <path class="rg-edge-hit" d="{{e.path}}"/>
-              <path class="rg-edge-line" d="{{e.path}}" stroke="{{e.color}}" stroke-width="{{e.strokeW}}" {{#if e.gmHidden}}stroke-dasharray="7 5"{{/if}} {{#unless e.mutual}}marker-end="url(#rg-arr-{{e.kind}})"{{/unless}}/>
+              <path class="rg-edge-line" d="{{e.path}}" stroke="{{e.color}}" stroke-width="{{e.strokeW}}" {{#if e.gmHidden}}stroke-dasharray="7 5"{{else if e.isPersonal}}stroke-dasharray="10 4 2 4"{{/if}} {{#unless e.mutual}}marker-end="url(#rg-arr-{{e.markerKey}})"{{/unless}}/>
               <g class="rg-elbl-g" transform="translate({{e.mx}} {{e.my}})" style="pointer-events:all;cursor:pointer">
                 <g class="rg-elbl-scale" transform="scale({{../invEdgeScale}})">
-                  <rect class="rg-elbl-bg" x="{{e.pillX}}" y="-12" width="{{e.pillW}}" height="24" rx="4" fill="#080c14" fill-opacity="0.96" stroke="{{e.color}}" stroke-width="1.25" {{#if e.gmHidden}}stroke-dasharray="4 3"{{/if}}/>
+                  <rect class="rg-elbl-bg" x="{{e.pillX}}" y="-12" width="{{e.pillW}}" height="24" rx="{{#if e.isPersonal}}12{{else}}4{{/if}}" fill="#080c14" fill-opacity="0.96" stroke="{{e.color}}" stroke-width="1.25" {{#if e.gmHidden}}stroke-dasharray="4 3"{{/if}}/>
                   <text class="rg-elbl-tx" x="0" y="0.5" text-anchor="middle" dominant-baseline="central" fill="{{#if e.gmHidden}}#f3c86a{{else}}#f4f1e8{{/if}}" font-family="'WH Oswald', sans-serif" font-size="11.5" font-weight="600">{{e.svgLabel}}{{#if e.trustBadge}} <tspan class="rg-elbl-tr" fill="{{e.color}}" font-weight="700">{{e.trustBadge}}</tspan>{{/if}}</text>
                 </g>
               </g>
@@ -78,22 +52,18 @@
             <path class="rg-wire-preview" d=""/>
           </g>
         </svg>
-
         <div class="rg-nodes">
           {{#each nodes as |n|}}
-          <div class="rg-node {{#if n.isParty}}is-party{{/if}} {{#if n.selected}}is-sel{{/if}} {{#if n.isFocus}}is-focus{{/if}} {{#if n.dimmed}}is-dim{{/if}} {{#if n.connectSource}}is-conn-src{{/if}} st-{{n.status}}"
-            data-node-id="{{n.id}}" data-wx="{{n.x}}" data-wy="{{n.y}}" style="transform:translate3d({{n.sx}}px,{{n.sy}}px,0) translate(-50%,-50%)">
+          <div class="rg-node {{#if n.isParty}}is-party{{/if}} {{#if n.isFaction}}is-faction{{/if}} {{#if n.selected}}is-sel{{/if}} {{#if n.multiSelected}}is-multi-sel{{/if}} {{#if n.isFocus}}is-focus{{/if}} {{#if n.dimmed}}is-dim{{/if}} {{#if n.multiDim}}is-mdim{{/if}} {{#if n.connectSource}}is-conn-src{{/if}} st-{{n.status}}" data-node-id="{{n.id}}" data-wx="{{n.x}}" data-wy="{{n.y}}" style="transform:translate3d({{n.sx}}px,{{n.sy}}px,0) translate(-50%,-50%);{{#if n.isFaction}}--fc:{{n.factionColor}};{{/if}}">
             <div class="rg-node-orb">
               <img src="{{n.img}}" alt="" draggable="false" decoding="async"/>
               {{#if n.isParty}}<span class="rg-node-crown" data-tooltip="Персонаж игрока"><i class="fa-solid fa-star"></i></span>{{/if}}
+              {{#if n.isFaction}}<span class="rg-node-fstand" style="--stc:{{n.standingColor}}" data-tooltip="Отношение фракции к партии: {{n.standingLabel}} ({{n.standingText}})">{{n.standingText}}</span>{{/if}}
               {{#if n.statusBadge}}<span class="rg-node-st" style="--stc:{{n.statusColor}}" data-tooltip="{{n.statusLabel}}"><i class="fa-solid {{n.statusIcon}}"></i></span>{{/if}}
               {{#if n.showGmLock}}<span class="rg-node-lock" data-tooltip="Скрыт от игроков"><i class="fa-solid fa-eye-slash"></i></span>{{/if}}
               {{#if n.linkCount}}<span class="rg-node-cnt">{{n.linkCount}}</span>{{/if}}
             </div>
-            <div class="rg-node-plate">
-              <b>{{n.name}}</b>
-              {{#if n.sub}}<small>{{n.sub}}</small>{{/if}}
-            </div>
+            <div class="rg-node-plate"><b>{{n.name}}</b>{{#if n.sub}}<small>{{n.sub}}</small>{{/if}}</div>
           </div>
           {{/each}}
         </div>
@@ -102,89 +72,107 @@
       <div class="rg-empty">
         <i class="fa-solid fa-diagram-project" aria-hidden="true"></i>
         <b>Паутина связей пока пуста</b>
-        <p>{{#if isGM}}Перетащите персонажей из списка Актёров прямо на схему или откройте знакомых НПС кнопкой «Знакомые НПС» сверху.{{else}}Нажмите «Связать» сверху, чтобы соединить вашего персонажа с сопартийцами или знакомыми НПС.{{/if}}</p>
+        <p>{{#if isGM}}Перетащите персонажей из списка Актёров прямо на схему, создайте фракцию кнопкой «+ Фракция» или откройте знакомых НПС.{{else}}Нажмите «Связать» сверху, чтобы соединить вашего персонажа с сопартийцами, знакомыми НПС или фракциями.{{/if}}</p>
       </div>
       {{/if}}
-
+      <div class="rg-marquee" aria-hidden="true"></div>
       <div class="rg-drop-hint" aria-hidden="true">Отпустите персонажа, чтобы разместить на карте связей</div>
-      {{#if connectMode}}
-      <div class="rg-conn-hint">
-        <i class="fa-solid fa-link" aria-hidden="true"></i>
-        <span>{{#if connectFromName}}Кликните по второму узлу, чтобы связать с «{{connectFromName}}»{{else}}Кликните по первому узлу, затем по второму{{/if}}</span>
-        <button type="button" class="cg-raw rg-conn-cancel" data-act="connect-cancel" data-tooltip="Отменить режим связывания (Esc)"><i class="fa-solid fa-xmark"></i></button>
-      </div>
-      {{/if}}
-      <div class="rg-zoom-hud">
-        <button type="button" class="cg-raw" data-act="zoom-out" data-tooltip="Уменьшить"><i class="fa-solid fa-minus"></i></button>
-        <span class="rg-zoom-pct">{{zoomPct}}%</span>
-        <button type="button" class="cg-raw" data-act="zoom-in" data-tooltip="Увеличить"><i class="fa-solid fa-plus"></i></button>
-      </div>
+      {{#if connectMode}}<div class="rg-conn-hint"><i class="fa-solid fa-link" aria-hidden="true"></i><span>{{#if connectFromName}}Кликните по второму узлу, чтобы связать с «{{connectFromName}}»{{else}}Кликните по первому узлу, затем по второму{{/if}}</span><button type="button" class="cg-raw rg-conn-cancel" data-act="connect-cancel" data-tooltip="Отменить режим связывания (Esc)"><i class="fa-solid fa-xmark"></i></button></div>{{/if}}
+      <div class="rg-zoom-hud"><button type="button" class="cg-raw" data-act="zoom-out" data-tooltip="Уменьшить"><i class="fa-solid fa-minus"></i></button><span class="rg-zoom-pct">{{zoomPct}}%</span><button type="button" class="cg-raw" data-act="zoom-in" data-tooltip="Увеличить"><i class="fa-solid fa-plus"></i></button></div>
     </section>
 
     <aside class="rg-insp">
-      {{#if selectedNode}}
+      {{#if multiSelection}}
+      <div class="rg-insp-box rg-multi-box">
+        <div class="rg-leg-banner"><span class="rg-leg-title"><i class="fa-solid fa-object-group" aria-hidden="true"></i> ВЫБРАНО: {{multiSelection.count}}</span><button type="button" class="cg-raw rg-leg-reset" data-act="multi-clear" data-tooltip="Снять выделение (Esc)"><i class="fa-solid fa-xmark"></i> Снять</button></div>
+        <div class="rg-insp-vis">
+          <span class="rg-insp-h">Выравнивание группы</span>
+          <div class="rg-multi-grid">
+            <button type="button" class="cg-raw rg-vis-btn" data-act="multi-arrange" data-mode="row" data-tooltip="Выстроить выбранные узлы в горизонтальный ряд"><i class="fa-solid fa-arrows-left-right"></i> В ряд</button>
+            <button type="button" class="cg-raw rg-vis-btn" data-act="multi-arrange" data-mode="col" data-tooltip="Выстроить выбранные узлы в вертикальный столбец"><i class="fa-solid fa-arrows-up-down"></i> Столбец</button>
+            <button type="button" class="cg-raw rg-vis-btn" data-act="multi-arrange" data-mode="grid" data-tooltip="Уложить выбранные узлы компактной сеткой"><i class="fa-solid fa-table-cells"></i> Сеткой</button>
+            <button type="button" class="cg-raw rg-vis-btn" data-act="multi-arrange" data-mode="circle" data-tooltip="Расставить выбранные узлы по кругу"><i class="fa-solid fa-circle-nodes"></i> Кругом</button>
+          </div>
+        </div>
+        {{#if isGM}}{{#if multiSelection.npcCount}}
+        <div class="rg-insp-vis">
+          <span class="rg-insp-h">Видимость НПС ({{multiSelection.npcCount}})</span>
+          <div class="rg-multi-grid">
+            <button type="button" class="cg-raw rg-vis-btn" data-act="multi-scope" data-scope="all"><i class="fa-solid fa-eye"></i> Показать всем</button>
+            <button type="button" class="cg-raw rg-vis-btn" data-act="multi-scope" data-scope="none"><i class="fa-solid fa-eye-slash"></i> Скрыть</button>
+          </div>
+        </div>
+        {{/if}}{{/if}}
+        {{#if isGM}}{{#if multiSelection.removableCount}}
+        <div class="rg-insp-acts"><button type="button" class="cg-raw rg-ibtn is-del" data-act="multi-remove"><i class="fa-solid fa-xmark"></i> Убрать со схемы ({{multiSelection.removableCount}})</button></div>
+        {{/if}}{{/if}}
+        <div class="rg-insp-sec">
+          <div class="rg-insp-h">Объекты в рамке</div>
+          <div class="rg-insp-list rg-multi-list">
+            {{#each multiSelection.items as |it|}}
+            <div class="rg-multi-row" data-act="sel-node" data-nid="{{it.id}}"><img src="{{it.img}}" alt="" decoding="async"/><div class="rg-insp-rtx"><b>{{it.name}}</b>{{#if it.sub}}<small>{{it.sub}}</small>{{/if}}</div><button type="button" class="cg-raw rg-multi-x" data-act="multi-drop-one" data-nid="{{it.id}}" data-tooltip="Исключить из выделения"><i class="fa-solid fa-xmark"></i></button></div>
+            {{/each}}
+          </div>
+        </div>
+        <div class="rg-insp-tip"><div class="rg-tip-row"><i class="fa-solid fa-up-down-left-right"></i><span>Потяните <b>любой выделенный узел</b> — вся группа двинется вместе. <b>Shift+клик</b> добавит или уберёт узел.</span></div></div>
+      </div>
+
+      {{else if selectedNode}}
       <div class="rg-insp-box">
         <div class="rg-insp-hero">
-          <img class="rg-insp-img st-{{selectedNode.status}}" src="{{selectedNode.img}}" alt="" decoding="async"/>
+          <img class="rg-insp-img {{#if selectedNode.isFaction}}is-faction{{/if}} st-{{selectedNode.status}}" src="{{selectedNode.img}}" alt="" decoding="async"/>
           <div class="rg-insp-meta">
             <h3>{{selectedNode.name}}</h3>
             {{#if selectedNode.role}}<div class="rg-insp-role">{{selectedNode.role}}</div>{{/if}}
             {{#if selectedNode.faction}}<div class="rg-insp-fac"><i class="fa-solid fa-shield-halved"></i> {{selectedNode.faction}}</div>{{/if}}
             <div class="rg-insp-badges">
-              <span class="rg-st-pill" style="--stc:{{selectedNode.statusColor}}"><i class="fa-solid {{selectedNode.statusIcon}}"></i> {{selectedNode.statusLabel}}</span>
+              {{#if selectedNode.isFaction}}<span class="rg-st-pill" style="--stc:{{selectedNode.factionColor}}"><i class="fa-solid {{selectedNode.factionIcon}}"></i> Фракция</span>{{else}}<span class="rg-st-pill" style="--stc:{{selectedNode.statusColor}}"><i class="fa-solid {{selectedNode.statusIcon}}"></i> {{selectedNode.statusLabel}}</span>{{/if}}
               {{#if selectedNode.isParty}}<span class="rg-party-pill">Партия</span>{{/if}}
               {{#if selectedNode.gmScopeLabel}}<span class="rg-scope-pill">{{selectedNode.gmScopeLabel}}</span>{{/if}}
             </div>
           </div>
         </div>
-
-        {{#if selectedNode.publicNote}}
-        <div class="rg-insp-note">{{selectedNode.publicNote}}</div>
+        {{#if selectedNode.publicNote}}<div class="rg-insp-note">{{selectedNode.publicNote}}</div>{{/if}}
+        {{#if selectedNode.factionView}}
+        <div class="rg-fac-box">
+          <div class="rg-fac-meter-h"><span class="rg-insp-h">Отношение к партии</span><b style="color:{{selectedNode.factionView.partyColor}}">{{selectedNode.factionView.partyLabel}} ({{selectedNode.factionView.partyText}})</b></div>
+          <div class="rg-aff-meter"><i style="width:{{selectedNode.factionView.partyBarPct}}%;background:{{selectedNode.factionView.partyColor}}"></i></div>
+          {{#if isGM}}<div class="rg-aff-qbtns"><button type="button" class="cg-raw" data-act="fac-standing-step" data-fid="{{selectedNode.id}}" data-d="-20">−20</button><button type="button" class="cg-raw" data-act="fac-standing-step" data-fid="{{selectedNode.id}}" data-d="-5">−5</button><button type="button" class="cg-raw" data-act="fac-standing-step" data-fid="{{selectedNode.id}}" data-d="5">+5</button><button type="button" class="cg-raw" data-act="fac-standing-step" data-fid="{{selectedNode.id}}" data-d="20">+20</button></div>{{/if}}
+          {{#if selectedNode.factionView.standingRows.length}}<div class="rg-fac-sub"><span class="rg-insp-h">Особое отношение к ПК</span>{{#each selectedNode.factionView.standingRows as |sr|}}<div class="rg-fac-row"><img src="{{sr.img}}" alt=""/><span>{{sr.name}}</span><b style="color:{{sr.color}}">{{sr.text}}</b></div>{{/each}}</div>{{/if}}
+          <div class="rg-fac-sub">
+            <div class="rg-fac-sub-h"><span class="rg-insp-h">Отношение игроков</span>{{#if selectedNode.factionView.canSetMyAttitude}}<button type="button" class="cg-raw rg-fac-mybtn" data-act="fac-attitude" data-fid="{{selectedNode.id}}"><i class="fa-solid fa-pen-to-square"></i> Моё отношение</button>{{/if}}</div>
+            {{#each selectedNode.factionView.attitudeRows as |ar|}}
+            <div class="rg-fac-att">
+              <div class="rg-fac-row"><img src="{{ar.img}}" alt=""/><div class="rg-insp-rtx"><b>{{ar.name}}</b><small style="color:{{ar.kindColor}}">{{ar.kindLabel}}</small></div><b style="color:{{ar.color}}">{{ar.text}}</b>{{#if ar.canEdit}}<button type="button" class="cg-raw rg-fac-ed" data-act="fac-attitude" data-fid="{{../../selectedNode.id}}" data-aid="{{ar.actorId}}" data-tooltip="Изменить"><i class="fa-solid fa-pen"></i></button>{{/if}}</div>
+              {{#if ar.note}}<p class="rg-fac-att-note">{{ar.note}}</p>{{/if}}
+            </div>
+            {{else}}<div class="rg-insp-empty">Игроки ещё не указали своё отношение</div>{{/each}}
+          </div>
+          {{#if selectedNode.factionView.gmNote}}<div class="rg-insp-gmnote"><i class="fa-solid fa-eye-slash"></i> <b>ГМ:</b> {{selectedNode.factionView.gmNote}}</div>{{/if}}
+        </div>
         {{/if}}
-
         {{#if selectedNode.canManageKnown}}
         <div class="rg-insp-vis">
           <span class="rg-insp-h">Видимость НПС для игроков</span>
           <div class="rg-vis-row">
-            <button type="button" class="cg-raw rg-vis-btn {{#if (eq selectedNode.knownScope 'none')}}is-on{{/if}}" data-act="node-scope" data-nid="{{selectedNode.id}}" data-scope="none" data-tooltip="Скрыть НПС от игроков"><i class="fa-solid fa-eye-slash"></i> Скрыт</button>
-            <button type="button" class="cg-raw rg-vis-btn {{#if (eq selectedNode.knownScope 'all')}}is-on{{/if}}" data-act="node-scope" data-nid="{{selectedNode.id}}" data-scope="all" data-tooltip="Открыть досье НПС всем игрокам в 1 клик"><i class="fa-solid fa-eye"></i> Всем</button>
-            <button type="button" class="cg-raw rg-vis-btn {{#if (eq selectedNode.knownScope 'selected')}}is-on{{/if}}" data-act="known-one" data-nid="{{selectedNode.id}}" data-tooltip="Выбрать конкретных ПК и заполнить публичное досье"><i class="fa-solid fa-sliders"></i> Выбр.{{#if selectedNode.allowedCount}} ({{selectedNode.allowedCount}}){{/if}}</button>
+            <button type="button" class="cg-raw rg-vis-btn {{#if (eq selectedNode.knownScope 'none')}}is-on{{/if}}" data-act="node-scope" data-nid="{{selectedNode.id}}" data-scope="none"><i class="fa-solid fa-eye-slash"></i> Скрыт</button>
+            <button type="button" class="cg-raw rg-vis-btn {{#if (eq selectedNode.knownScope 'all')}}is-on{{/if}}" data-act="node-scope" data-nid="{{selectedNode.id}}" data-scope="all"><i class="fa-solid fa-eye"></i> Всем</button>
+            <button type="button" class="cg-raw rg-vis-btn {{#if (eq selectedNode.knownScope 'selected')}}is-on{{/if}}" data-act="known-one" data-nid="{{selectedNode.id}}"><i class="fa-solid fa-sliders"></i> Выбр.{{#if selectedNode.allowedCount}} ({{selectedNode.allowedCount}}){{/if}}</button>
           </div>
         </div>
         {{/if}}
-
         <div class="rg-insp-acts">
-          {{#if selectedNode.canAddLink}}
-          <button type="button" class="cg-raw rg-ibtn is-accent {{#if selectedNode.connectSource}}is-on{{/if}}" data-act="add-from-node" data-nid="{{selectedNode.id}}" data-tooltip="Протянуть связь от этого узла кликом по другому персонажу на карте"><i class="fa-solid {{#if selectedNode.connectSource}}fa-xmark{{else}}fa-plus{{/if}}"></i> {{#if selectedNode.connectSource}}Отмена{{else}}Связь{{/if}}</button>
-          {{/if}}
-          {{#if selectedNode.canOpenSheet}}
-          <button type="button" class="cg-raw rg-ibtn" data-act="open-sheet" data-nid="{{selectedNode.id}}"><i class="fa-solid fa-id-card"></i> Лист</button>
-          {{else}}
-          <button type="button" class="cg-raw rg-ibtn" data-act="open-dossier" data-nid="{{selectedNode.id}}"><i class="fa-solid fa-file-lines"></i> Досье</button>
-          {{/if}}
-          {{#if selectedNode.canManageKnown}}
-          <button type="button" class="cg-raw rg-ibtn" data-act="known-one" data-nid="{{selectedNode.id}}"><i class="fa-solid fa-user-check"></i> Допуск</button>
-          {{/if}}
-          {{#if selectedNode.canRemoveFromBoard}}
-          <button type="button" class="cg-raw rg-ibtn is-del" data-act="remove-node" data-nid="{{selectedNode.id}}" data-tooltip="Убрать этого несвязанного НПС с полотна карты"><i class="fa-solid fa-xmark"></i> Убрать</button>
-          {{/if}}
+          {{#if selectedNode.canAddLink}}<button type="button" class="cg-raw rg-ibtn is-accent {{#if selectedNode.connectSource}}is-on{{/if}}" data-act="add-from-node" data-nid="{{selectedNode.id}}"><i class="fa-solid {{#if selectedNode.connectSource}}fa-xmark{{else}}fa-plus{{/if}}"></i> {{#if selectedNode.connectSource}}Отмена{{else}}Связь{{/if}}</button>{{/if}}
+          {{#if selectedNode.isFaction}}{{#if isGM}}<button type="button" class="cg-raw rg-ibtn" data-act="edit-faction" data-fid="{{selectedNode.id}}"><i class="fa-solid fa-pen"></i> Фракция</button>{{/if}}{{else if selectedNode.canOpenSheet}}<button type="button" class="cg-raw rg-ibtn" data-act="open-sheet" data-nid="{{selectedNode.id}}"><i class="fa-solid fa-id-card"></i> Лист</button>{{else}}<button type="button" class="cg-raw rg-ibtn" data-act="open-dossier" data-nid="{{selectedNode.id}}"><i class="fa-solid fa-file-lines"></i> Досье</button>{{/if}}
+          {{#if selectedNode.canManageKnown}}<button type="button" class="cg-raw rg-ibtn" data-act="known-one" data-nid="{{selectedNode.id}}"><i class="fa-solid fa-user-check"></i> Допуск</button>{{/if}}
+          {{#if selectedNode.canRemoveFromBoard}}<button type="button" class="cg-raw rg-ibtn is-del" data-act="remove-node" data-nid="{{selectedNode.id}}"><i class="fa-solid fa-xmark"></i> Убрать</button>{{/if}}
         </div>
-
         <div class="rg-insp-sec">
           <div class="rg-insp-h">Связи ({{selectedNode.links.length}})</div>
           <div class="rg-insp-list">
             {{#each selectedNode.links as |l|}}
-            <div class="rg-insp-row" data-edge-id="{{l.id}}">
-              <img src="{{l.otherImg}}" alt="" decoding="async"/>
-              <div class="rg-insp-rtx">
-                <b>{{l.otherName}}</b>
-                <small style="color:{{l.color}}">{{l.kindLabel}}{{#if l.label}} · {{l.label}}{{/if}}</small>
-              </div>
-              <span class="rg-insp-tr {{l.trustCls}}">{{l.trustText}}</span>
-            </div>
-            {{else}}
-            <div class="rg-insp-empty">Связей пока нет</div>
-            {{/each}}
+            <div class="rg-insp-row" data-edge-id="{{l.id}}"><img src="{{l.otherImg}}" alt="" decoding="async"/><div class="rg-insp-rtx"><b>{{l.otherName}}</b><small style="color:{{l.color}}">{{#if l.isPersonal}}♦ {{/if}}{{l.kindLabel}}{{#if l.label}} · {{l.label}}{{/if}}</small></div><span class="rg-insp-tr {{l.trustCls}}">{{l.trustText}}</span></div>
+            {{else}}<div class="rg-insp-empty">Связей пока нет</div>{{/each}}
           </div>
         </div>
       </div>
@@ -192,86 +180,74 @@
       {{else if selectedEdge}}
       <div class="rg-insp-box">
         <div class="rg-edge-pair">
-          <button type="button" class="cg-raw rg-pair-node" data-act="sel-node" data-nid="{{selectedEdge.fromId}}">
-            <img src="{{selectedEdge.fromImg}}" alt="" decoding="async"/><span>{{selectedEdge.fromName}}</span>
-          </button>
+          <button type="button" class="cg-raw rg-pair-node" data-act="sel-node" data-nid="{{selectedEdge.fromId}}"><img src="{{selectedEdge.fromImg}}" alt="" decoding="async"/><span>{{selectedEdge.fromName}}</span></button>
           <span class="rg-pair-sep" style="color:{{selectedEdge.color}}"><i class="fa-solid {{#if selectedEdge.mutual}}fa-arrows-left-right{{else}}fa-arrow-right{{/if}}"></i></span>
-          <button type="button" class="cg-raw rg-pair-node" data-act="sel-node" data-nid="{{selectedEdge.toId}}">
-            <img src="{{selectedEdge.toImg}}" alt="" decoding="async"/><span>{{selectedEdge.toName}}</span>
-          </button>
+          <button type="button" class="cg-raw rg-pair-node" data-act="sel-node" data-nid="{{selectedEdge.toId}}"><img src="{{selectedEdge.toImg}}" alt="" decoding="async"/><span>{{selectedEdge.toName}}</span></button>
         </div>
-
         {{#if selectedEdge.canEdit}}
         <div class="rg-edge-quick">
-          <label class="rg-eq-fld">
-            <span class="rg-insp-h">Тип отношений</span>
-            <select class="rg-kind-sel" data-act="set-edge-kind" data-edge-id="{{selectedEdge.id}}">
-              {{#each selectedEdge.kindOptions as |ko|}}
-              <option value="{{ko.key}}" {{#if ko.selected}}selected{{/if}}>{{ko.label}}</option>
-              {{/each}}
-            </select>
-          </label>
-          <label class="rg-eq-fld">
-            <span class="rg-insp-h">Подпись на линии</span>
-            <input type="text" class="rg-cap-in" data-act="set-edge-label" data-edge-id="{{selectedEdge.id}}" value="{{selectedEdge.label}}" maxlength="140" placeholder="{{selectedEdge.kindShort}} (Enter — сохранить)"/>
-          </label>
           <div class="rg-eq-togs">
-            <button type="button" class="cg-raw rg-eq-tog {{#if selectedEdge.mutual}}is-on{{/if}}" data-act="toggle-mutual" data-edge-id="{{selectedEdge.id}}" data-tooltip="Переключить: двусторонняя (⇄) или односторонняя (→) связь">
-              <i class="fa-solid {{#if selectedEdge.mutual}}fa-arrows-left-right{{else}}fa-arrow-right{{/if}}"></i> {{#if selectedEdge.mutual}}Взаимная{{else}}Одностор.{{/if}}
-            </button>
-            {{#if isGM}}
-            <button type="button" class="cg-raw rg-eq-tog is-gm {{#if selectedEdge.gmHidden}}is-on{{/if}}" data-act="toggle-secret" data-edge-id="{{selectedEdge.id}}" data-tooltip="Скрыть эту связь от игроков (видит только ГМ)">
-              <i class="fa-solid {{#if selectedEdge.gmHidden}}fa-eye-slash{{else}}fa-eye{{/if}}"></i> {{#if selectedEdge.gmHidden}}Скрыта (ГМ){{else}}Видна всем{{/if}}
-            </button>
-            {{/if}}
+            <button type="button" class="cg-raw rg-eq-tog {{#unless selectedEdge.isPersonal}}is-on{{/unless}}" data-act="set-edge-scope" data-edge-id="{{selectedEdge.id}}" data-bscope="official"><i class="fa-solid fa-scroll"></i> Официальная</button>
+            <button type="button" class="cg-raw rg-eq-tog {{#if selectedEdge.isPersonal}}is-on{{/if}}" data-act="set-edge-scope" data-edge-id="{{selectedEdge.id}}" data-bscope="personal"><i class="fa-solid fa-heart-pulse"></i> Личная</button>
+          </div>
+          {{#if selectedEdge.isPersonal}}
+          <label class="rg-eq-fld"><span class="rg-insp-h">Личный статус</span><select class="rg-kind-sel" data-act="set-edge-pkind" data-edge-id="{{selectedEdge.id}}">{{#each selectedEdge.personalKindOptions as |ko|}}<option value="{{ko.key}}" {{#if ko.selected}}selected{{/if}}>{{ko.label}}</option>{{/each}}</select></label>
+          {{else}}
+          <label class="rg-eq-fld"><span class="rg-insp-h">Официальный тип</span><select class="rg-kind-sel" data-act="set-edge-kind" data-edge-id="{{selectedEdge.id}}">{{#each selectedEdge.kindOptions as |ko|}}<option value="{{ko.key}}" {{#if ko.selected}}selected{{/if}}>{{ko.label}}</option>{{/each}}</select></label>
+          {{/if}}
+          <label class="rg-eq-fld"><span class="rg-insp-h">Подпись на линии</span><input type="text" class="rg-cap-in" data-act="set-edge-label" data-edge-id="{{selectedEdge.id}}" value="{{selectedEdge.label}}" maxlength="140" placeholder="{{selectedEdge.kindShort}} (Enter — сохранить)"/></label>
+          <div class="rg-eq-togs">
+            <button type="button" class="cg-raw rg-eq-tog {{#if selectedEdge.mutual}}is-on{{/if}}" data-act="toggle-mutual" data-edge-id="{{selectedEdge.id}}"><i class="fa-solid {{#if selectedEdge.mutual}}fa-arrows-left-right{{else}}fa-arrow-right{{/if}}"></i> {{#if selectedEdge.mutual}}Взаимная{{else}}Одностор.{{/if}}</button>
+            {{#if isGM}}<button type="button" class="cg-raw rg-eq-tog is-gm {{#if selectedEdge.gmHidden}}is-on{{/if}}" data-act="toggle-secret" data-edge-id="{{selectedEdge.id}}"><i class="fa-solid {{#if selectedEdge.gmHidden}}fa-eye-slash{{else}}fa-eye{{/if}}"></i> {{#if selectedEdge.gmHidden}}Скрыта{{else}}Видна{{/if}}</button>{{/if}}
           </div>
         </div>
         {{else}}
-        <div class="rg-edge-meta">
-          <span class="rg-kind-chip" style="--rk:{{selectedEdge.color}}"><i class="fa-solid {{selectedEdge.icon}}"></i> {{selectedEdge.kindLabel}}</span>
-          {{#if selectedEdge.gmHidden}}<span class="rg-secret-chip"><i class="fa-solid fa-eye-slash"></i> Скрыто (ГМ)</span>{{/if}}
-        </div>
+        <div class="rg-edge-meta"><span class="rg-kind-chip" style="--rk:{{selectedEdge.color}}"><i class="fa-solid {{selectedEdge.icon}}"></i> {{#if selectedEdge.isPersonal}}Личная · {{/if}}{{selectedEdge.kindLabel}}</span>{{#if selectedEdge.gmHidden}}<span class="rg-secret-chip"><i class="fa-solid fa-eye-slash"></i> Скрыто (ГМ)</span>{{/if}}</div>
         {{#if selectedEdge.label}}<div class="rg-insp-caption">{{selectedEdge.label}}</div>{{/if}}
         {{/if}}
-
+        {{#if selectedEdge.isPersonal}}
+        <div class="rg-trust-bar">
+          <div class="rg-fac-meter-h"><span class="rg-insp-h">Отношение</span><b style="color:{{selectedEdge.affinityColor}}">{{selectedEdge.affinityLabel}} ({{selectedEdge.affinityText}})</b></div>
+          {{#if selectedEdge.canEdit}}
+          <input type="range" class="reld-aff-range" data-act="set-affinity-range" data-edge-id="{{selectedEdge.id}}" min="-100" max="100" value="{{selectedEdge.affinity}}"/>
+          <div class="rg-aff-qbtns"><button type="button" class="cg-raw" data-act="set-affinity-step" data-edge-id="{{selectedEdge.id}}" data-d="-20">−20</button><button type="button" class="cg-raw" data-act="set-affinity-step" data-edge-id="{{selectedEdge.id}}" data-d="-5">−5</button><button type="button" class="cg-raw" data-act="set-affinity-step" data-edge-id="{{selectedEdge.id}}" data-d="5">+5</button><button type="button" class="cg-raw" data-act="set-affinity-step" data-edge-id="{{selectedEdge.id}}" data-d="20">+20</button></div>
+          {{else}}<div class="rg-aff-meter"><i style="width:{{selectedEdge.affinityPct}}%;background:{{selectedEdge.affinityColor}}"></i></div>{{/if}}
+        </div>
+        {{else}}
         <div class="rg-trust-bar">
           <span class="rg-insp-h">Доверие: {{selectedEdge.trustLabel}} ({{selectedEdge.trustText}})</span>
-          <div class="rg-trust-pips">
-            {{#each selectedEdge.trustPips as |p|}}
-            <button type="button" class="cg-raw rg-tpip {{#if p.on}}is-on{{/if}} {{p.cls}}"
-              {{#unless ../selectedEdge.canEdit}}disabled{{/unless}}
-              data-act="set-trust" data-edge-id="{{../selectedEdge.id}}" data-trust="{{p.val}}"
-              data-tooltip="{{p.label}} ({{p.text}})">{{p.text}}</button>
-            {{/each}}
-          </div>
+          <div class="rg-trust-pips">{{#each selectedEdge.trustPips as |p|}}<button type="button" class="cg-raw rg-tpip {{#if p.on}}is-on{{/if}} {{p.cls}}" {{#unless ../selectedEdge.canEdit}}disabled{{/unless}} data-act="set-trust" data-edge-id="{{../selectedEdge.id}}" data-trust="{{p.val}}" data-tooltip="{{p.label}} ({{p.text}})">{{p.text}}</button>{{/each}}</div>
         </div>
-
+        {{/if}}
         {{#if selectedEdge.note}}<div class="rg-insp-note">{{selectedEdge.note}}</div>{{/if}}
-        {{#if selectedEdge.gmNote}}
-        <div class="rg-insp-gmnote"><i class="fa-solid fa-eye-slash"></i> <b>Заметка ГМа:</b> {{selectedEdge.gmNote}}</div>
-        {{/if}}
-
-        {{#if selectedEdge.canEdit}}
-        <div class="rg-insp-acts">
-          <button type="button" class="cg-raw rg-ibtn is-accent" data-act="edit-edge" data-edge-id="{{selectedEdge.id}}"><i class="fa-solid fa-pen"></i> Изменить</button>
-          <button type="button" class="cg-raw rg-ibtn is-del" data-act="del-edge" data-edge-id="{{selectedEdge.id}}"><i class="fa-solid fa-trash"></i> Удалить</button>
-        </div>
-        {{/if}}
+        {{#if selectedEdge.gmNote}}<div class="rg-insp-gmnote"><i class="fa-solid fa-eye-slash"></i> <b>Заметка ГМа:</b> {{selectedEdge.gmNote}}</div>{{/if}}
+        {{#if selectedEdge.canEdit}}<div class="rg-insp-acts"><button type="button" class="cg-raw rg-ibtn is-accent" data-act="edit-edge" data-edge-id="{{selectedEdge.id}}"><i class="fa-solid fa-pen"></i> Изменить</button><button type="button" class="cg-raw rg-ibtn is-del" data-act="del-edge" data-edge-id="{{selectedEdge.id}}"><i class="fa-solid fa-trash"></i> Удалить</button></div>{{/if}}
       </div>
 
       {{else}}
       <div class="rg-insp-box rg-legend-box">
-        <div class="rg-insp-h">Легенда связей</div>
-        <div class="rg-legend">
-          {{#each kindFilters as |k|}}
-          <div class="rg-leg-row"><i class="rg-leg-dot" style="background:{{k.color}}"></i><b>{{k.label}}</b><span>{{k.desc}}</span></div>
+        <div class="rg-leg-banner"><span class="rg-leg-title"><i class="fa-solid fa-scroll" aria-hidden="true"></i> КОДЕКС СВЯЗЕЙ</span>{{#if hasKindFilter}}<button type="button" class="cg-raw rg-leg-reset" data-kind="all"><i class="fa-solid fa-rotate-left"></i> Все</button>{{/if}}</div>
+        <div class="rg-leg-key" aria-label="Обозначения линий на схеме">
+          <div class="rg-lkey-item"><svg viewBox="0 0 38 10" width="38" height="10"><line x1="2" y1="5" x2="36" y2="5" stroke="#c8b07a" stroke-width="2.2" stroke-linecap="round"/></svg><span>Офиц. ⇄</span></div>
+          <div class="rg-lkey-item"><svg viewBox="0 0 38 10" width="38" height="10"><line x1="2" y1="5" x2="36" y2="5" stroke="#f06ea8" stroke-width="2" stroke-dasharray="8 3 2 3" stroke-linecap="round"/></svg><span>Личная ♦</span></div>
+          <div class="rg-lkey-item"><svg viewBox="0 0 38 10" width="38" height="10"><line x1="2" y1="5" x2="36" y2="5" stroke="#e6b85c" stroke-width="2" stroke-dasharray="5 4" stroke-linecap="round"/></svg><span>Тайна ГМ ⚑</span></div>
+        </div>
+        <div class="rg-leg-groups">
+          {{#each legendGroups as |grp|}}
+          <section class="rg-leg-grp">
+            <header class="rg-leg-gh"><i class="fa-solid {{grp.icon}}" aria-hidden="true"></i><span>{{grp.title}}</span>{{#if grp.total}}<em>{{grp.total}}</em>{{/if}}</header>
+            <div class="rg-leg-list">
+              {{#each grp.items as |k|}}
+              <div role="button" tabindex="0" class="rg-leg-card {{#if k.active}}is-on{{/if}} {{#unless k.hasLinks}}is-idle{{/unless}}" data-kind="{{k.key}}" style="--rk:{{k.color}}"><span class="rg-leg-sigil"><i class="fa-solid {{k.icon}}" aria-hidden="true"></i></span><span class="rg-leg-body"><span class="rg-leg-top"><b>{{k.label}}</b>{{#if k.count}}<em class="rg-leg-cnt">{{k.count}}</em>{{/if}}</span><small>{{k.desc}}</small></span></div>
+              {{/each}}
+            </div>
+          </section>
           {{/each}}
         </div>
         <div class="rg-insp-tip">
-          <div><i class="fa-solid fa-hand-pointer"></i> Клик по узлу или линии — досье и быстрые действия.</div>
-          <div><i class="fa-solid fa-up-down-left-right"></i> Перетаскивайте узлы для удобной схемы{{#if isGM}} (сохраняется всем){{/if}}.</div>
-          {{#if isGM}}<div><i class="fa-solid fa-user-plus"></i> Перетащите актёра из списка Актёров на карту — или прямо на другой узел, чтобы сразу связать их.</div>{{/if}}
-          <div><i class="fa-solid fa-magnifying-glass-plus"></i> Колёсико мыши — зум; тяните фон — панорамирование.</div>
+          <div class="rg-tip-row"><i class="fa-solid fa-hand-pointer"></i><span><b>Клик</b> по узлу, фракции или линии — досье и шкала отношений</span></div>
+          <div class="rg-tip-row"><i class="fa-solid fa-object-group"></i><span><b>Рамка (ЛКМ)</b> или <b>Shift+клик</b> — выделить группу · <b>ПКМ/СКМ</b> — сдвиг · <b>колесо</b> — зум</span></div>
+          {{#if isGM}}<div class="rg-tip-row"><i class="fa-solid fa-user-plus"></i><span><b>Дроп актёра</b> на схему или узел — добавить и сразу связать</span></div>{{/if}}
         </div>
       </div>
       {{/if}}

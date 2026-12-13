@@ -14,7 +14,7 @@
   --fe: var(--wf-engrave, "Palatino Linotype", "Book Antiqua", Palatino, serif);
   --fd: var(--wf-data, "WH Tektur", sans-serif);
   --t: var(--c-5fd39a);
-  position: absolute; inset: 0; min-height: 0; display: grid; grid-template-columns: 230px minmax(0, 1fr); color: var(--bone); font-family: var(--fl);
+  position: absolute; inset: 0; min-height: 0; display: grid; grid-template-columns: 244px minmax(0, 1fr); color: var(--bone); font-family: var(--fl);
   background: radial-gradient(ellipse at 70% -10%, color-mix(in srgb, var(--t) 12%, transparent), transparent 60%), linear-gradient(180deg, var(--c-120d14), var(--c-07050a));
 }
 .wh-veil .wvx.vx-t-sacred   { --t: var(--c-e6d39a); }
@@ -48,7 +48,7 @@
 .wh-veil .vx-rail-scene span { font: 700 calc(13px + var(--wfz2, 0px)) var(--fe); color: var(--br-hi); }
 .wh-veil .vx-sub-reset { margin-top: 5px; padding: 2px 8px; height: 22px; display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; color: var(--dim); border: 1px solid rgba(var(--cr-b8924a), 0.35); background: rgba(0, 0, 0, 0.35); cursor: pointer; }
 .wh-veil .vx-sub-reset:hover { color: #ffffff; border-color: var(--br-hi); }
-.wh-veil .vx-nav { flex: 1; display: flex; flex-direction: column; gap: 4px; padding: 10px 8px; }
+.wh-veil .vx-nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding: 10px 8px; }
 .wh-veil .vx-navbtn { --nc: var(--t); position: relative; display: flex; align-items: center; gap: 10px; width: 100%; height: auto; padding: 9px 10px; cursor: pointer; text-align: left;
   border: 1px solid transparent; border-radius: 2px; background: transparent; color: var(--dim); }
 .wh-veil .vx-navbtn.gold { --nc: var(--c-e6c983); }
@@ -62,7 +62,7 @@
 .wh-veil .vx-navbtn.on::before { content: ""; position: absolute; left: -1px; top: 6px; bottom: 6px; width: 3px; background: var(--nc); box-shadow: 0 0 8px var(--nc); }
 .wh-veil .vx-navbtn.on .wv-ico { opacity: 1; filter: drop-shadow(0 0 5px var(--nc)); }
 .wh-veil .vx-navbtn.on b { color: #ffffff; }
-.wh-veil .vx-rail-foot { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px 12px; border-top: 1px solid rgba(var(--cr-b8924a), 0.2); }
+.wh-veil .vx-rail-foot { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px 12px; border-top: 1px solid rgba(var(--cr-b8924a), 0.2); }
 .wh-veil .vx-god-tag { display: inline-flex; align-items: center; gap: 6px; font-size: calc(11.5px + var(--wfz, 0px)); color: var(--god, var(--bone)); }
 .wh-veil .vx-god-tag i { width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 6px currentColor; }
 .wh-veil .vx-rail-mot { font: italic calc(11px + var(--wfz, 0px)) var(--fe); color: var(--dim); }
@@ -303,14 +303,14 @@
 .wh-veil .vx-tarot .tr-slot-head { display: flex; justify-content: space-between; align-items: baseline; }
 .wh-veil .vx-tarot .tr-slot-name { font: 700 calc(14px + var(--wfz2, 0px)) var(--fe); color: var(--tr-gold); }
 .wh-veil .vx-tarot .tr-slot-sig { flex: none; padding: 1px 6px; font-size: calc(9.5px + var(--wfz, 0px)); letter-spacing: .14em; text-transform: uppercase; color: var(--c-ffbf52); background: rgba(var(--cr-ffbf52), 0.1); border: 1px solid rgba(var(--cr-ffbf52), 0.45); border-radius: 0; width: auto; height: auto; }
-.wh-veil .vx-tarot .tr-cardback { aspect-ratio: 1017 / 1500; max-height: 220px; align-self: center; width: 100%; max-width: 150px; display: grid; place-items: center; border-radius: 6px;
+.wh-veil .vx-tarot .tr-cardback { aspect-ratio: 2 / 3; max-height: 225px; align-self: center; width: 100%; max-width: 150px; display: grid; place-items: center; border-radius: 6px;
   background: repeating-linear-gradient(45deg, rgba(var(--cr-e6c983), 0.06) 0 6px, transparent 6px 12px), radial-gradient(circle, var(--c-2a1e0c), var(--c-0a0704)); border: 1px solid rgba(var(--cr-e6c983), 0.35); box-shadow: inset 0 0 0 4px rgba(0, 0, 0, 0.5), inset 0 0 0 5px rgba(var(--cr-e6c983), 0.3); }
 .wh-veil .vx-tarot .tr-cardback .wv-ico { width: 40px; height: 40px; color: var(--tr-gold); opacity: .6; animation: vxBreath2 3s ease-in-out infinite; }
 @keyframes vxBreath2 { 50% { opacity: .25; } }
 .wh-veil .vx-tarot .tr-preview { display: flex; flex-direction: column; gap: 6px; align-items: center; }
-.wh-veil .vx-tarot .tr-pv-frame { width: 100%; max-width: 150px; aspect-ratio: 1017 / 1500; animation: vxFlip .5s ease-out; }
+.wh-veil .vx-tarot .tr-pv-frame { width: 100%; max-width: 150px; aspect-ratio: 2 / 3; animation: vxFlip .5s ease-out; }
 @keyframes vxFlip { from { transform: perspective(600px) rotateY(90deg); opacity: 0; } to { transform: none; opacity: 1; } }
-.wh-veil .vx-tarot .tr-pv-art { width: 100%; height: 100%; object-fit: contain; cursor: zoom-in; border: 0; border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.7); }
+.wh-veil .vx-tarot .tr-pv-art { width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; border: 0; border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.7); }
 .wh-veil .vx-tarot .tr-pv-art.rev { transform: rotate(180deg); }
 .wh-veil .vx-tarot .tr-pv-txt { text-align: center; }
 .wh-veil .vx-tarot .tr-pv-name { font: 700 calc(13px + var(--wfz2, 0px)) var(--fe); color: var(--tr-gold); }
@@ -320,6 +320,11 @@
 .wh-veil .vx-tarot .tr-slot-ctl .tr-cardsel { grid-column: 1 / -1; }
 .wh-veil .vx-tarot .tr-roll { width: 30px; height: 30px; padding: 0; cursor: pointer; border: 1px solid rgba(var(--cr-e6c983), 0.4); border-radius: 2px; background: rgba(0, 0, 0, 0.4); color: var(--tr-gold); }
 .wh-veil .vx-tarot .tr-hintbox { margin-top: 12px; padding: 10px 12px; font-size: calc(12px + var(--wfz, 0px)); line-height: 1.5; border-left: 3px solid var(--tr-gold); background: rgba(var(--cr-e6c983), 0.06); }
+.wh-veil .vx-tarot .tr-oracle { font-family: var(--fl); font-size: calc(13px + var(--wfz, 0px)); border-radius: 2px; }
+.wh-veil .vx-tarot .tr-oracle-title { font-family: var(--fe); font-size: calc(14px + var(--wfz2, 0px)); letter-spacing: .07em; }
+.wh-veil .vx-tarot .tr-oracle-summary { color: var(--bone); }
+.wh-veil .vx-tarot .tr-oracle-suit, .wh-veil .vx-tarot .tr-or-th-cards { color: var(--dim); }
+.wh-veil .vx-tarot .tr-oracle-reroll { font: 700 calc(10.5px + var(--wfz, 0px)) var(--fl); }
 .wh-veil .vx-tarot .tr-footer { display: flex; justify-content: center; margin-top: 14px; }
 
 /* ── Осквернение (разметка dfl-* сохранена) ─────────────────────────── */

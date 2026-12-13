@@ -6,21 +6,9 @@ import {
   dynamicTalentCostRange, dynamicTalentOptions, openItemPicker, promptDynamicAptTalent
 } from "./picker-abilities.mjs";
 import { openGearPicker } from "./picker-gear.mjs";
+import { splitTopLevel } from "./shared.mjs";
 
 const loadGrantLists = () => import("./grant-lists.mjs");
-
-function splitTopLevel(str) {
-  const out = [];
-  let depth = 0, cur = "";
-  for (const ch of String(str)) {
-    if (ch === "(") depth++;
-    else if (ch === ")") depth = Math.max(0, depth - 1);
-    if (ch === "," && depth === 0) { out.push(cur); cur = ""; }
-    else cur += ch;
-  }
-  if (cur.trim()) out.push(cur);
-  return out.map(s => s.trim()).filter(Boolean);
-}
 
 export class PickerMixin {
   _createTraitsFromList(list, source = "") { return loadGrantLists().then(m => m.createTraitsFromList(this.actor, list, source)); }

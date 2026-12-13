@@ -8,14 +8,17 @@
 
 /* ── 1. КОРПУС ОКНА, ШАПКА И 7-ТЕМНЫЙ КАФЕДРАЛЬНЫЙ ХОЛСТ ── */
 html .application.wh-cog.wh-holo.wh-surgeon {
-  border: 1.5px solid color-mix(in srgb, var(--cs-rim) 72%, #000) !important;
-  border-radius: 2px !important;
+  border: 12px solid transparent !important;
+  border-radius: 3px !important;
+  border-image: var(--cs-panel-url) 76 fill / 12px stretch !important;
   background: var(--cs-bg-0) !important;
-  box-shadow:
-    0 22px 64px rgba(0, 0, 0, 0.94),
-    0 0 0 1px rgba(0, 0, 0, 0.92),
-    inset 0 1px 0 color-mix(in srgb, var(--cs-rim-hi) 24%, transparent) !important;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.90), 0 0 0 1px rgba(0, 0, 0, 0.95) !important;
   color: var(--cs-ink) !important;
+  overflow: visible;
+}
+html .application.wh-cog.wh-holo.wh-surgeon.minimized {
+  border-width: 0 !important;
+  border-image: none !important;
 }
 
 html .application.wh-cog.wh-holo.wh-surgeon :is(.whc-seal, .whc-rivet, .whc-bezel, .whc-gland) {
@@ -23,34 +26,41 @@ html .application.wh-cog.wh-holo.wh-surgeon :is(.whc-seal, .whc-rivet, .whc-beze
 }
 
 html .application.wh-cog.wh-holo.wh-surgeon > .window-header {
-  position: relative;
-  min-height: 38px !important;
-  padding: 0 10px 0 12px !important;
+  position: relative !important;
+  min-height: 36px !important;
+  margin: -12px -12px 0 -12px !important;
+  padding: 0 12px 0 46px !important;
   gap: 8px !important;
   border: none !important;
-  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 58%, #000) !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 72%, #000) !important;
   background:
-    linear-gradient(90deg, color-mix(in srgb, var(--cs-acc) 14%, transparent), transparent 48%),
-    linear-gradient(180deg, var(--cs-bg-1), var(--cs-bg-0)) !important;
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--cs-rim-hi) 24%, transparent),
-    0 3px 12px rgba(0, 0, 0, 0.78) !important;
+    linear-gradient(90deg, color-mix(in srgb, var(--cs-acc) 16%, transparent) 0%, transparent 38%, color-mix(in srgb, var(--cs-rim) 12%, transparent) 100%),
+    linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-1) 92%, var(--cs-rim) 8%), var(--cs-bg-0)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.24), 0 4px 14px rgba(0, 0, 0, 0.78) !important;
   color: var(--cs-ink-hi) !important;
+}
+html .application.wh-cog.wh-holo.wh-surgeon.minimized > .window-header {
+  margin: 0 !important;
 }
 html .application.wh-cog.wh-holo.wh-surgeon > .window-header::before {
   content: "" !important;
-  position: static !important;
-  inset: auto !important;
-  transform: none !important;
-  flex: 0 0 22px !important;
-  width: 22px !important;
-  height: 22px !important;
+  position: absolute !important;
+  left: 10px !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  width: 26px !important;
+  height: 26px !important;
+  margin: 0 !important;
+  opacity: 1 !important;
   -webkit-mask: none !important;
           mask: none !important;
-  background: var(--rt-sigil-url) center / contain no-repeat !important;
-  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.95)) !important;
+  background: var(--rt-sigil-url) center / cover no-repeat !important;
+  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%) !important;
+  box-shadow: 0 0 0 1px var(--cs-rim);
+  filter: drop-shadow(0 2px 5px #000000) !important;
 }
-html .application.wh-cog.wh-holo.wh-surgeon > .window-header::after {
+html .application.wh-cog.wh-holo.wh-surgeon > .window-header::after,
+html .application.wh-cog.wh-holo.wh-surgeon > .window-header .window-icon {
   display: none !important;
 }
 html .application.wh-cog.wh-holo.wh-surgeon > .window-header .window-title {

@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 
 import { talentReqRows } from "../module/sheets/character/elite-become.mjs";
 import { talentPsyFx, ownedTalents, TALENT_MECH } from "../module/constants/talent-mechanics.mjs";
-import { engineOf, engineMax, sigilliteStartRunes, sigilliteTurnGain } from "../module/loyalists/engine.mjs";
+import { engineOf, engineMax, sigilliteStartRunes, sigilliteFirstTurnBonus, sigilliteTurnGain } from "../module/loyalists/engine.mjs";
 import { PSY_PATHS, ASTRO_DISTANCES, ASTRO_INTERFERENCE } from "../module/constants/psyker.mjs";
 import { TOAD_PSY_RAW } from "../module/constants/toad-psy-library.mjs";
 import { TOAD_ELITES, TOAD_TRUE_FAITH } from "../module/constants/toad-extra.mjs";
@@ -120,42 +120,47 @@ test("3. talentPsyFx и ownedTalents: нормализация типограф�
   assert.ok(TALENT_MECH["Rite of Calibration"], "Ch. IV talent Rite of Calibration present");
 });
 
-test("4. Сигиллит (гл. V): TOAD_ELITES, двигатель, лимит с Rune Library (кап 25), старт и прирост за ход", () => {
-  const sig = TOAD_ELITES.find(e => e.name === "Сигиллит");
-  assert.ok(sig, "TOAD_ELITES must include Сигиллит");
-  assert.equal(sig.traits.length, 3);
+test("4. Последователь Ордена Сигиллитов («Жабья Книга»): TOAD_ELITES, двигатель, лимит, старт и прирост за ход", () => {
+  const sig = TOAD_ELITES.find(e => e.name === "Последователь Ордена Сигиллитов");
+  assert.ok(sig, "TOAD_ELITES must include Последователь Ордена Сигиллитов");
+  assert.equal(sig.traits.length, 1);
   assert.equal(sig.talents.length, 6);
+  assert.ok(sig.talents.every(t => t[1] === 3), "Все 6 талантов Сигиллита — 3-го уровня");
   assert.ok(TOAD_TRUE_FAITH?.name && TOAD_TRUE_FAITH?.desc, "TOAD_TRUE_FAITH export preserved");
 
-  const baseActor = mockActor({ intVal: 50, pr: 5, eliteArchetype: "Сигиллит" });
+  const baseActor = mockActor({ intVal: 50, pr: 6, eliteArchetype: "Последователь Ордена Сигиллитов" });
   const eng = engineOf(baseActor);
-  assert.ok(eng, "engineOf recognizes Сигиллит");
-  assert.equal(engineMax(baseActor, eng), 15, "10 + I.b(5) = 15");
-  assert.equal(sigilliteStartRunes(baseActor), 5, "Start runes without Rune Calculator = I.b(5)");
-  assert.equal(sigilliteTurnGain(baseActor), 3, "ceil(5/2) = 3");
+  assert.ok(eng, "engineOf recognizes Последователь Ордена Сигиллитов");
+  assert.equal(engineMax(baseActor, eng), 20, "Базовый лимит = 20 Рун");
+  assert.equal(sigilliteStartRunes(baseActor), 6, "Начало боя = бPR (6) Рун");
+  assert.equal(sigilliteFirstTurnBonus(baseActor), 0, "Без Rune Calculator бонус первого хода = 0");
+  assert.equal(sigilliteTurnGain(baseActor), 6, "В начале хода без FL(Archeotech) = бPR (6)");
 
   const boostedActor = mockActor({
-    intVal: 90,
-    pr: 5,
-    eliteArchetype: "Сигиллит",
+    intVal: 70,
+    pr: 6,
+    eliteArchetype: "Последователь Ордена Сигиллитов",
     groupSkills: { forbiddenLore: [{ specialty: "Археотех", rank: "expert" }] },
     items: [
       { type: "talent", name: "Rune Library / Библиотека Рун" },
       { type: "talent", name: "Rune Library / Библиотека Рун" },
+      { type: "talent", name: "Rune Calculator / Вычислитель Рун" },
       { type: "talent", name: "Rune Calculator / Вычислитель Рун" }
     ]
   });
-  assert.equal(engineMax(boostedActor, eng), 25, "10 + 9 + 8 capped at 25");
-  assert.equal(sigilliteStartRunes(boostedActor), 14, "9 + ceil(9/2) = 14");
-  assert.equal(sigilliteTurnGain(boostedActor), 5, "ceil(5/2)=3 + FL(Archeotech)+30 (+2) = 5");
+  // expert (+30) = 4 ступени; Rune Library ×2: 20 + 2 * (7 + 4) = 42
+  assert.equal(engineMax(boostedActor, eng), 42, "20 + 2 × (I.b 7 + FL Archeotech 4) = 42");
+  assert.equal(sigilliteStartRunes(boostedActor), 6, "Начало боя = бPR (6)");
+  assert.equal(sigilliteFirstTurnBonus(boostedActor), 14, "Rune Calculator ×2 даёт +2 × I.b(7) = +14 в 1-й ход");
+  assert.equal(sigilliteTurnGain(boostedActor), 10, "бPR(6) + FL(Archeotech)+30 (+4) = 10");
 
-  const expertActor = mockActor({
+  const masteryActor = mockActor({
     intVal: 40,
-    pr: 4,
-    eliteArchetype: "Сигиллит",
-    groupSkills: { forbiddenLore: [{ specialty: "Archeotech", rank: "veteran" }] }
+    pr: 6,
+    eliteArchetype: "Последователь Ордена Сигиллитов",
+    groupSkills: { forbiddenLore: [{ specialty: "Archeotech", rank: "expert", mastery: true }] }
   });
-  assert.equal(sigilliteTurnGain(expertActor), 3, "ceil(4/2)=2 + FL(Archeotech)+20 (+1) = 3");
+  assert.equal(sigilliteTurnGain(masteryActor), 11, "бPR(6) + FL(Archeotech) Mastery (+5) = 11");
 });
 
 test("5. Книга Трона Revised гл. V: Пути Псиканы, Астропатия и ключевые психосилы", () => {
@@ -164,8 +169,10 @@ test("5. Книга Трона Revised гл. V: Пути Псиканы, Аст�
   assert.equal(PSY_PATHS.escalation.phenMod, 15);
   assert.equal(PSY_PATHS.escalation.perilsMod, 0);
   assert.equal(PSY_PATHS.nativeSoil.phenOnly66_99, true);
-  assert.equal(PSY_PATHS.sigilliteRunes.phenOnly88_99, true);
-  assert.equal(PSY_PATHS.sigilliteRunes.perilsMod, -15);
+  assert.equal(PSY_PATHS.sigilliteRunes.testMod, 20);
+  assert.equal(PSY_PATHS.sigilliteRunes.phenOnly99, true);
+  assert.equal(PSY_PATHS.sigilliteRunes.perilsMod, -30);
+  assert.equal(PSY_PATHS.sigilliteRunes.perilsCap, undefined);
   assert.equal(ASTRO_DISTANCES.length, 5);
   assert.equal(ASTRO_INTERFERENCE.length, 3);
 

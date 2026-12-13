@@ -80,12 +80,20 @@ export function extractLiveInputs(atlasData = null) {
           const imps = isGM ? (s.improvements || []) : (s.improvements || []).filter(im => !im.hidden && (!im.secret || !!s.revealed));
           return {
             id: b.id, name: b.name, bodyType: s.bodyType, worldClass: s.worldClass || "",
+            worldEnv: s.worldEnv || "", gravity: s.gravity || "", atmosphereType: s.atmosphereType || "",
+            habitability: s.habitability || "", bodySize: s.bodySize || "", climate: s.climate || "",
+            allegiance: s.allegiance || "",
             hasPop, tithe: s.tithe || "", titheExempt: s.titheExempt || [],
             resources: s.resources || {}, extractiums: s.extractiums || {},
             improvements: imps
           };
         });
-      return { id: a.id, name: a.name, region: a.system.region || "", starClass: starItem?.system?.starClass || "", bodies };
+      return {
+        id: a.id, name: a.name, region: a.system.region || "",
+        starClass: starItem?.system?.starClass || "",
+        features: Array.isArray(a.system?.features) ? a.system.features : [],
+        bodies
+      };
     });
 
   const fleetMap = A?.ships || A?.fleet || {};
@@ -114,6 +122,8 @@ export function getLiveProtectorate(atlasData = null) {
   const sig = JSON.stringify([
     !!game.user?.isGM,
     inputs.capitalRef,
+    inputs.state.enabled,
+    inputs.state.excludedShips,
     inputs.state.cycle,
     inputs.state.daysInCycle,
     inputs.state.sandboxMode,
@@ -123,6 +133,7 @@ export function getLiveProtectorate(atlasData = null) {
     inputs.state.stockpile,
     inputs.state.queues,
     inputs.state.crises,
+    inputs.state.diplomacy,
     inputs.state.worlds,
     inputs.state.history,
     (inputs.state.cycleSnapshots || []).map(s => [s.id, s.cycle, s.at]),
@@ -130,9 +141,10 @@ export function getLiveProtectorate(atlasData = null) {
     inputs.contracts,
     inputs.routes,
     inputs.systems.map(s => [
-      s.id, s.name, s.region, s.starClass,
+      s.id, s.name, s.region, s.starClass, s.features,
       s.bodies.map(b => [
-        b.id, b.name, b.bodyType, b.worldClass, b.hasPop,
+        b.id, b.name, b.bodyType, b.worldClass, b.worldEnv, b.gravity, b.atmosphereType,
+        b.habitability, b.bodySize, b.hasPop,
         b.tithe, b.titheExempt, b.resources,
         extractiumList(b.extractiums), b.improvements
       ])

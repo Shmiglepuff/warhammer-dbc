@@ -1,6 +1,6 @@
 // module/sheets/character/elite.mjs — методы листа персонажа (рефакторинг 2026-10-26)
 import { HAEM_FLESH_TRAITS, HAEM_STAGES, HAEM_TRAIT_MAP, HAEM_WARP_TRAITS, haemState, traitCost } from "../../constants/haemonculus.mjs";
-import { centerPicker, Dialog, pickerPos } from "./shared.mjs";
+import { centerPicker, Dialog, pickerPos, splitTopLevel } from "./shared.mjs";
 import { eliteReqRows, eliteTalentNames } from "./elite-become.mjs";
 import { packIndex } from "../../helpers/pack-cache.mjs";
 import { eliteCard, eliteDossier, eliteSearchText, eliteTalents, esc, indexEliteTalents } from "./elite-view.mjs";
@@ -43,7 +43,7 @@ export class EliteMixin {
     const cur = ownedList[0] || this.actor.system.eliteArchetype || "";
     const ownedNames = new Set(this.actor.items.filter(i => i.type === "talent")
       .map(i => String(i.name || "").split("/")[0].trim().toLowerCase()));
-    const split = s => this._splitTopLevel(s);
+    const split = s => (typeof this._splitTopLevel === "function" ? this._splitTopLevel(s) : splitTopLevel(s));
     const byName = (a, b) => a.entry.name.localeCompare(b.entry.name, "ru");
     const records = ELITE_ARCHETYPES.map((entry, index) => {
       const reqRows = eliteReqRows(entry, this.actor, split, { talentNames, ownedTalents: ownedNames });

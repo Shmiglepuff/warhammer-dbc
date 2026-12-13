@@ -186,17 +186,17 @@ function fearHudHtml() {
   }).join("");
   return `<div class="wh-fh-inner ${sum.cls} light-${esc(light.key)}">
     <div class="wh-fh-drag" data-tooltip="Уровень Страха сцены (Liber Noctis) — можно перетащить">
-      <img class="wh-fh-crest" src="systems/warhammer-dbc/assets/elite-icons/elite-nightlords.webp" alt=""/>
+      <span class="wh-fh-crest-wrap"><img class="wh-fh-crest" src="systems/warhammer-dbc/assets/elite-icons/elite-nightlords.webp" alt=""/></span>
       <span class="wh-fh-lbl">УРОВЕНЬ СТРАХА</span>
-      <b class="wh-fh-val">${st.terror}</b><small class="wh-fh-max">/10</small>
+      <span class="wh-fh-counter"><b class="wh-fh-val">${st.terror}</b><small class="wh-fh-max">/10</small></span>
     </div>
     <div class="wh-fh-pips" data-tooltip="${esc(sum.tip)}">${pips}</div>
-    ${gm ? `<div class="wh-fh-pm"><button type="button" data-fh-d="-1" data-tooltip="Уменьшить Страх">−</button><button type="button" data-fh-d="1" data-tooltip="Увеличить Страх">+</button></div>` : ""}
-    <button type="button" class="wh-fh-light ${light.key === "dark" ? "is-dark" : ""}" ${gm ? `data-fh-light` : "disabled"} data-tooltip="Освещение сцены: ${esc(light.label)}${gm ? " (клик — сменить)" : ""}">${gi(light.icon)}<span>${esc(light.label)}</span></button>
+    ${gm ? `<div class="wh-fh-pm"><button type="button" class="cg-raw" data-fh-d="-1" data-tooltip="Уменьшить Страх">−</button><button type="button" class="cg-raw" data-fh-d="1" data-tooltip="Увеличить Страх">+</button></div>` : ""}
+    <button type="button" class="cg-raw wh-fh-light ${light.key === "dark" ? "is-dark" : ""}" ${gm ? `data-fh-light` : "disabled"} data-tooltip="Освещение сцены: ${esc(light.label)}${gm ? " (клик — сменить)" : ""}">${gi(light.icon)}<span>${esc(light.label)}</span></button>
     <span class="wh-fh-tier" data-tooltip="${esc(sum.tip)}">${esc(sum.short)}</span>
     <div class="wh-fh-tools">
-      <button type="button" class="wh-fh-icon" data-fh-collapse data-tooltip="Свернуть/развернуть"><i class="fa-solid fa-chevron-up"></i></button>
-      ${gm ? `<button type="button" class="wh-fh-icon" data-fh-hide data-tooltip="Скрыть шкалу Страха на этой сцене"><i class="fa-solid fa-eye-slash"></i></button>` : ""}
+      <button type="button" class="cg-raw wh-fh-icon" data-fh-collapse data-tooltip="Свернуть/развернуть"><i class="fa-solid fa-chevron-up"></i></button>
+      ${gm ? `<button type="button" class="cg-raw wh-fh-icon" data-fh-hide data-tooltip="Скрыть шкалу Страха на этой сцене"><i class="fa-solid fa-eye-slash"></i></button>` : ""}
     </div>
   </div>`;
 }

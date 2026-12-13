@@ -152,6 +152,46 @@ export const NL_CHARGEN = {
    "desc": "Писец, записывающий каждое преступление жертвы и каждую казнь: приговор, который никто не запомнил, ничему не учит.",
    "img": "w-veskovic.jpg",
    "source": "Liber Noctis, гл. III"
+  },
+  "nl09": {
+   "name": "Арбитр-Отступник",
+   "race": "human",
+   "group": "Повелители Ночи — Слуги Легиона",
+   "wounds": "11+1d5",
+   "charBonus": {
+    "t": 5,
+    "per": 2
+   },
+   "skills": "Awareness+10, Inquiry+10, Interrogate+10, Intimidate+10, Scrutiny+10, Dodge, Parry, Athletics, Operate (Surface), Common Lore (Adeptus Arbites)+10, Scholastic Lore (Judgement)+10, Security или Stealth",
+   "talents": "Jaded, Takedown, Quick Draw, Weapon Training (Shock, Solid Projectile, Primary, любые 1), Melee Training (Булава), Hunker Down или Double Team, Disarm или Street Fighting, Paranoia или Light Sleeper, Stare of the Law или Shield Drill или Shock Expert (Книга Трона, глава IV), Hard Target или Iron Jaw",
+   "gear": "Vox-Legi Shotgun (Good.Q, корбук, стр. 173) и 2 магазина спецпатронов (до R1), Shock Maul (Good.Q, корбук, стр. 210), Shock Shield или Lock Shield (корбук, стр. 215–216), 3 модификации оружия (до R2), перекрашенный Arbites Carapace (Good.Q, корбук, стр. 229) с 2 модификациями (до R2), 2 пары силовых наручников, 2×Stun или Choke Grenade, треснувший Значок Арбитра, Vox-Bead",
+   "trait": {
+    "name": "Закон Ночи",
+    "benefit": "Бывший Арбитр меняет Ордер участка на Приговор VIII Легиона (глава IV): +10 к Intimidate, Interrogate и Scrutiny против граждан Империума и представителей властей (+20, если на цель вынесен Приговор Когтя). Раз в Раунд успешное Парирование щитом или попадание Шоковым оружием накладывает −10 к следующему тесту Избегания цели либо T против Оглушения; за 1 Очко Бесчестия при попадании автоматически Оглушает цель Размером 0–1 на 1 Раунд без теста (Размер 2+ проходит T−20). Знает протоколы и частоты участков Арбитрес (+10 к взлому систем безопасности улья и отключению света для Ужаса сцены)."
+   },
+   "desc": "Бывший судья Адептус Арбитрес, который увидел, что Лекс Империалис защищает лишь сильных, — и принял закон Ночного Призрака: страх без исключений и казнь без апелляции.",
+   "img": "p-rogue-arbiter.webp",
+   "source": "Liber Noctis, гл. III"
+  },
+  "nl10": {
+   "name": "Оружейник Когтя",
+   "race": "human",
+   "group": "Повелители Ночи — Слуги Легиона",
+   "wounds": "10+1d5",
+   "charBonus": {
+    "int": 5,
+    "ag": 2
+   },
+   "skills": "Tech-Use+10, Trade (Armourer)+10, Operate (Aeronautica)+10, Awareness, Dodge, Security, Scrutiny, Common Lore (Tech, Imperial Navy), Forbidden Lore (Adeptus Astartes), Stealth или Sleight of Hand",
+   "talents": "Weapon-Tech, Technical Knock, Quick Draw, Jaded, Weapon Training (Las, SP, Primary), Ace Operator (Thunderhawk) или Hotshot Pilot, Armour-Monger или Tinkerer, Light Sleeper или Paranoia, Sound Constitution",
+   "gear": "Laspistol (Best.Q) или Autopistol (Best.Q) с 2 модификациями (до R2), тяжёлый ключ оружейника (Club, Good.Q, +Mono) или Combat Knife, Mesh Armour (Good.Q) или лётный панцирь-комбинезон (AP 4, торс/руки/ноги), набор инструментов Астартес (Combi-Tool Good.Q, Multikey, Auspex), лётный шлем с Photo-Visor и Vox-Bead",
+   "trait": {
+    "name": "Руки Кузницы и Штурвала",
+    "benefit": "Вдвое быстрее ремонтирует силовую броню и оружие Повелителей Ночи без святилища Механикум; раз за сессию тест Tech-Use+0 за 10 минут снимает заклинивание или возвращает 1 AP повреждённой броне союзного Астартес. При пилотировании десантного челнока или Громового Ястреба Когтя под огнём и в тёмных секторах получает +10 к Operate (Aeronautica) и может раз за сцену успокоить каприз Духа Машины корабля (глава VIII) тестом Tech-Use+0."
+   },
+   "desc": "Тот, без кого древняя броня Mk V рассыпалась бы в прах, а Громовой Ястреб не оторвался от палубы. Повелители Ночи не кланяются Механикум — они куют и летают руками своих рабов.",
+   "img": "h-septimus.webp",
+   "source": "Liber Noctis, гл. III"
   }
  },
  "servant": {

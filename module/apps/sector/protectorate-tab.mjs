@@ -5,7 +5,7 @@
 import { canManageProtectorate } from "../protectorate/state.mjs";
 import { openPlanetContextMenu } from "../protectorate/planet-menu.mjs";
 import { captureScroll } from "../../helpers/scroll-keeper.mjs";
-import { D, CB, setOpenFlag, mergedProtectorateAtlas } from "./state-storage.mjs";
+import { D, CB, setOpenFlag, mergedProtectorateAtlas, isProtectorateEnabled } from "./state-storage.mjs";
 
 // Ленивая подгрузка движка и UI Протектората (нулевая нагрузка на старте Foundry).
 let _protUI = null;
@@ -82,6 +82,12 @@ export async function handleShipProtDock(act, A) {
 
 /** Открыть шторку сразу на «Протекторате» (замена старого окна «Обзор звёздных систем»). */
 export function openProtectorate() {
+  if (!isProtectorateEnabled()) {
+    ui.notifications?.warn(game.user?.isGM
+      ? "Протекторат отключён. Включить его можно в «Редакторе карты → Правка»."
+      : "Протекторат отключён Мастером в этой кампании.");
+    return;
+  }
   setOpenFlag(true);
   D.tab = "prot";
   CB.refresh();

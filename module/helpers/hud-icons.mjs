@@ -179,7 +179,7 @@ const UNIQUE_WEAPON_RULES = [
   ["unq-needler",              /игловинтовк|иглопистолет|комби-?игловик|дротиком[её]т|дарткастер|пистолет\s+палача.*игл|needle\s+(?:rifle|pistol)|needler|dartcaster/i],
   // 4. Повелители Ночи и Хаос
   ["unq-chainglaive",          /нострамск[а-яё]*\s+пилоглеф|nostraman\s+chainglaive/i],
-  ["unq-nl-relic-claw",        /когот[ья]\s+последней\s+ночи|когт[а-яё]*\s+ночи|эхо\s+[«"]?ш[её]пота\s+ночи/i],
+  ["unq-nl-relic-claw",        /милосерди[ея].{0,10}прощени[ея]|mercy\s*(?:&|and)\s*forgiveness|когот[ья]\s+последней\s+ночи|когт[а-яё]*\s+ночи|эхо\s+[«"]?ш[её]пота\s+ночи/i],
   ["unq-flayer-cleaver",       /тесак\s+мясника|flayer\s+cleaver/i],
   ["unq-sonic-blaster",        /звуков[а-яё]*\s+(?:пистолет|бластер)|бластмастер|сирена\s+рока|какофони|sonic\s+blaster|blastmaster|doom\s+siren/i],
   ["unq-manreaper",            /жнец\s+людей|manreaper/i],

@@ -17,6 +17,8 @@ export async function quickGenerate(defaultPreset = "imperial") {
       <span class="ic"><i class="fa-solid ${p.icon}"></i></span><b>${p.label}</b><small>${p.desc}</small>
     </label>`).join("");
   const sec = COG_SECURITY.map(s => `<option value="${s.key}" ${s.key === "mid" ? "selected" : ""}>${s.label} (${s.mod >= 0 ? "+" : ""}${s.mod} к взлому)</option>`).join("");
+  const players = game.users.filter(u => !u.isGM)
+    .map(u => `<label class="cgq-owner-chip"><input type="checkbox" name="ownerUserIds" value="${esc(u.id)}"/><span>${esc(u.name)}</span></label>`).join("");
   const content = `<div class="cgq">
     <div class="cgq-presets">${presets}</div>
     <div class="cgq-row">
@@ -27,12 +29,13 @@ export async function quickGenerate(defaultPreset = "imperial") {
       <label>Разделов<input type="range" name="pages" min="2" max="5" value="4"/><b>4</b></label>
       <label>Защита<select name="security">${sec}</select></label>
     </div>
+    ${players ? `<div class="cgq-owners"><span class="cgq-owners-lbl">Владельцы (игроки, которые могут сами редактировать когитатор):</span><div class="cgq-owners-grid">${players}</div></div>` : ""}
     <div class="cgq-flags">
       <label><input type="checkbox" name="secret" checked/> Закрытые блоки ([ЗАБЛОКИРОВАНО], вскрываются взломом)</label>
       <label><input type="checkbox" name="password"/> Раздел под паролем</label>
       <label><input type="checkbox" name="damaged"/> Повреждён (скрапкод)</label>
-      <label><input type="checkbox" name="access" checked/> Доступ игрокам</label>
-      <label><input type="checkbox" name="placeOnScene" ${canvas?.scene ? "checked" : ""}/> <i class="fa-solid fa-map-pin"></i> Сразу поставить кнопкой на текущей сцене</label>
+      <label><input type="checkbox" name="access" checked/> Доступ всем игрокам (снимите для приватного личного)</label>
+      <label><input type="checkbox" name="placeOnScene" ${canvas?.scene && chosen !== "diary" ? "checked" : ""}/> <i class="fa-solid fa-map-pin"></i> Сразу поставить кнопкой на текущей сцене</label>
       <label class="cast"><input type="checkbox" name="cast"/> <i class="fa-solid fa-tower-broadcast"></i> Сразу вывести всем на экран</label>
     </div>
   </div>`;
@@ -58,6 +61,7 @@ export async function quickGenerate(defaultPreset = "imperial") {
           preset: f.querySelector("[name=preset]:checked")?.value || "imperial",
           title: v("title").value.trim(),
           owner: v("owner").value.trim(),
+          ownerUserIds: [...f.querySelectorAll('input[name="ownerUserIds"]:checked')].map(cb => cb.value).filter(Boolean),
           pages: Number(v("pages").value),
           security: v("security").value,
           secret: v("secret").checked,
@@ -76,10 +80,14 @@ export async function quickGenerate(defaultPreset = "imperial") {
     const data = generateCogitator(res);
     const root = await ensureCogRoot();
     const L = CONST.DOCUMENT_OWNERSHIP_LEVELS;
+    const ownership = { default: res.access ? L.OBSERVER : L.NONE };
+    const owners = Array.isArray(res.ownerUserIds) ? res.ownerUserIds : [];
+    for (const uid of owners) ownership[uid] = L.OWNER;
+    if (owners.length && res.preset === "diary" && !res.access) ownership.default = L.NONE;
     const j = await JournalEntry.create({
       name: "Когитатор: " + data.title,
       folder: root?.id || null,
-      ownership: { default: res.access ? L.OBSERVER : L.NONE },
+      ownership,
       flags: { [NS]: { [FLAG]: data } }
     });
     refreshCogManager();

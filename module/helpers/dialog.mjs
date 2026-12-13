@@ -2,6 +2,18 @@
 // Адаптер классического Dialog V1 -> foundry.applications.api.DialogV2 (Foundry v13+/v14+).
 
 let _domWrapper = null;
+let _sectorDialogTopZ = 140;
+
+function elevateAboveSectorDrawer(el) {
+  if (!el?.style) return;
+  const sec = globalThis.document?.getElementById?.("wh-sector");
+  if (!sec?.classList?.contains?.("open")) return;
+  const cur = Number.parseInt(el.style.zIndex || "0", 10) || 0;
+  if (cur < 140) {
+    _sectorDialogTopZ += 1;
+    el.style.zIndex = String(_sectorDialogTopZ);
+  }
+}
 
 /**
  * Регистрация резервной DOM-обёртки (вызывается из sheets/v2/dom-compat.mjs при загрузке),
@@ -138,6 +150,7 @@ export class WhDialog {
     class LegacyBridgeDialogV2 extends DialogV2 {
       async _onRender(context, renderOpts) {
         if (super._onRender) await super._onRender(context, renderOpts);
+        elevateAboveSectorDrawer(this.element);
         if (typeof d.render === "function") {
           d.render(wrapHtml(this.element));
         }
@@ -199,6 +212,7 @@ export class WhDialog {
       content,
       defaultYes,
       rejectClose,
+      render: (_ev, dlg) => elevateAboveSectorDrawer(dlg?.element),
       yes: yes ? {
         callback: async (_ev, _btn, dlg) => {
           const r = await yes(wrapHtml(dlg?.element));
@@ -224,6 +238,7 @@ export class WhDialog {
       classes: normalizeClasses(options?.classes),
       position: buildDialogPosition(options),
       content,
+      render: (_ev, dlg) => elevateAboveSectorDrawer(dlg?.element),
       ok: {
         label,
         callback: callback ? (_ev, _btn, dlg) => callback(wrapHtml(dlg?.element)) : undefined

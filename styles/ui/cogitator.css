@@ -17,10 +17,18 @@
   flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0; white-space: pre-wrap; word-break: break-word;
   font-family: inherit; color: inherit; font-size: 0.95em; line-height: 1.4;
   text-shadow: 0 0 3px currentColor;
+  user-select: text; -webkit-user-select: text;
+}
+.cog-body.is-compact {
+  flex: 0 0 auto;
+  max-height: 32%;
+  padding-bottom: 6px;
 }
 .cog-link {
   color: var(--cog-accent); cursor: pointer; text-decoration: none;
-  text-shadow: 0 0 6px var(--cog-accent); border-radius: 2px; transition: all 0.1s;
+  padding: 0 3px;
+  border-bottom: 1px dotted color-mix(in srgb, var(--cog-accent) 46%, transparent);
+  text-shadow: 0 0 6px var(--cog-accent); border-radius: 1px; transition: background 0.1s, color 0.1s;
 }
 .cog-link:hover, .cog-link:focus { background: var(--cog-accent); color: var(--cog-bg); outline: none; text-shadow: none; }
 .cog-footer { flex: 0 0 auto; display: flex; gap: 10px; padding-top: 10px; margin-top: 8px; border-top: 1px dashed var(--cog-fg); flex-wrap: wrap; }

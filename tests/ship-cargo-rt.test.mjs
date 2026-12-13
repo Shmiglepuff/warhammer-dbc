@@ -88,6 +88,9 @@ test("SHIP_CARGO_PRESETS catalog integrity: unique names, valid cargoTypes, buye
   for (const p of SHIP_CARGO_PRESETS) {
     assert.ok(eqNames.has(p.name), `Preset missing from SHIP_EQUIPMENT: ${p.name}`);
   }
+  const slavePresets = SHIP_CARGO_PRESETS.filter(p => /раб|невольн|псайкер/i.test(p.name));
+  assert.ok(slavePresets.length >= 7, `Expected 7+ slave cargo presets, got ${slavePresets.length}`);
+  assert.ok(SHIP_CARGO_PRESETS.every(p => !/коронус|футфол|каликсис|сцинтилл/i.test(`${p.name} ${p.system.origin || ""}`)), "Базовый каталог грузов не должен быть привязан к сектору Коронус/Каликсис");
 });
 
 test("rollRandomCargoLots generates valid non-duplicate themed cargo for all 8 contract sources", () => {

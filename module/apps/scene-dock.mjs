@@ -439,15 +439,16 @@ function renderDockHTML(m, open, hidden = false) {
 
       <div class="wh-sd-cmd-title">ПАНЕЛЬ УПРАВЛЕНИЯ</div>
       <div class="wh-sd-quick" role="group" aria-label="Панель управления системой">
-        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="nexus" data-tooltip="Нексус Сцен — галерея локаций, групп и переходов"><i class="fa-solid fa-diagram-project" aria-hidden="true"></i><span>Нексус Сцен</span></div>
-        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="sector" data-tooltip="Картограф Сектора и обзор звёздных систем"><i class="fa-solid fa-circle-nodes" aria-hidden="true"></i><span>Карта Сектора</span></div>
-        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="relations" data-tooltip="Паутина Связей — граф отношений, интриг и фракций"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i><span>Паутина Связей</span></div>
-        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="cog" data-tooltip="Менеджер Когитаторов"><i class="fa-solid fa-terminal" aria-hidden="true"></i><span>Когитаторы</span></div>
-        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="veil" data-tooltip="Завеса и Мистика — Завеса Варпа, феномены, ритуалы и знамения"><i class="fa-solid fa-hand-sparkles" aria-hidden="true"></i><span>Завеса и Мистика</span></div>
-        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="tarot" data-tooltip="Таро Императора — расклады, справочник карт и ритуал гадания"><i class="fa-solid fa-wand-sparkles" aria-hidden="true"></i><span>Таро Императора</span></div>
-        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="battles" data-tooltip="Штаб Битв — боевые сводки и тактика"><i class="fa-solid fa-chess-rook" aria-hidden="true"></i><span>Штаб Битв</span></div>
-        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="command" data-tooltip="Командный Пульт"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i><span>Командование</span></div>
-        <div role="button" tabindex="0" class="wh-sd-qbtn wh-sd-qbtn-wide" data-sd-act="craft" data-tooltip="Мастерская — Крафт, Исследования и Биолаборатория (также доступна во вкладке «Снаряжение» чарника)"><i class="fa-solid fa-hammer" aria-hidden="true"></i><span>Крафт и Исследования</span></div>
+        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="nexus" data-tooltip="Нексус Сцен — галерея локаций, групп и переходов"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-auspex.webp" alt="" decoding="async"/><span>Нексус Сцен</span></div>
+        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="sector" data-tooltip="Картограф Сектора и обзор звёздных систем"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/psy/psy-navigator.webp" alt="" decoding="async"/><span>Карта Сектора</span></div>
+        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="relations" data-tooltip="Паутина Связей — граф отношений, интриг и фракций"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-rosette.webp" alt="" decoding="async"/><span>Паутина Связей</span></div>
+        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="cog" data-tooltip="Менеджер Когитаторов"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-dataslate.webp" alt="" decoding="async"/><span>Когитаторы</span></div>
+        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="veil" data-tooltip="Завеса и Мистика — Завеса Варпа, феномены, ритуалы и знамения"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/psy/psy-umbra.webp" alt="" decoding="async"/><span>Завеса и Мистика</span></div>
+        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="tarot" data-tooltip="Таро Императора — расклады, справочник карт и ритуал гадания"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/psy/psy-divination.webp" alt="" decoding="async"/><span>Таро Императора</span></div>
+        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="battles" data-tooltip="Штаб Битв — боевые сводки и тактика"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/wpn-chainsword.webp" alt="" decoding="async"/><span>Штаб Битв</span></div>
+        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="command" data-tooltip="Командный Пульт"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-vox-bead.webp" alt="" decoding="async"/><span>Командование</span></div>
+        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="craft" data-tooltip="Мастерская — Крафт, Исследования и Биолаборатория (также доступна во вкладке «Снаряжение» чарника)"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/mod-tech.webp" alt="" decoding="async"/><span>Крафт и Мастерская</span></div>
+        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="trade" data-tooltip="Биржа и Обмен — бартер грузами, рабами, услугами, репутация рынков и калькулятор реквизиции"><img class="wh-sd-qico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-trade.webp" alt="" decoding="async"/><span>Торговля и Обмен</span></div>
       </div>
     </div>` : "";
 
@@ -457,37 +458,49 @@ function renderDockHTML(m, open, hidden = false) {
 
   const auspexAction = m.isGM ? "env" : "veil";
   const auspexTip = m.isGM ? "Открыть настройки Окружающей Среды (ГМ)" : "Открыть окно «Завеса и Мистика»";
+  const realmLabel = m.scopeLabel || "Локация";
+  const titleLen = m.sceneName.length;
+  const titleSizeCls = titleLen <= 13 ? "is-t-xl" : titleLen <= 20 ? "is-t-lg" : titleLen <= 30 ? "is-t-md" : "is-t-sm";
+  const eyeSizeCls = realmLabel.length > 26 ? "is-eye-sm" : "";
 
   return `
     <div class="wh-sd-stack${m.alertTone ? ` is-alert-${esc(m.alertTone)}` : ""}${open ? " is-open" : ""}">
-      <div class="wh-sd-card">
-        <div class="wh-sd-head">
-          <div role="button" tabindex="0" class="wh-sd-hero" data-sd-act="nexus" data-tooltip="Нексус Сцен — переход между сценами и группами" aria-label="Нексус Сцен: ${esc(m.sceneName)}">
-            <span class="wh-sd-medallion">
-              <span class="wh-sd-cog-frame" aria-hidden="true"></span>
-              <span class="wh-sd-med-inner">${thumbHtml}</span>
-            </span>
-            <span class="wh-sd-pill-tx">
-              <span class="wh-sd-eyebrow">${esc(m.eyebrow)}</span>
-              <span class="wh-sd-title">${esc(m.sceneName)}</span>
-            </span>
-            <i class="wh-sd-chev fa-solid fa-chevron-right" aria-hidden="true"></i>
+      <div class="wh-sd-card wh-sd-sculpted">
+        <div class="wh-sd-chassis">
+          <span class="wh-sd-cog-frame" aria-hidden="true"></span>
+
+          <div role="button" tabindex="0" class="wh-sd-medallion" data-sd-act="nexus" data-tooltip="Нексус Сцен: ${esc(m.sceneName)}" aria-label="Нексус Сцен: ${esc(m.sceneName)}">
+            <span class="wh-sd-med-inner">${thumbHtml}</span>
           </div>
+
           <div role="button" tabindex="0" class="wh-sd-hide" data-sd-hide-toggle="1" data-tooltip="Скрыть панель сцены" aria-label="Скрыть панель сцены" aria-expanded="true">
             <i class="fa-solid fa-eye-slash" aria-hidden="true"></i>
           </div>
-        </div>
 
-        <div class="wh-sd-auspex" role="group" aria-label="Сводка среды и Завесы">
-          <div role="button" tabindex="0" class="wh-sd-aus-main" data-sd-toggle="1" data-tooltip="Нажмите, чтобы раскрыть показания ауспекса">
-            <span class="wh-sd-aus-lens" style="--alens:${esc(m.auspex.iconTone)}">
-              <i class="fa-solid ${esc(m.auspex.faIcon || "fa-sun")}" aria-hidden="true"></i>
-            </span>
-            <span class="wh-sd-aus-tx">
-              <span class="wh-sd-aus-top"><b>${esc(auspexTopText)}</b>${hazardHtml}</span>
-              <small>${esc(m.auspex.sub)}</small>
-            </span>
+          <div class="wh-sd-head">
+            <div role="button" tabindex="0" class="wh-sd-hero" data-sd-act="nexus" data-tooltip="Нексус Сцен — ${esc(realmLabel)}: ${esc(m.sceneName)}" aria-label="Нексус Сцен: ${esc(m.sceneName)}">
+              <span class="wh-sd-pill-tx">
+                <span class="wh-sd-eyebrow ${eyeSizeCls}">${esc(realmLabel)}</span>
+                <span class="wh-sd-rule" aria-hidden="true"></span>
+                <span class="wh-sd-title ${titleSizeCls}">${esc(m.sceneName)}</span>
+              </span>
+              <i class="wh-sd-chev fa-solid fa-chevron-right" aria-hidden="true"></i>
+            </div>
           </div>
+
+          <div class="wh-sd-auspex" role="group" aria-label="Сводка среды и Завесы">
+            <div role="button" tabindex="0" class="wh-sd-aus-main" data-sd-toggle="1" data-tooltip="Нажмите, чтобы раскрыть показания ауспекса">
+              <span class="wh-sd-aus-lens" style="--alens:${esc(m.auspex.iconTone)}">
+                <i class="fa-solid ${esc(m.auspex.faIcon || "fa-sun")}" aria-hidden="true"></i>
+              </span>
+              <span class="wh-sd-aus-tx">
+                <span class="wh-sd-aus-top"><b>${esc(auspexTopText)}</b>${hazardHtml}</span>
+                <span class="wh-sd-aus-sep" aria-hidden="true"></span>
+                <small>${esc(m.auspex.sub)}</small>
+              </span>
+            </div>
+          </div>
+
           <div role="button" tabindex="0" class="wh-sd-aus-gear" data-sd-act="${auspexAction}" data-tooltip="${esc(auspexTip)}" aria-label="${esc(auspexTip)}">
             <i class="fa-solid fa-gear" aria-hidden="true"></i>
           </div>
@@ -586,6 +599,7 @@ function wireDockInteractions(el) {
       else if (act === "battles") _callbacks.openBattleHQ?.();
       else if (act === "command") _callbacks.openCommandConsole?.();
       else if (act === "craft") _callbacks.openCraftWorkshop?.();
+      else if (act === "trade") _callbacks.openTradeExchange?.();
       else if (act === "night") {
         import("../nightlords/widget.mjs").then(m => m.toggleNightWidget()).catch(() => {});
       }
