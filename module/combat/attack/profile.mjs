@@ -310,8 +310,8 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
   const critFailAt          = Math.max(1, Math.min(100, 96 + critFailMod));
   const extraCritBonus      = (Number(modFx.critBonus) || 0) + (isMelee ? 0 : (Number(ammoSys?.critBonus) || 0));
   const totalCritBonus      = (Number(tfx.critBonus) || 0) + extraCritBonus;
-  const targetEvadeMod      = (Number(modFx.targetEvadeMod) || 0) + (isMelee ? 0 : (Number(ammoSys?.targetEvadeMod) || 0));
-  const shieldRatingPenalty = (Number(modFx.shieldRatingPenalty) || 0) + (isMelee ? 0 : (Number(ammoSys?.shieldRatingPenalty) || 0));
+  const targetEvadeMod      = (Number(modFx.targetEvadeMod) || 0) + (isMelee ? 0 : (Number(ammoSys?.targetEvadeMod) || 0)) + (Number(tfx.targetEvadeMod) || 0);
+  const shieldRatingPenalty = (Number(modFx.shieldRatingPenalty) || 0) + (isMelee ? 0 : (Number(ammoSys?.shieldRatingPenalty) || 0)) + (Number(tfx.shieldRatingPenalty) || 0);
   const noDamage            = !isMelee && Boolean(ammoSys?.noDamage);
   const dieSizeOverride     = !isMelee ? (Number(ammoSys?.dieSizeOverride) || 0) : 0;
 

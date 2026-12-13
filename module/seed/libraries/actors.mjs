@@ -347,7 +347,7 @@ export function registerActorSeeders() {
   // Неразрушающе по имени. Снаряжение/способности (kit) резолвятся из уже
   // существующих компендиумов по гибкому совпадению имени (RU/EN токены) и
   // вкладываются копиями в актора. Отсутствующее пропускается с предупреждением.
-  registerSeeder("bestiary", ["nightlords-data.mjs", "nightlords-library.mjs", "aeldari-weapons.mjs", "bestiary-library.mjs", "aeldari-beasts-ext.mjs", "drukhari-bestiary.mjs", "bestiary-portraits.mjs", "toad-npcs.mjs", ...CATALOG_WATCH_FILES], async () => {
+  registerSeeder("bestiary", ["nightlords-data.mjs", "nightlords-library.mjs", "aeldari-weapons.mjs", "bestiary-library.mjs", "aeldari-beasts-ext.mjs", "drukhari-bestiary.mjs", "bestiary-portraits.mjs", "toad-npcs.mjs", "death-cult.mjs", ...CATALOG_WATCH_FILES], async () => {
     const { AELDARI_WEAPONS, MECHADENDRITE_WEAPONS } = await import("../../constants/aeldari-weapons.mjs");
     const { BESTIARY_LIBRARY } = await import("../../constants/bestiary-library.mjs");
     const { resolveBestiaryArt, isPlaceholderArt, bestiaryTokenDim } = await import("../../constants/bestiary-portraits.mjs");
@@ -431,6 +431,7 @@ export function registerActorSeeders() {
         if (/Друкхар|Арлекин|Экзодит|Иннари|Ответвлени/i.test(`${root} ${src}`) || d.system?.drukhari) return "aeldari-branches";
         if (/Аэльдари|Эльдар|Азуриан/i.test(`${root} ${src}`)) return "aeldari";
         if (/Книг[аиуе] Пустоты/i.test(`${root} ${src}`)) return "void";
+        if (/Ассасин и Культ Смерти|Культ[аы]? Смерти/i.test(`${root} ${src}`)) return "deathcult";
         return "core";
       };
       const bestiaryPathFor = (d) => {

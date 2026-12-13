@@ -15,10 +15,11 @@ const CANONICAL_BOOKS = [
   "aeldari-tech",
   "toad",
   "machines",
+  "deathcult",
   "houserules"
 ];
 
-test("BOOKS содержит все 10 канонических книг и normalizeBookKey нормализует ключи и алиасы", () => {
+test("BOOKS содержит все 11 канонических книг и normalizeBookKey нормализует ключи и алиасы", () => {
   assert.deepEqual(Object.keys(BOOKS), CANONICAL_BOOKS);
 
   for (const key of CANONICAL_BOOKS) {
@@ -34,6 +35,7 @@ test("BOOKS содержит все 10 канонических книг и norm
   assert.equal(normalizeBookKey("houserule"), "houserules");
   assert.equal(normalizeBookKey("hr"), "houserules");
   assert.equal(normalizeBookKey("хоумрулы"), "houserules");
+  assert.equal(normalizeBookKey("death-cult"), "deathcult");
 
   assert.equal(normalizeBookKey("unknown-book"), "");
   assert.equal(normalizeBookKey(""), "");
@@ -120,7 +122,7 @@ test("bookOf соблюдает приоритет system.book, источник
   );
 });
 
-test("stripBookFolderPrefix снимает ведущую папку любой из 10 книг и не трогает обычные категории", () => {
+test("stripBookFolderPrefix снимает ведущую папку любой из 11 книг и не трогает обычные категории", () => {
   for (const title of Object.values(BOOKS)) {
     assert.deepEqual(stripBookFolderPrefix([title, "Оружие", "Пистолеты"]), ["Оружие", "Пистолеты"]);
     assert.deepEqual(stripBookFolderPrefix([title.toUpperCase(), "Подпапка"]), ["Подпапка"]);

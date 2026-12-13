@@ -16,6 +16,7 @@ const FX0 = { charBonusStat: "", charBonusValue: 0, armourAll: 0, fearRating: 0,
 import { TOAD_TRUE_FAITH } from "./toad-extra.mjs";
 import { TRUE_FAITH_BOOK_NOTES } from "./imperial-faith.mjs";
 import { SUBRACE_DATA } from "./races.mjs";
+import { DEATH_CULT_BASE_TRAITS } from "./death-cult.mjs";
 
 const T = (name, rating, hasRating, description, benefit, source = "", effects = FX0, hasRating2 = false, rating2 = 0) => ({
   name, type: "trait", img: IMG,
@@ -456,3 +457,6 @@ export const PURE_SEEDED_RACE_TRAITS = (SUBRACE_DATA.pureSeeded?.traits || []).m
 // «Жабья Книга Псайкеров» (автор — Жаба): трейт Истинной Веры — доступ к Чудесам Веры.
 TRAIT_LIBRARY.push(T(TOAD_TRUE_FAITH.name, 0, false, TOAD_TRUE_FAITH.intro,
   TOAD_TRUE_FAITH.desc + " ◆ Источник: «Жабья Книга Псайкеров», автор — Жаба.\n\n" + TRUE_FAITH_BOOK_NOTES, "Жабья Книга"));
+
+// «Ассасин и Культ Смерти»: базовая черта архетипа «Ассасин» (Anatomy of Death).
+TRAIT_LIBRARY.push(...DEATH_CULT_BASE_TRAITS);

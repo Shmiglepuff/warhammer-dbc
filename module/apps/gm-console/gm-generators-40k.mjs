@@ -23,6 +23,7 @@ export const LOOT_ARCHETYPES_40K = Object.freeze({
   coldTrade:  { label: "Кейс Холодного Торговца",         packs: ["warhammer-dbc.weapons", "warhammer-dbc.shields", "warhammer-dbc.implants", "warhammer-dbc.chemistry"] },
   reliquary:  { label: "Реликварий Экклезиархии",         packs: ["warhammer-dbc.shields", "warhammer-dbc.armor", "warhammer-dbc.armour-systems", "warhammer-dbc.gear"] },
   chaos:      { label: "Алтарь Еретиков / Культа",        packs: ["warhammer-dbc.weapons", "warhammer-dbc.chemistry", "warhammer-dbc.weapon-mods", "warhammer-dbc.gear"] },
+  deathcult:  { label: "Схрон Культа Смерти",             packs: ["warhammer-dbc.weapons", "warhammer-dbc.weapon-mods", "warhammer-dbc.gear", "warhammer-dbc.chemistry"] },
   voidship:   { label: "Отсек пустотного судна",          packs: ["warhammer-dbc.tools", "warhammer-dbc.gear", "warhammer-dbc.ammunition", "warhammer-dbc.ship-components"] }
 });
 

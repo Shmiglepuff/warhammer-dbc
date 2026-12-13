@@ -4,7 +4,7 @@ import { CATALOG_WATCH_FILES, seedLog, _unlockPack, _fillModLibrary, _batchUpdat
 
 export function registerModAndTalentSeeders() {
   // ─── Автозаполнение библиотек модификаций брони и оружия ────────────────────
-  registerSeeder("armor-mods+weapon-mods", ["armor-mods-library.mjs", "weapon-mods-library.mjs", "aeldari-gear-ext.mjs", ...CATALOG_WATCH_FILES], async () => {
+  registerSeeder("armor-mods+weapon-mods", ["armor-mods-library.mjs", "weapon-mods-library.mjs", "aeldari-gear-ext.mjs", "death-cult.mjs", ...CATALOG_WATCH_FILES], async () => {
     const { ARMOR_MODS_LIBRARY } = await import("../../constants/armor-mods-library.mjs");
     const { WEAPON_MODS_LIBRARY } = await import("../../constants/weapon-mods-library.mjs");
     if (!game.user.isGM) return;
@@ -13,7 +13,7 @@ export function registerModAndTalentSeeders() {
   });
 
   // ─── Автозаполнение библиотеки Талантов (папки = функциональные группы) ─────
-  registerSeeder("talents", ["nightlords-data.mjs", "nightlords-library.mjs", "elite-archetypes.mjs", "constants/elites/zagonshchik.mjs", "constants/elites/cold-trader.mjs", "elite-archetypes-aeldari.mjs", "possession.mjs", "talents-library.mjs", "aeldari-paths-ext.mjs", "aeldari-talents-ext.mjs", "toad-extra.mjs", "loyalists.mjs", "imperial-faith.mjs", ...CATALOG_WATCH_FILES], async () => {
+  registerSeeder("talents", ["nightlords-data.mjs", "nightlords-library.mjs", "elite-archetypes.mjs", "constants/elites/zagonshchik.mjs", "constants/elites/cold-trader.mjs", "constants/elites/death-cult-assassin.mjs", "elite-archetypes-aeldari.mjs", "possession.mjs", "talents-library.mjs", "aeldari-paths-ext.mjs", "aeldari-talents-ext.mjs", "toad-extra.mjs", "loyalists.mjs", "imperial-faith.mjs", ...CATALOG_WATCH_FILES], async () => {
     const { ELITE_TALENTS_LIBRARY } = await import("../../constants/elite-archetypes.mjs");
     const { POSSESSION_LIBRARY } = await import("../../constants/possession.mjs");
     const { TALENT_LIBRARY } = await import("../../constants/talents-library.mjs");

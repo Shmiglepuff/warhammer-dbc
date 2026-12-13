@@ -61,6 +61,7 @@ export const EXPECTED_BOOK_KEYS = Object.freeze([
   "aeldari-tech",
   "toad",
   "machines",
+  "deathcult",
   "houserules"
 ]);
 

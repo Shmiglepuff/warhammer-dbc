@@ -17,7 +17,7 @@ const ARSENAL_WATCH_FILES = [
   "aeldari-psy-library.mjs", "toad-psy-library.mjs", "shields.mjs",
   "ship-components.mjs", "ship-cargo-catalog.mjs", "small-craft.mjs", "tech-powers-library.mjs", "tech-effects-compiler.mjs",
   "vehicle-equipment.mjs", "vehicle-traits.mjs", "vehicle-weapons-library.mjs",
-  "aeldari-vehicles-book.mjs", "houserule-daemon-shells.mjs",
+  "aeldari-vehicles-book.mjs", "houserule-daemon-shells.mjs", "death-cult.mjs",
   ...CATALOG_WATCH_FILES
 ];
 
@@ -121,13 +121,14 @@ export async function seedArsenalEquipment() {
   const [
     { AELDARI_ARMOR }, { AELDARI_WEAPONS, MECHADENDRITE_WEAPONS }, { IMPERIAL_WEAPONS, IMPERIAL_ARMOR },
     { AMMO_LIBRARY }, { ELDAR_SHIELDS, SHIELD_COMPENDIUM, SHIELD_NATURES }, { SHIP_COMPONENTS, SHIP_EQUIPMENT },
-    { SMALL_CRAFT }, { VEHICLE_EQUIPMENT }, { VEHICLE_TRAITS }, { VEHICLE_WEAPONS }
+    { SMALL_CRAFT }, { VEHICLE_EQUIPMENT }, { VEHICLE_TRAITS }, { VEHICLE_WEAPONS }, { DEATH_CULT_WEAPONS }
   ] = await Promise.all([
     import("../../constants/aeldari-armor.mjs"), import("../../constants/aeldari-weapons.mjs"),
     import("../../constants/imperial-arsenal.mjs"), import("../../constants/ammo-library.mjs"),
     import("../../constants/shields.mjs"), import("../../constants/ship-components.mjs"),
     import("../../constants/small-craft.mjs"), import("../../constants/vehicle-equipment.mjs"),
-    import("../../constants/vehicle-traits.mjs"), import("../../constants/vehicle-weapons-library.mjs")
+    import("../../constants/vehicle-traits.mjs"), import("../../constants/vehicle-weapons-library.mjs"),
+    import("../../constants/death-cult.mjs")
   ]);
 
   const failures = [];
@@ -137,7 +138,7 @@ export async function seedArsenalEquipment() {
 
   await run("Библиотека оружия", () => seedItemPack({
     packId: "warhammer-dbc.weapons", label: "Оружие",
-    items: [...AELDARI_WEAPONS, ...MECHADENDRITE_WEAPONS, ...IMPERIAL_WEAPONS],
+    items: [...AELDARI_WEAPONS, ...MECHADENDRITE_WEAPONS, ...IMPERIAL_WEAPONS, ...DEATH_CULT_WEAPONS],
     syncKeys: WEAPON_SYNC_KEYS, defaultType: "weapon", applyRenames: true,
     getSystem: (w) => _withSlug(w, w.type || "weapon")
   }));

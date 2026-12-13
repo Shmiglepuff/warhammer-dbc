@@ -14,6 +14,7 @@ import {
   resolveFrenzyState
 } from "../../core/actor-access.mjs";
 import { getAstartesHouseruleMods } from "../../../helpers/houserules.mjs";
+import { hasDanceOfDeath, hasLightShroud } from "../../../helpers/death-cult.mjs";
 
 const FLAG_ELITE_REACTIONS = "eliteReactions";
 const FLAG_EXTRA_REACTIONS = "extraReactions";
@@ -155,6 +156,7 @@ export function calcDetailedReactions(actor) {
     }
   }
   const defStanceReact = sys.meleeStance === "defensive" ? 1 : 0;
+  const danceOfDeathReact = (hasDanceOfDeath(actor) && hasLightShroud(actor)) ? 1 : 0;
 
   const extra = readExtraReactionBonuses(actor);
   const hrReact = getAstartesHouseruleMods(actor).reactions || 0;
@@ -169,10 +171,11 @@ export function calcDetailedReactions(actor) {
   const notes = [];
   if (hasAcrobaticMastery) notes.push("Acrobatic Mastery: +2 базовые Реакции");
   else if (hasEldarExtraReact) notes.push("Eldarten/Druchiiten/Oteshii: +1 базовая Реакция");
+  if (danceOfDeathReact) notes.push("Dance of Death / Танец Смерти (Лёгкий Покров): +1 Реакция на Избегание");
   if (hasCruelDesire) notes.push("Cruel Desire / Жестокое Желание: +1 Реакция Боли (только таланты Боли)");
 
   const base = 1 + racialReact + extra.base + hrReact;
-  let evadeOnly = stepAsideBonus + defStanceReact + extra.evadeOnly;
+  let evadeOnly = stepAsideBonus + defStanceReact + danceOfDeathReact + extra.evadeOnly;
   let dodgeOnly = extra.dodgeOnly + vehSwerveReact;
   let parryOnly = extra.parryOnly;
   const painOnly = hasCruelDesire ? 1 : 0;

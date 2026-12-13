@@ -876,8 +876,9 @@ export const BUILTIN_TABLES_40K = Object.freeze([
   { key: "warpEnc",   label: "Варп-столкновение",           icon: "fa-solid fa-hurricane",    hint: "1d100 по WARP_ENCOUNTERS" },
   { key: "mutation",  label: "Мутация Хаоса",               icon: "fa-solid fa-dna",          hint: "Случайная мутация из каталога" },
   { key: "tarot",        label: "Карта Таро Императора",       icon: "fa-solid fa-wand-sparkles", hint: "Случайная карта Аркана" },
-  { key: "curzeVisions", label: "Видения Кёрза (1d20)",        icon: "fa-solid fa-eye",           hint: "Liber Noctis · 20 видений проклятого провидца" },
-  { key: "name40k",      label: "Имя / Титул 40k",             icon: "fa-solid fa-signature",     hint: "Готик-имя для NPC или локации" }
+  { key: "curzeVisions",  label: "Видения Кёрза (1d20)",        icon: "fa-solid fa-eye",           hint: "Liber Noctis · 20 видений проклятого провидца" },
+  { key: "deathCultCell", label: "Ячейка Культа Смерти (4×1d10)", icon: "fa-solid fa-mask",        hint: "Ассасин и Культ Смерти · Убежище, Обряд, Догма, Хозяин" },
+  { key: "name40k",       label: "Имя / Титул 40k",             icon: "fa-solid fa-signature",     hint: "Готик-имя для NPC или локации" }
 ]);
 
 const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
@@ -947,6 +948,16 @@ export async function rollBuiltin40kTable(tableKey, { whisper = true, silent = f
     title = `${hit.name || "Видение"} (${hit.roll ?? randInt(1, 20)})`;
     subtitle = "Видения Кёрза · Liber Noctis (1d20)";
     body = hit.text || "";
+  } else if (tableKey === "deathCultCell") {
+    const { rollDeathCultCell } = await import("../../constants/death-cult.mjs");
+    const cell = rollDeathCultCell();
+    title = `Ячейка Культа Смерти (${cell.rolls.hideout}/${cell.rolls.initiation}/${cell.rolls.dogma}/${cell.rolls.patron})`;
+    subtitle = "Ассасин и Культ Смерти · 4×1d10";
+    body = `Убежище [${cell.rolls.hideout}]: ${cell.hideout}\n`
+      + `Обряд посвящения [${cell.rolls.initiation}]: ${cell.initiation}\n`
+      + `Догма и эстетика [${cell.rolls.dogma}]: ${cell.dogma}\n`
+      + `Хозяин и цель [${cell.rolls.patron}]: ${cell.patron}\n`
+      + `Зацепка («${cell.hook.title}»): ${cell.hook.text}`;
   } else if (tableKey === "name40k") {
     const mod = await import("../../constants/name-gen.mjs");
     const gen = typeof mod.generateGothicName === "function" ? mod.generateGothicName()

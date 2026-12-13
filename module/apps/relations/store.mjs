@@ -595,16 +595,29 @@ export function canUserWriteLink(fromId, toId, registry, user = globalThis.game?
     return Boolean(kn && isNpcKnownToActor(kn, ownerActorId, user));
   };
 
-  // При редактировании существующей взаимной связи допускаем владельца любой из сторон
+  // При редактировании существующей связи допускаем владельца исходной стороны, создателя или любую сторону взаимной связи
   if (existing) {
-    if (!ownsFrom && !(existing.mutual && ownsTo)) return false;
+    const samePair = (fromId === existing.fromId && toId === existing.toId)
+      || (fromId === existing.toId && toId === existing.fromId);
+    if (!samePair) return false;
+    const exFromActor = isFactionNodeId(existing.fromId) ? null : (g?.actors?.get?.(existing.fromId) || null);
+    const exToActor = isFactionNodeId(existing.toId) ? null : (g?.actors?.get?.(existing.toId) || null);
+    const ownsExFrom = Boolean(exFromActor && hasOwnerPerm(exFromActor, user));
+    const ownsExTo = Boolean(exToActor && hasOwnerPerm(exToActor, user));
+    const canEditExisting = ownsExFrom
+      || (existing.mutual && ownsExTo)
+      || (Boolean(existing.createdBy) && existing.createdBy === user.id && ownsExTo);
+    if (!canEditExisting) return false;
+    const ownerId = ownsFrom ? fromId : toId;
     const otherId = ownsFrom ? toId : fromId;
-    return targetVisibleTo(otherId, ownsFrom ? fromId : toId);
+    return targetVisibleTo(otherId, ownerId);
   }
 
-  // При создании новой связи игрок должен владеть `fromId`, а `toId` должен быть сопартийцем, знакомым НПС или видимой фракцией
-  if (!ownsFrom) return false;
-  return targetVisibleTo(toId, fromId);
+  // При создании новой связи игрок должен владеть хотя бы одной из сторон (позволяет направить стрелку и К своему персонажу)
+  if (!ownsFrom && !ownsTo) return false;
+  const ownerId = ownsFrom ? fromId : toId;
+  const otherId = ownsFrom ? toId : fromId;
+  return targetVisibleTo(otherId, ownerId);
 }
 
 /** Возвращает публичный профиль узла (безопасен для игроков — без статблока НПС и секретов фракций). */
@@ -705,7 +718,7 @@ export function getActorRelations(actorId, user = globalThis.game?.user, registr
   for (const l of vis.links) {
     if (l.fromId === actorId) {
       out.push({ link: l, otherId: l.toId, direction: "out" });
-    } else if (l.toId === actorId && (l.mutual || user?.isGM)) {
+    } else if (l.toId === actorId && (l.mutual || user?.isGM || (l.createdBy && l.createdBy === user?.id))) {
       out.push({ link: l, otherId: l.fromId, direction: l.mutual ? "mutual" : "in" });
     }
   }

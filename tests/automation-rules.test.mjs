@@ -752,7 +752,7 @@ test("ZAGONSHCHIK_ELITE соответствует PDF-спецификации 
   }
 });
 
-test("registerCustomElites идемпотентно добавляет кастомные элитки (Загонщик, Холодный Торговец) во все 3 массива без дубликатов", () => {
+test("registerCustomElites идемпотентно добавляет кастомные элитки (Загонщик, Холодный Торговец, Ассасин Культа Смерти) во все 3 массива без дубликатов", () => {
   const mockMod = {
     ELITE_ARCHETYPES: [{ name: "Ведьма" }],
     ELITE_TRAITS_LIBRARY: [],
@@ -763,7 +763,7 @@ test("registerCustomElites идемпотентно добавляет каст�
   const expectedTalents = CUSTOM_ELITES.reduce((s, e) => s + (e.talents?.length || 0), 0);
 
   const first = registerCustomElites(mockMod);
-  assert.deepEqual(first.addedElites, ["Загонщик", "Холодный Торговец"]);
+  assert.deepEqual(first.addedElites, ["Загонщик", "Холодный Торговец", "Ассасин Культа Смерти"]);
   assert.equal(first.addedTraits, expectedTraits);
   assert.equal(first.addedTalents, expectedTalents);
   assert.equal(mockMod.ELITE_ARCHETYPES.length, 1 + CUSTOM_ELITES.length);

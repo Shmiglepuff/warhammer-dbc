@@ -49,7 +49,9 @@ export const BESTIARY_ART_KEYS = [
   "nec_warrior", "nec_overlord", "nec_destroyer",
   "vot_hearthkyn", "vot_hearthguard", "vot_grimnyr",
   "beast_raptor", "beast_dragon", "beast_treeman", "beast_drukhari",
-  "beast_ambull", "beast_hrud", "beast_enslaver", "beast_jokaero", "beast_kleppa"
+  "beast_ambull", "beast_hrud", "beast_enslaver", "beast_jokaero", "beast_kleppa",
+  // Wave 13 — Культы Смерти (книга «Ассасин и Культ Смерти», 5)
+  "dc_novice", "dc_sanguinary", "dc_silent_blade", "dc_executioner_master", "dc_horde"
 ];
 
 /** Проверка: является ли текущая картинка заглушкой/плоским символом. */
@@ -76,6 +78,15 @@ export function bestiaryArtKey(record) {
   const race  = String(record?.system?.race || "").toLowerCase();
   const align = String(record?.system?.alignment || "").toLowerCase();
   const god   = String(record?.system?.patronGod || record?.system?.allegiance || "").toLowerCase();
+
+  // ── 0. Культы Смерти (книга «Ассасин и Культ Смерти» — строго до Культа Генокрадов из-за «Выводок Послушников») ──
+  if (fLow.includes("культы смерти") || fLow.includes("культ смерти") || /death\s*cult|культ[аы]?\s+смерти|сангвинарий|упокоител|мастер-палач\s+культа|выводок\s+послушников/i.test(txt)) {
+    if (record?.type === "horde" || /выводок|орда/i.test(baseN)) return "dc_horde";
+    if (/мастер-палач|executioner\s*master/i.test(baseN)) return "dc_executioner_master";
+    if (/тихий\s+клинок|silent\s*blade|упокоител/i.test(baseN)) return "dc_silent_blade";
+    if (/сангвинарий|sanguinary|моритат/i.test(baseN)) return "dc_sanguinary";
+    return "dc_novice";
+  }
 
   // ── 1. Тираниды ──
   if (fLow.includes("тиранид") || /флот-улей|tyranid/.test(txt)) {

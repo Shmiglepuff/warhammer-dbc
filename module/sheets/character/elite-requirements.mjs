@@ -102,6 +102,17 @@ export function checkToken(tok, actor, opts = {}) {
     return { ok, have: ok ? "чист" : (patron || "Метка Хаоса") };
   }
 
+  const noTraitM = clean.match(/^Нет\s+Трейта\s+(.+)$/i);
+  if (noTraitM) {
+    const forbidden = noTraitM[1].trim().toLowerCase();
+    const hasForbidden = (actor.items || []).some(i => {
+      if (i.type !== "trait" && i.type !== "talent" && i.type !== "implant") return false;
+      const n = String(i.name || "").toLowerCase();
+      return n.includes(forbidden) || enOf(n) === forbidden;
+    });
+    return { ok: !hasForbidden, have: hasForbidden ? `есть ${noTraitM[1].trim()}` : "нет" };
+  }
+
   const virtM = clean.match(/^Добродетель\s*:\s*(.+)$/i);
   if (virtM) {
     const curV = String(s.virtue || s.loyalVirtue || "").toLowerCase().trim();
@@ -279,7 +290,9 @@ export function eliteCharParts(charBonus) {
     else if (/^Ран/i.test(what)) parts.push({ kind: "wounds", sign, amount: Number(amount), label: raw.trim() });
     else if (/характеристик/i.test(what)) parts.push({ kind: "char", sign, amount: Number(amount), stats: Object.keys(CHARACTERISTICS).filter(k => k !== "inf"), label: raw.trim() });
     else {
-      const stats = what.split(/\s+или\s+|\s*\/\s*/i).map(t => CH[t.trim()]).filter(Boolean);
+      const stats = what.split(/\s+или\s+|\s*\/\s*/i)
+        .map(t => CH[t.trim().replace(/^[+−–-]\s*\d+\s*/, "")])
+        .filter(Boolean);
       if (stats.length) parts.push({ kind: "char", sign, amount: Number(amount), stats, label: raw.trim() });
     }
   }

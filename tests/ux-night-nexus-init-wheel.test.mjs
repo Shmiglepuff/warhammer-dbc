@@ -248,6 +248,11 @@ test("Все 6 новых переключателей доступны в сх�
   ]) {
     assert.ok(SETTING_MAP[key], `Отсутствует настройка '${key}' в SETTING_MAP`);
   }
+
+  // Баннер настроек не должен цепляться к ссылке навигации <a data-tab="system"> в Foundry v14
+  const bootSrc = fs.readFileSync(path.join(ROOT, "module/apps/settings/boot.mjs"), "utf8");
+  assert.doesNotMatch(bootSrc, /querySelector\(\s*['"]\[data-tab="system"\]/);
+  assert.match(bootSrc, /section\.tab\[data-tab="system"\]/);
 });
 
 test("Liber Noctis DarkCore v3: 2 новых слуги, Видения Кёрза d20, Милосердие и Прощение, таблицы и герои Септимус/Децимус", async () => {
@@ -331,5 +336,29 @@ test("Liber Noctis DarkCore v3: 2 новых слуги, Видения Кёрз
     "assets/nightlords/h-decimus.webp"
   ]) {
     assert.ok(fs.existsSync(path.join(ROOT, rel)), `Отсутствует портрет ${rel}`);
+  }
+});
+
+test("Кнопки шапки окон (×, ⋮, замок и др.) унифицированы во всех стилях Реликвария (26×26 --rt-rail-btn-url)", () => {
+  const files = [
+    "styles/cog/cog-casing.css",
+    "styles/cog/cog-popups.css",
+    "styles/cog/cog-sheet-reliquary.css",
+    "styles/cog/cog-ship-reliquary.css",
+    "styles/cog/cog-item-reliquary.css",
+    "styles/cog/cog-actors-reliquary.css",
+    "styles/cog/cog-surgeon-reliquary.css",
+    "styles/cog/cog-scene-nexus.css",
+    "styles/cog/cog-dialogs-rt.css",
+    "styles/cog/cog-apps-reliquary.css"
+  ];
+  for (const rel of files) {
+    const css = fs.readFileSync(path.join(ROOT, rel), "utf8");
+    const m = css.match(/> \.window-header > (?:\.header-control|:is\(\.header-control, \.header-button\))\s*\{([\s\S]*?)\}/);
+    assert.ok(m, `${rel}: должен использовать прямой селектор > .window-header > .header-control (без поломки .controls-dropdown)`);
+    assert.match(m[1], /--rt-rail-btn-url/, `${rel}: кнопка шапки должна использовать --rt-rail-btn-url`);
+    assert.match(m[1], /width:\s*26px/, `${rel}: ширина кнопки шапки должна быть единой (26px)`);
+    assert.match(m[1], /height:\s*26px/, `${rel}: высота кнопки шапки должна быть единой (26px)`);
+    assert.doesNotMatch(m[1], /border-radius:\s*50%/, `${rel}: не должно оставаться старых круглых кнопок 50%`);
   }
 });

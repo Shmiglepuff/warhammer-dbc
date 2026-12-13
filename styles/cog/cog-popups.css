@@ -82,19 +82,28 @@
   text-shadow: 0 1px 0 rgba(var(--cr-ffecb8), 0.45);
 }
 :where(.app.window-app):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wda-window, .wda-dialog, .wda-twf-dialog, .wh-nl-guide)) > .window-header .header-button:hover { color: #000000; text-shadow: 0 0 6px rgba(var(--cr-ffecb8), 0.9); }
-/* Кнопки шапки V2 — чугунные заклёпки */
-:where(.application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wda-window, .wda-dialog, .wda-twf-dialog, .wh-nl-guide)) > .window-header :is(.header-control, .header-button) {
-  width: 22px; height: 22px; min-height: 22px; padding: 0;
-  border-radius: 50%;
-  border: 1px solid var(--c-0b0805);
-  background: radial-gradient(circle at 35% 30%, var(--c-5a4a32) 0%, var(--c-241b10) 55%, var(--c-0d0a06) 100%);
-  box-shadow: inset 0 1px 0 rgba(var(--cr-ffe6aa), 0.35), 0 1px 1px rgba(0, 0, 0, 0.6);
-  color: var(--c-d9bd7a);
-  font-size: calc(11px + var(--wfz, 0px));
+/* Кнопки шапки V2 — единые восьмиугольные медальоны Реликвария */
+:where(.application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wda-window, .wda-dialog, .wda-twf-dialog, .wh-nl-guide)) > .window-header > :is(.header-control, .header-button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 26px;
+  width: 26px; height: 26px; min-width: 26px; min-height: 26px;
+  padding: 0;
+  margin: 0 0 0 3px;
+  border-radius: 0;
+  border: none;
+  background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat;
+  box-shadow: none;
+  color: var(--cs-rim-hi, var(--c-d9bd7a));
+  font-size: 12px;
+  line-height: 1;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.88));
 }
-:where(.application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wda-window, .wda-dialog, .wda-twf-dialog, .wh-nl-guide)) > .window-header :is(.header-control, .header-button):hover {
-  color: var(--pp-amber);
-  box-shadow: inset 0 1px 0 rgba(var(--cr-ffe6aa), 0.45), 0 0 6px rgba(var(--cr-ffbf52), 0.6);
+:where(.application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wda-window, .wda-dialog, .wda-twf-dialog, .wh-nl-guide)) > .window-header > :is(.header-control, .header-button):hover {
+  color: #ffffff;
+  box-shadow: none;
+  filter: brightness(1.24) drop-shadow(0 0 6px var(--cs-glow, rgba(var(--cr-ffbf52), 0.6)));
 }
 /* Свёрнутое окно — одна табличка */
 :where(.app.window-app, .application).minimized:not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wda-window, .wda-dialog, .wda-twf-dialog, .wh-nl-guide)) { box-shadow: 0 0 0 1px var(--pp-brass-1), 0 6px 16px rgba(0, 0, 0, 0.7); }

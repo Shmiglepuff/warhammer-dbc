@@ -101,11 +101,22 @@ function mountSettingsSidebarButton(element) {
   }
 }
 
+export const SETTINGS_CONFIG_PANE_SELECTOR = [
+  'section.tab[data-tab="system"]',
+  'section.category[data-category="system"]',
+  'section.tab[data-category="warhammer-dbc"]',
+  'section.category[data-category-id="warhammer-dbc"]',
+  '.categories .tab[data-tab="system"]',
+  '.categories .category[data-category-id="warhammer-dbc"]'
+].join(", ");
+
 function mountSettingsConfigBanner(element) {
   const root = element instanceof HTMLElement ? element : element?.[0];
   if (!root) return;
-  const sysTab = root.querySelector('[data-tab="system"], section.tab[data-category="warhammer-dbc"], .category[data-category-id="warhammer-dbc"]');
-  if (!sysTab || sysTab.querySelector(".whs-config-banner")) return;
+  // Защита от попадания баннера в левую навигацию (<a data-tab="system">)
+  root.querySelectorAll("nav .whs-config-banner, a .whs-config-banner, button .whs-config-banner").forEach(el => el.remove());
+  const sysTab = root.querySelector(SETTINGS_CONFIG_PANE_SELECTOR);
+  if (!sysTab || sysTab.matches("a, button, nav") || sysTab.closest("nav") || sysTab.querySelector(".whs-config-banner")) return;
 
   const banner = document.createElement("div");
   banner.className = "whs-config-banner";

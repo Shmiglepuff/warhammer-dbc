@@ -21,6 +21,7 @@ export const BOOK_ROOT_STRIP_BY_NAME = new Map([
   [BOOKS["aeldari-branches"], /^Книга Аэльдари:\s*Ответвления$/i],
   [BOOKS["aeldari-tech"],     /^Книга Аэльдари:\s*Техника$/i],
   [BOOKS.machines,            /^DoomBC Machines$/i],
+  [BOOKS.deathcult,           /^(?:Ассасин и Культ Смерти|Культ[ы]? Смерти)$/i],
   [BOOKS.houserules,          /^Хоумрулы$/i]
 ]);
 

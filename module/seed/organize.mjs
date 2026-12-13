@@ -33,6 +33,7 @@ const BOOK_ROOTS = {
   "aeldari-branches": /^Книга Аэльдари:\s*Ответвления$/i,
   "aeldari-tech":     /^Книга Аэльдари:\s*Техника$/i,
   machines:           /^DoomBC Machines$/i,
+  deathcult:          /^(?:Ассасин и Культ Смерти|Культ[ы]? Смерти)$/i,
   houserules:         /^Хоумрулы$/i
 };
 const AELDARI_ROOT = /Азуриан|Аэльдари|Эльдар|Арлекин|Иннари|Экзодит|Корсар|Курноус|Друкхари|Drukhari|Гемункул|Кабал|Культ Ведьм/i;
@@ -151,6 +152,7 @@ export function bookOf(doc, packName, rootName, sets) {
   if (/Книг[аиуе] Аэльдари/i.test(t) || BOOK_ROOTS.aeldari.test(root) || AELDARI_ROOT.test(root)) return "aeldari";
   if (/Книг[аиуе] Пустоты/i.test(t) || BOOK_ROOTS.void.test(root) || VOID_PACKS.has(packName)) return "void";
   if (/DoomBC Machines/i.test(t) || BOOK_ROOTS.machines.test(root) || MACHINES_PACKS.has(packName)) return "machines";
+  if (/Ассасин и Культ Смерти|Культ[аы]? Смерти/i.test(t) || BOOK_ROOTS.deathcult.test(root)) return "deathcult";
   return "core";
 }
 

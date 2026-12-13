@@ -162,15 +162,33 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .applicatio
   color: var(--cs-ink-hi) !important;
   text-shadow: 0 2px 6px #000000 !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog.wh-holo.ship > .window-header :is(.header-control, .header-button) {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog.wh-holo.ship > .window-header > :is(.header-control, .header-button) {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 26px !important;
+  width: 26px !important;
+  height: 26px !important;
+  min-width: 26px !important;
+  min-height: 26px !important;
+  padding: 0 !important;
+  margin: 0 0 0 3px !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat !important;
   color: var(--cs-rim-hi) !important;
-  border-color: color-mix(in srgb, var(--cs-rim) 45%, #000) !important;
-  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--cs-bg-1) 80%, var(--cs-rim) 20%), var(--cs-bg-0)) !important;
+  font-size: 12px !important;
+  line-height: 1 !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.88)) !important;
+  transition: filter 0.14s ease, color 0.14s ease, transform 0.12s ease;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog.wh-holo.ship > .window-header :is(.header-control, .header-button):hover {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog.wh-holo.ship > .window-header > :is(.header-control, .header-button):hover {
   color: #ffffff !important;
-  border-color: var(--cs-acc-hi) !important;
-  box-shadow: 0 0 8px var(--cs-glow) !important;
+  border: none !important;
+  box-shadow: none !important;
+  filter: brightness(1.24) drop-shadow(0 0 6px var(--cs-glow)) !important;
+  transform: scale(1.05);
 }
 
 /* Верхняя телеметрия окна (.whc-term-bar) */

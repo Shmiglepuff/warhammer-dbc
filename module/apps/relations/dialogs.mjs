@@ -250,8 +250,23 @@ export function openRelationLinkDialog({ fromActorId, toActorId = "", link = nul
         <textarea name="note" rows="3" maxlength="1200" placeholder="Подробности знакомства, договорённости, услуги…">${esc(initNote)}</textarea>
       </label>
 
+      <div class="reld-section">
+        <span class="reld-lbl">Направление стрелки на схеме</span>
+        <div class="reld-dir-tabs">
+          <button type="button" class="reld-dir-btn cg-raw ${initMutual ? "is-on" : ""}" data-dir="mutual" data-tooltip="Взаимная связь без стрелки (видна у обеих сторон)">
+            <i class="fa-solid fa-arrows-left-right"></i> Без стрелки
+          </button>
+          <button type="button" class="reld-dir-btn cg-raw ${!initMutual ? "is-on" : ""}" data-dir="forward" data-tooltip="Стрелка направления от ${esc(fromProf.name)} к выбранной цели">
+            <i class="fa-solid fa-arrow-right"></i> От ${esc(fromProf.name.slice(0, 16))}
+          </button>
+          <button type="button" class="reld-dir-btn cg-raw" data-dir="reverse" data-tooltip="Стрелка направления от цели к ${esc(fromProf.name)}">
+            <i class="fa-solid fa-arrow-left"></i> К ${esc(fromProf.name.slice(0, 16))}
+          </button>
+        </div>
+        <input type="hidden" name="dirMode" value="${initMutual ? "mutual" : "forward"}"/>
+      </div>
+
       <div class="reld-checks">
-        <label class="reld-chk"><input type="checkbox" name="mutual" ${initMutual ? "checked" : ""}/><span>Двусторонняя связь (отображается у обеих сторон)</span></label>
         ${isGM ? `
           <label class="reld-chk reld-reveal-wrap" style="display:none"><input type="checkbox" name="revealNpc" checked/><span>Открыть этого НПС как знакомого для <b>${esc(fromProf.name)}</b></span></label>
           <label class="reld-chk is-gm"><input type="checkbox" name="gmHidden" ${initHidden ? "checked" : ""}/><span>Скрытая интрига (видит только ГМ — скрыта от игроков)</span></label>
@@ -282,10 +297,14 @@ export function openRelationLinkDialog({ fromActorId, toActorId = "", link = nul
         const trustVal = bondScope === "personal"
           ? affinityToTrust(affinityVal)
           : (Number(q("input[name=trust]")?.value) || 0);
+        const dirMode = q("input[name=dirMode]")?.value || "mutual";
+        const isReverse = dirMode === "reverse";
+        const baseFrom = isEdit ? link.fromId : fromActorId;
+        const baseTo = isEdit ? link.toId : targetId;
         const payload = {
           ...(isEdit ? { id: link.id } : {}),
-          fromId: isEdit ? link.fromId : fromActorId,
-          toId: isEdit ? link.toId : targetId,
+          fromId: isReverse ? baseTo : baseFrom,
+          toId: isReverse ? baseFrom : baseTo,
           bondScope,
           ...(bondScope === "official" ? { kind: q("input[name=kind]")?.value || "contact" } : {}),
           personalKind: q("input[name=personalKind]")?.value || "colleague",
@@ -293,7 +312,7 @@ export function openRelationLinkDialog({ fromActorId, toActorId = "", link = nul
           affinity: bondScope === "personal" ? affinityVal : trustToAffinity(trustVal),
           label: q("input[name=label]")?.value || "",
           note: q("textarea[name=note]")?.value || "",
-          mutual: Boolean(q("input[name=mutual]")?.checked),
+          mutual: dirMode === "mutual",
           ...(isGM ? {
             gmNote: q("textarea[name=gmNote]")?.value || "",
             gmHidden: Boolean(q("input[name=gmHidden]")?.checked)
@@ -384,13 +403,21 @@ export function openRelationLinkDialog({ fromActorId, toActorId = "", link = nul
         applyFilter();
       }));
 
-      const scopeBtns = [...root.querySelectorAll(".reld-scope-btn")];
+      const scopeBtns = [...root.querySelectorAll(".reld-scope-tabs .reld-scope-btn")];
       scopeBtns.forEach(sb => sb.addEventListener("click", () => {
         const nextScope = sb.dataset.bscope === "personal" ? "personal" : "official";
         scopeBtns.forEach(b => b.classList.toggle("is-on", b === sb));
         if (scopeInput) scopeInput.value = nextScope;
         if (offPane) offPane.style.display = nextScope === "official" ? "" : "none";
         if (perPane) perPane.style.display = nextScope === "personal" ? "" : "none";
+      }));
+
+      const dirInput = root.querySelector("input[name=dirMode]");
+      const dirBtns = [...root.querySelectorAll(".reld-dir-tabs .reld-dir-btn")];
+      dirBtns.forEach(db => db.addEventListener("click", () => {
+        const nextDir = db.dataset.dir || "mutual";
+        dirBtns.forEach(b => b.classList.toggle("is-on", b === db));
+        if (dirInput) dirInput.value = nextDir;
       }));
 
       const kindBtns = [...root.querySelectorAll(".reld-kind")];

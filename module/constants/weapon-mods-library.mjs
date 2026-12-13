@@ -6,6 +6,7 @@
 // ════════════════════════════════════════════════════════════════════════
 
 import { AEL_WMODS_EXT } from "./aeldari-gear-ext.mjs";
+import { DEATH_CULT_WEAPON_MODS } from "./death-cult.mjs";
 import { applyCatalogOverlay } from "./catalog/apply-catalog.mjs";
 
 const IMG = "icons/svg/upgrade.svg";
@@ -534,5 +535,7 @@ for (const x of AEL_WMODS_EXT) {
     }
   }));
 }
+
+_WEAPON_MODS_LIBRARY.push(...DEATH_CULT_WEAPON_MODS);
 
 export const WEAPON_MODS_LIBRARY = applyCatalogOverlay(_WEAPON_MODS_LIBRARY, { pack: "weapon-mods", extra: [] });

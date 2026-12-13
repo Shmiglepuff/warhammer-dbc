@@ -3,6 +3,7 @@
 // Чистые статические данные без зависимостей от module/automation/* (исключает инверсию слоёв constants → automation).
 
 import { COLD_TRADER_ELITE } from "./cold-trader.mjs";
+import { DEATH_CULT_ELITE } from "./death-cult-assassin.mjs";
 
 export const ZAGONSHCHIK_ELITE = {
   name: "Загонщик",
@@ -88,5 +89,5 @@ export const ZAGONSHCHIK_ELITE = {
   ]
 };
 
-export { COLD_TRADER_ELITE };
-export const CUSTOM_ELITES = [ZAGONSHCHIK_ELITE, COLD_TRADER_ELITE];
+export { COLD_TRADER_ELITE, DEATH_CULT_ELITE };
+export const CUSTOM_ELITES = [ZAGONSHCHIK_ELITE, COLD_TRADER_ELITE, DEATH_CULT_ELITE];

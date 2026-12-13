@@ -12,7 +12,7 @@ export function registerCoreItemSeeders() {
   // ─── Автозаполнение библиотеки химии ────────────────────────────────────────
   // При первом запуске система наполняет компендиум "chemistry" предметами из
   // CHEMISTRY_LIBRARY. Дальше они доступны через Drag-and-drop в лист персонажа.
-  registerSeeder("chemistry", ["chemistry-library.mjs", "drukhari-bio.mjs", ...CATALOG_WATCH_FILES], async () => {
+  registerSeeder("chemistry", ["chemistry-library.mjs", "drukhari-bio.mjs", "death-cult.mjs", ...CATALOG_WATCH_FILES], async () => {
     const { CHEMISTRY_LIBRARY } = await import("../../constants/chemistry-library.mjs");
     if (!game.user.isGM) return;
 
@@ -106,7 +106,7 @@ export function registerCoreItemSeeders() {
   // ─── Автозаполнение библиотеки Снаряжения ───────────────────────────────────
   // При первом запуске наполняет компендиум "gear" из GEAR_LIBRARY и раскладывает
   // по папкам категорий (или по явному d.folder). Неразрушающе (по имени).
-  registerSeeder("gear", ["gear-library.mjs", "imperial-arsenal.mjs", "aeldari-gear-ext.mjs", "aeldari-gear-full.mjs", "drukhari-gear.mjs", "toad-extra.mjs", ...CATALOG_WATCH_FILES], async () => {
+  registerSeeder("gear", ["gear-library.mjs", "imperial-arsenal.mjs", "aeldari-gear-ext.mjs", "aeldari-gear-full.mjs", "drukhari-gear.mjs", "toad-extra.mjs", "death-cult.mjs", ...CATALOG_WATCH_FILES], async () => {
     const { GEAR_LIBRARY } = await import("../../constants/gear-library.mjs");
     if (!game.user.isGM) return;
 
@@ -303,7 +303,7 @@ export function registerCoreItemSeeders() {
 
   // ─── Автозаполнение библиотеки Черт (трейтов) ───────────────────────────────
   // Плоский пак для базовых черт; неразрушающе добавляет недостающие по имени.
-  registerSeeder("traits", ["traits-library.mjs", "toad-extra.mjs", ...CATALOG_WATCH_FILES], async () => {
+  registerSeeder("traits", ["traits-library.mjs", "toad-extra.mjs", "death-cult.mjs", ...CATALOG_WATCH_FILES], async () => {
     const { TRAIT_LIBRARY } = await import("../../constants/traits-library.mjs");
     if (!game.user.isGM) return;
 
@@ -368,7 +368,7 @@ export function registerCoreItemSeeders() {
   });
 
   // ─── Расовые Черты субрас (Зверолюды, Примарис) и Черты Книги Трона / Элитных архетипов ─
-  registerSeeder("traits+mutations", ["nightlords-data.mjs", "nightlords-library.mjs", "elite-archetypes.mjs", "constants/elites/zagonshchik.mjs", "constants/elites/cold-trader.mjs", "elite-archetypes-aeldari.mjs", "mutations.mjs", "traits-library.mjs", "races.mjs", "toad-extra.mjs", "loyalists.mjs", ...CATALOG_WATCH_FILES], async () => {
+  registerSeeder("traits+mutations", ["nightlords-data.mjs", "nightlords-library.mjs", "elite-archetypes.mjs", "constants/elites/zagonshchik.mjs", "constants/elites/cold-trader.mjs", "constants/elites/death-cult-assassin.mjs", "elite-archetypes-aeldari.mjs", "mutations.mjs", "traits-library.mjs", "races.mjs", "toad-extra.mjs", "loyalists.mjs", ...CATALOG_WATCH_FILES], async () => {
     const { ELITE_TRAITS_LIBRARY } = await import("../../constants/elite-archetypes.mjs");
     const { LOYALIST_TRAITS_LIBRARY } = await import("../../constants/loyalists.mjs");
     const { GOD_GIFT_LIBRARY, MUTATION_LIBRARY } = await import("../../constants/mutations.mjs");
