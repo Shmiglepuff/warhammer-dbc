@@ -434,10 +434,15 @@ function renderDockHTML(m, open, hidden = false) {
         <span class="${m.sceneMeta.combatActive ? "is-cbt" : ""}">${esc(m.sceneMeta.combatText)}</span>
       </div>
 
-      <div class="wh-sd-quick">
-        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="nexus"><i class="fa-solid fa-diagram-project"></i> Нексус</div>
-        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="cog"><i class="fa-solid fa-terminal"></i> Когитатор</div>
-        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="sector"><i class="fa-solid fa-circle-nodes"></i> Сектор</div>
+      <div class="wh-sd-cmd-title">ПАНЕЛЬ УПРАВЛЕНИЯ</div>
+      <div class="wh-sd-quick" role="group" aria-label="Панель управления системой">
+        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="nexus" data-tooltip="Нексус Сцен — галерея локаций, групп и переходов"><i class="fa-solid fa-diagram-project" aria-hidden="true"></i><span>Нексус Сцен</span></div>
+        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="sector" data-tooltip="Картограф Сектора и обзор звёздных систем"><i class="fa-solid fa-circle-nodes" aria-hidden="true"></i><span>Карта Сектора</span></div>
+        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="relations" data-tooltip="Паутина Связей — граф отношений, интриг и фракций"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i><span>Паутина Связей</span></div>
+        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="cog" data-tooltip="Менеджер Когитаторов"><i class="fa-solid fa-terminal" aria-hidden="true"></i><span>Когитаторы</span></div>
+        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="battles" data-tooltip="Штаб Битв — боевые сводки и тактика"><i class="fa-solid fa-chess-rook" aria-hidden="true"></i><span>Штаб Битв</span></div>
+        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="command" data-tooltip="Командный Пульт"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i><span>Командование</span></div>
+        <div role="button" tabindex="0" class="wh-sd-qbtn wh-sd-qbtn-wide" data-sd-act="craft" data-tooltip="Мастерская — Крафт, Исследования и Биолаборатория (также доступна во вкладке «Снаряжение» чарника)"><i class="fa-solid fa-hammer" aria-hidden="true"></i><span>Крафт и Исследования</span></div>
       </div>
     </div>` : "";
 
@@ -484,7 +489,7 @@ function renderDockHTML(m, open, hidden = false) {
         </div>
 
         <div class="wh-sd-foot">
-          <div role="button" tabindex="0" class="wh-sd-techbar" data-sd-toggle="1" aria-expanded="${open ? "true" : "false"}" data-tooltip="Показания ауспекса: Среда, Завеса, Свет и Ужас">
+          <div role="button" tabindex="0" class="wh-sd-techbar" data-sd-toggle="1" aria-expanded="${open ? "true" : "false"}" data-tooltip="Ауспекс мира — показания среды и единая панель управления системой">
             <i class="wh-sd-tech-ico fa-solid fa-compass" aria-hidden="true"></i>
             <span class="wh-sd-tech-lbl">АУСПЕКС МИРА</span>
             <i class="wh-sd-chev fa-solid fa-chevron-right" aria-hidden="true"></i>
@@ -562,13 +567,22 @@ function wireDockInteractions(el) {
   el.querySelectorAll("[data-sd-act]").forEach(btn => {
     bindActivate(btn, () => {
       const act = btn.dataset.sdAct;
+      const inPopover = Boolean(btn.closest(".wh-sd-popover"));
       if (act === "nexus") _callbacks.openSceneNexus?.();
       else if (act === "veil") _callbacks.openVeilMystic?.();
       else if (act === "env") { if (globalThis.game?.user?.isGM) _callbacks.openEnvironment?.(); }
       else if (act === "cog") _callbacks.openCogitatorManager?.();
       else if (act === "sector") _callbacks.toggleSectorDrawer?.(true);
+      else if (act === "relations") _callbacks.openRelationsGraph?.();
+      else if (act === "battles") _callbacks.openBattleHQ?.();
+      else if (act === "command") _callbacks.openCommandConsole?.();
+      else if (act === "craft") _callbacks.openCraftWorkshop?.();
       else if (act === "night") {
         import("../nightlords/widget.mjs").then(m => m.toggleNightWidget()).catch(() => {});
+      }
+      if (inPopover && _popoverOpen) {
+        _popoverOpen = false;
+        refreshSceneDock();
       }
     });
   });

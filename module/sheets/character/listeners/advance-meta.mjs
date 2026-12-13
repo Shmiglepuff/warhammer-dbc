@@ -18,6 +18,10 @@ export function bindAdvanceMeta(html) {
   // ── Снаряжение и импланты ──────────────────────────────────────────────
   html.find(".add-item-btn").click(() => { this._showAddItemDialog(); });
   html.find(".rig-open-btn").click(() => { import("../../../apps/rig-manager.mjs").then(m => m.openRigManager(this.actor)); });
+  html.find(".craft-workshop-open-btn").click(ev => {
+    ev.preventDefault();
+    import("../../../apps/craft-workshop.mjs").then(m => m.openCraftWorkshop(this.actor));
+  });
 
   html.find(".implant-toggle-install-btn").on("click", async ev => {
     ev.preventDefault();

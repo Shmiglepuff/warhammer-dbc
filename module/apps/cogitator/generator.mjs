@@ -7,11 +7,13 @@ import { NS, FLAG, ensureCogRoot, refreshCogManager } from "./model.mjs";
 import { safeCssColor } from "./render-text.mjs";
 import { CogCast } from "./cast.mjs";
 import { openCogitator } from "./console.mjs";
+import { addSceneCogPin } from "./scene-pins.mjs";
 
-export async function quickGenerate() {
-  const presets = Object.entries(COG_PRESETS).map(([k, p], i) => `
+export async function quickGenerate(defaultPreset = "imperial") {
+  const chosen = COG_PRESETS[defaultPreset] ? defaultPreset : "imperial";
+  const presets = Object.entries(COG_PRESETS).map(([k, p]) => `
     <label class="cgq-preset" style="--pc:${esc(safeCssColor(p.theme.fg, "#33ff66"))}">
-      <input type="radio" name="preset" value="${k}" ${i === 0 ? "checked" : ""}/>
+      <input type="radio" name="preset" value="${k}" ${k === chosen ? "checked" : ""}/>
       <span class="ic"><i class="fa-solid ${p.icon}"></i></span><b>${p.label}</b><small>${p.desc}</small>
     </label>`).join("");
   const sec = COG_SECURITY.map(s => `<option value="${s.key}" ${s.key === "mid" ? "selected" : ""}>${s.label} (${s.mod >= 0 ? "+" : ""}${s.mod} к взлому)</option>`).join("");
@@ -30,6 +32,7 @@ export async function quickGenerate() {
       <label><input type="checkbox" name="password"/> Раздел под паролем</label>
       <label><input type="checkbox" name="damaged"/> Повреждён (скрапкод)</label>
       <label><input type="checkbox" name="access" checked/> Доступ игрокам</label>
+      <label><input type="checkbox" name="placeOnScene" ${canvas?.scene ? "checked" : ""}/> <i class="fa-solid fa-map-pin"></i> Сразу поставить кнопкой на текущей сцене</label>
       <label class="cast"><input type="checkbox" name="cast"/> <i class="fa-solid fa-tower-broadcast"></i> Сразу вывести всем на экран</label>
     </div>
   </div>`;
@@ -61,6 +64,7 @@ export async function quickGenerate() {
           password: v("password").checked,
           damaged: v("damaged").checked,
           access: v("access").checked,
+          placeOnScene: !!v("placeOnScene")?.checked,
           cast: v("cast").checked
         };
       }
@@ -79,6 +83,9 @@ export async function quickGenerate() {
       flags: { [NS]: { [FLAG]: data } }
     });
     refreshCogManager();
+    if (res.placeOnScene && canvas?.scene) {
+      await addSceneCogPin(j.id);
+    }
     const app = openCogitator(j.id, false);
     if (res.cast) {
       await app._lastRenderPromise;

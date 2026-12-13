@@ -365,10 +365,6 @@ export function nightCard(title, body, extra = "") {
   return `<div class="wh-nl-card"><header>${gi("moon")}<b>${esc(title)}</b></header><div class="body">${body}</div>${extra}</div>`;
 }
 
-// ── Кнопка «Ночь» на левой панели: виджет Ужаса скрыт, пока его не откроют ──
-const nightButtonVisible = () => game.user.isGM || game.actors?.some(a => a.isOwner && a.type === "character"
-  && (isNightLord(a) || a.items.some(i => i.type === "trait" && /Отмеченн(ый|ая) Ночью|^Вестник Ночи/i.test(i.name))));
-
 export function registerNightLordsHooks() {
   if (_registered || typeof Hooks === "undefined") return;
   _registered = true;
@@ -544,24 +540,8 @@ export function registerNightLordsHooks() {
     });
   });
 
-  Hooks.on("getSceneControlButtons", (controls) => {
-    try {
-      const toggle = () => {
-        import("./widget.mjs").then(m => m.toggleNightWidget());
-        setTimeout(() => { try { ui.controls?.activate?.({ control: "tokens" }); } catch (e) { /* нет контрола */ } }, 60);
-      };
-      const visible = nightButtonVisible();
-      const tool = { name: "open", title: "Ночь — Ужас сцены (Liber Noctis)", icon: "fa-solid fa-moon", button: true };
-      if (Array.isArray(controls)) {
-        controls.push({ name: "wh-night", title: "Ночь — Ужас сцены", icon: "fa-solid fa-moon", layer: null, visible, activeTool: "open",
-          tools: [{ ...tool, onClick: () => toggle() }] });
-      } else if (controls && typeof controls === "object") {
-        controls["wh-night"] = { name: "wh-night", title: "Ночь — Ужас сцены", icon: "fa-solid fa-moon", order: 97, visible,
-          onChange: (_event, active) => { if (active) toggle(); },
-          tools: { open: { ...tool, order: 1, onChange: () => toggle() } }, activeTool: "open" };
-      }
-    } catch (e) { console.warn("warhammer-dbc | кнопка Ночь", e); }
-  });
+  // Панель «Ночь — Ужас сцены» открывается прямо из «Ауспекса мира» (KPI «Ужас / Свет»),
+  // без отдельной кнопки на левой панели инструментов Foundry.
 }
 registerNightLordsHooks();
 

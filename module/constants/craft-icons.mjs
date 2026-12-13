@@ -106,3 +106,69 @@ export function craftIcon(key) {
   if (gi) return `<i class="craft-ico wh-gi gi-${gi}" aria-hidden="true"></i>`;
   return CRAFT_ICONS[key] || `<i class="craft-ico wh-gi gi-${CRAFT_GI.craft}" aria-hidden="true"></i>`;
 }
+
+// Уникальные живописные RGBA .webp иконки Warhammer 40k (стиль Rogue Trader) для плиток
+// «Что создаём» (5 групп + 32 категории + 4 ксено-категории) и «Что исследуем» (5 видов).
+const RT_BASE = "systems/warhammer-dbc/assets/rogue-trader/";
+export const CRAFT_ART = {
+  // 5 верхних групп «Что создаём»
+  "grp-weapon":     `${RT_BASE}craft/grp-weapon.webp`,
+  "grp-armor":      `${RT_BASE}craft/grp-armor.webp`,
+  "grp-gear":       `${RT_BASE}craft/grp-gear.webp`,
+  "grp-body":       `${RT_BASE}craft/grp-body.webp`,
+  "grp-machine":    `${RT_BASE}craft/grp-machine.webp`,
+  // Оружие (15)
+  improv:           `${RT_BASE}craft/cat-improv.webp`,
+  primWeapon:       `${RT_BASE}craft/cat-primweapon.webp`,
+  firearm:          `${RT_BASE}hud-icons/wpn-rifle.webp`,
+  bolt:             `${RT_BASE}hud-icons/unique/unq-vratine-bolter.webp`,
+  lasPlasma:        `${RT_BASE}hud-icons/vehicle/veh-wpn-plasma.webp`,
+  flamer:           `${RT_BASE}hud-icons/vehicle/veh-wpn-flamer.webp`,
+  launcher:         `${RT_BASE}hud-icons/vehicle/veh-wpn-missile.webp`,
+  grenade:          `${RT_BASE}hud-icons/nat-grenade.webp`,
+  explosive:        `${RT_BASE}craft/cat-explosive.webp`,
+  mechWeapon:       `${RT_BASE}hud-icons/unique/unq-grav-weapon.webp`,
+  chainShock:       `${RT_BASE}hud-icons/wpn-chainsword.webp`,
+  powerWeapon:      `${RT_BASE}hud-icons/unique/unq-sentinel-blade.webp`,
+  psychicW:         `${RT_BASE}craft/cat-psychicw.webp`,
+  ammo:             `${RT_BASE}hud-icons/ammo/ammo-bolt.webp`,
+  weaponMod:        `${RT_BASE}hud-icons/mod/mod-wpn-scope.webp`,
+  // Броня и щиты (5)
+  armor:            `${RT_BASE}hud-icons/arm-carapace.webp`,
+  powerArmor:       `${RT_BASE}hud-icons/arm-power.webp`,
+  exoSuit:          `${RT_BASE}hud-icons/arm-terminator.webp`,
+  armorMod:         `${RT_BASE}hud-icons/mod/mod-arm-plating.webp`,
+  shield:           `${RT_BASE}hud-icons/arm-shield.webp`,
+  // Снаряжение (3)
+  gear:             `${RT_BASE}hud-icons/gear/gear-auspex.webp`,
+  tools:            `${RT_BASE}hud-icons/gear/gear-tool.webp`,
+  systems:          `${RT_BASE}hud-icons/tech/tech-cybertheurgy.webp`,
+  // Импланты и химия (3)
+  bionics:          `${RT_BASE}hud-icons/implant/imp-mechadendrite.webp`,
+  cyber:            `${RT_BASE}hud-icons/implant/imp-cortex.webp`,
+  chem:             `${RT_BASE}hud-icons/drug/drug-poison.webp`,
+  // Машины (6)
+  wheeled:          `${RT_BASE}craft/cat-wheeled.webp`,
+  tracked:          `${RT_BASE}craft/cat-tracked.webp`,
+  walker:           `${RT_BASE}craft/cat-walker.webp`,
+  flyer:            `${RT_BASE}craft/cat-flyer.webp`,
+  skimmer:          `${RT_BASE}craft/cat-skimmer.webp`,
+  demonHull:        `${RT_BASE}craft/cat-demonhull.webp`,
+  // Ксено-категории (Аэльдари / Друкхари)
+  wraithboneGear:   `${RT_BASE}hud-icons/arm-aspect.webp`,
+  eldarRunes:       `${RT_BASE}hud-icons/gear/gear-spirit-stone.webp`,
+  drukhariCraft:    `${RT_BASE}hud-icons/unique/unq-dark-lance.webp`,
+  haemFleshcraft:   `${RT_BASE}hud-icons/unique/unq-haemonculus-scissor.webp`,
+  // «Что исследуем» (5)
+  "res-blueprint":  `${RT_BASE}hud-icons/gear/gear-dataslate.webp`,
+  "res-psychic":    `${RT_BASE}hud-icons/psy/psy-divination.webp`,
+  "res-truename":   `${RT_BASE}hud-icons/psy/psy-daemonology.webp`,
+  "res-lore":       `${RT_BASE}hud-icons/talent/tal-lore.webp`,
+  "res-other":      `${RT_BASE}hud-icons/gear/gear-relic.webp`
+};
+
+export function craftArtIcon(key, fallbackKey = key) {
+  const src = CRAFT_ART[key];
+  if (src) return `<img class="craft-art-ico" src="${src}" alt="" loading="lazy" decoding="async"/>`;
+  return craftIcon(fallbackKey);
+}

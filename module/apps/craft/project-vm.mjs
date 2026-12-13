@@ -8,7 +8,7 @@ import {
   computeCombined, bankFor, reqSkillLabel
 } from "../../constants/craft.mjs";
 import { talentFatigueRules } from "../../constants/talent-mechanics.mjs";
-import { craftIcon } from "../../constants/craft-icons.mjs";
+import { craftIcon, craftArtIcon } from "../../constants/craft-icons.mjs";
 import { buildBioVM } from "./bio-vm.mjs";
 import { canControlCraftActor, canEditCraftProject } from "./store.mjs";
 
@@ -94,9 +94,9 @@ export function buildProjectVM(app, proj, qualityShort) {
   const grpKey = app.catGroup[proj.id] || CAT_GROUPS.find(g => g.keys.includes(proj.categoryKey))?.key || "weapon";
   const catByKey = Object.fromEntries(CRAFT_CATEGORIES.map(c => [c.key, c]));
   const catGroups = CAT_GROUPS.map(g => ({
-    key: g.key, label: g.label, icon: craftIcon(g.icon), active: g.key === grpKey,
+    key: g.key, label: g.label, icon: craftArtIcon(`grp-${g.key}`, g.icon), active: g.key === grpKey,
     hasSel: g.keys.includes(proj.categoryKey),
-    cats: g.keys.filter(k => catByKey[k]).map(k => ({ key: k, label: catByKey[k].label, icon: craftIcon(catByKey[k].icon), selected: k === proj.categoryKey }))
+    cats: g.keys.filter(k => catByKey[k]).map(k => ({ key: k, label: catByKey[k].label, icon: craftArtIcon(k, catByKey[k].icon), selected: k === proj.categoryKey }))
   }));
   const rarityStrip = RARITY_ORDER.map(v => {
     const b = R.category ? bankFromTable(R.category, v) : null;
@@ -178,9 +178,9 @@ export function buildProjectVM(app, proj, qualityShort) {
     crafters: choices, crafterId: proj.crafterId, hasCrafter: !!R.crafter,
     noCrafters: choices.length === 0,
 
-    categories: CRAFT_CATEGORIES.map(c => ({ key: c.key, label: c.label, icon: craftIcon(c.icon), selected: c.key === proj.categoryKey })),
+    categories: CRAFT_CATEGORIES.map(c => ({ key: c.key, label: c.label, icon: craftArtIcon(c.key, c.icon), selected: c.key === proj.categoryKey })),
     categoryAlt: R.category?.alt || "",
-    researchKinds: RESEARCH_KINDS.map(k => ({ ...k, selected: k.key === proj.researchKind })),
+    researchKinds: RESEARCH_KINDS.map(k => ({ ...k, icon: craftArtIcon(`res-${k.key}`, "research"), selected: k.key === proj.researchKind })),
 
     rarity: proj.rarity,
     rarityOptions: RARITY_ORDER.map(v => ({ v, l: RARITY_LABELS[String(v)], selected: v === proj.rarity })),

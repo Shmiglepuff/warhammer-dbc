@@ -105,7 +105,7 @@
       <header class="cwx-ph">{{{@root.icoResearch}}}<span>Что исследуем</span></header>
       <div class="cwx-kinds">
         {{#each p.researchKinds as |k|}}
-        <button type="button" class="cg-raw {{#if k.selected}}active{{/if}}" data-research="{{k.key}}"><span class="hex"><i class="wh-gi gi-{{#if (eq k.key 'blueprint')}}scroll-quill{{else if (eq k.key 'psychic')}}third-eye{{else if (eq k.key 'truename')}}daemon-skull{{else if (eq k.key 'lore')}}open-book{{else}}light-bulb{{/if}}" aria-hidden="true"></i></span><span class="nm">{{k.label}}</span></button>
+        <button type="button" class="cg-raw {{#if k.selected}}active{{/if}}" data-research="{{k.key}}"><span class="hex">{{{k.icon}}}</span><span class="nm">{{k.label}}</span></button>
         {{/each}}
       </div>
       <div class="cwx-hint">Исследование не использует Trade/Common Lore — навык выбирается справа из Знаний мастера.</div>
@@ -141,8 +141,8 @@
         </div>
       </div>
       <div class="cwx-toggles">
-        <label class="cwx-tg {{#if p.improve}}on{{/if}}"><input type="checkbox" name="improve" {{#if p.improve}}checked{{/if}}/><span class="sw"></span><i class="wh-gi gi-upgrade" aria-hidden="true"></i><span>Улучшение<small>−20 к тесту, Банк ÷2</small></span></label>
-        <label class="cwx-tg bad {{#if p.monotony}}on{{/if}}"><input type="checkbox" name="monotony" {{#if p.monotony}}checked{{/if}}/><span class="sw"></span><i class="wh-gi gi-hourglass" aria-hidden="true"></i><span>Монотонность<small>−30 к тесту</small></span></label>
+        <label class="cwx-tg {{#if p.improve}}on{{/if}}"><input type="checkbox" role="switch" switch name="improve" {{#if p.improve}}checked{{/if}}/><span class="sw"></span><i class="wh-gi gi-upgrade" aria-hidden="true"></i><span>Улучшение<small>−20 к тесту, Банк ÷2</small></span></label>
+        <label class="cwx-tg bad {{#if p.monotony}}on{{/if}}"><input type="checkbox" role="switch" switch name="monotony" {{#if p.monotony}}checked{{/if}}/><span class="sw"></span><i class="wh-gi gi-hourglass" aria-hidden="true"></i><span>Монотонность<small>−30 к тесту</small></span></label>
       </div>
     </section>
 

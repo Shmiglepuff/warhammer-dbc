@@ -156,10 +156,44 @@ export function generateCogitator(opts = {}) {
   ].filter(l => l != null).join("\n");
 
   const mkPage = (id, name, body, extra = {}) => ({
-    id, name, title: name.toUpperCase(), body, color: "", prompt: "ВВЕДИТЕ КОМАНДУ:", links: [],
+    id, name, title: name.toUpperCase(), body, color: "", prompt: "ВВЕДИТЕ КОМАНДУ:", links: [], actions: [],
     image: "", input: false, inputShared: false, inputText: "", entries: {}, ...extra
   });
-  const out = [mkPage(home.id, home.name, homeBody, { links: vault ? [{ token: "", command: pwd, target: vault.id }] : [] })];
+  const presetActions = {
+    imperial: [
+      { id: rid(), type: "sceneDoors", label: "Гермошлюзы сектора", onLabel: "ОТКРЫТЫ", offLabel: "ЗАПЕРТЫ", state: false, locked: true, text: "Команда переведена на приводы переборок сектора." },
+      { id: rid(), type: "clue", label: "Выгрузить сводку в чат", locked: false, claimed: false, text: `Узел ${title} (${owner}): обнаружен журнал доступа и маршруты обхода охраны.` }
+    ],
+    mechanicus: [
+      { id: rid(), type: "toggle", label: "Автотурели и протоколы защиты", onLabel: "ОТКЛЮЧЕНЫ", offLabel: "АКТИВНЫ", state: false, locked: true, text: "Машинный дух обороны переведён в режим ожидания." },
+      { id: rid(), type: "clue", label: "Считать литанию диагностики", locked: false, claimed: false, text: `Диагностический дамп ${title}: зафиксирован перегрев магистрали и резервный обходной канал.` }
+    ],
+    military: [
+      { id: rid(), type: "alarm", label: "Вокс-сирена боевой тревоги", onLabel: "ТРЕВОГА", offLabel: "ТИШИНА", state: false, locked: false, text: "Внутренние вокс-ретрансляторы передают сигнал общего сбора гарнизона!" },
+      { id: rid(), type: "clue", label: "Переслать вокс-перехват", locked: true, claimed: false, text: `Перехват ${title}: зашифрованные координаты эвакуации и позывные штаба.` }
+    ],
+    medical: [
+      { id: rid(), type: "sceneDoors", label: "Карантинный затвор медблока", onLabel: "СНЯТ", offLabel: "ГЕРМЕТИЧЕН", state: false, locked: true, text: "Магнитные замки карантинной зоны переключены через медицинский терминал." },
+      { id: rid(), type: "clue", label: "Распечатать медпротокол", locked: false, claimed: false, text: `Выписка медблока ${title}: зафиксирован аномальный токсин и список изолированных лиц.` }
+    ],
+    ship: [
+      { id: rid(), type: "sceneDoors", label: "Переборки палубы", onLabel: "ОТКРЫТЫ", offLabel: "ЗАДРАЕНЫ", state: false, locked: true, text: "Приводы палубных переборок выполнили команду мостика." },
+      { id: rid(), type: "clue", label: "Выгрузить навигационный лог", locked: false, claimed: false, text: `Бортжурнал ${title}: последние варп-координаты и отметки об отклонении курса.` }
+    ],
+    admin: [
+      { id: rid(), type: "toggle", label: "Печать допуска архива", onLabel: "СНЯТА", offLabel: "АКТИВНА", state: false, locked: true, text: "Электронная печать Администратума изменена." },
+      { id: rid(), type: "clue", label: "Снять выписку реестра", locked: false, claimed: false, text: `Реестр ${title}: учётные номера грузов, должники десятины и адреса складов.` }
+    ],
+    heretic: [
+      { id: rid(), type: "alarm", label: "Варп-маяк и рунический импульс", onLabel: "АКТИВЕН", offLabel: "ПОГАШЕН", state: false, locked: true, text: "Из динамиков когитатора вырывается искажённый скрапкод — поблизости отзывается Эмпирей." },
+      { id: rid(), type: "clue", label: "Извлечь осквернённые шифры", locked: true, claimed: false, text: `Тёмный архив ${title}: имена связных культа и время следующего собрания.` }
+    ]
+  };
+  const homeActions = presetActions[opts.preset] || presetActions.imperial;
+  const out = [mkPage(home.id, home.name, homeBody, {
+    links: vault ? [{ token: "", command: pwd, target: vault.id }] : [],
+    actions: homeActions
+  })];
   for (const p of pages) {
     const body = `${banner(p.name)}\n\n${SECTIONS[p.key].body(ctx)}\n\n${rule("-")}\n  【L:${home.id}:0】[0] НАЗАД В МЕНЮ【/L】`;
     out.push(mkPage(p.id, p.name, body));
@@ -170,7 +204,8 @@ export function generateCogitator(opts = {}) {
   }
 
   return {
-    title, theme: { ...P.theme }, clickableTokens: false,
+    title, theme: { ...P.theme }, clickableTokens: true,
+    hackedPages: [],
     binaryAccess: { techpriest: true, users: [] },
     security: opts.security || "mid", hackable: true,
     preset: opts.preset || "imperial", password: pwd,

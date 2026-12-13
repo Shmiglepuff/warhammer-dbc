@@ -27,15 +27,15 @@
 
   <footer class="wh-nx-actions" data-card-tool>
     {{#if @root.isGM}}
-      <button type="button" class="wh-nx-act vis {{#if open}}on{{/if}}" data-toggleopen="{{id}}" data-tooltip="{{#if open}}Скрыть сцену от игроков (закрыть переход){{else}}Открыть сцену игрокам в Нексусе{{/if}}">
+      <button type="button" class="wh-nx-act vis {{#if open}}on{{/if}}" data-toggleopen="{{id}}" data-tooltip="{{#if open}}Скрыть сцену от игроков (закрыть переход){{else}}Открыть сцену игрокам в Нексусе{{/if}}" aria-label="{{#if open}}Скрыть сцену{{else}}Открыть сцену{{/if}}">
         <i class="fa-solid {{#if open}}fa-lock{{else}}fa-door-open{{/if}}"></i>
         <span>{{#if open}}Скрыть{{else}}Открыть{{/if}}</span>
       </button>
-      <button type="button" class="wh-nx-act" data-view="{{id}}" data-tooltip="Открыть сцену только на вашем экране (не переводя игроков)">
+      <button type="button" class="wh-nx-act" data-view="{{id}}" data-tooltip="Открыть сцену только на вашем экране (не переводя игроков)" aria-label="Обзор сцены">
         <i class="fa-solid fa-eye"></i>
         <span>Обзор</span>
       </button>
-      <button type="button" class="wh-nx-act {{#if isActive}}on{{/if}}" data-activate="{{id}}" data-tooltip="Сделать сцену активной для всех игроков">
+      <button type="button" class="wh-nx-act {{#if isActive}}on{{/if}}" data-activate="{{id}}" data-tooltip="Сделать сцену активной для всех игроков" aria-label="Активировать для всех">
         <i class="fa-solid fa-bolt"></i>
         <span>Для всех</span>
       </button>
@@ -58,7 +58,7 @@
       </details>
       {{/unless}}
     {{else}}
-      <button type="button" class="wh-nx-act full" data-peek="{{id}}" data-tooltip="Посмотреть сцену без перемещения своего токена">
+      <button type="button" class="wh-nx-act full" data-peek="{{id}}" data-tooltip="Посмотреть сцену без перемещения своего токена" aria-label="Посмотреть сцену">
         <i class="fa-solid fa-eye"></i>
         <span>Посмотреть сцену</span>
       </button>
@@ -67,15 +67,15 @@
 
   {{#if @root.editMode}}
   <div class="wh-nx-editrow" data-card-tool>
-    <button type="button" class="wh-nx-act {{#if hasEntry}}on{{/if}}" data-setentry="{{id}}" data-tooltip="Задать точку входа по выбранному токену">
+    <button type="button" class="wh-nx-act {{#if hasEntry}}on{{/if}}" data-setentry="{{id}}" data-tooltip="Задать точку входа по выбранному токену" aria-label="Точка входа">
       <i class="fa-solid fa-flag"></i><span>Точка входа</span>
     </button>
     {{#if subId}}
-    <button type="button" class="wh-nx-act" data-unassign="{{id}}" data-group="{{groupId}}" data-tooltip="Вынуть из подгруппы">
+    <button type="button" class="wh-nx-act" data-unassign="{{id}}" data-group="{{groupId}}" data-tooltip="Вынуть из подгруппы" aria-label="Вынуть из подгруппы">
       <i class="fa-solid fa-arrow-turn-up"></i><span>Вверх</span>
     </button>
     {{/if}}
-    <button type="button" class="wh-nx-act bad" data-remove="{{id}}" data-group="{{groupId}}" data-tooltip="Убрать из группы">
+    <button type="button" class="wh-nx-act bad" data-remove="{{id}}" data-group="{{groupId}}" data-tooltip="Убрать из группы" aria-label="Убрать из группы">
       <i class="fa-solid fa-xmark"></i><span>Убрать</span>
     </button>
   </div>

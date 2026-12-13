@@ -12,7 +12,7 @@ import { scrapText, buildCogStyle, safeImgUrl, renderBody } from "./render-text.
 import { bootLines, runBoot, typeOut } from "./effects.mjs";
 import { CogCast, clearCastScrapFor } from "./cast.mjs";
 import { showBodyContextMenu, openLinkDialog, openPasswordDialog, wireEditListeners } from "./authoring.mjs";
-import { findHackerActor, runCogitatorHack, saveCogitatorDiary } from "./hack.mjs";
+import { findHackerActor, runCogitatorHack, saveCogitatorDiary, runCogitatorAction } from "./hack.mjs";
 
 const _sessionState = new Map();
 function _getSessionEntry(journalId) {
@@ -86,6 +86,16 @@ export class CogitatorConsole extends WhAppBase {
           }
         },
         {
+          action: "cog-pin",
+          icon: "fa-solid fa-map-pin",
+          label: "Кнопкой на сцену",
+          onClick: () => {
+            import("./scene-pins.mjs")
+              .then(m => m.startPinPlacement(this.journalId))
+              .catch(err => console.warn("warhammer-dbc | cog-pin:", err));
+          }
+        },
+        {
           action: "cog-cast",
           icon: "fa-solid fa-tower-broadcast",
           label: "Всем на экран",
@@ -139,6 +149,22 @@ export class CogitatorConsole extends WhAppBase {
     this.render(false);
   }
 
+  _isPageUnlocked(d, pageId) {
+    if (!pageId) return false;
+    if (this.unlocked.has(pageId)) return true;
+    return Array.isArray(d?.hackedPages) && d.hackedPages.includes(pageId);
+  }
+  async _resetHacks() {
+    if (!game.user.isGM || !this.journal) return;
+    this.unlocked.clear();
+    this.found = [];
+    this.foundPage = null;
+    await this.journal.update({ [`flags.${NS}.${FLAG}.hackedPages`]: [] });
+    this.cmdMsg = "> СИСТЕМА ЗАЩИТЫ ВОССТАНОВЛЕНА";
+    if (this.rendered) this.render(false);
+  }
+  async _runAction(actionId) { return runCogitatorAction(this, actionId); }
+
   _lockLeft() { return Math.max(0, Math.ceil((this.lockUntil - Date.now()) / 1000)); }
   _hacker() { return findHackerActor(); }
   async _hack() { return runCogitatorHack(this); }
@@ -189,6 +215,11 @@ export class CogitatorConsole extends WhAppBase {
           ...page,
           prompt: page.prompt ?? "ВВЕДИТЕ КОМАНДУ:",
           links: (page.links || []).map((lk, i) => ({ idx: i, token: lk.token, command: lk.command || "", target: lk.target })),
+          actions: (page.actions || []).map((a, i) => ({
+            idx: i, id: a.id, label: a.label || "", type: a.type || "toggle",
+            locked: !!a.locked, onLabel: a.onLabel || "ВКЛ", offLabel: a.offLabel || "ВЫКЛ",
+            text: a.text || "", isToggleLike: a.type !== "clue"
+          })),
           pageOptions: d.pages.map(pp => ({ id: pp.id, name: pp.name }))
         } : null,
         pageOptions: d.pages.map(pp => ({ id: pp.id, name: pp.name }))
@@ -213,18 +244,53 @@ export class CogitatorConsole extends WhAppBase {
       : [];
     const pageChanged = this._typedPage !== page?.id;
     const boot = !this._booted;
-    const hasSecrets = /【B】/.test(page?.body || "") || (page?.links || []).some(l => !l.token && l.command);
+    const pageUnlocked = this._isPageUnlocked(d, page?.id);
+    const hasHackedAny = (Array.isArray(d?.hackedPages) && d.hackedPages.length > 0) || this.unlocked.size > 0;
+    const hasLockedActions = (page?.actions || []).some(a => a.locked);
+    const hasSecrets = /【B】/.test(page?.body || "") || (page?.links || []).some(l => !l.token && l.command) || hasLockedActions;
+    const namesById = Object.fromEntries((d?.pages || []).map(p => [p.id, p.name]));
+    const seenTargets = new Set();
+    const navButtons = [];
+    for (const c of pageCommands(page)) {
+      if (!c.target || seenTargets.has(c.target)) continue;
+      // Не раскрываем скрытые парольные ссылки в панели навигации (если страница ещё не взломана)
+      const isHiddenPass = (page?.links || []).some(l => l.target === c.target && !l.token && l.command);
+      if (isHiddenPass && !gmView && !pageUnlocked) continue;
+      seenTargets.add(c.target);
+      navButtons.push({
+        cmd: c.cmd,
+        target: c.target,
+        label: namesById[c.target] || c.cmd.toUpperCase()
+      });
+    }
+    const showBack = Boolean(d?.startPage && page?.id && d.startPage !== page.id && !seenTargets.has(d.startPage));
+    const actionButtons = (page?.actions || []).map(a => {
+      const blocked = Boolean(a.locked) && !gmView && !pageUnlocked;
+      const active = a.type === "clue" ? !!a.claimed : !!a.state;
+      const badge = blocked
+        ? "ЗАБЛОК."
+        : (a.type === "clue" ? (active ? "ИЗВЛЕЧЕНО" : "В ЧАТ") : (active ? (a.onLabel || "ВКЛ") : (a.offLabel || "ВЫКЛ")));
+      const icon = blocked ? "fa-lock"
+        : a.type === "clue" ? (active ? "fa-check" : "fa-file-export")
+        : a.type === "sceneDoors" ? (active ? "fa-door-open" : "fa-door-closed")
+        : a.type === "alarm" ? "fa-triangle-exclamation"
+        : (active ? "fa-toggle-on" : "fa-toggle-off");
+      return { id: a.id, label: a.label, type: a.type, blocked, active, badge, icon };
+    });
     return {
       edit: false, isGM, asPlayer,
       boot, typeIt: pageChanged && !boot, pageId: page?.id || "",
       bootLines: boot ? bootLines(d) : [],
       broadcasting: isGM && CogCast.isCasting(this.journalId),
-      hackable: d?.hackable !== false && hasSecrets && !this.unlocked.has(page?.id),
+      hackable: d?.hackable !== false && hasSecrets && !pageUnlocked,
+      hasHackedAny,
+      pageUnlocked,
       infoWard: Math.max(0, Math.trunc(Number(d?.infoWard) || 0)),
       secLabel: secLabel(d?.security), lockLeft: this._lockLeft(), alarm: this._alarm,
       found: this.foundPage === page?.id ? this.found : [],
       imageUrl: safeImgUrl(page?.image || ""),
-      bodyHtml: renderBody(page, { clickable: !!d?.clickableTokens, qualifies, gmView, unlocked: this.unlocked.has(page?.id) }),
+      bodyHtml: renderBody(page, { clickable: d?.clickableTokens !== false, qualifies, gmView, unlocked: pageUnlocked }),
+      navButtons, showBack, actionButtons,
       inputPage, inputShared, inputValue, diaryEntries,
       prompt: (page?.prompt ?? "ВВЕДИТЕ КОМАНДУ:"),
       cmdMsg: this.cmdMsg || "",
@@ -282,10 +348,18 @@ export class CogitatorConsole extends WhAppBase {
         }, 1000);
       }
       el.querySelector("[data-act=hack]")?.addEventListener("click", () => this._hack());
+      el.querySelector("[data-act=reset-hacks]")?.addEventListener("click", () => this._resetHacks());
+      el.querySelector("[data-act=pin-scene]")?.addEventListener("click", () => {
+        import("./scene-pins.mjs").then(m => m.startPinPlacement(this.journalId)).catch(() => {});
+      });
+      el.querySelectorAll("[data-cog-action]").forEach(b => b.addEventListener("click", () => this._runAction(b.dataset.cogAction)));
       el.querySelector("[data-act=caststop]")?.addEventListener("click", () => { CogCast.stop(); this.render(false); });
       if (game.user.isGM && CogCast.isCasting(this.journalId)) CogCast.page(this);
-      const cmdInput = el.querySelector(".cog-hidden-input");
+      const cmdInput = el.querySelector(".cog-cmd-input") || el.querySelector(".cog-hidden-input");
       const echo = el.querySelector(".cog-echo");
+      el.querySelector("[data-act=submit-cmd]")?.addEventListener("click", () => {
+        if (cmdInput) this._submitCommand(cmdInput.value);
+      });
       if (cmdInput) {
         const focus = () => { try { cmdInput.focus(); } catch { /* ignore */ } };
         if (!el.querySelector(".cog-input")) setTimeout(focus, 30);
@@ -295,7 +369,7 @@ export class CogitatorConsole extends WhAppBase {
           else if (ev.key === "Escape") { cmdInput.value = ""; if (echo) echo.textContent = ""; }
         });
         screen?.addEventListener("mousedown", (e) => {
-          if (e.target.closest("a,button,input,textarea")) return;
+          if (e.target.closest("a,button,input,textarea,select")) return;
           setTimeout(focus, 0);
         });
       }
@@ -386,6 +460,7 @@ if (typeof Hooks !== "undefined") {
       clearCastScrapFor(doc.id);
       CogCast.stop();
     }
+    import("./scene-pins.mjs").then(m => m.cleanupPinsForJournal(doc.id)).catch(() => {});
     refreshCogManager();
   });
 }

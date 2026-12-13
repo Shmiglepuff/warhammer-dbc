@@ -53,10 +53,20 @@ export async function runCogitatorHack(app) {
     const title = esc(d.title || app.journal?.name || "Когитатор");
     if (ok) {
       app.unlocked.add(page.id);
+      // Персистентная синхронизация взлома на всю партию (через флаг журнала)
+      const prevHacked = Array.isArray(d.hackedPages) ? d.hackedPages : [];
+      if (!prevHacked.includes(page.id)) {
+        if (game.user.isGM || app.journal?.isOwner) {
+          await app.journal.update({ [`flags.${NS}.${FLAG}.hackedPages`]: [...prevHacked, page.id] });
+        } else {
+          sendGmRequest("cogitatorHackUnlock", { journalId: app.journalId, pageId: page.id })
+            .catch(err => console.warn("warhammer-dbc | cogitatorHackUnlock:", err));
+        }
+      }
       const names = Object.fromEntries((d.pages || []).map(p => [p.id, p.name]));
       app.foundPage = page.id;
       app.found = (page.links || []).filter(l => !l.token && l.command && l.target).map(l => `${l.command} → ${names[l.target] || "?"}`);
-      app.cmdMsg = `> ВЗЛОМ УСПЕШЕН (${tRes.deg} ст.)${app.found.length ? "" : (/【B】/.test(page.body || "") ? ": ДАННЫЕ РАСШИФРОВАНЫ" : ": СКРЫТЫХ ДАННЫХ НЕТ")}`;
+      app.cmdMsg = `> ВЗЛОМ УСПЕШЕН (${tRes.deg} ст.)${app.found.length ? "" : (/【B】/.test(page.body || "") || (page.actions || []).some(a => a.locked) ? ": ДАННЫЕ И СИСТЕМЫ РАЗБЛОКИРОВАНЫ" : ": СКРЫТЫХ ДАННЫХ НЕТ")}`;
       app._typedPage = null;
     } else {
       const failMag = tRes.success ? 1 : Math.max(1, tRes.deg);
@@ -122,4 +132,69 @@ export async function saveCogitatorDiary(app, text) {
     }
     if (app.rendered) app.render(false);
   }
+}
+
+export async function runCogitatorAction(app, actionId) {
+  const j = app.journal;
+  const d = j ? getCog(j) : null;
+  const page = app._page(d, app.currentPageId);
+  const act = (page?.actions || []).find(a => a.id === actionId);
+  if (!j || !d || !page || !act) return;
+
+  const isGM = Boolean(game.user.isGM && !app.asPlayer);
+  const pageUnlocked = app._isPageUnlocked(d, page.id);
+  if (act.locked && !isGM && !pageUnlocked) {
+    app.cmdMsg = "> ДОСТУП ЗАПРЕЩЁН: ТРЕБУЕТСЯ ВЗЛОМ СИСТЕМЫ";
+    if (app.rendered) app.render(false);
+    return;
+  }
+
+  const nextState = act.type === "clue" ? true : !act.state;
+  const stateLabel = act.type === "clue"
+    ? "ИЗВЛЕЧЕНО"
+    : (nextState ? (act.onLabel || "ВКЛ") : (act.offLabel || "ВЫКЛ"));
+
+  try {
+    if (game.user.isGM || j.isOwner) {
+      const pages = foundry.utils.deepClone(d.pages || []);
+      const pg = pages.find(p => p.id === page.id);
+      const targetAct = (pg?.actions || []).find(a => a.id === actionId);
+      if (targetAct) {
+        if (targetAct.type === "clue") targetAct.claimed = true;
+        else targetAct.state = nextState;
+      }
+      if (act.type === "sceneDoors" && game.user.isGM) {
+        const sc = canvas?.scene || game.scenes?.active;
+        const doorWalls = (sc?.walls || []).filter(w => Number(w.door) > 0);
+        if (doorWalls.length) {
+          const ds = nextState ? (CONST.WALL_DOOR_STATES?.OPEN ?? 1) : (CONST.WALL_DOOR_STATES?.CLOSED ?? 0);
+          await sc.updateEmbeddedDocuments("Wall", doorWalls.map(w => ({ _id: w.id, ds })));
+        }
+      }
+      await j.update({ [`flags.${NS}.${FLAG}.pages`]: pages });
+    } else {
+      await sendGmRequest("cogitatorAction", { journalId: app.journalId, pageId: page.id, actionId });
+    }
+
+    const actor = app._hacker();
+    const title = esc(d.title || j.name || "Когитатор");
+    const tone = act.type === "alarm" && nextState ? "bad" : "ok";
+    const ico = act.type === "clue" ? "fa-file-shield"
+      : act.type === "sceneDoors" ? (nextState ? "fa-door-open" : "fa-door-closed")
+      : act.type === "alarm" ? "fa-triangle-exclamation"
+      : "fa-microchip";
+    await ChatMessage.create({
+      speaker: actor ? ChatMessage.getSpeaker({ actor }) : ChatMessage.getSpeaker(),
+      content: `<div class="wh-cog-hackmsg ${tone}"><b><i class="fa-solid ${ico}"></i> Когитатор «${title}» — ${esc(act.label)}</b>`
+        + `<div>Статус: <b>${esc(stateLabel)}</b></div>`
+        + (act.text ? `<div>${esc(act.text)}</div>` : "")
+        + `</div>`
+    });
+    app.cmdMsg = `> ${String(act.label || "СИСТЕМА").toUpperCase()}: ${stateLabel}`;
+    if (act.type === "alarm" && nextState) app._alarm = true;
+  } catch (err) {
+    console.error("warhammer-dbc | runCogitatorAction:", err);
+    app.cmdMsg = "> ОШИБКА ВЫПОЛНЕНИЯ КОМАНДЫ";
+  }
+  if (app.rendered) app.render(false);
 }

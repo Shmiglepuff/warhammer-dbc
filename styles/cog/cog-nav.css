@@ -668,21 +668,36 @@
 .wh-sd-meta b { color: var(--sd-title); }
 .wh-sd-meta .is-cbt { color: var(--sd-rim-hi); font-weight: 700; }
 
-.wh-sd-quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.wh-sd-cmd-title {
+  display: flex; align-items: center; gap: 6px;
+  margin-top: 1px;
+  font: 700 8px/1 var(--wf-data, "WH Tektur", sans-serif);
+  letter-spacing: 0.16em; text-transform: uppercase;
+  color: var(--sd-muted);
+}
+.wh-sd-cmd-title::before,
+.wh-sd-cmd-title::after {
+  content: ""; flex: 1 1 auto; height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--sd-rim) 48%, transparent), transparent);
+}
+.wh-sd-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
 .wh-sd-qbtn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
-  height: 28px; padding: 0 4px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  height: 29px; padding: 0 7px; cursor: pointer; min-width: 0;
   border: 1px solid transparent;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
   border-image-slice: 26 34 26 34 fill;
   border-image-width: 5px 7px;
   border-image-repeat: stretch;
   background: transparent;
-  color: var(--sd-title); font: 600 10px/1 var(--wf-label, "WH Oswald", sans-serif);
-  letter-spacing: 0.04em;
+  color: var(--sd-title); font: 600 10.5px/1 var(--wf-label, "WH Oswald", sans-serif);
+  letter-spacing: 0.04em; text-transform: uppercase;
+  white-space: nowrap; overflow: hidden;
   transition: filter 0.14s ease, color 0.14s ease;
 }
-.wh-sd-qbtn i { color: var(--sd-rim-hi); }
+.wh-sd-qbtn span { overflow: hidden; text-overflow: ellipsis; }
+.wh-sd-qbtn-wide { grid-column: 1 / -1; }
+.wh-sd-qbtn i { flex: 0 0 auto; font-size: 11px; color: var(--sd-rim-hi); }
 .wh-sd-qbtn:hover { filter: brightness(1.24) drop-shadow(0 0 6px var(--sd-glow)); color: #ffffff; }
 
 /* ── 5. Единая верхне-центральная крылатая балка Картографа (#wh-sector .sx-handle.sx-winged) ─ */

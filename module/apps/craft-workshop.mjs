@@ -444,8 +444,18 @@ export class CraftWorkshop extends BaseApp {
 }
 
 let _instance = null;
-export function openCraftWorkshop() {
+export function openCraftWorkshop(actor = null) {
   if (!_instance) _instance = new CraftWorkshop();
+  if (actor?.id) {
+    _instance._loadFromWorld();
+    const ownProj = _instance.projects.find(p => p?.crafterId === actor.id);
+    if (ownProj) {
+      _instance.activeId = ownProj.id;
+      _writeSavedActiveId(ownProj.id);
+    } else if (_instance.projects.length === 1 && _instance.projects[0]?._draft) {
+      _instance.projects[0].crafterId = actor.id;
+    }
+  }
   _instance.render({ force: true });
   return _instance;
 }

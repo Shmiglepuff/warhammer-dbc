@@ -1,51 +1,116 @@
-{{!-- Менеджер когитаторов: папки с карточками-превью (экран стартовой страницы
-     в цветах темы), быстрый генератор и трансляция «всем на экран». --}}
+{{!-- Менеджер когитаторов: поиск, фильтры, кнопки на текущей сцене, стартовые пресеты и папки. --}}
 <div class="wh-cog-mgr">
   {{#if isGM}}
-  <div class="wh-cog-mgr-head">
-    <button type="button" class="cg-raw cgm-quick" data-act="quick"><i class="fa-solid fa-bolt"></i><span><b>Быстрый когитатор</b><small>пресет → готовый терминал за секунду</small></span></button>
-    <button type="button" class="cg-raw cgm-btn" data-act="create"><i class="fa-solid fa-plus"></i>Пустой</button>
-    <button type="button" class="cg-raw cgm-btn" data-act="createfolder"><i class="fa-solid fa-folder-plus"></i>Папка</button>
-    {{#if casting}}<button type="button" class="cg-raw cgm-btn cast-on" data-act="caststop"><span class="led"></span>Остановить трансляцию</button>{{/if}}
+  <div class="wh-cog-mgr-head" role="toolbar" aria-label="Управление когитаторами">
+    <button type="button" class="cg-raw cgm-quick" data-act="quick"><i class="fa-solid fa-bolt" aria-hidden="true"></i><span><b>Быстрый когитатор</b><small>пресет + действия + кнопка на сцену за секунду</small></span></button>
+    <button type="button" class="cg-raw cgm-btn" data-act="create"><i class="fa-solid fa-plus" aria-hidden="true"></i><span>Пустой</span></button>
+    <button type="button" class="cg-raw cgm-btn" data-act="createfolder"><i class="fa-solid fa-folder-plus" aria-hidden="true"></i><span>Папка</span></button>
+    {{#if casting}}<button type="button" class="cg-raw cgm-btn cast-on" data-act="caststop"><span class="led"></span><span>Стоп эфир</span></button>{{/if}}
   </div>
   {{/if}}
+
+  <div class="cgm-subbar">
+    <label class="cgm-search">
+      <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+      <input type="search" data-cog-search value="{{query}}" placeholder="Поиск когитатора по названию или содержимому…" spellcheck="false"/>
+    </label>
+    <div class="cgm-filters" role="group" aria-label="Фильтр когитаторов">
+      <button type="button" class="cg-raw cgm-flt {{#if (eq filter 'all')}}on{{/if}}" data-cog-filter="all" aria-pressed="{{#if (eq filter 'all')}}true{{else}}false{{/if}}">Все <em>{{totalCount}}</em></button>
+      {{#if hasScene}}<button type="button" class="cg-raw cgm-flt {{#if (eq filter 'scene')}}on{{/if}}" data-cog-filter="scene" aria-pressed="{{#if (eq filter 'scene')}}true{{else}}false{{/if}}"><i class="fa-solid fa-map-pin" aria-hidden="true"></i> На сцене <em>{{sceneCount}}</em></button>{{/if}}
+      {{#if isGM}}<button type="button" class="cg-raw cgm-flt {{#if (eq filter 'players')}}on{{/if}}" data-cog-filter="players" aria-pressed="{{#if (eq filter 'players')}}true{{else}}false{{/if}}"><i class="fa-solid fa-eye" aria-hidden="true"></i> Игрокам <em>{{playersCount}}</em></button>{{/if}}
+    </div>
+  </div>
+
+  {{#if scenePins.length}}
+  <section class="cgm-scenebar">
+    <div class="cgm-scenebar-h">
+      <i class="fa-solid fa-map-location-dot" aria-hidden="true"></i>
+      <span>Кнопки на сцене: <b>{{sceneName}}</b></span>
+      <em>{{scenePins.length}}</em>
+    </div>
+    <div class="cgm-scenepins">
+      {{#each scenePins as |sp|}}
+      <div class="cgm-spin {{#if sp.hidden}}is-hidden{{/if}}" style="--tf:{{sp.fg}};">
+        <button type="button" class="cg-raw cgm-spin-main" data-pin-pan="{{sp.id}}" title="Навести камеру на кнопку">
+          <span class="cgm-spin-led"></span>
+          <i class="fa-solid {{sp.icon}}" aria-hidden="true"></i>
+          <span>{{sp.label}}</span>
+          {{#if sp.locked}}<i class="fa-solid fa-lock cgm-spin-st" aria-hidden="true"></i>{{/if}}
+        </button>
+        <button type="button" class="cg-raw cgm-spin-ic" data-open="{{sp.journalId}}" title="Открыть консоль" aria-label="Открыть консоль"><i class="fa-solid fa-terminal"></i></button>
+        {{#if ../isGM}}
+        <button type="button" class="cg-raw cgm-spin-ic {{#unless sp.hidden}}on{{/unless}}" data-pin-vis="{{sp.id}}" title="{{#if sp.hidden}}Показать игрокам{{else}}Скрыть от игроков{{/if}}" aria-label="Видимость"><i class="fa-solid {{#if sp.hidden}}fa-eye-slash{{else}}fa-eye{{/if}}"></i></button>
+        <button type="button" class="cg-raw cgm-spin-ic del" data-pin-del="{{sp.id}}" title="Убрать со сцены" aria-label="Убрать со сцены"><i class="fa-solid fa-xmark"></i></button>
+        {{/if}}
+      </div>
+      {{/each}}
+    </div>
+  </section>
+  {{/if}}
+
   <div class="wh-cog-mgr-list">
+    {{#if showStarter}}
+    <section class="cgm-starter">
+      <header class="cgm-starter-h">
+        <i class="fa-solid fa-microchip" aria-hidden="true"></i>
+        <span>Быстрый старт — выберите тип когитатора</span>
+        <em>создаст терминал с разделами, рычагами и кнопкой на сцену</em>
+      </header>
+      <div class="cgm-starter-grid">
+        {{#each starterPresets as |pr|}}
+        <button type="button" class="cg-raw cgm-preset-card" data-starter-preset="{{pr.key}}" style="--pc:{{pr.fg}};">
+          <span class="cgm-preset-ic"><i class="fa-solid {{pr.icon}}" aria-hidden="true"></i></span>
+          <b>{{pr.label}}</b>
+          <small>{{pr.desc}}</small>
+        </button>
+        {{/each}}
+      </div>
+    </section>
+    {{/if}}
+
     {{#each groups as |g|}}
     <details class="wh-cog-folder" open data-dropfolder="{{g.id}}">
       <summary class="wh-cog-folder-head">
-        <i class="fa-solid fa-folder-open"></i><span class="wh-cog-folder-name">{{g.name}}</span><em>{{g.rows.length}}</em>
-        {{#if (and ../isGM g.deletable)}}<button type="button" class="cg-raw wh-cog-folderdel" data-delfolder="{{g.id}}" data-tooltip="Удалить папку (когитаторы в корень)"><i class="fa-solid fa-xmark"></i></button>{{/if}}
+        <i class="fa-solid fa-folder-open" aria-hidden="true"></i><span class="wh-cog-folder-name">{{g.name}}</span><em>{{g.rows.length}}</em>
+        {{#if (and ../isGM g.deletable)}}<button type="button" class="cg-raw wh-cog-folderdel" data-delfolder="{{g.id}}" title="Удалить папку (когитаторы в корень)" aria-label="Удалить папку"><i class="fa-solid fa-xmark"></i></button>{{/if}}
       </summary>
       <div class="cgm-grid">
       {{#each g.rows as |c|}}
-      <div class="cgm-card {{#if c.casting}}casting{{/if}}" style="--tf:{{c.fg}}; --tb:{{c.bg}};">
-        <div class="cgm-screen" data-open="{{c.id}}" data-tooltip="Открыть консоль">
+      <div class="cgm-card {{#if c.casting}}casting{{/if}} {{#if c.onScene}}on-scene{{/if}}" style="--tf:{{c.fg}}; --tb:{{c.bg}};">
+        <div class="cgm-screen" data-open="{{c.id}}" title="Открыть консоль">
           <pre>{{c.preview}}</pre>
           <span class="cgm-scan"></span>
-          {{#if c.casting}}<span class="cgm-onair"><span class="led"></span>В ЭФИРЕ</span>{{/if}}
+          <div class="cgm-badges">
+            {{#if c.casting}}<span class="cgm-badge air"><span class="led"></span>ЭФИР</span>{{/if}}
+            {{#if c.onScene}}<span class="cgm-badge pin"><i class="fa-solid fa-map-pin"></i> СЦЕНА{{#if (gt c.pinCount 1)}} ×{{c.pinCount}}{{/if}}</span>{{/if}}
+            {{#if c.hacked}}<span class="cgm-badge ok"><i class="fa-solid fa-unlock"></i> ВЗЛОМАН</span>{{/if}}
+          </div>
         </div>
         <div class="cgm-info">
-          {{#if ../../isGM}}<span class="wh-cog-drag" draggable="true" data-cogid="{{c.id}}" data-tooltip="Перетащите в папку"><i class="fa-solid fa-grip-vertical"></i></span>{{/if}}
-          <i class="fa-solid {{c.icon}} cgm-ico"></i>
-          <div class="cgm-name"><b>{{c.title}}</b><small>{{c.pages}} стр. · защита {{c.sec}}</small></div>
+          {{#if ../../isGM}}<span class="wh-cog-drag" draggable="true" data-cogid="{{c.id}}" title="Перетащите в папку"><i class="fa-solid fa-grip-vertical"></i></span>{{/if}}
+          <span class="cgm-ico-box"><i class="fa-solid {{c.icon}} cgm-ico" aria-hidden="true"></i></span>
+          <div class="cgm-name"><b>{{c.title}}</b><small>{{c.pages}} стр. · защита {{c.sec}}{{#if c.actionsCount}} · {{c.actionsCount}} действ.{{/if}}</small></div>
         </div>
-        <div class="cgm-actions">
-          <button type="button" class="cg-raw" data-open="{{c.id}}" data-tooltip="Открыть"><i class="fa-solid fa-terminal"></i></button>
+        <div class="cgm-actions" role="group" aria-label="Действия с {{c.title}}">
+          <button type="button" class="cg-raw pri" data-open="{{c.id}}" title="Открыть консоль" aria-label="Открыть"><i class="fa-solid fa-terminal"></i></button>
           {{#if ../../isGM}}
-          <button type="button" class="cg-raw" data-edit="{{c.id}}" data-tooltip="Правка"><i class="fa-solid fa-pen"></i></button>
-          <button type="button" class="cg-raw {{#if c.casting}}on{{/if}}" data-cast="{{c.id}}" data-tooltip="{{#if c.casting}}Остановить трансляцию{{else}}Вывести всем на экран{{/if}}"><i class="fa-solid fa-tower-broadcast"></i></button>
-          <button type="button" class="cg-raw {{#if c.playerAccess}}on{{/if}}" data-access="{{c.id}}" data-tooltip="{{#if c.playerAccess}}Игроки видят — скрыть{{else}}Только ГМ — открыть игрокам{{/if}}"><i class="fa-solid {{#if c.playerAccess}}fa-eye{{else}}fa-eye-slash{{/if}}"></i></button>
-          <button type="button" class="cg-raw del" data-del="{{c.id}}" data-tooltip="Удалить"><i class="fa-solid fa-trash"></i></button>
+          <button type="button" class="cg-raw {{#if c.onScene}}on{{/if}}" data-pin="{{c.id}}" title="Поставить кнопкой на текущую сцену" aria-label="На сцену"><i class="fa-solid fa-map-pin"></i></button>
+          <button type="button" class="cg-raw" data-edit="{{c.id}}" title="Редактировать" aria-label="Правка"><i class="fa-solid fa-pen"></i></button>
+          <button type="button" class="cg-raw {{#if c.casting}}on{{/if}}" data-cast="{{c.id}}" title="{{#if c.casting}}Остановить трансляцию{{else}}Вывести всем на экран{{/if}}" aria-label="Трансляция"><i class="fa-solid fa-tower-broadcast"></i></button>
+          <button type="button" class="cg-raw {{#if c.playerAccess}}on{{/if}}" data-access="{{c.id}}" title="{{#if c.playerAccess}}Игроки видят — скрыть{{else}}Только ГМ — открыть игрокам{{/if}}" aria-label="Доступ игрокам"><i class="fa-solid {{#if c.playerAccess}}fa-eye{{else}}fa-eye-slash{{/if}}"></i></button>
+          <button type="button" class="cg-raw del" data-del="{{c.id}}" title="Удалить" aria-label="Удалить"><i class="fa-solid fa-trash"></i></button>
           {{/if}}
         </div>
       </div>
       {{else}}
-      <div class="wh-cog-empty-folder">Пусто — перетащите когитатор сюда</div>
+      <div class="wh-cog-empty-folder">Папка пуста — перетащите сюда карточку когитатора или создайте новый выше</div>
       {{/each}}
       </div>
     </details>
     {{else}}
-    <div class="wh-cog-empty"><i class="fa-solid fa-terminal"></i>Когитаторов нет.{{#if isGM}} Нажмите «Быстрый когитатор».{{/if}}</div>
+    {{#unless showStarter}}
+    <div class="wh-cog-empty"><i class="fa-solid fa-terminal"></i><span>По фильтру ничего не найдено.</span></div>
+    {{/unless}}
     {{/each}}
   </div>
 </div>

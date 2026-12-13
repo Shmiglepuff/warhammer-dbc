@@ -314,7 +314,7 @@
 .wh-nx-sub .wh-nx-grid { padding: 10px; }
 
 /* ── Сетка и карточки сцен (container-aware) ── */
-.wh-nx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(248px, 1fr)); gap: 10px; }
+.wh-nx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(268px, 1fr)); gap: 10px; }
 .wh-nx.compact .wh-nx-grid { grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 8px; }
 
 .wh-nx-card {
@@ -322,6 +322,7 @@
   display: flex;
   flex-direction: column;
   container-type: inline-size;
+  container-name: nx-card;
   cursor: pointer;
   border: 1px solid rgba(var(--cr-a8843f), 0.34);
   background: var(--c-0a0806);
@@ -390,7 +391,7 @@
 }
 .wh-nx-editrow { padding-top: 0; }
 .wh-nx-act {
-  flex: 1 1 0;
+  flex: 1 1 auto;
   min-width: 0;
   height: 27px;
   min-height: 0;

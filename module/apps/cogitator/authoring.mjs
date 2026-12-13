@@ -2,7 +2,7 @@
 // ПКМ-меню авторинга, диалоги ссылок/паролей и слушатели режима правки консоли когитатора.
 
 import { esc } from "../../helpers/html.mjs";
-import { newPage } from "./model.mjs";
+import { newPage, newCogAction } from "./model.mjs";
 
 const FP = () => foundry.applications?.apps?.FilePicker?.implementation || globalThis.FilePicker;
 
@@ -182,6 +182,18 @@ export function wireEditListeners(app, el, rerender) {
     el.querySelectorAll("[data-linkcmd]").forEach(inp => inp.addEventListener("change", e => { page.links[Number(inp.dataset.linkcmd)].command = e.target.value; }));
     el.querySelectorAll("[data-linktarget]").forEach(sel => sel.addEventListener("change", e => { page.links[Number(sel.dataset.linktarget)].target = e.target.value; }));
     el.querySelectorAll("[data-linkdel]").forEach(b => b.addEventListener("click", () => { page.links.splice(Number(b.dataset.linkdel), 1); rerender(); }));
+    el.querySelector("[data-act=addaction]")?.addEventListener("click", () => {
+      const selType = el.querySelector("[name=new-action-type]")?.value || "toggle";
+      (page.actions ||= []).push(newCogAction(selType));
+      rerender();
+    });
+    el.querySelectorAll("[data-actlabel]").forEach(inp => inp.addEventListener("change", e => { page.actions[Number(inp.dataset.actlabel)].label = e.target.value; }));
+    el.querySelectorAll("[data-acttype]").forEach(sel => sel.addEventListener("change", e => { page.actions[Number(sel.dataset.acttype)].type = e.target.value; rerender(); }));
+    el.querySelectorAll("[data-actlocked]").forEach(cb => cb.addEventListener("change", e => { page.actions[Number(cb.dataset.actlocked)].locked = e.target.checked; }));
+    el.querySelectorAll("[data-acton]").forEach(inp => inp.addEventListener("change", e => { page.actions[Number(inp.dataset.acton)].onLabel = e.target.value; }));
+    el.querySelectorAll("[data-actoff]").forEach(inp => inp.addEventListener("change", e => { page.actions[Number(inp.dataset.actoff)].offLabel = e.target.value; }));
+    el.querySelectorAll("[data-acttext]").forEach(inp => inp.addEventListener("change", e => { page.actions[Number(inp.dataset.acttext)].text = e.target.value; }));
+    el.querySelectorAll("[data-actdel]").forEach(b => b.addEventListener("click", () => { page.actions.splice(Number(b.dataset.actdel), 1); rerender(); }));
   }
 
   el.querySelector("[data-act=save]")?.addEventListener("click", () => app._save());

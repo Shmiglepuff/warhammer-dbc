@@ -1,11 +1,12 @@
 // module/apps/cogitator/manager.mjs
-// Менеджер когитаторов: список, папки, доступ игрокам, drag-and-drop и открытие консолей.
+// Менеджер когитаторов: поиск, фильтры, кнопки на текущей сцене, стартовые пресеты,
+// папки с drag-and-drop, трансляция и быстрое открытие/правка консолей.
 
 import { esc } from "../../helpers/html.mjs";
 import { COG_PRESETS } from "../cogitator-gen.mjs";
 import { WhAppBase } from "../../sheets/v2/legacy-app.mjs";
 import {
-  secLabel, userQualifiesBinary, getCog, listCogitators,
+  secLabel, userQualifiesBinary, getCog, listCogitators, countCogActions,
   ensureCogRoot, cogRoot, cogSubfolders, createCogitator,
   _consoles, getCogManager, setCogManager
 } from "./model.mjs";
@@ -13,6 +14,10 @@ import { safeCssColor } from "./render-text.mjs";
 import { CogCast } from "./cast.mjs";
 import { openCogitator } from "./console.mjs";
 import { quickGenerate } from "./generator.mjs";
+import {
+  listSceneCogPins, startPinPlacement, updateSceneCogPin,
+  removeSceneCogPin, panToSceneCogPin
+} from "./scene-pins.mjs";
 
 export class CogitatorManager extends WhAppBase {
   static get defaultOptions() {
@@ -21,8 +26,14 @@ export class CogitatorManager extends WhAppBase {
       classes: ["warhammer-dbc", "wh-holo", "wh-cog-manager"],
       title: "Когитаторы",
       template: "systems/warhammer-dbc/templates/apps/cogitator-manager.hbs",
-      width: 760, height: 620, resizable: true
+      width: 860, height: 660, resizable: true
     });
+  }
+
+  constructor(options = {}) {
+    super(options);
+    this._filter = "all"; // all | scene | players
+    this._query = "";
   }
 
   getData() {
@@ -33,9 +44,29 @@ export class CogitatorManager extends WhAppBase {
     const subs = cogSubfolders(root).sort((a, b) => a.name.localeCompare(b.name, "ru"));
     const subIdSet = new Set(subs.map(f => f.id));
 
-    // Показываем все доступные когитаторы по флагу, не требуя наличия папки cogRoot
-    // (иначе игроки не видят когитаторы до того, как ГМ создаст корневую папку).
-    const rows = listCogitators().map(j => {
+    const activeScene = canvas?.scene || null;
+    const rawPins = activeScene ? listSceneCogPins(activeScene) : [];
+    const pinCountByJournal = new Map();
+    const scenePins = [];
+    for (const p of rawPins) {
+      const j = game.journal.get(p.journalId);
+      const d = j ? getCog(j) : null;
+      if (!j || !d) continue;
+      if (!isGM && (p.hidden || !j.testUserPermission(game.user, "OBSERVER"))) continue;
+      pinCountByJournal.set(p.journalId, (pinCountByJournal.get(p.journalId) || 0) + 1);
+      scenePins.push({
+        id: p.id,
+        journalId: p.journalId,
+        label: p.label || d.title || j.name,
+        hidden: !!p.hidden,
+        locked: !!p.locked && !(Array.isArray(d.hackedPages) && d.hackedPages.length),
+        fg: safeCssColor(d?.theme?.fg, "#33ff66"),
+        icon: COG_PRESETS[d?.preset]?.icon || "fa-terminal"
+      });
+    }
+
+    const q = this._query.trim().toLowerCase();
+    const allRows = listCogitators().map(j => {
       const d = getCog(j);
       const start = d?.pages?.find(p => p.id === d.startPage) || d?.pages?.[0];
       const qualifies = isGM || userQualifiesBinary(d);
@@ -49,14 +80,21 @@ export class CogitatorManager extends WhAppBase {
         if (!isGM) rawPrev = rawPrev.replace(/【S】[\s\S]*?【\/S】/g, "[СКРАПКОД]");
         preview = rawPrev
           .replace(/【L:[^】]*】|【\/L】|【TP】|【\/TP】|【S】|【\/S】/g, "")
-          .split("\n").slice(0, 9).join("\n");
+          .split("\n").slice(0, 8).join("\n");
       }
       const rawFid = j.folder?.id || "";
       const groupFolderId = subIdSet.has(rawFid) ? rawFid : rootId;
+      const pinCount = pinCountByJournal.get(j.id) || 0;
+      const actionsCount = countCogActions(d);
+      const hacked = Array.isArray(d?.hackedPages) && d.hackedPages.length > 0;
       return {
         id: j.id,
         title: d?.title || j.name,
         pages: d?.pages?.length || 0,
+        actionsCount,
+        hacked,
+        onScene: pinCount > 0,
+        pinCount,
         preview,
         fg: safeCssColor(d?.theme?.fg, "#33ff66"),
         bg: safeCssColor(d?.theme?.bg, "#020a04"),
@@ -68,18 +106,69 @@ export class CogitatorManager extends WhAppBase {
       };
     });
 
+    const rows = allRows.filter(r => {
+      if (this._filter === "scene" && !r.onScene) return false;
+      if (this._filter === "players" && !r.playerAccess) return false;
+      if (q && !r.title.toLowerCase().includes(q) && !r.preview.toLowerCase().includes(q)) return false;
+      return true;
+    });
+
     const mkGroup = (id, name, deletable) => ({ id, name, deletable, rows: rows.filter(r => r.folderId === (id || "")) });
     const groups = [
       mkGroup(rootId, "КОГИТАТОРЫ", false),
       ...subs.map(f => mkGroup(f.id, f.name, true))
-    ].filter(g => isGM || g.rows.length);
+    ].filter(g => (isGM && !q && this._filter === "all") || g.rows.length);
 
-    return { isGM, groups, hasRoot: !!root, casting: CogCast.isCasting() };
+    const starterPresets = Object.entries(COG_PRESETS).map(([key, p]) => ({
+      key,
+      label: p.label,
+      desc: p.desc,
+      icon: p.icon,
+      fg: safeCssColor(p.theme?.fg, "#33ff66")
+    }));
+
+    return {
+      isGM,
+      groups,
+      totalCount: allRows.length,
+      sceneCount: allRows.filter(r => r.onScene).length,
+      playersCount: allRows.filter(r => r.playerAccess).length,
+      filter: this._filter,
+      query: this._query,
+      hasScene: Boolean(activeScene),
+      sceneName: activeScene?.name || "",
+      scenePins,
+      starterPresets,
+      showStarter: isGM && allRows.length === 0,
+      hasRoot: !!root,
+      casting: CogCast.isCasting()
+    };
   }
 
   activateListeners(html) {
     super.activateListeners(html);
     const el = html instanceof HTMLElement ? html : (html?.[0] ?? html);
+
+    const searchInp = el.querySelector("[data-cog-search]");
+    if (searchInp) {
+      searchInp.addEventListener("input", () => {
+        this._query = searchInp.value;
+        const caret = searchInp.selectionStart;
+        this.render(false);
+        setTimeout(() => {
+          const next = this.element?.querySelector?.("[data-cog-search]");
+          if (next) { next.focus(); next.setSelectionRange?.(caret, caret); }
+        }, 0);
+      });
+    }
+    el.querySelectorAll("[data-cog-filter]").forEach(b => b.addEventListener("click", () => {
+      this._filter = b.dataset.cogFilter || "all";
+      this.render(false);
+    }));
+    el.querySelectorAll("[data-starter-preset]").forEach(b => b.addEventListener("click", () => {
+      quickGenerate(b.dataset.starterPreset);
+    }));
+
     el.querySelector("[data-act=create]")?.addEventListener("click", async () => {
       const root = await ensureCogRoot();
       const folderId = await this._promptCreate(root);
@@ -103,7 +192,7 @@ export class CogitatorManager extends WhAppBase {
         else {
           const app = openCogitator(jid, false);
           await app._lastRenderPromise;
-          CogCast.start(app);
+          await CogCast.start(app);
           await app.render(false);
         }
         this.render(false);
@@ -112,6 +201,21 @@ export class CogitatorManager extends WhAppBase {
         ui.notifications?.error("Не удалось запустить трансляцию когитатора — подробности в консоли.");
       }
     }));
+    el.querySelectorAll("[data-pin]").forEach(b => b.addEventListener("click", () => {
+      startPinPlacement(b.dataset.pin);
+    }));
+    el.querySelectorAll("[data-pin-pan]").forEach(b => b.addEventListener("click", () => {
+      panToSceneCogPin(b.dataset.pinPan);
+    }));
+    el.querySelectorAll("[data-pin-vis]").forEach(b => b.addEventListener("click", async () => {
+      const pid = b.dataset.pinVis;
+      const cur = listSceneCogPins(canvas?.scene).find(p => p.id === pid);
+      if (cur) await updateSceneCogPin(pid, { hidden: !cur.hidden });
+    }));
+    el.querySelectorAll("[data-pin-del]").forEach(b => b.addEventListener("click", async () => {
+      await removeSceneCogPin(b.dataset.pinDel);
+    }));
+
     el.querySelector("[data-act=createfolder]")?.addEventListener("click", async () => {
       const name = await this._promptFolderName();
       if (name) {

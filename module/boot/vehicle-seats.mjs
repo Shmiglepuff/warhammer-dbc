@@ -258,6 +258,54 @@ Hooks.once("ready", () => {
     });
   });
 
+  registerGmRequestHandler("cogitatorHackUnlock", async (data, requester) => {
+    if (!requester || typeof data?.journalId !== "string" || !data.journalId || typeof data?.pageId !== "string") return;
+    const journalId = data.journalId;
+    await _enqueueDiaryWrite(journalId, async () => {
+      const j = game.journal.get(journalId);
+      const cog = j?.getFlag("warhammer-dbc", "cogitator");
+      if (!j || !cog || cog.hackable === false) return;
+      if (!requester.isGM && !j.testUserPermission(requester, "OBSERVER")) return;
+      if (!(cog.pages || []).some(p => p.id === data.pageId)) return;
+      const hacked = Array.isArray(cog.hackedPages) ? [...cog.hackedPages] : [];
+      if (!hacked.includes(data.pageId)) {
+        hacked.push(data.pageId);
+        await j.update({ "flags.warhammer-dbc.cogitator.hackedPages": hacked });
+      }
+    });
+  });
+
+  registerGmRequestHandler("cogitatorAction", async (data, requester) => {
+    if (!requester || typeof data?.journalId !== "string" || !data.journalId || typeof data?.actionId !== "string") return;
+    const journalId = data.journalId;
+    await _enqueueDiaryWrite(journalId, async () => {
+      const j = game.journal.get(journalId);
+      const cog = j?.getFlag("warhammer-dbc", "cogitator");
+      if (!j || !cog) return;
+      if (!requester.isGM && !j.testUserPermission(requester, "OBSERVER")) return;
+      const pages = foundry.utils.deepClone(cog.pages || []);
+      const page = pages.find(p => p.id === data.pageId);
+      const act = (page?.actions || []).find(a => a.id === data.actionId);
+      if (!page || !act) return;
+      const hacked = Array.isArray(cog.hackedPages) && cog.hackedPages.includes(page.id);
+      if (act.locked && !requester.isGM && !hacked) return;
+      if (act.type === "clue") {
+        act.claimed = true;
+      } else {
+        act.state = !act.state;
+        if (act.type === "sceneDoors") {
+          const sc = game.scenes?.active || canvas?.scene;
+          const doorWalls = (sc?.walls || []).filter(w => Number(w.door) > 0);
+          if (doorWalls.length) {
+            const ds = act.state ? (CONST.WALL_DOOR_STATES?.OPEN ?? 1) : (CONST.WALL_DOOR_STATES?.CLOSED ?? 0);
+            await sc.updateEmbeddedDocuments("Wall", doorWalls.map(w => ({ _id: w.id, ds })));
+          }
+        }
+      }
+      await j.update({ "flags.warhammer-dbc.cogitator.pages": pages });
+    });
+  });
+
   registerGmRequestHandler("whCyberItemPatch", async (data, requester) => {
     if (!requester || typeof data?.actorUuid !== "string" || typeof data?.itemId !== "string") return;
     const doc = await fromUuid(data.actorUuid);

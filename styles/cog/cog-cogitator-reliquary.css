@@ -1,0 +1,963 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   WARHAMMER DBC — RELIQUARY COGITATORS & SCENE TERMINAL BUTTONS
+   Единый 7-темный живописный стиль Rogue Trader для:
+     1. Менеджера Когитаторов (.wh-cog-manager) — шапка, фильтры, полоса сцены,
+        стартовая витрина пресетов, реликвийные карточки с экраном ауспекса
+     2. Консоли и Конструктора Когитаторов (.wh-cogterm) — интерактивные рычаги,
+        навигация в 1 клик, видимая строка команд, редактор действий
+     3. Кнопок-ссылок когитаторов прямо на сцене (#wh-cog-scene-pins),
+        баннера размещения (#wh-cog-place-bar) и ПКМ-меню (.wh-cog-pinctx)
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. Менеджер Когитаторов (.wh-cog-manager) ── */
+html .application.wh-cog-manager > .window-content {
+  padding: 0 !important;
+  background:
+    radial-gradient(ellipse at 50% -10%, color-mix(in srgb, var(--cs-acc) 14%, transparent), transparent 58%),
+    linear-gradient(180deg, rgba(2, 4, 9, 0.34), rgba(2, 4, 9, 0.72)),
+    var(--cs-canvas-url) center / cover no-repeat !important;
+  color: var(--cs-ink) !important;
+  font-family: var(--cs-f-ui) !important;
+}
+
+html .application.wh-cog-manager .wh-cog-mgr-head {
+  padding: 10px 14px !important;
+  gap: 8px !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 62%, #000) !important;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.24), rgba(0, 0, 0, 0.50)),
+    var(--cs-header-url) center / 100% 100% no-repeat !important;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.65);
+}
+
+html .application.wh-cog-manager .cgm-quick {
+  padding: 6px 14px !important;
+  border: 6px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-btn-url) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 6px 10px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  color: var(--cs-ink-hi) !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.8));
+}
+
+html .application.wh-cog-manager .cgm-quick > i {
+  color: var(--cs-rim-hi) !important;
+  filter: drop-shadow(0 0 6px var(--cs-glow));
+}
+
+html .application.wh-cog-manager .cgm-quick b {
+  font-family: var(--cs-f-title) !important;
+  color: var(--cs-ink-hi) !important;
+  text-shadow: 0 1px 4px #000;
+}
+
+html .application.wh-cog-manager .cgm-quick small {
+  color: var(--cs-muted) !important;
+}
+
+html .application.wh-cog-manager .cgm-btn {
+  padding: 0 14px !important;
+  border: 5px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-btn-url) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 5px 8px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  color: var(--cs-ink-hi) !important;
+  font-family: var(--cs-f-title) !important;
+  box-shadow: none !important;
+}
+
+html .application.wh-cog-manager :is(.cgm-quick, .cgm-btn):hover {
+  color: #ffffff !important;
+  filter: brightness(1.22) drop-shadow(0 0 9px var(--cs-glow));
+}
+
+/* Поиск и фильтры */
+html .application.wh-cog-manager .cgm-subbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 34%, #000);
+  background: color-mix(in srgb, var(--cs-bg-0) 76%, transparent);
+}
+
+html .application.wh-cog-manager .cgm-search {
+  flex: 1 1 220px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  min-height: 32px;
+  border: 4px solid transparent;
+  border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 fill / 4px 6px stretch;
+}
+
+html .application.wh-cog-manager .cgm-search i {
+  color: var(--cs-muted);
+  font-size: 12px;
+}
+
+html .application.wh-cog-manager .cgm-search input {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--cs-ink-hi) !important;
+  font-family: var(--cs-f-ui) !important;
+  font-size: calc(12.5px + var(--wfz, 0px));
+}
+
+html .application.wh-cog-manager .cgm-filters {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+html .application.wh-cog-manager .cgm-flt {
+  min-height: 30px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  border: 4px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-well-url) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 4px 6px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  color: var(--cs-muted) !important;
+  font-family: var(--cs-f-ui) !important;
+  font-weight: 700;
+  font-size: calc(11.5px + var(--wfz, 0px));
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+html .application.wh-cog-manager .cgm-flt em {
+  font-style: normal;
+  font-family: var(--cs-f-num);
+  color: var(--cs-rim-hi);
+}
+
+html .application.wh-cog-manager .cgm-flt[aria-pressed="true"],
+html .application.wh-cog-manager .cgm-flt:hover {
+  border-image-source: var(--rt-chat-btn-url) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  color: var(--cs-ink-hi) !important;
+  filter: brightness(1.16) drop-shadow(0 0 6px var(--cs-glow));
+}
+
+/* Полоса кнопок на текущей сцене */
+html .application.wh-cog-manager .cgm-scenebar {
+  flex: none;
+  margin: 8px 14px 0;
+  padding: 8px 10px;
+  border: 8px solid transparent;
+  border-image-source: var(--rt-chat-panel-url);
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: 10px;
+  border-image-repeat: stretch;
+  background: color-mix(in srgb, var(--cs-bg-0) 90%, transparent);
+}
+
+html .application.wh-cog-manager .cgm-scenebar-h {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 7px;
+  font-size: calc(11.5px + var(--wfz, 0px));
+  color: var(--cs-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+html .application.wh-cog-manager .cgm-scenebar-h i {
+  color: var(--cs-rim-hi);
+}
+
+html .application.wh-cog-manager .cgm-scenebar-h b {
+  color: var(--cs-ink-hi);
+  font-family: var(--cs-f-title);
+}
+
+html .application.wh-cog-manager .cgm-scenebar-h em {
+  margin-left: auto;
+  font-style: normal;
+  font-family: var(--cs-f-num);
+  color: var(--cs-rim-hi);
+}
+
+html .application.wh-cog-manager .cgm-scenepins {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+html .application.wh-cog-manager .cgm-spin {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px;
+  border: 4px solid transparent;
+  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 6px stretch;
+}
+
+html .application.wh-cog-manager .cgm-spin.is-hidden {
+  opacity: 0.65;
+}
+
+html .application.wh-cog-manager .cgm-spin-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border: none !important;
+  background: transparent !important;
+  color: var(--cs-ink-hi) !important;
+  font-family: var(--cs-f-ui) !important;
+  font-weight: 700;
+  font-size: calc(11.5px + var(--wfz, 0px));
+  cursor: pointer;
+}
+
+html .application.wh-cog-manager .cgm-spin-led {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tf, var(--cs-acc));
+  box-shadow: 0 0 6px var(--tf, var(--cs-acc));
+}
+
+html .application.wh-cog-manager .cgm-spin-ic {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  border: none !important;
+  background: var(--rt-rail-btn-url) center / 100% 100% no-repeat !important;
+  color: var(--cs-muted) !important;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+html .application.wh-cog-manager .cgm-spin-ic.on,
+html .application.wh-cog-manager .cgm-spin-ic:hover {
+  color: var(--cs-ink-hi) !important;
+  filter: brightness(1.18);
+}
+
+html .application.wh-cog-manager .cgm-spin-ic.del:hover {
+  color: #ff7a6e !important;
+}
+
+/* Стартовая витрина 7 пресетов (когда когитаторов ещё нет) */
+html .application.wh-cog-manager .cgm-starter {
+  padding: 10px 12px 12px;
+  border: 10px solid transparent;
+  border-image-source: var(--rt-chat-panel-url);
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: var(--rt-chat-panel-biw, 12px);
+  border-image-repeat: stretch;
+  background: color-mix(in srgb, var(--cs-bg-0) 90%, transparent);
+}
+
+html .application.wh-cog-manager .cgm-starter-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 4px 12px;
+  border: 4px solid transparent;
+  border-left-width: 12px;
+  border-right-width: 12px;
+  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 12px stretch;
+  font-family: var(--cs-f-title);
+  font-weight: 700;
+  font-size: calc(13px + var(--wfz2, 0px));
+  color: var(--cs-ink-hi);
+}
+
+html .application.wh-cog-manager .cgm-starter-h i {
+  color: var(--cs-rim-hi);
+}
+
+html .application.wh-cog-manager .cgm-starter-h em {
+  margin-left: auto;
+  font-style: normal;
+  font-family: var(--cs-f-ui);
+  font-size: calc(11px + var(--wfz, 0px));
+  color: var(--cs-muted);
+}
+
+html .application.wh-cog-manager .cgm-starter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: 8px;
+}
+
+html .application.wh-cog-manager .cgm-preset-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  height: auto !important;
+  min-height: 116px !important;
+  line-height: 1.25 !important;
+  padding: 12px 10px !important;
+  text-align: center;
+  cursor: pointer;
+  border: 6px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-well-url) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 6px 8px !important;
+  border-image-repeat: stretch !important;
+  background: color-mix(in srgb, var(--cs-bg-0) 76%, transparent) !important;
+  transition: transform 0.14s ease, filter 0.16s ease;
+}
+
+html .application.wh-cog-manager .cgm-preset-card:hover {
+  border-image-source: var(--rt-chat-btn-url) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  transform: translateY(-2px);
+  filter: brightness(1.18) drop-shadow(0 0 9px color-mix(in srgb, var(--pc) 48%, var(--cs-glow)));
+}
+
+html .application.wh-cog-manager .cgm-preset-ic {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  background: var(--rt-chat-ico-url) center / 100% 100% no-repeat;
+  color: var(--pc);
+  font-size: 18px;
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--pc) 55%, transparent));
+}
+
+html .application.wh-cog-manager .cgm-preset-card b {
+  font-family: var(--cs-f-title);
+  font-size: calc(12.5px + var(--wfz, 0px));
+  color: var(--cs-ink-hi);
+}
+
+html .application.wh-cog-manager .cgm-preset-card small {
+  font-size: calc(10.5px + var(--wfz, 0px));
+  line-height: 1.3;
+  color: var(--cs-muted);
+}
+
+/* Папки и реликвийные карточки когитаторов */
+html .application.wh-cog-manager .wh-cog-folder {
+  padding: 6px 8px 8px !important;
+  border: 9px solid transparent !important;
+  border-radius: 2px !important;
+  border-image-source: var(--rt-chat-panel-url) !important;
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill !important;
+  border-image-width: 10px !important;
+  border-image-repeat: stretch !important;
+  background: color-mix(in srgb, var(--cs-bg-0) 88%, transparent) !important;
+}
+
+html .application.wh-cog-manager .wh-cog-folder-head {
+  margin: 0 0 8px !important;
+  padding: 4px 12px !important;
+  border: 4px solid transparent !important;
+  border-left-width: 12px !important;
+  border-right-width: 12px !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 12px stretch !important;
+  background: transparent !important;
+  font-family: var(--cs-f-title) !important;
+  color: var(--cs-ink-hi) !important;
+}
+
+html .application.wh-cog-manager .wh-cog-folder-head em {
+  color: var(--cs-rim-hi) !important;
+  font-family: var(--cs-f-num) !important;
+}
+
+html .application.wh-cog-manager .wh-cog-empty-folder {
+  padding: 12px !important;
+  border: 4px solid transparent !important;
+  border-style: solid !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 6px stretch !important;
+  color: var(--cs-muted) !important;
+  font-style: normal !important;
+}
+
+html .application.wh-cog-manager .cgm-grid {
+  grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)) !important;
+  gap: 10px !important;
+  padding: 2px !important;
+}
+
+html .application.wh-cog-manager .cgm-card {
+  padding: 4px !important;
+  border: 7px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-well-url) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 7px 9px !important;
+  border-image-repeat: stretch !important;
+  background: color-mix(in srgb, var(--cs-bg-0) 84%, transparent) !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.8));
+}
+
+html .application.wh-cog-manager .cgm-card:hover {
+  filter: brightness(1.12) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 8px color-mix(in srgb, var(--tf) 42%, transparent));
+}
+
+html .application.wh-cog-manager .cgm-screen {
+  margin: 2px !important;
+  border: 5px solid transparent !important;
+  border-radius: 2px !important;
+  border-image-source: var(--rt-chat-auspex-url) !important;
+  border-image-slice: 24 34 24 34 fill !important;
+  border-image-width: 5px 7px !important;
+  border-image-repeat: stretch !important;
+  box-shadow: none !important;
+}
+
+html .application.wh-cog-manager .cgm-badges {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  pointer-events: none;
+}
+
+html .application.wh-cog-manager .cgm-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  font-family: var(--cs-f-ui);
+  font-weight: 700;
+  font-size: calc(9.5px + var(--wfz, 0px));
+  letter-spacing: 0.08em;
+  color: var(--cs-ink-hi);
+  background: rgba(5, 8, 14, 0.88);
+  border: 1px solid color-mix(in srgb, var(--cs-rim) 65%, #000);
+}
+
+html .application.wh-cog-manager .cgm-badge.pin {
+  border-color: var(--cs-rim-hi);
+  color: var(--cs-rim-hi);
+}
+
+html .application.wh-cog-manager .cgm-badge.ok {
+  border-color: #5bf0a8;
+  color: #5bf0a8;
+}
+
+html .application.wh-cog-manager .cgm-badge.air {
+  border-color: #ff5a4d;
+  color: #ffd0d0;
+  background: rgba(110, 12, 12, 0.85);
+}
+
+html .application.wh-cog-manager .cgm-ico-box {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--rt-chat-ico-url) center / 100% 100% no-repeat;
+}
+
+html .application.wh-cog-manager .cgm-name b {
+  font-family: var(--cs-f-title) !important;
+  color: var(--cs-ink-hi) !important;
+}
+
+html .application.wh-cog-manager .cgm-name small {
+  color: var(--cs-muted) !important;
+}
+
+html .application.wh-cog-manager .cgm-actions {
+  gap: 4px !important;
+  padding: 4px 4px 2px !important;
+}
+
+html .application.wh-cog-manager .cgm-actions button {
+  height: 28px !important;
+  min-width: 28px;
+  border: 4px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-btn-url) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 4px 6px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  color: var(--cs-ink) !important;
+}
+
+html .application.wh-cog-manager .cgm-actions button.pri {
+  color: var(--cs-rim-hi) !important;
+}
+
+html .application.wh-cog-manager .cgm-actions button.on {
+  color: #ffffff !important;
+  filter: brightness(1.22) drop-shadow(0 0 6px var(--cs-glow));
+}
+
+html .application.wh-cog-manager .cgm-actions button:hover {
+  color: #ffffff !important;
+  filter: brightness(1.24) drop-shadow(0 0 6px var(--cs-glow));
+}
+
+/* ── 2. Консоль Когитатора: интерактивные действия, навигация, видимая строка ввода ── */
+html .application.wh-cogterm .cog-unlocked {
+  padding: 1px 8px;
+  color: #5bf0a8;
+  border: 1px solid rgba(91, 240, 168, 0.55);
+  background: rgba(12, 48, 30, 0.55);
+}
+
+html .application.wh-cogterm .cog-hackbtn {
+  margin-top: 0 !important;
+  padding: 2px 9px !important;
+  min-height: 24px !important;
+  border: 4px solid transparent !important;
+  border-style: solid !important;
+  border-image-source: var(--rt-chat-btn-url) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 4px 6px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  color: var(--cs-ink-hi) !important;
+  font-family: var(--cs-f-ui) !important;
+  font-weight: 700 !important;
+  text-shadow: 0 1px 3px #000 !important;
+}
+
+html .application.wh-cogterm .cog-hackbtn:hover {
+  background: transparent !important;
+  color: #ffffff !important;
+  filter: brightness(1.24) drop-shadow(0 0 7px var(--cs-glow));
+}
+
+html .application.wh-cogterm .cog-act-deck {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--cog-fg) 28%, transparent);
+}
+
+html .application.wh-cogterm .cog-act-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: auto !important;
+  min-height: 36px !important;
+  line-height: 1.25 !important;
+  padding: 5px 10px !important;
+  cursor: pointer;
+  border: 5px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-btn-url) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 5px 8px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  color: var(--cs-ink-hi) !important;
+  font-family: var(--cs-f-ui) !important;
+  font-weight: 700;
+  font-size: calc(12px + var(--wfz, 0px));
+  text-align: left;
+}
+
+html .application.wh-cogterm .cog-act-btn > i {
+  color: var(--cog-accent, var(--cs-rim-hi));
+}
+
+html .application.wh-cogterm .cog-act-lbl {
+  flex: 1;
+  min-width: 0;
+}
+
+html .application.wh-cogterm .cog-act-st {
+  flex: none;
+  padding: 1px 6px;
+  font-style: normal;
+  font-family: var(--cs-f-num);
+  font-size: calc(10px + var(--wfz, 0px));
+  letter-spacing: 0.08em;
+  color: var(--cog-fg);
+  border: 1px solid color-mix(in srgb, var(--cog-fg) 45%, transparent);
+  background: rgba(0, 0, 0, 0.55);
+}
+
+html .application.wh-cogterm .cog-act-btn.is-on .cog-act-st {
+  color: #5bf0a8;
+  border-color: #5bf0a8;
+}
+
+html .application.wh-cogterm .cog-act-btn.t-alarm.is-on .cog-act-st {
+  color: #ff6b6b;
+  border-color: #ff6b6b;
+}
+
+html .application.wh-cogterm .cog-act-btn.is-locked {
+  opacity: 0.72;
+}
+
+html .application.wh-cogterm .cog-act-btn.is-locked .cog-act-st {
+  color: #ffbf52;
+  border-color: #ffbf52;
+}
+
+html .application.wh-cogterm .cog-act-btn:hover {
+  filter: brightness(1.20) drop-shadow(0 0 8px color-mix(in srgb, var(--cog-fg) 45%, transparent));
+}
+
+html .application.wh-cogterm .cog-nav-deck {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+html .application.wh-cogterm .cog-nav-chip {
+  min-height: 28px;
+  padding: 2px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  border: 4px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-well-url) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 4px 6px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  color: var(--cog-fg) !important;
+  font-family: var(--cs-f-ui) !important;
+  font-weight: 600;
+  font-size: calc(11.5px + var(--wfz, 0px));
+}
+
+html .application.wh-cogterm .cog-nav-chip b {
+  font-family: var(--cs-f-num);
+  color: var(--cog-accent, var(--cs-rim-hi));
+}
+
+html .application.wh-cogterm .cog-nav-chip:hover {
+  border-image-source: var(--rt-chat-btn-url) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  color: #ffffff !important;
+  filter: brightness(1.18);
+}
+
+html .application.wh-cogterm .cog-cmdline {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  margin-top: 8px !important;
+  padding: 5px 8px !important;
+  border: 4px solid transparent !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 fill / 4px 6px stretch !important;
+}
+
+html .application.wh-cogterm .cog-cmd-input {
+  flex: 1;
+  min-width: 0;
+  height: 26px !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--cog-fg) !important;
+  font-family: var(--cs-f-num) !important;
+  font-size: calc(13px + var(--wfz, 0px)) !important;
+}
+
+html .application.wh-cogterm .cog-cmd-input::placeholder {
+  color: color-mix(in srgb, var(--cog-fg) 42%, transparent);
+}
+
+html .application.wh-cogterm .cog-cmd-send {
+  flex: none;
+  height: 26px !important;
+  padding: 0 10px !important;
+  border: 4px solid transparent !important;
+  border-image-source: var(--rt-chat-btn-url) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 4px 6px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  color: var(--cs-ink-hi) !important;
+  font-family: var(--cs-f-ui) !important;
+  font-weight: 700;
+  font-size: calc(11px + var(--wfz, 0px));
+  cursor: pointer;
+}
+
+/* Редактор действий в конструкторе */
+html .application.wh-cogterm .cog-b-actrow {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  margin-top: 6px;
+  border: 4px solid transparent;
+  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 6px stretch;
+}
+
+html .application.wh-cogterm .cog-b-actrow-top,
+html .application.wh-cogterm .cog-b-actrow-mid {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+html .application.wh-cogterm .cog-b-actrow-top > input {
+  flex: 1;
+  min-width: 120px;
+}
+
+html .application.wh-cogterm .cog-b-actrow-mid > input {
+  flex: 1;
+}
+
+/* ── 3. Интерактивные кнопки когитаторов на сцене (#wh-cog-scene-pins) ── */
+#wh-cog-scene-pins {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.wh-cog-pin {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: auto !important;
+  height: auto !important;
+  min-height: 36px !important;
+  max-width: 360px !important;
+  line-height: 1.2 !important;
+  padding: 6px 14px 6px 11px !important;
+  margin: 0;
+  cursor: pointer;
+  border: 6px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-btn-url) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 6px 9px !important;
+  border-image-repeat: stretch !important;
+  background: color-mix(in srgb, var(--cs-bg-0, #060910) 92%, transparent) !important;
+  color: var(--cs-ink-hi, #f4ecda) !important;
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif) !important;
+  font-weight: 700 !important;
+  font-size: 12.5px !important;
+  letter-spacing: 0.06em !important;
+  text-transform: uppercase;
+  text-shadow: 0 2px 4px #000;
+  white-space: nowrap;
+  filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.92)) drop-shadow(0 0 6px color-mix(in srgb, var(--pin-fg, #33ff66) 28%, transparent));
+  transition: filter 0.16s ease;
+  will-change: transform;
+}
+
+.wh-cog-pin:hover {
+  color: #ffffff !important;
+  filter: brightness(1.22) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.95)) drop-shadow(0 0 11px color-mix(in srgb, var(--pin-fg, #33ff66) 62%, transparent));
+}
+
+.wh-cog-pin:focus-visible {
+  outline: 2px solid var(--cs-rim-hi, #f0d48a);
+  outline-offset: 2px;
+}
+
+.wh-cog-pin.is-hidden {
+  opacity: 0.62;
+  filter: grayscale(0.35) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.85));
+}
+
+.wh-cog-pin.is-dragging {
+  cursor: grabbing;
+  filter: brightness(1.28) drop-shadow(0 8px 18px rgba(0, 0, 0, 0.96));
+}
+
+.wh-cog-pin-led {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--pin-fg, #33ff66);
+  box-shadow: 0 0 7px var(--pin-fg, #33ff66);
+}
+
+.wh-cog-pin.is-locked .wh-cog-pin-led {
+  background: #ff5a4d;
+  box-shadow: 0 0 7px #ff5a4d;
+}
+
+.wh-cog-pin-ico {
+  font-size: 13px;
+  color: var(--pin-fg, var(--cs-rim-hi));
+}
+
+.wh-cog-pin-lbl {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wh-cog-pin-st {
+  font-size: 11px;
+  color: #ffbf52;
+}
+
+.wh-cog-pin-st.ok {
+  color: #5bf0a8;
+}
+
+.wh-cog-pin-hid {
+  padding: 1px 4px;
+  font-family: var(--cs-f-ui, sans-serif);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: #ffbf52;
+  background: rgba(0, 0, 0, 0.72);
+  border: 1px solid rgba(255, 191, 82, 0.5);
+}
+
+/* Баннер режима размещения кнопки на сцене */
+body.wh-cog-placing #board {
+  cursor: crosshair !important;
+}
+
+#wh-cog-place-bar {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1050;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border: 8px solid transparent;
+  border-image-source: var(--rt-chat-panel-url);
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: 10px;
+  border-image-repeat: stretch;
+  background: color-mix(in srgb, var(--cs-bg-0, #060910) 94%, transparent);
+  color: var(--cs-ink-hi, #f4ecda);
+  font-family: var(--cs-f-ui, sans-serif);
+  font-size: 13px;
+  filter: drop-shadow(0 10px 26px rgba(0, 0, 0, 0.95));
+}
+
+#wh-cog-place-bar .wh-cpb-ico {
+  color: var(--cs-rim-hi, #f0d48a);
+}
+
+#wh-cog-place-bar .wh-cpb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  cursor: pointer;
+  border: 4px solid transparent;
+  border-image-source: var(--rt-chat-btn-url);
+  border-image-slice: 26 34 26 34 fill;
+  border-image-width: 4px 6px;
+  border-image-repeat: stretch;
+  background: transparent;
+  color: var(--cs-ink-hi, #f4ecda);
+  font-family: var(--cs-f-ui, sans-serif);
+  font-weight: 700;
+  font-size: 11.5px;
+}
+
+#wh-cog-place-bar .wh-cpb-btn:hover {
+  color: #ffffff;
+  filter: brightness(1.22);
+}
+
+/* ПКМ-меню кнопки на сцене */
+.wh-cog-pinctx {
+  position: fixed;
+  z-index: 1060;
+  min-width: 230px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border: 9px solid transparent;
+  border-image-source: var(--rt-chat-panel-url);
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: 10px;
+  border-image-repeat: stretch;
+  background: color-mix(in srgb, var(--cs-bg-0, #060910) 95%, transparent);
+  filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.95));
+}
+
+.wh-cog-pinctx-item {
+  width: 100%;
+  min-height: 30px;
+  padding: 4px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+  border: 4px solid transparent !important;
+  border-image-source: var(--rt-chat-well-url) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 4px 6px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  color: var(--cs-ink-hi, #f4ecda) !important;
+  font-family: var(--cs-f-ui, sans-serif) !important;
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.wh-cog-pinctx-item i {
+  width: 14px;
+  text-align: center;
+  color: var(--cs-rim-hi, #f0d48a);
+}
+
+.wh-cog-pinctx-item:hover {
+  border-image-source: var(--rt-chat-btn-url) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  color: #ffffff !important;
+  filter: brightness(1.18);
+}
+
+.wh-cog-pinctx-item.danger i,
+.wh-cog-pinctx-item.danger:hover {
+  color: #ff7a6e !important;
+}

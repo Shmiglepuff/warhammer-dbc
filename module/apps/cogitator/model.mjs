@@ -19,12 +19,27 @@ export function newPage(name = "Новая страница") {
     color: "",
     prompt: "ВВЕДИТЕ КОМАНДУ:",
     links: [],
+    actions: [],
     image: "",
     input: false,
     inputShared: false,
     inputText: "",
     entries: {}
   };
+}
+
+export function newCogAction(type = "toggle") {
+  const defaults = {
+    toggle:     { label: "Блокировка шлюза", onLabel: "ОТКРЫТ", offLabel: "ЗАПЕРТ", state: false, text: "Состояние системы переключено через терминал.", locked: true },
+    clue:       { label: "Выгрузить разведданные", text: "Расшифрованные координаты и коды доступа переданы в вокс-ленту.", locked: false, claimed: false },
+    sceneDoors: { label: "Разблокировать переборки сцены", onLabel: "ОТКРЫТЫ", offLabel: "ЗАПЕРТЫ", state: false, text: "Переборки и шлюзы на текущей палубе переведены по команде когитатора.", locked: true },
+    alarm:      { label: "Сирена тревоги", onLabel: "ТРЕВОГА", offLabel: "ШТАТНО", state: false, text: "По палубе разносится воющий сигнал боевой тревоги!", locked: false }
+  };
+  return { id: rid(), type, ...(defaults[type] || defaults.toggle) };
+}
+
+export function countCogActions(cog) {
+  return (cog?.pages || []).reduce((n, p) => n + (Array.isArray(p?.actions) ? p.actions.length : 0), 0);
 }
 
 /** Команда ссылки: явная `command`, иначе выводим из токена (без скобок/пробелов). */
@@ -39,8 +54,9 @@ export function defaultCogitator(title = "НОВЫЙ КОГИТАТОР") {
   return {
     title,
     theme: { fg: "#33ff66", bg: "#020a04", accent: "#8dffb0", crt: true },
-    clickableTokens: false,
+    clickableTokens: true,
     infoWard: 0,
+    hackedPages: [],
     binaryAccess: { techpriest: true, users: [] },
     startPage: p.id,
     pages: [p]

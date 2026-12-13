@@ -173,13 +173,27 @@ Hooks.once("ready", () => initSectorDrawer());
 // Варианты облика токена: кнопка в меню токена (игрок выбирает сам).
 Hooks.once("init", () => initTokenVariants());
 
-// ── Виджет «Окружающая Среда» (левый-нижний угол, видят все) ──────────────────
-Hooks.once("ready",     () => refreshEnvWidget());
-Hooks.on("canvasReady", () => refreshEnvWidget());
+// ── Виджет «Окружающая Среда» (левый-нижний угол, видят все) и кнопки когитаторов на сцене ──
+const _syncCogPins = (fn = "refreshSceneCogPins") => {
+  const sc = canvas?.scene;
+  const hasPins = Array.isArray(sc?.flags?.["warhammer-dbc"]?.cogPins) && sc.flags["warhammer-dbc"].cogPins.length > 0;
+  if (fn !== "teardownSceneCogPins" && !hasPins && !document.getElementById("wh-cog-scene-pins")?.childElementCount) return;
+  import("../apps/cogitator/scene-pins.mjs")
+    .then(m => m[fn]?.())
+    .catch(err => console.warn(`warhammer-dbc | ${fn}:`, err));
+};
+Hooks.once("ready",     () => { refreshEnvWidget(); _syncCogPins("refreshSceneCogPins"); });
+Hooks.on("canvasReady", () => { refreshEnvWidget(); _syncCogPins("refreshSceneCogPins"); });
+Hooks.on("canvasPan",   () => _syncCogPins("scheduleRepositionSceneCogPins"));
+Hooks.on("canvasTearDown", () => _syncCogPins("teardownSceneCogPins"));
 Hooks.on("updateScene", (scene) => {
   if (scene?.id !== canvas?.scene?.id) return;
   refreshEnvWidget();                                   // виджет — только для просматриваемой сцены
   refreshEnvironment();                                 // окно ГМа
+  _syncCogPins("refreshSceneCogPins");
+});
+Hooks.on("updateJournalEntry", (doc) => {
+  if (doc?.flags?.["warhammer-dbc"]?.cogitator) _syncCogPins("refreshSceneCogPins");
 });
 
 // ── Нексус Сцен и верхне-левая панель сцены: держать в актуальном состоянии ──
@@ -277,13 +291,25 @@ Hooks.on("updateActor", (actor, changes) => {
   }
 });
 
-// ── Навигация сцен: верхне-левая панель «ВЫ ЗДЕСЬ» + «ТЕХ. ИНФА» + жетоны игроков ──
+// ── Навигация сцен: верхне-левая панель «ВЫ ЗДЕСЬ» + «АУСПЕКС МИРА» + жетоны игроков ──
+let _cogTriggerAt = 0;
+const openCogitatorDebounced = () => {
+  const now = Date.now();
+  if (now - _cogTriggerAt < 150) return;
+  _cogTriggerAt = now;
+  openCogitatorManager();
+};
+
 const dockCallbacks = {
   openSceneNexus,
   openVeilMystic,
   openEnvironment,
-  openCogitatorManager,
-  toggleSectorDrawer
+  openCogitatorManager: openCogitatorDebounced,
+  toggleSectorDrawer,
+  openRelationsGraph,
+  openBattleHQ,
+  openCommandConsole,
+  openCraftWorkshop
 };
 Hooks.on("renderSceneNavigation", (_app, element) => {
   const root = element instanceof HTMLElement ? element : element?.[0];
@@ -294,54 +320,12 @@ Hooks.once("ready", () => {
   if (nav) mountSceneDock(nav, dockCallbacks);
 });
 
-let _cogTriggerAt = 0;
-
+// Все системные панели сведены в единую панель управления внутри «Ауспекса мира»
+// (а «Крафт и Исследования» также встроены во вкладку «Снаряжение» листа персонажа),
+// чтобы не загромождать левую колонку инструментов Foundry (#scene-controls).
 Hooks.on("getSceneControlButtons", (controls) => {
   try {
     if (!controls || typeof controls !== "object" || Array.isArray(controls)) return;
-
-    // Открыть окно и сразу вернуть активным контролом «tokens», иначе группа
-    // «залипает» активной и повторный клик не вызывает onChange (окно не открыть).
-    const resetToTokens = () => setTimeout(() => {
-      try { ui.controls?.activate?.({ control: "tokens" }); } catch (e) { console.warn("warhammer-dbc | reset control:", e); }
-    }, 60);
-
-    const addPanelControl = (name, title, icon, order, onOpen, { toolTitle = title, toolIcon = icon } = {}) => {
-      const fire = () => { onOpen(); resetToTokens(); };
-      controls[name] = {
-        name, title, icon, order, visible: true,
-        onChange: (_event, active) => { if (active) fire(); },
-        tools: {
-          open: { name: "open", title: toolTitle, icon: toolIcon, order: 1, button: true, onChange: fire }
-        },
-        activeTool: "open"
-      };
-    };
-
-    const openCogDebounced = () => {
-      const now = Date.now();
-      if (now - _cogTriggerAt < 150) return;
-      _cogTriggerAt = now;
-      openCogitatorManager();
-    };
-
-    // «Звёздные системы» открывают шторку Картографа сектора (обзор протектората — внутри неё).
-    addPanelControl("wh-systems", "Звёздные системы", "fa-solid fa-circle-nodes", 90,
-      () => toggleSectorDrawer(true), { toolTitle: "Обзор систем", toolIcon: "fa-solid fa-table-list" });
-    addPanelControl("wh-craft", "Крафт и Исследования", "fa-solid fa-hammer", 91,
-      () => openCraftWorkshop(), { toolTitle: "Мастерская", toolIcon: "fa-solid fa-flask" });
-    addPanelControl("wh-cog", "Когитаторы", "fa-solid fa-terminal", 92, openCogDebounced);
-    addPanelControl("wh-relations", "Паутина Связей", "fa-solid fa-share-nodes", 93,
-      () => openRelationsGraph(), { toolTitle: "Граф связей", toolIcon: "fa-solid fa-diagram-project" });
-    addPanelControl("wh-veil", "Завеса и Мистика", "fa-solid fa-hand-sparkles", 94, () => openVeilMystic());
-    addPanelControl("wh-nexus", "Нексус Сцен", "fa-solid fa-diagram-project", 95, () => openSceneNexus());
-    if (game.user.isGM) {
-      addPanelControl("wh-env", "Окружающая Среда", "fa-solid fa-cloud-sun-rain", 96, () => openEnvironment());
-    }
-    addPanelControl("wh-battles", "Штаб Битв", "fa-solid fa-chess-rook", 97, () => openBattleHQ());
-    addPanelControl("wh-command", "Командование", "fa-solid fa-bullhorn", 98,
-      () => openCommandConsole(), { toolTitle: "Командный Пульт" });
-
     if (getSetting("enableHotbarMacros", true)) addSceneControlTools(controls);
   } catch (e) { console.warn("warhammer-dbc | scene control", e); }
 });

@@ -621,6 +621,22 @@ test("Rogue Trader UI assets exist and Scene Dock uses euphonic 'АУСПЕКС 
     /white-space:\s*nowrap/i.test(apoSubRule) && /height:\s*auto/i.test(apoSubRule),
     "Apothecarion sub-tab buttons must use white-space: nowrap and height: auto so long labels never wrap into borders"
   );
+
+  // Unified World Auspex Control Panel replaces cluttered left-rail #scene-controls stack,
+  // and Craft & Research is accessible directly inside Character Sheet Gear tab.
+  const bootUiSrc = fs.readFileSync(path.join(ROOT_DIR, "module/boot/ui.mjs"), "utf8");
+  const nlBootSrc = fs.readFileSync(path.join(ROOT_DIR, "module/nightlords/boot.mjs"), "utf8");
+  for (const legacyBtn of ["wh-systems", "wh-craft", "wh-cog", "wh-relations", "wh-veil", "wh-nexus", "wh-env", "wh-battles", "wh-command"]) {
+    assert.ok(!bootUiSrc.includes(`"${legacyBtn}"`), `Left-rail scene control ${legacyBtn} should be consolidated into World Auspex`);
+  }
+  assert.ok(!nlBootSrc.includes('"wh-night"'), "Left-rail wh-night scene control should be consolidated into World Auspex");
+  for (const act of ["nexus", "sector", "relations", "cog", "battles", "command", "craft", "env", "veil", "night"]) {
+    assert.ok(dockSrc.includes(`data-sd-act="${act}"`), `World Auspex popover should expose data-sd-act="${act}"`);
+  }
+  const gearTabTpl = fs.readFileSync(path.join(ROOT_DIR, "templates/actor/parts/tab-gear.hbs"), "utf8");
+  const advMetaSrc = fs.readFileSync(path.join(ROOT_DIR, "module/sheets/character/listeners/advance-meta.mjs"), "utf8");
+  assert.ok(gearTabTpl.includes("craft-workshop-open-btn"), "Character sheet Gear tab should include Craft & Research button");
+  assert.ok(advMetaSrc.includes(".craft-workshop-open-btn") && advMetaSrc.includes("openCraftWorkshop"), "Gear tab Craft button should open CraftWorkshop for actor");
 });
 
 test("Reliquary character sheet CSS, Bioscan SVG, and all 51 painted 7-theme assets exist and resolve cleanly", async () => {
@@ -1531,4 +1547,100 @@ test("character sheet fixes: buffs moved to Body tab, banner removed, talent cli
   const compCss = fs.readFileSync(path.join(ROOT_DIR, "styles/cog/cog-components.css"), "utf8");
   assert.ok(compCss.includes(".cg-fold > .panel-title :is(.gene-toggle-btn, .paths-toggle-btn)"),
     "Gene-seed implants toggle button must be hidden when gene-seed panel is collapsed");
+});
+
+test("Craft Workshop 7-theme Reliquary overhaul resolves all painted assets and enforces UI invariants", async () => {
+  const entryCss = fs.readFileSync(path.join(ROOT_DIR, "styles/warhammer-dbc.css"), "utf8");
+  const appsIdx = entryCss.indexOf('url("cog/cog-apps-reliquary.css")');
+  const craftRelIdx = entryCss.indexOf('url("cog/cog-craft-reliquary.css")');
+  assert.ok(appsIdx > 0 && craftRelIdx > appsIdx, "cog/cog-craft-reliquary.css must be imported after cog/cog-apps-reliquary.css");
+
+  const craftRelPath = path.join(ROOT_DIR, "styles/cog/cog-craft-reliquary.css");
+  const css = fs.readFileSync(craftRelPath, "utf8");
+  assert.ok(!/Consolas/i.test(css), "cog-craft-reliquary.css must not use Consolas");
+  assert.ok(!/backdrop-filter/i.test(css), "cog-craft-reliquary.css must not use backdrop-filter");
+  assert.ok(!/border(?:-bottom|-style)?\s*:\s*[^;]*(?:dashed|dotted)/i.test(css), "cog-craft-reliquary.css must not use dashed/dotted HTML borders");
+
+  for (const token of [
+    "--rt-chat-panel-url", "--rt-chat-dial-url", "--rt-chat-auspex-url",
+    "--rt-chat-btn-url", "--rt-chat-ico-url", "--rt-chat-well-url",
+    "--rt-rail-btn-url", "--cs-canvas-url", "--cs-header-url"
+  ]) {
+    assert.ok(css.includes(token), `cog-craft-reliquary.css must use 7-theme Reliquary token ${token}`);
+  }
+  assert.ok(css.includes(".cwx-shift .hz") && css.includes("display: none"), "Craft CTA must hide legacy hazard stripe .hz");
+  assert.ok(css.includes(".cwx-bankrow") && css.includes("flex-direction: column"), "Craft bank + quality row must stack cleanly without cramping");
+
+  let urlCount = 0;
+  for (const m of css.matchAll(/url\(["']?([^"')]+)["']?\)/g)) {
+    const raw = m[1];
+    if (/^(?:data:|https?:)/i.test(raw)) continue;
+    const resolved = path.resolve(path.dirname(craftRelPath), raw.split("?")[0]);
+    assert.ok(fs.existsSync(resolved), `Missing craft reliquary asset: ${raw} -> ${resolved}`);
+    urlCount++;
+  }
+  assert.ok(urlCount >= 10, `Expected >= 10 painted sheet texture URLs in cog-craft-reliquary.css, found ${urlCount}`);
+
+  const { CRAFT_ART, craftArtIcon } = await import("../module/constants/craft-icons.mjs");
+  const artEntries = Object.entries(CRAFT_ART);
+  assert.ok(artEntries.length >= 46, `Expected >= 46 painted craft icons in CRAFT_ART, got ${artEntries.length}`);
+  const uniquePaths = new Set(artEntries.map(([, v]) => v));
+  assert.equal(uniquePaths.size, artEntries.length, "Every painted icon in CRAFT_ART must point to a unique asset path");
+  for (const [k, src] of artEntries) {
+    const rel = src.replace(/^systems\/warhammer-dbc\//, "");
+    assert.ok(fs.existsSync(path.join(ROOT_DIR, rel)), `Missing painted craft icon for ${k}: ${rel}`);
+  }
+  assert.ok(craftArtIcon("grp-weapon").includes("<img class=\"craft-art-ico\""), "craftArtIcon must render painted img tag");
+});
+
+test("Cogitator 3.0: scene pins projection, interactive preset actions, persistent hacks & 7-theme Reliquary CSS", async () => {
+  const { listSceneCogPins, projectWorldToScreen, SCENE_PINS_FLAG } = await import("../module/apps/cogitator/scene-pins.mjs");
+  const { defaultCogitator, newCogAction, countCogActions } = await import("../module/apps/cogitator/model.mjs");
+  const { generateCogitator, COG_PRESETS } = await import("../module/apps/cogitator-gen.mjs");
+
+  const fakeScene = {
+    flags: {
+      "warhammer-dbc": {
+        [SCENE_PINS_FLAG]: [
+          { id: "p1", journalId: "j1", label: "Терминал", x: 1000, y: 500 },
+          { broken: true }
+        ]
+      }
+    }
+  };
+  const pins = listSceneCogPins(fakeScene);
+  assert.equal(pins.length, 1);
+  assert.equal(pins[0].journalId, "j1");
+
+  const pt = projectWorldToScreen(1000, 500, { a: 0.5, b: 0, c: 0, d: 0.5, tx: 100, ty: 50 }, { left: 10, top: 20 });
+  assert.deepEqual(pt, { x: 610, y: 320 });
+
+  globalThis.foundry ||= { utils: { randomID: (n = 8) => "id" + "x".repeat(Math.max(1, n - 2)) } };
+  const def = defaultCogitator("ТЕСТ");
+  assert.equal(def.clickableTokens, true, "defaultCogitator should enable clickable links by default");
+  assert.ok(Array.isArray(def.hackedPages));
+
+  const act = newCogAction("sceneDoors");
+  assert.equal(act.type, "sceneDoors");
+  assert.equal(act.locked, true);
+
+  for (const presetKey of Object.keys(COG_PRESETS)) {
+    const gen = generateCogitator({ preset: presetKey });
+    assert.equal(gen.clickableTokens, true, `Preset ${presetKey} should enable clickable links`);
+    assert.ok(countCogActions(gen) >= 2, `Preset ${presetKey} should include >= 2 interactive actions`);
+  }
+
+  const entryCss = fs.readFileSync(path.join(ROOT_DIR, "styles/warhammer-dbc.css"), "utf8");
+  assert.ok(entryCss.includes('url("cog/cog-cogitator-reliquary.css")'), "warhammer-dbc.css must import cog-cogitator-reliquary.css");
+
+  const relPath = path.join(ROOT_DIR, "styles/cog/cog-cogitator-reliquary.css");
+  const css = fs.readFileSync(relPath, "utf8");
+  assert.ok(!/Consolas/i.test(css), "cog-cogitator-reliquary.css must not use Consolas");
+  assert.ok(!/backdrop-filter/i.test(css), "cog-cogitator-reliquary.css must not use backdrop-filter");
+  assert.ok(css.includes("#wh-cog-scene-pins") && css.includes(".wh-cog-pin") && css.includes(".cog-act-deck"), "Must style scene pins and action deck");
+  for (const m of css.matchAll(/url\(["']?([^"')]+)["']?\)/g)) {
+    if (/^(?:data:|https?:)/i.test(m[1])) continue;
+    const resolved = path.resolve(path.dirname(relPath), m[1].split("?")[0]);
+    assert.ok(fs.existsSync(resolved), `Missing cogitator reliquary asset: ${m[1]}`);
+  }
 });
