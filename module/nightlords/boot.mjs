@@ -149,9 +149,13 @@ TEST_MOD_PROVIDERS.push((actor, { skillKey, charKey }) => {
     if (v?.roll === 2) out.push({ key: "nl#v2", talent: "Видение", label: "Видение «Город без света»", mod: 10, auto: true });
     if (v?.roll === 6 && !v.spent) out.push({ key: "nl#v6", talent: "Видение", label: "Видение «Ложный рассвет»: первый тест Stealth в сессии", mod: -10, auto: true });
   }
-  // Оккулоб: зрение по свету сцены (корбук, стр. 490).
-  if (nlBlood(actor) && (skillKey === "awareness" || (!skillKey && charKey === "per")) && light.sight)
-    out.push({ key: "nl#occulobe", talent: "Оккулоб", label: `Оккулоб — тест зрения: ${light.label}`, mod: light.sight, auto: true });
+  // Оккулоб: зрение по свету сцены (корбук, стр. 490); освещённое укрытие снимает модификатор темноты.
+  if (nlBlood(actor) && (skillKey === "awareness" || (!skillKey && charKey === "per")) && light.sight) {
+    const shelter = getShelterStatusForActor(actor, canvas?.scene ?? game.scenes?.viewed);
+    if (!shelter.suppressDarkness) {
+      out.push({ key: "nl#occulobe", talent: "Оккулоб", label: `Оккулоб — тест зрения: ${light.label}`, mod: light.sight, auto: true });
+    }
+  }
   return out;
 });
 

@@ -26,7 +26,8 @@ function _makeCanvas(w, h) {
 
 function _getParticleTexture(shape) {
   const PIXI = globalThis.PIXI;
-  if (!PIXI || typeof document === "undefined") return null;
+  if (!PIXI) return null;
+  if (typeof document === "undefined") return PIXI.Texture?.WHITE || null;
   if (_TEX_CACHE.has(shape)) return _TEX_CACHE.get(shape);
 
   let c;
@@ -131,7 +132,7 @@ function _perfScale() {
   return 1.0;
 }
 
-class CanvasWeatherRenderer {
+export class CanvasWeatherRenderer {
   constructor() {
     this.root = null;
     this.particlesLayer = null;
@@ -144,19 +145,30 @@ class CanvasWeatherRenderer {
     this._tickFn = null;
     this._flashTimer = 4.5;
     this._flashAlpha = 0;
-    this._signature = "";
+    this._poolSig = "";
+    this._liveSig = "";
+    this._previewEnv = null;
+    this._shelterRaf = 0;
   }
 
   teardown() {
+    if (this._shelterRaf && typeof cancelAnimationFrame === "function") {
+      try { cancelAnimationFrame(this._shelterRaf); } catch { /* ignore */ }
+    }
+    this._shelterRaf = 0;
     if (this._tickFn && globalThis.canvas?.app?.ticker) {
       try { globalThis.canvas.app.ticker.remove(this._tickFn); } catch { /* ignore */ }
     }
     this._tickFn = null;
     this.pool = [];
     this.cfg = null;
-    this._signature = "";
+    this._poolSig = "";
+    this._liveSig = "";
+    this._previewEnv = null;
     if (this.root) {
       try {
+        this.root.mask = null;
+        this.root.filters = null;
         this.root.parent?.removeChild?.(this.root);
         this.root.destroy({ children: true, texture: false, baseTexture: false });
       } catch { /* ignore */ }
@@ -166,6 +178,29 @@ class CanvasWeatherRenderer {
     this.flashGfx = null;
     this.eraseLayer = null;
     this.isolateFilter = null;
+  }
+
+  preview(envOverride) {
+    this._previewEnv = envOverride || null;
+    this.refresh();
+  }
+
+  clearPreview() {
+    if (this._previewEnv === null) return;
+    this._previewEnv = null;
+    this.refresh();
+  }
+
+  scheduleShelters() {
+    if (typeof requestAnimationFrame !== "function") {
+      this.refreshShelters();
+      return;
+    }
+    if (this._shelterRaf) return;
+    this._shelterRaf = requestAnimationFrame(() => {
+      this._shelterRaf = 0;
+      this.refreshShelters();
+    });
   }
 
   refresh() {
@@ -180,10 +215,12 @@ class CanvasWeatherRenderer {
       return;
     }
 
-    const env = readEnvForScene(canvas.scene);
+    const env = this._previewEnv ?? readEnvForScene(canvas.scene);
     const fx = resolveEffectiveWeatherFx(env);
     if (!fx.active) {
+      const keepPreview = this._previewEnv;
       this.teardown();
+      this._previewEnv = keepPreview;
       return;
     }
 
@@ -193,24 +230,34 @@ class CanvasWeatherRenderer {
     const hardCap = isCloud ? 92 : 640;
     const targetCount = Math.max(isCloud ? 6 : 16, Math.min(hardCap, Math.round(fx.densityPerMpx * areaMpx * _perfScale())));
 
-    const sig = [
-      canvas.scene.id, fx.type, fx.shape, fx.colorHex, fx.layer,
-      targetCount, fx.lifetimeSec, fx.speedPx, fx.sizePx, fx.opacity, fx.angleDeg,
+    const poolSig = [
+      canvas.scene.id, fx.shape,
       Math.round(rect.x), Math.round(rect.y), Math.round(rect.width), Math.round(rect.height)
+    ].join("|");
+    const liveSig = [
+      fx.type, fx.colorHex, fx.secondaryColorInt, fx.lifetimeSec, fx.speedPx, fx.sizePx, fx.opacity, fx.angleDeg, fx.flash ? 1 : 0
     ].join("|");
 
     this.bounds = { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
     this.cfg = fx;
 
-    if (!this.root || this.root.destroyed) {
+    const freshlyMounted = !this.root || this.root.destroyed;
+    if (freshlyMounted) {
       this._mountContainer(canvas, PIXI, fx);
     } else {
       this._applyLayerOrder(canvas, fx);
     }
 
-    if (sig !== this._signature) {
-      this._signature = sig;
+    if (poolSig !== this._poolSig || freshlyMounted) {
+      this._poolSig = poolSig;
+      this._liveSig = liveSig;
       this._rebuildPool(PIXI, fx, targetCount);
+    } else {
+      if (targetCount !== this.pool.length) this._resizePool(PIXI, fx, targetCount);
+      if (liveSig !== this._liveSig) {
+        this._liveSig = liveSig;
+        this._applyLiveParams(fx);
+      }
     }
 
     this.refreshShelters();
@@ -257,11 +304,45 @@ class CanvasWeatherRenderer {
   _applyLayerOrder(canvas, fx) {
     if (!this.root) return;
     const lm = fx.layerMeta || { elevation: Infinity, sortLayer: 1000, sort: 10 };
-    this.root.elevation = lm.elevation;
+    const levelElev = Number(canvas?.level?.elevation?.bottom);
+    const baseElev = Number.isFinite(levelElev) ? levelElev : 0;
+    this.root.elevation = lm.elevation === Infinity ? Infinity : (baseElev + (Number(lm.elevation) || 0));
     this.root.sortLayer = lm.sortLayer;
     this.root.sort = lm.sort;
     this.root.zIndex = lm.sort;
     if (canvas?.primary) canvas.primary.sortDirty = true;
+  }
+
+  _createParticle(PIXI, tex, fx, index) {
+    const sp = new PIXI.Sprite(tex);
+    sp.anchor.set(0.5);
+    const isSecondary = fx.secondaryColorInt !== fx.colorInt && (index % 4 === 0);
+    sp.tint = isSecondary ? fx.secondaryColorInt : fx.colorInt;
+    if (fx.shape === "spark" || fx.shape === "ember") {
+      sp.blendMode = PIXI.BLEND_MODES.ADD;
+    }
+
+    const p = {
+      sprite: sp,
+      x: 0, y: 0, vx: 0, vy: 0,
+      age: 0, life: 1,
+      baseAlpha: fx.opacity,
+      baseScaleX: 1, baseScaleY: 1,
+      phase: Math.random() * Math.PI * 2,
+      spin: 0,
+      texW: Math.max(1, tex.width),
+      texH: Math.max(1, tex.height),
+      isSecondary,
+      angleJitter: (Math.random() - 0.5),
+      speedRand: 0.76 + Math.random() * 0.48,
+      lifeRand: 0.68 + Math.random() * 0.64,
+      scaleRand: 0.72 + Math.random() * 0.58,
+      aspectRand: Math.random(),
+      alphaRand: 0.68 + Math.random() * 0.45
+    };
+    this._resetParticle(p, fx, true);
+    this.particlesLayer.addChild(sp);
+    return p;
   }
 
   _rebuildPool(PIXI, fx, count) {
@@ -275,96 +356,117 @@ class CanvasWeatherRenderer {
     const tex = _getParticleTexture(fx.shape);
     if (!tex) return;
 
-    const texH = Math.max(1, tex.height);
-    const texW = Math.max(1, tex.width);
-    const rad = (fx.angleDeg * Math.PI) / 180;
-    const dirX = Math.cos(rad);
-    const dirY = Math.sin(rad);
-
     for (let i = 0; i < count; i++) {
-      const sp = new PIXI.Sprite(tex);
-      sp.anchor.set(0.5);
-      const isSecondary = fx.secondaryColorInt !== fx.colorInt && (i % 4 === 0);
-      sp.tint = isSecondary ? fx.secondaryColorInt : fx.colorInt;
-      if (fx.shape === "spark" || fx.shape === "ember") {
-        sp.blendMode = PIXI.BLEND_MODES.ADD;
-      }
-
-      const p = {
-        sprite: sp,
-        x: 0, y: 0, vx: 0, vy: 0,
-        age: 0, life: 1,
-        baseAlpha: fx.opacity,
-        baseScaleX: 1, baseScaleY: 1,
-        phase: Math.random() * Math.PI * 2,
-        spin: 0,
-        dirX, dirY,
-        texW, texH
-      };
-      this._resetParticle(p, fx, true);
-      this.particlesLayer.addChild(sp);
-      this.pool.push(p);
+      this.pool.push(this._createParticle(PIXI, tex, fx, i));
     }
 
-    // Обновляем геометрию вспышки грозы/варпа
-    if (this.flashGfx) {
-      this.flashGfx.clear();
-      this.flashGfx.visible = false;
-      this._flashAlpha = 0;
-      if (fx.flash) {
-        const flashColor = fx.type === "warp" ? 0xd874ff : 0xdceeff;
-        this.flashGfx.beginFill(flashColor, 1);
-        this.flashGfx.drawRect(this.bounds.x - 200, this.bounds.y - 200, this.bounds.width + 400, this.bounds.height + 400);
-        this.flashGfx.endFill();
+    this._syncFlashGfx(fx);
+  }
+
+  _resizePool(PIXI, fx, targetCount) {
+    if (!this.particlesLayer) return;
+    const cur = this.pool.length;
+    if (targetCount < cur) {
+      const removed = this.pool.splice(targetCount);
+      for (const p of removed) {
+        try {
+          p.sprite.parent?.removeChild?.(p.sprite);
+          p.sprite.destroy({ children: false, texture: false, baseTexture: false });
+        } catch { /* ignore */ }
       }
+    } else if (targetCount > cur) {
+      const tex = _getParticleTexture(fx.shape);
+      if (!tex) return;
+      for (let i = cur; i < targetCount; i++) {
+        this.pool.push(this._createParticle(PIXI, tex, fx, i));
+      }
+    }
+  }
+
+  _applyParticleMotionAndStyle(p, fx) {
+    const rad = (fx.angleDeg * Math.PI) / 180;
+    const spreadRad = (fx.shape === "streak" || fx.shape === "gust") ? 0.05 : 0.24;
+    const a = rad + p.angleJitter * spreadRad;
+    const spd = fx.speedPx * p.speedRand;
+
+    p.vx = Math.cos(a) * spd;
+    p.vy = Math.sin(a) * spd;
+    p.life = Math.max(0.25, fx.lifetimeSec * p.lifeRand);
+
+    if (fx.shape === "streak") {
+      const sy = (fx.sizePx / p.texH) * p.scaleRand;
+      p.baseScaleX = Math.max(0.4, sy * 0.72);
+      p.baseScaleY = sy;
+      p.sprite.rotation = a - Math.PI / 2;
+      p.spin = 0;
+    } else if (fx.shape === "gust") {
+      const sx = (fx.sizePx / p.texW) * p.scaleRand;
+      p.baseScaleX = sx;
+      p.baseScaleY = sx * (0.65 + p.aspectRand * 0.5);
+      p.sprite.rotation = a;
+      p.spin = 0;
+    } else if (fx.shape === "cloud" || fx.shape === "smoke") {
+      const sc = (fx.sizePx / p.texW) * p.scaleRand;
+      p.baseScaleX = sc;
+      p.baseScaleY = sc * (0.78 + p.aspectRand * 0.32);
+    } else {
+      const sc = (fx.sizePx / p.texW) * p.scaleRand;
+      p.baseScaleX = sc;
+      p.baseScaleY = sc;
+    }
+
+    p.baseAlpha = fx.opacity * p.alphaRand;
+    p.sprite.tint = (p.isSecondary && fx.secondaryColorInt !== fx.colorInt) ? fx.secondaryColorInt : fx.colorInt;
+    p.sprite.scale.set(p.baseScaleX, p.baseScaleY);
+  }
+
+  _applyLiveParams(fx) {
+    for (let i = 0, n = this.pool.length; i < n; i++) {
+      const p = this.pool[i];
+      const frac = p.life > 0 ? Math.min(0.99, p.age / p.life) : 0;
+      this._applyParticleMotionAndStyle(p, fx);
+      p.age = frac * p.life;
+    }
+    this._syncFlashGfx(fx);
+  }
+
+  _syncFlashGfx(fx) {
+    if (!this.flashGfx) return;
+    this.flashGfx.clear();
+    this.flashGfx.visible = false;
+    this._flashAlpha = 0;
+    if (fx.flash) {
+      const flashColor = fx.type === "warp" ? 0xd874ff : 0xdceeff;
+      this.flashGfx.beginFill(flashColor, 1);
+      this.flashGfx.drawRect(this.bounds.x - 200, this.bounds.y - 200, this.bounds.width + 400, this.bounds.height + 400);
+      this.flashGfx.endFill();
     }
   }
 
   _resetParticle(p, fx, initial = false) {
     const b = this.bounds;
     const pad = Math.min(260, Math.max(40, fx.sizePx * 0.7));
-    const rad = (fx.angleDeg * Math.PI) / 180;
-    const spreadRad = (fx.shape === "streak" || fx.shape === "gust") ? 0.05 : 0.24;
-    const a = rad + (Math.random() - 0.5) * spreadRad;
-    const spd = fx.speedPx * (0.76 + Math.random() * 0.48);
+    p.angleJitter = Math.random() - 0.5;
+    p.speedRand = 0.76 + Math.random() * 0.48;
+    p.lifeRand = 0.68 + Math.random() * 0.64;
+    p.scaleRand = 0.72 + Math.random() * 0.58;
+    p.aspectRand = Math.random();
+    p.alphaRand = 0.68 + Math.random() * 0.45;
 
-    p.vx = Math.cos(a) * spd;
-    p.vy = Math.sin(a) * spd;
-    p.life = Math.max(0.25, fx.lifetimeSec * (0.68 + Math.random() * 0.64));
+    this._applyParticleMotionAndStyle(p, fx);
     p.age = initial ? Math.random() * p.life : 0;
 
     p.x = (b.x - pad) + Math.random() * (b.width + pad * 2);
     p.y = (b.y - pad) + Math.random() * (b.height + pad * 2);
 
-    const scaleRand = 0.72 + Math.random() * 0.58;
-    if (fx.shape === "streak") {
-      const sy = (fx.sizePx / p.texH) * scaleRand;
-      p.baseScaleX = Math.max(0.4, sy * 0.72);
-      p.baseScaleY = sy;
-      p.sprite.rotation = a - Math.PI / 2;
-      p.spin = 0;
-    } else if (fx.shape === "gust") {
-      const sx = (fx.sizePx / p.texW) * scaleRand;
-      p.baseScaleX = sx;
-      p.baseScaleY = sx * (0.65 + Math.random() * 0.5);
-      p.sprite.rotation = a;
-      p.spin = 0;
-    } else if (fx.shape === "cloud" || fx.shape === "smoke") {
-      const sc = (fx.sizePx / p.texW) * scaleRand;
-      p.baseScaleX = sc;
-      p.baseScaleY = sc * (0.78 + Math.random() * 0.32);
+    if (fx.shape === "cloud" || fx.shape === "smoke") {
       p.sprite.rotation = Math.random() * Math.PI * 2;
       p.spin = (Math.random() - 0.5) * 0.08;
-    } else {
-      const sc = (fx.sizePx / p.texW) * scaleRand;
-      p.baseScaleX = sc;
-      p.baseScaleY = sc;
+    } else if (fx.shape !== "streak" && fx.shape !== "gust") {
       p.sprite.rotation = Math.random() * Math.PI * 2;
       p.spin = (Math.random() - 0.5) * 1.4;
     }
 
-    p.baseAlpha = fx.opacity * (0.68 + Math.random() * 0.45);
-    p.sprite.scale.set(p.baseScaleX, p.baseScaleY);
     p.sprite.position.set(p.x, p.y);
     p.sprite.alpha = 0;
   }
@@ -380,7 +482,8 @@ class CanvasWeatherRenderer {
       try { c.destroy({ children: true }); } catch { /* ignore */ }
     }
 
-    const shelters = listSceneShelterRegions(canvas.scene).filter(s => s.suppressVisual);
+    const shelters = listSceneShelterRegions(canvas.scene)
+      .filter(s => s.suppressVisual && s.viewed !== false && s.region?.viewed !== false);
     const RegionMesh = globalThis.foundry?.canvas?.placeables?.regions?.RegionMesh;
     let added = 0;
 
@@ -453,7 +556,12 @@ class CanvasWeatherRenderer {
 
   _tick(deltaMS) {
     if (!this.root || this.root.destroyed || !this.cfg) return;
-    if (document.hidden || _isReducedMotion()) return;
+    if (this.root.visible === false || this.root.renderable === false) return;
+    if (typeof document !== "undefined" && document.hidden) return;
+    if (_isReducedMotion()) return;
+    if (this.isolateFilter?.enabled && globalThis.canvas?.app?.renderer?.screen) {
+      this.root.filterArea = globalThis.canvas.app.renderer.screen;
+    }
     const dt = Math.min(0.08, Math.max(0.001, (Number(deltaMS) || 16.6) / 1000));
     const fx = this.cfg;
     const b = this.bounds;
@@ -520,8 +628,17 @@ export const weatherRenderer = new CanvasWeatherRenderer();
 export function refreshCanvasWeather() {
   try { weatherRenderer.refresh(); } catch (err) { console.warn("warhammer-dbc | refreshCanvasWeather:", err); }
 }
+export function previewCanvasWeather(envOverride) {
+  try { weatherRenderer.preview(envOverride); } catch (err) { console.warn("warhammer-dbc | previewCanvasWeather:", err); }
+}
+export function clearCanvasWeatherPreview() {
+  try { weatherRenderer.clearPreview(); } catch (err) { console.warn("warhammer-dbc | clearCanvasWeatherPreview:", err); }
+}
 export function refreshCanvasWeatherShelters() {
   try { weatherRenderer.refreshShelters(); } catch (err) { console.warn("warhammer-dbc | refreshCanvasWeatherShelters:", err); }
+}
+export function scheduleCanvasWeatherShelters() {
+  try { weatherRenderer.scheduleShelters(); } catch (err) { console.warn("warhammer-dbc | scheduleCanvasWeatherShelters:", err); }
 }
 export function teardownCanvasWeather() {
   try { weatherRenderer.teardown(); } catch (err) { console.warn("warhammer-dbc | teardownCanvasWeather:", err); }

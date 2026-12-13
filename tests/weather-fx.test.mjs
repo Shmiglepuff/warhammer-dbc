@@ -16,6 +16,7 @@ import {
   defaultWeatherFx,
   normalizeWeatherFx,
   resolveEffectiveWeatherFx,
+  resolveWeatherPenaltyProfile,
   isWeatherPenaltiesEnabled,
   listSceneShelterRegions,
   getShelterStatusForActor,
@@ -24,7 +25,8 @@ import {
   weatherPenaltySummary
 } from "../module/constants/weather-fx.mjs";
 import { defaultEnv, normalizeEnv, envView } from "../module/constants/environment.mjs";
-import { registerWeatherShelterBehavior } from "../module/weather/shelter-behavior.mjs";
+import { registerWeatherShelterBehavior, syncNativeWeatherSuppression } from "../module/weather/shelter-behavior.mjs";
+import { CanvasWeatherRenderer } from "../module/weather/renderer.mjs";
 import { SETTING_MAP } from "../module/apps/settings/schema.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -264,4 +266,174 @@ test("Инварианты: system.json, локализация, настрой�
 
   const envCss = fs.readFileSync(path.join(ROOT, "styles", "cog", "cog-env.css"), "utf8");
   assert.equal(/backdrop-filter\s*:/i.test(envCss), false, "cog-env.css не должен использовать backdrop-filter");
+});
+
+test("Регрессии v14: fx.enabled=false без фантомных штрафов, hidden/level укрытия и инфо-чип suppressDarkness", () => {
+  // 1. Отключённый ручной fx на ясной сцене не должен давать фантомный штраф тумана
+  assert.equal(
+    resolveWeatherPenaltyProfile({ weather: "clear", fx: { enabled: false, type: "fog" } }),
+    null
+  );
+  assert.equal(
+    resolveWeatherPenaltyProfile({ weather: "clear", fx: { enabled: true, type: "fog" } })?.key,
+    "fog"
+  );
+
+  // 2. Скрытый регион (hidden=true) и регион с active=false игнорируются; токен на другом уровне (v14) не укрыт
+  const hiddenRegion = {
+    id: "r-hidden", name: "Скрытый", hidden: true,
+    behaviors: [{ type: SHELTER_BEHAVIOR_TYPE, disabled: false, system: { suppressVisual: true, suppressPenalties: true } }],
+    testPoint: () => true
+  };
+  const inactiveBehRegion = {
+    id: "r-inactive", name: "Неактивный",
+    behaviors: [{ type: SHELTER_BEHAVIOR_TYPE, disabled: false, active: false, system: { suppressVisual: true, suppressPenalties: true } }],
+    testPoint: () => true
+  };
+  const upperLevelRegion = {
+    id: "r-upper", name: "Верхний бункер", viewed: false,
+    behaviors: [{ type: SHELTER_BEHAVIOR_TYPE, disabled: false, system: { suppressVisual: true, suppressPenalties: true, suppressDarkness: true } }],
+    includedInLevel: (lvl) => lvl === "lvl-2",
+    testPoint: () => true
+  };
+  const scene = {
+    id: "sc-v14",
+    grid: { size: 100 },
+    regions: [hiddenRegion, inactiveBehRegion, upperLevelRegion],
+    tokens: [
+      { actorId: "a-lvl1", level: "lvl-1", x: 100, y: 100, width: 1, height: 1, elevation: 0 },
+      { actorId: "a-lvl2", level: "lvl-2", x: 100, y: 100, width: 1, height: 1, elevation: 10 }
+    ]
+  };
+  const list = listSceneShelterRegions(scene);
+  assert.equal(list.length, 1);
+  assert.equal(list[0].id, "r-upper");
+  assert.equal(list[0].viewed, false);
+
+  assert.equal(getShelterStatusForActor({ id: "a-lvl1", items: [] }, scene).sheltered, false);
+  assert.equal(getShelterStatusForActor({ id: "a-lvl2", items: [] }, scene).sheltered, true);
+
+  // 3. Освещённое укрытие (suppressDarkness) возвращает явный mod=0 чип в окне теста зрения в темноте
+  const darkMods = collectWeatherTestMods(
+    { id: "a-lvl2", items: [] },
+    { skillKey: "awareness" },
+    { env: defaultEnv(), lightKey: "dark", scene, worldEnabled: true }
+  );
+  assert.equal(darkMods.length, 1);
+  assert.equal(darkMods[0].mod, 0);
+  assert.match(darkMods[0].label, /Укрытие/);
+});
+
+test("CanvasWeatherRenderer: v14 elevation уровня, live preview без пересоздания пула и очистка syncNativeWeatherSuppression", () => {
+  class MockNode {
+    constructor() { this.children = []; this.parent = null; this.destroyed = false; this.visible = true; this.renderable = true; this.scale = { set: (x, y) => { this.sx = x; this.sy = y; } }; this.position = { set: (x, y) => { this.x = x; this.y = y; } }; this.anchor = { set: () => {} }; }
+    addChild(c) { c.parent = this; this.children.push(c); return c; }
+    removeChild(c) { const i = this.children.indexOf(c); if (i >= 0) this.children.splice(i, 1); c.parent = null; return c; }
+    removeChildren() { const old = this.children.splice(0); old.forEach(c => { c.parent = null; }); return old; }
+    getChildByName(n) { return this.children.find(c => c.name === n) || null; }
+    destroy() { this.destroyed = true; }
+    clear() {}
+    beginFill() { return this; }
+    drawRect() { return this; }
+    drawPolygon() { return this; }
+    beginHole() { return this; }
+    endHole() { return this; }
+    endFill() { return this; }
+  }
+  class MockFilter { constructor() { this.enabled = false; this.blendMode = 0; } }
+  class MockRegionMesh extends MockNode { constructor(regionObj) { super(); this.regionObj = regionObj; } }
+
+  const prevPIXI = globalThis.PIXI;
+  const prevCanvas = globalThis.canvas;
+  const prevFoundry = globalThis.foundry;
+  const prevGame = globalThis.game;
+  try {
+    globalThis.PIXI = {
+      Container: MockNode,
+      Sprite: class extends MockNode { constructor(tex) { super(); this.texture = tex; } },
+      Graphics: MockNode,
+      Filter: MockFilter,
+      Texture: { WHITE: { width: 16, height: 16 } },
+      BLEND_MODES: { NORMAL: 0, ADD: 1, ERASE: 2 }
+    };
+    globalThis.foundry = {
+      canvas: {
+        rendering: { filters: { VoidFilter: { create: () => new MockFilter() } } },
+        placeables: { regions: { RegionMesh: MockRegionMesh } }
+      }
+    };
+    globalThis.game = { settings: { get: () => true } };
+
+    const regActive = {
+      id: "r1", name: "Бункер", viewed: true, object: { id: "obj1" },
+      behaviors: [{ uuid: "beh-1", type: SHELTER_BEHAVIOR_TYPE, disabled: false, viewed: true, system: { suppressVisual: true } }]
+    };
+    const regOtherLevel = {
+      id: "r2", name: "Подвал", viewed: false, object: { id: "obj2" },
+      behaviors: [{ uuid: "beh-2", type: SHELTER_BEHAVIOR_TYPE, disabled: false, viewed: false, system: { suppressVisual: true } }]
+    };
+
+    const scene = {
+      id: "sc-fx",
+      getFlag: () => ({ weather: "rain", fx: { enabled: true, type: "rain", layer: "belowTokens", density: 1.0 } }),
+      regions: [regActive, regOtherLevel]
+    };
+    const primary = new MockNode();
+    const suppression = new MockNode();
+    const sceneMask = new MockNode();
+    globalThis.canvas = {
+      ready: true,
+      scene,
+      primary,
+      level: { elevation: { bottom: 10 } },
+      dimensions: { sceneRect: { x: 0, y: 0, width: 1000, height: 1000 } },
+      masks: { scene: sceneMask },
+      weather: { suppression },
+      app: { renderer: { screen: { x: 0, y: 0, width: 1920, height: 1080 } }, ticker: { add: () => {}, remove: () => {} } }
+    };
+
+    const r = new CanvasWeatherRenderer();
+    r.refresh();
+
+    // 1. Multi-level v14 elevation: belowTokens получает elevation уровня (10), а не жёсткий 0
+    assert.equal(r.root.elevation, 10);
+    assert.equal(r.root.sortLayer, 650);
+    // Только viewed=true регион добавлен в eraseLayer (подвал на другом уровне не режет дождь!)
+    assert.equal(r.eraseLayer.children.length, 1);
+    assert.equal(r.isolateFilter.enabled, true);
+
+    // 2. Live preview смены цвета/угла обновляет те же самые спрайты in-place без пересоздания пула
+    const firstSprite = r.pool[0].sprite;
+    const countBefore = r.pool.length;
+    r.preview({ weather: "rain", fx: { enabled: true, type: "rain", layer: "above", density: 1.0, color: "#ff3344", angle: 120 } });
+    assert.equal(r.root.elevation, Infinity);
+    assert.equal(r.pool.length, countBefore);
+    assert.equal(r.pool[0].sprite, firstSprite, "Смена цвета/угла не должна пересоздавать спрайты");
+    assert.equal(firstSprite.tint, 0xff3344);
+
+    // 3. Live preview плотности доращивает пул, сохраняя существующие спрайты
+    r.preview({ weather: "rain", fx: { enabled: true, type: "rain", layer: "above", density: 1.5, color: "#ff3344" } });
+    assert.ok(r.pool.length > countBefore);
+    assert.equal(r.pool[0].sprite, firstSprite, "Увеличение плотности сохраняет существующие частицы без мерцания");
+
+    // 4. syncNativeWeatherSuppression добавляет и снимает вырез при переключении suppressVisual
+    const beh = { uuid: "beh-1", type: SHELTER_BEHAVIOR_TYPE, disabled: false, viewed: true, region: regActive, system: { suppressVisual: true } };
+    assert.equal(syncNativeWeatherSuppression(beh), true);
+    assert.equal(suppression.children.length, 1);
+    beh.system.suppressVisual = false;
+    assert.equal(syncNativeWeatherSuppression(beh), false);
+    assert.equal(suppression.children.length, 0);
+
+    // 5. teardown снимает общую маску сцены перед destroy
+    const rootRef = r.root;
+    r.teardown();
+    assert.equal(rootRef.mask, null);
+    assert.equal(rootRef.filters, null);
+    assert.equal(sceneMask.destroyed, false);
+  } finally {
+    globalThis.PIXI = prevPIXI;
+    globalThis.canvas = prevCanvas;
+    globalThis.foundry = prevFoundry;
+    globalThis.game = prevGame;
+  }
 });

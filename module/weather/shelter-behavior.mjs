@@ -12,6 +12,45 @@ function _notifyShelterChanged() {
 }
 
 /**
+ * Синхронизирует нативный вырез базовой погоды Foundry (`canvas.weather.suppression`)
+ * для конкретного поведения `weatherShelter` при показе, скрытии и обновлении флага `suppressVisual`.
+ */
+export function syncNativeWeatherSuppression(behavior, { remove = false } = {}) {
+  try {
+    const sup = globalThis.canvas?.weather?.suppression;
+    if (!sup || !behavior?.uuid) return false;
+    const existing = sup.getChildByName?.(behavior.uuid) || null;
+    const region = behavior.region || behavior.parent || null;
+    const shouldHave = !remove
+      && behavior.type === SHELTER_BEHAVIOR_TYPE
+      && !behavior.disabled
+      && behavior.active !== false
+      && behavior.viewed !== false
+      && behavior.system?.suppressVisual !== false
+      && Boolean(region?.object);
+
+    if (!shouldHave) {
+      if (existing) {
+        existing.parent?.removeChild?.(existing);
+        existing.destroy?.();
+      }
+      return false;
+    }
+
+    if (existing) return true;
+    const RegionMesh = globalThis.foundry?.canvas?.placeables?.regions?.RegionMesh;
+    if (!RegionMesh) return false;
+    const mesh = new RegionMesh(region.object);
+    mesh.name = behavior.uuid;
+    mesh.blendMode = globalThis.PIXI?.BLEND_MODES?.ERASE;
+    sup.addChild(mesh);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Создаёт класс WeatherShelterRegionBehaviorType на базе нативного RegionBehaviorType
  * (безопасно для Node-тестов без рантайма Foundry).
  */
@@ -70,26 +109,12 @@ export function createWeatherShelterBehaviorClass() {
     }
 
     static async #onViewed() {
-      // Также подключаем нативное стирание базовой погоды Foundry, если она активна
-      try {
-        if (this.suppressVisual && this.region?.object && globalThis.canvas?.weather?.suppression) {
-          const RegionMesh = globalThis.foundry?.canvas?.placeables?.regions?.RegionMesh;
-          if (RegionMesh && !globalThis.canvas.weather.suppression.getChildByName(this.behavior.uuid)) {
-            const mesh = new RegionMesh(this.region.object);
-            mesh.name = this.behavior.uuid;
-            mesh.blendMode = globalThis.PIXI?.BLEND_MODES?.ERASE;
-            globalThis.canvas.weather.suppression.addChild(mesh);
-          }
-        }
-      } catch { /* ignore */ }
+      syncNativeWeatherSuppression(this.behavior);
       _notifyShelterChanged();
     }
 
     static async #onUnviewed() {
-      try {
-        const mesh = globalThis.canvas?.weather?.suppression?.getChildByName?.(this.behavior.uuid);
-        mesh?.destroy?.();
-      } catch { /* ignore */ }
+      syncNativeWeatherSuppression(this.behavior, { remove: true });
       _notifyShelterChanged();
     }
 

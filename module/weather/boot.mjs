@@ -11,13 +11,17 @@ import { TEST_MOD_PROVIDERS, ATTACK_CTX_PROVIDERS } from "../constants/talent-me
 import { readEnvForScene } from "../constants/scene-nexus.mjs";
 import { sceneState } from "../nightlords/core.mjs";
 import {
+  SHELTER_BEHAVIOR_TYPE,
   collectWeatherTestMods,
   collectWeatherAttackMods
 } from "../constants/weather-fx.mjs";
-import { registerWeatherShelterBehavior } from "./shelter-behavior.mjs";
+import {
+  registerWeatherShelterBehavior,
+  syncNativeWeatherSuppression
+} from "./shelter-behavior.mjs";
 import {
   refreshCanvasWeather,
-  refreshCanvasWeatherShelters,
+  scheduleCanvasWeatherShelters,
   teardownCanvasWeather
 } from "./renderer.mjs";
 
@@ -113,7 +117,10 @@ export function registerWeatherSystem() {
   Hooks.on("canvasReady", () => refreshCanvasWeather());
   Hooks.on("canvasTearDown", () => teardownCanvasWeather());
   Hooks.on("warhammerDbc.sceneNexusRefresh", () => refreshCanvasWeather());
-  Hooks.on("warhammerDbc.weatherShelterChanged", () => refreshCanvasWeatherShelters());
+  Hooks.on("warhammerDbc.weatherShelterChanged", () => scheduleCanvasWeatherShelters());
+  Hooks.on("warhammerDbc.weatherPenaltiesChanged", () => {
+    import("../apps/environment.mjs").then(m => m.refreshEnvironment?.()).catch(() => {});
+  });
 
   Hooks.on("updateScene", (scene) => {
     if (scene?.id && scene.id === globalThis.canvas?.scene?.id) refreshCanvasWeather();
@@ -121,13 +128,30 @@ export function registerWeatherSystem() {
 
   const onRegionChange = (doc) => {
     if (!_isOnCurrentScene(doc)) return;
-    refreshCanvasWeatherShelters();
+    scheduleCanvasWeatherShelters();
+    import("../apps/environment.mjs").then(m => m.refreshEnvironment?.()).catch(() => {});
+  };
+  const onBehaviorChange = (doc, removed = false) => {
+    if (!_isOnCurrentScene(doc)) return;
+    if (doc?.type === SHELTER_BEHAVIOR_TYPE) {
+      syncNativeWeatherSuppression(doc, { remove: removed });
+    }
+    scheduleCanvasWeatherShelters();
     import("../apps/environment.mjs").then(m => m.refreshEnvironment?.()).catch(() => {});
   };
   Hooks.on("createRegion", onRegionChange);
   Hooks.on("updateRegion", onRegionChange);
   Hooks.on("deleteRegion", onRegionChange);
-  Hooks.on("createRegionBehavior", onRegionChange);
-  Hooks.on("updateRegionBehavior", onRegionChange);
-  Hooks.on("deleteRegionBehavior", onRegionChange);
+  Hooks.on("drawRegion", (region) => {
+    if (region?.document && _isOnCurrentScene(region.document)) scheduleCanvasWeatherShelters();
+  });
+  Hooks.on("refreshRegion", (region, flags) => {
+    if (!region?.document || !_isOnCurrentScene(region.document)) return;
+    if (!flags || flags.refreshGeometry || flags.refreshShapes || flags.refreshVisibility || flags.refreshState) {
+      scheduleCanvasWeatherShelters();
+    }
+  });
+  Hooks.on("createRegionBehavior", (doc) => onBehaviorChange(doc, false));
+  Hooks.on("updateRegionBehavior", (doc) => onBehaviorChange(doc, false));
+  Hooks.on("deleteRegionBehavior", (doc) => onBehaviorChange(doc, true));
 }

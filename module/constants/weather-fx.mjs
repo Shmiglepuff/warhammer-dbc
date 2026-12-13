@@ -311,7 +311,7 @@ export const NIGHT_SKILL_PENALTIES = Object.freeze({
 export function resolveWeatherPenaltyProfile(env = {}) {
   const weatherKey = String(env?.weather || "clear");
   const fx = normalizeWeatherFx(env?.fx);
-  if (fx.type !== "auto" && fx.type !== "none" && WEATHER_PENALTIES[fx.type]) {
+  if (fx.enabled && fx.type !== "auto" && fx.type !== "none" && WEATHER_PENALTIES[fx.type]) {
     if (weatherKey === "clear" || weatherKey === "clouds" || weatherKey === "shipnorm") {
       return { key: fx.type, ...WEATHER_PENALTIES[fx.type] };
     }
@@ -337,7 +337,7 @@ export function listSceneShelterRegions(scene) {
   const regions = Array.isArray(raw) ? raw : (raw.contents || [...raw]);
   const out = [];
   for (const r of regions) {
-    if (!r) continue;
+    if (!r || r.hidden) continue;
     const behaviors = Array.isArray(r.behaviors) ? r.behaviors : (r.behaviors?.contents || [...(r.behaviors || [])]);
     let suppressVisual = false;
     let suppressPenalties = false;
@@ -346,7 +346,7 @@ export function listSceneShelterRegions(scene) {
     let customLabel = "";
     let matched = false;
     for (const b of behaviors) {
-      if (!b || b.disabled) continue;
+      if (!b || b.disabled || b.active === false) continue;
       if (b.type === SHELTER_BEHAVIOR_TYPE) {
         matched = true;
         const sys = b.system || {};
@@ -366,6 +366,7 @@ export function listSceneShelterRegions(scene) {
         id: r.id,
         name: customLabel || r.name || "Укрытие",
         region: r,
+        viewed: r.viewed !== false,
         suppressVisual,
         suppressPenalties,
         suppressDarkness,
@@ -410,6 +411,10 @@ function _resolveActorTokenOnScene(actor, scene) {
 
 function _isTokenInsideRegion(tokenOrDoc, region, scene) {
   const doc = tokenOrDoc?.document || tokenOrDoc;
+  if (region?.hidden) return false;
+  if (doc?.level && typeof region?.includedInLevel === "function") {
+    try { if (!region.includedInLevel(doc.level)) return false; } catch { /* ignore */ }
+  }
   if (doc?.regions && typeof doc.regions.has === "function" && doc.regions.has(region)) return true;
   if (region?.tokens && typeof region.tokens.has === "function" && doc && region.tokens.has(doc)) return true;
   const pt = _tokenPoint(tokenOrDoc, scene);
@@ -506,6 +511,16 @@ export function collectWeatherTestMods(actor, { skillKey = "", charKey = "" } = 
         label: `${nPen.label} (скрытность)`,
         mod: nPen.stealth,
         auto: true
+      });
+    }
+  } else if (nPen && shelter.suppressDarkness) {
+    if ((skillKey === "awareness" || (!skillKey && charKey === "per")) && nPen.awareness && !darkSight) {
+      out.push({
+        key: `wx#night#shelter#${lightKey}`,
+        talent: "Укрытие",
+        label: `Укрытие (${shelter.regionNames[0] || "помещение"}): свет внутри снимает штраф «${nPen.label}»`,
+        mod: 0,
+        note: "Токен находится внутри освещённого укрытия — штраф темноты не действует."
       });
     }
   }

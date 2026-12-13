@@ -17,7 +17,12 @@ import {
 } from "../constants/weather-fx.mjs";
 import { sceneState } from "../nightlords/core.mjs";
 import { isWorldWeatherPenaltiesEnabled } from "../weather/boot.mjs";
-import { refreshCanvasWeather, refreshCanvasWeatherShelters } from "../weather/renderer.mjs";
+import {
+  refreshCanvasWeather,
+  previewCanvasWeather,
+  clearCanvasWeatherPreview,
+  refreshCanvasWeatherShelters
+} from "../weather/renderer.mjs";
 import {
   resolveEnvContainer, readEnvForScene, primaryGroupForScene, primarySubgroupForScene,
   getGroup, getSubgroup, envSceneHasOverride, envSubgroupHasOverride, isNexusSubgroupControlsOn
@@ -52,11 +57,11 @@ export class EnvironmentApp extends WhAppBase {
       classes: ["warhammer-dbc", "wh-holo", "wh-environment"],
       title: "Окружающая Среда",
       template: "systems/warhammer-dbc/templates/apps/environment.hbs",
-      width: 900, height: 740, resizable: true
+      width: 860, height: 640, resizable: true
     });
   }
 
-  constructor(...args) { super(...args); this._uiState = { cat: "weather", target: null, scope: null }; }
+  constructor(...args) { super(...args); this._uiState = { cat: "weather", target: null, scope: null, folds: {} }; }
 
   getData() {
     const isGM  = game.user.isGM;
@@ -102,6 +107,14 @@ export class EnvironmentApp extends WhAppBase {
       radShield: s.radShield
     })) : [];
     const autoPreset = WEATHER_FX_MAP[fx.autoType] || WEATHER_FX_MAP.none;
+    const planetWeather = WEATHER.filter(w => w.grp === "planet").map(w => ({ ...w, fa: wxIcon(w.key), selected: w.key === v.weather.key && !v.weather.custom }));
+    const voidWeather = WEATHER.filter(w => w.grp === "void").map(w => ({ ...w, fa: wxIcon(w.key), selected: w.key === v.weather.key && !v.weather.custom }));
+    const folds = this._uiState.folds || {};
+    const foldVoidOpen = folds.void ?? (v.weather.grp === "void" || Boolean(v.weather.custom));
+    const foldSlidersOpen = folds.fxSliders ?? false;
+    const foldNoteOpen = folds.note ?? Boolean(v.note);
+    const radShelters = shelters.filter(s => s.radShield > 0);
+    const fxLayerAutoShort = fx.preset.layer === "belowTokens" ? "Под ток." : fx.preset.layer === "belowAssets" ? "Под асс." : "Поверх";
 
     return {
       isGM,
@@ -130,7 +143,7 @@ export class EnvironmentApp extends WhAppBase {
       fxOpacityPct: Math.round(fx.opacity * 100),
       fxTypes: WEATHER_FX_TYPES.map(t => ({ ...t, selected: fxRaw.type === t.key })),
       fxLayers: [
-        { key: "auto", short: `Авто (${fx.preset.layer === "belowTokens" ? "Под токенами" : fx.preset.layer === "belowAssets" ? "Под ассетами" : "Поверх"})`, selected: fxRaw.layer === "auto" },
+        { key: "auto", short: `Авто (${fxLayerAutoShort})`, selected: fxRaw.layer === "auto" },
         ...WEATHER_FX_LAYERS.map(l => ({ ...l, selected: fxRaw.layer === l.key }))
       ],
       worldPenOn,
@@ -140,7 +153,13 @@ export class EnvironmentApp extends WhAppBase {
       penModeOff: v.penaltiesEnabled === false,
       penSummary,
       shelters,
+      radShelters,
       hasScene: Boolean(scene),
+      planetWeather,
+      voidWeather,
+      foldVoidOpen,
+      foldSlidersOpen,
+      foldNoteOpen,
       weatherGroups: WEATHER_GROUPS.map(g => ({
         label: g.label,
         items: WEATHER.filter(w => w.grp === g.grp).map(w => ({ ...w, fa: wxIcon(w.key), selected: w.key === v.weather.key && !v.weather.custom }))
@@ -171,6 +190,7 @@ export class EnvironmentApp extends WhAppBase {
         ? readEnvForScene(scene)
         : c.read();
       await c.write({ ...base, ...patch });
+      clearCanvasWeatherPreview();
       refreshCanvasWeather();
       if (this.rendered) this.render(false);
     } catch (err) {
@@ -183,8 +203,13 @@ export class EnvironmentApp extends WhAppBase {
     super.activateListeners(html);
     const el = html[0] ?? html;
 
-    // Категории (левое меню)
+    // Категории (приборная полоса)
     el.querySelectorAll("[data-cat]").forEach(b => b.addEventListener("click", () => { this._uiState.cat = b.dataset.cat; this.render(false); }));
+    // Сохраняем состояние раскрытия <details> между перерисовками
+    el.querySelectorAll("details[data-fold]").forEach(d => d.addEventListener("toggle", () => {
+      this._uiState.folds ||= {};
+      this._uiState.folds[d.dataset.fold] = d.open;
+    }));
 
     if (!game.user.isGM) return;   // редактирование — только ГМ
 
@@ -210,15 +235,24 @@ export class EnvironmentApp extends WhAppBase {
     el.querySelectorAll("[data-weather]").forEach(b => b.addEventListener("click", () => this._patch({ weather: b.dataset.weather, weatherText: "" })));
     el.querySelector("[name=weatherText]")?.addEventListener("change", e => this._patch({ weatherText: e.target.value.trim() }));
 
-    // Гибкие настройки погодных частиц на карте
-    const patchFx = (fxPatch) => {
+    // Гибкие настройки погодных частиц на карте (с живым предпросмотром 60 FPS при перетаскивании)
+    const readCurEnv = () => {
       const scene = currentScene();
       const scope = this._uiState.scope || null;
-      if (!scene && !scope?.groupId) return;
-      const cur = (this._uiState.target === "scene" && !envSceneHasOverride(scene))
+      if (!scene && !scope?.groupId) return null;
+      return (this._uiState.target === "scene" && !envSceneHasOverride(scene))
         ? readEnvForScene(scene)
         : resolveEnvContainer(scene, this._uiState.target, scope).read();
+    };
+    const patchFx = (fxPatch) => {
+      const cur = readCurEnv();
+      if (!cur) return;
       return this._patch({ fx: { ...(cur?.fx || defaultWeatherFx()), ...fxPatch } });
+    };
+    const previewFx = (fxPatch) => {
+      const cur = readCurEnv();
+      if (!cur) return;
+      previewCanvasWeather({ ...cur, fx: { ...(cur?.fx || defaultWeatherFx()), ...fxPatch } });
     };
     el.querySelector("[name=fxEnabled]")?.addEventListener("change", e => patchFx({ enabled: Boolean(e.target.checked) }));
     el.querySelector("[name=fxType]")?.addEventListener("change", e => patchFx({ type: e.target.value || "auto" }));
@@ -235,18 +269,22 @@ export class EnvironmentApp extends WhAppBase {
       if (!inp) continue;
       const outEl = el.querySelector(`[data-fx-out=${key}]`);
       inp.addEventListener("input", () => {
-        if (!outEl) return;
         const v = Number(inp.value);
-        if (key === "density" || key === "opacity") outEl.textContent = `${Math.round(v * 100)}%`;
-        else if (key === "angle") outEl.textContent = `${Math.round(v)}°`;
-        else outEl.textContent = `×${v.toFixed(1)}`;
+        if (outEl) {
+          if (key === "density" || key === "opacity") outEl.textContent = `${Math.round(v * 100)}%`;
+          else if (key === "angle") outEl.textContent = `${Math.round(v)}°`;
+          else outEl.textContent = `×${v.toFixed(1)}`;
+        }
+        previewFx({ [key]: isInt ? Math.round(v) : v });
       });
       inp.addEventListener("change", () => {
         const v = Number(inp.value);
         patchFx({ [key]: isInt ? Math.round(v) : v });
       });
     }
-    el.querySelector("[name=fxColor]")?.addEventListener("change", e => patchFx({ color: e.target.value || "" }));
+    const colorInp = el.querySelector("[name=fxColor]");
+    colorInp?.addEventListener("input", e => previewFx({ color: e.target.value || "" }));
+    colorInp?.addEventListener("change", e => patchFx({ color: e.target.value || "" }));
     el.querySelector("[data-act=resetFxColor]")?.addEventListener("click", () => patchFx({ color: "" }));
     el.querySelector("[data-act=resetFx]")?.addEventListener("click", () => this._patch({ fx: defaultWeatherFx() }));
 
@@ -346,7 +384,11 @@ export class EnvironmentApp extends WhAppBase {
     el.querySelector("[data-act=reset]")?.addEventListener("click", () => this._patch(defaultEnv()));
   }
 
-  async close(options) { _instance = null; return super.close(options); }
+  async close(options) {
+    clearCanvasWeatherPreview();
+    _instance = null;
+    return super.close(options);
+  }
 }
 
 let _instance = null;
