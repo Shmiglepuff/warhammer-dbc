@@ -349,8 +349,8 @@ export function initGmConsoleBoot() {
       openDowntime40k: openDowntime40kLazy
     });
 
-    // Отдельная кнопка «Пульт ГМ» на канвасе (строго только ГМ)
-    try { mountGmConsoleLauncher(); } catch { /* ignore */ }
+    // Убираем плавающую кнопку с канваса — Пульт Ведущего открывается из «Ауспекса мира» и по Shift+G
+    try { globalThis.document?.getElementById?.(LAUNCHER_ID)?.remove(); } catch { /* ignore */ }
 
     // Подтянуть закреплённые Часы прогресса HUD при входе в мир
     try {
