@@ -547,6 +547,8 @@ test("Rogue Trader UI assets exist and Scene Dock uses euphonic 'АУСПЕКС 
   assert.ok(!dockSrc.includes("ТЕХ. ИНФА"), "Scene Dock should no longer contain 'ТЕХ. ИНФА'");
   assert.ok(dockSrc.includes("wh-sd-card"), "Scene Dock should render unified .wh-sd-card cartouche");
   assert.ok(dockSrc.includes("wh-sd-hide") && dockSrc.includes("wh-sd-restore"), "Scene Dock should include hide/restore toggle buttons");
+  assert.ok(dockSrc.includes('data-sd-act="veil"') && dockSrc.includes("Завеса и Мистика"), "Scene Dock control panel should expose Veil & Mystic button");
+  assert.ok(dockSrc.includes('data-sd-act="tarot"') && dockSrc.includes("Таро Императора"), "Scene Dock control panel should expose Emperor's Tarot button");
   assert.ok(navCss.includes(".wh-sd-hide") && navCss.includes(".wh-sd-restore"), "cog-nav.css should style hide/restore toggle buttons");
 
   // Scene Dock hide/show state helper persists to localStorage cleanly

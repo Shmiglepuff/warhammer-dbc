@@ -587,13 +587,14 @@
   gap: 4px;
 }
 .wh-sd-kpi {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
   gap: 2px;
-  padding: 4px 3px;
+  padding: 5px 3px 4px;
   border: 1px solid transparent;
   border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
   border-image-slice: 40 50 40 50 fill;
@@ -603,8 +604,19 @@
   min-width: 0;
   transition: filter 0.14s ease;
 }
+.wh-sd-kpi-go {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  font-size: 7.5px;
+  color: var(--sd-rim);
+  opacity: 0.58;
+  pointer-events: none;
+  transition: opacity 0.14s ease, color 0.14s ease;
+}
 .wh-sd-kpi.is-click { cursor: pointer; }
 .wh-sd-kpi.is-click:hover { filter: brightness(1.24) drop-shadow(0 0 6px var(--sd-glow)); }
+.wh-sd-kpi.is-click:hover .wh-sd-kpi-go { opacity: 1; color: var(--sd-rim-hi); }
 .wh-sd-kl {
   font: 700 7.5px/1 var(--wf-data, "WH Tektur", sans-serif);
   letter-spacing: 0.1em;

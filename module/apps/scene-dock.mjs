@@ -407,18 +407,21 @@ function renderDockHTML(m, open, hidden = false) {
 
       <div class="wh-sd-kpis">
         <div class="wh-sd-kpi ${m.isGM ? "is-click" : ""}" role="${m.isGM ? "button" : "group"}" tabindex="${m.isGM ? "0" : "-1"}" data-sd-act="env" data-tooltip="${m.isGM ? "Настроить Окружающую Среду (ГМ)" : "Окружающая среда сцены"}">
+          ${m.isGM ? `<i class="wh-sd-kpi-go fa-solid fa-sliders" aria-hidden="true"></i>` : ""}
           <span class="wh-sd-kl">${esc(m.env.rowLabel)}</span>
           <b class="wh-sd-kv" style="color:${esc(m.env.tempTone)}"><i class="fa-solid ${esc(m.env.weatherFaIcon || "fa-sun")}" aria-hidden="true"></i> ${esc(m.env.tempStr)}</b>
           <small class="wh-sd-ks">${esc(m.env.weatherLabel)} · ${esc(m.env.gravStr)}</small>
         </div>
 
-        <div class="wh-sd-kpi is-click" role="button" tabindex="0" data-sd-act="veil" data-tooltip="Открыть окно «Завеса и Мистика»">
+        <div class="wh-sd-kpi is-click" role="button" tabindex="0" data-sd-act="veil" data-tooltip="Открыть окно «Завеса и Мистика» (Завеса, Таро Императора, ритуалы)">
+          <i class="wh-sd-kpi-go fa-solid fa-hand-sparkles" aria-hidden="true"></i>
           <span class="wh-sd-kl">Завеса</span>
           <b class="wh-sd-kv is-veil-${esc(m.veil.tier)}">${esc(m.veil.signed)}</b>
           <small class="wh-sd-ks">${esc(m.veil.shortLabel)}</small>
         </div>
 
-        <div class="wh-sd-kpi is-click" role="button" tabindex="0" data-sd-act="night" data-tooltip="Открыть / скрыть панель Ночи и Ужаса">
+        <div class="wh-sd-kpi is-click" role="button" tabindex="0" data-sd-act="night" data-tooltip="Открыть / скрыть панель «Ночь — Ужас сцены»">
+          <i class="wh-sd-kpi-go fa-solid fa-moon" aria-hidden="true"></i>
           <span class="wh-sd-kl">Ужас / Свет</span>
           <b class="wh-sd-kv is-ter-${esc(m.night.terrorTone)}">${esc(m.night.terror)}<small>/10</small></b>
           <small class="wh-sd-ks">${esc(m.night.lightLabel)}</small>
@@ -440,6 +443,8 @@ function renderDockHTML(m, open, hidden = false) {
         <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="sector" data-tooltip="Картограф Сектора и обзор звёздных систем"><i class="fa-solid fa-circle-nodes" aria-hidden="true"></i><span>Карта Сектора</span></div>
         <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="relations" data-tooltip="Паутина Связей — граф отношений, интриг и фракций"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i><span>Паутина Связей</span></div>
         <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="cog" data-tooltip="Менеджер Когитаторов"><i class="fa-solid fa-terminal" aria-hidden="true"></i><span>Когитаторы</span></div>
+        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="veil" data-tooltip="Завеса и Мистика — Завеса Варпа, феномены, ритуалы и знамения"><i class="fa-solid fa-hand-sparkles" aria-hidden="true"></i><span>Завеса и Мистика</span></div>
+        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="tarot" data-tooltip="Таро Императора — расклады, справочник карт и ритуал гадания"><i class="fa-solid fa-wand-sparkles" aria-hidden="true"></i><span>Таро Императора</span></div>
         <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="battles" data-tooltip="Штаб Битв — боевые сводки и тактика"><i class="fa-solid fa-chess-rook" aria-hidden="true"></i><span>Штаб Битв</span></div>
         <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="command" data-tooltip="Командный Пульт"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i><span>Командование</span></div>
         <div role="button" tabindex="0" class="wh-sd-qbtn wh-sd-qbtn-wide" data-sd-act="craft" data-tooltip="Мастерская — Крафт, Исследования и Биолаборатория (также доступна во вкладке «Снаряжение» чарника)"><i class="fa-solid fa-hammer" aria-hidden="true"></i><span>Крафт и Исследования</span></div>
@@ -570,6 +575,10 @@ function wireDockInteractions(el) {
       const inPopover = Boolean(btn.closest(".wh-sd-popover"));
       if (act === "nexus") _callbacks.openSceneNexus?.();
       else if (act === "veil") _callbacks.openVeilMystic?.();
+      else if (act === "tarot") {
+        if (_callbacks.openTarotReader) _callbacks.openTarotReader();
+        else _callbacks.openVeilMystic?.("tarot");
+      }
       else if (act === "env") { if (globalThis.game?.user?.isGM) _callbacks.openEnvironment?.(); }
       else if (act === "cog") _callbacks.openCogitatorManager?.();
       else if (act === "sector") _callbacks.toggleSectorDrawer?.(true);

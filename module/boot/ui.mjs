@@ -303,6 +303,7 @@ const openCogitatorDebounced = () => {
 const dockCallbacks = {
   openSceneNexus,
   openVeilMystic,
+  openTarotReader,
   openEnvironment,
   openCogitatorManager: openCogitatorDebounced,
   toggleSectorDrawer,
