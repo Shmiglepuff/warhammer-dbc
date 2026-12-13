@@ -1,13 +1,84 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { SCREEN_MODES, WARP_TABS, evaluateTerminalState, applyScreenMode, resolveHitScan } from "../module/ui/cogitator-terminal.mjs";
+import {
+  SCREEN_MODES,
+  CORE_SCREEN_MODES,
+  COLOR_SCREEN_MODES,
+  WARP_TABS,
+  evaluateTerminalState,
+  applyScreenMode,
+  resolveHitScan
+} from "../module/ui/cogitator-terminal.mjs";
+import { SETTING_MAP, filterSettings } from "../module/apps/settings/schema.mjs";
+import { renderAppearanceSection } from "../module/apps/settings/render-sections.mjs";
 
-test("SCREEN_MODES defines phosphor, amber, and contrast modes", () => {
-  assert.deepEqual(SCREEN_MODES.map(m => m.key), ["phosphor", "amber", "contrast"]);
-  assert.equal(applyScreenMode("amber"), "amber");
+test("SCREEN_MODES defines 3 core modes and 4 opt-in color highlight subtypes", () => {
+  assert.deepEqual(
+    SCREEN_MODES.map(m => m.key),
+    ["phosphor", "amber", "contrast", "cyan", "darkgreen", "crimson", "violet"]
+  );
+  assert.deepEqual(CORE_SCREEN_MODES.map(m => m.key), ["phosphor", "amber", "contrast"]);
+  assert.deepEqual(COLOR_SCREEN_MODES.map(m => m.key), ["cyan", "darkgreen", "crimson", "violet"]);
+
+  // Default remains phosphor (opt-in only, never forced automatically)
+  assert.equal(SETTING_MAP.uiScreenMode.default, "phosphor");
+
+  for (const mode of SCREEN_MODES) {
+    assert.equal(applyScreenMode(mode.key), mode.key);
+    assert.ok(mode.title && mode.desc && mode.bg && mode.border && mode.fg, `Incomplete metadata for ${mode.key}`);
+  }
   assert.equal(applyScreenMode("invalid-mode"), "phosphor");
+});
+
+test("extended color highlight schemes are wired in Settings UI, CSS layers, and select popups", () => {
+  const colorKeys = ["cyan", "darkgreen", "crimson", "violet"];
+  const themes = {
+    imperium: { label: "Империум", desc: "Тест", swatches: ["#000", "#111", "#222"] },
+    chaos: { label: "Скверна", desc: "Тест", swatches: ["#000", "#111", "#222"] },
+    night: { label: "Нострамо", desc: "Тест", swatches: ["#000", "#111", "#222"] }
+  };
+  const accents = { khorne: ["Кхорн", "#e2412f"] };
+
+  const html = renderAppearanceSection(
+    { uiTheme: "imperium", uiAccent: "khorne", uiScreenMode: "violet", uiTextSize: "1" },
+    { themes, accents }
+  );
+  assert.ok(html.includes('class="whs-screen-grid is-color"'), "Missing separate opt-in color highlight grid");
+  for (const key of ["phosphor", "amber", "contrast", ...colorKeys]) {
+    assert.ok(html.includes(`data-setting-choice="uiScreenMode" data-value="${key}"`), `Missing card for ${key}`);
+  }
+  assert.ok(
+    html.includes('data-setting-choice="uiScreenMode" data-value="violet"\n      aria-pressed="true"') ||
+    html.includes('data-value="violet"') && html.includes('aria-pressed="true"'),
+    "Active color mode card should carry aria-pressed=true"
+  );
+
+  // Search keywords find uiScreenMode by Russian color names
+  for (const kw of ["синий", "фиолетовый", "красный", "подсветка"]) {
+    const hits = filterSettings({ uiScreenMode: "phosphor" }, { query: kw, isGM: false });
+    assert.ok(hits.some(h => h.key === "uiScreenMode"), `Search '${kw}' should surface uiScreenMode`);
+  }
+
+  // CSS layers and native select popup theme define every new color mode
+  const cssFiles = [
+    "styles/themes/cogitator-hardware.css",
+    "styles/cog/cog-sheet-reliquary.css",
+    "styles/cog/cog-hud.css",
+    "styles/cog/cog-ship-hud.css",
+    "styles/cog/cog-ship-reliquary.css"
+  ];
+  for (const rel of cssFiles) {
+    const src = readFileSync(resolve(process.cwd(), rel), "utf8");
+    for (const key of colorKeys) {
+      assert.ok(src.includes(`wh-mode-${key}`), `Missing .wh-mode-${key} rule in ${rel}`);
+    }
+  }
+  const selectSkinSrc = readFileSync(resolve(process.cwd(), "module/ui/select-skin-theme.mjs"), "utf8");
+  for (const key of colorKeys) {
+    assert.ok(selectSkinSrc.includes(`${key}:`), `Missing popup palette for ${key} in select-skin-theme.mjs`);
+  }
 });
 
 test("evaluateTerminalState computes integrity, warpDrift, XP, and subjectId", () => {

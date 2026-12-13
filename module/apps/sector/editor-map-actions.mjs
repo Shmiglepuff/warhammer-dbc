@@ -148,7 +148,8 @@ export async function onMapClick(p, t) {
   }
   if (["sector", "subsector", "zone"].includes(tool)) {
     const mapSvg = document.querySelector(`#${EL_ID} .sx-map`);
-    const k = D.view.w / (mapSvg?.clientWidth || 1000);
+    const stageW = mapSvg?.clientWidth || document.querySelector(`#${EL_ID} .sx-holo-stage`)?.clientWidth || 1000;
+    const k = D.view.w / stageW;
     if (D.pts.length >= 3 && dist(p, D.pts[0]) < 12 * k) { await finishPolygon(); return; }
     D.pts.push([Math.round(p[0]), Math.round(p[1])]);
     drawDraft(mapSvg);

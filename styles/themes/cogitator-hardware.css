@@ -39,7 +39,8 @@ html.wh-theme-night {
 }
 
 /* Режим «Янтарный логис» — тёплый логис-люминофор Адептус Механикус */
-html.wh-mode-amber {
+html.wh-mode-amber,
+html.wh-mode-amber[data-wh-screen-mode="amber"] {
   --hw-crt:      #ffb845;
   --hw-crt-hi:   #ffecc2;
   --hw-crt-dim:  #c99c58;
@@ -49,6 +50,11 @@ html.wh-mode-amber {
   --rt-acc:      #ffb845;
   --rt-acc-hi:   #ffecc2;
   --rt-acc-glow: rgba(255, 184, 69, 0.4);
+  --rt-crt-edge: rgba(255, 184, 69, 0.34);
+  --u-acc:       #ffb845;
+  --u-acc-hi:    #ffecc2;
+  --u-glow:      rgba(255, 184, 69, 0.44);
+  --wh-cg-accent:#ffecc2;
 }
 html.wh-mode-amber .application.wh-cog.wh-cog > .window-content {
   background:
@@ -62,7 +68,8 @@ html.wh-mode-amber .wh-cog .cbx-loc b {
 }
 
 /* Режим «Высокий контраст» — максимальная читаемость всех цифр и подписей */
-html.wh-mode-contrast {
+html.wh-mode-contrast,
+html.wh-mode-contrast[data-wh-screen-mode="contrast"] {
   --hw-crt:      #ffffff;
   --hw-crt-hi:   #ffffff;
   --hw-crt-dim:  #d5dce2;
@@ -81,10 +88,131 @@ html.wh-mode-contrast {
   --rt-title:    #ffffff;
   --rt-bone:     #f5f7fa;
   --rt-muted:    #c9d1d9;
+  --rt-crt-edge: rgba(255, 255, 255, 0.42);
+  --u-acc:       #ffffff;
+  --u-acc-hi:    #ffffff;
+  --u-glow:      rgba(255, 255, 255, 0.30);
+  --wh-cg-accent:#ffffff;
 }
 html.wh-mode-contrast .application.wh-cog.wh-cog > .window-content::after,
 html.wh-mode-contrast .application.wh-cog.wh-cog > .window-content::before {
   display: none !important;
+}
+
+/* Подтип «Сине-голубой» — холодная сине-голубая подсветка текста (выбирается в настройках) */
+html.wh-mode-cyan,
+html.wh-mode-cyan[data-wh-screen-mode="cyan"] {
+  --hw-crt:      #46c8ff;
+  --hw-crt-hi:   #cdeeff;
+  --hw-crt-dim:  #74a9c9;
+  --hw-crt-glow: rgba(70, 200, 255, 0.42);
+  --hw-crt-bg:   rgba(8, 30, 48, 0.48);
+  --hw-wire-flt: hue-rotate(48deg) saturate(1.22) brightness(1.08);
+  --rt-acc:      #46c8ff;
+  --rt-acc-hi:   #cdeeff;
+  --rt-acc-glow: rgba(70, 200, 255, 0.40);
+  --rt-crt-edge: rgba(70, 200, 255, 0.36);
+  --u-acc:       #46c8ff;
+  --u-acc-hi:    #cdeeff;
+  --u-glow:      rgba(70, 200, 255, 0.44);
+  --wh-cg-accent:#cdeeff;
+}
+html.wh-mode-cyan .application.wh-cog.wh-cog > .window-content {
+  background:
+    radial-gradient(ellipse at 24% 0%, rgba(70, 200, 255, 0.11), transparent 52%),
+    linear-gradient(180deg, #09131e 0%, #060d15 50%, #03070c 100%) !important;
+}
+html.wh-mode-cyan .wh-cog .stx-total,
+html.wh-mode-cyan .wh-cog .cbx-loc b {
+  color: #d4f3ff !important;
+  text-shadow: 0 0 10px rgba(70, 200, 255, 0.55), 0 2px 3px #000 !important;
+}
+
+/* Подтип «Тёмно-зелёный» — сдержанная глубокая хвойная подсветка текста */
+html.wh-mode-darkgreen,
+html.wh-mode-darkgreen[data-wh-screen-mode="darkgreen"] {
+  --hw-crt:      #329958;
+  --hw-crt-hi:   #a9dbb8;
+  --hw-crt-dim:  #5e8f6e;
+  --hw-crt-glow: rgba(50, 153, 88, 0.38);
+  --hw-crt-bg:   rgba(6, 24, 14, 0.56);
+  --hw-wire-flt: hue-rotate(-14deg) saturate(0.82) brightness(0.86);
+  --rt-acc:      #329958;
+  --rt-acc-hi:   #a9dbb8;
+  --rt-acc-glow: rgba(50, 153, 88, 0.36);
+  --rt-crt-edge: rgba(50, 153, 88, 0.36);
+  --u-acc:       #329958;
+  --u-acc-hi:    #a9dbb8;
+  --u-glow:      rgba(50, 153, 88, 0.38);
+  --wh-cg-accent:#a9dbb8;
+}
+html.wh-mode-darkgreen .application.wh-cog.wh-cog > .window-content {
+  background:
+    radial-gradient(ellipse at 24% 0%, rgba(42, 138, 78, 0.11), transparent 52%),
+    linear-gradient(180deg, #07130c 0%, #050d08 50%, #020604 100%) !important;
+}
+html.wh-mode-darkgreen .wh-cog .stx-total,
+html.wh-mode-darkgreen .wh-cog .cbx-loc b {
+  color: #b8e4c5 !important;
+  text-shadow: 0 0 8px rgba(46, 148, 84, 0.45), 0 2px 3px #000 !important;
+}
+
+/* Подтип «Красный» — боевой алый когитатор */
+html.wh-mode-crimson,
+html.wh-mode-crimson[data-wh-screen-mode="crimson"] {
+  --hw-crt:      #eb4d4b;
+  --hw-crt-hi:   #ffd0ce;
+  --hw-crt-dim:  #be7878;
+  --hw-crt-glow: rgba(235, 77, 75, 0.44);
+  --hw-crt-bg:   rgba(46, 10, 12, 0.48);
+  --hw-wire-flt: hue-rotate(-148deg) saturate(1.38) brightness(1.02);
+  --rt-acc:      #eb4d4b;
+  --rt-acc-hi:   #ffd0ce;
+  --rt-acc-glow: rgba(235, 77, 75, 0.42);
+  --rt-crt-edge: rgba(235, 77, 75, 0.38);
+  --u-acc:       #eb4d4b;
+  --u-acc-hi:    #ffd0ce;
+  --u-glow:      rgba(235, 77, 75, 0.44);
+  --wh-cg-accent:#ffd0ce;
+}
+html.wh-mode-crimson .application.wh-cog.wh-cog > .window-content {
+  background:
+    radial-gradient(ellipse at 24% 0%, rgba(235, 77, 75, 0.11), transparent 52%),
+    linear-gradient(180deg, #17090a 0%, #100607 50%, #080304 100%) !important;
+}
+html.wh-mode-crimson .wh-cog .stx-total,
+html.wh-mode-crimson .wh-cog .cbx-loc b {
+  color: #ffd6d4 !important;
+  text-shadow: 0 0 10px rgba(235, 77, 75, 0.55), 0 2px 3px #000 !important;
+}
+
+/* Подтип «Фиолетовый» — варп-фиолетовая подсветка текста */
+html.wh-mode-violet,
+html.wh-mode-violet[data-wh-screen-mode="violet"] {
+  --hw-crt:      #b378ff;
+  --hw-crt-hi:   #ebd8ff;
+  --hw-crt-dim:  #9e82c4;
+  --hw-crt-glow: rgba(179, 120, 255, 0.44);
+  --hw-crt-bg:   rgba(28, 12, 48, 0.48);
+  --hw-wire-flt: hue-rotate(116deg) saturate(1.26) brightness(1.06);
+  --rt-acc:      #b378ff;
+  --rt-acc-hi:   #ebd8ff;
+  --rt-acc-glow: rgba(179, 120, 255, 0.42);
+  --rt-crt-edge: rgba(179, 120, 255, 0.38);
+  --u-acc:       #b378ff;
+  --u-acc-hi:    #ebd8ff;
+  --u-glow:      rgba(179, 120, 255, 0.44);
+  --wh-cg-accent:#ebd8ff;
+}
+html.wh-mode-violet .application.wh-cog.wh-cog > .window-content {
+  background:
+    radial-gradient(ellipse at 24% 0%, rgba(179, 120, 255, 0.11), transparent 52%),
+    linear-gradient(180deg, #11091c 0%, #0b0613 50%, #06030a 100%) !important;
+}
+html.wh-mode-violet .wh-cog .stx-total,
+html.wh-mode-violet .wh-cog .cbx-loc b {
+  color: #eeddff !important;
+  text-shadow: 0 0 10px rgba(179, 120, 255, 0.55), 0 2px 3px #000 !important;
 }
 
 /* ── 2. Промышленный корпус когитатора: текстура, скобы, кабельные вводы, шестерня ── */
@@ -305,6 +433,34 @@ html.wh-theme-night .application.wh-cog.wh-cog > .whc-term-bar {
   background: color-mix(in srgb, var(--hw-crt) 22%, #070b09);
   color: var(--hw-crt-hi);
   box-shadow: inset 0 0 6px var(--hw-crt-glow);
+}
+.whc-mode-ext {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 18px;
+  padding: 0 6px;
+  border: 1px solid var(--ext-c, var(--hw-crt));
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--ext-c, var(--hw-crt)) 22%, #070b09);
+  color: var(--hw-crt-hi);
+  font-family: var(--wf-label, sans-serif);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1;
+  white-space: nowrap;
+}
+.whc-mode-ext[hidden] {
+  display: none !important;
+}
+.whc-mode-ext > i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ext-c, var(--hw-crt));
+  box-shadow: 0 0 5px var(--ext-c, var(--hw-crt));
 }
 
 /* Сдвигаем внутренний экран вплотную под строку терминала */

@@ -13,8 +13,12 @@ import { assignRegions, travelEstimate, fleetRequest, activeCommandShip } from "
 import { handleProtContextMenu } from "./protectorate-tab.mjs";
 import {
   svgScale, svgPoint, setView, cancelViewAnim, scheduleMap,
-  applyCam, svZoom, enterSystem, drawDraft
+  applyCam, svZoom, enterSystem, drawDraft, isHololithMode
 } from "./map-render.mjs";
+import {
+  holoCamera, holoWake, holoScreenToAtlas, holoHitTest,
+  holoUpdateCoords, holoSetHover, holoSetDragPreview, holoSetCoursePreview
+} from "./map-hololith.mjs";
 import { safeAsync } from "./editor-dialogs.mjs";
 import { finishPolygon, svActivate, onMapClick, setCourse } from "./editor-map-actions.mjs";
 
@@ -37,11 +41,24 @@ function findSnapSystem(p, radius) {
 
 export function wireCanvasPointers(el) {
   const svgOf = () => el.querySelector(".sx-map");
+  const holoOf = () => el.querySelector(".sx-holo-stage");
   const sysViewOf = () => el.querySelector(".sx-sysview");
   let _panRaf = 0, _panNext = null;
+  let _wheelRaf = 0, _wheelFactor = 1, _wheelClientX = 0, _wheelClientY = 0, _wheelSvg = null, _wheelRect = null, _wheelRectAt = 0;
   let _svRaf = 0;
   let _dragRaf = 0, _dragEv = null, _dragSvg = null;
   let _shipSnapEl = null;
+  let _holoOrbitSuppressedMenu = false;
+
+  /** Быстрый пересчёт координат мыши в координаты viewBox без getScreenCTM() reflow. */
+  const fastSvgPoint = (svg, clientX, clientY, rect) => {
+    const v = D.view;
+    const rw = rect.width || 1000, rh = rect.height || 600;
+    const scale = Math.max(v.w / rw, v.h / rh);
+    const drawnW = v.w / scale, drawnH = v.h / scale;
+    const ox = (rw - drawnW) * 0.5, oy = (rh - drawnH) * 0.5;
+    return [v.x + (clientX - rect.left - ox) * scale, v.y + (clientY - rect.top - oy) * scale];
+  };
 
   const clearShipDragFx = (svg = svgOf()) => {
     if (_shipSnapEl) { _shipSnapEl.classList.remove("drop-target"); _shipSnapEl = null; }
@@ -76,19 +93,76 @@ export function wireCanvasPointers(el) {
   el.addEventListener("wheel", ev => {
     const host = ev.target.closest(".sx-sysview");
     if (host) { ev.preventDefault(); svZoom(host, ev.deltaY < 0 ? 1.15 : 1 / 1.15, ev.clientX, ev.clientY); return; }
+    const stage = ev.target.closest(".sx-holo-stage");
+    if (stage && isHololithMode()) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      cancelViewAnim();
+      const r = stage.getBoundingClientRect();
+      const sx = ev.clientX - r.left, sy = ev.clientY - r.top;
+      const cam = holoCamera();
+      const atFloor = cam.dist <= cam.minDist * 1.16 || cam.targetDist <= cam.minDist * 1.04;
+      cam.impulseZoom(ev.deltaY, sx, sy, ev.deltaMode);
+      holoWake();
+      // При сильном приближении (2 щелчка в упор к системе) — мягкий «скачок в варп» и переход к 3D-системе
+      if (ev.deltaY < 0 && !editing() && !D.course && atFloor && RT.ctx) {
+        RT._inEdgeTicks = (RT._inEdgeTicks || 0) + 1;
+        if (RT._inEdgeTicks >= 2 || cam.dist <= cam.minDist * 1.03) {
+          const hit = holoHitTest(el, ev.clientX, ev.clientY);
+          let targetId = hit?.k === "system" ? hit.id : "";
+          if (!targetId) {
+            let bestD = 165;
+            for (const sys of (RT.ctx.systems || [])) {
+              if (!sys.pos) continue;
+              const pr = cam.projectAtlas(sys.pos[0], sys.pos[1], 0);
+              if (!pr.visible) continue;
+              const dCur = Math.hypot(pr.x - sx, pr.y - sy);
+              if (dCur < bestD) { bestD = dCur; targetId = sys.id; }
+            }
+          }
+          if (targetId) {
+            const nowAt = performance.now();
+            if (nowAt - (RT._lastZoomEnterAt || 0) > 900) {
+              RT._lastZoomEnterAt = nowAt;
+              RT._inEdgeTicks = 0;
+              enterSystem(targetId, { animate: true });
+            }
+          }
+        }
+      } else {
+        RT._inEdgeTicks = 0;
+      }
+      return;
+    }
     const svg = ev.target.closest(".sx-map");
     if (!svg) return;
     ev.preventDefault();
     cancelViewAnim();
-    const [mx, my] = svgPoint(svg, ev);
-    const k = ev.deltaY < 0 ? 1 / 1.18 : 1.18;
-    const nw = Math.max(220, Math.min(maxZoomW(atlasRaw()), D.view.w * k)), f = nw / D.view.w;
-    setView({ x: mx - (mx - D.view.x) * f, y: my - (my - D.view.y) * f, w: nw });
-    if (ev.deltaY < 0 && !editing() && !D.course && nw <= 340 && RT.ctx) {
-      let best = null, bd = nw * 0.2;
-      for (const s of RT.ctx.systems) if (s.pos) { const d = dist(s.pos, [mx, my]); if (d < bd) { bd = d; best = s; } }
-      if (best) enterSystem(best.id);
+    const step = ev.deltaY < 0 ? 1 / 1.18 : 1.18;
+    _wheelFactor *= step;
+    _wheelClientX = ev.clientX;
+    _wheelClientY = ev.clientY;
+    _wheelSvg = svg;
+    const now = performance.now();
+    if (!_wheelRect || now - _wheelRectAt > 250) {
+      _wheelRect = svg.getBoundingClientRect();
+      _wheelRectAt = now;
     }
+    if (_wheelRaf) return;
+    _wheelRaf = requestAnimationFrame(() => {
+      _wheelRaf = 0;
+      const s = _wheelSvg, rect = _wheelRect, fac = _wheelFactor;
+      _wheelFactor = 1;
+      if (!s || !rect || fac === 1) return;
+      const [mx, my] = fastSvgPoint(s, _wheelClientX, _wheelClientY, rect);
+      const nw = Math.max(220, Math.min(maxZoomW(atlasRaw()), D.view.w * fac)), f = nw / D.view.w;
+      setView({ x: mx - (mx - D.view.x) * f, y: my - (my - D.view.y) * f, w: nw });
+      if (fac < 1 && !editing() && !D.course && nw <= 340 && RT.ctx) {
+        let best = null, bd = nw * 0.2;
+        for (const sys of RT.ctx.systems) if (sys.pos) { const d = dist(sys.pos, [mx, my]); if (d < bd) { bd = d; best = sys; } }
+        if (best) enterSystem(best.id);
+      }
+    });
   }, { passive: false });
 
   el.addEventListener("pointerdown", ev => {
@@ -97,6 +171,42 @@ export function wireCanvasPointers(el) {
       RT.svMoved = false;
       RT.svDrag = { x: ev.clientX, y: ev.clientY, cx: RT.svCam.x, cy: RT.svCam.y, tgt: ev.target };
       host.setPointerCapture(ev.pointerId);
+      return;
+    }
+    const stage = ev.target.closest(".sx-holo-stage");
+    if (stage && isHololithMode()) {
+      if (ev.button !== 0 && ev.button !== 2) return;
+      cancelViewAnim();
+      const cam = holoCamera();
+      cam.stopMomentum();
+      const p = holoScreenToAtlas(el, ev.clientX, ev.clientY);
+      const hit = holoHitTest(el, ev.clientX, ev.clientY);
+      const rawA = atlasRaw();
+      let origPos = null;
+      if (hit?.k === "system") origPos = rawA?.pos?.[hit.id] ? [...rawA.pos[hit.id]] : null;
+      else if (hit?.k === "label") {
+        const lb = (rawA?.labels || []).find(x => x.id === hit.id);
+        if (lb) origPos = [lb.x, lb.y];
+      }
+      let mode = "holo-pan";
+      if (ev.button === 2 || (ev.button === 0 && ev.shiftKey)) {
+        mode = "holo-orbit";
+      } else {
+        const canDragShip = hit?.k === "ship" && (!editing() || D.tool === "select")
+          && (game.user.isGM || !!RT.ctx?.fleetById?.[hit.id]?.canMove);
+        if (canDragShip) mode = "holo-ship";
+        else if (editing() && D.tool === "select") {
+          if (hit?.k === "vtx") mode = "holo-vtx";
+          else if (hit?.k === "system") mode = "holo-sys";
+          else if (hit?.k === "label") mode = "holo-label";
+        }
+      }
+      D.drag = {
+        holo: true, button: ev.button, start: [ev.clientX, ev.clientY],
+        last: [ev.clientX, ev.clientY], lastAt: performance.now(),
+        p0: p, origPos, moved: false, tgt: hit, mode
+      };
+      stage.setPointerCapture(ev.pointerId);
       return;
     }
     const svg = ev.target.closest(".sx-map");
@@ -117,7 +227,7 @@ export function wireCanvasPointers(el) {
     D.drag = {
       start: [ev.clientX, ev.clientY], p0: p, origPos, shipBase, moved: false,
       tgt: tgt ? { k: tgt.dataset.k, id: tgt.dataset.id, i: Number(tgt.dataset.i) } : null,
-      view0: { ...D.view }, mode: "pan",
+      view0: { ...D.view }, kk: svgScale(svg, D.view), mode: "pan",
       shipEl: tgt?.dataset.k === "ship" ? tgt : null,
       shipBaseAttr: tgt?.dataset.k === "ship" ? (tgt.getAttribute("transform") || "") : ""
     };
@@ -141,6 +251,10 @@ export function wireCanvasPointers(el) {
       D.drag.shipEl.setAttribute("transform", D.drag.shipBaseAttr || "");
       D.drag.shipEl.classList.remove("dragging");
       clearShipDragFx();
+    }
+    if (D.drag?.holo) {
+      holoSetDragPreview(null);
+      el.querySelector(".sx-hovercard")?.classList.remove("on");
     }
     D.drag = null; RT.svDrag = null; RT.svMoved = false;
   };
@@ -251,6 +365,60 @@ export function wireCanvasPointers(el) {
       }
       return;
     }
+    if (D.drag?.holo) {
+      const stage = holoOf();
+      if (!stage) return;
+      const dxTotal = ev.clientX - D.drag.start[0], dyTotal = ev.clientY - D.drag.start[1];
+      if (!D.drag.moved && Math.hypot(dxTotal, dyTotal) < 4) return;
+      D.drag.moved = true;
+      const now = performance.now();
+      const dtSec = Math.max(0.008, (now - D.drag.lastAt) / 1000);
+      const r = stage.getBoundingClientRect();
+      const cam = holoCamera();
+      const m = D.drag.mode;
+      if (m === "holo-pan") {
+        cam.panByScreenDelta(D.drag.last[0] - r.left, D.drag.last[1] - r.top, ev.clientX - r.left, ev.clientY - r.top, dtSec);
+        holoWake();
+      } else if (m === "holo-orbit") {
+        cam.orbitByPixels(ev.clientX - D.drag.last[0], ev.clientY - D.drag.last[1]);
+        holoWake();
+      } else if (m === "holo-ship") {
+        const ap = holoScreenToAtlas(el, ev.clientX, ev.clientY);
+        const snapR = Math.max(48, cam.visibleAtlasWidth() * 0.04);
+        const snap = findSnapSystem(ap, snapR);
+        holoSetDragPreview({ mode: "ship", id: D.drag.tgt.id, screenPos: [ev.clientX - r.left, ev.clientY - r.top], snapSysId: snap?.id || "" });
+        const wrap = el.querySelector(".sx-mapwrap"), card = el.querySelector(".sx-hovercard");
+        const dragShip = RT.ctx?.fleetById?.[D.drag.tgt.id];
+        if (card && wrap && dragShip) {
+          if (snap && (snap.id !== dragShip.sys || dragShip.inWarp)) {
+            card.className = "sv-hover sx-hovercard on";
+            card.innerHTML = `<b>${esc(dragShip.name)} → ${esc(snap.name)}</b><i class="hc-hint">отпустите — переместить без проверки</i>`;
+            const wr = wrap.getBoundingClientRect();
+            card.style.left = `${Math.min(ev.clientX - wr.left + 16, wr.width - (card.offsetWidth || 210) - 8)}px`;
+            card.style.top = `${Math.min(ev.clientY - wr.top + 14, wr.height - (card.offsetHeight || 52) - 8)}px`;
+          } else {
+            card.classList.remove("on");
+          }
+        }
+      } else if (m === "holo-sys" || m === "holo-label") {
+        const ap = holoScreenToAtlas(el, ev.clientX, ev.clientY);
+        const nx = D.drag.origPos ? D.drag.origPos[0] + (ap[0] - D.drag.p0[0]) : ap[0];
+        const ny = D.drag.origPos ? D.drag.origPos[1] + (ap[1] - D.drag.p0[1]) : ap[1];
+        holoSetDragPreview({ mode: m === "holo-sys" ? "sys" : "label", id: D.drag.tgt.id, atlasPos: [nx, ny] });
+      } else if (m === "holo-vtx" && D.editShape) {
+        const ap = holoScreenToAtlas(el, ev.clientX, ev.clientY);
+        holoSetDragPreview({ mode: "vtx", vtxIdx: D.drag.tgt.i, atlasPos: [ap[0], ap[1]] });
+      }
+      D.drag.last = [ev.clientX, ev.clientY];
+      D.drag.lastAt = now;
+      return;
+    }
+    const stageHov = !D.drag && isHololithMode() ? ev.target.closest?.(".sx-holo-stage") : null;
+    if (stageHov && editing() && (D.pts.length || D.routeFrom)) {
+      D.cursor = holoScreenToAtlas(el, ev.clientX, ev.clientY);
+      holoWake();
+      return;
+    }
     const svg = ev.target.closest?.(".sx-map") || (D.drag ? svgOf() : null);
     if (!svg) return;
     if (!D.drag && editing() && (D.pts.length || D.routeFrom)) {
@@ -264,7 +432,7 @@ export function wireCanvasPointers(el) {
     if (!D.drag.moved && Math.hypot(dx, dy) < 4) return;
     D.drag.moved = true;
     if (D.drag.mode === "pan") {
-      const kk = svgScale(svg, D.drag.view0);
+      const kk = D.drag.kk || svgScale(svg, D.drag.view0);
       _panNext = { x: D.drag.view0.x - dx * kk, y: D.drag.view0.y - dy * kk, w: D.drag.view0.w };
       if (!_panRaf) {
         _panRaf = requestAnimationFrame(() => {
@@ -289,6 +457,66 @@ export function wireCanvasPointers(el) {
       const d = RT.svDrag; RT.svDrag = null;
       if (!RT.svMoved) await svActivate(d.tgt);
       RT.svMoved = false;
+      return;
+    }
+    if (D.drag?.holo) {
+      const drag = D.drag; D.drag = null;
+      holoSetDragPreview(null);
+      el.querySelector(".sx-hovercard")?.classList.remove("on");
+      const p = holoScreenToAtlas(el, ev.clientX, ev.clientY);
+      const t = drag.tgt;
+      if (drag.moved) {
+        if (drag.mode === "holo-orbit" && drag.button === 2) {
+          _holoOrbitSuppressedMenu = true;
+          setTimeout(() => { _holoOrbitSuppressedMenu = false; }, 120);
+          return;
+        }
+        if (drag.mode === "holo-pan" || drag.mode === "holo-orbit") return;
+        if (drag.mode === "holo-ship") {
+          const snapR = Math.max(54, holoCamera().visibleAtlasWidth() * 0.048);
+          const snap = findSnapSystem(p, snapR);
+          const shipEntry = RT.ctx?.fleetById?.[t.id];
+          if (snap && (snap.id !== shipEntry?.sys || shipEntry?.inWarp)) {
+            D.plan = null; D.course = null; D.sel = { kind: "ship", id: t.id };
+            if (game.user.isGM) {
+              await moveShipFree({ A: atlas(), nodes: RT.ctx.nodes, saveAtlas }, t.id, snap.id);
+            } else if (!game.users?.activeGM) {
+              ui.notifications?.warn("Мастер вне сети — перемещение корабля требует активного Мастера.");
+            } else {
+              try {
+                await fleetRequest("freeMove", { ship: t.id, to: snap.id });
+                ui.notifications?.info(`Корабль направлен в «${snap.name}» (без проверки).`);
+                CB.refresh();
+              } catch (err) {
+                console.error("warhammer-dbc | fleetRequest freeMove drag:", err);
+                ui.notifications?.error("Не удалось переместить корабль.");
+              }
+            }
+          }
+          return;
+        }
+        if (!editing()) return;
+        const A = atlas();
+        if (drag.mode === "holo-sys") {
+          const nx = drag.origPos ? drag.origPos[0] + (p[0] - drag.p0[0]) : p[0];
+          const ny = drag.origPos ? drag.origPos[1] + (p[1] - drag.p0[1]) : p[1];
+          A.pos[t.id] = [Math.round(nx), Math.round(ny)];
+          await saveAtlas(A);
+          await assignRegions(A, t.id);
+        } else if (drag.mode === "holo-label") {
+          const l = A.labels.find(x => x.id === t.id);
+          if (l) {
+            l.x = Math.round(drag.origPos ? drag.origPos[0] + (p[0] - drag.p0[0]) : p[0]);
+            l.y = Math.round(drag.origPos ? drag.origPos[1] + (p[1] - drag.p0[1]) : p[1]);
+            await saveAtlas(A);
+          }
+        } else if (drag.mode === "holo-vtx" && D.editShape) {
+          const shp = findShape(A, D.editShape.kind, D.editShape.id);
+          if (shp) { shp.poly[t.i] = [Math.round(p[0]), Math.round(p[1])]; await saveAtlas(A); if (D.editShape.kind === "subsector") await assignRegions(A); }
+        }
+        return;
+      }
+      if (drag.button === 0) await onMapClick(p, t);
       return;
     }
     const svg = svgOf();
@@ -363,9 +591,10 @@ export function wireCanvasPointers(el) {
   }));
 
   el.addEventListener("dblclick", safeAsync("dblclick", async ev => {
-    if (!ev.target.closest(".sx-map") || !editing()) return;
+    const inStage = ev.target.closest(".sx-holo-stage") && isHololithMode();
+    if ((!ev.target.closest(".sx-map") && !inStage) || !editing()) return;
     if (["sector", "subsector", "zone"].includes(D.tool) && D.pts.length >= 3) {
-      const k = svgScale(svgOf());
+      const k = inStage ? (holoCamera().visibleAtlasWidth() / Math.max(240, holoCamera().vw)) : svgScale(svgOf());
       if (D.pts.length > 3 && dist(D.pts.at(-1), D.pts.at(-2)) < 8 * k) D.pts.pop();
       await finishPolygon();
     }
@@ -375,6 +604,38 @@ export function wireCanvasPointers(el) {
     const pl = ev.target.closest("[data-pactor]");
     if (pl && D.tab === "prot") {
       handleProtContextMenu(ev, pl);
+      return;
+    }
+    if (ev.target.closest(".sx-holo-stage") && isHololithMode()) {
+      ev.preventDefault();
+      if (_holoOrbitSuppressedMenu) return;
+      const hit = holoHitTest(el, ev.clientX, ev.clientY);
+      if (editing() && D.editShape && hit?.k === "vtx") {
+        const A = atlas(), shp = findShape(A, D.editShape.kind, D.editShape.id);
+        if (shp && shp.poly.length > 3) { shp.poly.splice(Number(hit.i), 1); await saveAtlas(A); }
+        return;
+      }
+      if (!editing() && D.layer === "sector") {
+        if (hit?.k === "system") {
+          const cmdShip = activeCommandShip(RT.ctx);
+          if (cmdShip && cmdShip.sys && !cmdShip.inWarp) {
+            holoSetCoursePreview(null);
+            if (cmdShip.sys === hit.id) {
+              D.course = null;
+              if (D.plan?.ship === cmdShip.id) D.plan = null;
+              if (game.user.isGM && atlasRaw()?.plan?.ship === cmdShip.id) { const A = atlas(); A.plan = null; await saveAtlas(A); }
+              else { D.sel = { kind: "ship", id: cmdShip.id }; CB.refresh(); }
+              return;
+            }
+            await setCourse(cmdShip.id, hit.id, false);
+            return;
+          }
+        } else if (D.course) {
+          D.course = null;
+          holoSetCoursePreview(null);
+          CB.refresh();
+        }
+      }
       return;
     }
     const vtx = ev.target.closest(".sx-vtx");
@@ -462,24 +723,45 @@ export function wireCanvasPointers(el) {
       const e = _hoverEv; if (!e || D.drag) return;
       const wrap = el.querySelector(".sx-mapwrap"), card = el.querySelector(".sx-hovercard");
       if (!card || !wrap) return;
-      const g = e.target.closest?.(".sx-map .sx-sys, .sx-map .sx-sys-name, .sx-map .sx-ship, .sx-map .sx-route, .sx-map .sx-zone, .sx-map .sx-zone-name");
-      const isRoute = g?.classList.contains("sx-route");
-      const isShip = g?.classList.contains("sx-ship");
-      const isZone = g?.classList.contains("sx-zone") || g?.classList.contains("sx-zone-name");
-      const id = g ? (g.dataset.id || g.dataset.for || "") : "";
-      const key = !g ? "" : `${isShip ? "sh" : isRoute ? "rt" : isZone ? "zn" : "sy"}:${id}:${D.ruler ? 1 : 0}:${D.course || ""}:${D.activeShip || ""}:${D.sel?.id || ""}`;
+      let isRoute = false, isShip = false, isZone = false, isWorld = false, id = "", hitKind = "";
+      if (isHololithMode() && e.target.closest?.(".sx-holo-stage")) {
+        holoUpdateCoords(el, e.clientX, e.clientY);
+        const hHit = holoHitTest(el, e.clientX, e.clientY);
+        holoSetHover(hHit);
+        if (hHit && ["system", "world", "ship", "route", "zone"].includes(hHit.k)) {
+          hitKind = hHit.k;
+          id = hHit.id || "";
+          isRoute = hHit.k === "route";
+          isShip = hHit.k === "ship";
+          isZone = hHit.k === "zone";
+          isWorld = hHit.k === "world";
+        }
+      } else {
+        const g = e.target.closest?.(".sx-map .sx-sys, .sx-map .sx-sys-name, .sx-map .sx-ship, .sx-map .sx-route, .sx-map .sx-zone, .sx-map .sx-zone-name");
+        isRoute = !!g?.classList.contains("sx-route");
+        isShip = !!g?.classList.contains("sx-ship");
+        isZone = !!(g?.classList.contains("sx-zone") || g?.classList.contains("sx-zone-name"));
+        id = g ? (g.dataset.id || g.dataset.for || "") : "";
+        hitKind = g ? (isShip ? "ship" : isRoute ? "route" : isZone ? "zone" : "system") : "";
+      }
+      const key = !hitKind ? "" : `${isShip ? "sh" : isRoute ? "rt" : isZone ? "zn" : isWorld ? "wl" : "sy"}:${id}:${D.ruler ? 1 : 0}:${D.course || ""}:${D.activeShip || ""}:${D.sel?.id || ""}:${D.eraId || ""}`;
       if (!key) {
-        if (_lastMapKey) { _lastMapKey = ""; card.classList.remove("on"); clearCoursePreview(); }
+        if (_lastMapKey) { _lastMapKey = ""; card.classList.remove("on"); clearCoursePreview(); holoSetCoursePreview(null); }
         return;
       }
       if (key !== _lastMapKey) {
-        const s = !isShip && !isRoute && !isZone ? RT.ctx?.byId?.[id] : null;
+        const s = !isShip && !isRoute && !isZone && !isWorld ? RT.ctx?.byId?.[id] : null;
+        const w = isWorld ? (RT.ctx?.A?.worlds || []).find(x => x.id === id) : null;
         const f = isShip ? RT.ctx?.fleetById?.[id] : null;
         const rt = isRoute ? (RT.ctx?.A?.routes || []).find(x => x.id === id) : null;
         const zn = isZone ? (RT.ctx?.A?.zones || []).find(x => x.id === id) : null;
-        if (!s && !f && !rt && !zn) { _lastMapKey = ""; card.classList.remove("on"); clearCoursePreview(); return; }
+        if (!s && !w && !f && !rt && !zn) { _lastMapKey = ""; card.classList.remove("on"); clearCoursePreview(); return; }
         _lastMapKey = key;
-        if (s) {
+        if (w) {
+          clearCoursePreview();
+          card.className = "sv-hover sx-hovercard on own-imperial";
+          card.innerHTML = `<b>${w.capital || w.key ? "✦ " : ""}${esc(w.name)}</b><small>${esc(w.type || "Мир")}${w.sub ? ` · ${esc(w.sub)}` : ""}</small>${w.loyalty ? `<em>${esc(w.loyalty)}${w.population ? ` · ${esc(w.population)}` : ""}</em>` : ""}<i class="hc-hint">клик — открыть 3D-досье мира</i>`;
+        } else if (s) {
           const inh = s.inhabitants.filter(kk => game.user.isGM || kk !== "heretics").map(kk => INHABITANTS[kk]).join(", ");
           const cmdShip = !editing() && !D.ruler ? activeCommandShip(RT.ctx) : null;
           let hintText = D.ruler ? "клик — точка дальномера" : "ЛКМ — войти в систему";
@@ -495,8 +777,13 @@ export function wireCanvasPointers(el) {
           } else if (D.course) {
             hintText = "корабль уже в этой системе";
           }
-          if (D.course && preview) drawCoursePreview(svgOf(), preview);
-          else clearCoursePreview();
+          if (D.course && preview) {
+            if (isHololithMode()) holoSetCoursePreview(preview);
+            else drawCoursePreview(svgOf(), preview);
+          } else {
+            clearCoursePreview();
+            holoSetCoursePreview(null);
+          }
           card.className = `sv-hover sx-hovercard on own-${s.chaos && game.user.isGM ? "chaos" : s.inhabitants.includes("mechanicus") ? "mechanicus" : s.inhabitants.includes("astartes") ? "astartes" : s.lost ? "abandoned" : "imperial"}`;
           card.innerHTML = `<b>${s.key || s.capital ? "✦ " : ""}${esc(s.name)}</b><small>${esc(STAR_CLASSES[s.starClass] || "")}${s.region ? ` · ${esc(s.region)}` : ""}</small>
             <em>${s.lost ? "Потерянный мир · " : ""}тел ${s.total || 0} · обитаемых ${s.habitable || 0}${inh ? ` · ${esc(inh)}` : ""}</em>
@@ -551,6 +838,9 @@ export function wireCanvasPointers(el) {
     clearSubHover();
     clearZoneHover();
     clearCoursePreview();
+    holoSetHover(null);
+    holoSetCoursePreview(null);
+    holoUpdateCoords(el, null, null);
     el.querySelectorAll(".sv-hover").forEach(c => c.classList.remove("on"));
   });
 

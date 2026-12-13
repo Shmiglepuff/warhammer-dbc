@@ -243,8 +243,8 @@ function getThemeMenuClass() {
         <p class="wtm-lead">Облик всей системы на этом компьютере. Тема — ваша личная: у других игроков может быть своя. Листы персонажей больше не перекрашиваются от их настроек.</p>
         <div class="wtm-cards">${cards}</div>
         <div class="wtm-row"><span class="wtm-k">Акцент Скверны</span><span class="wtm-gods">${gods}</span></div>
-        <div class="wtm-row"><span class="wtm-k">Режим экрана</span><span class="wtm-gods">${SCREEN_MODES.map(m =>
-          `<button type="button" class="wtm-god ${m.key === currentScreenMode() ? "on" : ""}" data-screen-mode-opt="${m.key}" aria-pressed="${m.key === currentScreenMode()}">${m.title}</button>`).join("")}</span></div>
+        <div class="wtm-row"><span class="wtm-k">Подсветка текста</span><span class="wtm-gods">${SCREEN_MODES.map(m =>
+          `<button type="button" class="wtm-god ${m.key === currentScreenMode() ? "on" : ""}" data-screen-mode-opt="${m.key}" aria-pressed="${m.key === currentScreenMode()}" style="--wtm-g:${m.border}"><i style="background:${m.border}"></i>${m.title}</button>`).join("")}</span></div>
         <div class="wtm-row"><span class="wtm-k">Размер текста</span><span class="wtm-gods">${Object.entries(TEXT_SIZES).map(([k, n]) =>
           `<button type="button" class="wtm-god ${String(k) === String(fz) ? "on" : ""}" data-fz="${k}" aria-pressed="${String(k) === String(fz)}"><span style="font-size:${11 + Number(k) * 2}px">Аа</span> ${n}</button>`).join("")}</span></div>
         <div class="wtm-row"><label class="wtm-k" for="wtm-clicks">Звуки нажатий</label><input id="wtm-clicks" type="checkbox" ${clicks ? "checked" : ""}></div>

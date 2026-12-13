@@ -4,10 +4,32 @@
 import { systemLayerHTML, systemBackdrop } from "../sector-system.mjs";
 import { fleetList } from "../sector-fleet.mjs";
 import { EL_ID, D, RT, CB, atlasRaw, atlasSize, fitViewRect, maxZoomW } from "./state-storage.mjs";
-import { renderMap } from "./map-svg.mjs";
+import { applyMapParallax, updateScaleBar } from "./map-backdrop.mjs";
+import { renderMap as renderSvgMap, drawDraft as drawSvgDraft } from "./map-svg.mjs";
+import {
+  isHololithMode, syncHololith, pauseHololith, holoCamera, holoWake,
+  holoCenterOn, holoAnimateToRect, holoFit
+} from "./map-hololith.mjs";
+import { mountSystem3D, stopSystem3D, system3DArrive, system3DPullOut } from "./system-3d.mjs";
+
+let _navTimer = 0;
+
+/** На время активного перетаскивания/зума ставит декоративные SVG-анимации на паузу и обновляет линейку после остановки. */
+function markMapNavigating(svg, rawA) {
+  const wrap = svg?.closest?.(".sx-mapwrap");
+  if (!wrap) return;
+  wrap.classList.add("is-navigating");
+  clearTimeout(_navTimer);
+  _navTimer = setTimeout(() => {
+    _navTimer = 0;
+    wrap.classList.remove("is-navigating");
+    updateScaleBar(svg, rawA);
+  }, 160);
+}
 
 /** Отменяет текущую анимацию камеры и корректно завершает её Promise значением `false`. */
 export function cancelViewAnim() {
+  holoCamera().cancelFly();
   if (RT.anim) {
     if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(RT.anim);
     RT.anim = 0;
@@ -15,6 +37,25 @@ export function cancelViewAnim() {
   const resolve = RT.animResolve;
   RT.animResolve = null;
   if (typeof resolve === "function") resolve(false);
+}
+
+export function renderActiveMap(el, ctx) {
+  const wrap = el?.querySelector?.(".sx-mapwrap");
+  const svg = el?.querySelector?.(".sx-map");
+  const stage = el?.querySelector?.(".sx-holo-stage");
+  if (isHololithMode()) {
+    if (syncHololith(el, ctx)) return;
+  }
+  pauseHololith();
+  wrap?.classList.remove("is-hololith");
+  if (stage) stage.style.display = "none";
+  if (svg) svg.style.display = "";
+  renderSvgMap(el, ctx);
+}
+
+export function drawActiveDraft(svg) {
+  if (isHololithMode()) { holoWake(); return; }
+  drawSvgDraft(svg);
 }
 
 export function setView(v, _rerender = false) {
@@ -26,11 +67,19 @@ export function setView(v, _rerender = false) {
   const y = Math.max(-padY, Math.min(ch + padY - h, v.y));
   D.view = { x, y, w, h };
   const svg = typeof document !== "undefined" ? document.querySelector(`#${EL_ID} .sx-map`) : null;
-  svg?.setAttribute("viewBox", `${D.view.x} ${D.view.y} ${D.view.w} ${D.view.h}`);
+  if (svg) {
+    markMapNavigating(svg, rawA);
+    svg.setAttribute("viewBox", `${D.view.x} ${D.view.y} ${D.view.w} ${D.view.h}`);
+    applyMapParallax(svg, rawA, { updateBar: false });
+  }
 }
 
 export function centerOn(p, w) {
   cancelViewAnim();
+  if (isHololithMode()) {
+    holoCenterOn(p, w, true);
+    return;
+  }
   const { w: cw, h: ch } = atlasSize(atlasRaw());
   const ww = w ?? Math.min(D.view.w, Math.max(800, cw * 0.4));
   setView({ x: p[0] - ww / 2, y: p[1] - ww * (ch / cw) / 2, w: ww });
@@ -39,6 +88,9 @@ export function centerOn(p, w) {
 /** Плавно перемещает viewBox к `to`. Возвращает `true` по завершении и `false` при прерывании. */
 export function animateView(to, ms = 320) {
   cancelViewAnim();
+  if (isHololithMode()) {
+    return holoAnimateToRect(to, ms);
+  }
   return new Promise(res => {
     RT.animResolve = res;
     const from = { ...D.view };
@@ -67,49 +119,145 @@ export function animateView(to, ms = 320) {
 
 /** Только карта (масштаб/сдвиг) — подписи пересчитываются под новый масштаб. */
 export function scheduleMap() {
+  if (isHololithMode()) { holoWake(); return; }
   clearTimeout(RT.mapT);
   RT.mapT = setTimeout(() => {
     const el = typeof document !== "undefined" ? document.getElementById(EL_ID) : null;
-    if (el && RT.ctx && D.open && D.tab === "map" && D.layer === "sector") renderMap(el, RT.ctx);
+    if (el && RT.ctx && D.open && D.tab === "map" && D.layer === "sector") renderActiveMap(el, RT.ctx);
   }, 160);
 }
 
 let _enterSeq = 0;
+let _warpVeilTimer = 0;
+let _layerTransition = false;
+
+const waitMs = ms => new Promise(r => setTimeout(r, ms));
+
+/** Создаёт или возвращает кинематографическую завесу «скачка в варп» поверх окна карты. */
+function ensureWarpVeil() {
+  if (typeof document === "undefined") return null;
+  const wrap = document.querySelector(`#${EL_ID} .sx-mapwrap`);
+  if (!wrap) return null;
+  let veil = wrap.querySelector(".sx-warp-veil");
+  if (!veil) {
+    veil = document.createElement("div");
+    veil.className = "sx-warp-veil";
+    veil.setAttribute("aria-hidden", "true");
+    wrap.appendChild(veil);
+  }
+  return veil;
+}
+
+function setWarpVeil(phase) {
+  const veil = ensureWarpVeil();
+  if (!veil) return;
+  clearTimeout(_warpVeilTimer);
+  veil.classList.remove("is-in", "is-out");
+  if (phase === "in") {
+    void veil.offsetWidth;
+    veil.classList.add("is-in");
+  } else if (phase === "out") {
+    void veil.offsetWidth;
+    veil.classList.add("is-out");
+    _warpVeilTimer = setTimeout(() => { veil.classList.remove("is-out"); }, 650);
+  }
+}
+
 export async function enterSystem(id, { animate = true } = {}) {
+  if (_layerTransition) return;
   const rawA = atlasRaw();
   const a = game.actors.get(id), p = rawA?.pos?.[id];
   if (!a || (!game.user.isGM && !a.testUserPermission(game.user, "OBSERVER"))) return;
   const { w: cw, h: ch } = atlasSize(rawA);
   const seq = ++_enterSeq;
   if (D.layer !== "system") D.prevView = { ...D.view };
-  if (animate && p && D.layer !== "system") {
-    const w = 240;
-    const completed = await animateView({ x: p[0] - w / 2, y: p[1] - w * (ch / cw) / 2, w });
-    if (!completed || seq !== _enterSeq || !D.open || D.tab !== "map" || D.edit) return;
+
+  const shouldFade = animate && !!p && D.layer !== "system" && typeof document !== "undefined";
+  _layerTransition = true;
+  try {
+    if (shouldFade) {
+      // Фаза 1: плавное приближение на звезду + мягкое затемнение до 100% темноты
+      setWarpVeil("in");
+      const w = 240;
+      const flyP = animateView({ x: p[0] - w / 2, y: p[1] - w * (ch / cw) / 2, w }, 360);
+      await Promise.all([flyP, waitMs(370)]);
+      if (seq !== _enterSeq || !D.open || D.tab !== "map" || D.edit) {
+        setWarpVeil("out");
+        return;
+      }
+    }
+    if (D.sysId !== id) { D.itab.system = "main"; D.itab.body = "main"; }
+    pauseHololith();
+    D.layer = "system"; D.sysId = id; D.body = null; D.sel = { kind: "system", id };
+    RT.svCam = null; RT.svSig = "";
+    CB.refresh();
+    // Фаза 2: даём GPU/DOM спокойно отрендерить первый кадр за тёмной завесой, затем синхронно проявляем + плавный подлёт!
+    if (shouldFade) {
+      await waitMs(75);
+      if (seq === _enterSeq && D.layer === "system") {
+        system3DArrive(620);
+        requestAnimationFrame(() => {
+          if (seq === _enterSeq) setWarpVeil("out");
+        });
+      }
+    } else if (isHololithMode()) {
+      system3DArrive(320);
+    }
+  } finally {
+    if (seq === _enterSeq) _layerTransition = false;
   }
-  if (D.sysId !== id) { D.itab.system = "main"; D.itab.body = "main"; }
-  D.layer = "system"; D.sysId = id; D.body = null; D.sel = { kind: "system", id };
-  RT.svCam = null; RT.svSig = "";
-  CB.refresh();
 }
 
-export function exitSystem() {
-  if (D.layer !== "system") return;
-  ++_enterSeq;
-  stopSystemOrbitLoop();
-  cancelViewAnim();
-  const rawA = atlasRaw();
-  const { w: cw, h: ch } = atlasSize(rawA);
-  const p = rawA?.pos?.[D.sysId];
-  D.layer = "sector"; D.body = null; RT.svSig = "";
-  if (p) { const w = 240; D.view = { x: p[0] - w / 2, y: p[1] - w * (ch / cw) / 2, w, h: w * (ch / cw) }; }
-  CB.refresh();
-  let back = D.prevView || fitViewRect(rawA);
-  if (back.w < 760) {
-    const cx = back.x + back.w / 2, cy = back.y + back.w * (ch / cw) / 2;
-    back = { x: cx - 380, y: cy - 380 * (ch / cw), w: 760 };
+export async function exitSystem({ animate = true } = {}) {
+  if (_layerTransition || D.layer !== "system") return;
+  const seq = ++_enterSeq;
+  const sysId = D.sysId;
+  const shouldFade = animate && isHololithMode() && typeof document !== "undefined";
+  _layerTransition = true;
+  try {
+    if (shouldFade) {
+      // Фаза 1: плавный отлёт камеры 3D-системы + мягкое затемнение
+      setWarpVeil("in");
+      system3DPullOut(320);
+      await waitMs(360);
+      if (seq !== _enterSeq || D.layer !== "system") {
+        setWarpVeil("out");
+        return;
+      }
+    }
+    stopSystemOrbitLoop();
+    stopSystem3D();
+    cancelViewAnim();
+    const rawA = atlasRaw();
+    const { w: cw, h: ch } = atlasSize(rawA);
+    const p = rawA?.pos?.[sysId];
+    D.layer = "sector"; D.body = null; RT.svSig = "";
+    if (p) { const w = 240; D.view = { x: p[0] - w / 2, y: p[1] - w * (ch / cw) / 2, w, h: w * (ch / cw) }; }
+    CB.refresh();
+    let back = D.prevView || fitViewRect(rawA);
+    if (back.w < 760) {
+      const cx = back.x + back.w / 2, cy = back.y + back.w * (ch / cw) / 2;
+      back = { x: cx - 380, y: cy - 380 * (ch / cw), w: 760 };
+    }
+    if (isHololithMode()) {
+      if (p) holoCenterOn(p, Math.max(520, cw * 0.28), false);
+      if (shouldFade) {
+        await waitMs(65);
+        if (seq === _enterSeq && D.layer === "sector") {
+          holoFit(true, 580);
+          requestAnimationFrame(() => {
+            if (seq === _enterSeq) setWarpVeil("out");
+          });
+        }
+      } else {
+        holoFit(true, 420);
+      }
+    } else {
+      animateView(back, 360).then(ok => { if (ok) scheduleMap(); });
+    }
+  } finally {
+    if (seq === _enterSeq) _layerTransition = false;
   }
-  animateView(back, 360).then(ok => { if (ok) scheduleMap(); });
 }
 
 export function svFit(host) {
@@ -254,6 +402,12 @@ export function renderSystemLayer(el, ctx) {
   const host = el.querySelector(".sx-sysview");
   const actor = game.actors.get(D.sysId);
   if (!host || !actor) return;
+  if (isHololithMode()) {
+    stopSystemOrbitLoop();
+    RT.svSig = "";
+    if (mountSystem3D(host, actor, ctx)) return;
+  }
+  stopSystem3D();
   const ships = fleetList(ctx.A).filter(f => f.sys === D.sysId)
     .map(f => ({ id: f.id, name: f.name, color: f.color, body: f.body, sel: D.sel?.kind === "ship" && D.sel.id === f.id }));
   const { html, sig } = systemLayerHTML(actor, { isGM: game.user.isGM, sel: D.body || "", ships });

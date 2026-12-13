@@ -1,34 +1,27 @@
 // module/apps/sector/map-render.mjs
-// Тонкий фасад рендера SVG-карты, хрома, подложки и камеры картографа сектора.
+// Тонкий фасад рендера карты сектора, 3D-гололита, оррерия системы, хрома и камеры.
 
 export { svgScale, svgPoint } from "./map-backdrop.mjs";
 
 export {
-  cancelViewAnim,
-  setView,
-  centerOn,
-  animateView,
-  scheduleMap,
-  enterSystem,
-  exitSystem,
-  svFit,
-  applyCam,
-  renderSystemLayer,
-  svZoom
+  cancelViewAnim, setView, centerOn, animateView, scheduleMap,
+  enterSystem, exitSystem, svFit, applyCam, renderSystemLayer, svZoom,
+  renderActiveMap as renderMap, drawActiveDraft as drawDraft
 } from "./map-camera.mjs";
 
 export {
-  renderOverlays,
-  renderRulerBanner,
-  renderHead,
-  renderTools,
-  toolHint,
-  renderCartouche,
-  renderFleetHelm,
-  renderLegend
-} from "./map-chrome.mjs";
+  isHololithMode, pauseHololith, holoFit, holoZoomBy, holoToggleTilt,
+  holoTogglePause, holoExportPng, holoSetVisualPreview, holoInvalidateVisual, holoWake
+} from "./map-hololith.mjs";
 
 export {
-  renderMap,
-  drawDraft
-} from "./map-svg.mjs";
+  stopSystem3D, system3DFit, system3DZoom, system3DToggleTilt
+} from "./system-3d.mjs";
+
+export { hydrateDossierPlanets3D, disposeDossierPlanets3D } from "./planet-3d.mjs";
+export { renderArchiveIndex } from "./archive-index.mjs";
+
+export {
+  renderOverlays, renderEraBar, renderRulerBanner, renderHead,
+  renderTools, toolHint, renderCartouche, renderFleetHelm, renderLegend
+} from "./map-chrome.mjs";

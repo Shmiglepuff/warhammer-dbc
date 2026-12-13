@@ -20,7 +20,8 @@ const BASE_DIAG = Math.hypot(W, H);
 
 export const ATLAS_KEYS = Object.freeze([
   "width", "height", "sectors", "subsectors", "zones",
-  "routes", "labels", "worlds", "pos", "flags", "ships", "plan", "jump"
+  "routes", "labels", "worlds", "pos", "flags", "ships", "plan", "jump", "visual",
+  "eras", "activeEra", "chronicle"
 ]);
 
 export function cloneAtlasVal(val) {
@@ -119,7 +120,8 @@ export function blankAtlas({ width = W, height = H } = {}) {
     sectors: [], subsectors: [], zones: [],
     routes: [], labels: [], worlds: [],
     pos: {}, flags: {}, ships: {},
-    plan: null, jump: null
+    plan: null, jump: null, visual: {},
+    eras: [], activeEra: "", chronicle: []
   };
 }
 
@@ -139,6 +141,10 @@ export function normalizeSingleAtlas(raw) {
     flags: a.flags && typeof a.flags === "object" && !Array.isArray(a.flags) ? cloneAtlasVal(a.flags) : {},
     ships: a.ships && typeof a.ships === "object" && !Array.isArray(a.ships) ? cloneAtlasVal(a.ships) : {},
     plan: a.plan && typeof a.plan === "object" ? cloneAtlasVal(a.plan) : null,
-    jump: a.jump && typeof a.jump === "object" ? cloneAtlasVal(a.jump) : null
+    jump: a.jump && typeof a.jump === "object" ? cloneAtlasVal(a.jump) : null,
+    visual: a.visual && typeof a.visual === "object" && !Array.isArray(a.visual) ? cloneAtlasVal(a.visual) : {},
+    eras: Array.isArray(a.eras) ? cloneAtlasVal(a.eras) : [],
+    activeEra: typeof a.activeEra === "string" ? a.activeEra : "",
+    chronicle: Array.isArray(a.chronicle) ? cloneAtlasVal(a.chronicle) : []
   };
 }

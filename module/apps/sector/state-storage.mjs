@@ -87,11 +87,20 @@ export const D = {
   itab: {}, ixq: "",                                          // вкладки досье, фильтр списка систем
   protTab: "bal", protSys: "", protDynEdit: false,            // консоль Протектората v2
   overlay: "normal", ruler: false, rulerFrom: null, rulerTo: null, // слои карты и дальномер
-  ptab: "bal", psel: null, pdynEdit: false, legend: false     // совместимость, легенда
+  ptab: "bal", psel: null, pdynEdit: false, legend: false,    // совместимость, легенда
+  engine: "hololith", holoPaused: false,                      // движок карты: "hololith" (WebGL2+2D) | "classic" (SVG)
+  archiveOpen: true, archiveQ: "", archiveSub: "", archiveRole: "", // левый «Архивный индекс»
+  inspWide: false, inspCollapsed: false,                      // расширенный / свёрнутый режим досье
+  layersOpen: false, eraId: "",                               // поповер слоёв и выбранная эпоха просмотра
+  layers: { routes: true, labels: true, subsectors: true, zones: true, grid: true, ships: true }
 };
 try {
   D.open = localStorage.getItem("wh-sector-open") === "1";
   D.atlasId = localStorage.getItem("wh-sector-atlas") || "";
+  const savedEng = localStorage.getItem("wh-sector-engine");
+  if (savedEng === "classic" || savedEng === "hololith") D.engine = savedEng;
+  const savedArch = localStorage.getItem("wh-sector-archive");
+  if (savedArch === "0" || savedArch === "1") D.archiveOpen = savedArch === "1";
 } catch (e) { /* приватный режим */ }
 
 /** Переходные рантайм-ссылки (таймеры, камера, кэш контекста и инспектора). */
@@ -141,13 +150,49 @@ export function setOpenFlag(open) {
   try { localStorage.setItem("wh-sector-open", D.open ? "1" : "0"); } catch (e) { /* приватный режим */ }
 }
 
+export function setSectorEngine(mode) {
+  const next = mode === "classic" ? "classic" : "hololith";
+  D.engine = next;
+  try { localStorage.setItem("wh-sector-engine", next); } catch (e) { /* приватный режим */ }
+  try {
+    if (game.settings?.settings?.has?.(`${NS}.sectorMapEngine`) && game.settings.get(NS, "sectorMapEngine") !== next) {
+      game.settings.set(NS, "sectorMapEngine", next);
+    }
+  } catch (e) { /* настройка ещё не готова */ }
+  return next;
+}
+
 // ── Хранилище ────────────────────────────────────────────────────────────
 export function registerSectorSettings() {
-  if (game.settings?.settings?.has?.(`${NS}.${KEY}`)) return;
-  game.settings.register(NS, KEY, {
-    scope: "world", config: false, type: Object, default: {},
-    onChange: () => CB.refresh()
-  });
+  if (!game.settings?.settings?.has?.(`${NS}.${KEY}`)) {
+    game.settings.register(NS, KEY, {
+      scope: "world", config: false, type: Object, default: {},
+      onChange: () => CB.refresh()
+    });
+  }
+  if (!game.settings?.settings?.has?.(`${NS}.sectorMapEngine`)) {
+    game.settings.register(NS, "sectorMapEngine", {
+      name: "Карта сектора: движок рендера",
+      hint: "«3D Гололит» — процедурная карта WebGL2 + чёткий 2D-оверлей с 3D-камерой и инерцией. «Классическая карта (SVG)» — мгновенный откат к прежнему рендеру.",
+      scope: "client",
+      config: true,
+      type: String,
+      choices: {
+        hololith: "3D Гололит (WebGL2 + 2D)",
+        classic: "Классическая карта (SVG)"
+      },
+      default: "hololith",
+      onChange: val => {
+        D.engine = val === "classic" ? "classic" : "hololith";
+        try { localStorage.setItem("wh-sector-engine", D.engine); } catch (e) { /* ignore */ }
+        CB.refresh();
+      }
+    });
+  }
+  try {
+    const cur = game.settings?.get?.(NS, "sectorMapEngine");
+    if (cur === "classic" || cur === "hololith") D.engine = cur;
+  } catch (e) { /* ignore */ }
 }
 
 function defaultSectorName() {
@@ -198,6 +243,10 @@ export function setActiveAtlas(id) {
   D.plan = null;
   D.rulerFrom = null;
   D.rulerTo = null;
+  D.archiveSub = "";
+  D.archiveRole = "";
+  D.archiveQ = "";
+  D.eraId = "";
   D.layer = "sector";
   D.sysId = null;
   D.body = null;

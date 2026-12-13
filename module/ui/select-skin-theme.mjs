@@ -62,6 +62,70 @@ const SCREEN_MODE_POPUP_VARS = {
     "--th-acc": "#ffffff",
     "--th-text": "#ffffff",
     "--th-text-hi": "#ffffff"
+  },
+  cyan: {
+    "--u-bg": "#050d16",
+    "--u-bg2": "#0a1929",
+    "--u-rim": "#3b9ec9",
+    "--u-hi": "#46c8ff",
+    "--u-acc": "#46c8ff",
+    "--u-acc-hi": "#cdeeff",
+    "--u-text": "#d9f0fc",
+    "--u-glow": "rgba(70, 200, 255, 0.42)",
+    "--th-bg00": "#040a11",
+    "--th-bg1": "#0a1929",
+    "--th-mid": "#3b9ec9",
+    "--th-acc": "#46c8ff",
+    "--th-text": "#d9f0fc",
+    "--th-text-hi": "#cdeeff"
+  },
+  darkgreen: {
+    "--u-bg": "#050d08",
+    "--u-bg2": "#0a1c11",
+    "--u-rim": "#2f854e",
+    "--u-hi": "#329958",
+    "--u-acc": "#329958",
+    "--u-acc-hi": "#a9dbb8",
+    "--u-text": "#cce3d2",
+    "--u-glow": "rgba(50, 153, 88, 0.38)",
+    "--th-bg00": "#040a06",
+    "--th-bg1": "#0a1c11",
+    "--th-mid": "#2f854e",
+    "--th-acc": "#329958",
+    "--th-text": "#cce3d2",
+    "--th-text-hi": "#a9dbb8"
+  },
+  crimson: {
+    "--u-bg": "#130506",
+    "--u-bg2": "#210a0b",
+    "--u-rim": "#c23b3a",
+    "--u-hi": "#eb4d4b",
+    "--u-acc": "#eb4d4b",
+    "--u-acc-hi": "#ffd0ce",
+    "--u-text": "#f2d8d6",
+    "--u-glow": "rgba(235, 77, 75, 0.44)",
+    "--th-bg00": "#0e0404",
+    "--th-bg1": "#210a0b",
+    "--th-mid": "#c23b3a",
+    "--th-acc": "#eb4d4b",
+    "--th-text": "#f2d8d6",
+    "--th-text-hi": "#ffd0ce"
+  },
+  violet: {
+    "--u-bg": "#0d0617",
+    "--u-bg2": "#180c2b",
+    "--u-rim": "#905cd6",
+    "--u-hi": "#b378ff",
+    "--u-acc": "#b378ff",
+    "--u-acc-hi": "#ebd8ff",
+    "--u-text": "#e4d8f5",
+    "--u-glow": "rgba(179, 120, 255, 0.44)",
+    "--th-bg00": "#090411",
+    "--th-bg1": "#180c2b",
+    "--th-mid": "#905cd6",
+    "--th-acc": "#b378ff",
+    "--th-text": "#e4d8f5",
+    "--th-text-hi": "#ebd8ff"
   }
 };
 
@@ -138,9 +202,7 @@ export function syncThemeTokens(popup, select) {
     }
   } catch { /* ignore */ }
 
-  const modeVars = modeClasses.includes("wh-mode-contrast")
-    ? SCREEN_MODE_POPUP_VARS.contrast
-    : (modeClasses.includes("wh-mode-amber") ? SCREEN_MODE_POPUP_VARS.amber : null);
+  const modeVars = SCREEN_MODE_POPUP_VARS[screenMode] || null;
   if (modeVars) {
     for (const [k, v] of Object.entries(modeVars)) {
       popup.style.setProperty(k, v);

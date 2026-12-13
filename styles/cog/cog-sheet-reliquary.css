@@ -262,19 +262,50 @@ html.wh-theme-chaos.wh-accent-undivided {
   --cs-f-body:      "WH Spectral", "WH PT Serif", Georgia, serif;
 }
 
-/* Совместимость с Янтарным логисом и Высоким контрастом */
-html.wh-mode-amber {
-  --cs-acc:    #ffb845;
-  --cs-acc-hi: #ffecc2;
-  --cs-glow:   rgba(255, 184, 69, 0.44);
+/* Совместимость со всеми выбираемыми схемами подсветки текста (поверх всех 7 тем) */
+html.wh-mode-amber,
+html.wh-mode-amber[data-wh-screen-mode="amber"] {
+  --cs-acc:      #ffb845;
+  --cs-acc-hi:   #ffecc2;
+  --cs-glow:     rgba(255, 184, 69, 0.44);
+  --cs-scan-flt: hue-rotate(-96deg) saturate(1.35) brightness(1.12);
 }
-html.wh-mode-contrast {
+html.wh-mode-contrast,
+html.wh-mode-contrast[data-wh-screen-mode="contrast"] {
   --cs-bg-0:   #020304;
   --cs-bg-1:   #07090b;
   --cs-ink-hi: #ffffff;
   --cs-ink:    #f4f6f9;
   --cs-muted:  #ccd4dc;
   --cs-rim-hi: #fff1c2;
+}
+html.wh-mode-cyan,
+html.wh-mode-cyan[data-wh-screen-mode="cyan"] {
+  --cs-acc:      #46c8ff;
+  --cs-acc-hi:   #cdeeff;
+  --cs-glow:     rgba(70, 200, 255, 0.44);
+  --cs-scan-flt: hue-rotate(48deg) saturate(1.24) brightness(1.12) contrast(1.06);
+}
+html.wh-mode-darkgreen,
+html.wh-mode-darkgreen[data-wh-screen-mode="darkgreen"] {
+  --cs-acc:      #329958;
+  --cs-acc-hi:   #a9dbb8;
+  --cs-glow:     rgba(50, 153, 88, 0.38);
+  --cs-scan-flt: hue-rotate(-14deg) saturate(0.84) brightness(0.90) contrast(1.06);
+}
+html.wh-mode-crimson,
+html.wh-mode-crimson[data-wh-screen-mode="crimson"] {
+  --cs-acc:      #eb4d4b;
+  --cs-acc-hi:   #ffd0ce;
+  --cs-glow:     rgba(235, 77, 75, 0.46);
+  --cs-scan-flt: hue-rotate(-148deg) saturate(1.55) brightness(1.06) contrast(1.10);
+}
+html.wh-mode-violet,
+html.wh-mode-violet[data-wh-screen-mode="violet"] {
+  --cs-acc:      #b378ff;
+  --cs-acc-hi:   #ebd8ff;
+  --cs-glow:     rgba(179, 120, 255, 0.46);
+  --cs-scan-flt: hue-rotate(116deg) saturate(1.30) brightness(1.10) contrast(1.08);
 }
 
 /* ── 2. КОРПУС ОКНА ЧАРЛИСТА: ЖИВОПИСНАЯ РАМА + ГОТИЧЕСКАЯ ПЕРЕБОРКА ── */

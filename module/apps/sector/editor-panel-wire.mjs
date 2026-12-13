@@ -9,7 +9,7 @@ import {
   NS, D, RT, CB, atlas, atlasRaw, saveAtlas, rid, findShape,
   atlasSize, fitViewRect, maxZoomW, activeAtlasId, activeAtlasMeta, activeAtlasName,
   setActiveAtlas, createSectorAtlas, deleteSectorAtlas, setPrimarySectorAtlas,
-  resizeAtlasData, placeShipExclusive, purgeDeletedActor
+  resizeAtlasData, placeShipExclusive, purgeDeletedActor, setSectorEngine
 } from "./state-storage.mjs";
 import { bbox, inPoly, blobPoly } from "./geometry.mjs";
 import { fleetRequest, activeCommandShip } from "./systems-ctx.mjs";
@@ -19,8 +19,12 @@ import {
 import { importJournal, worldToSystem, completeAll, clearMap, relaxAtlas, autoPlace } from "./journal-import.mjs";
 import {
   animateView, cancelViewAnim, centerOn, scheduleMap,
-  svFit, applyCam, svZoom, enterSystem, exitSystem, renderLegend, drawDraft, toolHint
+  svFit, applyCam, svZoom, enterSystem, exitSystem, renderLegend, drawDraft, toolHint,
+  isHololithMode, holoFit, holoZoomBy, holoToggleTilt, holoTogglePause, holoExportPng,
+  holoSetVisualPreview, holoInvalidateVisual, holoWake,
+  system3DFit, system3DZoom, system3DToggleTilt, hydrateDossierPlanets3D
 } from "./map-render.mjs";
+import { DEFAULT_ERAS_M41_M42 } from "./holo-visual.mjs";
 import { renderInspector } from "./inspector.mjs";
 import {
   safeAsync, promptNewSectorAtlas, confirmResizeClipped, confirmDeleteSector
@@ -29,7 +33,7 @@ import {
   select, svActivate, setCourse, editSel, deleteSel, doSearch, finishPolygon
 } from "./editor-map-actions.mjs";
 
-export function wirePanelEvents(el, { installSilenceReachPreset } = {}) {
+export function wirePanelEvents(el, { installSilenceReachPreset, installImperiumGalaxyPreset } = {}) {
   el.addEventListener("click", safeAsync("click", async ev => {
     if (!ev.target.closest("[data-act]") && !ev.target.closest(".sx-sysview") && await svActivate(ev.target)) return;
     const pa = ev.target.closest("[data-pact]");
@@ -57,6 +61,7 @@ export function wirePanelEvents(el, { installSilenceReachPreset } = {}) {
       if (RT.ctx) {
         const ins = el.querySelector(".sx-insp");
         ins.innerHTML = renderInspector(RT.ctx);
+        hydrateDossierPlanets3D(ins);
         RT.inspKey = "";
         ins.scrollTop = 0;
       }
@@ -76,10 +81,14 @@ export function wirePanelEvents(el, { installSilenceReachPreset } = {}) {
     }
     if (t.dataset.tool) { D.tool = t.dataset.tool; D.pts = []; D.routeFrom = null; D.placing = null; D.editShape = null; CB.refresh(); return; }
     if (t.dataset.pick) {
+      D.inspCollapsed = false;
       select(t.dataset.pick, t.dataset.id);
       const raw = atlasRaw();
       if (t.dataset.pick === "system") { const p = raw?.pos?.[t.dataset.id]; if (p) centerOn(p); }
-      else {
+      else if (t.dataset.pick === "world") {
+        const w = (raw?.worlds || []).find(x => x.id === t.dataset.id);
+        if (w && Number.isFinite(w.x) && Number.isFinite(w.y)) centerOn([w.x, w.y], 1250);
+      } else {
         const shp = findShape(raw, t.dataset.pick, t.dataset.id);
         if (shp) { const b = bbox(shp.poly); centerOn([(b.x + b.x2) / 2, (b.y + b.y2) / 2], Math.max(500, (b.x2 - b.x) * 1.5)); }
       }
@@ -135,15 +144,83 @@ export function wirePanelEvents(el, { installSilenceReachPreset } = {}) {
       case "sys-enter": if (D.sel?.kind === "system") await enterSystem(D.sel.id); break;
       case "ix-home": if (D.layer === "system") exitSystem(); D.sel = null; D.body = null; CB.refresh(); break;
       case "ix-fleet": D.sel = null; D.itab.sector = "fleet"; CB.refresh(); break;
-      case "map-fit": animateView(fitViewRect(atlasRaw()), 360).then(ok => { if (ok) scheduleMap(); }); break;
+      case "map-fit":
+        if (isHololithMode()) holoFit(true, 380);
+        else animateView(fitViewRect(atlasRaw()), 360).then(ok => { if (ok) scheduleMap(); });
+        break;
       case "map-zoom": {
         cancelViewAnim();
+        const f = Number(t.dataset.z) || 1;
+        if (isHololithMode()) {
+          holoZoomBy(f, 180);
+          break;
+        }
         const rawA = atlasRaw();
         const { w: cw, h: ch } = atlasSize(rawA);
-        const f = Number(t.dataset.z) || 1;
         const cx = D.view.x + D.view.w / 2, cy = D.view.y + D.view.h / 2;
         const nw = Math.max(220, Math.min(maxZoomW(rawA), D.view.w * f)), nh = nw * (ch / cw);
         animateView({ x: cx - nw / 2, y: cy - nh / 2, w: nw }, 180).then(ok => { if (ok) scheduleMap(); });
+        break;
+      }
+      case "engine-toggle": {
+        cancelViewAnim();
+        const next = setSectorEngine(D.engine === "classic" ? "hololith" : "classic");
+        ui.notifications?.info(next === "hololith"
+          ? "Включён движок карты: 3D Гололит (WebGL2 + 2D)."
+          : "Включена классическая SVG-карта (мгновенный откат).");
+        CB.refresh();
+        break;
+      }
+      case "holo-tilt":
+        if (isHololithMode()) {
+          holoToggleTilt();
+          t.classList.toggle("on");
+        }
+        break;
+      case "holo-pause":
+        if (isHololithMode()) {
+          const playing = holoTogglePause();
+          const ic = t.querySelector("i");
+          if (ic) ic.className = `fa-solid ${playing ? "fa-pause" : "fa-play"}`;
+          t.classList.toggle("on", !playing);
+        }
+        break;
+      case "holo-export": {
+        const nm = (activeAtlasName() || "sector").replace(/[^a-zA-Z0-9а-яА-Я_-]+/g, "_");
+        holoExportPng(`${nm}-hololith.png`);
+        break;
+      }
+      case "vis-reseed": {
+        if (!game.user.isGM) break;
+        const A = getA();
+        A.visual = { ...(A.visual || {}), seed: Math.floor(10000 + Math.random() * 89999) };
+        await saveAtlas(A);
+        holoInvalidateVisual();
+        break;
+      }
+      case "vis-reset": {
+        if (!game.user.isGM) break;
+        const A = getA();
+        A.visual = {};
+        await saveAtlas(A);
+        holoInvalidateVisual();
+        if (isHololithMode()) holoFit(true, 340);
+        break;
+      }
+      case "vis-color-clear": {
+        if (!game.user.isGM) break;
+        const key = t.dataset.key;
+        if (!["coreColor", "armColor", "riftColor"].includes(key)) break;
+        const A = getA();
+        A.visual = { ...(A.visual || {}), [key]: "" };
+        await saveAtlas(A);
+        holoInvalidateVisual();
+        break;
+      }
+      case "zone-color-clear": {
+        if (!game.user.isGM || D.sel?.kind !== "zone") break;
+        await editSel(getA(), "color", "");
+        holoInvalidateVisual();
         break;
       }
       case "atlas-new": {
@@ -205,6 +282,117 @@ export function wirePanelEvents(el, { installSilenceReachPreset } = {}) {
         await installSilenceReachPreset();
         break;
       }
+      case "preset-imperium": {
+        if (!game.user.isGM || !installImperiumGalaxyPreset) break;
+        await installImperiumGalaxyPreset();
+        break;
+      }
+      case "archive-toggle":
+        D.archiveOpen = D.archiveOpen === false;
+        try { localStorage.setItem("wh-sector-archive", D.archiveOpen ? "1" : "0"); } catch { /* ignore */ }
+        CB.refresh();
+        break;
+      case "archive-sub":
+        D.archiveSub = t.dataset.sub || "";
+        CB.refresh();
+        break;
+      case "insp-wide":
+        D.inspWide = !D.inspWide;
+        D.inspCollapsed = false;
+        CB.refresh();
+        break;
+      case "insp-collapse":
+        D.inspCollapsed = !D.inspCollapsed;
+        CB.refresh();
+        break;
+      case "layers-toggle":
+        D.layersOpen = !D.layersOpen;
+        CB.refresh();
+        break;
+      case "layers-reset":
+        D.layers = { routes: true, labels: true, subsectors: true, zones: true, grid: true, ships: true };
+        holoWake();
+        CB.refresh();
+        break;
+      case "era-pick":
+        D.eraId = t.dataset.era || "";
+        holoWake();
+        CB.refresh();
+        break;
+      case "eras-enable-m41m42": {
+        if (!game.user.isGM) break;
+        const A = getA();
+        A.eras = DEFAULT_ERAS_M41_M42.map(e => ({ ...e, systemStates: {} }));
+        A.activeEra = "m42";
+        D.eraId = "m42";
+        await saveAtlas(A);
+        holoInvalidateVisual();
+        break;
+      }
+      case "eras-disable": {
+        if (!game.user.isGM) break;
+        const A = getA();
+        A.eras = [];
+        A.activeEra = "";
+        D.eraId = "";
+        await saveAtlas(A);
+        holoInvalidateVisual();
+        break;
+      }
+      case "era-add": {
+        if (!game.user.isGM) break;
+        const A = getA();
+        const n = (A.eras || []).length + 1;
+        const id = rid();
+        (A.eras ??= []).push({ id, code: `АКТ ${n}`, label: `Фаза ${n}`, riftIntensity: 0.75, beaconGain: 1.0, nihilus: false, systemStates: {} });
+        A.activeEra = id;
+        D.eraId = id;
+        await saveAtlas(A);
+        holoInvalidateVisual();
+        break;
+      }
+      case "era-del": {
+        if (!game.user.isGM) break;
+        const A = getA();
+        const eid = t.dataset.eraId;
+        A.eras = (A.eras || []).filter(e => e.id !== eid);
+        if (D.eraId === eid) D.eraId = A.eras[0]?.id || "";
+        if (A.activeEra === eid) A.activeEra = A.eras[0]?.id || "";
+        await saveAtlas(A);
+        holoInvalidateVisual();
+        break;
+      }
+      case "chron-add": {
+        if (!game.user.isGM) break;
+        const box = t.closest(".dx-tl-add");
+        const date = String(box?.querySelector('[data-chron-f="date"]')?.value || "").trim();
+        const title = String(box?.querySelector('[data-chron-f="title"]')?.value || "").trim();
+        const text = String(box?.querySelector('[data-chron-f="text"]')?.value || "").trim();
+        const divider = !!box?.querySelector('[data-chron-f="divider"]')?.checked;
+        const gmOnly = !!box?.querySelector('[data-chron-f="gmOnly"]')?.checked;
+        if (!title && !date) { ui.notifications?.warn("Укажите дату или заголовок события."); break; }
+        const A = getA();
+        const scope = t.dataset.scope || "";
+        (A.chronicle ??= []).push({ id: rid(), date, title: title || date, text, divider, gmOnly, targetId: scope, global: !scope, era: D.eraId || A.activeEra || "" });
+        await saveAtlas(A);
+        break;
+      }
+      case "chron-del": {
+        if (!game.user.isGM) break;
+        const A = getA();
+        A.chronicle = (A.chronicle || []).filter(c => c.id !== t.dataset.id);
+        await saveAtlas(A);
+        break;
+      }
+      case "world-center": {
+        const w = (atlasRaw()?.worlds || []).find(x => x.id === D.sel?.id);
+        if (w && Number.isFinite(w.x) && Number.isFinite(w.y)) centerOn([w.x, w.y], 1150);
+        break;
+      }
+      case "sv3d-tilt":
+        system3DToggleTilt();
+        t.classList.toggle("on");
+        break;
       case "tab-prot": cancelViewAnim(); D.tab = "prot"; CB.refresh(); break;
       case "prot-enable": {
         if (!game.user.isGM) break;
@@ -228,8 +416,16 @@ export function wirePanelEvents(el, { installSilenceReachPreset } = {}) {
       case "sys-complete": if (sysA) await completeSystem(sysA); break;
       case "complete-all": await completeAll(); break;
       case "sv-spin": D.spin = !D.spin; RT.svSig = ""; CB.refresh(); break;
-      case "sv-fit": { const host = el.querySelector(".sx-sysview"); RT.svCam = { id: D.sysId, ...svFit(host) }; applyCam(host); break; }
-      case "sv-zoom": svZoom(el.querySelector(".sx-sysview"), Number(t.dataset.z) || 1); break;
+      case "sv-fit": {
+        if (isHololithMode()) { system3DFit(); break; }
+        const host = el.querySelector(".sx-sysview");
+        RT.svCam = { id: D.sysId, ...svFit(host) }; applyCam(host);
+        break;
+      }
+      case "sv-zoom":
+        if (isHololithMode()) system3DZoom(Number(t.dataset.z) || 1);
+        else svZoom(el.querySelector(".sx-sysview"), Number(t.dataset.z) || 1);
+        break;
       case "body-back": D.body = null; CB.refresh(); break;
       case "body-sheet": { const b = game.actors.get(D.sysId)?.items.get(D.body); b?.sheet.render(true); break; }
       case "body-journal": {
@@ -533,6 +729,57 @@ export function wirePanelEvents(el, { installSilenceReachPreset } = {}) {
       CB.refresh();
       return;
     }
+    if (ev.target.dataset.act === "layer-opt") {
+      const lk = ev.target.dataset.layer;
+      if (lk) {
+        (D.layers ??= { routes: true, labels: true, subsectors: true, zones: true, grid: true, ships: true })[lk] = !!ev.target.checked;
+        holoWake();
+        CB.refresh();
+      }
+      return;
+    }
+    if (ev.target.dataset.act === "archive-role") {
+      D.archiveRole = ev.target.value || "";
+      CB.refresh();
+      return;
+    }
+    if (ev.target.dataset.act === "node-era-status") {
+      if (!game.user.isGM) return;
+      const eid = ev.target.dataset.eraId, nid = ev.target.dataset.nodeId;
+      const A = atlas();
+      const er = (A.eras || []).find(x => x.id === eid);
+      if (er && nid) {
+        (er.systemStates ??= {})[nid] = ev.target.value || "intact";
+        await saveAtlas(A);
+        holoInvalidateVisual();
+      }
+      return;
+    }
+    const eraF = ev.target.dataset.eraF;
+    if (eraF) {
+      if (!game.user.isGM) return;
+      const eid = ev.target.dataset.eraId;
+      const A = atlas();
+      const er = (A.eras || []).find(x => x.id === eid);
+      if (er) {
+        er[eraF] = ev.target.type === "range" ? Number(ev.target.value) : ev.target.value;
+        await saveAtlas(A);
+        holoInvalidateVisual();
+      }
+      return;
+    }
+    const visF = ev.target.dataset.visF;
+    if (visF) {
+      if (!game.user.isGM) return;
+      const A = atlas();
+      const val = ev.target.type === "checkbox" ? ev.target.checked
+        : (ev.target.type === "range" || ev.target.type === "number") ? Number(ev.target.value)
+          : ev.target.value;
+      A.visual = { ...(A.visual || {}), [visF]: val };
+      await saveAtlas(A);
+      holoInvalidateVisual();
+      return;
+    }
     const f = ev.target.dataset.f, sf = ev.target.dataset.sysF, fl = ev.target.dataset.flag, secF = ev.target.dataset.sectorF;
     if (f === "search") { doSearch(ev.target.value); return; }
     if (!game.user.isGM) return;
@@ -591,6 +838,32 @@ export function wirePanelEvents(el, { installSilenceReachPreset } = {}) {
   }));
 
   el.addEventListener("keydown", ev => { if (ev.target.dataset?.f === "search" && ev.key === "Enter") doSearch(ev.target.value); });
+
+  el.addEventListener("input", ev => {
+    if (ev.target.dataset?.act === "archive-search") {
+      D.archiveQ = ev.target.value || "";
+      const q = D.archiveQ.trim().toLowerCase();
+      el.querySelectorAll(".sx-archive .sx-ar-grp").forEach(g => {
+        let n = 0;
+        g.querySelectorAll(".sx-ar-item").forEach(r => {
+          const on = !q || (r.dataset.q || "").includes(q);
+          r.style.display = on ? "" : "none";
+          if (on) n++;
+        });
+        g.style.display = n ? "" : "none";
+      });
+      return;
+    }
+    const visF = ev.target.dataset?.visF;
+    if (!visF || !game.user?.isGM) return;
+    const isRng = ev.target.type === "range";
+    const val = isRng ? Number(ev.target.value) : ev.target.value;
+    if (isRng) {
+      const em = ev.target.closest(".sx-vis-rng")?.querySelector("em");
+      if (em) em.textContent = (visF === "tilt" || visF === "yaw") ? `${Math.round(val)}°` : `${Math.round(val * 100)}%`;
+    }
+    holoSetVisualPreview({ [visF]: val });
+  });
 
   el.addEventListener("input", ev => {
     if (!ev.target.matches?.("[data-pq], [data-pfilter='cands']")) return;

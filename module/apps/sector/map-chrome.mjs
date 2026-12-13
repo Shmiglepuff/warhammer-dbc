@@ -8,6 +8,28 @@ import { NS, STAR_COLOR, ZONE_KINDS, ROUTE_KINDS, TOOLS, D, plural, isProtectora
 import { dist, inPoly } from "./geometry.mjs";
 import { activeCommandShip } from "./systems-ctx.mjs";
 import { MAP_ART, ROLE_ART } from "./map-backdrop.mjs";
+import { sectorEras, resolveActiveEra } from "./holo-visual.mjs";
+
+const LAYER_OPTS = [
+  ["routes",     "Варп-маршруты",    "fa-route"],
+  ["labels",     "Подписи и титры",  "fa-font"],
+  ["subsectors", "Субсекторы",       "fa-vector-square"],
+  ["zones",      "Зоны и разломы",   "fa-hurricane"],
+  ["grid",       "Сетка астролябии", "fa-border-all"],
+  ["ships",      "Корабли флота",    "fa-shuttle-space"]
+];
+
+export function renderEraBar(ctx) {
+  if (!ctx?.A || D.layer !== "sector" || D.tab !== "map") return "";
+  const eras = sectorEras(ctx.A);
+  if (eras.length < 2) return "";
+  const active = resolveActiveEra(ctx.A, D.eraId);
+  return `<div class="sx-era-tabs" role="tablist" aria-label="Эпоха карты">
+    ${eras.map(e => `<a class="sx-era-tab ${active?.id === e.id ? "on" : ""} ${e.nihilus ? "is-nihilus" : ""}" data-act="era-pick" data-era="${esc(e.id)}" data-tooltip="${esc(e.desc || e.label)}">
+      <b>${esc(e.code || "")}</b><span>${esc(e.label || e.id)}</span>
+    </a>`).join("")}
+  </div>`;
+}
 
 export function renderOverlays() {
   const protOn = isProtectorateEnabled();
@@ -17,8 +39,16 @@ export function renderOverlays() {
     { k: "resources",    icon: "fa-gem",                  label: "Ресурсы" },
     { k: "threats",      icon: "fa-triangle-exclamation", label: "Угрозы" }
   ].filter(Boolean);
+  const isHolo = D.engine !== "classic";
+  const lay = D.layers || {};
+  const layPop = D.layersOpen ? `<div class="sx-layers-pop">
+    <div class="sx-lp-h"><span>СЛОИ КАРТЫ</span><a data-act="layers-reset" data-tooltip="Показать все слои">Сброс</a></div>
+    ${LAYER_OPTS.map(([k, lbl, ic]) => `<label class="sx-lp-row"><input type="checkbox" data-act="layer-opt" data-layer="${k}" ${lay[k] !== false ? "checked" : ""}/><i class="fa-solid ${ic}"></i><span>${lbl}</span></label>`).join("")}
+  </div>` : "";
   return OVS.map(o => `<a class="sx-ov-btn ${D.overlay === o.k ? "on" : ""}" data-ov="${o.k}" data-tooltip="Тактический слой: ${o.label}"><i class="fa-solid ${o.icon}"></i><span>${o.label}</span></a>`).join("")
-    + `<a class="sx-ov-btn ${D.ruler ? "on" : ""}" data-act="ruler-toggle" data-tooltip="Дальномер: выберите две системы для расчёта дистанции и перелёта"><i class="fa-solid fa-ruler"></i></a>`;
+    + `<a class="sx-ov-btn ${D.ruler ? "on" : ""}" data-act="ruler-toggle" data-tooltip="Дальномер: выберите две системы для расчёта дистанции и перелёта"><i class="fa-solid fa-ruler"></i></a>`
+    + `<span class="sx-layers-wrap"><a class="sx-ov-btn ${D.layersOpen ? "on" : ""}" data-act="layers-toggle" data-tooltip="Видимость слоёв карты (маршруты, подписи, зоны, сетка)"><i class="fa-solid fa-layer-group"></i><span>Слои</span></a>${layPop}</span>`
+    + `<a class="sx-ov-btn sx-engine-btn ${isHolo ? "on" : ""}" data-act="engine-toggle" data-tooltip="Переключить движок карты: 3D Гололит (WebGL2 + 2D) / Классическая карта (SVG). Все данные сектора сохраняются."><i class="fa-solid ${isHolo ? "fa-cube" : "fa-scroll"}"></i><span>${isHolo ? "3D Гололит" : "SVG Классика"}</span></a>`;
 }
 
 export function renderRulerBanner(ctx) {
@@ -208,19 +238,19 @@ export function renderFleetHelm(ctx) {
 }
 
 export function renderLegend() {
-  const swatchSvg = (key, color) => {
+  const swatchSvg = (key) => {
     if (key === "stable") {
-      return `<svg width="32" height="12" viewBox="0 0 32 12"><path d="M1 6 Q16 3 31 6" fill="none" stroke="${color}" stroke-width="5" stroke-opacity=".22"/><path d="M1 6 Q16 3 31 6" fill="none" stroke="${color}" stroke-width="1.8"/></svg>`;
+      return `<svg width="32" height="12" viewBox="0 0 32 12"><path d="M1 6 Q16 3 31 6" fill="none" stroke="#9ee6ff" stroke-width="5.5" stroke-opacity=".28"/><path d="M1 6 Q16 3 31 6" fill="none" stroke="#ebf6ff" stroke-width="1.8"/><path d="M1 6 Q16 3 31 6" fill="none" stroke="#ffffff" stroke-width=".9"/></svg>`;
     }
     if (key === "unstable") {
-      return `<svg width="32" height="12" viewBox="0 0 32 12"><path d="M1 6 Q9 2 16 6 T31 6" fill="none" stroke="${color}" stroke-width="5" stroke-opacity=".20"/><path d="M1 7 Q9 10 16 6 T31 5" fill="none" stroke="${color}" stroke-width=".9" stroke-opacity=".55"/><path d="M1 6 Q9 2 16 6 T31 6" fill="none" stroke="${color}" stroke-width="1.6"/></svg>`;
+      return `<svg width="32" height="12" viewBox="0 0 32 12"><path d="M1 6 Q9 2 16 6 T31 6" fill="none" stroke="#f0d492" stroke-width="5.5" stroke-opacity=".26"/><path d="M1 7 Q9 10 16 6 T31 5" fill="none" stroke="#f8e8c0" stroke-width=".9" stroke-opacity=".58"/><path d="M1 6 Q9 2 16 6 T31 6" fill="none" stroke="#fff8ea" stroke-width="1.55"/></svg>`;
     }
     if (key === "perilous") {
-      return `<svg width="32" height="12" viewBox="0 0 32 12"><path d="M1 6 L7 3 L12 8 L18 2 L24 9 L31 6" fill="none" stroke="${color}" stroke-width="6" stroke-opacity=".24"/><path d="M1 6 L8 9 L15 4 L22 10 L31 6 M12 8 L14 11 M18 2 L20 0" fill="none" stroke="${color}" stroke-width=".85" stroke-opacity=".65"/><path d="M1 6 L7 3 L12 8 L18 2 L24 9 L31 6" fill="none" stroke="${color}" stroke-width="1.6"/></svg>`;
+      return `<svg width="32" height="12" viewBox="0 0 32 12"><path d="M1 6 L7 3 L12 8 L18 2 L24 9 L31 6" fill="none" stroke="#e45248" stroke-width="6" stroke-opacity=".28"/><path d="M1 6 L8 9 L15 4 L22 10 L31 6 M12 8 L14 11 M18 2 L20 0" fill="none" stroke="#f6887a" stroke-width=".85" stroke-opacity=".68"/><path d="M1 6 L7 3 L12 8 L18 2 L24 9 L31 6" fill="none" stroke="#fff0ee" stroke-width="1.5"/></svg>`;
     }
-    return `<svg width="32" height="12" viewBox="0 0 32 12"><path d="M1 6 L6 2 L11 9 L16 3 L21 10 L26 2 L31 6" fill="none" stroke="${color}" stroke-width="7" stroke-opacity=".24"/><path d="M1 6 L8 10 L14 2 L20 9 L27 3 L31 6 M9 9 L11 11 M16 3 L19 1 M22 9 L25 11" fill="none" stroke="${color}" stroke-width=".8" stroke-opacity=".68"/><path d="M1 6 L6 2 L11 9 L16 3 L21 10 L26 2 L31 6" fill="none" stroke="${color}" stroke-width="1.4" stroke-dasharray="5 2.5"/></svg>`;
+    return `<svg width="32" height="12" viewBox="0 0 32 12"><path d="M1 6 L6 2 L11 9 L16 3 L21 10 L26 2 L31 6" fill="none" stroke="#c84c78" stroke-width="6.5" stroke-opacity=".26"/><path d="M1 6 L8 10 L14 2 L20 9 L27 3 L31 6 M9 9 L11 11 M16 3 L19 1 M22 9 L25 11" fill="none" stroke="#e89cb8" stroke-width=".8" stroke-opacity=".66"/><path d="M1 6 L6 2 L11 9 L16 3 L21 10 L26 2 L31 6" fill="none" stroke="#f6e6ee" stroke-width="1.35" stroke-dasharray="5 2.5"/></svg>`;
   };
-  const routes = Object.entries(ROUTE_KINDS).map(([key, k]) => `<span>${swatchSvg(key, k.color)}${k.label}</span>`).join("");
+  const routes = Object.entries(ROUTE_KINDS).map(([key, k]) => `<span>${swatchSvg(key)}${k.label}</span>`).join("");
   const stars = [
     ["yellowDwarf", "Жёлтый карлик"],
     ["orangeDwarf", "Оранжевый"],

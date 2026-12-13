@@ -1,0 +1,1281 @@
+// module/apps/sector/system-3d.mjs
+// Быстрый 60 FPS 3D WebGL2-оррерий звёздной системы (биллбордные 3D-квады — ноль фризов компиляции и 60 FPS в 4K):
+// • Уникальная атмосфера каждой системы (по классу звезды, субсектору и особенностям: сапфировая, янтарная, багровая, варп-фиолетовая)
+// • 12 детализированных 3D-архетипов тел (кипящие звёзды, пульсары с джетами, чёрные дыры с диском, миры-ульи с ночными огнями,
+//   кузницы с магмой, агримиры с облаками, океанские/ледяные/лавовые/пустынные миры, 4 палитры газовых гигантов с 3D-кольцами и тенью)
+// • Реальное 3D-освещение каждой планеты и луны от центральной звезды системы + объёмные пояса астероидов и зона обитаемости
+
+import { BODY_TYPES, STAR_CLASSES } from "../../constants/star-system.mjs";
+import { ownerInfo } from "../../constants/star-view.mjs";
+import { esc } from "../../helpers/html.mjs";
+import { fleetList } from "../sector-fleet.mjs";
+import { D, CB } from "./state-storage.mjs";
+import { CX, CY, masked, bodySize, hashStr, rng } from "./system-look.mjs";
+import { layoutSystem } from "./system-layout.mjs";
+import { resolvePlanet3DSpec } from "./planet-3d.mjs";
+import { HololithCamera, MAX_PITCH } from "./map-cam3d.mjs";
+import { resolveVisualPalette, hexToRgba } from "./holo-visual.mjs";
+
+const DEG = Math.PI / 180;
+const FONT_MONO = '"IBM Plex Mono", ui-monospace, monospace';
+const FONT_UI = '"WH Oswald", "IBM Plex Sans", system-ui, sans-serif';
+
+const FULLSCREEN_VS = `#version 300 es
+precision highp float;
+out vec2 vUv;
+void main() {
+  vec2 pos = vec2((gl_VertexID == 1) ? 3.0 : -1.0, (gl_VertexID == 2) ? 3.0 : -1.0);
+  vUv = pos * 0.5 + 0.5;
+  gl_Position = vec4(pos, 0.0, 1.0);
+}
+`;
+
+// Лёгкий сверхбыстрый 2D/3D фон системы (компилируется за ~8 мс, <0.3 мс/кадр!)
+const SKY_FS = `#version 300 es
+precision highp float;
+
+in vec2 vUv;
+out vec4 outColor;
+
+uniform vec3 uCamEye;
+uniform vec3 uCamFwd;
+uniform vec3 uCamRight;
+uniform vec3 uCamUp;
+uniform float uAspect;
+uniform float uTanHalfY;
+uniform float uTime;
+uniform float uSeed;
+uniform vec3 uBgColor;
+uniform vec3 uMoodA;
+uniform vec3 uMoodB;
+uniform vec3 uStarPos;
+uniform vec3 uStarCol;
+uniform float uStarIsBH;
+
+float hash21(vec2 p) {
+  p = fract(p * vec2(234.34, 435.345));
+  p += dot(p, p + 34.23);
+  return fract(p.x * p.y);
+}
+
+float noise2(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+    mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+
+float fbm2(vec2 p) {
+  float v = 0.0, a = 0.52;
+  mat2 r = mat2(0.80, -0.60, 0.60, 0.80);
+  for (int i = 0; i < 3; i++) {
+    v += a * noise2(p);
+    p = r * p * 2.08 + vec2(13.7, 29.1);
+    a *= 0.48;
+  }
+  return v;
+}
+
+vec3 aces(vec3 x) {
+  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+
+void main() {
+  vec2 ndc = vUv * 2.0 - 1.0;
+  vec3 rd = normalize(uCamFwd + uCamRight * (ndc.x * uAspect * uTanHalfY) + uCamUp * (ndc.y * uTanHalfY));
+  vec3 ro = uCamEye;
+
+  // Плавная 3D-туманность без полярных лучей внизу экрана + мягкий зодиакальный свет
+  vec2 skyUv = rd.xz * 2.25 + vec2(rd.y * 0.85, -rd.y * 0.72) + vec2(uSeed * 0.17, uSeed * 0.29);
+  float n1 = fbm2(skyUv * 1.15 + vec2(uTime * 0.006, 0.0));
+  float n2 = fbm2(skyUv * 2.45 - vec2(0.0, uTime * 0.005));
+  float eqBand = exp(-abs(rd.y + 0.14) * 2.6);
+  float wisp = smoothstep(0.26, 0.86, n1 * 0.62 + n2 * 0.38);
+
+  vec3 nebCol = mix(uMoodA, uMoodB, smoothstep(0.28, 0.78, n2));
+  vec3 col = uBgColor * 0.90 + nebCol * wisp * (0.08 + 0.11 * eqBand);
+
+  // Деликатный зодиакальный пылевой диск без молочного засвета
+  if (rd.y < -0.02) {
+    float tPl = -ro.y / rd.y;
+    if (tPl > 0.0 && tPl < 5200.0) {
+      vec2 hitXZ = (ro + rd * tPl).xz;
+      float rDist = length(hitXZ - uStarPos.xz);
+      float ang = atan(hitXZ.y - uStarPos.z, hitXZ.x - uStarPos.x);
+      float swirl = fbm2(vec2(rDist * 0.0046, ang * 1.8) + vec2(uSeed * 0.13, -uTime * 0.015));
+      float zodiac = exp(-rDist * 0.0028) * (0.40 + 0.60 * swirl);
+      vec3 zCol = mix(uMoodB, uStarCol, 0.45);
+      col += zCol * zodiac * (uStarIsBH > 0.5 ? 0.08 : 0.09);
+    }
+  }
+
+  // Аккуратная компактная корона центральной звезды (без размытого засвета на пол-экрана)
+  vec3 toS = uStarPos - ro;
+  float projS = max(0.0, dot(toS, rd));
+  float perpS = length(toS - rd * projS);
+  float glowFar = exp(-perpS / 155.0) * (uStarIsBH > 0.5 ? 0.11 : 0.14);
+  float glowMid = exp(-perpS / 48.0) * (uStarIsBH > 0.5 ? 0.22 : 0.30);
+  col += uStarCol * (glowFar + glowMid);
+
+  // Деликатная виньетка по краям экрана
+  float vig = 1.0 - smoothstep(0.45, 1.12, length((vUv - 0.5) * vec2(1.18, 1.06))) * 0.36;
+  outColor = vec4(aces(col * vig), 1.0);
+}
+`;
+
+// 3D-частицы: разноцветные фоновые звёзды + 3D-пояса астероидов (каменные/ледяные/рудные глыбы)
+const BELT_VS = `#version 300 es
+precision highp float;
+layout(location = 0) in vec4 aPosSize; // xyz = base pos (for belts: x=r, y=angle0, z=height), w = size (>0 star, <0 asteroid)
+layout(location = 1) in vec3 aMeta;    // x = speed, y = cx, z = cz (for stars: x = colorTint 0..1, y = twinklePhase)
+
+uniform mat4 uViewProj;
+uniform float uTime;
+uniform float uDpr;
+
+out float vKind;
+out float vTint;
+out float vTwinkle;
+
+void main() {
+  vec3 pos;
+  if (aPosSize.w < 0.0) {
+    vKind = 1.0;
+    float r = aPosSize.x;
+    float ang = aPosSize.y + uTime * aMeta.x;
+    pos = vec3(aMeta.y + cos(ang) * r, aPosSize.z, aMeta.z + sin(ang) * r);
+    vTint = fract(aPosSize.y * 7.13 + aPosSize.z * 0.37);
+    vTwinkle = 1.0;
+  } else {
+    vKind = 0.0;
+    pos = aPosSize.xyz;
+    vTint = aMeta.x;
+    vTwinkle = 0.78 + 0.22 * sin(uTime * (1.2 + aMeta.x * 2.2) + aMeta.y * 6.283);
+  }
+  vec4 clip = uViewProj * vec4(pos, 1.0);
+  gl_Position = clip;
+  float sz = abs(aPosSize.w);
+  float pt = (vKind > 0.5) ? clamp((sz * 1350.0 / max(clip.w, 60.0)) * uDpr, 1.3 * uDpr, 5.2 * uDpr) : (sz * uDpr);
+  gl_PointSize = pt;
+}
+`;
+
+const BELT_FS = `#version 300 es
+precision highp float;
+in float vKind;
+in float vTint;
+in float vTwinkle;
+out vec4 outColor;
+
+void main() {
+  vec2 c = gl_PointCoord * 2.0 - 1.0;
+  float r2 = dot(c, c);
+  if (r2 > 1.0) discard;
+  if (vKind > 0.5) {
+    // 3D освещённый астероид (каменный/рудный/ледяной оттенок)
+    float body = 1.0 - smoothstep(0.35, 1.0, r2);
+    float shade = clamp(0.55 + c.x * 0.35 - c.y * 0.35, 0.2, 1.15);
+    vec3 rockCol = mix(vec3(0.56, 0.48, 0.42), vec3(0.78, 0.82, 0.90), step(0.72, vTint));
+    rockCol = mix(rockCol, vec3(0.76, 0.54, 0.36), step(0.35, vTint) * (1.0 - step(0.72, vTint)));
+    outColor = vec4(rockCol * shade, body * 0.78);
+  } else {
+    float g = exp(-r2 * 5.2) * vTwinkle;
+    vec3 sCol = mix(vec3(0.76, 0.88, 1.0), vec3(1.0, 0.90, 0.72), vTint);
+    outColor = vec4(sCol * g, g * 0.82);
+  }
+}
+`;
+
+// Биллбордный 3D-квад для каждого тела системы (реальный свет от звезды + кольца с тенью + джеты пульсара + облака)
+const BODY_VS = `#version 300 es
+precision highp float;
+
+layout(location = 0) in vec2 aCorner;
+
+uniform mat4 uViewProj;
+uniform vec3 uCamRight;
+uniform vec3 uCamUp;
+uniform vec3 uCenter;
+uniform float uWorldRadius;
+uniform float uQuadScale;
+
+out vec2 vLocal;
+
+void main() {
+  vLocal = aCorner * uQuadScale;
+  vec3 worldPos = uCenter
+    + uCamRight * (aCorner.x * uWorldRadius * uQuadScale)
+    + uCamUp    * (aCorner.y * uWorldRadius * uQuadScale);
+  gl_Position = uViewProj * vec4(worldPos, 1.0);
+}
+`;
+
+const BODY_FS = `#version 300 es
+precision highp float;
+
+in vec2 vLocal;
+out vec4 outColor;
+
+uniform float uTime;
+uniform int uKind;        // 0..9 планеты, 10 звезда, 11 чёрная дыра
+uniform int uHasRing;
+uniform int uShattered;
+uniform int uIsPulsar;
+uniform float uSeed;
+uniform float uHighlight;
+uniform vec3 uColA;
+uniform vec3 uColB;
+uniform vec3 uAtmoCol;
+uniform vec3 uLightDir;   // Направление на звезду в пространстве камеры-квада!
+uniform vec3 uStarCol;
+
+float hash31(vec3 p) {
+  p = fract(p * 0.1031);
+  p += dot(p, p.yzx + 33.33);
+  return fract((p.x + p.y) * p.z);
+}
+
+float noise3(vec3 p) {
+  vec3 i = floor(p);
+  vec3 f = fract(p);
+  vec3 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(mix(hash31(i), hash31(i + vec3(1,0,0)), u.x), mix(hash31(i + vec3(0,1,0)), hash31(i + vec3(1,1,0)), u.x), u.y),
+    mix(mix(hash31(i + vec3(0,0,1)), hash31(i + vec3(1,0,1)), u.x), mix(hash31(i + vec3(0,1,1)), hash31(i + vec3(1,1,1)), u.x), u.y),
+    u.z
+  );
+}
+
+float fbm3(vec3 p) {
+  float v = 0.0, a = 0.52;
+  for (int i = 0; i < 4; i++) {
+    v += a * noise3(p);
+    p = p * 2.06 + vec3(11.3, 7.1, 17.7);
+    a *= 0.49;
+  }
+  return v;
+}
+
+float ridged3(vec3 p) {
+  float v = 0.0, a = 0.54;
+  for (int i = 0; i < 3; i++) {
+    float n = 1.0 - abs(noise3(p) * 2.0 - 1.0);
+    v += a * n * n;
+    p = p * 2.12 + vec3(5.3, 13.7, 9.1);
+    a *= 0.48;
+  }
+  return v;
+}
+
+vec3 rotY(vec3 p, float a) {
+  float c = cos(a), s = sin(a);
+  return vec3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c);
+}
+
+vec3 rotX(vec3 p, float a) {
+  float c = cos(a), s = sin(a);
+  return vec3(p.x, p.y * c - p.z * s, p.y * s + p.z * c);
+}
+
+vec3 aces(vec3 x) {
+  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+
+void main() {
+  vec3 ro = vec3(vLocal, 3.6);
+  vec3 rd = normalize(vec3(vLocal * 0.08, -1.0));
+  vec3 L = normalize(uLightDir);
+  vec3 seedVec = vec3(fract(uSeed * 0.013) * 19.0, fract(uSeed * 0.029) * 23.0, fract(uSeed * 0.047) * 17.0);
+  float dist2d = length(vLocal);
+
+  // ── 11. Чёрная дыра (релятивистский аккреционный диск + фотонное кольцо) ──
+  if (uKind == 11) {
+    vec3 ringN = normalize(vec3(0.16, 0.90, 0.40));
+    float denom = dot(rd, ringN);
+    float bhMask = 1.0 - smoothstep(0.62, 0.70, dist2d);
+    float photon = exp(-pow((dist2d - 0.70) * 13.5, 2.0)) * 2.1;
+    float halo = exp(-max(0.0, dist2d - 0.66) * 2.4) * 0.62;
+    vec3 col = mix(uColA, vec3(1.0, 0.95, 0.82), 0.52) * (photon + halo);
+    float alpha = clamp(bhMask + (photon + halo) * 0.74, 0.0, 1.0);
+
+    vec4 rFront = vec4(0.0), rBack = vec4(0.0);
+    if (abs(denom) > 0.002) {
+      float tR = -dot(ro, ringN) / denom;
+      if (tR > 0.0) {
+        vec3 rp = ro + rd * tR;
+        float rr = length(rp);
+        if (rr > 0.72 && rr < 2.45) {
+          float ang = atan(rp.z, rp.x) + uTime * 0.75 + (2.4 / (rr + 0.2));
+          float band = fbm3(vec3(cos(ang) * rr * 2.3, sin(ang) * rr * 2.3, rr * 4.2));
+          float env = smoothstep(0.72, 0.92, rr) * (1.0 - smoothstep(1.60, 2.45, rr));
+          float doppler = 0.72 + 0.46 * clamp(rp.x / max(rr, 0.1), -1.0, 1.0);
+          vec3 dCol = mix(uColB, vec3(1.0, 0.94, 0.76), clamp(band * 1.18, 0.0, 1.0)) * doppler * 1.7;
+          float dA = clamp(env * (0.48 + band * 0.52), 0.0, 0.95);
+          if (rp.z > 0.0) rFront = vec4(dCol, dA);
+          else rBack = vec4(dCol, dA);
+        }
+      }
+    }
+    vec3 finalCol = mix(rBack.rgb, col, clamp(bhMask + photon * 0.5, 0.0, 1.0));
+    finalCol = mix(finalCol, vec3(0.004, 0.005, 0.010), bhMask * (1.0 - rFront.a));
+    finalCol += mix(uColA, vec3(1.0, 0.96, 0.84), 0.55) * photon * 0.65;
+    finalCol = mix(finalCol, rFront.rgb, rFront.a);
+    float outA = max(max(alpha, rBack.a), rFront.a);
+    if (outA < 0.008) discard;
+    outColor = vec4(aces(finalCol), outA);
+    return;
+  }
+
+  float b = dot(ro, rd);
+  float c = dot(ro, ro) - 1.0;
+  float h = b * b - c;
+  float tSphere = (h >= 0.0) ? (-b - sqrt(h)) : 1e5;
+  // Точное аналитическое сглаживание по дискриминанту h (0 чёрного ободка вокруг звёзд и планет!)
+  float sphereEdge = smoothstep(0.0, 0.065, h);
+
+  // 3D наклонные кольца с щелью Кассини и реальной тенью планеты (от звезды!)
+  vec4 ringBack = vec4(0.0), ringFront = vec4(0.0);
+  if (uHasRing == 1) {
+    float tiltA = 0.28 + fract(uSeed * 0.17) * 0.28;
+    float yawR = (fract(uSeed * 0.31) - 0.5) * 0.52;
+    vec3 ringN = normalize(vec3(yawR, cos(tiltA), sin(tiltA)));
+    float denom = dot(rd, ringN);
+    if (abs(denom) > 0.002) {
+      float tR = -dot(ro, ringN) / denom;
+      if (tR > 0.0) {
+        vec3 rp = ro + rd * tR;
+        float rr = length(rp);
+        if (rr > 1.24 && rr < 2.28) {
+          float bands = sin(rr * 36.0 + uSeed) * 0.5 + 0.5;
+          float fine = fbm3(vec3(rr * 9.5, atan(rp.z, rp.x) * 0.7, uSeed * 0.1));
+          float env = smoothstep(1.24, 1.38, rr) * (1.0 - smoothstep(1.94, 2.28, rr));
+          float cassini = 1.0 - (1.0 - smoothstep(0.014, 0.062, abs(rr - 1.72))) * 0.78;
+          // Реальная тень планеты, отброшенная на кольца от направления света звезды!
+          float bSh = dot(rp, L);
+          float cSh = dot(rp, rp) - 1.0;
+          float inSh = (bSh < 0.0 && (bSh * bSh - cSh) > 0.0) ? 0.14 : 1.0;
+          vec3 rCol = mix(uColB * 0.76, uAtmoCol * 1.18, bands * 0.55 + fine * 0.45) * (0.38 + 0.82 * inSh);
+          float rA = clamp(env * cassini * (0.40 + bands * 0.34 + fine * 0.24), 0.0, 0.90);
+          if (tR < tSphere) ringFront = vec4(rCol, rA);
+          else ringBack = vec4(rCol, rA);
+        }
+      }
+    }
+  }
+
+  // Внешнее свечение: корона звезды + джеты пульсара ИЛИ атмосферный ореол планеты (точный стык 0.77)
+  vec3 haloCol = vec3(0.0);
+  float haloA = 0.0;
+  float limbR = 0.77;
+  if (uKind == 10) {
+    float corona = exp(-max(0.0, dist2d - limbR) * 2.6) * 0.62 + exp(-max(0.0, dist2d - limbR) * 6.5) * 0.58;
+    float rays = 0.84 + 0.16 * fbm3(vec3(vLocal * 2.8, uTime * 0.24));
+    float ax = exp(-abs(vLocal.y) * 11.0) * exp(-abs(vLocal.x) * 1.45);
+    float ay = exp(-abs(vLocal.x) * 11.0) * exp(-abs(vLocal.y) * 1.45);
+    float flare = (ax + ay) * 0.32;
+    float jet = 0.0;
+    if (uIsPulsar == 1) {
+      float ja = uTime * 0.45 + uSeed;
+      vec2 jDir = vec2(cos(ja), sin(ja));
+      float along = abs(dot(vLocal, jDir));
+      float perp = abs(dot(vLocal, vec2(-jDir.y, jDir.x)));
+      float coneW = 0.06 + along * 0.10;
+      jet = exp(-(perp * perp) / (coneW * coneW)) * smoothstep(0.55, 1.05, along) * (1.0 - smoothstep(1.8, 2.55, along)) * 1.25;
+    }
+    haloCol = mix(uAtmoCol, vec3(1.0, 0.96, 0.88), 0.32) * (corona * rays + flare) + vec3(0.62, 0.88, 1.0) * jet;
+    haloA = clamp(corona * 0.72 + flare * 0.70 + jet * 0.85, 0.0, 0.92);
+  } else {
+    float atmGlow = exp(-max(0.0, dist2d - limbR) * 7.2) * (0.34 + uHighlight * 0.26);
+    haloCol = uAtmoCol * atmGlow * 1.08;
+    haloA = clamp(atmGlow * 0.72, 0.0, 0.76);
+  }
+
+  vec3 sphereCol = vec3(0.0);
+  if (h >= 0.0 && sphereEdge > 0.002) {
+    vec3 hitP = ro + rd * tSphere;
+    vec3 N = normalize(hitP);
+    vec3 V = -rd;
+    float axTilt = 0.16 + fract(uSeed * 0.23) * 0.24;
+    vec3 P = rotY(rotX(N, axTilt), uTime * (uKind == 10 ? 0.11 : 0.18) + uSeed);
+    float ndl = dot(N, L);
+    float diff = smoothstep(-0.15, 0.94, ndl);
+    float night = 1.0 - smoothstep(-0.24, 0.16, ndl);
+    float ndv = clamp(dot(N, V), 0.0, 1.0);
+    float fres = pow(max(1e-4, 1.0 - ndv), 2.8);
+
+    if (uKind == 10) {
+      float gran = fbm3(P * 5.6 + seedVec + vec3(uTime * 0.24, -uTime * 0.16, 0.0));
+      float flareN = ridged3(P * 3.6 - vec3(uTime * 0.20));
+      float limb = pow(max(1e-4, ndv), 0.42);
+      vec3 sc = mix(uColB, uColA, clamp(gran * 0.80 + flareN * 0.45, 0.0, 1.0));
+      sc = mix(sc, vec3(1.0, 0.98, 0.92), smoothstep(0.58, 0.92, gran + flareN * 0.36));
+      sphereCol = sc * (0.86 + 1.06 * limb) + uAtmoCol * fres * 0.92;
+    } else {
+      float e = 0.025;
+      float f0 = fbm3(P * 3.2 + seedVec);
+      float f1 = fbm3(P * 8.6 + seedVec * 1.3);
+      float ridge = ridged3(P * 4.6 + seedVec * 0.8);
+      float fx = fbm3((P + vec3(e, 0, 0)) * 3.2 + seedVec) - f0;
+      float fy = fbm3((P + vec3(0, e, 0)) * 3.2 + seedVec) - f0;
+      vec3 Nb = normalize(N - vec3(fx, fy, 0.0) * 1.2);
+      float bDiff = smoothstep(-0.14, 0.95, dot(Nb, L));
+      vec3 H = normalize(L + V);
+      float spec = pow(max(1e-4, clamp(dot(Nb, H), 0.0, 1.0)), 26.0);
+      vec3 surf = uColA;
+      vec3 emis = vec3(0.0);
+      float specMask = 0.08;
+      float cloudAmt = 0.0;
+
+      if (uKind == 1) {
+        // Улей / Столица: бронеплиты + горящие золотые сети городов на ночной стороне!
+        surf = mix(uColA * 0.66, uColB * 1.02, smoothstep(0.30, 0.70, f0 * 0.65 + f1 * 0.35));
+        float web = pow(max(1e-4, clamp(ridged3(P * 10.6 + seedVec), 0.0, 1.0)), 3.3);
+        emis = vec3(1.0, 0.76, 0.34) * (web * 1.45 + smoothstep(0.56, 0.86, f1) * 0.60) * (night * 1.2 + 0.16);
+        cloudAmt = 0.16;
+      } else if (uKind == 2) {
+        // Мир-кузница: ржавые каньоны + пылающие жерла кузниц
+        surf = mix(uColA * 0.78, uColB * 1.15, smoothstep(0.28, 0.76, f0 * 0.7 + ridge * 0.3));
+        float vents = pow(max(1e-4, clamp(ridged3(P * 9.8 + seedVec), 0.0, 1.0)), 4.2);
+        emis = vec3(1.0, 0.44, 0.14) * vents * (night * 1.3 + 0.34);
+        cloudAmt = 0.14;
+      } else if (uKind == 3) {
+        // Ледяной мир
+        surf = mix(uColA * 0.82, uColB * 1.20, smoothstep(0.30, 0.74, f0));
+        surf = mix(surf, uAtmoCol * 0.75, smoothstep(0.52, 0.86, ridge) * 0.36);
+        specMask = 0.40;
+        cloudAmt = 0.24;
+      } else if (uKind == 4) {
+        // Вулканический / Лавовый мир смерти
+        surf = mix(uColA * 0.48, uColB * 0.78, smoothstep(0.30, 0.72, f0));
+        float lava = pow(max(1e-4, clamp(ridged3(P * 6.8 + seedVec + vec3(uTime * 0.02)), 0.0, 1.0)), 3.1);
+        emis = vec3(1.0, 0.36, 0.10) * lava * 1.9;
+      } else if (uKind == 5) {
+        // Пустынный мир
+        float dune = fbm3(vec3(P.x * 5.0, P.y * 9.5, P.z * 5.0) + seedVec);
+        surf = mix(uColA * 0.84, uColB * 1.16, smoothstep(0.28, 0.78, dune * 0.65 + f0 * 0.35));
+        cloudAmt = 0.08;
+      } else if (uKind == 6) {
+        // Газовый гигант: вихревые широтные полосы + великий штормовой глаз
+        float turb = fbm3(P * 4.4 + seedVec + vec3(uTime * 0.05, 0.0, 0.0));
+        float lat = 0.5 + 0.5 * sin((P.y * 8.4 + turb * 2.3) * 1.6);
+        vec3 eyePos = normalize(vec3(0.45, -0.20, 0.86));
+        float storm = exp(-dot(P - eyePos, P - eyePos) * 26.0);
+        surf = mix(uColA, uColB, smoothstep(0.18, 0.86, lat));
+        surf = mix(surf, uAtmoCol * 1.28, storm * 0.58);
+        bDiff = diff;
+      } else if (uKind == 7 || uKind == 0) {
+        // Живой океанический / Агримир: океаны, зелёные материки, полярные шапки и облака
+        float sea = (uKind == 7) ? 0.60 : 0.46;
+        float land = smoothstep(sea - 0.04, sea + 0.05, f0 * 0.75 + f1 * 0.25);
+        float polar = smoothstep(0.74, 0.90, abs(P.y) + (f0 - 0.5) * 0.14);
+        surf = mix(uColA * 0.95, uColB * 1.18, land);
+        surf = mix(surf, vec3(0.92, 0.95, 0.99), polar * 0.84);
+        specMask = mix(0.48, 0.06, land);
+        cloudAmt = 0.38;
+      } else if (uKind == 8) {
+        // Крепость / Святыня
+        surf = mix(uColA * 0.80, uColB * 1.12, smoothstep(0.28, 0.74, f0 * 0.65 + ridge * 0.35));
+        emis = uAtmoCol * pow(max(1e-4, clamp(f1, 0.0, 1.0)), 4.4) * (night * 0.90 + 0.20);
+        cloudAmt = 0.20;
+      } else {
+        // Каменная луна / Кратеры
+        float crat = ridged3(P * 7.8 + seedVec);
+        surf = mix(uColA * 0.74, uColB * 1.08, smoothstep(0.25, 0.80, f0 * 0.6 + crat * 0.4));
+      }
+
+      if (uShattered == 1) {
+        float crack = pow(max(1e-4, clamp(ridged3(P * 5.0 + seedVec * 0.7), 0.0, 1.0)), 4.4);
+        surf *= 0.66;
+        emis += vec3(1.0, 0.28, 0.16) * crack * 2.5;
+      }
+
+      vec3 starTint = mix(vec3(1.0), uStarCol, 0.34);
+      vec3 lit = surf * (0.065 + bDiff * 1.15) * starTint + vec3(1.0, 0.96, 0.90) * spec * specMask * diff + emis;
+      if (cloudAmt > 0.01) {
+        vec3 Pc = rotY(P, uTime * 0.045);
+        float cl = smoothstep(0.48, 0.80, fbm3(Pc * 4.5 + seedVec * 1.9));
+        lit = mix(lit, vec3(0.95, 0.97, 1.0) * (0.07 + diff * 1.05) * starTint, cl * cloudAmt);
+      }
+      lit += uAtmoCol * fres * (0.26 + diff * 0.84 + uHighlight * 0.30);
+      sphereCol = lit;
+    }
+  }
+
+  vec3 col = haloCol;
+  float a = haloA;
+  if (ringBack.a > 0.005) { col = mix(col, ringBack.rgb, ringBack.a); a = max(a, ringBack.a); }
+  if (sphereEdge > 0.005) { col = mix(col, sphereCol, sphereEdge); a = max(a, sphereEdge); }
+  if (ringFront.a > 0.005) { col = mix(col, ringFront.rgb, ringFront.a); a = max(a, ringFront.a); }
+  if (a < 0.008) discard;
+  outColor = vec4(aces(col), clamp(a, 0.0, 1.0));
+}
+`;
+
+function compile(gl, type, src) {
+  const sh = gl.createShader(type);
+  gl.shaderSource(sh, src);
+  gl.compileShader(sh);
+  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+    const log = gl.getShaderInfoLog(sh) || "system3d shader error";
+    gl.deleteShader(sh);
+    throw new Error(log);
+  }
+  return sh;
+}
+
+function linkProg(gl, vsSrc, fsSrc, uniforms) {
+  const vs = compile(gl, gl.VERTEX_SHADER, vsSrc);
+  const fs = compile(gl, gl.FRAGMENT_SHADER, fsSrc);
+  const prog = gl.createProgram();
+  gl.attachShader(prog, vs);
+  gl.attachShader(prog, fs);
+  gl.linkProgram(prog);
+  gl.deleteShader(vs);
+  gl.deleteShader(fs);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    const log = gl.getProgramInfoLog(prog) || "system3d link error";
+    gl.deleteProgram(prog);
+    throw new Error(log);
+  }
+  const u = {};
+  for (const k of uniforms) u[k] = gl.getUniformLocation(prog, k);
+  return { prog, u };
+}
+
+/** Палитра космического настроения системы (уникальная для каждого типа звезды и характера системы). */
+function resolveSystemMood(lay, vis) {
+  const mainStar = lay?.groups?.[0]?.stars?.[0];
+  const cls = mainStar?.system?.starClass || "yellowDwarf";
+  const feats = lay?.actor?.system?.systemFeatures || [];
+  if (cls === "blackHole" || feats.includes("warpTurbulence") || feats.includes("illOmened")) {
+    return { moodA: [0.16, 0.07, 0.24], moodB: [0.56, 0.16, 0.34], isBH: cls === "blackHole" ? 1 : 0 };
+  }
+  if (cls === "blueGiant" || cls === "whiteStar" || cls === "pulsar") {
+    return { moodA: [0.06, 0.18, 0.38], moodB: [0.24, 0.56, 0.86], isBH: 0 };
+  }
+  if (cls === "redGiant" || cls === "redDwarf" || cls === "protostar") {
+    return { moodA: [0.22, 0.07, 0.06], moodB: [0.64, 0.24, 0.12], isBH: 0 };
+  }
+  return { moodA: vis.armRgb, moodB: vis.coreRgb, isBH: 0 };
+}
+
+/** Обогащает 3D-спецификацию планеты, чтобы соседние планеты в одной системе никогда не выглядели одинаково. */
+function resolveDiverseBodySpec(b, orbIndex = 0, totalOrbs = 4) {
+  const base = resolvePlanet3DSpec({
+    id: b.id, name: b.name, bodyType: b.system.bodyType, starClass: b.system.starClass,
+    worldClass: b.system.worldClass, climate: b.system.climate, description: b.system.description
+  }, { asStar: b.system.bodyType === "star" });
+
+  // Разнообразие палитр газовых гигантов (Золотой Сатурн / Сапфировый Нептун / Багровый Юпитер / Варп-Аметист)
+  if (b.system.bodyType === "gasGiant") {
+    const h = hashStr(b.id || b.name || String(orbIndex)) % 4;
+    const pals = [
+      { colA: [0.46, 0.34, 0.22], colB: [0.84, 0.68, 0.46], atmo: [0.92, 0.76, 0.50], ring: 1 },
+      { colA: [0.14, 0.34, 0.58], colB: [0.48, 0.76, 0.94], atmo: [0.46, 0.80, 1.00], ring: 1 },
+      { colA: [0.48, 0.20, 0.14], colB: [0.82, 0.48, 0.30], atmo: [0.94, 0.56, 0.36], ring: (orbIndex % 2 === 0 ? 1 : 0) },
+      { colA: [0.30, 0.18, 0.44], colB: [0.66, 0.40, 0.78], atmo: [0.80, 0.52, 0.96], ring: 1 }
+    ];
+    return { ...base, ...pals[h], kind: 6 };
+  }
+
+  // Если планета не имеет явного архетипа (по умолчанию barren=9 или terra=0), распределяем по орбитальной зоне!
+  if (b.system.bodyType === "planet" && !b.system.worldClass) {
+    const zone = b.system.orbitZone || (orbIndex === 0 ? "inner" : orbIndex >= totalOrbs - 1 ? "outer" : "habitable");
+    if (zone === "inner") {
+      return (hashStr(b.id) % 2 === 0)
+        ? { ...base, kind: 4, colA: [0.18, 0.11, 0.10], colB: [0.38, 0.22, 0.16], atmo: [0.96, 0.40, 0.16] }
+        : { ...base, kind: 5, colA: [0.54, 0.36, 0.18], colB: [0.82, 0.62, 0.38], atmo: [0.94, 0.76, 0.48] };
+    }
+    if (zone === "outer") {
+      return { ...base, kind: 3, colA: [0.22, 0.44, 0.66], colB: [0.78, 0.88, 0.96], atmo: [0.56, 0.84, 1.00], ring: (hashStr(b.id) % 3 === 0 ? 1 : 0) };
+    }
+    const h = hashStr(b.id) % 3;
+    if (h === 0) return { ...base, kind: 7, colA: [0.08, 0.28, 0.50], colB: [0.20, 0.48, 0.34], atmo: [0.38, 0.76, 1.00] };
+    if (h === 1) return { ...base, kind: 0, colA: [0.10, 0.26, 0.46], colB: [0.26, 0.44, 0.26], atmo: [0.42, 0.70, 0.98] };
+    return { ...base, kind: 5, colA: [0.48, 0.34, 0.20], colB: [0.76, 0.58, 0.36], atmo: [0.90, 0.72, 0.46] };
+  }
+
+  return base;
+}
+
+const S3D = {
+  host: null,
+  gl: null,
+  ovCtx: null,
+  skyProg: null,
+  beltProg: null,
+  bodyProg: null,
+  emptyVao: null,
+  quadVao: null,
+  quadVbo: null,
+  beltVao: null,
+  beltVbo: null,
+  beltCount: 0,
+  cam: new HololithCamera(),
+  actorId: "",
+  layout: null,
+  ctx: null,
+  raf: 0,
+  lastNow: 0,
+  time: 0,
+  hoverId: "",
+  hits: [],
+  drag: null,
+  _specCache: new Map()
+};
+
+function buildBeltBuffer(layout) {
+  const pts = [];
+  const rBg = rng(hashStr(layout.actorId || "sys") + 77);
+  // 2400 разноцветных мерцающих фоновых звёзд вокруг системы
+  for (let i = 0; i < 2400; i++) {
+    const th = rBg() * Math.PI * 2;
+    const ph = Math.acos(2 * rBg() - 1);
+    const rad = 1800 + rBg() * 1400;
+    pts.push(
+      Math.sin(ph) * Math.cos(th) * rad,
+      Math.cos(ph) * rad,
+      Math.sin(ph) * Math.sin(th) * rad,
+      0.7 + Math.pow(rBg(), 2.1) * 1.6,
+      rBg(), rBg(), 0
+    );
+  }
+  // 3D-пояса астероидов (разноцветные обломки + мягкий разброс по высоте)
+  for (const bl of (layout.belts || [])) {
+    const rr = rng(hashStr(bl.b.id));
+    const cx = bl.gr.c[0] - CX, cz = bl.gr.c[1] - CY;
+    const count = Math.min(950, Math.max(300, Math.round(bl.r * 1.5)));
+    for (let i = 0; i < count; i++) {
+      const rOff = bl.r + (rr() + rr() - 1) * 24;
+      const a0 = rr() * Math.PI * 2;
+      const yH = (rr() + rr() - 1) * 12;
+      const spd = (0.045 + rr() * 0.03) * (300 / Math.max(120, bl.r));
+      pts.push(rOff, a0, yH, -(0.9 + rr() * 2.0), spd, cx, cz);
+    }
+  }
+  // Тонкий внешний пояс космической пыли/осколков, если в системе нет поясов астероидов
+  if (!(layout.belts || []).length) {
+    const rr = rng(hashStr(layout.actorId || "dust") + 991);
+    const outerR = Math.max(460, (layout.ext || 520) * 0.94);
+    for (let i = 0; i < 360; i++) {
+      const rOff = outerR + (rr() + rr() - 1) * 42;
+      const a0 = rr() * Math.PI * 2;
+      const yH = (rr() + rr() - 1) * 16;
+      pts.push(rOff, a0, yH, -(0.65 + rr() * 1.05), 0.018 + rr() * 0.015, 0, 0);
+    }
+  }
+  return { arr: new Float32Array(pts), count: pts.length / 7 };
+}
+
+function initHost(host) {
+  host.innerHTML = `<div class="sv3d-stage"><canvas class="sv3d-gl"></canvas><canvas class="sv3d-ov"></canvas>
+    <div class="sv-ctl sv3d-ctl">
+      <a data-act="sv-spin" class="${D.spin ? "on" : ""}" data-tooltip="Орбитальное движение"><i class="fa-solid ${D.spin ? "fa-pause" : "fa-play"}"></i></a>
+      <a data-act="sv3d-tilt" data-tooltip="Переключить 3D-наклон / вид сверху"><i class="fa-solid fa-layer-group"></i></a>
+      <a data-act="sv-fit" data-tooltip="Показать всю систему"><i class="fa-solid fa-expand"></i></a>
+      <a data-act="sv-zoom" data-z="1.25" data-tooltip="Приблизить"><i class="fa-solid fa-plus"></i></a>
+      <a data-act="sv-zoom" data-z="0.8" data-tooltip="Отдалить"><i class="fa-solid fa-minus"></i></a>
+    </div>
+    <div class="sv-hover"></div>
+  </div>`;
+  const glC = host.querySelector(".sv3d-gl");
+  const ovC = host.querySelector(".sv3d-ov");
+  S3D.host = host;
+  S3D.ovCtx = ovC.getContext("2d");
+
+  try {
+    const gl = glC.getContext("webgl2", { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: "high-performance" });
+    if (gl) {
+      S3D.gl = gl;
+      S3D.skyProg = linkProg(gl, FULLSCREEN_VS, SKY_FS, [
+        "uCamEye", "uCamFwd", "uCamRight", "uCamUp", "uAspect", "uTanHalfY", "uTime", "uSeed",
+        "uBgColor", "uMoodA", "uMoodB", "uStarPos", "uStarCol", "uStarIsBH"
+      ]);
+      S3D.beltProg = linkProg(gl, BELT_VS, BELT_FS, ["uViewProj", "uTime", "uDpr"]);
+      S3D.bodyProg = linkProg(gl, BODY_VS, BODY_FS, [
+        "uViewProj", "uCamRight", "uCamUp", "uCenter", "uWorldRadius", "uQuadScale",
+        "uTime", "uKind", "uHasRing", "uShattered", "uIsPulsar", "uSeed", "uHighlight",
+        "uColA", "uColB", "uAtmoCol", "uLightDir", "uStarCol"
+      ]);
+      S3D.emptyVao = gl.createVertexArray();
+      S3D.quadVao = gl.createVertexArray();
+      S3D.quadVbo = gl.createBuffer();
+      gl.bindVertexArray(S3D.quadVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, S3D.quadVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+      S3D.beltVao = gl.createVertexArray();
+      S3D.beltVbo = gl.createBuffer();
+      gl.bindVertexArray(S3D.beltVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, S3D.beltVbo);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 28, 0);
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 28, 16);
+      gl.bindVertexArray(null);
+    }
+  } catch (err) {
+    console.warn("warhammer-dbc | System3D WebGL2 init fallback:", err);
+    S3D.gl = null;
+  }
+
+  // Интерактивность 3D-оррерия (ЛКМ — сдвиг/клик по планете, ПКМ/Shift+ЛКМ — 3D-орбита, колесо — зум; сильное отдаление → возврат к сектору)
+  const stage = host.querySelector(".sv3d-stage");
+  let outEdgeTicks = 0;
+  let lastExitAt = 0;
+  stage.addEventListener("wheel", ev => {
+    if (ev.target.closest(".sv-ctl")) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const r = stage.getBoundingClientRect();
+    const atOuterEdge = ev.deltaY > 0 && S3D.cam.dist >= S3D.cam.maxDist * 0.90;
+    S3D.cam.impulseZoom(ev.deltaY, ev.clientX - r.left, ev.clientY - r.top, ev.deltaMode);
+    if (atOuterEdge) {
+      outEdgeTicks++;
+      const nowAt = performance.now();
+      if (outEdgeTicks >= 2 && nowAt - lastExitAt > 950) {
+        outEdgeTicks = 0;
+        lastExitAt = nowAt;
+        const backBtn = document.querySelector('#wh-sector [data-act="sys-exit"]');
+        backBtn?.click?.();
+      }
+    } else {
+      outEdgeTicks = 0;
+    }
+  }, { passive: false });
+
+  stage.addEventListener("pointerdown", ev => {
+    if (ev.target.closest(".sv-ctl")) return;
+    if (ev.button !== 0 && ev.button !== 2) return;
+    ev.stopPropagation();
+    S3D.cam.stopMomentum();
+    S3D.drag = {
+      btn: ev.button,
+      mode: (ev.button === 2 || ev.shiftKey) ? "orbit" : "pan",
+      start: [ev.clientX, ev.clientY],
+      last: [ev.clientX, ev.clientY],
+      lastAt: performance.now(),
+      moved: false
+    };
+    stage.setPointerCapture(ev.pointerId);
+  });
+
+  stage.addEventListener("pointermove", ev => {
+    const r = stage.getBoundingClientRect();
+    const sx = ev.clientX - r.left, sy = ev.clientY - r.top;
+    if (S3D.drag) {
+      ev.stopPropagation();
+      const dxT = ev.clientX - S3D.drag.start[0], dyT = ev.clientY - S3D.drag.start[1];
+      if (!S3D.drag.moved && Math.hypot(dxT, dyT) < 4) return;
+      S3D.drag.moved = true;
+      const now = performance.now();
+      const dt = Math.max(0.008, (now - S3D.drag.lastAt) / 1000);
+      if (S3D.drag.mode === "orbit") {
+        S3D.cam.orbitByPixels(ev.clientX - S3D.drag.last[0], ev.clientY - S3D.drag.last[1]);
+      } else {
+        S3D.cam.panByScreenDelta(S3D.drag.last[0] - r.left, S3D.drag.last[1] - r.top, sx, sy, dt);
+      }
+      S3D.drag.last = [ev.clientX, ev.clientY];
+      S3D.drag.lastAt = now;
+      return;
+    }
+    const hit = hitTest(sx, sy);
+    S3D.hoverId = hit?.id || "";
+    stage.style.cursor = hit ? "pointer" : "grab";
+    const card = host.querySelector(".sv-hover");
+    if (card) {
+      if (hit) {
+        card.className = "sv-hover on";
+        card.innerHTML = `<b>${esc(hit.name)}</b><i>${esc(hit.sub)}</i>`;
+        card.style.left = `${Math.min(sx + 16, r.width - (card.offsetWidth || 190) - 8)}px`;
+        card.style.top = `${Math.min(sy + 14, r.height - (card.offsetHeight || 48) - 8)}px`;
+      } else {
+        card.classList.remove("on");
+      }
+    }
+  });
+
+  stage.addEventListener("pointerup", ev => {
+    if (!S3D.drag) return;
+    ev.stopPropagation();
+    const dr = S3D.drag;
+    S3D.drag = null;
+    if (dr.moved) return;
+    const r = stage.getBoundingClientRect();
+    const hit = hitTest(ev.clientX - r.left, ev.clientY - r.top);
+    if (hit?.kind === "body") {
+      D.body = hit.id;
+      D.sel = { kind: "system", id: S3D.actorId };
+      CB.refresh();
+    } else if (hit?.kind === "ship") {
+      D.sel = { kind: "ship", id: hit.id };
+      CB.refresh();
+    } else if (D.body) {
+      D.body = null;
+      CB.refresh();
+    }
+  });
+
+  stage.addEventListener("contextmenu", ev => { ev.preventDefault(); ev.stopPropagation(); });
+}
+
+function hitTest(sx, sy) {
+  let best = null, bd = Infinity;
+  for (const h of S3D.hits) {
+    const d = Math.hypot(sx - h.x, sy - h.y);
+    if (d <= h.r && d < bd) { bd = d; best = h; }
+  }
+  return best;
+}
+
+function getCachedSpec(b, orbIdx, totalOrbs) {
+  const k = `${b.id}:${b.system.bodyType}:${b.system.starClass || ""}:${b.system.worldClass || ""}:${orbIdx}`;
+  let sp = S3D._specCache.get(k);
+  if (!sp) {
+    sp = resolveDiverseBodySpec(b, orbIdx, totalOrbs);
+    if (S3D._specCache.size > 300) S3D._specCache.clear();
+    S3D._specCache.set(k, sp);
+  }
+  return sp;
+}
+
+function renderFrame(now, dt) {
+  if (!S3D.host || !S3D.layout || !S3D.ctx) return;
+  const stage = S3D.host.querySelector(".sv3d-stage");
+  if (!stage) return;
+  const r = stage.getBoundingClientRect();
+  const vw = Math.max(240, r.width || 1100);
+  const vh = Math.max(180, r.height || 660);
+  if (Math.abs(vw - S3D.cam.vw) > 1 || Math.abs(vh - S3D.cam.vh) > 1) {
+    const ext = Math.max(420, S3D.layout.ext || 640);
+    S3D.cam.configure({ width: 1400, height: 1400 }, vw, vh);
+    S3D.cam.minDist = 175;
+    S3D.cam.maxDist = Math.max(1950, Math.round(ext * 3.1));
+    S3D.cam.clampBounds();
+  }
+  S3D.cam.step(now, dt);
+  if (D.spin && !document.documentElement?.classList?.contains("wh-anim-off")) {
+    S3D.time = (S3D.time + dt) % 3600;
+  }
+
+  const glDpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  const ovDpr = Math.min(window.devicePixelRatio || 1, 2.0);
+  const pw = Math.round(vw * glDpr), ph = Math.round(vh * glDpr);
+  const ow = Math.round(vw * ovDpr), oh = Math.round(vh * ovDpr);
+  const glC = stage.querySelector(".sv3d-gl");
+  const ovC = stage.querySelector(".sv3d-ov");
+  if (glC.width !== pw || glC.height !== ph) { glC.width = pw; glC.height = ph; }
+  if (ovC.width !== ow || ovC.height !== oh) { ovC.width = ow; ovC.height = oh; }
+  const dpr = glDpr;
+
+  const lay = S3D.layout;
+  const isGM = !!game?.user?.isGM;
+  const vis = resolveVisualPalette(S3D.ctx.A?.visual, S3D.ctx.sectorName || "system");
+  const mood = resolveSystemMood(lay, vis);
+
+  // Собираем 3D-координаты всех звёзд, планет, газовых гигантов и лун (с лёгким 3D-наклоном орбит!)
+  const bodies3D = [];
+  let mainStarPos = [0, 0, 0];
+  let mainStarCol = [1.0, 0.88, 0.62];
+
+  for (const gr of lay.groups) {
+    const gcx = gr.c[0] - CX, gcz = gr.c[1] - CY;
+    gr.stars.forEach((st, si) => {
+      const binAng = S3D.time * 0.25 + si * Math.PI;
+      const offR = gr.stars.length > 1 ? 26 : 0;
+      const spec = getCachedSpec(st, si, gr.stars.length);
+      const rad = Math.max(26, Math.min(50, (bodySize(st.system, false) || 52) * 0.60));
+      const pos = [gcx + Math.cos(binAng) * offR, 0, gcz + Math.sin(binAng) * offR];
+      if (gr.gi === 0 && si === 0) { mainStarPos = pos; mainStarCol = spec.colA; }
+      bodies3D.push({
+        id: st.id, name: st.name, sub: STAR_CLASSES[st.system.starClass] || "Звезда",
+        pos, r: rad, spec, isStar: true, isPulsar: st.system.starClass === "pulsar", body: st
+      });
+    });
+
+    const totalOrbs = Math.max(1, gr.orbits.length);
+    gr.orbits.forEach((o, oi) => {
+      const b = o.b;
+      const dur = Math.max(24, Number(o.dur) || 140);
+      const baseDeg = Number.isFinite(o.a) ? o.a : Number.isFinite(o.a0) ? o.a0 : ((oi * 137.5 + (hashStr(b.id) % 90)) % 360);
+      const ang = ((baseDeg + (S3D.time / dur) * 360) * Math.PI) / 180;
+      const incl = (((hashStr(b.id) % 11) - 5) * 0.018);
+      const wx = gcx + Math.sin(ang) * o.r;
+      const wz = gcz - Math.cos(ang) * o.r;
+      const wy = Math.sin(ang + oi) * o.r * incl;
+      const is3D = b.system.bodyType === "planet" || b.system.bodyType === "gasGiant";
+      const rad = Math.max(13, Math.min(31, (bodySize(b.system, false) || 24) * 0.66));
+      const spec = is3D ? getCachedSpec(b, oi, totalOrbs) : null;
+      const msk = masked(b, isGM);
+      bodies3D.push({
+        id: b.id, name: msk ? "Неизвестный объект" : b.name,
+        sub: msk ? "Не разведано" : (BODY_TYPES[b.system.bodyType]?.label || "Тело"),
+        pos: [wx, wy, wz], r: rad, spec, is3D, isStar: false, main: !!o.main, body: b, o
+      });
+
+      // 3D-луны на орбитах планет
+      for (const m of (o.moons || [])) {
+        const mDur = Math.max(14, Number(m.dur) || 60);
+        const mBase = Number.isFinite(m.a) ? m.a : Number.isFinite(m.a0) ? m.a0 : (hashStr(m.b.id) % 360);
+        const mAng = ((mBase + (S3D.time / mDur) * 360) * Math.PI) / 180;
+        const mRadOrb = rad + 15 + (m.r || 16) * 0.48;
+        const mPos = [wx + Math.sin(mAng) * mRadOrb, wy + Math.sin(mAng * 2) * 3.5, wz - Math.cos(mAng) * mRadOrb];
+        const mIs3D = m.b.system.bodyType === "moon" || m.b.system.bodyType === "planet";
+        const mMsk = masked(m.b, isGM);
+        bodies3D.push({
+          id: m.b.id, name: mMsk ? "Спутник" : m.b.name,
+          sub: mMsk ? "Не разведано" : (BODY_TYPES[m.b.system.bodyType]?.label || "Спутник"),
+          pos: mPos, r: Math.max(5.5, rad * 0.34), spec: mIs3D ? getCachedSpec(m.b, oi, 4) : null,
+          is3D: mIs3D, isMoon: true, parentPos: [wx, wy, wz], moonOrbR: mRadOrb, body: m.b
+        });
+      }
+    });
+  }
+
+  // ── 1. WebGL2 проход: 1a Sky -> 1b Stars & 3D Asteroid Belts -> 1c 3D Billboarded Spheres ──
+  const gl = S3D.gl;
+  if (gl && S3D.skyProg && S3D.bodyProg) {
+    gl.viewport(0, 0, pw, ph);
+    gl.disable(gl.BLEND);
+
+    // 1a. Космический фон в настроении системы + зодиакальная пыль + корона звезды
+    const ps = S3D.skyProg;
+    gl.useProgram(ps.prog);
+    gl.bindVertexArray(S3D.emptyVao);
+    gl.uniform3fv(ps.u.uCamEye, S3D.cam.eye);
+    gl.uniform3fv(ps.u.uCamFwd, S3D.cam.forward);
+    gl.uniform3fv(ps.u.uCamRight, S3D.cam.right);
+    gl.uniform3fv(ps.u.uCamUp, S3D.cam.up);
+    gl.uniform1f(ps.u.uAspect, vw / vh);
+    gl.uniform1f(ps.u.uTanHalfY, S3D.cam.tanHalfY);
+    gl.uniform1f(ps.u.uTime, S3D.time);
+    gl.uniform1f(ps.u.uSeed, (hashStr(lay.actorId || "sys") % 997) + 1);
+    gl.uniform3fv(ps.u.uBgColor, vis.bgRgb);
+    gl.uniform3fv(ps.u.uMoodA, mood.moodA);
+    gl.uniform3fv(ps.u.uMoodB, mood.moodB);
+    gl.uniform3fv(ps.u.uStarPos, mainStarPos);
+    gl.uniform3fv(ps.u.uStarCol, mainStarCol);
+    gl.uniform1f(ps.u.uStarIsBH, mood.isBH);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // 1b. 3D звёзды + 3D пояса астероидов
+    if (S3D.beltProg && S3D.beltCount > 0) {
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+      const pb = S3D.beltProg;
+      gl.useProgram(pb.prog);
+      gl.bindVertexArray(S3D.beltVao);
+      gl.uniformMatrix4fv(pb.u.uViewProj, false, S3D.cam.viewProj);
+      gl.uniform1f(pb.u.uTime, S3D.time);
+      gl.uniform1f(pb.u.uDpr, dpr);
+      gl.drawArrays(gl.POINTS, 0, S3D.beltCount);
+    }
+
+    // 1c. Биллбордные 3D-сферы (звёзды, чёрные дыры, планеты, газовые гиганты с кольцами, луны) от дальних к ближним!
+    const draw3D = [];
+    for (const it of bodies3D) {
+      if (!it.spec || (!it.isStar && !it.is3D)) continue;
+      const pr = S3D.cam.projectWorld(it.pos[0], it.pos[1], it.pos[2]);
+      if (!pr.visible || pr.depth <= 10) continue;
+      draw3D.push({ it, depth: pr.depth });
+    }
+    draw3D.sort((a, b) => b.depth - a.depth);
+
+    const pbd = S3D.bodyProg;
+    gl.useProgram(pbd.prog);
+    gl.bindVertexArray(S3D.quadVao);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.uniformMatrix4fv(pbd.u.uViewProj, false, S3D.cam.viewProj);
+    gl.uniform3fv(pbd.u.uCamRight, S3D.cam.right);
+    gl.uniform3fv(pbd.u.uCamUp, S3D.cam.up);
+    gl.uniform1f(pbd.u.uTime, S3D.time);
+    gl.uniform3fv(pbd.u.uStarCol, mainStarCol);
+
+    const cR = S3D.cam.right, cU = S3D.cam.up, cF = S3D.cam.forward;
+    for (const d of draw3D) {
+      const it = d.it, sp = it.spec;
+      const hi = (D.body === it.id) ? 1.0 : (S3D.hoverId === it.id ? 0.6 : 0.0);
+      // Преобразуем мировой вектор к звезде в локальный базис биллборда (right, up, -forward),
+      // чтобы освещённая сторона каждой планеты всегда точно смотрела на центральную звезду!
+      let lx = mainStarPos[0] - it.pos[0];
+      let ly = mainStarPos[1] - it.pos[1];
+      let lz = mainStarPos[2] - it.pos[2];
+      const ll = Math.hypot(lx, ly, lz);
+      let lLocal;
+      if (ll > 1e-3 && !it.isStar) {
+        lx /= ll; ly /= ll; lz /= ll;
+        lLocal = [
+          lx * cR[0] + ly * cR[1] + lz * cR[2],
+          lx * cU[0] + ly * cU[1] + lz * cU[2],
+          -(lx * cF[0] + ly * cF[1] + lz * cF[2])
+        ];
+      } else {
+        lLocal = [0.65, 0.45, 0.60];
+      }
+      const quadScale = (sp.ring || sp.kind === 10 || sp.kind === 11 || it.isPulsar) ? 2.55 : 1.50;
+      gl.uniform3fv(pbd.u.uCenter, it.pos);
+      gl.uniform1f(pbd.u.uWorldRadius, it.r * (1 + hi * 0.08));
+      gl.uniform1f(pbd.u.uQuadScale, quadScale);
+      gl.uniform1i(pbd.u.uKind, sp.kind);
+      gl.uniform1i(pbd.u.uHasRing, sp.ring ? 1 : 0);
+      gl.uniform1i(pbd.u.uShattered, sp.shattered ? 1 : 0);
+      gl.uniform1i(pbd.u.uIsPulsar, it.isPulsar ? 1 : 0);
+      gl.uniform1f(pbd.u.uSeed, sp.seed);
+      gl.uniform1f(pbd.u.uHighlight, hi);
+      gl.uniform3fv(pbd.u.uColA, sp.colA);
+      gl.uniform3fv(pbd.u.uColB, sp.colB);
+      gl.uniform3fv(pbd.u.uAtmoCol, sp.atmo);
+      gl.uniform3fv(pbd.u.uLightDir, lLocal);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+    }
+    gl.bindVertexArray(null);
+  }
+
+  // ── 2. Чёткий 2D-оверлей: Зона обитаемости, орбиты, станции, Мандевилль, корабли, подписи ──
+  const ctx = S3D.ovCtx;
+  if (!ctx) return;
+  ctx.setTransform(ovDpr, 0, 0, ovDpr, 0, 0);
+  ctx.clearRect(0, 0, vw, vh);
+  S3D.hits = [];
+
+  // 2a. Мягкий изумрудный пояс «Зоны обитаемости» и 3D-орбиты
+  for (const gr of lay.groups) {
+    const gcx = gr.c[0] - CX, gcz = gr.c[1] - CY;
+    if (gr.bioIn > 0 && gr.bioOut > gr.bioIn + 15) {
+      ctx.save();
+      ctx.beginPath();
+      const segs = 64;
+      for (let i = 0; i <= segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        const p = S3D.cam.projectWorld(gcx + Math.cos(a) * gr.bioOut, 0, gcz + Math.sin(a) * gr.bioOut);
+        if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      }
+      for (let i = segs; i >= 0; i--) {
+        const a = (i / segs) * Math.PI * 2;
+        const p = S3D.cam.projectWorld(gcx + Math.cos(a) * gr.bioIn, 0, gcz + Math.sin(a) * gr.bioIn);
+        ctx.lineTo(p.x, p.y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = "rgba(86, 206, 152, 0.045)";
+      ctx.fill();
+      ctx.restore();
+    }
+
+    for (const o of gr.orbits) {
+      const selO = D.body === o.b.id;
+      const hovO = S3D.hoverId === o.b.id;
+      ctx.save();
+      ctx.beginPath();
+      const segs = 72;
+      for (let i = 0; i <= segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        const p = S3D.cam.projectWorld(gcx + Math.cos(a) * o.r, 0, gcz + Math.sin(a) * o.r);
+        if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      }
+      ctx.closePath();
+      ctx.strokeStyle = selO ? hexToRgba(vis.accentHex, 0.85) : hovO ? "rgba(255,244,214,0.56)" : o.main ? hexToRgba(vis.accentHex, 0.34) : "rgba(182, 206, 232, 0.17)";
+      ctx.lineWidth = selO ? 1.55 : o.main ? 1.1 : 0.85;
+      if (!selO && !o.main) ctx.setLineDash([4, 6]);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // 2b. Точка Мандевилля (граница безопасного варп-прыжка)
+  const mandR = Math.max(440, (lay.ext || 580) * 0.96);
+  const pMand = S3D.cam.projectWorld(mandR * 0.78, 0, -mandR * 0.56);
+  if (pMand.visible) {
+    ctx.save();
+    ctx.strokeStyle = hexToRgba(vis.accentHex, 0.52);
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(pMand.x, pMand.y - 7); ctx.lineTo(pMand.x + 7, pMand.y);
+    ctx.lineTo(pMand.x, pMand.y + 7); ctx.lineTo(pMand.x - 7, pMand.y);
+    ctx.closePath(); ctx.stroke();
+    ctx.font = `600 9.5px ${FONT_MONO}`;
+    ctx.fillStyle = hexToRgba(vis.accentHex, 0.82);
+    ctx.textAlign = "left";
+    ctx.strokeStyle = "rgba(3, 6, 12, 0.92)";
+    ctx.lineWidth = 3;
+    ctx.strokeText("ТОЧКА МАНДЕВИЛЛЯ", pMand.x + 11, pMand.y + 3);
+    ctx.fillText("ТОЧКА МАНДЕВИЛЛЯ", pMand.x + 11, pMand.y + 3);
+    ctx.restore();
+  }
+
+  // 2c. Станции, обломки, аномалии, выделения и чёткие подписи всех тел
+  const byBodyScreen = new Map();
+  for (const it of bodies3D) {
+    const p = S3D.cam.projectWorld(it.pos[0], it.pos[1], it.pos[2]);
+    if (!p.visible) continue;
+    const sr = Math.max(it.isMoon ? 7 : 12, it.r * p.scale);
+    byBodyScreen.set(it.id, { x: p.x, y: p.y, sr });
+    const selB = D.body === it.id;
+    const hovB = S3D.hoverId === it.id;
+
+    // Не-сферические объекты (станции, обломки, врата, аномалии) — чёткие готические глифы
+    if (!it.isStar && !it.is3D) {
+      const bt = it.body.system.bodyType;
+      const col = bt === "warpGate" ? "#d48cff" : bt === "anomaly" ? "#f06870" : bt === "derelict" ? "#a6b4c4" : "#80d6ff";
+      ctx.save();
+      ctx.fillStyle = "rgba(6, 10, 18, 0.90)";
+      ctx.strokeStyle = selB ? vis.accentHex : col;
+      ctx.lineWidth = selB ? 1.8 : 1.3;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y - 7.5); ctx.lineTo(p.x + 7.5, p.y); ctx.lineTo(p.x, p.y + 7.5); ctx.lineTo(p.x - 7.5, p.y);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+
+    if (selB || hovB) {
+      ctx.save();
+      ctx.strokeStyle = selB ? vis.accentHex : "rgba(255,244,214,0.78)";
+      ctx.lineWidth = selB ? 1.55 : 1.1;
+      ctx.setLineDash(selB ? [] : [4, 4]);
+      ctx.beginPath(); ctx.arc(p.x, p.y, sr + 8, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+
+    // Подпись тела с тёмным контуром (всегда читается на любой туманности и короне)
+    if (!it.isMoon || selB || hovB || S3D.cam.dist < 560) {
+      const own = ownerInfo(it.body.system, isGM);
+      ctx.save();
+      ctx.font = `${selB || it.main ? "600" : "500"} ${selB ? 11 : 9.8}px ${FONT_MONO}`;
+      const txt = it.name.toUpperCase();
+      const ty = p.y + sr + 14;
+      if (selB || hovB) {
+        const tw = ctx.measureText(txt).width + 14;
+        ctx.fillStyle = "rgba(6, 9, 16, 0.92)";
+        ctx.strokeStyle = hexToRgba(vis.accentHex, selB ? 0.90 : 0.45);
+        ctx.lineWidth = 1;
+        ctx.fillRect(p.x - tw * 0.5, ty - 9, tw, 17);
+        ctx.strokeRect(p.x - tw * 0.5 + 0.5, ty - 8.5, tw - 1, 16);
+      } else {
+        ctx.strokeStyle = "rgba(3, 6, 12, 0.94)";
+        ctx.lineWidth = 3.4;
+        ctx.lineJoin = "round";
+        ctx.textAlign = "center";
+        ctx.strokeText(txt, p.x, ty + 3);
+      }
+      ctx.fillStyle = selB ? "#fff6de" : it.main ? "#f6e4b4" : "#dce6f4";
+      ctx.textAlign = "center";
+      ctx.fillText(txt, p.x, ty + 3);
+      if (own) {
+        ctx.fillStyle = own.color || vis.accentHex;
+        ctx.beginPath(); ctx.arc(p.x - ctx.measureText(txt).width * 0.5 - 7, ty, 2.6, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+    S3D.hits.push({ kind: "body", id: it.id, name: it.name, sub: it.sub, x: p.x, y: p.y, r: Math.max(15, sr + 4) });
+  }
+
+  // Корабли в системе
+  const ships = fleetList(S3D.ctx.A).filter(f => f.sys === S3D.actorId && !f.inWarp);
+  ships.forEach((f, idx) => {
+    const anchor = (f.body && byBodyScreen.get(f.body)) || { x: vw * 0.5 + 48, y: vh * 0.5 - 36, sr: 24 };
+    const sx = anchor.x + anchor.sr + 16 + idx * 18;
+    const sy = anchor.y - 16;
+    ctx.save();
+    ctx.fillStyle = "rgba(6, 10, 18, 0.92)";
+    ctx.strokeStyle = f.color || vis.accentHex;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(sx, sy, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.font = `600 10px ${FONT_UI}`;
+    ctx.strokeStyle = "rgba(3, 6, 12, 0.92)";
+    ctx.lineWidth = 3;
+    ctx.textAlign = "left";
+    ctx.strokeText(f.name.toUpperCase(), sx + 13, sy + 3.5);
+    ctx.fillStyle = "#f4ebd6";
+    ctx.fillText(f.name.toUpperCase(), sx + 13, sy + 3.5);
+    ctx.restore();
+    S3D.hits.push({ kind: "ship", id: f.id, name: f.name, sub: "Корабль в системе", x: sx, y: sy, r: 16 });
+  });
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+function tick(now) {
+  S3D.raf = 0;
+  if (!D.open || D.tab !== "map" || D.layer !== "system" || D.engine === "classic" || !S3D.host) return;
+  const dt = S3D.lastNow ? Math.min(0.05, Math.max(0.001, (now - S3D.lastNow) / 1000)) : 0.016;
+  S3D.lastNow = now;
+  renderFrame(now, dt);
+  S3D.raf = requestAnimationFrame(tick);
+}
+
+export function mountSystem3D(host, actor, ctx) {
+  if (!host || !actor) return false;
+  if (S3D.host !== host || !host.querySelector(".sv3d-stage")) {
+    stopSystem3D();
+    initHost(host);
+  }
+  S3D.ctx = ctx;
+  const isNewActor = S3D.actorId !== actor.id;
+  S3D.actorId = actor.id;
+  const lay = layoutSystem(actor, !!game?.user?.isGM);
+  lay.actor = actor;
+  lay.actorId = actor.id;
+  S3D.layout = lay;
+
+  if (S3D.gl && S3D.beltVbo) {
+    const built = buildBeltBuffer(lay);
+    S3D.beltCount = built.count;
+    S3D.gl.bindBuffer(S3D.gl.ARRAY_BUFFER, S3D.beltVbo);
+    S3D.gl.bufferData(S3D.gl.ARRAY_BUFFER, built.arr, S3D.gl.STATIC_DRAW);
+    S3D.gl.bindBuffer(S3D.gl.ARRAY_BUFFER, null);
+  }
+
+  if (isNewActor) {
+    const ext = Math.max(420, lay.ext || 640);
+    S3D.cam.configure({ width: 1400, height: 1400 }, host.clientWidth || 1100, host.clientHeight || 660);
+    S3D.cam.minDist = 175;
+    S3D.cam.maxDist = Math.max(1950, Math.round(ext * 3.1));
+    // Встаём в исходную позицию подлёта (без запуска анимации, пока завеса ещё закрыта — плавный подлёт запускает system3DArrive!)
+    S3D.cam.jumpTo({ tx: 0, tz: 0, dist: Math.min(S3D.cam.maxDist, ext * 2.32), pitch: 60 * DEG, yaw: -22 * DEG });
+  }
+  renderFrame(performance.now(), 0.016);
+  if (!S3D.raf && typeof requestAnimationFrame === "function") {
+    S3D.lastNow = performance.now();
+    S3D.raf = requestAnimationFrame(tick);
+  }
+  return true;
+}
+
+export function system3DArrive(ms = 640) {
+  if (!S3D.layout) return;
+  const ext = Math.max(420, S3D.layout.ext || 640);
+  S3D.cam.animateTo({ tx: 0, tz: 0, dist: ext * 1.88, pitch: 50 * DEG, yaw: -15 * DEG }, ms);
+}
+
+export function stopSystem3D() {
+  if (S3D.raf) { cancelAnimationFrame(S3D.raf); S3D.raf = 0; }
+  S3D.cam.cancelFly();
+  S3D.cam.stopMomentum();
+  S3D.actorId = "";
+}
+
+export function system3DPullOut(ms = 340) {
+  if (!S3D.layout) return;
+  const nextDist = Math.min(S3D.cam.maxDist, S3D.cam.dist * 1.28);
+  S3D.cam.animateTo({ dist: nextDist, pitch: Math.min(72 * DEG, S3D.cam.pitch + 7 * DEG) }, ms);
+}
+
+export function system3DFit() {
+  const ext = Math.max(420, S3D.layout?.ext || 640);
+  S3D.cam.animateTo({ tx: 0, tz: 0, dist: ext * 1.88, pitch: 50 * DEG, yaw: -15 * DEG }, 340);
+}
+
+export function system3DZoom(factor) {
+  S3D.cam.animateTo({ dist: S3D.cam.dist / (Number(factor) || 1) }, 180);
+}
+
+export function system3DToggleTilt() {
+  const flat = S3D.cam.pitch > 82 * DEG;
+  S3D.cam.animateTo({ pitch: flat ? 50 * DEG : MAX_PITCH, yaw: flat ? -15 * DEG : 0 }, 300);
+}

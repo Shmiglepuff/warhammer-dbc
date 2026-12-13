@@ -2,6 +2,7 @@
 // Генерация HTML всех 6 разделов настроек и экрана результатов поиска.
 
 import { esc } from "../../helpers/html.mjs";
+import { SCREEN_MODES, CORE_SCREEN_MODES, COLOR_SCREEN_MODES } from "../../ui/cogitator-terminal.mjs";
 import {
   SETTING_ITEMS,
   SETTING_MAP,
@@ -14,12 +15,6 @@ import {
   renderSliderRow,
   renderPresetStrip
 } from "./render-controls.mjs";
-
-const SCREEN_PREVIEW_META = [
-  { key: "phosphor", title: "Зелёный люминофор", desc: "Классический изумрудный CRT", bg: "#06150e", border: "#4dffa6", fg: "#9dffc9" },
-  { key: "amber",    title: "Янтарный логис",     desc: "Тёплый монохромный янтарь",  bg: "#171005", border: "#f2b84b", fg: "#ffe19c" },
-  { key: "contrast", title: "Высокий контраст",   desc: "Максимум чёткости и линий",   bg: "#050708", border: "#e6f5ee", fg: "#ffffff" }
-];
 
 const AUDIO_SOUNDBOARD = [
   { id: "click",          kind: "theme", label: "Клик",     icon: "fa-solid fa-computer-mouse" },
@@ -70,7 +65,7 @@ export function renderAppearanceSection(values, { themes, accents }) {
     </button>`;
   }).join("");
 
-  const screenCards = SCREEN_PREVIEW_META.map(sc => {
+  const renderScreenCard = sc => {
     const active = sc.key === curScreen;
     return `<button type="button" class="whs-screen-card ${active ? "is-on" : ""}"
       data-setting-choice="uiScreenMode" data-value="${esc(sc.key)}"
@@ -82,7 +77,9 @@ export function renderAppearanceSection(values, { themes, accents }) {
         <small>${esc(sc.desc)}</small>
       </span>
     </button>`;
-  }).join("");
+  };
+  const screenCards = CORE_SCREEN_MODES.map(renderScreenCard).join("");
+  const colorScreenCards = COLOR_SCREEN_MODES.map(renderScreenCard).join("");
 
   const textSizeItem = SETTING_MAP.uiTextSize;
   const textSizePx = curSize === "2" ? 15.5 : curSize === "1" ? 14 : 12.5;
@@ -99,14 +96,19 @@ export function renderAppearanceSection(values, { themes, accents }) {
     </section>
 
     <section class="whs-block">
-      <h3 class="whs-group-title">Экран и типографика</h3>
-      <div class="whs-screen-grid" role="group" aria-label="Режим экрана когитатора">${screenCards}</div>
+      <h3 class="whs-group-title">Экран и подсветка текста</h3>
+      <div class="whs-screen-grid" role="group" aria-label="Базовые режимы экрана когитатора">${screenCards}</div>
+      <div class="whs-screen-subhead">
+        <span>Дополнительная цветовая подсветка текста</span>
+        <small>Опциональные подтипы — применяются только при явном выборе</small>
+      </div>
+      <div class="whs-screen-grid is-color" role="group" aria-label="Дополнительные цветовые схемы подсветки текста">${colorScreenCards}</div>
       <div class="whs-list">
         ${renderSegmentedRow(textSizeItem, values, { isGM: true })}
       </div>
       <div class="whs-type-sample" style="font-size:${textSizePx}px">
         <span class="whs-sample-tag">Пример чтения</span>
-        <span>Болтер Mk IV · Попадание в корпус (31–70), пробитие 4. Текущий размер текста сразу применяется ко всем листам системы.</span>
+        <span><strong class="whs-sample-hi">Болтер Mk IV</strong> · Попадание в корпус (<strong class="whs-sample-hi">31–70</strong>), пробитие 4. Выбранная схема подсветки и размер текста сразу применяются к окнам системы.</span>
       </div>
     </section>`;
 }
@@ -305,6 +307,9 @@ export function renderSearchResults(items, values, { isGM, query, onlyModified }
     if (item.kind === "segmented") return renderSegmentedRow(item, values, { isGM, showSectionTag: true });
     if (item.kind === "theme-cards" || item.kind === "accent-pills" || item.kind === "screen-cards") {
       const val = String(coerceSettingValue(item, values[item.key]));
+      const valLabel = item.kind === "screen-cards"
+        ? (SCREEN_MODES.find(m => m.key === val)?.title || val)
+        : val;
       return `<div class="whs-row" data-setting-row="${esc(item.key)}">
         <div class="whs-row-info">
           <div class="whs-row-head">
@@ -314,7 +319,7 @@ export function renderSearchResults(items, values, { isGM, query, onlyModified }
           <p class="whs-row-desc">${esc(item.desc)}</p>
         </div>
         <div class="whs-row-ctl">
-          <button type="button" class="whs-action-btn" data-jump-section="appearance">Открыть (${esc(val)})</button>
+          <button type="button" class="whs-action-btn" data-jump-section="appearance">Открыть (${esc(valLabel)})</button>
         </div>
       </div>`;
     }

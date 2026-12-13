@@ -1,17 +1,5 @@
-// ════════════════════════════════════════════════════════════════════════
-//  КАРТОГРАФ СЕКТОРА — выдвижная шторка сверху экрана (v2, «имперская
-//  картография»). Фасад модулей module/apps/sector/*.
-//  • По умолчанию — карта для просмотра (у всех, включая Мастера): досье
-//    систем, субсекторов, маршрутов. Редактор — отдельный режим Мастера
-//    (кнопка «Редактор карты»): рисование секторов/субсекторов/зон,
-//    маршруты, подписи, расстановка систем.
-//  • Подписи постоянного экранного размера, расставляются без наложений;
-//    не поместившиеся — по наведению.
-//  • Импорт журнала со списком миров создаёт ЗВЁЗДНЫЕ СИСТЕМЫ (акторы):
-//    субсекторы делят сектор на ячейки (Вороной), секреты журнала уходят
-//    в заметки Мастера, скверна/карантин скрыты от игроков.
-//  Данные карты — world-настройка `sectorAtlas`.
-// ════════════════════════════════════════════════════════════════════════
+// КАРТОГРАФ СЕКТОРА — выдвижная шторка сверху экрана. Фасад модулей module/apps/sector/*.
+// Данные карты — world-настройка `sectorAtlas`.
 
 import { captureScroll } from "../helpers/scroll-keeper.mjs";
 import { esc } from "../helpers/html.mjs";
@@ -24,26 +12,16 @@ import {
 import { buildCtx, handleSectorFleetSocket } from "./sector/systems-ctx.mjs";
 import {
   renderHead, renderTools, toolHint, renderCartouche, renderFleetHelm, renderLegend,
-  renderOverlays, renderRulerBanner, renderMap, renderSystemLayer,
-  scheduleMap, setView, enterSystem, applyCam
+  renderOverlays, renderEraBar, renderRulerBanner, renderMap, renderSystemLayer, renderArchiveIndex,
+  scheduleMap, setView, enterSystem, applyCam, pauseHololith, stopSystem3D, hydrateDossierPlanets3D
 } from "./sector/map-render.mjs";
 import { renderInspector } from "./sector/inspector.mjs";
 import { ensureProtLoaded, renderProtectorateTab, openProtectorate } from "./sector/protectorate-tab.mjs";
 import { wireSectorDrawer } from "./sector/editor-wire.mjs";
 import { worldProfile } from "./sector/journal-import.mjs";
 
-export {
-  ZONE_KINDS,
-  ROUTE_KINDS,
-  registerSectorSettings,
-  openProtectorate,
-  handleSectorFleetSocket,
-  worldProfile
-};
+export { ZONE_KINDS, ROUTE_KINDS, registerSectorSettings, openProtectorate, handleSectorFleetSocket, worldProfile };
 
-// ════════════════════════════════════════════════════════════════════════
-//  Монтаж и обновление
-// ════════════════════════════════════════════════════════════════════════
 export function initSectorDrawer() {
   let el = document.getElementById(EL_ID);
   if (el?.dataset?.sxHydrated === "1") return;
@@ -74,16 +52,20 @@ export function initSectorDrawer() {
       <a class="sx-handle-close" data-act="toggle" data-tooltip="Свернуть шторку"><i class="fa-solid fa-chevron-up"></i><span>Свернуть</span><i class="fa-solid fa-chevron-up"></i></a>
       <div class="sx-body">
         <div class="sx-tools"></div>
+        <aside class="sx-archive"></aside>
         <div class="sx-mapwrap">
+          <div class="sx-holo-stage"><canvas class="sx-gl"></canvas><canvas class="sx-ov2d"></canvas></div>
           <svg class="sx-map" xmlns="http://www.w3.org/2000/svg"></svg>
           <div class="sx-sysview"></div>
           <div class="sv-hover sx-hovercard"></div>
           <svg class="sx-compass" viewBox="-60 -60 120 120" aria-hidden="true">
-            <circle class="rim dash" r="52"/>
-            <image class="compass-art" href="${esc(compassImg)}" x="-45" y="-45" width="90" height="90" preserveAspectRatio="xMidYMid meet"/>
+            <circle class="rim outer" r="56"/>
+            <circle class="rim dash" r="50"/>
+            <image class="compass-art" href="${esc(compassImg)}" x="-44" y="-44" width="88" height="88" preserveAspectRatio="xMidYMid meet"/>
             <text y="-49">С</text><text y="56">Ю</text><text x="51" y="3.5">В</text><text x="-51" y="3.5">З</text>
           </svg>
-          <div class="sx-cartouche"></div><div class="sx-overlays"></div><div class="sx-ruler-slot"></div><div class="sx-helm-slot"></div><div class="sx-mapctl"><a data-act="map-zoom" data-z="0.78" data-tooltip="Приблизить"><i class="fa-solid fa-plus"></i></a><a data-act="map-zoom" data-z="1.28" data-tooltip="Отдалить"><i class="fa-solid fa-minus"></i></a><a data-act="map-fit" data-tooltip="Показать весь сектор"><i class="fa-solid fa-expand"></i></a></div><div class="sx-legend"></div><div class="sx-hint"></div>
+          <div class="sx-scalebar" aria-hidden="true"></div><div class="sx-coords" aria-hidden="true">COORD ---, ---</div>
+          <div class="sx-cartouche"></div><div class="sx-erabar"></div><div class="sx-overlays"></div><div class="sx-ruler-slot"></div><div class="sx-helm-slot"></div><div class="sx-mapctl"><a class="sx-holo-only" data-act="holo-tilt" data-tooltip="Переключить 3D-наклон / плоский вид сверху"><i class="fa-solid fa-layer-group"></i></a><a class="sx-holo-only" data-act="holo-pause" data-tooltip="Пауза / пуск анимации гололита"><i class="fa-solid fa-pause"></i></a><a class="sx-holo-only" data-act="holo-export" data-tooltip="Сохранить снимок карты (PNG)"><i class="fa-solid fa-camera"></i></a><a data-act="map-zoom" data-z="0.78" data-tooltip="Приблизить"><i class="fa-solid fa-plus"></i></a><a data-act="map-zoom" data-z="1.28" data-tooltip="Отдалить"><i class="fa-solid fa-minus"></i></a><a data-act="map-fit" data-tooltip="Показать весь сектор"><i class="fa-solid fa-expand"></i></a></div><div class="sx-legend"></div><div class="sx-hint"></div>
         </div>
         <aside class="sx-insp"></aside>
         <div class="sx-prot"></div>
@@ -97,13 +79,13 @@ export function initSectorDrawer() {
       if (h === "deleteActor" && (a?.type === "starSystem" || a?.type === "ship")) {
         await purgeDeletedActor(a);
       }
-      if (!D.open) return;
+      if (!D.open) { pauseHololith(); stopSystem3D(); return; }
       if (a?.type === "starSystem" || (a?.type === "ship" && atlasRaw()?.ships?.[a.id])) refreshSectorDrawer();
     });
   }
   for (const h of ["createItem", "updateItem", "deleteItem"]) {
     Hooks.on(h, i => {
-      if (!D.open) return;
+      if (!D.open) { pauseHololith(); stopSystem3D(); return; }
       if (i?.parent?.type === "starSystem" || (i?.parent?.type === "ship" && atlasRaw()?.ships?.[i.parent.id])) refreshSectorDrawer();
     });
   }
@@ -156,7 +138,7 @@ export function refreshSectorDrawer() {
     el.classList.toggle("open", D.open);
     el.classList.toggle("is-edit", editing());
     el.querySelector(".sx-handle-name").textContent = activeAtlasName();
-    if (!D.open) return;
+    if (!D.open) { pauseHololith(); stopSystem3D(); return; }
     if (!isProtectorateEnabled()) {
       if (D.tab === "prot") D.tab = "map";
       if (D.overlay === "protectorate") D.overlay = "normal";
@@ -167,22 +149,35 @@ export function refreshSectorDrawer() {
     if (!activeSearch) headEl.innerHTML = renderHead(RT.ctx);
     el.querySelector(".sx-body").dataset.tab = D.tab;
     el.querySelector(".sx-tools").innerHTML = editing() && D.tab === "map" ? renderTools() : "";
+    const archEl = el.querySelector(".sx-archive");
+    const activeArSearch = document.activeElement?.matches?.(`#${EL_ID} [data-act="archive-search"]`);
+    if (archEl && !activeArSearch) {
+      const arHtml = renderArchiveIndex(RT.ctx);
+      archEl.innerHTML = arHtml;
+      archEl.classList.toggle("is-open", !!arHtml && D.archiveOpen !== false);
+      archEl.classList.toggle("is-rail", !!arHtml && D.archiveOpen === false);
+    }
     if (D.layer === "system" && !game.actors.get(D.sysId)) { D.layer = "sector"; D.body = null; }
     el.querySelector(".sx-mapwrap").classList.toggle("in-sys", D.layer === "system" && D.tab === "map");
     el.querySelector(".sx-mapwrap").classList.toggle("coursing", !!D.course);
     if (D.tab === "map") {
       if ((D.overlay === "protectorate" || D.overlay === "threats") && !ensureProtLoaded()) { /* догрузится асинхронно */ }
-      if (D.layer === "system") renderSystemLayer(el, RT.ctx); else renderMap(el, RT.ctx);
-      // Панель — только если содержимое изменилось (фазы анимаций не считаются):
-      // не сбрасываются вращение глобуса, прокрутка и фокус.
-      const ins = el.querySelector(".sx-insp"), html = renderInspector(RT.ctx), key = html.replace(/--g?c?d:[^;"']+/g, "");
+      if (D.layer === "system") renderSystemLayer(el, RT.ctx); else { stopSystem3D(); renderMap(el, RT.ctx); }
+      const ins = el.querySelector(".sx-insp");
+      ins.classList.toggle("is-wide", !!D.inspWide && !D.inspCollapsed);
+      ins.classList.toggle("is-collapsed", !!D.inspCollapsed);
+      const html = D.inspCollapsed
+        ? `<a class="sx-insp-rail" data-act="insp-collapse" data-tooltip="Развернуть Мировое досье"><i class="fa-solid fa-chevron-left"></i><span>ДОСЬЕ</span></a>`
+        : renderInspector(RT.ctx);
+      const key = html.replace(/--g?c?d:[^;"']+/g, "");
       if (key !== RT.inspKey || !ins.firstElementChild) {
-        // Тот же объект — прокрутка остаётся; другой объект — панель сначала.
         const same = RT.inspObj === inspObjKey(), restore = same ? captureScroll(ins) : null;
         ins.innerHTML = html; RT.inspKey = key; RT.inspObj = inspObjKey();
+        hydrateDossierPlanets3D(ins);
         restore?.();
       }
       el.querySelector(".sx-cartouche").innerHTML = renderCartouche(RT.ctx);
+      el.querySelector(".sx-erabar").innerHTML = renderEraBar(RT.ctx);
       el.querySelector(".sx-overlays").innerHTML = renderOverlays();
       el.querySelector(".sx-ruler-slot").innerHTML = D.layer === "sector" ? renderRulerBanner(RT.ctx) : "";
       el.querySelector(".sx-helm-slot").innerHTML = D.layer === "sector" && !editing() ? renderFleetHelm(RT.ctx) : "";
@@ -191,6 +186,8 @@ export function refreshSectorDrawer() {
         : D.ruler ? `<i class="fa-solid fa-ruler"></i> Режим дальномера: кликните по двум системам на карте · Esc — выход`
         : D.course ? `<i class="fa-solid fa-route"></i> Курс «${esc(game.actors.get(D.course)?.name || "")}»: выберите систему назначения на карте · Esc — отмена` : "";
     } else {
+      pauseHololith();
+      stopSystem3D();
       renderProtectorateTab(el, RT.ctx);
     }
   } catch (e) {

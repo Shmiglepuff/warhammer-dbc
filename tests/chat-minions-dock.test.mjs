@@ -1356,7 +1356,7 @@ test("7-theme Rogue Trader sector map reliquary & Silence Reach preset assets an
   const srSrc = fs.readFileSync(path.join(ROOT_DIR, "module/apps/sector/preset-silence-reach.mjs"), "utf8");
   assert.ok(srSrc.includes("resolveCelestialBodyIcon") && srSrc.includes("star-sun.webp") && srSrc.includes("star-blackhole.webp"), "preset-silence-reach.mjs must assign painted spectral star-*.webp icons including star-blackhole.webp");
   assert.ok(!srSrc.includes("star-warp.webp"), "preset-silence-reach.mjs must NOT assign spiked Chaos portal star-warp.webp to stars or black holes");
-  assert.ok(/Внешние Марки Ультима",\s*x:\s*6\d\d/.test(srSrc), "Silence Reach top-left external label must clear the cartouche (x >= 600)");
+  assert.ok(/Внешние Марки Ультима",\s*x:\s*(?:[6-9]\d\d|1\d\d\d)/.test(srSrc), "Silence Reach top-left external label must clear the cartouche (x >= 600)");
   for (const m of srSrc.matchAll(/systems\/warhammer-dbc\/(assets\/[^"'`\s]+?\.webp)/g)) {
     assert.ok(fs.existsSync(path.join(ROOT_DIR, m[1])), `Missing Silence Reach asset: ${m[1]}`);
   }
@@ -1420,8 +1420,8 @@ test("3D-axis rotating RGBA WebP celestials, classic Black Hole, clean stars, en
   assert.ok(!mapSvgSrc.includes("MAP_ART.keyRing") && !mapSvgSrc.includes("MAP_ART.protRing") && !mapSvgSrc.includes("MAP_ART.reticle"),
     "map-svg.mjs must not overlay heavy metallic ring/reticle images around stars");
   assert.ok(!mapSvgSrc.includes('class="spk"'), "map-svg.mjs must not draw cross spike lines on stars");
-  assert.ok(mapSvgSrc.includes("sec-outline") && mapSvgSrc.includes("hazard-hatch") && mapSvgSrc.includes("hazard-cordon") && mapSvgSrc.includes("void-abyss"),
-    "map-svg.mjs must render clean open-space sector outline, exact-contour Imperial Interdiction hazard zones, and starless pitch-black dead void zones");
+  assert.ok(mapSvgSrc.includes("sec-outline") && mapSvgSrc.includes("hazard-wash") && mapSvgSrc.includes("hazard-cordon") && mapSvgSrc.includes("void-art") && mapSvgSrc.includes("void-cordon") && !mapSvgSrc.includes("hazard-hatch"),
+    "map-svg.mjs must render clean open-space sector outline, refined Imperial Interdiction hazard zones (without diagonal hatch), and organic Barnard-68 dead void zones");
 });
 
 test("resolveCelestialBodyIcon prioritizes molten lava worlds over corrosive fumes", async () => {

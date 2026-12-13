@@ -1,7 +1,8 @@
 // module/ui/cogitator-terminal.mjs
 // ═══════════════════════════════════════════════════════════════════════════
 //  АППАРАТНЫЙ ТЕРМИНАЛ КОГИТАТОРА:
-//   • Режимы экрана («Зелёный люминофор» / «Янтарный логис» / «Высокий контраст»)
+//   • Режимы экрана и цветовые схемы подсветки текста
+//     (Люминофор / Логис / Контраст + выбираемые подтипы: Сине-голубой, Тёмно-зелёный, Красный, Фиолетовый)
 //   • Верхняя строка состояния терминала (ID субъекта, LINK, INTEGRITY, WARP, XP)
 //   • Реактивные состояния листа: data-integrity, data-warp-drift, data-active-tab
 //   • Безопасен для Node-тестов (все обращения к DOM/Foundry защищены).
@@ -10,13 +11,21 @@
 const NS = "warhammer-dbc";
 const STORAGE_KEY = `${NS}.uiScreenMode`;
 
-export const SCREEN_MODES = [
-  { key: "phosphor", label: "Люминофор", short: "PHOS", title: "Зелёный люминофор" },
-  { key: "amber",    label: "Логис",     short: "AMBR", title: "Янтарный логис" },
-  { key: "contrast", label: "Контраст",  short: "HC",   title: "Высокий контраст" }
-];
+export const SCREEN_MODES = Object.freeze([
+  { key: "phosphor",  group: "core",  label: "Люминофор", short: "PHOS", title: "Зелёный люминофор", desc: "Классический изумрудный CRT",    bg: "#06150e", border: "#4dffa6", fg: "#9dffc9" },
+  { key: "amber",     group: "core",  label: "Логис",     short: "AMBR", title: "Янтарный логис",     desc: "Тёплый монохромный янтарь",     bg: "#171005", border: "#f2b84b", fg: "#ffe19c" },
+  { key: "contrast",  group: "core",  label: "Контраст",  short: "HC",   title: "Высокий контраст",   desc: "Максимум чёткости и линий",      bg: "#050708", border: "#e6f5ee", fg: "#ffffff" },
+  { key: "cyan",      group: "color", label: "Голубой",   short: "CYAN", title: "Сине-голубой",       desc: "Холодная сине-голубая подсветка", bg: "#06131f", border: "#46c8ff", fg: "#cdeeff" },
+  { key: "darkgreen", group: "color", label: "Тём.-зел.", short: "DGRN", title: "Тёмно-зелёный",      desc: "Сдержанная глубокая зелень",     bg: "#06140c", border: "#329958", fg: "#a9dbb8" },
+  { key: "crimson",   group: "color", label: "Красный",   short: "CRIM", title: "Красный",            desc: "Боевой алый когитатор",          bg: "#190708", border: "#eb4d4b", fg: "#ffd0ce" },
+  { key: "violet",    group: "color", label: "Фиолет.",   short: "VIO",  title: "Фиолетовый",         desc: "Варп-фиолетовая подсветка",      bg: "#12081e", border: "#b378ff", fg: "#ebd8ff" }
+]);
 
-const VALID_MODES = new Set(SCREEN_MODES.map(m => m.key));
+export const CORE_SCREEN_MODES = Object.freeze(SCREEN_MODES.filter(m => m.group === "core"));
+export const COLOR_SCREEN_MODES = Object.freeze(SCREEN_MODES.filter(m => m.group === "color"));
+
+const MODE_BY_KEY = new Map(SCREEN_MODES.map(m => [m.key, m]));
+const VALID_MODES = new Set(MODE_BY_KEY.keys());
 
 /** Определяет, какая вкладка относится к варпу/психосилам/демонологии. */
 export const WARP_TABS = new Set(["psy", "possession", "warp", "powers", "daemon", "night"]);
@@ -55,6 +64,17 @@ export function applyScreenMode(mode = currentScreenMode()) {
     btn.classList.toggle("is-on", active);
     btn.setAttribute("aria-pressed", String(active));
   });
+  const extInfo = MODE_BY_KEY.get(m);
+  const isExt = extInfo?.group === "color";
+  globalThis.document?.querySelectorAll?.(".whc-mode-ext")?.forEach(pill => {
+    pill.hidden = !isExt;
+    if (isExt) {
+      pill.style.setProperty("--ext-c", extInfo.border);
+      pill.setAttribute("data-tooltip", `Цветовая подсветка из настроек: ${extInfo.title}`);
+      const txt = pill.querySelector(".whc-mode-ext-lbl");
+      if (txt) txt.textContent = extInfo.label;
+    }
+  });
   return m;
 }
 
@@ -72,8 +92,8 @@ export function registerScreenModeSetting() {
   if (!globalThis.game?.settings) return;
   try {
     game.settings.register(NS, "uiScreenMode", {
-      name: "Режим экрана когитатора",
-      hint: "Зелёный люминофор, Янтарный логис или Высокий контраст.",
+      name: "Режим экрана и подсветки текста",
+      hint: "Зелёный люминофор, Янтарный логис, Высокий контраст или дополнительная цветовая подсветка (сине-голубой, тёмно-зелёный, красный, фиолетовый).",
       scope: "client",
       config: false,
       type: String,
@@ -230,9 +250,12 @@ export function syncTerminalCasing(el, { actor = null, activeTab = "", onXpClick
     ? `<span class="whc-term-pill is-warp is-${state.warpDrift}" data-tooltip="Аномалия Порчи / Безумия"><i class="whc-led-dot"></i>${state.warpLabel}</span>`
     : "";
 
-  const modesHtml = SCREEN_MODES.map(m =>
+  const modesHtml = CORE_SCREEN_MODES.map(m =>
     `<button type="button" class="whc-mode-btn cg-raw ${m.key === mode ? "is-on" : ""}" data-screen-mode="${m.key}" aria-pressed="${m.key === mode}" data-tooltip="Режим экрана: ${m.title}">${m.label}</button>`
   ).join("");
+  const activeMode = MODE_BY_KEY.get(mode);
+  const extActive = activeMode?.group === "color";
+  const extHtml = `<span class="whc-mode-ext" ${extActive ? "" : "hidden"} style="--ext-c:${extActive ? activeMode.border : "#46c8ff"}" data-tooltip="${extActive ? `Цветовая подсветка из настроек: ${activeMode.title}` : ""}"><i aria-hidden="true"></i><span class="whc-mode-ext-lbl">${extActive ? activeMode.label : ""}</span></span>`;
 
   bar.innerHTML = `
     <span class="whc-term-id" data-tooltip="Идентификатор протокола и субъекта"><i>LOGIS //</i> <b>${state.subjectId}</b></span>
@@ -241,7 +264,7 @@ export function syncTerminalCasing(el, { actor = null, activeTab = "", onXpClick
     ${warpHtml}
     <span class="whc-term-spacer"></span>
     ${xpHtml}
-    <div class="whc-mode-switch" role="group" aria-label="Режим экрана">${modesHtml}</div>`;
+    <div class="whc-mode-switch" role="group" aria-label="Режим экрана">${modesHtml}${extHtml}</div>`;
 }
 
 // Инициализируем режим экрана сразу при загрузке модуля (до первого рендера)

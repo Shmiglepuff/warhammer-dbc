@@ -20,6 +20,11 @@ import { inPoly, dist, bbox } from "./geometry.mjs";
 import { travelEstimate, regionList, activeCommandShip } from "./systems-ctx.mjs";
 import { worldJournals } from "./journal-import.mjs";
 import { starAnimUrl, NEBULA_VARIANTS, XENOS_VARIANTS } from "./map-backdrop.mjs";
+import { VISUAL_PRESETS, ERA_STATUS_META, resolveVisualPalette, resolveActiveEra, resolveEraNodeState } from "./holo-visual.mjs";
+import {
+  renderClearanceBar, renderPlanetHero3D, renderMetaGrid, renderLoreProse,
+  renderConstellationTab, renderChronicleTab, renderErasEditorSection, renderNodeEraStatusPicker
+} from "./dossier-widgets.mjs";
 
 const SECTOR_CREST_ART = globalThis.foundry?.utils?.getRoute?.("systems/warhammer-dbc/assets/rogue-trader/sector/map-crest-sector.webp")
   ?? "/systems/warhammer-dbc/assets/rogue-trader/sector/map-crest-sector.webp";
@@ -27,7 +32,7 @@ const SECTOR_CREST_ART = globalThis.foundry?.utils?.getRoute?.("systems/warhamme
 function chipList(arr) { return arr.length ? `<div class="sx-chips">${arr.join("")}</div>` : ""; }
 
 function resChips(res, limit = 13) {
-  const list = Object.entries(res).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, limit);
+  const list = Object.entries(res || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, limit);
   if (!list.length) return ixNote("Сведений о ресурсах нет.");
   return `<div class="sx-res">${list.map(([k, v]) => `<span data-tooltip="${RESOURCE_TYPES[k].label}"><img src="${RESOURCE_ICONS[k]}" alt=""/><small>${RESOURCE_TYPES[k].label}</small><b>${v}</b></span>`).join("")}</div>`;
 }
@@ -51,21 +56,6 @@ const sysRow = (s, meta) => ixRow({
   q: s.name.toLowerCase()
 });
 
-function routeRows(id, ctx) {
-  const { A, nodes } = ctx;
-  return A.routes.filter(r => (r.a === id || r.b === id) && (game.user.isGM || !r.gmOnly)).map(r => {
-    const other = nodes[r.a === id ? r.b : r.a];
-    if (!other) return "";
-    const kd = ROUTE_KINDS[r.kind] || ROUTE_KINDS.stable, est = travelEstimate(r, nodes, A);
-    return ixRow({
-      icon: `<i class="fa-solid fa-route" style="color:${kd.color}"></i>`,
-      name: other.name,
-      meta: `${kd.label}${est ? ` · ${est.formula} сут.${est.mult > 1 ? ` ×${est.mult}` : ""}` : ""}`,
-      data: { pick: "route", id: r.id }
-    });
-  }).join("");
-}
-
 /** Ключ досье → активная вкладка. */
 const tabOf = key => D.itab?.[key];
 
@@ -79,7 +69,11 @@ export function renderInspector(ctx) {
   if (D.layer === "system" && byId[D.sysId]) {
     const actor = game.actors.get(D.sysId), b = D.body && actor?.items.get(D.body);
     if (b) {
-      return bodyDossierHTML(b, {
+      const heroHtml = renderPlanetHero3D({
+        id: b.id, name: b.name, bodyType: b.system.bodyType, starClass: b.system.starClass,
+        worldClass: b.system.worldClass, climate: b.system.climate, description: b.system.description
+      }, { asStar: b.system.bodyType === "star" });
+      return `<div class="dx-body-hero">${heroHtml}</div>` + bodyDossierHTML(b, {
         isGM: game.user.isGM, actor, ships: fleetList(A),
         sectorName: ctx.sectorName, tab: tabOf("body"), region: byId[D.sysId].region
       });
@@ -170,6 +164,32 @@ function inspOverview(ctx) {
   const { w: mapW, h: mapH } = atlasSize(A);
   const atlases = ctx.atlases || [];
   const activeMeta = ctx.activeMeta || { primary: true, gmOnly: false };
+  const vis = resolveVisualPalette(A.visual, sec?.name || sectorName);
+  const visSection = ixSec("Внешний вид гололита (3D)", `
+      <label class="sx-fld"><span>Палитра космоса</span>
+        <select data-vis-f="preset">
+          ${Object.entries(VISUAL_PRESETS).map(([pk, pd]) => `<option value="${pk}" ${pk === vis.preset ? "selected" : ""}>${esc(pd.label)}</option>`).join("")}
+        </select>
+      </label>
+      <div class="sx-vis-colors">
+        <label class="sx-vis-col"><span>Ядро</span><input type="color" data-vis-f="coreColor" value="${esc(vis.coreHex)}"/>${A.visual?.coreColor ? `<a data-act="vis-color-clear" data-key="coreColor" data-tooltip="Сбросить к пресету"><i class="fa-solid fa-rotate-left"></i></a>` : ""}</label>
+        <label class="sx-vis-col"><span>Рукава</span><input type="color" data-vis-f="armColor" value="${esc(vis.armHex)}"/>${A.visual?.armColor ? `<a data-act="vis-color-clear" data-key="armColor" data-tooltip="Сбросить к пресету"><i class="fa-solid fa-rotate-left"></i></a>` : ""}</label>
+        <label class="sx-vis-col"><span>Разлом</span><input type="color" data-vis-f="riftColor" value="${esc(vis.riftHex)}"/>${A.visual?.riftColor ? `<a data-act="vis-color-clear" data-key="riftColor" data-tooltip="Сбросить к пресету"><i class="fa-solid fa-rotate-left"></i></a>` : ""}</label>
+      </div>
+      <div class="sx-vis-sliders">
+        <label class="sx-vis-rng"><span>Плотность звёзд</span><input type="range" data-vis-f="starDensity" min="0.3" max="1.8" step="0.05" value="${vis.starDensity.toFixed(2)}"/><em>${Math.round(vis.starDensity * 100)}%</em></label>
+        <label class="sx-vis-rng"><span>Яркость туманности</span><input type="range" data-vis-f="nebulaGain" min="0" max="1.8" step="0.05" value="${vis.nebulaGain.toFixed(2)}"/><em>${Math.round(vis.nebulaGain * 100)}%</em></label>
+        <label class="sx-vis-rng"><span>Спиральность</span><input type="range" data-vis-f="spiralGain" min="0" max="1.5" step="0.05" value="${vis.spiralGain.toFixed(2)}"/><em>${Math.round(vis.spiralGain * 100)}%</em></label>
+        <label class="sx-vis-rng"><span>Свечение Bloom</span><input type="range" data-vis-f="bloom" min="0" max="1.5" step="0.05" value="${vis.bloom.toFixed(2)}"/><em>${Math.round(vis.bloom * 100)}%</em></label>
+        <label class="sx-vis-rng"><span>Наклон камеры (3D)</span><input type="range" data-vis-f="tilt" min="25" max="89" step="1" value="${Math.round(vis.tilt)}"/><em>${Math.round(vis.tilt)}°</em></label>
+        <label class="sx-vis-rng"><span>Поворот угла</span><input type="range" data-vis-f="yaw" min="-60" max="60" step="1" value="${Math.round(vis.yaw)}"/><em>${Math.round(vis.yaw)}°</em></label>
+      </div>
+      <label class="sx-check"><input type="checkbox" data-vis-f="grid" ${vis.grid ? "checked" : ""}/><span>Навигационная сетка</span></label>
+      <div class="sx-btns">
+        <button type="button" data-act="vis-reseed" data-tooltip="Сгенерировать новый уникальный рисунок звёзд и туманности для сектора"><i class="fa-solid fa-dice"></i>Новый космос</button>
+        <button type="button" data-act="vis-reset" data-tooltip="Сбросить внешний вид сектора к стандарту"><i class="fa-solid fa-rotate-left"></i>Сбросить вид</button>
+      </div>`, `#${vis.seed}`);
+  const erasSection = renderErasEditorSection(A);
   const tabEdit = ed ? `
     ${ixSec("Сектор", `<label class="sx-fld"><span>Название сектора</span><input type="text" data-sector-f="name" value="${esc(sec?.name || sectorName)}"/></label>
       <label class="sx-fld"><span>Подзаголовок картуша</span><input type="text" data-sector-f="subtitle" value="${esc(sec?.subtitle || "")}" placeholder="Империум Нигилус · Сегментум Обскурус"/></label>
@@ -180,6 +200,8 @@ function inspOverview(ctx) {
         ${!activeMeta.primary ? `<button type="button" data-act="atlas-primary" data-tooltip="Сделать этот сектор основным в мире"><i class="fa-solid fa-star"></i>Сделать основным</button>` : ""}
         ${atlases.length > 1 ? `<button type="button" data-act="atlas-delete" class="bad" data-tooltip="Удалить карту сектора (акторы систем останутся в мире)"><i class="fa-solid fa-trash"></i>Удалить сектор</button>` : ""}
       </div>`)}
+    ${visSection}
+    ${erasSection}
     ${ixSec("Размер карты", `
       <div class="sx-size-presets">
         ${CANVAS_PRESETS.map(p => `<button type="button" class="${p.w === mapW && p.h === mapH ? "on" : ""}" data-act="atlas-resize-preset" data-w="${p.w}" data-h="${p.h}" data-tooltip="${esc(p.label)}: ${p.w} × ${p.h} (${esc(p.hint)})"><b>${esc(p.label)}</b><small>${p.w}×${p.h} · ${esc(p.hint)}</small></button>`).join("")}
@@ -204,8 +226,9 @@ function inspOverview(ctx) {
     ${!protOn ? ixSec("Протекторат отключён", `
       ${ixNote("Консоль Протектората скрыта на карте сектора. Включите её снова, если вашей кампании потребуются колонии, контракты и Фактор Прибыли.")}
       <div class="sx-btns"><button type="button" data-act="prot-enable" class="go"><i class="fa-solid fa-crown"></i>Основать / вернуть Протекторат</button></div>`) : ""}
-    ${ixSec("Начать с нуля", `${ixNote("Для своего сектора: стереть контуры, маршруты, расстановку и корабли. Сами системы останутся в мире.")}
+    ${ixSec("Готовые атласы и очистка", `${ixNote("«Галактика Империума» создаётся отдельным атласом и не затрагивает ваш текущий сектор. «Очистить карту» стирает контуры и расстановку активного сектора (акторы систем сохраняются).")}
       <div class="sx-btns">
+        <button type="button" data-act="preset-imperium" class="go" data-tooltip="Открыть обзорный 3D-атлас «Галактика Империума» (5 Сегментумов, 44 канонических мира, M41/M42, Око Ужаса и Цикатрикс) отдельным слотом"><i class="fa-solid fa-globe"></i>Галактика Империума (M41/M42)</button>
         <button type="button" data-act="preset-silence-reach" data-tooltip="Развернуть готовый проработанный сектор «Предел Безмолвия» (М42, Восточный край Империума Нигилус, 4 субсектора, 19 систем)"><i class="fa-solid fa-moon"></i>Сектор «Предел Безмолвия»</button>
         <button type="button" data-act="clear-map" class="bad"><i class="fa-solid fa-broom"></i>Очистить карту…</button>
       </div>`)}
@@ -225,7 +248,8 @@ function inspOverview(ctx) {
     tabs: [
       ed ? { key: "edit", label: "Правка", icon: "fa-pen-ruler", html: tabEdit } : null,
       { key: "main", label: "Обзор", icon: "fa-scroll", html: tabMain },
-      { key: "sys", label: "Системы", icon: "fa-sun", count: placed.length, html: tabSys },
+      { key: "sys", label: "Системы", icon: "fa-sun", count: placed.length + (A.worlds || []).filter(w => isGM || !w.gmOnly).length, html: tabSys },
+      { key: "chron", label: "Хроника", icon: "fa-hourglass-half", count: (A.chronicle || []).filter(c => !c.divider && (isGM || !c.gmOnly)).length || null, html: renderChronicleTab("", ctx, isGM) },
       { key: "fleet", label: "Флот", icon: "fa-shuttle-space", count: fleet.length, html: tabFleet }
     ], tab: tabOf("sector")
   });
@@ -235,16 +259,35 @@ function inspOverview(ctx) {
 function inspSystem(s, ctx) {
   const { A } = ctx;
   const isGM = game.user.isGM, ed = editing();
-  const counts = Object.entries(s.counts).filter(([kk, n]) => n > 0 && kk !== "star")
+  const counts = Object.entries(s.counts || {}).filter(([kk, n]) => n > 0 && kk !== "star")
     .map(([kk, n]) => `<span data-tooltip="${BODY_TYPES[kk]?.label || kk}"><i>${BODY_TYPES[kk]?.icon || "•"}</i>${n}</span>`).join("");
-  const inh = s.inhabitants.filter(kk => isGM || kk !== "heretics");
+  const inh = (s.inhabitants || []).filter(kk => isGM || kk !== "heretics");
   const sub = A.subsectors.find(x => x.name === s.region);
   const worlds = keyWorlds(s.actor, isGM);
   const here = fleetList(A).filter(f => f.sys === s.id);
   const inLayer = D.layer === "system" && D.sysId === s.id;
+  const activeEra = resolveActiveEra(A, D.eraId);
+  const eraSt = resolveEraNodeState(activeEra, s);
+  const eraMeta = ERA_STATUS_META[eraSt.status] || ERA_STATUS_META.intact;
+  const heroBody = worlds[0];
+  const heroSrc = heroBody
+    ? { id: heroBody.id, name: heroBody.name, bodyType: heroBody.system.bodyType, worldClass: heroBody.system.worldClass, climate: heroBody.system.climate, role: s.role, starClass: s.starClass, description: heroBody.system.description }
+    : { id: s.id, name: s.name, role: s.role, starClass: s.starClass, bodyType: s.starClass === "blackHole" ? "star" : "" };
+  const heroHtml = renderPlanetHero3D(heroSrc, {
+    era: activeEra,
+    lost: eraSt.lost,
+    refCode: `REF // ${String(s.id || "SYS").slice(0, 6).toUpperCase()}`,
+    caption: heroBody ? `Главный мир: ${heroBody.name}` : ""
+  }) + renderClearanceBar();
+  const metaHtml = renderMetaGrid([
+    { label: "Субсектор", value: s.region || "Вне субсектора" },
+    { label: "Присутствие", value: inh.length ? inh.map(kk => INHABITANTS[kk]).slice(0, 2).join(", ") : "Неизвестно" },
+    { label: "Тела / Обитаемые", value: `${s.total || 0} / ${s.habitable || 0}` },
+    { label: activeEra ? `Статус · ${activeEra.code || activeEra.label}` : "Статус", value: eraSt.statusText || eraMeta.label, color: eraMeta.color }
+  ]);
   const tabMain = `
-    ${s.desc ? `<div class="sx-desc">${esc(s.desc)}</div>` : ""}
-    ${ixKpis([{ v: s.total || 0, l: "тел" }, { v: s.habitable || 0, l: "обитаемых" }, { v: s.nStars, l: plural(s.nStars, "звезда", "звезды", "звёзд") }, { v: here.length, l: "кораблей" }])}
+    ${metaHtml}
+    ${renderLoreProse(s.desc)}
     ${counts ? `<div class="sx-counts">${counts}</div>` : ""}
     ${ixSec("Миры", worlds.map(b => {
       const own = ownerInfo(b.system);
@@ -257,12 +300,11 @@ function inspSystem(s, ctx) {
       });
     }).join(""))}
     ${ixSec("Власть и присутствие", inh.length ? chipList(inh.map(kk => `<span class="sx-fac" style="--c:${FACTION[kk]?.color || "#9c8a5a"}">${INHABITANTS[kk]}</span>`)) : "")}
-    ${ixSec("Особенности", s.features.length ? chipList(s.features.map(kk => `<span class="sx-feat f-${kk}">${SYSTEM_FEATURES[kk]}</span>`)) : "")}`;
+    ${ixSec("Особенности", (s.features || []).length ? chipList((s.features || []).map(kk => `<span class="sx-feat f-${kk}">${SYSTEM_FEATURES[kk]}</span>`)) : "")}`;
   const tabBodies = bodiesListHTML(s.actor, isGM, D.body, s.id);
   const tabRes = ixSec("Ресурсы", resChips(s.res), isGM ? "" : "разведанные");
-  const routes = routeRows(s.id, ctx);
   const tabWays = `
-    ${ixSec("Варп-маршруты", routes || ixNote("Известных маршрутов нет."))}
+    ${ixSec("Орбитальная схема связей", renderConstellationTab(s.id, ctx))}
     ${ixSec("Корабли у системы", here.map(f => ixRow({
       icon: `<i class="fa-solid fa-shuttle-space" style="color:${f.color}"></i>`,
       name: f.name,
@@ -270,6 +312,7 @@ function inspSystem(s, ctx) {
       data: { "pick-ship": f.id }
     })).join(""))}
     ${isGM && s.pos ? ixSec("Поставить корабль", shipPlaceHTML(A)) : ""}`;
+  const tabChron = renderChronicleTab(s.id, ctx, isGM);
   const tabGM = isGM ? `
     ${s.gmNotes ? `<div class="sx-secret-box"><h5><i class="fa-solid fa-user-secret"></i>Заметки Мастера</h5><div>${esc(s.gmNotes)}</div></div>` : ixNote("Заметок Мастера нет — их пишут на листе системы.")}
     <div class="sx-btns">
@@ -288,6 +331,7 @@ function inspSystem(s, ctx) {
       <label class="sx-check"><input type="checkbox" data-flag="key" ${s.key ? "checked" : ""}/><span>Ключевой мир (✦)</span></label>
       <label class="sx-check"><input type="checkbox" data-flag="lost" ${s.lost ? "checked" : ""}/><span>Потерянный мир (☠)</span></label>
     </div>
+    ${renderNodeEraStatusPicker(s, A)}
     <div class="sx-btns">
       <button type="button" data-act="sys-open"><i class="fa-solid fa-book-open"></i>Открыть лист</button>
       ${canComplete(s.actor) ? `<button type="button" data-act="sys-complete"><i class="fa-solid fa-wand-magic-sparkles"></i>Достроить тела</button>` : ""}
@@ -297,24 +341,27 @@ function inspSystem(s, ctx) {
   const canCourseHere = !!(cmdShip && cmdShip.sys && !cmdShip.inWarp && cmdShip.sys !== s.id && s.pos);
   return ixFrame({
     key: "system", kind: "system", accent: STAR_COLOR[s.starClass] || "#e9c46a",
+    hero: heroHtml,
     crumbs: [crumbSector(ctx), s.region ? { label: s.region, data: sub ? { pick: "subsector", id: sub.id } : null } : null],
     icon: starIco(s.starClass, true), title: `${s.key || s.capital ? "✠ " : ""}${s.name}`,
     sub: `${STAR_CLASSES[s.starClass] || ""}${s.starConfig ? ` · ${s.starConfig}` : ""}`,
-    badges: [s.lost ? ixBadge("Потерянный мир", "bad", "fa-skull") : "",
+    badges: [eraSt.lost ? ixBadge("Потерянный мир", "bad", "fa-skull") : "",
+      eraSt.besieged ? ixBadge("В осаде", "gold", "fa-fire") : "",
       s.capital ? ixBadge("Столица протектората", "gold", "fa-crown") : s.prot ? ixBadge("Протекторат", "gold", "fa-crown") : "",
       isGM ? ixBadge(s.discovered ? "Видна игрокам" : "Скрыта от игроков", s.discovered ? "ok" : "dim", s.discovered ? "fa-eye" : "fa-eye-slash") : "",
       isGM && s.chaos ? ixBadge("Скверна", "bad", "fa-skull-crossbones") : "",
       s.signals ? ixBadge(`Сигналов: ${s.signals}`, "warn", "fa-satellite-dish") : ""],
-    acts: [inLayer ? { act: "sys-exit", icon: "fa-arrow-left-long", label: "К сектору" } : { act: "sys-enter", icon: "fa-magnifying-glass-plus", label: "Войти", cls: "pri" },
+    acts: [inLayer ? { act: "sys-exit", icon: "fa-arrow-left-long", label: "К сектору" } : { act: "sys-enter", icon: "fa-magnifying-glass-plus", label: "3D Орбиты", cls: "pri" },
       canCourseHere ? { act: "sys-course-here", icon: "fa-route", label: "Курс сюда", cls: "go" } : null,
       s.canOpen ? { act: "sys-open", icon: "fa-book-open", label: "Лист" } : null,
       !inLayer ? { act: "sys-center", icon: "fa-crosshairs", label: "Центр" } : null],
     tabs: [
       ed ? { key: "edit", label: "Правка", icon: "fa-pen-ruler", html: tabEdit } : null,
-      { key: "main", label: "Обзор", icon: "fa-scroll", html: tabMain },
+      { key: "main", label: "Сводка", icon: "fa-scroll", html: tabMain },
       { key: "bodies", label: "Тела", icon: "fa-earth-europe", count: Math.max(0, (s.total || 0) - s.nStars), html: tabBodies },
+      { key: "ways", label: "Связи", icon: "fa-diagram-project", count: (A.routes || []).filter(r => (r.a === s.id || r.b === s.id) && (isGM || !r.gmOnly)).length || null, html: tabWays },
+      { key: "chron", label: "Хроника", icon: "fa-hourglass-half", html: tabChron },
       { key: "res", label: "Ресурсы", icon: "fa-gem", html: tabRes },
-      { key: "ways", label: "Пути", icon: "fa-route", count: here.length || null, html: tabWays },
       isGM ? { key: "gm", label: "Мастер", icon: "fa-user-secret", html: tabGM } : null
     ], tab: tabOf("system")
   });
@@ -505,6 +552,7 @@ function inspZone(z, ctx) {
     ${ed ? ixSec("Правка", `
       <label class="sx-fld"><span>Название</span><input type="text" data-f="name" value="${esc(z.name || "")}" placeholder="${kd.label}"/></label>
       <label class="sx-fld"><span>Тип</span><select data-f="kind">${Object.entries(ZONE_KINDS).map(([key, d]) => `<option value="${key}" ${key === z.kind ? "selected" : ""}>${d.label}</option>`).join("")}</select></label>
+      <label class="sx-fld sx-zone-col-row"><span>Оттенок зоны (3D)</span><span class="sx-vis-col"><input type="color" data-f="color" value="${esc(z.color || kd.color)}"/>${z.color ? `<a data-act="zone-color-clear" data-tooltip="Сбросить цвет к стандартному"><i class="fa-solid fa-rotate-left"></i></a>` : ""}</span></label>
       ${z.kind === "nebula" ? `<label class="sx-fld"><span>Вид туманности</span><select data-f="variant">${Object.entries(NEBULA_VARIANTS).map(([vk, vd]) => `<option value="${vk}" ${vk === (z.variant || "ion") ? "selected" : ""}>${esc(vd.label)}</option>`).join("")}</select></label>` : ""}
       ${z.kind === "xenos" ? `<label class="sx-fld"><span>Символ фракции ксеносов</span><select data-f="variant">${Object.entries(XENOS_VARIANTS).map(([vk, vd]) => `<option value="${vk}" ${vk === (z.variant || "ordo") ? "selected" : ""}>${esc(vd.label)}</option>`).join("")}</select></label>` : ""}
       <label class="sx-fld"><span>Описание</span><textarea data-f="desc" rows="4">${esc(z.desc || "")}</textarea></label>
@@ -579,12 +627,53 @@ function inspLabel(l, ctx) {
 }
 
 function inspWorld(w, ctx) {
-  const body = `${w.desc && game.user.isGM ? `<div class="sx-desc">${esc(w.desc)}</div>` : ""}
-    ${editing() ? `<div class="sx-btns"><button type="button" data-act="world-to-system"><i class="fa-solid fa-sun"></i>Сделать звёздной системой</button><button type="button" data-act="del-shape" class="bad"><i class="fa-solid fa-trash"></i>Удалить</button></div>` : ""}`;
+  const { A } = ctx;
+  const isGM = !!game?.user?.isGM, ed = editing();
+  const activeEra = resolveActiveEra(A, D.eraId);
+  const eraSt = resolveEraNodeState(activeEra, w);
+  const eraMeta = ERA_STATUS_META[eraSt.status] || ERA_STATUS_META.intact;
+  const subObj = (A.subsectors || []).find(x => x.name === w.sub);
+  const hero = renderPlanetHero3D(w, {
+    era: activeEra,
+    lost: eraSt.lost,
+    refCode: `REF // ${String(w.id || "WLD").toUpperCase()}`
+  }) + renderClearanceBar();
+  const metaHtml = renderMetaGrid([
+    { label: "Степень десятины", value: w.tithe || "—" },
+    { label: "Лояльность", value: w.loyalty || "Империум" },
+    { label: "Население", value: w.population || "Неизвестно" },
+    { label: activeEra ? `Статус · ${activeEra.code || activeEra.label}` : "Статус", value: eraSt.statusText || eraMeta.label, color: eraMeta.color }
+  ]);
+  const tabSummary = `
+    ${metaHtml}
+    ${renderLoreProse(w.desc, "Архивная сводка по этому миру ещё не внесена.")}
+    ${ed ? ixSec("Правка ГМа", `
+      ${renderNodeEraStatusPicker(w, A)}
+      <div class="sx-btns">
+        <button type="button" data-act="world-to-system" class="go" data-tooltip="Создать полноценного актёра Звёздной Системы для игры в этой точке"><i class="fa-solid fa-sun"></i>Сделать игровой системой</button>
+        <button type="button" data-act="del-shape" class="bad"><i class="fa-solid fa-trash"></i>Удалить</button>
+      </div>`) : ""}`;
+  const linkCount = (A.routes || []).filter(r => (r.a === w.id || r.b === w.id) && (isGM || !r.gmOnly)).length;
   return ixFrame({
-    key: "world", kind: "world", crumbs: [crumbSector(ctx)],
-    icon: `<span class="ix-sw"><i class="fa-solid fa-earth-europe"></i></span>`,
-    title: w.name, sub: w.type || "Метка мира",
-    tabs: [{ key: "main", label: "Обзор", icon: "fa-scroll", html: body }]
+    key: "world", kind: "world", accent: eraSt.lost ? "#e65c64" : "#e8c87a",
+    hero,
+    crumbs: [crumbSector(ctx), w.sub ? { label: w.sub, data: subObj ? { pick: "subsector", id: subObj.id } : null } : null],
+    icon: `<span class="ix-sw"><i class="fa-solid ${eraSt.lost ? "fa-skull" : "fa-earth-europe"}"></i></span>`,
+    title: `${w.capital || w.key ? "✠ " : ""}${w.name}`,
+    sub: `${w.type || "Мир Империума"}${w.sub ? ` · ${w.sub}` : ""}`,
+    badges: [
+      eraSt.lost ? ixBadge("Разрушен / Потерян", "bad", "fa-skull") : "",
+      eraSt.besieged ? ixBadge("В осаде", "gold", "fa-fire") : "",
+      eraSt.warpCut ? ixBadge("Отрезан бурей", "dim", "fa-hurricane") : ""
+    ],
+    acts: [
+      { act: "world-center", icon: "fa-crosshairs", label: "Показать" },
+      isGM ? { act: "world-to-system", icon: "fa-sun", label: "В игровую систему", tip: "Превратить в актёра Звёздной Системы" } : null
+    ].filter(Boolean),
+    tabs: [
+      { key: "main", label: "Сводка", icon: "fa-scroll", html: tabSummary },
+      { key: "ways", label: "Связи", icon: "fa-diagram-project", count: linkCount || null, html: renderConstellationTab(w.id, ctx) },
+      { key: "chron", label: "Хроника", icon: "fa-hourglass-half", html: renderChronicleTab(w.id, ctx, isGM) }
+    ], tab: tabOf("world")
   });
 }

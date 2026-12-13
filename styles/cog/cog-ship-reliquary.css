@@ -101,11 +101,29 @@ html.wh-theme-chaos.wh-accent-undivided .application.wh-cog.wh-holo.ship .shx {
   --shx-role-col: #ecc060;
 }
 
-html.wh-mode-amber .application.wh-cog.wh-holo.ship .shx {
+html.wh-mode-amber .application.wh-cog.wh-holo.ship .shx,
+html.wh-mode-amber[data-wh-screen-mode="amber"] .application.wh-cog.wh-holo.ship .shx {
   --ok: #f0b248; --cy: #ffd278; --shx-rad: #f0b248; --shx-arc: #f5c768; --shx-role-col: #ffc45c;
 }
-html.wh-mode-contrast .application.wh-cog.wh-holo.ship .shx {
+html.wh-mode-contrast .application.wh-cog.wh-holo.ship .shx,
+html.wh-mode-contrast[data-wh-screen-mode="contrast"] .application.wh-cog.wh-holo.ship .shx {
   --ok: #ffffff; --cy: #ffffff; --warn: #ffe58f; --shx-rad: #ffffff; --shx-arc: #ffe58f; --shx-role-col: #7ae2ff;
+}
+html.wh-mode-cyan .application.wh-cog.wh-holo.ship .shx,
+html.wh-mode-cyan[data-wh-screen-mode="cyan"] .application.wh-cog.wh-holo.ship .shx {
+  --ok: #46c8ff; --cy: #cdeeff; --shx-rad: #46c8ff; --shx-arc: #76d8ff; --shx-role-col: #82dcff;
+}
+html.wh-mode-darkgreen .application.wh-cog.wh-holo.ship .shx,
+html.wh-mode-darkgreen[data-wh-screen-mode="darkgreen"] .application.wh-cog.wh-holo.ship .shx {
+  --ok: #329958; --cy: #a9dbb8; --shx-rad: #329958; --shx-arc: #58b878; --shx-role-col: #78cc94;
+}
+html.wh-mode-crimson .application.wh-cog.wh-holo.ship .shx,
+html.wh-mode-crimson[data-wh-screen-mode="crimson"] .application.wh-cog.wh-holo.ship .shx {
+  --ok: #eb4d4b; --cy: #ffd0ce; --shx-rad: #eb4d4b; --shx-arc: #ff8a88; --shx-role-col: #ff9c9a;
+}
+html.wh-mode-violet .application.wh-cog.wh-holo.ship .shx,
+html.wh-mode-violet[data-wh-screen-mode="violet"] .application.wh-cog.wh-holo.ship .shx {
+  --ok: #b378ff; --cy: #ebd8ff; --shx-rad: #b378ff; --shx-arc: #cc9eff; --shx-role-col: #d8b5ff;
 }
 
 /* ── 2. КОРПУС ОКНА ЧАРЛИСТА КОРАБЛЯ: 7-ТЕМНАЯ ЖИВОПИСНАЯ РАМА И СОБОРНЫЙ ФОН ── */

@@ -1,0 +1,604 @@
+// module/apps/sector/planet-3d.mjs
+// Процедурный WebGL2-рендерер 3D-планет, газовых гигантов с кольцами, звёзд и чёрных дыр
+// (аналитический рейтрейсинг сфер и колец с 3D-FBM рельефом, облаками, ночными огнями ульев,
+// тенью планеты на кольцах, Френель-атмосферой и трещинами расколотых миров).
+
+import { hashStr } from "./geometry.mjs";
+
+const FULLSCREEN_VS = `#version 300 es
+precision highp float;
+out vec2 vUv;
+void main() {
+  vec2 pos = vec2((gl_VertexID == 1) ? 3.0 : -1.0, (gl_VertexID == 2) ? 3.0 : -1.0);
+  vUv = pos * 0.5 + 0.5;
+  gl_Position = vec4(pos, 0.0, 1.0);
+}
+`;
+
+// Единый мощный 3D-рейтрейсер планеты / газового гиганта / звезды / чёрной дыры
+const PLANET_FS = `#version 300 es
+precision highp float;
+
+in vec2 vUv;
+out vec4 outColor;
+
+uniform vec2 uRes;
+uniform float uTime;
+uniform float uSeed;
+uniform float uSpin;
+uniform float uTilt;
+uniform int uKind;     // 0:terra/agri, 1:hive/throne, 2:forge/mars, 3:ice, 4:lava/death, 5:desert, 6:gas, 7:ocean, 8:shrine/fortress, 9:barren/dead, 10:star, 11:blackhole
+uniform int uHasRing;  // 0 | 1
+uniform int uShattered;// 0 | 1 (расколотый / Экстерминатус мир)
+uniform vec3 uColA;    // основной цвет поверхности / моря / ядра
+uniform vec3 uColB;    // цвет континентов / полос / коры
+uniform vec3 uAtmoCol; // цвет атмосферы / короны / огней
+
+float hash31(vec3 p) {
+  p = fract(p * 0.1031);
+  p += dot(p, p.yzx + 33.33);
+  return fract((p.x + p.y) * p.z);
+}
+
+float noise3(vec3 p) {
+  vec3 i = floor(p);
+  vec3 f = fract(p);
+  vec3 u = f * f * (3.0 - 2.0 * f);
+  float n000 = hash31(i + vec3(0,0,0));
+  float n100 = hash31(i + vec3(1,0,0));
+  float n010 = hash31(i + vec3(0,1,0));
+  float n110 = hash31(i + vec3(1,1,0));
+  float n001 = hash31(i + vec3(0,0,1));
+  float n101 = hash31(i + vec3(1,0,1));
+  float n011 = hash31(i + vec3(0,1,1));
+  float n111 = hash31(i + vec3(1,1,1));
+  return mix(
+    mix(mix(n000, n100, u.x), mix(n010, n110, u.x), u.y),
+    mix(mix(n001, n101, u.x), mix(n011, n111, u.x), u.y),
+    u.z
+  );
+}
+
+float fbm3(vec3 p) {
+  float v = 0.0;
+  float a = 0.52;
+  for (int i = 0; i < 5; i++) {
+    v += a * noise3(p);
+    p = p * 2.07 + vec3(13.1, 7.7, 19.3);
+    a *= 0.49;
+  }
+  return v;
+}
+
+float ridged3(vec3 p) {
+  float v = 0.0;
+  float a = 0.55;
+  for (int i = 0; i < 4; i++) {
+    float n = 1.0 - abs(noise3(p) * 2.0 - 1.0);
+    v += a * n * n;
+    p = p * 2.15 + vec3(5.3, 17.1, 11.7);
+    a *= 0.48;
+  }
+  return v;
+}
+
+vec3 rotY(vec3 p, float a) {
+  float c = cos(a), s = sin(a);
+  return vec3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c);
+}
+
+vec3 rotX(vec3 p, float a) {
+  float c = cos(a), s = sin(a);
+  return vec3(p.x, p.y * c - p.z * s, p.y * s + p.z * c);
+}
+
+vec3 aces(vec3 x) {
+  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+
+void main() {
+  vec2 aspect = vec2(uRes.x / max(uRes.y, 1.0), 1.0);
+  // Слегка приподнимаем сферу в баннере досье, если экран широкий (эффект Cartographia40K)
+  vec2 uv = (vUv * 2.0 - 1.0) * aspect;
+  float wideHero = smoothstep(1.35, 1.95, aspect.x);
+  uv.y -= wideHero * 0.16;
+
+  vec3 ro = vec3(0.0, 0.0, 3.05);
+  vec3 rd = normalize(vec3(uv * 0.58, -1.0));
+
+  // Деликатный глубокий космос за сферой: редкие чёткие звёзды без «снега»
+  vec2 stCell = floor(gl_FragCoord.xy / 18.0);
+  vec2 stLocal = fract(gl_FragCoord.xy / 18.0);
+  float stSeed = hash31(vec3(stCell, uSeed));
+  vec2 stPos = vec2(hash31(vec3(stCell, uSeed + 13.0)), hash31(vec3(stCell, uSeed + 29.0))) * 0.7 + 0.15;
+  float stDist = length(stLocal - stPos) * 18.0;
+  float stOn = step(0.84, stSeed);
+  float stGlow = stOn * exp(-stDist * stDist * 0.95) * (0.35 + 0.65 * fract(stSeed * 37.3));
+  vec3 stTint = mix(vec3(0.76, 0.86, 1.0), vec3(1.0, 0.90, 0.72), fract(stSeed * 19.7));
+  vec3 bg = vec3(0.012, 0.017, 0.028) + uAtmoCol * (0.065 * exp(-dot(uv, uv) * 1.05)) + stTint * stGlow;
+
+  float R = 1.0;
+  float b = dot(ro, rd);
+  float c = dot(ro, ro) - R * R;
+  float h = b * b - c;
+
+  vec3 lightDir = normalize(vec3(0.68, 0.42, 0.60));
+  vec3 seedVec = vec3(fract(uSeed * 0.013) * 19.0, fract(uSeed * 0.029) * 23.0, fract(uSeed * 0.047) * 17.0);
+
+  // Чёрная дыра (релятивистское линзирование + наклонный аккреционный диск)
+  if (uKind == 11) {
+    vec3 ringN = normalize(vec3(0.14, 0.92, 0.36));
+    float denom = dot(rd, ringN);
+    vec3 col = bg;
+    // Задняя и передняя части аккреционного диска + гравитационный ореол
+    float dCenter = length(cross(ro, rd));
+    float photonRing = exp(-pow((dCenter - 0.52) * 16.0, 2.0)) * 2.1;
+    float outerLens = exp(-pow((dCenter - 0.62) * 4.5, 2.0)) * 0.65;
+    col += mix(uColA, vec3(1.0, 0.93, 0.78), 0.55) * (photonRing + outerLens);
+    if (abs(denom) > 0.002) {
+      float tRing = -dot(ro, ringN) / denom;
+      if (tRing > 0.0) {
+        vec3 rp = ro + rd * tRing;
+        float rr = length(rp);
+        if (rr > 0.56 && rr < 1.85) {
+          float ang = atan(rp.z, rp.x) + uTime * 0.65 + (2.4 / (rr + 0.15));
+          float band = fbm3(vec3(cos(ang) * rr * 2.5, sin(ang) * rr * 2.5, rr * 4.2));
+          float env = smoothstep(0.56, 0.74, rr) * (1.0 - smoothstep(1.18, 1.85, rr));
+          float doppler = 0.72 + 0.42 * clamp(rp.x / max(rr, 0.1), -1.0, 1.0);
+          vec3 diskCol = mix(uColB, vec3(1.0, 0.92, 0.76), smoothstep(0.35, 0.85, band)) * doppler;
+          // Затеняем заднюю часть за горизонтом событий
+          float behind = step(0.0, rp.z);
+          float holeMask = smoothstep(0.46, 0.52, dCenter);
+          float visDisk = mix(holeMask, 1.0, behind);
+          col += diskCol * env * (0.65 + band * 1.25) * visDisk;
+        }
+      }
+    }
+    // Чёрный горизонт событий
+    float hole = 1.0 - smoothstep(0.46, 0.50, dCenter);
+    col = mix(col, vec3(0.004, 0.005, 0.009), hole);
+    outColor = vec4(aces(col), 1.0);
+    return;
+  }
+
+  // Пересечение с кольцами (для газовых гигантов и окольцованных миров)
+  vec3 ringN = normalize(vec3(0.18, 0.91, 0.37));
+  float tSphere = (h >= 0.0) ? (-b - sqrt(h)) : 1e9;
+  vec4 ringBack = vec4(0.0);
+  vec4 ringFront = vec4(0.0);
+  if (uHasRing == 1) {
+    float denom = dot(rd, ringN);
+    if (abs(denom) > 0.002) {
+      float tR = -dot(ro, ringN) / denom;
+      if (tR > 0.0) {
+        vec3 rp = ro + rd * tR;
+        float rr = length(rp);
+        if (rr > 1.24 && rr < 2.08) {
+          float bands = sin(rr * 38.0 + uSeed) * 0.5 + 0.5;
+          float fine = fbm3(vec3(rr * 11.0, atan(rp.z, rp.x) * 0.8, uSeed * 0.1));
+          float env = smoothstep(1.24, 1.36, rr) * (1.0 - smoothstep(1.86, 2.08, rr));
+          float cassini = 1.0 - smoothstep(0.01, 0.055, abs(rr - 1.66)) * 0.78;
+          // Тень планеты на кольце!
+          float bSh = dot(rp, lightDir);
+          float cSh = dot(rp, rp) - R * R;
+          float inShadow = (bSh < 0.0 && (bSh * bSh - cSh) > 0.0) ? 0.16 : 1.0;
+          vec3 rCol = mix(uColB * 0.78, uAtmoCol * 1.15, bands * 0.5 + fine * 0.5) * (0.45 + 0.75 * inShadow);
+          float rAlpha = clamp(env * cassini * (0.34 + bands * 0.34 + fine * 0.25), 0.0, 0.84);
+          if (tR < tSphere) ringFront = vec4(rCol, rAlpha);
+          else ringBack = vec4(rCol, rAlpha);
+        }
+      }
+    }
+  }
+
+  vec3 col = mix(bg, ringBack.rgb, ringBack.a);
+
+  // Мягкое внешнее свечение атмосферы / солнечной короны вокруг лимба
+  float dRim = length(cross(ro, rd));
+  if (uKind == 10) {
+    float corona = exp(-max(0.0, dRim - 0.96) * 4.2) * 1.15;
+    float rays = 0.75 + 0.25 * fbm3(vec3(uv * 3.5, uTime * 0.25));
+    col += uAtmoCol * corona * rays;
+  } else {
+    float halo = exp(-max(0.0, dRim - 0.98) * 9.5) * 0.42;
+    col += uAtmoCol * halo;
+  }
+
+  if (h >= 0.0) {
+    vec3 hitP = ro + rd * tSphere;
+    vec3 N = normalize(hitP);
+    vec3 V = -rd;
+    vec3 P = rotY(rotX(N, uTilt), uSpin + uTime * 0.14);
+    float ndl = dot(N, lightDir);
+    float diff = smoothstep(-0.14, 0.92, ndl);
+    float night = 1.0 - smoothstep(-0.22, 0.16, ndl);
+    float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.1);
+
+    if (uKind == 10) {
+      // 3D кипящая плазма звезды с конвективными гранулами и потемнением к краю
+      float gran = fbm3(P * 5.8 + seedVec + vec3(uTime * 0.22, -uTime * 0.15, 0.0));
+      float flare = ridged3(P * 3.4 - vec3(uTime * 0.18));
+      float limb = pow(clamp(dot(N, V), 0.0, 1.0), 0.42);
+      vec3 sCol = mix(uColB, uColA, clamp(gran * 0.8 + flare * 0.45, 0.0, 1.0));
+      sCol = mix(sCol, vec3(1.0, 0.98, 0.92), smoothstep(0.62, 0.95, gran + flare * 0.35));
+      col = sCol * (0.75 + 0.95 * limb) + uAtmoCol * fres * 0.85;
+    } else {
+      // Рельеф и процедурный бамп
+      float e = 0.025;
+      float f0 = fbm3(P * 3.2 + seedVec);
+      float fDetail = fbm3(P * 9.2 + seedVec * 1.4);
+      float ridge = ridged3(P * 4.6 + seedVec * 0.8);
+      float fx = fbm3((P + vec3(e, 0, 0)) * 3.2 + seedVec) - f0;
+      float fy = fbm3((P + vec3(0, e, 0)) * 3.2 + seedVec) - f0;
+      vec3 Nb = normalize(N - vec3(fx, fy, 0.0) * 1.45);
+      float bDiff = smoothstep(-0.12, 0.95, dot(Nb, lightDir));
+      vec3 H = normalize(lightDir + V);
+      float spec = pow(clamp(dot(Nb, H), 0.0, 1.0), 28.0);
+
+      vec3 surf = uColA;
+      float specMask = 0.06;
+      vec3 emissive = vec3(0.0);
+      float cloudAmt = 0.0;
+
+      if (uKind == 1) {
+        // Мир-улей / Тронный мир (Терра / Рэнос / Армагеддон): металлический экуменополис + золотые паутины огней на ночной стороне!
+        float plate = smoothstep(0.32, 0.68, f0 * 0.65 + fDetail * 0.35);
+        float trenches = smoothstep(0.45, 0.82, ridge);
+        surf = mix(uColA * 0.62, uColB * 0.95, plate);
+        surf = mix(surf, uColB * 1.22, trenches * 0.42);
+        float web = pow(clamp(ridged3(P * 10.5 + seedVec), 0.0, 1.0), 3.4);
+        float hubs = smoothstep(0.54, 0.84, fDetail);
+        emissive = vec3(1.0, 0.74, 0.34) * (web * 1.25 + hubs * 0.55) * (night * 1.15 + 0.18);
+        cloudAmt = 0.18;
+      } else if (uKind == 2) {
+        // Мир-кузница (Марс / Феррум-Ноктис): ржавые каньоны, индустриальные плиты, оранжевые жерла кузниц
+        float dust = smoothstep(0.28, 0.76, f0 * 0.7 + ridge * 0.3);
+        surf = mix(uColA * 0.75, uColB * 1.1, dust);
+        float vents = pow(clamp(ridged3(P * 10.0 + seedVec), 0.0, 1.0), 5.2);
+        emissive = vec3(1.0, 0.44, 0.14) * vents * (night * 1.15 + 0.28);
+        cloudAmt = 0.15;
+      } else if (uKind == 3) {
+        // Ледяной мир (Фенрис / Валхалла): ледники, трещины, хрустальный блик
+        float ice = smoothstep(0.30, 0.74, f0);
+        surf = mix(uColA * 0.82, uColB * 1.18, ice);
+        surf = mix(surf, uAtmoCol * 0.7, smoothstep(0.55, 0.85, ridge) * 0.35);
+        specMask = 0.35;
+        cloudAmt = 0.26;
+      } else if (uKind == 4) {
+        // Вулканический / Мир смерти: базальтовая кора + пылающие реки лавы
+        float crust = smoothstep(0.32, 0.70, f0);
+        surf = mix(uColA * 0.45, uColB * 0.75, crust);
+        float lava = pow(clamp(ridged3(P * 6.8 + seedVec + vec3(uTime * 0.02)), 0.0, 1.0), 3.6);
+        emissive = vec3(1.0, 0.34, 0.08) * lava * 1.65;
+        cloudAmt = 0.12;
+      } else if (uKind == 5) {
+        // Пустынный мир (Талларн): барханы и скальные плато
+        float dune = fbm3(vec3(P.x * 5.2, P.y * 9.5, P.z * 5.2) + seedVec);
+        surf = mix(uColA * 0.82, uColB * 1.14, smoothstep(0.28, 0.78, dune * 0.65 + f0 * 0.35));
+        cloudAmt = 0.10;
+      } else if (uKind == 6) {
+        // Газовый гигант: динамические широтные полосы и вихри штормов
+        float turb = fbm3(P * 4.4 + seedVec + vec3(uTime * 0.06, 0.0, 0.0));
+        float lat = sin((P.y * 8.5 + turb * 2.4) * 1.6) * 0.5 + 0.5;
+        float storm = exp(-dot(P - normalize(vec3(0.45, -0.22, 0.86)), P - normalize(vec3(0.45, -0.22, 0.86))) * 24.0);
+        surf = mix(uColA, uColB, smoothstep(0.18, 0.86, lat));
+        surf = mix(surf, uAtmoCol * 1.25, storm * 0.55);
+        bDiff = diff;
+        cloudAmt = 0.0;
+      } else if (uKind == 7 || uKind == 0) {
+        // Обитаемый / Агримир / Океанический мир: океаны + живые континенты + полярные шапки + облака
+        float seaLevel = (uKind == 7) ? 0.62 : 0.47;
+        float land = smoothstep(seaLevel - 0.03, seaLevel + 0.05, f0 * 0.75 + fDetail * 0.25);
+        vec3 ocean = mix(uColA * 0.65, uColA * 1.15, fDetail);
+        vec3 cont = mix(uColB * 0.78, uColB * 1.18, ridge);
+        float polar = smoothstep(0.74, 0.90, abs(P.y) + (f0 - 0.5) * 0.14);
+        surf = mix(ocean, cont, land);
+        surf = mix(surf, vec3(0.88, 0.92, 0.96), polar * 0.82);
+        specMask = mix(0.42, 0.05, land);
+        cloudAmt = 0.42;
+      } else if (uKind == 8) {
+        // Мир-крепость / Святыня: мраморные бастионы + тонкие золотые огни цитаделей
+        float rock = smoothstep(0.28, 0.74, f0 * 0.65 + ridge * 0.35);
+        surf = mix(uColA * 0.76, uColB * 1.08, rock);
+        float forts = pow(clamp(fDetail, 0.0, 1.0), 4.8);
+        emissive = uAtmoCol * forts * (night * 0.8 + 0.15);
+        cloudAmt = 0.22;
+      } else {
+        // Мёртвый / Безжизненный камень и кратеры
+        float craters = ridged3(P * 7.5 + seedVec);
+        surf = mix(uColA * 0.72, uColB * 1.05, smoothstep(0.25, 0.80, f0 * 0.6 + craters * 0.4));
+        cloudAmt = 0.0;
+      }
+
+      // Расколотый мир (Экстерминатус / Кадия M42): пылающие багровые трещины сквозь кору!
+      if (uShattered == 1) {
+        float crack = pow(clamp(ridged3(P * 5.2 + seedVec * 0.7), 0.0, 1.0), 5.0);
+        surf *= 0.68;
+        emissive += vec3(1.0, 0.28, 0.16) * crack * 2.4;
+      }
+
+      vec3 lit = surf * (0.045 + bDiff * 1.06) + vec3(1.0, 0.96, 0.90) * spec * specMask * diff + emissive;
+
+      // Слой дрейфующих 3D-облаков
+      if (cloudAmt > 0.01) {
+        vec3 Pc = rotY(P, uTime * 0.045);
+        float cl = smoothstep(0.48, 0.80, fbm3(Pc * 4.5 + seedVec * 1.9));
+        lit = mix(lit, vec3(0.94, 0.96, 0.98) * (0.06 + diff * 1.02), cl * cloudAmt);
+      }
+
+      // Френель-атмосфера по краю диска (усилена на освещённой стороне)
+      lit += uAtmoCol * fres * (0.20 + diff * 0.78);
+      col = lit;
+    }
+  }
+
+  // Передняя половина колец поверх сферы
+  col = mix(col, ringFront.rgb, ringFront.a);
+  outColor = vec4(aces(col), 1.0);
+}
+`;
+
+export const PLANET_PRESETS = Object.freeze({
+  terra:    { kind: 0, colA: [0.10, 0.24, 0.42], colB: [0.22, 0.36, 0.24], atmo: [0.38, 0.66, 0.98], ring: 0 },
+  hive:     { kind: 1, colA: [0.24, 0.22, 0.20], colB: [0.50, 0.44, 0.36], atmo: [0.82, 0.68, 0.42], ring: 0 },
+  forge:    { kind: 2, colA: [0.42, 0.16, 0.10], colB: [0.68, 0.30, 0.16], atmo: [0.92, 0.46, 0.24], ring: 0 },
+  ice:      { kind: 3, colA: [0.24, 0.44, 0.64], colB: [0.76, 0.86, 0.95], atmo: [0.56, 0.82, 1.00], ring: 0 },
+  lava:     { kind: 4, colA: [0.16, 0.11, 0.10], colB: [0.34, 0.22, 0.18], atmo: [0.95, 0.36, 0.14], ring: 0 },
+  desert:   { kind: 5, colA: [0.52, 0.36, 0.20], colB: [0.78, 0.60, 0.36], atmo: [0.92, 0.74, 0.48], ring: 0 },
+  gas:      { kind: 6, colA: [0.46, 0.34, 0.24], colB: [0.80, 0.66, 0.48], atmo: [0.88, 0.72, 0.50], ring: 1 },
+  gasCold:  { kind: 6, colA: [0.20, 0.36, 0.58], colB: [0.54, 0.74, 0.90], atmo: [0.54, 0.78, 0.98], ring: 1 },
+  gasWarp:  { kind: 6, colA: [0.34, 0.18, 0.46], colB: [0.68, 0.38, 0.74], atmo: [0.82, 0.46, 0.92], ring: 1 },
+  ocean:    { kind: 7, colA: [0.08, 0.28, 0.48], colB: [0.18, 0.44, 0.34], atmo: [0.36, 0.72, 1.00], ring: 0 },
+  fortress: { kind: 8, colA: [0.24, 0.28, 0.34], colB: [0.50, 0.54, 0.60], atmo: [0.62, 0.74, 0.92], ring: 0 },
+  shrine:   { kind: 8, colA: [0.42, 0.36, 0.26], colB: [0.78, 0.70, 0.52], atmo: [0.96, 0.84, 0.52], ring: 0 },
+  barren:   { kind: 9, colA: [0.26, 0.26, 0.28], colB: [0.48, 0.46, 0.44], atmo: [0.46, 0.52, 0.62], ring: 0 },
+  starGold: { kind: 10, colA: [1.00, 0.84, 0.48], colB: [0.92, 0.46, 0.14], atmo: [1.00, 0.78, 0.38], ring: 0 },
+  starBlue: { kind: 10, colA: [0.78, 0.92, 1.00], colB: [0.32, 0.58, 0.98], atmo: [0.54, 0.82, 1.00], ring: 0 },
+  starRed:  { kind: 10, colA: [1.00, 0.54, 0.28], colB: [0.76, 0.16, 0.10], atmo: [0.98, 0.38, 0.20], ring: 0 },
+  blackHole:{ kind: 11, colA: [1.00, 0.68, 0.28], colB: [0.78, 0.26, 0.08], atmo: [0.95, 0.62, 0.28], ring: 0 }
+});
+
+/** Подбирает 3D-пресет сферы по данным системы, мира или небесного тела. */
+export function resolvePlanet3DSpec(src = {}, opts = {}) {
+  const role = String(src.role || src.worldClass || src.planetKind || "").toLowerCase();
+  const starClass = String(src.starClass || "").toLowerCase();
+  const nameTxt = String(src.name || "").toLowerCase();
+  const bodyType = String(src.bodyType || "").toLowerCase();
+  const climate = String(src.climate || "").toLowerCase();
+  const shattered = !!(opts.lost || src.lost);
+
+  let key = "hive";
+  if (bodyType === "star" || opts.asStar || starClass === "blackhole") {
+    if (starClass === "blackhole") key = "blackHole";
+    else if (["bluegiant", "pulsar", "neutronstar", "whitestar", "whitedwarf"].includes(starClass)) key = "starBlue";
+    else if (["reddwarf", "redgiant", "flarestar", "protostar"].includes(starClass)) key = "starRed";
+    else key = "starGold";
+  } else if (bodyType === "gasgiant" || role === "gas") {
+    key = climate === "ice" || /холод|лед|борей/i.test(nameTxt) ? "gasCold"
+      : /варп|фиолет|пурпур/i.test(nameTxt) ? "gasWarp" : "gas";
+  } else if (role === "forge" || /марс|кузн|риза|стиги|метал|грай|люций|феррум/i.test(nameTxt)) {
+    key = "forge";
+  } else if (role === "hive" || role === "capital" || /терра|армагеддон|некромунда|рэнос/i.test(nameTxt)) {
+    key = "hive";
+  } else if (role === "fortress" || /кадия|титан|вигилус|криг|мракодол|мордия/i.test(nameTxt)) {
+    key = "fortress";
+  } else if (role === "shrine" || /офелия|макрагг|венец|собор/i.test(nameTxt)) {
+    key = role === "shrine" ? "shrine" : "terra";
+  } else if (role === "agri" || /жатва|калт|катачан/i.test(nameTxt)) {
+    key = "terra";
+  } else if (climate === "ice" || /фенрис|валхал|востро|инвит|лед/i.test(nameTxt)) {
+    key = "ice";
+  } else if (climate === "burning" || role === "death" || /ноктюрн|баал|горнило|лавов|тартар/i.test(nameTxt)) {
+    key = "lava";
+  } else if (/талларн|пустын|песок/i.test(nameTxt)) {
+    key = "desert";
+  } else if (role === "ocean" || /океан|затон|мор/i.test(nameTxt)) {
+    key = "ocean";
+  } else if (role === "shipyard" || role === "beacon" || /луна|гидрафур|бакка|верф|маяк/i.test(nameTxt)) {
+    key = "barren";
+  } else if (shattered) {
+    key = "lava";
+  }
+
+  const base = PLANET_PRESETS[key] || PLANET_PRESETS.hive;
+  const seed = (hashStr(String(src.id || src.name || key)) % 9973) + 17;
+  const hasRing = opts.hasRing != null ? (opts.hasRing ? 1 : 0) : (base.ring || (/кольц|ring/i.test(String(src.description || "")) ? 1 : 0));
+  return { ...base, key, seed, hasRing, shattered: shattered ? 1 : 0 };
+}
+
+function compile(gl, type, src) {
+  const sh = gl.createShader(type);
+  gl.shaderSource(sh, src);
+  gl.compileShader(sh);
+  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+    const log = gl.getShaderInfoLog(sh) || "planet shader compile error";
+    gl.deleteShader(sh);
+    throw new Error(log);
+  }
+  return sh;
+}
+
+/** Лёгкий переиспользуемый WebGL2-рендерер 3D-планеты для досье (поддерживает вращение мышью). */
+export class DossierPlanet3D {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.gl = null;
+    this.prog = null;
+    this.u = null;
+    this.vao = null;
+    this.raf = 0;
+    this.lastNow = 0;
+    this.time = 0;
+    this.spinOffset = 0;
+    this.tiltOffset = 0.18;
+    this.spec = PLANET_PRESETS.hive;
+    this.drag = null;
+    this.disposed = false;
+    this._initGL();
+    this._wireDrag();
+  }
+
+  _initGL() {
+    try {
+      const gl = this.canvas.getContext("webgl2", { antialias: true, alpha: false, depth: false, stencil: false, powerPreference: "low-power" });
+      if (!gl) return;
+      const vs = compile(gl, gl.VERTEX_SHADER, FULLSCREEN_VS);
+      const fs = compile(gl, gl.FRAGMENT_SHADER, PLANET_FS);
+      const prog = gl.createProgram();
+      gl.attachShader(prog, vs);
+      gl.attachShader(prog, fs);
+      gl.linkProgram(prog);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { gl.deleteProgram(prog); return; }
+      this.gl = gl;
+      this.prog = prog;
+      this.vao = gl.createVertexArray();
+      const names = ["uRes", "uTime", "uSeed", "uSpin", "uTilt", "uKind", "uHasRing", "uShattered", "uColA", "uColB", "uAtmoCol"];
+      this.u = Object.fromEntries(names.map(n => [n, gl.getUniformLocation(prog, n)]));
+    } catch (err) {
+      console.warn("warhammer-dbc | DossierPlanet3D fallback:", err);
+      this.gl = null;
+    }
+  }
+
+  _wireDrag() {
+    const c = this.canvas;
+    this._onDown = ev => {
+      if (ev.button !== 0) return;
+      this.drag = { x: ev.clientX, y: ev.clientY, spin: this.spinOffset, tilt: this.tiltOffset };
+      c.setPointerCapture?.(ev.pointerId);
+    };
+    this._onMove = ev => {
+      if (!this.drag) return;
+      this.spinOffset = this.drag.spin + (ev.clientX - this.drag.x) * 0.012;
+      this.tiltOffset = Math.max(-0.85, Math.min(0.85, this.drag.tilt + (ev.clientY - this.drag.y) * 0.009));
+      this.renderOnce();
+    };
+    this._onUp = () => { this.drag = null; };
+    c.addEventListener("pointerdown", this._onDown);
+    c.addEventListener("pointermove", this._onMove);
+    c.addEventListener("pointerup", this._onUp);
+    c.addEventListener("pointercancel", this._onUp);
+  }
+
+  setSpec(spec) {
+    this.spec = { ...PLANET_PRESETS.hive, ...(spec || {}) };
+    this.renderOnce();
+    this.start();
+  }
+
+  renderOnce(dt = 0) {
+    if (this.disposed || !this.canvas.isConnected) { this.stop(); return; }
+    const rect = this.canvas.getBoundingClientRect();
+    const cssW = Math.max(120, Math.round(rect.width || this.canvas.clientWidth || 320));
+    const cssH = Math.max(90, Math.round(rect.height || this.canvas.clientHeight || 168));
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const pw = Math.round(cssW * dpr), ph = Math.round(cssH * dpr);
+    if (this.canvas.width !== pw || this.canvas.height !== ph) {
+      this.canvas.width = pw;
+      this.canvas.height = ph;
+    }
+    const reduced = document.documentElement?.classList?.contains("wh-anim-off");
+    if (!reduced && !this.drag) this.time = (this.time + dt) % 3600;
+
+    if (!this.gl || !this.prog) {
+      this._renderFallback2D(pw, ph);
+      return;
+    }
+    const gl = this.gl, s = this.spec;
+    gl.viewport(0, 0, pw, ph);
+    gl.useProgram(this.prog);
+    gl.bindVertexArray(this.vao);
+    gl.uniform2f(this.u.uRes, pw, ph);
+    gl.uniform1f(this.u.uTime, this.time);
+    gl.uniform1f(this.u.uSeed, s.seed || 42);
+    gl.uniform1f(this.u.uSpin, this.spinOffset);
+    gl.uniform1f(this.u.uTilt, this.tiltOffset);
+    gl.uniform1i(this.u.uKind, s.kind ?? 1);
+    gl.uniform1i(this.u.uHasRing, s.hasRing ? 1 : 0);
+    gl.uniform1i(this.u.uShattered, s.shattered ? 1 : 0);
+    gl.uniform3fv(this.u.uColA, s.colA || [0.24, 0.22, 0.20]);
+    gl.uniform3fv(this.u.uColB, s.colB || [0.50, 0.44, 0.36]);
+    gl.uniform3fv(this.u.uAtmoCol, s.atmo || [0.82, 0.68, 0.42]);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindVertexArray(null);
+  }
+
+  _renderFallback2D(w, h) {
+    const ctx = this.canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.fillStyle = "#06080f";
+    ctx.fillRect(0, 0, w, h);
+    const s = this.spec;
+    const r = Math.min(w, h) * 0.42;
+    const cx = w * 0.5, cy = h * 0.54;
+    const g = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.3, r * 0.1, cx, cy, r);
+    const cB = s.colB || [0.5, 0.45, 0.35], cA = s.colA || [0.2, 0.2, 0.25];
+    g.addColorStop(0, `rgb(${Math.round(cB[0] * 255)},${Math.round(cB[1] * 255)},${Math.round(cB[2] * 255)})`);
+    g.addColorStop(0.7, `rgb(${Math.round(cA[0] * 255)},${Math.round(cA[1] * 255)},${Math.round(cA[2] * 255)})`);
+    g.addColorStop(1, "#05070c");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+  }
+
+  start() {
+    if (this.raf || this.disposed) return;
+    if (document.documentElement?.classList?.contains("wh-anim-off")) return;
+    this.lastNow = performance.now();
+    const step = now => {
+      this.raf = 0;
+      if (this.disposed || !this.canvas.isConnected) return;
+      const dt = Math.min(0.05, Math.max(0.001, (now - this.lastNow) / 1000));
+      this.lastNow = now;
+      this.renderOnce(dt);
+      this.raf = requestAnimationFrame(step);
+    };
+    this.raf = requestAnimationFrame(step);
+  }
+
+  stop() {
+    if (this.raf) { cancelAnimationFrame(this.raf); this.raf = 0; }
+  }
+
+  dispose() {
+    this.disposed = true;
+    this.stop();
+    const c = this.canvas;
+    c.removeEventListener("pointerdown", this._onDown);
+    c.removeEventListener("pointermove", this._onMove);
+    c.removeEventListener("pointerup", this._onUp);
+    c.removeEventListener("pointercancel", this._onUp);
+    if (this.gl) {
+      if (this.prog) this.gl.deleteProgram(this.prog);
+      if (this.vao) this.gl.deleteVertexArray(this.vao);
+      this.gl = null;
+    }
+  }
+}
+
+const _activeGlobes = new WeakMap();
+
+/** Монтирует или обновляет 3D-планету на всех `<canvas data-planet3d>` внутри контейнера досье. */
+export function hydrateDossierPlanets3D(container) {
+  if (!container) return;
+  const canvases = container.querySelectorAll("canvas[data-planet3d]");
+  for (const c of canvases) {
+    let spec = null;
+    try { spec = JSON.parse(c.dataset.planet3d || "{}"); } catch { spec = null; }
+    let inst = _activeGlobes.get(c);
+    if (!inst) {
+      inst = new DossierPlanet3D(c);
+      _activeGlobes.set(c, inst);
+    }
+    inst.setSpec(spec);
+  }
+}
+
+export function disposeDossierPlanets3D(container) {
+  if (!container) return;
+  for (const c of container.querySelectorAll("canvas[data-planet3d]")) {
+    const inst = _activeGlobes.get(c);
+    if (inst) { inst.dispose(); _activeGlobes.delete(c); }
+  }
+}

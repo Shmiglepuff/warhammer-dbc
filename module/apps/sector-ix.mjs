@@ -37,7 +37,14 @@ export function ixFrame(o) {
   const sub = o.subHtml != null ? o.subHtml : (o.sub ? escOnce(o.sub) : "");
   return `<div class="ix ix-${esc(o.kind || o.key)}" style="--ac:${esc(o.accent || "var(--brass-hi)")}">
     <header class="ix-head">
-      ${crumbs.length ? `<nav class="ix-crumbs">${crumbs.map(c => c.data ? `<a${attrs(c.data)}>${escOnce(c.label)}</a>` : `<span>${escOnce(c.label)}</span>`).join(`<i class="fa-solid fa-angle-right"></i>`)}</nav>` : ""}
+      <div class="ix-toprow">
+        ${crumbs.length ? `<nav class="ix-crumbs">${crumbs.map(c => c.data ? `<a${attrs(c.data)}>${escOnce(c.label)}</a>` : `<span>${escOnce(c.label)}</span>`).join(`<i class="fa-solid fa-angle-right"></i>`)}</nav>` : `<span class="ix-eyebrow"><i>II</i> МИРОВОЕ ДОСЬЕ</span>`}
+        <span class="ix-winbtns">
+          <a data-act="insp-wide" data-tooltip="Развернуть / сузить досье"><i class="fa-solid fa-up-right-and-down-left-from-center"></i></a>
+          <a data-act="insp-collapse" data-tooltip="Свернуть досье для полного экрана"><i class="fa-solid fa-chevron-right"></i></a>
+        </span>
+      </div>
+      ${o.hero || ""}
       <div class="ix-title">${o.icon || ""}<div><b>${title}</b>${sub ? `<em>${sub}</em>` : ""}</div></div>
       ${(o.badges || []).filter(Boolean).length ? `<div class="ix-badges">${o.badges.filter(Boolean).join("")}</div>` : ""}
       ${acts.length ? `<div class="ix-acts">${acts.map(a => `<button type="button" class="${esc(a.cls || "")}"${a.act ? ` data-act="${esc(a.act)}"` : ""}${attrs(a.data)} data-tooltip="${esc(a.tip || a.label)}"><i class="fa-solid ${esc(a.icon)}"></i><span>${escOnce(a.label)}</span></button>`).join("")}</div>` : ""}
