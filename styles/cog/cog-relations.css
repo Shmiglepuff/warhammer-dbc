@@ -1447,6 +1447,11 @@ html .application.wh-rel-graph > .window-content {
   grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
   gap: 4px;
 }
+.rg-dir-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
 .rg-eq-tog {
   height: 24px !important;
   min-height: 24px !important;
@@ -1518,6 +1523,23 @@ html .application.wh-rel-graph > .window-content {
   align-items: center;
   justify-content: center;
   font-size: 13px;
+}
+.rg-pair-sep.is-btn {
+  align-self: center;
+  width: 28px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 0 !important;
+  border: 1px solid color-mix(in srgb, var(--cs-rim) 40%, transparent) !important;
+  border-radius: 50%;
+  background: rgba(6, 10, 17, 0.9) !important;
+  cursor: pointer;
+  transition: border-color 0.14s ease, transform 0.14s ease, box-shadow 0.14s ease;
+}
+.rg-pair-sep.is-btn:hover {
+  border-color: var(--cs-rim-hi) !important;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--cs-glow, #e8ca82) 48%, transparent);
+  transform: scale(1.08);
 }
 .rg-pair-node {
   display: flex !important;
@@ -1630,9 +1652,9 @@ html .application.wh-rel-graph > .window-content {
 
 .rg-leg-key {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
-  padding: 6px 6px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 8px;
+  padding: 6px 8px;
   border: 1px solid color-mix(in srgb, var(--cs-rim) 28%, transparent);
   background: linear-gradient(180deg, rgba(4, 7, 12, 0.82), rgba(7, 11, 18, 0.72));
   box-shadow: inset 0 1px 6px rgba(0, 0, 0, 0.65);
@@ -1841,10 +1863,16 @@ html .application.wh-rel-graph > .window-content {
   grid-template-columns: 1fr 1fr;
   gap: 6px;
 }
-.reld-scope-btn {
+.reld-dir-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.reld-scope-btn,
+.reld-dir-btn {
   height: 30px !important;
   min-height: 30px !important;
-  padding: 0 10px !important;
+  padding: 0 8px !important;
   border: 1px solid color-mix(in srgb, var(--cs-rim, #b8924a) 36%, transparent);
   background: rgba(6, 10, 16, 0.85);
   color: var(--cs-muted, #9aa4b6);
@@ -1854,11 +1882,16 @@ html .application.wh-rel-graph > .window-content {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   cursor: pointer;
 }
-.reld-scope-btn em { font-style: normal; opacity: 0.72; font-family: var(--cs-f-num, monospace); font-size: 10px; }
-.reld-scope-btn.is-on {
+.reld-scope-btn em,
+.reld-dir-btn em { font-style: normal; opacity: 0.72; font-family: var(--cs-f-num, monospace); font-size: 10px; }
+.reld-scope-btn.is-on,
+.reld-dir-btn.is-on {
   border-color: var(--cs-rim-hi, #e8ca82);
   background: color-mix(in srgb, var(--cs-acc, #5ab3ff) 24%, rgba(8, 13, 22, 0.96));
   color: #ffffff;

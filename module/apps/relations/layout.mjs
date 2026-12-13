@@ -226,3 +226,87 @@ export function arrangeNodesGroup(positions, nodeIds, mode = "row", { gapX = 175
   });
   return out;
 }
+
+/**
+ * Рассчитывает квадратичную кривую Безье связи `A → B` и позицию подписи `(mx, my)`.
+ * Для направленной связи (`directed: true`) точно обрезает конец кривой (метод де Кастельжо)
+ * по границе портрета и нижней таблички имени узла `B` с учётом текущего `zoom`,
+ * чтобы стрелка всегда оставалась крупной и не перекрывалась плашкой или подписью.
+ */
+export function computeEdgeCurve(ax, ay, bx, by, { curveOffset = 18, directed = false, targetLarge = false, zoom = 1 } = {}) {
+  const mx = (ax + bx) / 2;
+  const my = (ay + by) / 2;
+  const dx = bx - ax;
+  const dy = by - ay;
+  const len = Math.hypot(dx, dy) || 1;
+  const off = Math.min(Math.abs(curveOffset), len * 0.16) * (curveOffset < 0 ? -1 : 1);
+  const nx = -dy / len;
+  const ny = dx / len;
+  const cx = mx + nx * off;
+  const cy = my + ny * off;
+  const evalPt = (t) => {
+    const u = 1 - t;
+    return {
+      x: u * u * ax + 2 * u * t * cx + t * t * bx,
+      y: u * u * ay + 2 * u * t * cy + t * t * by
+    };
+  };
+
+  if (!directed || len < 42) {
+    const mid = evalPt(0.5);
+    return {
+      path: `M ${Math.round(ax)} ${Math.round(ay)} Q ${Math.round(cx)} ${Math.round(cy)} ${Math.round(bx)} ${Math.round(by)}`,
+      mx: Math.round(mid.x),
+      my: Math.round(mid.y),
+      ex: Math.round(bx),
+      ey: Math.round(by),
+      endTrim: 0
+    };
+  }
+
+  // Вектор от цели B обратно вдоль касательной кривой (учитываем реальный размер портрета и плашки имени на текущем zoom)
+  const z = Math.max(0.35, Number(zoom) || 1);
+  const inv = Math.max(0.84, Math.min(1.42, z)) / z;
+  const tdx = cx - bx;
+  const tdy = cy - by;
+  const tlen = Math.hypot(tdx, tdy) || 1;
+  const ux = tdx / tlen;
+  const uy = tdy / tlen;
+  const orbR = targetLarge ? 32 : 28;
+  const orbTrim = orbR + Math.round(8 * inv);
+  let endTrim = orbTrim;
+  if (uy > 0.18) {
+    const plateGap = 5 * Math.max(0.65, Math.min(1.8, z));
+    const plateH = 38 * Math.max(0.78, Math.min(1.75, z));
+    const plateBottomWorld = orbR + (plateGap + plateH + 12) / z;
+    const plateHalfWWorld = (74 * Math.max(0.78, Math.min(1.9, z)) + 8) / z;
+    const yExit = plateBottomWorld / uy;
+    const xExit = Math.abs(ux) > 0.01 ? (plateHalfWWorld / Math.abs(ux)) : Infinity;
+    endTrim = Math.max(orbTrim, Math.min(yExit, xExit));
+  }
+  endTrim = Math.min(endTrim, len * 0.45);
+
+  // Точная обрезка квадратичной Безье на отрезке [0, t] (1 шаг уточнения Ньютона)
+  let dt = Math.min(0.45, endTrim / len);
+  let p = evalPt(1 - dt);
+  const d0 = Math.hypot(bx - p.x, by - p.y);
+  if (d0 > 1) {
+    dt = Math.min(0.47, dt * (endTrim / d0));
+    p = evalPt(1 - dt);
+  }
+  const t = 1 - dt;
+  const qcx = ax + t * (cx - ax);
+  const qcy = ay + t * (cy - ay);
+  // Мягко сдвигаем пилюлю подписи чуть ближе к источнику, если стрелка обходит нижнюю плашку имени
+  const trimFrac = endTrim / len;
+  const labelT = trimFrac > 0.24 ? Math.max(0.34, 0.5 - (trimFrac - 0.21) * 0.72) : 0.46;
+  const lbl = evalPt(labelT);
+  return {
+    path: `M ${Math.round(ax)} ${Math.round(ay)} Q ${Math.round(qcx)} ${Math.round(qcy)} ${Math.round(p.x)} ${Math.round(p.y)}`,
+    mx: Math.round(lbl.x),
+    my: Math.round(lbl.y),
+    ex: Math.round(p.x),
+    ey: Math.round(p.y),
+    endTrim: Math.round(endTrim)
+  };
+}

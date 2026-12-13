@@ -108,23 +108,33 @@ html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-at
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.95) !important;
 }
 
-html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) > .window-header :is(.header-control, .header-button) {
-  width: 24px !important;
-  height: 24px !important;
-  min-height: 24px !important;
+html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) > .window-header > :is(.header-control, .header-button) {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 26px !important;
+  width: 26px !important;
+  height: 26px !important;
+  min-width: 26px !important;
+  min-height: 26px !important;
   padding: 0 !important;
+  margin: 0 0 0 3px !important;
   border: none !important;
   border-radius: 0 !important;
   background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat !important;
   box-shadow: none !important;
   color: var(--cs-rim-hi, var(--dlg-rim-hi)) !important;
-  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.9));
-  transition: filter 0.13s ease, color 0.13s ease, transform 0.12s ease;
+  font-size: 12px !important;
+  line-height: 1 !important;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.88)) !important;
+  transition: filter 0.14s ease, color 0.14s ease, transform 0.12s ease;
 }
-html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) > .window-header :is(.header-control, .header-button):hover {
+html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) > .window-header > :is(.header-control, .header-button):hover {
   color: #ffffff !important;
-  filter: brightness(1.25) drop-shadow(0 0 6px var(--cs-glow, var(--dlg-glow))) !important;
-  transform: scale(1.06);
+  border: none !important;
+  box-shadow: none !important;
+  filter: brightness(1.24) drop-shadow(0 0 6px var(--cs-glow, var(--dlg-glow))) !important;
+  transform: scale(1.05);
 }
 
 /* ── 3. Тело окна: текстурированный холст фракции вместо плоского синего/зелёного ── */

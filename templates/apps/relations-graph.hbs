@@ -35,10 +35,10 @@
       {{#if hasNodes}}
       <div class="rg-stage">
         <svg class="rg-edges" width="100%" height="100%" overflow="visible">
-          <defs>{{#each markerDefs as |m|}}<marker id="rg-arr-{{m.id}}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="{{m.color}}"/></marker>{{/each}}</defs>
+          <defs>{{#each markerDefs as |m|}}<marker id="rg-arr-{{m.id}}" viewBox="0 0 16 16" refX="11.5" refY="8" markerWidth="{{../markerSize}}" markerHeight="{{../markerSize}}" markerUnits="userSpaceOnUse" orient="auto"><path d="M 1.5 2 L 15.5 8 L 1.5 14 L 5 8 Z" fill="{{m.color}}" stroke="#05080f" stroke-width="1.15" stroke-linejoin="round"/></marker>{{/each}}</defs>
           <g class="rg-svg-world" transform="translate({{panX}} {{panY}}) scale({{zoom}})">
             {{#each edges as |e|}}
-            <g class="rg-edge {{#if e.isPersonal}}is-personal{{/if}} {{#if e.selected}}is-sel{{/if}} {{#if e.dimmed}}is-dim{{/if}} {{#if e.multiDim}}is-mdim{{/if}} {{#if e.gmHidden}}is-secret{{/if}}" data-edge-id="{{e.id}}" data-from="{{e.fromId}}" data-to="{{e.toId}}" data-offset="{{e.curveOffset}}" data-tooltip="{{e.tip}}">
+            <g class="rg-edge {{#if e.isPersonal}}is-personal{{/if}} {{#if e.selected}}is-sel{{/if}} {{#if e.dimmed}}is-dim{{/if}} {{#if e.multiDim}}is-mdim{{/if}} {{#if e.gmHidden}}is-secret{{/if}}" data-edge-id="{{e.id}}" data-from="{{e.fromId}}" data-to="{{e.toId}}" data-offset="{{e.curveOffset}}" data-directed="{{#unless e.mutual}}1{{/unless}}" data-tlarge="{{#if e.targetLarge}}1{{/if}}" data-tooltip="{{e.tip}}">
               <path class="rg-edge-hit" d="{{e.path}}"/>
               <path class="rg-edge-line" d="{{e.path}}" stroke="{{e.color}}" stroke-width="{{e.strokeW}}" {{#if e.gmHidden}}stroke-dasharray="7 5"{{else if e.isPersonal}}stroke-dasharray="10 4 2 4"{{/if}} {{#unless e.mutual}}marker-end="url(#rg-arr-{{e.markerKey}})"{{/unless}}/>
               <g class="rg-elbl-g" transform="translate({{e.mx}} {{e.my}})" style="pointer-events:all;cursor:pointer">
@@ -181,7 +181,7 @@
       <div class="rg-insp-box">
         <div class="rg-edge-pair">
           <button type="button" class="cg-raw rg-pair-node" data-act="sel-node" data-nid="{{selectedEdge.fromId}}"><img src="{{selectedEdge.fromImg}}" alt="" decoding="async"/><span>{{selectedEdge.fromName}}</span></button>
-          <span class="rg-pair-sep" style="color:{{selectedEdge.color}}"><i class="fa-solid {{#if selectedEdge.mutual}}fa-arrows-left-right{{else}}fa-arrow-right{{/if}}"></i></span>
+          {{#if selectedEdge.canEdit}}<button type="button" class="cg-raw rg-pair-sep is-btn" data-act="flip-edge-dir" data-edge-id="{{selectedEdge.id}}" style="color:{{selectedEdge.color}}" data-tooltip="Нажать: включить или развернуть стрелку направления"><i class="fa-solid {{#if selectedEdge.mutual}}fa-arrows-left-right{{else}}fa-arrow-right{{/if}}"></i></button>{{else}}<span class="rg-pair-sep" style="color:{{selectedEdge.color}}"><i class="fa-solid {{#if selectedEdge.mutual}}fa-arrows-left-right{{else}}fa-arrow-right{{/if}}"></i></span>{{/if}}
           <button type="button" class="cg-raw rg-pair-node" data-act="sel-node" data-nid="{{selectedEdge.toId}}"><img src="{{selectedEdge.toImg}}" alt="" decoding="async"/><span>{{selectedEdge.toName}}</span></button>
         </div>
         {{#if selectedEdge.canEdit}}
@@ -196,10 +196,15 @@
           <label class="rg-eq-fld"><span class="rg-insp-h">Официальный тип</span><select class="rg-kind-sel" data-act="set-edge-kind" data-edge-id="{{selectedEdge.id}}">{{#each selectedEdge.kindOptions as |ko|}}<option value="{{ko.key}}" {{#if ko.selected}}selected{{/if}}>{{ko.label}}</option>{{/each}}</select></label>
           {{/if}}
           <label class="rg-eq-fld"><span class="rg-insp-h">Подпись на линии</span><input type="text" class="rg-cap-in" data-act="set-edge-label" data-edge-id="{{selectedEdge.id}}" value="{{selectedEdge.label}}" maxlength="140" placeholder="{{selectedEdge.kindShort}} (Enter — сохранить)"/></label>
-          <div class="rg-eq-togs">
-            <button type="button" class="cg-raw rg-eq-tog {{#if selectedEdge.mutual}}is-on{{/if}}" data-act="toggle-mutual" data-edge-id="{{selectedEdge.id}}"><i class="fa-solid {{#if selectedEdge.mutual}}fa-arrows-left-right{{else}}fa-arrow-right{{/if}}"></i> {{#if selectedEdge.mutual}}Взаимная{{else}}Одностор.{{/if}}</button>
-            {{#if isGM}}<button type="button" class="cg-raw rg-eq-tog is-gm {{#if selectedEdge.gmHidden}}is-on{{/if}}" data-act="toggle-secret" data-edge-id="{{selectedEdge.id}}"><i class="fa-solid {{#if selectedEdge.gmHidden}}fa-eye-slash{{else}}fa-eye{{/if}}"></i> {{#if selectedEdge.gmHidden}}Скрыта{{else}}Видна{{/if}}</button>{{/if}}
+          <div class="rg-eq-fld">
+            <span class="rg-insp-h">Направление стрелки</span>
+            <div class="rg-dir-row">
+              <button type="button" class="cg-raw rg-eq-tog {{#if selectedEdge.mutual}}is-on{{/if}}" data-act="set-edge-dir" data-dir="mutual" data-edge-id="{{selectedEdge.id}}" data-tooltip="Взаимная линия без стрелки"><i class="fa-solid fa-arrows-left-right"></i> Без</button>
+              <button type="button" class="cg-raw rg-eq-tog {{#unless selectedEdge.mutual}}is-on{{/unless}}" data-act="set-edge-dir" data-dir="forward" data-edge-id="{{selectedEdge.id}}" data-tooltip="Показать стрелку: {{selectedEdge.fromName}} → {{selectedEdge.toName}}"><i class="fa-solid fa-arrow-right"></i> Стрелка</button>
+              <button type="button" class="cg-raw rg-eq-tog" data-act="set-edge-dir" data-dir="reverse" data-edge-id="{{selectedEdge.id}}" data-tooltip="Развернуть стрелку: {{selectedEdge.toName}} → {{selectedEdge.fromName}}"><i class="fa-solid fa-right-left"></i> Разверн.</button>
+            </div>
           </div>
+          {{#if isGM}}<div class="rg-eq-togs"><button type="button" class="cg-raw rg-eq-tog is-gm {{#if selectedEdge.gmHidden}}is-on{{/if}}" data-act="toggle-secret" data-edge-id="{{selectedEdge.id}}"><i class="fa-solid {{#if selectedEdge.gmHidden}}fa-eye-slash{{else}}fa-eye{{/if}}"></i> {{#if selectedEdge.gmHidden}}Скрыта от игроков{{else}}Видна игрокам{{/if}}</button></div>{{/if}}
         </div>
         {{else}}
         <div class="rg-edge-meta"><span class="rg-kind-chip" style="--rk:{{selectedEdge.color}}"><i class="fa-solid {{selectedEdge.icon}}"></i> {{#if selectedEdge.isPersonal}}Личная · {{/if}}{{selectedEdge.kindLabel}}</span>{{#if selectedEdge.gmHidden}}<span class="rg-secret-chip"><i class="fa-solid fa-eye-slash"></i> Скрыто (ГМ)</span>{{/if}}</div>
@@ -228,9 +233,10 @@
       <div class="rg-insp-box rg-legend-box">
         <div class="rg-leg-banner"><span class="rg-leg-title"><i class="fa-solid fa-scroll" aria-hidden="true"></i> КОДЕКС СВЯЗЕЙ</span>{{#if hasKindFilter}}<button type="button" class="cg-raw rg-leg-reset" data-kind="all"><i class="fa-solid fa-rotate-left"></i> Все</button>{{/if}}</div>
         <div class="rg-leg-key" aria-label="Обозначения линий на схеме">
-          <div class="rg-lkey-item"><svg viewBox="0 0 38 10" width="38" height="10"><line x1="2" y1="5" x2="36" y2="5" stroke="#c8b07a" stroke-width="2.2" stroke-linecap="round"/></svg><span>Офиц. ⇄</span></div>
-          <div class="rg-lkey-item"><svg viewBox="0 0 38 10" width="38" height="10"><line x1="2" y1="5" x2="36" y2="5" stroke="#f06ea8" stroke-width="2" stroke-dasharray="8 3 2 3" stroke-linecap="round"/></svg><span>Личная ♦</span></div>
-          <div class="rg-lkey-item"><svg viewBox="0 0 38 10" width="38" height="10"><line x1="2" y1="5" x2="36" y2="5" stroke="#e6b85c" stroke-width="2" stroke-dasharray="5 4" stroke-linecap="round"/></svg><span>Тайна ГМ ⚑</span></div>
+          <div class="rg-lkey-item"><svg viewBox="0 0 42 10" width="42" height="10"><line x1="2" y1="5" x2="40" y2="5" stroke="#c8b07a" stroke-width="2.2" stroke-linecap="round"/></svg><span>Офиц. ⇄</span></div>
+          <div class="rg-lkey-item"><svg viewBox="0 0 42 10" width="42" height="10"><line x1="2" y1="5" x2="31" y2="5" stroke="#69b8ff" stroke-width="2.2" stroke-linecap="round"/><path d="M 29 1.2 L 40 5 L 29 8.8 L 32 5 Z" fill="#69b8ff"/></svg><span>Направл. →</span></div>
+          <div class="rg-lkey-item"><svg viewBox="0 0 42 10" width="42" height="10"><line x1="2" y1="5" x2="40" y2="5" stroke="#f06ea8" stroke-width="2" stroke-dasharray="8 3 2 3" stroke-linecap="round"/></svg><span>Личная ♦</span></div>
+          <div class="rg-lkey-item"><svg viewBox="0 0 42 10" width="42" height="10"><line x1="2" y1="5" x2="40" y2="5" stroke="#e6b85c" stroke-width="2" stroke-dasharray="5 4" stroke-linecap="round"/></svg><span>Тайна ГМ ⚑</span></div>
         </div>
         <div class="rg-leg-groups">
           {{#each legendGroups as |grp|}}

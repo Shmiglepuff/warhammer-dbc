@@ -1369,7 +1369,22 @@
   font-size: 11px;
 }
 
-/* ── Баннер в стандартном окне SettingsConfig Foundry ── */
+/* ── Баннер и аккуратная вёрстка кнопок в стандартном окне SettingsConfig Foundry (v13 #client-settings / v14 #settings-config) ── */
+#settings-config .form-group button,
+#client-settings .form-group button,
+.settings-config .form-group button {
+  height: auto !important;
+  min-height: 32px;
+  padding: 5px 10px;
+  line-height: 1.25;
+  white-space: normal;
+  text-align: center;
+}
+#settings-config .form-group button > i,
+#client-settings .form-group button > i,
+.settings-config .form-group button > i {
+  flex: 0 0 auto;
+}
 .whs-config-banner {
   display: flex;
   align-items: center;
@@ -1385,6 +1400,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
 }
 .whs-cb-copy strong {
   font-family: var(--wf-engrave, "WH Forum", Georgia, serif);
@@ -1394,12 +1410,15 @@
 .whs-cb-copy span {
   font-size: 12.5px;
   color: var(--rt-muted, #97b3a4);
+  line-height: 1.35;
 }
 .whs-cb-btn {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  height: auto !important;
+  min-height: 32px;
   padding: 7px 14px;
   border-radius: 4px;
   border: 1px solid var(--rt-acc, #5bf0a8) !important;
@@ -1408,6 +1427,7 @@
   font-family: var(--wf-label, sans-serif);
   font-size: 13px;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
 }
 

@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { RELATION_KINDS, NPC_STATUSES, TRUST_SCALE, formatTrustSigned, trustLabel } from "../module/constants/relations.mjs";
-import { computeGraphLayout, selectNodesInRect, arrangeNodesGroup } from "../module/apps/relations/layout.mjs";
+import { computeGraphLayout, computeEdgeCurve, selectNodesInRect, arrangeNodesGroup } from "../module/apps/relations/layout.mjs";
 import {
   NS,
   RELATIONS_SETTING,
@@ -26,14 +26,18 @@ import { HOT_TEMPLATES, RARE_ACTOR_TABS } from "../module/helpers/template-loade
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
-test("relations constants cover all 15 kinds, 8 NPC statuses, and -3..+3 trust scale", () => {
-  assert.equal(RELATION_KINDS.length, 15);
+test("relations constants cover all 16 kinds (split Retinue & Subordinate), 8 NPC statuses, and -3..+3 trust scale", () => {
+  assert.equal(RELATION_KINDS.length, 16);
   assert.equal(NPC_STATUSES.length, 8);
   assert.equal(TRUST_SCALE.length, 7);
   const kindKeys = new Set(RELATION_KINDS.map(k => k.key));
-  for (const k of ["ally", "brotherhood", "romance", "family", "mentor", "patron", "vassal", "bond", "debt", "contact", "neutral", "suspicion", "rival", "betrayer", "enemy"]) {
+  for (const k of ["ally", "brotherhood", "romance", "family", "mentor", "patron", "vassal", "subordinate", "bond", "debt", "contact", "neutral", "suspicion", "rival", "betrayer", "enemy"]) {
     assert.ok(kindKeys.has(k), `missing relation kind ${k}`);
   }
+  const vassal = RELATION_KINDS.find(k => k.key === "vassal");
+  const subordinate = RELATION_KINDS.find(k => k.key === "subordinate");
+  assert.equal(vassal?.label, "Свита");
+  assert.equal(subordinate?.label, "Подчинённый");
   for (const k of RELATION_KINDS) {
     assert.ok(!k.short.endsWith("."), `relation kind ${k.key} short label must not be abbreviated (got ${k.short})`);
   }
@@ -325,6 +329,44 @@ test("Relations tab wiring keeps HOT_TEMPLATES <= 15, HBS < 300 LOC, and registe
   assert.match(graphHbs, /is-multi-sel/);
   assert.match(relCss, /\.rg-marquee\s*\{/);
   assert.match(relCss, /\.rg-node\.is-multi-sel \.rg-node-orb/);
+
+  // 6. Явная стрелка направления (markerUnits=userSpaceOnUse + обрезка кривой до портрета и кнопки направления)
+  assert.match(graphHbs, /markerUnits="userSpaceOnUse"/);
+  assert.match(graphHbs, /data-act="set-edge-dir"/);
+  assert.match(graphHbs, /data-act="flip-edge-dir"/);
+  assert.match(graphHbs, /data-directed="/);
+  assert.match(dialogsJs, /name="dirMode"/);
+});
+
+test("computeEdgeCurve trims directed edges cleanly outside orb and lower nameplate", () => {
+  // Взаимная связь идёт прямо к центрам узлов (endTrim = 0)
+  const mut = computeEdgeCurve(100, 300, 400, 100, { curveOffset: 16, directed: false, targetLarge: true });
+  assert.equal(mut.endTrim, 0);
+  assert.equal(mut.ex, 400);
+  assert.equal(mut.ey, 100);
+
+  // Направленная сверху вниз (к портрету цели сверху) — обрезка строго по радиусу орба (36 / 40 при zoom=1)
+  const topNpc = computeEdgeCurve(200, 50, 200, 350, { curveOffset: 0, directed: true, targetLarge: false, zoom: 1 });
+  assert.equal(topNpc.endTrim, 36);
+  assert.ok(Math.abs(Math.hypot(200 - topNpc.ex, 350 - topNpc.ey) - 36) <= 2);
+
+  const topParty = computeEdgeCurve(200, 50, 200, 350, { curveOffset: 0, directed: true, targetLarge: true, zoom: 1 });
+  assert.equal(topParty.endTrim, 40);
+  assert.ok(Math.abs(Math.hypot(200 - topParty.ex, 350 - topParty.ey) - 40) <= 2);
+
+  // Направленная снизу вверх (проходит под плашкой имени цели) — выносит стрелку за нижнюю границу плашки (> 75px)
+  const fromBelow = computeEdgeCurve(180, 420, 260, 120, { curveOffset: 24, directed: true, targetLarge: true, zoom: 1 });
+  assert.ok(fromBelow.endTrim >= 75 && fromBelow.endTrim <= 120, `expected nameplate clearance trim, got ${fromBelow.endTrim}`);
+  assert.ok(fromBelow.ey > 120 + 68, `arrow tip ey=${fromBelow.ey} must sit visibly below target nameplate`);
+
+  // При отдалении (zoom=0.45) нижняя плашка крупнее в мировых координатах — обрезка растёт и пилюля сдвигается к источнику
+  const fromBelowZoomOut = computeEdgeCurve(95, -72, 261, -348, { curveOffset: 26, directed: true, targetLarge: true, zoom: 0.45 });
+  assert.ok(fromBelowZoomOut.endTrim >= 125, `zoomed-out nameplate clearance must be >= 125 (got ${fromBelowZoomOut.endTrim})`);
+  assert.ok(fromBelowZoomOut.my > fromBelowZoomOut.ey + 30, `edge pill (my=${fromBelowZoomOut.my}) must stay clear of arrowhead (ey=${fromBelowZoomOut.ey})`);
+
+  // Близкие узлы — обрезка не превышает 45% длины отрезка
+  const close = computeEdgeCurve(100, 200, 100, 100, { curveOffset: 0, directed: true, targetLarge: false, zoom: 1 });
+  assert.ok(close.endTrim <= 45, `close-node trim must stay <= 45 (got ${close.endTrim})`);
 });
 
 test("selectNodesInRect and arrangeNodesGroup handle marquee selection and group alignment cleanly", () => {
@@ -421,6 +463,72 @@ test("relations store supports batchSetKnownScope and batch removeNodeIds for mu
     assert.equal(regAfterRem.layout.npc1, undefined);
     assert.equal(regAfterRem.layout.npc2, undefined);
     assert.deepEqual(regAfterRem.layout.pc1, { x: 300, y: 100, pinned: true });
+  } finally {
+    globalThis.game = prevGame;
+  }
+});
+
+test("player can toggle and reverse directed arrow on own link without allowing third-party hijack", async () => {
+  const prevGame = globalThis.game;
+  const settingsStore = new Map([[`${NS}.${RELATIONS_SETTING}`, {
+    knownNpcs: {
+      npc1: { actorId: "npc1", name: "Мастер-канонир", scope: "all", allowedActorIds: [] }
+    },
+    factions: {},
+    links: [],
+    layout: {}
+  }]]);
+  const gm = { id: "gm1", isGM: true };
+  const p1 = { id: "u1", isGM: false };
+  const p2 = { id: "u2", isGM: false };
+  const actors = [
+    { id: "pc1", name: "Кесарион", type: "character", hasPlayerOwner: true, ownership: { u1: 3 } },
+    { id: "pc2", name: "Маркор", type: "character", hasPlayerOwner: true, ownership: { u2: 3 } },
+    { id: "npc1", name: "Мастер-канонир", type: "character", hasPlayerOwner: false, ownership: {} }
+  ];
+  const actorMap = new Map(actors.map(a => [a.id, a]));
+  try {
+    globalThis.game = {
+      user: gm,
+      users: { activeGM: gm, contents: [gm, p1, p2] },
+      actors: { contents: actors, get: (id) => actorMap.get(id) || null },
+      settings: {
+        get: (ns, key) => settingsStore.get(`${ns}.${key}`),
+        set: async (ns, key, val) => { settingsStore.set(`${ns}.${key}`, structuredClone(val)); }
+      }
+    };
+
+    // Игрок 1 создаёт направленную связь pc1 -> npc1 (Подчинённый)
+    assert.equal(await applyRelationsOpAsGM({
+      op: "upsertLink",
+      link: { fromId: "pc1", toId: "npc1", kind: "subordinate", mutual: false }
+    }, p1), true);
+    const l1 = loadRelationsRegistry().links[0];
+    assert.equal(l1.kind, "subordinate");
+    assert.equal(l1.mutual, false);
+
+    // Игрок 1 разворачивает стрелку: npc1 -> pc1
+    assert.equal(await applyRelationsOpAsGM({
+      op: "upsertLink",
+      link: { ...l1, fromId: "npc1", toId: "pc1", mutual: false }
+    }, p1), true);
+    const l2 = loadRelationsRegistry().links[0];
+    assert.equal(l2.fromId, "npc1");
+    assert.equal(l2.toId, "pc1");
+    assert.equal(l2.mutual, false);
+
+    // Игрок 1 по-прежнему видит свою входящую связь и может развернуть её обратно
+    assert.equal(getActorRelations("pc1", p1).length, 1);
+    assert.equal(await applyRelationsOpAsGM({
+      op: "upsertLink",
+      link: { ...l2, fromId: "pc1", toId: "npc1", mutual: false }
+    }, p1), true);
+
+    // Игрок 2 НЕ может изменить или развернуть эту связь
+    assert.equal(await applyRelationsOpAsGM({
+      op: "upsertLink",
+      link: { ...l2, fromId: "npc1", toId: "pc1", mutual: false }
+    }, p2), false);
   } finally {
     globalThis.game = prevGame;
   }

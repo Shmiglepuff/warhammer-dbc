@@ -22,7 +22,7 @@ import {
 } from "../constants/relations.mjs";
 import { decorateCogFrame } from "../sheets/v2/legacy-sheet.mjs";
 import { hasOwnerPerm } from "../helpers/socket-auth.mjs";
-import { computeGraphLayout, selectNodesInRect, arrangeNodesGroup } from "./relations/layout.mjs";
+import { computeGraphLayout, selectNodesInRect, arrangeNodesGroup, computeEdgeCurve } from "./relations/layout.mjs";
 import {
   loadRelationsRegistry,
   getVisibleRegistry,
@@ -54,30 +54,13 @@ const BaseApp = (_api.ApplicationV2 && _api.HandlebarsApplicationMixin)
 
 const LEGEND_GROUP_DEFS = Object.freeze([
   { id: "bonds",     title: "Союзы и кровь",      icon: "fa-shield-halved", keys: ["ally", "brotherhood", "romance", "family"] },
-  { id: "hierarchy", title: "Иерархия и служба",  icon: "fa-crown",         keys: ["mentor", "patron", "vassal"] },
+  { id: "hierarchy", title: "Иерархия и служба",  icon: "fa-crown",         keys: ["mentor", "patron", "vassal", "subordinate"] },
   { id: "intrigue",  title: "Интриги и расчёт",   icon: "fa-scale-balanced",keys: ["bond", "debt", "contact", "neutral"] },
   { id: "hostility", title: "Конфликт и вражда",  icon: "fa-skull",         keys: ["suspicion", "rival", "betrayer", "enemy"] }
 ]);
 
-function _edgeCurve(ax, ay, bx, by, curveOffset = 18) {
-  const mx = (ax + bx) / 2;
-  const my = (ay + by) / 2;
-  const dx = bx - ax;
-  const dy = by - ay;
-  const len = Math.hypot(dx, dy) || 1;
-  const off = Math.min(curveOffset, len * 0.16);
-  const nx = -dy / len;
-  const ny = dx / len;
-  const cx = mx + nx * off;
-  const cy = my + ny * off;
-  // Середина квадратичной кривой Безье при t=0.5
-  const lx = Math.round(0.25 * ax + 0.5 * cx + 0.25 * bx);
-  const ly = Math.round(0.25 * ay + 0.5 * cy + 0.25 * by);
-  return {
-    path: `M ${Math.round(ax)} ${Math.round(ay)} Q ${Math.round(cx)} ${Math.round(cy)} ${Math.round(bx)} ${Math.round(by)}`,
-    mx: lx,
-    my: ly
-  };
+function _edgeCurve(ax, ay, bx, by, curveOffset = 18, directed = false, targetLarge = false, zoom = 1) {
+  return computeEdgeCurve(ax, ay, bx, by, { curveOffset, directed, targetLarge, zoom });
 }
 
 function _invEdgeScale(zoom) {
@@ -369,7 +352,8 @@ export class RelationsGraphApp extends BaseApp {
       const pk = l.fromId < l.toId ? `${l.fromId}|${l.toId}` : `${l.toId}|${l.fromId}`;
       const hasParallel = (pairCount.get(pk) || 0) > 1;
       const offset = hasParallel ? (isPersonal ? -28 : 28) : (l.mutual ? 16 : 26);
-      const curve = _edgeCurve(a?.x || 0, a?.y || 0, b?.x || 0, b?.y || 0, offset);
+      const targetLarge = Boolean(b?.isParty || b?.isFaction);
+      const curve = _edgeCurve(a?.x || 0, a?.y || 0, b?.x || 0, b?.y || 0, offset, !l.mutual, targetLarge, this.zoom);
       const matchSearch = !q
         || `${l.label} ${km.label} ${a?.name || ""} ${b?.name || ""}`.toLowerCase().includes(q);
       let dimmed = !matchSearch;
@@ -396,6 +380,7 @@ export class RelationsGraphApp extends BaseApp {
         kindLabel: km.label,
         markerKey,
         curveOffset: offset,
+        targetLarge,
         strokeW,
         path: curve.path,
         mx: curve.mx,
@@ -632,6 +617,7 @@ export class RelationsGraphApp extends BaseApp {
       panY: Math.round(this.panY),
       zoom: this.zoom,
       invEdgeScale: _invEdgeScale(this.zoom),
+      markerSize: Math.round(15 * _invEdgeScale(this.zoom)),
       zoomPct: Math.round(this.zoom * 100)
     };
   }
@@ -693,9 +679,24 @@ export class RelationsGraphApp extends BaseApp {
     const py = Math.round(this.panY);
     const z = this.zoom;
     const inv = _invEdgeScale(z);
+    const markerSz = String(Math.round(15 * inv));
     if (vp) vp.style.setProperty("--rg-z", String(z));
     const svgWorld = root?.querySelector?.(".rg-svg-world");
     if (svgWorld) svgWorld.setAttribute("transform", `translate(${px} ${py}) scale(${z})`);
+    root?.querySelectorAll?.(".rg-edges defs marker").forEach(m => {
+      m.setAttribute("markerWidth", markerSz);
+      m.setAttribute("markerHeight", markerSz);
+    });
+    root?.querySelectorAll?.(".rg-edge[data-directed='1']").forEach(g => {
+      const pa = this._lastPositions?.[g.dataset.from];
+      const pb = this._lastPositions?.[g.dataset.to];
+      if (!pa || !pb) return;
+      const offset = Number(g.dataset.offset) || 26;
+      const c = _edgeCurve(pa.x, pa.y, pb.x, pb.y, offset, true, g.dataset.tlarge === "1", z);
+      g.querySelectorAll("path").forEach(p => p.setAttribute("d", c.path));
+      const tag = g.querySelector(".rg-elbl-g");
+      if (tag) tag.setAttribute("transform", `translate(${c.mx} ${c.my})`);
+    });
     root?.querySelectorAll?.(".rg-elbl-scale").forEach(el => {
       el.setAttribute("transform", `scale(${inv})`);
     });
@@ -1026,6 +1027,34 @@ export class RelationsGraphApp extends BaseApp {
       const link = reg.links.find(l => l.id === eid);
       if (!link) return;
       await upsertRelationLink({ ...link, mutual: !link.mutual });
+    });
+    on("[data-act=set-edge-dir]", "click", async e => {
+      const eid = e.currentTarget.dataset.edgeId || "";
+      const dir = e.currentTarget.dataset.dir || "mutual";
+      const reg = loadRelationsRegistry();
+      const link = reg.links.find(l => l.id === eid);
+      if (!link) return;
+      if (dir === "mutual") {
+        if (link.mutual) return;
+        await upsertRelationLink({ ...link, mutual: true });
+      } else if (dir === "forward") {
+        if (!link.mutual) return;
+        await upsertRelationLink({ ...link, mutual: false });
+      } else if (dir === "reverse") {
+        const ok = await upsertRelationLink({ ...link, fromId: link.toId, toId: link.fromId, mutual: false });
+        if (!ok) ui.notifications?.warn("Недостаточно прав, чтобы развернуть направление от этого узла.");
+      }
+    });
+    on("[data-act=flip-edge-dir]", "click", async e => {
+      const eid = e.currentTarget.dataset.edgeId || "";
+      const reg = loadRelationsRegistry();
+      const link = reg.links.find(l => l.id === eid);
+      if (!link) return;
+      const next = link.mutual
+        ? { ...link, mutual: false }
+        : { ...link, fromId: link.toId, toId: link.fromId, mutual: false };
+      const ok = await upsertRelationLink(next);
+      if (!ok) ui.notifications?.warn("Недостаточно прав, чтобы развернуть направление от этого узла.");
     });
     on("[data-act=toggle-secret]", "click", async e => {
       if (!globalThis.game?.user?.isGM) return;
@@ -1406,11 +1435,12 @@ export class RelationsGraphApp extends BaseApp {
       const fid = g.dataset.from;
       const tid = g.dataset.to;
       if (!fid || !tid) return;
-      const mutual = !g.querySelector(".rg-edge-line")?.getAttribute("marker-end");
+      const mutual = !g.dataset.directed;
       const entry = {
         fid,
         tid,
         mutual,
+        targetLarge: g.dataset.tlarge === "1",
         offset: Number(g.dataset.offset) || (mutual ? 16 : 26),
         paths: [...g.querySelectorAll("path")],
         tag: g.querySelector(".rg-elbl-g")
@@ -1433,7 +1463,7 @@ export class RelationsGraphApp extends BaseApp {
           const pa = curPos[e.fid];
           const pb = curPos[e.tid];
           if (!pa || !pb) continue;
-          const c = _edgeCurve(pa.x, pa.y, pb.x, pb.y, e.offset);
+          const c = _edgeCurve(pa.x, pa.y, pb.x, pb.y, e.offset, !e.mutual, e.targetLarge, this.zoom);
           for (const p of e.paths) p.setAttribute("d", c.path);
           if (e.tag) e.tag.setAttribute("transform", `translate(${c.mx} ${c.my})`);
         }

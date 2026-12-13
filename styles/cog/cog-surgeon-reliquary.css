@@ -71,21 +71,33 @@ html .application.wh-cog.wh-holo.wh-surgeon > .window-header .window-title {
   color: var(--cs-ink-hi) !important;
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.96) !important;
 }
-html .application.wh-cog.wh-holo.wh-surgeon > .window-header :is(.header-control, .header-button) {
-  width: 24px !important;
-  height: 24px !important;
-  min-height: 24px !important;
+html .application.wh-cog.wh-holo.wh-surgeon > .window-header > :is(.header-control, .header-button) {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 26px !important;
+  width: 26px !important;
+  height: 26px !important;
+  min-width: 26px !important;
+  min-height: 26px !important;
   padding: 0 !important;
+  margin: 0 0 0 3px !important;
   border: none !important;
   border-radius: 0 !important;
   background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat !important;
   box-shadow: none !important;
   color: var(--cs-rim-hi) !important;
-  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.9));
+  font-size: 12px !important;
+  line-height: 1 !important;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.88)) !important;
+  transition: filter 0.14s ease, color 0.14s ease, transform 0.12s ease;
 }
-html .application.wh-cog.wh-holo.wh-surgeon > .window-header :is(.header-control, .header-button):hover {
+html .application.wh-cog.wh-holo.wh-surgeon > .window-header > :is(.header-control, .header-button):hover {
   color: #ffffff !important;
-  filter: brightness(1.26) drop-shadow(0 0 6px var(--cs-glow)) !important;
+  border: none !important;
+  box-shadow: none !important;
+  filter: brightness(1.24) drop-shadow(0 0 6px var(--cs-glow)) !important;
+  transform: scale(1.05);
 }
 
 /* Внутренний фон окна — 7-темный готический собор/отсек Медикэ */
