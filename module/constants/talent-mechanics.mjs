@@ -401,11 +401,16 @@ export function talentAttackContext(actor, weapon, { isMelee }) {
  * ctx: { actor, weapon, isMelee, rofMode, maximal, props (resolved), hit, toggles:[en] }
  */
 export function talentRollFx(ctx) {
-  const fx = { dmg: 0, pen: 0, deg: 0, reliability: 0, props: [], tearingExtra: 0, critBonus: 0, bonusDice: 0, bonusFormulas: [], notes: [] };
+  const fx = {
+    dmg: 0, pen: 0, deg: 0, reliability: 0, props: [], tearingExtra: 0,
+    critBonus: 0, bonusDice: 0, bonusFormulas: [], targetEvadeMod: 0, shieldRatingPenalty: 0, notes: []
+  };
   const add = (e, label, additiveCrit = false) => {
     if (!e) return;
     fx.dmg += e.dmg || 0; fx.pen += e.pen || 0; fx.deg += e.deg || 0; fx.reliability += e.reliability || 0;
     fx.bonusDice += e.bonusDice || 0;
+    fx.targetEvadeMod += e.targetEvadeMod || 0;
+    fx.shieldRatingPenalty += e.shieldRatingPenalty || 0;
     if (e.bonusFormula) fx.bonusFormulas.push(String(e.bonusFormula));
     fx.tearingExtra = Math.max(fx.tearingExtra, e.tearingExtra || 0);
     fx.critBonus = additiveCrit ? (fx.critBonus + (e.critBonus || 0)) : Math.max(fx.critBonus, e.critBonus || 0);

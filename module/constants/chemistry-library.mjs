@@ -12,12 +12,14 @@
  */
 
 import { DRUKHARI_CHEMISTRY } from "./drukhari-bio.mjs";
+import { DEATH_CULT_POISONS } from "./death-cult.mjs";
 import { applyCatalogOverlay } from "./catalog/apply-catalog.mjs";
 
 const IMG = "icons/svg/item-bag.svg";
 
 const _CHEMISTRY_LIBRARY = [
   ...DRUKHARI_CHEMISTRY,
+  ...DEATH_CULT_POISONS,
 
   // ═══════════════════════════════ МЕДИКАМЕНТЫ ════════════════════════════════
 

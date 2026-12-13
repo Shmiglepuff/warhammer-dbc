@@ -569,3 +569,7 @@ Object.assign(ARCHETYPES, LOYALIST_ARCHETYPES);
 // «Liber Noctis»: архетипы Повелителей Ночи (только легион VIII) и смертных слуг Легиона.
 import { NL_ARCHETYPES } from "./nightlords-chargen.mjs";
 Object.assign(ARCHETYPES, NL_ARCHETYPES);
+
+// «Ассасин и Культ Смерти»: базовый архетип «Ассасин» (Человек, Ратлинг, Гарпия, Нага, Сплайс, Йигори).
+import { DEATH_CULT_ARCHETYPE } from "./death-cult.mjs";
+ARCHETYPES.assassin = DEATH_CULT_ARCHETYPE;

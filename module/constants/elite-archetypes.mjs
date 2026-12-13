@@ -1766,6 +1766,7 @@ const traitItem = (arch, [name, text]) => {
     folderParent: ROOT, folder: arch.name,
     system: {
       description: "", notes: "", benefit: text, source: `Элитный архетип: ${arch.name}`,
+      ...(arch.book ? { book: arch.book } : {}),
       hasRating: inferred?.hasRating ?? false,
       rating: inferred?.rating ?? 0,
       hasRating2: false, rating2: 0,
@@ -1788,6 +1789,7 @@ const talentItem = (arch, [name, tier, req, text, virtueOrGod, apts]) => ({
   folderParent: ROOT, folder: arch.name,
   system: {
     description: "", notes: "", benefit: text, tier,
+    ...(arch.book ? { book: arch.book } : {}),
     requirement: req,
     aptitudes: Array.isArray(apts) ? apts : [],
     god: virtueOrGod || godFromReq(req, arch.god),

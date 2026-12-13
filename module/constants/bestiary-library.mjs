@@ -29,6 +29,7 @@ import { SKITARII_WAR_PLATE } from "./implants.mjs";
 import { DRUKHARI_BESTIARY }  from "./drukhari-bestiary.mjs";
 import { AELDARI_BEASTS_RAW } from "./aeldari-beasts-ext.mjs";
 import { TOAD_NPCS_RAW } from "./toad-npcs.mjs";
+import { DEATH_CULT_BESTIARY } from "./death-cult.mjs";
 import { WEAPON_PROPERTIES } from "./weapon-properties.mjs";
 import { esc } from "../helpers/html.mjs";
 
@@ -2954,5 +2955,6 @@ BESTIARY_LIBRARY.push(
       Dw("Strangler Roots / Душащие Корни", { cls:"ranged", wtype:"Природное", rng:"20м", dmg:"1d10+10", type:"impact", pen:4, rofS:true, props:[{key:"snare",rating:3},"flexible","reinforced"], special:"Хватают цель корнями из земли.", equipped:false }),
       tal(["Crushing Blow", "Крушащий Удар"]), tal(["Fearless", "Бесстрашный"]), tal(["True Grit", "Стальная Стойкость"])
     ]
-  }
+  },
+  ...DEATH_CULT_BESTIARY
 );

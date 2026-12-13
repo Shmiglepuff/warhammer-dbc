@@ -6,6 +6,7 @@ import { resolveCharFormula }  from "../../helpers/utils.mjs";
 import { testOpts }            from "../../helpers/test.mjs";
 import { getCriticalEffect }   from "../../constants/critical-tables.mjs";
 import { applyDamageDiceMods } from "../weapon-properties.mjs";
+import { hasDanceOfDeath, hasLightShroud } from "../../helpers/death-cult.mjs";
 
 /**
  * Применяет переопределение гранности куба (dieSizeOverride, напр. d10 → d5)
@@ -111,14 +112,23 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
   const basePenetration = meltaDoubled ? Math.max(0, penBeforeMelta + postMeltaPenAdd) : pen;
 
   const dtLabel = DAMAGE_TYPES[ammoDmgType || effDmgType] || ammoDmgType || effDmgType;
-  const sb      = chars.s?.bonus ?? 0;
+  const sbRaw   = chars.s?.bonus ?? 0;
+  const agbRaw  = chars.ag?.bonus ?? 0;
+  // Смертоносная Грация (Dance of Death, Лёгкий Покров): A.b вместо S.b для рукопашного и метательного.
+  const useAgGrace = hasDanceOfDeath(actor) && hasLightShroud(actor) && agbRaw > sbRaw;
+  const sb      = useAgGrace ? agbRaw : sbRaw;
 
-  // Бонус Силы в рукопашной: Могучее ×2, Сдержанное = 0
+  // Бонус Силы (или Ловкости по Танцу Смерти) в рукопашной: Могучее ×2, Сдержанное = 0
   let sbEff = sb;
   if (wp.mightySB)    sbEff = sb * 2;
   if (wp.containedSB) sbEff = 0;
-  // Обратный хват и приём «Пила»: только ½S.b (окр.▲), не суммируются (стр. 38-39)
-  if ((opts.gripSbHalf || opts.techniqueOpts?.sbHalf) && sbEff > 0) sbEff = Math.ceil(sbEff / 2);
+  // Обратный хват и приём «Пила»: только ½S.b (окр.▲), не суммируются (стр. 38-39).
+  // Удар с Хода (Dance of Death) игнорирует штраф Обратного Хвата к Dmg.
+  const dashIgnoresRevGrip = hasDanceOfDeath(actor) && hasLightShroud(actor)
+    && Array.isArray(opts.talentToggles) && opts.talentToggles.includes("dc-dash-strike");
+  if (((opts.gripSbHalf && !dashIgnoresRevGrip) || opts.techniqueOpts?.sbHalf) && sbEff > 0) {
+    sbEff = Math.ceil(sbEff / 2);
+  }
 
   // Порча: +Cor.b владельца к урону
   const taintedAdd = wp.taintedCorB ? (actor.system.corruptionBonus ?? 0) : 0;
