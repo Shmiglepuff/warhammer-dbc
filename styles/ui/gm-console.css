@@ -45,12 +45,12 @@ html body .application.wh-gmc-app > .window-content {
 html body .application.wh-gmc-app.wh-gmc-screen > .window-content {
   display: grid !important;
   grid-template-rows: auto minmax(0, 1fr);
-  grid-template-columns: minmax(340px, 1.28fr) minmax(265px, 0.94fr) minmax(265px, 0.94fr);
+  grid-template-columns: minmax(310px, 1.24fr) minmax(225px, 0.88fr) minmax(255px, 0.98fr);
   grid-template-areas:
     "head head head"
     "party ref tables";
-  gap: 8px;
-  padding: 8px !important;
+  gap: 6px;
+  padding: 6px !important;
 }
 @media (max-width: 960px) {
   html body .application.wh-gmc-app.wh-gmc-screen > .window-content {
@@ -67,19 +67,20 @@ html body .application.wh-gmc-app.wh-gmc-screen > .window-content {
 .wh-gmc-screen .gmc-ref { grid-area: ref; }
 .wh-gmc-screen .gmc-tables { grid-area: tables; }
 
-/* Унифицированные поля ввода и выпадающие списки внутри всех окон Пульта */
+/* Унифицированные компактные поля ввода */
 .wh-gmc-app select,
 .wh-gmc-app input[type="text"],
 .wh-gmc-app input[type="number"],
 .wh-gmc-app input[type="search"] {
-  height: 28px;
-  padding: 0 8px;
-  font-size: 12px;
+  height: 25px;
+  min-height: 25px !important;
+  padding: 0 7px;
+  font-size: 11.5px;
   font-family: var(--gmc-f-ui);
   background: var(--gmc-bg-0);
   color: var(--gmc-ink-hi);
   border: 1px solid color-mix(in srgb, var(--gmc-rim) 50%, #000);
-  border-radius: 3px;
+  border-radius: 2px;
   box-shadow: none;
 }
 .wh-gmc-app select:focus,
@@ -97,191 +98,131 @@ html body .application.wh-gmc-app.wh-gmc-screen > .window-content {
 .wh-gmc-app .is-ico-green, #wh-gmc-palette .is-ico-green { color: #57cc84; }
 .wh-gmc-app .is-ico-vio,   #wh-gmc-palette .is-ico-vio   { color: #b77ff2; }
 
-/* ── Шапка Ширмы и 5 режимов стола (7-темная живописная рама Реликвария) ──── */
+/* ── Шапка Ширмы и 5 режимов стола (компактная 7-темная рама Реликвария) ── */
 .gmc-head {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 6px 9px 7px;
-  border: 8px solid transparent;
+  gap: 4px;
+  padding: 4px 7px 5px;
+  border: 6px solid transparent;
   border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
   border-image-slice: var(--rt-chat-panel-slice, 78) fill;
-  border-image-width: 8px;
+  border-image-width: 6px;
   border-image-repeat: stretch;
   background:
-    linear-gradient(180deg, rgba(4, 7, 12, 0.46), rgba(4, 7, 12, 0.84) 55%),
-    var(--cs-header-url, url("../../assets/rogue-trader/sheet/cs-header-imperium.webp")) center top / 100% 62px no-repeat;
+    linear-gradient(180deg, rgba(4, 7, 12, 0.46), rgba(4, 7, 12, 0.86) 55%),
+    var(--cs-header-url, url("../../assets/rogue-trader/sheet/cs-header-imperium.webp")) center top / 100% 48px no-repeat;
 }
-.gmc-head-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.gmc-brand { display: flex; align-items: center; gap: 9px; }
-.gmc-crest {
-  width: 42px; height: 42px;
-  object-fit: contain;
-  flex-shrink: 0;
-  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.88));
-}
-.gmc-mico {
-  width: 17px; height: 17px;
-  object-fit: cover;
-  border: 1px solid color-mix(in srgb, var(--gmc-rim) 68%, #000);
-  flex-shrink: 0;
-}
-.gmc-sigil {
-  width: 32px; height: 32px;
-  display: grid; place-items: center;
-  background: var(--rt-chat-dial-url, url("../../assets/rogue-trader/ui/rt-chat-dial.webp")) center / 100% 100% no-repeat;
-  color: var(--gmc-rim-hi);
-  font-size: 13px;
-  flex-shrink: 0;
-}
-.gmc-brand-tx h2 {
-  margin: 0; font-family: var(--gmc-f-title); font-size: 15.5px; line-height: 1.15;
-  color: var(--gmc-ink-hi); letter-spacing: 0.04em; border: none;
-}
-.gmc-sub { font-size: 11px; color: var(--gmc-muted); display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+.gmc-head-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.gmc-brand { display: flex; align-items: center; gap: 7px; }
+.gmc-crest { width: 28px; height: 28px; object-fit: contain; flex-shrink: 0; filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.88)); }
+.gmc-mico { width: 15px; height: 15px; object-fit: cover; border: 1px solid color-mix(in srgb, var(--gmc-rim) 68%, #000); flex-shrink: 0; }
+.gmc-sigil { width: 26px; height: 26px; display: grid; place-items: center; background: var(--rt-chat-dial-url, url("../../assets/rogue-trader/ui/rt-chat-dial.webp")) center / 100% 100% no-repeat; color: var(--gmc-rim-hi); font-size: 12px; flex-shrink: 0; }
+.gmc-brand-tx { display: flex; align-items: baseline; gap: 7px; }
+.gmc-brand-tx h2 { margin: 0; font-family: var(--gmc-f-title); font-size: 14px; line-height: 1.1; color: var(--gmc-ink-hi); letter-spacing: 0.04em; border: none; }
+.gmc-sub { font-size: 11px; color: var(--gmc-muted); display: inline-flex; gap: 4px; align-items: center; }
 .gmc-sub b { color: var(--gmc-rim-hi); }
 .gmc-sub i { font-style: normal; opacity: 0.55; }
-.gmc-sub-kbd {
-  font-family: Consolas, monospace; font-size: 10px; letter-spacing: 0.04em;
-  color: color-mix(in srgb, var(--gmc-rim-hi) 80%, var(--gmc-ink));
-}
+.gmc-sub-kbd { font-family: Consolas, monospace; font-size: 9.5px; color: color-mix(in srgb, var(--gmc-rim-hi) 80%, var(--gmc-ink)); }
 
 .gmc-scene-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px 10px;
-  padding-top: 6px;
-  border-top: 1px solid color-mix(in srgb, var(--gmc-rim) 30%, #000);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 4px 8px; padding-top: 4px;
+  border-top: 1px solid color-mix(in srgb, var(--gmc-rim) 28%, #000);
 }
-.gmc-scene-strip { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.gmc-scene-strip { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .gmc-scene-pill {
-  display: inline-flex; align-items: center; gap: 4px;
-  height: 24px; padding: 0 5px; border-radius: 3px;
-  background: var(--gmc-bg-0);
-  border: 1px solid color-mix(in srgb, var(--gmc-rim) 45%, #000);
-  font-size: 11px;
+  display: inline-flex; align-items: center; gap: 3px;
+  height: 23px; padding: 0 4px; background: var(--gmc-bg-0);
+  border: 1px solid color-mix(in srgb, var(--gmc-rim) 45%, #000); font-size: 10.5px;
 }
 .gmc-sp-lbl { color: var(--gmc-muted); }
-.gmc-sp-val { min-width: 24px; text-align: center; color: var(--gmc-ink-hi); }
-.gmc-sp-btn {
-  width: 20px; height: 20px; padding: 0; line-height: 1;
-  display: grid; place-items: center;
-  background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat;
-  color: var(--gmc-ink-hi);
-  border: none; cursor: pointer;
-}
+.gmc-sp-val { min-width: 20px; text-align: center; color: var(--gmc-ink-hi); }
+.gmc-sp-btn { width: 17px; height: 17px; padding: 0; line-height: 1; display: grid; place-items: center; background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat; color: var(--gmc-ink-hi); border: none; cursor: pointer; font-size: 11px; }
 .gmc-sp-btn:hover { filter: brightness(1.25); color: #fff; }
 
-.gmc-top-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.gmc-top-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .gmc-cmd-trigger {
-  display: inline-flex; align-items: center; gap: 7px;
-  min-height: 31px; padding: 2px 10px;
-  border: 5px solid transparent;
+  display: inline-flex; align-items: center; gap: 5px;
+  min-height: 26px; padding: 1px 8px;
+  border: 4px solid transparent;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
-  border-image-slice: 26 34 26 34 fill;
-  border-image-width: 5px 7px;
-  border-image-repeat: stretch;
-  background: transparent; color: var(--gmc-ink-hi);
-  cursor: pointer; font-size: 12px; font-weight: 700; text-shadow: 0 1px 2px #000;
+  border-image-slice: 26 34 26 34 fill; border-image-width: 4px 6px; border-image-repeat: stretch;
+  background: transparent; color: var(--gmc-ink-hi); cursor: pointer; font-size: 11px; font-weight: 700; text-shadow: 0 1px 2px #000;
 }
-.gmc-cmd-trigger kbd {
-  font-family: Consolas, monospace; font-size: 10px; padding: 1px 5px;
-  background: rgba(0, 0, 0, 0.55); border: 1px solid color-mix(in srgb, var(--gmc-rim) 55%, #000);
-  color: var(--gmc-rim-hi);
-}
-.gmc-cmd-trigger:hover { color: #fff; filter: brightness(1.22) drop-shadow(0 0 6px var(--gmc-glow)); }
+.gmc-cmd-trigger kbd { font-family: Consolas, monospace; font-size: 9.5px; padding: 0 4px; background: rgba(0, 0, 0, 0.55); border: 1px solid color-mix(in srgb, var(--gmc-rim) 55%, #000); color: var(--gmc-rim-hi); }
+.gmc-cmd-trigger:hover { color: #fff; filter: brightness(1.22); }
 
 .gmc-btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-  min-height: 30px; padding: 2px 10px; font-size: 12px; font-weight: 600;
-  border: 5px solid transparent;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  min-height: 26px; padding: 1px 8px; font-size: 11.5px; font-weight: 600;
+  border: 4px solid transparent;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
-  border-image-slice: 26 34 26 34 fill;
-  border-image-width: 5px 7px;
-  border-image-repeat: stretch;
-  background: transparent; color: var(--gmc-ink-hi);
-  text-shadow: 0 1px 2px #000;
+  border-image-slice: 26 34 26 34 fill; border-image-width: 4px 6px; border-image-repeat: stretch;
+  background: transparent; color: var(--gmc-ink-hi); text-shadow: 0 1px 2px #000;
   cursor: pointer; white-space: nowrap;
-  transition: filter 0.12s ease, color 0.12s ease;
 }
-.gmc-btn:hover { color: #fff; filter: brightness(1.22) drop-shadow(0 0 6px var(--gmc-glow)); }
-.gmc-top-pill { min-height: 31px; padding: 2px 9px; font-size: 11.5px; }
-.gmc-btn-sm { min-height: 26px; padding: 1px 8px; font-size: 11px; border-width: 4px; border-image-width: 4px 6px; }
-.gmc-btn-wide { width: 100%; min-height: 32px; font-size: 12px; }
+.gmc-btn:hover { color: #fff; filter: brightness(1.22); }
+.gmc-top-pill { min-height: 26px; padding: 1px 7px; font-size: 11px; }
+.gmc-btn-sm { min-height: 23px; padding: 0 6px; font-size: 10.5px; }
+.gmc-btn-wide { width: 100%; min-height: 27px; font-size: 11.5px; }
 .gmc-btn-pri,
 .gmc-btn-danger {
   border-image-source: url("../../assets/rogue-trader/ui/rt-btn-crimson.webp");
-  border-image-slice: 26 34 26 34 fill;
-  border-image-width: 5px 8px;
-  border-image-repeat: stretch;
+  border-image-slice: 26 34 26 34 fill; border-image-width: 4px 7px; border-image-repeat: stretch;
   color: #fff6e4; font-weight: 700;
 }
 
-.gmc-mode-tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.gmc-mode-tabs { display: inline-flex; flex-wrap: wrap; gap: 3px; }
 .gmc-mode-tab {
-  display: inline-flex; align-items: center; gap: 5px;
-  min-height: 29px; padding: 2px 12px; font-size: 11.5px; font-weight: 700; cursor: pointer;
-  border: 5px solid transparent;
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 76 18 84 fill / 5px 10px stretch;
+  display: inline-flex; align-items: center; gap: 4px;
+  min-height: 24px; padding: 1px 9px; font-size: 11px; font-weight: 700; cursor: pointer;
+  border: 4px solid transparent;
+  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 76 18 84 fill / 4px 8px stretch;
   background: transparent; color: var(--gmc-ink);
-  font-family: var(--gmc-f-title); letter-spacing: 0.04em; text-shadow: 0 1px 2px #000;
+  font-family: var(--gmc-f-title); letter-spacing: 0.03em; text-shadow: 0 1px 2px #000;
   filter: var(--cs-tab-flt, none);
 }
 .gmc-mode-tab:hover { color: #fff; filter: var(--cs-tab-flt, none) brightness(1.18); }
-.gmc-mode-tab.is-on {
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") 18 76 18 84 fill / 5px 10px stretch;
-  color: #fff;
-  filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 6px var(--gmc-glow));
+.gmc-mode-tab.is-on { border-image: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") 18 76 18 84 fill / 4px 8px stretch; color: #fff; filter: var(--cs-tab-act-flt, none); }
+
+.gmc-dock-fold { border-top: 1px solid color-mix(in srgb, var(--gmc-rim) 24%, #000); padding-top: 3px; }
+.gmc-dock-sum {
+  list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--gmc-muted); padding: 0 2px; user-select: none;
 }
-.gmc-dock-tools {
-  display: flex; flex-wrap: wrap; gap: 5px;
-  padding-top: 6px;
-  border-top: 1px solid color-mix(in srgb, var(--gmc-rim) 28%, #000);
-}
-.gmc-dock-tools.is-grouped { flex-direction: column; gap: 5px; }
-.gmc-dock-group { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
-.gmc-dock-cat {
-  min-width: 72px; font-size: 10px; font-weight: 700; text-transform: uppercase;
-  letter-spacing: 0.06em; color: var(--gmc-rim-hi);
-}
+.gmc-dock-sum::-webkit-details-marker { display: none; }
+.gmc-dock-sum:hover { color: var(--gmc-rim-hi); }
+.gmc-dock-fold[open] > .gmc-dock-sum i { transform: rotate(180deg); }
+.gmc-dock-tools { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 4px; }
+.gmc-dock-tools.is-grouped { flex-direction: column; gap: 3px; }
+.gmc-dock-group { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.gmc-dock-cat { min-width: 60px; font-size: 9.5px; font-weight: 700; text-transform: uppercase; color: var(--gmc-rim-hi); }
 .gmc-dock-btn {
-  display: inline-flex; align-items: center; gap: 5px;
-  min-height: 27px; padding: 1px 9px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 4px;
+  min-height: 24px; padding: 0 7px; font-size: 11px; font-weight: 600; cursor: pointer;
   border: 4px solid transparent;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
-  border-image-slice: 26 34 26 34 fill;
-  border-image-width: 4px 6px;
-  border-image-repeat: stretch;
+  border-image-slice: 26 34 26 34 fill; border-image-width: 4px 5px; border-image-repeat: stretch;
   background: transparent; color: var(--gmc-ink-hi); text-shadow: 0 1px 2px #000;
-  transition: filter 0.12s ease, color 0.12s ease;
 }
-.gmc-dock-btn:hover { color: #fff; filter: brightness(1.22) drop-shadow(0 0 6px var(--gmc-glow)); }
+.gmc-dock-btn:hover { color: #fff; filter: brightness(1.22); }
 
-/* ── Колонки Ширмы (кованые 7-темные панели Реликвария) ────────────────────── */
+/* ── Колонки Ширмы (компактные кованые панели) ────────────────────────────── */
 .gmc-col {
   display: flex; flex-direction: column; min-height: 0; overflow: hidden;
-  border: 9px solid transparent;
+  border: 6px solid transparent;
   border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
-  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
-  border-image-width: 9px;
-  border-image-repeat: stretch;
-  background: color-mix(in srgb, var(--gmc-bg-0) 80%, transparent);
-  padding: 6px 7px 7px; gap: 7px;
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill; border-image-width: 7px; border-image-repeat: stretch;
+  background: color-mix(in srgb, var(--gmc-bg-0) 82%, transparent);
+  padding: 5px 6px 6px; gap: 5px;
 }
 .gmc-col-head {
   display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-shrink: 0;
-  padding: 4px 14px;
-  border: 5px solid transparent;
-  border-left-width: 15px; border-right-width: 15px;
-  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 5px 15px stretch;
+  padding: 3px 12px;
+  border: 4px solid transparent; border-left-width: 14px; border-right-width: 14px;
+  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 14px stretch;
 }
 .gmc-cap {
   font-family: var(--gmc-f-title); font-size: 12.5px; letter-spacing: 0.06em;
@@ -303,54 +244,64 @@ html body .application.wh-gmc-app.wh-gmc-screen > .window-content {
 }
 .gmc-party-bar { display: flex; flex-wrap: wrap; gap: 4px; flex-shrink: 0; }
 
-/* ── Карточка героя ───────────────────────────────────────────────────────── */
-.gmc-hero {
-  display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 9px;
-  padding: 9px; border-radius: 5px;
-  background: var(--gmc-bg-0);
-  border: 1px solid color-mix(in srgb, var(--gmc-rim) 34%, #000);
-  transition: border-color 0.12s ease;
+/* ── Компактная карточка героя + сворачиваемые статы и Флагман ────────────── */
+.gmc-ship-fold {
+  flex-shrink: 0; padding: 3px 6px;
+  background: rgba(4, 7, 12, 0.78);
+  border: 1px solid color-mix(in srgb, var(--gmc-rim) 44%, #000);
 }
-.gmc-hero:hover { border-color: color-mix(in srgb, var(--gmc-rim) 62%, #000); }
-.gmc-hero.is-crit { border-color: #c93b3b; }
-.gmc-hero-left { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.gmc-avatar-wrap { position: relative; cursor: pointer; }
-.gmc-face {
-  width: 44px; height: 44px; object-fit: cover; border-radius: 4px;
-  border: 1px solid var(--gmc-rim); display: block;
+.gmc-ship-sum {
+  list-style: none; cursor: pointer; display: flex; align-items: center; gap: 6px;
+  font-size: 11.5px; user-select: none;
 }
-.gmc-dot {
-  position: absolute; right: -2px; bottom: -2px; width: 9px; height: 9px;
-  border-radius: 50%; background: #555; border: 1px solid #000;
-}
-.gmc-dot.is-on { background: #37c86c; }
-.gmc-hero-body { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.gmc-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.gmc-hero-name {
-  font-weight: 700; font-size: 13.5px; color: var(--gmc-ink-hi);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
-}
-.gmc-hero-name:hover { color: var(--gmc-rim-hi); }
-.gmc-hero-mini { display: inline-flex; gap: 2px; flex-shrink: 0; }
-.gmc-ico-btn {
-  width: 24px; height: 24px; padding: 0; display: grid; place-items: center;
-  background: transparent; color: color-mix(in srgb, var(--gmc-ink) 74%, transparent);
-  border: 1px solid transparent;
-  border-radius: 4px; cursor: pointer; font-size: 11.5px;
-  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
-}
-.gmc-ico-btn:hover {
-  background: var(--gmc-bg-2);
-  border-color: color-mix(in srgb, var(--gmc-rim-hi) 70%, #000);
-  color: #fff;
-}
+.gmc-ship-sum::-webkit-details-marker { display: none; }
+.gmc-ship-sum img { width: 20px; height: 20px; object-fit: cover; border: 1px solid var(--gmc-rim); flex-shrink: 0; }
+.gmc-ship-sum b { color: var(--gmc-ink-hi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gmc-ship-sum small { color: var(--gmc-muted); margin-left: auto; white-space: nowrap; font-size: 10.5px; }
+.gmc-ship-sum i { font-size: 9.5px; opacity: 0.7; }
+.gmc-ship-fold[open] > .gmc-ship-sum i { transform: rotate(180deg); }
+.gmc-ship-more { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-top: 4px; margin-top: 4px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.gmc-ship-more small { font-size: 10.5px; color: var(--gmc-muted); }
 
-.gmc-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.gmc-hero {
+  display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 7px;
+  padding: 5px 7px;
+  background: rgba(4, 7, 12, 0.8);
+  border: 1px solid color-mix(in srgb, var(--gmc-rim) 34%, #000);
+}
+.gmc-hero:hover { border-color: color-mix(in srgb, var(--gmc-rim-hi) 56%, #000); }
+.gmc-hero.is-crit { border-color: #c93b3b; }
+.gmc-hero-left { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.gmc-avatar-wrap { position: relative; cursor: pointer; }
+.gmc-face { width: 34px; height: 34px; object-fit: cover; border: 1px solid var(--gmc-rim); display: block; }
+.gmc-dot { position: absolute; right: -2px; bottom: -2px; width: 8px; height: 8px; border-radius: 50%; background: #555; border: 1px solid #000; }
+.gmc-dot.is-on { background: #37c86c; }
+.gmc-hero-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.gmc-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.gmc-hero-name { font-weight: 700; font-size: 12.5px; color: var(--gmc-ink-hi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.gmc-hero-name:hover { color: var(--gmc-rim-hi); }
+.gmc-hero-mini { display: inline-flex; gap: 1px; flex-shrink: 0; }
+.gmc-ico-btn {
+  width: 20px; height: 20px; padding: 0; display: grid; place-items: center;
+  background: transparent; color: color-mix(in srgb, var(--gmc-ink) 74%, transparent);
+  border: 1px solid transparent; border-radius: 3px; cursor: pointer; font-size: 10.5px;
+}
+.gmc-ico-btn:hover { background: var(--gmc-bg-2); border-color: color-mix(in srgb, var(--gmc-rim-hi) 70%, #000); color: #fff; }
+.gmc-hero-more > summary {
+  list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+  font-size: 10px; color: var(--gmc-muted); user-select: none;
+}
+.gmc-hero-more > summary::-webkit-details-marker { display: none; }
+.gmc-hero-more > summary:hover { color: var(--gmc-rim-hi); }
+.gmc-hero-more[open] > summary i { transform: rotate(180deg); }
+.gmc-hero-more .gmc-facts { margin-top: 3px; }
+
+.gmc-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .gmc-bar {
-  position: relative; height: 21px; padding: 0 7px; border-radius: 3px; overflow: hidden;
+  position: relative; height: 18px; padding: 0 5px; overflow: hidden;
   display: flex; align-items: center; justify-content: space-between;
   background: #0a0c10; border: 1px solid color-mix(in srgb, var(--gmc-rim) 40%, #000);
-  font-size: 11px; color: #fff; text-align: left;
+  font-size: 10.5px; color: #fff; text-align: left;
 }
 button.gmc-bar { cursor: pointer; width: 100%; }
 .gmc-bar::before {
@@ -401,7 +352,7 @@ button.gmc-bar { cursor: pointer; width: 100%; }
   color: #fff;
 }
 .gmc-check-row { display: grid; grid-template-columns: 1fr 72px; gap: 5px; }
-.gmc-check-row-3 { display: grid; grid-template-columns: minmax(0, 1fr) 62px auto; gap: 5px; align-items: center; }
+.gmc-check-row-3 { display: grid; grid-template-columns: minmax(0, 1fr) 48px auto auto; gap: 4px; align-items: center; }
 .gmc-check-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
 
 /* ── Средняя колонка: Шкала сложности 40k (6 плиток + поправки) и памятки ─── */
@@ -497,19 +448,19 @@ button.gmc-bar { cursor: pointer; width: 100%; }
   background: var(--gmc-bg-0); color: var(--gmc-ink-hi);
   border: 1px solid color-mix(in srgb, var(--gmc-rim) 45%, #000); border-radius: 2px;
 }
-.gmc-tbl-list { display: flex; flex-direction: column; gap: 4px; }
+.gmc-tbl-list { display: flex; flex-direction: column; gap: 3px; }
+.gmc-tbl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
 .gmc-tbl-btn {
-  display: flex; align-items: center; gap: 7px; width: 100%; text-align: left;
-  padding: 4px 10px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+  display: flex; align-items: center; gap: 5px; width: 100%; text-align: left;
+  padding: 2px 6px; font-size: 10.5px; font-weight: 600; cursor: pointer; min-width: 0;
   border: 4px solid transparent;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
-  border-image-slice: 26 34 26 34 fill;
-  border-image-width: 4px 6px;
-  border-image-repeat: stretch;
+  border-image-slice: 26 34 26 34 fill; border-image-width: 4px 5px; border-image-repeat: stretch;
   background: transparent; color: var(--gmc-ink-hi); text-shadow: 0 1px 2px #000;
 }
-.gmc-tbl-btn:hover { color: #fff; filter: brightness(1.22) drop-shadow(0 0 6px var(--gmc-glow)); }
-.gmc-tbl-btn i { width: 14px; text-align: center; color: var(--gmc-rim-hi); }
+.gmc-tbl-btn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gmc-tbl-btn:hover { color: #fff; filter: brightness(1.22); }
+.gmc-tbl-btn i { width: 12px; text-align: center; color: var(--gmc-rim-hi); flex-shrink: 0; }
 
 /* ── Общие формы диалогов и карточки чата ─────────────────────────────────── */
 .gmc-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -711,7 +662,7 @@ button.gmc-bar { cursor: pointer; width: 100%; }
   display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden;
 }
 .gmc-tabs {
-  display: flex; flex-wrap: wrap; gap: 6px; padding: 7px 10px;
+  display: flex; flex-wrap: wrap; gap: 4px; padding: 5px 8px;
   background:
     linear-gradient(90deg, rgba(4, 7, 12, 0.42), rgba(4, 7, 12, 0.62)),
     var(--cs-header-url, url("../../assets/rogue-trader/sheet/cs-header-imperium.webp")) center / 100% 100% no-repeat;
@@ -719,54 +670,37 @@ button.gmc-bar { cursor: pointer; width: 100%; }
   flex-shrink: 0;
 }
 .gmc-tab {
-  display: inline-flex; align-items: center; gap: 6px;
-  min-height: 33px; padding: 3px 13px; font-size: 12px; font-weight: 700; cursor: pointer;
-  border: 5px solid transparent;
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 76 18 84 fill / 5px 10px stretch;
+  display: inline-flex; align-items: center; gap: 5px;
+  min-height: 27px; padding: 2px 10px; font-size: 11.5px; font-weight: 700; cursor: pointer;
+  border: 4px solid transparent;
+  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 76 18 84 fill / 4px 8px stretch;
   background: transparent; color: var(--gmc-ink);
   font-family: var(--gmc-f-title); letter-spacing: 0.04em; text-shadow: 0 1px 2px #000;
   filter: var(--cs-tab-flt, none);
-  transition: filter 0.12s ease, color 0.12s ease;
 }
 .gmc-tab:hover { filter: var(--cs-tab-flt, none) brightness(1.18); color: #fff; }
-.gmc-tab.is-on {
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") 18 76 18 84 fill / 5px 10px stretch;
-  color: #fff;
-  filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 7px var(--gmc-glow));
-}
-.gmc-pane {
-  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
-  padding: 10px 12px; display: flex; flex-direction: column; gap: 10px;
-}
+.gmc-tab.is-on { border-image: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") 18 76 18 84 fill / 4px 8px stretch; color: #fff; filter: var(--cs-tab-act-flt, none); }
+.gmc-pane { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 7px 9px; display: flex; flex-direction: column; gap: 7px; }
 .gmc-card-box {
-  border: 9px solid transparent;
-  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
-  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
-  border-image-width: 9px;
-  border-image-repeat: stretch;
-  background: color-mix(in srgb, var(--gmc-bg-0) 82%, transparent);
-  padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 8px;
-}
-.gmc-list-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 9px;
-  padding: 6px 8px;
-  background: rgba(4, 7, 12, 0.74);
-  border: 1px solid color-mix(in srgb, var(--gmc-rim) 28%, transparent);
-}
-.gmc-list-row:hover { border-color: color-mix(in srgb, var(--gmc-rim-hi) 52%, transparent); }
-.gmc-row-flex { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.gmc-pad-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
-.gmc-sfx-pad {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 9px 11px;
   border: 6px solid transparent;
-  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 26 42 26 42 fill / 6px 9px stretch;
-  background: transparent; color: var(--gmc-ink-hi); cursor: pointer; text-align: left;
-  text-shadow: 0 1px 2px #000;
-  transition: filter 0.12s ease;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill; border-image-width: 7px; border-image-repeat: stretch;
+  background: color-mix(in srgb, var(--gmc-bg-0) 82%, transparent);
+  padding: 6px 8px; display: flex; flex-direction: column; gap: 6px;
 }
-.gmc-sfx-pad:hover { filter: brightness(1.24) drop-shadow(0 0 8px var(--gmc-glow)); }
-.gmc-sfx-pad i { font-size: 16px; color: var(--gmc-rim-hi); }
-.gmc-sfx-pad b { font-size: 12.5px; }
+.gmc-list-row { display: flex; align-items: center; justify-content: space-between; gap: 7px; padding: 4px 6px; background: rgba(4, 7, 12, 0.74); border: 1px solid color-mix(in srgb, var(--gmc-rim) 26%, transparent); }
+.gmc-list-row:hover { border-color: color-mix(in srgb, var(--gmc-rim-hi) 52%, transparent); }
+.gmc-row-flex { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.gmc-pad-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 5px; }
+.gmc-sfx-pad {
+  display: flex; align-items: center; gap: 7px; padding: 6px 8px;
+  border: 5px solid transparent;
+  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 26 42 26 42 fill / 5px 7px stretch;
+  background: transparent; color: var(--gmc-ink-hi); cursor: pointer; text-align: left; text-shadow: 0 1px 2px #000;
+}
+.gmc-sfx-pad:hover { filter: brightness(1.24); }
+.gmc-sfx-pad i { font-size: 13px; color: var(--gmc-rim-hi); flex-shrink: 0; }
+.gmc-sfx-pad b { font-size: 11.5px; }
 .gmc-sfx-pad small { font-size: 10.5px; color: var(--gmc-muted); line-height: 1.3; }
 
 /* ── HUD: Часы прогресса (справа сверху, левее сайдбара) и Таймер (ниже Картографа) ── */

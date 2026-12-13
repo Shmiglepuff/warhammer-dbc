@@ -136,8 +136,8 @@ export class TradeExchangeApp extends BaseApp {
     id: "wh-trade-exchange",
     classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-trade"],
     position: {
-      width: Math.min(1140, (globalThis.innerWidth || 1280) - 56),
-      height: Math.min(820, (globalThis.innerHeight || 900) - 56)
+      width: Math.min(960, (globalThis.innerWidth || 1280) - 56),
+      height: Math.min(660, (globalThis.innerHeight || 900) - 56)
     },
     window: {
       title: "Биржа и Обмен — Торговля, Бартер и Реквизиция",
@@ -155,8 +155,8 @@ export class TradeExchangeApp extends BaseApp {
 
   constructor(options = {}) {
     const pos = {
-      width: Math.min(1140, (globalThis.innerWidth || 1280) - 56),
-      height: Math.min(820, (globalThis.innerHeight || 900) - 56)
+      width: Math.min(960, (globalThis.innerWidth || 1280) - 56),
+      height: Math.min(660, (globalThis.innerHeight || 900) - 56)
     };
     super(foundry.utils.mergeObject({ position: pos }, options, { inplace: false }));
 
@@ -190,6 +190,8 @@ export class TradeExchangeApp extends BaseApp {
       offerServiceKey: "blood_oath",
       offerFoldOpen: false,
       wantFoldOpen: false,
+      optsFoldOpen: false,
+      modsFoldOpen: false,
       reqRarity: 0,
       reqQuality: "common",
       reqScale: "single",
@@ -360,9 +362,10 @@ export class TradeExchangeApp extends BaseApp {
       brokerTarget,
       deal,
       meterPct,
-      holdLots,
+      holdLots: holdLots.map(h => ({ ...h, showDemand: h.demand?.status && h.demand.status !== "norm" })),
       marketGroups,
       relations: TRADE_RELATIONS.map(r => ({ ...r, selected: r.val === Number(st.relation) })),
+      activeRelationLabel: (TRADE_RELATIONS.find(r => r.val === Number(st.relation)) || TRADE_RELATIONS[2]).label,
       tactics: Object.values(TRADE_TACTICS).map(t => ({ ...t, selected: t.key === st.tactic, skillVal: pc ? actorSkillTotal(pc, t.skill) : 40 })),
       rarities: TRADE_RARITY_TABLE.map(r => ({
         ...r,
@@ -396,6 +399,8 @@ export class TradeExchangeApp extends BaseApp {
       if (!det?.dataset?.txFold) return;
       if (det.dataset.txFold === "offer") this.tradeState.offerFoldOpen = Boolean(det.open);
       if (det.dataset.txFold === "want") this.tradeState.wantFoldOpen = Boolean(det.open);
+      if (det.dataset.txFold === "opts") this.tradeState.optsFoldOpen = Boolean(det.open);
+      if (det.dataset.txFold === "mods") this.tradeState.modsFoldOpen = Boolean(det.open);
     }, true);
 
     el.addEventListener("change", (ev) => {

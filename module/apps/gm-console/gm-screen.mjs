@@ -65,7 +65,7 @@ export class GmScreen extends BaseApp {
     id: "wh-gmc-screen",
     classes: ["warhammer-dbc", "wh-gmc-app", "wh-gmc-screen"],
     window: { title: "Пульт Ведущего — Warhammer DBC", icon: "fa-solid fa-crown", resizable: true },
-    position: { width: 1200, height: 760 },
+    position: { width: 1020, height: 660 },
     actions: {
       openPalette: GmScreen.#onOpenPalette,
       setTableMode: GmScreen.#onSetTableMode,
@@ -119,6 +119,7 @@ export class GmScreen extends BaseApp {
   sceneNotesPreview = false;
   tableWhisper = true;
   tableFilter = "";
+  dockOpen = true;
   #worldNoteTimer = null;
   #sceneNoteTimer = null;
 
@@ -250,6 +251,7 @@ export class GmScreen extends BaseApp {
       pins,
       tableWhisper: this.tableWhisper,
       tableFilter: this.tableFilter,
+      dockOpen: this.dockOpen,
       builtinTables,
       worldTables
     };
@@ -283,6 +285,11 @@ export class GmScreen extends BaseApp {
       this.checkMod = Number(ev.currentTarget.value) || 0;
       this.checkModLabel = this.checkMod ? signedMod(this.checkMod) : "";
     });
+    const dockFold = el.querySelector("details[data-gmc-fold='dock']");
+    on(dockFold, "toggle", () => {
+      this.dockOpen = Boolean(dockFold.open);
+    });
+
     on(el.querySelector("input[name='gmcTableWhisper']"), "change", (ev) => {
       this.tableWhisper = Boolean(ev.currentTarget.checked);
     });

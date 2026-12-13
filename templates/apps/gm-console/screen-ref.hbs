@@ -1,39 +1,33 @@
-{{!-- Ширма ГМа: средняя колонка — Шкала сложности 40k (6 плиток + сворачиваемые памятки) --}}
+{{!-- Ширма ГМа: компактная колонка Сложности (все памятки свёрнуты до клика) --}}
 <section class="gmc-col gmc-ref">
   <div class="gmc-col-head">
     <span class="gmc-cap"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i> Сложность</span>
-    <small class="gmc-hint-inline">клик → мод · Shift → чат</small>
+    <small class="gmc-hint-inline" data-tooltip="Клик — подставить в проверку, Shift+клик — сразу отправить запрос партии">Shift → чат</small>
   </div>
 
   <div class="gmc-scroll">
     <div class="gmc-diff-tiles">
       {{#each quickDiffTiles}}
-      <button type="button" class="gmc-diff-tile is-{{tone}}" data-action="applyDiffMod" data-mod="{{mod}}" data-label="{{label}}" data-tooltip="{{label}} ({{signed}}): клик — подставить в проверку, Shift+клик — сразу отправить запрос игрокам">
-        <b>{{signed}}</b>
-        <span>{{short}}</span>
+      <button type="button" class="gmc-diff-tile is-{{tone}}" data-action="applyDiffMod" data-mod="{{mod}}" data-label="{{label}}" data-tooltip="{{label}} ({{signed}}): клик — мод, Shift+клик — запрос партии">
+        <b>{{signed}}</b><span>{{short}}</span>
       </button>
       {{/each}}
     </div>
 
     <details class="gmc-block gmc-ref-acc">
-      <summary class="gmc-acc-sum"><span>Полная шкала поправок 40k</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+      <summary class="gmc-acc-sum"><span>Полная шкала 40k</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
       <ul class="gmc-ref-rows gmc-ref-click">
         {{#each extraDiffRows}}
-        <li class="is-{{tone}}" role="button" tabindex="0" data-action="applyDiffMod" data-mod="{{mod}}" data-label="{{label}}" data-tooltip="Клик — подставить {{signed}}, Shift+клик — запрос партии">
-          <span>{{label}}</span>
-          <b>{{signed}}</b>
-        </li>
+        <li class="is-{{tone}}" role="button" tabindex="0" data-action="applyDiffMod" data-mod="{{mod}}" data-label="{{label}}"><span>{{label}}</span><b>{{signed}}</b></li>
         {{/each}}
       </ul>
     </details>
 
     {{#each combatRefs}}
-    <details class="gmc-block gmc-ref-acc"{{#if @first}} open{{/if}}>
+    <details class="gmc-block gmc-ref-acc">
       <summary class="gmc-acc-sum"><span>{{title}}</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
       <ul class="gmc-ref-rows">
-        {{#each rows}}
-        <li><span>{{this.[0]}}</span><b>{{this.[1]}}</b></li>
-        {{/each}}
+        {{#each rows}}<li><span>{{this.[0]}}</span><b>{{this.[1]}}</b></li>{{/each}}
       </ul>
     </details>
     {{/each}}

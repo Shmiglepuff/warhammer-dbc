@@ -1,117 +1,99 @@
-{{!-- Ширма ГМа: левая колонка — Герои отряда, флагман и тайная/публичная проверка --}}
+{{!-- Ширма ГМа: компактная колонка Героев (второстепенные статы и Флагман раскрываются по клику) --}}
 <section class="gmc-col gmc-party">
   <div class="gmc-col-head">
     <span class="gmc-cap"><i class="fa-solid fa-users" aria-hidden="true"></i> Герои</span>
     <div class="gmc-head-links">
-      {{#unless empty}}
-      <button type="button" class="gmc-link" data-action="pickAll">все / никого</button>
-      {{/unless}}
-      <button type="button" class="gmc-link" data-action="toggleShowAllPc" data-tooltip="Переключить фильтр: только персонажи игроков / все не-миньоны">
-        {{#if showAllPc}}все{{else}}игроки{{/if}}
-      </button>
+      {{#unless empty}}<button type="button" class="gmc-link" data-action="pickAll">все/никого</button>{{/unless}}
+      <button type="button" class="gmc-link" data-action="toggleShowAllPc" data-tooltip="Игроки / все не-миньоны">{{#if showAllPc}}все{{else}}игроки{{/if}}</button>
     </div>
   </div>
 
   {{#unless empty}}
   <div class="gmc-party-bar">
-    <button type="button" class="gmc-btn gmc-btn-sm" data-action="partyRest" data-tooltip="Короткий отдых: снять Усталость и восстановить пулы отмеченным"><i class="fa-solid fa-bed is-ico-cyan"></i> Отдых</button>
-    <button type="button" class="gmc-btn gmc-btn-sm" data-action="grantReward" data-tooltip="Выдать Опыт, ФП, Судьбу, Порчу или Безумие отмеченным"><i class="fa-solid fa-award is-ico-gold"></i> Награда / XP</button>
-    <button type="button" class="gmc-btn gmc-btn-sm" data-action="bulkVital" data-tooltip="Массово изменить Раны, Усталость или наложить статус отмеченным"><i class="fa-solid fa-heart-pulse is-ico-red"></i> ±Ресурсы</button>
-    <button type="button" class="gmc-btn gmc-btn-sm" data-action="secretRoll" data-tooltip="Тайный бросок за ширмой (1d100 / формула)"><i class="fa-solid fa-eye-slash is-ico-vio"></i> За ширмой</button>
+    <button type="button" class="gmc-btn gmc-btn-sm" data-action="partyRest" data-tooltip="Короткий отдых"><i class="fa-solid fa-bed is-ico-cyan"></i> Отдых</button>
+    <button type="button" class="gmc-btn gmc-btn-sm" data-action="grantReward" data-tooltip="Выдать XP / ФП / Судьбу"><i class="fa-solid fa-award is-ico-gold"></i> Награда</button>
+    <button type="button" class="gmc-btn gmc-btn-sm" data-action="bulkVital" data-tooltip="Массово изменить Раны/статус"><i class="fa-solid fa-heart-pulse is-ico-red"></i> ±Раны</button>
+    <button type="button" class="gmc-btn gmc-btn-sm" data-action="secretRoll" data-tooltip="Тайный бросок за ширмой"><i class="fa-solid fa-eye-slash is-ico-vio"></i> Ширма</button>
   </div>
   {{/unless}}
 
   {{#if flagship}}
-  <div class="gmc-ship-strip" data-uuid="{{flagship.uuid}}">
-    <img src="{{flagship.img}}" alt="" loading="lazy" decoding="async">
-    <div class="gmc-ship-meta">
-      <b data-action="openActor" data-tooltip="Открыть лист флагманского корабля">{{flagship.name}}</b>
-      <small>Корпус {{flagship.hull}} · Щиты {{flagship.shields}} · Экипаж {{flagship.crew}}% · Мор. {{flagship.morale}}% · Прип. {{flagship.supplies}}{{#if flagship.defilement}} · Скв. {{flagship.defilement}}{{/if}}</small>
+  <details class="gmc-ship-fold" data-uuid="{{flagship.uuid}}">
+    <summary class="gmc-ship-sum">
+      <img src="{{flagship.img}}" alt="" loading="lazy" decoding="async">
+      <b>{{flagship.name}}</b>
+      <small>Корп. {{flagship.hull}} · Щит {{flagship.shields}}</small>
+      <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+    </summary>
+    <div class="gmc-ship-more">
+      <small>Экипаж {{flagship.crew}}% · Мораль {{flagship.morale}}% · Припасы {{flagship.supplies}}{{#if flagship.defilement}} · Скверна {{flagship.defilement}}{{/if}}</small>
+      <button type="button" class="gmc-btn gmc-btn-sm" data-action="openActor"><i class="fa-solid fa-shuttle-space"></i> Лист</button>
     </div>
-    <button type="button" class="gmc-ico-btn" data-action="openActor" title="Лист корабля"><i class="fa-solid fa-shuttle-space"></i></button>
-  </div>
+  </details>
   {{/if}}
 
   <div class="gmc-scroll">
     {{#each heroes}}
     <article class="gmc-hero is-{{wounds.tone}}" data-uuid="{{uuid}}" data-actor-id="{{id}}">
       <div class="gmc-hero-left">
-        <label class="gmc-pick" data-tooltip="Включить в групповую проверку и награду">
-          <input type="checkbox" data-pick="{{id}}" {{#if picked}}checked{{/if}}>
-        </label>
         <div class="gmc-avatar-wrap" data-action="openActor" data-tooltip="Открыть лист персонажа">
           <img class="gmc-face" src="{{img}}" alt="" loading="lazy" decoding="async">
-          <span class="gmc-dot {{#if online}}is-on{{/if}}" title="{{#if online}}Игрок в сети{{else}}Не в сети{{/if}}"></span>
+          <span class="gmc-dot {{#if online}}is-on{{/if}}" title="{{#if online}}В сети{{else}}Оффлайн{{/if}}"></span>
         </div>
+        <label class="gmc-pick" data-tooltip="Включить в проверку и награду"><input type="checkbox" data-pick="{{id}}" {{#if picked}}checked{{/if}}></label>
       </div>
 
       <div class="gmc-hero-body">
         <div class="gmc-hero-top">
           <a class="gmc-hero-name" data-action="openActor">{{name}}</a>
           <div class="gmc-hero-mini">
-            <button type="button" class="gmc-ico-btn" data-action="focusToken" data-tooltip="Найти токен на сцене"><i class="fa-solid fa-location-crosshairs"></i></button>
-            <button type="button" class="gmc-ico-btn" data-action="quickVital" data-tooltip="Быстро изменить Раны / Усталость / Крит"><i class="fa-solid fa-heart-pulse"></i></button>
-            <button type="button" class="gmc-ico-btn" data-action="grantItemFromPack" data-tooltip="Выдать предмет/талант/силу из 23 компендиумов"><i class="fa-solid fa-gift"></i></button>
-            <button type="button" class="gmc-ico-btn" data-action="openCorruptionRite" data-tooltip="Падение / Искупление / Очищение от Порчи"><i class="fa-solid fa-fire-flame-curved"></i></button>
-            <button type="button" class="gmc-ico-btn" data-action="sendHack" data-owner-id="{{ownerId}}" data-tooltip="Выдать персональный взлом этому игроку"><i class="fa-solid fa-key"></i></button>
-            <button type="button" class="gmc-ico-btn" data-action="pickStatus" data-tooltip="Наложить / снять состояние (WH_STATUSES)"><i class="fa-solid fa-plus"></i></button>
+            <button type="button" class="gmc-ico-btn" data-action="focusToken" data-tooltip="Токен на сцене"><i class="fa-solid fa-location-crosshairs"></i></button>
+            <button type="button" class="gmc-ico-btn" data-action="quickVital" data-tooltip="Раны / Усталость / Крит"><i class="fa-solid fa-heart-pulse"></i></button>
+            <button type="button" class="gmc-ico-btn" data-action="grantItemFromPack" data-tooltip="Выдать предмет из 23 паков"><i class="fa-solid fa-gift"></i></button>
+            <button type="button" class="gmc-ico-btn" data-action="openCorruptionRite" data-tooltip="Порча / Искупление"><i class="fa-solid fa-fire-flame-curved"></i></button>
+            <button type="button" class="gmc-ico-btn" data-action="sendHack" data-owner-id="{{ownerId}}" data-tooltip="Выдать взлом игроку"><i class="fa-solid fa-key"></i></button>
+            <button type="button" class="gmc-ico-btn" data-action="pickStatus" data-tooltip="Наложить / снять статус"><i class="fa-solid fa-plus"></i></button>
           </div>
         </div>
 
         <div class="gmc-bars">
-          <button type="button" class="gmc-bar is-wounds is-{{wounds.tone}}" style="--p:{{wounds.pct}}%" data-action="quickVital" data-tooltip="Раны (клик — быстро изменить)">
-            <em>Раны</em>
-            <b>{{wounds.value}} / {{wounds.max}}{{#if wounds.critical}} <i>Кр.{{wounds.critical}}</i>{{/if}}</b>
+          <button type="button" class="gmc-bar is-wounds is-{{wounds.tone}}" style="--p:{{wounds.pct}}%" data-action="quickVital" data-tooltip="Раны (клик — изменить)">
+            <em>Раны</em><b>{{wounds.value}}/{{wounds.max}}{{#if wounds.critical}} <i>К{{wounds.critical}}</i>{{/if}}</b>
           </button>
           <span class="gmc-bar is-{{bar2.tone}}" style="--p:{{bar2.pct}}%" data-tooltip="{{bar2.label}}">
-            <em>{{bar2.label}}</em>
-            <b>{{bar2.value}} / {{bar2.max}}</b>
+            <em>{{bar2.label}}</em><b>{{bar2.value}}/{{bar2.max}}</b>
           </span>
-        </div>
-
-        <div class="gmc-facts">
-          {{#each facts}}
-          {{#if action}}
-          <button type="button" class="gmc-fact is-click" data-action="{{action}}" data-tooltip="{{title}}"><span>{{label}}</span> <b>{{value}}</b></button>
-          {{else}}
-          <span class="gmc-fact"><span>{{label}}</span> <b>{{value}}</b></span>
-          {{/if}}
-          {{/each}}
         </div>
 
         {{#if pills.length}}
         <div class="gmc-pills">
-          {{#each pills}}
-          <button type="button" class="gmc-pill is-{{tone}}" data-action="clickPill" data-pill-kind="{{kind}}" data-pill-id="{{id}}" data-tooltip="{{tip}}">{{label}}</button>
-          {{/each}}
+          {{#each pills}}<button type="button" class="gmc-pill is-{{tone}}" data-action="clickPill" data-pill-kind="{{kind}}" data-pill-id="{{id}}" data-tooltip="{{tip}}">{{label}}</button>{{/each}}
         </div>
         {{/if}}
+
+        <details class="gmc-hero-more">
+          <summary><span>Статы и показатели</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+          <div class="gmc-facts">
+            {{#each facts}}
+            {{#if action}}<button type="button" class="gmc-fact is-click" data-action="{{action}}" data-tooltip="{{title}}"><span>{{label}}</span> <b>{{value}}</b></button>{{else}}<span class="gmc-fact"><span>{{label}}</span> <b>{{value}}</b></span>{{/if}}
+            {{/each}}
+          </div>
+        </details>
       </div>
     </article>
     {{else}}
-    <div class="gmc-empty">
-      <i class="fa-solid fa-users" aria-hidden="true"></i>
-      <p><b>Героев не найдено</b><br>Здесь отображаются персонажи игроков (или нажмите «все» выше).</p>
-    </div>
+    <div class="gmc-empty"><i class="fa-solid fa-users" aria-hidden="true"></i><p><b>Героев не найдено</b></p></div>
     {{/each}}
   </div>
 
   {{#unless empty}}
   <footer class="gmc-check-box">
-    <div class="gmc-check-cap">
-      <span class="gmc-cap-sub">Тайная проверка отмеченных</span>
-      {{#if checkModLabel}}<span class="gmc-mod-badge">{{checkModLabel}}</span>{{/if}}
-    </div>
     <div class="gmc-check-row-3">
-      <select name="gmcSkill" aria-label="Навык или характеристика">
-        {{#each skills}}<option value="{{key}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
-      </select>
+      <select name="gmcSkill" aria-label="Навык или характеристика">{{#each skills}}<option value="{{key}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>
       <input type="number" name="gmcMod" value="{{checkMod}}" step="5" min="-80" max="80" placeholder="+0" aria-label="Модификатор">
-      <button type="button" class="gmc-btn gmc-btn-pri" data-action="secretGroupCheck" data-tooltip="Тайно бросить 1d100 за всех отмеченных (итог только ГМу)">Бросить</button>
+      <button type="button" class="gmc-btn gmc-btn-sm gmc-btn-pri" data-action="secretGroupCheck" data-tooltip="Тайный бросок 1d100 за отмеченных">Тайно</button>
+      <button type="button" class="gmc-btn gmc-btn-sm" data-action="livePromptCheck" data-tooltip="Отправить интерактивный Запрос проверки игрокам в чат"><i class="fa-solid fa-bullhorn"></i> В чат</button>
     </div>
-    <button type="button" class="gmc-btn gmc-btn-wide" data-action="livePromptCheck" data-tooltip="Отправить интерактивную карточку Запроса проверки игрокам в чат">
-      <i class="fa-solid fa-bullhorn"></i> Запросить у партии
-    </button>
   </footer>
   {{/unless}}
 </section>
