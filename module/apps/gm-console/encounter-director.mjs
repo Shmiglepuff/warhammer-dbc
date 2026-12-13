@@ -168,7 +168,7 @@ export function openEncounterDirector() {
 export class EncounterDirectorApp extends BaseApp {
   static DEFAULT_OPTIONS = {
     id: "wh-gmc-encounter",
-    classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-gmc-app", "wh-gmc-encounter"],
+    classes: ["warhammer-dbc", "wh-gmc-app", "wh-gmc-encounter"],
     window: { title: "Конструктор Столкновений и Волн 40k", icon: "fa-solid fa-skull-crossbones", resizable: true },
     position: { width: 720, height: 640 },
     actions: {

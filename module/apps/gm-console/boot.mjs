@@ -47,7 +47,17 @@ export function lazyOpenHandle(loader, { queuedMethods = [] } = {}) {
 }
 
 let _gmScreenP = null;
-const loadGmScreen = () => (_gmScreenP ??= import("./gm-screen.mjs"));
+const loadGmScreen = () => {
+  if (!_gmScreenP) {
+    _gmScreenP = import("./gm-screen.mjs").catch(err => {
+      _gmScreenP = null;
+      console.error("warhammer-dbc | failed to load gm-screen.mjs:", err);
+      globalThis.ui?.notifications?.error?.(`Ошибка загрузки Пульта ГМа: ${err?.message || err}`);
+      throw err;
+    });
+  }
+  return _gmScreenP;
+};
 const loadQuick = () => import("./quick-actions.mjs");
 const loadHub = () => import("./campaign-hub.mjs");
 const loadClocks = () => import("./clocks-timers.mjs");
@@ -57,7 +67,11 @@ const loadPalette = () => import("./command-palette.mjs");
 
 export function openGmScreenLazy() {
   if (!globalThis.game?.user?.isGM) return null;
-  return lazyOpenHandle(() => loadGmScreen().then(m => m.GmScreen.open()));
+  return lazyOpenHandle(() => loadGmScreen().then(m => m.GmScreen.open()).catch(err => {
+    console.error("warhammer-dbc | openGmScreen error:", err);
+    globalThis.ui?.notifications?.error?.(`Не удалось открыть Пульт Ведущего: ${err?.message || err}`);
+    return null;
+  }));
 }
 
 export function toggleGmScreenLazy() {

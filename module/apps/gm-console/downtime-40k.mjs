@@ -34,7 +34,7 @@ export function openDowntime40k() {
 export class Downtime40kApp extends BaseApp {
   static DEFAULT_OPTIONS = {
     id: "wh-gmc-downtime",
-    classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-gmc-app", "wh-gmc-downtime"],
+    classes: ["warhammer-dbc", "wh-gmc-app", "wh-gmc-downtime"],
     window: { title: "Межсезонье и Варп-Перелёт 40k", icon: "fa-solid fa-hourglass-half", resizable: true },
     position: { width: 680, height: 540 },
     actions: {

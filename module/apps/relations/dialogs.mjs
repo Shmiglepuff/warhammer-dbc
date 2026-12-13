@@ -306,7 +306,7 @@ export function openRelationLinkDialog({ fromActorId, toActorId = "", link = nul
           fromId: isReverse ? baseTo : baseFrom,
           toId: isReverse ? baseFrom : baseTo,
           bondScope,
-          kind: q("input[name=kind]")?.value || "contact",
+          ...(bondScope === "official" ? { kind: q("input[name=kind]")?.value || "contact" } : {}),
           personalKind: q("input[name=personalKind]")?.value || "colleague",
           trust: trustVal,
           affinity: bondScope === "personal" ? affinityVal : trustToAffinity(trustVal),

@@ -2,6 +2,10 @@
 // Слушатели вкладки «СВЯЗИ» листа персонажа: просмотр досье, фильтры, граф, добавление/редактирование связей и drag-drop актёра.
 
 import {
+  clampAffinity,
+  affinityToTrust
+} from "../../../constants/relations.mjs";
+import {
   loadRelationsRegistry,
   upsertRelationLink,
   deleteRelationLink,
@@ -120,7 +124,20 @@ export function bindRelations(html) {
     btn.dataset.whBound = "1";
     btn.addEventListener("click", ev => {
       ev.preventDefault();
-      openRelationLinkDialog({ fromActorId: this.actor.id });
+      const isPersonalFilter = String(this._relKindFilter || "").startsWith("p:");
+      openRelationLinkDialog({
+        fromActorId: this.actor.id,
+        ...(isPersonalFilter ? { bondScope: "personal" } : {})
+      });
+    });
+  });
+
+  root.querySelectorAll("[data-rel-act='add-personal']").forEach(btn => {
+    if (btn.dataset.whBound) return;
+    btn.dataset.whBound = "1";
+    btn.addEventListener("click", ev => {
+      ev.preventDefault();
+      openRelationLinkDialog({ fromActorId: this.actor.id, bondScope: "personal" });
     });
   });
 
@@ -194,6 +211,23 @@ export function bindRelations(html) {
       const link = reg.links.find(l => l.id === lid);
       if (!link || link.trust === val) return;
       await upsertRelationLink({ ...link, trust: val });
+    });
+  });
+
+  // Быстрый шаг личного отношения (−100…+100) на карточке личной связи
+  root.querySelectorAll(".rel-tpip[data-rel-aff-step]").forEach(btn => {
+    if (btn.dataset.whBound) return;
+    btn.dataset.whBound = "1";
+    btn.addEventListener("click", async ev => {
+      ev.preventDefault();
+      if (btn.disabled) return;
+      const lid = btn.dataset.linkId || "";
+      const delta = Number(btn.dataset.relAffStep) || 0;
+      const reg = loadRelationsRegistry();
+      const link = reg.links.find(l => l.id === lid);
+      if (!link || link.bondScope !== "personal") return;
+      const aff = clampAffinity((link.affinity || 0) + delta);
+      await upsertRelationLink({ ...link, bondScope: "personal", affinity: aff, trust: affinityToTrust(aff) });
     });
   });
 

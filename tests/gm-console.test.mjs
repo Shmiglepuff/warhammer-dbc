@@ -194,8 +194,8 @@ test("v0.7.0 integration: Curze Visions table, GM-only launcher, and personal/of
     globalThis.game = { user: { isGM: false } };
     assert.equal(mountGmConsoleLauncher(), null);
 
-    // Personal + official bond coexistence on the exact same actor pair
-    let savedReg = { knownNpcs: {}, factions: {}, links: [], layout: {} };
+    // Creating a personal bond alone must NEVER create an official "contact" link
+    let freshReg = { knownNpcs: {}, factions: {}, links: [], layout: {} };
     const gmUser = { id: "gm1", isGM: true };
     const actors = new Map([
       ["pcA", { id: "pcA", type: "character", hasPlayerOwner: true }],
@@ -206,9 +206,25 @@ test("v0.7.0 integration: Curze Visions table, GM-only launcher, and personal/of
       users: { activeGM: gmUser },
       actors: { get: (id) => actors.get(id) || null, contents: [...actors.values()] },
       settings: {
-        get: () => savedReg,
-        set: async (_ns, _key, val) => { savedReg = val; }
+        get: () => freshReg,
+        set: async (_ns, _key, val) => { freshReg = val; }
       }
+    };
+    const okOnlyPers = await applyRelationsOpAsGM({
+      op: "upsertLink",
+      link: { fromId: "pcA", toId: "pcB", bondScope: "personal", personalKind: "colleague", affinity: 15, mutual: true }
+    }, gmUser);
+    assert.equal(okOnlyPers, true);
+    assert.equal(freshReg.links.length, 1, "creating a personal bond must create exactly 1 link");
+    assert.equal(freshReg.links[0].bondScope, "personal");
+    assert.equal(freshReg.links[0].kind, "", "personal link must not carry phantom official 'contact' kind");
+    assert.equal(freshReg.links.filter(l => l.bondScope !== "personal").length, 0, "no official 'contact' link may be created");
+
+    // Personal + official bond coexistence on the exact same actor pair
+    let savedReg = { knownNpcs: {}, factions: {}, links: [], layout: {} };
+    globalThis.game.settings = {
+      get: () => savedReg,
+      set: async (_ns, _key, val) => { savedReg = val; }
     };
     const okOff = await applyRelationsOpAsGM({
       op: "upsertLink",
@@ -223,6 +239,16 @@ test("v0.7.0 integration: Curze Visions table, GM-only launcher, and personal/of
     assert.equal(savedReg.links.length, 2, "official and personal links between same pair must coexist!");
     assert.ok(savedReg.links.some(l => l.bondScope === "official"));
     assert.ok(savedReg.links.some(l => l.bondScope === "personal" && l.personalKind === "friend"));
+
+    // Converting official link to personal when a personal link already exists deduplicates cleanly
+    const offLink = savedReg.links.find(l => l.bondScope === "official");
+    const okConv = await applyRelationsOpAsGM({
+      op: "upsertLink",
+      link: { ...offLink, bondScope: "personal", personalKind: "comrade", affinity: 40 }
+    }, gmUser);
+    assert.equal(okConv, true);
+    assert.equal(savedReg.links.length, 1, "converting scope must deduplicate colliding same-pair personal link");
+    assert.equal(savedReg.links[0].bondScope, "personal");
   } finally {
     globalThis.game = prevGame;
   }
@@ -274,4 +300,21 @@ test("Repository invariants: socket:true, HBS < 300 LOC, zero backdrop-filter, p
   const bootSrc = fs.readFileSync(path.join(ROOT, "module", "apps", "gm-console", "boot.mjs"), "utf8");
   assert.ok(!/import\s+.*from\s+["']\.\/(?:gm-screen|command-palette|campaign-hub|soundboard|handouts-spotlight|combat-enhancements|adapter)\.mjs["']/i.test(bootSrc),
     "boot.mjs must NOT statically import heavy GM Console modules!");
+
+  // Regression guard: GM Console AppV2 windows must NOT add wh-cog / wh-holo classes
+  // (styles/themes/rogue-trader.css & cog-casing.css have !important button/content rules that hijack .wh-gmc-app!)
+  const gmcAppFiles = [
+    "gm-screen.mjs", "campaign-hub.mjs", "chase-stealth-40k.mjs", "clocks-timers.mjs",
+    "downtime-40k.mjs", "encounter-director.mjs", "gm-generators-40k.mjs",
+    "handouts-spotlight.mjs", "soundboard.mjs"
+  ];
+  for (const f of gmcAppFiles) {
+    const src = fs.readFileSync(path.join(ROOT, "module", "apps", "gm-console", f), "utf8");
+    const clsMatch = src.match(/classes\s*:\s*\[[^\]]*\]/);
+    assert.ok(clsMatch, `${f} must declare classes array`);
+    assert.ok(!/["']wh-(?:cog|holo)["']/.test(clsMatch[0]), `${f} must not include wh-cog/wh-holo in classes: ${clsMatch[0]}`);
+  }
+
+  const relGraphLines = fs.readFileSync(path.join(ROOT, "templates", "apps", "relations-graph.hbs"), "utf8").split(/\r?\n/).length;
+  assert.ok(relGraphLines < 300, `relations-graph.hbs has ${relGraphLines} lines (>= 300 LOC limit!)`);
 });

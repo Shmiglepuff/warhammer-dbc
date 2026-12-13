@@ -123,7 +123,7 @@ export function openCampaignHub(tab = "") {
 export class CampaignHub extends BaseApp {
   static DEFAULT_OPTIONS = {
     id: "wh-gmc-hub",
-    classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-gmc-app", "wh-gmc-hub"],
+    classes: ["warhammer-dbc", "wh-gmc-app", "wh-gmc-hub"],
     window: { title: "Хаб Кампании — Lazy DM", icon: "fa-solid fa-chess-rook", resizable: true },
     position: { width: 820, height: 680 },
     actions: {

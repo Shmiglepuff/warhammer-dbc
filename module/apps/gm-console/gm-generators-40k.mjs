@@ -140,7 +140,7 @@ export function openGmGenerators(tab = "loot") {
 export class GmGeneratorsApp extends BaseApp {
   static DEFAULT_OPTIONS = {
     id: "wh-gmc-generators",
-    classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-gmc-app", "wh-gmc-generators"],
+    classes: ["warhammer-dbc", "wh-gmc-app", "wh-gmc-generators"],
     window: { title: "Генераторы ГМ 40k «Под Ключ»", icon: "fa-solid fa-wand-magic-sparkles", resizable: true },
     position: { width: 660, height: 540 },
     actions: {

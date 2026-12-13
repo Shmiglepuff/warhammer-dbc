@@ -1,7 +1,7 @@
-{{!-- Ширма ГМа: левая колонка — Флагман, карточки отряда и проверки --}}
+{{!-- Ширма ГМа: левая колонка — Герои отряда, флагман и тайная/публичная проверка --}}
 <section class="gmc-col gmc-party">
   <div class="gmc-col-head">
-    <span class="gmc-cap"><i class="fa-solid fa-users" aria-hidden="true"></i> Отряд</span>
+    <span class="gmc-cap"><i class="fa-solid fa-users" aria-hidden="true"></i> Герои</span>
     <div class="gmc-head-links">
       {{#unless empty}}
       <button type="button" class="gmc-link" data-action="pickAll">все / никого</button>
@@ -11,6 +11,15 @@
       </button>
     </div>
   </div>
+
+  {{#unless empty}}
+  <div class="gmc-party-bar">
+    <button type="button" class="gmc-btn gmc-btn-sm" data-action="partyRest" data-tooltip="Короткий отдых: снять Усталость и восстановить пулы отмеченным"><i class="fa-solid fa-bed is-ico-cyan"></i> Отдых</button>
+    <button type="button" class="gmc-btn gmc-btn-sm" data-action="grantReward" data-tooltip="Выдать Опыт, ФП, Судьбу, Порчу или Безумие отмеченным"><i class="fa-solid fa-award is-ico-gold"></i> Награда / XP</button>
+    <button type="button" class="gmc-btn gmc-btn-sm" data-action="bulkVital" data-tooltip="Массово изменить Раны, Усталость или наложить статус отмеченным"><i class="fa-solid fa-heart-pulse is-ico-red"></i> ±Ресурсы</button>
+    <button type="button" class="gmc-btn gmc-btn-sm" data-action="secretRoll" data-tooltip="Тайный бросок за ширмой (1d100 / формула)"><i class="fa-solid fa-eye-slash is-ico-vio"></i> За ширмой</button>
+  </div>
+  {{/unless}}
 
   {{#if flagship}}
   <div class="gmc-ship-strip" data-uuid="{{flagship.uuid}}">
@@ -22,15 +31,6 @@
     <button type="button" class="gmc-ico-btn" data-action="openActor" title="Лист корабля"><i class="fa-solid fa-shuttle-space"></i></button>
   </div>
   {{/if}}
-
-  {{#unless empty}}
-  <div class="gmc-party-bar">
-    <button type="button" class="gmc-btn gmc-btn-sm" data-action="grantReward" data-tooltip="Выдать Опыт, ФП, Судьбу, Порчу или Безумие отмеченным"><i class="fa-solid fa-award"></i> Награда</button>
-    <button type="button" class="gmc-btn gmc-btn-sm" data-action="bulkVital" data-tooltip="Массово изменить Раны, Усталость или наложить статус отмеченным"><i class="fa-solid fa-heart-pulse"></i> ±Ресурсы</button>
-    <button type="button" class="gmc-btn gmc-btn-sm" data-action="partyRest" data-tooltip="Короткий отдых: снять Усталость и восстановить пулы отмеченным"><i class="fa-solid fa-bed"></i> Отдых</button>
-    <button type="button" class="gmc-btn gmc-btn-sm" data-action="secretRoll" data-tooltip="Тайный бросок за ширмой (1d100 / формула)"><i class="fa-solid fa-eye-slash"></i> За ширмой</button>
-  </div>
-  {{/unless}}
 
   <div class="gmc-scroll">
     {{#each heroes}}
@@ -99,19 +99,19 @@
   {{#unless empty}}
   <footer class="gmc-check-box">
     <div class="gmc-check-cap">
-      <span class="gmc-cap">Проверка отмеченных</span>
+      <span class="gmc-cap-sub">Тайная проверка отмеченных</span>
       {{#if checkModLabel}}<span class="gmc-mod-badge">{{checkModLabel}}</span>{{/if}}
     </div>
-    <div class="gmc-check-row">
+    <div class="gmc-check-row-3">
       <select name="gmcSkill" aria-label="Навык или характеристика">
         {{#each skills}}<option value="{{key}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
       </select>
       <input type="number" name="gmcMod" value="{{checkMod}}" step="5" min="-80" max="80" placeholder="+0" aria-label="Модификатор">
+      <button type="button" class="gmc-btn gmc-btn-pri" data-action="secretGroupCheck" data-tooltip="Тайно бросить 1d100 за всех отмеченных (итог только ГМу)">Бросить</button>
     </div>
-    <div class="gmc-check-btns">
-      <button type="button" class="gmc-btn gmc-btn-pri" data-action="secretGroupCheck" data-tooltip="Тайно бросить 1d100 за всех отмеченных (итог только ГМу)"><i class="fa-solid fa-eye-slash"></i> Тайно (ГМу)</button>
-      <button type="button" class="gmc-btn" data-action="livePromptCheck" data-tooltip="Отправить интерактивную карточку Запроса проверки игрокам в чат"><i class="fa-solid fa-bullhorn"></i> Запрос в чат</button>
-    </div>
+    <button type="button" class="gmc-btn gmc-btn-wide" data-action="livePromptCheck" data-tooltip="Отправить интерактивную карточку Запроса проверки игрокам в чат">
+      <i class="fa-solid fa-bullhorn"></i> Запросить у партии
+    </button>
   </footer>
   {{/unless}}
 </section>
