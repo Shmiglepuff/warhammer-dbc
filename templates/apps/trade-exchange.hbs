@@ -1,9 +1,12 @@
 <div class="tx-root">
-  <nav class="tx-tabs" role="tablist">
-    <button type="button" class="cg-raw tx-tab {{#if (eq st.tab 'deal')}}is-on{{/if}}" data-tx-tab="deal"><i class="fa-solid fa-scale-balanced"></i> Сделка и Бартер</button>
-    <button type="button" class="cg-raw tx-tab {{#if (eq st.tab 'markets')}}is-on{{/if}}" data-tx-tab="markets"><i class="fa-solid fa-landmark-flag"></i> Реквизиция и Рынки</button>
-    <button type="button" class="cg-raw tx-tab {{#if (eq st.tab 'codex')}}is-on{{/if}}" data-tx-tab="codex"><i class="fa-solid fa-book-bookmark"></i> Кодекс Цен</button>
-  </nav>
+  <header class="tx-banner">
+    <img class="tx-crest" src="systems/warhammer-dbc/assets/rogue-trader/ui/rt-trade-scales-crest.webp" alt="" decoding="async"/>
+    <nav class="tx-tabs" role="tablist">
+      <button type="button" class="cg-raw tx-tab {{#if (eq st.tab 'deal')}}is-on{{/if}}" data-tx-tab="deal"><img class="tx-tico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-trade.webp" alt="" decoding="async"/><span>Сделка и Бартер</span></button>
+      <button type="button" class="cg-raw tx-tab {{#if (eq st.tab 'markets')}}is-on{{/if}}" data-tx-tab="markets"><img class="tx-tico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-rosette.webp" alt="" decoding="async"/><span>Реквизиция и Рынки</span></button>
+      <button type="button" class="cg-raw tx-tab {{#if (eq st.tab 'codex')}}is-on{{/if}}" data-tx-tab="codex"><img class="tx-tico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-dataslate.webp" alt="" decoding="async"/><span>Кодекс Цен</span></button>
+    </nav>
+  </header>
 
   <div class="tx-body">
     {{#if (eq st.tab "deal")}}
@@ -43,7 +46,7 @@
     <div class="tx-pans">
       {{!-- ── Шаг 1: ОТДАЁМ (изумрудный акцент) ── --}}
       <section class="tx-pan is-offer">
-        <header class="tx-pan-h">
+        <header class="tx-pan-h is-offer">
           <div class="tx-pan-title"><span class="tx-step is-offer">1</span><div><b>Отдаём</b><small>{{shipName}}</small></div></div>
           <div class="tx-sum is-offer">{{deal.offerEffective}} <small>ОЦ</small></div>
         </header>
@@ -81,8 +84,8 @@
         </div>
 
         <div class="tx-quick-strip">
-          <button type="button" class="cg-raw tx-pill-btn" data-tx-offer-inv="1"><i class="fa-solid fa-backpack"></i> Инвентарь ({{negName}})</button>
-          <button type="button" class="cg-raw tx-pill-btn" data-tx-offer-lib="weapons"><i class="fa-solid fa-book-open"></i> Из Библиотеки</button>
+          <button type="button" class="cg-raw tx-pill-btn" data-tx-offer-inv="1"><img class="tx-pico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-auspex.webp" alt="" decoding="async"/><span>Инвентарь ({{negName}})</span></button>
+          <button type="button" class="cg-raw tx-pill-btn" data-tx-offer-lib="weapons"><img class="tx-pico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-relic.webp" alt="" decoding="async"/><span>Из Библиотеки</span></button>
         </div>
 
         <details class="tx-fold" data-tx-fold="offer" {{#if st.offerFoldOpen}}open{{/if}}>
@@ -106,9 +109,9 @@
         </details>
       </section>
 
-      {{!-- ── Шаг 2: ПОЛУЧАЕМ (золотой акцент) ── --}}
+      {{!-- ── Шаг 2: ПОЛУЧАЕМ (латунно-золотой акцент) ── --}}
       <section class="tx-pan is-want">
-        <header class="tx-pan-h">
+        <header class="tx-pan-h is-want">
           <div class="tx-pan-title"><span class="tx-step is-want">2</span><div><b>Получаем</b><small>с маржой площадки +{{deal.effectiveSpreadPct}}%</small></div></div>
           <div class="tx-sum is-want">{{deal.wantEffective}} <small>ОЦ</small></div>
         </header>
@@ -132,13 +135,13 @@
 
         <div class="tx-sec-lbl"><span>Каталог Арсенала</span><small>с точной редкостью и ценой ОЦ</small></div>
         <div class="tx-lib-grid">
-          <button type="button" class="cg-raw tx-lib-tile" data-tx-lib="weapons"><i class="fa-solid fa-crosshairs is-red"></i><span>Оружие</span></button>
-          <button type="button" class="cg-raw tx-lib-tile" data-tx-lib="armor"><i class="fa-solid fa-shield-halved is-cyan"></i><span>Броня</span></button>
-          <button type="button" class="cg-raw tx-lib-tile" data-tx-lib="weapon-mods"><i class="fa-solid fa-screwdriver-wrench is-amber"></i><span>Моды</span></button>
-          <button type="button" class="cg-raw tx-lib-tile" data-tx-lib="implants"><i class="fa-solid fa-heart-pulse is-vio"></i><span>Импланты</span></button>
-          <button type="button" class="cg-raw tx-lib-tile" data-tx-lib="chemistry"><i class="fa-solid fa-flask is-green"></i><span>Химия</span></button>
-          <button type="button" class="cg-raw tx-lib-tile" data-tx-lib="gear"><i class="fa-solid fa-toolbox is-gold"></i><span>Снаряжение</span></button>
-          <button type="button" class="cg-raw tx-lib-tile tx-lib-span" data-tx-lib="ship-components"><i class="fa-solid fa-rocket is-gold"></i><span>Узлы корабля</span></button>
+          <button type="button" class="cg-raw tx-lib-tile" data-tx-lib="weapons"><img class="tx-lico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/wpn-rifle.webp" alt="" decoding="async"/><span>Оружие</span></button>
+          <button type="button" class="cg-raw tx-lib-tile" data-tx-lib="armor"><img class="tx-lico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/arm-power.webp" alt="" decoding="async"/><span>Броня</span></button>
+          <button type="button" class="cg-raw tx-lib-tile" data-tx-lib="weapon-mods"><img class="tx-lico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/mod-tech.webp" alt="" decoding="async"/><span>Моды</span></button>
+          <button type="button" class="cg-raw tx-lib-tile" data-tx-lib="implants"><img class="tx-lico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/implant/imp-cortex.webp" alt="" decoding="async"/><span>Импланты</span></button>
+          <button type="button" class="cg-raw tx-lib-tile" data-tx-lib="chemistry"><img class="tx-lico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/drug/drug-stimm.webp" alt="" decoding="async"/><span>Химия</span></button>
+          <button type="button" class="cg-raw tx-lib-tile" data-tx-lib="gear"><img class="tx-lico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-tool.webp" alt="" decoding="async"/><span>Снаряжение</span></button>
+          <button type="button" class="cg-raw tx-lib-tile tx-lib-span" data-tx-lib="ship-components"><img class="tx-lico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/psy/psy-navigator.webp" alt="" decoding="async"/><span>Узлы корабля</span></button>
         </div>
 
         <details class="tx-fold" data-tx-fold="want" {{#if st.wantFoldOpen}}open{{/if}}>
@@ -174,7 +177,7 @@
       </section>
     </div>
 
-    {{!-- ── Шаг 3: Итог, Порог и Действия ── --}}
+    {{!-- ── Шаг 3: Весы Сделки и Действия ── --}}
     <section class="tx-scales is-{{deal.balanceTone}}">
       <div class="tx-scales-top">
         <div class="tx-meter-wrap">
@@ -221,7 +224,7 @@
     {{!-- ── Вкладка 2: Реквизиция и Рынки ── --}}
     <section class="tx-req-box is-{{reqCalc.access.status}}">
       <header class="tx-req-head">
-        <div><b><i class="fa-solid fa-scroll"></i> Калькулятор Реквизиции</b><small>{{negName}} · {{negAlignLabel}} · Влияние (Inf) {{negInf}}</small></div>
+        <div><b>Калькулятор Реквизиции</b><small>{{negName}} · {{negAlignLabel}} · Влияние (Inf) {{negInf}}</small></div>
         <span class="tx-juris-pill is-{{reqCalc.access.status}}">{{reqCalc.access.label}}</span>
       </header>
       <div class="tx-req-row">
@@ -271,7 +274,7 @@
     {{!-- ── Вкладка 3: Кодекс Цен и Правил Торга ── --}}
     <div class="tx-codex">
       <section class="tx-card">
-        <div class="tx-card-h"><i class="fa-solid fa-coins"></i> Шкала Редкости → Очки Ценности (ОЦ)</div>
+        <div class="tx-card-h">Шкала Редкости → Очки Ценности (ОЦ)</div>
         <table class="tx-tbl">
           <thead><tr><th>Редкость</th><th>Рекв.</th><th>1 шт.</th><th>1 LC</th><th>Где найти</th></tr></thead>
           <tbody>{{#each rarities as |r|}}<tr><td><span class="tx-rar-pill is-{{r.tone}}">{{r.label}}</span></td><td class="tx-num-cell">{{r.reqModSigned}}</td><td class="tx-num-cell"><b>{{r.unit}}</b></td><td class="tx-num-cell"><b>{{r.lc}}</b></td><td class="tx-muted-cell">{{r.access}}</td></tr>{{/each}}</tbody>
@@ -279,11 +282,11 @@
       </section>
       <div class="tx-codex-col">
         <section class="tx-card">
-          <div class="tx-card-h"><i class="fa-solid fa-comments-dollar"></i> Четыре тактики торга</div>
+          <div class="tx-card-h">Четыре тактики торга</div>
           <div class="tx-tac-grid">{{#each tactics as |t|}}<div class="tx-tac-card"><b>{{t.label}}</b><div class="tx-tac-ok"><i class="fa-solid fa-check"></i> {{t.successNote}}</div><div class="tx-tac-bad"><i class="fa-solid fa-triangle-exclamation"></i> {{t.failNote}}</div></div>{{/each}}</div>
         </section>
         <section class="tx-card">
-          <div class="tx-card-h"><i class="fa-solid fa-bolt"></i> Осложнения сделки (1d10)</div>
+          <div class="tx-card-h">Осложнения сделки (1d10)</div>
           <div class="tx-comp-grid">{{#each complications as |c|}}<div class="tx-comp-card"><span class="tx-comp-num">{{c.roll}}</span><div><b>{{c.title}}</b><small>{{c.text}}</small></div></div>{{/each}}</div>
         </section>
       </div>
