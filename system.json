@@ -73,6 +73,9 @@
       "vehicleGear": {},
       "vehicleTrait": {},
       "smallCraft": {}
+    },
+    "RegionBehavior": {
+      "weatherShelter": {}
     }
   },
   "packs": [

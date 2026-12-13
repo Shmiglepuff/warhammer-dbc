@@ -13,6 +13,7 @@ import { hasElite } from "../helpers/elites.mjs";
 import { resolveActor } from "../helpers/actor-resolve.mjs";
 import { isActiveGearOrTool } from "../combat/armor-mods.mjs";
 import { isHelmetModSuppressed } from "../constants/power-armour-history.mjs";
+import { getShelterStatusForActor } from "../constants/weather-fx.mjs";
 import {
   SYS, LIGHT, sceneState, terrorTier, applyNightOp, nightOp, nlFlags, openSentences, trophyStats,
   isNightLord, isCloaked, isServant, isNecrosmith, nlBlood, hasDarkSight, fearless, hasTalent, esc, eliteRes, eliteResList, resValue, setRes
@@ -176,9 +177,16 @@ ATTACK_CTX_PROVIDERS.push((actor, weapon, { isMelee }, res) => {
   const light = LIGHT[sceneState().light] || LIGHT.normal;
   const tgt = targetActor(), tok = targetToken();
   const con = activeCon(actor);
-  // Свет: без Dark Sight — штраф слабого света и тьмы (корбук, стр. 41).
+  // Свет: без Dark Sight — штраф слабого света и тьмы (корбук, стр. 41); освещённое укрытие снимает штраф.
   const pen = isMelee ? light.melee : light.ranged;
-  if (pen && !hasDarkSight(actor)) res.hit.push({ key: "nl#light", label: `${light.label} (свет сцены)`, mod: pen, auto: true });
+  if (pen && !hasDarkSight(actor)) {
+    const shelter = getShelterStatusForActor(actor, canvas?.scene ?? game.scenes?.viewed);
+    if (shelter.suppressDarkness) {
+      res.hit.push({ key: "nl#light-shelter", label: `Укрытие (${shelter.regionNames[0] || "помещение"}): свет внутри снимает штраф «${light.label}»`, mod: 0, auto: false });
+    } else {
+      res.hit.push({ key: "nl#light", label: `${light.label} (свет сцены)`, mod: pen, auto: true });
+    }
+  }
   // Культура «Тактика Террора»: +10 по целям под Запугиванием, Шоком, Паникой, Подавлением.
   const gs = actor.system?.geneSeed || {};
   if ((gs.cultureLegion || gs.legion) === "VIII") {

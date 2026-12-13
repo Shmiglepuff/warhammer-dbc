@@ -7,6 +7,7 @@ import { refreshVeilWindow } from "../apps/veil/boot.mjs";
 import { registerTurnEffects } from "../combat/turn-effects.mjs";
 import { registerAutoCombat } from "../combat/auto-combat.mjs";
 import { registerCommandSystem } from "../combat/command.mjs";
+import { registerWeatherSystem } from "../weather/boot.mjs";
 import { registerStatuses } from "../combat/statuses.mjs";
 import { registerCritFx } from "../combat/crit-fx.mjs";
 import { registerTracker } from "../combat/tracker.mjs";
@@ -237,6 +238,8 @@ Hooks.once("init", () => {
   });
   // Командование (DoomBC, стр. 51–52): отряды, Слаженность, Риск, Присутствие и активные Команды.
   registerCommandSystem();
+  // Интегрированные эффекты погоды, регионы-укрытия (RegionBehavior) и авто-штрафы.
+  registerWeatherSystem();
   // Боевой Режиссёр: учёт ОД/Реакций, авто-резолв атак, авто-фокус хода, авто-отметка павших.
   registerAutoCombat();
   // Нексус Сцен: именованные группы сцен + общая Завеса группы.

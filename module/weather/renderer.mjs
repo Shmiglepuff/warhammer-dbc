@@ -1,0 +1,528 @@
+// module/weather/renderer.mjs
+// ════════════════════════════════════════════════════════════════════════════
+//  PIXI-рендерер интегрированных погодных эффектов на карте (Warhammer DBC).
+//  • Процедурные мягкие спрайты (без сетевых запросов, пул без GC в кадре).
+//  • Поддержка всех 3 слоёв PrimaryCanvasGroup: поверх токенов, под токенами,
+//    под тайлами/ассетами.
+//  • Точное вырезание регионов-укрытий (`weatherShelter` и `suppressWeather`)
+//    через BLEND_MODES.ERASE внутри отфильтрованного контейнера.
+//  • 60 FPS, уважает clientWeatherFx, prefers-reduced-motion и document.hidden.
+// ════════════════════════════════════════════════════════════════════════════
+
+import { readEnvForScene } from "../constants/scene-nexus.mjs";
+import {
+  resolveEffectiveWeatherFx,
+  listSceneShelterRegions
+} from "../constants/weather-fx.mjs";
+
+const _TEX_CACHE = new Map();
+
+function _makeCanvas(w, h) {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  return c;
+}
+
+function _getParticleTexture(shape) {
+  const PIXI = globalThis.PIXI;
+  if (!PIXI || typeof document === "undefined") return null;
+  if (_TEX_CACHE.has(shape)) return _TEX_CACHE.get(shape);
+
+  let c;
+  if (shape === "streak") {
+    c = _makeCanvas(8, 56);
+    const ctx = c.getContext("2d");
+    const g = ctx.createLinearGradient(4, 0, 4, 56);
+    g.addColorStop(0.0, "rgba(255,255,255,0)");
+    g.addColorStop(0.35, "rgba(255,255,255,0.45)");
+    g.addColorStop(0.82, "rgba(255,255,255,0.95)");
+    g.addColorStop(1.0, "rgba(255,255,255,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(4, 30, 1.8, 25, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (shape === "gust") {
+    c = _makeCanvas(112, 14);
+    const ctx = c.getContext("2d");
+    const g = ctx.createLinearGradient(0, 7, 112, 7);
+    g.addColorStop(0.0, "rgba(255,255,255,0)");
+    g.addColorStop(0.28, "rgba(255,255,255,0.55)");
+    g.addColorStop(0.65, "rgba(255,255,255,0.85)");
+    g.addColorStop(1.0, "rgba(255,255,255,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(56, 7, 52, 2.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (shape === "cloud" || shape === "smoke") {
+    const isSmoke = shape === "smoke";
+    c = _makeCanvas(180, 140);
+    const ctx = c.getContext("2d");
+    const puffs = isSmoke
+      ? [[62, 74, 52, 0.44], [108, 66, 56, 0.48], [88, 52, 46, 0.42], [126, 82, 44, 0.36], [48, 86, 40, 0.34]]
+      : [[58, 74, 56, 0.34], [108, 70, 62, 0.38], [86, 56, 50, 0.32], [132, 82, 44, 0.26], [42, 82, 42, 0.26]];
+    for (const [x, y, r, a] of puffs) {
+      const g = ctx.createRadialGradient(x, y, r * 0.12, x, y, r);
+      g.addColorStop(0.0, `rgba(255,255,255,${a})`);
+      g.addColorStop(0.55, `rgba(255,255,255,${(a * 0.48).toFixed(3)})`);
+      g.addColorStop(1.0, "rgba(255,255,255,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (shape === "ember") {
+    c = _makeCanvas(24, 24);
+    const ctx = c.getContext("2d");
+    const g = ctx.createRadialGradient(12, 12, 1, 12, 12, 11);
+    g.addColorStop(0.0, "rgba(255,255,255,1)");
+    g.addColorStop(0.38, "rgba(255,255,255,0.72)");
+    g.addColorStop(1.0, "rgba(255,255,255,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 24, 24);
+  } else if (shape === "spark") {
+    c = _makeCanvas(28, 28);
+    const ctx = c.getContext("2d");
+    const g = ctx.createRadialGradient(14, 14, 1, 14, 14, 13);
+    g.addColorStop(0.0, "rgba(255,255,255,1)");
+    g.addColorStop(0.32, "rgba(255,255,255,0.65)");
+    g.addColorStop(1.0, "rgba(255,255,255,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 28, 28);
+    ctx.fillStyle = "rgba(255,255,255,0.85)";
+    ctx.fillRect(13, 3, 2, 22);
+    ctx.fillRect(3, 13, 22, 2);
+  } else {
+    // flake (snow) & fallback
+    c = _makeCanvas(22, 22);
+    const ctx = c.getContext("2d");
+    const g = ctx.createRadialGradient(11, 11, 1.5, 11, 11, 10);
+    g.addColorStop(0.0, "rgba(255,255,255,0.98)");
+    g.addColorStop(0.55, "rgba(255,255,255,0.62)");
+    g.addColorStop(1.0, "rgba(255,255,255,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(11, 11, 10, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = PIXI.Texture.from(c);
+  _TEX_CACHE.set(shape, tex);
+  return tex;
+}
+
+function _isReducedMotion() {
+  try {
+    if (document.body?.classList?.contains?.("wh-anim-off")) return true;
+    return Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+  } catch { return false; }
+}
+
+function _isClientFxEnabled() {
+  try {
+    return globalThis.game?.settings?.get?.("warhammer-dbc", "clientWeatherFx") !== false;
+  } catch { return true; }
+}
+
+function _perfScale() {
+  const mode = Number(globalThis.canvas?.performance?.mode);
+  if (mode === 0) return 0.45;
+  if (mode === 1) return 0.72;
+  return 1.0;
+}
+
+class CanvasWeatherRenderer {
+  constructor() {
+    this.root = null;
+    this.particlesLayer = null;
+    this.flashGfx = null;
+    this.eraseLayer = null;
+    this.isolateFilter = null;
+    this.pool = [];
+    this.cfg = null;
+    this.bounds = { x: 0, y: 0, width: 1000, height: 1000 };
+    this._tickFn = null;
+    this._flashTimer = 4.5;
+    this._flashAlpha = 0;
+    this._signature = "";
+  }
+
+  teardown() {
+    if (this._tickFn && globalThis.canvas?.app?.ticker) {
+      try { globalThis.canvas.app.ticker.remove(this._tickFn); } catch { /* ignore */ }
+    }
+    this._tickFn = null;
+    this.pool = [];
+    this.cfg = null;
+    this._signature = "";
+    if (this.root) {
+      try {
+        this.root.parent?.removeChild?.(this.root);
+        this.root.destroy({ children: true, texture: false, baseTexture: false });
+      } catch { /* ignore */ }
+    }
+    this.root = null;
+    this.particlesLayer = null;
+    this.flashGfx = null;
+    this.eraseLayer = null;
+    this.isolateFilter = null;
+  }
+
+  refresh() {
+    const canvas = globalThis.canvas;
+    const PIXI = globalThis.PIXI;
+    if (!canvas?.ready || !canvas.scene || !canvas.primary || !PIXI) {
+      this.teardown();
+      return;
+    }
+    if (!_isClientFxEnabled()) {
+      this.teardown();
+      return;
+    }
+
+    const env = readEnvForScene(canvas.scene);
+    const fx = resolveEffectiveWeatherFx(env);
+    if (!fx.active) {
+      this.teardown();
+      return;
+    }
+
+    const rect = canvas.dimensions?.sceneRect || { x: 0, y: 0, width: canvas.dimensions?.width || 2000, height: canvas.dimensions?.height || 2000 };
+    const areaMpx = Math.max(0.55, Math.min(4.0, (rect.width * rect.height) / 1_000_000));
+    const isCloud = fx.shape === "cloud" || fx.shape === "smoke";
+    const hardCap = isCloud ? 92 : 640;
+    const targetCount = Math.max(isCloud ? 6 : 16, Math.min(hardCap, Math.round(fx.densityPerMpx * areaMpx * _perfScale())));
+
+    const sig = [
+      canvas.scene.id, fx.type, fx.shape, fx.colorHex, fx.layer,
+      targetCount, fx.lifetimeSec, fx.speedPx, fx.sizePx, fx.opacity, fx.angleDeg,
+      Math.round(rect.x), Math.round(rect.y), Math.round(rect.width), Math.round(rect.height)
+    ].join("|");
+
+    this.bounds = { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+    this.cfg = fx;
+
+    if (!this.root || this.root.destroyed) {
+      this._mountContainer(canvas, PIXI, fx);
+    } else {
+      this._applyLayerOrder(canvas, fx);
+    }
+
+    if (sig !== this._signature) {
+      this._signature = sig;
+      this._rebuildPool(PIXI, fx, targetCount);
+    }
+
+    this.refreshShelters();
+    this._ensureTicker(canvas);
+  }
+
+  _mountContainer(canvas, PIXI, fx) {
+    const root = new PIXI.Container();
+    root.name = "warhammer-dbc-weather";
+    root.eventMode = "none";
+    root.interactiveChildren = false;
+    root.mask = canvas.masks?.scene || null;
+
+    const particlesLayer = new PIXI.Container();
+    particlesLayer.eventMode = "none";
+    const flashGfx = new PIXI.Graphics();
+    flashGfx.eventMode = "none";
+    flashGfx.visible = false;
+    const eraseLayer = new PIXI.Container();
+    eraseLayer.eventMode = "none";
+
+    root.addChild(particlesLayer);
+    root.addChild(flashGfx);
+    root.addChild(eraseLayer);
+
+    const VoidFilter = globalThis.foundry?.canvas?.rendering?.filters?.VoidFilter;
+    const filter = VoidFilter?.create ? VoidFilter.create() : new PIXI.Filter();
+    filter.blendMode = PIXI.BLEND_MODES.NORMAL;
+    filter.enabled = false;
+    root.filterArea = canvas.app?.renderer?.screen || null;
+    root.filters = [filter];
+
+    this.root = root;
+    this.particlesLayer = particlesLayer;
+    this.flashGfx = flashGfx;
+    this.eraseLayer = eraseLayer;
+    this.isolateFilter = filter;
+
+    this._applyLayerOrder(canvas, fx);
+    canvas.primary.addChild(root);
+    canvas.primary.sortDirty = true;
+  }
+
+  _applyLayerOrder(canvas, fx) {
+    if (!this.root) return;
+    const lm = fx.layerMeta || { elevation: Infinity, sortLayer: 1000, sort: 10 };
+    this.root.elevation = lm.elevation;
+    this.root.sortLayer = lm.sortLayer;
+    this.root.sort = lm.sort;
+    this.root.zIndex = lm.sort;
+    if (canvas?.primary) canvas.primary.sortDirty = true;
+  }
+
+  _rebuildPool(PIXI, fx, count) {
+    if (!this.particlesLayer) return;
+    const old = this.particlesLayer.removeChildren();
+    for (const c of old) {
+      try { c.destroy({ children: false, texture: false, baseTexture: false }); } catch { /* ignore */ }
+    }
+    this.pool = [];
+
+    const tex = _getParticleTexture(fx.shape);
+    if (!tex) return;
+
+    const texH = Math.max(1, tex.height);
+    const texW = Math.max(1, tex.width);
+    const rad = (fx.angleDeg * Math.PI) / 180;
+    const dirX = Math.cos(rad);
+    const dirY = Math.sin(rad);
+
+    for (let i = 0; i < count; i++) {
+      const sp = new PIXI.Sprite(tex);
+      sp.anchor.set(0.5);
+      const isSecondary = fx.secondaryColorInt !== fx.colorInt && (i % 4 === 0);
+      sp.tint = isSecondary ? fx.secondaryColorInt : fx.colorInt;
+      if (fx.shape === "spark" || fx.shape === "ember") {
+        sp.blendMode = PIXI.BLEND_MODES.ADD;
+      }
+
+      const p = {
+        sprite: sp,
+        x: 0, y: 0, vx: 0, vy: 0,
+        age: 0, life: 1,
+        baseAlpha: fx.opacity,
+        baseScaleX: 1, baseScaleY: 1,
+        phase: Math.random() * Math.PI * 2,
+        spin: 0,
+        dirX, dirY,
+        texW, texH
+      };
+      this._resetParticle(p, fx, true);
+      this.particlesLayer.addChild(sp);
+      this.pool.push(p);
+    }
+
+    // Обновляем геометрию вспышки грозы/варпа
+    if (this.flashGfx) {
+      this.flashGfx.clear();
+      this.flashGfx.visible = false;
+      this._flashAlpha = 0;
+      if (fx.flash) {
+        const flashColor = fx.type === "warp" ? 0xd874ff : 0xdceeff;
+        this.flashGfx.beginFill(flashColor, 1);
+        this.flashGfx.drawRect(this.bounds.x - 200, this.bounds.y - 200, this.bounds.width + 400, this.bounds.height + 400);
+        this.flashGfx.endFill();
+      }
+    }
+  }
+
+  _resetParticle(p, fx, initial = false) {
+    const b = this.bounds;
+    const pad = Math.min(260, Math.max(40, fx.sizePx * 0.7));
+    const rad = (fx.angleDeg * Math.PI) / 180;
+    const spreadRad = (fx.shape === "streak" || fx.shape === "gust") ? 0.05 : 0.24;
+    const a = rad + (Math.random() - 0.5) * spreadRad;
+    const spd = fx.speedPx * (0.76 + Math.random() * 0.48);
+
+    p.vx = Math.cos(a) * spd;
+    p.vy = Math.sin(a) * spd;
+    p.life = Math.max(0.25, fx.lifetimeSec * (0.68 + Math.random() * 0.64));
+    p.age = initial ? Math.random() * p.life : 0;
+
+    p.x = (b.x - pad) + Math.random() * (b.width + pad * 2);
+    p.y = (b.y - pad) + Math.random() * (b.height + pad * 2);
+
+    const scaleRand = 0.72 + Math.random() * 0.58;
+    if (fx.shape === "streak") {
+      const sy = (fx.sizePx / p.texH) * scaleRand;
+      p.baseScaleX = Math.max(0.4, sy * 0.72);
+      p.baseScaleY = sy;
+      p.sprite.rotation = a - Math.PI / 2;
+      p.spin = 0;
+    } else if (fx.shape === "gust") {
+      const sx = (fx.sizePx / p.texW) * scaleRand;
+      p.baseScaleX = sx;
+      p.baseScaleY = sx * (0.65 + Math.random() * 0.5);
+      p.sprite.rotation = a;
+      p.spin = 0;
+    } else if (fx.shape === "cloud" || fx.shape === "smoke") {
+      const sc = (fx.sizePx / p.texW) * scaleRand;
+      p.baseScaleX = sc;
+      p.baseScaleY = sc * (0.78 + Math.random() * 0.32);
+      p.sprite.rotation = Math.random() * Math.PI * 2;
+      p.spin = (Math.random() - 0.5) * 0.08;
+    } else {
+      const sc = (fx.sizePx / p.texW) * scaleRand;
+      p.baseScaleX = sc;
+      p.baseScaleY = sc;
+      p.sprite.rotation = Math.random() * Math.PI * 2;
+      p.spin = (Math.random() - 0.5) * 1.4;
+    }
+
+    p.baseAlpha = fx.opacity * (0.68 + Math.random() * 0.45);
+    p.sprite.scale.set(p.baseScaleX, p.baseScaleY);
+    p.sprite.position.set(p.x, p.y);
+    p.sprite.alpha = 0;
+  }
+
+  /** Перестраивает вырезы регионов-укрытий (`weatherShelter` и `suppressWeather`). */
+  refreshShelters() {
+    const canvas = globalThis.canvas;
+    const PIXI = globalThis.PIXI;
+    if (!this.root || !this.eraseLayer || !canvas?.scene || !PIXI) return;
+
+    const old = this.eraseLayer.removeChildren();
+    for (const c of old) {
+      try { c.destroy({ children: true }); } catch { /* ignore */ }
+    }
+
+    const shelters = listSceneShelterRegions(canvas.scene).filter(s => s.suppressVisual);
+    const RegionMesh = globalThis.foundry?.canvas?.placeables?.regions?.RegionMesh;
+    let added = 0;
+
+    for (const s of shelters) {
+      const regionDoc = s.region;
+      if (RegionMesh && regionDoc?.object) {
+        try {
+          const mesh = new RegionMesh(regionDoc.object);
+          mesh.blendMode = PIXI.BLEND_MODES.ERASE;
+          this.eraseLayer.addChild(mesh);
+          added++;
+          continue;
+        } catch { /* fallback к полигонам ниже */ }
+      }
+      // Фолбэк через polygonTree / polygons (работает даже до отрисовки RegionMesh)
+      const tree = regionDoc?.polygonTree;
+      const g = new PIXI.Graphics();
+      g.blendMode = PIXI.BLEND_MODES.ERASE;
+      let drew = false;
+      if (tree && Array.isArray(tree.children)) {
+        const drawNode = (node) => {
+          if (!node) return;
+          const poly = node.polygon;
+          if (poly?.points?.length >= 6) {
+            g.beginFill(0xffffff, 1);
+            g.drawPolygon(poly.points);
+            for (const hole of (node.children || [])) {
+              if (hole?.polygon?.points?.length >= 6) {
+                g.beginHole();
+                g.drawPolygon(hole.polygon.points);
+                g.endHole();
+              }
+            }
+            g.endFill();
+            drew = true;
+            // Острова внутри дыр
+            for (const hole of (node.children || [])) {
+              for (const island of (hole?.children || [])) drawNode(island);
+            }
+          }
+        };
+        for (const ch of tree.children) drawNode(ch);
+      } else if (Array.isArray(regionDoc?.polygons)) {
+        for (const poly of regionDoc.polygons) {
+          if (poly?.points?.length >= 6) {
+            g.beginFill(0xffffff, 1).drawPolygon(poly.points).endFill();
+            drew = true;
+          }
+        }
+      }
+      if (drew) {
+        this.eraseLayer.addChild(g);
+        added++;
+      } else {
+        g.destroy();
+      }
+    }
+
+    if (this.isolateFilter) {
+      this.root.filterArea = canvas.app?.renderer?.screen || null;
+      this.isolateFilter.enabled = added > 0;
+    }
+  }
+
+  _ensureTicker(canvas) {
+    if (this._tickFn || !canvas?.app?.ticker) return;
+    this._tickFn = () => this._tick(canvas.app.ticker.deltaMS);
+    canvas.app.ticker.add(this._tickFn);
+  }
+
+  _tick(deltaMS) {
+    if (!this.root || this.root.destroyed || !this.cfg) return;
+    if (document.hidden || _isReducedMotion()) return;
+    const dt = Math.min(0.08, Math.max(0.001, (Number(deltaMS) || 16.6) / 1000));
+    const fx = this.cfg;
+    const b = this.bounds;
+    const pad = Math.min(280, Math.max(48, fx.sizePx * 0.8));
+    const minX = b.x - pad, maxX = b.x + b.width + pad;
+    const minY = b.y - pad, maxY = b.y + b.height + pad;
+    const spanX = maxX - minX, spanY = maxY - minY;
+    const wobble = fx.wobble || 0;
+    const isCloud = fx.shape === "cloud" || fx.shape === "smoke";
+
+    for (let i = 0, n = this.pool.length; i < n; i++) {
+      const p = this.pool[i];
+      p.age += dt;
+      if (p.age >= p.life) {
+        this._resetParticle(p, fx, false);
+        continue;
+      }
+
+      const sway = wobble ? Math.sin(p.age * (isCloud ? 0.55 : 2.2) + p.phase) * wobble : 0;
+      p.x += (p.vx + sway) * dt;
+      p.y += (p.vy + (isCloud ? Math.cos(p.age * 0.45 + p.phase) * wobble * 0.35 : 0)) * dt;
+
+      if (p.x < minX) p.x += spanX;
+      else if (p.x > maxX) p.x -= spanX;
+      if (p.y < minY) p.y += spanY;
+      else if (p.y > maxY) p.y -= spanY;
+
+      const t = p.age / p.life;
+      let envAlpha = 1;
+      if (t < 0.18) envAlpha = t / 0.18;
+      else if (t > 0.78) envAlpha = (1 - t) / 0.22;
+
+      const sp = p.sprite;
+      sp.x = p.x;
+      sp.y = p.y;
+      sp.alpha = Math.max(0, Math.min(1, p.baseAlpha * envAlpha));
+      if (p.spin) sp.rotation += p.spin * dt;
+      if (isCloud) {
+        const breathe = 1 + Math.sin(p.age * 0.6 + p.phase) * 0.07;
+        sp.scale.set(p.baseScaleX * breathe, p.baseScaleY * breathe);
+      }
+    }
+
+    // Лёгкие вспышки молнии (гроза) или варп-разрядов
+    if (fx.flash && this.flashGfx) {
+      if (this._flashAlpha > 0) {
+        this._flashAlpha = Math.max(0, this._flashAlpha - dt * 1.45);
+        this.flashGfx.alpha = this._flashAlpha;
+        this.flashGfx.visible = this._flashAlpha > 0.005;
+      } else {
+        this._flashTimer -= dt;
+        if (this._flashTimer <= 0) {
+          this._flashAlpha = fx.type === "warp" ? 0.15 : 0.2;
+          this.flashGfx.alpha = this._flashAlpha;
+          this.flashGfx.visible = true;
+          this._flashTimer = 5.5 + Math.random() * 8.5;
+        }
+      }
+    }
+  }
+}
+
+export const weatherRenderer = new CanvasWeatherRenderer();
+export function refreshCanvasWeather() {
+  try { weatherRenderer.refresh(); } catch (err) { console.warn("warhammer-dbc | refreshCanvasWeather:", err); }
+}
+export function refreshCanvasWeatherShelters() {
+  try { weatherRenderer.refreshShelters(); } catch (err) { console.warn("warhammer-dbc | refreshCanvasWeatherShelters:", err); }
+}
+export function teardownCanvasWeather() {
+  try { weatherRenderer.teardown(); } catch (err) { console.warn("warhammer-dbc | teardownCanvasWeather:", err); }
+}

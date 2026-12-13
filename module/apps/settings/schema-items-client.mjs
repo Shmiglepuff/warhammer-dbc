@@ -187,6 +187,18 @@ export const CLIENT_SETTING_ITEMS = Object.freeze([
     keywords: "переходы анимация плавность reduced motion вкладки"
   },
   {
+    key: "clientWeatherFx",
+    section: "interface",
+    subgroup: "perf",
+    scope: "client",
+    kind: "toggle",
+    valueType: "boolean",
+    default: true,
+    label: "Погодные эффекты частиц на карте",
+    desc: "Отрисовывает встроенные частицы погоды (дождь, туман, дым, снег, ветер, пепел) на канвасе этого компьютера.",
+    keywords: "погода частицы дождь туман дым снег ветер карта канвас эффекты фпс fps"
+  },
+  {
     key: "actionWheel",
     section: "interface",
     subgroup: "controls",

@@ -40,6 +40,38 @@
       "cargo": "Груз",
       "torpedo": "Торпеда",
       "disease": "Болезнь"
+    },
+    "RegionBehavior": {
+      "weatherShelter": "Weather Shelter (Warhammer DBC)"
+    }
+  },
+  "BEHAVIOR": {
+    "TYPES": {
+      "weatherShelter": {
+        "hint": "Suppresses weather particle effects inside this region (buildings, bunkers, interiors) and shields tokens inside from automatic weather penalties.",
+        "FIELDS": {
+          "suppressVisual": {
+            "label": "Suppress weather particles inside",
+            "hint": "Masks out rain, snow, fog, smoke, wind, ash, and warp particles within this region's boundaries."
+          },
+          "suppressPenalties": {
+            "label": "Shield from automatic weather penalties",
+            "hint": "Tokens inside this region ignore automatic penalties from rain, fog, wind, snow, smoke, and ash."
+          },
+          "suppressDarkness": {
+            "label": "Lit interior (suppresses darkness penalties)",
+            "hint": "Tokens inside this region ignore outdoor Dim / Darkness penalties on attacks and Awareness."
+          },
+          "radShield": {
+            "label": "Radiation shielding (−lvl)",
+            "hint": "Reference radiation reduction level (sheet metal −1, rockcrete −2, bunker −3)."
+          },
+          "label": {
+            "label": "Shelter label (optional)",
+            "hint": "Short name displayed in roll tooltips (e.g., 'Bunker', 'Sanctum'). Blank uses the region name."
+          }
+        }
+      }
     }
   }
 }

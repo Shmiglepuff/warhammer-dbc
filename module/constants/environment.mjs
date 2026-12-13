@@ -7,6 +7,8 @@
 //  (модификатор теста T + частота), чтобы виджет/окно были едины с правилами.
 // ════════════════════════════════════════════════════════════════════════
 
+import { defaultWeatherFx, normalizeWeatherFx, resolveEffectiveWeatherFx } from "./weather-fx.mjs";
+
 export const ENV_SCOPE = "warhammer-dbc";
 export const ENV_FLAG  = "env";
 
@@ -149,19 +151,32 @@ export function radEffect(lvl) {
 
 // ── Состояние сцены: чтение/запись ────────────────────────────────────────
 export function defaultEnv() {
-  return { weather: "clear", weatherText: "", temp: 20, gravity: 1, rad: 0, note: "" };
+  return {
+    weather: "clear",
+    weatherText: "",
+    temp: 20,
+    gravity: 1,
+    rad: 0,
+    note: "",
+    fx: defaultWeatherFx(),
+    penaltiesEnabled: null
+  };
 }
 const _hasNum = (v) => v != null && String(v).trim() !== "" && Number.isFinite(Number(v));
 export function normalizeEnv(raw) {
   const d = defaultEnv();
   if (!raw) return d;
+  const penRaw = raw.penaltiesEnabled;
+  const penaltiesEnabled = penRaw === true ? true : (penRaw === false ? false : null);
   return {
-    weather:     raw.weather || d.weather,
-    weatherText: raw.weatherText || "",
-    temp:        _hasNum(raw.temp) ? Number(raw.temp) : d.temp,
-    gravity:     _hasNum(raw.gravity) ? Number(raw.gravity) : d.gravity,
-    rad:         _hasNum(raw.rad) ? Math.max(0, Math.min(10, Math.round(Number(raw.rad)))) : d.rad,
-    note:        raw.note || ""
+    weather:          raw.weather || d.weather,
+    weatherText:      raw.weatherText || "",
+    temp:             _hasNum(raw.temp) ? Number(raw.temp) : d.temp,
+    gravity:          _hasNum(raw.gravity) ? Number(raw.gravity) : d.gravity,
+    rad:              _hasNum(raw.rad) ? Math.max(0, Math.min(10, Math.round(Number(raw.rad)))) : d.rad,
+    note:             raw.note || "",
+    fx:               normalizeWeatherFx(raw.fx),
+    penaltiesEnabled
   };
 }
 export function readEnv(scene) { return normalizeEnv(scene?.getFlag?.(ENV_SCOPE, ENV_FLAG)); }
@@ -173,17 +188,21 @@ export async function writeEnv(scene, env) {
 // Полный «вид» окружения — единый источник для окна и виджета. Принимает уже
 // нормализованный env (резолвится группо-осознанно вызывающим — см. Нексус).
 export function envView(e) {
-  const w = weatherMeta(e.weather);
-  const temp = tempEffect(e.temp);
-  const grav = gravityEffect(e.gravity);
-  const rad  = radEffect(e.rad);
+  const norm = normalizeEnv(e);
+  const w = weatherMeta(norm.weather);
+  const temp = tempEffect(norm.temp);
+  const grav = gravityEffect(norm.gravity);
+  const rad  = radEffect(norm.rad);
+  const fx   = resolveEffectiveWeatherFx(norm);
   const testSigned = temp.test == null ? "" : (temp.test >= 0 ? `+${temp.test}` : `${temp.test}`);
   return {
-    raw: e,
-    weather: { key: e.weather, label: e.weatherText || w.label, icon: w.icon, tone: w.tone, custom: !!e.weatherText, grp: w.grp, rowLabel: weatherRowLabel(e.weather) },
-    temp: { value: e.temp, tone: tempTone(e.temp), testSigned, ...temp },
-    gravity: { value: e.gravity, ...grav },
-    rad: { value: e.rad, ...rad },
-    note: e.note
+    raw: norm,
+    weather: { key: norm.weather, label: norm.weatherText || w.label, icon: w.icon, tone: w.tone, custom: !!norm.weatherText, grp: w.grp, rowLabel: weatherRowLabel(norm.weather) },
+    temp: { value: norm.temp, tone: tempTone(norm.temp), testSigned, ...temp },
+    gravity: { value: norm.gravity, ...grav },
+    rad: { value: norm.rad, ...rad },
+    fx,
+    penaltiesEnabled: norm.penaltiesEnabled,
+    note: norm.note
   };
 }

@@ -10,6 +10,15 @@ import {
   WEATHER, WEATHER_GROUPS, RAD_TABLE, RAD_PROTECTION, envView, defaultEnv
 } from "../constants/environment.mjs";
 import {
+  WEATHER_FX_TYPES, WEATHER_FX_LAYERS, WEATHER_FX_MAP,
+  SHELTER_BEHAVIOR_TYPE,
+  defaultWeatherFx, isWeatherPenaltiesEnabled,
+  listSceneShelterRegions, weatherPenaltySummary
+} from "../constants/weather-fx.mjs";
+import { sceneState } from "../nightlords/core.mjs";
+import { isWorldWeatherPenaltiesEnabled } from "../weather/boot.mjs";
+import { refreshCanvasWeather, refreshCanvasWeatherShelters } from "../weather/renderer.mjs";
+import {
   resolveEnvContainer, readEnvForScene, primaryGroupForScene, primarySubgroupForScene,
   getGroup, getSubgroup, envSceneHasOverride, envSubgroupHasOverride, isNexusSubgroupControlsOn
 } from "../constants/scene-nexus.mjs";
@@ -43,7 +52,7 @@ export class EnvironmentApp extends WhAppBase {
       classes: ["warhammer-dbc", "wh-holo", "wh-environment"],
       title: "Окружающая Среда",
       template: "systems/warhammer-dbc/templates/apps/environment.hbs",
-      width: 860, height: 640, resizable: true
+      width: 900, height: 740, resizable: true
     });
   }
 
@@ -78,6 +87,22 @@ export class EnvironmentApp extends WhAppBase {
       ? readEnvForScene(scene)
       : resolveEnvContainer(scene, target, containerOpts).read();
     const v = envView(shown);
+    const fx = v.fx;
+    const fxRaw = fx.raw;
+    const worldPenOn = isWorldWeatherPenaltiesEnabled();
+    const penActive = isWeatherPenaltiesEnabled(v.raw, worldPenOn);
+    const lightKey = scene ? (sceneState(scene)?.light || "normal") : "normal";
+    const penSummary = weatherPenaltySummary(v.raw, lightKey);
+    const shelters = scene ? listSceneShelterRegions(scene).map(s => ({
+      id: s.id,
+      name: s.name,
+      suppressVisual: s.suppressVisual,
+      suppressPenalties: s.suppressPenalties,
+      suppressDarkness: s.suppressDarkness,
+      radShield: s.radShield
+    })) : [];
+    const autoPreset = WEATHER_FX_MAP[fx.autoType] || WEATHER_FX_MAP.none;
+
     return {
       isGM,
       sceneName: scene?.name || "— нет активной сцены —",
@@ -97,6 +122,25 @@ export class EnvironmentApp extends WhAppBase {
       isGravity: this._uiState.cat === "gravity",
       isRad:     this._uiState.cat === "rad",
       env: v,
+      fx,
+      fxAutoLabel: autoPreset.label,
+      fxIsAutoType: fxRaw.type === "auto",
+      fxHasCustomColor: Boolean(fxRaw.color),
+      fxDensityPct: Math.round(fx.densityMult * 100),
+      fxOpacityPct: Math.round(fx.opacity * 100),
+      fxTypes: WEATHER_FX_TYPES.map(t => ({ ...t, selected: fxRaw.type === t.key })),
+      fxLayers: [
+        { key: "auto", short: `Авто (${fx.preset.layer === "belowTokens" ? "Под токенами" : fx.preset.layer === "belowAssets" ? "Под ассетами" : "Поверх"})`, selected: fxRaw.layer === "auto" },
+        ...WEATHER_FX_LAYERS.map(l => ({ ...l, selected: fxRaw.layer === l.key }))
+      ],
+      worldPenOn,
+      penActive,
+      penModeInherit: v.penaltiesEnabled === null,
+      penModeOn: v.penaltiesEnabled === true,
+      penModeOff: v.penaltiesEnabled === false,
+      penSummary,
+      shelters,
+      hasScene: Boolean(scene),
       weatherGroups: WEATHER_GROUPS.map(g => ({
         label: g.label,
         items: WEATHER.filter(w => w.grp === g.grp).map(w => ({ ...w, fa: wxIcon(w.key), selected: w.key === v.weather.key && !v.weather.custom }))
@@ -127,6 +171,7 @@ export class EnvironmentApp extends WhAppBase {
         ? readEnvForScene(scene)
         : c.read();
       await c.write({ ...base, ...patch });
+      refreshCanvasWeather();
       if (this.rendered) this.render(false);
     } catch (err) {
       console.error("warhammer-dbc | EnvironmentApp _patch:", err);
@@ -164,6 +209,112 @@ export class EnvironmentApp extends WhAppBase {
     // Погода
     el.querySelectorAll("[data-weather]").forEach(b => b.addEventListener("click", () => this._patch({ weather: b.dataset.weather, weatherText: "" })));
     el.querySelector("[name=weatherText]")?.addEventListener("change", e => this._patch({ weatherText: e.target.value.trim() }));
+
+    // Гибкие настройки погодных частиц на карте
+    const patchFx = (fxPatch) => {
+      const scene = currentScene();
+      const scope = this._uiState.scope || null;
+      if (!scene && !scope?.groupId) return;
+      const cur = (this._uiState.target === "scene" && !envSceneHasOverride(scene))
+        ? readEnvForScene(scene)
+        : resolveEnvContainer(scene, this._uiState.target, scope).read();
+      return this._patch({ fx: { ...(cur?.fx || defaultWeatherFx()), ...fxPatch } });
+    };
+    el.querySelector("[name=fxEnabled]")?.addEventListener("change", e => patchFx({ enabled: Boolean(e.target.checked) }));
+    el.querySelector("[name=fxType]")?.addEventListener("change", e => patchFx({ type: e.target.value || "auto" }));
+    el.querySelectorAll("[data-fx-layer]").forEach(b => b.addEventListener("click", () => patchFx({ layer: b.dataset.fxLayer || "auto" })));
+    for (const [name, key, isInt] of [
+      ["fxDensity", "density", false],
+      ["fxLifetime", "lifetime", false],
+      ["fxSpeed", "speed", false],
+      ["fxSize", "size", false],
+      ["fxOpacity", "opacity", false],
+      ["fxAngle", "angle", true]
+    ]) {
+      const inp = el.querySelector(`[name=${name}]`);
+      if (!inp) continue;
+      const outEl = el.querySelector(`[data-fx-out=${key}]`);
+      inp.addEventListener("input", () => {
+        if (!outEl) return;
+        const v = Number(inp.value);
+        if (key === "density" || key === "opacity") outEl.textContent = `${Math.round(v * 100)}%`;
+        else if (key === "angle") outEl.textContent = `${Math.round(v)}°`;
+        else outEl.textContent = `×${v.toFixed(1)}`;
+      });
+      inp.addEventListener("change", () => {
+        const v = Number(inp.value);
+        patchFx({ [key]: isInt ? Math.round(v) : v });
+      });
+    }
+    el.querySelector("[name=fxColor]")?.addEventListener("change", e => patchFx({ color: e.target.value || "" }));
+    el.querySelector("[data-act=resetFxColor]")?.addEventListener("click", () => patchFx({ color: "" }));
+    el.querySelector("[data-act=resetFx]")?.addEventListener("click", () => this._patch({ fx: defaultWeatherFx() }));
+
+    // Авто-штрафы от погоды и ночи (переопределение сцены + глобальный тумблер мира)
+    el.querySelectorAll("[data-pen-mode]").forEach(b => b.addEventListener("click", () => {
+      const m = b.dataset.penMode;
+      this._patch({ penaltiesEnabled: m === "on" ? true : (m === "off" ? false : null) });
+    }));
+    el.querySelector("[data-act=toggleWorldPenalties]")?.addEventListener("click", async () => {
+      try {
+        await game.settings.set("warhammer-dbc", "autoWeatherPenalties", !isWorldWeatherPenaltiesEnabled());
+        if (this.rendered) this.render(false);
+      } catch (err) { console.warn("warhammer-dbc | toggleWorldPenalties:", err); }
+    });
+
+    // Регионы-укрытия на сцене
+    el.querySelector("[data-act=openRegionsLayer]")?.addEventListener("click", () => {
+      try { ui.controls?.activate?.({ control: "regions" }); } catch { /* ignore */ }
+    });
+    el.querySelector("[data-act=createShelterRegion]")?.addEventListener("click", async () => {
+      const scene = currentScene();
+      if (!scene) return ui.notifications?.warn?.("Нет активной сцены.");
+      try {
+        // Если на слое регионов выделен регион без укрытия — просто добавим ему поведение!
+        const selected = canvas?.regions?.controlled?.[0]?.document || null;
+        if (selected) {
+          const already = [...(selected.behaviors || [])].some(b => !b.disabled && b.type === SHELTER_BEHAVIOR_TYPE);
+          if (!already) {
+            await selected.createEmbeddedDocuments("RegionBehavior", [{
+              name: "Укрытие от погоды",
+              type: SHELTER_BEHAVIOR_TYPE,
+              system: { suppressVisual: true, suppressPenalties: true, suppressDarkness: false, radShield: 0 }
+            }]);
+            refreshCanvasWeatherShelters();
+            ui.notifications?.info?.(`К региону «${selected.name}» добавлено укрытие от погоды.`);
+            if (this.rendered) this.render(false);
+            return;
+          }
+        }
+        // Иначе создаём новый регион-укрытие в центре текущего обзора карты и открываем настройку
+        const gs = Number(scene.grid?.size) || 100;
+        const cx = Math.round(canvas?.stage?.pivot?.x ?? (scene.dimensions?.sceneX + scene.dimensions?.sceneWidth / 2) ?? 1000);
+        const cy = Math.round(canvas?.stage?.pivot?.y ?? (scene.dimensions?.sceneY + scene.dimensions?.sceneHeight / 2) ?? 1000);
+        const w = gs * 4, h = gs * 4;
+        const [created] = await scene.createEmbeddedDocuments("Region", [{
+          name: "Укрытие (помещение)",
+          color: "#4da870",
+          shapes: [{ type: "rectangle", x: Math.round(cx - w / 2), y: Math.round(cy - h / 2), width: w, height: h }],
+          behaviors: [{
+            name: "Укрытие от погоды",
+            type: SHELTER_BEHAVIOR_TYPE,
+            system: { suppressVisual: true, suppressPenalties: true, suppressDarkness: false, radShield: 0 }
+          }]
+        }]);
+        refreshCanvasWeatherShelters();
+        try { ui.controls?.activate?.({ control: "regions" }); } catch { /* ignore */ }
+        created?.sheet?.render?.(true);
+        ui.notifications?.info?.("Создан регион-укрытие — подгоните его контур на слое Регионов.");
+        if (this.rendered) this.render(false);
+      } catch (err) {
+        console.error("warhammer-dbc | createShelterRegion:", err);
+        ui.notifications?.error?.(`Не удалось создать регион-укрытие: ${err?.message || err}`);
+      }
+    });
+    el.querySelectorAll("[data-open-region]").forEach(b => b.addEventListener("click", () => {
+      const reg = currentScene()?.regions?.get?.(b.dataset.openRegion);
+      reg?.sheet?.render?.(true);
+    }));
 
     // Температура
     const tempIn = el.querySelector("[name=temp]");
