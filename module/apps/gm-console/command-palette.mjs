@@ -1,6 +1,6 @@
 // module/apps/gm-console/command-palette.mjs
-// Командная палитра (Ctrl+K) на нативном <dialog closedby="any">:
-// Строгое разделение ГМ / Игрок (Zero-Leak), фаззи-поиск RU/EN + раскладка, превью справа, 15 слэш-команд 40k.
+// Командная палитра (Ctrl+K) на нативном <dialog closedby="any"> в эталонном одноколоночном стиле Пульта 2.0:
+// Строгое разделение ГМ / Игрок (Zero-Leak), чипы-фильтры категорий, фаззи-поиск RU/EN + раскладка, 23 слэш-команды 40k.
 
 import { veilShift } from "../../helpers/veil-state.mjs";
 import { LIGHT, sceneState, applyNightToScenes } from "../../nightlords/core.mjs";
@@ -496,10 +496,74 @@ export function matchSlashCommands(raw) {
   return out;
 }
 
-function collectEntries(query) {
+const GM_CATEGORIES = Object.freeze([
+  { id: "all",    label: "Все" },
+  { id: "gm",     label: "Окна ГМ" },
+  { id: "combat", label: "Бой" },
+  { id: "void",   label: "Пустота" },
+  { id: "city",   label: "Улей" },
+  { id: "scenes", label: "Сцены" },
+  { id: "actors", label: "Актёры" },
+  { id: "tables", label: "Таблицы" },
+  { id: "slash",  label: "/Команды" }
+]);
+
+const PLAYER_CATEGORIES = Object.freeze([
+  { id: "all",     label: "Все" },
+  { id: "weapons", label: "Оружие" },
+  { id: "powers",  label: "Силы" },
+  { id: "skills",  label: "Навыки" },
+  { id: "windows", label: "Окна" }
+]);
+
+function decorateEntry(entry, isGM) {
+  if (!entry || entry._decorated) return entry;
+  const grp = String(entry.group || "");
+  const isSlash = String(entry.id || "").startsWith("slash:");
+  let cat = entry.cat || "";
+  let badge = entry.badge || "";
+  let tone = entry.tone || "gold";
+  let icoCls = entry.icoCls || "is-ico-gold";
+
+  if (isSlash) {
+    cat ||= "slash";
+    badge ||= "/КОМАНДА";
+    tone = "red";
+    icoCls = "is-ico-red";
+  } else if (isGM) {
+    if (grp === "Пульт ГМа")         { cat ||= "gm";     badge ||= "ОКНО ГМ";  tone = "gold";  icoCls = "is-ico-gold"; }
+    else if (grp === "1 клик")       { cat ||= "gm";     badge ||= "1 КЛИК";   tone = "gold";  icoCls = "is-ico-amber"; }
+    else if (grp === "Стол")         { cat ||= "gm";     badge ||= "СТОЛ";     tone = "cyan";  icoCls = "is-ico-cyan"; }
+    else if (grp === "Подготовка")   { cat ||= "gm";     badge ||= "ПОДГОТ.";  tone = "gold";  icoCls = "is-ico-gold"; }
+    else if (grp === "Справка")      { cat ||= "gm";     badge ||= "СПРАВКА";  tone = "vio";   icoCls = "is-ico-vio"; }
+    else if (grp === "Бой" || grp === "40k Бой") { cat ||= "combat"; badge ||= "БОЙ"; tone = "red"; icoCls = "is-ico-red"; }
+    else if (grp === "Пустота")      { cat ||= "void";   badge ||= "ПУСТОТА";  tone = "vio";   icoCls = "is-ico-vio"; }
+    else if (grp === "Улей")         { cat ||= "city";   badge ||= "УЛЕЙ";     tone = "green"; icoCls = "is-ico-green"; }
+    else if (grp === "Сцены")        { cat ||= "scenes"; badge ||= "СЦЕНА";    tone = "cyan";  icoCls = "is-ico-cyan"; }
+    else if (grp === "Актёры")       { cat ||= "actors"; badge ||= "АКТЁР";    tone = "gold";  icoCls = "is-ico-gold"; }
+    else if (grp === "Журналы")      { cat ||= "gm";     badge ||= "ЖУРНАЛ";   tone = "gold";  icoCls = "is-ico-amber"; }
+    else if (grp === "Таблицы 40k")  { cat ||= "tables"; badge ||= "ТАБЛИЦА";  tone = "vio";   icoCls = "is-ico-vio"; }
+    else                             { cat ||= "gm";     badge ||= (grp || "ГМ").toUpperCase(); tone = "gold"; icoCls = "is-ico-gold"; }
+  } else {
+    if (grp === "Оружие") {
+      cat ||= "weapons"; badge ||= "ОРУЖИЕ"; tone = "red"; icoCls = "is-ico-red";
+    } else if (["Навыки", "Характеристики", "Особые", "Специализации"].includes(grp)) {
+      cat ||= "skills"; badge ||= grp === "Характеристики" ? "ХАРАКТ." : "НАВЫК"; tone = "cyan"; icoCls = "is-ico-cyan";
+    } else if (["Окна", "Мой персонаж", "Журналы"].includes(grp)) {
+      cat ||= "windows"; badge ||= grp === "Журналы" ? "ЖУРНАЛ" : "ОКНО"; tone = "gold"; icoCls = "is-ico-gold";
+    } else {
+      cat ||= "powers"; badge ||= (grp || "СИЛА").toUpperCase().slice(0, 12); tone = "vio"; icoCls = "is-ico-vio";
+    }
+  }
+  return { ...entry, cat, badge, tone, icoCls, _decorated: true };
+}
+
+function collectEntries(query, activeCat = "all") {
   const isGM = Boolean(globalThis.game?.user?.isGM);
-  if (isGM && query.trim().startsWith("/")) {
-    return matchSlashCommands(query);
+  const trimmed = String(query || "").trim();
+  if (isGM && (trimmed.startsWith("/") || activeCat === "slash")) {
+    const slashQuery = trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
+    return matchSlashCommands(slashQuery).map(e => decorateEntry(e, true));
   }
 
   const entries = [];
@@ -591,16 +655,21 @@ function collectEntries(query) {
     }
   }
 
+  const decorated = entries.map(e => decorateEntry(e, isGM));
+  const filtered = activeCat && activeCat !== "all"
+    ? decorated.filter(e => e.cat === activeCat)
+    : decorated;
+
   const recent = setting("gmcPaletteRecent", []) || [];
   const recentBonus = new Map(recent.map((id, idx) => [id, Math.max(10, 40 - idx * 4)]));
   const q = normName(query);
   const qFlip = flipKeyboardLayout(q);
 
-  return entries
+  return filtered
     .map(e => ({ e, sc: scoreMatch(e, q, qFlip) + (q ? 0 : (recentBonus.get(e.id) || 0)) }))
     .filter(x => x.sc > 0)
     .sort((a, b) => b.sc - a.sc)
-    .slice(0, 45)
+    .slice(0, 60)
     .map(x => x.e);
 }
 
@@ -622,63 +691,80 @@ export function toggleCommandPalette(initialQuery = "") {
   }
 
   const isGM = Boolean(globalThis.game?.user?.isGM);
+  const cats = isGM ? GM_CATEGORIES : PLAYER_CATEGORIES;
+  const catsHtml = cats.map(c =>
+    `<button type="button" class="gmc-pal-cat${c.id === "all" ? " is-on" : ""}" data-cat="${esc(c.id)}">${esc(c.label)}</button>`
+  ).join("");
+
   const dlg = document.createElement("dialog");
   dlg.id = DIALOG_ID;
   dlg.setAttribute("closedby", "any");
   dlg.innerHTML = `<div class="gmc-pal-wrap">
+    <header class="gmc-pal-hdr">
+      <span class="gmc-pal-title"><i class="fa-solid fa-terminal" aria-hidden="true"></i> ${isGM ? "Командная палитра ведущего" : "Командная палитра игрока"}</span>
+      <span class="gmc-pal-hdr-r">
+        <span class="gmc-pal-role">${isGM ? "ГМ" : "Игрок"}</span>
+        <button type="button" class="gmc-pal-x" data-pal-close="1" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></button>
+      </span>
+    </header>
     <div class="gmc-pal-top">
       <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-      <input type="text" class="gmc-pal-input" placeholder="${esc(isGM ? "Окно, актёр, сцена, таблица или /команда (/завеса, /ужас, /взлом, /проверка…)" : "Оружие (Shift+Enter — атака), силы, навыки, окна…")}" autocomplete="off" spellcheck="false">
-      <span class="gmc-pal-role">${isGM ? "ГМ" : "Игрок"}</span>
+      <input type="text" class="gmc-pal-input" placeholder="${esc(isGM ? "Окно, сцена, актёр, таблица или /команда (/завеса, /ужас, /взлом, /торговля…)" : "Оружие (Shift+Enter — атака), силы, навыки, окна…")}" autocomplete="off" spellcheck="false">
+      <kbd class="gmc-pal-esc">Esc</kbd>
     </div>
-    <div class="gmc-pal-body">
-      <div class="gmc-pal-list" role="listbox"></div>
-      <aside class="gmc-pal-preview"></aside>
-    </div>
-    <div class="gmc-pal-foot">
-      <span>↑↓ выбор · Enter выполнить · Shift+Enter доп. действие · Esc закрыть</span>
-      <span>${isGM ? "Введите / для слэш-команд 40k" : "Палитра игрока (Zero-Leak)"}</span>
-    </div>
+    <nav class="gmc-pal-cats" aria-label="Фильтр категорий">${catsHtml}</nav>
+    <div class="gmc-pal-list" role="listbox"></div>
+    <footer class="gmc-pal-foot">
+      <span>↑↓ выбор · Enter открыть / выполнить · Shift+Enter доп. действие</span>
+      <span class="gmc-pal-cnt">Найдено: <b>0</b></span>
+    </footer>
   </div>`;
 
   document.body.append(dlg);
   const input = dlg.querySelector(".gmc-pal-input");
   const listEl = dlg.querySelector(".gmc-pal-list");
-  const prevEl = dlg.querySelector(".gmc-pal-preview");
+  const catsEl = dlg.querySelector(".gmc-pal-cats");
+  const cntEl = dlg.querySelector(".gmc-pal-cnt");
 
+  let activeCat = "all";
   let items = [];
   let sel = 0;
 
-  const renderPreview = () => {
-    const cur = items[sel];
-    if (!cur) {
-      prevEl.innerHTML = `<p class="gmc-muted">Ничего не найдено. Попробуйте другой запрос${isGM ? " или введите /" : ""}.</p>`;
-      return;
-    }
-    prevEl.innerHTML = `${cur.img ? `<img src="${esc(cur.img)}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:3px;border:1px solid var(--gmc-rim)">` : ""}
-      <div style="font-weight:700;font-size:14px;color:var(--gmc-ink-hi)">${esc(cur.title)}</div>
-      <div class="gmc-small">${esc(cur.group || "")}</div>
-      ${cur.sub ? `<p style="margin:0;font-size:12px">${esc(cur.sub)}</p>` : ""}
-      ${cur.hint ? `<p class="gmc-muted" style="margin-top:auto">${esc(cur.hint)}</p>` : ""}`;
+  const syncCatPills = () => {
+    const visualCat = (isGM && input.value.trim().startsWith("/")) ? "slash" : activeCat;
+    catsEl?.querySelectorAll(".gmc-pal-cat").forEach(btn => {
+      btn.classList.toggle("is-on", btn.dataset.cat === visualCat);
+    });
   };
 
   const renderList = () => {
-    items = collectEntries(input.value);
+    syncCatPills();
+    items = collectEntries(input.value, activeCat);
     if (sel >= items.length) sel = 0;
-    let html = "";
-    let lastGroup = "";
-    items.forEach((it, idx) => {
-      if (it.group !== lastGroup) {
-        lastGroup = it.group;
-        html += `<div class="gmc-pal-grp">${esc(lastGroup)}</div>`;
-      }
-      html += `<button type="button" class="gmc-pal-row${idx === sel ? " is-sel" : ""}" data-idx="${idx}" role="option" aria-selected="${idx === sel ? "true" : "false"}">
-        <i class="${esc(it.icon || "fa-solid fa-circle-dot")}" aria-hidden="true"></i>
+    if (cntEl) cntEl.innerHTML = `Найдено: <b>${items.length}</b>`;
+    if (!items.length) {
+      listEl.innerHTML = `<div class="gmc-empty"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><p>Совпадений нет. Попробуйте другой запрос${isGM ? " или нажмите «/Команды»" : ""}.</p></div>`;
+      return;
+    }
+    listEl.innerHTML = items.map((it, idx) => {
+      const icoHtml = it.img
+        ? `<img src="${esc(it.img)}" alt="" loading="lazy" decoding="async">`
+        : `<i class="${esc(it.icon || "fa-solid fa-circle-dot")} ${esc(it.icoCls || "is-ico-gold")}" aria-hidden="true"></i>`;
+      return `<button type="button" class="gmc-pal-row${idx === sel ? " is-sel" : ""}" data-idx="${idx}" role="option" aria-selected="${idx === sel ? "true" : "false"}">
+        <span class="gmc-pal-ico">${icoHtml}</span>
         <span class="gmc-pal-rt"><b>${esc(it.title)}</b>${it.sub ? `<small>${esc(it.sub)}</small>` : ""}</span>
+        <span class="gmc-pal-badge tone-${esc(it.tone || "gold")}">${esc(it.badge || it.group || "")}</span>
       </button>`;
+    }).join("");
+  };
+
+  const updateSelectionDom = () => {
+    listEl.querySelectorAll(".gmc-pal-row").forEach((row, idx) => {
+      const on = idx === sel;
+      row.classList.toggle("is-sel", on);
+      row.setAttribute("aria-selected", on ? "true" : "false");
     });
-    listEl.innerHTML = html || `<div class="gmc-empty"><p>Совпадений нет</p></div>`;
-    renderPreview();
+    listEl.querySelector(".gmc-pal-row.is-sel")?.scrollIntoView({ block: "nearest" });
   };
 
   const execute = async (idx, shiftKey = false) => {
@@ -686,6 +772,7 @@ export function toggleCommandPalette(initialQuery = "") {
     if (!cur) return;
     if (cur.fillInput) {
       input.value = cur.fillInput;
+      activeCat = "slash";
       input.focus();
       sel = 0;
       renderList();
@@ -702,18 +789,44 @@ export function toggleCommandPalette(initialQuery = "") {
     }
   };
 
-  input.addEventListener("input", () => { sel = 0; renderList(); });
+  dlg.querySelector("[data-pal-close]")?.addEventListener("click", () => {
+    dlg.close();
+    dlg.remove();
+  });
+
+  dlg.addEventListener("click", (ev) => {
+    if (ev.target === dlg) {
+      dlg.close();
+      dlg.remove();
+    }
+  });
+
+  catsEl?.addEventListener("click", (ev) => {
+    const btn = ev.target instanceof Element ? ev.target.closest("[data-cat]") : null;
+    if (!btn) return;
+    activeCat = btn.dataset.cat || "all";
+    if (activeCat !== "slash" && input.value.trim().startsWith("/")) {
+      input.value = "";
+    }
+    sel = 0;
+    renderList();
+    input.focus();
+  });
+
+  input.addEventListener("input", () => {
+    sel = 0;
+    renderList();
+  });
+
   input.addEventListener("keydown", (ev) => {
     if (ev.key === "ArrowDown") {
       ev.preventDefault();
       if (items.length) sel = (sel + 1) % items.length;
-      renderList();
-      listEl.querySelector(".gmc-pal-row.is-sel")?.scrollIntoView({ block: "nearest" });
+      updateSelectionDom();
     } else if (ev.key === "ArrowUp") {
       ev.preventDefault();
       if (items.length) sel = (sel - 1 + items.length) % items.length;
-      renderList();
-      listEl.querySelector(".gmc-pal-row.is-sel")?.scrollIntoView({ block: "nearest" });
+      updateSelectionDom();
     } else if (ev.key === "Enter") {
       ev.preventDefault();
       execute(sel, ev.shiftKey);

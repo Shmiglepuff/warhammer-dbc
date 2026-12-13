@@ -204,7 +204,7 @@ export function openSoundboard() {
 export class SoundboardApp extends BaseApp {
   static DEFAULT_OPTIONS = {
     id: "wh-gmc-soundboard",
-    classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-gmc-app", "wh-gmc-soundboard"],
+    classes: ["warhammer-dbc", "wh-gmc-app", "wh-gmc-soundboard"],
     window: { title: "Звуковой Пульт 40k и Авто-музыка", icon: "fa-solid fa-music", resizable: true },
     position: { width: 680, height: 600 },
     actions: {

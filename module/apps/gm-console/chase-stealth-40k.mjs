@@ -95,7 +95,7 @@ export function openChaseStealth() {
 export class ChaseStealthApp extends BaseApp {
   static DEFAULT_OPTIONS = {
     id: "wh-gmc-chase",
-    classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-gmc-app", "wh-gmc-chase"],
+    classes: ["warhammer-dbc", "wh-gmc-app", "wh-gmc-chase"],
     window: { title: "Погоня и Скрытность / Тревога 40k", icon: "fa-solid fa-person-running", resizable: true },
     position: { width: 640, height: 540 },
     actions: {

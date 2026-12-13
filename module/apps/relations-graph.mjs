@@ -157,9 +157,13 @@ export class RelationsGraphApp extends BaseApp {
     return super.close(options);
   }
 
+  _isPersonalContext() {
+    return this.scopeFilter === "personal" || String(this.kindFilter || "").startsWith("p:");
+  }
+
   _resolveConnectScope() {
     if (this.connectScope === "personal" || this.connectScope === "official") return this.connectScope;
-    if (this.scopeFilter === "personal" || String(this.kindFilter || "").startsWith("p:")) return "personal";
+    if (this._isPersonalContext()) return "personal";
     return "official";
   }
 
@@ -628,7 +632,15 @@ export class RelationsGraphApp extends BaseApp {
 
     const activeKindFilters = this.scopeFilter === "personal"
       ? personalKindFilters.map(k => ({ ...k, key: k.filterKey }))
-      : kindFilters.filter(k => !scopedLinks.length || k.count > 0 || k.active);
+      : this.scopeFilter === "official"
+        ? kindFilters.filter(k => !scopedLinks.length || k.count > 0 || k.active)
+        : [
+            ...kindFilters.filter(k => k.count > 0 || k.active),
+            ...personalKindFilters.filter(k => k.count > 0 || k.active).map(k => ({ ...k, key: k.filterKey, label: `♦ ${k.label}` }))
+          ];
+
+    const isPersonalCtx = this._isPersonalContext();
+    const resolvedScope = this._resolveConnectScope();
 
     return {
       isGM,
@@ -657,8 +669,11 @@ export class RelationsGraphApp extends BaseApp {
       searchQuery: this.searchQuery,
       showHidden: this.showHidden,
       connectMode: this.connectMode,
-      connectIsPersonal: this._resolveConnectScope() === "personal",
-      isPersonalTab: this.scopeFilter === "personal",
+      connectIsPersonal: resolvedScope === "personal",
+      connectIsOfficialOn: this.connectMode && resolvedScope === "official",
+      connectIsPersonalOn: this.connectMode && resolvedScope === "personal",
+      isPersonalTab: isPersonalCtx,
+      isOfficialTab: this.scopeFilter === "official",
       connectFromName,
       panX: Math.round(this.panX),
       panY: Math.round(this.panY),
@@ -778,16 +793,31 @@ export class RelationsGraphApp extends BaseApp {
     on(".rg-pill[data-scope]", "click", e => {
       this.scopeFilter = e.currentTarget.dataset.scope || "all";
       this.kindFilter = "all";
+      if (this.connectMode) {
+        this.connectScope = this.scopeFilter === "personal" ? "personal" : (this.scopeFilter === "official" ? "official" : "");
+      }
       this.render();
     });
     on(".rg-pill[data-kind]", "click", e => {
       this.kindFilter = e.currentTarget.dataset.kind || "all";
+      if (this.connectMode) {
+        this.connectScope = this._isPersonalContext() ? "personal" : (this.scopeFilter === "official" ? "official" : "");
+      }
       this.render();
     });
     const toggleLegKind = e => {
       const next = e.currentTarget.dataset.kind || "all";
-      if (next === "all") { this.scopeFilter = "all"; this.kindFilter = "all"; }
-      else this.kindFilter = (this.kindFilter === next) ? "all" : next;
+      if (next === "all") {
+        this.scopeFilter = "all";
+        this.kindFilter = "all";
+      } else {
+        this.kindFilter = (this.kindFilter === next) ? "all" : next;
+        if (this.kindFilter.startsWith("p:") && this.scopeFilter === "official") this.scopeFilter = "all";
+        else if (this.kindFilter !== "all" && !this.kindFilter.startsWith("p:") && this.scopeFilter === "personal") this.scopeFilter = "all";
+      }
+      if (this.connectMode) {
+        this.connectScope = this._isPersonalContext() ? "personal" : (this.scopeFilter === "official" ? "official" : "");
+      }
       this.render();
     };
     on("[data-act=add-faction]", "click", () => openFactionDialog());
@@ -925,20 +955,21 @@ export class RelationsGraphApp extends BaseApp {
         ui.notifications?.info(`Убрано со схемы: ${removable.length}.`);
       }
     });
-    on("[data-act=connect-mode]", "click", () => {
-      if (this.connectMode) {
+    on("[data-act=connect-mode]", "click", e => {
+      const reqScope = e.currentTarget.dataset.bscope || (this._isPersonalContext() ? "personal" : "official");
+      if (this.connectMode && this._resolveConnectScope() === reqScope) {
         this.connectMode = false;
         this.connectFromId = "";
         this.connectScope = "";
       } else {
         this.connectMode = true;
-        this.connectScope = this.scopeFilter === "personal" || String(this.kindFilter || "").startsWith("p:") ? "personal" : "";
+        this.connectScope = reqScope;
         const curActor = this.selectedNodeId ? globalThis.game?.actors?.get?.(this.selectedNodeId) : null;
         const canStart = Boolean(
           this.selectedNodeId
           && (globalThis.game?.user?.isGM || (curActor && hasOwnerPerm(curActor, globalThis.game?.user)))
         );
-        this.connectFromId = canStart ? this.selectedNodeId : "";
+        if (!this.connectFromId) this.connectFromId = canStart ? this.selectedNodeId : "";
       }
       this.render();
     });
@@ -997,8 +1028,8 @@ export class RelationsGraphApp extends BaseApp {
     on("[data-act=add-from-node]", "click", e => {
       const nid = e.currentTarget.dataset.nid || "";
       if (!nid) return;
-      const reqScope = e.currentTarget.dataset.bscope || (this.scopeFilter === "personal" ? "personal" : "");
-      if (this.connectMode && this.connectFromId === nid && this.connectScope === reqScope) {
+      const reqScope = e.currentTarget.dataset.bscope || (this._isPersonalContext() ? "personal" : "official");
+      if (this.connectMode && this.connectFromId === nid && this._resolveConnectScope() === reqScope) {
         this.connectMode = false;
         this.connectFromId = "";
         this.connectScope = "";
@@ -1190,7 +1221,7 @@ export class RelationsGraphApp extends BaseApp {
             await saveRelationsLayout({ [dropped.id]: { x: nx, y: ny, pinned: true } });
           }
           if (this.onlyFocusCircle) this.onlyFocusCircle = false;
-          await this._createOrSelectLink(hitNodeId, dropped.id);
+          await this._createOrSelectLink(hitNodeId, dropped.id, { bondScope: this._resolveConnectScope() });
           return;
         }
 

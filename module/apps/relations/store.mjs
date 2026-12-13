@@ -270,8 +270,10 @@ export function sanitizeRelationLink(raw, { existing = null, requester = null } 
   const isGM = Boolean(requester ? requester.isGM : globalThis.game?.user?.isGM);
   const scopeRaw = raw.bondScope ?? existing?.bondScope ?? "official";
   const bondScope = scopeRaw === "personal" ? "personal" : "official";
-  const kindRaw = raw.kind ?? existing?.kind ?? "contact";
-  const kind = RELATION_KIND_MAP[kindRaw] ? kindRaw : "contact";
+  const kindRaw = raw.kind ?? existing?.kind ?? "";
+  const kind = bondScope === "personal"
+    ? (RELATION_KIND_MAP[kindRaw] ? kindRaw : "")
+    : (RELATION_KIND_MAP[kindRaw] ? kindRaw : "contact");
   const pkRaw = raw.personalKind ?? existing?.personalKind ?? (PERSONAL_RELATION_KIND_MAP[kindRaw] ? kindRaw : "colleague");
   const personalKind = PERSONAL_RELATION_KIND_MAP[pkRaw] ? pkRaw : "colleague";
 
@@ -799,6 +801,15 @@ export async function applyRelationsOpAsGM(req, requester) {
       // при совпадении с видимой связью сохраняем права доступа и gmNote/gmHidden.
       if (idx >= 0) {
         reg.links[idx] = clean;
+        // При смене контура (официальная ↔ личная) удаляем возможный дубль на той же паре в новом контуре
+        reg.links = reg.links.filter((l, i) => {
+          if (i === idx) return true;
+          if (l.bondScope !== clean.bondScope) return true;
+          if (!requester.isGM && l.gmHidden) return true;
+          const sameDir = l.fromId === clean.fromId && l.toId === clean.toId;
+          const revDir = clean.mutual && l.mutual && l.fromId === clean.toId && l.toId === clean.fromId;
+          return !(sameDir || revDir);
+        });
       } else {
         const dupIdx = reg.links.findIndex(l =>
           (requester.isGM || !l.gmHidden)

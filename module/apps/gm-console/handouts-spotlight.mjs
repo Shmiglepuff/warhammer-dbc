@@ -229,7 +229,7 @@ export function openHandoutsApp() {
 export class HandoutsApp extends BaseApp {
   static DEFAULT_OPTIONS = {
     id: "wh-gmc-handouts",
-    classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-gmc-app", "wh-gmc-handouts"],
+    classes: ["warhammer-dbc", "wh-gmc-app", "wh-gmc-handouts"],
     window: { title: "Раздатки и Прожектор Арта", icon: "fa-solid fa-envelope-open-text", resizable: true },
     position: { width: 660, height: 560 },
     actions: {

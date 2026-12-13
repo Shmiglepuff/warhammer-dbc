@@ -208,7 +208,7 @@ export function openClocksTimers() {
 export class ClocksTimersApp extends BaseApp {
   static DEFAULT_OPTIONS = {
     id: "wh-gmc-clocks",
-    classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-gmc-app", "wh-gmc-clocks"],
+    classes: ["warhammer-dbc", "wh-gmc-app", "wh-gmc-clocks"],
     window: { title: "Часы Прогресса и Таймер", icon: "fa-solid fa-clock", resizable: true },
     position: { width: 540, height: 520 },
     actions: {

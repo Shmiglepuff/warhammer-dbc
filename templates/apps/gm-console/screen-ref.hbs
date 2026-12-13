@@ -1,24 +1,35 @@
-{{!-- Ширма ГМа: средняя колонка — Шкала сложности 40k, боевые памятки и умные заметки --}}
+{{!-- Ширма ГМа: средняя колонка — Шкала сложности 40k (6 плиток + поправки) и боевые памятки --}}
 <section class="gmc-col gmc-ref">
+  <div class="gmc-col-head">
+    <span class="gmc-cap"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i> Сложность проверки</span>
+    <small class="gmc-hint-inline">клик → мод · Shift → в чат</small>
+  </div>
+
   <div class="gmc-scroll">
+    <div class="gmc-diff-tiles">
+      {{#each quickDiffTiles}}
+      <button type="button" class="gmc-diff-tile is-{{tone}}" data-action="applyDiffMod" data-mod="{{mod}}" data-label="{{label}}" data-tooltip="{{label}} ({{signed}}): клик — подставить в проверку, Shift+клик — сразу отправить запрос игрокам">
+        <b>{{signed}}</b>
+        <span>{{short}}</span>
+      </button>
+      {{/each}}
+    </div>
+
     <div class="gmc-block">
-      <div class="gmc-col-head">
-        <span class="gmc-cap"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i> Шкала сложности 40k</span>
-        <small class="gmc-hint-inline">клик → в проверку · Shift → запрос</small>
-      </div>
-      <ul class="gmc-diff-grid">
-        {{#each difficulties}}
-        <li class="gmc-diff-item is-{{tone}}" role="button" tabindex="0" data-action="applyDiffMod" data-mod="{{mod}}" data-label="{{label}}" data-tooltip="{{label}} ({{signed}}): клик — подставить в проверку, Shift+клик — сразу отправить запрос игрокам">
-          <b>{{signed}}</b>
+      <span class="gmc-cap-sub">Полная шкала поправок 40k</span>
+      <ul class="gmc-ref-rows gmc-ref-click">
+        {{#each extraDiffRows}}
+        <li class="is-{{tone}}" role="button" tabindex="0" data-action="applyDiffMod" data-mod="{{mod}}" data-label="{{label}}" data-tooltip="Клик — подставить {{signed}}, Shift+клик — запрос партии">
           <span>{{label}}</span>
+          <b>{{signed}}</b>
         </li>
         {{/each}}
       </ul>
     </div>
 
     {{#each combatRefs}}
-    <details class="gmc-block gmc-ref-acc" {{#if @first}}open{{/if}}>
-      <summary class="gmc-cap">{{title}}</summary>
+    <details class="gmc-block gmc-ref-acc" open>
+      <summary class="gmc-cap-sub">{{title}}</summary>
       <ul class="gmc-ref-rows">
         {{#each rows}}
         <li><span>{{this.[0]}}</span><b>{{this.[1]}}</b></li>
@@ -26,47 +37,5 @@
       </ul>
     </details>
     {{/each}}
-
-    <div class="gmc-block gmc-notes">
-      <div class="gmc-notes-head">
-        <div class="gmc-ntabs" role="tablist">
-          <button type="button" class="gmc-ntab{{#if isNotesScene}} is-on{{/if}}" data-action="setNotesTab" data-tab="scene">Сцена</button>
-          <button type="button" class="gmc-ntab{{#if isNotesPins}} is-on{{/if}}" data-action="setNotesTab" data-tab="pins">Закрепы ({{pins.length}})</button>
-          <button type="button" class="gmc-ntab{{#if isNotesWorld}} is-on{{/if}}" data-action="setNotesTab" data-tab="world">Мир</button>
-        </div>
-        {{#if isNotesScene}}
-        <button type="button" class="gmc-link" data-action="toggleScenePreview">{{#if sceneNotesPreview}}Править{{else}}Теги{{/if}}</button>
-        {{/if}}
-        {{#if isNotesPins}}
-        <button type="button" class="gmc-link" data-action="pinQuick">+ Закрепить</button>
-        {{/if}}
-      </div>
-
-      {{#if isNotesScene}}
-      <div class="gmc-scene-note-cap">Сцена: <b>{{sceneName}}</b></div>
-      {{#if sceneNotesPreview}}
-      <div class="gmc-scene-preview" data-gmc-scene-preview="1">
-        <span class="gmc-muted">Заметок нет. Нажмите «Править», чтобы вписать секреты и кликабельные теги [[/check]], [[/veil +1]], [[/sound]].</span>
-      </div>
-      {{else}}
-      <textarea name="gmcSceneNotes" class="gmc-textarea" placeholder="Секреты этой сцены и кликабельные теги: [[/check бдительность -20]], [[/veil +1]], [[/terror +1 dark]], [[/sound klaxon]]…">{{sceneNotes}}</textarea>
-      {{/if}}
-      {{else if isNotesPins}}
-      <div class="gmc-pins-list">
-        {{#each pins}}
-        <div class="gmc-pin-row">
-          <img src="{{img}}" alt="" width="20" height="20">
-          <a data-action="openPin" data-uuid="{{uuid}}">{{name}}</a>
-          <small>{{typeLabel}}</small>
-          <button type="button" class="gmc-ico-btn" data-action="removePin" data-uuid="{{uuid}}" title="Открепить"><i class="fa-solid fa-xmark"></i></button>
-        </div>
-        {{else}}
-        <p class="gmc-muted">Выделите токен или нажмите «+ Закрепить», чтобы закрепить актёра/сцену.</p>
-        {{/each}}
-      </div>
-      {{else}}
-      <textarea name="gmcWorldNotes" class="gmc-textarea" placeholder="Имена, долги, клятвы, тайны инквизиции, планы на следующую сессию…">{{worldNotes}}</textarea>
-      {{/if}}
-    </div>
   </div>
 </section>

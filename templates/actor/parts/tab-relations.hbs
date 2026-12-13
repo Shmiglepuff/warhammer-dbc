@@ -25,8 +25,11 @@
       <span class="rel-cnt">{{relations.total}}</span>
       <span class="rel-head-acts">
         {{#if relations.canAdd}}
-        <button type="button" class="cg-raw rel-act-btn is-primary" data-rel-act="add" data-tooltip="{{#if relations.isGM}}Добавить связь с любым персонажем или НПС (можно также перетащить актёра на вкладку){{else}}Добавить связь со знакомым НПС или сопартийцем{{/if}}">
+        <button type="button" class="cg-raw rel-act-btn is-primary" data-rel-act="add" data-tooltip="{{#if relations.isGM}}Добавить официальную связь с любым персонажем или НПС (можно также перетащить актёра на вкладку){{else}}Добавить связь со знакомым НПС или сопартийцем{{/if}}">
           <i class="fa-solid fa-plus"></i> Добавить связь
+        </button>
+        <button type="button" class="cg-raw rel-act-btn" data-rel-act="add-personal" data-tooltip="Добавить личную связь (−100…+100) без создания официального контакта">
+          <i class="fa-solid fa-heart-pulse"></i> Личная связь
         </button>
         {{/if}}
         <button type="button" class="cg-raw rel-act-btn rel-open-graph" data-rel-act="graph" data-tooltip="Открыть интерактивную схему «Паутина Связей»">
@@ -83,6 +86,17 @@
           </div>
         </div>
 
+        {{#if c.isPersonal}}
+        <div class="rel-trust-row">
+          <span class="rel-trust-lbl">Отношение: <b style="color:{{c.affinityColor}}">{{c.trustLabel}} ({{c.trustText}})</b></span>
+          <div class="rel-trust-pips">
+            <button type="button" class="cg-raw rel-tpip is-neg" {{#unless c.canEdit}}disabled{{/unless}} data-rel-aff-step="-20" data-link-id="{{c.id}}">−20</button>
+            <button type="button" class="cg-raw rel-tpip is-neg" {{#unless c.canEdit}}disabled{{/unless}} data-rel-aff-step="-5" data-link-id="{{c.id}}">−5</button>
+            <button type="button" class="cg-raw rel-tpip is-pos" {{#unless c.canEdit}}disabled{{/unless}} data-rel-aff-step="5" data-link-id="{{c.id}}">+5</button>
+            <button type="button" class="cg-raw rel-tpip is-pos" {{#unless c.canEdit}}disabled{{/unless}} data-rel-aff-step="20" data-link-id="{{c.id}}">+20</button>
+          </div>
+        </div>
+        {{else}}
         <div class="rel-trust-row">
           <span class="rel-trust-lbl">Доверие: <b class="{{c.trustCls}}">{{c.trustLabel}} ({{c.trustText}})</b></span>
           <div class="rel-trust-pips">
@@ -94,6 +108,7 @@
             {{/each}}
           </div>
         </div>
+        {{/if}}
 
         {{#if c.note}}<div class="rel-card-note">{{c.note}}</div>{{/if}}
         {{#if c.otherPublicNote}}<div class="rel-card-pub"><i class="fa-solid fa-scroll"></i> {{c.otherPublicNote}}</div>{{/if}}

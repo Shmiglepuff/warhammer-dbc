@@ -63,9 +63,9 @@ registerChatAction("gmPromptCheck", async (_message, button) => {
 export class GmScreen extends BaseApp {
   static DEFAULT_OPTIONS = {
     id: "wh-gmc-screen",
-    classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-gmc-app", "wh-gmc-screen"],
+    classes: ["warhammer-dbc", "wh-gmc-app", "wh-gmc-screen"],
     window: { title: "Пульт Ведущего — Warhammer DBC", icon: "fa-solid fa-crown", resizable: true },
-    position: { width: 1180, height: 760 },
+    position: { width: 1200, height: 760 },
     actions: {
       openPalette: GmScreen.#onOpenPalette,
       setTableMode: GmScreen.#onSetTableMode,
@@ -152,11 +152,15 @@ export class GmScreen extends BaseApp {
     const scene = globalThis.canvas?.scene ?? globalThis.game?.scenes?.active ?? null;
     const veil = scene ? sceneVeilTotal(scene) : 0;
     const night = scene ? sceneState(scene) : { terror: 0, light: "normal" };
-    let sceneEnvLabel = "20°C · 1G";
+    let sceneEnvLabel = "20°C · Ясно";
     if (scene) {
       try {
         const ev = envView(readEnvForScene(scene));
-        if (ev) sceneEnvLabel = `${ev.tempStr || "20°C"} · ${ev.weatherLabel || "Норма"}`;
+        if (ev) {
+          const tVal = ev.temp?.value ?? 20;
+          const wLbl = ev.weather?.label || "Ясно";
+          sceneEnvLabel = `${tVal}°C · ${wLbl}`;
+        }
       } catch { /* ignore */ }
     }
     const combat = globalThis.game?.combat;
@@ -227,6 +231,14 @@ export class GmScreen extends BaseApp {
       showCityTools: showAll || activeMode === "city",
       showPrepTools: showAll || activeMode === "prep",
       difficulties: DIFFICULTY_SCALE_40K.map(d => ({ ...d, signed: signedMod(d.mod) })),
+      quickDiffTiles: [30, 10, 0, -10, -20, -30].map(m => {
+        const d = DIFFICULTY_SCALE_40K.find(x => x.mod === m) || { mod: m, label: String(m), tone: "norm" };
+        const shortMap = { 30: "Легко", 10: "Обычно", 0: "Вызов", "-10": "Сложно", "-20": "Трудно", "-30": "Оч. трудно" };
+        return { ...d, short: shortMap[String(m)] || d.label, signed: signedMod(d.mod) };
+      }),
+      extraDiffRows: DIFFICULTY_SCALE_40K
+        .filter(d => ![30, 10, 0, -10, -20, -30].includes(d.mod))
+        .map(d => ({ ...d, signed: signedMod(d.mod) })),
       combatRefs: COMBAT_REF_40K,
       isNotesScene: this.notesTab === "scene",
       isNotesPins: this.notesTab === "pins",
@@ -777,12 +789,12 @@ export class GmScreen extends BaseApp {
 
   static #onSetNotesTab(_ev, target) {
     this.notesTab = target.dataset.tab || "world";
-    this.render({ parts: ["ref"] });
+    this.render({ parts: ["tables"] });
   }
 
   static #onToggleScenePreview() {
     this.sceneNotesPreview = !this.sceneNotesPreview;
-    this.render({ parts: ["ref"] });
+    this.render({ parts: ["tables"] });
   }
 
   static async #onPinQuick() {
@@ -793,7 +805,7 @@ export class GmScreen extends BaseApp {
     if (list.some(p => p.uuid === doc.uuid)) return globalThis.ui?.notifications?.info?.("Уже закреплено.");
     list.unshift({ uuid: doc.uuid, name: doc.name, img: doc.img || doc.thumb || "icons/svg/book.svg", type: doc.documentName });
     await setWorldSetting("gmcScreenPins", { list: list.slice(0, 24) });
-    this.render({ parts: ["ref"] });
+    this.render({ parts: ["tables"] });
   }
 
   static async #onOpenPin(_ev, target) {
@@ -807,7 +819,7 @@ export class GmScreen extends BaseApp {
     const uuid = target.dataset.uuid;
     const list = (setting("gmcScreenPins", { list: [] })?.list ?? []).filter(p => p.uuid !== uuid);
     await setWorldSetting("gmcScreenPins", { list });
-    this.render({ parts: ["ref"] });
+    this.render({ parts: ["tables"] });
   }
 
   static async #onRollBuiltinTable(_ev, target) {
