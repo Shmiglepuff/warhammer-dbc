@@ -11,17 +11,15 @@ import {
 } from "../constants/environment.mjs";
 import {
   WEATHER_FX_TYPES, WEATHER_FX_LAYERS, WEATHER_FX_MAP,
-  SHELTER_BEHAVIOR_TYPE,
   defaultWeatherFx, isWeatherPenaltiesEnabled,
   listSceneShelterRegions, weatherPenaltySummary
 } from "../constants/weather-fx.mjs";
 import { sceneState } from "../nightlords/core.mjs";
-import { isWorldWeatherPenaltiesEnabled } from "../weather/boot.mjs";
+import { isWorldWeatherPenaltiesEnabled, createOrAttachShelterRegion } from "../weather/boot.mjs";
 import {
   refreshCanvasWeather,
   previewCanvasWeather,
-  clearCanvasWeatherPreview,
-  refreshCanvasWeatherShelters
+  clearCanvasWeatherPreview
 } from "../weather/renderer.mjs";
 import {
   resolveEnvContainer, readEnvForScene, primaryGroupForScene, primarySubgroupForScene,
@@ -50,6 +48,8 @@ const WX = {
 const wxIcon = k => (WX[k] || WX.clear)[0];
 const wxFx = k => (WX[k] || WX.clear)[1];
 
+const CORE_WEATHER_KEYS = new Set(["clear", "clouds", "rain", "storm", "snow", "fog", "wind", "ash"]);
+
 export class EnvironmentApp extends WhAppBase {
   static get defaultOptions() {
     return foundry.utils.mergeObject(super.defaultOptions, {
@@ -57,7 +57,7 @@ export class EnvironmentApp extends WhAppBase {
       classes: ["warhammer-dbc", "wh-holo", "wh-environment"],
       title: "Окружающая Среда",
       template: "systems/warhammer-dbc/templates/apps/environment.hbs",
-      width: 860, height: 640, resizable: true
+      width: 720, height: 495, resizable: true
     });
   }
 
@@ -107,14 +107,28 @@ export class EnvironmentApp extends WhAppBase {
       radShield: s.radShield
     })) : [];
     const autoPreset = WEATHER_FX_MAP[fx.autoType] || WEATHER_FX_MAP.none;
-    const planetWeather = WEATHER.filter(w => w.grp === "planet").map(w => ({ ...w, fa: wxIcon(w.key), selected: w.key === v.weather.key && !v.weather.custom }));
+    const allPlanet = WEATHER.filter(w => w.grp === "planet").map(w => ({ ...w, fa: wxIcon(w.key), selected: w.key === v.weather.key && !v.weather.custom }));
+    const coreWeather = allPlanet.filter(w => CORE_WEATHER_KEYS.has(w.key));
+    const extraPlanetWeather = allPlanet.filter(w => !CORE_WEATHER_KEYS.has(w.key));
     const voidWeather = WEATHER.filter(w => w.grp === "void").map(w => ({ ...w, fa: wxIcon(w.key), selected: w.key === v.weather.key && !v.weather.custom }));
     const folds = this._uiState.folds || {};
-    const foldVoidOpen = folds.void ?? (v.weather.grp === "void" || Boolean(v.weather.custom));
+    const isExtraActive = Boolean(v.weather.custom) || v.weather.grp === "void" || !CORE_WEATHER_KEYS.has(v.weather.key);
+    const foldMoreWeatherOpen = folds.moreWeather ?? isExtraActive;
     const foldSlidersOpen = folds.fxSliders ?? false;
+    const foldSheltersOpen = folds.shelters ?? false;
+    const foldPenaltiesOpen = folds.penalties ?? false;
     const foldNoteOpen = folds.note ?? Boolean(v.note);
     const radShelters = shelters.filter(s => s.radShield > 0);
     const fxLayerAutoShort = fx.preset.layer === "belowTokens" ? "Под ток." : fx.preset.layer === "belowAssets" ? "Под асс." : "Поверх";
+    const penBrief = penSummary.items.slice(0, 2).map(i => `${i.label.split(":")[0]} ${i.signed}`).join(", ")
+      + (penSummary.items.length > 2 ? ` +${penSummary.items.length - 2}` : "");
+    const shelterBrief = shelters.slice(0, 2).map(s => s.name).join(", ")
+      + (shelters.length > 2 ? ` +${shelters.length - 2}` : "");
+    const scopeTip = target === "group"
+      ? `Общее окружение группы «${group?.name || ""}»`
+      : (target === "subgroup"
+        ? `Окружение подгруппы «${subFound?.subgroup?.name || ""}»`
+        : `Переопределение только сцены «${scene?.name || ""}»`);
 
     return {
       isGM,
@@ -122,6 +136,7 @@ export class EnvironmentApp extends WhAppBase {
       inGroup, groupName: group?.name || "",
       inSubgroup, subgroupName: subFound?.subgroup?.name || "",
       target,
+      scopeTip,
       isTargetGroup: target === "group",
       isTargetSubgroup: target === "subgroup",
       isTargetScene: target === "scene",
@@ -152,13 +167,18 @@ export class EnvironmentApp extends WhAppBase {
       penModeOn: v.penaltiesEnabled === true,
       penModeOff: v.penaltiesEnabled === false,
       penSummary,
+      penBrief,
       shelters,
+      shelterBrief,
       radShelters,
       hasScene: Boolean(scene),
-      planetWeather,
+      coreWeather,
+      extraPlanetWeather,
       voidWeather,
-      foldVoidOpen,
+      foldMoreWeatherOpen,
       foldSlidersOpen,
+      foldSheltersOpen,
+      foldPenaltiesOpen,
       foldNoteOpen,
       weatherGroups: WEATHER_GROUPS.map(g => ({
         label: g.label,
@@ -305,44 +325,8 @@ export class EnvironmentApp extends WhAppBase {
       try { ui.controls?.activate?.({ control: "regions" }); } catch { /* ignore */ }
     });
     el.querySelector("[data-act=createShelterRegion]")?.addEventListener("click", async () => {
-      const scene = currentScene();
-      if (!scene) return ui.notifications?.warn?.("Нет активной сцены.");
       try {
-        // Если на слое регионов выделен регион без укрытия — просто добавим ему поведение!
-        const selected = canvas?.regions?.controlled?.[0]?.document || null;
-        if (selected) {
-          const already = [...(selected.behaviors || [])].some(b => !b.disabled && b.type === SHELTER_BEHAVIOR_TYPE);
-          if (!already) {
-            await selected.createEmbeddedDocuments("RegionBehavior", [{
-              name: "Укрытие от погоды",
-              type: SHELTER_BEHAVIOR_TYPE,
-              system: { suppressVisual: true, suppressPenalties: true, suppressDarkness: false, radShield: 0 }
-            }]);
-            refreshCanvasWeatherShelters();
-            ui.notifications?.info?.(`К региону «${selected.name}» добавлено укрытие от погоды.`);
-            if (this.rendered) this.render(false);
-            return;
-          }
-        }
-        // Иначе создаём новый регион-укрытие в центре текущего обзора карты и открываем настройку
-        const gs = Number(scene.grid?.size) || 100;
-        const cx = Math.round(canvas?.stage?.pivot?.x ?? (scene.dimensions?.sceneX + scene.dimensions?.sceneWidth / 2) ?? 1000);
-        const cy = Math.round(canvas?.stage?.pivot?.y ?? (scene.dimensions?.sceneY + scene.dimensions?.sceneHeight / 2) ?? 1000);
-        const w = gs * 4, h = gs * 4;
-        const [created] = await scene.createEmbeddedDocuments("Region", [{
-          name: "Укрытие (помещение)",
-          color: "#4da870",
-          shapes: [{ type: "rectangle", x: Math.round(cx - w / 2), y: Math.round(cy - h / 2), width: w, height: h }],
-          behaviors: [{
-            name: "Укрытие от погоды",
-            type: SHELTER_BEHAVIOR_TYPE,
-            system: { suppressVisual: true, suppressPenalties: true, suppressDarkness: false, radShield: 0 }
-          }]
-        }]);
-        refreshCanvasWeatherShelters();
-        try { ui.controls?.activate?.({ control: "regions" }); } catch { /* ignore */ }
-        created?.sheet?.render?.(true);
-        ui.notifications?.info?.("Создан регион-укрытие — подгоните его контур на слое Регионов.");
+        await createOrAttachShelterRegion(currentScene(), { openSheet: true });
         if (this.rendered) this.render(false);
       } catch (err) {
         console.error("warhammer-dbc | createShelterRegion:", err);

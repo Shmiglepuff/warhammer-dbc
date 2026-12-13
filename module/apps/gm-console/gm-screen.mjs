@@ -7,6 +7,20 @@ import { LIGHT, sceneState, applyNightToScenes } from "../../nightlords/core.mjs
 import { readEnvForScene } from "../../constants/scene-nexus.mjs";
 import { envView } from "../../constants/environment.mjs";
 import {
+  isWeatherPenaltiesEnabled,
+  listSceneShelterRegions,
+  weatherPenaltySummary
+} from "../../constants/weather-fx.mjs";
+import {
+  isWorldWeatherPenaltiesEnabled,
+  patchSceneWeatherEnv,
+  createOrAttachShelterRegion
+} from "../../weather/boot.mjs";
+import {
+  previewCanvasWeather,
+  clearCanvasWeatherPreview
+} from "../../weather/renderer.mjs";
+import {
   SYS, GMC_TPL, esc, safeImg, normName, compareRu, setting, signedMod,
   makeAppBase, decorateApp, refuse, ensureGmcTemplates,
   DIFFICULTY_SCALE_40K, COMBAT_REF_40K
@@ -22,6 +36,23 @@ import {
 
 const BaseApp = makeAppBase();
 const LIGHT_ORDER = ["bright", "normal", "dim", "dark"];
+const WX_LAYER_ORDER = ["above", "belowTokens", "belowAssets"];
+const GMC_WX_PRESETS = Object.freeze([
+  { key: "clear", short: "Ясно",   label: "Ясно (без осадков)", icon: "fa-sun" },
+  { key: "rain",  short: "Дождь",  label: "Дождь",              icon: "fa-cloud-showers-heavy" },
+  { key: "storm", short: "Гроза",  label: "Гроза / ливень",     icon: "fa-cloud-bolt" },
+  { key: "snow",  short: "Снег",   label: "Снег / метель",      icon: "fa-snowflake" },
+  { key: "fog",   short: "Туман",  label: "Туман",              icon: "fa-smog" },
+  { key: "toxic", short: "Дым",    label: "Дым / смог",         icon: "fa-industry" },
+  { key: "wind",  short: "Ветер",  label: "Шквальный ветер",    icon: "fa-wind" },
+  { key: "ash",   short: "Пепел",  label: "Пепельная буря",     icon: "fa-volcano" }
+]);
+const GMC_WX_ICONS = Object.freeze({
+  clear: "fa-sun", clouds: "fa-cloud", rain: "fa-cloud-showers-heavy", storm: "fa-cloud-bolt",
+  snow: "fa-snowflake", fog: "fa-smog", wind: "fa-wind", heat: "fa-fire",
+  ash: "fa-volcano", acid: "fa-biohazard", toxic: "fa-industry", radstorm: "fa-radiation",
+  shipnorm: "fa-shuttle-space", warp: "fa-circle-notch", warpstorm: "fa-tornado", gellar: "fa-bolt", breach: "fa-wind"
+});
 
 const SCREEN_TEMPLATES = Object.freeze([
   `${GMC_TPL}/screen-head.hbs`,
@@ -75,6 +106,13 @@ export class GmScreen extends BaseApp {
       shiftVeil: GmScreen.#onShiftVeil,
       shiftTerror: GmScreen.#onShiftTerror,
       cycleLight: GmScreen.#onCycleLight,
+      toggleWeatherPanel: GmScreen.#onToggleWeatherPanel,
+      setQuickWeather: GmScreen.#onSetQuickWeather,
+      toggleWeatherFx: GmScreen.#onToggleWeatherFx,
+      cycleWeatherLayer: GmScreen.#onCycleWeatherLayer,
+      createWeatherShelter: GmScreen.#onCreateWeatherShelter,
+      toggleWeatherPenalties: GmScreen.#onToggleWeatherPenalties,
+      openRegionsLayer: GmScreen.#onOpenRegionsLayer,
       toggleShowAllPc: GmScreen.#onToggleShowAllPc,
       pickAll: GmScreen.#onPickAll,
       openActor: GmScreen.#onOpenActor,
@@ -120,6 +158,8 @@ export class GmScreen extends BaseApp {
   tableWhisper = true;
   tableFilter = "";
   dockOpen = true;
+  weatherOpen = false;
+  weatherMoreOpen = false;
   #worldNoteTimer = null;
   #sceneNoteTimer = null;
 
@@ -154,16 +194,61 @@ export class GmScreen extends BaseApp {
     const veil = scene ? sceneVeilTotal(scene) : 0;
     const night = scene ? sceneState(scene) : { terror: 0, light: "normal" };
     let sceneEnvLabel = "20°C · Ясно";
+    let wxCurKey = "clear";
+    let wxShortLabel = "Ясно";
+    let wxBarIcon = "fa-sun";
+    let wxFxActive = false;
+    let wxFxEnabled = true;
+    let wxLayerShort = "Поверх";
+    let wxLayerLabel = "Поверх токенов и ассетов";
+    let wxDensity = 1;
+    let wxDensityPct = 100;
+    let wxSpeed = 1;
+    let wxLifetime = 1;
+    let wxOpacity = 0.6;
+    let wxOpacityPct = 60;
+    let wxColorHex = "#8cc8f0";
+    let wxPenActive = false;
+    let wxPenItems = [];
+    let wxShelterCount = 0;
+    let wxMoreSummary = "без частиц";
     if (scene) {
       try {
-        const ev = envView(readEnvForScene(scene));
+        const rawEnv = readEnvForScene(scene);
+        const ev = envView(rawEnv);
         if (ev) {
           const tVal = ev.temp?.value ?? 20;
           const wLbl = ev.weather?.label || "Ясно";
-          sceneEnvLabel = `${tVal}°C · ${wLbl}`;
+          wxCurKey = ev.weather?.key || "clear";
+          wxShortLabel = wLbl.length > 12 ? `${wLbl.slice(0, 11)}…` : wLbl;
+          wxBarIcon = GMC_WX_ICONS[wxCurKey] || "fa-cloud-bolt";
+          const fx = ev.fx;
+          wxFxActive = Boolean(fx?.active);
+          wxFxEnabled = fx?.raw?.enabled !== false;
+          wxLayerShort = fx?.layerMeta?.short || "Поверх";
+          wxLayerLabel = fx?.layerMeta?.label || wxLayerShort;
+          wxDensity = fx?.densityMult ?? 1;
+          wxDensityPct = Math.round(wxDensity * 100);
+          wxSpeed = fx?.speedMult ?? 1;
+          wxLifetime = fx?.lifetimeMult ?? 1;
+          wxOpacity = fx?.opacity ?? 0.6;
+          wxOpacityPct = Math.round(wxOpacity * 100);
+          wxColorHex = fx?.colorHex || "#8cc8f0";
+          wxPenActive = isWeatherPenaltiesEnabled(ev.raw, isWorldWeatherPenaltiesEnabled());
+          const penSum = weatherPenaltySummary(ev.raw, night.light || "normal");
+          wxPenItems = penSum.items || [];
+          wxShelterCount = listSceneShelterRegions(scene).length;
+          const parts = [
+            wxFxActive ? `${wxDensityPct}% · ${wxLayerShort}` : "FX выкл",
+            wxShelterCount ? `укр. ${wxShelterCount}` : "укр. 0",
+            wxPenItems.length ? (wxPenActive ? `штрафы (${wxPenItems.length})` : `штрафы выкл`) : "без штрафов"
+          ];
+          wxMoreSummary = parts.join(" · ");
+          sceneEnvLabel = `${tVal}°C · ${wLbl} · ${parts.join(" · ")}`;
         }
       } catch { /* ignore */ }
     }
+    const wxQuickPresets = GMC_WX_PRESETS.map(p => ({ ...p, selected: p.key === wxCurKey }));
     const combat = globalThis.game?.combat;
     const combatActive = Boolean(combat?.started);
     const combatLabel = combatActive ? `Ход (Р.${combat.round})` : "Начать бой";
@@ -217,6 +302,26 @@ export class GmScreen extends BaseApp {
       combatLabel,
       combatTip,
       sceneEnvLabel,
+      weatherOpen: this.weatherOpen,
+      weatherMoreOpen: this.weatherMoreOpen,
+      wxShortLabel,
+      wxBarIcon,
+      wxFxActive,
+      wxFxEnabled,
+      wxLayerShort,
+      wxLayerLabel,
+      wxDensity,
+      wxDensityPct,
+      wxSpeed,
+      wxLifetime,
+      wxOpacity,
+      wxOpacityPct,
+      wxColorHex,
+      wxPenActive,
+      wxPenItems,
+      wxShelterCount,
+      wxMoreSummary,
+      wxQuickPresets,
       sceneName: scene?.name || "Нет сцены",
       sceneVeil: signedMod(veil),
       sceneTerror: `${night.terror ?? 0}/10`,
@@ -289,6 +394,41 @@ export class GmScreen extends BaseApp {
     on(dockFold, "toggle", () => {
       this.dockOpen = Boolean(dockFold.open);
     });
+    const wxMoreFold = el.querySelector("details[data-gmc-fold='wxMore']");
+    on(wxMoreFold, "toggle", () => {
+      this.weatherMoreOpen = Boolean(wxMoreFold.open);
+    });
+
+    const previewWx = (fxPatch) => {
+      const sc = globalThis.canvas?.scene;
+      if (!sc) return;
+      const cur = readEnvForScene(sc);
+      previewCanvasWeather({ ...cur, fx: { ...(cur?.fx || {}), ...fxPatch } });
+    };
+    const commitWx = async (fxPatch) => {
+      const sc = globalThis.canvas?.scene;
+      if (!sc) return;
+      await patchSceneWeatherEnv(sc, { fx: fxPatch });
+      this.render({ parts: ["head"] });
+    };
+    for (const [name, key] of [
+      ["gmcWxDensity", "density"],
+      ["gmcWxSpeed", "speed"],
+      ["gmcWxLifetime", "lifetime"],
+      ["gmcWxOpacity", "opacity"]
+    ]) {
+      const inp = el.querySelector(`input[name='${name}']`);
+      const outEl = el.querySelector(`[data-gmc-wx-out='${key}']`);
+      on(inp, "input", () => {
+        const val = Number(inp.value);
+        if (outEl) outEl.textContent = (key === "density" || key === "opacity") ? `${Math.round(val * 100)}%` : `×${val.toFixed(1)}`;
+        previewWx({ [key]: val });
+      });
+      on(inp, "change", () => commitWx({ [key]: Number(inp.value) }));
+    }
+    const wxCol = el.querySelector("input[name='gmcWxColor']");
+    on(wxCol, "input", () => previewWx({ color: wxCol.value || "" }));
+    on(wxCol, "change", () => commitWx({ color: wxCol.value || "" }));
 
     on(el.querySelector("input[name='gmcTableWhisper']"), "change", (ev) => {
       this.tableWhisper = Boolean(ev.currentTarget.checked);
@@ -324,6 +464,7 @@ export class GmScreen extends BaseApp {
   }
 
   async close(options) {
+    clearCanvasWeatherPreview();
     globalThis.document?.getElementById?.("wh-gmc-launcher")?.classList?.remove("is-open");
     return super.close?.(options);
   }
@@ -374,6 +515,58 @@ export class GmScreen extends BaseApp {
     const idx = (LIGHT_ORDER.indexOf(cur) + 1) % LIGHT_ORDER.length;
     await applyNightToScenes([sc.id], { light: LIGHT_ORDER[idx], syncDarkness: true, reason: "Пульт Ведущего" });
     this.render({ parts: ["head"] });
+  }
+
+  static #onToggleWeatherPanel() {
+    this.weatherOpen = !this.weatherOpen;
+    this.render({ parts: ["head"] });
+  }
+
+  static async #onSetQuickWeather(_ev, target) {
+    const sc = globalThis.canvas?.scene;
+    if (!sc) return refuse("Нет активной сцены.");
+    const weather = target.dataset.weather || "clear";
+    await patchSceneWeatherEnv(sc, { weather, weatherText: "" });
+    this.render({ parts: ["head"] });
+  }
+
+  static async #onToggleWeatherFx() {
+    const sc = globalThis.canvas?.scene;
+    if (!sc) return refuse("Нет активной сцены.");
+    const cur = readEnvForScene(sc);
+    const enabled = cur?.fx?.enabled === false;
+    await patchSceneWeatherEnv(sc, { fx: { enabled } });
+    this.render({ parts: ["head"] });
+  }
+
+  static async #onCycleWeatherLayer() {
+    const sc = globalThis.canvas?.scene;
+    if (!sc) return refuse("Нет активной сцены.");
+    const ev = envView(readEnvForScene(sc));
+    const curLayer = ev.fx?.layer || "above";
+    const nextLayer = WX_LAYER_ORDER[(WX_LAYER_ORDER.indexOf(curLayer) + 1) % WX_LAYER_ORDER.length];
+    await patchSceneWeatherEnv(sc, { fx: { layer: nextLayer } });
+    this.render({ parts: ["head"] });
+  }
+
+  static async #onCreateWeatherShelter() {
+    const sc = globalThis.canvas?.scene;
+    if (!sc) return refuse("Нет активной сцены.");
+    await createOrAttachShelterRegion(sc, { openSheet: true });
+    this.render({ parts: ["head"] });
+  }
+
+  static async #onToggleWeatherPenalties() {
+    const sc = globalThis.canvas?.scene;
+    if (!sc) return refuse("Нет активной сцены.");
+    const cur = readEnvForScene(sc);
+    const active = isWeatherPenaltiesEnabled(cur, isWorldWeatherPenaltiesEnabled());
+    await patchSceneWeatherEnv(sc, { penaltiesEnabled: !active });
+    this.render({ parts: ["head"] });
+  }
+
+  static #onOpenRegionsLayer() {
+    try { globalThis.ui?.controls?.activate?.({ control: "regions" }); } catch { /* ignore */ }
   }
 
   static async #onToggleShowAllPc() {

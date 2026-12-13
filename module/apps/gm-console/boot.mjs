@@ -396,10 +396,30 @@ export function initGmConsoleBoot() {
   for (const h of ["updateActor", "createActor", "deleteActor"]) {
     HooksRef.on(h, (doc) => { if (doc?.type === "character" || doc?.type === "ship") refreshParty(); });
   }
-  HooksRef.on("pauseGame", () => {
+  let headQueued = false;
+  const refreshHead = () => {
     const app = globalThis.foundry?.applications?.instances?.get?.("wh-gmc-screen");
-    if (app?.rendered) app.render({ parts: ["head"] });
-  });
+    if (!app?.rendered || headQueued) return;
+    headQueued = true;
+    const raf = globalThis.requestAnimationFrame || ((fn) => setTimeout(fn, 16));
+    raf(() => {
+      headQueued = false;
+      if (app?.rendered) app.render({ parts: ["head"] });
+    });
+  };
+  HooksRef.on("pauseGame", refreshHead);
+  for (const h of [
+    "warhammerDbc.sceneNexusRefresh",
+    "warhammerDbc.weatherPenaltiesChanged",
+    "warhammerDbc.weatherShelterChanged",
+    "createRegion",
+    "deleteRegion",
+    "createRegionBehavior",
+    "updateRegionBehavior",
+    "deleteRegionBehavior"
+  ]) {
+    HooksRef.on(h, refreshHead);
+  }
   for (const h of ["createItem", "deleteItem", "createActiveEffect", "updateActiveEffect", "deleteActiveEffect"]) {
     HooksRef.on(h, (doc) => { if (doc?.parent?.type === "character") refreshParty(); });
   }

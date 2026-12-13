@@ -53,11 +53,72 @@
       <button type="button" class="gmc-btn gmc-btn-sm" data-action="cycleLight" data-tooltip="Освещение сцены: {{sceneLightLabel}} (клик — переключить)">
         <i class="fa-solid fa-moon is-ico-vio" aria-hidden="true"></i> {{sceneLightLabel}}
       </button>
-      <button type="button" class="gmc-btn gmc-btn-sm" data-action="launch" data-app="environment" data-tooltip="Окружающая среда: {{sceneEnvLabel}}">
-        <i class="fa-solid fa-cloud-bolt is-ico-cyan" aria-hidden="true"></i>
+      <button type="button" class="gmc-btn gmc-btn-sm gmc-wx-trigger {{#if weatherOpen}}is-on{{/if}}" data-action="toggleWeatherPanel" data-tooltip="Погода, частицы и укрытия: {{sceneEnvLabel}} (клик — панель)">
+        <i class="fa-solid {{wxBarIcon}} is-ico-cyan" aria-hidden="true"></i>
+        <span>{{wxShortLabel}}</span>
+        {{#if wxFxActive}}<i class="gmc-wx-dot is-fx" aria-hidden="true"></i>{{/if}}
+        {{#if wxPenActive}}<i class="gmc-wx-dot is-pen" aria-hidden="true"></i>{{/if}}
       </button>
     </div>
   </div>
+
+  {{#if weatherOpen}}
+  <div class="gmc-wx-bar" role="region" aria-label="Погода, частицы и укрытия сцены">
+    <div class="gmc-wx-row">
+      <div class="gmc-wx-presets">
+        {{#each wxQuickPresets}}
+        <button type="button" class="gmc-wx-chip {{#if selected}}is-on{{/if}}" data-action="setQuickWeather" data-weather="{{key}}" data-tooltip="{{label}}">
+          <i class="fa-solid {{icon}}" aria-hidden="true"></i><span>{{short}}</span>
+        </button>
+        {{/each}}
+      </div>
+      <div class="gmc-wx-acts">
+        <button type="button" class="gmc-btn gmc-btn-sm {{#if wxFxEnabled}}is-on{{/if}}" data-action="toggleWeatherFx" data-tooltip="Вкл/выкл частицы погоды на карте">
+          <i class="fa-solid fa-sparkles is-ico-cyan" aria-hidden="true"></i> FX
+        </button>
+        <button type="button" class="gmc-btn gmc-btn-sm" data-action="cycleWeatherLayer" data-tooltip="Слой частиц (клик — сменить): {{wxLayerLabel}}">
+          <i class="fa-solid fa-layer-group" aria-hidden="true"></i> {{wxLayerShort}}
+        </button>
+        <button type="button" class="gmc-btn gmc-btn-sm gmc-btn-ok" data-action="createWeatherShelter" data-tooltip="Добавить укрытие выделенному региону или создать новое">
+          <i class="fa-solid fa-house-chimney-crack" aria-hidden="true"></i> +Укр.{{#if wxShelterCount}} ({{wxShelterCount}}){{/if}}
+        </button>
+        <button type="button" class="gmc-btn gmc-btn-sm {{#if wxPenActive}}gmc-btn-danger{{/if}}" data-action="toggleWeatherPenalties" data-tooltip="Авто-штрафы погоды/ночи на сцене: {{#if wxPenActive}}ВКЛ{{else}}ВЫКЛ{{/if}}">
+          <i class="fa-solid fa-scale-unbalanced" aria-hidden="true"></i> Штрафы
+        </button>
+        <button type="button" class="gmc-btn gmc-btn-sm" data-action="launch" data-app="environment" data-tooltip="Полное окно «Окружающая Среда» (температура, гравитация, радиация)">
+          <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+        </button>
+      </div>
+    </div>
+
+    <details class="gmc-wx-more" data-gmc-fold="wxMore" {{#if weatherMoreOpen}}open{{/if}}>
+      <summary>
+        <span>Тонкая настройка частиц, укрытий и штрафов</span>
+        <small>{{wxMoreSummary}}</small>
+        <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+      </summary>
+      <div class="gmc-wx-more-body">
+        <label class="gmc-wx-sl"><span>Плотн. <b data-gmc-wx-out="density">{{wxDensityPct}}%</b></span>
+          <input type="range" name="gmcWxDensity" min="0.1" max="3" step="0.1" value="{{wxDensity}}"/></label>
+        <label class="gmc-wx-sl"><span>Скор. <b data-gmc-wx-out="speed">×{{wxSpeed}}</b></span>
+          <input type="range" name="gmcWxSpeed" min="0.2" max="3" step="0.1" value="{{wxSpeed}}"/></label>
+        <label class="gmc-wx-sl"><span>Жизнь <b data-gmc-wx-out="lifetime">×{{wxLifetime}}</b></span>
+          <input type="range" name="gmcWxLifetime" min="0.4" max="3" step="0.1" value="{{wxLifetime}}"/></label>
+        <label class="gmc-wx-sl"><span>Прозр. <b data-gmc-wx-out="opacity">{{wxOpacityPct}}%</b></span>
+          <input type="range" name="gmcWxOpacity" min="0.1" max="1" step="0.05" value="{{wxOpacity}}"/></label>
+        <label class="gmc-wx-col"><span>Цвет</span><input type="color" name="gmcWxColor" value="{{wxColorHex}}"/></label>
+        <button type="button" class="gmc-btn gmc-btn-sm" data-action="openRegionsLayer" data-tooltip="Перейти на слой Регионов">
+          <i class="fa-solid fa-draw-polygon" aria-hidden="true"></i> Регионы ({{wxShelterCount}})
+        </button>
+      </div>
+      {{#if wxPenItems.length}}
+      <div class="gmc-wx-pens {{#unless wxPenActive}}is-off{{/unless}}">
+        {{#each wxPenItems}}<span class="gmc-wx-pen {{#if (gt mod 0)}}is-pos{{else}}is-neg{{/if}}">{{label}} <b>{{signed}}</b></span>{{/each}}
+      </div>
+      {{/if}}
+    </details>
+  </div>
+  {{/if}}
 
   <details class="gmc-dock-fold" data-gmc-fold="dock" {{#if dockOpen}}open{{/if}}>
     <summary class="gmc-dock-sum"><span>Инструменты режима</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>

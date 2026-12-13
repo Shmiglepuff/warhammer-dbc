@@ -8,7 +8,7 @@
 // ════════════════════════════════════════════════════════════════════════════
 
 import { TEST_MOD_PROVIDERS, ATTACK_CTX_PROVIDERS } from "../constants/talent-mechanics.mjs";
-import { readEnvForScene } from "../constants/scene-nexus.mjs";
+import { readEnvForScene, resolveEnvContainer, envSceneHasOverride } from "../constants/scene-nexus.mjs";
 import { sceneState } from "../nightlords/core.mjs";
 import {
   SHELTER_BEHAVIOR_TYPE,
@@ -21,6 +21,8 @@ import {
 } from "./shelter-behavior.mjs";
 import {
   refreshCanvasWeather,
+  clearCanvasWeatherPreview,
+  refreshCanvasWeatherShelters,
   scheduleCanvasWeatherShelters,
   teardownCanvasWeather
 } from "./renderer.mjs";
@@ -34,6 +36,73 @@ export function isWorldWeatherPenaltiesEnabled() {
   } catch {
     return false;
   }
+}
+
+/**
+ * Быстро обновляет окружение/погоду активной сцены (используется из Пульта ГМа и Палитры).
+ * Если сцена в группе Нексуса без override — мягко создаёт override сцены на базе унаследованного env.
+ */
+export async function patchSceneWeatherEnv(scene, patch = {}) {
+  const sc = scene || _activeScene();
+  if (!sc || !globalThis.game?.user?.isGM) return null;
+  const c = resolveEnvContainer(sc, "scene", null);
+  const base = envSceneHasOverride(sc) ? c.read() : readEnvForScene(sc);
+  const next = { ...base, ...patch };
+  if (patch.fx && typeof patch.fx === "object") {
+    next.fx = { ...(base?.fx || {}), ...patch.fx };
+  }
+  await c.write(next);
+  clearCanvasWeatherPreview();
+  refreshCanvasWeather();
+  try { globalThis.Hooks?.callAll?.("warhammerDbc.sceneNexusRefresh"); } catch { /* ignore */ }
+  return next;
+}
+
+/**
+ * Добавляет поведение «Укрытие от погоды» выделенному региону или создаёт новый регион-укрытие в центре обзора.
+ */
+export async function createOrAttachShelterRegion(scene, { openSheet = true } = {}) {
+  const sc = scene || _activeScene();
+  if (!sc) {
+    globalThis.ui?.notifications?.warn?.("Нет активной сцены.");
+    return null;
+  }
+  if (!globalThis.game?.user?.isGM) return null;
+
+  const selected = globalThis.canvas?.regions?.controlled?.[0]?.document || null;
+  if (selected) {
+    const already = [...(selected.behaviors || [])].some(b => !b.disabled && b.type === SHELTER_BEHAVIOR_TYPE);
+    if (!already) {
+      await selected.createEmbeddedDocuments("RegionBehavior", [{
+        name: "Укрытие от погоды",
+        type: SHELTER_BEHAVIOR_TYPE,
+        system: { suppressVisual: true, suppressPenalties: true, suppressDarkness: false, radShield: 0 }
+      }]);
+      refreshCanvasWeatherShelters();
+      globalThis.ui?.notifications?.info?.(`К региону «${selected.name}» добавлено укрытие от погоды.`);
+      return selected;
+    }
+  }
+
+  const gs = Number(sc.grid?.size) || 100;
+  const cx = Math.round(globalThis.canvas?.stage?.pivot?.x ?? ((sc.dimensions?.sceneX || 0) + (sc.dimensions?.sceneWidth || 2000) / 2));
+  const cy = Math.round(globalThis.canvas?.stage?.pivot?.y ?? ((sc.dimensions?.sceneY || 0) + (sc.dimensions?.sceneHeight || 2000) / 2));
+  const w = gs * 4, h = gs * 4;
+  const [created] = await sc.createEmbeddedDocuments("Region", [{
+    name: "Укрытие (помещение)",
+    color: "#4da870",
+    shapes: [{ type: "rectangle", x: Math.round(cx - w / 2), y: Math.round(cy - h / 2), width: w, height: h }],
+    behaviors: [{
+      name: "Укрытие от погоды",
+      type: SHELTER_BEHAVIOR_TYPE,
+      system: { suppressVisual: true, suppressPenalties: true, suppressDarkness: false, radShield: 0 }
+    }]
+  }]);
+  refreshCanvasWeatherShelters();
+  try { globalThis.ui?.controls?.activate?.({ control: "regions" }); } catch { /* ignore */ }
+  if (openSheet) created?.sheet?.render?.(true);
+  globalThis.ui?.notifications?.info?.("Создан регион-укрытие — подгоните контур на слое Регионов.");
+  return created || null;
 }
 
 function _activeScene() {

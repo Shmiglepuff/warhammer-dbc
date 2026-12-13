@@ -27,6 +27,7 @@ import {
 import { defaultEnv, normalizeEnv, envView } from "../module/constants/environment.mjs";
 import { registerWeatherShelterBehavior, syncNativeWeatherSuppression } from "../module/weather/shelter-behavior.mjs";
 import { CanvasWeatherRenderer } from "../module/weather/renderer.mjs";
+import { matchSlashCommands } from "../module/apps/gm-console/command-palette.mjs";
 import { SETTING_MAP } from "../module/apps/settings/schema.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -436,4 +437,29 @@ test("CanvasWeatherRenderer: v14 elevation уровня, live preview без п�
     globalThis.foundry = prevFoundry;
     globalThis.game = prevGame;
   }
+});
+
+test("Интеграция с Пультом ГМа: слэш-команды /погода и компактный блок в screen-head.hbs", () => {
+  const prevGame = globalThis.game;
+  try {
+    globalThis.game = { user: { isGM: true } };
+    const rainHits = matchSlashCommands("/погода дождь");
+    assert.ok(rainHits.some(h => h.id === "slash:wx:rain"), "/погода дождь должна находить пресет дождя");
+    const shHits = matchSlashCommands("/погода укрытие");
+    assert.ok(shHits.some(h => h.id === "slash:wx:shelter"), "/погода укрытие должна предлагать создание укрытия");
+    const penHits = matchSlashCommands("/погода штрафы");
+    assert.ok(penHits.some(h => h.id === "slash:wx:pen"), "/погода штрафы должна переключать авто-штрафы");
+    const offHits = matchSlashCommands("/погода выкл");
+    assert.ok(offHits.some(h => h.id === "slash:wx:off"), "/погода выкл должна отключать частицы");
+  } finally {
+    globalThis.game = prevGame;
+  }
+
+  const headHbs = fs.readFileSync(path.join(ROOT, "templates", "apps", "gm-console", "screen-head.hbs"), "utf8");
+  assert.ok(headHbs.split(/\r?\n/).length < 300, "screen-head.hbs должен быть < 300 строк");
+  assert.equal(/\{\{\{/.test(headHbs), false, "screen-head.hbs без тройных скобок");
+  assert.match(headHbs, /toggleWeatherPanel/);
+  assert.match(headHbs, /setQuickWeather/);
+  assert.match(headHbs, /createWeatherShelter/);
+  assert.match(headHbs, /toggleWeatherPenalties/);
 });

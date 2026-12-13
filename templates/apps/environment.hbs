@@ -1,85 +1,71 @@
 {{!-- ══════════════════════════════════════════════════════════════════════
-     ОКРУЖАЮЩАЯ СРЕДА (v4 · 7-темный Реликварий): компактный «атмосферный ауспекс»,
-     встроенные частицы погоды с живым предпросмотром, регионы-укрытия и авто-штрафы.
+     ОКРУЖАЮЩАЯ СРЕДА (v5 · ультра-компактный 7-темный Реликварий):
+     главное на одном экране, всё второстепенное раскрывается в 1 клик.
      ══════════════════════════════════════════════════════════════════════ --}}
 <div class="wh-env ex">
   <header class="ex-top">
-    <div class="ex-scene"><small>Ауспекс среды</small><b>{{sceneName}}</b></div>
+    <div class="ex-scene" data-tooltip="{{scopeTip}}">
+      <b>{{sceneName}}</b>
+      {{#if inGroup}}<span class="ex-scope-tag {{#if isTargetScene}}is-sc{{/if}}">{{#if isTargetGroup}}Группа: {{groupName}}{{else}}{{#if isTargetSubgroup}}{{subgroupName}}{{else}}Своя сцена{{/if}}{{/if}}</span>{{/if}}
+    </div>
     {{#if isGM}}
       {{#if inGroup}}
       <div class="ex-target">
-        <button type="button" class="cg-raw {{#if isTargetGroup}}on{{/if}}" data-target="group" data-tooltip="Общее окружение группы «{{groupName}}»"><i class="fa-solid fa-layer-group"></i>Группа</button>
+        <button type="button" class="cg-raw {{#if isTargetGroup}}on{{/if}}" data-target="group" data-tooltip="Общее окружение группы «{{groupName}}»">Группа</button>
         {{#if inSubgroup}}
-        <button type="button" class="cg-raw {{#if isTargetSubgroup}}on{{/if}}" data-target="subgroup" data-tooltip="Окружение подгруппы «{{subgroupName}}» (перекрывает группу)"><i class="fa-solid fa-folder-tree"></i>Подгруппа</button>
+        <button type="button" class="cg-raw {{#if isTargetSubgroup}}on{{/if}}" data-target="subgroup" data-tooltip="Окружение подгруппы «{{subgroupName}}»">Подгр.</button>
         {{/if}}
-        <button type="button" class="cg-raw {{#if isTargetScene}}on{{/if}}" data-target="scene" data-tooltip="Только эта сцена (перекрывает группу и подгруппу)"><i class="fa-solid fa-map"></i>Сцена</button>
+        <button type="button" class="cg-raw {{#if isTargetScene}}on{{/if}}" data-target="scene" data-tooltip="Только эта сцена">Сцена</button>
       </div>
-      {{#if hasOverride}}<button type="button" class="cg-raw ex-chip warn" data-act="clearOverride" data-tooltip="Убрать переопределение — вернуть окружение группы"><i class="fa-solid fa-xmark"></i>override</button>{{/if}}
+      {{#if hasOverride}}<button type="button" class="cg-raw ex-chip warn" data-act="clearOverride" data-tooltip="Сбросить переопределение сцены к группе"><i class="fa-solid fa-xmark"></i></button>{{/if}}
       {{/if}}
-      <button type="button" class="cg-raw ex-chip" data-act="reset" data-tooltip="Сбросить {{#if isTargetScene}}эту сцену{{else}}{{#if isTargetSubgroup}}подгруппу{{else}}группу{{/if}}{{/if}} к норме"><i class="fa-solid fa-rotate-left"></i>Сброс</button>
+      <button type="button" class="cg-raw ex-chip" data-act="reset" data-tooltip="Сбросить к норме"><i class="fa-solid fa-rotate-left"></i>Сброс</button>
     {{/if}}
   </header>
-  {{#if isGM}}{{#if inGroup}}
-  <div class="ex-scope {{#if isTargetScene}}scene{{/if}}">
-    {{#if isTargetGroup}}Общее окружение группы «{{groupName}}» — применится ко всем её сценам без переопределений.
-    {{else}}{{#if isTargetSubgroup}}Окружение подгруппы «{{subgroupName}}» (перекрывает группу «{{groupName}}»).
-    {{else}}Переопределение ТОЛЬКО этой сцены (поверх группы «{{groupName}}»).{{/if}}{{/if}}
-  </div>
-  {{/if}}{{/if}}
 
-  {{!-- ── Компактная полоса приборов (вкладки) ── --}}
+  {{!-- ── Сверхкомпактная полоса приборов-вкладок ── --}}
   <div class="ex-instr">
     <button type="button" class="cg-raw ex-card wx fx-{{wxFx}} {{#if isWeather}}on{{/if}}" data-cat="weather" style="--c:{{env.weather.tone}}">
       <span class="ex-fx"><i></i><i></i><i></i></span>
       <span class="ex-card-vis"><i class="fa-solid {{wxIcon}} ex-big"></i></span>
-      <span class="ex-card-txt">
-        <span class="ex-k">{{env.weather.rowLabel}}</span>
-        <b>{{env.weather.label}}</b>
-        <small>{{#if fx.active}}FX: {{fx.layerMeta.short}}{{else}}Без частиц{{/if}}</small>
-      </span>
+      <span class="ex-card-txt"><b>{{env.weather.label}}</b><small>{{#if fx.active}}FX · {{fx.layerMeta.short}}{{else}}Без частиц{{/if}}</small></span>
     </button>
     <button type="button" class="cg-raw ex-card tp {{#if isTemp}}on{{/if}}" data-cat="temp" style="--c:{{env.temp.tone}}; --p:{{tempPct}}%">
       <span class="ex-card-vis"><span class="ex-therm"><i></i></span></span>
-      <span class="ex-card-txt">
-        <span class="ex-k">Температура</span>
-        <b>{{env.temp.value}}°C</b>
-        <small>{{#if env.temp.active}}{{env.temp.label}}{{else}}Комфортно{{/if}}</small>
-      </span>
+      <span class="ex-card-txt"><b>{{env.temp.value}}°C</b><small>{{#if env.temp.active}}{{env.temp.label}}{{else}}Норма{{/if}}</small></span>
     </button>
     <button type="button" class="cg-raw ex-card gv {{#if isGravity}}on{{/if}}" data-cat="gravity" style="--c:{{env.gravity.tone}}; --p:{{gravPct}}">
       <span class="ex-card-vis"><span class="ex-planet"><i class="pl"></i><i class="ob"></i></span></span>
-      <span class="ex-card-txt">
-        <span class="ex-k">Гравитация</span>
-        <b>{{#if (eq env.gravity.kind "zero")}}0 G{{else}}{{env.gravity.value}} G{{/if}}</b>
-        <small>{{env.gravity.label}}</small>
-      </span>
+      <span class="ex-card-txt"><b>{{#if (eq env.gravity.kind "zero")}}0 G{{else}}{{env.gravity.value}} G{{/if}}</b><small>{{env.gravity.label}}</small></span>
     </button>
     <button type="button" class="cg-raw ex-card rd {{#if isRad}}on{{/if}} {{#if env.rad.active}}hot{{/if}}" data-cat="rad" style="--c:{{env.rad.tone}}; --beat:{{radBeat}}s">
       <span class="ex-card-vis"><i class="fa-solid fa-radiation ex-big ex-trefoil"></i></span>
-      <span class="ex-card-txt">
-        <span class="ex-k">Радиация</span>
-        <b>{{#if env.rad.active}}Ур. {{env.rad.value}}{{else}}Норма{{/if}}</b>
-        <span class="ex-geiger"><i style="width:{{radPct}}%"></i></span>
-      </span>
+      <span class="ex-card-txt"><b>{{#if env.rad.active}}Рад {{env.rad.value}}{{else}}Норма{{/if}}</b><span class="ex-geiger"><i style="width:{{radPct}}%"></i></span></span>
     </button>
   </div>
 
   {{!-- ── Редактор раздела ── --}}
   <section class="ex-main">
     {{#if isWeather}}
-    <h4 class="ex-h"><span>Погода на планете</span><small>автоматически подбирает частицы на карте</small></h4>
     <div class="ex-tiles">
-      {{#each planetWeather as |w|}}
+      {{#each coreWeather as |w|}}
       <button type="button" class="cg-raw ex-tile {{#if w.selected}}on{{/if}}" data-weather="{{w.key}}" data-tooltip="{{w.label}}" style="--c:{{w.tone}}" {{#unless @root.isGM}}disabled{{/unless}}>
         <i class="fa-solid {{w.fa}}"></i><span>{{w.label}}</span>
       </button>
       {{/each}}
     </div>
 
-    <details class="ex-fold" data-fold="void" {{#if foldVoidOpen}}open{{/if}}>
-      <summary><i class="fa-solid fa-shuttle-space"></i><span>Корабль / пустота и своя подпись</span><small>{{#if weatherCustom}}«{{weatherCustom}}»{{else}}9 пресетов{{/if}}</small></summary>
+    <details class="ex-fold" data-fold="moreWeather" {{#if foldMoreWeatherOpen}}open{{/if}}>
+      <summary><i class="fa-solid fa-shuttle-space"></i><span>Ещё погода, пустота и подпись</span><small>{{#if weatherCustom}}«{{weatherCustom}}»{{else}}Зной, кислота, смог, 9 пустоты{{/if}}</small></summary>
       <div class="ex-fold-body">
         <div class="ex-tiles">
+          {{#each extraPlanetWeather as |w|}}
+          <button type="button" class="cg-raw ex-tile {{#if w.selected}}on{{/if}}" data-weather="{{w.key}}" data-tooltip="{{w.label}}" style="--c:{{w.tone}}" {{#unless @root.isGM}}disabled{{/unless}}>
+            <i class="fa-solid {{w.fa}}"></i><span>{{w.label}}</span>
+          </button>
+          {{/each}}
+        </div>
+        <div class="ex-tiles ex-tiles-void">
           {{#each voidWeather as |w|}}
           <button type="button" class="cg-raw ex-tile {{#if w.selected}}on{{/if}}" data-weather="{{w.key}}" data-tooltip="{{w.label}}" style="--c:{{w.tone}}" {{#unless @root.isGM}}disabled{{/unless}}>
             <i class="fa-solid {{w.fa}}"></i><span>{{w.label}}</span>
@@ -87,48 +73,35 @@
           {{/each}}
         </div>
         {{#if isGM}}
-        <label class="ex-field ex-custom-row"><small>Своя подпись обстановки</small>
+        <label class="ex-field ex-custom-row"><small>Своя подпись</small>
           <input type="text" name="weatherText" value="{{weatherCustom}}" placeholder="напр. «Ливень битого стекла»"/></label>
         {{/if}}
       </div>
     </details>
 
     {{#if isGM}}
-    {{!-- ── Встроенные эффекты частиц на карте ── --}}
+    {{!-- ── Частицы на карте: одна рабочая строка + раскрывающиеся ползунки ── --}}
     <div class="ex-wxbox">
-      <div class="ex-wxbox-head">
-        <h4><i class="fa-solid fa-sparkles"></i> Частицы на карте</h4>
-        <div class="ex-wxbox-acts">
-          <span class="ex-wx-pill">{{fx.label}} · {{fx.layerMeta.short}}</span>
-          <label class="ex-switch"><input type="checkbox" name="fxEnabled" {{#if fx.raw.enabled}}checked{{/if}}/><span>Вкл.</span></label>
-          <button type="button" class="cg-raw ex-mini-btn" data-act="resetFx" data-tooltip="Сбросить настройки частиц к стандартным"><i class="fa-solid fa-rotate-left"></i> Сброс</button>
+      <div class="ex-wx-bar">
+        <label class="ex-switch" data-tooltip="Включить или выключить частицы погоды на карте"><input type="checkbox" name="fxEnabled" {{#if fx.raw.enabled}}checked{{/if}}/><span>Частицы</span></label>
+        <select name="fxType" aria-label="Тип частиц">
+          <option value="auto" {{#if fxIsAutoType}}selected{{/if}}>Авто ({{fxAutoLabel}})</option>
+          {{#each fxTypes as |t|}}<option value="{{t.key}}" {{#if t.selected}}selected{{/if}}>{{t.label}}</option>{{/each}}
+        </select>
+        <div class="ex-seg" role="group" aria-label="Слой отрисовки">
+          {{#each fxLayers as |l|}}
+          <button type="button" class="cg-raw {{#if l.selected}}on{{/if}}" data-fx-layer="{{l.key}}">{{l.short}}</button>
+          {{/each}}
         </div>
-      </div>
-
-      <div class="ex-wx-top">
-        <label class="ex-field"><small>Тип эффекта</small>
-          <select name="fxType">
-            <option value="auto" {{#if fxIsAutoType}}selected{{/if}}>Авто ({{fxAutoLabel}})</option>
-            {{#each fxTypes as |t|}}<option value="{{t.key}}" {{#if t.selected}}selected{{/if}}>{{t.label}}</option>{{/each}}
-          </select>
-        </label>
-        <div class="ex-field"><small>Слой отрисовки</small>
-          <div class="ex-seg">
-            {{#each fxLayers as |l|}}
-            <button type="button" class="cg-raw {{#if l.selected}}on{{/if}}" data-fx-layer="{{l.key}}">{{l.short}}</button>
-            {{/each}}
-          </div>
-        </div>
-        <div class="ex-field ex-color-col"><small>Цвет</small>
-          <div class="ex-color-wrap">
-            <input type="color" name="fxColor" value="{{fx.colorHex}}" data-tooltip="Цвет частиц (живой предпросмотр)"/>
-            {{#if fxHasCustomColor}}<button type="button" class="cg-raw ex-mini-btn" data-act="resetFxColor" data-tooltip="Вернуть цвет пресета">Авто</button>{{/if}}
-          </div>
+        <div class="ex-color-wrap">
+          <input type="color" name="fxColor" value="{{fx.colorHex}}" data-tooltip="Цвет частиц (живой предпросмотр)"/>
+          {{#if fxHasCustomColor}}<button type="button" class="cg-raw ex-mini-btn" data-act="resetFxColor" data-tooltip="Автоцвет">Авто</button>{{/if}}
+          <button type="button" class="cg-raw ex-mini-btn" data-act="resetFx" data-tooltip="Сбросить частицы"><i class="fa-solid fa-rotate-left"></i></button>
         </div>
       </div>
 
       <details class="ex-fold ex-fx-tune" data-fold="fxSliders" {{#if foldSlidersOpen}}open{{/if}}>
-        <summary><i class="fa-solid fa-sliders"></i><span>Тонкая настройка частиц</span><small>плотн. {{fxDensityPct}}% · жизнь ~{{fx.lifetimeSec}} с · скор. ×{{fx.speedMult}} · {{fx.angleDeg}}°</small></summary>
+        <summary><i class="fa-solid fa-sliders"></i><span>Тонкая настройка частиц</span><small>плотн. {{fxDensityPct}}% · ~{{fx.lifetimeSec}} с · ×{{fx.speedMult}} · {{fx.angleDeg}}°</small></summary>
         <div class="ex-wx-sliders">
           <label class="ex-sl"><span>Плотность <b data-fx-out="density">{{fxDensityPct}}%</b></span>
             <input type="range" name="fxDensity" min="0.1" max="3" step="0.1" value="{{fx.densityMult}}"/></label>
@@ -146,53 +119,61 @@
       </details>
     </div>
 
-    {{!-- ── Регионы-укрытия (Region Behavior) и Авто-штрафы ── --}}
+    {{!-- ── Укрытия и Авто-штрафы (сворачиваемые детали) ── --}}
     <div class="ex-wx-split">
       <div class="ex-wxbox">
         <div class="ex-wxbox-head">
           <h4><i class="fa-solid fa-house-chimney-crack"></i> Укрытия ({{shelters.length}})</h4>
           <div class="ex-wxbox-acts">
-            <button type="button" class="cg-raw ex-mini-btn" data-act="openRegionsLayer" data-tooltip="Перейти на слой Регионов карты"><i class="fa-solid fa-draw-polygon"></i> Регионы</button>
-            <button type="button" class="cg-raw ex-mini-btn pri" data-act="createShelterRegion" {{#unless hasScene}}disabled{{/unless}} data-tooltip="Добавить поведение «Укрытие от погоды» выделенному региону или создать новый"><i class="fa-solid fa-plus"></i> Укрытие</button>
+            <button type="button" class="cg-raw ex-mini-btn" data-act="openRegionsLayer" data-tooltip="Слой Регионов"><i class="fa-solid fa-draw-polygon"></i></button>
+            <button type="button" class="cg-raw ex-mini-btn pri" data-act="createShelterRegion" {{#unless hasScene}}disabled{{/unless}} data-tooltip="Добавить укрытие выделенному региону или создать новое"><i class="fa-solid fa-plus"></i> Укрытие</button>
           </div>
         </div>
         {{#if shelters.length}}
-        <div class="ex-shelter-list">
-          {{#each shelters as |s|}}
-          <button type="button" class="cg-raw ex-shelter-row" data-open-region="{{s.id}}" data-tooltip="Открыть настройки региона">
-            <b>{{s.name}}</b>
-            <span class="ex-sh-tags">
-              {{#if s.suppressVisual}}<i>Визуал</i>{{/if}}
-              {{#if s.suppressPenalties}}<i>Штрафы</i>{{/if}}
-              {{#if s.suppressDarkness}}<i>Свет</i>{{/if}}
-              {{#if s.radShield}}<i>Рад −{{s.radShield}}</i>{{/if}}
-            </span>
-          </button>
-          {{/each}}
-        </div>
+        <details class="ex-fold" data-fold="shelters" {{#if foldSheltersOpen}}open{{/if}}>
+          <summary><span>Список укрытий</span><small>{{shelterBrief}}</small></summary>
+          <div class="ex-fold-body ex-shelter-list">
+            {{#each shelters as |s|}}
+            <button type="button" class="cg-raw ex-shelter-row" data-open-region="{{s.id}}" data-tooltip="Настроить регион">
+              <b>{{s.name}}</b>
+              <span class="ex-sh-tags">
+                {{#if s.suppressVisual}}<i>Визуал</i>{{/if}}
+                {{#if s.suppressPenalties}}<i>Штрафы</i>{{/if}}
+                {{#if s.suppressDarkness}}<i>Свет</i>{{/if}}
+                {{#if s.radShield}}<i>Рад −{{s.radShield}}</i>{{/if}}
+              </span>
+            </button>
+            {{/each}}
+          </div>
+        </details>
         {{else}}
-        <p class="ex-hint">Нет укрытий. «+ Укрытие» создаст помещение (или добавит поведение <b>«Укрытие от погоды»</b> выделенному региону; поддерживается и «Подавление погоды» Foundry).</p>
+        <p class="ex-hint">Нет укрытий. «+ Укрытие» создаст помещение или добавит поведение выделенному региону.</p>
         {{/if}}
       </div>
 
       <div class="ex-wxbox">
         <div class="ex-wxbox-head">
           <h4><i class="fa-solid fa-scale-unbalanced"></i> Авто-штрафы</h4>
-          <button type="button" class="cg-raw ex-mini-btn" data-act="toggleWorldPenalties" data-tooltip="Глобальная настройка мира «Авто-штрафы от погоды»">Мир: {{#if worldPenOn}}ВКЛ{{else}}ВЫКЛ{{/if}}</button>
+          <button type="button" class="cg-raw ex-mini-btn" data-act="toggleWorldPenalties" data-tooltip="Глобально на мире">Мир: {{#if worldPenOn}}ВКЛ{{else}}ВЫКЛ{{/if}}</button>
         </div>
         <div class="ex-seg">
-          <button type="button" class="cg-raw {{#if penModeInherit}}on{{/if}}" data-pen-mode="inherit">По миру ({{#if worldPenOn}}вкл{{else}}выкл{{/if}})</button>
-          <button type="button" class="cg-raw {{#if penModeOn}}on{{/if}}" data-pen-mode="on">Вкл. здесь</button>
-          <button type="button" class="cg-raw {{#if penModeOff}}on{{/if}}" data-pen-mode="off">Выкл. здесь</button>
+          <button type="button" class="cg-raw {{#if penModeInherit}}on{{/if}}" data-pen-mode="inherit">По миру</button>
+          <button type="button" class="cg-raw {{#if penModeOn}}on{{/if}}" data-pen-mode="on">Вкл.</button>
+          <button type="button" class="cg-raw {{#if penModeOff}}on{{/if}}" data-pen-mode="off">Выкл.</button>
         </div>
         {{#if penSummary.hasItems}}
-        <div class="ex-pen-chips {{#unless penActive}}is-off{{/unless}}">
-          {{#each penSummary.items as |p|}}
-          <span class="ex-pen-chip {{#if (gt p.mod 0)}}is-pos{{else}}is-neg{{/if}}">{{p.label}} <b>{{p.signed}}</b></span>
-          {{/each}}
-        </div>
+        <details class="ex-fold" data-fold="penalties" {{#if foldPenaltiesOpen}}open{{/if}}>
+          <summary><span>Модификаторы ({{penSummary.items.length}})</span><small>{{penBrief}}</small></summary>
+          <div class="ex-fold-body">
+            <div class="ex-pen-chips {{#unless penActive}}is-off{{/unless}}">
+              {{#each penSummary.items as |p|}}
+              <span class="ex-pen-chip {{#if (gt p.mod 0)}}is-pos{{else}}is-neg{{/if}}">{{p.label}} <b>{{p.signed}}</b></span>
+              {{/each}}
+            </div>
+          </div>
+        </details>
         {{else}}
-        <p class="ex-hint">Для текущей обстановки и освещения игровых штрафов нет.</p>
+        <p class="ex-hint">Для текущей обстановки штрафов нет.</p>
         {{/if}}
       </div>
     </div>
@@ -213,7 +194,7 @@
       {{#if env.temp.active}}
         <b>{{env.temp.label}}</b>
         <div class="m">Тест <em>Стойкости {{env.temp.testSigned}}</em> · {{env.temp.freq}}</div>
-        <p>При провале — 1 Усталость (жара) или урон/Усталость (холод); при потере сознания — 1d5 урона. Тёплая одежда и броня могут сместить ощущаемый уровень.</p>
+        <p>При провале — 1 Усталость (жара) или урон/Усталость (холод); при потере сознания — 1d5 урона.</p>
       {{else}}<b class="ok">Комфортная зона — тесты не нужны.</b>{{/if}}
     </div>
     {{/if}}
@@ -241,26 +222,26 @@
       {{else}}<b class="ok">Радиационный фон в норме.</b>{{/if}}
     </div>
     {{#if radShelters.length}}
-    <div class="ex-wxbox">
-      <div class="ex-wxbox-head"><h4><i class="fa-solid fa-radiation"></i> Экранированные укрытия на сцене</h4></div>
-      <div class="ex-shelter-list">
+    <details class="ex-fold" data-fold="radShelters" open>
+      <summary><i class="fa-solid fa-radiation"></i><span>Экранированные укрытия ({{radShelters.length}})</span></summary>
+      <div class="ex-fold-body ex-shelter-list">
         {{#each radShelters as |s|}}
         <button type="button" class="cg-raw ex-shelter-row" data-open-region="{{s.id}}">
-          <b>{{s.name}}</b><span class="ex-sh-tags"><i>Снижение радиации −{{s.radShield}}</i></span>
+          <b>{{s.name}}</b><span class="ex-sh-tags"><i>Рад −{{s.radShield}}</i></span>
         </button>
         {{/each}}
       </div>
-    </div>
+    </details>
     {{/if}}
     <details class="ex-fold" data-fold="radRef">
-      <summary><i class="fa-solid fa-shield-halved"></i><span>Справочник защиты от радиации (эффекты складываются)</span></summary>
+      <summary><i class="fa-solid fa-shield-halved"></i><span>Справочник защиты от радиации</span></summary>
       <div class="ex-reflist">{{#each radProtection as |p|}}<div><span>{{p.label}}</span><b>{{p.val}}</b></div>{{/each}}</div>
     </details>
     {{/if}}
 
     {{#if isGM}}
     <details class="ex-fold ex-note-fold" data-fold="note" {{#if foldNoteOpen}}open{{/if}}>
-      <summary><i class="fa-solid fa-comment"></i><span>Заметка игрокам в виджете</span><small>{{#if note}}заполнено{{else}}пусто{{/if}}</small></summary>
+      <summary><i class="fa-solid fa-comment"></i><span>Заметка игрокам в виджете</span><small>{{#if note}}заполнено{{else}}скрыто{{/if}}</small></summary>
       <div class="ex-fold-body">
         <textarea name="note" rows="2" placeholder="Короткая приписка в виджете…">{{note}}</textarea>
       </div>

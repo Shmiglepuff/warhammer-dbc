@@ -20,6 +20,7 @@ const SLASH_HINTS = [
   { cmd: "/завеса +2",           desc: "Сдвинуть Завесу Варпа текущей сцены (+N / −N)" },
   { cmd: "/ужас +1",             desc: "Изменить Уровень Ужаса (Liber Noctis)" },
   { cmd: "/свет тьма",           desc: "Сменить освещение (яркий / свет / полутьма / тьма)" },
+  { cmd: "/погода дождь",        desc: "Сменить погоду и частицы (дождь / туман / гроза / ясно / укрытие / штрафы)" },
   { cmd: "/взлом",               desc: "Открыть Пульт Взломов ГМа (или /взлом имя_игрока)" },
   { cmd: "/проверка бдит -20",   desc: "Живой запрос проверки 1d100 всему отряду в чат" },
   { cmd: "/страх 2",             desc: "Отправить запрос теста Страха (рейтинг 1–4)" },
@@ -96,7 +97,9 @@ function buildGmTools() {
     { id: "gm:command",    group: "Бой",       icon: "fa-solid fa-bullhorn",        title: "Командный Пульт отрядов", sub: "Приказы и модификаторы командования", priority: 80, run: () => api.openCommandConsole?.() },
     { id: "gm:sector",     group: "Пустота",   icon: "fa-solid fa-circle-nodes",    title: "Картограф Сектора", sub: "Карта сектора и варп-маршруты", priority: 82, run: () => api.toggleSectorDrawer?.(true) },
     { id: "gm:protector",  group: "Пустота",   icon: "fa-solid fa-globe",           title: "Протекторат (Договоры, Дипломатия, Кризисы)", sub: "Рукописные хартии, кризисы, миры и цикл Протектората", priority: 80, run: () => api.openSystemsOverview?.() },
-    { id: "gm:env",        group: "Пустота",   icon: "fa-solid fa-cloud-bolt",      title: "Окружающая Среда и Погода", sub: "21 погода/пустота, температура, гравитация, радиация", priority: 82, run: () => api.openEnvironment?.() },
+    { id: "gm:env",        group: "Пустота",   icon: "fa-solid fa-cloud-bolt",      title: "Окружающая Среда и Погода (FX / Укрытия)", sub: "Погодные частицы, регионы-укрытия, авто-штрафы, температура, радиация", priority: 84, run: () => api.openEnvironment?.() },
+    { id: "gm:shelter",    group: "Сцены",     icon: "fa-solid fa-house-chimney-crack", title: "Создать регион-укрытие от погоды", sub: "Вырезает дождь/туман и снимает авто-штрафы внутри помещения", priority: 80, run: () => import("../../weather/boot.mjs").then(m => m.createOrAttachShelterRegion?.(globalThis.canvas?.scene)) },
+    { id: "gm:wxPen",      group: "Сцены",     icon: "fa-solid fa-scale-unbalanced", title: "Авто-штрафы от погоды (вкл/выкл сцены)", sub: "Переключить авто-модификаторы дождя, тумана, ветра и ночи", priority: 78, run: async () => { const sc = globalThis.canvas?.scene; if (!sc) return refuse("Нет активной сцены."); const [{ readEnvForScene }, { isWeatherPenaltiesEnabled }, wb] = await Promise.all([import("../../constants/scene-nexus.mjs"), import("../../constants/weather-fx.mjs"), import("../../weather/boot.mjs")]); const cur = readEnvForScene(sc); const next = !isWeatherPenaltiesEnabled(cur, wb.isWorldWeatherPenaltiesEnabled()); await wb.patchSceneWeatherEnv(sc, { penaltiesEnabled: next }); globalThis.ui?.notifications?.info?.(`Авто-штрафы погоды на сцене: ${next ? "ВКЛ" : "ВЫКЛ"}.`); } },
     { id: "gm:veil",       group: "Пустота",   icon: "fa-solid fa-hand-sparkles",   title: "Завеса Варпа и Мистика", sub: "Истончение Завесы, феномены и ритуалы", priority: 82, run: () => api.openVeilMystic?.() },
     { id: "gm:tarot",      group: "Пустота",   icon: "fa-solid fa-wand-sparkles",   title: "Таро Императора и «Глас Таро»", sub: "Расклады, толкователь карт и заметки ГМа", priority: 78, run: () => api.openTarotReader?.() },
     { id: "gm:nexus",      group: "Сцены",     icon: "fa-solid fa-diagram-project", title: "Нексус Сцен", sub: "Группы сцен, доступы и телепортация отряда", priority: 84, run: () => api.openSceneNexus?.() },
@@ -186,6 +189,65 @@ export function matchSlashCommands(raw) {
           title: `/свет ${lbl}`, sub: "Сменить освещение сцены и синхронизировать темноту", priority: 290,
           run: () => sc ? applyNightToScenes([sc.id], { light: k, syncDarkness: true, reason: "Командная палитра" }) : refuse("Нет активной сцены.")
         });
+      }
+    }
+  }
+
+  // /погода [дождь|гроза|туман|снег|дым|ветер|пепел|ясно|выкл|укрытие|штрафы]
+  if ("погода".startsWith(head) || "weather".startsWith(head)) {
+    const sc = globalThis.canvas?.scene;
+    const q = normName(rest);
+    const wxEntries = [
+      ["clear", "Ясно", "Отключить осадки и частицы"],
+      ["rain",  "Дождь", "Включить дождь и частицы дождя"],
+      ["storm", "Гроза", "Ливень, порывы и вспышки молний"],
+      ["snow",  "Снег / метель", "Метель и снежинки на карте"],
+      ["fog",   "Туман", "Стелющийся туман под токенами"],
+      ["toxic", "Дым / смог", "Плотный дым / токсичный смог"],
+      ["wind",  "Шквальный ветер", "Порывы ветра на карте"],
+      ["ash",   "Пепельная буря", "Пепел и тлеющие угли"],
+      ["acid",  "Кислотный дождь", "Кислотные осадки"]
+    ];
+    if (q && ("укрытие".startsWith(q) || "shelter".startsWith(q))) {
+      out.push({
+        id: "slash:wx:shelter", group: "40k Сцена", icon: "fa-solid fa-house-chimney-crack",
+        title: "/погода укрытие — создать регион-укрытие",
+        sub: "Вырезает погодные частицы и снимает штрафы внутри области", priority: 295,
+        run: () => import("../../weather/boot.mjs").then(m => m.createOrAttachShelterRegion(sc))
+      });
+    } else if (q && ("штрафы".startsWith(q) || "penalties".startsWith(q))) {
+      out.push({
+        id: "slash:wx:pen", group: "40k Сцена", icon: "fa-solid fa-scale-unbalanced",
+        title: "/погода штрафы — переключить авто-штрафы сцены",
+        sub: "Вкл/выкл автоматические штрафы дождя, тумана, ветра и ночи", priority: 295,
+        run: async () => {
+          if (!sc) return refuse("Нет активной сцены.");
+          const [{ readEnvForScene }, { isWeatherPenaltiesEnabled }, wb] = await Promise.all([
+            import("../../constants/scene-nexus.mjs"),
+            import("../../constants/weather-fx.mjs"),
+            import("../../weather/boot.mjs")
+          ]);
+          const next = !isWeatherPenaltiesEnabled(readEnvForScene(sc), wb.isWorldWeatherPenaltiesEnabled());
+          await wb.patchSceneWeatherEnv(sc, { penaltiesEnabled: next });
+          globalThis.ui?.notifications?.info?.(`Авто-штрафы погоды на сцене: ${next ? "ВКЛ" : "ВЫКЛ"}.`);
+        }
+      });
+    } else if (q && ("выкл".startsWith(q) || "off".startsWith(q))) {
+      out.push({
+        id: "slash:wx:off", group: "40k Сцена", icon: "fa-solid fa-ban",
+        title: "/погода выкл — скрыть частицы погоды",
+        sub: "Отключить визуальные частицы погоды на текущей сцене", priority: 295,
+        run: () => sc ? import("../../weather/boot.mjs").then(m => m.patchSceneWeatherEnv(sc, { fx: { enabled: false } })) : refuse("Нет активной сцены.")
+      });
+    } else {
+      for (const [k, lbl, sub] of wxEntries) {
+        if (!q || normName(lbl).includes(q) || k.includes(q)) {
+          out.push({
+            id: `slash:wx:${k}`, group: "40k Сцена", icon: "fa-solid fa-cloud-bolt",
+            title: `/погода ${lbl}`, sub, priority: 290,
+            run: () => sc ? import("../../weather/boot.mjs").then(m => m.patchSceneWeatherEnv(sc, { weather: k, weatherText: "", fx: { enabled: true } })) : refuse("Нет активной сцены.")
+          });
+        }
       }
     }
   }

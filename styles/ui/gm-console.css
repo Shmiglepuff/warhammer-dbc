@@ -172,6 +172,78 @@ html body .application.wh-gmc-app.wh-gmc-screen > .window-content {
   border-image-slice: 26 34 26 34 fill; border-image-width: 4px 7px; border-image-repeat: stretch;
   color: #fff6e4; font-weight: 700;
 }
+.gmc-btn-ok {
+  border-image-source: url("../../assets/rogue-trader/ui/rt-btn-emerald.webp");
+  border-image-slice: 26 34 26 34 fill; border-image-width: 4px 6px; border-image-repeat: stretch;
+  color: #e4fff0; font-weight: 700;
+}
+.gmc-btn.is-on {
+  border-color: var(--gmc-rim-hi);
+  color: #fff;
+  filter: brightness(1.18) drop-shadow(0 0 4px var(--gmc-glow));
+}
+
+/* ── Встроенная компактная панель погоды, частиц и укрытий в шапке Пульта ── */
+.gmc-wx-trigger { gap: 4px; }
+.gmc-wx-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+.gmc-wx-dot.is-fx  { background: #5cc4e4; box-shadow: 0 0 5px #5cc4e4; }
+.gmc-wx-dot.is-pen { background: #e25d5d; box-shadow: 0 0 5px #e25d5d; }
+.gmc-wx-bar {
+  display: flex; flex-direction: column; gap: 4px; padding: 5px 6px;
+  border-top: 1px solid color-mix(in srgb, var(--gmc-rim) 36%, #000);
+  background: rgba(4, 7, 12, 0.72);
+}
+.gmc-wx-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 6px; }
+.gmc-wx-presets { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+.wh-gmc-app .gmc-wx-chip {
+  display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 6px;
+  border: 1px solid color-mix(in srgb, var(--gmc-rim) 36%, #000); border-radius: 2px;
+  background: color-mix(in srgb, var(--gmc-bg-1) 82%, #000);
+  color: var(--gmc-ink); font-size: 10.5px; font-weight: 600; cursor: pointer;
+}
+.wh-gmc-app .gmc-wx-chip:hover { color: #fff; border-color: var(--gmc-rim-hi); }
+.wh-gmc-app .gmc-wx-chip.is-on {
+  color: #140f08;
+  background: linear-gradient(180deg, var(--gmc-rim-hi), var(--gmc-rim));
+  border-color: var(--gmc-rim-hi);
+  box-shadow: 0 0 8px var(--gmc-glow);
+  font-weight: 700;
+}
+.gmc-wx-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+.gmc-wx-more {
+  border: 1px solid color-mix(in srgb, var(--gmc-rim) 28%, #000); border-radius: 2px;
+  background: rgba(2, 4, 8, 0.56);
+}
+.gmc-wx-more > summary {
+  list-style: none; cursor: pointer; user-select: none;
+  display: flex; align-items: center; gap: 6px; padding: 3px 6px;
+  font-size: 10px; font-weight: 700; color: var(--gmc-rim-hi);
+}
+.gmc-wx-more > summary::-webkit-details-marker { display: none; }
+.gmc-wx-more > summary small { margin-left: auto; font-weight: 500; color: var(--gmc-muted); }
+.gmc-wx-more[open] > summary i { transform: rotate(180deg); }
+.gmc-wx-more-body {
+  display: grid; grid-template-columns: repeat(4, minmax(90px, 1fr)) auto auto; gap: 6px 8px;
+  align-items: center; padding: 5px 6px;
+  border-top: 1px solid color-mix(in srgb, var(--gmc-rim) 22%, transparent);
+}
+.gmc-wx-sl { display: flex; flex-direction: column; gap: 1px; font-size: 10px; color: var(--gmc-muted); }
+.gmc-wx-sl > span { display: flex; justify-content: space-between; }
+.gmc-wx-sl b { color: var(--gmc-ink-hi); }
+.gmc-wx-sl input[type="range"] { width: 100%; margin: 0; accent-color: var(--gmc-rim-hi); }
+.gmc-wx-col { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; color: var(--gmc-muted); }
+.gmc-wx-col input[type="color"] {
+  width: 26px; height: 22px; padding: 1px; border-radius: 2px; cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--gmc-rim) 50%, #000); background: #000;
+}
+.gmc-wx-pens { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 6px 5px; }
+.gmc-wx-pens.is-off { opacity: 0.45; }
+.gmc-wx-pen {
+  font-size: 10px; padding: 1px 5px; border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--gmc-rim) 30%, #000); background: rgba(0, 0, 0, 0.5);
+}
+.gmc-wx-pen.is-neg { border-color: rgba(235, 92, 92, 0.48); color: #ffb4ae; }
+.gmc-wx-pen.is-pos { border-color: rgba(95, 211, 154, 0.48); color: #9df2c4; }
 
 .gmc-mode-tabs { display: inline-flex; flex-wrap: wrap; gap: 3px; }
 .gmc-mode-tab {
