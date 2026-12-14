@@ -12,7 +12,7 @@ import { fleetList } from "../sector-fleet.mjs";
 import { D, CB, editing } from "./state-storage.mjs";
 import { CX, CY, masked, bodySize, hashStr, rng } from "./system-look.mjs";
 import { layoutSystem } from "./system-layout.mjs";
-import { resolvePlanet3DSpec } from "./planet-3d.mjs";
+import { resolvePlanet3DSpec, PLANET_VARIANT_BANKS } from "./planet-3d.mjs";
 import { HololithCamera, MAX_PITCH } from "./map-cam3d.mjs";
 import { resolveVisualPalette, hexToRgba } from "./holo-visual.mjs";
 import { drawShipGlyph, resolveShipFactionKind } from "./map-overlay2d.mjs";
@@ -258,7 +258,7 @@ in vec2 vLocal;
 out vec4 outColor;
 
 uniform float uTime;
-uniform int uKind;        // 0..9 планеты, 10 звезда, 11 чёрная дыра
+uniform int uKind;        // 0..9 планеты, 10 звезда, 11 чёрная дыра, 12 станция, 13 варп-врата, 14 скиталец, 15 аномалия, 16 поле/облако
 uniform int uHasRing;
 uniform int uShattered;
 uniform int uIsPulsar;
@@ -288,18 +288,18 @@ float noise3(vec3 p) {
 }
 
 float fbm3(vec3 p) {
-  float v = 0.0, a = 0.52;
-  for (int i = 0; i < 4; i++) {
+  float v = 0.0, a = 0.55;
+  for (int i = 0; i < 3; i++) {
     v += a * noise3(p);
     p = p * 2.06 + vec3(11.3, 7.1, 17.7);
-    a *= 0.49;
+    a *= 0.48;
   }
   return v;
 }
 
 float ridged3(vec3 p) {
-  float v = 0.0, a = 0.54;
-  for (int i = 0; i < 3; i++) {
+  float v = 0.0, a = 0.58;
+  for (int i = 0; i < 2; i++) {
     float n = 1.0 - abs(noise3(p) * 2.0 - 1.0);
     v += a * n * n;
     p = p * 2.12 + vec3(5.3, 13.7, 9.1);
@@ -316,6 +316,63 @@ vec3 rotY(vec3 p, float a) {
 vec3 rotX(vec3 p, float a) {
   float c = cos(a), s = sin(a);
   return vec3(p.x, p.y * c - p.z * s, p.y * s + p.z * c);
+}
+
+vec3 rotZ(vec3 p, float a) {
+  float c = cos(a), s = sin(a);
+  return vec3(p.x * c - p.y * s, p.x * s + p.y * c, p.z);
+}
+
+float sdTorus(vec3 p, vec2 t) {
+  vec2 q = vec2(length(p.xz) - t.x, p.y);
+  return length(q) - t.y;
+}
+
+float sdBox(vec3 p, vec3 b) {
+  vec3 q = abs(p) - b;
+  return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0);
+}
+
+float sdOct(vec3 p, float s) {
+  p = abs(p);
+  return (p.x + p.y + p.z - s) * 0.57735027;
+}
+
+// 3D SDF имперской орбитальной станции / звёздной крепости
+float mapStation(vec3 p, float t) {
+  vec3 q = rotY(rotX(p, 0.46), t * 0.36 + uSeed);
+  float ring = sdTorus(q, vec2(0.76, 0.085));
+  float spokeX = sdBox(q, vec3(0.74, 0.042, 0.055));
+  float spokeZ = sdBox(q, vec3(0.055, 0.042, 0.74));
+  float spireTop = sdOct(vec3(q.x * 1.9, (q.y - 0.12) * 0.85, q.z * 1.9), 0.72) * 0.52;
+  float coreHub = length(q) - 0.25;
+  float keel = sdBox(q - vec3(0.0, -0.36, 0.0), vec3(0.11, 0.32, 0.11));
+  return min(min(min(ring, min(spokeX, spokeZ)), spireTop), min(coreHub, keel));
+}
+
+// 3D SDF обломков космического скитальца / дрейфующего крейсера
+float mapDerelict(vec3 p, float t) {
+  vec3 q = rotZ(rotY(rotX(p, 0.38 + t * 0.09), t * 0.18 + uSeed), 0.24);
+  float hull = sdBox(q, vec3(0.78, 0.18, 0.26)) - 0.04;
+  float bridge = sdBox(q - vec3(-0.18, 0.24, 0.0), vec3(0.24, 0.18, 0.15)) - 0.03;
+  float prow = sdOct((q - vec3(0.68, -0.02, 0.0)) * vec3(0.9, 1.5, 1.4), 0.36) * 0.65;
+  float shard1 = sdBox(rotY(q - vec3(-0.62, -0.28, 0.26), 0.7), vec3(0.18, 0.07, 0.11)) - 0.02;
+  float shard2 = sdBox(rotX(q - vec3(0.24, 0.34, -0.32), 0.9), vec3(0.12, 0.09, 0.08)) - 0.02;
+  float n = (noise3(q * 6.5 + vec3(uSeed)) - 0.5) * 0.055;
+  return min(min(min(hull, bridge), prow), min(shard1, shard2)) + n;
+}
+
+// 3D SDF варп-врат (двойное кольцо-арка + 4 рунных пилона)
+float mapWarpGate(vec3 p, float t) {
+  vec3 q = rotY(rotX(p, 0.34), sin(t * 0.25 + uSeed) * 0.32 + uSeed * 0.5);
+  vec3 qr = vec3(q.x, q.z, q.y);
+  float outerR = sdTorus(qr, vec2(0.78, 0.085));
+  float innerR = sdTorus(rotY(qr, t * 0.45), vec2(0.58, 0.042));
+  float pTop = sdBox(q - vec3(0.0, 0.84, 0.0), vec3(0.10, 0.16, 0.10));
+  float pBot = sdBox(q - vec3(0.0, -0.84, 0.0), vec3(0.10, 0.16, 0.10));
+  float pL = sdBox(q - vec3(-0.84, 0.0, 0.0), vec3(0.16, 0.10, 0.10));
+  float pR = sdBox(q - vec3(0.84, 0.0, 0.0), vec3(0.16, 0.10, 0.10));
+  return min(min(outerR, innerR), min(min(pTop, pBot), min(pL, pR)));
 }
 
 vec3 aces(vec3 x) {
@@ -365,6 +422,177 @@ void main() {
     float outA = max(max(alpha, rBack.a), rFront.a);
     if (outA < 0.008) discard;
     outColor = vec4(aces(finalCol), outA);
+    return;
+  }
+
+  // ── 12. 3D Орбитальная станция / Звёздная крепость (реймаршинг SDF + свет звезды + иллюминаторы) ──
+  if (uKind == 12) {
+    float halo = exp(-max(0.0, dist2d - 0.55) * 4.5) * (0.28 + uHighlight * 0.30);
+    vec3 col = uAtmoCol * halo;
+    float alpha = clamp(halo * 0.65, 0.0, 0.72);
+    if (dist2d < 1.32) {
+      float t = 2.15;
+      float hit = 0.0;
+      vec3 p = vec3(0.0);
+      for (int i = 0; i < 24; i++) {
+        p = ro + rd * t;
+        float d = mapStation(p, uTime);
+        if (d < 0.008) { hit = 1.0; break; }
+        t += d * 0.92;
+        if (t > 5.0) break;
+      }
+      if (hit > 0.5) {
+        float e = 0.015;
+        vec3 N = normalize(vec3(
+          mapStation(p + vec3(e,0,0), uTime) - mapStation(p - vec3(e,0,0), uTime),
+          mapStation(p + vec3(0,e,0), uTime) - mapStation(p - vec3(0,e,0), uTime),
+          mapStation(p + vec3(0,0,e), uTime) - mapStation(p - vec3(0,0,e), uTime)
+        ));
+        float diff = clamp(dot(N, L), 0.0, 1.0);
+        vec3 H = normalize(L - rd);
+        float spec = pow(max(1e-4, clamp(dot(N, H), 0.0, 1.0)), 22.0);
+        float fres = pow(max(1e-4, 1.0 - clamp(dot(N, -rd), 0.0, 1.0)), 2.6);
+        vec3 q = rotY(rotX(p, 0.46), uTime * 0.36 + uSeed);
+        float win = smoothstep(0.62, 0.85, noise3(q * 18.0)) * smoothstep(0.04, 0.14, abs(q.y));
+        float beacon = smoothstep(0.70, 0.82, length(q.xz)) * (0.55 + 0.45 * sin(uTime * 4.5 + atan(q.z, q.x) * 4.0));
+        vec3 hull = mix(uColA, uColB, smoothstep(-0.4, 0.5, q.y));
+        vec3 lit = hull * (0.20 + diff * 1.15) * mix(vec3(1.0), uStarCol, 0.25)
+          + vec3(0.95, 0.97, 1.0) * spec * 0.55
+          + uAtmoCol * (fres * 0.55 + beacon * 0.85)
+          + vec3(1.0, 0.82, 0.44) * win * 1.25;
+        col = lit;
+        alpha = 1.0;
+      }
+    }
+    if (alpha < 0.008) discard;
+    outColor = vec4(aces(col), alpha);
+    return;
+  }
+
+  // ── 13. 3D Варп-врата / Астральный портал (3D-кольцо-арка + вихревой горизонт событий) ──
+  if (uKind == 13) {
+    float halo = exp(-max(0.0, dist2d - 0.50) * 3.4) * (0.42 + uHighlight * 0.30);
+    vec3 col = uAtmoCol * halo;
+    float alpha = clamp(halo * 0.72, 0.0, 0.82);
+    // Внутренняя энергетическая мембрана портала в плоскости врат
+    vec3 qPlane = rotY(rotX(vec3(vLocal, 0.0), 0.34), sin(uTime * 0.25 + uSeed) * 0.32 + uSeed * 0.5);
+    float pr = length(vLocal);
+    if (pr < 0.76) {
+      float ang = atan(vLocal.y, vLocal.x) - uTime * 1.45 + (1.8 / (pr + 0.22));
+      float vort = fbm3(vec3(cos(ang) * pr * 3.8, sin(ang) * pr * 3.8, uTime * 0.35 + uSeed));
+      float vEnv = (1.0 - smoothstep(0.56, 0.76, pr)) * (0.55 + 0.45 * vort);
+      vec3 vCol = mix(uColA, uAtmoCol * 1.45, vort) + vec3(0.85, 0.94, 1.0) * exp(-pr * 4.2) * 1.3;
+      col = mix(col, vCol, clamp(vEnv * 1.2, 0.0, 0.95));
+      alpha = max(alpha, clamp(vEnv * 1.15, 0.0, 0.95));
+    }
+    if (dist2d < 1.32) {
+      float t = 2.15;
+      float hit = 0.0;
+      vec3 p = vec3(0.0);
+      for (int i = 0; i < 24; i++) {
+        p = ro + rd * t;
+        float d = mapWarpGate(p, uTime);
+        if (d < 0.008) { hit = 1.0; break; }
+        t += d * 0.92;
+        if (t > 5.0) break;
+      }
+      if (hit > 0.5) {
+        float e = 0.015;
+        vec3 N = normalize(vec3(
+          mapWarpGate(p + vec3(e,0,0), uTime) - mapWarpGate(p - vec3(e,0,0), uTime),
+          mapWarpGate(p + vec3(0,e,0), uTime) - mapWarpGate(p - vec3(0,e,0), uTime),
+          mapWarpGate(p + vec3(0,0,e), uTime) - mapWarpGate(p - vec3(0,0,e), uTime)
+        ));
+        float diff = clamp(dot(N, L), 0.0, 1.0);
+        float spec = pow(max(1e-4, clamp(dot(N, normalize(L - rd)), 0.0, 1.0)), 26.0);
+        float rune = smoothstep(0.64, 0.88, noise3(p * 14.0 + vec3(uSeed)));
+        vec3 metal = mix(vec3(0.18, 0.16, 0.22), uColB, 0.58);
+        col = metal * (0.24 + diff * 1.15) + vec3(1.0, 0.94, 0.84) * spec * 0.65 + uAtmoCol * (rune * 1.35 + 0.22);
+        alpha = 1.0;
+      }
+    }
+    if (alpha < 0.008) discard;
+    outColor = vec4(aces(col), alpha);
+    return;
+  }
+
+  // ── 14. 3D Космический скиталец / Остов корабля (реймаршинг SDF + аварийный маяк SOS) ──
+  if (uKind == 14) {
+    float halo = exp(-max(0.0, dist2d - 0.58) * 5.0) * (0.20 + uHighlight * 0.28);
+    vec3 col = uAtmoCol * halo;
+    float alpha = clamp(halo * 0.58, 0.0, 0.65);
+    if (dist2d < 1.32) {
+      float t = 2.15;
+      float hit = 0.0;
+      vec3 p = vec3(0.0);
+      for (int i = 0; i < 24; i++) {
+        p = ro + rd * t;
+        float d = mapDerelict(p, uTime);
+        if (d < 0.009) { hit = 1.0; break; }
+        t += d * 0.90;
+        if (t > 5.0) break;
+      }
+      if (hit > 0.5) {
+        float e = 0.016;
+        vec3 N = normalize(vec3(
+          mapDerelict(p + vec3(e,0,0), uTime) - mapDerelict(p - vec3(e,0,0), uTime),
+          mapDerelict(p + vec3(0,e,0), uTime) - mapDerelict(p - vec3(0,e,0), uTime),
+          mapDerelict(p + vec3(0,0,e), uTime) - mapDerelict(p - vec3(0,0,e), uTime)
+        ));
+        float diff = clamp(dot(N, L), 0.0, 1.0);
+        float spec = pow(max(1e-4, clamp(dot(N, normalize(L - rd)), 0.0, 1.0)), 16.0);
+        float scar = noise3(p * 11.0 + seedVec);
+        vec3 rust = mix(uColA * 0.72, uColB * 1.08, scar);
+        float sosPulse = smoothstep(0.25, 0.95, sin(uTime * 4.6 + uSeed));
+        float sosSpot = exp(-length(p - vec3(0.18, 0.14, 0.22)) * 9.5) * sosPulse;
+        col = rust * (0.16 + diff * 1.12) * mix(vec3(1.0), uStarCol, 0.28)
+          + vec3(0.86, 0.90, 0.96) * spec * 0.32
+          + vec3(1.0, 0.54, 0.18) * sosSpot * 2.2
+          + uAtmoCol * pow(max(1e-4, 1.0 - clamp(dot(N, -rd), 0.0, 1.0)), 3.0) * (0.28 + uHighlight * 0.45);
+        alpha = 1.0;
+      }
+    }
+    if (alpha < 0.008) discard;
+    outColor = vec4(aces(col), alpha);
+    return;
+  }
+
+  // ── 15. 3D Объёмная Варп-/Звёздная Аномалия (искривлённое ядро + 3D плазменные ленты и разряды) ──
+  if (uKind == 15) {
+    float r = dist2d;
+    float ang = atan(vLocal.y, vLocal.x);
+    float swirl1 = ang + (2.6 / (r + 0.28)) - uTime * 0.95;
+    float swirl2 = ang - (1.9 / (r + 0.34)) + uTime * 1.25;
+    float fA = ridged3(vec3(cos(swirl1) * r * 2.4, sin(swirl1) * r * 2.4, uTime * 0.30 + uSeed));
+    float fB = fbm3(vec3(cos(swirl2) * r * 3.1, sin(swirl2) * r * 3.1, -uTime * 0.24 + uSeed));
+    float env = (1.0 - smoothstep(0.45, 1.38, r));
+    float filaments = pow(max(1e-4, clamp(fA, 0.0, 1.0)), 2.2) * env;
+    float coreDark = 1.0 - smoothstep(0.14, 0.34, r);
+    float coreRim = exp(-pow((r - 0.32) * 9.0, 2.0)) * (0.85 + 0.35 * sin(uTime * 4.0 + ang * 3.0));
+    vec3 col = mix(uColA, uColB, fB) * (filaments * 1.65 + env * fB * 0.55)
+      + uAtmoCol * (coreRim * 1.55 + filaments * 0.85);
+    col = mix(col, vec3(0.03, 0.01, 0.06), coreDark * 0.86);
+    float alpha = clamp(env * (0.35 + filaments * 1.1 + fB * 0.55) + coreRim * 0.85 + coreDark * 0.78, 0.0, 0.96);
+    if (alpha < 0.008) discard;
+    outColor = vec4(aces(col), alpha);
+    return;
+  }
+
+  // ── 16. 3D Космическое поле / Пылевое облако / Радиация / Астероидное поле / Грав. риф ──
+  if (uKind == 16) {
+    float r = dist2d;
+    float env = 1.0 - smoothstep(0.32, 1.42, r);
+    vec3 p3 = rotY(vec3(vLocal * 1.65, 0.35), uTime * 0.12 + uSeed);
+    float cl1 = fbm3(p3 * 1.9 + seedVec);
+    float cl2 = ridged3(p3 * 3.4 - vec3(uTime * 0.14));
+    float wisp = smoothstep(0.24, 0.84, cl1 * 0.65 + cl2 * 0.35) * env;
+    // Блестящие 3D-глыбы / ионные кристаллы внутри поля
+    float rocks = smoothstep(0.76, 0.90, noise3(rotY(vec3(vLocal * 5.4, 0.2), uTime * 0.22 + uSeed) + seedVec)) * env;
+    float lightBias = 0.58 + 0.42 * clamp(dot(normalize(vec3(vLocal, 0.6)), L), -1.0, 1.0);
+    vec3 col = mix(uColA, uColB, cl1) * (0.65 + cl2 * 0.95) * lightBias + uAtmoCol * (rocks * 1.45 + cl2 * env * 0.42);
+    float alpha = clamp(wisp * 0.88 + rocks * 0.92 + env * uHighlight * 0.22, 0.0, 0.94);
+    if (alpha < 0.008) discard;
+    outColor = vec4(aces(col), alpha);
     return;
   }
 
@@ -453,13 +681,15 @@ void main() {
       sc = mix(sc, vec3(1.0, 0.98, 0.92), smoothstep(0.58, 0.92, gran + flareN * 0.36));
       sphereCol = sc * (0.86 + 1.06 * limb) + uAtmoCol * fres * 0.92;
     } else {
-      float e = 0.025;
+      float e = 0.032;
       float f0 = fbm3(P * 3.2 + seedVec);
-      float f1 = fbm3(P * 8.6 + seedVec * 1.3);
-      float ridge = ridged3(P * 4.6 + seedVec * 0.8);
-      float fx = fbm3((P + vec3(e, 0, 0)) * 3.2 + seedVec) - f0;
-      float fy = fbm3((P + vec3(0, e, 0)) * 3.2 + seedVec) - f0;
-      vec3 Nb = normalize(N - vec3(fx, fy, 0.0) * 1.2);
+      float f1 = fbm3(P * 8.2 + seedVec * 1.3);
+      float ridge = ridged3(P * 4.5 + seedVec * 0.8);
+      // Быстрый однооктавный градиент рельефа (3× быстрее двух лишних fbm3!)
+      float nC = noise3(P * 6.4 + seedVec);
+      float fx = noise3((P + vec3(e, 0, 0)) * 6.4 + seedVec) - nC;
+      float fy = noise3((P + vec3(0, e, 0)) * 6.4 + seedVec) - nC;
+      vec3 Nb = normalize(N - vec3(fx, fy, 0.0) * 1.15);
       float bDiff = smoothstep(-0.14, 0.95, dot(Nb, L));
       vec3 H = normalize(L + V);
       float spec = pow(max(1e-4, clamp(dot(Nb, H), 0.0, 1.0)), 26.0);
@@ -469,11 +699,14 @@ void main() {
       float cloudAmt = 0.0;
 
       if (uKind == 1) {
-        // Улей / Столица: бронеплиты + горящие золотые сети городов на ночной стороне!
-        surf = mix(uColA * 0.66, uColB * 1.02, smoothstep(0.30, 0.70, f0 * 0.65 + f1 * 0.35));
-        float web = pow(max(1e-4, clamp(ridged3(P * 10.6 + seedVec), 0.0, 1.0)), 3.3);
-        emis = vec3(1.0, 0.76, 0.34) * (web * 1.45 + smoothstep(0.56, 0.86, f1) * 0.60) * (night * 1.2 + 0.16);
-        cloudAmt = 0.16;
+        // Улей / Столица: пепельные плиты + концентрированные шпили-агломерации (без сплошной сетки)
+        surf = mix(uColA * 0.60, uColB * 1.02, smoothstep(0.32, 0.72, f0 * 0.70 + f1 * 0.30));
+        float metro = smoothstep(0.52, 0.78, f0);
+        float spires = smoothstep(0.60, 0.86, f1) * metro;
+        float web = pow(max(1e-4, clamp(ridged3(P * 10.8 + seedVec), 0.0, 1.0)), 4.6) * metro;
+        vec3 cityCol = mix(vec3(1.0, 0.76, 0.36), uAtmoCol * 1.18, 0.48);
+        emis = cityCol * (spires * 1.40 + web * 1.10) * (night * 1.2 + 0.14);
+        cloudAmt = 0.22;
       } else if (uKind == 2) {
         // Мир-кузница: ржавые каньоны + пылающие жерла кузниц
         surf = mix(uColA * 0.78, uColB * 1.15, smoothstep(0.28, 0.76, f0 * 0.7 + ridge * 0.3));
@@ -601,42 +834,95 @@ function resolveSystemMood(lay, vis) {
   return { moodA: vis.armRgb, moodB: vis.coreRgb, isBH: 0 };
 }
 
-/** Обогащает 3D-спецификацию планеты, чтобы соседние планеты в одной системе никогда не выглядели одинаково. */
-function resolveDiverseBodySpec(b, orbIndex = 0, totalOrbs = 4) {
-  const base = resolvePlanet3DSpec({
-    id: b.id, name: b.name, bodyType: b.system.bodyType, starClass: b.system.starClass,
-    worldClass: b.system.worldClass, climate: b.system.climate, description: b.system.description
-  }, { asStar: b.system.bodyType === "star" });
+/** Обогащает 3D-спецификацию любого небесного тела/объекта и гарантирует, что соседние планеты никогда не выглядят одинаково. */
+export function resolveDiverseBodySpec(b, orbIndex = 0, totalOrbs = 4, usedFingerprints = null, prevKind = -1) {
+  const s = b?.system || {};
+  const bt = s.bodyType || "planet";
+  const h = hashStr(`${b?.id || ""}:${b?.name || ""}:${orbIndex}`);
+  const seed = (h % 9973) + 17;
 
-  // Разнообразие палитр газовых гигантов (Золотой Сатурн / Сапфировый Нептун / Багровый Юпитер / Варп-Аметист)
-  if (b.system.bodyType === "gasGiant") {
-    const h = hashStr(b.id || b.name || String(orbIndex)) % 4;
+  // 3D-модели не-планетарных объектов системы (станции, врата, скитальцы, аномалии, поля/облака)
+  if (bt === "station") {
+    const alleg = String(s.allegiance || "").toLowerCase();
+    const pal = alleg === "chaos"
+      ? { colA: [0.34, 0.14, 0.18], colB: [0.64, 0.28, 0.24], atmo: [1.0, 0.36, 0.42] }
+      : alleg === "mechanicus"
+        ? { colA: [0.40, 0.20, 0.16], colB: [0.76, 0.44, 0.26], atmo: [1.0, 0.58, 0.28] }
+        : alleg === "xenos"
+          ? { colA: [0.18, 0.34, 0.28], colB: [0.46, 0.76, 0.60], atmo: [0.42, 0.96, 0.72] }
+          : { colA: [0.24, 0.30, 0.38], colB: [0.68, 0.60, 0.46], atmo: [0.52, 0.86, 1.0] };
+    return { kind: 12, ...pal, ring: 0, shattered: 0, seed, key: "station" };
+  }
+  if (bt === "warpGate") {
+    return { kind: 13, colA: [0.34, 0.16, 0.56], colB: [0.78, 0.66, 0.44], atmo: [0.78, 0.50, 1.0], ring: 0, shattered: 0, seed, key: "warpGate" };
+  }
+  if (bt === "derelict") {
+    return { kind: 14, colA: [0.26, 0.24, 0.24], colB: [0.56, 0.48, 0.42], atmo: [0.94, 0.58, 0.26], ring: 0, shattered: 0, seed, key: "derelict" };
+  }
+  if (bt === "anomaly") {
     const pals = [
-      { colA: [0.46, 0.34, 0.22], colB: [0.84, 0.68, 0.46], atmo: [0.92, 0.76, 0.50], ring: 1 },
-      { colA: [0.14, 0.34, 0.58], colB: [0.48, 0.76, 0.94], atmo: [0.46, 0.80, 1.00], ring: 1 },
-      { colA: [0.48, 0.20, 0.14], colB: [0.82, 0.48, 0.30], atmo: [0.94, 0.56, 0.36], ring: (orbIndex % 2 === 0 ? 1 : 0) },
-      { colA: [0.30, 0.18, 0.44], colB: [0.66, 0.40, 0.78], atmo: [0.80, 0.52, 0.96], ring: 1 }
+      { colA: [0.52, 0.12, 0.34], colB: [0.96, 0.28, 0.52], atmo: [1.0, 0.44, 0.76] },
+      { colA: [0.16, 0.28, 0.58], colB: [0.38, 0.78, 1.0], atmo: [0.54, 0.90, 1.0] },
+      { colA: [0.38, 0.14, 0.58], colB: [0.72, 0.34, 0.96], atmo: [0.88, 0.56, 1.0] }
     ];
-    return { ...base, ...pals[h], kind: 6 };
+    return { kind: 15, ...pals[h % pals.length], ring: 0, shattered: 0, seed, key: "anomaly" };
+  }
+  if (["dustCloud", "asteroidField", "asteroidCluster", "radiationField", "gravityRiptide", "other"].includes(bt)) {
+    const fieldPal = bt === "radiationField"
+      ? { colA: [0.18, 0.42, 0.16], colB: [0.54, 0.92, 0.32], atmo: [0.68, 1.0, 0.42] }
+      : bt === "gravityRiptide"
+        ? { colA: [0.14, 0.28, 0.54], colB: [0.42, 0.78, 1.0], atmo: [0.62, 0.92, 1.0] }
+        : bt === "dustCloud"
+          ? { colA: [0.44, 0.28, 0.18], colB: [0.82, 0.60, 0.38], atmo: [0.96, 0.76, 0.50] }
+          : { colA: [0.34, 0.30, 0.26], colB: [0.66, 0.58, 0.48], atmo: [0.86, 0.78, 0.64] };
+    return { kind: 16, ...fieldPal, ring: 0, shattered: 0, seed, key: bt };
   }
 
-  // Если планета не имеет явного архетипа (по умолчанию barren=9 или terra=0), распределяем по орбитальной зоне!
-  if (b.system.bodyType === "planet" && !b.system.worldClass) {
-    const zone = b.system.orbitZone || (orbIndex === 0 ? "inner" : orbIndex >= totalOrbs - 1 ? "outer" : "habitable");
-    if (zone === "inner") {
-      return (hashStr(b.id) % 2 === 0)
-        ? { ...base, kind: 4, colA: [0.18, 0.11, 0.10], colB: [0.38, 0.22, 0.16], atmo: [0.96, 0.40, 0.16] }
-        : { ...base, kind: 5, colA: [0.54, 0.36, 0.18], colB: [0.82, 0.62, 0.38], atmo: [0.94, 0.76, 0.48] };
+  let base = resolvePlanet3DSpec({
+    id: b.id, name: b.name, bodyType: s.bodyType, starClass: s.starClass,
+    worldClass: s.worldClass, worldEnv: s.worldEnv, climate: s.climate,
+    description: s.description, orbitalFeatures: s.orbitalFeatures
+  }, { asStar: bt === "star" });
+
+  // Если планета не имеет жёсткого класса мира (и не звезда/гигант), разводим по зоне и не повторяем соседа!
+  if (bt === "planet" && !s.worldClass) {
+    const zKey = s.zone || (orbIndex === 0 ? "innerCauldron" : orbIndex >= totalOrbs - 1 ? "outerReaches" : "primaryBiosphere");
+    const zoneKinds = zKey === "innerCauldron" ? [4, 5, 9, 2]
+      : zKey === "outerReaches" ? [3, 9, 7, 8]
+      : [0, 7, 5, 8, 3];
+    let pickedKind = zoneKinds[(h + orbIndex) % zoneKinds.length];
+    if (pickedKind === prevKind) {
+      pickedKind = zoneKinds[(zoneKinds.indexOf(pickedKind) + 1) % zoneKinds.length];
     }
-    if (zone === "outer") {
-      return { ...base, kind: 3, colA: [0.22, 0.44, 0.66], colB: [0.78, 0.88, 0.96], atmo: [0.56, 0.84, 1.00], ring: (hashStr(b.id) % 3 === 0 ? 1 : 0) };
+    const bank = PLANET_VARIANT_BANKS[pickedKind];
+    if (bank) {
+      const vIdx = (h + orbIndex) % bank.length;
+      const ringAuto = (zKey === "outerReaches" && pickedKind === 3 && (h % 3 === 0)) ? 1 : base.ring;
+      base = { ...base, ...bank[vIdx], kind: pickedKind, variantIdx: vIdx, ring: ringAuto, hasRing: ringAuto };
     }
-    const h = hashStr(b.id) % 3;
-    if (h === 0) return { ...base, kind: 7, colA: [0.08, 0.28, 0.50], colB: [0.20, 0.48, 0.34], atmo: [0.38, 0.76, 1.00] };
-    if (h === 1) return { ...base, kind: 0, colA: [0.10, 0.26, 0.46], colB: [0.26, 0.44, 0.26], atmo: [0.42, 0.70, 0.98] };
-    return { ...base, kind: 5, colA: [0.48, 0.34, 0.20], colB: [0.76, 0.58, 0.36], atmo: [0.90, 0.72, 0.46] };
   }
 
+  // Гарантируем, что два тела в одной системе не получают одинаковую (kind, variantIdx) пару!
+  if (usedFingerprints && base.kind <= 9) {
+    const bank = PLANET_VARIANT_BANKS[base.kind];
+    if (bank && bank.length > 1) {
+      let chosenIdx = Number.isInteger(base.variantIdx) ? base.variantIdx : (h % bank.length);
+      for (let step = 0; step < bank.length; step++) {
+        const tryIdx = (chosenIdx + step) % bank.length;
+        const fp = `${base.kind}:${tryIdx}`;
+        if (!usedFingerprints.has(fp)) {
+          chosenIdx = tryIdx;
+          break;
+        }
+      }
+      const v = bank[chosenIdx];
+      const ringVal = (bt === "gasGiant")
+        ? (v.ring != null ? v.ring : ((orbIndex + chosenIdx) % 2 === 0 ? 1 : 0))
+        : (base.ring || (/кольц|ring/i.test(`${s.description || ""} ${s.orbitalFeatures || ""}`) ? 1 : 0));
+      base = { ...base, ...v, variantIdx: chosenIdx, ring: ringVal, hasRing: ringVal };
+    }
+    usedFingerprints.add(`${base.kind}:${base.variantIdx ?? 0}`);
+  }
   return base;
 }
 
@@ -653,10 +939,18 @@ const S3D = {
   beltVao: null,
   beltVbo: null,
   beltCount: 0,
+  beltSig: "",
+  glDprCap: 1.15,
+  _slowFrames: 0,
   cam: new HololithCamera(),
   actorId: "",
   layout: null,
   ctx: null,
+  visCache: null,
+  visKey: "",
+  moodCache: null,
+  shipsCache: [],
+  shipsCtxRef: null,
   raf: 0,
   lastNow: 0,
   time: 0,
@@ -668,7 +962,8 @@ const S3D = {
   shipTrack: new Map(), // shipId -> { bodyId, fromPos, t0, dur }
   hits: [],
   drag: null,
-  _specCache: new Map()
+  _specCache: new Map(),
+  _systemSpecs: new Map()
 };
 
 /** Детализированные 40k готические орбитальные конструкции (станции, верфи, врата, скитальцы, аномалии). */
@@ -1077,7 +1372,35 @@ function hitTest(sx, sy) {
   return best;
 }
 
+function rebuildSystemSpecs(lay) {
+  S3D._systemSpecs.clear();
+  if (!lay) return;
+  const used = new Set();
+  for (const gr of (lay.groups || [])) {
+    gr.stars.forEach((st, si) => {
+      S3D._systemSpecs.set(st.id, resolveDiverseBodySpec(st, si, gr.stars.length));
+    });
+    let prevKind = -1;
+    const totalOrbs = Math.max(1, gr.orbits.length);
+    gr.orbits.forEach((o, oi) => {
+      const sp = resolveDiverseBodySpec(o.b, oi, totalOrbs, used, prevKind);
+      prevKind = sp.kind;
+      S3D._systemSpecs.set(o.b.id, sp);
+      for (let mi = 0; mi < (o.moons || []).length; mi++) {
+        const m = o.moons[mi];
+        S3D._systemSpecs.set(m.b.id, resolveDiverseBodySpec(m.b, mi, o.moons.length, used, prevKind));
+      }
+    });
+  }
+  for (let i = 0; i < (lay.statics || []).length; i++) {
+    const st = lay.statics[i];
+    S3D._systemSpecs.set(st.b.id, resolveDiverseBodySpec(st.b, i, lay.statics.length));
+  }
+}
+
 function getCachedSpec(b, orbIdx, totalOrbs) {
+  const pre = S3D._systemSpecs.get(b.id);
+  if (pre) return pre;
   const k = `${b.id}:${b.system.bodyType}:${b.system.starClass || ""}:${b.system.worldClass || ""}:${b.system.climate || ""}:${b.system.exotic ? 1 : 0}:${orbIdx}`;
   let sp = S3D._specCache.get(k);
   if (!sp) {
@@ -1090,6 +1413,7 @@ function getCachedSpec(b, orbIdx, totalOrbs) {
 
 function renderFrame(now, dt) {
   if (!S3D.host || !S3D.layout || !S3D.ctx) return;
+  const tFrame0 = performance.now();
   const stage = S3D.host.querySelector(".sv3d-stage");
   if (!stage) return;
   const r = stage.getBoundingClientRect();
@@ -1106,8 +1430,8 @@ function renderFrame(now, dt) {
     S3D.time = (S3D.time + dt) % 3600;
   }
 
-  const glDpr = Math.min(window.devicePixelRatio || 1, 1.5);
-  const ovDpr = Math.min(window.devicePixelRatio || 1, 2.0);
+  const glDpr = Math.min(window.devicePixelRatio || 1, S3D.glDprCap);
+  const ovDpr = Math.min(window.devicePixelRatio || 1, 1.5);
   const pw = Math.round(vw * glDpr), ph = Math.round(vh * glDpr);
   const ow = Math.round(vw * ovDpr), oh = Math.round(vh * ovDpr);
   const glC = stage.querySelector(".sv3d-gl");
@@ -1118,10 +1442,16 @@ function renderFrame(now, dt) {
 
   const lay = S3D.layout;
   const isGM = !!game?.user?.isGM;
-  const vis = resolveVisualPalette(S3D.ctx.A?.visual, S3D.ctx.sectorName || "system");
-  const mood = resolveSystemMood(lay, vis);
+  const vKey = `${lay.actorId}:${S3D.ctx.sectorName || ""}:${S3D.ctx.A?.visual?.preset || ""}:${S3D.ctx.A?.visual?.seed || 0}`;
+  if (!S3D.visCache || S3D.visKey !== vKey) {
+    S3D.visKey = vKey;
+    S3D.visCache = resolveVisualPalette(S3D.ctx.A?.visual, S3D.ctx.sectorName || "system");
+    S3D.moodCache = resolveSystemMood(lay, S3D.visCache);
+  }
+  const vis = S3D.visCache;
+  const mood = S3D.moodCache;
 
-  // Собираем 3D-координаты всех звёзд, планет, газовых гигантов и лун (с лёгким 3D-наклоном орбит!)
+  // Собираем 3D-координаты всех звёзд, планет, газовых гигантов, лун и 3D-объектов (станций, врат, скитальцев, аномалий, полей!)
   const bodies3D = [];
   let mainStarPos = [0, 0, 0];
   let mainStarCol = [1.0, 0.88, 0.62];
@@ -1137,7 +1467,7 @@ function renderFrame(now, dt) {
       if (gr.gi === 0 && si === 0) { mainStarPos = pos; mainStarCol = spec.colA; }
       bodies3D.push({
         id: st.id, name: st.name, sub: STAR_CLASSES[st.system.starClass] || "Звезда",
-        pos, r: rad, spec, isStar: true, isPulsar: st.system.starClass === "pulsar", body: st
+        pos, r: rad, spec, isStar: true, is3D: true, isPulsar: st.system.starClass === "pulsar", body: st
       });
     });
 
@@ -1148,50 +1478,59 @@ function renderFrame(now, dt) {
       const baseDeg = Number.isFinite(o.a) ? o.a : Number.isFinite(o.a0) ? o.a0 : ((oi * 137.5 + (hashStr(b.id) % 90)) % 360);
       const ang = ((baseDeg + (S3D.time / dur) * 360) * Math.PI) / 180;
       const incl = (((hashStr(b.id) % 11) - 5) * 0.018);
+      o._incl = incl;
+      o._oi = oi;
       const wx = gcx + Math.sin(ang) * o.r;
       const wz = gcz - Math.cos(ang) * o.r;
       const wy = Math.sin(ang + oi) * o.r * incl;
-      const is3D = b.system.bodyType === "planet" || b.system.bodyType === "gasGiant";
-      const rad = Math.max(13, Math.min(31, (bodySize(b.system, false) || 24) * 0.66));
-      const spec = is3D ? getCachedSpec(b, oi, totalOrbs) : null;
+      const isSphere = b.system.bodyType === "planet" || b.system.bodyType === "gasGiant";
+      const rad = isSphere
+        ? Math.max(13, Math.min(31, (bodySize(b.system, false) || 24) * 0.66))
+        : 15.5;
+      const spec = getCachedSpec(b, oi, totalOrbs);
       const msk = masked(b, isGM);
       bodies3D.push({
         id: b.id, name: msk ? "Неизвестный объект" : b.name,
         sub: msk ? "Не разведано" : (BODY_TYPES[b.system.bodyType]?.label || "Тело"),
-        pos: [wx, wy, wz], r: rad, spec, is3D, isStar: false, main: !!o.main, body: b, o
+        pos: [wx, wy, wz], r: rad, spec, is3D: true, isSphere, isStar: false, main: !!o.main, body: b, o
       });
 
-      // 3D-луны на орбитах планет
+      // 3D-луны и 3D-станции/врата на орбитах планет
       for (const m of (o.moons || [])) {
         const mDur = Math.max(14, Number(m.dur) || 60);
         const mBase = Number.isFinite(m.a) ? m.a : Number.isFinite(m.a0) ? m.a0 : (hashStr(m.b.id) % 360);
         const mAng = ((mBase + (S3D.time / mDur) * 360) * Math.PI) / 180;
         const mRadOrb = rad + 15 + (m.r || 16) * 0.48;
         const mPos = [wx + Math.sin(mAng) * mRadOrb, wy + Math.sin(mAng * 2) * 3.5, wz - Math.cos(mAng) * mRadOrb];
-        const mIs3D = m.b.system.bodyType === "moon" || m.b.system.bodyType === "planet";
+        const mIsSphere = m.b.system.bodyType === "moon" || m.b.system.bodyType === "planet";
         const mMsk = masked(m.b, isGM);
         bodies3D.push({
           id: m.b.id, name: mMsk ? "Спутник" : m.b.name,
           sub: mMsk ? "Не разведано" : (BODY_TYPES[m.b.system.bodyType]?.label || "Спутник"),
-          pos: mPos, r: Math.max(5.5, rad * 0.34), spec: mIs3D ? getCachedSpec(m.b, oi, 4) : null,
-          is3D: mIs3D, isMoon: true, parentPos: [wx, wy, wz], moonOrbR: mRadOrb, body: m.b
+          pos: mPos, r: Math.max(mIsSphere ? 6.0 : 9.0, rad * (mIsSphere ? 0.34 : 0.48)),
+          spec: getCachedSpec(m.b, oi, 4),
+          is3D: true, isSphere: mIsSphere, isMoon: true, parentPos: [wx, wy, wz], moonOrbR: mRadOrb, body: m.b
         });
       }
     });
   }
 
-  // Статические объекты системы (аномалии, скитальцы, варп-врата, пылевые облака, астероидные и радиационные поля)
-  for (const st of (lay.statics || [])) {
+  // Статические 3D-объекты системы (аномалии, скитальцы, варп-врата, пылевые облака, астероидные и радиационные поля)
+  for (let si = 0; si < (lay.statics || []).length; si++) {
+    const st = lay.statics[si];
     const b = st.b;
     const msk = masked(b, isGM);
+    const bt = b.system.bodyType;
+    const isField = ["dustCloud", "asteroidField", "asteroidCluster", "radiationField", "gravityRiptide"].includes(bt);
     bodies3D.push({
       id: b.id,
       name: msk ? "Неизвестный сигнал" : b.name,
-      sub: msk ? "Не разведано" : (BODY_TYPES[b.system.bodyType]?.label || "Объект"),
+      sub: msk ? "Не разведано" : (BODY_TYPES[bt]?.label || "Объект"),
       pos: [st.x - CX, 0, st.y - CY],
-      r: 14,
-      spec: null,
-      is3D: false,
+      r: isField ? 24 : 16.5,
+      spec: getCachedSpec(b, si, lay.statics.length),
+      is3D: true,
+      isSphere: false,
       isStar: false,
       isStatic: true,
       body: b
@@ -1333,23 +1672,28 @@ function renderFrame(now, dt) {
   ctx.clearRect(0, 0, vw, vh);
   S3D.hits = [];
 
-  // 2a. Мягкий изумрудный пояс «Зоны обитаемости» и 3D-орбиты (с аккуратным вырезом за 3D-сферами планет!)
+  // 2a. Мягкий изумрудный пояс «Зоны обитаемости» и бесшовные 3D-орбиты (отсечение по точному силуэту сферы — 0 дыр!)
   const sphereMask = [];
   for (const it of bodies3D) {
-    if (!it.isStar && !it.is3D) continue;
+    if (!it.isStar && !it.isSphere) continue;
     const sp = S3D.cam.projectWorld(it.pos[0], it.pos[1], it.pos[2]);
     if (sp.visible && sp.depth > 10) {
-      sphereMask.push({ x: sp.x, y: sp.y, r2: Math.pow(Math.max(8, it.r * sp.scale * 1.03), 2) });
+      sphereMask.push({ x: sp.x, y: sp.y, r: Math.max(5, it.r * sp.scale * 0.98) });
     }
   }
-  const hiddenBehindSphere = (x, y) => {
+
+  // Единая пиксельно-точная маска выреза 3D-сфер: линии орбит подходят вплотную к краю планеты без разрывов и дыр!
+  ctx.save();
+  if (sphereMask.length) {
+    ctx.beginPath();
+    ctx.rect(0, 0, vw, vh);
     for (let k = 0; k < sphereMask.length; k++) {
       const m = sphereMask[k];
-      const dx = x - m.x, dy = y - m.y;
-      if (dx * dx + dy * dy < m.r2) return true;
+      ctx.moveTo(m.x + m.r, m.y);
+      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2, true);
     }
-    return false;
-  };
+    ctx.clip("evenodd");
+  }
 
   for (const gr of lay.groups) {
     const gcx = gr.c[0] - CX, gcz = gr.c[1] - CY;
@@ -1373,18 +1717,23 @@ function renderFrame(now, dt) {
       ctx.restore();
     }
 
-    for (const o of gr.orbits) {
+    for (let oi = 0; oi < gr.orbits.length; oi++) {
+      const o = gr.orbits[oi];
+      const incl = o._incl ?? (((hashStr(o.b.id) % 11) - 5) * 0.018);
       const selO = D.body === o.b.id;
       const hovO = S3D.hoverId === o.b.id;
       const focusedHere = S3D.focusBodyId === o.b.id;
       ctx.save();
       ctx.beginPath();
-      const segs = 96;
+      const segs = 120;
       let penDown = false;
       for (let i = 0; i <= segs; i++) {
         const a = (i / segs) * Math.PI * 2;
-        const p = S3D.cam.projectWorld(gcx + Math.cos(a) * o.r, 0, gcz + Math.sin(a) * o.r);
-        if (p.depth <= 10 || hiddenBehindSphere(p.x, p.y)) {
+        const wx = gcx + Math.sin(a) * o.r;
+        const wz = gcz - Math.cos(a) * o.r;
+        const wy = Math.sin(a + oi) * o.r * incl;
+        const p = S3D.cam.projectWorld(wx, wy, wz);
+        if (p.depth <= 10) {
           penDown = false;
           continue;
         }
@@ -1401,29 +1750,30 @@ function renderFrame(now, dt) {
     }
   }
 
-  // 2a-bis. Кольца спутников вокруг планет + кликабельные маркеры астероидных поясов
+  // 2a-bis. Кольца спутников вокруг планет (также внутри пиксельной маски выреза сфер)
   for (const it of bodies3D) {
     if (!it.isMoon || !it.parentPos || !it.moonOrbR) continue;
     ctx.save();
     ctx.beginPath();
-    const mSeg = 32;
+    const mSeg = 40;
     let pen = false;
     for (let i = 0; i <= mSeg; i++) {
       const a = (i / mSeg) * Math.PI * 2;
       const mp = S3D.cam.projectWorld(
-        it.parentPos[0] + Math.cos(a) * it.moonOrbR,
-        it.parentPos[1],
-        it.parentPos[2] + Math.sin(a) * it.moonOrbR
+        it.parentPos[0] + Math.sin(a) * it.moonOrbR,
+        it.parentPos[1] + Math.sin(a * 2) * 3.5,
+        it.parentPos[2] - Math.cos(a) * it.moonOrbR
       );
-      if (mp.depth <= 10 || hiddenBehindSphere(mp.x, mp.y)) { pen = false; continue; }
+      if (mp.depth <= 10) { pen = false; continue; }
       if (!pen) { ctx.moveTo(mp.x, mp.y); pen = true; } else ctx.lineTo(mp.x, mp.y);
     }
-    ctx.strokeStyle = D.body === it.id ? hexToRgba(vis.accentHex, 0.72) : "rgba(182, 212, 240, 0.22)";
+    ctx.strokeStyle = D.body === it.id ? hexToRgba(vis.accentHex, 0.72) : "rgba(182, 212, 240, 0.24)";
     ctx.lineWidth = D.body === it.id ? 1.15 : 0.75;
     ctx.setLineDash([2, 4]);
     ctx.stroke();
     ctx.restore();
   }
+  ctx.restore();
 
   for (const bl of (lay.belts || [])) {
     const b = bl.b;
@@ -1599,19 +1949,25 @@ function renderFrame(now, dt) {
     const selB = D.body === it.id;
     const hovB = S3D.hoverId === it.id;
 
-    // Не-сферические объекты — детализированные готические орбитальные конструкции с маяками
-    if (!it.isStar && !it.is3D) {
+    // Фоллбек 2D-иконок только если WebGL2 недоступен — при рабочем WebGL2 все объекты рисуются как 3D-модели!
+    if (!S3D.gl && !it.isStar && !it.isSphere) {
       const bt = it.body.system.bodyType;
       const col = bt === "warpGate" ? "#d48cff" : bt === "anomaly" ? "#f06870" : bt === "derelict" ? "#a6b4c4" : "#82d8ff";
       drawOrbitalStructure(ctx, bt, p.x, p.y, Math.max(10.5, Math.min(18, sr * 0.95)), S3D.time, col, selB);
     }
 
     if (selB || hovB) {
+      // Изящные 4 угловые тактические дуги-прицелы вокруг выбранного 3D-тела (не перерезают линию орбиты!)
+      const retR = sr + 6.5;
       ctx.save();
-      ctx.strokeStyle = selB ? vis.accentHex : "rgba(255,244,214,0.78)";
-      ctx.lineWidth = selB ? 1.55 : 1.1;
-      ctx.setLineDash(selB ? [] : [4, 4]);
-      ctx.beginPath(); ctx.arc(p.x, p.y, sr + 8, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = selB ? vis.accentHex : "rgba(255,244,214,0.74)";
+      ctx.lineWidth = selB ? 1.65 : 1.15;
+      for (let q = 0; q < 4; q++) {
+        const a0 = q * Math.PI * 0.5 + 0.24;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, retR, a0, a0 + Math.PI * 0.5 - 0.48);
+        ctx.stroke();
+      }
       ctx.restore();
     }
 
@@ -1648,16 +2004,20 @@ function renderFrame(now, dt) {
     S3D.hits.push({ kind: "body", id: it.id, name: it.name, sub: it.sub, x: p.x, y: p.y, r: Math.max(15, sr + 4) });
   }
 
-  // Корабли в системе: фракционные силуэты + орбитальный ионный след + плавный перелёт от Мандевилля к планете!
-  const ships = fleetList(S3D.ctx.A).filter(f => f.sys === S3D.actorId && !f.inWarp);
+  // Корабли в системе: заметные фракционные силуэты + пульсирующий радар-маяк + яркий плазменный след!
+  if (S3D.shipsCtxRef !== S3D.ctx) {
+    S3D.shipsCtxRef = S3D.ctx;
+    S3D.shipsCache = fleetList(S3D.ctx.A).filter(f => f.sys === S3D.actorId && !f.inWarp);
+  }
+  const ships = S3D.shipsCache;
   ships.forEach((f, idx) => {
     const targetInfo = (f.body && byBodyScreen.get(f.body)) || null;
     const targetWorld = targetInfo?.worldPos || [mainStarPos[0] + 68, 0, mainStarPos[2] - 42];
-    const orbRadW = Math.max(22, (targetInfo?.worldR || 20) + 18 + idx * 12);
+    const orbRadW = Math.max(24, (targetInfo?.worldR || 20) + 20 + idx * 14);
     const orbAng = S3D.time * (0.28 / (1 + idx * 0.2)) + idx * 1.45;
     const destWorld = [
       targetWorld[0] + Math.cos(orbAng) * orbRadW,
-      targetWorld[1] + 4,
+      targetWorld[1] + 5,
       targetWorld[2] + Math.sin(orbAng) * orbRadW
     ];
     let tr = S3D.shipTrack.get(f.id);
@@ -1672,9 +2032,9 @@ function renderFrame(now, dt) {
     const flyU = Math.max(0, Math.min(1, (now - tr.t0) / tr.dur));
     let shipWorld = destWorld;
     let prevWorld = [
-      targetWorld[0] + Math.cos(orbAng - 0.35) * orbRadW,
-      targetWorld[1] + 4,
-      targetWorld[2] + Math.sin(orbAng - 0.35) * orbRadW
+      targetWorld[0] + Math.cos(orbAng - 0.45) * orbRadW,
+      targetWorld[1] + 5,
+      targetWorld[2] + Math.sin(orbAng - 0.45) * orbRadW
     ];
     const sCol = f.color || vis.accentHex;
     if (flyU < 1) {
@@ -1691,7 +2051,6 @@ function renderFrame(now, dt) {
       };
       shipWorld = evalArc(e);
       prevWorld = evalArc(Math.max(0, e - 0.08));
-      // Пунктирная плазменная траектория подлёта от Мандевилля / прошлой планеты
       ctx.save();
       ctx.beginPath();
       for (let s = 0; s <= 16; s++) {
@@ -1699,9 +2058,9 @@ function renderFrame(now, dt) {
         const pp = S3D.cam.projectWorld(pt[0], pt[1], pt[2]);
         if (s === 0) ctx.moveTo(pp.x, pp.y); else ctx.lineTo(pp.x, pp.y);
       }
-      ctx.strokeStyle = hexToRgba(sCol, 0.38 * (1 - flyU * 0.5));
-      ctx.lineWidth = 1.2;
-      ctx.setLineDash([4, 5]);
+      ctx.strokeStyle = hexToRgba(sCol, 0.48 * (1 - flyU * 0.4));
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([5, 5]);
       ctx.stroke();
       ctx.restore();
     }
@@ -1714,33 +2073,59 @@ function renderFrame(now, dt) {
     const heading = Math.hypot(sx - pPrev.x, sy - pPrev.y) > 0.5 ? Math.atan2(sy - pPrev.y, sx - pPrev.x) : -0.48;
     const factionKind = resolveShipFactionKind(f);
     const selS = D.sel?.kind === "ship" && D.sel.id === f.id;
+    const pulseWave = (S3D.time * 0.72 + idx * 0.37) % 1;
 
     ctx.save();
-    // Плазменный ионный след за кормой корабля
+    // Пульсирующая радарная волна (корабль заметен с первого взгляда!)
+    ctx.strokeStyle = hexToRgba(sCol, (1 - pulseWave) * 0.75);
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(sx, sy, 14 + pulseWave * 18, 0, Math.PI * 2); ctx.stroke();
+
+    // Плазменный ионный след за кормой
     const gTail = ctx.createLinearGradient(sx, sy, pPrev.x, pPrev.y);
-    gTail.addColorStop(0, hexToRgba(sCol, 0.72));
+    gTail.addColorStop(0, hexToRgba(sCol, 0.88));
     gTail.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.strokeStyle = gTail;
-    ctx.lineWidth = flyU < 1 ? 2.4 : 1.7;
+    ctx.lineWidth = flyU < 1 ? 3.2 : 2.4;
     ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(pPrev.x, pPrev.y); ctx.stroke();
 
-    ctx.fillStyle = "rgba(6, 10, 18, 0.90)";
-    ctx.strokeStyle = selS ? "#fff4d2" : sCol;
-    ctx.lineWidth = selS ? 1.8 : 1.3;
-    ctx.beginPath(); ctx.arc(sx, sy, 10.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    drawShipGlyph(ctx, sx, sy, 7.2, factionKind, sCol, heading);
-    ctx.font = `600 10px ${FONT_UI}`;
-    ctx.strokeStyle = "rgba(3, 6, 12, 0.94)";
-    ctx.lineWidth = 3.2;
+    // Контрастный медальон и крупный готический силуэт корабля
+    ctx.fillStyle = "rgba(5, 9, 18, 0.94)";
+    ctx.strokeStyle = selS ? "#ffffff" : sCol;
+    ctx.lineWidth = selS ? 2.4 : 1.9;
+    ctx.beginPath(); ctx.arc(sx, sy, 14.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    drawShipGlyph(ctx, sx, sy, 10.2, factionKind, sCol, heading);
+
+    // Чёткая командная плашка имени корабля
+    const lbl = f.name.toUpperCase();
+    ctx.font = `700 10.5px ${FONT_UI}`;
+    const tw = ctx.measureText(lbl).width;
+    const bx = sx + 19, by = sy - 9.5, bw = tw + 18, bh = 19;
+    ctx.fillStyle = "rgba(6, 10, 18, 0.94)";
+    ctx.strokeStyle = selS ? "#ffffff" : hexToRgba(sCol, 0.88);
+    ctx.lineWidth = 1.1;
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+    ctx.fillStyle = sCol;
+    ctx.fillRect(bx + 1, by + 1, 3.5, bh - 2);
+    ctx.fillStyle = "#fff8e8";
     ctx.textAlign = "left";
-    ctx.strokeText(f.name.toUpperCase(), sx + 14, sy + 3.5);
-    ctx.fillStyle = "#f4ebd6";
-    ctx.fillText(f.name.toUpperCase(), sx + 14, sy + 3.5);
+    ctx.textBaseline = "middle";
+    ctx.fillText(lbl, bx + 9, sy + 0.5);
     ctx.restore();
-    S3D.hits.push({ kind: "ship", id: f.id, name: f.name, sub: "Корабль в системе", x: sx, y: sy, r: 16 });
+    S3D.hits.push({ kind: "ship", id: f.id, name: f.name, sub: "Корабль в системе", x: sx, y: sy, r: 20 });
   });
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  // Адаптивный бюджет WebGL DPR для стабильных 60 FPS даже на встроенной графике
+  const fMs = performance.now() - tFrame0;
+  if (fMs > 24) {
+    S3D._slowFrames++;
+    if (S3D._slowFrames > 4 && S3D.glDprCap > 0.85) S3D.glDprCap = Math.max(0.85, S3D.glDprCap - 0.10);
+  } else if (fMs < 14) {
+    S3D._slowFrames = 0;
+    if (S3D.glDprCap < 1.15) S3D.glDprCap = Math.min(1.15, S3D.glDprCap + 0.03);
+  }
 }
 
 function tick(now) {
@@ -1765,8 +2150,12 @@ export function mountSystem3D(host, actor, ctx) {
   lay.actor = actor;
   lay.actorId = actor.id;
   S3D.layout = lay;
+  S3D.shipsCtxRef = null;
+  rebuildSystemSpecs(lay);
 
-  if (S3D.gl && S3D.beltVbo) {
+  const nextBeltSig = `${actor.id}:${(lay.belts || []).map(b => `${b.b.id}:${Math.round(b.r)}`).join(",")}:${Math.round(lay.ext || 0)}`;
+  if (S3D.gl && S3D.beltVbo && S3D.beltSig !== nextBeltSig) {
+    S3D.beltSig = nextBeltSig;
     const built = buildBeltBuffer(lay);
     S3D.beltCount = built.count;
     S3D.gl.bindBuffer(S3D.gl.ARRAY_BUFFER, S3D.beltVbo);

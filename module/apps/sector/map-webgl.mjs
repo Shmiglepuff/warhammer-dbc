@@ -127,62 +127,51 @@ void main() {
   float skyGrad = clamp(0.5 + rd.y * 0.45, 0.0, 1.0);
   vec3 bgBase = mix(uBgColor * 0.62, uBgColor * 1.06, skyGrad);
 
-  // Быстрый 2-слойный галактический диск + аналитический слой y=0 + 3D вертикальные сияния-завесы вверх (+y) для зон
+  // Быстрый 1-слойный спиральный диск на y=0 + 3D вертикальные сияния-завесы вверх (+y) для зон
   float seedAng = fract(uSeed * 0.00137) * 6.28318;
   vec2 seedOff = vec2(fract(uSeed * 0.0193) * 37.0, fract(uSeed * 0.0317) * 41.0);
   float tAnim = uTime * 0.014;
-  float slabH = uDiskScale * 0.026;
 
   if (rd.y < -0.012) {
     float invDy = 1.0 / rd.y;
     float grazing = smoothstep(0.015, 0.16, -rd.y);
 
-    // 2 глубинных слоя спирального диска — концентрированное ядро и глубокий тёмный космос вокруг
-    for (int i = 0; i < 2; i++) {
-      float yOff = (i == 0) ? (slabH * 0.55) : (-slabH * 0.55);
-      float tL = (yOff - ro.y) * invDy;
-      if (tL <= 8.0 || tL > uDiskScale * 9.0) continue;
-      vec2 hitXZ = (ro + rd * tL).xz;
-      vec2 p = hitXZ / uDiskScale;
-      vec2 g = p - vec2(0.06, -0.05);
-      float r = length(g);
-      if (r > 1.08) continue;
-
-      float radialEnv = exp(-r * r * 4.2) * (1.0 - smoothstep(0.18, 1.04, r));
-      float ang = atan(g.y, g.x) + seedAng;
-      float twist = log(r + 0.20) * (2.75 * max(0.18, uSpiralGain));
-      float armWave1 = 0.5 + 0.5 * cos(2.0 * (ang + twist));
-      float armWave2 = 0.5 + 0.5 * cos(3.0 * (ang + twist * 0.84) + 1.5);
-      float armMask = mix(
-        0.44,
-        pow(max(1e-4, armWave1), 2.35) * 0.88 + pow(max(1e-4, armWave2), 2.8) * 0.36,
-        clamp(uSpiralGain, 0.0, 1.0)
-      );
-
-      vec2 layerShift = (i == 0) ? vec2(0.08, -0.06) : vec2(-0.11, 0.09);
-      vec2 nUv = g * 3.55 + seedOff + layerShift + vec2(tAnim, -tAnim * 0.65);
-      vec2 dWarpUv = vec2(fbm(nUv * 1.25), fbm(nUv * 1.25 + vec2(5.2, 1.3)));
-      float nCloud = fbm(nUv + dWarpUv * 1.05);
-      float nFine = ridgedFbm(nUv * 2.95 - dWarpUv * 0.82);
-      float dustLane = smoothstep(0.28, 0.72, fbm(nUv * 3.35 + dWarpUv * 0.90 + vec2(3.4, -2.1)));
-
-      float coreGlow = exp(-r * r * 14.0) * (0.40 + 0.60 * nCloud);
-      float wisp = smoothstep(0.40, 0.88, nCloud * 0.44 + nFine * 0.58);
-      float nebulaDens = radialEnv * armMask * wisp * mix(1.0, 0.06, dustLane * 0.90);
-
-      float layerW = (i == 0) ? 0.48 : 0.38;
-      vec3 galCol = mix(uArmColor * 0.68, uCoreColor * 0.96, clamp(coreGlow * 1.55 + nFine * 0.26, 0.0, 1.0));
-      vec3 emit = galCol * (nebulaDens * 0.14 + coreGlow * 0.14) * uNebulaGain * layerW * grazing;
-      float ext = (nebulaDens * 0.28 + dustLane * 0.52 * radialEnv) * layerW * grazing;
-
-      accum += trans * emit;
-      trans *= exp(-ext);
-    }
-
-    // Точное пересечение с галактической плоскостью y = 0 (маяк, провал тьмы, базовая детализация зон и ореолы звёзд)
+    // Точное пересечение с галактической плоскостью y = 0 (спиральный диск, маяк, провал тьмы, зоны и ореолы звёзд)
     float tPlane = -ro.y * invDy;
     if (tPlane > 8.0 && tPlane < uDiskScale * 9.0) {
       vec2 hitXZ = (ro + rd * tPlane).xz;
+
+      // Единый чёткий спиральный диск галактики (2.5x быстрее 2-слойного, без мыла)
+      vec2 p = hitXZ / uDiskScale;
+      vec2 g = p - vec2(0.06, -0.05);
+      float r = length(g);
+      if (r < 1.08) {
+        float radialEnv = exp(-r * r * 4.2) * (1.0 - smoothstep(0.18, 1.04, r));
+        float ang = atan(g.y, g.x) + seedAng;
+        float twist = log(r + 0.20) * (2.75 * max(0.18, uSpiralGain));
+        float armWave1 = 0.5 + 0.5 * cos(2.0 * (ang + twist));
+        float armWave2 = 0.5 + 0.5 * cos(3.0 * (ang + twist * 0.84) + 1.5);
+        float armMask = mix(
+          0.44,
+          pow(max(1e-4, armWave1), 2.35) * 0.88 + pow(max(1e-4, armWave2), 2.8) * 0.36,
+          clamp(uSpiralGain, 0.0, 1.0)
+        );
+        vec2 nUv = g * 3.55 + seedOff + vec2(tAnim, -tAnim * 0.65);
+        vec2 dWarpUv = vec2(fbm(nUv * 1.25), fbm(nUv * 1.25 + vec2(5.2, 1.3)));
+        float nCloud = fbm(nUv + dWarpUv * 1.05);
+        float nFine = ridgedFbm(nUv * 2.95 - dWarpUv * 0.82);
+        float dustLane = smoothstep(0.28, 0.72, nCloud * 0.58 + dWarpUv.x * 0.42);
+
+        float coreGlow = exp(-r * r * 14.0) * (0.42 + 0.58 * nCloud);
+        float wisp = smoothstep(0.38, 0.88, nCloud * 0.44 + nFine * 0.58);
+        float nebulaDens = radialEnv * armMask * wisp * mix(1.0, 0.08, dustLane * 0.88);
+
+        vec3 galCol = mix(uArmColor * 0.68, uCoreColor * 0.96, clamp(coreGlow * 1.55 + nFine * 0.28, 0.0, 1.0));
+        vec3 emit = galCol * (nebulaDens * 0.14 + coreGlow * 0.14) * uNebulaGain * 0.86 * grazing;
+        float ext = (nebulaDens * 0.26 + dustLane * 0.46 * radialEnv) * 0.86 * grazing;
+        accum += trans * emit;
+        trans *= exp(-ext);
+      }
 
       // Сфокусированный луч Маяка Навигаторов / Астрономикона (тонкий луч без мутного пятна)
       if (uBeaconPos.z > 0.01) {
@@ -233,8 +222,12 @@ void main() {
           float isoRad = clamp(min(rad.x, rad.y) * 1.45, 52.0, 220.0);
           vec2 wq = lp / isoRad;
           vec2 zUv = wq * 2.15 + vec2(mt.w * 7.3, mt.w * 11.7);
-          vec2 zDom = vec2(fbm(zUv), fbm(zUv + vec2(4.7, 2.3)));
-          float zWarp = fbm(zUv + zDom * 0.95 + vec2(tAnim * 1.5, -tAnim * 1.1));
+          vec2 zDom = (kind == 1 || kind == 3)
+            ? vec2(fbm(zUv), fbm(zUv + vec2(4.7, 2.3)))
+            : vec2(0.0);
+          float zWarp = (kind == 1 || kind == 3)
+            ? fbm(zUv + zDom * 0.95 + vec2(tAnim * 1.5, -tAnim * 1.1))
+            : fbm(zUv + vec2(tAnim * 0.5, -tAnim * 0.4));
           float dWarp = sdf + (zWarp - 0.5) * 0.34;
           float mask = (1.0 - smoothstep(-0.34, 0.22, dWarp)) * grazing;
           if (mask <= 0.002) continue;
@@ -367,13 +360,13 @@ void main() {
           float zDensA = clamp(abs(mt.z), 0.15, 2.20);
           float sizeH = clamp(zMinor / (uDiskScale * 0.115), 0.36, 1.0);
           float hScale = ((kind == 4) ? 0.76 : 1.0) * sizeH * clamp(0.68 + zDensA * 0.32, 0.70, 1.38);
-          float ds = spanU * (2.35 / 14.0) * zDensA * grazing;
+          float ds = spanU * (2.35 / 8.0) * zDensA * grazing;
           float ribLo = mix(0.42, 0.16, clamp(zDensA * 0.50, 0.0, 1.0));
           float riftScale = (kind == 1) ? clamp(uEraRift, 0.16, 1.65) : 1.0;
           vec2 zSeed = vec2(mt.w * 7.3, mt.w * 11.7);
 
-          for (int s = 0; s < 14; s++) {
-            float u = mix(u0, u1, (float(s) + subJit) / 14.0);
+          for (int s = 0; s < 8; s++) {
+            float u = mix(u0, u1, (float(s) + subJit) / 8.0);
             float yFrac = clamp(mix(yTop, yBot, u) / auroraH, 0.0, 1.0);
             vec2 q = mix(qTop, qBot, u);
             float sdfA = (0.5 - texture(uZoneMask, vec3(q * 0.5 + 0.5, float(z))).r) * 2.0;
@@ -579,7 +572,7 @@ void main() {
 
   vKind = 0.0;
   float brightTail = pow(max(1e-4, seed), 13.0);
-  float basePt = (rawSz * 1380.0 / clip.w) * uDpr;
+  float basePt = (rawSz * 1480.0 / clip.w) * uDpr;
   float minPt = 1.15 * uDpr;
   float maxPt = (2.8 + brightTail * 6.8) * uDpr;
   float clamped = clamp(basePt, 0.28, maxPt);
@@ -744,10 +737,10 @@ function makeRng(seed) {
 function buildStarFieldData(cw, ch, seed, starDensity, spiralGain) {
   const rng = makeRng(seed);
   const diskScale = Math.max(cw, ch) * 0.68;
-  const nDisk = Math.round(22000 * starDensity);
-  const nClusters = Math.round(540 * Math.min(1.4, Math.max(0.5, starDensity)));
-  const nBg = Math.round(3600 * Math.min(1.4, Math.max(0.5, starDensity)));
-  const nDust = Math.round(650 * Math.min(1.3, Math.max(0.4, starDensity)));
+  const nDisk = Math.round(10500 * starDensity);
+  const nClusters = Math.round(360 * Math.min(1.4, Math.max(0.5, starDensity)));
+  const nBg = Math.round(1800 * Math.min(1.4, Math.max(0.5, starDensity)));
+  const nDust = Math.round(360 * Math.min(1.3, Math.max(0.4, starDensity)));
   const total = nDisk + nClusters + nBg + nDust;
   const data = new Float32Array(total * 6);
   const seedAng = ((seed * 0.00137) % 1) * Math.PI * 2;
@@ -857,7 +850,7 @@ export class HololithWebGL {
     this.ctx2d = null;
     this.fallback2d = false;
     this.disposed = false;
-    this.dprCap = 1.5;
+    this.dprCap = 1.25;
     this._slowFrames = 0;
     this.width = 0;
     this.height = 0;
@@ -1007,8 +1000,8 @@ export class HololithWebGL {
     this._destroyFbo(this.fboBloomA);
     this._destroyFbo(this.fboBloomB);
     this.fboScene = this._makeFbo(pw, ph);
-    const bw = Math.max(32, pw >> 1);
-    const bh = Math.max(32, ph >> 1);
+    const bw = Math.max(32, pw >> 2);
+    const bh = Math.max(32, ph >> 2);
     this.fboBloomA = this._makeFbo(bw, bh);
     this.fboBloomB = this._makeFbo(bw, bh);
     return effDpr;
@@ -1303,18 +1296,16 @@ export class HololithWebGL {
       const pbl = this.progs.blur;
       gl.useProgram(pbl.prog);
       gl.uniform1i(pbl.u.uTex, 0);
-      for (let pass = 0; pass < 2; pass++) {
-        const spread = pass === 0 ? 1.0 : 1.75;
-        gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboBloomB.fbo);
-        gl.bindTexture(gl.TEXTURE_2D, this.fboBloomA.tex);
-        gl.uniform2f(pbl.u.uDir, spread / this.fboBloomA.w, 0);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      const spread = 1.35;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboBloomB.fbo);
+      gl.bindTexture(gl.TEXTURE_2D, this.fboBloomA.tex);
+      gl.uniform2f(pbl.u.uDir, spread / this.fboBloomA.w, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-        gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboBloomA.fbo);
-        gl.bindTexture(gl.TEXTURE_2D, this.fboBloomB.tex);
-        gl.uniform2f(pbl.u.uDir, 0, spread / this.fboBloomA.h);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
-      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboBloomA.fbo);
+      gl.bindTexture(gl.TEXTURE_2D, this.fboBloomB.tex);
+      gl.uniform2f(pbl.u.uDir, 0, spread / this.fboBloomA.h);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
 
     // 3. Финальный композитинг (ACES + виньетка + дизеринг)
@@ -1360,16 +1351,16 @@ export class HololithWebGL {
     ctx.globalAlpha = 1;
   }
 
-  /** Адаптивная подстройка бюджета частиц и DPR по реальному времени кадра (60 FPS на отдалении). */
+  /** Адаптивная подстройка бюджета частиц и DPR по реальному времени кадра (60 FPS без фризов). */
   reportFrameMs(ms) {
-    if (ms > 28) {
+    if (ms > 24) {
       this._slowFrames = (this._slowFrames || 0) + 1;
-      this.starBudgetScale = Math.max(0.48, this.starBudgetScale - 0.08);
-      if (this._slowFrames > 6 && ms > 36) this.dprCap = Math.max(1.0, this.dprCap - 0.15);
-    } else if (ms < 19) {
+      this.starBudgetScale = Math.max(0.45, this.starBudgetScale - 0.10);
+      if (this._slowFrames > 4) this.dprCap = Math.max(0.75, this.dprCap - 0.15);
+    } else if (ms < 15) {
       this._slowFrames = 0;
       if (this.starBudgetScale < 1.0) this.starBudgetScale = Math.min(1.0, this.starBudgetScale + 0.03);
-      if (this.dprCap < 1.5) this.dprCap = Math.min(1.5, this.dprCap + 0.05);
+      if (this.dprCap < 1.25) this.dprCap = Math.min(1.25, this.dprCap + 0.04);
     }
   }
 

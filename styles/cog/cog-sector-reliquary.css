@@ -818,16 +818,12 @@ body:has(#wh-sector.open) :is(#context-menu, .wh-extr-menu) {
   box-shadow: inset 0 0 10px var(--sx-rim-glow);
 }
 #wh-sector .sx-editbtn.on {
-  border: 0 solid transparent !important;
-  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
-  border-image-slice: 26 34 26 34 fill !important;
-  border-image-width: 6px 8px !important;
-  border-image-repeat: stretch !important;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--sx-acc) 30%, rgba(12, 20, 18, 0.92)), rgba(6, 10, 12, 0.96)) !important;
-  color: #ffffff !important;
-  text-shadow: 0 1px 4px #000000, 0 0 8px color-mix(in srgb, var(--sx-acc) 55%, transparent);
-  box-shadow: inset 0 0 16px color-mix(in srgb, var(--sx-acc) 32%, transparent), 0 0 14px color-mix(in srgb, var(--sx-acc) 48%, transparent);
-  filter: brightness(1.14);
+  border: 1px solid var(--sx-acc-hi);
+  border-image: none;
+  background: var(--sx-on-bg);
+  color: var(--sx-on-fg);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+  box-shadow: inset 0 0 0 1px var(--sx-acc-dim), 0 0 12px var(--sx-acc-glow);
 }
 #wh-sector .sx-editbtn.on i {
   color: var(--sx-acc-hi, #7ef5bc);
@@ -6302,3 +6298,622 @@ html.wh-anim-off #wh-sector :is(
 #wh-sector .sx-sys-ed-sel .sx-edit-checks {
   margin-top: 2px;
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   13. ТАКТИЧЕСКИЙ ГОЛОЛИТ HUD (ЧИСТЫЙ АРХИТЕКТУРНЫЙ ИНТЕРФЕЙС БЕЗ 9-SLICE МЫЛА)
+   Единый чёткий обсидианово-латунный язык для всех 7 тем (Империум / Ночь / Хаос).
+   Без растровых рамок и тяжёлых GPU-фильтров — максимальная читаемость и FPS.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── 13.1. Строгая верхняя командная панель (.sx-head) ── */
+#wh-sector .sx-head {
+  min-height: 48px;
+  padding: 6px 14px;
+  gap: 10px;
+  border-bottom: 1px solid var(--sx-edge);
+  background: linear-gradient(180deg, var(--sx-head-0) 0%, var(--sx-head-1) 100%);
+  box-shadow: inset 0 1px 0 var(--sx-acc-dim), 0 6px 18px rgba(0, 0, 0, 0.62);
+}
+#wh-sector :is(.sx-crest, .sx-crest-ph) {
+  width: 34px;
+  height: 34px;
+  padding: 4px;
+  border: 1px solid var(--sx-edge);
+  border-radius: 2px;
+  background: var(--sx-well);
+  box-shadow: inset 0 0 10px var(--sx-acc-dim);
+}
+#wh-sector .sx-title-t small {
+  font-size: calc(8.5px + var(--wfz, 0px));
+  letter-spacing: 0.22em;
+  color: var(--sx-acc);
+  opacity: 0.9;
+}
+#wh-sector .sx-title-t b {
+  font-size: 16.5px;
+  letter-spacing: 0.08em;
+}
+
+/* Селектор сектора, статистика и поиск — единая высота 30px, 1px обводка */
+#wh-sector :is(.sx-sec-pick, .sx-sec-add, .sx-search, .sx-close-btn, .sx-editbtn) {
+  height: 30px;
+  border-image: none;
+  border: 1px solid var(--sx-edge-soft);
+  border-radius: 2px;
+  background: var(--sx-well);
+  box-shadow: none;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+#wh-sector .sx-sec-pick {
+  padding: 0 24px 0 10px;
+  font: 700 calc(12.5px + var(--wfz, 0px)) var(--f-engrave);
+  letter-spacing: 0.05em;
+  color: var(--sx-ink-hi);
+}
+#wh-sector .sx-sec-pick:hover,
+#wh-sector .sx-sec-pick:focus {
+  border-color: var(--sx-acc);
+  color: #ffffff;
+  box-shadow: 0 0 0 1px var(--sx-acc-dim);
+}
+#wh-sector .sx-sec-add {
+  width: 30px;
+  color: var(--sx-edge-hi);
+}
+#wh-sector .sx-sec-add:hover {
+  border-color: var(--sx-acc-hi);
+  background: var(--sx-bg-2);
+  color: #ffffff;
+}
+#wh-sector .sx-stats {
+  gap: 4px;
+}
+#wh-sector .sx-stats span {
+  padding: 4px 9px;
+  border-image: none;
+  border: 1px solid var(--sx-edge-soft);
+  border-radius: 2px;
+  background: rgba(5, 9, 15, 0.58);
+}
+#wh-sector .sx-search {
+  padding: 0 10px;
+  gap: 7px;
+}
+#wh-sector .sx-search:focus-within {
+  border-color: var(--sx-acc);
+  box-shadow: 0 0 0 1px var(--sx-acc-dim);
+}
+
+/* Сегментные вкладки (Карта / Протекторат) без растровых плашек */
+#wh-sector .sx-tabs {
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--sx-edge-soft);
+  border-radius: 2px;
+  background: var(--sx-well);
+}
+#wh-sector .sx-tabs a {
+  height: 26px;
+  padding: 0 13px;
+  border: 1px solid transparent;
+  border-radius: 1px;
+  background: transparent;
+  color: var(--sx-ink-dim);
+  font-size: calc(11px + var(--wfz, 0px));
+  letter-spacing: 0.1em;
+}
+#wh-sector .sx-tabs a::before {
+  display: none;
+}
+#wh-sector .sx-tabs a:hover {
+  color: var(--sx-ink-hi);
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: none;
+}
+#wh-sector .sx-tabs a.active {
+  color: var(--sx-on-fg);
+  border-color: var(--sx-acc);
+  background: var(--sx-on-bg);
+  box-shadow: inset 0 -2px 0 var(--sx-acc-hi);
+}
+#wh-sector .sx-editbtn {
+  padding: 0 12px;
+  border-color: var(--sx-edge);
+  color: var(--sx-edge-hi);
+  font-size: calc(11px + var(--wfz, 0px));
+  letter-spacing: 0.09em;
+}
+#wh-sector .sx-editbtn:hover {
+  border-color: var(--sx-acc-hi);
+  background: var(--sx-bg-2);
+  color: #ffffff;
+  box-shadow: none;
+}
+#wh-sector .sx-editbtn.on {
+  border-color: var(--sx-acc-hi);
+  background: var(--sx-on-bg);
+  color: var(--sx-on-fg);
+  box-shadow: inset 0 0 0 1px var(--sx-acc-dim), 0 0 12px var(--sx-acc-glow);
+  filter: none;
+}
+#wh-sector .sx-editbtn.on:hover {
+  filter: none;
+  border-color: #ffffff;
+}
+#wh-sector .sx-close-btn {
+  padding: 0 11px;
+  color: var(--sx-ink-dim);
+}
+#wh-sector .sx-close-btn:hover {
+  border-color: var(--sx-edge-hi);
+  background: var(--sx-bg-2);
+  color: #ffffff;
+  box-shadow: none;
+}
+
+/* ── 13.2. Минималистичный тактический картуш вместо гигантского баннера ── */
+#wh-sector .sx-cartouche {
+  left: 12px;
+  top: 10px;
+}
+#wh-sector .sx-cart-in {
+  min-width: 0;
+  max-width: 320px;
+  gap: 1px;
+  padding: 8px 14px 8px 13px;
+  border: 1px solid var(--sx-edge-soft);
+  border-left: 2.5px solid var(--sx-acc);
+  border-radius: 2px;
+  background: rgba(5, 9, 16, 0.86);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.62);
+}
+#wh-sector .sx-cart-in small {
+  font-size: calc(8.5px + var(--wfz, 0px));
+  letter-spacing: 0.18em;
+  color: var(--sx-acc);
+}
+#wh-sector .sx-cart-in b {
+  font-size: 15.5px;
+  letter-spacing: 0.1em;
+  color: var(--sx-ink-hi);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+#wh-sector .sx-cart-in em {
+  font-size: calc(10px + var(--wfz, 0px));
+  color: var(--sx-ink-dim);
+}
+#wh-sector .sx-back {
+  margin-top: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border-image: none;
+  border: 1px solid var(--sx-edge);
+  border-radius: 2px;
+  background: rgba(5, 9, 16, 0.92);
+  color: var(--sx-edge-hi);
+  font-size: calc(10.5px + var(--wfz, 0px));
+  letter-spacing: 0.1em;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.68);
+}
+#wh-sector .sx-back:hover {
+  border-color: var(--sx-acc-hi);
+  background: var(--sx-bg-2);
+  color: #ffffff;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.78), 0 0 10px var(--sx-acc-dim);
+}
+
+/* ── 13.3. Плавающие доки карты (.sx-overlays, .sx-mapctl, .sv-ctl, .sx-leg, .sx-hint, .sv-hover) ── */
+#wh-sector .sx-overlays {
+  gap: 2px;
+  padding: 3px;
+  border-image: none;
+  border: 1px solid var(--sx-edge-soft);
+  border-radius: 2px;
+  background: rgba(5, 9, 16, 0.88);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.65);
+}
+#wh-sector .sx-ov-btn {
+  height: 28px;
+  padding: 0 10px;
+  border-image: none;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--sx-ink-dim);
+  font-size: calc(10.5px + var(--wfz, 0px));
+  letter-spacing: 0.06em;
+  box-shadow: none;
+  transition: color 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+}
+#wh-sector .sx-ov-btn:hover {
+  color: var(--sx-ink-hi);
+  border-color: var(--sx-edge-soft);
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: none;
+}
+#wh-sector .sx-ov-btn.on {
+  color: var(--sx-on-fg);
+  border-color: var(--sx-acc);
+  background: var(--sx-on-bg);
+  box-shadow: none;
+}
+#wh-sector .sx-ov-btn.sx-ov-edit {
+  border-color: var(--sx-edge-soft);
+  background: rgba(255, 255, 255, 0.02);
+  box-shadow: none;
+}
+#wh-sector .sx-ov-btn.sx-ov-edit.on {
+  border-color: var(--sx-acc-hi);
+  background: var(--sx-on-bg);
+  color: #ffffff;
+  box-shadow: 0 0 10px var(--sx-acc-dim);
+}
+#wh-sector .sx-ov-btn.sx-engine-btn {
+  border-color: var(--sx-edge-soft);
+}
+#wh-sector .sx-ov-btn.sx-engine-btn.on {
+  border-color: var(--sx-edge);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--sx-edge-hi);
+}
+#wh-sector .sx-ov-btn.sx-engine-btn.on i {
+  color: var(--sx-acc-hi);
+}
+
+#wh-sector .sx-mapctl a,
+#wh-sector .sv-ctl a {
+  width: 30px;
+  height: 30px;
+  border-image: none;
+  border: 1px solid var(--sx-edge-soft);
+  border-radius: 2px;
+  background: rgba(5, 9, 16, 0.88);
+  color: var(--sx-ink);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.62);
+  transition: color 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+}
+#wh-sector .sx-mapctl a:hover,
+#wh-sector .sv-ctl a:hover {
+  border-color: var(--sx-acc-hi);
+  background: var(--sx-bg-2);
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.72);
+}
+#wh-sector .sx-mapwrap.is-hololith .sx-mapctl a.on {
+  border-color: var(--sx-acc);
+  background: var(--sx-on-bg);
+  color: var(--sx-on-fg);
+  box-shadow: none;
+}
+
+#wh-sector .sx-leg-btn {
+  height: 28px;
+  padding: 0 12px;
+  border-image: none;
+  border: 1px solid var(--sx-edge-soft);
+  border-radius: 2px;
+  background: rgba(5, 9, 16, 0.88);
+  color: var(--sx-ink);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.62);
+}
+#wh-sector .sx-leg-btn:hover,
+#wh-sector .sx-leg-btn.on {
+  border-color: var(--sx-acc);
+  background: var(--sx-bg-2);
+  color: #ffffff;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.72);
+}
+#wh-sector .sx-leg-body {
+  padding: 11px 14px 12px;
+  border-image: none;
+  border: 1px solid var(--sx-edge);
+  border-top: 2px solid var(--sx-acc);
+  border-radius: 2px;
+  background: rgba(5, 9, 16, 0.95);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.82);
+}
+#wh-sector .sx-ruler-box {
+  padding: 6px 12px;
+  border-image: none;
+  border: 1px solid var(--sx-edge);
+  border-left: 2.5px solid var(--sx-ruler);
+  border-radius: 2px;
+  background: rgba(5, 9, 16, 0.92);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.72);
+}
+#wh-sector .sx-hint {
+  padding: 6px 12px;
+  border-image: none;
+  border: 1px solid var(--sx-edge);
+  border-left: 2.5px solid var(--sx-acc);
+  border-radius: 2px;
+  background: rgba(5, 9, 16, 0.92);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.75);
+}
+#wh-sector .sv-hover {
+  padding: 9px 12px;
+  border-image: none;
+  border: 1px solid var(--sx-edge);
+  border-top: 2px solid var(--sx-acc);
+  border-radius: 2px;
+  background: rgba(5, 9, 16, 0.95);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.85);
+}
+
+/* ── 13.4. Нижний тактический мостик флота (.sx-helm) ── */
+#wh-sector .sx-helm {
+  padding: 5px 10px;
+  border-image: none;
+  border: 1px solid var(--sx-edge);
+  border-bottom: 2px solid var(--sx-acc);
+  border-radius: 2px;
+  background: rgba(5, 9, 16, 0.92);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.76);
+}
+#wh-sector .sx-helm-acts button {
+  height: 26px;
+  padding: 0 10px;
+  border-image: none;
+  border: 1px solid var(--sx-edge-soft);
+  border-radius: 2px;
+  background: var(--sx-well);
+  color: var(--sx-ink);
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+#wh-sector .sx-helm-acts button:hover {
+  filter: none;
+  border-color: var(--sx-acc-hi);
+  background: var(--sx-bg-2);
+  color: #ffffff;
+}
+#wh-sector .sx-helm-acts button.go,
+#wh-sector .sx-helm-acts button.on {
+  border-color: var(--sx-acc);
+  background: var(--sx-on-bg);
+  color: var(--sx-on-fg);
+}
+#wh-sector .sx-helm-acts button.bad {
+  border-color: color-mix(in srgb, var(--sx-danger) 55%, var(--sx-edge-soft));
+}
+#wh-sector .sx-helm-acts button.bad:hover {
+  border-color: var(--sx-danger);
+  background: var(--sx-danger-bg);
+}
+
+/* ── 13.5. Боковые панели (.sx-tools, .sx-archive, .sx-insp) — чистый обсидиан ── */
+#wh-sector .sx-tools {
+  border-right: 1px solid var(--sx-edge);
+  background: linear-gradient(180deg, var(--sx-bg-1) 0%, var(--sx-bg-0) 100%);
+  box-shadow: none;
+}
+#wh-sector .sx-tool {
+  border-image: none;
+  border: 1px solid var(--sx-edge-soft);
+  border-radius: 2px;
+  background: var(--sx-well);
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+#wh-sector .sx-tool:hover {
+  border-color: var(--sx-edge-hi);
+  background: var(--sx-bg-2);
+  color: #ffffff;
+  box-shadow: none;
+}
+#wh-sector .sx-tool.active {
+  border-color: var(--sx-acc);
+  background: var(--sx-on-bg);
+  color: var(--sx-on-fg);
+  box-shadow: none;
+}
+#wh-sector .sx-archive {
+  border-right: 1px solid var(--sx-edge);
+  background: linear-gradient(180deg, var(--sx-bg-1) 0%, var(--sx-bg-0) 100%);
+  box-shadow: none;
+}
+#wh-sector .sx-ar-head {
+  border-bottom: 1px solid var(--sx-edge);
+  background: linear-gradient(180deg, var(--sx-head-0), var(--sx-head-1));
+  box-shadow: inset 0 1px 0 var(--sx-acc-dim);
+}
+#wh-sector .sx-insp {
+  border-left: 1px solid var(--sx-edge);
+  background: linear-gradient(180deg, var(--sx-bg-1) 0%, var(--sx-bg-0) 100%);
+  box-shadow: none;
+}
+#wh-sector .ix-head {
+  padding: 11px 13px 0;
+  border-bottom: 1px solid var(--sx-edge);
+  background: linear-gradient(180deg, var(--sx-head-0), var(--sx-head-1));
+  box-shadow: none;
+}
+#wh-sector :is(.ix-seal, .ix-sw, .ix-img) {
+  width: 40px;
+  height: 40px;
+  padding: 4px;
+  border: 1px solid var(--sx-edge);
+  border-radius: 2px;
+  background: var(--sx-well);
+}
+#wh-sector .ix-acts button {
+  height: 36px;
+  border-image: none;
+  border: 1px solid var(--sx-edge-soft);
+  border-radius: 2px;
+  background: var(--sx-well);
+  color: var(--sx-ink);
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+#wh-sector .ix-acts button:hover {
+  border-color: var(--sx-edge-hi);
+  background: var(--sx-bg-2);
+  color: #ffffff;
+  box-shadow: none;
+}
+#wh-sector .ix-acts button.pri {
+  border-color: var(--sx-acc);
+  background: var(--sx-on-bg);
+  color: var(--sx-on-fg);
+  box-shadow: none;
+}
+#wh-sector .ix-acts button.pri:hover {
+  border-color: var(--sx-acc-hi);
+  box-shadow: 0 0 10px var(--sx-acc-dim);
+}
+#wh-sector .ix-acts button.on {
+  border-color: var(--sx-acc);
+  background: var(--sx-acc-dim);
+  color: #ffffff;
+  box-shadow: none;
+}
+#wh-sector .ix-acts button.bad {
+  border-color: color-mix(in srgb, var(--sx-danger) 55%, var(--sx-edge-soft));
+  background: var(--sx-danger-bg);
+  color: var(--sx-danger);
+  box-shadow: none;
+}
+#wh-sector .ix-sec h4,
+#wh-sector .sx-insp h4,
+#wh-sector .sx-balgrp h4 {
+  padding: 5px 8px 4px;
+  border-image: none;
+  border: none;
+  border-left: 2px solid var(--sx-acc);
+  border-bottom: 1px solid var(--sx-edge-soft);
+  background: rgba(255, 255, 255, 0.02);
+  font-size: calc(10.5px + var(--wfz, 0px));
+  letter-spacing: 0.14em;
+}
+#wh-sector :is(.ix-kpis span, .sx-kpis span, .sx-res span) {
+  border-image: none;
+  border: 1px solid var(--sx-edge-soft);
+  border-radius: 2px;
+  background: rgba(5, 9, 16, 0.72);
+}
+#wh-sector :is(.ix-grp, .ix-card, .ix-filter, .sx-desc, .ix-note.call, .sx-callout, .ix-note.rule, .sx-course-box, .ix-art-card, .px-contract, .px-edict, .px-hist, .px-crisis-card) {
+  border-image: none;
+  border: 1px solid var(--sx-edge-soft);
+  border-radius: 2px;
+  background: rgba(5, 9, 16, 0.78);
+}
+#wh-sector .ix-art-card {
+  background: radial-gradient(circle at 46% 42%, var(--sx-bg-2) 0%, var(--sx-bg-0) 70%, #020305 100%);
+  border-color: var(--sx-edge);
+}
+#wh-sector :is(.sx-desc, .ix-note.rule) {
+  border-left: 2.5px solid var(--sx-acc);
+  box-shadow: none;
+}
+#wh-sector .ix-card {
+  border-left: 2.5px solid var(--c, var(--sx-edge));
+  box-shadow: none;
+}
+#wh-sector .ix-card:hover {
+  border-color: var(--sx-edge-hi);
+  background: rgba(12, 20, 32, 0.88);
+  box-shadow: none;
+}
+#wh-sector .sx-fld :is(input[type="text"], input[type="number"], select, textarea),
+#wh-sector .sx-shipplace :is(select, input[type="text"]),
+#wh-sector .px-edict select {
+  border-image: none;
+  border: 1px solid var(--sx-edge-soft);
+  border-radius: 2px;
+  background: rgba(4, 8, 14, 0.90);
+  padding: 4px 8px;
+}
+#wh-sector .sx-fld :is(input, select, textarea):focus,
+#wh-sector .px-edict select:focus,
+#wh-sector .sx-shipplace select:focus {
+  border-color: var(--sx-acc);
+  box-shadow: 0 0 0 1px var(--sx-acc-dim);
+}
+#wh-sector .sx-btns button,
+#wh-sector .sx-shipplace button,
+#wh-sector .px-cr-opts button {
+  border-image: none;
+  border: 1px solid var(--sx-edge-soft);
+  border-radius: 2px;
+  background: var(--sx-well);
+  color: var(--sx-ink);
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+#wh-sector .sx-btns button:hover,
+#wh-sector .sx-shipplace button:hover,
+#wh-sector .px-cr-opts button:hover {
+  border-color: var(--sx-edge-hi);
+  background: var(--sx-bg-2);
+  color: #ffffff;
+  box-shadow: none;
+}
+#wh-sector .sx-btns button.go,
+#wh-sector .sx-shipplace button.go {
+  border-color: var(--sx-acc);
+  background: var(--sx-on-bg);
+  color: var(--sx-on-fg);
+}
+#wh-sector .sx-btns button.bad {
+  border-color: color-mix(in srgb, var(--sx-danger) 55%, var(--sx-edge-soft));
+  background: var(--sx-danger-bg);
+  color: var(--sx-danger);
+}
+
+/* ── 13.6. Диалоги (Астрокартографический конструктор и др.) и контекстное меню ── */
+.warhammer-dbc.wh-sx-dlg {
+  border-image: none;
+  border: 1px solid var(--sx-edge);
+  border-radius: 3px;
+  background: var(--sx-bg-0);
+  box-shadow: 0 20px 54px rgba(0, 0, 0, 0.88);
+}
+.warhammer-dbc.wh-sx-dlg .window-header {
+  background: linear-gradient(180deg, var(--sx-head-0), var(--sx-head-1));
+  border-bottom: 1px solid var(--sx-edge);
+}
+.warhammer-dbc.wh-sx-dlg .window-content {
+  background: linear-gradient(180deg, var(--sx-bg-1) 0%, var(--sx-bg-0) 100%);
+}
+.warhammer-dbc.wh-sx-dlg :is(input[type="text"], input[type="number"], select, textarea) {
+  border-image: none;
+  border: 1px solid var(--sx-edge-soft);
+  border-radius: 2px;
+  background: rgba(4, 8, 14, 0.92);
+  padding: 5px 9px;
+  min-height: 30px;
+}
+.warhammer-dbc.wh-sx-dlg :is(input[type="text"], input[type="number"], select, textarea):focus {
+  border-color: var(--sx-acc);
+  box-shadow: 0 0 0 1px var(--sx-acc-dim);
+}
+.warhammer-dbc.wh-sx-dlg .dialog-buttons button {
+  border-image: none;
+  border: 1px solid var(--sx-edge);
+  border-radius: 2px;
+  background: var(--sx-well);
+  color: var(--sx-ink-hi);
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+.warhammer-dbc.wh-sx-dlg .dialog-buttons button:hover {
+  border-color: var(--sx-acc-hi);
+  background: var(--sx-bg-2);
+  color: #ffffff;
+  box-shadow: none;
+}
+.warhammer-dbc.wh-sx-dlg .dialog-buttons button.default,
+.warhammer-dbc.wh-sx-dlg .dialog-buttons button[data-button="ok"],
+.warhammer-dbc.wh-sx-dlg .dialog-buttons button[data-button="gen"] {
+  border-color: var(--sx-acc);
+  background: var(--sx-on-bg);
+  color: var(--sx-on-fg);
+}
+.px-acq-banner,
+.wh-extr-menu.sx-menu {
+  border-image: none;
+  border: 1px solid var(--sx-edge);
+  border-radius: 2px;
+  background: rgba(5, 9, 16, 0.96);
+}
+.wh-extr-menu.sx-menu {
+  padding: 5px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.86);
+}
+

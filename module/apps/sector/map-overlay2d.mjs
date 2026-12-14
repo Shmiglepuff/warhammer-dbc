@@ -25,6 +25,66 @@ function smoothstep(e0, e1, x) {
   return t * t * (3 - 2 * t);
 }
 
+const ROLE_MICRO_LABEL = {
+  capital: "СТОЛИЦА",
+  hive: "УЛЕЙ",
+  forge: "КУЗНИЦА",
+  fortress: "КРЕПОСТЬ",
+  shrine: "СВЯТЫНЯ",
+  shipyard: "ВЕРФЬ",
+  beacon: "МАЯК",
+  agri: "АГРОМИР",
+  pirate: "РЕЙДЕРЫ",
+  xenos: "КСЕНОСЫ",
+  chaos: "СКВЕРНА",
+  lost: "ПАВШИЙ"
+};
+
+/**
+ * 4-ступенчатый прогрессивный Zoom-LOD по доле видимой ширины сектора `viewRatio`.
+ * На отдалении (>= 0.92) видны только названия субсекторов и корабли;
+ * при приближении плавно проявляются ключевые миры → все системы и зоны → значки ролей → микро-детали.
+ */
+export function computeZoomLod(viewRatio, { editing = false } = {}) {
+  const vr = Number.isFinite(viewRatio) ? viewRatio : 1.0;
+  if (editing) {
+    return {
+      viewRatio: vr,
+      tier: 4,
+      subsectorAlpha: 0.78,
+      subsectorScale: 1.0,
+      keyWorldAlpha: 1.0,
+      systemAlpha: 1.0,
+      zoneAlpha: 1.0,
+      mapLabelAlpha: 1.0,
+      badgeAlpha: 1.0,
+      closeDetailAlpha: 1.0
+    };
+  }
+  const invSmooth = (eFar, eNear, x) => 1 - smoothstep(eNear, eFar, x);
+  const keyWorldAlpha = invSmooth(0.94, 0.74, vr);
+  const zoneAlpha = invSmooth(0.84, 0.60, vr);
+  const systemAlpha = invSmooth(0.76, 0.52, vr);
+  const mapLabelAlpha = invSmooth(0.82, 0.58, vr);
+  const badgeAlpha = invSmooth(0.70, 0.46, vr);
+  const closeDetailAlpha = invSmooth(0.52, 0.30, vr);
+  const subsectorAlpha = 0.38 + smoothstep(0.42, 0.86, vr) * 0.58;
+  const subsectorScale = 0.94 + smoothstep(0.55, 1.05, vr) * 0.28;
+  const tier = vr >= 0.90 ? 1 : vr >= 0.70 ? 2 : vr >= 0.48 ? 3 : 4;
+  return {
+    viewRatio: vr,
+    tier,
+    subsectorAlpha,
+    subsectorScale,
+    keyWorldAlpha,
+    systemAlpha,
+    zoneAlpha,
+    mapLabelAlpha,
+    badgeAlpha,
+    closeDetailAlpha
+  };
+}
+
 /** Расстояние от точки (px, py) до отрезка (x1, y1)-(x2, y2). */
 function pointSegDist(px, py, x1, y1, x2, y2) {
   const dx = x2 - x1, dy = y2 - y1;
@@ -495,6 +555,7 @@ export class HololithOverlay2D {
     this.dpr = 1;
     this._imgCache = new Map();
     this._glowCache = new Map();
+    this._twCache = new Map();
     // Результаты последнего кадра для мгновенного хит-теста
     this.hits = {
       vtx: [],
@@ -537,8 +598,19 @@ export class HololithOverlay2D {
     return c;
   }
 
+  _measureText(ctx, text, font) {
+    if (font && ctx.font !== font) ctx.font = font;
+    const key = `${ctx.font}\0${text}`;
+    let w = this._twCache.get(key);
+    if (w !== undefined) return w;
+    if (this._twCache.size > 800) this._twCache.clear();
+    w = ctx.measureText(text).width;
+    this._twCache.set(key, w);
+    return w;
+  }
+
   resize(cssW, cssH, dpr = 1) {
-    const effDpr = Math.min(Math.max(1, dpr), 2);
+    const effDpr = Math.min(Math.max(1, dpr), 1.75);
     const pw = Math.max(64, Math.round(cssW * effDpr));
     const ph = Math.max(64, Math.round(cssH * effDpr));
     if (pw !== this.width || ph !== this.height || effDpr !== this.dpr) {
@@ -577,38 +649,40 @@ export class HololithOverlay2D {
     this.hits = { vtx: [], mids: [], moveGrip: null, ships: [], systems: [], labels: [], routes: [], zoneLabels: [] };
 
     const { w: cw, h: ch } = atlasSize(A);
-    const detail = smoothstep(2050, 920, cam.dist); // 0 = далеко, 1 = близко
-    const subTitleAlpha = clamp(smoothstep(480, 1180, cam.dist) * 0.72, 0.26, 0.72);
+    const viewRatio = (typeof cam.visibleAtlasWidth === "function" ? cam.visibleAtlasWidth() : cam.dist * 1.25) / Math.max(200, cw);
+    const lod = computeZoomLod(viewRatio, { editing: ed });
+    const detail = lod.closeDetailAlpha;
     const isCoolTheme = ["nightlords", "tzeentch", "coldVoid"].includes(vis?.resolvedPreset);
 
-    const placedSys = systems.filter(s => s.pos).map(s => ({ ...s, nodeKind: "system" }));
-    const placedWorlds = (A.worlds || [])
-      .filter(w => isVis(w) && Number.isFinite(w.x) && Number.isFinite(w.y))
-      .map(w => ({
-        id: w.id,
-        nodeKind: "world",
-        name: w.name || "Мир",
-        pos: [w.x, w.y],
-        starClass: w.starClass || "yellowDwarf",
-        starClasses: [w.starClass || "yellowDwarf"],
-        nStars: 1,
-        role: w.role || (w.capital ? "capital" : ""),
-        key: !!w.key,
-        capital: !!w.capital,
-        lost: !!w.lost,
-        discovered: !w.gmOnly,
-        prot: false,
-        habitable: Number(w.habitable) || 1,
-        total: Number(w.total) || 1,
-        features: Array.isArray(w.features) ? w.features : [],
-        inhabitants: Array.isArray(w.inhabitants) ? w.inhabitants : [],
-        chaos: !!w.chaos,
-        res: {},
-        region: w.sub || "",
-        eraStates: w.eraStates || null,
-        eraStatus: w.eraStatus || null
-      }));
-    const placed = [...placedSys, ...placedWorlds];
+    const placed = Array.isArray(state.placed) ? state.placed : [
+      ...systems.filter(s => s.pos).map(s => ({ ...s, nodeKind: "system" })),
+      ...(A.worlds || [])
+        .filter(w => isVis(w) && Number.isFinite(w.x) && Number.isFinite(w.y))
+        .map(w => ({
+          id: w.id,
+          nodeKind: "world",
+          name: w.name || "Мир",
+          pos: [w.x, w.y],
+          starClass: w.starClass || "yellowDwarf",
+          starClasses: [w.starClass || "yellowDwarf"],
+          nStars: 1,
+          role: w.role || (w.capital ? "capital" : ""),
+          key: !!w.key,
+          capital: !!w.capital,
+          lost: !!w.lost,
+          discovered: !w.gmOnly,
+          prot: false,
+          habitable: Number(w.habitable) || 1,
+          total: Number(w.total) || 1,
+          features: Array.isArray(w.features) ? w.features : [],
+          inhabitants: Array.isArray(w.inhabitants) ? w.inhabitants : [],
+          chaos: !!w.chaos,
+          res: {},
+          region: w.sub || "",
+          eraStates: w.eraStates || null,
+          eraStatus: w.eraStatus || null
+        }))
+    ];
     const keySysIds = new Set(placed.filter(s => s.key || s.capital).map(s => s.id));
     const allPos = placed.map(s => s.pos);
     const visSectors = (A.sectors || []).filter(isVis);
@@ -789,15 +863,20 @@ export class HololithOverlay2D {
 
       this.hits.routes.push({ k: "route", id: r.id, pts: pts2d });
 
-      // Микро-тег времени перелёта на середине активного маршрута
-      if ((linked || directSel) && !A.visual?.galacticOverlay && pts2d.length >= 4) {
+      // Микро-тег времени перелёта на середине активного маршрута (или на ближайших маршрутах при сильном приближении)
+      const showClosePill = lod.closeDetailAlpha > 0.35 && !focusSysId && routeTimePills.length < 6;
+      if ((linked || directSel || showClosePill) && !A.visual?.galacticOverlay && pts2d.length >= 4) {
         const dScreen = Math.hypot(pts2d[0][0] - pts2d.at(-1)[0], pts2d[0][1] - pts2d.at(-1)[1]);
-        if (dScreen > 115) {
+        const minSpan = (linked || directSel) ? 115 : 165;
+        if (dScreen > minSpan) {
           const mid = pts2d[Math.floor(pts2d.length * 0.5)];
-          const lf = legFormula(nodes[r.a], nodes[r.b], A);
-          if (lf?.formula) {
-            const pillCol = directSel ? "#fff2cc" : (isCorr ? "#7ef0b4" : (kind === "stable" ? "#66ebd0" : kd.color));
-            routeTimePills.push({ x: mid[0], y: mid[1], text: `${lf.formula} сут.${kd.mult > 1 ? ` ×${kd.mult}` : ""}`, color: pillCol });
+          if (mid[0] > 80 && mid[0] < cam.vw - 80 && mid[1] > 80 && mid[1] < cam.vh - 80) {
+            const lf = legFormula(nodes[r.a], nodes[r.b], A);
+            if (lf?.formula) {
+              const pillCol = directSel ? "#fff2cc" : (isCorr ? "#7ef0b4" : (kind === "stable" ? "#66ebd0" : kd.color));
+              const pillAlpha = (linked || directSel) ? 1.0 : lod.closeDetailAlpha * 0.82;
+              routeTimePills.push({ x: mid[0], y: mid[1], text: `${lf.formula} сут.${kd.mult > 1 ? ` ×${kd.mult}` : ""}`, color: pillCol, alpha: pillAlpha });
+            }
           }
         }
       }
@@ -837,7 +916,10 @@ export class HololithOverlay2D {
       ctx.restore();
     }
     for (const tp of routeTimePills) {
-      this._drawPill(ctx, tp.text, tp.x, tp.y, tp.color, "rgba(6, 9, 16, 0.86)", 9.2);
+      ctx.save();
+      if (tp.alpha !== undefined && tp.alpha < 0.99) ctx.globalAlpha = tp.alpha;
+      this._drawPill(ctx, tp.text, tp.x, tp.y, tp.color, "rgba(6, 9, 16, 0.88)", 9.2);
+      ctx.restore();
     }
 
     // ── 4a. Живые торговые конвои и патрули вдоль стабильных маршрутов + редкие кометы ──
@@ -987,7 +1069,7 @@ export class HololithOverlay2D {
     }
 
     // ── 4b. Кильватерный след последнего прыжка ──────────────────────────
-    const fleet = fleetList(A).filter(f => f.sys && nodes[f.sys]);
+    const fleet = Array.isArray(state.fleet) ? state.fleet : fleetList(A).filter(f => f.sys && nodes[f.sys]);
     if (A.jump?.path?.length >= 2) {
       const wakeShip = fleet.find(f => f.id === A.jump.ship);
       if (wakeShip && wakeShip.sys === A.jump.path.at(-1)) {
@@ -1137,23 +1219,25 @@ export class HololithOverlay2D {
         }
       }
 
-      // 5b. Концентрические кольца астролябии + живые орбитальные спутники-метки вокруг 3D-тела
-      if (isKey || selNow || hovNow) {
+      // 5b. Концентрические кольца астролябии + живые орбитальные спутники-метки вокруг 3D-тела (с учётом Zoom-LOD)
+      const ringLod = (selNow || hovNow || isHit) ? 1.0 : (isKey ? Math.max(0.32, lod.keyWorldAlpha) : 0);
+      if (ringLod > 0.02) {
         const ringR = gpuBodies ? (r * (selNow ? 1.44 : 1.36)) : (r * (isKey ? 1.85 : 1.72));
+        ctx.save();
+        ctx.globalAlpha = alpha * ringLod;
         ctx.strokeStyle = hexToRgba(selNow || isKey ? vis.accentHex : vis.frostHex, selNow ? 0.94 : isKey ? 0.56 : 0.74);
         ctx.lineWidth = selNow ? 1.45 : 1.0;
         ctx.beginPath();
         ctx.arc(pr.x, pr.y, ringR, 0, Math.PI * 2);
         ctx.stroke();
 
-        ctx.save();
         ctx.strokeStyle = hexToRgba(vis.accentHex, selNow ? 0.70 : 0.34);
         ctx.lineWidth = 0.85;
         ctx.setLineDash([3, 4]);
         ctx.beginPath();
         ctx.arc(pr.x, pr.y, ringR + 5.0, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.restore();
+        ctx.setLineDash([]);
 
         if (isKey || selNow) {
           ctx.fillStyle = hexToRgba(vis.accentHex, selNow ? 0.95 : 0.72);
@@ -1172,22 +1256,27 @@ export class HololithOverlay2D {
           ctx.fillStyle = hexToRgba(vis.frostHex, 0.85);
           ctx.beginPath(); ctx.arc(pr.x + Math.cos(satA2) * ringR, pr.y + Math.sin(satA2) * ringR, 1.35, 0, Math.PI * 2); ctx.fill();
         }
+        ctx.restore();
       }
 
-      // 5c. Векторный глиф специализации: в 3D-режиме аккуратным значком у правого нижнего края (не загораживает планету!)
+      // 5c. Векторный глиф специализации: в 3D-режиме плавно проявляется при приближении (или при фокусе)
+      const badgeLod = (selNow || hovNow || isConn || isHit) ? 1.0 : (isKey ? lod.keyWorldAlpha : lod.badgeAlpha);
       if (gpuBodies) {
         const badgeRole = isLost ? "lost" : (s.role || "");
-        if (badgeRole && badgeRole !== "star" && badgeRole !== "blackHole") {
+        if (badgeLod > 0.05 && badgeRole && badgeRole !== "star" && badgeRole !== "blackHole") {
           const bx = pr.x + r * 0.86, by = pr.y + r * 0.74, br = 8.4;
           const badgeCol = isLost ? "#f06870" : (selNow || isKey ? "#f7e3ae" : "#dde6f4");
+          ctx.save();
+          ctx.globalAlpha = alpha * badgeLod;
           ctx.fillStyle = "rgba(5, 8, 15, 0.92)";
           ctx.strokeStyle = hexToRgba(badgeCol, 0.75);
           ctx.lineWidth = 1.05;
           ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
           drawRoleGlyph(ctx, badgeRole, bx, by, br * 0.72, badgeCol);
+          ctx.restore();
         }
       } else if (cls !== "blackHole" || isLost) {
-        const showRole = isKey || selNow || hovNow || isConn || detail > 0.22 || isLost;
+        const showRole = isKey || selNow || hovNow || isConn || lod.badgeAlpha > 0.25 || isLost;
         const glyphKind = isLost ? "lost" : (showRole ? (s.role || (isKey ? "capital" : "star")) : "star");
         const glyphColor = isLost ? "#e85d64" : (selNow || isKey ? "#f7e3ae" : hovNow ? "#ffffff" : "#dde6f4");
         if (glyphKind !== "star") {
@@ -1258,13 +1347,13 @@ export class HololithOverlay2D {
         ctx.beginPath(); ctx.arc(pr.x, pr.y, r * 2.6, 0, Math.PI * 2); ctx.stroke();
       }
       // Мини-индикаторы обитаемых миров (• • •) при приближении
-      if (detail > 0.48 && !isLost && (s.habitable || 0) > 0 && nKind === "system") {
+      if (lod.closeDetailAlpha > 0.25 && !isLost && (s.habitable || 0) > 0 && nKind === "system") {
         const dots = Math.min(4, s.habitable);
-        const dy = pr.y + r * (isKey ? 2.25 : 1.75);
-        const startX = pr.x - ((dots - 1) * 4.4) * 0.5;
-        ctx.fillStyle = hexToRgba("#8ae6b4", 0.78);
+        const dy = pr.y + r * (isKey ? 2.15 : 1.72);
+        const startX = pr.x - ((dots - 1) * 4.6) * 0.5;
+        ctx.fillStyle = hexToRgba("#8ae6b4", 0.85 * lod.closeDetailAlpha);
         for (let di = 0; di < dots; di++) {
-          ctx.beginPath(); ctx.arc(startX + di * 4.4, dy, 1.35, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(startX + di * 4.6, dy, 1.45, 0, Math.PI * 2); ctx.fill();
         }
       }
       if (ov === "resources" && resTot > 0) {
@@ -1359,61 +1448,106 @@ export class HololithOverlay2D {
           ctx.stroke();
           ctx.restore();
         } else {
-          // Спокойное орбитальное патрулирование вокруг системы с тонким ионным шлейфом
-          const orbR = Math.max(28, (bodyRadiusById.get(f.sys) || 18) + 14) + i * 14;
+          // Орбитальное патрулирование вокруг системы с ярким плазменным шлейфом
+          const orbR = Math.max(34, (bodyRadiusById.get(f.sys) || 18) + 18) + i * 16;
           const ang = ((-105 + i * 48) * Math.PI) / 180 + timeSec * (0.14 / (1 + i * 0.25));
           sx = hostPr.x + Math.cos(ang) * orbR;
           sy = hostPr.y + Math.sin(ang) * orbR;
           heading = ang + Math.PI * 0.5;
           ctx.save();
-          ctx.strokeStyle = hexToRgba(f.color || vis.accentHex, 0.34);
-          ctx.lineWidth = 1.6;
+          ctx.strokeStyle = hexToRgba(f.color || vis.accentHex, 0.58);
+          ctx.lineWidth = 2.2;
           ctx.beginPath();
-          ctx.arc(hostPr.x, hostPr.y, orbR, ang - 0.52, ang);
+          ctx.arc(hostPr.x, hostPr.y, orbR, ang - 0.68, ang);
+          ctx.stroke();
+          ctx.strokeStyle = hexToRgba("#dff4ff", 0.72);
+          ctx.lineWidth = 1.05;
+          ctx.beginPath();
+          ctx.arc(hostPr.x, hostPr.y, orbR, ang - 0.24, ang);
           ctx.stroke();
           ctx.restore();
         }
 
         const isPlayer = f.rel === "player";
+        const isAlly = f.rel === "ally";
         const selS = isSel("ship", f.id);
         const hovS = isHov("ship", f.id);
         const sCol = f.color || vis.accentHex;
+        const brightShipCol = liftReadableHex(sCol, 0.24, false);
         const factionKind = resolveShipFactionKind(f);
-        const discR = isPlayer ? 12.2 : 10.0;
+        const discR = isPlayer ? 16.0 : 13.0;
 
         ctx.save();
         if (!isJumpingNow) {
           ctx.beginPath();
           ctx.moveTo(hostPr.x, hostPr.y);
           ctx.lineTo(sx, sy);
-          ctx.strokeStyle = hexToRgba(sCol, isDraggingShip ? 0.85 : 0.32);
-          ctx.lineWidth = isDraggingShip ? 1.6 : 0.9;
-          ctx.setLineDash(isDraggingShip ? [5, 4] : [2, 4]);
+          ctx.strokeStyle = hexToRgba(sCol, isDraggingShip ? 0.92 : 0.48);
+          ctx.lineWidth = isDraggingShip ? 1.8 : 1.1;
+          ctx.setLineDash(isDraggingShip ? [5, 4] : [3, 4]);
           ctx.stroke();
           ctx.setLineDash([]);
         }
 
-        ctx.fillStyle = "rgba(5, 9, 18, 0.90)";
-        ctx.beginPath(); ctx.arc(sx, sy, discR, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = selS || hovS ? "#fff4d2" : (isJumpingNow ? "#f4b8ff" : sCol);
-        ctx.lineWidth = selS || isJumpingNow ? 2.0 : 1.35;
-        ctx.stroke();
-        drawShipGlyph(ctx, sx, sy, discR * 0.66, factionKind, sCol, heading);
+        // 6a. Яркий световой маяк + двойная расширяющаяся радарная волна (корабль виден с любой дистанции!)
+        const glowSpr = this._getStarGlowSprite(sCol);
+        const glowSz = discR * (isPlayer || selS || hovS ? 5.0 : 3.8);
+        ctx.save();
+        ctx.globalAlpha = isPlayer || selS || hovS || isJumpingNow ? 0.58 : 0.38;
+        ctx.drawImage(glowSpr, sx - glowSz * 0.5, sy - glowSz * 0.5, glowSz, glowSz);
+        ctx.restore();
 
-        if (isPlayer || selS || hovS || isJumpingNow) {
-          const pillX = sx + discR + 6;
+        if (isPlayer || isAlly || selS || hovS || isJumpingNow) {
+          for (let ri = 0; ri < 2; ri++) {
+            const pWave = (timeSec * 0.52 + i * 0.27 + ri * 0.5) % 1;
+            const rWave = discR + 2 + pWave * (isPlayer || selS ? 26 : 19);
+            const aWave = (1 - pWave) * (1 - pWave) * (selS || hovS ? 0.85 : 0.62);
+            ctx.strokeStyle = hexToRgba(selS || hovS ? "#fff4d2" : sCol, aWave);
+            ctx.lineWidth = 1.45 - pWave * 0.7;
+            ctx.beginPath();
+            ctx.arc(sx, sy, rWave, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+
+        // 6b. Чёткий тактический медальон с 4 угловыми засечками прицела
+        ctx.fillStyle = "rgba(4, 8, 16, 0.94)";
+        ctx.beginPath(); ctx.arc(sx, sy, discR, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = selS || hovS ? "#ffffff" : (isJumpingNow ? "#f6b8ff" : brightShipCol);
+        ctx.lineWidth = selS || hovS || isJumpingNow ? 2.4 : (isPlayer ? 2.0 : 1.55);
+        ctx.stroke();
+
+        // Внешние 4 тактических риски вокруг медальона флагмана
+        const tickR0 = discR + 2.5;
+        const tickR1 = discR + (isPlayer || selS ? 6.8 : 4.8);
+        ctx.strokeStyle = hexToRgba(selS || hovS ? "#ffffff" : brightShipCol, 0.88);
+        ctx.lineWidth = 1.4;
+        for (let tk = 0; tk < 4; tk++) {
+          const a = (tk * Math.PI) * 0.5 + Math.PI * 0.25 + (isPlayer ? timeSec * 0.28 : 0);
+          ctx.beginPath();
+          ctx.moveTo(sx + Math.cos(a) * tickR0, sy + Math.sin(a) * tickR0);
+          ctx.lineTo(sx + Math.cos(a) * tickR1, sy + Math.sin(a) * tickR1);
+          ctx.stroke();
+        }
+
+        drawShipGlyph(ctx, sx, sy, discR * 0.76, factionKind, brightShipCol, heading);
+
+        let tagBox = null;
+        if (isPlayer || isAlly || selS || hovS || isJumpingNow || lod.keyWorldAlpha > 0.35) {
+          const pillX = sx + discR + 9;
           const pillY = sy;
-          const pw = this._drawShipTag(ctx, f.name, pillX, pillY, sCol, selS || hovS || isJumpingNow);
-          shipBoxes.push([pillX - 2, pillY - 10, pillX + pw + 2, pillY + 10]);
+          const pw = this._drawShipTag(ctx, f.name, pillX, pillY, sCol, selS || hovS || isJumpingNow || isPlayer);
+          tagBox = [pillX - 2, pillY - 11, pillX + pw + 2, pillY + 11];
+          shipBoxes.push(tagBox);
         }
         ctx.restore();
 
-        shipBoxes.push([sx - discR - 3, sy - discR - 3, sx + discR + 3, sy + discR + 3]);
-        this.hits.ships.push({ k: "ship", id: f.id, x: sx, y: sy, r: Math.max(16, discR + 6) });
+        shipBoxes.push([sx - discR - 5, sy - discR - 5, sx + discR + 5, sy + discR + 5]);
+        this.hits.ships.push({ k: "ship", id: f.id, x: sx, y: sy, r: Math.max(19, discR + 7), box: tagBox });
       }
     }
 
-    // ── 7. Приоритетные подписи систем (анти-коллизия + обход открытых панелей + выноски) ──
+    // ── 7. Приоритетные подписи систем + 4-ступенчатый прогрессивный Zoom-LOD ──
     const occ = [...shipBoxes];
     const leftGuard = Math.max(0, Number(safe.left) || 0);
     if (leftGuard > 0) occ.push([0, 0, leftGuard + 10, cam.vh]);
@@ -1422,122 +1556,11 @@ export class HololithOverlay2D {
     occ.push([cam.vw - 260, cam.vh - 150, cam.vw, cam.vh]);
     for (const s of placed) {
       const pr = projectedSys.get(s.id);
-      const br = Math.max(15, (bodyRadiusById.get(s.id) || 12) + 5);
+      const br = Math.max(14, (bodyRadiusById.get(s.id) || 12) + 4);
       if (pr?.visible) occ.push([pr.x - br, pr.y - br, pr.x + br, pr.y + br]);
     }
 
     const overlaps = b => occ.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
-    const prio = s => (isSel(s.nodeKind || "system", s.id) ? 1000 : 0)
-      + (isHov(s.nodeKind || "system", s.id) ? 900 : 0)
-      + (connectedSys.has(s.id) ? 500 : 0)
-      + (s.capital ? 280 : s.key ? 220 : 0)
-      + (s.prot ? 90 : 0)
-      + (s.habitable || 0) * 5;
-    const labelOrder = [...placed].sort((a, b) => prio(b) - prio(a));
-
-    if (layers.labels !== false) {
-      for (const s of labelOrder) {
-        const pr = projectedSys.get(s.id);
-        if (!pr?.visible) continue;
-        const nKind = s.nodeKind || "system";
-        const eraSt = resolveEraNodeState(activeEra, s);
-        const selNow = isSel(nKind, s.id);
-        const hovNow = isHov(nKind, s.id);
-        const isConn = connectedSys.has(s.id);
-        const isKey = !!(s.key || s.capital);
-        const framed = selNow || hovNow || isConn;
-
-        const labelTxt = s.name.toUpperCase();
-        const fs = selNow || hovNow ? 11.5 : isKey ? 11.2 : 10.0;
-        ctx.font = `${framed || isKey ? "600" : "500"} ${fs}px ${FONT_MONO}`;
-        const track = framed ? 1.4 : 1.1;
-        const tw = ctx.measureText(labelTxt).width + Math.max(0, labelTxt.length - 1) * track;
-        const padX = framed ? 9 : 4;
-        const padY = framed ? 4.5 : 2;
-        const bw = tw + padX * 2;
-        const bh = fs + padY * 2;
-        const bodyR = bodyRadiusById.get(s.id) || (isKey ? 18 : 13);
-        const gap = Math.round(bodyR + (isKey ? 12 : 9));
-
-        const cands = [
-          { x: pr.x - bw * 0.5, y: pr.y + gap, tx: pr.x, align: "center", far: false },
-          { x: pr.x + gap, y: pr.y - bh * 0.5, tx: pr.x + gap + padX, align: "left", far: false },
-          { x: pr.x - bw * 0.5, y: pr.y - gap - bh, tx: pr.x, align: "center", far: false },
-          { x: pr.x - gap - bw, y: pr.y - bh * 0.5, tx: pr.x - gap - bw + padX, align: "left", far: false },
-          { x: pr.x + gap + 14, y: pr.y - gap - bh, tx: pr.x + gap + 14 + padX, align: "left", far: true },
-          { x: pr.x - gap - 14 - bw, y: pr.y + gap, tx: pr.x - gap - 14 - bw + padX, align: "left", far: true }
-        ];
-
-        let chosen = null;
-        for (const c of cands) {
-          const box = [c.x, c.y, c.x + bw, c.y + bh];
-          if (box[0] < leftGuard + 8 || box[2] > cam.vw - 10 || box[1] < 10 || box[3] > cam.vh - 10) continue;
-          if (!overlaps(box)) { chosen = { ...c, box }; break; }
-        }
-        if (!chosen) {
-          if (selNow || hovNow || isKey || isConn || detail > 0.65) {
-            const c = cands[0];
-            chosen = { ...c, box: [c.x, c.y, c.x + bw, c.y + bh], crowded: true };
-          } else {
-            continue;
-          }
-        }
-        occ.push([chosen.box[0] - 3, chosen.box[1] - 3, chosen.box[2] + 3, chosen.box[3] + 3]);
-
-        const dim = dimById[s.id];
-        const lblAlpha = dim ? 0.25 : chosen.crowded && !framed && !isKey ? 0.62 : 1.0;
-        const boxCx = (chosen.box[0] + chosen.box[2]) * 0.5;
-        const boxCy = (chosen.box[1] + chosen.box[3]) * 0.5;
-
-        ctx.save();
-        ctx.globalAlpha = lblAlpha;
-        if (chosen.far) {
-          ctx.beginPath();
-          ctx.moveTo(pr.x, pr.y);
-          ctx.lineTo(boxCx, boxCy);
-          ctx.strokeStyle = hexToRgba(framed ? vis.accentHex : vis.frostHex, 0.45);
-          ctx.lineWidth = 0.85;
-          ctx.stroke();
-        }
-        if (framed) {
-          ctx.fillStyle = selNow || hovNow ? "rgba(6, 9, 16, 0.94)" : "rgba(7, 11, 19, 0.84)";
-          ctx.strokeStyle = selNow || hovNow ? hexToRgba(vis.accentHex, 0.92) : hexToRgba(vis.frostHex, 0.50);
-          ctx.lineWidth = selNow || hovNow ? 1.15 : 0.9;
-          ctx.fillRect(chosen.box[0], chosen.box[1], bw, bh);
-          ctx.strokeRect(chosen.box[0] + 0.5, chosen.box[1] + 0.5, bw - 1, bh - 1);
-          // Золотая угловая насечка на выбранной табличке
-          if (selNow) {
-            ctx.fillStyle = vis.accentHex;
-            ctx.fillRect(chosen.box[0], chosen.box[1], 3, bh);
-          }
-        }
-        ctx.textBaseline = "middle";
-        ctx.fillStyle = eraSt.lost ? "#ff9ca4"
-          : (eraSt.besieged ? "#ffe094"
-            : (selNow || hovNow ? "#ffffff"
-              : isKey ? (isCoolTheme ? "#fff2cc" : "#faeac2")
-                : isConn ? "#f4f8ff"
-                  : "#eef4ff"));
-        drawTrackedText(ctx, labelTxt, chosen.tx, boxCy + 0.5, track, chosen.align, framed ? null : "rgba(2, 5, 11, 0.96)", 4.2);
-        ctx.restore();
-
-        const hitRec = this.hits.systems.find(h => h.id === s.id);
-        if (hitRec) hitRec.box = chosen.box;
-      }
-    }
-
-    // ── 7b. Изогнутые названия субсекторов/сегментумов и космических зон (0 наложений!) ──
-    if (layers.labels !== false) {
-      for (const l of visLabels) {
-        const dragPos = dragPrev?.mode === "label" && dragPrev.id === l.id ? dragPrev.atlasPos : null;
-        const pr = cam.projectAtlas(dragPos ? dragPos[0] : l.x, dragPos ? dragPos[1] : l.y, 0);
-        if (!pr.visible) continue;
-        const txt = String(l.text || "");
-        const fs = clamp((l.size || 20) * 0.56, 9.5, 18);
-        const estW = Math.max(60, txt.length * fs * 0.72 + 16);
-        occ.push([pr.x - estW * 0.5, pr.y - fs * 0.8, pr.x + estW * 0.5, pr.y + fs * 0.8 + 8]);
-      }
-    }
     const areaOverlapScore = box => {
       let score = 0;
       for (const o of occ) {
@@ -1565,7 +1588,8 @@ export class HololithOverlay2D {
       return best;
     };
 
-    if (layers.subsectors !== false && layers.labels !== false) {
+    const drawSubsectorTitles = () => {
+      if (layers.subsectors === false || layers.labels === false) return;
       for (let idx = 0; idx < visSubs.length; idx++) {
         const sb = visSubs[idx];
         if (!sb.poly?.length || !sb.name) continue;
@@ -1575,20 +1599,158 @@ export class HololithOverlay2D {
         const col = sb.color || vis.accentHex;
         const hi = isSel("subsector", sb.id) || isHov("subsector", sb.id);
         ctx.save();
-        const fs = clamp(12.2 * Math.pow(cp.scale * 1.4, 0.30), 10, 15.5);
-        ctx.font = `600 ${fs.toFixed(1)}px ${FONT_DISPLAY}`;
+        const fs = clamp(12.6 * Math.pow(cp.scale * 1.4, 0.26) * lod.subsectorScale, 10.5, 18.0);
+        const fontStr = `600 ${fs.toFixed(1)}px ${FONT_DISPLAY}`;
+        ctx.font = fontStr;
         const txt = sb.name.toUpperCase();
         const track = fs * 0.28;
-        const tw = ctx.measureText(txt).width + Math.max(0, txt.length - 1) * track + 14;
+        const tw = this._measureText(ctx, txt, fontStr) + Math.max(0, txt.length - 1) * track + 16;
         const [lx, ly] = placeAreaTitle(cp.x, cp.y, tw, fs + 12, 30, 46);
         ctx.textBaseline = "middle";
-        ctx.fillStyle = hi ? "#ffffff" : liftReadableHex(col, isCoolTheme ? 0.68 : 0.56, isCoolTheme);
-        ctx.globalAlpha = hi ? 0.98 : Math.max(0.84, Math.min(0.95, subTitleAlpha * 1.45));
+        ctx.fillStyle = hi ? "#ffffff" : liftReadableHex(col, isCoolTheme ? 0.72 : 0.60, isCoolTheme);
+        ctx.globalAlpha = hi ? 1.0 : lod.subsectorAlpha;
         const lift = ((b.y + b.y2) * 0.5 < ch * 0.5) ? 14 : -14;
-        drawArcedTitle(ctx, txt, lx, ly, track, lift, "rgba(2, 4, 10, 0.96)", 4.4);
+        drawArcedTitle(ctx, txt, lx, ly, track, lift, "rgba(2, 4, 10, 0.96)", 4.6);
         ctx.restore();
       }
+    };
+
+    // На стратегическом отдалении субсекторы рисуются ПЕРВЫМИ и идеально по центру своих областей!
+    const subsectorsFirst = lod.keyWorldAlpha < 0.22;
+    if (subsectorsFirst) drawSubsectorTitles();
+
+    const prio = s => (isSel(s.nodeKind || "system", s.id) ? 1000 : 0)
+      + (isHov(s.nodeKind || "system", s.id) ? 900 : 0)
+      + (connectedSys.has(s.id) ? 500 : 0)
+      + (s.capital ? 280 : s.key ? 220 : 0)
+      + (s.prot ? 90 : 0)
+      + (s.habitable || 0) * 5;
+    const labelOrder = [...placed].sort((a, b) => prio(b) - prio(a));
+
+    if (layers.labels !== false) {
+      for (const s of labelOrder) {
+        const pr = projectedSys.get(s.id);
+        if (!pr?.visible) continue;
+        const nKind = s.nodeKind || "system";
+        const eraSt = resolveEraNodeState(activeEra, s);
+        const selNow = isSel(nKind, s.id);
+        const hovNow = isHov(nKind, s.id);
+        const isConn = connectedSys.has(s.id);
+        const isKey = !!(s.key || s.capital);
+        const isHit = !!(D.search && s.name.toLowerCase().includes(D.search.toLowerCase()));
+        const framed = selNow || hovNow || isConn || isHit;
+
+        // Прогрессивный Zoom-LOD: на отдалении скрываем подписи систем (кроме фокуса/поиска/выбора)
+        const lodAlpha = framed ? 1.0 : (isKey ? lod.keyWorldAlpha : lod.systemAlpha);
+        if (lodAlpha <= 0.04) continue;
+
+        const labelTxt = s.name.toUpperCase();
+        const fs = selNow || hovNow ? 11.5 : isKey ? 11.2 : 10.0;
+        const fontStr = `${framed || isKey ? "600" : "500"} ${fs}px ${FONT_MONO}`;
+        ctx.font = fontStr;
+        const track = framed ? 1.4 : 1.1;
+        const tw = this._measureText(ctx, labelTxt, fontStr) + Math.max(0, labelTxt.length - 1) * track;
+        const padX = framed ? 9 : 4;
+        const padY = framed ? 4.5 : 2;
+        const bw = tw + padX * 2;
+        const bh = fs + padY * 2;
+        const bodyR = bodyRadiusById.get(s.id) || (isKey ? 18 : 13);
+        const gap = Math.round(bodyR + (isKey ? 12 : 9));
+
+        const cands = [
+          { x: pr.x - bw * 0.5, y: pr.y + gap, tx: pr.x, align: "center", far: false },
+          { x: pr.x + gap, y: pr.y - bh * 0.5, tx: pr.x + gap + padX, align: "left", far: false },
+          { x: pr.x - bw * 0.5, y: pr.y - gap - bh, tx: pr.x, align: "center", far: false },
+          { x: pr.x - gap - bw, y: pr.y - bh * 0.5, tx: pr.x - gap - bw + padX, align: "left", far: false },
+          { x: pr.x + gap + 14, y: pr.y - gap - bh, tx: pr.x + gap + 14 + padX, align: "left", far: true },
+          { x: pr.x - gap - 14 - bw, y: pr.y + gap, tx: pr.x - gap - 14 - bw + padX, align: "left", far: true }
+        ];
+
+        let chosen = null;
+        for (const c of cands) {
+          const box = [c.x, c.y, c.x + bw, c.y + bh];
+          if (box[0] < leftGuard + 8 || box[2] > cam.vw - 10 || box[1] < 10 || box[3] > cam.vh - 10) continue;
+          if (!overlaps(box)) { chosen = { ...c, box }; break; }
+        }
+        if (!chosen) {
+          if (framed || isKey || lod.closeDetailAlpha > 0.45) {
+            const c = cands[0];
+            chosen = { ...c, box: [c.x, c.y, c.x + bw, c.y + bh], crowded: true };
+          } else {
+            continue;
+          }
+        }
+        occ.push([chosen.box[0] - 3, chosen.box[1] - 3, chosen.box[2] + 3, chosen.box[3] + 3]);
+
+        const dim = dimById[s.id];
+        const baseLblAlpha = dim ? 0.25 : chosen.crowded && !framed && !isKey ? 0.62 : 1.0;
+        const lblAlpha = baseLblAlpha * lodAlpha;
+        const boxCx = (chosen.box[0] + chosen.box[2]) * 0.5;
+        const boxCy = (chosen.box[1] + chosen.box[3]) * 0.5;
+
+        ctx.save();
+        ctx.globalAlpha = lblAlpha;
+        if (chosen.far) {
+          ctx.beginPath();
+          ctx.moveTo(pr.x, pr.y);
+          ctx.lineTo(boxCx, boxCy);
+          ctx.strokeStyle = hexToRgba(framed ? vis.accentHex : vis.frostHex, 0.45);
+          ctx.lineWidth = 0.85;
+          ctx.stroke();
+        }
+        if (framed) {
+          ctx.fillStyle = selNow || hovNow ? "rgba(6, 9, 16, 0.94)" : "rgba(7, 11, 19, 0.84)";
+          ctx.strokeStyle = selNow || hovNow ? hexToRgba(vis.accentHex, 0.92) : hexToRgba(vis.frostHex, 0.50);
+          ctx.lineWidth = selNow || hovNow ? 1.15 : 0.9;
+          ctx.fillRect(chosen.box[0], chosen.box[1], bw, bh);
+          ctx.strokeRect(chosen.box[0] + 0.5, chosen.box[1] + 0.5, bw - 1, bh - 1);
+          if (selNow) {
+            ctx.fillStyle = vis.accentHex;
+            ctx.fillRect(chosen.box[0], chosen.box[1], 3, bh);
+          }
+        }
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = eraSt.lost ? "#ff9ca4"
+          : (eraSt.besieged ? "#ffe094"
+            : (selNow || hovNow ? "#ffffff"
+              : isKey ? (isCoolTheme ? "#fff2cc" : "#faeac2")
+                : isConn ? "#f4f8ff"
+                  : "#eef4ff"));
+        drawTrackedText(ctx, labelTxt, chosen.tx, boxCy + 0.5, track, chosen.align, framed ? null : "rgba(2, 5, 11, 0.96)", 4.2);
+
+        // При близком зуме подсвечиваем тактический микро-подзаголовок роли системы
+        if (lod.closeDetailAlpha > 0.30 && !dim) {
+          const roleKey = eraSt.lost ? "lost" : (s.role || (s.capital ? "capital" : ""));
+          const micro = ROLE_MICRO_LABEL[roleKey] || (s.habitable > 0 ? `${s.habitable} ОБИТ.` : "");
+          if (micro) {
+            const mFont = `500 8.5px ${FONT_MONO}`;
+            ctx.font = mFont;
+            ctx.globalAlpha = lblAlpha * lod.closeDetailAlpha * 0.78;
+            ctx.fillStyle = eraSt.lost ? "#ff9ca4" : (isKey ? "#e9d4a2" : "#9db8d6");
+            drawTrackedText(ctx, micro, chosen.tx, chosen.box[3] + 6, 1.0, chosen.align, "rgba(2, 4, 10, 0.92)", 3.0);
+          }
+        }
+        ctx.restore();
+
+        const hitRec = this.hits.systems.find(h => h.id === s.id);
+        if (hitRec) hitRec.box = chosen.box;
+      }
     }
+
+    // ── 7b. Названия субсекторов (вблизи — поверх свободных зон) и космических зон ──
+    if (layers.labels !== false && lod.mapLabelAlpha > 0.05) {
+      for (const l of visLabels) {
+        const dragPos = dragPrev?.mode === "label" && dragPrev.id === l.id ? dragPrev.atlasPos : null;
+        const pr = cam.projectAtlas(dragPos ? dragPos[0] : l.x, dragPos ? dragPos[1] : l.y, 0);
+        if (!pr.visible) continue;
+        const txt = String(l.text || "");
+        const fs = clamp((l.size || 20) * 0.56, 9.5, 18);
+        const estW = Math.max(60, txt.length * fs * 0.72 + 16);
+        occ.push([pr.x - estW * 0.5, pr.y - fs * 0.8, pr.x + estW * 0.5, pr.y + fs * 0.8 + 8]);
+      }
+    }
+
+    if (!subsectorsFirst) drawSubsectorTitles();
 
     if (layers.zones !== false && layers.labels !== false) {
       for (const z of visZones) {
@@ -1596,22 +1758,25 @@ export class HololithOverlay2D {
         const kd = ZONE_KINDS[z.kind] || ZONE_KINDS.hazard;
         const zTitle = z.name || kd.label;
         if (!zTitle) continue;
+        const hi = isSel("zone", z.id) || isHov("zone", z.id);
+        const zAlpha = hi ? 1.0 : lod.zoneAlpha * 0.94;
+        if (zAlpha <= 0.04) continue;
         const b = bbox(z.poly);
         const cp = cam.projectAtlas((b.x + b.x2) * 0.5, (b.y + b.y2) * 0.5, 0);
         if (!cp.visible) continue;
         const zCol = z.color || kd.color;
-        const hi = isSel("zone", z.id) || isHov("zone", z.id);
         ctx.save();
         const fs = clamp(10.2 * Math.pow(cp.scale * 1.4, 0.22), 9.2, 12.6);
-        ctx.font = `700 ${fs.toFixed(1)}px ${FONT_MONO}`;
+        const fontStr = `700 ${fs.toFixed(1)}px ${FONT_MONO}`;
+        ctx.font = fontStr;
         const txt = zTitle.toUpperCase();
         const track = fs * 0.16;
-        const tw = ctx.measureText(txt).width + Math.max(0, txt.length - 1) * track + 12;
+        const tw = this._measureText(ctx, txt, fontStr) + Math.max(0, txt.length - 1) * track + 12;
         const baseY = z.kind === "xenos" ? cp.y - clamp((b.y2 - b.y) * cp.scale * 0.30, 22, 46) : cp.y;
         const [lx, ly] = placeAreaTitle(cp.x, baseY, tw, fs + 8, 24, 34);
         ctx.textBaseline = "middle";
         ctx.fillStyle = hi ? "#ffffff" : liftReadableHex(z.kind === "void" ? (isCoolTheme ? "#c2daf4" : "#d6cbb4") : zCol, isCoolTheme ? 0.72 : 0.64, isCoolTheme);
-        ctx.globalAlpha = hi ? 1.0 : 0.94;
+        ctx.globalAlpha = zAlpha;
         drawTrackedText(ctx, txt, lx, ly, track, "center", "rgba(2, 4, 10, 0.97)", 4.4);
         this.hits.zoneLabels.push({ k: "zone", id: z.id, x1: lx - tw * 0.5, y1: ly - fs * 0.6, x2: lx + tw * 0.5, y2: ly + fs * 0.6 });
         ctx.restore();
@@ -1621,6 +1786,9 @@ export class HololithOverlay2D {
     // ── 8. Картографические подписи и пограничные указатели (← → ↑ ↓) ───
     if (layers.labels !== false) {
       for (const l of visLabels) {
+        const hi = isSel("label", l.id) || isHov("label", l.id);
+        const lAlpha = hi ? 1.0 : lod.mapLabelAlpha;
+        if (lAlpha <= 0.04) continue;
         const dragPos = dragPrev?.mode === "label" && dragPrev.id === l.id ? dragPrev.atlasPos : null;
         const lx = dragPos ? dragPos[0] : l.x;
         const ly = dragPos ? dragPos[1] : l.y;
@@ -1629,14 +1797,16 @@ export class HololithOverlay2D {
         const txt = String(l.text || "");
         const isPtr = /[←→↑↓]/.test(txt);
         const fs = clamp((l.size || 20) * 0.56, 9.5, 18);
-        const hi = isSel("label", l.id) || isHov("label", l.id);
 
         ctx.save();
-        ctx.font = `${isPtr ? "600" : "700"} ${fs.toFixed(1)}px ${isPtr ? FONT_MONO : FONT_DISPLAY}`;
+        ctx.globalAlpha = lAlpha;
+        const fontStr = `${isPtr ? "600" : "700"} ${fs.toFixed(1)}px ${isPtr ? FONT_MONO : FONT_DISPLAY}`;
+        ctx.font = fontStr;
         ctx.fillStyle = hi ? "#ffffff" : (l.color ? liftReadableHex(l.color, 0.58, isCoolTheme) : hexToRgba(vis.frostHex, isPtr ? 0.94 : 0.96));
         const track = isPtr ? fs * 0.16 : fs * 0.12;
-        drawTrackedText(ctx, txt.toUpperCase(), pr.x, pr.y, track, "center", "rgba(2, 4, 10, 0.95)", 3.8);
-        const tw = ctx.measureText(txt.toUpperCase()).width + txt.length * track;
+        const upTxt = txt.toUpperCase();
+        drawTrackedText(ctx, upTxt, pr.x, pr.y, track, "center", "rgba(2, 4, 10, 0.95)", 3.8);
+        const tw = this._measureText(ctx, upTxt, fontStr) + txt.length * track;
 
         if (isPtr) {
           const ry = pr.y + 6;
@@ -1725,8 +1895,9 @@ export class HololithOverlay2D {
 
   _drawPill(ctx, text, cx, cy, borderColor, bg, fontSize = 10.5) {
     ctx.save();
-    ctx.font = `600 ${fontSize}px ${FONT_MONO}`;
-    const tw = ctx.measureText(text).width;
+    const fontStr = `600 ${fontSize}px ${FONT_MONO}`;
+    ctx.font = fontStr;
+    const tw = this._measureText(ctx, text, fontStr);
     const pw = tw + 12, ph = fontSize + 7;
     ctx.fillStyle = bg;
     ctx.strokeStyle = hexToRgba(borderColor, 0.8);
@@ -1742,21 +1913,41 @@ export class HololithOverlay2D {
 
   _drawShipTag(ctx, name, x, y, color, active) {
     ctx.save();
-    ctx.font = `600 10px ${FONT_UI}`;
+    const fontStr = `700 11px ${FONT_UI}`;
+    ctx.font = fontStr;
     const txt = String(name || "").toUpperCase();
-    const tw = ctx.measureText(txt).width;
-    const pw = tw + 16, ph = 17;
-    ctx.fillStyle = active ? "rgba(8, 12, 22, 0.95)" : "rgba(6, 10, 18, 0.86)";
-    ctx.strokeStyle = hexToRgba(color, active ? 0.95 : 0.6);
-    ctx.lineWidth = 1;
-    ctx.fillRect(x, y - ph * 0.5, pw, ph);
-    ctx.strokeRect(x + 0.5, y - ph * 0.5 + 0.5, pw - 1, ph - 1);
-    ctx.fillStyle = color;
-    ctx.fillRect(x + 1, y - ph * 0.5 + 1, 3, ph - 2);
-    ctx.fillStyle = "#f4ebd6";
+    const tw = this._measureText(ctx, txt, fontStr);
+    const pw = tw + 24, ph = 21;
+    const y0 = y - ph * 0.5;
+    const hiCol = liftReadableHex(color, 0.30, false);
+
+    // Острый треугольный указатель, привязывающий баннер к медальону корабля
+    ctx.fillStyle = active ? "rgba(6, 10, 20, 0.96)" : "rgba(5, 9, 17, 0.90)";
+    ctx.strokeStyle = hexToRgba(active ? hiCol : color, active ? 0.96 : 0.72);
+    ctx.lineWidth = active ? 1.35 : 1.05;
+    ctx.beginPath();
+    ctx.moveTo(x - 5, y);
+    ctx.lineTo(x + 1, y - 4.5);
+    ctx.lineTo(x + 1, y0);
+    ctx.lineTo(x + pw, y0);
+    ctx.lineTo(x + pw, y0 + ph);
+    ctx.lineTo(x + 1, y0 + ph);
+    ctx.lineTo(x + 1, y + 4.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Светящаяся вертикальная полоса фракции и живой индикатор маяка
+    ctx.fillStyle = hiCol;
+    ctx.fillRect(x + 1.5, y0 + 1.5, 4, ph - 3);
+    ctx.beginPath();
+    ctx.arc(x + 11, y, 2.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = active ? "#ffffff" : "#f4ebd6";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText(txt, x + 8, y + 0.5);
+    ctx.fillText(txt, x + 17, y + 0.5);
     ctx.restore();
     return pw;
   }
@@ -1990,10 +2181,13 @@ export class HololithOverlay2D {
     if (this.hits.moveGrip && Math.hypot(sx - this.hits.moveGrip.x, sy - this.hits.moveGrip.y) <= this.hits.moveGrip.r) {
       return { k: "move-shape", id: this.hits.moveGrip.id };
     }
-    // 2. Корабли
+    // 2. Корабли (и сам медальон, и тактический баннер названия)
     for (let i = this.hits.ships.length - 1; i >= 0; i--) {
       const sh = this.hits.ships[i];
       if (Math.hypot(sx - sh.x, sy - sh.y) <= sh.r) return { k: "ship", id: sh.id };
+      if (sh.box && sx >= sh.box[0] && sx <= sh.box[2] && sy >= sh.box[1] && sy <= sh.box[3]) {
+        return { k: "ship", id: sh.id };
+      }
     }
     // 3. Звёздные системы и миры галактического атласа (круг + плашка названия)
     let bestSys = null, bestD = Infinity;

@@ -22,7 +22,8 @@ import {
   svFit, applyCam, svZoom, enterSystem, exitSystem, renderLegend, drawDraft, toolHint,
   isHololithMode, holoFit, holoZoomBy, holoToggleTilt, holoTogglePause, holoExportPng,
   holoSetVisualPreview, holoInvalidateVisual, holoSetZoneDensityPreview, holoWake,
-  system3DFit, system3DZoom, system3DToggleTilt, system3DFocusBody, hydrateDossierPlanets3D
+  system3DFit, system3DZoom, system3DToggleTilt, system3DFocusBody,
+  hydrateDossierPlanets3D, disposeDossierPlanets3D
 } from "./map-render.mjs";
 import { DEFAULT_ERAS_M41_M42 } from "./holo-visual.mjs";
 import { renderInspector } from "./inspector.mjs";
@@ -64,6 +65,7 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
       D.itab[key] = tab;
       if (RT.ctx) {
         const ins = el.querySelector(".sx-insp");
+        disposeDossierPlanets3D(ins);
         ins.innerHTML = renderInspector(RT.ctx);
         hydrateDossierPlanets3D(ins);
         RT.inspKey = "";

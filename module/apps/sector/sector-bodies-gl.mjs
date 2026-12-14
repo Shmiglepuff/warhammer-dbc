@@ -70,18 +70,18 @@ float noise3(vec3 p) {
 }
 
 float fbm3(vec3 p) {
-  float v = 0.0, a = 0.52;
-  for (int i = 0; i < 4; i++) {
+  float v = 0.0, a = 0.55;
+  for (int i = 0; i < 3; i++) {
     v += a * noise3(p);
     p = p * 2.06 + vec3(11.3, 7.1, 17.7);
-    a *= 0.49;
+    a *= 0.48;
   }
   return v;
 }
 
 float ridged3(vec3 p) {
-  float v = 0.0, a = 0.54;
-  for (int i = 0; i < 3; i++) {
+  float v = 0.0, a = 0.58;
+  for (int i = 0; i < 2; i++) {
     float n = 1.0 - abs(noise3(p) * 2.0 - 1.0);
     v += a * n * n;
     p = p * 2.12 + vec3(5.3, 13.7, 9.1);
@@ -238,11 +238,14 @@ void main() {
       float cloudAmt = 0.0;
 
       if (uKind == 1) {
-        // Мир-улей / Столица: бронеплиты + золотая сеть ночных огней
-        surf = mix(uColA * 0.68, uColB * 1.02, smoothstep(0.30, 0.70, f0 * 0.65 + f1 * 0.35));
-        float web = pow(max(1e-4, clamp(ridged3(P * 10.2 + seedVec), 0.0, 1.0)), 3.4);
-        emis = vec3(1.0, 0.76, 0.34) * (web * 1.35 + smoothstep(0.56, 0.86, f1) * 0.55) * (night * 1.15 + 0.22);
-        cloudAmt = 0.16;
+        // Мир-улей / Столица: пепельные континенты + концентрированные шпили-агломерации на ночной стороне
+        surf = mix(uColA * 0.62, uColB * 1.02, smoothstep(0.32, 0.72, f0 * 0.70 + f1 * 0.30));
+        float metro = smoothstep(0.52, 0.78, f0);
+        float spires = smoothstep(0.60, 0.86, f1) * metro;
+        float web = pow(max(1e-4, clamp(ridged3(P * 10.6 + seedVec), 0.0, 1.0)), 4.6) * metro;
+        vec3 cityCol = mix(vec3(1.0, 0.76, 0.36), uAtmoCol * 1.18, 0.48);
+        emis = cityCol * (spires * 1.35 + web * 1.05) * (night * 1.15 + 0.16);
+        cloudAmt = 0.22;
       } else if (uKind == 2) {
         // Мир-кузница: ржавые каньоны + пылающие жерла кузниц
         surf = mix(uColA * 0.78, uColB * 1.14, smoothstep(0.28, 0.76, f0 * 0.7 + ridge * 0.3));

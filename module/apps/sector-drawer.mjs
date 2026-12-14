@@ -13,7 +13,7 @@ import { buildCtx, handleSectorFleetSocket } from "./sector/systems-ctx.mjs";
 import {
   renderHead, renderTools, toolHint, renderCartouche, renderFleetHelm, renderLegend,
   renderOverlays, renderEraBar, renderRulerBanner, renderMap, renderSystemLayer, renderArchiveIndex,
-  scheduleMap, setView, enterSystem, applyCam, pauseHololith, stopSystem3D, hydrateDossierPlanets3D
+  scheduleMap, setView, enterSystem, applyCam, pauseHololith, stopSystem3D, hydrateDossierPlanets3D, disposeDossierPlanets3D
 } from "./sector/map-render.mjs";
 import { renderInspector } from "./sector/inspector.mjs";
 import { ensureProtLoaded, renderProtectorateTab, openProtectorate } from "./sector/protectorate-tab.mjs";
@@ -172,6 +172,7 @@ export function refreshSectorDrawer() {
       const key = html.replace(/--g?c?d:[^;"']+/g, "");
       if (key !== RT.inspKey || !ins.firstElementChild) {
         const same = RT.inspObj === inspObjKey(), restore = same ? captureScroll(ins) : null;
+        disposeDossierPlanets3D(ins);
         ins.innerHTML = html; RT.inspKey = key; RT.inspObj = inspObjKey();
         hydrateDossierPlanets3D(ins);
         restore?.();

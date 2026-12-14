@@ -61,8 +61,8 @@ float noise3(vec3 p) {
 
 float fbm3(vec3 p) {
   float v = 0.0;
-  float a = 0.52;
-  for (int i = 0; i < 5; i++) {
+  float a = 0.54;
+  for (int i = 0; i < 4; i++) {
     v += a * noise3(p);
     p = p * 2.07 + vec3(13.1, 7.7, 19.3);
     a *= 0.49;
@@ -72,8 +72,8 @@ float fbm3(vec3 p) {
 
 float ridged3(vec3 p) {
   float v = 0.0;
-  float a = 0.55;
-  for (int i = 0; i < 4; i++) {
+  float a = 0.56;
+  for (int i = 0; i < 3; i++) {
     float n = 1.0 - abs(noise3(p) * 2.0 - 1.0);
     v += a * n * n;
     p = p * 2.15 + vec3(5.3, 17.1, 11.7);
@@ -244,15 +244,17 @@ void main() {
       float cloudAmt = 0.0;
 
       if (uKind == 1) {
-        // Мир-улей / Тронный мир (Терра / Рэнос / Армагеддон): металлический экуменополис + золотые паутины огней на ночной стороне!
-        float plate = smoothstep(0.32, 0.68, f0 * 0.65 + fDetail * 0.35);
-        float trenches = smoothstep(0.45, 0.82, ridge);
-        surf = mix(uColA * 0.62, uColB * 0.95, plate);
-        surf = mix(surf, uColB * 1.22, trenches * 0.42);
-        float web = pow(max(1e-4, clamp(ridged3(P * 10.5 + seedVec), 0.0, 1.0)), 3.4);
-        float hubs = smoothstep(0.54, 0.84, fDetail);
-        emissive = vec3(1.0, 0.74, 0.34) * (web * 1.25 + hubs * 0.55) * (night * 1.15 + 0.18);
-        cloudAmt = 0.18;
+        // Мир-улей / Тронный мир: пепельные континенты, тёмные моря и концентрированные кластеры шпилей на ночной стороне
+        float plate = smoothstep(0.32, 0.72, f0 * 0.70 + fDetail * 0.30);
+        float trenches = smoothstep(0.50, 0.86, ridge);
+        surf = mix(uColA * 0.58, uColB * 0.96, plate);
+        surf = mix(surf, uColB * 1.18, trenches * 0.34);
+        float metroMask = smoothstep(0.52, 0.78, f0);
+        float spireCore = smoothstep(0.62, 0.88, fDetail) * metroMask;
+        float artery = pow(max(1e-4, clamp(ridged3(P * 11.0 + seedVec), 0.0, 1.0)), 4.6) * metroMask;
+        vec3 cityCol = mix(vec3(1.0, 0.76, 0.36), uAtmoCol * 1.18, 0.48);
+        emissive = cityCol * (spireCore * 1.35 + artery * 1.10) * (night * 1.18 + 0.14);
+        cloudAmt = 0.24;
       } else if (uKind == 2) {
         // Мир-кузница (Марс / Феррум-Ноктис): ржавые каньоны, индустриальные плиты, оранжевые жерла кузниц
         float dust = smoothstep(0.28, 0.76, f0 * 0.7 + ridge * 0.3);
@@ -363,6 +365,70 @@ export const PLANET_PRESETS = Object.freeze({
   blackHole:  { kind: 11, colA: [1.00, 0.68, 0.28], colB: [0.78, 0.26, 0.08], atmo: [0.95, 0.62, 0.28], ring: 0 }
 });
 
+export const PLANET_VARIANT_BANKS = Object.freeze({
+  0: [
+    { colA: [0.08, 0.24, 0.46], colB: [0.22, 0.42, 0.24], atmo: [0.38, 0.72, 1.00] },
+    { colA: [0.09, 0.32, 0.40], colB: [0.46, 0.42, 0.22], atmo: [0.46, 0.84, 0.88] },
+    { colA: [0.12, 0.20, 0.38], colB: [0.48, 0.28, 0.20], atmo: [0.64, 0.76, 0.96] },
+    { colA: [0.10, 0.30, 0.30], colB: [0.24, 0.52, 0.36], atmo: [0.42, 0.88, 0.78] }
+  ],
+  1: [
+    { colA: [0.22, 0.20, 0.19], colB: [0.48, 0.42, 0.34], atmo: [0.88, 0.70, 0.38] },
+    { colA: [0.16, 0.22, 0.28], colB: [0.38, 0.46, 0.54], atmo: [0.54, 0.82, 1.00] },
+    { colA: [0.28, 0.16, 0.14], colB: [0.54, 0.34, 0.24], atmo: [0.96, 0.58, 0.32] },
+    { colA: [0.16, 0.24, 0.20], colB: [0.36, 0.46, 0.38], atmo: [0.56, 0.88, 0.64] }
+  ],
+  2: [
+    { colA: [0.42, 0.16, 0.10], colB: [0.68, 0.30, 0.16], atmo: [0.94, 0.48, 0.24] },
+    { colA: [0.22, 0.20, 0.22], colB: [0.46, 0.38, 0.34], atmo: [0.96, 0.54, 0.22] },
+    { colA: [0.32, 0.14, 0.18], colB: [0.58, 0.24, 0.26], atmo: [0.94, 0.40, 0.44] },
+    { colA: [0.20, 0.24, 0.28], colB: [0.42, 0.46, 0.50], atmo: [0.48, 0.80, 1.00] }
+  ],
+  3: [
+    { colA: [0.22, 0.44, 0.66], colB: [0.78, 0.88, 0.96], atmo: [0.56, 0.84, 1.00] },
+    { colA: [0.16, 0.36, 0.46], colB: [0.68, 0.88, 0.88], atmo: [0.48, 0.92, 0.90] },
+    { colA: [0.28, 0.28, 0.46], colB: [0.76, 0.78, 0.94], atmo: [0.66, 0.72, 1.00] },
+    { colA: [0.30, 0.40, 0.50], colB: [0.88, 0.92, 0.96], atmo: [0.74, 0.88, 1.00] }
+  ],
+  4: [
+    { colA: [0.16, 0.11, 0.10], colB: [0.34, 0.22, 0.18], atmo: [0.96, 0.38, 0.14] },
+    { colA: [0.14, 0.10, 0.14], colB: [0.34, 0.18, 0.22], atmo: [0.94, 0.26, 0.36] },
+    { colA: [0.20, 0.18, 0.10], colB: [0.44, 0.36, 0.18], atmo: [0.96, 0.70, 0.22] },
+    { colA: [0.12, 0.14, 0.12], colB: [0.28, 0.32, 0.22], atmo: [0.68, 0.88, 0.28] }
+  ],
+  5: [
+    { colA: [0.54, 0.36, 0.18], colB: [0.82, 0.62, 0.38], atmo: [0.94, 0.76, 0.48] },
+    { colA: [0.48, 0.24, 0.16], colB: [0.76, 0.42, 0.26], atmo: [0.92, 0.56, 0.38] },
+    { colA: [0.46, 0.40, 0.28], colB: [0.78, 0.72, 0.56], atmo: [0.90, 0.84, 0.68] },
+    { colA: [0.40, 0.30, 0.24], colB: [0.68, 0.50, 0.38], atmo: [0.82, 0.68, 0.54] }
+  ],
+  6: [
+    { colA: [0.46, 0.34, 0.22], colB: [0.84, 0.68, 0.46], atmo: [0.92, 0.76, 0.50], ring: 1 },
+    { colA: [0.14, 0.34, 0.58], colB: [0.48, 0.76, 0.94], atmo: [0.46, 0.80, 1.00], ring: 1 },
+    { colA: [0.48, 0.20, 0.14], colB: [0.82, 0.48, 0.30], atmo: [0.94, 0.56, 0.36], ring: 0 },
+    { colA: [0.30, 0.18, 0.44], colB: [0.66, 0.40, 0.78], atmo: [0.80, 0.52, 0.96], ring: 1 },
+    { colA: [0.16, 0.42, 0.38], colB: [0.46, 0.76, 0.66], atmo: [0.48, 0.90, 0.78], ring: 0 }
+  ],
+  7: [
+    { colA: [0.07, 0.26, 0.48], colB: [0.18, 0.44, 0.34], atmo: [0.36, 0.76, 1.00] },
+    { colA: [0.06, 0.34, 0.44], colB: [0.22, 0.56, 0.46], atmo: [0.42, 0.90, 0.92] },
+    { colA: [0.10, 0.20, 0.44], colB: [0.34, 0.38, 0.52], atmo: [0.52, 0.72, 1.00] },
+    { colA: [0.10, 0.30, 0.32], colB: [0.36, 0.52, 0.34], atmo: [0.48, 0.84, 0.74] }
+  ],
+  8: [
+    { colA: [0.24, 0.28, 0.34], colB: [0.52, 0.56, 0.64], atmo: [0.64, 0.76, 0.94] },
+    { colA: [0.42, 0.36, 0.26], colB: [0.78, 0.70, 0.52], atmo: [0.96, 0.84, 0.52] },
+    { colA: [0.30, 0.26, 0.30], colB: [0.62, 0.56, 0.58], atmo: [0.86, 0.72, 0.82] },
+    { colA: [0.26, 0.32, 0.28], colB: [0.54, 0.62, 0.54], atmo: [0.70, 0.86, 0.72] }
+  ],
+  9: [
+    { colA: [0.26, 0.26, 0.28], colB: [0.50, 0.48, 0.46], atmo: [0.48, 0.54, 0.64] },
+    { colA: [0.32, 0.26, 0.22], colB: [0.58, 0.48, 0.40], atmo: [0.68, 0.58, 0.48] },
+    { colA: [0.20, 0.24, 0.32], colB: [0.42, 0.48, 0.58], atmo: [0.52, 0.66, 0.82] },
+    { colA: [0.28, 0.22, 0.26], colB: [0.52, 0.42, 0.46], atmo: [0.66, 0.54, 0.64] }
+  ]
+});
+
 /** Подбирает 3D-пресет сферы по данным системы, мира или небесного тела. */
 export function resolvePlanet3DSpec(src = {}, opts = {}) {
   const role = String(src.role || src.worldClass || src.planetKind || "").toLowerCase();
@@ -370,9 +436,10 @@ export function resolvePlanet3DSpec(src = {}, opts = {}) {
   const nameTxt = String(src.name || "").toLowerCase();
   const bodyType = String(src.bodyType || "").toLowerCase();
   const climate = String(src.climate || "").toLowerCase();
+  const worldEnv = String(src.worldEnv || "").toLowerCase();
   const shattered = !!(opts.lost || src.lost);
 
-  let key = "hive";
+  let key = "";
   if (bodyType === "star" || opts.asStar || starClass === "blackhole") {
     if (starClass === "blackhole") key = "blackHole";
     else if (["bluegiant", "bluestar", "bluesupergiant", "pulsar"].includes(starClass)) key = "starBlue";
@@ -389,28 +456,50 @@ export function resolvePlanet3DSpec(src = {}, opts = {}) {
     key = "hive";
   } else if (role === "fortress" || /кадия|титан|вигилус|криг|мракодол|мордия/i.test(nameTxt)) {
     key = "fortress";
-  } else if (role === "shrine" || /офелия|макрагг|венец|собор/i.test(nameTxt)) {
-    key = role === "shrine" ? "shrine" : "terra";
-  } else if (role === "agri" || /жатва|калт|катачан/i.test(nameTxt)) {
+  } else if (role === "shrine" || role === "cardinal" || /офелия|макрагг|венец|собор/i.test(nameTxt)) {
+    key = (role === "shrine" || role === "cardinal") ? "shrine" : "terra";
+  } else if (role === "agri" || role === "pleasure" || role === "feudal" || role === "knight" || /жатва|калт|катачан/i.test(nameTxt)) {
     key = "terra";
-  } else if (climate === "ice" || /фенрис|валхал|востро|инвит|лед/i.test(nameTxt)) {
-    key = "ice";
-  } else if (climate === "burning" || role === "death" || /ноктюрн|баал|горнило|лавов|тартар/i.test(nameTxt)) {
-    key = "lava";
-  } else if (/талларн|пустын|песок/i.test(nameTxt)) {
-    key = "desert";
-  } else if (role === "ocean" || /океан|затон|мор/i.test(nameTxt)) {
+  } else if (worldEnv === "ocean" || role === "ocean" || /океан|затон|мор/i.test(nameTxt)) {
     key = "ocean";
-  } else if (role === "shipyard" || role === "beacon" || /луна|гидрафур|бакка|верф|маяк/i.test(nameTxt)) {
+  } else if (worldEnv === "ice" || climate === "ice" || /фенрис|валхал|востро|инвит|лед/i.test(nameTxt)) {
+    key = "ice";
+  } else if (worldEnv === "death" || climate === "burning" || role === "death" || role === "daemon" || /ноктюрн|баал|горнило|лавов|тартар/i.test(nameTxt)) {
+    key = "lava";
+  } else if (worldEnv === "desert" || climate === "hot" || /талларн|пустын|песок/i.test(nameTxt)) {
+    key = "desert";
+  } else if (worldEnv === "temperate" || worldEnv === "jungle" || role === "civilised" || role === "frontier" || role === "feral") {
+    key = "terra";
+  } else if (role === "mining" || role === "quarry" || role === "dead" || role === "penal" || role === "shipyard" || role === "beacon" || bodyType === "moon" || /луна|гидрафур|бакка|верф|маяк/i.test(nameTxt)) {
     key = "barren";
   } else if (shattered) {
     key = "lava";
+  } else {
+    // Детерминированное разнообразие, если класс и среда не заданы (больше не сводится всё в один жёлтый Улей!)
+    const fallbackPool = ["terra", "desert", "ice", "ocean", "barren", "lava", "fortress"];
+    key = fallbackPool[hashStr(String(src.id || src.name || "world")) % fallbackPool.length];
   }
 
-  const base = PLANET_PRESETS[key] || PLANET_PRESETS.hive;
-  const seed = (hashStr(String(src.id || src.name || key)) % 9973) + 17;
-  const hasRing = opts.hasRing != null ? (opts.hasRing ? 1 : 0) : (base.ring || (/кольц|ring/i.test(String(src.description || "")) ? 1 : 0));
-  return { ...base, key, seed, hasRing, shattered: shattered ? 1 : 0 };
+  const base = PLANET_PRESETS[key] || PLANET_PRESETS.barren;
+  const h = hashStr(String(src.id || src.name || key));
+  const seed = (h % 9973) + 17;
+  const bank = PLANET_VARIANT_BANKS[base.kind];
+  const varIdx = bank ? (Number.isInteger(opts.variantIndex) ? ((opts.variantIndex % bank.length) + bank.length) % bank.length : (h % bank.length)) : 0;
+  const variant = bank ? bank[varIdx] : null;
+  const ringText = `${src.description || ""} ${src.orbitalFeatures || ""}`;
+  const hasRing = opts.hasRing != null
+    ? (opts.hasRing ? 1 : 0)
+    : ((variant?.ring ?? base.ring) || (/кольц|ring/i.test(ringText) ? 1 : 0));
+  return {
+    ...base,
+    ...(variant || {}),
+    key,
+    variantIdx: varIdx,
+    seed,
+    ring: hasRing,
+    hasRing,
+    shattered: shattered ? 1 : 0
+  };
 }
 
 function compile(gl, type, src) {
@@ -425,48 +514,77 @@ function compile(gl, type, src) {
   return sh;
 }
 
-/** Лёгкий переиспользуемый WebGL2-рендерер 3D-планеты для досье (поддерживает вращение мышью). */
+// Единственный разделяемый offscreen WebGL2-контекст для всех 3D-превью досье:
+// 0 утечек WebGL-контекстов и 0 тормозов перекомпиляции шейдера при кликах по системам и планетам!
+const SHARED_PLANET_GL = {
+  ready: false,
+  failed: false,
+  canvas: null,
+  gl: null,
+  prog: null,
+  u: null,
+  vao: null
+};
+
+function getSharedPlanetGL() {
+  if (SHARED_PLANET_GL.ready) return SHARED_PLANET_GL.gl ? SHARED_PLANET_GL : null;
+  if (SHARED_PLANET_GL.failed || typeof document === "undefined") return null;
+  try {
+    const off = document.createElement("canvas");
+    off.width = 340;
+    off.height = 176;
+    const gl = off.getContext("webgl2", { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: "low-power" });
+    if (!gl) { SHARED_PLANET_GL.failed = true; return null; }
+    const vs = compile(gl, gl.VERTEX_SHADER, FULLSCREEN_VS);
+    const fs = compile(gl, gl.FRAGMENT_SHADER, PLANET_FS);
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      gl.deleteProgram(prog);
+      SHARED_PLANET_GL.failed = true;
+      return null;
+    }
+    const vao = gl.createVertexArray();
+    const names = ["uRes", "uTime", "uSeed", "uSpin", "uTilt", "uKind", "uHasRing", "uShattered", "uColA", "uColB", "uAtmoCol"];
+    const u = Object.fromEntries(names.map(n => [n, gl.getUniformLocation(prog, n)]));
+    off.addEventListener("webglcontextlost", ev => {
+      ev.preventDefault();
+      SHARED_PLANET_GL.ready = false;
+      SHARED_PLANET_GL.gl = null;
+    });
+    SHARED_PLANET_GL.canvas = off;
+    SHARED_PLANET_GL.gl = gl;
+    SHARED_PLANET_GL.prog = prog;
+    SHARED_PLANET_GL.u = u;
+    SHARED_PLANET_GL.vao = vao;
+    SHARED_PLANET_GL.ready = true;
+    return SHARED_PLANET_GL;
+  } catch (err) {
+    console.warn("warhammer-dbc | Shared DossierPlanet3D fallback:", err);
+    SHARED_PLANET_GL.failed = true;
+    return null;
+  }
+}
+
+/** Лёгкий переиспользуемый 3D-рендерер планеты для досье (через единый offscreen WebGL2, 0 утечек контекстов!). */
 export class DossierPlanet3D {
   constructor(canvas) {
     this.canvas = canvas;
-    this.gl = null;
-    this.prog = null;
-    this.u = null;
-    this.vao = null;
+    this.ctx2d = canvas.getContext("2d");
     this.raf = 0;
     this.lastNow = 0;
+    this.lastDrawAt = 0;
     this.time = 0;
     this.spinOffset = 0;
     this.tiltOffset = 0.18;
     this.spec = PLANET_PRESETS.hive;
     this.drag = null;
     this.disposed = false;
-    this._initGL();
     this._wireDrag();
-  }
-
-  _initGL() {
-    try {
-      const gl = this.canvas.getContext("webgl2", { antialias: true, alpha: false, depth: false, stencil: false, powerPreference: "low-power" });
-      if (!gl) return;
-      const vs = compile(gl, gl.VERTEX_SHADER, FULLSCREEN_VS);
-      const fs = compile(gl, gl.FRAGMENT_SHADER, PLANET_FS);
-      const prog = gl.createProgram();
-      gl.attachShader(prog, vs);
-      gl.attachShader(prog, fs);
-      gl.linkProgram(prog);
-      gl.deleteShader(vs);
-      gl.deleteShader(fs);
-      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { gl.deleteProgram(prog); return; }
-      this.gl = gl;
-      this.prog = prog;
-      this.vao = gl.createVertexArray();
-      const names = ["uRes", "uTime", "uSeed", "uSpin", "uTilt", "uKind", "uHasRing", "uShattered", "uColA", "uColB", "uAtmoCol"];
-      this.u = Object.fromEntries(names.map(n => [n, gl.getUniformLocation(prog, n)]));
-    } catch (err) {
-      console.warn("warhammer-dbc | DossierPlanet3D fallback:", err);
-      this.gl = null;
-    }
   }
 
   _wireDrag() {
@@ -480,7 +598,7 @@ export class DossierPlanet3D {
       if (!this.drag) return;
       this.spinOffset = this.drag.spin + (ev.clientX - this.drag.x) * 0.012;
       this.tiltOffset = Math.max(-0.85, Math.min(0.85, this.drag.tilt + (ev.clientY - this.drag.y) * 0.009));
-      this.renderOnce();
+      this.renderOnce(0, true);
     };
     this._onUp = () => { this.drag = null; };
     c.addEventListener("pointerdown", this._onDown);
@@ -491,49 +609,55 @@ export class DossierPlanet3D {
 
   setSpec(spec) {
     this.spec = { ...PLANET_PRESETS.hive, ...(spec || {}) };
-    this.renderOnce();
+    this.renderOnce(0, true);
     this.start();
   }
 
-  renderOnce(dt = 0) {
+  renderOnce(dt = 0, force = false) {
     if (this.disposed || !this.canvas.isConnected) { this.stop(); return; }
     const rect = this.canvas.getBoundingClientRect();
-    const cssW = Math.max(120, Math.round(rect.width || this.canvas.clientWidth || 320));
-    const cssH = Math.max(90, Math.round(rect.height || this.canvas.clientHeight || 168));
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    const pw = Math.round(cssW * dpr), ph = Math.round(cssH * dpr);
-    if (this.canvas.width !== pw || this.canvas.height !== ph) {
-      this.canvas.width = pw;
-      this.canvas.height = ph;
+    if (!force && (rect.width < 10 || rect.height < 10)) return;
+    const cssW = Math.max(120, Math.min(480, Math.round(rect.width || this.canvas.clientWidth || 320)));
+    const cssH = Math.max(90, Math.min(260, Math.round(rect.height || this.canvas.clientHeight || 160)));
+    if (this.canvas.width !== cssW || this.canvas.height !== cssH) {
+      this.canvas.width = cssW;
+      this.canvas.height = cssH;
     }
     const reduced = document.documentElement?.classList?.contains("wh-anim-off");
     if (!reduced && !this.drag) this.time = (this.time + dt) % 3600;
 
-    if (!this.gl || !this.prog) {
-      this._renderFallback2D(pw, ph);
+    const shared = getSharedPlanetGL();
+    if (!shared || !this.ctx2d) {
+      this._renderFallback2D(cssW, cssH);
       return;
     }
-    const gl = this.gl, s = this.spec;
-    gl.viewport(0, 0, pw, ph);
-    gl.useProgram(this.prog);
-    gl.bindVertexArray(this.vao);
-    gl.uniform2f(this.u.uRes, pw, ph);
-    gl.uniform1f(this.u.uTime, this.time);
-    gl.uniform1f(this.u.uSeed, s.seed || 42);
-    gl.uniform1f(this.u.uSpin, this.spinOffset);
-    gl.uniform1f(this.u.uTilt, this.tiltOffset);
-    gl.uniform1i(this.u.uKind, s.kind ?? 1);
-    gl.uniform1i(this.u.uHasRing, s.hasRing ? 1 : 0);
-    gl.uniform1i(this.u.uShattered, s.shattered ? 1 : 0);
-    gl.uniform3fv(this.u.uColA, s.colA || [0.24, 0.22, 0.20]);
-    gl.uniform3fv(this.u.uColB, s.colB || [0.50, 0.44, 0.36]);
-    gl.uniform3fv(this.u.uAtmoCol, s.atmo || [0.82, 0.68, 0.42]);
+    const { canvas: off, gl, prog, u, vao } = shared;
+    if (off.width !== cssW || off.height !== cssH) {
+      off.width = cssW;
+      off.height = cssH;
+    }
+    const s = this.spec;
+    gl.viewport(0, 0, cssW, cssH);
+    gl.useProgram(prog);
+    gl.bindVertexArray(vao);
+    gl.uniform2f(u.uRes, cssW, cssH);
+    gl.uniform1f(u.uTime, this.time);
+    gl.uniform1f(u.uSeed, s.seed || 42);
+    gl.uniform1f(u.uSpin, this.spinOffset);
+    gl.uniform1f(u.uTilt, this.tiltOffset);
+    gl.uniform1i(u.uKind, s.kind ?? 1);
+    gl.uniform1i(u.uHasRing, s.hasRing ? 1 : 0);
+    gl.uniform1i(u.uShattered, s.shattered ? 1 : 0);
+    gl.uniform3fv(u.uColA, s.colA || [0.24, 0.22, 0.20]);
+    gl.uniform3fv(u.uColB, s.colB || [0.50, 0.44, 0.36]);
+    gl.uniform3fv(u.uAtmoCol, s.atmo || [0.82, 0.68, 0.42]);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindVertexArray(null);
+    this.ctx2d.drawImage(off, 0, 0, cssW, cssH);
   }
 
   _renderFallback2D(w, h) {
-    const ctx = this.canvas.getContext("2d");
+    const ctx = this.ctx2d || this.canvas.getContext("2d");
     if (!ctx) return;
     ctx.fillStyle = "#06080f";
     ctx.fillRect(0, 0, w, h);
@@ -553,12 +677,19 @@ export class DossierPlanet3D {
     if (this.raf || this.disposed) return;
     if (document.documentElement?.classList?.contains("wh-anim-off")) return;
     this.lastNow = performance.now();
+    this.lastDrawAt = this.lastNow;
     const step = now => {
       this.raf = 0;
       if (this.disposed || !this.canvas.isConnected) return;
-      const dt = Math.min(0.05, Math.max(0.001, (now - this.lastNow) / 1000));
-      this.lastNow = now;
-      this.renderOnce(dt);
+      const drawer = document.getElementById("wh-sector");
+      if (drawer && !drawer.classList.contains("open")) return;
+      // Спокойное вращение досье на 24 FPS (~42 мс), не мешает 60 FPS основной карты
+      if (now - this.lastDrawAt >= 42) {
+        const dt = Math.min(0.1, Math.max(0.001, (now - this.lastNow) / 1000));
+        this.lastNow = now;
+        this.lastDrawAt = now;
+        this.renderOnce(dt);
+      }
       this.raf = requestAnimationFrame(step);
     };
     this.raf = requestAnimationFrame(step);
@@ -576,11 +707,6 @@ export class DossierPlanet3D {
     c.removeEventListener("pointermove", this._onMove);
     c.removeEventListener("pointerup", this._onUp);
     c.removeEventListener("pointercancel", this._onUp);
-    if (this.gl) {
-      if (this.prog) this.gl.deleteProgram(this.prog);
-      if (this.vao) this.gl.deleteVertexArray(this.vao);
-      this.gl = null;
-    }
   }
 }
 

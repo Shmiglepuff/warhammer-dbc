@@ -2,6 +2,7 @@
 // Оркестратор 3D-гололита сектора (WebGL2 + Canvas 2D + перспективная 3D-камера).
 // Обеспечивает плавные 60 FPS, мгновенный откат к классической SVG-карте и живую кастомизацию сектора.
 
+import { fleetList } from "../sector-fleet.mjs";
 import { STAR_COLOR, D, RT, editing, atlasRaw } from "./state-storage.mjs";
 import { normalizeVisual, resolveActiveEra } from "./holo-visual.mjs";
 import { HololithCamera, MAX_PITCH } from "./map-cam3d.mjs";
@@ -18,6 +19,7 @@ const H = {
   ctx: null,
   raf: 0,
   lastNow: 0,
+  lastRenderAt: 0,
   animTime: 0,
   dirty: true,
   fittedAtlasKey: "",
@@ -33,6 +35,8 @@ const H = {
   beaconGain: 1.0,
   bodiesCache: [],
   bodiesCtxRef: null,
+  fleetCache: [],
+  fleetCtxRef: null,
   auspex: null,        // { ax, ay, t0, dur, color }
   lastSelPulseKey: ""
 };
@@ -150,7 +154,7 @@ export function syncHololith(el, mapCtx) {
   return true;
 }
 
-function renderOneFrame(now, dtSec) {
+function renderOneFrame(now, dtSec, isIdleAmbient = false) {
   if (!H.stage || !H.gl || !H.ov || !H.ctx) return false;
   const wrap = H.stage.closest(".sx-mapwrap");
   const rect = H.stage.getBoundingClientRect();
@@ -215,9 +219,36 @@ function renderOneFrame(now, dtSec) {
     H.bodiesCache = [
       ...(H.ctx.systems || []).filter(s => s.pos).map(s => ({ ...s, nodeKind: "system" })),
       ...(A.worlds || []).filter(w => (isGM || !w.gmOnly) && Number.isFinite(w.x) && Number.isFinite(w.y)).map(w => ({
-        ...w, nodeKind: "world", pos: [w.x, w.y], discovered: !w.gmOnly, starClass: w.starClass || "yellowDwarf"
+        ...w,
+        id: w.id,
+        nodeKind: "world",
+        name: w.name || "Мир",
+        pos: [w.x, w.y],
+        starClass: w.starClass || "yellowDwarf",
+        starClasses: [w.starClass || "yellowDwarf"],
+        nStars: 1,
+        role: w.role || (w.capital ? "capital" : ""),
+        key: !!w.key,
+        capital: !!w.capital,
+        lost: !!w.lost,
+        discovered: !w.gmOnly,
+        prot: false,
+        habitable: Number(w.habitable) || 1,
+        total: Number(w.total) || 1,
+        features: Array.isArray(w.features) ? w.features : [],
+        inhabitants: Array.isArray(w.inhabitants) ? w.inhabitants : [],
+        chaos: !!w.chaos,
+        res: {},
+        region: w.sub || "",
+        eraStates: w.eraStates || null,
+        eraStatus: w.eraStatus || null
       }))
     ];
+  }
+  if (H.fleetCtxRef !== H.ctx) {
+    H.fleetCtxRef = H.ctx;
+    const nodes = H.ctx.nodes || {};
+    H.fleetCache = fleetList(A).filter(f => f.sys && nodes[f.sys]);
   }
   const bodies = H.bodiesCache;
   const vis = H.gl.render(H.cam, A, H.animTime, dpr, sectorTitle, {
@@ -268,11 +299,15 @@ function renderOneFrame(now, dtSec) {
     gpuBodies: !H.gl.fallback2d,
     auspex: H.auspex,
     nowMs: now,
+    placed: bodies,
+    fleet: H.fleetCache,
     safeInsets: { left: safeLeft, top: 86, bottom: 64 }
   });
-  const frameMs = Math.max(performance.now() - t0, Math.min(80, dtSec * 1000));
+  const cpuMs = performance.now() - t0;
+  const frameMs = isIdleAmbient ? cpuMs : Math.max(cpuMs, Math.min(80, dtSec * 1000));
   H.gl.reportFrameMs(frameMs);
   H.dirty = false;
+  H.lastRenderAt = now;
 
   if (moved || now - H.lastScaleBarAt > 400) {
     H.lastScaleBarAt = now;
@@ -284,18 +319,26 @@ function renderOneFrame(now, dtSec) {
 function tick(now) {
   H.raf = 0;
   if (!D.open || D.tab !== "map" || D.layer !== "sector" || !isHololithMode() || !H.stage) return;
-  const dt = H.lastNow ? Math.min(0.05, Math.max(0.001, (now - H.lastNow) / 1000)) : 0.016;
-  H.lastNow = now;
-  renderOneFrame(now, dt);
-  // Если анимация на паузе и камера остановилась — спим (0% GPU) до следующего взаимодействия
   const active = !D.holoPaused && !reducedMotion();
   const activeEra = resolveActiveEra(activeVisualAtlas(H.ctx?.A || atlasRaw()), D.eraId);
   const targetRift = Number.isFinite(activeEra?.riftIntensity) ? activeEra.riftIntensity : 1.0;
   const eraTransition = Math.abs(H.eraRift - targetRift) > 0.005;
-  const moving = !!H.cam.fly || eraTransition || !!H.auspex || Math.hypot(H.cam.vx, H.cam.vz) > 0.8
+  const moving = !!H.cam.fly || eraTransition || !!H.auspex || !!H.drag || Math.hypot(H.cam.vx, H.cam.vz) > 0.8
     || Math.abs(H.cam.zoomVel) > 1e-4 || Math.abs(H.cam.targetDist - H.cam.dist) > 0.35
     || Math.abs(H.cam.yawVel) > 1e-4 || Math.abs(H.cam.pitchVel) > 1e-4;
-  if (active || moving || H.dirty) {
+  // В покое снижаем фоновый рендер до ~30 FPS (0 нагрузки на GPU/CPU), при движении — мгновенно 60 FPS
+  const isIdleAmbient = active && !moving && !H.dirty;
+  if (isIdleAmbient && now - H.lastRenderAt < 32) {
+    H.raf = requestAnimationFrame(tick);
+    return;
+  }
+  const dt = H.lastNow ? Math.min(0.06, Math.max(0.001, (now - H.lastNow) / 1000)) : 0.016;
+  H.lastNow = now;
+  renderOneFrame(now, dt, isIdleAmbient);
+  const stillMoving = !!H.cam.fly || eraTransition || !!H.auspex || !!H.drag || Math.hypot(H.cam.vx, H.cam.vz) > 0.8
+    || Math.abs(H.cam.zoomVel) > 1e-4 || Math.abs(H.cam.targetDist - H.cam.dist) > 0.35
+    || Math.abs(H.cam.yawVel) > 1e-4 || Math.abs(H.cam.pitchVel) > 1e-4;
+  if (active || stillMoving || H.dirty) {
     H.raf = requestAnimationFrame(tick);
   }
 }
@@ -330,6 +373,9 @@ export function disposeHololith() {
   H.ctx = null;
   H.bodiesCache = [];
   H.bodiesCtxRef = null;
+  H.fleetCache = [];
+  H.fleetCtxRef = null;
+  H.lastRenderAt = 0;
   H.fittedAtlasKey = "";
   H.hover = null;
   H.drag = null;

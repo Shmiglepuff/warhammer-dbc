@@ -11,6 +11,8 @@ import {
 import { HololithCamera, MIN_PITCH, MAX_PITCH } from "../module/apps/sector/map-cam3d.mjs";
 import { resolvePlanet3DSpec } from "../module/apps/sector/planet-3d.mjs";
 import { resolveSectorBodySpec, sectorBodyScreenRadius } from "../module/apps/sector/sector-bodies-gl.mjs";
+import { computeZoomLod } from "../module/apps/sector/map-overlay2d.mjs";
+import { resolveDiverseBodySpec } from "../module/apps/sector/system-3d.mjs";
 import { ZONE_SDF_SIZE, buildZoneSdfLayer, buildCircleSdfLayer } from "../module/apps/sector/zone-sdf.mjs";
 import {
   strokeToRibbonPoly, ellipseToPoly, polyCentroid, translatePoly, simplifyPoly,
@@ -324,4 +326,85 @@ test("Map editor keeps active drawing tool open and wires per-zone storm density
   assert.match(inspSrc, /data-act="set-zone-density"/);
   assert.match(chromeSrc, /data-act="zone-density"/);
   assert.match(chromeSrc, /sx-ov-edit/);
+});
+
+test("Progressive Zoom-LOD reveals only subsectors far out and progressively lights up details on zoom-in", () => {
+  const far = computeZoomLod(1.02, { editing: false });
+  assert.equal(far.tier, 1);
+  assert.ok(far.subsectorAlpha >= 0.90, `Subsector titles must stay vivid far out, got ${far.subsectorAlpha}`);
+  assert.equal(far.keyWorldAlpha, 0, "Key world labels must stay hidden at strategic far zoom");
+  assert.equal(far.systemAlpha, 0, "System labels must stay hidden at strategic far zoom");
+  assert.equal(far.zoneAlpha, 0);
+  assert.equal(far.badgeAlpha, 0);
+  assert.equal(far.closeDetailAlpha, 0);
+
+  const midKey = computeZoomLod(0.76, { editing: false });
+  assert.equal(midKey.tier, 2);
+  assert.ok(midKey.keyWorldAlpha > 0.75, `Key worlds should illuminate on medium zoom, got ${midKey.keyWorldAlpha}`);
+  assert.ok(midKey.systemAlpha < 0.15, "Minor systems should still fade in later than key worlds");
+
+  const subTactical = computeZoomLod(0.54, { editing: false });
+  assert.equal(subTactical.tier, 3);
+  assert.equal(subTactical.keyWorldAlpha, 1);
+  assert.ok(subTactical.systemAlpha > 0.85);
+  assert.ok(subTactical.zoneAlpha > 0.9);
+  assert.ok(subTactical.badgeAlpha > 0.5);
+
+  const close = computeZoomLod(0.30, { editing: false });
+  assert.equal(close.tier, 4);
+  assert.equal(close.systemAlpha, 1);
+  assert.equal(close.badgeAlpha, 1);
+  assert.equal(close.closeDetailAlpha, 1);
+  assert.ok(close.subsectorAlpha < far.subsectorAlpha, "Subsector labels should soften when zoomed close");
+
+  // В режиме редактора видны все детали сразу на любом масштабе
+  const edFar = computeZoomLod(1.2, { editing: true });
+  assert.equal(edFar.keyWorldAlpha, 1);
+  assert.equal(edFar.systemAlpha, 1);
+  assert.equal(edFar.zoneAlpha, 1);
+  assert.equal(edFar.closeDetailAlpha, 1);
+});
+
+test("3D star system renders all non-planet objects as 3D WebGL2 models and deduplicates neighboring planets", () => {
+  // 1. Все не-планетарные объекты (станции, врата, скитальцы, аномалии, поля) имеют собственные 3D-шейдеры kind 12..16
+  const expectedKinds = [
+    ["station", 12],
+    ["warpGate", 13],
+    ["derelict", 14],
+    ["anomaly", 15],
+    ["dustCloud", 16],
+    ["asteroidCluster", 16],
+    ["radiationField", 16],
+    ["gravityRiptide", 16]
+  ];
+  for (const [bodyType, kind] of expectedKinds) {
+    const spec = resolveDiverseBodySpec({ id: `obj-${bodyType}`, name: bodyType, system: { bodyType } }, 0, 5);
+    assert.equal(spec.kind, kind, `${bodyType} must map to 3D shader kind ${kind}`);
+    assert.equal(spec.colA.length, 3, `${bodyType} must provide RGB colA`);
+    assert.equal(spec.atmo.length, 3, `${bodyType} must provide RGB atmo`);
+  }
+
+  // 2. Соседние одинаковые миры-ульи получают разные цветовые варианты (никогда не выглядят клонами)
+  const used = new Set();
+  const h1 = resolveDiverseBodySpec({ id: "h1", name: "Дракхарст-Прайм", system: { bodyType: "planet", worldClass: "hive" } }, 0, 4, used, -1);
+  const h2 = resolveDiverseBodySpec({ id: "h2", name: "Ардашир Квинт", system: { bodyType: "planet", worldClass: "hive" } }, 1, 4, used, h1.kind);
+  const h3 = resolveDiverseBodySpec({ id: "h3", name: "Весперис Секундус", system: { bodyType: "planet", worldClass: "hive" } }, 2, 4, used, h2.kind);
+  assert.equal(h1.kind, 1);
+  assert.equal(h2.kind, 1);
+  assert.notEqual(h1.variantIdx, h2.variantIdx, "Adjacent hive worlds must receive distinct colorways");
+  assert.notEqual(h2.variantIdx, h3.variantIdx, "Three hive worlds in one system must not clone each other");
+
+  // 3. Соседние неклассифицированные планеты получают разные архетипы поверхности
+  const used2 = new Set();
+  const p1 = resolveDiverseBodySpec({ id: "p1", name: "Планета I", system: { bodyType: "planet" } }, 0, 4, used2, -1);
+  const p2 = resolveDiverseBodySpec({ id: "p2", name: "Планета II", system: { bodyType: "planet" } }, 1, 4, used2, p1.kind);
+  const p3 = resolveDiverseBodySpec({ id: "p3", name: "Планета III", system: { bodyType: "planet" } }, 2, 4, used2, p2.kind);
+  assert.notEqual(p1.kind, p2.kind, "Adjacent unclassed planets must not share the exact same kind");
+  assert.notEqual(p2.kind, p3.kind, "Consecutive unclassed planets must diversify archetypes");
+
+  // 4. Инварианты оптимизации: единый общий WebGL2-контекст досье и clip('evenodd') без дыр на орбитах
+  const p3dSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/planet-3d.mjs"), "utf8");
+  const s3dSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/system-3d.mjs"), "utf8");
+  assert.match(p3dSrc, /SHARED_PLANET_GL/, "planet-3d.mjs must use a single shared WebGL2 renderer to prevent context leaks");
+  assert.match(s3dSrc, /clip\("evenodd"\)/, "system-3d.mjs must mask orbits with exact sphere clip('evenodd') so orbits never tear");
 });
