@@ -44,6 +44,10 @@ import {
   mountLitanyGame,
   mountShellGame
 } from "./renderers-ritual.mjs";
+import {
+  mountCipherGame,
+  mountWiresGame
+} from "./renderers-cipher-wires.mjs";
 
 const MOUNT_MAP = {
   math: mountMathGame,
@@ -61,7 +65,9 @@ const MOUNT_MAP = {
   polarity: mountPolarityGame,
   shell: mountShellGame,
   hardware: mountHardwareGame,
-  litany: mountLitanyGame
+  litany: mountLitanyGame,
+  wires: mountWiresGame,
+  cipher: mountCipherGame
 };
 
 const _activeChallengeApps = new Map();

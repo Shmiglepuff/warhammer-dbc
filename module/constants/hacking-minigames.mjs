@@ -157,15 +157,16 @@ export const SECURITY_TO_HACK_LEVEL = Object.freeze({
 
 /** Рекомендуемые мини-игры по контексту взламываемого объекта. */
 export const CONTEXT_DEFAULT_GAMES = Object.freeze({
-  cogitator: ["wordle", "matrix", "words", "math", "signal", "maze", "netmap", "pockets", "pairs", "polarity", "shell", "hardware", "litany"],
+  cogitator: ["wordle", "matrix", "words", "math", "signal", "maze", "netmap", "pockets", "pairs", "polarity", "shell", "hardware", "litany", "wires", "cipher"],
   door_mech: ["lockpick", "dials"],
-  door_elec: ["signal", "matrix", "math", "maze", "polarity", "pairs", "hardware"],
-  cyber_item: ["matrix", "signal", "math", "maze", "pockets", "polarity", "netmap"],
-  vox: ["tune", "signal", "words", "math", "pockets"],
-  scrapcode: ["netmap", "litany", "maze", "matrix", "wordle", "shell"],
+  door_elec: ["signal", "matrix", "math", "maze", "polarity", "pairs", "hardware", "wires"],
+  cyber_item: ["matrix", "signal", "math", "maze", "pockets", "polarity", "netmap", "wires"],
+  vox: ["tune", "signal", "words", "math", "pockets", "cipher"],
+  scrapcode: ["netmap", "litany", "maze", "matrix", "wordle", "shell", "cipher"],
   custom: [
     "math", "words", "wordle", "matrix", "maze", "signal", "lockpick",
-    "netmap", "pockets", "pairs", "dials", "tune", "polarity", "shell", "hardware", "litany"
+    "netmap", "pockets", "pairs", "dials", "tune", "polarity", "shell", "hardware", "litany",
+    "wires", "cipher"
   ]
 });
 

@@ -16,6 +16,7 @@ import {
   HACK_TUNE_MESSAGES,
   HACK_WIRE_COLORS
 } from "../constants/hacking-extended.mjs";
+import { generateCipherPuzzle, generateWiresPuzzle } from "./hacking-engines-extra.mjs";
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const optInt = (v, lo, hi) => {
@@ -66,9 +67,13 @@ export function sanitizeExtendedHackCustom(raw = {}) {
   const pairSetNames = new Set(["binary", "mechanicus", "runes"]);
   const dialModeSet = new Set(["drift", "manual"]);
   const driftSet = new Set(["low", "normal", "storm"]);
+  const tuneModeSet = new Set(["sequential", "staged"]);
   const polPatSet = new Set(["cross", "diag", "line"]);
   const polGoalSet = new Set(["all", "zone"]);
   const shellModeSet = new Set(["hybrid", "typing"]);
+  const shellStealthSet = new Set(["auto", "on", "off"]);
+  const hwModeSet = new Set(["guided", "blind"]);
+  const cipherAlphaSet = new Set(["auto", "morse", "aeldari", "ork", "mechanicus"]);
 
   const rawMem = optInt(c.pairsMemorizeSec, 2, 30);
   const pairsMemorizeSec = rawMem > 0
@@ -77,8 +82,8 @@ export function sanitizeExtendedHackCustom(raw = {}) {
 
   return {
     netmapMode: netModeSet.has(String(c.netmapMode)) ? String(c.netmapMode) : "auto",
-    netmapNodes: optInt(c.netmapNodes, 8, 18),
-    netmapCandles: optInt(c.netmapCandles, 4, 24),
+    netmapNodes: optInt(c.netmapNodes, 8, 22),
+    netmapCandles: optInt(c.netmapCandles, 4, 30),
     netmapDaemons: optNonNeg(c.netmapDaemons, 0, 5),
 
     pocketsCount: optInt(c.pocketsCount, 6, 12),
@@ -97,6 +102,7 @@ export function sanitizeExtendedHackCustom(raw = {}) {
     dialsCustomWord: cleanWord(c.dialsCustomWord),
     dialsCustomHint: cleanText(c.dialsCustomHint, 180),
 
+    tuneMode: tuneModeSet.has(String(c.tuneMode)) ? String(c.tuneMode) : "sequential",
     tuneChannels: (Number(c.tuneChannels) === 2 || Number(c.tuneChannels) === 3) ? Number(c.tuneChannels) : 0,
     tuneHoldSec: optInt(c.tuneHoldSec, 3, 15),
     tuneDrift: driftSet.has(String(c.tuneDrift)) ? String(c.tuneDrift) : "normal",
@@ -108,16 +114,28 @@ export function sanitizeExtendedHackCustom(raw = {}) {
     polaritySteps: optInt(c.polaritySteps, 2, 10),
 
     shellMode: shellModeSet.has(String(c.shellMode)) ? String(c.shellMode) : "hybrid",
-    shellSteps: optInt(c.shellSteps, 2, 6),
-    shellCustomScript: cleanText(c.shellCustomScript, 1400),
+    shellSteps: optInt(c.shellSteps, 2, 10),
+    shellStealth: shellStealthSet.has(String(c.shellStealth)) ? String(c.shellStealth) : "auto",
+    shellCustomScript: cleanText(c.shellCustomScript, 1600),
 
+    hardwareMode: hwModeSet.has(String(c.hardwareMode)) ? String(c.hardwareMode) : "guided",
     hardwareStrict: c.hardwareStrict === true || c.hardwareStrict === "true",
-    hardwareWires: optInt(c.hardwareWires, 3, 5),
-    hardwareSwitches: optInt(c.hardwareSwitches, 3, 5),
+    hardwareWires: optInt(c.hardwareWires, 3, 6),
+    hardwareSwitches: optInt(c.hardwareSwitches, 3, 8),
+    hardwareCandles: optInt(c.hardwareCandles, 3, 5),
 
     litanyCount: optInt(c.litanyCount, 1, 3),
     litanyDecoys: optNonNeg(c.litanyDecoys, 0, 4),
-    litanyCustomList: cleanText(c.litanyCustomList, 1400)
+    litanyCustomList: cleanText(c.litanyCustomList, 1400),
+
+    wiresSize: optInt(c.wiresSize, 5, 8),
+    wiresCount: optInt(c.wiresCount, 3, 8),
+    wiresFillAll: c.wiresFillAll === true || c.wiresFillAll === "true",
+
+    cipherAlphabet: cipherAlphaSet.has(String(c.cipherAlphabet)) ? String(c.cipherAlphabet) : "auto",
+    cipherMissingPct: optNonNeg(c.cipherMissingPct, 0, 50),
+    cipherCustomText: cleanText(c.cipherCustomText, 80),
+    cipherCustomHint: cleanText(c.cipherCustomHint, 160)
   };
 }
 
@@ -173,14 +191,18 @@ export function generateNetmapPuzzle({ level = 5, assist = null, seed = null, cu
     ? (lv >= 6 ? "duel" : "infiltrate")
     : ext.netmapMode;
 
-  const targetNodes = ext.netmapNodes || clamp(9 + Math.floor(lv * 0.8), 9, 16);
-  const cols = targetNodes <= 10 ? 4 : targetNodes <= 14 ? 5 : 6;
+  const targetNodes = ext.netmapNodes || clamp(9 + Math.floor(lv * 1.1), 9, 20);
+  // В режиме «Дуэль» число столбцов строго НЕЧЁТНОЕ (5 или 7), чтобы /core в центре
+  // был строго равноудалён от игрока (/entry) и ИСБ (/ice_root) — 100% честная гонка даже на Ур.10!
+  const cols = mode === "duel"
+    ? (lv >= 8 || targetNodes >= 16 ? 7 : 5)
+    : (targetNodes <= 10 ? 4 : targetNodes <= 14 ? 5 : targetNodes <= 18 ? 6 : 7);
   const midCols = cols - 2;
   const rowsPerMid = Math.max(2, Math.min(4, Math.ceil((targetNodes - 2) / midCols)));
 
-  const W = 680;
-  const H = 385;
-  const padX = 64;
+  const W = cols >= 7 ? 740 : 680;
+  const H = 395;
+  const padX = 58;
   const padY = 44;
   const stepX = (W - padX * 2) / (cols - 1);
 
@@ -308,8 +330,10 @@ export function generateNetmapPuzzle({ level = 5, assist = null, seed = null, cu
     placedDaemons++;
   }
 
-  // Добавляем 1–2 кэш-святилища (+2 свечи, −15% тревоги)
-  const sanctumCand = offPath.find(n => n.type === "normal");
+  // Добавляем 1–2 кэш-святилища (+2 свечи, −18% тревоги; в дуэли ставим на половине игрока — ИСБ не может их брать!)
+  const midColIdx = Math.floor(cols / 2);
+  const sanctumCand = offPath.find(n => n.type === "normal" && (mode !== "duel" || n.col <= midColIdx))
+    || offPath.find(n => n.type === "normal");
   if (sanctumCand) {
     sanctumCand.type = "sanctum";
     sanctumCand.name = "/cache+";
@@ -335,15 +359,29 @@ export function generateNetmapPuzzle({ level = 5, assist = null, seed = null, cu
 
   const verified = dijkstraSafeCost(nodes, edges, 0, coreId, { avoidDaemon: true, avoidLocked: true })
     || dijkstraSafeCost(nodes, edges, 0, coreId, { avoidDaemon: false, avoidLocked: false });
+  // Гарантируем, что оптимальный безопасный путь к Ядру НИКОГДА не доводит тревогу до 100% даже на Ур. 10!
+  if (verified?.path?.length > 1) {
+    const byId = new Map(nodes.map(n => [n.id, n]));
+    const pathNodes = verified.path.slice(1).map(id => byId.get(id)).filter(Boolean);
+    const mult = mode === "duel" ? 0.55 : 1;
+    const totalRisk = pathNodes.reduce((s, n) => s + Math.round((n.detectRisk || 0) * mult), 0);
+    if (totalRisk >= 86) {
+      const scale = 80 / Math.max(1, totalRisk);
+      for (const n of pathNodes) {
+        n.detectRisk = Math.max(4, Math.floor((n.detectRisk || 0) * scale));
+      }
+    }
+  }
   const minCost = verified?.cost || 3;
-  const slack = lv <= 3 ? 5 : lv <= 6 ? 4 : lv <= 8 ? 3 : 2;
-  const candlesMax = ext.netmapCandles || clamp(minCost + slack + (assist?.extraAttempts || 0), minCost + 1, 20);
+  const slack = lv <= 3 ? 5 : lv <= 6 ? 4 : lv <= 8 ? 3 : 3;
+  const candlesMax = ext.netmapCandles || clamp(minCost + slack + (assist?.extraAttempts || 0), minCost + 2, 26);
   const timeSec = applyTime(Math.round((50 + nodes.length * 3.5) * (assist?.timeMult || 1)), custom);
 
   return {
     kind: "netmap",
     mode,
     level: lv,
+    cols,
     width: W,
     height: H,
     nodes,
@@ -456,6 +494,8 @@ export function stepNetmapIceTurn(puzzle, state, rng = Math.random) {
   const frontier = [];
   for (const n of puzzle.nodes) {
     if (next.iceOwned.has(n.id) || next.playerOwned.has(n.id)) continue;
+    // ИСБ запрещено захватывать зелёные кэш-святилища (sanctum) и запечатанные узлы!
+    if (n.type === "sanctum") continue;
     if (n.type === "locked" && !next.keyUnlocked) continue;
     if (getNetmapNeighbors(puzzle, n.id).some(nb => next.iceOwned.has(nb))) frontier.push(n);
   }
@@ -773,62 +813,118 @@ export function generateTunePuzzle({ level = 5, assist = null, seed = null, cust
   const rng = makeRng(seed ?? custom?.seed);
   const lv = clamp(Math.round(Number(level) || 5), 1, 10);
 
+  const mode = ext.tuneMode || "sequential";
   const channelCount = ext.tuneChannels || (lv <= 4 ? 2 : 3);
-  const holdSec = ext.tuneHoldSec || clamp(4 + Math.floor(lv * 0.45), 4, 9);
-  const driftK = ext.tuneDrift === "low" ? 0.55 : ext.tuneDrift === "storm" ? 1.55 : 1;
+  const holdSec = ext.tuneHoldSec || clamp(4 + Math.floor(lv * 0.4), 4, 8);
+  const driftK = ext.tuneDrift === "low" ? 0.55 : ext.tuneDrift === "storm" ? 1.45 : 1;
   const names = [
     { key: "freq", label: "Частота (Hz)", unit: "Hz" },
     { key: "amp",  label: "Амплитуда (dB)", unit: "dB" },
     { key: "phase", label: "Фаза (φ)", unit: "°" }
   ];
-  const baseTol = clamp(14 - lv * 0.75, 6.5, 14);
-  const tolerance = Number(clamp(baseTol * (assist?.zoneScale || 1), 6, 19).toFixed(1));
+  const baseTol = clamp(14 - lv * 0.65, 7.2, 14);
+  const tolerance = Number(clamp(baseTol * (assist?.zoneScale || 1), 6.8, 19).toFixed(1));
+
+  // Поочерёдный дрейф с предупреждением: чем выше сложность, тем меньше время предупреждения!
+  const warnSec = Number(clamp(3.6 - lv * 0.25, 1.1, 3.4).toFixed(2));
+  const driftDur = Number(clamp(4.4 - lv * 0.14, 2.8, 4.4).toFixed(2));
 
   const channels = names.slice(0, channelCount).map((m, i) => ({
     ...m,
     idx: i,
     baseTarget: randInt(rng, 22, 78),
     startVal: randInt(rng, 10, 90),
-    driftAmp: Number(((4 + lv * 1.15) * driftK).toFixed(1)),
-    driftFreq: Number(((0.22 + i * 0.11 + lv * 0.028) * driftK).toFixed(3)),
+    driftAmp: Number(((5 + lv * 1.1) * driftK).toFixed(1)),
+    driftFreq: Number(((0.24 + i * 0.08 + lv * 0.025) * driftK).toFixed(3)),
     driftPhase: Number((rng() * Math.PI * 2).toFixed(2))
   }));
 
   const message = ext.tuneCustomMessage || pickOne(rng, HACK_TUNE_MESSAGES);
-  const decayRate = lv <= 3 ? 0.12 : lv <= 6 ? 0.24 : 0.36;
-  const timeSec = applyTime(Math.round((34 + holdSec * 4.5 + channelCount * 6) * (assist?.timeMult || 1)), custom);
+  const decayRate = lv <= 3 ? 0.1 : lv <= 6 ? 0.18 : 0.26;
+  const timeSec = applyTime(Math.round((38 + holdSec * 4.5 + channelCount * 8) * (assist?.timeMult || 1)), custom);
 
   return {
     kind: "tune",
+    mode,
     level: lv,
     channelCount,
     channels,
     holdSec,
     tolerance,
     decayRate,
+    warnSec,
+    driftDur,
     message,
     timeSec
   };
 }
 
-export function computeTuneTarget(puzzle, elapsedSec) {
-  return puzzle.channels.map(ch =>
-    clamp(ch.baseTarget + Math.sin(elapsedSec * ch.driftFreq + ch.driftPhase) * ch.driftAmp, 6, 94)
+/**
+ * Вычисляет состояние всех каналов в момент elapsedSec:
+ * - В режиме «sequential» в любой момент дрейфует НЕ БОЛЕЕ ОДНОГО канала;
+ *   затем канал замирает и даётся телеграф-предупреждение warnSec о том, какой канал
+ *   сдвинется следующим — человек с одной мышкой всегда успевает реагировать даже на Ур.10!
+ * - В режиме «staged» целевые частоты статичны (фиксация каналов поэтапно 1 → 2 → 3).
+ */
+export function computeTuneState(puzzle, elapsedSec) {
+  const n = puzzle.channels.length;
+  const t = Math.max(0, Number(elapsedSec) || 0);
+  if (puzzle.mode === "staged") {
+    return {
+      targets: puzzle.channels.map(ch => clamp(ch.baseTarget, 8, 92)),
+      driftIdx: -1,
+      warning: false,
+      nextDriftIdx: -1,
+      warnLeftSec: 0
+    };
+  }
+
+  const driftDur = Math.max(1.5, Number(puzzle.driftDur) || 3.4);
+  const warnSec = Math.max(0.8, Number(puzzle.warnSec) || 2.0);
+  const cycleSec = driftDur + warnSec;
+  const cycleIdx = Math.floor(t / cycleSec);
+  const inCycle = t - cycleIdx * cycleSec;
+  const curChannel = cycleIdx % n;
+  const nextChannel = (cycleIdx + 1) % n;
+  const warning = inCycle >= driftDur;
+  const warnLeftSec = warning ? Math.max(0, cycleSec - inCycle) : 0;
+
+  // Кумулятивное время дрейфа каждого канала (100% непрерывная траектория без скачков!)
+  const activeTime = Array(n).fill(0);
+  const fullRounds = Math.floor(cycleIdx / n);
+  for (let i = 0; i < n; i++) activeTime[i] = fullRounds * driftDur;
+  const remCycles = cycleIdx % n;
+  for (let i = 0; i < remCycles; i++) activeTime[i] += driftDur;
+  activeTime[curChannel] += Math.min(inCycle, driftDur);
+
+  const targets = puzzle.channels.map((ch, i) =>
+    clamp(ch.baseTarget + Math.sin(activeTime[i] * ch.driftFreq + ch.driftPhase) * ch.driftAmp, 8, 92)
   );
+  return {
+    targets,
+    driftIdx: warning ? -1 : curChannel,
+    warning,
+    nextDriftIdx: nextChannel,
+    warnLeftSec
+  };
+}
+
+export function computeTuneTarget(puzzle, elapsedSec) {
+  return computeTuneState(puzzle, elapsedSec).targets;
 }
 
 export function evaluateTuneMatch(puzzle, values, elapsedSec) {
-  const targets = computeTuneTarget(puzzle, elapsedSec);
+  const st = computeTuneState(puzzle, elapsedSec);
   const channelMatches = puzzle.channels.map((ch, i) => {
     const val = Number(values[i]) || 0;
-    const diff = Math.abs(val - targets[i]);
+    const diff = Math.abs(val - st.targets[i]);
     const inBand = diff <= puzzle.tolerance;
     const score = clamp(1 - diff / (puzzle.tolerance * 3.2), 0, 1);
-    return { diff, inBand, score, target: targets[i] };
+    return { diff, inBand, score, target: st.targets[i] };
   });
   const avg = channelMatches.reduce((s, c) => s + c.score, 0) / Math.max(1, channelMatches.length);
   const locked = channelMatches.every(c => c.inBand);
-  return { targets, channelMatches, match: avg, locked };
+  return { ...st, channelMatches, match: avg, locked };
 }
 
 // ── 13. КОНТУР ПОЛЯРНОСТЕЙ (+/- LIGHTS OUT, 100% РЕШАЕМЫЙ) ───────────────────
@@ -969,7 +1065,7 @@ function parseCustomShell(raw) {
       chip: parts[0].split(/\s+/).slice(0, 2).join(" ")
     });
   }
-  return out.slice(0, 6);
+  return out.slice(0, 10);
 }
 
 export function generateShellPuzzle({ level = 5, assist = null, seed = null, custom = null } = {}) {
@@ -979,123 +1075,203 @@ export function generateShellPuzzle({ level = 5, assist = null, seed = null, cus
   const mode = ext.shellMode || "hybrid";
 
   const hex4 = () => Array.from({ length: 4 }, () => "0123456789ABCDEF"[randInt(rng, 0, 15)]).join("");
-  const nodeName = `NODE_${hex4().slice(0, 2)}`;
+  const hex2 = () => hex4().slice(0, 2);
+  const nodeName = `NODE_${hex2()}`;
   const keyCode = hex4();
-  const pidNum = String(randInt(rng, 104, 899));
+  const pidWatch = String(randInt(rng, 210, 889));
+  const pidDecoy1 = String(randInt(rng, 101, 199));
+  const pidDecoy2 = String(randInt(rng, 901, 989));
+  const portA = randInt(rng, 12, 48);
+  const portB = randInt(rng, 11, 39);
+  const portSum = portA + portB;
   const sealHash = `${hex4().slice(0, 3)}X`;
+  const spoofMac = `${hex2()}:${hex2()}:${hex2()}`;
+
+  const stealthEnabled = ext.shellStealth === "on" || (ext.shellStealth !== "off" && lv >= 6);
+  const maskChips = lv >= 8;
 
   const customSteps = parseCustomShell(ext.shellCustomScript);
   let steps;
   if (customSteps.length >= 1) {
     steps = customSteps;
   } else {
-    const fullChain = [
-      {
-        expected: "scan",
-        cmd: "scan",
-        hint: "Сначала просканируйте порты когитатора командой scan.",
+    const chain = {
+      scan: {
+        expected: "scan", cmd: "scan", phase: "recon",
+        hint: "Просканируйте порты когитатора командой scan.",
         output: [
           `> СКАНИРОВАНИЕ ПОРТОВ... НАЙДЕН УЗЕЛ: ${nodeName}`,
-          `> СТАТУС ЗАЩИТЫ: АКТИВНА · ДОСТУП ТРЕБУЕТ ПРОВЕРКИ УЗЛА`
+          `> СТАТУС ЗАЩИТЫ: АКТИВНА · ОБНАРУЖЕН МОНИТОР АУДИТА`
         ],
         chip: "scan"
       },
-      {
-        expected: `probe ${nodeName}`,
-        cmd: "probe",
-        hint: `Снимите сигнатуру найденного узла: probe <узел> (из вывода scan).`,
+      probe: {
+        expected: `probe ${nodeName}`, cmd: "probe", phase: "recon",
+        hint: `Снимите сигнатуру узла из вывода scan: probe <узел>.`,
         output: [
           `> ЗОНДИРОВАНИЕ ${nodeName}... УСПЕХ`,
-          `> ОБНАРУЖЕН СТОРОЖЕВОЙ ПРОЦЕСС ИСБ: PID=${pidNum}`,
-          `> ИЗВЛЕЧЁН КЛЮЧ ШИФРА: KEY=${keyCode}`
+          `> ИЗВЛЕЧЁН КЛЮЧ ШИФРА: KEY=${keyCode}`,
+          `> ВНИМАНИЕ: АКТИВЕН СТОРОЖЕВОЙ ПРОЦЕСС ИСБ — ПРОВЕРЬТЕ ТАБЛИЦУ ПРОЦЕССОВ`
         ],
-        chip: `probe ${nodeName}`
+        chip: maskChips ? "probe <УЗЕЛ>" : `probe ${nodeName}`
       },
-      {
-        expected: `purge --pid ${pidNum}`,
-        cmd: "purge",
-        hint: `Отключите сторожевой процесс ИСБ: purge --pid <PID> (указан в выводе probe).`,
+      ps: {
+        expected: "ps --watch", cmd: "ps", phase: "breach",
+        hint: "Просмотрите процессы охраны командой ps --watch, чтобы найти PID сторожа ICE_WATCHDOG.",
         output: [
-          `> ПРОЦЕСС PID=${pidNum} ОСТАНОВЛЕН`,
-          `> ТРЕВОЖНЫЙ КОНТУР ДЕАКТИВИРОВАН`
+          `  PID   ПРОЦЕСС         СТАТУС`,
+          `  ${pidDecoy1}   sysd_core       OK`,
+          `  ${pidWatch}   ice_watchdog    [ALERT · БЛОКИРОВКА]`,
+          `  ${pidDecoy2}   vox_daemon      OK`
         ],
-        chip: `purge --pid ${pidNum}`
+        chip: "ps --watch"
       },
-      {
-        expected: `decrypt --key ${keyCode}`,
-        cmd: "decrypt",
-        hint: `Расшифруйте буфер ключом из probe: decrypt --key <КЛЮЧ>.`,
+      purge: {
+        expected: `purge --pid ${pidWatch}`, cmd: "purge", phase: "breach",
+        hint: `Остановите процесс ice_watchdog (из таблицы ps): purge --pid <PID>.`,
+        output: [
+          `> ПРОЦЕСС PID=${pidWatch} (ice_watchdog) ОСТАНОВЛЕН`,
+          `> ТРЕВОЖНЫЙ КОНТУР ВРЕМЕННО ПОДАВЛЕН`
+        ],
+        chip: maskChips ? "purge --pid <PID>" : `purge --pid ${pidWatch}`
+      },
+      inspect: {
+        expected: `inspect ${nodeName}`, cmd: "inspect", phase: "breach",
+        hint: `Проверьте каналы маршрутизации узла: inspect <узел>.`,
+        output: [
+          `> ДИАГНОСТИКА ШЛЮЗА ${nodeName}:`,
+          `> PORT_A=${portA} · PORT_B=${portB} · ЦЕЛЕВОЙ ТУННЕЛЬ = PORT_A + PORT_B`
+        ],
+        chip: maskChips ? "inspect <УЗЕЛ>" : `inspect ${nodeName}`
+      },
+      route: {
+        expected: `route --port ${portSum}`, cmd: "route", phase: "breach",
+        hint: `Сложите PORT_A + PORT_B из вывода inspect и перенаправьте трафик: route --port <СУММА>.`,
+        output: [
+          `> МАРШРУТ НА ПОРТ ${portSum} ОТКРЫТ`,
+          `> ЗАЩИТНЫЙ БУФЕР ГОТОВ К ДЕШИФРОВКЕ`
+        ],
+        chip: maskChips ? "route --port <A+B>" : `route --port ${portSum}`
+      },
+      decrypt: {
+        expected: `decrypt --key ${keyCode}`, cmd: "decrypt", phase: "breach",
+        hint: `Расшифруйте буфер ключом KEY из вывода probe: decrypt --key <КЛЮЧ>.`,
         output: [
           `> ДЕШИФРОВКА KEY=${keyCode}... ПРИНЯТО`,
           `> КОНТРОЛЬНЫЙ ХЭШ ПЕЧАТИ: SEAL=${sealHash}`
         ],
-        chip: `decrypt --key ${keyCode}`
+        chip: maskChips ? "decrypt --key <КЛЮЧ>" : `decrypt --key ${keyCode}`
       },
-      {
-        expected: `override --seal ${sealHash}`,
-        cmd: "override",
-        hint: `Перезапишите печать доступа: override --seal <ХЭШ> (из вывода decrypt).`,
+      override: {
+        expected: `override --seal ${sealHash}`, cmd: "override", phase: "breach",
+        hint: `Перезапишите печать доступа хэшем SEAL из decrypt: override --seal <ХЭШ>.`,
         output: [
           `> ПЕЧАТЬ ${sealHash} ПЕРЕЗАПИСАНА`,
           `> ЯДРО ГОТОВО К ПРИВИЛЕГИРОВАННОМУ ОБХОДУ`
         ],
-        chip: `override --seal ${sealHash}`
+        chip: maskChips ? "override --seal <ХЭШ>" : `override --seal ${sealHash}`
       },
-      {
-        expected: lv >= 6 ? "sudo bypass --force" : "sudo bypass",
-        cmd: "sudo",
+      bypass: {
+        expected: lv >= 6 ? "sudo bypass --force" : "sudo bypass", cmd: "sudo", phase: "breach",
         hint: lv >= 6
-          ? "Завершите обход с правами суперпользователя и флагом --force: sudo bypass --force"
+          ? "Выполните привилегированный обход с флагом: sudo bypass --force"
           : "Завершите обход блокировки: sudo bypass",
-        output: [
-          `> ROOT-ОБХОД ВЫПОЛНЕН · ДОСТУП К ЯДРУ ОТКРЫТ!`
-        ],
+        output: stealthEnabled
+          ? [
+            `> ROOT-ОБХОД ВЫПОЛНЕН — ДОСТУП ПОЛУЧЕН!`,
+            `> [!] ВНИМАНИЕ: СИСТЕМА АУДИТА ЗАФИКСИРОВАЛА ВАШ СЛЕД!`,
+            `> ДЛЯ СОКРЫТИЯ ВЗЛОМА ПОДМЕНИТЕ MAC НА ${spoofMac} И УНИЧТОЖЬТЕ ЛОГИ!`
+          ]
+          : [`> ROOT-ОБХОД ВЫПОЛНЕН · ДОСТУП К ЯДРУ ОТКРЫТ!`],
         chip: lv >= 6 ? "sudo bypass --force" : "sudo bypass"
+      },
+      spoof: {
+        expected: `spoof --mac ${spoofMac}`, cmd: "spoof", phase: "stealth",
+        hint: `Замаскируйте сигнатуру вторжения адресом из вывода bypass: spoof --mac <MAC>.`,
+        output: [
+          `> МАСКИРОВКА СИГНАТУРЫ: MAC=${spoofMac} ПРИМЕНЁН`,
+          `> ОСТАЛОСЬ СТЕРЕТЬ ЖУРНАЛ АУДИТА (/var/log/audit)`
+        ],
+        chip: maskChips ? "spoof --mac <MAC>" : `spoof --mac ${spoofMac}`
+      },
+      shred: {
+        expected: "shred /var/log/audit --force", cmd: "shred", phase: "stealth",
+        hint: "Сотрите журнал аудита вторжений: shred /var/log/audit --force",
+        output: [
+          `> /var/log/audit ПЕРЕЗАПИСАН НУЛЯМИ (3 ПРОХОДА)`,
+          `> СЛЕДЫ ВТОРЖЕНИЯ УНИЧТОЖЕНЫ — ЗАПЕЧАТАЙТЕ ВЫХОД`
+        ],
+        chip: "shred /var/log/audit --force"
+      },
+      seal: {
+        expected: "seal --clean", cmd: "seal", phase: "stealth",
+        hint: "Закройте чистый сеанс без тревоги командой: seal --clean",
+        output: [`> СЕАНС ЧИСТО ЗАПЕЧАТАН · СИСТЕМА НЕ ОБНАРУЖИЛА ВЗЛОМ!`],
+        chip: "seal --clean"
       }
-    ];
+    };
 
     if (lv <= 2 && !ext.shellSteps) {
       steps = [
-        fullChain[0],
         {
-          expected: `auth ${keyCode}`,
-          cmd: "auth",
+          ...chain.scan,
+          output: [`> СКАНИРОВАНИЕ... НАЙДЕН КЛЮЧ ДОПУСКА: ${keyCode}`, `> ВВЕДИТЕ КОМАНДУ АВТОРИЗАЦИИ`]
+        },
+        {
+          expected: `auth ${keyCode}`, cmd: "auth", phase: "breach",
           hint: `Передайте токен доступа: auth ${keyCode}`,
           output: [`> ТОКЕН ${keyCode} ПРИНЯТ · ЗАТВОР ГОТОВ К ОТКРЫТИЮ`],
           chip: `auth ${keyCode}`
         },
         {
-          expected: "unlock",
-          cmd: "unlock",
+          expected: "unlock", cmd: "unlock", phase: "breach",
           hint: "Откройте шлюз командой unlock.",
           output: ["> ШЛЮЗ РАЗБЛОКИРОВАН!"],
           chip: "unlock"
         }
       ];
-      steps[0] = {
-        ...steps[0],
-        output: [`> СКАНИРОВАНИЕ... НАЙДЕН КЛЮЧ ДОПУСКА: ${keyCode}`, `> ВВЕДИТЕ КОМАНДУ АВТОРИЗАЦИИ`]
-      };
     } else {
-      const want = clamp(ext.shellSteps || (lv <= 4 ? 3 : lv <= 6 ? 4 : lv <= 8 ? 5 : 6), 2, 6);
-      if (want === 2) steps = [fullChain[0], { ...fullChain[5], expected: "sudo bypass", chip: "sudo bypass" }];
-      else if (want === 3) steps = [fullChain[0], fullChain[1], fullChain[5]];
-      else if (want === 4) steps = [fullChain[0], fullChain[1], fullChain[3], fullChain[5]];
-      else if (want === 5) steps = [fullChain[0], fullChain[1], fullChain[2], fullChain[3], fullChain[5]];
-      else steps = fullChain;
+      const autoWant = lv <= 4 ? 4 : lv <= 6 ? 5 : lv === 7 ? 6 : lv === 8 ? 7 : lv === 9 ? 8 : 10;
+      const want = clamp(ext.shellSteps || autoWant, 2, 10);
+      const presetsByLen = {
+        2: [chain.scan, { ...chain.bypass, expected: "sudo bypass", chip: "sudo bypass", output: ["> ДОСТУП ОТКРЫТ!"] }],
+        3: [chain.scan, chain.probe, chain.bypass],
+        4: [chain.scan, chain.probe, chain.decrypt, chain.bypass],
+        5: [chain.scan, chain.probe, chain.decrypt, chain.bypass, stealthEnabled ? chain.shred : chain.override],
+        6: stealthEnabled
+          ? [chain.scan, chain.probe, chain.ps, chain.purge, chain.bypass, chain.shred]
+          : [chain.scan, chain.probe, chain.ps, chain.purge, chain.decrypt, chain.bypass],
+        7: [chain.scan, chain.probe, chain.ps, chain.purge, chain.decrypt, chain.bypass, stealthEnabled ? chain.shred : chain.override],
+        8: [chain.scan, chain.probe, chain.ps, chain.purge, chain.decrypt, chain.bypass, chain.spoof, chain.shred],
+        9: [chain.scan, chain.probe, chain.ps, chain.purge, chain.inspect, chain.route, chain.decrypt, chain.bypass, chain.shred],
+        10: [chain.scan, chain.probe, chain.ps, chain.purge, chain.inspect, chain.route, chain.decrypt, chain.override, chain.bypass, chain.spoof, chain.shred, chain.seal].slice(0, 10)
+      };
+      // Для want === 10 гарантируем и вычисление порта, и полное сокрытие следов (spoof + shred + seal)!
+      steps = want === 10
+        ? [chain.scan, chain.probe, chain.ps, chain.purge, chain.inspect, chain.route, chain.decrypt, chain.bypass, chain.spoof, chain.shred]
+        : (presetsByLen[want] || presetsByLen[6]);
+      if (want === 10 && stealthEnabled) {
+        steps = [chain.scan, chain.probe, chain.ps, chain.purge, chain.inspect, chain.route, chain.decrypt, chain.bypass, chain.spoof, chain.shred];
+        // Удостоверимся, что последний шаг выводит финальный статус сокрытия
+        steps[steps.length - 1] = {
+          ...chain.shred,
+          output: [`> /var/log/audit СТЁРТ · СЛЕДЫ ВЗЛОМА ПОЛНОСТЬЮ СКРЫТЫ!`]
+        };
+      }
     }
   }
 
-  // Набор доступных чипов-подсказок (перемешанные команды этапов + 1–2 лишние из каталога)
   const extraChips = ["status", "ping", "whoami"].slice(0, lv >= 6 ? 2 : 1);
   const commandChips = shuffle(rng, [...steps.map(s => s.chip || s.expected), ...extraChips]);
   const maxMistakes = custom?.maxMistakes || clamp(Math.max(3, 6 - Math.floor(lv / 3)) + (assist?.extraAttempts || 0), 2, 8);
-  const timeSec = applyTime(Math.round((45 + steps.length * 16) * (assist?.timeMult || 1)), custom);
+  const timeSec = applyTime(Math.round((50 + steps.length * 17) * (assist?.timeMult || 1)), custom);
 
   return {
     kind: "shell",
     mode,
     level: lv,
+    stealthEnabled,
+    maskChips,
     steps,
     commandChips,
     catalog: HACK_SHELL_CATALOG,
@@ -1175,22 +1351,31 @@ export function generateHardwarePuzzle({ level = 5, assist = null, seed = null, 
   const rng = makeRng(seed ?? custom?.seed);
   const lv = clamp(Math.round(Number(level) || 5), 1, 10);
 
-  const switchCount = ext.hardwareSwitches || (lv <= 3 ? 3 : lv <= 7 ? 4 : 5);
-  const wireCount = ext.hardwareWires || (lv <= 4 ? 3 : lv <= 8 ? 4 : 5);
-  const strictOrder = ext.hardwareStrict || lv >= 4;
+  const mode = ext.hardwareMode || "guided"; // guided | blind
+  const isBlind = mode === "blind";
+  const switchCount = ext.hardwareSwitches || (lv <= 3 ? 3 : lv <= 6 ? 5 : lv <= 8 ? 6 : 8);
+  const wireCount = ext.hardwareWires || (lv <= 4 ? 3 : lv <= 7 ? 4 : lv <= 9 ? 5 : 6);
+  const strictOrder = isBlind ? false : (ext.hardwareStrict || lv >= 4);
+  const hasCandles = ext.hardwareCandles > 0 || lv >= 4;
+  const candleCount = hasCandles ? (ext.hardwareCandles || (lv <= 6 ? 3 : lv <= 8 ? 4 : 5)) : 0;
+  const hasValve = lv >= 5;
+  const valveTarget = pickOne(rng, [25, 50, 75, 100]);
   const hasPolarity = lv >= 3;
+  const dualPolarity = lv >= 8;
+  const hasAuxLevers = lv >= 7;
   const hasAnoint = lv >= 6;
 
-  // Целевой паттерн тумблеров (гарантированно не все 0)
+  // Целевой паттерн тумблеров (гарантированно не все 0 и не все 1)
   const switchTarget = Array.from({ length: switchCount }, () => (rng() < 0.55 ? 1 : 0));
   if (switchTarget.every(v => v === 0)) switchTarget[randInt(rng, 0, switchCount - 1)] = 1;
+  if (switchTarget.every(v => v === 1)) switchTarget[randInt(rng, 0, switchCount - 1)] = 0;
 
-  // Целевая коммутация проводов
+  // Целевая коммутация проводов (до 6 кабелей)
   const wires = HACK_WIRE_COLORS.slice(0, wireCount).map((w, i) => ({
     idx: i, key: w.key, label: w.label, hex: w.hex
   }));
   const ports = shuffle(rng, Array.from({ length: wireCount }, (_, i) => i));
-  const portNames = ["A1", "B2", "C3", "D4", "E5"].slice(0, wireCount);
+  const portNames = ["A1", "B2", "C3", "D4", "E5", "F6"].slice(0, wireCount);
   const wireMapping = wires.map((w, i) => ({
     wireIdx: i,
     colorLabel: w.label,
@@ -1200,37 +1385,75 @@ export function generateHardwarePuzzle({ level = 5, assist = null, seed = null, 
   }));
 
   const polarityTarget = pickOne(rng, ["+", "−", "GND"]);
+  const polarityTargetB = dualPolarity ? pickOne(rng, ["+", "−", "GND"]) : "";
+
+  const auxLeverNames = ["ПИТАНИЕ", "ОХЛАЖД.", "ЛОГИС"];
+  const auxLeversTarget = hasAuxLevers ? auxLeverNames.map(() => (rng() < 0.5 ? 1 : 0)) : [];
+  if (hasAuxLevers && auxLeversTarget.every(v => v === 0)) auxLeversTarget[0] = 1;
+
   const switchPatternStr = switchTarget.map(v => (v ? "ВКЛ" : "ВЫКЛ")).join(" · ");
   const wirePlanStr = wireMapping.map(w => `${w.colorLabel}→${w.targetPortName}`).join(", ");
+  const auxPlanStr = auxLeverNames.map((n, i) => `${n}:${auxLeversTarget[i] ? "ВВЕРХ" : "ВНИЗ"}`).join(" · ");
 
   const steps = [
-    { id: "key",      title: "Повернуть ключ зажигания в IGNITE",       hint: "Дважды кликните ключ: OFF → STANDBY → IGNITE" },
-    { id: "switches", title: `Выставить тумблеры: ${switchPatternStr}`, hint: "Переключите тумблеры по бинарной карте Обряда" },
-    { id: "wires",    title: `Скоммутировать провода: ${wirePlanStr}`,  hint: "Кликните цветную клемму слева, затем нужный порт справа" }
+    { id: "key", title: "Повернуть ключ зажигания в IGNITE", hint: "Дважды кликните ключ: OFF → STANDBY → IGNITE" }
   ];
+  if (hasCandles) {
+    steps.push({ id: "candles", title: `Зажечь ритуальные свечи молитвы (${candleCount} шт.)`, hint: "Активируйте все латунные свечи на алтарной полке" });
+  }
+  if (hasValve) {
+    steps.push({ id: "valve", title: `Выставить давление вентиля: ${valveTarget}%`, hint: "Вращайте вентиль охлаждения до целевого деления" });
+  }
+  steps.push(
+    { id: "switches", title: `Выставить тумблеры (${switchCount}): ${switchPatternStr}`, hint: "Переключите тумблеры по бинарной карте Обряда" },
+    { id: "wires",    title: `Скоммутировать провода (${wireCount}): ${wirePlanStr}`,  hint: "Кликните цветную клемму слева, затем нужный порт справа" }
+  );
   if (hasPolarity) {
-    steps.push({ id: "polarity", title: `Задать фазу питания: [${polarityTarget}]`, hint: "Переведите шунт полярности в указанный режим" });
+    steps.push({
+      id: "polarity",
+      title: dualPolarity ? `Задать фазы A:[${polarityTarget}] и B:[${polarityTargetB}]` : `Задать фазу питания: [${polarityTarget}]`,
+      hint: "Переведите шунт(ы) полярности в указанный режим"
+    });
+  }
+  if (hasAuxLevers) {
+    steps.push({ id: "auxLevers", title: `Выставить рычаги контура: ${auxPlanStr}`, hint: "Переведите 3 вспомогательных рычага в нужное положение" });
   }
   if (hasAnoint) {
     steps.push({ id: "anoint", title: "Помазание елеем и освящение (удерживать)", hint: "Зажмите кнопку освящения до 100%, чтобы умиротворить Дух Машины" });
   }
   steps.push({ id: "lever", title: "Опустить Главный Рубильник Пробуждения", hint: "Выполняется строго последним после всех модулей!" });
 
-  const maxMistakes = custom?.maxMistakes || clamp(Math.max(2, 5 - Math.floor(lv / 3)) + (assist?.extraAttempts || 0), 1, 7);
-  const timeSec = applyTime(Math.round((75 + steps.length * 14) * (assist?.timeMult || 1)), custom);
+  const infiniteMistakes = isBlind;
+  const maxMistakes = infiniteMistakes
+    ? 999
+    : (custom?.maxMistakes || clamp(Math.max(2, 5 - Math.floor(lv / 3)) + (assist?.extraAttempts || 0), 1, 7));
+  const baseSec = isBlind ? (85 + steps.length * 16 + switchCount * 3) : (72 + steps.length * 14);
+  const timeSec = applyTime(Math.round(baseSec * (assist?.timeMult || 1)), custom);
 
   return {
     kind: "hardware",
+    mode,
+    isBlind,
+    infiniteMistakes,
     level: lv,
     strictOrder,
     steps,
+    hasCandles,
+    candleCount,
+    hasValve,
+    valveTarget,
     switchCount,
     switchTarget,
     wires,
     portNames,
     wireMapping,
     hasPolarity,
+    dualPolarity,
     polarityTarget,
+    polarityTargetB,
+    hasAuxLevers,
+    auxLeverNames,
+    auxLeversTarget,
     hasAnoint,
     maxMistakes,
     timeSec
@@ -1347,7 +1570,7 @@ export function evaluateLitanySubmission(prayer, chosenIds) {
   return { states, exactCount, decoyCount, correct };
 }
 
-/** Единый генератор для всех 9 расширенных механик. */
+/** Единый генератор для всех 11 расширенных механик. */
 export function generateExtendedHackPuzzle(gameKey, opts = {}) {
   switch (gameKey) {
     case "netmap":   return generateNetmapPuzzle(opts);
@@ -1359,6 +1582,8 @@ export function generateExtendedHackPuzzle(gameKey, opts = {}) {
     case "shell":    return generateShellPuzzle(opts);
     case "hardware": return generateHardwarePuzzle(opts);
     case "litany":   return generateLitanyPuzzle(opts);
+    case "wires":    return generateWiresPuzzle(opts);
+    case "cipher":   return generateCipherPuzzle(opts);
     default:         return null;
   }
 }

@@ -10,6 +10,7 @@ import {
 const VALID_GAMES = new Set([
   "math", "words", "wordle", "matrix", "maze", "signal", "lockpick",
   "netmap", "pockets", "pairs", "dials", "tune", "polarity", "shell", "hardware", "litany",
+  "wires", "cipher",
   "dice"
 ]);
 

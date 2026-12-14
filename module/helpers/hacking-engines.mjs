@@ -1460,18 +1460,18 @@ export function generateHackPuzzle(gameKey, opts = {}) {
 /** Выбор подходящей мини-игры для объекта при режиме `"auto"`. */
 export function pickAutoHackGame({ context = "cogitator", preset = "", level = 5, rng = Math.random } = {}) {
   if (context === "door_mech") return "lockpick";
-  if (context === "door_elec") return pickOne(rng, ["signal", "matrix", "math", "maze", "polarity", "pairs", "hardware"]);
-  if (context === "vox") return pickOne(rng, ["tune", "signal", "words", "math", "pockets"]);
-  if (context === "scrapcode") return pickOne(rng, ["netmap", "litany", "maze", "matrix", "wordle", "shell"]);
-  if (context === "cyber_item") return pickOne(rng, ["matrix", "signal", "math", "maze", "pockets", "polarity", "netmap"]);
-  if (preset === "mechanicus") return pickOne(rng, ["netmap", "hardware", "litany", "matrix", "signal", "shell"]);
-  if (preset === "admin" || preset === "imperial" || preset === "medical") return pickOne(rng, ["wordle", "words", "math", "pairs", "shell"]);
-  if (preset === "heretic") return pickOne(rng, ["netmap", "litany", "maze", "wordle", "matrix"]);
-  if (preset === "ship" || preset === "military") return pickOne(rng, ["tune", "signal", "matrix", "pockets", "hardware"]);
+  if (context === "door_elec") return pickOne(rng, ["signal", "matrix", "math", "maze", "polarity", "pairs", "hardware", "wires"]);
+  if (context === "vox") return pickOne(rng, ["tune", "signal", "words", "math", "pockets", "cipher"]);
+  if (context === "scrapcode") return pickOne(rng, ["netmap", "litany", "maze", "matrix", "wordle", "shell", "cipher"]);
+  if (context === "cyber_item") return pickOne(rng, ["matrix", "signal", "math", "maze", "pockets", "polarity", "netmap", "wires"]);
+  if (preset === "mechanicus") return pickOne(rng, ["netmap", "hardware", "litany", "matrix", "signal", "shell", "wires"]);
+  if (preset === "admin" || preset === "imperial" || preset === "medical") return pickOne(rng, ["wordle", "words", "math", "pairs", "shell", "cipher"]);
+  if (preset === "heretic") return pickOne(rng, ["netmap", "litany", "maze", "wordle", "matrix", "cipher"]);
+  if (preset === "ship" || preset === "military") return pickOne(rng, ["tune", "signal", "matrix", "pockets", "hardware", "wires"]);
   const lv = Number(level) || 5;
   return lv >= 7
-    ? pickOne(rng, ["netmap", "shell", "litany", "matrix", "maze", "wordle", "signal", "polarity"])
-    : pickOne(rng, ["math", "words", "wordle", "signal", "matrix", "pairs", "pockets", "tune", "hardware"]);
+    ? pickOne(rng, ["netmap", "shell", "litany", "matrix", "maze", "wordle", "signal", "polarity", "wires", "cipher"])
+    : pickOne(rng, ["math", "words", "wordle", "signal", "matrix", "pairs", "pockets", "tune", "hardware", "wires", "cipher"]);
 }
 
 export { resolveSkillEffectiveTotal };

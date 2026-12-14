@@ -87,6 +87,7 @@ function defaultStageCustom() {
     dialsLen: 0,
     dialsCustomWord: "",
     dialsCustomHint: "",
+    tuneMode: "sequential",
     tuneChannels: 0,
     tuneHoldSec: 0,
     tuneDrift: "normal",
@@ -97,13 +98,23 @@ function defaultStageCustom() {
     polaritySteps: 0,
     shellMode: "hybrid",
     shellSteps: 0,
+    shellStealth: "auto",
     shellCustomScript: "",
+    hardwareMode: "guided",
     hardwareStrict: false,
     hardwareWires: 0,
     hardwareSwitches: 0,
+    hardwareCandles: 0,
     litanyCount: 0,
     litanyDecoys: -1,
-    litanyCustomList: ""
+    litanyCustomList: "",
+    wiresSize: 0,
+    wiresCount: 0,
+    wiresFillAll: false,
+    cipherAlphabet: "auto",
+    cipherMissingPct: -1,
+    cipherCustomText: "",
+    cipherCustomHint: ""
   };
 }
 
@@ -135,8 +146,8 @@ function buildExtendedTuneFields(gameKey, c = {}) {
           ["infiltrate", "Проникновение (к Ядру)"],
           ["duel", "Дуэль с ИСБ (пошаговая)"]
         ]),
-        numField("netmapNodes", "Узлов (0=авто, 8–18)", c.netmapNodes, 0, 18),
-        numField("netmapCandles", "Свечей (0=авто, 4–24)", c.netmapCandles, 0, 24),
+        numField("netmapNodes", "Узлов (0=авто, 8–22)", c.netmapNodes, 0, 22),
+        numField("netmapCandles", "Свечей (0=авто, 4–30)", c.netmapCandles, 0, 30),
         numField("netmapDaemons", "Демон-узлов (−1=авто, 0–5)", c.netmapDaemons, -1, 5)
       ];
     case "pockets":
@@ -176,6 +187,10 @@ function buildExtendedTuneFields(gameKey, c = {}) {
       ];
     case "tune":
       return [
+        selField("tuneMode", "Режим настройки волн", c.tuneMode || "sequential", [
+          ["sequential", "Поочерёдный дрейф с предупреждением"],
+          ["staged", "Поэтапная фиксация каналов (1 → 2 → 3)"]
+        ], true),
         selField("tuneChannels", "Каналов", c.tuneChannels || 0, [
           ["0", "Авто (2 или 3)"], ["2", "2 канала (Частота, Амплитуда)"], ["3", "3 канала (+Фаза)"]
         ]),
@@ -203,14 +218,24 @@ function buildExtendedTuneFields(gameKey, c = {}) {
         selField("shellMode", "Режим терминала", c.shellMode || "hybrid", [
           ["hybrid", "Гибрид (ввод + кнопки команд)"], ["typing", "Только ручной ввод"]
         ]),
-        numField("shellSteps", "Шагов протокола (0=авто, 2–6)", c.shellSteps, 0, 6),
-        areaField("shellCustomScript", "Свой скрипт CLI (строка: «команда | подсказка | вывод»)", c.shellCustomScript, "scan | Просканируйте порт | > НАЙДЕН КЛЮЧ 7A\nsudo bypass | Выполните обход | > ДОСТУП ОТКРЫТ")
+        numField("shellSteps", "Шагов протокола (0=авто, 2–10)", c.shellSteps, 0, 10),
+        selField("shellStealth", "Фаза сокрытия следов", c.shellStealth || "auto", [
+          ["auto", "Авто (Ур. 6+ требует очистки логов)"],
+          ["on", "Всегда включать сокрытие следов"],
+          ["off", "Без фазы сокрытия"]
+        ]),
+        areaField("shellCustomScript", "Свой скрипт CLI (строка: «команда | подсказка | вывод», до 10 шагов)", c.shellCustomScript, "scan | Просканируйте порт | > НАЙДЕН КЛЮЧ 7A\nsudo bypass | Выполните обход | > ДОСТУП ОТКРЫТ")
       ];
     case "hardware":
       return [
-        numField("hardwareSwitches", "Тумблеров (0=авто, 3–5)", c.hardwareSwitches, 0, 5),
-        numField("hardwareWires", "Проводов (0=авто, 3–5)", c.hardwareWires, 0, 5),
-        cbField("hardwareStrict", "Строгий порядок Обряда (ошибка при нарушении последовательности)", c.hardwareStrict)
+        selField("hardwareMode", "Режим ритуала", c.hardwareMode || "guided", [
+          ["guided", "По Свитку Обряда (с инструкцией и лимитом ошибок)"],
+          ["blind", "Вслепую (∞ ошибок, без Свитка, на время по отклику)"]
+        ], true),
+        numField("hardwareSwitches", "Тумблеров (0=авто, 3–8)", c.hardwareSwitches, 0, 8),
+        numField("hardwareWires", "Проводов (0=авто, 3–6)", c.hardwareWires, 0, 6),
+        numField("hardwareCandles", "Свечей молитвы (0=авто, 3–5)", c.hardwareCandles, 0, 5),
+        cbField("hardwareStrict", "Строгий порядок Обряда (только в обычном режиме)", c.hardwareStrict)
       ];
     case "litany":
       return [
@@ -219,6 +244,27 @@ function buildExtendedTuneFields(gameKey, c = {}) {
         ]),
         numField("litanyDecoys", "Фраз-обманок (−1=авто, 0–4)", c.litanyDecoys, -1, 4),
         areaField("litanyCustomList", "Свои молитвы (фразы через |, ересь с !)", c.litanyCustomList, "Омниссия всеведущий | прими сей труд | пробуди дух машины | !скверна пустоты")
+      ];
+    case "wires":
+      return [
+        selField("wiresSize", "Размер платы", c.wiresSize || 0, [
+          ["0", "Авто (5×5 .. 8×8)"], ["5", "5×5"], ["6", "6×6"], ["7", "7×7"], ["8", "8×8"]
+        ]),
+        numField("wiresCount", "Цветных пар (0=авто, 3–8)", c.wiresCount, 0, 8),
+        cbField("wiresFillAll", "Требовать 100% заполнения всех ячеек платы", c.wiresFillAll)
+      ];
+    case "cipher":
+      return [
+        selField("cipherAlphabet", "Алфавит / Кодекс", c.cipherAlphabet || "auto", [
+          ["auto", "Случайный Кодекс"],
+          ["morse", "Вокс-Морзе (со звуком)"],
+          ["aeldari", "Руны Аэльдари"],
+          ["ork", "Глифы Орков"],
+          ["mechanicus", "Бинарный Кант (Механикум)"]
+        ]),
+        numField("cipherMissingPct", "% повреждённых букв Кодекса (−1=авто, 0–50)", c.cipherMissingPct, -1, 50),
+        txtField("cipherCustomText", "Своя фраза для шифрования (до 36 симв.)", c.cipherCustomText, "Напр. ТРОН ТЕРРЫ", true),
+        txtField("cipherCustomHint", "Подсказка-контекст к перехвату", c.cipherCustomHint, "Напр. Имперский вокс-перехват", true)
       ];
     default:
       return [];

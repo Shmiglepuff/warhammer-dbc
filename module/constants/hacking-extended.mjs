@@ -94,6 +94,26 @@ export const HACK_EXTENDED_GAME_TYPES = Object.freeze([
     skill: "combined",
     tagline: "Сборка священных молитв Духу Машины из фраз",
     desc: "Составьте одну или несколько священных литаний пробуждения из предложенных фраз, отсеивая еретические и повреждённые вставки."
+  },
+  {
+    key: "wires",
+    label: "Разводка Проводов",
+    short: "Провода (без пересечений)",
+    icon: "fa-bezier-curve",
+    category: "cyber",
+    skill: "combined",
+    tagline: "Планарная трассировка цветных кабелей без пересечений",
+    desc: "Проложите все цветные провода между парными клеммами по ячейкам платы так, чтобы ни один провод не пересёк другой."
+  },
+  {
+    key: "cipher",
+    label: "Ксеношифр / Кодекс",
+    short: "Шифр / Морзе / Руны",
+    icon: "fa-language",
+    category: "cyber",
+    skill: "combined",
+    tagline: "Дешифровка Вокс-Морзе, рун Аэльдари, глифов Орков и Бинарика",
+    desc: "Расшифруйте перехваченное сообщение по таблице-кодексу. На высоких сложностях часть кодекса повреждена — недостающие символы нужно вывести логикой."
   }
 ]);
 
@@ -216,16 +236,20 @@ export const HACK_TUNE_MESSAGES = Object.freeze([
 export const HACK_NETMAP_NAMES = Object.freeze([
   "/boot", "/vox", "/auth", "/cache", "/relay", "/vault",
   "/logis", "/auspex", "/seal", "/servo", "/crypt", "/gate",
-  "/bin", "/sanctum", "/sys", "/flux", "/daemon", "/audit"
+  "/bin", "/sanctum", "/sys", "/flux", "/daemon", "/audit",
+  "/cog", "/stack", "/bus", "/kernel", "/matrix", "/proxy"
 ]);
 
-/** Цвета проводов для «Аппаратного Ритуала». */
+/** Цвета проводов для «Аппаратного Ритуала» (до 6) и «Разводки Проводов» (до 8). */
 export const HACK_WIRE_COLORS = Object.freeze([
   { key: "crimson", label: "Алый",      hex: "#e85454" },
   { key: "amber",   label: "Янтарный",  hex: "#f2b84b" },
   { key: "emerald", label: "Изумруд",   hex: "#4ed69a" },
   { key: "cyan",    label: "Когитатор", hex: "#5cc8ff" },
-  { key: "violet",  label: "Варп",      hex: "#b87cff" }
+  { key: "violet",  label: "Варп",      hex: "#b87cff" },
+  { key: "copper",  label: "Медь",      hex: "#ff8c42" },
+  { key: "rose",    label: "Кармин",    hex: "#ff66a8" },
+  { key: "bone",    label: "Кость",     hex: "#e6dec2" }
 ]);
 
 /**
@@ -378,18 +402,116 @@ export const HACK_LITANY_DECOYS = Object.freeze([
 
 /** Каталог команд CLI (для help и подсказок в «Командной строке»). */
 export const HACK_SHELL_CATALOG = Object.freeze([
-  { cmd: "scan",     syntax: "scan",                     desc: "Просканировать порты и обнаружить целевой узел." },
-  { cmd: "probe",    syntax: "probe <узел>",             desc: "Снять сигнатуру и шифр с указанного узла." },
-  { cmd: "auth",     syntax: "auth <токен>",             desc: "Передать сессионный токен или ключ допуска." },
-  { cmd: "decrypt",  syntax: "decrypt --key <ключ>",     desc: "Расшифровать защитный слой указанным ключом." },
-  { cmd: "purge",    syntax: "purge --pid <id>",         desc: "Остановить сторожевой процесс ИСБ по его PID." },
-  { cmd: "sudo",     syntax: "sudo bypass [--force]",    desc: "Выполнить привилегированный обход блокировки." },
-  { cmd: "override", syntax: "override --seal <хэш>",    desc: "Перезаписать печать доступа итоговым хэшем." },
-  { cmd: "unlock",   syntax: "unlock",                   desc: "Открыть разблокированный шлюз / ядро." },
-  { cmd: "help",     syntax: "help",                     desc: "Вывести список всех доступных команд консоли." },
-  { cmd: "hint",     syntax: "hint",                     desc: "Запросить подсказку о следующей нужной команде." },
-  { cmd: "clear",    syntax: "clear",                    desc: "Очистить экран терминала." }
+  { cmd: "scan",     syntax: "scan",                       desc: "Просканировать порты и обнаружить целевой узел." },
+  { cmd: "probe",    syntax: "probe <узел>",               desc: "Снять сигнатуру и шифр с указанного узла." },
+  { cmd: "ps",       syntax: "ps --watch",                 desc: "Вывести таблицу процессов и найти PID сторожа ИСБ." },
+  { cmd: "purge",    syntax: "purge --pid <id>",           desc: "Остановить сторожевой процесс ИСБ по его PID." },
+  { cmd: "inspect",  syntax: "inspect <узел>",             desc: "Считать порты шлюза для вычисления маршрута." },
+  { cmd: "route",    syntax: "route --port <сумма>",       desc: "Перенаправить трафик на вычисленный порт (A+B)." },
+  { cmd: "auth",     syntax: "auth <токен>",               desc: "Передать сессионный токен или ключ допуска." },
+  { cmd: "decrypt",  syntax: "decrypt --key <ключ>",       desc: "Расшифровать защитный слой указанным ключом." },
+  { cmd: "override", syntax: "override --seal <хэш>",      desc: "Перезаписать печать доступа итоговым хэшем." },
+  { cmd: "sudo",     syntax: "sudo bypass [--force]",      desc: "Выполнить привилегированный обход блокировки." },
+  { cmd: "spoof",    syntax: "spoof --mac <адрес>",        desc: "Подменить MAC-сигнатуру сеанса для скрытности." },
+  { cmd: "shred",    syntax: "shred /var/log/audit --force", desc: "Уничтожить журнал аудита и стереть следы взлома." },
+  { cmd: "seal",     syntax: "seal --clean",               desc: "Запечатать сеанс и скрытно выйти из контура." },
+  { cmd: "unlock",   syntax: "unlock",                     desc: "Открыть разблокированный шлюз / ядро." },
+  { cmd: "help",     syntax: "help",                       desc: "Вывести список всех доступных команд консоли." },
+  { cmd: "hint",     syntax: "hint",                       desc: "Запросить подсказку о следующей нужной команде." },
+  { cmd: "clear",    syntax: "clear",                      desc: "Очистить экран терминала." }
 ]);
+
+/** Алфавиты шифрования для «Ксеношифра / Кодекса» (Вокс-Морзе, Аэльдари, Орки, Бинарик). */
+export const HACK_CIPHER_ALPHABETS = Object.freeze({
+  morse: {
+    key: "morse",
+    label: "Вокс-Морзе (Империум)",
+    audio: true,
+    map: {
+      А: ".-", Б: "-...", В: ".--", Г: "--.", Д: "-..", Е: ".", Ж: "...-", З: "--..",
+      И: "..", Й: ".---", К: "-.-", Л: ".-..", М: "--", Н: "-.", О: "---", П: ".--.",
+      Р: ".-.", С: "...", Т: "-", У: "..-", Ф: "..-.", Х: "....", Ц: "-.-.", Ч: "---.",
+      Ш: "----", Щ: "--.-", Ы: "-.--", Ь: "-..-", Э: "..-..", Ю: "..--", Я: ".-.-",
+      A: ".-", B: "-...", C: "-.-.", D: "-..", E: ".", F: "..-.", G: "--.", H: "....",
+      I: "..", J: ".---", K: "-.-", L: ".-..", M: "--", N: "-.", O: "---", P: ".--.",
+      Q: "--.-", R: ".-.", S: "...", T: "-", U: "..-", V: "...-", W: ".--", X: "-..-",
+      Y: "-.--", Z: "--..", "0": "-----", "1": ".----", "2": "..---", "3": "...--",
+      "4": "....-", "5": ".....", "6": "-....", "7": "--...", "8": "---..", "9": "----."
+    }
+  },
+  aeldari: {
+    key: "aeldari",
+    label: "Руны Аэльдари (Паутина)",
+    audio: false,
+    map: {
+      А: "ᚨ", Б: "ᛒ", В: "ᚹ", Г: "ᚷ", Д: "ᛞ", Е: "ᛖ", Ж: "ᛄ", З: "ᛉ",
+      И: "ᛁ", Й: "ᛃ", К: "ᚲ", Л: "ᛚ", М: "ᛗ", Н: "ᚾ", О: "ᛟ", П: "ᛈ",
+      Р: "ᚱ", С: "ᛊ", Т: "ᛏ", У: "ᚢ", Ф: "ᚠ", Х: "ᚺ", Ц: "ᚦ", Ч: "ᛇ",
+      Ш: "ᛜ", Щ: "ᛝ", Ы: "ᛠ", Ь: "ᛡ", Э: "ᛣ", Ю: "ᛤ", Я: "ᛥ",
+      A: "ᚨ", B: "ᛒ", C: "ᚲ", D: "ᛞ", E: "ᛖ", F: "ᚠ", G: "ᚷ", H: "ᚺ",
+      I: "ᛁ", J: "ᛃ", K: "ᚳ", L: "ᛚ", M: "ᛗ", N: "ᚾ", O: "ᛟ", P: "ᛈ",
+      Q: "ᛢ", R: "ᚱ", S: "ᛊ", T: "ᛏ", U: "ᚢ", V: "ᚹ", W: "ᚻ", X: "ᛉ", Y: "ᛇ", Z: "ᛜ"
+    }
+  },
+  ork: {
+    key: "ork",
+    label: "Глифы Орков (Вааагх!)",
+    audio: false,
+    map: {
+      А: "⩚", Б: "⫰", В: "⧖", Г: "⨊", Д: "⩓", Е: "⪧", Ж: "⧆", З: "⨂",
+      И: "⩔", Й: "⪨", К: "⨋", Л: "⧗", М: "⩕", Н: "⪩", О: "⧇", П: "⨌",
+      Р: "⩖", С: "⪪", Т: "⧘", У: "⨍", Ф: "⩗", Х: "⪫", Ц: "⧈", Ч: "⨎",
+      Ш: "⩘", Щ: "⪬", Ы: "⧙", Ь: "⨏", Э: "⩙", Ю: "⪭", Я: "⧉",
+      A: "⩚", B: "⫰", C: "⨋", D: "⩓", E: "⪧", F: "⩗", G: "⨊", H: "⪫",
+      I: "⩔", J: "⪨", K: "⨌", L: "⧗", M: "⩕", N: "⪩", O: "⧇", P: "⨍",
+      Q: "⧘", R: "⩖", S: "⪪", T: "⧖", U: "⨎", V: "⧆", W: "⨂", X: "⩘", Y: "⪬", Z: "⧉"
+    }
+  },
+  mechanicus: {
+    key: "mechanicus",
+    label: "Бинарный Кант (Механикум)",
+    audio: false,
+    map: {
+      А: "0001", Б: "0010", В: "0011", Г: "0100", Д: "0101", Е: "0110", Ж: "0111", З: "1000",
+      И: "1001", Й: "1010", К: "1011", Л: "1100", М: "1101", Н: "1110", О: "1111", П: "00A1",
+      Р: "00B2", С: "00C3", Т: "00D4", У: "00E5", Ф: "00F6", Х: "01A0", Ц: "01B1", Ч: "01C2",
+      Ш: "01D3", Щ: "01E4", Ы: "01F5", Ь: "10A6", Э: "10B7", Ю: "10C8", Я: "10D9",
+      A: "0001", B: "0010", C: "0011", D: "0100", E: "0101", F: "0110", G: "0111", H: "1000",
+      I: "1001", J: "1010", K: "1011", L: "1100", M: "1101", N: "1110", O: "1111", P: "00A1",
+      Q: "00B2", R: "00C3", S: "00D4", T: "00E5", U: "00F6", V: "01A0", W: "01B1", X: "01C2", Y: "01D3", Z: "01E4"
+    }
+  }
+});
+
+/** Словарь зашифрованных перехватов по уровням сложности для «Ксеношифра». */
+export const HACK_CIPHER_PHRASES = Object.freeze({
+  short: [
+    { text: "ШЛЮЗ", hint: "Герметичная переборка сектора" },
+    { text: "МАРС", hint: "Красная планета-кузница" },
+    { text: "ВАРП", hint: "Имматериум, море душ" },
+    { text: "ЯДРО", hint: "Центр памяти когитатора" },
+    { text: "ВОКС", hint: "Имперский канал связи" },
+    { text: "ТРОН", hint: "Золотой престол Терры" }
+  ],
+  medium: [
+    { text: "АКВИЛА", hint: "Двуглавый имперский орёл" },
+    { text: "РЕАКТОР", hint: "Плазменный источник энергии" },
+    { text: "ПАУТИНА", hint: "Древние врата Аэльдари" },
+    { text: "АУСПЕКС", hint: "Сканер жизни и излучений" },
+    { text: "ОМНИССИЯ", hint: "Бог-Машина Механикум" },
+    { text: "НООСФЕРА", hint: "Сеть данных техножрецов" },
+    { text: "СКИТАЛЕЦ", hint: "Дрейфующий космический остов" }
+  ],
+  long: [
+    { text: "КОД ШЛЮЗА", hint: "Пароль на открытие переборки" },
+    { text: "ВРАТА ПАУТИНЫ", hint: "Портал древних ксеносов" },
+    { text: "ДУХ МАШИНЫ", hint: "Священное сознание когитатора" },
+    { text: "СЕКТОР ЗАКРЫТ", hint: "Карантинная сводка флота" },
+    { text: "ПЕЧАТЬ ТРОНА", hint: "Высший допуск Инквизиции" },
+    { text: "СВЕТ АСТРОНОМИКАНА", hint: "Маяк навигаторов в пустоте" },
+    { text: "ДАККА И ВАААГХ", hint: "Боевой клич орков" }
+  ]
+});
 
 /** Дополнительные встроенные пресеты ГМа с новыми механиками. */
 export const HACK_EXTENDED_PRESETS = Object.freeze([
@@ -468,5 +590,42 @@ export const HACK_EXTENDED_PRESETS = Object.freeze([
       { gameKey: "polarity", level: 6, label: "2. Балансировка полярностей ±", custom: { polaritySize: 4, polarityGoal: "zone" } }
     ],
     custom: { pairsMode: "memorize", pairsMemorizeSec: 10, pairsCount: 6 }
+  },
+  {
+    id: "builtin_xeno_cipher",
+    name: "Ксенокогитатор: Руны и Разводка (2 этапа)",
+    icon: "fa-language",
+    gameKey: "cipher",
+    level: 6,
+    infoWard: 1,
+    extraMod: 0,
+    timerMode: "per_stage",
+    skillWeight: "normal",
+    chatVisibility: "public",
+    allowDiceFallback: false,
+    allowSwitch: false,
+    stages: [
+      { gameKey: "cipher", level: 6, label: "1. Дешифровка ксенорун", custom: { cipherAlphabet: "aeldari" } },
+      { gameKey: "wires", level: 6, label: "2. Планарная разводка кабелей", custom: { wiresSize: 6, wiresCount: 5 } }
+    ],
+    custom: { cipherAlphabet: "aeldari" }
+  },
+  {
+    id: "builtin_hardware_blind",
+    name: "Пробуждение Вслепую (без лимита ошибок, на время)",
+    icon: "fa-sliders",
+    gameKey: "hardware",
+    level: 7,
+    infoWard: 0,
+    extraMod: 0,
+    timerMode: "per_stage",
+    skillWeight: "normal",
+    chatVisibility: "public",
+    allowDiceFallback: false,
+    allowSwitch: false,
+    stages: [
+      { gameKey: "hardware", level: 7, label: "Аппаратный пульт вслепую", custom: { hardwareMode: "blind", timeSec: 120 } }
+    ],
+    custom: { hardwareMode: "blind", timeSec: 120 }
   }
 ]);

@@ -686,17 +686,24 @@ export function mountPairsGame(stage, puzzle, api) {
   };
 }
 
-// ── 4. ВОКС-ОСЦИЛЛОГРАФ (tune — Canvas 60 FPS) ───────────────────────────────
+// ── 4. ВОКС-ОСЦИЛЛОГРАФ (tune — Canvas 60 FPS, поочерёдный / поэтапный дрейф) ──
 
 export function mountTuneGame(stage, puzzle, api) {
   const values = puzzle.channels.map(c => c.startVal);
   const heldKeys = new Set();
+  const isStaged = puzzle.mode === "staged";
+  const stageLocked = puzzle.channels.map(() => false);
+  let activeStageIdx = 0;
+  let stageHold = 0;
+  const stageHoldSec = Math.max(1.2, (puzzle.holdSec || 5) / Math.max(1, puzzle.channels.length));
+
   let progress = 0; // 0..100
   let destroyed = false;
   let rafId = null;
   let startTs = performance.now();
   let lastTs = startTs;
   let wasLocked = false;
+  let wasWarning = false;
 
   const keyHints = ["A / D", "W / S", "Q / E"];
 
@@ -708,8 +715,15 @@ export function mountTuneGame(stage, puzzle, api) {
         <span class="hk-counter">РАСШИФРОВКА: <b data-tn-pct>0%</b></span>
       </div>
 
+      <div class="hk-tn-warn" data-tn-warn>
+        <span class="hk-tn-wtxt" data-tn-wtxt>${isStaged
+          ? `Поэтапная фиксация: настройте канал «${esc(puzzle.channels[0]?.label || "")}»`
+          : "Поочерёдный дрейф: в каждый момент смещается только один канал."}</span>
+        <span class="hk-tn-wbar"><i data-tn-wfill style="width:0%"></i></span>
+      </div>
+
       <div class="hk-tn-scope-wrap">
-        <canvas class="hk-tn-canvas" data-tn-canvas width="640" height="196"></canvas>
+        <canvas class="hk-tn-canvas" data-tn-canvas width="640" height="186"></canvas>
       </div>
 
       <div class="hk-tn-readout">
@@ -722,7 +736,10 @@ export function mountTuneGame(stage, puzzle, api) {
           <div class="hk-tn-ch" data-tn-ch="${i}">
             <div class="hk-tn-ch-head">
               <span>${esc(ch.label)} <small>[${keyHints[i] || ""}]</small></span>
-              <span class="hk-tn-val"><i class="hk-tn-led" data-tn-led="${i}"></i> <b data-tn-val="${i}">${ch.startVal}</b> ${esc(ch.unit)}</span>
+              <span class="hk-tn-ch-right">
+                <span class="hk-tn-state" data-tn-state="${i}">—</span>
+                <span class="hk-tn-val"><i class="hk-tn-led" data-tn-led="${i}"></i> <b data-tn-val="${i}">${ch.startVal}</b> ${esc(ch.unit)}</span>
+              </span>
             </div>
             <input type="range" min="0" max="100" step="0.5" value="${ch.startVal}" data-tn-slider="${i}"/>
           </div>
@@ -738,13 +755,19 @@ export function mountTuneGame(stage, puzzle, api) {
   const pctEl = stage.querySelector("[data-tn-pct]");
   const barEl = stage.querySelector("[data-tn-bar]");
   const msgEl = stage.querySelector("[data-tn-msg]");
+  const warnBox = stage.querySelector("[data-tn-warn]");
+  const warnTxt = stage.querySelector("[data-tn-wtxt]");
+  const warnFill = stage.querySelector("[data-tn-wfill]");
 
+  const chCards = puzzle.channels.map((_, i) => stage.querySelector(`[data-tn-ch="${i}"]`));
+  const stateEls = puzzle.channels.map((_, i) => stage.querySelector(`[data-tn-state="${i}"]`));
   const sliders = puzzle.channels.map((_, i) => stage.querySelector(`[data-tn-slider="${i}"]`));
   const valEls = puzzle.channels.map((_, i) => stage.querySelector(`[data-tn-val="${i}"]`));
   const ledEls = puzzle.channels.map((_, i) => stage.querySelector(`[data-tn-led="${i}"]`));
 
   sliders.forEach((sl, i) => {
     sl?.addEventListener("input", () => {
+      if (isStaged && i !== activeStageIdx) return;
       values[i] = Number(sl.value);
       if (valEls[i]) valEls[i].textContent = String(Math.round(values[i]));
     });
@@ -776,23 +799,23 @@ export function mountTuneGame(stage, puzzle, api) {
     for (let x = 0; x <= W; x += 40) {
       ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, H); ctx.stroke();
     }
-    for (let y = 0; y <= H; y += 32) {
+    for (let y = 0; y <= H; y += 31) {
       ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(W, y + 0.5); ctx.stroke();
     }
     ctx.strokeStyle = "rgba(240, 199, 94, 0.22)";
     ctx.beginPath(); ctx.moveTo(0, midY); ctx.lineTo(W, midY); ctx.stroke();
 
     const tFreq = 1.4 + (evalRes.targets[0] / 100) * 5.2;
-    const tAmp = 20 + ((evalRes.targets[1] ?? 55) / 100) * 58;
+    const tAmp = 20 + ((evalRes.targets[1] ?? 55) / 100) * 54;
     const tPhase = ((evalRes.targets[2] ?? 50) / 100) * Math.PI * 2;
 
     const pFreq = 1.4 + (values[0] / 100) * 5.2;
-    const pAmp = 20 + ((values[1] ?? 55) / 100) * 58;
+    const pAmp = 20 + ((values[1] ?? 55) / 100) * 54;
     const pPhase = ((values[2] ?? 50) / 100) * Math.PI * 2;
 
-    // Целевая (нестабильная янтарная) волна
+    // Целевая (янтарная) волна
     ctx.save();
-    ctx.strokeStyle = evalRes.locked ? "rgba(94, 227, 154, 0.45)" : "rgba(242, 184, 75, 0.85)";
+    ctx.strokeStyle = evalRes.locked ? "rgba(94, 227, 154, 0.45)" : (evalRes.warning ? "rgba(255, 196, 86, 0.95)" : "rgba(242, 184, 75, 0.85)");
     ctx.lineWidth = 2.4;
     ctx.setLineDash([6, 4]);
     ctx.beginPath();
@@ -820,6 +843,31 @@ export function mountTuneGame(stage, puzzle, api) {
     }
     ctx.stroke();
     ctx.restore();
+
+    // Компактная HUD-метка состояния дрейфа прямо в углу осциллографа
+    ctx.save();
+    ctx.font = "700 11px monospace";
+    let hudText = "";
+    let hudCol = "#90e6bd";
+    if (isStaged) {
+      const ch = puzzle.channels[activeStageIdx];
+      hudText = ch ? `ЭТАП ${activeStageIdx + 1}/${puzzle.channels.length}: ${ch.label.toUpperCase()}` : "СИГНАЛ ЗАФИКСИРОВАН";
+    } else if (evalRes.warning) {
+      const nxt = puzzle.channels[evalRes.nextDriftIdx];
+      hudText = `⚠ СДВИГ «${nxt?.label || ""}» ЧЕРЕЗ ${evalRes.warnLeftSec.toFixed(1)}с`;
+      hudCol = "#ffbe55";
+    } else if (evalRes.driftIdx >= 0) {
+      const cur = puzzle.channels[evalRes.driftIdx];
+      hudText = `⚡ ДРЕЙФУЕТ: ${cur?.label || ""}`;
+      hudCol = "#69e8ff";
+    }
+    if (hudText) {
+      ctx.fillStyle = "rgba(4, 12, 9, 0.78)";
+      ctx.fillRect(8, 8, Math.min(W - 16, hudText.length * 7.4 + 16), 20);
+      ctx.fillStyle = hudCol;
+      ctx.fillText(hudText, 15, 22);
+    }
+    ctx.restore();
   };
 
   const renderMessage = (pct) => {
@@ -842,41 +890,116 @@ export function mountTuneGame(stage, puzzle, api) {
     const elapsedSec = (now - startTs) / 1000;
 
     // Клавиатурное управление ползунками
-    const speed = 42 * dt;
+    const speed = 44 * dt;
     const move = (idx, dir) => {
       if (idx >= values.length) return;
+      if (isStaged && idx !== activeStageIdx) return;
       values[idx] = clamp(values[idx] + dir * speed, 0, 100);
       if (sliders[idx]) sliders[idx].value = String(values[idx]);
       if (valEls[idx]) valEls[idx].textContent = String(Math.round(values[idx]));
     };
-    if (heldKeys.has("a") || heldKeys.has("arrowleft")) move(0, -1);
-    if (heldKeys.has("d") || heldKeys.has("arrowright")) move(0, 1);
+    if (heldKeys.has("a") || heldKeys.has("arrowleft")) move(isStaged ? activeStageIdx : 0, -1);
+    if (heldKeys.has("d") || heldKeys.has("arrowright")) move(isStaged ? activeStageIdx : 0, 1);
     if (heldKeys.has("s") || heldKeys.has("arrowdown")) move(1, -1);
     if (heldKeys.has("w") || heldKeys.has("arrowup")) move(1, 1);
     if (heldKeys.has("q")) move(2, -1);
     if (heldKeys.has("e")) move(2, 1);
 
     const evalRes = evaluateTuneMatch(puzzle, values, elapsedSec);
-    if (evalRes.locked) {
-      if (!wasLocked) { hackSfx.pinLock(); wasLocked = true; }
-      progress = Math.min(100, progress + (100 / puzzle.holdSec) * dt);
+
+    if (isStaged) {
+      // Поэтапная фиксация каналов: 1 → 2 → 3
+      const curMatch = evalRes.channelMatches[activeStageIdx];
+      if (curMatch?.inBand) {
+        if (!wasLocked) { hackSfx.click(); wasLocked = true; }
+        stageHold = Math.min(stageHoldSec, stageHold + dt);
+        if (stageHold >= stageHoldSec) {
+          values[activeStageIdx] = evalRes.targets[activeStageIdx];
+          if (sliders[activeStageIdx]) sliders[activeStageIdx].value = String(values[activeStageIdx]);
+          stageLocked[activeStageIdx] = true;
+          stageHold = 0;
+          wasLocked = false;
+          hackSfx.pinLock();
+          activeStageIdx++;
+        }
+      } else {
+        wasLocked = false;
+        stageHold = Math.max(0, stageHold - dt * 0.4);
+      }
+      const doneCnt = stageLocked.filter(Boolean).length;
+      progress = clamp(((doneCnt + (stageHold / stageHoldSec)) / Math.max(1, puzzle.channels.length)) * 100, 0, 100);
+
+      if (warnBox && warnTxt && warnFill) {
+        const ch = puzzle.channels[activeStageIdx];
+        warnBox.className = "hk-tn-warn is-staged";
+        warnTxt.textContent = ch
+          ? `Этап ${activeStageIdx + 1}/${puzzle.channels.length}: удерживайте «${ch.label}» в целевой полосе (${Math.round((stageHold / stageHoldSec) * 100)}%)`
+          : "Все каналы зафиксированы!";
+        warnFill.style.width = `${Math.round((stageHold / stageHoldSec) * 100)}%`;
+      }
+      chCards.forEach((card, i) => {
+        const isDone = stageLocked[i];
+        const isCur = i === activeStageIdx;
+        card?.classList.toggle("is-drift", isCur);
+        card?.classList.toggle("is-stable", isDone);
+        card?.classList.toggle("is-next", !isDone && !isCur);
+        if (sliders[i]) sliders[i].disabled = !isCur;
+        if (stateEls[i]) stateEls[i].textContent = isDone ? "🔒 ЗАФИКСИРОВАН" : (isCur ? "⚡ НАСТРОЙКА" : "⏳ ОЖИДАНИЕ");
+      });
     } else {
-      wasLocked = false;
-      progress = Math.max(0, progress - (100 / puzzle.holdSec) * puzzle.decayRate * dt);
+      // Поочерёдный дрейф с телеграф-предупреждением
+      if (evalRes.warning && !wasWarning) hackSfx.shift();
+      wasWarning = Boolean(evalRes.warning);
+
+      if (evalRes.locked) {
+        if (!wasLocked) { hackSfx.pinLock(); wasLocked = true; }
+        progress = Math.min(100, progress + (100 / puzzle.holdSec) * dt);
+      } else {
+        wasLocked = false;
+        progress = Math.max(0, progress - (100 / puzzle.holdSec) * puzzle.decayRate * dt);
+      }
+
+      if (warnBox && warnTxt && warnFill) {
+        if (evalRes.warning) {
+          const nxt = puzzle.channels[evalRes.nextDriftIdx];
+          const pctW = clamp((evalRes.warnLeftSec / Math.max(0.2, puzzle.warnSec)) * 100, 0, 100);
+          warnBox.className = "hk-tn-warn is-alert";
+          warnTxt.textContent = `⚠ ВНИМАНИЕ: скоро начнёт смещаться «${nxt?.label || ""}» — через ${evalRes.warnLeftSec.toFixed(1)} с (все каналы заморожены)`;
+          warnFill.style.width = `${pctW.toFixed(1)}%`;
+        } else {
+          const cur = puzzle.channels[evalRes.driftIdx];
+          const nxt = puzzle.channels[evalRes.nextDriftIdx];
+          warnBox.className = "hk-tn-warn is-active";
+          warnTxt.textContent = `⚡ Сейчас дрейфует: «${cur?.label || ""}» · остальные стабильны · далее: ${nxt?.label || ""}`;
+          warnFill.style.width = "0%";
+        }
+      }
+
+      chCards.forEach((card, i) => {
+        const isDrifting = !evalRes.warning && evalRes.driftIdx === i;
+        const isNext = evalRes.warning && evalRes.nextDriftIdx === i;
+        card?.classList.toggle("is-drift", isDrifting);
+        card?.classList.toggle("is-next", isNext);
+        card?.classList.toggle("is-stable", !isDrifting && !isNext);
+        if (stateEls[i]) {
+          stateEls[i].textContent = isDrifting ? "⚡ ДРЕЙФ" : (isNext ? `⚠ ${evalRes.warnLeftSec.toFixed(1)}с` : "🔒 СТАБ.");
+        }
+      });
     }
 
     drawWave(elapsedSec, evalRes);
     if (matchEl) matchEl.textContent = `${Math.round(evalRes.match * 100)}%`;
     if (lockEl) {
-      lockEl.textContent = evalRes.locked ? "ЗАХВАТ СИГНАЛА ●" : "ДРЕЙФ ЧАСТОТЫ";
-      lockEl.classList.toggle("is-locked", evalRes.locked);
+      const isOkLock = isStaged ? Boolean(evalRes.channelMatches[activeStageIdx]?.inBand) : evalRes.locked;
+      lockEl.textContent = isOkLock ? "ЗАХВАТ СИГНАЛА ●" : (evalRes.warning ? "ПАУЗА · СМЕНА КАНАЛА" : "ПОДСТРОЙКА");
+      lockEl.classList.toggle("is-locked", isOkLock);
     }
     if (pctEl) pctEl.textContent = `${Math.round(progress)}%`;
     if (barEl) barEl.style.width = `${progress.toFixed(1)}%`;
-    ledEls.forEach((led, i) => led?.classList.toggle("is-on", Boolean(evalRes.channelMatches[i]?.inBand)));
+    ledEls.forEach((led, i) => led?.classList.toggle("is-on", Boolean(stageLocked[i] || evalRes.channelMatches[i]?.inBand)));
     renderMessage(progress);
 
-    if (progress >= 100) {
+    if (progress >= 100 || (isStaged && activeStageIdx >= puzzle.channels.length)) {
       api.finish(true, `Передача расшифрована: «${puzzle.message}».`);
       return;
     }
@@ -890,6 +1013,19 @@ export function mountTuneGame(stage, puzzle, api) {
       if (api.isEnded()) return false;
       const elapsedSec = (performance.now() - startTs) / 1000;
       const ev = evaluateTuneMatch(puzzle, values, elapsedSec);
+      if (isStaged) {
+        if (activeStageIdx < puzzle.channels.length) {
+          values[activeStageIdx] = ev.targets[activeStageIdx];
+          if (sliders[activeStageIdx]) sliders[activeStageIdx].value = String(values[activeStageIdx]);
+          if (valEls[activeStageIdx]) valEls[activeStageIdx].textContent = String(Math.round(values[activeStageIdx]));
+          stageLocked[activeStageIdx] = true;
+          stageHold = 0;
+          activeStageIdx++;
+          hackSfx.hint();
+          return true;
+        }
+        return false;
+      }
       // Подстраиваем все каналы в центр целевого диапазона + буст расшифровки +20%
       ev.targets.forEach((t, i) => {
         values[i] = t;

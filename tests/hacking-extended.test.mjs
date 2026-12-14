@@ -17,6 +17,7 @@ import {
   canCaptureNetmapNode,
   checkHardwareStepAllowed,
   clickPocketCell,
+  computeTuneState,
   computeTuneTarget,
   createNetmapState,
   createPocketsState,
@@ -33,12 +34,19 @@ import {
   generatePolarityPuzzle,
   generateShellPuzzle,
   generateTunePuzzle,
+  getNetmapNeighbors,
   getPolarityHint,
   isPolaritySolved,
   stepNetmapCapture,
   stepNetmapIceTurn,
   tickPocketsState
 } from "../module/helpers/hacking-engines-ext.mjs";
+import {
+  evaluateCipherAnswer,
+  generateCipherPuzzle,
+  generateWiresPuzzle,
+  validateWiresBoard
+} from "../module/helpers/hacking-engines-extra.mjs";
 import {
   validateChallengeStatus,
   validateDoorUnlock,
@@ -47,9 +55,9 @@ import {
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..");
 
-test("All 9 extended minigames are registered in HACK_GAME_TYPES (16 total)", () => {
-  assert.equal(HACK_EXTENDED_GAME_TYPES.length, 9);
-  assert.equal(HACK_GAME_TYPES.length, 16);
+test("All 11 extended minigames are registered in HACK_GAME_TYPES (18 total)", () => {
+  assert.equal(HACK_EXTENDED_GAME_TYPES.length, 11);
+  assert.equal(HACK_GAME_TYPES.length, 18);
   for (const g of HACK_EXTENDED_GAME_TYPES) {
     assert.ok(HACK_GAME_MAP[g.key], `missing in HACK_GAME_MAP: ${g.key}`);
     for (let lv = 1; lv <= 10; lv += 3) {
@@ -81,19 +89,45 @@ test("netmap: guaranteed solvable path in infiltrate & working duel vs ICE AI", 
     assert.ok(st.status === "won" || st.detection >= 100, `lv=${lv} unexpected status ${st.status}`);
   }
 
-  // Duel mode with ICE AI turn
-  const duel = generateNetmapPuzzle({ level: 8, seed: 808, custom: { netmapMode: "duel" } });
-  assert.equal(duel.mode, "duel");
-  assert.ok(duel.iceStartId >= 0);
-  let dst = createNetmapState(duel);
-  const firstNext = duel.solutionPath[1];
-  const r1 = stepNetmapCapture(duel, dst, firstNext);
-  assert.equal(r1.ok, true);
-  dst = r1.state;
-  if (dst.status === "playing") {
-    const ice = stepNetmapIceTurn(duel, dst, () => 0.1);
-    assert.equal(ice.moved, true);
-    assert.ok(ice.state.iceOwned.size >= 2);
+  // Lv 10 Duel mode: wider odd-col field (7 cols), equidistant /core, ICE NEVER captures green sanctum, 100% winnable across 20 seeds!
+  const bfsDist = (p, from, to) => {
+    const seen = new Map([[from, 0]]);
+    const q = [from];
+    while (q.length) {
+      const u = q.shift();
+      if (u === to) return seen.get(u);
+      for (const v of getNetmapNeighbors(p, u)) {
+        if (!seen.has(v)) { seen.set(v, seen.get(u) + 1); q.push(v); }
+      }
+    }
+    return Infinity;
+  };
+  for (let s = 1; s <= 20; s++) {
+    const duel = generateNetmapPuzzle({ level: 10, seed: 1000 + s, custom: { netmapMode: "duel" } });
+    assert.equal(duel.mode, "duel");
+    assert.equal(duel.cols, 7, `duel lv10 seed ${s} should widen to 7 odd cols`);
+    assert.ok(duel.iceStartId >= 0);
+    const dPlayer = bfsDist(duel, duel.startId, duel.coreId);
+    const dIce = bfsDist(duel, duel.iceStartId, duel.coreId);
+    assert.ok(dPlayer <= dIce, `duel lv10 seed ${s}: player dist (${dPlayer}) must be <= ICE dist (${dIce})`);
+
+    // Проходим по solutionPath в живой дуэли против ИСБ — игрок обязан победить и ИСБ никогда не займёт sanctum!
+    let dst = createNetmapState(duel);
+    for (let i = 1; i < duel.solutionPath.length; i++) {
+      const nextId = duel.solutionPath[i];
+      const chk = canCaptureNetmapNode(duel, dst, nextId);
+      assert.equal(chk.ok, true, `duel lv10 seed ${s} step ${i}: ${chk.reason}`);
+      dst = stepNetmapCapture(duel, dst, nextId).state;
+      if (dst.status !== "playing") break;
+      const ice = stepNetmapIceTurn(duel, dst, () => 0.05);
+      dst = ice.state;
+      for (const iceId of dst.iceOwned) {
+        const nd = duel.nodes.find(n => n.id === iceId);
+        assert.notEqual(nd?.type, "sanctum", `duel lv10 seed ${s}: ICE must NEVER capture green sanctum node!`);
+      }
+      if (dst.status !== "playing") break;
+    }
+    assert.equal(dst.status, "won", `duel lv10 seed ${s}: player following solutionPath must win!`);
   }
 });
 
@@ -155,18 +189,46 @@ test("dials: rotor alignment evaluation and custom word/hint", () => {
   }
 });
 
-test("tune: 2-3 channels, drifting targets stay bounded, exact match locks", () => {
+test("tune: sequential single-channel drift with shrinking telegraph warning & staged mode", () => {
   for (const ch of [2, 3]) {
-    const p = generateTunePuzzle({ level: 6, seed: 300 + ch, custom: { tuneChannels: ch, tuneCustomMessage: "ТЕСТ-40К" } });
+    const p = generateTunePuzzle({ level: 10, seed: 300 + ch, custom: { tuneChannels: ch, tuneCustomMessage: "ТЕСТ-40К" } });
+    assert.equal(p.mode, "sequential");
     assert.equal(p.channelCount, ch);
     assert.equal(p.message, "ТЕСТ-40К");
-    const t5 = computeTuneTarget(p, 5.2);
-    assert.equal(t5.length, ch);
-    for (const v of t5) assert.ok(v >= 6 && v <= 94);
-    const ev = evaluateTuneMatch(p, t5, 5.2);
+
+    // В любой момент дрейфа движется не более 1 канала!
+    const tA = computeTuneState(p, 0.2);
+    const tB = computeTuneState(p, 0.8);
+    assert.equal(tA.warning, false);
+    assert.equal(tA.driftIdx, 0);
+    let movedCount = 0;
+    for (let i = 0; i < ch; i++) {
+      if (Math.abs(tB.targets[i] - tA.targets[i]) > 1e-6) movedCount++;
+    }
+    assert.ok(movedCount <= 1, `at most 1 channel may drift simultaneously, got ${movedCount}`);
+
+    // Во время фазы предупреждения ВСЕ каналы заморожены и указан следующий канал!
+    const w1 = computeTuneState(p, p.driftDur + 0.1);
+    const w2 = computeTuneState(p, p.driftDur + Math.min(0.6, p.warnSec - 0.1));
+    assert.equal(w1.warning, true);
+    assert.equal(w1.driftIdx, -1);
+    assert.equal(w1.nextDriftIdx, 1 % ch);
+    assert.deepEqual(w1.targets, w2.targets, "all channels must freeze during telegraph warning");
+
+    const ev = evaluateTuneMatch(p, tB.targets, 0.8);
     assert.equal(ev.locked, true);
     assert.ok(ev.match > 0.99);
   }
+
+  // Время предупреждения строго уменьшается с ростом сложности
+  const pLow = generateTunePuzzle({ level: 1, seed: 11 });
+  const pHigh = generateTunePuzzle({ level: 10, seed: 11 });
+  assert.ok(pLow.warnSec > pHigh.warnSec, `warnSec should shrink from Lv1 (${pLow.warnSec}) to Lv10 (${pHigh.warnSec})`);
+
+  // Поэтапный режим staged: цели статичны
+  const staged = generateTunePuzzle({ level: 10, seed: 19, custom: { tuneMode: "staged" } });
+  assert.equal(staged.mode, "staged");
+  assert.deepEqual(computeTuneTarget(staged, 0), computeTuneTarget(staged, 12.5));
 });
 
 test("polarity: 100% guaranteed solvable via solutionClicks & exact XOR hint across all modes", () => {
@@ -207,9 +269,16 @@ test("polarity: 100% guaranteed solvable via solutionClicks & exact XOR hint acr
   }
 });
 
-test("shell: help, man, hint, clear, errors, full protocol & custom GM script", () => {
-  const p = generateShellPuzzle({ level: 8, seed: 42 });
-  assert.ok(p.steps.length >= 4);
+test("shell: up to 10 steps on Lv10 with ps/route math, stealth trace concealment & masked chips", () => {
+  const p = generateShellPuzzle({ level: 10, seed: 42 });
+  assert.equal(p.steps.length, 10);
+  assert.equal(p.stealthEnabled, true);
+  assert.equal(p.maskChips, true);
+  assert.ok(p.steps.some(s => s.cmd === "ps"), "Lv10 should include ps --watch");
+  assert.ok(p.steps.some(s => s.cmd === "route"), "Lv10 should include port sum route");
+  assert.ok(p.steps.some(s => s.phase === "stealth"), "Lv10 should include stealth trace concealment phase");
+  assert.ok(p.commandChips.some(ch => ch.includes("<")), "Lv10 chips should mask dynamic arguments");
+
   assert.equal(evaluateShellInput(p, 0, "help").kind, "help");
   assert.equal(evaluateShellInput(p, 0, "man scan").kind, "help");
   assert.equal(evaluateShellInput(p, 0, "hint").kind, "hint");
@@ -235,14 +304,22 @@ test("shell: help, man, hint, clear, errors, full protocol & custom GM script", 
   assert.equal(evaluateShellInput(custom, 1, "sudo seal").done, true);
 });
 
-test("hardware: strict ritual order enforcement & lever-last rule", () => {
-  const p = generateHardwarePuzzle({ level: 7, seed: 707, custom: { hardwareStrict: true } });
+test("hardware: Lv10 expanded mechanisms (8 switches, 6 wires, candles, valve, dual polarity, auxLevers) + blind timed mode", () => {
+  const p = generateHardwarePuzzle({ level: 10, seed: 707, custom: { hardwareStrict: true } });
   assert.equal(p.strictOrder, true);
+  assert.equal(p.isBlind, false);
+  assert.equal(p.switchCount, 8);
+  assert.equal(p.wires.length, 6);
+  assert.equal(p.hasCandles, true);
+  assert.equal(p.candleCount, 5);
+  assert.equal(p.hasValve, true);
   assert.equal(p.hasPolarity, true);
+  assert.equal(p.dualPolarity, true);
+  assert.equal(p.hasAuxLevers, true);
   assert.equal(p.hasAnoint, true);
+  assert.equal(p.steps.length, 9);
 
   const done = new Set();
-  // Нельзя сразу дергать рубильник или тумблеры раньше ключа
   assert.equal(checkHardwareStepAllowed(p, done, "lever").ok, false);
   assert.equal(checkHardwareStepAllowed(p, done, "switches").ok, false);
 
@@ -251,6 +328,74 @@ test("hardware: strict ritual order enforcement & lever-last rule", () => {
     assert.equal(chk.ok, true, `step ${st.id} should be allowed: ${chk.reason}`);
     done.add(st.id);
   }
+
+  // Слепой режим на время: бесконечные ошибки, свободный порядок модулей, рубильник всё равно строго последний!
+  const blind = generateHardwarePuzzle({ level: 8, seed: 808, custom: { hardwareMode: "blind" } });
+  assert.equal(blind.isBlind, true);
+  assert.equal(blind.infiniteMistakes, true);
+  assert.equal(blind.strictOrder, false);
+  assert.ok(blind.timeSec > 0);
+  assert.equal(checkHardwareStepAllowed(blind, new Set(), "switches").ok, true);
+  assert.equal(checkHardwareStepAllowed(blind, new Set(), "lever").ok, false);
+});
+
+test("wires (#17): 100% guaranteed non-crossing planar solvability across sizes 5..8 & overlap rejection", () => {
+  for (let lv = 1; lv <= 10; lv++) {
+    for (let s = 0; s < 3; s++) {
+      const p = generateWiresPuzzle({ level: lv, seed: 2200 + lv * 10 + s });
+      assert.equal(p.kind, "wires");
+      assert.ok(p.size >= 5 && p.size <= 8);
+      assert.ok(p.pairCount >= 3 && p.pairCount <= 8);
+
+      const solPaths = {};
+      for (const pair of p.pairs) solPaths[pair.id] = pair.solutionPath;
+      const valid = validateWiresBoard(p, solPaths);
+      assert.equal(valid.solved, true, `wires lv=${lv} seed=${s} solutionPath failed validation`);
+      assert.equal(valid.hasOverlap, false);
+      assert.equal(valid.occupiedCount, p.size * p.size);
+
+      // Искусственное пересечение двух кабелей обязано отклоняться!
+      if (p.pairs.length >= 2) {
+        const bad = { ...solPaths, [p.pairs[1].id]: [...p.pairs[0].solutionPath] };
+        const badRes = validateWiresBoard(p, bad);
+        assert.equal(badRes.hasOverlap, true);
+        assert.equal(badRes.solved, false);
+      }
+    }
+  }
+});
+
+test("cipher (#18): Morse/Aeldari/Ork/Mechanicus alphabets, damaged Codex deduction & custom GM phrase", () => {
+  for (const alpha of ["morse", "aeldari", "ork", "mechanicus"]) {
+    const p = generateCipherPuzzle({ level: 8, seed: 3300 + alpha.length, custom: { cipherAlphabet: alpha } });
+    assert.equal(p.kind, "cipher");
+    assert.equal(p.alphabetKey, alpha);
+    assert.equal(p.hasMorseAudio, alpha === "morse");
+    assert.ok(p.damagedCount >= 1, `${alpha} Lv8 should have damaged Codex entries`);
+
+    // Верная расшифровка решает задачу
+    const ans = {};
+    for (const t of p.tokens) if (!t.isSpace) ans[t.idx] = t.char;
+    const okEv = evaluateCipherAnswer(p, ans);
+    assert.equal(okEv.solved, true);
+    assert.equal(okEv.exactCount, p.letterCount);
+
+    // Неверная буква помечается wrong
+    const first = p.tokens.find(t => !t.isSpace);
+    const badAns = { ...ans, [first.idx]: first.char === "А" ? "Б" : "А" };
+    const badEv = evaluateCipherAnswer(p, badAns);
+    assert.equal(badEv.solved, false);
+    assert.equal(badEv.states[first.idx], "wrong");
+  }
+
+  // Пользовательская фраза ГМа
+  const cust = generateCipherPuzzle({
+    level: 5,
+    seed: 77,
+    custom: { cipherAlphabet: "aeldari", cipherCustomText: "КАДИЯ СТОИТ", cipherCustomHint: "Имперский девиз" }
+  });
+  assert.equal(cust.targetText, "КАДИЯ СТОИТ");
+  assert.equal(cust.hintText, "Имперский девиз");
 });
 
 test("litany: multi-prayer sequence, decoys detection, and custom GM prayers", () => {
@@ -280,7 +425,7 @@ test("litany: multi-prayer sequence, decoys detection, and custom GM prayers", (
   assert.ok(custom.prayers[0].bank.some(b => b.isDecoy && b.text === "ересь"));
 });
 
-test("socket validators & sanitizeHackCustom accept all 9 extended game keys", () => {
+test("socket validators & sanitizeHackCustom accept all 11 extended game keys", () => {
   const users = new Map([["u1", { id: "u1", name: "Techpriest", isGM: false }]]);
   const scene = { id: "s1", active: true, tokens: [{ actor: { testUserPermission: () => true } }] };
   const wall = { id: "w1", door: 1, ds: 2, flags: {} };
