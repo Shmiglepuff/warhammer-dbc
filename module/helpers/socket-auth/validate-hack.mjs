@@ -7,7 +7,11 @@ import {
   userOwnsAnySceneOrCombatActor
 } from "./permissions.mjs";
 
-const VALID_GAMES = new Set(["math", "words", "wordle", "matrix", "maze", "signal", "lockpick", "dice"]);
+const VALID_GAMES = new Set([
+  "math", "words", "wordle", "matrix", "maze", "signal", "lockpick",
+  "netmap", "pockets", "pairs", "dials", "tune", "polarity", "shell", "hardware", "litany",
+  "dice"
+]);
 
 /**
  * Проверить запрос игрока на отпирание запертой двери (Wall с door > 0 и ds === 2)

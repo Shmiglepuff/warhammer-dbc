@@ -19,6 +19,10 @@ import {
 } from "../constants/hacking-minigames.mjs";
 import { computeActorCyberDefense, resolveSkillEffectiveTotal } from "./noosphere-hacking.mjs";
 import { evaluateFatiguePenalty } from "./fatigue.mjs";
+import {
+  generateExtendedHackPuzzle,
+  sanitizeExtendedHackCustom
+} from "./hacking-engines-ext.mjs";
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const optInt = (v, lo, hi) => {
@@ -83,7 +87,8 @@ export function sanitizeHackCustom(raw = {}) {
     lockpickZoneScale: optFloat(c.lockpickZoneScale, 0.5, 1.8),
     lockpickSpeedScale: optFloat(c.lockpickSpeedScale, 0.5, 1.8),
     lockpickPicks: optInt(c.lockpickPicks, 1, 10),
-    lockpickReverse: Boolean(c.lockpickReverse)
+    lockpickReverse: Boolean(c.lockpickReverse),
+    ...sanitizeExtendedHackCustom(c)
   };
 }
 
@@ -1438,6 +1443,8 @@ export function evaluateSkyrimTurn(pickAngle, sweetAngle, tolerance) {
 
 /** Единая точка создания головоломки по ключу механики. */
 export function generateHackPuzzle(gameKey, opts = {}) {
+  const ext = generateExtendedHackPuzzle(gameKey, opts);
+  if (ext) return ext;
   switch (gameKey) {
     case "math":     return generateMathPuzzle(opts);
     case "words":    return generateWordsPuzzle(opts);
@@ -1453,18 +1460,18 @@ export function generateHackPuzzle(gameKey, opts = {}) {
 /** Выбор подходящей мини-игры для объекта при режиме `"auto"`. */
 export function pickAutoHackGame({ context = "cogitator", preset = "", level = 5, rng = Math.random } = {}) {
   if (context === "door_mech") return "lockpick";
-  if (context === "door_elec") return pickOne(rng, ["signal", "matrix", "math", "maze"]);
-  if (context === "vox") return pickOne(rng, ["signal", "words", "math"]);
-  if (context === "scrapcode") return pickOne(rng, ["maze", "matrix", "wordle"]);
-  if (context === "cyber_item") return pickOne(rng, ["matrix", "signal", "math", "maze"]);
-  if (preset === "mechanicus") return pickOne(rng, ["matrix", "signal", "math", "maze"]);
-  if (preset === "admin" || preset === "imperial" || preset === "medical") return pickOne(rng, ["wordle", "words", "math"]);
-  if (preset === "heretic") return pickOne(rng, ["maze", "wordle", "matrix"]);
-  if (preset === "ship" || preset === "military") return pickOne(rng, ["signal", "matrix", "words"]);
+  if (context === "door_elec") return pickOne(rng, ["signal", "matrix", "math", "maze", "polarity", "pairs", "hardware"]);
+  if (context === "vox") return pickOne(rng, ["tune", "signal", "words", "math", "pockets"]);
+  if (context === "scrapcode") return pickOne(rng, ["netmap", "litany", "maze", "matrix", "wordle", "shell"]);
+  if (context === "cyber_item") return pickOne(rng, ["matrix", "signal", "math", "maze", "pockets", "polarity", "netmap"]);
+  if (preset === "mechanicus") return pickOne(rng, ["netmap", "hardware", "litany", "matrix", "signal", "shell"]);
+  if (preset === "admin" || preset === "imperial" || preset === "medical") return pickOne(rng, ["wordle", "words", "math", "pairs", "shell"]);
+  if (preset === "heretic") return pickOne(rng, ["netmap", "litany", "maze", "wordle", "matrix"]);
+  if (preset === "ship" || preset === "military") return pickOne(rng, ["tune", "signal", "matrix", "pockets", "hardware"]);
   const lv = Number(level) || 5;
   return lv >= 7
-    ? pickOne(rng, ["matrix", "maze", "wordle", "signal"])
-    : pickOne(rng, ["math", "words", "wordle", "signal", "matrix"]);
+    ? pickOne(rng, ["netmap", "shell", "litany", "matrix", "maze", "wordle", "signal", "polarity"])
+    : pickOne(rng, ["math", "words", "wordle", "signal", "matrix", "pairs", "pockets", "tune", "hardware"]);
 }
 
 export { resolveSkillEffectiveTotal };

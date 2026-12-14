@@ -31,6 +31,19 @@ import {
   mountMazeGame,
   mountSignalGame
 } from "./renderers-grid.mjs";
+import {
+  mountNetmapGame,
+  mountPairsGame,
+  mountPocketsGame,
+  mountPolarityGame,
+  mountTuneGame
+} from "./renderers-network.mjs";
+import {
+  mountDialsGame,
+  mountHardwareGame,
+  mountLitanyGame,
+  mountShellGame
+} from "./renderers-ritual.mjs";
 
 const MOUNT_MAP = {
   math: mountMathGame,
@@ -39,7 +52,16 @@ const MOUNT_MAP = {
   matrix: mountMatrixGame,
   maze: mountMazeGame,
   signal: mountSignalGame,
-  lockpick: mountLockpickGame
+  lockpick: mountLockpickGame,
+  netmap: mountNetmapGame,
+  pockets: mountPocketsGame,
+  pairs: mountPairsGame,
+  dials: mountDialsGame,
+  tune: mountTuneGame,
+  polarity: mountPolarityGame,
+  shell: mountShellGame,
+  hardware: mountHardwareGame,
+  litany: mountLitanyGame
 };
 
 const _activeChallengeApps = new Map();

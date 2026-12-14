@@ -209,6 +209,20 @@
       <label class="hk-field"><span>Зона / Скорость (0.5–1.8)</span><div class="hk-inline-pair"><input type="number" min="0" max="1.8" step="0.1" data-tune="lockpickZoneScale" value="{{activeStage.custom.lockpickZoneScale}}" title="Множитель зоны"/><input type="number" min="0" max="1.8" step="0.1" data-tune="lockpickSpeedScale" value="{{activeStage.custom.lockpickSpeedScale}}" title="Множитель скорости"/></div></label>
       <label class="hk-check wide"><input type="checkbox" data-tune-cb="lockpickReverse" {{#if activeStage.custom.lockpickReverse}}checked{{/if}}/><span>Реверс направления на чётных штифтах</span></label>
       {{/if}}
+
+      {{#each activeStage.extraTuneFields}}
+      {{#if this.isSelect}}
+      <label class="hk-field {{#if this.wide}}wide{{/if}}"><span>{{this.label}}</span><select data-tune="{{this.key}}">{{#each this.options}}<option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>{{/each}}</select></label>
+      {{else if this.isNumber}}
+      <label class="hk-field {{#if this.wide}}wide{{/if}}"><span>{{this.label}}</span><input type="number" min="{{this.min}}" max="{{this.max}}" step="{{this.step}}" data-tune="{{this.key}}" value="{{this.value}}"/></label>
+      {{else if this.isTextarea}}
+      <label class="hk-field wide"><span>{{this.label}}</span><textarea rows="2" data-tune="{{this.key}}" placeholder="{{this.placeholder}}">{{this.value}}</textarea></label>
+      {{else if this.isCheckbox}}
+      <label class="hk-check wide"><input type="checkbox" data-tune-cb="{{this.key}}" {{#if this.checked}}checked{{/if}}/><span>{{this.label}}</span></label>
+      {{else}}
+      <label class="hk-field {{#if this.wide}}wide{{/if}}"><span>{{this.label}}</span><input type="text" data-tune="{{this.key}}" value="{{this.value}}" placeholder="{{this.placeholder}}"/></label>
+      {{/if}}
+      {{/each}}
     </div>
     <div class="hk-tune-foot">
       <button type="button" class="hk-btn sm" data-hkhub-tune-reset><i class="fa-solid fa-eraser"></i> Сбросить этап</button>

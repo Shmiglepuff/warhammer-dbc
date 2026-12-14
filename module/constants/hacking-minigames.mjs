@@ -1,10 +1,12 @@
 // module/constants/hacking-minigames.mjs
 // ═════════════════════════════════════════════════════════════════════════════
-//  Константы 7 мини-игр взлома и отмычек Warhammer DBC.
-//  Чистый слой L0: без импортов из helpers/sheets/apps.
+//  Константы 16 мини-игр взлома, отмычек и пробуждения когитаторов Warhammer DBC.
+//  Чистый слой L0: допускает импорты только из других L0-констант.
 // ═════════════════════════════════════════════════════════════════════════════
 
-export const HACK_GAME_TYPES = Object.freeze([
+import { HACK_EXTENDED_GAME_TYPES, HACK_EXTENDED_PRESETS } from "./hacking-extended.mjs";
+
+const CORE_HACK_GAME_TYPES = [
   {
     key: "math",
     label: "Арифметика Логиса",
@@ -75,6 +77,11 @@ export const HACK_GAME_TYPES = Object.freeze([
     tagline: "Подбор угла отмычки и тайминг фиксации штифтов",
     desc: "Взлом механических замков и затворов: два режима — «Тайминг штифтов» (попадание в зелёную зону цилиндра) и «Скважина» (поиск угла натяжения)."
   }
+];
+
+export const HACK_GAME_TYPES = Object.freeze([
+  ...CORE_HACK_GAME_TYPES,
+  ...HACK_EXTENDED_GAME_TYPES
 ]);
 
 export const HACK_GAME_MAP = Object.freeze(
@@ -150,13 +157,16 @@ export const SECURITY_TO_HACK_LEVEL = Object.freeze({
 
 /** Рекомендуемые мини-игры по контексту взламываемого объекта. */
 export const CONTEXT_DEFAULT_GAMES = Object.freeze({
-  cogitator: ["wordle", "matrix", "words", "math", "signal", "maze"],
-  door_mech: ["lockpick"],
-  door_elec: ["signal", "matrix", "math", "maze"],
-  cyber_item: ["matrix", "signal", "math", "maze"],
-  vox: ["signal", "words", "math"],
-  scrapcode: ["maze", "matrix", "wordle"],
-  custom: ["math", "words", "wordle", "matrix", "maze", "signal", "lockpick"]
+  cogitator: ["wordle", "matrix", "words", "math", "signal", "maze", "netmap", "pockets", "pairs", "polarity", "shell", "hardware", "litany"],
+  door_mech: ["lockpick", "dials"],
+  door_elec: ["signal", "matrix", "math", "maze", "polarity", "pairs", "hardware"],
+  cyber_item: ["matrix", "signal", "math", "maze", "pockets", "polarity", "netmap"],
+  vox: ["tune", "signal", "words", "math", "pockets"],
+  scrapcode: ["netmap", "litany", "maze", "matrix", "wordle", "shell"],
+  custom: [
+    "math", "words", "wordle", "matrix", "maze", "signal", "lockpick",
+    "netmap", "pockets", "pairs", "dials", "tune", "polarity", "shell", "hardware", "litany"
+  ]
 });
 
 /** Пресеты тем оформления (подхватывают палитру когитатора или типа объекта). */
@@ -450,7 +460,8 @@ export const HACK_BUILTIN_PRESETS = Object.freeze([
       { gameKey: "maze", level: 8, label: "Канал под туманом", custom: { mazeShields: 0, mazeFog: true, mazeStrictness: "tight", hints: 0 } }
     ],
     custom: { mazeShields: 0, mazeFog: true, mazeStrictness: "tight", hints: 0 }
-  }
+  },
+  ...HACK_EXTENDED_PRESETS
 ]);
 
 /** Преобразует строковый ключ защиты (open/low/mid/medium/high/extreme/max/mechanicus) или число 1–10 в уровень 1–10. */

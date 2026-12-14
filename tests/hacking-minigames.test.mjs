@@ -69,9 +69,12 @@ function makeActor({ tech = 40, sec = 40, fatigue = 0, gear = [], isTechpriest =
   };
 }
 
-test("hacking-minigames: 7 mechanics and 5 tiers cover levels 1..10", () => {
-  assert.equal(HACK_GAME_TYPES.length, 7);
-  for (const key of ["math", "words", "wordle", "matrix", "maze", "signal", "lockpick"]) {
+test("hacking-minigames: 16 mechanics and 5 tiers cover levels 1..10", () => {
+  assert.equal(HACK_GAME_TYPES.length, 16);
+  for (const key of [
+    "math", "words", "wordle", "matrix", "maze", "signal", "lockpick",
+    "netmap", "pockets", "pairs", "dials", "tune", "polarity", "shell", "hardware", "litany"
+  ]) {
     assert.ok(HACK_GAME_MAP[key], `missing game ${key}`);
   }
   assert.equal(HACK_DIFFICULTY_TIERS.length, 5);
