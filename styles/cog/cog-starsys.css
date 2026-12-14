@@ -740,17 +740,23 @@ html.wh-theme-chaos.wh-accent-undivided {
   gap: 3px;
   padding: 6px 5px;
   margin: 0;
-  min-height: 0;
+  min-height: 52px;
+  height: auto;
   width: 100%;
   cursor: pointer;
   border: 1px solid var(--ssx-hud-border);
   border-radius: 0;
   background: linear-gradient(180deg, var(--ssx-hud-bg0), var(--ssx-hud-bg1));
   color: var(--ssx-title);
-  font: 700 10.5px/1.15 var(--cog-font-label);
-  letter-spacing: .05em;
+  font: 700 10px/1.15 var(--cog-font-label);
+  letter-spacing: .04em;
   text-transform: uppercase;
+  text-align: center;
   transition: border-color .14s ease, filter .14s ease, box-shadow .14s ease;
+}
+.ssx-gen-preset span {
+  display: block;
+  line-height: 1.15;
 }
 .ssx-gen-preset i {
   font-size: 13px;
@@ -905,6 +911,169 @@ html.wh-theme-chaos.wh-accent-undivided {
   margin: 0;
 }
 
+/* Сегментированный переключатель числа планет (Разрежённо / Нормально / Много / Точное число) */
+.ssx-builder-dlg .ss-gen-dens-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ssx-builder-dlg .ss-gen-seg {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.ssx-builder-dlg .ss-gen-seg-btn {
+  height: 28px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, var(--ssx-hud-border) 55%, transparent);
+  border-radius: 0;
+  background: rgba(5, 8, 10, 0.72);
+  color: var(--ssx-sub);
+  font: 700 10.5px/1 var(--cog-font-label);
+  letter-spacing: .04em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color .12s ease, background-color .12s ease, color .12s ease;
+}
+.ssx-builder-dlg .ss-gen-seg-btn:hover {
+  border-color: var(--ssx-halo);
+  color: var(--ssx-title);
+}
+.ssx-builder-dlg .ss-gen-seg-btn.is-on {
+  border-color: var(--ssx-halo-hi);
+  background: linear-gradient(180deg, var(--ssx-halo-bg), rgba(0, 0, 0, 0.45));
+  color: var(--ssx-title-hi);
+  box-shadow: inset 0 0 10px var(--ssx-halo-glow);
+}
+.ssx-builder-dlg .ss-gen-exact-box {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 5px;
+  margin: 0;
+  border: 1px solid color-mix(in srgb, var(--ssx-hud-border) 48%, transparent);
+  background: rgba(4, 7, 10, 0.76);
+  opacity: 0.62;
+  transition: opacity .12s ease, border-color .12s ease, box-shadow .12s ease;
+}
+.ssx-builder-dlg .ss-gen-exact-box.is-on {
+  opacity: 1;
+  border-color: var(--ssx-halo-hi);
+  box-shadow: 0 0 8px var(--ssx-halo-glow);
+}
+.ssx-builder-dlg .ss-gen-exact-box span {
+  font: 700 9.5px var(--cog-font-label);
+  text-transform: uppercase;
+  color: var(--ssx-sub);
+}
+.ssx-builder-dlg .ss-gen-exact-box input[type="number"] {
+  width: 44px;
+  height: 22px;
+  padding: 0 4px;
+  border: none;
+  background: transparent;
+  color: var(--ssx-title-hi);
+  font: 700 12.5px var(--cog-font-data);
+  text-align: center;
+}
+
+/* 1-клик плитки гарантированных объектов системы */
+.ssx-builder-dlg .ss-gen-ggrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.ssx-builder-dlg .ss-gen-gtile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px 6px;
+  border: 1px solid color-mix(in srgb, var(--ssx-hud-border) 46%, transparent);
+  background: rgba(0, 0, 0, 0.44);
+  cursor: pointer;
+  user-select: none;
+  transition: border-color .12s ease, background-color .12s ease, box-shadow .12s ease;
+}
+.ssx-builder-dlg .ss-gen-gtile:hover {
+  border-color: var(--ssx-halo);
+}
+.ssx-builder-dlg .ss-gen-gtile.is-on {
+  border-color: var(--ssx-halo-hi);
+  background: linear-gradient(180deg, var(--ssx-halo-bg), rgba(0, 0, 0, 0.45));
+  box-shadow: inset 0 0 10px var(--ssx-halo-glow);
+}
+.ssx-builder-dlg .ss-gen-gtile > i {
+  font-size: 12px;
+  color: var(--ssx-accent);
+}
+.ssx-builder-dlg .ss-gen-gname {
+  font: 600 10.5px/1.15 var(--cog-font-label);
+  color: var(--ssx-title);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ssx-builder-dlg .ss-gen-gctrl {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: 1px;
+}
+.ssx-builder-dlg .ss-gen-gdec {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  border: 1px solid color-mix(in srgb, var(--ssx-hud-border) 50%, transparent);
+  border-radius: 0;
+  background: rgba(0, 0, 0, 0.55);
+  color: var(--ssx-sub);
+  font: 700 11px/1 var(--cog-font-data);
+  cursor: pointer;
+}
+.ssx-builder-dlg .ss-gen-gdec:hover {
+  border-color: #ff8a80;
+  color: #ff8a80;
+}
+.ssx-builder-dlg .ss-gen-gcnt {
+  font: 700 11.5px var(--cog-font-data);
+  color: var(--ssx-sub);
+}
+.ssx-builder-dlg .ss-gen-gtile.is-on .ss-gen-gcnt {
+  color: var(--ssx-accent);
+}
+
+/* Быстрые 1-клик чипы обязательных имперских миров */
+.ssx-builder-dlg .ss-gen-qwc-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ssx-builder-dlg .ss-gen-qwc {
+  height: 22px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 7px;
+  border: 1px solid color-mix(in srgb, var(--ssx-hud-border) 50%, transparent);
+  border-radius: 0;
+  background: rgba(6, 10, 12, 0.72);
+  color: var(--ssx-sub);
+  font: 600 10px/1 var(--cog-font-label);
+  cursor: pointer;
+  transition: border-color .12s ease, color .12s ease;
+}
+.ssx-builder-dlg .ss-gen-qwc:hover {
+  border-color: var(--ssx-halo-hi);
+  color: var(--ssx-title-hi);
+}
+
 /* Обязательные миры и чипы */
 .ssx-builder-dlg .ss-gen-wc-add {
   display: flex;
@@ -1051,3 +1220,52 @@ html.wh-theme-chaos.wh-accent-undivided {
   color: var(--ssx-title);
 }
 .ssx-builder-dlg .ss-extr-row b { color: var(--ssx-accent); font-family: var(--cog-font-data); }
+
+/* ── Диалог размещения объекта в редакторе звёздной системы (.ss-place) ── */
+.ssx-builder-dlg .ss-gen-orb.is-body {
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  color: var(--ssx-title-hi);
+  background: radial-gradient(circle at 32% 30%, color-mix(in srgb, var(--ssx-accent) 45%, #162230), #060a12 76%);
+}
+.ssx-builder-dlg .ss-place-name-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 34px;
+  gap: 6px;
+  align-items: end;
+}
+.ssx-builder-dlg .ss-place-reroll {
+  height: 28px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--ssx-halo);
+  border-radius: 0;
+  background: linear-gradient(180deg, var(--ssx-hud-bg0), var(--ssx-hud-bg1));
+  color: var(--ssx-accent);
+  cursor: pointer;
+}
+.ssx-builder-dlg .ss-place-reroll:hover {
+  border-color: var(--ssx-halo-hi);
+  color: var(--ssx-title-hi);
+  box-shadow: 0 0 8px var(--ssx-halo-glow);
+}
+.ssx-builder-dlg .ss-place-g2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ssx-builder-dlg .ss-place-auto {
+  padding: 6px 8px;
+  border-left: 3px solid var(--ssx-halo);
+  color: var(--ssx-title);
+}
+.ssx-builder-dlg .ss-place-flags {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.ssx-builder-dlg .ss-place-desc {
+  margin-top: 2px;
+}

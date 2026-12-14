@@ -1115,7 +1115,7 @@ function addPopulation(bodies, primaries, starId, inhKeys, xenosSpecies, feature
   // имперские колонии на свободных планетах.
   while (forcedQ.length) {
     const wc = forcedQ.shift();
-    const p = pool.find(x => !claimed.has(x));
+    const p = pool.find(x => !claimed.has(x)) || colonizable.find(x => !claimed.has(x));
     if (!p) break;   // свободных планет не осталось
     claimed.add(p);
     const key = "imperium";
@@ -1530,16 +1530,157 @@ function makeLife(sys, type) {
 // Делает первую букву заглавной (для ГМ-текста).
 function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
 
+const DEFAULT_ZONE_FOR_TYPE = {
+  planet: "primaryBiosphere",
+  gasGiant: "outerReaches",
+  moon: "primaryBiosphere",
+  asteroidBelt: "primaryBiosphere",
+  asteroidField: "outerReaches",
+  asteroidCluster: "innerCauldron",
+  dustCloud: "outerReaches",
+  gravityRiptide: "innerCauldron",
+  radiationField: "innerCauldron",
+  derelict: "outerReaches",
+  station: "primaryBiosphere",
+  warpGate: "outerReaches",
+  anomaly: "outerReaches",
+  other: "primaryBiosphere"
+};
+
+const ALLEG_TO_KEY = {
+  imperial: "imperium",
+  imperium: "imperium",
+  mechanicus: "mechanicus",
+  astartes: "astartes",
+  rogueTrader: "rogueTrader",
+  humans: "humans",
+  xenos: "xenos",
+  chaos: "heretics",
+  heretics: "heretics",
+  pirates: "pirates"
+};
+
+/**
+ * Сборка одного небесного тела с авто-настройкой физики, ресурсов, класса мира и орбиты
+ * (используется и конструктором, и интерактивным редактором внутри системы).
+ */
+export function buildManualCelestialBody(o = {}) {
+  const bodyType = BODY_TYPES[o.bodyType] ? o.bodyType : "planet";
+  const avoid = o.avoid || new Set();
+  const useNames = o.useNames !== false;
+  const features = o.features instanceof Set ? o.features : new Set(o.features || []);
+  const zone = o.zone && ZONES[o.zone] ? o.zone : (DEFAULT_ZONE_FOR_TYPE[bodyType] || "primaryBiosphere");
+  const parentId = String(o.parentId || "");
+  const autoGen = o.autoGenerate !== false;
+
+  if (bodyType === "star") {
+    const sc = o.starClass && STAR_CLASSES[o.starClass] ? o.starClass : pickStar();
+    const sName = String(o.name || "").trim()
+      || (useNames ? genUnique(avoid, { kind: "base" }) : `Звезда (${STAR_CLASSES[sc]})`);
+    const system = {
+      bodyType: "star",
+      starClass: sc,
+      parentId: "",
+      starGroup: Math.max(0, Number(o.starGroup) || 0),
+      scouted: true,
+      orbitalFeatures: String(o.orbitalFeatures || ""),
+      description: String(o.description || "")
+    };
+    return { _id: rid(), type: "celestialBody", name: sName, system };
+  }
+
+  if (bodyType === "anomaly" && autoGen) {
+    const an = generateAnomaly({ avoid, useNames, zone, parentId });
+    if (String(o.name || "").trim()) an.name = String(o.name).trim();
+    if (String(o.description || "").trim()) an.system.description = String(o.description).trim();
+    if (typeof o.scouted === "boolean") an.system.scouted = o.scouted;
+    if (typeof o.signal === "boolean") an.system.signal = o.signal;
+    if (o.orbitOrder !== null && o.orbitOrder !== undefined && o.orbitOrder !== "" && Number.isFinite(Number(o.orbitOrder))) an.system.orbitOrder = Number(o.orbitOrder);
+    if (o.orbitAngle !== null && o.orbitAngle !== undefined && o.orbitAngle !== "" && Number.isFinite(Number(o.orbitAngle))) an.system.orbitAngle = Number(o.orbitAngle);
+    if (Array.isArray(o.orbitPos) && o.orbitPos.length === 2) an.system.orbitPos = [Math.round(Number(o.orbitPos[0]) || 0), Math.round(Number(o.orbitPos[1]) || 0)];
+    return an;
+  }
+
+  const kindFor = (t) => t === "anomaly" ? "anomaly"
+    : (t === "planet" || t === "gasGiant" || t === "moon") ? "planet"
+    : (t === "station" || t === "derelict") ? "station"
+    : ["asteroidBelt", "asteroidField", "asteroidCluster", "dustCloud", "radiationField", "gravityRiptide", "warpGate"].includes(t) ? "asteroid" : "system";
+
+  const name = String(o.name || "").trim()
+    || (useNames ? genUnique(avoid, { kind: kindFor(bodyType), number: bodyType === "moon" }) : (BODY_TYPES[bodyType]?.label || "Тело"));
+
+  const system = {
+    bodyType,
+    zone,
+    parentId,
+    scouted: typeof o.scouted === "boolean" ? o.scouted : true,
+    signal: Boolean(o.signal)
+  };
+  if (o.orbitOrder !== null && o.orbitOrder !== undefined && o.orbitOrder !== "" && Number.isFinite(Number(o.orbitOrder))) system.orbitOrder = Number(o.orbitOrder);
+  if (o.orbitAngle !== null && o.orbitAngle !== undefined && o.orbitAngle !== "" && Number.isFinite(Number(o.orbitAngle))) system.orbitAngle = Number(o.orbitAngle);
+  if (Array.isArray(o.orbitPos) && o.orbitPos.length === 2) system.orbitPos = [Math.round(Number(o.orbitPos[0]) || 0), Math.round(Number(o.orbitPos[1]) || 0)];
+
+  let traits = null;
+  if (bodyType === "planet" || bodyType === "gasGiant" || bodyType === "moon") {
+    traits = autoGen ? genPlanetTraits(zone, bodyType === "gasGiant", 1) : {};
+    if (bodyType === "moon" && autoGen && !o.bodySize) {
+      traits.bodySize = pickW([["lowDensity", 2], ["small", 4], ["large", 1]]);
+    }
+    if (o.bodySize && BODY_SIZES[o.bodySize]) traits.bodySize = o.bodySize;
+    if (o.climate && CLIMATE[o.climate]) traits.climate = o.climate;
+    if (o.exotic) traits.exotic = true;
+    Object.assign(system, traits);
+    if (bodyType !== "gasGiant") {
+      system.worldEnv = (o.worldEnv && WORLD_ENVIRONMENTS[o.worldEnv]) ? o.worldEnv : (autoGen ? genEnv(system) : "");
+    }
+    if (o.rings) system.orbitalFeatures = system.orbitalFeatures ? `${system.orbitalFeatures} Планетарные кольца.` : "Планетарные кольца.";
+    if (autoGen && (isLifeHab(system.habitability) || system.exotic)) {
+      system.description = generateEcosystem(system);
+    }
+  } else if (bodyType === "derelict") {
+    system.allegiance = "abandoned";
+  }
+
+  system.resources = autoGen ? genResources(bodyType, traits, null, features) : emptyRes();
+
+  // Принадлежность / класс мира (если выбрано в меню или в конструкторе)
+  const rawAlleg = String(o.allegiance || "").trim();
+  const forcedWc = (o.worldClass && WORLD_CLASSES[o.worldClass]) ? o.worldClass : "";
+  const facKey = ALLEG_TO_KEY[rawAlleg] || (forcedWc ? "imperium" : "");
+  if (facKey) {
+    const colUp = colonizeUpdate(facKey, o.xenosSpecies || "", system, forcedWc || null);
+    for (const [k, v] of Object.entries(colUp)) {
+      const sub = k.replace(/^system\./, "");
+      if (sub.includes(".")) {
+        const [p1, p2] = sub.split(".");
+        system[p1] = { ...(system[p1] || {}), [p2]: v };
+      } else {
+        system[sub] = v;
+      }
+    }
+    if (o.dynasty && facKey === "rogueTrader") system.dynasty = o.dynasty;
+  } else if (rawAlleg && ALLEGIANCE[rawAlleg]) {
+    system.allegiance = rawAlleg;
+  }
+  if (o.xenosSpecies && XENOS_SPECIES[o.xenosSpecies]) system.xenosSpecies = o.xenosSpecies;
+  if (String(o.description || "").trim()) system.description = String(o.description).trim();
+
+  return { _id: rid(), type: "celestialBody", name, system };
+}
+
 /**
  * Генерирует звёздную систему.
- * @param {object} o { inhabitants:[], xenosSpecies, features:[], density, useNames, avoid:Set,
- *                      stars, starClass, life, lifeType, anomalies, encounters }
+ * @param {object} o { inhabitants:[], xenosSpecies, features:[], density, bodyCount, guaranteedBodies, useNames, avoid:Set,
+ *                      stars, starClass, life, lifeType, anomalies, encounters, worldClasses }
  * @returns {{baseName, config, starNote, features, bodies}} bodies — celestialBody с _id/parentId.
  */
 export function generateSystem(o = {}) {
   const inhabitants = o.inhabitants || [];
   const xenosSpecies = o.xenosSpecies || "ork";
   const density = o.density || "normal";
+  const exactBodyCount = Number.isFinite(Number(o.bodyCount)) && Number(o.bodyCount) > 0
+    ? Math.max(1, Math.min(20, Math.round(Number(o.bodyCount))))
+    : 0;
   const useNames = o.useNames !== false;
   const avoid = o.avoid || new Set();
   const uncharted = inhabitants.includes("uncharted");
@@ -1593,25 +1734,104 @@ export function generateSystem(o = {}) {
       sysObj.description = generateEcosystem(traits);
     }
   };
+  const pushOrbitalBody = (type, zoneKey, host) => {
+    let traits = null;
+    const system = { bodyType: type, zone: zoneKey, parentId: host.id };
+    if (type === "planet" || type === "gasGiant") {
+      traits = genPlanetTraits(zoneKey, type === "gasGiant", host.life);
+      Object.assign(system, traits);
+      setEco(system, traits);
+    }
+    if (type === "planet") system.worldEnv = genEnv(system);
+    if (type === "derelict") system.allegiance = "abandoned";
+    system.resources = genResources(type, traits, null, features);
+    const body = { _id: rid(), type: "celestialBody", name: nameBody(type), system };
+    body._life = host.life;
+    bodies.push(body);
+    if (type === "planet" || type === "gasGiant") primaries.push(body);
+    return body;
+  };
 
-  // Тела по зонам — для каждой звезды-хозяина (вес масштабирует число планет).
+  // Нормализация гарантированных объектов из конструктора ({ gasGiant: 2, asteroidBelt: 1, ... } или [{ type, count }])
+  const guarMap = {};
+  if (Array.isArray(o.guaranteedBodies)) {
+    for (const entry of o.guaranteedBodies) {
+      const t = typeof entry === "string" ? entry : entry?.type;
+      const cnt = typeof entry === "string" ? 1 : (Number(entry?.count) || 0);
+      if (t && BODY_TYPES[t] && t !== "star" && t !== "moon" && cnt > 0) {
+        guarMap[t] = Math.min(8, (guarMap[t] || 0) + Math.round(cnt));
+      }
+    }
+  } else if (o.guaranteedBodies && typeof o.guaranteedBodies === "object") {
+    for (const [t, rawCnt] of Object.entries(o.guaranteedBodies)) {
+      const cnt = Math.round(Number(rawCnt) || 0);
+      if (BODY_TYPES[t] && t !== "star" && t !== "moon" && cnt > 0) {
+        guarMap[t] = Math.min(8, cnt);
+      }
+    }
+  }
+  const guaranteedAnomalies = guarMap.anomaly || 0;
+  delete guarMap.anomaly;
+
+  const forcedClasses = (o.worldClasses || []).filter(c => WORLD_CLASSES[c]);
   const primaries = [];
-  for (const host of hosts) {
-    for (const [zoneKey, cfg] of Object.entries(ZONE_GEN)) {
-      let count = Math.round((cfg.min + d(cfg.die) - 1) * densMul * host.w);
-      count = host.w >= 1 ? Math.max(cfg.min, count) : Math.max(0, count);
-      for (let i = 0; i < count; i++) {
-        const type = pickW(cfg.elements);
-        let traits = null;
-        const system = { bodyType: type, zone: zoneKey, parentId: host.id };
-        if (type === "planet" || type === "gasGiant") { traits = genPlanetTraits(zoneKey, type === "gasGiant", host.life); Object.assign(system, traits); setEco(system, traits); }
-        if (type === "planet") system.worldEnv = genEnv(system);
-        if (type === "derelict") system.allegiance = "abandoned";
-        system.resources = genResources(type, traits, null, features);
-        const body = { _id: rid(), type: "celestialBody", name: nameBody(type), system };
-        body._life = host.life;
-        bodies.push(body);
-        if (type === "planet" || type === "gasGiant") primaries.push(body);
+  const zonePlaced = { innerCauldron: 0, primaryBiosphere: 0, outerReaches: 0 };
+  let totalOrbital = 0;
+
+  // 1. Гарантированные типы объектов (газовые гиганты, пояса, станции, скитальцы, варп-врата и т.д.)
+  const pickZoneForGuaranteed = (t, idx) => {
+    if (t === "gasGiant") return idx % 3 === 1 ? "primaryBiosphere" : "outerReaches";
+    if (t === "planet") return ["primaryBiosphere", "innerCauldron", "outerReaches"][idx % 3];
+    if (t === "asteroidBelt") return idx % 2 === 0 ? "primaryBiosphere" : "outerReaches";
+    return DEFAULT_ZONE_FOR_TYPE[t] || "primaryBiosphere";
+  };
+  for (const [gType, gCnt] of Object.entries(guarMap)) {
+    for (let i = 0; i < gCnt; i++) {
+      const zKey = pickZoneForGuaranteed(gType, i);
+      pushOrbitalBody(gType, zKey, hosts[0]);
+      zonePlaced[zKey] = (zonePlaced[zKey] || 0) + 1;
+      totalOrbital++;
+    }
+  }
+
+  // Гарантируем достаточно планет для всех обязательных имперских классов миров
+  const curPlanets = primaries.filter(p => p.system.bodyType === "planet").length;
+  if (forcedClasses.length > curPlanets) {
+    const need = forcedClasses.length - curPlanets;
+    for (let i = 0; i < need; i++) {
+      const zKey = i === 0 ? "primaryBiosphere" : pick(["primaryBiosphere", "innerCauldron", "outerReaches"]);
+      pushOrbitalBody("planet", zKey, hosts[0]);
+      zonePlaced[zKey] = (zonePlaced[zKey] || 0) + 1;
+      totalOrbital++;
+    }
+  }
+
+  // 2. Остальные тела по зонам: либо ТОЧНОЕ ЧИСЛО тел (exactBodyCount), либо по плотности (sparse / normal / rich)
+  if (exactBodyCount > 0) {
+    const rem = Math.max(0, exactBodyCount - totalOrbital);
+    const zWeight = [["innerCauldron", 2], ["primaryBiosphere", 4], ["outerReaches", 3]];
+    for (let i = 0; i < rem; i++) {
+      const host = hosts.length > 1 && chance(0.28) ? pick(hosts) : hosts[0];
+      const zKey = pickW(zWeight);
+      // При точном числе планет/тел приоритетно генерируем планеты и газовые гиганты (75%), дополняя поясами/объектами зоны
+      const type = chance(0.75)
+        ? (zKey === "outerReaches" && chance(0.45) ? "gasGiant" : "planet")
+        : pickW(ZONE_GEN[zKey].elements);
+      pushOrbitalBody(type, zKey, host);
+      totalOrbital++;
+    }
+  } else {
+    for (const host of hosts) {
+      for (const [zoneKey, cfg] of Object.entries(ZONE_GEN)) {
+        let count = Math.round((cfg.min + d(cfg.die) - 1) * densMul * host.w);
+        count = host.w >= 1 ? Math.max(cfg.min, count) : Math.max(0, count);
+        if (host === hosts[0] && zonePlaced[zoneKey] > 0) {
+          count = Math.max(0, count - zonePlaced[zoneKey]);
+        }
+        for (let i = 0; i < count; i++) {
+          pushOrbitalBody(pickW(cfg.elements), zoneKey, host);
+          totalOrbital++;
+        }
       }
     }
   }
@@ -1633,7 +1853,6 @@ export function generateSystem(o = {}) {
   }
 
   // Гарантированные классы миров (тонкая настройка): требуют имперского присутствия.
-  const forcedClasses = (o.worldClasses || []).filter(c => WORLD_CLASSES[c]);
   const IMP_BRANCH = ["imperium", "mechanicus", "astartes", "rogueTrader"];
   let inhEff = inh;
   if (forcedClasses.length && !inhEff.some(k => IMP_BRANCH.includes(k)))
@@ -1664,7 +1883,7 @@ export function generateSystem(o = {}) {
     : mode === "none" ? 0 : mode === "few" ? 1 + (chance(0.5) ? 1 : 0) : mode === "many" ? 3 + d(3) : (Number(mode) || 0);
   const autoAnom = (() => { let n = pickW([[0, 2], [1, 4], [2, 3], [3, 1]]); if (features.has("stellarAnomaly") || features.has("warpTurbulence")) n++; return Math.round(n * densMul); })();
   const autoEnc = Math.round(pickW([[0, 2], [1, 4], [2, 3], [3, 1]]) * densMul);
-  const nAnom = Math.max(0, resolveN(o.anomalies, autoAnom));
+  const nAnom = Math.max(guaranteedAnomalies, resolveN(o.anomalies, autoAnom));
   const nEnc = Math.max(0, resolveN(o.encounters, autoEnc));
   for (let i = 0; i < nAnom; i++) bodies.push(generateAnomaly({ avoid, useNames, zone: pick(zoneKeys), parentId: primaryId }));
   for (let i = 0; i < nEnc; i++) bodies.push(generateEncounter({ avoid, useNames, zone: pick(zoneKeys), parentId: primaryId }));

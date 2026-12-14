@@ -231,7 +231,7 @@ export async function exitSystem({ animate = true } = {}) {
     const rawA = atlasRaw();
     const { w: cw, h: ch } = atlasSize(rawA);
     const p = rawA?.pos?.[sysId];
-    D.layer = "sector"; D.body = null; RT.svSig = "";
+    D.layer = "sector"; D.body = null; D.sysTool = "select"; RT.svSig = "";
     if (p) { const w = 240; D.view = { x: p[0] - w / 2, y: p[1] - w * (ch / cw) / 2, w, h: w * (ch / cw) }; }
     CB.refresh();
     let back = D.prevView || fitViewRect(rawA);

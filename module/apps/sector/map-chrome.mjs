@@ -10,6 +10,7 @@ import { activeCommandShip } from "./systems-ctx.mjs";
 import { MAP_ART, ROLE_ART } from "./map-backdrop.mjs";
 import { sectorEras, resolveActiveEra } from "./holo-visual.mjs";
 import { undoCount, redoCount } from "./editor-shapes.mjs";
+import { sysToolHint } from "./system-editor.mjs";
 
 const LAYER_OPTS = [
   ["routes",     "Варп-маршруты",    "fa-route"],
@@ -33,6 +34,12 @@ export function renderEraBar(ctx) {
 }
 
 export function renderOverlays() {
+  const isGM = Boolean(game.user?.isGM);
+  if (D.layer === "system") {
+    if (!isGM) return "";
+    return `<a class="sx-ov-btn" data-act="sys-open-generator" data-tooltip="Открыть Астрокартографический конструктор (плотность, точное число планет, газовые гиганты, миры)"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Конструктор</span></a>`
+      + `<a class="sx-ov-btn sx-ov-edit ${D.edit ? "on" : ""}" data-act="edit-mode" data-tooltip="${D.edit ? "Закончить редактирование системы" : "Открыть панель редактора системы справа (планеты, звёзды, спутники по ЛКМ)"}"><i class="fa-solid ${D.edit ? "fa-check" : "fa-pen-ruler"}"></i><span>${D.edit ? "Готово" : "Редактор системы"}</span></a>`;
+  }
   const protOn = isProtectorateEnabled();
   const OVS = [
     { k: "normal",       icon: "fa-map",                  label: "Карта" },
@@ -46,7 +53,6 @@ export function renderOverlays() {
     <div class="sx-lp-h"><span>СЛОИ КАРТЫ</span><a data-act="layers-reset" data-tooltip="Показать все слои">Сброс</a></div>
     ${LAYER_OPTS.map(([k, lbl, ic]) => `<label class="sx-lp-row"><input type="checkbox" data-act="layer-opt" data-layer="${k}" ${lay[k] !== false ? "checked" : ""}/><i class="fa-solid ${ic}"></i><span>${lbl}</span></label>`).join("")}
   </div>` : "";
-  const isGM = Boolean(game.user?.isGM);
   const editPill = isGM && D.layer === "sector"
     ? `<span class="sx-ov-sep" aria-hidden="true"></span><a class="sx-ov-btn sx-ov-edit ${D.edit ? "on" : ""}" data-act="edit-mode" data-tooltip="${D.edit ? "Закончить редактирование карты" : "Открыть студию редактирования карты (кисть, зоны, маршруты, звёзды)"}"><i class="fa-solid ${D.edit ? "fa-check" : "fa-pen-ruler"}"></i><span>${D.edit ? "Готово" : "Редактор"}</span></a>`
     : "";
@@ -103,7 +109,7 @@ export function renderHead(ctx) {
       <a class="${D.tab === "map" ? "active" : ""}" data-tab="map"><i class="fa-solid fa-map"></i>Карта</a>
       ${protOn ? `<a class="${D.tab === "prot" ? "active" : ""}" data-tab="prot"><i class="fa-solid fa-crown"></i>Протекторат</a>` : ""}
     </nav>
-    ${game.user.isGM && D.tab === "map" ? `<a class="sx-editbtn ${D.edit ? "on" : ""}" data-act="edit-mode" data-tooltip="${D.edit ? "Закончить правку карты" : "Рисовать сектора, субсекторы, зоны, маршруты; расставлять системы"}"><i class="fa-solid ${D.edit ? "fa-check" : "fa-pen-ruler"}"></i>${D.edit ? "Готово" : "Редактор карты"}</a>` : ""}
+    ${game.user.isGM && D.tab === "map" ? `<a class="sx-editbtn ${D.edit ? "on" : ""}" data-act="edit-mode" data-tooltip="${D.layer === "system" ? (D.edit ? "Закончить правку системы" : "Открыть редактор системы справа: добавление планет, звёзд, спутников по ЛКМ") : (D.edit ? "Закончить правку карты" : "Рисовать сектора, субсекторы, зоны, маршруты; расставлять системы")}"><i class="fa-solid ${D.edit ? "fa-check" : "fa-pen-ruler"}"></i>${D.edit ? "Готово" : (D.layer === "system" ? "Редактор системы" : "Редактор карты")}</a>` : ""}
     <a class="sx-close-btn" data-act="toggle" data-tooltip="Свернуть полноэкранную панель (Esc)"><i class="fa-solid fa-chevron-up"></i><span>Свернуть</span></a>
 `;
 }
@@ -196,6 +202,7 @@ export function renderTools(ctx = null) {
 }
 
 export function toolHint() {
+  if (D.layer === "system") return sysToolHint(D.sysTool);
   if (["sector", "subsector", "zone"].includes(D.tool) && D.pts?.length) {
     const n = D.pts.length;
     const canClose = n >= 3;

@@ -15,6 +15,7 @@ import {
 import {
   pushUndoSnapshot, stepUndoAtlas, stepRedoAtlas, translatePoly, simplifyPoly
 } from "./editor-shapes.mjs";
+import { SYS_TOOL_HOTKEYS } from "./system-editor.mjs";
 
 export function pushEditUndo(A) {
   pushUndoSnapshot(activeAtlasId(), A || atlasRaw());
@@ -137,6 +138,22 @@ export async function simplifySelectedShape() {
 export async function handleEditorKeydown(ev, svgOf) {
   const key = ev.key;
   const low = key.toLowerCase();
+  if (D.layer === "system") {
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return false;
+    if (key === "Escape") {
+      if (D.sysTool && D.sysTool !== "select") { D.sysTool = "select"; CB.refresh(); ev.stopPropagation(); return true; }
+      if (D.body) { D.body = null; CB.refresh(); ev.stopPropagation(); return true; }
+      return false;
+    }
+    const mappedSys = SYS_TOOL_HOTKEYS[low];
+    if (mappedSys) {
+      ev.preventDefault();
+      D.sysTool = mappedSys;
+      CB.refresh();
+      return true;
+    }
+    return false;
+  }
   if ((ev.ctrlKey || ev.metaKey) && (low === "z" || key === "я" || key === "Я")) {
     ev.preventDefault(); ev.stopPropagation();
     if (ev.shiftKey) await redoEdit();

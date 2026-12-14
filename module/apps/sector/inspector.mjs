@@ -25,6 +25,7 @@ import {
   renderClearanceBar, renderPlanetHero3D, renderMetaGrid, renderLoreProse,
   renderConstellationTab, renderChronicleTab, renderErasEditorSection, renderNodeEraStatusPicker
 } from "./dossier-widgets.mjs";
+import { renderSystemEditorPanel } from "./system-editor.mjs";
 
 const SECTOR_CREST_ART = globalThis.foundry?.utils?.getRoute?.("systems/warhammer-dbc/assets/rogue-trader/sector/map-crest-sector.webp")
   ?? "/systems/warhammer-dbc/assets/rogue-trader/sector/map-crest-sector.webp";
@@ -68,17 +69,18 @@ export function renderInspector(ctx) {
   if (s?.kind === "ship") { const f = fleetList(A).find(x => x.id === s.id); if (f) return inspShip(f, ctx); }
   if (D.layer === "system" && byId[D.sysId]) {
     const actor = game.actors.get(D.sysId), b = D.body && actor?.items.get(D.body);
+    const sysEdHtml = editing() ? renderSystemEditorPanel(actor, b || null) : "";
     if (b) {
       const heroHtml = renderPlanetHero3D({
         id: b.id, name: b.name, bodyType: b.system.bodyType, starClass: b.system.starClass,
         worldClass: b.system.worldClass, climate: b.system.climate, description: b.system.description
       }, { asStar: b.system.bodyType === "star" });
-      return `<div class="dx-body-hero">${heroHtml}</div>` + bodyDossierHTML(b, {
+      return sysEdHtml + `<div class="dx-body-hero">${heroHtml}</div>` + bodyDossierHTML(b, {
         isGM: game.user.isGM, actor, ships: fleetList(A),
         sectorName: ctx.sectorName, tab: tabOf("body"), region: byId[D.sysId].region
       });
     }
-    return inspSystem(byId[D.sysId], ctx);
+    return sysEdHtml + inspSystem(byId[D.sysId], ctx);
   }
   if (s?.kind === "system" && byId[s.id]) return inspSystem(byId[s.id], ctx);
   const list = { subsector: A.subsectors, sector: A.sectors, zone: A.zones, route: A.routes, label: A.labels, world: A.worlds }[s?.kind];
@@ -316,6 +318,7 @@ function inspSystem(s, ctx) {
   const tabGM = isGM ? `
     ${s.gmNotes ? `<div class="sx-secret-box"><h5><i class="fa-solid fa-user-secret"></i>Заметки Мастера</h5><div>${esc(s.gmNotes)}</div></div>` : ixNote("Заметок Мастера нет — их пишут на листе системы.")}
     <div class="sx-btns">
+      <button type="button" data-act="sys-open-generator" data-tooltip="Открыть Астрокартографический конструктор для этой системы"><i class="fa-solid fa-wand-magic-sparkles"></i>Конструктор</button>
       <button type="button" data-act="sys-disc"><i class="fa-solid ${s.discovered ? "fa-eye-slash" : "fa-eye"}"></i>${s.discovered ? "Скрыть от игроков" : "Открыть игрокам"}</button>
       <button type="button" data-act="sys-prot"><i class="fa-solid fa-crown"></i>${s.prot ? "Из протектората" : "В протекторат"}</button>
       ${canComplete(s.actor) ? `<button type="button" data-act="sys-complete" data-tooltip="Генератор листа: планеты, луны, пояса, станции, сигналы вокруг звезды; главному миру — физика, десятина, ресурсы, оборона, улучшения"><i class="fa-solid fa-wand-magic-sparkles"></i>Достроить систему</button>` : ""}

@@ -114,7 +114,7 @@ export function systemLayerHTML(actor, opts = {}) {
   const ships = opts.ships || [];
   const sig = JSON.stringify([actor.id, L.bodies.map(b => {
     const s = b.system;
-    return [b.id, b.name, s.bodyType, s.starClass, s.starGroup, s.scouted, s.signal, s.allegiance, s.xenosSpecies, s.dynasty, s.worldClass, s.worldEnv, s.climate, s.atmospherePresence, s.atmosphereType, s.habitability, s.exotic, s.bodySize, s.population?.size, s.parentId, s.zone, s.stationType];
+    return [b.id, b.name, s.bodyType, s.starClass, s.starGroup, s.scouted, s.signal, s.allegiance, s.xenosSpecies, s.dynasty, s.worldClass, s.worldEnv, s.climate, s.atmospherePresence, s.atmosphereType, s.habitability, s.exotic, s.bodySize, s.population?.size, s.parentId, s.zone, s.stationType, s.orbitOrder, s.orbitAngle, s.orbitPos];
   }), ships.map(x => [x.id, x.body, x.name, x.color]), isGM]);
   const g0 = L.groups[0];
   const sc0 = g0.stars[0]?.system.starClass || "yellowDwarf";
@@ -204,7 +204,7 @@ export function systemLayerHTML(actor, opts = {}) {
     const b = o.b, s = b.system, size = Math.round(bodySize(s, o.main) * (gr.gi > 0 ? 0.62 : 1));
     const dur = orbitDur(o.r * (gr.gi > 0 ? 3 : 1)), del = phaseDelay(dur, hashStr(b.id));
     const ang = (ORBIT_ANGLES[oIdx % ORBIT_ANGLES.length] + sysAngleShift + (hashStr(b.id) % 19) - 9 + 360) % 360;
-    const a0Deg = (ang + ((-del / Math.max(1, dur)) * 360) + 360) % 360;
+    const a0Deg = Number.isFinite(o.a0) ? o.a0 : ((ang + ((-del / Math.max(1, dur)) * 360) + 360) % 360);
     const a0Rad = (a0Deg * Math.PI) / 180;
     const bx = gr.c[0] + Math.sin(a0Rad) * o.r;
     const by = gr.c[1] - Math.cos(a0Rad) * o.r;
@@ -212,7 +212,8 @@ export function systemLayerHTML(actor, opts = {}) {
       const ms = bodySize(m.system, false, true), mr = size / 2 + 16 + k * 14, md = 70 + k * 30;
       const mdel = phaseDelay(md, hashStr(m.id));
       const mang = (55 + k * 135 + (hashStr(m.id) % 40)) % 360;
-      const ma0Deg = (mang + ((-mdel / Math.max(1, md)) * 360) + 360) % 360;
+      const customMA = m.system.orbitAngle !== null && m.system.orbitAngle !== undefined && m.system.orbitAngle !== "" && Number.isFinite(Number(m.system.orbitAngle));
+      const ma0Deg = customMA ? Number(m.system.orbitAngle) : ((mang + ((-mdel / Math.max(1, md)) * 360) + 360) % 360);
       const ma0Rad = (ma0Deg * Math.PI) / 180;
       const mx = Math.sin(ma0Rad) * mr;
       const my = -Math.cos(ma0Rad) * mr;

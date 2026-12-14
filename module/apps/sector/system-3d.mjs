@@ -5,17 +5,20 @@
 //   кузницы с магмой, агримиры с облаками, океанские/ледяные/лавовые/пустынные миры, 4 палитры газовых гигантов с 3D-кольцами и тенью)
 // • Реальное 3D-освещение каждой планеты и луны от центральной звезды системы + объёмные пояса астероидов и зона обитаемости
 
-import { BODY_TYPES, STAR_CLASSES } from "../../constants/star-system.mjs";
+import { BODY_TYPES, STAR_CLASSES, ZONES } from "../../constants/star-system.mjs";
 import { ownerInfo } from "../../constants/star-view.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { fleetList } from "../sector-fleet.mjs";
-import { D, CB } from "./state-storage.mjs";
+import { D, CB, editing } from "./state-storage.mjs";
 import { CX, CY, masked, bodySize, hashStr, rng } from "./system-look.mjs";
 import { layoutSystem } from "./system-layout.mjs";
 import { resolvePlanet3DSpec } from "./planet-3d.mjs";
 import { HololithCamera, MAX_PITCH } from "./map-cam3d.mjs";
 import { resolveVisualPalette, hexToRgba } from "./holo-visual.mjs";
 import { drawShipGlyph, resolveShipFactionKind } from "./map-overlay2d.mjs";
+import {
+  SYS_TOOL_BY_KEY, canHostSatellite, computeOrbitPlacement, handleSystemCanvasClick
+} from "./system-editor.mjs";
 
 const DEG = Math.PI / 180;
 const FONT_MONO = '"IBM Plex Mono", ui-monospace, monospace';
@@ -658,6 +661,7 @@ const S3D = {
   lastNow: 0,
   time: 0,
   hoverId: "",
+  hoverWorld: null,
   focusBodyId: "",
   lastSyncedBodyId: "",
   bodyPosMap: new Map(),
@@ -725,6 +729,29 @@ function drawOrbitalStructure(ctx, bt, x, y, r, timeSec, col, sel) {
     }
     ctx.fillStyle = `rgba(255, 96, 118, ${(0.55 + pulse * 0.4).toFixed(2)})`;
     ctx.beginPath(); ctx.arc(0, 0, r * 0.32, 0, Math.PI * 2); ctx.fill();
+  } else if (bt === "dustCloud" || bt === "asteroidField" || bt === "asteroidCluster" || bt === "radiationField" || bt === "gravityRiptide") {
+    // Космические поля, пылевые облака, радиационные и гравитационные аномалии
+    const fCol = bt === "radiationField" ? "#84f26e" : bt === "gravityRiptide" ? "#6ec8ff" : bt === "dustCloud" ? "#d6a472" : "#b8a68e";
+    const grad = ctx.createRadialGradient(0, 0, r * 0.12, 0, 0, r * 1.45);
+    grad.addColorStop(0, hexToRgba(fCol, 0.38));
+    grad.addColorStop(0.6, hexToRgba(fCol, 0.14));
+    grad.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.arc(0, 0, r * 1.45, 0, Math.PI * 2); ctx.fill();
+    ctx.save();
+    ctx.rotate(timeSec * (bt === "gravityRiptide" ? 0.65 : 0.18));
+    ctx.strokeStyle = sel ? "#fff4d2" : hexToRgba(fCol, 0.78);
+    ctx.lineWidth = 1.15;
+    ctx.setLineDash(bt === "gravityRiptide" ? [6, 3] : [3, 4]);
+    ctx.beginPath(); ctx.arc(0, 0, r * 1.02, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      const d = r * (0.35 + (k % 3) * 0.24);
+      ctx.fillStyle = hexToRgba(fCol, 0.85);
+      ctx.beginPath(); ctx.arc(Math.cos(a) * d, Math.sin(a) * d, 1.5 + (k % 2) * 0.7, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
   } else {
     // Имперская орбитальная станция / верфь: вращающееся стыковочное кольцо + готический шпиль + 4 маяка
     ctx.save();
@@ -930,10 +957,47 @@ function initHost(host) {
     }
     const hit = hitTest(sx, sy);
     S3D.hoverId = hit?.id || "";
-    stage.style.cursor = hit ? "pointer" : "grab";
+    const sysEdActive = editing() && D.sysTool && D.sysTool !== "select";
+    const wp = sysEdActive ? S3D.cam.screenToWorld(sx, sy) : null;
+    S3D.hoverWorld = wp ? [wp[0], wp[1]] : null;
+    if (sysEdActive) {
+      stage.style.cursor = D.sysTool === "erase" ? (hit?.kind === "body" ? "not-allowed" : "crosshair") : "crosshair";
+    } else {
+      stage.style.cursor = hit ? "pointer" : "grab";
+    }
     const card = host.querySelector(".sv-hover");
     if (card) {
-      if (hit) {
+      if (sysEdActive) {
+        const hitBody = hit?.kind === "body" ? S3D.layout?.byId?.get(hit.id) || null : null;
+        if (D.sysTool === "erase") {
+          if (hitBody) {
+            card.className = "sv-hover on";
+            card.innerHTML = `<b>Удалить: ${esc(hit.name)}</b><i>ЛКМ — убрать из системы</i>`;
+          } else {
+            card.classList.remove("on");
+          }
+        } else if (hitBody && canHostSatellite(hitBody) && D.sysTool !== "star" && D.sysTool !== "asteroidBelt") {
+          const satLbl = (D.sysTool === "planet" || D.sysTool === "gasGiant" || D.sysTool === "moon")
+            ? "Спутник"
+            : (SYS_TOOL_BY_KEY[D.sysTool]?.short || "Объект");
+          card.className = "sv-hover on";
+          card.innerHTML = `<b>+ ${esc(satLbl)}</b><i>ЛКМ — на орбиту «${esc(hit.name)}»</i>`;
+        } else if (wp) {
+          const pl = computeOrbitPlacement(S3D.layout, wp[0], wp[1], null, D.sysTool);
+          const lbl = SYS_TOOL_BY_KEY[D.sysTool]?.short || "Объект";
+          const subTxt = D.sysTool === "star"
+            ? (pl.starGroup > 0 ? "Далёкий компаньон" : "Тесная двойная")
+            : (ZONES[pl.zone] || "Орбита");
+          card.className = "sv-hover on";
+          card.innerHTML = `<b>+ ${esc(lbl)}</b><i>ЛКМ · ${esc(subTxt)}</i>`;
+        } else {
+          card.classList.remove("on");
+        }
+        if (card.classList.contains("on")) {
+          card.style.left = `${Math.min(sx + 16, r.width - (card.offsetWidth || 190) - 8)}px`;
+          card.style.top = `${Math.min(sy + 14, r.height - (card.offsetHeight || 48) - 8)}px`;
+        }
+      } else if (hit) {
         card.className = "sv-hover on";
         card.innerHTML = `<b>${esc(hit.name)}</b><i>${esc(hit.sub)}</i>`;
         card.style.left = `${Math.min(sx + 16, r.width - (card.offsetWidth || 190) - 8)}px`;
@@ -944,6 +1008,12 @@ function initHost(host) {
     }
   });
 
+  stage.addEventListener("pointerleave", () => {
+    S3D.hoverWorld = null;
+    S3D.hoverId = "";
+    host.querySelector(".sv-hover")?.classList.remove("on");
+  });
+
   stage.addEventListener("pointerup", ev => {
     if (!S3D.drag) return;
     ev.stopPropagation();
@@ -951,7 +1021,18 @@ function initHost(host) {
     S3D.drag = null;
     if (dr.moved) return;
     const r = stage.getBoundingClientRect();
-    const hit = hitTest(ev.clientX - r.left, ev.clientY - r.top);
+    const sx = ev.clientX - r.left, sy = ev.clientY - r.top;
+    const hit = hitTest(sx, sy);
+    if (dr.btn === 0 && editing() && D.sysTool && D.sysTool !== "select") {
+      const hitBody = hit?.kind === "body" ? (S3D.layout?.byId?.get(hit.id) || null) : null;
+      const wp = S3D.cam.screenToWorld(sx, sy);
+      handleSystemCanvasClick(S3D.layout?.actor, S3D.layout, {
+        hitBody,
+        worldX: wp?.[0] ?? 0,
+        worldZ: wp?.[1] ?? 0
+      });
+      return;
+    }
     if (hit?.kind === "body") {
       D.body = hit.id;
       D.sel = { kind: "system", id: S3D.actorId };
@@ -997,7 +1078,7 @@ function hitTest(sx, sy) {
 }
 
 function getCachedSpec(b, orbIdx, totalOrbs) {
-  const k = `${b.id}:${b.system.bodyType}:${b.system.starClass || ""}:${b.system.worldClass || ""}:${orbIdx}`;
+  const k = `${b.id}:${b.system.bodyType}:${b.system.starClass || ""}:${b.system.worldClass || ""}:${b.system.climate || ""}:${b.system.exotic ? 1 : 0}:${orbIdx}`;
   let sp = S3D._specCache.get(k);
   if (!sp) {
     sp = resolveDiverseBodySpec(b, orbIdx, totalOrbs);
@@ -1096,6 +1177,24 @@ function renderFrame(now, dt) {
           is3D: mIs3D, isMoon: true, parentPos: [wx, wy, wz], moonOrbR: mRadOrb, body: m.b
         });
       }
+    });
+  }
+
+  // Статические объекты системы (аномалии, скитальцы, варп-врата, пылевые облака, астероидные и радиационные поля)
+  for (const st of (lay.statics || [])) {
+    const b = st.b;
+    const msk = masked(b, isGM);
+    bodies3D.push({
+      id: b.id,
+      name: msk ? "Неизвестный сигнал" : b.name,
+      sub: msk ? "Не разведано" : (BODY_TYPES[b.system.bodyType]?.label || "Объект"),
+      pos: [st.x - CX, 0, st.y - CY],
+      r: 14,
+      spec: null,
+      is3D: false,
+      isStar: false,
+      isStatic: true,
+      body: b
     });
   }
 
@@ -1299,6 +1398,137 @@ function renderFrame(now, dt) {
       if (!selO && !o.main) ctx.setLineDash([4, 6]);
       ctx.stroke();
       ctx.restore();
+    }
+  }
+
+  // 2a-bis. Кольца спутников вокруг планет + кликабельные маркеры астероидных поясов
+  for (const it of bodies3D) {
+    if (!it.isMoon || !it.parentPos || !it.moonOrbR) continue;
+    ctx.save();
+    ctx.beginPath();
+    const mSeg = 32;
+    let pen = false;
+    for (let i = 0; i <= mSeg; i++) {
+      const a = (i / mSeg) * Math.PI * 2;
+      const mp = S3D.cam.projectWorld(
+        it.parentPos[0] + Math.cos(a) * it.moonOrbR,
+        it.parentPos[1],
+        it.parentPos[2] + Math.sin(a) * it.moonOrbR
+      );
+      if (mp.depth <= 10 || hiddenBehindSphere(mp.x, mp.y)) { pen = false; continue; }
+      if (!pen) { ctx.moveTo(mp.x, mp.y); pen = true; } else ctx.lineTo(mp.x, mp.y);
+    }
+    ctx.strokeStyle = D.body === it.id ? hexToRgba(vis.accentHex, 0.72) : "rgba(182, 212, 240, 0.22)";
+    ctx.lineWidth = D.body === it.id ? 1.15 : 0.75;
+    ctx.setLineDash([2, 4]);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  for (const bl of (lay.belts || [])) {
+    const b = bl.b;
+    const gcx = bl.gr.c[0] - CX, gcz = bl.gr.c[1] - CY;
+    const aRad = (((hashStr(b.id) % 360) + S3D.time * 1.6) * Math.PI) / 180;
+    const bp = S3D.cam.projectWorld(gcx + Math.cos(aRad) * bl.r, 0, gcz + Math.sin(aRad) * bl.r);
+    if (!bp.visible) continue;
+    const selBl = D.body === b.id;
+    const hovBl = S3D.hoverId === b.id;
+    ctx.save();
+    ctx.fillStyle = "rgba(8, 12, 20, 0.88)";
+    ctx.strokeStyle = selBl ? vis.accentHex : hovBl ? "#fff4d2" : "rgba(216, 194, 152, 0.62)";
+    ctx.lineWidth = selBl ? 1.5 : 1.05;
+    ctx.beginPath();
+    ctx.moveTo(bp.x, bp.y - 6.5); ctx.lineTo(bp.x + 6.5, bp.y);
+    ctx.lineTo(bp.x, bp.y + 6.5); ctx.lineTo(bp.x - 6.5, bp.y);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    if (selBl || hovBl || editing()) {
+      const txt = (masked(b, isGM) ? "Пояс" : b.name).toUpperCase();
+      ctx.font = `600 9px ${FONT_MONO}`;
+      ctx.textAlign = "left";
+      ctx.strokeStyle = "rgba(3, 6, 12, 0.94)";
+      ctx.lineWidth = 3;
+      ctx.strokeText(txt, bp.x + 10, bp.y + 3);
+      ctx.fillStyle = selBl ? "#fff6de" : "#e2d4b8";
+      ctx.fillText(txt, bp.x + 10, bp.y + 3);
+    }
+    ctx.restore();
+    S3D.hits.push({
+      kind: "body",
+      id: b.id,
+      name: masked(b, isGM) ? "Неизвестный пояс" : b.name,
+      sub: BODY_TYPES.asteroidBelt?.label || "Астероидный пояс",
+      x: bp.x, y: bp.y, r: 15
+    });
+  }
+
+  // 2a-ter. Живой предпросмотр орбиты / спутника при наведении в Редакторе системы
+  if (editing() && D.sysTool && D.sysTool !== "select" && S3D.hoverWorld && !S3D.drag) {
+    const hitBody = S3D.hoverId ? (lay.byId?.get(S3D.hoverId) || null) : null;
+    if (D.sysTool === "erase" && hitBody) {
+      const bInfo = S3D.bodyPosMap.get(hitBody.id);
+      if (bInfo) {
+        const hp = S3D.cam.projectWorld(bInfo.pos[0], bInfo.pos[1], bInfo.pos[2]);
+        if (hp.visible) {
+          const sr = Math.max(16, bInfo.r * hp.scale + 10);
+          ctx.save();
+          ctx.strokeStyle = "rgba(255, 86, 98, 0.92)";
+          ctx.lineWidth = 1.8;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath(); ctx.arc(hp.x, hp.y, sr, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        }
+      }
+    } else if (hitBody && canHostSatellite(hitBody) && D.sysTool !== "star" && D.sysTool !== "asteroidBelt") {
+      const bInfo = S3D.bodyPosMap.get(hitBody.id);
+      if (bInfo) {
+        const hp = S3D.cam.projectWorld(bInfo.pos[0], bInfo.pos[1], bInfo.pos[2]);
+        if (hp.visible) {
+          const satR = Math.max(20, bInfo.r * hp.scale + 16);
+          ctx.save();
+          ctx.strokeStyle = "rgba(104, 240, 178, 0.92)";
+          ctx.lineWidth = 1.65;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath(); ctx.arc(hp.x, hp.y, satR, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = "#8cf8c6";
+          ctx.beginPath(); ctx.arc(hp.x + satR, hp.y, 3.6, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+      }
+    } else if (D.sysTool !== "erase") {
+      const pl = computeOrbitPlacement(lay, S3D.hoverWorld[0], S3D.hoverWorld[1], null, D.sysTool);
+      const isOrbTool = ["planet", "gasGiant", "asteroidBelt", "station"].includes(D.sysTool);
+      if (isOrbTool && pl.rClick > 24) {
+        ctx.save();
+        ctx.beginPath();
+        const segs = 72;
+        let started = false;
+        for (let i = 0; i <= segs; i++) {
+          const a = (i / segs) * Math.PI * 2;
+          const p = S3D.cam.projectWorld(pl.gcx + Math.cos(a) * pl.rClick, 0, pl.gcz + Math.sin(a) * pl.rClick);
+          if (p.depth <= 10) { started = false; continue; }
+          if (!started) { ctx.moveTo(p.x, p.y); started = true; } else ctx.lineTo(p.x, p.y);
+        }
+        ctx.strokeStyle = hexToRgba(vis.accentHex, 0.62);
+        ctx.lineWidth = D.sysTool === "asteroidBelt" ? 5 : 1.4;
+        ctx.setLineDash(D.sysTool === "asteroidBelt" ? [3, 6] : [6, 5]);
+        ctx.stroke();
+        ctx.restore();
+      }
+      const cp = S3D.cam.projectWorld(S3D.hoverWorld[0], 0, S3D.hoverWorld[1]);
+      if (cp.visible) {
+        ctx.save();
+        ctx.strokeStyle = vis.accentHex;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(cp.x, cp.y, 8, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(cp.x - 13, cp.y); ctx.lineTo(cp.x - 5, cp.y);
+        ctx.moveTo(cp.x + 5, cp.y); ctx.lineTo(cp.x + 13, cp.y);
+        ctx.moveTo(cp.x, cp.y - 13); ctx.lineTo(cp.x, cp.y - 5);
+        ctx.moveTo(cp.x, cp.y + 5); ctx.lineTo(cp.x, cp.y + 13);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
   }
 

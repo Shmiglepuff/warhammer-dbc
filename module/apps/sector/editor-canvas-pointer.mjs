@@ -22,6 +22,9 @@ import {
 import { safeAsync } from "./editor-dialogs.mjs";
 import { finishPolygon, svActivate, onMapClick, setCourse, createShapeFromPoly, pushEditUndo } from "./editor-map-actions.mjs";
 import { strokeToRibbonPoly, ellipseToPoly, translatePoly } from "./editor-shapes.mjs";
+import { handleSystemCanvasClick } from "./system-editor.mjs";
+import { layoutSystem } from "./system-layout.mjs";
+import { CX, CY } from "./system-look.mjs";
 
 function parseTranslate(str) {
   const m = String(str || "").match(/translate\(\s*([-\d.]+)[,\s]+([-\d.]+)/);
@@ -485,7 +488,24 @@ export function wireCanvasPointers(el) {
         if (host) applyCam(host);
       }
       const d = RT.svDrag; RT.svDrag = null;
-      if (!RT.svMoved) await svActivate(d.tgt);
+      if (!RT.svMoved) {
+        if (editing() && D.layer === "system" && D.sysTool && D.sysTool !== "select") {
+          const actor = game.actors.get(D.sysId);
+          const host = sysViewOf();
+          if (actor && host && RT.svCam) {
+            const r = host.getBoundingClientRect();
+            const wx = (ev.clientX - r.left - RT.svCam.x) / RT.svCam.s - CX;
+            const wz = (ev.clientY - r.top - RT.svCam.y) / RT.svCam.s - CY;
+            const bodyEl = d.tgt?.closest?.("[data-body]");
+            const hitBody = bodyEl ? (actor.items.get(bodyEl.dataset.body) || null) : null;
+            const lay = layoutSystem(actor, !!game.user?.isGM);
+            await handleSystemCanvasClick(actor, lay, { hitBody, worldX: wx, worldZ: wz });
+            RT.svMoved = false;
+            return;
+          }
+        }
+        await svActivate(d.tgt);
+      }
       RT.svMoved = false;
       return;
     }

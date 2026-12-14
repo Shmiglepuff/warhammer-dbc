@@ -42,8 +42,21 @@ export function layoutSystem(actor, isGM) {
     const ring = s.bodyType === "gasGiant" && bodyLook(s, b.id).ring ? sz * 0.95 : 0;
     return Math.max(sz / 2, moons, ring) + 4;
   };
+  const finiteOpt = v => (v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v))) ? Number(v) : null;
   const zoneOf = b => b.system.zone && ZONE_BANDS[b.system.zone] ? b.system.zone : "primaryBiosphere";
-  const ringSort = list => list.sort((a, b) => hashStr(a.id) - hashStr(b.id)).sort((a, b) => (a.system.bodyType === "gasGiant") - (b.system.bodyType === "gasGiant"));
+  const ringSort = list => {
+    const auto = list.filter(b => finiteOpt(b.system.orbitOrder) === null)
+      .sort((a, b) => hashStr(a.id) - hashStr(b.id))
+      .sort((a, b) => (a.system.bodyType === "gasGiant") - (b.system.bodyType === "gasGiant"));
+    const manual = list.filter(b => finiteOpt(b.system.orbitOrder) !== null);
+    if (!manual.length) return auto;
+    const keyed = [
+      ...auto.map((b, i) => ({ b, ord: ((i + 1) / (auto.length + 1)) * 1000, tie: i })),
+      ...manual.map((b, i) => ({ b, ord: finiteOpt(b.system.orbitOrder), tie: 1000 + i }))
+    ];
+    keyed.sort((x, y) => (x.ord - y.ord) || (x.tie - y.tie));
+    return keyed.map(x => x.b);
+  };
 
   const statics = [], belts = [];
   const isInCycle = b => {
@@ -59,6 +72,27 @@ export function layoutSystem(actor, isGM) {
   const directTopIds = new Set(bodies.filter(b => !isStar(b) && (groupOf(b.system.parentId) || !byId.has(b.system.parentId) || isInCycle(b))).map(b => b.id));
   const canHostMoons = b => b && directTopIds.has(b.id) && ORBITING.has(b.system.bodyType) && b.system.bodyType !== "asteroidBelt";
   const top = bodies.filter(b => !isStar(b) && (directTopIds.has(b.id) || !canHostMoons(byId.get(b.system.parentId))));
+  const attachMoons = rec => {
+    const kids = bodies
+      .filter(m => !isStar(m) && !directTopIds.has(m.id) && m.system.parentId === rec.b.id)
+      .sort((a, b) => {
+        const oa = finiteOpt(a.system.orbitOrder), ob = finiteOpt(b.system.orbitOrder);
+        if (oa !== null && ob !== null) return oa - ob;
+        if (oa !== null) return 1;
+        if (ob !== null) return -1;
+        return hashStr(a.id) - hashStr(b.id);
+      });
+    rec.moons = kids.map((m, mi) => {
+      const ma = finiteOpt(m.system.orbitAngle);
+      return {
+        b: m,
+        r: 16 + mi * 14,
+        a0: ma !== null ? ma : ((55 + mi * 135 + (hashStr(m.id) % 40)) % 360),
+        dur: 46 + mi * 22
+      };
+    });
+    return rec;
+  };
 
   const g0 = groups[0];
   const mine0 = top.filter(b => (groupOf(b.system.parentId) || g0) === g0);
@@ -74,15 +108,25 @@ export function layoutSystem(actor, isGM) {
       const f = foot(b);
       const r = cur + (i ? prev : 10) + f + (i ? 8 : 0);
       prev = f; cur = r;
+      const a0 = finiteOpt(b.system.orbitAngle);
       const rec = { b, r, main: b.id === mainId };
-      if (b.system.bodyType === "asteroidBelt") belts.push({ ...rec, gr: g0 }); else g0.orbits.push(rec);
+      if (a0 !== null) rec.a0 = a0;
+      if (b.system.bodyType === "asteroidBelt") belts.push({ ...rec, gr: g0 });
+      else g0.orbits.push(attachMoons(rec));
     });
     cur += (ring.length ? prev : 0) + 18 + nStat * 10;
     cur = Math.max(cur, z0 + 100);
     zoneR[z] = [z0, cur];
   }
+  g0.bioIn = zoneR.primaryBiosphere[0];
+  g0.bioOut = zoneR.primaryBiosphere[1];
 
   const placeStatic = (b, gr, r0, r1, near) => {
+    const pos = b.system.orbitPos;
+    if (Array.isArray(pos) && pos.length === 2 && Number.isFinite(Number(pos[0])) && Number.isFinite(Number(pos[1]))) {
+      statics.push({ b, x: Number(pos[0]), y: Number(pos[1]), gr });
+      return;
+    }
     const rr = rng(hashStr(b.id));
     let best = null, bestD = -1;
     for (let c = 0; c < 28; c++) {
@@ -105,13 +149,17 @@ export function layoutSystem(actor, isGM) {
       const f = foot(b) * 0.55;
       const r = c2 + (i ? prev : 4) + f + (i ? 6 : 0);
       prev = f; c2 = r;
-      compOrbits.push({ b, r, main: b.id === mainId });
+      const a0 = finiteOpt(b.system.orbitAngle);
+      const rec = { b, r, main: b.id === mainId };
+      if (a0 !== null) rec.a0 = a0;
+      compOrbits.push(rec);
     });
     const compSpan = c2 + prev + 40;
     const rad = outer + 95 + compSpan;
     gr.c = [CX + Math.cos(gr.ang * Math.PI / 180) * rad, CY + Math.sin(gr.ang * Math.PI / 180) * rad];
     for (const rec of compOrbits) {
-      if (rec.b.system.bodyType === "asteroidBelt") belts.push({ ...rec, gr }); else gr.orbits.push(rec);
+      if (rec.b.system.bodyType === "asteroidBelt") belts.push({ ...rec, gr });
+      else gr.orbits.push(attachMoons(rec));
     }
     for (const b of mine.filter(x => !ORBITING.has(x.system.bodyType))) placeStatic(b, gr, 30, c2 + prev + 30, 40);
     gr.ext = rad + compSpan + 20;

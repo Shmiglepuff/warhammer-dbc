@@ -95,6 +95,7 @@ export const D = {
   view: fitViewRect({ width: W, height: H }), pts: [], routeFrom: null,
   editShape: null, placing: null, search: "", cursor: null, drag: null,
   layer: "sector", sysId: null, body: null, prevView: null,   // слой системы (приближение к звезде)
+  sysTool: "select",                                          // инструмент интерактивного редактора внутри системы
   course: null, plan: null, activeShip: null, spin: true,     // прокладка курса корабля и активный флагман
   itab: {}, ixq: "",                                          // вкладки досье, фильтр списка систем
   protTab: "bal", protSys: "", protDynEdit: false,            // консоль Протектората v2

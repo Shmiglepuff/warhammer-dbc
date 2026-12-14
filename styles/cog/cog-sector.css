@@ -1117,7 +1117,7 @@ body:not(.wh-anim-full) #wh-sector .sx-ship .disc { filter: none; }
 
 /* ── Тактические слои и дальномер на карте сектора ── */
 #wh-sector .sx-overlays { position: absolute; right: 12px; top: 12px; z-index: 3; display: flex; gap: 3px; }
-#wh-sector .sx-mapwrap.in-sys .sx-overlays { display: none; }
+#wh-sector .sx-mapwrap.in-sys .sx-overlays:empty { display: none; }
 #wh-sector .sx-ov-btn { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 9px; cursor: pointer; text-decoration: none;
   font: 700 calc(10px + var(--wfz, 0px)) var(--f-label); letter-spacing: .08em; text-transform: uppercase;
   color: var(--bone-dim); border: 1px solid rgba(var(--cr-a8843f), 0.45); background: rgba(var(--cr-0a0704), 0.9); }

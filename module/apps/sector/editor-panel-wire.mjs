@@ -33,6 +33,9 @@ import {
   select, svActivate, setCourse, editSel, deleteSel, doSearch, finishPolygon,
   undoEdit, redoEdit, duplicateSelectedShape, simplifySelectedShape, pushEditUndo
 } from "./editor-map-actions.mjs";
+import {
+  SYS_TOOL_BY_KEY, canHostSatellite, openSystemPlaceBodyDialog, deleteSystemBody
+} from "./system-editor.mjs";
 
 export function wirePanelEvents(el, { installSilenceReachPreset, installImperiumGalaxyPreset } = {}) {
   el.addEventListener("click", safeAsync("click", async ev => {
@@ -68,7 +71,7 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
       }
       return;
     }
-    const t = ev.target.closest("[data-act],.sx-tabs [data-tab],[data-tool],[data-pick],[data-place],[data-color]");
+    const t = ev.target.closest("[data-act],.sx-tabs [data-tab],[data-tool],[data-systool],[data-pick],[data-place],[data-color]");
     if (!t || t.closest(".sx-map")) return;
     let _A = null;
     const getA = () => (_A ??= atlas());
@@ -84,6 +87,10 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
       D.tool = t.dataset.tool; D.pts = []; D.routeFrom = null; D.placing = null;
       D.editShape = (D.tool === "select" && D.sel && ["zone", "subsector", "sector"].includes(D.sel.kind))
         ? { kind: D.sel.kind, id: D.sel.id } : null;
+      CB.refresh(); return;
+    }
+    if (t.dataset.systool) {
+      D.sysTool = SYS_TOOL_BY_KEY[t.dataset.systool] ? t.dataset.systool : "select";
       CB.refresh(); return;
     }
     if (t.dataset.pick) {
@@ -112,17 +119,50 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
       case "toggle": cancelViewAnim(); CB.toggle(); break;
       case "edit-mode":
         cancelViewAnim();
-        D.edit = !D.edit; D.tool = "select"; D.pts = []; D.routeFrom = null; D.placing = null; D.editShape = null; D.course = null;
+        D.edit = !D.edit; D.tool = "select"; D.sysTool = "select"; D.pts = []; D.routeFrom = null; D.placing = null; D.editShape = null; D.course = null;
         if (D.edit) {
-          if (D.layer === "system") { D.layer = "sector"; D.body = null; }
+          D.inspCollapsed = false;
           for (const k of ["sector", "system", "region", "zone", "route", "label"]) D.itab[k] = "edit";
-          if (D.sel && ["zone", "subsector", "sector"].includes(D.sel.kind)) D.editShape = { kind: D.sel.kind, id: D.sel.id };
+          if (D.layer === "sector" && D.sel && ["zone", "subsector", "sector"].includes(D.sel.kind)) {
+            D.editShape = { kind: D.sel.kind, id: D.sel.id };
+          }
         } else {
           for (const k of ["sector", "system", "region", "zone", "route", "label"]) {
             if (D.itab[k] === "edit") D.itab[k] = "main";
           }
         }
         CB.refresh(); break;
+      case "sys-open-generator": {
+        if (!game.user.isGM) break;
+        const targetActor = game.actors.get(D.layer === "system" ? D.sysId : D.sel?.id);
+        if (!targetActor || targetActor.type !== "starSystem") break;
+        const { openGenerateSystemDialog } = await import("../../sheets/star-system/generator-dialog.mjs");
+        openGenerateSystemDialog(targetActor);
+        break;
+      }
+      case "sys-body-del": {
+        const targetActor = game.actors.get(D.sysId);
+        const bid = t.dataset.id || D.body;
+        if (targetActor && bid) await deleteSystemBody(targetActor, bid);
+        break;
+      }
+      case "sys-add-moon": {
+        const targetActor = game.actors.get(D.sysId);
+        const host = targetActor?.items.get(t.dataset.host || D.body);
+        if (targetActor && host && canHostSatellite(host)) {
+          await openSystemPlaceBodyDialog(targetActor, {
+            tool: "moon",
+            bodyType: "moon",
+            zone: host.system?.zone || "primaryBiosphere",
+            parentId: host.id,
+            asSatellite: true,
+            hostBody: host,
+            orbitAngle: Math.floor(Math.random() * 360),
+            orbitOrder: 500
+          });
+        }
+        break;
+      }
       case "ed-undo": await undoEdit(); break;
       case "ed-redo": await redoEdit(); break;
       case "set-draw-mode":
@@ -809,6 +849,25 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
       A.visual = { ...(A.visual || {}), [visF]: val };
       await saveAtlas(A);
       holoInvalidateVisual();
+      return;
+    }
+    const bodyF = ev.target.dataset.bodyF;
+    if (bodyF && game.user.isGM && D.layer === "system") {
+      const actor = game.actors.get(D.sysId);
+      const bid = ev.target.closest("[data-edit-body]")?.dataset.editBody || D.body;
+      const b = actor?.items.get(bid);
+      if (b) {
+        if (bodyF === "name") {
+          const nm = String(ev.target.value || "").trim();
+          if (nm) await b.update({ name: nm });
+        } else if (bodyF === "starGroup") {
+          await b.update({ "system.starGroup": Math.max(0, Math.min(2, Number(ev.target.value) || 0)) });
+        } else if (ev.target.type === "checkbox") {
+          await b.update({ [`system.${bodyF}`]: !!ev.target.checked });
+        } else {
+          await b.update({ [`system.${bodyF}`]: ev.target.value });
+        }
+      }
       return;
     }
     const f = ev.target.dataset.f, sf = ev.target.dataset.sysF, fl = ev.target.dataset.flag, secF = ev.target.dataset.sectorF;
