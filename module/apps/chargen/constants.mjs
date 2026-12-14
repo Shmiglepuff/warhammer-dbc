@@ -318,13 +318,19 @@ export function archetypesFor(rk, subKey = "") {
   else if (OWN_ARCH_RACES.includes(rk)) list = archByRace(rk);
   else list = archByRace("human");
   // Ограничение корбука и Книги Трона Revised (гл. II, стр. 14) по расе:
-  // у абхуманов доступен строго указанный список архетипов (Огрин, Ратлинг, Скват, Сплайс);
-  // зверолюды/гарпии/наги/репликанты/йигори не берут лоялистские архетипы без решения ГМа.
+  // у абхуманов и мутантов на стороне Лоялиста доступен свой допустимый список имперских архетипов
+  // (штрафные/вспомогательные полки Гвардии, пустотники, свита радикальных инквизиторов и т.д.),
+  // чтобы выбор расы при мировоззрении «Лоялист» никогда не оставлял персонажа без архетипов.
   const LOYAL_ABHUMAN_ARCH = {
-    ogryn:   new Set(["loyal02", "loyal14"]),
-    ratling: new Set(["loyal02", "loyal09", "loyal14", "loyal13"]),
-    squat:   new Set(["loyal02", "loyal14", "loyal12", "loyal05"]),
-    splice:  new Set(["loyal02", "loyal09", "loyal14", "loyal05"])
+    ogryn:     new Set(["loyal02", "loyal14"]),
+    ratling:   new Set(["loyal02", "loyal09", "loyal14", "loyal13"]),
+    squat:     new Set(["loyal02", "loyal14", "loyal12", "loyal05"]),
+    splice:    new Set(["loyal02", "loyal09", "loyal14", "loyal05"]),
+    beastman:  new Set(["loyal02", "loyal14", "loyal09", "loyal10"]),
+    harpy:     new Set(["loyal02", "loyal14", "loyal09", "loyal10"]),
+    replicant: new Set(["loyal02", "loyal14", "loyal05", "loyal09"]),
+    yigori:    new Set(["loyal02", "loyal09", "loyal14", "loyal05", "loyal10"]),
+    naga:      new Set(["loyal02", "loyal14", "loyal09"])
   };
   if (!sub?.archOnlyRace && !race?.archOnly && !OWN_ARCH_RACES.includes(rk)
       && Array.isArray(race?.archetypes) && race.archetypes.length

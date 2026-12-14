@@ -22,6 +22,7 @@ import {
   installGmRelay,
   sendGmRequest
 } from "../../helpers/socket-auth.mjs";
+import { sanitizeEdgeBends } from "./layout.mjs";
 
 export const NS = "warhammer-dbc";
 export const RELATIONS_SETTING = "relationsRegistry";
@@ -310,6 +311,7 @@ export function sanitizeRelationLink(raw, { existing = null, requester = null } 
       ? ("gmNote" in raw ? _safeText(raw.gmNote, 1200, "") : _safeText(existing?.gmNote || "", 1200, ""))
       : _safeText(existing?.gmNote || "", 1200, ""),
     mutual: "mutual" in raw ? Boolean(raw.mutual) : (existing ? Boolean(existing.mutual) : true),
+    bends: "bends" in raw ? sanitizeEdgeBends(raw.bends) : sanitizeEdgeBends(existing?.bends),
     gmHidden: isGM
       ? ("gmHidden" in raw ? Boolean(raw.gmHidden) : Boolean(existing?.gmHidden))
       : Boolean(existing?.gmHidden),
@@ -390,7 +392,7 @@ function _cloneRegistry(reg) {
       playerAttitudes
     };
   }
-  const links = (reg.links || []).map(l => ({ ...l }));
+  const links = (reg.links || []).map(l => ({ ...l, bends: sanitizeEdgeBends(l.bends) }));
   const layout = {};
   for (const [k, v] of Object.entries(reg.layout || {})) layout[k] = { ...v };
   return { knownNpcs, factions, links, layout };

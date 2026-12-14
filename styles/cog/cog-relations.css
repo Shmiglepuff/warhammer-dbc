@@ -1090,6 +1090,9 @@ html .application.wh-rel-graph > .window-content {
   pointer-events: none;
 }
 .rg-edge { pointer-events: stroke; cursor: pointer; }
+.rg-edge.is-editable { cursor: grab; }
+.rg-edge.is-bending,
+.rg-viewport.is-bending-edge { cursor: grabbing !important; }
 .rg-edge-hit {
   fill: none;
   stroke: transparent;
@@ -1102,6 +1105,57 @@ html .application.wh-rel-graph > .window-content {
   opacity: 0.86;
   transition: opacity 0.14s ease, stroke-width 0.14s ease;
 }
+.rg-edge.is-bending .rg-edge-line {
+  opacity: 1;
+  transition: none !important;
+  filter: drop-shadow(0 0 8px rgba(255, 240, 200, 0.72));
+}
+.rg-edge.is-sel.is-editable.is-lbl-lift .rg-elbl-inner {
+  transform: translateY(-22px);
+}
+.rg-bend-handle {
+  pointer-events: all;
+  cursor: grab;
+}
+.rg-bend-handle:active { cursor: grabbing; }
+.rg-bend-add {
+  pointer-events: all;
+  cursor: pointer;
+}
+.rg-bh-hit {
+  fill: transparent;
+  stroke: none;
+}
+.rg-bh-diamond {
+  stroke: #070b12;
+  stroke-width: 1.6;
+  filter: drop-shadow(0 0 6px rgba(255, 236, 184, 0.75));
+  transition: transform 0.12s ease, stroke 0.12s ease;
+}
+.rg-bend-handle:hover .rg-bh-diamond {
+  stroke: #ffffff;
+  stroke-width: 2;
+  transform: rotate(45deg) scale(1.22);
+}
+.rg-ba-dot {
+  fill: rgba(8, 13, 22, 0.92);
+  stroke: var(--cs-rim-hi, #e8ca82);
+  stroke-width: 1.3;
+  stroke-dasharray: 2.5 2;
+  transition: fill 0.12s ease, transform 0.12s ease;
+}
+.rg-ba-plus {
+  stroke: var(--cs-rim-hi, #e8ca82);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+.rg-bend-add:hover .rg-ba-dot {
+  fill: color-mix(in srgb, var(--cs-acc, #5ab3ff) 32%, #0a101b);
+  stroke: #ffffff;
+  stroke-dasharray: none;
+}
+.rg-bend-add:hover .rg-ba-plus { stroke: #ffffff; }
 .rg-edge:hover .rg-edge-line, .rg-edge.is-sel .rg-edge-line {
   opacity: 1;
   filter: drop-shadow(0 0 6px rgba(255, 240, 200, 0.55));
@@ -1470,6 +1524,13 @@ html .application.wh-rel-graph > .window-content {
   white-space: nowrap;
 }
 .rg-eq-tog:hover { border-color: var(--cs-rim-hi); color: #fff; }
+.rg-eq-tog:disabled { opacity: 0.36; cursor: not-allowed; }
+.rg-bend-hint {
+  margin-top: 4px;
+  font-size: 10px;
+  line-height: 1.32;
+  color: var(--cs-muted);
+}
 .rg-eq-tog.is-on {
   border-color: var(--cs-rim-hi);
   background: color-mix(in srgb, var(--cs-acc) 24%, var(--cs-bg-1));

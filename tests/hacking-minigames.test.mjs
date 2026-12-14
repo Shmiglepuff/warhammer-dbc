@@ -502,3 +502,15 @@ test("validateHackRequest: validates player door/cogitator requests and enforces
   assert.equal(validateHackRequest({ userId: "p1", kind: "door" }, { users, scene, wall: plainWall }).ok, false);
   assert.equal(validateHackRequest({ userId: "p1", kind: "cogitator" }, { users, journal: hiddenJournal }).ok, false);
 });
+
+test("signal (pipes) CSS renders horizontal grid rows via --sg-c and styles active/powered/relay states", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const css = fs.readFileSync(path.resolve(import.meta.dirname, "../styles/ui/hack-minigames.css"), "utf8");
+  assert.doesNotMatch(css, /\.hk-sig-cells\s*\{[^}]*flex-direction:\s*column/, "hk-sig-cells must NOT stack cells into 1 vertical column");
+  assert.match(css, /\.hk-sig-ctrls,\s*\.hk-sig-cells\s*\{[^}]*display:\s*grid;[^}]*repeat\(var\(--sg-c/);
+  assert.match(css, /\.hk-sig-row\s*\{[^}]*grid-template-columns:\s*44px auto 44px/);
+  assert.match(css, /\.hk-sig-cell\.is-on/);
+  assert.match(css, /\.hk-pipe-svg\.is-on \.hk-pipe-lines/);
+  assert.match(css, /\.hk-pipe-rot\s*\{[^}]*fill:\s*none;/);
+});

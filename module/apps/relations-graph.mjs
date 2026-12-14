@@ -22,7 +22,18 @@ import {
 } from "../constants/relations.mjs";
 import { decorateCogFrame } from "../sheets/v2/legacy-sheet.mjs";
 import { hasOwnerPerm } from "../helpers/socket-auth.mjs";
-import { computeGraphLayout, selectNodesInRect, arrangeNodesGroup, computeEdgeCurve } from "./relations/layout.mjs";
+import {
+  computeGraphLayout,
+  selectNodesInRect,
+  arrangeNodesGroup,
+  computeEdgeCurve,
+  MAX_EDGE_BENDS,
+  sanitizeEdgeBends,
+  worldPointToEdgeBend,
+  edgeBendToWorldPoint,
+  reverseEdgeBends,
+  flipEdgeBends
+} from "./relations/layout.mjs";
 import {
   loadRelationsRegistry,
   getVisibleRegistry,
@@ -59,8 +70,8 @@ const LEGEND_GROUP_DEFS = Object.freeze([
   { id: "hostility", title: "Конфликт и вражда",  icon: "fa-skull",         keys: ["suspicion", "rival", "betrayer", "enemy"] }
 ]);
 
-function _edgeCurve(ax, ay, bx, by, curveOffset = 18, directed = false, targetLarge = false, zoom = 1) {
-  return computeEdgeCurve(ax, ay, bx, by, { curveOffset, directed, targetLarge, zoom });
+function _edgeCurve(ax, ay, bx, by, curveOffset = 18, directed = false, targetLarge = false, zoom = 1, bends = null) {
+  return computeEdgeCurve(ax, ay, bx, by, { curveOffset, bends, directed, targetLarge, zoom });
 }
 
 function _invEdgeScale(zoom) {
@@ -109,6 +120,8 @@ export class RelationsGraphApp extends BaseApp {
     this.zoom = 1;
     this._needsFit = true;
     this._localPos = {};
+    this._localBends = {};
+    this._edgeBendsMap = {};
     this._lastPositions = {};
     this._onSync = () => { if (this.rendered) this.render(); };
     registerRelationsRefresher(this._onSync);
@@ -134,6 +147,10 @@ export class RelationsGraphApp extends BaseApp {
     if (this._onKeyUp) {
       globalThis.window?.removeEventListener?.("keyup", this._onKeyUp);
       this._onKeyUp = null;
+    }
+    if (this._abortEdgeDrag) {
+      this._abortEdgeDrag();
+      this._abortEdgeDrag = null;
     }
     this._spaceHeld = false;
     if (_graphInstance === this) _graphInstance = null;
@@ -387,7 +404,17 @@ export class RelationsGraphApp extends BaseApp {
       const hasParallel = (pairCount.get(pk) || 0) > 1;
       const offset = hasParallel ? (isPersonal ? -28 : 28) : (l.mutual ? 16 : 26);
       const targetLarge = Boolean(b?.isParty || b?.isFaction);
-      const curve = _edgeCurve(a?.x || 0, a?.y || 0, b?.x || 0, b?.y || 0, offset, !l.mutual, targetLarge, this.zoom);
+      const rawLink = rawReg.links.find(x => x.id === l.id) || l;
+      const canEdit = canUserWriteLink(l.fromId, l.toId, rawReg, user, rawLink);
+      const savedBends = sanitizeEdgeBends(l.bends);
+      const localBends = Object.prototype.hasOwnProperty.call(this._localBends, l.id)
+        ? sanitizeEdgeBends(this._localBends[l.id])
+        : null;
+      const bends = localBends ?? savedBends;
+      if (localBends && JSON.stringify(localBends) === JSON.stringify(savedBends)) {
+        delete this._localBends[l.id];
+      }
+      const curve = _edgeCurve(a?.x || 0, a?.y || 0, b?.x || 0, b?.y || 0, offset, !l.mutual, targetLarge, this.zoom, bends);
       const matchSearch = !q
         || `${l.label} ${km.label} ${a?.name || ""} ${b?.name || ""}`.toLowerCase().includes(q);
       let dimmed = !matchSearch;
@@ -409,6 +436,11 @@ export class RelationsGraphApp extends BaseApp {
       return {
         ...l,
         isPersonal,
+        canEdit,
+        bends,
+        hasBends: bends.length > 0,
+        bendCount: bends.length,
+        canAddBend: bends.length < MAX_EDGE_BENDS,
         color: km.color,
         icon: km.icon,
         kindLabel: km.label,
@@ -419,17 +451,21 @@ export class RelationsGraphApp extends BaseApp {
         path: curve.path,
         mx: curve.mx,
         my: curve.my,
+        handles: curve.handles || [],
+        addPoints: curve.addPoints || [],
+        handleNearLabel: Boolean(curve.handleNearLabel),
         pillText,
         svgLabel,
         pillW,
         pillX: -Math.round(pillW / 2),
         trustBadge,
-        tip: `${a?.name || "?"} ${l.mutual ? "⇄" : "→"} ${b?.name || "?"} · ${isPersonal ? "Личная" : "Офиц."} · ${km.label} (${isPersonal ? formatAffinitySigned(aff) : formatTrustSigned(l.trust)})${l.label ? ` · ${l.label}` : ""}`,
+        tip: `${a?.name || "?"} ${l.mutual ? "⇄" : "→"} ${b?.name || "?"} · ${isPersonal ? "Личная" : "Офиц."} · ${km.label} (${isPersonal ? formatAffinitySigned(aff) : formatTrustSigned(l.trust)})${l.label ? ` · ${l.label}` : ""}${canEdit ? " · Тяните, чтобы изогнуть" : ""}`,
         selected: l.id === selEdge,
         dimmed,
         multiDim
       };
     });
+    this._edgeBendsMap = Object.fromEntries(edges.map(e => [e.id, e.bends]));
 
     // Инспектор группового выделения (рамкой или Shift+кликом)
     let multiSelection = null;
@@ -548,9 +584,14 @@ export class RelationsGraphApp extends BaseApp {
       const km = linkKindMeta(selEdgeObj);
       const rawLink = rawReg.links.find(x => x.id === selEdgeObj.id) || selEdgeObj;
       const aff = clampAffinity(selEdgeObj.affinity ?? 0);
+      const curBends = this._edgeBendsMap[selEdgeObj.id] ?? sanitizeEdgeBends(selEdgeObj.bends);
       selectedEdge = {
         ...selEdgeObj,
         isPersonal,
+        bends: curBends,
+        hasBends: curBends.length > 0,
+        bendCount: curBends.length,
+        canAddBend: curBends.length < MAX_EDGE_BENDS,
         fromName: fromP.name,
         fromImg: fromP.img,
         toName: toP.name,
@@ -730,17 +771,39 @@ export class RelationsGraphApp extends BaseApp {
     const directedEdges = root
       ? [...root.querySelectorAll(".rg-edge[data-directed='1']")].map(g => ({
         g,
+        id: g.dataset.edgeId || "",
         from: g.dataset.from,
         to: g.dataset.to,
         offset: Number(g.dataset.offset) || 26,
         targetLarge: g.dataset.tlarge === "1",
-        paths: [...g.querySelectorAll("path")],
-        tag: g.querySelector(".rg-elbl-g")
+        paths: [...g.querySelectorAll(".rg-edge-hit, .rg-edge-line")],
+        tag: g.querySelector(".rg-elbl-g"),
+        handles: [...g.querySelectorAll(".rg-bend-handle")],
+        addPts: [...g.querySelectorAll(".rg-bend-add")]
       }))
       : [];
     const nodes = root ? [...root.querySelectorAll(".rg-node[data-wx]")] : [];
     this._stageCache = { root, vp, svgWorld, zLbl, elblScales, markers, directedEdges, nodes, lastZoom: null };
     return this._stageCache;
+  }
+
+  _updateEdgeEntryDom(de, c) {
+    for (const p of de.paths) p.setAttribute("d", c.path);
+    if (de.tag) de.tag.setAttribute("transform", `translate(${c.mx} ${c.my})`);
+    if (de.g) de.g.classList.toggle("is-lbl-lift", Boolean(c.handleNearLabel));
+    if (de.handles?.length && c.handles?.length) {
+      for (const hEl of de.handles) {
+        const idx = Number(hEl.dataset.bendIdx);
+        const pt = c.handles[idx];
+        if (pt) hEl.setAttribute("transform", `translate(${pt.x} ${pt.y})`);
+      }
+    }
+    if (de.addPts?.length && c.addPoints?.length) {
+      for (let i = 0; i < de.addPts.length; i++) {
+        const pt = c.addPoints[i];
+        if (pt) de.addPts[i].setAttribute("transform", `translate(${pt.x} ${pt.y})`);
+      }
+    }
   }
 
   _applyStageTransform(root, { zoomChanged = true } = {}) {
@@ -761,9 +824,9 @@ export class RelationsGraphApp extends BaseApp {
         const pa = this._lastPositions?.[de.from];
         const pb = this._lastPositions?.[de.to];
         if (!pa || !pb) continue;
-        const c = _edgeCurve(pa.x, pa.y, pb.x, pb.y, de.offset, true, de.targetLarge, z);
-        for (const p of de.paths) p.setAttribute("d", c.path);
-        if (de.tag) de.tag.setAttribute("transform", `translate(${c.mx} ${c.my})`);
+        const bends = this._edgeBendsMap?.[de.id] || null;
+        const c = _edgeCurve(pa.x, pa.y, pb.x, pb.y, de.offset, true, de.targetLarge, z, bends);
+        this._updateEdgeEntryDom(de, c);
       }
       for (const el of cache.elblScales) el.setAttribute("transform", `scale(${inv})`);
       if (cache.zLbl) cache.zLbl.textContent = `${Math.round(z * 100)}%`;
@@ -1133,7 +1196,8 @@ export class RelationsGraphApp extends BaseApp {
         if (!link.mutual) return;
         await upsertRelationLink({ ...link, mutual: false });
       } else if (dir === "reverse") {
-        const ok = await upsertRelationLink({ ...link, fromId: link.toId, toId: link.fromId, mutual: false });
+        const revBends = reverseEdgeBends(link.bends);
+        const ok = await upsertRelationLink({ ...link, fromId: link.toId, toId: link.fromId, mutual: false, bends: revBends });
         if (!ok) ui.notifications?.warn("Недостаточно прав, чтобы развернуть направление от этого узла.");
       }
     });
@@ -1144,9 +1208,62 @@ export class RelationsGraphApp extends BaseApp {
       if (!link) return;
       const next = link.mutual
         ? { ...link, mutual: false }
-        : { ...link, fromId: link.toId, toId: link.fromId, mutual: false };
+        : { ...link, fromId: link.toId, toId: link.fromId, mutual: false, bends: reverseEdgeBends(link.bends) };
       const ok = await upsertRelationLink(next);
       if (!ok) ui.notifications?.warn("Недостаточно прав, чтобы развернуть направление от этого узла.");
+    });
+    const saveEdgeBends = async (eid, nextBends) => {
+      const reg = loadRelationsRegistry();
+      const link = reg.links.find(l => l.id === eid);
+      if (!link) return false;
+      const clean = sanitizeEdgeBends(nextBends);
+      this._localBends[eid] = clean;
+      this._edgeBendsMap[eid] = clean;
+      const ok = await upsertRelationLink({ ...link, bends: clean });
+      if (!ok) {
+        delete this._localBends[eid];
+        this.render();
+      }
+      return ok;
+    };
+    on("[data-act=edge-add-bend]", "click", async e => {
+      const eid = e.currentTarget.dataset.edgeId || "";
+      const reg = loadRelationsRegistry();
+      const link = reg.links.find(l => l.id === eid);
+      if (!link) return;
+      const cur = sanitizeEdgeBends(this._edgeBendsMap[eid] ?? link.bends);
+      if (cur.length >= MAX_EDGE_BENDS) return;
+      let next;
+      if (cur.length === 0) {
+        next = [{ t: 0.5, n: 84 }];
+      } else if (cur.length === 1) {
+        const n0 = cur[0].n || 84;
+        next = [
+          { t: 0.32, n: n0 },
+          { t: 0.68, n: -Math.sign(n0 || 1) * Math.max(76, Math.abs(n0)) }
+        ];
+      } else {
+        // Вставляем точку посередине между последним узлом изгиба и целью B (или перед первым)
+        const last = cur[cur.length - 1];
+        const tNew = Math.min(0.88, Math.max(0.12, (last.t + 1) / 2));
+        const nNew = -Math.sign(last.n || 1) * Math.max(64, Math.round(Math.abs(last.n) * 0.85));
+        next = [...cur, { t: tNew, n: nNew }];
+      }
+      await saveEdgeBends(eid, next);
+    });
+    on("[data-act=edge-flip-bend]", "click", async e => {
+      const eid = e.currentTarget.dataset.edgeId || "";
+      const reg = loadRelationsRegistry();
+      const link = reg.links.find(l => l.id === eid);
+      if (!link) return;
+      const cur = sanitizeEdgeBends(this._edgeBendsMap[eid] ?? link.bends);
+      if (!cur.length) return;
+      await saveEdgeBends(eid, flipEdgeBends(cur));
+    });
+    on("[data-act=edge-reset-bend]", "click", async e => {
+      const eid = e.currentTarget.dataset.edgeId || "";
+      if (!eid) return;
+      await saveEdgeBends(eid, []);
     });
     on("[data-act=toggle-secret]", "click", async e => {
       if (!globalThis.game?.user?.isGM) return;
@@ -1157,13 +1274,19 @@ export class RelationsGraphApp extends BaseApp {
       await upsertRelationLink({ ...link, gmHidden: !link.gmHidden });
     });
 
-    // Клик по рёбрам (линия + закреплённая на ней подпись внутри одного <g class="rg-edge">)
+    // Клик по рёбрам (линия + закреплённая на ней подпись) — если ребро не перетаскивали для изгиба
+    let suppressEdgeClickUntil = 0;
     const selectEdge = (eid) => {
       this._setSelection([]);
       this.selectedEdgeId = eid;
       this.render();
     };
-    on(".rg-edge[data-edge-id]", "click", e => { e.stopPropagation(); selectEdge(e.currentTarget.dataset.edgeId || ""); });
+    on(".rg-edge[data-edge-id]", "click", e => {
+      if (e.target.closest(".rg-bend-handle, .rg-bend-add")) return;
+      e.stopPropagation();
+      if (Date.now() < suppressEdgeClickUntil) return;
+      selectEdge(e.currentTarget.dataset.edgeId || "");
+    });
 
     // 60 FPS pan/zoom + перетаскивание узлов мышью + Drag-and-Drop актёров ГМом из сайдбара
     const vp = root.querySelector(".rg-viewport");
@@ -1438,7 +1561,7 @@ export class RelationsGraphApp extends BaseApp {
     vp.addEventListener("pointerdown", (ev) => {
       clearDropHighlight();
       if (ev.button !== 0 && ev.button !== 1 && ev.button !== 2) return;
-      if (ev.target.closest(".rg-node, .rg-elbl-g, .rg-zoom-hud, .rg-conn-hint")) return;
+      if (ev.target.closest(".rg-node, .rg-elbl-g, .rg-edge, .rg-bend-handle, .rg-bend-add, .rg-zoom-hud, .rg-conn-hint")) return;
       vp.focus?.({ preventScroll: true });
 
       const wantPan = ev.button === 1 || ev.button === 2
@@ -1551,22 +1674,30 @@ export class RelationsGraphApp extends BaseApp {
     vp.addEventListener("pointerup", endVpGesture);
     vp.addEventListener("pointercancel", endVpGesture);
 
-    // Предварительная индексация рёбер (линия + закреплённый текст внутри <g class="rg-edge">) для 60 FPS перетаскивания
+    // Предварительная индексация рёбер (линия + закреплённый текст + точки изгиба) для 60 FPS перетаскивания
     const edgesByNode = new Map();
+    const edgeEntryById = new Map();
     root.querySelectorAll(".rg-edge[data-edge-id]").forEach(g => {
+      const eid = g.dataset.edgeId || "";
       const fid = g.dataset.from;
       const tid = g.dataset.to;
-      if (!fid || !tid) return;
+      if (!eid || !fid || !tid) return;
       const mutual = !g.dataset.directed;
       const entry = {
+        g,
+        id: eid,
         fid,
         tid,
         mutual,
+        canEdit: g.dataset.canEdit === "1",
         targetLarge: g.dataset.tlarge === "1",
         offset: Number(g.dataset.offset) || (mutual ? 16 : 26),
-        paths: [...g.querySelectorAll("path")],
-        tag: g.querySelector(".rg-elbl-g")
+        paths: [...g.querySelectorAll(".rg-edge-hit, .rg-edge-line")],
+        tag: g.querySelector(".rg-elbl-g"),
+        handles: [...g.querySelectorAll(".rg-bend-handle")],
+        addPts: [...g.querySelectorAll(".rg-bend-add")]
       };
+      edgeEntryById.set(eid, entry);
       if (!edgesByNode.has(fid)) edgesByNode.set(fid, []);
       if (!edgesByNode.has(tid)) edgesByNode.set(tid, []);
       edgesByNode.get(fid).push(entry);
@@ -1585,12 +1716,166 @@ export class RelationsGraphApp extends BaseApp {
           const pa = curPos[e.fid];
           const pb = curPos[e.tid];
           if (!pa || !pb) continue;
-          const c = _edgeCurve(pa.x, pa.y, pb.x, pb.y, e.offset, !e.mutual, e.targetLarge, this.zoom);
-          for (const p of e.paths) p.setAttribute("d", c.path);
-          if (e.tag) e.tag.setAttribute("transform", `translate(${c.mx} ${c.my})`);
+          const bends = this._edgeBendsMap?.[e.id] || null;
+          const c = _edgeCurve(pa.x, pa.y, pb.x, pb.y, e.offset, !e.mutual, e.targetLarge, this.zoom, bends);
+          this._updateEdgeEntryDom(e, c);
         }
       }
     };
+
+    // 60 FPS изгибание и перетаскивание линий связи (сама линия/подпись + ромбы точек изгиба + «+» точки вставки)
+    if (this._abortEdgeDrag) {
+      this._abortEdgeDrag();
+      this._abortEdgeDrag = null;
+    }
+    const startEdgeBendDrag = (ev, entry, { mode, bendIdx = 0, insertIdx = 0 }) => {
+      if (ev.button !== 0 || this.connectMode || !entry?.canEdit) return;
+      const pa = this._lastPositions?.[entry.fid];
+      const pb = this._lastPositions?.[entry.tid];
+      if (!pa || !pb) return;
+      ev.stopPropagation();
+      ev.preventDefault();
+      clearDropHighlight();
+
+      const rect = vp.getBoundingClientRect();
+      const toWorld = (cx, cy) => ({
+        x: (cx - rect.left - this.panX) / this.zoom,
+        y: (cy - rect.top - this.panY) / this.zoom
+      });
+      const startW = toWorld(ev.clientX, ev.clientY);
+      const baseBends = sanitizeEdgeBends(this._edgeBendsMap?.[entry.id]);
+      let activeBends = baseBends.map(b => ({ ...b }));
+      let activeIdx = bendIdx;
+      let startedDrag = mode === "handle";
+
+      if (mode === "add") {
+        if (activeBends.length >= MAX_EDGE_BENDS) return;
+        const posIdx = Math.max(0, Math.min(activeBends.length, Number(insertIdx) || 0));
+        activeBends.splice(posIdx, 0, worldPointToEdgeBend(pa.x, pa.y, pb.x, pb.y, startW.x, startW.y));
+        activeIdx = posIdx;
+      } else if (mode === "line") {
+        if (activeBends.length === 0) {
+          activeIdx = 0;
+        } else {
+          let bestI = 0;
+          let bestD = Infinity;
+          for (let i = 0; i < activeBends.length; i++) {
+            const wp = edgeBendToWorldPoint(pa.x, pa.y, pb.x, pb.y, activeBends[i]);
+            const d = Math.hypot(wp.x - startW.x, wp.y - startW.y);
+            if (d < bestD) { bestD = d; bestI = i; }
+          }
+          activeIdx = bestI;
+        }
+      }
+
+      let moved = false;
+      let raf = 0;
+      let lastClientX = ev.clientX;
+      let lastClientY = ev.clientY;
+
+      const applyBendAt = (cx, cy) => {
+        const wpt = toWorld(cx, cy);
+        const nb = worldPointToEdgeBend(pa.x, pa.y, pb.x, pb.y, wpt.x, wpt.y);
+        if (activeBends.length === 0) {
+          activeBends = [nb];
+          activeIdx = 0;
+        } else {
+          activeBends[activeIdx] = nb;
+        }
+        this._edgeBendsMap[entry.id] = activeBends;
+        const c = _edgeCurve(pa.x, pa.y, pb.x, pb.y, entry.offset, !entry.mutual, entry.targetLarge, this.zoom, activeBends);
+        this._updateEdgeEntryDom(entry, c);
+      };
+
+      const onMove = (mev) => {
+        lastClientX = mev.clientX;
+        lastClientY = mev.clientY;
+        if (!moved && Math.hypot(mev.clientX - ev.clientX, mev.clientY - ev.clientY) > 4) {
+          moved = true;
+          startedDrag = true;
+          entry.g.classList.add("is-bending");
+          vp.classList.add("is-bending-edge");
+        }
+        if (!startedDrag) return;
+        if (!raf) {
+          raf = requestAnimationFrame(() => {
+            raf = 0;
+            applyBendAt(lastClientX, lastClientY);
+          });
+        }
+      };
+
+      const cleanup = () => {
+        if (raf) { cancelAnimationFrame(raf); raf = 0; }
+        entry.g.classList.remove("is-bending");
+        vp.classList.remove("is-bending-edge");
+        globalThis.window?.removeEventListener?.("pointermove", onMove);
+        globalThis.window?.removeEventListener?.("pointerup", onEnd);
+        globalThis.window?.removeEventListener?.("pointercancel", onEnd);
+        if (this._abortEdgeDrag === cleanup) this._abortEdgeDrag = null;
+      };
+
+      const onEnd = async (uev) => {
+        cleanup();
+        if (mode === "add" && !moved) {
+          // Короткий клик по «+»: добавляем заметный мягкий изгиб в этой точке, чтобы его сразу было удобно тянуть
+          const wpt = toWorld(ev.clientX, ev.clientY);
+          const b0 = worldPointToEdgeBend(pa.x, pa.y, pb.x, pb.y, wpt.x, wpt.y);
+          const sign = b0.n === 0 ? (activeIdx % 2 === 0 ? 1 : -1) : Math.sign(b0.n);
+          activeBends[activeIdx] = { t: b0.t, n: Math.round((b0.n + sign * 48) * 10) / 10 };
+          suppressEdgeClickUntil = Date.now() + 260;
+          await saveEdgeBends(entry.id, activeBends);
+          return;
+        }
+        if (!moved) return;
+        applyBendAt(uev.clientX, uev.clientY);
+        suppressEdgeClickUntil = Date.now() + 260;
+        this._setSelection([]);
+        this.selectedEdgeId = entry.id;
+        await saveEdgeBends(entry.id, activeBends);
+      };
+
+      this._abortEdgeDrag = cleanup;
+      globalThis.window?.addEventListener?.("pointermove", onMove);
+      globalThis.window?.addEventListener?.("pointerup", onEnd);
+      globalThis.window?.addEventListener?.("pointercancel", onEnd);
+    };
+
+    root.querySelectorAll(".rg-bend-handle[data-edge-id]").forEach(hEl => {
+      const eid = hEl.dataset.edgeId || "";
+      const idx = Number(hEl.dataset.bendIdx) || 0;
+      const entry = edgeEntryById.get(eid);
+      if (!entry) return;
+      hEl.addEventListener("pointerdown", ev => startEdgeBendDrag(ev, entry, { mode: "handle", bendIdx: idx }));
+      const removeBend = async (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const cur = sanitizeEdgeBends(this._edgeBendsMap?.[eid]);
+        if (idx < 0 || idx >= cur.length) return;
+        cur.splice(idx, 1);
+        suppressEdgeClickUntil = Date.now() + 260;
+        await saveEdgeBends(eid, cur);
+      };
+      hEl.addEventListener("dblclick", removeBend);
+      hEl.addEventListener("contextmenu", removeBend);
+    });
+
+    root.querySelectorAll(".rg-bend-add[data-edge-id]").forEach(aEl => {
+      const eid = aEl.dataset.edgeId || "";
+      const insertIdx = Number(aEl.dataset.insertIdx) || 0;
+      const entry = edgeEntryById.get(eid);
+      if (!entry) return;
+      aEl.addEventListener("pointerdown", ev => startEdgeBendDrag(ev, entry, { mode: "add", insertIdx }));
+    });
+
+    root.querySelectorAll(".rg-edge[data-edge-id]").forEach(g => {
+      const entry = edgeEntryById.get(g.dataset.edgeId || "");
+      if (!entry || !entry.canEdit) return;
+      g.addEventListener("pointerdown", ev => {
+        if (ev.target.closest(".rg-bend-handle, .rg-bend-add")) return;
+        startEdgeBendDrag(ev, entry, { mode: "line" });
+      });
+    });
 
     root.querySelectorAll(".rg-node[data-node-id]").forEach(nodeEl => {
       let drag = null;

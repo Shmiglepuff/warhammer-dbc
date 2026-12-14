@@ -850,6 +850,8 @@
   flex-direction: column;
   gap: 6px;
   padding: 12px 14px;
+  max-width: 100%;
+  overflow-x: auto;
   border-radius: 3px;
   border: 1px solid color-mix(in srgb, var(--hk-rim) 58%, var(--hk-fg));
   background:
@@ -857,16 +859,27 @@
     var(--rt-crt-well, var(--hk-well));
   box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.85), 0 6px 18px rgba(0, 0, 0, 0.55);
 }
-.hk-sig-ctrls {
+.hk-sig-ctrl-row,
+.hk-sig-row {
   display: grid;
-  grid-template-columns: 30px repeat(var(--sig-cols, 5), 62px) 30px;
+  grid-template-columns: 44px auto 44px;
+  gap: 8px;
+  align-items: center;
+}
+.hk-sig-sp {
+  display: block;
+  width: 44px;
+}
+.hk-sig-ctrls,
+.hk-sig-cells {
+  display: grid;
+  grid-template-columns: repeat(var(--sg-c, var(--sig-cols, 5)), 58px);
   gap: 6px;
   align-items: center;
   justify-items: center;
 }
-.hk-sig-ctrl-row { display: contents; }
 .hk-sig-arr {
-  width: 44px;
+  width: 46px;
   height: 24px !important;
   display: inline-grid;
   place-items: center;
@@ -876,57 +889,100 @@
   color: var(--hk-rim-hi);
   cursor: pointer;
 }
+.hk-sig-arr.is-sel {
+  border-color: var(--hk-fg);
+  color: var(--hk-accent);
+  box-shadow: 0 0 9px color-mix(in srgb, var(--hk-fg) 42%, transparent);
+}
 .hk-sig-arr:hover { border-color: var(--hk-fg); color: #ffffff; filter: brightness(1.18); }
 .hk-sig-lock { color: var(--hk-muted); opacity: 0.45; font-size: 11px; }
 .hk-sig-lock-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--hk-muted); opacity: 0.3; }
-.hk-sig-sp { width: 30px; }
 
-.hk-sig-cells { display: flex; flex-direction: column; gap: 6px; }
-.hk-sig-row {
-  display: grid;
-  grid-template-columns: 30px repeat(var(--sig-cols, 5), 62px) 30px;
-  gap: 6px;
-  align-items: center;
-}
 .hk-sig-port {
-  width: 28px;
+  width: 44px;
   height: 28px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  border: 1px solid var(--hk-rim);
-  background: var(--hk-plate);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 2px;
+  border: 1px solid transparent;
+  background: transparent;
   font-family: var(--cs-f-num, monospace);
-  font-size: 13px;
+  font-size: 11.5px;
   font-weight: 700;
+  letter-spacing: 0.04em;
   color: var(--hk-muted);
+  white-space: nowrap;
 }
-.hk-sig-port.in { border-color: var(--hk-fg); color: var(--hk-fg); box-shadow: 0 0 8px color-mix(in srgb, var(--hk-fg) 42%, transparent); }
-.hk-sig-port.out.is-lit { border-color: var(--hk-ok); background: color-mix(in srgb, var(--hk-ok) 22%, var(--hk-well)); color: var(--hk-ok); box-shadow: 0 0 10px var(--hk-ok); }
+.hk-sig-port.in.active {
+  border-color: var(--hk-fg);
+  background: color-mix(in srgb, var(--hk-fg) 18%, var(--hk-well));
+  color: var(--hk-accent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--hk-fg) 45%, transparent);
+}
+.hk-sig-port.out.active {
+  border-color: var(--hk-rim-hi);
+  background: color-mix(in srgb, var(--hk-rim) 18%, var(--hk-well));
+  color: var(--hk-rim-hi);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--hk-rim) 35%, transparent);
+}
+.hk-sig-port.out.done,
+.hk-sig-port.out.is-lit {
+  border-color: var(--hk-ok);
+  background: color-mix(in srgb, var(--hk-ok) 24%, var(--hk-well));
+  color: var(--hk-ok);
+  box-shadow: 0 0 12px var(--hk-ok);
+}
 
 .hk-sig-cell {
   position: relative;
-  width: 62px;
-  height: 62px;
+  width: 58px;
+  height: 58px;
   padding: 0;
   border-radius: 3px;
   border: 1px solid color-mix(in srgb, var(--hk-line) 80%, transparent);
   background: color-mix(in srgb, var(--hk-plate) 90%, transparent);
   cursor: ns-resize;
+  transition: border-color 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
 }
-.hk-sig-cell.is-locked { opacity: 0.8; cursor: default; background: color-mix(in srgb, var(--hk-well) 92%, transparent); }
-.hk-sig-cell.is-rot { border-color: var(--hk-warn); cursor: pointer; }
+.hk-sig-cell.is-selcol:not(.is-fixed) {
+  border-color: color-mix(in srgb, var(--hk-fg) 48%, var(--hk-rim));
+  background: color-mix(in srgb, var(--hk-fg) 8%, var(--hk-plate));
+}
+.hk-sig-cell.is-ed:hover {
+  border-color: var(--hk-rim-hi);
+  filter: brightness(1.12);
+}
+.hk-sig-cell.is-fixed,
+.hk-sig-cell.is-locked {
+  opacity: 0.82;
+  cursor: default;
+  background: color-mix(in srgb, var(--hk-well) 92%, transparent);
+}
+.hk-sig-cell.is-rot { border-color: #69c8ff; cursor: pointer; }
+.hk-sig-cell.is-on,
 .hk-sig-cell.is-powered {
   border-color: var(--hk-fg);
-  background: color-mix(in srgb, var(--hk-fg) 15%, var(--hk-well));
+  background: color-mix(in srgb, var(--hk-fg) 16%, var(--hk-well));
+  box-shadow: inset 0 0 12px color-mix(in srgb, var(--hk-fg) 22%, transparent);
 }
 .hk-sig-cell.is-hint { border-color: var(--hk-warn) !important; box-shadow: 0 0 10px color-mix(in srgb, var(--hk-warn) 58%, transparent); }
 .hk-pipe-svg { width: 100%; height: 100%; display: block; }
-.hk-pipe-lines { stroke: color-mix(in srgb, var(--hk-muted) 68%, #000); stroke-width: 10; stroke-linecap: round; fill: none; }
-.hk-pipe-hub { fill: color-mix(in srgb, var(--hk-muted) 75%, #000); }
+.hk-pipe-lines { stroke: color-mix(in srgb, var(--hk-muted) 68%, #000); stroke-width: 9; stroke-linecap: round; fill: none; }
+.hk-pipe-hub { fill: color-mix(in srgb, var(--hk-muted) 78%, #000); }
+.hk-pipe-rot {
+  fill: none;
+  stroke: #69c8ff;
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+  opacity: 0.92;
+}
+.hk-pipe-svg.is-on .hk-pipe-lines,
+.hk-sig-cell.is-on .hk-pipe-lines,
 .hk-sig-cell.is-powered .hk-pipe-lines { stroke: var(--hk-fg); filter: drop-shadow(0 0 5px var(--hk-fg)); }
+.hk-pipe-svg.is-on .hk-pipe-hub,
+.hk-sig-cell.is-on .hk-pipe-hub,
 .hk-sig-cell.is-powered .hk-pipe-hub { fill: var(--hk-accent); }
-.hk-pipe-rot { position: absolute; top: 3px; right: 4px; font-size: 10px; color: var(--hk-warn); }
 
 /* ── 12. Игра 7: Отмычки и Затвор (lockpick) ─────────────────────────────── */
 

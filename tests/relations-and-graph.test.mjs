@@ -7,7 +7,17 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { RELATION_KINDS, NPC_STATUSES, TRUST_SCALE, formatTrustSigned, trustLabel } from "../module/constants/relations.mjs";
-import { computeGraphLayout, computeEdgeCurve, selectNodesInRect, arrangeNodesGroup } from "../module/apps/relations/layout.mjs";
+import {
+  computeGraphLayout,
+  computeEdgeCurve,
+  selectNodesInRect,
+  arrangeNodesGroup,
+  sanitizeEdgeBends,
+  worldPointToEdgeBend,
+  edgeBendToWorldPoint,
+  reverseEdgeBends,
+  flipEdgeBends
+} from "../module/apps/relations/layout.mjs";
 import {
   NS,
   RELATIONS_SETTING,
@@ -532,4 +542,89 @@ test("player can toggle and reverse directed arrow on own link without allowing 
   } finally {
     globalThis.game = prevGame;
   }
+});
+
+test("bendable relation edges: 1-bend pass-through, multi-bend S-curve spline, reversal symmetry, and store persistence", async () => {
+  // 1. Локальные координаты (t, n) ↔ мировые координаты + разворот направления без смещения геометрии
+  const b1 = worldPointToEdgeBend(100, 200, 500, 200, 300, 80);
+  assert.equal(b1.t, 0.5);
+  assert.equal(b1.n, -120);
+  const w1 = edgeBendToWorldPoint(100, 200, 500, 200, b1);
+  assert.equal(Math.round(w1.x), 300);
+  assert.equal(Math.round(w1.y), 80);
+
+  const rev = reverseEdgeBends([b1]);
+  const wRev = edgeBendToWorldPoint(500, 200, 100, 200, rev[0]);
+  assert.equal(Math.round(wRev.x), 300);
+  assert.equal(Math.round(wRev.y), 80);
+
+  const flipped = flipEdgeBends([b1]);
+  assert.equal(flipped[0].n, 120);
+
+  // 2. Один изгиб: кривая проходит ровно через точку изгиба (handle совпадает с точкой (300, 80))
+  const c1 = computeEdgeCurve(100, 200, 500, 200, { bends: [b1], directed: false });
+  assert.match(c1.path, /^M 100 200 Q 300 -40 500 200$/);
+  assert.equal(c1.handles.length, 1);
+  assert.equal(c1.handles[0].x, 300);
+  assert.equal(c1.handles[0].y, 80);
+  assert.equal(c1.mx, 300);
+  assert.equal(c1.my, 80);
+  assert.equal(c1.addPoints.length, 2);
+
+  // 3. Два изгиба (S-кривая): плавный кубический сплайн Catmull-Rom + обрезка направленной стрелки
+  const sBends = [{ t: 0.3, n: -110 }, { t: 0.7, n: 110 }];
+  const c2 = computeEdgeCurve(100, 200, 500, 200, { bends: sBends, directed: true, targetLarge: true, zoom: 1 });
+  assert.match(c2.path, /^M 100 200 C /);
+  assert.equal(c2.handles.length, 2);
+  assert.ok(c2.endTrim >= 36, `directed spline must trim arrowhead outside orb (got ${c2.endTrim})`);
+  assert.ok(Math.hypot(500 - c2.ex, 200 - c2.ey) >= 34, "directed spline tip must stay outside target orb");
+  assert.equal(c2.handleNearLabel, false);
+
+  // 4. Ограничение sanitizeEdgeBends: не более 4 точек и зажим координат
+  const clamped = sanitizeEdgeBends([
+    { t: 10, n: 9999 },
+    { t: -9, n: -9999 },
+    { t: 0.3, n: 20 },
+    { t: 0.7, n: -20 },
+    { t: 0.9, n: 50 }
+  ]);
+  assert.equal(clamped.length, 4);
+  assert.equal(clamped[0].t, 2.5);
+  assert.equal(clamped[0].n, 1800);
+  assert.equal(clamped[1].t, -1.5);
+  assert.equal(clamped[1].n, -1800);
+
+  // 5. Сохранение bends в реестре через applyRelationsOpAsGM
+  const prevGame = globalThis.game;
+  const settingsStore = new Map([[`${NS}.${RELATIONS_SETTING}`, { knownNpcs: {}, factions: {}, links: [], layout: {} }]]);
+  const gm = { id: "gm1", isGM: true };
+  try {
+    globalThis.game = {
+      user: gm,
+      users: { activeGM: gm, contents: [gm] },
+      actors: { contents: [], get: () => null },
+      settings: {
+        get: (ns, key) => settingsStore.get(`${ns}.${key}`),
+        set: async (ns, key, val) => { settingsStore.set(`${ns}.${key}`, structuredClone(val)); }
+      }
+    };
+    assert.equal(await applyRelationsOpAsGM({
+      op: "upsertLink",
+      link: { fromId: "a1", toId: "b1", kind: "ally", mutual: false, bends: sBends }
+    }, gm), true);
+    const saved = loadRelationsRegistry().links[0];
+    assert.deepEqual(saved.bends, sBends);
+  } finally {
+    globalThis.game = prevGame;
+  }
+
+  // 6. Шаблон и CSS содержат ручки изгиба и кнопки инспектора
+  const graphHbs = fs.readFileSync(path.join(ROOT, "templates/apps/relations-graph.hbs"), "utf8");
+  const relCss = fs.readFileSync(path.join(ROOT, "styles/cog/cog-relations.css"), "utf8");
+  assert.match(graphHbs, /class="rg-bend-handle"/);
+  assert.match(graphHbs, /class="rg-bend-add"/);
+  assert.match(graphHbs, /data-act="edge-add-bend"/);
+  assert.match(graphHbs, /data-act="edge-reset-bend"/);
+  assert.match(relCss, /\.rg-bend-handle\s*\{/);
+  assert.match(relCss, /\.rg-bend-add\s*\{/);
 });

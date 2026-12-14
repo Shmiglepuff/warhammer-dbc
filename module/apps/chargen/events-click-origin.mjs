@@ -30,6 +30,9 @@ export async function handleOriginClick(app, _t, d) {
     } else if (S.raceKey === "sslyth") {
       S.align = "renegade";
       S.virtue = ""; S.faith = ""; S.patronSaint = ""; S.prayers = []; S.miracle = "";
+    } else if (S.raceKey === "naga" && S.align === "loyalist") {
+      S.align = "heretic";
+      S.virtue = ""; S.faith = ""; S.patronSaint = ""; S.prayers = []; S.miracle = "";
     }
     if (S.raceKey !== "splice") {
       S.spliceBase = { sensory: "", defensive: "", offensive: "" };
@@ -57,6 +60,12 @@ export async function handleOriginClick(app, _t, d) {
     const infChanged = (Number(prevSub?.infBestOf) || 1) !== (Number(nextSub?.infBestOf) || 1)
       || (Number(prevSub?.charMods?.inf) || 0) !== (Number(nextSub?.charMods?.inf) || 0);
     S.subKey = d.sub; S.navigatorHouse = ""; S.navigatorMutation = ""; S.subCharPicks = {};
+    if (nextSub?.god && S.align === "loyalist") {
+      S.align = "heretic";
+      S.virtue = ""; S.faith = ""; S.patronSaint = ""; S.prayers = []; S.miracle = "";
+      S.loyAffil = ""; S.loyOrigin = ""; S.loyPick = [];
+      app._syncAspirationTables?.();
+    }
     if (S.subKey) { S.drukhariDropImmortality = false; S.infDropRoll = 0; }
     if (infChanged) { S.infArch = null; S.infArchRolls = []; }
     const shiftCap = app._charShiftLimit();

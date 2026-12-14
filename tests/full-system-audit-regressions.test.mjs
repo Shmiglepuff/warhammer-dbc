@@ -359,3 +359,40 @@ test("4. World-Sync, Relations, Craft & Sector: сохранение weapon.arc,
   const gmPlan = planCourse({ A, nodes, inPoly: inBox }, "s1", "s2", { direct: false, isGM: true });
   assert.equal(gmPlan.legs[0].hazards.length, 1, "planCourse(isGM: true) должен показывать gmOnly зоны ГМу");
 });
+
+test("6. Beastman & abhuman/mutant archetypes available in both Loyalist and Renegade/Heretic, Chaos-god subraces switch to Heretic", async () => {
+  const { archetypesFor } = await import("../module/apps/chargen/constants.mjs");
+  const { handleOriginClick } = await import("../module/apps/chargen/events-click-origin.mjs");
+
+  for (const rk of ["beastman", "harpy", "naga", "replicant", "yigori", "ogryn", "ratling", "squat", "splice"]) {
+    const all = archetypesFor(rk);
+    const loyal = all.filter(([k]) => k.startsWith("loyal") || k === "skitarii");
+    const nonLoy = all.filter(([k]) => !k.startsWith("loyal"));
+    assert.ok(loyal.length >= 2, `Раса ${rk} должна иметь лоялистские архетипы (получено ${loyal.length})`);
+    assert.ok(nonLoy.length >= 3, `Раса ${rk} должна иметь ренегатские/хаоситские архетипы (получено ${nonLoy.length})`);
+  }
+
+  // Зверолюд без субрасы: 4 лоялистских + 6 хаоситских/ренегатских
+  const bm = archetypesFor("beastman");
+  assert.equal(bm.filter(([k]) => k.startsWith("loyal")).length, 4);
+  assert.equal(bm.filter(([k]) => !k.startsWith("loyal")).length, 6);
+
+  // Выбор субрасы Зверолюда (Кхорнгор) при align=loyalist автоматически переводит в heretic
+  const mockApp = {
+    S: { raceKey: "beastman", subKey: "", align: "loyalist", virtue: "valour", faith: "imperial", patronSaint: "x", prayers: ["a"], miracle: "b", loyAffil: "r", loyOrigin: "o", loyPick: ["ws"], charShifts: [] },
+    sheet: { _creationBonusRolls: () => 2 },
+    _pastKey: () => "",
+    _charShiftLimit: () => 2,
+    _syncAspirationTables: () => {},
+    _dropUnavailableArch: () => {},
+    _invalidateGear: () => {},
+    _invalidateTraining: () => {},
+    _pointBuyLeft: () => 0,
+    _newSets: () => {},
+    render: () => {}
+  };
+  await handleOriginClick(mockApp, null, { sub: "khorngor" });
+  assert.equal(mockApp.S.align, "heretic", "Выбор субрасы Бога Хаоса (Кхорнгор) должен переключать мировоззрение с loyalist на heretic");
+  assert.equal(mockApp.S.virtue, "");
+  assert.equal(mockApp.S.faith, "");
+});

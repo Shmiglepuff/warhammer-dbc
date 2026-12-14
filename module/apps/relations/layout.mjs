@@ -227,48 +227,83 @@ export function arrangeNodesGroup(positions, nodeIds, mode = "row", { gapX = 175
   return out;
 }
 
-/**
- * Рассчитывает квадратичную кривую Безье связи `A → B` и позицию подписи `(mx, my)`.
- * Для направленной связи (`directed: true`) точно обрезает конец кривой (метод де Кастельжо)
- * по границе портрета и нижней таблички имени узла `B` с учётом текущего `zoom`,
- * чтобы стрелка всегда оставалась крупной и не перекрывалась плашкой или подписью.
- */
-export function computeEdgeCurve(ax, ay, bx, by, { curveOffset = 18, directed = false, targetLarge = false, zoom = 1 } = {}) {
-  const mx = (ax + bx) / 2;
-  const my = (ay + by) / 2;
+export const MAX_EDGE_BENDS = 4;
+
+/** Нормализует массив точек изгиба связи `[{ t, n }]` в локальных координатах отрезка A → B. */
+export function sanitizeEdgeBends(raw) {
+  if (!Array.isArray(raw) || !raw.length) return [];
+  const out = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const t = Number(item.t);
+    const n = Number(item.n);
+    if (!Number.isFinite(t) || !Number.isFinite(n)) continue;
+    const ct = Math.max(-1.5, Math.min(2.5, t));
+    const cn = Math.max(-1800, Math.min(1800, n));
+    out.push({
+      t: Math.round(ct * 10000) / 10000,
+      n: Math.round(cn * 10) / 10
+    });
+    if (out.length >= MAX_EDGE_BENDS) break;
+  }
+  return out;
+}
+
+/** Переводит точку изгиба `{ t, n }` в мировые координаты графа `(x, y)`. */
+export function edgeBendToWorldPoint(ax, ay, bx, by, bend) {
   const dx = bx - ax;
   const dy = by - ay;
   const len = Math.hypot(dx, dy) || 1;
-  const off = Math.min(Math.abs(curveOffset), len * 0.16) * (curveOffset < 0 ? -1 : 1);
   const nx = -dy / len;
   const ny = dx / len;
-  const cx = mx + nx * off;
-  const cy = my + ny * off;
-  const evalPt = (t) => {
-    const u = 1 - t;
-    return {
-      x: u * u * ax + 2 * u * t * cx + t * t * bx,
-      y: u * u * ay + 2 * u * t * cy + t * t * by
-    };
+  const t = Number(bend?.t) || 0.5;
+  const n = Number(bend?.n) || 0;
+  return {
+    x: ax + dx * t + nx * n,
+    y: ay + dy * t + ny * n
   };
+}
 
-  if (!directed || len < 42) {
-    const mid = evalPt(0.5);
-    return {
-      path: `M ${Math.round(ax)} ${Math.round(ay)} Q ${Math.round(cx)} ${Math.round(cy)} ${Math.round(bx)} ${Math.round(by)}`,
-      mx: Math.round(mid.x),
-      my: Math.round(mid.y),
-      ex: Math.round(bx),
-      ey: Math.round(by),
-      endTrim: 0
-    };
-  }
+/** Переводит мировые координаты курсора `(wx, wy)` в локальную точку изгиба `{ t, n }` для A → B. */
+export function worldPointToEdgeBend(ax, ay, bx, by, wx, wy) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const len = Math.hypot(dx, dy) || 1;
+  const tx = dx / len;
+  const ty = dy / len;
+  const nx = -dy / len;
+  const ny = dx / len;
+  const rx = wx - ax;
+  const ry = wy - ay;
+  const t = Math.max(-1.5, Math.min(2.5, (rx * tx + ry * ty) / len));
+  const n = Math.max(-1800, Math.min(1800, rx * nx + ry * ny));
+  return {
+    t: Math.round(t * 10000) / 10000,
+    n: Math.round(n * 10) / 10
+  };
+}
 
-  // Вектор от цели B обратно вдоль касательной кривой (учитываем реальный размер портрета и плашки имени на текущем zoom)
+/** Сохраняет точную геометрию изогнутой линии при развороте направления `fromId ↔ toId`. */
+export function reverseEdgeBends(bends) {
+  return sanitizeEdgeBends(bends)
+    .map(b => ({
+      t: Math.round((1 - b.t) * 10000) / 10000,
+      n: Math.round(-b.n * 10) / 10
+    }))
+    .reverse();
+}
+
+/** Зеркально отражает изгиб линии на противоположную сторону (`n → -n`). */
+export function flipEdgeBends(bends) {
+  return sanitizeEdgeBends(bends).map(b => ({
+    t: b.t,
+    n: Math.round(-b.n * 10) / 10
+  }));
+}
+
+function _computeDirectedTrim(tdx, tdy, targetLarge, zoom) {
   const z = Math.max(0.35, Number(zoom) || 1);
   const inv = Math.max(0.84, Math.min(1.42, z)) / z;
-  const tdx = cx - bx;
-  const tdy = cy - by;
   const tlen = Math.hypot(tdx, tdy) || 1;
   const ux = tdx / tlen;
   const uy = tdy / tlen;
@@ -284,10 +319,195 @@ export function computeEdgeCurve(ax, ay, bx, by, { curveOffset = 18, directed = 
     const xExit = Math.abs(ux) > 0.01 ? (plateHalfWWorld / Math.abs(ux)) : Infinity;
     endTrim = Math.max(orbTrim, Math.min(yExit, xExit));
   }
-  endTrim = Math.min(endTrim, len * 0.45);
+  return endTrim;
+}
 
-  // Точная обрезка квадратичной Безье на отрезке [0, t] (1 шаг уточнения Ньютона)
-  let dt = Math.min(0.45, endTrim / len);
+function _evalCubic(seg, t) {
+  const u = 1 - t;
+  const uu = u * u;
+  const tt = t * t;
+  return {
+    x: uu * u * seg.p0.x + 3 * uu * t * seg.c1.x + 3 * u * tt * seg.c2.x + tt * t * seg.p3.x,
+    y: uu * u * seg.p0.y + 3 * uu * t * seg.c1.y + 3 * u * tt * seg.c2.y + tt * t * seg.p3.y
+  };
+}
+
+function _lerpPt(a, b, t) {
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+}
+
+function _subdivideCubicPrefix(seg, t) {
+  const q01 = _lerpPt(seg.p0, seg.c1, t);
+  const q12 = _lerpPt(seg.c1, seg.c2, t);
+  const q23 = _lerpPt(seg.c2, seg.p3, t);
+  const q012 = _lerpPt(q01, q12, t);
+  const q123 = _lerpPt(q12, q23, t);
+  const q0123 = _lerpPt(q012, q123, t);
+  return { p0: seg.p0, c1: q01, c2: q012, p3: q0123 };
+}
+
+/**
+ * Рассчитывает кривую Безье/сплайн связи `A → B`, позицию подписи `(mx, my)` и точки управления изгибом.
+ * Поддерживает 0 точек (стандартная дуга), 1 точку (свободная дуга через точку курсора)
+ * и 2–4 точки (плавный сплайн Catmull-Rom для S-изгибов и обхода портретов).
+ * Для направленной связи (`directed: true`) точно обрезает конец кривой (метод де Кастельжо)
+ * по границе портрета и нижней таблички имени узла `B` с учётом текущего `zoom`.
+ */
+export function computeEdgeCurve(ax, ay, bx, by, { curveOffset = 18, bends = null, directed = false, targetLarge = false, zoom = 1 } = {}) {
+  const cleanBends = sanitizeEdgeBends(bends);
+  const dx = bx - ax;
+  const dy = by - ay;
+  const len = Math.hypot(dx, dy) || 1;
+
+  // ── 2–4 пользовательских изгиба: плавный C1-сплайн Catmull-Rom → кубические Безье ──
+  if (cleanBends.length >= 2) {
+    const pts = [
+      { x: ax, y: ay },
+      ...cleanBends.map(b => edgeBendToWorldPoint(ax, ay, bx, by, b)),
+      { x: bx, y: by }
+    ];
+    const m = pts.length;
+    const segs = [];
+    for (let i = 0; i < m - 1; i++) {
+      const pPrev = i > 0 ? pts[i - 1] : { x: 2 * pts[0].x - pts[1].x, y: 2 * pts[0].y - pts[1].y };
+      const p0 = pts[i];
+      const p3 = pts[i + 1];
+      const pNext = i + 2 < m ? pts[i + 2] : { x: 2 * pts[m - 1].x - pts[m - 2].x, y: 2 * pts[m - 1].y - pts[m - 2].y };
+      segs.push({
+        p0,
+        c1: { x: p0.x + (p3.x - pPrev.x) / 6, y: p0.y + (p3.y - pPrev.y) / 6 },
+        c2: { x: p3.x - (pNext.x - p0.x) / 6, y: p3.y - (pNext.y - p0.y) / 6 },
+        p3
+      });
+    }
+
+    const handles = cleanBends.map((_, i) => ({
+      idx: i,
+      x: Math.round(pts[i + 1].x),
+      y: Math.round(pts[i + 1].y)
+    }));
+
+    // Позиция подписи — центр среднего сегмента (чётное число точек) или центральная точка (нечётное)
+    let lbl;
+    if (cleanBends.length % 2 === 0) {
+      lbl = _evalCubic(segs[cleanBends.length / 2], 0.5);
+    } else {
+      lbl = pts[(cleanBends.length + 1) / 2];
+    }
+
+    let endTrim = 0;
+    const lastSeg = segs[segs.length - 1];
+    const lastLen = Math.hypot(lastSeg.p3.x - lastSeg.p0.x, lastSeg.p3.y - lastSeg.p0.y) || 1;
+    if (directed && lastLen >= 28) {
+      let tdx = lastSeg.c2.x - lastSeg.p3.x;
+      let tdy = lastSeg.c2.y - lastSeg.p3.y;
+      if (Math.hypot(tdx, tdy) < 1) {
+        tdx = lastSeg.p0.x - lastSeg.p3.x;
+        tdy = lastSeg.p0.y - lastSeg.p3.y;
+      }
+      endTrim = Math.min(_computeDirectedTrim(tdx, tdy, targetLarge, zoom), lastLen * 0.72);
+      let dt = Math.min(0.65, endTrim / lastLen);
+      for (let it = 0; it < 2; it++) {
+        const p = _evalCubic(lastSeg, 1 - dt);
+        const d0 = Math.hypot(lastSeg.p3.x - p.x, lastSeg.p3.y - p.y);
+        if (d0 > 1) dt = Math.max(0.02, Math.min(0.78, dt * (endTrim / d0)));
+      }
+      segs[segs.length - 1] = _subdivideCubicPrefix(lastSeg, 1 - dt);
+    }
+
+    const endPt = segs[segs.length - 1].p3;
+    const path = `M ${Math.round(ax)} ${Math.round(ay)} `
+      + segs.map(s => `C ${Math.round(s.c1.x)} ${Math.round(s.c1.y)} ${Math.round(s.c2.x)} ${Math.round(s.c2.y)} ${Math.round(s.p3.x)} ${Math.round(s.p3.y)}`).join(" ");
+    const mx = Math.round(lbl.x);
+    const my = Math.round(lbl.y);
+    const addPoints = [];
+    if (cleanBends.length < MAX_EDGE_BENDS) {
+      for (let i = 0; i < segs.length; i++) {
+        const mid = _evalCubic(segs[i], 0.5);
+        if (Math.hypot(mid.x - mx, mid.y - my) < 22) continue;
+        addPoints.push({ insertIdx: i, x: Math.round(mid.x), y: Math.round(mid.y) });
+      }
+    }
+    const handleNearLabel = handles.some(h => Math.hypot(h.x - mx, h.y - my) < 32);
+    return {
+      path,
+      mx,
+      my,
+      ex: Math.round(endPt.x),
+      ey: Math.round(endPt.y),
+      endTrim: Math.round(endTrim),
+      handles,
+      addPoints,
+      handleNearLabel
+    };
+  }
+
+  // ── 0 или 1 изгиб: квадратичная кривая Безье ──
+  let cx;
+  let cy;
+  let handles = [];
+  let approxLen = len;
+  if (cleanBends.length === 1) {
+    const p0 = edgeBendToWorldPoint(ax, ay, bx, by, cleanBends[0]);
+    // Кривая проходит РОВНО через точку p0 при t = 0.5
+    cx = 2 * p0.x - 0.5 * (ax + bx);
+    cy = 2 * p0.y - 0.5 * (ay + by);
+    handles = [{ idx: 0, x: Math.round(p0.x), y: Math.round(p0.y) }];
+    approxLen = Math.max(len, Math.hypot(p0.x - ax, p0.y - ay) + Math.hypot(bx - p0.x, by - p0.y));
+  } else {
+    const midX = (ax + bx) / 2;
+    const midY = (ay + by) / 2;
+    const off = Math.min(Math.abs(curveOffset), len * 0.16) * (curveOffset < 0 ? -1 : 1);
+    const nx = -dy / len;
+    const ny = dx / len;
+    cx = midX + nx * off;
+    cy = midY + ny * off;
+  }
+
+  const evalPt = (t) => {
+    const u = 1 - t;
+    return {
+      x: u * u * ax + 2 * u * t * cx + t * t * bx,
+      y: u * u * ay + 2 * u * t * cy + t * t * by
+    };
+  };
+
+  if (!directed || approxLen < 42) {
+    const mid = evalPt(0.5);
+    const mx = Math.round(mid.x);
+    const my = Math.round(mid.y);
+    const a0 = evalPt(cleanBends.length === 1 ? 0.25 : 0.28);
+    const a1 = evalPt(cleanBends.length === 1 ? 0.75 : 0.72);
+    const addPoints = cleanBends.length === 1
+      ? [
+          { insertIdx: 0, x: Math.round(a0.x), y: Math.round(a0.y) },
+          { insertIdx: 1, x: Math.round(a1.x), y: Math.round(a1.y) }
+        ]
+      : [
+          { insertIdx: 0, x: Math.round(a0.x), y: Math.round(a0.y) },
+          { insertIdx: 0, x: Math.round(a1.x), y: Math.round(a1.y) }
+        ];
+    const handleNearLabel = handles.some(h => Math.hypot(h.x - mx, h.y - my) < 32);
+    return {
+      path: `M ${Math.round(ax)} ${Math.round(ay)} Q ${Math.round(cx)} ${Math.round(cy)} ${Math.round(bx)} ${Math.round(by)}`,
+      mx,
+      my,
+      ex: Math.round(bx),
+      ey: Math.round(by),
+      endTrim: 0,
+      handles,
+      addPoints,
+      handleNearLabel
+    };
+  }
+
+  // Вектор от цели B обратно вдоль касательной кривой (учитываем реальный размер портрета и плашки имени на текущем zoom)
+  const tdx = cx - bx;
+  const tdy = cy - by;
+  const endTrim = Math.min(_computeDirectedTrim(tdx, tdy, targetLarge, zoom), approxLen * 0.45);
+
+  // Точная обрезка квадратичной Безье на отрезке [0, t] (уточнение Ньютона)
+  let dt = Math.min(0.45, endTrim / approxLen);
   let p = evalPt(1 - dt);
   const d0 = Math.hypot(bx - p.x, by - p.y);
   if (d0 > 1) {
@@ -298,15 +518,34 @@ export function computeEdgeCurve(ax, ay, bx, by, { curveOffset = 18, directed = 
   const qcx = ax + t * (cx - ax);
   const qcy = ay + t * (cy - ay);
   // Мягко сдвигаем пилюлю подписи чуть ближе к источнику, если стрелка обходит нижнюю плашку имени
-  const trimFrac = endTrim / len;
-  const labelT = trimFrac > 0.24 ? Math.max(0.34, 0.5 - (trimFrac - 0.21) * 0.72) : 0.46;
+  const trimFrac = endTrim / approxLen;
+  const labelT = cleanBends.length === 1
+    ? (trimFrac > 0.28 ? Math.max(0.36, 0.5 - (trimFrac - 0.25) * 0.65) : 0.5)
+    : (trimFrac > 0.24 ? Math.max(0.34, 0.5 - (trimFrac - 0.21) * 0.72) : 0.46);
   const lbl = evalPt(labelT);
+  const mx = Math.round(lbl.x);
+  const my = Math.round(lbl.y);
+  const a0 = evalPt(Math.min(0.26, labelT * 0.52));
+  const a1 = evalPt(Math.min(t * 0.88, Math.max(labelT + 0.2, 0.72)));
+  const addPoints = cleanBends.length === 1
+    ? [
+        { insertIdx: 0, x: Math.round(a0.x), y: Math.round(a0.y) },
+        { insertIdx: 1, x: Math.round(a1.x), y: Math.round(a1.y) }
+      ]
+    : [
+        { insertIdx: 0, x: Math.round(a0.x), y: Math.round(a0.y) },
+        { insertIdx: 0, x: Math.round(a1.x), y: Math.round(a1.y) }
+      ];
+  const handleNearLabel = handles.some(h => Math.hypot(h.x - mx, h.y - my) < 32);
   return {
     path: `M ${Math.round(ax)} ${Math.round(ay)} Q ${Math.round(qcx)} ${Math.round(qcy)} ${Math.round(p.x)} ${Math.round(p.y)}`,
-    mx: Math.round(lbl.x),
-    my: Math.round(lbl.y),
+    mx,
+    my,
     ex: Math.round(p.x),
     ey: Math.round(p.y),
-    endTrim: Math.round(endTrim)
+    endTrim: Math.round(endTrim),
+    handles,
+    addPoints,
+    handleNearLabel
   };
 }
