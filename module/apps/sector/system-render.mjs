@@ -299,14 +299,15 @@ export function bodyDossierHTML(b, opts = {}) {
     parent && !isStar(parent) ? { label: parent.name, data: { "sv-body": parent.id } } : null];
   const base = { key: "body", kind: "body", crumbs, icon: bodyIcon(b, isGM), title: esc(mk ? "Неопознанный сигнал" : b.name), sub: `${esc(typeLabel)}${where ? ` · ${esc(where)}` : ""}` };
   const backAct = { act: "body-back", icon: "fa-sun", label: "К системе" };
+  const focusAct = { act: "body-focus", icon: "fa-magnifying-glass-plus", label: "Приблизить", tip: "Приблизить камеру к орбите тела (или двойной клик)" };
   const scanShip = (opts.ships || []).find(sh => sh.canMove && sh.sys === actor.id);
   const auspexAct = !s.scouted && scanShip ? { act: "body-auspex", icon: "fa-radar", label: "Ауспекс", cls: "pri", tip: `Просканировать тело ауспексом корабля «${scanShip.name}»` } : null;
-  if (mk) return ixFrame({ ...base, acts: [backAct, auspexAct], tabs: [{ key: "main", label: "Обзор", icon: "fa-scroll",
+  if (mk) return ixFrame({ ...base, acts: [backAct, focusAct, auspexAct], tabs: [{ key: "main", label: "Обзор", icon: "fa-scroll",
     html: `<div class="ix-art-card"><img src="${objectSprite(b, isGM)}" alt=""/></div>${ixNote("Сенсоры держат слабый отклик. Что это — станет ясно только после разведки.", "call")}${moveHTML(b, opts)}` }] });
   if (isStar(b)) {
     const sc = s.starClass || "yellowDwarf";
     const starShowcase = `<div class="ix-art-card ix-star-card k-${esc(sc)}" style="--c:${STAR_TINT[sc] || "#e9c46a"}"><img src="${planetSprite(b, isGM)}" alt="${esc(b.name)}"/></div>`;
-    return ixFrame({ ...base, sub: esc(STAR_CLASSES[sc] || "Звезда"), accent: STAR_TINT[sc], acts: [backAct], tabs: [{ key: "main", label: "Обзор", icon: "fa-scroll",
+    return ixFrame({ ...base, sub: esc(STAR_CLASSES[sc] || "Звезда"), accent: STAR_TINT[sc], acts: [backAct, focusAct], tabs: [{ key: "main", label: "Обзор", icon: "fa-scroll",
       html: `${starShowcase}${s.orbitalFeatures ? `<div class="sx-desc">${esc(s.orbitalFeatures)}</div>` : ""}${actor.system.starConfig ? ixNote(`Конфигурация: ${esc(actor.system.starConfig)}`) : ""}` }] });
   }
   const own = scouted ? ownerInfo(s) : null;
@@ -361,7 +362,7 @@ export function bodyDossierHTML(b, opts = {}) {
       tithe ? ixBadge(esc(tithe), "", "fa-scale-balanced", "Имперская десятина") : "",
       !scouted ? ixBadge("Не разведано", "dim", "fa-binoculars") : "",
       isGM ? ixBadge(s.scouted ? "Разведано" : "Игроки не знают", s.scouted ? "ok" : "dim", s.scouted ? "fa-eye" : "fa-eye-slash") : ""],
-    acts: [backAct, auspexAct,
+    acts: [backAct, focusAct, auspexAct,
       bodyJournalUuid ? { act: "body-journal", icon: "fa-book-atlas", label: "Локации", cls: "pri", tip: "Открыть иллюстрированный журнал локаций станции" } : null,
       { act: "body-sheet", icon: "fa-book-open", label: "Досье" },
       isGM ? { act: "body-scout", icon: s.scouted ? "fa-eye-slash" : "fa-binoculars", label: s.scouted ? "Скрыть" : "Разведать", tip: s.scouted ? "Скрыть разведку от игроков" : "Открыть игрокам данные разведки" } : null,

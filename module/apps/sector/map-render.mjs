@@ -15,7 +15,7 @@ export {
 } from "./map-hololith.mjs";
 
 export {
-  stopSystem3D, system3DFit, system3DZoom, system3DToggleTilt
+  stopSystem3D, system3DFit, system3DZoom, system3DToggleTilt, system3DFocusBody
 } from "./system-3d.mjs";
 
 export { hydrateDossierPlanets3D, disposeDossierPlanets3D } from "./planet-3d.mjs";

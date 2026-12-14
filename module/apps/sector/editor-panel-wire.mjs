@@ -22,7 +22,7 @@ import {
   svFit, applyCam, svZoom, enterSystem, exitSystem, renderLegend, drawDraft, toolHint,
   isHololithMode, holoFit, holoZoomBy, holoToggleTilt, holoTogglePause, holoExportPng,
   holoSetVisualPreview, holoInvalidateVisual, holoWake,
-  system3DFit, system3DZoom, system3DToggleTilt, hydrateDossierPlanets3D
+  system3DFit, system3DZoom, system3DToggleTilt, system3DFocusBody, hydrateDossierPlanets3D
 } from "./map-render.mjs";
 import { DEFAULT_ERAS_M41_M42 } from "./holo-visual.mjs";
 import { renderInspector } from "./inspector.mjs";
@@ -427,6 +427,7 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
         else svZoom(el.querySelector(".sx-sysview"), Number(t.dataset.z) || 1);
         break;
       case "body-back": D.body = null; CB.refresh(); break;
+      case "body-focus": if (D.body && isHololithMode()) system3DFocusBody(D.body, 520); break;
       case "body-sheet": { const b = game.actors.get(D.sysId)?.items.get(D.body); b?.sheet.render(true); break; }
       case "body-journal": {
         const b = game.actors.get(D.sysId)?.items.get(D.body);

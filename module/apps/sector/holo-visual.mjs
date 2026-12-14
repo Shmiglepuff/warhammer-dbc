@@ -6,7 +6,7 @@ import { hashStr } from "./geometry.mjs";
 export const VISUAL_PRESETS = Object.freeze({
   auto:        Object.freeze({ label: "По теме интерфейса", auto: true }),
   imperial:    Object.freeze({ label: "Имперский Золотой", core: "#e6ba6e", arm: "#46586e", rift: "#cc3464", accent: "#e8c87a", frost: "#c4bfa8", bg: "#050608", starTint: "#efe6d4", grid: "#a89d82" }),
-  nightlords:  Object.freeze({ label: "Повелители Ночи",   core: "#8ac6ff", arm: "#2e58bd", rift: "#ec3468", accent: "#9ed4ff", frost: "#d8eaff", bg: "#02040a", starTint: "#e4f2ff", grid: "#7caae6" }),
+  nightlords:  Object.freeze({ label: "Повелители Ночи",   core: "#5c92cc", arm: "#152a60", rift: "#ec3468", accent: "#9ed4ff", frost: "#d8eaff", bg: "#02040a", starTint: "#e4f2ff", grid: "#7caae6" }),
   khorne:      Object.freeze({ label: "Багровый Кхорн",    core: "#e0683a", arm: "#6a1820", rift: "#ff2d34", accent: "#eb8d4c", frost: "#d4a498", bg: "#070304", starTint: "#ffd8c4", grid: "#b55a4a" }),
   nurgle:      Object.freeze({ label: "Мгла Нургла",       core: "#a6be62", arm: "#344f34", rift: "#7ca236", accent: "#c2d47c", frost: "#a4bc9c", bg: "#040705", starTint: "#deeac4", grid: "#7b9668" }),
   tzeentch:    Object.freeze({ label: "Астрал Тзинча",     core: "#72d4f4", arm: "#4c2c96", rift: "#cc44ee", accent: "#8ae2ff", frost: "#b2c8ec", bg: "#04040c", starTint: "#d8ecff", grid: "#7e8cd4" }),

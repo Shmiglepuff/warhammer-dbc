@@ -592,7 +592,19 @@ export function wireCanvasPointers(el) {
 
   el.addEventListener("dblclick", safeAsync("dblclick", async ev => {
     const inStage = ev.target.closest(".sx-holo-stage") && isHololithMode();
-    if ((!ev.target.closest(".sx-map") && !inStage) || !editing()) return;
+    if (!ev.target.closest(".sx-map") && !inStage) return;
+    if (!editing()) {
+      if (D.layer !== "sector") return;
+      const hit = inStage
+        ? holoHitTest(el, ev.clientX, ev.clientY)
+        : (() => {
+            const g = ev.target.closest?.(".sx-sys, .sx-sys-name");
+            const id = g ? (g.dataset.id || g.dataset.for || "") : "";
+            return id ? { k: "system", id } : null;
+          })();
+      if (hit?.k === "system" && hit.id) await enterSystem(hit.id);
+      return;
+    }
     if (["sector", "subsector", "zone"].includes(D.tool) && D.pts.length >= 3) {
       const k = inStage ? (holoCamera().visibleAtlasWidth() / Math.max(240, holoCamera().vw)) : svgScale(svgOf());
       if (D.pts.length > 3 && dist(D.pts.at(-1), D.pts.at(-2)) < 8 * k) D.pts.pop();

@@ -355,10 +355,12 @@ export const PLANET_PRESETS = Object.freeze({
   fortress: { kind: 8, colA: [0.24, 0.28, 0.34], colB: [0.50, 0.54, 0.60], atmo: [0.62, 0.74, 0.92], ring: 0 },
   shrine:   { kind: 8, colA: [0.42, 0.36, 0.26], colB: [0.78, 0.70, 0.52], atmo: [0.96, 0.84, 0.52], ring: 0 },
   barren:   { kind: 9, colA: [0.26, 0.26, 0.28], colB: [0.48, 0.46, 0.44], atmo: [0.46, 0.52, 0.62], ring: 0 },
-  starGold: { kind: 10, colA: [1.00, 0.84, 0.48], colB: [0.92, 0.46, 0.14], atmo: [1.00, 0.78, 0.38], ring: 0 },
-  starBlue: { kind: 10, colA: [0.78, 0.92, 1.00], colB: [0.32, 0.58, 0.98], atmo: [0.54, 0.82, 1.00], ring: 0 },
-  starRed:  { kind: 10, colA: [1.00, 0.54, 0.28], colB: [0.76, 0.16, 0.10], atmo: [0.98, 0.38, 0.20], ring: 0 },
-  blackHole:{ kind: 11, colA: [1.00, 0.68, 0.28], colB: [0.78, 0.26, 0.08], atmo: [0.95, 0.62, 0.28], ring: 0 }
+  starGold:   { kind: 10, colA: [1.00, 0.84, 0.46], colB: [0.90, 0.46, 0.12], atmo: [1.00, 0.78, 0.36], ring: 0 },
+  starOrange: { kind: 10, colA: [1.00, 0.68, 0.30], colB: [0.84, 0.28, 0.08], atmo: [0.98, 0.56, 0.22], ring: 0 },
+  starBlue:   { kind: 10, colA: [0.72, 0.90, 1.00], colB: [0.24, 0.52, 0.98], atmo: [0.48, 0.78, 1.00], ring: 0 },
+  starWhite:  { kind: 10, colA: [0.94, 0.96, 1.00], colB: [0.56, 0.68, 0.86], atmo: [0.78, 0.88, 1.00], ring: 0 },
+  starRed:    { kind: 10, colA: [1.00, 0.46, 0.22], colB: [0.72, 0.12, 0.08], atmo: [0.96, 0.34, 0.18], ring: 0 },
+  blackHole:  { kind: 11, colA: [1.00, 0.68, 0.28], colB: [0.78, 0.26, 0.08], atmo: [0.95, 0.62, 0.28], ring: 0 }
 });
 
 /** Подбирает 3D-пресет сферы по данным системы, мира или небесного тела. */
@@ -373,8 +375,10 @@ export function resolvePlanet3DSpec(src = {}, opts = {}) {
   let key = "hive";
   if (bodyType === "star" || opts.asStar || starClass === "blackhole") {
     if (starClass === "blackhole") key = "blackHole";
-    else if (["bluegiant", "pulsar", "neutronstar", "whitestar", "whitedwarf"].includes(starClass)) key = "starBlue";
-    else if (["reddwarf", "redgiant", "flarestar", "protostar"].includes(starClass)) key = "starRed";
+    else if (["bluegiant", "bluestar", "bluesupergiant", "pulsar"].includes(starClass)) key = "starBlue";
+    else if (["whitestar", "whitedwarf", "neutronstar"].includes(starClass)) key = "starWhite";
+    else if (["orangedwarf", "orangegiant", "subgiant"].includes(starClass)) key = "starOrange";
+    else if (["reddwarf", "redgiant", "redsupergiant", "flarestar", "protostar", "browndwarf"].includes(starClass)) key = "starRed";
     else key = "starGold";
   } else if (bodyType === "gasgiant" || role === "gas") {
     key = climate === "ice" || /холод|лед|борей/i.test(nameTxt) ? "gasCold"

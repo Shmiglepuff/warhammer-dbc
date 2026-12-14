@@ -192,14 +192,14 @@ void main() {
   float haloA = 0.0;
   float limbR = 0.77;
   if (uKind == 10) {
-    float corona = exp(-max(0.0, dist2d - limbR) * 2.8) * 0.56 + exp(-max(0.0, dist2d - limbR) * 6.8) * 0.52;
+    float corona = exp(-max(0.0, dist2d - limbR) * 3.2) * 0.46 + exp(-max(0.0, dist2d - limbR) * 7.4) * 0.40;
     float rays = 0.84 + 0.16 * fbm3(vec3(vLocal * 2.6, uTime * 0.22));
     // Аккуратные дифракционные лучики звезды без слепящего засвета
-    float ax = exp(-abs(vLocal.y) * 11.0) * exp(-abs(vLocal.x) * 1.5);
-    float ay = exp(-abs(vLocal.x) * 11.0) * exp(-abs(vLocal.y) * 1.5);
-    float flare = (ax + ay) * (0.24 + uHighlight * 0.26);
-    haloCol = mix(uAtmoCol, vec3(1.0, 0.96, 0.88), 0.32) * (corona * rays + flare);
-    haloA = clamp((corona * 0.72 + flare * 0.72), 0.0, 0.90);
+    float ax = exp(-abs(vLocal.y) * 12.0) * exp(-abs(vLocal.x) * 1.65);
+    float ay = exp(-abs(vLocal.x) * 12.0) * exp(-abs(vLocal.y) * 1.65);
+    float flare = (ax + ay) * (0.20 + uHighlight * 0.26);
+    haloCol = mix(uAtmoCol, vec3(1.0, 0.96, 0.88), 0.28) * (corona * rays + flare);
+    haloA = clamp((corona * 0.68 + flare * 0.68), 0.0, 0.86);
   } else {
     float atmGlow = exp(-max(0.0, dist2d - limbR) * 7.2) * (0.34 + uHighlight * 0.24);
     haloCol = uAtmoCol * atmGlow * 1.06;
@@ -220,12 +220,12 @@ void main() {
 
     if (uKind == 10) {
       // 3D кипящая звезда (конвективные гранулы + протуберанцы + потемнение к краю; pow защищён от NaN на D3D11!)
-      float gran = fbm3(P * 5.2 + seedVec + vec3(uTime * 0.22, -uTime * 0.15, 0.0));
-      float flareN = ridged3(P * 3.4 - vec3(uTime * 0.18));
-      float limb = pow(max(1e-4, ndv), 0.42);
-      vec3 sc = mix(uColB, uColA, clamp(gran * 0.82 + flareN * 0.42, 0.0, 1.0));
-      sc = mix(sc, vec3(1.0, 0.98, 0.92), smoothstep(0.60, 0.94, gran + flareN * 0.34));
-      sphereCol = sc * (0.88 + 1.05 * limb) + uAtmoCol * fres * 0.9;
+      float gran = fbm3(P * 5.4 + seedVec + vec3(uTime * 0.22, -uTime * 0.15, 0.0));
+      float flareN = ridged3(P * 3.6 - vec3(uTime * 0.18));
+      float limb = pow(max(1e-4, ndv), 0.45);
+      vec3 sc = mix(uColB, uColA, clamp(gran * 0.84 + flareN * 0.40, 0.0, 1.0));
+      sc = mix(sc, vec3(1.0, 0.97, 0.92), smoothstep(0.66, 0.96, gran + flareN * 0.30) * 0.58);
+      sphereCol = sc * (0.64 + 0.76 * limb) + uAtmoCol * fres * 0.56;
     } else {
       float f0 = fbm3(P * 3.2 + seedVec);
       float f1 = fbm3(P * 8.4 + seedVec * 1.3);
@@ -357,7 +357,28 @@ function link(gl, vsSrc, fsSrc, uniformNames) {
   return { prog, u };
 }
 
-/** Определяет выразительный 3D-визуал небесного тела системы на карте сектора (главная планета, газовый гигант с кольцами, кипящая звезда или чёрная дыра). */
+/** Возвращает 3D-визуал главного светила системы (звезда или чёрная дыра) для отдалённого обзора сектора. */
+export function resolveSectorStarSpec(s, { lost = false } = {}) {
+  const actorStar = s.actor?.items && typeof s.actor.items.find === "function"
+    ? s.actor.items.find(i => i?.type === "celestialBody" && i.system?.bodyType === "star")
+    : null;
+  const starCls = actorStar?.system?.starClass || s.starClass || "yellowDwarf";
+  if (starCls === "blackHole") {
+    return resolvePlanet3DSpec({ id: s.id, name: s.name, bodyType: "star", starClass: "blackHole" }, { asStar: true, lost: false });
+  }
+  const spec = resolvePlanet3DSpec({
+    id: actorStar?.id || s.id,
+    name: actorStar?.name || s.name,
+    bodyType: "star",
+    starClass: lost ? "redDwarf" : starCls
+  }, { asStar: true, lost: false });
+  if (lost) {
+    return { ...spec, colA: [0.82, 0.30, 0.18], colB: [0.42, 0.08, 0.06], atmo: [0.76, 0.24, 0.16] };
+  }
+  return spec;
+}
+
+/** Определяет выразительный 3D-визуал небесного тела системы на карте сектора (главная планета при приближении, газовый гигант с кольцами, звезда или чёрная дыра). */
 export function resolveSectorBodySpec(s, { lost = false } = {}) {
   const starCls = s.starClass || "yellowDwarf";
   if (starCls === "blackHole") {
@@ -445,18 +466,20 @@ export class SectorBodiesGL {
     this._specCache = new Map();
   }
 
-  _getSpec(s, lost) {
-    const key = `${s.id}:${s.role || ""}:${s.starClass || ""}:${lost ? 1 : 0}:${s.actor?.items?.contents?.length ?? ""}`;
+  _getSpec(s, lost, mode = "planet") {
+    const key = `${mode}:${s.id}:${s.role || ""}:${s.starClass || ""}:${lost ? 1 : 0}:${s.actor?.items?.contents?.length ?? ""}`;
     let spec = this._specCache.get(key);
     if (!spec) {
-      spec = resolveSectorBodySpec(s, { lost });
-      if (this._specCache.size > 400) this._specCache.clear();
+      spec = mode === "star" ? resolveSectorStarSpec(s, { lost }) : resolveSectorBodySpec(s, { lost });
+      if (this._specCache.size > 600) this._specCache.clear();
       this._specCache.set(key, spec);
     }
     return spec;
   }
 
-  /** Рендерит все видимые 3D-звёзды, чёрные дыры и главные планеты сектора в HDR FBO (от дальних к ближним). */
+  /** Рендерит все видимые 3D-звёзды, чёрные дыры и главные планеты сектора в HDR FBO (от дальних к ближним).
+   *  При отдалении (обзор сектора) отображаются главные светила систем (звёзды/чёрные дыры),
+   *  а при приближении камеры плавно проступают главные планеты систем. */
   render(cam, A, items, timeSec, opts = {}) {
     const gl = this.gl;
     if (!items?.length) return;
@@ -466,6 +489,13 @@ export class SectorBodiesGL {
     const selId = opts.selId || "";
     const hovId = opts.hovId || "";
     const isGM = !!opts.isGM;
+
+    // LOD-переход: при отдалении — главные звёздные тела систем (starMix -> 1), при приближении — главные планеты (starMix -> 0)
+    const minD = Math.max(320, cam.minDist || 420);
+    const nearDist = minD * 1.65;
+    const farDist = minD * 2.55;
+    const rawT = Math.max(0, Math.min(1, (cam.dist - nearDist) / Math.max(1, farDist - nearDist)));
+    const starMix = rawT * rawT * (3 - 2 * rawT);
 
     // Сортируем по глубине от камеры (дальние сначала, ближние поверх)
     const drawList = [];
@@ -498,22 +528,40 @@ export class SectorBodiesGL {
     gl.uniform3fv(p.u.uCamUp, cam.up);
     gl.uniform1f(p.u.uTime, timeSec);
 
-    for (const d of drawList) {
-      const spec = this._getSpec(d.s, d.isLost);
+    const drawSpec = (d, spec, alpha, radiusScale = 1.0) => {
       const quadScale = (spec.ring || spec.kind === 10 || spec.kind === 11) ? 2.45 : 1.55;
       gl.uniform3f(p.u.uCenter, d.wx, d.wy, d.wz);
-      gl.uniform1f(p.u.uWorldRadius, d.worldR);
+      gl.uniform1f(p.u.uWorldRadius, d.worldR * radiusScale);
       gl.uniform1f(p.u.uQuadScale, quadScale);
       gl.uniform1i(p.u.uKind, spec.kind);
       gl.uniform1i(p.u.uHasRing, spec.ring ? 1 : 0);
       gl.uniform1i(p.u.uShattered, spec.shattered ? 1 : 0);
       gl.uniform1f(p.u.uSeed, spec.seed);
-      gl.uniform1f(p.u.uAlpha, d.alpha);
+      gl.uniform1f(p.u.uAlpha, alpha);
       gl.uniform1f(p.u.uHighlight, d.hi);
       gl.uniform3fv(p.u.uColA, spec.colA);
       gl.uniform3fv(p.u.uColB, spec.colB);
       gl.uniform3fv(p.u.uAtmoCol, spec.atmo);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
+    };
+
+    for (const d of drawList) {
+      if (starMix >= 0.995) {
+        const starSpec = this._getSpec(d.s, d.isLost, "star");
+        drawSpec(d, starSpec, d.alpha, starSpec.kind === 11 ? 1.0 : 0.86);
+      } else if (starMix <= 0.005) {
+        const bodySpec = this._getSpec(d.s, d.isLost, "planet");
+        drawSpec(d, bodySpec, d.alpha, 1.0);
+      } else {
+        const bodySpec = this._getSpec(d.s, d.isLost, "planet");
+        const starSpec = this._getSpec(d.s, d.isLost, "star");
+        if (bodySpec.kind === starSpec.kind && bodySpec.key === starSpec.key) {
+          drawSpec(d, starSpec, d.alpha, starSpec.kind === 11 ? 1.0 : (1.0 - starMix * 0.14));
+        } else {
+          drawSpec(d, bodySpec, d.alpha * (1.0 - starMix), 1.0);
+          drawSpec(d, starSpec, d.alpha * starMix, starSpec.kind === 11 ? 1.0 : 0.86);
+        }
+      }
     }
     gl.bindVertexArray(null);
   }

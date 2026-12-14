@@ -956,16 +956,30 @@ function initHost(host) {
       D.body = hit.id;
       D.sel = { kind: "system", id: S3D.actorId };
       S3D.lastSyncedBodyId = hit.id;
-      system3DFocusBody(hit.id, 520);
+      if (S3D.focusBodyId && S3D.focusBodyId !== hit.id) S3D.focusBodyId = "";
       CB.refresh();
     } else if (hit?.kind === "ship") {
       D.sel = { kind: "ship", id: hit.id };
       CB.refresh();
     } else if (D.body || S3D.focusBodyId) {
+      const wasFocused = !!S3D.focusBodyId;
       D.body = null;
       S3D.focusBodyId = "";
       S3D.lastSyncedBodyId = "";
-      system3DFit();
+      if (wasFocused) system3DFit();
+      CB.refresh();
+    }
+  });
+
+  stage.addEventListener("dblclick", ev => {
+    ev.stopPropagation();
+    const r = stage.getBoundingClientRect();
+    const hit = hitTest(ev.clientX - r.left, ev.clientY - r.top);
+    if (hit?.kind === "body") {
+      D.body = hit.id;
+      D.sel = { kind: "system", id: S3D.actorId };
+      S3D.lastSyncedBodyId = hit.id;
+      system3DFocusBody(hit.id, 520);
       CB.refresh();
     }
   });
@@ -1085,15 +1099,13 @@ function renderFrame(now, dt) {
     });
   }
 
-  // Сохраняем свежие 3D-координаты тел и плавно сопровождаем выбранную планету (Rogue Trader close-up!)
+  // Сохраняем свежие 3D-координаты тел; сопровождаем планету только после явного приближения (двойной клик или кнопка «Приблизить»)
   S3D.bodyPosMap.clear();
   for (const it of bodies3D) S3D.bodyPosMap.set(it.id, { pos: it.pos, r: it.r, isStar: it.isStar });
-  if (D.body && D.body !== S3D.lastSyncedBodyId && S3D.bodyPosMap.has(D.body)) {
-    S3D.lastSyncedBodyId = D.body;
-    system3DFocusBody(D.body, 520);
-  } else if (!D.body && S3D.lastSyncedBodyId) {
-    S3D.lastSyncedBodyId = "";
-    if (S3D.focusBodyId) { S3D.focusBodyId = ""; system3DFit(); }
+  if (D.body !== S3D.lastSyncedBodyId) {
+    S3D.lastSyncedBodyId = D.body || "";
+    if (!D.body && S3D.focusBodyId) { S3D.focusBodyId = ""; system3DFit(); }
+    else if (D.body && S3D.focusBodyId && S3D.focusBodyId !== D.body) { S3D.focusBodyId = ""; }
   }
   if (S3D.focusBodyId) {
     const fInfo = S3D.bodyPosMap.get(S3D.focusBodyId);

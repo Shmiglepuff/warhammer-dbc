@@ -139,7 +139,8 @@ export async function onMapClick(p, t) {
     if (!editing() && t?.k === "ship") { pickShip(t.id); return; }
     if (!editing() && t?.k === "system") {
       if (D.course) { await setCourse(D.course, t.id, false); return; }
-      await enterSystem(t.id);
+      D.inspCollapsed = false;
+      select("system", t.id);
       return;
     }
     if (!t || t.k === "vtx") { if (!t) select(null); return; }

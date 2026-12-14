@@ -106,6 +106,13 @@ float ridgedFbm(vec2 p) {
   return v;
 }
 
+float curtainNoise(vec2 p) {
+  float n1 = 1.0 - abs(vnoise(p) * 2.0 - 1.0);
+  mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+  float n2 = 1.0 - abs(vnoise(rot * p * 2.15 + vec2(13.7, 27.1)) * 2.0 - 1.0);
+  return (n1 * n1 * n1) * 0.58 + (n2 * n2 * n2) * 0.42;
+}
+
 void main() {
   vec2 ndc = vUv * 2.0 - 1.0;
   vec3 rd = normalize(uCamFwd + uCamRight * (ndc.x * uAspect * uTanHalfY) + uCamUp * (ndc.y * uTanHalfY));
@@ -114,22 +121,21 @@ void main() {
   vec3 accum = vec3(0.0);
   float trans = 1.0;
 
-  // Дальний глубокий фон космоса с едва уловимым градиентом
+  // Глубокий чистый космос без мутной молочной дымки
   float skyGrad = clamp(0.5 + rd.y * 0.45, 0.0, 1.0);
-  vec3 bgBase = mix(uBgColor * 0.72, uBgColor * 1.25 + uArmColor * 0.028, skyGrad);
+  vec3 bgBase = mix(uBgColor * 0.62, uBgColor * 1.06, skyGrad);
 
-  // Быстрый 2-слойный 3D-параллакс галактического диска + точный аналитический слой зон на y=0
-  // (в ~15× быстрее 14-шагового реймарчинга при отдалении и абсолютно без диагонального «мыла»!)
+  // Быстрый 2-слойный галактический диск + аналитический слой y=0 + 3D вертикальные сияния-завесы вверх (+y) для зон
   float seedAng = fract(uSeed * 0.00137) * 6.28318;
   vec2 seedOff = vec2(fract(uSeed * 0.0193) * 37.0, fract(uSeed * 0.0317) * 41.0);
   float tAnim = uTime * 0.014;
-  float slabH = uDiskScale * 0.028;
+  float slabH = uDiskScale * 0.026;
 
   if (rd.y < -0.012) {
     float invDy = 1.0 / rd.y;
     float grazing = smoothstep(0.015, 0.16, -rd.y);
 
-    // 2 глубинных слоя спирального диска (верхний и нижний) дают живой 3D-параллакс без ступенек
+    // 2 глубинных слоя спирального диска — концентрированное ядро и глубокий тёмный космос вокруг
     for (int i = 0; i < 2; i++) {
       float yOff = (i == 0) ? (slabH * 0.55) : (-slabH * 0.55);
       float tL = (yOff - ro.y) * invDy;
@@ -138,62 +144,62 @@ void main() {
       vec2 p = hitXZ / uDiskScale;
       vec2 g = p - vec2(0.06, -0.05);
       float r = length(g);
-      if (r > 2.38) continue;
+      if (r > 1.08) continue;
 
-      float radialEnv = exp(-r * r * 1.02) * (1.0 - smoothstep(0.32, 2.35, r));
+      float radialEnv = exp(-r * r * 4.2) * (1.0 - smoothstep(0.18, 1.04, r));
       float ang = atan(g.y, g.x) + seedAng;
       float twist = log(r + 0.20) * (2.75 * max(0.18, uSpiralGain));
       float armWave1 = 0.5 + 0.5 * cos(2.0 * (ang + twist));
       float armWave2 = 0.5 + 0.5 * cos(3.0 * (ang + twist * 0.84) + 1.5);
       float armMask = mix(
-        0.48,
-        pow(max(1e-4, armWave1), 2.15) * 0.86 + pow(max(1e-4, armWave2), 2.6) * 0.38,
+        0.44,
+        pow(max(1e-4, armWave1), 2.35) * 0.88 + pow(max(1e-4, armWave2), 2.8) * 0.36,
         clamp(uSpiralGain, 0.0, 1.0)
       );
 
       vec2 layerShift = (i == 0) ? vec2(0.08, -0.06) : vec2(-0.11, 0.09);
-      vec2 nUv = g * 3.35 + seedOff + layerShift + vec2(tAnim, -tAnim * 0.65);
+      vec2 nUv = g * 3.55 + seedOff + layerShift + vec2(tAnim, -tAnim * 0.65);
       vec2 dWarpUv = vec2(fbm(nUv * 1.25), fbm(nUv * 1.25 + vec2(5.2, 1.3)));
-      float nCloud = fbm(nUv + dWarpUv * 1.08);
-      float nFine = ridgedFbm(nUv * 2.85 - dWarpUv * 0.82);
-      float dustLane = smoothstep(0.30, 0.74, fbm(nUv * 3.25 + dWarpUv * 0.90 + vec2(3.4, -2.1)));
+      float nCloud = fbm(nUv + dWarpUv * 1.05);
+      float nFine = ridgedFbm(nUv * 2.95 - dWarpUv * 0.82);
+      float dustLane = smoothstep(0.28, 0.72, fbm(nUv * 3.35 + dWarpUv * 0.90 + vec2(3.4, -2.1)));
 
-      float coreGlow = exp(-r * r * 7.2) * (0.52 + 0.48 * nCloud);
-      float wisp = smoothstep(0.24, 0.82, nCloud * 0.48 + nFine * 0.56);
-      float nebulaDens = radialEnv * armMask * wisp * mix(1.0, 0.12, dustLane * 0.84);
+      float coreGlow = exp(-r * r * 14.0) * (0.40 + 0.60 * nCloud);
+      float wisp = smoothstep(0.40, 0.88, nCloud * 0.44 + nFine * 0.58);
+      float nebulaDens = radialEnv * armMask * wisp * mix(1.0, 0.06, dustLane * 0.90);
 
-      float layerW = (i == 0) ? 0.62 : 0.48;
-      vec3 galCol = mix(uArmColor * 0.88, uCoreColor * 1.22, clamp(coreGlow * 1.35 + nFine * 0.34, 0.0, 1.0));
-      vec3 emit = galCol * (nebulaDens * 0.56 + coreGlow * 0.34) * uNebulaGain * layerW * grazing;
-      float ext = (nebulaDens * 0.42 + dustLane * 0.62 * radialEnv) * layerW * grazing;
+      float layerW = (i == 0) ? 0.48 : 0.38;
+      vec3 galCol = mix(uArmColor * 0.68, uCoreColor * 0.96, clamp(coreGlow * 1.55 + nFine * 0.26, 0.0, 1.0));
+      vec3 emit = galCol * (nebulaDens * 0.14 + coreGlow * 0.14) * uNebulaGain * layerW * grazing;
+      float ext = (nebulaDens * 0.28 + dustLane * 0.52 * radialEnv) * layerW * grazing;
 
       accum += trans * emit;
       trans *= exp(-ext);
     }
 
-    // Точное пересечение с галактической плоскостью y = 0 (маяк, все космические зоны и ореолы звёзд — 1 проход на пиксель!)
+    // Точное пересечение с галактической плоскостью y = 0 (маяк, провал тьмы, базовая детализация зон и ореолы звёзд)
     float tPlane = -ro.y * invDy;
     if (tPlane > 8.0 && tPlane < uDiskScale * 9.0) {
       vec2 hitXZ = (ro + rd * tPlane).xz;
 
-      // Вращающийся луч Маяка Навигаторов / Астрономикона (сильнее в M41, с лёгким мерцанием в Нигилусе M42)
+      // Сфокусированный луч Маяка Навигаторов / Астрономикона (тонкий луч без мутного пятна)
       if (uBeaconPos.z > 0.01) {
-        vec2 bd = (hitXZ - uBeaconPos.xy) / (uDiskScale * 0.52);
+        vec2 bd = (hitXZ - uBeaconPos.xy) / (uDiskScale * 0.32);
         float br2 = dot(bd, bd);
-        if (br2 < 4.2) {
+        if (br2 < 3.6) {
           float bR = sqrt(br2);
           float bAng = atan(bd.y, bd.x);
-          float bN = 0.76 + 0.24 * vnoise(bd * 6.5 + seedOff);
+          float bN = 0.78 + 0.22 * vnoise(bd * 6.5 + seedOff);
           float bFlicker = mix(0.84 + 0.16 * sin(uTime * 4.3 + sin(uTime * 1.9) * 2.0), 1.0, smoothstep(0.55, 0.95, uBeaconPos.z));
           float sCone = sin(bAng - uTime * 0.42);
-          float sweepCone = exp(-(sCone * sCone) * 22.0) * smoothstep(0.05, 0.22, bR) * exp(-bR * 1.65);
-          float bCore = exp(-br2 * 2.8) * bN;
+          float sweepCone = exp(-(sCone * sCone) * 64.0) * smoothstep(0.06, 0.24, bR) * exp(-bR * 2.35);
+          float bCore = exp(-br2 * 4.2) * bN;
           vec3 bCol = mix(uCoreColor, vec3(0.76, 0.92, 1.0), 0.35);
-          accum += trans * bCol * (bCore * 0.28 + sweepCone * 0.44) * uBeaconPos.z * bFlicker * grazing;
+          accum += trans * bCol * (bCore * 0.14 + sweepCone * 0.16) * uBeaconPos.z * bFlicker * grazing;
         }
       }
 
-      // Динамические космические зоны + встроенный гравитационный провал тьмы вокруг Чёрных Дыр (mt.z > 1.5)
+      // Базовый слой космических зон на y = 0 (тьма Чёрных Дыр, молнии варп-штормов, дымка основания)
       float voidCut = 1.0;
       if (uZoneCount > 0) {
         vec3 zEmit = vec3(0.0);
@@ -229,11 +235,11 @@ void main() {
             vec2 swUv = vec2(cos(swirlAng), sin(swirlAng)) * (qLen * 2.05) + zDom * 1.15 + vec2(mt.w * 5.1, uTime * 0.038);
             float fil = ridgedFbm(swUv * 1.42);
             float arc = ridgedFbm(swUv * 3.05 - vec2(uTime * 0.09, -uTime * 0.07));
-            float crack = pow(max(1e-4, clamp(fil, 0.0, 1.0)), 2.65) + pow(max(1e-4, clamp(arc, 0.0, 1.0)), 4.2) * 0.70;
-            float vein = smoothstep(0.24, 0.80, fil);
+            float crack = pow(max(1e-4, clamp(fil, 0.0, 1.0)), 2.8) + pow(max(1e-4, clamp(arc, 0.0, 1.0)), 4.4) * 0.65;
+            float vein = smoothstep(0.28, 0.82, fil);
             float darkSmoke = smoothstep(0.22, 0.72, zWarp);
-            vec3 stormCol = mix(uZoneCol[z] * 0.62, uRiftColor * 1.48, vein);
-            stormCol = mix(stormCol, vec3(1.0, 0.86, 0.96), clamp(crack * 0.78, 0.0, 1.0));
+            vec3 stormCol = mix(uZoneCol[z] * 0.58, uRiftColor * 1.42, vein);
+            stormCol = mix(stormCol, vec3(1.0, 0.86, 0.96), clamp(crack * 0.72, 0.0, 1.0));
             // Электрические вспышки ветвящихся варп-молний внутри шторма
             float tSlot = floor(uTime * 0.85 + mt.w * 11.0);
             float tFrac = fract(uTime * 0.85 + mt.w * 11.0);
@@ -241,10 +247,10 @@ void main() {
             float flashEnv = slotOn * exp(-tFrac * 7.2) * smoothstep(0.0, 0.055, tFrac);
             vec2 boltOrg = (vec2(hash21(vec2(tSlot, mt.w * 19.0)), hash21(vec2(tSlot + 3.1, mt.w * 29.0))) - 0.5) * 1.15;
             float boltMask = (1.0 - smoothstep(0.05, 0.62, length(q - boltOrg))) * flashEnv;
-            float boltCore = pow(max(1e-4, clamp(arc, 0.0, 1.0)), 6.2) * 3.6 + pow(max(1e-4, clamp(fil, 0.0, 1.0)), 3.8) * 1.15;
+            float boltCore = pow(max(1e-4, clamp(arc, 0.0, 1.0)), 6.2) * 3.4 + pow(max(1e-4, clamp(fil, 0.0, 1.0)), 3.8) * 1.05;
             vec3 boltCol = mix(uRiftColor * 1.65, vec3(1.0, 0.92, 1.0), 0.72) * boltCore * boltMask;
-            zEmit += (stormCol * (vein * 0.34 + crack * 1.38) + boltCol) * mask * riftScale;
-            zExt += mask * (0.72 + darkSmoke * 1.45 * riftScale);
+            zEmit += (stormCol * (vein * 0.06 + crack * 0.34) + boltCol) * mask * riftScale;
+            zExt += mask * (0.34 + darkSmoke * 0.72 * riftScale);
           } else if (kind == 2) {
             // Мёртвая пустота / гравитационный провал Чёрной Дыры: глубокая обсидиановая тьма (поглощает свет и звёзды)
             float absMask = (1.0 - smoothstep(0.14, 1.16, dWarp)) * grazing;
@@ -252,28 +258,26 @@ void main() {
             zExt += edgeFeather * absMask * 9.2;
             float rim = (1.0 - smoothstep(0.76, 1.22, dWarp)) * smoothstep(0.44, 0.86, dWarp) * grazing;
             vec3 rimCol = mix(uArmColor * 0.09, uCoreColor * 0.07, 0.55);
-            zEmit += rimCol * rim * 0.16;
+            zEmit += rimCol * rim * 0.14;
           } else if (kind == 3) {
             float ridge1 = ridgedFbm(zUv * 2.25 + zDom * 0.95 + vec2(tAnim * 0.65));
-            float ridge2 = ridgedFbm(zUv * 5.2 - zDom * 0.75);
             float dustZ = smoothstep(0.34, 0.76, fbm(zUv * 3.8 + zDom * 1.05));
-            float wisps = smoothstep(0.26, 0.84, ridge1 * 0.56 + ridge2 * 0.36 + zWarp * 0.26) * mix(1.0, 0.24, dustZ);
-            float rimA = (1.0 - smoothstep(0.65, 1.18, dWarp)) * smoothstep(0.32, 0.78, dWarp) * (0.5 + 0.5 * ridge2);
-            vec3 nebCol = mix(uZoneCol[z] * 0.68, uZoneCol[z] * 1.56 + vec3(0.16, 0.22, 0.30), wisps);
-            zEmit += nebCol * mask * (0.12 + wisps * 0.58 + rimA * 0.34);
-            zExt += mask * (0.34 + dustZ * 0.58);
+            float wisps = smoothstep(0.36, 0.88, ridge1 * 0.76 + zWarp * 0.24) * mix(1.0, 0.24, dustZ);
+            vec3 nebCol = mix(uZoneCol[z] * 0.65, uZoneCol[z] * 1.38 + vec3(0.12, 0.20, 0.28), wisps);
+            zEmit += nebCol * mask * (0.02 + wisps * 0.12);
+            zExt += mask * (0.16 + dustZ * 0.28);
           } else if (kind == 4) {
-            float wispX = smoothstep(0.28, 0.82, fbm(zUv * 2.0 - vec2(tAnim)));
-            zEmit += uZoneCol[z] * mask * (0.16 + wispX * 0.34);
+            float wispX = smoothstep(0.34, 0.86, fbm(zUv * 2.0 - vec2(tAnim)));
+            zEmit += uZoneCol[z] * mask * (0.03 + wispX * 0.09);
           } else if (kind == 5) {
-            zEmit += uZoneCol[z] * mask * 0.14;
+            zEmit += uZoneCol[z] * mask * 0.12;
           }
         }
         accum = accum * exp(-zExt * 1.15) + zEmit;
         trans *= exp(-zExt * 1.35);
       }
 
-      // Локальная подсветка пыли вокруг звёздных систем
+      // Локальная деликатная подсветка пыли вокруг звёздных систем
       if (uLightCount > 0) {
         vec3 starPools = vec3(0.0);
         for (int i = 0; i < ${MAX_LIGHTS}; i++) {
@@ -282,10 +286,105 @@ void main() {
           vec2 d = hitXZ - lp.xy;
           float r2 = dot(d, d) / max(1200.0, lp.z * lp.z);
           if (r2 < 4.5) {
-            starPools += uLightCol[i] * exp(-r2 * 2.4) * lp.w;
+            starPools += uLightCol[i] * exp(-r2 * 2.6) * lp.w;
           }
         }
-        accum += starPools * (0.07 + 0.055 * uNebulaGain) * voidCut * grazing;
+        accum += starPools * (0.032 + 0.024 * uNebulaGain) * voidCut * grazing;
+      }
+    }
+
+    // Объёмные 3D-сияния (чёткие воздушные завесы вверх по +y) над туманностями, варп-штормами и ксено-зонами
+    // Оптимизация 60 FPS: аналитический отсекающий тест цилиндра зоны (0 затрат за пределами зон!)
+    if (uZonesOn > 0.5 && uZoneCount > 0) {
+      float auroraH = uDiskScale * 0.138;
+      float tTop = max(8.0, (auroraH - ro.y) * invDy);
+      float tBot = (-uDiskScale * 0.010 - ro.y) * invDy;
+      if (tBot > tTop && tTop < uDiskScale * 9.0) {
+        vec2 pTop = (ro + rd * tTop).xz;
+        vec2 pBot = (ro + rd * tBot).xz;
+        float yTop = ro.y + rd.y * tTop;
+        float yBot = ro.y + rd.y * tBot;
+        float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+        float subJit = 0.5 + (ign - 0.5) * 0.22;
+        vec3 auroraEmit = vec3(0.0);
+
+        for (int z = 0; z < ${MAX_ZONES}; z++) {
+          if (z >= uZoneCount) break;
+          vec4 mt = uZoneMeta[z];
+          int kind = int(mt.x + 0.5);
+          if (kind != 1 && kind != 3 && kind != 4) continue;
+          vec4 pr = uZonePosRad[z];
+          float ca = cos(mt.y), sa = sin(mt.y);
+          vec2 rad = max(pr.zw, vec2(24.0));
+          vec2 dTop = pTop - pr.xy;
+          vec2 dBot = pBot - pr.xy;
+          vec2 qTop = vec2(dTop.x * ca - dTop.y * sa, dTop.x * sa + dTop.y * ca) / rad;
+          vec2 qBot = vec2(dBot.x * ca - dBot.y * sa, dBot.x * sa + dBot.y * ca) / rad;
+          vec2 qSeg = qBot - qTop;
+          float segLen2 = dot(qSeg, qSeg);
+          float uNear = (segLen2 > 1e-5) ? clamp(-dot(qTop, qSeg) / segLen2, 0.0, 1.0) : 0.5;
+          vec2 qNear = qTop + qSeg * uNear;
+          float qMin2 = dot(qNear, qNear);
+          if (qMin2 > 1.85) continue;
+
+          float u0 = 0.0;
+          float u1 = 1.0;
+          if (segLen2 > 1e-4) {
+            float halfSpan = sqrt(max(0.0, (1.85 - qMin2) / segLen2));
+            u0 = max(0.0, uNear - halfSpan);
+            u1 = min(1.0, uNear + halfSpan);
+          }
+          float spanU = u1 - u0;
+          if (spanU <= 0.004) continue;
+
+          float ds = spanU * (2.25 / 14.0) * min(1.0, mt.z) * grazing;
+          float hScale = (kind == 4) ? 0.76 : 1.0;
+          float riftScale = (kind == 1) ? clamp(uEraRift, 0.16, 1.65) : 1.0;
+          vec2 zSeed = vec2(mt.w * 7.3, mt.w * 11.7);
+
+          for (int s = 0; s < 14; s++) {
+            float u = mix(u0, u1, (float(s) + subJit) / 14.0);
+            float yFrac = clamp(mix(yTop, yBot, u) / auroraH, 0.0, 1.0);
+            vec2 q = mix(qTop, qBot, u);
+            float q2 = dot(q, q);
+            if (q2 > 1.78) continue;
+
+            float hVar = (0.50 + 0.50 * vnoise(q * 2.5 + zSeed + vec2(tAnim * 0.55, 0.0))) * hScale;
+            float hNorm = yFrac / max(0.24, hVar);
+            if (hNorm >= 1.0) continue;
+
+            float vProf = smoothstep(0.0, 0.12, hNorm) * (1.0 - smoothstep(0.18, 1.0, hNorm));
+            float qLen = sqrt(q2);
+            float edgeN = vnoise(q * 2.6 + zSeed * 1.3);
+            float radMask = 1.0 - smoothstep(0.18, 1.16, qLen + (edgeN - 0.5) * 0.44);
+            if (radMask <= 0.002) continue;
+
+            float w = vProf * radMask * ds;
+            if (kind == 1) {
+              float swA = atan(q.y, q.x) + (0.78 / (qLen + 0.58)) + uTime * 0.042;
+              vec2 pA = vec2(cos(swA), sin(swA)) * (qLen * 2.25) + zSeed + vec2(uTime * 0.024 + yFrac * 0.06, -yFrac * 0.05);
+              float rib = smoothstep(0.24, 0.88, curtainNoise(pA * 1.50));
+              float coreRib = pow(max(1e-4, rib), 2.2);
+              vec3 aCol = mix(uZoneCol[z] * 0.72, uRiftColor * 1.52, rib);
+              aCol = mix(aCol, vec3(1.0, 0.84, 0.95), coreRib * 0.42 * (1.0 - hNorm * 0.7));
+              auroraEmit += aCol * (rib * 0.34 + coreRib * 0.56) * w * riftScale;
+            } else if (kind == 3) {
+              vec2 pN = q * vec2(3.25, 2.65) + zSeed + vec2(tAnim * 1.05 + yFrac * 0.05, -tAnim * 0.70);
+              float rib = smoothstep(0.22, 0.86, curtainNoise(pN));
+              float coreRib = pow(max(1e-4, rib), 2.0);
+              vec3 aCol = mix(uZoneCol[z] * 0.74, uZoneCol[z] * 1.56 + vec3(0.14, 0.28, 0.40), rib);
+              aCol = mix(aCol, vec3(0.78, 0.95, 1.0), coreRib * 0.36 * (1.0 - hNorm * 0.65));
+              auroraEmit += aCol * (rib * 0.38 + coreRib * 0.52) * w;
+            } else {
+              vec2 pX = q * vec2(3.05, 2.65) + zSeed + vec2(-tAnim * 0.85, tAnim * 0.55 + yFrac * 0.04);
+              float rib = smoothstep(0.22, 0.86, curtainNoise(pX));
+              float coreRib = pow(max(1e-4, rib), 2.0);
+              vec3 aCol = mix(uZoneCol[z] * 0.78, uZoneCol[z] * 1.54 + vec3(0.10, 0.26, 0.12), rib);
+              auroraEmit += aCol * (0.06 + rib * 0.44 + coreRib * 0.36) * w;
+            }
+          }
+        }
+        accum += auroraEmit;
       }
     }
   }
@@ -437,7 +536,7 @@ void main() {
     float dustSz = clamp((-rawSz * 460.0 / clip.w) * uDpr, 1.2, 7.5 * uDpr);
     gl_PointSize = dustSz;
     vColor = mix(starPalette(aAttr.y), uStarTint, 0.45);
-    vAlpha = 0.024 * (0.45 + 0.55 * seed) * zoneAtten;
+    vAlpha = 0.011 * (0.45 + 0.55 * seed) * zoneAtten;
     return;
   }
 
