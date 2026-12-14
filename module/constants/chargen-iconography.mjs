@@ -164,7 +164,7 @@ export const CHARGEN_ARCHETYPE_ICONS = {
   techmarine: "cog", sorcerer: "sorcery", apostate: "brokenAquila",
   heresiarch: "sermonChaos", renegade: "chain", pirate: "ship", savage: "claws",
   noble: "crown", skitarii: "skitarii", heretek: "cog", witch: "witch",
-  renegadePsyker: "eyeFlame", numen: "fate",
+  renegadePsyker: "eyeFlame", numen: "fate", assassin: "dagger",
   aelEshairr: "ranger", aelAnherit: "mercenary", aelAnrathe: "corsair",
   aelBrathai: "diplomat", aelManuidra: "dagger", aelDhan: "banner",
   aelRiossaibha: "dream", aelAethLira: "eldarCrown", aelEsdainn: "warlock",

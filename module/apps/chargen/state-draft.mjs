@@ -133,7 +133,7 @@ export class CharGenStateDraftMixin {
     if (this._noAlign()) return list;
     return list.filter(([key, a]) => {
       if (this.S.align === "loyalist") {
-        if (!key.startsWith("loyal") && key !== "skitarii") return false;
+        if (!key.startsWith("loyal") && key !== "skitarii" && key !== "assassin" && !a?.allowLoyalist) return false;
         if (key === "loyal24" && this.S.cultLegion !== "GK" && this.S.legion !== "GK") return false;
       } else {
         if (key.startsWith("loyal")) return false;

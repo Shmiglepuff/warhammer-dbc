@@ -22,6 +22,8 @@ import {
 } from "../module/constants/death-cult.mjs";
 import { eliteEmblemKey } from "../module/constants/elite-icons.mjs";
 import { archetypeArtKey } from "../module/constants/archetype-art.mjs";
+import { archetypeIconKey } from "../module/constants/chargen-iconography.mjs";
+import { CharGenStateDraftMixin } from "../module/apps/chargen/state-draft.mjs";
 import { bestiaryArtKey, resolveBestiaryArt, BESTIARY_ART_KEYS } from "../module/constants/bestiary-portraits.mjs";
 import { checkToken, eliteReqRows, eliteCharParts, orOptions } from "../module/sheets/character/elite-requirements.mjs";
 import {
@@ -296,4 +298,23 @@ test("Death Cult Campaign Generator (4×1d10) and GM Console builtin table", asy
   assert.ok(rolled?.title && /Ячейка Культа Смерти/.test(rolled.title));
   assert.match(rolled.body, /Убежище/);
   assert.match(rolled.body, /Обряд посвящения/);
+});
+
+test("Base archetype Ассасин is available to loyalists, renegades and heretics in CharGen _archList", () => {
+  assert.equal(ARCHETYPES.assassin.allowLoyalist, true);
+  assert.equal(archetypeIconKey("assassin"), "dagger");
+
+  const listFor = (raceKey, align, subKey = "") => {
+    const ctx = { S: { raceKey, subKey, align, legion: "", cultLegion: "" }, _noAlign: () => false };
+    return CharGenStateDraftMixin.prototype._archList.call(ctx).map(([k]) => k);
+  };
+
+  for (const align of ["loyalist", "renegade", "heretic"]) {
+    for (const rk of ["human", "ratling", "harpy", "naga", "splice", "yigori"]) {
+      assert.ok(listFor(rk, align).includes("assassin"), `Expected assassin for ${rk} (${align})`);
+    }
+    for (const rk of ["ogryn", "squat", "beastman", "replicant", "astartes"]) {
+      assert.ok(!listFor(rk, align).includes("assassin"), `Expected no assassin for ${rk} (${align})`);
+    }
+  }
 });

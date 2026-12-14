@@ -32,6 +32,7 @@ const TRAIT_FX0 = { charBonusStat: "", charBonusValue: 0, armourAll: 0, fearRati
 export const DEATH_CULT_ARCHETYPE = {
   name: "Ассасин",
   race: "human",
+  allowLoyalist: true,
   book: DEATH_CULT_BOOK_KEY,
   wounds: "10+1d5",
   charBonus: { ag: 5, per: 2 },
