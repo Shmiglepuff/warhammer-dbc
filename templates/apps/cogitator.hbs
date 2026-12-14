@@ -122,7 +122,10 @@
       </section>
 
       <section class="cge-card">
-        <header class="cge-card-h"><div><h3><i class="fa-solid fa-lock"></i> Защита и взлом</h3><p>Параметры проверки Tech-Use / Security при попытке вскрыть заблокированные данные или рычаги.</p></div></header>
+        <header class="cge-card-h">
+          <div><h3><i class="fa-solid fa-lock"></i> Защита и взлом</h3><p>Параметры проверки Tech-Use / Security при попытке вскрыть заблокированные данные или рычаги.</p></div>
+          {{#if hasHackedAny}}<div class="cge-card-acts"><button type="button" class="cg-raw cge-mini-btn" data-act="reset-hacks-edit" title="Сбросить состояние «Взломан» и снова заблокировать когитатор"><i class="fa-solid fa-lock"></i> Сбросить взлом{{#if hackedCount}} ({{hackedCount}}){{/if}}</button></div>{{/if}}
+        </header>
         <div class="cge-sec-grid">
           <label class="cge-check-row"><input type="checkbox" name="hackable" {{#if hackable}}checked{{/if}}/><span><b>Можно взломать</b> (кнопка «ВЗЛОМ» в консоли)</span></label>
           <label class="cge-field"><span>Уровень защиты</span><select name="security">{{#each securityOptions as |o|}}<option value="{{o.key}}" {{#if o.selected}}selected{{/if}}>{{o.label}} ({{o.modStr}})</option>{{/each}}</select></label>

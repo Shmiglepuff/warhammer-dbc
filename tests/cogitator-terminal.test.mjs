@@ -164,3 +164,52 @@ test("resolveHitScan maps core races and origins to existing scan assets", () =>
   }
   assert.equal(seenKeys.size, 11);
 });
+
+test("Cogitator hack reset button is wired in Console, Manager, and Edit-Access tab with live session sync", async () => {
+  const prevGame = globalThis.game;
+  const prevFoundry = globalThis.foundry;
+  let updatedPatch = null;
+  const fakeJournal = {
+    id: "cogTest1",
+    name: "Когитатор: Тест",
+    update: async (patch) => { updatedPatch = patch; }
+  };
+
+  try {
+    if (!globalThis.foundry) {
+      globalThis.foundry = {
+        applications: {
+          api: { ApplicationV2: class {}, HandlebarsApplicationMixin: (Base) => class extends Base {}, DialogV2: class {} },
+          sheets: { ActorSheetV2: class {}, ItemSheetV2: class {} },
+          ux: { TextEditor: { implementation: {} } }
+        },
+        utils: { mergeObject: (a, b) => ({ ...a, ...b }), deepClone: (x) => structuredClone(x) }
+      };
+    }
+    const { resetCogitatorHacks, syncSessionHackedPages } = await import("../module/apps/cogitator/console.mjs");
+
+    // Non-GM cannot reset hacks
+    globalThis.game = { user: { id: "p1", isGM: false } };
+    assert.equal(await resetCogitatorHacks(fakeJournal), false);
+    assert.equal(updatedPatch, null);
+
+    // GM resets hackedPages cleanly
+    globalThis.game = { user: { id: "gm1", isGM: true } };
+    assert.equal(await resetCogitatorHacks(fakeJournal), true);
+    assert.deepEqual(updatedPatch, { "flags.warhammer-dbc.cogitator.hackedPages": [] });
+    assert.equal(syncSessionHackedPages("cogTest1", []), false);
+  } finally {
+    globalThis.game = prevGame;
+    globalThis.foundry = prevFoundry;
+  }
+
+  const cogHbs = readFileSync(resolve(process.cwd(), "templates/apps/cogitator.hbs"), "utf8");
+  const mgrHbs = readFileSync(resolve(process.cwd(), "templates/apps/cogitator-manager.hbs"), "utf8");
+  const mgrJs = readFileSync(resolve(process.cwd(), "module/apps/cogitator/manager.mjs"), "utf8");
+  assert.ok(cogHbs.split(/\r?\n/).length < 300, "cogitator.hbs must stay < 300 LOC");
+  assert.ok(mgrHbs.split(/\r?\n/).length < 300, "cogitator-manager.hbs must stay < 300 LOC");
+  assert.ok(cogHbs.includes('data-act="reset-hacks"'), "console bar must expose reset-hacks button");
+  assert.ok(cogHbs.includes('data-act="reset-hacks-edit"'), "edit Access tab must expose reset-hacks-edit button");
+  assert.ok(mgrHbs.includes('data-reset-hack="{{c.id}}"'), "manager card must expose 1-click data-reset-hack button");
+  assert.ok(mgrJs.includes("resetCogitatorHacks"), "manager must wire resetCogitatorHacks");
+});

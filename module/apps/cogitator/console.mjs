@@ -27,6 +27,47 @@ function _getSessionEntry(journalId) {
   return st;
 }
 
+/** Синхронизирует локальный набор взломанных страниц на клиенте с мировым флагом `hackedPages`. */
+export function syncSessionHackedPages(journalId, hackedPages = []) {
+  const persisted = new Set(Array.isArray(hackedPages) ? hackedPages : []);
+  const prefix = `${journalId}:`;
+  let removedAny = false;
+  for (const [k, st] of _sessionState.entries()) {
+    if (!k.startsWith(prefix) || !st?.unlocked) continue;
+    for (const pid of [...st.unlocked]) {
+      if (!persisted.has(pid)) {
+        st.unlocked.delete(pid);
+        removedAny = true;
+      }
+    }
+  }
+  const app = _consoles.get(journalId);
+  if (app && removedAny) {
+    app.found = [];
+    app.foundPage = null;
+    app.cmdMsg = "> СИСТЕМА ЗАЩИТЫ ВОССТАНОВЛЕНА";
+  }
+  return removedAny;
+}
+
+/** Сбрасывает статус «ВЗЛОМАН» у когитатора (только ГМ) и обновляет все открытые окна. */
+export async function resetCogitatorHacks(journal) {
+  if (!globalThis.game?.user?.isGM || !journal) return false;
+  syncSessionHackedPages(journal.id, []);
+  const app = _consoles.get(journal.id);
+  if (app) {
+    app.unlocked.clear();
+    app.found = [];
+    app.foundPage = null;
+    if (app.draft) app.draft.hackedPages = [];
+    app.cmdMsg = "> СИСТЕМА ЗАЩИТЫ ВОССТАНОВЛЕНА";
+  }
+  await journal.update({ [`flags.${NS}.${FLAG}.hackedPages`]: [] });
+  if (app?.rendered) app.render(false);
+  refreshCogManager();
+  return true;
+}
+
 export class CogitatorConsole extends WhAppBase {
   static get defaultOptions() {
     return foundry.utils.mergeObject(super.defaultOptions, {
@@ -176,12 +217,7 @@ export class CogitatorConsole extends WhAppBase {
   }
   async _resetHacks() {
     if (!game.user.isGM || !this.journal) return;
-    this.unlocked.clear();
-    this.found = [];
-    this.foundPage = null;
-    await this.journal.update({ [`flags.${NS}.${FLAG}.hackedPages`]: [] });
-    this.cmdMsg = "> СИСТЕМА ЗАЩИТЫ ВОССТАНОВЛЕНА";
-    if (this.rendered) this.render(false);
+    await resetCogitatorHacks(this.journal);
   }
   async _runAction(actionId) { return runCogitatorAction(this, actionId); }
 
@@ -244,6 +280,8 @@ export class CogitatorConsole extends WhAppBase {
         ownerPlayers: game.users.filter(u => !u.isGM).map(u => ({ id: u.id, name: u.name, selected: ownerSet.has(u.id) })),
         clickableTokens: !!d.clickableTokens,
         hackable: d.hackable !== false,
+        hackedCount: Array.isArray(d.hackedPages) ? d.hackedPages.length : 0,
+        hasHackedAny: (Array.isArray(d.hackedPages) && d.hackedPages.length > 0) || this.unlocked.size > 0,
         allowPlayerSelfHack: d.allowPlayerSelfHack === true,
         infoWard: Math.max(0, Math.trunc(Number(d.infoWard) || 0)),
         securityOptions: COG_SECURITY.map(o => ({ ...o, modStr: (o.mod >= 0 ? "+" : "") + o.mod, selected: o.key === (d.security || "mid") })),
@@ -634,7 +672,18 @@ export function openCogitator(journalId, edit = false) {
 }
 
 if (typeof Hooks !== "undefined") {
-  Hooks.on("updateJournalEntry", (doc) => {
+  Hooks.on("updateJournalEntry", (doc, changes) => {
+    if (isCog(doc)) {
+      const cogFlags = changes?.flags?.[NS]?.[FLAG];
+      const flatKey = `flags.${NS}.${FLAG}.hackedPages`;
+      const hackedTouched = Boolean(
+        (cogFlags && Object.prototype.hasOwnProperty.call(cogFlags, "hackedPages"))
+        || (changes && Object.prototype.hasOwnProperty.call(changes, flatKey))
+      );
+      if (hackedTouched) {
+        syncSessionHackedPages(doc.id, getCog(doc)?.hackedPages || []);
+      }
+    }
     const app = _consoles.get(doc.id);
     if (app?.rendered && app.mode !== "edit") app.render(false);
     if (isCog(doc)) refreshCogManager();

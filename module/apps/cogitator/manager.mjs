@@ -13,7 +13,7 @@ import {
 } from "./model.mjs";
 import { safeCssColor } from "./render-text.mjs";
 import { CogCast } from "./cast.mjs";
-import { openCogitator } from "./console.mjs";
+import { openCogitator, resetCogitatorHacks } from "./console.mjs";
 import { quickGenerate } from "./generator.mjs";
 import {
   listSceneCogPins, startPinPlacement, updateSceneCogPin,
@@ -284,6 +284,17 @@ export class CogitatorManager extends WhAppBase {
       openCogitator(b.dataset.edit, true)._lastRenderPromise?.catch(() => {
         ui.notifications?.error("Не удалось открыть когитатор для правки — подробности в консоли.");
       });
+    }));
+    el.querySelectorAll("[data-reset-hack]").forEach(b => b.addEventListener("click", async () => {
+      if (!game.user.isGM) return;
+      const j = game.journal.get(b.dataset.resetHack);
+      if (!j) return;
+      const ok = await resetCogitatorHacks(j);
+      if (ok) {
+        const title = getCog(j)?.title || j.name;
+        ui.notifications?.info(`Когитатор «${title}»: взлом сброшен, защита восстановлена.`);
+        this.render(false);
+      }
     }));
     el.querySelectorAll("[data-access]").forEach(b => b.addEventListener("click", async () => {
       const j = game.journal.get(b.dataset.access); if (!j) return;

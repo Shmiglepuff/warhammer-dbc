@@ -166,6 +166,13 @@ export function wireEditListeners(app, el, rerender) {
   el.querySelector("[name=clickable-tokens]")?.addEventListener("change", e => { d.clickableTokens = e.target.checked; });
 
   // Вкладка «Доступ и владельцы» — мультивыбор игроков-владельцев, защита и бинарный кант
+  el.querySelector("[data-act=reset-hacks-edit]")?.addEventListener("click", async () => {
+    if (!game.user?.isGM) return;
+    d.hackedPages = [];
+    await app._resetHacks();
+    ui.notifications?.info("Взлом когитатора сброшен — защита восстановлена.");
+    rerender();
+  });
   el.querySelector("[name=hackable]")?.addEventListener("change", e => { d.hackable = e.target.checked; });
   el.querySelector("[name=security]")?.addEventListener("change", e => { d.security = e.target.value; });
   el.querySelector("[name=info-ward]")?.addEventListener("change", e => {

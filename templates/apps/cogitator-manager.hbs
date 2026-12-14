@@ -96,6 +96,7 @@
         <div class="cgm-actions" role="group" aria-label="Действия с {{c.title}}">
           <button type="button" class="cg-raw pri" data-open="{{c.id}}" title="Открыть консоль" aria-label="Открыть"><i class="fa-solid fa-terminal"></i></button>
           {{#if ../../isGM}}
+          {{#if c.hacked}}<button type="button" class="cg-raw on" data-reset-hack="{{c.id}}" title="Сбросить взлом (снова заблокировать)" aria-label="Сбросить взлом"><i class="fa-solid fa-lock"></i></button>{{/if}}
           <button type="button" class="cg-raw {{#if c.onScene}}on{{/if}}" data-pin="{{c.id}}" title="Поставить кнопкой на текущую сцену" aria-label="На сцену"><i class="fa-solid fa-map-pin"></i></button>
           <button type="button" class="cg-raw" data-edit="{{c.id}}" title="Редактировать" aria-label="Правка"><i class="fa-solid fa-pen"></i></button>
           <button type="button" class="cg-raw {{#if c.hasOwners}}on{{/if}}" data-owner="{{c.id}}" title="{{#if c.ownerFullNames}}Владельцы: {{c.ownerFullNames}} (настроить){{else}}Назначить игроков-владельцев{{/if}}" aria-label="Владельцы"><i class="fa-solid fa-users"></i></button>
