@@ -12,7 +12,8 @@ import { HololithCamera, MIN_PITCH, MAX_PITCH } from "../module/apps/sector/map-
 import { resolvePlanet3DSpec } from "../module/apps/sector/planet-3d.mjs";
 import { resolveSectorBodySpec, sectorBodyScreenRadius } from "../module/apps/sector/sector-bodies-gl.mjs";
 import { computeZoomLod } from "../module/apps/sector/map-overlay2d.mjs";
-import { resolveDiverseBodySpec } from "../module/apps/sector/system-3d.mjs";
+import { resolveDiverseBodySpec, GLB_MODEL_FILES, resolveGlbModelUrl } from "../module/apps/sector/system-3d.mjs";
+import { parseGlb, buildModelMatrix } from "../module/apps/sector/glb-mesh-gl.mjs";
 import { BODY_3D_MODELS, modelsForBodyType } from "../module/apps/sector/system-look.mjs";
 import { renderSystemEditorPanel } from "../module/apps/sector/system-editor.mjs";
 import { ZONE_SDF_SIZE, buildZoneSdfLayer, buildCircleSdfLayer } from "../module/apps/sector/zone-sdf.mjs";
@@ -460,5 +461,60 @@ test("21 distinct 3D models for stations, gates, hulks, anomalies and fields div
     assert.ok(html.includes("Рамилиес") && html.includes("кузница"), "Station 3D model options must render");
   } finally {
     globalThis.game = prevGame;
+  }
+});
+
+test("All 15 real Blender .glb 3D models exist, parse cleanly with baked COLOR_0 AO, and wire into system-3d", () => {
+  const entries = Object.entries(GLB_MODEL_FILES);
+  assert.equal(entries.length, 15, "Must define exactly 15 solid .glb 3D models");
+
+  const modelsDir = path.join(ROOT, "assets/sector/models");
+  for (const [key, file] of entries) {
+    const [kindStr, varStr] = key.split(":");
+    const url = resolveGlbModelUrl(Number(kindStr), Number(varStr));
+    assert.ok(url && url.endsWith(`/${file}`), `resolveGlbModelUrl(${key}) must return URL ending with /${file}`);
+
+    const fullPath = path.join(modelsDir, file);
+    assert.ok(fs.existsSync(fullPath), `Missing .glb asset on disk: ${file}`);
+    const raw = fs.readFileSync(fullPath);
+    assert.ok(raw.byteLength > 8000, `${file} is suspiciously small (${raw.byteLength} bytes)`);
+
+    const parsed = parseGlb(raw);
+    assert.ok(parsed.primitives.length >= 2, `${file} must have multi-material 3D primitives (got ${parsed.primitives.length})`);
+    let totalVerts = 0;
+    for (const p of parsed.primitives) {
+      assert.ok(p.vertCount >= 12, `${file} primitive must have >= 12 vertices`);
+      assert.equal(p.positions.length, p.vertCount * 3);
+      assert.equal(p.normals.length, p.vertCount * 3);
+      assert.equal(p.colors.length, p.vertCount * 3);
+      assert.equal(p.hasColorAttr, true, `${file} must export baked cavity AO COLOR_0 attribute`);
+      assert.ok(p.indices && p.indices.length >= 12, `${file} primitive must have triangle indices`);
+      totalVerts += p.vertCount;
+    }
+    assert.ok(totalVerts >= 500, `${file} must be a detailed 3D mesh (got ${totalVerts} verts)`);
+  }
+
+  // Чисто объёмные аномалии и космические поля (вихрь, пси-шторм, зев пустоты, туманность, радиация, водоворот) не используют .glb
+  for (const [k, v] of [[15, 0], [15, 2], [15, 3], [16, 1], [16, 2], [16, 3], [0, 0], [10, 0]]) {
+    assert.equal(resolveGlbModelUrl(k, v), null, `Volumetric/sphere (${k}:${v}) must return null GLB URL`);
+  }
+
+  // Матрица модели 3D-меша корректно переносит, масштабирует и вращает без NaN
+  const m = buildModelMatrix([10, 20, -30], 25, 0.2, 0.7, -0.1);
+  assert.equal(m.length, 16);
+  assert.equal(m[12], 10);
+  assert.equal(m[13], 20);
+  assert.equal(m[14], -30);
+  assert.equal(m[15], 1);
+  assert.ok(Array.from(m).every(Number.isFinite), "Model matrix must have finite entries");
+
+  // GLB WebGL2 шейдер соблюдает строгий smoothstep(e0 < e1) и system-3d использует depth: true
+  const glbSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/glb-mesh-gl.mjs"), "utf8");
+  const s3dSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/system-3d.mjs"), "utf8");
+  assert.match(s3dSrc, /depth:\s*true/, "system-3d.mjs must request hardware depth buffer for 3D .glb models");
+  assert.match(s3dSrc, /new GlbMeshRenderer\(gl\)/, "system-3d.mjs must instantiate GlbMeshRenderer");
+  assert.doesNotMatch(s3dSrc, /mapStation\(|mapWarpGate\(|mapDerelict\(|mapTesseract\(|mapAsteroids\(/, "Crude SDF fallbacks must be completely removed");
+  for (const mSm of glbSrc.matchAll(/smoothstep\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,/g)) {
+    assert.ok(Number(mSm[1]) < Number(mSm[2]), `Invalid smoothstep(${mSm[1]}, ${mSm[2]}) in glb-mesh-gl.mjs`);
   }
 });
