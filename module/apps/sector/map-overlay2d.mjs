@@ -827,9 +827,9 @@ export class HololithOverlay2D {
       }
     }
 
-    // ── 4. Варп-маршруты (контекстная подсветка + бегущий пунктир + микро-время в пути) ──
+    // ── 4. Варп-маршруты (контекстная подсветка + плавный бегущий пунктир + микро-время в пути) ──
     const routeByPair = new Map();
-    const dashShift = -(timeSec * 24) % 28;
+    const dashShift = -(timeSec * 10) % 28;
     const routeTimePills = [];
     for (const r of visRoutes) {
       const pa = nodes[r.a].pos, pb = nodes[r.b].pos;

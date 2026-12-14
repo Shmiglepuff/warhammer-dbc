@@ -23,6 +23,52 @@ export const ZONE_BANDS = {
 export const ZONE_ORDER = ["innerCauldron", "primaryBiosphere", "outerReaches"];
 export const MANDEVILLE_R = 690;
 
+/** Каталог 21 процедурной 3D-модели не-планетарных объектов системы (станции, врата, скитальцы, аномалии, поля). */
+export const BODY_3D_MODELS = Object.freeze({
+  station: Object.freeze([
+    { id: 0, key: "ringPort",     label: "Кольцевой порт (Империум)" },
+    { id: 1, key: "starFort",     label: "Звёздная крепость «Рамилиес»" },
+    { id: 2, key: "forgeDock",    label: "Орбитальная кузница / верфь (Механикус)" },
+    { id: 3, key: "chaosSpire",   label: "Чёрная цитадель с клинками (Хаос)" },
+    { id: 4, key: "xenosSpire",   label: "Кристальный шпиль-маяк (Ксеносы)" }
+  ]),
+  warpGate: Object.freeze([
+    { id: 0, key: "webwayArch",   label: "Врата Паутины (Двойная арка)" },
+    { id: 1, key: "necronGate",   label: "Дольмен-монолит (Некроны)" },
+    { id: 2, key: "gyroGate",     label: "Гиро-врата Археотеха" },
+    { id: 3, key: "riftGate",     label: "Расколотое Око Разлома" }
+  ]),
+  derelict: Object.freeze([
+    { id: 0, key: "cruiserWreck", label: "Разломленный имперский крейсер" },
+    { id: 1, key: "spaceHulk",    label: "Космический Скиталец (амальгама)" },
+    { id: 2, key: "xenosHusk",    label: "Ребристый остов ксено-корабля" },
+    { id: 3, key: "fortRuins",    label: "Руины орбитального форта" }
+  ]),
+  anomaly: Object.freeze([
+    { id: 0, key: "warpVortex",   label: "Вихрь Имматериума (сингулярность)" },
+    { id: 1, key: "tesseract",    label: "Хроно-тессеракт (3D-гиперкуб)" },
+    { id: 2, key: "psyMaelstrom", label: "Психический шторм (молнии)" },
+    { id: 3, key: "voidMaw",      label: "Зев Пустоты (грав-линза)" }
+  ]),
+  field: Object.freeze([
+    { id: 0, key: "asteroids",    label: "Скопление 3D-астероидов" },
+    { id: 1, key: "dustNebula",   label: "Пылевая туманность" },
+    { id: 2, key: "radiation",    label: "Радиационный шторм (Черенков)" },
+    { id: 3, key: "gravRiptide",  label: "Гравитационный водоворот" }
+  ])
+});
+
+export function modelsForBodyType(bt) {
+  if (bt === "station") return BODY_3D_MODELS.station;
+  if (bt === "warpGate") return BODY_3D_MODELS.warpGate;
+  if (bt === "derelict") return BODY_3D_MODELS.derelict;
+  if (bt === "anomaly") return BODY_3D_MODELS.anomaly;
+  if (["dustCloud", "asteroidField", "asteroidCluster", "radiationField", "gravityRiptide", "other"].includes(bt)) {
+    return BODY_3D_MODELS.field;
+  }
+  return null;
+}
+
 export const STAR_TINT = {
   yellowDwarf: "#e9c46a", orangeDwarf: "#e09a52", redDwarf: "#c8553d", whiteStar: "#e8eef8",
   blueGiant: "#7ab8f0", redGiant: "#d04c2c", supergiant: "#f6e2a6", whiteDwarf: "#d9e4f2",

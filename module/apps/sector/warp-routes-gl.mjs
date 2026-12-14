@@ -92,12 +92,12 @@ void main() {
   float glow = 1.0 - smoothstep(0.18, 1.0, across);
   float endFade = smoothstep(0.0, 0.055, vUv.x) * (1.0 - smoothstep(0.945, 1.0, vUv.x));
 
-  // Плавный струящийся поток вместо рубленного пунктира + два тонких HDR-импульса
-  float flow = 0.5 + 0.5 * sin((vUv.x * 26.0 - uTime * 2.1 + vPhase * 6.283) * 1.0);
-  float stream = 0.44 + 0.36 * smoothstep(0.22, 0.88, flow);
+  // Спокойный плавный космический поток + два медленных HDR-импульса
+  float flow = 0.5 + 0.5 * sin((vUv.x * 22.0 - uTime * 0.65 + vPhase * 6.283) * 1.0);
+  float stream = 0.48 + 0.32 * smoothstep(0.22, 0.88, flow);
 
-  float pulse1Pos = fract(uTime * 0.22 + vPhase);
-  float pulse2Pos = fract(uTime * 0.22 + vPhase + 0.5);
+  float pulse1Pos = fract(uTime * 0.08 + vPhase);
+  float pulse2Pos = fract(uTime * 0.08 + vPhase + 0.5);
   float d1 = min(abs(vUv.x - pulse1Pos), 1.0 - abs(vUv.x - pulse1Pos));
   float d2 = min(abs(vUv.x - pulse2Pos), 1.0 - abs(vUv.x - pulse2Pos));
   float pulse = exp(-d1 * d1 * 340.0) + exp(-d2 * d2 * 340.0) * 0.72;
@@ -145,9 +145,9 @@ void main() {
   vBoost = aBoost;
 
   float envelope = sin(aUv.x * 3.14159265);
-  // Плавная органическая рябь Имматериума без «рваной пилы» и ломаных зигзагов
-  float nWave = snoise(vec2(aUv.x * 5.2 - uTime * 1.35, aPhase * 9.0 + uTime * 0.55));
-  float nSub = snoise(vec2(aUv.x * 10.5 + uTime * 1.9, aPhase * 17.0)) * 0.26;
+  // Спокойное органическое дыхание Имматериума без резкой ряби и быстрого мерцания
+  float nWave = snoise(vec2(aUv.x * 5.2 - uTime * 0.42, aPhase * 9.0 + uTime * 0.18));
+  float nSub = snoise(vec2(aUv.x * 10.5 + uTime * 0.58, aPhase * 17.0)) * 0.24;
   float jitter = (nWave + nSub) * envelope * (0.55 + aSeverity * 0.55) * uJitterScale;
 
   vJitterEnergy = abs(nWave);
@@ -180,11 +180,11 @@ void main() {
   float glow = 1.0 - smoothstep(0.15, 1.0, across);
   float endFade = smoothstep(0.0, 0.055, vUv.x) * (1.0 - smoothstep(0.945, 1.0, vUv.x));
 
-  float shimmer = 0.82 + 0.18 * sin(uTime * 5.5 + vUv.x * 14.0 + vPhase * 10.0);
-  float wave = 0.5 + 0.5 * sin(vUv.x * 22.0 - uTime * (2.2 + vSeverity * 0.8) + vPhase * 6.283);
-  float stream = 0.38 + 0.42 * smoothstep(0.20, 0.88, wave);
+  float shimmer = 0.86 + 0.14 * sin(uTime * 1.55 + vUv.x * 11.0 + vPhase * 10.0);
+  float wave = 0.5 + 0.5 * sin(vUv.x * 20.0 - uTime * (0.72 + vSeverity * 0.28) + vPhase * 6.283);
+  float stream = 0.42 + 0.38 * smoothstep(0.20, 0.88, wave);
 
-  float surgePos = fract(uTime * 0.28 + vPhase);
+  float surgePos = fract(uTime * 0.10 + vPhase);
   float dSurge = min(abs(vUv.x - surgePos), 1.0 - abs(vUv.x - surgePos));
   float surge = exp(-dSurge * dSurge * 280.0);
 

@@ -13,6 +13,8 @@ import { resolvePlanet3DSpec } from "../module/apps/sector/planet-3d.mjs";
 import { resolveSectorBodySpec, sectorBodyScreenRadius } from "../module/apps/sector/sector-bodies-gl.mjs";
 import { computeZoomLod } from "../module/apps/sector/map-overlay2d.mjs";
 import { resolveDiverseBodySpec } from "../module/apps/sector/system-3d.mjs";
+import { BODY_3D_MODELS, modelsForBodyType } from "../module/apps/sector/system-look.mjs";
+import { renderSystemEditorPanel } from "../module/apps/sector/system-editor.mjs";
 import { ZONE_SDF_SIZE, buildZoneSdfLayer, buildCircleSdfLayer } from "../module/apps/sector/zone-sdf.mjs";
 import {
   strokeToRibbonPoly, ellipseToPoly, polyCentroid, translatePoly, simplifyPoly,
@@ -407,4 +409,56 @@ test("3D star system renders all non-planet objects as 3D WebGL2 models and dedu
   const s3dSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/system-3d.mjs"), "utf8");
   assert.match(p3dSrc, /SHARED_PLANET_GL/, "planet-3d.mjs must use a single shared WebGL2 renderer to prevent context leaks");
   assert.match(s3dSrc, /clip\("evenodd"\)/, "system-3d.mjs must mask orbits with exact sphere clip('evenodd') so orbits never tear");
+});
+
+test("21 distinct 3D models for stations, gates, hulks, anomalies and fields diversify automatically and honor GM override", () => {
+  // 1. В каталоге ровно 21 модель (5 станций + 4 врат + 4 скитальца + 4 аномалии + 4 поля)
+  const totalModels = Object.values(BODY_3D_MODELS).reduce((n, arr) => n + arr.length, 0);
+  assert.equal(totalModels, 21);
+  assert.equal(modelsForBodyType("station").length, 5);
+  assert.equal(modelsForBodyType("warpGate").length, 4);
+  assert.equal(modelsForBodyType("derelict").length, 4);
+  assert.equal(modelsForBodyType("anomaly").length, 4);
+  assert.equal(modelsForBodyType("dustCloud").length, 4);
+  assert.equal(modelsForBodyType("planet"), null);
+
+  // 2. Умный подбор по фракции и лорным ключевым словам
+  assert.equal(resolveDiverseBodySpec({ id: "s1", name: "Крепость Рамилиес", system: { bodyType: "station" } }).variantIdx, 1);
+  assert.equal(resolveDiverseBodySpec({ id: "s2", name: "Станция Бета", system: { bodyType: "station", allegiance: "mechanicus" } }).variantIdx, 2);
+  assert.equal(resolveDiverseBodySpec({ id: "s3", name: "Оплот", system: { bodyType: "station", allegiance: "chaos" } }).variantIdx, 3);
+  assert.equal(resolveDiverseBodySpec({ id: "s4", name: "Аванпост", system: { bodyType: "station", allegiance: "xenos" } }).variantIdx, 4);
+  assert.equal(resolveDiverseBodySpec({ id: "g1", name: "Дольмен Некронов", system: { bodyType: "warpGate" } }).variantIdx, 1);
+  assert.equal(resolveDiverseBodySpec({ id: "a1", name: "Хроно-тессеракт", system: { bodyType: "anomaly" } }).variantIdx, 1);
+
+  // 3. Явный выбор ГМа через modelVariant имеет приоритет
+  const manual = resolveDiverseBodySpec({ id: "s5", name: "Орбитальный порт", system: { bodyType: "station", modelVariant: "3" } });
+  assert.equal(manual.variantIdx, 3);
+  assert.equal(manual.key, "chaosSpire");
+
+  // 4. 5 обычных станций и 4 обычных аномалии в одной системе получают все разные 3D-модели (0 клонов)
+  const used = new Set();
+  const stVars = new Set();
+  for (let i = 0; i < 5; i++) {
+    stVars.add(resolveDiverseBodySpec({ id: `st-${i}`, name: `Станция ${i}`, system: { bodyType: "station" } }, i, 5, used).variantIdx);
+  }
+  assert.equal(stVars.size, 5, "5 stations in one system must receive all 5 distinct 3D models");
+
+  const anVars = new Set();
+  for (let i = 0; i < 4; i++) {
+    anVars.add(resolveDiverseBodySpec({ id: `an-${i}`, name: `Сигнал ${i}`, system: { bodyType: "anomaly" } }, i, 4, used).variantIdx);
+  }
+  assert.equal(anVars.size, 4, "4 anomalies in one system must receive all 4 distinct 3D models");
+
+  // 5. Редактор системы рендерит выбор 3D-модели для станций/врат/аномалий
+  const prevGame = globalThis.game;
+  globalThis.game = { user: { isGM: true } };
+  try {
+    const fakeBody = { id: "st1", name: "Станция Порт", system: { bodyType: "station", zone: "primaryBiosphere", modelVariant: "2" } };
+    const fakeActor = { id: "sys1", name: "Тест", items: [fakeBody] };
+    const html = renderSystemEditorPanel(fakeActor, fakeBody);
+    assert.ok(html.includes('data-body-f="modelVariant"'), "Editor panel must expose 3D model variant selector");
+    assert.ok(html.includes("Рамилиес") && html.includes("кузница"), "Station 3D model options must render");
+  } finally {
+    globalThis.game = prevGame;
+  }
 });

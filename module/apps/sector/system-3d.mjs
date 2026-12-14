@@ -10,7 +10,7 @@ import { ownerInfo } from "../../constants/star-view.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { fleetList } from "../sector-fleet.mjs";
 import { D, CB, editing } from "./state-storage.mjs";
-import { CX, CY, masked, bodySize, hashStr, rng } from "./system-look.mjs";
+import { CX, CY, masked, bodySize, hashStr, rng, BODY_3D_MODELS } from "./system-look.mjs";
 import { layoutSystem } from "./system-layout.mjs";
 import { resolvePlanet3DSpec, PLANET_VARIANT_BANKS } from "./planet-3d.mjs";
 import { HololithCamera, MAX_PITCH } from "./map-cam3d.mjs";
@@ -259,6 +259,7 @@ out vec4 outColor;
 
 uniform float uTime;
 uniform int uKind;        // 0..9 планеты, 10 звезда, 11 чёрная дыра, 12 станция, 13 варп-врата, 14 скиталец, 15 аномалия, 16 поле/облако
+uniform int uVariant;     // 0..4 подмодель 3D-архитектуры для станций, врат, скитальцев, аномалий и полей
 uniform int uHasRing;
 uniform int uShattered;
 uniform int uIsPulsar;
@@ -338,41 +339,166 @@ float sdOct(vec3 p, float s) {
   return (p.x + p.y + p.z - s) * 0.57735027;
 }
 
-// 3D SDF имперской орбитальной станции / звёздной крепости
-float mapStation(vec3 p, float t) {
-  vec3 q = rotY(rotX(p, 0.46), t * 0.36 + uSeed);
-  float ring = sdTorus(q, vec2(0.76, 0.085));
-  float spokeX = sdBox(q, vec3(0.74, 0.042, 0.055));
-  float spokeZ = sdBox(q, vec3(0.055, 0.042, 0.74));
-  float spireTop = sdOct(vec3(q.x * 1.9, (q.y - 0.12) * 0.85, q.z * 1.9), 0.72) * 0.52;
+float sdBoxFrame(vec3 p, vec3 b, float e) {
+  p = abs(p) - b;
+  vec3 q = abs(p + e) - e;
+  return min(min(
+    length(max(vec3(p.x, q.y, q.z), 0.0)) + min(max(p.x, max(q.y, q.z)), 0.0),
+    length(max(vec3(q.x, p.y, q.z), 0.0)) + min(max(q.x, max(p.y, q.z)), 0.0)),
+    length(max(vec3(q.x, q.y, p.z), 0.0)) + min(max(q.x, max(q.y, p.z)), 0.0));
+}
+
+// 5 архитектурных 3D-моделей станций (uVariant 0..4)
+float mapStation(vec3 p, float t, int v) {
+  vec3 q = rotY(rotX(p, 0.44), t * 0.34 + uSeed);
+  if (v == 1) {
+    // 1. Звёздная крепость «Рамилиес»: крестообразный бастион + 4 угловые башни + готический соборный шпиль
+    float wingX = sdBox(q, vec3(0.84, 0.09, 0.23));
+    float wingZ = sdBox(q, vec3(0.23, 0.09, 0.84));
+    vec3 qt = vec3(abs(q.x) - 0.54, q.y - 0.05, abs(q.z) - 0.54);
+    float turrets = sdBox(qt, vec3(0.13, 0.22, 0.13));
+    float spire = sdOct(vec3(q.x * 1.75, (q.y - 0.24) * 0.68, q.z * 1.75), 0.72) * 0.52;
+    float keel = sdOct(vec3(q.x * 1.85, (q.y + 0.32) * 0.85, q.z * 1.85), 0.58) * 0.52;
+    float deck = sdBox(q, vec3(0.38, 0.16, 0.38));
+    return min(min(min(wingX, wingZ), turrets), min(min(spire, keel), deck));
+  }
+  if (v == 2) {
+    // 2. Орбитальная кузница / Верфь Механикус: шестерня-док с зубьями + раскалённое ядро-печь + портальные краны
+    float ang = atan(q.z, q.x);
+    float teeth = smoothstep(0.15, 0.65, sin(ang * 10.0)) * 0.075;
+    float cog = sdTorus(q, vec2(0.72 + teeth, 0.095));
+    float core = length(q) - 0.30;
+    float clampUp = sdBox(vec3(abs(q.x) - 0.42, q.y - 0.24, q.z), vec3(0.32, 0.055, 0.09));
+    float clampDn = sdBox(vec3(abs(q.x) - 0.42, q.y + 0.24, q.z), vec3(0.32, 0.055, 0.09));
+    float stack = sdBox(vec3(q.x, q.y, abs(q.z) - 0.38), vec3(0.08, 0.34, 0.08));
+    return min(min(cog, core), min(min(clampUp, clampDn), stack));
+  }
+  if (v == 3) {
+    // 3. Чёрная цитадель Хаоса: гранёный обсидиановый монолит + 4 косых клинка + наклонное рунное кольцо
+    float citadel = sdOct(vec3(q.x * 1.15, q.y * 0.62, q.z * 1.15), 0.72) * 0.62;
+    vec3 qd = rotY(q, 0.785398);
+    vec3 qb = vec3(abs(qd.x) - 0.48, qd.y - 0.08, abs(qd.z) - 0.48);
+    float blades = sdOct(rotZ(qb, 0.45) * vec3(1.5, 0.55, 1.5), 0.42) * 0.52;
+    float haloRing = sdTorus(rotX(q, 0.64), vec2(0.82, 0.044));
+    return min(min(citadel, blades), haloRing);
+  }
+  if (v == 4) {
+    // 4. Ксено-шпиль / Релейный маяк: изящный кристальный обелиск + два перекрёстных вращающихся обода
+    float obelisk = sdOct(vec3(q.x * 2.55, q.y * 0.72, q.z * 2.55), 0.84) * 0.38;
+    float arcA = sdTorus(rotX(rotY(q, t * 0.55), 0.76), vec2(0.76, 0.036));
+    float arcB = sdTorus(rotZ(rotY(q, -t * 0.42), 0.70), vec2(0.58, 0.028));
+    float gem = length(vec3(abs(q.x) - 0.76, q.y, q.z)) - 0.085;
+    return min(min(obelisk, min(arcA, arcB)), gem);
+  }
+  // 0. Имперский кольцевой порт: вращающийся променад + 4 стыковочных рукава + центральный соборный шпиль
+  float ring = sdTorus(q, vec2(0.78, 0.085));
+  float spokeX = sdBox(q, vec3(0.76, 0.042, 0.055));
+  float spokeZ = sdBox(q, vec3(0.055, 0.042, 0.76));
+  float spireTop = sdOct(vec3(q.x * 1.9, (q.y - 0.14) * 0.82, q.z * 1.9), 0.72) * 0.52;
   float coreHub = length(q) - 0.25;
   float keel = sdBox(q - vec3(0.0, -0.36, 0.0), vec3(0.11, 0.32, 0.11));
   return min(min(min(ring, min(spokeX, spokeZ)), spireTop), min(coreHub, keel));
 }
 
-// 3D SDF обломков космического скитальца / дрейфующего крейсера
-float mapDerelict(vec3 p, float t) {
-  vec3 q = rotZ(rotY(rotX(p, 0.38 + t * 0.09), t * 0.18 + uSeed), 0.24);
-  float hull = sdBox(q, vec3(0.78, 0.18, 0.26)) - 0.04;
-  float bridge = sdBox(q - vec3(-0.18, 0.24, 0.0), vec3(0.24, 0.18, 0.15)) - 0.03;
-  float prow = sdOct((q - vec3(0.68, -0.02, 0.0)) * vec3(0.9, 1.5, 1.4), 0.36) * 0.65;
-  float shard1 = sdBox(rotY(q - vec3(-0.62, -0.28, 0.26), 0.7), vec3(0.18, 0.07, 0.11)) - 0.02;
-  float shard2 = sdBox(rotX(q - vec3(0.24, 0.34, -0.32), 0.9), vec3(0.12, 0.09, 0.08)) - 0.02;
-  float n = (noise3(q * 6.5 + vec3(uSeed)) - 0.5) * 0.055;
-  return min(min(min(hull, bridge), prow), min(shard1, shard2)) + n;
+// 4 модели 3D-варп-врат (uVariant 0..3)
+float mapWarpGate(vec3 p, float t, int v) {
+  vec3 q = rotY(rotX(p, 0.32), sin(t * 0.24 + uSeed) * 0.30 + uSeed * 0.5);
+  vec3 qr = vec3(q.x, q.z, q.y);
+  if (v == 1) {
+    // 1. Дольмен-монолит Некронов: угловатая обсидиановая арка-пирамида с парящим навершием
+    float pillarL = sdBox(rotZ(q - vec3(-0.68, -0.04, 0.0), -0.16), vec3(0.14, 0.76, 0.16));
+    float pillarR = sdBox(rotZ(q - vec3( 0.68, -0.04, 0.0),  0.16), vec3(0.14, 0.76, 0.16));
+    float lintel  = sdBox(q - vec3(0.0,  0.74, 0.0), vec3(0.76, 0.14, 0.18));
+    float base    = sdBox(q - vec3(0.0, -0.78, 0.0), vec3(0.86, 0.12, 0.20));
+    float crystal = sdOct(rotY(q - vec3(0.0, 0.96, 0.0), t * 0.9), 0.18);
+    return min(min(min(pillarL, pillarR), min(lintel, base)), crystal);
+  }
+  if (v == 2) {
+    // 2. Гиро-врата Археотеха: два массивных вращающихся кардановых кольца + 4 катушки индукции
+    float outerG = sdTorus(rotX(qr, t * 0.52), vec2(0.80, 0.075));
+    float innerG = sdTorus(rotZ(rotY(qr, t * 0.68), 0.78), vec2(0.58, 0.052));
+    float coils  = sdBox(vec3(abs(q.x) - 0.84, abs(q.y) - 0.26, q.z), vec3(0.10, 0.10, 0.12));
+    return min(min(outerG, innerG), coils);
+  }
+  if (v == 3) {
+    // 3. Расколотое Око Разлома: разорванное на 4 дрейфующих сегмента кольцо + острые обломки-шипы
+    float baseR = sdTorus(qr, vec2(0.78, 0.09));
+    float cutX  = sdBox(q, vec3(1.2, 0.22, 0.4));
+    float cutY  = sdBox(q, vec3(0.22, 1.2, 0.4));
+    float broken = max(baseR, -min(cutX, cutY));
+    vec3 qs = vec3(abs(q.x) - 0.78, abs(q.y) - 0.62, q.z);
+    float spikes = sdOct(rotZ(qs, 0.55) * vec3(1.2, 0.65, 1.2), 0.28) * 0.6;
+    return min(broken, spikes);
+  }
+  // 0. Врата Паутины Аэльдари: двойное грациозное кольцо + 4 рунных пилона
+  float outerR = sdTorus(qr, vec2(0.78, 0.082));
+  float innerR = sdTorus(rotY(qr, t * 0.45), vec2(0.58, 0.042));
+  float pTop = sdBox(q - vec3(0.0,  0.84, 0.0), vec3(0.09, 0.18, 0.09));
+  float pBot = sdBox(q - vec3(0.0, -0.84, 0.0), vec3(0.09, 0.18, 0.09));
+  float pL   = sdBox(q - vec3(-0.84, 0.0, 0.0), vec3(0.18, 0.09, 0.09));
+  float pR   = sdBox(q - vec3( 0.84, 0.0, 0.0), vec3(0.18, 0.09, 0.09));
+  return min(min(outerR, innerR), min(min(pTop, pBot), min(pL, pR)));
 }
 
-// 3D SDF варп-врат (двойное кольцо-арка + 4 рунных пилона)
-float mapWarpGate(vec3 p, float t) {
-  vec3 q = rotY(rotX(p, 0.34), sin(t * 0.25 + uSeed) * 0.32 + uSeed * 0.5);
-  vec3 qr = vec3(q.x, q.z, q.y);
-  float outerR = sdTorus(qr, vec2(0.78, 0.085));
-  float innerR = sdTorus(rotY(qr, t * 0.45), vec2(0.58, 0.042));
-  float pTop = sdBox(q - vec3(0.0, 0.84, 0.0), vec3(0.10, 0.16, 0.10));
-  float pBot = sdBox(q - vec3(0.0, -0.84, 0.0), vec3(0.10, 0.16, 0.10));
-  float pL = sdBox(q - vec3(-0.84, 0.0, 0.0), vec3(0.16, 0.10, 0.10));
-  float pR = sdBox(q - vec3(0.84, 0.0, 0.0), vec3(0.16, 0.10, 0.10));
-  return min(min(outerR, innerR), min(min(pTop, pBot), min(pL, pR)));
+// 4 модели 3D-космических скитальцев и обломков (uVariant 0..3)
+float mapDerelict(vec3 p, float t, int v) {
+  vec3 q = rotZ(rotY(rotX(p, 0.36 + t * 0.08), t * 0.17 + uSeed), 0.22);
+  float n = (noise3(q * 6.4 + vec3(uSeed)) - 0.5) * 0.055;
+  if (v == 1) {
+    // 1. Космический Скиталец (амальгама): 3 сросшихся под углом корпуса + вплавленные астероиды
+    float h1 = sdBox(rotZ(q, 0.25), vec3(0.76, 0.20, 0.26)) - 0.04;
+    float h2 = sdBox(rotY(q - vec3(-0.18, 0.24, 0.18), 0.85), vec3(0.54, 0.17, 0.22)) - 0.03;
+    float h3 = sdBox(rotX(q - vec3( 0.28, -0.22, -0.14), 0.72), vec3(0.46, 0.15, 0.24)) - 0.03;
+    float rock1 = length(q - vec3(-0.42, -0.18, 0.24)) - 0.32;
+    float rock2 = length(q - vec3( 0.36,  0.26, -0.24)) - 0.26;
+    return min(min(min(h1, h2), h3), min(rock1, rock2)) + n * 1.25;
+  }
+  if (v == 2) {
+    // 2. Ребристый остов ксено-корабля: изогнутый хребет-полумесяц и 5 органических рёбер
+    float spine = max(sdTorus(q * vec3(1.0, 1.35, 1.0), vec2(0.68, 0.09)), -(q.x + 0.18));
+    float ribs = sdBox(vec3(q.x - 0.18, mod(q.y + 0.35, 0.24) - 0.12, q.z), vec3(0.46, 0.036, 0.36));
+    ribs = max(ribs, abs(q.y) - 0.42);
+    float skull = sdOct((q - vec3(0.66, 0.0, 0.0)) * vec3(0.85, 1.4, 1.3), 0.36) * 0.65;
+    return min(min(spine, ribs), skull) + n * 0.75;
+  }
+  if (v == 3) {
+    // 3. Руины орбитального форта: расколотое полукольцо + сломанный шпиль + дрейфующий бастион
+    float halfRing = max(sdTorus(q, vec2(0.76, 0.095)), -(q.x + 0.10));
+    float stub = sdBox(q - vec3(-0.08, 0.12, 0.0), vec3(0.20, 0.34, 0.20)) - 0.03;
+    float brokenTur = sdBox(rotZ(q - vec3(-0.56, -0.28, 0.22), 0.65), vec3(0.18, 0.14, 0.16)) - 0.02;
+    float debris = sdBox(rotY(q - vec3(0.32, 0.36, -0.28), 0.9), vec3(0.14, 0.06, 0.12));
+    return min(min(halfRing, stub), min(brokenTur, debris)) + n;
+  }
+  // 0. Разломленный имперский крейсер (две половины корпуса + соборный мостик + обломки)
+  float bow   = sdBox(rotZ(q - vec3( 0.42,  0.04, 0.0), -0.14), vec3(0.44, 0.16, 0.22)) - 0.03;
+  float stern = sdBox(rotZ(q - vec3(-0.46, -0.06, 0.04), 0.18), vec3(0.38, 0.18, 0.24)) - 0.03;
+  float bridge = sdBox(q - vec3(-0.34, 0.22, 0.04), vec3(0.20, 0.17, 0.14)) - 0.02;
+  float prow = sdOct((q - vec3(0.82, 0.0, 0.0)) * vec3(0.95, 1.5, 1.4), 0.34) * 0.62;
+  float shard = sdBox(rotY(q - vec3(0.02, 0.34, -0.26), 0.8), vec3(0.14, 0.07, 0.10)) - 0.02;
+  return min(min(min(bow, stern), bridge), min(prow, shard)) + n;
+}
+
+// 3D SDF Хроно-тессеракта (аномалия uVariant == 1)
+float mapTesseract(vec3 p, float t) {
+  vec3 q1 = rotY(rotX(p, t * 0.42 + 0.4), t * 0.55 + uSeed);
+  vec3 q2 = rotZ(rotY(p, -t * 0.72), t * 0.48 + uSeed);
+  float outerCube = sdBoxFrame(q1, vec3(0.56), 0.046);
+  float innerOct  = sdOct(q2, 0.38);
+  float ring = sdTorus(rotX(rotY(p, t * 0.28), 1.15), vec2(0.84, 0.026));
+  return min(min(outerCube, innerOct), ring);
+}
+
+// 3D SDF скопления из 5 вращающихся каменных астероидов (поле uVariant == 0)
+float mapAsteroids(vec3 p, float t) {
+  vec3 q = rotY(rotX(p, 0.32), t * 0.24 + uSeed);
+  float d0 = length(q - vec3(-0.08,  0.04,  0.02)) - 0.34;
+  float d1 = length(q - vec3( 0.56,  0.24, -0.18)) - 0.24;
+  float d2 = length(q - vec3(-0.58, -0.22,  0.20)) - 0.26;
+  float d3 = length(q - vec3( 0.22, -0.48,  0.34)) - 0.20;
+  float d4 = length(q - vec3(-0.34,  0.46, -0.32)) - 0.19;
+  float d = min(min(d0, min(d1, d2)), min(d3, d4));
+  float crag = (fbm3(q * 4.6 + vec3(uSeed * 0.3)) - 0.5) * 0.16;
+  return d + crag;
 }
 
 vec3 aces(vec3 x) {
@@ -425,42 +551,57 @@ void main() {
     return;
   }
 
-  // ── 12. 3D Орбитальная станция / Звёздная крепость (реймаршинг SDF + свет звезды + иллюминаторы) ──
+  // ── 12. 5 моделей 3D Станций (Порт, Рамилиес, Кузница Механикус, Цитадель Хаоса, Ксено-шпиль) ──
   if (uKind == 12) {
-    float halo = exp(-max(0.0, dist2d - 0.55) * 4.5) * (0.28 + uHighlight * 0.30);
+    float halo = exp(-max(0.0, dist2d - 0.55) * 4.4) * (0.30 + uHighlight * 0.32);
     vec3 col = uAtmoCol * halo;
-    float alpha = clamp(halo * 0.65, 0.0, 0.72);
-    if (dist2d < 1.32) {
+    float alpha = clamp(halo * 0.68, 0.0, 0.74);
+    if (dist2d < 1.36) {
       float t = 2.15;
       float hit = 0.0;
       vec3 p = vec3(0.0);
       for (int i = 0; i < 24; i++) {
         p = ro + rd * t;
-        float d = mapStation(p, uTime);
+        float d = mapStation(p, uTime, uVariant);
         if (d < 0.008) { hit = 1.0; break; }
-        t += d * 0.92;
+        t += d * 0.90;
         if (t > 5.0) break;
       }
       if (hit > 0.5) {
         float e = 0.015;
         vec3 N = normalize(vec3(
-          mapStation(p + vec3(e,0,0), uTime) - mapStation(p - vec3(e,0,0), uTime),
-          mapStation(p + vec3(0,e,0), uTime) - mapStation(p - vec3(0,e,0), uTime),
-          mapStation(p + vec3(0,0,e), uTime) - mapStation(p - vec3(0,0,e), uTime)
+          mapStation(p + vec3(e,0,0), uTime, uVariant) - mapStation(p - vec3(e,0,0), uTime, uVariant),
+          mapStation(p + vec3(0,e,0), uTime, uVariant) - mapStation(p - vec3(0,e,0), uTime, uVariant),
+          mapStation(p + vec3(0,0,e), uTime, uVariant) - mapStation(p - vec3(0,0,e), uTime, uVariant)
         ));
         float diff = clamp(dot(N, L), 0.0, 1.0);
         vec3 H = normalize(L - rd);
-        float spec = pow(max(1e-4, clamp(dot(N, H), 0.0, 1.0)), 22.0);
-        float fres = pow(max(1e-4, 1.0 - clamp(dot(N, -rd), 0.0, 1.0)), 2.6);
-        vec3 q = rotY(rotX(p, 0.46), uTime * 0.36 + uSeed);
+        float spec = pow(max(1e-4, clamp(dot(N, H), 0.0, 1.0)), 24.0);
+        float fres = pow(max(1e-4, 1.0 - clamp(dot(N, -rd), 0.0, 1.0)), 2.5);
+        vec3 q = rotY(rotX(p, 0.44), uTime * 0.34 + uSeed);
         float win = smoothstep(0.62, 0.85, noise3(q * 18.0)) * smoothstep(0.04, 0.14, abs(q.y));
-        float beacon = smoothstep(0.70, 0.82, length(q.xz)) * (0.55 + 0.45 * sin(uTime * 4.5 + atan(q.z, q.x) * 4.0));
+        float beacon = smoothstep(0.68, 0.82, length(q.xz)) * (0.55 + 0.45 * sin(uTime * 4.5 + atan(q.z, q.x) * 4.0));
         vec3 hull = mix(uColA, uColB, smoothstep(-0.4, 0.5, q.y));
-        vec3 lit = hull * (0.20 + diff * 1.15) * mix(vec3(1.0), uStarCol, 0.25)
-          + vec3(0.95, 0.97, 1.0) * spec * 0.55
-          + uAtmoCol * (fres * 0.55 + beacon * 0.85)
-          + vec3(1.0, 0.82, 0.44) * win * 1.25;
-        col = lit;
+        vec3 accentGlow = vec3(1.0, 0.82, 0.44) * win * 1.25;
+        if (uVariant == 2) {
+          // Раскалённая печь-реактор Механикус в центре кузницы
+          float furnace = 1.0 - smoothstep(0.22, 0.38, length(q));
+          accentGlow += vec3(1.0, 0.46, 0.10) * (furnace * 2.4 + beacon * 0.7);
+        } else if (uVariant == 3) {
+          // Зловещее багрово-варповое свечение разломов на чёрной цитадели Хаоса
+          float riftEye = exp(-length(q) * 4.5) * (0.75 + 0.35 * sin(uTime * 5.2));
+          accentGlow = uAtmoCol * (riftEye * 2.6 + smoothstep(0.58, 0.86, ridged3(q * 9.0)) * 1.15);
+        } else if (uVariant == 4) {
+          // Переливающийся психокость-кристалл ксено-шпиля
+          accentGlow = mix(uAtmoCol, vec3(0.75, 1.0, 0.96), 0.45) * (fres * 1.45 + exp(-length(q) * 3.8) * 1.5);
+        } else if (uVariant == 1) {
+          // Огни ангаров и пустотных щитов крепости Рамилиес
+          accentGlow += uAtmoCol * (smoothstep(0.55, 0.78, max(abs(q.x), abs(q.z))) * 0.75);
+        }
+        col = hull * (0.20 + diff * 1.16) * mix(vec3(1.0), uStarCol, 0.25)
+          + vec3(0.95, 0.97, 1.0) * spec * (uVariant == 4 ? 0.90 : 0.55)
+          + uAtmoCol * (fres * 0.58 + beacon * 0.75)
+          + accentGlow;
         alpha = 1.0;
       }
     }
@@ -469,45 +610,46 @@ void main() {
     return;
   }
 
-  // ── 13. 3D Варп-врата / Астральный портал (3D-кольцо-арка + вихревой горизонт событий) ──
+  // ── 13. 4 модели 3D Варп-врат (Паутина, Дольмен Некронов, Гиро-Археотех, Око Разлома) ──
   if (uKind == 13) {
-    float halo = exp(-max(0.0, dist2d - 0.50) * 3.4) * (0.42 + uHighlight * 0.30);
+    float halo = exp(-max(0.0, dist2d - 0.50) * 3.4) * (0.44 + uHighlight * 0.30);
     vec3 col = uAtmoCol * halo;
-    float alpha = clamp(halo * 0.72, 0.0, 0.82);
-    // Внутренняя энергетическая мембрана портала в плоскости врат
-    vec3 qPlane = rotY(rotX(vec3(vLocal, 0.0), 0.34), sin(uTime * 0.25 + uSeed) * 0.32 + uSeed * 0.5);
+    float alpha = clamp(halo * 0.74, 0.0, 0.84);
     float pr = length(vLocal);
-    if (pr < 0.76) {
-      float ang = atan(vLocal.y, vLocal.x) - uTime * 1.45 + (1.8 / (pr + 0.22));
-      float vort = fbm3(vec3(cos(ang) * pr * 3.8, sin(ang) * pr * 3.8, uTime * 0.35 + uSeed));
-      float vEnv = (1.0 - smoothstep(0.56, 0.76, pr)) * (0.55 + 0.45 * vort);
-      vec3 vCol = mix(uColA, uAtmoCol * 1.45, vort) + vec3(0.85, 0.94, 1.0) * exp(-pr * 4.2) * 1.3;
-      col = mix(col, vCol, clamp(vEnv * 1.2, 0.0, 0.95));
-      alpha = max(alpha, clamp(vEnv * 1.15, 0.0, 0.95));
+    float portalLim = (uVariant == 1) ? 0.64 : (uVariant == 2) ? 0.52 : 0.76;
+    if (pr < portalLim) {
+      float ang = atan(vLocal.y, vLocal.x) - uTime * (uVariant == 3 ? 2.1 : 1.45) + (1.8 / (pr + 0.22));
+      float vort = (uVariant == 1)
+        ? ridged3(vec3(vLocal * 5.2, uTime * 0.45 + uSeed))
+        : fbm3(vec3(cos(ang) * pr * 3.8, sin(ang) * pr * 3.8, uTime * 0.35 + uSeed));
+      float vEnv = (1.0 - smoothstep(portalLim * 0.72, portalLim, pr)) * (0.55 + 0.45 * vort);
+      vec3 vCol = mix(uColA, uAtmoCol * 1.55, vort) + vec3(0.88, 0.96, 1.0) * exp(-pr * 4.4) * (uVariant == 2 ? 2.1 : 1.3);
+      col = mix(col, vCol, clamp(vEnv * 1.22, 0.0, 0.96));
+      alpha = max(alpha, clamp(vEnv * 1.15, 0.0, 0.96));
     }
-    if (dist2d < 1.32) {
+    if (dist2d < 1.36) {
       float t = 2.15;
       float hit = 0.0;
       vec3 p = vec3(0.0);
       for (int i = 0; i < 24; i++) {
         p = ro + rd * t;
-        float d = mapWarpGate(p, uTime);
+        float d = mapWarpGate(p, uTime, uVariant);
         if (d < 0.008) { hit = 1.0; break; }
-        t += d * 0.92;
+        t += d * 0.90;
         if (t > 5.0) break;
       }
       if (hit > 0.5) {
         float e = 0.015;
         vec3 N = normalize(vec3(
-          mapWarpGate(p + vec3(e,0,0), uTime) - mapWarpGate(p - vec3(e,0,0), uTime),
-          mapWarpGate(p + vec3(0,e,0), uTime) - mapWarpGate(p - vec3(0,e,0), uTime),
-          mapWarpGate(p + vec3(0,0,e), uTime) - mapWarpGate(p - vec3(0,0,e), uTime)
+          mapWarpGate(p + vec3(e,0,0), uTime, uVariant) - mapWarpGate(p - vec3(e,0,0), uTime, uVariant),
+          mapWarpGate(p + vec3(0,e,0), uTime, uVariant) - mapWarpGate(p - vec3(0,e,0), uTime, uVariant),
+          mapWarpGate(p + vec3(0,0,e), uTime, uVariant) - mapWarpGate(p - vec3(0,0,e), uTime, uVariant)
         ));
         float diff = clamp(dot(N, L), 0.0, 1.0);
         float spec = pow(max(1e-4, clamp(dot(N, normalize(L - rd)), 0.0, 1.0)), 26.0);
-        float rune = smoothstep(0.64, 0.88, noise3(p * 14.0 + vec3(uSeed)));
-        vec3 metal = mix(vec3(0.18, 0.16, 0.22), uColB, 0.58);
-        col = metal * (0.24 + diff * 1.15) + vec3(1.0, 0.94, 0.84) * spec * 0.65 + uAtmoCol * (rune * 1.35 + 0.22);
+        float rune = smoothstep(0.62, 0.86, (uVariant == 1) ? ridged3(p * 11.0) : noise3(p * 14.0 + vec3(uSeed)));
+        vec3 metal = mix(vec3(0.14, 0.14, 0.18), uColB, 0.62);
+        col = metal * (0.22 + diff * 1.15) + vec3(1.0, 0.94, 0.84) * spec * 0.68 + uAtmoCol * (rune * 1.55 + 0.20);
         alpha = 1.0;
       }
     }
@@ -516,39 +658,41 @@ void main() {
     return;
   }
 
-  // ── 14. 3D Космический скиталец / Остов корабля (реймаршинг SDF + аварийный маяк SOS) ──
+  // ── 14. 4 модели 3D Космических скитальцев и обломков (Крейсер, Амальгама, Ксено-остов, Руины форта) ──
   if (uKind == 14) {
-    float halo = exp(-max(0.0, dist2d - 0.58) * 5.0) * (0.20 + uHighlight * 0.28);
+    float halo = exp(-max(0.0, dist2d - 0.58) * 5.0) * (0.22 + uHighlight * 0.28);
     vec3 col = uAtmoCol * halo;
     float alpha = clamp(halo * 0.58, 0.0, 0.65);
-    if (dist2d < 1.32) {
+    if (dist2d < 1.36) {
       float t = 2.15;
       float hit = 0.0;
       vec3 p = vec3(0.0);
       for (int i = 0; i < 24; i++) {
         p = ro + rd * t;
-        float d = mapDerelict(p, uTime);
+        float d = mapDerelict(p, uTime, uVariant);
         if (d < 0.009) { hit = 1.0; break; }
-        t += d * 0.90;
+        t += d * 0.88;
         if (t > 5.0) break;
       }
       if (hit > 0.5) {
         float e = 0.016;
         vec3 N = normalize(vec3(
-          mapDerelict(p + vec3(e,0,0), uTime) - mapDerelict(p - vec3(e,0,0), uTime),
-          mapDerelict(p + vec3(0,e,0), uTime) - mapDerelict(p - vec3(0,e,0), uTime),
-          mapDerelict(p + vec3(0,0,e), uTime) - mapDerelict(p - vec3(0,0,e), uTime)
+          mapDerelict(p + vec3(e,0,0), uTime, uVariant) - mapDerelict(p - vec3(e,0,0), uTime, uVariant),
+          mapDerelict(p + vec3(0,e,0), uTime, uVariant) - mapDerelict(p - vec3(0,e,0), uTime, uVariant),
+          mapDerelict(p + vec3(0,0,e), uTime, uVariant) - mapDerelict(p - vec3(0,0,e), uTime, uVariant)
         ));
         float diff = clamp(dot(N, L), 0.0, 1.0);
         float spec = pow(max(1e-4, clamp(dot(N, normalize(L - rd)), 0.0, 1.0)), 16.0);
         float scar = noise3(p * 11.0 + seedVec);
-        vec3 rust = mix(uColA * 0.72, uColB * 1.08, scar);
+        vec3 rust = mix(uColA * 0.72, uColB * 1.12, scar);
         float sosPulse = smoothstep(0.25, 0.95, sin(uTime * 4.6 + uSeed));
-        float sosSpot = exp(-length(p - vec3(0.18, 0.14, 0.22)) * 9.5) * sosPulse;
-        col = rust * (0.16 + diff * 1.12) * mix(vec3(1.0), uStarCol, 0.28)
-          + vec3(0.86, 0.90, 0.96) * spec * 0.32
-          + vec3(1.0, 0.54, 0.18) * sosSpot * 2.2
-          + uAtmoCol * pow(max(1e-4, 1.0 - clamp(dot(N, -rd), 0.0, 1.0)), 3.0) * (0.28 + uHighlight * 0.45);
+        float sosSpot = exp(-length(p - vec3(0.14, 0.12, 0.22)) * 8.5) * sosPulse;
+        vec3 beaconCol = (uVariant == 2) ? vec3(0.45, 0.95, 0.92) : (uVariant == 3) ? vec3(0.55, 0.84, 1.0) : vec3(1.0, 0.54, 0.18);
+        float deckGlow = (uVariant == 1) ? smoothstep(0.74, 0.92, noise3(p * 17.0)) * 0.95 : 0.0;
+        col = rust * (0.16 + diff * 1.14) * mix(vec3(1.0), uStarCol, 0.28)
+          + vec3(0.86, 0.90, 0.96) * spec * 0.34
+          + beaconCol * (sosSpot * 2.3 + deckGlow)
+          + uAtmoCol * pow(max(1e-4, 1.0 - clamp(dot(N, -rd), 0.0, 1.0)), 3.0) * (0.30 + uHighlight * 0.45);
         alpha = 1.0;
       }
     }
@@ -557,10 +701,71 @@ void main() {
     return;
   }
 
-  // ── 15. 3D Объёмная Варп-/Звёздная Аномалия (искривлённое ядро + 3D плазменные ленты и разряды) ──
+  // ── 15. 4 модели 3D Аномалий (Вихрь Имматериума, Хроно-тессеракт, Пси-шторм, Зев Пустоты) ──
   if (uKind == 15) {
     float r = dist2d;
+    if (uVariant == 1) {
+      // 1. Хроно-тессеракт: настоящий 3D SDF вращающийся гиперкуб с парящим кристаллом и временными кольцами
+      float wave = exp(-pow((r - 0.82) * 8.0, 2.0)) * (0.45 + 0.25 * sin(uTime * 3.0 - r * 12.0));
+      float glow = exp(-r * 2.2) * (0.55 + uHighlight * 0.30);
+      vec3 col = mix(uColA, uAtmoCol, 0.65) * (glow + wave);
+      float alpha = clamp(glow * 0.72 + wave * 0.78, 0.0, 0.85);
+      if (r < 1.32) {
+        float t = 2.15;
+        float hit = 0.0;
+        vec3 p = vec3(0.0);
+        for (int i = 0; i < 24; i++) {
+          p = ro + rd * t;
+          float d = mapTesseract(p, uTime);
+          if (d < 0.008) { hit = 1.0; break; }
+          t += d * 0.90;
+          if (t > 5.0) break;
+        }
+        if (hit > 0.5) {
+          float e = 0.015;
+          vec3 N = normalize(vec3(
+            mapTesseract(p + vec3(e,0,0), uTime) - mapTesseract(p - vec3(e,0,0), uTime),
+            mapTesseract(p + vec3(0,e,0), uTime) - mapTesseract(p - vec3(0,e,0), uTime),
+            mapTesseract(p + vec3(0,0,e), uTime) - mapTesseract(p - vec3(0,0,e), uTime)
+          ));
+          float fres = pow(max(1e-4, 1.0 - clamp(dot(N, -rd), 0.0, 1.0)), 1.9);
+          float diff = clamp(dot(N, L), 0.0, 1.0);
+          col = mix(uColB, uAtmoCol * 1.45, fres) * (0.55 + diff * 0.85) + vec3(0.88, 0.98, 1.0) * fres * 1.25;
+          alpha = 1.0;
+        }
+      }
+      if (alpha < 0.008) discard;
+      outColor = vec4(aces(col), alpha);
+      return;
+    }
     float ang = atan(vLocal.y, vLocal.x);
+    if (uVariant == 2) {
+      // 2. Психический шторм: двойная электрическая спираль + яркие ветвящиеся молнии
+      float sw = ang * 2.0 + (3.2 / (r + 0.25)) - uTime * 1.65;
+      float bolt = pow(max(1e-4, clamp(ridged3(vec3(cos(sw) * r * 2.8, sin(sw) * r * 2.8, uTime * 0.65 + uSeed)), 0.0, 1.0)), 2.6);
+      float env = 1.0 - smoothstep(0.35, 1.38, r);
+      float eye = exp(-r * r * 12.0) * (1.2 + 0.4 * sin(uTime * 8.0));
+      vec3 col = mix(uColA, uColB, bolt) * (bolt * 2.2 * env + env * 0.35) + uAtmoCol * (eye * 1.8 + bolt * env * 1.2);
+      float alpha = clamp(env * (0.28 + bolt * 1.35) + eye * 0.95, 0.0, 0.96);
+      if (alpha < 0.008) discard;
+      outColor = vec4(aces(col), alpha);
+      return;
+    }
+    if (uVariant == 3) {
+      // 3. Зев Пустоты: тёмная гравитационная воронка + багрово-фиолетовые щупальца
+      float sw = ang - (2.2 / (r + 0.30)) + uTime * 0.72;
+      float tendril = ridged3(vec3(cos(sw) * r * 3.0, sin(sw) * r * 3.0, uTime * 0.22 + uSeed));
+      float env = 1.0 - smoothstep(0.45, 1.38, r);
+      float hole = 1.0 - smoothstep(0.24, 0.44, r);
+      float lens = exp(-pow((r - 0.46) * 10.5, 2.0)) * 1.75;
+      vec3 col = mix(uColA, uColB, tendril) * (tendril * tendril * 1.5 * env) + uAtmoCol * lens;
+      col = mix(col, vec3(0.01, 0.006, 0.025), hole * 0.96);
+      float alpha = clamp(hole * 0.95 + lens * 0.85 + tendril * env * 0.82, 0.0, 0.96);
+      if (alpha < 0.008) discard;
+      outColor = vec4(aces(col), alpha);
+      return;
+    }
+    // 0. Вихрь Имматериума: тёмное ядро + закрученные 3D плазменные ленты
     float swirl1 = ang + (2.6 / (r + 0.28)) - uTime * 0.95;
     float swirl2 = ang - (1.9 / (r + 0.34)) + uTime * 1.25;
     float fA = ridged3(vec3(cos(swirl1) * r * 2.4, sin(swirl1) * r * 2.4, uTime * 0.30 + uSeed));
@@ -578,19 +783,66 @@ void main() {
     return;
   }
 
-  // ── 16. 3D Космическое поле / Пылевое облако / Радиация / Астероидное поле / Грав. риф ──
+  // ── 16. 4 модели 3D Космических полей (3D-Астероиды, Пылевая туманность, Радиация Черенкова, Грав-водоворот) ──
   if (uKind == 16) {
     float r = dist2d;
     float env = 1.0 - smoothstep(0.32, 1.42, r);
-    vec3 p3 = rotY(vec3(vLocal * 1.65, 0.35), uTime * 0.12 + uSeed);
+    if (uVariant == 0) {
+      // 0. Настоящее скопление из 5 освещённых звездой 3D-астероидов в лёгкой пылевой дымке
+      float dust = fbm3(vec3(vLocal * 2.2, uTime * 0.08 + uSeed)) * env * 0.42;
+      vec3 col = uColA * dust * 0.85;
+      float alpha = clamp(dust * 0.75 + env * uHighlight * 0.18, 0.0, 0.55);
+      if (r < 1.32) {
+        float t = 2.15;
+        float hit = 0.0;
+        vec3 p = vec3(0.0);
+        for (int i = 0; i < 22; i++) {
+          p = ro + rd * t;
+          float d = mapAsteroids(p, uTime);
+          if (d < 0.010) { hit = 1.0; break; }
+          t += d * 0.88;
+          if (t > 5.0) break;
+        }
+        if (hit > 0.5) {
+          float e = 0.018;
+          vec3 N = normalize(vec3(
+            mapAsteroids(p + vec3(e,0,0), uTime) - mapAsteroids(p - vec3(e,0,0), uTime),
+            mapAsteroids(p + vec3(0,e,0), uTime) - mapAsteroids(p - vec3(0,e,0), uTime),
+            mapAsteroids(p + vec3(0,0,e), uTime) - mapAsteroids(p - vec3(0,0,e), uTime)
+          ));
+          float diff = clamp(dot(N, L), 0.0, 1.0);
+          float vein = smoothstep(0.68, 0.90, noise3(p * 12.0 + seedVec));
+          vec3 rock = mix(uColA * 0.72, uColB * 1.15, noise3(p * 7.0 + seedVec));
+          col = rock * (0.14 + diff * 1.18) * mix(vec3(1.0), uStarCol, 0.30) + uAtmoCol * (vein * 0.55);
+          alpha = 1.0;
+        }
+      }
+      if (alpha < 0.008) discard;
+      outColor = vec4(aces(col), alpha);
+      return;
+    }
+    if (uVariant == 3) {
+      // 3. Гравитационный водоворот: концентрические искажённые кольца + спиральные потоки обломков
+      float ang = atan(vLocal.y, vLocal.x);
+      float rings = pow(max(1e-4, 0.5 + 0.5 * sin(r * 22.0 - uTime * 2.4)), 3.2) * env;
+      float sw = ang + (3.0 / (r + 0.32)) - uTime * 0.85;
+      float stream = ridged3(vec3(cos(sw) * r * 2.6, sin(sw) * r * 2.6, uSeed * 0.2)) * env;
+      vec3 col = mix(uColA, uColB, stream) * (stream * 1.35 + rings * 0.75) + uAtmoCol * (rings * 1.15 + exp(-r * 4.5));
+      float alpha = clamp(stream * 0.92 + rings * 0.65 + env * 0.20, 0.0, 0.94);
+      if (alpha < 0.008) discard;
+      outColor = vec4(aces(col), alpha);
+      return;
+    }
+    // 1. Пылевая туманность / 2. Радиационный шторм Черенкова
+    vec3 p3 = rotY(vec3(vLocal * 1.65, 0.35), uTime * (uVariant == 2 ? 0.24 : 0.12) + uSeed);
     float cl1 = fbm3(p3 * 1.9 + seedVec);
-    float cl2 = ridged3(p3 * 3.4 - vec3(uTime * 0.14));
-    float wisp = smoothstep(0.24, 0.84, cl1 * 0.65 + cl2 * 0.35) * env;
-    // Блестящие 3D-глыбы / ионные кристаллы внутри поля
-    float rocks = smoothstep(0.76, 0.90, noise3(rotY(vec3(vLocal * 5.4, 0.2), uTime * 0.22 + uSeed) + seedVec)) * env;
+    float cl2 = ridged3(p3 * (uVariant == 2 ? 4.4 : 3.2) - vec3(uTime * (uVariant == 2 ? 0.34 : 0.14)));
+    float wisp = smoothstep(0.24, 0.84, cl1 * 0.62 + cl2 * 0.38) * env;
+    float sparks = smoothstep(0.75, 0.90, noise3(rotY(vec3(vLocal * 5.6, 0.2), uTime * 0.26 + uSeed) + seedVec)) * env;
     float lightBias = 0.58 + 0.42 * clamp(dot(normalize(vec3(vLocal, 0.6)), L), -1.0, 1.0);
-    vec3 col = mix(uColA, uColB, cl1) * (0.65 + cl2 * 0.95) * lightBias + uAtmoCol * (rocks * 1.45 + cl2 * env * 0.42);
-    float alpha = clamp(wisp * 0.88 + rocks * 0.92 + env * uHighlight * 0.22, 0.0, 0.94);
+    vec3 col = mix(uColA, uColB, cl1) * (0.65 + cl2 * (uVariant == 2 ? 1.45 : 0.92)) * lightBias
+      + uAtmoCol * (sparks * 1.65 + cl2 * env * (uVariant == 2 ? 0.85 : 0.42));
+    float alpha = clamp(wisp * 0.88 + sparks * 0.94 + env * uHighlight * 0.22, 0.0, 0.94);
     if (alpha < 0.008) discard;
     outColor = vec4(aces(col), alpha);
     return;
@@ -834,48 +1086,119 @@ function resolveSystemMood(lay, vis) {
   return { moodA: vis.armRgb, moodB: vis.coreRgb, isBH: 0 };
 }
 
-/** Обогащает 3D-спецификацию любого небесного тела/объекта и гарантирует, что соседние планеты никогда не выглядят одинаково. */
+/** Подбирает подмодель `0..count-1` с учётом явного выбора ГМа, ключевых слов, фракции и анти-дубликации. */
+function pickModelVariant(kind, count, explicitRaw, preferredIdx, hash, usedFingerprints) {
+  if (explicitRaw !== undefined && explicitRaw !== null && explicitRaw !== "") {
+    const num = Number(explicitRaw);
+    if (Number.isInteger(num) && num >= 0 && num < count) {
+      usedFingerprints?.add(`${kind}:${num}`);
+      return num;
+    }
+  }
+  const start = (Number.isInteger(preferredIdx) && preferredIdx >= 0 && preferredIdx < count)
+    ? preferredIdx
+    : (hash % count);
+  let chosen = start;
+  if (usedFingerprints) {
+    for (let step = 0; step < count; step++) {
+      const tryIdx = (start + step) % count;
+      if (!usedFingerprints.has(`${kind}:${tryIdx}`)) {
+        chosen = tryIdx;
+        break;
+      }
+    }
+    usedFingerprints.add(`${kind}:${chosen}`);
+  }
+  return chosen;
+}
+
+/** Обогащает 3D-спецификацию любого небесного тела/объекта и гарантирует разнообразие всех 21 3D-моделей и планет. */
 export function resolveDiverseBodySpec(b, orbIndex = 0, totalOrbs = 4, usedFingerprints = null, prevKind = -1) {
   const s = b?.system || {};
   const bt = s.bodyType || "planet";
   const h = hashStr(`${b?.id || ""}:${b?.name || ""}:${orbIndex}`);
   const seed = (h % 9973) + 17;
+  const txt = `${b?.name || ""} ${s.description || ""} ${s.allegiance || ""}`.toLowerCase();
+  const explicitVar = s.modelVariant;
 
-  // 3D-модели не-планетарных объектов системы (станции, врата, скитальцы, аномалии, поля/облака)
+  // 3D-модели не-планетарных объектов системы (21 уникальная модель: 5 станций, 4 врат, 4 скитальца, 4 аномалии, 4 поля)
   if (bt === "station") {
     const alleg = String(s.allegiance || "").toLowerCase();
-    const pal = alleg === "chaos"
-      ? { colA: [0.34, 0.14, 0.18], colB: [0.64, 0.28, 0.24], atmo: [1.0, 0.36, 0.42] }
-      : alleg === "mechanicus"
-        ? { colA: [0.40, 0.20, 0.16], colB: [0.76, 0.44, 0.26], atmo: [1.0, 0.58, 0.28] }
-        : alleg === "xenos"
-          ? { colA: [0.18, 0.34, 0.28], colB: [0.46, 0.76, 0.60], atmo: [0.42, 0.96, 0.72] }
-          : { colA: [0.24, 0.30, 0.38], colB: [0.68, 0.60, 0.46], atmo: [0.52, 0.86, 1.0] };
-    return { kind: 12, ...pal, ring: 0, shattered: 0, seed, key: "station" };
+    let pref = -1;
+    if (alleg === "chaos" || /хаос|ерет|чёрн|черн|цитадел|око|chaos|blackstone/.test(txt)) pref = 3;
+    else if (alleg === "mechanicus" || /механикус|кузн|верф|док|магос|forge|dock|mechanicus/.test(txt)) pref = 2;
+    else if (alleg === "xenos" || /ксенос|эльдар|аэльдар|кристалл|шпиль|маяк|xenos|eldar|spire/.test(txt)) pref = 4;
+    else if (/крепост|рамилиес|бастион|форт|цитадел|fort|bastion|ramilies/.test(txt)) pref = 1;
+    else if (/порт|кольц|станц|орбитал|port|ring/.test(txt)) pref = 0;
+    const variantIdx = pickModelVariant(12, BODY_3D_MODELS.station.length, explicitVar, pref, h, usedFingerprints);
+    const pals = [
+      { colA: [0.24, 0.30, 0.38], colB: [0.68, 0.60, 0.46], atmo: [0.52, 0.86, 1.0] },  // 0: Имперский порт
+      { colA: [0.26, 0.28, 0.34], colB: [0.78, 0.68, 0.44], atmo: [0.58, 0.90, 1.0] },  // 1: Крепость Рамилиес
+      { colA: [0.42, 0.18, 0.14], colB: [0.76, 0.44, 0.24], atmo: [1.0, 0.56, 0.22] },  // 2: Кузница Механикус
+      { colA: [0.20, 0.12, 0.22], colB: [0.52, 0.20, 0.26], atmo: [1.0, 0.28, 0.44] },  // 3: Цитадель Хаоса
+      { colA: [0.18, 0.38, 0.34], colB: [0.54, 0.86, 0.74], atmo: [0.42, 0.98, 0.84] }  // 4: Ксено-шпиль
+    ];
+    return { kind: 12, variantIdx, ...pals[variantIdx], ring: 0, shattered: 0, seed, key: BODY_3D_MODELS.station[variantIdx].key };
   }
   if (bt === "warpGate") {
-    return { kind: 13, colA: [0.34, 0.16, 0.56], colB: [0.78, 0.66, 0.44], atmo: [0.78, 0.50, 1.0], ring: 0, shattered: 0, seed, key: "warpGate" };
+    let pref = -1;
+    if (/некрон|дольмен|монолит|зелён|зелен|necron|dolmen|monolith/.test(txt)) pref = 1;
+    else if (/архео|гиро|древн|маяк|импер|archeo|gyro/.test(txt)) pref = 2;
+    else if (/хаос|разлом|око|раскол|скверн|chaos|rift/.test(txt)) pref = 3;
+    else if (/паутин|эльдар|аэльдар|webway|eldar/.test(txt)) pref = 0;
+    const variantIdx = pickModelVariant(13, BODY_3D_MODELS.warpGate.length, explicitVar, pref, h, usedFingerprints);
+    const pals = [
+      { colA: [0.28, 0.18, 0.58], colB: [0.82, 0.76, 0.62], atmo: [0.68, 0.58, 1.0] },  // 0: Паутина
+      { colA: [0.06, 0.28, 0.16], colB: [0.22, 0.32, 0.26], atmo: [0.32, 1.0, 0.52] },  // 1: Дольмен Некронов
+      { colA: [0.14, 0.32, 0.62], colB: [0.78, 0.62, 0.34], atmo: [0.48, 0.86, 1.0] },  // 2: Гиро-Археотех
+      { colA: [0.46, 0.08, 0.34], colB: [0.44, 0.24, 0.30], atmo: [1.0, 0.30, 0.62] }   // 3: Око Разлома
+    ];
+    return { kind: 13, variantIdx, ...pals[variantIdx], ring: 0, shattered: 0, seed, key: BODY_3D_MODELS.warpGate[variantIdx].key };
   }
   if (bt === "derelict") {
-    return { kind: 14, colA: [0.26, 0.24, 0.24], colB: [0.56, 0.48, 0.42], atmo: [0.94, 0.58, 0.26], ring: 0, shattered: 0, seed, key: "derelict" };
+    let pref = -1;
+    if (/скиталец|халк|амальгам|hulk|amalgam/.test(txt)) pref = 1;
+    else if (/ксенос|эльдар|био|тиранид|остов|xenos|eldar|husk/.test(txt)) pref = 2;
+    else if (/форт|станц|руин|крепост|fort|station|ruin/.test(txt)) pref = 3;
+    else if (/крейсер|корабл|линкор|фрегат|cruiser|ship/.test(txt)) pref = 0;
+    const variantIdx = pickModelVariant(14, BODY_3D_MODELS.derelict.length, explicitVar, pref, h, usedFingerprints);
+    const pals = [
+      { colA: [0.28, 0.24, 0.22], colB: [0.62, 0.52, 0.42], atmo: [0.96, 0.58, 0.26] }, // 0: Крейсер
+      { colA: [0.24, 0.26, 0.22], colB: [0.54, 0.50, 0.40], atmo: [0.74, 0.86, 0.38] }, // 1: Скиталец
+      { colA: [0.22, 0.30, 0.34], colB: [0.54, 0.68, 0.66], atmo: [0.48, 0.92, 0.88] }, // 2: Ксено-остов
+      { colA: [0.26, 0.28, 0.32], colB: [0.58, 0.56, 0.54], atmo: [0.58, 0.82, 1.0] }   // 3: Руины форта
+    ];
+    return { kind: 14, variantIdx, ...pals[variantIdx], ring: 0, shattered: 0, seed, key: BODY_3D_MODELS.derelict[variantIdx].key };
   }
   if (bt === "anomaly") {
+    let pref = -1;
+    if (/хроно|врем|тессеракт|куб|парадокс|chrono|time|tesseract|cube/.test(txt)) pref = 1;
+    else if (/пси|шторм|молн|эфир|psy|storm|bolt/.test(txt)) pref = 2;
+    else if (/пустот|зев|тьм|чёрн|черн|грав|void|maw|dark/.test(txt)) pref = 3;
+    else if (/варп|вихр|иммат|warp|vortex/.test(txt)) pref = 0;
+    const variantIdx = pickModelVariant(15, BODY_3D_MODELS.anomaly.length, explicitVar, pref, h, usedFingerprints);
     const pals = [
-      { colA: [0.52, 0.12, 0.34], colB: [0.96, 0.28, 0.52], atmo: [1.0, 0.44, 0.76] },
-      { colA: [0.16, 0.28, 0.58], colB: [0.38, 0.78, 1.0], atmo: [0.54, 0.90, 1.0] },
-      { colA: [0.38, 0.14, 0.58], colB: [0.72, 0.34, 0.96], atmo: [0.88, 0.56, 1.0] }
+      { colA: [0.52, 0.12, 0.34], colB: [0.96, 0.28, 0.54], atmo: [1.0, 0.46, 0.78] },  // 0: Вихрь Имматериума
+      { colA: [0.16, 0.42, 0.66], colB: [0.88, 0.76, 0.38], atmo: [0.54, 0.94, 1.0] },  // 1: Хроно-тессеракт
+      { colA: [0.18, 0.24, 0.62], colB: [0.46, 0.82, 1.0],  atmo: [0.76, 0.92, 1.0] },  // 2: Пси-шторм
+      { colA: [0.22, 0.08, 0.38], colB: [0.68, 0.16, 0.42], atmo: [0.84, 0.44, 0.96] }  // 3: Зев Пустоты
     ];
-    return { kind: 15, ...pals[h % pals.length], ring: 0, shattered: 0, seed, key: "anomaly" };
+    return { kind: 15, variantIdx, ...pals[variantIdx], ring: 0, shattered: 0, seed, key: BODY_3D_MODELS.anomaly[variantIdx].key };
   }
   if (["dustCloud", "asteroidField", "asteroidCluster", "radiationField", "gravityRiptide", "other"].includes(bt)) {
-    const fieldPal = bt === "radiationField"
-      ? { colA: [0.18, 0.42, 0.16], colB: [0.54, 0.92, 0.32], atmo: [0.68, 1.0, 0.42] }
-      : bt === "gravityRiptide"
-        ? { colA: [0.14, 0.28, 0.54], colB: [0.42, 0.78, 1.0], atmo: [0.62, 0.92, 1.0] }
-        : bt === "dustCloud"
-          ? { colA: [0.44, 0.28, 0.18], colB: [0.82, 0.60, 0.38], atmo: [0.96, 0.76, 0.50] }
-          : { colA: [0.34, 0.30, 0.26], colB: [0.66, 0.58, 0.48], atmo: [0.86, 0.78, 0.64] };
-    return { kind: 16, ...fieldPal, ring: 0, shattered: 0, seed, key: bt };
+    let pref = bt === "asteroidCluster" || bt === "asteroidField" ? 0
+      : bt === "dustCloud" ? 1
+      : bt === "radiationField" ? 2
+      : bt === "gravityRiptide" ? 3
+      : -1;
+    const variantIdx = pickModelVariant(16, BODY_3D_MODELS.field.length, explicitVar, pref, h, usedFingerprints);
+    const pals = [
+      { colA: [0.34, 0.30, 0.26], colB: [0.68, 0.60, 0.50], atmo: [0.88, 0.78, 0.62] }, // 0: 3D-астероиды
+      { colA: [0.46, 0.28, 0.18], colB: [0.86, 0.62, 0.38], atmo: [1.0, 0.78, 0.50] },  // 1: Пылевая туманность
+      { colA: [0.14, 0.44, 0.20], colB: [0.48, 0.94, 0.38], atmo: [0.66, 1.0, 0.56] },  // 2: Радиация Черенкова
+      { colA: [0.14, 0.28, 0.56], colB: [0.42, 0.78, 1.0],  atmo: [0.64, 0.92, 1.0] }   // 3: Грав-водоворот
+    ];
+    return { kind: 16, variantIdx, ...pals[variantIdx], ring: 0, shattered: 0, seed, key: BODY_3D_MODELS.field[variantIdx].key };
   }
 
   let base = resolvePlanet3DSpec({
@@ -1155,7 +1478,7 @@ function initHost(host) {
       S3D.beltProg = linkProg(gl, BELT_VS, BELT_FS, ["uViewProj", "uTime", "uDpr", "uCamEye", "uStarPos", "uStarIsBH"]);
       S3D.bodyProg = linkProg(gl, BODY_VS, BODY_FS, [
         "uViewProj", "uCamRight", "uCamUp", "uCenter", "uWorldRadius", "uQuadScale",
-        "uTime", "uKind", "uHasRing", "uShattered", "uIsPulsar", "uSeed", "uHighlight",
+        "uTime", "uKind", "uVariant", "uHasRing", "uShattered", "uIsPulsar", "uSeed", "uHighlight",
         "uColA", "uColB", "uAtmoCol", "uLightDir", "uStarCol"
       ]);
       S3D.emptyVao = gl.createVertexArray();
@@ -1394,14 +1717,14 @@ function rebuildSystemSpecs(lay) {
   }
   for (let i = 0; i < (lay.statics || []).length; i++) {
     const st = lay.statics[i];
-    S3D._systemSpecs.set(st.b.id, resolveDiverseBodySpec(st.b, i, lay.statics.length));
+    S3D._systemSpecs.set(st.b.id, resolveDiverseBodySpec(st.b, i, lay.statics.length, used));
   }
 }
 
 function getCachedSpec(b, orbIdx, totalOrbs) {
   const pre = S3D._systemSpecs.get(b.id);
   if (pre) return pre;
-  const k = `${b.id}:${b.system.bodyType}:${b.system.starClass || ""}:${b.system.worldClass || ""}:${b.system.climate || ""}:${b.system.exotic ? 1 : 0}:${orbIdx}`;
+  const k = `${b.id}:${b.system.bodyType}:${b.system.modelVariant ?? ""}:${b.system.allegiance || ""}:${b.system.starClass || ""}:${b.system.worldClass || ""}:${b.system.climate || ""}:${b.system.exotic ? 1 : 0}:${orbIdx}`;
   let sp = S3D._specCache.get(k);
   if (!sp) {
     sp = resolveDiverseBodySpec(b, orbIdx, totalOrbs);
@@ -1651,6 +1974,7 @@ function renderFrame(now, dt) {
       gl.uniform1f(pbd.u.uWorldRadius, it.r * (1 + hi * 0.08));
       gl.uniform1f(pbd.u.uQuadScale, quadScale);
       gl.uniform1i(pbd.u.uKind, sp.kind);
+      gl.uniform1i(pbd.u.uVariant, Number(sp.variantIdx) || 0);
       gl.uniform1i(pbd.u.uHasRing, sp.ring ? 1 : 0);
       gl.uniform1i(pbd.u.uShattered, sp.shattered ? 1 : 0);
       gl.uniform1i(pbd.u.uIsPulsar, it.isPulsar ? 1 : 0);

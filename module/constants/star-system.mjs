@@ -1598,6 +1598,7 @@ export function buildManualCelestialBody(o = {}) {
     if (o.orbitOrder !== null && o.orbitOrder !== undefined && o.orbitOrder !== "" && Number.isFinite(Number(o.orbitOrder))) an.system.orbitOrder = Number(o.orbitOrder);
     if (o.orbitAngle !== null && o.orbitAngle !== undefined && o.orbitAngle !== "" && Number.isFinite(Number(o.orbitAngle))) an.system.orbitAngle = Number(o.orbitAngle);
     if (Array.isArray(o.orbitPos) && o.orbitPos.length === 2) an.system.orbitPos = [Math.round(Number(o.orbitPos[0]) || 0), Math.round(Number(o.orbitPos[1]) || 0)];
+    if (o.modelVariant !== undefined && o.modelVariant !== null && o.modelVariant !== "") an.system.modelVariant = String(o.modelVariant);
     return an;
   }
 
@@ -1619,6 +1620,7 @@ export function buildManualCelestialBody(o = {}) {
   if (o.orbitOrder !== null && o.orbitOrder !== undefined && o.orbitOrder !== "" && Number.isFinite(Number(o.orbitOrder))) system.orbitOrder = Number(o.orbitOrder);
   if (o.orbitAngle !== null && o.orbitAngle !== undefined && o.orbitAngle !== "" && Number.isFinite(Number(o.orbitAngle))) system.orbitAngle = Number(o.orbitAngle);
   if (Array.isArray(o.orbitPos) && o.orbitPos.length === 2) system.orbitPos = [Math.round(Number(o.orbitPos[0]) || 0), Math.round(Number(o.orbitPos[1]) || 0)];
+  if (o.modelVariant !== undefined && o.modelVariant !== null && o.modelVariant !== "") system.modelVariant = String(o.modelVariant);
 
   let traits = null;
   if (bodyType === "planet" || bodyType === "gasGiant" || bodyType === "moon") {

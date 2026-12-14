@@ -12,7 +12,7 @@ import { WhDialog } from "../../helpers/dialog.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { resolveCelestialBodyIcon } from "../../helpers/hud-icons.mjs";
 import { D, CB } from "./state-storage.mjs";
-import { CX, CY, ZONE_ORDER, isStar } from "./system-look.mjs";
+import { CX, CY, ZONE_ORDER, isStar, modelsForBodyType } from "./system-look.mjs";
 
 /** Палитра инструментов редактора внутри звёздной системы. */
 export const SYS_TOOLS = [
@@ -245,6 +245,8 @@ export function renderSystemEditorPanel(actor, selectedBody = null) {
     const starMode = isStar(selectedBody);
     const planetish = s.bodyType === "planet" || s.bodyType === "moon";
     const canMoon = canHostSatellite(selectedBody);
+    const modelList = modelsForBodyType(s.bodyType);
+    const curVar = s.modelVariant !== undefined && s.modelVariant !== null ? String(s.modelVariant) : "";
     selHtml = `
       <div class="sx-sys-ed-sel" data-edit-body="${esc(selectedBody.id)}">
         <div class="sx-sys-ed-sel-hd">
@@ -285,6 +287,13 @@ export function renderSystemEditorPanel(actor, selectedBody = null) {
           <label class="sx-fld"><span>Принадлежность</span>
             <select data-body-f="allegiance"><option value="">— Не заселён —</option>${Object.entries(ALLEGIANCE).map(([k, v]) => `<option value="${esc(k)}" ${k === s.allegiance ? "selected" : ""}>${esc(v)}</option>`).join("")}</select>
           </label>
+          ${modelList ? `
+          <label class="sx-fld"><span>3D-модель объекта</span>
+            <select data-body-f="modelVariant">
+              <option value="" ${curVar === "" ? "selected" : ""}>— Авто (уникальная) —</option>
+              ${modelList.map(m => `<option value="${m.id}" ${curVar === String(m.id) ? "selected" : ""}>${esc(m.label)}</option>`).join("")}
+            </select>
+          </label>` : ""}
           <div class="sx-edit-checks">
             <label class="sx-check"><input type="checkbox" data-body-f="scouted" ${s.scouted ? "checked" : ""}/><span>Разведано игрокам</span></label>
             <label class="sx-check"><input type="checkbox" data-body-f="signal" ${s.signal ? "checked" : ""}/><span>Скрыть сигналом</span></label>
@@ -442,6 +451,10 @@ export async function openSystemPlaceBodyDialog(actor, placement) {
           <label class="ss-gen-fld"><span>Принадлежность / фракция</span><select id="sp-alleg">${allegOpts}</select></label>
           <label class="ss-gen-fld" id="sp-xenos-wrap"><span>Вид ксеносов</span><select id="sp-xenos">${xenosOpts}</select></label>
         </div>
+        <label class="ss-gen-fld" id="sp-model-wrap" style="display:none">
+          <span>3D-модель объекта</span>
+          <select id="sp-model"><option value="">— Авто (уникальная) —</option></select>
+        </label>
         <div class="ss-place-flags">
           <label class="ss-gen-check" data-sp-planetish><input type="checkbox" id="sp-rings" ${initRings ? "checked" : ""}/><span>Планетарные кольца</span></label>
           <label class="ss-gen-check" data-sp-planetish><input type="checkbox" id="sp-exotic"/><span>Экзотический мир</span></label>
@@ -490,6 +503,7 @@ export async function openSystemPlaceBodyDialog(actor, placement) {
         signal: !!root.querySelector("#sp-signal")?.checked,
         autoGenerate: !!root.querySelector("#sp-autogen")?.checked,
         description: root.querySelector("#sp-desc")?.value || "",
+        modelVariant: root.querySelector("#sp-model")?.value ?? "",
         features: actor.system?.systemFeatures || [],
         orbitOrder: pl.orbitOrder,
         orbitAngle: pl.orbitAngle,
@@ -535,6 +549,8 @@ export async function openSystemPlaceBodyDialog(actor, placement) {
         const zoneSel = root.querySelector("#sp-zone");
         const nameInput = root.querySelector("#sp-name");
         const xenosWrap = root.querySelector("#sp-xenos-wrap");
+        const modelWrap = root.querySelector("#sp-model-wrap");
+        const modelSel = root.querySelector("#sp-model");
         const ctxEl = root.querySelector("#sp-ctx-line");
 
         const syncVisibility = () => {
@@ -547,6 +563,24 @@ export async function openSystemPlaceBodyDialog(actor, placement) {
           root.querySelectorAll("[data-sp-planetish]").forEach(n => { n.style.display = isPl ? "" : "none"; });
           root.querySelectorAll("[data-sp-rocky]").forEach(n => { n.style.display = isRocky ? "" : "none"; });
           if (xenosWrap) xenosWrap.style.display = (!isSt && allegSel?.value === "xenos") ? "" : "none";
+          if (modelWrap && modelSel) {
+            const list = modelsForBodyType(bt);
+            if (list) {
+              const prevType = modelSel.dataset.forType || "";
+              if (prevType !== bt) {
+                modelSel.dataset.forType = bt;
+                const opts = [Object.assign(document.createElement("option"), { value: "", textContent: "— Авто (уникальная) —" })];
+                for (const m of list) {
+                  opts.push(Object.assign(document.createElement("option"), { value: String(m.id), textContent: m.label }));
+                }
+                modelSel.replaceChildren(...opts);
+              }
+              modelWrap.style.display = "";
+            } else {
+              modelWrap.style.display = "none";
+              modelSel.value = "";
+            }
+          }
           if (ctxEl) {
             const pDoc = parentSel?.value ? actor.items.get(parentSel.value) : null;
             const zLbl = ZONES[zoneSel?.value] || ZONES[initZone];

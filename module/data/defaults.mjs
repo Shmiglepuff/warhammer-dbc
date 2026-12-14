@@ -714,6 +714,7 @@ export const SYSTEM_DEFAULTS = {
       "orbitOrder": null,
       "orbitAngle": null,
       "orbitPos": [],
+      "modelVariant": "",
       "exotic": false,
       "bodySize": "",
       "gravity": "",
