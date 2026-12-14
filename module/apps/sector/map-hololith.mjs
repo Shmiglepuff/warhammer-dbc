@@ -458,6 +458,12 @@ export function holoSetHover(hit) {
   const prev = H.hover;
   if (prev?.k === hit?.k && prev?.id === hit?.id && prev?.i === hit?.i) return;
   H.hover = hit || null;
+  if (H.stage) {
+    if (hit?.k === "move-shape") H.stage.style.cursor = "move";
+    else if (hit?.k === "vtx" || hit?.k === "mid") H.stage.style.cursor = "grab";
+    else if (editing() && D.tool === "erase" && hit) H.stage.style.cursor = "not-allowed";
+    else H.stage.style.cursor = "";
+  }
   holoWake();
 }
 
@@ -495,6 +501,10 @@ export function holoInvalidateVisual() {
     H.gl.syncSceneData(A, H.ctx.systems || [], STAR_COLOR, !!game?.user?.isGM);
   }
   holoWake();
+}
+
+export function holoSetZoneDensityPreview(zoneId, density) {
+  if (H.gl?.setZoneDensityPreview?.(zoneId, density)) holoWake();
 }
 
 /** Экспортирует текущий вид 3D-гололита (WebGL2 + 2D-оверлей) в PNG-файл. */

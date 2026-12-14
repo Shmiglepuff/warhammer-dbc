@@ -4,11 +4,12 @@
 import { STAR_CLASSES } from "../../constants/star-system.mjs";
 import { planCourse } from "../sector-fleet.mjs";
 import { esc } from "../../helpers/html.mjs";
-import { NS, STAR_COLOR, ZONE_KINDS, ROUTE_KINDS, TOOLS, D, plural, isProtectorateEnabled } from "./state-storage.mjs";
+import { NS, STAR_COLOR, ZONE_KINDS, ROUTE_KINDS, TOOLS, D, plural, isProtectorateEnabled, activeAtlasId } from "./state-storage.mjs";
 import { dist, inPoly } from "./geometry.mjs";
 import { activeCommandShip } from "./systems-ctx.mjs";
 import { MAP_ART, ROLE_ART } from "./map-backdrop.mjs";
 import { sectorEras, resolveActiveEra } from "./holo-visual.mjs";
+import { undoCount, redoCount } from "./editor-shapes.mjs";
 
 const LAYER_OPTS = [
   ["routes",     "Варп-маршруты",    "fa-route"],
@@ -45,10 +46,15 @@ export function renderOverlays() {
     <div class="sx-lp-h"><span>СЛОИ КАРТЫ</span><a data-act="layers-reset" data-tooltip="Показать все слои">Сброс</a></div>
     ${LAYER_OPTS.map(([k, lbl, ic]) => `<label class="sx-lp-row"><input type="checkbox" data-act="layer-opt" data-layer="${k}" ${lay[k] !== false ? "checked" : ""}/><i class="fa-solid ${ic}"></i><span>${lbl}</span></label>`).join("")}
   </div>` : "";
+  const isGM = Boolean(game.user?.isGM);
+  const editPill = isGM && D.layer === "sector"
+    ? `<span class="sx-ov-sep" aria-hidden="true"></span><a class="sx-ov-btn sx-ov-edit ${D.edit ? "on" : ""}" data-act="edit-mode" data-tooltip="${D.edit ? "Закончить редактирование карты" : "Открыть студию редактирования карты (кисть, зоны, маршруты, звёзды)"}"><i class="fa-solid ${D.edit ? "fa-check" : "fa-pen-ruler"}"></i><span>${D.edit ? "Готово" : "Редактор"}</span></a>`
+    : "";
   return OVS.map(o => `<a class="sx-ov-btn ${D.overlay === o.k ? "on" : ""}" data-ov="${o.k}" data-tooltip="Тактический слой: ${o.label}"><i class="fa-solid ${o.icon}"></i><span>${o.label}</span></a>`).join("")
     + `<a class="sx-ov-btn ${D.ruler ? "on" : ""}" data-act="ruler-toggle" data-tooltip="Дальномер: выберите две системы для расчёта дистанции и перелёта"><i class="fa-solid fa-ruler"></i></a>`
     + `<span class="sx-layers-wrap"><a class="sx-ov-btn ${D.layersOpen ? "on" : ""}" data-act="layers-toggle" data-tooltip="Видимость слоёв карты (маршруты, подписи, зоны, сетка)"><i class="fa-solid fa-layer-group"></i><span>Слои</span></a>${layPop}</span>`
-    + `<a class="sx-ov-btn sx-engine-btn ${isHolo ? "on" : ""}" data-act="engine-toggle" data-tooltip="Переключить движок карты: 3D Гололит (WebGL2 + 2D) / Классическая карта (SVG). Все данные сектора сохраняются."><i class="fa-solid ${isHolo ? "fa-cube" : "fa-scroll"}"></i><span>${isHolo ? "3D Гололит" : "SVG Классика"}</span></a>`;
+    + `<a class="sx-ov-btn sx-engine-btn ${isHolo ? "on" : ""}" data-act="engine-toggle" data-tooltip="Переключить движок карты: 3D Гололит (WebGL2 + 2D) / Классическая карта (SVG). Все данные сектора сохраняются."><i class="fa-solid ${isHolo ? "fa-cube" : "fa-scroll"}"></i><span>${isHolo ? "3D Гололит" : "SVG Классика"}</span></a>`
+    + editPill;
 }
 
 export function renderRulerBanner(ctx) {
@@ -102,35 +108,98 @@ export function renderHead(ctx) {
 `;
 }
 
-export function renderTools() {
-  const mkBtn = t => `<a class="sx-tool ${D.tool === t.key ? "active" : ""} ${t.key === "erase" ? "is-danger" : ""}" data-tool="${t.key}" data-tooltip="${esc(t.label)}" data-tooltip-direction="RIGHT"><i class="fa-solid ${t.icon}"></i><span>${esc(t.short || t.label)}</span></a>`;
-  const navTools = TOOLS.filter(t => t.group === "nav").map(mkBtn).join("");
-  const addTools = TOOLS.filter(t => t.group === "add").map(mkBtn).join("");
+export function renderTools(ctx = null) {
+  const aid = ctx?.activeAtlasId || activeAtlasId();
+  const uCnt = undoCount(aid);
+  const rCnt = redoCount(aid);
+  const mkTile = t => `<a class="sx-tool-tile ${D.tool === t.key ? "active" : ""} ${t.key === "erase" ? "is-danger" : ""}" data-tool="${t.key}" data-tooltip="${esc(t.label)}" data-tooltip-direction="RIGHT">
+    <i class="fa-solid ${t.icon}"></i><span>${esc(t.short)}</span>${t.keycap ? `<kbd>${esc(t.keycap)}</kbd>` : ""}
+  </a>`;
+
+  const isAreaTool = ["zone", "subsector", "sector"].includes(D.tool);
+  const drawMode = D.drawMode || "brush";
+  const drawModeBar = isAreaTool ? `
+    <div class="sx-ed-sub">
+      <small>Способ рисования</small>
+      <div class="sx-ed-seg">
+        <a class="${drawMode === "brush" ? "on" : ""}" data-act="set-draw-mode" data-mode="brush" data-tooltip="Зажмите ЛКМ и проведите штрих по карте — идеально для узких штормов и разломов"><i class="fa-solid fa-paintbrush"></i>Кисть</a>
+        <a class="${drawMode === "poly" ? "on" : ""}" data-act="set-draw-mode" data-mode="poly" data-tooltip="Кликайте вершины контура одну за другой"><i class="fa-solid fa-draw-polygon"></i>Точки</a>
+        <a class="${drawMode === "oval" ? "on" : ""}" data-act="set-draw-mode" data-mode="oval" data-tooltip="Зажмите и растяните ровную овальную область"><i class="fa-regular fa-circle"></i>Овал</a>
+      </div>
+      ${drawMode === "brush" ? `
+        <div class="sx-ed-width">
+          <div class="sx-ed-wrow"><span>Ширина ленты</span><b>${Math.round(D.brushWidth || 56)} px</b></div>
+          <input type="range" data-act="brush-width" min="28" max="160" step="4" value="${Math.round(D.brushWidth || 56)}"/>
+          <div class="sx-ed-wpresets">
+            <a class="${D.brushWidth <= 44 ? "on" : ""}" data-act="set-brush-width" data-w="38">Узкий</a>
+            <a class="${D.brushWidth > 44 && D.brushWidth <= 92 ? "on" : ""}" data-act="set-brush-width" data-w="72">Средний</a>
+            <a class="${D.brushWidth > 92 ? "on" : ""}" data-act="set-brush-width" data-w="128">Широкий</a>
+          </div>
+        </div>` : ""}
+    </div>` : "";
+
+  const zDens = Number.isFinite(Number(D.zoneDensity)) ? Math.max(0.15, Math.min(2.2, Number(D.zoneDensity))) : 1.0;
   const zoneSub = D.tool === "zone"
-    ? `<div class="sx-tool-sub"><small>Тип новой зоны</small><div class="sx-tool-chips">${Object.entries(ZONE_KINDS).map(([k, z]) => `<a class="sx-tchip ${D.zoneKind === k ? "on" : ""}" data-act="set-zone-kind" data-kind="${esc(k)}" style="--c:${z.color}" data-tooltip="${esc(z.label)}"><i class="fa-solid ${z.icon}"></i><span>${esc(z.short || z.label)}</span></a>`).join("")}</div></div>`
+    ? `<div class="sx-ed-sub">
+        <small>Тип зоны</small>
+        <div class="sx-tool-chips is-grid">${Object.entries(ZONE_KINDS).map(([k, z]) => `<a class="sx-tchip ${D.zoneKind === k ? "on" : ""}" data-act="set-zone-kind" data-kind="${esc(k)}" style="--c:${z.color}" data-tooltip="${esc(z.label)}"><i class="fa-solid ${z.icon}"></i><span>${esc(z.short || z.label)}</span></a>`).join("")}</div>
+        <div class="sx-ed-width sx-ed-dens">
+          <div class="sx-ed-wrow"><span>Плотность шторма</span><b>${Math.round(zDens * 100)}%</b></div>
+          <input type="range" data-act="zone-density" min="0.15" max="2.2" step="0.05" value="${zDens.toFixed(2)}"/>
+          <div class="sx-ed-wpresets">
+            <a class="${zDens <= 0.5 ? "on" : ""}" data-act="set-zone-density" data-scope="brush" data-d="0.35">Дымка</a>
+            <a class="${zDens > 0.5 && zDens <= 1.3 ? "on" : ""}" data-act="set-zone-density" data-scope="brush" data-d="1.00">Норма</a>
+            <a class="${zDens > 1.3 ? "on" : ""}" data-act="set-zone-density" data-scope="brush" data-d="1.75">Буря</a>
+          </div>
+        </div>
+      </div>`
     : "";
+
   const routeSub = D.tool === "route"
-    ? `<div class="sx-tool-sub"><small>Тип маршрута</small><div class="sx-tool-chips">${Object.entries(ROUTE_KINDS).map(([k, r]) => `<a class="sx-tchip ${D.routeKind === k ? "on" : ""}" data-act="set-route-kind" data-kind="${esc(k)}" style="--c:${r.color}" data-tooltip="${esc(r.label)}${r.note ? ` · ${esc(r.note)}` : ""}"><i class="fa-solid fa-route"></i><span>${esc(r.label)}</span></a>`).join("")}</div></div>`
+    ? `<div class="sx-ed-sub"><small>Тип маршрута</small><div class="sx-tool-chips">${Object.entries(ROUTE_KINDS).map(([k, r]) => `<a class="sx-tchip ${D.routeKind === k ? "on" : ""}" data-act="set-route-kind" data-kind="${esc(k)}" style="--c:${r.color}" data-tooltip="${esc(r.label)}${r.note ? ` · ${esc(r.note)}` : ""}"><i class="fa-solid fa-route"></i><span>${esc(r.label)}</span><em>×${r.mult || 1}</em></a>`).join("")}</div></div>`
     : "";
-  return `<div class="sx-tools-hd"><i class="fa-solid fa-compass-drafting"></i><span>Редактор</span></div>
-    <div class="sx-tools-grp"><small>Правка</small>${navTools}</div>
-    <div class="sx-tools-grp"><small>Добавить на карту</small>${addTools}${zoneSub}${routeSub}</div>
-    <div class="sx-tools-grp sx-tools-util"><small>Действия</small>
+
+  const unplaced = D.tool === "system" && ctx?.systems
+    ? ctx.systems.filter(s => !s.pos).slice(0, 12)
+    : [];
+  const sysSub = D.tool === "system"
+    ? `<div class="sx-ed-sub"><small>${unplaced.length ? `Поставить из списка (${unplaced.length})` : "Новая система"}</small>
+        ${unplaced.length
+          ? `<div class="sx-ed-unplaced">${unplaced.map(s => `<a class="sx-tchip ${D.placing === s.id ? "on" : ""}" data-place="${esc(s.id)}" style="--c:${STAR_COLOR[s.starClass] || "#e9c46a"}" data-tooltip="Нажмите и кликните по карте"><i class="fa-solid fa-sun"></i><span>${esc(s.name)}</span></a>`).join("")}</div>`
+          : `<div class="sx-ed-tip">Кликните в любую точку карты, чтобы создать новую звёздную систему.</div>`}
+      </div>`
+    : "";
+
+  const selShape = D.sel && ["zone", "subsector", "sector"].includes(D.sel.kind);
+  const selSub = selShape
+    ? `<div class="sx-ed-sub"><small>Выбранный контур</small><div class="sx-ed-qacts">
+        <a class="sx-tchip" data-act="shape-dup" data-tooltip="Создать копию этой области рядом"><i class="fa-solid fa-copy"></i><span>Дубль</span></a>
+        <a class="sx-tchip" data-act="shape-simplify" data-tooltip="Убрать лишние близкие точки контура"><i class="fa-solid fa-wand-sparkles"></i><span>Сгладить</span></a>
+        <a class="sx-tchip is-bad" data-act="del-shape" data-tooltip="Удалить выбранную область (Delete)"><i class="fa-solid fa-trash"></i><span>Удалить</span></a>
+      </div></div>`
+    : "";
+
+  return `<div class="sx-tools-hd">
+      <span class="sx-tools-title"><i class="fa-solid fa-compass-drafting"></i>Редактор</span>
+      <span class="sx-ed-hist">
+        <a class="sx-hist-btn ${uCnt ? "" : "is-dis"}" data-act="ed-undo" data-tooltip="${uCnt ? `Отменить (${uCnt}) · Ctrl+Z` : "Нечего отменять (Ctrl+Z)"}"><i class="fa-solid fa-rotate-left"></i></a>
+        <a class="sx-hist-btn ${rCnt ? "" : "is-dis"}" data-act="ed-redo" data-tooltip="${rCnt ? `Повторить (${rCnt}) · Ctrl+Y` : "Нечего повторять (Ctrl+Y)"}"><i class="fa-solid fa-rotate-right"></i></a>
+      </span>
+    </div>
+    <div class="sx-tool-grid">${TOOLS.map(mkTile).join("")}</div>
+    ${drawModeBar}${zoneSub}${routeSub}${sysSub}${selSub}
+    <div class="sx-tools-grp sx-tools-util"><small>Карта</small>
       <a class="sx-tool" data-act="auto-place" data-tooltip="Расставить системы без места по их субсекторам" data-tooltip-direction="RIGHT"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Авто-расстановка</span></a>
-      <a class="sx-tool" data-act="relax" data-tooltip="Раздвинуть слишком тесные звёзды внутри их субсекторов" data-tooltip-direction="RIGHT"><i class="fa-solid fa-up-right-and-down-left-from-center"></i><span>Разредить звёзды</span></a>
-      <a class="sx-tool" data-act="edit-sector-home" data-tooltip="Открыть общие настройки сектора, размер карты и пресеты" data-tooltip-direction="RIGHT"><i class="fa-solid fa-sliders"></i><span>Свойства сектора</span></a>
+      <a class="sx-tool" data-act="relax" data-tooltip="Раздвинуть слишком тесные звёзды" data-tooltip-direction="RIGHT"><i class="fa-solid fa-up-right-and-down-left-from-center"></i><span>Разредить звёзды</span></a>
+      <a class="sx-tool" data-act="edit-sector-home" data-tooltip="Название, 3D-палитра, размер карты и пресеты" data-tooltip-direction="RIGHT"><i class="fa-solid fa-sliders"></i><span>Свойства сектора</span></a>
     </div>`;
 }
 
 export function toolHint() {
-  if (D.editShape) {
-    return `<span class="sx-hint-tx"><i class="fa-solid fa-bezier-curve"></i><b>Правка контура:</b> тяните вершины · двойной клик по грани — новая точка · ПКМ по точке — удалить</span>
-      <span class="sx-hint-acts"><button type="button" data-act="hint-done-shape" class="go"><i class="fa-solid fa-check"></i>Готово</button></span>`;
-  }
   if (["sector", "subsector", "zone"].includes(D.tool) && D.pts?.length) {
     const n = D.pts.length;
     const canClose = n >= 3;
-    return `<span class="sx-hint-tx"><i class="fa-solid fa-draw-polygon"></i><b>Контур:</b> точек ${n}${canClose ? " · можно замкнуть" : " · поставьте минимум 3 точки"}</span>
+    return `<span class="sx-hint-tx"><i class="fa-solid fa-draw-polygon"></i><b>Контур:</b> точек ${n}${canClose ? " · кликните по зелёной 1-й точке или Enter, чтобы замкнуть" : " · поставьте минимум 3 точки"}</span>
       <span class="sx-hint-acts">
         ${canClose ? `<button type="button" data-act="hint-finish-poly" class="go"><i class="fa-solid fa-check"></i>Замкнуть</button>` : ""}
         <button type="button" data-act="hint-undo-pt" data-tooltip="Убрать последнюю точку (Backspace)"><i class="fa-solid fa-rotate-left"></i>Назад</button>
@@ -147,15 +216,28 @@ export function toolHint() {
     return `<span class="sx-hint-tx"><i class="fa-solid fa-sun"></i>Кликните по карте, чтобы поставить <b>${esc(pName)}</b></span>
       <span class="sx-hint-acts"><button type="button" data-act="hint-cancel" class="bad"><i class="fa-solid fa-xmark"></i>Отмена</button></span>`;
   }
+  if (D.editShape && D.tool === "select") {
+    return `<span class="sx-hint-tx"><i class="fa-solid fa-bezier-curve"></i><b>Контур:</b> вершины — форма · «+» — точка · «✥» — перенос · ПКМ — удалить</span>
+      <span class="sx-hint-acts">
+        <button type="button" data-act="shape-dup" data-tooltip="Создать копию"><i class="fa-solid fa-copy"></i>Дубль</button>
+        <button type="button" data-act="hint-done-shape" class="go"><i class="fa-solid fa-check"></i>Готово</button>
+      </span>`;
+  }
+  const mode = D.drawMode || "brush";
+  const areaHint = (what) => mode === "brush"
+    ? `<b>Кисть (${what}, ${Math.round(D.brushWidth || 56)}px):</b> зажмите ЛКМ и проведите штрих · [ / ] ширина · Esc — к выбору`
+    : mode === "oval"
+      ? `<b>Овал (${what}):</b> зажмите ЛКМ и растяните область · Esc — к выбору`
+      : `<b>По точкам (${what}):</b> кликайте вершины (мин. 3 · Enter — замкнуть) · Esc — к выбору`;
   const hints = {
-    select: "<b>Выбор:</b> клик — выделить и править справа · тянуть звезду/подпись — переставить · фон — сдвиг",
-    sector: "<b>Контур сектора:</b> кликайте вершины границы на карте (мин. 3 точки)",
-    subsector: "<b>Субсектор:</b> кликайте вершины области на карте (мин. 3 точки)",
-    zone: `<b>Новая зона (${esc(ZONE_KINDS[D.zoneKind]?.label || "Зона")}):</b> кликайте вершины области на карте (мин. 3 точки)`,
-    route: `<b>Варп-маршрут (${esc(ROUTE_KINDS[D.routeKind]?.label || "Стабильный")}):</b> кликните первую, затем вторую звезду`,
-    label: "<b>Подпись:</b> кликните в нужную точку карты",
-    system: "<b>Новая система:</b> кликните по карте, чтобы создать звезду в этой точке",
-    erase: "<b>Ластик:</b> кликните по любому элементу карты, чтобы удалить его"
+    select: "<b>Выбор (V):</b> клик по области — правка контура · тяните звезду — сдвиг · Ctrl+Z — отмена",
+    sector: areaHint("Сектор"),
+    subsector: areaHint("Субсектор"),
+    zone: areaHint(esc(ZONE_KINDS[D.zoneKind]?.label || "Зона")),
+    route: `<b>Маршрут (${esc(ROUTE_KINDS[D.routeKind]?.label || "Стабильный")}):</b> кликните первую, затем вторую звезду`,
+    label: "<b>Подпись (T):</b> кликните в нужную точку карты",
+    system: "<b>Система (S):</b> клик по карте — новая звезда · или выберите слева",
+    erase: "<b>Ластик (X):</b> клик по объекту — удалить (Ctrl+Z вернёт)"
   };
   return `<span class="sx-hint-tx"><i class="fa-solid fa-pen-ruler"></i>${hints[D.tool] || ""}</span>`;
 }

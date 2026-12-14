@@ -4,7 +4,7 @@
 import { D, CB, editing } from "./state-storage.mjs";
 import { cancelViewAnim, exitSystem, drawDraft, isHololithMode, holoExportPng } from "./map-render.mjs";
 import { safeAsync } from "./editor-dialogs.mjs";
-import { select, finishPolygon } from "./editor-map-actions.mjs";
+import { select, handleEditorKeydown } from "./editor-map-actions.mjs";
 import { wirePanelEvents } from "./editor-panel-wire.mjs";
 import { wireCanvasPointers } from "./editor-canvas-pointer.mjs";
 
@@ -38,12 +38,6 @@ export function wireSectorDrawer(el) {
       return;
     }
     if (!editing()) return;
-    if (ev.key === "Escape" && (D.pts.length || D.routeFrom || D.placing)) {
-      D.pts = []; D.routeFrom = null; D.placing = null; D.cursor = null; CB.refresh(); ev.stopPropagation();
-    } else if (ev.key === "Enter" && D.pts.length >= 3) {
-      await finishPolygon();
-    } else if (ev.key === "Backspace" && D.pts.length) {
-      D.pts.pop(); drawDraft(svgOf()); ev.preventDefault();
-    }
+    await handleEditorKeydown(ev, svgOf);
   }), true);
 }

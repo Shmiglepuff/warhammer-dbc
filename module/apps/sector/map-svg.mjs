@@ -147,6 +147,8 @@ export function renderMap(el, ctx) {
     const bw = Math.max(80, b.x2 - b.x), bh = Math.max(80, b.y2 - b.y);
     let cx = (b.x + b.x2) / 2, cy = (b.y + b.y2) / 2;
     const d = smoothPath(z.poly);
+    const zDens = Number.isFinite(Number(z.density)) ? Math.max(0.15, Math.min(2.2, Number(z.density))) : 1.0;
+    const artOp = Math.max(0.18, Math.min(1, 0.16 + zDens * 0.72)).toFixed(2);
 
     if (z.kind === "xenos") {
       const xArt = XENOS_VARIANTS[z.variant]?.art || XENOS_VARIANTS.ordo.art;
@@ -155,8 +157,8 @@ export function renderMap(el, ctx) {
       const mistH = Math.max(bh * 1.48, bw * 1.25);
       const mRot = (hashStr(z.id) % 35) - 17;
       xenosAnchor.set(z.id, { cx, cy, r: side * 0.50 });
-      return `<g class="sx-zone z-xenos ${isSel("zone", z.id) ? "sel" : ""} ${z.gmOnly ? "gmonly" : ""}" data-k="zone" data-id="${z.id}" style="--c:${kd.color}">
-        <image class="zone-art xenos-mist" href="${ZONE_ART.xenos}" x="${(cx - mistW / 2).toFixed(1)}" y="${(cy - mistH / 2).toFixed(1)}" width="${mistW.toFixed(1)}" height="${mistH.toFixed(1)}" preserveAspectRatio="xMidYMid meet" transform="rotate(${mRot} ${cx.toFixed(1)} ${cy.toFixed(1)})"/>
+      return `<g class="sx-zone z-xenos ${isSel("zone", z.id) ? "sel" : ""} ${z.gmOnly ? "gmonly" : ""}" data-k="zone" data-id="${z.id}" style="--c:${z.color || kd.color}">
+        <image class="zone-art xenos-mist" opacity="${artOp}" href="${ZONE_ART.xenos}" x="${(cx - mistW / 2).toFixed(1)}" y="${(cy - mistH / 2).toFixed(1)}" width="${mistW.toFixed(1)}" height="${mistH.toFixed(1)}" preserveAspectRatio="xMidYMid meet" transform="rotate(${mRot} ${cx.toFixed(1)} ${cy.toFixed(1)})"/>
         <image class="zone-art xenos-emblem" href="${xArt}" x="${(cx - side / 2).toFixed(1)}" y="${(cy - side / 2).toFixed(1)}" width="${side.toFixed(1)}" height="${side.toFixed(1)}" preserveAspectRatio="xMidYMid meet"/>
         <path class="body" d="${d}"/></g>`;
     }
@@ -166,8 +168,8 @@ export function renderMap(el, ctx) {
       const vw = Math.max(bw * 1.92, bh * 1.84);
       const vh = Math.max(bh * 1.84, bw * 1.28);
       const vRot = (hashStr(z.name || z.id) % 19) - 9;
-      return `<g class="sx-zone z-void ${isSel("zone", z.id) ? "sel" : ""} ${z.gmOnly ? "gmonly" : ""}" data-k="zone" data-id="${z.id}" style="--c:${kd.color}">
-        <image class="zone-art void-art" href="${ZONE_ART.void}" x="${(cx - vw / 2).toFixed(1)}" y="${(cy - vh / 2).toFixed(1)}" width="${vw.toFixed(1)}" height="${vh.toFixed(1)}" preserveAspectRatio="xMidYMid meet" transform="rotate(${vRot} ${cx.toFixed(1)} ${cy.toFixed(1)})"/>
+      return `<g class="sx-zone z-void ${isSel("zone", z.id) ? "sel" : ""} ${z.gmOnly ? "gmonly" : ""}" data-k="zone" data-id="${z.id}" style="--c:${z.color || kd.color}">
+        <image class="zone-art void-art" opacity="${artOp}" href="${ZONE_ART.void}" x="${(cx - vw / 2).toFixed(1)}" y="${(cy - vh / 2).toFixed(1)}" width="${vw.toFixed(1)}" height="${vh.toFixed(1)}" preserveAspectRatio="xMidYMid meet" transform="rotate(${vRot} ${cx.toFixed(1)} ${cy.toFixed(1)})"/>
         <path class="void-cordon" d="${d}"/>
         <path class="body" d="${d}"/></g>`;
     }
@@ -203,8 +205,8 @@ export function renderMap(el, ctx) {
       rot = (hashStr(z.id) % 25) - 12;
     }
     const tr = rot ? ` transform="rotate(${rot} ${cx.toFixed(1)} ${cy.toFixed(1)})"` : "";
-    return `<g class="sx-zone z-${z.kind} ${isSel("zone", z.id) ? "sel" : ""} ${z.gmOnly ? "gmonly" : ""}" data-k="zone" data-id="${z.id}" style="--c:${kd.color}">
-      <image class="zone-art" href="${art}" x="${(cx - aw / 2).toFixed(1)}" y="${(cy - ah / 2).toFixed(1)}" width="${aw.toFixed(1)}" height="${ah.toFixed(1)}" preserveAspectRatio="xMidYMid meet"${tr}/>
+    return `<g class="sx-zone z-${z.kind} ${isSel("zone", z.id) ? "sel" : ""} ${z.gmOnly ? "gmonly" : ""}" data-k="zone" data-id="${z.id}" style="--c:${z.color || kd.color}">
+      <image class="zone-art" opacity="${artOp}" href="${art}" x="${(cx - aw / 2).toFixed(1)}" y="${(cy - ah / 2).toFixed(1)}" width="${aw.toFixed(1)}" height="${ah.toFixed(1)}" preserveAspectRatio="xMidYMid meet"${tr}/>
       <path class="body" d="${d}"/></g>`;
   }).join("");
 

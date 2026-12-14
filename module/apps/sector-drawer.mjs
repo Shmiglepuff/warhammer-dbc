@@ -148,7 +148,7 @@ export function refreshSectorDrawer() {
     const activeSearch = document.activeElement?.matches?.(`#${EL_ID} [data-f="search"]`);
     if (!activeSearch) headEl.innerHTML = renderHead(RT.ctx);
     el.querySelector(".sx-body").dataset.tab = D.tab;
-    el.querySelector(".sx-tools").innerHTML = editing() && D.tab === "map" ? renderTools() : "";
+    el.querySelector(".sx-tools").innerHTML = editing() && D.tab === "map" ? renderTools(RT.ctx) : "";
     const archEl = el.querySelector(".sx-archive");
     const activeArSearch = document.activeElement?.matches?.(`#${EL_ID} [data-act="archive-search"]`);
     if (archEl && !activeArSearch) {

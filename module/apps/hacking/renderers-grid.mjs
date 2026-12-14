@@ -66,13 +66,17 @@ export function mountMatrixGame(stage, puzzle, api) {
           </div>
         </div>
         <div class="hk-mx-body">
-          <div class="hk-mx-grid" style="--mx-n:${puzzle.size}">${cellsHtml}</div>
+          <div class="hk-mx-grid ${puzzle.size >= 8 ? "is-dense" : ""}" style="--mx-n:${puzzle.size}">${cellsHtml}</div>
           <div class="hk-mx-aside">
             <div class="hk-mx-axis ${state.axis}">
               <i class="fa-solid ${state.axis === "row" ? "fa-arrows-left-right" : "fa-arrows-up-down"}"></i>
               <span>${state.axis === "row" ? `ВЫБОР ИЗ СТРОКИ ${state.activeIndex + 1}` : `ВЫБОР ИЗ СТОЛБЦА ${state.activeIndex + 1}`}</span>
             </div>
-            <p class="hk-mx-note">Выбор чередуется: <b>строка → столбец → строка</b>. В запасе <b>${Math.max(0, puzzle.bufferSize - puzzle.targetSeq.length)}</b> транзитных слотов для выхода на нужную линию.</p>
+            <p class="hk-mx-note">Выбор чередуется: <b>строка → столбец → строка</b>. ${
+              puzzle.leadIn > 0 && puzzle.bufferSize <= puzzle.targetSeq.length + puzzle.leadIn
+                ? `Точный буфер (<b>${puzzle.leadIn}</b> транз.): <b>без права на лишний шаг!</b>`
+                : `В запасе <b>${Math.max(0, puzzle.bufferSize - puzzle.targetSeq.length)}</b> транзитных слотов для выхода на нужную линию.`
+            }</p>
           </div>
         </div>
       </div>
@@ -426,6 +430,12 @@ export function mountSignalGame(stage, initialPuzzle, api) {
       api.finish(true, `Сигнал проведён от входа A к выходу B за ${moves} переключений.`);
       return true;
     }
+    if (puzzle.maxMoves > 0 && moves >= puzzle.maxMoves) {
+      hackSfx.bad();
+      render(flow);
+      api.finish(false, `Перегрузка цепи: исчерпан лимит переключений (${moves}/${puzzle.maxMoves}).`);
+      return true;
+    }
     return false;
   };
 
@@ -472,13 +482,15 @@ export function mountSignalGame(stage, initialPuzzle, api) {
       `;
     }).join("");
 
+    const movesLow = puzzle.maxMoves > 0 && (puzzle.maxMoves - moves) <= 4;
+    const movesLabel = puzzle.maxMoves > 0 ? `<b>${moves}</b> / ${puzzle.maxMoves}` : `<b>${moves}</b>`;
     stage.innerHTML = `
       <div class="hk-signal">
         <div class="hk-subbar">
-          <span class="hk-counter">СИГНАЛ: <b>${Math.max(0, flow.maxCol + 1)}</b> / ${puzzle.cols} КОЛОНОК · ХОДОВ: <b>${moves}</b></span>
+          <span class="hk-counter ${movesLow ? "is-crit" : ""}">СИГНАЛ: <b>${Math.max(0, flow.maxCol + 1)}</b> / ${puzzle.cols} КОЛ. · ХОДОВ: ${movesLabel}</span>
           <span class="hk-sig-tip">▲/▼ или клавиши ←→ ↑↓ — сдвиг колонок${rotSet.size ? " · клик по голубому кольцу — поворот реле 90°" : ""}</span>
         </div>
-        <div class="hk-sig-board">
+        <div class="hk-sig-board ${puzzle.cols >= 8 ? "is-compact" : ""}">
           <div class="hk-sig-ctrl-row"><span class="hk-sig-sp"></span><div class="hk-sig-ctrls" style="--sg-c:${puzzle.cols}">${colControlsTop}</div><span class="hk-sig-sp"></span></div>
           ${rowsHtml}
           <div class="hk-sig-ctrl-row"><span class="hk-sig-sp"></span><div class="hk-sig-ctrls" style="--sg-c:${puzzle.cols}">${colControlsBot}</div><span class="hk-sig-sp"></span></div>
@@ -584,13 +596,26 @@ export function mountSignalGame(stage, initialPuzzle, api) {
         if (!checkWin()) render();
         return true;
       }
-      // Если все колонки выровнены, но осталось повёрнутое реле — докручиваем его
-      const rotKey = (puzzle.rotatableCells || [])[0];
-      if (rotKey) {
-        const [rr, cc] = rotKey.split(":").map(Number);
+      // Если все колонки выровнены, докручиваем реле, дающее наибольший прогресс сигнала (пропуская ложные реле)
+      const rotKeys = (puzzle.rotatableCells || []).filter(k => {
+        const [rr, cc] = k.split(":").map(Number);
+        return puzzle.grid[rr]?.[cc] !== puzzle.solvedMasks[rr]?.[cc];
+      });
+      if (rotKeys.length) {
+        let bestKey = rotKeys[0];
+        let bestScore = -1;
+        for (const k of rotKeys) {
+          const [rr, cc] = k.split(":").map(Number);
+          const testGrid = puzzle.grid.map(r => [...r]);
+          testGrid[rr][cc] = puzzle.solvedMasks[rr][cc];
+          const tf = traceSignalFlow({ ...puzzle, grid: testGrid });
+          const score = (tf.reachedExit ? 1000 : 0) + tf.maxCol * 10 + tf.powered.size;
+          if (score > bestScore) { bestScore = score; bestKey = k; }
+        }
+        const [rr, cc] = bestKey.split(":").map(Number);
         const nextGrid = puzzle.grid.map(r => [...r]);
         nextGrid[rr][cc] = puzzle.solvedMasks[rr][cc];
-        puzzle = { ...puzzle, grid: nextGrid, rotatableCells: puzzle.rotatableCells.slice(1) };
+        puzzle = { ...puzzle, grid: nextGrid, rotatableCells: (puzzle.rotatableCells || []).filter(k => k !== bestKey) };
         hackSfx.hint();
         if (!checkWin()) render();
         return true;

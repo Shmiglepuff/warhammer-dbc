@@ -11,6 +11,11 @@ import {
 import { HololithCamera, MIN_PITCH, MAX_PITCH } from "../module/apps/sector/map-cam3d.mjs";
 import { resolvePlanet3DSpec } from "../module/apps/sector/planet-3d.mjs";
 import { resolveSectorBodySpec, sectorBodyScreenRadius } from "../module/apps/sector/sector-bodies-gl.mjs";
+import { ZONE_SDF_SIZE, buildZoneSdfLayer, buildCircleSdfLayer } from "../module/apps/sector/zone-sdf.mjs";
+import {
+  strokeToRibbonPoly, ellipseToPoly, polyCentroid, translatePoly, simplifyPoly,
+  pushUndoSnapshot, stepUndoAtlas, stepRedoAtlas, undoCount, redoCount, clearUndoHistory
+} from "../module/apps/sector/editor-shapes.mjs";
 import { buildImperiumGalaxyAtlas } from "../module/apps/sector/preset-imperium.mjs";
 import { renderArchiveIndex, miniRoleSvg } from "../module/apps/sector/archive-index.mjs";
 import { renderEraBar } from "../module/apps/sector/map-chrome.mjs";
@@ -219,4 +224,104 @@ test("3D planet archetype resolver, Imperium Galaxy M41/M42 eras, and Stage 2/3 
     D.tab = prevTab; D.layer = prevLayer; D.edit = prevEdit; D.archiveOpen = prevAr;
     globalThis.game = prevGame;
   }
+});
+
+test("Zone OBB + 2D SDF preserves narrow diagonal and curved warp-storm contours", () => {
+  const cw = 2000, ch = 1200;
+  // Узкий длинный диагональный варп-шторм под ~45° (длина ~500, ширина ~44 — как «Бич Бога-Императора»)
+  const scar = [
+    [820, 770], [980, 620], [1160, 440], [1190, 472], [1010, 652], [850, 802]
+  ];
+  const buf = new Uint8Array(ZONE_SDF_SIZE * ZONE_SDF_SIZE);
+  const obb = buildZoneSdfLayer(scar, cw, ch, buf, 0, ZONE_SDF_SIZE);
+  const ratio = Math.max(obb.rx, obb.ry) / Math.max(1, Math.min(obb.rx, obb.ry));
+  assert.ok(ratio >= 3.5, `Narrow diagonal scar OBB must stay elongated, got ratio=${ratio.toFixed(2)}`);
+
+  // Центр шрама должен быть уверенно внутри (texel > 170), а точка сбоку вдали от контура — снаружи (texel < 40)
+  const sampleWorld = (ax, ay) => {
+    const dpX = (ax - cw * 0.5) - obb.cx;
+    const dpY = (ay - ch * 0.5) - obb.cz;
+    const ca = Math.cos(obb.rot), sa = Math.sin(obb.rot);
+    const lx = dpX * ca + dpY * sa;
+    const ly = -dpX * sa + dpY * ca;
+    const qx = lx / obb.rx, qy = ly / obb.ry;
+    if (Math.abs(qx) >= 1 || Math.abs(qy) >= 1) return 0;
+    const ix = Math.min(ZONE_SDF_SIZE - 1, Math.max(0, Math.floor((qx * 0.5 + 0.5) * ZONE_SDF_SIZE)));
+    const iy = Math.min(ZONE_SDF_SIZE - 1, Math.max(0, Math.floor((qy * 0.5 + 0.5) * ZONE_SDF_SIZE)));
+    return buf[iy * ZONE_SDF_SIZE + ix];
+  };
+  assert.ok(sampleWorld(995, 636) > 175, "Center spine of narrow diagonal scar must be inside SDF");
+  assert.ok(sampleWorld(850, 770) > 140, "Lower tip of narrow diagonal scar must be inside SDF");
+  assert.ok(sampleWorld(1160, 468) > 140, "Upper tip of narrow diagonal scar must be inside SDF");
+  assert.ok(sampleWorld(910, 520) < 30, "Off-axis point outside narrow scar must stay outside SDF");
+  assert.ok(sampleWorld(1090, 740) < 30, "Opposite off-axis point must stay outside SDF");
+
+  // Круговой SDF для встроенной тьмы Чёрной Дыры
+  const cBuf = new Uint8Array(ZONE_SDF_SIZE * ZONE_SDF_SIZE);
+  buildCircleSdfLayer(0, 0, 180, 140, 0, cBuf, 0, ZONE_SDF_SIZE);
+  const centerTex = cBuf[Math.floor(ZONE_SDF_SIZE / 2) * ZONE_SDF_SIZE + Math.floor(ZONE_SDF_SIZE / 2)];
+  const cornerTex = cBuf[0];
+  assert.ok(centerTex > 230 && cornerTex < 10, `Circle SDF center=${centerTex} corner=${cornerTex}`);
+});
+
+test("Map editor brush ribbon, oval, direct manipulation and undo/redo history work cleanly", () => {
+  // 1. Кисть-лента строит узкий диагональный полигон по штриху
+  const stroke = [[500, 800], [650, 680], [820, 560], [1000, 440]];
+  const ribbon = strokeToRibbonPoly(stroke, 44);
+  assert.ok(ribbon.length >= 10, `Expected ribbon polygon >= 10 verts, got ${ribbon.length}`);
+  const buf = new Uint8Array(ZONE_SDF_SIZE * ZONE_SDF_SIZE);
+  const obb = buildZoneSdfLayer(ribbon, 2000, 1200, buf, 0, ZONE_SDF_SIZE);
+  const aspect = Math.max(obb.rx, obb.ry) / Math.max(1, Math.min(obb.rx, obb.ry));
+  assert.ok(aspect >= 4.0, `Brush ribbon must preserve narrow aspect ratio, got ${aspect.toFixed(2)}`);
+
+  // 2. Овал, центроид, перенос и упрощение
+  const oval = ellipseToPoly([400, 300], [600, 460], 10);
+  assert.equal(oval.length, 10);
+  const c0 = polyCentroid(oval);
+  assert.ok(Math.abs(c0[0] - 500) <= 2 && Math.abs(c0[1] - 380) <= 2);
+  const moved = translatePoly(oval, 50, -30);
+  const c1 = polyCentroid(moved);
+  assert.ok(Math.abs(c1[0] - 550) <= 2 && Math.abs(c1[1] - 350) <= 2);
+  const dense = [[0, 0], [5, 0], [10, 0], [100, 0], [100, 100], [0, 100]];
+  const simp = simplifyPoly(dense, 25);
+  assert.ok(simp.length < dense.length && simp.length >= 4);
+
+  // 3. Undo / Redo стек атласа
+  clearUndoHistory("test_ed");
+  const A = blankAtlas();
+  A.zones.push({ id: "z1", name: "Шторм 1", kind: "warpstorm", poly: ribbon });
+  pushUndoSnapshot("test_ed", A);
+  assert.equal(undoCount("test_ed"), 1);
+  assert.equal(redoCount("test_ed"), 0);
+  A.zones.push({ id: "z2", name: "Шторм 2", kind: "nebula", poly: oval });
+  assert.equal(A.zones.length, 2);
+  assert.equal(stepUndoAtlas("test_ed", A), true);
+  assert.equal(A.zones.length, 1);
+  assert.equal(redoCount("test_ed"), 1);
+  assert.equal(stepRedoAtlas("test_ed", A), true);
+  assert.equal(A.zones.length, 2);
+  clearUndoHistory("test_ed");
+});
+
+test("Map editor keeps active drawing tool open and wires per-zone storm density end-to-end", () => {
+  const actSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/editor-map-actions.mjs"), "utf8");
+  const webglSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/map-webgl.mjs"), "utf8");
+  const inspSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/inspector.mjs"), "utf8");
+  const chromeSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/map-chrome.mjs"), "utf8");
+
+  // Завершение рисования полигона/кисти/овала/подписи/системы не сбрасывает активный инструмент на select
+  const createBlock = actSrc.slice(actSrc.indexOf("export async function createShapeFromPoly"), actSrc.indexOf("export async function finishPolygon"));
+  assert.doesNotMatch(createBlock, /D\.tool\s*=\s*"select"/, "createShapeFromPoly must not collapse active drawing tool");
+  assert.match(createBlock, /density/);
+
+  // WebGL2 шейдер и превью плотности зоны + разделение встроенной тьмы Чёрной Дыры через отрицательный флаг
+  assert.match(webglSrc, /setZoneDensityPreview\(zoneId,\s*density\)/);
+  assert.match(webglSrc, /bool isIntrinsicBh = \(mt\.z < 0\.0\)/);
+  assert.match(webglSrc, /float zDens = isIntrinsicBh \? 1\.0 : clamp\(mt\.z/);
+
+  // UI инспектора зоны и левой панели кисти содержат редактор плотности шторма и кнопку редактора в тулбаре
+  assert.match(inspSrc, /data-f="density"/);
+  assert.match(inspSrc, /data-act="set-zone-density"/);
+  assert.match(chromeSrc, /data-act="zone-density"/);
+  assert.match(chromeSrc, /sx-ov-edit/);
 });

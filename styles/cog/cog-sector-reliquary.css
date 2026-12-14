@@ -786,16 +786,32 @@ body:has(#wh-sector.open) :is(#context-menu, .wh-extr-menu) {
   padding: 0 15px;
   border: 0 solid transparent;
   border-radius: 0;
-  background: transparent;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sx-edge) 16%, transparent), rgba(0, 0, 0, 0.25));
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
   border-image-slice: 26 34 26 34 fill;
   border-image-width: 6px 8px;
   border-image-repeat: stretch;
-  color: var(--sx-ink);
+  color: var(--sx-edge-hi);
+  box-shadow: inset 0 0 10px color-mix(in srgb, var(--sx-edge) 18%, transparent);
   transition: color 0.15s ease, box-shadow 0.15s ease;
+}
+#wh-sector .sx-editbtn i {
+  color: var(--sx-acc-hi);
+}
+@media (max-width: 1640px) {
+  #wh-sector .sx-head { gap: 8px; padding: 7px 10px; }
+  #wh-sector .sx-stats span { padding: 4px 8px; }
+  #wh-sector .sx-search input { width: 118px; }
+}
+@media (max-width: 1460px) {
+  #wh-sector .sx-stats { display: none; }
 }
 @media (max-width: 1360px) {
   #wh-sector :is(.sx-tabs a, .sx-editbtn) { padding: 0 11px; font-size: calc(10.5px + var(--wfz, 0px)); }
+}
+@media (max-width: 1180px) {
+  #wh-sector .sx-search { display: none; }
+  #wh-sector .sx-close-btn span { display: none; }
 }
 #wh-sector .sx-editbtn:hover {
   color: #ffffff;
@@ -2117,6 +2133,26 @@ html.wh-anim-off #wh-sector :is(
   color: var(--sx-acc-hi);
   opacity: 1;
 }
+#wh-sector .sx-ov-sep {
+  width: 1px;
+  height: 18px;
+  align-self: center;
+  margin: 0 2px;
+  background: var(--sx-edge-soft);
+}
+#wh-sector .sx-ov-btn.sx-ov-edit {
+  color: var(--sx-edge-hi);
+  box-shadow: inset 0 0 10px color-mix(in srgb, var(--sx-edge) 22%, transparent);
+}
+#wh-sector .sx-ov-btn.sx-ov-edit i {
+  color: var(--sx-acc-hi);
+  opacity: 1;
+}
+#wh-sector .sx-ov-btn.sx-ov-edit.on {
+  color: #ffffff;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sx-acc) 32%, rgba(12, 20, 18, 0.92)), rgba(6, 10, 12, 0.96));
+  box-shadow: inset 0 0 16px color-mix(in srgb, var(--sx-acc) 36%, transparent), 0 0 12px color-mix(in srgb, var(--sx-acc) 48%, transparent);
+}
 
 #wh-sector .sx-ruler-box {
   padding: 6px 14px;
@@ -2340,12 +2376,15 @@ html.wh-anim-off #wh-sector :is(
   max-width: 280px;
 }
 #wh-sector .sx-tools {
-  width: 192px;
-  padding: 9px 8px 12px;
+  width: 224px;
+  padding: 10px 9px 14px;
   gap: 10px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sx-edge) transparent;
   border-right: 1.5px solid var(--sx-edge);
   background:
-    linear-gradient(180deg, rgba(4, 7, 12, 0.62), rgba(3, 5, 10, 0.86)),
+    linear-gradient(180deg, rgba(4, 7, 12, 0.72), rgba(3, 5, 10, 0.90)),
     var(--cs-canvas-url, url("../../assets/rogue-trader/sheet/cs-canvas-bg-imperium.webp")) center top / cover no-repeat;
   box-shadow: inset -6px 0 16px rgba(0, 0, 0, 0.52);
 }
@@ -2357,13 +2396,264 @@ html.wh-anim-off #wh-sector :is(
 #wh-sector .sx-tools-hd {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 4px 6px 7px;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 3px 4px 8px;
   border-bottom: 1px solid var(--sx-edge-soft);
   font: 700 calc(11px + var(--wfz, 0px)) var(--f-label);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--sx-acc-hi);
+}
+#wh-sector .sx-tools-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+#wh-sector .sx-ed-hist {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+#wh-sector .sx-hist-btn {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--sx-edge-soft);
+  background: rgba(6, 10, 18, 0.82);
+  color: var(--sx-ink);
+  font-size: 11px;
+  text-decoration: none;
+  cursor: pointer;
+}
+#wh-sector .sx-hist-btn:hover {
+  color: #ffffff;
+  border-color: var(--sx-acc-hi);
+  background: color-mix(in srgb, var(--sx-acc) 22%, rgba(8, 12, 20, 0.95));
+}
+#wh-sector .sx-hist-btn.is-dis {
+  opacity: 0.34;
+  pointer-events: none;
+}
+#wh-sector .sx-tool-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+#wh-sector .sx-tool-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 50px;
+  padding: 7px 6px 6px;
+  text-decoration: none;
+  cursor: pointer;
+  color: var(--sx-ink-dim);
+  border: 1px solid var(--sx-edge-soft);
+  background: linear-gradient(180deg, rgba(10, 16, 26, 0.78), rgba(5, 8, 14, 0.92));
+  font: 600 calc(10.5px + var(--wfz, 0px)) var(--f-label);
+  letter-spacing: 0.03em;
+  transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+}
+#wh-sector .sx-tool-tile i {
+  font-size: 14px;
+  color: var(--sx-edge-hi);
+}
+#wh-sector .sx-tool-tile span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+#wh-sector .sx-tool-tile kbd {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  font: 700 8.5px "IBM Plex Mono", ui-monospace, monospace;
+  color: var(--sx-ink-faint);
+  opacity: 0.72;
+  background: none;
+  border: none;
+  padding: 0;
+}
+#wh-sector .sx-tool-tile:hover {
+  color: #ffffff;
+  border-color: var(--sx-edge-hi);
+  background: linear-gradient(180deg, rgba(18, 28, 44, 0.86), rgba(8, 12, 22, 0.94));
+}
+#wh-sector .sx-tool-tile.active {
+  color: #ffffff;
+  border-color: var(--sx-acc-hi);
+  background: color-mix(in srgb, var(--sx-acc) 24%, rgba(8, 12, 22, 0.94));
+  box-shadow: inset 0 0 14px var(--sx-acc-dim), 0 0 8px var(--sx-acc-glow);
+}
+#wh-sector .sx-tool-tile.active i,
+#wh-sector .sx-tool-tile.active kbd {
+  color: var(--sx-acc-hi);
+  opacity: 1;
+}
+#wh-sector .sx-tool-tile.is-danger i {
+  color: var(--sx-danger);
+}
+#wh-sector .sx-tool-tile.is-danger.active {
+  border-color: var(--sx-danger);
+  background: color-mix(in srgb, var(--sx-danger) 24%, rgba(16, 6, 10, 0.94));
+  box-shadow: inset 0 0 12px var(--sx-danger-bg);
+}
+#wh-sector .sx-ed-sub {
+  padding: 8px 7px;
+  border: 1px solid var(--sx-edge-soft);
+  border-left: 2px solid var(--sx-acc);
+  background: rgba(4, 7, 13, 0.80);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+#wh-sector .sx-ed-sub > small {
+  font: 700 calc(9.5px + var(--wfz, 0px)) var(--f-label);
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+  color: var(--sx-acc-hi);
+}
+#wh-sector .sx-ed-seg {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+}
+#wh-sector .sx-ed-seg > a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 2px;
+  border: 1px solid var(--sx-edge-soft);
+  background: rgba(8, 12, 20, 0.78);
+  color: var(--sx-ink-dim);
+  font: 600 calc(9.5px + var(--wfz, 0px)) var(--f-label);
+  text-decoration: none;
+  cursor: pointer;
+}
+#wh-sector .sx-ed-seg > a i {
+  font-size: 11px;
+}
+#wh-sector .sx-ed-seg > a:hover {
+  color: #ffffff;
+  border-color: var(--sx-edge-hi);
+}
+#wh-sector .sx-ed-seg > a.on {
+  color: #ffffff;
+  border-color: var(--sx-acc-hi);
+  background: color-mix(in srgb, var(--sx-acc) 28%, rgba(8, 12, 22, 0.95));
+}
+#wh-sector .sx-ed-width {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+#wh-sector .sx-ed-wrow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: 600 calc(10px + var(--wfz, 0px)) var(--f-label);
+  color: var(--sx-ink-dim);
+}
+#wh-sector .sx-ed-wrow b {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  color: var(--sx-acc-hi);
+}
+#wh-sector .sx-ed-width input[type="range"],
+#wh-sector .sx-zone-dens input[type="range"] {
+  width: 100%;
+  accent-color: var(--sx-acc);
+  margin: 0;
+}
+#wh-sector .sx-ed-dens {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--sx-edge-soft);
+}
+#wh-sector .sx-zone-dens {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+#wh-sector .sx-zone-dens .sx-ed-wpresets {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+#wh-sector .sx-ed-wpresets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+}
+#wh-sector .sx-ed-wpresets > a {
+  text-align: center;
+  padding: 3px 2px;
+  border: 1px solid var(--sx-edge-soft);
+  background: rgba(6, 10, 16, 0.74);
+  color: var(--sx-ink-dim);
+  font: 600 9.5px var(--f-label);
+  text-decoration: none;
+  cursor: pointer;
+}
+#wh-sector .sx-ed-wpresets > a.on,
+#wh-sector .sx-ed-wpresets > a:hover {
+  color: #ffffff;
+  border-color: var(--sx-acc);
+  background: color-mix(in srgb, var(--sx-acc) 20%, rgba(8, 12, 20, 0.92));
+}
+#wh-sector .sx-tool-chips.is-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+#wh-sector .sx-tchip em {
+  margin-left: auto;
+  font: 700 9.5px "IBM Plex Mono", ui-monospace, monospace;
+  font-style: normal;
+  color: var(--c, var(--sx-acc-hi));
+}
+#wh-sector .sx-tchip.is-bad i {
+  color: var(--sx-danger);
+}
+#wh-sector .sx-tchip.is-bad:hover {
+  border-color: var(--sx-danger);
+  color: #ffdad6;
+}
+#wh-sector .sx-ed-qacts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+}
+#wh-sector .sx-ed-qacts .sx-tchip {
+  flex-direction: column;
+  gap: 3px;
+  padding: 5px 2px;
+  font-size: 9.5px;
+  text-align: center;
+}
+#wh-sector .sx-ed-unplaced {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 155px;
+  overflow-y: auto;
+}
+#wh-sector .sx-ed-tip {
+  font-size: calc(10.5px + var(--wfz, 0px));
+  line-height: 1.38;
+  color: var(--sx-ink-dim);
+}
+#wh-sector .sx-zone-pal {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 #wh-sector .sx-tools-grp {
   display: flex;

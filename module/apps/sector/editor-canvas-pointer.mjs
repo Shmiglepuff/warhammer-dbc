@@ -20,7 +20,8 @@ import {
   holoUpdateCoords, holoSetHover, holoSetDragPreview, holoSetCoursePreview
 } from "./map-hololith.mjs";
 import { safeAsync } from "./editor-dialogs.mjs";
-import { finishPolygon, svActivate, onMapClick, setCourse } from "./editor-map-actions.mjs";
+import { finishPolygon, svActivate, onMapClick, setCourse, createShapeFromPoly, pushEditUndo } from "./editor-map-actions.mjs";
+import { strokeToRibbonPoly, ellipseToPoly, translatePoly } from "./editor-shapes.mjs";
 
 function parseTranslate(str) {
   const m = String(str || "").match(/translate\(\s*([-\d.]+)[,\s]+([-\d.]+)/);
@@ -189,22 +190,32 @@ export function wireCanvasPointers(el) {
         if (lb) origPos = [lb.x, lb.y];
       }
       let mode = "holo-pan";
+      let stroke = null;
+      const isAreaTool = ["zone", "subsector", "sector"].includes(D.tool);
+      const drawMode = D.drawMode || "brush";
       if (ev.button === 2 || (ev.button === 0 && ev.shiftKey)) {
         mode = "holo-orbit";
       } else {
         const canDragShip = hit?.k === "ship" && (!editing() || D.tool === "select")
           && (game.user.isGM || !!RT.ctx?.fleetById?.[hit.id]?.canMove);
         if (canDragShip) mode = "holo-ship";
-        else if (editing() && D.tool === "select") {
-          if (hit?.k === "vtx") mode = "holo-vtx";
-          else if (hit?.k === "system") mode = "holo-sys";
+        else if (editing() && D.editShape && hit?.k === "vtx") mode = "holo-vtx";
+        else if (editing() && D.editShape && hit?.k === "mid") mode = "holo-mid";
+        else if (editing() && D.editShape && hit?.k === "move-shape") mode = "holo-move-shape";
+        else if (editing() && isAreaTool && drawMode === "brush") {
+          mode = "holo-brush";
+          stroke = [[Math.round(p[0]), Math.round(p[1])]];
+        } else if (editing() && isAreaTool && drawMode === "oval") {
+          mode = "holo-oval";
+        } else if (editing() && D.tool === "select") {
+          if (hit?.k === "system") mode = "holo-sys";
           else if (hit?.k === "label") mode = "holo-label";
         }
       }
       D.drag = {
         holo: true, button: ev.button, start: [ev.clientX, ev.clientY],
         last: [ev.clientX, ev.clientY], lastAt: performance.now(),
-        p0: p, origPos, moved: false, tgt: hit, mode
+        p0: p, origPos, moved: false, tgt: hit, mode, stroke
       };
       stage.setPointerCapture(ev.pointerId);
       return;
@@ -235,9 +246,10 @@ export function wireCanvasPointers(el) {
       && (game.user.isGM || !!RT.ctx?.fleetById?.[tgt.dataset.id]?.canMove);
     if (canDragShip) {
       D.drag.mode = "ship";
+    } else if (editing() && D.editShape && tgt?.dataset.k === "vtx") {
+      D.drag.mode = "vtx";
     } else if (editing() && D.tool === "select") {
-      if (tgt?.dataset.k === "vtx") D.drag.mode = "vtx";
-      else if (tgt?.dataset.k === "system") D.drag.mode = "sys";
+      if (tgt?.dataset.k === "system") D.drag.mode = "sys";
       else if (tgt?.dataset.k === "label") D.drag.mode = "label";
     }
     svg.setPointerCapture(ev.pointerId);
@@ -408,6 +420,24 @@ export function wireCanvasPointers(el) {
       } else if (m === "holo-vtx" && D.editShape) {
         const ap = holoScreenToAtlas(el, ev.clientX, ev.clientY);
         holoSetDragPreview({ mode: "vtx", vtxIdx: D.drag.tgt.i, atlasPos: [ap[0], ap[1]] });
+      } else if (m === "holo-mid" && D.editShape) {
+        const ap = holoScreenToAtlas(el, ev.clientX, ev.clientY);
+        holoSetDragPreview({ mode: "mid", edgeIdx: D.drag.tgt.i, atlasPos: [ap[0], ap[1]] });
+      } else if (m === "holo-move-shape" && D.editShape) {
+        const ap = holoScreenToAtlas(el, ev.clientX, ev.clientY);
+        holoSetDragPreview({ mode: "move-shape", dx: ap[0] - D.drag.p0[0], dy: ap[1] - D.drag.p0[1] });
+      } else if (m === "holo-brush") {
+        const ap = holoScreenToAtlas(el, ev.clientX, ev.clientY);
+        const lastPt = D.drag.stroke[D.drag.stroke.length - 1];
+        if (!lastPt || Math.hypot(ap[0] - lastPt[0], ap[1] - lastPt[1]) >= 10) {
+          D.drag.stroke.push([Math.round(ap[0]), Math.round(ap[1])]);
+        }
+        const col = D.tool === "zone" ? (ZONE_KINDS[D.zoneKind]?.color || "#9844e8") : "#f5d782";
+        holoSetDragPreview({ mode: "brush", pts: D.drag.stroke, width: D.brushWidth || 56, color: col });
+      } else if (m === "holo-oval") {
+        const ap = holoScreenToAtlas(el, ev.clientX, ev.clientY);
+        const col = D.tool === "zone" ? (ZONE_KINDS[D.zoneKind]?.color || "#9844e8") : "#f5d782";
+        holoSetDragPreview({ mode: "oval", p0: D.drag.p0, p1: ap, color: col });
       }
       D.drag.last = [ev.clientX, ev.clientY];
       D.drag.lastAt = now;
@@ -497,7 +527,16 @@ export function wireCanvasPointers(el) {
         }
         if (!editing()) return;
         const A = atlas();
-        if (drag.mode === "holo-sys") {
+        if (drag.mode === "holo-brush") {
+          const stroke = drag.stroke || [drag.p0];
+          stroke.push([Math.round(p[0]), Math.round(p[1])]);
+          const poly = strokeToRibbonPoly(stroke, D.brushWidth || 56);
+          if (poly.length >= 3) await createShapeFromPoly(D.tool, poly);
+        } else if (drag.mode === "holo-oval") {
+          const poly = ellipseToPoly(drag.p0, p, 10);
+          if (poly.length >= 3) await createShapeFromPoly(D.tool, poly);
+        } else if (drag.mode === "holo-sys") {
+          pushEditUndo(A);
           const nx = drag.origPos ? drag.origPos[0] + (p[0] - drag.p0[0]) : p[0];
           const ny = drag.origPos ? drag.origPos[1] + (p[1] - drag.p0[1]) : p[1];
           A.pos[t.id] = [Math.round(nx), Math.round(ny)];
@@ -506,15 +545,32 @@ export function wireCanvasPointers(el) {
         } else if (drag.mode === "holo-label") {
           const l = A.labels.find(x => x.id === t.id);
           if (l) {
+            pushEditUndo(A);
             l.x = Math.round(drag.origPos ? drag.origPos[0] + (p[0] - drag.p0[0]) : p[0]);
             l.y = Math.round(drag.origPos ? drag.origPos[1] + (p[1] - drag.p0[1]) : p[1]);
             await saveAtlas(A);
           }
         } else if (drag.mode === "holo-vtx" && D.editShape) {
           const shp = findShape(A, D.editShape.kind, D.editShape.id);
-          if (shp) { shp.poly[t.i] = [Math.round(p[0]), Math.round(p[1])]; await saveAtlas(A); if (D.editShape.kind === "subsector") await assignRegions(A); }
+          if (shp) { pushEditUndo(A); shp.poly[t.i] = [Math.round(p[0]), Math.round(p[1])]; await saveAtlas(A); if (D.editShape.kind === "subsector") await assignRegions(A); }
+        } else if (drag.mode === "holo-mid" && D.editShape) {
+          const shp = findShape(A, D.editShape.kind, D.editShape.id);
+          if (shp) { pushEditUndo(A); shp.poly.splice(t.i + 1, 0, [Math.round(p[0]), Math.round(p[1])]); await saveAtlas(A); if (D.editShape.kind === "subsector") await assignRegions(A); }
+        } else if (drag.mode === "holo-move-shape" && D.editShape) {
+          const shp = findShape(A, D.editShape.kind, D.editShape.id);
+          if (shp) { pushEditUndo(A); shp.poly = translatePoly(shp.poly, p[0] - drag.p0[0], p[1] - drag.p0[1]); await saveAtlas(A); if (D.editShape.kind === "subsector") await assignRegions(A); }
         }
         return;
+      }
+      if (drag.button === 0 && editing() && drag.mode === "holo-mid" && D.editShape) {
+        const A = atlas(), shp = findShape(A, D.editShape.kind, D.editShape.id);
+        if (shp?.poly?.length >= 3) {
+          pushEditUndo(A);
+          const a = shp.poly[t.i], b = shp.poly[(t.i + 1) % shp.poly.length];
+          shp.poly.splice(t.i + 1, 0, [Math.round((a[0] + b[0]) * 0.5), Math.round((a[1] + b[1]) * 0.5)]);
+          await saveAtlas(A);
+          return;
+        }
       }
       if (drag.button === 0) await onMapClick(p, t);
       return;
@@ -624,7 +680,7 @@ export function wireCanvasPointers(el) {
       const hit = holoHitTest(el, ev.clientX, ev.clientY);
       if (editing() && D.editShape && hit?.k === "vtx") {
         const A = atlas(), shp = findShape(A, D.editShape.kind, D.editShape.id);
-        if (shp && shp.poly.length > 3) { shp.poly.splice(Number(hit.i), 1); await saveAtlas(A); }
+        if (shp && shp.poly.length > 3) { pushEditUndo(A); shp.poly.splice(Number(hit.i), 1); await saveAtlas(A); }
         return;
       }
       if (!editing() && D.layer === "sector") {
@@ -785,7 +841,7 @@ export function wireCanvasPointers(el) {
             const estTag = preview ? ` (~${estMn}–${estMx} сут.${preview.legs.length > 1 ? `, ${preview.legs.length} отр.` : ""})` : "";
             hintText = D.course
               ? `ЛКМ — курс «${esc(cmdShip.name)}»${estTag}`
-              : `ПКМ — курс «${esc(cmdShip.name)}»${estTag} · ЛКМ — войти`;
+              : `ЛКМ — досье · двойной клик — 3D орбиты · ПКМ — курс «${esc(cmdShip.name)}»${estTag}`;
           } else if (D.course) {
             hintText = "корабль уже в этой системе";
           }

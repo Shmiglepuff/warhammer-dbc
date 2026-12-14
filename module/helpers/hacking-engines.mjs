@@ -10,6 +10,7 @@ import {
   HACK_GAME_MAP,
   HACK_MATRIX_ALPHABETS,
   HACK_MATRIX_BYTES,
+  HACK_WORD_DECOYS,
   HACK_WORD_PAIRS_2,
   HACK_WORD_TRIPLES_3,
   HACK_WORDLE_CLEAN,
@@ -61,22 +62,22 @@ export function sanitizeHackCustom(raw = {}) {
     wordsCount: optInt(c.wordsCount, 2, 10),
     wordsCustomList: cleanText(c.wordsCustomList, 900),
     wordleLen: optInt(c.wordleLen, 4, 10),
-    wordleCandidates: optInt(c.wordleCandidates, 4, 20),
-    wordleDecoys: optNonNeg(c.wordleDecoys, 0, 6),
+    wordleCandidates: optInt(c.wordleCandidates, 4, 24),
+    wordleDecoys: optNonNeg(c.wordleDecoys, 0, 8),
     wordleCustomPassword: cleanWord(c.wordleCustomPassword),
     wordleCustomPool: cleanText(c.wordleCustomPool, 900),
-    matrixSize: optInt(c.matrixSize, 4, 7),
-    matrixSeqLen: optInt(c.matrixSeqLen, 2, 6),
-    matrixBuffer: optInt(c.matrixBuffer, 3, 9),
+    matrixSize: optInt(c.matrixSize, 4, 8),
+    matrixSeqLen: optInt(c.matrixSeqLen, 2, 7),
+    matrixBuffer: optInt(c.matrixBuffer, 3, 10),
     matrixAlphabet: alphaSet.has(String(c.matrixAlphabet)) ? String(c.matrixAlphabet) : "hex",
     mazeCols: optInt(c.mazeCols, 5, 15),
     mazeRows: optInt(c.mazeRows, 4, 10),
     mazeShields: optNonNeg(c.mazeShields, 0, 3),
     mazeStrictness: strictSet.has(String(c.mazeStrictness)) ? String(c.mazeStrictness) : "normal",
     mazeFog: Boolean(c.mazeFog),
-    signalSize: optInt(c.signalSize, 4, 7),
-    signalEditableCols: optInt(c.signalEditableCols, 2, 7),
-    signalRelays: optNonNeg(c.signalRelays, 0, 3),
+    signalSize: optInt(c.signalSize, 4, 8),
+    signalEditableCols: optInt(c.signalEditableCols, 2, 8),
+    signalRelays: optNonNeg(c.signalRelays, 0, 6),
     lockpickMode: lpModeSet.has(String(c.lockpickMode)) ? String(c.lockpickMode) : "both",
     lockpickPins: optInt(c.lockpickPins, 1, 7),
     lockpickZoneScale: optFloat(c.lockpickZoneScale, 0.5, 1.8),
@@ -93,8 +94,29 @@ function applyTimeCustom(autoSec, custom) {
   return clamp(Math.round(autoSec * c.timeScale), 12, 600);
 }
 
-function buildMathChoices(answer, rng) {
+function buildMathChoices(answer, rng, { level = 5, traps = [] } = {}) {
   const opts = new Set([answer]);
+  if (level >= 7) {
+    // На высокой сложности подсовываем ловушки с той же последней цифрой и ошибками порядка действий
+    const cleanTraps = shuffle(rng, traps.filter(v => Number.isInteger(v) && v >= 0 && v !== answer));
+    for (const t of cleanTraps) {
+      if (opts.size >= 4) break;
+      opts.add(t);
+    }
+    const sameDigitOffsets = [-30, -20, -10, 10, 20, 30, -40, 40, -100, 100];
+    let guard = 0;
+    while (opts.size < 4 && guard++ < 40) {
+      const cand = answer + pickOne(rng, sameDigitOffsets);
+      if (cand >= 0 && cand !== answer) opts.add(cand);
+    }
+  } else if (level >= 5) {
+    const midOffsets = [-20, -10, -4, -2, 2, 4, 10, 20];
+    let guard = 0;
+    while (opts.size < 4 && guard++ < 40) {
+      const cand = answer + pickOne(rng, midOffsets);
+      if (cand >= 0 && cand !== answer) opts.add(cand);
+    }
+  }
   const offsets = [-10, -5, -3, -2, -1, 1, 2, 3, 5, 10, 12, -12];
   let guard = 0;
   while (opts.size < 4 && guard++ < 40) {
@@ -256,11 +278,29 @@ export function computeHackAssist(actor, {
     : delta <= -8  ? -1
     : 0;
 
-  const timeMult = clamp(1 + assistRank * 0.14 * weightK + (effHybrid && isTechpriest && !isMechanical ? 0.08 * weightK : 0), 0.72, 1.65);
-  const extraAttempts = effHybrid ? (assistRank >= 2 ? 2 : assistRank >= 1 ? 1 : 0) : 0;
-  const extraBuffer = effHybrid ? (assistRank >= 2 ? 2 : assistRank >= 1 ? 1 : 0) : 0;
+  // Лабиринт и отмычки сохраняют прежнюю кривую фор; у 5 логико-кибернетических игр на ур. 7–10
+  // высокая криптозащита демпфирует форы, чтобы ур. 9–10 оставался напряжённым даже для техножреца.
+  const keepClassicAssist = isMechanical || gameKey === "maze";
+  const isHigh = !keepClassicAssist && effLevel >= 7;
+  const isExtreme = !keepClassicAssist && effLevel >= 9;
+
+  const timeStep = isExtreme ? 0.08 : isHigh ? 0.11 : 0.14;
+  const tpBonus = isExtreme ? 0.05 : 0.08;
+  const timeCap = isExtreme ? 1.25 : isHigh ? 1.38 : 1.65;
+  const timeMult = clamp(1 + assistRank * timeStep * weightK + (effHybrid && isTechpriest && !isMechanical ? tpBonus * weightK : 0), 0.72, timeCap);
+  const extraAttempts = !effHybrid ? 0
+    : isExtreme ? (assistRank >= 2 ? 1 : 0)
+    : isHigh ? (assistRank >= 1 ? 1 : 0)
+    : (assistRank >= 2 ? 2 : assistRank >= 1 ? 1 : 0);
+  const extraBuffer = !effHybrid ? 0
+    : isExtreme ? (assistRank >= 3 ? 1 : 0)
+    : isHigh ? (assistRank >= 2 ? 1 : 0)
+    : (assistRank >= 2 ? 2 : assistRank >= 1 ? 1 : 0);
   const zoneScale = clamp(1 + assistRank * 0.12 * weightK, 0.8, 1.45);
-  const hints = !effHybrid ? 0 : (assistRank >= 2 || isTechpriest ? 2 : assistRank >= 0 ? 1 : 0);
+  const hints = !effHybrid ? 0
+    : isExtreme ? (assistRank >= 2 || (isTechpriest && assistRank >= 1) ? 1 : 0)
+    : isHigh ? (assistRank >= 2 || isTechpriest ? 1 : 0)
+    : (assistRank >= 2 || isTechpriest ? 2 : assistRank >= 0 ? 1 : 0);
   const mazeShield = (effHybrid && assistRank >= 2 && effLevel <= 6) ? 1 : 0;
 
   const chips = [];
@@ -312,6 +352,7 @@ export function computeHackAssist(actor, {
 function makeMathItem(level, rng) {
   let expr = "";
   let answer = 0;
+  const traps = [];
   if (level <= 2) {
     const isAdd = rng() < 0.55;
     if (isAdd) {
@@ -339,69 +380,97 @@ function makeMathItem(level, rng) {
       expr = `${a} × ${b}`; answer = a * b;
     }
   } else if (level <= 6) {
-    const op = randInt(rng, 0, 3);
+    const op = randInt(rng, 0, level === 6 ? 4 : 3);
     if (op === 0) {
-      const a = randInt(rng, 35, 140), b = randInt(rng, 24, 120);
+      const a = randInt(rng, 45, 165), b = randInt(rng, 28, 135);
       expr = `${a} + ${b}`; answer = a + b;
     } else if (op === 1) {
-      const a = randInt(rng, 60, 180), b = randInt(rng, 19, a - 10);
+      const a = randInt(rng, 75, 210), b = randInt(rng, 24, a - 12);
       expr = `${a} − ${b}`; answer = a - b;
     } else if (op === 2) {
-      const a = randInt(rng, 6, 15), b = randInt(rng, 4, 13);
+      const a = randInt(rng, 7, 16), b = randInt(rng, 5, 14);
       expr = `${a} × ${b}`; answer = a * b;
-    } else {
-      const b = randInt(rng, 3, 12), ans = randInt(rng, 4, 16);
+    } else if (op === 3) {
+      const b = randInt(rng, 4, 13), ans = randInt(rng, 5, 18);
       expr = `${b * ans} ÷ ${b}`; answer = ans;
+    } else {
+      const a = randInt(rng, 6, 13), b = randInt(rng, 4, 11), c = randInt(rng, 11, 39);
+      expr = `${a} × ${b} + ${c}`; answer = a * b + c;
     }
   } else if (level <= 8) {
     const mode = randInt(rng, 0, 3);
     if (mode === 0) {
-      const a = randInt(rng, 6, 14), b = randInt(rng, 4, 12), c = randInt(rng, 5, 35);
-      expr = `${a} × ${b} + ${c}`; answer = a * b + c;
+      const a = randInt(rng, 8, 16), b = randInt(rng, 5, 12), c = randInt(rng, 5, 11), d = randInt(rng, 4, 9);
+      expr = `${a} × ${b} + ${c} × ${d}`;
+      answer = a * b + c * d;
+      traps.push(answer + 10, answer - 10, answer + 20, answer + a, answer - b);
     } else if (mode === 1) {
-      const a = randInt(rng, 7, 15), b = randInt(rng, 5, 12);
-      const prod = a * b;
-      const c = randInt(rng, 6, Math.min(45, prod - 3));
-      expr = `${a} × ${b} − ${c}`; answer = prod - c;
+      const a = randInt(rng, 11, 24), b = randInt(rng, 7, 18), c = randInt(rng, 4, 9);
+      const prod = (a + b) * c;
+      const d = randInt(rng, 12, Math.min(54, prod - 6));
+      expr = `(${a} + ${b}) × ${c} − ${d}`;
+      answer = prod - d;
+      traps.push(a + b * c - d, answer + 10, answer - 10, answer + c);
     } else if (mode === 2) {
-      const b = randInt(rng, 4, 14), ans = randInt(rng, 6, 19);
-      expr = `${b * ans} ÷ ${b}`; answer = ans;
+      const a = randInt(rng, 11, 19), b = randInt(rng, 7, 13);
+      const c = randInt(rng, 4, 9), d = randInt(rng, 4, 8);
+      const big = a * b, small = c * d;
+      if (big > small + 6) {
+        expr = `${a} × ${b} − ${c} × ${d}`;
+        answer = big - small;
+      } else {
+        expr = `${a} × ${b} + ${c} × ${d}`;
+        answer = big + small;
+      }
+      traps.push(answer + 10, answer - 10, answer + 20, answer - a);
     } else {
-      const a = randInt(rng, 4, 16), b = randInt(rng, 3, 12), c = randInt(rng, 2, 7);
-      expr = `(${a} + ${b}) × ${c}`; answer = (a + b) * c;
+      const b = randInt(rng, 5, 14), q = randInt(rng, 6, 18), a = randInt(rng, 5, 13), c = randInt(rng, 4, 9);
+      expr = `${b * q} ÷ ${b} + ${a} × ${c}`;
+      answer = q + a * c;
+      traps.push((q + a) * c, answer + 10, answer - 10, answer + c);
     }
   } else {
-    const mode = randInt(rng, 0, 3);
+    const mode = randInt(rng, 0, level >= 10 ? 5 : 4);
     if (mode === 0) {
-      const a = randInt(rng, 8, 17), b = randInt(rng, 6, 14), c = randInt(rng, 12, 48);
-      expr = `${a} × ${b} + ${c}`; answer = a * b + c;
+      const a = randInt(rng, 12, 24), b = randInt(rng, 7, 15), c = randInt(rng, 8, 16), d = randInt(rng, 6, 12);
+      expr = `${a} × ${b} + ${c} × ${d}`;
+      answer = a * b + c * d;
+      traps.push(answer + 10, answer - 10, answer + 20, answer + a);
     } else if (mode === 1) {
-      const a = randInt(rng, 14, 34), b = randInt(rng, 4, a - 4), c = randInt(rng, 3, 9);
-      expr = `(${a} − ${b}) × ${c}`; answer = (a - b) * c;
+      const a = randInt(rng, 15, 26), b = randInt(rng, 8, 16);
+      const c = randInt(rng, 6, 13), d = randInt(rng, 5, 10);
+      const big = a * b, small = c * d;
+      expr = `${a} × ${b} − ${c} × ${d}`;
+      answer = big - small;
+      traps.push(answer + 10, answer - 10, answer + 20, answer - a);
     } else if (mode === 2) {
-      const b = randInt(rng, 5, 13), q = randInt(rng, 5, 16), c = randInt(rng, 7, 29);
-      expr = `${b * q} ÷ ${b} + ${c}`; answer = q + c;
+      const a = randInt(rng, 13, 25), b = randInt(rng, 9, 19), c = randInt(rng, 5, 9);
+      const d = randInt(rng, 5, 11), e = randInt(rng, 4, 8);
+      expr = `(${a} + ${b}) × ${c} − ${d} × ${e}`;
+      answer = (a + b) * c - d * e;
+      traps.push(a + b * c - d * e, answer + 10, answer - 10, answer + 20);
+    } else if (mode === 3) {
+      const b = randInt(rng, 6, 15), q = randInt(rng, 7, 17), m = randInt(rng, 4, 9);
+      const c = randInt(rng, 13, Math.min(57, q * m - 6));
+      expr = `${b * q} ÷ ${b} × ${m} − ${c}`;
+      answer = q * m - c;
+      traps.push(answer + 10, answer - 10, answer + m, answer - m);
+    } else if (mode === 4) {
+      const a = randInt(rng, 12, 22), b = randInt(rng, 6, 13), c = randInt(rng, 5, 10), d = randInt(rng, 11, 47);
+      expr = `${a}² − ${b} × ${c} + ${d}`;
+      answer = a * a - b * c + d;
+      traps.push(answer + 10, answer - 10, answer + 20, answer - 20);
     } else {
-      const a = randInt(rng, 9, 18), b = randInt(rng, 7, 13);
-      const prod = a * b;
-      const c = randInt(rng, 11, Math.min(60, prod - 5));
-      expr = `${a} × ${b} − ${c}`; answer = prod - c;
+      const a = randInt(rng, 24, 39), b = randInt(rng, 7, 15), c = randInt(rng, 6, 13), d = randInt(rng, 5, 11);
+      const prod = (a - b) * (c + d);
+      const e = randInt(rng, 14, Math.min(69, prod - 8));
+      expr = `(${a} − ${b}) × (${c} + ${d}) − ${e}`;
+      answer = prod - e;
+      traps.push(answer + 10, answer - 10, answer + 20, answer - 20);
     }
   }
 
-  // 4 правдоподобных варианта ответа (для быстрого клика наряду с вводом с клавиатуры)
-  const opts = new Set([answer]);
-  const offsets = [-10, -5, -3, -2, -1, 1, 2, 3, 5, 10, 12, -12];
-  let guard = 0;
-  while (opts.size < 4 && guard++ < 40) {
-    const d = pickOne(rng, offsets);
-    const cand = answer + d;
-    if (cand >= 0 && cand !== answer) opts.add(cand);
-  }
-  let fallback = 1;
-  while (opts.size < 4) opts.add(answer + fallback++);
-
-  return { expr, answer, choices: shuffle(rng, [...opts]) };
+  return { expr, answer, choices: buildMathChoices(answer, rng, { level, traps }) };
 }
 
 export function generateMathPuzzle({ level = 5, assist = null, seed = null, custom = null } = {}) {
@@ -414,14 +483,17 @@ export function generateMathPuzzle({ level = 5, assist = null, seed = null, cust
     : c.mathOps === "twostep" ? 9
     : lv;
   const customItems = parseCustomMathItems(c.mathCustomItems, rng);
-  const count = customItems.length || c.mathCount || clamp(2 + Math.ceil(lv * 0.6), 3, 8);
-  const baseSec = Math.round(count * (11.5 - lv * 0.55));
+  const autoCount = lv <= 2 ? 2 + lv : lv <= 4 ? 5 : clamp(lv + 1, 6, 11);
+  const count = customItems.length || c.mathCount || autoCount;
+  const secPerItem = lv <= 2 ? 10.5 : lv <= 4 ? 8.5 : lv <= 6 ? 7.2 : lv === 7 ? 6.0 : lv === 8 ? 5.5 : lv === 9 ? 5.1 : 4.7;
+  const baseSec = Math.round(count * secPerItem);
   const timeSec = applyTimeCustom(Math.max(18, Math.round(baseSec * (assist?.timeMult || 1))), c);
   const maxMistakes = c.maxMistakes || clamp(Math.max(1, 3 - Math.floor(lv / 4)) + (assist?.extraAttempts || 0), 1, 5);
+  const manualOnly = lv >= 9 && !customItems.length;
   const items = customItems.length
     ? customItems
     : Array.from({ length: count }, () => makeMathItem(opLevel, rng));
-  return { kind: "math", level: lv, count: items.length, timeSec, maxMistakes, items };
+  return { kind: "math", level: lv, count: items.length, timeSec, maxMistakes, manualOnly, items };
 }
 
 // ── 2. СБОРКА СЛОВ ИЗ ФРАГМЕНТОВ (Drag & Drop) ──────────────────────────────
@@ -434,46 +506,80 @@ export function generateWordsPuzzle({ level = 5, assist = null, seed = null, cus
   const inferredCols = customParsed.length ? customParsed[0].length : 0;
   const colCount = c.wordsCols || inferredCols || (lv >= 6 ? 3 : 2);
   const matchingCustom = customParsed.filter(p => p.length === colCount);
+  const autoWords3 = lv <= 6 ? 5 : lv === 7 ? 6 : lv <= 9 ? 7 : 8;
   const wordCount = matchingCustom.length
     ? clamp(c.wordsCount || matchingCustom.length, 2, Math.max(2, matchingCustom.length))
-    : (c.wordsCount || (colCount === 2
-      ? clamp(2 + Math.ceil(lv * 0.8), 3, 6)
-      : clamp(3 + Math.floor((lv - 6) * 0.75), 3, 6)));
+    : (c.wordsCount || (colCount === 2 ? clamp(2 + Math.ceil(lv * 0.8), 3, 6) : autoWords3));
 
   const fallbackPool = shuffle(rng, colCount === 2 ? HACK_WORD_PAIRS_2 : HACK_WORD_TRIPLES_3);
   const pool = matchingCustom.length >= 2 ? [...matchingCustom, ...fallbackPool] : fallbackPool;
   const picked = [];
+  const unused = [];
   const usedCols = Array.from({ length: colCount }, () => new Set());
   for (const parts of pool) {
-    if (picked.length >= wordCount) break;
-    let dup = false;
-    for (let c = 0; c < colCount; c++) {
-      if (usedCols[c].has(parts[c])) { dup = true; break; }
+    if (picked.length >= wordCount) {
+      unused.push(parts);
+      continue;
     }
-    if (dup) continue;
-    for (let c = 0; c < colCount; c++) usedCols[c].add(parts[c]);
+    let dup = false;
+    for (let ci = 0; ci < colCount; ci++) {
+      if (usedCols[ci].has(parts[ci])) { dup = true; break; }
+    }
+    if (dup) {
+      unused.push(parts);
+      continue;
+    }
+    for (let ci = 0; ci < colCount; ci++) usedCols[ci].add(parts[ci]);
     picked.push({ id: `w${picked.length}`, parts: [...parts], full: parts.join("") });
   }
 
-  // Строим перемешанные колонки, гарантируя что правые колонки не стоят 1-в-1 напротив левой.
+  // На ур. 6–10 добавляем ложные фрагменты скрап-кода, чтобы нельзя было добивать остаток методом исключения.
+  const decoyPlan = (matchingCustom.length || colCount !== 3 || lv < 6)
+    ? [0, 0, 0]
+    : lv === 6 ? [0, 0, 1]
+    : lv === 7 ? [0, 1, 1]
+    : lv === 8 ? [1, 1, 1]
+    : lv === 9 ? [1, 2, 2]
+    : [2, 2, 2];
+
   const columns = [];
-  for (let c = 0; c < colCount; c++) {
-    let entries = picked.map(w => ({ wordId: w.id, text: w.parts[c], col: c }));
+  let decoyCount = 0;
+  for (let ci = 0; ci < colCount; ci++) {
+    let entries = picked.map(w => ({ wordId: w.id, text: w.parts[ci], col: ci, isDecoy: false }));
+    const wantDec = decoyPlan[ci] || 0;
+    if (wantDec > 0) {
+      const candidateTexts = shuffle(rng, [
+        ...unused.map(u => u[ci]).filter(Boolean),
+        ...(HACK_WORD_DECOYS[ci] || [])
+      ]);
+      let added = 0;
+      for (const txt of candidateTexts) {
+        if (added >= wantDec) break;
+        if (usedCols[ci].has(txt)) continue;
+        usedCols[ci].add(txt);
+        entries.push({ wordId: `decoy_${ci}_${added}`, text: txt, col: ci, isDecoy: true });
+        added++;
+        decoyCount++;
+      }
+    }
     entries = shuffle(rng, entries);
-    if (c > 0 && entries.length > 1 && entries.every((e, i) => e.wordId === columns[0][i].wordId)) {
+    if (ci > 0 && entries.length > 1 && entries.length === columns[0].length && entries.every((e, i) => e.wordId === columns[0][i].wordId)) {
       [entries[0], entries[1]] = [entries[1], entries[0]];
     }
     columns.push(entries);
   }
 
-  const baseSec = colCount === 2 ? (38 + wordCount * 7) : (52 + wordCount * 10);
-  const timeSec = applyTimeCustom(Math.max(25, Math.round(baseSec * (assist?.timeMult || 1))), c);
-  const maxMistakes = c.maxMistakes || clamp(Math.max(2, 5 - Math.floor(lv / 3)) + (assist?.extraAttempts || 0), 2, 7);
+  const perWord3 = Math.max(2.6, 4.8 - Math.max(0, lv - 6) * 0.55);
+  const baseSec = colCount === 2 ? Math.round(24 + wordCount * 4.6) : Math.round(22 + wordCount * perWord3);
+  const timeSec = applyTimeCustom(Math.max(24, Math.round(baseSec * (assist?.timeMult || 1))), c);
+  const baseMistakes = lv >= 9 ? 1 : lv >= 5 ? 2 : Math.max(2, 5 - Math.floor(lv / 2));
+  const maxMistakes = c.maxMistakes || clamp(baseMistakes + (assist?.extraAttempts || 0), 1, 7);
   return {
     kind: "words",
     level: lv,
     colCount,
     wordCount: picked.length,
+    decoyCount,
     timeSec,
     maxMistakes,
     words: picked,
@@ -534,19 +640,50 @@ export function generateWordlePuzzle({ level = 5, assist = null, seed = null, cu
   const sameLenCustom = [...new Set(customPoolWords.filter(w => w.length === wordLen))];
   const merged = [...new Set([...(customPw ? [customPw] : []), ...sameLenCustom, ...builtinPool.filter(w => w.length === wordLen)])];
 
-  const mainCount = clamp(c.wordleCandidates || (7 + lv), Math.min(4, merged.length), Math.min(20, merged.length));
-  const candidates = merged.slice(0, Math.max(1, mainCount));
-  if (customPw && !candidates.includes(customPw)) candidates[0] = customPw;
-  const target = customPw || pickOne(rng, candidates);
+  const autoCandidates = lv <= 4 ? (7 + lv) : lv <= 6 ? (12 + (lv - 5) * 2) : lv <= 8 ? (16 + (lv - 7) * 2) : (19 + (lv - 9));
+  const mainCount = clamp(c.wordleCandidates || autoCandidates, Math.min(4, merged.length), Math.min(24, merged.length));
+  const target = customPw || pickOne(rng, merged);
 
-  // На средней/высокой сложности добавляем слова-обманки другой длины
+  // На ур. 5–10 подбираем кандидатов с высокой пересекаемостью букв и позиций (как в Fallout Terminal),
+  // чтобы один случайный клик не вычёркивал сразу всю стену памяти.
+  let candidates;
+  if (lv >= 5 && merged.length > mainCount) {
+    const tSet = new Set(target);
+    const jitter = lv >= 9 ? 0.65 : lv >= 7 ? 1.45 : 3.2;
+    const customSet = new Set(sameLenCustom);
+    const others = merged
+      .filter(w => w !== target)
+      .map(w => {
+        let exact = 0;
+        for (let i = 0; i < Math.min(w.length, target.length); i++) {
+          if (w[i] === target[i]) exact++;
+        }
+        let shared = 0;
+        for (const ch of new Set(w)) if (tSet.has(ch)) shared++;
+        const customBoost = customSet.has(w) ? 50 : 0;
+        return { w, score: customBoost + exact * 2.4 + shared * 1.15 + rng() * jitter };
+      })
+      .sort((a, b) => b.score - a.score)
+      .slice(0, Math.max(0, mainCount - 1))
+      .map(e => e.w);
+    candidates = shuffle(rng, [target, ...others]);
+  } else {
+    candidates = merged.slice(0, Math.max(1, mainCount));
+    if (!candidates.includes(target)) candidates[0] = target;
+  }
+
+  // На средней/высокой сложности добавляем слова-обманки (приоритет ±1 буква от пароля — ловушка на скорость!)
   const decoys = [];
   const customDiffLen = customPoolWords.filter(w => w.length !== wordLen);
-  const wantDecoys = c.wordleDecoys >= 0 ? c.wordleDecoys : (lv >= 4 ? clamp(Math.floor((lv - 2) * 0.7), 2, 5) : 0);
+  const autoDecoys = lv < 4 ? 0 : lv <= 5 ? 2 : lv <= 7 ? 4 : lv === 8 ? 5 : lv === 9 ? 6 : 7;
+  const wantDecoys = c.wordleDecoys >= 0 ? c.wordleDecoys : autoDecoys;
   if (wantDecoys > 0 || customDiffLen.length > 0) {
-    const targetDecoys = Math.max(wantDecoys, Math.min(6, customDiffLen.length));
-    const otherLens = [4, 5, 6, 7, 8].filter(n => n !== wordLen);
-    const decoyPool = [...new Set([...customDiffLen, ...shuffle(rng, otherLens.flatMap(n => HACK_WORDLE_CLEAN[n] || []))])];
+    const targetDecoys = Math.max(wantDecoys, Math.min(8, customDiffLen.length));
+    const otherLens = [4, 5, 6, 7, 8]
+      .filter(n => n !== wordLen)
+      .sort((a, b) => Math.abs(a - wordLen) - Math.abs(b - wordLen));
+    const orderedPools = otherLens.flatMap(n => shuffle(rng, HACK_WORDLE_CLEAN[n] || []));
+    const decoyPool = [...new Set([...customDiffLen, ...orderedPools])];
     for (const w of decoyPool) {
       if (decoys.length >= targetDecoys) break;
       if (!candidates.includes(w)) decoys.push(w);
@@ -579,8 +716,10 @@ export function generateWordlePuzzle({ level = 5, assist = null, seed = null, cu
     lineIdx++;
   }
 
-  const maxAttempts = c.maxMistakes || clamp(6 - Math.floor((lv - 1) / 4) + (assist?.extraAttempts || 0), 3, 8);
-  const timeSec = applyTimeCustom(Math.max(40, Math.round((65 + lv * 5) * (assist?.timeMult || 1))), c);
+  const baseAttempts = lv <= 2 ? 6 : lv <= 4 ? 5 : lv <= 8 ? 4 : 3;
+  const maxAttempts = c.maxMistakes || clamp(baseAttempts + (assist?.extraAttempts || 0), 2, 8);
+  const baseSec = lv <= 2 ? 60 : lv <= 4 ? 58 : lv <= 6 ? 54 : lv <= 8 ? 48 : lv === 9 ? 44 : 40;
+  const timeSec = applyTimeCustom(Math.max(28, Math.round(baseSec * (assist?.timeMult || 1))), c);
 
   return {
     kind: "wordle",
@@ -601,14 +740,15 @@ export function generateMatrixPuzzle({ level = 5, assist = null, seed = null, cu
   const c = sanitizeHackCustom(custom);
   const rng = makeRng(seed ?? c.seed);
   const lv = clamp(Math.round(Number(level) || 5), 1, 10);
-  const size = c.matrixSize || (lv <= 2 ? 4 : lv <= 5 ? 5 : lv <= 8 ? 6 : 7);
-  const seqLen = clamp(c.matrixSeqLen || (lv <= 2 ? 3 : lv <= 5 ? 4 : lv <= 8 ? 5 : 6), 2, Math.min(6, size + 1));
-  const autoLead = lv >= 5 ? 2 : 1;
-  const requestedBuf = c.matrixBuffer || (seqLen + autoLead + (assist?.extraBuffer || 0));
-  const bufferSize = clamp(Math.max(seqLen, requestedBuf), seqLen, 9);
+  const size = c.matrixSize || (lv <= 2 ? 4 : lv <= 5 ? 5 : lv <= 7 ? 6 : lv <= 9 ? 7 : 8);
+  const seqLen = clamp(c.matrixSeqLen || (lv <= 2 ? 3 : lv <= 5 ? 4 : lv <= 7 ? 5 : lv <= 9 ? 6 : 7), 2, Math.min(7, size + 1));
+  const autoLead = lv <= 2 ? 0 : lv <= 5 ? 1 : 2;
+  const freeSlack = lv <= 4 ? 1 : 0;
+  const requestedBuf = c.matrixBuffer || (seqLen + autoLead + freeSlack + (assist?.extraBuffer || 0));
+  const bufferSize = clamp(Math.max(seqLen, requestedBuf), seqLen, 10);
   const leadIn = clamp(Math.min(autoLead, bufferSize - seqLen), 0, 2);
   const alphaBank = HACK_MATRIX_ALPHABETS[c.matrixAlphabet] || HACK_MATRIX_BYTES;
-  const alphabetCount = clamp(5 + Math.floor(lv / 2), 5, alphaBank.length);
+  const alphabetCount = clamp(5 + lv, 6, alphaBank.length);
   const alphabet = alphaBank.slice(0, alphabetCount);
 
   // 1. Прокладываем гарантированно валидный чередующийся путь (строка 0 → столбец → строка ...)
@@ -624,8 +764,8 @@ export function generateMatrixPuzzle({ level = 5, assist = null, seed = null, cu
       const options = [];
       for (let i = 0; i < size; i++) {
         const r = axis === "row" ? fixedIdx : i;
-        const c = axis === "row" ? i : fixedIdx;
-        if (!used.has(`${r}:${c}`)) options.push({ r, c });
+        const cl = axis === "row" ? i : fixedIdx;
+        if (!used.has(`${r}:${cl}`)) options.push({ r, c: cl });
       }
       if (!options.length) { ok = false; break; }
       const pick = pickOne(rng, options);
@@ -642,8 +782,46 @@ export function generateMatrixPuzzle({ level = 5, assist = null, seed = null, cu
     Array.from({ length: size }, () => pickOne(rng, alphabet))
   );
   const targetSeq = path.slice(leadIn).map(p => grid[p.r][p.c]);
+  const seqPathKeys = new Set(path.slice(leadIn).map(p => `${p.r}:${p.c}`));
+  const allPathKeys = new Set(path.map(p => `${p.r}:${p.c}`));
 
-  const timeSec = applyTimeCustom(Math.max(30, Math.round((45 + size * 6 + seqLen * 4) * (assist?.timeMult || 1))), c);
+  // Анти-шорткат: при наличии транзитных прыжков убираем лишние копии targetSeq[0] из 1-й строки,
+  // чтобы игрок действительно планировал выход на линию через 1–2 транзитных слота.
+  if (leadIn >= 1 && alphabet.length > 2) {
+    const firstByte = targetSeq[0];
+    const altBytes = alphabet.filter(b => b !== firstByte);
+    for (let cl = 0; cl < size; cl++) {
+      if (!seqPathKeys.has(`0:${cl}`) && grid[0][cl] === firstByte) {
+        grid[0][cl] = pickOne(rng, altBytes);
+      }
+    }
+  }
+
+  // На ур. 7–10 сажаем 2–3 ложных «почти верных» начала (targetSeq[0] → targetSeq[1] в тупик без targetSeq[2]),
+  // не затрагивая ни одной клетки истинного пути.
+  if (lv >= 7 && targetSeq.length >= 3 && alphabet.length > 3) {
+    const decoyCount = lv >= 9 ? 3 : 2;
+    const altNoThird = alphabet.filter(b => b !== targetSeq[2]);
+    let planted = 0;
+    for (let tries = 0; tries < 30 && planted < decoyCount; tries++) {
+      const r1 = randInt(rng, 1, size - 1);
+      const c1 = randInt(rng, 0, size - 1);
+      if (allPathKeys.has(`${r1}:${c1}`)) continue;
+      const r2 = randInt(rng, 0, size - 1);
+      if (r2 === r1 || allPathKeys.has(`${r2}:${c1}`)) continue;
+      grid[r1][c1] = targetSeq[0];
+      grid[r2][c1] = targetSeq[1];
+      for (let cl = 0; cl < size; cl++) {
+        if (!allPathKeys.has(`${r2}:${cl}`) && grid[r2][cl] === targetSeq[2]) {
+          grid[r2][cl] = pickOne(rng, altNoThird);
+        }
+      }
+      planted++;
+    }
+  }
+
+  const baseSec = lv <= 6 ? 46 : lv <= 8 ? 44 : lv === 9 ? 42 : 40;
+  const timeSec = applyTimeCustom(Math.max(26, Math.round(baseSec * (assist?.timeMult || 1))), c);
   return {
     kind: "matrix",
     level: lv,
@@ -928,35 +1106,56 @@ const DECOY_PIPES = [
   PIPE_N | PIPE_E | PIPE_S | PIPE_W
 ];
 
+const TRAP_DECOY_PIPES = [
+  PIPE_N | PIPE_W,
+  PIPE_S | PIPE_W,
+  PIPE_N | PIPE_E | PIPE_W,
+  PIPE_E | PIPE_S | PIPE_W,
+  PIPE_N | PIPE_S | PIPE_W,
+  PIPE_N | PIPE_E,
+  PIPE_E | PIPE_S,
+  PIPE_N | PIPE_E | PIPE_S
+];
+
 export function generateSignalPuzzle({ level = 5, assist = null, seed = null, custom = null } = {}) {
   const c = sanitizeHackCustom(custom);
   const rng = makeRng(seed ?? c.seed);
   const lv = clamp(Math.round(Number(level) || 5), 1, 10);
-  const dim = c.signalSize || (lv <= 2 ? 4 : lv <= 5 ? 5 : lv <= 8 ? 6 : 7);
+  const dim = c.signalSize || (lv <= 2 ? 4 : lv <= 5 ? 5 : lv <= 7 ? 6 : lv === 8 ? 7 : 8);
   const cols = dim;
   const rows = dim;
 
-  // Строим монотонный по колонкам (или с аккуратными вертикальными поворотами) путь слева направо.
+  // Строим путь слева направо; на ур. 7–10 принудительно создаём извилистые вертикальные змейки.
   const entryRow = randInt(rng, 0, rows - 1);
   let curRow = entryRow;
   const path = [{ r: curRow, c: 0 }];
-  for (let c = 0; c < cols - 1; c++) {
-    // На текущем столбце можем сместиться вверх/вниз на 0..2 клетки (создавая Г/L-повороты!)
-    const maxShift = lv <= 2 ? 1 : Math.min(2, rows - 1);
-    const wantShift = rng() < (0.45 + lv * 0.04) ? randInt(rng, -maxShift, maxShift) : 0;
+  let flatStreak = 0;
+  for (let col = 0; col < cols - 1; col++) {
+    const maxShift = lv <= 2 ? 1 : lv <= 5 ? Math.min(2, rows - 1) : lv <= 8 ? Math.min(3, rows - 1) : Math.min(4, rows - 1);
+    const shiftProb = lv >= 7 ? 0.88 : (0.48 + lv * 0.05);
+    let wantShift = rng() < shiftProb ? randInt(rng, -maxShift, maxShift) : 0;
+    if (lv >= 7 && (wantShift === 0 && flatStreak >= 1)) {
+      const canUp = curRow >= 2;
+      const canDown = rows - 1 - curRow >= 2;
+      const dir = (canUp && canDown) ? (rng() < 0.5 ? -1 : 1) : (canUp ? -1 : 1);
+      wantShift = dir * randInt(rng, 1, Math.min(maxShift, dir < 0 ? curRow : rows - 1 - curRow));
+    }
     const targetRow = clamp(curRow + wantShift, 0, rows - 1);
+    flatStreak = targetRow === curRow ? flatStreak + 1 : 0;
     while (curRow !== targetRow) {
       curRow += targetRow > curRow ? 1 : -1;
-      path.push({ r: curRow, c });
+      path.push({ r: curRow, c: col });
     }
-    path.push({ r: curRow, c: c + 1 });
+    path.push({ r: curRow, c: col + 1 });
   }
   const exitRow = curRow;
 
   // Преобразуем путь в маски сегментов (─, │, ┌, ┐, └, ┘)
   const solvedMasks = Array.from({ length: rows }, () => Array(cols).fill(0));
+  const pathSet = new Set();
   for (let i = 0; i < path.length; i++) {
     const cur = path[i];
+    pathSet.add(`${cur.r}:${cur.c}`);
     const prev = i > 0 ? path[i - 1] : null;
     const next = i < path.length - 1 ? path[i + 1] : null;
     let mask = 0;
@@ -977,18 +1176,20 @@ export function generateSignalPuzzle({ level = 5, assist = null, seed = null, cu
     solvedMasks[cur.r][cur.c] = mask;
   }
 
-  // На высоких тирах делаем 1–2 узла пути перекрёстком/тройником для сложности,
-  // а пустые клетки заполняем декоративными/обманными сегментами (не создавая ложного сквозного решения).
+  // Пустые клетки плотно забиваем обманными тройниками и углами (на ур. 7–10 — с множеством ложных засветов слева!).
+  const fillProb = lv >= 6 ? Math.min(0.93, 0.68 + (lv - 5) * 0.05) : (0.52 + lv * 0.03);
   for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      if (solvedMasks[r][c] !== 0) continue;
-      solvedMasks[r][c] = rng() < (0.52 + lv * 0.03) ? pickOne(rng, DECOY_PIPES) : 0;
+    for (let col = 0; col < cols; col++) {
+      if (solvedMasks[r][col] !== 0) continue;
+      if (rng() < fillProb) {
+        solvedMasks[r][col] = lv >= 7 && rng() < 0.7 ? pickOne(rng, TRAP_DECOY_PIPES) : pickOne(rng, DECOY_PIPES);
+      }
     }
   }
 
-  // Выбираем активные колонки, которые сдвигаются циклически (как в Helldivers 2!).
-  // Часть колонок остаётся уже выровненной («когда путь уже почти готов»).
-  const activeCount = clamp(c.signalEditableCols || Math.min(cols, 1 + Math.ceil(lv * 0.65)), 2, cols);
+  // Выбираем активные колонки, которые сдвигаются циклически (на ур. 8–10 сдвигаются ВСЕ колонки!).
+  const autoActive = lv >= 8 ? cols : Math.min(cols, 1 + Math.ceil(lv * 0.72));
+  const activeCount = clamp(c.signalEditableCols || autoActive, 2, cols);
   const editableCols = shuffle(rng, Array.from({ length: cols }, (_, i) => i)).slice(0, activeCount).sort((a, b) => a - b);
   const editableSet = new Set(editableCols);
 
@@ -1005,9 +1206,11 @@ export function generateSignalPuzzle({ level = 5, assist = null, seed = null, cu
     }
   }
 
-  // На высокой сложности (Lv 7–10) или по настройке поворачиваем 1–3 релейных узла
+  // Поворотные реле: на ур. 6–10 поворачиваем 1–5 узлов на пути + на ур. 7–10 добавляем ложные реле-обманки,
+  // чтобы голубые кольца не выдавали точный маршрут.
   const rotatableCells = new Set();
-  const rotTarget = c.signalRelays >= 0 ? c.signalRelays : (lv >= 9 ? 2 : lv >= 7 ? 1 : 0);
+  const autoRelays = lv <= 5 ? 0 : lv === 6 ? 1 : lv === 7 ? 2 : lv === 8 ? 3 : lv === 9 ? 4 : 5;
+  const rotTarget = c.signalRelays >= 0 ? c.signalRelays : autoRelays;
   if (rotTarget > 0) {
     const candidates = shuffle(rng, path.filter(p => editableSet.has(p.c) && solvedMasks[p.r][p.c] !== (PIPE_N | PIPE_E | PIPE_S | PIPE_W)));
     for (const p of candidates.slice(0, rotTarget)) {
@@ -1021,9 +1224,31 @@ export function generateSignalPuzzle({ level = 5, assist = null, seed = null, cu
     }
   }
 
+  if (c.signalRelays < 0 && lv >= 7) {
+    const decoyRelays = lv === 7 ? 1 : lv === 8 ? 2 : lv === 9 ? 3 : 4;
+    const decoyCands = [];
+    for (let r = 0; r < rows; r++) {
+      for (const colIdx of editableCols) {
+        if (pathSet.has(`${r}:${colIdx}`)) continue;
+        const m = solvedMasks[r][colIdx];
+        if (!m || m === (PIPE_N | PIPE_E | PIPE_S | PIPE_W)) continue;
+        decoyCands.push({ r, c: colIdx });
+      }
+    }
+    for (const d of shuffle(rng, decoyCands).slice(0, decoyRelays)) {
+      const shiftedR = (d.r + colShifts[d.c]) % rows;
+      const curM = grid[shiftedR][d.c];
+      const rot = rotatePipeMask(curM, randInt(rng, 1, 3));
+      if (rot !== curM) {
+        grid[shiftedR][d.c] = rot;
+        rotatableCells.add(`${shiftedR}:${d.c}`);
+      }
+    }
+  }
+
   // Гарантируем, что сдвинутая сетка НЕ решена на старте из-за случайного обманного сегмента
   let guardTries = 0;
-  while (traceSignalFlow({ rows, cols, entryRow, exitRow, grid }).reachedExit && guardTries < 6) {
+  while (traceSignalFlow({ rows, cols, entryRow, exitRow, grid }).reachedExit && guardTries < 12) {
     guardTries++;
     const colIdx = editableCols[guardTries % editableCols.length];
     const origCol = Array.from({ length: rows }, (_, r) => grid[r][colIdx]);
@@ -1040,7 +1265,26 @@ export function generateSignalPuzzle({ level = 5, assist = null, seed = null, cu
     }
   }
 
-  const timeSec = applyTimeCustom(Math.max(30, Math.round((45 + cols * 7) * (assist?.timeMult || 1))), c);
+  // Точный минимум ходов до решения и жёсткий лимит переключений на ур. 7–10 (исключает слепое прокликивание).
+  let minMoves = 0;
+  for (const colIdx of editableCols) {
+    const sh = colShifts[colIdx] % rows;
+    minMoves += Math.min(sh, (rows - sh) % rows);
+  }
+  for (const p of path) {
+    const sr = (p.r + colShifts[p.c]) % rows;
+    if (!rotatableCells.has(`${sr}:${p.c}`)) continue;
+    let cur = grid[sr][p.c];
+    for (let k = 1; k <= 3; k++) {
+      cur = rotatePipeMask(cur, 1);
+      if (cur === solvedMasks[p.r][p.c]) { minMoves += k; break; }
+    }
+  }
+  const moveSlack = lv === 7 ? 14 : lv === 8 ? 10 : lv === 9 ? 7 : 5;
+  const maxMoves = lv >= 7 ? Math.max(minMoves + 3, minMoves + moveSlack + (assist?.extraAttempts || 0) * 3) : 0;
+
+  const baseSec = lv <= 2 ? 48 : lv <= 4 ? 50 : lv <= 6 ? 48 : lv <= 8 ? 44 : lv === 9 ? 40 : 38;
+  const timeSec = applyTimeCustom(Math.max(24, Math.round(baseSec * (assist?.timeMult || 1))), c);
   return {
     kind: "signal",
     level: lv,
@@ -1054,6 +1298,8 @@ export function generateSignalPuzzle({ level = 5, assist = null, seed = null, cu
     targetShifts,
     rotatableCells: [...rotatableCells],
     solvedMasks,
+    minMoves,
+    maxMoves,
     timeSec
   };
 }

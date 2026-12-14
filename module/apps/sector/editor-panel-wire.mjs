@@ -21,7 +21,7 @@ import {
   animateView, cancelViewAnim, centerOn, scheduleMap,
   svFit, applyCam, svZoom, enterSystem, exitSystem, renderLegend, drawDraft, toolHint,
   isHololithMode, holoFit, holoZoomBy, holoToggleTilt, holoTogglePause, holoExportPng,
-  holoSetVisualPreview, holoInvalidateVisual, holoWake,
+  holoSetVisualPreview, holoInvalidateVisual, holoSetZoneDensityPreview, holoWake,
   system3DFit, system3DZoom, system3DToggleTilt, system3DFocusBody, hydrateDossierPlanets3D
 } from "./map-render.mjs";
 import { DEFAULT_ERAS_M41_M42 } from "./holo-visual.mjs";
@@ -30,7 +30,8 @@ import {
   safeAsync, promptNewSectorAtlas, confirmResizeClipped, confirmDeleteSector
 } from "./editor-dialogs.mjs";
 import {
-  select, svActivate, setCourse, editSel, deleteSel, doSearch, finishPolygon
+  select, svActivate, setCourse, editSel, deleteSel, doSearch, finishPolygon,
+  undoEdit, redoEdit, duplicateSelectedShape, simplifySelectedShape, pushEditUndo
 } from "./editor-map-actions.mjs";
 
 export function wirePanelEvents(el, { installSilenceReachPreset, installImperiumGalaxyPreset } = {}) {
@@ -79,7 +80,12 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
       CB.refresh();
       return;
     }
-    if (t.dataset.tool) { D.tool = t.dataset.tool; D.pts = []; D.routeFrom = null; D.placing = null; D.editShape = null; CB.refresh(); return; }
+    if (t.dataset.tool) {
+      D.tool = t.dataset.tool; D.pts = []; D.routeFrom = null; D.placing = null;
+      D.editShape = (D.tool === "select" && D.sel && ["zone", "subsector", "sector"].includes(D.sel.kind))
+        ? { kind: D.sel.kind, id: D.sel.id } : null;
+      CB.refresh(); return;
+    }
     if (t.dataset.pick) {
       D.inspCollapsed = false;
       select(t.dataset.pick, t.dataset.id);
@@ -109,13 +115,37 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
         D.edit = !D.edit; D.tool = "select"; D.pts = []; D.routeFrom = null; D.placing = null; D.editShape = null; D.course = null;
         if (D.edit) {
           if (D.layer === "system") { D.layer = "sector"; D.body = null; }
-          D.itab.sector = "edit"; D.itab.system = "edit"; D.itab.region = "edit";
+          for (const k of ["sector", "system", "region", "zone", "route", "label"]) D.itab[k] = "edit";
+          if (D.sel && ["zone", "subsector", "sector"].includes(D.sel.kind)) D.editShape = { kind: D.sel.kind, id: D.sel.id };
         } else {
-          for (const k of ["sector", "system", "region"]) {
+          for (const k of ["sector", "system", "region", "zone", "route", "label"]) {
             if (D.itab[k] === "edit") D.itab[k] = "main";
           }
         }
         CB.refresh(); break;
+      case "ed-undo": await undoEdit(); break;
+      case "ed-redo": await redoEdit(); break;
+      case "set-draw-mode":
+        D.drawMode = t.dataset.mode || "brush";
+        D.pts = []; D.cursor = null;
+        CB.refresh(); break;
+      case "set-brush-width":
+        D.brushWidth = Math.max(28, Math.min(160, Number(t.dataset.w) || 56));
+        CB.refresh(); break;
+      case "set-zone-density": {
+        const dVal = Math.max(0.15, Math.min(2.2, Number(t.dataset.d) || 1.0));
+        if (t.dataset.scope === "brush") {
+          D.zoneDensity = dVal;
+          CB.refresh();
+        } else if (D.sel?.kind === "zone") {
+          D.zoneDensity = dVal;
+          holoSetZoneDensityPreview(D.sel.id, dVal);
+          await editSel(getA(), "density", dVal);
+        }
+        break;
+      }
+      case "shape-dup": await duplicateSelectedShape(); break;
+      case "shape-simplify": await simplifySelectedShape(); break;
       case "set-zone-kind":
         D.zoneKind = t.dataset.kind || "warpstorm";
         CB.refresh(); break;
@@ -676,7 +706,7 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
         }
         break;
       }
-      case "auto-place": await autoPlace(); break;
+      case "auto-place": pushEditUndo(atlasRaw()); await autoPlace(); break;
       case "sys-open": sysA?.sheet.render(true); break;
       case "sys-center": { const p = atlasRaw()?.pos?.[D.sel?.id]; if (p) centerOn(p, 600); break; }
       case "sys-journal": {
@@ -853,6 +883,28 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
         });
         g.style.display = n ? "" : "none";
       });
+      return;
+    }
+    if (ev.target.dataset?.act === "brush-width") {
+      D.brushWidth = Math.max(28, Math.min(160, Number(ev.target.value) || 56));
+      const bEl = ev.target.closest(".sx-ed-width")?.querySelector(".sx-ed-wrow b");
+      if (bEl) bEl.textContent = `${Math.round(D.brushWidth)} px`;
+      const hEl = el.querySelector(".sx-hint");
+      if (hEl) hEl.innerHTML = toolHint();
+      return;
+    }
+    if (ev.target.dataset?.act === "zone-density") {
+      D.zoneDensity = Math.max(0.15, Math.min(2.2, Number(ev.target.value) || 1.0));
+      const bEl = ev.target.closest(".sx-ed-dens")?.querySelector(".sx-ed-wrow b");
+      if (bEl) bEl.textContent = `${Math.round(D.zoneDensity * 100)}%`;
+      return;
+    }
+    if (ev.target.dataset?.f === "density" && D.sel?.kind === "zone" && game.user?.isGM) {
+      const val = Math.max(0.15, Math.min(2.2, Number(ev.target.value) || 1.0));
+      D.zoneDensity = val;
+      const bEl = ev.target.closest(".sx-zone-dens")?.querySelector(".sx-ed-wrow b");
+      if (bEl) bEl.textContent = `${Math.round(val * 100)}%`;
+      holoSetZoneDensityPreview(D.sel.id, val);
       return;
     }
     const visF = ev.target.dataset?.visF;

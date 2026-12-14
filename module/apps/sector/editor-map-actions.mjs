@@ -3,52 +3,189 @@
 
 import { canCommand, planCourse } from "../sector-fleet.mjs";
 import {
-  NS, EL_ID, PALETTE, D, RT, CB, editing, atlas, atlasRaw, rawEnvelope, saveAtlas, rid,
-  activeAtlasId, activeAtlasMeta, activeAtlasName, setActiveAtlas, findAtlasIdForSystem
+  NS, EL_ID, PALETTE, ZONE_KINDS, D, RT, CB, editing, atlas, atlasRaw, rawEnvelope, saveAtlas, rid,
+  findShape, activeAtlasId, activeAtlasMeta, activeAtlasName, setActiveAtlas, findAtlasIdForSystem
 } from "./state-storage.mjs";
 import { dist, inPoly } from "./geometry.mjs";
 import { assignRegions } from "./systems-ctx.mjs";
 import { centerOn, enterSystem, drawDraft, toolHint } from "./map-render.mjs";
 import {
-  promptRegion, promptMapLabel, promptNewSystem, confirmDeleteContour
+  promptMapLabel, promptNewSystem, confirmDeleteContour
 } from "./editor-dialogs.mjs";
+import {
+  pushUndoSnapshot, stepUndoAtlas, stepRedoAtlas, translatePoly, simplifyPoly
+} from "./editor-shapes.mjs";
+
+export function pushEditUndo(A) {
+  pushUndoSnapshot(activeAtlasId(), A || atlasRaw());
+}
+
+export async function undoEdit() {
+  if (!editing()) return false;
+  const A = atlas();
+  if (!stepUndoAtlas(activeAtlasId(), A)) return false;
+  D.pts = []; D.cursor = null; D.routeFrom = null;
+  if (D.sel && !findShape(A, D.sel.kind, D.sel.id) && !(D.sel.kind === "system" && A.pos?.[D.sel.id])) {
+    D.sel = null; D.editShape = null;
+  }
+  await saveAtlas(A);
+  return true;
+}
+
+export async function redoEdit() {
+  if (!editing()) return false;
+  const A = atlas();
+  if (!stepRedoAtlas(activeAtlasId(), A)) return false;
+  D.pts = []; D.cursor = null; D.routeFrom = null;
+  await saveAtlas(A);
+  return true;
+}
 
 export function select(kind, id) {
   if (kind && (D.sel?.kind !== kind || D.sel?.id !== id)) {
-    D.itab[kind === "subsector" || kind === "sector" ? "region" : kind] = editing() ? "edit" : "main";
+    const tabKey = (kind === "subsector" || kind === "sector") ? "region" : kind;
+    D.itab[tabKey] = editing() ? "edit" : "main";
   }
   D.sel = kind ? { kind, id } : null;
-  if (!kind || D.editShape?.id !== id) D.editShape = null;
+  if (editing() && ["zone", "subsector", "sector"].includes(kind) && id) {
+    D.editShape = { kind, id };
+  } else if (!kind || D.editShape?.id !== id) {
+    D.editShape = null;
+  }
   CB.refresh();
+}
+
+/** Мгновенное создание зоны, субсектора или контура сектора из полигона (без блокирующей модалки + с поддержкой Ctrl+Z). */
+export async function createShapeFromPoly(kind, pts) {
+  if (!Array.isArray(pts) || pts.length < 3 || !game.user?.isGM) return null;
+  const cleanPts = pts.map(pt => [Math.round(pt[0]), Math.round(pt[1])]);
+  const A = atlas(), id = rid();
+  pushEditUndo(A);
+  let metaPatch = null;
+  if (kind === "sector") {
+    const meta = activeAtlasMeta();
+    const name = meta.name || `Сектор ${A.sectors.length + 1}`;
+    A.sectors.push({ id, name, poly: cleanPts, desc: "" });
+    if (A.sectors.length === 1) metaPatch = { name };
+    if (meta.primary && !game.settings.get(NS, "defaultSector")) await game.settings.set(NS, "defaultSector", name);
+  } else if (kind === "subsector") {
+    const idx = A.subsectors.length;
+    const name = `Субсектор ${idx + 1}`;
+    const color = PALETTE[idx % PALETTE.length];
+    A.subsectors.push({ id, name, color, poly: cleanPts, desc: "" });
+    const regions = game.settings.get(NS, "regions") || [];
+    if (!regions.includes(name)) await game.settings.set(NS, "regions", [...regions, name]);
+  } else {
+    const zKind = D.zoneKind || "warpstorm";
+    const kd = ZONE_KINDS[zKind] || ZONE_KINDS.warpstorm;
+    const density = Math.max(0.15, Math.min(2.2, Number(D.zoneDensity) || 1.0));
+    const zObj = { id, name: kd.label, kind: zKind, color: kd.color, density, poly: cleanPts, desc: "", gmOnly: false };
+    A.zones.push(zObj);
+  }
+  D.sel = { kind, id };
+  D.editShape = { kind, id };
+  D.itab[kind === "subsector" || kind === "sector" ? "region" : kind] = "edit";
+  D.inspCollapsed = false;
+  await saveAtlas(A, { metaPatch });
+  if (kind === "subsector") await assignRegions(A);
+  return id;
 }
 
 export async function finishPolygon() {
   const pts = D.pts.slice(), kind = D.tool;
   D.pts = []; D.cursor = null;
   if (pts.length < 3) { CB.refresh(); return; }
-  const res = await promptRegion(kind, { defaultKind: D.zoneKind });
-  if (!res) { CB.refresh(); return; }
-  const A = atlas(), id = rid();
-  let metaPatch = null;
-  if (kind === "sector") {
-    const meta = activeAtlasMeta();
-    const name = res.name || meta.name || "Сектор";
-    A.sectors.push({ id, name, poly: pts, desc: "" });
-    if (A.sectors.length === 1) metaPatch = { name };
-    if (meta.primary && !game.settings.get(NS, "defaultSector")) await game.settings.set(NS, "defaultSector", name);
-  } else if (kind === "subsector") {
-    const name = res.name || `Субсектор ${A.subsectors.length + 1}`;
-    A.subsectors.push({ id, name, color: res.color || PALETTE[0], poly: pts, desc: "" });
-    const regions = game.settings.get(NS, "regions") || [];
-    if (!regions.includes(name)) await game.settings.set(NS, "regions", [...regions, name]);
-  } else {
-    const zObj = { id, name: res.name || "", kind: res.kind || D.zoneKind || "warpstorm", poly: pts, desc: "", gmOnly: !!res.gmOnly };
-    if ((zObj.kind === "nebula" || zObj.kind === "xenos") && res.variant) zObj.variant = res.variant;
-    A.zones.push(zObj);
+  await createShapeFromPoly(kind, pts);
+}
+
+export async function duplicateSelectedShape() {
+  const s = D.sel;
+  if (!s || !["zone", "subsector", "sector"].includes(s.kind) || !game.user?.isGM) return;
+  const A = atlas();
+  const shp = findShape(A, s.kind, s.id);
+  if (!shp?.poly?.length) return;
+  pushEditUndo(A);
+  const id = rid();
+  const copy = typeof structuredClone === "function" ? structuredClone(shp) : JSON.parse(JSON.stringify(shp));
+  copy.id = id;
+  copy.name = copy.name ? `${copy.name} (копия)` : "Копия";
+  copy.poly = translatePoly(copy.poly, 42, 34);
+  const key = s.kind === "sector" ? "sectors" : (s.kind === "subsector" ? "subsectors" : "zones");
+  A[key].push(copy);
+  D.sel = { kind: s.kind, id };
+  D.editShape = { kind: s.kind, id };
+  await saveAtlas(A);
+  if (s.kind === "subsector") await assignRegions(A);
+}
+
+export async function simplifySelectedShape() {
+  const s = D.sel;
+  if (!s || !["zone", "subsector", "sector"].includes(s.kind) || !game.user?.isGM) return;
+  const A = atlas();
+  const shp = findShape(A, s.kind, s.id);
+  if (!shp?.poly || shp.poly.length <= 4) return;
+  const next = simplifyPoly(shp.poly, 34);
+  if (next.length === shp.poly.length) {
+    ui.notifications?.info("Контур уже достаточно гладкий.");
+    return;
   }
-  D.sel = { kind, id }; D.tool = "select";
-  await saveAtlas(A, { metaPatch });
-  if (kind === "subsector") await assignRegions(A);
+  pushEditUndo(A);
+  shp.poly = next;
+  await saveAtlas(A);
+}
+
+export async function handleEditorKeydown(ev, svgOf) {
+  const key = ev.key;
+  const low = key.toLowerCase();
+  if ((ev.ctrlKey || ev.metaKey) && (low === "z" || key === "я" || key === "Я")) {
+    ev.preventDefault(); ev.stopPropagation();
+    if (ev.shiftKey) await redoEdit();
+    else await undoEdit();
+    return true;
+  }
+  if ((ev.ctrlKey || ev.metaKey) && (low === "y" || key === "н" || key === "Н")) {
+    ev.preventDefault(); ev.stopPropagation();
+    await redoEdit();
+    return true;
+  }
+  if (ev.ctrlKey || ev.metaKey || ev.altKey) return false;
+  if (key === "Escape") {
+    if (D.pts.length || D.routeFrom || D.placing) {
+      D.pts = []; D.routeFrom = null; D.placing = null; D.cursor = null; CB.refresh(); ev.stopPropagation(); return true;
+    }
+    if (D.tool !== "select") { D.tool = "select"; CB.refresh(); ev.stopPropagation(); return true; }
+    if (D.sel || D.editShape) { D.sel = null; D.editShape = null; CB.refresh(); ev.stopPropagation(); return true; }
+    return false;
+  }
+  if (key === "Enter" && D.pts.length >= 3) {
+    ev.preventDefault();
+    await finishPolygon();
+    return true;
+  }
+  if (key === "Backspace" && D.pts.length) {
+    D.pts.pop(); drawDraft(svgOf?.()); CB.refresh(); ev.preventDefault(); return true;
+  }
+  if ((key === "Delete" || key === "Backspace") && D.sel && !D.pts.length) {
+    ev.preventDefault();
+    await deleteSel(atlas());
+    return true;
+  }
+  if (key === "[" || key === "х" || key === "Х") {
+    D.brushWidth = Math.max(28, (D.brushWidth || 56) - 10); CB.refresh(); return true;
+  }
+  if (key === "]" || key === "ъ" || key === "Ъ") {
+    D.brushWidth = Math.min(160, (D.brushWidth || 56) + 10); CB.refresh(); return true;
+  }
+  const TOOL_KEYS = { v: "select", м: "select", x: "erase", ч: "erase", s: "system", ы: "system", r: "route", к: "route", z: "zone", я: "zone", u: "subsector", г: "subsector", b: "sector", и: "sector", t: "label", е: "label" };
+  const mapped = TOOL_KEYS[low];
+  if (mapped) {
+    ev.preventDefault();
+    D.tool = mapped; D.pts = []; D.routeFrom = null; D.placing = null;
+    if (mapped !== "select") D.editShape = null;
+    CB.refresh();
+    return true;
+  }
+  return false;
 }
 
 export function pickShip(id) {
@@ -97,6 +234,7 @@ export async function editSel(A, f, val) {
   const obj = list?.find(x => x.id === s.id);
   if (!obj) return;
   const oldName = obj.name;
+  pushEditUndo(A);
   obj[f] = val;
   if (s.kind === "zone" && f === "kind") obj.variant = "";
   await saveAtlas(A);
@@ -113,13 +251,14 @@ export async function deleteSel(A) {
   const s = D.sel;
   if (!s || !game.user.isGM) return;
   const KEYS = { sector: "sectors", subsector: "subsectors", zone: "zones", route: "routes", label: "labels", world: "worlds" };
+  if (s.kind === "sector" || s.kind === "subsector") {
+    const obj = A[KEYS[s.kind]].find(x => x.id === s.id);
+    const ok = await confirmDeleteContour(s.kind, obj?.name || "");
+    if (!ok) return;
+  }
+  pushEditUndo(A);
   if (s.kind === "system") { delete A.pos[s.id]; A.routes = A.routes.filter(r => r.a !== s.id && r.b !== s.id); }
   else if (KEYS[s.kind]) {
-    if (s.kind === "sector" || s.kind === "subsector") {
-      const obj = A[KEYS[s.kind]].find(x => x.id === s.id);
-      const ok = await confirmDeleteContour(s.kind, obj?.name || "");
-      if (!ok) return;
-    }
     A[KEYS[s.kind]] = A[KEYS[s.kind]].filter(x => x.id !== s.id);
     if (s.kind === "world") A.routes = A.routes.filter(r => r.a !== s.id && r.b !== s.id);
   }
@@ -143,15 +282,17 @@ export async function onMapClick(p, t) {
       select("system", t.id);
       return;
     }
-    if (!t || t.k === "vtx") { if (!t) select(null); return; }
+    if (!t || t.k === "vtx" || t.k === "mid" || t.k === "move-shape") { if (!t) select(null); return; }
     select(t.k, t.id);
     return;
   }
   if (["sector", "subsector", "zone"].includes(tool)) {
+    if ((D.drawMode || "brush") !== "poly") return;
+    if (t && (t.k === "vtx" || t.k === "mid" || t.k === "move-shape")) return;
     const mapSvg = document.querySelector(`#${EL_ID} .sx-map`);
     const stageW = mapSvg?.clientWidth || document.querySelector(`#${EL_ID} .sx-holo-stage`)?.clientWidth || 1000;
     const k = D.view.w / stageW;
-    if (D.pts.length >= 3 && dist(p, D.pts[0]) < 12 * k) { await finishPolygon(); return; }
+    if (D.pts.length >= 3 && dist(p, D.pts[0]) < 16 * k) { await finishPolygon(); return; }
     D.pts.push([Math.round(p[0]), Math.round(p[1])]);
     drawDraft(mapSvg);
     const hEl = document.querySelector(`#${EL_ID} .sx-hint`);
@@ -166,9 +307,11 @@ export async function onMapClick(p, t) {
     const a = D.routeFrom, b = t.id;
     D.routeFrom = null; D.cursor = null;
     if (!A.routes.some(r => (r.a === a && r.b === b) || (r.a === b && r.b === a))) {
+      pushEditUndo(A);
       const id = rid();
       A.routes.push({ id, a, b, kind: D.routeKind || "stable", note: "" });
       D.sel = { kind: "route", id };
+      D.itab.route = "edit";
       await saveAtlas(A);
     } else CB.refresh();
     return;
@@ -176,17 +319,19 @@ export async function onMapClick(p, t) {
   if (tool === "label") {
     const text = await promptMapLabel();
     if (!text) return;
+    pushEditUndo(A);
     const id = rid();
     A.labels.push({ id, text, x: Math.round(p[0]), y: Math.round(p[1]), size: 22 });
-    D.sel = { kind: "label", id }; D.tool = "select";
+    D.sel = { kind: "label", id }; D.itab.label = "edit";
     await saveAtlas(A);
     return;
   }
   if (tool === "system") {
     if (D.placing) {
+      pushEditUndo(A);
       const id = D.placing;
       A.pos[id] = [Math.round(p[0]), Math.round(p[1])];
-      D.sel = { kind: "system", id }; D.placing = null; D.tool = "select";
+      D.sel = { kind: "system", id }; D.placing = null;
       await saveAtlas(A);
       await assignRegions(A, id);
       return;
@@ -195,15 +340,16 @@ export async function onMapClick(p, t) {
     if (!name) return;
     const actor = await Actor.create({ name, type: "starSystem", img: "icons/svg/sun.svg", system: { sector: activeAtlasName() || "" } });
     if (!actor) return;
+    pushEditUndo(A);
     A.pos[actor.id] = [Math.round(p[0]), Math.round(p[1])];
-    D.sel = { kind: "system", id: actor.id }; D.tool = "select";
+    D.sel = { kind: "system", id: actor.id };
     await saveAtlas(A);
     await assignRegions(A, actor.id);
     actor.sheet.render(true);
     return;
   }
   if (tool === "erase") {
-    if (!t || t.k === "vtx") return;
+    if (!t || t.k === "vtx" || t.k === "mid" || t.k === "move-shape") return;
     D.sel = { kind: t.k, id: t.id };
     await deleteSel(A);
   }

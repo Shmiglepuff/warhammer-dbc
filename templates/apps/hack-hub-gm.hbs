@@ -175,16 +175,16 @@
 
       {{#if activeStage.isWordle}}
       <label class="hk-field"><span>Длина (0=авто, 4–10)</span><input type="number" min="0" max="10" data-tune="wordleLen" value="{{activeStage.custom.wordleLen}}"/></label>
-      <label class="hk-field"><span>Кандидатов (0=авто)</span><input type="number" min="0" max="20" data-tune="wordleCandidates" value="{{activeStage.custom.wordleCandidates}}"/></label>
-      <label class="hk-field"><span>Обманок (−1=авто)</span><input type="number" min="-1" max="6" data-tune="wordleDecoys" value="{{activeStage.custom.wordleDecoys}}"/></label>
+      <label class="hk-field"><span>Кандидатов (0=авто)</span><input type="number" min="0" max="24" data-tune="wordleCandidates" value="{{activeStage.custom.wordleCandidates}}"/></label>
+      <label class="hk-field"><span>Обманок (−1=авто)</span><input type="number" min="-1" max="8" data-tune="wordleDecoys" value="{{activeStage.custom.wordleDecoys}}"/></label>
       <label class="hk-field"><span>Точный пароль ГМа</span><input type="text" data-tune="wordleCustomPassword" value="{{activeStage.custom.wordleCustomPassword}}" placeholder="Напр. СЕКТОР"/></label>
       <label class="hk-field wide"><span>Свой словарь слов (через пробел или новую строку)</span><textarea rows="2" data-tune="wordleCustomPool" placeholder="СЕКТОР РЕАКТОР ЗАТВОР ШЛЮЗЫ">{{activeStage.custom.wordleCustomPool}}</textarea></label>
       {{/if}}
 
       {{#if activeStage.isMatrix}}
-      <label class="hk-field"><span>Размер (4–7)</span><input type="number" min="0" max="7" data-tune="matrixSize" value="{{activeStage.custom.matrixSize}}"/></label>
-      <label class="hk-field"><span>Цепочка (2–6)</span><input type="number" min="0" max="6" data-tune="matrixSeqLen" value="{{activeStage.custom.matrixSeqLen}}"/></label>
-      <label class="hk-field"><span>Буфер (3–9)</span><input type="number" min="0" max="9" data-tune="matrixBuffer" value="{{activeStage.custom.matrixBuffer}}"/></label>
+      <label class="hk-field"><span>Размер (4–8)</span><input type="number" min="0" max="8" data-tune="matrixSize" value="{{activeStage.custom.matrixSize}}"/></label>
+      <label class="hk-field"><span>Цепочка (2–7)</span><input type="number" min="0" max="7" data-tune="matrixSeqLen" value="{{activeStage.custom.matrixSeqLen}}"/></label>
+      <label class="hk-field"><span>Буфер (3–10)</span><input type="number" min="0" max="10" data-tune="matrixBuffer" value="{{activeStage.custom.matrixBuffer}}"/></label>
       <label class="hk-field"><span>Алфавит</span><select data-tune="matrixAlphabet"><option value="hex" {{#if (eq activeStage.custom.matrixAlphabet "hex")}}selected{{/if}}>Hex (1C, BD, FF)</option><option value="bin" {{#if (eq activeStage.custom.matrixAlphabet "bin")}}selected{{/if}}>Бинарный (01, 10, A1)</option><option value="runes" {{#if (eq activeStage.custom.matrixAlphabet "runes")}}selected{{/if}}>Руны (Ω1, Ψ4, Δ9)</option></select></label>
       {{/if}}
 
@@ -197,9 +197,9 @@
       {{/if}}
 
       {{#if activeStage.isSignal}}
-      <label class="hk-field"><span>Размер (4–7)</span><input type="number" min="0" max="7" data-tune="signalSize" value="{{activeStage.custom.signalSize}}"/></label>
-      <label class="hk-field"><span>Колонок (2–7)</span><input type="number" min="0" max="7" data-tune="signalEditableCols" value="{{activeStage.custom.signalEditableCols}}"/></label>
-      <label class="hk-field"><span>Реле (−1=авто)</span><input type="number" min="-1" max="3" data-tune="signalRelays" value="{{activeStage.custom.signalRelays}}"/></label>
+      <label class="hk-field"><span>Размер (4–8)</span><input type="number" min="0" max="8" data-tune="signalSize" value="{{activeStage.custom.signalSize}}"/></label>
+      <label class="hk-field"><span>Колонок (2–8)</span><input type="number" min="0" max="8" data-tune="signalEditableCols" value="{{activeStage.custom.signalEditableCols}}"/></label>
+      <label class="hk-field"><span>Реле (−1=авто)</span><input type="number" min="-1" max="6" data-tune="signalRelays" value="{{activeStage.custom.signalRelays}}"/></label>
       {{/if}}
 
       {{#if activeStage.isLockpick}}

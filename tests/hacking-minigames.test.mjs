@@ -514,3 +514,98 @@ test("signal (pipes) CSS renders horizontal grid rows via --sg-c and styles acti
   assert.match(css, /\.hk-pipe-svg\.is-on \.hk-pipe-lines/);
   assert.match(css, /\.hk-pipe-rot\s*\{[^}]*fill:\s*none;/);
 });
+
+test("Lv 10 extreme difficulty: 5 cyber/logic games are genuinely hard and 100% solvable across 40 seeds", () => {
+  const master = makeActor({
+    tech: 80,
+    sec: 75,
+    gear: [{ name: "Комби-инструмент", quality: "best", type: "tool" }],
+    isTechpriest: true,
+    uplink: "best"
+  });
+
+  // High-level assist damping on Lv 10 for cyber/logic games (lockpick & maze untouched)
+  const neutralLv10 = computeHackAssist(null, { gameKey: "matrix", level: 10 });
+  assert.equal(neutralLv10.hints, 0);
+  const masterLv10 = computeHackAssist(master, { gameKey: "matrix", level: 10 });
+  assert.ok(masterLv10.timeMult <= 1.25);
+  assert.ok(masterLv10.extraAttempts <= 1);
+  assert.ok(masterLv10.extraBuffer <= 1);
+  assert.ok(masterLv10.hints <= 1);
+
+  for (let s = 1; s <= 40; s++) {
+    // 1. Math Lv 10: 11 complex expressions, manual input, 1 mistake, tight clock
+    const pm = generateMathPuzzle({ level: 10, assist: computeHackAssist(null, { gameKey: "math", level: 10 }), seed: 1000 + s });
+    assert.equal(pm.count, 11);
+    assert.equal(pm.manualOnly, true);
+    assert.equal(pm.maxMistakes, 1);
+    assert.ok(pm.timeSec <= 56, `math lv10 timeSec too loose: ${pm.timeSec}`);
+    for (const it of pm.items) {
+      assert.ok(Number.isInteger(it.answer) && it.answer >= 0, `math lv10 non-negative integer answer expected: ${it.expr} = ${it.answer}`);
+      assert.equal(it.choices.length, 4);
+      assert.equal(new Set(it.choices).size, 4);
+      assert.ok(it.choices.includes(it.answer));
+    }
+
+    // 2. Words Lv 10: 8 words + 6 scrap-code decoys across 3 cols, 1 mistake, tight clock
+    const pw = generateWordsPuzzle({ level: 10, assist: computeHackAssist(null, { gameKey: "words", level: 10 }), seed: 2000 + s });
+    assert.equal(pw.colCount, 3);
+    assert.equal(pw.wordCount, 8);
+    assert.equal(pw.decoyCount, 6);
+    assert.equal(pw.maxMistakes, 1);
+    assert.ok(pw.timeSec <= 48, `words lv10 timeSec too loose: ${pw.timeSec}`);
+    for (const col of pw.columns) {
+      assert.equal(col.length, 10);
+      assert.equal(new Set(col.map(e => e.text)).size, col.length);
+    }
+
+    // 3. Wordle Lv 10: 20 similar-letter candidates + 7 off-by-1 decoys, 3 attempts, 40s clock
+    const pwl = generateWordlePuzzle({ level: 10, assist: computeHackAssist(null, { gameKey: "wordle", level: 10 }), seed: 3000 + s });
+    assert.equal(pwl.wordLen, 8);
+    assert.ok(pwl.candidates.length >= 19);
+    assert.ok(pwl.decoys.length >= 6);
+    assert.equal(pwl.maxAttempts, 3);
+    assert.ok(pwl.timeSec <= 44, `wordle lv10 timeSec too loose: ${pwl.timeSec}`);
+    assert.ok(pwl.candidates.includes(pwl.target));
+
+    // 4. Matrix Lv 10: 8x8, seqLen 7, exact buffer 9 (leadIn 2, 0 spare), no Row-0 shortcut, 100% solvable
+    const pmx = generateMatrixPuzzle({ level: 10, assist: computeHackAssist(null, { gameKey: "matrix", level: 10 }), seed: 4000 + s });
+    assert.equal(pmx.size, 8);
+    assert.equal(pmx.targetSeq.length, 7);
+    assert.equal(pmx.leadIn, 2);
+    assert.equal(pmx.bufferSize, 9);
+    assert.ok(pmx.timeSec <= 44, `matrix lv10 timeSec too loose: ${pmx.timeSec}`);
+    let st = createMatrixState(pmx);
+    for (const step of pmx.solutionPath) {
+      const res = stepMatrixState(pmx, st, step.r, step.c);
+      assert.equal(res.ok, true, `matrix lv10 seed ${s}: step rejected`);
+      st = res.state;
+      if (st.status === "won") break;
+    }
+    assert.equal(st.status, "won", `matrix lv10 seed ${s}: solutionPath failed to win`);
+
+    // 5. Signal Lv 10: 8x8, all 8 cols editable, relays + decoy relays, move budget, 100% solvable
+    const psig = generateSignalPuzzle({ level: 10, assist: computeHackAssist(null, { gameKey: "signal", level: 10 }), seed: 5000 + s });
+    assert.equal(psig.cols, 8);
+    assert.equal(psig.rows, 8);
+    assert.equal(psig.editableCols.length, 8);
+    assert.ok(psig.rotatableCells.length >= 5);
+    assert.ok(psig.maxMoves > psig.minMoves && psig.maxMoves <= psig.minMoves + 8);
+    assert.ok(psig.timeSec <= 42, `signal lv10 timeSec too loose: ${psig.timeSec}`);
+    assert.equal(traceSignalFlow(psig).reachedExit, false, `signal lv10 seed ${s}: solved at start`);
+    let solved = psig;
+    for (let col = 0; col < psig.cols; col++) {
+      const need = (psig.rows - (psig.colShifts[col] || 0)) % psig.rows;
+      for (let k = 0; k < need; k++) solved = shiftSignalColumn(solved, col, 1);
+    }
+    for (const key of (solved.rotatableCells || [])) {
+      const [rr, cc] = key.split(":").map(Number);
+      let tries = 0;
+      while (solved.grid[rr][cc] !== solved.solvedMasks[rr][cc] && tries < 4) {
+        solved = rotateSignalCell(solved, rr, cc);
+        tries++;
+      }
+    }
+    assert.equal(traceSignalFlow(solved).reachedExit, true, `signal lv10 seed ${s}: failed to solve`);
+  }
+});

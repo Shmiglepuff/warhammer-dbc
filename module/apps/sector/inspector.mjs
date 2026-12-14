@@ -12,7 +12,7 @@ import { fleetList, shipNavigator, navSkill } from "../sector-fleet.mjs";
 import { ixFrame, ixSec, ixKpis, ixRow, ixNote, ixBadge } from "../sector-ix.mjs";
 import { esc } from "../../helpers/html.mjs";
 import {
-  STAR_COLOR, FACTION, PALETTE, ZONE_KINDS, ROUTE_KINDS,
+  STAR_COLOR, FACTION, PALETTE, ZONE_PALETTE, ZONE_KINDS, ROUTE_KINDS,
   CANVAS_PRESETS, MIN_W, MAX_W, MIN_H, MAX_H,
   D, editing, plural, atlasSize, distScale, rawEnvelope, activeAtlasId, findAtlasIdForShip, isProtectorateEnabled
 } from "./state-storage.mjs";
@@ -515,7 +515,8 @@ function inspRegion(r, kind, ctx) {
     <label class="sx-fld"><span>Описание (видят игроки)</span><textarea data-f="desc" rows="4" placeholder="История, власть, угрозы…">${esc(r.desc || "")}</textarea></label>
     <label class="sx-check"><input type="checkbox" data-f="gmOnly" ${r.gmOnly ? "checked" : ""}/><span>Скрыть от игроков</span></label>
     <div class="sx-btns">
-      <button type="button" data-act="edit-shape" class="${D.editShape?.id === r.id ? "on" : ""}"><i class="fa-solid fa-bezier-curve"></i>${D.editShape?.id === r.id ? "Готово" : "Править контур"}</button>
+      <button type="button" data-act="shape-dup" data-tooltip="Создать копию области рядом"><i class="fa-solid fa-copy"></i>Дублировать</button>
+      <button type="button" data-act="shape-simplify" data-tooltip="Убрать лишние близкие точки контура"><i class="fa-solid fa-wand-sparkles"></i>Сгладить</button>
       <button type="button" data-act="del-shape" class="bad"><i class="fa-solid fa-trash"></i>Удалить</button>
     </div>` : null;
   return ixFrame({
@@ -545,32 +546,54 @@ function inspZone(z, ctx) {
     xenos: "Здесь хозяйничают ксеносы.",
     hazard: "Имперский запрет: полёты не рекомендованы."
   };
-  const body = `
-    ${z.desc ? `<div class="sx-desc">${esc(z.desc)}</div>` : ixNote(isGM ? "Описания нет — его можно написать в «Редакторе карты»." : "Картографы не оставили пояснений.")}
+  const tabMain = `
+    ${z.desc ? `<div class="sx-desc">${esc(z.desc)}</div>` : ixNote(isGM ? "Описания нет — его можно написать во вкладке «Правка»." : "Картографы не оставили пояснений.")}
     ${ixNote(`<i class="fa-solid ${kd.icon}"></i> ${RULE[z.kind] || ""}`, "rule")}
-    ${ixSec("Системы в зоне", inside.map(s => sysRow(s, "")).join(""))}
-    ${ed ? ixSec("Правка", `
+    ${ixSec("Системы в зоне", inside.map(s => sysRow(s, "")).join(""))}`;
+  const curCol = (z.color || kd.color || "").toLowerCase();
+  const zDens = Number.isFinite(Number(z.density)) ? Math.max(0.15, Math.min(2.2, Number(z.density))) : 1.0;
+  const densLabel = (z.kind === "warpstorm" || z.kind === "chaos") ? "Плотность шторма" : (z.kind === "nebula" ? "Плотность туманности" : "Плотность зоны");
+  const zoneSwatches = `<span class="sx-colors">${ZONE_PALETTE.map(c => `<a class="${c.hex === curCol ? "on" : ""}" data-color="${c.hex}" data-f="color" style="background:${c.hex}" data-tooltip="${esc(c.label)}"></a>`).join("")}</span>`;
+  const tabEdit = ed ? `
       <label class="sx-fld"><span>Название</span><input type="text" data-f="name" value="${esc(z.name || "")}" placeholder="${kd.label}"/></label>
       <label class="sx-fld"><span>Тип</span><select data-f="kind">${Object.entries(ZONE_KINDS).map(([key, d]) => `<option value="${key}" ${key === z.kind ? "selected" : ""}>${d.label}</option>`).join("")}</select></label>
-      <label class="sx-fld sx-zone-col-row"><span>Оттенок зоны (3D)</span><span class="sx-vis-col"><input type="color" data-f="color" value="${esc(z.color || kd.color)}"/>${z.color ? `<a data-act="zone-color-clear" data-tooltip="Сбросить цвет к стандартному"><i class="fa-solid fa-rotate-left"></i></a>` : ""}</span></label>
+      <div class="sx-fld"><span>Оттенок зоны (3D)</span>
+        <div class="sx-zone-pal">${zoneSwatches}<span class="sx-vis-col"><input type="color" data-f="color" value="${esc(z.color || kd.color)}"/>${z.color ? `<a data-act="zone-color-clear" data-tooltip="Сбросить к цвету типа"><i class="fa-solid fa-rotate-left"></i></a>` : ""}</span></div>
+      </div>
+      <div class="sx-fld sx-zone-dens">
+        <div class="sx-ed-wrow"><span>${densLabel}</span><b>${Math.round(zDens * 100)}%</b></div>
+        <input type="range" data-f="density" min="0.15" max="2.2" step="0.05" value="${zDens.toFixed(2)}"/>
+        <div class="sx-ed-wpresets">
+          <a class="${zDens <= 0.45 ? "on" : ""}" data-act="set-zone-density" data-d="0.35">Дымка</a>
+          <a class="${zDens > 0.45 && zDens <= 0.85 ? "on" : ""}" data-act="set-zone-density" data-d="0.70">Лёгкий</a>
+          <a class="${zDens > 0.85 && zDens <= 1.35 ? "on" : ""}" data-act="set-zone-density" data-d="1.00">Норма</a>
+          <a class="${zDens > 1.35 ? "on" : ""}" data-act="set-zone-density" data-d="1.75">Буря</a>
+        </div>
+      </div>
       ${z.kind === "nebula" ? `<label class="sx-fld"><span>Вид туманности</span><select data-f="variant">${Object.entries(NEBULA_VARIANTS).map(([vk, vd]) => `<option value="${vk}" ${vk === (z.variant || "ion") ? "selected" : ""}>${esc(vd.label)}</option>`).join("")}</select></label>` : ""}
       ${z.kind === "xenos" ? `<label class="sx-fld"><span>Символ фракции ксеносов</span><select data-f="variant">${Object.entries(XENOS_VARIANTS).map(([vk, vd]) => `<option value="${vk}" ${vk === (z.variant || "ordo") ? "selected" : ""}>${esc(vd.label)}</option>`).join("")}</select></label>` : ""}
-      <label class="sx-fld"><span>Описание</span><textarea data-f="desc" rows="4">${esc(z.desc || "")}</textarea></label>
+      <label class="sx-fld"><span>Описание</span><textarea data-f="desc" rows="3">${esc(z.desc || "")}</textarea></label>
       <label class="sx-check"><input type="checkbox" data-f="gmOnly" ${z.gmOnly ? "checked" : ""}/><span>Скрыть от игроков</span></label>
+      ${ixNote("Тяните золотые вершины на карте, «+» на грани — добавить точку, «✥» в центре — перенести целиком, ПКМ по точке — удалить.")}
       <div class="sx-btns">
-        <button type="button" data-act="edit-shape" class="${D.editShape?.id === z.id ? "on" : ""}"><i class="fa-solid fa-bezier-curve"></i>${D.editShape?.id === z.id ? "Готово" : "Править контур"}</button>
+        <button type="button" data-act="shape-dup" data-tooltip="Создать копию зоны рядом"><i class="fa-solid fa-copy"></i>Дублировать</button>
+        <button type="button" data-act="shape-simplify" data-tooltip="Упростить слишком частые точки"><i class="fa-solid fa-wand-sparkles"></i>Сгладить</button>
         <button type="button" data-act="del-shape" class="bad"><i class="fa-solid fa-trash"></i>Удалить</button>
-      </div>`) : ""}`;
+      </div>` : null;
   const subLbl = z.kind === "xenos"
     ? `${kd.label} · ${(XENOS_VARIANTS[z.variant] || XENOS_VARIANTS.ordo).label}`
     : kd.label;
   return ixFrame({
-    key: "zone", kind: "zone", accent: kd.color, crumbs: [crumbSector(ctx)],
-    icon: `<span class="ix-sw" style="--c:${kd.color}"><i class="fa-solid ${kd.icon}"></i></span>`,
+    key: "zone", kind: "zone", accent: z.color || kd.color, crumbs: [crumbSector(ctx)],
+    icon: `<span class="ix-sw" style="--c:${z.color || kd.color}"><i class="fa-solid ${kd.icon}"></i></span>`,
     title: z.name || kd.label, sub: subLbl,
     badges: [isGM && z.gmOnly ? ixBadge("Скрыта от игроков", "dim", "fa-eye-slash") : ""],
     acts: [{ act: "shape-center", icon: "fa-crosshairs", label: "Показать" }],
-    tabs: [{ key: "main", label: "Обзор", icon: "fa-scroll", html: body }]
+    tabs: [
+      ed ? { key: "edit", label: "Правка", icon: "fa-pen-ruler", html: tabEdit } : null,
+      { key: "main", label: "Обзор", icon: "fa-scroll", html: tabMain }
+    ],
+    tab: tabOf("zone")
   });
 }
 
@@ -584,45 +607,53 @@ function inspRoute(r, ctx) {
   const endsHtml = [a, b].filter(Boolean)
     .map(n => ixRow({ icon: `<i class="fa-solid fa-sun"></i>`, name: n.name, data: { pick: n.kind, id: n.id } }))
     .join("");
-  const body = `
+  const tabMain = `
     ${est ? `<div class="sx-est"><b>${est.formula}</b><small>суток</small>${est.mult > 1 ? `<em>×${est.mult}</em>` : ""}</div>${ixNote(`${est.ex}${est.note ? ` · ${est.note}` : ""}`)}` : ""}
     ${r.note ? `<div class="sx-desc">${esc(r.note)}</div>` : ""}
     ${canSurvey ? `<div class="sx-btns"><button type="button" data-act="route-survey" data-tooltip="Тест Навигатора корабля на одном из концов маршрута: 2+ СУ повышают стабильность"><i class="fa-solid fa-compass"></i>Разведать и укрепить маршрут</button></div>` : ""}
-    ${ixSec("Концы маршрута", endsHtml)}
-    ${ed ? ixSec("Правка", `
+    ${ixSec("Концы маршрута", endsHtml)}`;
+  const tabEdit = ed ? `
       <label class="sx-fld"><span>Тип маршрута</span><select data-f="kind">${Object.entries(ROUTE_KINDS).map(([key, d]) => `<option value="${key}" ${key === (r.kind || "stable") ? "selected" : ""}>${d.label}${d.note ? ` — ${d.note}` : ""}</option>`).join("")}</select></label>
       <label class="sx-fld"><span>Заметка</span><textarea data-f="note" rows="2" placeholder="Точка Мандевилля, опасности…">${esc(r.note || "")}</textarea></label>
       <label class="sx-check"><input type="checkbox" data-f="gmOnly" ${r.gmOnly ? "checked" : ""}/><span>Скрыть от игроков</span></label>
-      <div class="sx-btns"><button type="button" data-act="del-shape" class="bad"><i class="fa-solid fa-trash"></i>Удалить маршрут</button></div>`) : ""}`;
+      <div class="sx-btns"><button type="button" data-act="del-shape" class="bad"><i class="fa-solid fa-trash"></i>Удалить маршрут</button></div>` : null;
   return ixFrame({
     key: "route", kind: "route", accent: kd.color, crumbs: [crumbSector(ctx)],
     icon: `<span class="ix-sw" style="--c:${kd.color}"><i class="fa-solid fa-route"></i></span>`,
     title: `${a?.name || "?"} — ${b?.name || "?"}`, sub: `Варп-маршрут · ${kd.label}`,
-    tabs: [{ key: "main", label: "Обзор", icon: "fa-scroll", html: body }]
+    tabs: [
+      ed ? { key: "edit", label: "Правка", icon: "fa-pen-ruler", html: tabEdit } : null,
+      { key: "main", label: "Обзор", icon: "fa-scroll", html: tabMain }
+    ],
+    tab: tabOf("route")
   });
 }
 
 // ── Подпись на карте (регион без контура: «Необследованные системы»…) ────
 function inspLabel(l, ctx) {
-  const isGM = game.user.isGM;
+  const isGM = game.user.isGM, ed = editing();
   const nearR = 260 * distScale(ctx.A);
   const near = ctx.systems.filter(s => s.pos && dist(s.pos, [l.x, l.y]) < nearR)
     .sort((a, b) => dist(a.pos, [l.x, l.y]) - dist(b.pos, [l.x, l.y])).slice(0, 6);
-  const body = `
-    ${l.desc ? `<div class="sx-desc">${esc(l.desc)}</div>` : ixNote(isGM ? "Пояснения нет — его можно написать в «Редакторе карты»." : "Картографы не оставили пояснений.")}
-    ${ixSec("Рядом", near.map(s => sysRow(s, "")).join(""))}
-    ${editing() ? ixSec("Правка", `
+  const tabMain = `
+    ${l.desc ? `<div class="sx-desc">${esc(l.desc)}</div>` : ixNote(isGM ? "Пояснения нет — его можно написать во вкладке «Правка»." : "Картографы не оставили пояснений.")}
+    ${ixSec("Рядом", near.map(s => sysRow(s, "")).join(""))}`;
+  const tabEdit = ed ? `
       <label class="sx-fld"><span>Текст</span><input type="text" data-f="text" value="${esc(l.text)}"/></label>
-      <label class="sx-fld"><span>Пояснение (видят игроки)</span><textarea data-f="desc" rows="4" placeholder="Что здесь, почему так названо…">${esc(l.desc || "")}</textarea></label>
+      <label class="sx-fld"><span>Пояснение (видят игроки)</span><textarea data-f="desc" rows="3" placeholder="Что здесь, почему так названо…">${esc(l.desc || "")}</textarea></label>
       <label class="sx-fld"><span>Размер</span><input type="range" min="12" max="70" step="2" data-f="size" value="${l.size || 22}"/></label>
       <label class="sx-check"><input type="checkbox" data-f="gmOnly" ${l.gmOnly ? "checked" : ""}/><span>Скрыть от игроков</span></label>
-      <div class="sx-btns"><button type="button" data-act="del-shape" class="bad"><i class="fa-solid fa-trash"></i>Удалить</button></div>`) : ""}`;
+      <div class="sx-btns"><button type="button" data-act="del-shape" class="bad"><i class="fa-solid fa-trash"></i>Удалить</button></div>` : null;
   return ixFrame({
     key: "label", kind: "label", crumbs: [crumbSector(ctx)],
     icon: `<span class="ix-sw"><i class="fa-solid fa-feather-pointed"></i></span>`, title: l.text, sub: "Пометка картографа",
     badges: [isGM && l.gmOnly ? ixBadge("Скрыта от игроков", "dim", "fa-eye-slash") : ""],
     acts: [{ act: "label-center", icon: "fa-crosshairs", label: "Показать" }],
-    tabs: [{ key: "main", label: "Обзор", icon: "fa-scroll", html: body }]
+    tabs: [
+      ed ? { key: "edit", label: "Правка", icon: "fa-pen-ruler", html: tabEdit } : null,
+      { key: "main", label: "Обзор", icon: "fa-scroll", html: tabMain }
+    ],
+    tab: tabOf("label")
   });
 }
 

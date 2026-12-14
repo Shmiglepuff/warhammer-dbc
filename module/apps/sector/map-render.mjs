@@ -11,7 +11,7 @@ export {
 
 export {
   isHololithMode, pauseHololith, holoFit, holoZoomBy, holoToggleTilt,
-  holoTogglePause, holoExportPng, holoSetVisualPreview, holoInvalidateVisual, holoWake
+  holoTogglePause, holoExportPng, holoSetVisualPreview, holoInvalidateVisual, holoSetZoneDensityPreview, holoWake
 } from "./map-hololith.mjs";
 
 export {

@@ -492,6 +492,18 @@
   box-shadow: 0 0 14px color-mix(in srgb, var(--hk-fg) 42%, transparent);
 }
 .hk-math-opt.is-elim { opacity: 0.22; text-decoration: line-through; }
+.hk-math-manual-note {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 13px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--hk-danger) 55%, var(--hk-rim));
+  background: color-mix(in srgb, var(--hk-danger) 10%, var(--hk-well));
+  color: var(--hk-ink-hi);
+  font-size: calc(12.5px + var(--wfz, 0px));
+}
+.hk-math-manual-note i { color: var(--hk-danger); }
 
 /* ── 7. Игра 2: Сборка Лексем (words — Drag & Drop) ──────────────────────── */
 
@@ -568,6 +580,9 @@
   cursor: grab;
   user-select: none;
 }
+.hk-words.is-dense .hk-wcol { padding: 6px; }
+.hk-words.is-dense .hk-wcol-list { gap: 4px; }
+.hk-words.is-dense .hk-wfrag { padding: 5px 9px; font-size: 13px; }
 .hk-wfrag:hover { border-color: var(--hk-rim-hi); filter: brightness(1.12); }
 .hk-wfrag.is-selected {
   border-color: var(--hk-fg);
@@ -663,6 +678,8 @@
     repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px),
     var(--rt-crt-well, var(--hk-well));
   padding: 9px 11px;
+  max-height: 335px;
+  overflow-y: auto;
   font-family: var(--cs-f-num, Consolas, monospace);
   font-size: 13px;
   line-height: 1.65;
@@ -781,6 +798,8 @@
     var(--rt-crt-well, var(--hk-well));
   box-shadow: inset 0 0 26px rgba(0, 0, 0, 0.85);
 }
+.hk-mx-grid.is-dense { gap: 4px; padding: 8px; }
+.hk-mx-grid.is-dense .hk-mx-cell { font-size: 13px; aspect-ratio: 1.1 / 1; }
 .hk-mx-cell {
   aspect-ratio: 1.15 / 1;
   display: grid;
@@ -844,6 +863,13 @@
 
 .hk-signal { display: flex; flex-direction: column; gap: 10px; align-items: center; }
 .hk-signal .hk-subbar { width: 100%; }
+.hk-signal .hk-counter.is-crit,
+.hk-signal .hk-counter.is-crit b { color: var(--hk-danger); }
+.hk-sig-board.is-compact { gap: 4px; padding: 9px 11px; }
+.hk-sig-board.is-compact .hk-sig-ctrls,
+.hk-sig-board.is-compact .hk-sig-cells { grid-template-columns: repeat(var(--sg-c, 8), 46px); gap: 4px; }
+.hk-sig-board.is-compact .hk-sig-cell { width: 46px; height: 46px; }
+.hk-sig-board.is-compact .hk-sig-arr { width: 38px; height: 22px !important; }
 .hk-sig-tip { font-size: calc(11.5px + var(--wfz, 0px)); color: var(--hk-muted); }
 .hk-sig-board {
   display: flex;

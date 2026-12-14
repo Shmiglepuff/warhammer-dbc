@@ -13,6 +13,7 @@ import { sectorBodyScreenRadius } from "./sector-bodies-gl.mjs";
 import { hexToRgba, resolveActiveEra, resolveEraNodeState } from "./holo-visual.mjs";
 import { routeCurve, XENOS_VARIANTS } from "./map-backdrop.mjs";
 import { getProtEng } from "./protectorate-tab.mjs";
+import { strokeToRibbonPoly, ellipseToPoly, polyCentroid, translatePoly } from "./editor-shapes.mjs";
 
 const FONT_DISPLAY = '"WH Cinzel", "Cormorant Garamond", Georgia, serif';
 const FONT_UI = '"WH Oswald", "IBM Plex Sans", system-ui, sans-serif';
@@ -172,8 +173,6 @@ function drawArcedTitle(ctx, text, cx, cy, tracking = 2, curveLift = 16, outline
     acc += widths[i] + tracking;
   }
 }
-
-const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
 
 /** Рисует чёткий векторный готический глиф специализации мира в экранных пикселях. */
 function drawRoleGlyph(ctx, role, x, y, r, color) {
@@ -575,7 +574,7 @@ export class HololithOverlay2D {
     const isHov = (k, id) => hover?.k === k && hover?.id === id;
     const isVis = obj => isGM || !obj?.gmOnly;
 
-    this.hits = { vtx: [], ships: [], systems: [], labels: [], routes: [], zoneLabels: [] };
+    this.hits = { vtx: [], mids: [], moveGrip: null, ships: [], systems: [], labels: [], routes: [], zoneLabels: [] };
 
     const { w: cw, h: ch } = atlasSize(A);
     const detail = smoothstep(2050, 920, cam.dist); // 0 = далеко, 1 = близко
@@ -1578,8 +1577,7 @@ export class HololithOverlay2D {
         ctx.save();
         const fs = clamp(12.2 * Math.pow(cp.scale * 1.4, 0.30), 10, 15.5);
         ctx.font = `600 ${fs.toFixed(1)}px ${FONT_DISPLAY}`;
-        const prefix = visSubs.length > 1 && idx < ROMAN.length ? `${ROMAN[idx]} · ` : "";
-        const txt = `${prefix}${sb.name.toUpperCase()}`;
+        const txt = sb.name.toUpperCase();
         const track = fs * 0.28;
         const tw = ctx.measureText(txt).width + Math.max(0, txt.length - 1) * track + 14;
         const [lx, ly] = placeAreaTitle(cp.x, cp.y, tw, fs + 12, 30, 46);
@@ -1764,10 +1762,64 @@ export class HololithOverlay2D {
   }
 
   _drawEditorLayer(ctx, cam, A, nodes, vis, hover, dragPrev) {
-    // Черновик рисуемого полигона (сектор/субсектор/зона)
+    // 1. Живое превью кисти-ленты или быстрого овала при зажатой ЛКМ
+    if (dragPrev?.mode === "brush" && dragPrev.pts?.length) {
+      const col = dragPrev.color || vis.accentHex || "#9844e8";
+      const ribbon = strokeToRibbonPoly(dragPrev.pts, dragPrev.width || D.brushWidth || 56);
+      ctx.save();
+      if (ribbon.length >= 3) {
+        ctx.beginPath();
+        if (traceProjectedPoly(ctx, cam, ribbon, true)) {
+          ctx.fillStyle = hexToRgba(col, 0.24);
+          ctx.fill();
+          ctx.strokeStyle = hexToRgba(col, 0.96);
+          ctx.lineWidth = 2.0;
+          ctx.setLineDash([6, 4]);
+          ctx.stroke();
+        }
+      }
+      // Тонкая направляющая ось штриха кисти
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      let st = false;
+      for (const pt of dragPrev.pts) {
+        const pr = cam.projectAtlas(pt[0], pt[1], 0);
+        if (pr.depth <= 10) continue;
+        if (!st) { ctx.moveTo(pr.x, pr.y); st = true; }
+        else ctx.lineTo(pr.x, pr.y);
+      }
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+      ctx.restore();
+    } else if (dragPrev?.mode === "oval" && dragPrev.p0 && dragPrev.p1) {
+      const col = dragPrev.color || vis.accentHex || "#9844e8";
+      const oval = ellipseToPoly(dragPrev.p0, dragPrev.p1, 10);
+      ctx.save();
+      ctx.beginPath();
+      if (traceProjectedPoly(ctx, cam, oval, true)) {
+        ctx.fillStyle = hexToRgba(col, 0.22);
+        ctx.fill();
+        ctx.strokeStyle = hexToRgba(col, 0.96);
+        ctx.lineWidth = 2.0;
+        ctx.setLineDash([6, 4]);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 2. Черновик рисуемого полигона по точкам (с мягкой заливкой и магнитным кольцом на 1-й точке)
     if (D.pts?.length) {
+      const draftCol = D.tool === "zone" ? (ZONE_KINDS[D.zoneKind]?.color || "#f5d782") : "#f5d782";
       const pv = D.cursor ? [...D.pts, D.cursor] : D.pts;
       ctx.save();
+      if (pv.length >= 3) {
+        ctx.beginPath();
+        if (traceProjectedPoly(ctx, cam, pv, true)) {
+          ctx.fillStyle = hexToRgba(draftCol, 0.16);
+          ctx.fill();
+        }
+      }
       ctx.beginPath();
       let started = false;
       for (const pt of pv) {
@@ -1776,11 +1828,22 @@ export class HololithOverlay2D {
         if (!started) { ctx.moveTo(pr.x, pr.y); started = true; }
         else ctx.lineTo(pr.x, pr.y);
       }
-      ctx.strokeStyle = "#f5d782";
+      ctx.strokeStyle = draftCol;
       ctx.lineWidth = 1.9;
       ctx.setLineDash([6, 4]);
       ctx.stroke();
       ctx.setLineDash([]);
+
+      const pr0 = cam.projectAtlas(D.pts[0][0], D.pts[0][1], 0);
+      const prCur = D.cursor ? cam.projectAtlas(D.cursor[0], D.cursor[1], 0) : null;
+      const nearClose = D.pts.length >= 3 && prCur && Math.hypot(prCur.x - pr0.x, prCur.y - pr0.y) < 22;
+      if (nearClose) {
+        ctx.beginPath();
+        ctx.arc(pr0.x, pr0.y, 13, 0, Math.PI * 2);
+        ctx.strokeStyle = "#7cf2b4";
+        ctx.lineWidth = 2.0;
+        ctx.stroke();
+      }
 
       for (let i = 0; i < D.pts.length; i++) {
         const pr = cam.projectAtlas(D.pts[i][0], D.pts[i][1], 0);
@@ -1788,15 +1851,16 @@ export class HololithOverlay2D {
         ctx.strokeStyle = "#060810";
         ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.arc(pr.x, pr.y, i === 0 ? 6.5 : 4.8, 0, Math.PI * 2);
+        ctx.arc(pr.x, pr.y, i === 0 ? (nearClose ? 8.0 : 6.5) : 4.8, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       }
       ctx.restore();
     }
 
-    // Черновик маршрута от выбранной системы к курсору
+    // 3. Черновик варп-маршрута цветом выбранного типа стабильности
     if (D.routeFrom && D.cursor && nodes[D.routeFrom]?.pos) {
+      const rk = ROUTE_KINDS[D.routeKind] || ROUTE_KINDS.stable;
       const a = nodes[D.routeFrom].pos;
       const p1 = cam.projectAtlas(a[0], a[1], 0);
       const p2 = cam.projectAtlas(D.cursor[0], D.cursor[1], 0);
@@ -1804,29 +1868,76 @@ export class HololithOverlay2D {
       ctx.beginPath();
       ctx.moveTo(p1.x, p1.y);
       ctx.lineTo(p2.x, p2.y);
-      ctx.strokeStyle = "#f6dc8a";
-      ctx.lineWidth = 2.0;
-      ctx.setLineDash([6, 5]);
+      ctx.strokeStyle = rk.color || "#f6dc8a";
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash(D.routeKind === "stable" ? [] : [7, 5]);
       ctx.stroke();
+      ctx.setLineDash([]);
+      if (hover?.k === "system" && hover.id !== D.routeFrom && nodes[hover.id]?.pos) {
+        const pt = cam.projectAtlas(nodes[hover.id].pos[0], nodes[hover.id].pos[1], 0);
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 20, 0, Math.PI * 2);
+        ctx.strokeStyle = rk.color || "#7cf2b4";
+        ctx.lineWidth = 2.0;
+        ctx.stroke();
+      }
       ctx.restore();
     }
 
-    // Вершины редактируемой фигуры (D.editShape)
-    if (D.editShape) {
+    // 4. Прямые манипуляторы выбранной фигуры (вершины + промежуточные «+» на гранях + центральная ручка переноса «✥»)
+    if (D.editShape && D.tool === "select") {
       const shp = findShape(A, D.editShape.kind, D.editShape.id);
       if (shp?.poly?.length) {
-        const livePoly = shp.poly.map((pt, idx) =>
-          (dragPrev?.mode === "vtx" && dragPrev.vtxIdx === idx && dragPrev.atlasPos) ? dragPrev.atlasPos : pt
-        );
+        let livePoly;
+        if (dragPrev?.mode === "move-shape") {
+          livePoly = translatePoly(shp.poly, dragPrev.dx || 0, dragPrev.dy || 0);
+        } else if (dragPrev?.mode === "mid" && Number.isInteger(dragPrev.edgeIdx) && dragPrev.atlasPos) {
+          livePoly = shp.poly.slice();
+          livePoly.splice(dragPrev.edgeIdx + 1, 0, dragPrev.atlasPos);
+        } else {
+          livePoly = shp.poly.map((pt, idx) =>
+            (dragPrev?.mode === "vtx" && dragPrev.vtxIdx === idx && dragPrev.atlasPos) ? dragPrev.atlasPos : pt
+          );
+        }
         ctx.save();
         ctx.beginPath();
         if (traceProjectedPoly(ctx, cam, livePoly, true)) {
-          ctx.strokeStyle = hexToRgba(vis.accentHex, 0.95);
+          ctx.strokeStyle = hexToRgba(vis.accentHex, 0.96);
           ctx.lineWidth = 2.0;
           ctx.setLineDash([5, 4]);
           ctx.stroke();
         }
         ctx.setLineDash([]);
+
+        // Промежуточные ручки «+» посередине каждой грани (клик или перетаскивание — вставить новую вершину)
+        if (dragPrev?.mode !== "move-shape" && dragPrev?.mode !== "mid") {
+          const n = livePoly.length;
+          for (let i = 0; i < n; i++) {
+            const pA = livePoly[i], pB = livePoly[(i + 1) % n];
+            const prA = cam.projectAtlas(pA[0], pA[1], 0);
+            const prB = cam.projectAtlas(pB[0], pB[1], 0);
+            if (!prA.visible && !prB.visible) continue;
+            if (Math.hypot(prB.x - prA.x, prB.y - prA.y) < 28) continue;
+            const mx = (prA.x + prB.x) * 0.5, my = (prA.y + prB.y) * 0.5;
+            const isHovMid = hover?.k === "mid" && hover.i === i;
+            ctx.fillStyle = isHovMid ? "rgba(124, 242, 180, 0.95)" : "rgba(10, 16, 26, 0.82)";
+            ctx.strokeStyle = isHovMid ? "#ffffff" : hexToRgba(vis.accentHex, 0.72);
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.arc(mx, my, isHovMid ? 6.5 : 5.0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.strokeStyle = isHovMid ? "#050910" : "#e8f0ff";
+            ctx.lineWidth = 1.3;
+            ctx.beginPath();
+            ctx.moveTo(mx - 2.6, my); ctx.lineTo(mx + 2.6, my);
+            ctx.moveTo(mx, my - 2.6); ctx.lineTo(mx, my + 2.6);
+            ctx.stroke();
+            this.hits.mids.push({ k: "mid", i, x: mx, y: my, r: 10 });
+          }
+        }
+
+        // Вершины контура (золотые ручки)
         for (let i = 0; i < livePoly.length; i++) {
           const pr = cam.projectAtlas(livePoly[i][0], livePoly[i][1], 0);
           if (!pr.visible) continue;
@@ -1835,10 +1946,32 @@ export class HololithOverlay2D {
           ctx.strokeStyle = "#080b14";
           ctx.lineWidth = 1.8;
           ctx.beginPath();
-          ctx.arc(pr.x, pr.y, isHovVtx ? 7.5 : 5.8, 0, Math.PI * 2);
+          ctx.arc(pr.x, pr.y, isHovVtx ? 7.6 : 5.8, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
           this.hits.vtx.push({ k: "vtx", i, x: pr.x, y: pr.y, r: 13 });
+        }
+
+        // Центральная ручка переноса всей области целиком «✥»
+        const ctr = polyCentroid(livePoly);
+        const prC = cam.projectAtlas(ctr[0], ctr[1], 0);
+        if (prC.visible) {
+          const isHovMove = hover?.k === "move-shape" || dragPrev?.mode === "move-shape";
+          ctx.fillStyle = isHovMove ? vis.accentHex : "rgba(8, 13, 22, 0.90)";
+          ctx.strokeStyle = isHovMove ? "#ffffff" : vis.accentHex;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(prC.x, prC.y, isHovMove ? 12 : 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          // Стрелки 4 направлений внутри ручки переноса
+          ctx.strokeStyle = isHovMove ? "#050912" : "#f4f7ff";
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(prC.x - 5.2, prC.y); ctx.lineTo(prC.x + 5.2, prC.y);
+          ctx.moveTo(prC.x, prC.y - 5.2); ctx.lineTo(prC.x, prC.y + 5.2);
+          ctx.stroke();
+          this.hits.moveGrip = { k: "move-shape", id: D.editShape.id, x: prC.x, y: prC.y, r: 15 };
         }
         ctx.restore();
       }
@@ -1847,9 +1980,15 @@ export class HololithOverlay2D {
 
   /** Точный хит-тест экранной точки `(sx, sy)` по всем слоям карты. */
   hitTest(sx, sy, cam, A, isGM = false) {
-    // 1. Вершины редактируемого контура
+    // 1. Вершины, промежуточные «+» и центральная ручка переноса редактируемого контура
     for (const v of this.hits.vtx) {
       if (Math.hypot(sx - v.x, sy - v.y) <= v.r) return { k: "vtx", id: D.editShape?.id || "", i: v.i };
+    }
+    for (const m of this.hits.mids) {
+      if (Math.hypot(sx - m.x, sy - m.y) <= m.r) return { k: "mid", id: D.editShape?.id || "", i: m.i };
+    }
+    if (this.hits.moveGrip && Math.hypot(sx - this.hits.moveGrip.x, sy - this.hits.moveGrip.y) <= this.hits.moveGrip.r) {
+      return { k: "move-shape", id: this.hits.moveGrip.id };
     }
     // 2. Корабли
     for (let i = this.hits.ships.length - 1; i >= 0; i--) {

@@ -3,10 +3,11 @@
 // 3-слойное звёздное поле с сохранением энергии, анти-алиасинговая сетка (fwidth), HDR Bloom + ACES + дизеринг.
 
 import { atlasSize } from "./atlas-geometry.mjs";
-import { bbox, hashStr } from "./geometry.mjs";
+import { hashStr } from "./geometry.mjs";
 import { resolveVisualPalette, hexToRgb01 } from "./holo-visual.mjs";
 import { WarpRoutesGL } from "./warp-routes-gl.mjs";
 import { SectorBodiesGL } from "./sector-bodies-gl.mjs";
+import { ZONE_SDF_SIZE, buildZoneSdfLayer, buildCircleSdfLayer } from "./zone-sdf.mjs";
 
 const MAX_ZONES = 16;
 const MAX_LIGHTS = 24;
@@ -59,6 +60,7 @@ uniform int uZoneCount;
 uniform vec4 uZonePosRad[${MAX_ZONES}];
 uniform vec4 uZoneMeta[${MAX_ZONES}];
 uniform vec3 uZoneCol[${MAX_ZONES}];
+uniform highp sampler2DArray uZoneMask;
 
 uniform int uLightCount;
 uniform vec4 uLightPos[${MAX_LIGHTS}];
@@ -199,7 +201,7 @@ void main() {
         }
       }
 
-      // Базовый слой космических зон на y = 0 (тьма Чёрных Дыр, молнии варп-штормов, дымка основания)
+      // Базовый слой космических зон на y = 0 (точный контур полигона через 2D SDF + OBB, без растяжения шума!)
       float voidCut = 1.0;
       if (uZoneCount > 0) {
         vec3 zEmit = vec3(0.0);
@@ -207,70 +209,88 @@ void main() {
         for (int z = 0; z < ${MAX_ZONES}; z++) {
           if (z >= uZoneCount) break;
           vec4 mt = uZoneMeta[z];
-          if (uZonesOn <= 0.5 && mt.z < 1.5) continue;
+          bool isIntrinsicBh = (mt.z < 0.0);
+          if (uZonesOn <= 0.5 && !isIntrinsicBh) continue;
+          float zDens = isIntrinsicBh ? 1.0 : clamp(mt.z, 0.15, 2.20);
           vec4 pr = uZonePosRad[z];
           vec2 dp = hitXZ - pr.xy;
           float ca = cos(mt.y), sa = sin(mt.y);
-          vec2 lp = vec2(dp.x * ca - dp.y * sa, dp.x * sa + dp.y * ca);
-          vec2 q = lp / max(pr.zw, vec2(24.0));
-          float q2 = dot(q, q);
-          if (q2 > 3.6) continue;
+          vec2 lp = vec2(dp.x * ca + dp.y * sa, -dp.x * sa + dp.y * ca);
+          vec2 rad = max(pr.zw, vec2(20.0));
+          vec2 q = lp / rad;
+          if (abs(q.x) > 1.0 || abs(q.y) > 1.0) continue;
 
-          float qLen = sqrt(q2);
+          float sdf = (0.5 - texture(uZoneMask, vec3(q * 0.5 + 0.5, float(z))).r) * 2.0;
+          if (sdf > 0.65) continue;
+
           int kind = int(mt.x + 0.5);
           if (kind == 2) {
-            voidCut *= 1.0 - (1.0 - smoothstep(0.18, 1.18, qLen)) * 0.96;
+            float vCut = isIntrinsicBh ? 0.96 : clamp(0.96 * zDens, 0.15, 0.99);
+            voidCut *= 1.0 - (1.0 - smoothstep(-0.28, 0.26, sdf)) * vCut;
           }
 
-          vec2 zUv = q * 2.35 + vec2(mt.w * 7.3, mt.w * 11.7);
+          // Изотропные мировые координаты для шума — узкие длинные шрамы не растягиваются!
+          float isoRad = clamp(min(rad.x, rad.y) * 1.45, 52.0, 220.0);
+          vec2 wq = lp / isoRad;
+          vec2 zUv = wq * 2.15 + vec2(mt.w * 7.3, mt.w * 11.7);
           vec2 zDom = vec2(fbm(zUv), fbm(zUv + vec2(4.7, 2.3)));
           float zWarp = fbm(zUv + zDom * 0.95 + vec2(tAnim * 1.5, -tAnim * 1.1));
-          float dWarp = qLen + (zWarp - 0.5) * 0.66;
-          float mask = (1.0 - smoothstep(0.14, 1.24, dWarp)) * min(1.0, mt.z) * grazing;
+          float dWarp = sdf + (zWarp - 0.5) * 0.34;
+          float mask = (1.0 - smoothstep(-0.34, 0.22, dWarp)) * grazing;
           if (mask <= 0.002) continue;
 
           if (kind == 1) {
             float riftScale = clamp(uEraRift, 0.12, 1.65);
-            float swirlAng = atan(q.y, q.x) + (1.35 / (qLen + 0.48)) + uTime * 0.065;
-            vec2 swUv = vec2(cos(swirlAng), sin(swirlAng)) * (qLen * 2.05) + zDom * 1.15 + vec2(mt.w * 5.1, uTime * 0.038);
+            float aspectZ = max(rad.x, rad.y) / max(1.0, min(rad.x, rad.y));
+            float swirlMix = 1.0 - smoothstep(1.35, 2.35, aspectZ);
+            float wLen = length(wq);
+            float swirlAng = atan(wq.y, wq.x) + (1.25 / (wLen + 0.48)) + uTime * 0.065;
+            vec2 vortexUv = vec2(cos(swirlAng), sin(swirlAng)) * (wLen * 1.85);
+            vec2 flowUv = wq * vec2(1.65, 2.05) + vec2(uTime * 0.055, -uTime * 0.024);
+            vec2 swUv = mix(flowUv, vortexUv, swirlMix) + zDom * 1.15 + vec2(mt.w * 5.1, uTime * 0.036);
             float fil = ridgedFbm(swUv * 1.42);
             float arc = ridgedFbm(swUv * 3.05 - vec2(uTime * 0.09, -uTime * 0.07));
             float crack = pow(max(1e-4, clamp(fil, 0.0, 1.0)), 2.8) + pow(max(1e-4, clamp(arc, 0.0, 1.0)), 4.4) * 0.65;
-            float vein = smoothstep(0.28, 0.82, fil);
+            float veinLo = mix(0.48, 0.14, clamp(zDens * 0.52, 0.0, 1.0));
+            float vein = smoothstep(veinLo, 0.82, fil);
             float darkSmoke = smoothstep(0.22, 0.72, zWarp);
-            vec3 stormCol = mix(uZoneCol[z] * 0.58, uRiftColor * 1.42, vein);
+            vec3 riftHi = mix(uZoneCol[z] * 1.62, uRiftColor * 1.45, 0.34);
+            vec3 stormCol = mix(uZoneCol[z] * 0.58, riftHi, vein);
             stormCol = mix(stormCol, vec3(1.0, 0.86, 0.96), clamp(crack * 0.72, 0.0, 1.0));
-            // Электрические вспышки ветвящихся варп-молний внутри шторма
+            // Электрические вспышки ветвящихся варп-молний вдоль всей длины шторма
             float tSlot = floor(uTime * 0.85 + mt.w * 11.0);
             float tFrac = fract(uTime * 0.85 + mt.w * 11.0);
             float slotOn = step(0.38, hash21(vec2(tSlot, mt.w * 43.0 + 7.0)));
             float flashEnv = slotOn * exp(-tFrac * 7.2) * smoothstep(0.0, 0.055, tFrac);
-            vec2 boltOrg = (vec2(hash21(vec2(tSlot, mt.w * 19.0)), hash21(vec2(tSlot + 3.1, mt.w * 29.0))) - 0.5) * 1.15;
-            float boltMask = (1.0 - smoothstep(0.05, 0.62, length(q - boltOrg))) * flashEnv;
+            vec2 boltOrgLp = (vec2(hash21(vec2(tSlot, mt.w * 19.0)), hash21(vec2(tSlot + 3.1, mt.w * 29.0))) - 0.5) * rad * 1.15;
+            float boltDist = length((lp - boltOrgLp) / isoRad);
+            float boltMask = (1.0 - smoothstep(0.05, 0.78, boltDist)) * flashEnv;
             float boltCore = pow(max(1e-4, clamp(arc, 0.0, 1.0)), 6.2) * 3.4 + pow(max(1e-4, clamp(fil, 0.0, 1.0)), 3.8) * 1.05;
             vec3 boltCol = mix(uRiftColor * 1.65, vec3(1.0, 0.92, 1.0), 0.72) * boltCore * boltMask;
-            zEmit += (stormCol * (vein * 0.06 + crack * 0.34) + boltCol) * mask * riftScale;
-            zExt += mask * (0.34 + darkSmoke * 0.72 * riftScale);
+            zEmit += (stormCol * (vein * 0.06 + crack * 0.34) + boltCol * clamp(zDens, 0.35, 1.65)) * mask * riftScale * zDens;
+            zExt += mask * (0.34 + darkSmoke * 0.72 * riftScale) * pow(zDens, 0.88);
           } else if (kind == 2) {
             // Мёртвая пустота / гравитационный провал Чёрной Дыры: глубокая обсидиановая тьма (поглощает свет и звёзды)
-            float absMask = (1.0 - smoothstep(0.14, 1.16, dWarp)) * grazing;
+            float absMask = (1.0 - smoothstep(-0.28, 0.22, dWarp)) * grazing;
             float edgeFeather = smoothstep(0.0, 0.34, absMask);
-            zExt += edgeFeather * absMask * 9.2;
-            float rim = (1.0 - smoothstep(0.76, 1.22, dWarp)) * smoothstep(0.44, 0.86, dWarp) * grazing;
+            float vStr = isIntrinsicBh ? 1.0 : clamp(zDens, 0.20, 1.85);
+            zExt += edgeFeather * absMask * (9.2 * vStr);
+            float rim = (1.0 - smoothstep(0.06, 0.36, dWarp)) * smoothstep(-0.24, 0.12, dWarp) * grazing;
             vec3 rimCol = mix(uArmColor * 0.09, uCoreColor * 0.07, 0.55);
-            zEmit += rimCol * rim * 0.14;
+            zEmit += rimCol * rim * 0.14 * vStr;
           } else if (kind == 3) {
             float ridge1 = ridgedFbm(zUv * 2.25 + zDom * 0.95 + vec2(tAnim * 0.65));
             float dustZ = smoothstep(0.34, 0.76, fbm(zUv * 3.8 + zDom * 1.05));
-            float wisps = smoothstep(0.36, 0.88, ridge1 * 0.76 + zWarp * 0.24) * mix(1.0, 0.24, dustZ);
+            float nLo = mix(0.54, 0.22, clamp(zDens * 0.50, 0.0, 1.0));
+            float wisps = smoothstep(nLo, 0.88, ridge1 * 0.76 + zWarp * 0.24) * mix(1.0, 0.24, dustZ);
             vec3 nebCol = mix(uZoneCol[z] * 0.65, uZoneCol[z] * 1.38 + vec3(0.12, 0.20, 0.28), wisps);
-            zEmit += nebCol * mask * (0.02 + wisps * 0.12);
-            zExt += mask * (0.16 + dustZ * 0.28);
+            zEmit += nebCol * mask * (0.02 + wisps * 0.12) * zDens;
+            zExt += mask * (0.16 + dustZ * 0.28) * pow(zDens, 0.85);
           } else if (kind == 4) {
             float wispX = smoothstep(0.34, 0.86, fbm(zUv * 2.0 - vec2(tAnim)));
-            zEmit += uZoneCol[z] * mask * (0.03 + wispX * 0.09);
+            zEmit += uZoneCol[z] * mask * (0.03 + wispX * 0.09) * zDens;
           } else if (kind == 5) {
-            zEmit += uZoneCol[z] * mask * 0.12;
+            zEmit += uZoneCol[z] * mask * 0.12 * zDens;
           }
         }
         accum = accum * exp(-zExt * 1.15) + zEmit;
@@ -293,8 +313,8 @@ void main() {
       }
     }
 
-    // Объёмные 3D-сияния (чёткие воздушные завесы вверх по +y) над туманностями, варп-штормами и ксено-зонами
-    // Оптимизация 60 FPS: аналитический отсекающий тест цилиндра зоны (0 затрат за пределами зон!)
+    // Объёмные 3D-сияния (чёткие воздушные завесы вверх по +y) точно по контуру полигона зоны (OBB + SDF)
+    // Оптимизация 60 FPS: точное slab-отсечение по OBB-боксу [-1, 1]^2 (0 затрат за пределами зон!)
     if (uZonesOn > 0.5 && uZoneCount > 0) {
       float auroraH = uDiskScale * 0.138;
       float tTop = max(8.0, (auroraH - ro.y) * invDy);
@@ -315,30 +335,40 @@ void main() {
           if (kind != 1 && kind != 3 && kind != 4) continue;
           vec4 pr = uZonePosRad[z];
           float ca = cos(mt.y), sa = sin(mt.y);
-          vec2 rad = max(pr.zw, vec2(24.0));
+          vec2 rad = max(pr.zw, vec2(20.0));
           vec2 dTop = pTop - pr.xy;
           vec2 dBot = pBot - pr.xy;
-          vec2 qTop = vec2(dTop.x * ca - dTop.y * sa, dTop.x * sa + dTop.y * ca) / rad;
-          vec2 qBot = vec2(dBot.x * ca - dBot.y * sa, dBot.x * sa + dBot.y * ca) / rad;
+          vec2 qTop = vec2(dTop.x * ca + dTop.y * sa, -dTop.x * sa + dTop.y * ca) / rad;
+          vec2 qBot = vec2(dBot.x * ca + dBot.y * sa, -dBot.x * sa + dBot.y * ca) / rad;
           vec2 qSeg = qBot - qTop;
-          float segLen2 = dot(qSeg, qSeg);
-          float uNear = (segLen2 > 1e-5) ? clamp(-dot(qTop, qSeg) / segLen2, 0.0, 1.0) : 0.5;
-          vec2 qNear = qTop + qSeg * uNear;
-          float qMin2 = dot(qNear, qNear);
-          if (qMin2 > 1.85) continue;
 
+          // Точное отсечение луча по OBB-боксу [-1, 1]^2 (работает даже для узких шрамов 12:1!)
           float u0 = 0.0;
           float u1 = 1.0;
-          if (segLen2 > 1e-4) {
-            float halfSpan = sqrt(max(0.0, (1.85 - qMin2) / segLen2));
-            u0 = max(0.0, uNear - halfSpan);
-            u1 = min(1.0, uNear + halfSpan);
-          }
+          if (abs(qSeg.x) > 1e-5) {
+            float tx1 = (-1.0 - qTop.x) / qSeg.x;
+            float tx2 = ( 1.0 - qTop.x) / qSeg.x;
+            u0 = max(u0, min(tx1, tx2));
+            u1 = min(u1, max(tx1, tx2));
+          } else if (abs(qTop.x) > 1.0) continue;
+          if (abs(qSeg.y) > 1e-5) {
+            float ty1 = (-1.0 - qTop.y) / qSeg.y;
+            float ty2 = ( 1.0 - qTop.y) / qSeg.y;
+            u0 = max(u0, min(ty1, ty2));
+            u1 = min(u1, max(ty1, ty2));
+          } else if (abs(qTop.y) > 1.0) continue;
           float spanU = u1 - u0;
           if (spanU <= 0.004) continue;
 
-          float ds = spanU * (2.25 / 14.0) * min(1.0, mt.z) * grazing;
-          float hScale = (kind == 4) ? 0.76 : 1.0;
+          float zMinor = min(rad.x, rad.y);
+          float isoRad = clamp(zMinor * 1.45, 52.0, 220.0);
+          float aspectZ = max(rad.x, rad.y) / max(1.0, zMinor);
+          float swirlMix = 1.0 - smoothstep(1.35, 2.35, aspectZ);
+          float zDensA = clamp(abs(mt.z), 0.15, 2.20);
+          float sizeH = clamp(zMinor / (uDiskScale * 0.115), 0.36, 1.0);
+          float hScale = ((kind == 4) ? 0.76 : 1.0) * sizeH * clamp(0.68 + zDensA * 0.32, 0.70, 1.38);
+          float ds = spanU * (2.35 / 14.0) * zDensA * grazing;
+          float ribLo = mix(0.42, 0.16, clamp(zDensA * 0.50, 0.0, 1.0));
           float riftScale = (kind == 1) ? clamp(uEraRift, 0.16, 1.65) : 1.0;
           vec2 zSeed = vec2(mt.w * 7.3, mt.w * 11.7);
 
@@ -346,38 +376,42 @@ void main() {
             float u = mix(u0, u1, (float(s) + subJit) / 14.0);
             float yFrac = clamp(mix(yTop, yBot, u) / auroraH, 0.0, 1.0);
             vec2 q = mix(qTop, qBot, u);
-            float q2 = dot(q, q);
-            if (q2 > 1.78) continue;
+            float sdfA = (0.5 - texture(uZoneMask, vec3(q * 0.5 + 0.5, float(z))).r) * 2.0;
+            if (sdfA > 0.45) continue;
 
-            float hVar = (0.50 + 0.50 * vnoise(q * 2.5 + zSeed + vec2(tAnim * 0.55, 0.0))) * hScale;
-            float hNorm = yFrac / max(0.24, hVar);
+            vec2 wq = (q * rad) / isoRad;
+            float hVar = (0.50 + 0.50 * vnoise(wq * 2.3 + zSeed + vec2(tAnim * 0.55, 0.0))) * hScale;
+            float hNorm = yFrac / max(0.22, hVar);
             if (hNorm >= 1.0) continue;
 
             float vProf = smoothstep(0.0, 0.12, hNorm) * (1.0 - smoothstep(0.18, 1.0, hNorm));
-            float qLen = sqrt(q2);
-            float edgeN = vnoise(q * 2.6 + zSeed * 1.3);
-            float radMask = 1.0 - smoothstep(0.18, 1.16, qLen + (edgeN - 0.5) * 0.44);
+            float edgeN = vnoise(wq * 2.45 + zSeed * 1.3);
+            float radMask = 1.0 - smoothstep(-0.30, 0.22, sdfA + (edgeN - 0.5) * 0.32);
             if (radMask <= 0.002) continue;
 
             float w = vProf * radMask * ds;
             if (kind == 1) {
-              float swA = atan(q.y, q.x) + (0.78 / (qLen + 0.58)) + uTime * 0.042;
-              vec2 pA = vec2(cos(swA), sin(swA)) * (qLen * 2.25) + zSeed + vec2(uTime * 0.024 + yFrac * 0.06, -yFrac * 0.05);
-              float rib = smoothstep(0.24, 0.88, curtainNoise(pA * 1.50));
+              float wLen = length(wq);
+              float swA = atan(wq.y, wq.x) + (0.78 / (wLen + 0.58)) + uTime * 0.042;
+              vec2 vA = vec2(cos(swA), sin(swA)) * (wLen * 2.15);
+              vec2 fA = wq * vec2(2.05, 2.35) + vec2(uTime * 0.042, 0.0);
+              vec2 pA = mix(fA, vA, swirlMix) + zSeed + vec2(uTime * 0.022 + yFrac * 0.06, -yFrac * 0.05);
+              float rib = smoothstep(ribLo, 0.88, curtainNoise(pA * 1.42));
               float coreRib = pow(max(1e-4, rib), 2.2);
-              vec3 aCol = mix(uZoneCol[z] * 0.72, uRiftColor * 1.52, rib);
+              vec3 riftHiA = mix(uZoneCol[z] * 1.66, uRiftColor * 1.48, 0.32);
+              vec3 aCol = mix(uZoneCol[z] * 0.74, riftHiA, rib);
               aCol = mix(aCol, vec3(1.0, 0.84, 0.95), coreRib * 0.42 * (1.0 - hNorm * 0.7));
               auroraEmit += aCol * (rib * 0.34 + coreRib * 0.56) * w * riftScale;
             } else if (kind == 3) {
-              vec2 pN = q * vec2(3.25, 2.65) + zSeed + vec2(tAnim * 1.05 + yFrac * 0.05, -tAnim * 0.70);
-              float rib = smoothstep(0.22, 0.86, curtainNoise(pN));
+              vec2 pN = wq * vec2(2.85, 2.55) + zSeed + vec2(tAnim * 1.05 + yFrac * 0.05, -tAnim * 0.70);
+              float rib = smoothstep(ribLo, 0.86, curtainNoise(pN));
               float coreRib = pow(max(1e-4, rib), 2.0);
               vec3 aCol = mix(uZoneCol[z] * 0.74, uZoneCol[z] * 1.56 + vec3(0.14, 0.28, 0.40), rib);
               aCol = mix(aCol, vec3(0.78, 0.95, 1.0), coreRib * 0.36 * (1.0 - hNorm * 0.65));
               auroraEmit += aCol * (rib * 0.38 + coreRib * 0.52) * w;
             } else {
-              vec2 pX = q * vec2(3.05, 2.65) + zSeed + vec2(-tAnim * 0.85, tAnim * 0.55 + yFrac * 0.04);
-              float rib = smoothstep(0.22, 0.86, curtainNoise(pX));
+              vec2 pX = wq * vec2(2.75, 2.45) + zSeed + vec2(-tAnim * 0.85, tAnim * 0.55 + yFrac * 0.04);
+              float rib = smoothstep(ribLo, 0.86, curtainNoise(pX));
               float coreRib = pow(max(1e-4, rib), 2.0);
               vec3 aCol = mix(uZoneCol[z] * 0.78, uZoneCol[z] * 1.54 + vec3(0.10, 0.26, 0.12), rib);
               auroraEmit += aCol * (0.06 + rib * 0.44 + coreRib * 0.36) * w;
@@ -484,6 +518,7 @@ uniform vec3 uStarTint;
 uniform int uZoneCount;
 uniform vec4 uZonePosRad[${MAX_ZONES}];
 uniform vec4 uZoneMeta[${MAX_ZONES}];
+uniform highp sampler2DArray uZoneMask;
 
 out vec3 vColor;
 out float vAlpha;
@@ -509,7 +544,7 @@ void main() {
     return;
   }
 
-  // Ослабление звёзд внутри Мёртвой пустоты и плотных варп-разломов
+  // Ослабление звёзд строго внутри точного контура Мёртвой пустоты и плотных варп-разломов (OBB + SDF)
   float zoneAtten = 1.0;
   for (int z = 0; z < ${MAX_ZONES}; z++) {
     if (z >= uZoneCount) break;
@@ -518,12 +553,14 @@ void main() {
     vec4 pr = uZonePosRad[z];
     vec2 dp = aPos.xz - pr.xy;
     float ca = cos(uZoneMeta[z].y), sa = sin(uZoneMeta[z].y);
-    vec2 lp = vec2(dp.x * ca - dp.y * sa, dp.x * sa + dp.y * ca);
-    vec2 q = lp / max(pr.zw, vec2(24.0));
-    float d2 = dot(q, q);
-    if (d2 < 1.35) {
-      float m = 1.0 - smoothstep(0.18, 1.35, d2);
-      zoneAtten *= (kind == 2) ? (1.0 - m * 0.94) : (1.0 - m * 0.38);
+    vec2 lp = vec2(dp.x * ca + dp.y * sa, -dp.x * sa + dp.y * ca);
+    vec2 q = lp / max(pr.zw, vec2(20.0));
+    if (abs(q.x) < 1.0 && abs(q.y) < 1.0) {
+      float sdf = (0.5 - textureLod(uZoneMask, vec3(q * 0.5 + 0.5, float(z)), 0.0).r) * 2.0;
+      if (sdf < 0.35) {
+        float m = 1.0 - smoothstep(-0.32, 0.28, sdf);
+        zoneAtten *= (kind == 2) ? (1.0 - m * 0.94) : (1.0 - m * 0.34);
+      }
     }
   }
 
@@ -839,6 +876,11 @@ export class HololithWebGL {
     this._zoneMeta = new Float32Array(MAX_ZONES * 4);
     this._zoneCol = new Float32Array(MAX_ZONES * 3);
     this._zoneCount = 0;
+    this._zoneSdfBuf = new Uint8Array(ZONE_SDF_SIZE * ZONE_SDF_SIZE * MAX_ZONES);
+    this._zoneObbCache = [];
+    this._zoneSdfKey = "";
+    this._zoneSdfDirty = true;
+    this.zoneMaskTex = null;
     this._lightPos = new Float32Array(MAX_LIGHTS * 4);
     this._lightCol = new Float32Array(MAX_LIGHTS * 3);
     this._lightCount = 0;
@@ -874,7 +916,7 @@ export class HololithWebGL {
           "uDiskScale", "uTime", "uSeed", "uNebulaGain", "uSpiralGain",
           "uEraRift", "uZonesOn", "uBeaconPos",
           "uBgColor", "uCoreColor", "uArmColor", "uRiftColor",
-          "uZoneCount", "uZonePosRad", "uZoneMeta", "uZoneCol",
+          "uZoneCount", "uZonePosRad", "uZoneMeta", "uZoneCol", "uZoneMask",
           "uLightCount", "uLightPos", "uLightCol"
         ]),
         grid: createProgram(gl, FULLSCREEN_VS, GRID_FS, [
@@ -883,7 +925,7 @@ export class HololithWebGL {
         ]),
         star: createProgram(gl, STAR_VS, STAR_FS, [
           "uViewProj", "uDpr", "uTime", "uStarTint",
-          "uZoneCount", "uZonePosRad", "uZoneMeta"
+          "uZoneCount", "uZonePosRad", "uZoneMeta", "uZoneMask"
         ]),
         bright: createProgram(gl, FULLSCREEN_VS, BRIGHT_FS, ["uScene", "uThreshold", "uKnee"]),
         blur: createProgram(gl, FULLSCREEN_VS, BLUR_FS, ["uTex", "uDir"]),
@@ -903,6 +945,16 @@ export class HololithWebGL {
       this.starKey = "";
       this.width = 0;
       this.height = 0;
+      this.zoneMaskTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.zoneMaskTex);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.R8, ZONE_SDF_SIZE, ZONE_SDF_SIZE, MAX_ZONES, 0, gl.RED, gl.UNSIGNED_BYTE, this._zoneSdfBuf);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
+      this._zoneSdfDirty = true;
       this.warpRoutes = new WarpRoutesGL(gl);
       this.sectorBodies = new SectorBodiesGL(gl);
     } catch (err) {
@@ -969,53 +1021,82 @@ export class HololithWebGL {
     // Приоритет: пустота и варп-штормы, затем туманности/ксеносы/угрозы
     const pri = z => z.kind === "void" ? 4 : (z.kind === "warpstorm" || z.kind === "chaos") ? 3 : z.kind === "nebula" ? 2 : 1;
     const sortedZones = zones.slice().sort((a, b) => pri(b) - pri(a)).slice(0, MAX_ZONES);
+    const placed = (systems || []).filter(s => s.pos && !s.lost);
+    const visWorlds = (A?.worlds || []).filter(w => (isGM || !w.gmOnly) && Number.isFinite(w.x) && Number.isFinite(w.y) && !w.lost)
+      .map(w => ({ pos: [w.x, w.y], key: !!w.key, capital: !!w.capital, prot: false, starClass: w.starClass || "yellowDwarf", role: w.role || "" }));
+    const combined = [...placed, ...visWorlds];
+    const blackHoles = combined.filter(bh => bh.starClass === "blackHole").slice(0, Math.max(0, MAX_ZONES - sortedZones.length));
+
+    // Вычисляем подпись геометрии зон, чтобы не перестраивать SDF-текстуры без изменения вершин
+    let sdfKey = `${cw}x${ch}`;
+    for (let i = 0; i < sortedZones.length; i++) {
+      const poly = sortedZones[i].poly;
+      sdfKey += `|z${i}:`;
+      for (let k = 0; k < poly.length; k++) sdfKey += `${Math.round(poly[k][0])},${Math.round(poly[k][1])};`;
+    }
+    for (let i = 0; i < blackHoles.length; i++) {
+      sdfKey += `|b${i}:${Math.round(blackHoles[i].pos[0])},${Math.round(blackHoles[i].pos[1])}`;
+    }
+
+    const rebuildSdf = sdfKey !== this._zoneSdfKey;
+    const layerStride = ZONE_SDF_SIZE * ZONE_SDF_SIZE;
+    if (rebuildSdf) {
+      this._zoneSdfKey = sdfKey;
+      this._zoneObbCache = [];
+      this._zoneSdfBuf.fill(0);
+    }
+
     this._zoneCount = sortedZones.length;
+    this._zoneIds = [];
     for (let i = 0; i < sortedZones.length; i++) {
       const z = sortedZones[i];
-      const b = bbox(z.poly);
-      const cx = (b.x + b.x2) * 0.5 - cw * 0.5;
-      const cz = (b.y + b.y2) * 0.5 - ch * 0.5;
-      const rx = Math.max(48, (b.x2 - b.x) * 0.56);
-      const ry = Math.max(48, (b.y2 - b.y) * 0.56);
+      const obb = rebuildSdf
+        ? (this._zoneObbCache[i] = buildZoneSdfLayer(z.poly, cw, ch, this._zoneSdfBuf, i * layerStride, ZONE_SDF_SIZE))
+        : this._zoneObbCache[i];
       const kindId = ZONE_KIND_ID[z.kind] || 5;
       const h = hashStr(z.id || z.name || String(i));
-      const rot = (((h % 41) - 20) * Math.PI) / 180;
       const col = hexToRgb01(z.color || (kindId === 1 ? "#8b2f88" : kindId === 3 ? "#3e7aa8" : kindId === 4 ? "#5a9a3c" : "#b86428"));
-      this._zonePosRad[i * 4]     = cx;
-      this._zonePosRad[i * 4 + 1] = cz;
-      this._zonePosRad[i * 4 + 2] = rx;
-      this._zonePosRad[i * 4 + 3] = ry;
+      const zDens = Number.isFinite(Number(z.density)) ? Math.max(0.15, Math.min(2.2, Number(z.density))) : 1.0;
+      this._zoneIds[i]            = z.id || "";
+      this._zonePosRad[i * 4]     = obb.cx;
+      this._zonePosRad[i * 4 + 1] = obb.cz;
+      this._zonePosRad[i * 4 + 2] = obb.rx;
+      this._zonePosRad[i * 4 + 3] = obb.ry;
       this._zoneMeta[i * 4]       = kindId;
-      this._zoneMeta[i * 4 + 1]   = rot;
-      this._zoneMeta[i * 4 + 2]   = 1.0;
+      this._zoneMeta[i * 4 + 1]   = obb.rot;
+      this._zoneMeta[i * 4 + 2]   = zDens;
       this._zoneMeta[i * 4 + 3]   = (h % 997) / 997;
       this._zoneCol[i * 3]        = col[0];
       this._zoneCol[i * 3 + 1]    = col[1];
       this._zoneCol[i * 3 + 2]    = col[2];
     }
 
-    const placed = (systems || []).filter(s => s.pos && !s.lost);
-    const visWorlds = (A?.worlds || []).filter(w => (isGM || !w.gmOnly) && Number.isFinite(w.x) && Number.isFinite(w.y) && !w.lost)
-      .map(w => ({ pos: [w.x, w.y], key: !!w.key, capital: !!w.capital, prot: false, starClass: w.starClass || "yellowDwarf", role: w.role || "" }));
-    const combined = [...placed, ...visWorlds];
-
     // Автоматический провал тьмы вокруг каждой Чёрной Дыры (например, «Пасть Безмолвия»), даже если зона пустоты скрыта или удалена!
-    for (const bh of combined) {
-      if (bh.starClass !== "blackHole" || this._zoneCount >= MAX_ZONES) continue;
+    for (let bIdx = 0; bIdx < blackHoles.length; bIdx++) {
+      const bh = blackHoles[bIdx];
       const idx = this._zoneCount++;
       const h = hashStr(bh.id || bh.name || "bh");
-      this._zonePosRad[idx * 4]     = bh.pos[0] - cw * 0.5;
-      this._zonePosRad[idx * 4 + 1] = bh.pos[1] - ch * 0.5;
-      this._zonePosRad[idx * 4 + 2] = Math.max(155, cw * 0.095);
-      this._zonePosRad[idx * 4 + 3] = Math.max(115, ch * 0.105);
-      this._zoneMeta[idx * 4]       = 2;    // kind 2 = void abyss
-      this._zoneMeta[idx * 4 + 1]   = -0.14;
-      this._zoneMeta[idx * 4 + 2]   = 2.0;  // >1.5 = встроенная тьма чёрной дыры (работает всегда)
+      const bhCx = bh.pos[0] - cw * 0.5;
+      const bhCz = bh.pos[1] - ch * 0.5;
+      const bhRx = Math.max(185, cw * 0.115);
+      const bhRy = Math.max(145, ch * 0.125);
+      const obb = rebuildSdf
+        ? (this._zoneObbCache[idx] = buildCircleSdfLayer(bhCx, bhCz, bhRx, bhRy, -0.14, this._zoneSdfBuf, idx * layerStride, ZONE_SDF_SIZE))
+        : this._zoneObbCache[idx];
+      this._zoneIds[idx]            = "";
+      this._zonePosRad[idx * 4]     = obb.cx;
+      this._zonePosRad[idx * 4 + 1] = obb.cz;
+      this._zonePosRad[idx * 4 + 2] = obb.rx;
+      this._zonePosRad[idx * 4 + 3] = obb.ry;
+      this._zoneMeta[idx * 4]       = 2;     // kind 2 = void abyss
+      this._zoneMeta[idx * 4 + 1]   = obb.rot;
+      this._zoneMeta[idx * 4 + 2]   = -1.0;  // <0 = встроенная тьма чёрной дыры (работает всегда)
       this._zoneMeta[idx * 4 + 3]   = (h % 997) / 997;
       this._zoneCol[idx * 3]        = 0.02;
       this._zoneCol[idx * 3 + 1]    = 0.03;
       this._zoneCol[idx * 3 + 2]    = 0.05;
     }
+    if (rebuildSdf) this._zoneSdfDirty = true;
 
     const luminous = combined.filter(s => s.starClass !== "blackHole");
     const ranked = luminous.slice().sort((a, b) => ((b.capital ? 20 : 0) + (b.key ? 10 : 0) + (b.prot ? 3 : 0)) - ((a.capital ? 20 : 0) + (a.key ? 10 : 0) + (a.prot ? 3 : 0))).slice(0, MAX_LIGHTS);
@@ -1042,6 +1123,20 @@ export class HololithWebGL {
       this._lightCol[i * 3 + 1] = col[1];
       this._lightCol[i * 3 + 2] = col[2];
     }
+  }
+
+  /** Живое 60 FPS превью плотности отдельной зоны при перетягивании ползунка (без пересборки SDF). */
+  setZoneDensityPreview(zoneId, density) {
+    if (!zoneId || !this._zoneIds?.length) return false;
+    const d = Math.max(0.15, Math.min(2.2, Number(density) || 1.0));
+    let hit = false;
+    for (let i = 0; i < this._zoneIds.length; i++) {
+      if (this._zoneIds[i] === zoneId) {
+        this._zoneMeta[i * 4 + 2] = d;
+        hit = true;
+      }
+    }
+    return hit;
   }
 
   _ensureStars(cw, ch, vis) {
@@ -1076,6 +1171,15 @@ export class HololithWebGL {
     const diskScale = Math.max(cw, ch) * 0.68;
     const aspect = cam.vw / cam.vh;
 
+    // Обновляем 2D-array текстуру масок зон (SDF) только при изменении вершин полигонов
+    if (this._zoneSdfDirty && this.zoneMaskTex) {
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.zoneMaskTex);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 0, ZONE_SDF_SIZE, ZONE_SDF_SIZE, MAX_ZONES, gl.RED, gl.UNSIGNED_BYTE, this._zoneSdfBuf);
+      this._zoneSdfDirty = false;
+    }
+
     // 1. Рендер сцены в HDR offscreen FBO
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboScene.fbo);
     gl.viewport(0, 0, this.width, this.height);
@@ -1087,6 +1191,9 @@ export class HololithWebGL {
     const pg = this.progs.galaxy;
     gl.useProgram(pg.prog);
     gl.bindVertexArray(this.emptyVao);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.zoneMaskTex);
+    gl.uniform1i(pg.u.uZoneMask, 0);
     gl.uniform3fv(pg.u.uCamEye, cam.eye);
     gl.uniform3fv(pg.u.uCamFwd, cam.forward);
     gl.uniform3fv(pg.u.uCamRight, cam.right);
@@ -1141,6 +1248,9 @@ export class HololithWebGL {
     const ps = this.progs.star;
     gl.useProgram(ps.prog);
     gl.bindVertexArray(this.starVao);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.zoneMaskTex);
+    gl.uniform1i(ps.u.uZoneMask, 0);
     gl.uniformMatrix4fv(ps.u.uViewProj, false, cam.viewProj);
     gl.uniform1f(ps.u.uDpr, effDpr);
     gl.uniform1f(ps.u.uTime, timeSec);
@@ -1280,6 +1390,7 @@ export class HololithWebGL {
     if (this.emptyVao) gl.deleteVertexArray(this.emptyVao);
     if (this.starVao) gl.deleteVertexArray(this.starVao);
     if (this.starVbo) gl.deleteBuffer(this.starVbo);
+    if (this.zoneMaskTex) { gl.deleteTexture(this.zoneMaskTex); this.zoneMaskTex = null; }
     this.gl = null;
   }
 }

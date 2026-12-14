@@ -49,13 +49,24 @@ export const PALETTE = [
   "#8a7a3e", "#6e4a5e", "#5a6e4a", "#8e6a3a", "#4e6a6e"
 ];
 
+export const ZONE_PALETTE = [
+  { hex: "#9844e8", label: "Фиолет Имматериума" },
+  { hex: "#d6366e", label: "Багровый Цикатрикс" },
+  { hex: "#3aa4d8", label: "Ионная лазурь" },
+  { hex: "#58b848", label: "Изумруд ксеносов" },
+  { hex: "#c8242e", label: "Кровь Кхорна" },
+  { hex: "#d88a28", label: "Янтарь карантина" },
+  { hex: "#5e52d8", label: "Индиго Тзинча" },
+  { hex: "#5e6a7c", label: "Пепел пустоты" }
+];
+
 export const ZONE_KINDS = {
-  warpstorm: { label: "Варп-шторм",          short: "Варп-шторм",      color: "#6e3a86", icon: "fa-hurricane" },
-  nebula:    { label: "Туманность",          short: "Туманность",      color: "#3e6a86", icon: "fa-cloud" },
-  void:      { label: "Мёртвая пустота",     short: "Мёртвая пустота", color: "#6c7686", icon: "fa-circle-half-stroke" },
-  xenos:     { label: "Территория ксеносов", short: "Ксеносы",         color: "#5a7a2e", icon: "fa-dragon" },
-  chaos:     { label: "Владения Хаоса",      short: "Хаос",            color: "#8e1b24", icon: "fa-skull" },
-  hazard:    { label: "Запретная зона",      short: "Запретная зона",  color: "#8a5a1e", icon: "fa-triangle-exclamation" }
+  warpstorm: { label: "Варп-шторм",          short: "Варп-шторм",      color: "#9844e8", icon: "fa-hurricane" },
+  nebula:    { label: "Туманность",          short: "Туманность",      color: "#3aa4d8", icon: "fa-cloud" },
+  void:      { label: "Мёртвая пустота",     short: "Пустота",         color: "#6c7686", icon: "fa-circle-half-stroke" },
+  xenos:     { label: "Территория ксеносов", short: "Ксеносы",         color: "#58b848", icon: "fa-dragon" },
+  chaos:     { label: "Владения Хаоса",      short: "Хаос",            color: "#c8242e", icon: "fa-skull" },
+  hazard:    { label: "Запретная зона",      short: "Карантин",        color: "#d88a28", icon: "fa-triangle-exclamation" }
 };
 
 export const ROUTE_KINDS = {
@@ -66,20 +77,21 @@ export const ROUTE_KINDS = {
 };
 
 export const TOOLS = [
-  { key: "select",    group: "nav", icon: "fa-arrow-pointer", short: "Выбор / сдвиг",  label: "Выбирать элементы и перетаскивать системы и подписи" },
-  { key: "system",    group: "add", icon: "fa-sun",           short: "Система",        label: "Поставить новую или неразмещённую звёздную систему" },
-  { key: "route",     group: "add", icon: "fa-route",         short: "Варп-маршрут",   label: "Соединить две звёздные системы варп-маршрутом" },
-  { key: "subsector", group: "add", icon: "fa-vector-square", short: "Субсектор",      label: "Нарисовать область субсектора по точкам" },
-  { key: "zone",      group: "add", icon: "fa-hurricane",     short: "Зона / угроза",  label: "Нарисовать варп-шторм, туманность, территорию ксеносов…" },
-  { key: "sector",    group: "add", icon: "fa-draw-polygon",  short: "Контур сектора", label: "Нарисовать внешнюю границу сектора" },
-  { key: "label",     group: "add", icon: "fa-font",          short: "Подпись",        label: "Добавить картографическую пометку на карту" },
-  { key: "erase",     group: "nav", icon: "fa-eraser",        short: "Ластик",         label: "Удалить элемент карты по клику" }
+  { key: "select",    group: "main", keycap: "V", icon: "fa-arrow-pointer", short: "Выбор",     label: "Выделять, перетаскивать объекты и править контуры (V)" },
+  { key: "erase",     group: "main", keycap: "X", icon: "fa-eraser",        short: "Ластик",    label: "Удалить любой объект по клику (X)" },
+  { key: "system",    group: "main", keycap: "S", icon: "fa-sun",           short: "Система",   label: "Создать или поставить звёздную систему на карту (S)" },
+  { key: "route",     group: "main", keycap: "R", icon: "fa-route",         short: "Маршрут",   label: "Соединить две системы варп-маршрутом (R)" },
+  { key: "zone",      group: "main", keycap: "Z", icon: "fa-hurricane",     short: "Зона",      label: "Нарисовать варп-шторм, туманность, пустоту, ксено-зону (Z)" },
+  { key: "subsector", group: "main", keycap: "U", icon: "fa-vector-square", short: "Субсектор", label: "Нарисовать область субсектора (U)" },
+  { key: "sector",    group: "main", keycap: "B", icon: "fa-draw-polygon",  short: "Сектор",    label: "Нарисовать внешнюю границу сектора (B)" },
+  { key: "label",     group: "main", keycap: "T", icon: "fa-font",          short: "Подпись",   label: "Поставить текстовую пометку на карту (T)" }
 ];
 
 // ── Состояние шторки (клиентское) ────────────────────────────────────────
 export const D = {
   open: false, tab: "map", edit: false, tool: "select", sel: null,
   atlasId: "", zoneKind: "warpstorm", routeKind: "stable",
+  drawMode: "brush", brushWidth: 56, zoneDensity: 1.0,
   view: fitViewRect({ width: W, height: H }), pts: [], routeFrom: null,
   editShape: null, placing: null, search: "", cursor: null, drag: null,
   layer: "sector", sysId: null, body: null, prevView: null,   // слой системы (приближение к звезде)

@@ -14,6 +14,7 @@ export function mountMathGame(stage, puzzle, api) {
   let idx = 0;
   let mistakes = 0;
   let eliminated = new Set();
+  let hintChoicesShown = false;
 
   const render = () => {
     const cur = puzzle.items[idx];
@@ -24,6 +25,14 @@ export function mountMathGame(stage, puzzle, api) {
     const lives = Array.from({ length: puzzle.maxMistakes }, (_, i) =>
       `<i class="fa-solid fa-heart hk-life ${i < (puzzle.maxMistakes - mistakes) ? "on" : "off"}"></i>`
     ).join("");
+    const showChoices = !puzzle.manualOnly || hintChoicesShown;
+    const choicesHtml = showChoices
+      ? `<div class="hk-math-choices">
+          ${cur.choices.map(ch => `
+            <button type="button" class="hk-math-opt ${eliminated.has(ch) ? "is-elim" : ""}" data-math-opt="${ch}" ${eliminated.has(ch) ? "disabled" : ""}>${ch}</button>
+          `).join("")}
+        </div>`
+      : `<div class="hk-math-manual-note"><i class="fa-solid fa-terminal"></i> Режим Механикум / СШК: быстрые варианты скрыты — введите точный ответ с клавиатуры и нажмите Enter.</div>`;
 
     stage.innerHTML = `
       <div class="hk-math">
@@ -41,11 +50,7 @@ export function mountMathGame(stage, puzzle, api) {
           <input type="number" class="hk-math-input" data-math-inp placeholder="Введите ответ и нажмите Enter…" autocomplete="off"/>
           <button type="submit" class="hk-btn primary"><i class="fa-solid fa-check"></i> Ввод</button>
         </form>
-        <div class="hk-math-choices">
-          ${cur.choices.map(ch => `
-            <button type="button" class="hk-math-opt ${eliminated.has(ch) ? "is-elim" : ""}" data-math-opt="${ch}" ${eliminated.has(ch) ? "disabled" : ""}>${ch}</button>
-          `).join("")}
-        </div>
+        ${choicesHtml}
       </div>
     `;
 
@@ -61,6 +66,7 @@ export function mountMathGame(stage, puzzle, api) {
         hackSfx.good();
         idx++;
         eliminated = new Set();
+        hintChoicesShown = false;
         if (idx >= puzzle.count) {
           api.finish(true, `Все ${puzzle.count} контрольных сумм подтверждены (ошибок: ${mistakes}).`);
           return;
@@ -101,7 +107,8 @@ export function mountMathGame(stage, puzzle, api) {
       const cur = puzzle.items[idx];
       if (!cur) return false;
       const wrong = cur.choices.filter(c => c !== cur.answer && !eliminated.has(c));
-      if (!wrong.length) return false;
+      if (!wrong.length && (!puzzle.manualOnly || hintChoicesShown)) return false;
+      hintChoicesShown = true;
       for (const w of wrong.slice(0, 2)) eliminated.add(w);
       hackSfx.hint();
       render();
@@ -171,14 +178,19 @@ export function mountWordsGame(stage, puzzle, api) {
       .map(w => `<span class="hk-wchip"><i class="fa-solid fa-check"></i> ${esc(w.full)}</span>`)
       .join("");
 
+    const isDense = puzzle.columns.some(col => col.length >= 8);
+    const hintText = puzzle.decoyCount > 0
+      ? `Перетащите фрагмент слева направо (или кликайте по колонкам). <b>Внимание:</b> в колонках скрыты <b>${puzzle.decoyCount}</b> ложных фрагментов скрап-кода (обманок)!`
+      : `Перетащите фрагмент слева направо на подходящую часть слова (или кликайте по колонкам слева направо).`;
+
     stage.innerHTML = `
-      <div class="hk-words">
+      <div class="hk-words ${isDense ? "is-dense" : ""}">
         <div class="hk-subbar">
           <span class="hk-counter">СОБРАНО <b>${solvedIds.size}</b> / ${puzzle.wordCount}</span>
           <div class="hk-wpreview">${previewTokens}</div>
           <span class="hk-lives" data-tooltip="Допустимые ошибки">${lives}</span>
         </div>
-        <div class="hk-words-hint">Перетащите фрагмент слева направо на подходящую часть слова (или кликайте по колонкам слева направо).</div>
+        <div class="hk-words-hint">${hintText}</div>
         <div class="hk-words-grid cols-${puzzle.colCount}">
           ${puzzle.columns.map((col, ci) => `
             <div class="hk-wcol" data-col="${ci}">
@@ -189,7 +201,7 @@ export function mountWordsGame(stage, puzzle, api) {
                   const isSel = chain[ci] === e.wordId;
                   const canDrag = !isSolved && ci < puzzle.colCount - 1;
                   return `<button type="button"
-                    class="hk-wfrag ${isSolved ? "is-solved" : ""} ${isSel ? "is-sel" : ""}"
+                    class="hk-wfrag ${isSolved ? "is-solved" : ""} ${isSel ? "is-sel is-selected" : ""}"
                     data-wcol="${ci}" data-wid="${esc(e.wordId)}"
                     draggable="${canDrag ? "true" : "false"}"
                     ${isSolved ? "disabled" : ""}>
@@ -249,22 +261,22 @@ export function mountWordsGame(stage, puzzle, api) {
 
       btn.addEventListener("dragend", () => {
         btn.classList.remove("is-dragging");
-        stage.querySelectorAll(".is-drop-over").forEach(el => el.classList.remove("is-drop-over"));
+        stage.querySelectorAll(".is-drop-over, .is-dragover").forEach(el => el.classList.remove("is-drop-over", "is-dragover"));
       });
 
       btn.addEventListener("dragover", (ev) => {
         if (!dragState) return;
         if (ci === dragState.col + 1) {
           ev.preventDefault();
-          btn.classList.add("is-drop-over");
+          btn.classList.add("is-drop-over", "is-dragover");
         }
       });
 
-      btn.addEventListener("dragleave", () => btn.classList.remove("is-drop-over"));
+      btn.addEventListener("dragleave", () => btn.classList.remove("is-drop-over", "is-dragover"));
 
       btn.addEventListener("drop", (ev) => {
         ev.preventDefault();
-        btn.classList.remove("is-drop-over");
+        btn.classList.remove("is-drop-over", "is-dragover");
         if (!dragState || ci !== dragState.col + 1) return;
         const nextIds = [...dragState.ids, wid];
         dragState = null;
