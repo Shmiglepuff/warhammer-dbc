@@ -6,6 +6,7 @@ import { resolveCultureFx } from "../../constants/legions.mjs";
 import { nlOrigin, nlCreationExtras } from "../../nightlords/chargen.mjs";
 import { ruTalentString, ruTalentEntry } from "../../sheets/character/shared.mjs";
 import { describeTalentEntry } from "../../sheets/character/talent-describe.mjs";
+import { talentTooltipText, renderTalentChipsHtml } from "./tooltips.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { freeTalentPoolOptions } from "./constants.mjs";
 import { FLAT_SKILL_EN, GROUP_SKILL_EN, parseBonusSkillSlot, sortWeaponTrainingOpts } from "./choice-helpers.mjs";
@@ -248,7 +249,8 @@ export class CharGenTrainingMixin {
       const checked = selected.has(o.enName);
       const limited = !checked && selected.size >= cap;
       const hidden = Boolean(q && !o.search.includes(q));
-      return `<label class="cg-gear-option cg-ft-opt ${checked ? "on" : ""} ${limited ? "limited" : ""}" data-search="${esc(o.search)}"${hidden ? " hidden" : ""} data-tooltip="${esc(o.benefit)}">
+      const tip = talentTooltipText(o.enName, o) || o.benefit;
+      return `<label class="cg-gear-option cg-ft-opt ${checked ? "on" : ""} ${limited ? "limited" : ""}" data-search="${esc(o.search)}"${hidden ? " hidden" : ""} data-tooltip="${esc(tip)}">
         <input type="checkbox" data-free-talent="${tab}:${esc(o.enName)}" ${checked ? "checked" : ""} ${limited ? "disabled" : ""}/>
         <span class="cg-gear-option-text"><b>${esc(o.ruName)}</b><small>${esc(o.folder)}${o.requirement && o.requirement !== "Нет" ? ` · Треб.: ${esc(o.requirement)}` : ""}</small></span>
         <i class="fa-solid fa-check"></i>
@@ -308,11 +310,11 @@ export class CharGenTrainingMixin {
     };
     const fixedTalents = talentPlan.fixed.map((value, i) => ({
       label: ruTalentEntry(value),
-      tip: talentPlan.fixedInfo?.[i]?.benefit || describeTalentEntry(value)?.benefit || ""
+      tip: talentTooltipText(value, talentPlan.fixedInfo?.[i])
     }));
     const pickedTalentRows = [...talentPicks, ...freeTalents].map(value => ({
       label: ruTalentEntry(value),
-      tip: describeTalentEntry(value)?.benefit || ""
+      tip: talentTooltipText(value)
     }));
     const psyBudget = this._psyGrant(), psySpent = this._psySpent();
     const psyPicks = (this._psyOptions || []).filter(option => (this.S.psyPicks || []).includes(option.id));
@@ -456,14 +458,16 @@ export class CharGenTrainingMixin {
           : "";
         const preview = this._talentPreviewHtml(choice, picked);
         const previewTag = preview.replace('<div class="cg-talent-info">', `<div class="cg-talent-info" data-talent-preview="${i}">`);
-        return `<div class="cg-training-choice ${wMeta ? "wild " : ""}${done ? "is-done" : ""} has-preview"><label><span><b>${esc(ruTalentString(choice.raw))}${wMeta ? ` <em class="cg-slot-count">${orFilled}/${wMeta.count}</em>` : ""}</b><small>Выберите один вариант${wMeta ? ` и уточните ${wMeta.count} специализ.` : ""}</small></span>
+        const choiceTitleHtml = renderTalentChipsHtml(choice.options, { joinWith: "или" }) || esc(ruTalentString(choice.raw));
+        return `<div class="cg-training-choice ${wMeta ? "wild " : ""}${done ? "is-done" : ""} has-preview"><label><span><b>${choiceTitleHtml}${wMeta ? ` <em class="cg-slot-count">${orFilled}/${wMeta.count}</em>` : ""}</b><small>Выберите один вариант${wMeta ? ` и уточните ${wMeta.count} специализ.` : ""}</small></span>
           <select data-talent-choice="${i}">${choice.options.map(option => `<option value="${esc(option)}" ${picked === option ? "selected" : ""}>${esc(ruTalentEntry(option))}</option>`).join("")}</select></label>${wildSlotsHtml}${previewTag}</div>`;
       }
       const curVals = S.talentChoices[i] || [];
       const filled = Array.from({ length: choice.count }, (_, slot) => String(curVals[slot] || "").trim()).filter(Boolean).length;
       const isWeaponTraining = /^weapon\s+training\b|оружейн.*тренировк/i.test(String(choice.base || ""));
       const sortedOpts = (choice.opts?.length && isWeaponTraining) ? sortWeaponTrainingOpts(choice.opts, S.raceKey) : choice.opts;
-      return `<div class="cg-training-choice wild has-preview ${filled >= choice.count ? "is-done" : ""}"><span><b>${esc(ruTalentEntry(choice.base))} <em class="cg-slot-count">${filled}/${choice.count}</em></b><small>Свободные специализации · ${choice.count}</small></span><div class="cg-training-slots">
+      const baseTip = talentTooltipText(choice.base, choice.baseInfo);
+      return `<div class="cg-training-choice wild has-preview ${filled >= choice.count ? "is-done" : ""}"><span><b${baseTip ? ` data-tooltip="${esc(baseTip)}"` : ""}>${esc(ruTalentEntry(choice.base))} <em class="cg-slot-count">${filled}/${choice.count}</em></b><small>Свободные специализации · ${choice.count}</small></span><div class="cg-training-slots">
         ${Array.from({ length: choice.count }, (_, slot) => sortedOpts?.length
           ? `<select data-talent-wild="${i}:${slot}"><option value="">— Выберите —</option>${sortedOpts.map(option => `<option value="${esc(option)}" ${curVals[slot] === option ? "selected" : ""}>${esc(option)}</option>`).join("")}</select>`
           : `<input type="text" data-talent-wild="${i}:${slot}" value="${esc(curVals[slot] || "")}" placeholder="Специализация ${slot + 1}" autocomplete="off"/>`).join("")}</div>${this._talentPreviewHtml(choice)}</div>`;

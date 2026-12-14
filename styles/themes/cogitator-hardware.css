@@ -215,6 +215,180 @@ html.wh-mode-violet .wh-cog .cbx-loc b {
   text-shadow: 0 0 10px rgba(179, 120, 255, 0.55), 0 2px 3px #000 !important;
 }
 
+/* Подтип «Розовый неон» — ярко-розовый люминофор когитатора */
+html.wh-mode-pink,
+html.wh-mode-pink[data-wh-screen-mode="pink"] {
+  --hw-crt:      #ff6eb8;
+  --hw-crt-hi:   #ffd6eb;
+  --hw-crt-dim:  #cc7ea8;
+  --hw-crt-glow: rgba(255, 110, 184, 0.44);
+  --hw-crt-bg:   rgba(48, 10, 32, 0.48);
+  --hw-wire-flt: hue-rotate(172deg) saturate(1.28) brightness(1.06);
+  --rt-acc:      #ff6eb8;
+  --rt-acc-hi:   #ffd6eb;
+  --rt-acc-glow: rgba(255, 110, 184, 0.42);
+  --rt-crt-edge: rgba(255, 110, 184, 0.38);
+  --u-acc:       #ff6eb8;
+  --u-acc-hi:    #ffd6eb;
+  --u-glow:      rgba(255, 110, 184, 0.44);
+  --wh-cg-accent:#ffd6eb;
+}
+html.wh-mode-pink .application.wh-cog.wh-cog > .window-content {
+  background:
+    radial-gradient(ellipse at 24% 0%, rgba(255, 110, 184, 0.12), transparent 52%),
+    linear-gradient(180deg, #1a0813 0%, #12050d 50%, #090206 100%) !important;
+}
+html.wh-mode-pink .wh-cog .stx-total,
+html.wh-mode-pink .wh-cog .cbx-loc b {
+  color: #ffdef0 !important;
+  text-shadow: 0 0 10px rgba(255, 110, 184, 0.55), 0 2px 3px #000 !important;
+}
+
+/* Подтип «Синий кобальт» — глубокий корабельный синий когитатор */
+html.wh-mode-blue,
+html.wh-mode-blue[data-wh-screen-mode="blue"] {
+  --hw-crt:      #4d8eff;
+  --hw-crt-hi:   #d0e2ff;
+  --hw-crt-dim:  #7396cf;
+  --hw-crt-glow: rgba(77, 142, 255, 0.44);
+  --hw-crt-bg:   rgba(8, 20, 52, 0.50);
+  --hw-wire-flt: hue-rotate(72deg) saturate(1.24) brightness(1.08);
+  --rt-acc:      #4d8eff;
+  --rt-acc-hi:   #d0e2ff;
+  --rt-acc-glow: rgba(77, 142, 255, 0.42);
+  --rt-crt-edge: rgba(77, 142, 255, 0.38);
+  --u-acc:       #4d8eff;
+  --u-acc-hi:    #d0e2ff;
+  --u-glow:      rgba(77, 142, 255, 0.44);
+  --wh-cg-accent:#d0e2ff;
+}
+html.wh-mode-blue .application.wh-cog.wh-cog > .window-content {
+  background:
+    radial-gradient(ellipse at 24% 0%, rgba(77, 142, 255, 0.12), transparent 52%),
+    linear-gradient(180deg, #081022 0%, #050a17 50%, #02050c 100%) !important;
+}
+html.wh-mode-blue .wh-cog .stx-total,
+html.wh-mode-blue .wh-cog .cbx-loc b {
+  color: #d6e6ff !important;
+  text-shadow: 0 0 10px rgba(77, 142, 255, 0.55), 0 2px 3px #000 !important;
+}
+
+/* Подтип «Пурпур / Фуксия» — насыщенная кибер-фуксия */
+html.wh-mode-magenta,
+html.wh-mode-magenta[data-wh-screen-mode="magenta"] {
+  --hw-crt:      #e854e0;
+  --hw-crt-hi:   #ffd4fc;
+  --hw-crt-dim:  #bf7aba;
+  --hw-crt-glow: rgba(232, 84, 224, 0.44);
+  --hw-crt-bg:   rgba(44, 10, 48, 0.48);
+  --hw-wire-flt: hue-rotate(152deg) saturate(1.28) brightness(1.06);
+  --rt-acc:      #e854e0;
+  --rt-acc-hi:   #ffd4fc;
+  --rt-acc-glow: rgba(232, 84, 224, 0.42);
+  --rt-crt-edge: rgba(232, 84, 224, 0.38);
+  --u-acc:       #e854e0;
+  --u-acc-hi:    #ffd4fc;
+  --u-glow:      rgba(232, 84, 224, 0.44);
+  --wh-cg-accent:#ffd4fc;
+}
+html.wh-mode-magenta .application.wh-cog.wh-cog > .window-content {
+  background:
+    radial-gradient(ellipse at 24% 0%, rgba(232, 84, 224, 0.12), transparent 52%),
+    linear-gradient(180deg, #17081a 0%, #100512 50%, #080209 100%) !important;
+}
+html.wh-mode-magenta .wh-cog .stx-total,
+html.wh-mode-magenta .wh-cog .cbx-loc b {
+  color: #ffdcfe !important;
+  text-shadow: 0 0 10px rgba(232, 84, 224, 0.55), 0 2px 3px #000 !important;
+}
+
+/* Подтип «Индиго» — сумеречный астральный индиго */
+html.wh-mode-indigo,
+html.wh-mode-indigo[data-wh-screen-mode="indigo"] {
+  --hw-crt:      #7c7eff;
+  --hw-crt-hi:   #d9daff;
+  --hw-crt-dim:  #898bc9;
+  --hw-crt-glow: rgba(124, 126, 255, 0.44);
+  --hw-crt-bg:   rgba(16, 16, 52, 0.48);
+  --hw-wire-flt: hue-rotate(94deg) saturate(1.22) brightness(1.08);
+  --rt-acc:      #7c7eff;
+  --rt-acc-hi:   #d9daff;
+  --rt-acc-glow: rgba(124, 126, 255, 0.42);
+  --rt-crt-edge: rgba(124, 126, 255, 0.38);
+  --u-acc:       #7c7eff;
+  --u-acc-hi:    #d9daff;
+  --u-glow:      rgba(124, 126, 255, 0.44);
+  --wh-cg-accent:#d9daff;
+}
+html.wh-mode-indigo .application.wh-cog.wh-cog > .window-content {
+  background:
+    radial-gradient(ellipse at 24% 0%, rgba(124, 126, 255, 0.12), transparent 52%),
+    linear-gradient(180deg, #0b0b20 0%, #070716 50%, #04040c 100%) !important;
+}
+html.wh-mode-indigo .wh-cog .stx-total,
+html.wh-mode-indigo .wh-cog .cbx-loc b {
+  color: #e0e1ff !important;
+  text-shadow: 0 0 10px rgba(124, 126, 255, 0.55), 0 2px 3px #000 !important;
+}
+
+/* Подтип «Бирюзовый» — ледяная бирюза ауспекса */
+html.wh-mode-teal,
+html.wh-mode-teal[data-wh-screen-mode="teal"] {
+  --hw-crt:      #36e6c4;
+  --hw-crt-hi:   #c2fff3;
+  --hw-crt-dim:  #66b8a8;
+  --hw-crt-glow: rgba(54, 230, 196, 0.42);
+  --hw-crt-bg:   rgba(6, 38, 34, 0.48);
+  --hw-wire-flt: hue-rotate(18deg) saturate(1.18) brightness(1.08);
+  --rt-acc:      #36e6c4;
+  --rt-acc-hi:   #c2fff3;
+  --rt-acc-glow: rgba(54, 230, 196, 0.40);
+  --rt-crt-edge: rgba(54, 230, 196, 0.36);
+  --u-acc:       #36e6c4;
+  --u-acc-hi:    #c2fff3;
+  --u-glow:      rgba(54, 230, 196, 0.42);
+  --wh-cg-accent:#c2fff3;
+}
+html.wh-mode-teal .application.wh-cog.wh-cog > .window-content {
+  background:
+    radial-gradient(ellipse at 24% 0%, rgba(54, 230, 196, 0.11), transparent 52%),
+    linear-gradient(180deg, #071715 0%, #04100e 50%, #020807 100%) !important;
+}
+html.wh-mode-teal .wh-cog .stx-total,
+html.wh-mode-teal .wh-cog .cbx-loc b {
+  color: #ccfff5 !important;
+  text-shadow: 0 0 10px rgba(54, 230, 196, 0.55), 0 2px 3px #000 !important;
+}
+
+/* Подтип «Оранжевый» — кузнечный оранж Механикус */
+html.wh-mode-orange,
+html.wh-mode-orange[data-wh-screen-mode="orange"] {
+  --hw-crt:      #ff7f42;
+  --hw-crt-hi:   #ffd6bf;
+  --hw-crt-dim:  #c98863;
+  --hw-crt-glow: rgba(255, 127, 66, 0.44);
+  --hw-crt-bg:   rgba(48, 20, 8, 0.48);
+  --hw-wire-flt: hue-rotate(-116deg) saturate(1.36) brightness(1.06);
+  --rt-acc:      #ff7f42;
+  --rt-acc-hi:   #ffd6bf;
+  --rt-acc-glow: rgba(255, 127, 66, 0.42);
+  --rt-crt-edge: rgba(255, 127, 66, 0.38);
+  --u-acc:       #ff7f42;
+  --u-acc-hi:    #ffd6bf;
+  --u-glow:      rgba(255, 127, 66, 0.44);
+  --wh-cg-accent:#ffd6bf;
+}
+html.wh-mode-orange .application.wh-cog.wh-cog > .window-content {
+  background:
+    radial-gradient(ellipse at 24% 0%, rgba(255, 127, 66, 0.12), transparent 52%),
+    linear-gradient(180deg, #1a0d07 0%, #110804 50%, #080402 100%) !important;
+}
+html.wh-mode-orange .wh-cog .stx-total,
+html.wh-mode-orange .wh-cog .cbx-loc b {
+  color: #ffdecc !important;
+  text-shadow: 0 0 10px rgba(255, 127, 66, 0.55), 0 2px 3px #000 !important;
+}
+
 /* ── 2. Промышленный корпус когитатора: текстура, скобы, кабельные вводы, шестерня ── */
 .application.wh-cog.wh-cog {
   background-image:

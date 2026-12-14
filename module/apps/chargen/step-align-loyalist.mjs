@@ -13,6 +13,7 @@ import { esc } from "../../helpers/html.mjs";
 import { CH, STEPS, RACE_LOOK, ALIGNS, archGroupOf, walksPaths, requiredPathKeys } from "./constants.mjs";
 import { sysPath, archIcon, medal } from "./visuals.mjs";
 import { renderChoicePickersHtml } from "./step-origin.mjs";
+import { renderTalentChipsHtml, renderTraitChipHtml, describeTraitEntry } from "./tooltips.mjs";
 
 export class CharGenAlignLoyalistMixin {
   // ── II. Мировоззрение / Происхождение Аэльдари ───────────────────────────
@@ -149,12 +150,13 @@ export class CharGenAlignLoyalistMixin {
           ${a.requiredPath ? `<dt>Путь</dt><dd>${esc(a.requiredPath)}${walksPaths(S) ? this._pathNeedBadge(a) : ""}</dd>` : ""}
           ${a.skills ? `<dt>Навыки</dt><dd>${esc(this.sheet._ruSkills(a.skills))}</dd>` : ""}
           ${a.skillsNote ? `<dt></dt><dd class="note">${esc(a.skillsNote)}</dd>` : ""}
-          ${a.talents ? `<dt>Таланты</dt><dd>${esc(ruTalentString(a.talents))}</dd>` : ""}
+          ${a.talents ? `<dt>Таланты</dt><dd>${renderTalentChipsHtml(a.talents)}</dd>` : ""}
           ${a.talentsNote ? `<dt>${a.talents ? "" : "Таланты"}</dt><dd class="note">${esc(a.talentsNote)}</dd>` : ""}
           ${a.gear ? `<dt>Снаряжение</dt><dd>${esc(ruGearString(a.gear))}</dd>` : ""}
         </dl>
         ${archChoiceHtml}
-        ${a.trait ? `<div class="cg-boon"><h5><i class="fa-solid fa-star"></i>${esc(ruTraitEntry(a.trait.name))}</h5><p>${esc(a.trait.benefit || "")}</p></div>` : ""}
+        ${a.trait ? (() => { const trInfo = describeTraitEntry(a.trait); return `<div class="cg-boon"><h5><i class="fa-solid fa-star"></i>${esc(ruTraitEntry(a.trait.name))}</h5><p>${esc(trInfo.description || "")}</p></div>`; })() : ""}
+        ${a.extraTraits?.length ? `<h5>Доп. черты архетипа <em>${a.extraTraits.length}</em></h5><div class="cg-traits">${a.extraTraits.map(renderTraitChipHtml).join("")}</div>` : ""}
       ` : `<div class="cg-empty"><i class="fa-solid fa-hand-pointer"></i>Выберите архетип слева — здесь появится его полное описание.</div>`}</aside>
     </div>`;
   }

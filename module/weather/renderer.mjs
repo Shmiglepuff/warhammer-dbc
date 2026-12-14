@@ -141,6 +141,8 @@ export class CanvasWeatherRenderer {
     this.isolateFilter = null;
     this.pool = [];
     this.cfg = null;
+    this.layersCfg = [];
+    this._layerCounts = [];
     this.bounds = { x: 0, y: 0, width: 1000, height: 1000 };
     this._tickFn = null;
     this._flashTimer = 4.5;
@@ -162,6 +164,8 @@ export class CanvasWeatherRenderer {
     this._tickFn = null;
     this.pool = [];
     this.cfg = null;
+    this.layersCfg = [];
+    this._layerCounts = [];
     this._poolSig = "";
     this._liveSig = "";
     this._previewEnv = null;
@@ -217,7 +221,8 @@ export class CanvasWeatherRenderer {
 
     const env = this._previewEnv ?? readEnvForScene(canvas.scene);
     const fx = resolveEffectiveWeatherFx(env);
-    if (!fx.active) {
+    const layers = Array.isArray(fx.layers) && fx.layers.length ? fx.layers : (fx.active ? [fx] : []);
+    if (!fx.active || !layers.length) {
       const keepPreview = this._previewEnv;
       this.teardown();
       this._previewEnv = keepPreview;
@@ -226,20 +231,35 @@ export class CanvasWeatherRenderer {
 
     const rect = canvas.dimensions?.sceneRect || { x: 0, y: 0, width: canvas.dimensions?.width || 2000, height: canvas.dimensions?.height || 2000 };
     const areaMpx = Math.max(0.55, Math.min(4.0, (rect.width * rect.height) / 1_000_000));
-    const isCloud = fx.shape === "cloud" || fx.shape === "smoke";
-    const hardCap = isCloud ? 92 : 640;
-    const targetCount = Math.max(isCloud ? 6 : 16, Math.min(hardCap, Math.round(fx.densityPerMpx * areaMpx * _perfScale())));
+    const perf = _perfScale();
+    const multiScale = layers.length > 1 ? (1 / Math.pow(layers.length, 0.38)) : 1;
+    const rawCounts = layers.map(l => {
+      const isCloud = l.shape === "cloud" || l.shape === "smoke";
+      const cap = isCloud ? 92 : 640;
+      return Math.max(isCloud ? 6 : 16, Math.min(cap, Math.round(l.densityPerMpx * areaMpx * perf * multiScale)));
+    });
+    // Общий бюджет ≤ 640 частиц для стабильных 60 FPS при 2–6 одновременных условиях
+    const totalRaw = rawCounts.reduce((s, n) => s + n, 0);
+    const totalCap = 640;
+    const counts = totalRaw > totalCap
+      ? rawCounts.map((n, idx) => {
+          const isCloud = layers[idx].shape === "cloud" || layers[idx].shape === "smoke";
+          return Math.max(isCloud ? 4 : 12, Math.round((n / totalRaw) * totalCap));
+        })
+      : rawCounts;
 
     const poolSig = [
-      canvas.scene.id, fx.shape,
+      canvas.scene.id,
+      layers.map(l => l.shape).join("+"),
       Math.round(rect.x), Math.round(rect.y), Math.round(rect.width), Math.round(rect.height)
     ].join("|");
-    const liveSig = [
-      fx.type, fx.colorHex, fx.secondaryColorInt, fx.lifetimeSec, fx.speedPx, fx.sizePx, fx.opacity, fx.angleDeg, fx.flash ? 1 : 0
-    ].join("|");
+    const liveSig = layers.map(l => [
+      l.type, l.colorHex, l.secondaryColorInt, l.lifetimeSec, l.speedPx, l.sizePx, l.opacity, l.angleDeg, l.flash ? 1 : 0
+    ].join(",")).join("|");
 
     this.bounds = { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
     this.cfg = fx;
+    this.layersCfg = layers;
 
     const freshlyMounted = !this.root || this.root.destroyed;
     if (freshlyMounted) {
@@ -251,12 +271,21 @@ export class CanvasWeatherRenderer {
     if (poolSig !== this._poolSig || freshlyMounted) {
       this._poolSig = poolSig;
       this._liveSig = liveSig;
-      this._rebuildPool(PIXI, fx, targetCount);
+      this._layerCounts = counts;
+      this._rebuildMultiPool(PIXI, layers, counts);
     } else {
-      if (targetCount !== this.pool.length) this._resizePool(PIXI, fx, targetCount);
+      const countsChanged = counts.length !== this._layerCounts.length || counts.some((c, i) => c !== this._layerCounts[i]);
+      if (countsChanged) {
+        this._layerCounts = counts;
+        if (layers.length === 1) {
+          this._resizePool(PIXI, layers[0], counts[0], 0);
+        } else {
+          this._resizeMultiPool(PIXI, layers, counts);
+        }
+      }
       if (liveSig !== this._liveSig) {
         this._liveSig = liveSig;
-        this._applyLiveParams(fx);
+        this._applyLiveParamsMulti(layers);
       }
     }
 
@@ -313,7 +342,7 @@ export class CanvasWeatherRenderer {
     if (canvas?.primary) canvas.primary.sortDirty = true;
   }
 
-  _createParticle(PIXI, tex, fx, index) {
+  _createParticle(PIXI, tex, fx, index, layerIdx = 0) {
     const sp = new PIXI.Sprite(tex);
     sp.anchor.set(0.5);
     const isSecondary = fx.secondaryColorInt !== fx.colorInt && (index % 4 === 0);
@@ -324,6 +353,8 @@ export class CanvasWeatherRenderer {
 
     const p = {
       sprite: sp,
+      layerIdx,
+      fx,
       x: 0, y: 0, vx: 0, vy: 0,
       age: 0, life: 1,
       baseAlpha: fx.opacity,
@@ -345,7 +376,7 @@ export class CanvasWeatherRenderer {
     return p;
   }
 
-  _rebuildPool(PIXI, fx, count) {
+  _rebuildMultiPool(PIXI, layers, counts) {
     if (!this.particlesLayer) return;
     const old = this.particlesLayer.removeChildren();
     for (const c of old) {
@@ -353,17 +384,51 @@ export class CanvasWeatherRenderer {
     }
     this.pool = [];
 
-    const tex = _getParticleTexture(fx.shape);
-    if (!tex) return;
-
-    for (let i = 0; i < count; i++) {
-      this.pool.push(this._createParticle(PIXI, tex, fx, i));
+    for (let li = 0; li < layers.length; li++) {
+      const lfx = layers[li];
+      const tex = _getParticleTexture(lfx.shape);
+      if (!tex) continue;
+      const cnt = counts[li] || 0;
+      for (let i = 0; i < cnt; i++) {
+        this.pool.push(this._createParticle(PIXI, tex, lfx, i, li));
+      }
     }
 
-    this._syncFlashGfx(fx);
+    const flashFx = layers.find(l => l.flash) || layers[0];
+    this._syncFlashGfx(flashFx);
   }
 
-  _resizePool(PIXI, fx, targetCount) {
+  _resizeMultiPool(PIXI, layers, counts) {
+    if (!this.particlesLayer) return;
+    const nextPool = [];
+    for (let li = 0; li < layers.length; li++) {
+      const lfx = layers[li];
+      const target = counts[li] || 0;
+      const existing = this.pool.filter(p => (p.layerIdx ?? 0) === li);
+      if (existing.length > target) {
+        const keep = existing.slice(0, target);
+        const drop = existing.slice(target);
+        for (const p of drop) {
+          try {
+            p.sprite.parent?.removeChild?.(p.sprite);
+            p.sprite.destroy({ children: false, texture: false, baseTexture: false });
+          } catch { /* ignore */ }
+        }
+        nextPool.push(...keep);
+      } else {
+        nextPool.push(...existing);
+        const tex = _getParticleTexture(lfx.shape);
+        if (tex) {
+          for (let i = existing.length; i < target; i++) {
+            nextPool.push(this._createParticle(PIXI, tex, lfx, i, li));
+          }
+        }
+      }
+    }
+    this.pool = nextPool;
+  }
+
+  _resizePool(PIXI, fx, targetCount, layerIdx = 0) {
     if (!this.particlesLayer) return;
     const cur = this.pool.length;
     if (targetCount < cur) {
@@ -378,7 +443,7 @@ export class CanvasWeatherRenderer {
       const tex = _getParticleTexture(fx.shape);
       if (!tex) return;
       for (let i = cur; i < targetCount; i++) {
-        this.pool.push(this._createParticle(PIXI, tex, fx, i));
+        this.pool.push(this._createParticle(PIXI, tex, fx, i, layerIdx));
       }
     }
   }
@@ -420,14 +485,17 @@ export class CanvasWeatherRenderer {
     p.sprite.scale.set(p.baseScaleX, p.baseScaleY);
   }
 
-  _applyLiveParams(fx) {
+  _applyLiveParamsMulti(layers) {
     for (let i = 0, n = this.pool.length; i < n; i++) {
       const p = this.pool[i];
+      const lfx = layers[p.layerIdx ?? 0] || layers[0];
+      p.fx = lfx;
       const frac = p.life > 0 ? Math.min(0.99, p.age / p.life) : 0;
-      this._applyParticleMotionAndStyle(p, fx);
+      this._applyParticleMotionAndStyle(p, lfx);
       p.age = frac * p.life;
     }
-    this._syncFlashGfx(fx);
+    const flashFx = layers.find(l => l.flash) || layers[0];
+    this._syncFlashGfx(flashFx);
   }
 
   _syncFlashGfx(fx) {
@@ -565,20 +633,22 @@ export class CanvasWeatherRenderer {
     const dt = Math.min(0.08, Math.max(0.001, (Number(deltaMS) || 16.6) / 1000));
     const fx = this.cfg;
     const b = this.bounds;
-    const pad = Math.min(280, Math.max(48, fx.sizePx * 0.8));
-    const minX = b.x - pad, maxX = b.x + b.width + pad;
-    const minY = b.y - pad, maxY = b.y + b.height + pad;
-    const spanX = maxX - minX, spanY = maxY - minY;
-    const wobble = fx.wobble || 0;
-    const isCloud = fx.shape === "cloud" || fx.shape === "smoke";
 
     for (let i = 0, n = this.pool.length; i < n; i++) {
       const p = this.pool[i];
+      const pfx = p.fx || fx;
       p.age += dt;
       if (p.age >= p.life) {
-        this._resetParticle(p, fx, false);
+        this._resetParticle(p, pfx, false);
         continue;
       }
+
+      const pad = Math.min(280, Math.max(48, pfx.sizePx * 0.8));
+      const minX = b.x - pad, maxX = b.x + b.width + pad;
+      const minY = b.y - pad, maxY = b.y + b.height + pad;
+      const spanX = maxX - minX, spanY = maxY - minY;
+      const wobble = pfx.wobble || 0;
+      const isCloud = pfx.shape === "cloud" || pfx.shape === "smoke";
 
       const sway = wobble ? Math.sin(p.age * (isCloud ? 0.55 : 2.2) + p.phase) * wobble : 0;
       p.x += (p.vx + sway) * dt;
@@ -606,7 +676,8 @@ export class CanvasWeatherRenderer {
     }
 
     // Лёгкие вспышки молнии (гроза) или варп-разрядов
-    if (fx.flash && this.flashGfx) {
+    const flashLayer = this.layersCfg?.find?.(l => l.flash) || (fx.flash ? fx : null);
+    if (flashLayer && this.flashGfx) {
       if (this._flashAlpha > 0) {
         this._flashAlpha = Math.max(0, this._flashAlpha - dt * 1.45);
         this.flashGfx.alpha = this._flashAlpha;
@@ -614,7 +685,7 @@ export class CanvasWeatherRenderer {
       } else {
         this._flashTimer -= dt;
         if (this._flashTimer <= 0) {
-          this._flashAlpha = fx.type === "warp" ? 0.15 : 0.2;
+          this._flashAlpha = flashLayer.type === "warp" ? 0.15 : 0.2;
           this.flashGfx.alpha = this._flashAlpha;
           this.flashGfx.visible = true;
           this._flashTimer = 5.5 + Math.random() * 8.5;

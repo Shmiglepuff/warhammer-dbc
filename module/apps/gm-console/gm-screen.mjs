@@ -5,7 +5,7 @@
 import { veilShift, sceneVeilTotal } from "../../helpers/veil-state.mjs";
 import { LIGHT, sceneState, applyNightToScenes } from "../../nightlords/core.mjs";
 import { readEnvForScene } from "../../constants/scene-nexus.mjs";
-import { envView } from "../../constants/environment.mjs";
+import { envView, toggleWeatherKey } from "../../constants/environment.mjs";
 import {
   isWeatherPenaltiesEnabled,
   listSceneShelterRegions,
@@ -195,6 +195,7 @@ export class GmScreen extends BaseApp {
     const night = scene ? sceneState(scene) : { terror: 0, light: "normal" };
     let sceneEnvLabel = "20°C · Ясно";
     let wxCurKey = "clear";
+    let wxActiveKeys = new Set(["clear"]);
     let wxShortLabel = "Ясно";
     let wxBarIcon = "fa-sun";
     let wxFxActive = false;
@@ -220,7 +221,13 @@ export class GmScreen extends BaseApp {
           const tVal = ev.temp?.value ?? 20;
           const wLbl = ev.weather?.label || "Ясно";
           wxCurKey = ev.weather?.key || "clear";
-          wxShortLabel = wLbl.length > 12 ? `${wLbl.slice(0, 11)}…` : wLbl;
+          wxActiveKeys = new Set(ev.weather?.keys || [wxCurKey]);
+          if (ev.weather?.multi) {
+            const firstShort = (ev.weather.items?.[0]?.label || wLbl).split(/\s*\/\s*/)[0];
+            wxShortLabel = `${firstShort} +${ev.weather.count - 1}`;
+          } else {
+            wxShortLabel = wLbl.length > 12 ? `${wLbl.slice(0, 11)}…` : wLbl;
+          }
           wxBarIcon = GMC_WX_ICONS[wxCurKey] || "fa-cloud-bolt";
           const fx = ev.fx;
           wxFxActive = Boolean(fx?.active);
@@ -248,7 +255,7 @@ export class GmScreen extends BaseApp {
         }
       } catch { /* ignore */ }
     }
-    const wxQuickPresets = GMC_WX_PRESETS.map(p => ({ ...p, selected: p.key === wxCurKey }));
+    const wxQuickPresets = GMC_WX_PRESETS.map(p => ({ ...p, selected: wxActiveKeys.has(p.key) }));
     const combat = globalThis.game?.combat;
     const combatActive = Boolean(combat?.started);
     const combatLabel = combatActive ? `Ход (Р.${combat.round})` : "Начать бой";
@@ -525,8 +532,10 @@ export class GmScreen extends BaseApp {
   static async #onSetQuickWeather(_ev, target) {
     const sc = globalThis.canvas?.scene;
     if (!sc) return refuse("Нет активной сцены.");
-    const weather = target.dataset.weather || "clear";
-    await patchSceneWeatherEnv(sc, { weather, weatherText: "" });
+    const clicked = target.dataset.weather || "clear";
+    const cur = readEnvForScene(sc);
+    const weathers = toggleWeatherKey(cur, clicked);
+    await patchSceneWeatherEnv(sc, { weathers, weather: weathers[0] || "clear", weatherText: "" });
     this.render({ parts: ["head"] });
   }
 

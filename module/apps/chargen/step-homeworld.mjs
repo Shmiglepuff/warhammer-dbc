@@ -6,6 +6,7 @@ import { ruTalentEntry } from "../../sheets/character/shared.mjs";
 import { GROUP_SKILL_SPECIALTIES, ruSpecialty } from "../../constants/skills.mjs";
 import { HOMEWORLDS } from "../../constants/homeworlds.mjs";
 import { esc } from "../../helpers/html.mjs";
+import { talentTooltipText, renderTalentChipsHtml, renderTraitChipHtml } from "./tooltips.mjs";
 
 export class CharGenHomeworldMixin {
   _homeworldBlock() {
@@ -85,7 +86,8 @@ export class CharGenHomeworldMixin {
         const miss = autoOn && !opts.includes(hwState.talentPick);
         const pills = opts.map(opt => {
           const on = hwState.talentPick === opt;
-          return `<a class="cg-pill ${on ? "on" : ""}" data-hw-talent="${esc(opt)}">${esc(ruTalentEntry(opt))}</a>`;
+          const tip = talentTooltipText(opt);
+          return `<a class="cg-pill ${on ? "on" : ""}" data-hw-talent="${esc(opt)}"${tip ? ` data-tooltip="${esc(tip)}"` : ""}>${esc(ruTalentEntry(opt))}</a>`;
         }).join("");
         pickers.push(`<div class="cg-aspir-sub ${miss ? "need" : ""}">
           <span class="cg-aspir-sub-lbl"><i class="fa-solid fa-star"></i> ${esc(fx.talentChoice.label || "Выберите талант")}:</span>
@@ -169,6 +171,13 @@ export class CharGenHomeworldMixin {
         ? `<small class="cg-aspir-warn"><i class="fa-solid fa-triangle-exclamation"></i>Уточните выбор: ${esc(unList.map(u => u.reason).join(" · "))}</small>`
         : "";
 
+      const grantTalentsHtml = fx.talents?.length
+        ? `<div class="cg-hw-grants"><small>Таланты:</small>${renderTalentChipsHtml(fx.talents)}</div>`
+        : "";
+      const grantTraitsHtml = fx.traits?.length
+        ? `<div class="cg-hw-grants"><small>Черты:</small><span class="cg-traits">${fx.traits.map(renderTraitChipHtml).join("")}</span></div>`
+        : "";
+
       detailHtml = `<div class="cg-orig-text cg-hw-detail">
         <div class="cg-hw-detail-head">
           <b>${esc(entry.name)} — ${esc(entry.featureName)}.</b>
@@ -176,6 +185,7 @@ export class CharGenHomeworldMixin {
           ${!autoOn ? `<span class="cg-tag">только справка</span>` : ""}
         </div>
         <p class="cg-hw-detail-desc">${esc(entry.featureText)}</p>
+        ${grantTalentsHtml}${grantTraitsHtml}
         ${pickers.length ? `<div class="cg-hw-pickers">${pickers.join("")}</div>` : ""}
         ${unWarn}
       </div>`;

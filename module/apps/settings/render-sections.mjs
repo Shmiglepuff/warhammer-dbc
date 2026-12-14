@@ -2,7 +2,7 @@
 // Генерация HTML всех 6 разделов настроек и экрана результатов поиска.
 
 import { esc } from "../../helpers/html.mjs";
-import { SCREEN_MODES, CORE_SCREEN_MODES, COLOR_SCREEN_MODES } from "../../ui/cogitator-terminal.mjs";
+import { SCREEN_MODES, SCREEN_MODE_MAP, CORE_SCREEN_MODES, COLOR_SCREEN_MODES } from "../../ui/cogitator-terminal.mjs";
 import {
   SETTING_ITEMS,
   SETTING_MAP,
@@ -33,13 +33,22 @@ export function renderAppearanceSection(values, { themes, accents }) {
   const curScreen = coerceSettingValue(SETTING_MAP.uiScreenMode, values.uiScreenMode);
   const curSize = coerceSettingValue(SETTING_MAP.uiTextSize, values.uiTextSize);
   const accColor = accents[curAcc]?.[1] || "#e2412f";
+  const screenMeta = SCREEN_MODE_MAP[curScreen] || SCREEN_MODES[0];
+  const impColor = screenMeta?.border || "#4dffa6";
+  const impBg = screenMeta?.bg || "#06150e";
 
   const themeCards = Object.entries(themes).map(([key, th]) => {
     const active = key === curTheme;
     const swatches = key === "chaos"
       ? th.swatches.map((c, i) => (i === 2 ? accColor : c))
-      : th.swatches;
-    const style = key === "chaos" ? ` style="--wtm-chaos-acc:${esc(accColor)}"` : "";
+      : (key === "imperium"
+        ? th.swatches.map((c, i) => (i === 0 ? impBg : i === 1 ? `color-mix(in srgb, ${impColor} 28%, ${impBg})` : i === 2 ? impColor : c))
+        : th.swatches);
+    const style = key === "chaos"
+      ? ` style="--wtm-chaos-acc:${esc(accColor)}"`
+      : (key === "imperium"
+        ? ` style="--wtm-imp-acc:${esc(impColor)};--wtm-imp-bg:${esc(impBg)}"`
+        : "");
     return `<button type="button" class="whs-theme-card whs-tc-${esc(key)} ${active ? "is-on" : ""}"
       data-setting-choice="uiTheme" data-value="${esc(key)}" aria-pressed="${active ? "true" : "false"}"${style}>
       <span class="whs-tc-top">
@@ -51,6 +60,24 @@ export function renderAppearanceSection(values, { themes, accents }) {
         <span class="whs-tc-sigil" aria-hidden="true"></span>
         <span class="whs-tc-swatches">${swatches.map(c => `<i style="background:${esc(c)}"></i>`).join("")}</span>
       </span>
+    </button>`;
+  }).join("");
+
+  const PILL_NAMES = {
+    phosphor: "Изумруд",
+    amber: "Янтарь",
+    violet: "Фиолетовый",
+    darkgreen: "Тёмно-зелёный"
+  };
+  const cogitatorPaletteSeals = SCREEN_MODES.map(sc => {
+    const active = sc.key === curScreen && curTheme === "imperium";
+    const selected = sc.key === curScreen;
+    const pillName = PILL_NAMES[sc.key] || sc.label;
+    return `<button type="button" class="whs-god-btn whs-cog-btn ${active ? "is-on" : ""} ${selected ? "is-picked" : ""}"
+      data-act="pick-cogitator-color" data-value="${esc(sc.key)}"
+      style="--whs-god:${esc(sc.border)}" aria-pressed="${active ? "true" : "false"}" title="${esc(`${sc.title} — ${sc.desc}`)}">
+      <span class="whs-god-dot" style="background:${esc(sc.border)}"></span>
+      <span>${esc(pillName)}</span>
     </button>`;
   }).join("");
 
@@ -86,6 +113,13 @@ export function renderAppearanceSection(values, { themes, accents }) {
 
   return `<section class="whs-block">
       <div class="whs-theme-grid">${themeCards}</div>
+      <div class="whs-accent-bar is-imperium">
+        <div class="whs-accent-meta">
+          <span class="whs-row-label">Палитра Когитатора</span>
+          <span class="whs-accent-sub">Цвет люминофора и подсветки для темы «Империум · Когитатор»</span>
+        </div>
+        <div class="whs-god-row" role="group" aria-label="Палитра Когитатора">${cogitatorPaletteSeals}</div>
+      </div>
       <div class="whs-accent-bar">
         <div class="whs-accent-meta">
           <span class="whs-row-label">Акцент Скверны</span>
@@ -99,8 +133,8 @@ export function renderAppearanceSection(values, { themes, accents }) {
       <h3 class="whs-group-title">Экран и подсветка текста</h3>
       <div class="whs-screen-grid" role="group" aria-label="Базовые режимы экрана когитатора">${screenCards}</div>
       <div class="whs-screen-subhead">
-        <span>Дополнительная цветовая подсветка текста</span>
-        <small>Опциональные подтипы — применяются только при явном выборе</small>
+        <span>Расширенная цветовая палитра подсветки</span>
+        <small>Перекрашивает когитатор, окна, HUD и листы без перезагрузки</small>
       </div>
       <div class="whs-screen-grid is-color" role="group" aria-label="Дополнительные цветовые схемы подсветки текста">${colorScreenCards}</div>
       <div class="whs-list">

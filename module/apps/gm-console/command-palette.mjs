@@ -239,13 +239,43 @@ export function matchSlashCommands(raw) {
         sub: "Отключить визуальные частицы погоды на текущей сцене", priority: 295,
         run: () => sc ? import("../../weather/boot.mjs").then(m => m.patchSceneWeatherEnv(sc, { fx: { enabled: false } })) : refuse("Нет активной сцены.")
       });
+    } else if (rest.includes("+") && rest.trim().length > 1) {
+      // Комбинация условий: /погода +туман (добавить к текущей) или /погода дождь + ветер
+      const addOnly = rest.trim().startsWith("+");
+      const rawTokens = rest.split("+").map(s => normName(s)).filter(Boolean);
+      const matched = [];
+      for (const tok of rawTokens) {
+        const hit = wxEntries.find(([k, lbl]) => k === tok || normName(lbl).includes(tok) || k.includes(tok));
+        if (hit && !matched.some(m => m[0] === hit[0])) matched.push(hit);
+      }
+      if (matched.length) {
+        const keys = matched.map(m => m[0]);
+        const labels = matched.map(m => m[1]).join(" + ");
+        out.push({
+          id: `slash:wx:combo:${keys.join("_")}`, group: "40k Сцена", icon: "fa-solid fa-cloud-bolt",
+          title: addOnly ? `/погода + ${labels}` : `/погода ${labels}`,
+          sub: addOnly ? "Добавить погодное условие к текущей обстановке" : "Включить несколько погодных условий одновременно",
+          priority: 296,
+          run: async () => {
+            if (!sc) return refuse("Нет активной сцены.");
+            const [{ readEnvForScene }, { normalizeWeathers }, wb] = await Promise.all([
+              import("../../constants/scene-nexus.mjs"),
+              import("../../constants/environment.mjs"),
+              import("../../weather/boot.mjs")
+            ]);
+            const baseKeys = addOnly ? (readEnvForScene(sc)?.weathers || [readEnvForScene(sc)?.weather || "clear"]) : [];
+            const weathers = normalizeWeathers([...baseKeys, ...keys], keys[0]);
+            return wb.patchSceneWeatherEnv(sc, { weathers, weather: weathers[0], weatherText: "", fx: { enabled: true } });
+          }
+        });
+      }
     } else {
       for (const [k, lbl, sub] of wxEntries) {
         if (!q || normName(lbl).includes(q) || k.includes(q)) {
           out.push({
             id: `slash:wx:${k}`, group: "40k Сцена", icon: "fa-solid fa-cloud-bolt",
             title: `/погода ${lbl}`, sub, priority: 290,
-            run: () => sc ? import("../../weather/boot.mjs").then(m => m.patchSceneWeatherEnv(sc, { weather: k, weatherText: "", fx: { enabled: true } })) : refuse("Нет активной сцены.")
+            run: () => sc ? import("../../weather/boot.mjs").then(m => m.patchSceneWeatherEnv(sc, { weather: k, weathers: [k], weatherText: "", fx: { enabled: true } })) : refuse("Нет активной сцены.")
           });
         }
       }

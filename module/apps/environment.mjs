@@ -7,7 +7,7 @@
 // ════════════════════════════════════════════════════════════════════════
 
 import {
-  WEATHER, WEATHER_GROUPS, RAD_TABLE, RAD_PROTECTION, envView, defaultEnv
+  WEATHER, WEATHER_GROUPS, RAD_TABLE, RAD_PROTECTION, envView, defaultEnv, toggleWeatherKey
 } from "../constants/environment.mjs";
 import {
   WEATHER_FX_TYPES, WEATHER_FX_LAYERS, WEATHER_FX_MAP,
@@ -107,12 +107,20 @@ export class EnvironmentApp extends WhAppBase {
       radShield: s.radShield
     })) : [];
     const autoPreset = WEATHER_FX_MAP[fx.autoType] || WEATHER_FX_MAP.none;
-    const allPlanet = WEATHER.filter(w => w.grp === "planet").map(w => ({ ...w, fa: wxIcon(w.key), selected: w.key === v.weather.key && !v.weather.custom }));
+    const fxAutoLabel = (fx.layers?.length > 1)
+      ? fx.layers.map(l => l.label).join(" + ")
+      : autoPreset.label;
+    const activeWeatherSet = new Set(v.weather.custom ? [] : (v.weather.keys || [v.weather.key]));
+    const allPlanet = WEATHER.filter(w => w.grp === "planet").map(w => ({ ...w, fa: wxIcon(w.key), selected: activeWeatherSet.has(w.key) }));
     const coreWeather = allPlanet.filter(w => CORE_WEATHER_KEYS.has(w.key));
     const extraPlanetWeather = allPlanet.filter(w => !CORE_WEATHER_KEYS.has(w.key));
-    const voidWeather = WEATHER.filter(w => w.grp === "void").map(w => ({ ...w, fa: wxIcon(w.key), selected: w.key === v.weather.key && !v.weather.custom }));
+    const voidWeather = WEATHER.filter(w => w.grp === "void").map(w => ({ ...w, fa: wxIcon(w.key), selected: activeWeatherSet.has(w.key) }));
+    const activeWeatherChips = (v.weather.items || [])
+      .filter(it => it.key !== "clear")
+      .map(it => ({ ...it, fa: wxIcon(it.key) }));
     const folds = this._uiState.folds || {};
-    const isExtraActive = Boolean(v.weather.custom) || v.weather.grp === "void" || !CORE_WEATHER_KEYS.has(v.weather.key);
+    const isExtraActive = Boolean(v.weather.custom)
+      || (v.weather.items || []).some(it => it.grp === "void" || !CORE_WEATHER_KEYS.has(it.key));
     const foldMoreWeatherOpen = folds.moreWeather ?? isExtraActive;
     const foldSlidersOpen = folds.fxSliders ?? false;
     const foldSheltersOpen = folds.shelters ?? false;
@@ -151,8 +159,9 @@ export class EnvironmentApp extends WhAppBase {
       isRad:     this._uiState.cat === "rad",
       env: v,
       fx,
-      fxAutoLabel: autoPreset.label,
+      fxAutoLabel,
       fxIsAutoType: fxRaw.type === "auto",
+      fxLayerCount: fx.layers?.length || 0,
       fxHasCustomColor: Boolean(fxRaw.color),
       fxDensityPct: Math.round(fx.densityMult * 100),
       fxOpacityPct: Math.round(fx.opacity * 100),
@@ -175,6 +184,8 @@ export class EnvironmentApp extends WhAppBase {
       coreWeather,
       extraPlanetWeather,
       voidWeather,
+      activeWeatherChips,
+      hasMultiWeather: activeWeatherChips.length > 1,
       foldMoreWeatherOpen,
       foldSlidersOpen,
       foldSheltersOpen,
@@ -182,7 +193,7 @@ export class EnvironmentApp extends WhAppBase {
       foldNoteOpen,
       weatherGroups: WEATHER_GROUPS.map(g => ({
         label: g.label,
-        items: WEATHER.filter(w => w.grp === g.grp).map(w => ({ ...w, fa: wxIcon(w.key), selected: w.key === v.weather.key && !v.weather.custom }))
+        items: WEATHER.filter(w => w.grp === g.grp).map(w => ({ ...w, fa: wxIcon(w.key), selected: activeWeatherSet.has(w.key) }))
       })),
       wxIcon: wxIcon(v.weather.key), wxFx: wxFx(v.weather.key),
       // Приборы: термометр −50…+70 °C, гравиметр 0…3 G, счётчик 0…10.
@@ -251,8 +262,17 @@ export class EnvironmentApp extends WhAppBase {
       }
     });
 
-    // Погода
-    el.querySelectorAll("[data-weather]").forEach(b => b.addEventListener("click", () => this._patch({ weather: b.dataset.weather, weatherText: "" })));
+    // Погода (поддержка мульти-выбора: повторный клик снимает, «Ясно» сбрасывает всё)
+    el.querySelectorAll("[data-weather]").forEach(b => b.addEventListener("click", () => {
+      const cur = readCurEnv();
+      const weathers = toggleWeatherKey(cur, b.dataset.weather);
+      this._patch({ weathers, weather: weathers[0] || "clear", weatherText: "" });
+    }));
+    el.querySelectorAll("[data-weather-rm]").forEach(b => b.addEventListener("click", () => {
+      const cur = readCurEnv();
+      const weathers = toggleWeatherKey(cur, b.dataset.weatherRm);
+      this._patch({ weathers, weather: weathers[0] || "clear", weatherText: "" });
+    }));
     el.querySelector("[name=weatherText]")?.addEventListener("change", e => this._patch({ weatherText: e.target.value.trim() }));
 
     // Гибкие настройки погодных частиц на карте (с живым предпросмотром 60 FPS при перетаскивании)

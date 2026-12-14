@@ -160,22 +160,34 @@ export function normalizeWeatherFx(raw) {
   };
 }
 
-/**
- * Вычисляет итоговые параметры визуального эффекта погоды с учётом обстановки сцены
- * и пользовательских переопределений.
- */
-export function resolveEffectiveWeatherFx(env = {}) {
-  const fx = normalizeWeatherFx(env?.fx);
-  const weatherKey = String(env?.weather || "clear");
-  const autoKey = WEATHER_TO_DEFAULT_FX[weatherKey] || "none";
-  const resolvedKey = fx.type === "auto" ? autoKey : fx.type;
-  const preset = WEATHER_FX_MAP[resolvedKey] || WEATHER_FX_MAP.none;
+/** Извлекает упорядоченный список уникальных ключей погоды (поддержка мульти-погоды и legacy `env.weather`). */
+export function extractEnvWeatherKeys(env = {}) {
+  const rawW = String(env?.weather || "").trim();
+  const hasArr = Array.isArray(env?.weathers) && env.weathers.length > 0;
+  const src = hasArr ? env.weathers : [rawW || "clear"];
+  const out = [];
+  const seen = new Set();
+  for (const raw of src) {
+    const k = String(raw || "").trim();
+    if (!k || seen.has(k)) continue;
+    seen.add(k);
+    out.push(k);
+  }
+  const nonClear = out.filter(k => k !== "clear");
+  const fromArr = nonClear.length ? nonClear : ["clear"];
+  if (hasArr && rawW && rawW !== "clear" && !fromArr.includes(rawW)) {
+    return [rawW];
+  }
+  return fromArr;
+}
 
+function _buildFxEntry(fx, resolvedKey, autoKey, weatherKey = "clear", { isMultiLayer = false } = {}) {
+  const preset = WEATHER_FX_MAP[resolvedKey] || WEATHER_FX_MAP.none;
   // Для «Зноя» делаем редкие лёгкие искры по умолчанию, не полноценную пепельную бурю.
   const heatScale = (fx.type === "auto" && weatherKey === "heat") ? 0.35 : 1.0;
 
   const active = Boolean(fx.enabled && resolvedKey !== "none" && preset.density > 0);
-  const colorHex = fx.color || preset.color;
+  const colorHex = (!isMultiLayer && fx.color) || (fx.color && fx.type !== "auto") ? fx.color : (fx.color || preset.color);
   const layerKey = fx.layer === "auto" ? preset.layer : fx.layer;
   const layerMeta = WEATHER_FX_LAYER_MAP[layerKey] || WEATHER_FX_LAYER_MAP.above;
   const opacity = fx.opacity != null ? fx.opacity : preset.opacity;
@@ -186,6 +198,7 @@ export function resolveEffectiveWeatherFx(env = {}) {
     active,
     type: resolvedKey,
     autoType: autoKey,
+    weatherKey,
     preset,
     shape: preset.shape,
     label: preset.label,
@@ -208,6 +221,61 @@ export function resolveEffectiveWeatherFx(env = {}) {
     layer: layerKey,
     layerMeta
   };
+}
+
+/**
+ * Возвращает список всех активных слоёв визуальных частиц погоды (для мульти-погоды).
+ * При ручном выборе `fx.type !== "auto"` возвращает 1 слой; при `auto` — по слою на каждый уникальный тип FX.
+ */
+export function resolveEffectiveWeatherFxList(env = {}) {
+  const fx = normalizeWeatherFx(env?.fx);
+  if (!fx.enabled) return [];
+  const weatherKeys = extractEnvWeatherKeys(env);
+  if (fx.type !== "auto") {
+    const primaryKey = weatherKeys[0] || "clear";
+    const autoKey = WEATHER_TO_DEFAULT_FX[primaryKey] || "none";
+    const entry = _buildFxEntry(fx, fx.type, autoKey, primaryKey);
+    return entry.active ? [entry] : [];
+  }
+  const seenTypes = new Set();
+  const list = [];
+  for (const wk of weatherKeys) {
+    const autoKey = WEATHER_TO_DEFAULT_FX[wk] || "none";
+    if (!autoKey || autoKey === "none" || seenTypes.has(autoKey)) continue;
+    seenTypes.add(autoKey);
+    const entry = _buildFxEntry(fx, autoKey, autoKey, wk, { isMultiLayer: weatherKeys.length > 1 });
+    if (entry.active) list.push(entry);
+  }
+  return list;
+}
+
+/**
+ * Вычисляет итоговые параметры визуального эффекта погоды с учётом обстановки сцены
+ * и пользовательских переопределений (плюс массив `layers` для одновременной погоды).
+ */
+export function resolveEffectiveWeatherFx(env = {}) {
+  const fx = normalizeWeatherFx(env?.fx);
+  const weatherKeys = extractEnvWeatherKeys(env);
+  const primaryWeather = weatherKeys[0] || "clear";
+  const layers = resolveEffectiveWeatherFxList(env);
+  if (layers.length) {
+    const first = layers[0];
+    if (layers.length === 1) return { ...first, layers };
+    const topLayer = layers.reduce((best, l) => ((l.layerMeta?.sortLayer ?? 0) > (best.layerMeta?.sortLayer ?? 0) ? l : best), first);
+    const layerKey = fx.layer === "auto" ? topLayer.layer : fx.layer;
+    const layerMeta = WEATHER_FX_LAYER_MAP[layerKey] || topLayer.layerMeta;
+    return {
+      ...first,
+      label: layers.map(l => l.label).join(" + "),
+      flash: layers.some(l => l.flash),
+      layer: layerKey,
+      layerMeta,
+      layers
+    };
+  }
+  const autoKey = WEATHER_TO_DEFAULT_FX[primaryWeather] || "none";
+  const resolvedKey = fx.type === "auto" ? autoKey : fx.type;
+  return { ..._buildFxEntry(fx, resolvedKey, autoKey, primaryWeather), layers: [] };
 }
 
 // ── Каноничные авто-штрафы 40k от погоды и ночи (опционально) ───────────────
@@ -307,18 +375,31 @@ export const NIGHT_SKILL_PENALTIES = Object.freeze({
   dark: { label: "Тьма / Ночь", awareness: -20, stealth: 20 }
 });
 
-/** Разрешить действующий профиль штрафов для обстановки сцены (учитывая явный выбор smoke/fog/rain и т.п.). */
-export function resolveWeatherPenaltyProfile(env = {}) {
-  const weatherKey = String(env?.weather || "clear");
+/** Разрешить ВСЕ действующие профили штрафов для обстановки сцены (поддержка нескольких погодных условий). */
+export function resolveWeatherPenaltyProfiles(env = {}) {
+  const weatherKeys = extractEnvWeatherKeys(env);
   const fx = normalizeWeatherFx(env?.fx);
-  if (fx.enabled && fx.type !== "auto" && fx.type !== "none" && WEATHER_PENALTIES[fx.type]) {
-    if (weatherKey === "clear" || weatherKey === "clouds" || weatherKey === "shipnorm") {
-      return { key: fx.type, ...WEATHER_PENALTIES[fx.type] };
+  const out = [];
+  const seen = new Set();
+  for (const wk of weatherKeys) {
+    if (WEATHER_PENALTIES[wk] && !seen.has(wk)) {
+      seen.add(wk);
+      out.push({ key: wk, ...WEATHER_PENALTIES[wk] });
     }
   }
-  const byWeather = WEATHER_PENALTIES[weatherKey];
-  if (byWeather) return { key: weatherKey, ...byWeather };
-  return null;
+  if (fx.enabled && fx.type !== "auto" && fx.type !== "none" && WEATHER_PENALTIES[fx.type] && !seen.has(fx.type)) {
+    const onlyNeutral = weatherKeys.every(wk => wk === "clear" || wk === "clouds" || wk === "shipnorm");
+    if (onlyNeutral) {
+      seen.add(fx.type);
+      out.push({ key: fx.type, ...WEATHER_PENALTIES[fx.type] });
+    }
+  }
+  return out;
+}
+
+/** Разрешить первый действующий профиль штрафов (обратная совместимость). */
+export function resolveWeatherPenaltyProfile(env = {}) {
+  return resolveWeatherPenaltyProfiles(env)[0] || null;
 }
 
 /** Определяет, включены ли авто-штрафы от погоды (переопределение сцены → мировая настройка). */
@@ -463,29 +544,35 @@ export function collectWeatherTestMods(actor, { skillKey = "", charKey = "" } = 
   const shelter = getShelterStatusForActor(actor, scene, token);
   const darkSight = hasDarkSightUniversal(actor);
 
-  // 1. Погода
-  const prof = resolveWeatherPenaltyProfile(env);
-  if (prof && !shelter.suppressPenalties) {
-    const skMod = skillKey ? (Number(prof.skills?.[skillKey]) || 0) : 0;
-    const chMod = (!skillKey && charKey) ? (Number(prof.chars?.[charKey]) || 0) : 0;
-    const mod = skMod || chMod;
-    if (mod) {
-      out.push({
-        key: `wx#test#${prof.key}#${skillKey || charKey}`,
-        talent: "Погода",
-        label: `Погода (${prof.label})`,
-        mod,
-        auto: true
-      });
+  // 1. Погода (поддержка нескольких одновременных условий)
+  const profiles = resolveWeatherPenaltyProfiles(env);
+  if (profiles.length && !shelter.suppressPenalties) {
+    for (const prof of profiles) {
+      const skMod = skillKey ? (Number(prof.skills?.[skillKey]) || 0) : 0;
+      const chMod = (!skillKey && charKey) ? (Number(prof.chars?.[charKey]) || 0) : 0;
+      const mod = skMod || chMod;
+      if (mod) {
+        out.push({
+          key: `wx#test#${prof.key}#${skillKey || charKey}`,
+          talent: "Погода",
+          label: `Погода (${prof.label})`,
+          mod,
+          auto: true
+        });
+      }
     }
-  } else if (prof && shelter.suppressPenalties) {
-    const skMod = skillKey ? (Number(prof.skills?.[skillKey]) || 0) : 0;
-    const chMod = (!skillKey && charKey) ? (Number(prof.chars?.[charKey]) || 0) : 0;
-    if (skMod || chMod) {
+  } else if (profiles.length && shelter.suppressPenalties) {
+    const affected = profiles.filter(prof => {
+      const skMod = skillKey ? (Number(prof.skills?.[skillKey]) || 0) : 0;
+      const chMod = (!skillKey && charKey) ? (Number(prof.chars?.[charKey]) || 0) : 0;
+      return Boolean(skMod || chMod);
+    });
+    if (affected.length) {
+      const names = affected.map(p => p.label).join(" + ");
       out.push({
-        key: `wx#shelter#${prof.key}`,
+        key: `wx#shelter#${affected.map(p => p.key).join("_")}`,
         talent: "Укрытие",
-        label: `Укрытие (${shelter.regionNames[0] || "помещение"}): защита от погоды (${prof.label})`,
+        label: `Укрытие (${shelter.regionNames[0] || "помещение"}): защита от погоды (${names})`,
         mod: 0,
         note: "Токен находится внутри региона-укрытия — погодные штрафы не действуют."
       });
@@ -545,28 +632,35 @@ export function collectWeatherAttackMods(actor, weapon, { isMelee = false } = {}
   token = null
 } = {}) {
   if (!isWeatherPenaltiesEnabled(env, worldEnabled)) return [];
-  const prof = resolveWeatherPenaltyProfile(env);
-  if (!prof) return [];
-  const pen = isMelee ? (Number(prof.melee) || 0) : (Number(prof.ranged) || 0);
-  if (!pen) return [];
-  if (!isMelee && prof.laserImmune && _isLaserWeapon(weapon)) return [];
+  const profiles = resolveWeatherPenaltyProfiles(env);
+  if (!profiles.length) return [];
+  const isLaser = !isMelee && _isLaserWeapon(weapon);
+  const matching = [];
+  for (const prof of profiles) {
+    const pen = isMelee ? (Number(prof.melee) || 0) : (Number(prof.ranged) || 0);
+    if (!pen) continue;
+    if (isLaser && prof.laserImmune) continue;
+    matching.push({ prof, pen });
+  }
+  if (!matching.length) return [];
 
   const shelter = getShelterStatusForActor(actor, scene, token);
   if (shelter.suppressPenalties) {
+    const names = matching.map(m => m.prof.label).join(" + ");
     return [{
-      key: `wx#atk#shelter#${prof.key}`,
-      label: `Укрытие (${shelter.regionNames[0] || "помещение"}): нет штрафа от «${prof.label}»`,
+      key: `wx#atk#shelter#${matching.map(m => m.prof.key).join("_")}`,
+      label: `Укрытие (${shelter.regionNames[0] || "помещение"}): нет штрафа от «${names}»`,
       mod: 0,
       auto: false
     }];
   }
 
-  return [{
+  return matching.map(({ prof, pen }) => ({
     key: `wx#atk#${prof.key}`,
     label: `Погода: ${prof.label}`,
     mod: pen,
     auto: true
-  }];
+  }));
 }
 
 const SKILL_RU_SHORT = {
@@ -579,18 +673,20 @@ const SKILL_RU_SHORT = {
   navigate: "Навигация"
 };
 
-/** Краткая сводка штрафов текущей погоды и освещения для окна «Окружающая Среда». */
+/** Краткая сводка штрафов текущей погоды (включая одновременные условия) и освещения для окна «Окружающая Среда». */
 export function weatherPenaltySummary(env = {}, lightKey = "normal") {
   const items = [];
-  const prof = resolveWeatherPenaltyProfile(env);
-  if (prof) {
-    if (prof.ranged) items.push({ label: `Дальний бой${prof.laserImmune ? " (не лазер)" : ""}`, mod: prof.ranged, signed: prof.ranged > 0 ? `+${prof.ranged}` : `${prof.ranged}` });
-    if (prof.melee)  items.push({ label: "Ближний бой", mod: prof.melee, signed: prof.melee > 0 ? `+${prof.melee}` : `${prof.melee}` });
+  const profiles = resolveWeatherPenaltyProfiles(env);
+  const multi = profiles.length > 1;
+  for (const prof of profiles) {
+    const pref = multi ? `${prof.label}: ` : "";
+    if (prof.ranged) items.push({ label: `${pref}Дальний бой${prof.laserImmune ? " (не лазер)" : ""}`, mod: prof.ranged, signed: prof.ranged > 0 ? `+${prof.ranged}` : `${prof.ranged}` });
+    if (prof.melee)  items.push({ label: `${pref}Ближний бой`, mod: prof.melee, signed: prof.melee > 0 ? `+${prof.melee}` : `${prof.melee}` });
     for (const [k, v] of Object.entries(prof.skills || {})) {
       if (!v) continue;
-      items.push({ label: SKILL_RU_SHORT[k] || k, mod: v, signed: v > 0 ? `+${v}` : `${v}` });
+      items.push({ label: `${pref}${SKILL_RU_SHORT[k] || k}`, mod: v, signed: v > 0 ? `+${v}` : `${v}` });
     }
-    if (prof.chars?.t) items.push({ label: "Стойкость (T)", mod: prof.chars.t, signed: `${prof.chars.t}` });
+    if (prof.chars?.t) items.push({ label: `${pref}Стойкость (T)`, mod: prof.chars.t, signed: `${prof.chars.t}` });
   }
   const nPen = NIGHT_SKILL_PENALTIES[lightKey];
   if (nPen) {
@@ -598,9 +694,10 @@ export function weatherPenaltySummary(env = {}, lightKey = "normal") {
     items.push({ label: `${nPen.label}: Скрытность`, mod: nPen.stealth, signed: `+${nPen.stealth}` });
   }
   return {
-    profile: prof,
+    profile: profiles[0] || null,
+    profiles,
     items,
     hasItems: items.length > 0,
-    note: prof?.note || ""
+    note: profiles.map(p => p.note).filter(Boolean).join(" ")
   };
 }

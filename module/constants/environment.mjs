@@ -150,9 +150,47 @@ export function radEffect(lvl) {
 }
 
 // ── Состояние сцены: чтение/запись ────────────────────────────────────────
+const VALID_WEATHER_KEYS = new Set(WEATHER.map(w => w.key));
+
+/** Нормализует список активных погодных условий (поддержка мульти-выбора и legacy `weather`). */
+export function normalizeWeathers(rawWeathers, fallbackWeather = "clear") {
+  const src = Array.isArray(rawWeathers) ? rawWeathers : [fallbackWeather];
+  const out = [];
+  const seen = new Set();
+  for (const raw of src) {
+    const k = String(raw || "").trim();
+    if (!k || seen.has(k)) continue;
+    if (!VALID_WEATHER_KEYS.has(k)) continue;
+    seen.add(k);
+    out.push(k);
+  }
+  if (!out.length) {
+    const fb = String(fallbackWeather || "clear").trim();
+    return [VALID_WEATHER_KEYS.has(fb) ? fb : "clear"];
+  }
+  const nonClear = out.filter(k => k !== "clear");
+  return nonClear.length ? nonClear.slice(0, 6) : ["clear"];
+}
+
+/** Переключает погодное условие в мульти-выборе: «Ясно» сбрасывает всё, остальные включаются/выключаются. */
+export function toggleWeatherKey(env, key) {
+  const k = VALID_WEATHER_KEYS.has(String(key || "")) ? String(key) : "clear";
+  if (k === "clear") return ["clear"];
+  const cur = normalizeWeathers(env?.weathers, env?.weather || "clear").filter(x => x !== "clear");
+  const idx = cur.indexOf(k);
+  if (idx >= 0) {
+    cur.splice(idx, 1);
+    return cur.length ? cur : ["clear"];
+  }
+  if (cur.length >= 6) cur.shift();
+  cur.push(k);
+  return cur;
+}
+
 export function defaultEnv() {
   return {
     weather: "clear",
+    weathers: ["clear"],
     weatherText: "",
     temp: 20,
     gravity: 1,
@@ -168,8 +206,20 @@ export function normalizeEnv(raw) {
   if (!raw) return d;
   const penRaw = raw.penaltiesEnabled;
   const penaltiesEnabled = penRaw === true ? true : (penRaw === false ? false : null);
+  const rawW = String(raw.weather || "").trim();
+  let weathers;
+  if (Array.isArray(raw.weathers) && raw.weathers.length) {
+    const fromArr = normalizeWeathers(raw.weathers, rawW || d.weather);
+    weathers = (rawW && rawW !== "clear" && VALID_WEATHER_KEYS.has(rawW) && !fromArr.includes(rawW))
+      ? [rawW]
+      : fromArr;
+  } else {
+    weathers = normalizeWeathers(null, rawW || d.weather);
+  }
+  const weather = weathers[0] || d.weather;
   return {
-    weather:          raw.weather || d.weather,
+    weather,
+    weathers,
     weatherText:      raw.weatherText || "",
     temp:             _hasNum(raw.temp) ? Number(raw.temp) : d.temp,
     gravity:          _hasNum(raw.gravity) ? Number(raw.gravity) : d.gravity,
@@ -189,7 +239,14 @@ export async function writeEnv(scene, env) {
 // нормализованный env (резолвится группо-осознанно вызывающим — см. Нексус).
 export function envView(e) {
   const norm = normalizeEnv(e);
-  const w = weatherMeta(norm.weather);
+  const items = norm.weathers.map(k => ({ ...weatherMeta(k), key: k }));
+  const w = items[0] || weatherMeta(norm.weather);
+  const multi = items.length > 1;
+  const combinedLabel = items.map(it => it.label).join(" + ");
+  const shortLabel = multi
+    ? items.map(it => it.label.split(/\s*\/\s*/)[0]).join(" + ")
+    : w.label;
+  const allVoid = items.every(it => it.grp === "void");
   const temp = tempEffect(norm.temp);
   const grav = gravityEffect(norm.gravity);
   const rad  = radEffect(norm.rad);
@@ -197,7 +254,21 @@ export function envView(e) {
   const testSigned = temp.test == null ? "" : (temp.test >= 0 ? `+${temp.test}` : `${temp.test}`);
   return {
     raw: norm,
-    weather: { key: norm.weather, label: norm.weatherText || w.label, icon: w.icon, tone: w.tone, custom: !!norm.weatherText, grp: w.grp, rowLabel: weatherRowLabel(norm.weather) },
+    weather: {
+      key: norm.weather,
+      keys: norm.weathers,
+      items,
+      multi,
+      count: items.length,
+      label: norm.weatherText || combinedLabel,
+      shortLabel: norm.weatherText || shortLabel,
+      icon: w.icon,
+      icons: items.map(it => it.icon),
+      tone: w.tone,
+      custom: !!norm.weatherText,
+      grp: allVoid ? "void" : w.grp,
+      rowLabel: allVoid ? "Обстановка" : weatherRowLabel(norm.weather)
+    },
     temp: { value: norm.temp, tone: tempTone(norm.temp), testSigned, ...temp },
     gravity: { value: norm.gravity, ...grav },
     rad: { value: norm.rad, ...rad },

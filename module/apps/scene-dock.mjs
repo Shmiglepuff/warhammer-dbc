@@ -133,8 +133,9 @@ export function buildSceneDockModel({
 
   // ── Тревожный тон обода и статус-индикатора ─────────────────────────────
   let alertTone = "";
+  const wxKeys = envV.weather.keys || [envV.weather.key];
   if (envV.rad.lvl >= 4 || terrorVal >= 6) alertTone = "danger";
-  else if (veilNum >= 3 || envV.weather.key === "gellar" || envV.weather.key === "warpstorm") alertTone = "warp";
+  else if (veilNum >= 3 || wxKeys.includes("gellar") || wxKeys.includes("warpstorm")) alertTone = "warp";
   else if (envV.temp.active || envV.gravity.kind !== "norm" || nightSt.light === "dark" || veilNum !== 0 || terrorVal >= 3) alertTone = "warn";
 
   // ── Активные штрафы / угрозы (только реальные отклонения) ───────────────

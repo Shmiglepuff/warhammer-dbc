@@ -731,29 +731,31 @@
 }
 
 .wh-settings-hub .whs-tc-imperium {
-  background: linear-gradient(155deg, #0b2418 0%, #05110b 100%);
-  color: #e4faee;
-  border-color: #1e5c40;
+  --wtm-i: var(--wtm-imp-acc, #4dffa6);
+  --wtm-ibg: var(--wtm-imp-bg, #0b2418);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--wtm-i) 16%, var(--wtm-ibg)) 0%, color-mix(in srgb, var(--wtm-ibg) 70%, #030605) 100%);
+  color: color-mix(in srgb, var(--wtm-i) 22%, #f0f5f2);
+  border-color: color-mix(in srgb, var(--wtm-i) 52%, #10241b);
 }
 .wh-settings-hub .whs-tc-imperium::before {
   background-image: url("../../assets/themes/banner-imperium.webp");
-  filter: sepia(0.45) hue-rotate(85deg) saturate(0.85);
+  filter: sepia(0.35) saturate(0.85) brightness(0.92);
 }
 .wh-settings-hub .whs-tc-imperium .whs-tc-top {
   background: linear-gradient(180deg, #5a4319, #dcbb72 20%, #b38e48 75%, #4e3a16);
   color: #191105;
   font-family: "WH Forum", Georgia, serif;
 }
-.wh-settings-hub .whs-tc-imperium .whs-tc-active { color: #8dffca; }
+.wh-settings-hub .whs-tc-imperium .whs-tc-active { color: color-mix(in srgb, var(--wtm-i) 85%, #fff); }
 .wh-settings-hub .whs-tc-imperium .whs-tc-sigil {
   height: 28px;
-  background: #4dffa6;
+  background: var(--wtm-i);
   -webkit-mask-image: url("../../assets/aquila-white.png");
   mask-image: url("../../assets/aquila-white.png");
 }
 .wh-settings-hub .whs-tc-imperium.is-on {
-  border-color: #4dffa6;
-  box-shadow: 0 0 22px -6px #4dffa6;
+  border-color: var(--wtm-i);
+  box-shadow: 0 0 22px -6px var(--wtm-i);
 }
 
 .wh-settings-hub .whs-tc-chaos {
@@ -873,8 +875,16 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
+.wh-settings-hub .whs-accent-bar.is-imperium {
+  border-color: color-mix(in srgb, var(--rt-acc, #5bf0a8) 38%, var(--rt-line, rgba(182, 144, 73, 0.34)));
+}
+.wh-settings-hub .whs-cog-btn {
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+}
 .wh-settings-hub .whs-screen-grid.is-color {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .wh-settings-hub .whs-screen-subhead {
   display: flex;

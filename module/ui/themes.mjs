@@ -225,13 +225,19 @@ function getThemeMenuClass() {
       return super.render(options, _options);
     }
     async _renderHTML() {
-      const cur = currentTheme(), acc = currentAccent();
+      const cur = currentTheme(), acc = currentAccent(), scr = currentScreenMode();
       const accColor = ACCENTS[acc]?.[1] || ACCENTS.khorne[1];
+      const scrMeta = SCREEN_MODES.find(m => m.key === scr) || SCREEN_MODES[0];
+      const impColor = scrMeta?.border || "#4dffa6";
       let vol = 0.5; try { vol = game.settings.get(NS, "uiSfx"); } catch (e) { /* нет */ }
       const fz = currentTextSize(), clicks = clicksOn();
       const cards = Object.entries(THEMES).map(([k, t]) => {
-        const swatches = k === "chaos" ? t.swatches.map((c, idx) => idx === 2 ? accColor : c) : t.swatches;
-        const style = k === "chaos" ? ` style="--wtm-chaos-acc:${accColor}"` : "";
+        const swatches = k === "chaos"
+          ? t.swatches.map((c, idx) => idx === 2 ? accColor : c)
+          : (k === "imperium" ? t.swatches.map((c, idx) => idx === 2 ? impColor : c) : t.swatches);
+        const style = k === "chaos"
+          ? ` style="--wtm-chaos-acc:${accColor}"`
+          : (k === "imperium" ? ` style="--wtm-imp-acc:${impColor};--wtm-imp-bg:${scrMeta?.bg || "#06150e"}"` : "");
         return `<button type="button" class="wtm-card wtm-${k} ${k === cur ? "on" : ""}" data-theme="${k}" aria-pressed="${k === cur}"${style}>
           <span class="wtm-bar">${t.label}</span>
           <span class="wtm-body"><span class="wtm-desc">${t.desc}</span>

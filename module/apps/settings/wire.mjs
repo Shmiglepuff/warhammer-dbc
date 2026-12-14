@@ -102,6 +102,19 @@ export function wireSettingsListeners(app, el, { readAllValues, nowTimeStr }) {
     });
   });
 
+  // ── Палитра Когитатора (с автопереключением на тему Империум · Когитатор) ──
+  el.querySelectorAll('[data-act="pick-cogitator-color"]').forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const mode = btn.dataset.value;
+      await app._writeSetting("uiScreenMode", mode, { silentToast: true });
+      if (currentTheme() !== "imperium") {
+        await app._writeSetting("uiTheme", "imperium", { silentToast: true });
+      }
+      app._lastSavedText = `Сохранено: Палитра Когитатора (${nowTimeStr()})`;
+      app.render();
+    });
+  });
+
   // ── Акцент Скверны (с автопереключением на тему Скверна) ──
   el.querySelectorAll('[data-act="pick-accent"]').forEach(btn => {
     btn.addEventListener("click", async () => {

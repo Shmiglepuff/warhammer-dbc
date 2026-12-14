@@ -51,6 +51,74 @@ html {
   --rt-crt-edge: rgba(91, 240, 168, 0.28);
 }
 
+/* Расширенная цветовая палитра когитатора для темы «Империум · Когитатор» */
+html.wh-theme-imperium.wh-mode-pink {
+  --rt-shell-0: #0d050a; --rt-shell-1: #160911; --rt-shell-2: #24101c;
+  --rt-well: #0b0408; --rt-plate: #180b13; --rt-plate-2: #27121f;
+  --rt-muted: #c896b2; --rt-crt-well: #1a0612;
+  --rt-acc: #ff6eb8; --rt-acc-hi: #ffd6eb; --rt-acc-glow: rgba(255, 110, 184, 0.42); --rt-crt-edge: rgba(255, 110, 184, 0.36);
+}
+html.wh-theme-imperium.wh-mode-violet {
+  --rt-shell-0: #090512; --rt-shell-1: #120b20; --rt-shell-2: #1d1232;
+  --rt-well: #07040f; --rt-plate: #140c24; --rt-plate-2: #201438;
+  --rt-muted: #aa96c9; --rt-crt-well: #12081e;
+  --rt-acc: #b378ff; --rt-acc-hi: #ebd8ff; --rt-acc-glow: rgba(179, 120, 255, 0.42); --rt-crt-edge: rgba(179, 120, 255, 0.36);
+}
+html.wh-theme-imperium.wh-mode-blue {
+  --rt-shell-0: #050914; --rt-shell-1: #0a1224; --rt-shell-2: #121f3b;
+  --rt-well: #040811; --rt-plate: #0c152b; --rt-plate-2: #152342;
+  --rt-muted: #8ea7cf; --rt-crt-well: #060d1f;
+  --rt-acc: #4d8eff; --rt-acc-hi: #d0e2ff; --rt-acc-glow: rgba(77, 142, 255, 0.42); --rt-crt-edge: rgba(77, 142, 255, 0.36);
+}
+html.wh-theme-imperium.wh-mode-cyan {
+  --rt-shell-0: #050b12; --rt-shell-1: #091521; --rt-shell-2: #102336;
+  --rt-well: #04090f; --rt-plate: #0b1826; --rt-plate-2: #12263b;
+  --rt-muted: #88b3c9; --rt-crt-well: #06131f;
+  --rt-acc: #46c8ff; --rt-acc-hi: #cdeeff; --rt-acc-glow: rgba(70, 200, 255, 0.40); --rt-crt-edge: rgba(70, 200, 255, 0.36);
+}
+html.wh-theme-imperium.wh-mode-magenta {
+  --rt-shell-0: #0c040e; --rt-shell-1: #16081a; --rt-shell-2: #240f2b;
+  --rt-well: #09030b; --rt-plate: #180a1d; --rt-plate-2: #27112f;
+  --rt-muted: #c292c0; --rt-crt-well: #18061a;
+  --rt-acc: #e854e0; --rt-acc-hi: #ffd4fc; --rt-acc-glow: rgba(232, 84, 224, 0.42); --rt-crt-edge: rgba(232, 84, 224, 0.36);
+}
+html.wh-theme-imperium.wh-mode-indigo {
+  --rt-shell-0: #060614; --rt-shell-1: #0d0d24; --rt-shell-2: #16163a;
+  --rt-well: #050511; --rt-plate: #0f102b; --rt-plate-2: #191a42;
+  --rt-muted: #9899cc; --rt-crt-well: #09091f;
+  --rt-acc: #7c7eff; --rt-acc-hi: #d9daff; --rt-acc-glow: rgba(124, 126, 255, 0.42); --rt-crt-edge: rgba(124, 126, 255, 0.36);
+}
+html.wh-theme-imperium.wh-mode-teal {
+  --rt-shell-0: #040c0b; --rt-shell-1: #081715; --rt-shell-2: #0f2623;
+  --rt-well: #030a09; --rt-plate: #0a1b18; --rt-plate-2: #122b27;
+  --rt-muted: #84bfb3; --rt-crt-well: #051614;
+  --rt-acc: #36e6c4; --rt-acc-hi: #c2fff3; --rt-acc-glow: rgba(54, 230, 196, 0.40); --rt-crt-edge: rgba(54, 230, 196, 0.36);
+}
+html.wh-theme-imperium.wh-mode-orange {
+  --rt-shell-0: #0e0704; --rt-shell-1: #180d07; --rt-shell-2: #26160c;
+  --rt-well: #0b0503; --rt-plate: #1b0f08; --rt-plate-2: #2b190e;
+  --rt-muted: #c99c80; --rt-crt-well: #1a0b05;
+  --rt-acc: #ff7f42; --rt-acc-hi: #ffd6bf; --rt-acc-glow: rgba(255, 127, 66, 0.42); --rt-crt-edge: rgba(255, 127, 66, 0.36);
+}
+html.wh-theme-imperium.wh-mode-amber {
+  --rt-shell-0: #0d0a04; --rt-shell-1: #161108; --rt-shell-2: #241c0d;
+  --rt-well: #0a0803; --rt-plate: #191309; --rt-plate-2: #281f0f;
+  --rt-muted: #c4ab7c; --rt-crt-well: #171005;
+  --rt-acc: #f2b84b; --rt-acc-hi: #ffecc2; --rt-acc-glow: rgba(242, 184, 75, 0.42); --rt-crt-edge: rgba(242, 184, 75, 0.36);
+}
+html.wh-theme-imperium.wh-mode-crimson {
+  --rt-shell-0: #0e0506; --rt-shell-1: #18090a; --rt-shell-2: #261012;
+  --rt-well: #0b0405; --rt-plate: #1a0b0c; --rt-plate-2: #291214;
+  --rt-muted: #c48f8e; --rt-crt-well: #190708;
+  --rt-acc: #eb4d4b; --rt-acc-hi: #ffd0ce; --rt-acc-glow: rgba(235, 77, 75, 0.42); --rt-crt-edge: rgba(235, 77, 75, 0.36);
+}
+html.wh-theme-imperium.wh-mode-darkgreen {
+  --rt-shell-0: #040a06; --rt-shell-1: #08130c; --rt-shell-2: #0f2016;
+  --rt-well: #030805; --rt-plate: #0a160f; --rt-plate-2: #122419;
+  --rt-muted: #7da68b; --rt-crt-well: #06140c;
+  --rt-acc: #329958; --rt-acc-hi: #a9dbb8; --rt-acc-glow: rgba(50, 153, 88, 0.36); --rt-crt-edge: rgba(50, 153, 88, 0.34);
+}
+
 html.wh-theme-chaos {
   --rt-shell-0: #090404;
   --rt-shell-1: #130807;

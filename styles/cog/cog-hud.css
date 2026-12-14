@@ -240,6 +240,54 @@ html.wh-mode-violet[data-wh-screen-mode="violet"] .whx-bar {
   --hud-ranged: #b378ff; --hud-melee: #d4adff; --hud-hp-ok: #b378ff; --hud-num: #f5ebff;
   --hud-glow: rgba(179, 120, 255, 0.44);
 }
+html.wh-mode-pink .whx-bar,
+html.wh-mode-pink[data-wh-screen-mode="pink"] .whx-bar {
+  --phos: #ff6eb8; --phos-hi: #ffd6eb; --phos-mid: #f09bc6; --phos-dim: #ba7097;
+  --cyan: #ff8cc8; --amber: #ffb5dc;
+  --hud-ink-hi: #ffe6f3; --hud-ink: #f0c9de; --hud-label: #ff8cc8; --hud-muted: #bd7c9f;
+  --hud-ranged: #ff6eb8; --hud-melee: #ff9ed0; --hud-hp-ok: #ff6eb8; --hud-num: #ffedf7;
+  --hud-glow: rgba(255, 110, 184, 0.44);
+}
+html.wh-mode-blue .whx-bar,
+html.wh-mode-blue[data-wh-screen-mode="blue"] .whx-bar {
+  --phos: #4d8eff; --phos-hi: #d0e2ff; --phos-mid: #8cb4f5; --phos-dim: #6586ba;
+  --cyan: #6ea4ff; --amber: #9cc2ff;
+  --hud-ink-hi: #e6f0ff; --hud-ink: #c7d9f5; --hud-label: #78abff; --hud-muted: #7492bf;
+  --hud-ranged: #4d8eff; --hud-melee: #8cb7ff; --hud-hp-ok: #4d8eff; --hud-num: #edf4ff;
+  --hud-glow: rgba(77, 142, 255, 0.44);
+}
+html.wh-mode-magenta .whx-bar,
+html.wh-mode-magenta[data-wh-screen-mode="magenta"] .whx-bar {
+  --phos: #e854e0; --phos-hi: #ffd4fc; --phos-mid: #e092dc; --phos-dim: #b06aad;
+  --cyan: #f076ea; --amber: #f7a6f3;
+  --hud-ink-hi: #ffe8fe; --hud-ink: #edc9eb; --hud-label: #f076ea; --hud-muted: #b378b0;
+  --hud-ranged: #e854e0; --hud-melee: #f594f0; --hud-hp-ok: #e854e0; --hud-num: #fff0fe;
+  --hud-glow: rgba(232, 84, 224, 0.44);
+}
+html.wh-mode-indigo .whx-bar,
+html.wh-mode-indigo[data-wh-screen-mode="indigo"] .whx-bar {
+  --phos: #7c7eff; --phos-hi: #d9daff; --phos-mid: #a6a8f5; --phos-dim: #7779ba;
+  --cyan: #9496ff; --amber: #b8baff;
+  --hud-ink-hi: #ebebff; --hud-ink: #cfd0f5; --hud-label: #999bff; --hud-muted: #8284bd;
+  --hud-ranged: #7c7eff; --hud-melee: #abacff; --hud-hp-ok: #7c7eff; --hud-num: #f0f0ff;
+  --hud-glow: rgba(124, 126, 255, 0.44);
+}
+html.wh-mode-teal .whx-bar,
+html.wh-mode-teal[data-wh-screen-mode="teal"] .whx-bar {
+  --phos: #36e6c4; --phos-hi: #c2fff3; --phos-mid: #7edec9; --phos-dim: #57a696;
+  --cyan: #52edd0; --amber: #8cf5e1;
+  --hud-ink-hi: #e0fff9; --hud-ink: #c0ebe3; --hud-label: #58edd1; --hud-muted: #69aba0;
+  --hud-ranged: #36e6c4; --hud-melee: #7cf2dc; --hud-hp-ok: #36e6c4; --hud-num: #e8fffa;
+  --hud-glow: rgba(54, 230, 196, 0.42);
+}
+html.wh-mode-orange .whx-bar,
+html.wh-mode-orange[data-wh-screen-mode="orange"] .whx-bar {
+  --phos: #ff7f42; --phos-hi: #ffd6bf; --phos-mid: #f0a781; --phos-dim: #ba7c5c;
+  --cyan: #ff9763; --amber: #ffba94;
+  --hud-ink-hi: #ffece0; --hud-ink: #f0d2c0; --hud-label: #ff9b69; --hud-muted: #bd886d;
+  --hud-ranged: #ff7f42; --hud-melee: #ffab80; --hud-hp-ok: #ff7f42; --hud-num: #fff1e8;
+  --hud-glow: rgba(255, 127, 66, 0.44);
+}
 
 /* ── Технический HUD (.whx-veh) сохраняет компактный прямоугольный каркас ── */
 .whx-bar:not(.whx-char):not(.whs4) {

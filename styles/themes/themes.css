@@ -18,6 +18,79 @@ html.wh-theme-imperium {
   --wf-data: "WH Jura", "WH Cuprum", monospace;
   --wt-acc: #4dffa6;
 }
+/* Расширенная цветовая палитра темы «Империум · Когитатор» (полное перекрашивание окон, когитаторов, HUD и паузы) */
+html.wh-theme-imperium.wh-mode-amber {
+  --wt-acc: #f2b84b;
+  --th-acc: #f2b84b; --th-phos: #ffdf9e; --th-phos-hi: #fff3d6; --th-phos-mid: #e0ad48; --th-phos-dim: #a8803c;
+  --th-mid: #c9963a; --th-line: #6b4e1e; --th-text: #fae8c3; --th-text-hi: #fff6e0; --th-text-mid: #e6c687;
+  --th-bg00: #0d0903; --th-bg0: #140e05; --th-bg0b: #171005; --th-bg1: #1f1608; --th-bg2: #2e210c;
+}
+html.wh-theme-imperium.wh-mode-contrast {
+  --wt-acc: #e6f5ee;
+  --th-acc: #ffffff; --th-phos: #f5f7fa; --th-phos-hi: #ffffff; --th-phos-mid: #d5dce2; --th-phos-dim: #a9b4be;
+  --th-mid: #c8d2dc; --th-line: #6e7882; --th-text: #f5f7fa; --th-text-hi: #ffffff; --th-text-mid: #dde4eb;
+  --th-bg00: #020304; --th-bg0: #050709; --th-bg0b: #07090b; --th-bg1: #0c0f14; --th-bg2: #161b22;
+}
+html.wh-theme-imperium.wh-mode-pink {
+  --wt-acc: #ff6eb8;
+  --th-acc: #ff6eb8; --th-phos: #ffb3db; --th-phos-hi: #ffe3f2; --th-phos-mid: #e868aa; --th-phos-dim: #b05c8a;
+  --th-mid: #cf5594; --th-line: #6e264d; --th-text: #fad2e7; --th-text-hi: #fff0f8; --th-text-mid: #eba2c8;
+  --th-bg00: #0e040a; --th-bg0: #160710; --th-bg0b: #1a0612; --th-bg1: #240c1a; --th-bg2: #361327;
+}
+html.wh-theme-imperium.wh-mode-violet {
+  --wt-acc: #b378ff;
+  --th-acc: #b378ff; --th-phos: #d4b8ff; --th-phos-hi: #f1e6ff; --th-phos-mid: #a46ee8; --th-phos-dim: #8262b0;
+  --th-mid: #8e58d4; --th-line: #492973; --th-text: #e4d4fa; --th-text-hi: #f6f0ff; --th-text-mid: #c6a5f0;
+  --th-bg00: #080410; --th-bg0: #0f071c; --th-bg0b: #12081e; --th-bg1: #190d2b; --th-bg2: #271542;
+}
+html.wh-theme-imperium.wh-mode-blue {
+  --wt-acc: #4d8eff;
+  --th-acc: #4d8eff; --th-phos: #a6c8ff; --th-phos-hi: #e0edff; --th-phos-mid: #5c96f0; --th-phos-dim: #5c7db5;
+  --th-mid: #4177cf; --th-line: #214073; --th-text: #cfe0fa; --th-text-hi: #edf4ff; --th-text-mid: #96baf0;
+  --th-bg00: #030712; --th-bg0: #060d1f; --th-bg0b: #071024; --th-bg1: #0c1833; --th-bg2: #14264d;
+}
+html.wh-theme-imperium.wh-mode-cyan {
+  --wt-acc: #46c8ff;
+  --th-acc: #46c8ff; --th-phos: #a6e4ff; --th-phos-hi: #e0f6ff; --th-phos-mid: #4fc0f0; --th-phos-dim: #5a94b0;
+  --th-mid: #3a9ec9; --th-line: #1d546e; --th-text: #cdeeff; --th-text-hi: #ebf9ff; --th-text-mid: #8fd6f2;
+  --th-bg00: #030a10; --th-bg0: #06131f; --th-bg0b: #071624; --th-bg1: #0b2033; --th-bg2: #12314d;
+}
+html.wh-theme-imperium.wh-mode-magenta {
+  --wt-acc: #e854e0;
+  --th-acc: #e854e0; --th-phos: #f5a6f0; --th-phos-hi: #ffe0fd; --th-phos-mid: #d95ad2; --th-phos-dim: #a658a2;
+  --th-mid: #bf44b8; --th-line: #662062; --th-text: #f7d2f5; --th-text-hi: #ffedfe; --th-text-mid: #e69ee2;
+  --th-bg00: #0d030e; --th-bg0: #160618; --th-bg0b: #18061a; --th-bg1: #240b26; --th-bg2: #361138;
+}
+html.wh-theme-imperium.wh-mode-indigo {
+  --wt-acc: #7c7eff;
+  --th-acc: #7c7eff; --th-phos: #bdbfff; --th-phos-hi: #e8e8ff; --th-phos-mid: #7d7fe8; --th-phos-dim: #6c6eb0;
+  --th-mid: #6365cf; --th-line: #323370; --th-text: #d8d9fa; --th-text-hi: #f0f0ff; --th-text-mid: #a9abf0;
+  --th-bg00: #050512; --th-bg0: #09091f; --th-bg0b: #0b0b24; --th-bg1: #111233; --th-bg2: #1b1c4d;
+}
+html.wh-theme-imperium.wh-mode-teal {
+  --wt-acc: #36e6c4;
+  --th-acc: #36e6c4; --th-phos: #9ef5e4; --th-phos-hi: #dbfff8; --th-phos-mid: #40d4b8; --th-phos-dim: #4c998a;
+  --th-mid: #2eb59b; --th-line: #185e50; --th-text: #cbf5ed; --th-text-hi: #e8fffa; --th-text-mid: #86e0cf;
+  --th-bg00: #030c0b; --th-bg0: #051614; --th-bg0b: #061a17; --th-bg1: #0a2420; --th-bg2: #113832;
+}
+html.wh-theme-imperium.wh-mode-orange {
+  --wt-acc: #ff7f42;
+  --th-acc: #ff7f42; --th-phos: #ffbe9e; --th-phos-hi: #ffe6d9; --th-phos-mid: #e87a46; --th-phos-dim: #b06a48;
+  --th-mid: #cf6330; --th-line: #6e3216; --th-text: #fad8c8; --th-text-hi: #fff1eb; --th-text-mid: #eba98a;
+  --th-bg00: #0e0603; --th-bg0: #170a04; --th-bg0b: #1a0b05; --th-bg1: #261108; --th-bg2: #381a0d;
+}
+html.wh-theme-imperium.wh-mode-crimson {
+  --wt-acc: #eb4d4b;
+  --th-acc: #eb4d4b; --th-phos: #ffa8a6; --th-phos-hi: #ffe0df; --th-phos-mid: #de5654; --th-phos-dim: #a85655;
+  --th-mid: #c4403e; --th-line: #691f1e; --th-text: #f7cfce; --th-text-hi: #ffeded; --th-text-mid: #e69896;
+  --th-bg00: #0e0405; --th-bg0: #160708; --th-bg0b: #190708; --th-bg1: #240b0d; --th-bg2: #361114;
+}
+html.wh-theme-imperium.wh-mode-darkgreen {
+  --wt-acc: #329958;
+  --th-acc: #329958; --th-phos: #8dd1a3; --th-phos-hi: #c8edd4; --th-phos-mid: #409e61; --th-phos-dim: #467857;
+  --th-mid: #2f854e; --th-line: #184a2a; --th-text: #bee0c8; --th-text-hi: #dff5e6; --th-text-mid: #7ec294;
+  --th-bg00: #030a06; --th-bg0: #05110a; --th-bg0b: #06140c; --th-bg1: #0a1f12; --th-bg2: #11301d;
+}
 html.wh-theme-chaos {
   --wf-engrave: "WH Alegreya SC", "WH Cormorant SC", "Palatino Linotype", Georgia, serif;
   --wf-label: "WH Cuprum", "WH Philosopher", "WH PT Sans Narrow", sans-serif;

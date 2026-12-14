@@ -175,6 +175,26 @@
 .wh-environment .ex-h small { font: 500 calc(10px + var(--wfz, 0px)) var(--fl); font-variant: normal; letter-spacing: .02em; color: var(--dim); }
 
 /* Компактная 4-колоночная сетка пресетов погоды (все названия без обрезки!) */
+.wh-environment .ex-wx-multi-bar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px;
+}
+.wh-environment .ex-wx-multi-hint {
+  font-size: calc(10px + var(--wfz, 0px)); color: var(--dim); letter-spacing: .02em;
+}
+.wh-environment .ex-wx-active-strip {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+}
+.wh-environment .ex-wx-active-chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px;
+  border-radius: 2px; cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--c) 68%, transparent);
+  background: color-mix(in srgb, var(--c) 20%, rgba(5, 8, 12, 0.85));
+  color: #fff; font: 600 calc(10px + var(--wfz, 0px))/1.25 var(--fl);
+}
+.wh-environment .ex-wx-active-chip i { color: var(--c); font-size: 10px; }
+.wh-environment .ex-wx-active-chip .ex-wx-rm { color: var(--dim); margin-left: 1px; font-size: 9px; }
+.wh-environment .ex-wx-active-chip:hover:not([disabled]) { border-color: var(--c); filter: brightness(1.16); }
+.wh-environment .ex-wx-active-chip:hover:not([disabled]) .ex-wx-rm { color: #fff; }
 .wh-environment .ex-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 @media (max-width: 680px) { .wh-environment .ex-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .wh-environment .ex-tile {

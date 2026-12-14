@@ -14,13 +14,14 @@ import {
 import { SETTING_MAP, filterSettings } from "../module/apps/settings/schema.mjs";
 import { renderAppearanceSection } from "../module/apps/settings/render-sections.mjs";
 
-test("SCREEN_MODES defines 3 core modes and 4 opt-in color highlight subtypes", () => {
+test("SCREEN_MODES defines 3 core modes and 10 opt-in color highlight palettes for Imperium Cogitator", () => {
+  const expectedColors = ["pink", "violet", "blue", "cyan", "magenta", "indigo", "teal", "orange", "crimson", "darkgreen"];
   assert.deepEqual(
     SCREEN_MODES.map(m => m.key),
-    ["phosphor", "amber", "contrast", "cyan", "darkgreen", "crimson", "violet"]
+    ["phosphor", "amber", "contrast", ...expectedColors]
   );
   assert.deepEqual(CORE_SCREEN_MODES.map(m => m.key), ["phosphor", "amber", "contrast"]);
-  assert.deepEqual(COLOR_SCREEN_MODES.map(m => m.key), ["cyan", "darkgreen", "crimson", "violet"]);
+  assert.deepEqual(COLOR_SCREEN_MODES.map(m => m.key), expectedColors);
 
   // Default remains phosphor (opt-in only, never forced automatically)
   assert.equal(SETTING_MAP.uiScreenMode.default, "phosphor");
@@ -32,8 +33,8 @@ test("SCREEN_MODES defines 3 core modes and 4 opt-in color highlight subtypes", 
   assert.equal(applyScreenMode("invalid-mode"), "phosphor");
 });
 
-test("extended color highlight schemes are wired in Settings UI, CSS layers, and select popups", () => {
-  const colorKeys = ["cyan", "darkgreen", "crimson", "violet"];
+test("extended color highlight schemes and Cogitator palette bar are wired in Settings UI, CSS layers, and select popups", () => {
+  const colorKeys = ["pink", "violet", "blue", "cyan", "magenta", "indigo", "teal", "orange", "crimson", "darkgreen"];
   const themes = {
     imperium: { label: "Империум", desc: "Тест", swatches: ["#000", "#111", "#222"] },
     chaos: { label: "Скверна", desc: "Тест", swatches: ["#000", "#111", "#222"] },
@@ -42,27 +43,32 @@ test("extended color highlight schemes are wired in Settings UI, CSS layers, and
   const accents = { khorne: ["Кхорн", "#e2412f"] };
 
   const html = renderAppearanceSection(
-    { uiTheme: "imperium", uiAccent: "khorne", uiScreenMode: "violet", uiTextSize: "1" },
+    { uiTheme: "imperium", uiAccent: "khorne", uiScreenMode: "pink", uiTextSize: "1" },
     { themes, accents }
   );
   assert.ok(html.includes('class="whs-screen-grid is-color"'), "Missing separate opt-in color highlight grid");
+  assert.ok(html.includes('data-act="pick-cogitator-color"'), "Missing Cogitator palette quick bar");
+  assert.ok(html.includes("--wtm-imp-acc:#ff6eb8"), "Imperium theme card should reflect active pink Cogitator palette");
   for (const key of ["phosphor", "amber", "contrast", ...colorKeys]) {
     assert.ok(html.includes(`data-setting-choice="uiScreenMode" data-value="${key}"`), `Missing card for ${key}`);
+    assert.ok(html.includes(`data-act="pick-cogitator-color" data-value="${key}"`), `Missing Cogitator pill for ${key}`);
   }
   assert.ok(
-    html.includes('data-setting-choice="uiScreenMode" data-value="violet"\n      aria-pressed="true"') ||
-    html.includes('data-value="violet"') && html.includes('aria-pressed="true"'),
+    html.includes('data-setting-choice="uiScreenMode" data-value="pink"\n      aria-pressed="true"') ||
+    (html.includes('data-value="pink"') && html.includes('aria-pressed="true"')),
     "Active color mode card should carry aria-pressed=true"
   );
 
-  // Search keywords find uiScreenMode by Russian color names
-  for (const kw of ["синий", "фиолетовый", "красный", "подсветка"]) {
+  // Search keywords find uiScreenMode by Russian color names including pink/blue/violet/teal/magenta/indigo/orange
+  for (const kw of ["розовый", "синий", "фиолетовый", "бирюзовый", "фуксия", "индиго", "оранжевый", "красный", "палитра", "подсветка"]) {
     const hits = filterSettings({ uiScreenMode: "phosphor" }, { query: kw, isGM: false });
     assert.ok(hits.some(h => h.key === "uiScreenMode"), `Search '${kw}' should surface uiScreenMode`);
   }
 
-  // CSS layers and native select popup theme define every new color mode
+  // CSS layers and native select popup theme define every color mode
   const cssFiles = [
+    "styles/themes/themes.css",
+    "styles/themes/rogue-trader.css",
     "styles/themes/cogitator-hardware.css",
     "styles/cog/cog-sheet-reliquary.css",
     "styles/cog/cog-hud.css",

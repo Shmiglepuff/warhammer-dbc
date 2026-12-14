@@ -8,6 +8,7 @@
 // ════════════════════════════════════════════════════════════════════════════
 
 import { TEST_MOD_PROVIDERS, ATTACK_CTX_PROVIDERS } from "../constants/talent-mechanics.mjs";
+import { normalizeWeathers } from "../constants/environment.mjs";
 import { readEnvForScene, resolveEnvContainer, envSceneHasOverride } from "../constants/scene-nexus.mjs";
 import { sceneState } from "../nightlords/core.mjs";
 import {
@@ -48,6 +49,13 @@ export async function patchSceneWeatherEnv(scene, patch = {}) {
   const c = resolveEnvContainer(sc, "scene", null);
   const base = envSceneHasOverride(sc) ? c.read() : readEnvForScene(sc);
   const next = { ...base, ...patch };
+  if (Array.isArray(patch.weathers)) {
+    next.weathers = normalizeWeathers(patch.weathers, patch.weather || base?.weather || "clear");
+    next.weather = next.weathers[0] || "clear";
+  } else if (patch.weather !== undefined) {
+    next.weathers = normalizeWeathers([patch.weather], patch.weather);
+    next.weather = next.weathers[0] || "clear";
+  }
   if (patch.fx && typeof patch.fx === "object") {
     next.fx = { ...(base?.fx || {}), ...patch.fx };
   }

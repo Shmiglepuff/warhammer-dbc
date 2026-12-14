@@ -47,9 +47,21 @@
   {{!-- ── Редактор раздела ── --}}
   <section class="ex-main">
     {{#if isWeather}}
+    <div class="ex-wx-multi-bar">
+      <span class="ex-wx-multi-hint">Можно включать несколько условий сразу · «Ясно» сбрасывает</span>
+      {{#if hasMultiWeather}}
+      <div class="ex-wx-active-strip">
+        {{#each activeWeatherChips as |c|}}
+        <button type="button" class="cg-raw ex-wx-active-chip" data-weather-rm="{{c.key}}" style="--c:{{c.tone}}" data-tooltip="Убрать «{{c.label}}»" {{#unless @root.isGM}}disabled{{/unless}}>
+          <i class="fa-solid {{c.fa}}"></i><span>{{c.label}}</span>{{#if @root.isGM}}<i class="fa-solid fa-xmark ex-wx-rm"></i>{{/if}}
+        </button>
+        {{/each}}
+      </div>
+      {{/if}}
+    </div>
     <div class="ex-tiles">
       {{#each coreWeather as |w|}}
-      <button type="button" class="cg-raw ex-tile {{#if w.selected}}on{{/if}}" data-weather="{{w.key}}" data-tooltip="{{w.label}}" style="--c:{{w.tone}}" {{#unless @root.isGM}}disabled{{/unless}}>
+      <button type="button" class="cg-raw ex-tile {{#if w.selected}}on{{/if}}" data-weather="{{w.key}}" data-tooltip="{{w.label}} (клик — вкл/выкл)" style="--c:{{w.tone}}" {{#unless @root.isGM}}disabled{{/unless}}>
         <i class="fa-solid {{w.fa}}"></i><span>{{w.label}}</span>
       </button>
       {{/each}}

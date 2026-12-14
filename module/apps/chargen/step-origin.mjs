@@ -19,6 +19,7 @@ import {
 import { filterRemovedTraits } from "../../sheets/character/creation/race-legion.mjs";
 import { PRIMARIS_RACE_GEAR } from "../../sheets/character/creation/gear-grant.mjs";
 import { radarSVG, sparkBars, medal } from "./visuals.mjs";
+import { renderTalentChipsHtml, renderTraitChipHtml } from "./tooltips.mjs";
 
 export function fmtSigned(v) {
   return v > 0 ? `+${v}` : `−${Math.abs(v)}`;
@@ -107,7 +108,7 @@ export class CharGenOriginMixin {
     for (const [k, v] of Object.entries(bundle?.resolvedSubMods || {})) {
       if (v) base[k] = (base[k] || 0) + v;
     }
-    const traitChip = t => `<span class="cg-trait" data-tooltip="${esc(t.benefit || "")}">${esc(String(t.name).split(" / ").pop())}</span>`;
+    const traitChip = t => renderTraitChipHtml(t);
     const displayRaceTraits = S.raceKey === "splice"
       ? spliceResolvedTraits(r?.traits || [], { base: S.spliceBase, extras: S.spliceExtras, unnatural: S.spliceUnnatural })
       : filterRemovedTraits(r?.traits || [], sub);
@@ -163,8 +164,7 @@ export class CharGenOriginMixin {
       <div class="cg-subs">${Object.values(NAVIGATOR_HOUSES).map(h => `<a class="cg-sub cg-nav-house ${S.navigatorHouse === h.key ? "on" : ""}" data-nav-house="${h.key}">
         <span class="cg-subhead"><b>${esc(h.name)}</b><em>${h.randomMutations ? `${h.randomMutations} случ. мутац.` : "мутация на выбор"}</em></span>
         <small>${esc(h.description)}</small></a>`).join("")}</div>
-      ${house ? `<div class="cg-nav-house-detail"><b>${esc(house.title)}</b><p>${esc([
-        ...(house.talents || []).map(t => ruTalentString(t)),
+      ${house ? `<div class="cg-nav-house-detail"><b>${esc(house.title)}</b>${house.talents?.length ? `<div class="cg-hw-grants">${renderTalentChipsHtml(house.talents)}</div>` : ""}<p>${esc([
         ...(house.skills || []).map(s => this.sheet._ruSkills(s)),
         ...(house.navigatorPowers || []).map(p => `${displayName(p)}${house.navigatorPowerTestMods?.[p] ? ` (+${house.navigatorPowerTestMods[p]} к применению)` : ""}`),
         house.corruption ? `${house.corruption} Порчи` : ""
@@ -246,7 +246,7 @@ export class CharGenOriginMixin {
         ${facts || hasStats ? `<div class="cg-facts">${hasStats ? `<span><small>Броски</small><b>${9 + bonus}×2d10</b></span><span><small>Сборка</small><b>${pbBudget} очк.</b></span><span><small>Смещение</small><b>${shiftBudget}×</b></span>` : ""}${facts}</div>` : ""}
         <dl class="cg-dl">
           ${statSrc?.skills ? `<dt>Навыки</dt><dd>${esc(this.sheet._ruSkills(statSrc.skills))}</dd>` : ""}
-          ${statSrc?.talents?.length ? `<dt>Таланты</dt><dd>${esc(ruTalentString([].concat(statSrc.talents).join(", ")))}</dd>` : ""}
+          ${statSrc?.talents?.length ? `<dt>Таланты</dt><dd>${renderTalentChipsHtml(statSrc.talents)}</dd>` : ""}
           ${statSrc?.gear ? `<dt>Снаряжение</dt><dd>${esc(ruGearString(S.subKey === "primaris" ? PRIMARIS_RACE_GEAR : statSrc.gear))}</dd>` : ""}
           ${r?.skillsNote ? `<dt>Заметка</dt><dd>${esc(r.skillsNote)}</dd>` : ""}
         </dl>

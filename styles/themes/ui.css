@@ -94,7 +94,7 @@ html.wh-theme-imperium #pause .whp-ring { display: block; left: 50%; border-radi
 html.wh-theme-imperium #pause .whp-ring1 { top: 0; width: 420px; height: 420px; margin-left: -210px; border: 1px dashed color-mix(in srgb, var(--wt-acc, #4dffa6) 30%, transparent); animation: whpSpin 40s linear infinite; }
 html.wh-theme-imperium #pause .whp-ring2 { top: 40px; width: 340px; height: 340px; margin-left: -170px; border: 2px solid color-mix(in srgb, var(--wt-acc, #4dffa6) 10%, transparent); border-top-color: color-mix(in srgb, var(--wt-acc, #4dffa6) 70%, transparent); animation: whpSpinBack 7s linear infinite; }
 html.wh-theme-imperium #pause .whp-sigil { top: 70px; height: 130px; background: var(--wt-acc, #4dffa6); -webkit-mask-image: url("../../assets/aquila-white.png"); mask-image: url("../../assets/aquila-white.png"); animation: whpFlicker 3.2s ease-in-out infinite; }
-html.wh-theme-imperium #pause .whp-console { display: flex; flex-direction: column; gap: 5px; left: 40px; top: 70px; font-family: var(--wf-data, monospace); font-size: 13px; color: #5fd39a; }
+html.wh-theme-imperium #pause .whp-console { display: flex; flex-direction: column; gap: 5px; left: 40px; top: 70px; font-family: var(--wf-data, monospace); font-size: 13px; color: var(--wt-acc, #5fd39a); }
 html.wh-theme-imperium #pause .whp-console span { animation: whpType 6s infinite both; }
 html.wh-theme-imperium #pause .whp-console span:nth-child(2) { animation-delay: .6s; }
 html.wh-theme-imperium #pause .whp-console span:nth-child(3) { animation-delay: 1.2s; }

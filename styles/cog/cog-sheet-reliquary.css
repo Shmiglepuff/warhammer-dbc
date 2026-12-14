@@ -307,6 +307,58 @@ html.wh-mode-violet[data-wh-screen-mode="violet"] {
   --cs-glow:     rgba(179, 120, 255, 0.46);
   --cs-scan-flt: hue-rotate(116deg) saturate(1.30) brightness(1.10) contrast(1.08);
 }
+html.wh-mode-pink,
+html.wh-mode-pink[data-wh-screen-mode="pink"] {
+  --cs-acc:      #ff6eb8;
+  --cs-acc-hi:   #ffd6eb;
+  --cs-glow:     rgba(255, 110, 184, 0.46);
+  --cs-scan-flt: hue-rotate(172deg) saturate(1.32) brightness(1.10) contrast(1.08);
+}
+html.wh-mode-blue,
+html.wh-mode-blue[data-wh-screen-mode="blue"] {
+  --cs-acc:      #4d8eff;
+  --cs-acc-hi:   #d0e2ff;
+  --cs-glow:     rgba(77, 142, 255, 0.46);
+  --cs-scan-flt: hue-rotate(72deg) saturate(1.26) brightness(1.12) contrast(1.08);
+}
+html.wh-mode-magenta,
+html.wh-mode-magenta[data-wh-screen-mode="magenta"] {
+  --cs-acc:      #e854e0;
+  --cs-acc-hi:   #ffd4fc;
+  --cs-glow:     rgba(232, 84, 224, 0.46);
+  --cs-scan-flt: hue-rotate(152deg) saturate(1.32) brightness(1.10) contrast(1.08);
+}
+html.wh-mode-indigo,
+html.wh-mode-indigo[data-wh-screen-mode="indigo"] {
+  --cs-acc:      #7c7eff;
+  --cs-acc-hi:   #d9daff;
+  --cs-glow:     rgba(124, 126, 255, 0.46);
+  --cs-scan-flt: hue-rotate(94deg) saturate(1.28) brightness(1.12) contrast(1.08);
+}
+html.wh-mode-teal,
+html.wh-mode-teal[data-wh-screen-mode="teal"] {
+  --cs-acc:      #36e6c4;
+  --cs-acc-hi:   #c2fff3;
+  --cs-glow:     rgba(54, 230, 196, 0.44);
+  --cs-scan-flt: hue-rotate(18deg) saturate(1.22) brightness(1.12) contrast(1.06);
+}
+html.wh-mode-orange,
+html.wh-mode-orange[data-wh-screen-mode="orange"] {
+  --cs-acc:      #ff7f42;
+  --cs-acc-hi:   #ffd6bf;
+  --cs-glow:     rgba(255, 127, 66, 0.46);
+  --cs-scan-flt: hue-rotate(-116deg) saturate(1.42) brightness(1.10) contrast(1.08);
+}
+/* Мягкая подложка листов в теме «Империум · Когитатор» под выбранную цветовую палитру */
+html.wh-theme-imperium.wh-mode-pink    { --cs-bg-0: #0c0409; --cs-bg-1: #160811; --cs-bg-tint: rgba(24, 8, 18, 0.76); --cs-muted: #c28fa9; }
+html.wh-theme-imperium.wh-mode-violet  { --cs-bg-0: #080412; --cs-bg-1: #110921; --cs-bg-tint: rgba(18, 9, 34, 0.76); --cs-muted: #a692c7; }
+html.wh-theme-imperium.wh-mode-blue    { --cs-bg-0: #040814; --cs-bg-1: #091224; --cs-bg-tint: rgba(9, 18, 38, 0.76); --cs-muted: #8aa3cc; }
+html.wh-theme-imperium.wh-mode-cyan    { --cs-bg-0: #040a11; --cs-bg-1: #091420; --cs-bg-tint: rgba(8, 21, 34, 0.76); --cs-muted: #86b0c7; }
+html.wh-theme-imperium.wh-mode-magenta { --cs-bg-0: #0b040d; --cs-bg-1: #150819; --cs-bg-tint: rgba(23, 8, 28, 0.76); --cs-muted: #be8ebc; }
+html.wh-theme-imperium.wh-mode-indigo  { --cs-bg-0: #060614; --cs-bg-1: #0c0c24; --cs-bg-tint: rgba(13, 13, 38, 0.76); --cs-muted: #9495c9; }
+html.wh-theme-imperium.wh-mode-teal    { --cs-bg-0: #040b0a; --cs-bg-1: #081715; --cs-bg-tint: rgba(8, 24, 22, 0.76); --cs-muted: #80bab0; }
+html.wh-theme-imperium.wh-mode-orange  { --cs-bg-0: #0d0603; --cs-bg-1: #170c06; --cs-bg-tint: rgba(25, 13, 7, 0.76); --cs-muted: #c2967a; }
+html.wh-theme-imperium.wh-mode-crimson { --cs-bg-0: #0d0405; --cs-bg-1: #17080a; --cs-bg-tint: rgba(25, 9, 11, 0.76); --cs-muted: #bf8b8a; }
 
 /* ── 2. КОРПУС ОКНА ЧАРЛИСТА: ЖИВОПИСНАЯ РАМА + ГОТИЧЕСКАЯ ПЕРЕБОРКА ── */
 html .application.wh-cog.wh-holo.character {

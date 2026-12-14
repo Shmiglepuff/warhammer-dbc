@@ -16,7 +16,9 @@ import {
   defaultWeatherFx,
   normalizeWeatherFx,
   resolveEffectiveWeatherFx,
+  resolveEffectiveWeatherFxList,
   resolveWeatherPenaltyProfile,
+  resolveWeatherPenaltyProfiles,
   isWeatherPenaltiesEnabled,
   listSceneShelterRegions,
   getShelterStatusForActor,
@@ -24,7 +26,7 @@ import {
   collectWeatherAttackMods,
   weatherPenaltySummary
 } from "../module/constants/weather-fx.mjs";
-import { defaultEnv, normalizeEnv, envView } from "../module/constants/environment.mjs";
+import { defaultEnv, normalizeEnv, normalizeWeathers, toggleWeatherKey, envView } from "../module/constants/environment.mjs";
 import { registerWeatherShelterBehavior, syncNativeWeatherSuppression } from "../module/weather/shelter-behavior.mjs";
 import { CanvasWeatherRenderer } from "../module/weather/renderer.mjs";
 import { matchSlashCommands } from "../module/apps/gm-console/command-palette.mjs";
@@ -417,6 +419,14 @@ test("CanvasWeatherRenderer: v14 elevation уровня, live preview без п�
     assert.ok(r.pool.length > countBefore);
     assert.equal(r.pool[0].sprite, firstSprite, "Увеличение плотности сохраняет существующие частицы без мерцания");
 
+    // 3b. Мульти-погода (Дождь + Туман + Ветер) рендерит несколько слоёв частиц одновременно в пределах бюджета ≤ 640
+    r.preview({ weathers: ["rain", "fog", "wind"], weather: "rain", fx: defaultWeatherFx() });
+    assert.equal(r.layersCfg.length, 3);
+    assert.ok(r.pool.length > 0 && r.pool.length <= 640);
+    const layerIdxs = new Set(r.pool.map(p => p.layerIdx));
+    assert.deepEqual([...layerIdxs].sort(), [0, 1, 2], "В пуле должны присутствовать частицы всех 3 погодных слоёв");
+    r._tick(16.6);
+
     // 4. syncNativeWeatherSuppression добавляет и снимает вырез при переключении suppressVisual
     const beh = { uuid: "beh-1", type: SHELTER_BEHAVIOR_TYPE, disabled: false, viewed: true, region: regActive, system: { suppressVisual: true } };
     assert.equal(syncNativeWeatherSuppression(beh), true);
@@ -462,4 +472,73 @@ test("Интеграция с Пультом ГМа: слэш-команды /п
   assert.match(headHbs, /setQuickWeather/);
   assert.match(headHbs, /createWeatherShelter/);
   assert.match(headHbs, /toggleWeatherPenalties/);
+});
+
+test("Мульти-погода: одновременная активация нескольких условий, слои FX, суммирование штрафов и /погода +", () => {
+  // 1. toggleWeatherKey и normalizeWeathers
+  let w = toggleWeatherKey({ weather: "clear" }, "rain");
+  assert.deepEqual(w, ["rain"]);
+  w = toggleWeatherKey({ weathers: w, weather: w[0] }, "fog");
+  assert.deepEqual(w, ["rain", "fog"]);
+  w = toggleWeatherKey({ weathers: w, weather: w[0] }, "wind");
+  assert.deepEqual(w, ["rain", "fog", "wind"]);
+  // Повторный клик по «fog» снимает только его
+  w = toggleWeatherKey({ weathers: w, weather: w[0] }, "fog");
+  assert.deepEqual(w, ["rain", "wind"]);
+  // «Ясно» сбрасывает все активные условия
+  assert.deepEqual(toggleWeatherKey({ weathers: w, weather: w[0] }, "clear"), ["clear"]);
+  // Снятие последнего активного условия возвращает «Ясно»
+  assert.deepEqual(toggleWeatherKey({ weathers: ["rain"], weather: "rain" }, "rain"), ["clear"]);
+  assert.deepEqual(normalizeWeathers(["clear", "rain", "fog", "rain"]), ["rain", "fog"]);
+
+  // 2. envView и multi-FX слои
+  const multiEnv = normalizeEnv({ weathers: ["rain", "fog", "wind"], temp: 12, gravity: 1, rad: 0 });
+  assert.equal(multiEnv.weather, "rain");
+  assert.deepEqual(multiEnv.weathers, ["rain", "fog", "wind"]);
+  const view = envView(multiEnv);
+  assert.equal(view.weather.multi, true);
+  assert.equal(view.weather.count, 3);
+  assert.match(view.weather.label, /Дождь.*\+.*Туман.*\+.*Шквальный ветер/);
+
+  const fxLayers = resolveEffectiveWeatherFxList(multiEnv);
+  assert.deepEqual(fxLayers.map(l => l.type), ["rain", "fog", "wind"]);
+  const effFx = resolveEffectiveWeatherFx(multiEnv);
+  assert.equal(effFx.layers.length, 3);
+  assert.equal(effFx.layer, "above", "Самый верхний слой среди Дождь(above)+Туман(belowTokens)+Ветер(above) — above");
+
+  // 3. Стекающиеся авто-штрафы: болтер получает все 3, лазер игнорирует ветер (laserImmune)
+  const actor = { id: "a1", items: [], system: {} };
+  const bolter = { system: { weaponType: "bolt", damageSubtype: "x" } };
+  const lasgun = { system: { weaponType: "laser", damageSubtype: "ls" } };
+  const profiles = resolveWeatherPenaltyProfiles(multiEnv);
+  assert.deepEqual(profiles.map(p => p.key), ["rain", "fog", "wind"]);
+
+  const boltAtk = collectWeatherAttackMods(actor, bolter, { isMelee: false }, { env: multiEnv, worldEnabled: true });
+  assert.equal(boltAtk.length, 3);
+  assert.equal(boltAtk.reduce((s, m) => s + m.mod, 0), -50);
+
+  const lasAtk = collectWeatherAttackMods(actor, lasgun, { isMelee: false }, { env: multiEnv, worldEnabled: true });
+  assert.equal(lasAtk.length, 2, "Лазерное оружие игнорирует штраф ветра, но получает дождь + туман");
+  assert.equal(lasAtk.reduce((s, m) => s + m.mod, 0), -30);
+
+  const awareMods = collectWeatherTestMods(actor, { skillKey: "awareness" }, { env: multiEnv, worldEnabled: true });
+  assert.equal(awareMods.length, 3);
+  assert.equal(awareMods.reduce((s, m) => s + m.mod, 0), -40);
+
+  const sum = weatherPenaltySummary(multiEnv, "normal");
+  assert.equal(sum.profiles.length, 3);
+  assert.ok(sum.items.some(i => i.label.startsWith("Дождь:")));
+  assert.ok(sum.items.some(i => i.label.startsWith("Туман:")));
+
+  // 4. Комбинированная слэш-команда /погода дождь + туман
+  const prevGame = globalThis.game;
+  try {
+    globalThis.game = { user: { isGM: true } };
+    const comboHits = matchSlashCommands("/погода дождь + туман");
+    assert.ok(comboHits.some(h => h.id === "slash:wx:combo:rain_fog"), "/погода дождь + туман должна предлагать комбинацию");
+    const addHits = matchSlashCommands("/погода +ветер");
+    assert.ok(addHits.some(h => h.id === "slash:wx:combo:wind"), "/погода +ветер должна предлагать добавление к текущей погоде");
+  } finally {
+    globalThis.game = prevGame;
+  }
 });

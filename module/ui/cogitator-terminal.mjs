@@ -2,7 +2,8 @@
 // ═══════════════════════════════════════════════════════════════════════════
 //  АППАРАТНЫЙ ТЕРМИНАЛ КОГИТАТОРА:
 //   • Режимы экрана и цветовые схемы подсветки текста
-//     (Люминофор / Логис / Контраст + выбираемые подтипы: Сине-голубой, Тёмно-зелёный, Красный, Фиолетовый)
+//     (Люминофор / Логис / Контраст + расширенная палитра когитатора:
+//      Розовый, Фиолетовый, Синий, Сине-голубой, Фуксия, Индиго, Бирюзовый, Оранжевый, Красный, Тёмно-зелёный)
 //   • Верхняя строка состояния терминала (ID субъекта, LINK, INTEGRITY, WARP, XP)
 //   • Реактивные состояния листа: data-integrity, data-warp-drift, data-active-tab
 //   • Безопасен для Node-тестов (все обращения к DOM/Foundry защищены).
@@ -15,14 +16,21 @@ export const SCREEN_MODES = Object.freeze([
   { key: "phosphor",  group: "core",  label: "Люминофор", short: "PHOS", title: "Зелёный люминофор", desc: "Классический изумрудный CRT",    bg: "#06150e", border: "#4dffa6", fg: "#9dffc9" },
   { key: "amber",     group: "core",  label: "Логис",     short: "AMBR", title: "Янтарный логис",     desc: "Тёплый монохромный янтарь",     bg: "#171005", border: "#f2b84b", fg: "#ffe19c" },
   { key: "contrast",  group: "core",  label: "Контраст",  short: "HC",   title: "Высокий контраст",   desc: "Максимум чёткости и линий",      bg: "#050708", border: "#e6f5ee", fg: "#ffffff" },
+  { key: "pink",      group: "color", label: "Розовый",   short: "PINK", title: "Розовый неон",       desc: "Неоново-розовый люминофор",      bg: "#1a0612", border: "#ff6eb8", fg: "#ffd6eb" },
+  { key: "violet",    group: "color", label: "Фиолет.",   short: "VIO",  title: "Фиолетовый",         desc: "Варп-фиолетовая подсветка",      bg: "#12081e", border: "#b378ff", fg: "#ebd8ff" },
+  { key: "blue",      group: "color", label: "Синий",     short: "BLUE", title: "Синий кобальт",      desc: "Глубокий корабельный синий",     bg: "#060d1f", border: "#4d8eff", fg: "#d0e2ff" },
   { key: "cyan",      group: "color", label: "Голубой",   short: "CYAN", title: "Сине-голубой",       desc: "Холодная сине-голубая подсветка", bg: "#06131f", border: "#46c8ff", fg: "#cdeeff" },
-  { key: "darkgreen", group: "color", label: "Тём.-зел.", short: "DGRN", title: "Тёмно-зелёный",      desc: "Сдержанная глубокая зелень",     bg: "#06140c", border: "#329958", fg: "#a9dbb8" },
+  { key: "magenta",   group: "color", label: "Фуксия",    short: "MGNT", title: "Пурпур / Фуксия",    desc: "Яркий пурпурный когитатор",      bg: "#18061a", border: "#e854e0", fg: "#ffd4fc" },
+  { key: "indigo",    group: "color", label: "Индиго",    short: "INDG", title: "Индиго",             desc: "Сумеречный астральный индиго",   bg: "#09091f", border: "#7c7eff", fg: "#d9daff" },
+  { key: "teal",      group: "color", label: "Бирюза",    short: "TEAL", title: "Бирюзовый",          desc: "Ледяная бирюза ауспекса",        bg: "#051614", border: "#36e6c4", fg: "#c2fff3" },
+  { key: "orange",    group: "color", label: "Оранжевый", short: "ORNG", title: "Оранжевый",          desc: "Кузнечный оранж Механикус",      bg: "#1a0b05", border: "#ff7f42", fg: "#ffd6bf" },
   { key: "crimson",   group: "color", label: "Красный",   short: "CRIM", title: "Красный",            desc: "Боевой алый когитатор",          bg: "#190708", border: "#eb4d4b", fg: "#ffd0ce" },
-  { key: "violet",    group: "color", label: "Фиолет.",   short: "VIO",  title: "Фиолетовый",         desc: "Варп-фиолетовая подсветка",      bg: "#12081e", border: "#b378ff", fg: "#ebd8ff" }
+  { key: "darkgreen", group: "color", label: "Тём.-зел.", short: "DGRN", title: "Тёмно-зелёный",      desc: "Сдержанная глубокая зелень",     bg: "#06140c", border: "#329958", fg: "#a9dbb8" }
 ]);
 
 export const CORE_SCREEN_MODES = Object.freeze(SCREEN_MODES.filter(m => m.group === "core"));
 export const COLOR_SCREEN_MODES = Object.freeze(SCREEN_MODES.filter(m => m.group === "color"));
+export const SCREEN_MODE_MAP = Object.freeze(Object.fromEntries(SCREEN_MODES.map(m => [m.key, m])));
 
 const MODE_BY_KEY = new Map(SCREEN_MODES.map(m => [m.key, m]));
 const VALID_MODES = new Set(MODE_BY_KEY.keys());
@@ -92,8 +100,8 @@ export function registerScreenModeSetting() {
   if (!globalThis.game?.settings) return;
   try {
     game.settings.register(NS, "uiScreenMode", {
-      name: "Режим экрана и подсветки текста",
-      hint: "Зелёный люминофор, Янтарный логис, Высокий контраст или дополнительная цветовая подсветка (сине-голубой, тёмно-зелёный, красный, фиолетовый).",
+      name: "Палитра Когитатора и подсветка текста",
+      hint: "Зелёный люминофор, Янтарный логис, Высокий контраст или цветовая палитра (розовый, фиолетовый, синий, голубой, фуксия, индиго, бирюзовый, оранжевый, красный, тёмно-зелёный).",
       scope: "client",
       config: false,
       type: String,

@@ -25,6 +25,7 @@ import {
 } from "./constants.mjs";
 import { filterRemovedTraits } from "../../sheets/character/creation/race-legion.mjs";
 import { qualityMix, gearDescriptionHTML, capFirst, radarSVG } from "./visuals.mjs";
+import { talentTooltipText, renderTraitChipHtml } from "./tooltips.mjs";
 
 export class CharGenGearDossierMixin {
   // ── VIII. Снаряжение ─────────────────────────────────────────────────────
@@ -437,9 +438,9 @@ export class CharGenGearDossierMixin {
         <h5>Склонности <em>${(S.aptitudes || []).length} / ${APT_MAX} + Общее</em></h5>
         <div class="cg-traits"><span class="cg-trait">Общее</span>${(S.aptitudes || []).map(k => `<span class="cg-trait">${esc(APTITUDES[k] || k)}</span>`).join("")}</div>
         <h5>Будут созданы черты <em>${traits.length}</em></h5>
-        <div class="cg-traits">${traits.map(t => `<span class="cg-trait" data-tooltip="${esc(t.benefit || "")}">${esc(String(t.name).split(" / ").pop())}</span>`).join("") || `<span class="cg-hint">Нет</span>`}</div>
+        <div class="cg-traits">${traits.map(renderTraitChipHtml).join("") || `<span class="cg-hint">Нет</span>`}</div>
         ${originTraits.length ? `<h5>Особенности происхождения <em>${originTraits.length}</em></h5>
-          <div class="cg-traits">${originTraits.map(t => `<span class="cg-trait" data-tooltip="${esc(t.benefit || "")}">${esc(t.name)}</span>`).join("")}</div>` : ""}
+          <div class="cg-traits">${originTraits.map(renderTraitChipHtml).join("")}</div>` : ""}
         ${this._dossierTraining()}
         ${this._dossierFaith()}
         ${this._psyGrant() ? `<h5>Психосилы <em>${S.psyPicks.length} · ${this._psySpent()} / ${this._psyGrant()} XP</em></h5>
@@ -479,7 +480,7 @@ export class CharGenGearDossierMixin {
     const rawTalents = [...plan.talentPlan.fixed, ...talentPicks, ...freeTalents, ...(hwFx.talents || [])];
     const skillChips = skills.map(v => `<span class="cg-trait">${esc(v)}</span>`).join("") || `<span class="cg-hint">Нет</span>`;
     const talChips = rawTalents.map(v => {
-      const tip = describeTalentEntry(v)?.benefit || "";
+      const tip = talentTooltipText(v);
       return `<span class="cg-trait"${tip ? ` data-tooltip="${esc(tip)}"` : ""}>${esc(ruTalentEntry(v))}</span>`;
     }).join("") || `<span class="cg-hint">Нет</span>`;
     return `<h5>Навыки <em>${skills.length}</em></h5><div class="cg-traits">${skillChips}</div>
