@@ -208,13 +208,7 @@ export async function executePsychotest(sheet, item, opts) {
       await setEngineValue(actor, nextPool);
       loyalNotes.push(`Руны Сигиллитов: списано <b>${runeCost}</b> Рун (треб. бPR ${sys.prRequired || 1}×2; остаток: <b>${nextPool}</b>${curPool < runeCost ? " — нехватка Рун!" : ""})`);
     } else {
-      loyalNotes.push("Руны Сигиллитов: обычная выученная психосила — Руны Реестра не тратятся.");
-    }
-    if (curCorVal >= 31) {
-      loyalNotes.push(`Нестабильность Шифра (Cor ${curCorVal} ≥ 31): модификатор Прорывов от Рун отключён${rv >= 96 && rv <= 99 ? "; бросок 96–99 → <b>+1 Порча от Провала</b>" : ""}.`);
-      if (rv >= 96 && rv <= 99) {
-        corAcc.failure += 1;
-      }
+      loyalNotes.push("Руны Сигиллитов: обычная выученная психосила — Руны не тратятся.");
     }
   }
 

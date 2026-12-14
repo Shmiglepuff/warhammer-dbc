@@ -176,25 +176,33 @@ void main() {
     if (tPlane > 8.0 && tPlane < uDiskScale * 9.0) {
       vec2 hitXZ = (ro + rd * tPlane).xz;
 
-      // Мягкий луч Астрономикона / главного маяка сектора
+      // Вращающийся луч Маяка Навигаторов / Астрономикона (сильнее в M41, с лёгким мерцанием в Нигилусе M42)
       if (uBeaconPos.z > 0.01) {
-        vec2 bd = (hitXZ - uBeaconPos.xy) / (uDiskScale * 0.48);
+        vec2 bd = (hitXZ - uBeaconPos.xy) / (uDiskScale * 0.52);
         float br2 = dot(bd, bd);
-        if (br2 < 3.6) {
+        if (br2 < 4.2) {
+          float bR = sqrt(br2);
+          float bAng = atan(bd.y, bd.x);
           float bN = 0.76 + 0.24 * vnoise(bd * 6.5 + seedOff);
-          accum += trans * uCoreColor * exp(-br2 * 2.8) * bN * uBeaconPos.z * 0.32 * grazing;
+          float bFlicker = mix(0.84 + 0.16 * sin(uTime * 4.3 + sin(uTime * 1.9) * 2.0), 1.0, smoothstep(0.55, 0.95, uBeaconPos.z));
+          float sCone = sin(bAng - uTime * 0.42);
+          float sweepCone = exp(-(sCone * sCone) * 22.0) * smoothstep(0.05, 0.22, bR) * exp(-bR * 1.65);
+          float bCore = exp(-br2 * 2.8) * bN;
+          vec3 bCol = mix(uCoreColor, vec3(0.76, 0.92, 1.0), 0.35);
+          accum += trans * bCol * (bCore * 0.28 + sweepCone * 0.44) * uBeaconPos.z * bFlicker * grazing;
         }
       }
 
-      // Динамические космические зоны (варп-штормы, мёртвая пустота, туманности, ксеносы, угрозы)
+      // Динамические космические зоны + встроенный гравитационный провал тьмы вокруг Чёрных Дыр (mt.z > 1.5)
       float voidCut = 1.0;
-      if (uZonesOn > 0.5 && uZoneCount > 0) {
+      if (uZoneCount > 0) {
         vec3 zEmit = vec3(0.0);
         float zExt = 0.0;
         for (int z = 0; z < ${MAX_ZONES}; z++) {
           if (z >= uZoneCount) break;
-          vec4 pr = uZonePosRad[z];
           vec4 mt = uZoneMeta[z];
+          if (uZonesOn <= 0.5 && mt.z < 1.5) continue;
+          vec4 pr = uZonePosRad[z];
           vec2 dp = hitXZ - pr.xy;
           float ca = cos(mt.y), sa = sin(mt.y);
           vec2 lp = vec2(dp.x * ca - dp.y * sa, dp.x * sa + dp.y * ca);
@@ -205,14 +213,14 @@ void main() {
           float qLen = sqrt(q2);
           int kind = int(mt.x + 0.5);
           if (kind == 2) {
-            voidCut *= 1.0 - (1.0 - smoothstep(0.22, 1.15, qLen)) * 0.92;
+            voidCut *= 1.0 - (1.0 - smoothstep(0.18, 1.18, qLen)) * 0.96;
           }
 
           vec2 zUv = q * 2.35 + vec2(mt.w * 7.3, mt.w * 11.7);
           vec2 zDom = vec2(fbm(zUv), fbm(zUv + vec2(4.7, 2.3)));
           float zWarp = fbm(zUv + zDom * 0.95 + vec2(tAnim * 1.5, -tAnim * 1.1));
           float dWarp = qLen + (zWarp - 0.5) * 0.66;
-          float mask = (1.0 - smoothstep(0.14, 1.24, dWarp)) * mt.z * grazing;
+          float mask = (1.0 - smoothstep(0.14, 1.24, dWarp)) * min(1.0, mt.z) * grazing;
           if (mask <= 0.002) continue;
 
           if (kind == 1) {
@@ -226,16 +234,25 @@ void main() {
             float darkSmoke = smoothstep(0.22, 0.72, zWarp);
             vec3 stormCol = mix(uZoneCol[z] * 0.62, uRiftColor * 1.48, vein);
             stormCol = mix(stormCol, vec3(1.0, 0.86, 0.96), clamp(crack * 0.78, 0.0, 1.0));
-            zEmit += stormCol * mask * riftScale * (vein * 0.34 + crack * 1.38);
+            // Электрические вспышки ветвящихся варп-молний внутри шторма
+            float tSlot = floor(uTime * 0.85 + mt.w * 11.0);
+            float tFrac = fract(uTime * 0.85 + mt.w * 11.0);
+            float slotOn = step(0.38, hash21(vec2(tSlot, mt.w * 43.0 + 7.0)));
+            float flashEnv = slotOn * exp(-tFrac * 7.2) * smoothstep(0.0, 0.055, tFrac);
+            vec2 boltOrg = (vec2(hash21(vec2(tSlot, mt.w * 19.0)), hash21(vec2(tSlot + 3.1, mt.w * 29.0))) - 0.5) * 1.15;
+            float boltMask = (1.0 - smoothstep(0.05, 0.62, length(q - boltOrg))) * flashEnv;
+            float boltCore = pow(max(1e-4, clamp(arc, 0.0, 1.0)), 6.2) * 3.6 + pow(max(1e-4, clamp(fil, 0.0, 1.0)), 3.8) * 1.15;
+            vec3 boltCol = mix(uRiftColor * 1.65, vec3(1.0, 0.92, 1.0), 0.72) * boltCore * boltMask;
+            zEmit += (stormCol * (vein * 0.34 + crack * 1.38) + boltCol) * mask * riftScale;
             zExt += mask * (0.72 + darkSmoke * 1.45 * riftScale);
           } else if (kind == 2) {
-            // Мёртвая пустота (Барнард-68): органическое поглощение света без чужеродного синего пятна в тёплых темах
-            float absMask = (1.0 - smoothstep(0.20, 1.18, dWarp)) * grazing;
-            float edgeFeather = smoothstep(0.0, 0.45, absMask);
-            zExt += edgeFeather * absMask * 5.8;
-            float rim = (1.0 - smoothstep(0.74, 1.22, dWarp)) * smoothstep(0.42, 0.84, dWarp) * grazing;
-            vec3 rimCol = mix(uArmColor * 0.12, uCoreColor * 0.10, 0.55);
-            zEmit += rimCol * rim * 0.24;
+            // Мёртвая пустота / гравитационный провал Чёрной Дыры: глубокая обсидиановая тьма (поглощает свет и звёзды)
+            float absMask = (1.0 - smoothstep(0.14, 1.16, dWarp)) * grazing;
+            float edgeFeather = smoothstep(0.0, 0.34, absMask);
+            zExt += edgeFeather * absMask * 9.2;
+            float rim = (1.0 - smoothstep(0.76, 1.22, dWarp)) * smoothstep(0.44, 0.86, dWarp) * grazing;
+            vec3 rimCol = mix(uArmColor * 0.09, uCoreColor * 0.07, 0.55);
+            zEmit += rimCol * rim * 0.16;
           } else if (kind == 3) {
             float ridge1 = ridgedFbm(zUv * 2.25 + zDom * 0.95 + vec2(tAnim * 0.65));
             float ridge2 = ridgedFbm(zUv * 5.2 - zDom * 0.75);
@@ -252,8 +269,8 @@ void main() {
             zEmit += uZoneCol[z] * mask * 0.14;
           }
         }
-        accum = accum * exp(-zExt * 0.85) + zEmit;
-        trans *= exp(-zExt);
+        accum = accum * exp(-zExt * 1.15) + zEmit;
+        trans *= exp(-zExt * 1.35);
       }
 
       // Локальная подсветка пыли вокруг звёздных систем
@@ -882,13 +899,33 @@ export class HololithWebGL {
     const visWorlds = (A?.worlds || []).filter(w => (isGM || !w.gmOnly) && Number.isFinite(w.x) && Number.isFinite(w.y) && !w.lost)
       .map(w => ({ pos: [w.x, w.y], key: !!w.key, capital: !!w.capital, prot: false, starClass: w.starClass || "yellowDwarf", role: w.role || "" }));
     const combined = [...placed, ...visWorlds];
-    const ranked = combined.slice().sort((a, b) => ((b.capital ? 20 : 0) + (b.key ? 10 : 0) + (b.prot ? 3 : 0)) - ((a.capital ? 20 : 0) + (a.key ? 10 : 0) + (a.prot ? 3 : 0))).slice(0, MAX_LIGHTS);
+
+    // Автоматический провал тьмы вокруг каждой Чёрной Дыры (например, «Пасть Безмолвия»), даже если зона пустоты скрыта или удалена!
+    for (const bh of combined) {
+      if (bh.starClass !== "blackHole" || this._zoneCount >= MAX_ZONES) continue;
+      const idx = this._zoneCount++;
+      const h = hashStr(bh.id || bh.name || "bh");
+      this._zonePosRad[idx * 4]     = bh.pos[0] - cw * 0.5;
+      this._zonePosRad[idx * 4 + 1] = bh.pos[1] - ch * 0.5;
+      this._zonePosRad[idx * 4 + 2] = Math.max(155, cw * 0.095);
+      this._zonePosRad[idx * 4 + 3] = Math.max(115, ch * 0.105);
+      this._zoneMeta[idx * 4]       = 2;    // kind 2 = void abyss
+      this._zoneMeta[idx * 4 + 1]   = -0.14;
+      this._zoneMeta[idx * 4 + 2]   = 2.0;  // >1.5 = встроенная тьма чёрной дыры (работает всегда)
+      this._zoneMeta[idx * 4 + 3]   = (h % 997) / 997;
+      this._zoneCol[idx * 3]        = 0.02;
+      this._zoneCol[idx * 3 + 1]    = 0.03;
+      this._zoneCol[idx * 3 + 2]    = 0.05;
+    }
+
+    const luminous = combined.filter(s => s.starClass !== "blackHole");
+    const ranked = luminous.slice().sort((a, b) => ((b.capital ? 20 : 0) + (b.key ? 10 : 0) + (b.prot ? 3 : 0)) - ((a.capital ? 20 : 0) + (a.key ? 10 : 0) + (a.prot ? 3 : 0))).slice(0, MAX_LIGHTS);
     this._lightCount = ranked.length;
-    const beacon = ranked.find(s => s.capital || s.role === "beacon") || ranked[0] || null;
+    const beacon = ranked.find(s => s.role === "beacon") || ranked.find(s => s.capital) || ranked[0] || null;
     if (beacon) {
       this._beaconPos[0] = beacon.pos[0] - cw * 0.5;
       this._beaconPos[1] = beacon.pos[1] - ch * 0.5;
-      this._beaconPos[2] = beacon.capital ? 1.15 : 0.72;
+      this._beaconPos[2] = (beacon.role === "beacon" || beacon.capital) ? 1.15 : 0.78;
     } else {
       this._beaconPos[2] = 0;
     }

@@ -7,7 +7,12 @@ import { PSY_POWER_TYPES, PSY_ACTIONS, PSY_NATURES }           from "../../const
 import { AELDARI_RACES }                                       from "../../constants/races.mjs";
 import { TECH_MIRACLE_TYPES, TECH_ACTIONS, NOOSPHERE_ACTIONS } from "../../constants/tech.mjs";
 import { NOOSPHERE_ENVS }                                      from "../../constants/noosphere-hacking.mjs";
-import { PSY_DISCIPLINES, TECH_DISCIPLINES }                   from "../../constants/disciplines.mjs";
+import {
+  PSY_DISCIPLINES,
+  SIGILLITE_RUNES_GROUP_KEY,
+  SIGILLITE_RUNES_GROUP_LABEL,
+  TECH_DISCIPLINES
+}                                                              from "../../constants/disciplines.mjs";
 import {
   effectiveImplantQuality,
   implantMech,
@@ -70,6 +75,11 @@ function groupPowers(list, DICT, discOf, subOf, cmp, colorOf) {
     });
 }
 
+const PSY_GROUP_DICT = {
+  [SIGILLITE_RUNES_GROUP_KEY]: { label: SIGILLITE_RUNES_GROUP_LABEL, subtypes: [] },
+  ...PSY_DISCIPLINES
+};
+
 /** Заполнить психосилы (вкладки ПСИ / Бой / Развитие). */
 export function applyPsyPowersContext(context, actor, allItems) {
   context.abilityPsychicPowers = allItems.filter(i => i.type === "psychicPower").map(i => ({
@@ -93,14 +103,22 @@ export function applyPsyPowersContext(context, actor, allItems) {
     const cycleFree = !!s.cycleFree;
     const baseSus   = s.sustainCost ?? 1;
     const penDisp   = String(s.penFormula || "").trim() || (Number(s.penetration) > 0 ? String(s.penetration) : "");
+    const isSigRune = !!s.sigilliteRune;
+    const discKey   = s.discipline || "none";
+    const discLbl   = PSY_DISCIPLINES[s.discipline]?.label ?? "";
+    const groupKey  = isSigRune ? SIGILLITE_RUNES_GROUP_KEY : discKey;
+    const groupLbl  = isSigRune ? SIGILLITE_RUNES_GROUP_LABEL : (discLbl || "Без дисциплины");
     return {
       id:                  i.id,
       actorUuid,
       actorId,
       name:                i.name,
       nameRu:              nm.ru, nameEn: nm.en,
-      discKey:             s.discipline || "none",
-      discColor:           DISC_COLOR[s.discipline] || "#9dffc9",
+      isSigilliteRune:     isSigRune,
+      discKey,
+      groupKey,
+      groupLabel:          groupLbl,
+      discColor:           isSigRune ? (DISC_COLOR[SIGILLITE_RUNES_GROUP_KEY] || "#e6c36a") : (DISC_COLOR[s.discipline] || "#9dffc9"),
       typeIcon:            PSY_ICON[s.powerType] || "fa-eye",
       targeted,
       typeLabel:           PSY_POWER_TYPES[s.powerType] ?? s.powerType ?? "",
@@ -110,7 +128,7 @@ export function applyPsyPowersContext(context, actor, allItems) {
       hasThreshold:        Number.isFinite(cast.threshold),
       prRequired:          s.prRequired ?? 0,
       cost:                s.cost ?? 0,
-      disciplineLabel:     PSY_DISCIPLINES[s.discipline]?.label ?? "",
+      disciplineLabel:     discLbl,
       subtype:             s.subtype || "",
       actionLabel:         PSY_ACTIONS[s.action] ?? s.action ?? "",
       range:               s.range || "—",
@@ -178,17 +196,18 @@ export function applyPsykerContext(context, system) {
     psyniscience:    system.skills?.psyniscience?.total ?? 0,
     hasPsyniscience: system.skills?.psyniscience?.total != null,
     sustained:       context.psyPowers.filter(p => p.isSustained),
-    // Фильтр дисциплин — только встречающиеся у персонажа.
-    disciplines:     [...new Map(context.psyPowers.map(p => [p.discKey,
-      { key: p.discKey, label: p.disciplineLabel || "Без дисциплины", color: p.discColor }])).values()]
-      .map(d => ({ ...d, count: context.psyPowers.filter(p => p.discKey === d.key).length }))
+    // Фильтр разделов — только встречающиеся у персонажа (в т.ч. «Руны Сигиллита»).
+    disciplines:     [...new Map(context.psyPowers.map(p => [p.groupKey,
+      { key: p.groupKey, label: p.groupLabel || "Без дисциплины", color: p.discColor }])).values()]
+      .map(d => ({ ...d, count: context.psyPowers.filter(p => p.groupKey === d.key).length }))
+      .sort((a, b) => (a.key === SIGILLITE_RUNES_GROUP_KEY ? -1 : b.key === SIGILLITE_RUNES_GROUP_KEY ? 1 : 0))
   };
   context.psyker.multiDisc = context.psyker.disciplines.length > 1;
   context.psyker.groups    = groupPowers(
     context.psyPowers,
-    PSY_DISCIPLINES,
-    p => p.discKey,
-    p => p.subtype,
+    PSY_GROUP_DICT,
+    p => p.groupKey,
+    p => p.isSigilliteRune ? (p.disciplineLabel || "") : p.subtype,
     (a, b) => (a.prRequired - b.prRequired) || a.nameRu.localeCompare(b.nameRu, "ru"),
     key => DISC_COLOR[key] || "#9dffc9"
   );

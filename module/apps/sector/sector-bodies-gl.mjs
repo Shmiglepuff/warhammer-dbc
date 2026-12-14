@@ -116,7 +116,8 @@ void main() {
     float alpha = 0.0;
 
     float bhMask = 1.0 - smoothstep(0.62, 0.70, dist2d);
-    float photon = exp(-pow((dist2d - 0.70) * 13.0, 2.0)) * 2.0;
+    float pd = (dist2d - 0.70) * 13.0;
+    float photon = exp(-(pd * pd)) * 2.0;
     float halo = exp(-max(0.0, dist2d - 0.66) * 2.8) * 0.55;
     col += mix(uColA, vec3(1.0, 0.94, 0.80), 0.5) * (photon + halo);
     alpha = max(alpha, clamp(bhMask + (photon + halo) * 0.72, 0.0, 1.0));

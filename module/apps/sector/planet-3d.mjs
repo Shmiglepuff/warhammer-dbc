@@ -132,8 +132,10 @@ void main() {
     vec3 col = bg;
     // Задняя и передняя части аккреционного диска + гравитационный ореол
     float dCenter = length(cross(ro, rd));
-    float photonRing = exp(-pow((dCenter - 0.52) * 16.0, 2.0)) * 2.1;
-    float outerLens = exp(-pow((dCenter - 0.62) * 4.5, 2.0)) * 0.65;
+    float p1 = (dCenter - 0.52) * 16.0;
+    float p2 = (dCenter - 0.62) * 4.5;
+    float photonRing = exp(-(p1 * p1)) * 2.1;
+    float outerLens = exp(-(p2 * p2)) * 0.65;
     col += mix(uColA, vec3(1.0, 0.93, 0.78), 0.55) * (photonRing + outerLens);
     if (abs(denom) > 0.002) {
       float tRing = -dot(ro, ringN) / denom;
@@ -212,13 +214,14 @@ void main() {
     float ndl = dot(N, lightDir);
     float diff = smoothstep(-0.14, 0.92, ndl);
     float night = 1.0 - smoothstep(-0.22, 0.16, ndl);
-    float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.1);
+    float ndv = clamp(dot(N, V), 0.0, 1.0);
+    float fres = pow(max(1e-4, 1.0 - ndv), 3.1);
 
     if (uKind == 10) {
       // 3D кипящая плазма звезды с конвективными гранулами и потемнением к краю
       float gran = fbm3(P * 5.8 + seedVec + vec3(uTime * 0.22, -uTime * 0.15, 0.0));
       float flare = ridged3(P * 3.4 - vec3(uTime * 0.18));
-      float limb = pow(clamp(dot(N, V), 0.0, 1.0), 0.42);
+      float limb = pow(max(1e-4, ndv), 0.42);
       vec3 sCol = mix(uColB, uColA, clamp(gran * 0.8 + flare * 0.45, 0.0, 1.0));
       sCol = mix(sCol, vec3(1.0, 0.98, 0.92), smoothstep(0.62, 0.95, gran + flare * 0.35));
       col = sCol * (0.75 + 0.95 * limb) + uAtmoCol * fres * 0.85;
@@ -233,7 +236,7 @@ void main() {
       vec3 Nb = normalize(N - vec3(fx, fy, 0.0) * 1.45);
       float bDiff = smoothstep(-0.12, 0.95, dot(Nb, lightDir));
       vec3 H = normalize(lightDir + V);
-      float spec = pow(clamp(dot(Nb, H), 0.0, 1.0), 28.0);
+      float spec = pow(max(1e-4, clamp(dot(Nb, H), 0.0, 1.0)), 28.0);
 
       vec3 surf = uColA;
       float specMask = 0.06;
@@ -246,7 +249,7 @@ void main() {
         float trenches = smoothstep(0.45, 0.82, ridge);
         surf = mix(uColA * 0.62, uColB * 0.95, plate);
         surf = mix(surf, uColB * 1.22, trenches * 0.42);
-        float web = pow(clamp(ridged3(P * 10.5 + seedVec), 0.0, 1.0), 3.4);
+        float web = pow(max(1e-4, clamp(ridged3(P * 10.5 + seedVec), 0.0, 1.0)), 3.4);
         float hubs = smoothstep(0.54, 0.84, fDetail);
         emissive = vec3(1.0, 0.74, 0.34) * (web * 1.25 + hubs * 0.55) * (night * 1.15 + 0.18);
         cloudAmt = 0.18;
@@ -254,7 +257,7 @@ void main() {
         // Мир-кузница (Марс / Феррум-Ноктис): ржавые каньоны, индустриальные плиты, оранжевые жерла кузниц
         float dust = smoothstep(0.28, 0.76, f0 * 0.7 + ridge * 0.3);
         surf = mix(uColA * 0.75, uColB * 1.1, dust);
-        float vents = pow(clamp(ridged3(P * 10.0 + seedVec), 0.0, 1.0), 5.2);
+        float vents = pow(max(1e-4, clamp(ridged3(P * 10.0 + seedVec), 0.0, 1.0)), 5.2);
         emissive = vec3(1.0, 0.44, 0.14) * vents * (night * 1.15 + 0.28);
         cloudAmt = 0.15;
       } else if (uKind == 3) {
@@ -268,7 +271,7 @@ void main() {
         // Вулканический / Мир смерти: базальтовая кора + пылающие реки лавы
         float crust = smoothstep(0.32, 0.70, f0);
         surf = mix(uColA * 0.45, uColB * 0.75, crust);
-        float lava = pow(clamp(ridged3(P * 6.8 + seedVec + vec3(uTime * 0.02)), 0.0, 1.0), 3.6);
+        float lava = pow(max(1e-4, clamp(ridged3(P * 6.8 + seedVec + vec3(uTime * 0.02)), 0.0, 1.0)), 3.6);
         emissive = vec3(1.0, 0.34, 0.08) * lava * 1.65;
         cloudAmt = 0.12;
       } else if (uKind == 5) {
@@ -300,7 +303,7 @@ void main() {
         // Мир-крепость / Святыня: мраморные бастионы + тонкие золотые огни цитаделей
         float rock = smoothstep(0.28, 0.74, f0 * 0.65 + ridge * 0.35);
         surf = mix(uColA * 0.76, uColB * 1.08, rock);
-        float forts = pow(clamp(fDetail, 0.0, 1.0), 4.8);
+        float forts = pow(max(1e-4, clamp(fDetail, 0.0, 1.0)), 4.8);
         emissive = uAtmoCol * forts * (night * 0.8 + 0.15);
         cloudAmt = 0.22;
       } else {
@@ -312,7 +315,7 @@ void main() {
 
       // Расколотый мир (Экстерминатус / Кадия M42): пылающие багровые трещины сквозь кору!
       if (uShattered == 1) {
-        float crack = pow(clamp(ridged3(P * 5.2 + seedVec * 0.7), 0.0, 1.0), 5.0);
+        float crack = pow(max(1e-4, clamp(ridged3(P * 5.2 + seedVec * 0.7), 0.0, 1.0)), 5.0);
         surf *= 0.68;
         emissive += vec3(1.0, 0.28, 0.16) * crack * 2.4;
       }

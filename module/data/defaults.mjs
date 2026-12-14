@@ -1760,6 +1760,7 @@ export const SYSTEM_DEFAULTS = {
       "cost": 0,
       "discipline": "",
       "subtype": "",
+      "sigilliteRune": false,
       "powerType": "attack",
       "extraTypes": [],
       "shootSubtype": "",

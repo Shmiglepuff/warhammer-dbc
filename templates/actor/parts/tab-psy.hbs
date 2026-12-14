@@ -94,7 +94,7 @@
       {{#each g.subs as |sub|}}
       {{#if sub.label}}<div class="pgx-sub">{{sub.label}} <small>{{sub.items.length}}</small></div>{{/if}}
       {{#each sub.items as |p|}}
-      <article class="pgx-row item-row {{#if p.isSustained}}is-sus{{/if}}" data-item-id="{{p.id}}" data-disc="{{p.discKey}}">
+      <article class="pgx-row item-row {{#if p.isSustained}}is-sus{{/if}} {{#if p.isSigilliteRune}}is-sigillite-rune{{/if}}" data-item-id="{{p.id}}" data-disc="{{p.groupKey}}">
         <div class="pgx-main pgx-psy-main">
           <span class="pgx-glyph" data-tooltip="{{p.typeLabel}}"><i class="fa-solid {{p.typeIcon}}"></i></span>
           <span class="pgx-name"><b>{{p.nameRu}}</b>{{#if p.nameEn}}<small>{{p.nameEn}}</small>{{/if}}</span>
@@ -117,6 +117,7 @@
             <span>{{p.range}}</span>
             {{#if p.damage}}<span class="pgx-dmg">{{p.damage}}{{#if p.penDisplay}} Пб {{p.penDisplay}}{{/if}}</span>{{/if}}
           </span>
+          {{#if p.isSigilliteRune}}<span class="pgx-badge is-buff" data-tooltip="Изучено как Руна Сигиллита (тратит бPR×2 Рун при манифестации)">Руна Сигиллита</span>{{/if}}
           {{#each p.badgesCompact as |b|}}<span class="pgx-badge is-{{b.kind}}" data-tooltip="{{b.tip}}">{{b.text}}</span>{{/each}}
           {{#if p.badgesMore}}<span class="pgx-badge is-more" data-tooltip="{{p.badgesMoreTip}}">+{{p.badgesMore}}</span>{{/if}}
         </div>

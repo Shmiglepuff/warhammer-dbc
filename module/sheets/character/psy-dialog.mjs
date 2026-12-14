@@ -12,8 +12,11 @@ import {
   checkPsySustainAllowance,
   computePsyManifestPlan,
   drukhariPsyPainMods,
+  getAvailablePsyPaths,
   hasEldarLinguistics10,
   isAncientMasteryCaster,
+  isSigilliteFollower,
+  sigilliteRunePurchaseInfo,
   validateRunePowerWay,
   worldSingerMusicianThreshold
 } from "./psy-rules.mjs";
@@ -66,8 +69,13 @@ export function showManifestDialog(sheet, item) {
     ? `<div class="pm-warn">${esc(sustainCheck.warning || `тPR = ${rawCurPR}: 1 непоглощаемый E/ход до 0 Ран.`)}</div>`
     : (psy.sustain ? `<div class="pm-note">тPR ${rawCurPR} = бPR ${psy.rating || 0} − ${psy.sustain} на поддержание.</div>` : "");
 
-  const pathOptions = Object.entries(PSY_PATHS).map(([k, p]) =>
-    `<option value="${k}">${esc(p.label)}</option>`).join("");
+  const availablePaths = getAvailablePsyPaths(sheet.actor);
+  const isSigRunePower = Boolean(sys.sigilliteRune);
+  const defaultPathKey = (isSigRunePower && availablePaths.some(([k]) => k === "sigilliteRunes"))
+    ? "sigilliteRunes"
+    : "";
+  const pathOptions = availablePaths.map(([k, p]) =>
+    `<option value="${k}" ${k === defaultPathKey ? "selected" : ""}>${esc(p.label)}</option>`).join("");
 
   const profiles = sys.profiles || [];
   const variants = sys.variants || [];
@@ -171,7 +179,7 @@ export function showManifestDialog(sheet, item) {
       </div>` : ""}
 
       <div class="pm-row">
-        <label>Путь Силы</label>
+        <label data-tooltip="Показаны только Пути Силы, открытые талантами, элитным архетипом, навыками или снаряжением персонажа">Путь Силы</label>
         <select id="psy-path" class="pm-input pm-wide">${pathOptions}</select>
       </div>
       <div class="pm-row pm-rune-fate-row" style="display:none">
@@ -179,7 +187,7 @@ export function showManifestDialog(sheet, item) {
       </div>
       <div class="pm-note pm-rune-note" style="display:none"></div>
       <div class="pm-row pm-sig-ledger" style="display:none">
-        <label><input id="psy-sigillite-ledger" type="checkbox" checked/> Руна Сигиллитов (спишет ${Math.max(2, (Number(sys.prRequired) || 1) * 2)} Рун)</label>
+        <label><input id="psy-sigillite-ledger" type="checkbox" ${isSigRunePower ? "checked" : ""}/> Руна Сигиллитов (спишет ${Math.max(2, (Number(sys.prRequired) || 1) * 2)} Рун)</label>
       </div>
       ${isAstroPow ? `
       <div class="pm-row">
@@ -378,4 +386,91 @@ export function wirePsyManifestPreview(sheet, html, m, dlg = null) {
     details.addEventListener("toggle", () => dlg?.setPosition?.({ height: "auto" }));
   }
   recalc();
+}
+
+/**
+ * Доп-меню покупки психосилы для «Последователя Ордена Сигиллитов»:
+ * предлагает выбрать «Купить как Руну Сигиллита» (раздел «Руны Сигиллита», 50 / 100 XP)
+ * либо «Купить как Обычную психосилу» (раздел её исходной дисциплины, обычная цена XP).
+ * Возвращает `false` при отмене (прерывает добавление предмета на лист).
+ */
+export async function promptSigillitePsyPurchase(actor, data, doc) {
+  if (!actor || !data || data.type !== "psychicPower" || !isSigilliteFollower(actor)) {
+    return true;
+  }
+  const info = sigilliteRunePurchaseInfo(actor, doc || data);
+  const discKey = String(data.system?.discipline || doc?.system?.discipline || "");
+  const discLabel = PSY_DISCIPLINES[discKey]?.label || "Без дисциплины";
+  const warns = [];
+  if (info.isRestricted) {
+    warns.push(info.hasPrometheusFire
+      ? `<div class="pm-note">Божественная дисциплина / Либрариум: открыто талантом <b>Прометеев Огонь</b> (<b>${info.runeCost} XP</b> за Руну).</div>`
+      : `<div class="pm-warn">Божественные психосилы и Либрариум требуют талант <b>«Прометеев Огонь»</b> (+50 XP → <b>${info.runeCost} XP</b>). Без таланта — только по решению ГМа.</div>`);
+  }
+  if (!info.prOk) {
+    warns.push(`<div class="pm-warn">Для изучения Руны требуется <b>бPR ${info.requiredPR}</b> (у персонажа сейчас бPR ${info.actorPR}).</div>`);
+  }
+  const content = `
+    <div class="wh-psy-manifest" style="display:flex;flex-direction:column;gap:8px;">
+      <div>Персонаж — <b>Последователь Ордена Сигиллитов</b>. Как изучить психосилу <b>${esc(data.name || doc?.name || "")}</b>?</div>
+      <div class="pm-note">
+        <b>• Руна Сигиллита:</b> попадёт в раздел <b>«Руны Сигиллита»</b>, цена <b>${info.runeCost} XP</b> (манифестация тратит бPR психосилы × 2 Рун).<br/>
+        <b>• Обычная психосила:</b> попадёт в раздел <b>«${esc(discLabel)}»</b>, стандартная цена <b>${info.regularCost} XP</b>.
+      </div>
+      ${warns.join("")}
+    </div>`;
+
+  const DialogV2 = globalThis.foundry?.applications?.api?.DialogV2;
+  let choice = null;
+  if (DialogV2?.wait) {
+    choice = await DialogV2.wait({
+      window: { title: "Покупка психосилы — Орден Сигиллитов", icon: "fa-solid fa-wand-sparkles" },
+      classes: ["dialog", "warhammer-dbc", "wh-holo"],
+      position: { width: 460 },
+      rejectClose: false,
+      content,
+      buttons: [
+        {
+          action: "rune",
+          icon: "fa-solid fa-wand-sparkles",
+          label: `Купить как Руну (${info.runeCost} XP)`,
+          default: true
+        },
+        {
+          action: "regular",
+          icon: "fa-solid fa-book-open",
+          label: `Обычная психосила (${info.regularCost} XP)`
+        },
+        {
+          action: "cancel",
+          icon: "fa-solid fa-xmark",
+          label: "Отмена"
+        }
+      ]
+    });
+  } else {
+    choice = await new Promise(resolve => {
+      new Dialog({
+        title: "Покупка психосилы — Орден Сигиллитов",
+        content,
+        buttons: {
+          rune: { icon: '<i class="fas fa-wand-sparkles"></i>', label: `Купить как Руну (${info.runeCost} XP)`, callback: () => resolve("rune") },
+          regular: { icon: '<i class="fas fa-book-open"></i>', label: `Обычная (${info.regularCost} XP)`, callback: () => resolve("regular") },
+          cancel: { label: "Отмена", callback: () => resolve("cancel") }
+        },
+        default: "rune",
+        close: () => resolve(null)
+      }, { classes: ["dialog", "warhammer-dbc", "wh-holo"], width: 460 }).render(true);
+    });
+  }
+
+  if (choice === "rune") {
+    data.system = { ...(data.system || {}), sigilliteRune: true, cost: info.runeCost };
+    return true;
+  }
+  if (choice === "regular") {
+    data.system = { ...(data.system || {}), sigilliteRune: false, cost: info.regularCost };
+    return true;
+  }
+  return false;
 }

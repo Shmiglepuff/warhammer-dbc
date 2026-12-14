@@ -306,12 +306,21 @@ export async function runStartupSync() {
   } catch (e) {
     console.error("Warhammer DBC | Починка склонностей талантов:", e);
   }
+
+  // Разовое обновление устаревших талантов и трейта Сигиллитов в компендиумах и у готовых персонажей.
+  try {
+    const { runSigilliteTalentsFix } = await import("./sigillite-talents-fix.mjs");
+    await runSigilliteTalentsFix();
+  } catch (e) {
+    console.error("Warhammer DBC | Обновление талантов Сигиллитов:", e);
+  }
 }
 
 if (globalThis.Hooks?.once) {
 Hooks.once("init", () => {
   game.settings.register(NS, "seedSignatures", { scope: "world", config: false, type: Object, default: {} });
   game.settings.register(NS, "worldSyncVersion", { scope: "world", config: false, type: String, default: "" });
+  game.settings.register(NS, "sigilliteTalentsFix", { scope: "world", config: false, type: Number, default: 0 });
   game.settings.register(NS, "autoSyncOnUpgrade", {
     name: "Автообновление персонажей при апдейте системы",
     hint: "При обновлении версии Warhammer DBC автоматически обновлять компендиумы и подтягивать правки элиток, предметов, талантов и психосил на готовых персонажей (сохраняя надетое, патроны, качество, опыт и свои предметы).",

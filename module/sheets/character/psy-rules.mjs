@@ -2,11 +2,15 @@
 // Чистые правила и единый расчёт порога/эPR манифестации психосил (общий для предпросмотра и броска).
 
 import { CHARACTERISTICS, SKILL_RANKS } from "../../constants/characteristics.mjs";
-import { PSY_DISCIPLINES } from "../../constants/disciplines.mjs";
+import { PSY_DISCIPLINES, SIGILLITE_RUNES_GROUP_KEY, SIGILLITE_RUNES_GROUP_LABEL } from "../../constants/disciplines.mjs";
+import { psychicPowerCostXP } from "../../constants/advancement.mjs";
 import { ASTRO_DISTANCES, ASTRO_INTERFERENCE, PSY_MODES, PSY_NATURES, PSY_PATHS } from "../../constants/psyker.mjs";
-import { AELDARI_RACES, ANCIENT_MASTERY_RACES } from "../../constants/races.mjs";
+import { AELDARI_RACES, ANCIENT_MASTERY_RACES, isImperialLoyalist } from "../../constants/races.mjs";
 import { talentPsyFx } from "../../constants/talent-mechanics.mjs";
+import { hasElite } from "../../helpers/elites.mjs";
 import { toadSplitOn } from "../../helpers/toad-rules.mjs";
+
+export { SIGILLITE_RUNES_GROUP_KEY, SIGILLITE_RUNES_GROUP_LABEL };
 
 /** Варианты биома для дисциплины «Мировой Певец» (Ответвления #3572–3573). */
 export const WORLD_SINGER_BIOMES = Object.freeze([
@@ -27,6 +31,158 @@ export function psyActorItems(actor) {
   if (!raw) return [];
   if (Array.isArray(raw)) return raw;
   return Array.isArray(raw.contents) ? raw.contents : [...raw];
+}
+
+const SIGILLITE_ELITE_RE = /Последователь\s+Ордена\s+Сигиллитов|Орден\s+Сигиллитов|Сигиллит/i;
+
+/** Есть ли у персонажа элитный архетип «Последователь Ордена Сигиллитов». */
+export function isSigilliteFollower(actor) {
+  return hasElite(actor, SIGILLITE_ELITE_RE);
+}
+
+/** Расчёт стоимости и условий покупки психосилы как Руны Сигиллита vs обычной психосилы. */
+export function sigilliteRunePurchaseInfo(actor, powerDoc) {
+  const sys = powerDoc?.system || powerDoc || {};
+  const disc = String(sys.discipline || "");
+  const sub = String(sys.subtype || "");
+  const isDivine = Boolean(sys.divine)
+    || RUNE_FORBIDDEN_DISCIPLINES.has(disc)
+    || PSY_DISCIPLINES?.[disc]?.group === "Божественные";
+  const isLibrarium = disc === "librarium"
+    || (disc === "toadAstartes" && /Либрариум|Librarium/i.test(sub));
+  const isRestricted = isDivine || isLibrarium;
+  const hasPrometheusFire = psyActorItems(actor).some(i =>
+    i?.type === "talent" && /Prometheus\s+Fire|Прометеев\s+Огонь/i.test(String(i.name || ""))
+  );
+  const runeCost = isRestricted ? 100 : 50;
+  const regularCost = psychicPowerCostXP(actor, powerDoc);
+  const requiredPR = Math.max(0, Number(sys.prRequired) || 0);
+  const actorPR = Math.max(0, Number(actor?.system?.psyker?.rating) || 0);
+  const prOk = actorPR >= requiredPR;
+  return {
+    isDivine,
+    isLibrarium,
+    isRestricted,
+    hasPrometheusFire,
+    runeCost,
+    regularCost,
+    requiredPR,
+    actorPR,
+    prOk
+  };
+}
+
+function _hasGroupSkillSpec(actor, groupKey, specRe, minBonus = 0) {
+  const sys = actor?.system || {};
+  const gArr = sys.groupSkills?.[groupKey];
+  const leg = sys.skills?.[groupKey];
+  const specs = Array.isArray(gArr)
+    ? gArr
+    : (Array.isArray(leg?.specs) ? leg.specs : (Array.isArray(leg?.specializations) ? leg.specializations : []));
+  for (const sp of specs) {
+    const label = String(sp?.specialty || sp?.name || sp?.spec || "");
+    if (!specRe.test(label)) continue;
+    const r = String(sp?.rank || "").toLowerCase();
+    if (r === "untrained") continue;
+    const bonus = (r in SKILL_RANKS)
+      ? SKILL_RANKS[r].bonus
+      : Number(sp?.adv ?? sp?.bonus ?? -20);
+    if (sp?.mastery || bonus >= minBonus) return true;
+  }
+  return false;
+}
+
+function _isSpaceWolfCaster(actor) {
+  const sys = actor?.system || {};
+  const gs = sys.geneSeed || {};
+  const text = [
+    gs.chapter, gs.legion, gs.cultureChapter, gs.cultureLegion,
+    sys.chapter, sys.legion, sys.archetype, sys.archetypeKey,
+    sys.eliteArchetype, ...(Array.isArray(sys.eliteArchetypes) ? sys.eliteArchetypes.map(e => typeof e === "string" ? e : e?.name) : [])
+  ].filter(Boolean).join(" ");
+  if (/Космическ[а-яё]*\s+Волк|Space\s+Wol(?:f|ves)|Фенрис|Fenris|Рунн[а-яё]*\s+Жрец|Rune\s+Priest/i.test(text)) return true;
+  return psyActorItems(actor).some(i =>
+    (i?.type === "trait" || i?.type === "talent")
+    && /Космическ[а-яё]*\s+Волк|Space\s+Wol(?:f|ves)|Родн[а-яё]*\s+Землюшк|Native\s+Soil|Рунн[а-яё]*\s+Жрец|Rune\s+Priest/i.test(String(i.name || ""))
+  );
+}
+
+/**
+ * Проверить, открыт ли конкретный Путь Силы (`PSY_PATHS`) для данного персонажа
+ * по его талантам, элитному архетипу, чертам, навыкам или снаряжению/имплантам.
+ */
+export function isPsyPathAvailable(actor, pathKey) {
+  if (!pathKey) return true; // «— Без Пути —» доступен всегда
+  const items = psyActorItems(actor);
+  const hasItemType = (types, re) => items.some(i => types.includes(i?.type) && re.test(String(i.name || "")));
+  const hasTalent = (re) => hasItemType(["talent"], re);
+  const hasTrait = (re) => hasItemType(["trait"], re);
+
+  switch (pathKey) {
+    case "incantation":
+      return hasTalent(/Blasphemous\s+Incantation|Богохульн[а-яё]*\s+Инкантац/i);
+    case "meditation":
+      return hasTalent(/(?:^|\/\s*)Meditation(?=$|[\s(/.,;:-])|(?:^|\/\s*)Медитация(?=$|[\s(/.,;:-])/i);
+    case "corpus":
+      return hasTalent(/Corpus\s+Conversion|Телесн[а-яё]*\s+Конверс/i);
+    case "sacrifice":
+      return hasTalent(/(?:^|\/\s*)Sacrifice(?=$|[\s(/.,;:-])|(?:^|\/\s*)Жертва(?=$|[\s(/.,;:-])/i)
+        || hasTrait(/Ritual\s+Bloodletting|Ритуал\s+Кровопускан/i);
+    case "litany":
+      return hasTalent(/Sanctioned\s+Discipline|Санкционированн[а-яё]*\s+Дисциплин/i);
+    case "sigilliteRunes":
+      return isSigilliteFollower(actor) || hasTrait(/Sigillite\s+Magic|Магия\s+Сигиллитов/i);
+    case "psychofocus":
+      return hasItemType(["gear", "tool", "weapon", "implant", "cybernetic", "armor"],
+        /Psy[- ]?Focus|Psychic\s+Focus|Психофокус|Пси[- ]?фокус|Personal\s+Focus|Личный\s+Фокус/i)
+        || hasTrait(/Symbol\s+of\s+Power|Символ\s+Власти/i);
+    case "unholy":
+      return _hasGroupSkillSpec(actor, "scholasticLore", /Occult|Оккульт/i, 0)
+        || hasTrait(/Symbol\s+of\s+Power|Символ\s+Власти/i);
+    case "personal":
+      return _hasGroupSkillSpec(actor, "scholasticLore", /Occult|Оккульт/i, 10)
+        || hasItemType(["gear", "tool", "weapon"], /Personal\s+Focus|Личный\s+Фокус/i);
+    case "choir":
+      return _hasGroupSkillSpec(actor, "forbiddenLore", /Warp|Варп/i, 0)
+        || hasItemType(["talent", "trait"], /(?:^|[\s(/])Хор(?:а|у|ом|е|ист|мейстер)?(?=$|[\s)/.,;:-])|\bChoir\b/i);
+    case "holyWard":
+      return _hasGroupSkillSpec(actor, "commonLore", /Imperial\s+Creed|Имперск[а-яё]*\s+(?:Культ|Вер)/i, 0);
+    case "imperialChoir": {
+      if (!isImperialLoyalist(actor)) return false;
+      const arch = String(actor?.system?.archetype || "");
+      return hasTalent(/Sanctioned\s+Discipline|Санкционированн[а-яё]*\s+Дисциплин/i)
+        || hasItemType(["talent", "trait"], /(?:^|[\s(/])Хор(?:а|у|ом|е|ист|мейстер)?(?=$|[\s)/.,;:-])|\bChoir\b|Астропат|Astropath/i)
+        || /Астропат|Astropath|Санкционирован|Примарис-?Псайкер/i.test(arch);
+    }
+    case "familiar": {
+      const hasFamItem = hasItemType(["gear", "tool", "implant", "cybernetic"],
+        /Psyber[- ]?(?:Familiar|Matrix|Anchor)|Псайбер[- ]?(?:Фамильяр|Матриц|Якор)/i);
+      if (hasFamItem) return true;
+      const minions = Array.isArray(actor?.system?.minions) ? actor.system.minions : [];
+      return minions.some(m => /Псайбер|Psyber|Фамильяр|Familiar/i.test(String(m?.name || "")));
+    }
+    case "escalation":
+      return hasItemType(["implant", "cybernetic", "gear"], /Psi[- ]?Booster|Пси[- ]?Усилител/i);
+    case "runeFate":
+      return hasItemType(["gear", "tool", "weapon", "armor", "talent", "trait"], /Rune[s]?\s+of\s+Fate|Рун[аы]\s+Судьб/i)
+        || items.some(i => i?.type === "psychicPower" && i.system?.discipline === "runesFateBattle"
+          && /Рун[аы]\s+Судьб|Rune[s]?\s+of\s+Fate/i.test(`${i.system?.subtype || ""} ${i.name || ""}`))
+        || hasElite(actor, /Провидец|Farseer/i);
+    case "runeBattle":
+      return hasItemType(["gear", "tool", "weapon", "armor", "talent", "trait"], /Rune[s]?\s+of\s+Battle|Рун[аы]\s+Битв/i)
+        || items.some(i => i?.type === "psychicPower" && i.system?.discipline === "runesFateBattle"
+          && /Рун[аы]\s+Битв|Rune[s]?\s+of\s+Battle/i.test(`${i.system?.subtype || ""} ${i.name || ""}`))
+        || hasElite(actor, /Варлок|Warlock/i);
+    case "nativeSoil":
+      return _isSpaceWolfCaster(actor);
+    default:
+      return false;
+  }
+}
+
+/** Отфильтрованный список пар `[key, pathObj]` из `PSY_PATHS`, доступных данному персонажу. */
+export function getAvailablePsyPaths(actor) {
+  return Object.entries(PSY_PATHS).filter(([key]) => isPsyPathAvailable(actor, key));
 }
 
 /**

@@ -216,10 +216,12 @@ export function hudData(actor) {
     const powers = actor.items.filter(i => i.type === "psychicPower").map(p => {
       const ps = p.system;
       const cast = resolvePsyCastPreview(sys, ps);
+      const discKey = ps.sigilliteRune ? "sigilliteRunes" : (ps.discipline || "");
       return {
         id: p.id, name: p.name, nameRu: splitName(p.name).ru, type: ps.powerType,
-        color: discColor(ps.discipline),
-        discipline: ps.discipline || "",
+        color: discColor(discKey),
+        discipline: discKey,
+        sigilliteRune: !!ps.sigilliteRune,
         pr: Number(ps.prRequired) || 0,
         sustainable: !!ps.sustainable, sustained: !!ps.isSustained,
         cycleFree: !!ps.cycleFree,

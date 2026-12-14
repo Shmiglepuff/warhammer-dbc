@@ -368,39 +368,124 @@ function drawRoleGlyph(ctx, role, x, y, r, color) {
   ctx.restore();
 }
 
-/** Рисует лаконичный векторный силуэт космического корабля (имперский / рейдерский). */
-function drawShipGlyph(ctx, x, y, r, isRaider, color) {
+const RAIDER_RE = /ноч|полумрак|хаос|рейдер|корсар|пират|пожират|кров|чум|варп|ерет|night|chaos|raider|corsair/i;
+const MECH_RE = /механикус|кузн|ковчег|магос|омнисс|mechanicus|forge|ark/i;
+const XENOS_RE = /эльдар|аэльдар|друкхар|корсар|ксенос|тау|некрон|aeldari|drukhari|eldar|xenos|tau/i;
+
+/** Определяет фракционный силуэт корабля для 2D/3D карт. */
+export function resolveShipFactionKind(f) {
+  const txt = `${f?.name || ""} ${f?.actor?.system?.shipClass || ""} ${f?.actor?.system?.faction || ""}`;
+  if (XENOS_RE.test(txt)) return "xenos";
+  if (MECH_RE.test(txt)) return "mechanicus";
+  if (f?.rel === "enemy" || RAIDER_RE.test(txt)) return "raider";
+  return "imperial";
+}
+
+/** Рисует чёткий фракционный силуэт космического корабля 40k (имперский крейсер, рейдер Ночи/Хаоса, Ковчег Механикус, ксеносы). */
+export function drawShipGlyph(ctx, x, y, r, kindOrRaider, color, rot = -0.48) {
+  const kind = typeof kindOrRaider === "string" ? kindOrRaider : (kindOrRaider ? "raider" : "imperial");
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(-0.48);
+  ctx.rotate(rot);
   ctx.fillStyle = color;
   ctx.strokeStyle = "#fff8e8";
-  ctx.lineWidth = 0.9;
+  ctx.lineWidth = 0.92;
+  ctx.lineJoin = "round";
   ctx.beginPath();
-  if (isRaider) {
-    ctx.moveTo(r * 1.15, 0);
-    ctx.lineTo(-r * 0.25, -r * 0.72);
-    ctx.lineTo(-r * 0.85, -r * 0.92);
-    ctx.lineTo(-r * 0.42, 0);
-    ctx.lineTo(-r * 0.85, r * 0.92);
-    ctx.lineTo(-r * 0.25, r * 0.72);
+  if (kind === "raider") {
+    // Рейдер Повелителей Ночи / Хаоса: раздвоенный хищный нос и стреловидные крылья-лезвия
+    ctx.moveTo(r * 1.28, 0);
+    ctx.lineTo(r * 0.42, -r * 0.24);
+    ctx.lineTo(-r * 0.16, -r * 0.88);
+    ctx.lineTo(-r * 0.92, -r * 1.02);
+    ctx.lineTo(-r * 0.44, -r * 0.22);
+    ctx.lineTo(-r * 0.86, 0);
+    ctx.lineTo(-r * 0.44, r * 0.22);
+    ctx.lineTo(-r * 0.92, r * 1.02);
+    ctx.lineTo(-r * 0.16, r * 0.88);
+    ctx.lineTo(r * 0.42, r * 0.24);
+  } else if (kind === "mechanicus") {
+    // Ковчег Механикус: тяжёлый промышленный нос-клешня и бортовые шпиль-антенны
+    ctx.moveTo(r * 1.16, -r * 0.28);
+    ctx.lineTo(r * 0.72, -r * 0.14);
+    ctx.lineTo(r * 0.72, r * 0.14);
+    ctx.lineTo(r * 1.16, r * 0.28);
+    ctx.lineTo(r * 0.56, r * 0.54);
+    ctx.lineTo(-r * 0.15, r * 0.76);
+    ctx.lineTo(-r * 0.92, r * 0.58);
+    ctx.lineTo(-r * 0.78, 0);
+    ctx.lineTo(-r * 0.92, -r * 0.58);
+    ctx.lineTo(-r * 0.15, -r * 0.76);
+    ctx.lineTo(r * 0.56, -r * 0.54);
+  } else if (kind === "xenos") {
+    // Ксеносы / Аэльдари: изящный полумесяц солнечных парусов
+    ctx.moveTo(r * 1.32, 0);
+    ctx.quadraticCurveTo(r * 0.24, -r * 0.26, -r * 0.78, -r * 1.06);
+    ctx.quadraticCurveTo(-r * 0.36, -r * 0.28, -r * 0.84, 0);
+    ctx.quadraticCurveTo(-r * 0.36, r * 0.28, -r * 0.78, r * 1.06);
+    ctx.quadraticCurveTo(r * 0.24, r * 0.26, r * 1.32, 0);
   } else {
-    ctx.moveTo(r * 1.15, 0);
-    ctx.lineTo(r * 0.35, -r * 0.38);
-    ctx.lineTo(-r * 0.32, -r * 0.72);
-    ctx.lineTo(-r * 0.88, -r * 0.42);
-    ctx.lineTo(-r * 0.72, 0);
-    ctx.lineTo(-r * 0.88, r * 0.42);
-    ctx.lineTo(-r * 0.32, r * 0.72);
-    ctx.lineTo(r * 0.35, r * 0.38);
+    // Имперский крейсер / Вольный Торговец: бронированный таран, крылья и соборная надстройка
+    ctx.moveTo(r * 1.24, 0);
+    ctx.lineTo(r * 0.54, -r * 0.26);
+    ctx.lineTo(r * 0.20, -r * 0.42);
+    ctx.lineTo(-r * 0.26, -r * 0.82);
+    ctx.lineTo(-r * 0.54, -r * 0.58);
+    ctx.lineTo(-r * 0.92, -r * 0.46);
+    ctx.lineTo(-r * 0.74, 0);
+    ctx.lineTo(-r * 0.92, r * 0.46);
+    ctx.lineTo(-r * 0.54, r * 0.58);
+    ctx.lineTo(-r * 0.26, r * 0.82);
+    ctx.lineTo(r * 0.20, r * 0.42);
+    ctx.lineTo(r * 0.54, r * 0.26);
   }
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
+  // Тонкий кормовой импульс плазменного двигателя
+  ctx.fillStyle = "rgba(180, 236, 255, 0.92)";
+  ctx.beginPath();
+  ctx.arc(-r * 0.82, 0, Math.max(1.2, r * 0.19), 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 }
 
-const RAIDER_RE = /ноч|полумрак|хаос|рейдер|корсар|пират|пожират|кров|чум|варп|ерет|night|chaos|raider|corsair/i;
+/** Рисует кинематографический варп-разрыв (портал входа/выхода из Имматериума) с электрическими дугами. */
+function drawWarpTearFx(ctx, x, y, radius, phase, intensity, isExit = false) {
+  if (intensity <= 0.01) return;
+  ctx.save();
+  ctx.translate(x, y);
+  const outerCol = isExit ? "rgba(255, 224, 146," : "rgba(220, 74, 198,";
+  const innerCol = isExit ? "rgba(255, 246, 220," : "rgba(154, 72, 245,";
+  // Внешняя ударная волна / кольцо разрыва
+  ctx.strokeStyle = `${outerCol} ${(0.72 * intensity).toFixed(3)})`;
+  ctx.lineWidth = isExit ? 2.2 : 1.7;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Внутренний светящийся вихрь Имматериума
+  ctx.fillStyle = `${innerCol} ${(0.28 * intensity).toFixed(3)})`;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius * 0.62, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 6 коротких ветвящихся варп-разрядов
+  ctx.strokeStyle = `rgba(255, 214, 246, ${(0.86 * intensity).toFixed(3)})`;
+  ctx.lineWidth = 1.15;
+  for (let k = 0; k < 6; k++) {
+    const a = phase * (isExit ? 1.4 : -2.2) + (k * Math.PI) / 3;
+    const r0 = radius * 0.35;
+    const r1 = radius * (0.85 + 0.32 * Math.sin(phase * 9 + k * 2.1));
+    const midA = a + 0.22 * Math.sin(phase * 13 + k);
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
+    ctx.lineTo(Math.cos(midA) * (r0 + r1) * 0.5, Math.sin(midA) * (r0 + r1) * 0.5);
+    ctx.lineTo(Math.cos(a + 0.08) * r1, Math.sin(a + 0.08) * r1);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 
 export class HololithOverlay2D {
   constructor(canvas) {
@@ -756,6 +841,152 @@ export class HololithOverlay2D {
       this._drawPill(ctx, tp.text, tp.x, tp.y, tp.color, "rgba(6, 9, 16, 0.86)", 9.2);
     }
 
+    // ── 4a. Живые торговые конвои и патрули вдоль стабильных маршрутов + редкие кометы ──
+    if (!A.visual?.galacticOverlay && layers.routes !== false) {
+      ctx.save();
+      let rIdx = 0;
+      for (const r of visRoutes) {
+        if ((r.kind || "stable") !== "stable" && !(ov === "protectorate" && corridors?.has(r.id))) continue;
+        const pa = nodes[r.a].pos, pb = nodes[r.b].pos;
+        const info = routeByPair.get(`${r.a}|${r.b}`);
+        if (!info) continue;
+        const span = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]);
+        if (span < 70) continue;
+        const archY = gpuRoutes ? warpRouteArchHeight(span, cw) : 0;
+        const convoyCnt = (keySysIds.has(r.a) || keySysIds.has(r.b)) ? 2 : 1;
+        const speed = 18 / Math.max(160, span); // спокойный ритм торгового трафика
+        const baseCol = (ov === "protectorate" && corridors?.has(r.id)) ? "#7ef0b4" : (isCoolTheme ? "#c4e4ff" : "#ffe6a6");
+        for (let ci = 0; ci < convoyCnt; ci++) {
+          const dir = ci === 0 ? 1 : -1;
+          const phase = ((timeSec * speed + (rIdx * 0.317 + ci * 0.53)) % 1 + 1) % 1;
+          const tHead = dir > 0 ? phase : (1 - phase);
+          const fadeEnd = smoothstep(0.03, 0.14, tHead) * (1 - smoothstep(0.86, 0.97, tHead));
+          if (fadeEnd <= 0.02) continue;
+          const evalPt = t => {
+            const mt = 1 - t;
+            const ax = mt * mt * pa[0] + 2 * mt * t * info.cx + t * t * pb[0];
+            const ay = mt * mt * pa[1] + 2 * mt * t * info.cy + t * t * pb[1];
+            const wy = gpuRoutes ? (mt * mt * 2.0 + 2 * mt * t * archY + t * t * 2.0) : 0;
+            return cam.projectAtlas(ax, ay, wy);
+          };
+          const p0 = evalPt(tHead);
+          if (!p0.visible) continue;
+          const tailStep = dir * 0.038;
+          const p1 = evalPt(clamp(tHead - tailStep, 0, 1));
+          const p2 = evalPt(clamp(tHead - tailStep * 2.1, 0, 1));
+          ctx.strokeStyle = hexToRgba(baseCol, 0.56 * fadeEnd);
+          ctx.lineWidth = 1.65;
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.stroke();
+          ctx.strokeStyle = hexToRgba(baseCol, 0.24 * fadeEnd);
+          ctx.lineWidth = 1.05;
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.stroke();
+          ctx.fillStyle = `rgba(255, 250, 232, ${(0.92 * fadeEnd).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(p0.x, p0.y, 1.9, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        rIdx++;
+      }
+
+      // Редкие блуждающие кометы на окраинах сектора (плавное появление/затухание, 0 аллокаций)
+      const comets = [
+        { period: 26, offset: 4, ax0: cw * 0.08, ay0: ch * 0.14, ax1: cw * 0.44, ay1: ch * 0.06, wy: 26, col: "#b4e8ff" },
+        { period: 34, offset: 19, ax0: cw * 0.92, ay0: ch * 0.88, ax1: cw * 0.58, ay1: ch * 0.96, wy: -18, col: "#ffdba4" }
+      ];
+      for (const cm of comets) {
+        const cyc = ((timeSec + cm.offset) % cm.period) / cm.period;
+        if (cyc > 0.36) continue;
+        const u = cyc / 0.36;
+        const env = smoothstep(0.0, 0.18, u) * (1 - smoothstep(0.76, 1.0, u));
+        if (env <= 0.01) continue;
+        const hx = cm.ax0 + (cm.ax1 - cm.ax0) * u;
+        const hy = cm.ay0 + (cm.ay1 - cm.ay0) * u;
+        const tx = cm.ax0 + (cm.ax1 - cm.ax0) * Math.max(0, u - 0.12);
+        const ty = cm.ay0 + (cm.ay1 - cm.ay0) * Math.max(0, u - 0.12);
+        const ph = cam.projectAtlas(hx, hy, cm.wy);
+        const pt = cam.projectAtlas(tx, ty, cm.wy);
+        if (!ph.visible && !pt.visible) continue;
+        const g = ctx.createLinearGradient(ph.x, ph.y, pt.x, pt.y);
+        g.addColorStop(0, hexToRgba(cm.col, 0.82 * env));
+        g.addColorStop(0.35, hexToRgba(cm.col, 0.30 * env));
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.strokeStyle = g;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(ph.x, ph.y);
+        ctx.lineTo(pt.x, pt.y);
+        ctx.stroke();
+        ctx.fillStyle = `rgba(255, 255, 255, ${(0.95 * env).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(ph.x, ph.y, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // ── 4a2. Тактическая волна Ауспекса (Auspex Sweep при выборе системы/корабля) ──
+    const auspex = state.auspex;
+    if (auspex && Number.isFinite(auspex.ax) && Number.isFinite(auspex.ay)) {
+      const nowMs = state.nowMs ?? performance.now();
+      const prog = clamp((nowMs - auspex.t0) / Math.max(200, auspex.dur || 1650), 0, 1);
+      if (prog < 1) {
+        const ease = 1 - Math.pow(1 - prog, 2.4);
+        const fade = smoothstep(0.0, 0.08, prog) * (1 - smoothstep(0.45, 1.0, prog));
+        const radW = 24 + ease * 310;
+        ctx.save();
+        ctx.beginPath();
+        const segs = 48;
+        let started = false;
+        for (let i = 0; i <= segs; i++) {
+          const a = (i / segs) * Math.PI * 2;
+          const pr = cam.projectAtlas(auspex.ax + Math.cos(a) * radW, auspex.ay + Math.sin(a) * radW, 3);
+          if (pr.depth <= 10) continue;
+          if (!started) { ctx.moveTo(pr.x, pr.y); started = true; } else ctx.lineTo(pr.x, pr.y);
+        }
+        if (started) {
+          ctx.closePath();
+          ctx.strokeStyle = hexToRgba(vis.accentHex, 0.72 * fade);
+          ctx.lineWidth = 1.65;
+          ctx.stroke();
+        }
+        // Внутреннее эхо-кольцо и 8 пеленговых засечек
+        const radInner = Math.max(12, radW * 0.76);
+        ctx.beginPath();
+        started = false;
+        for (let i = 0; i <= 36; i++) {
+          const a = (i / 36) * Math.PI * 2;
+          const pr = cam.projectAtlas(auspex.ax + Math.cos(a) * radInner, auspex.ay + Math.sin(a) * radInner, 3);
+          if (pr.depth <= 10) continue;
+          if (!started) { ctx.moveTo(pr.x, pr.y); started = true; } else ctx.lineTo(pr.x, pr.y);
+        }
+        if (started) {
+          ctx.closePath();
+          ctx.strokeStyle = hexToRgba(vis.frostHex, 0.34 * fade);
+          ctx.lineWidth = 0.9;
+          ctx.setLineDash([4, 6]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        ctx.strokeStyle = hexToRgba(vis.accentHex, 0.78 * fade);
+        ctx.lineWidth = 1.25;
+        for (let k = 0; k < 8; k++) {
+          const a = (k * Math.PI) / 4 + ease * 0.45;
+          const pA = cam.projectAtlas(auspex.ax + Math.cos(a) * (radW - 9), auspex.ay + Math.sin(a) * (radW - 9), 3);
+          const pB = cam.projectAtlas(auspex.ax + Math.cos(a) * (radW + 5), auspex.ay + Math.sin(a) * (radW + 5), 3);
+          if (pA.depth > 10 && pB.depth > 10) {
+            ctx.beginPath(); ctx.moveTo(pA.x, pA.y); ctx.lineTo(pB.x, pB.y); ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+    }
+
     // ── 4b. Кильватерный след последнего прыжка ──────────────────────────
     const fleet = fleetList(A).filter(f => f.sys && nodes[f.sys]);
     if (A.jump?.path?.length >= 2) {
@@ -767,18 +998,21 @@ export class HololithOverlay2D {
           const pa = nodes[idA]?.pos, pb = nodes[idB]?.pos;
           if (!pa || !pb) continue;
           const hitR = routeByPair.get(`${idA}|${idB}`);
+          const span = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]);
+          const archY = gpuRoutes ? warpRouteArchHeight(span, cw) : 0;
           ctx.beginPath();
-          for (let s = 0; s <= 14; s++) {
-            const t = s / 14, mt = 1 - t;
+          for (let s = 0; s <= 16; s++) {
+            const t = s / 16, mt = 1 - t;
             const ax = hitR ? (mt * mt * pa[0] + 2 * mt * t * hitR.cx + t * t * pb[0]) : (pa[0] + (pb[0] - pa[0]) * t);
             const ay = hitR ? (mt * mt * pa[1] + 2 * mt * t * hitR.cy + t * t * pb[1]) : (pa[1] + (pb[1] - pa[1]) * t);
-            const pr = cam.projectAtlas(ax, ay, 0);
+            const wy = gpuRoutes ? (mt * mt * 2.0 + 2 * mt * t * archY + t * t * 2.0) : 0;
+            const pr = cam.projectAtlas(ax, ay, wy);
             if (s === 0) ctx.moveTo(pr.x, pr.y); else ctx.lineTo(pr.x, pr.y);
           }
-          ctx.strokeStyle = hexToRgba(wakeShip.color || "#78d8ff", 0.55);
-          ctx.lineWidth = 2.0;
-          ctx.setLineDash([5, 5]);
-          ctx.lineDashOffset = dashShift * 0.7;
+          ctx.strokeStyle = hexToRgba(wakeShip.color || "#c278ff", 0.62);
+          ctx.lineWidth = 2.2;
+          ctx.setLineDash([6, 5]);
+          ctx.lineDashOffset = dashShift * 0.85;
           ctx.stroke();
         }
         ctx.restore();
@@ -1049,12 +1283,13 @@ export class HololithOverlay2D {
       });
     }
 
-    // ── 6. Корабли флота + анимация прыжка + перетаскивание ──────────────
+    // ── 6. Корабли флота + кинематографический варп-прыжок + фракционные силуэты с ионным следом ──
     const perSys = {};
     let jump = A.jump && Math.abs(Date.now() - (A.jump.at || 0)) < 45000 ? A.jump : null;
     if (jump && RT.jumpSeen?.id !== jump.id) RT.jumpSeen = { id: jump.id, t0: performance.now() };
-    const jPts = jump ? (jump.path || []).map(id => nodes[id]?.pos).filter(Boolean) : [];
-    const jDur = 0.9 * Math.max(0, jPts.length - 1) + 0.6;
+    const jPathIds = jump ? (jump.path || []).filter(id => nodes[id]?.pos) : [];
+    const jPts = jPathIds.map(id => nodes[id].pos);
+    const jDur = 1.15 * Math.max(0, jPts.length - 1) + 0.85;
     const jEl = jump ? (performance.now() - RT.jumpSeen.t0) / 1000 : 0;
     if (!jump || jPts.length < 2 || jEl >= jDur) jump = null;
 
@@ -1066,54 +1301,110 @@ export class HololithOverlay2D {
         if (!hostPr?.visible) continue;
 
         let sx, sy;
+        let heading = -0.48;
+        let isJumpingNow = false;
+        let jumpU = 0;
         const isDraggingShip = dragPrev?.mode === "ship" && dragPrev.id === f.id;
         if (isDraggingShip && dragPrev.screenPos) {
           sx = dragPrev.screenPos[0];
           sy = dragPrev.screenPos[1];
+          heading = Math.atan2(sy - hostPr.y, sx - hostPr.x);
         } else if (jump && jump.ship === f.id) {
-          const u = clamp(jEl / jDur, 0, 1);
-          const segF = u * (jPts.length - 1);
+          isJumpingNow = true;
+          jumpU = clamp(jEl / jDur, 0, 1);
+          const segF = jumpU * (jPts.length - 1);
           const si = Math.min(jPts.length - 2, Math.floor(segF));
           const st = segF - si;
-          const ax = jPts[si][0] + (jPts[si + 1][0] - jPts[si][0]) * st;
-          const ay = jPts[si][1] + (jPts[si + 1][1] - jPts[si][1]) * st;
-          const jp = cam.projectAtlas(ax, ay, 0);
+          const idA = jPathIds[si], idB = jPathIds[si + 1];
+          const pa = jPts[si], pb = jPts[si + 1];
+          const hitR = routeByPair.get(`${idA}|${idB}`);
+          const span = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]);
+          const archY = gpuRoutes ? warpRouteArchHeight(span, cw) : 0;
+          const sampleJump = t => {
+            const mt = 1 - t;
+            const ax = hitR ? (mt * mt * pa[0] + 2 * mt * t * hitR.cx + t * t * pb[0]) : (pa[0] + (pb[0] - pa[0]) * t);
+            const ay = hitR ? (mt * mt * pa[1] + 2 * mt * t * hitR.cy + t * t * pb[1]) : (pa[1] + (pb[1] - pa[1]) * t);
+            const wy = gpuRoutes ? (mt * mt * 2.0 + 2 * mt * t * archY + t * t * 2.0) : 0;
+            return cam.projectAtlas(ax, ay, wy);
+          };
+          const jp = sampleJump(st);
+          const jpPrev = sampleJump(Math.max(0, st - 0.05));
           sx = jp.x; sy = jp.y;
+          if (Math.hypot(jp.x - jpPrev.x, jp.y - jpPrev.y) > 0.5) {
+            heading = Math.atan2(jp.y - jpPrev.y, jp.x - jpPrev.x);
+          }
+
+          // Стадия 1: Варп-разрыв в точке входа; Стадия 2: плазменный след; Стадия 3: ударная волна выхода
+          const pStart = cam.projectAtlas(jPts[0][0], jPts[0][1], 4);
+          const pEnd = cam.projectAtlas(jPts[jPts.length - 1][0], jPts[jPts.length - 1][1], 4);
+          if (jumpU < 0.38 && pStart.visible) {
+            const envIn = smoothstep(0.0, 0.08, jumpU) * (1 - smoothstep(0.18, 0.38, jumpU));
+            drawWarpTearFx(ctx, pStart.x, pStart.y, 18 + jumpU * 34, timeSec, envIn, false);
+          }
+          if (jumpU > 0.68 && pEnd.visible) {
+            const outU = (jumpU - 0.68) / 0.32;
+            const envOut = smoothstep(0.0, 0.14, outU) * (1 - smoothstep(0.45, 1.0, outU));
+            drawWarpTearFx(ctx, pEnd.x, pEnd.y, 16 + outU * 48, timeSec, envOut, true);
+          }
+          // Яркий ионно-варповый хвост за кораблём в прыжке
+          ctx.save();
+          const tailGrad = ctx.createLinearGradient(sx, sy, jpPrev.x, jpPrev.y);
+          tailGrad.addColorStop(0, "rgba(255, 232, 255, 0.94)");
+          tailGrad.addColorStop(0.45, hexToRgba(f.color || "#c878ff", 0.65));
+          tailGrad.addColorStop(1, "rgba(180, 64, 240, 0)");
+          ctx.strokeStyle = tailGrad;
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(jpPrev.x, jpPrev.y);
+          ctx.stroke();
+          ctx.restore();
         } else {
-          const ang = ((-105 + i * 42) * Math.PI) / 180;
-          const offR = 30 + i * 16;
-          sx = hostPr.x + Math.cos(ang) * offR;
-          sy = hostPr.y + Math.sin(ang) * offR;
+          // Спокойное орбитальное патрулирование вокруг системы с тонким ионным шлейфом
+          const orbR = Math.max(28, (bodyRadiusById.get(f.sys) || 18) + 14) + i * 14;
+          const ang = ((-105 + i * 48) * Math.PI) / 180 + timeSec * (0.14 / (1 + i * 0.25));
+          sx = hostPr.x + Math.cos(ang) * orbR;
+          sy = hostPr.y + Math.sin(ang) * orbR;
+          heading = ang + Math.PI * 0.5;
+          ctx.save();
+          ctx.strokeStyle = hexToRgba(f.color || vis.accentHex, 0.34);
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(hostPr.x, hostPr.y, orbR, ang - 0.52, ang);
+          ctx.stroke();
+          ctx.restore();
         }
 
         const isPlayer = f.rel === "player";
         const selS = isSel("ship", f.id);
         const hovS = isHov("ship", f.id);
         const sCol = f.color || vis.accentHex;
-        const isRaider = f.rel === "enemy" || RAIDER_RE.test(`${f.name} ${f.actor?.system?.shipClass || ""} ${f.actor?.system?.faction || ""}`);
-        const discR = isPlayer ? 11.5 : 9.5;
+        const factionKind = resolveShipFactionKind(f);
+        const discR = isPlayer ? 12.2 : 10.0;
 
         ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(hostPr.x, hostPr.y);
-        ctx.lineTo(sx, sy);
-        ctx.strokeStyle = hexToRgba(sCol, isDraggingShip ? 0.85 : 0.45);
-        ctx.lineWidth = isDraggingShip ? 1.6 : 1.0;
-        ctx.setLineDash(isDraggingShip ? [5, 4] : [2, 3]);
-        ctx.stroke();
-        ctx.setLineDash([]);
+        if (!isJumpingNow) {
+          ctx.beginPath();
+          ctx.moveTo(hostPr.x, hostPr.y);
+          ctx.lineTo(sx, sy);
+          ctx.strokeStyle = hexToRgba(sCol, isDraggingShip ? 0.85 : 0.32);
+          ctx.lineWidth = isDraggingShip ? 1.6 : 0.9;
+          ctx.setLineDash(isDraggingShip ? [5, 4] : [2, 4]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
 
-        ctx.fillStyle = "rgba(6, 10, 18, 0.90)";
+        ctx.fillStyle = "rgba(5, 9, 18, 0.90)";
         ctx.beginPath(); ctx.arc(sx, sy, discR, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = selS || hovS ? "#fff4d2" : sCol;
-        ctx.lineWidth = selS ? 2.0 : 1.35;
+        ctx.strokeStyle = selS || hovS ? "#fff4d2" : (isJumpingNow ? "#f4b8ff" : sCol);
+        ctx.lineWidth = selS || isJumpingNow ? 2.0 : 1.35;
         ctx.stroke();
-        drawShipGlyph(ctx, sx, sy, discR * 0.62, isRaider, sCol);
+        drawShipGlyph(ctx, sx, sy, discR * 0.66, factionKind, sCol, heading);
 
-        if (isPlayer || selS || hovS) {
+        if (isPlayer || selS || hovS || isJumpingNow) {
           const pillX = sx + discR + 6;
           const pillY = sy;
-          const pw = this._drawShipTag(ctx, f.name, pillX, pillY, sCol, selS || hovS);
+          const pw = this._drawShipTag(ctx, f.name, pillX, pillY, sCol, selS || hovS || isJumpingNow);
           shipBoxes.push([pillX - 2, pillY - 10, pillX + pw + 2, pillY + 10]);
         }
         ctx.restore();

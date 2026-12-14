@@ -678,7 +678,14 @@ export class GmScreen extends BaseApp {
     const grp = groups.find(g => g.key === picked);
     if (!grp) return;
     const { openLibraryBrowser } = await import("../library-browser.mjs");
-    return openLibraryBrowser(actor, { title: `${grp.label} → ${actor.name}`, packs: grp.packs });
+    const prepare = grp.key === "powers"
+      ? async (data, doc) => {
+          if (data?.type !== "psychicPower") return true;
+          const { promptSigillitePsyPurchase } = await import("../../sheets/character/psy-dialog.mjs");
+          return promptSigillitePsyPurchase(actor, data, doc);
+        }
+      : null;
+    return openLibraryBrowser(actor, { title: `${grp.label} → ${actor.name}`, packs: grp.packs, prepare });
   }
 
   static async #onGrantItemFromPack(_ev, target) {

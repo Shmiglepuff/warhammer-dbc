@@ -288,7 +288,10 @@ export async function openLibraryBrowser(actor, {
             delete data._id;
             delete data.folder;
             delete data.sort;
-            if (prepare) prepare(data, entry.doc);
+            if (prepare) {
+              const prepRes = await prepare(data, entry.doc);
+              if (prepRes === false) return;
+            }
             const [created] = await actor.createEmbeddedDocuments("Item", [data]);
             ui.notifications.info(`${entry.name} — добавлено на лист «${actor.name}».`);
             if (created && !actor.sheet?.rendered) actor.sheet?.render(true);

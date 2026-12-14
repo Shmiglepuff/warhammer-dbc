@@ -32,7 +32,9 @@ const H = {
   eraRift: 1.0,
   beaconGain: 1.0,
   bodiesCache: [],
-  bodiesCtxRef: null
+  bodiesCtxRef: null,
+  auspex: null,        // { ax, ay, t0, dur, color }
+  lastSelPulseKey: ""
 };
 
 export function isHololithMode() {
@@ -235,6 +237,25 @@ function renderOneFrame(now, dtSec) {
     hovRouteId: H.hover?.k === "route" ? H.hover.id : "",
     routesOpacity: D.overlay === "protectorate" ? 0.42 : 0.88
   });
+  // Автоматическая тактическая волна Ауспекса при выборе новой системы или корабля
+  const selKey = sel.kind && sel.id ? `${sel.kind}:${sel.id}` : "";
+  if (selKey && selKey !== H.lastSelPulseKey) {
+    H.lastSelPulseKey = selKey;
+    let pPos = null;
+    if (sel.kind === "system" || sel.kind === "world") {
+      pPos = H.ctx.nodes?.[sel.id]?.pos || null;
+    } else if (sel.kind === "ship") {
+      const sh = H.ctx.fleetById?.[sel.id];
+      if (sh?.sys) pPos = H.ctx.nodes?.[sh.sys]?.pos || null;
+    }
+    if (Array.isArray(pPos)) {
+      H.auspex = { ax: pPos[0], ay: pPos[1], t0: now, dur: 1650 };
+    }
+  } else if (!selKey) {
+    H.lastSelPulseKey = "";
+  }
+  if (H.auspex && now - H.auspex.t0 >= H.auspex.dur) H.auspex = null;
+
   const archEl = wrap?.closest?.(".sx-body")?.querySelector?.(".sx-archive");
   const safeLeft = (archEl && archEl.classList.contains("is-open") && !editing()) ? 0 : 0;
   H.ov.render(H.cam, { ...H.ctx, A }, vis, H.animTime, dpr, {
@@ -245,6 +266,8 @@ function renderOneFrame(now, dtSec) {
     activeEra,
     gpuRoutes: !H.gl.fallback2d,
     gpuBodies: !H.gl.fallback2d,
+    auspex: H.auspex,
+    nowMs: now,
     safeInsets: { left: safeLeft, top: 86, bottom: 64 }
   });
   const frameMs = Math.max(performance.now() - t0, Math.min(80, dtSec * 1000));
@@ -269,7 +292,7 @@ function tick(now) {
   const activeEra = resolveActiveEra(activeVisualAtlas(H.ctx?.A || atlasRaw()), D.eraId);
   const targetRift = Number.isFinite(activeEra?.riftIntensity) ? activeEra.riftIntensity : 1.0;
   const eraTransition = Math.abs(H.eraRift - targetRift) > 0.005;
-  const moving = !!H.cam.fly || eraTransition || Math.hypot(H.cam.vx, H.cam.vz) > 0.8
+  const moving = !!H.cam.fly || eraTransition || !!H.auspex || Math.hypot(H.cam.vx, H.cam.vz) > 0.8
     || Math.abs(H.cam.zoomVel) > 1e-4 || Math.abs(H.cam.targetDist - H.cam.dist) > 0.35
     || Math.abs(H.cam.yawVel) > 1e-4 || Math.abs(H.cam.pitchVel) > 1e-4;
   if (active || moving || H.dirty) {
@@ -423,6 +446,12 @@ export function holoUpdateCoords(el, clientX, clientY) {
     H.lastCoordText = txt;
     out.textContent = txt;
   }
+}
+
+export function holoTriggerAuspex(atlasPos, dur = 1750) {
+  if (!Array.isArray(atlasPos)) return;
+  H.auspex = { ax: atlasPos[0], ay: atlasPos[1], t0: performance.now(), dur };
+  holoWake();
 }
 
 export function holoSetHover(hit) {

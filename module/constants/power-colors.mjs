@@ -16,7 +16,8 @@ export const DISC_COLOR = {
   toadRevenant: "#d0d0d0", toadHiveMind: "#c77dff", toadBroodMind: "#9d6bff", toadWaaagh: "#8fd14a",
   toadBeasthead: "#6dc24a", toadWeave: "#7dffd8", toadSorcery: "#c06fff", toadBeastmen: "#c8a06a",
   toadSlaanesh: "#ff7ad9", toadNurgle: "#a8d14a", toadTzeentch: "#4dc3ff",
-  toadInquisition: "#e0b04d", toadAstartes: "#5aa0ff"
+  toadInquisition: "#e0b04d", toadAstartes: "#5aa0ff",
+  sigilliteRunes: "#e6c36a"
 };
 export const discColor = (d) => DISC_COLOR[d] || "#9dffc9";
 

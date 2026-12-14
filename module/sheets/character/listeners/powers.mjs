@@ -20,6 +20,7 @@ const postInfoSight             = (...a) => _noo().then(m => m.postInfoSight(...
 const runNoosphericScan         = (...a) => _noo().then(m => m.runNoosphericScan(...a));
 const runTechnomysticAction     = (...a) => _noo().then(m => m.runTechnomysticAction(...a));
 import { buildPsySustainUpdate } from "../shared.mjs";
+import { promptSigillitePsyPurchase } from "../psy-dialog.mjs";
 import { toggleTechSustain } from "../tech-rules.mjs";
 
 export function bindPowers(html) {
@@ -134,6 +135,7 @@ export function bindPowers(html) {
       packs: ["warhammer-dbc.psychic-powers"],
       filter: doc => doc.type === "psychicPower",
       groupBy: doc => PSY_DISCIPLINES[doc.system.discipline]?.label || doc.system.discipline || "Без дисциплины",
+      prepare: (data, doc) => promptSigillitePsyPurchase(this.actor, data, doc),
       custom: { label: "Создать свою", data: { name: "Новая психосила", type: "psychicPower" } }
     });
   });

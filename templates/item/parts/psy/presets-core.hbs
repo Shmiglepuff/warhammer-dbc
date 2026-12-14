@@ -53,6 +53,10 @@
       {{/each}}
     </select>
     {{/if}}
+    <label class="wr-check" data-tooltip="Относит психосилу в раздел «Руны Сигиллита» на листе персонажа (без смены исходной дисциплины)">
+      <input type="checkbox" name="system.sigilliteRune" {{#if system.sigilliteRune}}checked{{/if}}/>
+      <span>Руна Сигиллита</span>
+    </label>
   </div>
 
   <div class="weapon-row">

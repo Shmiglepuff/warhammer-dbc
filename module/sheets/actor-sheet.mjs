@@ -35,6 +35,7 @@ import { bindCombat } from "./character/listeners/combat.mjs";
 import { bindMinions, bindMinionsUI, handleSheetActorDrop } from "./character/listeners/minions.mjs";
 import { bindRelations, bindRelationsUI, handleRelationsActorDrop } from "./character/listeners/relations.mjs";
 import { applySubraceChange } from "./character/subrace-apply.mjs";
+import { promptSigillitePsyPurchase } from "./character/psy-dialog.mjs";
 
 export class WarhammerCharacterSheet extends WhActorSheetBase {
 
@@ -144,6 +145,24 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
       await applySubraceChange(this, prevSub, nextSub);
     }
     return res;
+  }
+
+  async _onDropItem(event, data) {
+    if (!this.document || this.document.documentName !== "Actor" || !this.document.isOwner) return false;
+    const ItemCls = globalThis.Item;
+    if (typeof ItemCls?.fromDropData !== "function") return false;
+    const item = await ItemCls.fromDropData(data);
+    if (!item) return false;
+    if (item.parent?.uuid && item.parent.uuid === this.document.uuid) return false;
+    const obj = item.toObject();
+    delete obj._id;
+    delete obj.folder;
+    delete obj.sort;
+    if (obj.type === "psychicPower") {
+      const ok = await promptSigillitePsyPurchase(this.actor, obj, item);
+      if (ok === false) return false;
+    }
+    return this.document.createEmbeddedDocuments("Item", [obj]);
   }
 
   async _onDropActor(event, data) {
