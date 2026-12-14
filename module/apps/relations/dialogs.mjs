@@ -12,6 +12,8 @@ import {
   FACTION_TYPES,
   FACTION_CREST_PRESETS,
   DEFAULT_FACTION_IMG,
+  LINK_VISIBILITY_MODES,
+  normalizeLinkVisibility,
   relationKindMeta,
   personalKindMeta,
   linkKindMeta,
@@ -39,7 +41,10 @@ import {
   setKnownNpc,
   upsertFaction,
   deleteFaction,
-  setFactionPlayerAttitude
+  setFactionPlayerAttitude,
+  createNodeAliases,
+  restoreNodesToBoard,
+  saveRelationsLayout
 } from "./store.mjs";
 
 function _partyCharacters() {
@@ -98,7 +103,15 @@ export function openRelationLinkDialog({ fromActorId, toActorId = "", link = nul
   const initNote = link?.note || "";
   const initGmNote = isGM ? (link?.gmNote || "") : "";
   const initMutual = link ? Boolean(link.mutual) : true;
-  const initHidden = isGM ? Boolean(link?.gmHidden) : false;
+  const initVis = normalizeLinkVisibility(link?.visibility, Boolean(link?.gmHidden));
+  const visModes = isGM ? LINK_VISIBILITY_MODES : LINK_VISIBILITY_MODES.filter(m => m.key !== "gm");
+  const initVisSafe = visModes.some(m => m.key === initVis) ? initVis : "public";
+  const visTabsHtml = visModes.map(m => `
+    <button type="button" class="reld-vis-btn cg-raw ${m.key === initVisSafe ? "is-on" : ""} ${m.key === "gm" ? "is-gm" : (m.key === "participants" ? "is-pact" : "")}"
+      data-vis="${m.key}" data-tooltip="${esc(m.desc)}">
+      <i class="fa-solid ${m.icon}"></i> ${esc(m.label)}
+    </button>
+  `).join("");
 
   const targetListHtml = targets.map(t => {
     const st = npcStatusMeta(t.status);
@@ -266,10 +279,15 @@ export function openRelationLinkDialog({ fromActorId, toActorId = "", link = nul
         <input type="hidden" name="dirMode" value="${initMutual ? "mutual" : "forward"}"/>
       </div>
 
+      <div class="reld-section">
+        <span class="reld-lbl">Кто видит эту связь</span>
+        <div class="reld-vis-tabs ${isGM ? "is-3" : "is-2"}">${visTabsHtml}</div>
+        <input type="hidden" name="visibility" value="${initVisSafe}"/>
+      </div>
+
       <div class="reld-checks">
         ${isGM ? `
           <label class="reld-chk reld-reveal-wrap" style="display:none"><input type="checkbox" name="revealNpc" checked/><span>Открыть этого НПС как знакомого для <b>${esc(fromProf.name)}</b></span></label>
-          <label class="reld-chk is-gm"><input type="checkbox" name="gmHidden" ${initHidden ? "checked" : ""}/><span>Скрытая интрига (видит только ГМ — скрыта от игроков)</span></label>
         ` : ""}
       </div>
 
@@ -301,6 +319,8 @@ export function openRelationLinkDialog({ fromActorId, toActorId = "", link = nul
         const isReverse = dirMode === "reverse";
         const baseFrom = isEdit ? link.fromId : fromActorId;
         const baseTo = isEdit ? link.toId : targetId;
+        const visVal = normalizeLinkVisibility(q("input[name=visibility]")?.value, false);
+        const visOut = isGM ? visVal : (visVal === "participants" ? "participants" : "public");
         const payload = {
           ...(isEdit ? { id: link.id } : {}),
           fromId: isReverse ? baseTo : baseFrom,
@@ -313,14 +333,15 @@ export function openRelationLinkDialog({ fromActorId, toActorId = "", link = nul
           label: q("input[name=label]")?.value || "",
           note: q("textarea[name=note]")?.value || "",
           mutual: dirMode === "mutual",
+          visibility: visOut,
           ...(isGM ? {
             gmNote: q("textarea[name=gmNote]")?.value || "",
-            gmHidden: Boolean(q("input[name=gmHidden]")?.checked)
+            gmHidden: visOut === "gm"
           } : {})
         };
         const revealChk = isGM && q("input[name=revealNpc]");
         const revealWrap = isGM && q(".reld-reveal-wrap");
-        const revealNpcTo = (revealChk && revealWrap && revealWrap.style.display !== "none" && revealChk.checked && !payload.gmHidden)
+        const revealNpcTo = (revealChk && revealWrap && revealWrap.style.display !== "none" && revealChk.checked && visOut !== "gm")
           ? { actorId: targetId, forActorId: fromActorId, mode: "selected" }
           : null;
         const ok = await upsertRelationLink(payload, { revealNpcTo });
@@ -418,6 +439,14 @@ export function openRelationLinkDialog({ fromActorId, toActorId = "", link = nul
         const nextDir = db.dataset.dir || "mutual";
         dirBtns.forEach(b => b.classList.toggle("is-on", b === db));
         if (dirInput) dirInput.value = nextDir;
+      }));
+
+      const visInput = root.querySelector("input[name=visibility]");
+      const visBtns = [...root.querySelectorAll(".reld-vis-tabs .reld-vis-btn")];
+      visBtns.forEach(vb => vb.addEventListener("click", () => {
+        const nextVis = vb.dataset.vis || "public";
+        visBtns.forEach(b => b.classList.toggle("is-on", b === vb));
+        if (visInput) visInput.value = nextVis;
       }));
 
       const kindBtns = [...root.querySelectorAll(".reld-kind")];
@@ -1187,4 +1216,156 @@ export function openFactionAttitudeDialog({ factionId, actorId = "" } = {}) {
       });
     }
   }, { classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-rel-dialog"], width: 520 }).render(true);
+}
+
+/**
+ * Диалог ГМа: разместить на «Паутине Связей» новые токен-копии существующих персонажей
+ * (для создания нескольких групп на одном полотне) или вернуть ранее убранных персонажей.
+ */
+export function openPlaceTokenDialog({ centerWorld = { x: 0, y: 0 }, onBoardIds = new Set(), onPlaced = null } = {}) {
+  if (!globalThis.game?.user?.isGM) return;
+  const reg = loadRelationsRegistry();
+  const removedSet = new Set(reg.removedNodes || []);
+  const boardSet = onBoardIds instanceof Set ? onBoardIds : new Set(onBoardIds || []);
+  const pcs = _partyCharacters();
+  const npcs = _allNpcActors();
+  const allActors = [
+    ...pcs.map(a => ({ actor: a, isParty: true })),
+    ...npcs.map(a => ({ actor: a, isParty: false }))
+  ];
+  if (!allActors.length) {
+    ui.notifications?.info("В мире пока нет персонажей или НПС.");
+    return;
+  }
+
+  const removedCount = allActors.filter(x => removedSet.has(x.actor.id)).length;
+  const rowsHtml = allActors.map(({ actor, isParty }) => {
+    const isRemoved = removedSet.has(actor.id);
+    const isOnBoard = boardSet.has(actor.id) && !isRemoved;
+    const kn = reg.knownNpcs?.[actor.id];
+    const sub = [kn?.role || actor.system?.archetype || "", kn?.faction || actor.system?.lineageOrigin || ""].filter(Boolean).join(" · ");
+    const statusBadge = isRemoved
+      ? `<span class="reld-tag is-removed">Убран</span>`
+      : (isOnBoard
+        ? `<span class="reld-tag is-known">На схеме → копия</span>`
+        : (isParty ? `<span class="reld-tag is-party">Партия</span>` : `<span class="reld-tag is-hidden">НПС</span>`));
+    const grp = isRemoved ? "removed" : (isParty ? "party" : "npc");
+    return `
+      <label class="reld-target reld-tok-row" data-aid="${esc(actor.id)}" data-grp="${grp}" data-removed="${isRemoved ? "1" : "0"}" data-onboard="${isOnBoard ? "1" : "0"}" data-search="${esc(`${actor.name} ${sub}`.toLowerCase())}">
+        <input type="checkbox" name="pickActor" value="${esc(actor.id)}" class="reld-tok-chk"/>
+        <img src="${esc(resolveActorPortrait(actor, kn?.img || ""))}" alt=""/>
+        <span class="reld-tinfo"><b>${esc(actor.name)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span>
+        <span class="reld-tmeta">${statusBadge}</span>
+      </label>`;
+  }).join("");
+
+  const content = `
+    <div class="wh-reld wh-tok-dlg">
+      <div class="reld-pick-head">
+        <span class="reld-lbl">Выберите одного или нескольких персонажей</span>
+        <input type="search" class="reld-search" placeholder="Поиск по имени…"/>
+      </div>
+      <div class="reld-filter-row">
+        <button type="button" class="reld-flt cg-raw is-on" data-flt="all">Все (${allActors.length})</button>
+        <button type="button" class="reld-flt cg-raw" data-flt="party">Партия (${pcs.length})</button>
+        <button type="button" class="reld-flt cg-raw" data-flt="npc">НПС (${npcs.length})</button>
+        ${removedCount ? `<button type="button" class="reld-flt cg-raw" data-flt="removed">Убранные (${removedCount})</button>` : ""}
+      </div>
+      <div class="reld-targets reld-tok-list">${rowsHtml}</div>
+      <label class="reld-fld">
+        <span class="reld-lbl">Подпись группы для копий (необязательно)</span>
+        <input type="text" name="groupTag" maxlength="60" placeholder="Напр.: Внутри свиты, Личный круг, Союзники…"/>
+      </label>
+      <label class="reld-chk">
+        <input type="checkbox" name="forceAlias"/>
+        <span>Всегда создавать новую токен-копию (даже если персонаж убран или ещё не на схеме)</span>
+      </label>
+    </div>`;
+
+  new WhDialog({
+    title: "Разместить токены / копии на Паутине Связей",
+    content,
+    buttons: {
+      place: {
+        icon: `<i class="fa-solid fa-clone"></i>`,
+        label: "Поставить на схему",
+        callback: async (html) => {
+          const root = html?.[0] || html;
+          const checked = [...(root?.querySelectorAll?.("input[name=pickActor]:checked") || [])].map(i => i.value);
+          if (!checked.length) {
+            ui.notifications?.warn("Отметьте хотя бы одного персонажа.");
+            return;
+          }
+          const tag = String(root?.querySelector?.("input[name=groupTag]")?.value || "").trim();
+          const forceAlias = Boolean(root?.querySelector?.("input[name=forceAlias]")?.checked);
+          const cx = Number(centerWorld?.x) || 0;
+          const cy = Number(centerWorld?.y) || 0;
+          const cols = Math.max(1, Math.ceil(Math.sqrt(checked.length)));
+          const gapX = 165;
+          const gapY = 145;
+          const aliasItems = [];
+          const restoreIds = [];
+          const restorePos = {};
+          const pinPos = {};
+
+          checked.forEach((aid, idx) => {
+            const col = idx % cols;
+            const row = Math.floor(idx / cols);
+            const wx = Math.round(cx + (col - (Math.min(checked.length, cols) - 1) / 2) * gapX);
+            const wy = Math.round(cy + (row - (Math.ceil(checked.length / cols) - 1) / 2) * gapY);
+            const isRem = removedSet.has(aid);
+            const isOnB = boardSet.has(aid) && !isRem;
+            if (forceAlias || isOnB) {
+              aliasItems.push({ actorId: aid, tag, x: wx, y: wy });
+            } else if (isRem) {
+              restoreIds.push(aid);
+              restorePos[aid] = { x: wx, y: wy };
+            } else {
+              pinPos[aid] = { x: wx, y: wy, pinned: true };
+            }
+          });
+
+          if (restoreIds.length) await restoreNodesToBoard(restoreIds, restorePos);
+          if (Object.keys(pinPos).length) await saveRelationsLayout(pinPos);
+          if (aliasItems.length) await createNodeAliases(aliasItems);
+
+          const parts = [];
+          if (aliasItems.length) parts.push(`копий: ${aliasItems.length}`);
+          if (restoreIds.length) parts.push(`возвращено: ${restoreIds.length}`);
+          if (Object.keys(pinPos).length) parts.push(`добавлено: ${Object.keys(pinPos).length}`);
+          ui.notifications?.info(`На схему помещено (${parts.join(", ")}).`);
+          if (typeof onPlaced === "function") onPlaced();
+        }
+      },
+      cancel: { icon: `<i class="fa-solid fa-xmark"></i>`, label: "Отмена" }
+    },
+    default: "place",
+    render: (html) => {
+      const root = html?.[0] || html;
+      if (!root) return;
+      const searchEl = root.querySelector(".reld-search");
+      const rows = [...root.querySelectorAll(".reld-tok-row")];
+      const flts = [...root.querySelectorAll(".reld-flt")];
+      let activeFlt = "all";
+      const applyFlt = () => {
+        const q = String(searchEl?.value || "").trim().toLowerCase();
+        for (const r of rows) {
+          const matchG = activeFlt === "all" || r.dataset.grp === activeFlt;
+          const matchQ = !q || (r.dataset.search || "").includes(q);
+          r.style.display = (matchG && matchQ) ? "" : "none";
+        }
+      };
+      searchEl?.addEventListener("input", applyFlt);
+      flts.forEach(fb => fb.addEventListener("click", () => {
+        flts.forEach(b => b.classList.remove("is-on"));
+        fb.classList.add("is-on");
+        activeFlt = fb.dataset.flt || "all";
+        applyFlt();
+      }));
+      rows.forEach(r => {
+        const chk = r.querySelector("input[type=checkbox]");
+        chk?.addEventListener("change", () => r.classList.toggle("is-selected", chk.checked));
+      });
+    }
+  }, { classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-rel-dialog"], width: 620 }).render(true);
 }

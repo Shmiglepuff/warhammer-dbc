@@ -9,8 +9,11 @@ import {
   NPC_STATUS_MAP,
   FACTION_TYPE_MAP,
   FACTION_ID_PREFIX,
+  ALIAS_ID_PREFIX,
   DEFAULT_FACTION_IMG,
   isFactionNodeId,
+  isAliasNodeId,
+  normalizeLinkVisibility,
   clampAffinity,
   trustToAffinity,
   affinityToTrust
@@ -23,12 +26,14 @@ import {
   sendGmRequest
 } from "../../helpers/socket-auth.mjs";
 import { sanitizeEdgeBends } from "./layout.mjs";
+import { sanitizeDrawing, MAX_DRAWINGS } from "./drawings.mjs";
 
 export const NS = "warhammer-dbc";
 export const RELATIONS_SETTING = "relationsRegistry";
 export const MAX_RELATIONS_LINKS = 400;
 export const MAX_KNOWN_NPCS = 300;
 export const MAX_FACTIONS = 120;
+export const MAX_ALIASES = 200;
 
 const VALID_SCOPES = new Set(["none", "all", "selected"]);
 const PROTO_KEYS = new Set(["__proto__", "constructor", "prototype"]);
@@ -260,6 +265,36 @@ export function sanitizeFaction(raw, { existing = null, requester = null } = {})
   };
 }
 
+/** Возвращает ID базового актёра для узла (разворачивая токен-копии dup_*; для фракций — пусто). */
+export function baseActorIdOf(nodeId, registry = null) {
+  if (!nodeId || typeof nodeId !== "string" || isFactionNodeId(nodeId)) return "";
+  if (isAliasNodeId(nodeId)) {
+    return _safeId(registry?.aliases?.[nodeId]?.actorId) || "";
+  }
+  return _safeId(nodeId);
+}
+
+/** Нормализует запись токен-копии (дубликата существующего персонажа на полотне связей). */
+export function sanitizeAlias(raw, { existing = null, requester = null } = {}) {
+  if (!isPlainObject(raw)) return null;
+  const isGM = Boolean(requester ? requester.isGM : globalThis.game?.user?.isGM);
+  let id = _safeId(raw.id || existing?.id);
+  if (!id) id = _genId("dup");
+  if (!id.startsWith(ALIAS_ID_PREFIX)) id = `${ALIAS_ID_PREFIX}${id}`.slice(0, 48);
+  const actorId = _safeId(raw.actorId || existing?.actorId);
+  if (!actorId || isFactionNodeId(actorId) || isAliasNodeId(actorId)) return null;
+  return {
+    id,
+    actorId,
+    tag: "tag" in raw ? _safeStr(raw.tag, 60, "") : _safeStr(existing?.tag || "", 60, ""),
+    hidden: isGM
+      ? ("hidden" in raw ? Boolean(raw.hidden) : Boolean(existing?.hidden))
+      : Boolean(existing?.hidden),
+    createdBy: _safeStr(existing?.createdBy || raw.createdBy || requester?.id || "", 64, ""),
+    updatedAt: Number(raw.updatedAt) || Date.now()
+  };
+}
+
 /** Нормализует связь между двумя персонажами или фракциями (официальная или личная −100…+100). */
 export function sanitizeRelationLink(raw, { existing = null, requester = null } = {}) {
   if (!isPlainObject(raw)) return null;
@@ -296,6 +331,21 @@ export function sanitizeRelationLink(raw, { existing = null, requester = null } 
     affinity = "affinity" in raw ? clampAffinity(raw.affinity) : (existing?.affinity != null ? clampAffinity(existing.affinity) : trustToAffinity(trust));
   }
 
+  const exVis = normalizeLinkVisibility(existing?.visibility, Boolean(existing?.gmHidden));
+  let visibility;
+  if (isGM) {
+    if ("visibility" in raw) visibility = normalizeLinkVisibility(raw.visibility, Boolean(raw.gmHidden));
+    else if ("gmHidden" in raw) visibility = raw.gmHidden ? "gm" : (exVis === "gm" ? "public" : exVis);
+    else visibility = exVis;
+  } else if (exVis === "gm") {
+    visibility = "gm";
+  } else if ("visibility" in raw) {
+    visibility = raw.visibility === "participants" ? "participants" : "public";
+  } else {
+    visibility = exVis;
+  }
+  const gmHidden = visibility === "gm";
+
   return {
     id,
     fromId,
@@ -312,9 +362,8 @@ export function sanitizeRelationLink(raw, { existing = null, requester = null } 
       : _safeText(existing?.gmNote || "", 1200, ""),
     mutual: "mutual" in raw ? Boolean(raw.mutual) : (existing ? Boolean(existing.mutual) : true),
     bends: "bends" in raw ? sanitizeEdgeBends(raw.bends) : sanitizeEdgeBends(existing?.bends),
-    gmHidden: isGM
-      ? ("gmHidden" in raw ? Boolean(raw.gmHidden) : Boolean(existing?.gmHidden))
-      : Boolean(existing?.gmHidden),
+    visibility,
+    gmHidden,
     createdBy: _safeStr(existing?.createdBy || raw.createdBy || requester?.id || "", 64, ""),
     updatedAt: Date.now()
   };
@@ -324,9 +373,15 @@ export function sanitizeRelationLink(raw, { existing = null, requester = null } 
 export function sanitizeRelationsRegistry(raw) {
   const knownNpcs = {};
   const factions = {};
+  const aliases = {};
   const links = [];
   const layout = {};
-  if (!isPlainObject(raw)) return { knownNpcs, factions, links, layout };
+  const hiddenNodes = [];
+  const removedNodes = [];
+  const drawings = [];
+  if (!isPlainObject(raw)) {
+    return { knownNpcs, factions, aliases, links, layout, hiddenNodes, removedNodes, drawings };
+  }
 
   if (isPlainObject(raw.knownNpcs)) {
     let cnt = 0;
@@ -348,6 +403,16 @@ export function sanitizeRelationsRegistry(raw) {
       if (++cnt >= MAX_FACTIONS) break;
     }
   }
+  if (isPlainObject(raw.aliases)) {
+    let cnt = 0;
+    for (const [k, v] of Object.entries(raw.aliases)) {
+      if (PROTO_KEYS.has(k)) continue;
+      const clean = sanitizeAlias(isPlainObject(v) ? { ...v, id: v.id || k } : null, { requester: { isGM: true } });
+      if (!clean) continue;
+      aliases[clean.id] = clean;
+      if (++cnt >= MAX_ALIASES) break;
+    }
+  }
   if (Array.isArray(raw.links)) {
     const seen = new Set();
     for (const item of raw.links) {
@@ -365,10 +430,40 @@ export function sanitizeRelationsRegistry(raw) {
       const nid = _safeId(k);
       if (!nid) continue;
       layout[nid] = { x: _clampCoord(v.x), y: _clampCoord(v.y), pinned: Boolean(v.pinned) };
-      if (++cnt >= MAX_KNOWN_NPCS + MAX_FACTIONS + 100) break;
+      if (++cnt >= MAX_KNOWN_NPCS + MAX_FACTIONS + MAX_ALIASES + 100) break;
     }
   }
-  return { knownNpcs, factions, links, layout };
+  if (Array.isArray(raw.hiddenNodes)) {
+    const seen = new Set();
+    for (const item of raw.hiddenNodes) {
+      const nid = _safeId(item);
+      if (!nid || seen.has(nid)) continue;
+      seen.add(nid);
+      hiddenNodes.push(nid);
+      if (hiddenNodes.length >= MAX_KNOWN_NPCS + MAX_ALIASES) break;
+    }
+  }
+  if (Array.isArray(raw.removedNodes)) {
+    const seen = new Set();
+    for (const item of raw.removedNodes) {
+      const nid = _safeId(item);
+      if (!nid || seen.has(nid)) continue;
+      seen.add(nid);
+      removedNodes.push(nid);
+      if (removedNodes.length >= MAX_KNOWN_NPCS + 100) break;
+    }
+  }
+  if (Array.isArray(raw.drawings)) {
+    const seen = new Set();
+    for (const item of raw.drawings) {
+      const clean = sanitizeDrawing(item, { requester: { isGM: true } });
+      if (!clean || seen.has(clean.id)) continue;
+      seen.add(clean.id);
+      drawings.push(clean);
+      if (drawings.length >= MAX_DRAWINGS) break;
+    }
+  }
+  return { knownNpcs, factions, aliases, links, layout, hiddenNodes, removedNodes, drawings };
 }
 
 let _relCacheRaw = null;
@@ -392,10 +487,18 @@ function _cloneRegistry(reg) {
       playerAttitudes
     };
   }
+  const aliases = {};
+  for (const [k, v] of Object.entries(reg.aliases || {})) aliases[k] = { ...v };
   const links = (reg.links || []).map(l => ({ ...l, bends: sanitizeEdgeBends(l.bends) }));
   const layout = {};
   for (const [k, v] of Object.entries(reg.layout || {})) layout[k] = { ...v };
-  return { knownNpcs, factions, links, layout };
+  const hiddenNodes = [...(reg.hiddenNodes || [])];
+  const removedNodes = [...(reg.removedNodes || [])];
+  const drawings = (reg.drawings || []).map(d => ({
+    ...d,
+    ...(Array.isArray(d.points) ? { points: d.points.map(p => [p[0], p[1]]) } : {})
+  }));
+  return { knownNpcs, factions, aliases, links, layout, hiddenNodes, removedNodes, drawings };
 }
 
 /** Загружает актуальный реестр связей из настройки мира (с кэшем по ссылке raw). */
@@ -413,7 +516,7 @@ export function loadRelationsRegistry() {
     }
     return clean;
   } catch {
-    return { knownNpcs: {}, factions: {}, links: [], layout: {} };
+    return { knownNpcs: {}, factions: {}, aliases: {}, links: [], layout: {}, hiddenNodes: [], removedNodes: [], drawings: [] };
   }
 }
 
@@ -458,13 +561,26 @@ export function isFactionVisibleToUser(faction, actorId = "", user = globalThis.
   return false;
 }
 
-/** Проверяет, видим ли узел (персонаж, НПС или фракция) данному пользователю. */
-export function canUserSeeNode(actorId, registry, user = globalThis.game?.user) {
-  if (!user || !actorId) return false;
+/** Проверяет, видим ли узел (персонаж, НПС, токен-копия или фракция) данному пользователю. */
+export function canUserSeeNode(nodeId, registry, user = globalThis.game?.user) {
+  if (!user || !nodeId) return false;
   if (user.isGM) return true;
-  if (isFactionNodeId(actorId)) {
-    return isFactionVisibleToUser(registry?.factions?.[actorId], "", user);
+  if (isFactionNodeId(nodeId)) {
+    return isFactionVisibleToUser(registry?.factions?.[nodeId], "", user);
   }
+  if (Array.isArray(registry?.hiddenNodes) && registry.hiddenNodes.includes(nodeId)) {
+    return false;
+  }
+  if (isAliasNodeId(nodeId)) {
+    const alias = registry?.aliases?.[nodeId];
+    if (!alias || alias.hidden) return false;
+    return _canUserSeeBaseActor(alias.actorId, registry, user);
+  }
+  return _canUserSeeBaseActor(nodeId, registry, user);
+}
+
+function _canUserSeeBaseActor(actorId, registry, user) {
+  if (!actorId) return false;
   const actor = globalThis.game?.actors?.get?.(actorId) || null;
   if (actor && (hasOwnerPerm(actor, user) || _isPartyActor(actor))) return true;
   const kn = registry?.knownNpcs?.[actorId];
@@ -472,11 +588,26 @@ export function canUserSeeNode(actorId, registry, user = globalThis.game?.user) 
   return false;
 }
 
-/** Проверяет, видна ли конкретная связь данному пользователю (без утечки скрытых связей ГМа). */
+/** Проверяет, видна ли конкретная связь данному пользователю (учитывая «Только ГМ» и «Тайный пакт» сторон). */
 export function canUserSeeLink(link, registry, user = globalThis.game?.user) {
   if (!link || !user) return false;
   if (user.isGM) return true;
-  if (link.gmHidden) return false;
+  const vis = normalizeLinkVisibility(link.visibility, Boolean(link.gmHidden));
+  if (vis === "gm") return false;
+  if (vis === "participants") {
+    const g = globalThis.game;
+    const fromAid = baseActorIdOf(link.fromId, registry);
+    const toAid = baseActorIdOf(link.toId, registry);
+    const fromActor = fromAid ? (g?.actors?.get?.(fromAid) || null) : null;
+    const toActor = toAid ? (g?.actors?.get?.(toAid) || null) : null;
+    const isPartySide = Boolean(
+      (fromActor && hasOwnerPerm(fromActor, user))
+      || (toActor && hasOwnerPerm(toActor, user))
+      || (link.createdBy && link.createdBy === user.id)
+    );
+    if (!isPartySide) return false;
+    return canUserSeeNode(link.fromId, registry, user) && canUserSeeNode(link.toId, registry, user);
+  }
   return canUserSeeNode(link.fromId, registry, user) && canUserSeeNode(link.toId, registry, user);
 }
 
@@ -579,21 +710,33 @@ export function getLinkableTargetsFor(fromActorId, registry = loadRelationsRegis
 export function canUserWriteLink(fromId, toId, registry, user = globalThis.game?.user, existing = null) {
   if (!user || !fromId || !toId || fromId === toId) return false;
   if (user.isGM) return true;
-  if (existing?.gmHidden) return false;
+  if (existing && normalizeLinkVisibility(existing.visibility, Boolean(existing.gmHidden)) === "gm") return false;
 
   const g = globalThis.game;
-  const fromActor = isFactionNodeId(fromId) ? null : (g?.actors?.get?.(fromId) || null);
-  const toActor = isFactionNodeId(toId) ? null : (g?.actors?.get?.(toId) || null);
+  const actorForNode = (nid) => {
+    const aid = baseActorIdOf(nid, registry);
+    return aid ? (g?.actors?.get?.(aid) || null) : null;
+  };
+  const fromActor = actorForNode(fromId);
+  const toActor = actorForNode(toId);
   const ownsFrom = Boolean(fromActor && hasOwnerPerm(fromActor, user));
   const ownsTo = Boolean(toActor && hasOwnerPerm(toActor, user));
 
-  const targetVisibleTo = (targetId, ownerActorId) => {
+  const targetVisibleTo = (targetId, ownerNodeId) => {
+    const ownerActorId = baseActorIdOf(ownerNodeId, registry);
     if (isFactionNodeId(targetId)) {
       return isFactionVisibleToUser(registry?.factions?.[targetId], ownerActorId, user);
     }
-    const otherActor = g?.actors?.get?.(targetId) || null;
+    if (Array.isArray(registry?.hiddenNodes) && registry.hiddenNodes.includes(targetId)) return false;
+    if (isAliasNodeId(targetId)) {
+      const alias = registry?.aliases?.[targetId];
+      if (!alias || alias.hidden) return false;
+    }
+    const targetAid = baseActorIdOf(targetId, registry);
+    if (!targetAid) return false;
+    const otherActor = g?.actors?.get?.(targetAid) || null;
     if (otherActor && (_isPartyActor(otherActor) || hasOwnerPerm(otherActor, user))) return true;
-    const kn = registry?.knownNpcs?.[targetId];
+    const kn = registry?.knownNpcs?.[targetAid];
     return Boolean(kn && isNpcKnownToActor(kn, ownerActorId, user));
   };
 
@@ -602,8 +745,8 @@ export function canUserWriteLink(fromId, toId, registry, user = globalThis.game?
     const samePair = (fromId === existing.fromId && toId === existing.toId)
       || (fromId === existing.toId && toId === existing.fromId);
     if (!samePair) return false;
-    const exFromActor = isFactionNodeId(existing.fromId) ? null : (g?.actors?.get?.(existing.fromId) || null);
-    const exToActor = isFactionNodeId(existing.toId) ? null : (g?.actors?.get?.(existing.toId) || null);
+    const exFromActor = actorForNode(existing.fromId);
+    const exToActor = actorForNode(existing.toId);
     const ownsExFrom = Boolean(exFromActor && hasOwnerPerm(exFromActor, user));
     const ownsExTo = Boolean(exToActor && hasOwnerPerm(exToActor, user));
     const canEditExisting = ownsExFrom
@@ -623,13 +766,14 @@ export function canUserWriteLink(fromId, toId, registry, user = globalThis.game?
 }
 
 /** Возвращает публичный профиль узла (безопасен для игроков — без статблока НПС и секретов фракций). */
-export function resolveNodeProfile(actorId, registry = loadRelationsRegistry(), user = globalThis.game?.user) {
+export function resolveNodeProfile(nodeId, registry = loadRelationsRegistry(), user = globalThis.game?.user) {
   const isGM = Boolean(user?.isGM);
-  if (isFactionNodeId(actorId)) {
-    const fac = registry?.factions?.[actorId] || null;
+  if (isFactionNodeId(nodeId)) {
+    const fac = registry?.factions?.[nodeId] || null;
     const ft = FACTION_TYPE_MAP[fac?.type] || FACTION_TYPE_MAP.other;
     return {
-      id: actorId,
+      id: nodeId,
+      actorId: "",
       name: fac?.name || "Фракция",
       img: fac?.img || DEFAULT_FACTION_IMG,
       role: ft?.label || "Фракция",
@@ -641,6 +785,9 @@ export function resolveNodeProfile(actorId, registry = loadRelationsRegistry(), 
       allowedActorIds: fac?.allowedActorIds || [],
       isParty: false,
       isFaction: true,
+      isAlias: false,
+      aliasTag: "",
+      isHiddenNode: (fac?.scope || "none") === "none",
       factionType: fac?.type || "other",
       factionColor: ft?.color || "#69b8ff",
       factionIcon: ft?.icon || "fa-shield-halved",
@@ -651,8 +798,26 @@ export function resolveNodeProfile(actorId, registry = loadRelationsRegistry(), 
       hasActor: false
     };
   }
-  const actor = globalThis.game?.actors?.get?.(actorId) || null;
-  const kn = registry?.knownNpcs?.[actorId] || null;
+  if (isAliasNodeId(nodeId)) {
+    const alias = registry?.aliases?.[nodeId] || null;
+    const base = alias?.actorId
+      ? resolveNodeProfile(alias.actorId, registry, user)
+      : {
+          id: nodeId, actorId: "", name: "Копия токена", img: DEFAULT_ACTOR_IMG,
+          role: "", faction: "", status: "alive", publicNote: "", knownScope: "none",
+          allowedActorIds: [], isParty: false, isFaction: false, canOpenSheet: false, hasActor: false, isHiddenNode: true
+        };
+    return {
+      ...base,
+      id: nodeId,
+      actorId: alias?.actorId || base.actorId,
+      isAlias: true,
+      aliasTag: alias?.tag || "",
+      isHiddenNode: Boolean(alias?.hidden) || (!base.isParty && base.knownScope === "none")
+    };
+  }
+  const actor = globalThis.game?.actors?.get?.(nodeId) || null;
+  const kn = registry?.knownNpcs?.[nodeId] || null;
   const canOpenSheet = Boolean(actor && (isGM || hasOwnerPerm(actor, user) || actor.testUserPermission?.(user, "OBSERVER")));
   const isParty = Boolean(actor && _isPartyActor(actor));
   const isKnownVisible = Boolean(kn && isNpcKnownToActor(kn, "", user));
@@ -661,8 +826,10 @@ export function resolveNodeProfile(actorId, registry = loadRelationsRegistry(), 
   const img = canReadActorVisual
     ? resolveActorPortrait(actor, kn?.img || "")
     : resolveActorPortrait(null, kn?.img || "");
+  const isExplicitlyHidden = Array.isArray(registry?.hiddenNodes) && registry.hiddenNodes.includes(nodeId);
   return {
-    id: actorId,
+    id: nodeId,
+    actorId: nodeId,
     name,
     img,
     role: kn?.role || ((isGM || canOpenSheet || isParty) ? (actor?.system?.archetype || "") : ""),
@@ -673,6 +840,9 @@ export function resolveNodeProfile(actorId, registry = loadRelationsRegistry(), 
     allowedActorIds: kn?.allowedActorIds || [],
     isParty,
     isFaction: false,
+    isAlias: false,
+    aliasTag: "",
+    isHiddenNode: isExplicitlyHidden || (!isParty && (kn?.scope || "none") === "none"),
     canOpenSheet,
     hasActor: Boolean(actor)
   };
@@ -690,7 +860,7 @@ export function getVisibleFactions(user = globalThis.game?.user, registry = load
   return out.sort((a, b) => a.name.localeCompare(b.name, "ru"));
 }
 
-/** Возвращает отфильтрованный реестр для текущего пользователя (игроку не отдаются `gmHidden` и `gmNote`). */
+/** Возвращает отфильтрованный реестр для текущего пользователя (игроку не отдаются `gmHidden`, чужие «Тайные пакты» и `gmNote`). */
 export function getVisibleRegistry(user = globalThis.game?.user, registry = loadRelationsRegistry()) {
   const isGM = Boolean(user?.isGM);
   const links = [];
@@ -710,17 +880,44 @@ export function getVisibleRegistry(user = globalThis.game?.user, registry = load
       factions[id] = isGM ? { ...fac } : { ...fac, gmNote: "" };
     }
   }
-  return { knownNpcs, factions, links, layout: { ...(registry.layout || {}) } };
+  const aliases = {};
+  for (const [id, al] of Object.entries(registry.aliases || {})) {
+    if (isGM || canUserSeeNode(id, registry, user)) {
+      aliases[id] = { ...al };
+    }
+  }
+  const drawings = (registry.drawings || []).map(d => ({
+    ...d,
+    ...(Array.isArray(d.points) ? { points: d.points.map(p => [p[0], p[1]]) } : {})
+  }));
+  return {
+    knownNpcs,
+    factions,
+    aliases,
+    links,
+    layout: { ...(registry.layout || {}) },
+    hiddenNodes: isGM ? [...(registry.hiddenNodes || [])] : [],
+    removedNodes: [...(registry.removedNodes || [])],
+    drawings
+  };
 }
 
-/** Связи, относящиеся к конкретному актёру (исходящие + входящие взаимные/видимые). */
+/** Связи, относящиеся к конкретному актёру (исходящие + входящие взаимные/видимые, включая его токен-копии). */
 export function getActorRelations(actorId, user = globalThis.game?.user, registry = loadRelationsRegistry()) {
   const vis = getVisibleRegistry(user, registry);
   const out = [];
+  const isExactAlias = isAliasNodeId(actorId);
+  const matchesSide = (nid) => {
+    if (nid === actorId) return true;
+    if (!isExactAlias && isAliasNodeId(nid)) {
+      return vis.aliases?.[nid]?.actorId === actorId;
+    }
+    return false;
+  };
   for (const l of vis.links) {
-    if (l.fromId === actorId) {
+    if (matchesSide(l.fromId)) {
       out.push({ link: l, otherId: l.toId, direction: "out" });
-    } else if (l.toId === actorId && (l.mutual || user?.isGM || (l.createdBy && l.createdBy === user?.id))) {
+    } else if (matchesSide(l.toId) && (l.mutual || user?.isGM || (l.createdBy && l.createdBy === user?.id))) {
       out.push({ link: l, otherId: l.fromId, direction: l.mutual ? "mutual" : "in" });
     }
   }
@@ -788,14 +985,15 @@ export async function applyRelationsOpAsGM(req, requester) {
 
       // Опция ГМа: одновременно открыть целевого НПС игроку как знакомого
       if (requester.isGM && req.revealNpcTo && isPlainObject(req.revealNpcTo)) {
-        const targetId = _safeId(req.revealNpcTo.actorId || toId);
-        const targetActor = g.actors?.get?.(targetId) || null;
+        const targetId = baseActorIdOf(_safeId(req.revealNpcTo.actorId || toId), reg);
+        const forId = baseActorIdOf(_safeId(req.revealNpcTo.forActorId || fromId), reg);
+        const targetActor = targetId ? (g.actors?.get?.(targetId) || null) : null;
         if (targetId && targetActor && !_isPartyActor(targetActor)) {
           const prevKn = reg.knownNpcs[targetId] || null;
           const mode = req.revealNpcTo.mode === "all" ? "all" : "selected";
           const allowed = mode === "all"
             ? (prevKn?.allowedActorIds || [])
-            : [...new Set([...(prevKn?.allowedActorIds || []), _safeId(req.revealNpcTo.forActorId || fromId)].filter(Boolean))];
+            : [...new Set([...(prevKn?.allowedActorIds || []), forId].filter(Boolean))];
           const nextScope = prevKn?.scope === "all" ? "all" : mode;
           reg.knownNpcs[targetId] = sanitizeKnownNpc({
             actorId: targetId,
@@ -811,23 +1009,27 @@ export async function applyRelationsOpAsGM(req, requester) {
       const clean = sanitizeRelationLink(req.link, { existing, requester });
       if (!clean) return false;
 
+      // Если ГМ связывает ранее убранного со схемы персонажа — возвращаем его на полотно
+      if (requester.isGM && reg.removedNodes.length) {
+        reg.removedNodes = reg.removedNodes.filter(id => id !== clean.fromId && id !== clean.toId);
+      }
+
       // Защита от дублей на одной паре в рамках одного контура (официальная и личная связи могут сосуществовать!).
-      // Для игроков скрытые связи ГМа (gmHidden) не сопоставляются и не перезаписываются;
-      // при совпадении с видимой связью сохраняем права доступа и gmNote/gmHidden.
+      // Скрытые для отправителя связи (gmHidden или чужие «Тайные пакты») не сопоставляются и не перезаписываются.
       if (idx >= 0) {
         reg.links[idx] = clean;
         // При смене контура (официальная ↔ личная) удаляем возможный дубль на той же паре в новом контуре
         reg.links = reg.links.filter((l, i) => {
           if (i === idx) return true;
           if (l.bondScope !== clean.bondScope) return true;
-          if (!requester.isGM && l.gmHidden) return true;
+          if (!requester.isGM && !canUserSeeLink(l, reg, requester)) return true;
           const sameDir = l.fromId === clean.fromId && l.toId === clean.toId;
           const revDir = clean.mutual && l.mutual && l.fromId === clean.toId && l.toId === clean.fromId;
           return !(sameDir || revDir);
         });
       } else {
         const dupIdx = reg.links.findIndex(l =>
-          (requester.isGM || !l.gmHidden)
+          (requester.isGM || canUserSeeLink(l, reg, requester))
           && l.bondScope === clean.bondScope
           && (
             (l.fromId === clean.fromId && l.toId === clean.toId)
@@ -965,13 +1167,212 @@ export async function applyRelationsOpAsGM(req, requester) {
         delete reg.layout[rid];
       } else {
         if (!isPlainObject(req.positions)) return false;
+        const pinnedIds = new Set();
         for (const [k, v] of Object.entries(req.positions)) {
           if (PROTO_KEYS.has(k) || !isPlainObject(v)) continue;
           const nid = _safeId(k);
           if (!nid) continue;
           reg.layout[nid] = { x: _clampCoord(v.x), y: _clampCoord(v.y), pinned: Boolean(v.pinned) };
+          pinnedIds.add(nid);
+        }
+        if (pinnedIds.size && reg.removedNodes.length) {
+          reg.removedNodes = reg.removedNodes.filter(id => !pinnedIds.has(id));
         }
       }
+      await g.settings.set(NS, RELATIONS_SETTING, reg);
+      notifyRelationsRefresh();
+      return true;
+    }
+
+    if (op === "createAliases") {
+      if (!requester.isGM || !Array.isArray(req.items) || !req.items.length) return false;
+      const existingCount = Object.keys(reg.aliases).length;
+      let created = 0;
+      for (const rawItem of req.items.slice(0, 60)) {
+        if (!isPlainObject(rawItem)) continue;
+        if (existingCount + created >= MAX_ALIASES) break;
+        const srcId = _safeId(rawItem.actorId);
+        const baseId = baseActorIdOf(srcId, reg);
+        if (!baseId) continue;
+        const clean = sanitizeAlias({
+          id: rawItem.id,
+          actorId: baseId,
+          tag: rawItem.tag ?? "",
+          hidden: Boolean(rawItem.hidden)
+        }, { requester });
+        if (!clean || reg.aliases[clean.id]) continue;
+        reg.aliases[clean.id] = clean;
+        if (Number.isFinite(Number(rawItem.x)) && Number.isFinite(Number(rawItem.y))) {
+          reg.layout[clean.id] = { x: _clampCoord(rawItem.x), y: _clampCoord(rawItem.y), pinned: true };
+        }
+        created++;
+      }
+      if (!created) return false;
+      await g.settings.set(NS, RELATIONS_SETTING, reg);
+      notifyRelationsRefresh();
+      return true;
+    }
+
+    if (op === "updateAlias") {
+      if (!requester.isGM) return false;
+      const aliasId = _safeId(req.aliasId);
+      const existing = aliasId ? reg.aliases[aliasId] : null;
+      if (!existing) return false;
+      const clean = sanitizeAlias({
+        ...existing,
+        ...("tag" in req ? { tag: req.tag } : {}),
+        ...("hidden" in req ? { hidden: Boolean(req.hidden) } : {})
+      }, { existing, requester });
+      if (!clean) return false;
+      reg.aliases[aliasId] = clean;
+      await g.settings.set(NS, RELATIONS_SETTING, reg);
+      notifyRelationsRefresh();
+      return true;
+    }
+
+    if (op === "removeNodesFromBoard") {
+      if (!requester.isGM || !Array.isArray(req.nodeIds) || !req.nodeIds.length) return false;
+      const ids = [...new Set(req.nodeIds.map(_safeId).filter(Boolean))].slice(0, 120);
+      if (!ids.length) return false;
+      const deleteLinks = req.deleteLinks !== false;
+      const idSet = new Set(ids);
+      let changed = false;
+      for (const nid of ids) {
+        if (isAliasNodeId(nid)) {
+          if (reg.aliases[nid]) { delete reg.aliases[nid]; changed = true; }
+          if (reg.layout[nid]) { delete reg.layout[nid]; changed = true; }
+        } else if (isFactionNodeId(nid)) {
+          if (reg.factions[nid]) { delete reg.factions[nid]; changed = true; }
+          if (reg.layout[nid]) { delete reg.layout[nid]; changed = true; }
+        } else {
+          if (reg.layout[nid]) { delete reg.layout[nid]; changed = true; }
+          if (!reg.removedNodes.includes(nid)) { reg.removedNodes.push(nid); changed = true; }
+        }
+        const hIdx = reg.hiddenNodes.indexOf(nid);
+        if (hIdx >= 0) { reg.hiddenNodes.splice(hIdx, 1); changed = true; }
+      }
+      if (deleteLinks) {
+        const before = reg.links.length;
+        reg.links = reg.links.filter(l => !idSet.has(l.fromId) && !idSet.has(l.toId));
+        if (reg.links.length !== before) changed = true;
+      }
+      if (!changed) return false;
+      await g.settings.set(NS, RELATIONS_SETTING, reg);
+      notifyRelationsRefresh();
+      return true;
+    }
+
+    if (op === "restoreNodesToBoard") {
+      if (!requester.isGM || !Array.isArray(req.actorIds) || !req.actorIds.length) return false;
+      const ids = [...new Set(req.actorIds.map(_safeId).filter(Boolean))].slice(0, 120);
+      if (!ids.length) return false;
+      const idSet = new Set(ids);
+      const before = reg.removedNodes.length;
+      reg.removedNodes = reg.removedNodes.filter(id => !idSet.has(id));
+      let changed = reg.removedNodes.length !== before;
+      if (isPlainObject(req.positions)) {
+        for (const nid of ids) {
+          const pos = req.positions[nid];
+          if (isPlainObject(pos)) {
+            reg.layout[nid] = { x: _clampCoord(pos.x), y: _clampCoord(pos.y), pinned: true };
+            changed = true;
+          }
+        }
+      }
+      if (!changed) return false;
+      await g.settings.set(NS, RELATIONS_SETTING, reg);
+      notifyRelationsRefresh();
+      return true;
+    }
+
+    if (op === "setNodesHidden") {
+      if (!requester.isGM || !Array.isArray(req.nodeIds) || !req.nodeIds.length) return false;
+      const hidden = Boolean(req.hidden);
+      const ids = [...new Set(req.nodeIds.map(_safeId).filter(Boolean))].slice(0, 120);
+      if (!ids.length) return false;
+      let changed = false;
+      for (const nid of ids) {
+        if (isAliasNodeId(nid)) {
+          const al = reg.aliases[nid];
+          if (al && Boolean(al.hidden) !== hidden) {
+            al.hidden = hidden;
+            al.updatedAt = Date.now();
+            changed = true;
+          }
+          continue;
+        }
+        if (isFactionNodeId(nid)) {
+          const fac = reg.factions[nid];
+          const nextScope = hidden ? "none" : "all";
+          if (fac && fac.scope !== nextScope) {
+            fac.scope = nextScope;
+            fac.updatedAt = Date.now();
+            changed = true;
+          }
+          continue;
+        }
+        const actor = g.actors?.get?.(nid) || null;
+        if (actor && _isPartyActor(actor)) {
+          const idxH = reg.hiddenNodes.indexOf(nid);
+          if (hidden && idxH < 0) { reg.hiddenNodes.push(nid); changed = true; }
+          else if (!hidden && idxH >= 0) { reg.hiddenNodes.splice(idxH, 1); changed = true; }
+        } else {
+          // НПС: переключаем scope + чистим hiddenNodes
+          const idxH = reg.hiddenNodes.indexOf(nid);
+          if (!hidden && idxH >= 0) { reg.hiddenNodes.splice(idxH, 1); changed = true; }
+          const existing = reg.knownNpcs[nid] || null;
+          const nextScope = hidden ? "none" : "all";
+          const clean = sanitizeKnownNpc({ ...(existing || {}), actorId: nid, scope: nextScope }, { actor, existing });
+          if (clean) {
+            if (clean.scope === "none" && !clean.role && !clean.faction && !clean.publicNote && clean.status === "alive") {
+              if (existing) { delete reg.knownNpcs[nid]; changed = true; }
+            } else {
+              if (existing || Object.keys(reg.knownNpcs).length < MAX_KNOWN_NPCS) {
+                reg.knownNpcs[nid] = clean;
+                changed = true;
+              }
+            }
+          }
+        }
+      }
+      if (!changed) return false;
+      await g.settings.set(NS, RELATIONS_SETTING, reg);
+      notifyRelationsRefresh();
+      return true;
+    }
+
+    if (op === "addDrawing") {
+      if (!isPlainObject(req.drawing)) return false;
+      if (reg.drawings.length >= MAX_DRAWINGS) return false;
+      const clean = sanitizeDrawing(req.drawing, { requester });
+      if (!clean) return false;
+      reg.drawings.push(clean);
+      await g.settings.set(NS, RELATIONS_SETTING, reg);
+      notifyRelationsRefresh();
+      return true;
+    }
+
+    if (op === "deleteDrawing") {
+      const did = _safeId(req.drawingId);
+      if (!did) return false;
+      const target = reg.drawings.find(d => d.id === did);
+      if (!target) return false;
+      if (!requester.isGM && (!target.createdBy || target.createdBy !== requester.id)) return false;
+      reg.drawings = reg.drawings.filter(d => d.id !== did);
+      await g.settings.set(NS, RELATIONS_SETTING, reg);
+      notifyRelationsRefresh();
+      return true;
+    }
+
+    if (op === "clearDrawings") {
+      const before = reg.drawings.length;
+      if (!before) return false;
+      if (requester.isGM) {
+        reg.drawings = [];
+      } else {
+        reg.drawings = reg.drawings.filter(d => !d.createdBy || d.createdBy !== requester.id);
+      }
+      if (reg.drawings.length === before) return false;
       await g.settings.set(NS, RELATIONS_SETTING, reg);
       notifyRelationsRefresh();
       return true;
@@ -1032,6 +1433,42 @@ export async function saveRelationsLayout(positions, { reset = false, removeNode
   });
 }
 
+export async function createNodeAliases(items) {
+  return _dispatchRelationsOp({ op: "createAliases", items: Array.isArray(items) ? items : [] });
+}
+
+export async function updateNodeAlias(aliasId, patch = {}) {
+  return _dispatchRelationsOp({ op: "updateAlias", aliasId, ...patch });
+}
+
+export async function removeNodesFromBoard(nodeIds, { deleteLinks = true } = {}) {
+  return _dispatchRelationsOp({ op: "removeNodesFromBoard", nodeIds: Array.isArray(nodeIds) ? nodeIds : [], deleteLinks });
+}
+
+export async function restoreNodesToBoard(actorIds, positions = null) {
+  return _dispatchRelationsOp({
+    op: "restoreNodesToBoard",
+    actorIds: Array.isArray(actorIds) ? actorIds : [],
+    ...(positions ? { positions } : {})
+  });
+}
+
+export async function setNodesHidden(nodeIds, hidden = true) {
+  return _dispatchRelationsOp({ op: "setNodesHidden", nodeIds: Array.isArray(nodeIds) ? nodeIds : [], hidden: Boolean(hidden) });
+}
+
+export async function addGraphDrawing(drawing) {
+  return _dispatchRelationsOp({ op: "addDrawing", drawing });
+}
+
+export async function deleteGraphDrawing(drawingId) {
+  return _dispatchRelationsOp({ op: "deleteDrawing", drawingId });
+}
+
+export async function clearGraphDrawings() {
+  return _dispatchRelationsOp({ op: "clearDrawings" });
+}
+
 /** Обновляет снимок имени/портрета знакомого НПС при редактировании его актёра ГМом. */
 export async function syncKnownNpcActorSnapshot(actor, changes = {}) {
   const g = globalThis.game;
@@ -1056,7 +1493,7 @@ export function registerRelationsSync() {
       scope: "world",
       config: false,
       type: Object,
-      default: { knownNpcs: {}, factions: {}, links: [], layout: {} },
+      default: { knownNpcs: {}, factions: {}, aliases: {}, links: [], layout: {}, hiddenNodes: [], removedNodes: [], drawings: [] },
       onChange: () => { _relCacheRaw = null; notifyRelationsRefresh(); }
     });
   }

@@ -2266,3 +2266,223 @@ html body .application.wh-rel-dialog .window-content :is(input, textarea)::place
   color: var(--cs-muted);
   border-left: 2px solid color-mix(in srgb, var(--cs-rim) 40%, transparent);
 }
+
+/* ── 5. ТАЙНЫЙ ПАКТ, ТОКЕН-КОПИИ И РИСОВАНИЕ НА ПАУТИНЕ СВЯЗЕЙ ─────────────── */
+.reld-vis-tabs {
+  display: grid;
+  gap: 5px;
+}
+.reld-vis-tabs.is-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.reld-vis-tabs.is-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.reld-vis-btn {
+  height: 30px !important;
+  min-height: 30px !important;
+  padding: 0 7px !important;
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #b8924a) 36%, transparent);
+  background: rgba(6, 10, 16, 0.85);
+  color: var(--cs-muted, #9aa4b6);
+  font-family: var(--cs-f-ui, sans-serif);
+  font-size: 10.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+}
+.reld-vis-btn.is-on {
+  border-color: var(--cs-rim-hi, #e8ca82);
+  background: color-mix(in srgb, var(--cs-acc, #5ab3ff) 24%, rgba(8, 13, 22, 0.96));
+  color: #ffffff;
+}
+.reld-vis-btn.is-pact.is-on {
+  border-color: #b87cff;
+  background: rgba(122, 66, 198, 0.34);
+  color: #f0e2ff;
+}
+.reld-vis-btn.is-gm.is-on {
+  border-color: #e6b85c;
+  background: rgba(168, 118, 28, 0.34);
+  color: #fff0c8;
+}
+.reld-tag.is-removed {
+  color: #f08a8a;
+  border-color: rgba(232, 84, 84, 0.45);
+  background: rgba(155, 42, 42, 0.24);
+}
+.reld-tok-row {
+  grid-template-columns: 18px 32px minmax(0, 1fr) auto !important;
+}
+.reld-tok-chk {
+  margin: 0;
+  accent-color: var(--cs-rim-hi, #e8ca82);
+  cursor: pointer;
+}
+.reld-tok-list { max-height: 250px; }
+
+/* Тайный пакт (виден только сторонам и ГМу) */
+.rg-eq-tog.is-pact.is-on {
+  border-color: #b87cff;
+  background: rgba(118, 62, 196, 0.34);
+  color: #f2e5ff;
+}
+.rg-pact-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  font-family: var(--cs-f-ui);
+  font-size: 10px;
+  font-weight: 700;
+  color: #e2c8ff;
+  border: 1px solid rgba(184, 124, 255, 0.55);
+  background: rgba(102, 52, 174, 0.28);
+}
+
+/* Токен-копии (дубликаты существующих персонажей для отдельных групп) */
+.rg-node.is-alias .rg-node-orb {
+  box-shadow: 0 0 0 1.5px rgba(92, 200, 255, 0.55), 0 6px 18px rgba(0, 0, 0, 0.88);
+}
+.rg-node-dup {
+  position: absolute;
+  bottom: -4px;
+  left: -4px;
+  width: calc(18px * clamp(0.75, var(--rg-z, 1), 1.5));
+  height: calc(18px * clamp(0.75, var(--rg-z, 1), 1.5));
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #102033;
+  border: 1.5px solid #5cc8ff;
+  color: #b8e8ff;
+  font-size: calc(8.5px * clamp(0.78, var(--rg-z, 1), 1.5));
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+}
+.rg-alias-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  font-family: var(--cs-f-ui);
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #9edcff;
+  border: 1px solid rgba(92, 200, 255, 0.5);
+  background: rgba(24, 86, 128, 0.28);
+}
+
+/* Слой свободного рисования, рамок-групп и подписей в мировых координатах */
+.rg-draw-layer { pointer-events: none; }
+.rg-drw-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 18;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rg-drw-note {
+  paint-order: stroke;
+  stroke: #05080f;
+  stroke-width: 3.5px;
+  stroke-linejoin: round;
+}
+.rg-draw-preview,
+.rg-draw-rect-preview { pointer-events: none; }
+
+.rg-viewport.is-draw-mode { cursor: crosshair; }
+.rg-viewport.is-draw-mode.is-draw-text { cursor: text; }
+.rg-viewport.is-draw-mode.is-draw-erase { cursor: pointer; }
+.rg-viewport.is-draw-mode .rg-nodes,
+.rg-viewport.is-draw-mode .rg-edge,
+.rg-viewport.is-draw-mode .rg-elbl-g {
+  pointer-events: none !important;
+}
+.rg-viewport.is-draw-erase .rg-draw-layer,
+.rg-viewport.is-draw-erase .rg-drw.is-erasable {
+  pointer-events: all !important;
+  cursor: pointer;
+}
+.rg-viewport.is-draw-erase .rg-drw.is-erasable:hover .rg-drw-stroke,
+.rg-viewport.is-draw-erase .rg-drw.is-erasable:hover .rg-drw-box {
+  stroke: #ff6b6b !important;
+  filter: drop-shadow(0 0 6px rgba(255, 92, 92, 0.85));
+}
+.rg-viewport.is-draw-erase .rg-drw.is-erasable:hover .rg-drw-note,
+.rg-viewport.is-draw-erase .rg-drw.is-erasable:hover .rg-drw-lbltx {
+  fill: #ff8080 !important;
+}
+
+/* Плавающая панель инструментов рисования на полотне */
+.rg-draw-bar {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 26;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  max-width: calc(100% - 24px);
+  padding: 5px 8px;
+  background: rgba(7, 11, 18, 0.96);
+  border: 1px solid color-mix(in srgb, var(--cs-rim-hi, #e8ca82) 62%, transparent);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.88), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.rg-draw-grp,
+.rg-draw-colors {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.rg-draw-sep {
+  width: 1px;
+  height: 18px;
+  background: color-mix(in srgb, var(--cs-rim, #b8924a) 36%, transparent);
+}
+.rg-dbtn,
+.rg-dw {
+  height: 24px !important;
+  min-height: 24px !important;
+  padding: 0 7px !important;
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #b8924a) 38%, transparent);
+  background: rgba(11, 16, 25, 0.92);
+  color: var(--cs-ink, #e5dfd0);
+  font-family: var(--cs-f-ui, sans-serif);
+  font-size: 10.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.rg-dw { min-width: 22px; justify-content: center; padding: 0 5px !important; font-family: var(--cs-f-num, monospace); }
+.rg-dbtn.is-on,
+.rg-dw.is-on {
+  border-color: var(--cs-rim-hi, #e8ca82);
+  background: color-mix(in srgb, var(--cs-acc, #5ab3ff) 26%, rgba(10, 16, 26, 0.98));
+  color: #ffffff;
+}
+.rg-dbtn:disabled { opacity: 0.42; cursor: default; }
+.rg-dbtn.is-del:not(:disabled):hover { border-color: #f06c6c; color: #ffb3b3; }
+.rg-dcol {
+  width: 18px !important;
+  height: 18px !important;
+  min-height: 18px !important;
+  padding: 0 !important;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  background: var(--dc, #e6b85c);
+  cursor: pointer;
+}
+.rg-dcol.is-on {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px rgba(230, 184, 92, 0.55);
+  transform: scale(1.12);
+}
+.rg-multi-box .rg-insp-acts .rg-ibtn {
+  flex: 1 1 100%;
+  justify-content: center;
+}

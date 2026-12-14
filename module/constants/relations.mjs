@@ -152,6 +152,36 @@ export function isFactionNodeId(id) {
   return typeof id === "string" && id.startsWith(FACTION_ID_PREFIX);
 }
 
+export const ALIAS_ID_PREFIX = "dup_";
+export function isAliasNodeId(id) {
+  return typeof id === "string" && id.startsWith(ALIAS_ID_PREFIX);
+}
+
+export const LINK_VISIBILITY_MODES = Object.freeze([
+  { key: "public",       label: "Видна всем",  short: "Всем",        icon: "fa-eye",       desc: "Видна всем игрокам, кому открыты оба узла." },
+  { key: "participants", label: "Тайный пакт", short: "Тайный пакт", icon: "fa-lock",      desc: "Видна только ГМу и двум сторонам этой связи — остальные игроки её не видят." },
+  { key: "gm",           label: "Только ГМ",   short: "Только ГМ",   icon: "fa-eye-slash", desc: "Скрытая интрига — видна исключительно мастеру." }
+]);
+
+export const LINK_VISIBILITY_MAP = Object.freeze(
+  Object.fromEntries(LINK_VISIBILITY_MODES.map(m => [m.key, m]))
+);
+
+export function normalizeLinkVisibility(val, gmHidden = false) {
+  if (val === "gm" || val === "participants" || val === "public") return val;
+  return gmHidden ? "gm" : "public";
+}
+
+export const GRAPH_DRAW_COLORS = Object.freeze([
+  { key: "gold",    hex: "#e6b85c", label: "Золото" },
+  { key: "crimson", hex: "#e85454", label: "Алый" },
+  { key: "cyan",    hex: "#5cc8ff", label: "Когитатор" },
+  { key: "violet",  hex: "#b87cff", label: "Варп-фиолет" },
+  { key: "emerald", hex: "#4ed69a", label: "Изумруд" },
+  { key: "rose",    hex: "#f06ea8", label: "Розовый" },
+  { key: "bone",    hex: "#f4f1e8", label: "Кость" }
+]);
+
 export const FACTION_TYPES = Object.freeze([
   { key: "imperium",     label: "Империум / Администратум", color: "#e6b85c", icon: "fa-landmark" },
   { key: "dynasty",      label: "Вольный Дом / Гильдия",    color: "#d4b464", icon: "fa-crown" },
