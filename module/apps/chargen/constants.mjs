@@ -453,7 +453,7 @@ export function freeTalentPoolOptions(tier, { arch = null, startingXp = 0, raceK
       tier: wantTier,
       requirement: String(t.system?.requirement || ""),
       benefit: String(t.system?.benefit || ""),
-      search: `${t.name || ""} ${folder} ${t.system?.requirement || ""}`.toLocaleLowerCase("ru")
+      search: `${t.name || ""} ${folder} ${t.system?.requirement || ""}`.toLocaleLowerCase("ru").replace(/ё/g, "е")
     });
   }
   return out.sort((a, b) => a.folder.localeCompare(b.folder, "ru") || a.ruName.localeCompare(b.ruName, "ru"));

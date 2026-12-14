@@ -188,7 +188,7 @@ export async function openLibraryBrowser(actor, {
     const iconSrc = resolveSheetItemIcon(doc, { folderHint: label });
     const metaArr = metaListOf(doc);
     const meta = metaArr.join(" · ");
-    const searchStr = `${doc.name} ${name} ${label} ${meta} ${doc.system?.compatible || ""}`.toLocaleLowerCase("ru");
+    const searchStr = `${doc.name} ${name} ${label} ${meta} ${doc.system?.compatible || ""}`.toLocaleLowerCase("ru").replace(/ё/g, "е");
     const entry = { id, doc, pack, label, name, iconSrc, metaArr, meta, badges: badgesOf(doc), searchStr };
     byId.set(id, entry);
     if (!groups.has(label)) groups.set(label, []);
@@ -256,19 +256,21 @@ export async function openLibraryBrowser(actor, {
       };
 
       const applyFilters = () => {
-        const query = String(searchEl?.value || "").trim().toLocaleLowerCase("ru");
+        const query = String(searchEl?.value || "").trim().toLocaleLowerCase("ru").replace(/ё/g, "е");
+        const words = query.split(/\s+/).filter(Boolean);
         const grpVal = String(grpEl?.value || "");
         root.querySelectorAll(".pick-group").forEach(group => {
           const gLabel = group.querySelector("[data-group-toggle]")?.childNodes?.[0]?.textContent?.trim() || "";
           const grpMatch = !grpVal || gLabel === grpVal;
           let visible = false;
           group.querySelectorAll(".pick-row").forEach(row => {
-            const ok = grpMatch && (!query || (row.dataset.search || "").includes(query));
+            const hay = (row.dataset.search || "").replace(/ё/g, "е");
+            const ok = grpMatch && (!words.length || words.every(w => hay.includes(w)));
             row.hidden = !ok;
             if (ok) visible = true;
           });
           group.hidden = !visible;
-          if (query || grpVal) {
+          if (words.length || grpVal) {
             group.querySelector(".pick-group-body")?.classList.toggle("pick-hidden", !visible);
             group.querySelector("[data-group-toggle]")?.setAttribute("aria-expanded", String(visible));
           }

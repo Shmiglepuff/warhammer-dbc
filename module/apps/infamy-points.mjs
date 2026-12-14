@@ -84,9 +84,12 @@ export function infamyContext(actor, godKey, { ip, ipMax, showCounter = true, lo
   }
   return {
     ip, ipMax, cor: lvl, showCounter, loyal,
+    useGauge: ipMax > 10,
+    ipPct: Math.min(100, Math.max(0, Math.round((ip / Math.max(1, ipMax)) * 100))),
     title: loyal ? "ОЧКИ СУДЬБЫ" : "ОЧКИ БЕСЧЕСТИЯ",
+    titleSub: "",
     boundHint: loyal ? "Тратится из пула «Очки Судьбы» в шапке" : "Тратится из пула «Очки Бесчестья» в шапке (над Усталостью)",
-    ipPips: Array.from({ length: Math.max(ipMax, 1) }, (_, i) => i < ip),
+    ipPips: Array.from({ length: Math.min(10, Math.max(ipMax, 1)) }, (_, i) => i < ip),
     ipAbilities,
     patronAbility: patronFor(godKey, loyal),
     patronage: loyal ? (LOYAL_PATRONAGE[godKey] || LOYAL_PATRONAGE.undivided) : (DP_PATRONAGE[godKey] || DP_PATRONAGE.undivided)
@@ -288,8 +291,8 @@ export const PAIN_ABILITIES = [
   { key: "reroll",   cor: 0,  baseCost: 1, label: "Переброс (1)",        icon: "↻",   desc: "Перебросить проваленный (не Длительный) тест (строка Cor 0 → 1 Боль)." },
   { key: "surge",    cor: 0,  baseCost: 1, label: "Снять Усталость (1)", icon: "✦",   desc: "Снять всю Усталость (строка Cor 0 → 1 Боль)." },
   { key: "heal",     cor: 0,  baseCost: 1, label: "Исцеление (1)",       icon: "✚",   desc: "Восстановить 1d5 Ран, сначала снимает Отрицательные (строка Cor 0 → 1 Боль)." },
-  { key: "calmWarp", cor: 20, baseCost: 1, label: "Усмирение Варпа (2)", icon: "🌀",  desc: "Перебросить 1d100 по таблице Феноменов/Прорывов (строка Cor 20 → 2 Боли)." },
-  { key: "init",     cor: 60, baseCost: 1, label: "Инициатива +10 (4)",  icon: "⚡",   desc: "+10 к Инициативе / заменить кубик на 10 (строка Cor 60 → 4 Боли)." },
+  { key: "calmWarp", cor: 20, baseCost: 1, label: "Усмирение Варпа (2)", icon: "✧",   desc: "Перебросить 1d100 по таблице Феноменов/Прорывов (строка Cor 20 → 2 Боли)." },
+  { key: "init",     cor: 60, baseCost: 1, label: "Инициатива +10 (4)",  icon: "ϟ",   desc: "+10 к Инициативе / заменить кубик на 10 (строка Cor 60 → 4 Боли)." },
   { key: "recover",  cor: 60, baseCost: 1, label: "Приход в себя (4)",   icon: "◈",   desc: "Снять Оглушение / Ступор / Шок (строка Cor 60 → 4 Боли)." },
   { key: "empower",  cor: 0,  baseCost: 1, label: "Усиление",            icon: "✕",   desc: "Недоступно для Очков Боли Друкхари (Через Боль).", blocked: true },
   { key: "success",  cor: 20, baseCost: 1, label: "+1 Успех",            icon: "✕",   desc: "Недоступно для Очков Боли Друкхари (Через Боль).", blocked: true }
@@ -300,9 +303,12 @@ export function painContext(actor) {
   const ipMax = Math.max(0, Number(actor.system.fate?.max) || 0);
   return {
     ip, ipMax, showCounter: false, isPain: true,
-    title: "ОЧКИ БОЛИ (цена = база × строка Cor)",
+    useGauge: ipMax > 10,
+    ipPct: Math.min(100, Math.max(0, Math.round((ip / Math.max(1, ipMax)) * 100))),
+    title: "ОЧКИ БОЛИ",
+    titleSub: "цена = база × строка Cor",
     boundHint: "Пул в шапке ↑ · Cor 0 → 1, Cor 20 → 2, Cor 40 → 3, Cor 60+ → 4 Боли (работают в нуль-поле).",
-    ipPips: Array.from({ length: Math.max(ipMax, 1) }, (_, i) => i < ip),
+    ipPips: Array.from({ length: Math.min(10, Math.max(ipMax, 1)) }, (_, i) => i < ip),
     ipAbilities: PAIN_ABILITIES.map(a => {
       const cost = abilityPointCost(a);
       return {
@@ -360,10 +366,10 @@ export const DEAD_MIGHT_ABILITIES = [
   { key: "surge",     cor: 0,  baseCost: 1, label: "Снять Усталость (1)", icon: "✦",   desc: "Снять всю Усталость (строка Cor 0 → 1 ММ)." },
   { key: "heal",      cor: 0,  baseCost: 1, label: "Исцеление (1)",       icon: "✚",   desc: "Восстановить 1d5 Ран, сначала снимает Отрицательные (строка Cor 0 → 1 ММ)." },
   { key: "success",   cor: 20, baseCost: 1, label: "+1 Успех / +10 (2)",  icon: "★",   desc: "+1 Успех к успешному тесту / +10 (строка Cor 20 → 2 ММ)." },
-  { key: "calmWarp",  cor: 20, baseCost: 1, label: "Усмирение Варпа (2)", icon: "🌀",  desc: "Перебросить 1d100 по таблице Феноменов/Прорывов (строка Cor 20 → 2 ММ)." },
-  { key: "init",      cor: 60, baseCost: 1, label: "+10 к Инициативе (4)",icon: "⚡",   desc: "+10 к Инициативе / заменить кубик на 10 (строка Cor 60 → 4 ММ)." },
+  { key: "calmWarp",  cor: 20, baseCost: 1, label: "Усмирение Варпа (2)", icon: "✧",   desc: "Перебросить 1d100 по таблице Феноменов/Прорывов (строка Cor 20 → 2 ММ)." },
+  { key: "init",      cor: 60, baseCost: 1, label: "+10 к Инициативе (4)",icon: "ϟ",   desc: "+10 к Инициативе / заменить кубик на 10 (строка Cor 60 → 4 ММ)." },
   { key: "recover",   cor: 60, baseCost: 1, label: "Приход в себя (4)",   icon: "◈",   desc: "Снять Оглушение / Ступор / Шок (строка Cor 60 → 4 ММ)." },
-  { key: "soulForce", cor: 0,  baseCost: 0, label: "Сила Душ (W+20)",     icon: "👁",   desc: "При убийстве / смерти в 10 м: тест W+20, при успехе +1 Мёртвое Могущество (макс. W.b×3)." }
+  { key: "soulForce", cor: 0,  baseCost: 0, label: "Сила Душ (W+20)",     icon: "◉",   isGain: true, desc: "При убийстве / смерти в 10 м: тест W+20, при успехе +1 Мёртвое Могущество (макс. W.b×3)." }
 ];
 
 /** Прирост Мёртвого Могущества от «Силы Душ» Иннари (Ответвления #2618): ровно +1 при успехе. */
@@ -377,9 +383,12 @@ export function deadMightContext(actor) {
   const inNull = Boolean(actor.system.conditions?.nullField);
   return {
     ip, ipMax, showCounter: true, isDeadMight: true,
-    title: "МЁРТВОЕ МОГУЩЕСТВО (цена = база × строка Cor)",
+    useGauge: ipMax > 10,
+    ipPct: Math.min(100, Math.max(0, Math.round((ip / Math.max(1, ipMax)) * 100))),
+    title: "МЁРТВОЕ МОГУЩЕСТВО",
+    titleSub: "цена = база × строка Cor",
     boundHint: "Максимум = W.b × 3 · Cor 0 → 1, Cor 20 → 2, Cor 40 → 3, Cor 60+ → 4 ММ.",
-    ipPips: Array.from({ length: Math.min(12, Math.max(ipMax, 1)) }, (_, i) => i < ip),
+    ipPips: Array.from({ length: Math.min(10, Math.max(ipMax, 1)) }, (_, i) => i < ip),
     ipAbilities: DEAD_MIGHT_ABILITIES.map(a => {
       const cost = abilityPointCost(a);
       const ok = !inNull && (a.key === "soulForce" ? true : ip >= cost);

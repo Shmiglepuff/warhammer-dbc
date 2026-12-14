@@ -18,6 +18,8 @@ import { affilEntry } from "../../loyalists/throne.mjs";
 import { talentReqRows } from "./elite-become.mjs";
 import { Dialog, centerPicker, cultFxOf, pickerPos, talentGroupOf } from "./shared.mjs";
 
+const normSearch = (s) => String(s || "").toLocaleLowerCase("ru").replace(/ё/g, "е");
+
 function pickerAffilFriendly(actor, name) {
   const raw = String(actor?.system?.loyalAffil || "");
   const idx = raw.indexOf(":");
@@ -243,12 +245,21 @@ export async function openItemPicker(sheet, kind) {
           reqSubHtml = `<div class="pick-req-bar"><span class="pick-req-lbl">Треб.:</span><span class="pick-req-chip gm">${esc(d.system.requirement)}</span></div>`;
         }
 
-        const hay = [d.name, label, d.system.requirement, d.system.god, d.system.virtue, d.system.specialization, d.system.tier ? `ур.${d.system.tier} ур${d.system.tier}` : "", ...(d.system.aptitudes || [])].filter(Boolean).join(" ").toLowerCase();
+        const aptHay = kind === "talent"
+          ? ((d.system.aptitudes || []).length
+            ? (d.system.aptitudes || []).flatMap(a => [a, APTITUDES[a] || ""])
+            : ["general", "общая"])
+          : [];
+        const hay = normSearch([
+          d.name, label, d.system.requirement, d.system.god, d.system.virtue, d.system.specialization,
+          d.system.tier ? `ур.${d.system.tier} ур${d.system.tier} ${d.system.tier} уровень` : "",
+          ...aptHay
+        ].filter(Boolean).join(" "));
         const rowCls = ["pick-row", isOwned ? "pick-row-owned" : "", (kind === "talent" && !reqOk) ? "pick-row-locked" : ""].filter(Boolean).join(" ");
         const addTip = kind === "talent" && !reqOk
           ? `Не выполнены требования: ${failedReqs.map(r => r.text).join(", ")} (клик — подтвердить покупку по решению ГМа)`
           : "Купить и добавить на лист";
-        return `<div class="${rowCls}" data-name="${esc(String(d.name).toLowerCase())}" data-hay="${esc(hay)}" data-req-ok="${reqOk ? "1" : "0"}" data-owned="${isOwned ? "1" : "0"}" data-my-elite="${isMyElite ? "1" : "0"}">
+        return `<div class="${rowCls}" data-name="${esc(normSearch(d.name))}" data-hay="${esc(hay)}" data-req-ok="${reqOk ? "1" : "0"}" data-owned="${isOwned ? "1" : "0"}" data-my-elite="${isMyElite ? "1" : "0"}">
           <div class="pick-head">
             <button type="button" class="pick-exp" data-tooltip="Показать описание">▸</button>
             <span class="pick-name" data-tooltip="Раскрыть">${esc(d.name)}</span>${isOwned ? `<span class="pick-owned">✓ Изучен</span>` : ""}${reqRows.length ? metaBadges : ""}${tier}${cost}
@@ -277,12 +288,12 @@ export async function openItemPicker(sheet, kind) {
 
   const content = `<div class="wh-item-picker">
     <div class="pick-top">
-      <input type="text" class="pick-search" placeholder="Поиск ${kindLabel}: название, требования, группа, склонность…"/>
+      <input type="search" class="pick-search" placeholder="Поиск ${kindLabel}: название, требования, группа, склонность…" autocomplete="off"/>
       <select class="pick-grp" data-tooltip="Показать только группу">${grpOptions}</select>
       ${availSelect}
       <button type="button" class="pick-custom" data-tooltip="Создать свой ${kindLabel} с нуля">＋ Своё</button>
     </div>
-    <div class="pick-list">${body || "<em>Пусто</em>"}</div>
+    <div class="pick-list">${body || "<em>Пусто</em>"}<div class="pick-empty-search" hidden>Ничего не найдено — измените запрос или фильтры.</div></div>
   </div>`;
 
   new Dialog({
@@ -358,28 +369,36 @@ export async function openItemPicker(sheet, kind) {
       html.find(".pick-exp").on("click", ev => { ev.preventDefault(); toggle(ev.currentTarget.closest(".pick-row")); });
       html.find(".pick-name").on("click", ev => toggle(ev.currentTarget.closest(".pick-row")));
       const applyFilter = () => {
-        const q = String(html.find(".pick-search").val() || "").toLowerCase().trim();
+        const q = normSearch(html.find(".pick-search").val()).trim();
         const words = q.split(/\s+/).filter(Boolean);
         const g = String(html.find(".pick-grp").val() || "");
         const avail = String(html.find(".pick-avail").val() || "");
+        let totalShown = 0;
         html.find(".pick-group").each((_, gr) => {
           const inGrp = !g || (g.startsWith("p:") ? gr.dataset.parent === g.slice(2) : gr.dataset.group === g.slice(2));
-          const grpHit = words.length && words.every(w => (gr.dataset.group || "").toLowerCase().includes(w));
           let shown = 0;
           gr.querySelectorAll(".pick-row").forEach(r => {
             const availOk = !avail
               || (avail === "ready" && r.dataset.reqOk === "1")
               || (avail === "my-elite" && r.dataset.myElite === "1")
               || (avail === "unowned" && r.dataset.owned !== "1");
-            const ok = inGrp && availOk && (!words.length || grpHit || words.every(w => (r.dataset.hay || r.dataset.name || "").includes(w)));
+            const hayStr = r.dataset.hay || r.dataset.name || "";
+            const ok = inGrp && availOk && (!words.length || words.every(w => hayStr.includes(w)));
             r.classList.toggle("pick-hidden", !ok);
             if (ok) shown++;
           });
+          totalShown += shown;
           gr.style.display = shown ? "" : "none";
           const cnt = gr.querySelector(".pick-count");
           if (cnt) cnt.textContent = (words.length || g || avail) ? `${shown}` : `${gr.querySelectorAll(".pick-row").length}`;
-          if (words.length || g || avail) gr.classList.remove("pick-collapsed");
+          if (words.length || g || avail) {
+            gr.classList.remove("pick-collapsed");
+            const c = gr.querySelector(".pick-caret");
+            if (c) c.textContent = "▾";
+          }
         });
+        const emptyEl = html[0]?.querySelector?.(".pick-empty-search");
+        if (emptyEl) emptyEl.hidden = totalShown > 0;
       };
       html.find(".pick-search").on("input", applyFilter);
       html.find(".pick-grp").on("change", applyFilter);

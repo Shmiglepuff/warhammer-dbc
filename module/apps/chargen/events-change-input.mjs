@@ -280,9 +280,10 @@ export function handleCharGenInput(app, ev) {
   }
   if (t.matches("[data-free-talent-search]")) {
     app.S.freeTalentSearch = t.value;
-    const q = t.value.trim().toLocaleLowerCase("ru");
+    const words = t.value.trim().toLocaleLowerCase("ru").replace(/ё/g, "е").split(/\s+/).filter(Boolean);
     for (const opt of app.element.querySelectorAll(".cg-ft-list .cg-ft-opt")) {
-      opt.hidden = !!q && !(opt.dataset.search || "").includes(q);
+      const hay = (opt.dataset.search || "").replace(/ё/g, "е");
+      opt.hidden = words.length > 0 && !words.every(w => hay.includes(w));
     }
     app._saveDraft();
     return;

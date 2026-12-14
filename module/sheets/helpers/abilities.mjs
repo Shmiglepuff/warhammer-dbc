@@ -138,14 +138,21 @@ export function applyAbilitiesTalentsContext(context, allItems) {
     if (e.fearRating) fx.push(`😱 Страх ${e.fearRating}`);
     const nm = splitName(i.name);
     const aptList = (i.system.aptitudes || []).map(k => APTITUDES[k] ?? k);
+    const typeGroup = tTypeMap.byName.get(i.name) || "Прочие";
+    const tierNum = i.system.tier || 1;
+    const searchStr = [
+      i.name, nm.ru, nm.en, typeGroup, aptList.join(" "), (i.system.aptitudes || []).join(" "),
+      i.system.requirement || "", i.system.specialization || "", i.system.god || "",
+      `ур.${tierNum} ур${tierNum}`
+    ].join(" ").toLocaleLowerCase("ru").replace(/ё/g, "е");
     return {
       id:             i.id,
       name:           i.name,
       nameRu:         nm.ru, nameEn: nm.en,
-      tier:           i.system.tier || 1,
-      tierRoman:      ROMAN[i.system.tier || 1] || String(i.system.tier || 1),
+      tier:           tierNum,
+      tierRoman:      ROMAN[tierNum] || String(tierNum),
       aptList,
-      search:         [i.name, aptList.join(" "), i.system.requirement || "", i.system.specialization || ""].join(" ").toLowerCase(),
+      search:         searchStr,
       god:            i.system.god || "",
       specialization: i.system.specialization || "",
       requirement:    /^(нет|none|—|-)?$/i.test(String(i.system.requirement || "").trim()) ? "" : i.system.requirement,
@@ -154,7 +161,7 @@ export function applyAbilitiesTalentsContext(context, allItems) {
       benefit:        i.system.benefit || i.system.description || "",
       benefitHtml:    paras(i.system.benefit || i.system.description || ""),
       auto:           mechTags(i.name).join(", "),
-      typeGroup:      tTypeMap.byName.get(i.name) || "Прочие"
+      typeGroup
     };
   });
 
@@ -351,7 +358,7 @@ export function applyTraitsContext(context, allItems) {
       id:            i.id,
       name:          i.name,
       nameRu:        nm.ru, nameEn: nm.en,
-      search:        `${i.name} ${s.benefit || ""}`.toLowerCase().slice(0, 600),
+      search:        `${i.name} ${group} ${src} ${s.benefit || ""}`.toLocaleLowerCase("ru").replace(/ё/g, "е").slice(0, 600),
       ratingDisplay: ratingStr,
       effectSummary: fx.join(" · "),
       benefit:       s.benefit || "",

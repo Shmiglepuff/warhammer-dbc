@@ -235,7 +235,7 @@ export class CharGenTrainingMixin {
     const cap = Number(pool[tab]) || 0;
     const selected = new Set(fp[tab] || []);
     const opts = freeTalentPoolOptions(tierNum, { arch: this.arch, startingXp: S.xpStart, raceKey: S.raceKey });
-    const q = String(S.freeTalentSearch || "").trim().toLocaleLowerCase("ru");
+    const qWords = String(S.freeTalentSearch || "").trim().toLocaleLowerCase("ru").replace(/ё/g, "е").split(/\s+/).filter(Boolean);
     const noBoldMin = Number(pool.noBoldUntilXp) || 0;
     const boldBlocked = noBoldMin > 0 && (Number(S.xpStart) || 0) < noBoldMin;
 
@@ -248,7 +248,7 @@ export class CharGenTrainingMixin {
     const listHtml = opts.map(o => {
       const checked = selected.has(o.enName);
       const limited = !checked && selected.size >= cap;
-      const hidden = Boolean(q && !o.search.includes(q));
+      const hidden = Boolean(qWords.length && !qWords.every(w => o.search.includes(w)));
       const tip = talentTooltipText(o.enName, o) || o.benefit;
       return `<label class="cg-gear-option cg-ft-opt ${checked ? "on" : ""} ${limited ? "limited" : ""}" data-search="${esc(o.search)}"${hidden ? " hidden" : ""} data-tooltip="${esc(tip)}">
         <input type="checkbox" data-free-talent="${tab}:${esc(o.enName)}" ${checked ? "checked" : ""} ${limited ? "disabled" : ""}/>

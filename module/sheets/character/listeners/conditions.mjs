@@ -80,19 +80,25 @@ export function bindConditionsUI(html) {
         if (scroll && id) visible().find(r => r.dataset.itemId === id)?.scrollIntoView({ block: "nearest" });
       };
       const apply = () => {
-        const needle = this._abilQuery.trim().toLowerCase();
+        const needle = this._abilQuery.trim().toLocaleLowerCase("ru").replace(/ё/g, "е");
+        const words = needle.split(/\s+/).filter(Boolean);
         for (const r of rows) {
           const kind = r.dataset.kind;
-          const ok = (!needle || (r.dataset.search || "").includes(needle))
+          const hay = (r.dataset.search || "").replace(/ё/g, "е");
+          const ok = (!words.length || words.every(w => hay.includes(w)))
             && (this._abilKind === "all" || kind === this._abilKind)
             && (!this._abilTier || kind === "trait" || r.dataset.tier === this._abilTier)
             && (!this._abilAuto || r.dataset.auto === "1");
           r.classList.toggle("abx-hidden", !ok);
         }
         root.querySelectorAll(".abx-group").forEach(g => {
-          g.classList.toggle("abx-hidden", !g.querySelector(".abx-row:not(.abx-hidden)"));
+          const shownCnt = g.querySelectorAll(".abx-row:not(.abx-hidden)").length;
+          const totalCnt = g.querySelectorAll(".abx-row").length;
+          g.classList.toggle("abx-hidden", shownCnt === 0);
           // Поиск разворачивает свёрнутые группы — иначе находка не видна.
-          g.classList.toggle("is-folded", !needle && fold.has(g.dataset.group));
+          g.classList.toggle("is-folded", !words.length && fold.has(g.dataset.group));
+          const cntEl = g.querySelector(".abx-group-c");
+          if (cntEl) cntEl.textContent = String((words.length || this._abilKind !== "all" || this._abilTier || this._abilAuto) ? shownCnt : totalCnt);
         });
         root.querySelectorAll(".abx-kind").forEach(b => b.classList.toggle("active", b.dataset.kind === this._abilKind));
         root.querySelectorAll(".abx-tier").forEach(b => b.classList.toggle("active", b.dataset.tier === this._abilTier));

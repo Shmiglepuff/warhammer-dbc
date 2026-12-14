@@ -924,12 +924,12 @@ body.wh-aiming #board, body.wh-aiming canvas {
   margin: 0 6px 4px 26px; padding: 5px 8px; font-size: .82em; line-height: 1.4;
   color: var(--c-b8ffd8); border-left: 2px solid rgba(var(--cr-4dffa6), 0.3); background: rgba(0, 0, 0, 0.2); border-radius: 0 3px 3px 0;
 }
-.wh-item-picker .pick-hidden { display: none; }
+.wh-item-picker .pick-hidden { display: none !important; }
 .wh-library-browser-dialog .window-content { position: relative; min-height: 0; overflow: hidden; }
 .wh-library-browser-dialog .dialog-content { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .wh-library-browser .pick-library-empty { padding: 36px 20px; text-align: center; color: var(--wh-text, var(--c-b8ffd8)); opacity: .75; }
 .wh-library-browser .pick-library-empty i { display: block; margin-bottom: 10px; font-size: 2em; }
-.wh-library-browser .pick-row[hidden], .wh-library-browser .pick-group[hidden] { display: none; }
+.wh-library-browser .pick-row[hidden], .wh-library-browser .pick-group[hidden] { display: none !important; }
 
 /* Пикер: верхняя строка (поиск + «Своё») и цена таланта */
 .wh-item-picker .pick-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 6px; padding: 7px 8px; background: var(--c-06120c); border-bottom: 1px solid var(--wh-border, var(--c-1f6f4a)); }

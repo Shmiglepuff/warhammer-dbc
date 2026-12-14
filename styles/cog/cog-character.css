@@ -273,13 +273,21 @@
   border-bottom-color: color-mix(in srgb, var(--ip-acc) 45%, var(--rt-rim, #b69049));
 }
 .wh-cog.wh-cog .dp-ip-main {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 18px;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 22px; flex-wrap: wrap;
+}
+.wh-cog.wh-cog .dp-ip-title {
+  display: inline-flex; align-items: baseline; gap: 7px; flex: 0 1 auto; min-width: 0; flex-wrap: wrap;
 }
 .wh-cog.wh-cog .dp-ip-label {
   display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto;
   font-family: var(--cog-font-engrave); font-variant: small-caps; font-weight: 700;
   font-size: calc(11px + var(--wfz, 0px)); letter-spacing: 0.14em; line-height: 1;
   color: var(--ip-acc); text-shadow: 0 1px 2px #000000;
+}
+.wh-cog.wh-cog .dp-ip-sub {
+  font-family: var(--cog-font-data, var(--wf-data, monospace));
+  font-size: calc(9.5px + var(--wfz, 0px)); letter-spacing: 0.04em; line-height: 1;
+  color: var(--rt-muted, #97b3a4); opacity: 0.82;
 }
 .wh-cog.wh-cog .dp-ip-strip .dp-ip-bound {
   font-family: var(--cog-font-data, var(--wf-data, monospace)); font-style: normal;
@@ -289,8 +297,9 @@
   background: color-mix(in srgb, var(--rt-well, #050907) 85%, transparent);
   color: var(--rt-muted, #97b3a4); opacity: 0.92;
 }
-.wh-cog.wh-cog .dp-ip-center { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; justify-content: center; }
-.wh-cog.wh-cog .dp-ip-counter { display: inline-flex; align-items: center; gap: 5px; }
+.wh-cog.wh-cog .dp-ip-center,
+.wh-cog.wh-cog .dp-ip-pool { display: inline-flex; align-items: center; gap: 8px; flex: 0 1 auto; }
+.wh-cog.wh-cog .dp-ip-counter { display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto; }
 .wh-cog.wh-cog .dp-ip-value {
   font-family: var(--cog-font-data, var(--wf-data, monospace)); font-variant-numeric: tabular-nums;
   font-size: calc(14px + var(--wfz2, 0px)); font-weight: 700; line-height: 1; min-width: 34px; text-align: center;
@@ -316,13 +325,32 @@
   color: var(--hw-crt-hi, #ffffff);
   box-shadow: 0 0 7px -1px var(--ip-glow);
 }
-.wh-cog.wh-cog .dp-ip-pips { display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; max-width: 240px; }
+.wh-cog.wh-cog .dp-ip-pips { display: inline-flex; align-items: center; gap: 3px; flex-wrap: nowrap; }
 .wh-cog.wh-cog .dp-ip-pip {
   width: 7px; height: 7px; border-radius: 50%;
   border: 1px solid color-mix(in srgb, var(--ip-acc) 55%, var(--rt-line, rgba(182, 144, 73, 0.34)));
   background: var(--rt-well, #050907);
 }
 .wh-cog.wh-cog .dp-ip-pip.on { background: var(--hw-crt, var(--ip-acc)); border-color: var(--hw-crt, var(--ip-acc)); box-shadow: 0 0 5px var(--ip-glow); }
+.wh-cog.wh-cog .dp-ip-gauge {
+  position: relative; width: 136px; height: 8px; flex: 0 0 auto; overflow: hidden; border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--ip-acc) 48%, var(--rt-line, rgba(182, 144, 73, 0.34)));
+  background:
+    repeating-linear-gradient(90deg, transparent 0 24%, rgba(255, 240, 200, 0.14) 24% 25%),
+    var(--rt-well, #050907);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+.wh-cog.wh-cog .dp-ip-gauge-fill {
+  display: block; height: 100%;
+  background: linear-gradient(90deg, var(--ip-acc2), var(--ip-acc));
+  box-shadow: 0 0 8px var(--ip-glow);
+  transition: width 0.2s ease;
+}
+.wh-cog.wh-cog .dp-ip-strip.is-deadmight {
+  --ip-acc: #c79aff;
+  --ip-acc2: #6c38a8;
+  --ip-glow: rgba(199, 154, 255, 0.42);
+}
 
 /* Первичный ряд быстрых трат: плотный flex без раздувания сетки */
 .wh-cog.wh-cog .dp-ip-actions {

@@ -783,17 +783,18 @@ html .application.wh-cog.wh-holo.character .dp-ip-label { font-family: var(--cs-
 html .application.wh-cog.wh-holo.character .dp-ip-value { font-family: var(--cs-f-num) !important; color: var(--cs-ink-hi) !important; }
 html .application.wh-cog.wh-holo.character .dp-ip-pips,
 html .application.warhammer-dbc.demon-prince .dp-ip-pips {
-  display: flex !important;
+  display: inline-flex !important;
   align-items: center !important;
-  gap: 5px !important;
-  flex-wrap: wrap !important;
+  gap: 3px !important;
+  flex-wrap: nowrap !important;
+  max-width: none !important;
 }
 html .application.wh-cog.wh-holo.character .dp-ip-pip,
 html .application.warhammer-dbc.demon-prince .dp-ip-pip {
-  width: 24px !important;
-  height: 24px !important;
-  min-width: 24px !important;
-  min-height: 24px !important;
+  width: 18px !important;
+  height: 18px !important;
+  min-width: 18px !important;
+  min-height: 18px !important;
   padding: 0 !important;
   border: none !important;
   border-radius: 0 !important;
@@ -802,6 +803,17 @@ html .application.warhammer-dbc.demon-prince .dp-ip-pip {
   opacity: 0.34 !important;
   filter: grayscale(0.9) brightness(0.55) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85)) !important;
   transition: transform 0.14s ease, filter 0.14s ease, opacity 0.14s ease !important;
+}
+html .application.wh-cog.wh-holo.character .dp-ip-spend {
+  height: 24px !important;
+  min-height: 24px !important;
+  box-sizing: border-box !important;
+  padding: 0 8px !important;
+}
+html .application.wh-cog.wh-holo.character .dp-ip-ic {
+  display: inline-block;
+  line-height: 1;
+  font-size: 11px;
 }
 html .application.wh-cog.wh-holo.character .dp-ip-pip.on,
 html .application.warhammer-dbc.demon-prince .dp-ip-pip.on {
