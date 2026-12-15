@@ -1022,12 +1022,21 @@ html body .application.wh-cog.wh-cog.wh-atk3-dialog .wh-atk3 .a3-dial #atk-total
 }
 .wh-psy-dialog .wh-psy-manifest .pm-preview,
 .wh-tech-dialog .wh-tech-manifest .tm-preview {
-  padding: 10px 16px !important;
+  padding: 20px 24px 22px !important;
+  gap: 10px !important;
   border: none !important;
   border-radius: 0 !important;
   background: var(--rt-chat-auspex-url, url("../../assets/rogue-trader/ui/rt-chat-auspex-well.webp")) center / 100% 100% no-repeat !important;
   box-shadow: none !important;
   filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.88));
+}
+.wh-psy-dialog .wh-psy-manifest .pm-prev-lbl {
+  font-size: .68em;
+  line-height: 1.2;
+}
+.wh-psy-dialog .wh-psy-manifest .pm-prev-chip {
+  font-size: .78em;
+  padding: 2px 8px;
 }
 .wh-psy-dialog .wh-psy-manifest .pm-name,
 .wh-tech-dialog .wh-tech-manifest .pm-name {
@@ -1037,6 +1046,7 @@ html body .application.wh-cog.wh-cog.wh-atk3-dialog .wh-atk3 .a3-dial #atk-total
 .wh-psy-dialog .wh-psy-manifest .pm-prev-thr,
 .wh-tech-dialog .wh-tech-manifest .pm-prev-thr {
   font-family: var(--dlg-f-num) !important;
+  font-size: 2.05em;
   font-variant-numeric: tabular-nums;
 }
 .wh-psy-dialog .wh-psy-manifest .pm-mode {
