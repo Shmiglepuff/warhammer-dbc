@@ -1031,23 +1031,133 @@ html body .application.wh-cog.wh-cog.wh-atk3-dialog .wh-atk3 .a3-dial #atk-total
   filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.88));
 }
 .wh-psy-dialog .wh-psy-manifest .pm-prev-lbl {
+  font-family: var(--dlg-f-ui) !important;
   font-size: .68em;
+  letter-spacing: 0.08em;
   line-height: 1.2;
+  color: var(--dlg-muted, #97b3a4) !important;
 }
 .wh-psy-dialog .wh-psy-manifest .pm-prev-chip {
   font-size: .78em;
   padding: 2px 8px;
+  border-color: color-mix(in srgb, var(--dlg-rim, #b69049) 42%, transparent);
+  background: rgba(0, 0, 0, 0.48);
+  color: var(--dlg-bone, #e7dec9);
+}
+.wh-psy-dialog .wh-psy-manifest .pm-prev-chip b {
+  color: var(--dlg-title, #f3e6c8);
 }
 .wh-psy-dialog .wh-psy-manifest .pm-name,
 .wh-tech-dialog .wh-tech-manifest .pm-name {
   font-family: var(--dlg-f-title) !important;
-  color: var(--dlg-title) !important;
+  color: var(--dlg-title, #f3e6c8) !important;
+}
+.wh-psy-dialog .wh-psy-manifest .pm-sub {
+  color: var(--dlg-muted, #97b3a4) !important;
+}
+.wh-psy-dialog .wh-psy-manifest .pm-nature {
+  border: 1px solid color-mix(in srgb, var(--dlg-rim, #b69049) 55%, transparent);
+  border-radius: 2px;
+  background: rgba(var(--cr-080a06), 0.78);
+  color: var(--dlg-rim-hi, #e8ca82);
+  font-family: var(--dlg-f-ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.wh-psy-dialog .wh-psy-manifest .pm-sigil {
+  width: 40px;
+  height: 40px;
+  padding: 5px;
+  border: none;
+  border-radius: 0;
+  background:
+    var(--rt-chat-ico-url, url("../../assets/rogue-trader/ui/rt-chat-ico-frame.webp")) center / 100% 100% no-repeat,
+    #06080a;
+  color: var(--dlg-rim-hi, #e8ca82);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.85);
+}
+.wh-psy-dialog .wh-psy-manifest .pm-sigil.is-sig {
+  background:
+    var(--rt-chat-ico-url, url("../../assets/rogue-trader/ui/rt-chat-ico-frame.webp")) center / 100% 100% no-repeat,
+    radial-gradient(circle, rgba(82, 229, 154, 0.24), #04100a 74%);
+  color: #62f2a6;
+}
+.wh-psy-dialog .wh-psy-manifest .pm-sigil-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border: none;
+  display: block;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.9));
+}
+.wh-psy-dialog .wh-psy-manifest .pm-sigil.is-sig .pm-sigil-img {
+  filter: drop-shadow(0 0 5px rgba(98, 242, 166, 0.5)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.9));
+}
+.wh-psy-dialog .wh-psy-manifest .pm-row > label,
+.wh-psy-dialog .wh-psy-manifest .pm-adv > summary {
+  font-family: var(--dlg-f-ui);
+  color: var(--dlg-bone, #e7dec9);
+}
+.wh-psy-dialog .wh-psy-manifest .pm-note {
+  padding: 5px 8px;
+  border-left: 2px solid color-mix(in srgb, var(--dlg-rim, #b69049) 65%, transparent);
+  background: rgba(0, 0, 0, 0.34);
+  color: var(--dlg-muted, #97b3a4);
+}
+.wh-psy-dialog .wh-psy-manifest .pm-note b {
+  color: var(--dlg-title, #f3e6c8);
+}
+.wh-psy-dialog .wh-psy-manifest .pm-sig-subpaths {
+  padding: 6px 8px;
+  border: 7px solid transparent;
+  border-radius: 0;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: 8px;
+  border-image-repeat: stretch;
+  background: var(--dlg-shell-1, #0c1210);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.65);
+}
+.wh-psy-dialog .wh-psy-manifest .pm-sig-sub-head {
+  font-family: var(--dlg-f-ui);
+  letter-spacing: 0.08em;
+  color: var(--dlg-rim-hi, #e8ca82);
+}
+.wh-psy-dialog .wh-psy-manifest .pm-sig-chip {
+  padding: 4px 6px;
+  border: 4px solid transparent;
+  border-radius: 0;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 4px 6px;
+  border-image-repeat: stretch;
+  background: transparent;
+  transition: filter 0.14s ease;
+}
+.wh-psy-dialog .wh-psy-manifest .pm-sig-chip:hover {
+  filter: brightness(1.14);
+}
+.wh-psy-dialog .wh-psy-manifest .pm-sig-chip:has(input:checked) {
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
+  border-image-slice: 26 34 26 34 fill;
+  border-image-width: 4px 6px;
+  background: transparent;
+  filter: brightness(1.12) drop-shadow(0 0 5px var(--dlg-glow, rgba(91, 240, 168, 0.36)));
+}
+.wh-psy-dialog .wh-psy-manifest .pm-sig-chip b {
+  font-family: var(--dlg-f-ui);
+  color: var(--dlg-title, #f3e6c8);
+}
+.wh-psy-dialog .wh-psy-manifest .pm-sig-chip small {
+  color: var(--dlg-muted, #97b3a4);
 }
 .wh-psy-dialog .wh-psy-manifest .pm-prev-thr,
 .wh-tech-dialog .wh-tech-manifest .pm-prev-thr {
   font-family: var(--dlg-f-num) !important;
   font-size: 2.05em;
   font-variant-numeric: tabular-nums;
+  color: var(--dlg-title, #f3e6c8);
+  text-shadow: 0 2px 6px #000000, 0 0 12px var(--dlg-glow, rgba(91, 240, 168, 0.36));
 }
 .wh-psy-dialog .wh-psy-manifest .pm-mode {
   height: 34px;

@@ -28,6 +28,9 @@ const parseIdx = (v) => {
   return Number.isFinite(n) ? n : -1;
 };
 
+const PSY_SIGIL_STD  = "systems/warhammer-dbc/assets/rogue-trader/hud-icons/mod-psy.webp";
+const PSY_SIGIL_RUNE = "systems/warhammer-dbc/assets/rogue-trader/hud-icons/psy-sigillite.webp";
+
 export function showManifestDialog(sheet, item) {
   const sys = item.system;
   const psy = sheet.actor.system.psyker || {};
@@ -138,10 +141,11 @@ export function showManifestDialog(sheet, item) {
   const typeLabel = (PSY_POWER_TYPES?.[sys.powerType]) || sys.powerType || "";
   const dmgLabel = sys.damage ? ` · урон ${esc(sys.damage)}` : "";
 
+  const startSigVisual = isSigRunePower || defaultPathKey === "sigilliteRunes";
   const content = `
     <div class="wh-psy-manifest">
       <div class="pm-header">
-        <span class="pm-sigil">✨</span>
+        <span class="pm-sigil ${startSigVisual ? "is-sig" : ""}"><img class="pm-sigil-img" src="${startSigVisual ? PSY_SIGIL_RUNE : PSY_SIGIL_STD}" alt="" decoding="async"/></span>
         <div class="pm-titles">
           <div class="pm-name">${esc(item.name)}</div>
           <div class="pm-sub">${esc([discLabel, typeLabel].filter(Boolean).join(" · "))}${dmgLabel}</div>
@@ -354,6 +358,14 @@ export function wirePsyManifestPreview(sheet, html, m, dlg = null) {
     });
 
     const sigOn = path === "sigilliteRunes";
+    const sigilEl = el.querySelector(".pm-sigil");
+    if (sigilEl) {
+      const isSigVisual = sigOn || Boolean(m.item?.system?.sigilliteRune);
+      sigilEl.classList.toggle("is-sig", isSigVisual);
+      const sigilImg = sigilEl.querySelector(".pm-sigil-img");
+      const wantSrc = isSigVisual ? PSY_SIGIL_RUNE : PSY_SIGIL_STD;
+      if (sigilImg && sigilImg.getAttribute("src") !== wantSrc) sigilImg.setAttribute("src", wantSrc);
+    }
     const sigRow = el.querySelector(".pm-sig-ledger");
     if (sigRow) sigRow.style.display = sigOn ? "" : "none";
     const ledgerChecked = q("#psy-sigillite-ledger")?.checked !== false;
@@ -395,7 +407,7 @@ export function wirePsyManifestPreview(sheet, html, m, dlg = null) {
       if (path === "runeFate" || path === "runeBattle") {
         const rChk = validateRunePowerWay(path, m.powerSys, m.basePR);
         const downgradeSuffix = plan.runeDowngraded ? " · Усиленный режим недоступен → Обычный." : "";
-        runeNoteEl.textContent = rChk.ok ? `${rChk.note}${downgradeSuffix}` : `⚠ ${rChk.reason}`;
+        runeNoteEl.textContent = rChk.ok ? `${rChk.note}${downgradeSuffix}` : rChk.reason;
         runeNoteEl.className = rChk.ok ? "pm-note pm-rune-note" : "pm-warn pm-rune-note";
         runeNoteEl.style.display = "";
       } else {

@@ -7,7 +7,7 @@
         <i class="wh-gi gi-{{eng.icon}} gi-sm"></i>
         <span class="leng-tab-lbl">{{eng.label}}</span>
         <b class="leng-tab-val">{{eng.value}}/{{eng.max}}</b>
-        {{#if eng.chargeBadge}}<em class="leng-tab-chg">⚡ {{eng.chargeBadge}}</em>{{/if}}
+        {{#if eng.chargeBadge}}<em class="leng-tab-chg"><i class="wh-gi {{#if eng.isSigillite}}gi-rune-stone{{else}}gi-spiked-halo{{/if}} gi-sm" aria-hidden="true"></i> {{eng.chargeBadge}}</em>{{/if}}
       </button>
       {{/each}}
     </div>
@@ -22,7 +22,7 @@
       {{#if eng.isSigillite}}
       <section class="leng-card sig-engine-card {{eng.sealState}}{{#if eng.activeStrikeEpr}} is-charged{{/if}}" data-leng-id="{{eng.id}}" {{#unless eng.isVisible}}hidden{{/unless}}>
         <div class="sig-engine-grid">
-          <button type="button" class="sig-seal-btn" data-leng="step-up" data-tooltip="{{eng.sealTooltip}}" aria-label="Печать Малкадора: {{eng.value}} из {{eng.max}} Рун">
+          <button type="button" class="cg-raw sig-seal-btn" data-leng="step-up" data-tooltip="{{eng.sealTooltip}}" aria-label="Печать Малкадора: {{eng.value}} из {{eng.max}} Рун">
             <svg class="sig-seal-svg" viewBox="0 0 100 132" aria-hidden="true">
               <defs>
                 <linearGradient id="sig-grad-{{eng.uid}}-sheet" x1="0" y1="0" x2="0" y2="1">
@@ -81,7 +81,7 @@
                     <span class="leng-max">/ {{eng.max}}</span>
                     <span class="sig-pct">{{eng.pct}}%</span>
                   </div>
-                  {{#if eng.activeStrikeEpr}}<span class="sig-strike-pill" data-tooltip="Активный заряд Рунного Удара на следующую манифестацию (ПКМ по кнопке Рунного Удара отменяет стак)">⚡ +{{eng.activeStrikeEpr}} эPR</span>{{/if}}
+                  {{#if eng.activeStrikeEpr}}<span class="sig-strike-pill" data-tooltip="Активный заряд Рунного Удара на следующую манифестацию (ПКМ по кнопке Рунного Удара отменяет стак)"><i class="wh-gi gi-rune-stone gi-sm" aria-hidden="true"></i> +{{eng.activeStrikeEpr}} эPR</span>{{/if}}
                 </div>
               </div>
               <div class="sig-engine-acts">
@@ -99,7 +99,7 @@
       <section class="leng-card {{#if eng.hasActiveCharge}}is-charged{{/if}}" data-leng-id="{{eng.id}}" data-tooltip="{{eng.gain}} ({{eng.resetHint}})" {{#unless eng.isVisible}}hidden{{/unless}}>
         <div class="leng-head">
           <span class="leng-ic">{{{eng.iconHtml}}}</span>
-          <div class="leng-title"><small>Двигатель · {{eng.trait}}</small><b>{{eng.label}} <span class="leng-v">{{eng.value}}</span><span class="leng-max">/ {{eng.max}}</span>{{#if eng.chargeBadge}} <em class="leng-spend-badge">⚡ {{eng.chargeBadge}}</em>{{/if}}</b></div>
+          <div class="leng-title"><small>Двигатель · {{eng.trait}}</small><b>{{eng.label}} <span class="leng-v">{{eng.value}}</span><span class="leng-max">/ {{eng.max}}</span>{{#if eng.chargeBadge}} <em class="leng-spend-badge"><i class="wh-gi gi-spiked-halo gi-sm" aria-hidden="true"></i> {{eng.chargeBadge}}</em>{{/if}}</b></div>
           <div class="leng-pips">{{#each eng.pips as |p|}}<i class="{{#if p.on}}on{{/if}}" data-leng-pip="{{p.n}}"></i>{{/each}}</div>
           <button type="button" data-leng="gain" data-tooltip="{{eng.gainTooltip}}"><i class="fa-solid fa-plus"></i>{{#if eng.gainAmount}} {{eng.gainAmount}}{{/if}}</button>
           <button type="button" data-leng="reset" data-tooltip="{{eng.resetHint}}"><i class="fa-solid fa-rotate"></i> {{eng.resetLabel}}</button>

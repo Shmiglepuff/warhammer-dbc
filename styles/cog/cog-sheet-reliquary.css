@@ -1107,12 +1107,20 @@ html .application.wh-cog.wh-holo.character .stx-buffs-title {
   text-shadow: 0 1px 4px #000000 !important;
 }
 
-/* Подвкладки (Бой · Тело) */
+/* Подвкладки (Бой · Тело · Двигатели элиток) */
 html .application.wh-cog.wh-holo.character :is(.cbx-subtabs, .bcx-subtabs) { gap: 5px !important; }
-html .application.wh-cog.wh-holo.character :is(.cbx-subtab, .bcx-subtab) {
-  min-height: 32px !important;
+html .application.wh-cog.wh-holo.character .leng-tabs-bar {
+  padding: 0 2px !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  gap: 5px !important;
+}
+html .application.wh-cog.wh-holo.character :is(.cbx-subtab, .bcx-subtab, .leng-tab) {
+  min-height: 30px !important;
   height: auto !important;
-  padding: 4px 10px !important;
+  padding: 3px 10px !important;
   border: 4px solid transparent !important;
   border-left-width: 10px !important;
   border-right-width: 10px !important;
@@ -1127,12 +1135,55 @@ html .application.wh-cog.wh-holo.character :is(.cbx-subtab, .bcx-subtab) {
   letter-spacing: 0.04em !important;
   white-space: nowrap !important;
   color: var(--cs-ink) !important;
+  text-shadow: 0 1px 3px #000000 !important;
 }
-html .application.wh-cog.wh-holo.character :is(.cbx-subtab, .bcx-subtab):hover { filter: var(--cs-tab-flt) brightness(1.18); color: #ffffff !important; }
-html .application.wh-cog.wh-holo.character :is(.cbx-subtab, .bcx-subtab).active {
+html .application.wh-cog.wh-holo.character :is(.cbx-subtab, .bcx-subtab, .leng-tab):hover { filter: var(--cs-tab-flt) brightness(1.18); color: #ffffff !important; }
+html .application.wh-cog.wh-holo.character :is(.cbx-subtab.active, .bcx-subtab.active, .leng-tab.is-active) {
   border-image: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") 18 76 18 84 fill / 5px 11px 5px 14px stretch !important;
-  filter: var(--cs-tab-act-flt) drop-shadow(0 0 7px var(--cs-glow));
+  filter: var(--cs-tab-act-flt) drop-shadow(0 0 7px var(--cs-glow)) !important;
   color: #ffffff !important;
+}
+html .application.wh-cog.wh-holo.character .leng-tab-val {
+  font-family: var(--cs-f-num) !important;
+  background: rgba(0, 0, 0, 0.48) !important;
+  border: 1px solid color-mix(in srgb, var(--cs-rim) 36%, transparent);
+  color: var(--cs-ink-hi) !important;
+}
+html .application.wh-cog.wh-holo.character .leng-tab-chg,
+html .application.wh-cog.wh-holo.character .sig-strike-pill,
+html .application.wh-cog.wh-holo.character .leng-spend-badge {
+  font-family: var(--cs-f-num) !important;
+  border-color: color-mix(in srgb, var(--cs-rim-hi) 62%, transparent) !important;
+  background: rgba(0, 0, 0, 0.56) !important;
+  color: var(--cs-rim-hi) !important;
+}
+html .application.wh-cog.wh-holo.character .leng-card .leng-title small {
+  font-family: var(--cs-f-ui) !important;
+  color: var(--cs-muted) !important;
+}
+html .application.wh-cog.wh-holo.character .leng-card .leng-title b {
+  font-family: var(--cs-f-title) !important;
+  color: var(--cs-ink-hi) !important;
+  text-shadow: 0 1px 3px #000000;
+}
+html .application.wh-cog.wh-holo.character .leng-card .leng-v {
+  font-family: var(--cs-f-num) !important;
+  color: var(--cs-rim-hi) !important;
+}
+html .application.wh-cog.wh-holo.character .leng-card .leng-max {
+  font-family: var(--cs-f-num) !important;
+  color: var(--cs-muted) !important;
+}
+html .application.wh-cog.wh-holo.character .leng-card .leng-spend b {
+  font-family: var(--cs-f-ui) !important;
+  color: var(--cs-ink-hi) !important;
+}
+html .application.wh-cog.wh-holo.character .leng-card .leng-spend span {
+  color: var(--cs-muted) !important;
+}
+html .application.wh-cog.wh-holo.character .sig-seal-btn {
+  border: 1px solid color-mix(in srgb, var(--cs-rim) 52%, rgba(95, 211, 154, 0.55));
+  box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.82), 0 2px 8px rgba(0, 0, 0, 0.72);
 }
 
 /* ── 7. ВСЕ ПОДКАРТОЧКИ, ЧИПЫ, ЗОНЫ БРОНИ, СТОЙКИ И СОСТОЯНИЯ: КОВАНЫЕ МИНИ-ПЛАШКИ (cs-mini-plate.webp) ── */
@@ -1168,7 +1219,7 @@ html .application.wh-cog.wh-holo.character .bcx-cond:hover {
 }
 
 /* Миниатюры оружия и снаряжения — в живописной 7-темной оправе (--rt-chat-ico-url) */
-html .application.wh-cog.wh-holo.character :is(.wpx-img, .gx-img, .mnx-ava, .ae-row-img) {
+html .application.wh-cog.wh-holo.character :is(.wpx-img, .gx-img, .mnx-ava, .ae-row-img, .leng-ic) {
   padding: 4px !important;
   border: none !important;
   border-radius: 0 !important;
@@ -1316,10 +1367,10 @@ html .application.wh-cog.wh-holo.character .stx-skill-search input.stx-skill-q {
 
 /* ── 10. ВСЕ КНОПКИ (ВКЛЮЧАЯ cg-raw!): РОДНЫЕ 7-ТЕМНЫЕ КОВАНЫЕ ПЛАСТИНЫ (--rt-chat-btn-url) ── */
 html .application.wh-cog.wh-holo.character .window-content :is(
-  button:not(.cg-raw):not(.wh-sel-opt):not(.grant-toggle):not(.pgx-ico),
+  button:not(.cg-raw):not(.wh-sel-opt):not(.grant-toggle):not(.pgx-ico):not(.leng-tab):not(.cbx-subtab):not(.bcx-subtab):not(.sig-step-btn),
   .dp-ip-spend, .loy-fate, .stx-buffs-btn, .stx-trained-toggle,
   .cbx-def-stance, .cbx-helmet-pill, .cbx-pa-chip, .cbx-pa-btn,
-  .mnx-btn, .mnx-act, .apx-cur, .apx-btn, .pcx-add, .pcx-disc, .tcx-type, .leng-mode, .leng-spend,
+  .mnx-btn, .mnx-act, .apx-cur, .apx-btn, .pcx-add, .pcx-disc, .tcx-type, .leng-mode, .leng-spend, .leng-view-toggle,
   .abx-kind, .abx-tier, .abx-autof, .abx-grp, .abx-open, .abx-chat,
   .ae-filter-btn, .ae-toggle-btn, .mech-state-off-btn,
   .elite-pick-btn, .subrace-apply-btn
@@ -1341,10 +1392,10 @@ html .application.wh-cog.wh-holo.character .window-content :is(
   transition: filter 0.14s ease, color 0.14s ease, transform 0.1s ease;
 }
 html .application.wh-cog.wh-holo.character .window-content :is(
-  button:not(.cg-raw):not(.wh-sel-opt):not(.grant-toggle):not(.pgx-ico),
+  button:not(.cg-raw):not(.wh-sel-opt):not(.grant-toggle):not(.pgx-ico):not(.leng-tab):not(.cbx-subtab):not(.bcx-subtab):not(.sig-step-btn),
   .dp-ip-spend, .loy-fate, .stx-buffs-btn, .stx-trained-toggle,
   .cbx-def-stance, .cbx-helmet-pill, .cbx-pa-chip, .cbx-pa-btn,
-  .mnx-btn, .mnx-act, .apx-cur, .apx-btn, .pcx-add, .pcx-disc, .tcx-type, .leng-mode, .leng-spend,
+  .mnx-btn, .mnx-act, .apx-cur, .apx-btn, .pcx-add, .pcx-disc, .tcx-type, .leng-mode, .leng-spend, .leng-view-toggle,
   .abx-kind, .abx-tier, .abx-autof, .abx-grp, .abx-open, .abx-chat,
   .ae-filter-btn, .ae-toggle-btn, .mech-state-off-btn,
   .elite-pick-btn, .subrace-apply-btn
@@ -1353,7 +1404,7 @@ html .application.wh-cog.wh-holo.character .window-content :is(
   color: #ffffff !important;
 }
 html .application.wh-cog.wh-holo.character .window-content :is(
-  .stx-trained-toggle.active, .apx-cur.on, .leng-mode.on,
+  .stx-trained-toggle.active, .apx-cur.on, .leng-mode.on, .leng-view-toggle.is-on,
   .abx-kind.active, .abx-tier.active, .abx-autof.active,
   .ae-filter-btn.active, .ae-toggle-btn.is-on, .pcx-disc.active, .tcx-type.active,
   .shield-hand-btn.is-on, .shield-raise-btn.is-on, .haem-toggle-btn.is-on
@@ -1372,7 +1423,7 @@ html .application.wh-cog.wh-holo.character .window-content :is(
   .cbx-pa-btn, .cbx-pa-chip, .cbx-helmet-pill, .gear-helmet-btn, .tcx-mini,
   .mnx-btn, .mnx-act, .apx-cur, .apx-btn, .pcx-add, .pcx-disc, .tcx-type,
   .abx-kind, .abx-tier, .abx-autof, .abx-grp, .abx-open, .abx-chat, .abx-add,
-  .ae-filter-btn, .ae-toggle-btn, .mech-state-off-btn, .panel-mini-btn,
+  .ae-filter-btn, .ae-toggle-btn, .mech-state-off-btn, .panel-mini-btn, .leng-view-toggle,
   .shield-hand-btn, .shield-raise-btn, .gear-mods-toggle, .gear-mod-uninstall,
   .gear-cat-action, .implant-toggle-install-btn, .gx-empty-btn, .bsx-surg-wide,
   .tcx-chipbtn, .tcx-noos-btn, .fb-tool, .fb-act,
@@ -1414,7 +1465,7 @@ html .application.wh-cog.wh-holo.character .window-content :is(.elite-pick-btn, 
 }
 /* Мелкие +/-/✓/✕ кнопки-медальоны */
 html .application.wh-cog.wh-holo.character :is(
-  .dp-ip-minus, .dp-ip-plus, .dp-ip-restore, .bc-life-btn, .bsx-surg,
+  .dp-ip-minus, .dp-ip-plus, .dp-ip-restore, .bc-life-btn, .bsx-surg, .sig-step-btn,
   .apt-char-remove, .advtal-item-remove, .advtal-remove, .add-group-skill
 ) {
   width: 22px !important;
@@ -1431,7 +1482,7 @@ html .application.wh-cog.wh-holo.character :is(
   line-height: 1 !important;
 }
 html .application.wh-cog.wh-holo.character :is(
-  .dp-ip-minus, .dp-ip-plus, .dp-ip-restore, .bc-life-btn, .bsx-surg,
+  .dp-ip-minus, .dp-ip-plus, .dp-ip-restore, .bc-life-btn, .bsx-surg, .sig-step-btn,
   .apt-char-remove, .advtal-item-remove, .advtal-remove, .add-group-skill
 ):hover {
   filter: var(--cs-tab-act-flt) brightness(1.22) drop-shadow(0 0 6px var(--cs-glow)) !important;

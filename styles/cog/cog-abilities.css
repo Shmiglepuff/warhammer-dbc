@@ -339,9 +339,13 @@
   background: rgba(0, 0, 0, 0.35); color: inherit;
 }
 .wh-cog .leng-tab-chg {
+  display: inline-flex; align-items: center; gap: 3px;
   font: 700 9.5px/1 var(--cog-font-data, monospace); font-style: normal; padding: 1px 5px; border-radius: 2px;
   border: 1px solid rgba(var(--cr-ffd77a), 0.55); background: rgba(var(--cr-ffd77a), 0.16); color: var(--c-ffe9a8);
 }
+.wh-cog .leng-tab-chg .wh-gi,
+.wh-cog .leng-spend-badge .wh-gi,
+.wh-cog .sig-strike-pill .wh-gi { vertical-align: 0; }
 .wh-cog .leng-view-toggle {
   flex: none; display: inline-flex; align-items: center; gap: 5px; height: 25px; min-height: 0; padding: 0 8px; margin: 0;
   cursor: pointer; border-radius: 3px; white-space: nowrap;
@@ -376,7 +380,7 @@
 .wh-cog .leng-spend.is-compact { flex-direction: row; align-items: center; gap: 7px; padding: 5px 10px !important; }
 .wh-cog .leng-spend b { color: var(--c-ffe9a8); font-size: .95em; }
 .wh-cog .leng-spend span { font-size: .8em; color: var(--cog-phos-mid, var(--c-9fbf9f)); }
-.wh-cog .leng-spend-badge { font-style: normal; font-size: .78em; font-weight: 700; padding: 1px 6px; border-radius: 3px; border: 1px solid rgba(var(--cr-ffd77a), 0.55); background: rgba(var(--cr-ffd77a), 0.16); color: var(--c-ffe9a8); white-space: nowrap; }
+.wh-cog .leng-spend-badge { display: inline-flex; align-items: center; gap: 3px; font-style: normal; font-size: .78em; font-weight: 700; padding: 1px 6px; border-radius: 3px; border: 1px solid rgba(var(--cr-ffd77a), 0.55); background: rgba(var(--cr-ffd77a), 0.16); color: var(--c-ffe9a8); white-space: nowrap; }
 .wh-cog .leng-spend:disabled { opacity: .45; cursor: not-allowed; }
 
 /* ── Магия Сигиллитов: голографическая заполняемая Печать Малкадора (Вариант А) ── */
@@ -479,6 +483,7 @@
   padding: 2px 5px; border-radius: 3px; background: rgba(95, 211, 154, 0.1);
 }
 .wh-cog .sig-strike-pill {
+  display: inline-flex; align-items: center; gap: 3px;
   font: 700 10.5px/1 var(--cog-font-data, monospace); color: var(--c-ffe9a8);
   padding: 3px 6px; border-radius: 3px;
   border: 1px solid rgba(var(--cr-ffd77a), 0.58); background: rgba(var(--cr-ffd77a), 0.16);

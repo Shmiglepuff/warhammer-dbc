@@ -475,7 +475,18 @@ body.wh-aiming #board, body.wh-aiming canvas {
 
 /* Шапка */
 .wh-psy-manifest .pm-header { display: flex; align-items: center; gap: 9px; }
-.wh-psy-manifest .pm-sigil { font-size: 20px; filter: drop-shadow(0 0 6px rgba(var(--cr-b06cd9), 0.6)); }
+.wh-psy-manifest .pm-sigil {
+  flex: none; width: 38px; height: 38px; padding: 3px; display: grid; place-items: center; border-radius: 3px;
+  border: 1px solid var(--c-4a2870); background: radial-gradient(circle, rgba(var(--cr-b06cd9), 0.18), rgba(var(--cr-140c20), 0.92));
+  color: var(--c-d0b0f0); font-size: 16px;
+}
+.wh-psy-manifest .pm-sigil.is-sig {
+  border-color: rgba(95, 211, 154, 0.5); background: radial-gradient(circle, rgba(82, 229, 154, 0.2), rgba(4, 16, 10, 0.92));
+  color: #62f2a6;
+}
+.wh-psy-manifest .pm-sigil-img {
+  width: 100%; height: 100%; object-fit: contain; border: none; display: block;
+}
 .wh-psy-manifest .pm-titles { flex: 1; min-width: 0; }
 .wh-psy-manifest .pm-name { font-size: 1.05em; font-weight: 700; color: var(--c-e8d9ff); letter-spacing: .3px; }
 .wh-psy-manifest .pm-sub { font-size: .78em; color: var(--c-9a8ac0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
