@@ -177,7 +177,8 @@ export function mountMazeGame(stage, puzzle, api) {
   const shieldEl = stage.querySelector("[data-mz-shield]");
   const ctx = canvas.getContext("2d");
 
-  const getColors = () => {
+  // Кэшируем CSS-цвета и предрендерим статичную сетку + стены с shadowBlur в 2 offscreen-холста (0 getComputedStyle и 0 shadowBlur стен в кадре).
+  const readColors = () => {
     const cs = getComputedStyle(stage.closest(".hk-shell") || stage);
     return {
       fg: cs.getPropertyValue("--hk-fg").trim() || cs.getPropertyValue("--cs-acc").trim() || "#5bf0a8",
@@ -188,23 +189,63 @@ export function mountMazeGame(stage, puzzle, api) {
       danger: cs.getPropertyValue("--hk-danger").trim() || cs.getPropertyValue("--wh-fail").trim() || "#ff6b6b"
     };
   };
+  const col = readColors();
+
+  const buildMazeLayer = (wallColor, blurPx) => {
+    const off = document.createElement("canvas");
+    off.width = puzzle.width;
+    off.height = puzzle.height;
+    const octx = off.getContext("2d");
+    if (!octx) return null;
+    octx.fillStyle = col.bg;
+    octx.fillRect(0, 0, puzzle.width, puzzle.height);
+    octx.strokeStyle = "rgba(255,255,255,0.035)";
+    octx.lineWidth = 1;
+    octx.beginPath();
+    for (let x = puzzle.pad; x <= puzzle.width - puzzle.pad; x += puzzle.cellW) {
+      octx.moveTo(x, puzzle.pad); octx.lineTo(x, puzzle.height - puzzle.pad);
+    }
+    for (let y = puzzle.pad; y <= puzzle.height - puzzle.pad; y += puzzle.cellH) {
+      octx.moveTo(puzzle.pad, y); octx.lineTo(puzzle.width - puzzle.pad, y);
+    }
+    octx.stroke();
+    octx.strokeStyle = wallColor;
+    octx.shadowColor = wallColor;
+    octx.shadowBlur = blurPx;
+    octx.lineWidth = puzzle.wallHalf * 2;
+    octx.lineCap = "square";
+    const { pad, cellW, cellH, cols, rows, cells } = puzzle;
+    octx.beginPath();
+    octx.rect(pad, pad, cols * cellW, rows * cellH);
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const x = pad + c * cellW;
+        const y = pad + r * cellH;
+        const m = cells[r][c];
+        if (!(m & MAZE_E) && c < cols - 1) { octx.moveTo(x + cellW, y); octx.lineTo(x + cellW, y + cellH); }
+        if (!(m & MAZE_S) && r < rows - 1) { octx.moveTo(x, y + cellH); octx.lineTo(x + cellW, y + cellH); }
+      }
+    }
+    octx.stroke();
+    return off;
+  };
+  const normalMazeLayer = buildMazeLayer(col.fg, 6);
+  const hitMazeLayer = buildMazeLayer(col.danger, 12);
 
   const draw = () => {
     if (destroyed) return;
-    const now = performance.now();
-    const col = getColors();
-    ctx.clearRect(0, 0, puzzle.width, puzzle.height);
-
-    // Фон + тонкая сетка
-    ctx.fillStyle = col.bg;
-    ctx.fillRect(0, 0, puzzle.width, puzzle.height);
-    ctx.strokeStyle = "rgba(255,255,255,0.035)";
-    ctx.lineWidth = 1;
-    for (let x = puzzle.pad; x <= puzzle.width - puzzle.pad; x += puzzle.cellW) {
-      ctx.beginPath(); ctx.moveTo(x, puzzle.pad); ctx.lineTo(x, puzzle.height - puzzle.pad); ctx.stroke();
+    if (document.hidden) {
+      rafId = requestAnimationFrame(draw);
+      return;
     }
-    for (let y = puzzle.pad; y <= puzzle.height - puzzle.pad; y += puzzle.cellH) {
-      ctx.beginPath(); ctx.moveTo(puzzle.pad, y); ctx.lineTo(puzzle.width - puzzle.pad, y); ctx.stroke();
+    const now = performance.now();
+    const flashing = now < flashHitUntil;
+    const baseLayer = flashing ? hitMazeLayer : normalMazeLayer;
+    if (baseLayer) {
+      ctx.drawImage(baseLayer, 0, 0);
+    } else {
+      ctx.fillStyle = col.bg;
+      ctx.fillRect(0, 0, puzzle.width, puzzle.height);
     }
 
     // Подсказка маршрута BFS (если активирована)
@@ -223,31 +264,6 @@ export function mountMazeGame(stage, puzzle, api) {
       ctx.stroke();
       ctx.restore();
     }
-
-    // Стены лабиринта
-    const flashing = now < flashHitUntil;
-    ctx.save();
-    ctx.strokeStyle = flashing ? col.danger : col.fg;
-    ctx.shadowColor = flashing ? col.danger : col.fg;
-    ctx.shadowBlur = flashing ? 12 : 6;
-    ctx.lineWidth = puzzle.wallHalf * 2;
-    ctx.lineCap = "square";
-
-    const { pad, cellW, cellH, cols, rows, cells } = puzzle;
-    ctx.beginPath();
-    // Внешняя рамка
-    ctx.rect(pad, pad, cols * cellW, rows * cellH);
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const x = pad + c * cellW;
-        const y = pad + r * cellH;
-        const m = cells[r][c];
-        if (!(m & MAZE_E) && c < cols - 1) { ctx.moveTo(x + cellW, y); ctx.lineTo(x + cellW, y + cellH); }
-        if (!(m & MAZE_S) && r < rows - 1) { ctx.moveTo(x, y + cellH); ctx.lineTo(x + cellW, y + cellH); }
-      }
-    }
-    ctx.stroke();
-    ctx.restore();
 
     // Зона СТАРТ
     const pulse = 0.7 + 0.3 * Math.sin(now / 260);

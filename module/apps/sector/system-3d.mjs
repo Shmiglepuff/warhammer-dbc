@@ -1133,7 +1133,41 @@ function buildBeltBuffer(layout) {
   return { arr: new Float32Array(pts), count: pts.length / 7 };
 }
 
+function disposeSystem3DResources() {
+  if (S3D.glb) {
+    try { S3D.glb.dispose(); } catch { /* ignore */ }
+    S3D.glb = null;
+  }
+  const gl = S3D.gl;
+  if (gl) {
+    try {
+      if (S3D.skyProg?.prog) gl.deleteProgram(S3D.skyProg.prog);
+      if (S3D.beltProg?.prog) gl.deleteProgram(S3D.beltProg.prog);
+      if (S3D.bodyProg?.prog) gl.deleteProgram(S3D.bodyProg.prog);
+      if (S3D.emptyVao) gl.deleteVertexArray(S3D.emptyVao);
+      if (S3D.quadVao) gl.deleteVertexArray(S3D.quadVao);
+      if (S3D.quadVbo) gl.deleteBuffer(S3D.quadVbo);
+      if (S3D.beltVao) gl.deleteVertexArray(S3D.beltVao);
+      if (S3D.beltVbo) gl.deleteBuffer(S3D.beltVbo);
+    } catch { /* ignore */ }
+  }
+  S3D.gl = null;
+  S3D.skyProg = null;
+  S3D.beltProg = null;
+  S3D.bodyProg = null;
+  S3D.emptyVao = null;
+  S3D.quadVao = null;
+  S3D.quadVbo = null;
+  S3D.beltVao = null;
+  S3D.beltVbo = null;
+  S3D.beltSig = "";
+  S3D._stageEl = null;
+  S3D._glCanvas = null;
+  S3D._ovCanvas = null;
+}
+
 function initHost(host) {
+  disposeSystem3DResources();
   host.innerHTML = `<div class="sv3d-stage"><canvas class="sv3d-gl"></canvas><canvas class="sv3d-ov"></canvas>
     <div class="sv-ctl sv3d-ctl">
       <a data-act="sv-spin" class="${D.spin ? "on" : ""}" data-tooltip="Орбитальное движение"><i class="fa-solid ${D.spin ? "fa-pause" : "fa-play"}"></i></a>
@@ -1144,15 +1178,14 @@ function initHost(host) {
     </div>
     <div class="sv-hover"></div>
   </div>`;
+  const stageEl = host.querySelector(".sv3d-stage");
   const glC = host.querySelector(".sv3d-gl");
   const ovC = host.querySelector(".sv3d-ov");
   S3D.host = host;
+  S3D._stageEl = stageEl;
+  S3D._glCanvas = glC;
+  S3D._ovCanvas = ovC;
   S3D.ovCtx = ovC.getContext("2d");
-
-  if (S3D.glb) {
-    S3D.glb.dispose();
-    S3D.glb = null;
-  }
 
   try {
     const gl = glC.getContext("webgl2", { antialias: true, alpha: false, depth: true, stencil: false, powerPreference: "high-performance" });
@@ -1425,11 +1458,10 @@ function getCachedSpec(b, orbIdx, totalOrbs) {
 function renderFrame(now, dt) {
   if (!S3D.host || !S3D.layout || !S3D.ctx) return;
   const tFrame0 = performance.now();
-  const stage = S3D.host.querySelector(".sv3d-stage");
+  const stage = S3D._stageEl || S3D.host.querySelector(".sv3d-stage");
   if (!stage) return;
-  const r = stage.getBoundingClientRect();
-  const vw = Math.max(240, r.width || 1100);
-  const vh = Math.max(180, r.height || 660);
+  const vw = Math.max(240, stage.clientWidth || 1100);
+  const vh = Math.max(180, stage.clientHeight || 660);
   if (Math.abs(vw - S3D.cam.vw) > 1 || Math.abs(vh - S3D.cam.vh) > 1) {
     const ext = Math.max(420, S3D.layout.ext || 640);
     S3D.cam.configure({ width: 1400, height: 1400 }, vw, vh);
@@ -1437,7 +1469,7 @@ function renderFrame(now, dt) {
     S3D.cam.maxDist = Math.max(1950, Math.round(ext * 3.1));
     S3D.cam.clampBounds();
   }
-  if (D.spin && !document.documentElement?.classList?.contains("wh-anim-off")) {
+  if (D.spin && !document.documentElement?.classList?.contains("wh-anim-off") && !document.body?.classList?.contains("wh-anim-off")) {
     S3D.time = (S3D.time + dt) % 3600;
   }
 
@@ -1445,8 +1477,8 @@ function renderFrame(now, dt) {
   const ovDpr = Math.min(window.devicePixelRatio || 1, 1.5);
   const pw = Math.round(vw * glDpr), ph = Math.round(vh * glDpr);
   const ow = Math.round(vw * ovDpr), oh = Math.round(vh * ovDpr);
-  const glC = stage.querySelector(".sv3d-gl");
-  const ovC = stage.querySelector(".sv3d-ov");
+  const glC = S3D._glCanvas || stage.querySelector(".sv3d-gl");
+  const ovC = S3D._ovCanvas || stage.querySelector(".sv3d-ov");
   if (glC.width !== pw || glC.height !== ph) { glC.width = pw; glC.height = ph; }
   if (ovC.width !== ow || ovC.height !== oh) { ovC.width = ow; ovC.height = oh; }
   const dpr = glDpr;
@@ -2191,22 +2223,67 @@ function renderFrame(now, dt) {
   });
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  // Адаптивный бюджет WebGL DPR для стабильных 60 FPS даже на встроенной графике
+  // Дискретный адаптивный бюджет WebGL DPR с гистерезисом (без переаллокации backbuffer на каждом кадре)
   const fMs = performance.now() - tFrame0;
-  if (fMs > 24) {
-    S3D._slowFrames++;
-    if (S3D._slowFrames > 4 && S3D.glDprCap > 0.85) S3D.glDprCap = Math.max(0.85, S3D.glDprCap - 0.10);
+  const DPR_TIERS = [0.85, 1.0, 1.15];
+  if (fMs > 26) {
+    S3D._slowFrames = (S3D._slowFrames || 0) + 1;
+    S3D._fastFrames = 0;
+    if (S3D._slowFrames >= 6) {
+      S3D._slowFrames = 0;
+      const idx = DPR_TIERS.findIndex(t => S3D.glDprCap <= t + 0.01);
+      const cur = idx < 0 ? DPR_TIERS.length - 1 : idx;
+      if (cur > 0) {
+        S3D.glDprCap = DPR_TIERS[cur - 1];
+        S3D._lastDprAt = now;
+      }
+    }
   } else if (fMs < 14) {
     S3D._slowFrames = 0;
-    if (S3D.glDprCap < 1.15) S3D.glDprCap = Math.min(1.15, S3D.glDprCap + 0.03);
+    S3D._fastFrames = (S3D._fastFrames || 0) + 1;
+    if (S3D._fastFrames >= 90 && (!S3D._lastDprAt || now - S3D._lastDprAt >= 2500)) {
+      S3D._fastFrames = 0;
+      const idx = DPR_TIERS.findIndex(t => S3D.glDprCap <= t + 0.01);
+      const cur = idx < 0 ? DPR_TIERS.length - 1 : idx;
+      if (cur < DPR_TIERS.length - 1) {
+        S3D.glDprCap = DPR_TIERS[cur + 1];
+        S3D._lastDprAt = now;
+      }
+    }
+  } else {
+    S3D._slowFrames = 0;
+    S3D._fastFrames = 0;
   }
+}
+
+let _s3dVisWired = false;
+function _ensureS3dVisibilityHook() {
+  if (_s3dVisWired || typeof document === "undefined") return;
+  _s3dVisWired = true;
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && D.open && D.tab === "map" && D.layer === "system" && D.engine !== "classic" && S3D.host && !S3D.raf) {
+      S3D.lastNow = performance.now();
+      S3D.raf = requestAnimationFrame(tick);
+    }
+  });
 }
 
 function tick(now) {
   S3D.raf = 0;
   if (!D.open || D.tab !== "map" || D.layer !== "system" || D.engine === "classic" || !S3D.host) return;
+  if (typeof document !== "undefined" && document.hidden) return;
+  const animOff = Boolean(document.documentElement?.classList?.contains("wh-anim-off") || document.body?.classList?.contains("wh-anim-off"));
+  const camMoving = Boolean(S3D.cam.fly || Math.hypot(S3D.cam.vx, S3D.cam.vz) > 0.5
+    || Math.abs(S3D.cam.zoomVel) > 1e-4 || Math.abs(S3D.cam.targetDist - S3D.cam.dist) > 0.35
+    || Math.abs(S3D.cam.yawVel) > 1e-4 || Math.abs(S3D.cam.pitchVel) > 1e-4);
+  // В покое без орбитального вращения снижаем рендер до ~15 FPS (экономим GPU).
+  if ((!D.spin || animOff) && !camMoving && S3D._lastDrawAt && now - S3D._lastDrawAt < 65) {
+    S3D.raf = requestAnimationFrame(tick);
+    return;
+  }
   const dt = S3D.lastNow ? Math.min(0.05, Math.max(0.001, (now - S3D.lastNow) / 1000)) : 0.016;
   S3D.lastNow = now;
+  S3D._lastDrawAt = now;
   renderFrame(now, dt);
   S3D.raf = requestAnimationFrame(tick);
 }
@@ -2255,8 +2332,9 @@ export function mountSystem3D(host, actor, ctx) {
     // Встаём в исходную позицию подлёта (без запуска анимации, пока завеса ещё закрыта — плавный подлёт запускает system3DArrive!)
     S3D.cam.jumpTo({ tx: 0, tz: 0, dist: Math.min(S3D.cam.maxDist, ext * 2.32), pitch: 60 * DEG, yaw: -22 * DEG });
   }
+  _ensureS3dVisibilityHook();
   renderFrame(performance.now(), 0.016);
-  if (!S3D.raf && typeof requestAnimationFrame === "function") {
+  if (!S3D.raf && typeof requestAnimationFrame === "function" && !(typeof document !== "undefined" && document.hidden)) {
     S3D.lastNow = performance.now();
     S3D.raf = requestAnimationFrame(tick);
   }

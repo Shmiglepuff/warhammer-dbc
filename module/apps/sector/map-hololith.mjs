@@ -47,10 +47,16 @@ export function isHololithMode() {
   return D.engine !== "classic";
 }
 
+let _reducedMotionMql = null;
+let _reducedMotionPref = false;
 function reducedMotion() {
-  if (typeof document !== "undefined" && document.documentElement?.classList?.contains("wh-anim-off")) return true;
-  if (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return true;
-  return false;
+  if (typeof document !== "undefined" && (document.documentElement?.classList?.contains("wh-anim-off") || document.body?.classList?.contains("wh-anim-off"))) return true;
+  if (!_reducedMotionMql && typeof window !== "undefined" && typeof window.matchMedia === "function") {
+    _reducedMotionMql = window.matchMedia("(prefers-reduced-motion: reduce)");
+    _reducedMotionPref = Boolean(_reducedMotionMql.matches);
+    _reducedMotionMql.addEventListener?.("change", e => { _reducedMotionPref = Boolean(e.matches); });
+  }
+  return _reducedMotionPref;
 }
 
 function activeVisualAtlas(A) {
@@ -320,8 +326,6 @@ function renderOneFrame(now, dtSec, isIdleAmbient = false) {
   }
   if (H.auspex && now - H.auspex.t0 >= H.auspex.dur) H.auspex = null;
 
-  const archEl = wrap?.closest?.(".sx-body")?.querySelector?.(".sx-archive");
-  const safeLeft = (archEl && archEl.classList.contains("is-open") && !editing()) ? 0 : 0;
   H.ov.render(H.cam, { ...H.ctx, A }, vis, H.animTime, dpr, {
     hover: H.hover,
     drag: H.drag,
@@ -334,7 +338,7 @@ function renderOneFrame(now, dtSec, isIdleAmbient = false) {
     nowMs: now,
     placed: bodies,
     fleet: H.fleetCache,
-    safeInsets: { left: safeLeft, top: 86, bottom: 64 }
+    safeInsets: { left: 0, top: 86, bottom: 64 }
   });
   const cpuMs = performance.now() - t0;
   const frameMs = isIdleAmbient ? cpuMs : Math.max(cpuMs, Math.min(80, dtSec * 1000));
@@ -353,6 +357,7 @@ function renderOneFrame(now, dtSec, isIdleAmbient = false) {
 function tick(now) {
   H.raf = 0;
   if (!D.open || D.tab !== "map" || D.layer !== "sector" || !isHololithMode() || !H.stage) return;
+  if (typeof document !== "undefined" && document.hidden) return;
   const active = !D.holoPaused && !reducedMotion();
   const activeEra = resolveActiveEra(activeVisualAtlas(H.ctx?.A || atlasRaw()), D.eraId);
   const targetRift = Number.isFinite(activeEra?.riftIntensity) ? activeEra.riftIntensity : 1.0;
@@ -377,7 +382,18 @@ function tick(now) {
   }
 }
 
+let _visWired = false;
 function startLoop() {
+  if (!_visWired && typeof document !== "undefined") {
+    _visWired = true;
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && D.open && D.tab === "map" && D.layer === "sector" && isHololithMode() && H.stage && !H.raf) {
+        H.lastNow = performance.now();
+        H.raf = requestAnimationFrame(tick);
+      }
+    });
+  }
+  if (typeof document !== "undefined" && document.hidden) return;
   if (H.raf || typeof requestAnimationFrame !== "function") return;
   H.lastNow = performance.now();
   H.raf = requestAnimationFrame(tick);

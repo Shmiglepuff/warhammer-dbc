@@ -226,6 +226,16 @@ void main() {
       vec3 sc = mix(uColB, uColA, clamp(gran * 0.84 + flareN * 0.40, 0.0, 1.0));
       sc = mix(sc, vec3(1.0, 0.97, 0.92), smoothstep(0.66, 0.96, gran + flareN * 0.30) * 0.58);
       sphereCol = sc * (0.64 + 0.76 * limb) + uAtmoCol * fres * 0.56;
+    } else if (uKind == 6) {
+      // Газовый гигант: пропускаем 3 лишних FBM до ветвления (экономия ~64–120 hash31 на пиксель)
+      float turb = fbm3(P * 4.2 + seedVec + vec3(uTime * 0.05, 0.0, 0.0));
+      float lat = 0.5 + 0.5 * sin((P.y * 8.2 + turb * 2.2) * 1.6);
+      vec3 surf = mix(uColA, uColB, smoothstep(0.18, 0.86, lat));
+      vec3 H = normalize(lightDir + V);
+      float spec = pow(max(1e-4, clamp(dot(N, H), 0.0, 1.0)), 24.0);
+      vec3 lit = surf * (0.08 + diff * 1.14) + vec3(1.0, 0.96, 0.90) * spec * 0.08 * diff;
+      lit += uAtmoCol * fres * (0.28 + diff * 0.82 + uHighlight * 0.25);
+      sphereCol = lit;
     } else {
       float f0 = fbm3(P * 3.2 + seedVec);
       float f1 = fbm3(P * 8.4 + seedVec * 1.3);

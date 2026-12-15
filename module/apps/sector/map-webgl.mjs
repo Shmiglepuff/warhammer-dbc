@@ -1360,16 +1360,39 @@ export class HololithWebGL {
     ctx.globalAlpha = 1;
   }
 
-  /** Адаптивная подстройка бюджета частиц и DPR по реальному времени кадра (60 FPS без фризов). */
+  /** Дискретная адаптивная подстройка бюджета частиц и DPR с гистерезисом (исключает пересоздание HDR FBO на каждом кадре). */
   reportFrameMs(ms) {
-    if (ms > 24) {
+    const TIERS = [0.75, 1.0, 1.25];
+    const now = performance.now();
+    if (ms > 26) {
       this._slowFrames = (this._slowFrames || 0) + 1;
+      this._fastFrames = 0;
       this.starBudgetScale = Math.max(0.45, this.starBudgetScale - 0.10);
-      if (this._slowFrames > 4) this.dprCap = Math.max(0.75, this.dprCap - 0.15);
-    } else if (ms < 15) {
+      if (this._slowFrames >= 6) {
+        this._slowFrames = 0;
+        const curIdx = TIERS.findIndex(t => this.dprCap <= t + 0.01);
+        const idx = curIdx < 0 ? TIERS.length - 1 : curIdx;
+        if (idx > 0) {
+          this.dprCap = TIERS[idx - 1];
+          this._lastDprChangeAt = now;
+        }
+      }
+    } else if (ms < 14) {
       this._slowFrames = 0;
+      this._fastFrames = (this._fastFrames || 0) + 1;
       if (this.starBudgetScale < 1.0) this.starBudgetScale = Math.min(1.0, this.starBudgetScale + 0.03);
-      if (this.dprCap < 1.25) this.dprCap = Math.min(1.25, this.dprCap + 0.04);
+      if (this._fastFrames >= 90 && (!this._lastDprChangeAt || now - this._lastDprChangeAt >= 2500)) {
+        this._fastFrames = 0;
+        const curIdx = TIERS.findIndex(t => this.dprCap <= t + 0.01);
+        const idx = curIdx < 0 ? TIERS.length - 1 : curIdx;
+        if (idx < TIERS.length - 1) {
+          this.dprCap = TIERS[idx + 1];
+          this._lastDprChangeAt = now;
+        }
+      }
+    } else {
+      this._slowFrames = 0;
+      this._fastFrames = 0;
     }
   }
 

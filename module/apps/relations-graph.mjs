@@ -805,24 +805,30 @@ export class RelationsGraphApp extends BaseApp {
 
   _fitEdgeLabelBoxes(root) {
     const measure = () => {
-      root?.querySelectorAll?.(".rg-elbl-scale").forEach(sc => {
+      const nodes = root?.querySelectorAll?.(".rg-elbl-scale");
+      if (!nodes?.length) return;
+      // 2-проходный read/write без чередующихся SVG layout reflow (N reflow → 1 reflow)
+      const updates = [];
+      for (const sc of nodes) {
         const tx = sc.querySelector(".rg-elbl-tx");
         const bg = sc.querySelector(".rg-elbl-bg");
-        if (!tx || !bg || typeof tx.getBBox !== "function") return;
+        if (!tx || !bg || typeof tx.getBBox !== "function") continue;
         try {
           const bb = tx.getBBox();
-          if (bb.width > 0) {
-            const w = Math.max(52, Math.ceil(bb.width + 20));
-            bg.setAttribute("width", String(w));
-            bg.setAttribute("x", String(-Math.round(w / 2)));
-          }
+          if (bb.width > 0) updates.push([bg, Math.max(52, Math.ceil(bb.width + 20))]);
         } catch { /* SVG not yet laid out */ }
-      });
+      }
+      for (const [bg, w] of updates) {
+        bg.setAttribute("width", String(w));
+        bg.setAttribute("x", String(-Math.round(w / 2)));
+      }
     };
     measure();
-    globalThis.document?.fonts?.ready?.then?.(() => {
-      if (root?.isConnected) measure();
-    });
+    if (globalThis.document?.fonts && globalThis.document.fonts.status !== "loaded") {
+      globalThis.document.fonts.ready?.then?.(() => {
+        if (root?.isConnected) measure();
+      });
+    }
   }
 
   _getStageCache(root) {

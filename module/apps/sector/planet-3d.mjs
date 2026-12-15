@@ -225,6 +225,18 @@ void main() {
       vec3 sCol = mix(uColB, uColA, clamp(gran * 0.8 + flare * 0.45, 0.0, 1.0));
       sCol = mix(sCol, vec3(1.0, 0.98, 0.92), smoothstep(0.62, 0.95, gran + flare * 0.35));
       col = sCol * (0.75 + 0.95 * limb) + uAtmoCol * fres * 0.85;
+    } else if (uKind == 6) {
+      // Газовый гигант: пропускаем 5 тяжёлых FBM для рельефа (не используются у гигантов!)
+      float turb = fbm3(P * 4.4 + seedVec + vec3(uTime * 0.06, 0.0, 0.0));
+      float lat = sin((P.y * 8.5 + turb * 2.4) * 1.6) * 0.5 + 0.5;
+      float storm = exp(-dot(P - normalize(vec3(0.45, -0.22, 0.86)), P - normalize(vec3(0.45, -0.22, 0.86))) * 24.0);
+      vec3 surf = mix(uColA, uColB, smoothstep(0.18, 0.86, lat));
+      surf = mix(surf, uAtmoCol * 1.25, storm * 0.55);
+      vec3 H = normalize(lightDir + V);
+      float spec = pow(max(1e-4, clamp(dot(N, H), 0.0, 1.0)), 28.0);
+      vec3 lit = surf * (0.07 + diff * 1.12) + vec3(1.0, 0.96, 0.90) * spec * 0.06 * diff;
+      lit += uAtmoCol * fres * (0.34 + diff * 0.85);
+      col = lit;
     } else {
       // Рельеф и процедурный бамп
       float e = 0.025;
@@ -615,10 +627,10 @@ export class DossierPlanet3D {
 
   renderOnce(dt = 0, force = false) {
     if (this.disposed || !this.canvas.isConnected) { this.stop(); return; }
-    const rect = this.canvas.getBoundingClientRect();
-    if (!force && (rect.width < 10 || rect.height < 10)) return;
-    const cssW = Math.max(120, Math.min(480, Math.round(rect.width || this.canvas.clientWidth || 320)));
-    const cssH = Math.max(90, Math.min(260, Math.round(rect.height || this.canvas.clientHeight || 160)));
+    if (!force && (this.canvas.offsetParent === null || (typeof document !== "undefined" && document.hidden))) return;
+    const cssW = Math.max(120, Math.min(480, Math.round(this.canvas.clientWidth || 320)));
+    const cssH = Math.max(90, Math.min(260, Math.round(this.canvas.clientHeight || 160)));
+    if (!force && (this.canvas.clientWidth < 10 || this.canvas.clientHeight < 10)) return;
     if (this.canvas.width !== cssW || this.canvas.height !== cssH) {
       this.canvas.width = cssW;
       this.canvas.height = cssH;
@@ -683,12 +695,18 @@ export class DossierPlanet3D {
       if (this.disposed || !this.canvas.isConnected) return;
       const drawer = document.getElementById("wh-sector");
       if (drawer && !drawer.classList.contains("open")) return;
-      // Спокойное вращение досье на 24 FPS (~42 мс), не мешает 60 FPS основной карты
-      if (now - this.lastDrawAt >= 42) {
-        const dt = Math.min(0.1, Math.max(0.001, (now - this.lastNow) / 1000));
-        this.lastNow = now;
+      // Пауза при скрытой вкладке браузера или свёрнутом досье (display: none → offsetParent === null)
+      const hiddenNow = (typeof document !== "undefined" && document.hidden) || this.canvas.offsetParent === null;
+      const intervalMs = hiddenNow ? 400 : 42;
+      if (now - this.lastDrawAt >= intervalMs) {
         this.lastDrawAt = now;
-        this.renderOnce(dt);
+        if (!hiddenNow) {
+          const dt = Math.min(0.1, Math.max(0.001, (now - this.lastNow) / 1000));
+          this.lastNow = now;
+          this.renderOnce(dt);
+        } else {
+          this.lastNow = now;
+        }
       }
       this.raf = requestAnimationFrame(step);
     };

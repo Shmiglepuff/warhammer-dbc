@@ -2,18 +2,15 @@
 // Процедурный Web Audio синтезатор тактильной обратной связи для мини-игр взлома
 // и тяжёлой индустриальной механики когитаторов Warhammer 40,000.
 
-let _ctx = null;
+import { getSharedAudioContext } from "../../ui/audio-dsp.mjs";
+
 let _muted = false;
 let _noiseBuf = null;
 
 function ctx() {
   if (_muted || typeof globalThis.window === "undefined") return null;
-  const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
-  if (!AC) return null;
   try {
-    if (!_ctx) _ctx = new AC();
-    if (_ctx.state === "suspended") _ctx.resume().catch(() => {});
-    return _ctx;
+    return getSharedAudioContext();
   } catch {
     return null;
   }

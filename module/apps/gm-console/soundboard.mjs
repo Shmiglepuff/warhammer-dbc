@@ -8,6 +8,7 @@ import {
   GMC_TPL, esc, normName, setting, makeAppBase, decorateApp, refuse, randomId, ensureGmcTemplates
 } from "./util.mjs";
 import { setWorldSetting, broadcast } from "./sockets.mjs";
+import { getSharedAudioContext } from "../../ui/audio-dsp.mjs";
 
 const BaseApp = makeAppBase();
 const AUTO_SETTING = "gmcCombatAutoPlaylist";
@@ -28,22 +29,25 @@ export const BUILTIN_40K_PADS = Object.freeze([
   { key: "doom_hit",    label: "Удар судьбы",      icon: "fa-solid fa-skull", desc: "Драматический акцент сцены" }
 ]);
 
-let _audioCtx = null;
+let _noiseBufCache = null;
 function getCtx() {
-  const Ctx = globalThis.AudioContext || globalThis.webkitAudioContext;
-  if (!Ctx) return null;
-  if (!_audioCtx) _audioCtx = new Ctx();
-  if (_audioCtx.state === "suspended") _audioCtx.resume().catch(() => {});
-  return _audioCtx;
+  try { return getSharedAudioContext(); } catch { return null; }
+}
+
+function getSharedNoiseBuf(ctx) {
+  if (_noiseBufCache && _noiseBufCache.sampleRate === ctx.sampleRate) return _noiseBufCache;
+  const len = Math.max(1, Math.floor(ctx.sampleRate * 0.5));
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const ch = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+  _noiseBufCache = buf;
+  return buf;
 }
 
 function synthNoise(ctx, start, dur, gainVal = 0.25, freq = 900) {
-  const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
-  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-  const ch = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.45));
   const src = ctx.createBufferSource();
-  src.buffer = buf;
+  src.buffer = getSharedNoiseBuf(ctx);
+  src.loop = dur > 0.5;
   const flt = ctx.createBiquadFilter();
   flt.type = "bandpass";
   flt.frequency.setValueAtTime(freq, start);
@@ -52,6 +56,7 @@ function synthNoise(ctx, start, dur, gainVal = 0.25, freq = 900) {
   g.gain.exponentialRampToValueAtTime(0.001, start + dur);
   src.connect(flt).connect(g).connect(ctx.destination);
   src.start(start);
+  src.stop(start + dur + 0.02);
 }
 
 function synthTone(ctx, type, f0, f1, start, dur, vol = 0.22) {

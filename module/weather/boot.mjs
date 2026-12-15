@@ -199,8 +199,20 @@ export function registerWeatherSystem() {
     import("../apps/environment.mjs").then(m => m.refreshEnvironment?.()).catch(() => {});
   });
 
-  Hooks.on("updateScene", (scene) => {
-    if (scene?.id && scene.id === globalThis.canvas?.scene?.id) refreshCanvasWeather();
+  Hooks.on("updateScene", (scene, change) => {
+    if (!scene?.id || scene.id !== globalThis.canvas?.scene?.id) return;
+    if (change && typeof change === "object") {
+      const relevant = Boolean(
+        change.flags?.["warhammer-dbc"]
+        || "weather" in change
+        || "width" in change
+        || "height" in change
+        || "padding" in change
+        || "grid" in change
+      );
+      if (!relevant) return;
+    }
+    refreshCanvasWeather();
   });
 
   const onRegionChange = (doc) => {

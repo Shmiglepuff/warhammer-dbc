@@ -112,10 +112,17 @@ function _getParticleTexture(shape) {
   return tex;
 }
 
+let _reducedMql = null;
+let _reducedPref = false;
 function _isReducedMotion() {
   try {
     if (document.body?.classList?.contains?.("wh-anim-off")) return true;
-    return Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+    if (!_reducedMql && typeof globalThis.matchMedia === "function") {
+      _reducedMql = globalThis.matchMedia("(prefers-reduced-motion: reduce)");
+      _reducedPref = Boolean(_reducedMql.matches);
+      _reducedMql.addEventListener?.("change", e => { _reducedPref = Boolean(e.matches); });
+    }
+    return _reducedPref;
   } catch { return false; }
 }
 
@@ -633,6 +640,20 @@ export class CanvasWeatherRenderer {
     const dt = Math.min(0.08, Math.max(0.001, (Number(deltaMS) || 16.6) / 1000));
     const fx = this.cfg;
     const b = this.bounds;
+    // Вычисляем видимый прямоугольник камеры в мировых координатах для отсечения (culling) спрайтов за экраном.
+    let vMinX = -Infinity, vMaxX = Infinity, vMinY = -Infinity, vMaxY = Infinity;
+    const scr = globalThis.canvas?.app?.renderer?.screen;
+    const wt = globalThis.canvas?.stage?.worldTransform;
+    if (scr && wt && Math.abs(wt.a) > 1e-4 && Math.abs(wt.d) > 1e-4) {
+      const x0 = (-wt.tx) / wt.a;
+      const x1 = (scr.width - wt.tx) / wt.a;
+      const y0 = (-wt.ty) / wt.d;
+      const y1 = (scr.height - wt.ty) / wt.d;
+      vMinX = Math.min(x0, x1) - 180;
+      vMaxX = Math.max(x0, x1) + 180;
+      vMinY = Math.min(y0, y1) - 180;
+      vMaxY = Math.max(y0, y1) + 180;
+    }
 
     for (let i = 0, n = this.pool.length; i < n; i++) {
       const p = this.pool[i];
@@ -659,12 +680,16 @@ export class CanvasWeatherRenderer {
       if (p.y < minY) p.y += spanY;
       else if (p.y > maxY) p.y -= spanY;
 
+      const sp = p.sprite;
+      const inView = p.x >= vMinX && p.x <= vMaxX && p.y >= vMinY && p.y <= vMaxY;
+      sp.renderable = inView;
+      if (!inView) continue;
+
       const t = p.age / p.life;
       let envAlpha = 1;
       if (t < 0.18) envAlpha = t / 0.18;
       else if (t > 0.78) envAlpha = (1 - t) / 0.22;
 
-      const sp = p.sprite;
       sp.x = p.x;
       sp.y = p.y;
       sp.alpha = Math.max(0, Math.min(1, p.baseAlpha * envAlpha));

@@ -8,13 +8,41 @@ import { computeProtectorateSnapshot } from "./snapshot.mjs";
 
 let _cacheSig = "";
 let _cacheSnap = null;
+let _protRev = 1;
+let _cacheRev = -1;
+let _cacheIsGM = null;
+let _revHooksInstalled = false;
 
 export function invalidateProtectorateCache() {
+  _protRev++;
   _cacheSig = "";
   _cacheSnap = null;
+  _cacheRev = -1;
+}
+
+function _ensureProtRevHooks() {
+  if (_revHooksInstalled || typeof globalThis.Hooks?.on !== "function") return;
+  _revHooksInstalled = true;
+  const bumpIfActor = (a) => {
+    if (a?.type === "starSystem" || a?.type === "ship") invalidateProtectorateCache();
+  };
+  const bumpIfItem = (it) => {
+    if (it?.type === "celestialBody" || it?.parent?.type === "starSystem" || it?.parent?.type === "ship") {
+      invalidateProtectorateCache();
+    }
+  };
+  for (const h of ["createActor", "updateActor", "deleteActor"]) globalThis.Hooks.on(h, bumpIfActor);
+  for (const h of ["createItem", "updateItem", "deleteItem"]) globalThis.Hooks.on(h, bumpIfItem);
+  globalThis.Hooks.on("updateSetting", (settingDoc) => {
+    const key = String(settingDoc?.key || "");
+    if (key === `${NS}.sectorAtlas` || key === `${NS}.protectorateCapital` || key === `${NS}.protectorateState`) {
+      invalidateProtectorateCache();
+    }
+  });
 }
 
 export function registerProtectorateSettings() {
+  _ensureProtRevHooks();
   if (typeof game === "undefined" || !game.settings) return;
   if (game.settings.settings?.has?.(`${NS}.protectorateState`)) return;
   game.settings.register(NS, "protectorateState", {
@@ -118,9 +146,15 @@ export function extractLiveInputs(atlasData = null) {
 }
 
 export function getLiveProtectorate(atlasData = null) {
+  _ensureProtRevHooks();
+  const isGM = Boolean(globalThis.game?.user?.isGM);
+  // O(1) возврат кэша в реальном Foundry (избегаем 60 FPS обхода всех акторов и JSON.stringify на карте Сектора).
+  if (!atlasData && _revHooksInstalled && globalThis.game?.ready && _cacheSnap && _cacheRev === _protRev && _cacheIsGM === isGM) {
+    return _cacheSnap;
+  }
   const inputs = extractLiveInputs(atlasData);
   const sig = JSON.stringify([
-    !!game.user?.isGM,
+    isGM,
     inputs.capitalRef,
     inputs.state.enabled,
     inputs.state.excludedShips,
@@ -151,8 +185,15 @@ export function getLiveProtectorate(atlasData = null) {
     ]),
     inputs.ships.map(s => [s.id, s.name, s.shipType, s.rel, s.sysId, s.bodyId, s.supplies, s.suppliesMax, s.hullValue, s.hullMax])
   ]);
-  if (sig === _cacheSig && _cacheSnap) return _cacheSnap;
+  if (sig === _cacheSig && _cacheSnap) {
+    if (!atlasData) { _cacheRev = _protRev; _cacheIsGM = isGM; }
+    return _cacheSnap;
+  }
   _cacheSnap = computeProtectorateSnapshot(inputs);
   _cacheSig = sig;
+  if (!atlasData) {
+    _cacheRev = _protRev;
+    _cacheIsGM = isGM;
+  }
   return _cacheSnap;
 }

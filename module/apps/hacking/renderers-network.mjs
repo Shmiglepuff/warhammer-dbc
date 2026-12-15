@@ -259,6 +259,15 @@ export function mountPocketsGame(stage, puzzle, api) {
 
   const cols = puzzle.pocketCount <= 6 ? 3 : puzzle.pocketCount <= 9 ? 3 : 4;
 
+  let seqEl = null;
+  let livesEl = null;
+  let msgEl = null;
+  let cellRefs = [];
+  let lastProgress = -1;
+  let lastMistakes = -1;
+  let lastMsg = null;
+  let lastTone = null;
+
   const buildShell = () => {
     const cellsHtml = puzzle.pockets.map(p => `
       <button type="button" class="hk-pkt-cell is-empty" data-pkt="${p.idx}">
@@ -281,10 +290,22 @@ export function mountPocketsGame(stage, puzzle, api) {
       </div>
     `;
 
+    seqEl = stage.querySelector("[data-pkt-seq]");
+    livesEl = stage.querySelector("[data-pkt-lives]");
+    msgEl = stage.querySelector("[data-pkt-msg]");
+    cellRefs = new Array(puzzle.pocketCount);
     stage.querySelectorAll("[data-pkt]").forEach(btn => {
+      const idx = Number(btn.dataset.pkt);
+      cellRefs[idx] = {
+        btn,
+        tokEl: btn.querySelector("[data-pkt-tok]"),
+        barEl: btn.querySelector("[data-pkt-bar]"),
+        lastEmpty: true,
+        lastTok: "---",
+        lastWidth: "0%"
+      };
       btn.addEventListener("click", () => {
         if (destroyed || api.isEnded() || state.status !== "playing") return;
-        const idx = Number(btn.dataset.pkt);
         const res = clickPocketCell(puzzle, state, idx);
         if (res.reason === "empty") return;
         if (idx === hintCellIdx) hintCellIdx = -1;
@@ -313,45 +334,52 @@ export function mountPocketsGame(stage, puzzle, api) {
   };
 
   const syncDom = () => {
-    const seqEl = stage.querySelector("[data-pkt-seq]");
-    if (seqEl) {
+    if (seqEl && lastProgress !== state.progress) {
+      lastProgress = state.progress;
       seqEl.innerHTML = puzzle.targetSeq.map((tok, i) => {
         const cls = i < state.progress ? "is-done" : (i === state.progress ? "is-cur" : "");
         return `<span class="hk-pkt-pill ${cls}">${esc(tok)}</span>`;
       }).join("");
     }
-    const livesEl = stage.querySelector("[data-pkt-lives]");
-    if (livesEl) {
+    if (livesEl && lastMistakes !== state.mistakes) {
+      lastMistakes = state.mistakes;
       livesEl.innerHTML = Array.from({ length: puzzle.maxMistakes }, (_, i) =>
         `<i class="fa-solid fa-heart hk-life ${i < (puzzle.maxMistakes - state.mistakes) ? "on" : "off"}"></i>`
       ).join("");
     }
-    const msgEl = stage.querySelector("[data-pkt-msg]");
-    if (msgEl) {
+    if (msgEl && (lastMsg !== flashMsg || lastTone !== flashTone)) {
+      lastMsg = flashMsg;
+      lastTone = flashTone;
       msgEl.textContent = flashMsg;
       msgEl.className = `hk-pkt-msg ${flashTone ? `is-${flashTone}` : ""}`;
     }
 
     for (let i = 0; i < puzzle.pocketCount; i++) {
-      const btn = stage.querySelector(`[data-pkt="${i}"]`);
-      if (!btn) continue;
+      const ref = cellRefs[i];
+      if (!ref) continue;
+      const { btn, tokEl, barEl } = ref;
       const sl = state.slots[i];
-      const tokEl = btn.querySelector("[data-pkt-tok]");
-      const barEl = btn.querySelector("[data-pkt-bar]");
       if (!sl) {
-        btn.classList.add("is-empty");
-        btn.classList.remove("is-active", "is-decoy", "is-low", "is-hint");
-        if (tokEl) tokEl.textContent = "—";
-        if (barEl) barEl.style.width = "0%";
+        if (!ref.lastEmpty) {
+          ref.lastEmpty = true;
+          btn.classList.add("is-empty");
+          btn.classList.remove("is-active", "is-decoy", "is-low", "is-hint");
+          if (tokEl && ref.lastTok !== "—") { tokEl.textContent = "—"; ref.lastTok = "—"; }
+          if (barEl && ref.lastWidth !== "0%") { barEl.style.width = "0%"; ref.lastWidth = "0%"; }
+        }
       } else {
         const pct = clamp((sl.ttl / Math.max(0.2, sl.maxTtl)) * 100, 0, 100);
-        btn.classList.remove("is-empty");
-        btn.classList.add("is-active");
+        if (ref.lastEmpty) {
+          ref.lastEmpty = false;
+          btn.classList.remove("is-empty");
+          btn.classList.add("is-active");
+        }
         btn.classList.toggle("is-decoy", Boolean(sl.isDecoy));
         btn.classList.toggle("is-low", pct < 32);
         btn.classList.toggle("is-hint", i === hintCellIdx);
-        if (tokEl && tokEl.textContent !== sl.token) tokEl.textContent = sl.token;
-        if (barEl) barEl.style.width = `${pct.toFixed(1)}%`;
+        if (tokEl && ref.lastTok !== sl.token) { tokEl.textContent = sl.token; ref.lastTok = sl.token; }
+        const wStr = `${pct.toFixed(1)}%`;
+        if (barEl && ref.lastWidth !== wStr) { barEl.style.width = wStr; ref.lastWidth = wStr; }
       }
     }
   };

@@ -197,6 +197,18 @@ function drawTrackedText(ctx, text, x, y, tracking = 0, align = "center", outlin
   }
 }
 
+const _charWidthCache = new Map();
+function _measureCharWidth(ctx, ch) {
+  const key = `${ctx.font}\0${ch}`;
+  let w = _charWidthCache.get(key);
+  if (w === undefined) {
+    w = ctx.measureText(ch).width;
+    if (_charWidthCache.size > 2048) _charWidthCache.clear();
+    _charWidthCache.set(key, w);
+  }
+  return w;
+}
+
 /** Текст вдоль плавной дуги (эффект сегментумов/субсекторов Cartographia40K) с чёткой обводкой. */
 function drawArcedTitle(ctx, text, cx, cy, tracking = 2, curveLift = 16, outline = null, outlineW = 3.4) {
   const chars = Array.from(text);
@@ -204,7 +216,7 @@ function drawArcedTitle(ctx, text, cx, cy, tracking = 2, curveLift = 16, outline
     drawTrackedText(ctx, text, cx, cy, tracking, "center", outline, outlineW);
     return;
   }
-  const widths = chars.map(ch => ctx.measureText(ch).width);
+  const widths = chars.map(ch => _measureCharWidth(ctx, ch));
   const totalW = widths.reduce((a, b) => a + b, 0) + tracking * (chars.length - 1);
   if (totalW < 40) {
     drawTrackedText(ctx, text, cx, cy, tracking, "center", outline, outlineW);
@@ -702,11 +714,11 @@ export class HololithOverlay2D {
       }
     }
 
-    // Данные тактических слоёв (Протекторат / Ресурсы / Угрозы)
+    // Данные тактических слоёв (Протекторат / Ресурсы / Угрозы) — O(1) кэш по ревизии (без JSON.stringify в кадре)
     const ov = D.overlay || "normal";
     const protEng = getProtEng();
     const protSnap = protEng && (ov === "protectorate" || ov === "threats")
-      ? protEng.getLiveProtectorate(mergedProtectorateAtlas())
+      ? protEng.getLiveProtectorate()
       : null;
     const corridors = protSnap?.supply?.corridorRouteIds || null;
     const supBySys = protSnap?.supply?.bySystem || null;
