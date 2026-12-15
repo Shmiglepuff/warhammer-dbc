@@ -2,6 +2,8 @@
 // Корпус когитатора для окон ApplicationV2: литании, бинарный/рунный кант,
 // декоративная рамка и кнопка защиты от авто-синхронизации (lockSync) в шапке.
 
+import { getManualFieldSet, formatManualFieldLabels } from "../../helpers/item-manual-fields.mjs";
+
 export const LITANIES = Object.freeze([
   "+++ ДУХ МАШИНЫ БЛАГОСЛОВЕН +++",
   "+++ ЗНАНИЕ ЕСТЬ СИЛА · ХРАНИ ЕГО +++",
@@ -90,7 +92,13 @@ export function syncLockSyncChrome(sheet) {
   const existing = header.querySelector(":scope > .wh-lock-sync-btn");
   if (!canLock) { existing?.remove(); return; }
   const locked = Boolean(doc.getFlag?.("warhammer-dbc", "lockSync"));
-  const label = locked ? "Защищено от синхронизации" : "Защитить от авто-синхронизации";
+  const manualSet = doc.documentName === "Item" ? getManualFieldSet(doc) : new Set();
+  const manualSummary = formatManualFieldLabels(manualSet);
+  const label = locked
+    ? "Защищено от синхронизации (весь документ)"
+    : (manualSummary
+      ? `Ручные правки защищены: ${manualSummary} · Клик — заблокировать всё · Shift+клик — снять защиту полей`
+      : "Защитить от авто-синхронизации");
   const iconCls = locked ? "fa-solid fa-lock" : "fa-solid fa-lock-open";
   let btn = existing;
   if (!btn) {
@@ -102,11 +110,13 @@ export function syncLockSyncChrome(sheet) {
     if (firstCtrl) firstCtrl.before(btn);
     else header.appendChild(btn);
   }
-  btn.className = `header-control icon wh-lock-sync-btn ${iconCls}${locked ? " is-locked" : ""}`;
+  btn.className = `header-control icon wh-lock-sync-btn ${iconCls}${locked ? " is-locked" : (manualSummary ? " has-manual" : "")}`;
   btn.setAttribute("data-tooltip", label);
   btn.setAttribute("aria-label", label);
   btn.setAttribute("aria-pressed", locked ? "true" : "false");
-  btn.style.color = locked ? "var(--cog-amber, #f5b942)" : "";
+  btn.style.color = locked
+    ? "var(--cog-amber, #f5b942)"
+    : (manualSummary ? "var(--cog-green, #7ef2b8)" : "");
 
   // Синхронизируем пункт в выпадающем меню шапки, если оно уже отрендерено.
   const menuBtn = el.querySelector('.controls-dropdown [data-action="toggleLockSync"]');

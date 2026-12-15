@@ -3,6 +3,7 @@
 
 import { isManagedImg, itemIconFor } from "../../constants/item-icons.mjs";
 import { SYSTEM_DEFAULTS } from "../../data/defaults.mjs";
+import { getManualFieldSet } from "../../helpers/item-manual-fields.mjs";
 import {
   ITEM_RENAMES,
   ACTOR_SYNC_KEYS,
@@ -217,10 +218,11 @@ export function diffItemPatch(item, canonical, { renameName = false } = {}) {
   const keys = ACTOR_SYNC_KEYS[typeKey];
   if (!keys) return null;
 
+  const manualFields = getManualFieldSet(item);
   const upd = { _id: item.id ?? item._id };
   let renamed = false;
 
-  if (renameName && canonical.name && canonical.name !== item.name) {
+  if (renameName && !manualFields.has("name") && canonical.name && canonical.name !== item.name) {
     upd.name = canonical.name;
     renamed = true;
   }
@@ -230,6 +232,7 @@ export function diffItemPatch(item, canonical, { renameName = false } = {}) {
   const isBoundDaemonWeapon = item.type === "weapon" && Boolean(cur.daemonWeapon?.bound);
 
   for (const k of keys) {
+    if (manualFields.has(k)) continue;
     if (isBoundDaemonWeapon && (k === "damage" || k === "penetration" || k === "weaponProps")) {
       continue;
     }
@@ -240,6 +243,13 @@ export function diffItemPatch(item, canonical, { renameName = false } = {}) {
       continue;
     }
     if (want[k] === undefined) continue;
+    // Защита уже изменённого веса (напр. миниатюризованный Good.Q Когитатор 1 кг вместо 20 кг):
+    // если у предмета уже выставлен ненулевой вес, авто-синхронизация не сбрасывает его к библиотечному.
+    if (k === "weight") {
+      const hasCustomWeight = cur.weight !== undefined && cur.weight !== null && cur.weight !== ""
+        && Number.isFinite(Number(cur.weight)) && Number(cur.weight) > 0;
+      if (hasCustomWeight) continue;
+    }
     // Пустой ratingLabel в библиотеке vehicleTrait не должен затирать рейтинговую метку экземпляра (напр. "½" / "E").
     if (typeKey === "vehicleTrait" && k === "ratingLabel" && !String(want[k] || "").trim()) continue;
     if (!deepEqual(cur[k], want[k])) {
@@ -251,6 +261,7 @@ export function diffItemPatch(item, canonical, { renameName = false } = {}) {
   // сохраняя runtime-состояние экземпляра (status, currentRating, equipped).
   if (typeKey === "implant" && want.shield && typeof want.shield === "object") {
     for (const sk of IMPLANT_SHIELD_DEF_KEYS) {
+      if (manualFields.has(`shield.${sk}`)) continue;
       if (want.shield[sk] === undefined) continue;
       if (!deepEqual(cur.shield?.[sk], want.shield[sk])) {
         upd[`system.shield.${sk}`] = cloneVal(want.shield[sk]);
@@ -261,6 +272,7 @@ export function diffItemPatch(item, canonical, { renameName = false } = {}) {
   // Корабельные компоненты: синхронизируем только статы орудия, не затирая установленный сектор обстрела weapon.arc.
   if (typeKey === "component" && want.weapon && typeof want.weapon === "object") {
     for (const wk of COMPONENT_WEAPON_DEF_KEYS) {
+      if (manualFields.has(`weapon.${wk}`)) continue;
       if (want.weapon[wk] === undefined) continue;
       if (!deepEqual(cur.weapon?.[wk], want.weapon[wk])) {
         upd[`system.weapon.${wk}`] = cloneVal(want.weapon[wk]);
@@ -271,6 +283,7 @@ export function diffItemPatch(item, canonical, { renameName = false } = {}) {
   // Препараты: синхронизируем только статические правила зависимости, не сбрасывая addiction.isAddicted персонажа.
   if (typeKey === "drug" && want.addiction && typeof want.addiction === "object") {
     for (const dk of DRUG_ADDICTION_DEF_KEYS) {
+      if (manualFields.has(`addiction.${dk}`)) continue;
       if (want.addiction[dk] === undefined) continue;
       if (!deepEqual(cur.addiction?.[dk], want.addiction[dk])) {
         upd[`system.addiction.${dk}`] = cloneVal(want.addiction[dk]);
@@ -279,7 +292,7 @@ export function diffItemPatch(item, canonical, { renameName = false } = {}) {
   }
 
   // Оружие: если магазин уменьшился — мягко клампим magazineCur до нового magazineMax.
-  if (typeKey === "weapon" && want.magazineMax > 0) {
+  if (typeKey === "weapon" && !manualFields.has("magazineMax") && want.magazineMax > 0) {
     const curMag = Number(cur.magazineCur);
     if (Number.isFinite(curMag) && curMag > want.magazineMax) {
       upd["system.magazineCur"] = want.magazineMax;
@@ -287,7 +300,7 @@ export function diffItemPatch(item, canonical, { renameName = false } = {}) {
   }
 
   // Броня: обновляем ablative.max, не затирая уже потраченные ablative.value.
-  if (typeKey === "armor" && want.ablative !== undefined) {
+  if (typeKey === "armor" && !manualFields.has("ablative.max") && want.ablative !== undefined) {
     const wantMax = Number(want.ablative?.max) || 0;
     const curMax = Number(cur.ablative?.max) || 0;
     const curVal = Number(cur.ablative?.value) || 0;
@@ -315,7 +328,7 @@ export function diffItemPatch(item, canonical, { renameName = false } = {}) {
   // Эффекты (system.effects): для типов, у которых effects не входит в ACTOR_SYNC_KEYS
   // (пропускаем на параметрических чертах — Unnatural/Fear/Daemonic/Natural Armour).
   // Сравниваем канонически (включая очистку удалённых эффектов), а не поверхностным merge.
-  if (!("system.effects" in upd) && !keys.includes("effects") && !isParametricTrait(item)) {
+  if (!("system.effects" in upd) && !keys.includes("effects") && !manualFields.has("effects") && !isParametricTrait(item)) {
     const shouldSyncEffects = (want.effects && typeof want.effects === "object")
       || (EFFECTS_OWNER_TYPES.has(typeKey) && Boolean(SYSTEM_DEFAULTS.Item?.[typeKey]?.effects));
     if (shouldSyncEffects) {

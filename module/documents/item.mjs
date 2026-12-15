@@ -1,5 +1,7 @@
 // module/documents/item.mjs
 
+import { collectManualFieldsFromUpdate } from "../helpers/item-manual-fields.mjs";
+
 const BaseItem = globalThis.Item ?? class {};
 
 function _getProp(obj, path) {
@@ -47,6 +49,25 @@ export class WarhammerItem extends BaseItem {
   async _preUpdate(changed, options, user) {
     const allowed = await super._preUpdate?.(changed, options, user);
     if (allowed === false) return false;
+
+    // Фиксируем поля встроенного предмета актёра, изменённые игроком/ГМом вручную
+    // (вес, урон, броня, описание и т.д.), чтобы world-sync не сбрасывал их при обновлении системы.
+    const isActorItem = this.parent?.documentName === "Actor";
+    const isSystemSync = Boolean(
+      options?.whWorldSync
+      || options?.whSystemMigration
+      || options?.whAptFix
+      || options?.whSigilliteFix
+      || options?.whResetManualFields
+      || options?.whSkipManualTrack
+    );
+    if (isActorItem && !isSystemSync) {
+      const nextManual = collectManualFieldsFromUpdate(this, changed);
+      if (nextManual) {
+        _setProp(changed, "flags.warhammer-dbc.manualFields", nextManual);
+      }
+    }
+
     const changedHasRating = _getProp(changed, "system.hasRating");
     const nextHasRating = changedHasRating !== undefined
       ? Boolean(changedHasRating)

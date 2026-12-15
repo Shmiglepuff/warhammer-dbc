@@ -29,10 +29,11 @@ export async function syncActorFromLibraries(actor, {
   if (!dryRun && changed) {
     // Сначала применяем actorPatch (вкл. woundsDelta), и только потом itemUpdates (eliteMarker.wounds),
     // чтобы частичный сбой записи не мог навсегда потерять дельту Ран.
-    if (hasActorPatch) await actor.update(plan.actorPatch);
-    if (plan.itemUpdates.length) await actor.updateEmbeddedDocuments("Item", plan.itemUpdates);
-    if (plan.itemCreates.length) await actor.createEmbeddedDocuments("Item", plan.itemCreates);
-    if (plan.itemDeletes.length) await actor.deleteEmbeddedDocuments("Item", plan.itemDeletes);
+    // Помечаем обновления флагом { whWorldSync: true }, чтобы _preUpdate не записывал их в manualFields.
+    if (hasActorPatch) await actor.update(plan.actorPatch, { whWorldSync: true });
+    if (plan.itemUpdates.length) await actor.updateEmbeddedDocuments("Item", plan.itemUpdates, { whWorldSync: true });
+    if (plan.itemCreates.length) await actor.createEmbeddedDocuments("Item", plan.itemCreates, { whWorldSync: true });
+    if (plan.itemDeletes.length) await actor.deleteEmbeddedDocuments("Item", plan.itemDeletes, { whWorldSync: true });
   }
 
   if (notify) {

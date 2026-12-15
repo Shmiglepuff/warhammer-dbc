@@ -285,11 +285,16 @@ export async function runStartupSync() {
         fromVersion: prevVer,
         toVersion: curVer
       });
-      const totalErrors = (Number(seedReport.errors) || 0) + (Number(actorReport?.errors) || 0);
-      if (totalErrors === 0 && !seedReport.skippedBusy && !actorReport?.busy && !actorReport?.skippedNonActiveGM) {
+      const seedErrs = Number(seedReport.errors) || 0;
+      const actorErrs = Number(actorReport?.errors) || 0;
+      const actorFatal = actorErrs > 0 && (Number(actorReport?.actorsChecked) || 0) <= actorErrs;
+      if (seedErrs === 0 && !actorFatal && !seedReport.skippedBusy && !actorReport?.busy && !actorReport?.skippedNonActiveGM) {
         await game.settings.set(NS, "worldSyncVersion", curVer);
+        if (actorErrs > 0) {
+          console.warn(`Warhammer DBC | Автообновление v${curVer}: завершено с ${actorErrs} ошибками отдельных актёров/токенов (версия зафиксирована, чтобы не повторять прогон на каждом перезаходе).`);
+        }
       } else {
-        console.warn(`Warhammer DBC | Автообновление v${curVer} завершилось не полностью (seed=${seedReport.errors}, seedBusy=${!!seedReport.skippedBusy}, actors=${actorReport?.errors ?? 0}); worldSyncVersion не сохранён.`);
+        console.warn(`Warhammer DBC | Автообновление v${curVer} завершилось не полностью (seed=${seedErrs}, seedBusy=${!!seedReport.skippedBusy}, actors=${actorErrs}); worldSyncVersion не сохранён.`);
       }
     } catch (e) {
       console.error("Warhammer DBC | Автообновление мира при смене версии:", e);

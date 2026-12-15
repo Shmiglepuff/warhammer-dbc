@@ -63,11 +63,20 @@ export function LegacySheetMixin(Base) {
             Hooks.callAll("warhammerDBC.syncActorFromLibraries", this.document, { notify: true });
           }
         },
-        toggleLockSync: async function () {
+        toggleLockSync: async function (event) {
           const doc = this.document;
           if (!doc || !this.isEditable) return;
           if (doc.documentName !== "Actor" && doc.documentName !== "Item") return;
           if (!game.user?.isGM && !doc.isOwner) return;
+          if (event?.shiftKey && doc.documentName === "Item") {
+            const curManual = doc.getFlag?.("warhammer-dbc", "manualFields");
+            if (Array.isArray(curManual) && curManual.length) {
+              await doc.unsetFlag("warhammer-dbc", "manualFields");
+              ui.notifications?.info(`«${doc.name}»: защита ручных правок снята (при обновлении поля смогут подтянуться из библиотек).`);
+              this._syncLockSyncChrome?.();
+              return;
+            }
+          }
           const locked = Boolean(doc.getFlag?.("warhammer-dbc", "lockSync"));
           if (locked) await doc.unsetFlag("warhammer-dbc", "lockSync");
           else await doc.setFlag("warhammer-dbc", "lockSync", true);

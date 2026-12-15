@@ -576,3 +576,112 @@ test("9. planActorSync: синхронизирует структурирова�
   const second = planActorSync(actor, catalog);
   assert.equal(second.itemUpdates.length, 0);
 });
+
+test("10. Защита ручных правок (manualFields) и веса: Когитатор 1 кг вместо 20 кг и кастомные поля не сбрасываются при world-sync", async () => {
+  const { WarhammerItem } = await import("../module/documents/item.mjs");
+  const { collectManualFieldsFromUpdate, formatManualFieldLabels } = await import("../module/helpers/item-manual-fields.mjs");
+
+  const catalog = await loadCanonicalCatalog();
+
+  // 1) Регрессия: игрок изменил вес Когитатора с 20 на 1 (Good.Q миниатюризация) — _preUpdate фиксирует manualFields
+  const cogItem = new WarhammerItem();
+  cogItem.parent = { documentName: "Actor" };
+  cogItem.type = "tool";
+  cogItem.name = "Cogitator / Когитатор";
+  cogItem.system = { weight: 20, quality: "good", quantity: 1, availability: 1, description: "База" };
+  cogItem.flags = {};
+  const editPatch = { system: { weight: 1, quantity: 2, quality: "best", availability: 1 } };
+  await cogItem._preUpdate(editPatch, {}, "player1");
+  assert.deepEqual(
+    editPatch.flags?.[NS]?.manualFields,
+    ["weight"],
+    "В manualFields фиксируется только реально изменённое статическое поле weight (не quantity/quality/неизменённая availability)"
+  );
+
+  // Системный вызов world-sync (options.whWorldSync=true) НЕ записывает поля в manualFields
+  const syncPatch = { system: { description: "Новое описание из библиотеки" } };
+  await cogItem._preUpdate(syncPatch, { whWorldSync: true }, "gm1");
+  assert.equal(syncPatch.flags?.[NS]?.manualFields, undefined);
+
+  // 2) Проверка planActorSync:
+  //    a) Когитатор с уже изменённым весом 1 кг БЕЗ флага manualFields (наследие до патча) — вес 1 кг НЕ сбрасывается на 20!
+  //    b) Когитатор с manualFields=["weight"] и весом 0 кг (встроенный) — вес 0 кг НЕ сбрасывается на 20!
+  //    c) Оружие с manualFields=["damage","description"] — урон и описание игрока сохраняются, а нетронутый book обновляется!
+  const actor = {
+    name: "Техножрец-Эксплоратор",
+    type: "character",
+    system: { eliteArchetypes: [], eliteArchetype: "" },
+    items: [
+      {
+        id: "cog_legacy",
+        name: "Cogitator / Когитатор",
+        type: "tool",
+        system: { toolCategory: "general", availability: 1, weight: 1, quality: "good", book: "" }
+      },
+      {
+        id: "cog_zero",
+        name: "Cogitator / Когитатор",
+        type: "tool",
+        flags: { [NS]: { manualFields: ["weight"] } },
+        system: { toolCategory: "general", availability: 1, weight: 0, quality: "best", book: "" }
+      },
+      {
+        id: "w_custom",
+        name: "Heavy Psycannon / Тяжёлая Псипушка",
+        type: "weapon",
+        flags: { [NS]: { manualFields: ["damage", "description", "weight"] } },
+        system: {
+          weaponClass: "heavy",
+          weaponType: "exotic",
+          range: 150,
+          damage: "4d10+20",
+          weight: 5,
+          description: "Кастомная реликвия игрока",
+          book: "toad"
+        }
+      }
+    ]
+  };
+
+  const plan = planActorSync(actor, catalog);
+
+  const legacyUpd = plan.itemUpdates.find(u => u._id === "cog_legacy");
+  if (legacyUpd) {
+    assert.equal("system.weight" in legacyUpd, false, "Ретроактивная защита: ненулевой вес Когитатора (1 кг) не сбрасывается на 20 кг");
+  }
+  const zeroUpd = plan.itemUpdates.find(u => u._id === "cog_zero");
+  if (zeroUpd) {
+    assert.equal("system.weight" in zeroUpd, false, "Вес 0 кг с manualFields=['weight'] не сбрасывается на 20 кг");
+  }
+  const wUpd = plan.itemUpdates.find(u => u._id === "w_custom");
+  assert.ok(wUpd, "Нетронутые библиотечные поля оружия (book/range) продолжают обновляться");
+  assert.equal("system.damage" in wUpd, false, "Ручной урон не затирается");
+  assert.equal("system.description" in wUpd, false, "Ручное описание не затирается");
+  assert.equal("system.weight" in wUpd, false, "Ручной вес не затирается");
+  assert.equal(wUpd["system.book"], "throne", "Нетронутая книга обновилась");
+  assert.equal(wUpd["system.range"], 120, "Нетронутая дальность обновилась");
+
+  // Проверка читаемых подписей тултипа и накопления manualFields
+  assert.equal(formatManualFieldLabels(["weight", "damage"]), "вес, урон");
+  const acc = collectManualFieldsFromUpdate(
+    { flags: { [NS]: { manualFields: ["weight"] } }, system: { damage: "1d10", effects: { apAll: 0 } } },
+    { "system.damage": "2d10", "system.effects.apAll": 2 }
+  );
+  assert.deepEqual(acc, ["damage", "effects", "weight"]);
+
+  // Проверка, что syncActorFromLibraries передаёт { whWorldSync: true } в updateEmbeddedDocuments
+  let capturedOpts = null;
+  const mockActor = {
+    name: "Тест опций",
+    type: "character",
+    isOwner: true,
+    system: { eliteArchetypes: [], eliteArchetype: "" },
+    items: [actor.items[2]],
+    async update() {},
+    async updateEmbeddedDocuments(_type, _upds, opts) { capturedOpts = opts; },
+    async createEmbeddedDocuments() {},
+    async deleteEmbeddedDocuments() {}
+  };
+  await syncActorFromLibraries(mockActor, { catalog, notify: false });
+  assert.equal(capturedOpts?.whWorldSync, true, "world-sync обязан помечать свои обновления { whWorldSync: true }");
+});
