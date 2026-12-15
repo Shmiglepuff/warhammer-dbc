@@ -10,7 +10,7 @@ import {
 import { ptsAttr, dist, inPoly, smoothPath, placeArea, bbox, hashStr } from "./geometry.mjs";
 import { getProtEng } from "./protectorate-tab.mjs";
 import {
-  STAR_SCALE, STAR_BRIGHT, ZONE_ART, WARPSTORM_VARIANTS, NEBULA_VARIANTS, XENOS_VARIANTS, ROLE_ART, MAP_ART, starAnimUrl,
+  STAR_SCALE, STAR_BRIGHT, ZONE_ART, WARPSTORM_VARIANTS, NEBULA_VARIANTS, XENOS_VARIANTS, TERRITORY_VARIANTS, ROLE_ART, MAP_ART, starAnimUrl,
   svgScale, routeCurve, warpRoutePaths, sampleRouteBoxes, astrolabeAvoidBoxes, buildMapBackdrop, applyMapParallax
 } from "./map-backdrop.mjs";
 
@@ -171,6 +171,25 @@ export function renderMap(el, ctx) {
       return `<g class="sx-zone z-void ${isSel("zone", z.id) ? "sel" : ""} ${z.gmOnly ? "gmonly" : ""}" data-k="zone" data-id="${z.id}" style="--c:${z.color || kd.color}">
         <image class="zone-art void-art" opacity="${artOp}" href="${ZONE_ART.void}" x="${(cx - vw / 2).toFixed(1)}" y="${(cy - vh / 2).toFixed(1)}" width="${vw.toFixed(1)}" height="${vh.toFixed(1)}" preserveAspectRatio="xMidYMid meet" transform="rotate(${vRot} ${cx.toFixed(1)} ${cy.toFixed(1)})"/>
         <path class="void-cordon" d="${d}"/>
+        <path class="body" d="${d}"/></g>`;
+    }
+
+    if (z.kind === "territory") {
+      const zCol = z.color || kd.color;
+      const tArt = (z.variant && z.variant !== "none") ? TERRITORY_VARIANTS[z.variant]?.art : "";
+      const fillOp = Math.max(0.025, Math.min(0.28, 0.068 * zDens)).toFixed(3);
+      const borderOp = Math.max(0.35, Math.min(0.95, 0.48 + zDens * 0.34)).toFixed(2);
+      let emblemSvg = "";
+      if (tArt) {
+        const side = Math.max(64, Math.min(bw, bh) * 0.52);
+        xenosAnchor.set(z.id, { cx, cy, r: side * 0.48, kind: "territory", color: zCol, owner: String(z.owner || "").trim() });
+        emblemSvg = `<image class="zone-art territory-emblem" href="${tArt}" x="${(cx - side / 2).toFixed(1)}" y="${(cy - side / 2).toFixed(1)}" width="${side.toFixed(1)}" height="${side.toFixed(1)}" preserveAspectRatio="xMidYMid meet"/>`;
+      }
+      return `<g class="sx-zone z-territory ${isSel("zone", z.id) ? "sel" : ""} ${z.gmOnly ? "gmonly" : ""}" data-k="zone" data-id="${z.id}" style="--c:${zCol};--tf-op:${fillOp};--tb-op:${borderOp}">
+        <path class="territory-fill" d="${d}"/>
+        <path class="territory-glow" d="${d}"/>
+        <path class="territory-border" d="${d}"/>
+        ${emblemSvg}
         <path class="body" d="${d}"/></g>`;
     }
 
@@ -515,11 +534,18 @@ export function renderMap(el, ctx) {
       const xRect = [xa.cx - w / 2, ly - h, xa.cx + w / 2, ly + 2 * k];
       boxes.push(xRect);
       areaAvoid.push(xRect);
-      areaSvg.push(`<text class="sx-zone-name z-xenos ${isSel("zone", z.id) ? "sel" : ""}" x="${xa.cx.toFixed(1)}" y="${ly.toFixed(1)}" style="font-size:${zFs.toFixed(2)}px;--c:${kd.color}" data-k="zone" data-id="${z.id}">${esc(zName)}</text>`);
+      const zCls = xa.kind === "territory" ? "z-territory" : "z-xenos";
+      const zLblCol = xa.color || z.color || kd.color;
+      areaSvg.push(`<text class="sx-zone-name ${zCls} ${isSel("zone", z.id) ? "sel" : ""}" x="${xa.cx.toFixed(1)}" y="${ly.toFixed(1)}" style="font-size:${zFs.toFixed(2)}px;--c:${zLblCol}" data-k="zone" data-id="${z.id}">${esc(zName)}</text>`);
+      if (xa.owner) {
+        const oFs = (zFs * 0.72).toFixed(2);
+        areaSvg.push(`<text class="sx-zone-owner" x="${xa.cx.toFixed(1)}" y="${(ly + zFs * 1.05).toFixed(1)}" style="font-size:${oFs}px;--c:${zLblCol}" data-k="zone" data-id="${z.id}">${esc(xa.owner)}</text>`);
+      }
       continue;
     }
     const zTitle = z.name || kd.label;
-    putArea(`sx-zone-name z-${z.kind} ${isSel("zone", z.id) ? "sel" : ""}`, zTitle, z.poly, kd.color, 13, 8.5, 0.72, { k: "zone", id: z.id });
+    const zCol = z.color || kd.color;
+    putArea(`sx-zone-name z-${z.kind} ${isSel("zone", z.id) ? "sel" : ""}`, zTitle, z.poly, zCol, z.kind === "territory" ? 14 : 13, 8.5, 0.72, { k: "zone", id: z.id });
   }
   const labels = A.labels.filter(vis).map(l => {
     const lFs = (l.size || 20) * Math.max(1, k * 0.78);

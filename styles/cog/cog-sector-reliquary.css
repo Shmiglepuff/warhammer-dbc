@@ -1330,6 +1330,98 @@ body:has(#wh-sector.open) :is(#context-menu, .wh-extr-menu) {
   border: 1.2px dashed #d47a44 !important;
 }
 
+/* Территория (протектораты, дома, ордены, организации) — благородная сплошная имперская межа */
+#wh-sector .sx-zone.z-territory .territory-fill {
+  fill: var(--c, #d4a84f);
+  fill-opacity: var(--tf-op, 0.068);
+  stroke: none;
+  pointer-events: none;
+  transition: fill-opacity 0.18s ease;
+}
+#wh-sector .sx-zone.z-territory .territory-glow {
+  fill: none;
+  stroke: var(--c, #d4a84f);
+  stroke-width: 4.5px;
+  stroke-opacity: 0.18;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+  transition: stroke-opacity 0.18s ease;
+}
+#wh-sector .sx-zone.z-territory .territory-border {
+  fill: none;
+  stroke: var(--c, #d4a84f);
+  stroke-width: 1.45px;
+  stroke-opacity: var(--tb-op, 0.80);
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+  transition: stroke-opacity 0.18s ease, stroke-width 0.18s ease;
+}
+#wh-sector .sx-zone.z-territory .zone-art.territory-emblem {
+  opacity: 0.28;
+  transition: opacity 0.2s ease, filter 0.2s ease;
+}
+#wh-sector .sx-zone.z-territory .body {
+  fill: transparent;
+  stroke: var(--c, #d4a84f);
+  stroke-opacity: 0;
+  stroke-width: 1.2px;
+  pointer-events: all;
+}
+#wh-sector.is-edit .sx-zone.z-territory .body {
+  stroke-opacity: 0.50;
+}
+#wh-sector .sx-zone.z-territory:hover .territory-fill,
+#wh-sector .sx-zone.z-territory.hover .territory-fill,
+#wh-sector .sx-zone.z-territory.sel .territory-fill {
+  fill-opacity: 0.15;
+}
+#wh-sector .sx-zone.z-territory:hover .territory-glow,
+#wh-sector .sx-zone.z-territory.hover .territory-glow,
+#wh-sector .sx-zone.z-territory.sel .territory-glow {
+  stroke-opacity: 0.36;
+}
+#wh-sector .sx-zone.z-territory:hover .territory-border,
+#wh-sector .sx-zone.z-territory.hover .territory-border,
+#wh-sector .sx-zone.z-territory.sel .territory-border {
+  stroke-opacity: 0.98;
+  stroke-width: 2.1px;
+}
+#wh-sector .sx-zone.z-territory:hover .zone-art.territory-emblem,
+#wh-sector .sx-zone.z-territory.hover .zone-art.territory-emblem,
+#wh-sector .sx-zone.z-territory.sel .zone-art.territory-emblem {
+  opacity: 0.56;
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--c, #d4a84f) 46%, transparent));
+}
+#wh-sector .sx-zone-name.z-territory {
+  font-style: normal;
+  font-variant: small-caps;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  fill: color-mix(in srgb, var(--c, #d4a84f) 84%, #ffffff);
+  opacity: 0.90;
+}
+#wh-sector .sx-zone-owner {
+  text-anchor: middle;
+  font-family: var(--f-ui, sans-serif);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  fill: color-mix(in srgb, var(--c, #d4a84f) 76%, #ffffff);
+  opacity: 0.78;
+  paint-order: stroke;
+  stroke: rgba(2, 4, 10, 0.92);
+  stroke-width: 2.6px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+#wh-sector .sx-leg-sec .lg-zone.lg-territory {
+  background: color-mix(in srgb, var(--c, #d4a84f) 20%, transparent) !important;
+  border: 1.5px solid var(--c, #d4a84f) !important;
+  box-shadow: 0 0 5px color-mix(in srgb, var(--c, #d4a84f) 40%, transparent);
+}
+
 /* Территория ксеносов — мягкая призрачная туманность и сдержанный картографический водяной знак фракции */
 #wh-sector .sx-zone.z-xenos .xenos-mist {
   opacity: 0.28;
@@ -2606,6 +2698,9 @@ html.wh-anim-off #wh-sector :is(
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
+}
+#wh-sector .sx-tool-chips.is-grid .sx-tchip[data-kind="territory"] {
+  grid-column: 1 / -1;
 }
 #wh-sector .sx-tchip em {
   margin-left: auto;

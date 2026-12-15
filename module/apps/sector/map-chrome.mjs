@@ -16,7 +16,7 @@ const LAYER_OPTS = [
   ["routes",     "Варп-маршруты",    "fa-route"],
   ["labels",     "Подписи и титры",  "fa-font"],
   ["subsectors", "Субсекторы",       "fa-vector-square"],
-  ["zones",      "Зоны и разломы",   "fa-hurricane"],
+  ["zones",      "Зоны и территории", "fa-hurricane"],
   ["grid",       "Сетка астролябии", "fa-border-all"],
   ["ships",      "Корабли флота",    "fa-shuttle-space"]
 ];
@@ -145,17 +145,18 @@ export function renderTools(ctx = null) {
     </div>` : "";
 
   const zDens = Number.isFinite(Number(D.zoneDensity)) ? Math.max(0.15, Math.min(2.2, Number(D.zoneDensity))) : 1.0;
+  const isTerrBrush = D.zoneKind === "territory";
   const zoneSub = D.tool === "zone"
     ? `<div class="sx-ed-sub">
         <small>Тип зоны</small>
-        <div class="sx-tool-chips is-grid">${Object.entries(ZONE_KINDS).map(([k, z]) => `<a class="sx-tchip ${D.zoneKind === k ? "on" : ""}" data-act="set-zone-kind" data-kind="${esc(k)}" style="--c:${z.color}" data-tooltip="${esc(z.label)}"><i class="fa-solid ${z.icon}"></i><span>${esc(z.short || z.label)}</span></a>`).join("")}</div>
+        <div class="sx-tool-chips is-grid">${Object.entries(ZONE_KINDS).map(([k, z]) => `<a class="sx-tchip ${D.zoneKind === k ? "on" : ""}" data-act="set-zone-kind" data-kind="${esc(k)}" style="--c:${z.color}" data-tooltip="${esc(k === "territory" ? "Территория (протектораты, дома, ордены, организации)" : z.label)}"><i class="fa-solid ${z.icon}"></i><span>${esc(z.short || z.label)}</span></a>`).join("")}</div>
         <div class="sx-ed-width sx-ed-dens">
-          <div class="sx-ed-wrow"><span>Плотность шторма</span><b>${Math.round(zDens * 100)}%</b></div>
+          <div class="sx-ed-wrow"><span>${isTerrBrush ? "Насыщенность границ" : "Плотность шторма"}</span><b>${Math.round(zDens * 100)}%</b></div>
           <input type="range" data-act="zone-density" min="0.15" max="2.2" step="0.05" value="${zDens.toFixed(2)}"/>
           <div class="sx-ed-wpresets">
-            <a class="${zDens <= 0.5 ? "on" : ""}" data-act="set-zone-density" data-scope="brush" data-d="0.35">Дымка</a>
+            <a class="${zDens <= 0.5 ? "on" : ""}" data-act="set-zone-density" data-scope="brush" data-d="0.35">${isTerrBrush ? "Тонкая" : "Дымка"}</a>
             <a class="${zDens > 0.5 && zDens <= 1.3 ? "on" : ""}" data-act="set-zone-density" data-scope="brush" data-d="1.00">Норма</a>
-            <a class="${zDens > 1.3 ? "on" : ""}" data-act="set-zone-density" data-scope="brush" data-d="1.75">Буря</a>
+            <a class="${zDens > 1.3 ? "on" : ""}" data-act="set-zone-density" data-scope="brush" data-d="1.75">${isTerrBrush ? "Яркая" : "Буря"}</a>
           </div>
         </div>
       </div>`
@@ -363,7 +364,10 @@ export function renderLegend() {
     ["xenos",    "Ксеносы"],
     ...(game.user?.isGM ? [["chaos", "Скверна (ГМ)"]] : [])
   ].map(([k, l]) => `<span><img class="lg-role-art" src="${esc(ROLE_ART[k])}" alt=""/>${l}</span>`).join("");
-  const zones = Object.entries(ZONE_KINDS).map(([k, z]) => `<span><i class="lg-zone${k === "void" ? " lg-void" : (k === "hazard" ? " lg-hazard" : "")}" style="--c:${z.color}"></i>${z.label}</span>`).join("");
+  const zones = Object.entries(ZONE_KINDS).map(([k, z]) => {
+    const cls = k === "void" ? " lg-void" : (k === "hazard" ? " lg-hazard" : (k === "territory" ? " lg-territory" : ""));
+    return `<span><i class="lg-zone${cls}" style="--c:${z.color}"></i>${z.label}</span>`;
+  }).join("");
   return `<a class="sx-leg-btn ${D.legend ? "on" : ""}" data-act="legend"><i class="fa-solid fa-scroll"></i>Условные обозначения<i class="fa-solid ${D.legend ? "fa-chevron-down" : "fa-chevron-up"}"></i></a>
     ${D.legend ? `<div class="sx-leg-body">
       <div class="sx-leg-sec"><b>Светила</b>${stars}</div>

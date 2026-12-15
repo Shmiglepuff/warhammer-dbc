@@ -50,6 +50,10 @@ export const PALETTE = [
 ];
 
 export const ZONE_PALETTE = [
+  { hex: "#d4a84f", label: "Золото Протектората" },
+  { hex: "#2fa874", label: "Изумруд дома" },
+  { hex: "#4d82c8", label: "Кобальт ордена" },
+  { hex: "#c9be9c", label: "Кость Экклезиархии" },
   { hex: "#9844e8", label: "Фиолет Имматериума" },
   { hex: "#d6366e", label: "Багровый Цикатрикс" },
   { hex: "#3aa4d8", label: "Ионная лазурь" },
@@ -66,7 +70,8 @@ export const ZONE_KINDS = {
   void:      { label: "Мёртвая пустота",     short: "Пустота",         color: "#6c7686", icon: "fa-circle-half-stroke" },
   xenos:     { label: "Территория ксеносов", short: "Ксеносы",         color: "#58b848", icon: "fa-dragon" },
   chaos:     { label: "Владения Хаоса",      short: "Хаос",            color: "#c8242e", icon: "fa-skull" },
-  hazard:    { label: "Запретная зона",      short: "Карантин",        color: "#d88a28", icon: "fa-triangle-exclamation" }
+  hazard:    { label: "Запретная зона",      short: "Карантин",        color: "#d88a28", icon: "fa-triangle-exclamation" },
+  territory: { label: "Территория",          short: "Территория",      color: "#d4a84f", icon: "fa-flag" }
 };
 
 export const ROUTE_KINDS = {
@@ -81,7 +86,7 @@ export const TOOLS = [
   { key: "erase",     group: "main", keycap: "X", icon: "fa-eraser",        short: "Ластик",    label: "Удалить любой объект по клику (X)" },
   { key: "system",    group: "main", keycap: "S", icon: "fa-sun",           short: "Система",   label: "Создать или поставить звёздную систему на карту (S)" },
   { key: "route",     group: "main", keycap: "R", icon: "fa-route",         short: "Маршрут",   label: "Соединить две системы варп-маршрутом (R)" },
-  { key: "zone",      group: "main", keycap: "Z", icon: "fa-hurricane",     short: "Зона",      label: "Нарисовать варп-шторм, туманность, пустоту, ксено-зону (Z)" },
+  { key: "zone",      group: "main", keycap: "Z", icon: "fa-hurricane",     short: "Зона",      label: "Нарисовать варп-шторм, туманность, территорию, пустоту, ксено-зону (Z)" },
   { key: "subsector", group: "main", keycap: "U", icon: "fa-vector-square", short: "Субсектор", label: "Нарисовать область субсектора (U)" },
   { key: "sector",    group: "main", keycap: "B", icon: "fa-draw-polygon",  short: "Сектор",    label: "Нарисовать внешнюю границу сектора (B)" },
   { key: "label",     group: "main", keycap: "T", icon: "fa-font",          short: "Подпись",   label: "Поставить текстовую пометку на карту (T)" }

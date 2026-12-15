@@ -11,7 +11,7 @@ import { dist, inPoly, bbox } from "./geometry.mjs";
 import { warpRouteArchHeight } from "./warp-routes-gl.mjs";
 import { sectorBodyScreenRadius } from "./sector-bodies-gl.mjs";
 import { hexToRgba, resolveActiveEra, resolveEraNodeState } from "./holo-visual.mjs";
-import { routeCurve, XENOS_VARIANTS } from "./map-backdrop.mjs";
+import { routeCurve, XENOS_VARIANTS, TERRITORY_VARIANTS } from "./map-backdrop.mjs";
 import { getProtEng } from "./protectorate-tab.mjs";
 import { strokeToRibbonPoly, ellipseToPoly, polyCentroid, translatePoly } from "./editor-shapes.mjs";
 
@@ -779,12 +779,24 @@ export class HololithOverlay2D {
         const cx = (b.x + b.x2) * 0.5, cy = (b.y + b.y2) * 0.5;
         const cp = cam.projectAtlas(cx, cy, 0);
 
-        const showBorder = hi || ed || z.kind === "hazard" || z.kind === "xenos" || z.kind === "void";
+        const showBorder = hi || ed || z.kind === "hazard" || z.kind === "xenos" || z.kind === "void" || z.kind === "territory";
         if (showBorder) {
           ctx.save();
           ctx.beginPath();
           if (traceProjectedPoly(ctx, cam, z.poly, true)) {
-            if (z.kind === "hazard") {
+            if (z.kind === "territory") {
+              const zDens = Number.isFinite(Number(z.density)) ? clamp(Number(z.density), 0.15, 2.2) : 1.0;
+              ctx.fillStyle = hexToRgba(zCol, clamp((hi ? 0.14 : 0.062) * zDens, 0.02, 0.28));
+              ctx.fill();
+              ctx.lineJoin = "round";
+              ctx.setLineDash([]);
+              ctx.strokeStyle = hexToRgba(zCol, clamp((hi ? 0.34 : 0.18) * Math.min(1.5, zDens), 0.08, 0.45));
+              ctx.lineWidth = hi ? 5.2 : 3.6;
+              ctx.stroke();
+              ctx.strokeStyle = hexToRgba(zCol, clamp(hi ? 0.96 : 0.78 * Math.min(1.25, 0.55 + zDens * 0.45), 0.35, 0.98));
+              ctx.lineWidth = hi ? 2.1 : 1.45;
+              ctx.stroke();
+            } else if (z.kind === "hazard") {
               ctx.fillStyle = hexToRgba(zCol, hi ? 0.16 : 0.07);
               ctx.fill();
               ctx.strokeStyle = hexToRgba(zCol, hi ? 0.92 : 0.62);
@@ -820,6 +832,16 @@ export class HololithOverlay2D {
           if (img) {
             ctx.save();
             ctx.globalAlpha = hi ? 0.92 : 0.72;
+            ctx.drawImage(img, cp.x - sz * 0.5, cp.y - sz * 0.5, sz, sz);
+            ctx.restore();
+          }
+        } else if (z.kind === "territory" && cp.visible && z.variant && z.variant !== "none") {
+          const tArt = TERRITORY_VARIANTS[z.variant]?.art;
+          const img = tArt ? this._getImage(tArt) : null;
+          const sz = clamp(Math.min(b.x2 - b.x, b.y2 - b.y) * cp.scale * 0.36, 20, 56);
+          if (img) {
+            ctx.save();
+            ctx.globalAlpha = hi ? 0.62 : 0.34;
             ctx.drawImage(img, cp.x - sz * 0.5, cp.y - sz * 0.5, sz, sz);
             ctx.restore();
           }
@@ -1765,20 +1787,30 @@ export class HololithOverlay2D {
         const cp = cam.projectAtlas((b.x + b.x2) * 0.5, (b.y + b.y2) * 0.5, 0);
         if (!cp.visible) continue;
         const zCol = z.color || kd.color;
+        const isTerr = z.kind === "territory";
+        const hasTerrEmblem = isTerr && Boolean(z.variant && z.variant !== "none" && TERRITORY_VARIANTS[z.variant]?.art);
+        const ownerTxt = isTerr ? String(z.owner || "").trim() : "";
         ctx.save();
-        const fs = clamp(10.2 * Math.pow(cp.scale * 1.4, 0.22), 9.2, 12.6);
-        const fontStr = `700 ${fs.toFixed(1)}px ${FONT_MONO}`;
+        const fs = clamp((isTerr ? 11.2 : 10.2) * Math.pow(cp.scale * 1.4, 0.22), isTerr ? 9.8 : 9.2, isTerr ? 14.2 : 12.6);
+        const fontStr = `700 ${fs.toFixed(1)}px ${isTerr ? FONT_DISPLAY : FONT_MONO}`;
         ctx.font = fontStr;
         const txt = zTitle.toUpperCase();
-        const track = fs * 0.16;
+        const track = fs * (isTerr ? 0.14 : 0.16);
         const tw = this._measureText(ctx, txt, fontStr) + Math.max(0, txt.length - 1) * track + 12;
-        const baseY = z.kind === "xenos" ? cp.y - clamp((b.y2 - b.y) * cp.scale * 0.30, 22, 46) : cp.y;
-        const [lx, ly] = placeAreaTitle(cp.x, baseY, tw, fs + 8, 24, 34);
+        const baseY = (z.kind === "xenos" || hasTerrEmblem) ? cp.y - clamp((b.y2 - b.y) * cp.scale * (hasTerrEmblem ? 0.24 : 0.30), 20, 46) : cp.y;
+        const boxH = ownerTxt ? fs * 2.0 + 10 : fs + 8;
+        const [lx, ly] = placeAreaTitle(cp.x, baseY, tw, boxH, 24, 34);
         ctx.textBaseline = "middle";
         ctx.fillStyle = hi ? "#ffffff" : liftReadableHex(z.kind === "void" ? (isCoolTheme ? "#c2daf4" : "#d6cbb4") : zCol, isCoolTheme ? 0.72 : 0.64, isCoolTheme);
         ctx.globalAlpha = zAlpha;
         drawTrackedText(ctx, txt, lx, ly, track, "center", "rgba(2, 4, 10, 0.97)", 4.4);
-        this.hits.zoneLabels.push({ k: "zone", id: z.id, x1: lx - tw * 0.5, y1: ly - fs * 0.6, x2: lx + tw * 0.5, y2: ly + fs * 0.6 });
+        if (ownerTxt) {
+          const ofs = clamp(fs * 0.72, 8.0, 10.2);
+          ctx.font = `600 ${ofs.toFixed(1)}px ${FONT_UI}`;
+          ctx.globalAlpha = zAlpha * (hi ? 0.95 : 0.80);
+          drawTrackedText(ctx, ownerTxt.toUpperCase(), lx, ly + fs * 0.95, ofs * 0.12, "center", "rgba(2, 4, 10, 0.95)", 3.2);
+        }
+        this.hits.zoneLabels.push({ k: "zone", id: z.id, x1: lx - tw * 0.5, y1: ly - fs * 0.6, x2: lx + tw * 0.5, y2: ly + (ownerTxt ? fs * 1.45 : fs * 0.6) });
         ctx.restore();
       }
     }

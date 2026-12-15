@@ -5,7 +5,7 @@ import { esc } from "../../helpers/html.mjs";
 import {
   NS, W, H, PALETTE, ZONE_KINDS, CANVAS_PRESETS, MIN_W, MAX_W, MIN_H, MAX_H, atlasRaw
 } from "./state-storage.mjs";
-import { NEBULA_VARIANTS, XENOS_VARIANTS } from "./map-backdrop.mjs";
+import { NEBULA_VARIANTS, XENOS_VARIANTS, TERRITORY_VARIANTS } from "./map-backdrop.mjs";
 
 /**
  * Оборачивает DOM-обработчик (синхронный или async): синхронная часть выполняется немедленно
@@ -42,7 +42,9 @@ export async function promptRegion(kind, { defaultKind = "warpstorm" } = {}) {
       ${kind === "zone" ? `<label>Тип<select name="kind">${Object.entries(ZONE_KINDS).map(([k, d]) => `<option value="${esc(k)}" ${k === initZoneKind ? "selected" : ""}>${esc(d.label)}</option>`).join("")}</select></label>
         <label class="sx-dlg-nebvar" style="display:none">Вид туманности<select name="nebVariant">${Object.entries(NEBULA_VARIANTS).map(([vk, vd]) => `<option value="${esc(vk)}">${esc(vd.label)}</option>`).join("")}</select></label>
         <label class="sx-dlg-xenosvar" style="display:none">Символ фракции ксеносов<select name="xenosVariant">${Object.entries(XENOS_VARIANTS).map(([vk, vd]) => `<option value="${esc(vk)}">${esc(vd.label)}</option>`).join("")}</select></label>
-        <label class="sx-dlg-check"><input type="checkbox" name="gmOnly" checked/> Скрыть от игроков</label>`
+        <label class="sx-dlg-terrvar" style="display:none">Владелец / организация<input type="text" name="owner" placeholder="Протекторат, династия, орден, гильдия…"/></label>
+        <label class="sx-dlg-terrvar" style="display:none">Герб территории<select name="terrVariant">${Object.entries(TERRITORY_VARIANTS).map(([vk, vd]) => `<option value="${esc(vk)}">${esc(vd.label)}</option>`).join("")}</select></label>
+        <label class="sx-dlg-check"><input type="checkbox" name="gmOnly" ${initZoneKind === "territory" ? "" : "checked"}/> Скрыть от игроков</label>`
         : kind === "subsector" ? `<label>Цвет<input type="color" name="color" value="${esc(color)}"/></label>` : ""}
       ${kind === "subsector" ? `<p class="sx-dlg-hint">Совпадающее имя свяжет контур с существующим регионом систем.</p>` : ""}
     </div>`;
@@ -56,9 +58,11 @@ export async function promptRegion(kind, { defaultKind = "warpstorm" } = {}) {
       const kSel = root?.querySelector?.('select[name="kind"]');
       const vRow = root?.querySelector?.(".sx-dlg-nebvar");
       const xRow = root?.querySelector?.(".sx-dlg-xenosvar");
+      const tRows = root?.querySelectorAll?.(".sx-dlg-terrvar") || [];
       const sync = () => {
         if (vRow && kSel) vRow.style.display = kSel.value === "nebula" ? "" : "none";
         if (xRow && kSel) xRow.style.display = kSel.value === "xenos" ? "" : "none";
+        for (const r of tRows) r.style.display = kSel?.value === "territory" ? "" : "none";
       };
       kSel?.addEventListener("change", sync);
       sync();
@@ -72,7 +76,9 @@ export async function promptRegion(kind, { defaultKind = "warpstorm" } = {}) {
           color: btn.form.elements.color?.value,
           kind: k,
           variant: k === "nebula" ? (btn.form.elements.nebVariant?.value || "ion")
-            : k === "xenos" ? (btn.form.elements.xenosVariant?.value || "ordo") : "",
+            : k === "xenos" ? (btn.form.elements.xenosVariant?.value || "ordo")
+            : k === "territory" ? (btn.form.elements.terrVariant?.value || "none") : "",
+          owner: k === "territory" ? (btn.form.elements.owner?.value?.trim() || "") : "",
           gmOnly: btn.form.elements.gmOnly?.checked
         };
       }

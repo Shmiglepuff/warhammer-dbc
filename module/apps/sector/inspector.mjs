@@ -19,7 +19,7 @@ import {
 import { inPoly, dist, bbox } from "./geometry.mjs";
 import { travelEstimate, regionList, activeCommandShip } from "./systems-ctx.mjs";
 import { worldJournals } from "./journal-import.mjs";
-import { starAnimUrl, NEBULA_VARIANTS, XENOS_VARIANTS } from "./map-backdrop.mjs";
+import { starAnimUrl, NEBULA_VARIANTS, XENOS_VARIANTS, TERRITORY_VARIANTS } from "./map-backdrop.mjs";
 import { VISUAL_PRESETS, ERA_STATUS_META, resolveVisualPalette, resolveActiveEra, resolveEraNodeState } from "./holo-visual.mjs";
 import {
   renderClearanceBar, renderPlanetHero3D, renderMetaGrid, renderLoreProse,
@@ -118,15 +118,18 @@ function inspOverview(ctx) {
   }).join("");
   const zoneRowsHtml = list => list.map(z => {
     const kd = ZONE_KINDS[z.kind] || ZONE_KINDS.hazard;
+    const ownerBit = z.kind === "territory" && z.owner ? ` · ${z.owner}` : "";
     return ixRow({
-      icon: `<i class="fa-solid ${kd.icon}" style="color:${kd.color}"></i>`,
+      icon: `<i class="fa-solid ${kd.icon}" style="color:${z.color || kd.color}"></i>`,
       name: z.name || kd.label,
-      meta: `${kd.label}${z.gmOnly ? " · ГМ" : ""}`,
+      meta: `${kd.label}${ownerBit}${z.gmOnly ? " · ГМ" : ""}`,
       data: { pick: "zone", id: z.id }
     });
   }).join("");
   const visZones = (A.zones || []).filter(z => isGM || !z.gmOnly)
     .slice().sort((a, b) => (a.name || "").localeCompare(b.name || "", "ru"));
+  const visTerritories = visZones.filter(z => z.kind === "territory");
+  const visHazZones = visZones.filter(z => z.kind !== "territory");
   const empty = !A.sectors.length && !A.subsectors.length && !placed.length;
   const protOn = isProtectorateEnabled();
   const tabMain = `
@@ -140,7 +143,8 @@ function inspOverview(ctx) {
     ].filter(Boolean))}
     ${ixSec("Присутствие", presence)}
     ${ixSec("Субсекторы", subCards ? `<div class="ix-cards">${subCards}</div>` : ixNote("Субсекторы не нанесены."))}
-    ${visZones.length ? ixSec("Космические зоны и угрозы", zoneRowsHtml(visZones), String(visZones.length)) : ""}`;
+    ${visTerritories.length ? ixSec("Территории и владения", zoneRowsHtml(visTerritories), String(visTerritories.length)) : ""}
+    ${visHazZones.length ? ixSec("Космические зоны и угрозы", zoneRowsHtml(visHazZones), String(visHazZones.length)) : ""}`;
   // Системы — группами по субсекторам, с поиском
   const groups = {};
   const q = (D.ixq || "").trim().toLowerCase();
@@ -496,12 +500,15 @@ function inspRegion(r, kind, ctx) {
       || z.poly.some(pt => inPoly(pt, r.poly))
       || r.poly.some(pt => inPoly(pt, z.poly));
   });
-  const regZonesHtml = regZones.map(z => {
+  const regTerrs = regZones.filter(z => z.kind === "territory");
+  const regHazZones = regZones.filter(z => z.kind !== "territory");
+  const fmtRegZoneRows = list => list.map(z => {
     const kd = ZONE_KINDS[z.kind] || ZONE_KINDS.hazard;
+    const ownerBit = z.kind === "territory" && z.owner ? ` · ${z.owner}` : "";
     return ixRow({
-      icon: `<i class="fa-solid ${kd.icon}" style="color:${kd.color}"></i>`,
+      icon: `<i class="fa-solid ${kd.icon}" style="color:${z.color || kd.color}"></i>`,
       name: z.name || kd.label,
-      meta: `${kd.label}${z.gmOnly ? " · ГМ" : ""}`,
+      meta: `${kd.label}${ownerBit}${z.gmOnly ? " · ГМ" : ""}`,
       data: { pick: "zone", id: z.id }
     });
   }).join("");
@@ -509,7 +516,8 @@ function inspRegion(r, kind, ctx) {
     ${r.desc ? `<div class="sx-desc">${esc(r.desc)}</div>` : ixNote(isGM ? "Описания нет — его можно написать в «Редакторе карты»." : "Картографы не оставили пояснений.")}
     ${ixKpis([{ v: inside.length, l: plural(inside.length, "система", "системы", "систем") }, { v: hab, l: "обитаемых" }, { v: inside.filter(s => s.prot).length, l: "протекторат" }])}
     ${ixSec("Ключевые миры", keys.map(s => sysRow(s, esc(STAR_CLASSES[s.starClass] || ""))).join(""))}
-    ${regZones.length ? ixSec("Космические зоны и угрозы", regZonesHtml, String(regZones.length)) : ""}
+    ${regTerrs.length ? ixSec("Территории и владения", fmtRegZoneRows(regTerrs), String(regTerrs.length)) : ""}
+    ${regHazZones.length ? ixSec("Космические зоны и угрозы", fmtRegZoneRows(regHazZones), String(regHazZones.length)) : ""}
     ${ixSec("Ресурсы", Object.keys(res).length ? resChips(res) : "", isGM ? "" : "разведанные")}`;
   const tabSys = inside.map(s => sysRow(s, s.lost ? "☠ потерян" : s.habitable ? `${s.habitable} обит.` : "")).join("") || ixNote("Систем нет.");
   const tabEdit = ed ? `
@@ -547,34 +555,41 @@ function inspZone(z, ctx) {
     nebula: "Туманность глушит авгуры и связь.",
     void: "Мёртвая пустота: ни звёзд, ни маяков.",
     xenos: "Здесь хозяйничают ксеносы.",
-    hazard: "Имперский запрет: полёты не рекомендованы."
+    hazard: "Имперский запрет: полёты не рекомендованы.",
+    territory: "Подконтрольная территория протектората, династии, ордена или организации."
   };
+  const isTerr = z.kind === "territory";
   const tabMain = `
     ${z.desc ? `<div class="sx-desc">${esc(z.desc)}</div>` : ixNote(isGM ? "Описания нет — его можно написать во вкладке «Правка»." : "Картографы не оставили пояснений.")}
     ${ixNote(`<i class="fa-solid ${kd.icon}"></i> ${RULE[z.kind] || ""}`, "rule")}
-    ${ixSec("Системы в зоне", inside.map(s => sysRow(s, "")).join(""))}`;
+    ${ixSec(isTerr ? "Системы на территории" : "Системы в зоне", inside.map(s => sysRow(s, "")).join(""))}`;
   const curCol = (z.color || kd.color || "").toLowerCase();
   const zDens = Number.isFinite(Number(z.density)) ? Math.max(0.15, Math.min(2.2, Number(z.density))) : 1.0;
-  const densLabel = (z.kind === "warpstorm" || z.kind === "chaos") ? "Плотность шторма" : (z.kind === "nebula" ? "Плотность туманности" : "Плотность зоны");
+  const densLabel = (z.kind === "warpstorm" || z.kind === "chaos")
+    ? "Плотность шторма"
+    : (z.kind === "nebula" ? "Плотность туманности" : (isTerr ? "Насыщенность границ и заливки" : "Плотность зоны"));
+  const colLabel = isTerr ? "Цвет границ и заливки" : "Оттенок зоны (3D)";
   const zoneSwatches = `<span class="sx-colors">${ZONE_PALETTE.map(c => `<a class="${c.hex === curCol ? "on" : ""}" data-color="${c.hex}" data-f="color" style="background:${c.hex}" data-tooltip="${esc(c.label)}"></a>`).join("")}</span>`;
   const tabEdit = ed ? `
-      <label class="sx-fld"><span>Название</span><input type="text" data-f="name" value="${esc(z.name || "")}" placeholder="${kd.label}"/></label>
+      <label class="sx-fld"><span>Название</span><input type="text" data-f="name" value="${esc(z.name || "")}" placeholder="${isTerr ? "Протекторат, владения, марка…" : kd.label}"/></label>
       <label class="sx-fld"><span>Тип</span><select data-f="kind">${Object.entries(ZONE_KINDS).map(([key, d]) => `<option value="${key}" ${key === z.kind ? "selected" : ""}>${d.label}</option>`).join("")}</select></label>
-      <div class="sx-fld"><span>Оттенок зоны (3D)</span>
+      ${isTerr ? `<label class="sx-fld"><span>Владелец / организация</span><input type="text" data-f="owner" value="${esc(z.owner || "")}" placeholder="Протекторат, династия, орден, гильдия…"/></label>` : ""}
+      <div class="sx-fld"><span>${colLabel}</span>
         <div class="sx-zone-pal">${zoneSwatches}<span class="sx-vis-col"><input type="color" data-f="color" value="${esc(z.color || kd.color)}"/>${z.color ? `<a data-act="zone-color-clear" data-tooltip="Сбросить к цвету типа"><i class="fa-solid fa-rotate-left"></i></a>` : ""}</span></div>
       </div>
       <div class="sx-fld sx-zone-dens">
         <div class="sx-ed-wrow"><span>${densLabel}</span><b>${Math.round(zDens * 100)}%</b></div>
         <input type="range" data-f="density" min="0.15" max="2.2" step="0.05" value="${zDens.toFixed(2)}"/>
         <div class="sx-ed-wpresets">
-          <a class="${zDens <= 0.45 ? "on" : ""}" data-act="set-zone-density" data-d="0.35">Дымка</a>
-          <a class="${zDens > 0.45 && zDens <= 0.85 ? "on" : ""}" data-act="set-zone-density" data-d="0.70">Лёгкий</a>
+          <a class="${zDens <= 0.45 ? "on" : ""}" data-act="set-zone-density" data-d="0.35">${isTerr ? "Тонкая" : "Дымка"}</a>
+          <a class="${zDens > 0.45 && zDens <= 0.85 ? "on" : ""}" data-act="set-zone-density" data-d="0.70">${isTerr ? "Мягкая" : "Лёгкий"}</a>
           <a class="${zDens > 0.85 && zDens <= 1.35 ? "on" : ""}" data-act="set-zone-density" data-d="1.00">Норма</a>
-          <a class="${zDens > 1.35 ? "on" : ""}" data-act="set-zone-density" data-d="1.75">Буря</a>
+          <a class="${zDens > 1.35 ? "on" : ""}" data-act="set-zone-density" data-d="1.75">${isTerr ? "Яркая" : "Буря"}</a>
         </div>
       </div>
       ${z.kind === "nebula" ? `<label class="sx-fld"><span>Вид туманности</span><select data-f="variant">${Object.entries(NEBULA_VARIANTS).map(([vk, vd]) => `<option value="${vk}" ${vk === (z.variant || "ion") ? "selected" : ""}>${esc(vd.label)}</option>`).join("")}</select></label>` : ""}
       ${z.kind === "xenos" ? `<label class="sx-fld"><span>Символ фракции ксеносов</span><select data-f="variant">${Object.entries(XENOS_VARIANTS).map(([vk, vd]) => `<option value="${vk}" ${vk === (z.variant || "ordo") ? "selected" : ""}>${esc(vd.label)}</option>`).join("")}</select></label>` : ""}
+      ${isTerr ? `<label class="sx-fld"><span>Герб территории</span><select data-f="variant">${Object.entries(TERRITORY_VARIANTS).map(([vk, vd]) => `<option value="${vk}" ${vk === (z.variant || "none") ? "selected" : ""}>${esc(vd.label)}</option>`).join("")}</select></label>` : ""}
       <label class="sx-fld"><span>Описание</span><textarea data-f="desc" rows="3">${esc(z.desc || "")}</textarea></label>
       <label class="sx-check"><input type="checkbox" data-f="gmOnly" ${z.gmOnly ? "checked" : ""}/><span>Скрыть от игроков</span></label>
       ${ixNote("Тяните золотые вершины на карте, «+» на грани — добавить точку, «✥» в центре — перенести целиком, ПКМ по точке — удалить.")}
@@ -585,7 +600,9 @@ function inspZone(z, ctx) {
       </div>` : null;
   const subLbl = z.kind === "xenos"
     ? `${kd.label} · ${(XENOS_VARIANTS[z.variant] || XENOS_VARIANTS.ordo).label}`
-    : kd.label;
+    : isTerr
+      ? [kd.label, z.owner, (z.variant && z.variant !== "none") ? TERRITORY_VARIANTS[z.variant]?.label : ""].filter(Boolean).join(" · ")
+      : kd.label;
   return ixFrame({
     key: "zone", kind: "zone", accent: z.color || kd.color, crumbs: [crumbSector(ctx)],
     icon: `<span class="ix-sw" style="--c:${z.color || kd.color}"><i class="fa-solid ${kd.icon}"></i></span>`,

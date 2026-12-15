@@ -18,7 +18,8 @@ const ZONE_KIND_ID = {
   void: 2,
   nebula: 3,
   xenos: 4,
-  hazard: 5
+  hazard: 5,
+  territory: 6
 };
 
 const FULLSCREEN_VS = `#version 300 es
@@ -213,6 +214,14 @@ void main() {
           if (sdf > 0.65) continue;
 
           int kind = int(mt.x + 0.5);
+          if (kind == 6) {
+            // Территория (протекторат, дом, организация): чистая политическая граница по точному SDF полигона
+            float tIn = (1.0 - smoothstep(-0.07, 0.03, sdf)) * grazing;
+            float tRim = smoothstep(-0.20, -0.02, sdf) * (1.0 - smoothstep(0.0, 0.05, sdf)) * grazing;
+            float tStr = clamp(zDens, 0.15, 2.0);
+            zEmit += uZoneCol[z] * (tIn * 0.038 + tRim * 0.13) * tStr;
+            continue;
+          }
           if (kind == 2) {
             float vCut = isIntrinsicBh ? 0.96 : clamp(0.96 * zDens, 0.15, 0.99);
             voidCut *= 1.0 - (1.0 - smoothstep(-0.28, 0.26, sdf)) * vCut;
@@ -1048,7 +1057,7 @@ export class HololithWebGL {
         : this._zoneObbCache[i];
       const kindId = ZONE_KIND_ID[z.kind] || 5;
       const h = hashStr(z.id || z.name || String(i));
-      const col = hexToRgb01(z.color || (kindId === 1 ? "#8b2f88" : kindId === 3 ? "#3e7aa8" : kindId === 4 ? "#5a9a3c" : "#b86428"));
+      const col = hexToRgb01(z.color || (kindId === 1 ? "#8b2f88" : kindId === 3 ? "#3e7aa8" : kindId === 4 ? "#5a9a3c" : kindId === 6 ? "#d4a84f" : "#b86428"));
       const zDens = Number.isFinite(Number(z.density)) ? Math.max(0.15, Math.min(2.2, Number(z.density))) : 1.0;
       this._zoneIds[i]            = z.id || "";
       this._zonePosRad[i * 4]     = obb.cx;

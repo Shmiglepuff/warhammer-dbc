@@ -63,6 +63,18 @@ export const XENOS_VARIANTS = {
   tyranids: { label: "Тираниды (Флот-улей)",        art: `${SECTOR_ART_DIR}/xenos-tyranids.webp` }
 };
 
+export const TERRITORY_VARIANTS = {
+  none:         { label: "Без герба (только граница)",      art: "" },
+  protectorate: { label: "Протекторат / Вольный Торговец",  art: `${SECTOR_ART_DIR}/map-crest-sector.webp` },
+  imperium:     { label: "Имперский домен / Улей",          art: `${SECTOR_ART_DIR}/role-hive.webp` },
+  mechanicus:   { label: "Домен Адептус Механикус",         art: `${SECTOR_ART_DIR}/role-forge.webp` },
+  fortress:     { label: "Бастион / Астартес / Флот",       art: `${SECTOR_ART_DIR}/role-fortress.webp` },
+  ecclesiarchy: { label: "Диоцез Экклезиархии",             art: `${SECTOR_ART_DIR}/role-shrine.webp` },
+  guild:        { label: "Торговая гильдия / Верфь",        art: `${SECTOR_ART_DIR}/role-shipyard.webp` },
+  navigators:   { label: "Владения Дома Навигаторов",       art: `${SECTOR_ART_DIR}/role-beacon.webp` },
+  corsairs:     { label: "Вольница / Пираты / Картель",     art: `${SECTOR_ART_DIR}/role-pirate.webp` }
+};
+
 export const ROLE_ART = {
   forge:    `${SECTOR_ART_DIR}/role-forge.webp`,
   hive:     `${SECTOR_ART_DIR}/role-hive.webp`,

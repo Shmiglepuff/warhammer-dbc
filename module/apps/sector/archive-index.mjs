@@ -41,6 +41,7 @@ export function miniRoleSvg(role, isLost = false) {
     lost:     `<circle cx="8" cy="8" r="5" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M4.8 4.8l6.4 6.4M11.2 4.8l-6.4 6.4" stroke="currentColor" stroke-width="1.25"/>`,
     blackHole:`<ellipse cx="8" cy="8" rx="6.2" ry="2.2" transform="rotate(-18 8 8)" fill="none" stroke="currentColor" stroke-width="1.15"/><circle cx="8" cy="8" r="2.6" fill="currentColor"/>`,
     zone:     `<path d="M2.5 9.5C4 5 7 3.5 9 5.5s3.5 1 4.5-2M2.5 12c2.5-3 5-2 7-1s3.5-.5 4-2.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>`,
+    territory:`<path d="M4 2.4v11.2M4 3.2h8.6l-1.9 2.9 1.9 2.9H4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>`,
     star:     `<path d="M8 3.2L12.8 8L8 12.8L3.2 8Z" fill="none" stroke="currentColor" stroke-width="1.15"/><circle cx="8" cy="8" r="1.4" fill="currentColor"/>`
   };
   return `<svg class="ar-glyph g-${esc(k)}" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">${p[k] || p.star}</svg>`;
@@ -97,20 +98,21 @@ export function renderArchiveIndex(ctx) {
   }
   for (const z of visZones) {
     const kd = ZONE_KINDS[z.kind] || ZONE_KINDS.hazard;
+    const isTerr = z.kind === "territory";
     const nm = z.name || kd.label;
     entries.push({
       pick: "zone",
       id: z.id,
       name: nm,
-      sub: "Космические зоны и феномены",
-      role: "zone",
-      roleLabel: kd.label,
+      sub: isTerr ? "Территории и владения" : "Космические зоны и феномены",
+      role: isTerr ? "territory" : "zone",
+      roleLabel: (isTerr && z.owner) ? z.owner : kd.label,
       key: false,
       prot: false,
       lost: false,
       besieged: false,
       gmOnly: !!z.gmOnly,
-      q: `${nm} ${kd.label} зона`.toLowerCase()
+      q: `${nm} ${z.owner || ""} ${kd.label} зона${isTerr ? " территория протекторат организация владения" : ""}`.toLowerCase()
     });
   }
 
@@ -138,7 +140,7 @@ export function renderArchiveIndex(ctx) {
   });
 
   // Группировка по субсекторам с сохранением порядка из атласа
-  const subOrder = [...visSubs.map(s => s.name), "Без субсектора", "Без региона", "Космические зоны и феномены"];
+  const subOrder = [...visSubs.map(s => s.name), "Без субсектора", "Без региона", "Территории и владения", "Космические зоны и феномены"];
   const groups = new Map();
   for (const e of filtered) {
     if (!groups.has(e.sub)) groups.set(e.sub, []);
@@ -186,6 +188,7 @@ export function renderArchiveIndex(ctx) {
     ["xenos", "Ксеносы"],
     ["lost", "Потерянные / Разрушенные"],
     ["prot", "Протекторат"],
+    ["territory", "Территории и владения"],
     ["zone", "Космические зоны"]
   ];
 

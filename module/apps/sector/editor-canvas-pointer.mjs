@@ -892,8 +892,9 @@ export function wireCanvasPointers(el) {
           clearCoursePreview();
           const kd = ZONE_KINDS[zn.kind] || ZONE_KINDS.hazard;
           const descShort = zn.desc ? (zn.desc.length > 96 ? `${zn.desc.slice(0, 94)}…` : zn.desc) : "";
+          const ownerPart = zn.kind === "territory" && zn.owner ? ` · ${zn.owner}` : "";
           card.className = "sv-hover sx-hovercard on";
-          card.innerHTML = `<b>${esc(zn.name || kd.label)}</b><small style="color:${kd.color}">${esc(kd.label)}${zn.gmOnly ? " · [ГМ]" : ""}</small>${descShort ? `<em>${esc(descShort)}</em>` : ""}<i class="hc-hint">${editing() ? "клик — выбрать и править зону" : "клик — открыть досье зоны"}</i>`;
+          card.innerHTML = `<b>${esc(zn.name || kd.label)}</b><small style="color:${zn.color || kd.color}">${esc(kd.label)}${esc(ownerPart)}${zn.gmOnly ? " · [ГМ]" : ""}</small>${descShort ? `<em>${esc(descShort)}</em>` : ""}<i class="hc-hint">${editing() ? "клик — выбрать и править зону" : "клик — открыть досье зоны"}</i>`;
         }
         _mapCardW = card.offsetWidth || 220;
         _mapCardH = card.offsetHeight || 74;

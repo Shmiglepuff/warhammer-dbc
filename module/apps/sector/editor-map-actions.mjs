@@ -80,7 +80,7 @@ export async function createShapeFromPoly(kind, pts) {
     const zKind = D.zoneKind || "warpstorm";
     const kd = ZONE_KINDS[zKind] || ZONE_KINDS.warpstorm;
     const density = Math.max(0.15, Math.min(2.2, Number(D.zoneDensity) || 1.0));
-    const zObj = { id, name: kd.label, kind: zKind, color: kd.color, density, poly: cleanPts, desc: "", gmOnly: false };
+    const zObj = { id, name: kd.label, kind: zKind, color: kd.color, density, poly: cleanPts, desc: "", owner: "", gmOnly: false };
     A.zones.push(zObj);
   }
   D.sel = { kind, id };
@@ -252,8 +252,16 @@ export async function editSel(A, f, val) {
   if (!obj) return;
   const oldName = obj.name;
   pushEditUndo(A);
+  const prevKind = s.kind === "zone" ? obj.kind : "";
   obj[f] = val;
-  if (s.kind === "zone" && f === "kind") obj.variant = "";
+  if (s.kind === "zone" && f === "kind") {
+    obj.variant = "";
+    const oldKd = ZONE_KINDS[prevKind];
+    const newKd = ZONE_KINDS[val];
+    if (newKd && (!obj.color || (oldKd && obj.color.toLowerCase() === oldKd.color.toLowerCase()))) {
+      obj.color = newKd.color;
+    }
+  }
   await saveAtlas(A);
   if (s.kind === "subsector" && f === "name" && oldName && val && oldName !== val) {
     const regions = (game.settings.get(NS, "regions") || []).map(r => (r === oldName ? val : r));
