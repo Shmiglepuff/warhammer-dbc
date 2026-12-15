@@ -176,8 +176,8 @@ export async function setTurnBudget(combatant, patch) {
     next.react = next.typed.base + next.typed.evadeOnly + next.typed.dodgeOnly + next.typed.parryOnly + next.typed.painOnly;
   }
   if (combatant.isOwner || game.user.isGM) {
-    await combatant.setFlag(NS, "turnBudget", next);
-    if (patch && (patch.react !== undefined || patch.typed !== undefined) && next.typed) {
+    const syncTyped = Boolean(patch && (patch.react !== undefined || patch.typed !== undefined) && next.typed);
+    if (syncTyped) {
       const combat = globalThis.game?.combat;
       const prevCb = getFlag(combatant, NS, "typedReactions");
       const prevAct = combatant.actor ? getFlag(combatant.actor, NS, "typedReactions") : null;
@@ -193,16 +193,24 @@ export async function setTurnBudget(combatant, patch) {
         turn: combat?.started && Number.isFinite(Number(combat.turn)) ? Number(combat.turn) : null,
         seq: prevSeq + 1
       };
-      await setFlag(combatant, NS, "typedReactions", syncedPool);
-      if (combatant.actor && (combatant.actor.isOwner || game.user.isGM)) {
-        await setFlag(combatant.actor, NS, "typedReactions", syncedPool);
+      if (typeof combatant.update === "function") {
+        await combatant.update({
+          [`flags.${NS}.turnBudget`]: next,
+          [`flags.${NS}.typedReactions`]: syncedPool
+        });
+      } else {
+        await combatant.setFlag(NS, "turnBudget", next);
+        await setFlag(combatant, NS, "typedReactions", syncedPool);
       }
+    } else {
+      await combatant.setFlag(NS, "turnBudget", next);
     }
   }
   return next;
 }
 
-export async function resetTurnBudget(combatant) {
+/** Собрать чистый патч сброса turnBudget + typedReactions для пакетного combat.updateEmbeddedDocuments. */
+export function buildResetTurnBudgetUpdate(combatant) {
   if (!combatant?.actor) return null;
   const apMax = calcMaxAP(combatant.actor);
   const maxTyped = calcDetailedReactions(combatant.actor);
@@ -214,11 +222,42 @@ export async function resetTurnBudget(combatant) {
     painOnly: maxTyped.painOnly || 0
   };
   const next = { ap: apMax, apMax, react: maxTyped.total, reactMax: maxTyped.total, typed };
+  const combat = globalThis.game?.combat;
+  const tagged = {
+    ...maxTyped,
+    ...(combat?.started ? {
+      combatId: combat.id || null,
+      round: Number.isFinite(Number(combat.round)) ? Number(combat.round) : null,
+      turn: Number.isFinite(Number(combat.turn)) ? Number(combat.turn) : null
+    } : {}),
+    seq: 0
+  };
+  return {
+    next,
+    tagged,
+    patch: {
+      _id: combatant.id,
+      [`flags.${NS}.turnBudget`]: next,
+      [`flags.${NS}.typedReactions`]: tagged
+    }
+  };
+}
+
+export async function resetTurnBudget(combatant) {
+  const built = buildResetTurnBudgetUpdate(combatant);
+  if (!built) return null;
   if (combatant.isOwner || game.user.isGM) {
-    await combatant.setFlag(NS, "turnBudget", next);
-    await resetTypedReactions(combatant.actor, combatant);
+    if (typeof combatant.update === "function") {
+      await combatant.update({
+        [`flags.${NS}.turnBudget`]: built.next,
+        [`flags.${NS}.typedReactions`]: built.tagged
+      });
+    } else {
+      await combatant.setFlag(NS, "turnBudget", built.next);
+      await resetTypedReactions(combatant.actor, combatant);
+    }
   }
-  return next;
+  return built.next;
 }
 
 const _suppressAPActors = new Map();

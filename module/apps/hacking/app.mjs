@@ -442,8 +442,14 @@ export class HackMinigameApp extends WhAppBase {
     };
     if (game.user?.isGM) {
       import("./boot.mjs")
-        .then(m => m.recordGmChallengeStatus?.({ ...data, userId: game.user.id, userName: game.user.name }))
+        .then(m => m.recordGmChallengeStatus?.(
+          { ...data, userId: game.user.id, userName: game.user.name },
+          { ephemeral: state === "progress" && !payload.stageTransition }
+        ))
         .catch(() => {});
+    } else if (state === "progress" && !payload.stageTransition && typeof game.socket?.emit === "function") {
+      // Эфемерный heartbeat таймера/ошибок шлём напрямую по сокету (0 записей БД и 0 updateUser-штормов).
+      game.socket.emit(`system.${NS}`, { whHack: "progress", payload: data });
     } else {
       sendGmRequest("whHackChallengeStatus", data).catch(() => {});
     }
@@ -615,7 +621,7 @@ export class HackMinigameApp extends WhAppBase {
       this._renderer = mountFn(stage, this._puzzle, api);
     }
 
-    this._reportChallengeStatus(this._stageIdx === 0 ? "opened" : "progress", { mode: "minigame" });
+    this._reportChallengeStatus(this._stageIdx === 0 ? "opened" : "progress", { mode: "minigame", stageTransition: true });
     this._heartbeatAt = Date.now();
 
     updateTimerUi();

@@ -8,19 +8,29 @@
 
 const _cache = new Map();
 const _indexCache = new Map();
+const MAX_CACHED_PACKS = 6;
 let _packCacheInstalled = false;
 
-/** Все документы компендиума (из кэша после первого запроса). */
+/** Все документы компендиума (LRU-кэш до 6 паков, чтобы не держать в памяти 100 МБ всех компендиумов сразу). */
 export function packDocs(id) {
   const pack = game.packs.get(id);
   if (!pack) return Promise.resolve([]);
   let p = _cache.get(id);
-  if (!p) {
-    p = pack.getDocuments().catch(err => {
-      if (_cache.get(id) === p) _cache.delete(id);
-      throw err;
-    });
+  if (p) {
+    // Продвигаем свежий ключ в конец Map (LRU)
+    _cache.delete(id);
     _cache.set(id, p);
+    return p;
+  }
+  p = pack.getDocuments().catch(err => {
+    if (_cache.get(id) === p) _cache.delete(id);
+    throw err;
+  });
+  _cache.set(id, p);
+  while (_cache.size > MAX_CACHED_PACKS) {
+    const oldestKey = _cache.keys().next().value;
+    if (oldestKey === undefined || oldestKey === id) break;
+    _cache.delete(oldestKey);
   }
   return p;
 }

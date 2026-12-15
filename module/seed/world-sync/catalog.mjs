@@ -154,6 +154,11 @@ export function buildCanonicalCatalog(sources = {}) {
 
 let _cachedCatalog = null;
 
+/** Освободить ~45 МБ кэша канонического каталога после окончания массовой синхронизации мира. */
+export function clearCanonicalCatalogCache() {
+  _cachedCatalog = null;
+}
+
 export async function loadCanonicalCatalog({ forceReload = false } = {}) {
   if (_cachedCatalog && !forceReload) return _cachedCatalog;
 

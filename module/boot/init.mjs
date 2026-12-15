@@ -56,8 +56,8 @@ Hooks.once("init", () => {
   registerHandlebarsHelpers();
   installScrollKeeper();   // прокрутка всех окон переживает перерисовку
   installPerf();           // экономия анимаций: фоновые окна на паузе
-  // Пикеры, мастер создания и Библиотека снаряжения — без задержки (прогрев в простое, по одному паку).
-  installPackCache(["warhammer-dbc.talents", "warhammer-dbc.traits", "warhammer-dbc.implants", "warhammer-dbc.weapons", "warhammer-dbc.armor", "warhammer-dbc.gear", "warhammer-dbc.tools"]);
+  // LRU-кэш документов компендиумов с авто-инвалидацией при правках.
+  installPackCache();
 
   CONFIG.Actor.documentClass = WarhammerActor;
   CONFIG.Item.documentClass  = WarhammerItem;

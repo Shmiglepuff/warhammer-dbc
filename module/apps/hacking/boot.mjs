@@ -156,12 +156,15 @@ async function applyChallengeConsequences(rec, won) {
   }
 }
 
-export function recordGmChallengeStatus(entry) {
+export function recordGmChallengeStatus(entry, { ephemeral = false } = {}) {
   if (!entry?.challengeId) return;
   const rec = _gmChallenges.get(entry.challengeId);
   if (!rec) return;
   if (entry.userId && rec.userId && entry.userId !== rec.userId) return;
 
+  const prevState = rec.state;
+  const prevStageIdx = rec.stageIdx;
+  const prevGameKey = rec.gameKey;
   rec.state = entry.state;
   if (entry.actorId) rec.actorId = entry.actorId;
   if (entry.actorName) rec.actorName = entry.actorName;
@@ -184,7 +187,8 @@ export function recordGmChallengeStatus(entry) {
     });
   }
 
-  try { Hooks.callAll("warhammerDbc.hackTrackerUpdated", rec); } catch {}
+  const isPureProgress = ephemeral && prevState === rec.state && prevStageIdx === rec.stageIdx && prevGameKey === rec.gameKey;
+  try { Hooks.callAll("warhammerDbc.hackTrackerUpdated", rec, { ephemeral: isPureProgress }); } catch {}
 }
 
 export async function openHackMinigame(config = {}) {
@@ -747,6 +751,15 @@ export function initHackingBoot() {
       recordGmChallengeStatus(res);
     });
 
+    // Эфемерный сокет-канал живого прогресса мини-игр (0 записей User в БД)
+    game.socket?.on?.(`system.${NS}`, (msg, senderId) => {
+      if (!msg || msg.whHack !== "progress") return;
+      if (!game.user?.isGM || (game.users?.activeGM && game.users.activeGM !== game.user)) return;
+      const res = validateChallengeStatus({ ...(msg.payload || {}), state: "progress", userId: senderId }, { users: game.users });
+      if (!res.ok) return;
+      recordGmChallengeStatus(res, { ephemeral: true });
+    });
+
     registerGmRequestHandler("whHackRequest", async (req, user) => {
       const scene = req?.sceneId ? (game.scenes?.get?.(req.sceneId) || null) : (canvas?.scene || null);
       const wall = (req?.wallId && scene) ? (scene.walls?.get?.(req.wallId) || null) : null;
@@ -812,7 +825,15 @@ export function initHackingBoot() {
   Hooks.on("renderPlayerList", injectPlayerListButtons);
 
   // 5. Shift + ЛКМ по запертой двери на канвасе (игрок → запрос ГМу; ГМ/opt-in → запуск)
-  Hooks.on("canvasReady", () => setTimeout(bindDoorControlsOnCanvas, 80));
-  Hooks.on("createWall", () => setTimeout(bindDoorControlsOnCanvas, 60));
-  Hooks.on("updateWall", () => setTimeout(bindDoorControlsOnCanvas, 60));
+  let _doorBindT = 0;
+  const scheduleDoorBind = (delay = 60) => {
+    if (_doorBindT) clearTimeout(_doorBindT);
+    _doorBindT = setTimeout(() => {
+      _doorBindT = 0;
+      bindDoorControlsOnCanvas();
+    }, delay);
+  };
+  Hooks.on("canvasReady", () => scheduleDoorBind(80));
+  Hooks.on("createWall", () => scheduleDoorBind(60));
+  Hooks.on("updateWall", () => scheduleDoorBind(60));
 }

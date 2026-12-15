@@ -51,9 +51,8 @@ function getActiveCombatScope() {
   };
 }
 
-/** Синхронизировать combatant.flags[NS].turnBudget (инициализируя при отсутствии для вошедших в бой посреди раунда). */
-async function syncCombatantTurnBudget(combatant, nextPool) {
-  if (!combatant || !nextPool || !canWriteDoc(combatant)) return;
+/** Построить объект turnBudget с синхронизированным пулом реакций. */
+function buildSyncedTurnBudget(combatant, nextPool) {
   let budget = getFlag(combatant, NS, "turnBudget");
   if (!budget || typeof budget !== "object") {
     const actor = combatant.actor;
@@ -77,11 +76,26 @@ async function syncCombatantTurnBudget(combatant, nextPool) {
     parryOnly: nextPool.parryOnly,
     painOnly: nextPool.painOnly || 0
   };
-  await setFlag(combatant, NS, "turnBudget", {
+  return {
     ...budget,
     react: nextPool.total,
     typed
-  });
+  };
+}
+
+/** Атомарно записать typedReactions и turnBudget на combatant за 1 DB-запрос (без двойного setFlag). */
+async function writeCombatantReactionFlags(combatant, tagged, nextPool) {
+  if (!combatant || !nextPool || !canWriteDoc(combatant)) return;
+  const nextBudget = buildSyncedTurnBudget(combatant, nextPool);
+  if (typeof combatant.update === "function") {
+    await combatant.update({
+      [`flags.${MODULE_ID}.${FLAG_TYPED_REACTIONS}`]: tagged,
+      [`flags.${NS}.turnBudget`]: nextBudget
+    });
+  } else {
+    await setFlag(combatant, MODULE_ID, FLAG_TYPED_REACTIONS, tagged);
+    await setFlag(combatant, NS, "turnBudget", nextBudget);
+  }
 }
 
 function isSavedPoolValidForScope(saved, scope) {
@@ -166,11 +180,12 @@ function tagPoolWithCombatScope(pool, { seq = 0, scope = getActiveCombatScope() 
 export function getTypedReactions(actor, combatant = null) {
   const maxPool = calcDetailedReactions(actor);
   const scope = getActiveCombatScope();
-  if (scope.inFoundry && !scope.active && !combatant) {
+  const cb = combatant || (scope.active ? findActiveCombatant(actor) : null);
+  if (scope.inFoundry && !scope.active && !cb) {
     return { ...maxPool, max: maxPool };
   }
 
-  const saved = readEffectiveSavedPool(actor, combatant, scope);
+  const saved = readEffectiveSavedPool(actor, cb, scope);
   if (!saved || typeof saved !== "object") {
     return { ...maxPool, max: maxPool };
   }
@@ -196,10 +211,8 @@ export async function resetTypedReactions(actor, combatant = null) {
   const maxPool = calcDetailedReactions(actor);
   const tagged = tagPoolWithCombatScope(maxPool, { seq: 0 });
   if (combatant && canWriteDoc(combatant)) {
-    await setFlag(combatant, MODULE_ID, FLAG_TYPED_REACTIONS, tagged);
-    await syncCombatantTurnBudget(combatant, maxPool);
-  }
-  if (actor && canWriteDoc(actor)) {
+    await writeCombatantReactionFlags(combatant, tagged, maxPool);
+  } else if (actor && canWriteDoc(actor)) {
     await setFlag(actor, MODULE_ID, FLAG_TYPED_REACTIONS, tagged);
   }
   return maxPool;
@@ -225,10 +238,8 @@ export async function consumeActorReaction(actor, kind = "other", combatant = nu
     const nextSeq = Math.max(0, Math.floor(Number(prevSaved?.seq) || 0)) + 1;
     const tagged = tagPoolWithCombatScope(res.nextPool, { seq: nextSeq, scope });
     if (canWriteCb) {
-      await setFlag(combatant, MODULE_ID, FLAG_TYPED_REACTIONS, tagged);
-      await syncCombatantTurnBudget(combatant, res.nextPool);
-    }
-    if (canWriteAct) {
+      await writeCombatantReactionFlags(combatant, tagged, res.nextPool);
+    } else if (canWriteAct) {
       await setFlag(actor, MODULE_ID, FLAG_TYPED_REACTIONS, tagged);
     }
   }
@@ -335,10 +346,8 @@ export async function guardAndConsumeReactionOnClick(actor, kind = "other", opts
       const nextSeq = Math.max(0, Math.floor(Number(prevSaved?.seq) || 0)) + 1;
       const tagged = tagPoolWithCombatScope(res.nextPool, { seq: nextSeq, scope });
       if (canWriteCb) {
-        await setFlag(cb, MODULE_ID, FLAG_TYPED_REACTIONS, tagged);
-        await syncCombatantTurnBudget(cb, res.nextPool);
-      }
-      if (canWriteAct) {
+        await writeCombatantReactionFlags(cb, tagged, res.nextPool);
+      } else if (canWriteAct) {
         await setFlag(actor, MODULE_ID, FLAG_TYPED_REACTIONS, tagged);
       }
     }

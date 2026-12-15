@@ -276,9 +276,16 @@ export function ensureVehicleTemplates() {
   return ensureTemplates(VEHICLE_TEMPLATES);
 }
 
-/** Плавный фоновый прогрев редких партиалов малыми пачками в простое (не мешает Radmin VPN при входе). */
+/** Лёгкий фоновый прогрев (только 9 частых под-партиалов листа персонажа; корабли/техника/предметы/окна грузятся строго при открытии). */
+export const WARMUP_TEMPLATES = Object.freeze([
+  ...ACTOR_TAB_SUBTEMPLATES.combat,
+  ...ACTOR_TAB_SUBTEMPLATES.gear,
+  ...ACTOR_TAB_SUBTEMPLATES.effects
+]);
+
+/** Плавный фоновый прогрев базовых под-партиалов листа персонажа в простое (не нагружает Radmin VPN лишними 82 шаблонами). */
 export function scheduleDeferredTemplateWarmup(batchSize = 4, initialDelayMs = 3000) {
-  const queue = DEFERRED_TEMPLATES.filter(p => !_loaded.has(p));
+  const queue = WARMUP_TEMPLATES.filter(p => !_loaded.has(p));
   if (!queue.length) return;
   const rIC = globalThis.requestIdleCallback || (cb => setTimeout(cb, 250));
   const step = () => {

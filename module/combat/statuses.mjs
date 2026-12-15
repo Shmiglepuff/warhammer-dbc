@@ -89,6 +89,35 @@ const _syncLocks = new Set();
 const _syncPending = new Set();
 const _syncingStatusKeys = new Set();
 
+/** Быстрая no-op проверка: отличаются ли эффективные статусы на листе от текущих ActiveEffect актора. */
+function needsStatusSync(actor) {
+  if (!actor) return false;
+  const fatigueOn = (Number(actor.system?.fatigue?.value) || 0) > 0;
+  if (actor.system?.conditions && !!actor.system.conditions.fatigued !== fatigueOn) return true;
+  const byStatus = new Map();
+  for (const e of actor.effects) {
+    if (!e?.statuses) continue;
+    for (const st of e.statuses) byStatus.set(st, (byStatus.get(st) || 0) + 1);
+  }
+  for (const [id, on] of wanted(actor)) {
+    const cnt = byStatus.get(id) || 0;
+    if (on && cnt === 0) return true;
+    if (!on && cnt > 0) return true;
+    if (cnt > 1) return true;
+  }
+  if (actor.type === "horde" || actor.type === "vehicle") {
+    const combat = game.combat;
+    if (combat) {
+      const wantDead = (byStatus.get("dead") || 0) > 0;
+      const tokenId = actor.token?.id;
+      for (const c of combat.combatants) {
+        if ((tokenId ? c.tokenId === tokenId : c.actorId === actor.id) && c.defeated !== wantDead) return true;
+      }
+    }
+  }
+  return false;
+}
+
 /** Привести значки к листу. Вызывает только активный ГМ. */
 export async function syncStatuses(actor) {
   if (!actor || game.users.activeGM?.id !== game.user.id) return;
@@ -103,19 +132,25 @@ export async function syncStatuses(actor) {
     if (actor.system?.conditions && !!actor.system.conditions.fatigued !== fatigueOn) {
       await actor.update({ "system.conditions.fatigued": fatigueOn }, { whStatusSync: true });
     }
+    const toDeleteIds = [];
+    const toEnable = [];
     for (const [id, on] of wanted(actor)) {
       const have = actor.effects.filter(e => e.statuses?.has(id));
-      if (on && !have.length) {
-        const sKey = `${lockKey}::${id}`;
-        _syncingStatusKeys.add(sKey);
-        try {
-          await actor.toggleStatusEffect(id, { active: true, overlay: id === "dead" });
-        } finally {
-          _syncingStatusKeys.delete(sKey);
-        }
+      if (on && !have.length) toEnable.push(id);
+      else if (!on && have.length) for (const e of have) toDeleteIds.push(e.id);
+      else if (have.length > 1) for (const e of have.slice(1)) toDeleteIds.push(e.id);
+    }
+    if (toDeleteIds.length) {
+      await actor.deleteEmbeddedDocuments("ActiveEffect", [...new Set(toDeleteIds)], { whStatusSync: true });
+    }
+    for (const id of toEnable) {
+      const sKey = `${lockKey}::${id}`;
+      _syncingStatusKeys.add(sKey);
+      try {
+        await actor.toggleStatusEffect(id, { active: true, overlay: id === "dead" });
+      } finally {
+        _syncingStatusKeys.delete(sKey);
       }
-      else if (!on && have.length) await actor.deleteEmbeddedDocuments("ActiveEffect", have.map(e => e.id), { whStatusSync: true });
-      else if (have.length > 1) await actor.deleteEmbeddedDocuments("ActiveEffect", have.slice(1).map(e => e.id), { whStatusSync: true });
     }
     if (actor.type === "horde" || actor.type === "vehicle") await markDefeated(actor, hasStatus(actor, "dead"));
   } finally {
@@ -178,7 +213,7 @@ export function registerStatuses() {
     if (options?.whStatusSync) return;
     if (!foundry.utils.hasProperty(change, "system")) return;
     const sys = change.system;
-    if (sys.conditions || sys.fatigue || sys.magnitude) syncStatuses(actor);
+    if ((sys.conditions || sys.fatigue || sys.magnitude) && needsStatusSync(actor)) syncStatuses(actor);
   });
   Hooks.on("createActiveEffect", (effect, options, userId) => statusToSheet(effect, true, options, userId));
   Hooks.on("deleteActiveEffect", (effect, options, userId) => statusToSheet(effect, false, options, userId));

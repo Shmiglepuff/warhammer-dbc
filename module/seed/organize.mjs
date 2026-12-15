@@ -164,7 +164,7 @@ let _busy = false;
 export async function organizeLibraries({ quiet = false } = {}) {
   if (!game.user.isGM || _busy) return { moved: 0, packs: 0 };
   _busy = true;
-  try { return await _organizeAll(quiet); } finally { _busy = false; }
+  try { return await _organizeAll(quiet); } finally { _busy = false; _sets = null; }
 }
 /**
  * Паки системы без папки в боковой панели → папка из packFolders system.json.

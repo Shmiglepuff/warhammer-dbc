@@ -221,6 +221,12 @@ export function registerAutomationSettings() {
       requiresReload: Boolean(s.requiresReload)
     });
   }
+  settings.register(NS, "customElitesSeedVersion", {
+    scope: "world",
+    config: false,
+    type: String,
+    default: ""
+  });
 }
 
 /** Собрать публичный API автоматизации (`game.warhammerDBC.automation` и `globalThis.wda`). */
@@ -413,17 +419,28 @@ export async function initializeAutomation() {
   globalThis.wda = api;
 
   if (getSetting("enableCustomElites", true) && typeof eliteGearMod.registerCustomElites === "function") {
-    // Элитные архетипы (~1 МБ) не грузим на старте у игроков: Загонщик уже прошит в elite-archetypes.mjs,
-    // а дозаливка в компендиумы нужна только активному ГМу.
+    // Элитные архетипы (~1.8 МБ) не грузим на старте у игроков и не гидрируем компендиумы повторно
+    // на каждом входе ГМа: дозаливка нужна только активному ГМу при первой установке или смене версии системы.
     if (g?.user?.isGM && (!g.users?.activeGM || g.users.activeGM === g.user)) {
-      import("../constants/elite-archetypes.mjs")
-        .then(async eliteArchetypesMod => {
-          eliteGearMod.registerCustomElites(eliteArchetypesMod);
-          if (typeof eliteGearMod.seedCustomElitesToCompendiums === "function") {
-            await eliteGearMod.seedCustomElitesToCompendiums();
-          }
-        })
-        .catch(err => console.warn(`${NS} | Заливка кастомных элиток в компендиумы:`, err));
+      const curVer = String(g?.system?.version || "").trim();
+      const seededVer = String(getSetting("customElitesSeedVersion", "") || "").trim();
+      if (!curVer || seededVer !== curVer) {
+        import("../constants/elite-archetypes.mjs")
+          .then(async eliteArchetypesMod => {
+            eliteGearMod.registerCustomElites(eliteArchetypesMod);
+            if (typeof eliteGearMod.seedCustomElitesToCompendiums === "function") {
+              const res = await eliteGearMod.seedCustomElitesToCompendiums();
+              const packEntries = Object.values(res?.packs || {});
+              const okToMark = Boolean(curVer) && !res?.skippedReason
+                && packEntries.length > 0
+                && packEntries.every(p => !p?.missing);
+              if (okToMark && typeof g?.settings?.set === "function") {
+                await g.settings.set(NS, "customElitesSeedVersion", curVer);
+              }
+            }
+          })
+          .catch(err => console.warn(`${NS} | Заливка кастомных элиток в компендиумы:`, err));
+      }
     }
   }
   if (getSetting("autoAbsorbAblative", true) || getSetting("enableUndoDamage", true)) {

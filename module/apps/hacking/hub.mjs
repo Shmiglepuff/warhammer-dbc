@@ -443,8 +443,16 @@ export class HackHubApp extends WhAppBase {
 
     if (prefill) this.applyPrefill(prefill);
 
-    this._onTrackerHook = () => {
+    this._onTrackerHook = (rec, opts = {}) => {
       if (!this.rendered) return;
+      if (opts?.ephemeral && rec?.challengeId) {
+        if (this._tab === "live") {
+          this._patchLiveChallengeCard(rec);
+        } else {
+          this._refreshLiveBadgesOnly();
+        }
+        return;
+      }
       if (this._tab === "live") {
         this.render(false);
         return;
@@ -462,6 +470,31 @@ export class HackHubApp extends WhAppBase {
       }
     };
     Hooks.on("warhammerDbc.hackTrackerUpdated", this._onTrackerHook);
+  }
+
+  _patchLiveChallengeCard(rec) {
+    const root = this.element;
+    if (!root || !rec?.challengeId) return;
+    const escId = typeof CSS?.escape === "function"
+      ? CSS.escape(String(rec.challengeId))
+      : String(rec.challengeId).replace(/["\\]/g, "\\$&");
+    const card = root.querySelector(`[data-hklive-card="${escId}"]`);
+    if (!card) {
+      this.render(false);
+      return;
+    }
+    const stageEl = card.querySelector("[data-hklive-stage]");
+    if (stageEl) {
+      const stageCount = Math.max(1, Number(rec.stageCount) || 1);
+      const stageNum = Math.min(stageCount, (Number(rec.stageIdx) || 0) + 1);
+      stageEl.textContent = `${stageNum}/${stageCount}`;
+    }
+    const clockEl = card.querySelector("[data-hklive-clock]");
+    if (clockEl) {
+      clockEl.textContent = rec.noTimer ? "∞" : (rec.timeLeft > 0 ? fmtClock(rec.timeLeft) : "—");
+    }
+    const misEl = card.querySelector("[data-hklive-mistakes]");
+    if (misEl) misEl.textContent = String(Number(rec.mistakes) || 0);
   }
 
   _refreshLiveBadgesOnly() {

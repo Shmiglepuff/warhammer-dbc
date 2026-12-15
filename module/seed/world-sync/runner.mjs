@@ -2,7 +2,7 @@
 // Применение плана синхронизации в Foundry runtime (один актёр и весь мир + непривязанные токены).
 
 import { esc } from "../../helpers/html.mjs";
-import { loadCanonicalCatalog } from "./catalog.mjs";
+import { loadCanonicalCatalog, clearCanonicalCatalogCache } from "./catalog.mjs";
 import { planActorSync } from "./plan.mjs";
 
 export async function syncActorFromLibraries(actor, {
@@ -205,6 +205,7 @@ export async function syncWorldActors({
     }
   } finally {
     _worldSyncBusy = false;
+    clearCanonicalCatalogCache();
   }
 
   return report;

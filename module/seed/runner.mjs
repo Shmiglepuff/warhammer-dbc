@@ -154,6 +154,10 @@ export async function runSeeding({ force = false, sync = false, only = null, qui
       // Записываем настройку мира только если что-то реально обновилось (иначе на каждый
       // вход ГМа летит лишняя запись в БД и рассылка сокета всем клиентам).
       if (ran > 0) await game.settings.set(NS, "seedSignatures", saved);
+      const curVer = String(game.system?.version || "").trim();
+      if (errors === 0 && !only && curVer && game.settings.get(NS, "seedSystemVersion") !== curVer) {
+        await game.settings.set(NS, "seedSystemVersion", curVer);
+      }
     } finally {
       seedMode.sync = false;
       seedMode.changed = 0;
@@ -264,11 +268,14 @@ class SeedMenu extends ApplicationV2 {
  */
 export async function runStartupSync() {
   if (!game.user.isGM || (game.users.activeGM && game.users.activeGM !== game.user)) return;
-  try {
-    const { ensurePackFolders } = await import("./organize.mjs");
-    await ensurePackFolders();
-  } catch (e) {
-    console.warn("Warhammer DBC | Папки компендиумов:", e);
+  const needsPackFolders = Boolean(game.packs?.some?.(p => p.metadata?.packageName === NS && !p.folder));
+  if (needsPackFolders) {
+    try {
+      const { ensurePackFolders } = await import("./organize.mjs");
+      await ensurePackFolders();
+    } catch (e) {
+      console.warn("Warhammer DBC | Папки компендиумов:", e);
+    }
   }
   const curVer = String(game.system?.version || "").trim();
   const prevVer = String(game.settings.get(NS, "worldSyncVersion") || "").trim();
@@ -301,29 +308,41 @@ export async function runStartupSync() {
       ui.notifications?.error("Warhammer DBC: ошибка автообновления персонажей (см. консоль F12).");
     }
   } else {
-    await runSeeding();
+    // На штатном логине при неизменной версии системы пропускаем 74 HTTP HEAD-запроса и загрузку libraries.mjs.
+    const seedVer = String(game.settings.get(NS, "seedSystemVersion") || "").trim();
+    const savedSigs = game.settings.get(NS, "seedSignatures") || {};
+    let debugOn = false;
+    try { debugOn = Boolean(game.settings.get(NS, "debugLogging")); } catch { /* настройка может отсутствовать */ }
+    const seedAlreadyUpToDate = Boolean(curVer) && seedVer === curVer && Object.keys(savedSigs).length > 0 && !debugOn;
+    if (!seedAlreadyUpToDate) {
+      await runSeeding();
+    }
   }
 
-  // Последовательно запускаем разовую миграцию склонностей талантов после сидинга (без гонки с setTimeout).
-  try {
-    const { runTalentAptFix } = await import("./talent-apt-fix.mjs");
-    await runTalentAptFix();
-  } catch (e) {
-    console.error("Warhammer DBC | Починка склонностей талантов:", e);
+  // Последовательно запускаем разовые миграции только если они ещё не завершены (не импортируя ~150 КБ библиотек впустую).
+  if ((Number(game.settings.get(NS, "talentAptFix")) || 0) < 1) {
+    try {
+      const { runTalentAptFix } = await import("./talent-apt-fix.mjs");
+      await runTalentAptFix();
+    } catch (e) {
+      console.error("Warhammer DBC | Починка склонностей талантов:", e);
+    }
   }
 
-  // Разовое обновление устаревших талантов и трейта Сигиллитов в компендиумах и у готовых персонажей.
-  try {
-    const { runSigilliteTalentsFix } = await import("./sigillite-talents-fix.mjs");
-    await runSigilliteTalentsFix();
-  } catch (e) {
-    console.error("Warhammer DBC | Обновление талантов Сигиллитов:", e);
+  if ((Number(game.settings.get(NS, "sigilliteTalentsFix")) || 0) < 1) {
+    try {
+      const { runSigilliteTalentsFix } = await import("./sigillite-talents-fix.mjs");
+      await runSigilliteTalentsFix();
+    } catch (e) {
+      console.error("Warhammer DBC | Обновление талантов Сигиллитов:", e);
+    }
   }
 }
 
 if (globalThis.Hooks?.once) {
 Hooks.once("init", () => {
   game.settings.register(NS, "seedSignatures", { scope: "world", config: false, type: Object, default: {} });
+  game.settings.register(NS, "seedSystemVersion", { scope: "world", config: false, type: String, default: "" });
   game.settings.register(NS, "worldSyncVersion", { scope: "world", config: false, type: String, default: "" });
   game.settings.register(NS, "sigilliteTalentsFix", { scope: "world", config: false, type: Number, default: 0 });
   game.settings.register(NS, "autoSyncOnUpgrade", {

@@ -8,7 +8,7 @@ import {
   installGmRelay
 } from "../../helpers/socket-auth.mjs";
 import { safeUuidSync } from "../../helpers/actor-resolve.mjs";
-import { resetTurnBudget } from "./budget.mjs";
+import { resetTurnBudget, buildResetTurnBudgetUpdate } from "./budget.mjs";
 import { mergeAttackResolution } from "./resolution.mjs";
 
 const NS = "warhammer-dbc";
@@ -48,7 +48,16 @@ export function registerAutoCombat() {
 
   Hooks.on("combatStart", async (combat) => {
     if (game.users.activeGM?.id === game.user.id) {
-      for (const cb of combat.combatants) await resetTurnBudget(cb);
+      const updates = [];
+      for (const cb of combat.combatants) {
+        const built = buildResetTurnBudgetUpdate(cb);
+        if (built?.patch?._id) updates.push(built.patch);
+      }
+      if (updates.length && typeof combat.updateEmbeddedDocuments === "function") {
+        await combat.updateEmbeddedDocuments("Combatant", updates);
+      } else {
+        for (const cb of combat.combatants) await resetTurnBudget(cb);
+      }
     }
   });
 

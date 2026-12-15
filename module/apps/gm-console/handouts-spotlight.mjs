@@ -79,7 +79,11 @@ registerGMHandler("decodeHandoutSecret", async ({ handoutId, rollMessageId, acto
 /** Показать оверлей раздатки на клиенте (у игроков без текста секрета до дешифровки!). */
 export function renderHandoutOverlay(payload) {
   if (typeof document === "undefined" || !payload) return null;
-  document.getElementById("wh-handout-overlay")?.remove();
+  const prev = document.getElementById("wh-handout-overlay");
+  if (prev) {
+    if (typeof prev._whCleanup === "function") prev._whCleanup();
+    else prev.remove();
+  }
 
   const overlay = document.createElement("div");
   overlay.id = "wh-handout-overlay";
@@ -102,7 +106,15 @@ export function renderHandoutOverlay(payload) {
     ${secretBlock}
   </article>`;
 
-  const close = () => overlay.remove();
+  let closed = false;
+  const onEsc = (ev) => { if (ev.key === "Escape") close(); };
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    document.removeEventListener("keydown", onEsc);
+    overlay.remove();
+  };
+  overlay._whCleanup = close;
   overlay.addEventListener("click", async (ev) => {
     if (ev.target === overlay || (ev.target instanceof Element && ev.target.closest("[data-close]"))) {
       close();
@@ -149,7 +161,6 @@ export function renderHandoutOverlay(payload) {
     }
   });
 
-  const onEsc = (ev) => { if (ev.key === "Escape") { close(); document.removeEventListener("keydown", onEsc); } };
   document.addEventListener("keydown", onEsc);
   document.body.append(overlay);
   return overlay;
@@ -169,7 +180,11 @@ export function broadcastHandout(item) {
 
 export function renderArtSpotlightOverlay(data) {
   if (typeof document === "undefined" || !data?.img) return null;
-  document.getElementById("wh-art-spotlight")?.remove();
+  const prev = document.getElementById("wh-art-spotlight");
+  if (prev) {
+    if (typeof prev._whCleanup === "function") prev._whCleanup();
+    else prev.remove();
+  }
   const overlay = document.createElement("div");
   overlay.id = "wh-art-spotlight";
   overlay.innerHTML = `<div class="gmc-spot-box">
@@ -178,11 +193,18 @@ export function renderArtSpotlightOverlay(data) {
     ${data.title ? `<h3 class="gmc-spot-title">${esc(data.title)}</h3>` : ""}
     ${data.subtitle ? `<p class="gmc-spot-sub">${esc(data.subtitle)}</p>` : ""}
   </div>`;
-  const close = () => overlay.remove();
+  let closed = false;
+  const onEsc = (ev) => { if (ev.key === "Escape") close(); };
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    document.removeEventListener("keydown", onEsc);
+    overlay.remove();
+  };
+  overlay._whCleanup = close;
   overlay.addEventListener("click", (ev) => {
     if (ev.target === overlay || (ev.target instanceof Element && ev.target.closest("[data-close]"))) close();
   });
-  const onEsc = (ev) => { if (ev.key === "Escape") { close(); document.removeEventListener("keydown", onEsc); } };
   document.addEventListener("keydown", onEsc);
   document.body.append(overlay);
   return overlay;

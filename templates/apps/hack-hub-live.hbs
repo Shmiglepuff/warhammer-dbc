@@ -7,7 +7,7 @@
   {{#if challenges.length}}
   <div class="hk-live-list">
     {{#each challenges}}
-    <div class="hk-live-card is-{{this.state}}">
+    <div class="hk-live-card is-{{this.state}}" data-hklive-card="{{this.challengeId}}">
       <div class="hk-live-top">
         <div class="hk-live-who">
           <span class="hk-live-user"><i class="fa-solid fa-user"></i> {{this.userName}}</span>
@@ -19,14 +19,14 @@
       </div>
 
       <div class="hk-live-stats">
-        <span><i class="fa-solid fa-layer-group"></i> Этап {{this.stageNum}}/{{this.stageCount}}</span>
+        <span><i class="fa-solid fa-layer-group"></i> Этап <span data-hklive-stage>{{this.stageNum}}/{{this.stageCount}}</span></span>
         <span><i class="fa-solid fa-microchip"></i> {{this.gameLabel}} · Ур. {{this.level}}</span>
         {{#if this.isActive}}
-        <span class="hk-live-clock"><i class="fa-regular fa-clock"></i> {{this.clockText}}</span>
+        <span class="hk-live-clock"><i class="fa-regular fa-clock"></i> <span data-hklive-clock>{{this.clockText}}</span></span>
         {{else}}
         <span><i class="fa-regular fa-clock"></i> {{this.elapsedText}}</span>
         {{/if}}
-        <span>Ошибок: <b>{{this.mistakes}}</b></span>
+        <span>Ошибок: <b data-hklive-mistakes>{{this.mistakes}}</b></span>
         {{#if this.isWon}}<span class="is-ok">Успехи: <b>{{this.dos}}</b></span>{{/if}}
       </div>
 
