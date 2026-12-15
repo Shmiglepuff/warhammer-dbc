@@ -12,7 +12,7 @@ import { evalTest, testOpts, unnaturalRating } from "../../helpers/test.mjs";
 import { _degWord, applyChatMode, chatMode } from "../../helpers/utils.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { _computeWoundDamage } from "./shared.mjs";
-import { computePsyManifestPlan, validateRunePowerWay } from "./psy-rules.mjs";
+import { computePsyManifestPlan, computeSigilliteRuneCastCost, validateRunePowerWay } from "./psy-rules.mjs";
 import { resolveLoyalAndAstralEffects, resolvePsyPhenomenaAndWarpShock } from "./psy-execute-phenomena.mjs";
 import { buildPsyDamageAndEffectsSections, renderPsyCastCardHtml } from "./psy-execute-card.mjs";
 
@@ -106,8 +106,11 @@ export async function executePsychotest(sheet, item, opts) {
     .then(m => m.takeShadowCharge(actor))
     .catch(() => ({ test: 0, phen: 0, note: "" }));
 
-  // Книга Трона: снимаем накопленный пси-заряд Элитного Двигателя.
-  await import("../../loyalists/engine.mjs").then(m => m.takeLoyalEngineCharge(actor, "psy")).catch(() => null);
+  // Книга Трона: снимаем накопленный пси-заряд Элитного Двигателя (и сохраняем для автовозврата Рунного Удара при провале).
+  const loyalEngMod = await import("../../loyalists/engine.mjs").catch(() => null);
+  const takenLoyalCharge = loyalEngMod
+    ? await loyalEngMod.takeLoyalEngineCharge(actor, "psy").catch(() => null)
+    : null;
 
   let runeNote = runeCheck.note || "";
   if (plan.runeDowngraded) {
@@ -201,12 +204,20 @@ export async function executePsychotest(sheet, item, opts) {
   const corAcc = { failure: 0 };
   if (opts.path === "sigilliteRunes") {
     if (opts.sigilliteLedger !== false) {
-      const { engineValue, setEngineValue } = await import("../../loyalists/engine.mjs");
-      const runeCost = Math.max(2, (Number(sys.prRequired) || 1) * 2);
+      const { engineValue, setEngineValue } = loyalEngMod || await import("../../loyalists/engine.mjs");
+      const costInfo = computeSigilliteRuneCastCost(actor, sys, { preparedRune: Boolean(opts.sigillitePrepared) });
+      const runeCost = costInfo.finalCost;
       const curPool = engineValue(actor);
       const nextPool = Math.max(0, curPool - runeCost);
       await setEngineValue(actor, nextPool);
-      loyalNotes.push(`Руны Сигиллитов: списано <b>${runeCost}</b> Рун (треб. бPR ${sys.prRequired || 1}×2; остаток: <b>${nextPool}</b>${curPool < runeCost ? " — нехватка Рун!" : ""})`);
+      const prepDetail = costInfo.appliedPrepared
+        ? `; Заготовленная Руна: ${costInfo.baseCost} − I.b ${costInfo.ib} = ${runeCost}`
+        : "";
+      loyalNotes.push(
+        `Руны Сигиллитов: списано <b>${runeCost}</b> Рун `
+        + `(треб. бPR ${costInfo.reqPR}×2${prepDetail}; остаток: <b>${nextPool}</b>`
+        + `${curPool < runeCost ? " — нехватка Рун!" : ""})`
+      );
     } else {
       loyalNotes.push("Руны Сигиллитов: обычная выученная психосила — Руны не тратятся.");
     }
@@ -216,6 +227,15 @@ export async function executePsychotest(sheet, item, opts) {
   if (opts.eldar && effMode === "safe") {
     success = true;
     deg = Math.max(1, Math.ceil(mPR / 2));
+  }
+  if (!success && takenLoyalCharge?.sigilliteRuneStrike && loyalEngMod?.refundSigilliteRuneStrike) {
+    const ref = await loyalEngMod.refundSigilliteRuneStrike(actor, takenLoyalCharge);
+    if (ref) {
+      loyalNotes.push(
+        `Рунный Удар (провал манифестации): автовозврат <b>+${ref.refunded}</b> Рун `
+        + `(I.b ${ref.ib}; запас: <b>${ref.before} → ${ref.after}/${ref.max}</b>).`
+      );
+    }
   }
   const allRolls = focusRoll ? [roll, focusRoll] : [roll];
 

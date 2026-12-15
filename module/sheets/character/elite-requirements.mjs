@@ -2,6 +2,7 @@
 // Чистый разбор и проверка требований Элитных Архетипов и Талантов (без UI).
 
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
+import { SKILL_SPECIALTY_RU, specialtyMatches } from "../../constants/skills.mjs";
 import { packIndex } from "../../helpers/pack-cache.mjs";
 import { PATH_REQ_RE, actorEliteEntries, exoditeIgnoresPathReq } from "../../helpers/elites.mjs";
 
@@ -37,7 +38,10 @@ const GROUP_KEYS = {
   "trade": "trade", "operate": "operate", "navigation": "navigation", "linguistics": "linguistics"
 };
 const SPEC_RU = {
-  xenos: "ксенос", daemons: "демон", daemonology: "демон", heresy: "ерес", warp: "варп", necrontyr: "некрон",
+  xenos: "ксенос", daemons: "демон", daemonology: "демон", heresy: "ерес",
+  "horus heresy and long war": "ересь хоруса", "horus heresy": "ересь хоруса", "long war": "долгая война",
+  "warp, daemons and psykers": "варп, демоны и псайкеры",
+  warp: "варп", necrontyr: "некрон",
   astartes: "астартес", inquisition: "инквизиц", imperium: "империум", "imperial creed": "кредо", "adeptus mechanicus": "механикус",
   "adeptus astartes": "астартес", "adeptus arbites": "арбитр", arbites: "арбитр", judgement: "суд",
   psykers: "псайкер", "the warp": "варп", chaos: "хаос", war: "войн", tactics: "тактик",
@@ -165,19 +169,26 @@ export function checkToken(tok, actor, opts = {}) {
     }
     if (GROUP_KEYS[base] && spec) {
       const list = s.groupSkills?.[GROUP_KEYS[base]] || [];
-      const specAlts = spec.split(/\s+или\s+|\s*\/\s*|\s*,\s*/i).map(p => p.trim()).filter(Boolean);
+      const specAlts = (SPEC_RU[spec] || SKILL_SPECIALTY_RU[spec])
+        ? [spec]
+        : spec.split(/\s+или\s+|\s*\/\s*|\s*,\s*/i).map(p => p.trim()).filter(Boolean);
       let bestHit = null;
       let anyKnownSpec = false;
       for (const sp of specAlts) {
         const root = SPEC_RU[sp];
-        if (root) anyKnownSpec = true;
-        const hit = list.find(e => {
+        if (root || SKILL_SPECIALTY_RU[sp]) anyKnownSpec = true;
+        for (const e of list) {
           const es = String(e.specialty || "").toLowerCase();
-          return (root && es.includes(root)) || es.includes(sp);
-        });
-        if (hit && (!bestHit || (RANK_BONUS[hit.rank] ?? -1) > (RANK_BONUS[bestHit.rank] ?? -1))) bestHit = hit;
+          const matched = specialtyMatches(e.specialty, sp)
+            || (root && es.includes(root))
+            || es.includes(sp);
+          if (!matched) continue;
+          if (!bestHit || (RANK_BONUS[e.rank] ?? -1) > (RANK_BONUS[bestHit.rank] ?? -1)) bestHit = e;
+        }
       }
-      if (bestHit) return { ok: rankOk(bestHit.rank, need), have: `+${RANK_BONUS[bestHit.rank] ?? 0}` };
+      if (bestHit && bestHit.rank && bestHit.rank !== "untrained") {
+        return { ok: rankOk(bestHit.rank, need), have: `+${RANK_BONUS[bestHit.rank] ?? 0}` };
+      }
       if (anyKnownSpec || !/люб/i.test(spec)) return { ok: false, have: "нет" };
       return { ok: null, have: "" };
     }
@@ -241,7 +252,7 @@ export function eliteReqRows(entry, actor, split = splitTopLevelSimple, opts = {
   const rows = [];
   const exoBypassPath = exoditeIgnoresPathReq(actor, entry);
   const raw = String(entry?.req || "").replace(/\|/g, ",").replace(/;/g, ",")
-    .replace(/\.\s+(?=(?:WS|BS|S|T|A|I|P|W|F|Inf|Cor|PR|бPR)\s?\d|[A-Z][a-z])/g, ", ");
+    .replace(/(?<!\b(?:For|Com|Schol))\.\s+(?=(?:WS|BS|S|T|A|I|P|W|F|Inf|Cor|PR|бPR)\s?\d|(?!Lore\b)[A-Z][a-z])/g, ", ");
   for (let tok of split(raw)) {
     tok = tok.trim().replace(/[.]+$/, "");
     if (!tok) continue;

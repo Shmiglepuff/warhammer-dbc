@@ -12,7 +12,7 @@ import { isImperialLoyalist } from "../../constants/races.mjs";
 import { PSY_TARGETED, UNARMED_STRIKES, gunMeleeStrike, openSheet } from "../hud.mjs";
 import { handWeaponIds } from "../../combat/hand-shield.mjs";
 import { actorEliteList } from "../../helpers/elites.mjs";
-import { engineOf, engineMax, engineValue, spendEngine } from "../../loyalists/engine.mjs";
+import { engineContext, spendEngine } from "../../loyalists/engine.mjs";
 import { activePrayerOf } from "../../loyalists/boot.mjs";
 import { nightTabFor, sceneState, LIGHT, openSentences, hasTalent, nlCulture, eliteRes, resValue } from "../../nightlords/core.mjs";
 import { squadsLedBy, squadsForMember, getCommandModifiers, rollCommandPresence, rollShortCommand } from "../../combat/command.mjs";
@@ -25,7 +25,7 @@ function faithSector(actor) {
   const sh = actor.sheet;
   const prayers = actor.items.filter(i => i.type === "talent" && i.system?.specialization === "Молитва Воодушевления");
   const miracles = actor.items.filter(i => i.type === "talent" && i.system?.specialization === "Чудо Веры");
-  const eng = engineOf(actor);
+  const eng = engineContext(actor);
   const isLoyal = isImperialLoyalist(actor);
   if (!isLoyal && !prayers.length && !miracles.length && !eng) return null;
 
@@ -61,14 +61,14 @@ function faithSector(actor) {
     });
   }
   if (eng) {
-    const v = engineValue(actor), max = engineMax(actor, eng);
-    for (let idx = 0; idx < Math.min(3, eng.spends.length); idx++) {
-      const sp = eng.spends[idx], cost = Number(sp.cost) || 1;
+    const v = eng.value, max = eng.max;
+    for (const sp of eng.spends.slice(0, 3)) {
+      const lbl = sp.badge ? `${shortName(sp.name, 18)} [${sp.badge}]` : shortName(sp.name, 24);
       items.push({
-        label: shortName(sp.name, 24), sub: `${eng.label} ${v}/${max}`, gi: eng.icon || "eagle-emblem",
-        off: v < cost,
-        tip: `${eng.trait} (${v}/${max}): ${sp.text}`,
-        ...closeAfter(() => spendEngine(actor, idx))
+        label: lbl, sub: `${eng.label} ${v}/${max}`, gi: eng.icon || "eagle-emblem",
+        off: sp.dis,
+        tip: `${eng.trait} (${v}/${max}): ${sp.tooltip || sp.text}`,
+        ...closeAfter(() => spendEngine(actor, sp.i))
       });
     }
   }

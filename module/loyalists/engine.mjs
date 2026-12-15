@@ -13,6 +13,18 @@ import { esc } from "../helpers/html.mjs";
 import { actorEliteList } from "../helpers/elites.mjs";
 import { SYS } from "./shared.mjs";
 
+/** Непоглощаемый урон в Раны (локально без зависимости на слой sheets). */
+function _unsoakableWoundDamage(system, amount) {
+  let value = Number(system?.wounds?.value) || 0;
+  let critical = Number(system?.wounds?.critical) || 0;
+  const dmg = Math.max(0, Number(amount) || 0);
+  if (value >= dmg) value -= dmg;
+  else { critical += (dmg - value); value = 0; }
+  const out = { "system.wounds.value": value, "system.wounds.critical": critical };
+  if (dmg > 0) out["system.wounds.firstAidUsed"] = false;
+  return out;
+}
+
 const RESET_LABEL = { combat: "Новый бой", earn: "Новый бой", scene: "Новая сцена", session: "Новая сессия" };
 const RESET_HINT = {
   combat: "полный запас в начале каждого боя",
@@ -21,19 +33,51 @@ const RESET_HINT = {
   session: "полный запас в начале сессии"
 };
 
+const _actorItems = (actor) => {
+  const raw = actor?.items;
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw;
+  return Array.isArray(raw.contents) ? raw.contents : [...raw];
+};
+
+const _actorIntBonus = (actor) => Math.max(
+  0,
+  Number(actor?.system?.characteristics?.int?.bonus)
+    || Math.floor((Number(actor?.system?.characteristics?.int?.total) || 0) / 10)
+);
+
+export function hasActorTalent(actor, rx) {
+  if (!rx) return true;
+  return _actorItems(actor).some(i => i?.type === "talent" && rx.test(String(i.name || "")));
+}
+
 /** Доп. двигатель для Последователя Ордена Сигиллитов («Жабья Книга Псайкеров», автор — Жаба). */
 const SIGILLITE_ENGINE = {
   key: "eng", trait: "Магия Сигиллитов", label: "Руны Сигиллитов", icon: "rune-stone",
   max: "sigillite", reset: "combat", start: "sigillite",
-  gain: "Начало боя: бPR Рун (+I.b в первый ход за каждый ранг Rune Calculator, до 3×). В начале Хода: +бPR Рун и +1 за каждую ступень FL (Archeotech) вплоть до +5 (+30 и Mastery). Макс.: 20 (+I.b и +1 за ступень FL (Archeotech) за каждый ранг Rune Library, до 3×).",
+  compactSpends: true,
+  gain: "В начале Хода: +бPR Рун и +1 за каждую ступень FL (Archeotech) вплоть до +5 (+30 и Mastery). Начало боя: бPR Рун (+I.b за каждый отдельный талант Rune Calculator, макс. 3×). Макс.: 20 (+I.b и +1 за ступень FL (Archeotech) за каждый ранг Rune Library, до 3×).",
   spends: [
-    { name: "Рунный Удар +1 эPR (4 Руны)", cost: 4, text: "Талант Rune Strike (можно применять несколько раз до манифестации): +1 эPR в расчёте всех эффектов. При провале манифестации псайкер может вернуть I.b Рун.", fx: { psyEpr: 1 } },
-    { name: "Рунный Удар +2 эPR (8 Рун)", cost: 8, text: "Талант Rune Strike (повторное усиление, 2×4 Руны): +2 эPR в расчёте всех эффектов. При провале манифестации псайкер может вернуть I.b Рун.", fx: { psyEpr: 2 } },
-    { name: "Возврат I.b Рун при провале", cost: 0, text: "Талант Rune Strike: при провальной манифестации с тратой Рун на усиление псайкер возвращает I.b Рун (увеличьте запас вручную на +I.b)." }
+    {
+      id: "runeStrike",
+      name: "Рунный Удар (+1 эPR · 4 Руны)",
+      cost: 4,
+      reqTalent: /Rune\s+Strike|Рунн[а-яё]*\s+Удар/i,
+      text: "Талант «Рунный Удар» (Rune Strike): каждое нажатие тратит 4 Руны и добавляет +1 эPR на следующую манифестацию (можно нажимать повторно, пока хватает Рун). При провале манифестации I.b Рун возвращаются автоматически. ПКМ — отменить последний заряд (+4 Руны).",
+      fx: { psyEpr: 1, stackPsyEpr: true, sigilliteRuneStrike: true }
+    },
+    {
+      id: "improvisedRune",
+      name: "Импровизированная Руна",
+      cost: 0,
+      reqTalent: /Improvised\s+Rune|Импровизированн[а-яё]*\s+Рун/i,
+      text: "Талант «Импровизированная Руна» (Improvised Rune): создание руны неизученной психосилы. Персонаж получает 1 непоглощаемого R урона в руку (Раны) и 1 урона в S, A и W (восстанавливается по 1 за 8 часов; не лечится психосилами, очками Судьбы/Бесчестия или медитацией).",
+      fx: { improvisedRuneCost: true }
+    }
   ]
 };
 
-/** Ступени навыка Forbidden Lore (Archeotech): +0 → 1, +10 → 2, +20 → 3, +30 → 4, Mastery → 5 (макс. 5). */
+/** Ступени навыка Forbidden Lore (Archeotech): +0 → 1, +10 → 2, +20 → 3, +30 → 4, +30 и Mastery → 5 (макс. 5). */
 const GROUP_RANK_STEPS = { knows: 1, trained: 2, veteran: 3, expert: 4, master: 5 };
 export function flArcheotechSteps(actor) {
   let steps = 0;
@@ -41,6 +85,13 @@ export function flArcheotechSteps(actor) {
   const legacyFl = actor?.system?.skills?.forbiddenLore;
   const specs = Array.isArray(gFl) ? gFl
     : (Array.isArray(legacyFl?.specs) ? legacyFl.specs : (Array.isArray(legacyFl?.specializations) ? legacyFl.specializations : []));
+  const hasMasteryTalent = _actorItems(actor).some(i => {
+    if (i?.type !== "talent") return false;
+    const n = String(i.name || "");
+    const combined = `${n} ${i.system?.specialization || ""}`;
+    return /(?:^|[\s/])(?:Mastery|Мастерство)(?=$|[\s(/.,;:-])/i.test(n)
+      && /archeotech|археотех/i.test(combined);
+  });
   for (const sp of specs) {
     if (!/archeotech|археотех/i.test(sp?.specialty || sp?.name || sp?.spec || "")) continue;
     const rStr = typeof sp?.rank === "string" ? sp.rank.toLowerCase() : "";
@@ -56,25 +107,32 @@ export function flArcheotechSteps(actor) {
       else if (rankNum >= 2 || adv >= 10) s = 2;
       else if (rankNum >= 1 || adv >= 0) s = 1;
     }
+    if (s >= 4 && hasMasteryTalent) s = 5;
     if (s > steps) steps = s;
   }
   return Math.min(5, steps);
 }
 
-/** Начальный запас Рун Последователя Ордена Сигиллитов в начале боя («Жабья Книга»): бPR Рун. */
+/** Количество отдельных взятых талантов Rune Calculator / Вычислитель Рун (не более 3 по правилам таланта). */
+export function sigilliteRuneCalculatorRanks(actor) {
+  const count = _actorItems(actor).filter(i =>
+    i?.type === "talent" && /Rune\s+Calculator|Вычислитель\s+Рун/i.test(String(i.name || ""))
+  ).length;
+  return Math.min(3, count);
+}
+
+/** Бонус Рун в начале боя от таланта Rune Calculator / Вычислитель Рун (не более 3×: +I.b за каждый взятый талант). */
+export function sigilliteFirstTurnBonus(actor) {
+  return sigilliteRuneCalculatorRanks(actor) * _actorIntBonus(actor);
+}
+
+/** Начальный запас Рун Последователя Ордена Сигиллитов в начале боя («Жабья Книга»): бPR + бонус Rune Calculator (до 3×). */
 export function sigilliteStartRunes(actor) {
   const bpr = Math.max(1, Number(actor?.system?.psyker?.rating) || 1);
-  return Math.min(engineMax(actor, SIGILLITE_ENGINE), bpr);
+  return Math.min(engineMax(actor, SIGILLITE_ENGINE), bpr + sigilliteFirstTurnBonus(actor));
 }
 
-/** Бонус Рун на первом ходу в бою от таланта Rune Calculator / Вычислитель Рун (до 3×: +I.b за ранг). */
-export function sigilliteFirstTurnBonus(actor) {
-  const ib = Math.max(0, Number(actor?.system?.characteristics?.int?.bonus) || Math.floor((Number(actor?.system?.characteristics?.int?.total) || 0) / 10));
-  const calcRanks = Math.min(3, (actor?.items || []).filter(i => i.type === "talent" && /Rune Calculator|Вычислитель Рун/i.test(i.name || "")).length);
-  return calcRanks * ib;
-}
-
-/** Прирост Рун Сигиллита в начале его Хода («Жабья Книга»): бPR + ступени FL (Archeotech) (1..5). */
+/** Прирост Рун Сигиллита в начале его Хода («Жабья Книга»): бPR + ступени FL (Archeotech) (0..5). */
 export function sigilliteTurnGain(actor) {
   const bpr = Math.max(1, Number(actor?.system?.psyker?.rating) || 1);
   return bpr + flArcheotechSteps(actor);
@@ -96,8 +154,8 @@ export function engineMax(actor, e = engineOf(actor)) {
   if (typeof e.max === "number") return e.max;
   if (e.max === "pr") return Math.max(1, Number(actor.system?.psyker?.rating) || 1);
   if (e.max === "sigillite") {
-    const ib = Math.max(0, Number(actor.system?.characteristics?.int?.bonus) || Math.floor((Number(actor.system?.characteristics?.int?.total) || 0) / 10));
-    const libRanks = Math.min(3, (actor?.items || []).filter(i => i.type === "talent" && /Rune Library|Библиотека Рун/i.test(i.name || "")).length);
+    const ib = _actorIntBonus(actor);
+    const libRanks = Math.min(3, _actorItems(actor).filter(i => i?.type === "talent" && /Rune\s+Library|Библиотека\s+Рун/i.test(String(i.name || ""))).length);
     const steps = flArcheotechSteps(actor);
     return 20 + libRanks * (ib + steps);
   }
@@ -128,6 +186,9 @@ export function inferSpendFx(s) {
     if (raw.clearFatigue) fx.clearFatigue = Number(raw.clearFatigue) || 0;
     if (raw.healDice) fx.healDice = String(raw.healDice);
     if (raw.psyEpr) fx.psyEpr = Number(raw.psyEpr) || 0;
+    if (raw.stackPsyEpr) fx.stackPsyEpr = true;
+    if (raw.sigilliteRuneStrike) fx.sigilliteRuneStrike = true;
+    if (raw.improvisedRuneCost) fx.improvisedRuneCost = true;
     if (raw.psyPhen) fx.psyPhen = Number(raw.psyPhen) || 0;
     if (raw.psyTest) fx.psyTest = Number(raw.psyTest) || 0;
     const atkHit = Number(raw.atkHit ?? raw.atk) || 0;
@@ -166,16 +227,53 @@ export function engineContext(actor) {
   const modes = Array.isArray(e.modes) && e.modes.length
     ? e.modes.map((label, i) => ({ i, label, on: i === curMode }))
     : [];
+  const isSig = e.start === "sigillite";
+  const bpr = Math.max(1, Number(actor?.system?.psyker?.rating) || 1);
+  const flSteps = isSig ? flArcheotechSteps(actor) : 0;
+  const gainAmount = isSig ? sigilliteTurnGain(actor) : 0;
+  const calcRanks = isSig ? sigilliteRuneCalculatorRanks(actor) : 0;
+  const calcBonus = isSig ? sigilliteFirstTurnBonus(actor) : 0;
+  const startRunes = isSig ? sigilliteStartRunes(actor) : 0;
+  const gainTooltip = isSig
+    ? `Начало хода: +${gainAmount} Рун (бPR ${bpr} + ${flSteps} за Forbidden Lore (Archeotech), макс. +5 за +30 и Mastery)`
+    : e.gain;
+  const resetHint = isSig
+    ? (calcRanks > 0
+      ? `Начало боя: ${startRunes} Рун (бPR ${bpr} + ${calcBonus} от Rune Calculator ×${calcRanks}, не более 3×)`
+      : `Начало боя: бPR (${startRunes}) Рун`)
+    : (RESET_HINT[e.reset] || "");
+
+  const spends = [];
+  for (let i = 0; i < e.spends.length; i++) {
+    const s = e.spends[i];
+    if (s.reqTalent && !hasActorTalent(actor, s.reqTalent)) continue;
+    const cost = s.cost === 0 ? 0 : (Number(s.cost) || 1);
+    const isStrike = Boolean(s.fx?.sigilliteRuneStrike);
+    const activeStrikeEpr = isStrike && charge?.sigilliteRuneStrike ? (Number(charge.psyEpr) || 0) : 0;
+    const tip = activeStrikeEpr > 0
+      ? `${s.text} Сейчас накоплено: +${activeStrikeEpr} эPR (потрачено ${charge.runeStrikeSpent || activeStrikeEpr * 4} Рун).`
+      : s.text;
+    spends.push({
+      ...s,
+      i,
+      cost,
+      dis: cost > 0 && v < cost,
+      tooltip: tip,
+      badge: activeStrikeEpr > 0 ? `+${activeStrikeEpr} эPR` : ""
+    });
+  }
+
   return {
     ...e, max, value: v, iconHtml: gi(e.icon, { cls: "gi-lg" }),
     pips: Array.from({ length: max }, (_, i) => ({ n: i + 1, on: i < v })),
     modes,
-    resetLabel: RESET_LABEL[e.reset] || "Сброс", resetHint: RESET_HINT[e.reset] || "",
+    compactSpends: Boolean(e.compactSpends),
+    gainAmount,
+    gainTooltip,
+    resetLabel: RESET_LABEL[e.reset] || "Сброс",
+    resetHint,
     charge,
-    spends: e.spends.map((s, i) => {
-      const cost = s.cost === 0 ? 0 : (Number(s.cost) || 1);
-      return { ...s, i, cost, dis: cost > 0 && v < cost };
-    })
+    spends
   };
 }
 
@@ -190,6 +288,8 @@ export async function takeLoyalEngineCharge(actor, kind = "psy") {
   if (kind === "psy" && (ch.psyEpr || ch.psyPhen || ch.psyTest)) {
     matched = true;
     delete rest.psyEpr; delete rest.psyPhen; delete rest.psyTest;
+    delete rest.sigilliteRuneStrike; delete rest.stackPsyEpr;
+    delete rest.runeStrikeStacks; delete rest.runeStrikeSpent;
   } else if (kind === "atk" && (ch.atkDice || ch.atkDmg || ch.atkPen || ch.atkHit)) {
     matched = true;
     delete rest.atkDice; delete rest.atkDmg; delete rest.atkPen; delete rest.atkHit;
@@ -203,6 +303,41 @@ export async function takeLoyalEngineCharge(actor, kind = "psy") {
   return ch;
 }
 
+/** Автовозврат I.b Рун Сигиллиту при провале манифестации с активным Рунным Ударом (Rune Strike). */
+export async function refundSigilliteRuneStrike(actor, takenCharge) {
+  if (!actor || !takenCharge?.sigilliteRuneStrike) return null;
+  const ib = _actorIntBonus(actor);
+  const before = engineValue(actor);
+  const max = engineMax(actor);
+  const after = Math.min(max, before + ib);
+  const refunded = Math.max(0, after - before);
+  if (after !== before) await setEngineValue(actor, after);
+  return { refunded, ib, before, after, max };
+}
+
+/** Отмена последнего стака Рунного Удара (ПКМ по кнопке до манифестации): возвращает 4 Руны и −1 эPR. */
+export async function undoSigilliteRuneStrikeStack(actor) {
+  if (!actor) return false;
+  const ch = actor.getFlag?.(SYS, "lengCharge");
+  if (!ch?.sigilliteRuneStrike || !(Number(ch.psyEpr) > 0)) return false;
+  const nextEpr = Math.max(0, (Number(ch.psyEpr) || 0) - 1);
+  const nextStacks = Math.max(0, (Number(ch.runeStrikeStacks) || 1) - 1);
+  const nextSpent = Math.max(0, (Number(ch.runeStrikeSpent) || 4) - 4);
+  await setEngineValue(actor, engineValue(actor) + 4);
+  if (nextEpr > 0) {
+    await actor.setFlag(SYS, "lengCharge", {
+      ...ch,
+      psyEpr: nextEpr,
+      runeStrikeStacks: nextStacks,
+      runeStrikeSpent: nextSpent,
+      name: `Рунный Удар (+${nextEpr} эPR)`
+    });
+  } else {
+    await takeLoyalEngineCharge(actor, "psy");
+  }
+  return true;
+}
+
 /** Прочитать заряд без снятия (для превью и диалога атаки/психосилы). */
 export function peekLoyalEngineCharge(actor) {
   return actor?.getFlag?.(SYS, "lengCharge") || null;
@@ -212,12 +347,15 @@ const _spendBusy = new WeakSet();
 
 export async function spendEngine(actor, i) {
   const e = engineOf(actor); const s = e?.spends?.[i]; if (!s) return;
+  if (s.reqTalent && !hasActorTalent(actor, s.reqTalent)) {
+    return ui.notifications?.warn?.(`Для «${s.name}» требуется соответствующий талант в листе персонажа.`);
+  }
   if (_spendBusy.has(actor)) return;
   _spendBusy.add(actor);
   try {
     const cost = s.cost === 0 ? 0 : (Number(s.cost) || 1);
     const v = engineValue(actor);
-    if (cost > 0 && v < cost) return ui.notifications.warn(`${e.label}: нужно ${cost}, есть ${v}.`);
+    if (cost > 0 && v < cost) return ui.notifications?.warn?.(`${e.label}: нужно ${cost}, есть ${v}.`);
     if (cost > 0) await setEngineValue(actor, v - cost);
     const fx = inferSpendFx(s);
     const extra = [], rolls = [];
@@ -225,6 +363,15 @@ export async function spendEngine(actor, i) {
     if (fx.resetZero) {
       await setEngineValue(actor, 0);
       extra.push(`Боевой запас Рун сброшен: <b>${v} → 0</b>.`);
+    }
+    if (fx.improvisedRuneCost) {
+      const upd = _unsoakableWoundDamage(actor.system || {}, 1);
+      const cd = actor.system?.charDamage || {};
+      upd["system.charDamage.s"] = (Number(cd.s) || 0) + 1;
+      upd["system.charDamage.ag"] = (Number(cd.ag) || 0) + 1;
+      upd["system.charDamage.wp"] = (Number(cd.wp) || 0) + 1;
+      await actor.update(upd);
+      extra.push(`Цена Импровизированной Руны: получено <b>1</b> непоглощаемого R урона в руку (Раны) и <b>1</b> урона в <b>S, A и W</b> (восст. 1/8 ч).`);
     }
     if (fx.clearFatigue) {
       const f = Number(actor.system.fatigue?.value) || 0;
@@ -258,20 +405,41 @@ export async function spendEngine(actor, i) {
     }
     if (_hasAnyChargeFx(fx)) {
       const prevCharge = actor.getFlag(SYS, "lengCharge");
-      if (prevCharge?.name) {
-        extra.push(`Предыдущий неиспользованный заряд («${esc(prevCharge.name)}») заменён.`);
+      if (fx.stackPsyEpr && prevCharge?.sigilliteRuneStrike) {
+        const nextEpr = (Number(prevCharge.psyEpr) || 0) + (Number(fx.psyEpr) || 0);
+        const nextStacks = (Number(prevCharge.runeStrikeStacks) || 1) + 1;
+        const nextSpent = (Number(prevCharge.runeStrikeSpent) || cost) + cost;
+        await actor.setFlag(SYS, "lengCharge", {
+          ...prevCharge,
+          ...fx,
+          psyEpr: nextEpr,
+          runeStrikeStacks: nextStacks,
+          runeStrikeSpent: nextSpent,
+          sigilliteRuneStrike: true,
+          name: `Рунный Удар (+${nextEpr} эPR)`
+        });
+        extra.push(`Рунный Удар усилен (×${nextStacks}, потрачено ${nextSpent} Рун): итого <b>+${nextEpr} эPR</b> на следующую манифестацию.`);
+      } else {
+        if (prevCharge?.name) {
+          extra.push(`Предыдущий неиспользованный заряд («${esc(prevCharge.name)}») заменён.`);
+        }
+        const nextCharge = {
+          ...fx,
+          name: fx.sigilliteRuneStrike ? `Рунный Удар (+${fx.psyEpr} эPR)` : s.name,
+          ...(fx.sigilliteRuneStrike ? { runeStrikeStacks: 1, runeStrikeSpent: cost, sigilliteRuneStrike: true } : {})
+        };
+        await actor.setFlag(SYS, "lengCharge", nextCharge);
+        const parts = [];
+        if (fx.psyEpr) parts.push(`+${fx.psyEpr} эPR`);
+        if (fx.psyPhen) parts.push(`${fx.psyPhen} Феномены`);
+        if (fx.psyTest) parts.push(`+${fx.psyTest} психотест`);
+        if (fx.atkHit) parts.push(`+${fx.atkHit} попадание`);
+        if (fx.atkDmg) parts.push(`+${fx.atkDmg} урон`);
+        if (fx.atkDice) parts.push(`+${fx.atkDice}d10 урон`);
+        if (fx.atkPen) parts.push(`+${fx.atkPen} Pen`);
+        if (fx.def) parts.push(`+${fx.def} защита`);
+        extra.push(`Заряд готов на следующий бросок: <b>${parts.join(", ")}</b>.`);
       }
-      await actor.setFlag(SYS, "lengCharge", { ...fx, name: s.name });
-      const parts = [];
-      if (fx.psyEpr) parts.push(`+${fx.psyEpr} эPR`);
-      if (fx.psyPhen) parts.push(`${fx.psyPhen} Феномены`);
-      if (fx.psyTest) parts.push(`+${fx.psyTest} психотест`);
-      if (fx.atkHit) parts.push(`+${fx.atkHit} попадание`);
-      if (fx.atkDmg) parts.push(`+${fx.atkDmg} урон`);
-      if (fx.atkDice) parts.push(`+${fx.atkDice}d10 урон`);
-      if (fx.atkPen) parts.push(`+${fx.atkPen} Pen`);
-      if (fx.def) parts.push(`+${fx.def} защита`);
-      extra.push(`Заряд готов на следующий бросок: <b>${parts.join(", ")}</b>.`);
     }
 
     const footer = cost > 0
@@ -302,18 +470,36 @@ export function wireEngine(html, actor) {
   }));
   on("[data-leng-pip]", d => { const n = Number(d.lengPip); return setEngineValue(actor, engineValue(actor) === n ? n - 1 : n); });
   on("[data-leng-mode]", d => setEngineMode(actor, Number(d.lengMode)));
-  on('[data-leng="gain"]', () => setEngineValue(actor, engineValue(actor) + 1));
-  on('[data-leng="reset"]', () => {
+  on('[data-leng="gain"]', () => {
+    const e = engineOf(actor);
+    const delta = e?.start === "sigillite" ? sigilliteTurnGain(actor) : 1;
+    return setEngineValue(actor, engineValue(actor) + delta);
+  });
+  on('[data-leng="reset"]', async () => {
     const e = engineOf(actor);
     const val = e?.start === "sigillite" ? sigilliteStartRunes(actor) : (e?.reset === "earn" ? 0 : engineMax(actor));
+    if (e?.start === "sigillite" && peekLoyalEngineCharge(actor)?.sigilliteRuneStrike) {
+      await takeLoyalEngineCharge(actor, "psy");
+    }
     return setEngineValue(actor, val);
   });
   on("[data-leng-spend]", d => spendEngine(actor, Number(d.lengSpend)));
+  card.querySelectorAll("[data-leng-spend]").forEach(el => {
+    el.addEventListener("contextmenu", async ev => {
+      const e = engineOf(actor);
+      const s = e?.spends?.[Number(el.dataset.lengSpend)];
+      if (!s?.fx?.sigilliteRuneStrike) return;
+      ev.preventDefault();
+      if (el.dataset.busy === "1") return;
+      el.dataset.busy = "1";
+      try { await undoSigilliteRuneStrikeStack(actor); } finally { delete el.dataset.busy; }
+    });
+  });
 }
 
 let _registered = false;
 
-/** Начало боя: двигатели combat → максимум (Сигиллит → бPR), earn → 0; ход Сигиллита → +бPR + ступени FL(Archeotech) (+I.b×Calc в 1-м раунде). */
+/** Начало боя: двигатели combat → максимум (Сигиллит → бPR + Rune Calculator до 3×), earn → 0; ход Сигиллита → +бPR + ступени FL(Archeotech). */
 export function registerLoyalEngines() {
   if (_registered || typeof Hooks === "undefined") return;
   _registered = true;
@@ -329,14 +515,16 @@ export function registerLoyalEngines() {
         const a = c.actor, e = engineOf(a);
         if (!e || !["combat", "earn"].includes(e.reset)) continue;
         const initVal = e.start === "sigillite" ? sigilliteStartRunes(a) : (e.reset === "earn" ? 0 : engineMax(a));
+        if (e.start === "sigillite" && peekLoyalEngineCharge(a)?.sigilliteRuneStrike) {
+          await takeLoyalEngineCharge(a, "psy");
+        }
         await setEngineValue(a, initVal);
       }
     }
     if (movedForward && (diff.turn !== undefined || diff.round !== undefined)) {
       const a = combat.combatant?.actor;
       if (a && engineOf(a) === SIGILLITE_ENGINE) {
-        const firstTurnExtra = curRound === 1 ? sigilliteFirstTurnBonus(a) : 0;
-        await setEngineValue(a, engineValue(a) + sigilliteTurnGain(a) + firstTurnExtra);
+        await setEngineValue(a, engineValue(a) + sigilliteTurnGain(a));
       }
     }
   });

@@ -40,6 +40,29 @@ export function isSigilliteFollower(actor) {
   return hasElite(actor, SIGILLITE_ELITE_RE);
 }
 
+/** Есть ли у персонажа талант «Заготовленная Руна» (Prepared Rune). */
+export function hasPreparedRuneTalent(actor) {
+  return psyActorItems(actor).some(i =>
+    i?.type === "talent" && /Prepared\s+Rune|Заготовленн[а-яё]*\s+Рун/i.test(String(i.name || ""))
+  );
+}
+
+/** Расчёт стоимости манифестации Руны Сигиллитов с учётом таланта «Заготовленная Руна» (−I.b, мин. 1). */
+export function computeSigilliteRuneCastCost(actor, powerSys = {}, { preparedRune = false } = {}) {
+  const reqPR = Math.max(1, Number(powerSys?.prRequired) || 1);
+  const baseCost = Math.max(2, reqPR * 2);
+  const hasPrepared = hasPreparedRuneTalent(actor);
+  const ib = Math.max(
+    0,
+    Number(actor?.system?.characteristics?.int?.bonus)
+      || Math.floor((Number(actor?.system?.characteristics?.int?.total) || 0) / 10)
+  );
+  const appliedPrepared = Boolean(preparedRune && hasPrepared);
+  const finalCost = appliedPrepared ? Math.max(1, baseCost - ib) : baseCost;
+  const discount = Math.max(0, baseCost - finalCost);
+  return { reqPR, baseCost, finalCost, discount, ib, hasPrepared, appliedPrepared };
+}
+
 /** Расчёт стоимости и условий покупки психосилы как Руны Сигиллита vs обычной психосилы. */
 export function sigilliteRunePurchaseInfo(actor, powerDoc) {
   const sys = powerDoc?.system || powerDoc || {};

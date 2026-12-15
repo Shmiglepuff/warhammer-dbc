@@ -6,11 +6,13 @@ import { ASTRO_DISTANCES, ASTRO_INTERFERENCE, PSY_NATURES, PSY_PATHS, PSY_POWER_
 import { AELDARI_RACES, isImperialLoyalist } from "../../constants/races.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { toadFailK, toadSplitOn } from "../../helpers/toad-rules.mjs";
+import { peekLoyalEngineCharge } from "../../loyalists/engine.mjs";
 import { Dialog } from "./shared.mjs";
 import {
   WORLD_SINGER_BIOMES,
   checkPsySustainAllowance,
   computePsyManifestPlan,
+  computeSigilliteRuneCastCost,
   drukhariPsyPainMods,
   getAvailablePsyPaths,
   hasEldarLinguistics10,
@@ -87,6 +89,12 @@ export function showManifestDialog(sheet, item) {
     : "";
   const drukhariPainWarn = drukhariPain.active
     ? `<div class="pm-note">Псайкер-Друкхари (${drukhariPain.painPoints} Боли): <b>+${drukhariPain.manifestBonus}</b> к манифестации и <b>+${drukhariPain.phenBonus}</b> к Феноменам (Феномен: 3 Боли / Прорыв: 6 Боли).</div>`
+    : "";
+  const sigCostBase = computeSigilliteRuneCastCost(sheet.actor, sys, { preparedRune: false });
+  const sigCostPrep = computeSigilliteRuneCastCost(sheet.actor, sys, { preparedRune: true });
+  const activeLoyalCharge = peekLoyalEngineCharge(sheet.actor);
+  const runeStrikeNote = activeLoyalCharge?.sigilliteRuneStrike && Number(activeLoyalCharge.psyEpr) > 0
+    ? `<div class="pm-note">Рунный Удар: <b>+${Number(activeLoyalCharge.psyEpr)} эPR</b> (потрачено ${Number(activeLoyalCharge.runeStrikeSpent) || Number(activeLoyalCharge.psyEpr) * 4} Рун; при провале автовозврат +${sigCostBase.ib} Рун).</div>`
     : "";
 
   const split = toadSplitOn(), failK = toadFailK();
@@ -169,6 +177,7 @@ export function showManifestDialog(sheet, item) {
       ${prWarn}
       ${nullWarn}
       ${drukhariPainWarn}
+      ${runeStrikeNote}
       ${worldSingerHtml}
       ${warlockSpiritHtml}
       ${split ? `
@@ -187,8 +196,12 @@ export function showManifestDialog(sheet, item) {
       </div>
       <div class="pm-note pm-rune-note" style="display:none"></div>
       <div class="pm-row pm-sig-ledger" style="display:none">
-        <label><input id="psy-sigillite-ledger" type="checkbox" ${isSigRunePower ? "checked" : ""}/> Руна Сигиллитов (спишет ${Math.max(2, (Number(sys.prRequired) || 1) * 2)} Рун)</label>
+        <label><input id="psy-sigillite-ledger" type="checkbox" ${isSigRunePower ? "checked" : ""}/> Руна Сигиллитов (<span id="pm-sig-cost-txt">спишет ${sigCostBase.baseCost} Рун</span>)</label>
       </div>
+      ${sigCostBase.hasPrepared ? `
+      <div class="pm-row pm-sig-prepared" style="display:none">
+        <label data-tooltip="Талант «Заготовленная Руна» (Prepared Rune): первый раз за бой стоимость выбранной Руны снижается на I.b (${sigCostPrep.ib}), но не ниже 1."><input id="psy-sigillite-prepared" type="checkbox"/> Заготовленная Руна (−I.b ${sigCostPrep.ib}, мин. 1 → ${sigCostPrep.finalCost} Рун)</label>
+      </div>` : ""}
       ${isAstroPow ? `
       <div class="pm-row">
         <label>Дальность Астропатии</label>
@@ -257,6 +270,7 @@ export function showManifestDialog(sheet, item) {
             profileIdx:       parseIdx(html.find("#psy-profile").val()),
             variantIdx:       parseIdx(html.find("#psy-variant").val()),
             sigilliteLedger:  html.find("#psy-sigillite-ledger").is(":checked"),
+            sigillitePrepared: html.find("#psy-sigillite-prepared").is(":checked"),
             astroDist:        html.find("#psy-astro-dist").val() || "",
             astroInt:         html.find("#psy-astro-int").val() || "",
             useMusician:      html.find("#psy-ws-musician").is(":checked"),
@@ -306,8 +320,22 @@ export function wirePsyManifestPreview(sheet, html, m, dlg = null) {
       getFatiguePenalty: (k) => sheet._getFatiguePenalty(k)
     });
 
+    const sigOn = path === "sigilliteRunes";
     const sigRow = el.querySelector(".pm-sig-ledger");
-    if (sigRow) sigRow.style.display = (path === "sigilliteRunes") ? "" : "none";
+    if (sigRow) sigRow.style.display = sigOn ? "" : "none";
+    const ledgerChecked = q("#psy-sigillite-ledger")?.checked !== false;
+    const prepRow = el.querySelector(".pm-sig-prepared");
+    if (prepRow) prepRow.style.display = (sigOn && ledgerChecked) ? "" : "none";
+    const sigCostTxt = q("#pm-sig-cost-txt");
+    if (sigCostTxt && sigOn) {
+      const prepOn = Boolean(q("#psy-sigillite-prepared")?.checked);
+      const costInfo = computeSigilliteRuneCastCost(sheet.actor, m.item.system, { preparedRune: prepOn });
+      sigCostTxt.textContent = ledgerChecked
+        ? (costInfo.appliedPrepared
+          ? `спишет ${costInfo.finalCost} Рун вместо ${costInfo.baseCost} (Заготовленная Руна)`
+          : `спишет ${costInfo.baseCost} Рун`)
+        : "обычная сила — Руны не тратятся";
+    }
     const runeFateRow = el.querySelector(".pm-rune-fate-row");
     if (runeFateRow) runeFateRow.style.display = (path === "runeFate" && m.powerSys?.sustainable) ? "" : "none";
     const runeNoteEl = el.querySelector(".pm-rune-note");

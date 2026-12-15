@@ -14,7 +14,7 @@ import { discColor, TECH_COLOR, DISC_COLOR, splitName } from "../../constants/po
 import { SKILLS_DEF, GROUP_SKILLS_DEF } from "../../constants/skills.mjs";
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
 import { isImperialLoyalist } from "../../constants/races.mjs";
-import { engineOf, engineMax, engineValue } from "../../loyalists/engine.mjs";
+import { engineContext } from "../../loyalists/engine.mjs";
 import { activePrayerOf } from "../../loyalists/boot.mjs";
 import { nightTabFor, sceneState, LIGHT, openSentences, hasTalent, nlCulture, eliteRes, resValue } from "../../nightlords/core.mjs";
 import { resolvePsyCastPreview } from "../../sheets/item/psy-constructor.mjs";
@@ -349,11 +349,11 @@ export function hudData(actor) {
   const miracles = actor.items.filter(i => i.type === "talent" && i.system?.specialization === "Чудо Веры")
     .map(m => ({ id: m.id, name: m.name, nameRu: splitName(m.name).ru }));
   const ap = activePrayerOf(actor);
-  const eng = engineOf(actor);
-  const loyalEng = eng ? {
-    label: eng.label, trait: eng.trait, icon: eng.icon || "eagle-emblem",
-    value: engineValue(actor), max: engineMax(actor, eng),
-    spends: eng.spends.map((s, idx) => ({ idx, name: s.name, text: s.text, cost: Number(s.cost) || 1, dis: engineValue(actor) < (Number(s.cost) || 1) }))
+  const engCtx = engineContext(actor);
+  const loyalEng = engCtx ? {
+    label: engCtx.label, trait: engCtx.trait, icon: engCtx.icon || "eagle-emblem",
+    value: engCtx.value, max: engCtx.max,
+    spends: engCtx.spends.map(s => ({ idx: s.i, name: s.badge ? `${s.name} [${s.badge}]` : s.name, text: s.tooltip || s.text, cost: s.cost, dis: s.dis }))
   } : null;
   const faithActions = prayers.length + miracles.length + (loyalEng?.spends?.length || 0);
   const faith = (isImperialLoyalist(actor) || prayers.length || miracles.length || loyalEng) ? {

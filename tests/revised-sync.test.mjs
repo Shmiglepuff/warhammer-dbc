@@ -150,7 +150,7 @@ test("4. Последователь Ордена Сигиллитов («Жаб�
   });
   // expert (+30) = 4 ступени; Rune Library ×2: 20 + 2 * (7 + 4) = 42
   assert.equal(engineMax(boostedActor, eng), 42, "20 + 2 × (I.b 7 + FL Archeotech 4) = 42");
-  assert.equal(sigilliteStartRunes(boostedActor), 6, "Начало боя = бPR (6)");
+  assert.equal(sigilliteStartRunes(boostedActor), 20, "Начало боя = бPR (6) + Rune Calculator ×2 (+14) = 20");
   assert.equal(sigilliteFirstTurnBonus(boostedActor), 14, "Rune Calculator ×2 даёт +2 × I.b(7) = +14 в 1-й ход");
   assert.equal(sigilliteTurnGain(boostedActor), 10, "бPR(6) + FL(Archeotech)+30 (+4) = 10");
 

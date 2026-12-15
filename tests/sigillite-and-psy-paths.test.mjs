@@ -15,13 +15,31 @@ import {
   runSigilliteTalentsFix
 } from "../module/seed/sigillite-talents-fix.mjs";
 import {
+  computeSigilliteRuneCastCost,
   getAvailablePsyPaths,
+  hasPreparedRuneTalent,
   isPsyPathAvailable,
   isSigilliteFollower,
   sigilliteRunePurchaseInfo
 } from "../module/sheets/character/psy-rules.mjs";
 import { promptSigillitePsyPurchase } from "../module/sheets/character/psy-dialog.mjs";
 import { applyPsyPowersContext, applyPsykerContext } from "../module/sheets/helpers/powers.mjs";
+import {
+  engineContext,
+  engineMax,
+  engineValue,
+  flArcheotechSteps,
+  refundSigilliteRuneStrike,
+  setEngineValue,
+  sigilliteFirstTurnBonus,
+  sigilliteRuneCalculatorRanks,
+  sigilliteStartRunes,
+  sigilliteTurnGain,
+  spendEngine,
+  takeLoyalEngineCharge,
+  undoSigilliteRuneStrikeStack
+} from "../module/loyalists/engine.mjs";
+import { eliteReqRows } from "../module/sheets/character/elite-requirements.mjs";
 
 function makePsyActor({
   race = "human",
@@ -335,4 +353,317 @@ test("4. Фильтрация Путей Силы в меню манифеста
   });
   assert.equal(isPsyPathAvailable(farseer, "runeFate"), true);
   assert.equal(isPsyPathAvailable(farseer, "runeBattle"), true);
+});
+
+function makeStatefulSigillite({ pr = 6, intBonus = 5, groupSkills = {}, items = [], wounds = 14 } = {}) {
+  const flags = { "warhammer-dbc": {} };
+  const actor = {
+    id: "act_sig_1",
+    uuid: "Actor.act_sig_1",
+    type: "character",
+    name: "Архиважниус",
+    isOwner: true,
+    items,
+    system: {
+      race: "human",
+      alignment: "loyalist",
+      eliteArchetype: "Последователь Ордена Сигиллитов",
+      isPsyker: true,
+      psyker: { rating: pr, currentRating: pr, sustain: 0, class: "bound" },
+      characteristics: {
+        int: { total: intBonus * 10, bonus: intBonus },
+        wp:  { total: 50, bonus: 5 },
+        t:   { total: 40, bonus: 4 },
+        s:   { total: 35, bonus: 3 },
+        ag:  { total: 40, bonus: 4 }
+      },
+      wounds: { value: wounds, max: wounds, critical: 0 },
+      charDamage: { s: 0, ag: 0, wp: 0 },
+      experience: { current: 5000, spent: 0, spentElite: 0 },
+      groupSkills
+    },
+    getFlag(ns, k) { return flags[ns]?.[k]; },
+    async setFlag(ns, k, v) { (flags[ns] ||= {})[k] = v; return v; },
+    async unsetFlag(ns, k) { if (flags[ns]) delete flags[ns][k]; },
+    async update(patch) {
+      for (const [k, v] of Object.entries(patch || {})) {
+        const parts = k.split(".");
+        let cur = actor;
+        for (let i = 0; i < parts.length - 1; i++) {
+          cur = cur[parts[i]] ||= {};
+        }
+        cur[parts.at(-1)] = v;
+      }
+      return actor;
+    }
+  };
+  return actor;
+}
+
+test("5. Магия Сигиллитов: кнопка «+» (бPR + FL Archeotech до +5) и «Новый бой» (бPR + Rune Calculator до 3×)", () => {
+  // Ступени FL (Archeotech): 0 → 1 (+0) → 2 (+10) → 3 (+20) → 4 (+30) → 5 (+30 и Mastery)
+  const cases = [
+    { specs: [], items: [], expSteps: 0 },
+    { specs: [{ specialty: "Археотех", rank: "knows" }], items: [], expSteps: 1 },
+    { specs: [{ specialty: "Archeotech", rank: "trained" }], items: [], expSteps: 2 },
+    { specs: [{ specialty: "Археотех", rank: "veteran" }], items: [], expSteps: 3 },
+    { specs: [{ specialty: "Археотех", rank: "expert" }], items: [], expSteps: 4 },
+    {
+      specs: [{ specialty: "Археотех", rank: "expert" }],
+      items: [{ type: "talent", name: "Mastery / Мастерство", system: { specialization: "Forbidden Lore (Archeotech)" } }],
+      expSteps: 5
+    },
+    { specs: [{ specialty: "Археотех", rank: "master" }], items: [], expSteps: 5 }
+  ];
+  for (const tc of cases) {
+    const a = makeStatefulSigillite({ pr: 6, groupSkills: { forbiddenLore: tc.specs }, items: tc.items });
+    assert.equal(flArcheotechSteps(a), tc.expSteps, `steps=${tc.expSteps}`);
+    assert.equal(sigilliteTurnGain(a), 6 + tc.expSteps, `turnGain=${6 + tc.expSteps}`);
+  }
+
+  // Новый бой: бPR + Rune Calculator (I.b за каждый отдельный талант, но не более 3×)
+  const calc = { type: "talent", name: "Rune Calculator / Вычислитель Рун" };
+  const lib = { type: "talent", name: "Rune Library / Библиотека Рун" };
+
+  const a0 = makeStatefulSigillite({ pr: 6, intBonus: 5, items: [] });
+  assert.equal(sigilliteRuneCalculatorRanks(a0), 0);
+  assert.equal(sigilliteStartRunes(a0), 6);
+
+  const a1 = makeStatefulSigillite({ pr: 6, intBonus: 5, items: [calc] });
+  assert.equal(sigilliteRuneCalculatorRanks(a1), 1);
+  assert.equal(sigilliteStartRunes(a1), 11);
+
+  const a2 = makeStatefulSigillite({ pr: 6, intBonus: 5, items: [calc, calc] });
+  assert.equal(sigilliteRuneCalculatorRanks(a2), 2);
+  assert.equal(sigilliteStartRunes(a2), 16);
+
+  // 3× с обычным капом 20: 6 + 15 = 21 → упирается в 20
+  const a3Cap = makeStatefulSigillite({ pr: 6, intBonus: 5, items: [calc, calc, calc] });
+  assert.equal(sigilliteRuneCalculatorRanks(a3Cap), 3);
+  assert.equal(sigilliteFirstTurnBonus(a3Cap), 15);
+  assert.equal(sigilliteStartRunes(a3Cap), 20);
+
+  // 3× с Rune Library (макс. > 21): ровно 21
+  const a3Lib = makeStatefulSigillite({ pr: 6, intBonus: 5, items: [calc, calc, calc, lib] });
+  assert.equal(engineMax(a3Lib), 25);
+  assert.equal(sigilliteStartRunes(a3Lib), 21);
+
+  // 4 взятых таланта Rune Calculator: строгий лимит 3× (бонус всё равно 15, а не 20)
+  const a4Lib = makeStatefulSigillite({ pr: 6, intBonus: 5, items: [calc, calc, calc, calc, lib, lib] });
+  assert.equal(sigilliteRuneCalculatorRanks(a4Lib), 3);
+  assert.equal(sigilliteFirstTurnBonus(a4Lib), 15);
+  assert.equal(sigilliteStartRunes(a4Lib), 21);
+});
+
+test("6. Магия Сигиллитов: гейтинг кнопок талантами, стакинг Рунного Удара, тултипы, отмена ПКМ и автовозврат при провале", async () => {
+  const prevChat = globalThis.ChatMessage;
+  const prevCfg = globalThis.CONFIG;
+  const prevUi = globalThis.ui;
+  const prevGame = globalThis.game;
+  const chatLog = [];
+  const warns = [];
+  try {
+    globalThis.ChatMessage = {
+      getSpeaker: ({ actor }) => ({ actor: actor?.id }),
+      create: async (d) => { chatLog.push(d); return d; },
+      applyRollMode: (d) => d
+    };
+    globalThis.CONFIG = { sounds: { dice: "dice.wav" } };
+    globalThis.ui = { notifications: { warn: (m) => warns.push(m) } };
+    globalThis.game = { settings: { get: () => "publicroll" } };
+
+    // Без талантов — кнопок трат нет, compactSpends = true
+    const bareSig = makeStatefulSigillite({ pr: 6 });
+    const ctxBare = engineContext(bareSig);
+    assert.equal(ctxBare.compactSpends, true);
+    assert.equal(ctxBare.gainAmount, 6);
+    assert.deepEqual(ctxBare.spends, []);
+
+    // Только Рунный Удар — ровно 1 кнопка, без «+2 эPR» и без ручного «Возврат»
+    const onlyStrike = makeStatefulSigillite({
+      pr: 6,
+      items: [{ type: "talent", name: "Rune Strike / Рунный Удар" }]
+    });
+    const ctxStrike = engineContext(onlyStrike);
+    assert.equal(ctxStrike.spends.length, 1);
+    assert.equal(ctxStrike.spends[0].id, "runeStrike");
+    assert.equal(ctxStrike.spends[0].i, 0);
+    assert.match(ctxStrike.spends[0].tooltip, /Рунный Удар/);
+
+    // Только Импровизированная Руна — индекс 1 сохранён!
+    const onlyImp = makeStatefulSigillite({
+      pr: 6,
+      items: [{ type: "talent", name: "Improvised Rune / Импровизированная Руна" }]
+    });
+    const ctxImp = engineContext(onlyImp);
+    assert.equal(ctxImp.spends.length, 1);
+    assert.equal(ctxImp.spends[0].id, "improvisedRune");
+    assert.equal(ctxImp.spends[0].i, 1);
+
+    // Оба таланта: стакинг Рунного Удара, отмена ПКМ, автовозврат, Импровизированная Руна
+    const fullSig = makeStatefulSigillite({
+      pr: 6,
+      intBonus: 5,
+      wounds: 14,
+      items: [
+        { type: "talent", name: "Rune Strike / Рунный Удар" },
+        { type: "talent", name: "Improvised Rune / Импровизированная Руна" }
+      ]
+    });
+    await setEngineValue(fullSig, 14);
+
+    // 3 клика по Рунному Удару: 14 → 10 → 6 → 2, стаки +1 → +2 → +3 эPR
+    await spendEngine(fullSig, 0);
+    assert.equal(engineValue(fullSig), 10);
+    assert.equal(fullSig.getFlag("warhammer-dbc", "lengCharge").psyEpr, 1);
+
+    await spendEngine(fullSig, 0);
+    assert.equal(engineValue(fullSig), 6);
+    assert.equal(fullSig.getFlag("warhammer-dbc", "lengCharge").psyEpr, 2);
+
+    await spendEngine(fullSig, 0);
+    assert.equal(engineValue(fullSig), 2);
+    assert.equal(fullSig.getFlag("warhammer-dbc", "lengCharge").psyEpr, 3);
+    assert.equal(engineContext(fullSig).spends[0].badge, "+3 эPR");
+
+    // 4-й клик при остатке 2 Руны — отказ (недостаточно Рун)
+    await spendEngine(fullSig, 0);
+    assert.equal(engineValue(fullSig), 2);
+    assert.equal(fullSig.getFlag("warhammer-dbc", "lengCharge").psyEpr, 3);
+    assert.equal(warns.length, 1);
+
+    // ПКМ-отмена одного стака: 2 → 6 Рун, +3 → +2 эPR
+    const undone = await undoSigilliteRuneStrikeStack(fullSig);
+    assert.equal(undone, true);
+    assert.equal(engineValue(fullSig), 6);
+    assert.equal(fullSig.getFlag("warhammer-dbc", "lengCharge").psyEpr, 2);
+
+    // Снятие заряда при манифестации и автовозврат +I.b при провале
+    const taken = await takeLoyalEngineCharge(fullSig, "psy");
+    assert.equal(taken.sigilliteRuneStrike, true);
+    assert.equal(taken.psyEpr, 2);
+    assert.equal(fullSig.getFlag("warhammer-dbc", "lengCharge"), undefined);
+
+    const ref1 = await refundSigilliteRuneStrike(fullSig, taken);
+    assert.equal(ref1.refunded, 5);
+    assert.equal(engineValue(fullSig), 11);
+
+    // Клэмп автовозврата к максимуму (18 + 5 → 20, возвращено 2)
+    await setEngineValue(fullSig, 18);
+    const ref2 = await refundSigilliteRuneStrike(fullSig, taken);
+    assert.equal(ref2.refunded, 2);
+    assert.equal(engineValue(fullSig), 20);
+
+    // Импровизированная Руна: 1 непогл. Рана + 1 урона в S, A, W
+    await spendEngine(fullSig, 1);
+    assert.equal(fullSig.system.wounds.value, 13);
+    assert.equal(fullSig.system.charDamage.s, 1);
+    assert.equal(fullSig.system.charDamage.ag, 1);
+    assert.equal(fullSig.system.charDamage.wp, 1);
+  } finally {
+    globalThis.ChatMessage = prevChat;
+    globalThis.CONFIG = prevCfg;
+    globalThis.ui = prevUi;
+    globalThis.game = prevGame;
+  }
+});
+
+test("7. Талант «Заготовленная Руна» (Prepared Rune): скидка −I.b (мин. 1) и гейтинг талантом", () => {
+  const noTalent = makeStatefulSigillite({ intBonus: 5, items: [] });
+  assert.equal(hasPreparedRuneTalent(noTalent), false);
+  const cNo = computeSigilliteRuneCastCost(noTalent, { prRequired: 4 }, { preparedRune: true });
+  assert.equal(cNo.baseCost, 8);
+  assert.equal(cNo.finalCost, 8);
+  assert.equal(cNo.appliedPrepared, false);
+
+  const withTalent = makeStatefulSigillite({
+    intBonus: 5,
+    items: [{ type: "talent", name: "Prepared Rune / Заготовленная Руна" }]
+  });
+  assert.equal(hasPreparedRuneTalent(withTalent), true);
+
+  const cOff = computeSigilliteRuneCastCost(withTalent, { prRequired: 4 }, { preparedRune: false });
+  assert.equal(cOff.finalCost, 8);
+  assert.equal(cOff.appliedPrepared, false);
+
+  const cOn = computeSigilliteRuneCastCost(withTalent, { prRequired: 4 }, { preparedRune: true });
+  assert.equal(cOn.baseCost, 8);
+  assert.equal(cOn.finalCost, 3);
+  assert.equal(cOn.discount, 5);
+  assert.equal(cOn.appliedPrepared, true);
+
+  // Нижний порог 1 (цена 4 − I.b 5 → 1)
+  const cFloor = computeSigilliteRuneCastCost(withTalent, { prRequired: 2 }, { preparedRune: true });
+  assert.equal(cFloor.baseCost, 4);
+  assert.equal(cFloor.finalCost, 1);
+  assert.equal(cFloor.discount, 3);
+});
+
+test("8. Требования элитного архетипа Сигиллита: 4 отдельных лора +30 и зачёт For. Lore (Warp, Daemons and Psykers)+30", () => {
+  const sig = TOAD_ELITES.find(e => e.name === "Последователь Ордена Сигиллитов");
+  assert.ok(sig);
+  assert.match(sig.req, /For\. Lore \(Horus Heresy and Long War\)\+30/);
+  assert.match(sig.req, /For\. Lore \(Psykers\)\+30/);
+  assert.match(sig.req, /Schol\.Lore \(Legend\)\+30/);
+  assert.match(sig.req, /Schol\.Lore \(Occult\)\+30/);
+
+  // 1) Полный комплект с «Варп, Демоны и Псайкеры +30» вместо «Псайкеры +30» → все 4 лора зелёные
+  const candidateRu = makeStatefulSigillite({
+    pr: 6,
+    groupSkills: {
+      forbiddenLore: [
+        { specialty: "Ересь Хоруса и Долгая Война", rank: "expert" },
+        { specialty: "Псайкеры", rank: "trained" }, // +10 недостаточно, но рядом есть составной +30
+        { specialty: "Варп, Демоны и Псайкеры", rank: "expert" }
+      ],
+      scholasticLore: [
+        { specialty: "Легенды", rank: "expert" },
+        { specialty: "Оккультизм", rank: "expert" }
+      ]
+    }
+  });
+  const rowsRu = eliteReqRows(sig, candidateRu);
+  const byText = (re) => rowsRu.find(r => re.test(r.text));
+  assert.equal(byText(/Horus Heresy and Long War/i)?.ok, true);
+  assert.equal(byText(/Psykers/i)?.ok, true);
+  assert.equal(byText(/Psykers/i)?.have, "+30");
+  assert.equal(byText(/Legend/i)?.ok, true);
+  assert.equal(byText(/Occult/i)?.ok, true);
+
+  // 2) Английский «Warp, Daemons and Psykers +30» тоже засчитывает For. Lore (Psykers)+30
+  const candidateEn = makeStatefulSigillite({
+    pr: 6,
+    groupSkills: {
+      forbiddenLore: [
+        { specialty: "Horus Heresy and Long War", rank: "expert" },
+        { specialty: "Warp, Daemons and Psykers", rank: "expert" }
+      ],
+      scholasticLore: [
+        { specialty: "Legend", rank: "expert" },
+        { specialty: "Occult", rank: "expert" }
+      ]
+    }
+  });
+  const rowsEn = eliteReqRows(sig, candidateEn);
+  assert.equal(rowsEn.find(r => /Psykers/i.test(r.text))?.ok, true);
+  assert.equal(rowsEn.find(r => /Horus Heresy/i.test(r.text))?.ok, true);
+
+  // 3) Обычный «Варп +30» (без Псайкеров), обычная «Ересь +30» и отсутствие «Оккультизма» → провал
+  const partial = makeStatefulSigillite({
+    pr: 6,
+    groupSkills: {
+      forbiddenLore: [
+        { specialty: "Ересь", rank: "expert" },
+        { specialty: "Варп", rank: "expert" }
+      ],
+      scholasticLore: [
+        { specialty: "Легенды", rank: "expert" }
+      ]
+    }
+  });
+  const rowsPartial = eliteReqRows(sig, partial);
+  assert.equal(rowsPartial.find(r => /Horus Heresy/i.test(r.text))?.ok, false, "Обычная Ересь не засчитывает Ересь Хоруса и Долгую Войну");
+  assert.equal(rowsPartial.find(r => /Psykers/i.test(r.text))?.ok, false, "Обычный Варп без Псайкеров не засчитывает Psykers");
+  assert.equal(rowsPartial.find(r => /Legend/i.test(r.text))?.ok, true, "Legend+30 засчитан");
+  assert.equal(rowsPartial.find(r => /Occult/i.test(r.text))?.ok, false, "Отсутствующий Occult+30 больше не перекрывается Legend+30");
 });

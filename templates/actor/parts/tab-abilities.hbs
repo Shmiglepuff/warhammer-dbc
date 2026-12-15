@@ -5,11 +5,13 @@
       <span class="leng-ic">{{{loyalEngine.iconHtml}}}</span>
       <div class="leng-title"><small>Двигатель · {{loyalEngine.trait}}</small><b>{{loyalEngine.label}} <span class="leng-v">{{loyalEngine.value}}</span><span class="leng-max">/ {{loyalEngine.max}}</span></b></div>
       <div class="leng-pips">{{#each loyalEngine.pips as |p|}}<i class="{{#if p.on}}on{{/if}}" data-leng-pip="{{p.n}}"></i>{{/each}}</div>
-      <button type="button" data-leng="gain" data-tooltip="{{loyalEngine.gain}}"><i class="fa-solid fa-plus"></i></button>
+      <button type="button" data-leng="gain" data-tooltip="{{loyalEngine.gainTooltip}}"><i class="fa-solid fa-plus"></i>{{#if loyalEngine.gainAmount}} {{loyalEngine.gainAmount}}{{/if}}</button>
       <button type="button" data-leng="reset" data-tooltip="{{loyalEngine.resetHint}}"><i class="fa-solid fa-rotate"></i> {{loyalEngine.resetLabel}}</button>
     </div>
     {{#if loyalEngine.modes.length}}<div class="leng-modes">{{#each loyalEngine.modes as |m|}}<button type="button" class="leng-mode {{#if m.on}}on{{/if}}" data-leng-mode="{{m.i}}">{{m.label}}</button>{{/each}}</div>{{/if}}
-    <div class="leng-spends">{{#each loyalEngine.spends as |s|}}<button type="button" class="leng-spend" data-leng-spend="{{s.i}}" {{#if s.dis}}disabled{{/if}} data-tooltip="{{s.text}}"><b>{{s.name}}</b><span>{{s.text}}</span></button>{{/each}}</div>
+    {{#if loyalEngine.spends.length}}
+    <div class="leng-spends {{#if loyalEngine.compactSpends}}is-compact{{/if}}">{{#each loyalEngine.spends as |s|}}<button type="button" class="leng-spend {{#if ../loyalEngine.compactSpends}}is-compact{{/if}}" data-leng-spend="{{s.i}}" {{#if s.dis}}disabled{{/if}} data-tooltip="{{s.tooltip}}"><b>{{s.name}}</b>{{#if s.badge}}<em class="leng-spend-badge">{{s.badge}}</em>{{/if}}{{#unless ../loyalEngine.compactSpends}}<span>{{s.text}}</span>{{/unless}}</button>{{/each}}</div>
+    {{/if}}
   </section>
   {{/if}}
   {{#if isAstartes}}
