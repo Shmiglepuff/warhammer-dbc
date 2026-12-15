@@ -30,7 +30,10 @@ export function safeAsync(label, fn) {
 }
 
 export async function promptRegion(kind, { defaultKind = "warpstorm" } = {}) {
-  const regions = game.settings.get(NS, "regions") || [];
+  const curSubs = (atlasRaw()?.subsectors || []).map(s => String(s?.name || "").trim()).filter(Boolean);
+  const regions = [...new Set(
+    (curSubs.length ? curSubs : (game.settings.get(NS, "regions") || []).map(x => String(x || "").trim()).filter(Boolean))
+  )].sort((a, b) => a.localeCompare(b, "ru"));
   const color = PALETTE[((atlasRaw()?.subsectors?.length || 0) + 1) % PALETTE.length];
   const initZoneKind = ZONE_KINDS[defaultKind] ? defaultKind : "warpstorm";
   const content = `

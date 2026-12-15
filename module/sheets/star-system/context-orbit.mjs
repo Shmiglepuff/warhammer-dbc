@@ -32,8 +32,26 @@ export function buildStarSystemContext(sheet, context) {
   const isGM = game.user.isGM;
   context.isGM = isGM;
 
-  const regions = foundry.utils.deepClone(game.settings.get("warhammer-dbc", "regions") || []);
-  const currentRegion = (sys.region || "").trim();
+  const currentRegion = String(sys.region || "").trim();
+  const rawAtlas = game.settings?.get?.("warhammer-dbc", "sectorAtlas") || null;
+  let atlasSubNames = [];
+  if (rawAtlas && typeof rawAtlas === "object") {
+    const candidates = [rawAtlas, ...Object.values(rawAtlas.atlases || {})].filter(a => a && typeof a === "object");
+    const sectorLow = String(sys.sector || "").trim().toLowerCase();
+    const matched = candidates.find(a => a.pos && Object.prototype.hasOwnProperty.call(a.pos, actor.id))
+      || (sectorLow ? candidates.find(a => {
+        const nm = String(a.sectors?.[0]?.name || a._primaryMeta?.name || a.name || "").trim().toLowerCase();
+        return nm && nm === sectorLow;
+      }) : null)
+      || (candidates.length === 1 ? candidates[0] : null);
+    if (Array.isArray(matched?.subsectors)) {
+      atlasSubNames = matched.subsectors.map(s => String(s?.name || "").trim()).filter(Boolean);
+    }
+  }
+  const baseRegions = atlasSubNames.length
+    ? atlasSubNames
+    : (game.settings.get("warhammer-dbc", "regions") || []).map(x => String(x || "").trim()).filter(Boolean);
+  const regions = [...new Set(baseRegions)].sort((a, b) => a.localeCompare(b, "ru"));
   if (currentRegion && !regions.includes(currentRegion)) regions.unshift(currentRegion);
   context.regions = regions;
 

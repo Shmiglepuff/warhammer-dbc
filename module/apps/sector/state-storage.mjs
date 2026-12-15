@@ -355,8 +355,33 @@ export async function deleteSectorAtlas(id = activeAtlasId()) {
     ui.notifications?.warn("Нельзя удалить единственный сектор в мире.");
     return false;
   }
+  const deletedAtlas = (id === (raw?._primaryMeta?.id || PRIMARY_ID)) ? raw : raw?.atlases?.[id];
+  const deletedSubNames = new Set(
+    (Array.isArray(deletedAtlas?.subsectors) ? deletedAtlas.subsectors : [])
+      .map(sb => String(sb?.name || "").trim())
+      .filter(Boolean)
+  );
   const next = deleteAtlasFromEnvelope(raw, id);
   await game.settings.set(NS, KEY, next);
+  if (deletedSubNames.size) {
+    const kept = new Set();
+    const scan = (a) => {
+      if (!Array.isArray(a?.subsectors)) return;
+      for (const sb of a.subsectors) {
+        const n = String(sb?.name || "").trim();
+        if (n) kept.add(n);
+      }
+    };
+    scan(next);
+    if (next?.atlases && typeof next.atlases === "object") {
+      for (const a of Object.values(next.atlases)) scan(a);
+    }
+    const prevRegs = Array.isArray(game.settings.get(NS, "regions")) ? game.settings.get(NS, "regions") : [];
+    const nextRegs = [...new Set(
+      prevRegs.map(x => String(x || "").trim()).filter(x => x && (!deletedSubNames.has(x) || kept.has(x)))
+    )].sort((a, b) => a.localeCompare(b, "ru"));
+    await game.settings.set(NS, "regions", nextRegs);
+  }
   const nextId = resolveActiveAtlasId(next, "", { isGM: true });
   setActiveAtlas(nextId);
   const nextPri = listAtlasEntries(next, { isGM: true, defaultName: defaultSectorName() }).find(e => e.primary);

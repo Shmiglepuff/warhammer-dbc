@@ -7,7 +7,7 @@ import {
   findShape, activeAtlasId, activeAtlasMeta, activeAtlasName, setActiveAtlas, findAtlasIdForSystem
 } from "./state-storage.mjs";
 import { dist, inPoly } from "./geometry.mjs";
-import { assignRegions } from "./systems-ctx.mjs";
+import { assignRegions, pruneRegionsIfUnused } from "./systems-ctx.mjs";
 import { centerOn, enterSystem, drawDraft, toolHint, isHololithMode, system3DFocusBody } from "./map-render.mjs";
 import { collectLocalObjectEntries } from "./archive-index.mjs";
 import {
@@ -254,22 +254,38 @@ export async function editSel(A, f, val) {
   const oldName = obj.name;
   pushEditUndo(A);
   const prevKind = s.kind === "zone" ? obj.kind : "";
-  obj[f] = val;
+  const nextVal = (s.kind === "subsector" && f === "name") ? String(val || "").trim() : val;
+  obj[f] = nextVal;
   if (s.kind === "zone" && f === "kind") {
     obj.variant = "";
     const oldKd = ZONE_KINDS[prevKind];
-    const newKd = ZONE_KINDS[val];
+    const newKd = ZONE_KINDS[nextVal];
     if (newKd && (!obj.color || (oldKd && obj.color.toLowerCase() === oldKd.color.toLowerCase()))) {
       obj.color = newKd.color;
     }
   }
   await saveAtlas(A);
-  if (s.kind === "subsector" && f === "name" && oldName && val && oldName !== val) {
-    const regions = (game.settings.get(NS, "regions") || []).map(r => (r === oldName ? val : r));
-    if (!regions.includes(val)) regions.push(val);
-    await game.settings.set(NS, "regions", regions);
-    const ups = game.actors.filter(a => a.type === "starSystem" && a.system.region === oldName).map(a => ({ _id: a.id, "system.region": val }));
-    if (ups.length) await Actor.updateDocuments(ups);
+  if (s.kind === "subsector" && f === "name") {
+    const oldTrim = String(oldName || "").trim();
+    if (oldTrim && nextVal && oldTrim !== nextVal) {
+      const regions = [...new Set(
+        (game.settings.get(NS, "regions") || [])
+          .map(r => {
+            const rt = String(r || "").trim();
+            return rt === oldTrim ? nextVal : rt;
+          })
+          .filter(Boolean)
+      )].sort((a, b) => a.localeCompare(b, "ru"));
+      if (!regions.includes(nextVal)) regions.push(nextVal);
+      regions.sort((a, b) => a.localeCompare(b, "ru"));
+      await game.settings.set(NS, "regions", regions);
+      const ups = game.actors
+        .filter(a => a.type === "starSystem" && String(a.system.region || "").trim() === oldTrim)
+        .map(a => ({ _id: a.id, "system.region": nextVal }));
+      if (ups.length) await Actor.updateDocuments(ups);
+    } else if (oldTrim && !nextVal) {
+      await pruneRegionsIfUnused([oldTrim], rawEnvelope());
+    }
   }
 }
 
@@ -277,8 +293,10 @@ export async function deleteSel(A) {
   const s = D.sel;
   if (!s || !game.user.isGM) return;
   const KEYS = { sector: "sectors", subsector: "subsectors", zone: "zones", route: "routes", label: "labels", world: "worlds" };
+  let deletedSubName = "";
   if (s.kind === "sector" || s.kind === "subsector") {
     const obj = A[KEYS[s.kind]].find(x => x.id === s.id);
+    if (s.kind === "subsector") deletedSubName = String(obj?.name || "").trim();
     const ok = await confirmDeleteContour(s.kind, obj?.name || "");
     if (!ok) return;
   }
@@ -290,6 +308,9 @@ export async function deleteSel(A) {
   }
   D.sel = null; D.editShape = null;
   await saveAtlas(A);
+  if (deletedSubName) {
+    await pruneRegionsIfUnused([deletedSubName], rawEnvelope());
+  }
 }
 
 export async function onMapClick(p, t) {

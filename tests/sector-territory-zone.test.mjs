@@ -16,6 +16,7 @@ globalThis.foundry ??= {
 
 const { ZONE_KINDS, ZONE_PALETTE } = await import("../module/apps/sector/state-storage.mjs");
 const { TERRITORY_VARIANTS } = await import("../module/apps/sector/map-backdrop.mjs");
+const { regionList, pruneRegionsIfUnused } = await import("../module/apps/sector/systems-ctx.mjs");
 const { planCourse } = await import("../module/apps/sector-fleet.mjs");
 const { inPoly } = await import("../module/apps/sector/geometry.mjs");
 const { miniRoleSvg } = await import("../module/apps/sector/archive-index.mjs");
@@ -86,4 +87,51 @@ test("Territory zone is wired cleanly across WebGL, 2D overlay, SVG, CSS, inspec
   assert.match(cssSrc, /\.sx-zone\.z-territory \.territory-border/, "Reliquary CSS styles SVG territory border");
   assert.match(cssSrc, /\.lg-zone\.lg-territory/, "Reliquary CSS styles territory legend swatch");
   assert.match(miniRoleSvg("territory"), /ar-glyph g-territory/, "Archive index renders territory flag glyph");
+});
+
+test("regionList hides deleted/stale subsectors and deduplicates whitespace; pruneRegionsIfUnused cleans settings", async () => {
+  const prevSettings = globalThis.game.settings;
+  let storedRegions = ["Коте", "Котел", "Котел ", "Удалённый Субсектор", "Невиданные Дали", "Чужой Сектор"];
+  globalThis.game.settings = {
+    get: (_ns, k) => (k === "regions" ? storedRegions : null),
+    set: async (_ns, k, v) => { if (k === "regions") storedRegions = v; }
+  };
+  try {
+    const atlasA = {
+      subsectors: [
+        { id: "s1", name: "Котел " },
+        { id: "s2", name: "Котел" },
+        { id: "s3", name: "Невиданные Дали" }
+      ]
+    };
+    assert.deepEqual(
+      regionList(atlasA, "Невиданные Дали"),
+      ["Котел", "Невиданные Дали"],
+      "atlas with subsectors shows only live deduplicated subsectors, not stale deleted regions"
+    );
+    assert.deepEqual(
+      regionList(atlasA, "Ручной Регион"),
+      ["Котел", "Невиданные Дали", "Ручной Регион"],
+      "preserves current system region as selected fallback if set"
+    );
+    assert.deepEqual(
+      regionList({ subsectors: [] }, ""),
+      ["Коте", "Котел", "Невиданные Дали", "Удалённый Субсектор", "Чужой Сектор"],
+      "atlas without subsectors falls back to trimmed deduplicated regions setting"
+    );
+
+    const env = {
+      subsectors: [{ id: "s1", name: "Невиданные Дали" }],
+      atlases: { other: { subsectors: [{ id: "o1", name: "Чужой Сектор" }] } }
+    };
+    const changed = await pruneRegionsIfUnused(["Удалённый Субсектор", "Коте", "Чужой Сектор"], env);
+    assert.equal(changed, true);
+    assert.deepEqual(
+      storedRegions,
+      ["Котел", "Невиданные Дали", "Чужой Сектор"],
+      "prunes unused deleted subsectors and duplicates while preserving names still used on another atlas"
+    );
+  } finally {
+    globalThis.game.settings = prevSettings;
+  }
 });

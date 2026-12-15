@@ -26,6 +26,9 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Install build dependencies
+        run: npm ci
+
       - name: Syntax check, tests, and integrity audit
         run: |
           npm run check
@@ -82,7 +85,7 @@ jobs:
             const notes = [
               `# Warhammer DBC \`${tag}\``,
               "",
-              "Релизная сборка системы **Warhammer DBC** для **Foundry VTT v13–v14** (оптимизирована под Radmin VPN: все слои CSS объединены и минифицированы в 2 файла).",
+              "Релизная сборка системы **Warhammer DBC** для **Foundry VTT v13–v14** (оптимизирована под Radmin VPN: esbuild ESM code-splitting, 2 базовых + 14 ленивых CSS-бандлов и сжатые WebP-ассеты).",
               "",
               "### Установка в Foundry VTT (1 клик)",
               "В меню **Игровые системы → Установить систему → URL манифеста** вставьте:",

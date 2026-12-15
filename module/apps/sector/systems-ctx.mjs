@@ -167,9 +167,58 @@ export function buildCtx() {
   };
 }
 
-export function regionList(A) {
-  return [...new Set([...(game.settings.get(NS, "regions") || []), ...A.subsectors.map(x => x.name)])]
-    .filter(Boolean).sort((a, b) => a.localeCompare(b, "ru"));
+/**
+ * Актуальный список субсекторов для выпадающего меню инспектора системы.
+ * Если на карте активного сектора есть контуры субсекторов — показываем только их
+ * (удалённые и чужие субсекторы из глобальной настройки `regions` не засоряют список),
+ * сохраняя `currentRegion` только как текущее выбранное значение самой системы.
+ */
+export function regionList(A, currentRegion = "") {
+  const cur = String(currentRegion || "").trim();
+  const atlasSubs = (Array.isArray(A?.subsectors) ? A.subsectors : [])
+    .map(x => String(x?.name || "").trim())
+    .filter(Boolean);
+  const base = atlasSubs.length
+    ? atlasSubs
+    : (globalThis.game?.settings?.get?.(NS, "regions") || [])
+      .map(x => String(x || "").trim())
+      .filter(Boolean);
+  if (cur) base.push(cur);
+  return [...new Set(base)].sort((a, b) => a.localeCompare(b, "ru"));
+}
+
+/** Собрать все актуальные имена субсекторов во всех секторах конверта `sectorAtlas`. */
+export function collectEnvelopeSubsectorNames(raw) {
+  const names = new Set();
+  const scan = (a) => {
+    if (!a || !Array.isArray(a.subsectors)) return;
+    for (const sb of a.subsectors) {
+      const n = String(sb?.name || "").trim();
+      if (n) names.add(n);
+    }
+  };
+  scan(raw);
+  if (raw?.atlases && typeof raw.atlases === "object") {
+    for (const a of Object.values(raw.atlases)) scan(a);
+  }
+  return names;
+}
+
+/** Удалить из мировой настройки `regions` имена удалённых субсекторов, которых больше нет ни на одной карте. */
+export async function pruneRegionsIfUnused(removedNames = [], raw = null) {
+  if (!globalThis.game?.user?.isGM || !globalThis.game?.settings) return false;
+  const toDrop = new Set((removedNames || []).map(x => String(x || "").trim()).filter(Boolean));
+  if (!toDrop.size) return false;
+  const stillUsed = collectEnvelopeSubsectorNames(raw ?? rawEnvelope());
+  const prev = Array.isArray(game.settings.get(NS, "regions")) ? game.settings.get(NS, "regions") : [];
+  const next = [...new Set(
+    prev
+      .map(x => String(x || "").trim())
+      .filter(x => x && (!toDrop.has(x) || stillUsed.has(x)))
+  )].sort((a, b) => a.localeCompare(b, "ru"));
+  if (next.length === prev.length && next.every((v, i) => v === prev[i])) return false;
+  await game.settings.set(NS, "regions", next);
+  return true;
 }
 
 /** Системам внутри контуров субсекторов проставить субсектор (и сектор). */

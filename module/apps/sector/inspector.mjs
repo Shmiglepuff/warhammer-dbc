@@ -331,7 +331,7 @@ function inspSystem(s, ctx) {
   const tabEdit = ed ? `
     <label class="sx-fld"><span>Название системы</span><input type="text" data-sys-f="name" value="${esc(s.name)}"/></label>
     <label class="sx-fld"><span>Класс звезды</span><select data-sys-f="starClass">${Object.entries(STAR_CLASSES).map(([k, lbl]) => `<option value="${esc(k)}" ${k === s.starClass ? "selected" : ""}>${esc(lbl)}</option>`).join("")}</select></label>
-    <label class="sx-fld"><span>Субсектор</span><select data-sys-f="region"><option value="">— вне субсектора —</option>${regionList(A).map(r => `<option ${r === s.region ? "selected" : ""}>${esc(r)}</option>`).join("")}</select></label>
+    <label class="sx-fld"><span>Субсектор</span><select data-sys-f="region"><option value="">— вне субсектора —</option>${regionList(A, s.region).map(r => `<option value="${esc(r)}" ${r === String(s.region || "").trim() ? "selected" : ""}>${esc(r)}</option>`).join("")}</select></label>
     <div class="sx-edit-checks">
       <label class="sx-check"><input type="checkbox" data-sys-f="discovered" ${s.discovered ? "checked" : ""}/><span>Видна игрокам</span></label>
       <label class="sx-check"><input type="checkbox" data-sys-f="inProtectorate" ${s.prot ? "checked" : ""}/><span>Протекторат</span></label>
