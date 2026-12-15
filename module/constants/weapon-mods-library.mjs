@@ -52,7 +52,7 @@ function WM(name, o) {
         reloadMod: 0, reloadMult: 1, pointBlankRange: 0,
         critFailMod: 0, critBonus: 0, targetEvadeMod: 0, shieldRatingPenalty: 0,
         damageTypeOverride: "", damageSubtype: "",
-        weightPct: 0, addProps: [], removeProps: [], propDeltas: [], condMods: [],
+        weightPct: 0, addProps: [], removeProps: [], propDeltas: [],
         ...rawEff,
         condMods: (rawEff.condMods || []).map(_normCondMod)
       }

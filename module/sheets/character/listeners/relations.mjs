@@ -11,12 +11,11 @@ import {
   deleteRelationLink,
   setKnownNpc
 } from "../../../apps/relations/store.mjs";
-import {
-  openRelationLinkDialog,
-  openKnownNpcsManager,
-  openNpcDossierDialog
-} from "../../../apps/relations/dialogs.mjs";
-import { openRelationsGraph } from "../../../apps/relations-graph.mjs";
+
+const _openRelDialog = (fn, ...args) =>
+  import("../../../apps/relations/dialogs.mjs").then(m => m[fn](...args));
+const _openRelGraph = (opts) =>
+  import("../../../apps/relations-graph.mjs").then(m => m.openRelationsGraph(opts));
 
 async function _resolveDroppedActor(data) {
   if (!data || typeof data !== "object") return null;
@@ -48,7 +47,7 @@ export async function handleRelationsActorDrop(sheet, event, data) {
   const dropped = await _resolveDroppedActor(data);
   if (!dropped || dropped.id === actor.id) return true;
   if (!["character", "daemon", "demonPrince"].includes(dropped.type)) return true;
-  openRelationLinkDialog({ fromActorId: actor.id, toActorId: dropped.id });
+  await _openRelDialog("openRelationLinkDialog", { fromActorId: actor.id, toActorId: dropped.id });
   return true;
 }
 
@@ -87,8 +86,8 @@ export function bindRelationsUI(html) {
       if (targetActor?.sheet) {
         targetActor.sheet.render(true);
       } else {
-        openNpcDossierDialog(oid, {
-          onOpenGraph: (id) => openRelationsGraph({ focusActorId: id })
+        _openRelDialog("openNpcDossierDialog", oid, {
+          onOpenGraph: (id) => _openRelGraph({ focusActorId: id })
         });
       }
     });
@@ -100,7 +99,7 @@ export function bindRelationsUI(html) {
     btn.dataset.whBound = "1";
     btn.addEventListener("click", ev => {
       ev.preventDefault();
-      openRelationsGraph({ focusActorId: this.actor.id });
+      _openRelGraph({ focusActorId: this.actor.id });
     });
   });
 
@@ -109,7 +108,7 @@ export function bindRelationsUI(html) {
     btn.dataset.whBound = "1";
     btn.addEventListener("click", ev => {
       ev.preventDefault();
-      openRelationsGraph({ focusActorId: this.actor.id, selectedEdgeId: btn.dataset.linkId || "" });
+      _openRelGraph({ focusActorId: this.actor.id, selectedEdgeId: btn.dataset.linkId || "" });
     });
   });
 }
@@ -125,7 +124,7 @@ export function bindRelations(html) {
     btn.addEventListener("click", ev => {
       ev.preventDefault();
       const isPersonalFilter = String(this._relKindFilter || "").startsWith("p:");
-      openRelationLinkDialog({
+      _openRelDialog("openRelationLinkDialog", {
         fromActorId: this.actor.id,
         ...(isPersonalFilter ? { bondScope: "personal" } : {})
       });
@@ -137,7 +136,7 @@ export function bindRelations(html) {
     btn.dataset.whBound = "1";
     btn.addEventListener("click", ev => {
       ev.preventDefault();
-      openRelationLinkDialog({ fromActorId: this.actor.id, bondScope: "personal" });
+      _openRelDialog("openRelationLinkDialog", { fromActorId: this.actor.id, bondScope: "personal" });
     });
   });
 
@@ -149,7 +148,7 @@ export function bindRelations(html) {
       const lid = btn.dataset.linkId || "";
       const reg = loadRelationsRegistry();
       const link = reg.links.find(l => l.id === lid);
-      if (link) openRelationLinkDialog({ fromActorId: this.actor.id, link });
+      if (link) _openRelDialog("openRelationLinkDialog", { fromActorId: this.actor.id, link });
     });
   });
 
@@ -237,7 +236,7 @@ export function bindRelations(html) {
     btn.dataset.whBound = "1";
     btn.addEventListener("click", ev => {
       ev.preventDefault();
-      openKnownNpcsManager({ focusPcId: this.actor.hasPlayerOwner ? this.actor.id : "" });
+      _openRelDialog("openKnownNpcsManager", { focusPcId: this.actor.hasPlayerOwner ? this.actor.id : "" });
     });
   });
 
@@ -246,7 +245,7 @@ export function bindRelations(html) {
     btn.dataset.whBound = "1";
     btn.addEventListener("click", ev => {
       ev.preventDefault();
-      openKnownNpcsManager({ focusNpcId: this.actor.id });
+      _openRelDialog("openKnownNpcsManager", { focusNpcId: this.actor.id });
     });
   });
 
@@ -258,7 +257,7 @@ export function bindRelations(html) {
       ev.preventDefault();
       const scope = btn.dataset.relSelfScope || "none";
       if (scope === "selected") {
-        openKnownNpcsManager({ focusNpcId: this.actor.id });
+        _openRelDialog("openKnownNpcsManager", { focusNpcId: this.actor.id });
         return;
       }
       const reg = loadRelationsRegistry();

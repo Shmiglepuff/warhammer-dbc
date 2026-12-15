@@ -92,6 +92,11 @@ const SEED_CODE_FILES = [
 ];
 /** Подпись = ETag'и библиотек сидера + самого кода заливки (дедуплицируем общие файлы в прогоне). */
 async function signature(seeder, cache) {
+  if (typeof __WH_BUNDLED__ !== "undefined" && __WH_BUNDLED__) {
+    const h = typeof __WH_SEED_HASH__ !== "undefined" ? String(__WH_SEED_HASH__) : "";
+    const v = String(globalThis.game?.system?.version || "").trim();
+    return h ? `bundle:${v}:${h}` : `bundle:${v}`;
+  }
   const files = [...new Set([...seeder.files, ...SEED_CODE_FILES])];
   const tags = await Promise.all(files.map(f => etag(f, cache)));
   if (tags.every(t => !t)) return "";

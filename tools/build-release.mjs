@@ -5,16 +5,21 @@
 //  • разворачивает все 98 @import из styles/warhammer-dbc.css в ОДИН файл (99 → 2 HTTP-запроса);
 //  • вырезает неиспользуемые --c-*/--cr-* токены из tokens.css (меньше нагрузка на StyleResolver);
 //  • безопасно минифицирует итоговый CSS без потери качества и с пересчётом всех url(...).
+import crypto from "node:crypto";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+const require = createRequire(import.meta.url);
 const __filename = fileURLToPath(import.meta.url);
 const root = process.cwd();
 const outDir = path.join(root, "dist", "warhammer-dbc");
 
 const ALLOW_FILES = ["system.json", "warhammer-dbc.mjs", "critical-tables.mjs"];
 const ALLOW_DIRS = ["module", "templates", "lang", "packs", "assets"];
+const STATIC_FILES_BUNDLED = ["system.json"];
+const STATIC_DIRS_BUNDLED = ["templates", "lang", "packs", "assets"];
 const SKIP_DIRS = new Set(["books", "_audit_backup", "tests", "tools", "graphify-out", ".git", ".tmp", ".claude", ".kimi-temp", ".kimi-tmp", "_agent-inbox", "dist", "node_modules"]);
 const TOKEN_RE = /--(?:c|cr)-[a-z0-9-]+/g;
 const TOKEN_DECL_RE = /(--(?:c|cr)-[a-z0-9-]+)\s*:\s*([^;{}]+)(?:;|(?=\}))/g;
@@ -462,19 +467,145 @@ function buildOptimizedStyles() {
   return stats;
 }
 
+function computeSeedContentHash(baseDir = root) {
+  const hash = crypto.createHash("sha256");
+  const targets = [
+    ...walkFiles(path.join(baseDir, "module", "seed"), ".mjs"),
+    ...walkFiles(path.join(baseDir, "module", "constants"), ".mjs"),
+    ...walkFiles(path.join(baseDir, "module", "loyalists"), ".mjs"),
+    ...walkFiles(path.join(baseDir, "module", "nightlords"), ".mjs")
+  ].sort();
+  for (const f of targets) {
+    hash.update(path.relative(baseDir, f).replace(/\\/g, "/"));
+    hash.update("\0");
+    hash.update(fs.readFileSync(f));
+    hash.update("\0");
+  }
+  return hash.digest("hex").slice(0, 16);
+}
+
+function tryLoadEsbuild() {
+  try {
+    return require("esbuild");
+  } catch {
+    return null;
+  }
+}
+
+function buildBundledJs() {
+  const esbuild = tryLoadEsbuild();
+  if (!esbuild) return null;
+
+  const seedHash = computeSeedContentHash(root);
+  const srcFiles = [
+    path.join(root, "warhammer-dbc.mjs"),
+    path.join(root, "critical-tables.mjs"),
+    ...walkFiles(path.join(root, "module"), ".mjs")
+  ].filter(f => fs.existsSync(f));
+  const sourceBytes = srcFiles.reduce((s, f) => s + fs.statSync(f).size, 0);
+
+  const result = esbuild.buildSync({
+    entryPoints: [path.join(root, "warhammer-dbc.mjs")],
+    outdir: outDir,
+    bundle: true,
+    splitting: true,
+    format: "esm",
+    platform: "browser",
+    target: ["es2022"],
+    charset: "utf8",
+    minify: true,
+    keepNames: true,
+    legalComments: "none",
+    outExtension: { ".js": ".mjs" },
+    entryNames: "[name]",
+    chunkNames: "chunks/[name]-[hash]",
+    define: {
+      __WH_BUNDLED__: "true",
+      __WH_SEED_HASH__: JSON.stringify(seedHash)
+    },
+    metafile: true,
+    logLevel: "warning"
+  });
+
+  const outputs = Object.entries(result.metafile?.outputs || {})
+    .filter(([rel]) => rel.endsWith(".mjs"));
+  let outBytes = 0;
+  let entryBytes = 0;
+  let eagerBytes = 0;
+  let eagerCount = 0;
+  const entryOutKey = outputs.find(([rel]) => path.basename(rel) === "warhammer-dbc.mjs")?.[0];
+  const eagerSet = new Set();
+  if (entryOutKey) {
+    const queue = [entryOutKey];
+    while (queue.length) {
+      const cur = queue.pop();
+      if (eagerSet.has(cur)) continue;
+      eagerSet.add(cur);
+      const meta = result.metafile.outputs[cur];
+      if (!meta) continue;
+      for (const imp of meta.imports || []) {
+        if (imp.kind === "import-statement" && result.metafile.outputs[imp.path]) {
+          queue.push(imp.path);
+        }
+      }
+    }
+  }
+  for (const [rel, meta] of outputs) {
+    const sz = Number(meta.bytes) || 0;
+    outBytes += sz;
+    if (rel === entryOutKey) entryBytes = sz;
+    if (eagerSet.has(rel)) { eagerBytes += sz; eagerCount++; }
+  }
+
+  // Self-check: verify entry + every emitted chunk exists and has zero broken relative imports
+  const entryAbs = path.join(outDir, "warhammer-dbc.mjs");
+  if (!fs.existsSync(entryAbs)) {
+    throw new Error("JS bundle self-check failed: dist/warhammer-dbc/warhammer-dbc.mjs missing");
+  }
+  const emittedFiles = [entryAbs, ...walkFiles(path.join(outDir, "chunks"), ".mjs")];
+  const relImpRe = /\b(?:from|import)\s*\(?["'](\.[^"']+)["']\)?/g;
+  for (const f of emittedFiles) {
+    const code = fs.readFileSync(f, "utf8");
+    const dir = path.dirname(f);
+    for (const m of code.matchAll(relImpRe)) {
+      const target = path.resolve(dir, m[1]);
+      if (!fs.existsSync(target)) {
+        throw new Error(`JS bundle broken import: ${path.relative(outDir, f)} -> ${m[1]}`);
+      }
+    }
+  }
+
+  return {
+    bundled: true,
+    seedHash,
+    sourceFiles: srcFiles.length,
+    sourceBytes,
+    outFiles: emittedFiles.length,
+    outBytes,
+    entryBytes,
+    eagerCount,
+    eagerBytes
+  };
+}
+
 export function buildRelease() {
   if (fs.existsSync(outDir)) fs.rmSync(outDir, { recursive: true, force: true });
   fs.mkdirSync(outDir, { recursive: true });
 
-  let copiedBytes = 0, copiedFiles = 0;
-  for (const f of ALLOW_FILES) {
+  const jsStats = buildBundledJs();
+  const filesToCopy = jsStats ? STATIC_FILES_BUNDLED : ALLOW_FILES;
+  const dirsToCopy = jsStats ? STATIC_DIRS_BUNDLED : ALLOW_DIRS;
+
+  let copiedBytes = jsStats ? jsStats.outBytes : 0;
+  let copiedFiles = jsStats ? jsStats.outFiles : 0;
+  for (const f of filesToCopy) {
     const sp = path.join(root, f);
     if (!fs.existsSync(sp)) continue;
     fs.copyFileSync(sp, path.join(outDir, f));
     copiedBytes += fs.statSync(sp).size;
     copiedFiles++;
   }
-  for (const d of ALLOW_DIRS) {
+  for (const d of dirsToCopy) {
     const sp = path.join(root, d);
     if (!fs.existsSync(sp)) continue;
     const sub = copyDir(sp, path.join(outDir, d), { skipEphemeralPacks: d === "packs" });
@@ -519,6 +650,13 @@ export function buildRelease() {
   }
 
   console.log(`Release staged at ${outDir}: ${copiedFiles} files (${(copiedBytes / (1024 * 1024)).toFixed(2)} MB).`);
+  if (jsStats) {
+    console.log(
+      `JS bundled & code-split (esbuild): ${jsStats.sourceFiles} files (${(jsStats.sourceBytes / (1024 * 1024)).toFixed(2)} MB)`
+      + ` -> ${jsStats.outFiles} files (${(jsStats.outBytes / (1024 * 1024)).toFixed(2)} MB);`
+      + ` eager boot: ${jsStats.eagerCount} file(s) (${(jsStats.eagerBytes / 1024).toFixed(1)} KB), seedHash=${jsStats.seedHash}.`
+    );
+  }
   console.log(
     `CSS bundled & minified: ${cssStats.sourceFiles} files (${(cssStats.sourceBytes / 1024).toFixed(1)} KB)`
     + ` -> core 2 files (${(cssStats.coreOutBytes / 1024).toFixed(1)} KB) + ${cssStats.lazyOutFiles} lazy chunks (${(cssStats.lazyOutBytes / 1024).toFixed(1)} KB),`
@@ -530,7 +668,7 @@ export function buildRelease() {
       console.log(`  - ${s.name}: ${s.files} files (${(s.bytes / (1024 * 1024)).toFixed(2)} MB)`);
     }
   }
-  return { outDir, copiedFiles, copiedBytes, cssStats };
+  return { outDir, copiedFiles, copiedBytes, cssStats, jsStats };
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename);

@@ -20,7 +20,6 @@ import {
 import { evaluateFatiguePenalty } from "../../combat/reaction-tracker.mjs";
 import { _toggleShield } from "../../../combat/shield.mjs";
 import { SKILLS_DEF, GROUP_SKILLS_DEF } from "../../../constants/skills.mjs";
-import { openEliteEngineHub } from "../elite-engine-hub.mjs";
 import { openMinionManager } from "../minion-manager.mjs";
 import { SKILL_FALLBACK_DEF } from "./spec-builder.mjs";
 
@@ -378,8 +377,10 @@ export async function executeCustomAction(actionKey, actorRef = "") {
   const modApi = globalThis.game?.warhammerDBC?.automation ?? globalThis.wda ?? {};
 
   switch (actionKey) {
-    case "elite-hub":
+    case "elite-hub": {
+      const { openEliteEngineHub } = await import("../elite-engine-hub.mjs");
       return { ok: true, app: openEliteEngineHub(actor) };
+    }
     case "minion-manager":
       return { ok: true, app: openMinionManager(actor) };
     case "frenzy":

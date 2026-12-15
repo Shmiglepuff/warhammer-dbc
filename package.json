@@ -9,5 +9,8 @@
     "validate": "node tools/validate-system.mjs",
     "validate:strict": "node tools/validate-system.mjs --strict",
     "release": "node tools/build-release.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }

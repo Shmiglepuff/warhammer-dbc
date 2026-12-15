@@ -2,8 +2,9 @@
 // Хуки Foundry VTT: `getSceneControlButtons` (кнопка Хаба Элиток) и `hotbarDrop`.
 
 import { MODULE_ID, getSetting } from "../../core/utils.mjs";
-import { openEliteEngineHub } from "../elite-engine-hub.mjs";
 import { isHandledHotbarDrop, buildHotbarMacroSpec } from "./spec-builder.mjs";
+
+const _openEliteHub = () => import("../elite-engine-hub.mjs").then(m => m.openEliteEngineHub());
 
 /**
  * Безопасно добавить кнопку Хаба Элиток в Scene Controls.
@@ -19,7 +20,7 @@ export function addSceneControlTools(controls) {
     title: "Хаб Элитных Двигателей (Core Chaos / Загонщик)",
     icon: "fa-solid fa-crown",
     button: true,
-    onClick: () => openEliteEngineHub()
+    onClick: () => _openEliteHub()
   };
 
   if (Array.isArray(controls)) {
@@ -47,7 +48,7 @@ export function addSceneControlTools(controls) {
             icon: "fa-solid fa-crown",
             button: true,
             order: nextOrder++,
-            onChange: () => openEliteEngineHub()
+            onChange: () => _openEliteHub()
           };
         }
       }
