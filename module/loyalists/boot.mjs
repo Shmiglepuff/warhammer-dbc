@@ -159,7 +159,8 @@ export function registerLoyalistMechanics() {
     // Заряд Элитного Двигателя на защиту (Избегание / Парирование)
     const ch = peekLoyalEngineCharge(actor);
     if (ch?.def && (skillKey === "dodge" || skillKey === "parry")) {
-      out.push({ key: "loy-eng-def", talent: ch.name, label: `Двигатель (${ch.name})`, mod: ch.def, auto: true });
+      const defNm = ch.defName || ch.name;
+      out.push({ key: "loy-eng-def", talent: defNm, label: `Двигатель (${defNm})`, mod: ch.def, auto: true });
     }
 
     return out;
@@ -193,15 +194,16 @@ export function registerLoyalistMechanics() {
 
     // Заряд Элитного Двигателя
     const ch = peekLoyalEngineCharge(actor);
+    const atkNm = ch?.atkName || ch?.name || "";
     if (ch?.atkHit)
-      res.hit.push({ key: "loy-eng-hit", label: `Двигатель (${ch.name})`, mod: ch.atkHit, auto: true });
+      res.hit.push({ key: "loy-eng-hit", label: `Двигатель (${atkNm})`, mod: ch.atkHit, auto: true });
     if (ch?.atkDice || ch?.atkDmg || ch?.atkPen) {
       const desc = [
         ch.atkDice ? `+${ch.atkDice}d10 урон` : "",
         ch.atkDmg ? `+${ch.atkDmg} урон` : "",
         ch.atkPen ? `+${ch.atkPen} Pen` : ""
       ].filter(Boolean).join(", ");
-      res.toggles.push({ key: "loy-eng-atk", label: `Двигатель (${ch.name}): ${desc}` });
+      res.toggles.push({ key: "loy-eng-atk", label: `Двигатель (${atkNm}): ${desc}` });
     }
   });
 
@@ -239,7 +241,7 @@ export function registerLoyalistMechanics() {
           bonusDice: ch.atkDice || 0,
           dmg: ch.atkDmg || 0,
           pen: ch.atkPen || 0,
-          label: `${ch.name}`
+          label: `${ch.atkName || ch.name}`
         });
         if (ctx?.commit === true) {
           queueChargeTake(actor, "atk");
@@ -257,7 +259,7 @@ export function registerLoyalistMechanics() {
       fx.ePR = (fx.ePR || 0) + (ch.psyEpr || 0);
       fx.phenMod += ch.psyPhen || 0;
       fx.testMod += ch.psyTest || 0;
-      fx.notes.push(`${ch.name}: ${[ch.psyEpr ? `+${ch.psyEpr} эPR` : "", ch.psyTest ? `+${ch.psyTest} тест` : "", ch.psyPhen ? `${ch.psyPhen} Феномены` : ""].filter(Boolean).join(", ")}`);
+      fx.notes.push(`${ch.psyName || ch.name}: ${[ch.psyEpr ? `+${ch.psyEpr} эPR` : "", ch.psyTest ? `+${ch.psyTest} тест` : "", ch.psyPhen ? `${ch.psyPhen} Феномены` : ""].filter(Boolean).join(", ")}`);
     }
     if (hasItem(actor, /Soul[\s-]?Bound|Связанн(?:ый|ая)\s+Душ|Душесвязан/i, "trait")) {
       fx.phenMod -= 10;

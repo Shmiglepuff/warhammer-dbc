@@ -12,7 +12,7 @@ import { isImperialLoyalist } from "../../constants/races.mjs";
 import { PSY_TARGETED, UNARMED_STRIKES, gunMeleeStrike, openSheet } from "../hud.mjs";
 import { handWeaponIds } from "../../combat/hand-shield.mjs";
 import { actorEliteList } from "../../helpers/elites.mjs";
-import { engineContext, spendEngine } from "../../loyalists/engine.mjs";
+import { enginesContext, spendEngine } from "../../loyalists/engine.mjs";
 import { activePrayerOf } from "../../loyalists/boot.mjs";
 import { nightTabFor, sceneState, LIGHT, openSentences, hasTalent, nlCulture, eliteRes, resValue } from "../../nightlords/core.mjs";
 import { squadsLedBy, squadsForMember, getCommandModifiers, rollCommandPresence, rollShortCommand } from "../../combat/command.mjs";
@@ -25,9 +25,9 @@ function faithSector(actor) {
   const sh = actor.sheet;
   const prayers = actor.items.filter(i => i.type === "talent" && i.system?.specialization === "Молитва Воодушевления");
   const miracles = actor.items.filter(i => i.type === "talent" && i.system?.specialization === "Чудо Веры");
-  const eng = engineContext(actor);
+  const engs = enginesContext(actor);
   const isLoyal = isImperialLoyalist(actor);
-  if (!isLoyal && !prayers.length && !miracles.length && !eng) return null;
+  if (!isLoyal && !prayers.length && !miracles.length && !engs.length) return null;
 
   const items = [];
   const ap = activePrayerOf(actor);
@@ -60,15 +60,16 @@ function faithSector(actor) {
       ...closeAfter(() => sh._activateFaithMiracle?.(m))
     });
   }
-  if (eng) {
+  const perEngCap = engs.length > 1 ? 2 : 3;
+  for (const eng of engs) {
     const v = eng.value, max = eng.max;
-    for (const sp of eng.spends.slice(0, 3)) {
+    for (const sp of eng.spends.slice(0, perEngCap)) {
       const lbl = sp.badge ? `${shortName(sp.name, 18)} [${sp.badge}]` : shortName(sp.name, 24);
       items.push({
         label: lbl, sub: `${eng.label} ${v}/${max}`, gi: eng.icon || "eagle-emblem",
         off: sp.dis,
         tip: `${eng.trait} (${v}/${max}): ${sp.tooltip || sp.text}`,
-        ...closeAfter(() => spendEngine(actor, sp.i))
+        ...closeAfter(() => spendEngine(actor, sp.i, eng.id))
       });
     }
   }

@@ -299,41 +299,50 @@ export function wire(el, actor) {
     const m = actor.items.get(b.dataset.hudMiracle);
     if (own && m) actor.sheet._activateFaithMiracle?.(m);
   }));
+  const hudLengIdOf = (node) => node?.dataset?.hudLengId || node?.closest?.("[data-hud-leng-id]")?.dataset?.hudLengId || null;
   el.querySelectorAll("[data-hud-leng]").forEach(b => {
     b.addEventListener("click", () => {
-      if (own) spendEngine(actor, Number(b.dataset.hudLeng));
+      if (own) spendEngine(actor, Number(b.dataset.hudLeng), hudLengIdOf(b));
     });
     b.addEventListener("contextmenu", ev => {
       if (!own) return;
-      const eng = engineOf(actor);
+      const eng = engineOf(actor, hudLengIdOf(b));
       const sp = eng?.spends?.[Number(b.dataset.hudLeng)];
       if (!sp?.fx?.sigilliteRuneStrike) return;
       ev.preventDefault();
       undoSigilliteRuneStrikeStack(actor);
     });
   });
-  el.querySelector("[data-hud-leng-step]")?.addEventListener("click", () => {
-    if (own) setEngineValue(actor, engineValue(actor) + 1);
+  el.querySelectorAll("[data-hud-leng-step]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const id = hudLengIdOf(btn);
+      if (own) setEngineValue(actor, engineValue(actor, id) + 1, id);
+    });
+    btn.addEventListener("contextmenu", ev => {
+      if (!own) return;
+      ev.preventDefault();
+      const id = hudLengIdOf(btn);
+      setEngineValue(actor, engineValue(actor, id) - 1, id);
+    });
   });
-  el.querySelector("[data-hud-leng-step]")?.addEventListener("contextmenu", ev => {
-    if (!own) return;
-    ev.preventDefault();
-    setEngineValue(actor, engineValue(actor) - 1);
+  el.querySelectorAll("[data-hud-leng-gain]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      if (!own) return;
+      const eng = engineOf(actor, hudLengIdOf(btn));
+      const delta = eng?.start === "sigillite" ? sigilliteTurnGain(actor) : 1;
+      setEngineValue(actor, engineValue(actor, eng) + delta, eng);
+    });
   });
-  el.querySelector("[data-hud-leng-gain]")?.addEventListener("click", () => {
-    if (!own) return;
-    const eng = engineOf(actor);
-    const delta = eng?.start === "sigillite" ? sigilliteTurnGain(actor) : 1;
-    setEngineValue(actor, engineValue(actor) + delta);
-  });
-  el.querySelector("[data-hud-leng-reset]")?.addEventListener("click", async () => {
-    if (!own) return;
-    const eng = engineOf(actor);
-    const val = eng?.start === "sigillite" ? sigilliteStartRunes(actor) : (eng?.reset === "earn" ? 0 : engineMax(actor));
-    if (eng?.start === "sigillite" && peekLoyalEngineCharge(actor)?.sigilliteRuneStrike) {
-      await takeLoyalEngineCharge(actor, "psy");
-    }
-    setEngineValue(actor, val);
+  el.querySelectorAll("[data-hud-leng-reset]").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      if (!own) return;
+      const eng = engineOf(actor, hudLengIdOf(btn));
+      const val = eng?.start === "sigillite" ? sigilliteStartRunes(actor) : (eng?.reset === "earn" ? 0 : engineMax(actor, eng));
+      if (eng?.start === "sigillite" && peekLoyalEngineCharge(actor)?.sigilliteRuneStrike) {
+        await takeLoyalEngineCharge(actor, "psy");
+      }
+      setEngineValue(actor, val, eng);
+    });
   });
   el.querySelector("[data-hud-purify]")?.addEventListener("click", () => {
     if (own) import("../../loyalists/corruption.mjs").then(m => m.openPurification(actor));

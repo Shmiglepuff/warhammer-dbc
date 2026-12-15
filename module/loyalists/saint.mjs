@@ -19,6 +19,7 @@ import { ipCard, SYS } from "./shared.mjs";
 import { gi } from "../helpers/gi.mjs";
 import { esc } from "../helpers/html.mjs";
 import { hasElite } from "../helpers/elites.mjs";
+import { engineValue } from "./engine.mjs";
 import { packIndex } from "../helpers/pack-cache.mjs";
 
 const DialogV2 = () => foundry.applications.api.DialogV2;
@@ -40,7 +41,7 @@ const inf = (a) => Number(a.system.characteristics?.inf?.total) || 0;
 const cor = (a) => Number(a.system.corruption?.value) || 0;
 const hasCrusadeVow5 = (a) => a.items?.some(i => /Ступень 5|Обет Крестоносца.*5|Stage 5/i.test(i.name) && /Обет|Крестонос|Crusade/i.test(`${i.name} ${i.system?.source || ""}`))
   || Number(a.getFlag?.(SYS, "crusadeVowStage")) >= 5
-  || (hasElite(a, "Обет Крестоносца") && Number(a.getFlag?.(SYS, "leng")) >= 5);
+  || (hasElite(a, "Обет Крестоносца") && engineValue(a, "Обет Крестоносца") >= 5);
 const post = (actor, title, lines, rolls = []) => ChatMessage.create(applyChatMode({
   speaker: ChatMessage.getSpeaker({ actor }), content: ipCard(SAINT_GOLD, title, lines), rolls,
   sound: rolls.length ? CONFIG.sounds.dice : undefined

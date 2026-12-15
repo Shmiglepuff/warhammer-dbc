@@ -14,7 +14,7 @@ import { discColor, TECH_COLOR, DISC_COLOR, splitName } from "../../constants/po
 import { SKILLS_DEF, GROUP_SKILLS_DEF } from "../../constants/skills.mjs";
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
 import { isImperialLoyalist } from "../../constants/races.mjs";
-import { engineContext } from "../../loyalists/engine.mjs";
+import { enginesContext } from "../../loyalists/engine.mjs";
 import { activePrayerOf } from "../../loyalists/boot.mjs";
 import { nightTabFor, sceneState, LIGHT, openSentences, hasTalent, nlCulture, eliteRes, resValue } from "../../nightlords/core.mjs";
 import { resolvePsyCastPreview } from "../../sheets/item/psy-constructor.mjs";
@@ -349,8 +349,8 @@ export function hudData(actor) {
   const miracles = actor.items.filter(i => i.type === "talent" && i.system?.specialization === "Чудо Веры")
     .map(m => ({ id: m.id, name: m.name, nameRu: splitName(m.name).ru }));
   const ap = activePrayerOf(actor);
-  const engCtx = engineContext(actor);
-  const loyalEng = engCtx ? {
+  const engList = enginesContext(actor).map(engCtx => ({
+    id: engCtx.id,
     label: engCtx.label, trait: engCtx.trait, icon: engCtx.icon || "eagle-emblem",
     value: engCtx.value, max: engCtx.max,
     isSigillite: Boolean(engCtx.isSigillite),
@@ -367,16 +367,20 @@ export function hudData(actor) {
     resetLabel: engCtx.resetLabel || "Сброс",
     resetHint: engCtx.resetHint || "",
     spends: engCtx.spends.map(s => ({ idx: s.i, name: s.badge ? `${s.name} [${s.badge}]` : s.name, text: s.tooltip || s.text, cost: s.cost, dis: s.dis }))
-  } : null;
-  const faithActions = prayers.length + miracles.length + (loyalEng?.spends?.length || 0);
-  const faith = (isImperialLoyalist(actor) || prayers.length || miracles.length || loyalEng) ? {
+  }));
+  const loyalEng = engList[0] || null;
+  const faithActions = prayers.length + miracles.length + engList.reduce((acc, e) => acc + e.spends.length + (e.isSigillite ? 1 : 0), 0);
+  const engBadge = engList.length > 1
+    ? engList.map(e => e.value).join("·")
+    : (loyalEng ? `${loyalEng.value}` : "");
+  const faith = (isImperialLoyalist(actor) || prayers.length || miracles.length || engList.length) ? {
     hasTrueFaith: !!sys.hasTrueFaith,
     blocked: !sys.hasTrueFaith || (Number(sys.corruption?.value) || 0) > 20 || !!sys.conditions?.nullField,
     activePrayer: ap ? { id: ap.item.id, name: splitName(ap.item.name).ru, rounds: ap.rounds } : null,
-    prayers, miracles, engine: loyalEng,
+    prayers, miracles, engine: loyalEng, engines: engList,
     isSparse: faithActions === 0,
     isCompact: faithActions <= 2,
-    badge: ap ? `${ap.rounds}р` : (loyalEng ? `${loyalEng.value}` : "")
+    badge: ap ? `${ap.rounds}р` : engBadge
   } : null;
 
   let night = null;

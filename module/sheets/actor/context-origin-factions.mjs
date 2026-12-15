@@ -4,7 +4,7 @@
 
 import { LOYAL_SIGNS } from "../../loyalists/corruption.mjs";
 import { saintContext } from "../../loyalists/saint.mjs";
-import { engineContext } from "../../loyalists/engine.mjs";
+import { loyalEnginesPanelContext } from "../../loyalists/engine.mjs";
 import { MINDSETS, LOYALIST_ORIGINS, originByKey, godOwner, claimOf, AFFILIATIONS, affilKindFor, affilEntry } from "../../loyalists/throne.mjs";
 import { infamyContext, painContext, deadMightContext } from "../../apps/infamy-points.mjs";
 import { isAeldariBranch, effectiveAeldariBranch, buildExoditeWorldOptions, getExoditeWorld } from "../../constants/aeldari-branches.mjs";
@@ -193,7 +193,10 @@ export async function applyOriginFactionsContext(sheet, context, tabNeed) {
   }
   context.isGM = game.user.isGM;
   context.fateLoyalAuto = sheet._infamyLoyal;
-  if (actor.type === "character" && needBlock("loyalEngine")) context.loyalEngine = engineContext(actor);
+  if (actor.type === "character" && needBlock("loyalEngine")) {
+    context.loyalEngines = loyalEnginesPanelContext(actor);
+    context.loyalEngine = context.loyalEngines?.engines?.[0] || null;
+  }
   if (context.isHeretic && sheet._infamyEnabled) {
     const ip = Math.max(0, Number(foundry.utils.getProperty(actor, sheet._infamyPath)) || 0);
     context.infamy = infamyContext(actor, sheet._infamyKey,

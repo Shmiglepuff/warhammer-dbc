@@ -27,12 +27,21 @@ import {
 import { promptSigillitePsyPurchase } from "../module/sheets/character/psy-dialog.mjs";
 import { applyPsyPowersContext, applyPsykerContext } from "../module/sheets/helpers/powers.mjs";
 import {
+  SIGILLITE_ENGINE_ID,
   engineContext,
   engineMax,
+  engineMode,
+  engineOf,
   engineValue,
+  enginesContext,
+  enginesOf,
   flArcheotechSteps,
+  loyalEnginesPanelContext,
+  peekLoyalEngineCharge,
   refundSigilliteRuneStrike,
+  setEngineMode,
   setEngineValue,
+  setLoyalEnginesUiState,
   sigilliteFirstTurnBonus,
   sigilliteRuneCalculatorRanks,
   sigilliteStartRunes,
@@ -793,4 +802,122 @@ test("10. Печать Малкадора (Вариант А): метрики з
   const cCharged = engineContext(sig);
   assert.equal(cCharged.activeStrikeEpr, 2);
   assert.match(cCharged.sealTooltip, /\+2 эPR/);
+});
+
+test("11. Несколько двигателей у одного персонажа: раздельное хранение lengMap, независимые слоты зарядов и гибридная панель (Вариант 3)", async () => {
+  const prevChat = globalThis.ChatMessage;
+  const prevCfg = globalThis.CONFIG;
+  const prevUi = globalThis.ui;
+  const prevGame = globalThis.game;
+  try {
+    globalThis.ChatMessage = {
+      getSpeaker: ({ actor }) => ({ actor: actor?.id }),
+      create: async (d) => d,
+      applyRollMode: (d) => d
+    };
+    globalThis.CONFIG = { sounds: { dice: "dice.wav" } };
+    globalThis.ui = { notifications: { warn: () => {} } };
+    globalThis.game = { settings: { get: () => "publicroll" } };
+
+    // Персонаж с ДВУМЯ элитками с двигателями: «Капитан Ордена» (#1) и «Последователь Ордена Сигиллитов» (#2)
+    const dual = makeStatefulSigillite({
+      pr: 6,
+      intBonus: 5,
+      items: [{ type: "talent", name: "Rune Strike / Рунный Удар" }]
+    });
+    dual.id = "act_dual_eng_1";
+    dual.system.eliteArchetype = "Капитан Ордена";
+    dual.system.eliteArchetypes = [
+      { name: "Капитан Ордена", xp: 4000, order: 0 },
+      { name: "Последователь Ордена Сигиллитов", xp: 4000, order: 1 }
+    ];
+
+    const list = enginesOf(dual);
+    assert.equal(list.length, 2, "Оба двигателя найдены без перезаписи");
+    assert.equal(list[0].id, "Капитан Ордена");
+    assert.equal(list[1].id, SIGILLITE_ENGINE_ID);
+    assert.equal(engineOf(dual, SIGILLITE_ENGINE_ID)?.id, SIGILLITE_ENGINE_ID);
+
+    // Обратная совместимость со старым флагом leng: читается только для 1-го двигателя, 2-й независим
+    await dual.setFlag("warhammer-dbc", "leng", 3);
+    assert.equal(engineValue(dual, "Капитан Ордена"), 3);
+    assert.equal(engineValue(dual, SIGILLITE_ENGINE_ID), 0);
+
+    // Запись в 2-й двигатель НЕ затирает 1-й двигатель и его режим
+    await setEngineValue(dual, 14, SIGILLITE_ENGINE_ID);
+    await setEngineMode(dual, 2, "Капитан Ордена");
+    assert.equal(engineValue(dual, "Капитан Ордена"), 3);
+    assert.equal(engineMode(dual, "Капитан Ордена"), 2);
+    assert.equal(engineValue(dual, SIGILLITE_ENGINE_ID), 14);
+
+    // Независимые слоты зарядов: Рунный Удар (psy) + План: Клин и Молот (atk) НЕ затирают друг друга!
+    await spendEngine(dual, 0, SIGILLITE_ENGINE_ID); // 14 → 10 Рун, +1 эPR
+    await spendEngine(dual, 1, "Капитан Ордена");    // 3 → 2 Планов, +10 atk, +2 pen
+    assert.equal(engineValue(dual, SIGILLITE_ENGINE_ID), 10);
+    assert.equal(engineValue(dual, "Капитан Ордена"), 2);
+
+    const chBoth = peekLoyalEngineCharge(dual);
+    assert.equal(chBoth.psyEpr, 1);
+    assert.equal(chBoth.sigilliteRuneStrike, true);
+    assert.equal(chBoth.atkHit, 10);
+    assert.equal(chBoth.atkPen, 2);
+
+    // ПКМ-отмена Рунного Удара возвращает 4 Руны Сигиллиту (10 → 14), НЕ трогая Капитана Ордена и его atk-заряд!
+    const undone = await undoSigilliteRuneStrikeStack(dual);
+    assert.equal(undone, true);
+    assert.equal(engineValue(dual, SIGILLITE_ENGINE_ID), 14);
+    assert.equal(engineValue(dual, "Капитан Ордена"), 2);
+    const chAfterUndo = peekLoyalEngineCharge(dual);
+    assert.equal(chAfterUndo.psyEpr, undefined);
+    assert.equal(chAfterUndo.atkHit, 10, "Атакующий заряд 1-й элитки сохранился");
+
+    // Снова заряжаем Рунный Удар, снимаем только psy-слот и делаем автовозврат при провале
+    await spendEngine(dual, 0, SIGILLITE_ENGINE_ID); // 14 → 10
+    const takenPsy = await takeLoyalEngineCharge(dual, "psy");
+    assert.equal(takenPsy.sigilliteRuneStrike, true);
+    assert.equal(peekLoyalEngineCharge(dual)?.atkHit, 10, "Снятие psy-заряда не трогает atk-заряд");
+    const ref = await refundSigilliteRuneStrike(dual, takenPsy);
+    assert.equal(ref.refunded, 5);
+    assert.equal(engineValue(dual, SIGILLITE_ENGINE_ID), 15, "Автовозврат вернул Руны именно Сигиллиту");
+    assert.equal(engineValue(dual, "Капитан Ордена"), 2, "Капитан Ордена не затронут");
+
+    // Снятие оставшегося atk-слота очищает lengCharge
+    const takenAtk = await takeLoyalEngineCharge(dual, "atk");
+    assert.equal(takenAtk.atkHit, 10);
+    assert.equal(peekLoyalEngineCharge(dual), null);
+
+    // Гибридная панель (Вариант 3): табы по умолчанию, переключение вкладки, разворот «⊞ Все»
+    const p1 = loyalEnginesPanelContext(dual);
+    assert.equal(p1.multi, true);
+    assert.equal(p1.count, 2);
+    assert.equal(p1.showAll, false);
+    assert.equal(p1.activeId, "Капитан Ордена");
+    assert.equal(p1.engines[0].isVisible, true);
+    assert.equal(p1.engines[1].isVisible, false);
+
+    setLoyalEnginesUiState(dual.id, { activeId: SIGILLITE_ENGINE_ID, showAll: false });
+    const p2 = loyalEnginesPanelContext(dual);
+    assert.equal(p2.activeId, SIGILLITE_ENGINE_ID);
+    assert.equal(p2.engines[0].isVisible, false);
+    assert.equal(p2.engines[1].isVisible, true);
+
+    setLoyalEnginesUiState(dual.id, { showAll: true });
+    const pAll = loyalEnginesPanelContext(dual);
+    assert.equal(pAll.showAll, true);
+    assert.equal(pAll.engines[0].isVisible, true);
+    assert.equal(pAll.engines[1].isVisible, true);
+
+    // Одиночный двигатель — multi=false (без таб-бара)
+    const single = makeStatefulSigillite({ pr: 6 });
+    const pSingle = loyalEnginesPanelContext(single);
+    assert.equal(pSingle.multi, false);
+    assert.equal(pSingle.engines.length, 1);
+    assert.equal(pSingle.engines[0].isVisible, true);
+    assert.equal(enginesContext(dual).length, 2);
+  } finally {
+    globalThis.ChatMessage = prevChat;
+    globalThis.CONFIG = prevCfg;
+    globalThis.ui = prevUi;
+    globalThis.game = prevGame;
+  }
 });

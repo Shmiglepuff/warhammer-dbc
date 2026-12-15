@@ -213,12 +213,12 @@ export async function executePsychotest(sheet, item, opts) {
   if (opts.path === "sigilliteRunes") {
     for (const sn of (plan.sigSub?.notes || [])) loyalNotes.push(esc(sn));
     if (opts.sigilliteLedger !== false) {
-      const { engineValue, setEngineValue } = loyalEngMod || await import("../../loyalists/engine.mjs");
+      const { SIGILLITE_ENGINE_ID, engineValue, setEngineValue } = loyalEngMod || await import("../../loyalists/engine.mjs");
       const costInfo = computeSigilliteRuneCastCost(actor, sys, { preparedRune: Boolean(opts.sigillitePrepared) });
       const runeCost = costInfo.finalCost;
-      const curPool = engineValue(actor);
+      const curPool = engineValue(actor, SIGILLITE_ENGINE_ID);
       const nextPool = Math.max(0, curPool - runeCost);
-      await setEngineValue(actor, nextPool);
+      await setEngineValue(actor, nextPool, SIGILLITE_ENGINE_ID);
       const prepDetail = costInfo.appliedPrepared
         ? `; Заготовленная Руна: ${costInfo.baseCost} − I.b ${costInfo.ib} = ${runeCost}`
         : "";
