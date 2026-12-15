@@ -313,15 +313,12 @@ export async function applyPsyEffectToActor(targetActor, payload = {}, opts = {}
 
       appliedCondCount += 1;
       if (key === "fatigued") {
-        // Унифицируем начисление Усталости в один бросок (без двойного 1d5 с payload.fatigueTarget).
+        // Унифицируем начисление Усталости в один вызов addFatigue (исключаем гонку с statuses.mjs при fatigue.value === 0).
         const valSource = cnd.rounds || cnd.level || payload.fatigueTarget || "";
         const n = valSource ? Math.max(1, Math.min(20, await _rollOrEvalInt(valSource, rolls))) : 1;
         fatiguedHandledInCond = true;
         fatiguedAddTotal += n;
         if (cnd.note) fatiguedNotes.push(cnd.note);
-        upd["system.conditions.fatigued"] = true;
-        const curLvl = Number(targetActor.system?.fatigue?.value ?? targetActor.system?.conditions?.fatiguedLevel) || 0;
-        upd["system.conditions.fatiguedLevel"] = curLvl + fatiguedAddTotal;
         continue;
       }
 

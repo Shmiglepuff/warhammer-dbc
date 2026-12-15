@@ -202,6 +202,7 @@ export function mountDialsGame(stage, puzzle, api) {
 
   const onKeyDown = (ev) => {
     if (destroyed || api.isEnded()) return;
+    if (ev.target?.closest?.("input, textarea, select, [contenteditable]")) return;
     if (ev.code === "Space" || ev.key === "Enter") {
       ev.preventDefault();
       attemptLock();

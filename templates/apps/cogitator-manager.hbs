@@ -70,9 +70,11 @@
     {{/if}}
 
     {{#each groups as |g|}}
-    <details class="wh-cog-folder" open data-dropfolder="{{g.id}}">
+    <details class="wh-cog-folder" open data-dropfolder="{{g.id}}" {{#if g.deletable}}data-mgrfolder="{{g.id}}"{{/if}}>
       <summary class="wh-cog-folder-head">
+        {{#if g.canMove}}<span class="wh-cog-folder-drag" draggable="true" data-drag-mgrfolder="{{g.id}}" title="Перетащите папку выше или ниже"><i class="fa-solid fa-grip-vertical" aria-hidden="true"></i></span>{{/if}}
         <i class="fa-solid fa-folder-open" aria-hidden="true"></i><span class="wh-cog-folder-name">{{g.name}}</span><em>{{g.rows.length}}</em>
+        {{#if g.canMove}}<span class="wh-cog-folder-moves"><button type="button" class="cg-raw wh-cog-foldermv" data-mgrfolder-up="{{g.id}}" title="Переместить папку выше" aria-label="Выше" {{#if g.isFirstMovable}}disabled{{/if}}><i class="fa-solid fa-chevron-up"></i></button><button type="button" class="cg-raw wh-cog-foldermv" data-mgrfolder-down="{{g.id}}" title="Переместить папку ниже" aria-label="Ниже" {{#if g.isLastMovable}}disabled{{/if}}><i class="fa-solid fa-chevron-down"></i></button></span>{{/if}}
         {{#if (and ../isGM g.deletable)}}<button type="button" class="cg-raw wh-cog-folderdel" data-delfolder="{{g.id}}" title="Удалить папку (когитаторы в корень)" aria-label="Удалить папку"><i class="fa-solid fa-xmark"></i></button>{{/if}}
       </summary>
       <div class="cgm-grid">

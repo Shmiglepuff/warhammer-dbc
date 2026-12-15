@@ -119,16 +119,18 @@ function countTalentStacks(items, re, cap = 3) {
  * актора (включая ½ ⚙ с округлением вверх, переменную X, поддержание в ⚡ и таланты
  * Noospheric Piety / Digital Revelation).
  */
-export function computeTechUpkeepSummary(actor) {
-  const actorItems = getActorItems(actor);
-  const frameState = resolveActorFrameState(actor);
+export function computeTechUpkeepSummary(actor, precomputed = null) {
+  const actorItems = precomputed ? null : getActorItems(actor);
+  const techList = precomputed?.techPowers ?? actorItems;
+  const talentList = precomputed?.talents ?? actorItems;
+  const frameState = precomputed?.frameState ?? resolveActorFrameState(actor);
   let cogInt = 0;
   let cogHalves = 0;
   let rawSlavo = 0;
   let energyTotal = 0;
   const items = [];
 
-  for (const it of actorItems) {
+  for (const it of techList) {
     if (it?.type !== "techPower") continue;
     const s = it.system || {};
     const meta = techMeta(s);
@@ -177,14 +179,14 @@ export function computeTechUpkeepSummary(actor) {
   }
 
   const cogHalfTotal = Math.ceil(cogHalves / 2);
-  const pietyStacks = countTalentStacks(actorItems, NOOSPHERIC_PIETY_RE, 3);
-  const revelationStacks = countTalentStacks(actorItems, DIGITAL_REVELATION_RE, 3);
+  const pietyStacks = countTalentStacks(talentList, NOOSPHERIC_PIETY_RE, 3);
+  const revelationStacks = countTalentStacks(talentList, DIGITAL_REVELATION_RE, 3);
 
   const cogSlavo = Math.max(0, rawSlavo - pietyStacks);
   const processCog = Math.max(0, cogInt + cogHalfTotal + cogSlavo - revelationStacks);
 
   // Генерация Ноосферы в Когнитивных Пустошах / Ксеноосфере (стр. 368; не снижается Digital Revelation).
-  const noosUpkeep = computeNoosphereUpkeep(actor);
+  const noosUpkeep = precomputed?.noosUpkeep ?? computeNoosphereUpkeep(actor);
   const noosphereCog = noosUpkeep.total;
   if (noosphereCog > 0) {
     items.push({

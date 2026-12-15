@@ -224,7 +224,7 @@ export function applyTechContext(context, system, allItems) {
   if (!system.isTechpriest && !techItems.length) return;
 
   const actorStub = { system, items: allItems };
-  const upkeep = computeTechUpkeepSummary(actorStub);
+  const upkeep = system.cognition?.upkeepSummary ?? computeTechUpkeepSummary(actorStub);
   const _techSk = system.skills?.techUse?.total ?? -20;
 
   context.techMiracles = techItems.map(i => {

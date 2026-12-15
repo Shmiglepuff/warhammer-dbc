@@ -66,9 +66,9 @@ function faithSector(actor) {
     for (const sp of eng.spends.slice(0, perEngCap)) {
       const lbl = sp.badge ? `${shortName(sp.name, 18)} [${sp.badge}]` : shortName(sp.name, 24);
       items.push({
-        label: lbl, sub: `${eng.label} ${v}/${max}`, gi: eng.icon || "eagle-emblem",
+        label: lbl, sub: eng.noCounter ? eng.label : `${eng.label} ${v}/${max}`, gi: eng.icon || "eagle-emblem",
         off: sp.dis,
-        tip: `${eng.trait} (${v}/${max}): ${sp.tooltip || sp.text}`,
+        tip: `${eng.trait}${eng.noCounter ? "" : ` (${v}/${max})`}: ${sp.tooltip || sp.text}`,
         ...closeAfter(() => spendEngine(actor, sp.i, eng.id))
       });
     }

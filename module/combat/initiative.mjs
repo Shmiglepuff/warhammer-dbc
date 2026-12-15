@@ -280,9 +280,10 @@ export function initiativePlan(actor) {
   const maskInit = Number(actor.system?.harlequinMaskPassive?.initMod)
     || ((isHarlequinMaskHost && actor.system?.harlequinRoleMask === "light") ? 1 : 0);
   if (maskInit) parts.push(`Маска Света +${maskInit}`);
-  // Liber Noctis: Повелитель Когтя — +2 к Инициативе при названной Добыче.
+  // Liber Noctis: Повелитель Когтя — +2 к Инициативе при названной Добыче в текущем бою.
   const claw = actor.getFlag?.(SYS, "nlClaw");
-  const clawInit = (hasElite(actor, "Повелитель Когтя") && claw?.prey) ? 2 : 0;
+  const curCid = game.combat?.id || "-";
+  const clawInit = (hasElite(actor, "Повелитель Когтя") && claw?.prey && !claw.fell && (!claw.cid || claw.cid === curCid)) ? 2 : 0;
   if (clawInit) parts.push(`Повелитель Когтя (Добыча) +${clawInit}`);
   // Хоумрул Астартес: +4 к Инициативе.
   const hrInit = getAstartesHouseruleMods(actor).init || 0;
@@ -418,7 +419,8 @@ export function registerInitiative() {
   // Старт боя — добросить тех, кто остался без Инициативы (кроме добавленных явно без броска).
   Hooks.on("combatStart", (combat) => {
     if (game.users.activeGM?.id !== game.user.id || !isAutoInitiativeOn()) return;
-    autoRollInitiative(combat, combat.combatants.map(c => c.id), { respectSkipFlag: true });
+    autoRollInitiative(combat, combat.combatants.map(c => c.id), { respectSkipFlag: true })
+      .catch(err => console.warn("warhammer-dbc | autoRollInitiative(combatStart):", err));
   });
 
   // Карточка броска: из чего сложилась Инициатива.

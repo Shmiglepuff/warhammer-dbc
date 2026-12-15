@@ -1,4 +1,4 @@
-/* styles/ui/battle-hq.css — Штаб Битв (строгая геометрия прокрутки AGENTS.md + темы) */
+/* styles/ui/battle-hq.css — Штаб Битв (строгая геометрия прокрутки AGENTS.md + 7-темный Реликварий) */
 .wh-battle-hq .window-content {
   position: relative;
   min-height: 0;
@@ -12,54 +12,54 @@
   flex-direction: column;
   min-height: 0;
   background: transparent;
-  color: var(--c-d6ffe9);
-  font-family: var(--wf-body, inherit);
+  color: var(--cs-ink, #e2d7be);
+  font-family: var(--cs-f-ui, "WH Philosopher", sans-serif);
 }
 .wh-battle-hq .bhq-head {
   flex: 0 0 auto;
   padding: 10px 14px 8px;
-  border-bottom: 1px solid rgba(var(--cr-78ffbe), 0.28);
-  background: linear-gradient(180deg, rgba(var(--cr-102e1f), 0.72), rgba(var(--cr-08160f), 0.52));
+  border-bottom: 1px solid var(--cs-line, rgba(196, 156, 78, 0.34));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-1, #0c1210) 86%, transparent), color-mix(in srgb, var(--cs-bg-0, #060908) 76%, transparent));
 }
 .wh-battle-hq .bhq-title {
-  font-family: var(--wf-engrave, "Palatino Linotype", Georgia, serif);
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
   font-size: calc(16px + var(--wfz2, 0px));
   font-weight: 700;
   letter-spacing: 0.08em;
-  color: var(--c-eafff4);
+  color: var(--cs-ink-hi, #f6edd6);
   margin-bottom: 8px;
 }
-.wh-battle-hq .bhq-title i { color: var(--c-78ffbe); margin-right: 6px; }
+.wh-battle-hq .bhq-title i { color: var(--cs-acc, #5bf0a8); margin-right: 6px; }
 .wh-battle-hq .bhq-title small {
-  font-family: var(--wf-body, inherit);
+  font-family: var(--cs-f-ui, inherit);
   font-weight: 400;
-  color: var(--c-7fc4a6);
+  color: var(--cs-muted, #92a99c);
   font-size: calc(12px + var(--wfz, 0px));
   margin-left: 8px;
   letter-spacing: 0.02em;
 }
 .wh-battle-hq .bhq-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
 .wh-battle-hq .bhq-tab {
-  background: rgba(var(--cr-0a1e16), 0.65);
-  border: 1px solid rgba(var(--cr-78ffbe), 0.3);
-  color: var(--c-9fe8c4);
+  background: var(--cs-bg-1, #0c1210);
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.34));
+  color: var(--cs-muted, #92a99c);
   padding: 5px 12px;
-  border-radius: 4px;
+  border-radius: 2px;
   cursor: pointer;
-  font-family: var(--wf-label, inherit);
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
   font-size: calc(12.5px + var(--wfz, 0px));
-  transition: border-color 0.14s, background 0.14s, color 0.14s;
+  transition: border-color 0.14s, background 0.14s, color 0.14s, filter 0.14s;
 }
 .wh-battle-hq .bhq-tab:hover {
-  border-color: rgba(var(--cr-78ffbe), 0.7);
-  color: var(--c-eafff4);
+  border-color: var(--cs-rim-hi, #f0d48a);
+  color: var(--cs-ink-hi, #f6edd6);
 }
 .wh-battle-hq .bhq-tab.active {
-  background: rgba(var(--cr-1e5a42), 0.55);
-  border-color: var(--c-78ffbe);
-  color: var(--c-eafff4);
+  background: color-mix(in srgb, var(--cs-acc, #5bf0a8) 20%, var(--cs-bg-1, #0c1210));
+  border-color: var(--cs-acc, #5bf0a8);
+  color: var(--cs-ink-hi, #f6edd6);
   font-weight: 700;
-  box-shadow: 0 0 8px rgba(var(--cr-78ffbe), 0.25);
+  box-shadow: 0 0 8px var(--cs-glow, rgba(91, 240, 168, 0.36));
 }
 .wh-battle-hq .bhq-body {
   flex: 1 1 auto;
@@ -68,34 +68,42 @@
   padding: 12px 14px;
   contain: layout style;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--cs-rim, #c49c4e) 55%, transparent) rgba(0, 0, 0, 0.35);
 }
+.wh-battle-hq .bhq-body::-webkit-scrollbar { width: 5px; height: 5px; }
+.wh-battle-hq .bhq-body::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.30); }
+.wh-battle-hq .bhq-body::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--cs-rim, #c49c4e) 55%, transparent); border-radius: 2px; }
+.wh-battle-hq .bhq-body::-webkit-scrollbar-thumb:hover { background: var(--cs-rim-hi, #f0d48a); }
+
 .wh-battle-hq .bhq-foot {
   flex: 0 0 auto;
   display: flex;
   justify-content: space-between;
   align-items: center;
   padding: 7px 14px;
+  font-family: var(--cs-f-ui, sans-serif);
   font-size: calc(12px + var(--wfz, 0px));
-  color: var(--c-7fc4a6);
-  border-top: 1px solid rgba(var(--cr-78ffbe), 0.25);
-  background: rgba(var(--cr-06140e), 0.72);
+  color: var(--cs-muted, #92a99c);
+  border-top: 1px solid var(--cs-line, rgba(196, 156, 78, 0.34));
+  background: color-mix(in srgb, var(--cs-bg-0, #060908) 90%, transparent);
 }
 .wh-battle-hq .bhq-sec-title {
-  font-family: var(--wf-label, inherit);
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
   font-weight: 700;
   text-transform: uppercase;
-  font-size: calc(12px + var(--wfz, 0px));
+  font-size: calc(12.5px + var(--wfz, 0px));
   letter-spacing: 0.08em;
-  color: var(--c-8cf0a0);
+  color: var(--cs-rim-hi, #f0d48a);
   margin-bottom: 8px;
 }
 .wh-battle-hq .bhq-builder,
 .wh-battle-hq .bhq-clash,
 .wh-battle-hq .bhq-orders,
 .wh-battle-hq .bhq-events {
-  background: rgba(var(--cr-081811), 0.55);
-  border: 1px solid rgba(var(--cr-78ffbe), 0.24);
-  border-radius: 6px;
+  background: color-mix(in srgb, var(--cs-bg-0, #060908) 88%, transparent);
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.34));
+  border-radius: 2px;
   padding: 10px 12px;
   margin-bottom: 12px;
 }
@@ -109,7 +117,7 @@
   flex-direction: column;
   gap: 3px;
   font-size: calc(12px + var(--wfz, 0px));
-  color: var(--c-9fe8c4);
+  color: var(--cs-ink, #e2d7be);
 }
 .wh-battle-hq .bhq-grid label.bhq-cb {
   flex-direction: row;
@@ -120,15 +128,16 @@
 }
 .wh-battle-hq .bhq-grid input,
 .wh-battle-hq .bhq-grid select {
-  background: rgba(var(--cr-06140e), 0.85);
-  border: 1px solid rgba(var(--cr-78ffbe), 0.32);
-  color: var(--c-eafff4);
+  background: var(--cs-well, rgba(4, 7, 7, 0.84));
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.34));
+  color: var(--cs-ink-hi, #f6edd6);
+  font-family: var(--cs-f-ui, sans-serif);
   padding: 4px 6px;
-  border-radius: 3px;
+  border-radius: 2px;
 }
 .wh-battle-hq .bhq-grid option {
-  background: var(--c-081811);
-  color: var(--c-eafff4);
+  background: var(--cs-bg-1, #0c1210);
+  color: var(--cs-ink-hi, #f6edd6);
 }
 .wh-battle-hq .bhq-preview {
   display: flex;
@@ -137,55 +146,64 @@
   gap: 10px;
   margin-top: 10px;
   padding-top: 8px;
-  border-top: 1px solid rgba(var(--cr-78ffbe), 0.2);
+  border-top: 1px solid var(--cs-line, rgba(196, 156, 78, 0.34));
   font-size: calc(12.5px + var(--wfz, 0px));
-  color: var(--c-d6ffe9);
+  color: var(--cs-ink, #e2d7be);
   flex-wrap: wrap;
 }
 .wh-battle-hq .bhq-btn {
-  background: rgba(var(--cr-143c2c), 0.72);
-  border: 1px solid rgba(var(--cr-78ffbe), 0.42);
-  color: var(--c-eafff4);
+  background: var(--cs-bg-1, #0c1210);
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.42));
+  color: var(--cs-ink-hi, #f6edd6);
   padding: 5px 10px;
-  border-radius: 4px;
+  border-radius: 2px;
   cursor: pointer;
+  font-family: var(--cs-f-ui, sans-serif);
   font-size: calc(12px + var(--wfz, 0px));
-  transition: border-color 0.14s, background 0.14s;
+  transition: border-color 0.14s, background 0.14s, filter 0.14s;
 }
 .wh-battle-hq .bhq-btn:hover {
-  border-color: var(--c-78ffbe);
-  background: rgba(var(--cr-1e5a42), 0.8);
+  border-color: var(--cs-rim-hi, #f0d48a);
+  background: color-mix(in srgb, var(--cs-acc, #5bf0a8) 18%, var(--cs-bg-1, #0c1210));
 }
 .wh-battle-hq .bhq-btn.primary {
-  background: rgba(var(--cr-1e5a42), 0.82);
-  border-color: var(--c-78ffbe);
+  border-color: var(--cs-acc, #5bf0a8);
+  color: var(--cs-acc-hi, #b8ffdc);
   font-weight: 700;
 }
 .wh-battle-hq .bhq-btn.danger {
-  background: rgba(var(--cr-5a1414), 0.75);
-  border-color: var(--c-e06363);
-  color: #ffdcd8;
+  border-color: var(--wh-fail, #ff6b6b);
+  color: color-mix(in srgb, var(--wh-fail, #ff6b6b) 80%, #ffffff);
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--wh-fail, #ff6b6b) 35%, transparent));
 }
 .wh-battle-hq .bhq-mini {
-  background: rgba(var(--cr-143c2c), 0.82);
-  border: 1px solid rgba(var(--cr-78ffbe), 0.35);
-  color: var(--c-eafff4);
+  background: var(--cs-bg-1, #0c1210);
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.38));
+  color: var(--cs-ink-hi, #f6edd6);
   padding: 1px 5px;
   margin-left: 2px;
-  border-radius: 3px;
+  border-radius: 2px;
   cursor: pointer;
+  font-family: var(--cs-f-num, sans-serif);
   font-size: calc(11px + var(--wfz, 0px));
 }
 .wh-battle-hq .bhq-roster { display: flex; flex-direction: column; gap: 8px; }
 .wh-battle-hq .bhq-card {
-  background: rgba(var(--cr-0a1e16), 0.72);
-  border: 1px solid rgba(var(--cr-78ffbe), 0.28);
-  border-left: 4px solid var(--c-78ffbe);
-  border-radius: 5px;
+  background: color-mix(in srgb, var(--cs-bg-0, #060908) 90%, transparent);
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.34));
+  border-left: 4px solid var(--wh-ok, #5ee39a);
+  border-radius: 2px;
   padding: 8px 10px;
+  box-shadow: inset 3px 0 0 var(--wh-ok, #5ee39a);
 }
-.wh-battle-hq .bhq-card.side-enemy { border-left-color: var(--c-e05a5a); }
-.wh-battle-hq .bhq-card.warn { border-color: rgba(var(--cr-f0b478), 0.65); }
+.wh-battle-hq .bhq-card.side-enemy {
+  border-left-color: var(--wh-fail, #ff6b6b);
+  box-shadow: inset 3px 0 0 var(--wh-fail, #ff6b6b);
+}
+.wh-battle-hq .bhq-card.warn {
+  border-color: color-mix(in srgb, var(--wh-warn, #f2b84b) 65%, transparent);
+  box-shadow: inset 3px 0 0 var(--wh-warn, #f2b84b);
+}
 .wh-battle-hq .bhq-card-h {
   display: flex;
   justify-content: space-between;
@@ -194,19 +212,35 @@
   margin-bottom: 6px;
   flex-wrap: wrap;
 }
-.wh-battle-hq .bhq-card-h small { display: block; color: var(--c-7fc4a6); font-size: calc(11.5px + var(--wfz, 0px)); }
+.wh-battle-hq .bhq-card-h small { display: block; color: var(--cs-muted, #92a99c); font-size: calc(11.5px + var(--wfz, 0px)); }
 .wh-battle-hq .bhq-card-acts { display: flex; gap: 4px; flex-wrap: wrap; }
-.wh-battle-hq .bhq-stats { display: flex; gap: 12px; flex-wrap: wrap; font-size: calc(12.5px + var(--wfz, 0px)); color: var(--c-d6ffe9); }
+.wh-battle-hq .bhq-stats {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-family: var(--cs-f-num, "WH Jura", sans-serif);
+  font-size: calc(12.5px + var(--wfz, 0px));
+  color: var(--cs-ink-hi, #f6edd6);
+}
 .wh-battle-hq .bhq-clash-run { margin: 12px 0 8px; }
 .wh-battle-hq .bhq-note,
-.wh-battle-hq .bhq-empty { font-size: calc(12px + var(--wfz, 0px)); color: var(--c-7fc4a6); padding: 6px 2px; }
+.wh-battle-hq .bhq-empty { font-size: calc(12px + var(--wfz, 0px)); color: var(--cs-muted, #92a99c); padding: 6px 2px; }
 .wh-battle-hq .bhq-reflist { display: flex; flex-direction: column; gap: 6px; }
 .wh-battle-hq .bhq-ref {
-  padding: 7px 9px;
-  background: rgba(var(--cr-06140e), 0.68);
-  border: 1px solid rgba(var(--cr-78ffbe), 0.22);
-  border-radius: 4px;
+  padding: 8px 10px;
+  background: var(--cs-well, rgba(4, 7, 7, 0.84));
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.34));
+  border-left: 2px solid var(--cs-rim, #c49c4e);
+  border-radius: 2px;
   font-size: calc(12.5px + var(--wfz, 0px));
 }
-.wh-battle-hq .bhq-ref b { color: var(--c-8cf0a0); }
-.wh-battle-hq .bhq-ref p { margin: 4px 0 0; color: var(--c-bdf0d6); }
+.wh-battle-hq .bhq-ref b {
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
+  color: var(--cs-rim-hi, #f0d48a);
+  letter-spacing: 0.03em;
+}
+.wh-battle-hq .bhq-ref p {
+  margin: 4px 0 0;
+  font-family: var(--cs-f-body, "WH PT Serif", Georgia, serif);
+  color: var(--cs-ink, #e2d7be);
+}

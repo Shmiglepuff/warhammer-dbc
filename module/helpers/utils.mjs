@@ -271,6 +271,116 @@ export function actorItemsArray(actor) {
   return [];
 }
 
+/**
+ * Проверка «надет / активен» для gear/tool/cybernetic с защитой от LooseStringField,
+ * который в Foundry DataModel приводит boolean `false` к строке `"false"`.
+ */
+export function isItemWorn(item) {
+  const w = item?.system?.worn;
+  if (w === false || w === 0) return false;
+  if (typeof w === "string") {
+    const s = w.trim().toLowerCase();
+    if (s === "false" || s === "0" || s === "no" || s === "off") return false;
+  }
+  return true;
+}
+
+/** Безопасный синхронный резолв UUID (не падает на битых строках и компендиумах). */
+export function safeFromUuidSync(uuid) {
+  if (!uuid || typeof uuid !== "string") return null;
+  const fn = globalThis.fromUuidSync;
+  if (typeof fn !== "function") return null;
+  try {
+    return fn(uuid) || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Атомарная замена объекта-флага без ловушки глубокого слияния Foundry `doc.setFlag`:
+ * ключи, присутствовавшие в старом флаге и удалённые из `nextObj`, явно сбрасываются через `-=key: null`.
+ * При `nextObj == null` или пустом объекте (если `unsetIfEmpty`) вызывает `doc.unsetFlag`.
+ */
+export async function replaceFlag(doc, scope, key, nextObj, { unsetIfEmpty = false } = {}) {
+  if (!doc) return;
+  if (nextObj == null || (unsetIfEmpty && typeof nextObj === "object" && !Array.isArray(nextObj) && Object.keys(nextObj).length === 0)) {
+    if (typeof doc.unsetFlag === "function") return await doc.unsetFlag(scope, key);
+    if (typeof doc.update === "function") return await doc.update({ [`flags.${scope}.-=${key}`]: null });
+    if (doc.flags?.[scope] && typeof doc.flags[scope] === "object") delete doc.flags[scope][key];
+    return doc;
+  }
+  const DocCls = globalThis.foundry?.abstract?.Document;
+  const isRealDoc = Boolean(DocCls && doc instanceof DocCls && typeof doc.update === "function");
+  if (isRealDoc && typeof nextObj === "object" && !Array.isArray(nextObj)) {
+    const prev = doc.getFlag?.(scope, key);
+    const diff = { ...nextObj };
+    if (prev && typeof prev === "object" && !Array.isArray(prev)) {
+      for (const k of Object.keys(prev)) {
+        if (!Object.prototype.hasOwnProperty.call(nextObj, k)) {
+          diff[`-=${k}`] = null;
+        }
+      }
+    }
+    return await doc.update({ [`flags.${scope}.${key}`]: diff });
+  }
+  if (typeof doc.setFlag === "function") {
+    return await doc.setFlag(scope, key, nextObj);
+  }
+  doc.flags ??= {};
+  doc.flags[scope] ??= {};
+  doc.flags[scope][key] = nextObj;
+  return doc;
+}
+
+/** Обход всех актёров мира и непривязанных токенов на всех сценах без дубликатов. */
+export function collectWorldAndTokenActors(g = globalThis.game) {
+  const out = [];
+  const seen = new Set();
+  const add = (a) => {
+    if (!a || seen.has(a)) return;
+    seen.add(a);
+    out.push(a);
+  };
+  for (const a of (g?.actors || [])) add(a);
+  for (const sc of (g?.scenes || [])) {
+    for (const t of (sc?.tokens || [])) {
+      if (!t?.actorLink && t?.actor) add(t.actor);
+    }
+  }
+  return out;
+}
+
+/** Расчёт непоглощаемого урона в Раны (сначала Раны, затем Крит). */
+export function unsoakableWoundDamagePatch(system, amount) {
+  let value = Number(system?.wounds?.value) || 0;
+  let critical = Number(system?.wounds?.critical) || 0;
+  const prevValue = value;
+  const prevCritical = critical;
+  const dmg = Math.max(0, Number(amount) || 0);
+  if (value >= dmg) value -= dmg;
+  else { critical += (dmg - value); value = 0; }
+  const updates = { "system.wounds.value": value, "system.wounds.critical": critical };
+  if (dmg > 0) updates["system.wounds.firstAidUsed"] = false;
+  return { updates, prevValue, value, prevCritical, critical, dmg };
+}
+
+/** Расчёт лечения (сначала Крит, затем Раны до max). */
+export function healCriticalThenWoundsPatch(system, amount) {
+  const heal = Math.max(0, Number(amount) || 0);
+  const w = Number(system?.wounds?.value) || 0;
+  const wm = Number(system?.wounds?.max) || w;
+  const crit = Math.max(0, Number(system?.wounds?.critical) || 0);
+  const critHealed = Math.min(crit, heal);
+  const rem = heal - critHealed;
+  const nextCrit = crit - critHealed;
+  const nw = Math.min(wm, w + rem);
+  const updates = {};
+  if (nextCrit !== crit) updates["system.wounds.critical"] = nextCrit;
+  if (nw !== w) updates["system.wounds.value"] = nw;
+  return { updates, prevWounds: w, nextWounds: nw, prevCrit: crit, nextCrit, critHealed, woundsHealed: nw - w };
+}
+
 /** Безопасное чтение настройки системы warhammer-dbc с фоллбэком (без зависимости от automation/). */
 export function getSystemSetting(key, fallback) {
   try {

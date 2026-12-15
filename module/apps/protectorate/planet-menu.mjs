@@ -38,9 +38,9 @@ function impTooltip(imp, cat) {
   if (imp.desc) lines.push(esc(imp.desc));
   const { gives, spends } = improvementFlow(imp);
   const g = fmtResFlow(gives), s = fmtResFlow(spends), fx = fmtFxSummary(imp);
-  if (g) lines.push(`<span style="color:#8cf0a0;">Даёт: ${esc(g)}</span>`);
-  if (s) lines.push(`<span style="color:#f0968a;">Тратит: ${esc(s)}</span>`);
-  if (fx) lines.push(`<span style="color:#e8ca82;">Эффекты: ${esc(fx)}</span>`);
+  if (g) lines.push(`<span style="color:var(--wh-ok);">Даёт: ${esc(g)}</span>`);
+  if (s) lines.push(`<span style="color:var(--wh-fail);">Тратит: ${esc(s)}</span>`);
+  if (fx) lines.push(`<span style="color:var(--cs-rim-hi, #e8ca82);">Эффекты: ${esc(fx)}</span>`);
   return lines.join("<br>");
 }
 
@@ -148,7 +148,7 @@ export function openPlanetContextMenu(ev, actorId, itemId, onRefresh = null) {
       const it = document.createElement("div");
       it.className = "wh-extr-item wh-imp-row";
       it.setAttribute("data-tooltip", impTooltip(imp, cat));
-      it.innerHTML = `<span class="wh-imp-name">${cat ? `<img src="${esc(cat.svg)}"/>` : ""}<span class="wh-imp-txt">${esc(imp.name)}</span></span>${isGM ? `<span class="wh-imp-tools"><b class="wh-imp-edit" data-tooltip="Изменить улучшение">✎</b><b class="wh-imp-del" data-tooltip="Удалить" style="color:#f66;">✕</b></span>` : ""}`;
+      it.innerHTML = `<span class="wh-imp-name">${cat ? `<img src="${esc(cat.svg)}"/>` : ""}<span class="wh-imp-txt">${esc(imp.name)}</span></span>${isGM ? `<span class="wh-imp-tools"><b class="wh-imp-edit" data-tooltip="Изменить улучшение">✎</b><b class="wh-imp-del" data-tooltip="Удалить" style="color:var(--wh-fail);">✕</b></span>` : ""}`;
       if (isGM) {
         it.querySelector(".wh-imp-edit")?.addEventListener("click", clickEv => {
           clickEv.stopPropagation();
@@ -305,5 +305,5 @@ export function openBuildImprovementDialog(actor, item, onSave = null) {
       pickEl?.addEventListener("change", upd);
       upd();
     }
-  }, { width: 480, classes: ["warhammer-dbc", "wh-sx-dlg"] }).render(true);
+  }, { width: 480, classes: ["warhammer-dbc", "wh-holo", "wh-sx-dlg"] }).render(true);
 }

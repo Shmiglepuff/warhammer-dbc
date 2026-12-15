@@ -353,6 +353,7 @@ export function hudData(actor) {
     id: engCtx.id,
     label: engCtx.label, trait: engCtx.trait, icon: engCtx.icon || "eagle-emblem",
     value: engCtx.value, max: engCtx.max,
+    noCounter: Boolean(engCtx.noCounter),
     isSigillite: Boolean(engCtx.isSigillite),
     uid: engCtx.uid,
     pct: engCtx.pct,
@@ -370,9 +371,10 @@ export function hudData(actor) {
   }));
   const loyalEng = engList[0] || null;
   const faithActions = prayers.length + miracles.length + engList.reduce((acc, e) => acc + e.spends.length + (e.isSigillite ? 1 : 0), 0);
-  const engBadge = engList.length > 1
-    ? engList.map(e => e.value).join("·")
-    : (loyalEng ? `${loyalEng.value}` : "");
+  const countedEngs = engList.filter(e => !e.noCounter);
+  const engBadge = countedEngs.length > 1
+    ? countedEngs.map(e => e.value).join("·")
+    : (countedEngs[0] ? `${countedEngs[0].value}` : "");
   const faith = (isImperialLoyalist(actor) || prayers.length || miracles.length || engList.length) ? {
     hasTrueFaith: !!sys.hasTrueFaith,
     blocked: !sys.hasTrueFaith || (Number(sys.corruption?.value) || 0) > 20 || !!sys.conditions?.nullField,

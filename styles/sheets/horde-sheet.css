@@ -6,14 +6,14 @@
 .horde.wh-cog .window-content { position: relative; min-height: 0; overflow: hidden; }
 
 .wh-horde.hx {
-  --hx-win: var(--c-081610); --hx-rail: var(--c-06120c); --hx-panel: var(--c-0c1d15); --hx-panel2: var(--c-11291d);
-  --hx-line: var(--c-1e5c40); --hx-soft: var(--c-163a29); --hx-hi: var(--c-3fae7a);
-  --hx-text: var(--c-d4f7e3); --hx-dim: var(--c-7fb89a); --hx-acc: var(--c-9dffc9); --hx-ink: var(--c-04140c);
-  --hx-amber: var(--c-ffc864); --hx-red: #ff7a5c;
+  --hx-win: var(--cs-bg-0, #060908); --hx-rail: var(--cs-bg-0, #060908); --hx-panel: var(--cs-bg-1, #0c1210); --hx-panel2: color-mix(in srgb, var(--cs-bg-1, #0c1210) 80%, var(--cs-rim, #c49c4e));
+  --hx-line: var(--cs-line, rgba(196, 156, 78, 0.34)); --hx-soft: color-mix(in srgb, var(--cs-rim, #c49c4e) 22%, transparent); --hx-hi: var(--cs-rim-hi, #f0d48a);
+  --hx-text: var(--cs-ink-hi, #f6edd6); --hx-dim: var(--cs-muted, #92a99c); --hx-acc: var(--cs-acc, #5bf0a8); --hx-ink: var(--cs-bg-0, #060908);
+  --hx-amber: var(--wh-warn, #f0b84c); --hx-red: var(--wh-fail, #ff7a7a);
   --hx-r: 2px; --hx-clip: none;
   position: absolute; inset: 0;
   display: flex; flex-direction: column; min-height: 0; min-width: 0;
-  background: var(--hx-win); color: var(--hx-text); font-size: calc(13px + var(--wfz2, 0px));
+  background: transparent; color: var(--hx-text); font-family: var(--cs-f-ui, var(--wf-label, sans-serif)); font-size: calc(13px + var(--wfz2, 0px));
 }
 .wh-cog.wh-cog.wh-holo .wh-horde.hx input, .wh-cog.wh-cog.wh-holo .wh-horde.hx textarea {
   background: var(--c-06120c); color: var(--hx-text); border: 1px solid var(--hx-line); border-radius: var(--hx-r); font-family: inherit;
@@ -108,8 +108,7 @@
 .hx-toggle { cursor: pointer; }
 
 /* ── Панель с вкладками ── */
-.hx-pane { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column;
-  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.18) 0 1px, transparent 1px 3px), var(--hx-win); }
+.hx-pane { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: transparent; }
 .hx-tabs { flex: 0 0 auto; display: flex; gap: 0; margin: 0; padding: 0 12px; border-bottom: 1px solid var(--hx-line); }
 .hx-tabs .item { display: inline-flex; align-items: center; gap: 7px; padding: 11px 16px 10px; margin-bottom: -1px; text-decoration: none;
   font-family: var(--wf-label, "Bahnschrift SemiCondensed", "Arial Narrow", sans-serif); font-size: calc(13px + var(--wfz2, 0px)); letter-spacing: .12em; text-transform: uppercase;
@@ -205,17 +204,14 @@
   .hx-split { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* ── Формы по темам ── */
-html.wh-theme-chaos .wh-horde.hx { --hx-r: 0px;
-  --hx-clip: polygon(7px 0, calc(100% - 7px) 0, 100% 7px, 100% calc(100% - 7px), calc(100% - 7px) 100%, 7px 100%, 0 calc(100% - 7px), 0 7px); }
-html.wh-theme-chaos .hx-pane { background: radial-gradient(120% 50% at 50% 0%, rgba(255, 90, 60, 0.08), transparent 60%), var(--hx-win); }
-html.wh-theme-chaos .hx-ring svg { filter: drop-shadow(0 0 10px rgba(255, 90, 60, 0.2)); }
-html.wh-theme-night .wh-horde.hx { --hx-r: 4px; }
-html.wh-theme-night .hx-tile { clip-path: polygon(0 0, 100% 0, 100% 80%, 50% 100%, 0 80%); padding-bottom: 8px; }
-html.wh-theme-night .hx-pane { background: radial-gradient(140% 60% at 0% 0%, rgba(var(--cr-8fc4ff), 0.08), transparent 55%), var(--hx-win); }
+/* ── Формы по темам (без обрезки углов 9-slice рамок Реликвария) ── */
+html.wh-theme-chaos .wh-horde.hx { --hx-r: 0px; --hx-clip: none; --hx-acc: var(--cs-acc, var(--wt-acc)); --hx-ink: var(--cs-bg-0, #090303); }
+html.wh-theme-chaos .hx-pane { background: transparent; }
+html.wh-theme-chaos .hx-ring svg { filter: drop-shadow(0 0 10px var(--cs-glow, rgba(230, 59, 46, 0.35))); }
+html.wh-theme-night .wh-horde.hx { --hx-r: 2px; --hx-clip: none; --hx-acc: var(--cs-acc, var(--wt-acc)); --hx-ink: var(--cs-ink-hi, #f4ecda); }
+html.wh-theme-night .hx-tile { clip-path: none; padding-bottom: 0; }
+html.wh-theme-night .hx-pane { background: transparent; }
 html.wh-theme-night .hx-tabs .item.active { text-shadow: none; }
-html.wh-theme-chaos .wh-horde.hx { --hx-acc: var(--wt-acc); --hx-ink: var(--c-140403); }
-html.wh-theme-night .wh-horde.hx { --hx-acc: var(--wt-acc); --hx-ink: var(--c-fff7f2); }
 
 /* SVG-иконки через CSS-маску (красятся в цвет текста кнопки) */
 .wh-horde .hi { display: inline-block; width: 14px; height: 14px; flex: 0 0 auto; background-color: currentColor;

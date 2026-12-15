@@ -227,7 +227,7 @@
           <button type="button" class="whx-sig-act" data-hud-leng-reset data-tooltip="{{eng.resetHint}}"><i class="fa-solid fa-rotate"></i></button>
         </div>
         {{/if}}
-        {{#each eng.spends as |sp|}}<button type="button" class="whx-pow whx-pow--engine" data-hud-leng-id="{{../id}}" data-hud-leng="{{sp.idx}}" {{#if sp.dis}}disabled{{/if}} data-tooltip="{{../trait}} ({{../value}}/{{../max}}): {{sp.text}}"><i class="wh-gi gi-{{../icon}} gi-sm"></i> {{sp.name}}{{#if sp.cost}} <em>−{{sp.cost}}</em>{{/if}}</button>{{/each}}
+        {{#each eng.spends as |sp|}}<button type="button" class="whx-pow whx-pow--engine" data-hud-leng-id="{{../id}}" data-hud-leng="{{sp.idx}}" {{#if sp.dis}}disabled{{/if}} data-tooltip="{{../trait}}{{#unless ../noCounter}} ({{../value}}/{{../max}}){{/unless}}: {{sp.text}}"><i class="wh-gi gi-{{../icon}} gi-sm"></i> {{sp.name}}{{#if sp.cost}} <em>−{{sp.cost}}</em>{{/if}}</button>{{/each}}
       {{/each}}
       <button type="button" class="whx-pow whx-pow--purify" data-hud-purify data-tooltip="Очищение"><i class="wh-gi gi-chalice-drops gi-sm"></i> Очищение</button>
     </div>

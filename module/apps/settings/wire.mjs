@@ -209,6 +209,7 @@ export function wireSettingsListeners(app, el, { readAllValues, nowTimeStr }) {
   // ── Сброс личных настроек / текущего раздела ──
   el.querySelector('[data-act="reset-client"]')?.addEventListener("click", async () => {
     const ok = await foundry.applications.api.DialogV2.confirm({
+      classes: ["warhammer-dbc", "wh-holo"],
       window: { title: "Сбросить личные настройки?" },
       content: "<p>Тема, режим экрана, размер текста, громкость и настройки интерфейса на этом компьютере вернутся к значениям по умолчанию.</p>"
     });
@@ -226,6 +227,7 @@ export function wireSettingsListeners(app, el, { readAllValues, nowTimeStr }) {
     const items = SETTING_ITEMS.filter(i => i.section === sec.id && (i.scope === "client" || game.user?.isGM));
     if (!items.length) return;
     const ok = await foundry.applications.api.DialogV2.confirm({
+      classes: ["warhammer-dbc", "wh-holo"],
       window: { title: `Сбросить «${sec.label}»?` },
       content: `<p>Все параметры раздела <b>${sec.label}</b> (${items.length} шт.) вернутся к значениям по умолчанию.</p>`
     });

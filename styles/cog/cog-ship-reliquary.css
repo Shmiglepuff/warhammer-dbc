@@ -780,13 +780,59 @@ html .application.wh-cog.wh-holo.ship .window-content .shx select {
   color: var(--cs-ink-hi) !important;
   font-family: var(--cs-f-ui) !important;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.65) !important;
-  background-color: #070b11 !important;
+  background-color: var(--cs-bg-0) !important;
   background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23e8ca82' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),
-    linear-gradient(180deg, rgba(10, 14, 22, 0.96), rgba(5, 8, 13, 0.96)) !important;
+    var(--cs-chevron-url),
+    linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-1) 92%, var(--cs-bg-0)), var(--cs-bg-0)) !important;
   background-repeat: no-repeat, no-repeat !important;
   background-position: right 9px center, center !important;
   background-size: 9px 6px, 100% 100% !important;
+}
+/* Кованые чекбоксы листа корабля (сохраняем скрытый input внутри .shx-vs-toggle) */
+html .application.wh-cog.wh-holo.ship .window-content input[type="checkbox"] {
+  -webkit-appearance: none !important;
+          appearance: none !important;
+  width: 20px !important;
+  height: 20px !important;
+  min-width: 20px !important;
+  min-height: 20px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  border-image: none !important;
+  border-radius: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp") center / contain no-repeat !important;
+  cursor: pointer;
+  vertical-align: middle;
+  transition: filter 0.14s ease, transform 0.1s ease;
+}
+html .application.wh-cog.wh-holo.ship .window-content input[type="checkbox"]:hover {
+  filter: brightness(1.22) drop-shadow(0 0 5px var(--cs-glow));
+}
+html .application.wh-cog.wh-holo.ship .window-content input[type="checkbox"]:checked {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.4 8.3l3.1 3.1 6.2-6.6' fill='none' stroke='%23fff6dc' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),
+    url("../../assets/rogue-trader/sheet/cs-tier-3.webp") !important;
+  background-position: center, center !important;
+  background-size: 62% 62%, contain !important;
+  background-repeat: no-repeat, no-repeat !important;
+  filter: drop-shadow(0 0 6px var(--cs-glow)) !important;
+}
+html .application.wh-cog.wh-holo.ship .window-content input[type="checkbox"]::before,
+html .application.wh-cog.wh-holo.ship .window-content input[type="checkbox"]::after {
+  display: none !important;
+  content: none !important;
+}
+html .application.wh-cog.wh-holo.ship .window-content label.shx-vs-toggle input[type="checkbox"] {
+  position: absolute !important;
+  width: 0 !important;
+  min-width: 0 !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
 }
 html .application.wh-cog.wh-holo.ship .window-content :is(.cargo-qty input, .ship-craft-qty input, .shx-hold-h input) {
   min-height: 24px !important;
@@ -1210,7 +1256,6 @@ html .application.wh-cog.wh-holo.ship .brx-alert.node {
 html .application.wh-cog.wh-holo.ship .brx-okmsg { color: var(--ok) !important; font-weight: 500; }
 html .application.wh-cog.wh-holo.ship .shx-dp span { color: var(--warp) !important; font-family: var(--cs-f-num) !important; }
 html .application.wh-cog.wh-holo.ship .shx-dp input { color: color-mix(in srgb, var(--warp) 65%, #fff) !important; font-size: 19px !important; }
-html .application.wh-cog.wh-holo.ship .shx-brief-o small { color: var(--cs-rim-hi) !important; }
 html .application.wh-cog.wh-holo.ship .shx-brief-o b { color: var(--cs-ink-hi) !important; font-family: var(--cs-f-title) !important; }
 
 /* ── 7. ВКЛАДКА 2: «БОЙ» + «ОХОТА В ПУСТОТЕ» (LIBER NOCTIS) ── */
@@ -1731,12 +1776,28 @@ html .application.wh-cog.wh-holo.ship .shx .shx-cargo .cargo-row-tags .strong {
   color: var(--cs-ink-hi) !important;
   font-family: var(--cs-f-num) !important;
 }
-html .application.wh-cog.wh-holo.ship .shx .shx-cargo .cargo-row-tags .cq-xenos { color: #7ee3a8 !important; border-color: rgba(126, 227, 168, 0.45) !important; }
-html .application.wh-cog.wh-holo.ship .shx .shx-cargo .cargo-row-tags .cq-archeo { color: #f5d88e !important; border-color: rgba(245, 216, 142, 0.5) !important; }
+html .application.wh-cog.wh-holo.ship .shx .shx-cargo .cargo-row-tags .cq-xenos {
+  color: color-mix(in srgb, var(--wh-ok, #5ee39a) 78%, var(--cs-ink-hi)) !important;
+  border-color: color-mix(in srgb, var(--wh-ok, #5ee39a) 48%, var(--cs-line)) !important;
+  background: color-mix(in srgb, var(--wh-ok, #5ee39a) 10%, var(--cs-bg-0)) !important;
+}
+html .application.wh-cog.wh-holo.ship .shx .shx-cargo .cargo-row-tags .cq-archeo {
+  color: var(--cs-rim-hi) !important;
+  border-color: color-mix(in srgb, var(--cs-rim-hi) 56%, var(--cs-line)) !important;
+  background: color-mix(in srgb, var(--cs-rim) 14%, var(--cs-bg-0)) !important;
+}
 html .application.wh-cog.wh-holo.ship .shx .shx-cargo .cargo-row-tags .cq-contraband,
 html .application.wh-cog.wh-holo.ship .shx .shx-cargo .cargo-row-tags .cq-perish,
-html .application.wh-cog.wh-holo.ship .shx .shx-cargo .cargo-row-tags .cq-volatile { color: var(--warn) !important; border-color: color-mix(in srgb, var(--warn) 50%, transparent) !important; }
-html .application.wh-cog.wh-holo.ship .shx .shx-cargo .cargo-row-tags .cq-heretic { color: #ff9c94 !important; border-color: color-mix(in srgb, var(--bad) 55%, transparent) !important; }
+html .application.wh-cog.wh-holo.ship .shx .shx-cargo .cargo-row-tags .cq-volatile {
+  color: var(--wh-warn, var(--warn)) !important;
+  border-color: color-mix(in srgb, var(--wh-warn, var(--warn)) 52%, var(--cs-line)) !important;
+  background: color-mix(in srgb, var(--wh-warn, var(--warn)) 10%, var(--cs-bg-0)) !important;
+}
+html .application.wh-cog.wh-holo.ship .shx .shx-cargo .cargo-row-tags .cq-heretic {
+  color: color-mix(in srgb, var(--wh-fail, #ff7a7a) 82%, var(--cs-ink-hi)) !important;
+  border-color: color-mix(in srgb, var(--wh-fail, #ff7a7a) 55%, var(--cs-line)) !important;
+  background: color-mix(in srgb, var(--wh-fail, #ff7a7a) 12%, var(--cs-bg-0)) !important;
+}
 html .application.wh-cog.wh-holo.ship .shx .shx-cargo .cargo-row-desc { color: var(--cs-muted) !important; }
 
 /* Параметры корабля и Журнал искажений */

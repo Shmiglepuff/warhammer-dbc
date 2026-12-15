@@ -26,7 +26,7 @@ export function enqueueActorLayerOp(actor, fn) {
   if (!key) return Promise.resolve().then(fn);
   const prev = _layerChains.get(key) || Promise.resolve();
   const next = prev.catch(() => {}).then(fn);
-  const tracked = next.finally(() => {
+  const tracked = next.catch(() => {}).finally(() => {
     if (_layerChains.get(key) === tracked) {
       _layerChains.delete(key);
     }

@@ -5,7 +5,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { syncTerminalCasing } from "../../ui/cogitator-terminal.mjs";
-import { ensureItemPartTemplate, ensureActorTabTemplate } from "../../helpers/template-loader.mjs";
+import { ensureItemPartTemplate, ensureActorTabTemplate, ensureCharacterCoreTemplates } from "../../helpers/template-loader.mjs";
 import { wrapLegacyDom } from "./dom-compat.mjs";
 import {
   LITANIES,
@@ -52,6 +52,7 @@ export function LegacySheetMixin(Base) {
         syncFromLibraries: async function () {
           if (this.document?.documentName !== "Actor") return;
           const ok = await foundry.applications.api.DialogV2.confirm({
+            classes: ["warhammer-dbc", "wh-holo"],
             window: { title: `Обновить «${this.document.name}»?` },
             content: "<p>Статы и тексты стандартных предметов, талантов, черт, психосил и элитных архетипов будут обновлены из актуальных библиотек системы.</p><p>Надетое снаряжение, патроны, качество, опыт, раны и пользовательские предметы <b>сохранятся</b>.</p>"
           });
@@ -168,11 +169,11 @@ export function LegacySheetMixin(Base) {
           clearTimeout(this._whBatch.t);
           const b = this._whBatch;
           this._whBatch = null;
-          const p = super.render(options, _options);
+          const p = super.render(normOpts, normExtra);
           p.then(r => b.done.forEach(f => f(r)), () => b.done.forEach(f => f(this)));
           return p;
         }
-        return super.render(options, _options);
+        return super.render(normOpts, normExtra);
       }
       const b = this._whBatch ??= { done: [], t: 0, opts: {}, extra: {} };
       b.opts = foundry.utils.mergeObject(b.opts, normOpts, { inplace: false });
@@ -257,9 +258,16 @@ export function LegacySheetMixin(Base) {
       } else if (this.document?.type === "character") {
         const tabs = new Set(["stats", this._legacyTabs?.primary || "stats", ...(this._whWarm || [])]);
         if (options?.onlyTab) tabs.add(options.onlyTab);
-        await Promise.all([...tabs].map(t => ensureActorTabTemplate(t)));
+        await Promise.all([
+          ensureCharacterCoreTemplates(),
+          ...[...tabs].map(t => ensureActorTabTemplate(t))
+        ]);
       } else if (this.document?.type === "daemon" || this.document?.type === "demonPrince") {
-        await Promise.all([ensureActorTabTemplate("gear"), ensureActorTabTemplate("combat")]);
+        await Promise.all([
+          ensureCharacterCoreTemplates(),
+          ensureActorTabTemplate("gear"),
+          ensureActorTabTemplate("combat")
+        ]);
       }
       const base = await super._prepareContext(options);
       const legacy = await this.getData(options);

@@ -428,7 +428,7 @@ export class CraftWorkshop extends BaseApp {
             <div class="wh-craft-roll-line ${tRes.success ? "ok" : "fail"}">Комбинированный тест: <b>${rv}</b> vs Предел ${limit} → ${tRes.success ? `+${tRes.deg} успеха` : `${dos} (провал)`}</div>
             ${critFailWarn}
             ${assist ? `<div class="wh-craft-roll-line ${tRes.success ? "ok" : ""}">Ассистенты (${assist}): +${assistBonus} к тесту${tRes.success ? `, +${assist} успеха` : " (при провале Успехи не добавляются)"}</div>` : ""}
-            <div class="wh-craft-msg-sum ${gain > 0 ? "ok" : "fail"}">Итог смены: <b>+${gain}</b> · Прогресс: <b>${proj.project.accumulated}</b>/${R.bank}${done ? " · <b style='color:#8cf0a0'>ГОТОВО!</b>" : ""}</div>
+            <div class="wh-craft-msg-sum ${gain > 0 ? "ok" : "fail"}">Итог смены: <b>+${gain}</b> · Прогресс: <b>${proj.project.accumulated}</b>/${R.bank}${done ? " · <b style='color:var(--wh-ok, #5ee39a)'>ГОТОВО!</b>" : ""}</div>
             <div class="wh-craft-msg-foot">Смена №${proj.project.shifts} · Усталость +1 (крафтеру)${mono ? " · монотонность −30" : ""}${R.mods.fatigueMod ? " · усталость −10" : ""}</div>
           </div>`
       }, rollMode);

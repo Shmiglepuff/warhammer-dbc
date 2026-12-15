@@ -299,40 +299,40 @@ body.wh-anim-full :where(.app.window-app, .application):not(:where(.warhammer-db
 :is(.wh-sx-dlg, .wh-sx-win, .wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, #wh-sector) select option:checked { color: var(--c-f1dfae) !important; }
 :is(.wh-sx-dlg, .wh-sx-win, .wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, #wh-sector) select option::checkmark { color: var(--c-d9bd7a); }
 
-/* ── Подсказки ───────────────────────────────────────────────────────────── */
+/* ── Подсказки — 7-темный стиль Реликвария ───────────────────────────────── */
 #tooltip, aside#tooltip, .locked-tooltip {
-  background: var(--pp-scan), linear-gradient(180deg, var(--c-071a10), var(--c-030c07)) !important;
-  color: var(--pp-phos-hi) !important;
-  border: 1px solid var(--u-rim, var(--pp-brass-1)) !important;
+  background: linear-gradient(180deg, var(--cs-bg-1, #0c1210), var(--cs-bg-0, #060908)) !important;
+  color: var(--cs-ink-hi, #f6edd6) !important;
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #c49c4e) 68%, #000) !important;
   border-radius: 2px !important;
-  box-shadow: 0 0 0 1px #000000, 0 6px 18px rgba(0, 0, 0, 0.8), inset 0 0 12px rgba(0, 0, 0, 0.6) !important;
-  font-family: var(--pp-font-label);
+  box-shadow: 0 0 0 1px #000000, inset 0 1px 0 rgba(255, 240, 200, 0.16), 0 8px 22px rgba(0, 0, 0, 0.86) !important;
+  font-family: var(--cs-f-ui, var(--wf-label, "WH Philosopher", sans-serif));
   font-size: calc(13px + var(--wfz2, 0px));
   letter-spacing: 0.02em;
-  text-shadow: 0 0 4px rgba(var(--cr-9dffc9), 0.25);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
 }
 
-/* ── Уведомления: латунная табличка с индикатором слева ──────────────────── */
+/* ── Уведомления: 7-темная табличка с индикатором слева ──────────────────── */
 #notifications .notification {
-  --nt: var(--pp-phos);
+  --nt: var(--cs-acc, #5bf0a8);
   position: relative;
   padding: 8px 30px 8px 40px;
   background:
     linear-gradient(90deg, color-mix(in srgb, var(--nt) 14%, transparent), transparent 45%),
-    linear-gradient(180deg, var(--c-1c160e), var(--c-0b0806)) !important;
-  border: 1px solid #000000 !important;
+    linear-gradient(180deg, var(--cs-bg-1, #0c1210), var(--cs-bg-0, #060908)) !important;
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #c49c4e) 55%, #000) !important;
   border-radius: 2px;
-  box-shadow: 0 0 0 1px var(--u-rim, var(--pp-brass-1)), inset 0 1px 0 rgba(var(--cr-e6c983), 0.18), 0 8px 22px rgba(0, 0, 0, 0.75) !important;
-  color: var(--c-e8dcc0) !important;
-  font-family: var(--pp-font-label);
+  box-shadow: 0 0 0 1px #000000, inset 0 1px 0 rgba(255, 240, 200, 0.14), 0 8px 22px rgba(0, 0, 0, 0.78) !important;
+  color: var(--cs-ink-hi, #f6edd6) !important;
+  font-family: var(--cs-f-ui, var(--wf-label, sans-serif));
   font-size: calc(14px + var(--wfz2, 0px));
   letter-spacing: 0.02em;
   text-shadow: 0 1px 0 #000000;
 }
-#notifications .notification.info { --nt: var(--pp-phos); }
-#notifications .notification.success { --nt: var(--c-7dff8a); }
-#notifications .notification.warning { --nt: var(--pp-amber); }
-#notifications .notification.error { --nt: var(--pp-red); }
+#notifications .notification.info { --nt: var(--cs-acc, #5bf0a8); }
+#notifications .notification.success { --nt: var(--wh-ok, #5ee39a); }
+#notifications .notification.warning { --nt: var(--wh-warn, #f2b84b); }
+#notifications .notification.error { --nt: var(--wh-fail, #ff6b6b); }
 #notifications .notification::before {
   position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
   color: var(--nt) !important;
@@ -347,32 +347,32 @@ body.wh-anim-full :where(.app.window-app, .application):not(:where(.warhammer-db
 }
 #notifications .notification p { margin: 0; color: inherit !important; }
 #notifications .notification .close,
-#notifications .notification :is(.notification-close, [data-action=close]) { color: var(--pp-brass-2) !important; }
+#notifications .notification :is(.notification-close, [data-action=close]) { color: var(--cs-rim-hi, #f0d48a) !important; }
 #notifications .notification .pct { background: color-mix(in srgb, var(--nt) 30%, transparent) !important; }
 
 /* ── Контекстные меню ядра и системы ─────────────────────────────────────── */
 #context-menu, nav#context-menu, menu#context-menu, .context-menu, .wh-context-menu {
-  background: linear-gradient(180deg, var(--c-16110b), var(--c-080604)) !important;
+  background: linear-gradient(180deg, var(--cs-bg-1, #0c1210), var(--cs-bg-0, #060908)) !important;
   border: 1px solid #000000 !important;
   border-radius: 2px !important;
-  box-shadow: 0 0 0 1px var(--u-rim, var(--pp-brass-1)), 0 10px 28px rgba(0, 0, 0, 0.85) !important;
-  color: var(--c-d6dfcf) !important;
+  box-shadow: 0 0 0 1px var(--cs-rim, #c49c4e), 0 10px 28px rgba(0, 0, 0, 0.85) !important;
+  color: var(--cs-ink, #e2d7be) !important;
 }
 :is(#context-menu, .context-menu) :is(.context-item, li), .wh-context-menu .wh-ctx-item {
-  color: var(--c-d6dfcf) !important;
-  font-family: var(--pp-font-label);
-  border-bottom: 1px solid rgba(var(--cr-b8924a), 0.14) !important;
+  color: var(--cs-ink, #e2d7be) !important;
+  font-family: var(--cs-f-ui, var(--wf-label, sans-serif));
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim, #c49c4e) 18%, transparent) !important;
   border-left: 2px solid transparent;
   background: transparent !important;
 }
-:is(#context-menu, .context-menu) :is(.context-item, li) i { color: var(--pp-brass-2) !important; }
+:is(#context-menu, .context-menu) :is(.context-item, li) i { color: var(--cs-rim-hi, #f0d48a) !important; }
 :is(#context-menu, .context-menu) :is(.context-item, li):hover, .wh-context-menu .wh-ctx-item:hover {
-  background: rgba(var(--cr-9dffc9), 0.08) !important;
+  background: color-mix(in srgb, var(--cs-rim, #c49c4e) 18%, transparent) !important;
   color: #ffffff !important;
-  border-left-color: var(--pp-phos);
+  border-left-color: var(--cs-acc, var(--cs-rim-hi, #f0d48a));
 }
-:is(#context-menu, .context-menu) :is(.context-item, li):hover i { color: var(--pp-phos) !important; }
-.wh-context-menu .wh-ctx-delete:hover { background: rgba(255, 90, 77, 0.12) !important; color: #ffb4a8 !important; border-left-color: var(--pp-red); }
+:is(#context-menu, .context-menu) :is(.context-item, li):hover i { color: var(--cs-acc-hi, var(--cs-rim-hi, #f0d48a)) !important; }
+.wh-context-menu .wh-ctx-delete:hover { background: color-mix(in srgb, var(--wh-fail, #ff6b6b) 16%, transparent) !important; color: #ffb4a8 !important; border-left-color: var(--wh-fail, #ff6b6b); }
 
 /* ── Экономия анимаций и аппаратный скролл (module/helpers/perf.mjs) ─────────
    Без универсального селектора «:not(.wh-live) *» — переключение активного окна
@@ -415,10 +415,6 @@ html.wh-theme-night body:not(.wh-anim-full) .wh-cog .cg-frame::after {
 .wh-nx-card {
   content-visibility: auto;
   contain-intrinsic-size: auto 136px;
-}
-#chat-log .chat-message {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 130px;
 }
 /* В режиме «Экономно» фоновые окна не тратят GPU на зацикленные анимации (без :hover на * — исключаем рекалк поддерева при движении мыши) */
 body.wh-anim-focus :is(.app.window-app, .application):not(.wh-live) *,

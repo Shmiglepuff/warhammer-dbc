@@ -54,7 +54,7 @@ export function ensureStyle(bundleName) {
       clearTimeout(timer);
       resolve(ok);
     };
-    const timer = setTimeout(() => done(false), 6000);
+    const timer = setTimeout(() => done(false), 2500);
     link.addEventListener("load", () => done(true), { once: true });
     link.addEventListener("error", () => {
       _loaded.delete(key);
@@ -63,6 +63,9 @@ export function ensureStyle(bundleName) {
     const coreLink = document.head?.querySelector?.('link[href*="styles/warhammer-dbc.css"]');
     if (coreLink?.nextSibling) coreLink.parentNode.insertBefore(link, coreLink.nextSibling);
     else (document.head || document.documentElement).appendChild(link);
+    queueMicrotask(() => {
+      if (!settled && link.sheet) done(true);
+    });
   });
 
   _loaded.set(key, p);

@@ -5,7 +5,7 @@
 import {
   applyRacialAffinity, aptitudeCat, charAptitudeSet, virtueCatForSkill
 } from "../../constants/advancement.mjs";
-import { friendlier, pathSkillStatus } from "../../constants/aeldari-path-engine.mjs";
+import { friendlier, pathSkillStatus } from "../../constants/aeldari-path-rules-lite.mjs";
 import { cultureCat } from "../../constants/legions.mjs";
 import { isImperialLoyalist } from "../../constants/races.mjs";
 import { cultFxOf } from "../../helpers/talent-utils.mjs";

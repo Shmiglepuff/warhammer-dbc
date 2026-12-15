@@ -6,7 +6,7 @@
   --cog-fg: var(--c-33ff66); --cog-bg: var(--c-020a04); --cog-accent: var(--c-8dffb0);
   position: absolute; inset: 6px; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column;
   background: var(--cog-bg); color: var(--cog-fg);
-  font-family: var(--wf-data, "Consolas", "Lucida Console", "Courier New", monospace);
+  font-family: var(--cs-f-num, var(--wf-data, "Lucida Console", "Courier New", monospace));
   padding: 14px 18px;
 }
 .cog-titlebar {
@@ -89,11 +89,41 @@
   100% { opacity: 1; }
 }
 
-/* ПКМ-меню авторинга */
-.cog-ctxmenu { position: fixed; z-index: var(--z-wh-menu, 9989); background: var(--c-0a1c12); border: 1px solid var(--c-78ffbe); border-radius: 5px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6); padding: 4px; min-width: 230px; font-family: sans-serif; }
-.cog-ctxitem { padding: 6px 10px; color: var(--c-d6ffe9); cursor: pointer; border-radius: 4px; font-size: 0.86em; white-space: nowrap; }
-.cog-ctxitem:hover { background: rgba(var(--cr-1e5a42), 0.6); color: var(--c-eafff4); }
-.cog-ctxitem.disabled { opacity: 0.4; cursor: default; }
+/* ПКМ-меню авторинга (7-темный Reliquary) */
+.cog-ctxmenu {
+  position: fixed;
+  z-index: var(--z-wh-menu, 9989);
+  min-width: 240px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border: 9px solid transparent;
+  border-image-source: var(--rt-chat-panel-url);
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: 10px;
+  border-image-repeat: stretch;
+  background: color-mix(in srgb, var(--cs-bg-0, #060910) 96%, transparent);
+  font-family: var(--cs-f-ui, var(--wf-label, serif));
+  color: var(--cs-ink-hi, #f4ecda);
+  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.92));
+}
+.cog-ctxitem {
+  padding: 6px 10px;
+  color: var(--cs-ink-hi, #f4ecda);
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  font-size: calc(12px + var(--wfz, 0px));
+  white-space: nowrap;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.cog-ctxitem:hover {
+  background: color-mix(in srgb, var(--cs-acc) 20%, var(--cs-bg-1, #14100a));
+  border-color: color-mix(in srgb, var(--cs-rim) 55%, transparent);
+  color: #ffffff;
+}
+.cog-ctxitem.disabled { opacity: 0.4; cursor: default; pointer-events: none; }
 
 /* Настройки доступа / подсказка ПКМ / диалоги */
 .cog-b-access { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding-top: 6px; border-top: 1px solid rgba(var(--cr-78ffbe), 0.15); }
@@ -128,7 +158,7 @@
 .cog-b-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
 .cog-b-row > label { flex: 1 1 0; }
 .cog-b-bodylbl { display: flex; flex-direction: column; gap: 3px; font-size: 0.8em; color: var(--c-9fe8c4); flex: 1 1 auto; }
-.cog-b-body { min-height: 200px; resize: vertical; font-family: var(--wf-data, "Consolas","Courier New",monospace); line-height: 1.35; white-space: pre; }
+.cog-b-body { min-height: 200px; resize: vertical; font-family: var(--cs-f-num, var(--wf-data, "Courier New", monospace)); line-height: 1.35; white-space: pre; }
 .cog-b-small { background: rgba(var(--cr-0a1e16), 0.6); border: 1px solid rgba(var(--cr-78ffbe), 0.3); border-radius: 4px; color: var(--c-bdf0d6); padding: 3px 8px; cursor: pointer; font-size: 0.8em; }
 .cog-b-small.del, .del { color: var(--c-f0968a); border-color: rgba(var(--cr-f0968c), 0.35); }
 .cog-b-links { border: 1px solid rgba(var(--cr-78ffbe), 0.2); border-radius: 5px; padding: 7px; display: flex; flex-direction: column; gap: 6px; }

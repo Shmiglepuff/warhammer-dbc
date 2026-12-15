@@ -18,7 +18,8 @@ import {
   ITEM_PART_TEMPLATES,
   RARE_ACTOR_TABS
 } from "../module/helpers/template-loader.mjs";
-import { installFastWindowClose } from "../module/helpers/perf.mjs";
+import { installFastWindowClose, installSafeWaitForImages, installSafeChatPopout } from "../module/helpers/perf.mjs";
+import { minifyCssSafe } from "../tools/build-release.mjs";
 import { NL_ELITES } from "../module/nightlords/elites.mjs";
 import { NL } from "../module/constants/nightlords-data.mjs";
 import { eliteTalentNames } from "../module/sheets/character/elite-become.mjs";
@@ -201,13 +202,235 @@ test("Chaos pause sigil stays upright (no whpSpin) and cogitator casing does not
   assert.ok(!/transition\s*:/.test(cogRule), ".application.wh-cog.wh-cog must not override Foundry close/minimize transition");
 });
 
-test("Background tab reveal animations never freeze at opacity:0 and .wpx-card does not clip WPN-01 badge", () => {
+test("Background tab and boot reveal animations never freeze at opacity:0 and .wpx-card does not clip WPN-01 badge", () => {
   const motionCss = fs.readFileSync(path.join(root, "styles/cogitator-motion.css"), "utf8");
   assert.match(motionCss, /:not\(\[data-no-enter\]\)/, "Same-tab rerenders must skip whCogTabEnter");
-  assert.match(motionCss, /:not\(\.wh-live\):not\(:hover\)\s*:is\(\.tab\.active[\s\S]*?animation:\s*none\s*!important/,
-    "Background windows must disable reveal animation instead of pausing it at opacity:0");
+  assert.match(motionCss, /:not\(\.wh-live\)\s*:is\(\[data-application-part\],\s*\.tab\.active[\s\S]*?animation:\s*none\s*!important/,
+    "Background/non-live windows must disable [data-application-part] and .tab.active reveal animations without :not(:hover) mismatch");
+
+  const compCss = fs.readFileSync(path.join(root, "styles/cog/cog-components.css"), "utf8");
+  assert.match(compCss, /:not\(\.wh-live\)\s*>\s*\.window-content\s*>\s*\[data-application-part\][\s\S]*?animation:\s*none\s*!important/,
+    "cogBoot must not pause at opacity:0 in non-live windows");
 
   const popCss = fs.readFileSync(path.join(root, "styles/cog/cog-popups.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   const wpxCv = popCss.match(/\.wpx-card[\s\S]{0,120}content-visibility\s*:\s*auto/);
   assert.equal(wpxCv, null, ".wpx-card must not use content-visibility:auto (contain:paint clips WPN-01 badge)");
+});
+
+test("installSafeWaitForImages skips loading=lazy and empty-src images so ChatLog popout never deadlocks close/Esc", async () => {
+  const prevFoundry = globalThis.foundry;
+  class MockAppV2 {
+    static async waitForImages() { throw new Error("should be replaced"); }
+  }
+  globalThis.foundry = { applications: { api: { ApplicationV2: MockAppV2 } } };
+  try {
+    installSafeWaitForImages();
+    assert.equal(MockAppV2._whSafeWaitImages, true);
+
+    // 1. Lazy off-screen images + empty src must resolve immediately (never hang #semaphore).
+    const mkImg = ({ complete = false, loading = "", src = "a.webp" } = {}) => {
+      const listeners = new Map();
+      return {
+        complete,
+        loading,
+        src,
+        getAttribute: k => (k === "loading" ? loading : k === "src" ? src : null),
+        addEventListener(ev, fn) { (listeners.get(ev) || listeners.set(ev, []).get(ev)).push(fn); },
+        removeEventListener(ev, fn) { const l = listeners.get(ev); if (l) listeners.set(ev, l.filter(x => x !== fn)); },
+        fire(ev) { (listeners.get(ev) || []).forEach(fn => fn()); }
+      };
+    };
+    const lazyImg = mkImg({ complete: false, loading: "lazy", src: "offscreen.webp" });
+    const emptyImg = mkImg({ complete: false, loading: "", src: "" });
+    const doneImg = mkImg({ complete: true, loading: "", src: "done.webp" });
+    const t0 = Date.now();
+    await MockAppV2.waitForImages({ querySelectorAll: () => [lazyImg, emptyImg, doneImg] });
+    assert.ok(Date.now() - t0 < 200, "waitForImages must not wait on lazy or empty-src images");
+
+    // 2. Eager incomplete image resolves immediately once load fires.
+    const eagerImg = mkImg({ complete: false, loading: "", src: "card.webp" });
+    setTimeout(() => { eagerImg.complete = true; eagerImg.fire("load"); }, 10);
+    const t1 = Date.now();
+    await MockAppV2.waitForImages({ querySelectorAll: () => [eagerImg] });
+    assert.ok(Date.now() - t1 < 500, "waitForImages must resolve on eager image load");
+
+    // 3. chat-enhance must not emit loading="lazy" on chat card icons (neither facade nor submodules).
+    const chatEnhanceFiles = [
+      "module/helpers/chat-enhance.mjs",
+      "module/helpers/chat-enhance/dom-builders.mjs",
+      "module/helpers/chat-enhance/cards-combat.mjs",
+      "module/helpers/chat-enhance/cards-misc.mjs",
+      "module/helpers/chat-enhance/cards-powers.mjs"
+    ];
+    for (const rel of chatEnhanceFiles) {
+      const full = path.join(root, rel);
+      if (!fs.existsSync(full)) continue;
+      const src = fs.readFileSync(full, "utf8");
+      assert.doesNotMatch(src, /loading\s*=\s*["']lazy["']/, `${rel} must not emit loading=lazy in chat messages`);
+    }
+  } finally {
+    globalThis.foundry = prevFoundry;
+  }
+});
+
+test("installSafeChatPopout recovers from _preClose/close errors, unblocks Esc from ProseMirror focus, and styles #chat-popout without collapse or clipping", async () => {
+  const prevFoundry = globalThis.foundry;
+  const prevDoc = globalThis.document;
+  const prevUi = globalThis.ui;
+  const prevWarn = console.warn;
+  const prevErr = console.error;
+  console.warn = () => {};
+  console.error = () => {};
+
+  const instances = new Map();
+  const popouts = {};
+  const chatFormAppended = [];
+  const chatControls = { id: "chat-controls", isConnected: true };
+  const chatMessage = { id: "chat-message", isConnected: true };
+  const popoutEl = {
+    isConnected: true,
+    removed: false,
+    contains: (n) => n === chatControls || n === chatMessage,
+    remove() { this.removed = true; this.isConnected = false; },
+    querySelector: () => null
+  };
+  const chatForm = { append(...nodes) { chatFormAppended.push(...nodes); } };
+  const keyListeners = [];
+  let blurred = false;
+
+  const activeEditor = {
+    isContentEditable: true,
+    blur() { blurred = true; },
+    closest(sel) {
+      if (sel === "#chat-popout") return popoutEl;
+      if (sel.includes("[contenteditable]")) return this;
+      return null;
+    }
+  };
+
+  globalThis.document = {
+    activeElement: activeEditor,
+    getElementById: (id) => (id === "chat-controls" ? chatControls : id === "chat-message" ? chatMessage : null),
+    querySelector: (sel) => (sel === "#chat .chat-form" ? chatForm : null),
+    addEventListener(type, fn) { if (type === "keydown") keyListeners.push(fn); }
+  };
+
+  class MockAppV2 {
+    static async waitForImages() {}
+  }
+  class MockChatLog extends MockAppV2 {
+    constructor({ hangClose = false, failPreClose = false } = {}) {
+      super();
+      this.id = "chat-popout";
+      this.tabName = "chat";
+      this.isPopout = true;
+      this.rendered = true;
+      this.element = popoutEl;
+      this._hangClose = hangClose;
+      this._failPreClose = failPreClose;
+      this.closedCount = 0;
+    }
+    async _preClose() {
+      if (this._failPreClose) throw new TypeError("simulated _toggleNotifications failure");
+    }
+    async _postRender() { return "ok"; }
+    async scrollBottom() { return "scrolled"; }
+    async close(options) {
+      if (this._hangClose) return new Promise(() => {}); // simulates deadlocked #semaphore
+      await this._preClose(options);
+      this.closedCount++;
+      this.rendered = false;
+      instances.delete(this.id);
+      return this;
+    }
+  }
+
+  globalThis.foundry = {
+    applications: {
+      api: { ApplicationV2: MockAppV2 },
+      sidebar: { tabs: { ChatLog: MockChatLog } },
+      instances
+    }
+  };
+  globalThis.ui = {
+    chat: { element: { querySelector: () => chatForm }, popout: null },
+    sidebar: { popouts }
+  };
+
+  try {
+    installSafeWaitForImages();
+    installSafeChatPopout();
+    assert.equal(MockChatLog.waitForImages, MockAppV2.waitForImages);
+
+    // 1. Throwing _preClose is recovered: input rescued, window closes cleanly (never aborts Esc #onDismiss).
+    const pop1 = new MockChatLog({ failPreClose: true });
+    instances.set(pop1.id, pop1);
+    popouts.chat = pop1;
+    await pop1.close({ closeKey: true });
+    assert.equal(pop1.rendered, false, "popout must finish closing even if _preClose throws");
+    assert.equal(pop1.closedCount, 1);
+    assert.ok(chatFormAppended.includes(chatControls) && chatFormAppended.includes(chatMessage),
+      "chat controls & message editor must be rescued back to #chat .chat-form");
+
+    // 2. Deadlocked close() (#semaphore stuck) resolves via watchdog fallback and clears instances/popouts.
+    chatFormAppended.length = 0;
+    popoutEl.removed = false;
+    popoutEl.isConnected = true;
+    const pop2 = new MockChatLog({ hangClose: true });
+    instances.set(pop2.id, pop2);
+    popouts.chat = pop2;
+    const t0 = Date.now();
+    await pop2.close({ closeKey: true, _whCloseTimeoutMs: 40 });
+    assert.ok(Date.now() - t0 < 500, "stuck ChatLog popout close must settle via fallback watchdog");
+    assert.equal(popoutEl.removed, true, "fallback must remove stuck #chat-popout element from DOM");
+    assert.equal(instances.has("chat-popout"), false, "fallback must unregister chat-popout from instances");
+    assert.equal(popouts.chat, undefined, "fallback must clear ui.sidebar.popouts.chat");
+
+    // 3. Pressing Escape while focused inside #chat-popout ProseMirror blurs editor and closes popout.
+    const pop3 = new MockChatLog();
+    instances.set(pop3.id, pop3);
+    globalThis.ui.chat.popout = pop3;
+    let prevented = false;
+    let stopped = false;
+    assert.ok(keyListeners.length >= 1, "Escape listener for #chat-popout must be registered");
+    keyListeners[keyListeners.length - 1]({
+      key: "Escape",
+      defaultPrevented: false,
+      preventDefault() { prevented = true; },
+      stopPropagation() { stopped = true; }
+    });
+    await new Promise(r => setTimeout(r, 15));
+    assert.equal(blurred, true, "Escape inside #chat-popout ProseMirror must blur active editable element");
+    assert.equal(prevented, true);
+    assert.equal(stopped, true);
+    assert.equal(pop3.rendered, false, "Escape inside #chat-popout must close the popout so next Esc opens Esc menu");
+
+    // 4. CSS gives #chat-popout explicit height so .chat-scroll never collapses to 0px and .chat-form never clips.
+    const chatVoxCss = fs.readFileSync(path.join(root, "styles/cog/cog-chat-vox.css"), "utf8");
+    assert.match(chatVoxCss, /#chat-popout\.application\.sidebar-popout[\s\S]*?min-height:\s*360px/,
+      "#chat-popout must declare explicit height/min-height so .chat-scroll does not collapse to 0px");
+    assert.match(chatVoxCss, /#chat-popout\s+\.chat-form[\s\S]*?width:\s*100%\s*!important/,
+      "#chat-popout .chat-form must use width: 100% so 12px reliquary border does not clip right controls");
+  } finally {
+    console.warn = prevWarn;
+    console.error = prevErr;
+    globalThis.foundry = prevFoundry;
+    globalThis.document = prevDoc;
+    globalThis.ui = prevUi;
+  }
+});
+
+test("LegacySheetMixin awaits ensureCharacterCoreTemplates on character/daemon sheets and minifyCssSafe keeps --prop:0px", () => {
+  const legacySrc = fs.readFileSync(path.join(root, "module/sheets/v2/legacy-sheet.mjs"), "utf8");
+  assert.match(legacySrc, /ensureCharacterCoreTemplates\(\)/,
+    "LegacySheetMixin._prepareContext must await HOT_TEMPLATES before rendering character/daemon sheets");
+  const actorSheetSrc = fs.readFileSync(path.join(root, "module/sheets/actor-sheet.mjs"), "utf8");
+  assert.match(actorSheetSrc, /ensureCharacterCoreTemplates\(\)/,
+    "_hydrateLazyTab must await core character templates");
+
+  const min = minifyCssSafe(":root { --u-r: 0px; --hx-r: 0px; margin: 0px; padding: 0px 4px; color: #ffffff; }");
+  assert.match(min, /--u-r:0px;/, "CSS custom property 0px must keep px unit for calc()");
+  assert.match(min, /--hx-r:0px;/, "CSS custom property 0px must keep px unit for calc()");
+  assert.match(min, /margin:0;/, "Regular property 0px should still minify to 0");
+  assert.match(min, /color:#fff/, "Short hex minification should still work");
 });

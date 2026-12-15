@@ -1,10 +1,9 @@
 // module/automation/apps/elite-hub/actions.mjs
 // Мутации состояния двигателей Элитных Архетипов (стадия, счётчики, тумблеры, списки, траты) с проверками прав.
 
-import { esc, clamp, postChatCard } from "../../core/utils.mjs";
+import { esc, clamp, postChatCard, hasActorTalentMatching } from "../../core/utils.mjs";
 import { canEditActor, actorInstanceKey } from "../../core/actor-access.mjs";
 import { addAblativeLayer } from "../../combat/ablative-undo.mjs";
-import { hasActorTalentMatching } from "../../../constants/elites/cold-trade-catalog.mjs";
 import { resolveEngineDef } from "./definitions.mjs";
 import {
   computeEngineCaps,

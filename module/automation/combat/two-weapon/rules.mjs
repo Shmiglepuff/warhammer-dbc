@@ -343,7 +343,7 @@ export function validateRangedAttackReady(weapon) {
   const isThrown = isThrownWeapon(weapon);
   if (isMelee || isThrown) return { ok: true, reason: "" };
 
-  const magMax = Number(sys.magazineMax) || 0;
+  const magMax = Number(sys.effectiveClip ?? sys.magazineMax) || 0;
   const magCur = Number(sys.magazineCur) || 0;
   if (magMax > 0 && magCur <= 0) {
     return { ok: false, reason: `${weapon.name}: магазин пуст — сначала перезарядите!` };

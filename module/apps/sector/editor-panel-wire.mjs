@@ -20,8 +20,8 @@ import { importJournal, worldToSystem, completeAll, clearMap, relaxAtlas, autoPl
 import {
   animateView, cancelViewAnim, centerOn, scheduleMap,
   svFit, applyCam, svZoom, enterSystem, exitSystem, renderLegend, drawDraft, toolHint,
-  isHololithMode, holoFit, holoZoomBy, holoToggleTilt, holoTogglePause, holoExportPng,
-  holoSetVisualPreview, holoInvalidateVisual, holoSetZoneDensityPreview, holoWake,
+  isHololithMode, holoFit, holoZoomBy, holoToggleTilt, holoSetCameraPreset, holoTogglePause, holoExportPng,
+  holoSetVisualPreview, holoInvalidateVisual, holoSetZoneDensityPreview, holoSetDragPreview, holoWake,
   system3DFit, system3DZoom, system3DToggleTilt, system3DFocusBody,
   hydrateDossierPlanets3D, disposeDossierPlanets3D
 } from "./map-render.mjs";
@@ -37,6 +37,7 @@ import {
 import {
   SYS_TOOL_BY_KEY, canHostSatellite, openSystemPlaceBodyDialog, deleteSystemBody
 } from "./system-editor.mjs";
+import { toggleHoloAudio, setHoloAmbienceActive, playRelayClick, playAuspexPing, playWarpCue } from "./holo-audio.mjs";
 
 export function wirePanelEvents(el, { installSilenceReachPreset, installImperiumGalaxyPreset } = {}) {
   el.addEventListener("click", safeAsync("click", async ev => {
@@ -273,6 +274,12 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
           t.classList.toggle("on");
         }
         break;
+      case "holo-view":
+        if (isHololithMode()) {
+          holoSetCameraPreset(t.dataset.view || "overview");
+          el.querySelectorAll('.sx-mapctl [data-act="holo-view"]').forEach(btn => btn.classList.toggle("on", btn === t));
+        }
+        break;
       case "holo-pause":
         if (isHololithMode()) {
           const playing = holoTogglePause();
@@ -317,6 +324,31 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
         if (!game.user.isGM || D.sel?.kind !== "zone") break;
         await editSel(getA(), "color", "");
         holoInvalidateVisual();
+        break;
+      }
+      case "reset-label-pose": {
+        if (!game.user.isGM || !D.sel) break;
+        const A = getA();
+        if (D.sel.kind === "label") {
+          const l = (A.labels || []).find(x => x.id === D.sel.id);
+          if (l) {
+            pushEditUndo(A);
+            delete l.curve;
+            delete l.angle;
+            holoSetDragPreview(null);
+            await saveAtlas(A);
+          }
+        } else if (D.sel.kind === "subsector" || D.sel.kind === "zone") {
+          const shp = findShape(A, D.sel.kind, D.sel.id);
+          if (shp) {
+            pushEditUndo(A);
+            delete shp.labelPos;
+            delete shp.labelCurve;
+            delete shp.labelAngle;
+            holoSetDragPreview(null);
+            await saveAtlas(A);
+          }
+        }
         break;
       }
       case "atlas-new": {
@@ -564,7 +596,36 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
       case "body-auspex": {
         const sysActor = game.actors.get(D.sysId), b = sysActor?.items.get(D.body);
         const shipEntry = RT.ctx?.fleet?.find(sh => sh.canMove && sh.sys === D.sysId);
-        if (sysActor && b && shipEntry) { await auspexScanBody(sysActor, b, shipEntry.actor, RT.ctx?.A); CB.refresh(); }
+        if (sysActor && b && shipEntry) { playAuspexPing(); await auspexScanBody(sysActor, b, shipEntry.actor, RT.ctx?.A); CB.refresh(); }
+        break;
+      }
+      case "sv3d-send-ship": {
+        const shipEntry = RT.ctx?.fleet?.find(sh => sh.canMove && sh.sys === D.sysId && !sh.inWarp);
+        const sysA2 = game.actors.get(D.sysId);
+        if (shipEntry && sysA2 && D.body) {
+          playWarpCue("in");
+          if (game.user.isGM) await orbitShip({ A: getA(), saveAtlas }, shipEntry.id, sysA2, D.body);
+          else {
+            try { await fleetRequest("orbit", { ship: shipEntry.id, sys: D.sysId, body: D.body }); }
+            catch (err) { console.error("warhammer-dbc | sv3d-send-ship:", err); }
+          }
+          CB.refresh();
+        }
+        break;
+      }
+      case "holo-tac-toggle": {
+        D.holoTacMode = !D.holoTacMode;
+        try { localStorage.setItem("wh-holo-tac", D.holoTacMode ? "1" : "0"); } catch { /* ignore */ }
+        playRelayClick();
+        holoWake();
+        CB.refresh();
+        break;
+      }
+      case "holo-audio-toggle": {
+        toggleHoloAudio();
+        setHoloAmbienceActive(D.open);
+        playRelayClick();
+        CB.refresh();
         break;
       }
       case "route-survey": {
@@ -677,6 +738,7 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
         const plan = (A.plan?.ship === sid ? A.plan : null) || (D.plan?.ship === sid ? D.plan : null);
         if (!plan || !game.user.isGM || !RT.ctx?.nodes) break;
         D.plan = null;
+        playWarpCue("in");
         await executeCourse({ A, nodes: RT.ctx.nodes, inPoly, saveAtlas }, plan.ship, plan, { singleLeg: t.dataset.act === "ship-exec-one" });
         break;
       }
@@ -687,6 +749,7 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
         if (!plan || !sid || !RT.ctx?.nodes) break;
         const path = plan.legs?.length ? [plan.legs[0].a, ...plan.legs.map(l => l.b)] : null;
         D.plan = null; D.course = null;
+        playWarpCue("in");
         if (game.user.isGM) {
           await moveShipFree({ A, nodes: RT.ctx.nodes, saveAtlas }, plan.ship, plan.to, { path });
         } else {
@@ -905,6 +968,8 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
           if (nm) await b.update({ name: nm });
         } else if (bodyF === "starGroup") {
           await b.update({ "system.starGroup": Math.max(0, Math.min(2, Number(ev.target.value) || 0)) });
+        } else if (bodyF === "sectorModel") {
+          await b.update({ "flags.warhammer-dbc.sectorModel": ev.target.value });
         } else if (ev.target.type === "checkbox") {
           await b.update({ [`system.${bodyF}`]: !!ev.target.checked });
         } else {
@@ -931,6 +996,9 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
           await a.update({ "ownership.default": ev.target.checked ? L.OBSERVER : L.NONE, "system.discovered": ev.target.checked });
         } else if (sf === "inProtectorate") {
           await a.update({ "system.inProtectorate": ev.target.checked });
+        } else if (sf === "sectorModel") {
+          await a.update({ "flags.warhammer-dbc.sectorModel": ev.target.value });
+          holoWake();
         } else {
           await a.update({ [`system.${sf}`]: ev.target.value });
         }
@@ -959,6 +1027,9 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
       return;
     }
     if (!f || !D.sel) return;
+    if (f === "labelCurve" || f === "labelAngle" || f === "curve" || f === "angle") {
+      holoSetDragPreview(null);
+    }
     const val = ev.target.type === "checkbox" ? ev.target.checked : ev.target.type === "range" ? Number(ev.target.value) : ev.target.value;
     await editSel(atlas(), f, val);
   }));
@@ -1019,6 +1090,20 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
       const bEl = ev.target.closest(".sx-zone-dens")?.querySelector(".sx-ed-wrow b");
       if (bEl) bEl.textContent = `${Math.round(val * 100)}%`;
       holoSetZoneDensityPreview(D.sel.id, val);
+      return;
+    }
+    if ((ev.target.dataset?.f === "labelCurve" || ev.target.dataset?.f === "curve") && D.sel && game.user?.isGM) {
+      const val = Math.max(-110, Math.min(110, Math.round(Number(ev.target.value) || 0)));
+      const bEl = ev.target.closest(".sx-lbl-pose")?.querySelector(`[data-lbl-readout="${ev.target.dataset.f}"]`);
+      if (bEl) bEl.textContent = val > 0 ? `+${val}` : String(val);
+      holoSetDragPreview({ mode: "label-curve", kind: D.sel.kind, id: D.sel.id, curve: val });
+      return;
+    }
+    if ((ev.target.dataset?.f === "labelAngle" || ev.target.dataset?.f === "angle") && D.sel && game.user?.isGM) {
+      const val = Math.max(-180, Math.min(180, Math.round(Number(ev.target.value) || 0)));
+      const bEl = ev.target.closest(".sx-lbl-pose")?.querySelector(`[data-lbl-readout="${ev.target.dataset.f}"]`);
+      if (bEl) bEl.textContent = `${val}°`;
+      holoSetDragPreview({ mode: "label-rot", kind: D.sel.kind, id: D.sel.id, angle: val });
       return;
     }
     const visF = ev.target.dataset?.visF;

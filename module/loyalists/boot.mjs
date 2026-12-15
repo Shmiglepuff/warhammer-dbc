@@ -156,11 +156,21 @@ export function registerLoyalistMechanics() {
     if (charKey === "inf" && hasEquippedItem(actor, /Инсигния Ордоса|Розетта|Значок Арбитра|Патент Вольного/i))
       out.push({ key: "loy-insignia", label: "Имперская инсигния / Ордер (Давление и Реквизиция)", mod: 10, auto: false });
 
-    // Заряд Элитного Двигателя на защиту (Избегание / Парирование)
+    // Заряд Элитного Двигателя на защиту (Избегание / Парирование) и Ментальный Подпор (W: Страх/Подавление/психосилы)
     const ch = peekLoyalEngineCharge(actor);
     if (ch?.def && (skillKey === "dodge" || skillKey === "parry")) {
       const defNm = ch.defName || ch.name;
       out.push({ key: "loy-eng-def", talent: defNm, label: `Двигатель (${defNm})`, mod: ch.def, auto: true });
+    }
+    if (ch?.mentalDef && charKey === "wp") {
+      const mNm = ch.mentalDefName || ch.name;
+      out.push({
+        key: "loy-eng-mental",
+        talent: mNm,
+        label: `Двигатель (${mNm}: Страх/Подавление/ментальные силы${ch.mentalDefReroll ? " + переброс" : ""})`,
+        mod: ch.mentalDef,
+        auto: false
+      });
     }
 
     return out;
@@ -313,6 +323,11 @@ export function registerLoyalistMechanics() {
       // 3) Защитный бросок (Уклонение / Парирование)
       if (ch.def && /<div class="roll-header">[\s\S]*?(?:Уклонение|Парирование)(?![\p{L}\p{N}_])/iu.test(content)) {
         queueChargeTake(actor, "def");
+      }
+
+      // 4) Ментальный Подпор (Страх / Подавление / Сопротивление психосиле)
+      if (ch.mentalDef && /<div class="roll-header">[\s\S]*?(?:Страх|Подавление|Сопротивление)(?![\p{L}\p{N}_])/iu.test(content)) {
+        queueChargeTake(actor, "mentalDef");
       }
     });
   }

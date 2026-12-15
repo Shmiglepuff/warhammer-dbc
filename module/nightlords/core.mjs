@@ -150,7 +150,7 @@ export function applyNightOp(scene, op) {
   const key = scene.id || scene;
   const prev = _nightSceneQueues.get(key) || Promise.resolve();
   const job = prev.catch(() => {}).then(() => _applyNightOpImpl(scene, op));
-  const tail = job.finally(() => {
+  const tail = job.catch(() => {}).finally(() => {
     if (_nightSceneQueues.get(key) === tail) _nightSceneQueues.delete(key);
   });
   _nightSceneQueues.set(key, tail);

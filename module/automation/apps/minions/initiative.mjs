@@ -48,6 +48,7 @@ export async function syncPackInitiativeInCombat(ownerActor, combat = globalThis
   const linked = getLinkedMinions(ownerActor);
   const plan = computeSharedInitiativeOrder(ownerCombatant.initiative, linked);
   const updated = [];
+  const pendingUpdates = [];
   const usedCombatantIds = new Set([ownerCombatant.id]);
 
   for (const item of plan) {
@@ -88,17 +89,28 @@ export async function syncPackInitiativeInCombat(ownerActor, combat = globalThis
     if (!canModifyCb) continue;
 
     usedCombatantIds.add(cb.id);
-    if (typeof combat.setInitiative === "function") {
-      await combat.setInitiative(cb.id, item.initiative);
-    } else if (typeof cb.update === "function") {
-      await cb.update({ initiative: item.initiative });
-    }
+    pendingUpdates.push({ cb, initiative: item.initiative });
     updated.push({
       combatantId: cb.id,
       uuid: item.uuid,
       name: cb.name || doc?.name || item.alias,
       initiative: item.initiative
     });
+  }
+
+  if (pendingUpdates.length > 1 && typeof combat.updateEmbeddedDocuments === "function") {
+    await combat.updateEmbeddedDocuments(
+      "Combatant",
+      pendingUpdates.map(({ cb, initiative }) => ({ _id: cb.id, initiative }))
+    );
+  } else {
+    for (const { cb, initiative } of pendingUpdates) {
+      if (typeof combat.setInitiative === "function") {
+        await combat.setInitiative(cb.id, initiative);
+      } else if (typeof cb.update === "function") {
+        await cb.update({ initiative });
+      }
+    }
   }
 
   if (updated.length > 0) {

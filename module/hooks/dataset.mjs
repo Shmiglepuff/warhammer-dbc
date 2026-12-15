@@ -53,10 +53,12 @@ function parseDatasetWeaponProps(raw) {
 /** Цели атаки, сохранённые в карточке (uuid токенов). */
 export const storedTargets = (message) => message?.getFlag?.("warhammer-dbc", "targets") || [];
 
-/** Кто защищается: своя цель из карточки → выделенный токен. */
+/** Кто защищается: своя цель из карточки → свой выделенный токен. */
 export function defenderActor(message) {
   const own = storedTargets(message).map(safeUuidSync).find(d => d?.actor?.isOwner);
-  return own?.actor || canvas.tokens?.controlled?.[0]?.actor || null;
+  if (own?.actor) return own.actor;
+  const ctrl = (canvas.tokens?.controlled || []).find(t => t?.actor?.isOwner);
+  return ctrl?.actor || null;
 }
 
 /** Данные урона из data-атрибутов кнопки «Применить урон». */

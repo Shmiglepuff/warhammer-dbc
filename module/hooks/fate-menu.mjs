@@ -73,7 +73,7 @@ function _resolveCardCharKey(message) {
     const k = mMulti[1].toLowerCase();
     return k === "cor" ? "cor" : k;
   }
-  const mSingle = text.match(/(?:^|[^\p{L}])([STAPWFIТACСPРІ])\s*(?:[:(—–-]|[+-−]\s*\d|\s+\d)/u);
+  const mSingle = text.match(/(?:^|[^\p{L}])([STAPWFIТАСРІ])\s*(?:[:(—–-]|[+-−]\s*\d|\s+\d)/u);
   if (mSingle && SINGLE_CHAR_MAP[mSingle[1]]) {
     return SINGLE_CHAR_MAP[mSingle[1]];
   }

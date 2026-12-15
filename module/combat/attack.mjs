@@ -22,8 +22,8 @@ export async function _executeAttackRoll(actor, item, charKey, threshold, rofMod
   // 4. Формирование и публикация карточки атаки в чат (плюс флаги Судьбы и целей)
   await publishAttackCard(actor, item, profile, hitResult, dmgResult, ctx);
 
-  // 5. Авто-учёт ОД в текущем бою (если атака не была вызвана перебросом за ОС/ОБ)
-  if (!opts.forcedRoll) {
+  // 5. Авто-учёт ОД в текущем бою (если атака не была вызвана перебросом за ОС/ОБ или с skipAP)
+  if (!opts.forcedRoll && !opts.skipAP) {
     try {
       const { spendAP, actionCostForRof } = await import("./auto-combat.mjs");
       const cost = actionCostForRof(rofMode, { isSwift: !!opts.isSwift, isLightning: !!opts.isLightning });

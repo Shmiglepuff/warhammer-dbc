@@ -89,6 +89,7 @@ function bindFearButtons(root) {
     btn.dataset.wdaBound = "1";
     btn.addEventListener("click", async (ev) => {
       ev.preventDefault();
+      if (btn.dataset.wdaBusy === "1") return;
       const tokens = getSelfDefenseTokens();
       if (tokens.length === 0) {
         globalThis.ui?.notifications?.warn?.("⚠️ Выделите подконтрольный вам токен для теста Страха!");
@@ -97,19 +98,26 @@ function bindFearButtons(root) {
       const fearRating = parseInt(btn.dataset.fearRating || "1", 10) || 1;
       const sourceName = btn.dataset.sourceName || "Источник Страха";
       const isGM = Boolean(globalThis.game?.user?.isGM);
-      let rolledAny = false;
-      for (const tok of tokens) {
-        const actor = tok?.actor ?? tok?.document?.actor;
-        if (!actor) continue;
-        if (!isGM && !actor.isOwner) {
-          globalThis.ui?.notifications?.warn?.(`Нет прав бросать Страх за «${actor.name}».`);
-          continue;
+      btn.dataset.wdaBusy = "1";
+      btn.disabled = true;
+      try {
+        let rolledAny = false;
+        for (const tok of tokens) {
+          const actor = tok?.actor ?? tok?.document?.actor;
+          if (!actor) continue;
+          if (!isGM && !actor.isOwner) {
+            globalThis.ui?.notifications?.warn?.(`Нет прав бросать Страх за «${actor.name}».`);
+            continue;
+          }
+          rolledAny = true;
+          await resolveFearTest(actor, { fearRating, sourceName });
         }
-        rolledAny = true;
-        await resolveFearTest(actor, { fearRating, sourceName });
-      }
-      if (!rolledAny) {
-        globalThis.ui?.notifications?.warn?.("⚠️ Выделите свой токен для теста Страха!");
+        if (!rolledAny) {
+          globalThis.ui?.notifications?.warn?.("⚠️ Выделите свой токен для теста Страха!");
+        }
+      } finally {
+        btn.dataset.wdaBusy = "0";
+        btn.disabled = false;
       }
     });
   }
@@ -191,15 +199,21 @@ export function registerChatActions() {
         undoBtn.textContent = "↩ Откатить урон";
         undoBtn.addEventListener("click", async (ev) => {
           ev.preventDefault();
+          if (undoBtn.disabled) return;
           undoBtn.disabled = true;
-          const res = await undoDamageFromSnapshot(targetActor, exactSnap.id);
-          if (!res?.ok) {
-            undoBtn.textContent = (res?.alreadyUsed || res?.reason === "already-used")
-              ? "Снимок уже использован"
-              : "Нет прав / ошибка отката";
-            return;
+          try {
+            const res = await undoDamageFromSnapshot(targetActor, exactSnap.id);
+            if (!res?.ok) {
+              undoBtn.textContent = (res?.alreadyUsed || res?.reason === "already-used")
+                ? "Снимок уже использован"
+                : "Нет прав / ошибка отката";
+              return;
+            }
+            undoBtn.textContent = "✓ Урон откачен";
+          } catch (err) {
+            console.error("[warhammer-dbc] undoDamageFromSnapshot failed:", err);
+            undoBtn.disabled = false;
           }
-          undoBtn.textContent = "✓ Урон откачен";
         });
         buttons.push(undoBtn);
       }
@@ -224,13 +238,19 @@ export function registerChatActions() {
         cntrBtn.textContent = "⚔ Контратака (−10)";
         cntrBtn.addEventListener("click", async (ev) => {
           ev.preventDefault();
+          if (cntrBtn.disabled) return;
           cntrBtn.disabled = true;
-          const res = await performCounterAttack(parryActor, { messageId: msgId });
-          if (res?.blocked) {
-            cntrBtn.textContent = "Лимит 1/Раунд исчерпан";
-            return;
+          try {
+            const res = await performCounterAttack(parryActor, { messageId: msgId });
+            if (res?.blocked) {
+              cntrBtn.textContent = "Лимит 1/Раунд исчерпан";
+              return;
+            }
+            cntrBtn.textContent = "✓ Контратака выполнена";
+          } catch (err) {
+            console.error("[warhammer-dbc] performCounterAttack failed:", err);
+            cntrBtn.disabled = false;
           }
-          cntrBtn.textContent = "✓ Контратака выполнена";
         });
         buttons.push(cntrBtn);
       }
@@ -258,24 +278,32 @@ export function registerChatActions() {
       denyBtn.textContent = "🛡 Отринуть Ведьму";
       denyBtn.addEventListener("click", async (ev) => {
         ev.preventDefault();
+        if (denyBtn.dataset.wdaBusy === "1") return;
         const tokens = getSelfDefenseTokens();
         if (!tokens.length) {
           globalThis.ui?.notifications?.warn?.("⚠️ Выделите подконтрольный вам токен защитника для «Отринуть Ведьму»!");
           return;
         }
-        let acted = false;
-        for (const tok of tokens) {
-          const defActor = tok?.actor ?? tok?.document?.actor;
-          if (!defActor) continue;
-          if (!isGM && !defActor.isOwner) {
-            globalThis.ui?.notifications?.warn?.(`Нет прав использовать «Отринуть Ведьму» за «${defActor.name}».`);
-            continue;
+        denyBtn.dataset.wdaBusy = "1";
+        denyBtn.disabled = true;
+        try {
+          let acted = false;
+          for (const tok of tokens) {
+            const defActor = tok?.actor ?? tok?.document?.actor;
+            if (!defActor) continue;
+            if (!isGM && !defActor.isOwner) {
+              globalThis.ui?.notifications?.warn?.(`Нет прав использовать «Отринуть Ведьму» за «${defActor.name}».`);
+              continue;
+            }
+            acted = true;
+            await rollDenyTheWitch(defActor, { casterDeg, casterThr, powerName, casterName });
           }
-          acted = true;
-          await rollDenyTheWitch(defActor, { casterDeg, casterThr, powerName, casterName });
-        }
-        if (!acted) {
-          globalThis.ui?.notifications?.warn?.("⚠️ Выделите свой токен защитника для «Отринуть Ведьму»!");
+          if (!acted) {
+            globalThis.ui?.notifications?.warn?.("⚠️ Выделите свой токен защитника для «Отринуть Ведьму»!");
+          }
+        } finally {
+          denyBtn.dataset.wdaBusy = "0";
+          denyBtn.disabled = false;
         }
       });
       buttons.push(denyBtn);
@@ -312,31 +340,37 @@ export function registerChatActions() {
           : `✨ Переброс: ${cand.label}`;
         rrBtn.addEventListener("click", async (ev) => {
           ev.preventDefault();
+          if (rrBtn.disabled) return;
           rrBtn.disabled = true;
-          const charKey = atkFlag?.charKey || (
-            cardKind === "dodge" ? "ag"
-              : (cardKind === "bleeding" ? "t"
-                : (["fear", "pinning", "morale", "psy"].includes(cardKind) ? "wp" : "ws"))
-          );
-          const res = await executeTalentReroll(actingActor, cand, {
-            cardKind,
-            weapon,
-            messageId: msgId,
-            charKey,
-            rofMode: atkFlag?.rofMode,
-            aimTarget: atkFlag?.aimTarget ?? null,
-            attackOpts: atkFlag?.opts || {},
-            alreadyIncremented: cardKind === "bleeding",
-            threshold: parsedThr ?? (Number(actingActor.system?.characteristics?.[charKey]?.total) || 0),
-            contextLabel: headerText,
-            hitLocation: origDamageDataset?.hitLocation || undefined,
-            origDamageDataset
-          });
-          if (res?.blocked) {
-            rrBtn.textContent = `Лимит исчерпан (${cand.label})`;
-            return;
+          try {
+            const charKey = atkFlag?.charKey || (
+              cardKind === "dodge" ? "ag"
+                : (cardKind === "bleeding" ? "t"
+                  : (["fear", "pinning", "morale", "psy"].includes(cardKind) ? "wp" : "ws"))
+            );
+            const res = await executeTalentReroll(actingActor, cand, {
+              cardKind,
+              weapon,
+              messageId: msgId,
+              charKey,
+              rofMode: atkFlag?.rofMode,
+              aimTarget: atkFlag?.aimTarget ?? null,
+              attackOpts: atkFlag?.opts || {},
+              alreadyIncremented: cardKind === "bleeding",
+              threshold: parsedThr ?? (Number(actingActor.system?.characteristics?.[charKey]?.total) || 0),
+              contextLabel: headerText,
+              hitLocation: origDamageDataset?.hitLocation || undefined,
+              origDamageDataset
+            });
+            if (res?.blocked) {
+              rrBtn.textContent = `Лимит исчерпан (${cand.label})`;
+              return;
+            }
+            rrBtn.textContent = `✓ Переброс (${cand.label})`;
+          } catch (err) {
+            console.error("[warhammer-dbc] executeTalentReroll failed:", err);
+            rrBtn.disabled = false;
           }
-          rrBtn.textContent = `✓ Переброс (${cand.label})`;
         });
         buttons.push(rrBtn);
       }

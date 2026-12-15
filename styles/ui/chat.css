@@ -241,11 +241,12 @@
 .wh-parry-btn:hover { background: var(--c-ddc8ff); }
 
 .wh-dodge-disabled {
-  background: var(--c-f0f0f0) !important;
-  color: var(--c-999999) !important;
-  border-color: var(--c-cccccc) !important;
+  background: var(--cs-well, rgba(4, 7, 7, 0.72)) !important;
+  color: var(--cs-muted, #92a99c) !important;
+  border-color: var(--cs-line, rgba(196, 156, 78, 0.30)) !important;
   cursor: not-allowed !important;
   font-style: italic;
+  opacity: 0.62;
 }
 /* ── Особые свойства оружия (чат) ──────────────────────────── */
 .roll-wprops-block {
@@ -865,51 +866,59 @@
 .wh-ri { display: inline-block; vertical-align: -0.14em; margin-right: 3px; }
 .roll-header .wh-ri, .shield-msg-header .wh-ri { vertical-align: -0.12em; margin-right: 5px; }
 
-/* ── Контекстное меню Очков Судьбы (ПКМ по карточке броска) ── */
+/* ── Контекстное меню Очков Судьбы (ПКМ по карточке броска) — 7-темный Реликварий ── */
 .wh-fate-context-menu {
   position: fixed;
   z-index: var(--z-wh-menu, 9989);
   min-width: 236px;
   overflow: hidden;
-  border: 1px solid var(--rt-rim, var(--u-hi, #b69049));
-  border-left: 3px solid var(--hw-crt, var(--u-acc, #5bf0a8));
-  border-radius: var(--u-r, 3px);
-  background: linear-gradient(180deg, var(--rt-plate-2, var(--u-bg2, #15211b)), var(--rt-well, var(--u-bg, #050907)));
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.78), inset 0 1px 0 color-mix(in srgb, var(--rt-rim-hi, #e8ca82) 18%, transparent);
-  font-family: var(--u-font, var(--wf-label, sans-serif));
-  color: var(--rt-bone, var(--u-text, #e7dec9));
+  padding: 4px 5px;
+  border: 9px solid transparent;
+  border-radius: 2px;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: 10px;
+  border-image-repeat: stretch;
+  background: var(--cs-bg-0, var(--rt-shell-0, #060908));
+  filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.94));
+  font-family: var(--cs-f-ui, var(--wf-label, sans-serif));
+  color: var(--cs-ink, var(--rt-bone, #e7dec9));
 }
 .wh-fate-menu-header {
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--rt-line, var(--u-line, rgba(182, 144, 73, 0.34)));
-  background:
-    linear-gradient(90deg, color-mix(in srgb, var(--hw-crt, var(--u-acc, #5bf0a8)) 14%, transparent), transparent 65%),
-    linear-gradient(180deg, var(--rt-shell-2, var(--u-bg2, #141d19)), var(--rt-shell-0, var(--u-bg, #060908)));
-  font-family: var(--wf-data, Consolas, monospace);
-  font-size: 0.74em;
+  margin: -2px -3px 4px;
+  padding: 4px 10px;
+  border: 4px solid transparent;
+  border-left-width: 12px;
+  border-right-width: 12px;
+  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 12px stretch;
+  background: transparent;
+  font-family: var(--cs-f-title, var(--wf-engrave, Georgia, serif));
+  font-size: calc(11px + var(--wfz, 0px));
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--rt-title, var(--u-text, #f3e6c8));
+  color: var(--cs-ink-hi, var(--rt-title, #f3e6c8));
 }
 .wh-fate-menu-item {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 12px;
-  border-top: 1px solid color-mix(in srgb, var(--rt-line, var(--u-line, #1f5c40)) 65%, transparent);
-  font-size: 0.9em;
-  color: var(--rt-bone, var(--u-text, #e7dec9));
+  padding: 7px 10px;
+  border-top: 1px solid color-mix(in srgb, var(--cs-rim, var(--rt-rim, #c49c4e)) 22%, transparent);
+  border-left: 2px solid transparent;
+  font-size: calc(12.5px + var(--wfz2, 0px));
+  color: var(--cs-ink, var(--rt-bone, #e7dec9));
   cursor: pointer;
-  transition: background-color 0.12s, color 0.12s;
+  transition: background-color 0.12s, color 0.12s, border-color 0.12s;
 }
 .wh-fate-menu-header + .wh-fate-menu-item { border-top: 0; }
 .wh-fate-menu-item:hover:not(.is-disabled) {
-  background: color-mix(in srgb, var(--hw-crt, var(--u-acc, #5bf0a8)) 14%, transparent);
-  color: var(--rt-title, var(--u-acc-hi, #f3e6c8));
+  background: color-mix(in srgb, var(--cs-rim, var(--rt-rim, #c49c4e)) 20%, rgba(0, 0, 0, 0.55));
+  border-left-color: var(--cs-acc, var(--cs-rim-hi, #f0d48a));
+  color: #ffffff;
 }
 .wh-fate-menu-item.is-disabled {
-  color: var(--rt-muted, var(--u-dim, #7a8a80));
+  color: var(--cs-muted, var(--rt-muted, #7a8a80));
   opacity: 0.58;
   cursor: not-allowed;
 }

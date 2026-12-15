@@ -114,7 +114,7 @@ export function systemLayerHTML(actor, opts = {}) {
   const ships = opts.ships || [];
   const sig = JSON.stringify([actor.id, L.bodies.map(b => {
     const s = b.system;
-    return [b.id, b.name, s.bodyType, s.starClass, s.starGroup, s.scouted, s.signal, s.allegiance, s.xenosSpecies, s.dynasty, s.worldClass, s.worldEnv, s.climate, s.atmospherePresence, s.atmosphereType, s.habitability, s.exotic, s.bodySize, s.population?.size, s.parentId, s.zone, s.stationType, s.orbitOrder, s.orbitAngle, s.orbitPos];
+    return [b.id, b.name, s.bodyType, s.starClass, s.starGroup, s.scouted, s.signal, s.allegiance, s.xenosSpecies, s.dynasty, s.worldClass, s.worldEnv, s.climate, s.atmospherePresence, s.atmosphereType, s.habitability, s.exotic, s.bodySize, s.population?.size, s.parentId, s.zone, s.stationType, s.orbitOrder, s.orbitAngle, s.orbitPos, b.flags?.["warhammer-dbc"]?.sectorModel || ""];
   }), ships.map(x => [x.id, x.body, x.name, x.color]), isGM]);
   const g0 = L.groups[0];
   const sc0 = g0.stars[0]?.system.starClass || "yellowDwarf";
@@ -324,7 +324,10 @@ export function bodyDossierHTML(b, opts = {}) {
   const lk = planetish ? bodyLook(s, b.id) : null;
 
   const objArt = !planetish ? objectSprite(b, isGM) : "";
-  const customLocImg = (!planetish && b.img && !/^icons\/svg\//i.test(b.img))
+  const isStockBodyArt = !b.img
+    || /^icons\/svg\//i.test(b.img)
+    || /(?:^|\/)assets\/(?:rogue-trader\/hud-icons|map-icons|actor-icons|sector\/(?:sprites|planets|anim))\//i.test(b.img);
+  const customLocImg = (!planetish && !isStockBodyArt)
     ? (globalThis.foundry?.utils?.getRoute?.(b.img) ?? `/${String(b.img).replace(/^\/+/, "")}`)
     : "";
   const bodyJournalUuid = b.getFlag?.("warhammer-dbc", "journalUuid") || "";

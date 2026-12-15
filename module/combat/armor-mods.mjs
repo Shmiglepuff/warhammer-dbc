@@ -13,18 +13,13 @@ import { resolveActorFrameState } from "../constants/implant-mechanics.mjs";
 // Типы брони, считающиеся «силовыми» для систем силовой брони.
 export const POWER_SYSTEM_ARMOR_TYPES = new Set(["power", "aspect"]);
 
-function _actorItemsArray(actor) {
-  if (!actor?.items) return [];
-  if (Array.isArray(actor.items)) return actor.items;
-  if (Array.isArray(actor.items.contents)) return actor.items.contents;
-  return [...actor.items];
-}
+import { actorItemsArray as _actorItemsArray, isItemWorn } from "../helpers/utils.mjs";
 
 /** Активен ли предмет снаряжения/инструмента (worn !== false, equipped !== false, активен если включаемый). */
 export function isActiveGearOrTool(item) {
   if (!item || (item.type !== "gear" && item.type !== "tool")) return false;
   const s = item.system || {};
-  if (s.worn === false || s.equipped === false) return false;
+  if (!isItemWorn(item) || s.equipped === false) return false;
   if (s.activatable && !s.active) return false;
   if (s.quantity !== undefined && s.quantity !== null && s.quantity !== "" && Number(s.quantity) <= 0) return false;
   return true;
@@ -366,11 +361,20 @@ export function collectItemSkillBonuses(actor, { skill = "", skillKey = "", spec
 
   const items = _actorItemsArray(actor);
   const rawEntries = [];
+  const armorModsByHost = new Map();
+  for (const it of items) {
+    if (it?.type === "armorMod" && it.system?.installedOn) {
+      const hid = it.system.installedOn;
+      let arr = armorModsByHost.get(hid);
+      if (!arr) { arr = []; armorModsByHost.set(hid, arr); }
+      arr.push(it);
+    }
+  }
 
-  // 1) Активные модификации надетой брони
+  // 1) Активные модификации надетой брони (O(1) поиск по пред-индексу)
   for (const it of items) {
     if (it?.type !== "armor" || !it.system?.equipped) continue;
-    const fx = getArmorModEffects(actor, it);
+    const fx = getArmorModEffects(actor, it, armorModsByHost);
     for (const sb of fx.skillBonuses) rawEntries.push(sb);
   }
 

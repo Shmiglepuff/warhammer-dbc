@@ -532,7 +532,7 @@ export function mountCipherGame(stage, puzzle, api) {
 
   const onKeyDown = (ev) => {
     if (destroyed || api.isEnded()) return;
-    if (ev.target && ["INPUT", "TEXTAREA", "SELECT"].includes(ev.target.tagName)) return;
+    if (ev.target?.closest?.("input, textarea, select, [contenteditable]")) return;
     if (ev.key === "Enter") {
       ev.preventDefault();
       checkSubmit();

@@ -214,7 +214,7 @@ export function registerDocumentLifecycleHooks() {
               return dirty ? patch : null;
             })
             .filter(Boolean);
-          if (shieldUpd.length) await actor.updateEmbeddedDocuments("Item", shieldUpd);
+          if (shieldUpd.length) await actor.updateEmbeddedDocuments("Item", shieldUpd, { whSkipManualTrack: true });
         } catch (err) {
           console.warn("warhammer-dbc | demonPrince warpflameHalo sync:", err);
         }

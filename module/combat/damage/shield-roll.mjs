@@ -302,7 +302,7 @@ export async function rollActiveShield(actor, {
           <span class="${resultClass}">${resultLabel}</span>
         </div>
         ${overloaded ? `
-        <div class="roll-threshold" style="color:#c07000;">
+        <div class="roll-threshold" style="color:var(--wh-warn, #f2b84b);">
           Щит нуждается в обслуживании перед повторным использованием.
         </div>` : ""}
       </div>`,

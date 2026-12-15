@@ -7,6 +7,7 @@ import { smoothPath, rng, bbox } from "./geometry.mjs";
 const routeUrl = p => globalThis.foundry?.utils?.getRoute?.(p) ?? `/${String(p || "").replace(/^\/+/, "")}`;
 
 export const SECTOR_BG = `${routeUrl("systems/warhammer-dbc/assets/rogue-trader/ui/rt-sector-nebula.webp")}?v=4`;
+export const SILENCE_REACH_BG = `${routeUrl("systems/warhammer-dbc/assets/sector/maps/silence-reach/silence-reach-backdrop.webp")}?v=3`;
 export const SECTOR_ART_DIR = routeUrl("systems/warhammer-dbc/assets/rogue-trader/sector");
 export const SECTOR_ANIM_DIR = routeUrl("systems/warhammer-dbc/assets/sector/anim");
 export const STAR_SUN_ART = routeUrl("systems/warhammer-dbc/assets/rogue-trader/hud-icons/star/star-sun.webp");
@@ -464,11 +465,12 @@ export function sampleRouteBoxes(a, b, cx, cy, k = 1) {
   return out;
 }
 
-/** Построить `<defs>` и фоновые слои (чёткая 1:1 2.5K небула без растяжения, 3-слойный параллакс, живые векторные звёзды и астролябия). */
-export function buildMapBackdrop(cw, ch, k, visSectors, visSubs = []) {
+/** Построить `<defs>` и фоновые слои (чёткая 1:1 2.5K/4K подложка без растяжения, 3-слойный параллакс, живые векторные звёзды и астролябия). */
+export function buildMapBackdrop(cw, ch, k, visSectors, visSubs = [], { bgImg = SECTOR_BG, exactFit = false } = {}) {
   const bgPad = Math.max(3000, Math.round(Math.max(cw, ch) * 1.6));
-  // Точное кадрирование ~1:1 под 2560×1440 без 3× мыльного растяжения (края плавно уходят в обсидиан #03060d)
-  const imgPadX = Math.round(cw * 0.22), imgPadY = Math.round(ch * 0.22);
+  // Точное кадрирование ~1:1 под 2560×1440 (или 1:1 4K под «Предел Безмолвия», где границы мира и туманности совпадают 1:1)
+  const imgPadX = exactFit ? 0 : Math.round(cw * 0.22);
+  const imgPadY = exactFit ? 0 : Math.round(ch * 0.22);
 
   const starDefs = Object.entries(STAR_COLOR).map(([cls, c]) => `
     <radialGradient id="sxH-${cls}"><stop offset="0" stop-color="#fffdf4" stop-opacity=".94"/><stop offset=".22" stop-color="${c}" stop-opacity=".70"/><stop offset=".54" stop-color="${c}" stop-opacity=".25"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>
@@ -537,7 +539,7 @@ export function buildMapBackdrop(cw, ch, k, visSectors, visSubs = []) {
   </g>`;
   const bg = `<rect class="sx-bg" x="${-bgPad}" y="${-bgPad}" width="${cw + bgPad * 2}" height="${ch + bgPad * 2}"/>
     <g class="sx-px-nebula">
-      <image class="sx-bgimg" href="${SECTOR_BG}" x="${-imgPadX}" y="${-imgPadY}" width="${cw + imgPadX * 2}" height="${ch + imgPadY * 2}" preserveAspectRatio="xMidYMid slice"/>
+      <image class="sx-bgimg" href="${bgImg}" x="${-imgPadX}" y="${-imgPadY}" width="${cw + imgPadX * 2}" height="${ch + imgPadY * 2}" preserveAspectRatio="xMidYMid slice"/>
       <rect class="sx-void-tint" x="${-bgPad}" y="${-bgPad}" width="${cw + bgPad * 2}" height="${ch + bgPad * 2}"/>
       ${dustBand}
     </g>

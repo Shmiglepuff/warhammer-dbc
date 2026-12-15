@@ -4,10 +4,11 @@
 import { wireEngine } from "../loyalists/engine.mjs";
 import { fatiguePenaltyForActor } from "../data/derived/character.mjs";
 export { fatiguePenaltyForActor };
-import { ensureActorTabTemplate } from "../helpers/template-loader.mjs";
+import { ensureActorTabTemplate, ensureCharacterCoreTemplates } from "../helpers/template-loader.mjs";
 import { ensureStyle } from "../helpers/lazy-css.mjs";
 import { buildGetData } from "./sheet-helpers.mjs";
 import { WhActorSheetBase, wrapLegacyDom } from "./v2/legacy-sheet.mjs";
+import { closeContextMenu } from "./v2/dom-compat.mjs";
 import { applyOriginFactionsContext } from "./actor/context-origin-factions.mjs";
 import { applyVitalsSensorsContext } from "./actor/context-vitals-sensors.mjs";
 import { InfamyControllerMixin } from "./actor/infamy-controller.mjs";
@@ -74,9 +75,9 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     });
   }
 
-  async render(force = false, options = {}) {
+  async _prepareContext(options) {
     this._saveScrollPositions();
-    return super.render(force, options);
+    return super._prepareContext(options);
   }
 
   _applyGearHostCollapse(html, hid) {
@@ -118,7 +119,7 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     Object.assign(context, buildGetData(this.actor, tabNeed));
     await applyOriginFactionsContext(this, context, tabNeed);
     applyVitalsSensorsContext(this, context, tabNeed);
-    if (needContextBlock(tabNeed, "relations")) {
+    if (this.actor.type !== "horde" && needContextBlock(tabNeed, "relations")) {
       await ensureStyle("relations");
       context.relations = buildRelationsContext(this.actor, this);
     }
@@ -228,7 +229,7 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     const tpl = `systems/warhammer-dbc/templates/actor/parts/tab-${tab}.hbs`;
     pane.dataset.hydrating = "1";
     try {
-      await ensureActorTabTemplate(tab);
+      await Promise.all([ensureCharacterCoreTemplates(), ensureActorTabTemplate(tab)]);
       const ctx = await this.getData({ onlyTab: tab });
       const htmlStr = await foundry.applications.handlebars.renderTemplate(tpl, ctx);
       if (!pane.isConnected) return;
@@ -309,12 +310,14 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
   }
 
   close(options) {
+    closeContextMenu();
     this._cleanupNavEye();
     if (this._onRelationsSync) unregisterRelationsRefresher(this._onRelationsSync);
     return super.close(options);
   }
 
   _onClose(options) {
+    closeContextMenu();
     this._cleanupNavEye();
     if (this._onRelationsSync) unregisterRelationsRefresher(this._onRelationsSync);
     super._onClose?.(options);
@@ -559,10 +562,6 @@ applyMixins(WarhammerCharacterSheet, [
   DrugMixin,
   PowerMixin
 ]);
-
-WarhammerCharacterSheet.prototype._splitTopLevel = function _splitTopLevel(str) {
-  return splitTopLevel(str);
-};
 
 function _installLazyMixin(ensureName, loader, methods) {
   let promise = null;

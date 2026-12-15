@@ -360,7 +360,7 @@ function enqueueOwnerPrune(owner, fn) {
   if (!key) return Promise.resolve().then(fn);
   const prev = _pruneChains.get(key) || Promise.resolve();
   const next = prev.catch(() => {}).then(fn);
-  const tracked = next.finally(() => {
+  const tracked = next.catch(() => {}).finally(() => {
     if (_pruneChains.get(key) === tracked) _pruneChains.delete(key);
   });
   _pruneChains.set(key, tracked);

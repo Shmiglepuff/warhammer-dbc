@@ -13,7 +13,8 @@ export const VISUAL_PRESETS = Object.freeze({
   slaanesh:    Object.freeze({ label: "Аметист Слаанеш",   core: "#ee9ec6", arm: "#662476", rift: "#f03a8e", accent: "#f2bad8", frost: "#ceb6d8", bg: "#070309", starTint: "#ffe2f0", grid: "#b57cb0" }),
   undivided:   Object.freeze({ label: "Хаос Неделимый",    core: "#d89a50", arm: "#542438", rift: "#d22a44", accent: "#e4b46c", frost: "#c8b6a4", bg: "#060406", starTint: "#f2e2ce", grid: "#a48668" }),
   coldVoid:    Object.freeze({ label: "Холодная Пустота",  core: "#82b0d8", arm: "#263e5e", rift: "#6c3c9c", accent: "#a8d2f0", frost: "#96b8d4", bg: "#020408", starTint: "#d6eafc", grid: "#6c92b4" }),
-  crimsonRift: Object.freeze({ label: "Край Цикатрикса",   core: "#e8a866", arm: "#4a2a68", rift: "#ec3478", accent: "#f2c67c", frost: "#b8b4d8", bg: "#05030a", starTint: "#e6def4", grid: "#9280b2" })
+  crimsonRift:  Object.freeze({ label: "Край Цикатрикса",   core: "#e8a866", arm: "#4a2a68", rift: "#ec3478", accent: "#f2c67c", frost: "#b8b4d8", bg: "#05030a", starTint: "#e6def4", grid: "#9280b2" }),
+  silenceReach: Object.freeze({ label: "Предел Безмолвия", core: "#e8bc68", arm: "#26467e", rift: "#e42b6a", accent: "#f2cd7a", frost: "#d0dff4", bg: "#02040a", starTint: "#f2eadc", grid: "#b59454" })
 });
 
 export const DEFAULT_VISUAL = Object.freeze({

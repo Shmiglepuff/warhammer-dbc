@@ -208,7 +208,7 @@ export async function executeProtectorateCycle({ advanceWorldTime = false, syncP
       const completedHtml = res.completedBuilds.length ? `<div><b>Завершено строительство:</b> ${res.completedBuilds.map(b => esc(b.label)).join(", ")}</div>` : "";
       const deficitHtml = res.deficits.length
         ? `<div class="bad"><b>Непокрытый дефицит:</b> ${res.deficits.map(d => `${esc(d.label)} (−${d.shortfall})`).join(", ")}</div>`
-        : `<div style="color:#9ab38a"><b>Снабжение:</b> все расходы покрыты без дефицита.</div>`;
+        : `<div style="color:var(--cs-muted)"><b>Снабжение:</b> все расходы покрыты без дефицита.</div>`;
       const crisisHtml = res.crisisCreated
         ? `<div class="bad"><b>Новый кризис (${esc(res.crisisCreated.sysName)}):</b> ${esc(res.crisisCreated.title)} — <em>${esc(res.crisisCreated.desc)}</em></div>`
         : `<div><b>Событие цикла (d100 = ${res.summary.eventRoll}):</b> ${esc(res.event.title)} — <em>${esc(res.event.desc)}</em></div>`;
@@ -319,7 +319,7 @@ export async function performAcquisitionRoll(opts = {}) {
   const dyn = game.settings.get(NS, "playerDynasty") || "Династия";
   const itemLabel = opts.itemName ? esc(opts.itemName) : "Приобретение";
   const verdict = res.success
-    ? `<b style="color:#9ab38a">УСПЕХ (${res.deg} ст.${res.critSuccess ? " · КРИТ!" : ""})</b>`
+    ? `<b style="color:var(--wh-ok)">УСПЕХ (${res.deg} ст.${res.critSuccess ? " · КРИТ!" : ""})</b>`
     : `<b class="bad">ПРОВАЛ (${res.deg} ст.${res.critFail ? " · КРИТ!" : ""})</b>`;
   const modsHtml = calc.mods.map(m => `<li>${esc(m.label)}: <b>${m.val >= 0 ? "+" : ""}${m.val}</b></li>`).join("");
 

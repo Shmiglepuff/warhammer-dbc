@@ -297,7 +297,7 @@ export function buildPageTreeRows(cog, { selectedPageId = "", collapsedIds = nul
     });
   };
 
-  const emitFolder = (f, depth, ancestorIds, hiddenByCollapse, parentPath) => {
+  const emitFolder = (f, depth, ancestorIds, hiddenByCollapse, parentPath, sibIdx, sibLen) => {
     const isCol = collapsed.has(f.id);
     const pathLabel = parentPath ? `${parentPath} / ${f.name}` : f.name;
     const totalPages = countSubtreePages(f.id);
@@ -315,23 +315,73 @@ export function buildPageTreeRows(cog, { selectedPageId = "", collapsedIds = nul
       totalPages,
       hasChildren: totalPages > 0 || subFolders.length > 0,
       canAddSub: depth < MAX_PAGE_FOLDER_DEPTH - 1,
+      isFirst: sibIdx === 0,
+      isLast: sibIdx === sibLen - 1,
       pathLabel,
       searchText: pathLabel.toLowerCase()
     });
     const nextAnc = [...ancestorIds, f.id];
     const childHidden = hiddenByCollapse || isCol;
-    for (const sub of subFolders) {
-      emitFolder(sub, depth + 1, nextAnc, childHidden, pathLabel);
-    }
+    subFolders.forEach((sub, idx) => {
+      emitFolder(sub, depth + 1, nextAnc, childHidden, pathLabel, idx, subFolders.length);
+    });
     emitPages(f.id, depth + 1, nextAnc, childHidden, pathLabel);
   };
 
   // Сначала корневые страницы (Главное меню всегда на виду сверху), затем дерево папок
   emitPages("", 0, [], false, "");
-  for (const rootF of (foldersByParent.get("") || [])) {
-    emitFolder(rootF, 0, [], false, "");
-  }
+  const rootFolders = foldersByParent.get("") || [];
+  rootFolders.forEach((rootF, idx) => {
+    emitFolder(rootF, 0, [], false, "", idx, rootFolders.length);
+  });
   return rows;
+}
+
+/** Перемещает папку выше/ниже среди соседей с тем же parentId (сохраняя порядок в других ветках). */
+export function moveFolderInParent(cog, folderId, dir) {
+  if (!Array.isArray(cog?.folders) || !dir) return false;
+  const step = dir < 0 ? -1 : 1;
+  const curIdx = cog.folders.findIndex(f => f?.id === folderId);
+  if (curIdx < 0) return false;
+  const pid = String(cog.folders[curIdx].parentId || "").trim();
+  const siblingIndices = [];
+  cog.folders.forEach((f, idx) => {
+    if (String(f?.parentId || "").trim() === pid) siblingIndices.push(idx);
+  });
+  const pos = siblingIndices.indexOf(curIdx);
+  const nextPos = pos + step;
+  if (pos < 0 || nextPos < 0 || nextPos >= siblingIndices.length) return false;
+  const swapIdx = siblingIndices[nextPos];
+  const tmp = cog.folders[curIdx];
+  cog.folders[curIdx] = cog.folders[swapIdx];
+  cog.folders[swapIdx] = tmp;
+  return true;
+}
+
+/**
+ * Переставляет папку до (`"before"`) или после (`"after"`) целевой папки,
+ * принимая её `parentId` (с проверкой циклов и максимальной глубины).
+ */
+export function reorderFolderRelative(cog, folderId, targetFolderId, pos = "before") {
+  if (!Array.isArray(cog?.folders) || !folderId || !targetFolderId || folderId === targetFolderId) {
+    return { ok: false, reason: "invalid" };
+  }
+  const srcIdx = cog.folders.findIndex(f => f?.id === folderId);
+  const tgt = cog.folders.find(f => f?.id === targetFolderId);
+  if (srcIdx < 0 || !tgt) return { ok: false, reason: "missing" };
+  const nextParentId = String(tgt.parentId || "").trim();
+  if (nextParentId) {
+    if (isFolderDescendant(cog.folders, nextParentId, folderId)) return { ok: false, reason: "cycle" };
+    const targetDepth = getFolderDepth(cog.folders, nextParentId);
+    const subH = folderSubtreeHeight(cog.folders, folderId);
+    if (targetDepth + 1 + subH >= MAX_PAGE_FOLDER_DEPTH) return { ok: false, reason: "depth" };
+  }
+  const [moved] = cog.folders.splice(srcIdx, 1);
+  moved.parentId = nextParentId;
+  const newTgtIdx = cog.folders.findIndex(f => f?.id === targetFolderId);
+  const insertAt = pos === "after" ? newTgtIdx + 1 : newTgtIdx;
+  cog.folders.splice(Math.max(0, insertAt), 0, moved);
+  return { ok: true, parentId: nextParentId };
 }
 
 /** Перемещает страницу выше/ниже среди соседей в той же папке (сохраняя порядок в других папках). */

@@ -38,14 +38,14 @@
 
 /* Имя и плашки */
 .warhammer-dbc .daemon-sheet .dx-ident { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.warhammer-dbc .daemon-sheet input.dx-name { height: 40px; padding: 0 6px; font: 700 26px "Palatino Linotype", serif; font-variant: small-caps; letter-spacing: .06em;
-  color: #ffffff; background: transparent !important; border: 0 !important; border-bottom: 1px solid color-mix(in srgb, var(--gc) 40%, transparent) !important; text-shadow: 0 0 14px var(--glow), 0 2px 0 #000000; }
-.warhammer-dbc .daemon-sheet input.dx-portfolio { height: 24px; padding: 0 6px; font: italic calc(13px + var(--wfz2, 0px)) "Palatino Linotype", serif; color: color-mix(in srgb, var(--gc) 55%, #ffffff); background: transparent !important; border: 0 !important; }
+.warhammer-dbc .daemon-sheet input.dx-name { height: 40px; padding: 0 6px; font: 700 26px var(--cs-f-title, Georgia, serif); font-variant: small-caps; letter-spacing: .06em;
+  color: var(--cs-ink-hi, #ffffff); background: transparent !important; border: 0 !important; border-bottom: 1px solid color-mix(in srgb, var(--gc) 40%, transparent) !important; text-shadow: 0 0 14px var(--glow), 0 2px 0 #000000; }
+.warhammer-dbc .daemon-sheet input.dx-portfolio { height: 24px; padding: 0 6px; font: italic calc(13px + var(--wfz2, 0px)) var(--cs-f-body, Georgia, serif); color: color-mix(in srgb, var(--gc) 55%, var(--cs-ink-hi, #ffffff)); background: transparent !important; border: 0 !important; }
 .warhammer-dbc .daemon-sheet .dx-plaques { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
-.warhammer-dbc .daemon-sheet .dx-plaque { display: flex; flex-direction: column; gap: 2px; padding: 4px 8px 6px; border: 1px solid color-mix(in srgb, var(--gc) 35%, transparent); background: rgba(0, 0, 0, 0.35); }
-.warhammer-dbc .daemon-sheet .dx-plaque small { font: 700 calc(9px + var(--wfz, 0px)) "Bahnschrift", sans-serif; letter-spacing: .2em; text-transform: uppercase; color: color-mix(in srgb, var(--gc) 60%, var(--c-888888)); }
-.warhammer-dbc .daemon-sheet .dx-plaque select { height: 24px; padding: 0 4px; font: 600 calc(12.5px + var(--wfz, 0px)) "Bahnschrift", sans-serif; color: #ffffff !important; background: transparent !important; border: 0 !important; }
-.warhammer-dbc .daemon-sheet .dx-plaque select option { background: var(--c-120a18); color: var(--c-eeeeee); }
+.warhammer-dbc .daemon-sheet .dx-plaque { display: flex; flex-direction: column; gap: 2px; padding: 4px 8px 6px; border: 1px solid color-mix(in srgb, var(--gc) 35%, var(--cs-line, rgba(196, 156, 78, 0.34))); background: var(--cs-well, rgba(0, 0, 0, 0.42)); }
+.warhammer-dbc .daemon-sheet .dx-plaque small { font: 700 calc(9px + var(--wfz, 0px)) var(--cs-f-ui, sans-serif); letter-spacing: .2em; text-transform: uppercase; color: color-mix(in srgb, var(--gc) 55%, var(--cs-rim-hi, #f0d48a)); }
+.warhammer-dbc .daemon-sheet .dx-plaque select { height: 24px; padding: 0 4px; font: 600 calc(12.5px + var(--wfz, 0px)) var(--cs-f-ui, sans-serif); color: var(--cs-ink-hi, #ffffff) !important; background: transparent !important; border: 0 !important; }
+.warhammer-dbc .daemon-sheet .dx-plaque select option { background: var(--cs-bg-1, #120a18); color: var(--cs-ink-hi, #eeeeee); }
 
 /* Витальность */
 .warhammer-dbc .daemon-sheet .dx-vitals { display: grid; grid-template-columns: 80px 1fr; grid-template-areas: "w s" "b b" "d d"; gap: 8px 10px; align-items: center; }
@@ -55,35 +55,37 @@
 .warhammer-dbc .daemon-sheet .dx-wounds .t { stroke: rgba(255, 255, 255, 0.07); }
 .warhammer-dbc .daemon-sheet .dx-wounds .b { stroke: var(--gc); stroke-linecap: round; filter: drop-shadow(0 0 5px var(--glow)); transition: stroke-dasharray .8s; }
 .warhammer-dbc .daemon-sheet .dx-wounds > div { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.warhammer-dbc .daemon-sheet .dx-wounds b { font: 700 22px/1 var(--wf-data, "WH Tektur", sans-serif); color: #ffffff; text-shadow: 0 0 8px var(--glow); }
-.warhammer-dbc .daemon-sheet .dx-wounds small { font-size: calc(10px + var(--wfz, 0px)); color: color-mix(in srgb, var(--gc) 55%, var(--c-aaaaaa)); }
+.warhammer-dbc .daemon-sheet .dx-wounds b { font: 700 22px/1 var(--cs-f-num, sans-serif); color: var(--cs-ink-hi, #ffffff); text-shadow: 0 0 8px var(--glow); }
+.warhammer-dbc .daemon-sheet .dx-wounds small { font-size: calc(10px + var(--wfz, 0px)); color: var(--cs-muted, #92a99c); }
 .warhammer-dbc .daemon-sheet .dx-stats { grid-area: s; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
-.warhammer-dbc .daemon-sheet .dx-seal, .warhammer-dbc .daemon-sheet .dx-mini { display: flex; flex-direction: column; align-items: center; padding: 4px 2px; border: 1px solid color-mix(in srgb, var(--gc) 30%, transparent); background: rgba(0, 0, 0, 0.35); }
+.warhammer-dbc .daemon-sheet .dx-seal, .warhammer-dbc .daemon-sheet .dx-mini { display: flex; flex-direction: column; align-items: center; padding: 4px 2px; border: 1px solid color-mix(in srgb, var(--gc) 30%, var(--cs-line, rgba(196, 156, 78, 0.34))); background: var(--cs-well, rgba(0, 0, 0, 0.42)); }
 .warhammer-dbc .daemon-sheet .dx-seal { border-color: color-mix(in srgb, var(--gc) 60%, transparent); clip-path: polygon(50% 0, 100% 22%, 100% 78%, 50% 100%, 0 78%, 0 22%); padding: 8px 2px; }
-.warhammer-dbc .daemon-sheet .dx-seal small, .warhammer-dbc .daemon-sheet .dx-mini small { font: 700 calc(8.5px + var(--wfz, 0px)) "Bahnschrift", sans-serif; letter-spacing: .14em; text-transform: uppercase; color: color-mix(in srgb, var(--gc) 55%, var(--c-999999)); }
-.warhammer-dbc .daemon-sheet .dx-seal input { width: 40px; height: 22px; text-align: center; font: 700 17px var(--wf-data, "WH Tektur", sans-serif); color: #ffffff !important; background: transparent !important; border: 0 !important; }
-.warhammer-dbc .daemon-sheet .dx-mini b { font: 700 17px var(--wf-data, "WH Tektur", sans-serif); color: #ffffff; }
+.warhammer-dbc .daemon-sheet .dx-seal small, .warhammer-dbc .daemon-sheet .dx-mini small { font: 700 calc(8.5px + var(--wfz, 0px)) var(--cs-f-ui, sans-serif); letter-spacing: .14em; text-transform: uppercase; color: color-mix(in srgb, var(--gc) 50%, var(--cs-muted, #92a99c)); }
+.warhammer-dbc .daemon-sheet .dx-seal input { width: 40px; height: 22px; text-align: center; font: 700 17px var(--cs-f-num, sans-serif); color: var(--cs-ink-hi, #ffffff) !important; background: transparent !important; border: 0 !important; }
+.warhammer-dbc .daemon-sheet .dx-mini b { font: 700 17px var(--cs-f-num, sans-serif); color: var(--cs-ink-hi, #ffffff); }
 .warhammer-dbc .daemon-sheet .dx-btns { grid-area: b; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
 .warhammer-dbc .daemon-sheet .dx-btns button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 28px; width: auto; padding: 0 6px; cursor: pointer;
-  border: 1px solid color-mix(in srgb, var(--gc) 55%, transparent); border-radius: 2px; background: linear-gradient(180deg, color-mix(in srgb, var(--gc) 22%, var(--c-0a0510)), var(--c-07030a));
-  color: #ffffff; font: 700 calc(11px + var(--wfz, 0px)) "Bahnschrift", sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+  border: 1px solid color-mix(in srgb, var(--gc) 55%, transparent); border-radius: 2px; background: linear-gradient(180deg, color-mix(in srgb, var(--gc) 22%, var(--cs-bg-1, #0a0510)), var(--cs-bg-0, #07030a));
+  color: var(--cs-ink-hi, #ffffff); font: 700 calc(11px + var(--wfz, 0px)) var(--cs-f-ui, sans-serif); letter-spacing: .08em; text-transform: uppercase; }
 .warhammer-dbc .daemon-sheet .dx-btns button:hover { border-color: var(--gc); box-shadow: 0 0 12px var(--glow); }
-.warhammer-dbc .daemon-sheet .dx-dur { grid-area: d; font-size: calc(10.5px + var(--wfz, 0px)); text-align: center; color: color-mix(in srgb, var(--gc) 50%, var(--c-aaaaaa)); }
+.warhammer-dbc .daemon-sheet .dx-dur { grid-area: d; font-family: var(--cs-f-ui, sans-serif); font-size: calc(10.5px + var(--wfz, 0px)); text-align: center; color: var(--cs-muted, #92a99c); }
 .warhammer-dbc .daemon-sheet .dx-dur i { margin-right: 5px; }
 
 /* Истинное имя — свиток */
-.warhammer-dbc .daemon-sheet .dx-scroll { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 8px 12px; margin-bottom: 8px;
+.warhammer-dbc .daemon-sheet .dx-scroll { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 8px 12px; margin-bottom: 0;
   border: 1px solid color-mix(in srgb, var(--gc) 28%, transparent); border-left: 3px solid var(--gc); background: linear-gradient(90deg, color-mix(in srgb, var(--gc) 10%, rgba(0, 0, 0, 0.4)), rgba(0, 0, 0, 0.3)); }
 .warhammer-dbc .daemon-sheet .dx-tn { display: flex; align-items: center; gap: 10px; flex: 1 1 360px; flex-wrap: wrap; }
-.warhammer-dbc .daemon-sheet .dx-tn > small { font: 700 calc(9.5px + var(--wfz, 0px)) "Bahnschrift", sans-serif; letter-spacing: .2em; text-transform: uppercase; color: color-mix(in srgb, var(--gc) 55%, var(--c-999999)); }
+.warhammer-dbc .daemon-sheet .dx-tn > small { font: 700 calc(9.5px + var(--wfz, 0px)) var(--cs-f-ui, sans-serif); letter-spacing: .2em; text-transform: uppercase; color: color-mix(in srgb, var(--gc) 55%, var(--cs-rim-hi, #f0d48a)); }
 .warhammer-dbc .daemon-sheet .dx-syl { display: flex; gap: 4px; }
-.warhammer-dbc .daemon-sheet .dx-syl span { padding: 2px 8px; font: 700 calc(13px + var(--wfz2, 0px)) "Palatino Linotype", serif; letter-spacing: .14em; color: #ffffff; border: 1px solid color-mix(in srgb, var(--gc) 50%, transparent);
+.warhammer-dbc .daemon-sheet .dx-syl span { padding: 2px 8px; font: 700 calc(13px + var(--wfz2, 0px)) var(--cs-f-title, Georgia, serif); letter-spacing: .14em; color: var(--cs-ink-hi, #ffffff); border: 1px solid color-mix(in srgb, var(--gc) 50%, transparent);
   background: color-mix(in srgb, var(--gc) 18%, transparent); text-shadow: 0 0 6px var(--glow); }
-.warhammer-dbc .daemon-sheet .dx-syl span.sealed { color: color-mix(in srgb, var(--gc) 35%, var(--c-333333)); text-shadow: none; letter-spacing: 0; background: rgba(0, 0, 0, 0.4); }
-.warhammer-dbc .daemon-sheet .dx-syl em { font-size: calc(11px + var(--wfz, 0px)); color: var(--c-888888); }
-.warhammer-dbc .daemon-sheet .dx-tn input[type=text] { flex: 1; min-width: 140px; height: 26px; font: calc(13px + var(--wfz2, 0px)) "Palatino Linotype", serif; color: var(--c-eeeeee) !important; background: rgba(0, 0, 0, 0.45) !important; border: 1px solid color-mix(in srgb, var(--gc) 30%, transparent) !important; }
-.warhammer-dbc .daemon-sheet .dx-cb { display: inline-flex; align-items: center; gap: 6px; font-size: calc(12px + var(--wfz, 0px)); color: var(--c-dddddd); cursor: pointer; white-space: nowrap; }
+.warhammer-dbc .daemon-sheet .dx-syl span.sealed { color: var(--cs-muted, #888888); text-shadow: none; letter-spacing: 0; background: var(--cs-well, rgba(0, 0, 0, 0.45)); }
+.warhammer-dbc .daemon-sheet .dx-syl em { font-size: calc(11px + var(--wfz, 0px)); color: var(--cs-muted, #888888); }
+.warhammer-dbc .daemon-sheet .dx-tn input[type=text] { flex: 1; min-width: 140px; height: 26px; font: calc(13px + var(--wfz2, 0px)) var(--cs-f-body, Georgia, serif); color: var(--cs-ink-hi, #eeeeee) !important; background: var(--cs-well, rgba(0, 0, 0, 0.45)) !important; border: 1px solid color-mix(in srgb, var(--gc) 30%, transparent) !important; }
+.warhammer-dbc .daemon-sheet .dx-cb { display: inline-flex; align-items: center; gap: 6px; font-family: var(--cs-f-ui, sans-serif); font-size: calc(12px + var(--wfz, 0px)); color: var(--cs-ink, #dddddd); cursor: pointer; white-space: nowrap; }
 .warhammer-dbc .daemon-sheet .dx-cb input { accent-color: var(--gc); }
 .warhammer-dbc .daemon-sheet .dx-cb.psy i { color: var(--gc); }
-.warhammer-dbc .daemon-sheet .dx-divine { flex: 1 1 100%; display: flex; gap: 8px; align-items: baseline; font-size: calc(12px + var(--wfz, 0px)); color: var(--c-dddddd); }
-.warhammer-dbc .daemon-sheet .dx-divine b { color: color-mix(in srgb, var(--gc) 70%, #ffffff); white-space: nowrap; }
+.warhammer-dbc .daemon-sheet .dx-divine { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-family: var(--cs-f-ui, sans-serif); font-size: calc(12px + var(--wfz, 0px)); color: var(--cs-ink, #dddddd); }
+.warhammer-dbc .daemon-sheet .dx-divine b { color: color-mix(in srgb, var(--gc) 70%, var(--cs-ink-hi, #ffffff)); white-space: nowrap; }
+.warhammer-dbc .daemon-sheet .dx-bftbg-ctl { margin-left: auto; display: inline-flex; gap: 4px; align-items: center; }
+.warhammer-dbc .daemon-sheet .dx-daemon-infamy-note { font-family: var(--cs-f-ui, sans-serif); font-size: 0.78em; color: var(--cs-muted, #92a99c); padding: 2px 10px 4px; text-align: center; }

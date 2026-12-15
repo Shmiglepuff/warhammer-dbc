@@ -7,13 +7,27 @@
 // ════════════════════════════════════════════════════════════════════════
 
 import {
-  NS, W, H, PRIMARY_ID, CB, D, atlasRaw, rawEnvelope, listAtlasEntries,
+  NS, W, H, PRIMARY_ID, CB, D, STAR_COLOR, atlasRaw, rawEnvelope, listAtlasEntries,
   activeAtlasId, setActiveAtlas, saveAtlasById, createSectorAtlas,
   fitViewRect, findAtlasIdForShip
 } from "./state-storage.mjs";
 import { sceneGroups, createGroup, setGroupColor, addSceneToGroup } from "../../constants/scene-nexus.mjs";
 import { ensureTwilightHookNPCs } from "./twilight-hook-npcs.mjs";
 import { resolveCelestialBodyIcon, HUD_ICON_DIR } from "../../helpers/hud-icons.mjs";
+import { SILENCE_REACH_MODEL_BY_KEY, SILENCE_REACH_BODY_MODEL_BY_NAME } from "./sector-models.mjs";
+import { DEFAULT_ERAS_M41_M42 } from "./holo-visual.mjs";
+
+export const SILENCE_REACH_VISUAL = Object.freeze({
+  preset: "silenceReach",
+  tilt: 48,
+  yaw: -14,
+  starDensity: 1.18,
+  nebulaGain: 0.0,
+  spiralGain: 0.74,
+  bloom: 1.02,
+  grid: true,
+  galacticOverlay: false
+});
 
 const docId = () => foundry.utils.randomID(16);
 const rid = docId;
@@ -48,6 +62,8 @@ const HOOK_ART = {
 };
 const STATION_NAME = "Станция «Сумеречный Крюк»";
 const STATION_LEGACY_NAMES = ["Схрон «Восьмой Коготь»", STATION_NAME];
+const SECTOR_SCENE_IMG = "systems/warhammer-dbc/assets/sector/maps/silence-reach/silence-reach-scene.webp";
+const SECTOR_SCENE_NAME = "Сектор: Предел Безмолвия";
 
 const SUBSECTORS = [
   {
@@ -202,9 +218,18 @@ const starBody = (id, name, starClass, { starGroup = 0, orbitalFeatures = "" } =
   return item;
 };
 const body = (id, name, sys = {}, extra = {}) => {
+  const canonicalModel = SILENCE_REACH_BODY_MODEL_BY_NAME[name] || "";
+  const extraFlags = extra.flags || {};
+  const nsFlags = {
+    ...(canonicalModel ? { sectorModel: canonicalModel } : {}),
+    ...(extraFlags[NS] || {})
+  };
+  const mergedFlags = (Object.keys(extraFlags).length || Object.keys(nsFlags).length)
+    ? { ...extraFlags, ...(Object.keys(nsFlags).length ? { [NS]: nsFlags } : {}) }
+    : null;
   const item = {
     _id: (id && id.length === 16) ? id : docId(), type: "celestialBody", name,
-    ...(extra.flags ? { flags: extra.flags } : {}),
+    ...(mergedFlags ? { flags: mergedFlags } : {}),
     system: {
       bodyType: "planet", zone: "primaryBiosphere", parentId: "",
       scouted: true, revealed: false, signal: false,
@@ -333,6 +358,7 @@ export function buildSilenceReachBlueprint() {
         name: spec.name,
         type: "starSystem",
         img: starSystemImg(primaryStar?.system?.starClass),
+        flags: { [NS]: { sectorModel: SILENCE_REACH_MODEL_BY_KEY[key] ?? "none" } },
         ownership: { default: (spec.discovered ?? true) ? CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER : CONST.DOCUMENT_OWNERSHIP_LEVELS.NONE },
         system: {
           sector: SECTOR_NAME,
@@ -507,6 +533,14 @@ export function buildSilenceReachBlueprint() {
             gmNotes: "Под руинами Цитадели Четвёртой Тени лежат трофейные комплекты древней силовой брони Mk IV/V и плазменное оружие времён Трамасского крестового похода (I против VIII Легиона), но зону периодически прочёсывают разведчики Тёмных Ангелов.",
             resources: { archeotech: 60, ore: 30, weapons: 20 }
           }),
+          body(rid(), "Пепельный Предел", {
+            zone: "innerCauldron", parentId: st,
+            bodySize: "small", gravity: "normal", atmospherePresence: "none",
+            climate: "ice", habitability: "inhospitable", worldEnv: "ice",
+            allegiance: "abandoned", presence: "скованная льдом каменистая планета",
+            description: "Вымороженный мир со следами орбитальной бомбардировки на тёмной стороне.",
+            resources: { ore: 35, plasteel: 15 }
+          }),
           body(rid(), "Кладбище «Меча и Когтя»", {
             bodyType: "derelict", zone: "primaryBiosphere", parentId: st,
             scouted: false, signal: true, allegiance: "abandoned",
@@ -580,6 +614,14 @@ export function buildSilenceReachBlueprint() {
             resources: { plasteel: 25, tech: 20, weapons: 20 },
             defense: { weapons: "макропушки и эскадрильи «Фурий»", garrison: "морская пехота флота", patrols: "мониторы", strength: "Сильная" }
           }),
+          body(rid(), "Аквилон-IV", {
+            zone: "outerReaches", parentId: st,
+            bodySize: "large", gravity: "normal", atmospherePresence: "thin", atmosphereType: "pure",
+            climate: "ice", habitability: "trappedWater", worldEnv: "ice",
+            allegiance: "imperial", presence: "наблюдательный ледяной форпост и водозаборники",
+            description: "Дальняя ледяная планета, откуда фрегаты Мракодола набирают воду для реакторов и прячут сигнальные буи.",
+            resources: { promethium: 25, ore: 20 }
+          }),
           body(rid(), "Железный Венец", {
             bodyType: "asteroidBelt", zone: "outerReaches", parentId: st,
             description: "Богатый железной рудой пояс, где ходят конвойные рудовозы.",
@@ -616,6 +658,19 @@ export function buildSilenceReachBlueprint() {
           description: "Неподвижный силуэт древнего корабля в синеватом свете нейтронной звезды.",
           gmNotes: "Внутри можно снять исправный древний компонент корабля (ауспекс или плазменный привод) для «Первого Полумрака».",
           resources: { archeotech: 50, tech: 35 }
+        }),
+        body(rid(), "Бастион Ночи", {
+          bodyType: "station", zone: "outerReaches", parentId: st,
+          scouted: false, signal: true, allegiance: "abandoned",
+          stationType: "Орбитальный страж-бастион эпохи Ереси",
+          description: "Застывшая чёрная орудийная платформа с мёртвыми люмен-окнами на дальней орбите тайника.",
+          resources: { weapons: 30, plasteel: 25, archeotech: 35 }
+        }),
+        body(rid(), "Тихий Саван", {
+          bodyType: "gasGiant", zone: "outerReaches", parentId: st,
+          bodySize: "vast", gravity: "high", climate: "ice", scouted: false,
+          description: "Бледно-синий безмолвный газовый гигант, чьи ледяные кольца скрывают тайный ковчег от дальнего сканирования.",
+          resources: { phlogiston: 45, promethium: 20 }
         }),
         body(rid(), "Воронка Истины", {
           bodyType: "gravityRiptide", zone: "outerReaches", parentId: st,
@@ -741,6 +796,12 @@ export function buildSilenceReachBlueprint() {
             description: "Золочёная станция, круглосуточно транслирующая литании на всю систему.",
             gmNotes: "Если Повелители Ночи захватят «Колокол Веры» — смогут обрушить вокс-крики и трансляции казней прямо в каждый дом Венца Аквилы!"
           }),
+          body(rid(), "Осанна", {
+            bodyType: "gasGiant", zone: "outerReaches", parentId: st,
+            bodySize: "vast", gravity: "high", climate: "cold",
+            description: "Величественный палевый газовый гигант с золотистыми кольцами, мимо которого идут паломнические караваны.",
+            resources: { phlogiston: 45, promethium: 25 }
+          }),
           body(rid(), "«Свет Мучеников»", {
             bodyType: "derelict", zone: "outerReaches", parentId: st,
             scouted: false, signal: true, allegiance: "abandoned",
@@ -795,6 +856,12 @@ export function buildSilenceReachBlueprint() {
           gmNotes: "Отличное место для охоты и экспериментов Гемункула Церейны: местные токсины и мегафауна бесценны.",
           resources: { organics: 65, manpower: 15 }
         }),
+        body(rid(), "Сеятель-IV", {
+          bodyType: "gasGiant", zone: "outerReaches", parentId: st,
+          bodySize: "vast", gravity: "high", climate: "temperate",
+          description: "Обширный зелёно-голубой газовый гигант с атмосферными заправщиками для зерновозов.",
+          resources: { phlogiston: 50, promethium: 30 }
+        }),
         body(rid(), "Зерновой Пояс", {
           bodyType: "asteroidBelt", zone: "outerReaches", parentId: st,
           description: "Разреженный пояс, где часто прячутся рейдеры в ожидании зерновозов.",
@@ -835,6 +902,14 @@ export function buildSilenceReachBlueprint() {
           description: "Затянутый жёлто-зелёным едким смогом мир, богатейший на сырой прометий.",
           resources: { promethium: 75, ore: 25 }
         }),
+        body(rid(), "Ордонанс-Бастион Валдрана", {
+          bodyType: "station", zone: "primaryBiosphere", parentId: st,
+          allegiance: "imperial", stationType: "Сторожевой бастион Арбитрес",
+          government: "Адептус Арбитрес", presence: "Дозорная станция блокады",
+          population: { species: "люди (надзиратели и пустотники)", size: "12 тысяч" },
+          description: "Бронированный сторожевой бастион на подходе к Валдрану, отслеживающий побеги с каторги.",
+          defense: { weapons: "тяжёлые макропушки", garrison: "отряды Арбитрес", strength: "Умеренная" }
+        }),
         body(rid(), "Причал Безликих", {
           bodyType: "station", zone: "outerReaches", parentId: st,
           scouted: false, signal: true, allegiance: "humans",
@@ -873,6 +948,14 @@ export function buildSilenceReachBlueprint() {
           description: "Пепельный мир мёртвых городов и остекленевших морей. Над северным континентом сенсоры фиксируют неестественную психическую тишину.",
           gmNotes: "Под руинами спит пилон чёрного камня (ноктилита). Драйзен и Адельхейд смогут извлечь бесценный фрагмент для защиты «Первого Полумрака» от демонов и варпа!",
           resources: { archeotech: 80, xenotech: 50 }
+        }),
+        body(rid(), "Пепелище-IX", {
+          zone: "outerReaches", parentId: st,
+          bodySize: "small", gravity: "low", atmospherePresence: "none",
+          climate: "hot", habitability: "inhospitable", worldEnv: "dead",
+          allegiance: "abandoned", presence: "оплавленный каменистый спутник карантинной зоны",
+          description: "Безжизненная шлаковая планета, засеянная старыми орбитальными минами.",
+          resources: { ore: 30 }
         }),
         body(rid(), "Авто-маяк Инквизиции", {
           bodyType: "station", zone: "primaryBiosphere", parentId: st,
@@ -934,6 +1017,15 @@ export function buildSilenceReachBlueprint() {
             population: { species: "техножрецы и сервиторы", size: "120 тысяч" },
             description: "Опоясывающий планету стальной венец из стапелей, доков и складов запчастей.",
             resources: { plasteel: 35, tech: 30 }
+          }),
+          body(rid(), "Звёздный Форт Карна", {
+            bodyType: "station", zone: "primaryBiosphere", parentId: st,
+            allegiance: "mechanicus", stationType: "Орбитальный форт обороны Механикус",
+            government: "Легион Скитариев", presence: "Внешний оборонительный бастион",
+            population: { species: "скитарии и сервиторы-канониры", size: "45 тысяч" },
+            description: "Тяжёлая плазма-бастионная платформа, прикрывающая подходы к кузням и орбитальной верфи.",
+            resources: { weapons: 30, plasteel: 25 },
+            defense: { weapons: "тяжёлые плазменные макробатареи", garrison: "манипула скитариев", strength: "Сильная" }
           }),
           body(rid(), "Тигель-IV", {
             bodyType: "gasGiant", zone: "outerReaches", parentId: st,
@@ -1025,6 +1117,14 @@ export function buildSilenceReachBlueprint() {
           description: "Ветреный степной мир с приземистыми космопортами, складами контрабанды и вербовочными пунктами.",
           resources: { provisions: 30, manpower: 35, promethium: 25 }
         }),
+        body(rid(), "Хлад-II", {
+          zone: "outerReaches", parentId: st,
+          bodySize: "small", gravity: "low", atmospherePresence: "none",
+          climate: "ice", habitability: "trappedWater", worldEnv: "ice",
+          allegiance: "humans", presence: "ледяные перевалочные бункеры",
+          description: "Замёрзшая внешняя планета, где контрабандисты прячут грузы до входа в верфь.",
+          resources: { promethium: 25, ore: 20 }
+        }),
         body(rid(), "«Гнев Сегментума»", {
           bodyType: "derelict", zone: "outerReaches", parentId: st,
           scouted: false, signal: true, allegiance: "abandoned",
@@ -1073,6 +1173,12 @@ export function buildSilenceReachBlueprint() {
           description: "Бывшая станция переработки зерна, оплетённая хитиновыми наростами и сочащимися трубами.",
           resources: { heretek: 30, weapons: 25 }
         }),
+        body(rid(), "Гнилой Пузырь", {
+          bodyType: "gasGiant", zone: "outerReaches", parentId: st,
+          bodySize: "vast", gravity: "high", climate: "hot", scouted: false, exotic: true,
+          description: "Мутно-зелёный газовый гигант, над облаками которого вьются споровые бури и сборщики био-ядов.",
+          resources: { phlogiston: 40, organics: 35 }
+        }),
         body(rid(), "«Моровой Ковчег»", {
           bodyType: "derelict", zone: "outerReaches", parentId: st,
           scouted: false, signal: true, allegiance: "chaos",
@@ -1106,6 +1212,14 @@ export function buildSilenceReachBlueprint() {
           improvements: [
             imp("Тайные обменные доки", "infra", "Поставки ксенотеха из-за Шрама Сомниум.", { xenotech: 25, tech: 15 }, { secret: true })
           ]
+        }),
+        body(rid(), "Восточный Маяк-III", {
+          bodyType: "station", zone: "primaryBiosphere", parentId: st,
+          allegiance: "humans", stationType: "Орбитальный маяк и причал колонии",
+          government: "Совет Вольных Колоний", presence: "Гражданский космопорт",
+          population: { species: "люди", size: "12 тысяч" },
+          description: "Приграничный орбитальный пост и таможня торговых судов на краю Шрама Сомниум.",
+          resources: { tech: 20, provisions: 20 }
         }),
         body(rid(), "Пост «Шёлковый Путь»", {
           bodyType: "station", zone: "outerReaches", parentId: st,
@@ -1150,6 +1264,14 @@ export function buildSilenceReachBlueprint() {
           allegiance: "abandoned", presence: "расколотые обломки древнего мира",
           description: "Искалеченная приливами мёртвая планета с обнажёнными жилами редких металлов.",
           resources: { adamantium: 55, archeotech: 45 }
+        }),
+        body(rid(), "Мёртвый Саван", {
+          zone: "primaryBiosphere", parentId: st,
+          bodySize: "large", gravity: "normal", atmospherePresence: "none", climate: "ice",
+          habitability: "inhospitable", worldEnv: "ice",
+          allegiance: "abandoned", presence: "вымороженный немой мир у сингулярности",
+          description: "Покрытый чёрным льдом мир, поглощающий радиосигналы на подходе к Пасти Безмолвия.",
+          resources: { ore: 30, archeotech: 25 }
         }),
         body(rid(), "Хронометр Тёмной Эры", {
           bodyType: "derelict", zone: "primaryBiosphere", parentId: st,
@@ -1253,6 +1375,14 @@ export function buildSilenceReachBlueprint() {
             imp("Невольничьи загоны", "raw", "Захваченные в налётах пленники.", { manpower: 30 })
           ]
         }),
+        body(rid(), "Тень Комморры", {
+          zone: "outerReaches", parentId: st,
+          bodySize: "small", gravity: "low", atmospherePresence: "none",
+          climate: "ice", habitability: "inhospitable", worldEnv: "ice",
+          allegiance: "xenos", xenosSpecies: "drukhari", presence: "ледяной форпост налётчиков",
+          description: "Бледная ледяная планета, скрывающая потайные стапели рейдеров.",
+          resources: { xenotech: 25, promethium: 20 }
+        }),
         body(rid(), "Бастион Освежёванных", {
           bodyType: "station", zone: "outerReaches", parentId: st,
           allegiance: "xenos", xenosSpecies: "drukhari", stationType: "Корсарский шпиль-форт",
@@ -1296,6 +1426,23 @@ export function buildSilenceReachBlueprint() {
             improvements: [
               imp("Мега-мастерские меков", "manufactory", "Переплавка обломков в пушки и броню.", { weapons: 30, plasteel: 20 })
             ]
+          }),
+          body(rid(), "Орочья Наковальня", {
+            zone: "innerCauldron", parentId: st,
+            bodySize: "small", gravity: "high", atmospherePresence: "thin", atmosphereType: "toxic",
+            climate: "burning", habitability: "inhospitable", worldClass: "mining", worldEnv: "dead",
+            allegiance: "xenos", xenosSpecies: "ork", presence: "горячие рудные копи гретчинов",
+            description: "Обожжённая пульсаром рудная планета, с которой меки тянут железо для мега-пушек.",
+            resources: { ore: 55, weapons: 25 }
+          }),
+          body(rid(), "База Меков «Громыхало»", {
+            bodyType: "station", zone: "primaryBiosphere", parentId: st,
+            allegiance: "xenos", xenosSpecies: "ork", stationType: "Сваренный из хлама орочий рок-аванпост",
+            government: "Большой Мек Скрагг", presence: "Астероидная верфь фрибутеров",
+            population: { species: "Орки и гретчины", size: "30 тысяч" },
+            description: "Гремящий астероид-верфь, облепленный соплами, бронелистами и пушками.",
+            resources: { weapons: 35, plasteel: 30 },
+            defense: { weapons: "разнокалиберные кастом-пушки", garrison: "бойзы Горграка", strength: "Умеренная" }
           }),
           body(rid(), "Лом Вааагх!", {
             bodyType: "asteroidBelt", zone: "primaryBiosphere", parentId: st,
@@ -1634,12 +1781,153 @@ async function ensureTwilightHookScenes() {
   return createdOrUpdated;
 }
 
+/** Создаёт или обновляет 4K-сцену карты сектора «Сектор: Предел Безмолвия» со звёздным светом (без GM-спойлеров). */
+async function ensureSilenceReachSectorScene(bp) {
+  const folder = await ensureFolder(SECTOR_NAME, "Scene", null, "#3a2e1a");
+  const isV14Levels = Boolean(foundry?.documents?.BaseLevel);
+  const fogDisabled = CONST.FOG_EXPLORATION_MODES?.DISABLED ?? 0;
+
+  const basePayload = {
+    name: SECTOR_SCENE_NAME,
+    folder: folder?.id ?? null,
+    navigation: false,
+    thumb: SECTOR_SCENE_IMG,
+    width: 4800,
+    height: 2880,
+    padding: 0.04,
+    grid: { type: 0, size: 100, alpha: 0 },
+    tokenVision: false,
+    fog: isV14Levels ? { mode: fogDisabled } : { exploration: false },
+    environment: { globalLight: { enabled: true } }
+  };
+  if (!isV14Levels) {
+    basePayload.background = { src: SECTOR_SCENE_IMG };
+    basePayload.backgroundColor = "#03060d";
+  }
+
+  let scene = game.scenes.find(sc => sc.name === SECTOR_SCENE_NAME);
+  if (scene) {
+    await scene.update(basePayload);
+    if (isV14Levels) {
+      const lvl = scene.initialLevel || scene.firstLevel || scene.levels?.contents?.[0];
+      if (lvl) {
+        await scene.updateEmbeddedDocuments("Level", [{
+          _id: lvl.id,
+          "background.src": SECTOR_SCENE_IMG,
+          "background.color": "#03060d"
+        }]);
+      } else {
+        const [createdLvl] = await scene.createEmbeddedDocuments("Level", [{
+          name: "Основной уровень",
+          background: { src: SECTOR_SCENE_IMG, color: "#03060d" }
+        }]);
+        if (createdLvl) await scene.update({ initialLevel: createdLvl.id });
+      }
+    }
+  } else if (isV14Levels) {
+    const lvlId = docId();
+    scene = await Scene.create({
+      ...basePayload,
+      initialLevel: lvlId,
+      levels: [{
+        _id: lvlId,
+        name: "Основной уровень",
+        background: { src: SECTOR_SCENE_IMG, color: "#03060d" }
+      }]
+    }, { keepEmbeddedIds: true });
+  } else {
+    scene = await Scene.create(basePayload);
+  }
+
+  if (scene) {
+    const staleIds = (scene.lights?.contents || [])
+      .filter(l => l.flags?.[NS]?.silenceReachStar || (typeof l.getFlag === "function" && l.getFlag(NS, "silenceReachStar")))
+      .map(l => l.id)
+      .filter(Boolean);
+    if (staleIds.length) {
+      await scene.deleteEmbeddedDocuments("AmbientLight", staleIds);
+    }
+
+    const starLights = [];
+    for (const sys of (bp?.systems || [])) {
+      if (sys.discovered === false || !Array.isArray(sys.pos)) continue;
+      const star = (sys.actorData?.items || []).find(i => i?.system?.bodyType === "star");
+      const starClass = star?.system?.starClass || "yellowDwarf";
+      const color = STAR_COLOR[starClass] || STAR_COLOR.yellowDwarf || "#e9c46a";
+      starLights.push({
+        x: Math.round(sys.pos[0] * 2.4),
+        y: Math.round(sys.pos[1] * 2.4),
+        config: {
+          dim: 130,
+          bright: 45,
+          alpha: 0.28,
+          color,
+          animation: { type: "pulse", speed: 1, intensity: 2 }
+        },
+        flags: { [NS]: { silenceReachStar: sys.key } }
+      });
+    }
+    const zoneCentroid = (poly) => {
+      if (!Array.isArray(poly) || !poly.length) return null;
+      let sx = 0, sy = 0;
+      for (const p of poly) { sx += Number(p[0]) || 0; sy += Number(p[1]) || 0; }
+      return [sx / poly.length, sy / poly.length];
+    };
+    const mawSys = (bp?.systems || []).find(s => s.key === "maw_of_silence" && s.discovered !== false && Array.isArray(s.pos));
+    if (mawSys) {
+      starLights.push({
+        x: Math.round(mawSys.pos[0] * 2.4),
+        y: Math.round(mawSys.pos[1] * 2.4),
+        config: { dim: 240, bright: 95, alpha: 0.34, color: "#9844e8", animation: { type: "pulse", speed: 2, intensity: 3 } },
+        flags: { [NS]: { silenceReachStar: "zone_maw_glow" } }
+      });
+    }
+    const wsZone = (bp?.zones || []).find(z => !z.gmOnly && z.kind === "warpstorm");
+    const wsC = zoneCentroid(wsZone?.poly);
+    if (wsC) {
+      starLights.push({
+        x: Math.round(wsC[0] * 2.4),
+        y: Math.round(wsC[1] * 2.4),
+        config: { dim: 320, bright: 110, alpha: 0.26, color: "#a844ee", animation: { type: "pulse", speed: 2, intensity: 3 } },
+        flags: { [NS]: { silenceReachStar: "zone_warpstorm_glow" } }
+      });
+    }
+    const hzZone = (bp?.zones || []).find(z => !z.gmOnly && z.kind === "hazard");
+    const hzC = zoneCentroid(hzZone?.poly);
+    if (hzC) {
+      starLights.push({
+        x: Math.round(hzC[0] * 2.4),
+        y: Math.round(hzC[1] * 2.4),
+        config: { dim: 260, bright: 90, alpha: 0.24, color: "#e2542e", animation: { type: "pulse", speed: 1, intensity: 2 } },
+        flags: { [NS]: { silenceReachStar: "zone_quarantine_glow" } }
+      });
+    }
+    if (starLights.length) {
+      await scene.createEmbeddedDocuments("AmbientLight", starLights);
+    }
+
+    try {
+      let grp = sceneGroups().find(g => g.name === SECTOR_NAME);
+      let grpId = grp?.id;
+      if (!grpId) {
+        grpId = await createGroup(SECTOR_NAME);
+        await setGroupColor(grpId, "#c29b54");
+      }
+      if (scene.id) await addSceneToGroup(grpId, scene.id);
+    } catch (err) {
+      console.warn(`[${NS}] Не удалось добавить сцену «${SECTOR_SCENE_NAME}» в Нексус Сцен:`, err);
+    }
+  }
+
+  return scene;
+}
+
 /**
  * Разворачивает или обновляет сектор «Предел Безмолвия» в текущий мир Foundry:
  * создаёт/переименовывает папки и актёры звёздных систем без дубликатов,
  * записывает атлас, настраивает регионы и размещает корабли кампании.
  */
-export async function installSilenceReachSector({ confirm = true } = {}) {
+export async function installSilenceReachSector({ confirm = true, upgradeNoneModels = false } = {}) {
   if (!game.user?.isGM) {
     ui.notifications?.warn("Установить сектор может только Мастер.");
     return null;
@@ -1669,6 +1957,7 @@ export async function installSilenceReachSector({ confirm = true } = {}) {
 
   const stationJournal = await ensureTwilightHookJournal();
   const stationScenes = await ensureTwilightHookScenes();
+  const sectorScene = await ensureSilenceReachSectorScene(bp);
   const stationNpcs = await ensureTwilightHookNPCs();
 
   // Создаём недостающие или мигрируем существующие актёры starSystem (без дублей!)
@@ -1702,6 +1991,10 @@ export async function installSilenceReachSector({ confirm = true } = {}) {
       if (!existing.img || existing.img === SYS_IMG || existing.img.endsWith("/system.svg") || existing.img.endsWith("/mystery-man.svg")) {
         sysPatch.img = sys.actorData.img;
       }
+      const curModelFlag = existing.getFlag?.(NS, "sectorModel") ?? existing.flags?.[NS]?.sectorModel;
+      if (!curModelFlag || (upgradeNoneModels && curModelFlag === "none" && SILENCE_REACH_MODEL_BY_KEY[sys.key])) {
+        sysPatch[`flags.${NS}.sectorModel`] = SILENCE_REACH_MODEL_BY_KEY[sys.key] ?? "none";
+      }
       if (sys.key === "twilight_den" && stationJournal) sysPatch["system.journalUuid"] = stationJournal.uuid;
       toUpdate.push(sysPatch);
       // Аккуратно обновляем переименованные звёзды/тела и пиратскую станцию внутри существующего актёра
@@ -1711,26 +2004,64 @@ export async function installSilenceReachSector({ confirm = true } = {}) {
         : null;
       for (const it of existing.items) {
         if (it.type !== "celestialBody") continue;
+        const curBodyModel = it.getFlag?.(NS, "sectorModel") ?? it.flags?.[NS]?.sectorModel;
         if (bpStation && STATION_LEGACY_NAMES.includes(it.name)) {
           const stSys = foundry.utils.deepClone(bpStation.system);
           // Сохраняем существующий parentId (звезду актёра), чтобы орбита не порвалась!
           stSys.parentId = it.system.parentId || existing.items.find(x => x.system?.bodyType === "star")?.id || "";
+          const canonStationModel = SILENCE_REACH_BODY_MODEL_BY_NAME[STATION_NAME];
           itemUps.push({
             _id: it.id,
             name: STATION_NAME,
             img: HOOK_ART.exterior,
             system: stSys,
-            ...(stationJournal ? { [`flags.${NS}.journalUuid`]: stationJournal.uuid } : {})
+            ...(stationJournal ? { [`flags.${NS}.journalUuid`]: stationJournal.uuid } : {}),
+            ...(!curBodyModel && canonStationModel ? { [`flags.${NS}.sectorModel`]: canonStationModel } : {})
           });
-        } else if (itemRenames[it.name]) {
-          const patch = { _id: it.id, name: itemRenames[it.name] };
-          if (!it.img || /^icons\/svg\/|assets\/map-icons\//i.test(it.img)) patch.img = resolveCelestialBodyIcon(it);
-          itemUps.push(patch);
-        } else if (!it.img || /^icons\/svg\/|assets\/map-icons\//i.test(it.img)) {
-          itemUps.push({ _id: it.id, img: resolveCelestialBodyIcon(it) });
+        } else {
+          const targetName = itemRenames[it.name] || it.name;
+          const canonModel = SILENCE_REACH_BODY_MODEL_BY_NAME[targetName];
+          const patch = { _id: it.id };
+          let changed = false;
+          if (itemRenames[it.name]) {
+            patch.name = targetName;
+            changed = true;
+          }
+          if (!it.img || /^icons\/svg\/|assets\/map-icons\//i.test(it.img)) {
+            patch.img = resolveCelestialBodyIcon(it);
+            changed = true;
+          }
+          if (canonModel && (!curBodyModel || curBodyModel === "none" || (upgradeNoneModels && curBodyModel !== canonModel))) {
+            patch[`flags.${NS}.sectorModel`] = canonModel;
+            changed = true;
+          }
+          if (changed) itemUps.push(patch);
         }
       }
       if (itemUps.length) await existing.updateEmbeddedDocuments("Item", itemUps);
+      // Досоздаём недостающие небесные тела и станции при обновлении существующего сектора
+      const existingNames = new Set(existing.items.filter(i => i.type === "celestialBody").map(i => itemRenames[i.name] || i.name));
+      const existingStars = existing.items.filter(i => i.type === "celestialBody" && i.system?.bodyType === "star");
+      const bpStars = sys.actorData.items.filter(i => i.type === "celestialBody" && i.system?.bodyType === "star");
+      const starIdMap = new Map();
+      bpStars.forEach((bs, idx) => {
+        const matchStar = existingStars.find(es => (itemRenames[es.name] || es.name) === bs.name) || existingStars[idx] || existingStars[0];
+        if (bs._id && matchStar?.id) starIdMap.set(bs._id, matchStar.id);
+      });
+      const itemCreates = [];
+      for (const bpIt of sys.actorData.items) {
+        if (bpIt.type !== "celestialBody") continue;
+        if (existingNames.has(bpIt.name)) continue;
+        const clone = foundry.utils.deepClone(bpIt);
+        delete clone._id;
+        if (clone.system?.parentId && starIdMap.has(clone.system.parentId)) {
+          clone.system.parentId = starIdMap.get(clone.system.parentId);
+        } else if (!clone.system?.parentId && clone.system?.bodyType !== "star" && existingStars[0]?.id) {
+          clone.system.parentId = existingStars[0].id;
+        }
+        itemCreates.push(clone);
+      }
+      if (itemCreates.length) await existing.createEmbeddedDocuments("Item", itemCreates);
     } else {
       const actorPayload = foundry.utils.deepClone(sys.actorData);
       if (sys.key === "twilight_den" && stationJournal) {
@@ -1828,6 +2159,9 @@ export async function installSilenceReachSector({ confirm = true } = {}) {
     pos,
     flags,
     ships,
+    visual: { ...SILENCE_REACH_VISUAL },
+    eras: DEFAULT_ERAS_M41_M42.map(e => ({ ...e })),
+    activeEra: "m42",
     plan: null,
     jump: null
   };
@@ -1843,6 +2177,21 @@ export async function installSilenceReachSector({ confirm = true } = {}) {
   D.view = fitViewRect(nextAtlas);
   CB.refresh();
 
-  ui.notifications?.info(`Сектор «${SECTOR_NAME}» обновлён: ${Object.keys(pos).length} систем, ${bp.subsectors.length} субсектора, ${routes.length} варп-маршрутов, ${stationScenes.length} сцен и ${stationNpcs.length} NPC «${STATION_NAME}».`);
+  ui.notifications?.info(`Сектор «${SECTOR_NAME}» обновлён: ${Object.keys(pos).length} систем, ${bp.subsectors.length} субсектора, ${routes.length} варп-маршрутов, ${stationScenes.length + (sectorScene ? 1 : 0)} сцен и ${stationNpcs.length} NPC «${STATION_NAME}».`);
   return nextAtlas;
+}
+
+/**
+ * Идемпотентная авто-синхронизация сектора «Предел Безмолвия» в существующем мире (например `test1`)
+ * без диалогов и потерь: прописывает новые Meshy-модели, палитру, эпохи и обновляет 4K-сцену.
+ */
+export async function syncSilenceReachInWorld() {
+  if (!globalThis.game?.user?.isGM) return { skipped: true };
+  const env = rawEnvelope();
+  const entries = listAtlasEntries(env, { isGM: true });
+  const srEntry = entries.find(e => e.presetKey === "silence-reach" || e.name === SECTOR_NAME);
+  const hasActor = Boolean(globalThis.game.actors?.some?.(a => a.type === "starSystem" && a.system?.sector === SECTOR_NAME));
+  if (!srEntry && !hasActor) return { skipped: true };
+  await installSilenceReachSector({ confirm: false, upgradeNoneModels: true });
+  return { synced: true };
 }

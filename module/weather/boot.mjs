@@ -61,7 +61,8 @@ export async function patchSceneWeatherEnv(scene, patch = {}) {
   }
   await c.write(next);
   clearCanvasWeatherPreview();
-  refreshCanvasWeather();
+  // c.write(next) уже запускает updateScene → scheduleRefreshCanvasWeather() (коалесцируется в 1 кадр).
+  scheduleRefreshCanvasWeather();
   try { globalThis.Hooks?.callAll?.("warhammerDbc.sceneNexusRefresh"); } catch { /* ignore */ }
   return next;
 }
@@ -80,16 +81,18 @@ export async function createOrAttachShelterRegion(scene, { openSheet = true } = 
   const selected = globalThis.canvas?.regions?.controlled?.[0]?.document || null;
   if (selected) {
     const already = [...(selected.behaviors || [])].some(b => !b.disabled && b.type === SHELTER_BEHAVIOR_TYPE);
-    if (!already) {
-      await selected.createEmbeddedDocuments("RegionBehavior", [{
-        name: "Укрытие от погоды",
-        type: SHELTER_BEHAVIOR_TYPE,
-        system: { suppressVisual: true, suppressPenalties: true, suppressDarkness: false, radShield: 0 }
-      }]);
-      refreshCanvasWeatherShelters();
-      globalThis.ui?.notifications?.info?.(`К региону «${selected.name}» добавлено укрытие от погоды.`);
+    if (already) {
+      globalThis.ui?.notifications?.info?.(`У региона «${selected.name}» уже есть укрытие от погоды.`);
       return selected;
     }
+    await selected.createEmbeddedDocuments("RegionBehavior", [{
+      name: "Укрытие от погоды",
+      type: SHELTER_BEHAVIOR_TYPE,
+      system: { suppressVisual: true, suppressPenalties: true, suppressDarkness: false, radShield: 0 }
+    }]);
+    refreshCanvasWeatherShelters();
+    globalThis.ui?.notifications?.info?.(`К региону «${selected.name}» добавлено укрытие от погоды.`);
+    return selected;
   }
 
   const gs = Number(sc.grid?.size) || 100;
@@ -145,8 +148,33 @@ function _weatherAttackCtxProvider(actor, weapon, ctx, res) {
 function _isOnCurrentScene(doc) {
   const curId = globalThis.canvas?.scene?.id;
   if (!curId || !doc) return false;
-  const scId = doc.parent?.id || doc.scene?.id || doc.region?.parent?.id || "";
+  // Для RegionBehavior: doc.parent — это RegionDocument, а не Scene; проверяем scene/region.parent первыми.
+  const scId = doc.scene?.id
+    || doc.region?.parent?.id
+    || (doc.parent?.documentName === "Scene" ? doc.parent.id : doc.parent?.parent?.id)
+    || "";
   return scId === curId;
+}
+
+let _weatherRefreshRaf = 0;
+function scheduleRefreshCanvasWeather() {
+  if (typeof requestAnimationFrame !== "function") {
+    refreshCanvasWeather();
+    return;
+  }
+  if (_weatherRefreshRaf) return;
+  _weatherRefreshRaf = requestAnimationFrame(() => {
+    _weatherRefreshRaf = 0;
+    refreshCanvasWeather();
+  });
+}
+
+function _regionHasWeatherShelter(regionDoc) {
+  if (!regionDoc?.behaviors) return false;
+  for (const b of regionDoc.behaviors) {
+    if (b?.type === SHELTER_BEHAVIOR_TYPE || b?.type === "suppressWeather") return true;
+  }
+  return false;
 }
 
 export function registerWeatherSystem() {
@@ -192,8 +220,14 @@ export function registerWeatherSystem() {
   if (!Hooks?.on) return;
 
   Hooks.on("canvasReady", () => refreshCanvasWeather());
-  Hooks.on("canvasTearDown", () => teardownCanvasWeather());
-  Hooks.on("warhammerDbc.sceneNexusRefresh", () => refreshCanvasWeather());
+  Hooks.on("canvasTearDown", () => {
+    if (_weatherRefreshRaf && typeof cancelAnimationFrame === "function") {
+      cancelAnimationFrame(_weatherRefreshRaf);
+      _weatherRefreshRaf = 0;
+    }
+    teardownCanvasWeather();
+  });
+  Hooks.on("warhammerDbc.sceneNexusRefresh", () => scheduleRefreshCanvasWeather());
   Hooks.on("warhammerDbc.weatherShelterChanged", () => scheduleCanvasWeatherShelters());
   Hooks.on("warhammerDbc.weatherPenaltiesChanged", () => {
     import("../apps/environment.mjs").then(m => m.refreshEnvironment?.()).catch(() => {});
@@ -212,7 +246,7 @@ export function registerWeatherSystem() {
       );
       if (!relevant) return;
     }
-    refreshCanvasWeather();
+    scheduleRefreshCanvasWeather();
   });
 
   const onRegionChange = (doc) => {
@@ -232,10 +266,12 @@ export function registerWeatherSystem() {
   Hooks.on("updateRegion", onRegionChange);
   Hooks.on("deleteRegion", onRegionChange);
   Hooks.on("drawRegion", (region) => {
-    if (region?.document && _isOnCurrentScene(region.document)) scheduleCanvasWeatherShelters();
+    if (region?.document && _isOnCurrentScene(region.document) && _regionHasWeatherShelter(region.document)) {
+      scheduleCanvasWeatherShelters();
+    }
   });
   Hooks.on("refreshRegion", (region, flags) => {
-    if (!region?.document || !_isOnCurrentScene(region.document)) return;
+    if (!region?.document || !_isOnCurrentScene(region.document) || !_regionHasWeatherShelter(region.document)) return;
     if (!flags || flags.refreshGeometry || flags.refreshShapes || flags.refreshVisibility || flags.refreshState) {
       scheduleCanvasWeatherShelters();
     }

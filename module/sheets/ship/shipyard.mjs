@@ -90,23 +90,30 @@ export const ShipyardMixin = {
           <button type="button" data-yd-install="${r.id}" data-tooltip="${replaceId ? "Поставить вместо текущего" : "Установить на корабль"}"><i class="fa-solid fa-plus"></i></button></div>`).join("")
         || `<div class="yd-none">Подходящих узлов нет.</div>`;
       list.querySelectorAll("[data-yd-install]").forEach(b => b.addEventListener("click", async () => {
-        if (!this.isEditable) return;
-        const doc = await pack.getDocument(b.dataset.ydInstall); if (!doc) return;
-        const data = doc.toObject();
-        delete data._id;
-        delete data.folder;
-        delete data.sort;
-        const old = replaceId ? this.actor.items.get(replaceId) : (kind === "hull" ? this.actor.items.find(i => i.type === "component" && i.system.kind === "hull") : null);
-        if (kind === "weapon") data.system.weapon = { ...(data.system.weapon || {}), arc: arc || old?.system?.weapon?.arc || "" };
-        const [it] = await this.actor.createEmbeddedDocuments("Item", [data]);
-        if (old) await old.delete();
-        // При установке первого корпуса инициализируем текущую Прочность до максимума корпуса.
-        if (kind === "hull" && (!old || (Number(this.actor.system?.hullIntegrity?.value) || 0) <= 0)) {
-          const hiMax = Number(data.system?.hull?.hullIntegrity) || 0;
-          if (hiMax > 0) await this.actor.update({ "system.hullIntegrity.value": hiMax });
+        if (!this.isEditable || this._ydInstalling || b.disabled) return;
+        this._ydInstalling = true;
+        b.disabled = true;
+        try {
+          const doc = await pack.getDocument(b.dataset.ydInstall); if (!doc) return;
+          const data = doc.toObject();
+          delete data._id;
+          delete data.folder;
+          delete data.sort;
+          const old = replaceId ? this.actor.items.get(replaceId) : (kind === "hull" ? this.actor.items.find(i => i.type === "component" && i.system.kind === "hull") : null);
+          if (kind === "weapon") data.system.weapon = { ...(data.system.weapon || {}), arc: arc || old?.system?.weapon?.arc || "" };
+          const [it] = await this.actor.createEmbeddedDocuments("Item", [data]);
+          if (old) await old.delete();
+          // При установке первого корпуса инициализируем текущую Прочность до максимума корпуса.
+          if (kind === "hull" && (!old || (Number(this.actor.system?.hullIntegrity?.value) || 0) <= 0)) {
+            const hiMax = Number(data.system?.hull?.hullIntegrity) || 0;
+            if (hiMax > 0) await this.actor.update({ "system.hullIntegrity.value": hiMax });
+          }
+          this._bpSel = it ? { t: "node", id: it.id } : null;
+          this.render(false);
+        } finally {
+          this._ydInstalling = false;
+          b.disabled = false;
         }
-        this._bpSel = it ? { t: "node", id: it.id } : null;
-        this.render(false);
       }));
     };
     box._ydCandAc?.abort();

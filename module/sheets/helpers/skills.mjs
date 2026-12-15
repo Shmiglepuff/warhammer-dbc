@@ -4,7 +4,7 @@
 import { CHARACTERISTICS, SKILL_RANKS, APTITUDES, aptitudeKey } from "../../constants/characteristics.mjs";
 import { SKILLS_DEF, GROUP_SKILLS_DEF }                         from "../../constants/skills.mjs";
 import { aptitudeCat, charAptitudeSet }                         from "../../constants/advancement.mjs";
-import { activeRows, pathSkillStatus, friendlier }              from "../../constants/aeldari-path-engine.mjs";
+import { activeRows, pathSkillStatus, friendlier }              from "../../constants/aeldari-path-rules-lite.mjs";
 import { gearNameRu }                                           from "../../constants/gear-localization.mjs";
 import { skillCatFor }                                          from "./skill-affinity.mjs";
 

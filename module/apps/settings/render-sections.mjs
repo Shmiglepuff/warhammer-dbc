@@ -254,15 +254,15 @@ export function renderRulesSection(values, { isGM }) {
         <span class="whs-group-pill">Включаются отдельно · без перезагрузки</span>
       </div>
       ${isGM ? renderPresetStrip("houserules", values, { title: "Быстрый профиль хоумрулов", locked: !isGM }) : ""}
-      <h4 class="whs-subgroup-title" style="margin:10px 0 6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.78">Усиление Астартес</h4>
+      <h4 class="whs-subgroup-title">Усиление Астартес</h4>
       <div class="whs-list">
         ${hrAstartes.map(renderItem).join("")}
       </div>
-      <h4 class="whs-subgroup-title" style="margin:12px 0 6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.78">Дополнения «Адептус Тяпляпус» (Предсказания и Силовая броня)</h4>
+      <h4 class="whs-subgroup-title">Дополнения «Адептус Тяпляпус» (Предсказания и Силовая броня)</h4>
       <div class="whs-list">
         ${hrExtra.map(renderItem).join("")}
       </div>
-      <h4 class="whs-subgroup-title" style="margin:12px 0 6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.78">Дополнительные библиотеки (Хоумрулы)</h4>
+      <h4 class="whs-subgroup-title">Дополнительные библиотеки (Хоумрулы)</h4>
       <div class="whs-list">
         ${hrContent.map(renderItem).join("")}
       </div>

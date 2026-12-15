@@ -103,10 +103,17 @@ export function bindWeaponPropEffectHandlers(html) {
   html.querySelectorAll(".wh-wprop-apply-btn").forEach(btn => {
     btn.addEventListener("click", async (ev) => {
       ev.preventDefault();
-      const msgId = ev.currentTarget.closest?.("[data-message-id]")?.dataset?.messageId
-        || html?.dataset?.messageId
-        || "";
-      await _applyWeaponPropEffect(ev.currentTarget.dataset, { attackMessageId: msgId });
+      const el = ev.currentTarget;
+      if (el.dataset.busy === "1") return;
+      el.dataset.busy = "1";
+      try {
+        const msgId = el.closest?.("[data-message-id]")?.dataset?.messageId
+          || html?.dataset?.messageId
+          || "";
+        await _applyWeaponPropEffect(el.dataset, { attackMessageId: msgId });
+      } finally {
+        delete el.dataset.busy;
+      }
     });
   });
 }
@@ -274,7 +281,9 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
       effMod = -(ratingVal * 10);
     } else if (kind === "grav") {
       const sz = Number(actor.system.sizeTotal ?? actor.system.size) || 0;
-      const bodyAP = Number(actor.system.absorption?.armorOnly?.body) || 0;
+      const bodyAP = actor.type === "vehicle"
+        ? (Number(actor.system.armor?.front ?? actor.system.armor?.side) || 0)
+        : (Number(actor.system.absorption?.armorOnly?.body) || 0);
       effMod += -(20 * sz) - (3 * bodyAP);
     }
     const fatPen = actor.type === "vehicle" ? 0 : evaluateFatiguePenalty(actor, effChar).penalty;
@@ -294,11 +303,13 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
         : `<span class="roll-failure">Провал (${deg} ст.) — эффект наложен</span>`}</div>`;
   }
 
-  // Состояния при провале
+  // Состояния при провале (на технику пехотные состояния Prone/Helpless/Pinned не пишутся)
   const conditionsToApply = [];
-  if (kind === "grav") conditionsToApply.push(["prone", false], ["helpless", false]);
-  else if (kind === "monofilament") conditionsToApply.push(["pinned", false], ["helpless", false]);
-  else if (condition) conditionsToApply.push([condition, true]);
+  if (actor.type !== "vehicle") {
+    if (kind === "grav") conditionsToApply.push(["prone", false], ["helpless", false]);
+    else if (kind === "monofilament") conditionsToApply.push(["pinned", false], ["helpless", false]);
+    else if (condition) conditionsToApply.push([condition, true]);
+  }
 
   let appliedNote = "";
   if (!resisted && conditionsToApply.length) {

@@ -45,6 +45,7 @@ export const ShipHangarCraftMixin = {
   async _craftAdvanceTurn() {
     const craft = this.actor.items.filter(i => i.type === "smallCraft");
     const upd = []; const notes = []; const del = [];
+    const twinQtyAdded = new Map();
     for (const i of craft) {
       const s = i.system; const fuel = CRAFT_FUEL[s.craftKind] || 4;
       const safeName = esc(i.name);
@@ -55,11 +56,13 @@ export const ShipHangarCraftMixin = {
         else if (t >= fuel) { notes.push(`${safeName}: возвращается (топливо ${t}/${fuel}).`); }
         upd.push(u);
       } else if (s.state === "rearming") {
-        // Перевооружена → на борт. Сливаем в существующую stored-стопку того же типа/силы.
+        // Перевооружена → на борт. Сливаем в существующую stored-стопку того же типа/силы (пачкой в upd).
         const twin = craft.find(o => o.id !== i.id && o.name === i.name && o.system.state === "stored"
           && (o.system.strength || "full") === (s.strength || "full") && !del.includes(o.id));
         if (twin) {
-          await twin.update({ "system.qty": (Number(twin.system.qty) || 1) + (Number(s.qty) || 1) });
+          const prev = twinQtyAdded.get(twin.id) || { twin, delta: 0 };
+          prev.delta += (Number(s.qty) || 1);
+          twinQtyAdded.set(twin.id, prev);
           del.push(i.id);
           notes.push(`${safeName}: перевооружена и объединена на борту.`);
         } else {
@@ -67,6 +70,9 @@ export const ShipHangarCraftMixin = {
           notes.push(`${safeName}: перевооружена и готова на борту.`);
         }
       }
+    }
+    for (const { twin, delta } of twinQtyAdded.values()) {
+      upd.push({ _id: twin.id, "system.qty": (Number(twin.system.qty) || 1) + delta });
     }
     if (upd.length) await this.actor.updateEmbeddedDocuments("Item", upd);
     if (del.length) await this.actor.deleteEmbeddedDocuments("Item", del);

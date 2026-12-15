@@ -165,9 +165,17 @@ body.wh-anim-off #pause *, body.wh-anim-off #pause::before { animation: none !im
 @media (prefers-reduced-motion: reduce) { #pause * { animation: none !important; } }
 
 /* ═══════════════════ ОКНО «ТЕМА ИНТЕРФЕЙСА» ═══════════════════ */
-#wh-theme-menu .window-content { padding: 16px 18px; }
+#wh-theme-menu > .window-content {
+  padding: 16px 18px;
+  background:
+    radial-gradient(ellipse at 50% -10%, color-mix(in srgb, var(--cs-acc, var(--u-acc)) 12%, transparent), transparent 58%),
+    linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-0, var(--u-bg)) 52%, transparent), color-mix(in srgb, var(--cs-bg-0, var(--u-bg)) 86%, transparent)),
+    var(--cs-canvas-url) center / cover no-repeat;
+  color: var(--cs-ink, var(--u-text));
+  font-family: var(--cs-f-ui, var(--u-font));
+}
 .wtm-root { display: flex; flex-direction: column; gap: 16px; }
-.wtm-lead { margin: 0; color: var(--u-dim); opacity: .92; line-height: 1.4; }
+.wtm-lead { margin: 0; color: var(--cs-muted, var(--u-dim)); opacity: .94; line-height: 1.4; font-size: calc(13px + var(--wfz, 0px)); }
 .wtm-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .wtm-card { all: unset; box-sizing: border-box; cursor: pointer; position: relative; display: flex; flex-direction: column; border: 2px solid transparent; border-radius: 4px; overflow: hidden; background-size: cover; background-position: center right; transition: transform .15s, border-color .15s, box-shadow .15s; }
 .wtm-card:hover { transform: translateY(-2px); }
@@ -195,17 +203,20 @@ body.wh-anim-off #pause *, body.wh-anim-off #pause::before { animation: none !im
   opacity: 0.2;
 }
 .wtm-imperium {
-  background: linear-gradient(155deg, #0b2418 0%, #05110b 100%);
-  color: #e4faee; border-color: #1e5c40;
+  --wtm-i: var(--wtm-imp-acc, #4dffa6);
+  --wtm-ib: var(--wtm-imp-bg, #06150e);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--wtm-i) 16%, var(--wtm-ib)) 0%, color-mix(in srgb, var(--wtm-ib) 82%, #000) 100%);
+  color: color-mix(in srgb, var(--wtm-i) 14%, #f4efe2);
+  border-color: color-mix(in srgb, var(--wtm-i) 48%, #101612);
 }
 .wtm-imperium::before {
   background-image: url("../../assets/themes/banner-imperium.webp");
-  filter: sepia(0.45) hue-rotate(85deg) saturate(0.85);
+  filter: sepia(0.32) saturate(0.85);
 }
 .wtm-imperium .wtm-bar { background: linear-gradient(180deg, #5a4319, #dcbb72 18%, #b38e48 70%, #4e3a16); color: #1b1306; font-family: "WH Forum", serif; font-weight: 700; }
-.wtm-imperium .wtm-sigil { background: #4dffa6; -webkit-mask-image: url("../../assets/aquila-white.png"); mask-image: url("../../assets/aquila-white.png"); height: 30px; }
-.wtm-imperium.on { border-color: #4dffa6; box-shadow: 0 0 22px -4px #4dffa6; }
-.wtm-imperium .wtm-on { color: #7effbe; border: 1px solid rgba(77, 255, 166, .45); }
+.wtm-imperium .wtm-sigil { background: var(--wtm-i); -webkit-mask-image: url("../../assets/aquila-white.png"); mask-image: url("../../assets/aquila-white.png"); height: 30px; }
+.wtm-imperium.on { border-color: var(--wtm-i); box-shadow: 0 0 22px -4px var(--wtm-i); }
+.wtm-imperium .wtm-on { color: color-mix(in srgb, var(--wtm-i) 82%, #fff); border: 1px solid color-mix(in srgb, var(--wtm-i) 52%, transparent); }
 .wtm-chaos {
   --wtm-c: var(--wtm-chaos-acc, #e2412f);
   background: linear-gradient(155deg, color-mix(in srgb, var(--wtm-c) 14%, #1a0b09) 0%, #0e0505 100%);
@@ -234,28 +245,28 @@ body.wh-anim-off #pause *, body.wh-anim-off #pause::before { animation: none !im
 .wtm-night.on { border-color: #c82832; box-shadow: 0 0 22px -4px #c82832; }
 .wtm-night .wtm-on { color: #ff6b74; border: 1px solid rgba(200, 40, 50, .55); }
 .wtm-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.wtm-k { flex: 0 0 170px; font-size: 12px; font-family: var(--u-font); letter-spacing: .16em; text-transform: uppercase; color: var(--u-dim); }
+.wtm-k { flex: 0 0 170px; font-size: calc(12px + var(--wfz, 0px)); font-family: var(--cs-f-ui, var(--u-font)); letter-spacing: .16em; text-transform: uppercase; color: var(--cs-muted, var(--u-dim)); }
 .wtm-gods { display: flex; gap: 6px; flex-wrap: wrap; }
 .wtm-god {
-  display: inline-flex; align-items: center; gap: 6px; width: auto; min-height: 34px; padding: 0 12px;
-  border-radius: 18px; background: var(--u-bg2); border: 1px solid var(--u-line); color: var(--u-text);
-  font-family: var(--u-font); font-size: 13px; letter-spacing: .04em; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; width: auto; min-height: 32px; padding: 0 11px;
+  border-radius: 3px; background: var(--cs-bg-1, var(--u-bg2)); border: 1px solid color-mix(in srgb, var(--cs-rim, var(--u-line)) 55%, transparent); color: var(--cs-ink-hi, var(--u-text));
+  font-family: var(--cs-f-ui, var(--u-font)); font-size: calc(13px + var(--wfz, 0px)); letter-spacing: .04em; cursor: pointer;
   transition: border-color .15s, background .15s, box-shadow .15s, color .15s;
 }
 .wtm-god:hover {
-  border-color: var(--wtm-g, var(--u-acc-hi, var(--u-acc)));
-  background: color-mix(in srgb, var(--wtm-g, var(--u-acc)) 14%, var(--u-bg2));
-  color: var(--wtm-g, var(--u-acc-hi, var(--u-acc)));
+  border-color: var(--wtm-g, var(--cs-acc-hi, var(--u-acc-hi, var(--u-acc))));
+  background: color-mix(in srgb, var(--wtm-g, var(--cs-acc, var(--u-acc))) 15%, var(--cs-bg-1, var(--u-bg2)));
+  color: var(--wtm-g, var(--cs-acc-hi, var(--u-acc-hi, var(--u-acc))));
 }
 .wtm-god i { width: 12px; height: 12px; border-radius: 50%; flex: 0 0 auto; }
 .wtm-god.on {
-  border-color: var(--wtm-g, var(--u-acc-hi, var(--u-acc)));
-  background: color-mix(in srgb, var(--wtm-g, var(--u-acc)) 18%, var(--u-bg2));
-  box-shadow: 0 0 0 1px var(--wtm-g, var(--u-acc-hi, var(--u-acc))), 0 0 12px -3px var(--wtm-g, var(--u-glow));
+  border-color: var(--wtm-g, var(--cs-acc-hi, var(--u-acc-hi, var(--u-acc))));
+  background: color-mix(in srgb, var(--wtm-g, var(--cs-acc, var(--u-acc))) 20%, var(--cs-bg-1, var(--u-bg2)));
+  box-shadow: inset 0 -2px 0 var(--wtm-g, var(--cs-acc-hi, var(--u-acc-hi, var(--u-acc)))), 0 0 12px -3px var(--wtm-g, var(--cs-glow, var(--u-glow)));
   color: #fff;
 }
-.wtm-row input[type="range"] { flex: 1; min-width: 160px; accent-color: var(--u-acc-hi, var(--u-acc)); }
-.wtm-vol { width: 44px; text-align: right; font-family: var(--wf-data, monospace); color: var(--u-text); }
+.wtm-row input[type="range"] { flex: 1; min-width: 160px; accent-color: var(--cs-acc-hi, var(--u-acc-hi, var(--u-acc))); }
+.wtm-vol { width: 44px; text-align: right; font-family: var(--cs-f-num, var(--wf-data, monospace)); color: var(--cs-ink-hi, var(--u-text)); }
 .wtm-test { width: auto; padding: 0 12px; }
 
 /* ═══════════ ЛИСТЫ: вертикальная рейка вкладок вместо обрезанного ряда ═══════════

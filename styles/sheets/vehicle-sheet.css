@@ -145,6 +145,9 @@
 .warhammer-dbc .veh-trait-benefit { grid-column: 1; font-size: 0.76em; font-style: italic; color: var(--wh-panel-mid); line-height: 1.25; }
 .warhammer-dbc .veh-trait-del { grid-column: 2; grid-row: 1 / span 2; align-self: center; cursor: pointer; color: var(--wh-red); padding: 0 4px; }
 .warhammer-dbc .veh-trait-del:hover { color: #ffffff; background: var(--wh-red); border-radius: 3px; }
+/* Аккордеоны <details> черт и снаряжения не должны ложиться рядом с телом */
+.warhammer-dbc details.veh-accordion.veh-gear-row,
+.warhammer-dbc details.veh-accordion.veh-trait-row { display: block; padding: 0; }
 
 /* ── Огонь (быстрые кнопки орудий на Обзоре) ── */
 .warhammer-dbc .veh-firebar { display: flex; flex-direction: column; gap: 4px; }
@@ -203,21 +206,16 @@
    панелей, свечение, шкала Структуры, стилизация вкладок/кнопок.
 ═══════════════════════════════════════════════════════════════ */
 .warhammer-dbc.vehicle-sheet {
-  --cg: var(--wh-accent, var(--c-4dffa6)); --cg-dim: var(--wh-border-light, var(--c-2f9e6a));
-  --cg-line: var(--wh-border, var(--c-1f6f4a)); --cg-fire: var(--c-ffb84d); --cg-red: var(--wh-red, #ff6b6b);
-  font-family: var(--wf-data, "Consolas","Lucida Console","Courier New",monospace);
+  --cg: var(--cs-acc, var(--wh-accent, #5bf0a8)); --cg-dim: var(--cs-rim, var(--wh-border-light, #c49c4e));
+  --cg-line: var(--cs-line, var(--wh-border, rgba(196, 156, 78, 0.34))); --cg-fire: var(--wh-warn, #f0b84c); --cg-red: var(--wh-fail, #ff7a7a);
+  font-family: var(--cs-f-ui, var(--wf-label, sans-serif));
 }
 .warhammer-dbc.vehicle-sheet input,
 .warhammer-dbc.vehicle-sheet select,
 .warhammer-dbc.vehicle-sheet textarea,
 .warhammer-dbc.vehicle-sheet button { font-family: inherit; }
 
-/* CRT-строки поверх тела листа (эффект экрана, не скроллятся) */
 .warhammer-dbc.vehicle-sheet .sheet-body { position: relative; }
-.warhammer-dbc.vehicle-sheet .sheet-body::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 3; opacity: 0.4;
-  background: repeating-linear-gradient(0deg, rgba(var(--cr-4dffa6), 0.03) 0 1px, transparent 1px 3px);
-}
 
 /* ── Шапка: рамка портрета + свечение имени ── */
 .warhammer-dbc.vehicle-sheet .veh-portrait-frame {

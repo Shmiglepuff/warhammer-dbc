@@ -8,9 +8,10 @@ import {
   D, RT, CB, editing, findShape, atlasRaw, atlasSize, fitViewRect, mergedProtectorateAtlas
 } from "./state-storage.mjs";
 import { ptsAttr, dist, inPoly, smoothPath, placeArea, bbox, hashStr } from "./geometry.mjs";
+import { computeArcLabelGeometry } from "./overlay2d/primitives.mjs";
 import { getProtEng } from "./protectorate-tab.mjs";
 import {
-  STAR_SCALE, STAR_BRIGHT, ZONE_ART, WARPSTORM_VARIANTS, NEBULA_VARIANTS, XENOS_VARIANTS, TERRITORY_VARIANTS, ROLE_ART, MAP_ART, starAnimUrl,
+  STAR_SCALE, STAR_BRIGHT, ZONE_ART, WARPSTORM_VARIANTS, NEBULA_VARIANTS, XENOS_VARIANTS, TERRITORY_VARIANTS, ROLE_ART, MAP_ART, SILENCE_REACH_BG,
   svgScale, routeCurve, warpRoutePaths, sampleRouteBoxes, astrolabeAvoidBoxes, buildMapBackdrop, applyMapParallax
 } from "./map-backdrop.mjs";
 
@@ -121,6 +122,7 @@ export function renderMap(el, ctx) {
   svg.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`);
   const baseView = fitViewRect(A);
   const k = svgScale(svg, baseView);
+  RT.lastSvgK = k;
   svg.style.setProperty("--k", k);
   const isGM = game.user.isGM, ed = editing();
   const sel = D.sel || {};
@@ -131,7 +133,8 @@ export function renderMap(el, ctx) {
   const { w: cw, h: ch } = atlasSize(A);
   const visSectors = A.sectors.filter(vis);
   const visSubs = A.subsectors.filter(vis);
-  const backdrop = buildMapBackdrop(cw, ch, k, visSectors, visSubs);
+  const isSilenceReach = Boolean(A.sectors?.some(sc => sc.name === "Предел Безмолвия") || ctx.sectorName === "Предел Безмолвия");
+  const backdrop = buildMapBackdrop(cw, ch, k, visSectors, visSubs, isSilenceReach ? { bgImg: SILENCE_REACH_BG, exactFit: true } : {});
   const placed = systems.filter(s => s.pos);
   const keySysIds = new Set(placed.filter(s => s.key || s.capital).map(s => s.id));
   const xenosAnchor = new Map();
@@ -293,21 +296,32 @@ export function renderMap(el, ctx) {
     const parts = [`<circle class="hitc" cx="${x}" cy="${y}" r="${R * 3.4}"/>`];
     if (!s.lost) {
       if (cls === "blackHole") {
-        const bhr = r * 3.75;
+        // Чистая векторная чёрная дыра (0 анимированных WebP в SVG — никакого мерцания декодера Chromium)
+        const bhCoreR = r * 1.48;
         parts.push(`<circle class="halo bh-lens" cx="${x}" cy="${y}" r="${(r * 6.0).toFixed(1)}" fill="url(#sxBhLens)"/>`);
-        parts.push(`<ellipse class="sx-bh-ring" cx="${x}" cy="${y}" rx="${(r * 4.05).toFixed(1)}" ry="${(r * 1.24).toFixed(1)}" transform="rotate(-16 ${x} ${y})"/>`);
-        parts.push(`<image class="bh-art" href="${starAnimUrl("blackHole")}" x="${(x - bhr).toFixed(1)}" y="${(y - bhr).toFixed(1)}" width="${(bhr * 2).toFixed(1)}" height="${(bhr * 2).toFixed(1)}" preserveAspectRatio="xMidYMid meet"/>`);
+        parts.push(`<ellipse class="sx-bh-ring bh-ring-outer" cx="${x}" cy="${y}" rx="${(r * 4.25).toFixed(1)}" ry="${(r * 1.38).toFixed(1)}" transform="rotate(-16 ${x} ${y})"/>`);
+        parts.push(`<circle class="bh-photon" cx="${x}" cy="${y}" r="${(bhCoreR * 1.24).toFixed(1)}"/>`);
+        parts.push(`<circle class="bh-core" cx="${x}" cy="${y}" r="${bhCoreR.toFixed(1)}"/>`);
+        parts.push(`<ellipse class="sx-bh-ring" cx="${x}" cy="${y}" rx="${(r * 3.85).toFixed(1)}" ry="${(r * 1.12).toFixed(1)}" transform="rotate(-16 ${x} ${y})"/>`);
       } else {
+        // Чёткие векторные светила без 24-кадровых WebP-декодеров: 60 FPS, 0 «гипноденса» и пропаданий
         const isExotic = cls === "pulsar" || cls === "neutronStar" || cls === "protostar";
-        const sr = r * (isExotic ? 2.65 : STAR_BRIGHT.has(cls) ? 2.38 : 2.16) * (isKey ? 1.08 : 1);
-        const haloR = r * (isKey ? 6.5 : STAR_BRIGHT.has(cls) ? 5.8 : 4.6);
+        const sr = r * (isExotic ? 1.56 : STAR_BRIGHT.has(cls) ? 1.48 : 1.34) * (isKey ? 1.10 : 1);
+        const haloR = r * (isKey ? 6.4 : STAR_BRIGHT.has(cls) ? 5.6 : 4.5);
         parts.push(`<circle class="halo" cx="${x}" cy="${y}" r="${haloR.toFixed(1)}" fill="url(#sxH-${cls})"/>`);
-        parts.push(`<image class="star-art" href="${starAnimUrl(cls)}" x="${(x - sr).toFixed(1)}" y="${(y - sr).toFixed(1)}" width="${(sr * 2).toFixed(1)}" height="${(sr * 2).toFixed(1)}" preserveAspectRatio="xMidYMid meet"/>`);
+        if (cls === "pulsar" || cls === "neutronStar") {
+          const jLen = r * 3.8;
+          parts.push(`<line class="sx-pulsar-jet" x1="${(x - jLen * 0.62).toFixed(1)}" y1="${(y - jLen * 0.78).toFixed(1)}" x2="${(x + jLen * 0.62).toFixed(1)}" y2="${(y + jLen * 0.78).toFixed(1)}"/>`);
+        }
+        parts.push(`<circle class="star-core" cx="${x}" cy="${y}" r="${sr.toFixed(1)}" fill="url(#sxC-${cls})"/>`);
+        parts.push(`<circle class="star-hot" cx="${x}" cy="${y}" r="${(sr * 0.48).toFixed(1)}"/>`);
         if (s.nStars > 1) {
           const c2 = STAR_COLOR[s.starClasses[1]] ? s.starClasses[1] : cls;
-          const x2 = x + r * 2.15, y2 = y - r * 1.55, sr2 = r * 1.22;
+          const x2 = x + r * 2.15, y2 = y - r * 1.55, sr2 = r * 0.84;
           parts.push(`<line class="sx-star-link" x1="${x}" y1="${y}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`);
-          parts.push(`<image class="star-art star-art-2" href="${starAnimUrl(c2)}" x="${(x2 - sr2).toFixed(1)}" y="${(y2 - sr2).toFixed(1)}" width="${(sr2 * 2).toFixed(1)}" height="${(sr2 * 2).toFixed(1)}" preserveAspectRatio="xMidYMid meet"/>`);
+          parts.push(`<circle class="halo halo-2" cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="${(sr2 * 3.1).toFixed(1)}" fill="url(#sxH-${c2})"/>`);
+          parts.push(`<circle class="star-core star-core-2" cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="${sr2.toFixed(1)}" fill="url(#sxC-${c2})"/>`);
+          parts.push(`<circle class="star-hot" cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="${(sr2 * 0.45).toFixed(1)}"/>`);
         }
       }
     } else {
@@ -504,16 +518,87 @@ export function renderMap(el, ctx) {
   });
   const areaAvoid = [...boxes, ...keyStarHaloBoxes, ...routeAvoidBoxes, ...astrolabeAvoidBoxes(cw, ch, k)];
   const areaSvg = [];
-  const putArea = (cls, name, poly, color, maxFs, minFs, em, data) => {
-    const lab = placeArea(name, poly, areaAvoid, k, maxFs, minFs, em)
-      || placeArea(name, poly, boxes, k, maxFs, minFs, em);
+  const labelArcDefs = [];
+  let activeSvgLabelMeta = null;
+
+  /**
+   * Рисует подпись (субсектор, зона или пометка) в SVG с поддержкой ручного смещения,
+   * изгиба вдоль круговой дуги (`textPath`) и произвольного поворота.
+   */
+  const renderCustomSvgLabel = ({ kind, id, cls, text, x, y, fsPx, color, curve = 0, angle = 0, trackFactor = 0.76, extraStyle = "", ownerText = "", isPointer = false }) => {
+    const estW = Math.max(48 * k, String(text || "").length * fsPx * trackFactor + fsPx * 0.5);
+    const halfW = estW * 0.5;
+    const scaledCurve = (Number(curve) || 0) * k;
+    const ang = Number(angle) || 0;
+    const tr = `translate(${x.toFixed(1)} ${y.toFixed(1)})${Math.abs(ang) >= 0.2 ? ` rotate(${ang.toFixed(1)})` : ""}`;
+    const styleStr = `font-size:${fsPx.toFixed(2)}px;${color ? `--c:${color};` : ""}${extraStyle}`;
+    const dataAttrs = `data-k="${kind}" data-id="${id}" data-lk="${kind}" data-label-drag="1" data-lx="${x.toFixed(1)}" data-ly="${y.toFixed(1)}" data-lw="${estW.toFixed(1)}" data-lcurve="${(Number(curve) || 0).toFixed(1)}" data-langle="${ang.toFixed(1)}"`;
+
+    let inner = "";
+    if (Math.abs(scaledCurve) >= 2 * k && String(text || "").length >= 3) {
+      const absL = Math.min(Math.abs(scaledCurve), halfW * 0.82);
+      const Rarc = (halfW * halfW) / (2 * absL) + absL * 0.5;
+      const endY = scaledCurve > 0 ? absL : -absL;
+      const sweep = scaledCurve > 0 ? 1 : 0;
+      const arcId = `sx-larc-${kind}-${String(id).replace(/[^a-zA-Z0-9_-]/g, "")}`;
+      labelArcDefs.push(`<path id="${arcId}" d="M${(-halfW).toFixed(1)} ${endY.toFixed(1)} A${Rarc.toFixed(1)} ${Rarc.toFixed(1)} 0 0 ${sweep} ${halfW.toFixed(1)} ${endY.toFixed(1)}" fill="none"/>`);
+      inner += `<text class="${cls}" style="${styleStr}" text-anchor="middle" dominant-baseline="central"><textPath href="#${arcId}" startOffset="50%">${esc(text)}</textPath></text>`;
+    } else {
+      if (isPointer && Math.abs(ang) < 2) {
+        const hw = Math.max(46 * k, String(text || "").length * fsPx * 0.38);
+        const ry = 6.5 * k, ds = 2.4 * k;
+        const colStyle = color ? ` style="--lc:${color}"` : "";
+        inner += `<g class="sx-label-deco"${colStyle}>
+          <line class="sx-label-rule" x1="${(-hw).toFixed(1)}" y1="${ry.toFixed(1)}" x2="${hw.toFixed(1)}" y2="${ry.toFixed(1)}"/>
+          <path class="sx-label-pip" d="M${(-hw).toFixed(1)} ${(ry - ds).toFixed(1)}L${(-hw + ds).toFixed(1)} ${ry.toFixed(1)}L${(-hw).toFixed(1)} ${(ry + ds).toFixed(1)}L${(-hw - ds).toFixed(1)} ${ry.toFixed(1)}ZM${hw.toFixed(1)} ${(ry - ds).toFixed(1)}L${(hw + ds).toFixed(1)} ${ry.toFixed(1)}L${hw.toFixed(1)} ${(ry + ds).toFixed(1)}L${(hw - ds).toFixed(1)} ${ry.toFixed(1)}Z"/>
+        </g>`;
+      }
+      inner += `<text class="${cls}" x="0" y="0" text-anchor="middle" dominant-baseline="central" style="${styleStr}">${esc(text)}</text>`;
+    }
+    if (ownerText) {
+      const oFs = (fsPx * 0.72).toFixed(2);
+      inner += `<text class="sx-zone-owner" x="0" y="${(fsPx * 1.05).toFixed(1)}" style="font-size:${oFs}px;${color ? `--c:${color}` : ""}" data-k="${kind}" data-id="${id}">${esc(ownerText)}</text>`;
+    }
+    if (ed && D.tool === "select" && isSel(kind, id)) {
+      activeSvgLabelMeta = { kind, id, x, y, w: estW, curve: Number(curve) || 0, angle: ang };
+    }
+    return `<g class="sx-lbl-wrap" transform="${tr}" ${dataAttrs}>${inner}</g>`;
+  };
+
+  const putArea = (cls, name, obj, color, maxFs, minFs, em, data, defaultCurve = 0) => {
+    const hasCustomPos = Array.isArray(obj.labelPos) && Number.isFinite(Number(obj.labelPos[0])) && Number.isFinite(Number(obj.labelPos[1]));
+    const hasCustomCurve = Number.isFinite(Number(obj.labelCurve));
+    const hasCustomAngle = Number.isFinite(Number(obj.labelAngle)) && Math.abs(Number(obj.labelAngle)) >= 0.2;
+    const curveVal = hasCustomCurve ? Number(obj.labelCurve) : defaultCurve;
+    const angleVal = hasCustomAngle ? Number(obj.labelAngle) : 0;
+    if (hasCustomPos || hasCustomCurve || hasCustomAngle || Math.abs(curveVal) >= 2) {
+      const lab = hasCustomPos ? null : (placeArea(name, obj.poly, areaAvoid, k, maxFs, minFs, em) || placeArea(name, obj.poly, boxes, k, maxFs, minFs, em));
+      const b = bbox(obj.poly);
+      const lx = hasCustomPos ? Number(obj.labelPos[0]) : (lab ? lab.x : (b.x + b.x2) / 2);
+      const ly = hasCustomPos ? Number(obj.labelPos[1]) : (lab ? lab.y : (b.y + b.y2) / 2);
+      const fsPx = lab ? lab.fs : Math.max(minFs * k, Math.min(maxFs * k, ((b.x2 - b.x) * 0.72) / Math.max(4, String(name || "").length * em)));
+      if (lab?.rect) { boxes.push(lab.rect); areaAvoid.push(lab.rect); }
+      areaSvg.push(renderCustomSvgLabel({
+        kind: data.k, id: data.id, cls, text: name, x: lx, y: ly, fsPx, color,
+        curve: curveVal, angle: angleVal, trackFactor: em * 0.82
+      }));
+      return;
+    }
+    const lab = placeArea(name, obj.poly, areaAvoid, k, maxFs, minFs, em)
+      || placeArea(name, obj.poly, boxes, k, maxFs, minFs, em);
     if (!lab) return;
     boxes.push(lab.rect);
     areaAvoid.push(lab.rect);
-    areaSvg.push(`<text class="${cls}" x="${lab.x}" y="${lab.y}" style="font-size:${lab.fs}px;${color ? `--c:${color}` : ""}" data-k="${data.k}" data-id="${data.id}">${lab.lines.map((ln, i) => `<tspan x="${lab.x}" dy="${i ? lab.fs * 1.16 : 0}">${esc(ln)}</tspan>`).join("")}</text>`);
+    const estW = Math.max(48 * k, (lab.rect[2] - lab.rect[0]));
+    if (ed && D.tool === "select" && isSel(data.k, data.id)) {
+      activeSvgLabelMeta = { kind: data.k, id: data.id, x: lab.x, y: lab.y, w: estW, curve: 0, angle: 0 };
+    }
+    areaSvg.push(`<g class="sx-lbl-wrap" transform="translate(${lab.x.toFixed(1)} ${lab.y.toFixed(1)})" data-k="${data.k}" data-id="${data.id}" data-lk="${data.k}" data-label-drag="1" data-lx="${lab.x.toFixed(1)}" data-ly="${lab.y.toFixed(1)}" data-lw="${estW.toFixed(1)}" data-lcurve="0" data-langle="0"><text class="${cls}" x="0" y="0" style="font-size:${lab.fs}px;${color ? `--c:${color}` : ""}" data-k="${data.k}" data-id="${data.id}">${lab.lines.map((ln, i) => `<tspan x="0" dy="${i ? lab.fs * 1.16 : 0}">${esc(ln)}</tspan>`).join("")}</text></g>`);
   };
   for (const sb of visSubs) {
-    putArea(`sx-sub-name ${isSel("subsector", sb.id) ? "sel" : ""}`, sb.name, sb.poly, sb.color || "#c49e56", 20, 10.5, 0.96, { k: "subsector", id: sb.id });
+    const b = bbox(sb.poly);
+    const defCurve = ((b.y + b.y2) * 0.5 < ch * 0.5) ? 14 : -14;
+    putArea(`sx-sub-name ${isSel("subsector", sb.id) ? "sel" : ""}`, sb.name, sb, sb.color || "#c49e56", 20, 10.5, 0.96, { k: "subsector", id: sb.id }, defCurve);
   }
   for (const z of A.zones.filter(vis)) {
     const kd = ZONE_KINDS[z.kind] || ZONE_KINDS.hazard;
@@ -521,49 +606,52 @@ export function renderMap(el, ctx) {
     if (xa) {
       const zName = z.name || kd.label;
       const zFs = 11.4 * k;
+      const hasCustomPos = Array.isArray(z.labelPos) && Number.isFinite(Number(z.labelPos[0])) && Number.isFinite(Number(z.labelPos[1]));
       const w = zName.length * zFs * 0.72 + zFs * 0.5;
       const h = zFs * 1.18;
-      // Над эмблемой ксеносов (или снизу, если сверху тесно), чтобы текст не наезжал на знак фракции
-      const yCand = [xa.cy - xa.r - 6 * k, xa.cy + xa.r + zFs * 1.15];
-      let ly = yCand[0], bestPen = Infinity;
-      for (const y of yCand) {
-        const b = [xa.cx - w / 2, y - h, xa.cx + w / 2, y + 2 * k];
-        const pen = boxAreaHit(b);
-        if (pen < bestPen) { bestPen = pen; ly = y; if (pen === 0) break; }
+      let lx = xa.cx, ly = xa.cy - xa.r - 6 * k;
+      if (hasCustomPos) {
+        lx = Number(z.labelPos[0]);
+        ly = Number(z.labelPos[1]);
+      } else {
+        const yCand = [xa.cy - xa.r - 6 * k, xa.cy + xa.r + zFs * 1.15];
+        let bestPen = Infinity;
+        for (const y of yCand) {
+          const b = [xa.cx - w / 2, y - h, xa.cx + w / 2, y + 2 * k];
+          const pen = boxAreaHit(b);
+          if (pen < bestPen) { bestPen = pen; ly = y; if (pen === 0) break; }
+        }
+        const xRect = [xa.cx - w / 2, ly - h, xa.cx + w / 2, ly + 2 * k];
+        boxes.push(xRect);
+        areaAvoid.push(xRect);
       }
-      const xRect = [xa.cx - w / 2, ly - h, xa.cx + w / 2, ly + 2 * k];
-      boxes.push(xRect);
-      areaAvoid.push(xRect);
       const zCls = xa.kind === "territory" ? "z-territory" : "z-xenos";
       const zLblCol = xa.color || z.color || kd.color;
-      areaSvg.push(`<text class="sx-zone-name ${zCls} ${isSel("zone", z.id) ? "sel" : ""}" x="${xa.cx.toFixed(1)}" y="${ly.toFixed(1)}" style="font-size:${zFs.toFixed(2)}px;--c:${zLblCol}" data-k="zone" data-id="${z.id}">${esc(zName)}</text>`);
-      if (xa.owner) {
-        const oFs = (zFs * 0.72).toFixed(2);
-        areaSvg.push(`<text class="sx-zone-owner" x="${xa.cx.toFixed(1)}" y="${(ly + zFs * 1.05).toFixed(1)}" style="font-size:${oFs}px;--c:${zLblCol}" data-k="zone" data-id="${z.id}">${esc(xa.owner)}</text>`);
-      }
+      areaSvg.push(renderCustomSvgLabel({
+        kind: "zone", id: z.id, cls: `sx-zone-name ${zCls} ${isSel("zone", z.id) ? "sel" : ""}`,
+        text: zName, x: lx, y: ly, fsPx: zFs, color: zLblCol,
+        curve: Number.isFinite(Number(z.labelCurve)) ? Number(z.labelCurve) : 0,
+        angle: Number.isFinite(Number(z.labelAngle)) ? Number(z.labelAngle) : 0,
+        trackFactor: 0.72, ownerText: xa.owner || ""
+      }));
       continue;
     }
     const zTitle = z.name || kd.label;
     const zCol = z.color || kd.color;
-    putArea(`sx-zone-name z-${z.kind} ${isSel("zone", z.id) ? "sel" : ""}`, zTitle, z.poly, zCol, z.kind === "territory" ? 14 : 13, 8.5, 0.72, { k: "zone", id: z.id });
+    putArea(`sx-zone-name z-${z.kind} ${isSel("zone", z.id) ? "sel" : ""}`, zTitle, z, zCol, z.kind === "territory" ? 14 : 13, 8.5, 0.72, { k: "zone", id: z.id }, 0);
   }
   const labels = A.labels.filter(vis).map(l => {
     const lFs = (l.size || 20) * Math.max(1, k * 0.78);
     const txt = String(l.text || "");
     const isPointer = /[←→↑↓]/.test(txt);
-    let deco = "";
-    if (isPointer) {
-      const hw = Math.max(46 * k, txt.length * lFs * 0.38);
-      const ry = l.y + 6.5 * k;
-      const ds = 2.4 * k;
-      const lx = l.x - hw, rx = l.x + hw;
-      const colStyle = l.color ? ` style="--lc:${l.color}"` : "";
-      deco = `<g class="sx-label-deco"${colStyle}>
-        <line class="sx-label-rule" x1="${lx.toFixed(1)}" y1="${ry.toFixed(1)}" x2="${rx.toFixed(1)}" y2="${ry.toFixed(1)}"/>
-        <path class="sx-label-pip" d="M${lx.toFixed(1)} ${(ry - ds).toFixed(1)}L${(lx + ds).toFixed(1)} ${ry.toFixed(1)}L${lx.toFixed(1)} ${(ry + ds).toFixed(1)}L${(lx - ds).toFixed(1)} ${ry.toFixed(1)}ZM${rx.toFixed(1)} ${(ry - ds).toFixed(1)}L${(rx + ds).toFixed(1)} ${ry.toFixed(1)}L${rx.toFixed(1)} ${(ry + ds).toFixed(1)}L${(rx - ds).toFixed(1)} ${ry.toFixed(1)}Z"/>
-      </g>`;
-    }
-    return `${deco}<text class="sx-label ${isPointer ? "is-ptr" : ""} ${isSel("label", l.id) ? "sel" : ""}" data-k="label" data-id="${l.id}" x="${l.x}" y="${l.y}" style="font-size:${lFs}px; ${l.color ? `fill:${l.color}` : ""}">${esc(txt)}</text>`;
+    return renderCustomSvgLabel({
+      kind: "label", id: l.id,
+      cls: `sx-label ${isPointer ? "is-ptr" : ""} ${isSel("label", l.id) ? "sel" : ""}`,
+      text: txt, x: l.x, y: l.y, fsPx: lFs, color: l.color || "",
+      curve: Number.isFinite(Number(l.curve)) ? Number(l.curve) : 0,
+      angle: Number.isFinite(Number(l.angle)) ? Number(l.angle) : 0,
+      trackFactor: 0.68, extraStyle: l.color ? `fill:${l.color};` : "", isPointer
+    });
   }).join("");
 
   const plan = D.plan || A.plan;
@@ -617,6 +705,22 @@ export function renderMap(el, ctx) {
     const shp = findShape(A, D.editShape.kind, D.editShape.id);
     if (shp) edit += shp.poly.map((p, i) => `<circle class="sx-vtx" data-k="vtx" data-i="${i}" cx="${p[0]}" cy="${p[1]}" r="${6 * k}"/>`).join("");
   }
+  if (ed && activeSvgLabelMeta) {
+    const lm = activeSvgLabelMeta;
+    const g = computeArcLabelGeometry(lm.x, lm.y, lm.w, lm.curve, lm.angle, k);
+    const pL = g.toWorld(-g.halfW, 0), pR = g.toWorld(g.halfW, 0);
+    const dr = 6.8 * k;
+    const ch = g.curveHandle, rh = g.rotHandle, mv = g.moveHandle;
+    const common = `data-lk="${lm.kind}" data-id="${lm.id}" data-lx="${lm.x.toFixed(1)}" data-ly="${lm.y.toFixed(1)}" data-lw="${lm.w.toFixed(1)}" data-lcurve="${lm.curve.toFixed(1)}" data-langle="${lm.angle.toFixed(1)}"`;
+    edit += `<g class="sx-lbl-handles">
+      <line class="sx-lbl-guide" x1="${pL[0].toFixed(1)}" y1="${pL[1].toFixed(1)}" x2="${pR[0].toFixed(1)}" y2="${pR[1].toFixed(1)}"/>
+      <line class="sx-lbl-guide" x1="${ch.baseX.toFixed(1)}" y1="${ch.baseY.toFixed(1)}" x2="${ch.x.toFixed(1)}" y2="${ch.y.toFixed(1)}"/>
+      <line class="sx-lbl-guide" x1="${rh.baseX.toFixed(1)}" y1="${rh.baseY.toFixed(1)}" x2="${rh.x.toFixed(1)}" y2="${rh.y.toFixed(1)}"/>
+      <circle class="sx-lbl-move" data-k="label-move" ${common} cx="${mv.x.toFixed(1)}" cy="${mv.y.toFixed(1)}" r="${(7 * k).toFixed(1)}"><title>Перетащить название</title></circle>
+      <polygon class="sx-lbl-curve" data-k="label-curve" ${common} points="${ch.x.toFixed(1)},${(ch.y - dr).toFixed(1)} ${(ch.x + dr).toFixed(1)},${ch.y.toFixed(1)} ${ch.x.toFixed(1)},${(ch.y + dr).toFixed(1)} ${(ch.x - dr).toFixed(1)},${ch.y.toFixed(1)}"><title>Потяните, чтобы изогнуть название дугой</title></polygon>
+      <circle class="sx-lbl-rot" data-k="label-rot" ${common} cx="${rh.x.toFixed(1)}" cy="${rh.y.toFixed(1)}" r="${(6 * k).toFixed(1)}"><title>Потяните, чтобы повернуть название</title></circle>
+    </g>`;
+  }
 
   let rulerSvg = "";
   if (D.ruler && D.rulerFrom && D.rulerTo && nodes[D.rulerFrom]?.pos && nodes[D.rulerTo]?.pos) {
@@ -626,7 +730,8 @@ export function renderMap(el, ctx) {
       <text class="sx-ruler-lbl" x="${(ra[0] + rb[0]) / 2}" y="${(ra[1] + rb[1]) / 2 - 8 * k}" style="font-size:${11 * k}px">${dPx} ед.</text>`;
   }
 
-  svg.innerHTML = backdrop
+  const arcDefsSvg = labelArcDefs.length ? `<defs class="sx-lbl-arcdefs">${labelArcDefs.join("")}</defs>` : "";
+  svg.innerHTML = backdrop + arcDefsSvg
     + `<g class="sx-l-sectors">${sectors}</g><g class="sx-l-subs">${subs}</g><g class="sx-l-zones">${zones}</g>`
     + `<g class="sx-l-routes">${routes}${wakeSvg}</g><g class="sx-l-course">${courseSvg}${rulerSvg}</g><g class="sx-l-sys">${sysSvg}</g>`
     + `<g class="sx-l-areas">${areaSvg.join("")}</g><g class="sx-l-names">${labelSvg.join("")}${resOverlaySvg.join("")}</g>`

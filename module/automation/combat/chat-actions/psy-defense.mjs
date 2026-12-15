@@ -63,7 +63,10 @@ function isNullFieldItemActive(actor, item) {
     return sys.equipped === true || sys.worn === true;
   }
   if (t === "gear" || t === "tool") {
-    if (sys.equipped === false || sys.worn === false) return false;
+    const wRaw = sys.worn;
+    const wornFalse = wRaw === false || wRaw === 0
+      || (typeof wRaw === "string" && ["false", "0", "no", "off"].includes(wRaw.trim().toLowerCase()));
+    if (sys.equipped === false || wornFalse) return false;
     return sys.equipped === true
       || sys.worn === true
       || (typeof sys.worn === "string" && sys.worn.trim() !== "")

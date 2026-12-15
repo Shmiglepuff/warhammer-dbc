@@ -9,11 +9,9 @@ import { DISEASE_GODS, DISEASE_TYPES, BLOOM_STRAINS } from "../../constants/dise
 import { SKILLS_DEF, GROUP_SKILLS_DEF }          from "../../constants/skills.mjs";
 import { CHARACTERISTICS, APTITUDES }            from "../../constants/characteristics.mjs";
 import { PSY_DISCIPLINES, buildDisciplineContext } from "../../constants/disciplines.mjs";
-import { preparePsyConstructorContext }          from "./psy-constructor.mjs";
-import { prepareTechConstructorContext }         from "./tech-constructor.mjs";
 
 /** Заполнить контекст персонажных предметов (болезни, импланты, черты, таланты, силы, химия, снаряжение). */
-export function applyCharacterContext(item, context) {
+export function applyCharacterContext(item, context, addons = {}) {
   const sys = context.system;
 
   // ── Болезнь ────────────────────────────────────────────────────────────────
@@ -62,7 +60,7 @@ export function applyCharacterContext(item, context) {
 
   // ── Психосилы: визуальный механический конструктор (psy-constructor.mjs) ───
   if (item.type === "psychicPower") {
-    preparePsyConstructorContext(item, context);
+    addons.preparePsyConstructorContext?.(item, context);
     const dc = buildDisciplineContext(PSY_DISCIPLINES, sys.discipline);
     context.disciplineGroups   = dc.groups;
     context.disciplineSubtypes = dc.subtypes;
@@ -70,7 +68,7 @@ export function applyCharacterContext(item, context) {
 
   // ── Техночудеса: визуальный механический конструктор (tech-constructor.mjs) ─
   if (item.type === "techPower") {
-    prepareTechConstructorContext(item, context);
+    addons.prepareTechConstructorContext?.(item, context);
   }
 
   // ── Импланты / Черты: множественные бонусы характеристик (как у психосил) ──

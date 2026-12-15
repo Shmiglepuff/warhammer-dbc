@@ -108,7 +108,7 @@ export function openAcquisitionDialog(atlasData = null) {
       dlgRoot?.addEventListener("change", upd);
       upd();
     }
-  }, { classes: ["warhammer-dbc", "wh-sx-dlg"], width: 520 }).render(true);
+  }, { classes: ["warhammer-dbc", "wh-holo", "wh-sx-dlg"], width: 520 }).render(true);
 }
 
 export function openBuildImprovementDialog(sysActor, bodyItem, onDone) {
@@ -134,9 +134,9 @@ export function openBuildImprovementDialog(sysActor, bodyItem, onDone) {
       fx.scrutiny ? `Ордосы +${fx.scrutiny}` : ""
     ].filter(Boolean).join(" · ");
     return `<div>${esc(p.d || "")}</div>
-      ${g ? `<div style="color:#8cf0a0;margin-top:3px"><b>Даёт:</b> ${esc(g)}</div>` : ""}
-      ${s ? `<div style="color:#f0968a"><b>Тратит:</b> ${esc(s)}</div>` : ""}
-      ${fxParts ? `<div style="color:#e8ca82"><b>Эффекты:</b> ${esc(fxParts)}</div>` : ""}`;
+      ${g ? `<div style="color:var(--wh-ok);margin-top:3px"><b>Даёт:</b> ${esc(g)}</div>` : ""}
+      ${s ? `<div style="color:var(--wh-fail)"><b>Тратит:</b> ${esc(s)}</div>` : ""}
+      ${fxParts ? `<div style="color:var(--cs-rim-hi, #e8ca82)"><b>Эффекты:</b> ${esc(fxParts)}</div>` : ""}`;
   };
 
   const html = `<div class="sx-dlg">
@@ -201,7 +201,7 @@ export function openBuildImprovementDialog(sysActor, bodyItem, onDone) {
       sel.addEventListener("change", toggle);
       toggle();
     }
-  }, { classes: ["warhammer-dbc", "wh-sx-dlg"], width: 500 }).render(true);
+  }, { classes: ["warhammer-dbc", "wh-holo", "wh-sx-dlg"], width: 500 }).render(true);
 }
 
 export function openWorldMetaDialog(bodyItem, onDone) {
@@ -252,7 +252,7 @@ export function openWorldMetaDialog(bodyItem, onDone) {
       },
       cancel: { label: "Отмена" }
     }
-  }, { classes: ["warhammer-dbc", "wh-sx-dlg"], width: 420 }).render(true);
+  }, { classes: ["warhammer-dbc", "wh-holo", "wh-sx-dlg"], width: 420 }).render(true);
 }
 
 export function openStockpileDialog(onDone) {
@@ -279,7 +279,7 @@ export function openStockpileDialog(onDone) {
       },
       cancel: { label: "Отмена" }
     }
-  }, { classes: ["warhammer-dbc", "wh-sx-dlg"], width: 480 }).render(true);
+  }, { classes: ["warhammer-dbc", "wh-holo", "wh-sx-dlg"], width: 480 }).render(true);
 }
 
 export function openColonizeDialog(sysActor, bodyItem, onDone) {
@@ -306,7 +306,7 @@ export function openColonizeDialog(sysActor, bodyItem, onDone) {
       },
       cancel: { label: "Отмена" }
     }
-  }, { classes: ["warhammer-dbc", "wh-sx-dlg"], width: 420 }).render(true);
+  }, { classes: ["warhammer-dbc", "wh-holo", "wh-sx-dlg"], width: 420 }).render(true);
 }
 
 /** Диалог контракта Протектората (отвязан от конкретного инстанса окна). */
@@ -354,7 +354,7 @@ export function openContractDialog(contract, onSave = null) {
       cancel: { label: "Отмена" }
     },
     default: "ok"
-  }, { width: 460, classes: ["warhammer-dbc", "wh-sx-dlg"] }).render(true);
+  }, { width: 460, classes: ["warhammer-dbc", "wh-holo", "wh-sx-dlg"] }).render(true);
 }
 
 /** Диалог редактирования уже установленного улучшения планеты. */
@@ -410,7 +410,7 @@ export function openEditImprovementDialog(actor, item, imp, onSave = null) {
       cancel: { label: "Отмена" }
     },
     default: "ok"
-  }, { width: 480, classes: ["warhammer-dbc", "wh-sx-dlg"] }).render(true);
+  }, { width: 480, classes: ["warhammer-dbc", "wh-holo", "wh-sx-dlg"] }).render(true);
 }
 
 /** Диалог имперской десятины: уровень изъятия и освобождение по ресурсам. */
@@ -453,5 +453,5 @@ export function openTitheDialog(actor, item, onSave = null) {
       cancel: { label: "Отмена" }
     },
     default: "ok"
-  }, { width: 420, classes: ["warhammer-dbc", "wh-sx-dlg"] }).render(true);
+  }, { width: 420, classes: ["warhammer-dbc", "wh-holo", "wh-sx-dlg"] }).render(true);
 }

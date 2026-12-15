@@ -9,25 +9,24 @@
 //   • сброс всех двигателей в начале боя и прирост Рун Сигиллита в свой ход.
 // ════════════════════════════════════════════════════════════════════════
 import { LOYAL_ENGINES } from "./engines.mjs";
-import { chatMode, applyChatMode } from "../helpers/utils.mjs";
+import {
+  actorItemsArray,
+  applyChatMode,
+  chatMode,
+  healCriticalThenWoundsPatch,
+  replaceFlag,
+  unsoakableWoundDamagePatch
+} from "../helpers/utils.mjs";
 import { gi } from "../helpers/gi.mjs";
 import { esc } from "../helpers/html.mjs";
 import { actorEliteList } from "../helpers/elites.mjs";
+import { addSlowCharDamage, SLOW_CHAR_DAMAGE_FLAG } from "../helpers/char-damage-recovery.mjs";
+import { engineActionBadge, resetEngineCombatTrackers } from "./engine-badges.mjs";
 import { SYS } from "./shared.mjs";
 
 export const SIGILLITE_ENGINE_ID = "sigillite";
 
-/** Непоглощаемый урон в Раны (локально без зависимости на слой sheets). */
-function _unsoakableWoundDamage(system, amount) {
-  let value = Number(system?.wounds?.value) || 0;
-  let critical = Number(system?.wounds?.critical) || 0;
-  const dmg = Math.max(0, Number(amount) || 0);
-  if (value >= dmg) value -= dmg;
-  else { critical += (dmg - value); value = 0; }
-  const out = { "system.wounds.value": value, "system.wounds.critical": critical };
-  if (dmg > 0) out["system.wounds.firstAidUsed"] = false;
-  return out;
-}
+const _unsoakableWoundDamage = (system, amount) => unsoakableWoundDamagePatch(system, amount).updates;
 
 const RESET_LABEL = { combat: "Новый бой", earn: "Новый бой", scene: "Новая сцена", session: "Новая сессия" };
 const RESET_HINT = {
@@ -37,12 +36,7 @@ const RESET_HINT = {
   session: "полный запас в начале сессии"
 };
 
-const _actorItems = (actor) => {
-  const raw = actor?.items;
-  if (!raw) return [];
-  if (Array.isArray(raw)) return raw;
-  return Array.isArray(raw.contents) ? raw.contents : [...raw];
-};
+const _actorItems = actorItemsArray;
 
 const _actorIntBonus = (actor) => Math.max(
   0,
@@ -197,6 +191,12 @@ function _isPrimaryEngine(actor, e) {
 export function engineMax(actor, engineOrId = null) {
   const e = engineOf(actor, engineOrId);
   if (!e) return 0;
+  if (e.noCounter) return 0;
+  if (e.max === "faithPoints" || e.resourceBinding === "faithPoints") {
+    const fpMax = Number(actor?.system?.faithPoints?.max) || 0;
+    if (fpMax > 0) return fpMax;
+    return actor?.system?.hasTrueFaith ? 3 : 0;
+  }
   if (typeof e.max === "number") return e.max;
   if (e.max === "pr") return Math.max(1, Number(actor.system?.psyker?.rating) || 1);
   if (e.max === "sigillite") {
@@ -210,7 +210,10 @@ export function engineMax(actor, engineOrId = null) {
 
 export function engineValue(actor, engineOrId = null) {
   const e = engineOf(actor, engineOrId);
-  if (!e) return 0;
+  if (!e || e.noCounter) return 0;
+  if (e.resourceBinding === "faithPoints") {
+    return Math.max(0, Number(actor?.system?.faithPoints?.value) || 0);
+  }
   const map = actor?.getFlag?.(SYS, "lengMap");
   const sk = _storeKey(e.id);
   if (map && typeof map === "object" && Object.prototype.hasOwnProperty.call(map, sk) && map[sk]?.value !== undefined) {
@@ -224,15 +227,23 @@ export function engineValue(actor, engineOrId = null) {
 
 export async function setEngineValue(actor, v, engineOrId = null) {
   const e = engineOf(actor, engineOrId);
-  if (!e) return;
+  if (!e || e.noCounter) return 0;
   const clamped = Math.max(0, Math.min(engineMax(actor, e), Math.round(Number(v) || 0)));
+  if (e.resourceBinding === "faithPoints") {
+    await actor.update({ "system.faithPoints.value": clamped });
+    return clamped;
+  }
   const rawMap = actor?.getFlag?.(SYS, "lengMap");
   const map = (rawMap && typeof rawMap === "object") ? { ...rawMap } : {};
   const sk = _storeKey(e.id);
   map[sk] = { ...(map[sk] || {}), value: clamped };
-  await actor.setFlag(SYS, "lengMap", map);
-  if (_isPrimaryEngine(actor, e)) {
-    await actor.setFlag(SYS, "leng", clamped);
+  const isPrimary = _isPrimaryEngine(actor, e);
+  const DocCls = globalThis.foundry?.abstract?.Document;
+  if (isPrimary && DocCls && actor instanceof DocCls && typeof actor.update === "function") {
+    await actor.update({ [`flags.${SYS}.lengMap`]: map, [`flags.${SYS}.leng`]: clamped });
+  } else {
+    await actor.setFlag(SYS, "lengMap", map);
+    if (isPrimary) await actor.setFlag(SYS, "leng", clamped);
   }
   return clamped;
 }
@@ -259,9 +270,13 @@ export async function setEngineMode(actor, idx, engineOrId = null) {
   const map = (rawMap && typeof rawMap === "object") ? { ...rawMap } : {};
   const sk = _storeKey(e.id);
   map[sk] = { ...(map[sk] || {}), mode: clamped };
-  await actor.setFlag(SYS, "lengMap", map);
-  if (_isPrimaryEngine(actor, e)) {
-    await actor.setFlag(SYS, "lengMode", clamped);
+  const isPrimary = _isPrimaryEngine(actor, e);
+  const DocCls = globalThis.foundry?.abstract?.Document;
+  if (isPrimary && DocCls && actor instanceof DocCls && typeof actor.update === "function") {
+    await actor.update({ [`flags.${SYS}.lengMap`]: map, [`flags.${SYS}.lengMode`]: clamped });
+  } else {
+    await actor.setFlag(SYS, "lengMap", map);
+    if (isPrimary) await actor.setFlag(SYS, "lengMode", clamped);
   }
   const label = e.modes[clamped];
   await ChatMessage.create(applyChatMode({
@@ -312,10 +327,11 @@ export function inferSpendFx(s) {
   return fx;
 }
 
-const _hasPsyFx = (ch) => !!(ch && (ch.psyEpr || ch.psyPhen || ch.psyTest));
+const _hasPsyFx = (ch) => !!(ch && (ch.psyEpr || ch.psyPhen || ch.psyTest || ch.noWarpShockBelow75));
 const _hasAtkFx = (ch) => !!(ch && (ch.atkDice || ch.atkDmg || ch.atkPen || ch.atkHit));
 const _hasDefFx = (ch) => !!(ch && ch.def);
-const _hasAnyChargeFx = (ch) => _hasPsyFx(ch) || _hasAtkFx(ch) || _hasDefFx(ch);
+const _hasMentalDefFx = (ch) => !!(ch && ch.mentalDef);
+const _hasAnyChargeFx = (ch) => _hasPsyFx(ch) || _hasAtkFx(ch) || _hasDefFx(ch) || _hasMentalDefFx(ch);
 
 function _engineChargeSummary(charge, e) {
   if (!charge || !e) return { badge: "", hasCharge: false };
@@ -339,6 +355,9 @@ function _engineChargeSummary(charge, e) {
   if (_hasDefFx(charge) && (!charge.defEngineId || charge.defEngineId === e.id)) {
     parts.push(`+${charge.def} защ`);
   }
+  if (_hasMentalDefFx(charge) && (!charge.mentalDefEngineId || charge.mentalDefEngineId === e.id)) {
+    parts.push(`+${charge.mentalDef} ментал`);
+  }
   return parts.length ? { badge: parts.join(" · "), hasCharge: true } : { badge: "", hasCharge: false };
 }
 
@@ -352,6 +371,9 @@ export function engineContext(actor, engineOrId = null) {
     ? e.modes.map((label, i) => ({ i, label, on: i === curMode }))
     : [];
   const isSig = e.start === "sigillite";
+  const noCounter = Boolean(e.noCounter);
+  const isAstraEmblem = e.emblemKind === "astra";
+  const isEcclesiarchyEmblem = e.emblemKind === "ecclesiarchy";
   const bpr = Math.max(1, Number(actor?.system?.psyker?.rating) || 1);
   const flSteps = isSig ? flArcheotechSteps(actor) : 0;
   const gainAmount = isSig ? sigilliteTurnGain(actor) : 0;
@@ -377,7 +399,9 @@ export function engineContext(actor, engineOrId = null) {
     : (RESET_HINT[e.reset] || "");
   const sealTooltip = isSig
     ? `Печать Сигиллита: ${v} / ${max} Рун (${pct}%). ЛКМ: +1 Руна · ПКМ: −1 Руна. ${gainTooltip}. ${resetHint}.${activeStrikeEpr > 0 ? ` Активен Рунный Удар: +${activeStrikeEpr} эPR.` : ""}`
-    : "";
+    : (isEcclesiarchyEmblem
+      ? `Символ Экклезиархии: ${v} / ${max} Очков Веры (${pct}%). ЛКМ: +1 · ПКМ: −1. ${resetHint}.${max === 0 ? " Требуется черта Истинная Вера (True Faith)." : ""}`
+      : (isAstraEmblem ? `Адептус Астра Телепатика · ${e.eliteName || e.id}` : ""));
   const chargeMeta = _engineChargeSummary(charge, e);
 
   const spends = [];
@@ -387,6 +411,7 @@ export function engineContext(actor, engineOrId = null) {
     const cost = s.cost === 0 ? 0 : (Number(s.cost) || 1);
     const isStrike = Boolean(s.fx?.sigilliteRuneStrike);
     const strikeBadgeEpr = isStrike && charge?.sigilliteRuneStrike ? (Number(charge.psyEpr) || 0) : 0;
+    const actionBadge = s.action ? engineActionBadge(actor, s) : "";
     const tip = strikeBadgeEpr > 0
       ? `${s.text} Сейчас накоплено: +${strikeBadgeEpr} эPR (потрачено ${charge.runeStrikeSpent || strikeBadgeEpr * 4} Рун).`
       : s.text;
@@ -396,7 +421,7 @@ export function engineContext(actor, engineOrId = null) {
       cost,
       dis: cost > 0 && v < cost,
       tooltip: tip,
-      badge: strikeBadgeEpr > 0 ? `+${strikeBadgeEpr} эPR` : ""
+      badge: strikeBadgeEpr > 0 ? `+${strikeBadgeEpr} эPR` : actionBadge
     });
   }
 
@@ -405,6 +430,9 @@ export function engineContext(actor, engineOrId = null) {
     id: e.id,
     eliteName: e.eliteName || e.id,
     max, value: v,
+    noCounter,
+    isAstraEmblem,
+    isEcclesiarchyEmblem,
     iconHtml: gi(e.icon, { cls: "gi-lg" }),
     tabIconHtml: gi(e.icon, { cls: "gi-sm" }),
     isSigillite: isSig,
@@ -418,7 +446,7 @@ export function engineContext(actor, engineOrId = null) {
     sealTooltip,
     chargeBadge: chargeMeta.badge,
     hasActiveCharge: chargeMeta.hasCharge,
-    pips: isSig ? [] : Array.from({ length: max }, (_, i) => ({ n: i + 1, on: i < v })),
+    pips: (isSig || noCounter || isEcclesiarchyEmblem) ? [] : Array.from({ length: max }, (_, i) => ({ n: i + 1, on: i < v })),
     modes,
     compactSpends: Boolean(e.compactSpends),
     gainAmount,
@@ -496,7 +524,7 @@ export function loyalEnginesPanelContext(actor) {
   };
 }
 
-/** Прочитать (и снять) накопленный боевой / пси / защитный заряд от траты двигателя. */
+/** Прочитать (и снять) накопленный боевой / пси / защитный / ментальный заряд от траты двигателя. */
 export async function takeLoyalEngineCharge(actor, kind = "psy") {
   const ch = actor?.getFlag?.(SYS, "lengCharge");
   if (!ch) return null;
@@ -507,6 +535,7 @@ export async function takeLoyalEngineCharge(actor, kind = "psy") {
     delete rest.psyEpr; delete rest.psyPhen; delete rest.psyTest;
     delete rest.sigilliteRuneStrike; delete rest.stackPsyEpr;
     delete rest.runeStrikeStacks; delete rest.runeStrikeSpent;
+    delete rest.noWarpShockBelow75;
     delete rest.psyName; delete rest.psyEngineId;
   } else if (kind === "atk" && _hasAtkFx(ch)) {
     matched = true;
@@ -516,11 +545,15 @@ export async function takeLoyalEngineCharge(actor, kind = "psy") {
     matched = true;
     delete rest.def;
     delete rest.defName; delete rest.defEngineId;
+  } else if (kind === "mentalDef" && _hasMentalDefFx(ch)) {
+    matched = true;
+    delete rest.mentalDef; delete rest.mentalDefReroll;
+    delete rest.mentalDefName; delete rest.mentalDefEngineId;
   }
   if (!matched) return null;
   if (_hasAnyChargeFx(rest)) {
-    rest.name = rest.psyName || rest.atkName || rest.defName || rest.name;
-    await actor.setFlag(SYS, "lengCharge", rest);
+    rest.name = rest.psyName || rest.atkName || rest.defName || rest.mentalDefName || rest.name;
+    await replaceFlag(actor, SYS, "lengCharge", rest);
   } else {
     await actor.unsetFlag(SYS, "lengCharge");
   }
@@ -576,7 +609,7 @@ export function peekLoyalEngineCharge(actor) {
 
 const _spendBusy = new WeakSet();
 
-export async function spendEngine(actor, i, engineOrId = null) {
+export async function spendEngine(actor, i, engineOrId = null, actionOpts = {}) {
   const e = engineOf(actor, engineOrId); const s = e?.spends?.[i]; if (!s) return;
   if (s.reqTalent && !hasActorTalent(actor, s.reqTalent)) {
     return ui.notifications?.warn?.(`Для «${s.name}» требуется соответствующий талант в листе персонажа.`);
@@ -587,6 +620,14 @@ export async function spendEngine(actor, i, engineOrId = null) {
     const cost = s.cost === 0 ? 0 : (Number(s.cost) || 1);
     const v = engineValue(actor, e);
     if (cost > 0 && v < cost) return ui.notifications?.warn?.(`${e.label}: нужно ${cost}, есть ${v}.`);
+    if (s.action) {
+      const { executeCustomEngineSpend } = await import("./engine-actions.mjs");
+      return await executeCustomEngineSpend(actor, e, s, actionOpts, {
+        getValue: () => engineValue(actor, e),
+        getMax: () => engineMax(actor, e),
+        setValue: (nv) => setEngineValue(actor, nv, e)
+      });
+    }
     if (cost > 0) await setEngineValue(actor, v - cost, e);
     const fx = inferSpendFx(s);
     const extra = [], rolls = [];
@@ -602,6 +643,14 @@ export async function spendEngine(actor, i, engineOrId = null) {
       upd["system.charDamage.ag"] = (Number(cd.ag) || 0) + 1;
       upd["system.charDamage.wp"] = (Number(cd.wp) || 0) + 1;
       await actor.update(upd);
+      let slowPools = actor.getFlag?.(SYS, SLOW_CHAR_DAMAGE_FLAG);
+      for (const ck of ["s", "ag", "wp"]) {
+        slowPools = addSlowCharDamage(slowPools, ck, 1, {
+          intervalHours: 8,
+          source: "Импровизированная Руна"
+        });
+      }
+      if (actor.setFlag) await actor.setFlag(SYS, SLOW_CHAR_DAMAGE_FLAG, slowPools);
       extra.push(`Цена Импровизированной Руны: получено <b>1</b> непоглощаемого R урона в руку (Раны) и <b>1</b> урона в <b>S, A и W</b> (восст. 1/8 ч).`);
     }
     if (fx.clearFatigue) {
@@ -619,19 +668,11 @@ export async function spendEngine(actor, i, engineOrId = null) {
     if (fx.healDice) {
       const r = await new Roll(fx.healDice).evaluate(); rolls.push(r);
       const amount = Math.max(0, Number(r.total) || 0);
-      const w = Number(actor.system.wounds?.value) || 0, wm = Number(actor.system.wounds?.max) || w;
-      const crit = Math.max(0, Number(actor.system.wounds?.critical) || 0);
-      const critHeal = Math.min(crit, amount);
-      const rem = amount - critHeal;
-      const nextCrit = crit - critHeal;
-      const nw = Math.min(wm, w + rem);
-      const upd = {};
-      if (nextCrit !== crit) upd["system.wounds.critical"] = nextCrit;
-      if (nw !== w) upd["system.wounds.value"] = nw;
-      if (Object.keys(upd).length) await actor.update(upd);
+      const h = healCriticalThenWoundsPatch(actor.system || {}, amount);
+      if (Object.keys(h.updates).length) await actor.update(h.updates);
       const details = [];
-      if (critHeal > 0) details.push(`Крит ${crit} → ${nextCrit}`);
-      if (nw !== w || critHeal === 0) details.push(`Раны ${w} → ${nw}`);
+      if (h.critHealed > 0) details.push(`Крит ${h.prevCrit} → ${h.nextCrit}`);
+      if (h.nextWounds !== h.prevWounds || h.critHealed === 0) details.push(`Раны ${h.prevWounds} → ${h.nextWounds}`);
       extra.push(`Лечение (${fx.healDice}): <b>+${amount}</b> (${details.join(", ")}).`);
     }
     if (_hasAnyChargeFx(fx)) {
@@ -656,7 +697,7 @@ export async function spendEngine(actor, i, engineOrId = null) {
           psyEngineId: e.id,
           name: strikeLabel
         });
-        await actor.setFlag(SYS, "lengCharge", merged);
+        await replaceFlag(actor, SYS, "lengCharge", merged);
         extra.push(`Рунный Удар усилен (×${nextStacks}, потрачено ${nextSpent} Рун): итого <b>+${nextEpr} эPR</b> на следующую манифестацию.`);
       } else {
         const replaced = [];
@@ -665,6 +706,7 @@ export async function spendEngine(actor, i, engineOrId = null) {
           delete merged.psyEpr; delete merged.psyPhen; delete merged.psyTest;
           delete merged.sigilliteRuneStrike; delete merged.stackPsyEpr;
           delete merged.runeStrikeStacks; delete merged.runeStrikeSpent;
+          delete merged.noWarpShockBelow75;
           const psyLabel = fx.sigilliteRuneStrike ? `Рунный Удар (+${fx.psyEpr} эPR)` : s.name;
           if (fx.psyEpr) merged.psyEpr = fx.psyEpr;
           if (fx.psyPhen) merged.psyPhen = fx.psyPhen;
@@ -700,7 +742,7 @@ export async function spendEngine(actor, i, engineOrId = null) {
         for (const rName of [...new Set(replaced.filter(Boolean))]) {
           extra.push(`Предыдущий неиспользованный заряд («${esc(rName)}») заменён.`);
         }
-        await actor.setFlag(SYS, "lengCharge", merged);
+        await replaceFlag(actor, SYS, "lengCharge", merged);
         const parts = [];
         if (fx.psyEpr) parts.push(`+${fx.psyEpr} эPR`);
         if (fx.psyPhen) parts.push(`${fx.psyPhen} Феномены`);
@@ -808,7 +850,7 @@ export function wireEngine(html, actor) {
     return setEngineValue(actor, val, e);
   });
 
-  deck.querySelectorAll(".sig-seal-btn").forEach(el => {
+  deck.querySelectorAll(".sig-seal-btn, .eccl-seal-btn").forEach(el => {
     el.addEventListener("contextmenu", async ev => {
       ev.preventDefault();
       if (el.dataset.busy === "1") return;
@@ -857,7 +899,9 @@ export function registerLoyalEngines() {
     if (diff.round === 1 && prevRound < 1) {
       for (const c of combat.combatants) {
         const a = c.actor;
+        await resetEngineCombatTrackers(a);
         for (const e of enginesOf(a)) {
+          if (e.noCounter) continue;
           if (!["combat", "earn"].includes(e.reset)) continue;
           const initVal = e.start === "sigillite" ? sigilliteStartRunes(a) : (e.reset === "earn" ? 0 : engineMax(a, e));
           if (e.start === "sigillite" && peekLoyalEngineCharge(a)?.sigilliteRuneStrike) {

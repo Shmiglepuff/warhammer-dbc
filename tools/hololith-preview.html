@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<title>WH40K Sector 3D Hololith Preview</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: #02040a; color: #dbe4f2; font: 12px/1.4 system-ui, sans-serif;
+    overflow: hidden;
+  }
+  .stage {
+    position: relative; width: 100vw; height: 100vh; overflow: hidden;
+  }
+  canvas {
+    position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+  }
+  .sv3d-stage, .sv3d-gl, .sv3d-ov {
+    position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+  }
+  .sv-ctl, .sv-hover, .sv3d-quickbar { display: none; }
+  .sx-ov2d, .sv3d-ov { pointer-events: none; }
+  .hud {
+    position: fixed; left: 12px; top: 10px; z-index: 20;
+    background: rgba(5, 8, 16, 0.78); border: 1px solid rgba(232, 200, 122, 0.35);
+    border-radius: 6px; padding: 6px 10px; font-size: 11px; color: #cfe0f5;
+    pointer-events: none;
+  }
+  .hud b { color: #f0ca78; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <canvas id="gl" class="sx-gl"></canvas>
+  <canvas id="ov" class="sx-ov2d"></canvas>
+</div>
+<div class="hud"><b id="hud-title">Гололит сектора</b> · <span id="hud-st">Инициализация…</span></div>
+
+<script type="module">
+const params = new URLSearchParams(location.search);
+const viewMode = params.get("view") || "overview";
+const focusSys = params.get("sys") || "renos";
+const staticMode = params.get("static") === "1";
+const fixedTime = Number(params.get("t") || 8.0);
+const gmMode = params.get("gm") === "1";
+const tacMode = params.get("tac") === "1";
+const ovMode = params.get("ov") || "";
+const demoPing = params.get("ping") === "1";
+const scaleRaw = Number(params.get("scale") || 1);
+const atlasScale = Number.isFinite(scaleRaw) && scaleRaw > 1 ? Math.min(12, scaleRaw) : 1;
+if (params.get("clean") === "1") {
+  const hud = document.querySelector(".hud");
+  if (hud) hud.style.display = "none";
+}
+
+let seq = 1;
+globalThis.foundry = {
+  utils: {
+    randomID: (n = 16) => `hp${(seq++).toString(36)}`.padStart(n, "0").slice(0, n),
+    getRoute: (rel) => "../" + String(rel || "").replace(/^systems\/warhammer-dbc\//, "").replace(/^\/+/, "")
+  }
+};
+globalThis.CONST = {
+  DOCUMENT_OWNERSHIP_LEVELS: { NONE: 0, LIMITED: 1, OBSERVER: 2, OWNER: 3 }
+};
+globalThis.game = {
+  user: { isGM: gmMode },
+  settings: { get: () => ({}) },
+  actors: { some: () => false, filter: () => [] }
+};
+
+const [
+  { HololithWebGL },
+  { HololithCamera, MAX_PITCH },
+  { HololithOverlay2D },
+  { buildSilenceReachBlueprint, SILENCE_REACH_VISUAL },
+  { STAR_COLOR, D, RT }
+] = await Promise.all([
+  import("../module/apps/sector/map-webgl.mjs"),
+  import("../module/apps/sector/map-cam3d.mjs"),
+  import("../module/apps/sector/map-overlay2d.mjs"),
+  import("../module/apps/sector/preset-silence-reach.mjs"),
+  import("../module/apps/sector/state-storage.mjs")
+]);
+
+const DEG = Math.PI / 180;
+const bp = buildSilenceReachBlueprint();
+
+const scalePt = p => Array.isArray(p) ? [Math.round(p[0] * atlasScale), Math.round(p[1] * atlasScale)] : p;
+const scalePoly = pts => Array.isArray(pts) ? pts.map(scalePt) : pts;
+const pos = {};
+const nodes = {};
+const systems = [];
+for (const s of bp.systems) {
+  if (!gmMode && s.discovered === false) continue;
+  const sPos = atlasScale !== 1 && Array.isArray(s.pos) ? scalePt(s.pos) : s.pos;
+  pos[s.key] = sPos;
+  const items = (s.actorData?.items || []).map((it, idx) => ({ ...it, id: it._id || `${s.key}-i${idx}` }));
+  const stars = items.filter((it) => it?.system?.bodyType === "star");
+  const starClasses = stars.length ? stars.map((st) => st.system?.starClass || "yellowDwarf") : ["yellowDwarf"];
+  const habitable = items.filter((it) => it?.type === "celestialBody" && ["planet", "gasGiant"].includes(it.system?.bodyType) && !["inhospitable", "dead"].includes(it.system?.habitability)).length;
+  const node = {
+    id: s.key,
+    key: s.key,
+    name: s.name,
+    nodeKind: "system",
+    pos: sPos,
+    starClass: starClasses[0] || "yellowDwarf",
+    starClasses,
+    nStars: Math.max(1, stars.length),
+    role: s.role || "",
+    isKey: !!s.isKey,
+    capital: s.role === "capital",
+    lost: false,
+    discovered: s.discovered !== false,
+    prot: s.key === "renos" || s.key === "gloomdale" || s.key === "ferrum_noctis",
+    habitable: Math.max(1, habitable),
+    total: items.length,
+    features: [],
+    inhabitants: Array.isArray(s.actorData?.system?.inhabitants)
+      ? s.actorData.system.inhabitants
+      : (s.role === "forge" ? ["mechanicus"] : s.role === "xenos" ? ["xenos"] : ["imperium"]),
+    chaos: false,
+    res: {},
+    region: s.region || "",
+    actor: {
+      items,
+      flags: s.actorData?.flags || {},
+      getFlag: (ns, k) => s.actorData?.flags?.[ns]?.[k]
+    }
+  };
+  nodes[s.key] = node;
+  systems.push(node);
+}
+
+const routes = (bp.routes || [])
+  .filter((r) => nodes[r[0]] && nodes[r[1]] && (gmMode || !r[4]))
+  .map((r, i) => ({
+    id: `r${i}`,
+    a: r[0],
+    b: r[1],
+    kind: r[2] || "stable",
+    desc: r[3] || "",
+    gmOnly: !!r[4]
+  }));
+
+const A = {
+  width: Math.round(2000 * atlasScale),
+  height: Math.round(1200 * atlasScale),
+  sectors: [atlasScale === 1 ? bp.sector : { ...bp.sector, poly: scalePoly(bp.sector.poly) }],
+  subsectors: atlasScale === 1 ? bp.subsectors : bp.subsectors.map(sb => ({
+    ...sb,
+    poly: scalePoly(sb.poly),
+    labelPos: sb.labelPos ? scalePt(sb.labelPos) : sb.labelPos
+  })),
+  zones: (bp.zones || []).filter((z) => gmMode || !z.gmOnly).map(z => atlasScale === 1 ? z : ({
+    ...z,
+    poly: scalePoly(z.poly),
+    labelPos: z.labelPos ? scalePt(z.labelPos) : z.labelPos
+  })),
+  routes,
+  labels: (bp.labels || []).filter((l) => gmMode || !l.gmOnly).map(l => atlasScale === 1 ? l : ({
+    ...l,
+    x: Math.round(l.x * atlasScale),
+    y: Math.round(l.y * atlasScale)
+  })),
+  worlds: [],
+  pos,
+  flags: {},
+  ships: {},
+  visual: { ...SILENCE_REACH_VISUAL }
+};
+
+const fleet = [
+  { id: "sh-player", name: "«Первый Полумрак»", sys: "twilight_den", rel: "player", color: "#88c8ff", actor: { system: { shipClass: "Рейдер" } } },
+  { id: "sh-ally1", name: "«Эксплоратор Прима»", sys: "renos", rel: "ally", color: "#e8c468", actor: { system: { shipClass: "Крейсер" } } },
+  { id: "sh-ally2", name: "«Гнев Железа»", sys: "ferrum_noctis", rel: "ally", color: "#e89852", actor: { system: { shipClass: "Крейсер" } } }
+];
+
+D.open = true;
+D.tab = "map";
+D.layer = "sector";
+D.engine = "hololith";
+D.edit = false;
+D.eraId = "m42";
+D.layers = { routes: true, labels: true, subsectors: true, zones: true, grid: true, ships: true };
+D.sel = viewMode === "closeup" && nodes[focusSys] ? { kind: "system", id: focusSys } : {};
+
+const stage = document.getElementById("stage");
+const glCanvas = document.getElementById("gl");
+const ovCanvas = document.getElementById("ov");
+const hudTitle = document.getElementById("hud-title");
+const hudSt = document.getElementById("hud-st");
+
+const gl = new HololithWebGL(glCanvas);
+const ov = new HololithOverlay2D(ovCanvas);
+const cam = new HololithCamera();
+
+function applyInitialView() {
+  const vw = Math.max(320, stage.clientWidth || window.innerWidth);
+  const vh = Math.max(240, stage.clientHeight || window.innerHeight);
+  cam.configure(A, vw, vh);
+  if (viewMode === "closeup" && nodes[focusSys]) {
+    const [tx, tz] = cam.atlasToWorld(nodes[focusSys].pos[0], nodes[focusSys].pos[1]);
+    cam.jumpTo({ tx, tz, dist: Number(params.get("dist") || 350), pitch: 38 * DEG, yaw: -18 * DEG });
+    hudTitle.textContent = `Система: ${nodes[focusSys].name}`;
+  } else if (viewMode === "top") {
+    cam.jumpTo(cam.computeFit(A, { pitch: 74 * DEG, yaw: 0 }));
+    hudTitle.textContent = "Предел Безмолвия (верх)";
+  } else {
+    cam.jumpTo(cam.computeFit(A, { pitch: (SILENCE_REACH_VISUAL.tilt || 48) * DEG, yaw: (SILENCE_REACH_VISUAL.yaw || -14) * DEG }));
+    hudTitle.textContent = "Предел Безмолвия (обзор 3D)";
+  }
+}
+
+if (viewMode === "system" && nodes[focusSys]) {
+  const sysSrc = bp.systems.find((s) => s.key === focusSys);
+  const rawItems = (sysSrc?.actorData?.items || []).map((it, idx) => ({ ...it, id: it._id || `${focusSys}-i${idx}` }));
+  rawItems.get = (id) => rawItems.find((x) => x.id === id) || null;
+  rawItems.contents = rawItems;
+  const mockActor = {
+    id: focusSys,
+    name: sysSrc?.name || focusSys,
+    system: { ...(sysSrc?.actorData?.system || {}) },
+    flags: sysSrc?.actorData?.flags || {},
+    getFlag: (ns, k) => sysSrc?.actorData?.flags?.[ns]?.[k],
+    items: rawItems
+  };
+  globalThis.game.actors.get = (id) => (id === focusSys ? mockActor : null);
+  D.layer = "system";
+  D.sysId = focusSys;
+  D.spin = !staticMode;
+  hudTitle.textContent = `Система 3D: ${mockActor.name}`;
+  const { mountSystem3D } = await import("../module/apps/sector/system-3d.mjs");
+  mountSystem3D(stage, mockActor, { A, systems, nodes, fleet, sectorName: "Предел Безмолвия" });
+  hudSt.textContent = `Загрузка 3D системы (${rawItems.length} тел)…`;
+  setTimeout(() => {
+    hudSt.textContent = `ГОТОВО · 3D Система (${rawItems.length} тел)`;
+    window.__HOLO_READY = true;
+  }, 1500);
+} else {
+applyInitialView();
+gl.syncSceneData(A, systems, STAR_COLOR, gmMode);
+
+let animT = staticMode ? fixedTime : 0;
+let readyMarkSent = false;
+let allReadySince = 0;
+
+function renderFrame(now) {
+  const vw = Math.max(320, stage.clientWidth || window.innerWidth);
+  const vh = Math.max(240, stage.clientHeight || window.innerHeight);
+  if (Math.abs(vw - cam.vw) > 1 || Math.abs(vh - cam.vh) > 1) {
+    cam.configure(A, vw, vh);
+  }
+  cam.step(now, 0.016);
+  if (!staticMode) animT = (animT + 0.016) % 3600;
+
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const vis = gl.render(cam, A, animT, dpr, "Предел Безмолвия", {
+    eraRift: 1.05,
+    beaconGain: 0.62,
+    zonesOn: true,
+    subsectorsOn: true,
+    gridOn: true,
+    routesOn: true,
+    shipsOn: true,
+    nodes,
+    bodies: systems,
+    fleet,
+    activeEra: null,
+    isGM: gmMode,
+    focusSysId: viewMode === "closeup" ? focusSys : "",
+    selBodyId: viewMode === "closeup" ? focusSys : "",
+    routesOpacity: 0.88,
+    tacMode
+  });
+
+  if (ovMode) { D.ov = ovMode; D.overlay = ovMode; }
+  const demoPings = demoPing ? [{
+    ax: nodes[focusSys]?.pos?.[0] ?? 1100,
+    ay: nodes[focusSys]?.pos?.[1] ?? 750,
+    label: "ЦЕЛЬ",
+    userName: "АУСПЕКС",
+    color: "#58d4ff",
+    t0: performance.now() - 600,
+    dur: 60000
+  }] : null;
+  ov.render(cam, { A, systems, nodes, sectorName: "Предел Безмолвия" }, vis, animT, dpr, {
+    layers: D.layers,
+    ovMode: ovMode || D.overlay || "normal",
+    activeEra: null,
+    gpuRoutes: !gl.fallback2d,
+    gpuBodies: !gl.fallback2d,
+    gpuShipIds: vis?.gpuShipIds || null,
+    placed: systems,
+    fleet,
+    pings: demoPings
+  });
+
+  const glbCache = gl.sectorBodies?.glb?.cache;
+  if (glbCache && glbCache.size > 0) {
+    let loading = 0;
+    let ready = 0;
+    for (const ent of glbCache.values()) {
+      if (ent.state === "ready" && (ent.pendingTex || 0) === 0) ready++;
+      else if (ent.state === "loading" || (ent.state === "ready" && (ent.pendingTex || 0) > 0)) loading++;
+    }
+    hudSt.textContent = loading === 0 && ready > 0
+      ? `ГОТОВО · GLB ${ready}/${glbCache.size} · MSAA=${Boolean(gl.fboSceneMsaa)}`
+      : `Загрузка GLB ${ready}/${glbCache.size} · MSAA=${Boolean(gl.fboSceneMsaa)}`;
+    if (loading === 0 && ready > 0 && !readyMarkSent) {
+      if (!allReadySince) allReadySince = now;
+      if (now - allReadySince > 250) {
+        readyMarkSent = true;
+        window.__HOLO_READY = true;
+      }
+    }
+  } else {
+    hudSt.textContent = `ГОТОВО · Систем: ${systems.length}`;
+    if (!readyMarkSent) {
+      readyMarkSent = true;
+      window.__HOLO_READY = true;
+    }
+  }
+
+  requestAnimationFrame(renderFrame);
+}
+
+let dragBtn = -1;
+let lastX = 0;
+let lastY = 0;
+stage.addEventListener("contextmenu", (e) => e.preventDefault());
+stage.addEventListener("pointerdown", (e) => {
+  dragBtn = e.button;
+  lastX = e.clientX;
+  lastY = e.clientY;
+});
+window.addEventListener("pointermove", (e) => {
+  if (dragBtn < 0) return;
+  const dx = e.clientX - lastX;
+  const dy = e.clientY - lastY;
+  lastX = e.clientX;
+  lastY = e.clientY;
+  if (dragBtn === 2 || e.shiftKey) {
+    cam.yaw += dx * 0.006;
+    cam.pitch = Math.max(16 * DEG, Math.min(MAX_PITCH, cam.pitch + dy * 0.006));
+  } else {
+    cam.panByScreenDelta(lastX - dx, lastY - dy, e.clientX, e.clientY, 0.016);
+  }
+});
+window.addEventListener("pointerup", () => { dragBtn = -1; });
+stage.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  cam.impulseZoom(e.deltaY, e.clientX, e.clientY, 0);
+}, { passive: false });
+
+window.addEventListener("resize", () => applyInitialView());
+requestAnimationFrame(renderFrame);
+}
+</script>
+</body>
+</html>

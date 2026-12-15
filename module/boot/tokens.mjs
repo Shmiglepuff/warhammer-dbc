@@ -31,7 +31,8 @@ Hooks.on("preCreateActor", (doc, data) => {
     horde:      "systems/warhammer-dbc/assets/actor-icons/horde.svg",
     vehicle:    "systems/warhammer-dbc/assets/actor-icons/vehicle.svg"
   };
-  const icon = ICONS[data?.type];
+  const aType = data?.type ?? doc.type;
+  const icon = ICONS[aType];
   const isDefault = !doc.img || /mystery-man\.svg$/.test(doc.img);
   if (icon && isDefault) {
     const upd = { img: icon };
@@ -44,7 +45,7 @@ Hooks.on("preCreateActor", (doc, data) => {
   }
 
   // Новые звёздные системы НЕ входят в протекторат (если не указано явно при импорте/пресете).
-  if (data?.type === "starSystem") {
+  if (aType === "starSystem") {
     const upd = {};
     if (data?.system?.inProtectorate === undefined) upd["system.inProtectorate"] = false;
     if (data?.system?.discovered === undefined) upd["system.discovered"] = false;
@@ -53,7 +54,7 @@ Hooks.on("preCreateActor", (doc, data) => {
     if (Object.keys(upd).length) doc.updateSource(upd);
   }
 
-  if (data?.type !== "ship") return;
+  if (aType !== "ship") return;
   const shipPt = {};
   if (data?.prototypeToken?.texture?.fit === undefined) shipPt.texture = { fit: "cover" };
   if (data?.prototypeToken?.sight?.enabled === undefined) shipPt.sight = { enabled: false };
@@ -113,11 +114,21 @@ Hooks.on("updateActor", (doc, ch) => {
   }
 });
 
+// GM-side кэш последнего известного name/img мировых актёров (работает и при удалённом переименовании игроком,
+// когда options._whPrevName не сериализуется по сокету).
+const _lastKnownActorMeta = new WeakMap();
+const _trackActorMeta = (a) => {
+  if (a && !a.isToken) _lastKnownActorMeta.set(a, { name: a.name, img: a.img });
+};
+Hooks.once("ready", () => { for (const a of (game.actors || [])) _trackActorMeta(a); });
+Hooks.on("createActor", (a) => _trackActorMeta(a));
+
 // ── Имя актора → имя токена; арт актора → текстура токена ────────────────────
 // В preUpdate дописываем изменения в прототип-токен только если у него не задан
 // свой отдельный кастомный арт / имя, и никогда для синтетических токенов.
 Hooks.on("preUpdateActor", (doc, changes, options) => {
   if (doc.isToken) return;
+  _trackActorMeta(doc);
   if (options && typeof options === "object") {
     options._whPrevName = doc.name;
     options._whPrevImg  = doc.img;
@@ -142,13 +153,15 @@ Hooks.on("preUpdateActor", (doc, changes, options) => {
 // Размещённые (привязанные) токены тоже подхватывают новое имя/арт актора,
 // не затирая кастомный арт или кастомное имя, заданные вручную на токене.
 Hooks.on("updateActor", async (doc, changes, options) => {
-  if (game.users.activeGM !== game.user) return;
   if (doc.isToken) return;
+  const cached = _lastKnownActorMeta.get(doc);
+  const prevName = options?._whPrevName ?? cached?.name ?? null;
+  const prevImg  = options?._whPrevImg ?? cached?.img ?? null;
+  _trackActorMeta(doc);
+  if (game.users.activeGM !== game.user) return;
   const nameChanged = typeof changes.name === "string" && foundry.utils.hasProperty(changes, "prototypeToken.name");
   const imgChanged  = typeof changes.img === "string" && doc.type !== "ship" && foundry.utils.hasProperty(changes, "prototypeToken.texture.src");
   if (!nameChanged && !imgChanged) return;
-  const prevName = options?._whPrevName;
-  const prevImg  = options?._whPrevImg;
   const variants = Array.isArray(doc.getFlag?.("warhammer-dbc", "tokenVariants"))
     ? new Set(doc.getFlag("warhammer-dbc", "tokenVariants").map(v => v?.img).filter(Boolean))
     : null;

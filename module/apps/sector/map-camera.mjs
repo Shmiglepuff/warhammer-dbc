@@ -10,19 +10,54 @@ import {
   isHololithMode, syncHololith, pauseHololith, holoCamera, holoWake,
   holoCenterOn, holoAnimateToRect, holoFit, resetHoloCompass
 } from "./map-hololith.mjs";
-import { mountSystem3D, stopSystem3D, system3DArrive, system3DPullOut } from "./system-3d.mjs";
+import { playWarpCue } from "./holo-audio.mjs";
+
+// Ленивая подгрузка 3D-оррерия звёздной системы (0 нагрузки при старте Foundry и на карте сектора).
+let _sys3dMod = null;
+let _sys3dLoading = null;
+function loadSystem3D() {
+  if (_sys3dMod) return Promise.resolve(_sys3dMod);
+  if (!_sys3dLoading) {
+    _sys3dLoading = import("./system-3d.mjs")
+      .then(m => { _sys3dMod = m; return m; })
+      .catch(err => { _sys3dLoading = null; console.warn("warhammer-dbc | lazy system-3d load:", err); return null; });
+  }
+  return _sys3dLoading;
+}
+
+export function stopSystem3D() {
+  _sys3dMod?.stopSystem3D?.();
+}
+
+export function disposeSystem3DResources() {
+  _sys3dMod?.disposeSystem3DResources?.();
+}
+
+export function system3DFit() {
+  _sys3dMod?.system3DFit?.();
+}
+
+export function system3DZoom(factor) {
+  _sys3dMod?.system3DZoom?.(factor);
+}
+
+export function system3DToggleTilt() {
+  _sys3dMod?.system3DToggleTilt?.();
+}
+
+export function system3DFocusBody(bodyId, ms = 520) {
+  if (_sys3dMod) { _sys3dMod.system3DFocusBody(bodyId, ms); return; }
+  loadSystem3D().then(m => m?.system3DFocusBody?.(bodyId, ms));
+}
 
 let _navTimer = 0;
 
-/** На время активного перетаскивания/зума ставит декоративные SVG-анимации на паузу и обновляет линейку после остановки. */
+/** Обновляет масштабную линейку после остановки зума/перетаскивания без пересчёта стилей всего SVG-поддерева. */
 function markMapNavigating(svg, rawA) {
-  const wrap = svg?.closest?.(".sx-mapwrap");
-  if (!wrap) return;
-  wrap.classList.add("is-navigating");
+  if (!svg) return;
   clearTimeout(_navTimer);
   _navTimer = setTimeout(() => {
     _navTimer = 0;
-    wrap.classList.remove("is-navigating");
     updateScaleBar(svg, rawA);
   }, 160);
 }
@@ -118,13 +153,26 @@ export function animateView(to, ms = 320) {
   });
 }
 
-/** Только карта (масштаб/сдвиг) — подписи пересчитываются под новый масштаб. */
-export function scheduleMap() {
+/** Только карта (пересборка SVG только при реальном изменении данных/размера, без лишней вспышки при зуме). */
+export function scheduleMap(force = false) {
   if (isHololithMode()) { holoWake(); return; }
   clearTimeout(RT.mapT);
   RT.mapT = setTimeout(() => {
     const el = typeof document !== "undefined" ? document.getElementById(EL_ID) : null;
-    if (el && RT.ctx && D.open && D.tab === "map" && D.layer === "sector") renderActiveMap(el, RT.ctx);
+    if (!el || !RT.ctx || !D.open || D.tab !== "map" || D.layer !== "sector") return;
+    if (!force) {
+      const svg = el.querySelector(".sx-map");
+      if (svg?.childElementCount > 0 && RT.lastSvgK) {
+        const base = fitViewRect(RT.ctx.A);
+        const cw = svg.clientWidth || 1000, ch = svg.clientHeight || 600;
+        const curK = Math.max(base.w / cw, base.h / ch);
+        if (Math.abs(curK - RT.lastSvgK) < 0.002) {
+          updateScaleBar(svg, RT.ctx.A);
+          return;
+        }
+      }
+    }
+    renderActiveMap(el, RT.ctx);
   }, 160);
 }
 
@@ -149,18 +197,20 @@ function ensureWarpVeil() {
   return veil;
 }
 
-function setWarpVeil(phase) {
+function setWarpVeil(phase, { dive = false } = {}) {
   const veil = ensureWarpVeil();
   if (!veil) return;
   clearTimeout(_warpVeilTimer);
-  veil.classList.remove("is-in", "is-out");
+  veil.classList.remove("is-in", "is-out", "is-dive");
   if (phase === "in") {
     void veil.offsetWidth;
+    if (dive) veil.classList.add("is-dive");
     veil.classList.add("is-in");
   } else if (phase === "out") {
     void veil.offsetWidth;
+    if (dive) veil.classList.add("is-dive");
     veil.classList.add("is-out");
-    _warpVeilTimer = setTimeout(() => { veil.classList.remove("is-out"); }, 650);
+    _warpVeilTimer = setTimeout(() => { veil.classList.remove("is-out", "is-dive"); }, 650);
   }
 }
 
@@ -176,16 +226,20 @@ export async function enterSystem(id, { animate = true } = {}) {
   const shouldFade = animate && !!p && D.layer !== "system" && typeof document !== "undefined";
   _layerTransition = true;
   try {
+    const sys3dPromise = isHololithMode() ? loadSystem3D() : null;
     if (shouldFade) {
       // Фаза 1: плавное приближение на звезду + мягкое затемнение до 100% темноты
-      setWarpVeil("in");
+      setWarpVeil("in", { dive: isHololithMode() });
+      playWarpCue("in");
       const w = 240;
       const flyP = animateView({ x: p[0] - w / 2, y: p[1] - w * (ch / cw) / 2, w }, 360);
-      await Promise.all([flyP, waitMs(370)]);
+      await Promise.all([flyP, waitMs(370), sys3dPromise]);
       if (seq !== _enterSeq || !D.open || D.tab !== "map" || D.edit) {
         setWarpVeil("out");
         return;
       }
+    } else if (sys3dPromise) {
+      await sys3dPromise;
     }
     if (D.sysId !== id) { D.itab.system = "main"; D.itab.body = "main"; }
     pauseHololith();
@@ -196,13 +250,13 @@ export async function enterSystem(id, { animate = true } = {}) {
     if (shouldFade) {
       await waitMs(75);
       if (seq === _enterSeq && D.layer === "system") {
-        system3DArrive(620);
+        _sys3dMod?.system3DArrive?.(620);
         requestAnimationFrame(() => {
-          if (seq === _enterSeq) setWarpVeil("out");
+          if (seq === _enterSeq) setWarpVeil("out", { dive: isHololithMode() });
         });
       }
     } else if (isHololithMode()) {
-      system3DArrive(320);
+      _sys3dMod?.system3DArrive?.(320);
     }
   } finally {
     if (seq === _enterSeq) _layerTransition = false;
@@ -218,8 +272,9 @@ export async function exitSystem({ animate = true } = {}) {
   try {
     if (shouldFade) {
       // Фаза 1: плавный отлёт камеры 3D-системы + мягкое затемнение
-      setWarpVeil("in");
-      system3DPullOut(320);
+      setWarpVeil("in", { dive: true });
+      playWarpCue("out");
+      _sys3dMod?.system3DPullOut?.(320);
       await waitMs(360);
       if (seq !== _enterSeq || D.layer !== "system") {
         setWarpVeil("out");
@@ -228,6 +283,7 @@ export async function exitSystem({ animate = true } = {}) {
     }
     stopSystemOrbitLoop();
     stopSystem3D();
+    disposeSystem3DResources();
     cancelViewAnim();
     const rawA = atlasRaw();
     const { w: cw, h: ch } = atlasSize(rawA);
@@ -247,7 +303,7 @@ export async function exitSystem({ animate = true } = {}) {
         if (seq === _enterSeq && D.layer === "sector") {
           holoFit(true, 580);
           requestAnimationFrame(() => {
-            if (seq === _enterSeq) setWarpVeil("out");
+            if (seq === _enterSeq) setWarpVeil("out", { dive: true });
           });
         }
       } else {
@@ -273,68 +329,173 @@ function currentOrbitElapsedSec(now = performance.now()) {
   return (activeMs + _orbitPausedMs) / 1000;
 }
 
-/** Проецирует все тела и SVG-орбиты системы в 1:1 экранные пиксели (без GPU-растягивания transform:scale). */
-function projectSystemScene(host, now = performance.now()) {
+// Кэш 1-кадровых статичных снимков для 2D-слоя системы:
+// устраняет вытеснение декодера 24-кадровых анимированных WebP в Chromium (причина мерцания и пропадания планет в 2D).
+const _staticAnimPosterCache = new Map();
+const _staticAnimPending = new Map();
+const MAX_STATIC_POSTERS = 64;
+
+function captureStaticAnimPoster(url) {
+  if (!url || typeof document === "undefined" || typeof Image === "undefined") return Promise.resolve("");
+  if (_staticAnimPosterCache.has(url)) return Promise.resolve(_staticAnimPosterCache.get(url));
+  if (_staticAnimPending.has(url)) return _staticAnimPending.get(url);
+  const p = new Promise(resolve => {
+    const loader = new Image();
+    loader.decoding = "async";
+    loader.onload = () => {
+      try {
+        const nw = loader.naturalWidth || 128;
+        const nh = loader.naturalHeight || 128;
+        const cap = Math.min(256, Math.max(nw, nh));
+        const sc = cap / Math.max(1, Math.max(nw, nh));
+        const c = document.createElement("canvas");
+        c.width = Math.max(32, Math.round(nw * sc));
+        c.height = Math.max(32, Math.round(nh * sc));
+        const g = c.getContext("2d");
+        if (g) {
+          g.drawImage(loader, 0, 0, c.width, c.height);
+          let out = "";
+          try { out = c.toDataURL("image/webp", 0.92); } catch { out = ""; }
+          if (!out || !out.startsWith("data:image/")) {
+            try { out = c.toDataURL("image/png"); } catch { out = ""; }
+          }
+          if (out) {
+            if (_staticAnimPosterCache.size >= MAX_STATIC_POSTERS) {
+              _staticAnimPosterCache.delete(_staticAnimPosterCache.keys().next().value);
+            }
+            _staticAnimPosterCache.set(url, out);
+            resolve(out);
+            return;
+          }
+        }
+      } catch { /* ignore canvas taint/error */ }
+      resolve("");
+    };
+    loader.onerror = () => resolve("");
+    loader.src = url;
+  }).finally(() => { _staticAnimPending.delete(url); });
+  _staticAnimPending.set(url, p);
+  return p;
+}
+
+/** Заменяет 24-кадровые анимированные WebP внутри 2D-слоя системы на лёгкие статичные 1-кадровые постеры. */
+function freezeAnimSpritesInHost(host) {
+  if (!host || typeof document === "undefined") return;
+  const imgs = host.querySelectorAll('.sv-cam-hd img[src*="/anim/"]');
+  for (let i = 0; i < imgs.length; i++) {
+    const img = imgs[i];
+    const orig = img.getAttribute("src") || "";
+    if (!orig || orig.startsWith("data:")) continue;
+    const cached = _staticAnimPosterCache.get(orig);
+    if (cached) {
+      img.setAttribute("src", cached);
+      continue;
+    }
+    captureStaticAnimPoster(orig).then(dataUrl => {
+      if (dataUrl && img.isConnected && img.getAttribute("src") === orig) {
+        img.setAttribute("src", dataUrl);
+      }
+    });
+  }
+}
+
+let _svDomHost = null;
+let _svDomSig = "";
+let _svDomCache = null;
+
+function getSvDomCache(host) {
+  if (_svDomHost === host && _svDomSig === RT.svSig && _svDomCache) return _svDomCache;
+  _svDomHost = host;
+  _svDomSig = RT.svSig || "";
+  const statics = Array.from(host.querySelectorAll(".sv-proj")).map(el => ({
+    el, wx: Number(el.dataset.wx), wy: Number(el.dataset.wy)
+  }));
+  const orbs = Array.from(host.querySelectorAll(".sv-orb-hd")).map(el => ({
+    el,
+    cx: Number(el.dataset.cx) || 700,
+    cy: Number(el.dataset.cy) || 700,
+    r: Number(el.dataset.r) || 100,
+    a0: Number(el.dataset.a0) || 0,
+    dur: Math.max(10, Number(el.dataset.dur) || 180),
+    umbra: el.querySelector(".sv-umbra")
+  }));
+  const moons = Array.from(host.querySelectorAll(".sv-moon-hd")).map(el => ({
+    el,
+    mr: Number(el.dataset.mr) || 24,
+    a0: Number(el.dataset.ma0) || 0,
+    md: Math.max(10, Number(el.dataset.md) || 80)
+  }));
+  const belts = Array.from(host.querySelectorAll(".sv-belt-hd")).map(el => ({
+    el,
+    a0: Number(el.dataset.a0) || 0,
+    dur: Math.max(30, Number(el.dataset.dur) || 600),
+    img: el.querySelector(".sv-belt-art")
+  }));
+  for (const list of [statics, orbs, moons]) {
+    for (let i = 0; i < list.length; i++) {
+      const el = list[i].el;
+      el.style.left = "0px";
+      el.style.top = "0px";
+    }
+  }
+  _svDomCache = {
+    svg: host.querySelector(".sv-back"),
+    statics, orbs, moons, belts,
+    lastCamSig: "",
+    invSet: false
+  };
+  return _svDomCache;
+}
+
+/** Проецирует все тела и SVG-орбиты системы через GPU transform: translate3d (0 layout-reflow и 0 перерисовки SVG на 30Hz орбитах). */
+function projectSystemScene(host, now = performance.now(), { forceCam = false } = {}) {
   if (!host || !RT.svCam) return;
   const { x, y, s } = RT.svCam;
   const vw = host.clientWidth || 1000;
   const vh = host.clientHeight || 600;
   const elapsedSec = currentOrbitElapsedSec(now);
 
-  host.style.setProperty("--sv-s", s.toFixed(4));
-  host.style.setProperty("--inv", "1");
+  const dom = getSvDomCache(host);
+  const camSig = `${x.toFixed(2)}|${y.toFixed(2)}|${s.toFixed(4)}|${vw}|${vh}`;
+  const camChanged = forceCam || dom.lastCamSig !== camSig;
 
-  const svg = host.querySelector(".sv-back");
-  if (svg && s > 0) {
-    svg.setAttribute("viewBox", `${(-x / s).toFixed(2)} ${(-y / s).toFixed(2)} ${(vw / s).toFixed(2)} ${(vh / s).toFixed(2)}`);
-  }
-
-  const statics = host.querySelectorAll(".sv-proj");
-  for (let i = 0; i < statics.length; i++) {
-    const n = statics[i];
-    const wx = Number(n.dataset.wx), wy = Number(n.dataset.wy);
-    if (Number.isFinite(wx) && Number.isFinite(wy)) {
-      n.style.left = `${(x + wx * s).toFixed(2)}px`;
-      n.style.top = `${(y + wy * s).toFixed(2)}px`;
+  if (camChanged) {
+    dom.lastCamSig = camSig;
+    host.style.setProperty("--sv-s", s.toFixed(4));
+    if (!dom.invSet) {
+      host.style.setProperty("--inv", "1");
+      dom.invSet = true;
+    }
+    if (dom.svg && s > 0) {
+      dom.svg.setAttribute("viewBox", `${(-x / s).toFixed(2)} ${(-y / s).toFixed(2)} ${(vw / s).toFixed(2)} ${(vh / s).toFixed(2)}`);
+    }
+    for (let i = 0; i < dom.statics.length; i++) {
+      const st = dom.statics[i];
+      if (Number.isFinite(st.wx) && Number.isFinite(st.wy)) {
+        st.el.style.transform = `translate3d(${(x + st.wx * s).toFixed(2)}px, ${(y + st.wy * s).toFixed(2)}px, 0)`;
+      }
     }
   }
 
-  const orbs = host.querySelectorAll(".sv-orb-hd");
-  for (let i = 0; i < orbs.length; i++) {
-    const o = orbs[i];
-    const cx = Number(o.dataset.cx) || 700;
-    const cy = Number(o.dataset.cy) || 700;
-    const r = Number(o.dataset.r) || 100;
-    const a0 = Number(o.dataset.a0) || 0;
-    const dur = Math.max(10, Number(o.dataset.dur) || 180);
-    const deg = (a0 + (elapsedSec / dur) * 360) % 360;
+  for (let i = 0; i < dom.orbs.length; i++) {
+    const o = dom.orbs[i];
+    const deg = (o.a0 + (elapsedSec / o.dur) * 360) % 360;
     const rad = (deg * Math.PI) / 180;
-    const wx = cx + Math.sin(rad) * r;
-    const wy = cy - Math.cos(rad) * r;
-    o.style.left = `${(x + wx * s).toFixed(2)}px`;
-    o.style.top = `${(y + wy * s).toFixed(2)}px`;
-    const umbra = o.querySelector(".sv-umbra");
-    if (umbra) umbra.style.rotate = `${deg.toFixed(1)}deg`;
+    const wx = o.cx + Math.sin(rad) * o.r;
+    const wy = o.cy - Math.cos(rad) * o.r;
+    o.el.style.transform = `translate3d(${(x + wx * s).toFixed(2)}px, ${(y + wy * s).toFixed(2)}px, 0)`;
+    if (o.umbra) o.umbra.style.rotate = `${deg.toFixed(1)}deg`;
   }
 
-  const moons = host.querySelectorAll(".sv-moon-hd");
-  for (let i = 0; i < moons.length; i++) {
-    const m = moons[i];
-    const mr = Number(m.dataset.mr) || 24;
-    const a0 = Number(m.dataset.ma0) || 0;
-    const md = Math.max(10, Number(m.dataset.md) || 80);
-    const rad = (((a0 + (elapsedSec / md) * 360) % 360) * Math.PI) / 180;
-    m.style.left = `${(Math.sin(rad) * mr * s).toFixed(2)}px`;
-    m.style.top = `${(-Math.cos(rad) * mr * s).toFixed(2)}px`;
+  for (let i = 0; i < dom.moons.length; i++) {
+    const m = dom.moons[i];
+    const rad = (((m.a0 + (elapsedSec / m.md) * 360) % 360) * Math.PI) / 180;
+    m.el.style.transform = `translate3d(${(Math.sin(rad) * m.mr * s).toFixed(2)}px, ${(-Math.cos(rad) * m.mr * s).toFixed(2)}px, 0)`;
   }
 
-  const belts = host.querySelectorAll(".sv-belt-hd");
-  for (let i = 0; i < belts.length; i++) {
-    const b = belts[i];
-    const a0 = Number(b.dataset.a0) || 0;
-    const dur = Math.max(30, Number(b.dataset.dur) || 600);
-    const img = b.querySelector(".sv-belt-art");
-    if (img) img.style.rotate = `${((a0 + (elapsedSec / dur) * 360) % 360).toFixed(2)}deg`;
+  for (let i = 0; i < dom.belts.length; i++) {
+    const b = dom.belts[i];
+    if (b.img) b.img.style.rotate = `${((b.a0 + (elapsedSec / b.dur) * 360) % 360).toFixed(2)}deg`;
   }
 }
 
@@ -406,9 +567,21 @@ export function renderSystemLayer(el, ctx) {
   if (isHololithMode()) {
     stopSystemOrbitLoop();
     RT.svSig = "";
-    if (mountSystem3D(host, actor, ctx)) return;
+    _svDomCache = null;
+    if (_sys3dMod) {
+      if (_sys3dMod.mountSystem3D(host, actor, ctx)) return;
+    } else {
+      loadSystem3D().then(m => {
+        if (!m || !D.open || D.tab !== "map" || D.layer !== "system" || !isHololithMode()) return;
+        const freshHost = document.querySelector(`#${EL_ID} .sx-sysview`);
+        const freshActor = game.actors.get(D.sysId);
+        if (freshHost && freshActor) m.mountSystem3D(freshHost, freshActor, RT.ctx || ctx);
+      });
+      return;
+    }
   }
   stopSystem3D();
+  disposeSystem3DResources();
   const ships = fleetList(ctx.A).filter(f => f.sys === D.sysId)
     .map(f => ({ id: f.id, name: f.name, color: f.color, body: f.body, sel: D.sel?.kind === "ship" && D.sel.id === f.id }));
   const { html, sig } = systemLayerHTML(actor, { isGM: game.user.isGM, sel: D.body || "", ships });
@@ -423,6 +596,8 @@ export function renderSystemLayer(el, ctx) {
       <a data-act="sv-fit" data-tooltip="Вписать систему"><i class="fa-solid fa-expand"></i></a>
     </div>`;
     RT.svSig = sig;
+    _svDomCache = null;
+    freezeAnimSpritesInHost(host);
   }
   host.querySelectorAll(".sel[data-body], .sv-ring.sel, .sv-ship.sel").forEach(e => e.classList.remove("sel"));
   if (D.body) {

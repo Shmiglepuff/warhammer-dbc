@@ -88,7 +88,7 @@ export function layoutSystem(actor, isGM) {
         b: m,
         r: 16 + mi * 14,
         a0: ma !== null ? ma : ((55 + mi * 135 + (hashStr(m.id) % 40)) % 360),
-        dur: 46 + mi * 22
+        dur: 14 + mi * 7
       };
     });
     return rec;
@@ -96,8 +96,8 @@ export function layoutSystem(actor, isGM) {
 
   const g0 = groups[0];
   const mine0 = top.filter(b => (groupOf(b.system.parentId) || g0) === g0);
-  const starR = Math.max(...g0.stars.map(s => (STAR_SIZE[s.system.starClass] || 70) / 2), 30) * (g0.stars.length > 1 ? 1.6 : 1);
-  let cur = Math.max(96, starR + 50);
+  const starR = Math.max(...g0.stars.map(s => (STAR_SIZE[s.system.starClass] || 94) * 0.74), 48) * (g0.stars.length > 1 ? 1.48 : 1);
+  let cur = Math.max(134, Math.round(starR + 60));
   const zoneR = {};
   for (const z of ZONE_ORDER) {
     const z0 = cur;

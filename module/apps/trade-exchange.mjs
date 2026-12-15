@@ -665,7 +665,7 @@ export class TradeExchangeApp extends BaseApp {
           this.render();
         });
       }
-    }, { classes: ["wh-cog", "wh-trade-ed"], width: 520 }).render(true);
+    }, { classes: ["wh-cog", "wh-holo", "wh-trade-ed"], width: 520 }).render(true);
   }
 
   _addHoldItem(itemId) {

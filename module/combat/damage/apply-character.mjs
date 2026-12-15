@@ -367,7 +367,7 @@ export async function applyDamageToActor(actor, damageData = {}) {
     </div>` : "");
 
   const shieldFailNote = (shieldResult && !shieldResult.blocked) ? `
-    <div class="roll-threshold" style="color:#c07000;">
+    <div class="roll-threshold" style="color:var(--wh-warn, #f2b84b);">
       Щит не сработал — урон применён
     </div>` : "";
 

@@ -22,12 +22,14 @@ export class WarhammerItemSheet extends WhItemSheetBase {
   }
 
   async _prepareContext(options) {
-    await _ensureItemRuntime();
+    const rt = await _ensureItemRuntime();
+    await rt.ensureItemTypeAddon(this.item?.type);
     return super._prepareContext(options);
   }
 
   async getData() {
     const rt = await _ensureItemRuntime();
+    await rt.ensureItemTypeAddon(this.item?.type);
     const context = super.getData();
     context.system = foundry.utils.deepClone(this.item.system);
     Object.assign(context, rt.buildItemHeader(this.item, { isEditable: this.isEditable }));
@@ -35,8 +37,8 @@ export class WarhammerItemSheet extends WhItemSheetBase {
     context.system.availabilityStr = String(context.system.availability ?? "0");
     context.system.weaponTypesRaw  = (context.system.weaponTypes || []).join(", ");
     rt.applyCombatContext(this.item, context);
-    rt.applyShipSpaceContext(this.item, context);
-    rt.applyCharacterContext(this.item, context);
+    await rt.applyShipSpaceContext(this.item, context);
+    rt.applyCharacterContext(this.item, context, rt.getLoadedItemAddons());
     rt.applyCyberContext(this.item, context);
     rt.applyQualityReminders(this.item, context);
     return context;
@@ -116,8 +118,8 @@ export class WarhammerItemSheet extends WhItemSheetBase {
 
     rt.bindItemSkinListeners(this, html);
     rt.bindCombatFieldMode(this, html);
-    rt.bindShipQualityListeners(this, html);
+    if (this.item.type === "component") rt.bindShipQualityListeners(this, html);
     rt.bindMetaListeners(this, html);
-    rt.bindCombatListeners(this, html);
+    rt.bindCombatListeners(this, html, rt.getLoadedItemAddons());
   }
 }

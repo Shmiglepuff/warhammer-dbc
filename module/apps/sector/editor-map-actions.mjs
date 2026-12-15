@@ -112,6 +112,9 @@ export async function duplicateSelectedShape() {
   copy.id = id;
   copy.name = copy.name ? `${copy.name} (копия)` : "Копия";
   copy.poly = translatePoly(copy.poly, 42, 34);
+  if (Array.isArray(copy.labelPos) && Number.isFinite(Number(copy.labelPos[0])) && Number.isFinite(Number(copy.labelPos[1]))) {
+    copy.labelPos = [Math.round(Number(copy.labelPos[0]) + 42), Math.round(Number(copy.labelPos[1]) + 34)];
+  }
   const key = s.kind === "sector" ? "sectors" : (s.kind === "subsector" ? "subsectors" : "zones");
   A[key].push(copy);
   D.sel = { kind: s.kind, id };
@@ -329,7 +332,11 @@ export async function onMapClick(p, t) {
       select("system", t.id);
       return;
     }
-    if (!t || t.k === "vtx" || t.k === "mid" || t.k === "move-shape") { if (!t) select(null); return; }
+    if (!t || t.k === "vtx" || t.k === "mid" || t.k === "move-shape"
+      || t.k === "label-curve" || t.k === "label-rot" || t.k === "label-move") {
+      if (!t) select(null);
+      return;
+    }
     select(t.k, t.id);
     return;
   }

@@ -57,14 +57,19 @@ export async function assembleTorpedo(item, n) {
     return ui.notifications.warn(`Недостаточно боеголовок «${whLabel}» в грузах (есть ${whQty}, нужно ${n}).`);
   if (navNeeded && (!navCargo || navQty < n))
     return ui.notifications.warn(`Недостаточно систем наведения «${navLabel}» в грузах (есть ${navQty}, нужно ${n}).`);
-  // Списываем; при нуле — удаляем груз с листа.
-  if (whQty - n <= 0) await whCargo.delete();
-  else await whCargo.update({ "system.quantity": whQty - n });
+  // Списываем пачкой; при нуле — удаляем груз с листа.
+  const toDelete = [];
+  const toUpdate = [{ _id: item.id, "system.quantity": (Number(sysT.quantity) || 0) + n }];
+  if (whQty - n <= 0) toDelete.push(whCargo.id);
+  else toUpdate.push({ _id: whCargo.id, "system.quantity": whQty - n });
   if (navNeeded) {
-    if (navQty - n <= 0) await navCargo.delete();
-    else await navCargo.update({ "system.quantity": navQty - n });
+    if (navQty - n <= 0) toDelete.push(navCargo.id);
+    else toUpdate.push({ _id: navCargo.id, "system.quantity": navQty - n });
   }
-  await item.update({ "system.quantity": (Number(sysT.quantity) || 0) + n });
+  const ops = [];
+  if (toDelete.length) ops.push(parent.deleteEmbeddedDocuments("Item", toDelete));
+  if (toUpdate.length) ops.push(parent.updateEmbeddedDocuments("Item", toUpdate));
+  await Promise.all(ops);
   ui.notifications.info(`Собрано торпед: ${n}. Списано из грузов: ${whLabel} ×${n}${navNeeded ? `, ${navLabel} ×${n}` : ""}.`);
 }
 
@@ -193,31 +198,6 @@ export function bindMetaListeners(sheet, html) {
       const arr  = foundry.utils.deepClone(item.system.effects?.charValueBonuses || []);
       const c    = arr.find(x => x.stat === stat);
       if (c) { c.value = val; await item.update({ "system.effects.charValueBonuses": arr }); }
-    });
-
-    // ── Доп. типы техночуда ──────────────────────────────────────────────────
-    html.find(".xtype-add-select").on("change", async ev => {
-      ev.stopPropagation();
-      const type = ev.currentTarget.value;
-      if (!type) return;
-      const arr = foundry.utils.deepClone(item.system.extraTypes || []);
-      if (!arr.some(e => e.type === type)) {
-        arr.push({ type, x: 0 });
-        await item.update({ "system.extraTypes": arr });
-      }
-    });
-    html.find(".xtype-remove").on("click", async ev => {
-      const type = ev.currentTarget.dataset.type;
-      const arr  = (item.system.extraTypes || []).filter(e => e.type !== type);
-      await item.update({ "system.extraTypes": arr });
-    });
-    html.find(".xtype-x").on("change", async ev => {
-      ev.stopPropagation();
-      const type = ev.currentTarget.dataset.type;
-      const val  = parseInt(ev.currentTarget.value) || 0;
-      const arr  = foundry.utils.deepClone(item.system.extraTypes || []);
-      const e    = arr.find(x => x.type === type);
-      if (e) { e.x = val; await item.update({ "system.extraTypes": arr }); }
     });
   }
 

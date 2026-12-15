@@ -118,6 +118,14 @@ html.wh-theme-imperium.wh-mode-darkgreen {
   --rt-muted: #7da68b; --rt-crt-well: #06140c;
   --rt-acc: #329958; --rt-acc-hi: #a9dbb8; --rt-acc-glow: rgba(50, 153, 88, 0.36); --rt-crt-edge: rgba(50, 153, 88, 0.34);
 }
+html.wh-theme-imperium.wh-mode-contrast {
+  --rt-shell-0: #020304; --rt-shell-1: #07090b; --rt-shell-2: #0f1216;
+  --rt-well: #010203; --rt-plate: #090b0e; --rt-plate-2: #12161b;
+  --rt-rim: #e5c678; --rt-rim-hi: #fff1c2;
+  --rt-line: rgba(232, 202, 130, 0.62); --rt-line-hi: rgba(255, 241, 194, 0.85);
+  --rt-title: #ffffff; --rt-bone: #f5f7fa; --rt-muted: #c9d1d9; --rt-crt-well: #050709;
+  --rt-acc: #ffffff; --rt-acc-hi: #ffffff; --rt-acc-glow: rgba(255, 255, 255, 0.34); --rt-crt-edge: rgba(255, 255, 255, 0.44);
+}
 
 html.wh-theme-chaos {
   --rt-shell-0: #090404;

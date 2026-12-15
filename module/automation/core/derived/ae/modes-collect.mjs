@@ -155,7 +155,7 @@ export function resetCleanDerivedWda(system) {
   system.wda ??= {};
   Object.assign(system.wda, {
     aeCharDeltas: {}, aeInit: 0, aeAblative: 0, aeFlyer: 0, hasAeFlyer: false,
-    aeReactions: { base: 0, evadeOnly: 0, dodgeOnly: 0, parryOnly: 0, painOnly: 0 },
+    aeReactions: 0,
     aeForceField: 0, aeTechForceField: 0, aeAppliedCount: 0,
     frenzyActive: false, frenzyCanParry: false, frenzyMods: null, frenzyNote: ""
   });

@@ -17,6 +17,7 @@ let _dragWin = null;
 let _dragActive = false;
 let _cancelActiveGpuDrag = null;
 let _perfInstalled = false;
+let _chatPopoutEscInstalled = false;
 
 function markLive(win) {
   if (_live && !_live.isConnected) _live = null;
@@ -60,6 +61,239 @@ export function installFastWindowClose() {
       : { animate: false };
     return origClose.call(this, next);
   };
+}
+
+/**
+ * Защита от вечного дедлока Foundry v14 в ApplicationV2.waitForImages(el):
+ * при открытии откреплённого окна чата (ПКМ → ChatLog popout) _postRender внутри
+ * #semaphore вызывает scrollBottom({ waitImages: true }). Штатный waitForImages ждёт
+ * onload ВСЕХ <img> в .chat-scroll без таймаута, включая внеэкранные loading="lazy"
+ * (которые браузер не грузит до прокрутки). В результате #semaphore зависает навсегда:
+ * окно чата невозможно закрыть крестиком, а Esc зависает в #onDismiss и не открывает меню.
+ */
+export function installSafeWaitForImages() {
+  const AppV2 = globalThis.foundry?.applications?.api?.ApplicationV2;
+  if (!AppV2 || typeof AppV2.waitForImages !== "function") return;
+  if (!AppV2._whSafeWaitImages) {
+    AppV2._whSafeWaitImages = true;
+    AppV2.waitForImages = async function (element) {
+      if (!element || typeof element.querySelectorAll !== "function") return;
+      const images = Array.from(element.querySelectorAll("img")).filter(img => {
+        if (!img || img.complete) return false;
+        const loading = String(img.getAttribute?.("loading") || img.loading || "").toLowerCase();
+        if (loading === "lazy") return false;
+        const src = String(img.getAttribute?.("src") || img.currentSrc || img.src || "").trim();
+        return Boolean(src);
+      });
+      if (!images.length) return;
+      await new Promise(resolve => {
+        let remaining = images.length;
+        let settled = false;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          for (const img of images) {
+            img.removeEventListener?.("load", onDone);
+            img.removeEventListener?.("error", onDone);
+          }
+          resolve();
+        };
+        const onDone = () => {
+          remaining--;
+          if (remaining <= 0) finish();
+        };
+        const timer = setTimeout(finish, 1500);
+        for (const img of images) {
+          if (img.complete) {
+            remaining--;
+          } else {
+            img.addEventListener?.("load", onDone, { once: true });
+            img.addEventListener?.("error", onDone, { once: true });
+          }
+        }
+        if (remaining <= 0) finish();
+      });
+    };
+  }
+  // Страховка на случай, если подкласс ChatLog или модуль переопределил/скопировал static waitForImages.
+  const ChatLogCls = globalThis.foundry?.applications?.sidebar?.tabs?.ChatLog ?? globalThis.CONFIG?.ui?.chat;
+  if (ChatLogCls && ChatLogCls.waitForImages !== AppV2.waitForImages) {
+    ChatLogCls.waitForImages = AppV2.waitForImages;
+  }
+}
+
+/**
+ * Возвращает #chat-controls и #chat-message из закрываемого #chat-popout обратно
+ * в основную панель чата (#chat .chat-form или #chat-notifications), если штатный
+ * _toggleNotifications({ closing: true }) упал с ошибкой или не успел их перенести.
+ */
+function rescueChatPopoutInput(popoutEl) {
+  const doc = globalThis.document;
+  if (!doc) return;
+  const chatControls = doc.getElementById?.("chat-controls");
+  const chatMessage = doc.getElementById?.("chat-message");
+  const needRescue = (node) => Boolean(node && (popoutEl?.contains?.(node) || !node.isConnected));
+  if (!needRescue(chatControls) && !needRescue(chatMessage)) return;
+  const chatForm = globalThis.ui?.chat?.element?.querySelector?.(".chat-form")
+    ?? doc.querySelector?.("#chat .chat-form");
+  const notifications = doc.getElementById?.("chat-notifications");
+  if (chatForm) {
+    try {
+      const nodes = [chatControls, chatMessage].filter(Boolean);
+      if (nodes.length) chatForm.append(...nodes);
+      return;
+    } catch { /* fallback below */ }
+  }
+  if (notifications) {
+    try {
+      const nodes = [chatMessage, chatControls].filter(Boolean);
+      if (nodes.length) notifications.append(...nodes);
+    } catch { /* ignore */ }
+  }
+}
+
+/**
+ * Защита откреплённого окна чата (ПКМ по вкладке Чата → #chat-popout) в Foundry v14:
+ *  1. В _preClose / _postRender / scrollBottom не даём исключению или зависшему
+ *     промису заблокировать #semaphore окна и сорвать ClientKeybindings.#onDismiss (Esc-меню).
+ *  2. В close() для popout-чата добавляем отказоустойчивый fallback (catch + watchdog):
+ *     окно гарантированно закрывается, контролы чата возвращаются в сайдбар, а Esc
+ *     никогда не зависает в Promise.all(closingApps).
+ *  3. Снимаем «ловушку фокуса» ProseMirror на клавише Escape внутри #chat-popout:
+ *     Foundry v14 фокусирует <prose-mirror id="chat-message"> (contenteditable), из-за
+ *     чего KeyboardManager.hasFocus === true и Esc полностью игнорируется.
+ */
+export function installSafeChatPopout() {
+  const ChatLogCls = globalThis.foundry?.applications?.sidebar?.tabs?.ChatLog ?? globalThis.CONFIG?.ui?.chat;
+  const proto = ChatLogCls?.prototype;
+  if (proto && !proto._whSafeChatPopout) {
+    proto._whSafeChatPopout = true;
+
+    const origPreClose = proto._preClose;
+    if (typeof origPreClose === "function") {
+      proto._preClose = async function (options) {
+        if (!this?.isPopout) return origPreClose.call(this, options);
+        const el = this.element?.[0] ?? this.element;
+        try {
+          return await origPreClose.call(this, options);
+        } catch (err) {
+          console.error("warhammer-dbc | ChatLog popout _preClose error (recovered):", err);
+          rescueChatPopoutInput(el);
+        }
+      };
+    }
+
+    const origPostRender = proto._postRender;
+    if (typeof origPostRender === "function") {
+      proto._postRender = async function (context, options) {
+        if (!this?.isPopout) return origPostRender.call(this, context, options);
+        let timer = 0;
+        try {
+          await Promise.race([
+            Promise.resolve(origPostRender.call(this, context, options)).catch(err => {
+              console.warn("warhammer-dbc | ChatLog popout _postRender error (recovered):", err);
+            }),
+            new Promise(resolve => { timer = setTimeout(resolve, 2000); })
+          ]);
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      };
+    }
+
+    const origScrollBottom = proto.scrollBottom;
+    if (typeof origScrollBottom === "function") {
+      proto.scrollBottom = async function (opts) {
+        try {
+          const el = this?.element;
+          if (!this?.rendered || !el || !el.querySelector?.(".chat-scroll")) return;
+          return await origScrollBottom.call(this, opts);
+        } catch (err) {
+          console.warn("warhammer-dbc | ChatLog scrollBottom error (recovered):", err);
+        }
+      };
+    }
+
+    const origClose = proto.close;
+    if (typeof origClose === "function") {
+      proto.close = function (options) {
+        if (!this?.isPopout) return origClose.call(this, options);
+        const el = this.element?.[0] ?? this.element;
+        const forceCleanup = (reason) => {
+          if (reason) console.warn("warhammer-dbc | ChatLog popout close fallback:", reason);
+          rescueChatPopoutInput(el);
+          try { el?.remove?.(); } catch { /* ignore */ }
+          try { globalThis.foundry?.applications?.instances?.delete?.(this.id); } catch { /* ignore */ }
+          try {
+            if (globalThis.ui?.sidebar?.popouts?.[this.tabName] === this) {
+              delete globalThis.ui.sidebar.popouts[this.tabName];
+            }
+          } catch { /* ignore */ }
+          return this;
+        };
+        let p;
+        try {
+          p = Promise.resolve(origClose.call(this, options));
+        } catch (err) {
+          return Promise.resolve(forceCleanup(err));
+        }
+        const timeoutMs = Number(options?._whCloseTimeoutMs) > 0 ? Number(options._whCloseTimeoutMs) : 2500;
+        let timer = 0;
+        let settled = false;
+        return new Promise(resolve => {
+          const done = (val) => {
+            if (settled) return;
+            settled = true;
+            if (timer) clearTimeout(timer);
+            resolve(val);
+          };
+          timer = setTimeout(() => {
+            if (this.rendered || el?.isConnected) {
+              done(forceCleanup("timeout waiting for ChatLog popout semaphore"));
+            } else {
+              done(this);
+            }
+          }, timeoutMs);
+          p.then(
+            val => done(val),
+            err => done(forceCleanup(err))
+          );
+        });
+      };
+    }
+  }
+
+  if (!_chatPopoutEscInstalled && typeof globalThis.document?.addEventListener === "function") {
+    _chatPopoutEscInstalled = true;
+    globalThis.document.addEventListener("keydown", (ev) => {
+      if (ev.key !== "Escape" || ev.defaultPrevented) return;
+      const doc = globalThis.document;
+      const active = doc?.activeElement;
+      if (!active || typeof active.closest !== "function") return;
+      const popoutEl = active.closest("#chat-popout");
+      if (!popoutEl) return;
+      const inEditable = Boolean(
+        active.isContentEditable
+        || (active.tagName === "BUTTON" && active.form)
+        || active.closest("[contenteditable], prose-mirror, input, textarea, select")
+      );
+      if (!inEditable) return;
+      // Не мешаем закрытию открытых модальных диалогов, контекстных меню и выпадающих меню ProseMirror.
+      if (doc.querySelector(
+        "dialog[open], .application.dialog, .app.dialog, #context-menu, #wh-select-popup.is-open, "
+        + "#chat-popout .pm-dropdown ul.active, #chat-popout menu .active ul"
+      )) return;
+      try { active.blur?.(); } catch { /* ignore */ }
+      ev.preventDefault();
+      ev.stopPropagation();
+      const popoutApp = globalThis.foundry?.applications?.instances?.get?.("chat-popout")
+        ?? globalThis.ui?.chat?.popout;
+      if (popoutApp && typeof popoutApp.close === "function") {
+        popoutApp.close({ closeKey: true }).catch?.(() => {});
+      }
+    }, true);
+  }
 }
 
 /**
@@ -256,9 +490,17 @@ export function installPerf() {
     choices: { full: "Полностью", focus: "Экономно (рекомендуется)", off: "Выключить" },
     onChange: applyMode
   });
-  Hooks.once("ready", () => { applyMode(); installGpuWindowDrag(); installFastWindowClose(); });
+  Hooks.once("ready", () => {
+    applyMode();
+    installGpuWindowDrag();
+    installFastWindowClose();
+    installSafeWaitForImages();
+    installSafeChatPopout();
+  });
   installGpuWindowDrag();
   installFastWindowClose();
+  installSafeWaitForImages();
+  installSafeChatPopout();
 
   // Активное окно — то, с которым взаимодействовали последним, или только что открытое.
   document.addEventListener("pointerdown", ev => {
@@ -269,11 +511,14 @@ export function installPerf() {
     if (target?.closest?.("select")) game.tooltip?.deactivate();
   }, { capture: true, passive: true });
   document.addEventListener("focusin", ev => markLive(ev.target?.closest?.(WIN)), true);
-  const onRender = (app) => {
+  const onRender = (app, _el, _ctx, options) => {
     const el = app.element?.[0] ?? app.element;
     if (el instanceof HTMLElement && !el.classList.contains("wh-live") && el.matches(WIN)) {
-      // новое окно становится активным, перерисовка старого — нет
-      if (!el.dataset.whSeen) { el.dataset.whSeen = "1"; markLive(el); }
+      // Новое или явно открываемое/фокусируемое окно (force/isFirstRender) сразу становится активным.
+      if (!el.dataset.whSeen || options?.isFirstRender || options?.force) {
+        el.dataset.whSeen = "1";
+        markLive(el);
+      }
     }
   };
   const onClose = (app) => {

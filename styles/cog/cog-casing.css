@@ -34,10 +34,10 @@
   --cog-wax:    var(--c-8b1210);
   --cog-parch:  var(--c-d8c79c);
 
-  /* ── Шрифты (системные, с кириллицей) ── */
-  --cog-font-engrave: var(--wf-engrave, "Palatino Linotype", "Book Antiqua", Palatino, "Georgia", serif);
-  --cog-font-label:   var(--wf-label, "Bahnschrift SemiCondensed", "Bahnschrift", "Arial Narrow", "Roboto Condensed", sans-serif);
-  --cog-font-data:    var(--wf-data, "Consolas", "Lucida Console", "Courier New", monospace);
+  /* ── Шрифты (мост в единую типографику Реликвария --cs-f-* / --wf-*) ── */
+  --cog-font-engrave: var(--cs-f-title, var(--wf-engrave, "WH Cormorant SC", Georgia, serif));
+  --cog-font-label:   var(--cs-f-ui, var(--wf-label, "WH Philosopher", "WH PT Sans Narrow", sans-serif));
+  --cog-font-data:    var(--cs-f-num, var(--wf-data, "WH Jura", "WH Cuprum", sans-serif));
 
   /* ── Текстуры (чистые CSS-градиенты вместо CPU-фильтров feTurbulence) ── */
   --cog-noise: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 4px);

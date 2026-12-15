@@ -405,7 +405,7 @@
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
   border-image-slice: 26 34 26 34 fill !important;
   border-image-width: 5px 7px !important;
-  filter: brightness(1.16) drop-shadow(0 0 6px rgba(94, 227, 154, 0.45));
+  filter: brightness(1.16) drop-shadow(0 0 6px var(--rt-acc-glow, rgba(91, 240, 168, 0.42)));
 }
 .wh-aw .aw-sub .aw-ic {
   width: 32px !important;
@@ -753,6 +753,7 @@ menu#context-menu {
 .wh-context-menu .wh-ctx-item:hover,
 #context-menu :is(.context-item, li, .context-menu-item):hover {
   background: color-mix(in srgb, var(--rt-rim, #b69049) 22%, rgba(0, 0, 0, 0.55)) !important;
+  border-left-color: var(--cs-acc, var(--rt-rim-hi, #e8ca82)) !important;
   color: #ffffff !important;
 }
 
@@ -814,7 +815,8 @@ menu#context-menu {
   padding-top: 4px;
   color: var(--rt-muted, #97b3a4) !important;
 }
-#hotbar #action-bar .slot {
+#hotbar #action-bar .slot,
+#hotbar .macro {
   border: none !important;
   border-radius: 0 !important;
   background:
@@ -823,7 +825,8 @@ menu#context-menu {
   box-shadow: none !important;
   filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.88));
 }
-#hotbar #action-bar .slot:hover {
+#hotbar #action-bar .slot:hover,
+#hotbar .macro:hover {
   filter: brightness(1.18) drop-shadow(0 0 7px var(--rt-acc-glow, rgba(91, 240, 168, 0.36)));
 }
 #hotbar :is(#hotbar-directory-controls, #hotbar-page-controls) :is(button, a) {

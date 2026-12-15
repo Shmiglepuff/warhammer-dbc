@@ -15,7 +15,7 @@ import { invalidatePack } from "../helpers/pack-cache.mjs";
 import { withUnlockedPack } from "./libraries/common.mjs";
 
 const NS = "warhammer-dbc";
-const VERSION = 1;
+const VERSION = 2;
 const SIGILLITE_NAME = "Последователь Ордена Сигиллитов";
 const SPEC_LABEL = `Элитный архетип: ${SIGILLITE_NAME}`;
 

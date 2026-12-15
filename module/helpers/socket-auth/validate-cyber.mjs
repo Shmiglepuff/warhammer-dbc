@@ -4,6 +4,7 @@
 import { isPlainObject, clampInt } from "./sanitize.mjs";
 import {
   hasOwnerPerm,
+  actorHasOtherPlayerOwner,
   userOwnsAnySceneOrCombatActor,
   actorIsVisibleOnSceneOrCombat
 } from "./permissions.mjs";
@@ -84,5 +85,14 @@ export function validateCyberItemPatch(msg, { users, actor, item, token = null, 
   }
 
   if (!Object.keys(patch).length) return { ok: false, reason: "Empty cyber patch" };
+
+  // Защита от враждебных кибер-патчей (скрапкод/взлом/защита) на персонажей других игроков.
+  if (!requester.isGM && !ownsActor && actorHasOtherPlayerOwner(actor, requester, users)) {
+    const BENIGN_WARD_KEYS = new Set(["system.cyber.infoWard", "system.cyber.wardedBy"]);
+    const hasHostile = Object.keys(patch).some(k => !BENIGN_WARD_KEYS.has(k));
+    if (hasHostile) {
+      return { ok: false, reason: "Non-GM cannot apply hostile cyber patch to another player's actor" };
+    }
+  }
   return { ok: true, patch };
 }

@@ -357,15 +357,32 @@
 .wh-veil-app .wv-jbtn.danger { border-color: rgba(255, 90, 106, 0.5); }
 .wh-veil-app .wv-jbtn.danger:hover { background: rgba(255, 90, 106, 0.16); }
 
-/* Чат-карточка варп-навигации */
-.wh-warp-card { border: 1px solid var(--c-2a1e44); border-radius: 6px; }
-.wh-warp-card .rf-veil { font-size: 0.85em; margin-top: 4px; color: var(--c-b477ff); }
+/* Чат-карточка варп-навигации и ритуала (Реликварий 7 тем) */
+.wh-warp-card,
+.wh-ritual-card {
+  border: 6px solid transparent;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: var(--rt-chat-panel-biw, 8px);
+  border-image-repeat: stretch;
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, #b477ff 14%, transparent), transparent 64%),
+    color-mix(in srgb, var(--cs-bg-0, #0d1016) 88%, #000);
+  color: var(--cs-ink, #d8d1c2);
+  font-family: var(--cs-f-ui, inherit);
+}
+.wh-warp-card .rf-veil { font-size: 0.85em; margin-top: 4px; color: #c79bff; }
 
 /* Блок провала ритуала в чат-карточке */
-.wh-ritual-card .wh-ritual-fail { margin-top: 8px; padding: 8px 10px; border-radius: 6px; background: rgba(40, 0, 22, 0.35); border-left: 3px solid var(--c-d5203a); }
-.wh-ritual-card .rf-title { font-weight: 700; color: var(--c-ff8a5a); margin-bottom: 4px; }
-.wh-ritual-card .rf-text { font-size: 0.9em; line-height: 1.45; }
-.wh-ritual-card .rf-veil { font-size: 0.85em; margin-top: 4px; color: var(--c-b477ff); }
+.wh-ritual-card .wh-ritual-fail {
+  margin-top: 8px; padding: 8px 10px; border-radius: 2px;
+  background: color-mix(in srgb, var(--wh-fail, #ff6b6b) 14%, var(--cs-well, #0a0714));
+  border: 1px solid color-mix(in srgb, var(--wh-fail, #ff6b6b) 36%, transparent);
+  border-left: 3px solid var(--wh-fail, #ff6b6b);
+}
+.wh-ritual-card .rf-title { font-family: var(--cs-f-title, Georgia, serif); font-weight: 700; color: var(--wh-fail, #ff8a5a); margin-bottom: 4px; }
+.wh-ritual-card .rf-text { font-size: 0.9em; line-height: 1.45; color: var(--cs-ink, #d8d1c2); }
+.wh-ritual-card .rf-veil { font-size: 0.85em; margin-top: 4px; color: #c79bff; }
 
 /* ── Навигация ───────────────────────────────────────── */
 .wv-nav-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
@@ -384,21 +401,38 @@
 .wv-np-meta { font-size: 0.78em; color: var(--c-9a8fc0); margin-top: 1px; }
 .wv-np-fx { font-size: 0.82em; margin-top: 4px; line-height: 1.4; }
 
-/* ── Чат-карточка оглашения ──────────────────────────── */
+/* ── Чат-карточка оглашения (Реликварий 7 тем) ───────── */
 .wh-veil-chat {
-  --wv-tier: var(--c-4dd6c0);
-  text-align: center; border: 1px solid var(--c-2a1e44); border-radius: 6px; overflow: hidden;
-  background: linear-gradient(180deg, var(--c-120a22), var(--c-0a0714)); color: var(--c-d9cff0);
+  --wv-tier: var(--wh-ok, #5ee39a);
+  text-align: center;
+  border: 6px solid transparent;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: var(--rt-chat-panel-biw, 8px);
+  border-image-repeat: stretch;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--wv-tier) 16%, transparent), transparent 62%),
+    color-mix(in srgb, var(--cs-bg-0, #0d1016) 88%, #000);
+  color: var(--cs-ink, #d8d1c2);
+  font-family: var(--cs-f-ui, inherit);
 }
-.wh-veil-chat.wv-tier-sacred { --wv-tier: var(--c-aee0ff); } .wh-veil-chat.wv-tier-dense { --wv-tier: var(--c-8fb8ff); }
-.wh-veil-chat.wv-tier-stable { --wv-tier: var(--c-4dd6c0); } .wh-veil-chat.wv-tier-thin { --wv-tier: var(--c-ffc24d); }
-.wh-veil-chat.wv-tier-torn { --wv-tier: var(--c-ff8a5a); } .wh-veil-chat.wv-tier-infernal { --wv-tier: #ff5a6a; }
-.wv-chat-head { font-weight: 800; letter-spacing: 0.1em; padding: 5px; color: var(--c-0a0714); background: linear-gradient(90deg, var(--c-7a3fd0), var(--c-b477ff), var(--c-7a3fd0)); }
-.wv-chat-scene { font-size: 0.82em; color: var(--c-9a8fc0); padding-top: 6px; }
-.wv-chat-total { font-size: 2.6em; font-weight: 800; line-height: 1.1; color: var(--wv-tier); text-shadow: 0 0 20px var(--wv-tier); }
-.wv-chat-label { font-size: 0.9em; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 6px; }
-.wv-chat-factors { font-size: 0.78em; color: var(--c-b7abd8); padding: 2px 10px; }
-.wv-chat-cons { font-size: 0.82em; line-height: 1.45; padding: 8px 12px; border-top: 1px solid var(--c-2a1e44); margin-top: 6px; text-align: left; }
+.wh-veil-chat.wv-tier-sacred { --wv-tier: #aee0ff; } .wh-veil-chat.wv-tier-dense { --wv-tier: #8fb8ff; }
+.wh-veil-chat.wv-tier-stable { --wv-tier: var(--wh-ok, #5ee39a); } .wh-veil-chat.wv-tier-thin { --wv-tier: var(--wh-warn, #f2b84b); }
+.wh-veil-chat.wv-tier-torn { --wv-tier: #ff8a5a; } .wh-veil-chat.wv-tier-infernal { --wv-tier: var(--wh-fail, #ff5a6a); }
+.wv-chat-head {
+  font-family: var(--cs-f-title, Georgia, serif);
+  font-weight: 800; letter-spacing: 0.1em; padding: 6px 8px;
+  color: var(--cs-rim-hi, #e2c57e);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--wv-tier) 16%, var(--cs-bg-1, #141923)), color-mix(in srgb, var(--wv-tier) 30%, var(--cs-bg-1, #141923)), color-mix(in srgb, var(--wv-tier) 16%, var(--cs-bg-1, #141923)));
+  border-bottom: 1px solid var(--cs-line, color-mix(in srgb, var(--cs-rim, #8a7347) 42%, transparent));
+  text-shadow: 0 1px 2px #000;
+}
+.wv-chat-scene { font-size: 0.82em; color: var(--cs-muted, #9a9080); padding-top: 6px; }
+.wv-chat-total { font-family: var(--cs-f-num, "WH Jura", sans-serif); font-size: 2.6em; font-weight: 800; line-height: 1.1; color: var(--wv-tier); text-shadow: 0 0 20px color-mix(in srgb, var(--wv-tier) 75%, transparent), 0 2px 3px #000; }
+.wv-chat-label { font-family: var(--cs-f-title, Georgia, serif); font-size: 0.9em; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 6px; color: var(--cs-ink-hi, #f4ead6); }
+.wv-chat-factors { font-size: 0.78em; color: var(--cs-muted, #b5aa96); padding: 2px 10px; }
+.wv-chat-cons { font-size: 0.82em; line-height: 1.45; padding: 8px 12px; border-top: 1px solid var(--cs-line, color-mix(in srgb, var(--cs-rim, #8a7347) 35%, transparent)); margin-top: 6px; text-align: left; color: var(--cs-ink, #d8d1c2); background: color-mix(in srgb, var(--cs-well, #080a0f) 55%, transparent); }
 
 /* ═══════════════════════════════════════════════════════
    ВАРП-ХОРРОР ОВЕРЛЕЙ СЦЕНЫ (истончённая завеса +3…)
@@ -441,7 +475,7 @@
 /* Проступающие жуткие слова/шёпоты — цвет и свечение задаёт бог (инлайн) */
 .wh-veil-word {
   position: absolute; transform: translate(-50%,-50%) rotate(var(--rot,0deg));
-  color: var(--c-b477ff); font-family: "Times New Roman", "PT Serif", serif; font-weight: 700;
+  color: var(--c-b477ff); font-family: var(--cs-f-body, "WH PT Serif", Georgia, serif); font-weight: 700;
   letter-spacing: 0.04em; white-space: nowrap; opacity: 0; will-change: opacity, transform;
   text-shadow: 0 0 8px var(--glow, rgba(var(--cr-b477ff), 0.85)), 0 0 20px var(--glow, rgba(120, 0, 40, 0.6));
   animation: vfxWord 3s ease-in-out forwards;

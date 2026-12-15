@@ -46,6 +46,7 @@ html {
   --cs-f-ui:      "WH Philosopher", "WH PT Sans Narrow", sans-serif;
   --cs-f-num:     "WH Jura", "WH Cuprum", sans-serif;
   --cs-f-body:    "WH PT Serif", Georgia, serif;
+  --cs-chevron-url: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23e8ca82' d='M1.2 1.2L6 6.2l4.8-5z'/%3E%3C/svg%3E");
 }
 
 /* ── Нострамо · Повелители Ночи ── */
@@ -83,6 +84,7 @@ html.wh-theme-night {
   --cs-f-ui:      "WH Cuprum", "WH PT Sans Narrow", sans-serif;
   --cs-f-num:     "WH Jura", "WH Cuprum", sans-serif;
   --cs-f-body:    "WH Spectral", "WH PT Serif", Georgia, serif;
+  --cs-chevron-url: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23e6ddc8' d='M1.2 1.2L6 6.2l4.8-5z'/%3E%3C/svg%3E");
 }
 
 /* ── Хаос · Кхорн (по умолчанию для Скверны) ── */
@@ -155,6 +157,7 @@ html.wh-theme-chaos.wh-accent-nurgle {
   --cs-f-title:     "WH Vollkorn SC", "WH Alegreya SC", Georgia, serif;
   --cs-f-ui:        "WH Philosopher", "WH Cuprum", sans-serif;
   --cs-f-body:      "WH PT Serif", Georgia, serif;
+  --cs-chevron-url: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23d0d67c' d='M1.2 1.2L6 6.2l4.8-5z'/%3E%3C/svg%3E");
 }
 
 /* ── Хаос · Тзинч (Тысяча Сынов) ── */
@@ -225,6 +228,7 @@ html.wh-theme-chaos.wh-accent-slaanesh {
   --cs-f-title:     "WH Cormorant SC", "WH Playfair Display SC", Georgia, serif;
   --cs-f-ui:        "WH Philosopher", "WH Spectral", sans-serif;
   --cs-f-body:      "WH Cormorant Garamond", "WH Spectral", Georgia, serif;
+  --cs-chevron-url: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23f2cbe8' d='M1.2 1.2L6 6.2l4.8-5z'/%3E%3C/svg%3E");
 }
 
 /* ── Хаос · Неделимый (Чёрный Легион) ── */
@@ -262,103 +266,167 @@ html.wh-theme-chaos.wh-accent-undivided {
   --cs-f-body:      "WH Spectral", "WH PT Serif", Georgia, serif;
 }
 
-/* Совместимость со всеми выбираемыми схемами подсветки текста (поверх всех 7 тем) */
-html.wh-mode-amber,
-html.wh-mode-amber[data-wh-screen-mode="amber"] {
-  --cs-acc:      #ffb845;
-  --cs-acc-hi:   #ffecc2;
-  --cs-glow:     rgba(255, 184, 69, 0.44);
-  --cs-scan-flt: hue-rotate(-96deg) saturate(1.35) brightness(1.12);
+/* Совместимость со всеми 12 выбираемыми схемами подсветки темы «Империум · Когитатор» (без утечки в Хаос/Нострамо) */
+html.wh-theme-imperium.wh-mode-amber,
+html.wh-theme-imperium.wh-mode-amber[data-wh-screen-mode="amber"] {
+  --cs-bg-0:      #0d0903;
+  --cs-bg-1:      #171006;
+  --cs-bg-tint:   rgba(24, 17, 6, 0.76);
+  --cs-well:      rgba(10, 7, 2, 0.86);
+  --cs-muted:     #c4ab7c;
+  --cs-acc:       #ffb845;
+  --cs-acc-hi:    #ffecc2;
+  --cs-glow:      rgba(255, 184, 69, 0.44);
+  --cs-scan-flt:  hue-rotate(-96deg) saturate(1.35) brightness(1.12);
+  --cs-tab-act-flt: sepia(0.18) saturate(1.24) brightness(1.06);
 }
-html.wh-mode-contrast,
-html.wh-mode-contrast[data-wh-screen-mode="contrast"] {
-  --cs-bg-0:   #020304;
-  --cs-bg-1:   #07090b;
-  --cs-ink-hi: #ffffff;
-  --cs-ink:    #f4f6f9;
-  --cs-muted:  #ccd4dc;
-  --cs-rim-hi: #fff1c2;
+html.wh-theme-imperium.wh-mode-contrast,
+html.wh-theme-imperium.wh-mode-contrast[data-wh-screen-mode="contrast"] {
+  --cs-bg-0:      #020304;
+  --cs-bg-1:      #07090b;
+  --cs-bg-tint:   rgba(5, 7, 9, 0.86);
+  --cs-well:      rgba(1, 2, 3, 0.92);
+  --cs-ink-hi:    #ffffff;
+  --cs-ink:       #f4f6f9;
+  --cs-muted:     #ccd4dc;
+  --cs-rim-hi:    #fff1c2;
+  --cs-line:      rgba(232, 202, 130, 0.58);
+  --cs-acc:       #ffffff;
+  --cs-acc-hi:    #ffffff;
+  --cs-glow:      rgba(255, 255, 255, 0.34);
+  --cs-tab-act-flt: grayscale(0.65) contrast(1.25) brightness(1.12);
+  --cs-chevron-url: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23ffffff' d='M1.2 1.2L6 6.2l4.8-5z'/%3E%3C/svg%3E");
 }
-html.wh-mode-cyan,
-html.wh-mode-cyan[data-wh-screen-mode="cyan"] {
-  --cs-acc:      #46c8ff;
-  --cs-acc-hi:   #cdeeff;
-  --cs-glow:     rgba(70, 200, 255, 0.44);
-  --cs-scan-flt: hue-rotate(48deg) saturate(1.24) brightness(1.12) contrast(1.06);
+html.wh-theme-imperium.wh-mode-cyan,
+html.wh-theme-imperium.wh-mode-cyan[data-wh-screen-mode="cyan"] {
+  --cs-bg-0:      #040a11;
+  --cs-bg-1:      #091420;
+  --cs-bg-tint:   rgba(8, 21, 34, 0.76);
+  --cs-well:      rgba(3, 8, 15, 0.86);
+  --cs-muted:     #86b0c7;
+  --cs-acc:       #46c8ff;
+  --cs-acc-hi:    #cdeeff;
+  --cs-glow:      rgba(70, 200, 255, 0.44);
+  --cs-scan-flt:  hue-rotate(48deg) saturate(1.24) brightness(1.12) contrast(1.06);
+  --cs-tab-act-flt: hue-rotate(140deg) saturate(0.92) brightness(1.06);
 }
-html.wh-mode-darkgreen,
-html.wh-mode-darkgreen[data-wh-screen-mode="darkgreen"] {
-  --cs-acc:      #329958;
-  --cs-acc-hi:   #a9dbb8;
-  --cs-glow:     rgba(50, 153, 88, 0.38);
-  --cs-scan-flt: hue-rotate(-14deg) saturate(0.84) brightness(0.90) contrast(1.06);
+html.wh-theme-imperium.wh-mode-darkgreen,
+html.wh-theme-imperium.wh-mode-darkgreen[data-wh-screen-mode="darkgreen"] {
+  --cs-bg-0:      #040a06;
+  --cs-bg-1:      #08130c;
+  --cs-bg-tint:   rgba(6, 20, 12, 0.78);
+  --cs-well:      rgba(3, 8, 5, 0.88);
+  --cs-muted:     #7da68b;
+  --cs-acc:       #329958;
+  --cs-acc-hi:    #a9dbb8;
+  --cs-glow:      rgba(50, 153, 88, 0.38);
+  --cs-scan-flt:  hue-rotate(-14deg) saturate(0.84) brightness(0.90) contrast(1.06);
+  --cs-tab-act-flt: saturate(0.86) brightness(0.94);
 }
-html.wh-mode-crimson,
-html.wh-mode-crimson[data-wh-screen-mode="crimson"] {
-  --cs-acc:      #eb4d4b;
-  --cs-acc-hi:   #ffd0ce;
-  --cs-glow:     rgba(235, 77, 75, 0.46);
-  --cs-scan-flt: hue-rotate(-148deg) saturate(1.55) brightness(1.06) contrast(1.10);
+html.wh-theme-imperium.wh-mode-crimson,
+html.wh-theme-imperium.wh-mode-crimson[data-wh-screen-mode="crimson"] {
+  --cs-bg-0:      #0d0405;
+  --cs-bg-1:      #17080a;
+  --cs-bg-tint:   rgba(25, 9, 11, 0.76);
+  --cs-well:      rgba(10, 3, 4, 0.86);
+  --cs-muted:     #bf8b8a;
+  --cs-acc:       #eb4d4b;
+  --cs-acc-hi:    #ffd0ce;
+  --cs-glow:      rgba(235, 77, 75, 0.46);
+  --cs-scan-flt:  hue-rotate(-148deg) saturate(1.55) brightness(1.06) contrast(1.10);
+  --cs-tab-act-flt: hue-rotate(-24deg) saturate(1.24) brightness(1.02);
 }
-html.wh-mode-violet,
-html.wh-mode-violet[data-wh-screen-mode="violet"] {
-  --cs-acc:      #b378ff;
-  --cs-acc-hi:   #ebd8ff;
-  --cs-glow:     rgba(179, 120, 255, 0.46);
-  --cs-scan-flt: hue-rotate(116deg) saturate(1.30) brightness(1.10) contrast(1.08);
+html.wh-theme-imperium.wh-mode-violet,
+html.wh-theme-imperium.wh-mode-violet[data-wh-screen-mode="violet"] {
+  --cs-bg-0:      #080412;
+  --cs-bg-1:      #110921;
+  --cs-bg-tint:   rgba(18, 9, 34, 0.76);
+  --cs-well:      rgba(7, 4, 15, 0.86);
+  --cs-muted:     #a692c7;
+  --cs-acc:       #b378ff;
+  --cs-acc-hi:    #ebd8ff;
+  --cs-glow:      rgba(179, 120, 255, 0.46);
+  --cs-scan-flt:  hue-rotate(116deg) saturate(1.30) brightness(1.10) contrast(1.08);
+  --cs-tab-act-flt: hue-rotate(210deg) saturate(0.92) brightness(1.04);
 }
-html.wh-mode-pink,
-html.wh-mode-pink[data-wh-screen-mode="pink"] {
-  --cs-acc:      #ff6eb8;
-  --cs-acc-hi:   #ffd6eb;
-  --cs-glow:     rgba(255, 110, 184, 0.46);
-  --cs-scan-flt: hue-rotate(172deg) saturate(1.32) brightness(1.10) contrast(1.08);
+html.wh-theme-imperium.wh-mode-pink,
+html.wh-theme-imperium.wh-mode-pink[data-wh-screen-mode="pink"] {
+  --cs-bg-0:      #0c0409;
+  --cs-bg-1:      #160811;
+  --cs-bg-tint:   rgba(24, 8, 18, 0.76);
+  --cs-well:      rgba(10, 3, 8, 0.86);
+  --cs-muted:     #c28fa9;
+  --cs-acc:       #ff6eb8;
+  --cs-acc-hi:    #ffd6eb;
+  --cs-glow:      rgba(255, 110, 184, 0.46);
+  --cs-scan-flt:  hue-rotate(172deg) saturate(1.32) brightness(1.10) contrast(1.08);
+  --cs-tab-act-flt: hue-rotate(-68deg) saturate(1.04) brightness(1.04);
 }
-html.wh-mode-blue,
-html.wh-mode-blue[data-wh-screen-mode="blue"] {
-  --cs-acc:      #4d8eff;
-  --cs-acc-hi:   #d0e2ff;
-  --cs-glow:     rgba(77, 142, 255, 0.46);
-  --cs-scan-flt: hue-rotate(72deg) saturate(1.26) brightness(1.12) contrast(1.08);
+html.wh-theme-imperium.wh-mode-blue,
+html.wh-theme-imperium.wh-mode-blue[data-wh-screen-mode="blue"] {
+  --cs-bg-0:      #040814;
+  --cs-bg-1:      #091224;
+  --cs-bg-tint:   rgba(9, 18, 38, 0.76);
+  --cs-well:      rgba(3, 7, 17, 0.86);
+  --cs-muted:     #8aa3cc;
+  --cs-acc:       #4d8eff;
+  --cs-acc-hi:    #d0e2ff;
+  --cs-glow:      rgba(77, 142, 255, 0.46);
+  --cs-scan-flt:  hue-rotate(72deg) saturate(1.26) brightness(1.12) contrast(1.08);
+  --cs-tab-act-flt: hue-rotate(175deg) saturate(0.95) brightness(1.04);
 }
-html.wh-mode-magenta,
-html.wh-mode-magenta[data-wh-screen-mode="magenta"] {
-  --cs-acc:      #e854e0;
-  --cs-acc-hi:   #ffd4fc;
-  --cs-glow:     rgba(232, 84, 224, 0.46);
-  --cs-scan-flt: hue-rotate(152deg) saturate(1.32) brightness(1.10) contrast(1.08);
+html.wh-theme-imperium.wh-mode-magenta,
+html.wh-theme-imperium.wh-mode-magenta[data-wh-screen-mode="magenta"] {
+  --cs-bg-0:      #0b040d;
+  --cs-bg-1:      #150819;
+  --cs-bg-tint:   rgba(23, 8, 28, 0.76);
+  --cs-well:      rgba(9, 3, 11, 0.86);
+  --cs-muted:     #be8ebc;
+  --cs-acc:       #e854e0;
+  --cs-acc-hi:    #ffd4fc;
+  --cs-glow:      rgba(232, 84, 224, 0.46);
+  --cs-scan-flt:  hue-rotate(152deg) saturate(1.32) brightness(1.10) contrast(1.08);
+  --cs-tab-act-flt: hue-rotate(-78deg) saturate(1.08) brightness(1.04);
 }
-html.wh-mode-indigo,
-html.wh-mode-indigo[data-wh-screen-mode="indigo"] {
-  --cs-acc:      #7c7eff;
-  --cs-acc-hi:   #d9daff;
-  --cs-glow:     rgba(124, 126, 255, 0.46);
-  --cs-scan-flt: hue-rotate(94deg) saturate(1.28) brightness(1.12) contrast(1.08);
+html.wh-theme-imperium.wh-mode-indigo,
+html.wh-theme-imperium.wh-mode-indigo[data-wh-screen-mode="indigo"] {
+  --cs-bg-0:      #060614;
+  --cs-bg-1:      #0c0c24;
+  --cs-bg-tint:   rgba(13, 13, 38, 0.76);
+  --cs-well:      rgba(5, 5, 17, 0.86);
+  --cs-muted:     #9495c9;
+  --cs-acc:       #7c7eff;
+  --cs-acc-hi:    #d9daff;
+  --cs-glow:      rgba(124, 126, 255, 0.46);
+  --cs-scan-flt:  hue-rotate(94deg) saturate(1.28) brightness(1.12) contrast(1.08);
+  --cs-tab-act-flt: hue-rotate(192deg) saturate(0.94) brightness(1.04);
 }
-html.wh-mode-teal,
-html.wh-mode-teal[data-wh-screen-mode="teal"] {
-  --cs-acc:      #36e6c4;
-  --cs-acc-hi:   #c2fff3;
-  --cs-glow:     rgba(54, 230, 196, 0.44);
-  --cs-scan-flt: hue-rotate(18deg) saturate(1.22) brightness(1.12) contrast(1.06);
+html.wh-theme-imperium.wh-mode-teal,
+html.wh-theme-imperium.wh-mode-teal[data-wh-screen-mode="teal"] {
+  --cs-bg-0:      #040b0a;
+  --cs-bg-1:      #081715;
+  --cs-bg-tint:   rgba(8, 24, 22, 0.76);
+  --cs-well:      rgba(3, 9, 8, 0.86);
+  --cs-muted:     #80bab0;
+  --cs-acc:       #36e6c4;
+  --cs-acc-hi:    #c2fff3;
+  --cs-glow:      rgba(54, 230, 196, 0.44);
+  --cs-scan-flt:  hue-rotate(18deg) saturate(1.22) brightness(1.12) contrast(1.06);
+  --cs-tab-act-flt: hue-rotate(110deg) saturate(0.88) brightness(1.04);
 }
-html.wh-mode-orange,
-html.wh-mode-orange[data-wh-screen-mode="orange"] {
-  --cs-acc:      #ff7f42;
-  --cs-acc-hi:   #ffd6bf;
-  --cs-glow:     rgba(255, 127, 66, 0.46);
-  --cs-scan-flt: hue-rotate(-116deg) saturate(1.42) brightness(1.10) contrast(1.08);
+html.wh-theme-imperium.wh-mode-orange,
+html.wh-theme-imperium.wh-mode-orange[data-wh-screen-mode="orange"] {
+  --cs-bg-0:      #0d0603;
+  --cs-bg-1:      #170c06;
+  --cs-bg-tint:   rgba(25, 13, 7, 0.76);
+  --cs-well:      rgba(10, 5, 2, 0.86);
+  --cs-muted:     #c2967a;
+  --cs-acc:       #ff7f42;
+  --cs-acc-hi:    #ffd6bf;
+  --cs-glow:      rgba(255, 127, 66, 0.46);
+  --cs-scan-flt:  hue-rotate(-116deg) saturate(1.42) brightness(1.10) contrast(1.08);
+  --cs-tab-act-flt: hue-rotate(-28deg) saturate(1.24) brightness(1.04);
 }
-/* Мягкая подложка листов в теме «Империум · Когитатор» под выбранную цветовую палитру */
-html.wh-theme-imperium.wh-mode-pink    { --cs-bg-0: #0c0409; --cs-bg-1: #160811; --cs-bg-tint: rgba(24, 8, 18, 0.76); --cs-muted: #c28fa9; }
-html.wh-theme-imperium.wh-mode-violet  { --cs-bg-0: #080412; --cs-bg-1: #110921; --cs-bg-tint: rgba(18, 9, 34, 0.76); --cs-muted: #a692c7; }
-html.wh-theme-imperium.wh-mode-blue    { --cs-bg-0: #040814; --cs-bg-1: #091224; --cs-bg-tint: rgba(9, 18, 38, 0.76); --cs-muted: #8aa3cc; }
-html.wh-theme-imperium.wh-mode-cyan    { --cs-bg-0: #040a11; --cs-bg-1: #091420; --cs-bg-tint: rgba(8, 21, 34, 0.76); --cs-muted: #86b0c7; }
-html.wh-theme-imperium.wh-mode-magenta { --cs-bg-0: #0b040d; --cs-bg-1: #150819; --cs-bg-tint: rgba(23, 8, 28, 0.76); --cs-muted: #be8ebc; }
-html.wh-theme-imperium.wh-mode-indigo  { --cs-bg-0: #060614; --cs-bg-1: #0c0c24; --cs-bg-tint: rgba(13, 13, 38, 0.76); --cs-muted: #9495c9; }
-html.wh-theme-imperium.wh-mode-teal    { --cs-bg-0: #040b0a; --cs-bg-1: #081715; --cs-bg-tint: rgba(8, 24, 22, 0.76); --cs-muted: #80bab0; }
-html.wh-theme-imperium.wh-mode-orange  { --cs-bg-0: #0d0603; --cs-bg-1: #170c06; --cs-bg-tint: rgba(25, 13, 7, 0.76); --cs-muted: #c2967a; }
-html.wh-theme-imperium.wh-mode-crimson { --cs-bg-0: #0d0405; --cs-bg-1: #17080a; --cs-bg-tint: rgba(25, 9, 11, 0.76); --cs-muted: #bf8b8a; }
 
 /* ── 2. КОРПУС ОКНА ЧАРЛИСТА: ЖИВОПИСНАЯ РАМА + ГОТИЧЕСКАЯ ПЕРЕБОРКА ── */
 html .application.wh-cog.wh-holo.character {
@@ -769,19 +837,29 @@ html .application.wh-cog.wh-holo.character .cg-head.is-min :is(.cg-crest, .cg-pl
 html .application.wh-cog.wh-holo.character .cg-head.is-min .cg-frame { width: 56px !important; height: 68px !important; }
 html .application.wh-cog.wh-holo.character .cg-head.is-min .cg-meter { border-width: 5px !important; padding: 2px 5px !important; }
 
+/* Стек полос под шапкой (без наложения в grid-area: extra) */
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince, .vehicle) .wh-extra-strips {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
 /* Полоса Очков Судьбы / Бесчестия под шапкой */
-html .application.wh-cog.wh-holo.character .character-sheet > .dp-ip-strip {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.character-sheet, .daemon-sheet, .demon-prince-sheet, .wh-extra-strips) > .dp-ip-strip {
+  margin: 0 !important;
   padding: 5px 12px !important;
   border: none !important;
+  border-radius: 0 !important;
   border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 55%, #000) !important;
   background:
     linear-gradient(90deg, color-mix(in srgb, var(--cs-acc) 12%, transparent), transparent 46%, color-mix(in srgb, var(--cs-rim) 8%, transparent)),
     var(--cs-bg-0) !important;
   box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.08) !important;
 }
-html .application.wh-cog.wh-holo.character .dp-ip-label { font-family: var(--cs-f-title) !important; color: var(--cs-rim-hi) !important; }
-html .application.wh-cog.wh-holo.character .dp-ip-value { font-family: var(--cs-f-num) !important; color: var(--cs-ink-hi) !important; }
-html .application.wh-cog.wh-holo.character .dp-ip-pips,
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .dp-ip-label { font-family: var(--cs-f-title) !important; color: var(--cs-rim-hi) !important; }
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .dp-ip-value { font-family: var(--cs-f-num) !important; color: var(--cs-ink-hi) !important; }
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .dp-ip-pips,
 html .application.warhammer-dbc.demon-prince .dp-ip-pips {
   display: inline-flex !important;
   align-items: center !important;
@@ -789,7 +867,7 @@ html .application.warhammer-dbc.demon-prince .dp-ip-pips {
   flex-wrap: nowrap !important;
   max-width: none !important;
 }
-html .application.wh-cog.wh-holo.character .dp-ip-pip,
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .dp-ip-pip,
 html .application.warhammer-dbc.demon-prince .dp-ip-pip {
   width: 18px !important;
   height: 18px !important;
@@ -804,28 +882,28 @@ html .application.warhammer-dbc.demon-prince .dp-ip-pip {
   filter: grayscale(0.9) brightness(0.55) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85)) !important;
   transition: transform 0.14s ease, filter 0.14s ease, opacity 0.14s ease !important;
 }
-html .application.wh-cog.wh-holo.character .dp-ip-spend {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .dp-ip-spend {
   height: 24px !important;
   min-height: 24px !important;
   box-sizing: border-box !important;
   padding: 0 8px !important;
 }
-html .application.wh-cog.wh-holo.character .dp-ip-ic {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .dp-ip-ic {
   display: inline-block;
   line-height: 1;
   font-size: 11px;
 }
-html .application.wh-cog.wh-holo.character .dp-ip-pip.on,
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .dp-ip-pip.on,
 html .application.warhammer-dbc.demon-prince .dp-ip-pip.on {
   background: var(--rt-fate-pip-url, url("../../assets/rogue-trader/sheet/fate-imperium.webp")) center / contain no-repeat !important;
   opacity: 1 !important;
   filter: drop-shadow(0 0 6px var(--cs-glow)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.92)) saturate(1.1) brightness(1.06) !important;
 }
-html .application.wh-cog.wh-holo.character .dp-ip-pip:hover,
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .dp-ip-pip:hover,
 html .application.warhammer-dbc.demon-prince .dp-ip-pip:hover {
   transform: scale(1.14) translateY(-1px) !important;
 }
-html .application.wh-cog.wh-holo.character .dp-ip-bound {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .dp-ip-bound {
   border: 3px solid transparent !important;
   border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 3px 5px stretch !important;
   background: transparent !important;
@@ -892,29 +970,29 @@ html .application.wh-cog.wh-holo.character .window-content > div:has(> nav.sheet
 html .application.wh-cog.wh-holo.character .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item.active::after { display: none !important; }
 
 /* ── 5. ПЛАШКИ ХАРАКТЕРИСТИК: ВСЕ 10 (И 11 С PF) В ОДИН РОВНЫЙ РЯД БЕЗ ВЫСТУПАНИЯ! ── */
-html .application.wh-cog.wh-holo.character .stx {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx {
   gap: 10px !important;
   padding: 10px 10px 12px !important;
 }
-html .application.wh-cog.wh-holo.character .stx-chars {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-chars {
   display: grid !important;
   grid-template-columns: repeat(10, minmax(0, 1fr)) !important;
   gap: 4px !important;
   align-items: stretch !important;
 }
-html .application.wh-cog.wh-holo.character .stx-chars:has(> :nth-child(11)) {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-chars:has(> :nth-child(11)) {
   grid-template-columns: repeat(11, minmax(0, 1fr)) !important;
   gap: 3px !important;
 }
 @container (max-width: 740px) {
-  html .application.wh-cog.wh-holo.character .stx-chars,
-  html .application.wh-cog.wh-holo.character .stx-chars:has(> :nth-child(11)) {
+  html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-chars,
+  html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-chars:has(> :nth-child(11)) {
     grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
     gap: 5px !important;
   }
 }
 
-html .application.wh-cog.wh-holo.character .stx-char {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-char {
   position: relative;
   min-width: 0 !important;
   border: none !important;
@@ -926,19 +1004,19 @@ html .application.wh-cog.wh-holo.character .stx-char {
   padding: var(--cs-st-top) 10px var(--cs-st-bot) !important;
   transition: transform 0.14s ease, filter 0.16s ease;
 }
-html .application.wh-cog.wh-holo.character .stx-char::before,
-html .application.wh-cog.wh-holo.character .stx-char::after { display: none !important; }
-html .application.wh-cog.wh-holo.character .stx-char:hover {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-char::before,
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-char::after { display: none !important; }
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-char:hover {
   transform: translateY(-2px);
   filter: brightness(1.13) drop-shadow(0 0 10px var(--cs-glow)) drop-shadow(0 7px 14px rgba(0, 0, 0, 0.90)) !important;
 }
-html .application.wh-cog.wh-holo.character .stx-char.is-debuffed {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-char.is-debuffed {
   filter: drop-shadow(0 0 9px rgba(235, 62, 62, 0.65)) drop-shadow(0 5px 10px rgba(0, 0, 0, 0.86)) !important;
 }
 
-html .application.wh-cog.wh-holo.character .stx-face { padding: 1px 1px 4px !important; background: transparent !important; }
-html .application.wh-cog.wh-holo.character .stx-face:hover { background: transparent !important; }
-html .application.wh-cog.wh-holo.character .stx-abbr {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-face { padding: 1px 1px 4px !important; background: transparent !important; }
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-face:hover { background: transparent !important; }
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-abbr {
   font-family: var(--cs-f-title) !important;
   font-size: calc(11.5px + var(--wfz, 0px)) !important;
   font-weight: 700 !important;
@@ -946,7 +1024,7 @@ html .application.wh-cog.wh-holo.character .stx-abbr {
   color: var(--cs-rim-hi) !important;
   text-shadow: 0 1px 4px #000000 !important;
 }
-html .application.wh-cog.wh-holo.character .stx-total {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-total {
   min-width: 0 !important;
   margin: 1px 0 0 !important;
   padding: 0 !important;
@@ -961,7 +1039,7 @@ html .application.wh-cog.wh-holo.character .stx-total {
   color: var(--cs-ink-hi) !important;
   text-shadow: 0 2px 6px #000000, 0 0 14px var(--cs-glow) !important;
 }
-html .application.wh-cog.wh-holo.character .stx-char-pf .stx-total input {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-char-pf .stx-total input {
   width: 50px !important;
   height: 26px !important;
   padding: 0 !important;
@@ -975,13 +1053,13 @@ html .application.wh-cog.wh-holo.character .stx-char-pf .stx-total input {
   text-align: center !important;
   color: var(--cs-ink-hi) !important;
 }
-html .application.wh-cog.wh-holo.character .stx-char.is-debuffed .stx-total {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-char.is-debuffed .stx-total {
   border: none !important;
   background: transparent !important;
   color: #ff9a8e !important;
   text-shadow: 0 2px 6px #000000, 0 0 12px rgba(255, 76, 66, 0.72) !important;
 }
-html .application.wh-cog.wh-holo.character .stx-name {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-name {
   min-height: 2em !important;
   padding: 0 3px !important;
   overflow-wrap: anywhere;
@@ -993,7 +1071,7 @@ html .application.wh-cog.wh-holo.character .stx-name {
 }
 
 /* Нижний отсек плашки: живописный медальон бонуса + бесшовный ввод урона ВНУТРИ границ! */
-html .application.wh-cog.wh-holo.character .stx-foot {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-foot {
   margin-top: auto;
   padding: 3px 2px 1px !important;
   justify-content: center !important;
@@ -1001,7 +1079,7 @@ html .application.wh-cog.wh-holo.character .stx-foot {
   border-top: none !important;
   background: transparent !important;
 }
-html .application.wh-cog.wh-holo.character .stx-bonus {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-bonus {
   width: 22px !important;
   min-width: 22px !important;
   height: 22px !important;
@@ -1017,14 +1095,14 @@ html .application.wh-cog.wh-holo.character .stx-bonus {
   text-shadow: 0 1px 2px #000000 !important;
   box-shadow: none !important;
 }
-html .application.wh-cog.wh-holo.character .stx-dmg {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-dmg {
   display: inline-flex !important;
   align-items: center !important;
   gap: 2px !important;
   padding: 0 !important;
   color: rgba(224, 78, 72, 0.72) !important;
 }
-html .application.wh-cog.wh-holo.character .stx-dmg input {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-dmg input {
   width: 18px !important;
   min-width: 18px !important;
   height: 18px !important;
@@ -1041,18 +1119,18 @@ html .application.wh-cog.wh-holo.character .stx-dmg input {
   text-align: center !important;
   color: var(--cs-muted) !important;
 }
-html .application.wh-cog.wh-holo.character .stx-dmg input:hover,
-html .application.wh-cog.wh-holo.character .stx-dmg input:focus {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-dmg input:hover,
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-dmg input:focus {
   color: #ffb2a8 !important;
   border-bottom-color: var(--cs-rim-hi) !important;
   box-shadow: none !important;
 }
-html .application.wh-cog.wh-holo.character .stx-char.is-debuffed .stx-dmg input {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-char.is-debuffed .stx-dmg input {
   color: #ff8e82 !important;
 }
 
 /* ── 6. КРУПНЫЕ ПАНЕЛИ ВСЕХ 13 ВКЛАДОК: ЖИВОПИСНЫЕ 9-SLICE КОРПУСА ── */
-html .application.wh-cog.wh-holo.character :is(
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(
   .stx-skills, .stx-meter, .stx-buffs,
   .cbx-card, .wpx-card, .combat-section-panel, .shield-combat-bar, .pain-panel, .mnx-bar, .mnx-card, .mnx-guide, .mnx-drop,
   .stat-panel, .gear-cat, .gear-load-panel,
@@ -1070,11 +1148,11 @@ html .application.wh-cog.wh-holo.character :is(
   background: transparent !important;
   box-shadow: 0 5px 16px rgba(0, 0, 0, 0.62) !important;
 }
-html .application.wh-cog.wh-holo.character .cbx-card::before,
-html .application.wh-cog.wh-holo.character .cbx-card::after { display: none !important; }
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-card::before,
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-card::after { display: none !important; }
 
 /* Заголовки секций и категорий: живописная кованая планка с ромбами (cs-sec-bar.webp) */
-html .application.wh-cog.wh-holo.character :is(
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(
   .panel-title, .stx-buffs-head, .tech-panel-title, .poss-panel-title, .haem-panel-title,
   .gear-cat-head, .pgx-sec-h, .fb-col-head, .bc-ecg-head, .bcx-box-head, .bcx-fig-head, .nlt-card > h3
 ) {
@@ -1096,20 +1174,20 @@ html .application.wh-cog.wh-holo.character :is(
   color: var(--cs-ink-hi) !important;
   text-shadow: 0 1px 4px #000000 !important;
 }
-html .application.wh-cog.wh-holo.character :is(.panel-title, .tech-panel-title, .poss-panel-title)::before,
-html .application.wh-cog.wh-holo.character :is(.panel-title, .tech-panel-title, .poss-panel-title)::after {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.panel-title, .tech-panel-title, .poss-panel-title)::before,
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.panel-title, .tech-panel-title, .poss-panel-title)::after {
   display: none !important;
 }
-html .application.wh-cog.wh-holo.character .fb-col-head h3,
-html .application.wh-cog.wh-holo.character .stx-buffs-title {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .fb-col-head h3,
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-buffs-title {
   font-family: var(--cs-f-title) !important;
   color: var(--cs-ink-hi) !important;
   text-shadow: 0 1px 4px #000000 !important;
 }
 
 /* Подвкладки (Бой · Тело · Двигатели элиток) */
-html .application.wh-cog.wh-holo.character :is(.cbx-subtabs, .bcx-subtabs) { gap: 5px !important; }
-html .application.wh-cog.wh-holo.character .leng-tabs-bar {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.cbx-subtabs, .bcx-subtabs) { gap: 5px !important; }
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .leng-tabs-bar {
   padding: 0 2px !important;
   border: none !important;
   border-radius: 0 !important;
@@ -1117,7 +1195,7 @@ html .application.wh-cog.wh-holo.character .leng-tabs-bar {
   box-shadow: none !important;
   gap: 5px !important;
 }
-html .application.wh-cog.wh-holo.character :is(.cbx-subtab, .bcx-subtab, .leng-tab) {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.cbx-subtab, .bcx-subtab, .leng-tab) {
   min-height: 30px !important;
   height: auto !important;
   padding: 3px 10px !important;
@@ -1137,57 +1215,65 @@ html .application.wh-cog.wh-holo.character :is(.cbx-subtab, .bcx-subtab, .leng-t
   color: var(--cs-ink) !important;
   text-shadow: 0 1px 3px #000000 !important;
 }
-html .application.wh-cog.wh-holo.character :is(.cbx-subtab, .bcx-subtab, .leng-tab):hover { filter: var(--cs-tab-flt) brightness(1.18); color: #ffffff !important; }
-html .application.wh-cog.wh-holo.character :is(.cbx-subtab.active, .bcx-subtab.active, .leng-tab.is-active) {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.cbx-subtab, .bcx-subtab, .leng-tab):hover { filter: var(--cs-tab-flt) brightness(1.18); color: #ffffff !important; }
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.cbx-subtab.active, .bcx-subtab.active, .leng-tab.is-active) {
   border-image: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") 18 76 18 84 fill / 5px 11px 5px 14px stretch !important;
   filter: var(--cs-tab-act-flt) drop-shadow(0 0 7px var(--cs-glow)) !important;
   color: #ffffff !important;
 }
-html .application.wh-cog.wh-holo.character .leng-tab-val {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .leng-tab-val {
   font-family: var(--cs-f-num) !important;
   background: rgba(0, 0, 0, 0.48) !important;
   border: 1px solid color-mix(in srgb, var(--cs-rim) 36%, transparent);
   color: var(--cs-ink-hi) !important;
 }
-html .application.wh-cog.wh-holo.character .leng-tab-chg,
-html .application.wh-cog.wh-holo.character .sig-strike-pill,
-html .application.wh-cog.wh-holo.character .leng-spend-badge {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .leng-tab-chg,
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .sig-strike-pill,
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .leng-spend-badge {
   font-family: var(--cs-f-num) !important;
   border-color: color-mix(in srgb, var(--cs-rim-hi) 62%, transparent) !important;
   background: rgba(0, 0, 0, 0.56) !important;
   color: var(--cs-rim-hi) !important;
 }
-html .application.wh-cog.wh-holo.character .leng-card .leng-title small {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .leng-card .leng-title small {
   font-family: var(--cs-f-ui) !important;
   color: var(--cs-muted) !important;
 }
-html .application.wh-cog.wh-holo.character .leng-card .leng-title b {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .leng-card .leng-title b {
   font-family: var(--cs-f-title) !important;
   color: var(--cs-ink-hi) !important;
   text-shadow: 0 1px 3px #000000;
 }
-html .application.wh-cog.wh-holo.character .leng-card .leng-v {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .leng-card .leng-v {
   font-family: var(--cs-f-num) !important;
   color: var(--cs-rim-hi) !important;
 }
-html .application.wh-cog.wh-holo.character .leng-card .leng-max {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .leng-card .leng-max {
   font-family: var(--cs-f-num) !important;
   color: var(--cs-muted) !important;
 }
-html .application.wh-cog.wh-holo.character .leng-card .leng-spend b {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .leng-card .leng-spend b {
   font-family: var(--cs-f-ui) !important;
   color: var(--cs-ink-hi) !important;
 }
-html .application.wh-cog.wh-holo.character .leng-card .leng-spend span {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .leng-card .leng-spend span {
   color: var(--cs-muted) !important;
 }
-html .application.wh-cog.wh-holo.character .sig-seal-btn {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .sig-seal-btn,
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .astra-emblem-box,
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .eccl-seal-btn {
   border: 1px solid color-mix(in srgb, var(--cs-rim) 52%, rgba(95, 211, 154, 0.55));
   box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.82), 0 2px 8px rgba(0, 0, 0, 0.72);
 }
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .astra-emblem-box {
+  border-color: color-mix(in srgb, var(--cs-rim) 48%, rgba(114, 196, 255, 0.62));
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .eccl-seal-btn {
+  border-color: color-mix(in srgb, var(--cs-rim) 58%, rgba(255, 215, 122, 0.65));
+}
 
 /* ── 7. ВСЕ ПОДКАРТОЧКИ, ЧИПЫ, ЗОНЫ БРОНИ, СТОЙКИ И СОСТОЯНИЯ: КОВАНЫЕ МИНИ-ПЛАШКИ (cs-mini-plate.webp) ── */
-html .application.wh-cog.wh-holo.character :is(
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(
   .stx-buff-chip, .cbx-loc, .cbx-mv > div, .cbx-def-kpi, .cbx-def-flag,
   .cbx-stance, .cbx-stance-desc, .cbx-integrity-strip, .wpx-empty,
   .bcx-ro, .bc-life-row, .bcx-cond, .bsx-aug-group,
@@ -1203,23 +1289,23 @@ html .application.wh-cog.wh-holo.character :is(
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.60) !important;
 }
 /* Убираем фальшивые моноширинные «STANDBY / STBY» подписи на стойках и состояниях */
-html .application.wh-cog.wh-holo.character .cbx-stance::after,
-html .application.wh-cog.wh-holo.character .bcx-cond::after {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-stance::after,
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .bcx-cond::after {
   display: none !important;
 }
-html .application.wh-cog.wh-holo.character :is(.cbx-stance.stance-active, .bcx-cond.is-on, .body-type-opt.sel, .loy-chip.on) {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.cbx-stance.stance-active, .bcx-cond.is-on, .body-type-opt.sel, .loy-chip.on) {
   border-image: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") 18 76 18 84 fill / 5px 10px 5px 12px stretch !important;
   filter: var(--cs-tab-act-flt) drop-shadow(0 0 7px var(--cs-glow)) !important;
   color: #ffffff !important;
 }
-html .application.wh-cog.wh-holo.character .cbx-loc:hover,
-html .application.wh-cog.wh-holo.character .cbx-stance:hover,
-html .application.wh-cog.wh-holo.character .bcx-cond:hover {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-loc:hover,
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-stance:hover,
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .bcx-cond:hover {
   filter: brightness(1.16) drop-shadow(0 0 6px var(--cs-glow));
 }
 
 /* Миниатюры оружия и снаряжения — в живописной 7-темной оправе (--rt-chat-ico-url) */
-html .application.wh-cog.wh-holo.character :is(.wpx-img, .gx-img, .mnx-ava, .ae-row-img, .leng-ic) {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.wpx-img, .gx-img, .mnx-ava, .ae-row-img, .leng-ic) {
   padding: 4px !important;
   border: none !important;
   border-radius: 0 !important;
@@ -1230,7 +1316,7 @@ html .application.wh-cog.wh-holo.character :is(.wpx-img, .gx-img, .mnx-ava, .ae-
 }
 
 /* ── 8. ВСЕ ШКАЛЫ И ПРОГРЕСС-БАРЫ: КОВАНЫЕ ЖЕЛОБА (cs-bar-track.webp) ── */
-html .application.wh-cog.wh-holo.character :is(
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(
   .cg-segbar.fatigue-bar, .stx-m-bar, .cbx-wbar, .xp-bar, .gl-bar, .bcx-ro-bar, .wpx-mag-bar
 ) {
   border: 4px solid transparent !important;
@@ -1244,19 +1330,19 @@ html .application.wh-cog.wh-holo.character :is(
   overflow: hidden;
   box-sizing: border-box !important;
 }
-html .application.wh-cog.wh-holo.character :is(.stx-m-bar, .xp-bar) {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.stx-m-bar, .xp-bar) {
   min-height: 22px !important;
   height: 22px !important;
 }
-html .application.wh-cog.wh-holo.character .gl-bar {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .gl-bar {
   position: relative !important;
   min-height: 26px !important;
   height: 26px !important;
   padding: 2px 3px !important;
   overflow: hidden !important;
 }
-html .application.wh-cog.wh-holo.character .stx-m-bar .side-pct,
-html .application.wh-cog.wh-holo.character .xp-bar .xp-bar-pct {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-m-bar .side-pct,
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .xp-bar .xp-bar-pct {
   position: absolute !important;
   right: 10px !important;
   top: 50% !important;
@@ -1268,8 +1354,8 @@ html .application.wh-cog.wh-holo.character .xp-bar .xp-bar-pct {
   text-shadow: 0 1px 3px #000000, 0 0 6px #000000 !important;
   pointer-events: none;
 }
-html .application.wh-cog.wh-holo.character .wpx-mag-bar,
-html .application.wh-cog.wh-holo.character .bcx-ro-bar {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wpx-mag-bar,
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .bcx-ro-bar {
   display: block;
   min-height: 11px !important;
   border-width: 3px 6px !important;
@@ -1277,9 +1363,9 @@ html .application.wh-cog.wh-holo.character .bcx-ro-bar {
 }
 
 /* ── 9. ВСЕ ПОЛЯ ВВОДА, СПИСКИ И ПОИСК: УТОПЛЕННЫЕ КОВАНЫЕ ЛОТКИ (cs-well-slot.webp) ── */
-html .application.wh-cog.wh-holo.character .window-content :is(
-  input[type="text"], input[type="number"], input:not([type]), input[type="search"], select, textarea
-):not(.cg-name):not(.char-debuff-input):not(.char-pf-input) {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content :is(
+  input[type="text"], input[type="number"], input:not([type]), input[type="search"], textarea
+):not(.cg-name):not(.char-debuff-input):not(.char-pf-input):not(.dx-name):not(.dx-portfolio):not(.dp-name) {
   border: 4px solid transparent !important;
   border-radius: 0 !important;
   border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 fill / 4px 6px stretch !important;
@@ -1291,41 +1377,49 @@ html .application.wh-cog.wh-holo.character .window-content :is(
   line-height: 1 !important;
   box-sizing: border-box !important;
 }
-html .application.wh-cog.wh-holo.character .window-content textarea {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content textarea {
   line-height: 1.38 !important;
 }
-html .application.wh-cog.wh-holo.character .window-content input[type="number"] {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content input[type="number"] {
   font-family: var(--cs-f-num) !important;
   font-variant-numeric: tabular-nums;
   padding: 0 6px !important;
   -moz-appearance: textfield;
        appearance: textfield;
 }
-html .application.wh-cog.wh-holo.character .window-content input[type="number"]::-webkit-inner-spin-button,
-html .application.wh-cog.wh-holo.character .window-content input[type="number"]::-webkit-outer-spin-button {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content input[type="number"]::-webkit-inner-spin-button,
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content input[type="number"]::-webkit-outer-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
 /* Свой аккуратный шеврон у <select> поверх тёмного лотка (border-image без fill, чтобы не перекрывал шеврон!) */
-html .application.wh-cog.wh-holo.character .window-content select {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content select {
   -webkit-appearance: none !important;
           appearance: none !important;
+  border: 4px solid transparent !important;
+  border-radius: 0 !important;
   border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 / 4px 6px stretch !important;
-  padding-right: 22px !important;
-  background-color: #070b11 !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.65) !important;
+  color: var(--cs-ink-hi) !important;
+  font-family: var(--cs-f-ui) !important;
+  line-height: 1.2 !important;
+  box-sizing: border-box !important;
+  padding: 0 24px 2px 7px !important;
+  background-color: var(--cs-bg-0) !important;
   background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23e8ca82' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),
-    linear-gradient(180deg, rgba(4, 7, 12, 0.96), rgba(10, 15, 23, 0.94)) !important;
+    var(--cs-chevron-url),
+    linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-1) 92%, var(--cs-bg-0)), var(--cs-bg-0)) !important;
   background-repeat: no-repeat, no-repeat !important;
   background-position: right 7px center, center !important;
   background-size: 9px 6px, 100% 100% !important;
+  cursor: pointer;
 }
-html .application.wh-cog.wh-holo.character .window-content select option,
-html .application.wh-cog.wh-holo.character .window-content select optgroup {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content select option,
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content select optgroup {
   background: var(--cs-bg-1) !important;
   color: var(--cs-ink-hi) !important;
 }
-html .application.wh-cog.wh-holo.character .window-content :is(
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content :is(
   .char-table-edit, .skills-advance-table, .items-table, .gear-table, .wpx-ammo, .cbx-pa-trance-wrap, .xp-table
 ) :is(input, select) {
   border-width: 3px 5px !important;
@@ -1335,29 +1429,29 @@ html .application.wh-cog.wh-holo.character .window-content :is(
   line-height: 1 !important;
   padding: 0 5px 2px !important;
 }
-html .application.wh-cog.wh-holo.character .window-content :is(
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content :is(
   .char-table-edit, .skills-advance-table, .items-table, .gear-table, .wpx-ammo, .cbx-pa-trance-wrap, .xp-table
 ) input[type="number"] {
   padding: 0 5px !important;
 }
-html .application.wh-cog.wh-holo.character .window-content :is(
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content :is(
   .char-table-edit, .skills-advance-table, .items-table, .gear-table, .wpx-ammo, .cbx-pa-trance-wrap
 ) select {
   padding-right: 18px !important;
 }
-html .application.wh-cog.wh-holo.character .window-content textarea {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content textarea {
   padding: 6px 8px !important;
   min-height: 76px;
 }
-html .application.wh-cog.wh-holo.character .window-content :is(input, select, textarea):not(.cg-name):not(.char-debuff-input):not(.char-pf-input):focus {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content :is(input, select, textarea):not(.cg-name):not(.char-debuff-input):not(.char-pf-input):not(.dx-name):not(.dx-portfolio):not(.dp-name):focus {
   box-shadow: 0 0 0 1px var(--cs-rim), 0 0 10px var(--cs-glow) !important;
 }
 /* Поиск по навыкам в заголовке секции */
-html .application.wh-cog.wh-holo.character .stx-skill-search {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-skill-search {
   border: none !important;
   background: transparent !important;
 }
-html .application.wh-cog.wh-holo.character .stx-skill-search input.stx-skill-q {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-skill-search input.stx-skill-q {
   border-width: 3px 5px !important;
   border-image-width: 3px 5px !important;
   height: 22px !important;
@@ -1366,8 +1460,8 @@ html .application.wh-cog.wh-holo.character .stx-skill-search input.stx-skill-q {
 }
 
 /* ── 10. ВСЕ КНОПКИ (ВКЛЮЧАЯ cg-raw!): РОДНЫЕ 7-ТЕМНЫЕ КОВАНЫЕ ПЛАСТИНЫ (--rt-chat-btn-url) ── */
-html .application.wh-cog.wh-holo.character .window-content :is(
-  button:not(.cg-raw):not(.wh-sel-opt):not(.grant-toggle):not(.pgx-ico):not(.leng-tab):not(.cbx-subtab):not(.bcx-subtab):not(.sig-step-btn),
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content :is(
+  button:not(.cg-raw):not(.wh-sel-opt):not(.grant-toggle):not(.pgx-ico):not(.leng-tab):not(.cbx-subtab):not(.bcx-subtab):not(.sig-step-btn):not(.dp-favor-minus):not(.dp-favor-plus):not(.dp-gift-sacrifice),
   .dp-ip-spend, .loy-fate, .stx-buffs-btn, .stx-trained-toggle,
   .cbx-def-stance, .cbx-helmet-pill, .cbx-pa-chip, .cbx-pa-btn,
   .mnx-btn, .mnx-act, .apx-cur, .apx-btn, .pcx-add, .pcx-disc, .tcx-type, .leng-mode, .leng-spend, .leng-view-toggle,
@@ -1391,8 +1485,8 @@ html .application.wh-cog.wh-holo.character .window-content :is(
   text-shadow: 0 1px 3px #000000 !important;
   transition: filter 0.14s ease, color 0.14s ease, transform 0.1s ease;
 }
-html .application.wh-cog.wh-holo.character .window-content :is(
-  button:not(.cg-raw):not(.wh-sel-opt):not(.grant-toggle):not(.pgx-ico):not(.leng-tab):not(.cbx-subtab):not(.bcx-subtab):not(.sig-step-btn),
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content :is(
+  button:not(.cg-raw):not(.wh-sel-opt):not(.grant-toggle):not(.pgx-ico):not(.leng-tab):not(.cbx-subtab):not(.bcx-subtab):not(.sig-step-btn):not(.dp-favor-minus):not(.dp-favor-plus):not(.dp-gift-sacrifice),
   .dp-ip-spend, .loy-fate, .stx-buffs-btn, .stx-trained-toggle,
   .cbx-def-stance, .cbx-helmet-pill, .cbx-pa-chip, .cbx-pa-btn,
   .mnx-btn, .mnx-act, .apx-cur, .apx-btn, .pcx-add, .pcx-disc, .tcx-type, .leng-mode, .leng-spend, .leng-view-toggle,
@@ -1403,7 +1497,7 @@ html .application.wh-cog.wh-holo.character .window-content :is(
   filter: brightness(1.24) drop-shadow(0 0 8px var(--cs-glow)) !important;
   color: #ffffff !important;
 }
-html .application.wh-cog.wh-holo.character .window-content :is(
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content :is(
   .stx-trained-toggle.active, .apx-cur.on, .leng-mode.on, .leng-view-toggle.is-on,
   .abx-kind.active, .abx-tier.active, .abx-autof.active,
   .ae-filter-btn.active, .ae-toggle-btn.is-on, .pcx-disc.active, .tcx-type.active,
@@ -1417,7 +1511,7 @@ html .application.wh-cog.wh-holo.character .window-content :is(
 }
 
 /* Компактные мини-кнопки — без обрезки текста! */
-html .application.wh-cog.wh-holo.character .window-content :is(
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content :is(
   .cg-btnrow button, .stx-m-btns .side-roll-btn, .panel-title button,
   .cbx-heal, .dp-ip-spend, .loy-fate, .stx-buffs-btn, .stx-trained-toggle,
   .cbx-pa-btn, .cbx-pa-chip, .cbx-helmet-pill, .gear-helmet-btn, .tcx-mini,
@@ -1427,7 +1521,8 @@ html .application.wh-cog.wh-holo.character .window-content :is(
   .shield-hand-btn, .shield-raise-btn, .gear-mods-toggle, .gear-mod-uninstall,
   .gear-cat-action, .implant-toggle-install-btn, .gx-empty-btn, .bsx-surg-wide,
   .tcx-chipbtn, .tcx-noos-btn, .fb-tool, .fb-act,
-  .elite-pick-btn, .subrace-apply-btn
+  .elite-pick-btn, .subrace-apply-btn,
+  .dp-btns button, .dp-panel-title button, .dp-gift-buy
 ) {
   border-width: 3px 5px !important;
   border-image-width: 4px 6px !important;
@@ -1436,7 +1531,7 @@ html .application.wh-cog.wh-holo.character .window-content :is(
   padding: 1px 7px !important;
   line-height: 1.15 !important;
 }
-html .application.wh-cog.wh-holo.character .window-content :is(.gear-cat-action, .implant-toggle-install-btn, .gx-empty-btn, .bsx-surg-wide) {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content :is(.gear-cat-action, .implant-toggle-install-btn, .gx-empty-btn, .bsx-surg-wide) {
   flex: 0 0 auto !important;
   flex-direction: row !important;
   display: inline-flex !important;
@@ -1450,22 +1545,23 @@ html .application.wh-cog.wh-holo.character .window-content :is(.gear-cat-action,
   white-space: nowrap !important;
   font-size: calc(10.5px + var(--wfz, 0px)) !important;
 }
-html .application.wh-cog.wh-holo.character .window-content .gear-cat-action {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content .gear-cat-action {
   margin-right: 4px !important;
 }
-html .application.wh-cog.wh-holo.character .window-content :is(.abx-autof, .abx-tier) {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content :is(.abx-autof, .abx-tier) {
   width: auto !important;
   min-width: 28px !important;
   padding: 1px 6px !important;
 }
-html .application.wh-cog.wh-holo.character .window-content :is(.elite-pick-btn, .subrace-apply-btn) {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content :is(.elite-pick-btn, .subrace-apply-btn) {
   width: 26px !important;
   height: 26px !important;
   padding: 0 !important;
 }
 /* Мелкие +/-/✓/✕ кнопки-медальоны */
-html .application.wh-cog.wh-holo.character :is(
-  .dp-ip-minus, .dp-ip-plus, .dp-ip-restore, .bc-life-btn, .bsx-surg, .sig-step-btn,
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(
+  .dp-ip-minus, .dp-ip-plus, .dp-ip-restore, .dp-favor-minus, .dp-favor-plus, .dp-gift-sacrifice,
+  .bc-life-btn, .bsx-surg, .sig-step-btn,
   .apt-char-remove, .advtal-item-remove, .advtal-remove, .add-group-skill
 ) {
   width: 22px !important;
@@ -1481,15 +1577,16 @@ html .application.wh-cog.wh-holo.character :is(
   font-family: var(--cs-f-num) !important;
   line-height: 1 !important;
 }
-html .application.wh-cog.wh-holo.character :is(
-  .dp-ip-minus, .dp-ip-plus, .dp-ip-restore, .bc-life-btn, .bsx-surg, .sig-step-btn,
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(
+  .dp-ip-minus, .dp-ip-plus, .dp-ip-restore, .dp-favor-minus, .dp-favor-plus, .dp-gift-sacrifice,
+  .bc-life-btn, .bsx-surg, .sig-step-btn,
   .apt-char-remove, .advtal-item-remove, .advtal-remove, .add-group-skill
 ):hover {
   filter: var(--cs-tab-act-flt) brightness(1.22) drop-shadow(0 0 6px var(--cs-glow)) !important;
   color: #ffffff !important;
 }
 /* Многострочные кнопки рукопашных приёмов */
-html .application.wh-cog.wh-holo.character .technique-btn {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .technique-btn {
   height: auto !important;
   min-height: 44px !important;
   padding: 4px 6px !important;
@@ -1498,17 +1595,17 @@ html .application.wh-cog.wh-holo.character .technique-btn {
 }
 
 /* Кнопка атаки оружия и кнопки реакций */
-html .application.wh-cog.wh-holo.character .wpx-atk {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wpx-atk {
   clip-path: none !important;
   height: 28px !important;
   font-family: var(--cs-f-ui) !important;
   letter-spacing: 0.12em !important;
 }
-html .application.wh-cog.wh-holo.character :is(.wpx-fire b, .cbx-loc b, .cbx-mv b, .cbx-react b, .stx-skills .skill-total, .stx-m-val, .bcx-ro-v b, .gl-cur) {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.wpx-fire b, .cbx-loc b, .cbx-mv b, .cbx-react b, .stx-skills .skill-total, .stx-m-val, .bcx-ro-v b, .gl-cur) {
   font-family: var(--cs-f-num) !important;
   font-variant-numeric: tabular-nums;
 }
-html .application.wh-cog.wh-holo.character .cbx-react {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-react {
   border: 5px solid transparent !important;
   border-image: url("../../assets/rogue-trader/ui/rt-chat-btn.webp") 26 34 26 34 fill / 5px 8px stretch !important;
   background: transparent !important;
@@ -1517,35 +1614,35 @@ html .application.wh-cog.wh-holo.character .cbx-react {
   padding: 2px 6px !important;
   filter: var(--cs-tab-flt);
 }
-html .application.wh-cog.wh-holo.character .cbx-react:hover {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-react:hover {
   filter: var(--cs-tab-act-flt) brightness(1.20) drop-shadow(0 0 8px var(--cs-glow)) !important;
   box-shadow: none !important;
 }
-html .application.wh-cog.wh-holo.character .cbx-card-h {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-card-h {
   font-family: var(--cs-f-title) !important;
   font-weight: 700 !important;
   font-size: calc(11.5px + var(--wfz, 0px)) !important;
   letter-spacing: 0.12em !important;
   color: var(--cs-rim-hi) !important;
 }
-html .application.wh-cog.wh-holo.character .cbx-card-h > i { color: var(--cs-acc) !important; }
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-card-h > i { color: var(--cs-acc) !important; }
 
 /* ── 11. НАВЫКИ, ТАБЛИЦЫ И ТИПОГРАФИКА ── */
-html .application.wh-cog.wh-holo.character .stx-skills .skills-grid {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-skills .skills-grid {
   padding: 6px 6px 8px !important;
   gap: 0 14px !important;
   align-items: start !important;
 }
-html .application.wh-cog.wh-holo.character .stx-skills .skills-column {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-skills .skills-column {
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
-html .application.wh-cog.wh-holo.character .stx-skills .skills-column + .skills-column {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-skills .skills-column + .skills-column {
   border-left: 1px solid color-mix(in srgb, var(--cs-rim) 20%, transparent);
   padding-left: 12px;
 }
-html .application.wh-cog.wh-holo.character .stx-skills .skill-group-header {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-skills .skill-group-header {
   margin: 8px 0 2px !important;
   padding: 3px 6px 3px 8px !important;
   border-top: none !important;
@@ -1560,50 +1657,50 @@ html .application.wh-cog.wh-holo.character .stx-skills .skill-group-header {
   color: var(--cs-rim-hi) !important;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85) !important;
 }
-html .application.wh-cog.wh-holo.character .stx-skills .skills-column > .skill-group-header:first-child {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-skills .skills-column > .skill-group-header:first-child {
   margin-top: 0 !important;
 }
-html .application.wh-cog.wh-holo.character .stx-skills .skill-row {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-skills .skill-row {
   border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 13%, transparent) !important;
   min-height: 24px !important;
   padding: 2px 6px 2px 9px !important;
   background: linear-gradient(90deg, rgba(255, 255, 255, 0.018), transparent 76%) !important;
   box-shadow: inset 2px 0 0 color-mix(in srgb, var(--cs-rim) 20%, transparent) !important;
 }
-html .application.wh-cog.wh-holo.character .stx-skills .skill-name {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-skills .skill-name {
   font-family: var(--cs-f-ui) !important;
   font-size: calc(12px + var(--wfz, 0px)) !important;
   color: var(--cs-ink) !important;
 }
-html .application.wh-cog.wh-holo.character .stx-skills .skill-name-specialty {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-skills .skill-name-specialty {
   font-style: italic !important;
 }
-html .application.wh-cog.wh-holo.character .stx-skills .skill-row[data-rank="0"] .skill-name {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-skills .skill-row[data-rank="0"] .skill-name {
   color: color-mix(in srgb, var(--cs-ink) 56%, var(--cs-muted)) !important;
   font-weight: 400 !important;
 }
-html .application.wh-cog.wh-holo.character .stx-skills .skill-row[data-rank="0"] .skill-total {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-skills .skill-row[data-rank="0"] .skill-total {
   color: color-mix(in srgb, var(--cs-ink) 66%, var(--cs-muted)) !important;
 }
-html .application.wh-cog.wh-holo.character .stx-skills .skill-row[data-rank="0"] .stx-sk-char {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-skills .skill-row[data-rank="0"] .stx-sk-char {
   opacity: 0.58 !important;
 }
-html .application.wh-cog.wh-holo.character .stx-skills .skill-row[data-rank]:not([data-rank="0"]):not([data-rank="untrained"]) {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-skills .skill-row[data-rank]:not([data-rank="0"]):not([data-rank="untrained"]) {
   background: linear-gradient(90deg, color-mix(in srgb, var(--cs-rim) 14%, transparent), transparent 82%) !important;
   box-shadow: inset 2px 0 0 var(--cs-rim-hi) !important;
 }
-html .application.wh-cog.wh-holo.character .stx-skills .skill-row[data-rank]:not([data-rank="0"]):not([data-rank="untrained"]) .skill-name {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-skills .skill-row[data-rank]:not([data-rank="0"]):not([data-rank="untrained"]) .skill-name {
   color: var(--cs-ink-hi) !important;
   font-weight: 600 !important;
 }
-html .application.wh-cog.wh-holo.character .stx-skills .skill-row:hover {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-skills .skill-row:hover {
   background: color-mix(in srgb, var(--cs-acc) 15%, transparent) !important;
   box-shadow: inset 2px 0 0 var(--cs-acc-hi) !important;
 }
-html .application.wh-cog.wh-holo.character .stx-skills .skill-row:hover .skill-name {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-skills .skill-row:hover .skill-name {
   color: #ffffff !important;
 }
-html .application.wh-cog.wh-holo.character .stx-sk-char {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-sk-char {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -1620,14 +1717,14 @@ html .application.wh-cog.wh-holo.character .stx-sk-char {
   text-transform: uppercase !important;
   color: color-mix(in srgb, var(--cs-rim-hi) 80%, var(--cs-muted)) !important;
 }
-html .application.wh-cog.wh-holo.character .stx-pips i {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-pips i {
   width: 8px !important;
   height: 8px !important;
   border: 1px solid color-mix(in srgb, var(--cs-rim) 58%, #000) !important;
   background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0.85)) !important;
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.9) !important;
 }
-html .application.wh-cog.wh-holo.character .stx-pips i.on {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-pips i.on {
   background: radial-gradient(circle at 35% 30%, #ffffff 0%, var(--cs-acc-hi) 26%, var(--cs-acc) 78%, #000 100%) !important;
   border-color: var(--cs-acc-hi) !important;
   box-shadow: 0 0 6px var(--cs-glow), inset 0 0 2px #ffffff !important;
@@ -1640,11 +1737,11 @@ html .application.wh-cog.wh-holo.character .stx-pips i.on {
   88%  { opacity: 0.85; }
   100% { transform: translate3d(0, 310%, 0); opacity: 0; }
 }
-html .application.wh-cog.wh-holo.character .cbx-matrix-wrap {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-matrix-wrap {
   min-height: 248px !important;
   gap: 8px !important;
 }
-html .application.wh-cog.wh-holo.character .cbx-matrix-scan {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-matrix-scan {
   position: relative;
   height: 248px !important;
   padding: 0 !important;
@@ -1659,7 +1756,7 @@ html .application.wh-cog.wh-holo.character .cbx-matrix-scan {
   overflow: hidden !important;
 }
 /* Мягкий луч сканера строго внутри стеклянной полости рамы (11.3%..88.5% Y, 12.3%..87.5% X) */
-html .application.wh-cog.wh-holo.character .cbx-matrix-scan::before {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-matrix-scan::before {
   content: "";
   position: absolute;
   top: 12%;
@@ -1679,7 +1776,7 @@ html .application.wh-cog.wh-holo.character .cbx-matrix-scan::before {
   pointer-events: none;
   animation: csScanSweepBg 5.5s linear infinite;
 }
-html .application.wh-cog.wh-holo.character .cbx-matrix-scan::after {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-matrix-scan::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -1688,8 +1785,8 @@ html .application.wh-cog.wh-holo.character .cbx-matrix-scan::after {
   filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.88));
   pointer-events: none;
 }
-html .application.wh-cog.wh-holo.character .cbx-matrix-svg { display: none !important; }
-html .application.wh-cog.wh-holo.character .cbx-matrix-wire {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-matrix-svg { display: none !important; }
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-matrix-wire {
   position: absolute !important;
   left: 50% !important;
   top: 11.8% !important;
@@ -1708,7 +1805,7 @@ html .application.wh-cog.wh-holo.character .cbx-matrix-wire {
   pointer-events: none;
 }
 /* Изящная гравированная лента кода строго внутри нижнего стекла — от края до края полости рамы */
-html .application.wh-cog.wh-holo.character .cbx-matrix-code {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-matrix-code {
   position: absolute !important;
   left: 13% !important;
   right: 13% !important;
@@ -1732,23 +1829,23 @@ html .application.wh-cog.wh-holo.character .cbx-matrix-code {
   text-shadow: 0 1px 3px #000000 !important;
   box-shadow: none !important;
 }
-html .application.wh-cog.wh-holo.character .cbx-hit-matrix .cbx-loc {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-hit-matrix .cbx-loc {
   padding: 5px 10px !important;
   border-image-width: 5px 6px !important;
 }
-html .application.wh-cog.wh-holo.character .cbx-hit-matrix .cbx-loc-rng {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-hit-matrix .cbx-loc-rng {
   font-family: var(--cs-f-num) !important;
   color: var(--cs-rim-hi) !important;
 }
-html .application.wh-cog.wh-holo.character .cbx-hit-matrix .cbx-loc-k {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-hit-matrix .cbx-loc-k {
   font-family: var(--cs-f-ui) !important;
   color: var(--cs-ink) !important;
 }
-html .application.wh-cog.wh-holo.character .cbx-hit-matrix .cbx-loc b {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-hit-matrix .cbx-loc b {
   color: var(--cs-ink-hi) !important;
   text-shadow: 0 1px 4px #000, 0 0 10px var(--cs-glow) !important;
 }
-html .application.wh-cog.wh-holo.character .cbx-hit-matrix .cbx-loc small {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-hit-matrix .cbx-loc small {
   font-family: var(--cs-f-num) !important;
   color: var(--cs-muted) !important;
 }
@@ -2294,30 +2391,30 @@ html .application.wh-cog.wh-holo.character .bsx-aug-n {
 }
 
 /* ── 13. КОДЕКС СПОСОБНОСТЕЙ (ТАЛАНТЫ И ЧЕРТЫ · .abx2): НОЛЬ СЫРОГО HTML ── */
-html .application.wh-cog.wh-holo.character .abx2 {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx2 {
   gap: 8px !important;
   padding: 6px 6px 10px !important;
 }
-html .application.wh-cog.wh-holo.character .abx2 .abx-bar {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx2 .abx-bar {
   top: 0 !important;
   padding: 5px 8px !important;
   gap: 6px !important;
   box-shadow: 0 5px 14px rgba(0, 0, 0, 0.72) !important;
 }
-html .application.wh-cog.wh-holo.character .abx2 .abx-seg {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx2 .abx-seg {
   border: none !important;
   background: transparent !important;
   gap: 3px !important;
 }
-html .application.wh-cog.wh-holo.character .abx2 .abx-search input.abx-q {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx2 .abx-search input.abx-q {
   border-width: 3px 5px !important;
   border-image-width: 3px 5px !important;
   height: 24px !important;
 }
-html .application.wh-cog.wh-holo.character .abx2 .abx-list {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx2 .abx-list {
   padding: 4px 2px 6px !important;
 }
-html .application.wh-cog.wh-holo.character .abx2 .abx-group-h {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx2 .abx-group-h {
   height: auto !important;
   min-height: 28px !important;
   margin: 2px 0 3px !important;
@@ -2329,7 +2426,7 @@ html .application.wh-cog.wh-holo.character .abx2 .abx-group-h {
   background: transparent !important;
   filter: var(--cs-sec-flt);
 }
-html .application.wh-cog.wh-holo.character .abx2 .abx-group-n {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx2 .abx-group-n {
   font-family: var(--cs-f-title) !important;
   font-size: calc(11.5px + var(--wfz, 0px)) !important;
   font-weight: 700 !important;
@@ -2337,7 +2434,7 @@ html .application.wh-cog.wh-holo.character .abx2 .abx-group-n {
   color: var(--cs-ink-hi) !important;
   text-shadow: 0 1px 3px #000000 !important;
 }
-html .application.wh-cog.wh-holo.character .abx2 .abx-group-c {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx2 .abx-group-c {
   width: 22px !important;
   height: 22px !important;
   padding: 0 !important;
@@ -2350,16 +2447,16 @@ html .application.wh-cog.wh-holo.character .abx2 .abx-group-c {
   font-size: 10px !important;
   text-shadow: 0 1px 2px #000000 !important;
 }
-html .application.wh-cog.wh-holo.character .abx-row {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx-row {
   padding: 4px 8px 4px 6px !important;
   border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 12%, transparent) !important;
 }
-html .application.wh-cog.wh-holo.character .abx-row.on {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx-row.on {
   border-left-color: var(--cs-acc-hi) !important;
   background: linear-gradient(90deg, color-mix(in srgb, var(--cs-acc) 18%, transparent), transparent 85%) !important;
 }
 /* Живописные медальоны уровней I/II/III и черт вместо CSS-шестигранников */
-html .application.wh-cog.wh-holo.character .abx-pip {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx-pip {
   width: 24px !important;
   height: 24px !important;
   clip-path: none !important;
@@ -2371,33 +2468,33 @@ html .application.wh-cog.wh-holo.character .abx-pip {
   text-shadow: 0 1px 2px #000000 !important;
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.85));
 }
-html .application.wh-cog.wh-holo.character .abx-row.tier-2 .abx-pip {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx-row.tier-2 .abx-pip {
   background-image: url("../../assets/rogue-trader/sheet/cs-tier-2.webp") !important;
 }
-html .application.wh-cog.wh-holo.character .abx-row.tier-3 .abx-pip,
-html .application.wh-cog.wh-holo.character .abx-row.tier-4 .abx-pip {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx-row.tier-3 .abx-pip,
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx-row.tier-4 .abx-pip {
   background-image: url("../../assets/rogue-trader/sheet/cs-tier-3.webp") !important;
   color: #fff4d2 !important;
 }
-html .application.wh-cog.wh-holo.character .abx-row.is-trait .abx-pip {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx-row.is-trait .abx-pip {
   background-image: url("../../assets/rogue-trader/sheet/cs-tier-trait.webp") !important;
   color: var(--cs-acc-hi) !important;
   font-size: 9.5px !important;
 }
 /* Правое досье Кодекса */
-html .application.wh-cog.wh-holo.character .abx-doc {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx-doc {
   padding: 10px 12px !important;
 }
-html .application.wh-cog.wh-holo.character .abx-doc-h {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx-doc-h {
   padding-bottom: 8px;
   border-bottom: 1px solid var(--cs-line);
 }
-html .application.wh-cog.wh-holo.character .abx-doc-t h3 {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx-doc-t h3 {
   font-family: var(--cs-f-title) !important;
   color: var(--cs-ink-hi) !important;
   text-shadow: 0 2px 5px #000000;
 }
-html .application.wh-cog.wh-holo.character .abx-badge {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx-badge {
   width: 52px !important;
   height: 52px !important;
   clip-path: none !important;
@@ -2408,22 +2505,22 @@ html .application.wh-cog.wh-holo.character .abx-badge {
   text-shadow: 0 2px 4px #000000 !important;
   filter: drop-shadow(0 3px 7px rgba(0, 0, 0, 0.88)) !important;
 }
-html .application.wh-cog.wh-holo.character .abx-doc.tier-1 .abx-badge {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx-doc.tier-1 .abx-badge {
   background-image: url("../../assets/rogue-trader/sheet/cs-tier-1.webp") !important;
 }
-html .application.wh-cog.wh-holo.character .abx-doc.tier-2 .abx-badge {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx-doc.tier-2 .abx-badge {
   background-image: url("../../assets/rogue-trader/sheet/cs-tier-2.webp") !important;
 }
-html .application.wh-cog.wh-holo.character .abx-doc.tier-3 .abx-badge,
-html .application.wh-cog.wh-holo.character .abx-doc.tier-4 .abx-badge {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx-doc.tier-3 .abx-badge,
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx-doc.tier-4 .abx-badge {
   background-image: url("../../assets/rogue-trader/sheet/cs-tier-3.webp") !important;
 }
-html .application.wh-cog.wh-holo.character .abx-doc.is-trait .abx-badge {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx-doc.is-trait .abx-badge {
   background-image: url("../../assets/rogue-trader/sheet/cs-tier-trait.webp") !important;
 }
 /* 5 обзорных кованых KPI-плашек Кодекса */
-html .application.wh-cog.wh-holo.character .abx-ov { gap: 6px !important; }
-html .application.wh-cog.wh-holo.character .abx-ov-cell {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx-ov { gap: 6px !important; }
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx-ov-cell {
   border: 7px solid transparent !important;
   border-radius: 0 !important;
   border-image: url("../../assets/rogue-trader/sheet/cs-codex-kpi.webp") 54 60 54 60 fill / 8px 9px stretch !important;
@@ -2431,51 +2528,51 @@ html .application.wh-cog.wh-holo.character .abx-ov-cell {
   padding: 5px 4px 6px !important;
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.72) !important;
 }
-html .application.wh-cog.wh-holo.character .abx-ov-cell b {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx-ov-cell b {
   font-family: var(--cs-f-num) !important;
   font-size: 21px !important;
   text-shadow: 0 2px 5px #000000 !important;
 }
-html .application.wh-cog.wh-holo.character .abx-ov-cell span {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx-ov-cell span {
   font-family: var(--cs-f-ui) !important;
   color: var(--cs-muted) !important;
 }
-html .application.wh-cog.wh-holo.character :is(.abx-mech, .abx-tips, .abx-empty, .abx-none) {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.abx-mech, .abx-tips, .abx-empty, .abx-none) {
   border: 5px solid transparent !important;
   border-radius: 0 !important;
   border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 5px 7px stretch !important;
   background: transparent !important;
   padding: 7px 10px !important;
 }
-html .application.wh-cog.wh-holo.character :is(.abx-apt, .abx-goto, .abx-god) {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.abx-apt, .abx-goto, .abx-god) {
   border: 3px solid transparent !important;
   border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 3px 5px stretch !important;
   background: transparent !important;
   padding: 1px 7px !important;
 }
-html .application.wh-cog.wh-holo.character .stx-m-title { font-family: var(--cs-f-title) !important; color: var(--cs-rim-hi) !important; }
-html .application.wh-cog.wh-holo.character .stx-group-empty {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-m-title { font-family: var(--cs-f-title) !important; color: var(--cs-rim-hi) !important; }
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-group-empty {
   border: 4px solid transparent !important;
   border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 fill / 4px 6px stretch !important;
   background: transparent !important;
 }
 
 /* Таблицы снаряжения, развития, психосил и техночудес: непрозрачная sticky-шапка без просвечивания строк */
-html .application.wh-cog.wh-holo.character :is(.panel-scroll, .skills-advance-scroll) {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.panel-scroll, .skills-advance-scroll) {
   padding-top: 0 !important;
 }
-html .application.wh-cog.wh-holo.character :is(.panel-scroll, .skills-advance-scroll) > :is(.items-table, .gear-table, .char-table-edit, .skills-advance-table) {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.panel-scroll, .skills-advance-scroll) > :is(.items-table, .gear-table, .char-table-edit, .skills-advance-table) {
   margin: 0 !important;
   overflow: visible !important;
   border-collapse: separate !important;
   border-spacing: 0 !important;
 }
-html .application.wh-cog.wh-holo.character :is(.items-table, .gear-table, .char-table-edit, .skills-advance-table) thead {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.items-table, .gear-table, .char-table-edit, .skills-advance-table) thead {
   border: none !important;
   border-radius: 0 !important;
   background: transparent !important;
 }
-html .application.wh-cog.wh-holo.character :is(.items-table, .gear-table, .char-table-edit, .skills-advance-table) thead th {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.items-table, .gear-table, .char-table-edit, .skills-advance-table) thead th {
   position: sticky !important;
   top: 0 !important;
   z-index: 8 !important;
@@ -2489,18 +2586,18 @@ html .application.wh-cog.wh-holo.character :is(.items-table, .gear-table, .char-
   background-clip: padding-box !important;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.92) !important;
 }
-html .application.wh-cog.wh-holo.character :is(.items-table, .gear-table, .char-table-edit, .skills-advance-table) td {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.items-table, .gear-table, .char-table-edit, .skills-advance-table) td {
   border-bottom-color: color-mix(in srgb, var(--cs-rim) 14%, transparent) !important;
   color: var(--cs-ink) !important;
 }
 
 /* ── Полоса активных состояний (.cg-conds-strip): 7-темный реликвийный ауспекс-блок ── */
-html .application.wh-cog.wh-holo.character .cg-conds-strip {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cg-conds-strip {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 7px !important;
-  margin: 5px 10px 3px !important;
+  margin: 4px 10px 0 !important;
   padding: 3px 8px 3px 6px !important;
   border: 6px solid transparent !important;
   border-left-width: 9px !important;
@@ -2513,7 +2610,10 @@ html .application.wh-cog.wh-holo.character .cg-conds-strip {
   box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.12) !important;
   filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.78));
 }
-html .application.wh-cog.wh-holo.character .cg-conds-lbl {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-extra-strips > .cg-conds-strip:last-child {
+  margin-bottom: 4px !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cg-conds-lbl {
   display: inline-flex !important;
   align-items: center !important;
   gap: 6px !important;
@@ -2527,7 +2627,7 @@ html .application.wh-cog.wh-holo.character .cg-conds-lbl {
   color: var(--cs-rim-hi) !important;
   text-shadow: 0 1px 4px #000000 !important;
 }
-html .application.wh-cog.wh-holo.character .cg-conds-ico {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cg-conds-ico {
   flex: 0 0 22px;
   width: 22px;
   height: 22px;
@@ -2535,14 +2635,14 @@ html .application.wh-cog.wh-holo.character .cg-conds-ico {
   place-items: center;
   filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.94)) drop-shadow(0 0 5px rgba(226, 74, 68, 0.45));
 }
-html .application.wh-cog.wh-holo.character .cg-conds-ico img {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cg-conds-ico img {
   width: 22px;
   height: 22px;
   object-fit: contain;
   display: block;
   border: none !important;
 }
-html .application.wh-cog.wh-holo.character .cg-cond-chip {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cg-cond-chip {
   position: relative;
   display: inline-flex !important;
   align-items: center !important;
@@ -2565,7 +2665,7 @@ html .application.wh-cog.wh-holo.character .cg-cond-chip {
   filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.72));
   transition: filter 0.14s ease, transform 0.12s ease, color 0.14s ease;
 }
-html .application.wh-cog.wh-holo.character .cg-cond-chip::before {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cg-cond-chip::before {
   content: "";
   flex: 0 0 6px;
   width: 6px;
@@ -2574,16 +2674,16 @@ html .application.wh-cog.wh-holo.character .cg-cond-chip::before {
   background: var(--cc, #e65c4f);
   box-shadow: 0 0 6px var(--cc, #e65c4f), 0 0 0 1px rgba(0, 0, 0, 0.7);
 }
-html .application.wh-cog.wh-holo.character .cg-cond-chip:hover {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cg-cond-chip:hover {
   color: #ffffff !important;
   filter: brightness(1.22) drop-shadow(0 0 7px color-mix(in srgb, var(--cc, var(--cs-acc)) 58%, transparent));
   transform: translateY(-1px);
 }
-html .application.wh-cog.wh-holo.character .cg-cond-chip:focus-visible {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cg-cond-chip:focus-visible {
   outline: 2px solid var(--cs-rim-hi);
   outline-offset: 1px;
 }
-html .application.wh-cog.wh-holo.character .cg-cond-chip b {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cg-cond-chip b {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -2609,8 +2709,8 @@ html .application.wh-cog.wh-holo.character .cg-cond-chip b {
 }
 
 /* Редактор текста / Записи: комфортный книжный шрифт */
-html .application.wh-cog.wh-holo.character .notes-cog textarea,
-html .application.wh-cog.wh-holo.character .editor-content {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .notes-cog textarea,
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .editor-content {
   font-family: var(--cs-f-body) !important;
   line-height: 1.5;
 }
@@ -2631,7 +2731,7 @@ html .application.wh-cog.wh-holo.character .editor-content {
     width: 118px !important;
     height: 144px !important;
   }
-  html .application.wh-cog.wh-holo.character .stx-skills .skills-column + .skills-column {
+  html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-skills .skills-column + .skills-column {
     border-left: none;
     padding-left: 0;
   }

@@ -7,15 +7,15 @@
    ═══════════════════════════════════════════════════════════════════════ */
 .wh-veil > .window-content { padding: 0 !important; overflow: hidden; position: relative; min-height: 0; }
 .wh-veil .wvx {
-  --br: var(--c-b8924a); --br-hi: var(--c-e6c983); --br-lo: var(--c-4a3618);
-  --bone: var(--c-dcd2b6); --dim: var(--c-8f8572); --ink: var(--c-0a0806);
-  --ok: var(--c-5fd39a); --bad: #ff5a4d; --warn: var(--c-ffbf52);
-  --fl: var(--wf-label, "Bahnschrift SemiCondensed", "Bahnschrift", "Arial Narrow", sans-serif);
-  --fe: var(--wf-engrave, "Palatino Linotype", "Book Antiqua", Palatino, serif);
-  --fd: var(--wf-data, "WH Tektur", sans-serif);
-  --t: var(--c-5fd39a);
+  --br: var(--cs-rim, #b8924a); --br-hi: var(--cs-rim-hi, #e6c983); --br-lo: color-mix(in srgb, var(--cs-rim, #b8924a) 45%, #000);
+  --bone: var(--cs-ink, #dcd2b6); --dim: var(--cs-muted, #8f8572); --ink: var(--cs-bg-0, #0a0806);
+  --ok: var(--wh-ok, #5ee39a); --bad: var(--wh-fail, #ff5a4d); --warn: var(--wh-warn, #f2b84b);
+  --fl: var(--cs-f-ui, var(--wf-label, "Bahnschrift SemiCondensed", "Bahnschrift", "Arial Narrow", sans-serif));
+  --fe: var(--cs-f-title, var(--wf-engrave, "Palatino Linotype", "Book Antiqua", Palatino, serif));
+  --fd: var(--cs-f-num, var(--wf-data, "WH Tektur", sans-serif));
+  --t: var(--wh-ok, #5fd39a);
   position: absolute; inset: 0; min-height: 0; display: grid; grid-template-columns: 244px minmax(0, 1fr); color: var(--bone); font-family: var(--fl);
-  background: radial-gradient(ellipse at 70% -10%, color-mix(in srgb, var(--t) 12%, transparent), transparent 60%), linear-gradient(180deg, var(--c-120d14), var(--c-07050a));
+  background: radial-gradient(ellipse at 70% -10%, color-mix(in srgb, var(--t) 12%, transparent), transparent 60%), linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-1, #120d14) 88%, #120d14), color-mix(in srgb, var(--cs-bg-0, #07050a) 92%, #07050a));
 }
 .wh-veil .wvx.vx-t-sacred   { --t: var(--c-e6d39a); }
 .wh-veil .wvx.vx-t-dense    { --t: var(--c-7fd0ff); }
@@ -68,7 +68,20 @@
 .wh-veil .vx-rail-mot { font: italic calc(11px + var(--wfz, 0px)) var(--fe); color: var(--dim); }
 
 /* ── Основная область ──────────────────────────────────────────────── */
-.wh-veil .vx-main { min-height: 0; overflow-y: auto; padding: 14px 16px 18px; scrollbar-color: var(--br-lo) transparent; container-type: inline-size; container-name: vx; }
+.wh-veil .vx-main {
+  min-height: 0; overflow-y: auto; padding: 14px 16px 18px;
+  scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--br) 55%, transparent) transparent;
+  container-type: inline-size; container-name: vx;
+}
+.wh-veil .vx-nav { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--br) 55%, transparent) transparent; }
+.wh-veil .vx-main::-webkit-scrollbar,
+.wh-veil .vx-nav::-webkit-scrollbar { width: 6px; height: 6px; }
+.wh-veil .vx-main::-webkit-scrollbar-track,
+.wh-veil .vx-nav::-webkit-scrollbar-track { background: transparent; }
+.wh-veil .vx-main::-webkit-scrollbar-thumb,
+.wh-veil .vx-nav::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--br) 52%, transparent); border-radius: 3px; }
+.wh-veil .vx-main::-webkit-scrollbar-thumb:hover,
+.wh-veil .vx-nav::-webkit-scrollbar-thumb:hover { background: var(--br-hi); }
 .wh-veil .vx-panel { position: relative; padding: 10px 12px 12px; margin-bottom: 12px; border: 1px solid rgba(var(--cr-b8924a), 0.3);
   background: linear-gradient(180deg, rgba(var(--cr-18121c), 0.82), rgba(var(--cr-08060a), 0.85)); box-shadow: inset 0 1px 0 rgba(var(--cr-e6c983), 0.07), inset 0 0 24px rgba(0, 0, 0, 0.5); }
 .wh-veil .vx-panel::before { content: ""; position: absolute; left: -1px; top: -1px; width: 14px; height: 14px; border-left: 2px solid var(--t); border-top: 2px solid var(--t); }
@@ -110,18 +123,19 @@
 @keyframes vxRuneOn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes vxFlicker { 0%, 100% { opacity: 1; } 40% { opacity: .65; } 70% { opacity: .9; } }
 .wh-veil .vx-s-litany { transform-origin: 130px 130px; animation: vxSpin calc(var(--spin) * 1.6) linear infinite reverse; }
-.wh-veil .vx-s-litany text { font: 600 calc(8px + var(--wfz, 0px)) "Palatino Linotype", serif; letter-spacing: .32em; fill: rgba(230,201,131,calc(.15 + var(--ward) * .75)); }
+.wh-veil .vx-s-litany text { font: 600 calc(8px + var(--wfz, 0px)) var(--cs-f-title, var(--fe)); letter-spacing: .32em; fill: var(--cs-rim-hi, #e6c983); fill-opacity: calc(.15 + var(--ward) * .75); }
 .wh-veil .vx-s-star { transform-origin: 130px 130px; }
 .wh-veil .vx-ray line { stroke: rgba(var(--cr-e6c983), 0.18); stroke-width: 3; stroke-linecap: round; transition: stroke .5s; }
 .wh-veil .vx-ray polygon { fill: rgba(var(--cr-e6c983), 0.18); transition: fill .5s; }
 .wh-veil .vx-ray.lit line { stroke: var(--t); filter: drop-shadow(0 0 4px var(--t)); }
 .wh-veil .vx-ray.lit polygon { fill: var(--t); filter: drop-shadow(0 0 4px var(--t)); }
 .wh-veil .vx-ray.lit { animation: vxRuneOn .6s ease-out both; animation-delay: var(--d); }
-.wh-veil .vx-s-star .core { fill: var(--c-07050a); stroke: color-mix(in srgb, var(--t) 60%, var(--c-e6c983)); stroke-width: 2; }
+.wh-veil .vx-s-star .core { fill: var(--cs-bg-0, #07050a); stroke: color-mix(in srgb, var(--t) 60%, var(--cs-rim-hi, #e6c983)); stroke-width: 2; }
 .wh-veil .vx-s-seal { position: absolute; left: 50%; top: 50%; width: 120px; height: 45px; margin: -22px 0 0 -60px; pointer-events: none;
-  background: linear-gradient(180deg, var(--c-fff1c8), var(--c-c9a45a) 60%, var(--c-7a5c28));
-  -webkit-mask: url("../../assets/aquila-white.png") center / contain no-repeat; mask: url("../../assets/aquila-white.png") center / contain no-repeat;
-  opacity: calc(.08 + var(--ward) * .92); filter: drop-shadow(0 0 calc(var(--ward) * 10px) rgba(var(--cr-f2dca0), 0.8)); transition: opacity .6s; }
+  background: linear-gradient(180deg, var(--cs-ink-hi, #fff1c8), var(--cs-rim-hi, #c9a45a) 60%, var(--cs-rim, #7a5c28));
+  -webkit-mask: var(--wt-sigil, url("../../assets/aquila-white.png")) center / contain no-repeat;
+  mask: var(--wt-sigil, url("../../assets/aquila-white.png")) center / contain no-repeat;
+  opacity: calc(.08 + var(--ward) * .92); filter: drop-shadow(0 0 calc(var(--ward) * 10px) color-mix(in srgb, var(--cs-rim-hi, #f2dca0) 80%, transparent)); transition: opacity .6s; }
 .wh-veil .vx-sigil.stable .vx-s-seal { opacity: .3; }
 .wh-veil .vx-eye { position: absolute; inset: 12%; z-index: 4; border-radius: 50%; cursor: pointer; padding: 0; border: 0; background: transparent; width: auto; height: auto; }
 .wh-veil .vx-eye:not([disabled]):hover { box-shadow: 0 0 0 2px color-mix(in srgb, var(--t) 60%, transparent), 0 0 22px color-mix(in srgb, var(--t) 60%, transparent); }

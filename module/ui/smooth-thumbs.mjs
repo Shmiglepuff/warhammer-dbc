@@ -10,12 +10,37 @@ const SKIP_SRC_RE = /^(?:data:|blob:)|(?:\.(?:svg|gif|webm|mp4|ogg|m4v)(?:[?#]|$
 const SKIP_ANCESTOR_SEL = ".sx-sysview, .sv-cam";
 const BUCKETS = Object.freeze([48, 64, 80, 96, 128, 160, 192, 256, 320, 384, 512, 640]);
 const MAX_CACHE = 240;
+const MAX_ORIG_DIMS = 600;
 
 const _blobCache = new Map();     // key -> blobUrl (LRU: delete+set on hit)
+const _deferredRevoke = new Set();// evicted blobUrls waiting until no <img> references them
 const _inFlight = new Map();      // key -> Promise<string|null>
-const _origDims = new Map();      // origSrc -> { w, h }
+const _origDims = new Map();      // origSrc -> { w, h } (bounded FIFO)
 const _tainted = new Set();       // origSrc that threw SecurityError on canvas
 const _pending = new Set();       // queued HTMLImageElements
+
+function _rememberOrigDims(origSrc, dims) {
+  if (_origDims.has(origSrc)) _origDims.delete(origSrc);
+  _origDims.set(origSrc, dims);
+  while (_origDims.size > MAX_ORIG_DIMS) {
+    _origDims.delete(_origDims.keys().next().value);
+  }
+}
+
+function _sweepDeferredRevokes() {
+  if (!_deferredRevoke.size || typeof document === "undefined") return;
+  const activeUrls = new Set();
+  try {
+    for (const el of document.querySelectorAll("img[srcset]")) {
+      if (el.srcset) activeUrls.add(el.srcset);
+    }
+  } catch { return; }
+  for (const url of [..._deferredRevoke]) {
+    if (activeUrls.has(url)) continue;
+    _deferredRevoke.delete(url);
+    try { URL.revokeObjectURL(url); } catch { /* ignore */ }
+  }
+}
 
 let _installed = false;
 let _flushScheduled = false;
@@ -106,23 +131,16 @@ function _cacheGet(key) {
 function _cacheSet(key, url) {
   if (_blobCache.has(key)) _blobCache.delete(key);
   _blobCache.set(key, url);
+  if (_blobCache.size <= MAX_CACHE && _deferredRevoke.size === 0) return;
+  const evicted = [];
   while (_blobCache.size > MAX_CACHE) {
     const oldestKey = _blobCache.keys().next().value;
     const oldestUrl = _blobCache.get(oldestKey);
     _blobCache.delete(oldestKey);
-    // Освобождаем blob только если он прямо сейчас не привязан к живому <img>.
-    let inUse = false;
-    try {
-      if (oldestUrl && typeof document !== "undefined") {
-        for (const el of document.querySelectorAll("img[srcset]")) {
-          if (el.srcset === oldestUrl) { inUse = true; break; }
-        }
-      }
-    } catch { /* ignore */ }
-    if (!inUse && oldestUrl) {
-      try { URL.revokeObjectURL(oldestUrl); } catch { /* ignore */ }
-    }
+    if (oldestUrl) evicted.push(oldestUrl);
   }
+  for (const u of evicted) _deferredRevoke.add(u);
+  _sweepDeferredRevokes();
 }
 
 /**
@@ -195,7 +213,7 @@ function _ensureMipmapUrl(origSrc, sourceImg, targetW, targetH) {
       img = await _loadFullImage(origSrc);
     }
     if (!img) return null;
-    _origDims.set(origSrc, { w: img.naturalWidth, h: img.naturalHeight });
+    _rememberOrigDims(origSrc, { w: img.naturalWidth, h: img.naturalHeight });
     const url = await _buildMipmapBlob(img, targetW, targetH, origSrc);
     if (url) _cacheSet(key, url);
     return url;
@@ -208,7 +226,7 @@ function _ensureMipmapUrl(origSrc, sourceImg, targetW, targetH) {
 }
 
 /** Применить гладкое 2×-масштабирование к одному <img> (если он сжат >2.1×). */
-export async function smoothImage(img) {
+export async function smoothImage(img, preMeasured = null) {
   if (!(img instanceof HTMLImageElement) || !img.isConnected) return false;
   if (img.dataset.whNoSmooth === "1" || img.closest?.(SKIP_ANCESTOR_SEL)) {
     if (img.dataset.whSmoothKey && img.hasAttribute("srcset")) {
@@ -235,11 +253,11 @@ export async function smoothImage(img) {
   let dims = _origDims.get(origSrc);
   if (!dims && !img.hasAttribute("srcset")) {
     dims = { w: img.naturalWidth, h: img.naturalHeight };
-    _origDims.set(origSrc, dims);
+    _rememberOrigDims(origSrc, dims);
   }
   if (!dims) return false;
 
-  const rect = img.getBoundingClientRect();
+  const rect = preMeasured?.rect ?? img.getBoundingClientRect();
   if (rect.width < 8 || rect.height < 8) {
     // Элемент скрыт (неактивная вкладка / закрытый поповер): дождёмся появления на экране.
     if (_visObserver) {
@@ -248,10 +266,12 @@ export async function smoothImage(img) {
     return false;
   }
 
-  let objectFit = "cover";
-  try {
-    objectFit = getComputedStyle(img).objectFit || "fill";
-  } catch { /* ignore */ }
+  let objectFit = preMeasured?.objectFit ?? "cover";
+  if (!preMeasured) {
+    try {
+      objectFit = getComputedStyle(img).objectFit || "fill";
+    } catch { /* ignore */ }
+  }
 
   const plan = computeSmoothTargetSize({
     naturalWidth: dims.w,
@@ -303,9 +323,24 @@ function _scheduleFlush() {
       _pending.delete(img);
       if (batch.length >= 16) break;
     }
+    // Фаза 1 (чистое чтение): замеряем геометрию и objectFit всех <img> пачки без единого DOM-мутирования (1 reflow вместо 16).
+    const measured = new Map();
     for (const img of batch) {
-      smoothImage(img).catch(() => {});
+      if (!(img instanceof HTMLImageElement) || !img.isConnected) continue;
+      if (!img.complete || img.naturalWidth === 0) continue;
+      if (img.dataset.whNoSmooth === "1" || img.closest?.(SKIP_ANCESTOR_SEL)) continue;
+      const rect = img.getBoundingClientRect();
+      let objectFit = "cover";
+      if (rect.width >= 8 && rect.height >= 8) {
+        try { objectFit = getComputedStyle(img).objectFit || "fill"; } catch { /* ignore */ }
+      }
+      measured.set(img, { rect, objectFit });
     }
+    // Фаза 2 (записи и асинхронная генерация mipmap).
+    for (const img of batch) {
+      smoothImage(img, measured.get(img) || null).catch(() => {});
+    }
+    if (_deferredRevoke.size > 0 && _pending.size === 0) _sweepDeferredRevokes();
     if (_pending.size > 0) _scheduleFlush();
   };
   if (typeof requestAnimationFrame === "function") {

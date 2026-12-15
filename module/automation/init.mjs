@@ -425,8 +425,13 @@ export async function initializeAutomation() {
       const curVer = String(g?.system?.version || "").trim();
       const seededVer = String(getSetting("customElitesSeedVersion", "") || "").trim();
       if (!curVer || seededVer !== curVer) {
-        import("../constants/elite-archetypes.mjs")
-          .then(async eliteArchetypesMod => {
+        const runCustomEliteSeed = async () => {
+          try {
+            // Ждём завершения runStartupSync (если он запущен), чтобы не конкурировать за блокировки
+            // компендиумов warhammer-dbc.traits / warhammer-dbc.talents и не тормозить первое открытие листа.
+            const syncP = g?.warhammerDBC?._startupSyncDone;
+            if (syncP && typeof syncP.then === "function") await syncP.catch(() => {});
+            const eliteArchetypesMod = await import("../constants/elite-archetypes.mjs");
             eliteGearMod.registerCustomElites(eliteArchetypesMod);
             if (typeof eliteGearMod.seedCustomElitesToCompendiums === "function") {
               const res = await eliteGearMod.seedCustomElitesToCompendiums();
@@ -438,8 +443,11 @@ export async function initializeAutomation() {
                 await g.settings.set(NS, "customElitesSeedVersion", curVer);
               }
             }
-          })
-          .catch(err => console.warn(`${NS} | Заливка кастомных элиток в компендиумы:`, err));
+          } catch (err) {
+            console.warn(`${NS} | Заливка кастомных элиток в компендиумы:`, err);
+          }
+        };
+        setTimeout(() => { void runCustomEliteSeed(); }, 3500);
       }
     }
   }

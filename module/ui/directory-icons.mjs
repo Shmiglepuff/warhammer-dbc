@@ -144,6 +144,9 @@ export function initDirectoryIcons() {
 
   const onRender = (app, html) => {
     try {
+      const col = app?.collection;
+      const docName = col?.documentName || app?.options?.collection?.documentName || (app?.id === "items" ? "Item" : "");
+      if (docName && docName !== "Item") return;
       enhanceDirectoryIcons(app, html);
       const root = html instanceof HTMLElement ? html : html?.[0];
       if (root && !_rootObservers.has(root) && typeof MutationObserver === "function") {

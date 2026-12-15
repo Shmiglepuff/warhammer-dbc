@@ -26,7 +26,7 @@ const FilePicker = class { constructor(o) { return new foundry.applications.apps
 export class WarhammerDemonPrinceSheet extends WarhammerCharacterSheet {
   static get defaultOptions() {
     return foundry.utils.mergeObject(super.defaultOptions, {
-      classes: ["warhammer-dbc", "sheet", "actor", "demon-prince", "wh-dp"],
+      classes: ["warhammer-dbc", "sheet", "actor", "demon-prince", "wh-holo", "wh-dp"],
       template: "systems/warhammer-dbc/templates/actor/demon-prince-sheet.hbs",
       width: 960, height: 920,
       tabs: [{ navSelector: ".sheet-tabs", contentSelector: ".sheet-body", initial: "stats" }]
@@ -117,7 +117,12 @@ export class WarhammerDemonPrinceSheet extends WarhammerCharacterSheet {
     if (!this.isEditable) return;
     html.find(".dp-favor-plus").click(() => this._changeFavor(+1));
     html.find(".dp-favor-minus").click(() => this._changeFavor(-1));
-    html.find(".dp-sigil").on("click", () => new FilePicker({ type: "image", current: this.actor.img, callback: p => this._setAvatar(p) }).render(true));
+    html.find(".dp-sigil").on("click", () => {
+      const FP = foundry.applications?.apps?.FilePicker?.implementation ?? FilePicker;
+      const fp = new FP({ type: "image", current: this.actor.img, callback: p => this._setAvatar(p) });
+      if (typeof fp.browse === "function") fp.browse();
+      else fp.render({ force: true });
+    });
     html.find(".dp-sigil").on("contextmenu", ev => { ev.preventDefault(); this._setAvatar(dpGodMeta(this.actor.system.allegiance || "undivided").sigil); });
     html.find(".dp-instability-btn").click(() => this._rollInstability());
     html.find(".dp-favor-infamy-btn").click(() => this._favorToInfamy());

@@ -585,12 +585,12 @@
 
 /* ── Статус активного препарата ── */
 .warhammer-dbc .drug-active-section {
-  border-left: 3px solid var(--c-4caf50) !important;
+  border-left: 3px solid var(--wh-ok, #5ee39a) !important;
 }
 
 .warhammer-dbc .drug-active-title {
-  background: rgba(var(--cr-4caf50), 0.15) !important;
-  color: var(--c-2a6a2a) !important;
+  background: color-mix(in srgb, var(--wh-ok, #5ee39a) 16%, var(--cs-bg-0, #060908)) !important;
+  color: var(--wh-ok, #78f0ad) !important;
 }
 
 .warhammer-dbc .drug-active-row {
@@ -603,19 +603,19 @@
 
 .warhammer-dbc .drug-active-badge {
   display: inline-block;
-  background: rgba(var(--cr-4caf50), 0.15);
-  border: 1px solid var(--c-4caf50);
-  border-radius: 3px;
+  background: color-mix(in srgb, var(--wh-ok, #5ee39a) 16%, var(--cs-bg-0, #060908));
+  border: 1px solid color-mix(in srgb, var(--wh-ok, #5ee39a) 62%, transparent);
+  border-radius: 2px;
   padding: 2px 8px;
   font-size: 0.82em;
-  font-weight: bold;
-  color: var(--c-2a6a2a);
+  font-weight: 700;
+  color: var(--wh-ok, #78f0ad) !important;
 }
 
 .warhammer-dbc .drug-active-rounds,
 .warhammer-dbc .drug-active-mods {
   font-size: 0.82em;
-  color: var(--wh-text-mid, var(--c-5a4a30));
+  color: var(--cs-muted, var(--wh-text-mid, #9eb0a8));
 }
 
 /* ── Качество препарата / подсказка яда ── */

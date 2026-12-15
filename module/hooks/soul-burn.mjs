@@ -83,11 +83,17 @@ export function bindSoulBurnHandlers(html) {
     btn.addEventListener("click", async (ev) => {
       ev.preventDefault();
       const el = ev.currentTarget;
-      const ds = el.dataset;
-      const attackMessageId = el.closest?.("[data-message-id]")?.dataset?.messageId
-        || html?.dataset?.messageId
-        || "";
-      await _resolveSoulBurn(ds.attackerId, ds.attackerUuid || "", { attackMessageId });
+      if (el.dataset.busy === "1") return;
+      el.dataset.busy = "1";
+      try {
+        const ds = el.dataset;
+        const attackMessageId = el.closest?.("[data-message-id]")?.dataset?.messageId
+          || html?.dataset?.messageId
+          || "";
+        await _resolveSoulBurn(ds.attackerId, ds.attackerUuid || "", { attackMessageId });
+      } finally {
+        delete el.dataset.busy;
+      }
     });
   });
 }

@@ -5,13 +5,14 @@
    поэтому у Аэльдари/Друхари/Иннари лист сам перекрашивает карточки.
    ═══════════════════════════════════════════════════════════════════════ */
 .warhammer-dbc .apx {
-  --pa: var(--cg, var(--th-acc, var(--c-4dffa6)));
-  --pa-dim: color-mix(in srgb, var(--pa) 45%, #000000);
+  --pa: var(--cs-acc, var(--cg, var(--th-acc, #5bf0a8)));
+  --pa-dim: color-mix(in srgb, var(--cs-rim, var(--pa)) 55%, var(--cs-bg-0, #060908));
   --pa-soft: color-mix(in srgb, var(--pa) 14%, transparent);
-  --pa-txt: color-mix(in srgb, var(--pa) 30%, #ffffff);
-  --px: #ff6b6b;
-  --px-soft: rgba(255, 90, 90, 0.12);
-  --pg: var(--c-e8c26a);
+  --pa-txt: var(--cs-ink-hi, #f6edd6);
+  --px: var(--wh-fail, #ff7a7a);
+  --px-soft: color-mix(in srgb, var(--wh-fail, #ff7a7a) 12%, transparent);
+  --pg: var(--cs-rim-hi, #f0d48a);
+  font-family: var(--cs-f-ui, sans-serif);
 }
 .warhammer-dbc .apx { container-type: inline-size; }
 .warhammer-dbc .apx .apx-list { display: flex; flex-direction: column; gap: 10px; padding: 8px; }
@@ -143,16 +144,16 @@
 .warhammer-dbc .apx .apx-grades::before {
   content: ""; position: absolute; left: 5px; top: 8px; bottom: 8px; width: 2px; background: rgba(255, 255, 255, 0.1);
 }
-.warhammer-dbc .apx .apx-grade { position: relative; margin: 0 0 4px; }
+.warhammer-dbc .apx .apx-grade { position: relative; margin: 0 0 4px; overflow: visible; }
 .warhammer-dbc .apx .apx-grade > summary {
   list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-  padding: 3px 6px; border-radius: 3px; color: var(--c-9aa0aa);
+  padding: 3px 6px; border-radius: 3px; color: var(--cs-muted, #92a99c);
 }
 .warhammer-dbc .apx .apx-grade > summary::-webkit-details-marker { display: none; }
 .warhammer-dbc .apx .apx-grade > summary:hover { background: rgba(255, 255, 255, 0.04); }
 .warhammer-dbc .apx .apx-grade .dot {
-  position: absolute; left: -13px; top: 8px; width: 10px; height: 10px; border-radius: 50%;
-  background: var(--c-111111); border: 2px solid rgba(255, 255, 255, 0.25);
+  position: absolute; left: -8px; top: 8px; width: 10px; height: 10px; border-radius: 50%; z-index: 2;
+  background: var(--cs-bg-0, #060908); border: 2px solid color-mix(in srgb, var(--cs-rim, #c49c4e) 45%, transparent);
 }
 .warhammer-dbc .apx .apx-grade b { font-size: .82em; letter-spacing: .1em; text-transform: uppercase; }
 .warhammer-dbc .apx .apx-grade.reached > summary { color: var(--pa-txt); }
@@ -178,7 +179,7 @@
   border-radius: 3px; background: rgba(0, 0, 0, 0.22);
 }
 .warhammer-dbc .apx .apx-grade li::before {
-  font-family: "Font Awesome 7 Pro"; font-weight: 900; position: absolute; left: 6px; top: 4px; font-size: .78em;
+  font-family: "Font Awesome 6 Free", "Font Awesome 7 Free", "Font Awesome 7 Pro"; font-weight: 900; position: absolute; left: 6px; top: 4px; font-size: .78em;
 }
 .warhammer-dbc .apx .apx-grade li.k-grant::before   { content: "\f005"; color: var(--pg); }
 .warhammer-dbc .apx .apx-grade li.k-active::before  { content: "\f0e7"; color: var(--c-7cc8ff); }

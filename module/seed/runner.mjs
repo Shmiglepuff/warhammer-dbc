@@ -249,6 +249,7 @@ class SeedMenu extends ApplicationV2 {
     });
     this.element.querySelector('[data-act="sync"]')?.addEventListener("click", async () => {
       const ok = await foundry.applications.api.DialogV2.confirm({
+        classes: ["warhammer-dbc", "wh-holo"],
         window: { title: "Синхронизировать компендиумы?" },
         content: "<p>Существующие записи компендиумов будут <b>перезаписаны</b> данными встроенных библиотек (статы, тексты, иконки, папки). Ваши правки в этих записях пропадут.</p>"
       });
@@ -256,6 +257,7 @@ class SeedMenu extends ApplicationV2 {
     });
     this.element.querySelector('[data-act="sync-actors"]')?.addEventListener("click", async () => {
       const ok = await foundry.applications.api.DialogV2.confirm({
+        classes: ["warhammer-dbc", "wh-holo"],
         window: { title: "Обновить готовых персонажей?" },
         content: "<p>Все актёры мира и непривязанные токены на сценах получат актуальные статы и тексты элитных архетипов, предметов, талантов, черт и психосил из библиотек системы.</p><p>Надетое снаряжение, патроны, качество, опыт, раны и пользовательские предметы <b>сохранятся</b>.</p>"
       });
@@ -334,12 +336,23 @@ export async function runStartupSync() {
     }
   }
 
-  if ((Number(game.settings.get(NS, "sigilliteTalentsFix")) || 0) < 1) {
+  if ((Number(game.settings.get(NS, "sigilliteTalentsFix")) || 0) < 2) {
     try {
       const { runSigilliteTalentsFix } = await import("./sigillite-talents-fix.mjs");
       await runSigilliteTalentsFix();
     } catch (e) {
       console.error("Warhammer DBC | Обновление талантов Сигиллитов:", e);
+    }
+  }
+
+  // Последовательная миграция хватов/профилей ББ (после сидинга, без гонки с warhammer-dbc.weapons).
+  if ((Number(game.settings.get(NS, "weaponGripsVersion")) || 0) < 2) {
+    try {
+      const { migrateWeaponGrips } = await import("../migrations/weapon-grips.mjs");
+      await migrateWeaponGrips();
+      await game.settings.set(NS, "weaponGripsVersion", 2);
+    } catch (e) {
+      console.error("Warhammer DBC | Авто-миграция хватов:", e);
     }
   }
 }
@@ -383,6 +396,10 @@ Hooks.once("ready", () => {
     syncActor: syncActorFromLibrariesProxy
   });
   if (!game.user.isGM || (game.users.activeGM && game.users.activeGM !== game.user)) return;
-  setTimeout(() => runStartupSync(), 1500);
+  let resolveSync;
+  game.warhammerDBC._startupSyncDone = new Promise(resolve => { resolveSync = resolve; });
+  setTimeout(() => {
+    Promise.resolve(runStartupSync()).finally(() => resolveSync?.());
+  }, 1500);
 });
 }

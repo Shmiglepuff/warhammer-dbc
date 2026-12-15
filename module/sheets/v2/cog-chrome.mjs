@@ -115,8 +115,8 @@ export function syncLockSyncChrome(sheet) {
   btn.setAttribute("aria-label", label);
   btn.setAttribute("aria-pressed", locked ? "true" : "false");
   btn.style.color = locked
-    ? "var(--cog-amber, #f5b942)"
-    : (manualSummary ? "var(--cog-green, #7ef2b8)" : "");
+    ? "var(--cs-rim-hi, #f0d48a)"
+    : (manualSummary ? "var(--cs-acc, #5bf0a8)" : "");
 
   // Синхронизируем пункт в выпадающем меню шапки, если оно уже отрендерено.
   const menuBtn = el.querySelector('.controls-dropdown [data-action="toggleLockSync"]');

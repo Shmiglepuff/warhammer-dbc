@@ -4,16 +4,18 @@
 export const W = 2000;
 export const H = 1200;
 export const MIN_W = 1200;
-export const MAX_W = 8000;
+export const MAX_W = 24000;
 export const MIN_H = 800;
-export const MAX_H = 5000;
+export const MAX_H = 15000;
 export const PRIMARY_ID = "primary";
 
 export const CANVAS_PRESETS = Object.freeze([
-  Object.freeze({ key: "standard",  label: "Стандартный",          w: 2000, h: 1200, hint: "до ~25 систем" }),
-  Object.freeze({ key: "large",     label: "Крупный",              w: 3200, h: 2000, hint: "до ~50 систем" }),
-  Object.freeze({ key: "calixis",   label: "Огромный (Каликсида)", w: 4800, h: 3000, hint: "60–100+ систем" }),
-  Object.freeze({ key: "segmentum", label: "Сегментум",            w: 6400, h: 4000, hint: "мультисектор" })
+  Object.freeze({ key: "standard",  label: "Стандартный",          w: 2000,  h: 1200,  hint: "до ~25 систем" }),
+  Object.freeze({ key: "large",     label: "Крупный",              w: 3200,  h: 2000,  hint: "до ~50 систем" }),
+  Object.freeze({ key: "calixis",   label: "Огромный (Каликсида)", w: 4800,  h: 3000,  hint: "60–100+ систем" }),
+  Object.freeze({ key: "segmentum", label: "Сегментум",            w: 6400,  h: 4000,  hint: "мультисектор" }),
+  Object.freeze({ key: "koronus",   label: "Простор Коронуса",     w: 12000, h: 7500,  hint: "100–250+ систем" }),
+  Object.freeze({ key: "expanse",   label: "Мега-простор",         w: 16000, h: 10000, hint: "до 24000×15000" })
 ]);
 
 const BASE_DIAG = Math.hypot(W, H);

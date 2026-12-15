@@ -41,7 +41,7 @@ export async function quickGenerate(defaultPreset = "imperial") {
   </div>`;
   const res = await foundry.applications.api.DialogV2.prompt({
     window: { title: "Быстрый когитатор", icon: "fa-solid fa-bolt" },
-    classes: ["warhammer-dbc", "wh-cgq-dlg"],
+    classes: ["warhammer-dbc", "wh-holo", "wh-cgq-dlg"],
     position: { width: 640 },
     content,
     render: (_ev, dlg) => {

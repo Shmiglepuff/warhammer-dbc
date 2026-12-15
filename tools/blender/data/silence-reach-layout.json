@@ -1,0 +1,1580 @@
+{
+  "width": 2000,
+  "height": 1200,
+  "sectorPoly": [
+    [
+      170,
+      178
+    ],
+    [
+      460,
+      118
+    ],
+    [
+      785,
+      106
+    ],
+    [
+      1000,
+      130
+    ],
+    [
+      1345,
+      118
+    ],
+    [
+      1665,
+      152
+    ],
+    [
+      1845,
+      245
+    ],
+    [
+      1895,
+      425
+    ],
+    [
+      1845,
+      585
+    ],
+    [
+      1885,
+      795
+    ],
+    [
+      1765,
+      1020
+    ],
+    [
+      1460,
+      1072
+    ],
+    [
+      1110,
+      1084
+    ],
+    [
+      945,
+      1052
+    ],
+    [
+      645,
+      1082
+    ],
+    [
+      320,
+      1045
+    ],
+    [
+      135,
+      885
+    ],
+    [
+      96,
+      655
+    ],
+    [
+      118,
+      405
+    ]
+  ],
+  "subsectors": [
+    {
+      "name": "Рубеж Арктурия",
+      "color": "#5d7ea8",
+      "poly": [
+        [
+          195,
+          195
+        ],
+        [
+          470,
+          145
+        ],
+        [
+          760,
+          128
+        ],
+        [
+          975,
+          142
+        ],
+        [
+          995,
+          315
+        ],
+        [
+          965,
+          485
+        ],
+        [
+          720,
+          480
+        ],
+        [
+          495,
+          505
+        ],
+        [
+          255,
+          495
+        ],
+        [
+          140,
+          395
+        ]
+      ]
+    },
+    {
+      "name": "Марка Рэнос",
+      "color": "#c29b54",
+      "poly": [
+        [
+          145,
+          535
+        ],
+        [
+          460,
+          515
+        ],
+        [
+          745,
+          498
+        ],
+        [
+          955,
+          545
+        ],
+        [
+          960,
+          775
+        ],
+        [
+          935,
+          1025
+        ],
+        [
+          645,
+          1055
+        ],
+        [
+          345,
+          1020
+        ],
+        [
+          165,
+          865
+        ],
+        [
+          125,
+          675
+        ]
+      ]
+    },
+    {
+      "name": "Пепельные Кузни",
+      "color": "#ad5345",
+      "poly": [
+        [
+          985,
+          548
+        ],
+        [
+          1295,
+          520
+        ],
+        [
+          1565,
+          545
+        ],
+        [
+          1815,
+          615
+        ],
+        [
+          1845,
+          815
+        ],
+        [
+          1740,
+          995
+        ],
+        [
+          1445,
+          1045
+        ],
+        [
+          1120,
+          1055
+        ],
+        [
+          965,
+          1015
+        ],
+        [
+          975,
+          765
+        ]
+      ]
+    },
+    {
+      "name": "Кромка Упырей",
+      "color": "#618268",
+      "poly": [
+        [
+          1015,
+          148
+        ],
+        [
+          1345,
+          142
+        ],
+        [
+          1645,
+          170
+        ],
+        [
+          1815,
+          255
+        ],
+        [
+          1855,
+          435
+        ],
+        [
+          1760,
+          555
+        ],
+        [
+          1485,
+          515
+        ],
+        [
+          1195,
+          510
+        ],
+        [
+          1010,
+          485
+        ],
+        [
+          1025,
+          315
+        ]
+      ]
+    }
+  ],
+  "systems": [
+    {
+      "key": "twilight_den",
+      "name": "Сумеречный Затон",
+      "region": "Рубеж Арктурия",
+      "pos": [
+        250,
+        345
+      ],
+      "starClass": "redDwarf",
+      "starColor": "#c8553d",
+      "starConfig": "Одиночная",
+      "stars": [
+        {
+          "name": "Сумеречный Затон",
+          "starClass": "redDwarf",
+          "color": "#c8553d"
+        }
+      ],
+      "bodies": [
+        {
+          "name": "Станция «Сумеречный Крюк»",
+          "bodyType": "station",
+          "worldClass": "",
+          "isMain": false,
+          "model": "outpost-asteroid"
+        },
+        {
+          "name": "Нокс-IV",
+          "bodyType": "planet",
+          "worldClass": "",
+          "isMain": true,
+          "model": "world-ice"
+        },
+        {
+          "name": "Умбра-Прайм",
+          "bodyType": "gasGiant",
+          "worldClass": "",
+          "isMain": false,
+          "model": "gasgiant-ringed"
+        }
+      ],
+      "discovered": true,
+      "isKey": false,
+      "isLost": false,
+      "model": "outpost-asteroid"
+    },
+    {
+      "key": "navigator_eye",
+      "name": "Око Навигатора",
+      "region": "Рубеж Арктурия",
+      "pos": [
+        660,
+        212
+      ],
+      "starClass": "blueGiant",
+      "starColor": "#7ab8f0",
+      "starConfig": "Одиночная",
+      "stars": [
+        {
+          "name": "Астра-Люкс",
+          "starClass": "blueGiant",
+          "color": "#7ab8f0"
+        }
+      ],
+      "bodies": [
+        {
+          "name": "Пепельный Порог",
+          "bodyType": "planet",
+          "worldClass": "",
+          "isMain": true,
+          "model": "world-penal"
+        },
+        {
+          "name": "Башня Влавствующих",
+          "bodyType": "station",
+          "worldClass": "",
+          "isMain": false,
+          "model": "citadel-navigator"
+        },
+        {
+          "name": "Каллиста",
+          "bodyType": "planet",
+          "worldClass": "civilised",
+          "isMain": false,
+          "model": "world-ocean"
+        },
+        {
+          "name": "Борей",
+          "bodyType": "gasGiant",
+          "worldClass": "",
+          "isMain": false,
+          "model": "gasgiant-ringed"
+        }
+      ],
+      "discovered": true,
+      "isKey": true,
+      "isLost": false,
+      "model": "citadel-navigator"
+    },
+    {
+      "key": "thramas_wedge",
+      "name": "Порог Скорби",
+      "region": "Рубеж Арктурия",
+      "pos": [
+        445,
+        435
+      ],
+      "starClass": "orangeDwarf",
+      "starColor": "#e09a52",
+      "starConfig": "Тесная двойная",
+      "stars": [
+        {
+          "name": "Скорбь-Альфа",
+          "starClass": "orangeDwarf",
+          "color": "#e09a52"
+        },
+        {
+          "name": "Скорбь-Бета",
+          "starClass": "redDwarf",
+          "color": "#c8553d"
+        }
+      ],
+      "bodies": [
+        {
+          "name": "Кровопад",
+          "bodyType": "planet",
+          "worldClass": "",
+          "isMain": true,
+          "model": "world-desert"
+        },
+        {
+          "name": "Титан-IX",
+          "bodyType": "gasGiant",
+          "worldClass": "",
+          "isMain": false,
+          "model": "gasgiant-ringed"
+        }
+      ],
+      "discovered": true,
+      "isKey": false,
+      "isLost": false,
+      "model": "star-binary"
+    },
+    {
+      "key": "gloomdale",
+      "name": "Мракодол",
+      "region": "Рубеж Арктурия",
+      "pos": [
+        850,
+        375
+      ],
+      "starClass": "whiteDwarf",
+      "starColor": "#d9e4f2",
+      "starConfig": "Одиночная",
+      "stars": [
+        {
+          "name": "Мракодол",
+          "starClass": "whiteDwarf",
+          "color": "#d9e4f2"
+        }
+      ],
+      "bodies": [
+        {
+          "name": "Бастион Арктурия",
+          "bodyType": "planet",
+          "worldClass": "fortress",
+          "isMain": true,
+          "model": "world-fortress"
+        },
+        {
+          "name": "Порт-Сторож",
+          "bodyType": "station",
+          "worldClass": "",
+          "isMain": false,
+          "model": "fortress-naval"
+        }
+      ],
+      "discovered": true,
+      "isKey": false,
+      "isLost": false,
+      "model": "world-fortress"
+    },
+    {
+      "key": "renos",
+      "name": "Рэнос",
+      "region": "Марка Рэнос",
+      "pos": [
+        485,
+        705
+      ],
+      "starClass": "yellowDwarf",
+      "starColor": "#e9c46a",
+      "starConfig": "Одиночная",
+      "stars": [
+        {
+          "name": "Рэнос",
+          "starClass": "yellowDwarf",
+          "color": "#e9c46a"
+        }
+      ],
+      "bodies": [
+        {
+          "name": "Рэнос I",
+          "bodyType": "planet",
+          "worldClass": "",
+          "isMain": false,
+          "model": "world-penal"
+        },
+        {
+          "name": "Рэнос Прайм",
+          "bodyType": "planet",
+          "worldClass": "hive",
+          "isMain": true,
+          "model": "world-hive"
+        },
+        {
+          "name": "Кольцо Десятины",
+          "bodyType": "station",
+          "worldClass": "",
+          "isMain": false,
+          "model": "dock-void"
+        },
+        {
+          "name": "Рэнос-V",
+          "bodyType": "gasGiant",
+          "worldClass": "",
+          "isMain": false,
+          "model": "gasgiant-ringed"
+        }
+      ],
+      "discovered": true,
+      "isKey": true,
+      "isLost": false,
+      "model": "world-hive"
+    },
+    {
+      "key": "aquila_crown",
+      "name": "Венец Аквилы",
+      "region": "Марка Рэнос",
+      "pos": [
+        285,
+        635
+      ],
+      "starClass": "whiteStar",
+      "starColor": "#e8eef8",
+      "starConfig": "Одиночная",
+      "stars": [
+        {
+          "name": "Аквила Люмен",
+          "starClass": "whiteStar",
+          "color": "#e8eef8"
+        }
+      ],
+      "bodies": [
+        {
+          "name": "Венец Аквилы",
+          "bodyType": "planet",
+          "worldClass": "cardinal",
+          "isMain": true,
+          "model": "world-shrine"
+        },
+        {
+          "name": "Колокол Веры",
+          "bodyType": "station",
+          "worldClass": "",
+          "isMain": false,
+          "model": "citadel-navigator"
+        }
+      ],
+      "discovered": true,
+      "isKey": false,
+      "isLost": false,
+      "model": "world-shrine"
+    },
+    {
+      "key": "northern_harvest",
+      "name": "Жатва Севера",
+      "region": "Марка Рэнос",
+      "pos": [
+        685,
+        625
+      ],
+      "starClass": "yellowDwarf",
+      "starColor": "#e9c46a",
+      "starConfig": "Одиночная",
+      "stars": [
+        {
+          "name": "Гелиос-Младший",
+          "starClass": "yellowDwarf",
+          "color": "#e9c46a"
+        }
+      ],
+      "bodies": [
+        {
+          "name": "Жатва Севера",
+          "bodyType": "planet",
+          "worldClass": "agri",
+          "isMain": true,
+          "model": "world-agri"
+        },
+        {
+          "name": "Фактория «Золотой Якорь»",
+          "bodyType": "station",
+          "worldClass": "",
+          "isMain": false,
+          "model": "dock-void"
+        },
+        {
+          "name": "Вердант-III",
+          "bodyType": "planet",
+          "worldClass": "feral",
+          "isMain": false,
+          "model": "world-agri"
+        }
+      ],
+      "discovered": true,
+      "isKey": false,
+      "isLost": false,
+      "model": "world-agri"
+    },
+    {
+      "key": "valdran_chains",
+      "name": "Кандалы Валдрана",
+      "region": "Марка Рэнос",
+      "pos": [
+        330,
+        865
+      ],
+      "starClass": "redGiant",
+      "starColor": "#d04c2c",
+      "starConfig": "Одиночная",
+      "stars": [
+        {
+          "name": "Валдран",
+          "starClass": "redGiant",
+          "color": "#d04c2c"
+        }
+      ],
+      "bodies": [
+        {
+          "name": "Серный Котёл",
+          "bodyType": "planet",
+          "worldClass": "",
+          "isMain": false,
+          "model": "world-penal"
+        },
+        {
+          "name": "Кандалы Валдрана",
+          "bodyType": "planet",
+          "worldClass": "penal",
+          "isMain": true,
+          "model": "world-penal"
+        }
+      ],
+      "discovered": true,
+      "isKey": false,
+      "isLost": false,
+      "model": "world-penal"
+    },
+    {
+      "key": "condemned_ix",
+      "name": "Осуждённый-IX",
+      "region": "Марка Рэнос",
+      "pos": [
+        785,
+        895
+      ],
+      "starClass": "variable",
+      "starColor": "#dfb466",
+      "starConfig": "Одиночная",
+      "stars": [
+        {
+          "name": "Осуждённый",
+          "starClass": "variable",
+          "color": "#dfb466"
+        }
+      ],
+      "bodies": [
+        {
+          "name": "Сепулькрум-IX",
+          "bodyType": "planet",
+          "worldClass": "quarantine",
+          "isMain": true,
+          "model": "world-tomb"
+        },
+        {
+          "name": "Авто-маяк Инквизиции",
+          "bodyType": "station",
+          "worldClass": "",
+          "isMain": false,
+          "model": "buoy-border"
+        }
+      ],
+      "discovered": true,
+      "isKey": false,
+      "isLost": true,
+      "model": "buoy-border"
+    },
+    {
+      "key": "ferrum_noctis",
+      "name": "Феррум-Ноктис",
+      "region": "Пепельные Кузни",
+      "pos": [
+        1165,
+        695
+      ],
+      "starClass": "orangeDwarf",
+      "starColor": "#e09a52",
+      "starConfig": "Одиночная",
+      "stars": [
+        {
+          "name": "Гефест-Омега",
+          "starClass": "orangeDwarf",
+          "color": "#e09a52"
+        }
+      ],
+      "bodies": [
+        {
+          "name": "Шлак-I",
+          "bodyType": "planet",
+          "worldClass": "",
+          "isMain": false,
+          "model": "world-penal"
+        },
+        {
+          "name": "Феррум-Ноктис",
+          "bodyType": "planet",
+          "worldClass": "forge",
+          "isMain": true,
+          "model": "world-forge"
+        },
+        {
+          "name": "Тигель-IV",
+          "bodyType": "gasGiant",
+          "worldClass": "",
+          "isMain": false,
+          "model": "gasgiant-ringed"
+        }
+      ],
+      "discovered": true,
+      "isKey": true,
+      "isLost": false,
+      "model": "world-forge"
+    },
+    {
+      "key": "tartarus_crucible",
+      "name": "Горнило Тартара",
+      "region": "Пепельные Кузни",
+      "pos": [
+        1090,
+        950
+      ],
+      "starClass": "redGiant",
+      "starColor": "#d04c2c",
+      "starConfig": "Одиночная",
+      "stars": [
+        {
+          "name": "Тартар",
+          "starClass": "redGiant",
+          "color": "#d04c2c"
+        }
+      ],
+      "bodies": [
+        {
+          "name": "Вулкан-III",
+          "bodyType": "planet",
+          "worldClass": "quarry",
+          "isMain": true,
+          "model": "world-penal"
+        },
+        {
+          "name": "Копоть",
+          "bodyType": "planet",
+          "worldClass": "industrial",
+          "isMain": false,
+          "model": "world-penal"
+        },
+        {
+          "name": "Рудовоз-7",
+          "bodyType": "station",
+          "worldClass": "",
+          "isMain": false,
+          "model": "dock-void"
+        }
+      ],
+      "discovered": true,
+      "isKey": false,
+      "isLost": false,
+      "model": "world-penal"
+    },
+    {
+      "key": "reach_shipyard",
+      "name": "Верфь Предела",
+      "region": "Пепельные Кузни",
+      "pos": [
+        1365,
+        625
+      ],
+      "starClass": "whiteStar",
+      "starColor": "#e8eef8",
+      "starConfig": "Одиночная",
+      "stars": [
+        {
+          "name": "Альба-Экс",
+          "starClass": "whiteStar",
+          "color": "#e8eef8"
+        }
+      ],
+      "bodies": [
+        {
+          "name": "Вольная Верфь «Остов Титана»",
+          "bodyType": "station",
+          "worldClass": "",
+          "isMain": false,
+          "model": "dock-void"
+        },
+        {
+          "name": "Порт-Сумрак",
+          "bodyType": "planet",
+          "worldClass": "frontier",
+          "isMain": true,
+          "model": "world-desert"
+        }
+      ],
+      "discovered": true,
+      "isKey": false,
+      "isLost": false,
+      "model": "dock-void"
+    },
+    {
+      "key": "eastern_beacon",
+      "name": "Маяк Востока",
+      "region": "Пепельные Кузни",
+      "pos": [
+        1715,
+        795
+      ],
+      "starClass": "yellowDwarf",
+      "starColor": "#e9c46a",
+      "starConfig": "Одиночная",
+      "stars": [
+        {
+          "name": "Восток-Прайм",
+          "starClass": "yellowDwarf",
+          "color": "#e9c46a"
+        }
+      ],
+      "bodies": [
+        {
+          "name": "Новый Горизонт",
+          "bodyType": "planet",
+          "worldClass": "frontier",
+          "isMain": true,
+          "model": "world-ocean"
+        },
+        {
+          "name": "Крайний Рубеж",
+          "bodyType": "planet",
+          "worldClass": "",
+          "isMain": false,
+          "model": "world-ice"
+        }
+      ],
+      "discovered": true,
+      "isKey": false,
+      "isLost": false,
+      "model": "world-ocean"
+    },
+    {
+      "key": "maw_of_silence",
+      "name": "Пасть Безмолвия",
+      "region": "Кромка Упырей",
+      "pos": [
+        1235,
+        245
+      ],
+      "starClass": "blackHole",
+      "starColor": "#e69a42",
+      "starConfig": "Одиночная",
+      "stars": [
+        {
+          "name": "Пасть Безмолвия",
+          "starClass": "blackHole",
+          "color": "#e69a42"
+        }
+      ],
+      "bodies": [
+        {
+          "name": "Пепельный Осколок",
+          "bodyType": "planet",
+          "worldClass": "",
+          "isMain": true,
+          "model": "world-desert"
+        }
+      ],
+      "discovered": true,
+      "isKey": false,
+      "isLost": false,
+      "model": "blackhole-maw"
+    },
+    {
+      "key": "bone_berth",
+      "name": "Костяной Причал",
+      "region": "Кромка Упырей",
+      "pos": [
+        1230,
+        445
+      ],
+      "starClass": "redDwarf",
+      "starColor": "#c8553d",
+      "starConfig": "Одиночная",
+      "stars": [
+        {
+          "name": "Багровый Осколок",
+          "starClass": "redDwarf",
+          "color": "#c8553d"
+        }
+      ],
+      "bodies": [
+        {
+          "name": "Костяной Причал",
+          "bodyType": "station",
+          "worldClass": "",
+          "isMain": false,
+          "model": "outpost-asteroid"
+        },
+        {
+          "name": "Ржавчина",
+          "bodyType": "planet",
+          "worldClass": "",
+          "isMain": true,
+          "model": "world-desert"
+        },
+        {
+          "name": "Мамонт",
+          "bodyType": "gasGiant",
+          "worldClass": "",
+          "isMain": false,
+          "model": "gasgiant-ringed"
+        }
+      ],
+      "discovered": true,
+      "isKey": false,
+      "isLost": false,
+      "model": "outpost-asteroid"
+    },
+    {
+      "key": "shadow_gate",
+      "name": "Багровый Кокон",
+      "region": "Кромка Упырей",
+      "pos": [
+        1655,
+        280
+      ],
+      "starClass": "protostar",
+      "starColor": "#d472a8",
+      "starConfig": "Одиночная",
+      "stars": [
+        {
+          "name": "Багровый Кокон",
+          "starClass": "protostar",
+          "color": "#d472a8"
+        }
+      ],
+      "bodies": [
+        {
+          "name": "Арена Мёртвого Света",
+          "bodyType": "planet",
+          "worldClass": "",
+          "isMain": true,
+          "model": "world-tomb"
+        },
+        {
+          "name": "Бастион Освежёванных",
+          "bodyType": "station",
+          "worldClass": "",
+          "isMain": false,
+          "model": "gate-webway"
+        }
+      ],
+      "discovered": true,
+      "isKey": false,
+      "isLost": false,
+      "model": null
+    },
+    {
+      "key": "dusk_shard",
+      "name": "Сумрачный Осколок",
+      "region": "Кромка Упырей",
+      "pos": [
+        1555,
+        455
+      ],
+      "starClass": "pulsar",
+      "starColor": "#74dcf2",
+      "starConfig": "Широкая двойная",
+      "stars": [
+        {
+          "name": "Мигающий Череп",
+          "starClass": "pulsar",
+          "color": "#74dcf2"
+        },
+        {
+          "name": "Тлеющий Глаз",
+          "starClass": "redDwarf",
+          "color": "#c8553d"
+        }
+      ],
+      "bodies": [
+        {
+          "name": "Железный Клык",
+          "bodyType": "planet",
+          "worldClass": "feral",
+          "isMain": true,
+          "model": "world-desert"
+        }
+      ],
+      "discovered": true,
+      "isKey": false,
+      "isLost": false,
+      "model": "star-binary"
+    }
+  ],
+  "zones": [
+    {
+      "name": "Пелена Разлома",
+      "kind": "warpstorm",
+      "color": "#9844e8",
+      "poly": [
+        [
+          88,
+          845
+        ],
+        [
+          225,
+          862
+        ],
+        [
+          320,
+          912
+        ],
+        [
+          455,
+          922
+        ],
+        [
+          585,
+          995
+        ],
+        [
+          560,
+          1085
+        ],
+        [
+          405,
+          1072
+        ],
+        [
+          250,
+          1088
+        ],
+        [
+          125,
+          1030
+        ],
+        [
+          72,
+          935
+        ]
+      ],
+      "gmOnly": false
+    },
+    {
+      "name": "Туманность Савана",
+      "kind": "nebula",
+      "color": "#3aa4d8",
+      "poly": [
+        [
+          158,
+          228
+        ],
+        [
+          295,
+          178
+        ],
+        [
+          435,
+          212
+        ],
+        [
+          492,
+          305
+        ],
+        [
+          430,
+          412
+        ],
+        [
+          310,
+          455
+        ],
+        [
+          195,
+          430
+        ],
+        [
+          142,
+          340
+        ]
+      ],
+      "gmOnly": false
+    },
+    {
+      "name": "Шрам Сомниум",
+      "kind": "warpstorm",
+      "color": "#9844e8",
+      "poly": [
+        [
+          1745,
+          385
+        ],
+        [
+          1875,
+          415
+        ],
+        [
+          1915,
+          525
+        ],
+        [
+          1868,
+          635
+        ],
+        [
+          1902,
+          745
+        ],
+        [
+          1785,
+          765
+        ],
+        [
+          1695,
+          680
+        ],
+        [
+          1725,
+          565
+        ],
+        [
+          1675,
+          465
+        ]
+      ],
+      "gmOnly": false
+    },
+    {
+      "name": "Полоса Пропавших",
+      "kind": "xenos",
+      "color": "#58b848",
+      "poly": [
+        [
+          1495,
+          185
+        ],
+        [
+          1660,
+          175
+        ],
+        [
+          1815,
+          230
+        ],
+        [
+          1835,
+          345
+        ],
+        [
+          1725,
+          378
+        ],
+        [
+          1565,
+          350
+        ],
+        [
+          1485,
+          270
+        ]
+      ],
+      "gmOnly": false
+    },
+    {
+      "name": "Безмолвный Провал",
+      "kind": "void",
+      "color": "#6c7686",
+      "poly": [
+        [
+          1068,
+          146
+        ],
+        [
+          1265,
+          138
+        ],
+        [
+          1435,
+          182
+        ],
+        [
+          1425,
+          336
+        ],
+        [
+          1245,
+          355
+        ],
+        [
+          1085,
+          320
+        ],
+        [
+          1048,
+          228
+        ]
+      ],
+      "gmOnly": false
+    },
+    {
+      "name": "Карантин Ордо",
+      "kind": "hazard",
+      "color": "#d88a28",
+      "poly": [
+        [
+          739,
+          785
+        ],
+        [
+          831,
+          785
+        ],
+        [
+          895,
+          849
+        ],
+        [
+          895,
+          941
+        ],
+        [
+          831,
+          1005
+        ],
+        [
+          739,
+          1005
+        ],
+        [
+          675,
+          941
+        ],
+        [
+          675,
+          849
+        ]
+      ],
+      "gmOnly": false
+    }
+  ],
+  "routes": [
+    {
+      "id": "twilight_den_thramas_wedge",
+      "aPos": [
+        250,
+        345
+      ],
+      "bPos": [
+        445,
+        435
+      ],
+      "cx": 355.15,
+      "cy": 373.43,
+      "kind": "unstable"
+    },
+    {
+      "id": "twilight_den_aquila_crown",
+      "aPos": [
+        250,
+        345
+      ],
+      "bPos": [
+        285,
+        635
+      ],
+      "cx": 292.15,
+      "cy": 487.02,
+      "kind": "unstable"
+    },
+    {
+      "id": "thramas_wedge_navigator_eye",
+      "aPos": [
+        445,
+        435
+      ],
+      "bPos": [
+        660,
+        212
+      ],
+      "cx": 571.46,
+      "cy": 341.77,
+      "kind": "perilous"
+    },
+    {
+      "id": "thramas_wedge_gloomdale",
+      "aPos": [
+        445,
+        435
+      ],
+      "bPos": [
+        850,
+        375
+      ],
+      "cx": 642.4,
+      "cy": 370.57,
+      "kind": "unstable"
+    },
+    {
+      "id": "navigator_eye_gloomdale",
+      "aPos": [
+        660,
+        212
+      ],
+      "bPos": [
+        850,
+        375
+      ],
+      "cx": 768.86,
+      "cy": 277.35,
+      "kind": "stable"
+    },
+    {
+      "id": "gloomdale_northern_harvest",
+      "aPos": [
+        850,
+        375
+      ],
+      "bPos": [
+        685,
+        625
+      ],
+      "cx": 746.25,
+      "cy": 485.98,
+      "kind": "stable"
+    },
+    {
+      "id": "northern_harvest_renos",
+      "aPos": [
+        685,
+        625
+      ],
+      "bPos": [
+        485,
+        705
+      ],
+      "cx": 591.8,
+      "cy": 682,
+      "kind": "stable"
+    },
+    {
+      "id": "renos_aquila_crown",
+      "aPos": [
+        485,
+        705
+      ],
+      "bPos": [
+        285,
+        635
+      ],
+      "cx": 390.95,
+      "cy": 653,
+      "kind": "stable"
+    },
+    {
+      "id": "renos_valdran_chains",
+      "aPos": [
+        485,
+        705
+      ],
+      "bPos": [
+        330,
+        865
+      ],
+      "cx": 393.9,
+      "cy": 771.83,
+      "kind": "unstable"
+    },
+    {
+      "id": "renos_condemned_ix",
+      "aPos": [
+        485,
+        705
+      ],
+      "bPos": [
+        785,
+        895
+      ],
+      "cx": 618.85,
+      "cy": 825.5,
+      "kind": "perilous"
+    },
+    {
+      "id": "condemned_ix_tartarus_crucible",
+      "aPos": [
+        785,
+        895
+      ],
+      "bPos": [
+        1090,
+        950
+      ],
+      "cx": 942.17,
+      "cy": 896.58,
+      "kind": "perilous"
+    },
+    {
+      "id": "gloomdale_bone_berth",
+      "aPos": [
+        850,
+        375
+      ],
+      "bPos": [
+        1230,
+        445
+      ],
+      "cx": 1034.05,
+      "cy": 442.3,
+      "kind": "unstable"
+    },
+    {
+      "id": "northern_harvest_ferrum_noctis",
+      "aPos": [
+        685,
+        625
+      ],
+      "bPos": [
+        1165,
+        695
+      ],
+      "cx": 919.8,
+      "cy": 695.62,
+      "kind": "stable"
+    },
+    {
+      "id": "ferrum_noctis_tartarus_crucible",
+      "aPos": [
+        1165,
+        695
+      ],
+      "bPos": [
+        1090,
+        950
+      ],
+      "cx": 1105.83,
+      "cy": 816.13,
+      "kind": "stable"
+    },
+    {
+      "id": "ferrum_noctis_reach_shipyard",
+      "aPos": [
+        1165,
+        695
+      ],
+      "bPos": [
+        1365,
+        625
+      ],
+      "cx": 1270.95,
+      "cy": 677,
+      "kind": "stable"
+    },
+    {
+      "id": "reach_shipyard_eastern_beacon",
+      "aPos": [
+        1365,
+        625
+      ],
+      "bPos": [
+        1715,
+        795
+      ],
+      "cx": 1554.45,
+      "cy": 680.25,
+      "kind": "unstable"
+    },
+    {
+      "id": "navigator_eye_maw_of_silence",
+      "aPos": [
+        660,
+        212
+      ],
+      "bPos": [
+        1235,
+        245
+      ],
+      "cx": 945.44,
+      "cy": 264.44,
+      "kind": "perilous"
+    },
+    {
+      "id": "bone_berth_maw_of_silence",
+      "aPos": [
+        1230,
+        445
+      ],
+      "bPos": [
+        1235,
+        245
+      ],
+      "cx": 1215.5,
+      "cy": 344.57,
+      "kind": "unstable"
+    },
+    {
+      "id": "bone_berth_reach_shipyard",
+      "aPos": [
+        1230,
+        445
+      ],
+      "bPos": [
+        1365,
+        625
+      ],
+      "cx": 1282.2,
+      "cy": 546.48,
+      "kind": "stable"
+    },
+    {
+      "id": "bone_berth_dusk_shard",
+      "aPos": [
+        1230,
+        445
+      ],
+      "bPos": [
+        1555,
+        455
+      ],
+      "cx": 1391.65,
+      "cy": 477.63,
+      "kind": "unstable"
+    },
+    {
+      "id": "maw_of_silence_shadow_gate",
+      "aPos": [
+        1235,
+        245
+      ],
+      "bPos": [
+        1655,
+        280
+      ],
+      "cx": 1447.97,
+      "cy": 226.8,
+      "kind": "perilous"
+    },
+    {
+      "id": "dusk_shard_shadow_gate",
+      "aPos": [
+        1555,
+        455
+      ],
+      "bPos": [
+        1655,
+        280
+      ],
+      "cx": 1619.88,
+      "cy": 376,
+      "kind": "perilous"
+    },
+    {
+      "id": "dusk_shard_eastern_beacon",
+      "aPos": [
+        1555,
+        455
+      ],
+      "bPos": [
+        1715,
+        795
+      ],
+      "cx": 1663.9,
+      "cy": 611.4,
+      "kind": "perilous"
+    }
+  ],
+  "labels": [
+    {
+      "text": "← Внешние Марки Ультима",
+      "kind": "region"
+    },
+    {
+      "text": "Звёзды Упырей →",
+      "kind": "region"
+    },
+    {
+      "text": "К Звёздам Сомниум →",
+      "kind": "region"
+    },
+    {
+      "text": "↑ Отрог Цикатрикс Маледиктум",
+      "kind": "region"
+    }
+  ]
+}

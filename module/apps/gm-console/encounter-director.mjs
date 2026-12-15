@@ -190,6 +190,7 @@ export class EncounterDirectorApp extends BaseApp {
   query = "";
   roster = [];
   #catalogCache = null;
+  #findTimer = null;
 
   async #loadCatalog() {
     if (this.#catalogCache) return this.#catalogCache;
@@ -242,13 +243,35 @@ export class EncounterDirectorApp extends BaseApp {
     if (!el) return;
     decorateApp(el);
     el.querySelector("input[name='waveName']")?.addEventListener("input", (ev) => { this.waveName = ev.currentTarget.value; });
-    el.querySelector("input[name='encFind']")?.addEventListener("input", (ev) => { this.query = ev.currentTarget.value; this.render(); });
+    el.querySelector("input[name='encFind']")?.addEventListener("input", (ev) => {
+      this.query = ev.currentTarget.value;
+      clearTimeout(this.#findTimer);
+      this.#findTimer = setTimeout(() => {
+        if (!this.rendered) return;
+        Promise.resolve(this.render()).then(() => {
+          const inp = this.element?.querySelector?.("input[name='encFind']");
+          if (inp) { inp.focus({ preventScroll: true }); inp.setSelectionRange?.(inp.value.length, inp.value.length); }
+        });
+      }, 180);
+    });
     for (const sel of el.querySelectorAll("select[data-roster-scale]")) {
       sel.addEventListener("change", (ev) => {
         const idx = Number(ev.currentTarget.dataset.rosterScale);
         if (this.roster[idx]) { this.roster[idx].scale = ev.currentTarget.value; this.render(); }
       });
     }
+  }
+
+  _onClose(options) {
+    clearTimeout(this.#findTimer);
+    this.#findTimer = null;
+    return super._onClose?.(options);
+  }
+
+  async close(options) {
+    clearTimeout(this.#findTimer);
+    this.#findTimer = null;
+    return super.close?.(options);
   }
 
   static async #onAddCatalog(_ev, target) {

@@ -111,7 +111,8 @@ export async function resolveLoyalAndAstralEffects({
  */
 export async function resolvePsyPhenomenaAndWarpShock({
   actor, opts, NAT, PATH, MODE, tpfx, effMode, rv, success,
-  fullEPR, phenMod, curCorVal, drukhariPain, actorUpdates, loyalNotes, toadNotes
+  fullEPR, phenMod, curCorVal, drukhariPain, actorUpdates, loyalNotes, toadNotes,
+  takenLoyalCharge = null
 }) {
   const extraRolls = [];
   let phenomena = false;
@@ -153,6 +154,7 @@ export async function resolvePsyPhenomenaAndWarpShock({
 
   let phenSection = "";
   let perilTriggered = false;
+  let lastPhenVal = 0;
   if (phenomena) {
     let phenRoll = await new Roll(`1d100 + ${phenMod}`).evaluate();
     extraRolls.push(phenRoll);
@@ -164,6 +166,7 @@ export async function resolvePsyPhenomenaAndWarpShock({
       if (alt.total < phenRoll.total) phenRoll = alt;
     }
     const phenVal = phenRoll.total;
+    lastPhenVal = phenVal;
     const phen = getPhenomenon(phenVal, fullEPR);
     const TIER = ["", "эPR 1–7", "эPR 8–14", "эPR 15+"];
     const prevLine = (e) => (e.toad && e.prev?.length)
@@ -227,7 +230,9 @@ export async function resolvePsyPhenomenaAndWarpShock({
   const isHarlequinCorImmune = actor.system.race === "harlequin"
     || psyActorItems(actor).some(i => i?.type === "trait" && /Will of Cegorach|Воля Цегораха/i.test(String(i.name || "")));
   let warpShockSection = "";
-  if (phenomena && isHarlequinCorImmune) {
+  if (phenomena && takenLoyalCharge?.noWarpShockBelow75 && !perilTriggered && lastPhenVal < 75) {
+    warpShockSection = `<div class="roll-threshold" style="font-size:0.82em;color:var(--cog-phos-dim, #9fc2b0);">Полый Сосуд Астрономикона: бросок Феноменов (${lastPhenVal}) ниже 75 — без Варп-Шока.</div>`;
+  } else if (phenomena && isHarlequinCorImmune) {
     warpShockSection = `<div class="roll-threshold" style="font-size:0.82em;color:var(--cog-phos-dim, #9fc2b0);">Воля Цегораха (Арлекин): иммунитет к Порче от Варп-Шока (Cor остаётся 0).</div>`;
   } else if (phenomena && actor.system.race === "drukhari") {
     const painCost = perilTriggered ? drukhariPain.perilPainCost : drukhariPain.phenPainCost;

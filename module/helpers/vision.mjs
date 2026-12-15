@@ -2,7 +2,7 @@
 // Чистый L1-детектор универсального Dark Sight (Тёмного / Ночного Зрения) без зависимостей от automation/.
 
 import { isHelmetOffEffective, isHelmetModSuppressed } from "../constants/power-armour-history.mjs";
-import { actorItemsArray } from "./utils.mjs";
+import { actorItemsArray, isItemWorn } from "./utils.mjs";
 
 const NS = "warhammer-dbc";
 const LEGACY_NS = "warhammer-dbc-automation";
@@ -106,7 +106,7 @@ function _isDarkSightEquipmentActive(item, equippedArmorById) {
     return sys.installed === true || sys.equipped === true || sys.active === true;
   }
   if (item.type === "gear" || item.type === "tool") {
-    if (sys.equipped === false || sys.worn === false) return false;
+    if (sys.equipped === false || !isItemWorn(item)) return false;
     return sys.equipped === true
       || sys.worn === true
       || (typeof sys.worn === "string" && sys.worn.trim() !== "")

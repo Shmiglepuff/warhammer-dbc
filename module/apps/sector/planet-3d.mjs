@@ -4,6 +4,7 @@
 // тенью планеты на кольцах, Френель-атмосферой и трещинами расколотых миров).
 
 import { hashStr } from "./geometry.mjs";
+import { GlbMeshRenderer, buildModelMatrix } from "./glb-mesh-gl.mjs";
 
 const FULLSCREEN_VS = `#version 300 es
 precision highp float;
@@ -374,7 +375,7 @@ export const PLANET_PRESETS = Object.freeze({
   starBlue:   { kind: 10, colA: [0.72, 0.90, 1.00], colB: [0.24, 0.52, 0.98], atmo: [0.48, 0.78, 1.00], ring: 0 },
   starWhite:  { kind: 10, colA: [0.94, 0.96, 1.00], colB: [0.56, 0.68, 0.86], atmo: [0.78, 0.88, 1.00], ring: 0 },
   starRed:    { kind: 10, colA: [1.00, 0.46, 0.22], colB: [0.72, 0.12, 0.08], atmo: [0.96, 0.34, 0.18], ring: 0 },
-  blackHole:  { kind: 11, colA: [1.00, 0.68, 0.28], colB: [0.78, 0.26, 0.08], atmo: [0.95, 0.62, 0.28], ring: 0 }
+  blackHole:  { kind: 11, colA: [0.84, 0.56, 1.00], colB: [0.42, 0.16, 0.78], atmo: [0.76, 0.44, 1.00], ring: 0 }
 });
 
 export const PLANET_VARIANT_BANKS = Object.freeze({
@@ -533,10 +534,25 @@ const SHARED_PLANET_GL = {
   failed: false,
   canvas: null,
   gl: null,
+  glb: null,
   prog: null,
   u: null,
   vao: null
 };
+
+function buildPerspectiveViewProj(aspect, eyeZ = 3.15, fovRad = 0.66, near = 0.1, far = 20.0, out = null) {
+  const f = 1.0 / Math.tan(fovRad * 0.5);
+  const nf = 1.0 / (near - far);
+  const m = out || new Float32Array(16);
+  if (out) m.fill(0);
+  m[0] = f / Math.max(0.25, aspect);
+  m[5] = f;
+  m[10] = (far + near) * nf;
+  m[11] = -1;
+  m[14] = (2 * far * near - eyeZ * (far + near)) * nf;
+  m[15] = eyeZ;
+  return m;
+}
 
 function getSharedPlanetGL() {
   if (SHARED_PLANET_GL.ready) return SHARED_PLANET_GL.gl ? SHARED_PLANET_GL : null;
@@ -545,7 +561,7 @@ function getSharedPlanetGL() {
     const off = document.createElement("canvas");
     off.width = 340;
     off.height = 176;
-    const gl = off.getContext("webgl2", { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: "low-power" });
+    const gl = off.getContext("webgl2", { antialias: true, alpha: false, depth: true, stencil: false, powerPreference: "low-power" });
     if (!gl) { SHARED_PLANET_GL.failed = true; return null; }
     const vs = compile(gl, gl.VERTEX_SHADER, FULLSCREEN_VS);
     const fs = compile(gl, gl.FRAGMENT_SHADER, PLANET_FS);
@@ -565,11 +581,35 @@ function getSharedPlanetGL() {
     const u = Object.fromEntries(names.map(n => [n, gl.getUniformLocation(prog, n)]));
     off.addEventListener("webglcontextlost", ev => {
       ev.preventDefault();
+      if (SHARED_PLANET_GL.glb) SHARED_PLANET_GL.glb.disposed = true;
       SHARED_PLANET_GL.ready = false;
       SHARED_PLANET_GL.gl = null;
+      SHARED_PLANET_GL.glb = null;
+      SHARED_PLANET_GL.prog = null;
+      SHARED_PLANET_GL.u = null;
+      SHARED_PLANET_GL.vao = null;
     });
+    off.addEventListener("webglcontextrestored", () => {
+      SHARED_PLANET_GL.failed = false;
+      SHARED_PLANET_GL.canvas = null;
+      for (const inst of _liveGlobes) {
+        if (!inst.disposed && inst.canvas.isConnected && inst.canvas.offsetParent !== null) {
+          inst.renderOnce(0, true);
+        }
+      }
+    });
+    const glb = new GlbMeshRenderer(gl);
+    glb.maxTexSize = 512;
+    glb.onAssetReady = () => {
+      for (const inst of _liveGlobes) {
+        if (!inst.disposed && inst.canvas.isConnected && inst.canvas.offsetParent !== null) {
+          inst.renderOnce(0, true);
+        }
+      }
+    };
     SHARED_PLANET_GL.canvas = off;
     SHARED_PLANET_GL.gl = gl;
+    SHARED_PLANET_GL.glb = glb;
     SHARED_PLANET_GL.prog = prog;
     SHARED_PLANET_GL.u = u;
     SHARED_PLANET_GL.vao = vao;
@@ -596,6 +636,9 @@ export class DossierPlanet3D {
     this.spec = PLANET_PRESETS.hive;
     this.drag = null;
     this.disposed = false;
+    this._specJson = "";
+    this._modelMat = new Float32Array(16);
+    this._vpMat = new Float32Array(16);
     this._wireDrag();
   }
 
@@ -643,12 +686,36 @@ export class DossierPlanet3D {
       this._renderFallback2D(cssW, cssH);
       return;
     }
-    const { canvas: off, gl, prog, u, vao } = shared;
+    const { canvas: off, gl, glb, prog, u, vao } = shared;
     if (off.width !== cssW || off.height !== cssH) {
       off.width = cssW;
       off.height = cssH;
     }
     const s = this.spec;
+    if (s.glbUrl && glb) {
+      glb.ensureLoaded(s.glbUrl);
+      if (glb.isReady(s.glbUrl)) {
+        gl.viewport(0, 0, cssW, cssH);
+        gl.clearColor(0.012, 0.017, 0.028, 1.0);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        buildModelMatrix([0, -0.02, 0], 1.05, this.tiltOffset, this.spinOffset + this.time * 0.22, 0, this._modelMat);
+        const vp = buildPerspectiveViewProj(cssW / Math.max(1, cssH), 3.15, 0.66, 0.1, 20.0, this._vpMat);
+        glb.draw(s.glbUrl, vp, this._modelMat, {
+          camEye: [0, 0, 3.15],
+          lightDir: [0.66, 0.44, 0.60],
+          starCol: [1.0, 0.95, 0.88],
+          atmoCol: s.atmo || [0.82, 0.68, 0.42],
+          highlight: 0.12,
+          time: this.time,
+          linearOutput: false
+        });
+        this.ctx2d.drawImage(off, 0, 0, cssW, cssH);
+        return;
+      }
+    }
+    gl.disable(gl.BLEND);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
     gl.viewport(0, 0, cssW, cssH);
     gl.useProgram(prog);
     gl.bindVertexArray(vao);
@@ -658,7 +725,7 @@ export class DossierPlanet3D {
     gl.uniform1f(u.uSpin, this.spinOffset);
     gl.uniform1f(u.uTilt, this.tiltOffset);
     gl.uniform1i(u.uKind, s.kind ?? 1);
-    gl.uniform1i(u.uHasRing, s.hasRing ? 1 : 0);
+    gl.uniform1i(u.uHasRing, (s.hasRing || s.ring) ? 1 : 0);
     gl.uniform1i(u.uShattered, s.shattered ? 1 : 0);
     gl.uniform3fv(u.uColA, s.colA || [0.24, 0.22, 0.20]);
     gl.uniform3fv(u.uColB, s.colB || [0.50, 0.44, 0.36]);
@@ -688,25 +755,36 @@ export class DossierPlanet3D {
   start() {
     if (this.raf || this.disposed) return;
     if (document.documentElement?.classList?.contains("wh-anim-off")) return;
+    if (typeof document !== "undefined" && document.hidden) {
+      _liveGlobes.add(this);
+      _ensurePlanetVisHook();
+      return;
+    }
+    _liveGlobes.add(this);
+    _ensurePlanetVisHook();
     this.lastNow = performance.now();
     this.lastDrawAt = this.lastNow;
     const step = now => {
       this.raf = 0;
-      if (this.disposed || !this.canvas.isConnected) return;
+      if (this.disposed || !this.canvas.isConnected) { _liveGlobes.delete(this); return; }
+      if (typeof document !== "undefined" && document.hidden) return;
       const drawer = document.getElementById("wh-sector");
-      if (drawer && !drawer.classList.contains("open")) return;
-      // Пауза при скрытой вкладке браузера или свёрнутом досье (display: none → offsetParent === null)
-      const hiddenNow = (typeof document !== "undefined" && document.hidden) || this.canvas.offsetParent === null;
-      const intervalMs = hiddenNow ? 400 : 42;
-      if (now - this.lastDrawAt >= intervalMs) {
-        this.lastDrawAt = now;
-        if (!hiddenNow) {
-          const dt = Math.min(0.1, Math.max(0.001, (now - this.lastNow) / 1000));
-          this.lastNow = now;
-          this.renderOnce(dt);
-        } else {
+      if (drawer && (!drawer.classList.contains("open") || drawer.querySelector(".sx-body")?.dataset?.tab !== "map")) return;
+      // Пауза при свёрнутом досье (display: none → offsetParent === null)
+      if (this.canvas.offsetParent === null) return;
+      if (drawer?.classList?.contains("is-holo-paused")) {
+        if (now - this.lastDrawAt >= 250) {
+          this.lastDrawAt = now;
           this.lastNow = now;
         }
+        this.raf = requestAnimationFrame(step);
+        return;
+      }
+      if (now - this.lastDrawAt >= 66) {
+        this.lastDrawAt = now;
+        const dt = Math.min(0.1, Math.max(0.001, (now - this.lastNow) / 1000));
+        this.lastNow = now;
+        this.renderOnce(dt);
       }
       this.raf = requestAnimationFrame(step);
     };
@@ -719,6 +797,7 @@ export class DossierPlanet3D {
 
   dispose() {
     this.disposed = true;
+    _liveGlobes.delete(this);
     this.stop();
     const c = this.canvas;
     c.removeEventListener("pointerdown", this._onDown);
@@ -729,19 +808,43 @@ export class DossierPlanet3D {
 }
 
 const _activeGlobes = new WeakMap();
+const _liveGlobes = new Set();
+let _planetVisWired = false;
+function _ensurePlanetVisHook() {
+  if (_planetVisWired || typeof document === "undefined") return;
+  _planetVisWired = true;
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    for (const inst of _liveGlobes) {
+      if (inst.disposed || !inst.canvas.isConnected) { _liveGlobes.delete(inst); continue; }
+      if (!inst.raf) inst.start();
+    }
+  });
+}
 
 /** Монтирует или обновляет 3D-планету на всех `<canvas data-planet3d>` внутри контейнера досье. */
 export function hydrateDossierPlanets3D(container) {
   if (!container) return;
   const canvases = container.querySelectorAll("canvas[data-planet3d]");
   for (const c of canvases) {
-    let spec = null;
-    try { spec = JSON.parse(c.dataset.planet3d || "{}"); } catch { spec = null; }
+    const rawJson = c.dataset.planet3d || "{}";
     let inst = _activeGlobes.get(c);
-    if (!inst) {
-      inst = new DossierPlanet3D(c);
-      _activeGlobes.set(c, inst);
+    if (inst && !inst.disposed) {
+      if (inst._specJson === rawJson) {
+        if (!inst.raf) { inst.renderOnce(0, true); inst.start(); }
+        continue;
+      }
+      let spec = null;
+      try { spec = JSON.parse(rawJson); } catch { spec = null; }
+      inst._specJson = rawJson;
+      inst.setSpec(spec);
+      continue;
     }
+    let spec = null;
+    try { spec = JSON.parse(rawJson); } catch { spec = null; }
+    inst = new DossierPlanet3D(c);
+    inst._specJson = rawJson;
+    _activeGlobes.set(c, inst);
     inst.setSpec(spec);
   }
 }

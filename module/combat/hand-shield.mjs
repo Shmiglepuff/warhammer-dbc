@@ -91,13 +91,29 @@ export function parseShieldZones(zones, shieldHand = "left") {
 export const isHandShield = (item) =>
   item?.type === "weapon" && ((Number(item.system?.shieldAP) || 0) > 0 || !!String(item.system?.shieldZones ?? "").trim());
 
+/** Быстрое чтение shieldApMod/shieldBlastDouble только из weaponMod-предметов (без 3× скана и psy/tech eval). */
+function _shieldWeaponMods(actor, item) {
+  let shieldApMod = 0;
+  let shieldBlastDouble = false;
+  const hostId = item?.id ?? item?._id;
+  if (!actor?.items || !hostId) return { shieldApMod, shieldBlastDouble };
+  for (const m of actor.items) {
+    if (m?.type !== "weaponMod" || m.system?.installedOn !== hostId) continue;
+    const e = m.system?.effects || m.system;
+    if (!e) continue;
+    shieldApMod += Number(e.shieldApMod) || 0;
+    if (e.shieldBlastDouble) shieldBlastDouble = true;
+  }
+  return { shieldApMod, shieldBlastDouble };
+}
+
 /**
  * Эффективный AP ручного щита с учётом установленных модификаций (shieldApMod, shieldBlastDouble).
  * При isBlast=true и shieldBlastDouble=true удваивает AP щита против шаблонов взрывов.
  */
 export function shieldEffectiveAP(actor, item, { isBlast = false } = {}) {
   if (!item) return 0;
-  const modFx = actor ? getModEffects(actor, item) : null;
+  const modFx = actor ? _shieldWeaponMods(actor, item) : null;
   let ap = Math.max(0, (Number(item.system?.shieldAP) || 0) + (Number(modFx?.shieldApMod) || 0));
   if (ap > 0 && isBlast && modFx?.shieldBlastDouble) ap *= 2;
   return ap;

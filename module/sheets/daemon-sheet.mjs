@@ -198,7 +198,10 @@ export class WarhammerDaemonSheet extends WarhammerCharacterSheet {
   }
 
   _pickAvatar() {
-    new FilePicker({ type: "image", current: this.actor.img, callback: p => this._setAvatar(p) }).render(true);
+    const FP = foundry.applications?.apps?.FilePicker?.implementation ?? FilePicker;
+    const fp = new FP({ type: "image", current: this.actor.img, callback: p => this._setAvatar(p) });
+    if (typeof fp.browse === "function") fp.browse();
+    else fp.render({ force: true });
   }
   _resetAvatar() {
     this._setAvatar(allegianceMeta(this.actor.system.allegiance || "undivided").sigil);

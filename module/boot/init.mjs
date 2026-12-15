@@ -50,8 +50,8 @@ import { WarhammerVehicleSheet } from "../sheets/vehicle-sheet.mjs";
 Hooks.once("init", () => {
   console.log("Warhammer DBC | Инициализация");
 
-  // ── Загрузка горячих партиалов (12 вместо 49 на старте — быстрый вход по Radmin VPN) ──
-  ensureTemplates(HOT_TEMPLATES);
+  // ── Загрузка горячих партиалов (15 вместо 49 на старте — быстрый вход по Radmin VPN) ──
+  ensureTemplates(HOT_TEMPLATES).catch(err => console.warn("Warhammer DBC | HOT_TEMPLATES preload:", err));
   Hooks.once("ready", () => scheduleDeferredTemplateWarmup(4, 3000));
 
   registerHandlebarsHelpers();

@@ -150,13 +150,14 @@ export class WarhammerActor extends BaseActor {
       try {
         const crew = Array.isArray(this.system?.stations) ? this.system.stations : [];
         const seat = ["driver", "pilot", "commander", "gunner"]
-          .map(r => crew.find(s => s?.role === r && (s.uuid || s.actorUuid)))
+          .map(r => crew.find(s => s?.role === r && (s.uuid || s.actorUuid || s.actorId)))
           .find(Boolean);
         const seatUuid = seat?.uuid || seat?.actorUuid || "";
         let op = null;
         try {
           op = (seatUuid && typeof globalThis.fromUuidSync === "function") ? globalThis.fromUuidSync(seatUuid) : null;
         } catch { op = null; }
+        if (!op && seat?.actorId) op = globalThis.game?.actors?.get?.(seat.actorId) || null;
         op = op?.actor ?? op;
         if (op && op !== this && !seen.has(op) && !_rollDataInFlight.has(op) && typeof op.getRollData === "function") {
           const d = op.getRollData(seen);

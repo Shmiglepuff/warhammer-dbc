@@ -226,7 +226,7 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
         if (existing.getFlag("warhammer-dbc", "systemActorUuid") !== this.actor.uuid) {
           await existing.setFlag("warhammer-dbc", "systemActorUuid", this.actor.uuid);
         }
-        existing.sheet.render(true);
+        existing.sheet.render({ force: true });
         return;
       }
     }
@@ -243,7 +243,7 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
          <p><i>Перетащите эту запись на карту сектора (слой «Заметки»), чтобы получить кликабельный пин.</i></p>` } }]
     });
     await this.actor.update({ "system.journalUuid": entry.uuid });
-    entry.sheet.render(true);
+    entry.sheet.render({ force: true });
     ui.notifications.info("Журнал-пин создан. Перетащите его на карту сектора (слой «Заметки»).");
   }
 }

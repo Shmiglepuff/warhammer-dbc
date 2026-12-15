@@ -178,7 +178,7 @@ export async function migrateWeaponGrips({ force = false } = {}) {
       if (wasLocked) await pack.configure({ locked: false });
       const docs    = await pack.getDocuments();
       const updates = docs.map(d => weaponPatch(d, force)).filter(Boolean);
-      if (updates.length) await Item.updateDocuments(updates, { pack: pack.collection });
+      if (updates.length) await Item.updateDocuments(updates, { pack: pack.collection, whSystemMigration: true });
       packCount = updates.length;
     } catch (e) {
       console.error("Warhammer DBC | Миграция оружия (компендиум):", e);
@@ -191,7 +191,7 @@ export async function migrateWeaponGrips({ force = false } = {}) {
   try {
     const updates = game.items.filter(i => i.type === "weapon")
       .map(i => weaponPatch(i, force)).filter(Boolean);
-    if (updates.length) await Item.updateDocuments(updates);
+    if (updates.length) await Item.updateDocuments(updates, { whSystemMigration: true });
     worldCount = updates.length;
   } catch (e) { console.error("Warhammer DBC | Миграция оружия (мир):", e); }
 
@@ -200,7 +200,7 @@ export async function migrateWeaponGrips({ force = false } = {}) {
     for (const actor of game.actors) {
       const updates = actor.items.filter(i => i.type === "weapon")
         .map(i => weaponPatch(i, force)).filter(Boolean);
-      if (updates.length) { await actor.updateEmbeddedDocuments("Item", updates); actorCount += updates.length; }
+      if (updates.length) { await actor.updateEmbeddedDocuments("Item", updates, { whSystemMigration: true }); actorCount += updates.length; }
     }
   } catch (e) { console.error("Warhammer DBC | Миграция оружия (акторы):", e); }
 
@@ -213,7 +213,7 @@ export async function migrateWeaponGrips({ force = false } = {}) {
         const updates = tok.actor.items.filter(i => i.type === "weapon")
           .map(i => weaponPatch(i, force)).filter(Boolean);
         if (updates.length) {
-          await tok.actor.updateEmbeddedDocuments("Item", updates);
+          await tok.actor.updateEmbeddedDocuments("Item", updates, { whSystemMigration: true });
           tokenCount += updates.length;
         }
       }

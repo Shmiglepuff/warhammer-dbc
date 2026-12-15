@@ -4,6 +4,13 @@ import { applyChatMode, chatMode } from "../../helpers/utils.mjs";
 import { CONDITIONS_DEF } from "../sheet-helpers.mjs";
 import { Dialog } from "./shared.mjs";
 import { esc } from "../../helpers/html.mjs";
+import {
+  SLOW_CHAR_DAMAGE_FLAG,
+  computeRestCharDamageRecovery,
+  hasAnyCharDamage
+} from "../../helpers/char-damage-recovery.mjs";
+
+const SYS = "warhammer-dbc";
 
 // Двусторонняя синхронизация усталости регистрируется в module/hooks/document-lifecycle.mjs.
 export class FatigueMixin {
@@ -84,45 +91,95 @@ export class FatigueMixin {
 
   async _fatiguePeriodRest() {
     const current = this.actor.system.fatigue?.value ?? 0;
-    if (current <= 0) {
-      ui.notifications.info(`${this.actor.name}: Усталость и так 0.`);
+    const charDmg = this.actor.system.charDamage || {};
+    const slowPools = this.actor.getFlag?.(SYS, SLOW_CHAR_DAMAGE_FLAG) || [];
+    const hasCd = hasAnyCharDamage(charDmg);
+    if (current <= 0 && !hasCd) {
+      ui.notifications.info(`${this.actor.name}: Усталость и урон в характеристики и так 0.`);
       return;
     }
-    const after = await this._removeFatigue(1);
-    const removed = Math.max(0, current - after);
+
+    let after = current;
+    let removed = 0;
+    if (current > 0) {
+      after = await this._removeFatigue(1);
+      removed = Math.max(0, current - after);
+    }
+
+    const rec = computeRestCharDamageRecovery(charDmg, slowPools, 1);
+    const cdUpd = { ...rec.updates };
+    if (rec.nextPools.length) {
+      cdUpd[`flags.${SYS}.${SLOW_CHAR_DAMAGE_FLAG}`] = rec.nextPools;
+    } else if (Array.isArray(slowPools) && slowPools.length) {
+      cdUpd[`flags.${SYS}.-=${SLOW_CHAR_DAMAGE_FLAG}`] = null;
+    }
+    if (Object.keys(cdUpd).length) {
+      await this.actor.update(cdUpd);
+    }
+
+    const lines = [];
+    if (removed > 0) {
+      lines.push(`<span class="roll-success">Снято Усталости: <b>${removed}</b>. Осталось: <b>${after}</b>.</span>`);
+    }
+    if (rec.healedByStat.length) {
+      const list = rec.healedByStat.map(h => `<b>${esc(h.abbr)}</b> −${h.healed} (${h.before} → ${h.after})`).join(", ");
+      lines.push(`<span class="roll-success">Урон в характеристики (1/ч): ${list}.</span>`);
+    }
+    if (rec.slowNotes.length) {
+      lines.push(`<div class="roll-threshold" style="font-size:0.86em;">Замедленное восстановление: ${rec.slowNotes.map(n => esc(n)).join(" · ")}.</div>`);
+    }
+    if (!lines.length) {
+      lines.push(`<span class="roll-success">Час отдыха завершён.</span>`);
+    }
 
     const rollMode = chatMode();
     await ChatMessage.create(applyChatMode({
       speaker: ChatMessage.getSpeaker({ actor: this.actor }),
       content: `<div class="wh-roll-result">
-        <div class="roll-header">${rollIcon("spark","#4dffa6")}${esc(this.actor.name)} — Час отдыха</div>
-        <div class="roll-outcome">
-          <span class="roll-success">Снято Усталости: <b>${removed}</b>. Осталось: <b>${after}</b></span>
-        </div>
+        <div class="roll-header">${rollIcon("spark","#4dffa6")}${esc(this.actor.name)} — Час отдыха (1 ч)</div>
+        <div class="roll-outcome">${lines.join("<br/>")}</div>
       </div>`
     }, rollMode));
   }
 
   async _fatigueSleep() {
     const current = this.actor.system.fatigue?.value ?? 0;
-    const tb      = this.actor.system.characteristics?.t?.bonus  ?? 0;
-    const wb      = this.actor.system.characteristics?.wp?.bonus ?? 0;
-
-    await this.actor.update({
+    const charDmg = this.actor.system.charDamage || {};
+    const slowPools = this.actor.getFlag?.(SYS, SLOW_CHAR_DAMAGE_FLAG) || [];
+    // Полноценный сон = 8 часов: снимает всю Усталость, восстанавливает до 8 ед. обычного урона
+    // в характеристики (1/ч по корбуку Doom BC) и продвигает замедленный урон (Импровизированная Руна: 1/8 ч).
+    const rec = computeRestCharDamageRecovery(charDmg, slowPools, 8);
+    const updates = {
       "system.fatigue.value":            0,
       "system.conditions.fatigued":      false,
       "system.conditions.fatiguedLevel": 0,
-      "system.conditions.unconscious":   false
-    });
+      "system.conditions.unconscious":   false,
+      ...rec.updates
+    };
+    if (rec.nextPools.length) {
+      updates[`flags.${SYS}.${SLOW_CHAR_DAMAGE_FLAG}`] = rec.nextPools;
+    } else if (Array.isArray(slowPools) && slowPools.length) {
+      updates[`flags.${SYS}.-=${SLOW_CHAR_DAMAGE_FLAG}`] = null;
+    }
+    await this.actor.update(updates);
+
+    const lines = [
+      `<span class="roll-success">Вся Усталость снята (было: <b>${current}</b>).</span>`
+    ];
+    if (rec.healedByStat.length) {
+      const list = rec.healedByStat.map(h => `<b>${esc(h.abbr)}</b> −${h.healed} (${h.before} → ${h.after})`).join(", ");
+      lines.push(`<span class="roll-success">Урон в характеристики (8 ч): ${list}.</span>`);
+    }
+    if (rec.slowNotes.length) {
+      lines.push(`<div class="roll-threshold" style="font-size:0.86em;">Замедленное восстановление: ${rec.slowNotes.map(n => esc(n)).join(" · ")}.</div>`);
+    }
 
     const rollMode = chatMode();
     await ChatMessage.create(applyChatMode({
       speaker: ChatMessage.getSpeaker({ actor: this.actor }),
       content: `<div class="wh-roll-result">
-        <div class="roll-header">${rollIcon("spark","#4dffa6")}${esc(this.actor.name)} — Полноценный сон</div>
-        <div class="roll-outcome">
-          <span class="roll-success">Вся Усталость снята (было: <b>${current}</b>).</span>
-        </div>
+        <div class="roll-header">${rollIcon("spark","#4dffa6")}${esc(this.actor.name)} — Полноценный сон (8 ч)</div>
+        <div class="roll-outcome">${lines.join("<br/>")}</div>
       </div>`
     }, rollMode));
   }

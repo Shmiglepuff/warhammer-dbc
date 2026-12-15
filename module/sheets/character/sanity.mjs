@@ -79,14 +79,14 @@ export class SanityMixin {
       nightMods.push({ label: `Командование: ${cmdMorale.moraleSources.join(", ") || "бонус Морали"}`, mod: cmdMorale.moraleBonus, auto: true });
     }
     const cmdHintHtml = (cmdMorale.moraleAutoPass || cmdMorale.moraleReroll)
-      ? `<div class="atk-dlg-row" style="font-size:0.84em;color:#78ffbe;">${cmdMorale.moraleAutoPass ? "⚔ В Самое Пекло: авто-успех теста Морали рядом с командиром." : ""}${cmdMorale.moraleReroll ? " ↻ Доступен переброс проваленного теста Морали (Железная Дисциплина / Храбрость / Песнь)." : ""}</div>`
+      ? `<div class="atk-dlg-row" style="font-size:0.84em;color:var(--wh-ok, #5ee39a);">${cmdMorale.moraleAutoPass ? "⚔ В Самое Пекло: авто-успех теста Морали рядом с командиром." : ""}${cmdMorale.moraleReroll ? " ↻ Доступен переброс проваленного теста Морали (Железная Дисциплина / Храбрость / Песнь)." : ""}</div>`
       : "";
     const modGroupTitle = nightMods.every(m => /Книга Трона/.test(m.label))
       ? "Книга Трона"
       : nightMods.every(m => /^Силовая броня:/.test(m.label))
         ? "Силовая броня"
         : "Ночь / Трон / Броня";
-    const nightHtml = nightMods.length ? `<div class="atk-dlg-row" style="flex-direction:column;align-items:stretch;gap:2px;"><b style="font-size:.85em;color:#c0302a">${modGroupTitle}</b>${nightMods.map(m =>
+    const nightHtml = nightMods.length ? `<div class="atk-dlg-row" style="flex-direction:column;align-items:stretch;gap:2px;"><b style="font-size:.85em;color:var(--wh-fail, #ff6b6b)">${modGroupTitle}</b>${nightMods.map(m =>
       `<label style="font-size:.85em;display:flex;gap:6px;align-items:center"><input type="checkbox" class="fear-nl" data-mod="${m.mod}" ${m.auto ? "checked" : ""}/>${esc(m.label)} <b>${m.mod > 0 ? "+" : ""}${m.mod}</b></label>`).join("")}</div>` : "";
     const ratingOpts = Object.entries(FEAR_RATINGS).map(([k, r]) =>
       `<option value="${k}">${r.label} — важный W${r.important >= 0 ? "+" : ""}${r.important}, Infamy ${r.infamy}+</option>`).join("");

@@ -182,6 +182,11 @@ export function registerTurnAutomation() {
 
   hooks.on("updateActor", async (actor, changes) => {
     if (!actor || !changes || !isActiveGM()) return;
+    const touchedWounds = Boolean(
+      changes.system?.wounds !== undefined
+      || Object.keys(changes).some(k => k.startsWith("system.wounds"))
+    );
+    if (!touchedWounds) return;
     if (!getSetting("enableTurnAutomation", true)) return;
     const w = Number(actor.system?.wounds?.value) || 0;
     const c = Number(actor.system?.wounds?.critical) || 0;

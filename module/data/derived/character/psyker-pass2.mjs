@@ -9,9 +9,36 @@ export function evaluatePsykerPass2(ctx) {
   const {
     actor, system, sustainedSelfPowers,
     sustainedTechPowers = [],
+    sustainedPsyPreEvals = null,
+    sustainedTechPreEvals = null,
+    preCharBonuses = null,
+    preCharTotals = null,
+    traitSizeMod = 0,
+    traitSizeCategory = null,
     psyBasePR, psySustainedCost, psyScaleCurPR, ancientMastery,
     baseFearRating, paFearRating
   } = ctx;
+
+  // Если финальные бонусы характеристик и размер не изменились после прохода 1, повторный полный evaluatePsyEffects не нужен.
+  let bonusesUnchanged = Boolean(preCharBonuses && system?.characteristics && traitSizeMod === 0 && !traitSizeCategory);
+  if (bonusesUnchanged) {
+    for (const [ck, prevB] of Object.entries(preCharBonuses)) {
+      if ((Number(system.characteristics?.[ck]?.bonus) || 0) !== (Number(prevB) || 0)) {
+        bonusesUnchanged = false;
+        break;
+      }
+    }
+  }
+  // Для техночудес формулы могут читать сырые характеристики (allowRawChars: true), поэтому сверяем ещё и totals.
+  let techUnchanged = Boolean(bonusesUnchanged && preCharTotals);
+  if (techUnchanged) {
+    for (const [ck, prevT] of Object.entries(preCharTotals)) {
+      if ((Number(system.characteristics?.[ck]?.total) || 0) !== (Number(prevT) || 0)) {
+        techUnchanged = false;
+        break;
+      }
+    }
+  }
 
   let psyArmourAll = 0;
   let psyInitMod = 0;
@@ -26,7 +53,7 @@ export function evaluatePsykerPass2(ctx) {
   const psySpecialTags = new Set();
 
   for (const pItem of sustainedSelfPowers) {
-    const pevFinal = evaluatePsyEffects(pItem, {
+    const pevFinal = (bonusesUnchanged && sustainedPsyPreEvals?.get(pItem)) || evaluatePsyEffects(pItem, {
       pr: Number(pItem.system?.manifestedEPR) || psyScaleCurPR || psyBasePR,
       basePR: psyBasePR,
       currentPR: psyScaleCurPR,
@@ -62,7 +89,7 @@ export function evaluatePsykerPass2(ctx) {
   const techSpecialTags = new Set();
 
   for (const tItem of sustainedTechPowers) {
-    const tevFinal = evaluateTechEffects(tItem, {
+    const tevFinal = (techUnchanged && sustainedTechPreEvals?.get(tItem)) || evaluateTechEffects(tItem, {
       actor,
       x: Number(tItem.system?.activatedX) || Number(tItem.system?.rating) || 1,
       deg: Number(tItem.system?.activatedDoS) || 1,

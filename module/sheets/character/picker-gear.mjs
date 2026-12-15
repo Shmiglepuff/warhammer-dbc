@@ -59,7 +59,7 @@ function rarityTone(r) {
   return "scarce";
 }
 
-function gearChips(doc) {
+export function gearChips(doc) {
   const g = doc.system || {};
   const bits = [];
   if (doc.type === "weapon") {
@@ -72,7 +72,8 @@ function gearChips(doc) {
     if (g.strengthBonus) bits.push(`S +${g.strengthBonus}`);
   } else if (doc.type === "forcefield") {
     bits.push(`Щит ${g.ratingMin || 1}–${g.ratingMax || 0}`);
-    if (g.overload) bits.push(`Перегр. ${g.overload}`);
+    const ov = g.overloadThreshold ?? g.overload;
+    if (ov) bits.push(`Перегр. ${ov}`);
   } else if (doc.type === "implant" || doc.type === "cybernetic") {
     const catLbl = IMPL_CAT[g.category] ?? g.category;
     if (catLbl) bits.push(catLbl);
@@ -83,8 +84,10 @@ function gearChips(doc) {
     if (Number(g.power)) bits.push(`Эн. ${g.power}`);
     if (Number(g.space)) bits.push(`Мес. ${g.space}`);
   } else if (doc.type === "armorMod" || doc.type === "weaponMod") {
-    if (g.slot) bits.push(g.slot);
-    if (g.group) bits.push(g.group);
+    const slotOrCat = g.category ?? g.slot;
+    const grp = g.modGroup ?? g.group;
+    if (slotOrCat) bits.push(slotOrCat);
+    if (grp) bits.push(grp);
   } else if (doc.type === "drug") {
     if (g.duration) bits.push(g.duration);
   }
@@ -92,8 +95,8 @@ function gearChips(doc) {
   return bits;
 }
 
-function weaponPropLabels(doc) {
-  const raw = doc.system?.properties;
+export function weaponPropLabels(doc) {
+  const raw = doc.system?.weaponProps ?? doc.system?.properties;
   if (!raw) return [];
   const list = Array.isArray(raw) ? raw : (typeof raw === "object" ? Object.keys(raw).filter(k => raw[k]) : []);
   return list.map(p => {
@@ -115,7 +118,7 @@ function tradePricePreview(doc, { market = null, tradeSide = "want", quality = n
   return { base, effective: Math.round(base * dem.mult * spread), demand: dem };
 }
 
-function buildDossierHtml(entry, { isTradeMode, tradeSide, market, markets, pickLabel, actorName, selQuality, selScale, selQty }) {
+export function buildDossierHtml(entry, { isTradeMode, tradeSide, market, markets, pickLabel, actorName, selQuality, selScale, selQty }) {
   if (!entry) {
     return `<div class="lb-detail-empty"><i class="fa-solid fa-book-open"></i><b>Выберите позицию из реестра</b><small>Клик по любой строке откроет полное досье, характеристики и параметры выдачи.</small></div>`;
   }
@@ -126,21 +129,25 @@ function buildDossierHtml(entry, { isTradeMode, tradeSide, market, markets, pick
 
   const stats = [];
   if (doc.type === "weapon") {
-    if (g.class) stats.push(["Класс", g.class]);
+    const wClass = g.weaponClass ?? g.class;
+    if (wClass) stats.push(["Класс", wClass]);
     if (g.damage) stats.push(["Урон", `${g.damage}${g.damageType ? ` (${DAMAGE_TYPES[g.damageType] || g.damageType})` : ""}`]);
     stats.push(["Пробитие", String(g.penetration ?? 0)]);
     if (g.range) stats.push(["Дальность", `${g.range} м`]);
     if (g.rof_single || g.rof_semi || g.rof_full) stats.push(["Скорострельность", `${g.rof_single || "–"}/${g.rof_semi || "–"}/${g.rof_full || "–"}`]);
-    if (g.clip?.max) stats.push(["Магазин", `${g.clip.max}`]);
+    const magMax = g.magazineMax ?? g.clip?.max;
+    if (magMax) stats.push(["Магазин", `${magMax}`]);
     if (g.reload) stats.push(["Перезарядка", g.reload]);
   } else if (doc.type === "armor") {
     stats.push(["Голова / Торс", `${g.head || 0} / ${g.body || 0}`]);
     stats.push(["Руки / Ноги", `${g.leftArm || 0} / ${g.leftLeg || 0}`]);
-    if (g.maxAg) stats.push(["Макс. Ловкость", String(g.maxAg)]);
+    const maxAg = g.maxAgility ?? g.maxAg;
+    if (maxAg) stats.push(["Макс. Ловкость", String(maxAg)]);
     if (g.strengthBonus) stats.push(["Бонус Силы", `+${g.strengthBonus}`]);
   } else if (doc.type === "forcefield") {
     stats.push(["Рейтинг поля", `${g.ratingMin || 1}–${g.ratingMax || 0}`]);
-    if (g.overload) stats.push(["Перегрузка", String(g.overload)]);
+    const ov = g.overloadThreshold ?? g.overload;
+    if (ov) stats.push(["Перегрузка", String(ov)]);
   } else if (doc.type === "component") {
     if (SHIP_COMP_KIND_RU[g.kind]) stats.push(["Тип узла", SHIP_COMP_KIND_RU[g.kind]]);
     if (g.power != null) stats.push(["Энергия", String(g.power)]);
@@ -217,57 +224,81 @@ export async function openArsenalBrowser({
   const isTradeMode = typeof onPick === "function";
   const wantPacks = GEAR_PACKS.filter(p => !p.shipOnly || includeShip || initialTab === p.key);
 
-  const loaded = await Promise.all(wantPacks.map(async p => {
-    const pack = game.packs.get(p.id);
-    if (!pack) return null;
-    const rawDocs = await packDocs(pack.collection);
-    const docs = rawDocs.filter(d => isHouseruleDocAllowed(d));
-    return docs.length ? { packMeta: p, docs } : null;
-  }));
-
   const categories = [];
   const entryById = new Map();
-
-  for (const loadedPack of loaded) {
-    if (!loadedPack) continue;
-    const { packMeta, docs } = loadedPack;
-    const byFolder = new Map();
-    const entries = [];
-    for (const doc of docs) {
-      const f = doc.folder;
-      const parent = f?.folder?.name || "";
-      const folderLabel = f ? (parent ? `${parent} · ${f.name}` : f.name) : "Общий раздел";
-      const displayName = gearNameRu(doc.name);
-      const rarity = parseItemAvailability(doc.system?.availability ?? doc.system?.rarity ?? 0);
-      const chips = gearChips(doc);
-      const iconSrc = resolveSheetItemIcon(doc, { folderHint: folderLabel });
-      const id = `${packMeta.key}|${doc.id}`;
-      const hay = `${doc.name} ${displayName} ${folderLabel} ${chips.join(" ")} ${doc.system?.special || ""}`.toLocaleLowerCase("ru");
-      const entry = { id, doc, packMeta, folderLabel, displayName, rarity, chips, iconSrc, hay };
-      entryById.set(id, entry);
-      entries.push(entry);
-      if (!byFolder.has(folderLabel)) byFolder.set(folderLabel, []);
-      byFolder.get(folderLabel).push(entry);
-    }
-    const folders = [...byFolder.entries()]
-      .sort((a, b) => a[0].localeCompare(b[0], "ru"))
-      .map(([label, items]) => ({
-        label,
-        items: items.sort((a, b) => a.displayName.localeCompare(b.displayName, "ru"))
-      }));
-    categories.push({ packMeta, folders, entries });
+  for (const p of wantPacks) {
+    const pack = game.packs.get(p.id);
+    if (!pack) continue;
+    categories.push({
+      packMeta: p,
+      pack,
+      loaded: false,
+      loadPromise: null,
+      indexCount: pack.index?.size ?? 0,
+      folders: [],
+      entries: []
+    });
   }
 
   if (!categories.length) {
     return ui.notifications.warn("Компендиумы арсенала не найдены.");
   }
 
+  const ensureCategoryLoaded = async (cat) => {
+    if (!cat || cat.loaded) return cat;
+    if (cat.loadPromise) return cat.loadPromise;
+    cat.loadPromise = (async () => {
+      const rawDocs = await packDocs(cat.pack.collection);
+      const docs = rawDocs.filter(d => isHouseruleDocAllowed(d));
+      const byFolder = new Map();
+      const entries = [];
+      for (const doc of docs) {
+        const f = doc.folder;
+        const parent = f?.folder?.name || "";
+        const folderLabel = f ? (parent ? `${parent} · ${f.name}` : f.name) : "Общий раздел";
+        const displayName = gearNameRu(doc.name);
+        const rarity = parseItemAvailability(doc.system?.availability ?? doc.system?.rarity ?? 0);
+        const chips = gearChips(doc);
+        const iconSrc = resolveSheetItemIcon(doc, { folderHint: folderLabel });
+        const id = `${cat.packMeta.key}|${doc.id}`;
+        const hay = `${doc.name} ${displayName} ${folderLabel} ${chips.join(" ")} ${doc.system?.special || ""}`.toLocaleLowerCase("ru");
+        const entry = { id, doc, packMeta: cat.packMeta, folderLabel, displayName, rarity, chips, iconSrc, hay };
+        entryById.set(id, entry);
+        entries.push(entry);
+        if (!byFolder.has(folderLabel)) byFolder.set(folderLabel, []);
+        byFolder.get(folderLabel).push(entry);
+      }
+      cat.folders = [...byFolder.entries()]
+        .sort((a, b) => a[0].localeCompare(b[0], "ru"))
+        .map(([label, items]) => ({
+          label,
+          items: items.sort((a, b) => a.displayName.localeCompare(b.displayName, "ru"))
+        }));
+      cat.entries = entries;
+      cat.loaded = true;
+      return cat;
+    })().finally(() => { cat.loadPromise = null; });
+    return cat.loadPromise;
+  };
+
+  let allLoadedPromise = null;
+  const ensureAllCategoriesLoaded = () => {
+    if (categories.every(c => c.loaded)) return Promise.resolve();
+    if (!allLoadedPromise) {
+      allLoadedPromise = Promise.all(categories.map(ensureCategoryLoaded))
+        .finally(() => { allLoadedPromise = null; });
+    }
+    return allLoadedPromise;
+  };
+
   let activeCatKey = categories.some(c => c.packMeta.key === initialTab)
     ? initialTab
     : categories[0].packMeta.key;
+  const initialCat = categories.find(c => c.packMeta.key === activeCatKey) || categories[0];
+  await ensureCategoryLoaded(initialCat);
   let searchQuery = "";
   let rarityFilter = "all";
-  let selectedId = categories.find(c => c.packMeta.key === activeCatKey)?.folders[0]?.items[0]?.id || "";
+  let selectedId = initialCat?.folders[0]?.items[0]?.id || "";
   let selQuality = "common";
   let selScale = "single";
   let selQty = 1;
@@ -282,11 +313,12 @@ export async function openArsenalBrowser({
   };
 
   const renderRail = () => categories.map(cat => {
-    const hits = (searchQuery || rarityFilter !== "all")
-      ? cat.entries.filter(matchesFilters).length
-      : cat.entries.length;
+    const hasFilter = Boolean(searchQuery || rarityFilter !== "all");
+    const hits = cat.loaded
+      ? (hasFilter ? cat.entries.filter(matchesFilters).length : cat.entries.length)
+      : (cat.indexCount || "…");
     const isOn = cat.packMeta.key === activeCatKey;
-    const isDim = (searchQuery || rarityFilter !== "all") && hits === 0;
+    const isDim = hasFilter && cat.loaded && hits === 0;
     return `<button type="button" class="lb-rtab${isOn ? " is-on" : ""}${isDim ? " is-empty" : ""}" data-lb-cat="${esc(cat.packMeta.key)}">
       <i class="fa-solid ${esc(cat.packMeta.icon)}"></i>
       <span class="lb-rtab-lbl">${esc(cat.packMeta.label)}</span>
@@ -297,6 +329,9 @@ export async function openArsenalBrowser({
   const renderCatalog = () => {
     const cat = categories.find(c => c.packMeta.key === activeCatKey) || categories[0];
     if (!cat) return "";
+    if (!cat.loaded) {
+      return `<div class="lb-empty"><i class="fa-solid fa-spinner fa-spin"></i><p>Загрузка раздела «${esc(cat.packMeta.label)}»…</p></div>`;
+    }
     const forceExpand = Boolean(searchQuery || rarityFilter !== "all");
     let visibleTotal = 0;
     const chunks = [];
@@ -437,11 +472,17 @@ export async function openArsenalBrowser({
         }
       };
 
-      railEl?.addEventListener("click", ev => {
+      railEl?.addEventListener("click", async ev => {
         const btn = ev.target?.closest?.("[data-lb-cat]");
         if (!btn) return;
         activeCatKey = btn.dataset.lbCat;
         if (listEl) listEl.scrollTop = 0;
+        const cat = categories.find(c => c.packMeta.key === activeCatKey);
+        if (cat && !cat.loaded) {
+          renderAll();
+          await ensureCategoryLoaded(cat);
+          if (!root.isConnected) return;
+        }
         renderAll();
       });
 
@@ -506,14 +547,22 @@ export async function openArsenalBrowser({
       let timer = 0;
       searchEl?.addEventListener("input", () => {
         clearTimeout(timer);
-        timer = setTimeout(() => {
+        timer = setTimeout(async () => {
           searchQuery = String(searchEl.value || "").trim().toLocaleLowerCase("ru");
           renderAll({ autoSwitch: true });
+          if (searchQuery && !categories.every(c => c.loaded)) {
+            await ensureAllCategoriesLoaded();
+            if (root.isConnected) renderAll({ autoSwitch: true });
+          }
         }, 45);
       });
-      rfltEl?.addEventListener("change", () => {
+      rfltEl?.addEventListener("change", async () => {
         rarityFilter = rfltEl.value || "all";
         renderAll({ autoSwitch: true });
+        if (rarityFilter !== "all" && !categories.every(c => c.loaded)) {
+          await ensureAllCategoriesLoaded();
+          if (root.isConnected) renderAll({ autoSwitch: true });
+        }
       });
 
       renderAll();

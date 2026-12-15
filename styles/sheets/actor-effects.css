@@ -447,7 +447,7 @@
 .warhammer-dbc .effect-char-damage {
   margin-top: 3px;
   font-size: 0.86em;
-  color: #8b0000;
+  color: var(--wh-fail, #ff7a7a);
   font-weight: 700;
 }
 
@@ -469,11 +469,11 @@
 
 .warhammer-dbc .effect-after {
   margin-top: 3px;
-  color: var(--c-7a3010);
+  color: var(--wh-warn, #f0b84c);
   font-size: 0.85em;
   font-weight: 600;
   font-style: italic;
-  border-top: 1px dashed var(--wh-border-light);
+  border-top: 1px dashed var(--cs-line, var(--wh-border-light));
   padding-top: 3px;
 }
 
@@ -645,14 +645,14 @@
 
 /* Текст описания в режиме пост-эффекта */
 .warhammer-dbc .effect-desc-after {
-  color: var(--c-5a1a8b);
+  color: #d4a8ff;
   font-weight: 600;
 }
 
 /* Карточка активного препарата в режиме пост-эффекта */
 .warhammer-dbc .effect-card-after {
-  border-left-color: var(--c-5a1a8b);
-  background: rgba(var(--cr-5a1a8b), 0.05);
+  border-left-color: #b884f5;
+  background: color-mix(in srgb, #9a5ae0 10%, transparent);
 }
 
 /* Бейдж состояния в шапке карточки (активен / пост-эффект) */
@@ -660,9 +660,9 @@
   display: inline-flex;
   align-items: center;
   padding: 1px 6px;
-  background: oklch(from rgba(var(--cr-4caf50), 0.18) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0)));
-  border: 1px solid oklch(from rgba(var(--cr-3a7a1a), 0.45) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0)));
-  color: oklch(from var(--c-2f6a14) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0)));
+  background: color-mix(in srgb, var(--wh-ok, #5ee39a) 16%, var(--cs-bg-0, #060908));
+  border: 1px solid color-mix(in srgb, var(--wh-ok, #5ee39a) 48%, transparent);
+  color: var(--wh-ok, #5ee39a);
   font-size: 0.74em;
   font-weight: 700;
   border-radius: 3px;
@@ -671,9 +671,9 @@
   white-space: nowrap;
 }
 .warhammer-dbc .effect-state-badge.effect-state-after {
-  background: rgba(var(--cr-5a1a8b), 0.14);
-  border-color: var(--c-6a3a9a);
-  color: var(--c-5a1a8b);
+  background: color-mix(in srgb, #a96bf0 18%, var(--cs-bg-0, #060908));
+  border-color: color-mix(in srgb, #d4a8ff 52%, transparent);
+  color: #d4a8ff;
 }
 
 /* Блок с кнопкой действия под карточкой */
@@ -685,8 +685,8 @@
 
 /* Подсветка строки «пост-эффект активен» */
 .warhammer-dbc .effect-after-running {
-  color: var(--c-5a1a8b);
-  border-top-color: var(--c-9a6acb);
+  color: #d4a8ff;
+  border-top-color: color-mix(in srgb, #d4a8ff 45%, transparent);
 }
 
 /* Формула дайсов пост-эффекта */
@@ -694,7 +694,7 @@
   margin-top: 3px;
   font-size: 0.88em;
   font-weight: 700;
-  color: #8b0000;
+  color: var(--wh-fail, #ff7a7a);
 }
 
 /* ── Зависимости ─────────────────────────────────────────────────────────── */
@@ -801,41 +801,42 @@
   margin-top: 3px;
   font-size: 0.86em;
   font-weight: 700;
-  color: #8b0000;
+  color: var(--wh-fail, #ff7a7a);
 }
 
 .warhammer-dbc .addiction-dose {
   margin-top: 2px;
   font-size: 0.84em;
-  color: var(--wh-text-mid);
+  color: var(--cs-muted, var(--wh-text-mid));
 }
 
 /* ── Листе препарата — блок пост-эффекта ─────────────────────────────────── */
 
 .drug-aftereffect-toggle-row {
   padding: 4px 0 2px;
-  border-top: 1px dashed var(--wh-border-light, var(--c-9a7c4e));
+  border-top: 1px dashed var(--cs-line, var(--wh-border-light));
   margin-top: 4px;
 }
 
 .drug-aftereffect-toggle-label {
   font-weight: 600;
-  color: var(--c-5a1a8b);
+  color: color-mix(in srgb, var(--cs-rim-hi, #f0d48a) 35%, #d4a8ff);
 }
 
 .drug-aftereffect-block {
   margin-top: 6px;
-  border: 1px solid var(--c-9a6acb);
-  border-left: 3px solid var(--c-5a1a8b);
-  border-radius: 3px;
-  background: rgba(var(--cr-5a1a8b), 0.04);
+  border: 1px solid color-mix(in srgb, #d4a8ff 42%, var(--cs-line, rgba(196, 156, 78, 0.34)));
+  border-left: 3px solid #b884f5;
+  border-radius: 2px;
+  background: color-mix(in srgb, #9a5ae0 10%, var(--cs-bg-0, #060908));
   padding: 6px 8px;
 }
 
 .drug-aftereffect-header {
   font-weight: 700;
   font-size: 0.88em;
-  color: var(--c-5a1a8b);
+  font-family: var(--cs-f-title, inherit);
+  color: #d4a8ff;
   letter-spacing: 0.05em;
   margin-bottom: 5px;
   text-transform: uppercase;
@@ -844,15 +845,15 @@
 .drug-aftereffect-submods-title {
   font-size: 0.83em;
   font-weight: 600;
-  color: var(--wh-text-mid);
+  color: var(--cs-muted, var(--wh-text-mid));
   margin: 6px 0 3px;
-  border-top: 1px dashed var(--wh-border-light);
+  border-top: 1px dashed var(--cs-line, var(--wh-border-light));
   padding-top: 4px;
 }
 
 /* Значок активного пост-эффекта в таблице */
 .warhammer-dbc .drug-after-dot {
-  color: var(--c-5a1a8b);
+  color: #d4a8ff;
   font-size: 0.85em;
   margin-left: 2px;
 }
@@ -959,7 +960,7 @@
 .warhammer-dbc .disease-god { background: oklch(from var(--c-3a5a2a) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); color: oklch(from var(--c-dfeccb) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); }
 .warhammer-dbc .effect-card-disease .effect-icon { color: oklch(from var(--c-6aaa3a) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); font-size: 1.1em; }
 .warhammer-dbc .disease-line { font-size: 0.86em; color: var(--wh-text); opacity: 0.92; margin-top: 3px; line-height: 1.35; }
-.warhammer-dbc .disease-line.disease-cure { color: oklch(from var(--c-2a6a2a) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); }
+.warhammer-dbc .disease-line.disease-cure { color: var(--wh-ok, #5ee39a); font-weight: 600; }
 .warhammer-dbc .effect-disease-toggle,
 .warhammer-dbc .disease-remove-btn {
   flex: 0 0 auto; width: auto; cursor: pointer; border: 1px solid var(--wh-border-light);

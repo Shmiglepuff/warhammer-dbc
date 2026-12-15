@@ -10,7 +10,7 @@
 .tr-q { margin-top: 8px; }
 .tr-note { font-size: 0.76em; font-style: italic; color: var(--c-aa9999); margin: 6px 0; }
 .tr-actions { display: flex; gap: 6px; }
-.tr-playerhint { margin-bottom: 10px; padding: 6px 11px; border: 1px dashed var(--tr-line); border-radius: 6px; background: var(--tr-panel); font-size: 0.85em; color: var(--tr-gold); }
+.tr-playerhint { margin-bottom: 10px; padding: 6px 11px; border: 1px solid var(--tr-line); border-left: 3px solid var(--tr-gold); border-radius: 2px; background: var(--tr-panel); font-size: 0.85em; color: var(--tr-gold); }
 
 .tr-btn {
   min-height: 0; height: auto;
@@ -94,7 +94,7 @@
 .tr-gc-lbl.rev { color: var(--tr-rev); }
 .tr-gc-lbl.ch { color: var(--c-aa9999); font-style: italic; }
 
-.tr-hintbox { margin-top: 12px; border: 1px dashed var(--tr-line); border-radius: 6px; padding: 8px 11px; font-size: 0.86em; color: var(--c-ccbbbb); font-style: italic; background: rgba(0, 0, 0, 0.25); }
+.tr-hintbox { margin-top: 12px; border: 1px solid var(--tr-line); border-left: 3px solid var(--tr-gold); border-radius: 2px; padding: 8px 11px; font-size: 0.86em; color: var(--cs-muted, #ccbbbb); font-style: italic; background: var(--cs-well, rgba(0, 0, 0, 0.28)); }
 
 /* ── Блок «Глас Таро» (структурированное толкование расклада) ── */
 .tr-oracle {
@@ -156,9 +156,10 @@
 .tr-or-th-txt { font-size: 0.84em; line-height: 1.44; color: var(--tr-text); }
 
 .tr-oracle-traj {
-  padding: 7px 10px; border-radius: 4px; font-size: 0.86em; line-height: 1.45;
-  border: 1px dashed color-mix(in srgb, var(--or-acc) 40%, transparent);
-  background: rgba(0, 0, 0, 0.32); color: var(--c-f0e4c4);
+  padding: 7px 10px; border-radius: 2px; font-size: 0.86em; line-height: 1.45;
+  border: 1px solid color-mix(in srgb, var(--or-acc) 36%, transparent);
+  border-left: 3px solid var(--or-acc);
+  background: var(--cs-well, rgba(0, 0, 0, 0.34)); color: var(--cs-ink-hi, #f0e4c4);
 }
 .tr-or-traj-lbl { font-weight: 700; color: var(--or-acc); margin-right: 4px; }
 
@@ -188,14 +189,29 @@
 
 .tr-footer { flex: 0 0 auto; padding: 10px 14px; border-top: 1px solid var(--tr-line); background: rgba(0, 0, 0, 0.35); text-align: center; }
 
-/* ── Карточка расклада в чате ── */
+/* ── Карточка расклада в чате (Реликварий 7 тем) ── */
 .wh-tarot-reading {
-  --tr-gold: var(--c-d9b869); --tr-rev: var(--c-c98bd8);
-  border: 1px solid rgba(var(--cr-d9b869), 0.4); border-radius: 6px; overflow: hidden;
-  background: linear-gradient(180deg, var(--c-140f1e), var(--c-0b0812)); color: var(--c-e8e0d0);
-  font-family: var(--wf-body, "WH PT Serif", Georgia, "Times New Roman", serif);
+  --tr-gold: var(--cs-rim-hi, #d9b869); --tr-rev: #c98bd8;
+  border: 6px solid transparent;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: var(--rt-chat-panel-biw, 8px);
+  border-image-repeat: stretch;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--cs-rim-hi, #d9b869) 10%, transparent), transparent 64%),
+    color-mix(in srgb, var(--cs-bg-0, #0d1016) 90%, #000);
+  color: var(--cs-ink, #e8e0d0);
+  font-family: var(--cs-f-body, var(--wf-body, "WH PT Serif", Georgia, serif));
 }
-.wh-tarot-reading .tr-head { text-align: center; font-weight: bold; letter-spacing: 0.06em; color: var(--c-0a0810); background: linear-gradient(90deg, var(--c-b8933f), var(--c-e6c877), var(--c-b8933f)); padding: 6px; text-transform: uppercase; }
+.wh-tarot-reading .tr-head {
+  font-family: var(--cs-f-title, Georgia, serif);
+  text-align: center; font-weight: 700; letter-spacing: 0.08em;
+  color: var(--cs-rim-hi, #e6c877);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--cs-rim, #8a7347) 18%, var(--cs-bg-1, #141923)), color-mix(in srgb, var(--cs-rim, #8a7347) 34%, var(--cs-bg-1, #141923)), color-mix(in srgb, var(--cs-rim, #8a7347) 18%, var(--cs-bg-1, #141923)));
+  border-bottom: 1px solid var(--cs-line, color-mix(in srgb, var(--cs-rim, #8a7347) 42%, transparent));
+  padding: 6px 8px; text-transform: uppercase; text-shadow: 0 1px 2px #000;
+}
 .wh-tarot-reading .tr-question { text-align: center; font-style: italic; color: var(--c-f0e4c4); padding: 8px 10px 2px; }
 .wh-tarot-reading .tr-meta { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; padding: 4px 10px; font-size: 0.85em; color: var(--c-ccbbbb); }
 .wh-tarot-reading .tr-cards { display: flex; flex-direction: column; gap: 7px; padding: 8px 10px; }
@@ -215,7 +231,7 @@
 .wh-tarot-card .tc-orient { font-size: 0.8em; color: var(--c-bb66aa); margin: 1px 0 3px; }
 .wh-tarot-card .tc-mean { font-size: 0.95em; }
 .wh-tarot-card .tc-change { font-size: 0.82em; font-style: italic; color: var(--c-aa9999); margin-top: 4px; padding-top: 3px; border-top: 1px dotted rgba(var(--cr-d9b869), 0.2); }
-.wh-tarot-reading .tr-hint { font-size: 0.85em; font-style: italic; color: var(--c-ccbbbb); padding: 6px 10px 10px; border-top: 1px dashed rgba(var(--cr-d9b869), 0.25); margin-top: 2px; }
+.wh-tarot-reading .tr-hint { font-size: 0.85em; font-style: italic; color: var(--cs-muted, #ccbbbb); padding: 6px 10px 10px; border-top: 1px solid var(--cs-line, color-mix(in srgb, var(--cs-rim, #8a7347) 32%, transparent)); margin-top: 2px; }
 .wh-tarot-reading .tr-chat-oracle {
   --or-acc: var(--tr-gold);
   font-style: normal;

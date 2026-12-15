@@ -269,6 +269,7 @@
 .warhammer-dbc .dp-note-flavor { font-style: italic; color: color-mix(in srgb, var(--gc) 55%, var(--c-c9bfe4)); }
 .warhammer-dbc .dp-note-small { font-size: 0.74em; color: var(--c-8a7fb0); margin-top: 6px; }
 .warhammer-dbc .dp-reflist { display: flex; flex-direction: column; gap: 5px; }
+.warhammer-dbc .dp-ascend-list { margin-top: 6px; }
 .warhammer-dbc .dp-ref {
   font-size: 0.84em; line-height: 1.45; padding: 4px 9px; border-radius: 4px;
   background: color-mix(in srgb, var(--gc) 7%, transparent);
@@ -316,7 +317,8 @@
   border: 1px solid color-mix(in srgb, var(--gc) 55%, transparent);
   opacity: 0; transform: translateX(4px); transition: opacity 0.2s, transform 0.2s, box-shadow 0.2s;
 }
-.warhammer-dbc .dp-gift:hover .dp-gift-buy { opacity: 1; transform: translateX(0); }
+.warhammer-dbc .dp-gift:hover .dp-gift-buy,
+.warhammer-dbc .dp-gift:focus-within .dp-gift-buy { opacity: 1; transform: translateX(0); }
 .warhammer-dbc .dp-gift-buy:hover { filter: brightness(1.3); box-shadow: 0 0 8px var(--glow); }
 .warhammer-dbc .dp-gift-text { font-size: 0.74em; line-height: 1.4; color: var(--c-a99dcb); margin-top: 4px; }
 .warhammer-dbc .dp-gift-auto {
@@ -489,16 +491,10 @@
 .warhammer-dbc.demon-prince-sheet select,
 .warhammer-dbc.demon-prince-sheet textarea { accent-color: var(--gc); }
 .warhammer-dbc.demon-prince-sheet input::placeholder,
-.warhammer-dbc.demon-prince-sheet textarea::placeholder { color: var(--c-6a5f90) !important; opacity: 1; }
-.warhammer-dbc.demon-prince-sheet option { background: var(--c-140b22); color: var(--c-e4daf8); }
+.warhammer-dbc.demon-prince-sheet textarea::placeholder { color: var(--cs-muted, #92a99c) !important; opacity: 0.75; }
+.warhammer-dbc.demon-prince-sheet option { background: var(--cs-bg-1, #0c1210); color: var(--cs-ink-hi, #f6edd6); }
 .warhammer-dbc.demon-prince-sheet option:checked,
-.warhammer-dbc.demon-prince-sheet option:hover { background: var(--c-2a1a4a); color: var(--c-f6efff); }
-.warhammer-dbc.demon-prince-sheet .sheet-body { scrollbar-color: color-mix(in srgb, var(--gc) 50%, transparent) transparent; }
-.warhammer-dbc.demon-prince-sheet .sheet-body::-webkit-scrollbar { width: 9px; }
-.warhammer-dbc.demon-prince-sheet .sheet-body::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--gc) 45%, var(--c-1a1030)); border-radius: 5px;
-}
-.warhammer-dbc.demon-prince-sheet .sheet-body::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.35); }
+.warhammer-dbc.demon-prince-sheet option:hover { background: color-mix(in srgb, var(--cs-acc, #5bf0a8) 22%, var(--cs-bg-1, #0c1210)); color: var(--cs-ink-hi, #ffffff); }
 
 /* Тонкая варп-виньетка по краям тела листа — «затягивает» взгляд в бездну. */
 .warhammer-dbc.demon-prince-sheet .sheet-body {

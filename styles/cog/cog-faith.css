@@ -1,21 +1,21 @@
 /* Имперская Вера — компактный молитвенник: одна строка состояния, две колонки
    раскрывающихся строк (Молитвы / Чудеса), активная Молитва отдельной лентой. */
 .warhammer-dbc .faith-book {
-  --fb-gold: var(--c-d8bc78);
-  --fb-gold-hi: var(--c-f3dfaa);
-  --fb-gold-dim: var(--c-8f713c);
-  --fb-red: var(--c-b0473d);
-  --fb-ok: var(--c-8fd0a0);
-  --fb-bg: var(--c-0b0d0b);
-  --fb-row: rgba(var(--cr-d8bc78), 0.045);
+  --fb-gold: var(--cs-rim, #c49c4e);
+  --fb-gold-hi: var(--cs-rim-hi, #f0d48a);
+  --fb-gold-dim: var(--cs-muted, #92a99c);
+  --fb-red: var(--wh-fail, #ff7a7a);
+  --fb-ok: var(--wh-ok, #5ee39a);
+  --fb-bg: transparent;
+  --fb-row: color-mix(in srgb, var(--cs-acc, #5bf0a8) 8%, transparent);
   display: flex;
   flex-direction: column;
   gap: 8px;
   min-height: 100%;
   padding: 10px 12px;
-  color: var(--fb-gold);
-  background: radial-gradient(ellipse at 50% -20%, rgba(var(--cr-d8bc78), 0.09), transparent 55%), var(--fb-bg);
-  font-family: var(--cog-font-label, "Bahnschrift", sans-serif);
+  color: var(--cs-ink, #e2d7be);
+  background: radial-gradient(ellipse at 50% -20%, color-mix(in srgb, var(--cs-rim, #c49c4e) 10%, transparent), transparent 55%), var(--fb-bg);
+  font-family: var(--cs-f-ui, sans-serif);
 }
 .warhammer-dbc .faith-book button { cursor: pointer; font: inherit; }
 .warhammer-dbc .faith-book button:disabled { cursor: not-allowed; opacity: .45; }
@@ -30,8 +30,8 @@
 .warhammer-dbc .fb-aquila {
   flex: 0 0 34px; height: 14px;
   background: linear-gradient(180deg, var(--fb-gold-hi), var(--fb-gold-dim));
-  -webkit-mask: url("../../assets/aquila-white.png") center / contain no-repeat;
-  mask: url("../../assets/aquila-white.png") center / contain no-repeat;
+  -webkit-mask: var(--wt-sigil, url("../../assets/aquila-white.png")) center / contain no-repeat;
+  mask: var(--wt-sigil, url("../../assets/aquila-white.png")) center / contain no-repeat;
 }
 .warhammer-dbc .fb-trad-pick { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 auto; }
 .warhammer-dbc .fb-trad-pick small { font-size: calc(9px + var(--wfz, 0px)); letter-spacing: .14em; text-transform: uppercase; color: var(--fb-gold-dim); }
@@ -83,7 +83,7 @@
   display: flex; align-items: center; gap: 7px; padding: 6px 10px;
   border-bottom: 1px solid rgba(var(--cr-d8bc78), 0.2); background: rgba(var(--cr-d8bc78), 0.06);
 }
-.warhammer-dbc .fb-col-head h3 { flex: 1 1 auto; margin: 0; padding: 0; border: 0; font-size: calc(14px + var(--wfz2, 0px)); letter-spacing: .06em; color: var(--fb-gold-hi); }
+.warhammer-dbc .fb-col-head h3 { flex: 1 1 auto; margin: 0; padding: 0; border: 0; font-family: var(--cs-f-title, Georgia, serif); font-size: calc(14px + var(--wfz2, 0px)); letter-spacing: .06em; color: var(--cs-ink-hi, var(--fb-gold-hi)); }
 .warhammer-dbc .fb-col-head em { font-style: normal; font-size: calc(12px + var(--wfz, 0px)); color: var(--fb-gold-dim); }
 .warhammer-dbc .fb-col-rule {
   display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%;
@@ -116,7 +116,7 @@
 .warhammer-dbc .fb-act.miracle { color: var(--c-fff1c6); border-color: rgba(var(--cr-f3dfaa), 0.6); background: rgba(var(--cr-a07828), 0.2); }
 .warhammer-dbc .fb-row.active > summary { background: rgba(var(--cr-467850), 0.18); box-shadow: inset 3px 0 0 var(--fb-ok); }
 .warhammer-dbc .fb-row.locked .fb-name { color: var(--c-a99a76); }
-.warhammer-dbc .fb-body { padding: 2px 12px 10px 30px; font-size: calc(13px + var(--wfz2, 0px)); line-height: 1.45; color: var(--c-ddd0ac); }
+.warhammer-dbc .fb-body { padding: 2px 12px 10px 30px; font-family: var(--cs-f-body, Georgia, serif); font-size: calc(13px + var(--wfz2, 0px)); line-height: 1.45; color: var(--cs-ink, #e2d7be); }
 .warhammer-dbc .fb-body p { margin: 4px 0; white-space: pre-line; overflow-wrap: anywhere; }
 .warhammer-dbc .fb-body blockquote { margin: 4px 0; padding: 0 0 0 8px; border-left: 2px solid var(--fb-gold-dim); font-style: italic; color: var(--c-c9b88a); }
 .warhammer-dbc .fb-lock { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: calc(12px + var(--wfz, 0px)); color: var(--c-d0948b); }

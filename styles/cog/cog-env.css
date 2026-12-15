@@ -8,7 +8,7 @@
   padding: 0 !important; overflow: hidden !important; position: relative; min-height: 0;
   background:
     radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--cs-acc, #b83228) 12%, transparent), transparent 58%),
-    linear-gradient(180deg, rgba(3, 5, 10, 0.44), rgba(3, 5, 10, 0.78)),
+    linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-0, #090c11) 46%, transparent), color-mix(in srgb, var(--cs-bg-0, #090c11) 78%, transparent)),
     var(--cs-canvas-url, url("../../assets/rogue-trader/sheet/cs-canvas-bg-imperium.webp")) center / cover no-repeat !important;
 }
 .wh-environment .ex {
@@ -17,9 +17,10 @@
   --acc: var(--cs-acc, #b83228);
   --bone: var(--cs-ink, #dcd6c2);
   --bone-hi: var(--cs-ink-hi, #f5ecd6);
-  --dim: color-mix(in srgb, var(--cs-ink, #dcd6c2) 64%, transparent);
+  --dim: var(--cs-muted, color-mix(in srgb, var(--cs-ink, #dcd6c2) 64%, transparent));
   --bg0: var(--cs-bg-0, #090c11);
   --bg1: var(--cs-bg-1, #121720);
+  --well: var(--cs-well, color-mix(in srgb, var(--cs-bg-0, #090c11) 88%, #000));
   --fl: var(--cs-f-ui, var(--wf-label, "Bahnschrift SemiCondensed", "Bahnschrift", sans-serif));
   --fe: var(--cs-f-title, var(--wf-engrave, "Palatino Linotype", serif));
   --fd: var(--cs-f-num, var(--wf-data, "WH Tektur", sans-serif));
@@ -27,7 +28,17 @@
   display: flex; flex-direction: column; gap: 5px; padding: 6px 8px 8px;
   color: var(--bone); font-family: var(--fl); font-variant-numeric: tabular-nums;
   color-scheme: dark;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--br) 55%, transparent) transparent;
 }
+.wh-environment .ex::-webkit-scrollbar,
+.wh-environment .ex-shelter-list::-webkit-scrollbar { width: 6px; height: 6px; }
+.wh-environment .ex::-webkit-scrollbar-track,
+.wh-environment .ex-shelter-list::-webkit-scrollbar-track { background: transparent; }
+.wh-environment .ex::-webkit-scrollbar-thumb,
+.wh-environment .ex-shelter-list::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--br) 52%, transparent); border-radius: 3px; }
+.wh-environment .ex::-webkit-scrollbar-thumb:hover,
+.wh-environment .ex-shelter-list::-webkit-scrollbar-thumb:hover { background: var(--br-hi); }
 .wh-environment .ex button.cg-raw { width: auto; height: auto; line-height: 1.15; }
 
 /* ── Шапка Реликвария (сверхкомпактная 1 строка) ── */
@@ -39,7 +50,7 @@
   border-image-width: 5px;
   border-image-repeat: stretch;
   background:
-    linear-gradient(90deg, rgba(4, 6, 10, 0.34), rgba(4, 6, 10, 0.72)),
+    linear-gradient(90deg, color-mix(in srgb, var(--cs-bg-0, #090c11) 36%, transparent), color-mix(in srgb, var(--cs-bg-0, #090c11) 74%, transparent)),
     var(--cs-header-url, url("../../assets/rogue-trader/sheet/cs-header-imperium.webp")) center / 100% 100% no-repeat;
 }
 .wh-environment .ex-scene { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -167,8 +178,9 @@
   margin: 0; padding: 4px 10px; border: none;
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   background:
-    linear-gradient(90deg, rgba(4, 6, 10, 0.35), rgba(4, 6, 10, 0.55)),
+    linear-gradient(90deg, color-mix(in srgb, var(--cs-bg-0, #090c11) 36%, transparent), color-mix(in srgb, var(--cs-bg-0, #090c11) 58%, transparent)),
     url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") center / 100% 100% no-repeat;
+  filter: var(--cs-sec-flt, none);
   font: 700 calc(11.5px + var(--wfz, 0px)) var(--fe); font-variant: small-caps;
   letter-spacing: .1em; color: var(--br-hi); text-shadow: 0 1px 2px #000;
 }
@@ -188,7 +200,7 @@
   display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px;
   border-radius: 2px; cursor: pointer;
   border: 1px solid color-mix(in srgb, var(--c) 68%, transparent);
-  background: color-mix(in srgb, var(--c) 20%, rgba(5, 8, 12, 0.85));
+  background: color-mix(in srgb, var(--c) 20%, var(--well));
   color: #fff; font: 600 calc(10px + var(--wfz, 0px))/1.25 var(--fl);
 }
 .wh-environment .ex-wx-active-chip i { color: var(--c); font-size: 10px; }
@@ -221,7 +233,7 @@
 /* Сворачиваемые секции (прогрессивное раскрытие) */
 .wh-environment .ex-fold {
   border: 1px solid color-mix(in srgb, var(--br) 30%, #000); border-radius: 2px;
-  background: rgba(5, 8, 13, 0.52);
+  background: color-mix(in srgb, var(--well) 78%, transparent);
 }
 .wh-environment .ex-fold > summary {
   list-style: none; cursor: pointer; user-select: none;
@@ -260,7 +272,7 @@
 .wh-environment .ex-radlv button.on { color: #000; background: var(--rc); box-shadow: 0 0 8px var(--rc); }
 .wh-environment .ex-inline { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; font-size: calc(11px + var(--wfz, 0px)); color: var(--dim); }
 .wh-environment .ex-inline input { width: 66px; }
-.wh-environment .ex-fxbox { padding: 8px 10px; border-left: 3px solid var(--c); background: color-mix(in srgb, var(--c) 9%, rgba(4, 6, 10, 0.58)); }
+.wh-environment .ex-fxbox { padding: 8px 10px; border-left: 3px solid var(--c); background: color-mix(in srgb, var(--c) 9%, var(--well)); }
 .wh-environment .ex-fxbox b { font: 700 calc(13.5px + var(--wfz2, 0px)) var(--fe); color: var(--c); }
 .wh-environment .ex-fxbox b.ok { color: var(--c-5fd39a); }
 .wh-environment .ex-fxbox .m { margin-top: 3px; font-size: calc(12px + var(--wfz, 0px)); }
@@ -275,7 +287,7 @@
   display: flex; flex-direction: column; gap: 6px;
   padding: 6px 8px; border-radius: 3px;
   border: 1px solid color-mix(in srgb, var(--br) 34%, #000);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--bg1) 76%, transparent), rgba(4, 6, 10, 0.72));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg1) 76%, transparent), color-mix(in srgb, var(--well) 82%, transparent));
 }
 .wh-environment .ex-wxbox-head {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px;
@@ -309,8 +321,12 @@
 }
 .wh-environment .ex-mini-btn:hover:not([disabled]) { filter: brightness(1.18); color: #fff; }
 .wh-environment .ex-mini-btn.pri {
-  border-image: url("../../assets/rogue-trader/ui/rt-btn-emerald.webp") 26 34 26 34 fill / 4px 6px stretch;
-  color: #e4fff0;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
+  border-image-slice: var(--rt-chat-btn-slice, 24) fill;
+  border-image-width: 4px; border-image-repeat: stretch;
+  background-color: color-mix(in srgb, var(--wh-ok, #5ee39a) 22%, transparent);
+  box-shadow: inset 0 0 12px color-mix(in srgb, var(--wh-ok, #5ee39a) 38%, transparent), 0 0 6px color-mix(in srgb, var(--wh-ok, #5ee39a) 26%, transparent);
+  color: color-mix(in srgb, var(--wh-ok, #5ee39a) 32%, #fff);
 }
 .wh-environment .ex-mini-btn[disabled] { opacity: 0.45; cursor: not-allowed; }
 
@@ -333,7 +349,7 @@
 .wh-environment .ex-seg { display: flex; flex-wrap: wrap; gap: 3px; }
 .wh-environment .ex-seg button {
   flex: 1 1 auto; height: 26px; padding: 2px 7px; border-radius: 2px; cursor: pointer;
-  border: 1px solid color-mix(in srgb, var(--br) 34%, #000); background: rgba(4, 7, 12, 0.65);
+  border: 1px solid color-mix(in srgb, var(--br) 34%, #000); background: color-mix(in srgb, var(--well) 82%, transparent);
   color: var(--dim); font: 700 calc(10px + var(--wfz, 0px)) var(--fl); letter-spacing: .03em;
 }
 .wh-environment .ex-seg button:hover { color: var(--bone-hi); border-color: color-mix(in srgb, var(--br) 68%, transparent); }
@@ -355,11 +371,11 @@
 .wh-environment .ex-sl input[type=range] { width: 100%; margin: 0; accent-color: var(--br-hi); }
 
 .wh-environment .ex-wx-split { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
-.wh-environment .ex-shelter-list { display: flex; flex-direction: column; gap: 4px; max-height: 98px; overflow-y: auto; }
+.wh-environment .ex-shelter-list { display: flex; flex-direction: column; gap: 4px; max-height: 98px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--br) 55%, transparent) transparent; }
 .wh-environment .ex-shelter-row {
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
   padding: 4px 7px; border-radius: 2px; cursor: pointer; text-align: left;
-  border: 1px solid color-mix(in srgb, var(--br) 28%, #000); background: rgba(4, 7, 12, 0.56);
+  border: 1px solid color-mix(in srgb, var(--br) 28%, #000); background: color-mix(in srgb, var(--well) 76%, transparent);
   color: var(--bone-hi); font-size: calc(11px + var(--wfz, 0px));
 }
 .wh-environment .ex-shelter-row:hover { border-color: var(--br-hi); }
@@ -373,7 +389,7 @@
 .wh-environment .ex-pen-chips.is-off { opacity: 0.48; }
 .wh-environment .ex-pen-chip {
   font-size: calc(10.5px + var(--wfz, 0px)); padding: 2px 6px; border-radius: 2px;
-  border: 1px solid color-mix(in srgb, var(--br) 30%, #000); background: rgba(4, 7, 12, 0.58);
+  border: 1px solid color-mix(in srgb, var(--br) 30%, #000); background: color-mix(in srgb, var(--well) 78%, transparent);
 }
 .wh-environment .ex-pen-chip.is-neg { border-color: rgba(235, 92, 92, 0.48); color: #ffb4ae; }
 .wh-environment .ex-pen-chip.is-pos { border-color: rgba(95, 211, 154, 0.48); color: #9df2c4; }

@@ -69,10 +69,19 @@ export function pinSocketPopup(el, slot) {
     return false;
   };
 
+  let moveRaf = 0;
+  let lastMoveX = 0;
+  let lastMoveY = 0;
   const onMove = (ev) => {
     if (!sock.isConnected) { close(); return; }
     if (ev.target?.closest?.(`.whx-socket.is-${slot}`)) return;
-    if (!inside(ev.clientX, ev.clientY)) close();
+    lastMoveX = ev.clientX;
+    lastMoveY = ev.clientY;
+    if (moveRaf) return;
+    moveRaf = requestAnimationFrame(() => {
+      moveRaf = 0;
+      if (!sock.isConnected || !inside(lastMoveX, lastMoveY)) close();
+    });
   };
   const onDown = (ev) => {
     if (!sock.isConnected) { close(); return; }
@@ -81,18 +90,21 @@ export function pinSocketPopup(el, slot) {
   const onKey = (ev) => {
     if (ev.key === "Escape") close();
   };
+  const onLeave = (ev) => {
+    if (!inside(ev.clientX, ev.clientY)) close();
+  };
 
   document.addEventListener("pointermove", onMove, { passive: true });
   document.addEventListener("pointerdown", onDown, { capture: true, passive: true });
   document.addEventListener("keydown", onKey);
-  sock.addEventListener("mouseleave", (ev) => {
-    if (!inside(ev.clientX, ev.clientY)) close();
-  });
+  sock.addEventListener("mouseleave", onLeave);
 
   _popWatcherCleanup = () => {
+    if (moveRaf) { cancelAnimationFrame(moveRaf); moveRaf = 0; }
     document.removeEventListener("pointermove", onMove);
     document.removeEventListener("pointerdown", onDown, { capture: true });
     document.removeEventListener("keydown", onKey);
+    sock.removeEventListener("mouseleave", onLeave);
   };
 }
 

@@ -27,8 +27,39 @@ import { buildApothecarionContext } from "./apothecarion-context.mjs";
 export function buildShipContext(sheet, context) {
   const actor = sheet.actor;
   const sys = actor.system;
-  if (sheet.isEditable && !actor.getFlag("warhammer-dbc", "setupDone")
-      && !actor.items.some(i => i.type === "component" && i.system.kind === "hull")) {
+
+  // Один проход по actor.items вместо 8+ повторных .filter() на каждый рендер листа корабля.
+  const compItems = [];
+  const weaponCompItems = [];
+  const bayItems = [];
+  const downCompItems = [];
+  const cargoItems = [];
+  const torpedoItems = [];
+  const smallCraftItems = [];
+  const otherStashItems = [];
+  let hasHullItem = false;
+  for (const i of actor.items) {
+    if (i.type === "component") {
+      compItems.push(i);
+      const kind = i.system.kind;
+      if (kind === "hull") hasHullItem = true;
+      else if (isNodeDown(i.system)) downCompItems.push(i);
+      if (kind === "weapon") {
+        if (i.system.weapon?.wType === "bay") bayItems.push(i);
+        else weaponCompItems.push(i);
+      }
+    } else if (i.type === "cargo") {
+      cargoItems.push(i);
+    } else if (i.type === "torpedo") {
+      torpedoItems.push(i);
+    } else if (i.type === "smallCraft") {
+      smallCraftItems.push(i);
+    } else {
+      otherStashItems.push(i);
+    }
+  }
+
+  if (sheet.isEditable && !actor.getFlag("warhammer-dbc", "setupDone") && !hasHullItem) {
     context.setupWelcome = {
       title: "Поставить корабль на учёт",
       description: "Начните с выбора корпуса: он задаст характеристики судна, энергию, пространство и орудийные позиции. Остальные узлы добавляются на полноценном листе.",
@@ -48,8 +79,8 @@ export function buildShipContext(sheet, context) {
   context.shipChars     = SHIP_CHARS;
   context.shipRelations = SHIP_RELATIONS;
 
-  context.components = actor.items
-    .filter(i => i.type === "component")
+  context.components = compItems
+    .slice()
     .sort((a, b) => (a.system.kind === "hull" ? -1 : b.system.kind === "hull" ? 1 : a.name.localeCompare(b.name)))
     .map(i => ({
       id: i.id, name: i.name, img: resolveSheetItemIcon(i),
@@ -67,8 +98,7 @@ export function buildShipContext(sheet, context) {
 
   // Орудия для вкладки «Бой».
   const shipAimer = context.derived.aimer || 0;
-  context.weapons = actor.items
-    .filter(i => i.type === "component" && i.system.kind === "weapon" && i.system.weapon?.wType !== "bay")
+  context.weapons = weaponCompItems
     .map(i => {
       const props = i.system.shipProps || [];
       const w  = effectiveWeapon(i.system);   // профиль с учётом качества узла
@@ -104,7 +134,7 @@ export function buildShipContext(sheet, context) {
   // Объём в трюме = LC единицы × количество; припасы корабля трюм не занимают.
   const collapsed = sheet._cargoCollapse ??= {};
   const groupMap = new Map();
-  for (const i of actor.items.filter(x => x.type === "cargo")) {
+  for (const i of cargoItems) {
     const key = i.system.cargoType || "other";
     const t   = getCargoType(key);
     if (!groupMap.has(key)) groupMap.set(key, {
@@ -168,7 +198,7 @@ export function buildShipContext(sheet, context) {
   context.nodeStates      = NODE_STATES;
 
   // Торпеды-боезапас на корабле (собранные: боеголовка + наведение).
-  context.torpedoes = actor.items.filter(i => i.type === "torpedo").map(i => {
+  context.torpedoes = torpedoItems.map(i => {
     const p = torpedoProfile(i.system.warhead, i.system.navSystem);
     return {
       id: i.id, name: i.name, img: resolveSheetItemIcon(i), quantity: Number(i.system.quantity) || 0,
@@ -213,7 +243,7 @@ export function buildShipContext(sheet, context) {
   context.officerPosts = OFFICER_POSTS;
 
   // ── Ангар: отсеки (узлы wType=bay) и эскадрильи (МЛА на корабле) ──
-  const bays = actor.items.filter(i => i.type === "component" && i.system.kind === "weapon" && i.system.weapon?.wType === "bay");
+  const bays = bayItems;
   context.hasHangar = bays.length > 0;
   if (context.hasHangar) {
     const activeCap = bays.filter(b => !isNodeDown(b.system)).reduce((a, b) => a + (Number(b.system.weapon?.strength) || 0), 0);
@@ -223,7 +253,7 @@ export function buildShipContext(sheet, context) {
       capacity: activeCap,
       storageMax: totalCap * 3,   // до 3 эскадрилий на очко S
     };
-    const craft = actor.items.filter(i => i.type === "smallCraft");
+    const craft = smallCraftItems;
     let stored = 0, prepared = 0;
     context.squadrons = craft.map(i => {
       const s = i.system; const qty = Math.max(1, Number(s.qty) || 1);
@@ -251,9 +281,7 @@ export function buildShipContext(sheet, context) {
   }
 
   // ── Бортовой склад: любые личные предметы / снаряжение (и МЛА без ангара) на корабле ──
-  const stashRaw = actor.items.filter(i =>
-    !["component", "cargo", "torpedo"].includes(i.type) && (i.type !== "smallCraft" || !context.hasHangar)
-  );
+  const stashRaw = context.hasHangar ? otherStashItems : [...otherStashItems, ...smallCraftItems];
   let stashWeight = 0;
   const stashItems = stashRaw.map(i => {
     const s = i.system || {};
@@ -361,7 +389,7 @@ export function buildShipContext(sheet, context) {
   const bp = buildBlueprint(actor, KIND_LABELS, sheet._bpSel, context.shx.arcs);
   // Мостик: батареи по дугам и готовность.
   const ARC_ORD = ["prow", "dorsal", "port", "star", "keel", ""];
-  const downNodes = actor.items.filter(i => i.type === "component" && i.system.kind !== "hull" && isNodeDown(i.system))
+  const downNodes = downCompItems
     .map(i => {
       const st = i.system.status && i.system.status !== "intact" ? i.system.status : "damaged";
       return { id: i.id, name: i.name, gi: (BLUEPRINT_ICONS[i.system.kind] || "cog"), state: NODE_STATUS_LABELS[st] || "повреждён" };

@@ -47,9 +47,16 @@ Hooks.on("hoverNote", (note, hovered) => {
 Hooks.on("refreshNote", (note) => {
   try { if (_whNoteAlways(note)) _whStyleLabel(note); } catch (e) { console.warn("warhammer-dbc | refreshNote:", e); }
 });
-// При обновлении заметки перерисовываем её (чтобы галочка применилась сразу).
-Hooks.on("updateNote", (doc) => {
+// При обновлении заметки перерисовываем её ТОЛЬКО при смене флага alwaysShowLabel (не на перетаскивании x/y).
+Hooks.on("updateNote", (doc, changes) => {
   try {
+    const wh = changes?.flags?.["warhammer-dbc"];
+    const touched = Boolean(wh && ("alwaysShowLabel" in wh || "-=alwaysShowLabel" in wh));
+    if (!touched) return;
+    if (doc.object && _whNoteAlways(doc.object)) {
+      _whStyleLabel(doc.object);
+      return;
+    }
     const res = doc.object?.draw?.();
     if (res && typeof res.catch === "function") {
       res.catch(e => console.warn("warhammer-dbc | updateNote draw:", e));

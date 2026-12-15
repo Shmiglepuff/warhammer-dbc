@@ -262,8 +262,12 @@
   from { opacity: 0; transform: translateY(3px); }
   to   { opacity: 1; transform: none; }
 }
-/* Перерисовка после правки не должна мигать — анимируем только первое открытие */
-.application.wh-cog.wh-cog.whc-booted > .window-content > [data-application-part] { animation: none; }
+/* Перерисовка после правки не должна мигать — анимируем только первое открытие;
+   в фоновых (не-.wh-live) окнах анимацию открытия не ставим на паузу на opacity:0, а отключаем целиком. */
+.application.wh-cog.wh-cog.whc-booted > .window-content > [data-application-part],
+body.wh-anim-focus .application.wh-cog.wh-cog:not(.wh-live) > .window-content > [data-application-part] {
+  animation: none !important;
+}
 @media (prefers-reduced-motion: reduce) {
   .application.wh-cog > .window-content > [data-application-part],
   .wh-cog .tab[data-tab].active { animation: none; }

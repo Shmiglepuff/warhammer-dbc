@@ -38,9 +38,9 @@ html.wh-theme-night {
   --hw-wire-flt: hue-rotate(74deg) saturate(1.08) brightness(1.08);
 }
 
-/* Режим «Янтарный логис» — тёплый логис-люминофор Адептус Механикус */
-html.wh-mode-amber,
-html.wh-mode-amber[data-wh-screen-mode="amber"] {
+/* Режим «Янтарный логис» — тёплый логис-люминофор Адептус Механикус (только тема Империум) */
+html.wh-theme-imperium.wh-mode-amber,
+html.wh-theme-imperium.wh-mode-amber[data-wh-screen-mode="amber"] {
   --hw-crt:      #ffb845;
   --hw-crt-hi:   #ffecc2;
   --hw-crt-dim:  #c99c58;
@@ -56,20 +56,20 @@ html.wh-mode-amber[data-wh-screen-mode="amber"] {
   --u-glow:      rgba(255, 184, 69, 0.44);
   --wh-cg-accent:#ffecc2;
 }
-html.wh-mode-amber .application.wh-cog.wh-cog > .window-content {
+html.wh-theme-imperium.wh-mode-amber .application.wh-cog.wh-cog > .window-content {
   background:
     radial-gradient(ellipse at 24% 0%, rgba(255, 184, 69, 0.10), transparent 52%),
     linear-gradient(180deg, #17120a 0%, #100c06 50%, #080603 100%) !important;
 }
-html.wh-mode-amber .wh-cog .stx-total,
-html.wh-mode-amber .wh-cog .cbx-loc b {
+html.wh-theme-imperium.wh-mode-amber .wh-cog .stx-total,
+html.wh-theme-imperium.wh-mode-amber .wh-cog .cbx-loc b {
   color: #ffecc2 !important;
   text-shadow: 0 0 10px rgba(255, 184, 69, 0.55), 0 2px 3px #000 !important;
 }
 
 /* Режим «Высокий контраст» — максимальная читаемость всех цифр и подписей */
-html.wh-mode-contrast,
-html.wh-mode-contrast[data-wh-screen-mode="contrast"] {
+html.wh-theme-imperium.wh-mode-contrast,
+html.wh-theme-imperium.wh-mode-contrast[data-wh-screen-mode="contrast"] {
   --hw-crt:      #ffffff;
   --hw-crt-hi:   #ffffff;
   --hw-crt-dim:  #d5dce2;
@@ -94,14 +94,14 @@ html.wh-mode-contrast[data-wh-screen-mode="contrast"] {
   --u-glow:      rgba(255, 255, 255, 0.30);
   --wh-cg-accent:#ffffff;
 }
-html.wh-mode-contrast .application.wh-cog.wh-cog > .window-content::after,
-html.wh-mode-contrast .application.wh-cog.wh-cog > .window-content::before {
+html.wh-theme-imperium.wh-mode-contrast .application.wh-cog.wh-cog > .window-content::after,
+html.wh-theme-imperium.wh-mode-contrast .application.wh-cog.wh-cog > .window-content::before {
   display: none !important;
 }
 
-/* Подтип «Сине-голубой» — холодная сине-голубая подсветка текста (выбирается в настройках) */
-html.wh-mode-cyan,
-html.wh-mode-cyan[data-wh-screen-mode="cyan"] {
+/* Подтип «Сине-голубой» — холодная сине-голубая подсветка текста (только тема Империум) */
+html.wh-theme-imperium.wh-mode-cyan,
+html.wh-theme-imperium.wh-mode-cyan[data-wh-screen-mode="cyan"] {
   --hw-crt:      #46c8ff;
   --hw-crt-hi:   #cdeeff;
   --hw-crt-dim:  #74a9c9;
@@ -117,20 +117,20 @@ html.wh-mode-cyan[data-wh-screen-mode="cyan"] {
   --u-glow:      rgba(70, 200, 255, 0.44);
   --wh-cg-accent:#cdeeff;
 }
-html.wh-mode-cyan .application.wh-cog.wh-cog > .window-content {
+html.wh-theme-imperium.wh-mode-cyan .application.wh-cog.wh-cog > .window-content {
   background:
     radial-gradient(ellipse at 24% 0%, rgba(70, 200, 255, 0.11), transparent 52%),
     linear-gradient(180deg, #09131e 0%, #060d15 50%, #03070c 100%) !important;
 }
-html.wh-mode-cyan .wh-cog .stx-total,
-html.wh-mode-cyan .wh-cog .cbx-loc b {
+html.wh-theme-imperium.wh-mode-cyan .wh-cog .stx-total,
+html.wh-theme-imperium.wh-mode-cyan .wh-cog .cbx-loc b {
   color: #d4f3ff !important;
   text-shadow: 0 0 10px rgba(70, 200, 255, 0.55), 0 2px 3px #000 !important;
 }
 
-/* Подтип «Тёмно-зелёный» — сдержанная глубокая хвойная подсветка текста */
-html.wh-mode-darkgreen,
-html.wh-mode-darkgreen[data-wh-screen-mode="darkgreen"] {
+/* Подтип «Тёмно-зелёный» — сдержанная глубокая хвойная подсветка текста (только тема Империум) */
+html.wh-theme-imperium.wh-mode-darkgreen,
+html.wh-theme-imperium.wh-mode-darkgreen[data-wh-screen-mode="darkgreen"] {
   --hw-crt:      #329958;
   --hw-crt-hi:   #a9dbb8;
   --hw-crt-dim:  #5e8f6e;
@@ -146,20 +146,20 @@ html.wh-mode-darkgreen[data-wh-screen-mode="darkgreen"] {
   --u-glow:      rgba(50, 153, 88, 0.38);
   --wh-cg-accent:#a9dbb8;
 }
-html.wh-mode-darkgreen .application.wh-cog.wh-cog > .window-content {
+html.wh-theme-imperium.wh-mode-darkgreen .application.wh-cog.wh-cog > .window-content {
   background:
     radial-gradient(ellipse at 24% 0%, rgba(42, 138, 78, 0.11), transparent 52%),
     linear-gradient(180deg, #07130c 0%, #050d08 50%, #020604 100%) !important;
 }
-html.wh-mode-darkgreen .wh-cog .stx-total,
-html.wh-mode-darkgreen .wh-cog .cbx-loc b {
+html.wh-theme-imperium.wh-mode-darkgreen .wh-cog .stx-total,
+html.wh-theme-imperium.wh-mode-darkgreen .wh-cog .cbx-loc b {
   color: #b8e4c5 !important;
   text-shadow: 0 0 8px rgba(46, 148, 84, 0.45), 0 2px 3px #000 !important;
 }
 
-/* Подтип «Красный» — боевой алый когитатор */
-html.wh-mode-crimson,
-html.wh-mode-crimson[data-wh-screen-mode="crimson"] {
+/* Подтип «Красный» — боевой алый когитатор (только тема Империум) */
+html.wh-theme-imperium.wh-mode-crimson,
+html.wh-theme-imperium.wh-mode-crimson[data-wh-screen-mode="crimson"] {
   --hw-crt:      #eb4d4b;
   --hw-crt-hi:   #ffd0ce;
   --hw-crt-dim:  #be7878;
@@ -175,20 +175,20 @@ html.wh-mode-crimson[data-wh-screen-mode="crimson"] {
   --u-glow:      rgba(235, 77, 75, 0.44);
   --wh-cg-accent:#ffd0ce;
 }
-html.wh-mode-crimson .application.wh-cog.wh-cog > .window-content {
+html.wh-theme-imperium.wh-mode-crimson .application.wh-cog.wh-cog > .window-content {
   background:
     radial-gradient(ellipse at 24% 0%, rgba(235, 77, 75, 0.11), transparent 52%),
     linear-gradient(180deg, #17090a 0%, #100607 50%, #080304 100%) !important;
 }
-html.wh-mode-crimson .wh-cog .stx-total,
-html.wh-mode-crimson .wh-cog .cbx-loc b {
+html.wh-theme-imperium.wh-mode-crimson .wh-cog .stx-total,
+html.wh-theme-imperium.wh-mode-crimson .wh-cog .cbx-loc b {
   color: #ffd6d4 !important;
   text-shadow: 0 0 10px rgba(235, 77, 75, 0.55), 0 2px 3px #000 !important;
 }
 
-/* Подтип «Фиолетовый» — варп-фиолетовая подсветка текста */
-html.wh-mode-violet,
-html.wh-mode-violet[data-wh-screen-mode="violet"] {
+/* Подтип «Фиолетовый» — варп-фиолетовая подсветка текста (только тема Империум) */
+html.wh-theme-imperium.wh-mode-violet,
+html.wh-theme-imperium.wh-mode-violet[data-wh-screen-mode="violet"] {
   --hw-crt:      #b378ff;
   --hw-crt-hi:   #ebd8ff;
   --hw-crt-dim:  #9e82c4;
@@ -204,20 +204,20 @@ html.wh-mode-violet[data-wh-screen-mode="violet"] {
   --u-glow:      rgba(179, 120, 255, 0.44);
   --wh-cg-accent:#ebd8ff;
 }
-html.wh-mode-violet .application.wh-cog.wh-cog > .window-content {
+html.wh-theme-imperium.wh-mode-violet .application.wh-cog.wh-cog > .window-content {
   background:
     radial-gradient(ellipse at 24% 0%, rgba(179, 120, 255, 0.11), transparent 52%),
     linear-gradient(180deg, #11091c 0%, #0b0613 50%, #06030a 100%) !important;
 }
-html.wh-mode-violet .wh-cog .stx-total,
-html.wh-mode-violet .wh-cog .cbx-loc b {
+html.wh-theme-imperium.wh-mode-violet .wh-cog .stx-total,
+html.wh-theme-imperium.wh-mode-violet .wh-cog .cbx-loc b {
   color: #eeddff !important;
   text-shadow: 0 0 10px rgba(179, 120, 255, 0.55), 0 2px 3px #000 !important;
 }
 
-/* Подтип «Розовый неон» — ярко-розовый люминофор когитатора */
-html.wh-mode-pink,
-html.wh-mode-pink[data-wh-screen-mode="pink"] {
+/* Подтип «Розовый неон» — ярко-розовый люминофор когитатора (только тема Империум) */
+html.wh-theme-imperium.wh-mode-pink,
+html.wh-theme-imperium.wh-mode-pink[data-wh-screen-mode="pink"] {
   --hw-crt:      #ff6eb8;
   --hw-crt-hi:   #ffd6eb;
   --hw-crt-dim:  #cc7ea8;
@@ -233,20 +233,20 @@ html.wh-mode-pink[data-wh-screen-mode="pink"] {
   --u-glow:      rgba(255, 110, 184, 0.44);
   --wh-cg-accent:#ffd6eb;
 }
-html.wh-mode-pink .application.wh-cog.wh-cog > .window-content {
+html.wh-theme-imperium.wh-mode-pink .application.wh-cog.wh-cog > .window-content {
   background:
     radial-gradient(ellipse at 24% 0%, rgba(255, 110, 184, 0.12), transparent 52%),
     linear-gradient(180deg, #1a0813 0%, #12050d 50%, #090206 100%) !important;
 }
-html.wh-mode-pink .wh-cog .stx-total,
-html.wh-mode-pink .wh-cog .cbx-loc b {
+html.wh-theme-imperium.wh-mode-pink .wh-cog .stx-total,
+html.wh-theme-imperium.wh-mode-pink .wh-cog .cbx-loc b {
   color: #ffdef0 !important;
   text-shadow: 0 0 10px rgba(255, 110, 184, 0.55), 0 2px 3px #000 !important;
 }
 
-/* Подтип «Синий кобальт» — глубокий корабельный синий когитатор */
-html.wh-mode-blue,
-html.wh-mode-blue[data-wh-screen-mode="blue"] {
+/* Подтип «Синий кобальт» — глубокий корабельный синий когитатор (только тема Империум) */
+html.wh-theme-imperium.wh-mode-blue,
+html.wh-theme-imperium.wh-mode-blue[data-wh-screen-mode="blue"] {
   --hw-crt:      #4d8eff;
   --hw-crt-hi:   #d0e2ff;
   --hw-crt-dim:  #7396cf;
@@ -262,20 +262,20 @@ html.wh-mode-blue[data-wh-screen-mode="blue"] {
   --u-glow:      rgba(77, 142, 255, 0.44);
   --wh-cg-accent:#d0e2ff;
 }
-html.wh-mode-blue .application.wh-cog.wh-cog > .window-content {
+html.wh-theme-imperium.wh-mode-blue .application.wh-cog.wh-cog > .window-content {
   background:
     radial-gradient(ellipse at 24% 0%, rgba(77, 142, 255, 0.12), transparent 52%),
     linear-gradient(180deg, #081022 0%, #050a17 50%, #02050c 100%) !important;
 }
-html.wh-mode-blue .wh-cog .stx-total,
-html.wh-mode-blue .wh-cog .cbx-loc b {
+html.wh-theme-imperium.wh-mode-blue .wh-cog .stx-total,
+html.wh-theme-imperium.wh-mode-blue .wh-cog .cbx-loc b {
   color: #d6e6ff !important;
   text-shadow: 0 0 10px rgba(77, 142, 255, 0.55), 0 2px 3px #000 !important;
 }
 
-/* Подтип «Пурпур / Фуксия» — насыщенная кибер-фуксия */
-html.wh-mode-magenta,
-html.wh-mode-magenta[data-wh-screen-mode="magenta"] {
+/* Подтип «Пурпур / Фуксия» — насыщенная кибер-фуксия (только тема Империум) */
+html.wh-theme-imperium.wh-mode-magenta,
+html.wh-theme-imperium.wh-mode-magenta[data-wh-screen-mode="magenta"] {
   --hw-crt:      #e854e0;
   --hw-crt-hi:   #ffd4fc;
   --hw-crt-dim:  #bf7aba;
@@ -291,20 +291,20 @@ html.wh-mode-magenta[data-wh-screen-mode="magenta"] {
   --u-glow:      rgba(232, 84, 224, 0.44);
   --wh-cg-accent:#ffd4fc;
 }
-html.wh-mode-magenta .application.wh-cog.wh-cog > .window-content {
+html.wh-theme-imperium.wh-mode-magenta .application.wh-cog.wh-cog > .window-content {
   background:
     radial-gradient(ellipse at 24% 0%, rgba(232, 84, 224, 0.12), transparent 52%),
     linear-gradient(180deg, #17081a 0%, #100512 50%, #080209 100%) !important;
 }
-html.wh-mode-magenta .wh-cog .stx-total,
-html.wh-mode-magenta .wh-cog .cbx-loc b {
+html.wh-theme-imperium.wh-mode-magenta .wh-cog .stx-total,
+html.wh-theme-imperium.wh-mode-magenta .wh-cog .cbx-loc b {
   color: #ffdcfe !important;
   text-shadow: 0 0 10px rgba(232, 84, 224, 0.55), 0 2px 3px #000 !important;
 }
 
-/* Подтип «Индиго» — сумеречный астральный индиго */
-html.wh-mode-indigo,
-html.wh-mode-indigo[data-wh-screen-mode="indigo"] {
+/* Подтип «Индиго» — сумеречный астральный индиго (только тема Империум) */
+html.wh-theme-imperium.wh-mode-indigo,
+html.wh-theme-imperium.wh-mode-indigo[data-wh-screen-mode="indigo"] {
   --hw-crt:      #7c7eff;
   --hw-crt-hi:   #d9daff;
   --hw-crt-dim:  #898bc9;
@@ -320,20 +320,20 @@ html.wh-mode-indigo[data-wh-screen-mode="indigo"] {
   --u-glow:      rgba(124, 126, 255, 0.44);
   --wh-cg-accent:#d9daff;
 }
-html.wh-mode-indigo .application.wh-cog.wh-cog > .window-content {
+html.wh-theme-imperium.wh-mode-indigo .application.wh-cog.wh-cog > .window-content {
   background:
     radial-gradient(ellipse at 24% 0%, rgba(124, 126, 255, 0.12), transparent 52%),
     linear-gradient(180deg, #0b0b20 0%, #070716 50%, #04040c 100%) !important;
 }
-html.wh-mode-indigo .wh-cog .stx-total,
-html.wh-mode-indigo .wh-cog .cbx-loc b {
+html.wh-theme-imperium.wh-mode-indigo .wh-cog .stx-total,
+html.wh-theme-imperium.wh-mode-indigo .wh-cog .cbx-loc b {
   color: #e0e1ff !important;
   text-shadow: 0 0 10px rgba(124, 126, 255, 0.55), 0 2px 3px #000 !important;
 }
 
-/* Подтип «Бирюзовый» — ледяная бирюза ауспекса */
-html.wh-mode-teal,
-html.wh-mode-teal[data-wh-screen-mode="teal"] {
+/* Подтип «Бирюзовый» — ледяная бирюза ауспекса (только тема Империум) */
+html.wh-theme-imperium.wh-mode-teal,
+html.wh-theme-imperium.wh-mode-teal[data-wh-screen-mode="teal"] {
   --hw-crt:      #36e6c4;
   --hw-crt-hi:   #c2fff3;
   --hw-crt-dim:  #66b8a8;
@@ -349,20 +349,20 @@ html.wh-mode-teal[data-wh-screen-mode="teal"] {
   --u-glow:      rgba(54, 230, 196, 0.42);
   --wh-cg-accent:#c2fff3;
 }
-html.wh-mode-teal .application.wh-cog.wh-cog > .window-content {
+html.wh-theme-imperium.wh-mode-teal .application.wh-cog.wh-cog > .window-content {
   background:
     radial-gradient(ellipse at 24% 0%, rgba(54, 230, 196, 0.11), transparent 52%),
     linear-gradient(180deg, #071715 0%, #04100e 50%, #020807 100%) !important;
 }
-html.wh-mode-teal .wh-cog .stx-total,
-html.wh-mode-teal .wh-cog .cbx-loc b {
+html.wh-theme-imperium.wh-mode-teal .wh-cog .stx-total,
+html.wh-theme-imperium.wh-mode-teal .wh-cog .cbx-loc b {
   color: #ccfff5 !important;
   text-shadow: 0 0 10px rgba(54, 230, 196, 0.55), 0 2px 3px #000 !important;
 }
 
-/* Подтип «Оранжевый» — кузнечный оранж Механикус */
-html.wh-mode-orange,
-html.wh-mode-orange[data-wh-screen-mode="orange"] {
+/* Подтип «Оранжевый» — кузнечный оранж Механикус (только тема Империум) */
+html.wh-theme-imperium.wh-mode-orange,
+html.wh-theme-imperium.wh-mode-orange[data-wh-screen-mode="orange"] {
   --hw-crt:      #ff7f42;
   --hw-crt-hi:   #ffd6bf;
   --hw-crt-dim:  #c98863;
@@ -378,13 +378,13 @@ html.wh-mode-orange[data-wh-screen-mode="orange"] {
   --u-glow:      rgba(255, 127, 66, 0.44);
   --wh-cg-accent:#ffd6bf;
 }
-html.wh-mode-orange .application.wh-cog.wh-cog > .window-content {
+html.wh-theme-imperium.wh-mode-orange .application.wh-cog.wh-cog > .window-content {
   background:
     radial-gradient(ellipse at 24% 0%, rgba(255, 127, 66, 0.12), transparent 52%),
     linear-gradient(180deg, #1a0d07 0%, #110804 50%, #080402 100%) !important;
 }
-html.wh-mode-orange .wh-cog .stx-total,
-html.wh-mode-orange .wh-cog .cbx-loc b {
+html.wh-theme-imperium.wh-mode-orange .wh-cog .stx-total,
+html.wh-theme-imperium.wh-mode-orange .wh-cog .cbx-loc b {
   color: #ffdecc !important;
   text-shadow: 0 0 10px rgba(255, 127, 66, 0.55), 0 2px 3px #000 !important;
 }

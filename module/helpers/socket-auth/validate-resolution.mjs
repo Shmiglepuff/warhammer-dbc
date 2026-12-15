@@ -105,7 +105,7 @@ export function validateAttackResolution(msg, {
       const siblingTargets = flagOf(message, "targets");
       const rawTargets = [
         ...(Array.isArray(siblingTargets) ? siblingTargets : []),
-        ...(Array.isArray(attackFlag.targets) ? attackFlag.targets : [])
+        ...(Array.isArray(attackFlag?.targets) ? attackFlag.targets : [])
       ];
 
       const targetActorIds = new Set();
@@ -126,10 +126,10 @@ export function validateAttackResolution(msg, {
         }
       }
 
-      if (!ownsParticipant && attackFlag.actor) {
+      if (!ownsParticipant && attackFlag?.actor) {
         ownsParticipant = hasOwnerPerm(attackFlag.actor, requester);
       }
-      if (!ownsParticipant && typeof attackFlag.actorId === "string" && attackFlag.actorId) {
+      if (!ownsParticipant && typeof attackFlag?.actorId === "string" && attackFlag.actorId) {
         const atkActor = actorStore?.get?.(attackFlag.actorId) ?? null;
         if (hasOwnerPerm(atkActor, requester)) ownsParticipant = true;
       }

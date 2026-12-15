@@ -208,28 +208,28 @@ export async function executePsychotest(sheet, item, opts) {
     }
   }
 
+  if (opts.path === "sigilliteRunes" && !sys.sigilliteRune) {
+    ui.notifications?.warn?.("Путь Силы «Руны Сигиллитов» доступен исключительно для психосил, купленных как Руна.");
+    opts = { ...opts, path: "" };
+  }
   const curCorVal = Number(actor.system.corruption?.value) || 0;
   const corAcc = { failure: 0 };
   if (opts.path === "sigilliteRunes") {
     for (const sn of (plan.sigSub?.notes || [])) loyalNotes.push(esc(sn));
-    if (opts.sigilliteLedger !== false) {
-      const { SIGILLITE_ENGINE_ID, engineValue, setEngineValue } = loyalEngMod || await import("../../loyalists/engine.mjs");
-      const costInfo = computeSigilliteRuneCastCost(actor, sys, { preparedRune: Boolean(opts.sigillitePrepared) });
-      const runeCost = costInfo.finalCost;
-      const curPool = engineValue(actor, SIGILLITE_ENGINE_ID);
-      const nextPool = Math.max(0, curPool - runeCost);
-      await setEngineValue(actor, nextPool, SIGILLITE_ENGINE_ID);
-      const prepDetail = costInfo.appliedPrepared
-        ? `; Заготовленная Руна: ${costInfo.baseCost} − I.b ${costInfo.ib} = ${runeCost}`
-        : "";
-      loyalNotes.push(
-        `Руны Сигиллитов: списано <b>${runeCost}</b> Рун `
-        + `(треб. бPR ${costInfo.reqPR}×2${prepDetail}; остаток: <b>${nextPool}</b>`
-        + `${curPool < runeCost ? " — нехватка Рун!" : ""})`
-      );
-    } else {
-      loyalNotes.push("Руны Сигиллитов: обычная выученная психосила — Руны не тратятся.");
-    }
+    const { SIGILLITE_ENGINE_ID, engineValue, setEngineValue } = loyalEngMod || await import("../../loyalists/engine.mjs");
+    const costInfo = computeSigilliteRuneCastCost(actor, sys, { preparedRune: Boolean(opts.sigillitePrepared) });
+    const runeCost = costInfo.finalCost;
+    const curPool = engineValue(actor, SIGILLITE_ENGINE_ID);
+    const nextPool = Math.max(0, curPool - runeCost);
+    await setEngineValue(actor, nextPool, SIGILLITE_ENGINE_ID);
+    const prepDetail = costInfo.appliedPrepared
+      ? `; Заготовленная Руна: ${costInfo.baseCost} − I.b ${costInfo.ib} = ${runeCost}`
+      : "";
+    loyalNotes.push(
+      `Руны Сигиллитов: списано <b>${runeCost}</b> Рун `
+      + `(треб. бPR ${costInfo.reqPR}×2${prepDetail}; остаток: <b>${nextPool}</b>`
+      + `${curPool < runeCost ? " — нехватка Рун!" : ""})`
+    );
   }
 
   let { success, deg } = evalTest(rv, threshold, { ...testOpts(actor, fatKey), unnatural: unKey ? unnaturalRating(actor, unKey) : 0 });
@@ -314,7 +314,8 @@ export async function executePsychotest(sheet, item, opts) {
 
   const phenRes = await resolvePsyPhenomenaAndWarpShock({
     actor, opts, NAT, PATH, MODE, tpfx, effMode, rv, success,
-    fullEPR, phenMod, curCorVal, drukhariPain, actorUpdates, loyalNotes, toadNotes
+    fullEPR, phenMod, curCorVal, drukhariPain, actorUpdates, loyalNotes, toadNotes,
+    takenLoyalCharge
   });
   allRolls.push(...phenRes.extraRolls);
 

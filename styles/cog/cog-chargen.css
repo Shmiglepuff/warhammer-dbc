@@ -56,7 +56,7 @@
 .wh-cgn.wh-cog.wh-holo .cg-rail-head span { font: 700 calc(15px + var(--wfz2, 0px))/1.05 var(--fe); letter-spacing: .22em; color: var(--br-hi); text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); }
 .wh-cgn.wh-cog.wh-holo .cg-rail-head small { font: 600 calc(8.5px + var(--wfz, 0px)) var(--fl); letter-spacing: .16em; color: var(--ph-dim); }
 .wh-cgn.wh-cog.wh-holo .cg-aquila { display: inline-block; width: 34px; height: 13px; background: currentColor;
-  -webkit-mask: url("../../assets/aquila-white.png") center / contain no-repeat; mask: url("../../assets/aquila-white.png") center / contain no-repeat; }
+  -webkit-mask: var(--wt-sigil) center / contain no-repeat; mask: var(--wt-sigil) center / contain no-repeat; }
 .wh-cgn.wh-cog.wh-holo .cg-aquila.big { width: 56px; height: 21px; color: var(--br); }
 .wh-cgn.wh-cog.wh-holo .cg-aquila.huge { width: 190px; height: 72px; color: var(--ac); }
 
@@ -141,7 +141,7 @@
 .wh-cgn.wh-cog.wh-holo .cg-btn:hover:not([disabled]) { border-color: var(--ph); color: #ffffff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 12px rgba(var(--cr-9dffc9), 0.25); }
 .wh-cgn.wh-cog.wh-holo .cg-btn:active:not([disabled]) { transform: translateY(1px); }
 .wh-cgn.wh-cog.wh-holo .cg-btn[disabled] { opacity: .35; cursor: not-allowed; }
-.wh-cgn.wh-cog.wh-holo .cg-btn.pri { border-color: var(--br-hi); color: var(--c-1c1306); background: linear-gradient(180deg, var(--c-e2c27a), var(--c-b8924a) 55%, var(--c-7a5c28)); text-shadow: 0 1px 0 rgba(var(--cr-fff0c8), 0.5); }
+.wh-cgn.wh-cog.wh-holo .cg-btn.pri { border-color: var(--br-hi); color: var(--c-1c1306); background: linear-gradient(180deg, var(--c-e2c27a), var(--c-b8924a) 55%, var(--c-7a5c28)); text-shadow: 0 1px 2px #000; }
 .wh-cgn.wh-cog.wh-holo .cg-btn.pri:hover:not([disabled]) { color: #000000; box-shadow: 0 0 14px rgba(var(--cr-e6c983), 0.5); }
 .wh-cgn.wh-cog.wh-holo .cg-btn.big { height: 38px; padding: 0 26px; font-size: calc(13.5px + var(--wfz2, 0px)); }
 
@@ -724,24 +724,24 @@
 .wh-cgn.wh-cog.wh-holo .cg-combo-btn:hover { color: var(--br-hi); background: rgba(var(--cr-e6c983), 0.08); }
 .wh-cgn.wh-cog.wh-holo .cg-combo-menu {
   display: none; position: absolute; z-index: 250; overflow-y: auto; padding: 4px 0;
-  background: linear-gradient(180deg, var(--c-120e09), var(--c-070504));
-  border: 1px solid var(--pp-brass-1, var(--br)); border-radius: 3px;
+  background: linear-gradient(180deg, var(--cs-bg-1, #0c1210), var(--cs-bg-0, #060908));
+  border: 1px solid var(--cs-rim, var(--br)); border-radius: 3px;
   box-shadow: 0 0 0 1px #000000, 0 12px 28px rgba(0, 0, 0, 0.88);
-  color: var(--pp-phos, var(--ph)); scrollbar-color: var(--pp-brass-1, var(--br)) transparent;
+  color: var(--cs-ink, var(--ph)); scrollbar-color: var(--cs-rim, var(--br)) transparent;
 }
 .wh-cgn.wh-cog.wh-holo .cg-combo-menu.open { display: block; }
 .wh-cgn.wh-cog.wh-holo .cg-combo-opt {
   display: flex; align-items: center; gap: 7px; padding: 5px 11px 5px 8px;
   font: 400 calc(13px + var(--wfz2, 0px))/1.35 var(--fl); letter-spacing: 0.02em;
-  color: var(--c-cfe9d8); border-left: 2px solid transparent; cursor: pointer;
+  color: var(--cs-ink, var(--ph)); border-left: 2px solid transparent; cursor: pointer;
   transition: background .1s, color .1s, border-color .1s;
 }
-.wh-cgn.wh-cog.wh-holo .cg-combo-opt .ck { width: 13px; flex: none; text-align: center; color: var(--br-hi); font-size: 0.85em; }
+.wh-cgn.wh-cog.wh-holo .cg-combo-opt .ck { width: 13px; flex: none; text-align: center; color: var(--cs-rim-hi, var(--br-hi)); font-size: 0.85em; }
 .wh-cgn.wh-cog.wh-holo .cg-combo-opt .tx { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wh-cgn.wh-cog.wh-holo .cg-combo-opt small { font-size: calc(10px + var(--wfz, 0px)); color: var(--ph-dim); white-space: nowrap; }
+.wh-cgn.wh-cog.wh-holo .cg-combo-opt small { font-size: calc(10px + var(--wfz, 0px)); color: var(--cs-muted, var(--ph-dim)); white-space: nowrap; }
 .wh-cgn.wh-cog.wh-holo .cg-combo-opt:hover,
 .wh-cgn.wh-cog.wh-holo .cg-combo-opt.hi {
-  background: rgba(var(--cr-9dffc9), 0.11); color: #ffffff; border-left-color: var(--br-hi);
+  background: color-mix(in srgb, var(--cs-acc, #5bf0a8) 18%, transparent); color: #ffffff; border-left-color: var(--cs-rim-hi, var(--br-hi));
 }
 .wh-cgn.wh-cog.wh-holo .cg-combo-opt.sel { color: var(--br-hi); font-weight: 600; }
 .wh-cgn.wh-cog.wh-holo .cg-combo-opt.taken { opacity: 0.56; }

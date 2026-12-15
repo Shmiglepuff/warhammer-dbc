@@ -35,7 +35,13 @@ function _ensureProtRevHooks() {
   for (const h of ["createItem", "updateItem", "deleteItem"]) globalThis.Hooks.on(h, bumpIfItem);
   globalThis.Hooks.on("updateSetting", (settingDoc) => {
     const key = String(settingDoc?.key || "");
-    if (key === `${NS}.sectorAtlas` || key === `${NS}.protectorateCapital` || key === `${NS}.protectorateState`) {
+    if (
+      key === `${NS}.sectorAtlas`
+      || key === `${NS}.protectorateCapital`
+      || key === `${NS}.protectorateState`
+      || key === `${NS}.protectorateOtherCosts`
+      || key === `${NS}.protectorateContracts`
+    ) {
       invalidateProtectorateCache();
     }
   });

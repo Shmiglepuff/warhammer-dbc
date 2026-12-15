@@ -76,17 +76,9 @@ function mountBestiaryButton(element) {
 Hooks.on("renderActorDirectory", (_app, element) => mountBestiaryButton(element));
 Hooks.on("renderActorTab", (_app, element) => mountBestiaryButton(element));
 
-// ── Одноразовая миграция: хваты + профили ББ из канон-текста (стр. 39, 207-221) ─
-// Ручной перезапуск (в т.ч. с перезаписью): game.warhammerDBC.migrateWeaponGrips({force:true})
-Hooks.once("ready", async () => {
-  if (game.user !== game.users?.activeGM) return;
-  const VERSION = 2;
-  if ((game.settings.get("warhammer-dbc", "weaponGripsVersion") || 0) >= VERSION) return;
-  try {
-    await migrateWeaponGrips();
-    await game.settings.set("warhammer-dbc", "weaponGripsVersion", VERSION);
-  } catch (e) { console.error("Warhammer DBC | Авто-миграция хватов:", e); }
-});
+// Авто-миграция хватов/профилей ББ (weaponGripsVersion) теперь выполняется последовательно
+// внутри seed/runner.mjs (runStartupSync), без гонки с сидингом warhammer-dbc.weapons.
+// Ручной перезапуск: game.warhammerDBC.migrateWeaponGrips({force:true})
 
 // ── Пересчёт актёров, открытых окон и HUD при переключении хоумрулов ─────────
 const HOUSERULE_ACTOR_TYPES = new Set(["character", "vehicle", "daemon", "demonPrince"]);
@@ -218,8 +210,17 @@ Hooks.once("ready",     () => { refreshEnvWidget(); _syncCogPins("refreshSceneCo
 Hooks.on("canvasReady", () => { refreshEnvWidget(); _syncCogPins("refreshSceneCogPins"); });
 Hooks.on("canvasPan",   () => _syncCogPins("scheduleRepositionSceneCogPins"));
 Hooks.on("canvasTearDown", () => _syncCogPins("teardownSceneCogPins"));
-Hooks.on("updateScene", (scene) => {
+Hooks.on("updateScene", (scene, change) => {
   if (scene?.id !== canvas?.scene?.id) return;
+  if (change && typeof change === "object") {
+    const relevant = Boolean(
+      change.flags?.["warhammer-dbc"]
+      || "weather" in change
+      || "environment" in change
+      || "darkness" in change
+    );
+    if (!relevant) return;
+  }
   refreshEnvWidget();                                   // виджет — только для просматриваемой сцены
   refreshEnvironment();                                 // окно ГМа
   _syncCogPins("refreshSceneCogPins");
@@ -319,7 +320,15 @@ Hooks.on("createItem", (item) => { if (item?.type === "celestialBody") refreshSy
 Hooks.on("deleteItem", (item) => { if (item?.type === "celestialBody") refreshSystemsOverview(); });
 Hooks.on("updateActor", (actor, changes) => {
   if (actor?.type === "starSystem") refreshSystemsOverview();
-  if (actor?.type === "character" && actor.system?.craftAvailable) notifyCraftRefresh();
+  if (actor?.type === "character" && actor.system?.craftAvailable && changes) {
+    const sys = changes.system;
+    const whFlags = changes.flags?.["warhammer-dbc"];
+    const craftRelevant = Boolean(
+      sys?.skills || sys?.groupSkills || sys?.characteristics || sys?.experience
+      || whFlags?.craftProjects || whFlags?.craftState
+    );
+    if (craftRelevant) notifyCraftRefresh();
+  }
   if (actor && changes) {
     syncKnownNpcActorSnapshot(actor, changes).catch(err => console.warn("warhammer-dbc | relations snapshot:", err));
   }

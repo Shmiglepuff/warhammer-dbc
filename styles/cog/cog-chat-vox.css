@@ -32,10 +32,22 @@
   --vx-warn: #d8a758;
   --vx-fail: #cc5e58;
   --vx-fumble: #de4848;
-  --vx-f-title: "WH Forum", "WH Cormorant SC", Georgia, serif;
-  --vx-f-ui: "WH PT Sans Narrow", "WH Oswald", sans-serif;
-  --vx-f-num: "WH Tektur", "WH Oswald", sans-serif;
-  --vx-f-body: "WH PT Serif", Georgia, serif;
+  --vx-f-title: var(--cs-f-title, "WH Cormorant SC", "WH Forum", Georgia, serif);
+  --vx-f-ui: var(--cs-f-ui, "WH Philosopher", "WH PT Sans Narrow", sans-serif);
+  --vx-f-num: var(--cs-f-num, "WH Jura", "WH Cuprum", sans-serif);
+  --vx-f-body: var(--cs-f-body, "WH PT Serif", Georgia, serif);
+}
+/* Адаптация Vox-Log под все 12 цветовых режимов когитатора Империума */
+html.wh-theme-imperium:is(
+  .wh-mode-amber, .wh-mode-contrast, .wh-mode-pink, .wh-mode-violet,
+  .wh-mode-blue, .wh-mode-cyan, .wh-mode-magenta, .wh-mode-indigo,
+  .wh-mode-teal, .wh-mode-orange, .wh-mode-crimson, .wh-mode-darkgreen
+) .chat-message.wh-vx-msg {
+  --vx-card-bg: var(--rt-shell-1, var(--cs-bg-1, #101316));
+  --vx-theme-acc: var(--cs-acc, var(--rt-acc, #c9a45c));
+  --vx-acc: var(--cs-acc, var(--rt-acc, #c9a45c));
+  --vx-muted: var(--cs-muted, var(--rt-muted, #938a7a));
+  --vx-glow: var(--cs-glow, var(--rt-acc-glow, rgba(212, 178, 108, 0.34)));
 }
 
 /* ── Единый кованый корпус сообщения чата (9-slice rt-chat-panel*.webp под все 7 тем) ── */
@@ -512,28 +524,28 @@ html .chat-popout .chat-message.wh-vx-msg :is(.wh-roll-result, .wh-roll-result.c
   pointer-events: none;
   z-index: 2;
 }
-/* Приглушённые благородные тона: изумруд — успех, тёмный кармин — провал */
+/* Благородные тона кольца циферблата, синхронизированные с палитрой текущей темы */
 .wh-vx-dial-wrap.is-ok {
-  --dial-rim: #4fb87d;
-  --dial-glow: rgba(79, 184, 125, 0.28);
+  --dial-rim: var(--vx-ok, #4fb87d);
+  --dial-glow: color-mix(in srgb, var(--vx-ok, #4fb87d) 32%, transparent);
 }
 .wh-vx-dial-wrap.is-crit {
-  --dial-rim: #6ad196;
-  --dial-glow: rgba(106, 209, 150, 0.40);
-  filter: drop-shadow(0 0 4px rgba(106, 209, 150, 0.24));
+  --dial-rim: var(--vx-crit, #ebd082);
+  --dial-glow: color-mix(in srgb, var(--vx-crit, #ebd082) 42%, transparent);
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--vx-crit, #ebd082) 28%, transparent));
 }
 .wh-vx-dial-wrap.is-warn {
-  --dial-rim: #cfa048;
-  --dial-glow: rgba(207, 160, 72, 0.28);
+  --dial-rim: var(--vx-warn, #cfa048);
+  --dial-glow: color-mix(in srgb, var(--vx-warn, #cfa048) 32%, transparent);
 }
 .wh-vx-dial-wrap.is-fail {
-  --dial-rim: #c94650;
-  --dial-glow: rgba(201, 70, 80, 0.30);
+  --dial-rim: var(--vx-fail, #c94650);
+  --dial-glow: color-mix(in srgb, var(--vx-fail, #c94650) 34%, transparent);
 }
 .wh-vx-dial-wrap.is-fumble {
-  --dial-rim: #dc4854;
-  --dial-glow: rgba(220, 72, 84, 0.42);
-  filter: drop-shadow(0 0 4px rgba(220, 72, 84, 0.26));
+  --dial-rim: var(--vx-fumble, #dc4854);
+  --dial-glow: color-mix(in srgb, var(--vx-fumble, #dc4854) 44%, transparent);
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--vx-fumble, #dc4854) 30%, transparent));
 }
 
 .wh-vx-dial-cog {
@@ -1513,8 +1525,8 @@ html .chat-message.wh-vx-msg .wh-vx-fold > summary em {
 .chat-popout .window-content {
   position: relative;
   background:
-    radial-gradient(90% 34% at 50% 0%, color-mix(in srgb, var(--rt-rim, #b69049) 8%, transparent), transparent 65%),
-    linear-gradient(180deg, #101215, #090a0c) !important;
+    radial-gradient(90% 34% at 50% 0%, color-mix(in srgb, var(--cs-acc, var(--rt-rim, #b69049)) 8%, transparent), transparent 65%),
+    linear-gradient(180deg, var(--rt-shell-1, #101215), var(--rt-shell-0, #090a0c)) !important;
 }
 html.wh-theme-night #chat,
 html.wh-theme-night .chat-popout .window-content {
@@ -2301,4 +2313,87 @@ html #actors .wh-bestiary-open .wbo-arrow {
   background: rgba(8, 13, 20, 0.78);
   padding: 1px;
   box-sizing: border-box;
+}
+
+/* ── Откреплённое окно чата (ПКМ по вкладке Чата — Foundry v14 ApplicationV2 #chat-popout) ──
+   Foundry v14 задаёт min-height/max-height только для legacy .app.sidebar-popout, поэтому в V2
+   окно #chat-popout с height:auto схлопывает .chat-scroll (flex-basis:0%) до 0px, а 12px рама
+   Реликвария обрезает справа фиксированную ширину .chat-form (var(--sidebar-width)). */
+html body #chat-popout.application.sidebar-popout:not(.minimized):not(.minimizing):not(.maximizing) {
+  width: calc(var(--sidebar-width, 300px) + 24px);
+  min-width: calc(var(--sidebar-width, 300px) + 24px);
+  height: min(680px, 82vh);
+  min-height: 360px;
+  max-height: 90vh;
+}
+html body #chat-popout.application.sidebar-popout > .window-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 !important;
+  overflow: hidden;
+  background:
+    radial-gradient(90% 34% at 50% 0%, color-mix(in srgb, var(--cs-acc, var(--rt-rim, #b69049)) 8%, transparent), transparent 65%),
+    linear-gradient(180deg, var(--rt-shell-1, #101215), var(--rt-shell-0, #090a0c)) !important;
+}
+html.wh-theme-night body #chat-popout.application.sidebar-popout > .window-content {
+  background:
+    radial-gradient(90% 36% at 50% 0%, rgba(92, 140, 204, 0.11), transparent 64%),
+    radial-gradient(85% 28% at 50% 100%, rgba(180, 46, 56, 0.08), transparent 64%),
+    linear-gradient(180deg, #091122, #040711) !important;
+}
+html.wh-theme-chaos body #chat-popout.application.sidebar-popout > .window-content {
+  background:
+    radial-gradient(90% 36% at 50% 0%, color-mix(in srgb, var(--rt-rim, #9e683c) 11%, transparent), transparent 65%),
+    linear-gradient(180deg, var(--rt-shell-1, #130807), var(--rt-shell-0, #090404)) !important;
+}
+html body #chat-popout .chat-scroll {
+  flex: 1 1 auto;
+  min-height: 140px;
+  width: 100%;
+  overflow: hidden auto;
+}
+html body #chat-popout .chat-log {
+  width: 100%;
+  background: transparent !important;
+}
+html body #chat-popout .chat-form {
+  width: 100% !important;
+  max-width: 100%;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  padding: 4px 6px 6px !important;
+  background: var(--rt-shell-0, #08090b) !important;
+}
+html body #chat-popout #chat-controls {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 5px 4px 4px !important;
+  border-top: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 34%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rt-plate, #111316) 85%, #000), var(--rt-shell-0, #08090b)) !important;
+}
+html body #chat-popout #chat-controls button {
+  border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 34%, rgba(255, 255, 255, 0.06)) !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rt-plate, #121518) 88%, #000), var(--rt-well, #07080a)) !important;
+  color: var(--rt-bone, #dcd1bc) !important;
+  border-radius: 2px !important;
+}
+html body #chat-popout #chat-controls button:hover {
+  border-color: var(--rt-rim, #b69049) !important;
+  color: var(--rt-title, #f3e6c8) !important;
+}
+html body #chat-popout #chat-controls button:is(.active, [aria-pressed="true"]) {
+  border-color: var(--rt-rim-hi, #e8ca82) !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rt-rim, #b69049) 24%, var(--rt-plate, #121518)), var(--rt-well, #07080a)) !important;
+  color: var(--rt-title, #f3e6c8) !important;
+}
+html body #chat-popout #chat-message {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rt-well, #07080a) 92%, #000), color-mix(in srgb, var(--rt-plate, #121518) 60%, #000)) !important;
+  color: var(--rt-title, #f0e4c8) !important;
+  border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 38%, rgba(255, 255, 255, 0.06)) !important;
+  border-radius: 2px !important;
 }

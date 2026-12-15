@@ -24,6 +24,7 @@ import { isHelmetModSuppressed } from "../../../constants/power-armour-history.m
 import { itemHasMech } from "../../../constants/mech-slugs.mjs";
 import { evaluatePsyEffects } from "../../../combat/psy-effects.mjs";
 import { evaluateTechEffects } from "../../../combat/tech-effects.mjs";
+import { isItemWorn } from "../../../helpers/utils.mjs";
 import { _getFlag, _findItem, _hasChaosPatron } from "./predicates.mjs";
 
 export function collectCharacterModifiers(ctx) {
@@ -64,6 +65,9 @@ export function collectCharacterModifiers(ctx) {
   let itemReactionsMod = 0;
   const sustainedSelfPowers = [];
   const sustainedTechPowers = [];
+  const sustainedPsyPreEvals = new Map();
+  const sustainedTechPreEvals = new Map();
+  let preCharTotals = null;
   const corValNow = Number(system.corruption?.value) || 0;
   const saintSuppressed = corValNow > 0 || !!_getFlag(actor, "warhammer-dbc", "saintSuppressed");
   const omenSuppressed  = corValNow > 20 || !!_getFlag(actor, "warhammer-dbc", "omenFrozen");
@@ -248,6 +252,7 @@ export function collectCharacterModifiers(ctx) {
       for (const cb of pev.charValueBonuses) {
         traitCharValueBonus[cb.stat] = (traitCharValueBonus[cb.stat] || 0) + cb.value;
       }
+      sustainedPsyPreEvals.set(item, pev);
       sustainedSelfPowers.push(item);
       continue;
     }
@@ -257,6 +262,7 @@ export function collectCharacterModifiers(ctx) {
     if (t === "techPower") {
       if ((item.system?.effects?.targetScope || "self") === "enemies") continue;
       if (!_techPreActorView) {
+        preCharTotals = {};
         _techPreActorView = {
           system: {
             ...system,
@@ -269,6 +275,7 @@ export function collectCharacterModifiers(ctx) {
                 const rawTot  = baseVal > 0
                   ? Math.min(ck === "inf" ? 999 : 100, Math.max(0, baseVal + advVal + impVal + drugVal))
                   : (Number(cObj?.total ?? cObj?.value) || 0);
+                preCharTotals[ck] = rawTot;
                 return [ck, { ...(cObj || {}), total: rawTot, bonus: preCharBonuses[ck] ?? 0 }];
               })
             )
@@ -294,6 +301,7 @@ export function collectCharacterModifiers(ctx) {
       if (e.apBody) traitArmorLoc.body += Number(e.apBody) || 0;
       if (e.apArms) { traitArmorLoc.leftArm += Number(e.apArms) || 0; traitArmorLoc.rightArm += Number(e.apArms) || 0; }
       if (e.apLegs) { traitArmorLoc.leftLeg += Number(e.apLegs) || 0; traitArmorLoc.rightLeg += Number(e.apLegs) || 0; }
+      sustainedTechPreEvals.set(item, tev);
       sustainedTechPowers.push(item);
       continue;
     }
@@ -514,13 +522,13 @@ export function collectCharacterModifiers(ctx) {
     system.haemActive = null;
   }
 
-  // ── Клонирующее Поле и Голо-Поле Эльдар (оба проверяют worn !== false && equipped !== false) ─
+  // ── Клонирующее Поле и Голо-Поле Эльдар (учитывают LooseStringField "false" через isItemWorn) ─
   {
-    const cf = items.find(i => itemHasMech(i, "clone-field") && i.system?.worn !== false && i.system?.equipped !== false);
+    const cf = items.find(i => itemHasMech(i, "clone-field") && isItemWorn(i) && i.system?.equipped !== false);
     system.cloneField = cf
       ? cloneFieldTier(cf.system?.availability ?? 2, cf.system?.quality)
       : null;
-    const hf = items.find(i => itemHasMech(i, "holo-field") && i.system?.worn !== false && i.system?.equipped !== false);
+    const hf = items.find(i => itemHasMech(i, "holo-field") && isItemWorn(i) && i.system?.equipped !== false);
     system.holoField = hf ? { dodgeBonus: 20, rangedPenalty: -20, name: hf.name } : null;
   }
 
@@ -620,6 +628,9 @@ export function collectCharacterModifiers(ctx) {
     itemReactionsMod,
     sustainedSelfPowers,
     sustainedTechPowers,
+    sustainedPsyPreEvals,
+    sustainedTechPreEvals,
+    preCharTotals,
     diseaseAcrobaticsMod,
     diseaseApAllPenalty,
     hrAstartes

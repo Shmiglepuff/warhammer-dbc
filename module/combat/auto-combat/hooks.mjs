@@ -18,7 +18,7 @@ const _resWriteQueues = new Map();
 function _enqueueMsgResolution(messageId, fn) {
   const prev = _resWriteQueues.get(messageId) || Promise.resolve();
   const next = prev.then(fn, fn);
-  const cleanup = next.finally(() => {
+  const cleanup = next.catch(() => {}).finally(() => {
     if (_resWriteQueues.get(messageId) === cleanup) _resWriteQueues.delete(messageId);
   });
   _resWriteQueues.set(messageId, cleanup);

@@ -92,11 +92,14 @@ export class WarhammerHordeSheet extends WhActorSheetBase {
 
     // Портрет отряда: выбор изображения через файл-пикер.
     el.querySelector(".horde-portrait")?.addEventListener("click", () => {
-      new FilePicker({
+      const FP = foundry.applications?.apps?.FilePicker?.implementation ?? FilePicker;
+      const fp = new FP({
         type: "image",
         current: this.actor.img || "",
         callback: path => this.actor.update({ img: path })
-      }).render(true);
+      });
+      if (typeof fp.browse === "function") fp.browse();
+      else fp.render({ force: true });
     });
 
     // Бросок характеристики (d100 vs total).

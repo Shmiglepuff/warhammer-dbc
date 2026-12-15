@@ -7,7 +7,8 @@ import {
   newPage, newPageFolder, newCogAction, getCogOwnerIds,
   MAX_PAGE_FOLDER_DEPTH, getFolderAncestors, getFolderPathLabel,
   buildFolderSelectOptions, isFolderDescendant,
-  movePageInFolder, assignPageFolder, reparentFolder, deletePageFolder
+  movePageInFolder, moveFolderInParent, reorderFolderRelative,
+  assignPageFolder, reparentFolder, deletePageFolder
 } from "./model.mjs";
 
 const FP = () => foundry.applications?.apps?.FilePicker?.implementation || globalThis.FilePicker;
@@ -41,7 +42,7 @@ export async function openFolderDialog(app, { mode = "create", folder = null, de
     ...opts.map(o => `<option value="${esc(o.id)}"${o.id === initParent ? " selected" : ""}>${esc(o.pathLabel)}</option>`)
   ].join("");
   const res = await foundry.applications.api.DialogV2.prompt({
-    classes: ["warhammer-dbc"],
+    classes: ["warhammer-dbc", "wh-holo"],
     window: { title: isEdit ? "Настроить папку" : (initParent ? "Новая подпапка" : "Новая папка") },
     content: `<div class="cog-dlg">
       <label>Название папки<input name="fn" value="${esc(initName)}" placeholder="напр. Архивы, Логи, Секреты…" autofocus/></label>
@@ -151,7 +152,7 @@ export async function openLinkDialog(app, ta, page, s, e) {
   const hasSel = sel.length > 0;
   const opts = app.draft.pages.map(p => `<option value="${esc(p.id)}">${esc(pageOptionLabel(app.draft, p))}</option>`).join("");
   const res = await foundry.applications.api.DialogV2.prompt({
-    classes: ["warhammer-dbc"],
+    classes: ["warhammer-dbc", "wh-holo"],
     window: { title: "Вставить ссылку на страницу" },
     content: `<div class="cog-dlg">
       ${hasSel ? "" : `<label>Текст ссылки в консоли<input name="lbl" placeholder="напр. [1] АРХИВ" autofocus/></label>`}
@@ -184,7 +185,7 @@ export async function openLinkDialog(app, ta, page, s, e) {
 export async function openPasswordDialog(app, page) {
   const opts = app.draft.pages.map(p => `<option value="${esc(p.id)}">${esc(pageOptionLabel(app.draft, p))}</option>`).join("");
   const res = await foundry.applications.api.DialogV2.prompt({
-    classes: ["warhammer-dbc"],
+    classes: ["warhammer-dbc", "wh-holo"],
     window: { title: "Пароль / скрытая команда" },
     content: `<div class="cog-dlg"><label>Пароль / команда<input name="pw" placeholder="напр. ADMIN2847" autofocus/></label>`
       + `<label>Переход на страницу<select name="tgt">${opts}</select></label>`
@@ -346,7 +347,7 @@ export function wireEditListeners(app, el, rerender) {
     const f = (d.folders || []).find(x => x.id === b.dataset.delfolder);
     if (!f) return;
     const ok = await foundry.applications.api.DialogV2.confirm({
-      classes: ["warhammer-dbc"],
+      classes: ["warhammer-dbc", "wh-holo"],
       window: { title: "Удалить папку?" },
       content: `<p>Удалить папку «<b>${esc(f.name)}</b>»? Все страницы и подпапки внутри перенесутся на уровень выше.</p>`,
       rejectClose: false
@@ -375,8 +376,13 @@ export function wireEditListeners(app, el, rerender) {
     rerender();
   });
 
-  // Drag & Drop страниц и папок в любую папку, подпапку или в корень
+  // Drag & Drop страниц и папок: перестановка выше/ниже (край строки) и вложение (середина строки или корень)
   let activeDrag = null;
+  const clearDropClasses = () => {
+    el.querySelectorAll(".drop-hover, .drop-before, .drop-after").forEach(n => {
+      n.classList.remove("drop-hover", "drop-before", "drop-after");
+    });
+  };
   el.querySelectorAll("[data-drag-kind][data-drag-id]").forEach(row => {
     row.addEventListener("dragstart", ev => {
       activeDrag = { kind: row.dataset.dragKind, id: row.dataset.dragId };
@@ -389,51 +395,111 @@ export function wireEditListeners(app, el, rerender) {
       activeDrag = null;
       row.classList.remove("is-dragging");
       el.querySelector(".cge-sidebar")?.classList.remove("is-dnd");
-      el.querySelectorAll(".drop-hover").forEach(n => n.classList.remove("drop-hover"));
+      clearDropClasses();
     });
   });
   el.querySelectorAll("[data-drop-folder]").forEach(zone => {
     const targetFid = zone.dataset.dropFolder || "";
-    const canDrop = () => {
-      if (!activeDrag) return false;
-      if (activeDrag.kind === "folder") {
-        if (targetFid && isFolderDescendant(d.folders, targetFid, activeDrag.id)) return false;
+    const isFolderRow = zone.classList.contains("cge-folderitem");
+    const resolveFolderDropMode = (ev) => {
+      if (!activeDrag || activeDrag.kind !== "folder") return null;
+      if (!targetFid) {
         const cur = (d.folders || []).find(f => f.id === activeDrag.id);
-        return cur ? (cur.parentId || "") !== targetFid : false;
+        return cur ? ((cur.parentId || "") !== "" ? "into" : "root-top") : null;
       }
-      if (activeDrag.kind === "page") {
-        const cur = (d.pages || []).find(p => p.id === activeDrag.id);
-        return cur ? (cur.folderId || "") !== targetFid : false;
+      if (activeDrag.id === targetFid) return null;
+      if (isFolderDescendant(d.folders, targetFid, activeDrag.id)) return null;
+      if (isFolderRow && ev) {
+        const rect = zone.getBoundingClientRect();
+        const relY = (ev.clientY - rect.top) / Math.max(1, rect.height);
+        if (relY < 0.28) return "before";
+        if (relY > 0.72) return "after";
       }
-      return false;
+      const cur = (d.folders || []).find(f => f.id === activeDrag.id);
+      if (cur && (cur.parentId || "") === targetFid) {
+        if (isFolderRow && ev) {
+          const rect = zone.getBoundingClientRect();
+          return (ev.clientY - rect.top) < rect.height * 0.5 ? "before" : "after";
+        }
+        return null;
+      }
+      return "into";
+    };
+    const canDropPage = () => {
+      if (!activeDrag || activeDrag.kind !== "page") return false;
+      const cur = (d.pages || []).find(p => p.id === activeDrag.id);
+      return cur ? (cur.folderId || "") !== targetFid : false;
     };
     zone.addEventListener("dragover", ev => {
-      if (!canDrop()) return;
-      ev.preventDefault();
-      if (ev.dataTransfer) ev.dataTransfer.dropEffect = "move";
-      zone.classList.add("drop-hover");
+      if (!activeDrag) return;
+      if (activeDrag.kind === "page") {
+        if (!canDropPage()) return;
+        ev.preventDefault();
+        if (ev.dataTransfer) ev.dataTransfer.dropEffect = "move";
+        zone.classList.add("drop-hover");
+        return;
+      }
+      if (activeDrag.kind === "folder") {
+        const mode = resolveFolderDropMode(ev);
+        if (!mode) return;
+        ev.preventDefault();
+        if (ev.dataTransfer) ev.dataTransfer.dropEffect = "move";
+        zone.classList.toggle("drop-before", mode === "before");
+        zone.classList.toggle("drop-after", mode === "after");
+        zone.classList.toggle("drop-hover", mode === "into" || mode === "root-top");
+      }
     });
     zone.addEventListener("dragleave", ev => {
-      if (!zone.contains(ev.relatedTarget)) zone.classList.remove("drop-hover");
+      if (!zone.contains(ev.relatedTarget)) zone.classList.remove("drop-hover", "drop-before", "drop-after");
     });
     zone.addEventListener("drop", ev => {
-      zone.classList.remove("drop-hover");
+      zone.classList.remove("drop-hover", "drop-before", "drop-after");
       if (!activeDrag) {
         const raw = ev.dataTransfer?.getData("text/plain") || "";
         const [kind, id] = raw.split(":");
         if ((kind === "page" || kind === "folder") && id) activeDrag = { kind, id };
       }
-      if (!canDrop()) return;
-      ev.preventDefault();
-      ev.stopPropagation();
-      const drag = activeDrag;
-      activeDrag = null;
-      if (drag.kind === "page") {
+      if (!activeDrag) return;
+      if (activeDrag.kind === "page") {
+        if (!canDropPage()) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        const drag = activeDrag;
+        activeDrag = null;
         if (assignPageFolder(d, drag.id, targetFid)) {
           expandFolderChain(app, d, targetFid);
           rerender();
         }
-      } else if (drag.kind === "folder") {
+        return;
+      }
+      if (activeDrag.kind === "folder") {
+        const mode = resolveFolderDropMode(ev);
+        if (!mode) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        const drag = activeDrag;
+        activeDrag = null;
+        if (mode === "before" || mode === "after") {
+          const res = reorderFolderRelative(d, drag.id, targetFid, mode);
+          if (!res.ok) {
+            ui.notifications?.warn?.(res.reason === "depth"
+              ? `Достигнута максимальная глубина вложенности (${MAX_PAGE_FOLDER_DEPTH}).`
+              : "Нельзя переместить папку сюда.");
+            return;
+          }
+          expandFolderChain(app, d, res.parentId);
+          rerender();
+          return;
+        }
+        if (mode === "root-top") {
+          const idx = (d.folders || []).findIndex(f => f?.id === drag.id);
+          if (idx > 0) {
+            const [item] = d.folders.splice(idx, 1);
+            d.folders.unshift(item);
+            rerender();
+          }
+          return;
+        }
         const res = reparentFolder(d, drag.id, targetFid);
         if (!res.ok) {
           ui.notifications?.warn?.(res.reason === "depth"
@@ -483,6 +549,11 @@ export function wireEditListeners(app, el, rerender) {
   };
   el.querySelectorAll("[data-moveup]").forEach(b => b.addEventListener("click", ev => { ev.stopPropagation(); movePage(b.dataset.moveup, -1); }));
   el.querySelectorAll("[data-movedown]").forEach(b => b.addEventListener("click", ev => { ev.stopPropagation(); movePage(b.dataset.movedown, +1); }));
+  const moveFolder = (id, dir) => {
+    if (moveFolderInParent(d, id, dir)) rerender();
+  };
+  el.querySelectorAll("[data-movefolder-up]").forEach(b => b.addEventListener("click", ev => { ev.stopPropagation(); moveFolder(b.dataset.movefolderUp, -1); }));
+  el.querySelectorAll("[data-movefolder-down]").forEach(b => b.addEventListener("click", ev => { ev.stopPropagation(); moveFolder(b.dataset.movefolderDown, +1); }));
   el.querySelector("[data-act=setstart]")?.addEventListener("click", () => {
     if (app.selectedPageId) { d.startPage = app.selectedPageId; rerender(); }
   });

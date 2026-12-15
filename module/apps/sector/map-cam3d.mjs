@@ -4,7 +4,7 @@
 import { atlasSize, fitViewRect, maxZoomW } from "./atlas-geometry.mjs";
 
 const DEG = Math.PI / 180;
-export const MIN_PITCH = 22 * DEG;
+export const MIN_PITCH = 16 * DEG;
 export const MAX_PITCH = 89.4 * DEG;
 export const FOV_Y = 42 * DEG;
 
@@ -166,7 +166,7 @@ export class HololithCamera {
     this.vh = Math.max(120, Number(vh) || 720);
     const aspect = this.vw / this.vh;
     const fitMax = Math.max(h / (2 * this.tanHalfY), w / (2 * this.tanHalfY * aspect));
-    this.minDist = Math.max(360, Math.round(Math.min(w, h) * 0.28));
+    this.minDist = Math.max(200, Math.min(420, Math.round(Math.min(w, h) * 0.17)));
     this.maxDist = Math.max(this.minDist * 3.4, Math.min(maxZoomW(A) * 0.86, Math.round(fitMax * 1.48)));
     this.clampBounds();
     this.updateMatrices();
@@ -217,14 +217,18 @@ export class HololithCamera {
     this.dirty = false;
   }
 
-  /** Проецирует 3D-точку `(wx, wy, wz)` в CSS-пиксели экрана. */
-  projectWorld(wx, wy, wz) {
+  /** Проецирует 3D-точку `(wx, wy, wz)` в CSS-пиксели экрана (опционально пишет в scratch-объект `out`). */
+  projectWorld(wx, wy, wz, out = null) {
     const m = this.viewProj;
     const cx = m[0] * wx + m[4] * wy + m[8]  * wz + m[12];
     const cy = m[1] * wx + m[5] * wy + m[9]  * wz + m[13];
     const cz = m[2] * wx + m[6] * wy + m[10] * wz + m[14];
     const cw = m[3] * wx + m[7] * wy + m[11] * wz + m[15];
-    if (cw <= 1e-4) return { x: -9999, y: -9999, depth: cw, ndcZ: 2, visible: false, scale: 0 };
+    const res = out || { x: 0, y: 0, depth: 0, ndcZ: 0, visible: false, scale: 0 };
+    if (cw <= 1e-4) {
+      res.x = -9999; res.y = -9999; res.depth = cw; res.ndcZ = 2; res.visible = false; res.scale = 0;
+      return res;
+    }
     const invW = 1 / cw;
     const ndcX = cx * invW;
     const ndcY = cy * invW;
@@ -233,12 +237,13 @@ export class HololithCamera {
     const y = (0.5 - ndcY * 0.5) * this.vh;
     const scale = this.vh / (2 * this.tanHalfY * cw);
     const visible = ndcZ >= -1.05 && ndcZ <= 1.05 && x > -220 && x < this.vw + 220 && y > -180 && y < this.vh + 180;
-    return { x, y, depth: cw, ndcZ, visible, scale };
+    res.x = x; res.y = y; res.depth = cw; res.ndcZ = ndcZ; res.visible = visible; res.scale = scale;
+    return res;
   }
 
   /** Проецирует 2D-точку атласа `[ax, ay]` (на плоскости `y = wy`) в CSS-пиксели. */
-  projectAtlas(ax, ay, wy = 0) {
-    return this.projectWorld(ax - this.cw * 0.5, wy, ay - this.ch * 0.5);
+  projectAtlas(ax, ay, wy = 0, out = null) {
+    return this.projectWorld(ax - this.cw * 0.5, wy, ay - this.ch * 0.5, out);
   }
 
   /** Точное пересечение экранного луча `(sx, sy)` с галактической плоскостью `y = 0` → `[wx, wz]`. */
@@ -400,19 +405,28 @@ export class HololithCamera {
     this.updateMatrices();
   }
 
-  /** Плавный, жёстко ограниченный зум к курсору `(sx, sy)` через целевую дистанцию (без разгона в бесконечность). */
+  /** Плавный, предсказуемый зум к курсору `(sx, sy)` с мгновенной сменой направления и без залипания на краях. */
   impulseZoom(deltaY, sx, sy, deltaMode = 0) {
     this.cancelFly();
     let dy = Number(deltaY) || 0;
     if (!dy) return;
     if (deltaMode === 1) dy *= 28;
     else if (deltaMode === 2) dy *= 160;
-    // Мягкий предсказуемый шаг (~14% за один щелчок колеса, без взрывного накопления)
     const norm = clamp(dy, -120, 120);
-    const stepFactor = Math.pow(1.00135, norm);
-    const baseDist = Number.isFinite(this.targetDist) ? this.targetDist : this.dist;
-    const nextTarget = clamp(baseDist * stepFactor, this.minDist, this.maxDist);
+    const stepFactor = Math.pow(1.00145, norm);
+    const reverse = (norm > 0 && this.targetDist < this.dist) || (norm < 0 && this.targetDist > this.dist);
+    const baseDist = (!reverse && Number.isFinite(this.targetDist)) ? this.targetDist : this.dist;
+    const nextTarget = clamp(
+      clamp(baseDist * stepFactor, this.dist * 0.55, this.dist * 1.75),
+      this.minDist,
+      this.maxDist
+    );
     this.targetDist = nextTarget;
+    if (Math.abs(nextTarget - this.dist) < 0.05) {
+      this.zoomVel = 0;
+      this.zoomAnchor = null;
+      return;
+    }
     this.zoomVel = (nextTarget - this.dist) / Math.max(1, this.dist);
 
     if (norm < 0 && Number.isFinite(sx) && Number.isFinite(sy)) {
@@ -460,13 +474,18 @@ export class HololithCamera {
     }
 
     let moved = false;
-    // Плавное экспоненциальное дотягивание к targetDist (гарантированно без перелёта и разгона)
+    // Плавное экспоненциальное дотягивание к targetDist (гарантированно сходится на любой герцовке 60–240 Гц)
     const distDiff = this.targetDist - this.dist;
-    if (Math.abs(distDiff) > 0.35) {
-      const k = 1 - Math.exp(-15 * dt);
+    if (Math.abs(distDiff) > 0.45) {
+      const k = 1 - Math.exp(-22 * dt);
       const prevDist = this.dist;
       const nextDist = clamp(this.dist + distDiff * k, this.minDist, this.maxDist);
-      if (Math.abs(nextDist - prevDist) > 0.05) {
+      if (Math.abs(nextDist - prevDist) <= 0.01) {
+        this.dist = clamp(this.targetDist, this.minDist, this.maxDist);
+        this.zoomVel = 0;
+        this.zoomAnchor = null;
+        moved = true;
+      } else {
         const zoomingOut = nextDist > prevDist;
         this.dist = nextDist;
         this.updateMatrices();
@@ -487,10 +506,10 @@ export class HololithCamera {
           this.tx *= (1 - pull);
           this.tz *= (1 - pull);
         }
+        this.zoomVel = (this.targetDist - this.dist) / Math.max(1, this.dist);
         moved = true;
       }
-      this.zoomVel = (this.targetDist - this.dist) / Math.max(1, this.dist);
-    } else if (this.dist !== this.targetDist || this.zoomVel !== 0) {
+    } else if (this.dist !== this.targetDist || this.zoomVel !== 0 || this.zoomAnchor) {
       this.dist = clamp(this.targetDist, this.minDist, this.maxDist);
       this.zoomVel = 0;
       this.zoomAnchor = null;

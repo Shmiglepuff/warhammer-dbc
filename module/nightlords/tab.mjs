@@ -33,10 +33,17 @@ function wireNightTab(app, root, actor, NL) {
     c.scrollIntoView({ block: "nearest", behavior: "smooth" });
     c.classList.remove("flash"); void c.offsetWidth; c.classList.add("flash");
   }));
-  const on = (sel, fn) => root.querySelectorAll(sel).forEach(el => el.addEventListener("click", ev => {
+  const on = (sel, fn) => root.querySelectorAll(sel).forEach(el => el.addEventListener("click", async ev => {
     ev.preventDefault();
-    if (el.disabled || el.hasAttribute("disabled") || !editable) return;
-    fn(el.dataset, el);
+    if (el.disabled || el.hasAttribute("disabled") || el.dataset.busy === "1" || !editable) return;
+    el.dataset.busy = "1";
+    try {
+      await fn(el.dataset, el);
+    } catch (err) {
+      console.error("Warhammer DBC | nightlords tab action:", err);
+    } finally {
+      delete el.dataset.busy;
+    }
   }));
   if (!editable) root.querySelectorAll("button, input, select").forEach(el => { el.disabled = true; });
 

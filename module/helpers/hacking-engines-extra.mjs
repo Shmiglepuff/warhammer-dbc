@@ -10,35 +10,7 @@ import {
   HACK_CIPHER_PHRASES,
   HACK_WIRE_COLORS
 } from "../constants/hacking-extended.mjs";
-
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-
-function makeRng(seed = null) {
-  if (seed === null || seed === undefined) return Math.random;
-  let t = (Number(seed) >>> 0) || 0x6d2b79f5;
-  return () => {
-    t = (t + 0x6d2b79f5) | 0;
-    let r = Math.imul(t ^ (t >>> 15), 1 | t);
-    r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
-    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
-  };
-}
-const pickOne = (rng, arr) => arr[Math.floor(rng() * arr.length)];
-function shuffle(rng, arr) {
-  const out = [...arr];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
-}
-
-function applyTime(autoSec, custom) {
-  if (custom?.noTimer) return 0;
-  if (custom?.timeSec > 0) return custom.timeSec;
-  const scale = Number(custom?.timeScale) > 0 ? Number(custom.timeScale) : 1;
-  return clamp(Math.round(autoSec * scale), 20, 600);
-}
+import { applyTime, clamp, makeRng, pickOne, shuffle } from "./hacking/rng.mjs";
 
 // ── 17. РАЗВОДКА ПРОВОДОВ (ПЛАНАРНЫЕ НЕПЕРЕСЕКАЮЩИЕСЯ КАБЕЛИ) ────────────────
 
@@ -149,7 +121,7 @@ export function generateWiresPuzzle({ level = 5, assist = null, seed = null, cus
     solutionPath: seg
   }));
 
-  const timeSec = applyTime(Math.round((42 + pairCount * 10 + size * 3) * (assist?.timeMult || 1)), custom);
+  const timeSec = applyTime(Math.round((42 + pairCount * 10 + size * 3) * (assist?.timeMult || 1)), custom, 20);
 
   return {
     kind: "wires",
@@ -282,7 +254,7 @@ export function generateCipherPuzzle({ level = 5, assist = null, seed = null, cu
 
   const letterCount = tokens.filter(t => !t.isSpace).length;
   const maxMistakes = custom?.maxMistakes || clamp(Math.max(2, 5 - Math.floor(lv / 3)) + (assist?.extraAttempts || 0), 1, 7);
-  const timeSec = applyTime(Math.round((40 + letterCount * 7 + hiddenSet.size * 8) * (assist?.timeMult || 1)), custom);
+  const timeSec = applyTime(Math.round((40 + letterCount * 7 + hiddenSet.size * 8) * (assist?.timeMult || 1)), custom, 20);
 
   return {
     kind: "cipher",

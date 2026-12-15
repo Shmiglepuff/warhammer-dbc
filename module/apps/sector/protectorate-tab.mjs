@@ -3,7 +3,6 @@
 // ════════════════════════════════════════════════════════════════════════
 
 import { canManageProtectorate } from "../protectorate/state.mjs";
-import { openPlanetContextMenu } from "../protectorate/planet-menu.mjs";
 import { captureScroll } from "../../helpers/scroll-keeper.mjs";
 import {
   D, CB, setOpenFlag, mergedProtectorateAtlas, isProtectorateEnabled,
@@ -83,10 +82,15 @@ export async function handleProtSubmit(form) {
   if (_protUI) await _protUI.handleProtectorateSubmit(form, D, () => CB.refresh());
 }
 
-/** Контекстное меню планеты Протектората (`[data-pactor]`). */
+/** Контекстное меню планеты Протектората (`[data-pactor]`) с ленивой загрузкой. */
 export function handleProtContextMenu(ev, pl) {
   ev.preventDefault();
-  if (canManageProtectorate()) openPlanetContextMenu(ev, pl.dataset.pactor, pl.dataset.pitem, () => CB.refresh());
+  if (!canManageProtectorate()) return;
+  const actorId = pl?.dataset?.pactor;
+  const itemId = pl?.dataset?.pitem;
+  import("../protectorate/planet-menu.mjs")
+    .then(m => m.openPlanetContextMenu?.(ev, actorId, itemId, () => CB.refresh()))
+    .catch(err => console.warn("warhammer-dbc | lazy planet menu:", err));
 }
 
 /** Снабжение или ремонт корабля у системы Протектората с карты. */

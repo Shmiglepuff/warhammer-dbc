@@ -9,7 +9,11 @@ import { setWorldSetting, broadcast } from "./sockets.mjs";
 const BaseApp = makeAppBase();
 const CLOCKS_SETTING = "gmcProgressClocks";
 const CLOCK_COLORS = {
-  gold: "#d8b45a", crimson: "#c93838", warp: "#9b59d0", emerald: "#3bb26f", steel: "#5da0c9"
+  gold: "var(--cs-rim-hi, #d8b45a)",
+  crimson: "var(--wh-fail, #c93838)",
+  warp: "#9b59d0",
+  emerald: "var(--wh-ok, #3bb26f)",
+  steel: "#5da0c9"
 };
 
 /** Сгенерировать чистый SVG-циферблат часов (4..12 сегментов). */
@@ -18,7 +22,7 @@ export function buildClockSvg(segments = 6, filled = 0, colorKey = "gold") {
   const f = Math.max(0, Math.min(n, Math.round(Number(filled) || 0)));
   const fillCol = CLOCK_COLORS[colorKey] || CLOCK_COLORS.gold;
   const cx = 18; const cy = 18; const r = 15;
-  let paths = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#0c1017" stroke="rgba(226,197,126,0.55)" stroke-width="1.3"/>`;
+  let paths = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="var(--cs-bg-0, #0c1017)" stroke="var(--cs-line, rgba(226,197,126,0.55))" stroke-width="1.3"/>`;
   for (let i = 0; i < n; i++) {
     const a0 = (-Math.PI / 2) + (i * 2 * Math.PI) / n;
     const a1 = (-Math.PI / 2) + ((i + 1) * 2 * Math.PI) / n;
@@ -28,7 +32,7 @@ export function buildClockSvg(segments = 6, filled = 0, colorKey = "gold") {
     const y1 = (cy + r * Math.sin(a1)).toFixed(2);
     const large = (a1 - a0) > Math.PI ? 1 : 0;
     const active = i < f;
-    paths += `<path d="M ${cx} ${cy} L ${x0} ${y0} A ${r} ${r} 0 ${large} 1 ${x1} ${y1} Z" fill="${active ? fillCol : "transparent"}" fill-opacity="${active ? "0.88" : "0"}" stroke="rgba(226,197,126,0.55)" stroke-width="1"/>`;
+    paths += `<path d="M ${cx} ${cy} L ${x0} ${y0} A ${r} ${r} 0 ${large} 1 ${x1} ${y1} Z" fill="${active ? fillCol : "transparent"}" fill-opacity="${active ? "0.88" : "0"}" stroke="var(--cs-line, rgba(226,197,126,0.55))" stroke-width="1"/>`;
   }
   return `<svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">${paths}</svg>`;
 }

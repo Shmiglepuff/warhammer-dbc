@@ -83,10 +83,11 @@ export class PowersCreationMixin {
         const grant = old.getFlag("warhammer-dbc", "creationNavigatorGrant");
         const previous = Number(grant?.testMod) || 0;
         if (grant && previous !== testMod) {
-          pendingUpdates.push(old.update({
+          pendingUpdates.push({
+            _id: old.id,
             "system.testMod": (Number(old.system.testMod) || 0) + testMod - previous,
             "flags.warhammer-dbc.creationNavigatorGrant.testMod": testMod
-          }));
+          });
         }
         continue;
       }
@@ -103,7 +104,7 @@ export class PowersCreationMixin {
       data.push(itemData);
       existing.set(doc.name, null);
     }
-    if (pendingUpdates.length) await Promise.all(pendingUpdates);
+    if (pendingUpdates.length) await this.actor.updateEmbeddedDocuments("Item", pendingUpdates);
     return data.length ? (await this.actor.createEmbeddedDocuments("Item", data)).length : 0;
   }
 

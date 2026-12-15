@@ -98,7 +98,7 @@ async function runSingleHandAttack(actor, weapon, handPenalty, extraMod, handLab
       if (myTok?.center && tgt.center) {
         const measured = globalThis.canvas.grid.measurePath([myTok.center, tgt.center]);
         const dist = Number(measured?.distance) || 0;
-        const maxRng = effectiveRange(weapon, modFx, loadedAmmo, actor);
+        const maxRng = Number(effectiveRange(actor, weapon, modFx)?.eff) || 0;
         if (dist > 0 && maxRng > 0) {
           if (dist <= 3) { pointBlank = true; shortRange = true; rangeMod = 30; }
           else if (dist <= maxRng / 2) { shortRange = true; rangeMod = 10; }

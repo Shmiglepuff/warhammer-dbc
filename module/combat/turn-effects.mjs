@@ -33,6 +33,7 @@ import { _hasChaosPatron } from "../data/derived/character/predicates.mjs";
 import { addAblativeLayer, getAblativeLayers } from "../automation/combat/ablative-undo.mjs";
 import {
   resolveStuffOfNightmares,
+  resolveFrenzyStunClear,
   resolveUndyingStatus,
   resolveRegenerationTick,
   actorHasUndying,
@@ -430,14 +431,18 @@ export function registerTurnEffects() {
         const stuffStart = (autoTurnOn && isCharLike)
           ? await resolveStuffOfNightmares(nextC.actor, { round: combat.round, combatant: nextC })
           : null;
+        const frenzyClear = (autoTurnOn && isCharLike)
+          ? await resolveFrenzyStunClear(nextC.actor, { round: combat.round, combatant: nextC })
+          : null;
         if (turnFxOn) await startOfTurn(nextC.actor);
         const regen = (autoTurnOn && isCharLike)
           ? await resolveRegenerationTick(nextC.actor, { round: combat.round, combatant: nextC })
           : null;
-        if ((stuffStart?.triggered && stuffStart.note) || (regen?.triggered && regen.note)) {
+        if ((stuffStart?.triggered && stuffStart.note) || (frenzyClear?.triggered && frenzyClear.note) || (regen?.triggered && regen.note)) {
           const lines = [];
           const rolls = [];
           if (stuffStart?.triggered && stuffStart.note) lines.push(esc(stuffStart.note));
+          if (frenzyClear?.triggered && frenzyClear.note) lines.push(esc(frenzyClear.note));
           if (regen?.triggered && regen.note) {
             lines.push(esc(regen.note));
             if (regen.rollObj) rolls.push(regen.rollObj);

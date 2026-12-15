@@ -94,6 +94,11 @@ export class WarhammerVehicleSheet extends WhActorSheetBase {
     return super.close(options);
   }
 
+  _onClose(options) {
+    this._closeCtxMenu();
+    return super._onClose?.(options);
+  }
+
   activateListeners(html) {
     super.activateListeners(html);
     const wire = (rt) => {

@@ -190,7 +190,7 @@ test("2. Миграция sigillite-talents-fix обновляет устаре�
     assert.equal(res1.actorItemsUpdated, 1);
     assert.equal(packUpdates.length, 1);
     assert.equal(actorUpdates.length, 1);
-    assert.equal(settings.get("sigilliteTalentsFix"), 1);
+    assert.equal(settings.get("sigilliteTalentsFix"), 2);
 
     // Повторный прогон идемпотентно пропускается
     const res2 = await runSigilliteTalentsFix();

@@ -74,8 +74,8 @@ export function showManifestDialog(sheet, item) {
     ? `<div class="pm-warn">${esc(sustainCheck.warning || `тPR = ${rawCurPR}: 1 непоглощаемый E/ход до 0 Ран.`)}</div>`
     : (psy.sustain ? `<div class="pm-note">тPR ${rawCurPR} = бPR ${psy.rating || 0} − ${psy.sustain} на поддержание.</div>` : "");
 
-  const availablePaths = getAvailablePsyPaths(sheet.actor);
   const isSigRunePower = Boolean(sys.sigilliteRune);
+  const availablePaths = getAvailablePsyPaths(sheet.actor, item);
   const defaultPathKey = (isSigRunePower && availablePaths.some(([k]) => k === "sigilliteRunes"))
     ? "sigilliteRunes"
     : "";
@@ -201,8 +201,9 @@ export function showManifestDialog(sheet, item) {
         <label><input id="psy-rune-fate-free" type="checkbox" checked/> Руна Судьбы: цена поддержания → 0 (на 1 манифестацию)</label>
       </div>
       <div class="pm-note pm-rune-note" style="display:none"></div>
-      <div class="pm-row pm-sig-ledger" style="display:none">
-        <label><input id="psy-sigillite-ledger" type="checkbox" ${isSigRunePower ? "checked" : ""}/> Руна Сигиллитов (<span id="pm-sig-cost-txt">спишет ${sigCostBase.baseCost} Рун</span>)</label>
+      <div class="pm-note pm-sig-ledger" style="display:none">
+        <input id="psy-sigillite-ledger" type="hidden" value="1"/>
+        Руна Сигиллитов: <b id="pm-sig-cost-txt">спишет ${sigCostBase.baseCost} Рун</b>
       </div>
       ${sigCostBase.hasPrepared ? `
       <div class="pm-row pm-sig-prepared" style="display:none">
@@ -297,7 +298,7 @@ export function showManifestDialog(sheet, item) {
             split:            parseInt(html.find("#psy-split").val(), 10) || 0,
             profileIdx:       parseIdx(html.find("#psy-profile").val()),
             variantIdx:       parseIdx(html.find("#psy-variant").val()),
-            sigilliteLedger:   html.find("#psy-sigillite-ledger").is(":checked"),
+            sigilliteLedger:   isSigRunePower,
             sigillitePrepared: html.find("#psy-sigillite-prepared").is(":checked"),
             sigPsychofocus:    html.find("#psy-sig-focus").is(":checked"),
             sigIncantation:    html.find("#psy-sig-incantation").is(":checked"),
@@ -368,9 +369,8 @@ export function wirePsyManifestPreview(sheet, html, m, dlg = null) {
     }
     const sigRow = el.querySelector(".pm-sig-ledger");
     if (sigRow) sigRow.style.display = sigOn ? "" : "none";
-    const ledgerChecked = q("#psy-sigillite-ledger")?.checked !== false;
     const prepRow = el.querySelector(".pm-sig-prepared");
-    const prepVis = Boolean(prepRow && sigOn && ledgerChecked);
+    const prepVis = Boolean(prepRow && sigOn);
     if (prepRow) prepRow.style.display = prepVis ? "" : "none";
     const sigSubBox = el.querySelector(".pm-sig-subpaths");
     if (sigSubBox) sigSubBox.style.display = sigOn ? "" : "none";
@@ -391,11 +391,9 @@ export function wirePsyManifestPreview(sheet, html, m, dlg = null) {
     if (sigCostTxt && sigOn) {
       const prepOn = Boolean(q("#psy-sigillite-prepared")?.checked);
       const costInfo = computeSigilliteRuneCastCost(sheet.actor, m.item.system, { preparedRune: prepOn });
-      sigCostTxt.textContent = ledgerChecked
-        ? (costInfo.appliedPrepared
-          ? `спишет ${costInfo.finalCost} Рун вместо ${costInfo.baseCost} (Заготовленная Руна)`
-          : `спишет ${costInfo.baseCost} Рун`)
-        : "обычная сила — Руны не тратятся";
+      sigCostTxt.textContent = costInfo.appliedPrepared
+        ? `спишет ${costInfo.finalCost} Рун вместо ${costInfo.baseCost} (Заготовленная Руна)`
+        : `спишет ${costInfo.baseCost} Рун`;
     }
     const layoutSig = `${sigOn}|${prepVis}|${focusNoteVis}`;
     if (lastLayoutSig && layoutSig !== lastLayoutSig) dlg?.setPosition?.({ height: "auto" });

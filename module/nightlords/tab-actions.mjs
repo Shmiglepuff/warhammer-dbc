@@ -106,11 +106,18 @@ export async function killTheLight(actor) {
   const roll = await new Roll("1d100").evaluate();
   const t = evalTest(roll.total, target, testOpts(actor, isTech ? "int" : "bs"));
   const cur = sceneState().light, next = LIGHT_ORDER[Math.min(LIGHT_ORDER.length - 1, LIGHT_ORDER.indexOf(cur) + 1)];
-  if (t.success) await nightOp({ light: next, reason: `Убить Свет (${actor.name}): ${LIGHT[next].label}`, logAlways: true });
+  let applied = false;
+  if (t.success) {
+    applied = Boolean(await nightOp({ light: next, reason: `Убить Свет (${actor.name}): ${LIGHT[next].label}`, logAlways: true }));
+  }
   ChatMessage.create({
     speaker: ChatMessage.getSpeaker({ actor }), rolls: [roll],
     content: nightCard("Убить Свет",
-      `${label} → Предел <b>${target}</b>, бросок <b>${roll.total}</b>: ${t.success ? `<span class="ok">свет гаснет — ${LIGHT[cur]?.label || cur} → <b>${LIGHT[next].label}</b></span>` : `<span class="bad">промах, свет горит</span>`}`)
+      `${label} → Предел <b>${target}</b>, бросок <b>${roll.total}</b>: ${t.success
+        ? (applied
+          ? `<span class="ok">свет гаснет — ${LIGHT[cur]?.label || cur} → <b>${LIGHT[next].label}</b></span>`
+          : `<span class="ok">успех</span> (смена освещения ожидает активного ГМа)`)
+        : `<span class="bad">промах, свет горит</span>`}`)
   });
 }
 

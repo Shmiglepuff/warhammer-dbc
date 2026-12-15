@@ -200,7 +200,7 @@ Hooks.once("ready", () => {
   // Пересчитываем технику с посаженным экипажем после полной загрузки мира/сцен
   // (устраняет порядок загрузки init→ready, когда effectiveOperate был 0).
   for (const veh of _collectAllVehicles()) {
-    if (Array.isArray(veh.system?.stations) && veh.system.stations.some(s => s?.uuid || s?.actorId)) {
+    if (Array.isArray(veh.system?.stations) && veh.system.stations.some(s => s?.uuid || s?.actorUuid || s?.actorId)) {
       _reprepareVehicle(veh);
     }
   }
@@ -367,17 +367,29 @@ Hooks.once("ready", () => {
 Hooks.on("createActor", (a) => { if (a?.type === "vehicle") _invalidateVehicleCrewIndex(); });
 Hooks.on("deleteActor", (a) => { if (a?.type === "vehicle") _invalidateVehicleCrewIndex(); });
 Hooks.on("createToken", (t) => { if (t?.actor?.type === "vehicle") _invalidateVehicleCrewIndex(); });
+Hooks.on("updateToken", (t, ch) => { if (t?.actor?.type === "vehicle" && ch && "actorLink" in ch) _invalidateVehicleCrewIndex(); });
 Hooks.on("deleteToken", (t) => { if (t?.actor?.type === "vehicle") _invalidateVehicleCrewIndex(); });
 Hooks.on("canvasReady", () => _invalidateVehicleCrewIndex());
 
-// Когда обновляется водитель/пилот, пересчитываем технику, где он сидит за станцией (O(1) по индексу).
+const _refreshVehiclesForCrew = (actor) => {
+  if (!actor || !globalThis.game?.ready) return;
+  const vehicles = _vehiclesForCrewActor(actor);
+  if (!vehicles) return;
+  for (const veh of vehicles) _reprepareVehicle(veh);
+};
+
+// Когда обновляется водитель/пилот (или его броня/импланты/эффекты), пересчитываем технику (O(1) по индексу).
 Hooks.on("updateActor", (actor, changes) => {
   if (!actor || !globalThis.game?.ready) return;
   if (actor.type === "vehicle") {
     if (!changes || changes.system?.stations !== undefined) _invalidateVehicleCrewIndex();
     return;
   }
-  const vehicles = _vehiclesForCrewActor(actor);
-  if (!vehicles) return;
-  for (const veh of vehicles) _reprepareVehicle(veh);
+  _refreshVehiclesForCrew(actor);
 });
+Hooks.on("createItem", (item) => _refreshVehiclesForCrew(item?.parent));
+Hooks.on("updateItem", (item) => _refreshVehiclesForCrew(item?.parent));
+Hooks.on("deleteItem", (item) => _refreshVehiclesForCrew(item?.parent));
+Hooks.on("createActiveEffect", (ef) => _refreshVehiclesForCrew(ef?.parent));
+Hooks.on("updateActiveEffect", (ef) => _refreshVehiclesForCrew(ef?.parent));
+Hooks.on("deleteActiveEffect", (ef) => _refreshVehiclesForCrew(ef?.parent));

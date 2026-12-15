@@ -725,8 +725,8 @@ export const ShipCrewCargoDefileMixin = {
             : `<span class="roll-failure">Провал — искать команду придётся в другом месте.</span>`}</div>`, [r]);
 
     } else if (way === "convicts") {
-      const cur = Number(this.actor.system.crew?.population) || 0;
       const r = await new Roll("1d10+10").evaluate();
+      const cur = Number(this.actor.system.crew?.population) || 0;
       await this._adjustCrew({ cp: caps.cpMax - cur, cm: -r.total });
       await say("Каторжники на борту",
         `<div class="roll-outcome"><span class="roll-success">CP восстановлена до <b>${caps.cpMax}</b> бесплатно.</span></div>

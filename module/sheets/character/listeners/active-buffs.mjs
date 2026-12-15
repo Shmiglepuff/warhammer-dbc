@@ -104,7 +104,7 @@ function _openCreateEffectDialog(sheet) {
       duration,
       changes
     }]);
-    if (openSheet || presetKey === "custom") created?.sheet?.render(true);
+    if (openSheet || presetKey === "custom") created?.sheet?.render({ force: true });
   };
 
   new Dialog({
@@ -186,7 +186,7 @@ export function bindActiveBuffsUI(html) {
     btn.addEventListener("click", ev => {
       ev.preventDefault(); ev.stopPropagation();
       const ef = _resolveEffect(this.actor, { effectId: btn.dataset.effectId, parentItemId: btn.dataset.parentItemId });
-      ef?.sheet?.render(true);
+      ef?.sheet?.render({ force: true });
     });
   });
 }
@@ -271,11 +271,13 @@ export function bindActiveBuffs(html) {
         return;
       }
       try {
-        if (actorUpdates.length) await this.actor.updateEmbeddedDocuments("ActiveEffect", actorUpdates);
+        const ops = [];
+        if (actorUpdates.length) ops.push(this.actor.updateEmbeddedDocuments("ActiveEffect", actorUpdates));
         for (const { item, updates } of itemUpdates) {
-          await item.updateEmbeddedDocuments("ActiveEffect", updates);
+          ops.push(item.updateEmbeddedDocuments("ActiveEffect", updates));
         }
-        if (itemUpdates.length) this.render(false);
+        await Promise.all(ops);
+        if (itemUpdates.length) this.render({ force: false });
       } catch (err) {
         console.error("warhammer-dbc | disable all ActiveEffects:", err);
         ui.notifications?.error(`Не удалось отключить эффекты: ${err?.message || err}`);

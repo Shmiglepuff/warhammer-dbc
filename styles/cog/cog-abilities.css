@@ -327,12 +327,12 @@
   background: linear-gradient(135deg, rgba(var(--cr-ffe08a), 0.22), rgba(var(--cr-b8862a), 0.3));
   box-shadow: 0 0 8px rgba(var(--cr-ffd77a), 0.24);
 }
-.wh-cog .leng-tab.is-sig { border-color: rgba(95, 211, 154, 0.35); color: #8adbb0; }
-.wh-cog .leng-tab.is-sig:hover { border-color: #62f2a6; color: #dcffea; }
+.wh-cog .leng-tab.is-sig { border-color: color-mix(in srgb, var(--wh-ok, #5ee39a) 42%, var(--cs-line, rgba(196, 156, 78, 0.34))); color: color-mix(in srgb, var(--wh-ok, #5ee39a) 68%, var(--cs-ink, #e2d7be)); }
+.wh-cog .leng-tab.is-sig:hover { border-color: var(--wh-ok, #5ee39a); color: var(--cs-ink-hi, #f6edd6); }
 .wh-cog .leng-tab.is-sig.is-active {
-  border-color: #62f2a6; color: #e8fff2;
-  background: linear-gradient(135deg, rgba(34, 182, 110, 0.32), rgba(15, 92, 57, 0.42));
-  box-shadow: 0 0 8px rgba(98, 242, 166, 0.28);
+  border-color: var(--wh-ok, #5ee39a); color: #ffffff;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--wh-ok, #5ee39a) 26%, var(--cs-bg-1, #0c1210)), var(--cs-bg-0, #060908));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--wh-ok, #5ee39a) 32%, transparent);
 }
 .wh-cog .leng-tab-val {
   font: 700 10.5px/1 var(--cog-font-data, monospace); padding: 1px 4px; border-radius: 2px;
@@ -383,69 +383,67 @@
 .wh-cog .leng-spend-badge { display: inline-flex; align-items: center; gap: 3px; font-style: normal; font-size: .78em; font-weight: 700; padding: 1px 6px; border-radius: 3px; border: 1px solid rgba(var(--cr-ffd77a), 0.55); background: rgba(var(--cr-ffd77a), 0.16); color: var(--c-ffe9a8); white-space: nowrap; }
 .wh-cog .leng-spend:disabled { opacity: .45; cursor: not-allowed; }
 
-/* ── Магия Сигиллитов: голографическая заполняемая Печать Малкадора (Вариант А) ── */
+/* ── Магия Сигиллитов: Реликварий 7 тем + заполняемая Печать Малкадора ── */
 .wh-cog .leng-card.sig-engine-card {
-  border: 1px solid rgba(95, 211, 154, 0.44);
-  border-left: 3px solid #52e59a;
+  border: 1px solid color-mix(in srgb, var(--wh-ok, #52e59a) 46%, var(--cs-line, rgba(196, 156, 78, 0.34)));
+  border-left: 3px solid var(--wh-ok, #52e59a);
   background:
-    radial-gradient(ellipse 140px 105px at 46px 50%, rgba(82, 229, 154, 0.18), transparent 72%),
-    linear-gradient(95deg, rgba(6, 28, 18, 0.92), rgba(4, 14, 10, 0.78) 65%, rgba(8, 12, 10, 0.55));
-  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.55), 0 0 12px rgba(34, 182, 110, 0.12);
+    radial-gradient(ellipse 140px 105px at 46px 50%, color-mix(in srgb, var(--wh-ok, #52e59a) 16%, transparent), transparent 72%),
+    linear-gradient(95deg, color-mix(in srgb, var(--cs-bg-1, #0c1210) 92%, transparent), color-mix(in srgb, var(--cs-bg-0, #060908) 84%, transparent));
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.55), 0 0 12px color-mix(in srgb, var(--wh-ok, #52e59a) 12%, transparent);
 }
 .wh-cog .leng-card.sig-engine-card.is-charged {
-  border-color: rgba(var(--cr-ffd77a), 0.58);
-  border-left-color: var(--c-ffd77a);
-  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.55), 0 0 14px rgba(var(--cr-ffd77a), 0.22);
+  border-color: color-mix(in srgb, var(--cs-rim-hi, #f0d48a) 62%, transparent);
+  border-left-color: var(--cs-rim-hi, #f0d48a);
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.55), 0 0 14px var(--cs-glow, rgba(91, 240, 168, 0.24));
 }
 .wh-cog .sig-engine-grid { display: flex; align-items: stretch; gap: 12px; }
 .wh-cog .sig-seal-btn {
   flex: none; width: 68px; height: 88px; min-height: 0; padding: 5px; margin: 0; cursor: pointer;
-  display: grid; place-items: center; border-radius: 4px; position: relative;
-  border: 1px solid rgba(95, 211, 154, 0.38);
-  background:
-    repeating-linear-gradient(0deg, rgba(98, 242, 166, 0.05) 0 1px, transparent 1px 4px),
-    radial-gradient(circle at 50% 45%, rgba(28, 110, 72, 0.34), rgba(3, 12, 8, 0.94) 76%);
-  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.75);
+  display: grid; place-items: center; border-radius: 2px; position: relative;
+  border: 1px solid color-mix(in srgb, var(--wh-ok, #52e59a) 42%, var(--cs-line, rgba(196, 156, 78, 0.34)));
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--wh-ok, #52e59a) 22%, var(--cs-bg-1, #0c1210)), var(--cs-bg-0, #060908) 78%);
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.78);
   transition: border-color .18s, box-shadow .18s, transform .15s;
 }
 .wh-cog .sig-seal-btn:hover {
-  border-color: #62f2a6;
-  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.7), 0 0 12px rgba(98, 242, 166, 0.35);
+  border-color: var(--wh-ok, #62f2a6);
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.7), 0 0 12px color-mix(in srgb, var(--wh-ok, #52e59a) 35%, transparent);
   transform: translateY(-1px);
 }
 .wh-cog .sig-engine-card.is-charged .sig-seal-btn {
-  border-color: rgba(var(--cr-ffd77a), 0.65);
-  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.7), 0 0 14px rgba(var(--cr-ffd77a), 0.35);
+  border-color: color-mix(in srgb, var(--cs-rim-hi, #f0d48a) 65%, transparent);
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.7), 0 0 14px var(--cs-glow, rgba(240, 212, 138, 0.35));
 }
 .wh-cog .sig-seal-svg { width: 100%; height: 100%; overflow: visible; display: block; }
 .wh-cog .sig-seal-empty {
-  fill: rgba(14, 42, 28, 0.72);
-  stroke: rgba(98, 242, 166, 0.36);
+  fill: color-mix(in srgb, var(--cs-bg-1, #0c1210) 84%, var(--wh-ok, #52e59a));
+  stroke: color-mix(in srgb, var(--wh-ok, #62f2a6) 38%, transparent);
   stroke-width: 1.4;
 }
 .wh-cog .sig-seal-fill {
-  filter: drop-shadow(0 0 3.5px rgba(98, 242, 166, 0.62));
+  filter: drop-shadow(0 0 3.5px color-mix(in srgb, var(--wh-ok, #62f2a6) 62%, transparent));
 }
-.wh-cog .sig-seal-meniscus { fill: #e8fff2; opacity: .95; }
+.wh-cog .sig-seal-meniscus { fill: var(--cs-ink-hi, #e8fff2); opacity: .95; }
 .wh-cog .sig-seal-eye {
   fill: transparent;
-  stroke: rgba(98, 242, 166, 0.25);
+  stroke: color-mix(in srgb, var(--wh-ok, #62f2a6) 28%, transparent);
   stroke-width: 1;
   transition: fill .25s, filter .25s;
 }
 .wh-cog .sig-engine-card.is-mid .sig-seal-eye {
-  fill: rgba(210, 255, 230, 0.45);
-  filter: drop-shadow(0 0 4px rgba(98, 242, 166, 0.75));
+  fill: color-mix(in srgb, var(--wh-ok, #62f2a6) 45%, var(--cs-ink-hi, #ffffff));
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--wh-ok, #62f2a6) 75%, transparent));
 }
 .wh-cog .sig-engine-card.is-full .sig-seal-eye {
-  fill: #e8fff2;
-  filter: drop-shadow(0 0 6px rgba(154, 255, 204, 0.95));
+  fill: var(--cs-ink-hi, #e8fff2);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--wh-ok, #62f2a6) 95%, transparent));
   animation: sigEyePulse 2.6s ease-in-out infinite;
 }
 .wh-cog .sig-engine-card.is-charged .sig-seal-eye {
-  fill: var(--c-ffe9a8);
-  stroke: var(--c-ffd77a);
-  filter: drop-shadow(0 0 6px rgba(var(--cr-ffd77a), 0.95));
+  fill: var(--cs-rim-hi, #f0d48a);
+  stroke: var(--cs-rim, #c49c4e);
+  filter: drop-shadow(0 0 6px var(--cs-glow, rgba(240, 212, 138, 0.95)));
   animation: sigEyePulse 1.8s ease-in-out infinite;
 }
 @keyframes sigEyePulse {
@@ -458,51 +456,129 @@
 }
 .wh-cog .sig-engine-body { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
 .wh-cog .sig-engine-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.wh-cog .sig-engine-card .leng-title small { color: #7ad8a8; }
-.wh-cog .sig-engine-card .leng-title b { color: #dcfce9; }
+.wh-cog .sig-engine-card .leng-title small { color: color-mix(in srgb, var(--wh-ok, #5ee39a) 68%, var(--cs-muted, #92a99c)); }
+.wh-cog .sig-engine-card .leng-title b { color: var(--cs-ink-hi, #f6edd6); }
 .wh-cog .sig-counter-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .wh-cog .sig-counter-ctrl { display: inline-flex; align-items: center; gap: 4px; }
 .wh-cog .sig-step-btn {
   width: 22px; height: 22px; min-height: 0; padding: 0; margin: 0; cursor: pointer;
-  display: inline-grid; place-items: center; border-radius: 3px;
-  border: 1px solid rgba(95, 211, 154, 0.35); background: rgba(6, 26, 17, 0.85); color: #8be8b8; font-size: 10px;
+  display: inline-grid; place-items: center; border-radius: 2px;
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.34)); background: var(--cs-well, rgba(4, 7, 7, 0.84)); color: var(--cs-ink-hi, #f6edd6); font-size: 10px;
 }
-.wh-cog .sig-step-btn:hover { border-color: #62f2a6; color: #e8fff2; }
+.wh-cog .sig-step-btn:hover { border-color: var(--cs-rim-hi, #f0d48a); color: #ffffff; }
 .wh-cog.wh-cog.wh-holo .sig-num-input {
   width: 44px; height: 22px; min-height: 0; padding: 0 4px; text-align: center;
-  border: 1px solid rgba(95, 211, 154, 0.45); border-radius: 3px;
-  background: rgba(3, 14, 9, 0.9); color: #7dffba;
-  font: 700 13.5px/1 var(--cog-font-data, monospace);
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.45)); border-radius: 2px;
+  background: var(--cs-bg-0, #060908); color: var(--cs-ink-hi, #f6edd6);
+  font: 700 13.5px/1 var(--cs-f-num, var(--cog-font-data, monospace));
   -moz-appearance: textfield;
 }
 .wh-cog.wh-cog.wh-holo .sig-num-input::-webkit-inner-spin-button,
 .wh-cog.wh-cog.wh-holo .sig-num-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-.wh-cog .sig-engine-card .leng-max { color: rgba(154, 214, 184, 0.72); font-size: .92em; font-family: var(--cog-font-data, monospace); }
+.wh-cog .sig-engine-card .leng-max { color: var(--cs-muted, #92a99c); font-size: .92em; font-family: var(--cs-f-num, monospace); }
 .wh-cog .sig-pct {
-  font: 600 10.5px/1 var(--cog-font-data, monospace); color: rgba(122, 216, 168, 0.78);
-  padding: 2px 5px; border-radius: 3px; background: rgba(95, 211, 154, 0.1);
+  font: 600 10.5px/1 var(--cs-f-num, monospace); color: var(--cs-rim-hi, #f0d48a);
+  padding: 2px 5px; border-radius: 2px; background: var(--cs-well, rgba(4, 7, 7, 0.84));
 }
 .wh-cog .sig-strike-pill {
   display: inline-flex; align-items: center; gap: 3px;
-  font: 700 10.5px/1 var(--cog-font-data, monospace); color: var(--c-ffe9a8);
-  padding: 3px 6px; border-radius: 3px;
-  border: 1px solid rgba(var(--cr-ffd77a), 0.58); background: rgba(var(--cr-ffd77a), 0.16);
+  font: 700 10.5px/1 var(--cs-f-num, monospace); color: var(--cs-rim-hi, #f0d48a);
+  padding: 3px 6px; border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--cs-rim-hi, #f0d48a) 58%, transparent); background: color-mix(in srgb, var(--cs-rim, #c49c4e) 16%, var(--cs-bg-0, #060908));
 }
 .wh-cog .sig-engine-acts { display: inline-flex; align-items: center; gap: 5px; }
 .wh-cog .sig-act-btn {
   height: 25px; min-height: 0; padding: 0 9px; white-space: nowrap; cursor: pointer;
-  border: 1px solid rgba(95, 211, 154, 0.4); border-radius: 3px;
-  background: rgba(8, 30, 20, 0.85); color: #bff8da; font-size: 11.5px;
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.4)); border-radius: 2px;
+  background: var(--cs-well, rgba(4, 7, 7, 0.84)); color: var(--cs-ink-hi, #f6edd6); font-size: 11.5px;
 }
-.wh-cog .sig-act-btn:hover { border-color: #62f2a6; color: #ffffff; background: rgba(24, 96, 62, 0.55); }
+.wh-cog .sig-act-btn:hover { border-color: var(--cs-rim-hi, #f0d48a); color: #ffffff; background: color-mix(in srgb, var(--cs-acc, #5bf0a8) 22%, var(--cs-bg-1, #0c1210)); }
 .wh-cog .sig-act-btn.is-gain {
-  border-color: rgba(98, 242, 166, 0.65); background: rgba(24, 108, 68, 0.48); color: #e8fff2; font-weight: 700;
+  border-color: color-mix(in srgb, var(--cs-acc, #5bf0a8) 60%, transparent); background: color-mix(in srgb, var(--cs-acc, #5bf0a8) 18%, var(--cs-bg-1, #0c1210)); color: var(--cs-ink-hi, #f6edd6); font-weight: 700;
 }
 .wh-cog .sig-engine-card .leng-spends { margin-top: 2px; }
 .wh-cog .sig-engine-card .leng-spend {
-  border-color: rgba(95, 211, 154, 0.36); background: rgba(6, 24, 16, 0.78);
+  border-color: var(--cs-line, rgba(196, 156, 78, 0.36)); background: var(--cs-well, rgba(4, 7, 7, 0.78));
 }
 .wh-cog .sig-engine-card .leng-spend:hover:not(:disabled) {
-  border-color: #62f2a6; background: rgba(18, 72, 46, 0.55);
+  border-color: var(--cs-acc, #5bf0a8); background: color-mix(in srgb, var(--cs-acc, #5bf0a8) 18%, var(--cs-bg-1, #0c1210));
 }
-.wh-cog .sig-engine-card .leng-spend b { color: #d6fbe7; }
+.wh-cog .sig-engine-card .leng-spend b { color: var(--cs-ink-hi, #f6edd6); }
+
+/* ── Адептус Астра Телепатика: Реликварий + лазурный акцент (4 элитных Астропата) ── */
+.wh-cog .leng-card.astra-engine-card {
+  border: 1px solid color-mix(in srgb, #72c4ff 44%, var(--cs-line, rgba(196, 156, 78, 0.34)));
+  border-left: 3px solid #72c4ff;
+  background:
+    radial-gradient(ellipse 140px 105px at 46px 50%, color-mix(in srgb, #72c4ff 16%, transparent), transparent 72%),
+    linear-gradient(95deg, color-mix(in srgb, var(--cs-bg-1, #0c1210) 92%, transparent), color-mix(in srgb, var(--cs-bg-0, #060908) 84%, transparent));
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.55), 0 0 12px color-mix(in srgb, #72c4ff 12%, transparent);
+}
+.wh-cog .leng-card.astra-engine-card.is-charged {
+  border-color: color-mix(in srgb, var(--cs-rim-hi, #f0d48a) 62%, transparent);
+  border-left-color: var(--cs-rim-hi, #f0d48a);
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.55), 0 0 14px var(--cs-glow, rgba(91, 240, 168, 0.24));
+}
+.wh-cog .astra-emblem-box {
+  flex: none; width: 68px; height: 88px; padding: 5px; margin: 0;
+  display: grid; place-items: center; border-radius: 2px; position: relative;
+  border: 1px solid color-mix(in srgb, #72c4ff 42%, var(--cs-line, rgba(196, 156, 78, 0.34)));
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, #72c4ff 22%, var(--cs-bg-1, #0c1210)), var(--cs-bg-0, #060908) 78%);
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.78);
+  pointer-events: auto;
+}
+.wh-cog .astra-emblem-fill {
+  filter: drop-shadow(0 0 3.5px rgba(143, 212, 255, 0.52));
+}
+.wh-cog .astra-engine-card .leng-title small { color: color-mix(in srgb, #8fd4ff 72%, var(--cs-muted, #92a99c)); }
+.wh-cog .astra-engine-card .leng-title b { color: var(--cs-ink-hi, #f6edd6); }
+.wh-cog .astra-engine-card .leng-spends { margin-top: 2px; }
+.wh-cog .astra-engine-card .leng-spend {
+  border-color: var(--cs-line, rgba(196, 156, 78, 0.36)); background: var(--cs-well, rgba(4, 7, 7, 0.78));
+}
+.wh-cog .astra-engine-card .leng-spend:hover:not(:disabled) {
+  border-color: #8fd4ff; background: color-mix(in srgb, #72c4ff 18%, var(--cs-bg-1, #0c1210));
+}
+.wh-cog .astra-engine-card .leng-spend b { color: var(--cs-ink-hi, #f6edd6); }
+
+/* ── Экклезиархия (Благословлённый): Реликварий + золотой акцент Очков Веры ── */
+.wh-cog .leng-card.eccl-engine-card {
+  border: 1px solid color-mix(in srgb, var(--cs-rim-hi, #f0d48a) 48%, var(--cs-line, rgba(196, 156, 78, 0.34)));
+  border-left: 3px solid var(--cs-rim-hi, #f0d48a);
+  background:
+    radial-gradient(ellipse 140px 105px at 46px 50%, color-mix(in srgb, var(--cs-rim-hi, #f0d48a) 18%, transparent), transparent 72%),
+    linear-gradient(95deg, color-mix(in srgb, var(--cs-bg-1, #0c1210) 92%, transparent), color-mix(in srgb, var(--cs-bg-0, #060908) 84%, transparent));
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.55), 0 0 12px color-mix(in srgb, var(--cs-rim, #c49c4e) 16%, transparent);
+}
+.wh-cog .eccl-seal-btn {
+  flex: none; width: 68px; height: 88px; min-height: 0; padding: 5px; margin: 0; cursor: pointer;
+  display: grid; place-items: center; border-radius: 2px; position: relative;
+  border: 1px solid color-mix(in srgb, var(--cs-rim-hi, #f0d48a) 46%, var(--cs-line, rgba(196, 156, 78, 0.34)));
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--cs-rim, #c49c4e) 22%, var(--cs-bg-1, #0c1210)), var(--cs-bg-0, #060908) 78%);
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.78);
+  transition: border-color .18s, box-shadow .18s, transform .15s;
+}
+.wh-cog .eccl-seal-btn:hover {
+  border-color: var(--cs-rim-hi, #f0d48a);
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.7), 0 0 12px var(--cs-glow, rgba(240, 212, 138, 0.38));
+  transform: translateY(-1px);
+}
+.wh-cog .eccl-seal-empty { fill: color-mix(in srgb, var(--cs-bg-1, #0c1210) 78%, var(--cs-rim, #c49c4e)); }
+.wh-cog .eccl-seal-fill { filter: drop-shadow(0 0 3.5px color-mix(in srgb, var(--cs-rim-hi, #f0d48a) 62%, transparent)); }
+.wh-cog .eccl-seal-meniscus { fill: var(--cs-ink-hi, #fff7d6); opacity: .95; }
+.wh-cog .eccl-engine-card .leng-title small { color: var(--cs-rim-hi, #f0d48a); }
+.wh-cog .eccl-engine-card .leng-title b { color: var(--cs-ink-hi, #f6edd6); }
+.wh-cog .eccl-step-btn { border-color: var(--cs-line, rgba(196, 156, 78, 0.4)); background: var(--cs-well, rgba(4, 7, 7, 0.85)); color: var(--cs-rim-hi, #f0d48a); }
+.wh-cog .eccl-step-btn:hover { border-color: var(--cs-rim-hi, #f0d48a); color: #ffffff; }
+.wh-cog.wh-cog.wh-holo .eccl-num-input { border-color: var(--cs-line, rgba(196, 156, 78, 0.48)); background: var(--cs-bg-0, #060908); color: var(--cs-rim-hi, #f0d48a); }
+.wh-cog .eccl-pct { color: var(--cs-rim-hi, #f0d48a); background: var(--cs-well, rgba(4, 7, 7, 0.84)); }
+.wh-cog .eccl-act-btn { border-color: var(--cs-line, rgba(196, 156, 78, 0.44)); background: var(--cs-well, rgba(4, 7, 7, 0.85)); color: var(--cs-rim-hi, #f0d48a); }
+.wh-cog .eccl-act-btn:hover { border-color: var(--cs-rim-hi, #f0d48a); color: #ffffff; background: color-mix(in srgb, var(--cs-rim, #c49c4e) 24%, var(--cs-bg-1, #0c1210)); }
+.wh-cog .eccl-engine-card .leng-spends { margin-top: 2px; }
+.wh-cog .eccl-engine-card .leng-spend {
+  border-color: var(--cs-line, rgba(196, 156, 78, 0.38)); background: var(--cs-well, rgba(4, 7, 7, 0.78));
+}
+.wh-cog .eccl-engine-card .leng-spend:hover:not(:disabled) {
+  border-color: var(--cs-rim-hi, #f0d48a); background: color-mix(in srgb, var(--cs-rim, #c49c4e) 22%, var(--cs-bg-1, #0c1210));
+}
+.wh-cog .eccl-engine-card .leng-spend b { color: var(--cs-ink-hi, #f6edd6); }

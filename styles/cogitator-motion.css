@@ -47,10 +47,10 @@ html.wh-motion-subtle .wh-cog .bcx-pane.active {
 }
 
 /* Фоновые и перетаскиваемые окна: разовые reveal-анимации (from opacity:0)
-   нельзя ставить на паузу (иначе вкладка застынет невидимой при фоновой
-   перерисовке после правки окна предмета поверх листа), отключаем их полностью. */
-body.wh-anim-focus :is(.app.window-app, .application):not(.wh-live):not(:hover) :is(.tab.active, .cbx-pane.active, .bcx-pane.active, .cgt-scan-wire, .sx-ihead),
-body.wh-dragging .wh-drag-target :is(.tab.active, .cbx-pane.active, .bcx-pane.active, .cgt-scan-wire, .sx-ihead) {
+   нельзя ставить на паузу (иначе вкладка или лист застынут невидимыми при
+   открытии до получения .wh-live или при наведении на фоновое окно), отключаем их полностью. */
+body.wh-anim-focus :is(.app.window-app, .application):not(.wh-live) :is([data-application-part], .tab.active, .cbx-pane.active, .bcx-pane.active, .cgt-scan-wire, .sx-ihead),
+body.wh-dragging .wh-drag-target :is([data-application-part], .tab.active, .cbx-pane.active, .bcx-pane.active, .cgt-scan-wire, .sx-ihead) {
   animation: none !important;
 }
 

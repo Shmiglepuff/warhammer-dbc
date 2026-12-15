@@ -348,7 +348,7 @@ export const ShipWeaponsFireMixin = {
       const tgtAttr = o.tgt?.uuid ? ` data-target-uuid="${esc(o.tgt.uuid)}"` : "";
       const overloaded = shieldsApply && o.shields > 0 && hitsRaw >= o.shields;
       const vsNote = overloaded
-        ? `<div class="roll-threshold" style="font-size:0.82em;color:#c07000;">Щиты перегружены (${hitsRaw} ≥ ${o.shields}) — схлопнулись. <button class="wh-ship-vs-btn" type="button"${tgtAttr}>Отметить щиты цели схлопнутыми</button></div>`
+        ? `<div class="roll-threshold" style="font-size:0.82em;color:var(--wh-warn, #f2b84b);">Щиты перегружены (${hitsRaw} ≥ ${o.shields}) — схлопнулись. <button class="wh-ship-vs-btn" type="button"${tgtAttr}>Отметить щиты цели схлопнутыми</button></div>`
         : "";
       const dtParts = dmgParts.length ? ` <span style="opacity:.7">[${dmgParts.join(" + ")}]</span>` : "";
       const armourNote = noHullDmg ? "особый эффект без урона Прочности"
@@ -469,7 +469,7 @@ export const ShipWeaponsFireMixin = {
     }
     const tgtAttr = o.tgt?.uuid ? ` data-target-uuid="${esc(o.tgt.uuid)}"` : "";
     const overloaded = o.shields > 0 && hits.length >= o.shields;
-    const vsNote = overloaded ? `<div class="roll-threshold" style="font-size:0.82em;color:#c07000;">Щиты перегружены (${hits.length} ≥ ${o.shields}) — схлопнулись.${o.tgt ? ` <button class="wh-ship-vs-btn" type="button"${tgtAttr}>Отметить щиты цели схлопнутыми</button>` : ""}</div>` : "";
+    const vsNote = overloaded ? `<div class="roll-threshold" style="font-size:0.82em;color:var(--wh-warn, #f2b84b);">Щиты перегружены (${hits.length} ≥ ${o.shields}) — схлопнулись.${o.tgt ? ` <button class="wh-ship-vs-btn" type="button"${tgtAttr}>Отметить щиты цели схлопнутыми</button>` : ""}</div>` : "";
     await ChatMessage.create(applyChatMode({
       speaker: ChatMessage.getSpeaker({ actor: this.actor }),
       content: `<div class="wh-roll-result">

@@ -19,9 +19,12 @@ import {
   holoCamera, holoWake, holoScreenToAtlas, holoHitTest, holoAlignNorth, holoResetPose,
   holoUpdateCoords, holoSetHover, holoSetDragPreview, holoSetCoursePreview
 } from "./map-hololith.mjs";
+import { emitSectorPing } from "./holo-pings.mjs";
+import { playAuspexPing } from "./holo-audio.mjs";
 import { safeAsync } from "./editor-dialogs.mjs";
 import { finishPolygon, svActivate, onMapClick, setCourse, createShapeFromPoly, pushEditUndo } from "./editor-map-actions.mjs";
 import { strokeToRibbonPoly, ellipseToPoly, translatePoly } from "./editor-shapes.mjs";
+import { clampLabelCurve, clampLabelAngle } from "./overlay2d/primitives.mjs";
 import { handleSystemCanvasClick } from "./system-editor.mjs";
 import { layoutSystem } from "./system-layout.mjs";
 import { CX, CY } from "./system-look.mjs";
@@ -52,6 +55,8 @@ export function wireCanvasPointers(el) {
   let _svRaf = 0;
   let _dragRaf = 0, _dragEv = null, _dragSvg = null;
   let _shipSnapEl = null;
+  let _shipDragCardKey = "", _shipDragCardW = 210, _shipDragCardH = 52;
+  let _hoverWrapRect = null, _hoverWrapRectAt = 0;
   let _holoOrbitSuppressedMenu = false;
 
   /** Быстрый пересчёт координат мыши в координаты viewBox без getScreenCTM() reflow. */
@@ -66,6 +71,7 @@ export function wireCanvasPointers(el) {
 
   const clearShipDragFx = (svg = svgOf()) => {
     if (_shipSnapEl) { _shipSnapEl.classList.remove("drop-target"); _shipSnapEl = null; }
+    _shipDragCardKey = "";
     svg?.querySelectorAll(".sx-sys.drop-target").forEach(n => n.classList.remove("drop-target"));
     svg?.querySelectorAll(".sx-drag-line").forEach(n => n.remove());
     svg?.querySelectorAll(".sx-tether").forEach(n => { n.style.opacity = ""; });
@@ -125,13 +131,13 @@ export function wireCanvasPointers(el) {
       const r = stage.getBoundingClientRect();
       const sx = ev.clientX - r.left, sy = ev.clientY - r.top;
       const cam = holoCamera();
-      const atFloor = cam.dist <= cam.minDist * 1.16 || cam.targetDist <= cam.minDist * 1.04;
+      const atFloor = cam.dist <= cam.minDist * 1.06;
       cam.impulseZoom(ev.deltaY, sx, sy, ev.deltaMode);
       holoWake();
-      // При сильном приближении (2 щелчка в упор к системе) — мягкий «скачок в варп» и переход к 3D-системе
+      // При сильном приближении (3 щелчка в упор к системе) — мягкий «скачок в варп» и переход к 3D-системе
       if (ev.deltaY < 0 && !editing() && !D.course && atFloor && RT.ctx) {
         RT._inEdgeTicks = (RT._inEdgeTicks || 0) + 1;
-        if (RT._inEdgeTicks >= 2 || cam.dist <= cam.minDist * 1.03) {
+        if (RT._inEdgeTicks >= 3) {
           const hit = holoHitTest(el, ev.clientX, ev.clientY);
           let targetId = hit?.k === "system" ? hit.id : "";
           if (!targetId) {
@@ -268,10 +274,13 @@ export function wireCanvasPointers(el) {
       const hit = holoHitTest(el, ev.clientX, ev.clientY);
       const rawA = atlasRaw();
       let origPos = null;
+      let labelMeta = hit?.meta || null;
       if (hit?.k === "system") origPos = rawA?.pos?.[hit.id] ? [...rawA.pos[hit.id]] : null;
       else if (hit?.k === "label") {
         const lb = (rawA?.labels || []).find(x => x.id === hit.id);
         if (lb) origPos = [lb.x, lb.y];
+      } else if (labelMeta?.atlasPos) {
+        origPos = [...labelMeta.atlasPos];
       }
       let mode = "holo-pan";
       let stroke = null;
@@ -283,6 +292,9 @@ export function wireCanvasPointers(el) {
         const canDragShip = hit?.k === "ship" && (!editing() || D.tool === "select")
           && (game.user.isGM || !!RT.ctx?.fleetById?.[hit.id]?.canMove);
         if (canDragShip) mode = "holo-ship";
+        else if (editing() && D.tool === "select" && hit?.k === "label-curve") mode = "holo-label-curve";
+        else if (editing() && D.tool === "select" && hit?.k === "label-rot") mode = "holo-label-rot";
+        else if (editing() && D.tool === "select" && hit?.k === "label-move") mode = "holo-area-label";
         else if (editing() && D.editShape && hit?.k === "vtx") mode = "holo-vtx";
         else if (editing() && D.editShape && hit?.k === "mid") mode = "holo-mid";
         else if (editing() && D.editShape && hit?.k === "move-shape") mode = "holo-move-shape";
@@ -294,12 +306,17 @@ export function wireCanvasPointers(el) {
         } else if (editing() && D.tool === "select") {
           if (hit?.k === "system") mode = "holo-sys";
           else if (hit?.k === "label") mode = "holo-label";
+          else if (hit?.onLabel && (hit.k === "subsector" || hit.k === "zone")) mode = "holo-area-label";
         }
       }
+      const stageRect = stage.getBoundingClientRect();
+      const wrapEl = el.querySelector(".sx-mapwrap");
+      const wrapRect = wrapEl ? wrapEl.getBoundingClientRect() : stageRect;
       D.drag = {
-        holo: true, button: ev.button, start: [ev.clientX, ev.clientY],
+        holo: true, button: ev.button, shift: Boolean(ev.shiftKey), start: [ev.clientX, ev.clientY],
         last: [ev.clientX, ev.clientY], lastAt: performance.now(),
-        p0: p, origPos, moved: false, tgt: hit, mode, stroke
+        stageRect, wrapRect,
+        p0: p, origPos, labelMeta, moved: false, tgt: hit, mode, stroke
       };
       stage.setPointerCapture(ev.pointerId);
       return;
@@ -309,19 +326,45 @@ export function wireCanvasPointers(el) {
     cancelViewAnim();
     const p = svgPoint(svg, ev);
     const tgt = ev.target.closest("[data-k]");
+    const lblWrap = ev.target.closest("[data-label-drag='1']");
     const rawA = atlasRaw();
     let origPos = null;
     let shipBase = null;
+    let svgLabelMeta = null;
     if (tgt?.dataset.k === "system") origPos = rawA?.pos?.[tgt.dataset.id] ? [...rawA.pos[tgt.dataset.id]] : null;
-    else if (tgt?.dataset.k === "label") {
+    else if (tgt?.dataset.k === "label-curve" || tgt?.dataset.k === "label-rot" || tgt?.dataset.k === "label-move") {
+      svgLabelMeta = {
+        kind: tgt.dataset.lk || "",
+        id: tgt.dataset.id || "",
+        x: Number(tgt.dataset.lx) || 0,
+        y: Number(tgt.dataset.ly) || 0,
+        w: Number(tgt.dataset.lw) || 120,
+        curve: Number(tgt.dataset.lcurve) || 0,
+        angle: Number(tgt.dataset.langle) || 0
+      };
+      origPos = [svgLabelMeta.x, svgLabelMeta.y];
+    } else if (lblWrap) {
+      svgLabelMeta = {
+        kind: lblWrap.dataset.lk || tgt?.dataset.k || "",
+        id: lblWrap.dataset.id || tgt?.dataset.id || "",
+        x: Number(lblWrap.dataset.lx) || 0,
+        y: Number(lblWrap.dataset.ly) || 0,
+        w: Number(lblWrap.dataset.lw) || 120,
+        curve: Number(lblWrap.dataset.lcurve) || 0,
+        angle: Number(lblWrap.dataset.langle) || 0
+      };
+      origPos = [svgLabelMeta.x, svgLabelMeta.y];
+    } else if (tgt?.dataset.k === "label") {
       const lb = (rawA?.labels || []).find(x => x.id === tgt.dataset.id);
       if (lb) origPos = [lb.x, lb.y];
     } else if (tgt?.dataset.k === "ship") {
       shipBase = parseTranslate(tgt.getAttribute("transform"));
     }
+    const wrapEl = el.querySelector(".sx-mapwrap");
     D.drag = {
-      start: [ev.clientX, ev.clientY], p0: p, origPos, shipBase, moved: false,
-      tgt: tgt ? { k: tgt.dataset.k, id: tgt.dataset.id, i: Number(tgt.dataset.i) } : null,
+      start: [ev.clientX, ev.clientY], p0: p, origPos, shipBase, svgLabelMeta, moved: false,
+      wrapRect: wrapEl?.getBoundingClientRect() || null,
+      tgt: tgt ? { k: tgt.dataset.k, id: tgt.dataset.id, i: Number(tgt.dataset.i), lk: tgt.dataset.lk || "" } : null,
       view0: { ...D.view }, kk: svgScale(svg, D.view), mode: "pan",
       shipEl: tgt?.dataset.k === "ship" ? tgt : null,
       shipBaseAttr: tgt?.dataset.k === "ship" ? (tgt.getAttribute("transform") || "") : ""
@@ -330,10 +373,17 @@ export function wireCanvasPointers(el) {
       && (game.user.isGM || !!RT.ctx?.fleetById?.[tgt.dataset.id]?.canMove);
     if (canDragShip) {
       D.drag.mode = "ship";
+    } else if (editing() && D.tool === "select" && tgt?.dataset.k === "label-curve") {
+      D.drag.mode = "svg-label-curve";
+    } else if (editing() && D.tool === "select" && tgt?.dataset.k === "label-rot") {
+      D.drag.mode = "svg-label-rot";
+    } else if (editing() && D.tool === "select" && tgt?.dataset.k === "label-move") {
+      D.drag.mode = "svg-area-label";
     } else if (editing() && D.editShape && tgt?.dataset.k === "vtx") {
       D.drag.mode = "vtx";
     } else if (editing() && D.tool === "select") {
       if (tgt?.dataset.k === "system") D.drag.mode = "sys";
+      else if (lblWrap && svgLabelMeta?.kind) D.drag.mode = "svg-area-label";
       else if (tgt?.dataset.k === "label") D.drag.mode = "label";
     }
     svg.setPointerCapture(ev.pointerId);
@@ -350,6 +400,7 @@ export function wireCanvasPointers(el) {
     }
     if (D.drag?.holo) {
       holoSetDragPreview(null);
+      _shipDragCardKey = "";
       el.querySelector(".sx-hovercard")?.classList.remove("on");
     }
     D.drag = null; RT.svDrag = null; RT.svMoved = false;
@@ -410,12 +461,19 @@ export function wireCanvasPointers(el) {
       const dragShip = RT.ctx?.fleetById?.[t.id];
       if (card && wrap && dragShip) {
         if (snap && (snap.id !== dragShip.sys || dragShip.inWarp)) {
-          card.className = "sv-hover sx-hovercard on";
-          card.innerHTML = `<b>${esc(dragShip.name)} → ${esc(snap.name)}</b><i class="hc-hint">отпустите — переместить без проверки</i>`;
-          const r = wrap.getBoundingClientRect();
-          card.style.left = `${Math.min(ev.clientX - r.left + 16, r.width - (card.offsetWidth || 210) - 8)}px`;
-          card.style.top = `${Math.min(ev.clientY - r.top + 14, r.height - (card.offsetHeight || 52) - 8)}px`;
-        } else {
+          const sk = `${dragShip.id}:${snap.id}`;
+          if (_shipDragCardKey !== sk) {
+            _shipDragCardKey = sk;
+            card.className = "sv-hover sx-hovercard on";
+            card.innerHTML = `<b>${esc(dragShip.name)} → ${esc(snap.name)}</b><i class="hc-hint">отпустите — переместить без проверки</i>`;
+            _shipDragCardW = card.offsetWidth || 210;
+            _shipDragCardH = card.offsetHeight || 52;
+          }
+          const r = D.drag.wrapRect || wrap.getBoundingClientRect();
+          card.style.left = `${Math.min(ev.clientX - r.left + 16, r.width - _shipDragCardW - 8)}px`;
+          card.style.top = `${Math.min(ev.clientY - r.top + 14, r.height - _shipDragCardH - 8)}px`;
+        } else if (_shipDragCardKey) {
+          _shipDragCardKey = "";
           card.classList.remove("on");
         }
       }
@@ -432,6 +490,52 @@ export function wireCanvasPointers(el) {
       const nx = D.drag.origPos ? D.drag.origPos[0] + (p[0] - D.drag.p0[0]) : p[0];
       const ny = D.drag.origPos ? D.drag.origPos[1] + (p[1] - D.drag.p0[1]) : p[1];
       g?.setAttribute("x", nx); g?.setAttribute("y", ny);
+    } else if (m === "svg-area-label" && D.drag.svgLabelMeta) {
+      const lm = D.drag.svgLabelMeta;
+      const nx = D.drag.origPos ? D.drag.origPos[0] + (p[0] - D.drag.p0[0]) : p[0];
+      const ny = D.drag.origPos ? D.drag.origPos[1] + (p[1] - D.drag.p0[1]) : p[1];
+      const g = svg.querySelector(`.sx-lbl-wrap[data-lk="${lm.kind}"][data-id="${lm.id}"]`);
+      if (g) g.setAttribute("transform", `translate(${nx.toFixed(1)} ${ny.toFixed(1)})${Math.abs(lm.angle) >= 0.2 ? ` rotate(${lm.angle.toFixed(1)})` : ""}`);
+      const h = svg.querySelector(".sx-lbl-handles");
+      if (h) h.setAttribute("transform", `translate(${(nx - lm.x).toFixed(1)} ${(ny - lm.y).toFixed(1)})`);
+    } else if (m === "svg-label-curve" && D.drag.svgLabelMeta) {
+      const lm = D.drag.svgLabelMeta;
+      const rad = (lm.angle || 0) * Math.PI / 180;
+      const dx = (p[0] - D.drag.p0[0]) / Math.max(0.05, D.drag.kk || 1);
+      const dy = (p[1] - D.drag.p0[1]) / Math.max(0.05, D.drag.kk || 1);
+      const deltaUp = dx * Math.sin(rad) - dy * Math.cos(rad);
+      const nextCurve = clampLabelCurve(lm.curve + deltaUp * 1.15, true);
+      D.drag.liveCurve = nextCurve;
+      const arcId = `sx-larc-${lm.kind}-${String(lm.id).replace(/[^a-zA-Z0-9_-]/g, "")}`;
+      const arcPath = svg.querySelector(`#${arcId}`);
+      const kScale = Math.max(0.05, D.drag.kk || 1);
+      const halfW = Math.max(24 * kScale, lm.w * 0.5);
+      const sc = nextCurve * kScale;
+      const absL = Math.max(0.5, Math.min(Math.abs(sc), halfW * 0.82));
+      const Rarc = (halfW * halfW) / (2 * absL) + absL * 0.5;
+      const endY = sc >= 0 ? absL : -absL;
+      const dArc = `M${(-halfW).toFixed(1)} ${endY.toFixed(1)} A${Rarc.toFixed(1)} ${Rarc.toFixed(1)} 0 0 ${sc >= 0 ? 1 : 0} ${halfW.toFixed(1)} ${endY.toFixed(1)}`;
+      if (arcPath) arcPath.setAttribute("d", dArc);
+      const editLayer = svg.querySelector(".sx-l-edit");
+      if (editLayer) {
+        let pv = editLayer.querySelector(".sx-lbl-live-arc");
+        if (!pv) {
+          pv = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          pv.setAttribute("class", "sx-lbl-guide sx-lbl-live-arc");
+          pv.setAttribute("fill", "none");
+          editLayer.appendChild(pv);
+        }
+        pv.setAttribute("transform", `translate(${lm.x.toFixed(1)} ${lm.y.toFixed(1)})${Math.abs(lm.angle) >= 0.2 ? ` rotate(${lm.angle.toFixed(1)})` : ""}`);
+        pv.setAttribute("d", dArc);
+      }
+      const handle = svg.querySelector(".sx-lbl-curve");
+      if (handle) handle.setAttribute("transform", `translate(${(p[0] - D.drag.p0[0]).toFixed(1)} ${(p[1] - D.drag.p0[1]).toFixed(1)})`);
+    } else if (m === "svg-label-rot" && D.drag.svgLabelMeta) {
+      const lm = D.drag.svgLabelMeta;
+      const nextAngle = clampLabelAngle(Math.atan2(p[1] - lm.y, p[0] - lm.x) * 180 / Math.PI, true);
+      D.drag.liveAngle = nextAngle;
+      const g = svg.querySelector(`.sx-lbl-wrap[data-lk="${lm.kind}"][data-id="${lm.id}"]`);
+      if (g) g.setAttribute("transform", `translate(${lm.x.toFixed(1)} ${lm.y.toFixed(1)}) rotate(${nextAngle.toFixed(1)})`);
     } else if (m === "vtx" && D.editShape) {
       const c = svg.querySelectorAll(".sx-vtx")[t.i];
       c?.setAttribute("cx", p[0]); c?.setAttribute("cy", p[1]);
@@ -469,49 +573,78 @@ export function wireCanvasPointers(el) {
       D.drag.moved = true;
       const now = performance.now();
       const dtSec = Math.max(0.008, (now - D.drag.lastAt) / 1000);
-      const r = stage.getBoundingClientRect();
+      const r = D.drag.stageRect || stage.getBoundingClientRect();
       const cam = holoCamera();
       const m = D.drag.mode;
+      const sx = ev.clientX - r.left, sy = ev.clientY - r.top;
       if (m === "holo-pan") {
-        cam.panByScreenDelta(D.drag.last[0] - r.left, D.drag.last[1] - r.top, ev.clientX - r.left, ev.clientY - r.top, dtSec);
+        cam.panByScreenDelta(D.drag.last[0] - r.left, D.drag.last[1] - r.top, sx, sy, dtSec);
         holoWake();
       } else if (m === "holo-orbit") {
         cam.orbitByPixels(ev.clientX - D.drag.last[0], ev.clientY - D.drag.last[1]);
         holoWake();
       } else if (m === "holo-ship") {
-        const ap = holoScreenToAtlas(el, ev.clientX, ev.clientY);
+        const ap = cam.screenToAtlas(sx, sy);
         const snapR = Math.max(48, cam.visibleAtlasWidth() * 0.04);
         const snap = findSnapSystem(ap, snapR);
-        holoSetDragPreview({ mode: "ship", id: D.drag.tgt.id, screenPos: [ev.clientX - r.left, ev.clientY - r.top], snapSysId: snap?.id || "" });
-        const wrap = el.querySelector(".sx-mapwrap"), card = el.querySelector(".sx-hovercard");
+        holoSetDragPreview({ mode: "ship", id: D.drag.tgt.id, screenPos: [sx, sy], snapSysId: snap?.id || "" });
+        const card = el.querySelector(".sx-hovercard");
         const dragShip = RT.ctx?.fleetById?.[D.drag.tgt.id];
-        if (card && wrap && dragShip) {
+        if (card && dragShip) {
           if (snap && (snap.id !== dragShip.sys || dragShip.inWarp)) {
-            card.className = "sv-hover sx-hovercard on";
-            card.innerHTML = `<b>${esc(dragShip.name)} → ${esc(snap.name)}</b><i class="hc-hint">отпустите — переместить без проверки</i>`;
-            const wr = wrap.getBoundingClientRect();
-            card.style.left = `${Math.min(ev.clientX - wr.left + 16, wr.width - (card.offsetWidth || 210) - 8)}px`;
-            card.style.top = `${Math.min(ev.clientY - wr.top + 14, wr.height - (card.offsetHeight || 52) - 8)}px`;
-          } else {
+            const sk = `${dragShip.id}:${snap.id}`;
+            if (_shipDragCardKey !== sk) {
+              _shipDragCardKey = sk;
+              card.className = "sv-hover sx-hovercard on";
+              card.innerHTML = `<b>${esc(dragShip.name)} → ${esc(snap.name)}</b><i class="hc-hint">отпустите — переместить без проверки</i>`;
+              _shipDragCardW = card.offsetWidth || 210;
+              _shipDragCardH = card.offsetHeight || 52;
+            }
+            const wr = D.drag.wrapRect || r;
+            card.style.left = `${Math.min(ev.clientX - wr.left + 16, wr.width - _shipDragCardW - 8)}px`;
+            card.style.top = `${Math.min(ev.clientY - wr.top + 14, wr.height - _shipDragCardH - 8)}px`;
+          } else if (_shipDragCardKey) {
+            _shipDragCardKey = "";
             card.classList.remove("on");
           }
         }
       } else if (m === "holo-sys" || m === "holo-label") {
-        const ap = holoScreenToAtlas(el, ev.clientX, ev.clientY);
+        const ap = cam.screenToAtlas(sx, sy);
         const nx = D.drag.origPos ? D.drag.origPos[0] + (ap[0] - D.drag.p0[0]) : ap[0];
         const ny = D.drag.origPos ? D.drag.origPos[1] + (ap[1] - D.drag.p0[1]) : ap[1];
         holoSetDragPreview({ mode: m === "holo-sys" ? "sys" : "label", id: D.drag.tgt.id, atlasPos: [nx, ny] });
+      } else if (m === "holo-area-label") {
+        const ap = cam.screenToAtlas(sx, sy);
+        const kind = D.drag.tgt?.targetKind || D.drag.tgt?.k || D.drag.labelMeta?.k || "";
+        const nx = D.drag.origPos ? D.drag.origPos[0] + (ap[0] - D.drag.p0[0]) : ap[0];
+        const ny = D.drag.origPos ? D.drag.origPos[1] + (ap[1] - D.drag.p0[1]) : ap[1];
+        D.drag.livePos = [nx, ny];
+        holoSetDragPreview({ mode: "area-label", kind, id: D.drag.tgt.id, atlasPos: [nx, ny] });
+      } else if (m === "holo-label-curve") {
+        const lm = D.drag.labelMeta;
+        const kind = D.drag.tgt?.targetKind || lm?.k || "";
+        const up = D.drag.tgt?.upNormal || [0, -1];
+        const deltaUp = (ev.clientX - D.drag.start[0]) * up[0] + (ev.clientY - D.drag.start[1]) * up[1];
+        const nextCurve = clampLabelCurve((lm?.curve || 0) + deltaUp * 1.15, true);
+        D.drag.liveCurve = nextCurve;
+        holoSetDragPreview({ mode: "label-curve", kind, id: D.drag.tgt.id, curve: nextCurve });
+      } else if (m === "holo-label-rot") {
+        const lm = D.drag.labelMeta;
+        const kind = D.drag.tgt?.targetKind || lm?.k || "";
+        const nextAngle = clampLabelAngle(Math.atan2(sy - (lm?.cy ?? sy), sx - (lm?.cx ?? sx)) * 180 / Math.PI, true);
+        D.drag.liveAngle = nextAngle;
+        holoSetDragPreview({ mode: "label-rot", kind, id: D.drag.tgt.id, angle: nextAngle });
       } else if (m === "holo-vtx" && D.editShape) {
-        const ap = holoScreenToAtlas(el, ev.clientX, ev.clientY);
+        const ap = cam.screenToAtlas(sx, sy);
         holoSetDragPreview({ mode: "vtx", vtxIdx: D.drag.tgt.i, atlasPos: [ap[0], ap[1]] });
       } else if (m === "holo-mid" && D.editShape) {
-        const ap = holoScreenToAtlas(el, ev.clientX, ev.clientY);
+        const ap = cam.screenToAtlas(sx, sy);
         holoSetDragPreview({ mode: "mid", edgeIdx: D.drag.tgt.i, atlasPos: [ap[0], ap[1]] });
       } else if (m === "holo-move-shape" && D.editShape) {
-        const ap = holoScreenToAtlas(el, ev.clientX, ev.clientY);
+        const ap = cam.screenToAtlas(sx, sy);
         holoSetDragPreview({ mode: "move-shape", dx: ap[0] - D.drag.p0[0], dy: ap[1] - D.drag.p0[1] });
       } else if (m === "holo-brush") {
-        const ap = holoScreenToAtlas(el, ev.clientX, ev.clientY);
+        const ap = cam.screenToAtlas(sx, sy);
         const lastPt = D.drag.stroke[D.drag.stroke.length - 1];
         if (!lastPt || Math.hypot(ap[0] - lastPt[0], ap[1] - lastPt[1]) >= 10) {
           D.drag.stroke.push([Math.round(ap[0]), Math.round(ap[1])]);
@@ -519,7 +652,7 @@ export function wireCanvasPointers(el) {
         const col = D.tool === "zone" ? (ZONE_KINDS[D.zoneKind]?.color || "#9844e8") : "#f5d782";
         holoSetDragPreview({ mode: "brush", pts: D.drag.stroke, width: D.brushWidth || 56, color: col });
       } else if (m === "holo-oval") {
-        const ap = holoScreenToAtlas(el, ev.clientX, ev.clientY);
+        const ap = cam.screenToAtlas(sx, sy);
         const col = D.tool === "zone" ? (ZONE_KINDS[D.zoneKind]?.color || "#9844e8") : "#f5d782";
         holoSetDragPreview({ mode: "oval", p0: D.drag.p0, p1: ap, color: col });
       }
@@ -592,6 +725,7 @@ export function wireCanvasPointers(el) {
     }
     if (D.drag?.holo) {
       const drag = D.drag; D.drag = null;
+      _shipDragCardKey = "";
       holoSetDragPreview(null);
       el.querySelector(".sx-hovercard")?.classList.remove("on");
       const p = holoScreenToAtlas(el, ev.clientX, ev.clientY);
@@ -651,6 +785,37 @@ export function wireCanvasPointers(el) {
             l.y = Math.round(drag.origPos ? drag.origPos[1] + (p[1] - drag.p0[1]) : p[1]);
             await saveAtlas(A);
           }
+        } else if (drag.mode === "holo-area-label") {
+          const kind = t?.targetKind || t?.k || drag.labelMeta?.k || "";
+          const nx = Math.round(drag.livePos ? drag.livePos[0] : (drag.origPos ? drag.origPos[0] + (p[0] - drag.p0[0]) : p[0]));
+          const ny = Math.round(drag.livePos ? drag.livePos[1] : (drag.origPos ? drag.origPos[1] + (p[1] - drag.p0[1]) : p[1]));
+          if (kind === "label") {
+            const l = A.labels.find(x => x.id === t.id);
+            if (l) { pushEditUndo(A); l.x = nx; l.y = ny; await saveAtlas(A); }
+          } else {
+            const shp = findShape(A, kind, t.id);
+            if (shp) { pushEditUndo(A); shp.labelPos = [nx, ny]; await saveAtlas(A); }
+          }
+        } else if (drag.mode === "holo-label-curve") {
+          const kind = t?.targetKind || drag.labelMeta?.k || "";
+          const val = clampLabelCurve(drag.liveCurve ?? drag.labelMeta?.curve ?? 0, true);
+          if (kind === "label") {
+            const l = A.labels.find(x => x.id === t.id);
+            if (l) { pushEditUndo(A); l.curve = val; await saveAtlas(A); }
+          } else {
+            const shp = findShape(A, kind, t.id);
+            if (shp) { pushEditUndo(A); shp.labelCurve = val; await saveAtlas(A); }
+          }
+        } else if (drag.mode === "holo-label-rot") {
+          const kind = t?.targetKind || drag.labelMeta?.k || "";
+          const val = clampLabelAngle(drag.liveAngle ?? drag.labelMeta?.angle ?? 0, true);
+          if (kind === "label") {
+            const l = A.labels.find(x => x.id === t.id);
+            if (l) { pushEditUndo(A); l.angle = val; await saveAtlas(A); }
+          } else {
+            const shp = findShape(A, kind, t.id);
+            if (shp) { pushEditUndo(A); shp.labelAngle = val; await saveAtlas(A); }
+          }
         } else if (drag.mode === "holo-vtx" && D.editShape) {
           const shp = findShape(A, D.editShape.kind, D.editShape.id);
           if (shp) { pushEditUndo(A); shp.poly[t.i] = [Math.round(p[0]), Math.round(p[1])]; await saveAtlas(A); if (D.editShape.kind === "subsector") await assignRegions(A); }
@@ -672,6 +837,20 @@ export function wireCanvasPointers(el) {
           await saveAtlas(A);
           return;
         }
+      }
+      if (drag.button === 0 && drag.shift && !editing()) {
+        const tgtLabel = t?.k === "system" ? (RT.ctx?.byId?.[t.id]?.name || "")
+          : t?.k === "ship" ? (RT.ctx?.fleetById?.[t.id]?.name || "")
+          : "";
+        const pingCol = (typeof game !== "undefined" && (game.user?.color?.css || game.user?.color)) || "#f0c86e";
+        emitSectorPing(p[0], p[1], {
+          label: tgtLabel,
+          color: typeof pingCol === "string" ? pingCol : "#f0c86e",
+          atlasId: RT.ctx?.atlasId || ""
+        });
+        playAuspexPing();
+        holoWake();
+        return;
       }
       if (drag.button === 0) await onMapClick(p, t);
       return;
@@ -734,9 +913,41 @@ export function wireCanvasPointers(el) {
       } else if (drag.mode === "label") {
         const l = A.labels.find(x => x.id === t.id);
         if (l) {
+          pushEditUndo(A);
           l.x = Math.round(drag.origPos ? drag.origPos[0] + (p[0] - drag.p0[0]) : p[0]);
           l.y = Math.round(drag.origPos ? drag.origPos[1] + (p[1] - drag.p0[1]) : p[1]);
           await saveAtlas(A);
+        }
+      } else if (drag.mode === "svg-area-label" && drag.svgLabelMeta) {
+        const lm = drag.svgLabelMeta;
+        const nx = Math.round(drag.origPos ? drag.origPos[0] + (p[0] - drag.p0[0]) : p[0]);
+        const ny = Math.round(drag.origPos ? drag.origPos[1] + (p[1] - drag.p0[1]) : p[1]);
+        if (lm.kind === "label") {
+          const l = A.labels.find(x => x.id === lm.id);
+          if (l) { pushEditUndo(A); l.x = nx; l.y = ny; await saveAtlas(A); }
+        } else {
+          const shp = findShape(A, lm.kind, lm.id);
+          if (shp) { pushEditUndo(A); shp.labelPos = [nx, ny]; await saveAtlas(A); }
+        }
+      } else if (drag.mode === "svg-label-curve" && drag.svgLabelMeta) {
+        const lm = drag.svgLabelMeta;
+        const val = clampLabelCurve(drag.liveCurve ?? lm.curve, true);
+        if (lm.kind === "label") {
+          const l = A.labels.find(x => x.id === lm.id);
+          if (l) { pushEditUndo(A); l.curve = val; await saveAtlas(A); }
+        } else {
+          const shp = findShape(A, lm.kind, lm.id);
+          if (shp) { pushEditUndo(A); shp.labelCurve = val; await saveAtlas(A); }
+        }
+      } else if (drag.mode === "svg-label-rot" && drag.svgLabelMeta) {
+        const lm = drag.svgLabelMeta;
+        const val = clampLabelAngle(drag.liveAngle ?? lm.angle, true);
+        if (lm.kind === "label") {
+          const l = A.labels.find(x => x.id === lm.id);
+          if (l) { pushEditUndo(A); l.angle = val; await saveAtlas(A); }
+        } else {
+          const shp = findShape(A, lm.kind, lm.id);
+          if (shp) { pushEditUndo(A); shp.labelAngle = val; await saveAtlas(A); }
         }
       } else if (drag.mode === "vtx" && D.editShape) {
         const shp = findShape(A, D.editShape.kind, D.editShape.id);
@@ -938,7 +1149,9 @@ export function wireCanvasPointers(el) {
         } else if (s) {
           const inh = s.inhabitants.filter(kk => game.user.isGM || kk !== "heretics").map(kk => INHABITANTS[kk]).join(", ");
           const cmdShip = !editing() && !D.ruler ? activeCommandShip(RT.ctx) : null;
-          let hintText = D.ruler ? "клик — точка дальномера" : "ЛКМ — войти в систему";
+          let hintText = D.ruler
+            ? "клик — точка дальномера"
+            : (isHololithMode() ? "ЛКМ — досье · 2× ЛКМ — 3D орбиты · Shift+ЛКМ — пинг" : "ЛКМ — войти в систему");
           let preview = null;
           if (cmdShip && cmdShip.sys && !cmdShip.inWarp && cmdShip.sys !== s.id && RT.ctx?.nodes) {
             preview = planCourse({ A: RT.ctx.A, nodes: RT.ctx.nodes, inPoly }, cmdShip.sys, s.id, { direct: false });
@@ -947,7 +1160,7 @@ export function wireCanvasPointers(el) {
             const estTag = preview ? ` (~${estMn}–${estMx} сут.${preview.legs.length > 1 ? `, ${preview.legs.length} отр.` : ""})` : "";
             hintText = D.course
               ? `ЛКМ — курс «${esc(cmdShip.name)}»${estTag}`
-              : `ЛКМ — досье · двойной клик — 3D орбиты · ПКМ — курс «${esc(cmdShip.name)}»${estTag}`;
+              : `ЛКМ — досье · 2× ЛКМ — 3D орбиты · ПКМ — курс «${esc(cmdShip.name)}»${estTag}${isHololithMode() ? " · Shift+ЛКМ — пинг" : ""}`;
           } else if (D.course) {
             hintText = "корабль уже в этой системе";
           }
@@ -985,7 +1198,12 @@ export function wireCanvasPointers(el) {
         _mapCardW = card.offsetWidth || 220;
         _mapCardH = card.offsetHeight || 74;
       }
-      const r = wrap.getBoundingClientRect();
+      const nowRectAt = performance.now();
+      if (!_hoverWrapRect || nowRectAt - _hoverWrapRectAt > 250) {
+        _hoverWrapRect = wrap.getBoundingClientRect();
+        _hoverWrapRectAt = nowRectAt;
+      }
+      const r = _hoverWrapRect;
       card.style.left = `${Math.min(e.clientX - r.left + 16, r.width - _mapCardW - 8)}px`;
       card.style.top = `${Math.min(e.clientY - r.top + 14, r.height - _mapCardH - 8)}px`;
     });
@@ -1008,8 +1226,14 @@ export function wireCanvasPointers(el) {
   };
 
   el.querySelector(".sx-mapwrap")?.addEventListener("pointerleave", () => {
+    if (_hoverRaf) { cancelAnimationFrame(_hoverRaf); _hoverRaf = 0; }
+    if (_sysHoverRaf) { cancelAnimationFrame(_sysHoverRaf); _sysHoverRaf = 0; }
+    _hoverEv = null;
+    _sysHoverEv = null;
     _lastMapKey = "";
     _lastSysEl = null;
+    _hoverWrapRect = null;
+    _hoverWrapRectAt = 0;
     clearSubHover();
     clearZoneHover();
     clearCoursePreview();

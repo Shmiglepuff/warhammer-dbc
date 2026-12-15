@@ -1,7 +1,7 @@
 // module/automation/apps/elite-hub/view.mjs
 // UI ApplicationV2 для Хаба Двигателей Элитных Архетипов (ленивое создание класса — безопасно в Node.js).
 
-import { esc, clamp } from "../../core/utils.mjs";
+import { esc, clamp, hasActorTalentMatching } from "../../core/utils.mjs";
 import { canEditActor, actorInstanceKey, sanitizeDomId } from "../../core/actor-access.mjs";
 import {
   resolveEngineDef,
@@ -18,14 +18,9 @@ import {
   removeEngineListEntry,
   spendEngineAction
 } from "./actions.mjs";
-import { hasActorTalentMatching } from "../../../constants/elites/cold-trade-catalog.mjs";
-import {
-  renderColdTradeCatalogSection,
-  postColdTradeLotToChat,
-  grantColdTradeLotToActor,
-  executeSecretContractForLot,
-  rollAndPostColdTradeLead
-} from "./cold-trade-ui.mjs";
+
+let _coldTradeUiP = null;
+const loadColdTradeUi = () => (_coldTradeUiP ??= import("./cold-trade-ui.mjs"));
 
 let _EliteEngineHubClass = null;
 const _openInstances = new Map();
@@ -334,6 +329,10 @@ export function createEliteEngineHubClass() {
           </button>`;
       }).join("");
 
+      const coldTradeHtml = def.slug === "cold-trader"
+        ? (await loadColdTradeUi()).renderColdTradeCatalogSection(actor, state, { category: this._ctCategory, query: this._ctQuery, editable })
+        : "";
+
       return `
         <div class="wda-shell wda-theme-${esc(def.theme || "chaos")}">
           <header class="wda-header">
@@ -367,7 +366,7 @@ export function createEliteEngineHubClass() {
               </div>
               <div class="wda-spend-list">${spendsHtml}</div>
             </section>
-            ${def.slug === "cold-trader" ? renderColdTradeCatalogSection(actor, state, { category: this._ctCategory, query: this._ctQuery, editable }) : ""}
+            ${coldTradeHtml}
           </div>
 
           <footer class="wda-footer">
@@ -534,6 +533,7 @@ export function createEliteEngineHubClass() {
         ev.preventDefault();
         const btn = ev.currentTarget;
         await this._runAction(btn, async () => {
+          const { rollAndPostColdTradeLead } = await loadColdTradeUi();
           await rollAndPostColdTradeLead(actor, getEngineState(actor, key), { category: this._ctCategory });
         });
       });
@@ -542,6 +542,7 @@ export function createEliteEngineHubClass() {
         btn.addEventListener("click", async (ev) => {
           ev.preventDefault();
           await this._runAction(btn, async () => {
+            const { postColdTradeLotToChat } = await loadColdTradeUi();
             await postColdTradeLotToChat(actor, btn.dataset.wdaCtChat, getEngineState(actor, key));
           });
         });
@@ -552,6 +553,7 @@ export function createEliteEngineHubClass() {
           ev.preventDefault();
           if (btn.disabled) return;
           await this._runAction(btn, async () => {
+            const { grantColdTradeLotToActor } = await loadColdTradeUi();
             await grantColdTradeLotToActor(actor, btn.dataset.wdaCtGrant, getEngineState(actor, key));
           });
         });
@@ -562,6 +564,7 @@ export function createEliteEngineHubClass() {
           ev.preventDefault();
           if (btn.disabled) return;
           await this._runAction(btn, async () => {
+            const { executeSecretContractForLot } = await loadColdTradeUi();
             await executeSecretContractForLot(actor, btn.dataset.wdaCtContract, getEngineState(actor, key));
             this._renderIfNoHook();
           });

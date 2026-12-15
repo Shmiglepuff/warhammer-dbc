@@ -410,5 +410,5 @@ export async function openItemPicker(sheet, kind) {
         if (c) c.textContent = gr.classList.contains("pick-collapsed") ? "▸" : "▾";
       });
     }
-  }, { classes: ["dialog", "warhammer-dbc", "wh-holo", "wh-item-picker-dialog"], ...pickerPos(720, 680) }).render(true);
+  }, { classes: ["dialog", "warhammer-dbc", "wh-cog", "wh-holo", "wh-item-picker-dialog"], ...pickerPos(720, 680) }).render(true);
 }

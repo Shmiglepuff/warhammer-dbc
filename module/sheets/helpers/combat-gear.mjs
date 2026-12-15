@@ -90,7 +90,12 @@ export function buildShieldData(actor) {
 
 /** Заполнить контекст боевых карточек оружия для вкладки «Бой». */
 export function applyCombatWeaponsContext(context, actor, system, allItems) {
-  const equippedWeapons = allItems.filter(i => i.type === "weapon" && i.system.equipped);
+  const equippedWeapons = [];
+  const ammoItems = [];
+  for (const i of allItems) {
+    if (i.type === "weapon" && i.system.equipped) equippedWeapons.push(i);
+    else if (i.type === "ammo") ammoItems.push(i);
+  }
 
   const makeCombatWeapon = (i) => {
     const s        = i.system;
@@ -100,9 +105,8 @@ export function applyCombatWeaponsContext(context, actor, system, allItems) {
     const stance   = system.meleeStance || "standard";
     const stBon    = melee ? (MELEE_STANCES[stance]?.wsBonus ?? 0) : 0;
 
-    const compatAmmo = (melee || isThrown) ? [] : allItems
+    const compatAmmo = (melee || isThrown) ? [] : ammoItems
       .filter(item =>
-        item.type === "ammo" &&
         (item.system.weaponTypes || []).some(t =>
           t === s.weaponType || t === s.weaponClass || t === "any"
         )
@@ -230,13 +234,53 @@ export function applyCombatWeaponsContext(context, actor, system, allItems) {
 
 /** Заполнить контекст вкладки «Снаряжение». */
 export function applyGearContext(context, allItems) {
-  // Моды показываются вложенно под носителем (оружием/бронёй), на который они
-  // установлены (installedOn); не установленные — в отдельном «свободном» списке
-  // с выпадашкой целей для инлайн-установки прямо из окна снаряжения.
-  const weaponItems = allItems.filter(i => i.type === "weapon");
-  const armorItems  = allItems.filter(i => i.type === "armor");
-  const weaponIds   = new Set(weaponItems.map(w => w.id));
-  const armorIds    = new Set(armorItems.map(a => a.id));
+  // Один проход по allItems вместо 9+ повторных .filter() + O(W×M) сканов модов.
+  const weaponItems = [];
+  const armorItems = [];
+  const allWeaponMods = [];
+  const allArmorMods = [];
+  const ammoItems = [];
+  const gearItems = [];
+  const toolItems = [];
+  const cyberneticItems = [];
+  const implantItems = [];
+  const weaponModsByHost = new Map();
+  const armorModsByHost = new Map();
+
+  for (const i of allItems) {
+    switch (i.type) {
+      case "weapon": weaponItems.push(i); break;
+      case "armor": armorItems.push(i); break;
+      case "weaponMod": {
+        allWeaponMods.push(i);
+        const h = i.system.installedOn;
+        if (h) {
+          let arr = weaponModsByHost.get(h);
+          if (!arr) { arr = []; weaponModsByHost.set(h, arr); }
+          arr.push(i);
+        }
+        break;
+      }
+      case "armorMod": {
+        allArmorMods.push(i);
+        const h = i.system.installedOn;
+        if (h) {
+          let arr = armorModsByHost.get(h);
+          if (!arr) { arr = []; armorModsByHost.set(h, arr); }
+          arr.push(i);
+        }
+        break;
+      }
+      case "ammo": ammoItems.push(i); break;
+      case "gear": gearItems.push(i); break;
+      case "tool": toolItems.push(i); break;
+      case "cybernetic": cyberneticItems.push(i); implantItems.push(i); break;
+      case "implant": implantItems.push(i); break;
+      default: break;
+    }
+  }
+  const weaponIds = new Set(weaponItems.map(w => w.id));
+  const armorIds  = new Set(armorItems.map(a => a.id));
 
   const weaponModView = (i) => {
     const cat = i.system.category || "ranged";
@@ -267,9 +311,6 @@ export function applyGearContext(context, allItems) {
     };
   };
 
-  const allWeaponMods = allItems.filter(i => i.type === "weaponMod");
-  const allArmorMods  = allItems.filter(i => i.type === "armorMod");
-
   // Цели установки (мемоизируем один раз): моды оружия → любое оружие;
   // моды брони → любая броня, а системы силовой брони — «Силовая» или «Аспектная».
   const weaponTargets     = weaponItems.map(w => ({ id: w.id, name: gearNameRu(w.name), equipped: w.system.equipped ?? false }));
@@ -288,7 +329,7 @@ export function applyGearContext(context, allItems) {
     magazineMax: i.system.magazineMax,
     weight:      i.system.weight,
     cyberBadges: buildItemCyberBadges(i),
-    mods:        allWeaponMods.filter(m => m.system.installedOn === i.id).map(weaponModView)
+    mods:        (weaponModsByHost.get(i.id) || []).map(weaponModView)
   }));
 
   // Свободные моды оружия (не установлены или носитель удалён)
@@ -296,7 +337,7 @@ export function applyGearContext(context, allItems) {
     .filter(m => !weaponIds.has(m.system.installedOn))
     .map(m => ({ ...weaponModView(m), targets: weaponTargets, noTargets: weaponTargets.length === 0 }));
 
-  context.gearAmmo = allItems.filter(i => i.type === "ammo").map(i => ({
+  context.gearAmmo = ammoItems.map(i => ({
     id: i.id, name: gearNameRu(i.name), img: i.img,
     weaponTypes: (i.system.weaponTypes || []).join(", "),
     quantity:    i.system.quantity,
@@ -329,7 +370,7 @@ export function applyGearContext(context, allItems) {
       weight:    i.system.weight     ?? 0,
       stacks:    i.system.stacks     ?? false,
       cyberBadges: buildItemCyberBadges(i),
-      mods:      allArmorMods.filter(m => m.system.installedOn === i.id).map(m => armorModView(m, i))
+      mods:      (armorModsByHost.get(i.id) || []).map(m => armorModView(m, i))
     };
   });
 
@@ -353,7 +394,7 @@ export function applyGearContext(context, allItems) {
   };
 
   // ── Прочее снаряжение ───────────────────────────────────────────────────────
-  context.gearGear = allItems.filter(i => i.type === "gear").map(i => {
+  context.gearGear = gearItems.map(i => {
     const { summary, summaryFull } = shortSummary(i.system);
     return {
       id: i.id, name: gearNameRu(i.name), img: resolveSheetItemIcon(i),
@@ -369,7 +410,7 @@ export function applyGearContext(context, allItems) {
     };
   });
 
-  context.gearTools = allItems.filter(i => i.type === "tool").map(i => {
+  context.gearTools = toolItems.map(i => {
     const { summary, summaryFull } = shortSummary(i.system);
     return {
       id: i.id, name: gearNameRu(i.name), img: resolveSheetItemIcon(i),
@@ -384,7 +425,7 @@ export function applyGearContext(context, allItems) {
     };
   });
 
-  context.gearCybernetics = allItems.filter(i => i.type === "cybernetic").map(i => ({
+  context.gearCybernetics = cyberneticItems.map(i => ({
     id: i.id, name: gearNameRu(i.name),
     installed: i.system.installed,
     quality:   IMPL_QUAL[i.system.quality] ?? i.system.quality ?? "",
@@ -392,7 +433,7 @@ export function applyGearContext(context, allItems) {
   }));
 
   // ── Импланты (Механикус/Бионика/Кибернетика) ────────────────────────────────
-  context.gearImplants = allItems.filter(i => i.type === "implant" || i.type === "cybernetic").map(i => {
+  context.gearImplants = implantItems.map(i => {
     const isInstalled = Boolean(typeof i.getFlag === "function"
       ? i.getFlag("warhammer-dbc", "installed")
       : i.flags?.["warhammer-dbc"]?.installed);

@@ -150,6 +150,7 @@ export function mountMazeGame(stage, puzzle, api) {
   let flashHitUntil = 0;
   let invulnUntil = 0;
   let rafId = null;
+  let skyMoveRafId = null;
   let destroyed = false;
 
   const centerOf = (r, c) => ({
@@ -186,7 +187,8 @@ export function mountMazeGame(stage, puzzle, api) {
       rim: cs.getPropertyValue("--cs-rim").trim() || "#c49c4e",
       accent: cs.getPropertyValue("--hk-accent").trim() || cs.getPropertyValue("--cs-acc-hi").trim() || "#b8ffdc",
       warn: cs.getPropertyValue("--hk-warn").trim() || cs.getPropertyValue("--wh-warn").trim() || "#f2b84b",
-      danger: cs.getPropertyValue("--hk-danger").trim() || cs.getPropertyValue("--wh-fail").trim() || "#ff6b6b"
+      danger: cs.getPropertyValue("--hk-danger").trim() || cs.getPropertyValue("--wh-fail").trim() || "#ff6b6b",
+      fontNum: cs.getPropertyValue("--cs-f-num").trim() || '"WH Jura", "WH Cuprum", sans-serif'
     };
   };
   const col = readColors();
@@ -276,7 +278,7 @@ export function mountMazeGame(stage, puzzle, api) {
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(startCenter.x, startCenter.y, padRad, 0, Math.PI * 2); ctx.stroke();
     ctx.fillStyle = col.accent;
-    ctx.font = "bold 9px Consolas, monospace";
+    ctx.font = `bold 9px ${col.fontNum}`;
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText("START", startCenter.x, startCenter.y);
     ctx.restore();
@@ -291,7 +293,7 @@ export function mountMazeGame(stage, puzzle, api) {
     ctx.lineWidth = 2.2;
     ctx.beginPath(); ctx.arc(goalCenter.x, goalCenter.y, padRad, 0, Math.PI * 2); ctx.stroke();
     ctx.fillStyle = "#fff5d6";
-    ctx.font = "bold 9px Consolas, monospace";
+    ctx.font = `bold 9px ${col.fontNum}`;
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText("ЯДРО", goalCenter.x, goalCenter.y);
     ctx.restore();
@@ -341,8 +343,12 @@ export function mountMazeGame(stage, puzzle, api) {
   };
   rafId = requestAnimationFrame(draw);
 
+  let moveRafId = null;
+  let pendingMoveEv = null;
+
   const toCanvasPt = (ev) => {
     const rect = canvas.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || rect.height <= 0) return null;
     return {
       x: (ev.clientX - rect.left) * (puzzle.width / rect.width),
       y: (ev.clientY - rect.top) * (puzzle.height / rect.height)
@@ -352,6 +358,7 @@ export function mountMazeGame(stage, puzzle, api) {
   const breach = (reason) => {
     const now = performance.now();
     if (now < invulnUntil) return;
+    pendingMoveEv = null;
     if (shieldsLeft > 0) {
       shieldsLeft--;
       flashHitUntil = now + 450;
@@ -374,6 +381,7 @@ export function mountMazeGame(stage, puzzle, api) {
   canvas.addEventListener("pointerdown", (ev) => {
     if (api.isEnded()) return;
     const pt = toCanvasPt(ev);
+    if (!pt) return;
     if (!active && Math.hypot(pt.x - startCenter.x, pt.y - startCenter.y) <= padRad + 6) {
       active = true;
       lastPt = pt;
@@ -383,11 +391,15 @@ export function mountMazeGame(stage, puzzle, api) {
     }
   });
 
-  canvas.addEventListener("pointermove", (ev) => {
-    if (!active || api.isEnded()) return;
+  const processPendingMove = () => {
+    moveRafId = null;
+    const ev = pendingMoveEv;
+    pendingMoveEv = null;
+    if (!ev || destroyed || !active || !lastPt || api.isEnded()) return;
     const pt = toCanvasPt(ev);
-    const col = checkMazeSegmentCollision(puzzle, lastPt.x, lastPt.y, pt.x, pt.y, puzzle.cursorRadius);
-    if (col.hit) {
+    if (!pt) return;
+    const hit = checkMazeSegmentCollision(puzzle, lastPt.x, lastPt.y, pt.x, pt.y, puzzle.cursorRadius);
+    if (hit.hit) {
       breach("Курсор коснулся защитной стены лабиринта — канал мгновенно разорван!");
       return;
     }
@@ -399,9 +411,16 @@ export function mountMazeGame(stage, puzzle, api) {
       hackSfx.good();
       api.finish(true, `Канал трассировки (${puzzle.cols}×${puzzle.rows}) успешно доведён до Ядра.`);
     }
+  };
+
+  canvas.addEventListener("pointermove", (ev) => {
+    if (!active || api.isEnded()) return;
+    pendingMoveEv = { clientX: ev.clientX, clientY: ev.clientY };
+    if (!moveRafId) moveRafId = requestAnimationFrame(processPendingMove);
   });
 
   canvas.addEventListener("pointerleave", () => {
+    pendingMoveEv = null;
     if (active && !api.isEnded()) {
       breach("Курсор вышел за пределы защищённого канала трассировки!");
     }
@@ -415,7 +434,9 @@ export function mountMazeGame(stage, puzzle, api) {
     },
     destroy() {
       destroyed = true;
+      pendingMoveEv = null;
       if (rafId) cancelAnimationFrame(rafId);
+      if (moveRafId) cancelAnimationFrame(moveRafId);
     }
   };
 }
@@ -561,6 +582,7 @@ export function mountSignalGame(stage, initialPuzzle, api) {
 
   const onKeyDown = (ev) => {
     if (api.isEnded()) return;
+    if (ev.target?.closest?.("input, textarea, select, [contenteditable]")) return;
     const eds = puzzle.editableCols;
     if (!eds.length) return;
     const curPos = Math.max(0, eds.indexOf(selectedCol));
@@ -665,6 +687,7 @@ export function mountLockpickGame(stage, puzzle, api) {
   let needleDeg = 0;
   let lastFrame = performance.now();
   let rafId = null;
+  let skyMoveRafId = null;
   let destroyed = false;
 
   // Состояние Skyrim-скважины
@@ -772,20 +795,31 @@ export function mountLockpickGame(stage, puzzle, api) {
 
       const range = stage.querySelector("[data-sky-range]");
       const svgEl = stage.querySelector("[data-sky-svg]");
+      if (skyMoveRafId) { cancelAnimationFrame(skyMoveRafId); skyMoveRafId = null; }
+      let pendingSkyMove = null;
       range?.addEventListener("input", () => {
         if (!pressingTurn) pickAngle = Number(range.value) || 0;
       });
       svgEl?.addEventListener("pointermove", (ev) => {
         if (pressingTurn || api.isEnded()) return;
-        const rect = svgEl.getBoundingClientRect();
-        const cx = rect.left + rect.width * 0.5;
-        const cy = rect.top + rect.height * 0.6;
-        const dx = ev.clientX - cx;
-        const dy = ev.clientY - cy;
-        if (dy > 20) return;
-        const deg = Math.atan2(dx, -dy) * 180 / Math.PI + 90;
-        pickAngle = Math.max(0, Math.min(180, deg));
-        if (range) range.value = String(Math.round(pickAngle));
+        pendingSkyMove = { clientX: ev.clientX, clientY: ev.clientY };
+        if (skyMoveRafId) return;
+        skyMoveRafId = requestAnimationFrame(() => {
+          skyMoveRafId = null;
+          const mv = pendingSkyMove;
+          pendingSkyMove = null;
+          if (!mv || destroyed || pressingTurn || api.isEnded()) return;
+          const rect = svgEl.getBoundingClientRect();
+          if (!rect || rect.width <= 0 || rect.height <= 0) return;
+          const cx = rect.left + rect.width * 0.5;
+          const cy = rect.top + rect.height * 0.6;
+          const dx = mv.clientX - cx;
+          const dy = mv.clientY - cy;
+          if (dy > 20) return;
+          const deg = Math.atan2(dx, -dy) * 180 / Math.PI + 90;
+          pickAngle = Math.max(0, Math.min(180, deg));
+          if (range) range.value = String(Math.round(pickAngle));
+        });
       });
       const turnBtn = stage.querySelector("[data-sky-turn]");
       turnBtn?.addEventListener("pointerdown", (ev) => { ev.preventDefault(); pressingTurn = true; });
@@ -926,6 +960,7 @@ export function mountLockpickGame(stage, puzzle, api) {
 
   const onKeyDown = (ev) => {
     if (api.isEnded()) return;
+    if (ev.target?.closest?.("input, textarea, select, [contenteditable]")) return;
     if (ev.code === "Space") {
       ev.preventDefault();
       if (mode === "timing") {
@@ -950,8 +985,10 @@ export function mountLockpickGame(stage, puzzle, api) {
   const onKeyUp = (ev) => {
     if (ev.code === "Space") pressingTurn = false;
   };
+  const onBlur = () => { pressingTurn = false; };
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);
+  window.addEventListener("blur", onBlur);
 
   buildShell();
   rafId = requestAnimationFrame(tick);
@@ -982,8 +1019,10 @@ export function mountLockpickGame(stage, puzzle, api) {
     destroy() {
       destroyed = true;
       if (rafId) cancelAnimationFrame(rafId);
+      if (skyMoveRafId) cancelAnimationFrame(skyMoveRafId);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
     }
   };
 }

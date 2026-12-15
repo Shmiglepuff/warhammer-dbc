@@ -128,28 +128,36 @@
 .warhammer-dbc .daemon-divine b { color: var(--gc); }
 
 /* ── Вкладка Демонология ────────────────────────────── */
-.warhammer-dbc .daemon-note { font-size: 0.86em; line-height: 1.5; color: var(--c-c9bfe4); margin: 2px 0; }
-.warhammer-dbc .daemon-inf-range { font-size: 0.72em; color: var(--c-8a7fb0); font-weight: 400; }
+.warhammer-dbc .daemon-lore-tab > .stat-panel + .stat-panel { margin-top: 8px; }
+.warhammer-dbc .daemon-note { font-family: var(--cs-f-body, serif); font-size: 0.86em; line-height: 1.5; color: var(--cs-ink, #e2d7be); margin: 2px 0; }
+.warhammer-dbc .daemon-note-dim { color: var(--cs-muted, #92a99c); }
+.warhammer-dbc .daemon-banish-warn { color: var(--wh-fail, #ff7a7a); font-weight: 700; }
+.warhammer-dbc .daemon-locus-row { display: flex; gap: 8px; align-items: center; margin: 4px 0; }
+.warhammer-dbc .daemon-locus-select { flex: 1 1 auto; }
+.warhammer-dbc .daemon-gifts-bar { margin: 4px 0; }
+.warhammer-dbc .daemon-inf-range { font-family: var(--cs-f-num, sans-serif); font-size: 0.72em; color: var(--cs-rim-hi, #f0d48a); font-weight: 500; }
 .warhammer-dbc .daemon-reflist { display: flex; flex-direction: column; gap: 5px; }
 .warhammer-dbc .daemon-ref {
-  font-size: 0.84em; line-height: 1.45; padding: 4px 8px; border-radius: 4px;
-  background: rgba(var(--cr-b477ff), 0.06); border-left: 2px solid var(--gc, var(--c-6a5a9a));
+  font-family: var(--cs-f-body, serif); font-size: 0.84em; line-height: 1.45; padding: 4px 8px; border-radius: 2px;
+  background: var(--cs-well, rgba(4, 7, 7, 0.72)); border-left: 2px solid color-mix(in srgb, var(--gc, var(--cs-rim, #c49c4e)) 75%, transparent);
+  color: var(--cs-ink, #e2d7be);
 }
-.warhammer-dbc .daemon-ref b { color: var(--c-e7ddff); }
-.warhammer-dbc .daemon-lore-tab .daemon-ref { --gc: var(--c-6a5a9a); }
+.warhammer-dbc .daemon-ref b { font-family: var(--cs-f-ui, sans-serif); color: var(--cs-ink-hi, #f6edd6); }
+.warhammer-dbc .daemon-gift-row { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+.warhammer-dbc .daemon-gift-cost { color: var(--cs-muted, #92a99c); font-family: var(--cs-f-num, sans-serif); }
 
 /* Чат-карточка демона */
-.wh-daemon-card { border-left: 3px solid var(--c-b477ff); }
+.wh-daemon-card { border-left: 3px solid var(--cs-acc, #b477ff); }
 
 /* Кнопки листа демона (.cg-raw) с защитой от раздувания Foundry v14 button height */
 .warhammer-dbc .daemon-sheet :is(.daemon-bftbg-add, .daemon-bftbg-reset, .daemon-barrier-toggle, .daemon-gifts-btn, .daemon-gift-del) {
   display: inline-flex; align-items: center; justify-content: center; gap: 5px;
   width: auto; height: auto; min-height: 0; margin: 0; cursor: pointer;
-  border: 1px solid color-mix(in srgb, var(--gc, #b477ff) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--gc, var(--cs-rim, #c49c4e)) 55%, transparent);
   border-radius: 2px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--gc, #b477ff) 20%, #0a0510), #07030a);
-  color: #f3ecff;
-  font-family: var(--cog-font-label, var(--wf-label, sans-serif));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gc, var(--cs-acc, #b477ff)) 20%, var(--cs-bg-1, #0c1210)), var(--cs-bg-0, #060908));
+  color: var(--cs-ink-hi, #f6edd6);
+  font-family: var(--cs-f-ui, var(--cog-font-label, sans-serif));
   font-weight: 700; line-height: 1.25;
   transition: border-color .15s, box-shadow .15s, background .15s, color .15s;
 }
@@ -157,6 +165,7 @@
   padding: 2px 7px; font-size: calc(10.5px + var(--wfz, 0px));
 }
 .warhammer-dbc .daemon-sheet .daemon-barrier-toggle {
+  margin-left: auto;
   padding: 3px 9px; font-size: calc(11px + var(--wfz, 0px)); letter-spacing: .04em;
 }
 .warhammer-dbc .daemon-sheet .daemon-gifts-btn {
@@ -164,12 +173,12 @@
 }
 .warhammer-dbc .daemon-sheet .daemon-gift-del {
   flex: 0 0 auto; width: 20px; height: 20px; padding: 0; font-size: calc(10px + var(--wfz, 0px));
-  color: #ffb0a8; border-color: rgba(255, 90, 77, 0.45); background: rgba(60, 8, 8, 0.45);
+  color: var(--wh-fail, #ffb0a8); border-color: color-mix(in srgb, var(--wh-fail, #ff7a7a) 50%, transparent); background: color-mix(in srgb, var(--wh-fail, #ff7a7a) 16%, var(--cs-bg-0, #060908));
 }
 .warhammer-dbc .daemon-sheet :is(.daemon-bftbg-add, .daemon-bftbg-reset, .daemon-barrier-toggle, .daemon-gifts-btn):hover {
-  border-color: var(--gc, #b477ff); color: #ffffff;
-  box-shadow: 0 0 10px var(--glow, rgba(180, 119, 255, 0.45));
+  border-color: var(--gc, var(--cs-rim-hi, #f0d48a)); color: #ffffff;
+  box-shadow: 0 0 10px var(--glow, var(--cs-glow, rgba(180, 119, 255, 0.45)));
 }
 .warhammer-dbc .daemon-sheet .daemon-gift-del:hover {
-  border-color: #ff5a4d; color: #ffffff; background: rgba(160, 24, 18, 0.7);
+  border-color: var(--wh-fail, #ff5a4d); color: #ffffff; background: color-mix(in srgb, var(--wh-fail, #ff5a4d) 45%, var(--cs-bg-0, #060908));
 }

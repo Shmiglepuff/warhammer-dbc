@@ -15,21 +15,21 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /* ── 1. Общий живописный корпус всех диалогов настройки броска и модальных окон ── */
-html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) {
-  --dlg-rim:     var(--rt-rim, #b69049);
-  --dlg-rim-hi:  var(--rt-rim-hi, #e8ca82);
-  --dlg-line:    var(--rt-line, rgba(182, 144, 73, 0.34));
-  --dlg-acc:     var(--rt-acc, #5bf0a8);
-  --dlg-glow:    var(--rt-acc-glow, rgba(91, 240, 168, 0.36));
-  --dlg-title:   var(--rt-title, #f3e6c8);
-  --dlg-bone:    var(--rt-bone, #e7dec9);
-  --dlg-muted:   var(--rt-muted, #97b3a4);
-  --dlg-shell-0: var(--rt-shell-0, #060908);
-  --dlg-shell-1: var(--rt-shell-1, #0c1210);
+html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) {
+  --dlg-rim:     var(--cs-rim, var(--rt-rim, #b69049));
+  --dlg-rim-hi:  var(--cs-rim-hi, var(--rt-rim-hi, #e8ca82));
+  --dlg-line:    var(--cs-line, var(--rt-line, rgba(182, 144, 73, 0.34)));
+  --dlg-acc:     var(--cs-acc, var(--rt-acc, #5bf0a8));
+  --dlg-glow:    var(--cs-glow, var(--rt-acc-glow, rgba(91, 240, 168, 0.36)));
+  --dlg-title:   var(--cs-ink-hi, var(--rt-title, #f3e6c8));
+  --dlg-bone:    var(--cs-ink, var(--rt-bone, #e7dec9));
+  --dlg-muted:   var(--cs-muted, var(--rt-muted, #97b3a4));
+  --dlg-shell-0: var(--cs-bg-0, var(--rt-shell-0, #060908));
+  --dlg-shell-1: var(--cs-bg-1, var(--rt-shell-1, #0c1210));
   --dlg-shell-2: var(--rt-shell-2, #141d19);
-  --dlg-well:    var(--rt-well, #050907);
-  --dlg-ok:      #88dda9;
-  --dlg-bad:     #f08080;
+  --dlg-well:    var(--cs-well, var(--rt-well, #050907));
+  --dlg-ok:      var(--wh-ok, #88dda9);
+  --dlg-bad:     var(--wh-fail, #f08080);
   --dlg-f-title: var(--cs-f-title, var(--wf-engrave, "WH Cormorant SC", Georgia, serif));
   --dlg-f-dial:  var(--cs-f-num, var(--wf-data, "WH Jura", sans-serif));
   --dlg-f-ui:    var(--cs-f-ui, var(--wf-label, "WH Philosopher", sans-serif));
@@ -46,18 +46,18 @@ html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-at
   color: var(--dlg-bone) !important;
   overflow: visible;
 }
-html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog).minimized {
+html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog).minimized {
   border-width: 0 !important;
   border-image: none !important;
 }
 
 /* Убираем декоративные когитаторные полосы/печати на диалогах — чистая компактная геометрия */
-html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) :is(.whc-seal, .whc-rivet, .whc-footer, .whc-bezel, .whc-gland) {
+html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) :is(.whc-seal, .whc-rivet, .whc-footer, .whc-bezel, .whc-gland) {
   display: none !important;
 }
 
 /* ── 2. Шапка окна: цветной герб фракции, гравированный заголовок, медальоны ── */
-html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) > .window-header {
+html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) > .window-header {
   position: relative !important;
   min-height: 36px !important;
   margin: -10px -10px 0 -10px !important;
@@ -71,11 +71,11 @@ html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-at
   box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.22), 0 4px 12px rgba(0, 0, 0, 0.78) !important;
   color: var(--cs-ink-hi, var(--dlg-title)) !important;
 }
-html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog).minimized > .window-header {
+html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog).minimized > .window-header {
   margin: 0 !important;
 }
 
-html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) > .window-header::before {
+html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) > .window-header::before {
   content: "" !important;
   position: absolute !important;
   left: 10px !important;
@@ -93,12 +93,12 @@ html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-at
   opacity: 1 !important;
 }
 
-html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) > .window-header::after,
-html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) > .window-header .window-icon {
+html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) > .window-header::after,
+html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) > .window-header .window-icon {
   display: none !important;
 }
 
-html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) > .window-header .window-title {
+html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) > .window-header .window-title {
   font-family: var(--dlg-f-title) !important;
   font-size: calc(15.5px + var(--wfz2, 0px)) !important;
   font-weight: 700 !important;
@@ -108,7 +108,7 @@ html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-at
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.95) !important;
 }
 
-html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) > .window-header > :is(.header-control, .header-button) {
+html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) > .window-header > :is(.header-control, .header-button) {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -129,7 +129,7 @@ html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-at
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.88)) !important;
   transition: filter 0.14s ease, color 0.14s ease, transform 0.12s ease;
 }
-html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) > .window-header > :is(.header-control, .header-button):hover {
+html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) > .window-header > :is(.header-control, .header-button):hover {
   color: #ffffff !important;
   border: none !important;
   box-shadow: none !important;
@@ -138,7 +138,7 @@ html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-at
 }
 
 /* ── 3. Тело окна: текстурированный холст фракции вместо плоского синего/зелёного ── */
-html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) > .window-content {
+html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog, .wh-elite-picker-dialog, .wh-elite-become-dlg) > .window-content {
   margin: 0 !important;
   padding: 12px 14px 12px !important;
   border: none !important;
@@ -146,46 +146,46 @@ html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-at
   background:
     radial-gradient(92% 46% at 50% 0%, color-mix(in srgb, var(--dlg-acc) 12%, transparent), transparent 66%),
     linear-gradient(180deg, color-mix(in srgb, var(--dlg-shell-1) 90%, #000), var(--dlg-shell-0)),
-    url("../../assets/rogue-trader/sheet/cs-canvas-bg.webp") center / cover no-repeat !important;
+    var(--cs-canvas-url, url("../../assets/rogue-trader/sheet/cs-canvas-bg.webp")) center / cover no-repeat !important;
   background-blend-mode: normal, multiply, normal;
   box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.78) !important;
   color: var(--dlg-bone) !important;
   font-family: var(--dlg-f-body);
 }
 
-html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) > .window-content::before,
-html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) > .window-content::after {
+html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) > .window-content::before,
+html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) > .window-content::after {
   display: none !important;
 }
 
-html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) .dialog-form {
+html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog, .wh-elite-picker-dialog, .wh-elite-become-dlg) .dialog-form {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) .dialog-content {
+html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog, .wh-elite-picker-dialog, .wh-elite-become-dlg) .dialog-content {
   color: var(--dlg-bone) !important;
   font-family: var(--dlg-f-body);
   font-size: calc(13px + var(--wfz2, 0px));
   line-height: 1.42;
 }
-html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) .dialog-content :is(p, li) {
+html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog, .wh-elite-picker-dialog, .wh-elite-become-dlg) .dialog-content :is(p, li) {
   color: var(--dlg-bone) !important;
 }
-html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) .dialog-content :is(b, strong, h1, h2, h3, h4) {
+html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog, .wh-elite-picker-dialog, .wh-elite-become-dlg) .dialog-content :is(b, strong, h1, h2, h3, h4) {
   color: var(--dlg-title) !important;
 }
-html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) .dialog-content :is(h1, h2, h3, h4) {
+html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog, .wh-elite-picker-dialog, .wh-elite-become-dlg) .dialog-content :is(h1, h2, h3, h4) {
   font-family: var(--dlg-f-title) !important;
   border-bottom: 1px solid color-mix(in srgb, var(--dlg-rim) 36%, transparent) !important;
 }
-html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) :is(label, .form-group > label) {
+html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog, .wh-elite-picker-dialog, .wh-elite-become-dlg) :is(label, .form-group > label) {
   color: var(--dlg-muted);
 }
 
 /* ── 4. Утопленные 9-slice лотки для всех полей ввода, селектов и текста ── */
-html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) .window-content :is(input[type="text"], input[type="number"], input[type="search"], input:not([type]), select, textarea):not(#skill-modifier) {
+html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog, .wh-elite-picker-dialog, .wh-elite-become-dlg) .window-content :is(input[type="text"], input[type="number"], input[type="search"], input:not([type]), textarea):not(#skill-modifier) {
   min-height: 34px !important;
   padding: 2px 10px !important;
   border: 7px solid transparent !important;
@@ -194,33 +194,63 @@ html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-at
   border-image-slice: 40 50 40 50 fill !important;
   border-image-width: 7px 9px !important;
   border-image-repeat: stretch !important;
-  background: transparent !important;
+  background-color: transparent !important;
   box-shadow: none !important;
   color: var(--dlg-title) !important;
   font-family: var(--dlg-f-body) !important;
   font-size: calc(13px + var(--wfz2, 0px)) !important;
   transition: filter 0.14s ease;
 }
-html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) .window-content input[type="number"]:not(#skill-modifier) {
+/* Сохраняем чёткий шеврон выпадающего списка внутри 9-slice лотков диалогов (без fill, чтобы центр не перекрывал шеврон!) */
+html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog, .wh-elite-picker-dialog, .wh-elite-become-dlg) .window-content select {
+  min-height: 34px !important;
+  padding: 2px 26px 2px 10px !important;
+  border: 7px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp")) !important;
+  border-image-slice: 40 50 40 50 !important;
+  border-image-width: 7px 9px !important;
+  border-image-repeat: stretch !important;
+  background-color: var(--cs-bg-0, var(--dlg-shell-0, #060908)) !important;
+  background-image:
+    var(--cs-chevron-url, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23e8ca82' d='M1.2 1.2L6 6.2l4.8-5z'/%3E%3C/svg%3E")),
+    linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-1, var(--dlg-shell-1, #0c1210)) 92%, var(--cs-bg-0, #060908)), var(--cs-bg-0, var(--dlg-shell-0, #060908))) !important;
+  background-repeat: no-repeat, no-repeat !important;
+  background-position: right 8px center, center !important;
+  background-size: 9px 6px, 100% 100% !important;
+  -webkit-appearance: none !important;
+          appearance: none !important;
+  box-shadow: none !important;
+  color: var(--dlg-title) !important;
+  font-family: var(--dlg-f-body) !important;
+  font-size: calc(13px + var(--wfz2, 0px)) !important;
+  transition: filter 0.14s ease;
+  cursor: pointer;
+}
+html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog, .wh-elite-picker-dialog, .wh-elite-become-dlg) .window-content select[multiple] {
+  padding-right: 10px !important;
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-1, var(--dlg-shell-1, #0c1210)) 92%, var(--cs-bg-0, #060908)), var(--cs-bg-0, var(--dlg-shell-0, #060908))) !important;
+}
+html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog, .wh-elite-picker-dialog, .wh-elite-become-dlg) .window-content input[type="number"]:not(#skill-modifier) {
   font-family: var(--dlg-f-num) !important;
   font-weight: 700 !important;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) .window-content :is(input[type="text"], input[type="number"], input[type="search"], input:not([type]), select, textarea):not(#skill-modifier):focus {
+html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog, .wh-elite-picker-dialog, .wh-elite-become-dlg) .window-content :is(input[type="text"], input[type="number"], input[type="search"], input:not([type]), select, textarea):not(#skill-modifier):focus {
   outline: none !important;
   box-shadow: none !important;
   filter: brightness(1.18) drop-shadow(0 0 6px var(--dlg-glow)) !important;
 }
-html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) .window-content select::picker-icon {
+html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog, .wh-elite-picker-dialog, .wh-elite-become-dlg) .window-content select::picker-icon {
   color: var(--dlg-rim-hi) !important;
 }
-html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) .window-content :is(input[type="checkbox"], input[type="radio"]) {
+html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog, .wh-elite-picker-dialog, .wh-elite-become-dlg) .window-content :is(input[type="checkbox"], input[type="radio"]) {
   accent-color: var(--dlg-rim-hi) !important;
 }
 
 /* ── 5. Кованые кнопки футера диалогов (без оранжевой обводки и переносов строк!) ── */
-html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) :is(.form-footer, .dialog-buttons) {
+html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog, .wh-elite-picker-dialog, .wh-elite-become-dlg, .wh-atk3-dialog) :is(.form-footer, .dialog-buttons) {
   display: flex !important;
   align-items: center;
   gap: 8px !important;
@@ -230,7 +260,7 @@ html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-at
   background: transparent !important;
 }
 
-html body :is(.app.window-app.window-app, .application.application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) .window-content :is(.form-footer, .dialog-buttons) button {
+html body :is(.app.window-app.window-app, .application.application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog, .wh-elite-picker-dialog, .wh-elite-become-dlg) .window-content :is(.form-footer, .dialog-buttons) button {
   flex: 1 1 auto;
   min-width: 0;
   height: 38px !important;
@@ -263,13 +293,13 @@ html body :is(.app.window-app.window-app, .application.application):is(.dialog, 
   transition: filter 0.14s ease, color 0.14s ease, transform 0.1s ease;
 }
 
-html body :is(.app.window-app.window-app, .application.application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) .window-content :is(.form-footer, .dialog-buttons) button i {
+html body :is(.app.window-app.window-app, .application.application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog, .wh-elite-picker-dialog, .wh-elite-become-dlg) .window-content :is(.form-footer, .dialog-buttons) button i {
   color: var(--dlg-rim-hi) !important;
   flex: none;
 }
 
 /* Главная кнопка действия (Бросок! / Создать / Психотест / Атака) — яркая кованая доминанта */
-html body :is(.app.window-app.window-app, .application.application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) .window-content :is(.form-footer, .dialog-buttons) button:is([type="submit"], .default, .wt-roll, .a3-roll, .cast, .activate) {
+html body :is(.app.window-app.window-app, .application.application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog, .wh-elite-picker-dialog, .wh-elite-become-dlg) .window-content :is(.form-footer, .dialog-buttons) button:is([type="submit"], .default, .wt-roll, .a3-roll, .cast, .activate) {
   flex: 1.25 1 auto;
   color: #ffffff !important;
   font-family: var(--dlg-f-title) !important;
@@ -278,16 +308,16 @@ html body :is(.app.window-app.window-app, .application.application):is(.dialog, 
   filter: brightness(1.18) drop-shadow(0 0 8px var(--dlg-glow)) !important;
 }
 
-html body :is(.app.window-app.window-app, .application.application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) .window-content :is(.form-footer, .dialog-buttons) button:hover {
+html body :is(.app.window-app.window-app, .application.application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog, .wh-elite-picker-dialog, .wh-elite-become-dlg) .window-content :is(.form-footer, .dialog-buttons) button:hover {
   color: #ffffff !important;
   filter: brightness(1.3) drop-shadow(0 0 10px var(--dlg-glow)) !important;
 }
 
-html body :is(.app.window-app.window-app, .application.application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) .window-content :is(.form-footer, .dialog-buttons) button:active {
+html body :is(.app.window-app.window-app, .application.application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog, .wh-elite-picker-dialog, .wh-elite-become-dlg) .window-content :is(.form-footer, .dialog-buttons) button:active {
   transform: translateY(1px);
 }
 
-html body :is(.app.window-app.window-app, .application.application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wh-ae-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog) .window-content :is(.form-footer, .dialog-buttons) button:focus-visible {
+html body :is(.app.window-app.window-app, .application.application):is(.dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog, .wh-elite-picker-dialog, .wh-elite-become-dlg) .window-content :is(.form-footer, .dialog-buttons) button:focus-visible {
   outline: 1.5px solid var(--dlg-rim-hi) !important;
   outline-offset: 2px;
 }
@@ -1079,8 +1109,8 @@ html body .application.wh-cog.wh-cog.wh-atk3-dialog .wh-atk3 .a3-dial #atk-total
 .wh-psy-dialog .wh-psy-manifest .pm-sigil.is-sig {
   background:
     var(--rt-chat-ico-url, url("../../assets/rogue-trader/ui/rt-chat-ico-frame.webp")) center / 100% 100% no-repeat,
-    radial-gradient(circle, rgba(82, 229, 154, 0.24), #04100a 74%);
-  color: #62f2a6;
+    radial-gradient(circle, color-mix(in srgb, var(--dlg-acc, #5bf0a8) 24%, transparent), var(--dlg-shell-0, #060908) 74%);
+  color: var(--dlg-acc, #5bf0a8);
 }
 .wh-psy-dialog .wh-psy-manifest .pm-sigil-img {
   width: 100%;
@@ -1091,7 +1121,7 @@ html body .application.wh-cog.wh-cog.wh-atk3-dialog .wh-atk3 .a3-dial #atk-total
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.9));
 }
 .wh-psy-dialog .wh-psy-manifest .pm-sigil.is-sig .pm-sigil-img {
-  filter: drop-shadow(0 0 5px rgba(98, 242, 166, 0.5)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.9));
+  filter: drop-shadow(0 0 5px var(--dlg-glow, rgba(91, 240, 168, 0.45))) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.9));
 }
 .wh-psy-dialog .wh-psy-manifest .pm-row > label,
 .wh-psy-dialog .wh-psy-manifest .pm-adv > summary {

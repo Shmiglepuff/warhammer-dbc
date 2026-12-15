@@ -7,17 +7,14 @@ export { COMPASS_TICKS_PATH } from "./map-cam3d.mjs";
 export {
   cancelViewAnim, setView, centerOn, animateView, scheduleMap,
   enterSystem, exitSystem, svFit, applyCam, renderSystemLayer, svZoom,
-  renderActiveMap as renderMap, drawActiveDraft as drawDraft
+  renderActiveMap as renderMap, drawActiveDraft as drawDraft,
+  stopSystem3D, system3DFit, system3DZoom, system3DToggleTilt, system3DFocusBody
 } from "./map-camera.mjs";
 
 export {
-  isHololithMode, pauseHololith, holoFit, holoZoomBy, holoToggleTilt, holoAlignNorth, holoResetPose,
-  holoTogglePause, holoExportPng, holoSetVisualPreview, holoInvalidateVisual, holoSetZoneDensityPreview, holoWake
+  isHololithMode, pauseHololith, holoFit, holoZoomBy, holoToggleTilt, holoSetCameraPreset, holoAlignNorth, holoResetPose,
+  holoTogglePause, holoExportPng, holoSetVisualPreview, holoInvalidateVisual, holoSetZoneDensityPreview, holoSetDragPreview, holoWake
 } from "./map-hololith.mjs";
-
-export {
-  stopSystem3D, system3DFit, system3DZoom, system3DToggleTilt, system3DFocusBody
-} from "./system-3d.mjs";
 
 export { hydrateDossierPlanets3D, disposeDossierPlanets3D } from "./planet-3d.mjs";
 export { renderArchiveIndex } from "./archive-index.mjs";

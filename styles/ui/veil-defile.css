@@ -58,9 +58,11 @@
 
 /* дроп-зона оружия */
 .wv-defile .dfl-drop {
-  border: 2px dashed color-mix(in srgb, var(--gc) 45%, var(--c-33244d)); border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--gc) 48%, var(--cs-line, #4a3a5c)); border-radius: 3px;
   min-height: 92px; display: flex; align-items: center; justify-content: center;
-  background: rgba(0, 0, 0, 0.25); transition: color 0.15s, background-color 0.15s, border-color 0.15s, box-shadow 0.15s, transform 0.15s, opacity 0.15s; padding: 8px;
+  background: var(--cs-well, rgba(0, 0, 0, 0.34));
+  box-shadow: inset 0 0 20px color-mix(in srgb, var(--gc) 14%, transparent);
+  transition: color 0.15s, background-color 0.15s, border-color 0.15s, box-shadow 0.15s, transform 0.15s, opacity 0.15s; padding: 8px;
 }
 .wv-defile .dfl-drop.dragover { border-color: var(--gc); background: color-mix(in srgb, var(--gc) 16%, rgba(0, 0, 0, 0.25)); box-shadow: 0 0 20px -4px var(--gc); }
 .wv-defile .dfl-drop.has { border-style: solid; }
@@ -128,31 +130,49 @@
 
 @media (max-width: 720px) { .wv-defile .dfl-grid { grid-template-columns: 1fr; } }
 
-/* ── Чат-карточка осквернения ── */
-.wv-defile-card { --gc:var(--c-b477ff); border:1px solid var(--gc); border-left:4px solid var(--gc); border-radius:6px; padding:7px 10px; background:linear-gradient(180deg,var(--c-140b22),var(--c-0a0714)); color:var(--c-d8cde8); }
-.wv-defile-card .roll-header { font-weight:800; color:var(--c-efe4ff); text-shadow:0 0 8px var(--gc); }
-.wv-defile-card .dc-line, .wv-defile-card .dc-foot { font-size:0.82em; color:var(--c-a89bc8); margin-top:4px; line-height:1.45; }
-.wv-defile-card .dc-foot { color:var(--c-8a7fb0); font-style:italic; }
-.wv-defile-card .dc-props { margin-top:6px; display:flex; flex-direction:column; gap:4px; }
-.wv-defile-card .dc-prop { font-size:0.82em; color:var(--c-c3b6e0); line-height:1.4; }
-.wv-defile-card .dc-prop-god { font-weight:700; font-size:0.86em; }
+/* ── Чат-карточка осквернения (Реликварий 7 тем) ── */
+.wv-defile-card {
+  --gc: #b477ff;
+  border: 6px solid transparent;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: var(--rt-chat-panel-biw, 8px);
+  border-image-repeat: stretch;
+  padding: 8px 11px;
+  background:
+    radial-gradient(ellipse at 0% 0%, color-mix(in srgb, var(--gc) 16%, transparent), transparent 64%),
+    color-mix(in srgb, var(--cs-bg-0, #0d1016) 88%, #000);
+  box-shadow: inset 3px 0 0 var(--gc), inset 0 0 18px color-mix(in srgb, var(--gc) 12%, transparent);
+  color: var(--cs-ink, #d8d1c2);
+  font-family: var(--cs-f-ui, inherit);
+}
+.wv-defile-card .roll-header { font-family: var(--cs-f-title, Georgia, serif); font-weight: 800; color: var(--cs-ink-hi, #f4ead6); text-shadow: 0 0 8px color-mix(in srgb, var(--gc) 65%, transparent); }
+.wv-defile-card .dc-line, .wv-defile-card .dc-foot { font-size: 0.84em; color: var(--cs-ink, #d8d1c2); margin-top: 4px; line-height: 1.45; }
+.wv-defile-card .dc-foot { color: var(--cs-muted, #9a9080); font-style: italic; }
+.wv-defile-card .dc-props { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+.wv-defile-card .dc-prop { font-size: 0.84em; color: var(--cs-ink, #d8d1c2); line-height: 1.4; }
+.wv-defile-card .dc-prop-god { font-weight: 700; font-size: 0.86em; color: var(--gc); }
 
 /* ── Лист оружия: панель Наследия/Осквернения ── */
-.weapon-mystic-section { margin: 8px 0; padding: 7px 9px; border-radius: 6px; border: 1px solid var(--c-2a2338); background: rgba(0, 0, 0, 0.2); }
-.weapon-mystic-section.is-daemon { --gc: var(--c-b477ff); border-color: color-mix(in srgb, var(--gc) 40%, var(--c-2a2338)); border-left: 3px solid var(--gc); }
+.weapon-mystic-section {
+  margin: 8px 0; padding: 7px 9px; border-radius: 3px;
+  border: 1px solid var(--cs-line, color-mix(in srgb, var(--cs-rim, #8a7347) 35%, transparent));
+  background: var(--cs-well, rgba(0, 0, 0, 0.28));
+}
+.weapon-mystic-section.is-daemon { --gc: #b477ff; border-color: color-mix(in srgb, var(--gc) 44%, var(--cs-line, #4a3a5c)); border-left: 3px solid var(--gc); }
 .wms-checks { display: flex; flex-wrap: wrap; gap: 14px; }
-.wms-check { font-size: 0.82em; color: var(--c-c9bfe0); display: flex; align-items: center; gap: 6px; cursor: pointer; }
-.wms-daemon { margin-top: 9px; padding-top: 8px; border-top: 1px dashed color-mix(in srgb, var(--gc) 30%, var(--c-2a2338)); }
+.wms-check { font-size: 0.82em; color: var(--cs-ink, #d8d1c2); display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.wms-daemon { margin-top: 9px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--gc) 36%, var(--cs-line, #4a3a5c)); }
 .wms-daemon-head { display: flex; align-items: center; gap: 8px; }
 .wms-daemon-sigil { width: 10px; height: 10px; border-radius: 50%; background: var(--gc); box-shadow: 0 0 8px var(--gc); }
-.wms-daemon-title { font-weight: 800; font-size: 0.82em; letter-spacing: 0.06em; color: var(--gc); text-shadow: 0 0 8px color-mix(in srgb, var(--gc) 55%, transparent); }
-.wms-daemon-god { margin-left: auto; font-size: 0.78em; color: var(--c-b7abd8); }
-.wms-daemon-meta { display: flex; flex-wrap: wrap; gap: 12px; margin: 7px 0; font-size: 0.78em; color: var(--c-9a8fc0); }
-.wms-daemon-meta b { color: var(--c-efe4ff); }
+.wms-daemon-title { font-family: var(--cs-f-title, Georgia, serif); font-weight: 800; font-size: 0.84em; letter-spacing: 0.06em; color: var(--gc); text-shadow: 0 0 8px color-mix(in srgb, var(--gc) 55%, transparent); }
+.wms-daemon-god { margin-left: auto; font-size: 0.78em; color: var(--cs-muted, #9a9080); }
+.wms-daemon-meta { display: flex; flex-wrap: wrap; gap: 12px; margin: 7px 0; font-size: 0.78em; color: var(--cs-muted, #9a9080); }
+.wms-daemon-meta b { color: var(--cs-ink-hi, #f4ead6); }
 .wms-subdue { display: flex; align-items: center; gap: 5px; cursor: pointer; }
 .wms-daemon-props { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
-.wms-dp { display: flex; justify-content: space-between; gap: 8px; padding: 3px 7px; border-radius: 4px; background: rgba(0, 0, 0, 0.3); border: 1px solid var(--c-2c1f46); cursor: help; }
-.wms-dp-name { font-size: 0.82em; color: var(--c-ded2f2); font-weight: 600; }
-.wms-dp-god { font-size: 0.72em; color: var(--c-8a7fb0); }
-.wms-release { padding: 4px 10px; border-radius: 5px; cursor: pointer; font-size: 0.76em; background: rgba(var(--cr-e0202e), 0.14); color: var(--c-f0b7b7); border: 1px solid rgba(var(--cr-e0202e), 0.4); }
-.wms-release:hover { background: rgba(var(--cr-e0202e), 0.24); }
+.wms-dp { display: flex; justify-content: space-between; gap: 8px; padding: 3px 7px; border-radius: 2px; background: color-mix(in srgb, var(--cs-bg-0, #0d1016) 76%, transparent); border: 1px solid var(--cs-line, color-mix(in srgb, var(--cs-rim, #8a7347) 35%, transparent)); cursor: help; }
+.wms-dp-name { font-size: 0.82em; color: var(--cs-ink-hi, #f4ead6); font-weight: 600; }
+.wms-dp-god { font-size: 0.72em; color: var(--cs-muted, #9a9080); }
+.wms-release { padding: 4px 10px; border-radius: 2px; cursor: pointer; font-size: 0.76em; background: color-mix(in srgb, var(--wh-fail, #ff6b6b) 16%, transparent); color: color-mix(in srgb, var(--wh-fail, #ff6b6b) 40%, #fff); border: 1px solid color-mix(in srgb, var(--wh-fail, #ff6b6b) 48%, transparent); }
+.wms-release:hover { background: color-mix(in srgb, var(--wh-fail, #ff6b6b) 28%, transparent); }

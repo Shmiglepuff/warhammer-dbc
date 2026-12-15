@@ -21,11 +21,77 @@ import {
   removeSceneCogPin, panToSceneCogPin, clampPinSize, promptPinSize
 } from "./scene-pins.mjs";
 
+const MGR_FOLDER_ORDER_PREFIX = "wh-cog-mgr-folder-order:";
+
+function mgrOrderStorageKey() {
+  const wid = globalThis.game?.world?.id || "default";
+  return `${MGR_FOLDER_ORDER_PREFIX}${wid}`;
+}
+
+function readLocalFolderOrder() {
+  try {
+    const raw = globalThis.localStorage?.getItem?.(mgrOrderStorageKey());
+    const parsed = raw ? JSON.parse(raw) : null;
+    return Array.isArray(parsed) ? parsed.filter(x => typeof x === "string" && x) : [];
+  } catch { return []; }
+}
+
+function writeLocalFolderOrder(ids) {
+  try {
+    globalThis.localStorage?.setItem?.(mgrOrderStorageKey(), JSON.stringify(ids));
+  } catch { /* ignore storage quota */ }
+}
+
+/**
+ * Упорядочивает подпапки менеджера когитаторов:
+ * 1) по пользовательскому порядку (localOrder — для игроков) или `Folder.sort` (для ГМа и базового вида),
+ * 2) при равенстве — по алфавиту (`ru`).
+ */
+export function sortManagerSubfolders(folders = [], localOrder = []) {
+  const list = Array.isArray(folders) ? folders.slice() : [];
+  const rank = new Map();
+  if (Array.isArray(localOrder)) {
+    localOrder.forEach((id, i) => { if (id && !rank.has(id)) rank.set(id, i); });
+  }
+  return list.sort((a, b) => {
+    const ra = rank.has(a.id) ? rank.get(a.id) : Number.POSITIVE_INFINITY;
+    const rb = rank.has(b.id) ? rank.get(b.id) : Number.POSITIVE_INFINITY;
+    if (ra !== rb) return ra - rb;
+    const sa = Number.isFinite(Number(a.sort)) ? Number(a.sort) : 0;
+    const sb = Number.isFinite(Number(b.sort)) ? Number(b.sort) : 0;
+    if (sa !== sb) return sa - sb;
+    return String(a.name || "").localeCompare(String(b.name || ""), "ru");
+  });
+}
+
+/** Возвращает новый массив ID после сдвига `folderId` на `dir` (-1/+1) или относительно `targetId` ("before"/"after"). */
+export function computeReorderedIds(ids = [], folderId, { dir = 0, targetId = "", pos = "before" } = {}) {
+  const arr = Array.isArray(ids) ? ids.filter(Boolean) : [];
+  const cur = arr.indexOf(folderId);
+  if (cur < 0) return null;
+  if (dir) {
+    const next = cur + (dir < 0 ? -1 : 1);
+    if (next < 0 || next >= arr.length) return null;
+    const out = arr.slice();
+    const tmp = out[cur];
+    out[cur] = out[next];
+    out[next] = tmp;
+    return out;
+  }
+  if (!targetId || targetId === folderId || !arr.includes(targetId)) return null;
+  const out = arr.slice();
+  const [moved] = out.splice(cur, 1);
+  const tgtIdx = out.indexOf(targetId);
+  const insertAt = pos === "after" ? tgtIdx + 1 : tgtIdx;
+  out.splice(Math.max(0, insertAt), 0, moved);
+  return out;
+}
+
 export class CogitatorManager extends WhAppBase {
   static get defaultOptions() {
     return foundry.utils.mergeObject(super.defaultOptions, {
       id: "wh-cogitator-manager",
-      classes: ["warhammer-dbc", "wh-holo", "wh-cog-manager"],
+      classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-cog-manager"],
       title: "Когитаторы",
       template: "systems/warhammer-dbc/templates/apps/cogitator-manager.hbs",
       width: 860, height: 660, resizable: true
@@ -43,7 +109,8 @@ export class CogitatorManager extends WhAppBase {
     const isGM = game.user.isGM;
     const root = cogRoot();
     const rootId = root?.id || "";
-    const subs = cogSubfolders(root).sort((a, b) => a.name.localeCompare(b.name, "ru"));
+    const localOrder = isGM ? [] : readLocalFolderOrder();
+    const subs = sortManagerSubfolders(cogSubfolders(root), localOrder);
     const subIdSet = new Set(subs.map(f => f.id));
 
     const activeScene = canvas?.scene || null;
@@ -130,10 +197,21 @@ export class CogitatorManager extends WhAppBase {
     });
 
     const mkGroup = (id, name, deletable) => ({ id, name, deletable, rows: rows.filter(r => r.folderId === (id || "")) });
-    const groups = [
+    const rawGroups = [
       mkGroup(rootId, "КОГИТАТОРЫ", false),
       ...subs.map(f => mkGroup(f.id, f.name, true))
     ].filter(g => (isGM && !q && this._filter === "all") || g.rows.length);
+    const movableSubGroups = rawGroups.filter(g => g.deletable);
+    const groups = rawGroups.map(g => {
+      const mIdx = g.deletable ? movableSubGroups.indexOf(g) : -1;
+      const canMove = mIdx >= 0 && movableSubGroups.length > 1;
+      return {
+        ...g,
+        canMove,
+        isFirstMovable: mIdx === 0,
+        isLastMovable: mIdx === movableSubGroups.length - 1
+      };
+    });
 
     const starterPresets = Object.entries(COG_PRESETS).map(([key, p]) => ({
       key,
@@ -237,29 +315,121 @@ export class CogitatorManager extends WhAppBase {
       await removeSceneCogPin(b.dataset.pinDel);
     }));
 
-    el.querySelector("[data-act=createfolder]")?.addEventListener("click", async () => {
+    el.querySelectorAll("[data-act=createfolder]").forEach(b => b.addEventListener("click", async () => {
       const name = await this._promptFolderName();
       if (name) {
         const root = await ensureCogRoot();
-        await Folder.create({ name, type: "JournalEntry", folder: root?.id || null });
+        const existing = sortManagerSubfolders(cogSubfolders(root));
+        const maxSort = existing.reduce((m, f) => Math.max(m, Number(f.sort) || 0), 0);
+        await Folder.create({ name, type: "JournalEntry", folder: root?.id || null, sort: maxSort + 10000 });
         this.render(false);
       }
-    });
+    }));
 
+    const applyMgrFolderOrder = async (folderId, opts) => {
+      const root = cogRoot();
+      const isGM = game.user.isGM;
+      const allSubs = sortManagerSubfolders(cogSubfolders(root), isGM ? [] : readLocalFolderOrder());
+      const visibleIds = [...el.querySelectorAll(".wh-cog-folder[data-mgrfolder]")].map(n => n.dataset.mgrfolder).filter(Boolean);
+      const nextVis = computeReorderedIds(visibleIds, folderId, opts);
+      if (!nextVis) return;
+      // Встраиваем обновлённый порядок видимых подпапок в общий список, сохраняя скрытые на своих местах
+      const visSet = new Set(visibleIds);
+      let cursor = 0;
+      const fullIds = allSubs.map(f => (visSet.has(f.id) ? nextVis[cursor++] : f.id));
+      if (isGM) {
+        await Folder.updateDocuments(fullIds.map((id, idx) => ({ _id: id, sort: (idx + 1) * 10000 })));
+      } else {
+        writeLocalFolderOrder(fullIds);
+      }
+      this.render(false);
+    };
+
+    el.querySelectorAll("[data-mgrfolder-up]").forEach(b => b.addEventListener("click", async ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      await applyMgrFolderOrder(b.dataset.mgrfolderUp, { dir: -1 });
+    }));
+    el.querySelectorAll("[data-mgrfolder-down]").forEach(b => b.addEventListener("click", async ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      await applyMgrFolderOrder(b.dataset.mgrfolderDown, { dir: +1 });
+    }));
+
+    let mgrDrag = null;
+    const clearMgrDrop = () => {
+      el.querySelectorAll(".wh-cog-folder.drop-hover, .wh-cog-folder.drop-before, .wh-cog-folder.drop-after").forEach(n => {
+        n.classList.remove("drop-hover", "drop-before", "drop-after");
+      });
+    };
     el.querySelectorAll(".wh-cog-drag[data-cogid]").forEach(h => {
       h.addEventListener("dragstart", e => {
-        e.dataTransfer.setData("text/plain", h.dataset.cogid);
+        mgrDrag = { kind: "card", id: h.dataset.cogid };
+        e.dataTransfer.setData("text/plain", `card:${h.dataset.cogid}`);
         e.dataTransfer.effectAllowed = "move";
         h.closest(".cgm-card")?.classList.add("dragging");
       });
-      h.addEventListener("dragend", () => h.closest(".cgm-card")?.classList.remove("dragging"));
+      h.addEventListener("dragend", () => {
+        mgrDrag = null;
+        h.closest(".cgm-card")?.classList.remove("dragging");
+        clearMgrDrop();
+      });
+    });
+    el.querySelectorAll(".wh-cog-folder-drag[data-drag-mgrfolder]").forEach(h => {
+      h.addEventListener("click", ev => { ev.preventDefault(); ev.stopPropagation(); });
+      h.addEventListener("dragstart", e => {
+        mgrDrag = { kind: "folder", id: h.dataset.dragMgrfolder };
+        e.dataTransfer.setData("text/plain", `mgr-folder:${mgrDrag.id}`);
+        e.dataTransfer.effectAllowed = "move";
+        h.closest(".wh-cog-folder")?.classList.add("is-dragging");
+      });
+      h.addEventListener("dragend", () => {
+        mgrDrag = null;
+        h.closest(".wh-cog-folder")?.classList.remove("is-dragging");
+        clearMgrDrop();
+      });
     });
     el.querySelectorAll("[data-dropfolder]").forEach(zone => {
-      zone.addEventListener("dragover", e => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; zone.classList.add("drop-hover"); });
-      zone.addEventListener("dragleave", e => { if (!zone.contains(e.relatedTarget)) zone.classList.remove("drop-hover"); });
+      const targetMgrFid = zone.dataset.mgrfolder || "";
+      zone.addEventListener("dragover", e => {
+        if (!mgrDrag) return;
+        if (mgrDrag.kind === "folder") {
+          if (!targetMgrFid || targetMgrFid === mgrDrag.id) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "move";
+          const rect = zone.getBoundingClientRect();
+          const before = (e.clientY - rect.top) < rect.height * 0.5;
+          zone.classList.toggle("drop-before", before);
+          zone.classList.toggle("drop-after", !before);
+          zone.classList.remove("drop-hover");
+          return;
+        }
+        if (mgrDrag.kind === "card" && game.user.isGM) {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "move";
+          zone.classList.add("drop-hover");
+        }
+      });
+      zone.addEventListener("dragleave", e => {
+        if (!zone.contains(e.relatedTarget)) zone.classList.remove("drop-hover", "drop-before", "drop-after");
+      });
       zone.addEventListener("drop", async e => {
-        e.preventDefault(); zone.classList.remove("drop-hover");
-        const j = game.journal.get(e.dataTransfer.getData("text/plain")); if (!j) return;
+        e.preventDefault();
+        zone.classList.remove("drop-hover", "drop-before", "drop-after");
+        const raw = e.dataTransfer?.getData("text/plain") || "";
+        const drag = mgrDrag || (raw.startsWith("mgr-folder:")
+          ? { kind: "folder", id: raw.slice("mgr-folder:".length) }
+          : { kind: "card", id: raw.startsWith("card:") ? raw.slice("card:".length) : raw });
+        mgrDrag = null;
+        if (drag.kind === "folder") {
+          if (!targetMgrFid || targetMgrFid === drag.id) return;
+          const rect = zone.getBoundingClientRect();
+          const pos = (e.clientY - rect.top) < rect.height * 0.5 ? "before" : "after";
+          await applyMgrFolderOrder(drag.id, { targetId: targetMgrFid, pos });
+          return;
+        }
+        if (!game.user.isGM) return;
+        const j = game.journal.get(drag.id); if (!j) return;
         const fid = zone.dataset.dropfolder || null;
         if ((j.folder?.id || "") !== (fid || "")) { await j.update({ folder: fid || null }); this.render(false); }
       });
@@ -269,7 +439,7 @@ export class CogitatorManager extends WhAppBase {
       ev.stopPropagation();
       const f = game.folders.get(b.dataset.delfolder); if (!f) return;
       const ok = await foundry.applications.api.DialogV2.confirm({
-        classes: ["warhammer-dbc"],
+        classes: ["warhammer-dbc", "wh-holo"],
         window: { title: "Удалить папку?" },
         content: `<p>Удалить папку «${esc(f.name)}»? Когитаторы переместятся в корень.</p>`,
         rejectClose: false
@@ -318,7 +488,7 @@ export class CogitatorManager extends WhAppBase {
         ? players.map(u => `<label class="cgq-owner-chip"><input type="checkbox" name="uids" value="${esc(u.id)}" ${prevSet.has(u.id) ? "checked" : ""}/><span>${esc(u.name)}</span></label>`).join("")
         : `<p class="cog-dlg-hint">В мире пока нет игроков (кроме ГМа).</p>`;
       const res = await foundry.applications.api.DialogV2.prompt({
-        classes: ["warhammer-dbc"],
+        classes: ["warhammer-dbc", "wh-holo"],
         window: { title: `Владельцы когитатора — ${cog.title || j.name}` },
         content: `<div class="cog-dlg">
           <div class="cgq-owners">
@@ -354,7 +524,7 @@ export class CogitatorManager extends WhAppBase {
     el.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", async () => {
       const j = game.journal.get(b.dataset.del); if (!j) return;
       const ok = await foundry.applications.api.DialogV2.confirm({
-        classes: ["warhammer-dbc"],
+        classes: ["warhammer-dbc", "wh-holo"],
         window: { title: "Удалить когитатор?" },
         content: `<p>Удалить «${esc(j.name)}» безвозвратно?</p>`,
         rejectClose: false
@@ -365,7 +535,7 @@ export class CogitatorManager extends WhAppBase {
 
   _promptFolderName() {
     return foundry.applications.api.DialogV2.prompt({
-      classes: ["warhammer-dbc"],
+      classes: ["warhammer-dbc", "wh-holo"],
       window: { title: "Новая папка" },
       content: `<div class="cog-dlg"><label>Название папки<input name="fn" autofocus/></label></div>`,
       ok: { label: "Создать", callback: (_ev, btn) => (btn.form?.querySelector("[name=fn]")?.value || "").trim() },
@@ -380,7 +550,7 @@ export class CogitatorManager extends WhAppBase {
       ...subs.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`)
     ].join("");
     const res = await foundry.applications.api.DialogV2.prompt({
-      classes: ["warhammer-dbc"],
+      classes: ["warhammer-dbc", "wh-holo"],
       window: { title: "Новый когитатор" },
       content: `<div class="cog-dlg"><label>Папка<select name="folder">${opts}</select></label></div>`,
       ok: { label: "Создать", callback: (_ev, btn) => btn.form?.querySelector("[name=folder]")?.value ?? "" },

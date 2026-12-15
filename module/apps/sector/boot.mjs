@@ -8,6 +8,7 @@ import { ensureStyle } from "../../helpers/lazy-css.mjs";
 
 const NS = "warhammer-dbc";
 const KEY = "sectorAtlas";
+const SR_SYNC_KEY = "silenceReachSyncVersion";
 const EL_ID = "wh-sector";
 
 let _mod = null;
@@ -53,17 +54,26 @@ async function _ensureDrawer() {
 
 export function registerSectorSettings() {
   if (!globalThis.game?.settings) return;
-  if (game.settings.settings?.has?.(`${NS}.${KEY}`)) return;
-  game.settings.register(NS, KEY, {
-    scope: "world",
-    config: false,
-    type: Object,
-    default: {},
-    onChange: () => {
-      if (_mod) _mod.refreshSectorDrawer();
-      else _updateHandleLabel();
-    }
-  });
+  if (!game.settings.settings?.has?.(`${NS}.${KEY}`)) {
+    game.settings.register(NS, KEY, {
+      scope: "world",
+      config: false,
+      type: Object,
+      default: {},
+      onChange: () => {
+        if (_mod) _mod.refreshSectorDrawer();
+        else _updateHandleLabel();
+      }
+    });
+  }
+  if (!game.settings.settings?.has?.(`${NS}.${SR_SYNC_KEY}`)) {
+    game.settings.register(NS, SR_SYNC_KEY, {
+      scope: "world",
+      config: false,
+      type: Number,
+      default: 0
+    });
+  }
 }
 
 export function initSectorDrawer() {
@@ -90,7 +100,10 @@ export function initSectorDrawer() {
       </a>`;
     el.querySelector('[data-act="toggle"]')?.addEventListener("click", ev => {
       ev.preventDefault();
-      toggleSectorDrawer(true);
+      toggleSectorDrawer(true).catch(err => {
+        console.error("warhammer-dbc | sector drawer open failed:", err);
+        globalThis.ui?.notifications?.error?.("Не удалось открыть Картограф сектора — см. консоль (F12).");
+      });
     });
   }
   if (!_deleteHooked && globalThis.Hooks?.on) {
@@ -109,6 +122,18 @@ export function initSectorDrawer() {
   try { wasOpen = localStorage.getItem("wh-sector-open") === "1"; } catch { /* ignore */ }
   if (wasOpen) {
     _ensureDrawer().catch(err => console.error("warhammer-dbc | sector drawer boot:", err));
+  }
+  let syncVer = 0;
+  try { syncVer = Number(globalThis.game?.settings?.get?.(NS, SR_SYNC_KEY)) || 0; } catch { syncVer = 0; }
+  if (globalThis.game?.user?.isGM && syncVer < 3) {
+    import("./preset-silence-reach.mjs")
+      .then(m => m.syncSilenceReachInWorld?.())
+      .then(res => {
+        if (res?.synced || res?.skipped) {
+          return globalThis.game?.settings?.set?.(NS, SR_SYNC_KEY, 3);
+        }
+      })
+      .catch(err => console.warn("warhammer-dbc | Silence Reach auto-sync:", err));
   }
 }
 

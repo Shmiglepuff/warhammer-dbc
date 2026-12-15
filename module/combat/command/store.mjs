@@ -182,6 +182,20 @@ export async function saveCommandSquads(squads, { deleteId = "", deleteIds = nul
 
 /** Точечное атомарное обновление одного отряда по id. */
 export async function mutateSquad(squadId, mutator) {
+  if (game.user.isGM) {
+    return enqueueGmWrite(async () => {
+      const squads = loadCommandSquads();
+      const idx = squads.findIndex(s => s.id === squadId);
+      if (idx < 0) return null;
+      const updated = mutator(squads[idx], squads) ?? squads[idx];
+      const clean = sanitizeSquadPayload(updated, squads[idx]);
+      if (!clean) return null;
+      squads[idx] = clean;
+      await game.settings.set(NS, COMMAND_SETTING, squads);
+      notifyCommandRefresh();
+      return clean;
+    });
+  }
   const squads = loadCommandSquads();
   const idx = squads.findIndex(s => s.id === squadId);
   if (idx < 0) return null;

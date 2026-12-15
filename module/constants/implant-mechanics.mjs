@@ -1178,14 +1178,19 @@ export function resolveImplantEffects(item, opts = {}) {
       return out;
     }
 
-    const managedKeys = new Set();
-    for (const tier of ["poor", "common", "good", "best"]) {
-      if (rule[tier] && typeof rule[tier] === "object") {
-        for (const k of Object.keys(rule[tier])) managedKeys.add(k);
+    let managedKeys = rule._managedKeys;
+    if (!managedKeys) {
+      const ks = new Set();
+      for (const tier of ["poor", "common", "good", "best"]) {
+        if (rule[tier] && typeof rule[tier] === "object") {
+          for (const k of Object.keys(rule[tier])) ks.add(k);
+        }
       }
+      managedKeys = [...ks];
+      rule._managedKeys = managedKeys;
     }
 
-    const matchesCommon = [...managedKeys].every(k => _fieldEquals(k, out[k], rule.common?.[k]));
+    const matchesCommon = managedKeys.every(k => _fieldEquals(k, out[k], rule.common?.[k]));
     const isEmpty = _isResolvedEmpty(out);
 
     if (matchesCommon || isEmpty) {

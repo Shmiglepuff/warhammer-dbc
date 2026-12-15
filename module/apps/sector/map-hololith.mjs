@@ -8,11 +8,20 @@ import { normalizeVisual, resolveActiveEra } from "./holo-visual.mjs";
 import { HololithCamera, MAX_PITCH, computeCompassState } from "./map-cam3d.mjs";
 import { HololithWebGL } from "./map-webgl.mjs";
 import { HololithOverlay2D } from "./map-overlay2d.mjs";
+import { installSectorPingSocket, getActiveSectorPings } from "./holo-pings.mjs";
+import { playRelayClick, playAuspexPing } from "./holo-audio.mjs";
 
 const DEG = Math.PI / 180;
 
 const H = {
   stage: null,
+  wrap: null,
+  ro: null,
+  stageW: 0,
+  stageH: 0,
+  stageHasRealSize: false,
+  stageRect: null,
+  stageRectAt: 0,
   gl: null,
   ov: null,
   cam: new HololithCamera(),
@@ -22,6 +31,7 @@ const H = {
   lastRenderAt: 0,
   animTime: 0,
   dirty: true,
+  wasIdleAmbient: false,
   fittedAtlasKey: "",
   hover: null,
   drag: null,
@@ -45,18 +55,6 @@ const H = {
 
 export function isHololithMode() {
   return D.engine !== "classic";
-}
-
-let _reducedMotionMql = null;
-let _reducedMotionPref = false;
-function reducedMotion() {
-  if (typeof document !== "undefined" && (document.documentElement?.classList?.contains("wh-anim-off") || document.body?.classList?.contains("wh-anim-off"))) return true;
-  if (!_reducedMotionMql && typeof window !== "undefined" && typeof window.matchMedia === "function") {
-    _reducedMotionMql = window.matchMedia("(prefers-reduced-motion: reduce)");
-    _reducedMotionPref = Boolean(_reducedMotionMql.matches);
-    _reducedMotionMql.addEventListener?.("change", e => { _reducedMotionPref = Boolean(e.matches); });
-  }
-  return _reducedMotionPref;
 }
 
 function activeVisualAtlas(A) {
@@ -101,7 +99,7 @@ function updateHoloScaleBar(wrap) {
   const visW = H.cam.visibleAtlasWidth();
   const pxPerUnit = H.cam.vw / Math.max(120, visW);
   const lyPerUnit = 200 / Math.max(200, H.cam.cw);
-  const nice = [1, 2, 5, 10, 20, 25, 50, 100, 200];
+  const nice = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000];
   let best = 20, bestPx = 90, bestDiff = Infinity;
   for (const ly of nice) {
     const px = (ly / lyPerUnit) * pxPerUnit;
@@ -115,6 +113,28 @@ function updateHoloScaleBar(wrap) {
   }
 }
 
+function updateStageSize(w, h) {
+  const nw = Math.round(Number(w) || 0);
+  const nh = Math.round(Number(h) || 0);
+  if (nw > 120 && nh > 120) {
+    H.stageW = nw;
+    H.stageH = nh;
+    H.stageHasRealSize = true;
+    return true;
+  }
+  return false;
+}
+
+function readStageSizeFallback(stage, wrap) {
+  if (!stage) return;
+  const cw = stage.clientWidth || wrap?.clientWidth || 0;
+  const ch = stage.clientHeight || wrap?.clientHeight || 0;
+  if (!updateStageSize(cw, ch)) {
+    const r = stage.getBoundingClientRect();
+    updateStageSize(r.width, r.height);
+  }
+}
+
 function ensureMounted(el) {
   const stage = el?.querySelector?.(".sx-holo-stage");
   if (!stage) return false;
@@ -124,10 +144,31 @@ function ensureMounted(el) {
   const ovCanvas = stage.querySelector(".sx-ov2d");
   if (!glCanvas || !ovCanvas) return false;
   H.stage = stage;
-  H.gl = new HololithWebGL(glCanvas);
-  H.ov = new HololithOverlay2D(ovCanvas);
+  H.wrap = stage.closest(".sx-mapwrap");
+  H.stageRect = null;
+  H.stageRectAt = 0;
+  H.gl = new HololithWebGL(glCanvas, { onAssetReady: () => holoWake() });
+  H.ov = new HololithOverlay2D(ovCanvas, { onImageReady: () => holoWake() });
   H.fittedAtlasKey = "";
   H.dirty = true;
+  installSectorPingSocket(() => {
+    playAuspexPing();
+    holoWake();
+  });
+  readStageSizeFallback(stage, H.wrap);
+  if (typeof ResizeObserver === "function") {
+    H.ro = new ResizeObserver(entries => {
+      H.stageRect = null;
+      H.stageRectAt = 0;
+      const ent = entries?.[entries.length - 1];
+      const cr = ent?.contentRect;
+      if (cr && updateStageSize(cr.width, cr.height)) {
+        H.dirty = true;
+        holoWake();
+      }
+    });
+    H.ro.observe(stage);
+  }
   return true;
 }
 
@@ -150,11 +191,12 @@ export function syncHololith(el, mapCtx) {
   if (!ensureMounted(el)) return false;
 
   H.ctx = mapCtx;
+  H.wrap = wrap;
   const A = activeVisualAtlas(mapCtx?.A || atlasRaw());
-  const rect = stage.getBoundingClientRect();
-  const hasRealSize = (rect.width > 120 && rect.height > 120) || (wrap.clientWidth > 120 && wrap.clientHeight > 120);
-  const vw = Math.max(240, rect.width || wrap.clientWidth || 1200);
-  const vh = Math.max(180, rect.height || wrap.clientHeight || 720);
+  if (!H.stageHasRealSize) readStageSizeFallback(stage, wrap);
+  const hasRealSize = H.stageHasRealSize;
+  const vw = Math.max(240, H.stageW || wrap.clientWidth || 1200);
+  const vh = Math.max(180, H.stageH || wrap.clientHeight || 720);
   H.cam.configure(A, vw, vh);
 
   const sectorTitle = mapCtx?.sectorName || A?.sectors?.[0]?.name || "sector";
@@ -183,6 +225,7 @@ export function syncHololith(el, mapCtx) {
   H.wasEditing = isEd;
 
   H.gl.syncSceneData(A, mapCtx?.systems || [], STAR_COLOR, !!game?.user?.isGM);
+  el?.classList?.toggle("is-holo-paused", !!D.holoPaused);
   stage.classList.toggle("tool-draw", isEd && ["sector", "subsector", "zone", "label", "system", "route"].includes(D.tool));
   stage.classList.toggle("tool-erase", isEd && D.tool === "erase");
   stage.classList.toggle("is-edit", isEd);
@@ -195,11 +238,11 @@ export function syncHololith(el, mapCtx) {
 
 function renderOneFrame(now, dtSec, isIdleAmbient = false) {
   if (!H.stage || !H.gl || !H.ov || !H.ctx) return false;
-  const wrap = H.stage.closest(".sx-mapwrap");
-  const rect = H.stage.getBoundingClientRect();
-  const hasRealSize = (rect.width > 120 && rect.height > 120) || (wrap?.clientWidth > 120 && wrap?.clientHeight > 120);
-  const vw = Math.max(240, rect.width || wrap?.clientWidth || H.cam.vw);
-  const vh = Math.max(180, rect.height || wrap?.clientHeight || H.cam.vh);
+  const wrap = H.wrap;
+  if (!H.stageHasRealSize && !H.ro) readStageSizeFallback(H.stage, wrap);
+  const hasRealSize = H.stageHasRealSize;
+  const vw = Math.max(240, H.stageW || H.cam.vw);
+  const vh = Math.max(180, H.stageH || H.cam.vh);
   const A = activeVisualAtlas(H.ctx.A || atlasRaw());
   if (Math.abs(vw - H.cam.vw) > 1 || Math.abs(vh - H.cam.vh) > 1) {
     H.cam.configure(A, vw, vh);
@@ -224,7 +267,7 @@ function renderOneFrame(now, dtSec, isIdleAmbient = false) {
     H.dirty = true;
   }
 
-  const paused = !!D.holoPaused || reducedMotion();
+  const paused = !!D.holoPaused;
   if (!paused) H.animTime = (H.animTime + dtSec) % 3600;
 
   // Плавная интерполяция эпохи (M41 ↔ M42: разломы и свет Астрономикона меняются в реальном времени)
@@ -290,19 +333,44 @@ function renderOneFrame(now, dtSec, isIdleAmbient = false) {
     H.fleetCache = fleetList(A).filter(f => f.sys && nodes[f.sys]);
   }
   const bodies = H.bodiesCache;
+  const fleet = layers.ships !== false ? H.fleetCache : [];
+  let jumpState = null;
+  let jump = A.jump && Math.abs(Date.now() - (A.jump.at || 0)) < 45000 ? A.jump : null;
+  if (jump && RT.jumpSeen?.id !== jump.id) RT.jumpSeen = { id: jump.id, t0: performance.now() };
+  if (jump && H.ctx.nodes) {
+    const jPathIds = (jump.path || []).filter(id => H.ctx.nodes[id]?.pos);
+    const jPts = jPathIds.map(id => H.ctx.nodes[id].pos);
+    const jDur = 1.15 * Math.max(0, jPts.length - 1) + 0.85;
+    const jEl = (performance.now() - (RT.jumpSeen?.t0 ?? performance.now())) / 1000;
+    if (jPts.length >= 2 && jEl < jDur) {
+      jumpState = { ship: jump.ship, jPathIds, jPts, jumpU: Math.max(0, Math.min(1, jEl / jDur)) };
+    }
+  }
+  const pings = getActiveSectorPings(now, H.ctx?.activeAtlasId || "");
+  if (H.stage) H.stage.classList.toggle("is-holo-tac", Boolean(D.holoTacMode));
+  if (H.wrap) H.wrap.classList.toggle("is-holo-tac", Boolean(D.holoTacMode));
   const vis = H.gl.render(H.cam, A, H.animTime, dpr, sectorTitle, {
     eraRift: H.eraRift,
     beaconGain: H.beaconGain,
+    tacMode: Boolean(D.holoTacMode),
     zonesOn: layers.zones !== false,
+    subsectorsOn: layers.subsectors !== false,
+    selSubId: sel.kind === "subsector" ? sel.id : "",
+    hovSubId: H.hover?.k === "subsector" ? H.hover.id : "",
     gridOn: layers.grid !== false,
     routesOn: layers.routes !== false,
+    shipsOn: layers.ships !== false && !A?.visual?.galacticOverlay,
     nodes: H.ctx.nodes,
     bodies,
+    fleet,
+    jumpState,
     activeEra,
     isGM,
     focusSysId,
     selBodyId: (sel.kind === "system" || sel.kind === "world") ? sel.id : "",
     hovBodyId: (H.hover?.k === "system" || H.hover?.k === "world") ? H.hover.id : "",
+    selShipId: sel.kind === "ship" ? sel.id : "",
+    hovShipId: H.hover?.k === "ship" ? H.hover.id : "",
     selRouteId: sel.kind === "route" ? sel.id : "",
     hovRouteId: H.hover?.k === "route" ? H.hover.id : "",
     routesOpacity: D.overlay === "protectorate" ? 0.42 : 0.88
@@ -311,6 +379,7 @@ function renderOneFrame(now, dtSec, isIdleAmbient = false) {
   const selKey = sel.kind && sel.id ? `${sel.kind}:${sel.id}` : "";
   if (selKey && selKey !== H.lastSelPulseKey) {
     H.lastSelPulseKey = selKey;
+    playRelayClick();
     let pPos = null;
     if (sel.kind === "system" || sel.kind === "world") {
       pPos = H.ctx.nodes?.[sel.id]?.pos || null;
@@ -334,15 +403,18 @@ function renderOneFrame(now, dtSec, isIdleAmbient = false) {
     activeEra,
     gpuRoutes: !H.gl.fallback2d,
     gpuBodies: !H.gl.fallback2d,
+    gpuShipIds: !H.gl.fallback2d ? vis?.gpuShipIds : null,
     auspex: H.auspex,
+    pings,
     nowMs: now,
     placed: bodies,
     fleet: H.fleetCache,
     safeInsets: { left: 0, top: 86, bottom: 64 }
   });
   const cpuMs = performance.now() - t0;
-  const frameMs = isIdleAmbient ? cpuMs : Math.max(cpuMs, Math.min(80, dtSec * 1000));
-  H.gl.reportFrameMs(frameMs);
+  const frameMs = (isIdleAmbient || H.wasIdleAmbient) ? cpuMs : Math.max(cpuMs, Math.min(80, dtSec * 1000));
+  H.gl.reportFrameMs(frameMs, isIdleAmbient);
+  H.wasIdleAmbient = isIdleAmbient;
   H.dirty = false;
   H.lastRenderAt = now;
 
@@ -358,23 +430,25 @@ function tick(now) {
   H.raf = 0;
   if (!D.open || D.tab !== "map" || D.layer !== "sector" || !isHololithMode() || !H.stage) return;
   if (typeof document !== "undefined" && document.hidden) return;
-  const active = !D.holoPaused && !reducedMotion();
+  const active = !D.holoPaused;
   const activeEra = resolveActiveEra(activeVisualAtlas(H.ctx?.A || atlasRaw()), D.eraId);
   const targetRift = Number.isFinite(activeEra?.riftIntensity) ? activeEra.riftIntensity : 1.0;
   const eraTransition = Math.abs(H.eraRift - targetRift) > 0.005;
-  const moving = !!H.cam.fly || eraTransition || !!H.auspex || !!H.drag || Math.hypot(H.cam.vx, H.cam.vz) > 0.8
+  const hasPings = getActiveSectorPings(now, H.ctx?.activeAtlasId || "").length > 0;
+  const moving = !!H.cam.fly || eraTransition || !!H.auspex || hasPings || !!H.drag || Math.hypot(H.cam.vx, H.cam.vz) > 0.8
     || Math.abs(H.cam.zoomVel) > 1e-4 || Math.abs(H.cam.targetDist - H.cam.dist) > 0.35
     || Math.abs(H.cam.yawVel) > 1e-4 || Math.abs(H.cam.pitchVel) > 1e-4;
-  // В покое снижаем фоновый рендер до ~30 FPS (0 нагрузки на GPU/CPU), при движении — мгновенно 60 FPS
+  // В покое снижаем фоновый рендер до ~30 FPS для плавного орбитального движения с умеренной нагрузкой GPU/CPU
   const isIdleAmbient = active && !moving && !H.dirty;
-  if (isIdleAmbient && now - H.lastRenderAt < 32) {
+  if (isIdleAmbient && now - H.lastRenderAt < 33) {
     H.raf = requestAnimationFrame(tick);
     return;
   }
   const dt = H.lastNow ? Math.min(0.06, Math.max(0.001, (now - H.lastNow) / 1000)) : 0.016;
   H.lastNow = now;
   renderOneFrame(now, dt, isIdleAmbient);
-  const stillMoving = !!H.cam.fly || eraTransition || !!H.auspex || !!H.drag || Math.hypot(H.cam.vx, H.cam.vz) > 0.8
+  const stillPings = getActiveSectorPings(now, H.ctx?.activeAtlasId || "").length > 0;
+  const stillMoving = !!H.cam.fly || eraTransition || !!H.auspex || stillPings || !!H.drag || Math.hypot(H.cam.vx, H.cam.vz) > 0.8
     || Math.abs(H.cam.zoomVel) > 1e-4 || Math.abs(H.cam.targetDist - H.cam.dist) > 0.35
     || Math.abs(H.cam.yawVel) > 1e-4 || Math.abs(H.cam.pitchVel) > 1e-4;
   if (active || stillMoving || H.dirty) {
@@ -395,6 +469,7 @@ function startLoop() {
   }
   if (typeof document !== "undefined" && document.hidden) return;
   if (H.raf || typeof requestAnimationFrame !== "function") return;
+  H.wasIdleAmbient = true;
   H.lastNow = performance.now();
   H.raf = requestAnimationFrame(tick);
 }
@@ -417,15 +492,23 @@ export function pauseHololith() {
 
 export function disposeHololith() {
   pauseHololith();
+  if (H.ro) { H.ro.disconnect(); H.ro = null; }
   if (H.gl) { H.gl.dispose(); H.gl = null; }
-  H.ov = null;
+  if (H.ov) { H.ov.dispose?.(); H.ov = null; }
   H.stage = null;
+  H.wrap = null;
+  H.stageW = 0;
+  H.stageH = 0;
+  H.stageHasRealSize = false;
+  H.stageRect = null;
+  H.stageRectAt = 0;
   H.ctx = null;
   H.bodiesCache = [];
   H.bodiesCtxRef = null;
   H.fleetCache = [];
   H.fleetCtxRef = null;
   H.lastRenderAt = 0;
+  H.wasIdleAmbient = false;
   H.lastCompassYaw = NaN;
   H.lastCompassPitch = NaN;
   H.fittedAtlasKey = "";
@@ -483,7 +566,8 @@ export function holoAnimateToRect(rect, ms = 320) {
 }
 
 export function holoZoomBy(factor, ms = 180) {
-  const nextDist = H.cam.dist * (Number(factor) || 1);
+  const base = Number.isFinite(H.cam.targetDist) ? H.cam.targetDist : H.cam.dist;
+  const nextDist = base * (Number(factor) || 1);
   holoWake();
   return H.cam.animateTo({ dist: nextDist }, ms);
 }
@@ -515,21 +599,49 @@ export function holoToggleTilt() {
   return H.cam.animateTo({ pitch: nextPitch, yaw: nextYaw }, 320);
 }
 
+/** Быстрые пресеты 3D-ракурса («cinematic» — низкий облёт, «overview» — штатный 3D-гололит, «top» — плоский 2D). */
+export function holoSetCameraPreset(preset = "overview", ms = 440) {
+  const A = activeVisualAtlas(H.ctx?.A || atlasRaw());
+  const vis = normalizeVisual(A?.visual, H.ctx?.sectorName || A?.sectors?.[0]?.name || "sector");
+  holoWake();
+  if (preset === "cinematic") {
+    const targetDist = Math.max(H.cam.minDist * 1.45, Math.min(H.cam.dist, H.cam.maxDist * 0.68));
+    return H.cam.animateTo({ pitch: 25 * DEG, yaw: -26 * DEG, dist: targetDist }, ms);
+  }
+  if (preset === "top") {
+    return H.cam.animateTo({ pitch: MAX_PITCH, yaw: 0 }, ms);
+  }
+  const pose = H.cam.computeFit(A, { pitch: (vis.tilt || 50) * DEG, yaw: (vis.yaw || -14) * DEG });
+  return H.cam.animateTo(pose, ms);
+}
+
 export function holoIsFlatView() {
   return H.cam.pitch > 82 * DEG;
 }
 
 export function holoTogglePause() {
   D.holoPaused = !D.holoPaused;
+  if (typeof document !== "undefined") {
+    document.getElementById("wh-sector")?.classList?.toggle("is-holo-paused", !!D.holoPaused);
+  }
   holoWake();
   return !D.holoPaused;
+}
+
+function getCachedStageRect(stage) {
+  const now = performance.now();
+  if (!H.stageRect || H.stage !== stage || now - H.stageRectAt > 200) {
+    H.stageRect = stage.getBoundingClientRect();
+    H.stageRectAt = now;
+  }
+  return H.stageRect;
 }
 
 /** Преобразует экранные координаты указателя `(clientX, clientY)` в координаты атласа `[ax, ay]`. */
 export function holoScreenToAtlas(el, clientX, clientY) {
   const stage = H.stage || el?.querySelector?.(".sx-holo-stage");
   if (!stage) return [0, 0];
-  const r = stage.getBoundingClientRect();
+  const r = getCachedStageRect(stage);
   return H.cam.screenToAtlas(clientX - r.left, clientY - r.top);
 }
 
@@ -537,7 +649,7 @@ export function holoScreenToAtlas(el, clientX, clientY) {
 export function holoHitTest(el, clientX, clientY) {
   const stage = H.stage || el?.querySelector?.(".sx-holo-stage");
   if (!stage || !H.ov) return null;
-  const r = stage.getBoundingClientRect();
+  const r = getCachedStageRect(stage);
   const sx = clientX - r.left, sy = clientY - r.top;
   const A = activeVisualAtlas(H.ctx?.A || atlasRaw());
   return H.ov.hitTest(sx, sy, H.cam, A, !!game?.user?.isGM);
@@ -547,15 +659,18 @@ export function holoHitTest(el, clientX, clientY) {
 export function holoUpdateCoords(el, clientX, clientY) {
   const out = el?.querySelector?.(".sx-coords");
   if (!out) return;
+  const eraCode = D.eraId === "m41" ? "0.999.M41" : "0.812.M42";
   if (clientX == null || clientY == null) {
-    if (H.lastCoordText !== "COORD ---, ---") {
-      H.lastCoordText = "COORD ---, ---";
-      out.textContent = H.lastCoordText;
+    const idleTxt = `COORD ---, --- · ${eraCode}`;
+    if (H.lastCoordText !== idleTxt) {
+      H.lastCoordText = idleTxt;
+      out.textContent = idleTxt;
     }
     return;
   }
   const [ax, ay] = holoScreenToAtlas(el, clientX, clientY);
-  const txt = `COORD ${Math.round(ax)}, ${Math.round(ay)}`;
+  const pitchDeg = Math.round(((H.cam.pitch || 0) * 180) / Math.PI);
+  const txt = `PARSEC ${Math.round(ax)}, ${Math.round(ay)} · ${pitchDeg}° · ${eraCode}`;
   if (txt !== H.lastCoordText) {
     H.lastCoordText = txt;
     out.textContent = txt;
@@ -570,10 +685,13 @@ export function holoTriggerAuspex(atlasPos, dur = 1750) {
 
 export function holoSetHover(hit) {
   const prev = H.hover;
-  if (prev?.k === hit?.k && prev?.id === hit?.id && prev?.i === hit?.i) return;
+  if (prev?.k === hit?.k && prev?.id === hit?.id && prev?.i === hit?.i && Boolean(prev?.onLabel) === Boolean(hit?.onLabel)) return;
   H.hover = hit || null;
   if (H.stage) {
-    if (hit?.k === "move-shape") H.stage.style.cursor = "move";
+    if (hit?.k === "move-shape" || hit?.k === "label-move") H.stage.style.cursor = "move";
+    else if (hit?.k === "label-curve") H.stage.style.cursor = "ns-resize";
+    else if (hit?.k === "label-rot") H.stage.style.cursor = "grab";
+    else if (editing() && D.tool === "select" && hit?.onLabel) H.stage.style.cursor = "move";
     else if (hit?.k === "vtx" || hit?.k === "mid") H.stage.style.cursor = "grab";
     else if (editing() && D.tool === "erase" && hit) H.stage.style.cursor = "not-allowed";
     else H.stage.style.cursor = "";

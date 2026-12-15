@@ -130,11 +130,15 @@ export async function _reloadWeapon(actor, weapon) {
   const newMag = effMaxForAmmo;
   const newQty = ammoQty - 1;
 
-  await weapon.update({
-    "system.magazineCur":  newMag,
-    "system.loadedAmmoId": preferredAmmo.id
-  });
-  await preferredAmmo.update({ "system.quantity": newQty });
+  if (typeof actor.updateEmbeddedDocuments === "function" && weapon.id && preferredAmmo.id) {
+    await actor.updateEmbeddedDocuments("Item", [
+      { _id: weapon.id, "system.magazineCur": newMag, "system.loadedAmmoId": preferredAmmo.id },
+      { _id: preferredAmmo.id, "system.quantity": newQty }
+    ]);
+  } else {
+    await weapon.update({ "system.magazineCur": newMag, "system.loadedAmmoId": preferredAmmo.id });
+    await preferredAmmo.update({ "system.quantity": newQty });
+  }
 
   await ChatMessage.create(applyChatMode({
     speaker: ChatMessage.getSpeaker({ actor }),

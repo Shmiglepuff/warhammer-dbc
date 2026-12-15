@@ -19,7 +19,9 @@ function _isFlameHordeHit(d) {
   const sub = String(d?.subtype || "").trim().toLowerCase();
   if (sub === "fl") return true;
   if (d?.melta) return true;
-  if (Array.isArray(d?.weaponProps) ? d.weaponProps.includes("flame") : Boolean(d?.weaponProps?.flame)) return true;
+  if (Array.isArray(d?.weaponProps)
+    ? d.weaponProps.some(p => (typeof p === "string" ? p : p?.key) === "flame")
+    : Boolean(d?.weaponProps?.flame)) return true;
   return /(?:^|[^а-яёa-z])(?:flamer?|огнем[ёе]т)/i.test(String(d?.weaponName || ""));
 }
 

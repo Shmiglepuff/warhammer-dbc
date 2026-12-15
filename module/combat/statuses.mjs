@@ -111,7 +111,8 @@ function needsStatusSync(actor) {
       const wantDead = (byStatus.get("dead") || 0) > 0;
       const tokenId = actor.token?.id;
       for (const c of combat.combatants) {
-        if ((tokenId ? c.tokenId === tokenId : c.actorId === actor.id) && c.defeated !== wantDead) return true;
+        const match = tokenId ? c.tokenId === tokenId : (c.actorId === actor.id && c.token?.actorLink !== false);
+        if (match && c.defeated !== wantDead) return true;
       }
     }
   }
@@ -155,7 +156,9 @@ export async function syncStatuses(actor) {
     if (actor.type === "horde" || actor.type === "vehicle") await markDefeated(actor, hasStatus(actor, "dead"));
   } finally {
     _syncLocks.delete(lockKey);
-    if (_syncPending.delete(lockKey)) syncStatuses(actor);
+    if (_syncPending.delete(lockKey)) {
+      syncStatuses(actor).catch(err => console.warn("warhammer-dbc | syncStatuses:", err));
+    }
   }
 }
 
@@ -164,7 +167,7 @@ async function markDefeated(actor, defeated) {
   const combat = game.combat;
   if (!combat) return;
   const tokenId = actor.token?.id;
-  const cs = combat.combatants.filter(c => tokenId ? c.tokenId === tokenId : c.actorId === actor.id);
+  const cs = combat.combatants.filter(c => tokenId ? c.tokenId === tokenId : (c.actorId === actor.id && c.token?.actorLink !== false));
   const upd = cs.filter(c => c.defeated !== defeated).map(c => ({ _id: c.id, defeated }));
   if (upd.length) await combat.updateEmbeddedDocuments("Combatant", upd);
 }
@@ -210,19 +213,27 @@ export function registerStatuses() {
   Hooks.once("ready", () => { setTimeout(migrateStatusIcons, 6000); });
 
   Hooks.on("updateActor", (actor, change, options) => {
-    if (options?.whStatusSync) return;
+    if (options?.whStatusSync || game.users.activeGM?.id !== game.user.id) return;
     if (!foundry.utils.hasProperty(change, "system")) return;
     const sys = change.system;
-    if ((sys.conditions || sys.fatigue || sys.magnitude) && needsStatusSync(actor)) syncStatuses(actor);
+    if ((sys.conditions || sys.fatigue || sys.magnitude) && needsStatusSync(actor)) {
+      syncStatuses(actor).catch(err => console.warn("warhammer-dbc | syncStatuses:", err));
+    }
   });
   Hooks.on("createActiveEffect", (effect, options, userId) => statusToSheet(effect, true, options, userId));
   Hooks.on("deleteActiveEffect", (effect, options, userId) => statusToSheet(effect, false, options, userId));
   // Новый токен на сцене / начало боя — подтянуть значки (листы могли
   // накопить состояния до того, как синхронизация появилась).
-  Hooks.on("createCombatant", (c) => { if (c.actor) syncStatuses(c.actor); });
+  Hooks.on("createCombatant", (c) => {
+    if (c.actor && game.users.activeGM?.id === game.user.id) {
+      syncStatuses(c.actor).catch(err => console.warn("warhammer-dbc | syncStatuses:", err));
+    }
+  });
   Hooks.once("ready", () => {
     if (game.users.activeGM?.id !== game.user.id) return;
-    for (const c of game.combat?.combatants ?? []) if (c.actor) syncStatuses(c.actor);
+    for (const c of game.combat?.combatants ?? []) {
+      if (c.actor) syncStatuses(c.actor).catch(err => console.warn("warhammer-dbc | syncStatuses:", err));
+    }
   });
 }
 

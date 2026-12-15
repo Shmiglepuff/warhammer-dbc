@@ -426,7 +426,6 @@ export class GmScreen extends BaseApp {
       const sc = globalThis.canvas?.scene;
       if (!sc) return;
       await patchSceneWeatherEnv(sc, { fx: fxPatch });
-      this.render({ parts: ["head"] });
     };
     for (const [name, key] of [
       ["gmcWxDensity", "density"],
@@ -483,7 +482,21 @@ export class GmScreen extends BaseApp {
     }
   }
 
+  _onClose(options) {
+    clearTimeout(this.#worldNoteTimer);
+    this.#worldNoteTimer = null;
+    clearTimeout(this.#sceneNoteTimer);
+    this.#sceneNoteTimer = null;
+    clearCanvasWeatherPreview();
+    globalThis.document?.getElementById?.("wh-gmc-launcher")?.classList?.remove("is-open");
+    return super._onClose?.(options);
+  }
+
   async close(options) {
+    clearTimeout(this.#worldNoteTimer);
+    this.#worldNoteTimer = null;
+    clearTimeout(this.#sceneNoteTimer);
+    this.#sceneNoteTimer = null;
     clearCanvasWeatherPreview();
     globalThis.document?.getElementById?.("wh-gmc-launcher")?.classList?.remove("is-open");
     return super.close?.(options);

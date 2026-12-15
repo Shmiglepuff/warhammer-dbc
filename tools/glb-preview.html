@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<title>WH40K Sector GLB Preview</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: radial-gradient(circle at 50% 45%, #0c1424 0%, #02040a 72%);
+    color: #dbe4f2; font: 13px/1.4 system-ui, sans-serif; overflow: hidden;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  .hud {
+    position: fixed; left: 14px; top: 12px; z-index: 10;
+    background: rgba(6, 10, 18, 0.78); border: 1px solid rgba(160, 195, 235, 0.25);
+    padding: 8px 12px; border-radius: 6px;
+  }
+  .hud b { color: #e8c87a; }
+  .hud .sub { font-size: 11px; color: #8ea5c4; margin-top: 2px; }
+</style>
+</head>
+<body>
+<div class="hud">
+  <div>Модель: <b id="lbl">—</b></div>
+  <div class="sub" id="st">Загрузка…</div>
+</div>
+<canvas id="cv"></canvas>
+<script type="module">
+import { GlbMeshRenderer, buildModelMatrix } from "../module/apps/sector/glb-mesh-gl.mjs";
+
+const params = new URLSearchParams(location.search);
+const modelId = params.get("m") || "world-hive";
+const dir = params.get("dir") || "silence-reach";
+const staticMode = params.get("static") === "1";
+const angleOffset = Number(params.get("yaw") || 0.55);
+
+const lbl = document.getElementById("lbl");
+const st = document.getElementById("st");
+lbl.textContent = modelId;
+
+const url = dir === "legacy"
+  ? `../assets/sector/models/${modelId}.glb`
+  : `../assets/sector/models/${dir}/${modelId}.glb`;
+
+const canvas = document.getElementById("cv");
+const gl = canvas.getContext("webgl2", { antialias: true, alpha: true, depth: true });
+if (!gl) {
+  st.textContent = "WebGL2 недоступен";
+  throw new Error("No WebGL2");
+}
+
+function makePerspective(fovRad, aspect, near, far) {
+  const f = 1.0 / Math.tan(fovRad * 0.5);
+  const nf = 1.0 / (near - far);
+  const m = new Float32Array(16);
+  m[0] = f / aspect;
+  m[5] = f;
+  m[10] = (far + near) * nf;
+  m[11] = -1;
+  m[14] = 2 * far * near * nf;
+  return m;
+}
+
+function makeLookAt(eye, target, up) {
+  const zx = eye[0] - target[0], zy = eye[1] - target[1], zz = eye[2] - target[2];
+  let zl = Math.hypot(zx, zy, zz) || 1;
+  const fz = [zx / zl, zy / zl, zz / zl];
+  const sx = up[1] * fz[2] - up[2] * fz[1];
+  const sy = up[2] * fz[0] - up[0] * fz[2];
+  const sz = up[0] * fz[1] - up[1] * fz[0];
+  const sl = Math.hypot(sx, sy, sz) || 1;
+  const rx = [sx / sl, sy / sl, sz / sl];
+  const ux = [fz[1] * rx[2] - fz[2] * rx[1], fz[2] * rx[0] - fz[0] * rx[2], fz[0] * rx[1] - fz[1] * rx[0]];
+  const m = new Float32Array(16);
+  m[0] = rx[0]; m[4] = rx[1]; m[8] = rx[2];  m[12] = -(rx[0] * eye[0] + rx[1] * eye[1] + rx[2] * eye[2]);
+  m[1] = ux[0]; m[5] = ux[1]; m[9] = ux[2];  m[13] = -(ux[0] * eye[0] + ux[1] * eye[1] + ux[2] * eye[2]);
+  m[2] = fz[0]; m[6] = fz[1]; m[10] = fz[2]; m[14] = -(fz[0] * eye[0] + fz[1] * eye[1] + fz[2] * eye[2]);
+  m[15] = 1;
+  return m;
+}
+
+function mulMat4(a, b) {
+  const out = new Float32Array(16);
+  for (let c = 0; c < 4; c++) {
+    for (let r = 0; r < 4; r++) {
+      out[c * 4 + r] = a[r] * b[c * 4] + a[r + 4] * b[c * 4 + 1] + a[r + 8] * b[c * 4 + 2] + a[r + 12] * b[c * 4 + 3];
+    }
+  }
+  return out;
+}
+
+const renderer = new GlbMeshRenderer(gl);
+renderer.ensureLoaded(url);
+
+const modelMat = new Float32Array(16);
+const camEye = new Float32Array([0.0, 1.45, 2.75]);
+const lightDir = new Float32Array([-0.55, 0.72, 0.42]);
+const starCol = new Float32Array([1.0, 0.92, 0.78]);
+const atmoCol = new Float32Array([0.42, 0.70, 1.0]);
+
+function resize() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.max(2, Math.floor(window.innerWidth * dpr));
+  canvas.height = Math.max(2, Math.floor(window.innerHeight * dpr));
+}
+window.addEventListener("resize", resize);
+resize();
+
+const tStart = performance.now();
+function frame(now) {
+  const t = staticMode ? 0.0 : (now - tStart) * 0.001;
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.clearColor(0.015, 0.024, 0.045, 1.0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+  const aspect = canvas.width / Math.max(1, canvas.height);
+  const vp = mulMat4(makePerspective(Math.PI / 4, aspect, 0.1, 30.0), makeLookAt(camEye, [0, 0, 0], [0, 1, 0]));
+  buildModelMatrix([0, 0, 0], 1.0, 0.05, angleOffset + t * 0.45, 0.0, modelMat);
+
+  const drew = renderer.draw(url, vp, modelMat, {
+    camEye, lightDir, starCol, atmoCol, highlight: 0.0, time: t
+  });
+  const entry = renderer.cache.get(url);
+  if (drew) {
+    const primCount = entry?.prims?.length || 0;
+    const tris = (entry?.prims || []).reduce((acc, p) => acc + ((p.indexCount || p.vertCount) / 3), 0);
+    st.textContent = `Готово · примитивов: ${primCount}, ~${Math.round(tris).toLocaleString()} треуг.`;
+    window.__PREVIEW_READY = true;
+  } else if (entry?.state === "error") {
+    st.textContent = `Ошибка загрузки: ${url}`;
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

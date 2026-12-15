@@ -102,6 +102,21 @@ export function createMinionManagerClass() {
       this._owner = ownerActor || null;
       this._ownerKey = ownerKey;
       this._hooks = [];
+      this._busy = false;
+    }
+
+    async _runAction(controlEl, fn) {
+      if (this._busy) return;
+      this._busy = true;
+      const hasDisabledProp = controlEl != null && "disabled" in controlEl;
+      const prevDisabled = hasDisabledProp ? Boolean(controlEl.disabled) : false;
+      if (hasDisabledProp) controlEl.disabled = true;
+      try {
+        await fn();
+      } finally {
+        this._busy = false;
+        if (hasDisabledProp && !prevDisabled) controlEl.disabled = false;
+      }
     }
 
     get title() {
@@ -213,28 +228,31 @@ export function createMinionManagerClass() {
 
       root.querySelector("[data-wda-link-selected]")?.addEventListener("click", async (ev) => {
         ev.preventDefault();
-        await handleLinkSelectedTokens(owner, () => this._renderIfNoHook());
+        await this._runAction(ev.currentTarget, () => handleLinkSelectedTokens(owner, () => this._renderIfNoHook()));
       });
       root.querySelector("[data-wda-sync-init]")?.addEventListener("click", async (ev) => {
         ev.preventDefault();
-        await syncPackInitiativeInCombat(owner);
+        await this._runAction(ev.currentTarget, () => syncPackInitiativeInCombat(owner));
       });
       root.querySelectorAll("[data-wda-sync-toggle]").forEach(chk => {
         chk.addEventListener("change", async (ev) => {
-          await setMinionInitiativeSync(owner, chk.dataset.wdaSyncToggle, ev.currentTarget.checked);
+          const checked = ev.currentTarget.checked;
+          await this._runAction(chk, () => setMinionInitiativeSync(owner, chk.dataset.wdaSyncToggle, checked));
         });
       });
       root.querySelectorAll("[data-wda-minion-unlink]").forEach(btn => {
         btn.addEventListener("click", async (ev) => {
           ev.preventDefault();
-          await unlinkMinion(owner, btn.dataset.wdaMinionUnlink);
-          this._renderIfNoHook();
+          await this._runAction(btn, async () => {
+            await unlinkMinion(owner, btn.dataset.wdaMinionUnlink);
+            this._renderIfNoHook();
+          });
         });
       });
       root.querySelectorAll("[data-wda-minion-sheet]").forEach(btn => {
         btn.addEventListener("click", async (ev) => {
           ev.preventDefault();
-          (await resolveMinionActor(btn.dataset.wdaMinionSheet))?.sheet?.render?.(true);
+          (await resolveMinionActor(btn.dataset.wdaMinionSheet))?.sheet?.render?.({ force: true });
         });
       });
       root.querySelectorAll("[data-wda-minion-target]").forEach(btn => {
@@ -246,31 +264,35 @@ export function createMinionManagerClass() {
       root.querySelectorAll("[data-wda-minion-roll]").forEach(btn => {
         btn.addEventListener("click", async (ev) => {
           ev.preventDefault();
-          await handleMinionQuickRoll(btn.dataset.wdaMinionRoll);
+          await this._runAction(btn, () => handleMinionQuickRoll(btn.dataset.wdaMinionRoll));
         });
       });
       root.querySelectorAll("[data-wda-exodite-suppress]").forEach(btn => {
         btn.addEventListener("click", async (ev) => {
           ev.preventDefault();
-          const doc = await resolveMinionActor(btn.dataset.wdaExoditeSuppress);
-          if (!doc) return;
-          const r = await applyExoditeBeastSuppression(owner, doc);
-          if (r.ok && r.removed.length) {
-            globalThis.ui?.notifications?.info?.(`Экзодит снял черты у «${doc.name}»: ${r.removed.join(", ")}.`);
-            this._renderIfNoHook();
-          }
+          await this._runAction(btn, async () => {
+            const doc = await resolveMinionActor(btn.dataset.wdaExoditeSuppress);
+            if (!doc) return;
+            const r = await applyExoditeBeastSuppression(owner, doc);
+            if (r.ok && r.removed.length) {
+              globalThis.ui?.notifications?.info?.(`Экзодит снял черты у «${doc.name}»: ${r.removed.join(", ")}.`);
+              this._renderIfNoHook();
+            }
+          });
         });
       });
       root.querySelectorAll("[data-wda-exodite-restore]").forEach(btn => {
         btn.addEventListener("click", async (ev) => {
           ev.preventDefault();
-          const doc = await resolveMinionActor(btn.dataset.wdaExoditeRestore);
-          if (!doc) return;
-          const r = await restoreExoditeBeastSuppression(doc);
-          if (r.ok && r.restored.length) {
-            globalThis.ui?.notifications?.info?.(`Восстановлены черты «${doc.name}»: ${r.restored.join(", ")}.`);
-            this._renderIfNoHook();
-          }
+          await this._runAction(btn, async () => {
+            const doc = await resolveMinionActor(btn.dataset.wdaExoditeRestore);
+            if (!doc) return;
+            const r = await restoreExoditeBeastSuppression(doc);
+            if (r.ok && r.restored.length) {
+              globalThis.ui?.notifications?.info?.(`Восстановлены черты «${doc.name}»: ${r.restored.join(", ")}.`);
+              this._renderIfNoHook();
+            }
+          });
         });
       });
       root.querySelector("[data-wda-close]")?.addEventListener("click", (ev) => {

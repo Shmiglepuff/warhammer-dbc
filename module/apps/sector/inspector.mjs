@@ -26,6 +26,11 @@ import {
   renderConstellationTab, renderChronicleTab, renderErasEditorSection, renderNodeEraStatusPicker
 } from "./dossier-widgets.mjs";
 import { renderSystemEditorPanel } from "./system-editor.mjs";
+import {
+  SECTOR_MODEL_IDS, readExplicitSectorModelFlag,
+  resolveSectorModelId, resolveBodySectorModelId, sectorModelUrl
+} from "./sector-models.mjs";
+import { resolveDiverseBodySpec, resolveGlbModelUrl } from "./system3d/specs.mjs";
 
 const SECTOR_CREST_ART = globalThis.foundry?.utils?.getRoute?.("systems/warhammer-dbc/assets/rogue-trader/sector/map-crest-sector.webp")
   ?? "/systems/warhammer-dbc/assets/rogue-trader/sector/map-crest-sector.webp";
@@ -40,6 +45,22 @@ function resChips(res, limit = 13) {
 
 const colorInput = (f, val) =>
   `<span class="sx-colors">${PALETTE.map(c => `<a class="${c === val ? "on" : ""}" data-color="${c}" data-f="${f}" style="background:${c}"></a>`).join("")}</span>`;
+
+/** Компактный блок настройки положения, изгиба и поворота подписи прямо в инспекторе. */
+function labelPoseEditorHTML({ curveField = "labelCurve", angleField = "labelAngle", curve = 0, angle = 0, hasCustom = false, defaultCurve = 0 }) {
+  const cVal = Number.isFinite(Number(curve)) ? Math.round(Number(curve)) : defaultCurve;
+  const aVal = Number.isFinite(Number(angle)) ? Math.round(Number(angle)) : 0;
+  return `<div class="sx-fld sx-lbl-pose">
+    <div class="sx-ed-wrow"><span>Изгиб подписи</span><b data-lbl-readout="${curveField}">${cVal > 0 ? `+${cVal}` : cVal}</b></div>
+    <input type="range" data-f="${curveField}" min="-90" max="90" step="1" value="${cVal}"/>
+    <div class="sx-ed-wrow"><span>Поворот подписи</span><b data-lbl-readout="${angleField}">${aVal}°</b></div>
+    <input type="range" data-f="${angleField}" min="-180" max="180" step="1" value="${aVal}"/>
+    <div class="sx-btns">
+      <button type="button" data-act="reset-label-pose" ${hasCustom ? "" : "disabled"} data-tooltip="Вернуть стандартное положение, изгиб и поворот подписи"><i class="fa-solid fa-rotate-left"></i>Сбросить подпись</button>
+    </div>
+    ${ixNote("На карте: тяните само название (или ✥) — сдвинуть, зелёный ромб ◆ — изогнуть дугой, золотой кружок — повернуть.")}
+  </div>`;
+}
 
 /** Иконка звезды для строк и шапок (реальный вращающийся спектральный RGBA WebP). */
 export const starIco = (cls, big = false) => {
@@ -71,11 +92,23 @@ export function renderInspector(ctx) {
     const actor = game.actors.get(D.sysId), b = D.body && actor?.items.get(D.body);
     const sysEdHtml = editing() ? renderSystemEditorPanel(actor, b || null) : "";
     if (b) {
-      const heroHtml = renderPlanetHero3D({
-        id: b.id, name: b.name, bodyType: b.system.bodyType, starClass: b.system.starClass,
-        worldClass: b.system.worldClass, climate: b.system.climate, description: b.system.description
-      }, { asStar: b.system.bodyType === "star" });
-      return sysEdHtml + `<div class="dx-body-hero">${heroHtml}</div>` + bodyDossierHTML(b, {
+      const maskedBody = !game.user.isGM && !b.system?.scouted && !!b.system?.signal;
+      const bt = b.system?.bodyType || "planet";
+      const hasSphereHero = !maskedBody && ["planet", "moon", "gasGiant", "star"].includes(bt);
+      const bodyModelId = !maskedBody ? resolveBodySectorModelId(b) : null;
+      let heroGlbUrl = bodyModelId ? sectorModelUrl(bodyModelId) : "";
+      if (!maskedBody && !heroGlbUrl && !hasSphereHero && ["station", "derelict", "warpGate", "anomaly", "asteroidCluster"].includes(bt)) {
+        const divSpec = resolveDiverseBodySpec(b, 0, 1);
+        heroGlbUrl = resolveGlbModelUrl(divSpec.kind, divSpec.variantIdx) || "";
+      }
+      const heroInnerHtml = (hasSphereHero || heroGlbUrl)
+        ? renderPlanetHero3D({
+          id: b.id, name: b.name, bodyType: bt, starClass: b.system.starClass,
+          worldClass: b.system.worldClass, climate: b.system.climate, description: b.system.description
+        }, { asStar: bt === "star", glbUrl: heroGlbUrl })
+        : "";
+      const heroHtml = heroInnerHtml ? `<div class="dx-body-hero">${heroInnerHtml}</div>` : "";
+      return sysEdHtml + heroHtml + bodyDossierHTML(b, {
         isGM: game.user.isGM, actor, ships: fleetList(A),
         sectorName: ctx.sectorName, tab: tabOf("body"), region: byId[D.sysId].region
       });
@@ -279,11 +312,13 @@ function inspSystem(s, ctx) {
   const heroSrc = heroBody
     ? { id: heroBody.id, name: heroBody.name, bodyType: heroBody.system.bodyType, worldClass: heroBody.system.worldClass, climate: heroBody.system.climate, role: s.role, starClass: s.starClass, description: heroBody.system.description }
     : { id: s.id, name: s.name, role: s.role, starClass: s.starClass, bodyType: s.starClass === "blackHole" ? "star" : "" };
+  const sysModelId = resolveSectorModelId(s, A) || (heroBody ? resolveBodySectorModelId(heroBody) : null);
   const heroHtml = renderPlanetHero3D(heroSrc, {
     era: activeEra,
     lost: eraSt.lost,
     refCode: `REF // ${String(s.id || "SYS").slice(0, 6).toUpperCase()}`,
-    caption: heroBody ? `Главный мир: ${heroBody.name}` : ""
+    caption: heroBody ? `Главный мир: ${heroBody.name}` : "",
+    glbUrl: sysModelId ? sectorModelUrl(sysModelId) : ""
   }) + renderClearanceBar();
   const metaHtml = renderMetaGrid([
     { label: "Субсектор", value: s.region || "Вне субсектора" },
@@ -328,10 +363,12 @@ function inspSystem(s, ctx) {
       ${canComplete(s.actor) ? `<button type="button" data-act="sys-complete" data-tooltip="Генератор листа: планеты, луны, пояса, станции, сигналы вокруг звезды; главному миру — физика, десятина, ресурсы, оборона, улучшения"><i class="fa-solid fa-wand-magic-sparkles"></i>Достроить систему</button>` : ""}
       ${s.journal ? `<button type="button" data-act="sys-journal"><i class="fa-solid fa-book"></i>Журнал</button>` : ""}
     </div>` : null;
+  const curSysModel = ed ? readExplicitSectorModelFlag(s.actor || s) : "";
   const tabEdit = ed ? `
     <label class="sx-fld"><span>Название системы</span><input type="text" data-sys-f="name" value="${esc(s.name)}"/></label>
     <label class="sx-fld"><span>Класс звезды</span><select data-sys-f="starClass">${Object.entries(STAR_CLASSES).map(([k, lbl]) => `<option value="${esc(k)}" ${k === s.starClass ? "selected" : ""}>${esc(lbl)}</option>`).join("")}</select></label>
     <label class="sx-fld"><span>Субсектор</span><select data-sys-f="region"><option value="">— вне субсектора —</option>${regionList(A, s.region).map(r => `<option value="${esc(r)}" ${r === String(s.region || "").trim() ? "selected" : ""}>${esc(r)}</option>`).join("")}</select></label>
+    <label class="sx-fld"><span>3D-модель на карте сектора</span><select data-sys-f="sectorModel"><option value="" ${curSysModel === "" ? "selected" : ""}>— Авто (по роли / стандартная) —</option><option value="none" ${curSysModel === "none" ? "selected" : ""}>Без подмены (процедурная)</option>${Object.entries(SECTOR_MODEL_IDS).map(([mk, mv]) => `<option value="${esc(mk)}" ${curSysModel === mk ? "selected" : ""}>${esc(mv.label)}</option>`).join("")}</select></label>
     <div class="sx-edit-checks">
       <label class="sx-check"><input type="checkbox" data-sys-f="discovered" ${s.discovered ? "checked" : ""}/><span>Видна игрокам</span></label>
       <label class="sx-check"><input type="checkbox" data-sys-f="inProtectorate" ${s.prot ? "checked" : ""}/><span>Протекторат</span></label>
@@ -523,6 +560,12 @@ function inspRegion(r, kind, ctx) {
   const tabEdit = ed ? `
     <label class="sx-fld"><span>Название</span><input type="text" data-f="name" value="${esc(r.name)}"/></label>
     ${kind === "subsector" ? `<div class="sx-fld"><span>Цвет</span>${colorInput("color", r.color)}</div>` : ""}
+    ${kind === "subsector" ? labelPoseEditorHTML({
+      curve: r.labelCurve,
+      angle: r.labelAngle,
+      defaultCurve: ((bbox(r.poly).y + bbox(r.poly).y2) * 0.5 < atlasSize(ctx.A).h * 0.5) ? 14 : -14,
+      hasCustom: Boolean(r.labelPos || Number.isFinite(Number(r.labelCurve)) || Number(r.labelAngle))
+    }) : ""}
     <label class="sx-fld"><span>Описание (видят игроки)</span><textarea data-f="desc" rows="4" placeholder="История, власть, угрозы…">${esc(r.desc || "")}</textarea></label>
     <label class="sx-check"><input type="checkbox" data-f="gmOnly" ${r.gmOnly ? "checked" : ""}/><span>Скрыть от игроков</span></label>
     <div class="sx-btns">
@@ -590,6 +633,12 @@ function inspZone(z, ctx) {
       ${z.kind === "nebula" ? `<label class="sx-fld"><span>Вид туманности</span><select data-f="variant">${Object.entries(NEBULA_VARIANTS).map(([vk, vd]) => `<option value="${vk}" ${vk === (z.variant || "ion") ? "selected" : ""}>${esc(vd.label)}</option>`).join("")}</select></label>` : ""}
       ${z.kind === "xenos" ? `<label class="sx-fld"><span>Символ фракции ксеносов</span><select data-f="variant">${Object.entries(XENOS_VARIANTS).map(([vk, vd]) => `<option value="${vk}" ${vk === (z.variant || "ordo") ? "selected" : ""}>${esc(vd.label)}</option>`).join("")}</select></label>` : ""}
       ${isTerr ? `<label class="sx-fld"><span>Герб территории</span><select data-f="variant">${Object.entries(TERRITORY_VARIANTS).map(([vk, vd]) => `<option value="${vk}" ${vk === (z.variant || "none") ? "selected" : ""}>${esc(vd.label)}</option>`).join("")}</select></label>` : ""}
+      ${labelPoseEditorHTML({
+        curve: z.labelCurve,
+        angle: z.labelAngle,
+        defaultCurve: 0,
+        hasCustom: Boolean(z.labelPos || Number.isFinite(Number(z.labelCurve)) || Number(z.labelAngle))
+      })}
       <label class="sx-fld"><span>Описание</span><textarea data-f="desc" rows="3">${esc(z.desc || "")}</textarea></label>
       <label class="sx-check"><input type="checkbox" data-f="gmOnly" ${z.gmOnly ? "checked" : ""}/><span>Скрыть от игроков</span></label>
       ${ixNote("Тяните золотые вершины на карте, «+» на грани — добавить точку, «✥» в центре — перенести целиком, ПКМ по точке — удалить.")}
@@ -662,6 +711,14 @@ function inspLabel(l, ctx) {
       <label class="sx-fld"><span>Текст</span><input type="text" data-f="text" value="${esc(l.text)}"/></label>
       <label class="sx-fld"><span>Пояснение (видят игроки)</span><textarea data-f="desc" rows="3" placeholder="Что здесь, почему так названо…">${esc(l.desc || "")}</textarea></label>
       <label class="sx-fld"><span>Размер</span><input type="range" min="12" max="70" step="2" data-f="size" value="${l.size || 22}"/></label>
+      ${labelPoseEditorHTML({
+        curveField: "curve",
+        angleField: "angle",
+        curve: l.curve,
+        angle: l.angle,
+        defaultCurve: 0,
+        hasCustom: Boolean(Number(l.curve) || Number(l.angle))
+      })}
       <label class="sx-check"><input type="checkbox" data-f="gmOnly" ${l.gmOnly ? "checked" : ""}/><span>Скрыть от игроков</span></label>
       <div class="sx-btns"><button type="button" data-act="del-shape" class="bad"><i class="fa-solid fa-trash"></i>Удалить</button></div>` : null;
   return ixFrame({

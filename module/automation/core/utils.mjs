@@ -398,3 +398,13 @@ export async function postChatCard({ actor = null, alias = "Warhammer DBC", titl
   }
   return globalThis.ChatMessage.create(data);
 }
+
+/** Проверка наличия таланта/трейта на актёре по RegExp (без подтягивания cold-trade-catalog). */
+export function hasActorTalentMatching(actor, matcher) {
+  if (!actor || !matcher) return false;
+  for (const it of actorItems(actor)) {
+    if (it.type !== "talent" && it.type !== "trait") continue;
+    if (matcher.test(String(it.name || ""))) return true;
+  }
+  return false;
+}

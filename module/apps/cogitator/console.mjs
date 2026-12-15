@@ -73,7 +73,7 @@ export async function resetCogitatorHacks(journal) {
 export class CogitatorConsole extends WhAppBase {
   static get defaultOptions() {
     return foundry.utils.mergeObject(super.defaultOptions, {
-      classes: ["warhammer-dbc", "wh-cogterm"],
+      classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-cogterm"],
       template: "systems/warhammer-dbc/templates/apps/cogitator.hbs",
       width: 720, height: 660, resizable: true
     });

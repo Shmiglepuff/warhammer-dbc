@@ -1,6 +1,6 @@
 {{!-- Шапка листа техники: реликварий, опознание, структура/броня/щиты, демоническая оболочка, оповещения и вкладки --}}
   <header class="shx-head">
-    <div class="shx-reliq"><img src="{{#if vehImg}}{{vehImg}}{{else}}{{actor.img}}{{/if}}" data-edit="img" data-action="editImage" data-tooltip="Изображение техники" decoding="async" loading="lazy"/></div>
+    <div class="shx-reliq"><img src="{{#if vehImg}}{{vehImg}}{{else}}{{actor.img}}{{/if}}" data-edit="img" data-action="editImage" data-tooltip="Изображение техники" decoding="async"/></div>
 
     <div class="shx-idf">
       <input class="shx-name" type="text" name="name" value="{{actor.name}}" placeholder="Название машины"/>
@@ -53,26 +53,30 @@
     </div>
   </header>
 
-  {{#if daemonShell}}
-  <div class="vhx-daemon-strip" data-god="{{daemonShell.god}}">
-    <span class="vhx-ds-god"><i class="fa-solid fa-skull"></i> Демоническая Оболочка · {{daemonShell.godLabel}}</span>
-    {{#if daemonShell.allowedDaemons}}<span class="vhx-ds-item"><b>Допуск:</b> {{daemonShell.allowedDaemons}}</span>{{/if}}
-    {{#if daemonShell.modifiers}}<span class="vhx-ds-item is-mods"><b>Модификаторы:</b> {{daemonShell.modifiers}}</span>{{/if}}
-    {{#if daemonShell.hasResource}}
-    <div class="vhx-ds-res" data-tooltip="Счётчик особого ресурса оболочки">
-      <span class="vhx-ds-res-lbl">{{daemonShell.resourceLabel}}</span>
-      <button type="button" class="veh-ds-res-dec cg-raw" title="Уменьшить">−</button>
-      <input type="number" class="veh-ds-res-input" value="{{daemonShell.resourceValue}}" min="0" {{#if daemonShell.resourceMax}}max="{{daemonShell.resourceMax}}"{{/if}}/>
-      {{#if daemonShell.resourceMax}}<small>/{{daemonShell.resourceMax}}</small>{{/if}}
-      <button type="button" class="veh-ds-res-inc cg-raw" title="Увеличить">+</button>
+  {{#if (or daemonShell vhx.alerts.length)}}
+  <div class="wh-extra-strips">
+    {{#if daemonShell}}
+    <div class="vhx-daemon-strip" data-god="{{daemonShell.god}}">
+      <span class="vhx-ds-god"><i class="fa-solid fa-skull"></i> Демоническая Оболочка · {{daemonShell.godLabel}}</span>
+      {{#if daemonShell.allowedDaemons}}<span class="vhx-ds-item"><b>Допуск:</b> {{daemonShell.allowedDaemons}}</span>{{/if}}
+      {{#if daemonShell.modifiers}}<span class="vhx-ds-item is-mods"><b>Модификаторы:</b> {{daemonShell.modifiers}}</span>{{/if}}
+      {{#if daemonShell.hasResource}}
+      <div class="vhx-ds-res" data-tooltip="Счётчик особого ресурса оболочки">
+        <span class="vhx-ds-res-lbl">{{daemonShell.resourceLabel}}</span>
+        <button type="button" class="veh-ds-res-dec cg-raw" title="Уменьшить">−</button>
+        <input type="number" class="veh-ds-res-input" value="{{daemonShell.resourceValue}}" min="0" {{#if daemonShell.resourceMax}}max="{{daemonShell.resourceMax}}"{{/if}}/>
+        {{#if daemonShell.resourceMax}}<small>/{{daemonShell.resourceMax}}</small>{{/if}}
+        <button type="button" class="veh-ds-res-inc cg-raw" title="Увеличить">+</button>
+      </div>
+      {{/if}}
     </div>
     {{/if}}
-  </div>
-  {{/if}}
 
-  {{#if vhx.alerts.length}}
-  <div class="shx-alerts">
-    {{#each vhx.alerts as |a|}}<span class="shx-alert {{a.cls}}" {{#if a.tip}}data-tooltip="{{a.tip}}"{{/if}}><i class="fa-solid {{a.icon}}"></i>{{a.text}}</span>{{/each}}
+    {{#if vhx.alerts.length}}
+    <div class="shx-alerts">
+      {{#each vhx.alerts as |a|}}<span class="shx-alert {{a.cls}}" {{#if a.tip}}data-tooltip="{{a.tip}}"{{/if}}><i class="fa-solid {{a.icon}}"></i>{{a.text}}</span>{{/each}}
+    </div>
+    {{/if}}
   </div>
   {{/if}}
 

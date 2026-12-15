@@ -20,22 +20,33 @@ const TWIN_FLAG = "warhammer-dbc";
 const _twinDeleting = new Set();
 
 /**
- * Ссылка на боевой профиль по имени предмета — запасной путь из библиотек,
- * если в предмете нет поля linkedWeapon. Библиотеки грузятся лениво и один раз:
- * компендиумы — главный источник, сюда доходят только старые предметы.
+ * Компактная таблица ссылок «предмет → боевой профиль» (19 каноничных пар из библиотек).
+ * Исключает загрузку 224 КБ библиотек gear/tools/implants при создании каждого обычного предмета.
  */
-let _twinByName = null;
-async function _twinLinkByName(name) {
-  if (!_twinByName) {
-    const [{ GEAR_LIBRARY }, { TOOLS_LIBRARY }, { IMPLANT_LIBRARY }] = await Promise.all([
-      import("../constants/gear-library.mjs"), import("../constants/tools-library.mjs"), import("../constants/implants.mjs")]);
-    _twinByName = new Map();
-    for (const d of [...GEAR_LIBRARY, ...TOOLS_LIBRARY, ...IMPLANT_LIBRARY]) {
-      const w = d.system?.linkedWeapon;
-      if (w) _twinByName.set(d.name, w);
-    }
-  }
-  return _twinByName.get(name) || "";
+export const STATIC_TWIN_BY_NAME = Object.freeze({
+  "Animus Speculum / Анимус Спекулюм": "Арканный Глаз (Анимус Спекулюм)",
+  "Narthecium / Нартеций": "Нартеций (рукопашный профиль)",
+  "Chirurgeon Pack / Рюкзак Хирургеон": "Нартеций (рукопашный профиль)",
+  "Bloodskull Heart / Сердце Кровавого Черепа": "Взрыв Сердца Кровавого Черепа",
+  "Crystal Palm / Хрустальная Длань": "Хрустальная Длань (разбивание)",
+  "Silver Fangs / Серебряные Клыки": "Серебряные Клыки (укус)",
+  "Obsidian Web / Обсидиановая Паутина": "Обсидиановая Паутина (удар)",
+  "Fire Extinguisher / Огнетушитель": "Огнетушитель (струя)",
+  "Null Rod / Нуль Жезл": "Нуль Жезл",
+  "Crystal Spire / Хрустальный Шпиль": "Хрустальный Шпиль (разрушение)",
+  "Icon of Chaos / Икона Хаоса": "Икона Хаоса",
+  "Venic Noose / Веническая Петля": "Веническая Петля (бросок)",
+  "Glimmerstone / Проблескамень": "Проблескамень (облако)",
+  "Exalted Icon / Возвышенная Икона": "Возвышенная Икона",
+  "Force Rod / Психосиловой Жезл": "Психосиловой Жезл",
+  "Blade Tines / Когти-Лезвия": "Когти-Лезвия (имплант)",
+  "Sonic Shrieker / Звуковой Крикун": "Звуковой Крикун (имплант)",
+  "Pteraxii Talons / Когти Птераксии": "Когти Птераксии (имплант)",
+  "Prehensile Dataspike / Цепкий Даташип": "Цепкий Даташип (имплант)"
+});
+
+function _twinLinkByName(name) {
+  return STATIC_TWIN_BY_NAME[name] || "";
 }
 
 /** Ищет предмет оружия в компендиуме по точному имени. */
@@ -47,6 +58,7 @@ async function _twinLookup(name) {
   return hit ? await pack.getDocument(hit._id) : null;
 }
 
+if (typeof globalThis.Hooks?.on === "function") {
 Hooks.on("createItem", async (item, options, userId) => {
   if (game.user.id !== userId) return;
   const actor = item.parent;
@@ -129,3 +141,4 @@ Hooks.on("deleteItem", async (item, options, userId) => {
     _twinDeleting.delete(partnerId);
   }
 });
+}

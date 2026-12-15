@@ -15,6 +15,7 @@ import {
   postChatCard
 } from "../../core/utils.mjs";
 import { canEditActor } from "../../core/actor-access.mjs";
+import { replaceFlag } from "../../../helpers/utils.mjs";
 import {
   evalD100Test,
   degWord,
@@ -174,7 +175,7 @@ export async function markRerollUsed(actor, talentKey, opts = {}) {
     ts: Date.now()
   };
   if (canEditActor(actor)) {
-    await setFlag(actor, MODULE_ID, FLAG_REROLLS_USED, nextMap);
+    await replaceFlag(actor, MODULE_ID, FLAG_REROLLS_USED, nextMap, { unsetIfEmpty: true });
   }
   return nextMap[talentKey];
 }
@@ -193,7 +194,7 @@ export async function resetRerollUsage(actor, scope = "all") {
   for (const [k, v] of Object.entries(prevMap)) {
     if (byKey.get(k) !== scope) nextMap[k] = v;
   }
-  await setFlag(actor, MODULE_ID, FLAG_REROLLS_USED, nextMap);
+  await replaceFlag(actor, MODULE_ID, FLAG_REROLLS_USED, nextMap, { unsetIfEmpty: true });
 }
 
 /** Подобрать доступные таланты бесплатного переброса для данного актора и типа карточки. */

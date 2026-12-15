@@ -140,8 +140,6 @@ export function interceptWoundLossWithAblative(actor, changes) {
   const woundDrop = Math.max(0, curWounds - nextWounds);
   const critGain = Math.max(0, nextCritical - curCritical);
   const incomingLoss = woundDrop + critGain;
-  const curLayers = getAblativeLayers(actor);
-  const aeInfo = getAeAblativeRemaining(actor);
 
   if (incomingLoss <= 0) {
     return {
@@ -160,12 +158,15 @@ export function interceptWoundLossWithAblative(actor, changes) {
       origNextCritical: nextCritical,
       nextWounds,
       nextCritical,
-      nextLayers: curLayers,
-      nextAeUsed: aeInfo.aeUsed,
+      nextLayers: [],
+      nextAeUsed: 0,
       log: [],
       details: []
     };
   }
+
+  const curLayers = getAblativeLayers(actor);
+  const aeInfo = getAeAblativeRemaining(actor);
 
   if (curLayers.length === 0 && aeInfo.aeRemaining <= 0) {
     return {

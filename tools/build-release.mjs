@@ -59,7 +59,8 @@ export const LAZY_CSS_BUNDLES = {
   trade: ["cog/cog-trade.css"],
   bestiary: ["ui/bestiary.css"],
   "battle-hq": ["ui/battle-hq.css", "ui/command-console.css", "ui/rig-manager.css"],
-  libraries: ["cog/cog-libraries.css"]
+  libraries: ["cog/cog-libraries.css"],
+  chargen: ["cog/cog-chargen.css"]
 };
 
 const LAZY_CSS_FILE_SET = new Set(Object.values(LAZY_CSS_BUNDLES).flat());
@@ -317,11 +318,11 @@ export function minifyCssSafe(css) {
     i++;
   }
   const joined = parts.join("").trim();
-  // Safe token-level shrink outside quoted strings: #rrggbb -> #rgb and (:|,)0px -> $10
+  // Safe token-level shrink outside quoted strings & custom properties: #rrggbb -> #rgb and (:|,)0px -> $10
   return joined.replace(
-    /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|#([0-9a-fA-F])\2([0-9a-fA-F])\3([0-9a-fA-F])\4(?![0-9a-fA-F])|([:,])0px(?=[;,)} ])/g,
-    (m, str, r, g, b, sep) => {
-      if (str) return str;
+    /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|--[a-zA-Z0-9_-]+:0px(?=[;,)} ]))|#([0-9a-fA-F])\2([0-9a-fA-F])\3([0-9a-fA-F])\4(?![0-9a-fA-F])|([:,])0px(?=[;,)} ])/g,
+    (m, keep, r, g, b, sep) => {
+      if (keep) return keep;
       if (r) return `#${r}${g}${b}`.toLowerCase();
       return `${sep}0`;
     }

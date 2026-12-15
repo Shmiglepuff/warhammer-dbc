@@ -73,6 +73,7 @@ export function wireWorldActions(app, el, nowTimeStr) {
     const svc = requireSeedMethod("runSeed");
     if (!svc) return;
     const ok = await foundry.applications.api.DialogV2.confirm({
+      classes: ["warhammer-dbc", "wh-holo"],
       window: { title: "Синхронизировать компендиумы?" },
       content: "<p>Существующие записи компендиумов будут <b>перезаписаны</b> данными встроенных библиотек (статы, тексты, иконки, папки). Ваши ручные правки в этих записях пропадут.</p>"
     });
@@ -100,6 +101,7 @@ export function wireWorldActions(app, el, nowTimeStr) {
     const svc = requireSeedMethod("syncWorldActors");
     if (!svc) return;
     const ok = await foundry.applications.api.DialogV2.confirm({
+      classes: ["warhammer-dbc", "wh-holo"],
       window: { title: "Обновить готовых персонажей?" },
       content: "<p>Все актёры мира и непривязанные токены на сценах получат актуальные статы и тексты элитных архетипов, предметов, талантов, черт и психосил из библиотек системы.</p><p>Надетое снаряжение, патроны, качество, опыт, раны и пользовательские предметы <b>сохранятся</b>.</p>"
     });

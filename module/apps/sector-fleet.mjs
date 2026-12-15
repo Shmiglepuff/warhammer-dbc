@@ -324,7 +324,7 @@ export async function executeCourse(ctx, shipId, plan, { singleLeg = false } = {
       <div class="roll-header">⟁ Варп-переход: ${esc(ship.name)}</div>
       <div class="roll-threshold">${esc(fromName)} → ${esc(arrive)} · <b>${totalDays} сут.</b>${gmLines.length > 1 ? ` · отрезков: ${gmLines.length}` : ""}</div>
       <div class="roll-outcome">${outcome}</div>
-      ${newlyCharted.length ? `<div class="roll-threshold" style="color:#9ab38a"><b>Нанесён новый маршрут в Атлас:</b> ${esc(newlyCharted.join("; "))}</div>` : ""}
+      ${newlyCharted.length ? `<div class="roll-threshold" style="color:var(--wh-ok, #5ee39a)"><b>Нанесён новый маршрут в Атлас:</b> ${esc(newlyCharted.join("; "))}</div>` : ""}
       ${months > 0 ? `<div class="roll-threshold">Запасы: −${months} мес.</div>` : ""}
     </div>`
   });
@@ -494,7 +494,7 @@ export async function surveyRoute(ctx, routeId) {
       <div class="roll-header">⟁ Разведка маршрута: ${esc(aName)} — ${esc(bName)}</div>
       <div class="roll-threshold">Навигация ${baseSkill}${!nav ? " (без Навигатора)" : ""}${veilMod ? ` ${veilMod >= 0 ? "+" : ""}${veilMod} Завеса` : ""}${surveyBonus ? ` +${surveyBonus} Доктрина` : ""} −10 → порог <b>${target}</b> · бросок <b>${r.total}</b></div>
       <div class="roll-outcome">${upgraded
-        ? `<b style="color:#9ab38a">Успех (${deg} СУ)!</b> Маршрут переведён в категорию <b>«${ROUTE_UP_LABEL[nextKind]}»</b>${game.user.isGM ? "." : " (подтвердите у Мастера)."}`
+        ? `<b style="color:var(--wh-ok, #5ee39a)">Успех (${deg} СУ)!</b> Маршрут переведён в категорию <b>«${ROUTE_UP_LABEL[nextKind]}»</b>${game.user.isGM ? "." : " (подтвердите у Мастера)."}`
         : deg > 0
           ? `Успех (${deg} СУ) — течение уточнено, но для стабилизации требуется 2+ СУ.`
           : `<span class="bad">Провал (${-deg} СП)</span> — течения Имматериума слишком нестабильны.`}</div>
@@ -549,8 +549,8 @@ export async function auspexScanBody(sysActor, bodyItem, shipActor, atlasData = 
       <div class="roll-threshold">Обнаружение ${det} + 25${surveyBonus ? ` + ${surveyBonus} Доктрина` : ""} → порог <b>${target}</b> · бросок <b>${r.total}</b></div>
       <div class="roll-outcome">${ok
         ? (persisted
-          ? `<b style="color:#9ab38a">Сканирование успешно (${deg} СУ)!</b> Данные о теле «${esc(bodyItem.name)}» занесены в реестр${deg >= 4 && game.user.isGM ? " (вскрыты скрытые аномалии!)" : "."}`
-          : `<b style="color:#9ab38a">Сканирование успешно (${deg} СУ)!</b> Мастер вне сети — попросите Мастера снять туман с объекта.`)
+          ? `<b style="color:var(--wh-ok, #5ee39a)">Сканирование успешно (${deg} СУ)!</b> Данные о теле «${esc(bodyItem.name)}» занесены в реестр${deg >= 4 && game.user.isGM ? " (вскрыты скрытые аномалии!)" : "."}`
+          : `<b style="color:var(--wh-ok, #5ee39a)">Сканирование успешно (${deg} СУ)!</b> Мастер вне сети — попросите Мастера снять туман с объекта.`)
         : `<span class="bad">Помехи (${-deg} СП)</span> — сенсоры не пробили фон системы.`}</div>
     </div>`
   });

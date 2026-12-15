@@ -11,22 +11,23 @@
 html .application.wh-cwx.wh-cog.wh-holo > .window-content {
   background:
     radial-gradient(ellipse at 52% -8%, color-mix(in srgb, var(--cs-acc) 14%, transparent), transparent 58%),
-    linear-gradient(180deg, rgba(2, 4, 9, 0.34), rgba(2, 4, 9, 0.72)),
+    linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-0) 38%, transparent), color-mix(in srgb, var(--cs-bg-0) 76%, transparent)),
     var(--cs-canvas-url) center / cover no-repeat !important;
   color: var(--cs-ink) !important;
   font-family: var(--cs-f-ui) !important;
 }
 
 html .application.wh-cwx.wh-cog.wh-holo .cwx {
-  --ph:     var(--cs-ink);
-  --ph-hi:  var(--cs-ink-hi);
-  --ph-mid: var(--cs-rim);
-  --ph-dim: var(--cs-muted);
-  --br:     var(--cs-rim);
-  --br-hi:  var(--cs-rim-hi);
-  --fl:     var(--cs-f-ui);
-  --fe:     var(--cs-f-title);
-  --fd:     var(--cs-f-num);
+  --ph:      var(--cs-ink);
+  --ph-hi:   var(--cs-ink-hi);
+  --ph-mid:  var(--cs-rim);
+  --ph-dim:  var(--cs-muted);
+  --ph-line: var(--cs-line);
+  --br:      var(--cs-rim);
+  --br-hi:   var(--cs-rim-hi);
+  --fl:      var(--cs-f-ui);
+  --fe:      var(--cs-f-title);
+  --fd:      var(--cs-f-num);
   color: var(--cs-ink) !important;
   font-family: var(--cs-f-ui) !important;
 }
@@ -58,6 +59,7 @@ html .application.wh-cwx.wh-cog.wh-holo .cwx-rail-h {
   border-left-width: 12px !important;
   border-right-width: 12px !important;
   border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 12px stretch !important;
+  filter: var(--cs-sec-flt, none);
   background: transparent !important;
   font-family: var(--cs-f-title) !important;
   color: var(--cs-ink-hi) !important;
@@ -336,8 +338,8 @@ html .application.wh-cwx.wh-cog.wh-holo .window-content select {
   border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 / 4px 6px stretch !important;
   background-color: var(--cs-bg-0) !important;
   background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23e8ca82' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),
-    linear-gradient(180deg, rgba(4, 7, 12, 0.94), rgba(10, 15, 23, 0.90)) !important;
+    var(--cs-chevron-url, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23e8ca82' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")),
+    linear-gradient(180deg, var(--cs-bg-0), var(--cs-well, var(--cs-bg-1))) !important;
   background-repeat: no-repeat, no-repeat !important;
   background-position: right 8px center, center !important;
   background-size: 9px 6px, 100% 100% !important;
@@ -670,6 +672,7 @@ html .application.wh-cwx.wh-cog.wh-holo .cwx-ph {
   border-left-width: 12px !important;
   border-right-width: 12px !important;
   border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 12px stretch !important;
+  filter: var(--cs-sec-flt, none);
   background: transparent !important;
   font-family: var(--cs-f-title) !important;
   font-weight: 700 !important;

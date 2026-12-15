@@ -217,9 +217,9 @@ export function prepareResources(ctx) {
   // ── Когниция (Техножрец) ────────────────────────────────────────────────
   if (system.cognition) {
     const ib = chars.int?.bonus ?? 0;
-    const virtMem = Math.min(3, items
+    const virtMem = Math.min(3, buckets.talent
       .filter(i => itemHasMech(i, "virtual-memory")
-        || (i.type === "talent" && /Virtual Memory|Виртуальн[а-яё]*\s+Памят/i.test(String(i.name || ""))))
+        || /Virtual Memory|Виртуальн[а-яё]*\s+Памят/i.test(String(i.name || "")))
       .reduce((sum, i) => sum + Math.max(1, Number(i.system?.rating) || 1), 0));
     // DoomBC Core стр. 105: Virtual Memory (+2⚙/стек) работает ТОЛЬКО при подключении к Ноосфере.
     // Фреймы: Максимус (+5⚙ макс.), Лексмеханик (+1⚙/Ход), Эксплоратор (−1⚙/Ход), Абейянт (+2⚙/Ход, Poor +1⚙).
@@ -237,8 +237,8 @@ export function prepareResources(ctx) {
 
   // ── Энергия (Катушка Потенции) ─────────────────────────────────────────
   if (system.energy) {
-    const hasPowerCache = items.some(i => itemHasMech(i, "power-cache")
-      || (i.type === "talent" && /Power Cache|Силов[а-яё]*\s+Заряд/i.test(String(i.name || ""))));
+    const hasPowerCache = buckets.talent.some(i => itemHasMech(i, "power-cache")
+      || /Power Cache|Силов[а-яё]*\s+Заряд/i.test(String(i.name || "")));
     const powerCacheBonus = hasPowerCache ? Math.ceil((chars.int?.bonus ?? 0) / 2) : 0;
     const coilBase = (Number(system.energy.max) || 0) <= 0 ? computePotentiaCoilBaseCharges(actor, noosOpts) : 0;
     system.energy.bonusMax = coilBase + implantEnergyMax + powerCacheBonus;
@@ -250,11 +250,24 @@ export function prepareResources(ctx) {
   // ── Сводка поддержания Процессов и Славословий ─────────────────────────
   const necroMasked = Boolean(actor?.flags?.["warhammer-dbc"]?.nlHack?.masked);
   if (system.isTechpriest || buckets.techPower.length > 0 || necroMasked) {
-    const upkeep = computeTechUpkeepSummary(actor);
+    const upkeep = computeTechUpkeepSummary(actor, {
+      frameState,
+      techPowers: buckets.techPower,
+      talents: buckets.talent,
+      noosUpkeep
+    });
     if (necroMasked) {
       upkeep.cogTotal = (Number(upkeep.cogTotal) || 0) + 1;
-      upkeep.processes = Array.isArray(upkeep.processes) ? [...upkeep.processes] : [];
-      upkeep.processes.push({ id: "nl-necro-mask", name: "Маскировка сигнала (Некрокузнец)", cog: 1, energy: 0 });
+      upkeep.items = Array.isArray(upkeep.items) ? [...upkeep.items] : [];
+      upkeep.items.push({
+        id: "nl-necro-mask",
+        name: "Маскировка сигнала (Некрокузнец)",
+        kind: "process",
+        cog: 1,
+        half: false,
+        energy: 0,
+        conditional: false
+      });
     }
     if (system.cognition) {
       system.cognition.upkeep = upkeep.cogTotal;

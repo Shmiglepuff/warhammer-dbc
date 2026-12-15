@@ -28,7 +28,11 @@ function _getParticleTexture(shape) {
   const PIXI = globalThis.PIXI;
   if (!PIXI) return null;
   if (typeof document === "undefined") return PIXI.Texture?.WHITE || null;
-  if (_TEX_CACHE.has(shape)) return _TEX_CACHE.get(shape);
+  if (_TEX_CACHE.has(shape)) {
+    const cached = _TEX_CACHE.get(shape);
+    if (cached && !cached.destroyed && !cached.baseTexture?.destroyed) return cached;
+    _TEX_CACHE.delete(shape);
+  }
 
   let c;
   if (shape === "streak") {
@@ -145,7 +149,9 @@ export class CanvasWeatherRenderer {
     this.particlesLayer = null;
     this.flashGfx = null;
     this.eraseLayer = null;
+    try { this.isolateFilter?.destroy?.(); } catch { /* ignore */ }
     this.isolateFilter = null;
+    this._flashLayer = null;
     this.pool = [];
     this.cfg = null;
     this.layersCfg = [];
@@ -188,7 +194,9 @@ export class CanvasWeatherRenderer {
     this.particlesLayer = null;
     this.flashGfx = null;
     this.eraseLayer = null;
+    try { this.isolateFilter?.destroy?.(); } catch { /* ignore */ }
     this.isolateFilter = null;
+    this._flashLayer = null;
   }
 
   preview(envOverride) {
@@ -634,6 +642,7 @@ export class CanvasWeatherRenderer {
     if (this.root.visible === false || this.root.renderable === false) return;
     if (typeof document !== "undefined" && document.hidden) return;
     if (_isReducedMotion()) return;
+    if (typeof document !== "undefined" && document.body?.classList?.contains?.("wh-sector-open")) return;
     if (this.isolateFilter?.enabled && globalThis.canvas?.app?.renderer?.screen) {
       this.root.filterArea = globalThis.canvas.app.renderer.screen;
     }
@@ -700,8 +709,10 @@ export class CanvasWeatherRenderer {
       }
     }
 
-    // Лёгкие вспышки молнии (гроза) или варп-разрядов
-    const flashLayer = this.layersCfg?.find?.(l => l.flash) || (fx.flash ? fx : null);
+    // Лёгкие вспышки молнии (гроза) или варп-разрядов (кэшируем слой без .find() на 60 FPS)
+    const flashLayer = this._flashLayer !== undefined
+      ? this._flashLayer
+      : (this._flashLayer = this.layersCfg?.find?.(l => l.flash) || (fx.flash ? fx : null));
     if (flashLayer && this.flashGfx) {
       if (this._flashAlpha > 0) {
         this._flashAlpha = Math.max(0, this._flashAlpha - dt * 1.45);

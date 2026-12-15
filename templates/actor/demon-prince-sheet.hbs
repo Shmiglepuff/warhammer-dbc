@@ -10,7 +10,7 @@
         <div class="dp-sigil-ring"></div>
         <div class="dp-sigil-ring dp-sigil-ring2"></div>
         {{#if dp.customImg}}
-        <img class="dp-avatar" src="{{dp.img}}" alt="" decoding="async" loading="lazy"/>
+        <img class="dp-avatar" src="{{dp.img}}" alt="" decoding="async"/>
         {{else}}
         <div class="dp-sigil-mask" style="-webkit-mask:url('{{dp.god.sigil}}') center/contain no-repeat; mask:url('{{dp.god.sigil}}') center/contain no-repeat;"></div>
         {{/if}}
@@ -55,21 +55,23 @@
     </div>
   </header>
 
-  {{!-- Истинное Имя: слоги-руны бегут цветом бога --}}
-  <div class="dp-truename-strip">
-    <label class="dp-truename" data-tooltip="Истинное Имя даёт власть над демоном. Слоги: 5 или 1 за каждые 20 Inf при Возвышении.">
-      ИСТИННОЕ ИМЯ
-      <input type="text" name="system.trueName" value="{{dp.trueName}}" placeholder="— непроизносимо —"/>
-    </label>
-    <div class="dp-syllables" data-tooltip="Слоги Истинного Имени">
-      {{#each dp.sylRunes as |r|}}<span class="dp-rune" style="animation-delay:{{@index}}00ms">{{r}}</span>{{/each}}
-      <input type="number" name="system.dp.syllables" value="{{dp.syllables}}" min="0" data-tooltip="Число слогов"/>
+  {{!-- Истинное Имя + Очки Бесчестия --}}
+  <div class="wh-extra-strips">
+    <div class="dp-truename-strip">
+      <label class="dp-truename" data-tooltip="Истинное Имя даёт власть над демоном. Слоги: 5 или 1 за каждые 20 Inf при Возвышении.">
+        ИСТИННОЕ ИМЯ
+        <input type="text" name="system.trueName" value="{{dp.trueName}}" placeholder="— непроизносимо —"/>
+      </label>
+      <div class="dp-syllables" data-tooltip="Слоги Истинного Имени">
+        {{#each dp.sylRunes as |r|}}<span class="dp-rune" style="animation-delay:{{@index}}00ms">{{r}}</span>{{/each}}
+        <input type="number" name="system.dp.syllables" value="{{dp.syllables}}" min="0" data-tooltip="Число слогов"/>
+      </div>
+      <span class="dp-tn-cb"><input type="checkbox" name="system.trueNameKnown" {{#if dp.trueNameKnown}}checked{{/if}}/> раскрыто смертным</span>
     </div>
-    <span class="dp-tn-cb"><input type="checkbox" name="system.trueNameKnown" {{#if dp.trueNameKnown}}checked{{/if}}/> раскрыто смертным</span>
-  </div>
 
-  {{!-- ── ОЧКИ БЕСЧЕСТИЯ (корбук 438): общий партиал, тема Бога --}}
-  {{> "systems/warhammer-dbc/templates/actor/parts/infamy-strip.hbs" dp.infamy}}
+    {{!-- ── ОЧКИ БЕСЧЕСТИЯ (корбук 438): общий партиал, тема Бога --}}
+    {{> "systems/warhammer-dbc/templates/actor/parts/infamy-strip.hbs" dp.infamy}}
+  </div>
 
   {{!-- ── ВКЛАДКИ ─────────────────────────────────────────────────────────── --}}
   <nav class="sheet-tabs tabs" data-group="primary">
@@ -115,7 +117,7 @@
           {{else}}<span class="dp-ascended-badge">✦ Возвышён</span><button type="button" class="dp-unascend-btn" data-tooltip="Удалить авто-Трейты Возвышения и вернуть −20 Ран.">Откатить</button>{{/unless}}
         </div>
         <div class="dp-note">Кнопка автоматически создаёт Трейты Мощи и Природы (видны на вкладке СПОСОБНОСТИ) и +20 к максимуму Ран. Поглощение (Daemonic→T.b), Unnatural S/T, Размер и Страх применяются движком.</div>
-        <div class="dp-reflist" style="margin-top:6px;">
+        <div class="dp-reflist dp-ascend-list">
           {{#each dp.ascension as |t|}}
           <div class="dp-ref"><b>{{t.label}}</b> — {{t.text}}</div>
           {{/each}}

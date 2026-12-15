@@ -360,7 +360,19 @@ function turnPanel(combat) {
 async function onAction(ev, combat) {
   const btn = ev.target.closest("[data-whc]"); if (!btn) return;
   ev.preventDefault(); ev.stopPropagation();
+  if (btn.dataset.busy === "1") return;
   const actor = combat?.combatant?.actor; if (!actor) return;
+  btn.dataset.busy = "1";
+  try {
+    return await _runTrackerAction(btn, actor, combat);
+  } catch (err) {
+    console.error("Warhammer DBC | combat tracker action:", err);
+  } finally {
+    delete btn.dataset.busy;
+  }
+}
+
+async function _runTrackerAction(btn, actor, combat) {
   const kind = btn.dataset.whc;
   if (kind === "end") return combat.nextTurn();
   if (kind === "sheet") return actor.sheet.render(true);

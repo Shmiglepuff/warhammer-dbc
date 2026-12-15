@@ -1,22 +1,21 @@
 /* Колесо действий (module/apps/action-wheel.mjs) — тактическое радиальное меню
    с плотным читаемым фоном (чистый RGBA без backdrop-filter blur для стабильных 60 FPS). */
 .wh-aw {
-  --aw-accent: var(--c-e6c983);
-  --aw-accent-rgb: 230, 201, 131;
-  --aw-rim-rgb: 184, 146, 74;
-  --aw-text: var(--c-eef6f1);
-  --aw-muted: var(--c-9ddbc2);
-  --aw-meta: var(--c-7fe6ff);
-  --aw-glass-bg: rgba(var(--cr-07100d), 0.88);
-  --aw-glass-hover: rgba(var(--cr-122a21), 0.95);
-  --aw-glass-on: rgba(var(--cr-3a2a10), 0.97);
-  --aw-card-bg: linear-gradient(180deg, rgba(var(--cr-101815), 0.93), rgba(var(--cr-060c0a), 0.89));
-  --aw-card-hover: linear-gradient(180deg, rgba(var(--cr-382a10), 0.98), rgba(var(--cr-120f09), 0.95));
-  --aw-hub-bg: rgba(var(--cr-050b09), 0.94);
-  --aw-panel-bg: rgba(var(--cr-060c0a), 0.94);
+  --aw-accent: var(--cs-rim-hi, var(--rt-rim-hi, #f0d48a));
+  --aw-rim: var(--cs-rim, var(--rt-rim, #c49c4e));
+  --aw-text: var(--cs-ink-hi, var(--rt-title, #f6edd6));
+  --aw-muted: var(--cs-muted, var(--rt-muted, #92a99c));
+  --aw-meta: var(--cs-acc-hi, var(--rt-acc-hi, #b8ffdc));
+  --aw-glass-bg: color-mix(in srgb, var(--cs-bg-0, #060908) 90%, transparent);
+  --aw-glass-hover: color-mix(in srgb, var(--cs-bg-1, #0c1210) 94%, var(--cs-acc, #5bf0a8) 12%);
+  --aw-glass-on: color-mix(in srgb, var(--cs-rim, #c49c4e) 26%, var(--cs-bg-0, #060908));
+  --aw-card-bg: linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-1, #0c1210) 94%, transparent), color-mix(in srgb, var(--cs-bg-0, #060908) 92%, transparent));
+  --aw-card-hover: linear-gradient(180deg, color-mix(in srgb, var(--cs-rim, #c49c4e) 26%, var(--cs-bg-1, #0c1210)), var(--cs-bg-0, #060908));
+  --aw-hub-bg: color-mix(in srgb, var(--cs-bg-0, #060908) 95%, transparent);
+  --aw-panel-bg: color-mix(in srgb, var(--cs-bg-0, #060908) 95%, transparent);
   position: fixed; left: 0; top: 0; z-index: 90; width: 0; height: 0;
   pointer-events: none; contain: layout style;
-  font-family: var(--wf-label, "Bahnschrift SemiCondensed", "Bahnschrift", "Arial Narrow", sans-serif);
+  font-family: var(--cs-f-ui, var(--wf-label, "WH Philosopher", sans-serif));
 }
 
 /* Фракционные темы колеса */
@@ -75,22 +74,22 @@
   overflow: visible; pointer-events: none;
 }
 .wh-aw .aw-halo-outer {
-  fill: none; stroke: rgba(var(--aw-rim-rgb), 0.34);
+  fill: none; stroke: color-mix(in srgb, var(--aw-rim, var(--cs-rim, #c49c4e)) 38%, transparent);
   stroke-width: 3; stroke-dasharray: 1.5 9;
 }
 .wh-aw .aw-halo {
-  fill: none; stroke: rgba(var(--aw-accent-rgb), 0.56);
+  fill: none; stroke: color-mix(in srgb, var(--aw-accent, var(--cs-rim-hi, #f0d48a)) 58%, transparent);
   stroke-width: 1.3; stroke-dasharray: 5 4;
 }
 .wh-aw .aw-seg { pointer-events: all; cursor: pointer; }
 .wh-aw .aw-seg path {
   fill: var(--aw-glass-bg);
-  stroke: rgba(var(--aw-rim-rgb), 0.68);
+  stroke: color-mix(in srgb, var(--aw-rim, var(--cs-rim, #c49c4e)) 70%, transparent);
   stroke-width: 1.35; transition: fill .12s ease, stroke .12s ease, stroke-width .12s ease;
 }
 .wh-aw .aw-seg:hover path {
   fill: var(--aw-glass-hover);
-  stroke: rgba(var(--aw-accent-rgb), 0.92);
+  stroke: color-mix(in srgb, var(--aw-accent, var(--cs-rim-hi, #f0d48a)) 92%, transparent);
 }
 .wh-aw .aw-seg.on path {
   fill: var(--aw-glass-on);

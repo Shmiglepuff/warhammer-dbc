@@ -4,7 +4,7 @@
 import {
   crystalMindInsanity, hasCrystalMind, isPsyniscienceRankBlocked, skillCostXP
 } from "../../../constants/advancement.mjs";
-import { forbiddenCor, pathSkillStatus } from "../../../constants/aeldari-path-engine.mjs";
+import { forbiddenCor, pathSkillStatus } from "../../../constants/aeldari-path-rules-lite.mjs";
 import { GROUP_SKILLS_DEF, SKILLS_DEF } from "../../../constants/skills.mjs";
 import { esc } from "../../../helpers/html.mjs";
 import { applyChatMode, chatMode } from "../../../helpers/utils.mjs";

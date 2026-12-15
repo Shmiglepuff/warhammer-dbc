@@ -51,13 +51,36 @@ function getActiveCombatScope() {
   };
 }
 
+/** Вычислить максимум ОД на начало хода с учётом Арлекина (Acrobatic Mastery) и Эльдарской Ловкости (до +3). */
+function _calcSyncMaxAP(actor) {
+  const cond = actor?.system?.conditions || {};
+  if (cond.unconscious || cond.stunned) return 0;
+  if (cond.pinned) return 1;
+  const sys = actor?.system || {};
+  const rawItems = actor?.items;
+  const items = Array.isArray(rawItems) ? rawItems : (Array.isArray(rawItems?.contents) ? rawItems.contents : (rawItems ? [...rawItems] : []));
+  const hasAcrobatic = sys.race === "harlequin"
+    || (sys.race === "ynnari" && sys.ynnariPast === "harlequin")
+    || items.some(i => i?.type === "trait" && /Acrobatic\s+Mastery|Акробатическое\s+Мастерство/i.test(String(i.name || "")));
+  let eldarRanks = 0;
+  for (const it of items) {
+    if (it?.type !== "talent" || !/Eldar\s+Agility|Эльдарская\s+Ловкость/i.test(String(it.name || ""))) continue;
+    const explicit = Number(it.system?.rating ?? it.system?.ranks ?? it.system?.level);
+    const m = String(it.name || "").match(/(?:\+|×|x|ур\.?\s*|ранг\s*)(\d+)/i);
+    const fromName = m ? Number(m[1]) : 0;
+    eldarRanks += (Number.isFinite(explicit) && explicit > 0)
+      ? Math.floor(explicit)
+      : ((Number.isFinite(fromName) && fromName > 0) ? Math.floor(fromName) : 1);
+  }
+  return 2 + (hasAcrobatic ? 1 : 0) + Math.min(3, eldarRanks);
+}
+
 /** Построить объект turnBudget с синхронизированным пулом реакций. */
 function buildSyncedTurnBudget(combatant, nextPool) {
   let budget = getFlag(combatant, NS, "turnBudget");
   if (!budget || typeof budget !== "object") {
     const actor = combatant.actor;
-    const cond = actor?.system?.conditions || {};
-    const apMax = (cond.unconscious || cond.stunned) ? 0 : (cond.pinned ? 1 : 2);
+    const apMax = _calcSyncMaxAP(actor);
     const maxTyped = actor ? calcDetailedReactions(actor) : { total: 1 };
     const combat = globalThis.game?.combat;
     budget = {

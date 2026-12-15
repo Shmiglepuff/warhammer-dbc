@@ -19,6 +19,7 @@
 // ════════════════════════════════════════════════════════════════════════════
 
 import { captureScroll } from "../helpers/scroll-keeper.mjs";
+import { ensureStyle } from "../helpers/lazy-css.mjs";
 import { artFrame } from "../constants/archetype-art.mjs";
 import { esc } from "../helpers/html.mjs";
 import { ROMAN, STEPS, RACE_LOOK } from "./chargen/constants.mjs";
@@ -65,6 +66,7 @@ export class CharGenApp extends ApplicationV2 {
 
   // ── Рендер ───────────────────────────────────────────────────────────────
   async _renderHTML() {
+    await ensureStyle("chargen");
     const S = this.S;
     const vis = this._visibleSteps();
     if (!vis.includes(S.step)) {
@@ -163,7 +165,7 @@ export class CharGenApp extends ApplicationV2 {
     this._afterRender();
   }
 
-  async close(options) {
+  _cleanupTimers() {
     clearTimeout(this._draftTimer);
     this._draftTimer = null;
     clearTimeout(this._gpSearchTimer);
@@ -172,9 +174,22 @@ export class CharGenApp extends ApplicationV2 {
       cancelAnimationFrame(this._rollRaf);
       this._rollRaf = null;
     }
+    if (this._searchRafs && typeof cancelAnimationFrame === "function") {
+      for (const id of Object.values(this._searchRafs)) cancelAnimationFrame(id);
+      this._searchRafs = {};
+    }
     this._closeCombo();
     this._comboMenu?.remove();
     this._comboMenu = null;
+  }
+
+  _onClose(options) {
+    this._cleanupTimers();
+    return super._onClose?.(options);
+  }
+
+  async close(options) {
+    this._cleanupTimers();
     return super.close(options);
   }
 }
@@ -195,7 +210,7 @@ for (const Part of [
 }
 
 export async function openCharGen(sheet) {
-  await sheet?._ensureCreationMixin?.();
+  await Promise.all([ensureStyle("chargen"), sheet?._ensureCreationMixin?.()]);
   const id = `wh-chargen-${sheet.actor.id}`;
   const open = foundry.applications.instances.get(id);
   if (open) return open.bringToFront?.() ?? open.render({ force: true });

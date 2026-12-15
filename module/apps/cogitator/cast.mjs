@@ -51,7 +51,7 @@ export const CogCast = {
     if (j && (j.ownership?.default ?? 0) < L.OBSERVER) {
       const grant = await foundry.applications.api.DialogV2.confirm({
         window: { title: "Доступ игроков к Когитатору" },
-        classes: ["warhammer-dbc"],
+        classes: ["warhammer-dbc", "wh-holo"],
         content: `<p>Когитатор <b>«${esc(getCog(j)?.title || j.name)}»</b> сейчас скрыт от игроков — без доступа они увидят экран ошибки.</p><p>Открыть доступ <b>Наблюдатель</b> всем игрокам перед трансляцией?</p>`,
         rejectClose: false
       });

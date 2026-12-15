@@ -3,6 +3,7 @@
 
 import { isPlainObject, sanitizePlainObject } from "./sanitize.mjs";
 import { hasOwnerPerm } from "./permissions.mjs";
+import { safeFromUuidSync } from "../utils.mjs";
 
 const VALID_LIGHTS = ["bright", "normal", "dim", "dark"];
 const NIGHT_OP_KEYS = new Set([
@@ -89,8 +90,8 @@ export function validateNightOp(msg, {
         return { ok: false, reason: "Invalid keepSorcererId" };
       }
       let ownsSorcerer = actorList.some(a => (a?.id === op.keepSorcererId || a?.uuid === op.keepSorcererId) && hasOwnerPerm(a, requester));
-      if (!ownsSorcerer && op.keepSorcererId.includes(".") && typeof globalThis.fromUuidSync === "function") {
-        const resolved = globalThis.fromUuidSync(op.keepSorcererId);
+      if (!ownsSorcerer && op.keepSorcererId.includes(".")) {
+        const resolved = safeFromUuidSync(op.keepSorcererId);
         const resolvedActor = resolved?.actor || resolved;
         if (resolvedActor && hasOwnerPerm(resolvedActor, requester)) ownsSorcerer = true;
       }

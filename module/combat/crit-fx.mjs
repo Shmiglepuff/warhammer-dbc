@@ -153,7 +153,7 @@ export async function markDead(actor) {
   if (!actor.effects.some(e => e.statuses?.has("dead"))) await actor.toggleStatusEffect("dead", { active: true, overlay: true });
   if (game.user?.isGM) {
     const tokenId = actor.token?.id;
-    const cs = (game.combat?.combatants ?? []).filter(c => tokenId ? c.tokenId === tokenId : c.actorId === actor.id);
+    const cs = (game.combat?.combatants ?? []).filter(c => tokenId ? c.tokenId === tokenId : (c.actorId === actor.id && c.token?.actorLink !== false));
     if (cs.length) await game.combat.updateEmbeddedDocuments("Combatant", cs.map(c => ({ _id: c.id, defeated: true })));
   }
 }

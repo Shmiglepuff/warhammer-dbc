@@ -10,7 +10,9 @@ import {
   normalizeGearName,
   resolveGearFromPacks
 } from "./gear-parser.mjs";
-import { findColdTradeArsenalItemByName } from "../../../constants/elites/cold-trade-catalog.mjs";
+
+let _coldTradeCatalogP = null;
+const loadColdTradeCatalog = () => (_coldTradeCatalogP ??= import("../../../constants/elites/cold-trade-catalog.mjs"));
 
 const PAIRED_IMPLANT_KINDS = new Set(["eye", "arm", "leg"]);
 const STACKABLE_ITEM_TYPES = new Set(["gear", "ammo", "drug", "tool"]);
@@ -46,25 +48,28 @@ export async function grantResolvedEliteGear(actor, gearString, {
   const resolved = resolveGearFromPacks(gearString, packsMap || {});
   const matched = [...resolved.matched];
   const unmatched = [];
-  for (const tok of resolved.unmatched) {
-    const branches = String(tok.name || "").split(/\s+(?:или|or)\s+/i).map(s => s.trim()).filter(Boolean);
-    const probes = [...branches, ...(tok.alias ? [tok.alias] : [])];
-    let fallbackDoc = null;
-    for (const q of probes) {
-      fallbackDoc = findColdTradeArsenalItemByName(q);
-      if (fallbackDoc) break;
-    }
-    if (fallbackDoc) {
-      matched.push({
-        token: tok,
-        doc: fallbackDoc,
-        packKey: "cold-trade-arsenal",
-        matchType: "catalog-fallback",
-        qty: tok.qty || 1,
-        quality: tok.quality || null
-      });
-    } else {
-      unmatched.push(tok);
+  if (resolved.unmatched.length > 0) {
+    const { findColdTradeArsenalItemByName } = await loadColdTradeCatalog();
+    for (const tok of resolved.unmatched) {
+      const branches = String(tok.name || "").split(/\s+(?:или|or)\s+/i).map(s => s.trim()).filter(Boolean);
+      const probes = [...branches, ...(tok.alias ? [tok.alias] : [])];
+      let fallbackDoc = null;
+      for (const q of probes) {
+        fallbackDoc = findColdTradeArsenalItemByName(q);
+        if (fallbackDoc) break;
+      }
+      if (fallbackDoc) {
+        matched.push({
+          token: tok,
+          doc: fallbackDoc,
+          packKey: "cold-trade-arsenal",
+          matchType: "catalog-fallback",
+          qty: tok.qty || 1,
+          quality: tok.quality || null
+        });
+      } else {
+        unmatched.push(tok);
+      }
     }
   }
   const toCreate = [];

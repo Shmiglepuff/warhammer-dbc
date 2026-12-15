@@ -216,25 +216,34 @@ export const ECCLESIARCHY_SORORITAS_ENGINES = {
 
   "Благословлённый": {
     trait: "Ореол Святости",
-    label: "Счётчик архетипа",
+    label: "Очки Веры",
     icon: "sun",
-    max: 3,
-    reset: "combat",
-    gain: "Особые механики архетипа «Благословлённый» (Книга Трона Revised, гл. III).",
+    max: "faithPoints",
+    reset: "session",
+    resourceBinding: "faithPoints",
+    emblemKind: "ecclesiarchy",
+    compactSpends: true,
+    gain: "Очки Веры (True Faith, макс. 3; восстанавливаются в начале сессии). Особые механики архетипа «Благословлённый» (Книга Трона Revised, гл. III).",
     spends: [
       {
+        id: "blessedHalo",
+        action: "blessed_halo",
         name: "Ореол Святости",
         cost: 0,
         text: "Союзники в радиусе W.b×3 м (и в КП) получают +10 против Страха, Одержимости и Порчи; демоны, одержимые и псайкеры с Cor 20+ в той же зоне получают −10 ко всем тестам."
       },
       {
+        id: "blessedBeatification",
+        action: "blessed_beatification",
         name: "Путь к Беатификации",
         cost: 0,
         text: "Открывает ступени Почитаемого, Беатифицированного и Живого Святого (гл. VII); 1/сессию (до Inf 75) Чудо при свидетелях в смертельной угрозе даёт +1 Inf (каждое Прегрешение стоит дополнительно −2 Inf)."
       },
       {
+        id: "blessedGrace",
+        action: "blessed_grace",
         name: "Прикосновение Благодати",
-        cost: 0,
+        cost: 1,
         text: "Возложение Рук (Полное, 1 Очко Веры): касание исцеляет союзнику 1d10+W.b Ран и останавливает Кровотечение. Слово Изгнания (Полудействие, 1 Очко Веры, W.b×5 м): W vs W → 1d10+W.b E (Sanctified) непогл. и отступление или Warp Instability."
       }
     ]

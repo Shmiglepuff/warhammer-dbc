@@ -15,6 +15,7 @@ import { sectorEras, resolveActiveEra } from "./holo-visual.mjs";
 import { undoCount, redoCount } from "./editor-shapes.mjs";
 import { sysToolHint } from "./system-editor.mjs";
 import { collectLocalObjectEntries } from "./archive-index.mjs";
+import { isHoloAudioEnabled } from "./holo-audio.mjs";
 
 const LAYER_OPTS = [
   ["routes",     "Варп-маршруты",    "fa-route"],
@@ -39,19 +40,25 @@ export function renderEraBar(ctx) {
 
 export function renderOverlays() {
   const isGM = Boolean(game.user?.isGM);
+  const audioOn = isHoloAudioEnabled();
+  const audioBtn = `<a class="sx-ov-btn sx-audio-btn ${audioOn ? "on" : ""}" data-act="holo-audio-toggle" data-tooltip="${audioOn ? "Выключить фоновый звук мостика" : "Включить атмосферный звук Когитатора мостика"}"><i class="fa-solid ${audioOn ? "fa-volume-high" : "fa-volume-xmark"}"></i></a>`;
   if (D.layer === "system") {
-    if (!isGM) return "";
-    return `<a class="sx-ov-btn" data-act="sys-open-generator" data-tooltip="Открыть Астрокартографический конструктор (плотность, точное число планет, газовые гиганты, миры)"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Конструктор</span></a>`
-      + `<a class="sx-ov-btn sx-ov-edit ${D.edit ? "on" : ""}" data-act="edit-mode" data-tooltip="${D.edit ? "Закончить редактирование системы" : "Открыть панель редактора системы справа (планеты, звёзды, спутники по ЛКМ)"}"><i class="fa-solid ${D.edit ? "fa-check" : "fa-pen-ruler"}"></i><span>${D.edit ? "Готово" : "Редактор системы"}</span></a>`;
+    const baseBtns = isGM
+      ? `<a class="sx-ov-btn" data-act="sys-open-generator" data-tooltip="Открыть Астрокартографический конструктор (плотность, точное число планет, газовые гиганты, миры)"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Конструктор</span></a>`
+        + `<a class="sx-ov-btn sx-ov-edit ${D.edit ? "on" : ""}" data-act="edit-mode" data-tooltip="${D.edit ? "Закончить редактирование системы" : "Открыть панель редактора системы справа (планеты, звёзды, спутники по ЛКМ)"}"><i class="fa-solid ${D.edit ? "fa-check" : "fa-pen-ruler"}"></i><span>${D.edit ? "Готово" : "Редактор системы"}</span></a>`
+      : "";
+    return baseBtns + audioBtn;
   }
   const protOn = isProtectorateEnabled();
   const OVS = [
     { k: "normal",       icon: "fa-map",                  label: "Карта" },
     protOn ? { k: "protectorate", icon: "fa-crown",       label: "Снабжение" } : null,
+    { k: "factions",     icon: "fa-flag",                 label: "Фракции" },
     { k: "resources",    icon: "fa-gem",                  label: "Ресурсы" },
     { k: "threats",      icon: "fa-triangle-exclamation", label: "Угрозы" }
   ].filter(Boolean);
   const isHolo = D.engine !== "classic";
+  const tacOn = !!D.holoTacMode && isHolo;
   const lay = D.layers || {};
   const layPop = D.layersOpen ? `<div class="sx-layers-pop">
     <div class="sx-lp-h"><span>СЛОИ КАРТЫ</span><a data-act="layers-reset" data-tooltip="Показать все слои">Сброс</a></div>
@@ -63,6 +70,8 @@ export function renderOverlays() {
   return OVS.map(o => `<a class="sx-ov-btn ${D.overlay === o.k ? "on" : ""}" data-ov="${o.k}" data-tooltip="Тактический слой: ${o.label}"><i class="fa-solid ${o.icon}"></i><span>${o.label}</span></a>`).join("")
     + `<a class="sx-ov-btn ${D.ruler ? "on" : ""}" data-act="ruler-toggle" data-tooltip="Дальномер: выберите две системы для расчёта дистанции и перелёта"><i class="fa-solid fa-ruler"></i></a>`
     + `<span class="sx-layers-wrap"><a class="sx-ov-btn ${D.layersOpen ? "on" : ""}" data-act="layers-toggle" data-tooltip="Видимость слоёв карты (маршруты, подписи, зоны, сетка)"><i class="fa-solid fa-layer-group"></i><span>Слои</span></a>${layPop}</span>`
+    + (isHolo ? `<a class="sx-ov-btn sx-tac-btn ${tacOn ? "on" : ""}" data-act="holo-tac-toggle" data-tooltip="Тактический режим проектора мостика (золотой/изумрудный гололит со сканлайнами)"><i class="fa-solid fa-tower-broadcast"></i><span>Мостик</span></a>` : "")
+    + audioBtn
     + `<a class="sx-ov-btn sx-engine-btn ${isHolo ? "on" : ""}" data-act="engine-toggle" data-tooltip="Переключить движок карты: 3D Гололит (WebGL2 + 2D) / Классическая карта (SVG). Все данные сектора сохраняются."><i class="fa-solid ${isHolo ? "fa-cube" : "fa-scroll"}"></i><span>${isHolo ? "3D Гололит" : "SVG Классика"}</span></a>`
     + editPill;
 }

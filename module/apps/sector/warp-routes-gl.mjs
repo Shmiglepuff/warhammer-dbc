@@ -7,6 +7,7 @@
 
 import { atlasSize } from "./atlas-geometry.mjs";
 import { routeCurve } from "./map-backdrop.mjs";
+import { systemWorldY } from "./sector-bodies-gl.mjs";
 
 const GLSL_SIMPLEX = `
 vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
@@ -88,8 +89,8 @@ out vec4 outColor;
 
 void main() {
   float across = abs(vUv.y - 0.5) * 2.0;
-  float core = 1.0 - smoothstep(0.08, 0.55, across);
-  float glow = 1.0 - smoothstep(0.18, 1.0, across);
+  float core = 1.0 - smoothstep(0.04, 0.28, across);
+  float glow = pow(max(1e-4, 1.0 - smoothstep(0.08, 0.92, across)), 2.2);
   float endFade = smoothstep(0.0, 0.055, vUv.x) * (1.0 - smoothstep(0.945, 1.0, vUv.x));
 
   // Спокойный плавный космический поток + два медленных HDR-импульса
@@ -102,14 +103,14 @@ void main() {
   float d2 = min(abs(vUv.x - pulse2Pos), 1.0 - abs(vUv.x - pulse2Pos));
   float pulse = exp(-d1 * d1 * 340.0) + exp(-d2 * d2 * 340.0) * 0.72;
 
-  vec3 colTeal = vec3(0.22, 0.86, 0.76);
-  vec3 colGold = vec3(1.12, 0.88, 0.44);
+  vec3 colTeal = vec3(0.46, 0.98, 1.18);
+  vec3 colGold = vec3(1.52, 1.22, 0.68);
   vec3 col = mix(colTeal, colGold, clamp(flow * 0.55 + pulse * 0.85 + vBoost * 0.35, 0.0, 1.0));
-  col = mix(col * 0.72, col * 1.25 + vec3(0.28, 0.24, 0.16), core);
-  col += vec3(1.38, 1.12, 0.62) * pulse * (1.05 + vBoost * 0.4);
-  col *= (1.0 + vBoost * 0.32);
+  col = mix(col * 0.84, col * 1.38 + vec3(0.65, 0.60, 0.48), core);
+  col += vec3(1.68, 1.36, 0.80) * pulse * (1.16 + vBoost * 0.42);
+  col *= (1.0 + vBoost * 0.36);
 
-  float alpha = (core * 0.72 + glow * 0.34) * (stream + pulse * 0.85) * endFade * uOpacity * (1.0 + vBoost * 0.22);
+  float alpha = (core * 0.84 + glow * 0.44) * (stream + pulse * 0.88) * endFade * uOpacity * (1.0 + vBoost * 0.22);
   if (alpha < 0.008) discard;
   outColor = vec4(col, clamp(alpha, 0.0, 1.0));
 }
@@ -176,8 +177,8 @@ out vec4 outColor;
 
 void main() {
   float across = abs(vUv.y - 0.5) * 2.0;
-  float core = 1.0 - smoothstep(0.06, 0.52, across);
-  float glow = 1.0 - smoothstep(0.15, 1.0, across);
+  float core = 1.0 - smoothstep(0.04, 0.28, across);
+  float glow = pow(max(1e-4, 1.0 - smoothstep(0.08, 0.92, across)), 2.2);
   float endFade = smoothstep(0.0, 0.055, vUv.x) * (1.0 - smoothstep(0.945, 1.0, vUv.x));
 
   float shimmer = 0.86 + 0.14 * sin(uTime * 1.55 + vUv.x * 11.0 + vPhase * 10.0);
@@ -188,22 +189,22 @@ void main() {
   float dSurge = min(abs(vUv.x - surgePos), 1.0 - abs(vUv.x - surgePos));
   float surge = exp(-dSurge * dSurge * 280.0);
 
-  vec3 colCrimson = vec3(1.12, 0.22, 0.32);
-  vec3 colAmberRed = vec3(1.10, 0.56, 0.22);
-  vec3 colMagenta = vec3(1.22, 0.34, 0.72);
+  vec3 colCrimson = vec3(1.42, 0.30, 0.68);
+  vec3 colAmberRed = vec3(1.45, 0.62, 0.32);
+  vec3 colMagenta = vec3(1.52, 0.40, 1.06);
 
   vec3 baseCol = vSeverity < 0.75
     ? colAmberRed
     : vSeverity > 1.08
-      ? mix(colCrimson, colMagenta, 0.52)
-      : colCrimson;
+      ? mix(colCrimson, colMagenta, 0.58)
+      : mix(colCrimson, colMagenta, 0.24);
 
-  vec3 col = baseCol * (0.85 + 0.32 * vJitterEnergy) * shimmer;
-  col = mix(col * 0.72, col * 1.22 + vec3(0.24, 0.10, 0.12), core);
-  col += vec3(1.48, 0.68, 0.76) * surge * (0.95 + vBoost * 0.35);
-  col *= (1.0 + vBoost * 0.32);
+  vec3 col = baseCol * (0.96 + 0.34 * vJitterEnergy) * shimmer;
+  col = mix(col * 0.84, col * 1.38 + vec3(0.58, 0.34, 0.52), core);
+  col += vec3(1.76, 0.88, 1.18) * surge * (1.12 + vBoost * 0.38);
+  col *= (1.0 + vBoost * 0.36);
 
-  float alpha = (core * 0.74 + glow * 0.32) * (stream + surge * 0.85) * endFade * uOpacity * (1.0 + vBoost * 0.2);
+  float alpha = (core * 0.84 + glow * 0.42) * (stream + surge * 0.88) * endFade * uOpacity * (1.0 + vBoost * 0.2);
   if (alpha < 0.008) discard;
   outColor = vec4(col, clamp(alpha, 0.0, 1.0));
 }
@@ -343,13 +344,17 @@ export class WarpRoutesGL {
     const perilousB = makeBuilder();
 
     routes.forEach((r, idx) => {
-      const pa = nodes[r.a].pos;
-      const pb = nodes[r.b].pos;
+      const nodeA = nodes[r.a];
+      const nodeB = nodes[r.b];
+      const pa = nodeA.pos;
+      const pb = nodeB.pos;
+      const yA = systemWorldY(nodeA, A);
+      const yB = systemWorldY(nodeB, A);
       const curve = routeCurve(pa, pb, r.id, allPos);
-      const p0 = [pa[0] - cw * 0.5, 2.0, pa[1] - ch * 0.5];
-      const p2 = [pb[0] - cw * 0.5, 2.0, pb[1] - ch * 0.5];
+      const p0 = [pa[0] - cw * 0.5, yA, pa[1] - ch * 0.5];
+      const p2 = [pb[0] - cw * 0.5, yB, pb[1] - ch * 0.5];
       const span = Math.hypot(p2[0] - p0[0], p2[2] - p0[2]);
-      const archY = warpRouteArchHeight(span, cw);
+      const archY = Math.max(yA, yB) + warpRouteArchHeight(span, cw) * 1.15;
       const p1 = [curve.cx - cw * 0.5, archY, curve.cy - ch * 0.5];
       const phase = (idx * 0.271) % 1;
       const kind = r.kind || "stable";
@@ -374,8 +379,8 @@ export class WarpRoutesGL {
     const gl = this.gl;
     if (!this.stableMesh.indexCount && !this.perilousMesh.indexCount) return;
 
-    const widthScale = Math.max(1.5, Math.min(9.5, cam.eye[1] * 0.0024));
-    const jitterScale = Math.max(0.7, Math.min(4.2, this._cw * 0.00072));
+    const widthScale = Math.max(1.8, Math.min(Math.max(8.8, this._cw * 0.0044), cam.eye[1] * 0.0025));
+    const jitterScale = Math.max(0.7, Math.min(18.0, this._cw * 0.00072));
 
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE);

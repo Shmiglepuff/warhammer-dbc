@@ -34,6 +34,7 @@ import { evalTest } from "../../helpers/test.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { WhDialog as Dialog } from "../../helpers/dialog.mjs";
 import {
+  withApoLock,
   persistApoState,
   postApoChat,
   lineageSelectOptions,
@@ -244,38 +245,43 @@ function openAddAspirantDialog(sheet, preset = null) {
   }, { width: 490 }).render(true);
 }
 
-async function runAspirantScreening(sheet, aspId) {
-  const diag = inspectShipApothecarion(sheet.actor);
-  if (!diag.operational) return ui.notifications.warn("Апотекарион не работает.");
-  const chief = resolveChiefApothecary(sheet.actor);
-  const cur = normalizeApothecarionState(sheet.actor.system?.apothecarion);
-  const idx = cur.aspirants.findIndex(a => a.id === aspId);
-  if (idx < 0) return;
-  const asp = cur.aspirants[idx];
-  const meta = getLineageMeta(asp.lineage);
-  const thr = chief.flAi + diag.flCondMod;
-  const roll = await (new Roll("1d100")).evaluate();
-  const incRoll = await (new Roll("1d10")).evaluate();
-  const res = screenAspirant(asp, {
-    rollVal: roll.total, threshold: thr, incompatD10: incRoll.total,
-    unnatural: chief.unnaturalInt || 0
-  });
-  cur.aspirants[idx] = res.aspirant;
-  const outcome = res.detected
-    ? (res.incompatible
-      ? `Несовместим! Анализ заранее выявил отторжение (${res.rejPct}%: 1d10=${incRoll.total}) — комплект органов сохранён, аспирант отбракован.`
-      : `Совместим! Генетический анализ пройден (${res.test.deg} усп.), кандидат допущен к Операции 1.`)
-    : `Анализ неясен (провал ${res.test.deg} пров.): риск скрытой несовместимости проявится только на Операции 1!`;
-  const next = pushApothecarionLog(cur, {
-    kind: "screen", tone: (res.detected && !res.incompatible) ? "ok" : "warn",
-    title: `Скрининг: ${asp.name}`, text: outcome
-  });
-  await persistApoState(sheet, next);
-  await postApoChat(sheet.actor, {
-    title: `Апотекарион — Генетический скрининг (${asp.name})`,
-    subtitle: meta.label,
-    lines: [`For.Lore (Astartes Implants)+0 + условия (${SGN(diag.flCondMod)}): <b>${roll.total}</b> / <b>${thr}</b>`, `Шанс несовместимости линии: <b>${res.rejPct}%</b>`],
-    outcome, tone: (res.detected && !res.incompatible) ? "ok" : "bad", rolls: [roll, incRoll]
+function runAspirantScreening(sheet, aspId) {
+  return withApoLock(sheet.actor, async () => {
+    const diag = inspectShipApothecarion(sheet.actor);
+    if (!diag.operational) return ui.notifications.warn("Апотекарион не работает.");
+    const chief = resolveChiefApothecary(sheet.actor);
+    const snap = normalizeApothecarionState(sheet.actor.system?.apothecarion);
+    const snapAsp = snap.aspirants.find(a => a.id === aspId);
+    if (!snapAsp) return;
+    const meta = getLineageMeta(snapAsp.lineage);
+    const thr = chief.flAi + diag.flCondMod;
+    const roll = await (new Roll("1d100")).evaluate();
+    const incRoll = await (new Roll("1d10")).evaluate();
+    const cur = normalizeApothecarionState(sheet.actor.system?.apothecarion);
+    const idx = cur.aspirants.findIndex(a => a.id === aspId);
+    if (idx < 0) return;
+    const asp = cur.aspirants[idx];
+    const res = screenAspirant(asp, {
+      rollVal: roll.total, threshold: thr, incompatD10: incRoll.total,
+      unnatural: chief.unnaturalInt || 0
+    });
+    cur.aspirants[idx] = res.aspirant;
+    const outcome = res.detected
+      ? (res.incompatible
+        ? `Несовместим! Анализ заранее выявил отторжение (${res.rejPct}%: 1d10=${incRoll.total}) — комплект органов сохранён, аспирант отбракован.`
+        : `Совместим! Генетический анализ пройден (${res.test.deg} усп.), кандидат допущен к Операции 1.`)
+      : `Анализ неясен (провал ${res.test.deg} пров.): риск скрытой несовместимости проявится только на Операции 1!`;
+    const next = pushApothecarionLog(cur, {
+      kind: "screen", tone: (res.detected && !res.incompatible) ? "ok" : "warn",
+      title: `Скрининг: ${asp.name}`, text: outcome
+    });
+    await persistApoState(sheet, next);
+    await postApoChat(sheet.actor, {
+      title: `Апотекарион — Генетический скрининг (${asp.name})`,
+      subtitle: meta.label,
+      lines: [`For.Lore (Astartes Implants)+0 + условия (${SGN(diag.flCondMod)}): <b>${roll.total}</b> / <b>${thr}</b>`, `Шанс несовместимости линии: <b>${res.rejPct}%</b>`],
+      outcome, tone: (res.detected && !res.incompatible) ? "ok" : "bad", rolls: [roll, incRoll]
+    });
   });
 }
 
@@ -501,66 +507,76 @@ function openHypnoDialog(sheet, aspId) {
   }).render(true);
 }
 
-async function runSalvageDeadAspirant(sheet, aspId) {
-  const diag = inspectShipApothecarion(sheet.actor);
-  if (!diag.operational) return ui.notifications.warn("Апотекарион не работает.");
-  const chief = resolveChiefApothecary(sheet.actor);
-  const cur = normalizeApothecarionState(sheet.actor.system?.apothecarion);
-  const idx = cur.aspirants.findIndex(a => a.id === aspId);
-  if (idx < 0) return;
-  const asp = cur.aspirants[idx];
-  const thr = chief.medInt + diag.medCondMod + chief.toolBonus - 60;
-  const roll = await (new Roll("1d100")).evaluate();
-  const test = evalTest(roll.total, thr, { unnatural: chief.unnaturalInt || 0 });
-  cur.aspirants[idx] = { ...asp, salvaged: true };
-  let next = cur;
-  let outcome = "";
-  if (test.success) {
-    next = addVaultBatch(next, {
-      lineage: asp.lineage, secondaryLineage: asp.secondaryLineage,
-      kind: "organSet", generation: asp.protocol === "primaris" ? "primaris" : "firstborn",
-      source: asp.source, maturity: asp.maturity, purity: "degraded", qty: 1,
-      note: `Спасено с тела ${asp.name}`
-    }).state;
-    outcome = `Успех (${test.deg} усп.): уцелевшие органы извлечены и регенерированы в Генный Свод (чистота: Деградировавшее).`;
-  } else {
-    outcome = `Провал (${test.deg} пров.): органы слишком повреждены для повторного использования.`;
-  }
-  next = pushApothecarionLog(next, { kind: "salvage", tone: test.success ? "ok" : "warn", title: `Спасение органов: ${asp.name}`, text: outcome });
-  await persistApoState(sheet, next);
-  await postApoChat(sheet.actor, {
-    title: `Апотекарион — Спасение органов (стр. 485 · ${asp.name})`,
-    lines: [`Medicae−60 + условия (${SGN(diag.medCondMod)}) + инстр. (${SGN(chief.toolBonus)}): <b>${roll.total}</b> / <b>${thr}</b>`],
-    outcome, tone: test.success ? "ok" : "bad", rolls: [roll]
+function runSalvageDeadAspirant(sheet, aspId) {
+  return withApoLock(sheet.actor, async () => {
+    const diag = inspectShipApothecarion(sheet.actor);
+    if (!diag.operational) return ui.notifications.warn("Апотекарион не работает.");
+    const chief = resolveChiefApothecary(sheet.actor);
+    const snap = normalizeApothecarionState(sheet.actor.system?.apothecarion);
+    const snapAsp = snap.aspirants.find(a => a.id === aspId);
+    if (!snapAsp) return;
+    const thr = chief.medInt + diag.medCondMod + chief.toolBonus - 60;
+    const roll = await (new Roll("1d100")).evaluate();
+    const test = evalTest(roll.total, thr, { unnatural: chief.unnaturalInt || 0 });
+    const cur = normalizeApothecarionState(sheet.actor.system?.apothecarion);
+    const idx = cur.aspirants.findIndex(a => a.id === aspId);
+    if (idx < 0) return;
+    const asp = cur.aspirants[idx];
+    cur.aspirants[idx] = { ...asp, salvaged: true };
+    let next = cur;
+    let outcome = "";
+    if (test.success) {
+      next = addVaultBatch(next, {
+        lineage: asp.lineage, secondaryLineage: asp.secondaryLineage,
+        kind: "organSet", generation: asp.protocol === "primaris" ? "primaris" : "firstborn",
+        source: asp.source, maturity: asp.maturity, purity: "degraded", qty: 1,
+        note: `Спасено с тела ${asp.name}`
+      }).state;
+      outcome = `Успех (${test.deg} усп.): уцелевшие органы извлечены и регенерированы в Генный Свод (чистота: Деградировавшее).`;
+    } else {
+      outcome = `Провал (${test.deg} пров.): органы слишком повреждены для повторного использования.`;
+    }
+    next = pushApothecarionLog(next, { kind: "salvage", tone: test.success ? "ok" : "warn", title: `Спасение органов: ${asp.name}`, text: outcome });
+    await persistApoState(sheet, next);
+    await postApoChat(sheet.actor, {
+      title: `Апотекарион — Спасение органов (стр. 485 · ${asp.name})`,
+      lines: [`Medicae−60 + условия (${SGN(diag.medCondMod)}) + инстр. (${SGN(chief.toolBonus)}): <b>${roll.total}</b> / <b>${thr}</b>`],
+      outcome, tone: test.success ? "ok" : "bad", rolls: [roll]
+    });
   });
 }
 
-async function runGraduateAspirant(sheet, aspId) {
-  const cur = normalizeApothecarionState(sheet.actor.system?.apothecarion);
-  const idx = cur.aspirants.findIndex(a => a.id === aspId);
-  if (idx < 0) return;
-  const asp = cur.aspirants[idx];
-  if (asp.status === "graduated") return ui.notifications.warn("Этот аспирант уже вознесён в Боевые Братья.");
-  const payload = buildAstartesActorData(asp, {
-    shipName: sheet.actor.name,
-    alignment: sheet.actor.system?.crewIsChaos ? "heretic" : "loyalist"
+function runGraduateAspirant(sheet, aspId) {
+  return withApoLock(sheet.actor, async () => {
+    const snap = normalizeApothecarionState(sheet.actor.system?.apothecarion);
+    const snapAsp = snap.aspirants.find(a => a.id === aspId);
+    if (!snapAsp) return;
+    if (snapAsp.status === "graduated") return ui.notifications.warn("Этот аспирант уже вознесён в Боевые Братья.");
+    const payload = buildAstartesActorData(snapAsp, {
+      shipName: sheet.actor.name,
+      alignment: sheet.actor.system?.crewIsChaos ? "heretic" : "loyalist"
+    });
+    const created = await Actor.create(payload);
+    if (!created) return;
+    const cur = normalizeApothecarionState(sheet.actor.system?.apothecarion);
+    const idx = cur.aspirants.findIndex(a => a.id === aspId);
+    if (idx < 0) return;
+    const asp = cur.aspirants[idx];
+    cur.aspirants[idx] = { ...asp, status: "graduated", graduatedActorUuid: created.uuid };
+    const logged = pushApothecarionLog(cur, {
+      kind: "graduate", tone: "ok",
+      title: `Вознесён Боевой Брат: ${created.name}`,
+      text: `${getLineageMeta(asp.lineage).label} · ${ASCENSION_PROTOCOLS[asp.protocol]?.label || asp.protocol}. Создан Актор.`
+    });
+    await persistApoState(sheet, logged);
+    await postApoChat(sheet.actor, {
+      title: "Апотекарион — Вознесение Завершено",
+      subtitle: created.name,
+      lines: [`Линия: <b>${esc(getLineageMeta(asp.lineage).label)}</b>`, `Протокол: <b>${esc(ASCENSION_PROTOCOLS[asp.protocol]?.label || asp.protocol)}</b>`],
+      outcome: `Аспирант ${created.name} стал полноценным Адептус Астартес!`, tone: "ok"
+    });
+    created.sheet?.render(true);
   });
-  const created = await Actor.create(payload);
-  if (!created) return;
-  cur.aspirants[idx] = { ...asp, status: "graduated", graduatedActorUuid: created.uuid };
-  const logged = pushApothecarionLog(cur, {
-    kind: "graduate", tone: "ok",
-    title: `Вознесён Боевой Брат: ${created.name}`,
-    text: `${getLineageMeta(asp.lineage).label} · ${ASCENSION_PROTOCOLS[asp.protocol]?.label || asp.protocol}. Создан Актор.`
-  });
-  await persistApoState(sheet, logged);
-  await postApoChat(sheet.actor, {
-    title: "Апотекарион — Вознесение Завершено",
-    subtitle: created.name,
-    lines: [`Линия: <b>${esc(getLineageMeta(asp.lineage).label)}</b>`, `Протокол: <b>${esc(ASCENSION_PROTOCOLS[asp.protocol]?.label || asp.protocol)}</b>`],
-    outcome: `Аспирант ${created.name} стал полноценным Адептус Астартес!`, tone: "ok"
-  });
-  created.sheet?.render(true);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

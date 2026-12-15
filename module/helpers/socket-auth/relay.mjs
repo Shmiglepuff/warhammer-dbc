@@ -35,14 +35,21 @@ export function installGmRelay() {
       : changes?.flags?.[NS]?.gmReq;
     if (!gmReq || typeof gmReq !== "object" || Array.isArray(gmReq)) return;
 
+    const validEntries = [];
+    const clearPatch = {};
     for (const [reqId, req] of Object.entries(gmReq)) {
       if (!SAFE_REQ_ID_RE.test(reqId) || PROTO_KEYS.has(reqId)) continue;
       if (!req || typeof req !== "object" || Array.isArray(req) || typeof req.action !== "string") continue;
-      try {
-        await user.update({ [`flags.${NS}.gmReq.-=${reqId}`]: null });
-      } catch (err) {
-        console.warn(`Warhammer DBC | gmReq clear (${reqId}):`, err);
-      }
+      validEntries.push([reqId, req]);
+      clearPatch[`flags.${NS}.gmReq.-=${reqId}`] = null;
+    }
+    if (!validEntries.length) return;
+    try {
+      await user.update(clearPatch);
+    } catch (err) {
+      console.warn("Warhammer DBC | gmReq batch clear:", err);
+    }
+    for (const [, req] of validEntries) {
       const handler = _gmHandlers.get(req.action);
       if (!handler) continue;
       try {

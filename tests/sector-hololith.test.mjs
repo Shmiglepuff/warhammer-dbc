@@ -3,18 +3,33 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 
-import { normalizeSingleAtlas, blankAtlas } from "../module/apps/sector/atlas-geometry.mjs";
+import { normalizeSingleAtlas, blankAtlas, MAX_W, MAX_H, CANVAS_PRESETS, clampSize } from "../module/apps/sector/atlas-geometry.mjs";
 import {
   VISUAL_PRESETS, DEFAULT_ERAS_M41_M42, normalizeVisual, resolveVisualPalette, hexToRgb01,
   sectorEras, resolveActiveEra, resolveEraNodeState
 } from "../module/apps/sector/holo-visual.mjs";
 import { HololithCamera, MIN_PITCH, MAX_PITCH } from "../module/apps/sector/map-cam3d.mjs";
 import { resolvePlanet3DSpec } from "../module/apps/sector/planet-3d.mjs";
-import { resolveSectorBodySpec, sectorBodyScreenRadius } from "../module/apps/sector/sector-bodies-gl.mjs";
+import {
+  resolveSectorBodySpec, sectorBodyScreenRadius, systemWorldY, collectSectorSystemOrbiters,
+  sectorOrbiterOrbitState, sectorOrreryFade, SECTOR_ORRERY_HIDE_DIST, SECTOR_ORRERY_FULL_DIST
+} from "../module/apps/sector/sector-bodies-gl.mjs";
+import { renderSystemSceneGL } from "../module/apps/sector/system3d/scene-gl.mjs";
+import { renderSystemOverlay2D } from "../module/apps/sector/system3d/overlay-2d.mjs";
+import { buildStarFieldData, bakeStarZoneAtten } from "../module/apps/sector/webgl/scene-packing.mjs";
 import { computeZoomLod } from "../module/apps/sector/map-overlay2d.mjs";
 import { resolveDiverseBodySpec, GLB_MODEL_FILES, resolveGlbModelUrl } from "../module/apps/sector/system-3d.mjs";
+import { collectBodies3D } from "../module/apps/sector/system3d/specs.mjs";
+import { layoutSystem } from "../module/apps/sector/system-layout.mjs";
 import { parseGlb, buildModelMatrix } from "../module/apps/sector/glb-mesh-gl.mjs";
+import {
+  SECTOR_MODEL_IDS, SILENCE_REACH_MODEL_BY_KEY, SILENCE_REACH_BODY_MODEL_BY_NAME,
+  sectorModelUrl, resolveSectorModelId, resolveBodySectorModelId, resolveShipModelId
+} from "../module/apps/sector/sector-models.mjs";
+import { buildSilenceReachBlueprint, syncSilenceReachInWorld } from "../module/apps/sector/preset-silence-reach.mjs";
 import { BODY_3D_MODELS, modelsForBodyType } from "../module/apps/sector/system-look.mjs";
+import { bodyDossierHTML } from "../module/apps/sector-system.mjs";
+import { resolveCelestialBodyIcon } from "../module/helpers/hud-icons.mjs";
 import { renderSystemEditorPanel } from "../module/apps/sector/system-editor.mjs";
 import { ZONE_SDF_SIZE, buildZoneSdfLayer, buildCircleSdfLayer } from "../module/apps/sector/zone-sdf.mjs";
 import {
@@ -23,9 +38,19 @@ import {
 } from "../module/apps/sector/editor-shapes.mjs";
 import { buildImperiumGalaxyAtlas } from "../module/apps/sector/preset-imperium.mjs";
 import { renderArchiveIndex, miniRoleSvg } from "../module/apps/sector/archive-index.mjs";
-import { renderEraBar } from "../module/apps/sector/map-chrome.mjs";
+import { renderEraBar, renderOverlays } from "../module/apps/sector/map-chrome.mjs";
+import { COMPOSITE_FS, GRID_FS, buildGalaxyFS, MAX_ZONES, MAX_LIGHTS } from "../module/apps/sector/webgl/shaders.mjs";
+import { buildSmoothClosedSpline } from "../module/apps/sector/webgl/subsector-walls-gl.mjs";
+import {
+  isHoloAudioEnabled, toggleHoloAudio, setHoloAmbienceActive,
+  playRelayClick, playAuspexPing, playWarpCue
+} from "../module/apps/sector/holo-audio.mjs";
+import {
+  emitSectorPing, getActiveSectorPings, clearExpiredPings
+} from "../module/apps/sector/holo-pings.mjs";
 import { renderConstellationTab, renderChronicleTab } from "../module/apps/sector/dossier-widgets.mjs";
 import { D } from "../module/apps/sector/state-storage.mjs";
+import { hitTestOverlay } from "../module/apps/sector/overlay2d/hit-test.mjs";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..");
 
@@ -99,8 +124,10 @@ test("HololithCamera 3D projection <-> plane unprojection round-trip is exact at
 test("WebGL2 GLSL shaders have zero reversed smoothstep edges and rollback/customization wiring is intact", () => {
   for (const rel of [
     "module/apps/sector/map-webgl.mjs",
+    "module/apps/sector/webgl/shaders.mjs",
     "module/apps/sector/warp-routes-gl.mjs",
     "module/apps/sector/sector-bodies-gl.mjs",
+    "module/apps/sector/sector-ships-gl.mjs",
     "module/apps/sector/planet-3d.mjs",
     "module/apps/sector/system-3d.mjs"
   ]) {
@@ -517,4 +544,693 @@ test("All 15 real Blender .glb 3D models exist, parse cleanly with baked COLOR_0
   for (const mSm of glbSrc.matchAll(/smoothstep\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,/g)) {
     assert.ok(Number(mSm[1]) < Number(mSm[2]), `Invalid smoothstep(${mSm[1]}, ${mSm[2]}) in glb-mesh-gl.mjs`);
   }
+});
+
+test("Silence Reach Meshy hero GLBs, full-PBR renderer, and 4K sector map assets validate cleanly", () => {
+  assert.equal(SECTOR_MODEL_IDS["anomaly-rift"], undefined, "Stale anomaly-rift must be removed from SECTOR_MODEL_IDS");
+  assert.equal(SECTOR_MODEL_IDS["gate-mandeville"], undefined, "Non-canonical gate-mandeville must not exist");
+
+  const activeIds = Object.keys(SECTOR_MODEL_IDS).filter(id => id !== "bastion-defense");
+  assert.equal(activeIds.length, 22, `Expected 22 active Meshy PBR GLBs, got ${activeIds.length}`);
+  assert.ok(fs.existsSync(path.join(ROOT, "assets/sector/models/silence-reach/bastion-defense.glb")));
+  const srModelsDir = path.join(ROOT, "assets/sector/models/silence-reach");
+
+  for (const [sysKey, modelId] of Object.entries(SILENCE_REACH_MODEL_BY_KEY)) {
+    if (!modelId) continue;
+    assert.ok(SECTOR_MODEL_IDS[modelId], `${sysKey} maps to unknown modelId ${modelId}`);
+    assert.ok(fs.existsSync(path.join(srModelsDir, SECTOR_MODEL_IDS[modelId].file)), `Missing GLB for ${sysKey}: ${modelId}`);
+    assert.ok(sectorModelUrl(modelId)?.endsWith(`/${modelId}.glb`));
+  }
+
+  for (const id of activeIds) {
+    const p = path.join(srModelsDir, `${id}.glb`);
+    assert.ok(fs.existsSync(p), `Missing Silence Reach GLB: ${id}.glb`);
+    const raw = fs.readFileSync(p);
+    assert.ok(raw.byteLength > 100_000, `${id}.glb unexpectedly small (${raw.byteLength} bytes)`);
+    const parsed = parseGlb(raw);
+    assert.ok(parsed.primitives.length >= 1, `${id}.glb must have >= 1 primitive`);
+
+    let maxR = 0;
+    let hasBase = false;
+    let hasNormal = false;
+    let hasMr = false;
+    for (const prim of parsed.primitives) {
+      assert.ok(prim.vertCount >= 100);
+      assert.ok(prim.indices && prim.indices.length >= 300);
+      if (prim.material.baseTex) hasBase = true;
+      if (prim.material.normalTex) hasNormal = true;
+      if (prim.material.mrTex) hasMr = true;
+      const m = prim.worldMat;
+      for (let i = 0; i < prim.vertCount; i++) {
+        const x = prim.positions[i * 3];
+        const y = prim.positions[i * 3 + 1];
+        const z = prim.positions[i * 3 + 2];
+        const wx = m[0] * x + m[4] * y + m[8] * z + m[12];
+        const wy = m[1] * x + m[5] * y + m[9] * z + m[13];
+        const wz = m[2] * x + m[6] * y + m[10] * z + m[14];
+        const r = Math.hypot(wx, wy, wz);
+        if (r > maxR) maxR = r;
+      }
+    }
+    assert.ok(maxR >= 0.95 && maxR <= 1.05, `${id}.glb bounding radius must be normalized ~1.0, got ${maxR.toFixed(4)}`);
+    assert.equal(hasBase, true, `${id}.glb must embed baseColorTexture`);
+    assert.equal(hasNormal, true, `${id}.glb must embed normalTexture`);
+    assert.equal(hasMr, true, `${id}.glb must embed metallicRoughnessTexture`);
+  }
+
+  assert.equal(resolveSectorModelId({ flags: { "warhammer-dbc": { sectorModel: "fortress-naval" } } }), "fortress-naval");
+  assert.equal(resolveSectorModelId({ flags: { "warhammer-dbc": { sectorModel: "none" } }, role: "hive" }), null);
+  assert.equal(resolveShipModelId({ name: "«Первый Полумрак»", rel: "player" }), "ship-raider");
+  assert.equal(resolveShipModelId({ name: "«Эксплоратор Прима»", rel: "ally" }), "ship-imperial");
+  assert.equal(resolveShipModelId({ name: "Неизвестный корвет", rel: "enemy" }), "ship-raider");
+  assert.equal(resolveShipModelId({ name: "Рейдер Ночи", rel: "neutral" }), "ship-raider");
+
+  const srVis = resolveVisualPalette({ preset: "silenceReach" }, "Предел Безмолвия");
+  assert.equal(srVis.resolvedPreset, "silenceReach");
+  const elevA = systemWorldY({ id: "a", capital: true, pos: [600, 420] });
+  const elevB = systemWorldY({ id: "b", role: "pirate", pos: [1450, 760] });
+  assert.ok(Number.isFinite(elevA) && Math.abs(elevA) <= 80);
+  assert.ok(Number.isFinite(elevB) && Math.abs(elevB) <= 80 && elevA !== elevB);
+
+  const mapsDir = path.join(ROOT, "assets/sector/maps/silence-reach");
+  for (const mapFile of ["silence-reach-scene.webp", "silence-reach-backdrop.webp"]) {
+    const mp = path.join(mapsDir, mapFile);
+    assert.ok(fs.existsSync(mp), `Missing rendered map: ${mapFile}`);
+    assert.ok(fs.statSync(mp).size > 10_000, `Rendered map too small: ${mapFile}`);
+  }
+
+  const glbSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/glb-mesh-gl.mjs"), "utf8");
+  assert.match(glbSrc, /EXT_texture_webp/);
+  assert.match(glbSrc, /uLinearOutput/);
+  assert.match(glbSrc, /uNormalTex/);
+  assert.match(glbSrc, /uMrTex/);
+  assert.match(glbSrc, /uOccTex/);
+
+  const bloomSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/webgl/bloom-pipeline.mjs"), "utf8");
+  assert.match(bloomSrc, /DEPTH_COMPONENT24/);
+
+  const shipsSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/sector-ships-gl.mjs"), "utf8");
+  assert.match(shipsSrc, /linearOutput:\s*true/);
+});
+
+test("Silence Reach canonical per-body Meshy placements, spoiler masking, orbital clearance, and editor controls", () => {
+  const prevFoundry = globalThis.foundry;
+  const prevConst = globalThis.CONST;
+  const prevGame = globalThis.game;
+  try {
+    let idSeq = 0;
+    globalThis.foundry = {
+      utils: {
+        randomID: (n = 16) => `sr${(++idSeq).toString(36)}`.padEnd(n, "0").slice(0, n),
+        getRoute: rel => `/${rel}`
+      }
+    };
+    globalThis.CONST = { DOCUMENT_OWNERSHIP_LEVELS: { NONE: 0, OBSERVER: 2 } };
+    globalThis.game = { user: { isGM: true } };
+
+    const bp = buildSilenceReachBlueprint();
+    const byName = new Map();
+    for (const sys of bp.systems) {
+      for (const item of sys.actorData.items) {
+        byName.set(item.name, item);
+      }
+    }
+
+    const expectedCanonical = {
+      "Станция «Сумеречный Крюк»": "outpost-asteroid",
+      "Башня Влавствующих": "citadel-navigator",
+      "Кладбище «Меча и Когтя»": "cruiser-wreck",
+      "Порт-Сторож": "fortress-naval",
+      "«Ночной Плач»": "cruiser-wreck",
+      "Рэнос Прайм": "world-hive",
+      "Венец Аквилы": "world-shrine",
+      "«Свет Мучеников»": "cruiser-wreck",
+      "Авто-маяк Инквизиции": "buoy-border",
+      "Феррум-Ноктис": "world-forge",
+      "Кольцо Железного Обета": "dock-void",
+      "Вольная Верфь «Остов Титана»": "dock-void",
+      "«Гнев Сегментума»": "cruiser-wreck",
+      "Костяной Причал": "outpost-asteroid",
+      "Нива Праведных": "world-agri",
+      "Каллиста": "world-ocean",
+      "Пепельный Порог": "world-penal",
+      "Виридис-Гниль": "world-plague",
+      "Бастион Арктурия": "world-fortress",
+      "Осколок-VIII": "world-ice",
+      "Кровопад": "world-desert",
+      "Сепулькрум-IX": "world-tomb",
+      "Умбра-Прайм": "gasgiant-ringed",
+      "Шпиль Чёрной Слезы": "gate-webway"
+    };
+    for (const [bName, modelId] of Object.entries(expectedCanonical)) {
+      const bItem = byName.get(bName);
+      assert.ok(bItem, `Missing canonical body ${bName} in Silence Reach blueprint`);
+      assert.equal(bItem.flags?.["warhammer-dbc"]?.sectorModel, modelId, `${bName} must bind ${modelId}`);
+      assert.equal(SILENCE_REACH_BODY_MODEL_BY_NAME[bName], modelId);
+      assert.equal(resolveBodySectorModelId(bItem), modelId);
+    }
+
+    // Неименованные / процедурные тела вне реестра каноничных 3D-моделей остаются процедурными
+    for (const pName of ["Обычный мир", "Безымянная луна", "Пояс Обломков-1"]) {
+      assert.equal(SILENCE_REACH_BODY_MODEL_BY_NAME[pName], undefined);
+      assert.equal(resolveBodySectorModelId({ id: "proc", name: pName, system: { bodyType: "planet" } }), null);
+    }
+    const beltItem = bp.systems.flatMap(s => s.actorData.items).find(i => i.system?.bodyType === "asteroidBelt");
+    if (beltItem) {
+      assert.equal(beltItem.flags?.["warhammer-dbc"]?.sectorModel, undefined, "Asteroid belt must stay procedural particle belt");
+    }
+
+    // Авто-синхронизация в мире, где сектора нет, безопасно пропускается
+    globalThis.game = { user: { isGM: true }, actors: [], settings: { get: () => ({}) } };
+    return syncSilenceReachInWorld().then(syncRes => {
+      assert.equal(syncRes?.skipped, true, "syncSilenceReachInWorld must cleanly skip worlds without Silence Reach");
+      globalThis.game = { user: { isGM: true } };
+
+      const renosSys = bp.systems.find(s => s.key === "renos");
+      const renosPrime = renosSys.actorData.items.find(i => i.name === "Рэнос Прайм");
+      const renosSpec = resolveDiverseBodySpec({ id: renosPrime._id, ...renosPrime }, 0, 5);
+      assert.equal(renosSpec.sectorModelId, "world-hive");
+      assert.ok(renosSpec.customGlbUrl.endsWith("/world-hive.glb"));
+
+      const noneSpec = resolveDiverseBodySpec({
+        id: "none1", name: "Рэнос Прайм",
+        flags: { "warhammer-dbc": { sectorModel: "none" } },
+        system: renosPrime.system
+      }, 0, 5);
+      assert.equal(noneSpec.customGlbUrl, undefined);
+
+      const plainSpec = resolveDiverseBodySpec({ id: "plain1", name: "Обычный мир", system: { bodyType: "planet" } }, 0, 5);
+      assert.equal(plainSpec.customGlbUrl, undefined);
+
+      const aquilaSys = bp.systems.find(s => s.key === "aquila_crown");
+      const fakeAquilaActor = {
+        id: "sys-aquila",
+        name: aquilaSys.name,
+        items: aquilaSys.actorData.items.map(it => ({ ...it, id: it._id }))
+      };
+      const S3D = { time: 0, _specCache: new Map(), _systemSpecs: new Map() };
+      const layPlayer = layoutSystem(fakeAquilaActor, false);
+      const { bodies3D: playerBodies } = collectBodies3D(S3D, layPlayer, false);
+      const martyrPlayer = playerBodies.find(b => b.id === aquilaSys.actorData.items.find(i => i.name === "«Свет Мучеников»")._id);
+      assert.equal(martyrPlayer.isMasked, true, "Unscouted signal derelict must mask custom 3D silhouette for players");
+
+      const { bodies3D: gmBodies } = collectBodies3D(S3D, layoutSystem(fakeAquilaActor, true), true);
+      const martyrGM = gmBodies.find(b => b.id === martyrPlayer.id);
+      assert.equal(martyrGM.isMasked, false, "GM must see custom 3D model on unscanned derelict");
+
+      const ferrumSys = bp.systems.find(s => s.key === "ferrum_noctis");
+      const fakeFerrumActor = {
+        id: "sys-ferrum",
+        name: ferrumSys.name,
+        items: ferrumSys.actorData.items.map(it => ({ ...it, id: it._id }))
+      };
+      const ferrumLay = layoutSystem(fakeFerrumActor, true);
+      const { bodies3D: ferrumBodies } = collectBodies3D(S3D, ferrumLay, true);
+      const ringDock = ferrumBodies.find(b => b.body?.name === "Кольцо Железного Обета");
+      assert.ok(ringDock?.moonOrbR > 35, `Expected wider orbital clearance for dock around Meshy forge world, got ${ringDock?.moonOrbR}`);
+      assert.ok(ringDock?.spec?.customGlbUrl?.endsWith("/dock-void.glb"));
+
+      const edHtml = renderSystemEditorPanel(fakeFerrumActor, { ...ferrumSys.actorData.items.find(i => i.name === "Феррум-Ноктис"), id: "fn1" });
+      assert.ok(edHtml.includes('data-body-f="sectorModel"'), "System editor must render Meshy sectorModel selector");
+      assert.ok(edHtml.includes("cruiser-wreck") && edHtml.includes("world-hive"));
+
+      // Проверка мини-оррериев на карте сектора: звёзды + прямые планеты + маскировка сигналов + синтез пустых систем
+      const thramasSys = bp.systems.find(s => s.key === "thramas_wedge");
+      const thramasOrrery = collectSectorSystemOrbiters({ id: "thr", name: thramasSys.name, actor: { items: thramasSys.actorData.items } }, { isGM: true });
+      assert.equal(thramasOrrery.stars.length, 2, "Binary system thramas_wedge must expose 2 central stars");
+      assert.ok(thramasOrrery.orbiters.length >= 2 && thramasOrrery.orbiters.length <= 5);
+
+      const renosOrrery = collectSectorSystemOrbiters({ id: "ren", name: renosSys.name, role: "hive", actor: { items: renosSys.actorData.items } }, { isGM: false });
+      assert.ok(renosOrrery.orbiters.some(o => o.name === "Рэнос Прайм" && o.modelId === "world-hive"));
+
+      const aqPlayerOrrery = collectSectorSystemOrbiters({ id: "aq", name: aquilaSys.name, actor: fakeAquilaActor }, { isGM: false });
+      const aqGmOrrery = collectSectorSystemOrbiters({ id: "aq", name: aquilaSys.name, actor: fakeAquilaActor }, { isGM: true });
+      assert.equal(aqPlayerOrrery.orbiters.some(o => o.name === "«Свет Мучеников»"), false, "Unscouted derelict must be omitted for players on sector orrery");
+      assert.equal(aqGmOrrery.orbiters.some(o => o.name === "«Свет Мучеников»"), true, "Unscouted derelict must be shown to GM on sector orrery");
+
+      const shadowSys = bp.systems.find(s => s.key === "shadow_gate");
+      const shPlayerOrrery = collectSectorSystemOrbiters({ id: "shg", name: shadowSys.name, actor: { items: shadowSys.actorData.items } }, { isGM: false });
+      const shGmOrrery = collectSectorSystemOrbiters({ id: "shg", name: shadowSys.name, actor: { items: shadowSys.actorData.items } }, { isGM: true });
+      assert.equal(shPlayerOrrery.orbiters.some(o => o.name === "Шпиль Чёрной Слезы"), false);
+      assert.equal(shGmOrrery.orbiters.some(o => o.name === "Шпиль Чёрной Слезы"), true);
+
+      const synOrrery = collectSectorSystemOrbiters({ id: "syn-1", name: "Новый рубеж", role: "forge", starClass: "blueGiant" }, { isGM: false });
+      assert.equal(synOrrery.stars.length, 1);
+      assert.ok(synOrrery.orbiters.length >= 2 && synOrrery.orbiters.length <= 3, "Synthetic empty system must generate 2-3 procedural orbiting worlds");
+    });
+  } finally {
+    globalThis.foundry = prevFoundry;
+    globalThis.CONST = prevConst;
+    globalThis.game = prevGame;
+  }
+});
+
+test("Sector Cartographer boot & drawer ESM entry points import cleanly and GlbMeshRenderer optimizes texture VRAM/depth", async () => {
+  const prevHooks = globalThis.Hooks;
+  const prevGame = globalThis.game;
+  const prevUi = globalThis.ui;
+  const prevDoc = globalThis.document;
+  const prevWin = globalThis.window;
+  const prevFoundry = globalThis.foundry;
+  try {
+    globalThis.Hooks = { on() {}, once() {}, off() {} };
+    globalThis.game = {
+      user: { isGM: true },
+      settings: { get() { return null; }, register() {} },
+      actors: new Map(),
+      world: { id: "w" },
+      system: { id: "warhammer-dbc" },
+      i18n: { localize: s => s, format: s => s }
+    };
+    globalThis.ui = { notifications: { warn() {}, error() {}, info() {} } };
+    const mkEl = () => ({
+      className: "", style: {}, dataset: {},
+      classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } },
+      addEventListener() {}, setAttribute() {}, appendChild() {},
+      querySelector() { return null; }, querySelectorAll() { return []; }
+    });
+    globalThis.document = {
+      body: { classList: { toggle() {}, add() {}, remove() {} }, appendChild() {} },
+      head: { appendChild() {} },
+      getElementById() { return null; },
+      querySelector() { return null; },
+      createElement: mkEl
+    };
+    globalThis.window = { addEventListener() {}, removeEventListener() {}, matchMedia() { return { matches: false }; }, devicePixelRatio: 1 };
+    globalThis.foundry = {
+      utils: { deepClone: x => structuredClone(x), mergeObject: (a, b) => Object.assign({}, a, b), randomID: () => "id1", getRoute: p => `/${p}` }
+    };
+
+    const bootMod = await import("../module/apps/sector/boot.mjs");
+    const drawerMod = await import("../module/apps/sector-drawer.mjs");
+    assert.equal(typeof bootMod.initSectorDrawer, "function");
+    assert.equal(typeof bootMod.toggleSectorDrawer, "function");
+    assert.equal(typeof drawerMod.initSectorDrawer, "function");
+    assert.equal(typeof drawerMod.toggleSectorDrawer, "function");
+    assert.equal(typeof drawerMod.refreshSectorDrawer, "function");
+
+    const mapRenderMod = await import("../module/apps/sector/map-render.mjs");
+    assert.equal(typeof mapRenderMod.holoSetDragPreview, "function");
+
+    const glbSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/glb-mesh-gl.mjs"), "utf8");
+    assert.match(glbSrc, /maxTexSize/, "GlbMeshRenderer must support maxTexSize downscaling");
+    assert.match(glbSrc, /beginBatch/, "GlbMeshRenderer must expose beginBatch uniform batching");
+    assert.match(glbSrc, /if\s*\(opts\?\.clearDepth\s*===\s*true\)\s*gl\.clear\(gl\.DEPTH_BUFFER_BIT\)/,
+      "GlbMeshRenderer.draw must not unconditionally clear depth buffer on every model draw");
+  } finally {
+    globalThis.Hooks = prevHooks;
+    globalThis.game = prevGame;
+    globalThis.ui = prevUi;
+    globalThis.document = prevDoc;
+    globalThis.window = prevWin;
+    globalThis.foundry = prevFoundry;
+  }
+});
+
+test("LOD GLBs, Silence Reach diversity (19 systems), orbital motion math, and star zone baking", () => {
+  // 1. All 23 LOD GLBs exist, resolve via sectorModelUrl({ lod: true }), parse cleanly, and fit <= 6000 tris
+  for (const [id, spec] of Object.entries(SECTOR_MODEL_IDS)) {
+    assert.ok(sectorModelUrl(id).endsWith(`/${spec.file}`));
+    assert.ok(sectorModelUrl(id, { lod: true }).endsWith(`/lod/${spec.file}`));
+    const lodPath = path.join(ROOT, "assets/sector/models/silence-reach/lod", spec.file);
+    assert.ok(fs.existsSync(lodPath), `Missing LOD GLB: ${lodPath}`);
+    const buf = fs.readFileSync(lodPath);
+    const parsed = parseGlb(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
+    assert.ok(parsed.primitives.length >= 1, `${spec.file} LOD must have >= 1 primitive`);
+    const tris = parsed.primitives.reduce((acc, p) => acc + Math.round((p.indices ? p.indices.length : p.positions.length / 3) / 3), 0);
+    assert.ok(tris > 0 && tris <= 6000, `${spec.file} LOD tris=${tris} must be <= 6000`);
+  }
+
+  // 2. All 19 Silence Reach systems have >= 3 orbiters (>= 2 worlds, >= 1 station/derelict/gate) and zero duplicate models
+  const prevFoundry = globalThis.foundry;
+  const prevConst = globalThis.CONST;
+  const prevGame = globalThis.game;
+  try {
+    globalThis.foundry = { utils: { deepClone: x => structuredClone(x), randomID: () => "id1" } };
+    globalThis.CONST = { DOCUMENT_OWNERSHIP_LEVELS: { NONE: 0, OBSERVER: 2 } };
+    globalThis.game = { user: { isGM: true } };
+
+    const bp = buildSilenceReachBlueprint();
+    assert.equal(bp.systems.length, 19);
+    for (const sys of bp.systems) {
+      const items = sys.actorData.items.filter(i => i.type === "celestialBody");
+      const starIds = new Set(items.filter(i => i.system?.bodyType === "star").map(i => i._id));
+      const directOrbiters = items.filter(i =>
+        starIds.has(i.system?.parentId) && ["planet", "gasGiant", "station", "derelict", "warpGate"].includes(i.system?.bodyType)
+      );
+      const gmOrrery = collectSectorSystemOrbiters({ id: sys.key, name: sys.name, actor: { items } }, { isGM: true });
+      const planetCnt = directOrbiters.filter(i => i.system?.bodyType === "planet" || i.system?.bodyType === "gasGiant").length;
+      const stationCnt = directOrbiters.filter(i => ["station", "derelict", "warpGate"].includes(i.system?.bodyType)).length;
+      assert.ok(gmOrrery.orbiters.length >= 3, `${sys.key}: expected >= 3 orbiters, got ${gmOrrery.orbiters.length}`);
+      assert.ok(planetCnt >= 2, `${sys.key}: expected >= 2 direct planets/giants, got ${planetCnt}`);
+      assert.ok(stationCnt >= 1, `${sys.key}: expected >= 1 direct station/derelict/gate, got ${stationCnt}`);
+
+      const seenModels = new Set();
+      for (const it of items) {
+        const mid = it.flags?.["warhammer-dbc"]?.sectorModel;
+        if (!mid || mid === "none") continue;
+        assert.equal(seenModels.has(mid), false, `${sys.key}: duplicate sectorModel '${mid}' on '${it.name}'`);
+        seenModels.add(mid);
+      }
+    }
+
+    // 3. Synthetic empty system generates 3 diverse orbiters including a station
+    const syn = collectSectorSystemOrbiters({ id: "syn-diverse", name: "Новый Предел", role: "pirate" }, { isGM: false });
+    assert.equal(syn.orbiters.length, 3);
+    assert.ok(syn.orbiters.some(o => o.bodyType === "planet"));
+    assert.ok(syn.orbiters.some(o => o.bodyType === "station"));
+    assert.equal(new Set(syn.orbiters.map(o => o.modelId).filter(Boolean)).size, 3);
+  } finally {
+    globalThis.foundry = prevFoundry;
+    globalThis.CONST = prevConst;
+    globalThis.game = prevGame;
+  }
+
+  // 4. sectorOrbiterOrbitState advances smoothly and keeps cohesive direction per system
+  const s0 = sectorOrbiterOrbitState(12345, 0, 25, 0);
+  const s1 = sectorOrbiterOrbitState(12345, 0, 25, 5);
+  const sOuter = sectorOrbiterOrbitState(12345, 2, 53, 5);
+  assert.notEqual(s0.ang, s1.ang);
+  assert.equal(s1.dirSign, sOuter.dirSign, "System planets should orbit cohesively in one direction");
+  assert.ok(Math.abs(s1.omega) > Math.abs(sOuter.omega), "Inner planets must orbit faster than outer planets");
+
+  // 5. Star vertex buffer uses 7 floats/star with baked aZoneAtten
+  const built = buildStarFieldData(1800, 1200, 777, 1.0, 0.8);
+  assert.equal(built.data.length, built.count * 7);
+  const sdfBuf = new Uint8Array(ZONE_SDF_SIZE * ZONE_SDF_SIZE * 2);
+  sdfBuf.fill(255);
+  const zPos = new Float32Array([0, 0, 500, 500, 0, 0, 0, 0]);
+  const zMeta = new Float32Array([2, 0, 1, 0, 0, 0, 0, 0]);
+  bakeStarZoneAtten(built.data, built.count, 1, zPos, zMeta, sdfBuf, ZONE_SDF_SIZE);
+  for (let i = 0; i < Math.min(built.count, 200); i++) {
+    const att = built.data[i * 7 + 6];
+    assert.ok(att >= 0 && att <= 1, `Expected valid aZoneAtten in [0,1], got ${att}`);
+  }
+});
+
+test("System3D renderSystemSceneGL handles ships without ReferenceError, planets orbit cleanly, and sector overview hides distant orbiters", () => {
+  // 1. renderSystemSceneGL must accept ships3D cleanly and not throw ReferenceError
+  const mockGl = {
+    VERTEX_SHADER: 0, FRAGMENT_SHADER: 1, COMPILE_STATUS: 2, LINK_STATUS: 3, DEPTH_BUFFER_BIT: 256,
+    BLEND: 3042, DEPTH_TEST: 2929, CULL_FACE: 2884, SRC_ALPHA: 770, ONE: 1, ONE_MINUS_SRC_ALPHA: 771,
+    TRIANGLES: 4, POINTS: 0, ARRAY_BUFFER: 34962,
+    isContextLost: () => false,
+    viewport() {}, disable() {}, enable() {}, depthMask() {}, clear() {}, blendFunc() {},
+    useProgram() {}, bindVertexArray() {}, bindBuffer() {}, drawArrays() {},
+    uniform1f() {}, uniform1i() {}, uniform3fv() {}, uniformMatrix4fv() {}
+  };
+  const cam = new HololithCamera();
+  cam.configure({ width: 1400, height: 1400 }, 800, 600);
+  cam.jumpTo({ tx: 0, tz: 0, dist: 600, pitch: 0.9, yaw: -0.3 });
+  const fakeS3D = {
+    gl: mockGl,
+    _contextLost: false,
+    glb: { isReady: () => false, draw: () => false },
+    cam,
+    skyProg: { prog: 1, u: {} },
+    beltProg: { prog: 2, u: {} },
+    bodyProg: { prog: 3, u: {} },
+    emptyVao: 1,
+    quadVao: 2,
+    beltVao: 3,
+    beltCount: 0,
+    time: 2.5,
+    hoverId: "",
+    _modelMat: new Float32Array(16)
+  };
+  const gpuShips = renderSystemSceneGL(fakeS3D, {
+    pw: 800, ph: 600, vw: 800, vh: 600, dpr: 1,
+    lay: { actorId: "sys1" },
+    vis: { bgRgb: [0.02, 0.03, 0.05] },
+    mood: { moodA: [0.2, 0.3, 0.4], moodB: [0.1, 0.2, 0.3], isBH: 0 },
+    bodies3D: [],
+    mainStarPos: [0, 0, 0],
+    mainStarCol: [1, 0.85, 0.6],
+    activeBodyId: "",
+    ships3D: [{ f: { id: "s1", rel: "player" }, shipWorld: [10, 0, 10], yaw: 0, bank: 0, glbUrl: "/mock.glb", colRgb: [1, 1, 1] }]
+  });
+  assert.ok(gpuShips instanceof Set);
+  assert.equal(typeof renderSystemOverlay2D, "function");
+
+  // 2. collectBodies3D advances planet & moon orbital positions when S3D.time increases
+  const fakeActor = {
+    id: "sys-orbit-check",
+    name: "Тест Орбит",
+    items: [
+      { id: "st1", name: "Солнце", type: "celestialBody", system: { bodyType: "star", starClass: "yellowDwarf" } },
+      { id: "pl1", name: "Планета I", type: "celestialBody", system: { bodyType: "planet", parentId: "st1", zone: "primaryBiosphere", scouted: true } },
+      { id: "mn1", name: "Луна I", type: "celestialBody", system: { bodyType: "moon", parentId: "pl1", scouted: true } }
+    ]
+  };
+  const lay = layoutSystem(fakeActor, true);
+  const s3dA = { time: 0, _specCache: new Map(), _systemSpecs: new Map() };
+  const s3dB = { time: 6.0, _specCache: new Map(), _systemSpecs: new Map() };
+  const bA = collectBodies3D(s3dA, lay, true).bodies3D;
+  const bB = collectBodies3D(s3dB, lay, true).bodies3D;
+  const plA = bA.find(b => b.id === "pl1");
+  const plB = bB.find(b => b.id === "pl1");
+  const mnA = bA.find(b => b.id === "mn1");
+  const mnB = bB.find(b => b.id === "mn1");
+  assert.ok(Math.hypot(plB.pos[0] - plA.pos[0], plB.pos[2] - plA.pos[2]) > 5, "Planet must orbit cleanly as S3D.time advances");
+  assert.ok(Math.hypot(mnB.pos[0] - mnA.pos[0], mnB.pos[2] - mnA.pos[2]) > 5, "Moon must orbit cleanly as S3D.time advances");
+
+  // 3. sectorOrreryFade hides orbiters on far sector overview and reveals them cleanly on zoom-in
+  assert.equal(sectorOrreryFade(SECTOR_ORRERY_HIDE_DIST), 0);
+  assert.equal(sectorOrreryFade(1800), 0);
+  assert.equal(sectorOrreryFade(SECTOR_ORRERY_FULL_DIST), 1);
+  assert.equal(sectorOrreryFade(400), 1);
+  const midHigh = sectorOrreryFade(500);
+  const midLow = sectorOrreryFade(600);
+  assert.ok(midHigh > midLow && midLow > 0 && midHigh < 1, "sectorOrreryFade must decrease smoothly with distance");
+});
+
+test("Foundry embedded Item.actor getter never leaks parent StarSystem sectorModel onto stars or unflagged bodies", () => {
+  const parentActor = {
+    id: "sys-tartar",
+    documentName: "Actor",
+    type: "starSystem",
+    flags: { "warhammer-dbc": { sectorModel: "world-penal" } },
+    getFlag(ns, key) { return this.flags?.[ns]?.[key]; }
+  };
+  const starItem = {
+    id: "st-tartar",
+    name: "Тартар",
+    documentName: "Item",
+    type: "celestialBody",
+    actor: parentActor,
+    flags: { "warhammer-dbc": { sectorModel: "world-penal" } },
+    getFlag(ns, key) { return this.flags?.[ns]?.[key]; },
+    system: { bodyType: "star", starClass: "redGiant" }
+  };
+  const unflaggedPlanetItem = {
+    id: "pl-plain",
+    name: "Вулкан-Пустошь",
+    documentName: "Item",
+    type: "celestialBody",
+    actor: parentActor,
+    flags: {},
+    getFlag(ns, key) { return this.flags?.[ns]?.[key]; },
+    system: { bodyType: "planet", zone: "primaryBiosphere" }
+  };
+
+  assert.equal(resolveBodySectorModelId(starItem), null, "Star item must never resolve a planetary GLB even with flag or Item.actor");
+  assert.equal(resolveBodySectorModelId(unflaggedPlanetItem), null, "Unflagged body item must never inherit parent StarSystem sectorModel via .actor");
+  assert.equal(resolveDiverseBodySpec(starItem, 0, 1).customGlbUrl, undefined, "Star 3D spec must stay procedural without customGlbUrl");
+  assert.equal(resolveSectorModelId({ id: "sys-tartar", actor: parentActor }), "world-penal", "Sector map system node still unwraps parentActor");
+});
+
+test("Bridge tactical hololith upgrades: audio, pings, overlays & GLSL shaders", () => {
+  // 1. Procedural audio is default-off and Node-safe when toggled
+  assert.equal(isHoloAudioEnabled(), false);
+  assert.equal(toggleHoloAudio(true), true);
+  setHoloAmbienceActive(true);
+  playRelayClick();
+  playAuspexPing();
+  playWarpCue("in");
+  playWarpCue("out");
+  setHoloAmbienceActive(false);
+  assert.equal(toggleHoloAudio(false), false);
+
+  // 2. Networked sector pings add, filter by atlasId, and expire cleanly
+  const t0 = performance.now();
+  const p1 = emitSectorPing(420, 610, { label: "Бастион", color: "#58d4ff", atlasId: "atlas-a", dur: 2500 });
+  const p2 = emitSectorPing(100, 150, { label: "Другой атлас", atlasId: "atlas-b", dur: 2500 });
+  assert.ok(p1 && p2);
+  const activeA = getActiveSectorPings(t0 + 100, "atlas-a");
+  assert.equal(activeA.length, 1);
+  assert.equal(activeA[0].label, "Бастион");
+  clearExpiredPings(t0 + 5000);
+  assert.equal(getActiveSectorPings(t0 + 5000, "atlas-a").length, 0);
+
+  // 3. Overlay chrome exposes factions layer, tactical bridge mode, and audio toggle
+  const prevLayer = D.layer;
+  D.layer = "sector";
+  const ovHtml = renderOverlays();
+  assert.ok(ovHtml.includes('data-ov="factions"'), "Factions overlay button present");
+  assert.ok(ovHtml.includes('data-act="holo-tac-toggle"'), "Tactical bridge mode toggle present");
+  assert.ok(ovHtml.includes('data-act="holo-audio-toggle"'), "Audio cogitator toggle present");
+  D.layer = prevLayer;
+
+  // 4. Shaders include tactical composite mode & night-side GLB glow
+  assert.ok(COMPOSITE_FS.includes("uTacMode") && COMPOSITE_FS.includes("uTime"), "COMPOSITE_FS has tactical uniforms");
+  const starBodiesSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/sector-bodies-gl.mjs"), "utf8");
+  assert.ok(starBodiesSrc.includes("uStarStyle"), "sector-bodies-gl.mjs defines distinctive star styles");
+  const glbFsSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/glb-mesh-gl.mjs"), "utf8");
+  assert.ok(glbFsSrc.includes("nightFactor") && glbFsSrc.includes("terminator"), "glb-mesh-gl.mjs boosts night-side glow");
+
+  // 5. System 3D stars scale properly from STAR_SIZE (larger than planets) and blackHole uses violet palette
+  const starSpecActor = {
+    id: "sys-star-scale",
+    name: "Тест Звезды",
+    items: [
+      { id: "st-y", name: "Жёлтая", type: "celestialBody", system: { bodyType: "star", starClass: "yellowDwarf" } },
+      { id: "pl-s", name: "Планета", type: "celestialBody", system: { bodyType: "planet", parentId: "st-y", zone: "primaryBiosphere", scouted: true } }
+    ]
+  };
+  const starLay = layoutSystem(starSpecActor, true);
+  const { bodies3D: scaleBodies } = collectBodies3D({ time: 0, _specCache: new Map(), _systemSpecs: new Map() }, starLay, true);
+  const bigStar = scaleBodies.find(b => b.id === "st-y");
+  const smallPlanet = scaleBodies.find(b => b.id === "pl-s");
+  assert.ok(bigStar && bigStar.r >= 60, `Expected System3D star radius >= 60, got ${bigStar?.r}`);
+  assert.ok(smallPlanet && bigStar.r > smallPlanet.r * 2.2, "System3D star must be visually larger than planets");
+
+  const bhViolet = resolvePlanet3DSpec({ id: "bh-maw", name: "Пасть", bodyType: "star", starClass: "blackHole" }, { asStar: true });
+  assert.equal(bhViolet.kind, 11);
+  assert.ok(bhViolet.colA[2] > bhViolet.colA[0], "Black hole accretion palette uses cold violet tones");
+
+  // 6. Subsector 3D spline builder & elevated hololith stems above astrolabe plane y=0
+  const sq = [[0, 0], [100, 0], [100, 100], [0, 100]];
+  const sp = buildSmoothClosedSpline(sq, 6);
+  assert.equal(sp.length, 24);
+  assert.deepEqual(buildSmoothClosedSpline([[0, 0], [1, 1]], 5), []);
+  assert.ok(systemWorldY({ id: "ren", capital: true }) > 20, "Elevated nodes float above y=0");
+  assert.ok(systemWorldY({ id: "bh", starClass: "blackHole" }) > 20, "Black hole also elevates with holo stem");
+  assert.ok(GRID_FS.includes("rBezel") && GRID_FS.includes("spokes"), "GRID_FS renders circular polar astrolabe");
+
+  // 7. Sector map renders ONLY stellar bodies (no landmark planets, no close-up orbiters/rings) and seam-free black hole disk
+  assert.equal(starBodiesSrc.includes('kind: "landmark"'), false, "Sector map must not replace stars with planetary landmark GLBs");
+  assert.equal(starBodiesSrc.includes("landmarkReady"), false, "landmarkReady branch must be removed");
+  assert.equal(starBodiesSrc.includes("this._renderOrbitRings("), false, "Sector map must not draw orbital rings around stars");
+  assert.equal(starBodiesSrc.includes('kind: "orbiter"'), false, "Sector map must not draw orbiting planets/stations at any zoom");
+  assert.equal(starBodiesSrc.includes("if (rp.z > 0.0)"), false, "Sector black hole disk uses smooth visDiskA instead of rp.z > 0 split");
+  assert.ok(starBodiesSrc.includes("visDiskA"), "Sector black hole shader uses smooth visDiskA occlusion");
+  const sys3dShadersSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/system3d/shaders.mjs"), "utf8");
+  assert.equal(sys3dShadersSrc.includes("if (rp.z > 0.0)"), false, "System3D black hole disk uses smooth visDiskA instead of rp.z > 0 split");
+  assert.ok(sys3dShadersSrc.includes("visDiskA"), "System3D black hole shader uses smooth visDiskA occlusion");
+
+  // 8. HololithCamera zoom direction reversal & 240Hz convergence never stick
+  const zoomCam = new HololithCamera();
+  zoomCam.configure({ width: 2000, height: 1200 }, 1400, 800);
+  zoomCam.jumpTo({ tx: 0, tz: 0, dist: 1200, pitch: (58 * Math.PI) / 180, yaw: 0 });
+  for (let i = 0; i < 4; i++) zoomCam.impulseZoom(-100, 700, 400, 0);
+  zoomCam.step(100, 0.016);
+  zoomCam.impulseZoom(100, 700, 400, 0);
+  assert.ok(zoomCam.targetDist > zoomCam.dist, "Reversing scroll direction must immediately reverse targetDist");
+  for (let i = 0; i < 180; i++) zoomCam.step(200 + i * 4, 0.004);
+  assert.equal(zoomCam.dist, zoomCam.targetDist, "240Hz frame steps must converge cleanly to targetDist");
+  assert.equal(zoomCam.zoomVel, 0, "Converged zoom must clear zoomVel");
+
+  // 9. Radiation fields / non-planet phenomena use proper sprites & no fake star-warp banner
+  const ashField = {
+    id: "ash-exterm",
+    name: "Пепел Экстерминатуса",
+    type: "celestialBody",
+    img: "systems/warhammer-dbc/assets/rogue-trader/hud-icons/star/star-warp.webp",
+    system: { bodyType: "radiationField", zone: "innerCauldron", scouted: true, resources: {} }
+  };
+  assert.ok(resolveCelestialBodyIcon(ashField).endsWith("assets/sector/sprites/radiation-0.webp"));
+  const fakeActor = {
+    id: "sys-ash",
+    name: "Осуждённый-IX",
+    system: {},
+    items: { get: () => null, filter: () => [] }
+  };
+  const ashHtml = bodyDossierHTML(ashField, { isGM: true, actor: fakeActor, ships: [] });
+  assert.ok(ashHtml.includes("radiation-0.webp"), "Radiation field dossier must show radiation sprite");
+  assert.equal(ashHtml.includes("star-warp.webp"), false, "Radiation field dossier must not show legacy star-warp banner");
+
+  // 10. Sector nebula & interior subsector smoke disabled; SectorBodiesGL render draws main star only
+  const bloomSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/webgl/bloom-pipeline.mjs"), "utf8");
+  const wallsSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/webgl/subsector-walls-gl.mjs"), "utf8");
+  const galaxyFs = buildGalaxyFS();
+  assert.ok(bloomSrc.includes("isGalactic ? vis.nebulaGain : 0.0"), "Sector pass disables global spiral nebula");
+  assert.ok(galaxyFs.includes("uNebulaGain > 0.005"), "Galaxy shader gates global spiral/sky nebula on uNebulaGain");
+  assert.equal(wallsSrc.includes("NEBULA_FILL_FS"), false, "SubsectorWallsGL omits dead interior cloudy nebula smoke shader");
+  assert.equal(wallsSrc.includes("nebProg"), false, "SubsectorWallsGL omits dead nebProg allocation");
+  assert.ok(starBodiesSrc.includes('this._getSpec(d.s, d.isLost, "star")'),
+    "SectorBodiesGL renders only main star on sector map at all zoom levels");
+
+  // 11. GPU/CPU optimization & bugfix regressions (no fboBg, wasIdleAmbient guard, dead orbitProg removed, planet3d restore, depth<=10 guards, hitTestOverlay)
+  assert.equal(bloomSrc.includes("progs.copy"), false, "bloom-pipeline.mjs renders galaxy directly into mainTargetFbo without copy pass");
+  assert.equal(bloomSrc.includes("makeValidatedFbo(gl, bgW"), false, "bloom-pipeline.mjs skips redundant full-res fboBg allocation");
+  assert.equal(starBodiesSrc.includes("this.orbitProg"), false, "SectorBodiesGL omits dead orbitProg compilation");
+  assert.equal(starBodiesSrc.includes("_orbitStaticFloats"), false, "SectorBodiesGL omits dead 768KB orbit typed array buffers");
+
+  const holoSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/map-hololith.mjs"), "utf8");
+  assert.ok(holoSrc.includes("wasIdleAmbient"), "map-hololith.mjs guards idle-to-active frameMs to prevent false DPR drops");
+
+  const p3dSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/planet-3d.mjs"), "utf8");
+  assert.ok(p3dSrc.includes("maxTexSize = 512"), "DossierPlanet3D caps GLB texture uploads to 512px");
+  assert.ok(p3dSrc.includes("glb.onAssetReady"), "DossierPlanet3D redraws immediately once GLB finishes loading");
+  assert.ok(p3dSrc.includes("webglcontextrestored"), "DossierPlanet3D handles webglcontextrestored");
+
+  const s3dOvSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/system3d/overlay-2d.mjs"), "utf8");
+  assert.ok(s3dOvSrc.includes("measureTextCached"), "System3D overlay caches text width measurements");
+  assert.ok(s3dOvSrc.includes("allFront") && s3dOvSrc.includes("penArc") && s3dOvSrc.includes("hasPrev"),
+    "System3D overlay guards habitable ring, ship arc, and ship tail against depth <= 10 projection spikes");
+
+  const worldOvSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/overlay2d/layers-world.mjs"), "utf8");
+  assert.ok(worldOvSrc.includes("pingStarted") && worldOvSrc.includes("wakeStarted") && worldOvSrc.includes("ph.depth <= 10"),
+    "Sector world overlay guards convoys, comets, pings, wake, and ruler against depth <= 10 projection spikes");
+  assert.equal(worldOvSrc.includes("Math.sin(timeSec * 29.0)"), false,
+    "Warpstorm overlay no longer draws 2D zigzag lightning sticks");
+  assert.equal(galaxyFs.includes("boltCol") || galaxyFs.includes("boltOrgLp"), false,
+    "GALAXY_FS removes strobing lightning flashes from warpstorm clouds");
+
+  const testAtlas = {
+    zones: [
+      { id: "z-pub", kind: "hazard", gmOnly: false, poly: [[0, 0], [100, 0], [100, 100], [0, 100]] },
+      { id: "z-gm", kind: "warpstorm", gmOnly: true, poly: [[10, 10], [90, 10], [90, 90], [10, 90]] },
+      { id: "z-top", kind: "territory", gmOnly: false, poly: [[20, 20], [80, 20], [80, 80], [20, 80]] }
+    ],
+    subsectors: [],
+    sectors: []
+  };
+  const emptyHits = { vtx: [], mids: [], ships: [], systems: [], labels: [], zoneLabels: [], subLabels: [], routes: [] };
+  const fakeCam = { screenToAtlas: (sx, sy) => [sx, sy] };
+  assert.deepEqual(hitTestOverlay(emptyHits, 50, 50, fakeCam, testAtlas, false), { k: "zone", id: "z-top" });
+  const gmOnlyAtlas = {
+    zones: [
+      { id: "z-pub", kind: "hazard", gmOnly: false, poly: [[0, 0], [100, 0], [100, 100], [0, 100]] },
+      { id: "z-gm", kind: "warpstorm", gmOnly: true, poly: [[10, 10], [90, 10], [90, 90], [10, 90]] }
+    ],
+    subsectors: [],
+    sectors: []
+  };
+  assert.deepEqual(hitTestOverlay(emptyHits, 50, 50, fakeCam, gmOnlyAtlas, false), { k: "zone", id: "z-pub" }, "Non-GM skips gmOnly zone");
+  assert.deepEqual(hitTestOverlay(emptyHits, 50, 50, fakeCam, gmOnlyAtlas, true), { k: "zone", id: "z-gm" }, "GM hits topmost gmOnly zone");
+
+  // 12. Extended Sector Atlas limits (up to 24000x15000 for Koronus Expanse) & proportional scaling
+  assert.equal(MAX_W, 24000);
+  assert.equal(MAX_H, 15000);
+  assert.deepEqual(clampSize(24000, 15000), { w: 24000, h: 15000 });
+  assert.deepEqual(clampSize(99999, 99999), { w: 24000, h: 15000 });
+  assert.ok(CANVAS_PRESETS.some(p => p.key === "koronus" && p.w === 12000 && p.h === 7500), "CANVAS_PRESETS includes Коронус 12000×7500");
+  assert.ok(CANVAS_PRESETS.some(p => p.key === "expanse" && p.w === 16000 && p.h === 10000), "CANVAS_PRESETS includes Мега-простор 16000×10000");
+  assert.equal(MAX_ZONES, 32);
+  assert.equal(MAX_LIGHTS, 40);
+
+  const korCam = new HololithCamera();
+  korCam.configure({ width: 24000, height: 15000 }, 1600, 900);
+  assert.ok(korCam.minDist <= 420, `Huge expanse must still allow close zoom (minDist=${korCam.minDist})`);
+  assert.ok(korCam.maxDist >= 18000, `Huge expanse must allow full overview (maxDist=${korCam.maxDist})`);
+
+  const stdSysY = systemWorldY({ id: "ren", capital: true }, { width: 2000, height: 1200 });
+  const bigSysY = systemWorldY({ id: "ren", capital: true }, { width: 16000, height: 10000 });
+  assert.ok(bigSysY > stdSysY * 2.0, "systemWorldY scales up proportionally on huge expanse maps");
+
+  const stdStars = buildStarFieldData(2000, 1200, 42, 1.0, 0.7);
+  const bigStars = buildStarFieldData(16000, 10000, 42, 1.0, 0.7);
+  assert.ok(bigStars.count > stdStars.count && bigStars.count <= 24000,
+    `Giant expanse increases starfield budget safely (${bigStars.count})`);
 });

@@ -46,9 +46,9 @@ body.wh-hud-on #wh-env-widget { display: none !important; }
   --hud-btn-rim: rgba(140, 112, 62, 0.36);
   --hud-ink-bg: var(--rt-well, #060908);
 
-  --f-engrave: "WH PT Serif", "WH Cormorant SC", "WH Playfair Display SC", Georgia, serif;
-  --f-label: "Segoe UI", "Bahnschrift", "WH PT Sans Narrow", system-ui, sans-serif;
-  --f-data: "Bahnschrift", "Segoe UI", "WH Tektur", system-ui, sans-serif;
+  --f-engrave: var(--cs-f-title, "WH Cormorant SC", "WH Forum", Georgia, serif);
+  --f-label: var(--cs-f-ui, "WH Philosopher", "WH PT Sans Narrow", sans-serif);
+  --f-data: var(--cs-f-num, "WH Jura", "WH Cuprum", sans-serif);
 
   position: relative;
   pointer-events: auto;
@@ -1330,24 +1330,25 @@ html.wh-theme-night .whx-wpn-hbtn.is-off.on { color: #ffffff; }
 .whx-pow--engine      { --dc: var(--hud-ranged); }
 .whx-sig-pill {
   display: inline-flex; align-items: center; gap: 3px; height: 27px; padding: 1px 4px;
-  border-radius: 3px; border: 1px solid rgba(95, 211, 154, 0.45);
-  background: linear-gradient(90deg, rgba(6, 28, 18, 0.9), rgba(4, 16, 11, 0.82));
+  border-radius: 2px; border: 1px solid color-mix(in srgb, var(--cs-acc, var(--hud-ranged)) 48%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--cs-acc, var(--hud-ranged)) 14%, var(--cs-bg-0, #060908)), var(--cs-well, rgba(4, 7, 7, 0.86)));
 }
-.whx-sig-pill.is-charged { border-color: var(--brass-hi); box-shadow: 0 0 8px rgba(255, 215, 122, 0.25); }
+.whx-sig-pill.is-charged { border-color: var(--brass-hi); box-shadow: 0 0 8px var(--cs-glow, rgba(255, 215, 122, 0.25)); }
 .whx-sig-seal {
   display: inline-flex; align-items: center; gap: 4px; height: 23px; min-height: 0; padding: 0 5px 0 3px; margin: 0;
-  border: 0; background: transparent; cursor: pointer; color: #7dffba; font: 700 12px/1 var(--f-data);
+  border: 0; background: transparent; cursor: pointer; color: var(--cs-acc-hi, var(--hud-ink-hi)); font: 700 12px/1 var(--f-data);
 }
 .whx-sig-seal svg { width: 17px; height: 22px; display: block; overflow: visible; }
-.whx-sig-empty { fill: rgba(14, 42, 28, 0.8); stroke: rgba(98, 242, 166, 0.42); stroke-width: 2; }
-.whx-sig-fill { filter: drop-shadow(0 0 3px rgba(98, 242, 166, 0.7)); }
-.whx-sig-seal small { font-weight: 500; font-size: 10px; color: rgba(154, 214, 184, 0.78); }
+.whx-sig-empty { fill: var(--cs-well, rgba(4, 7, 7, 0.84)); stroke: color-mix(in srgb, var(--cs-acc, var(--hud-ranged)) 46%, transparent); stroke-width: 2; }
+.whx-sig-fill { filter: drop-shadow(0 0 3px var(--cs-glow, rgba(98, 242, 166, 0.6))); }
+.whx-sig-seal small { font-weight: 500; font-size: 10px; color: var(--hud-muted); }
 .whx-sig-act {
   height: 21px; min-height: 0; padding: 0 6px; margin: 0; cursor: pointer; border-radius: 2px;
-  border: 1px solid rgba(95, 211, 154, 0.35); background: rgba(16, 68, 44, 0.52);
-  color: #dcffea; font: 700 10.5px/1 var(--f-data);
+  border: 1px solid color-mix(in srgb, var(--cs-acc, var(--hud-ranged)) 40%, transparent);
+  background: color-mix(in srgb, var(--cs-acc, var(--hud-ranged)) 18%, var(--cs-bg-0, #060908));
+  color: var(--hud-ink-hi); font: 700 10.5px/1 var(--f-data);
 }
-.whx-sig-act:hover { border-color: #62f2a6; background: rgba(34, 130, 82, 0.6); color: #ffffff; }
+.whx-sig-act:hover { border-color: var(--cs-acc-hi, var(--brass-hi)); background: color-mix(in srgb, var(--cs-acc, var(--hud-ranged)) 32%, var(--cs-bg-1, #0c1210)); color: #ffffff; }
 .whx-pow--purify      { --dc: color-mix(in srgb, var(--hud-ranged) 68%, #98d8f5); }
 .whx-pow--nl-terror   { --dc: var(--hud-danger); }
 .whx-pow--nl-spend    { --dc: var(--warn); }
@@ -1415,17 +1416,18 @@ html.wh-theme-chaos body.wh-hud-on.wh-hotbar-on #hotbar::after { width: 38px; he
 html.wh-theme-chaos body.wh-hud-on.wh-hotbar-on #hotbar::before { left: -35px; }
 html.wh-theme-chaos body.wh-hud-on.wh-hotbar-on #hotbar::after  { right: -35px; }
 
+/* Слоты #hotbar оформляются реликварием в cog-combat-wheel-reliquary.css */
 #hotbar #action-bar .slot,
 #hotbar .macro {
-  border-radius: 3px !important;
-  border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 56%, #000) !important;
-  background: radial-gradient(circle at 50% 45%, var(--rt-crt-well, #071911), #020504 88%) !important;
-  box-shadow: inset 0 0 8px var(--rt-crt-edge, rgba(114, 207, 156, 0.18)), 0 2px 5px rgba(0, 0, 0, 0.85) !important;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 56%, #000);
+  background: var(--rt-shell-0, #060908);
+  box-shadow: inset 0 0 8px var(--rt-crt-edge, rgba(114, 207, 156, 0.16)), 0 2px 5px rgba(0, 0, 0, 0.85);
 }
 #hotbar #action-bar .slot:hover,
 #hotbar .macro:hover {
-  border-color: var(--rt-rim-hi, #e8ca82) !important;
-  box-shadow: 0 0 10px var(--rt-acc-glow, rgba(114, 207, 156, 0.36)) !important;
+  border-color: var(--rt-rim-hi, #e8ca82);
+  box-shadow: 0 0 10px var(--rt-acc-glow, rgba(114, 207, 156, 0.34));
 }
 
 /* Масштабируем только по реальной ширине экрана (@media), а не по узкому #ui-middle (60%),

@@ -127,25 +127,39 @@ export async function resolveFearTest(actor, {
     autoPassReason = `Infamy (${infamy} ≥ ${rDef.infamy})`;
   }
 
-  // Модификаторы Страха от фракций/состояний (Повелители Ночи, Книга Трона: Безумие закаляет, Мученик, Молитвы)
+  // Модификаторы Страха от фракций/состояний (Повелители Ночи, Книга Трона, Силовая броня, Ментальный Подпор)
   let factionFearMod = 0;
   const factionFearNotes = [];
+  let consumedMentalCharge = false;
   if (actor) {
     try {
-      const [{ nightFearMods }, { loyalFearMods }, { insanityFearBonus }, { martyrBonus }] = await Promise.all([
+      const [{ nightFearMods }, { loyalFearMods }, { insanityFearBonus }, { martyrBonus }, { powerArmourFearMods }, { peekLoyalEngineCharge, takeLoyalEngineCharge }] = await Promise.all([
         import("../../../nightlords/boot.mjs"),
         import("../../../loyalists/boot.mjs"),
         import("../../../loyalists/corruption.mjs"),
-        import("../../../loyalists/fate.mjs")
+        import("../../../loyalists/fate.mjs"),
+        import("../../../combat/power-armour.mjs"),
+        import("../../../loyalists/engine.mjs")
       ]);
       const autoList = [
         ...(nightFearMods?.(actor) || []),
-        ...(loyalFearMods?.(actor) || [])
+        ...(loyalFearMods?.(actor) || []),
+        ...(powerArmourFearMods?.(actor) || [])
       ].filter(m => m && m.auto && Number(m.mod));
       for (const m of autoList) {
         const mv = Number(m.mod) || 0;
         factionFearMod += mv;
         factionFearNotes.push(`${m.label} ${formatSigned(mv)}`);
+      }
+      const ch = peekLoyalEngineCharge?.(actor);
+      if (ch?.mentalDef) {
+        const mv = Number(ch.mentalDef) || 0;
+        factionFearMod += mv;
+        factionFearNotes.push(`${ch.mentalDefName || "Ментальный Подпор"} ${formatSigned(mv)}${ch.mentalDefReroll ? " (+ переброс)" : ""}`);
+        if (!autoPass) {
+          consumedMentalCharge = true;
+          await takeLoyalEngineCharge(actor, "mentalDef").catch(() => {});
+        }
       }
       const insB = Number(insanityFearBonus?.(actor)) || 0;
       if (insB) {
@@ -158,6 +172,7 @@ export async function resolveFearTest(actor, {
       }
     } catch { /* безопасно вне полного контекста Foundry */ }
   }
+  void consumedMentalCharge;
 
   const fat = evaluateFatiguePenalty(actor, "wp");
   const ratingMod = important ? rDef.important : rDef.normal;

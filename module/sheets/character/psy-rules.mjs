@@ -204,7 +204,7 @@ function _isSpaceWolfCaster(actor) {
  * Проверить, открыт ли конкретный Путь Силы (`PSY_PATHS`) для данного персонажа
  * по его талантам, элитному архетипу, чертам, навыкам или снаряжению/имплантам.
  */
-export function isPsyPathAvailable(actor, pathKey) {
+export function isPsyPathAvailable(actor, pathKey, power = null) {
   if (!pathKey) return true; // «— Без Пути —» доступен всегда
   const items = psyActorItems(actor);
   const hasItemType = (types, re) => items.some(i => types.includes(i?.type) && re.test(String(i.name || "")));
@@ -223,8 +223,16 @@ export function isPsyPathAvailable(actor, pathKey) {
         || hasTrait(/Ritual\s+Bloodletting|Ритуал\s+Кровопускан/i);
     case "litany":
       return hasTalent(/Sanctioned\s+Discipline|Санкционированн[а-яё]*\s+Дисциплин/i);
-    case "sigilliteRunes":
-      return isSigilliteFollower(actor) || hasTrait(/Sigillite\s+Magic|Магия\s+Сигиллитов/i);
+    case "sigilliteRunes": {
+      const hasSig = isSigilliteFollower(actor) || hasTrait(/Sigillite\s+Magic|Магия\s+Сигиллитов/i);
+      if (!hasSig) return false;
+      // Путь Силы «Руны Сигиллитов» доступен исключительно для психосил, купленных как Руна.
+      if (power !== null && power !== undefined) {
+        const ps = power?.system || power;
+        return Boolean(ps?.sigilliteRune);
+      }
+      return true;
+    }
     case "psychofocus":
       return hasItemType(["gear", "tool", "weapon", "implant", "cybernetic", "armor"],
         /Psy[- ]?Focus|Psychic\s+Focus|Психофокус|Пси[- ]?фокус|Personal\s+Focus|Личный\s+Фокус/i)
@@ -273,9 +281,9 @@ export function isPsyPathAvailable(actor, pathKey) {
   }
 }
 
-/** Отфильтрованный список пар `[key, pathObj]` из `PSY_PATHS`, доступных данному персонажу. */
-export function getAvailablePsyPaths(actor) {
-  return Object.entries(PSY_PATHS).filter(([key]) => isPsyPathAvailable(actor, key));
+/** Отфильтрованный список пар `[key, pathObj]` из `PSY_PATHS`, доступных данному персонажу (с учётом конкретной психосилы). */
+export function getAvailablePsyPaths(actor, power = null) {
+  return Object.entries(PSY_PATHS).filter(([key]) => isPsyPathAvailable(actor, key, power));
 }
 
 /**
@@ -525,8 +533,9 @@ export function computePsyManifestPlan(actor, item, opts = {}, { getFatiguePenal
   const isEldar = Boolean(opts.eldar);
   const nature = isEldar ? "ancientMastery" : (psy.class || "bound");
   const NAT = PSY_NATURES[nature] || PSY_NATURES.bound;
-  const sigSub = resolveSigilliteSubPaths(opts);
-  const PATH_RAW = PSY_PATHS[opts.path] || PSY_PATHS[""];
+  const effectivePathKey = (opts.path === "sigilliteRunes" && !sys?.sigilliteRune) ? "" : (opts.path || "");
+  const sigSub = resolveSigilliteSubPaths({ ...opts, path: effectivePathKey });
+  const PATH_RAW = PSY_PATHS[effectivePathKey] || PSY_PATHS[""];
   const PATH = sigSub.active
     ? {
         ...PATH_RAW,
@@ -562,7 +571,9 @@ export function computePsyManifestPlan(actor, item, opts = {}, { getFatiguePenal
   let phenMod = 0;
 
   if (effMode === "safe") {
-    ePR = tpfx.restraint ? Math.max(Math.ceil(mPR / 2), mPR - 3) : Math.ceil(mPR / 2);
+    const isTranscendent = hasElite(actor, /Астропат-Трансцендент/i) && (Number(actor?.system?.corruption?.value) || 0) <= 20;
+    const baseSafe = tpfx.restraint ? Math.max(Math.ceil(mPR / 2), mPR - 3) : Math.ceil(mPR / 2);
+    ePR = isTranscendent ? Math.max(1, baseSafe, mPR - 2) : baseSafe;
   } else if (effMode === "normal") {
     ePR = mPR;
     phenMod = NAT.normalPhenMod || 0;

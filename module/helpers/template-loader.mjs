@@ -261,6 +261,10 @@ export function ensureItemPartTemplate(type) {
   return all.length ? ensureTemplates(all) : Promise.resolve();
 }
 
+export function ensureCharacterCoreTemplates() {
+  return ensureTemplates(HOT_TEMPLATES);
+}
+
 export function ensureActorTabTemplate(tab) {
   const tpl  = RARE_ACTOR_TABS[tab];
   const subs = ACTOR_TAB_SUBTEMPLATES[tab] || [];

@@ -204,12 +204,19 @@ export function bindChatResolutionHandlers(message, html) {
     }
     btn.addEventListener("click", async (ev) => {
       ev.preventDefault();
-      const applied = await showApplyDamageDialog(dmgFromDataset(ev.currentTarget.dataset), {
-        targets: storedTargets(message),
-        attackMessageId: message.id,
-        forceDialog: Boolean(ev.shiftKey)
-      });
-      if (applied) ev.currentTarget.classList.add("wh-applied");
+      const el = ev.currentTarget;
+      if (el.dataset.busy === "1") return;
+      el.dataset.busy = "1";
+      try {
+        const applied = await showApplyDamageDialog(dmgFromDataset(el.dataset), {
+          targets: storedTargets(message),
+          attackMessageId: message.id,
+          forceDialog: Boolean(ev.shiftKey)
+        });
+        if (applied) el.classList.add("wh-applied");
+      } finally {
+        delete el.dataset.busy;
+      }
     });
   });
 
@@ -220,7 +227,7 @@ export function bindChatResolutionHandlers(message, html) {
       const el = ev.currentTarget;
       if (el.disabled) return;
       const doc = new DOMParser().parseFromString(message.content, "text/html");
-      const allHits = [...doc.querySelectorAll(".roll-apply-dmg-section .wh-apply-dmg-btn:not(.wh-deflagrate-btn)")]
+      const allHits = [...doc.querySelectorAll(".roll-apply-dmg-section .wh-apply-dmg-btn:not(.wh-deflagrate-btn), .roll-damage-section .wh-apply-dmg-btn:not(.wh-deflagrate-btn)")]
         .map(b => dmgFromDataset(b.dataset));
       if (!allHits.length) return;
       const curRes = message?.getFlag?.("warhammer-dbc", "resolution");

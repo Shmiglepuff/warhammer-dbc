@@ -2,6 +2,7 @@
 //  КАРТОГРАФ СЕКТОРА — константы, клиентское состояние и хранилище атласа.
 // ════════════════════════════════════════════════════════════════════════
 
+import { setHoloAmbienceActive } from "./holo-audio.mjs";
 import {
   W, H, MIN_W, MAX_W, MIN_H, MAX_H, CANVAS_PRESETS, PRIMARY_ID,
   atlasSize, fitViewRect, maxZoomW, distScale, blankAtlas,
@@ -23,6 +24,23 @@ export {
 export const NS = "warhammer-dbc";
 export const KEY = "sectorAtlas";
 export const EL_ID = "wh-sector";
+
+export function syncFoundryCanvasThrottle(isOpen) {
+  setHoloAmbienceActive(Boolean(isOpen));
+  try {
+    const ticker = globalThis.canvas?.app?.ticker;
+    if (!ticker) return;
+    if (isOpen) {
+      if (globalThis._whPrevCanvasMaxFPS === undefined) {
+        globalThis._whPrevCanvasMaxFPS = Number(ticker.maxFPS) || 0;
+      }
+      ticker.maxFPS = 2;
+    } else if (globalThis._whPrevCanvasMaxFPS !== undefined) {
+      ticker.maxFPS = globalThis._whPrevCanvasMaxFPS;
+      delete globalThis._whPrevCanvasMaxFPS;
+    }
+  } catch { /* ignore */ }
+}
 
 // ── Палитра «имперской картографии»: выцветшие, тяжёлые цвета ───────────
 export const STAR_COLOR = {
@@ -106,7 +124,7 @@ export const D = {
   protTab: "bal", protSys: "", protDynEdit: false, protZoom: 1, // консоль Протектората v2
   overlay: "normal", ruler: false, rulerFrom: null, rulerTo: null, // слои карты и дальномер
   ptab: "bal", psel: null, pdynEdit: false, legend: false,    // совместимость, легенда
-  engine: "hololith", holoPaused: false,                      // движок карты: "hololith" (WebGL2+2D) | "classic" (SVG)
+  engine: "hololith", holoPaused: false, holoTacMode: false, // движок карты: "hololith" | "classic", тактический режим мостика
   archiveOpen: true, archiveMode: "all", archiveQ: "", archiveSub: "", archiveRole: "", archiveObjCat: "", // левый «Архивный индекс»
   inspWide: false, inspCollapsed: false,                      // расширенный / свёрнутый режим досье
   layersOpen: false, eraId: "",                               // поповер слоёв и выбранная эпоха просмотра
@@ -140,6 +158,7 @@ try {
   if (savedArch === "0" || savedArch === "1") D.archiveOpen = savedArch === "1";
   const savedPZ = localStorage.getItem("wh-sector-prot-zoom");
   if (savedPZ != null && savedPZ !== "") D.protZoom = clampProtZoom(savedPZ);
+  D.holoTacMode = localStorage.getItem("wh-holo-tac") === "1";
 } catch (e) { /* приватный режим */ }
 
 /** Переходные рантайм-ссылки (таймеры, камера, кэш контекста и инспектора). */

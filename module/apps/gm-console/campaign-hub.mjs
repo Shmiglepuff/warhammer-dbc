@@ -159,6 +159,7 @@ export class CampaignHub extends BaseApp {
   activeTab = "beats";
   npcFilter = "";
   #saveTimer = null;
+  #npcFindTimer = null;
 
   async _prepareContext() {
     await ensureGmcTemplates(HUB_TEMPLATES);
@@ -248,8 +249,31 @@ export class CampaignHub extends BaseApp {
     el.querySelector("textarea[name='hubStrongStart']")?.addEventListener("input", scheduleSessionSave);
     el.querySelector("input[name='hubNpcFind']")?.addEventListener("input", (ev) => {
       this.npcFilter = ev.currentTarget.value;
-      this.render();
+      clearTimeout(this.#npcFindTimer);
+      this.#npcFindTimer = setTimeout(() => {
+        if (!this.rendered) return;
+        Promise.resolve(this.render()).then(() => {
+          const inp = this.element?.querySelector?.("input[name='hubNpcFind']");
+          if (inp) { inp.focus({ preventScroll: true }); inp.setSelectionRange?.(inp.value.length, inp.value.length); }
+        });
+      }, 180);
     });
+  }
+
+  _onClose(options) {
+    clearTimeout(this.#saveTimer);
+    this.#saveTimer = null;
+    clearTimeout(this.#npcFindTimer);
+    this.#npcFindTimer = null;
+    return super._onClose?.(options);
+  }
+
+  async close(options) {
+    clearTimeout(this.#saveTimer);
+    this.#saveTimer = null;
+    clearTimeout(this.#npcFindTimer);
+    this.#npcFindTimer = null;
+    return super.close?.(options);
   }
 
   static #onSetTab(_ev, target) {

@@ -282,8 +282,8 @@ async function handleJoinAndSyncCombat(owner) {
   }
 
   const links = getLinkedMinions(owner);
-  for (const link of links) {
-    const doc = await resolveMinionActor(link.uuid);
+  const resolvedPairs = await Promise.all(links.map(async link => ({ link, doc: await resolveMinionActor(link.uuid) })));
+  for (const { link, doc } of resolvedPairs) {
     if (!doc || hasCombatant(combat, doc, link.uuid)) continue;
     const tok = findSceneToken(doc, link.uuid);
     if (!tok || !sceneId) continue;

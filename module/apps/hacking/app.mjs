@@ -24,50 +24,28 @@ import { esc } from "../../helpers/html.mjs";
 import { sendGmRequest } from "../../helpers/socket-auth.mjs";
 import { WhAppBase } from "../../sheets/v2/legacy-app.mjs";
 import { hackSfx, isHackAudioMuted, setHackAudioMuted } from "./audio.mjs";
-import { mountMathGame, mountWordleGame, mountWordsGame } from "./renderers-text.mjs";
-import {
-  mountLockpickGame,
-  mountMatrixGame,
-  mountMazeGame,
-  mountSignalGame
-} from "./renderers-grid.mjs";
-import {
-  mountNetmapGame,
-  mountPairsGame,
-  mountPocketsGame,
-  mountPolarityGame,
-  mountTuneGame
-} from "./renderers-network.mjs";
-import {
-  mountDialsGame,
-  mountHardwareGame,
-  mountLitanyGame,
-  mountShellGame
-} from "./renderers-ritual.mjs";
-import {
-  mountCipherGame,
-  mountWiresGame
-} from "./renderers-cipher-wires.mjs";
 
-const MOUNT_MAP = {
-  math: mountMathGame,
-  words: mountWordsGame,
-  wordle: mountWordleGame,
-  matrix: mountMatrixGame,
-  maze: mountMazeGame,
-  signal: mountSignalGame,
-  lockpick: mountLockpickGame,
-  netmap: mountNetmapGame,
-  pockets: mountPocketsGame,
-  pairs: mountPairsGame,
-  dials: mountDialsGame,
-  tune: mountTuneGame,
-  polarity: mountPolarityGame,
-  shell: mountShellGame,
-  hardware: mountHardwareGame,
-  litany: mountLitanyGame,
-  wires: mountWiresGame,
-  cipher: mountCipherGame
+const NS = "warhammer-dbc";
+
+const MOUNT_LOADERS = {
+  math:     () => import("./renderers-text.mjs").then(m => m.mountMathGame),
+  words:    () => import("./renderers-text.mjs").then(m => m.mountWordsGame),
+  wordle:   () => import("./renderers-text.mjs").then(m => m.mountWordleGame),
+  matrix:   () => import("./renderers-grid.mjs").then(m => m.mountMatrixGame),
+  maze:     () => import("./renderers-grid.mjs").then(m => m.mountMazeGame),
+  signal:   () => import("./renderers-grid.mjs").then(m => m.mountSignalGame),
+  lockpick: () => import("./renderers-grid.mjs").then(m => m.mountLockpickGame),
+  netmap:   () => import("./games/netmap.mjs").then(m => m.mountNetmapGame),
+  pockets:  () => import("./games/pockets.mjs").then(m => m.mountPocketsGame),
+  pairs:    () => import("./games/pairs.mjs").then(m => m.mountPairsGame),
+  tune:     () => import("./games/tune.mjs").then(m => m.mountTuneGame),
+  polarity: () => import("./games/polarity.mjs").then(m => m.mountPolarityGame),
+  dials:    () => import("./renderers-ritual.mjs").then(m => m.mountDialsGame),
+  shell:    () => import("./renderers-ritual.mjs").then(m => m.mountShellGame),
+  hardware: () => import("./renderers-ritual.mjs").then(m => m.mountHardwareGame),
+  litany:   () => import("./renderers-ritual.mjs").then(m => m.mountLitanyGame),
+  wires:    () => import("./renderers-cipher-wires.mjs").then(m => m.mountWiresGame),
+  cipher:   () => import("./renderers-cipher-wires.mjs").then(m => m.mountCipherGame)
 };
 
 const _activeChallengeApps = new Map();
@@ -231,6 +209,7 @@ export class HackMinigameApp extends WhAppBase {
     this._mistakes = 0;
     this._totalElapsed = 0;
     this._timerId = null;
+    this._mountToken = 0;
     this._heartbeatAt = 0;
     this._renderer = null;
     this._result = null;
@@ -363,6 +342,7 @@ export class HackMinigameApp extends WhAppBase {
   }
 
   _stopLoop() {
+    this._mountToken = (this._mountToken || 0) + 1;
     if (this._timerId) {
       clearInterval(this._timerId);
       this._timerId = null;
@@ -614,34 +594,52 @@ export class HackMinigameApp extends WhAppBase {
       finish: (ok, summary) => { finishGame(ok, summary); }
     };
 
-    const mountFn = MOUNT_MAP[this._gameKey] || mountMatrixGame;
+    const mountToken = ++this._mountToken;
+    const loader = MOUNT_LOADERS[this._gameKey] || MOUNT_LOADERS.matrix;
     this._startAt = Date.now();
     const stageStartLeft = this._cfg.timerMode === "shared" ? this._sharedLeft : this._timeLimit;
-    if (stage) {
-      this._renderer = mountFn(stage, this._puzzle, api);
-    }
+
+    const startClockLoop = () => {
+      updateTimerUi();
+      // В тренировочном режиме без таймера (и без живого challengeId) 120мс-цикл не нужен.
+      if (this._noTimer && !this._cfg?.challengeId) return;
+      this._timerId = setInterval(() => {
+        if (this._ended) return;
+        const now = Date.now();
+        if (!this._noTimer) {
+          const elapsed = (now - this._startAt) / 1000;
+          this._timeLeft = Math.max(0, stageStartLeft + this._bonusTimeSec - elapsed);
+          updateTimerUi();
+          if (this._timeLeft <= 0) {
+            finishGame(false, this._cfg.failAlert || "Время сеанса истекло — защита сбросила канал.");
+            return;
+          }
+        }
+        if (this._cfg.challengeId && now - this._heartbeatAt >= 2500) {
+          this._heartbeatAt = now;
+          this._reportChallengeStatus("progress", { mode: "minigame" });
+        }
+      }, 120);
+    };
 
     this._reportChallengeStatus(this._stageIdx === 0 ? "opened" : "progress", { mode: "minigame", stageTransition: true });
     this._heartbeatAt = Date.now();
 
-    updateTimerUi();
-    this._timerId = setInterval(() => {
-      if (this._ended) return;
-      const now = Date.now();
-      if (!this._noTimer) {
-        const elapsed = (now - this._startAt) / 1000;
-        this._timeLeft = Math.max(0, stageStartLeft + this._bonusTimeSec - elapsed);
-        updateTimerUi();
-        if (this._timeLeft <= 0) {
-          finishGame(false, this._cfg.failAlert || "Время сеанса истекло — защита сбросила канал.");
-          return;
+    loader()
+      .then((mountFn) => {
+        if (mountToken !== this._mountToken || this._ended) return;
+        this._startAt = Date.now();
+        if (stage && typeof mountFn === "function") {
+          this._renderer = mountFn(stage, this._puzzle, api);
         }
-      }
-      if (this._cfg.challengeId && now - this._heartbeatAt >= 2500) {
-        this._heartbeatAt = now;
-        this._reportChallengeStatus("progress", { mode: "minigame" });
-      }
-    }, 120);
+        startClockLoop();
+      })
+      .catch((err) => {
+        console.error("warhammer-dbc | HackMinigameApp renderer load failed:", err);
+        if (mountToken === this._mountToken && !this._ended) {
+          finishGame(false, "Ошибка загрузки модуля мини-игры.");
+        }
+      });
 
     hintBtn?.addEventListener("click", () => {
       if (this._ended || this._hintsLeft <= 0) return;
