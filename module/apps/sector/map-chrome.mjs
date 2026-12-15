@@ -4,7 +4,10 @@
 import { STAR_CLASSES } from "../../constants/star-system.mjs";
 import { planCourse } from "../sector-fleet.mjs";
 import { esc } from "../../helpers/html.mjs";
-import { NS, STAR_COLOR, ZONE_KINDS, ROUTE_KINDS, TOOLS, D, plural, isProtectorateEnabled, activeAtlasId } from "./state-storage.mjs";
+import {
+  NS, STAR_COLOR, ZONE_KINDS, ROUTE_KINDS, TOOLS, D, plural,
+  isProtectorateEnabled, activeAtlasId, PROT_ZOOM_MIN, PROT_ZOOM_MAX, clampProtZoom
+} from "./state-storage.mjs";
 import { dist, inPoly } from "./geometry.mjs";
 import { activeCommandShip } from "./systems-ctx.mjs";
 import { MAP_ART, ROLE_ART } from "./map-backdrop.mjs";
@@ -110,6 +113,14 @@ export function renderHead(ctx) {
       <a class="${D.tab === "map" ? "active" : ""}" data-tab="map"><i class="fa-solid fa-map"></i>Карта</a>
       ${protOn ? `<a class="${D.tab === "prot" ? "active" : ""}" data-tab="prot"><i class="fa-solid fa-crown"></i>Протекторат</a>` : ""}
     </nav>
+    ${D.tab === "prot" ? (() => {
+      const pz = clampProtZoom(D.protZoom);
+      return `<div class="sx-prot-zoom" role="group" aria-label="Масштаб Протектората">
+        <a class="sx-pz-btn ${pz <= PROT_ZOOM_MIN + 0.001 ? "is-limit" : ""}" data-act="prot-zoom" data-d="-0.1" data-tooltip="Отдалить (−10%, Ctrl + колесо вниз)"><i class="fa-solid fa-magnifying-glass-minus"></i></a>
+        <a class="sx-pz-val" data-act="prot-zoom-reset" data-tooltip="Сбросить масштаб до 100% (Ctrl + 0)">${Math.round(pz * 100)}%</a>
+        <a class="sx-pz-btn ${pz >= PROT_ZOOM_MAX - 0.001 ? "is-limit" : ""}" data-act="prot-zoom" data-d="0.1" data-tooltip="Приблизить (+10%, Ctrl + колесо вверх)"><i class="fa-solid fa-magnifying-glass-plus"></i></a>
+      </div>`;
+    })() : ""}
     ${game.user.isGM && D.tab === "map" ? `<a class="sx-editbtn ${D.edit ? "on" : ""}" data-act="edit-mode" data-tooltip="${D.layer === "system" ? (D.edit ? "Закончить правку системы" : "Открыть редактор системы справа: добавление планет, звёзд, спутников по ЛКМ") : (D.edit ? "Закончить правку карты" : "Рисовать сектора, субсекторы, зоны, маршруты; расставлять системы")}"><i class="fa-solid ${D.edit ? "fa-check" : "fa-pen-ruler"}"></i>${D.edit ? "Готово" : (D.layer === "system" ? "Редактор системы" : "Редактор карты")}</a>` : ""}
     <a class="sx-close-btn" data-act="toggle" data-tooltip="Свернуть полноэкранную панель (Esc)"><i class="fa-solid fa-chevron-up"></i><span>Свернуть</span></a>
 `;

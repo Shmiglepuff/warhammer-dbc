@@ -6,11 +6,11 @@ import { SHIP_RELATIONS } from "../../constants/ship-tokens.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { moveShipFree, planCourse } from "../sector-fleet.mjs";
 import {
-  ROUTE_KINDS, ZONE_KINDS, D, RT, CB, editing, atlas, atlasRaw, saveAtlas, findShape, maxZoomW
+  ROUTE_KINDS, ZONE_KINDS, D, RT, CB, editing, atlas, atlasRaw, saveAtlas, findShape, maxZoomW, setProtZoom
 } from "./state-storage.mjs";
 import { ptsAttr, dist, inPoly, smoothPath } from "./geometry.mjs";
 import { assignRegions, travelEstimate, fleetRequest, activeCommandShip } from "./systems-ctx.mjs";
-import { handleProtContextMenu } from "./protectorate-tab.mjs";
+import { handleProtContextMenu, applyProtectorateZoom } from "./protectorate-tab.mjs";
 import {
   svgScale, svgPoint, setView, cancelViewAnim, scheduleMap,
   applyCam, svZoom, enterSystem, drawDraft, isHololithMode
@@ -95,6 +95,13 @@ export function wireCanvasPointers(el) {
   };
 
   el.addEventListener("wheel", ev => {
+    if ((ev.ctrlKey || ev.metaKey) && ev.target.closest(".sx-prot")) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const step = ev.deltaY < 0 ? 0.05 : -0.05;
+      applyProtectorateZoom(el, setProtZoom((Number(D.protZoom) || 1) + step));
+      return;
+    }
     if (ev.target.closest(".sx-compass") && isHololithMode()) {
       ev.preventDefault();
       ev.stopPropagation();

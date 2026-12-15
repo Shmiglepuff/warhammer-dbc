@@ -3519,6 +3519,49 @@ html.wh-anim-off #wh-sector :is(
 #wh-sector .sx-prot {
   background: var(--sx-bg-0);
 }
+#wh-sector .sx-prot-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px;
+  border: 1px solid var(--sx-edge-soft);
+  border-radius: 2px;
+  background: linear-gradient(180deg, rgba(10, 16, 24, 0.86), rgba(5, 9, 15, 0.94));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+#wh-sector .sx-pz-btn,
+#wh-sector .sx-pz-val {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  color: var(--sx-edge-hi);
+  text-decoration: none;
+  cursor: pointer;
+  border-radius: 2px;
+  transition: color 0.14s ease, background 0.14s ease, opacity 0.14s ease;
+}
+#wh-sector .sx-pz-btn {
+  width: 24px;
+  font-size: 11px;
+}
+#wh-sector .sx-pz-val {
+  min-width: 44px;
+  padding: 0 5px;
+  font: 700 11px/1 var(--f-num, "WH Jura", sans-serif);
+  letter-spacing: 0.04em;
+  border-left: 1px solid color-mix(in srgb, var(--sx-edge) 28%, transparent);
+  border-right: 1px solid color-mix(in srgb, var(--sx-edge) 28%, transparent);
+}
+#wh-sector .sx-pz-btn:hover:not(.is-limit),
+#wh-sector .sx-pz-val:hover {
+  color: #ffffff;
+  background: color-mix(in srgb, var(--sx-acc) 20%, transparent);
+}
+#wh-sector .sx-pz-btn.is-limit {
+  opacity: 0.34;
+  cursor: default;
+}
 #wh-sector .px-left {
   border-right: 1.5px solid var(--sx-edge);
   background:

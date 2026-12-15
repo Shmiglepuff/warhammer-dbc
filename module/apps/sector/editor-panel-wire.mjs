@@ -9,12 +9,12 @@ import {
   NS, D, RT, CB, atlas, atlasRaw, saveAtlas, rid, findShape,
   atlasSize, fitViewRect, maxZoomW, activeAtlasId, activeAtlasMeta, activeAtlasName,
   setActiveAtlas, createSectorAtlas, deleteSectorAtlas, setPrimarySectorAtlas,
-  resizeAtlasData, placeShipExclusive, purgeDeletedActor, setSectorEngine
+  resizeAtlasData, placeShipExclusive, purgeDeletedActor, setSectorEngine, setProtZoom
 } from "./state-storage.mjs";
 import { bbox, inPoly, blobPoly } from "./geometry.mjs";
 import { fleetRequest, activeCommandShip } from "./systems-ctx.mjs";
 import {
-  ensureProtLoaded, handleProtClick, handleProtChange, handleProtSubmit, handleShipProtDock
+  ensureProtLoaded, handleProtClick, handleProtChange, handleProtSubmit, handleShipProtDock, applyProtectorateZoom
 } from "./protectorate-tab.mjs";
 import { importJournal, worldToSystem, completeAll, clearMap, relaxAtlas, autoPlace } from "./journal-import.mjs";
 import {
@@ -246,6 +246,16 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
         const cx = D.view.x + D.view.w / 2, cy = D.view.y + D.view.h / 2;
         const nw = Math.max(220, Math.min(maxZoomW(rawA), D.view.w * f)), nh = nw * (ch / cw);
         animateView({ x: cx - nw / 2, y: cy - nh / 2, w: nw }, 180).then(ok => { if (ok) scheduleMap(); });
+        break;
+      }
+      case "prot-zoom": {
+        const next = setProtZoom((Number(D.protZoom) || 1) + (Number(t.dataset.d) || 0));
+        applyProtectorateZoom(el, next);
+        break;
+      }
+      case "prot-zoom-reset": {
+        const next = setProtZoom(1);
+        applyProtectorateZoom(el, next);
         break;
       }
       case "engine-toggle": {

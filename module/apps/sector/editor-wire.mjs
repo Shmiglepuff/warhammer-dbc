@@ -1,7 +1,8 @@
 // module/apps/sector/editor-wire.mjs
 // Тонкий фасад событийной обвязки и горячих клавиш Картографа сектора.
 
-import { D, CB, editing } from "./state-storage.mjs";
+import { D, CB, editing, setProtZoom } from "./state-storage.mjs";
+import { applyProtectorateZoom } from "./protectorate-tab.mjs";
 import { cancelViewAnim, exitSystem, drawDraft, isHololithMode, holoExportPng } from "./map-render.mjs";
 import { safeAsync } from "./editor-dialogs.mjs";
 import { select, handleEditorKeydown } from "./editor-map-actions.mjs";
@@ -20,6 +21,11 @@ export function wireSectorDrawer(el) {
   document.addEventListener("keydown", safeAsync("keydown", async ev => {
     if (!D.open || ev.target?.isContentEditable || ev.target?.closest?.("input, textarea, select, [contenteditable]")) return;
     if (document.querySelector("dialog[open], .application.dialog, #context-menu, #wh-select-popup.is-open")) return;
+    if (D.tab === "prot" && (ev.ctrlKey || ev.metaKey) && !ev.altKey) {
+      if (ev.key === "=" || ev.key === "+") { ev.preventDefault(); applyProtectorateZoom(el, setProtZoom((Number(D.protZoom) || 1) + 0.1)); return; }
+      if (ev.key === "-" || ev.key === "_") { ev.preventDefault(); applyProtectorateZoom(el, setProtZoom((Number(D.protZoom) || 1) - 0.1)); return; }
+      if (ev.key === "0") { ev.preventDefault(); applyProtectorateZoom(el, setProtZoom(1)); return; }
+    }
     if (ev.key === "/" && !editing() && D.tab === "map" && D.layer === "sector") {
       ev.preventDefault();
       if (D.archiveOpen === false) { D.archiveOpen = true; CB.refresh(); }

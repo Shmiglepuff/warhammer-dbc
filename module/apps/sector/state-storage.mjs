@@ -103,7 +103,7 @@ export const D = {
   sysTool: "select",                                          // инструмент интерактивного редактора внутри системы
   course: null, plan: null, activeShip: null, spin: true,     // прокладка курса корабля и активный флагман
   itab: {}, ixq: "",                                          // вкладки досье, фильтр списка систем
-  protTab: "bal", protSys: "", protDynEdit: false,            // консоль Протектората v2
+  protTab: "bal", protSys: "", protDynEdit: false, protZoom: 1, // консоль Протектората v2
   overlay: "normal", ruler: false, rulerFrom: null, rulerTo: null, // слои карты и дальномер
   ptab: "bal", psel: null, pdynEdit: false, legend: false,    // совместимость, легенда
   engine: "hololith", holoPaused: false,                      // движок карты: "hololith" (WebGL2+2D) | "classic" (SVG)
@@ -112,6 +112,25 @@ export const D = {
   layersOpen: false, eraId: "",                               // поповер слоёв и выбранная эпоха просмотра
   layers: { routes: true, labels: true, subsectors: true, zones: true, grid: true, ships: true }
 };
+export const PROT_ZOOM_MIN = 0.75;
+export const PROT_ZOOM_MAX = 1.75;
+
+/** Нормализует масштаб консоли Протектората (75%..175%, шаг 5%). */
+export function clampProtZoom(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return 1;
+  const clamped = Math.max(PROT_ZOOM_MIN, Math.min(PROT_ZOOM_MAX, n));
+  return Math.round(clamped * 20) / 20;
+}
+
+/** Сохраняет масштаб Протектората локально на клиенте игрока. */
+export function setProtZoom(v) {
+  const next = clampProtZoom(v);
+  D.protZoom = next;
+  try { localStorage.setItem("wh-sector-prot-zoom", String(next)); } catch (e) { /* ignore */ }
+  return next;
+}
+
 try {
   D.open = localStorage.getItem("wh-sector-open") === "1";
   D.atlasId = localStorage.getItem("wh-sector-atlas") || "";
@@ -119,6 +138,8 @@ try {
   if (savedEng === "classic" || savedEng === "hololith") D.engine = savedEng;
   const savedArch = localStorage.getItem("wh-sector-archive");
   if (savedArch === "0" || savedArch === "1") D.archiveOpen = savedArch === "1";
+  const savedPZ = localStorage.getItem("wh-sector-prot-zoom");
+  if (savedPZ != null && savedPZ !== "") D.protZoom = clampProtZoom(savedPZ);
 } catch (e) { /* приватный режим */ }
 
 /** Переходные рантайм-ссылки (таймеры, камера, кэш контекста и инспектора). */

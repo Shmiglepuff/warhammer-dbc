@@ -298,3 +298,38 @@ test("clearProtectorateHistory and deleteProtectorateHistoryEntry update live sn
   // Clearing empty history returns false cleanly
   assert.equal(await clearProtectorateHistory(), false);
 });
+
+test("Protectorate zoom clamps to [0.75..1.75] in 5% steps, renders header toolbar for players, and wires wheel/hotkeys", async () => {
+  const { readFileSync } = await import("node:fs");
+  const path = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const {
+    D, PROT_ZOOM_MIN, PROT_ZOOM_MAX, clampProtZoom, setProtZoom
+  } = await import("../module/apps/sector/state-storage.mjs");
+
+  assert.equal(clampProtZoom(0.2), PROT_ZOOM_MIN);
+  assert.equal(clampProtZoom(3.5), PROT_ZOOM_MAX);
+  assert.equal(clampProtZoom("bad"), 1);
+  assert.equal(clampProtZoom(1.12), 1.1);
+  assert.equal(clampProtZoom(1.24), 1.25);
+
+  const prev = D.protZoom;
+  try {
+    assert.equal(setProtZoom(1.3), 1.3);
+    assert.equal(D.protZoom, 1.3);
+    assert.equal(setProtZoom(1), 1);
+  } finally {
+    D.protZoom = prev;
+  }
+
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const chromeSrc = readFileSync(path.join(root, "module/apps/sector/map-chrome.mjs"), "utf8");
+  const wireSrc = readFileSync(path.join(root, "module/apps/sector/editor-wire.mjs"), "utf8");
+  const ptrSrc = readFileSync(path.join(root, "module/apps/sector/editor-canvas-pointer.mjs"), "utf8");
+  const cssSrc = readFileSync(path.join(root, "styles/cog/cog-sector.css"), "utf8");
+
+  assert.ok(chromeSrc.includes('data-act="prot-zoom"') && chromeSrc.includes('data-act="prot-zoom-reset"'));
+  assert.ok(wireSrc.includes('D.tab === "prot"') && wireSrc.split(/\r?\n/).length <= 60);
+  assert.ok(ptrSrc.includes('ev.target.closest(".sx-prot")'));
+  assert.ok(cssSrc.includes("zoom: var(--px-zoom, 1)"));
+});

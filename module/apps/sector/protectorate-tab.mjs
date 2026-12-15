@@ -5,7 +5,10 @@
 import { canManageProtectorate } from "../protectorate/state.mjs";
 import { openPlanetContextMenu } from "../protectorate/planet-menu.mjs";
 import { captureScroll } from "../../helpers/scroll-keeper.mjs";
-import { D, CB, setOpenFlag, mergedProtectorateAtlas, isProtectorateEnabled } from "./state-storage.mjs";
+import {
+  D, CB, setOpenFlag, mergedProtectorateAtlas, isProtectorateEnabled,
+  PROT_ZOOM_MIN, PROT_ZOOM_MAX, clampProtZoom
+} from "./state-storage.mjs";
 
 // Ленивая подгрузка движка и UI Протектората (нулевая нагрузка на старте Foundry).
 let _protUI = null;
@@ -25,6 +28,23 @@ export function ensureProtLoaded() {
   return false;
 }
 
+/** Применяет текущий масштаб консоли Протектората без перерисовки DOM. */
+export function applyProtectorateZoom(el, val = D.protZoom) {
+  const z = clampProtZoom(val);
+  const prot = el?.querySelector?.(".sx-prot");
+  if (prot) {
+    prot.style.setProperty("--px-zoom", String(z));
+    prot.classList.toggle("is-zoomed", z !== 1);
+  }
+  const lbl = el?.querySelector?.(".sx-pz-val");
+  if (lbl) lbl.textContent = `${Math.round(z * 100)}%`;
+  const minus = el?.querySelector?.('.sx-pz-btn[data-d^="-"]');
+  const plus = el?.querySelector?.('.sx-pz-btn:not([data-d^="-"])');
+  if (minus) minus.classList.toggle("is-limit", z <= PROT_ZOOM_MIN + 0.001);
+  if (plus) plus.classList.toggle("is-limit", z >= PROT_ZOOM_MAX - 0.001);
+  return z;
+}
+
 /** Отрисовка вкладки Протектората с сохранением прокрутки. */
 export function renderProtectorateTab(el, ctx) {
   const prot = el.querySelector(".sx-prot");
@@ -35,6 +55,7 @@ export function renderProtectorateTab(el, ctx) {
   } else {
     prot.innerHTML = `<div class="px-empty"><i class="fa-solid fa-crown"></i><b>Загрузка консоли Протектората…</b></div>`;
   }
+  applyProtectorateZoom(el, D.protZoom);
   restore();
 }
 
