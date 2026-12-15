@@ -2,6 +2,7 @@
 // Тонкий фасад рендера карты сектора, 3D-гололита, оррерия системы, хрома и камеры.
 
 export { svgScale, svgPoint } from "./map-backdrop.mjs";
+export { COMPASS_TICKS_PATH } from "./map-cam3d.mjs";
 
 export {
   cancelViewAnim, setView, centerOn, animateView, scheduleMap,
@@ -10,7 +11,7 @@ export {
 } from "./map-camera.mjs";
 
 export {
-  isHololithMode, pauseHololith, holoFit, holoZoomBy, holoToggleTilt,
+  isHololithMode, pauseHololith, holoFit, holoZoomBy, holoToggleTilt, holoAlignNorth, holoResetPose,
   holoTogglePause, holoExportPng, holoSetVisualPreview, holoInvalidateVisual, holoSetZoneDensityPreview, holoWake
 } from "./map-hololith.mjs";
 

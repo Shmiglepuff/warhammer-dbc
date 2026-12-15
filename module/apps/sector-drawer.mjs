@@ -13,7 +13,8 @@ import { buildCtx, handleSectorFleetSocket } from "./sector/systems-ctx.mjs";
 import {
   renderHead, renderTools, toolHint, renderCartouche, renderFleetHelm, renderLegend,
   renderOverlays, renderEraBar, renderRulerBanner, renderMap, renderSystemLayer, renderArchiveIndex,
-  scheduleMap, setView, enterSystem, applyCam, pauseHololith, stopSystem3D, hydrateDossierPlanets3D, disposeDossierPlanets3D
+  scheduleMap, setView, enterSystem, applyCam, pauseHololith, stopSystem3D, hydrateDossierPlanets3D, disposeDossierPlanets3D,
+  COMPASS_TICKS_PATH
 } from "./sector/map-render.mjs";
 import { renderInspector } from "./sector/inspector.mjs";
 import { ensureProtLoaded, renderProtectorateTab, openProtectorate } from "./sector/protectorate-tab.mjs";
@@ -58,11 +59,13 @@ export function initSectorDrawer() {
           <svg class="sx-map" xmlns="http://www.w3.org/2000/svg"></svg>
           <div class="sx-sysview"></div>
           <div class="sv-hover sx-hovercard"></div>
-          <svg class="sx-compass" viewBox="-60 -60 120 120" aria-hidden="true">
-            <circle class="rim outer" r="56"/>
-            <circle class="rim dash" r="50"/>
-            <image class="compass-art" href="${esc(compassImg)}" x="-44" y="-44" width="88" height="88" preserveAspectRatio="xMidYMid meet"/>
-            <text y="-49">С</text><text y="56">Ю</text><text x="51" y="3.5">В</text><text x="-51" y="3.5">З</text>
+          <svg class="sx-compass" viewBox="-64 -78 128 142" role="button" aria-label="Роза ветров" data-tooltip="Роза ветров: клик — выровнять на Север · перетащить — повернуть карту · 2× клик / ПКМ — исходный ракурс">
+            <rect class="cmp-readout-bg" x="-27" y="-76.5" width="54" height="13" rx="2"/>
+            <text class="cmp-readout" x="0" y="-70" dominant-baseline="central">000° С</text>
+            <polygon class="cmp-lubber" points="0,-57 -3.8,-63 3.8,-63"/>
+            <circle class="rim outer" r="58"/><circle class="rim dash" r="46"/>
+            <g class="sx-cmp-rotor"><path class="cmp-ticks" d="${COMPASS_TICKS_PATH}"/><image class="compass-art" href="${esc(compassImg)}" x="-41" y="-41" width="82" height="82" preserveAspectRatio="xMidYMid meet"/><polygon class="cmp-north-tip" points="0,-46.5 -3.1,-39.5 0,-41.5 3.1,-39.5"/></g>
+            <text class="cmp-lbl is-north" data-dir="N" x="0" y="-52.5" dominant-baseline="central">С</text><text class="cmp-lbl" data-dir="E" x="52.5" y="0" dominant-baseline="central">В</text><text class="cmp-lbl" data-dir="S" x="0" y="52.5" dominant-baseline="central">Ю</text><text class="cmp-lbl" data-dir="W" x="-52.5" y="0" dominant-baseline="central">З</text>
           </svg>
           <div class="sx-scalebar" aria-hidden="true"></div><div class="sx-coords" aria-hidden="true">COORD ---, ---</div>
           <div class="sx-cartouche"></div><div class="sx-erabar"></div><div class="sx-overlays"></div><div class="sx-ruler-slot"></div><div class="sx-helm-slot"></div><div class="sx-mapctl"><a class="sx-holo-only" data-act="holo-tilt" data-tooltip="Переключить 3D-наклон / плоский вид сверху"><i class="fa-solid fa-layer-group"></i></a><a class="sx-holo-only" data-act="holo-pause" data-tooltip="Пауза / пуск анимации гололита"><i class="fa-solid fa-pause"></i></a><a class="sx-holo-only" data-act="holo-export" data-tooltip="Сохранить снимок карты (PNG)"><i class="fa-solid fa-camera"></i></a><a data-act="map-zoom" data-z="0.78" data-tooltip="Приблизить"><i class="fa-solid fa-plus"></i></a><a data-act="map-zoom" data-z="1.28" data-tooltip="Отдалить"><i class="fa-solid fa-minus"></i></a><a data-act="map-fit" data-tooltip="Показать весь сектор"><i class="fa-solid fa-expand"></i></a></div><div class="sx-legend"></div><div class="sx-hint"></div>

@@ -16,7 +16,7 @@ import {
   applyCam, svZoom, enterSystem, drawDraft, isHololithMode
 } from "./map-render.mjs";
 import {
-  holoCamera, holoWake, holoScreenToAtlas, holoHitTest,
+  holoCamera, holoWake, holoScreenToAtlas, holoHitTest, holoAlignNorth, holoResetPose,
   holoUpdateCoords, holoSetHover, holoSetDragPreview, holoSetCoursePreview
 } from "./map-hololith.mjs";
 import { safeAsync } from "./editor-dialogs.mjs";
@@ -95,6 +95,19 @@ export function wireCanvasPointers(el) {
   };
 
   el.addEventListener("wheel", ev => {
+    if (ev.target.closest(".sx-compass") && isHololithMode()) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (!editing()) {
+        cancelViewAnim();
+        const cam = holoCamera();
+        cam.stopMomentum();
+        cam.yaw += (ev.deltaY > 0 ? -1 : 1) * (15 * Math.PI / 180);
+        cam.updateMatrices();
+        holoWake();
+      }
+      return;
+    }
     const host = ev.target.closest(".sx-sysview");
     if (host) { ev.preventDefault(); svZoom(host, ev.deltaY < 0 ? 1.15 : 1 / 1.15, ev.clientX, ev.clientY); return; }
     const stage = ev.target.closest(".sx-holo-stage");
@@ -170,6 +183,67 @@ export function wireCanvasPointers(el) {
   }, { passive: false });
 
   el.addEventListener("pointerdown", ev => {
+    const cmp = ev.target.closest(".sx-compass");
+    if (cmp && isHololithMode()) {
+      if (ev.button !== 0) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const r = cmp.getBoundingClientRect();
+      const cx = r.left + r.width * 0.5;
+      const cy = r.top + r.height * (78 / 142);
+      const st = {
+        pid: ev.pointerId,
+        cx,
+        cy,
+        sx: ev.clientX,
+        sy: ev.clientY,
+        lastA: Math.atan2(ev.clientY - cy, ev.clientX - cx),
+        dragged: false
+      };
+      cmp.setPointerCapture?.(ev.pointerId);
+      const onMove = (me) => {
+        if (me.pointerId !== st.pid) return;
+        if (!st.dragged && Math.hypot(me.clientX - st.sx, me.clientY - st.sy) >= 4) {
+          if (editing()) return;
+          st.dragged = true;
+          cmp.classList.add("is-dragging");
+          cancelViewAnim();
+          holoCamera().stopMomentum();
+        }
+        if (!st.dragged) return;
+        const a = Math.atan2(me.clientY - st.cy, me.clientX - st.cx);
+        let dA = a - st.lastA;
+        while (dA > Math.PI) dA -= Math.PI * 2;
+        while (dA < -Math.PI) dA += Math.PI * 2;
+        st.lastA = a;
+        const cam = holoCamera();
+        cam.yaw += dA;
+        cam.updateMatrices();
+        holoWake();
+      };
+      const onEnd = (ue) => {
+        if (ue.pointerId !== st.pid) return;
+        cmp.removeEventListener("pointermove", onMove);
+        cmp.removeEventListener("pointerup", onEnd);
+        cmp.removeEventListener("pointercancel", onEnd);
+        cmp.classList.remove("is-dragging");
+        try { cmp.releasePointerCapture?.(st.pid); } catch { /* ignore */ }
+        if (!st.dragged && ue.type === "pointerup") {
+          const now = performance.now();
+          if (now - (RT._lastCmpClickAt || 0) < 340) {
+            RT._lastCmpClickAt = 0;
+            holoResetPose(360);
+          } else {
+            RT._lastCmpClickAt = now;
+            holoAlignNorth(320);
+          }
+        }
+      };
+      cmp.addEventListener("pointermove", onMove);
+      cmp.addEventListener("pointerup", onEnd);
+      cmp.addEventListener("pointercancel", onEnd);
+      return;
+    }
     const host = ev.target.closest(".sx-sysview");
     if (host && ev.button === 0 && !ev.target.closest(".sv-ctl") && RT.svCam) {
       RT.svMoved = false;
@@ -692,6 +766,11 @@ export function wireCanvasPointers(el) {
     const pl = ev.target.closest("[data-pactor]");
     if (pl && D.tab === "prot") {
       handleProtContextMenu(ev, pl);
+      return;
+    }
+    if (ev.target.closest(".sx-compass") && isHololithMode()) {
+      ev.preventDefault();
+      holoResetPose(340);
       return;
     }
     if (ev.target.closest(".sx-holo-stage") && isHololithMode()) {

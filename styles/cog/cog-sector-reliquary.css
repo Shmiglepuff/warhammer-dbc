@@ -2012,11 +2012,28 @@ body:has(#wh-sector.open) :is(#context-menu, .wh-extr-menu) {
 #wh-sector .sx-compass {
   left: 14px;
   bottom: 12px;
-  width: 108px;
-  height: 108px;
+  width: 112px;
+  height: 124px;
   opacity: 0.94;
   z-index: 3;
   overflow: visible;
+  pointer-events: auto;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  transition: opacity 0.16s ease, filter 0.16s ease;
+}
+#wh-sector .sx-mapwrap:not(.is-hololith) .sx-compass {
+  cursor: default;
+}
+#wh-sector .sx-compass:hover {
+  opacity: 1;
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--sx-edge) 42%, transparent));
+}
+#wh-sector .sx-compass.is-dragging {
+  cursor: grabbing;
+  opacity: 1;
+  filter: drop-shadow(0 0 11px rgba(116, 232, 174, 0.42));
 }
 #wh-sector .sx-compass .compass-art {
   filter: none;
@@ -2028,13 +2045,56 @@ body:has(#wh-sector.open) :is(#context-menu, .wh-extr-menu) {
 }
 #wh-sector .sx-compass .rim.outer {
   stroke: var(--sx-edge);
-  stroke-width: 0.65;
-  stroke-opacity: 0.42;
+  stroke-width: 0.75;
+  stroke-opacity: 0.48;
+  transition: stroke-opacity 0.16s ease;
+}
+#wh-sector .sx-compass:hover .rim.outer {
+  stroke-opacity: 0.85;
 }
 #wh-sector .sx-compass .rim.dash {
   stroke-dasharray: 2 3.5;
 }
-#wh-sector .sx-compass text {
+#wh-sector .sx-compass .cmp-ticks {
+  fill: none;
+  stroke: var(--sx-edge);
+  stroke-width: 0.85;
+  stroke-opacity: 0.62;
+}
+#wh-sector .sx-compass .cmp-north-tip {
+  fill: #8ef2bd;
+  stroke: rgba(0, 0, 0, 0.9);
+  stroke-width: 0.9;
+  filter: drop-shadow(0 0 3px rgba(102, 232, 168, 0.75));
+}
+#wh-sector .sx-compass .cmp-lubber {
+  fill: var(--sx-edge-hi);
+  stroke: rgba(0, 0, 0, 0.92);
+  stroke-width: 0.9;
+  transition: fill 0.16s ease;
+}
+#wh-sector .sx-compass.is-aligned .cmp-lubber {
+  fill: #8ef2bd;
+}
+#wh-sector .sx-compass .cmp-readout-bg {
+  fill: rgba(6, 10, 18, 0.84);
+  stroke: var(--sx-edge-soft);
+  stroke-width: 0.8;
+}
+#wh-sector .sx-compass.is-aligned .cmp-readout-bg {
+  stroke: rgba(116, 232, 174, 0.65);
+}
+#wh-sector .sx-compass .cmp-readout {
+  font: 700 8.5px var(--f-num, "WH Jura", sans-serif);
+  fill: var(--sx-edge-hi);
+  text-anchor: middle;
+  letter-spacing: 0.06em;
+  stroke: none;
+}
+#wh-sector .sx-compass.is-aligned .cmp-readout {
+  fill: #a8f7ce;
+}
+#wh-sector .sx-compass text.cmp-lbl {
   font: 700 10px var(--f-engrave);
   fill: var(--sx-edge-hi);
   text-anchor: middle;
@@ -2042,6 +2102,10 @@ body:has(#wh-sector.open) :is(#context-menu, .wh-extr-menu) {
   stroke: rgba(0, 0, 0, 0.92);
   stroke-width: 2.6px;
   stroke-linejoin: round;
+}
+#wh-sector .sx-compass text.cmp-lbl.is-north {
+  fill: #a4f5ca;
+  font-size: 11px;
 }
 
 /* Гравированная имперская масштабная линейка (св. лет) рядом с розой ветров */

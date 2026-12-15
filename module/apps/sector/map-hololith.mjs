@@ -5,7 +5,7 @@
 import { fleetList } from "../sector-fleet.mjs";
 import { STAR_COLOR, D, RT, editing, atlasRaw } from "./state-storage.mjs";
 import { normalizeVisual, resolveActiveEra } from "./holo-visual.mjs";
-import { HololithCamera, MAX_PITCH } from "./map-cam3d.mjs";
+import { HololithCamera, MAX_PITCH, computeCompassState } from "./map-cam3d.mjs";
 import { HololithWebGL } from "./map-webgl.mjs";
 import { HololithOverlay2D } from "./map-overlay2d.mjs";
 
@@ -29,6 +29,8 @@ const H = {
   visualPreview: null,
   lastScaleBarAt: 0,
   lastCoordText: "",
+  lastCompassYaw: NaN,
+  lastCompassPitch: NaN,
   wasEditing: false,
   savedNavPose: null,
   eraRift: 1.0,
@@ -54,6 +56,37 @@ function reducedMotion() {
 function activeVisualAtlas(A) {
   if (!A || !H.visualPreview) return A;
   return { ...A, visual: { ...(A.visual || {}), ...H.visualPreview } };
+}
+
+function applyCompassDom(wrap, yawRad, pitchRad, force = false) {
+  const cmp = wrap?.querySelector?.(".sx-compass");
+  if (!cmp) return;
+  if (!force && Number.isFinite(H.lastCompassYaw) && Math.abs(yawRad - H.lastCompassYaw) < 0.0004
+    && Math.abs(pitchRad - H.lastCompassPitch) < 0.002) {
+    return;
+  }
+  H.lastCompassYaw = yawRad;
+  H.lastCompassPitch = pitchRad;
+  const st = computeCompassState(yawRad, pitchRad);
+  const rotor = cmp.querySelector(".sx-cmp-rotor");
+  if (rotor) rotor.setAttribute("transform", `rotate(${st.roseDeg})`);
+  for (const dir of ["N", "E", "S", "W"]) {
+    const t = cmp.querySelector(`.cmp-lbl[data-dir="${dir}"]`);
+    if (t) {
+      t.setAttribute("x", String(st.labels[dir].x));
+      t.setAttribute("y", String(st.labels[dir].y));
+    }
+  }
+  const rd = cmp.querySelector(".cmp-readout");
+  if (rd && rd.textContent !== st.headingText) rd.textContent = st.headingText;
+  cmp.classList.toggle("is-aligned", st.isNorth);
+}
+
+/** Сбрасывает визуальную розу ветров на истинный Север (например, при откате к 2D SVG). */
+export function resetHoloCompass(wrap) {
+  H.lastCompassYaw = NaN;
+  H.lastCompassPitch = NaN;
+  applyCompassDom(wrap, 0, MAX_PITCH, true);
 }
 
 function updateHoloScaleBar(wrap) {
@@ -309,6 +342,7 @@ function renderOneFrame(now, dtSec, isIdleAmbient = false) {
   H.dirty = false;
   H.lastRenderAt = now;
 
+  applyCompassDom(wrap, H.cam.yaw, H.cam.pitch);
   if (moved || now - H.lastScaleBarAt > 400) {
     H.lastScaleBarAt = now;
     updateHoloScaleBar(wrap);
@@ -376,6 +410,8 @@ export function disposeHololith() {
   H.fleetCache = [];
   H.fleetCtxRef = null;
   H.lastRenderAt = 0;
+  H.lastCompassYaw = NaN;
+  H.lastCompassPitch = NaN;
   H.fittedAtlasKey = "";
   H.hover = null;
   H.drag = null;
@@ -434,6 +470,22 @@ export function holoZoomBy(factor, ms = 180) {
   const nextDist = H.cam.dist * (Number(factor) || 1);
   holoWake();
   return H.cam.animateTo({ dist: nextDist }, ms);
+}
+
+/** Плавно выравнивает камеру на истинный Север (`yaw = 0`), сохраняя центр, зум и наклон. */
+export function holoAlignNorth(ms = 320) {
+  holoWake();
+  return H.cam.animateTo({ yaw: 0 }, ms);
+}
+
+/** Плавно возвращает угол обзора и наклон к исходному ракурсу сектора (сохраняя текущую позицию и зум). */
+export function holoResetPose(ms = 360) {
+  const A = activeVisualAtlas(H.ctx?.A || atlasRaw());
+  const vis = normalizeVisual(A?.visual, H.ctx?.sectorName || A?.sectors?.[0]?.name || "sector");
+  const pitch = editing() ? MAX_PITCH : vis.tilt * DEG;
+  const yaw = editing() ? 0 : vis.yaw * DEG;
+  holoWake();
+  return H.cam.animateTo({ pitch, yaw }, ms);
 }
 
 /** Переключает между 3D-наклоном гололита и плоским ортогональным видом сверху (2D). */

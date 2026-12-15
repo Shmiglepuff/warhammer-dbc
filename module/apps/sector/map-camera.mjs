@@ -8,7 +8,7 @@ import { applyMapParallax, updateScaleBar } from "./map-backdrop.mjs";
 import { renderMap as renderSvgMap, drawDraft as drawSvgDraft } from "./map-svg.mjs";
 import {
   isHololithMode, syncHololith, pauseHololith, holoCamera, holoWake,
-  holoCenterOn, holoAnimateToRect, holoFit
+  holoCenterOn, holoAnimateToRect, holoFit, resetHoloCompass
 } from "./map-hololith.mjs";
 import { mountSystem3D, stopSystem3D, system3DArrive, system3DPullOut } from "./system-3d.mjs";
 
@@ -48,6 +48,7 @@ export function renderActiveMap(el, ctx) {
   }
   pauseHololith();
   wrap?.classList.remove("is-hololith");
+  resetHoloCompass(wrap);
   if (stage) stage.style.display = "none";
   if (svg) svg.style.display = "";
   renderSvgMap(el, ctx);

@@ -8,6 +8,59 @@ export const MIN_PITCH = 22 * DEG;
 export const MAX_PITCH = 89.4 * DEG;
 export const FOV_Y = 42 * DEG;
 
+export const COMPASS_CARDINALS = Object.freeze(["С", "СВ", "В", "ЮВ", "Ю", "ЮЗ", "З", "СЗ"]);
+
+/** Предвычисленные 16 градусных рисок шкалы розы ветров (единый SVG path). */
+export const COMPASS_TICKS_PATH = (() => {
+  const segs = [];
+  for (let i = 0; i < 16; i++) {
+    const a = (i * 22.5) * DEG;
+    const r0 = (i % 4 === 0) ? 42.5 : (i % 2 === 0 ? 43.8 : 44.8);
+    const r1 = 47.2;
+    const sa = Math.sin(a), ca = -Math.cos(a);
+    segs.push(`M${(sa * r0).toFixed(1)},${(ca * r0).toFixed(1)}L${(sa * r1).toFixed(1)},${(ca * r1).toFixed(1)}`);
+  }
+  return segs.join("");
+})();
+
+/**
+ * Вычисляет состояние динамической розы ветров по углам 3D-камеры гололита.
+ * Ось −Z атласа = истинный Север (С); при повороте камеры на `yaw` стрелка Севера
+ * поворачивается на `+yaw` по часовой стрелке, а азимут взгляда равен `−yaw` (0..359°).
+ */
+export function computeCompassState(yawRad = 0, pitchRad = Math.PI * 0.5, labelRadius = 52.5) {
+  const yaw = Number.isFinite(yawRad) ? yawRad : 0;
+  const pitch = Number.isFinite(pitchRad) ? pitchRad : Math.PI * 0.5;
+  const roseDeg = yaw / DEG;
+  const headingDeg = Math.round((((-roseDeg) % 360) + 360) % 360) % 360;
+  const cardinal = COMPASS_CARDINALS[Math.round(headingDeg / 45) % 8] || "С";
+  const headingText = `${String(headingDeg).padStart(3, "0")}° ${cardinal}`;
+  const tiltDeg = Math.round(clamp(pitch / DEG, 0, 90));
+  const isNorth = headingDeg <= 1 || headingDeg >= 359;
+  const R = Number.isFinite(labelRadius) ? labelRadius : 52.5;
+  const pt = (offsetRad) => {
+    const a = yaw + offsetRad;
+    return {
+      x: (Math.round(Math.sin(a) * R * 100) / 100) || 0,
+      y: (Math.round(-Math.cos(a) * R * 100) / 100) || 0
+    };
+  };
+  return {
+    roseDeg: (Math.round(roseDeg * 100) / 100) || 0,
+    headingDeg,
+    cardinal,
+    headingText,
+    tiltDeg,
+    isNorth,
+    labels: {
+      N: pt(0),
+      E: pt(Math.PI * 0.5),
+      S: pt(Math.PI),
+      W: pt(-Math.PI * 0.5)
+    }
+  };
+}
+
 function clamp(v, lo, hi) {
   if (!Number.isFinite(v)) return lo;
   return Math.max(lo, Math.min(hi, v));
