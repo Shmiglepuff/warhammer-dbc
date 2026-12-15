@@ -281,6 +281,7 @@ export function computeProtectorateSnapshot({
   const critUncovered = deficits.filter(d => d.critical && !d.covered).length;
   const crisisPfMod = st.crises.reduce((s, c) => s + (Number(c.effect?.pfMod) || 0), 0);
   const diplomacyPfMod = Number(mods.diplomacyPfMod) || 0;
+  const dynastyPfMod = Number(mods.dynastyPfMod) || 0;
 
   const pfBreakdown = {
     warrantBase: mods.warrantBasePF,
@@ -289,6 +290,7 @@ export function computeProtectorateSnapshot({
     economyBonus: Math.min(6, Math.floor(positiveCore / 2)),
     edictMod: mods.pfMod + crisisPfMod,
     diplomacyMod: diplomacyPfMod,
+    dynastyMod: dynastyPfMod,
     contractMod: contractPfMod,
     deficitPenalty: Math.min(10, critUncovered * 2),
     tempBonus: st.pf.tempBonus,
@@ -296,7 +298,7 @@ export function computeProtectorateSnapshot({
   };
   const pfEffective = Math.max(1,
     pfBreakdown.warrantBase + pfBreakdown.earned + pfBreakdown.domainBonus + pfBreakdown.economyBonus
-    + pfBreakdown.edictMod + pfBreakdown.diplomacyMod + pfBreakdown.contractMod
+    + pfBreakdown.edictMod + pfBreakdown.diplomacyMod + pfBreakdown.dynastyMod + pfBreakdown.contractMod
     - pfBreakdown.deficitPenalty + pfBreakdown.tempBonus - pfBreakdown.tempBurn
   );
 

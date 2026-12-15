@@ -40,6 +40,7 @@ export function renderProtectorateView(D, atlasData) {
     pf.domainBonus ? `Миры и линии: +${pf.domainBonus}` : "",
     pf.economyBonus ? `Профицит: +${pf.economyBonus}` : "",
     pf.edictMod ? `Указы/Кризисы: ${pf.edictMod >= 0 ? "+" : ""}${pf.edictMod}` : "",
+    pf.dynastyMod ? `Наследие Династии: ${pf.dynastyMod >= 0 ? "+" : ""}${pf.dynastyMod}` : "",
     pf.diplomacyMod ? `Дипломатия: ${pf.diplomacyMod >= 0 ? "+" : ""}${pf.diplomacyMod}` : "",
     pf.contractMod ? `Контракты: ${pf.contractMod >= 0 ? "+" : ""}${pf.contractMod}` : "",
     pf.deficitPenalty ? `Дефицит: −${pf.deficitPenalty}` : "",
@@ -67,7 +68,10 @@ export function renderProtectorateView(D, atlasData) {
         <b>${esc(dyn || "Без имени")}</b>
         ${motto ? `<em>«${esc(motto)}»</em>` : ""}
       </div>
-      ${isGM ? `<a class="px-mini" data-pact="dyn-toggle" data-tooltip="Имя, девиз и герб"><i class="fa-solid fa-pen"></i></a>` : ""}
+      <div class="px-dyn-tools">
+        <a class="px-mini" data-pact="ptab" data-tab="dynasty" data-tooltip="Открыть подглаву «Династия и Наследие»"><i class="fa-solid fa-crown"></i></a>
+        ${isGM ? `<a class="px-mini" data-pact="dyn-toggle" data-tooltip="Быстро изменить имя и девиз"><i class="fa-solid fa-pen"></i></a>` : ""}
+      </div>
     </div>
     ${D.protDynEdit && isGM ? `<form class="px-dyn-form" data-pform="dyn">
       <label class="sx-fld"><span>Имя династии</span><input type="text" name="name" value="${esc(dyn)}" placeholder="напр. Фон Валанциус"/></label>
@@ -270,7 +274,7 @@ export function renderProtectorateView(D, atlasData) {
   </main>`;
 
   const right = renderProtectorateRightColumn({
-    D, snap, isGM, contracts, otherCosts, regions, dynasties, wAge, wOri
+    D, snap, isGM, dynName: dyn, crest, motto, contracts, otherCosts, regions, dynasties, wAge, wOri
   });
 
   return `<div class="px">${left}${center}${right}</div>`;

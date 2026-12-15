@@ -4,7 +4,9 @@
 import { RESOURCE_TYPES } from "../../constants/star-system.mjs";
 import {
   CYCLE_DAYS_DEFAULT, WARRANT_AGES, WARRANT_ORIGINS, WARRANT_PRIVILEGES, WARRANT_OBLIGATIONS,
-  DYNASTY_EDICTS, defaultEdicts, defaultProtectorateState,
+  DYNASTY_EDICTS, defaultEdicts, defaultProtectorateState, defaultDynastyState,
+  DYNASTY_RENOWN, DYNASTY_CREEDS, DYNASTY_LEGACY_KINDS,
+  LINEAGE_STATUSES, HEIRLOOM_CATEGORIES, HEIRLOOM_STATUSES,
   clampStanding, diplomacyBandFor
 } from "../../constants/protectorate.mjs";
 
@@ -104,6 +106,68 @@ export function normalizeProtectorateState(raw = null) {
     ? [...new Set(raw.excludedShips.map(x => String(x || "").trim()).filter(Boolean))]
     : [];
 
+  const rawDyn = (raw.dynasty && typeof raw.dynasty === "object") ? raw.dynasty : {};
+  const dynBase = defaultDynastyState();
+  const legacies = Array.isArray(rawDyn.legacies)
+    ? rawDyn.legacies.filter(x => x && typeof x === "object").slice(0, 60).map(x => ({
+        id: String(x.id || rid()),
+        kind: DYNASTY_LEGACY_KINDS[x.kind] ? x.kind : "origin",
+        title: String(x.title || "Веха Наследия").trim().slice(0, 140) || "Веха Наследия",
+        era: String(x.era || "").trim().slice(0, 80),
+        desc: String(x.desc || "").slice(0, 2000),
+        gmNote: String(x.gmNote || "").slice(0, 1200),
+        active: x.active !== false,
+        pfMod: clamp(Math.round(Number(x.pfMod) || 0), -10, 10),
+        orderDrift: clamp(Math.round(Number(x.orderDrift) || 0), -10, 10),
+        defBonus: clamp(Math.round(Number(x.defBonus) || 0), -30, 30),
+        surveyBonus: clamp(Math.round(Number(x.surveyBonus) || 0), -20, 30),
+        scrutiny: clamp(Math.round(Number(x.scrutiny) || 0), 0, 5),
+        raidRisk: clamp(Math.round(Number(x.raidRisk) || 0), 0, 5)
+      }))
+    : [];
+  const lineage = Array.isArray(rawDyn.lineage)
+    ? rawDyn.lineage.filter(x => x && typeof x === "object").slice(0, 60).map(x => ({
+        id: String(x.id || rid()),
+        name: String(x.name || "Представитель Дома").trim().slice(0, 120) || "Представитель Дома",
+        title: String(x.title || "").trim().slice(0, 100),
+        epithet: String(x.epithet || "").trim().slice(0, 120),
+        years: String(x.years || "").trim().slice(0, 80),
+        status: LINEAGE_STATUSES[x.status] ? x.status : "deceased",
+        img: String(x.img || "").trim().slice(0, 1024),
+        note: String(x.note || "").slice(0, 1600),
+        gmNote: String(x.gmNote || "").slice(0, 1200)
+      }))
+    : [];
+  const heirlooms = Array.isArray(rawDyn.heirlooms)
+    ? rawDyn.heirlooms.filter(x => x && typeof x === "object").slice(0, 60).map(x => ({
+        id: String(x.id || rid()),
+        name: String(x.name || "Реликвия Дома").trim().slice(0, 140) || "Реликвия Дома",
+        category: HEIRLOOM_CATEGORIES[x.category] ? x.category : "relic",
+        status: HEIRLOOM_STATUSES[x.status] ? x.status : "held",
+        holder: String(x.holder || "").trim().slice(0, 120),
+        img: String(x.img || "").trim().slice(0, 1024),
+        pfMod: clamp(Math.round(Number(x.pfMod) || 0), -5, 10),
+        desc: String(x.desc || "").slice(0, 2000),
+        gmNote: String(x.gmNote || "").slice(0, 1200)
+      }))
+    : [];
+  const dynasty = {
+    ...dynBase,
+    founded: String(rawDyn.founded || "").trim().slice(0, 120),
+    homeworld: String(rawDyn.homeworld || "").trim().slice(0, 120),
+    founder: String(rawDyn.founder || "").trim().slice(0, 120),
+    currentHead: String(rawDyn.currentHead || "").trim().slice(0, 120),
+    heir: String(rawDyn.heir || "").trim().slice(0, 120),
+    flagship: String(rawDyn.flagship || "").trim().slice(0, 140),
+    renown: DYNASTY_RENOWN[rawDyn.renown] ? rawDyn.renown : dynBase.renown,
+    creed: DYNASTY_CREEDS[rawDyn.creed] ? rawDyn.creed : dynBase.creed,
+    history: String(rawDyn.history || "").slice(0, 6000),
+    gmSecrets: String(rawDyn.gmSecrets || "").slice(0, 4000),
+    legacies,
+    lineage,
+    heirlooms
+  };
+
   const st = {
     ...base,
     ...raw,
@@ -115,6 +179,7 @@ export function normalizeProtectorateState(raw = null) {
       privileges: Array.isArray(raw.warrant?.privileges) ? [...new Set(raw.warrant.privileges)].filter(k => WARRANT_PRIVILEGES[k]) : [...base.warrant.privileges],
       obligations: Array.isArray(raw.warrant?.obligations) ? [...new Set(raw.warrant.obligations)].filter(k => WARRANT_OBLIGATIONS[k]) : [...base.warrant.obligations]
     },
+    dynasty,
     pf: { ...base.pf, ...(raw.pf || {}) },
     edicts: { ...defaultEdicts(), ...(raw.edicts || {}) },
     stockpile: { ...base.stockpile, ...(raw.stockpile || {}) },
@@ -158,6 +223,7 @@ export function collectEdictModifiers(state) {
     defBonus: origin.defBonus || 0,
     pfMod: 0,
     diplomacyPfMod: 0,
+    dynastyPfMod: 0,
     scrutiny: origin.scrutiny || 0,
     raidRisk: 0,
     surveyBonus: 0,
@@ -224,6 +290,31 @@ export function collectEdictModifiers(state) {
     if (dip.raidRisk) mods.raidRisk += dip.raidRisk;
     if (dip.scrutiny) mods.scrutiny += dip.scrutiny;
     if (bandFx.contractBonus) mods.contractBonus += bandFx.contractBonus;
+  }
+
+  // Наследие Династии: путь/этос, активные вехи наследия и реликвии в сокровищнице/при Владыке
+  const creedFx = DYNASTY_CREEDS[st.dynasty?.creed]?.fx || {};
+  if (creedFx.pfMod) mods.dynastyPfMod += creedFx.pfMod;
+  if (creedFx.orderDrift) mods.orderDrift += creedFx.orderDrift;
+  if (creedFx.orderBaseMod) mods.orderBaseMod += creedFx.orderBaseMod;
+  if (creedFx.defBonus) mods.defBonus += creedFx.defBonus;
+  if (creedFx.surveyBonus) mods.surveyBonus += creedFx.surveyBonus;
+  if (creedFx.scrutiny) mods.scrutiny += creedFx.scrutiny;
+  if (creedFx.contractBonus) mods.contractBonus += creedFx.contractBonus;
+
+  for (const leg of (st.dynasty?.legacies || [])) {
+    if (leg.active === false) continue;
+    if (leg.pfMod) mods.dynastyPfMod += leg.pfMod;
+    if (leg.orderDrift) mods.orderDrift += leg.orderDrift;
+    if (leg.defBonus) mods.defBonus += leg.defBonus;
+    if (leg.surveyBonus) mods.surveyBonus += leg.surveyBonus;
+    if (leg.scrutiny) mods.scrutiny += leg.scrutiny;
+    if (leg.raidRisk) mods.raidRisk += leg.raidRisk;
+  }
+  for (const hr of (st.dynasty?.heirlooms || [])) {
+    const hst = HEIRLOOM_STATUSES[hr.status] || HEIRLOOM_STATUSES.held;
+    if (!hst.active) continue;
+    if (hr.pfMod) mods.dynastyPfMod += hr.pfMod;
   }
 
   mods.titheMul = Math.max(0.25, mods.titheMul);

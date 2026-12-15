@@ -4,7 +4,8 @@
 import { RESOURCE_TYPES } from "../../constants/star-system.mjs";
 import {
   WARRANT_AGES, pickProtectorateEvent, CONTRACT_STYLES, CONTRACT_STATUSES, clampStanding,
-  defaultProtectorateState
+  defaultProtectorateState, DYNASTY_RENOWN, DYNASTY_CREEDS, DYNASTY_LEGACY_KINDS,
+  LINEAGE_STATUSES, HEIRLOOM_CATEGORIES, HEIRLOOM_STATUSES
 } from "../../constants/protectorate.mjs";
 import { WhDialog } from "../../helpers/dialog.mjs";
 import { esc } from "../../helpers/html.mjs";
@@ -34,6 +35,12 @@ import {
   openCustomEventDialog,
   postLoreCardToChat
 } from "./dialogs-lore.mjs";
+import {
+  openDynastyProfileDialog,
+  openDynastyLegacyDialog,
+  openDynastyLineageDialog,
+  openDynastyHeirloomDialog
+} from "./dialogs-dynasty.mjs";
 
 export async function handleProtectorateAction(act, btn, D, hooks) {
   const { render, openMapSystem, atlasData } = hooks;
@@ -562,6 +569,182 @@ export async function handleProtectorateAction(act, btn, D, hooks) {
         title: h.eventTitle || `Цикл #${h.cycle}`,
         subtitle: [h.dateLabel, `Цикл #${h.cycle}`, h.crisisTarget].filter(Boolean).join(" · "),
         bodyHtml: h.note ? `<div style="white-space:pre-wrap">${esc(h.note)}</div>` : ""
+      });
+      return;
+    }
+    case "dyn-profile-edit": {
+      if (!isGM) return;
+      openDynastyProfileDialog({ onSave: render });
+      return;
+    }
+    case "dyn-chronicle-chat": {
+      if (!isGM) return;
+      const st = getProtectorateState();
+      const d = st.dynasty || {};
+      const dynName = game.settings.get(NS, "playerDynasty") || "Династия Вольного Торговца";
+      const motto = game.settings.get(NS, "dynastyMotto") || "";
+      const ren = DYNASTY_RENOWN[d.renown] || DYNASTY_RENOWN.respected;
+      const crd = DYNASTY_CREEDS[d.creed] || DYNASTY_CREEDS.none;
+      const facts = [
+        d.founded ? `<b>Основана:</b> ${esc(d.founded)}` : "",
+        d.homeworld ? `<b>Родовой мир:</b> ${esc(d.homeworld)}` : "",
+        d.founder ? `<b>Основатель:</b> ${esc(d.founder)}` : "",
+        d.currentHead ? `<b>Лорд-Капитан:</b> ${esc(d.currentHead)}` : "",
+        d.heir ? `<b>Наследник:</b> ${esc(d.heir)}` : "",
+        d.flagship ? `<b>Флагман:</b> ${esc(d.flagship)}` : ""
+      ].filter(Boolean);
+      await postLoreCardToChat({
+        icon: "fa-crown",
+        heading: "Хроника Династии",
+        title: dynName,
+        subtitle: [motto ? `«${motto}»` : "", crd.key !== "none" ? crd.label : ""].filter(Boolean).join(" · "),
+        badge: ren.label,
+        badgeColor: ren.color,
+        bodyHtml: `${facts.length ? `<div style="margin-bottom:5px">${facts.join(" · ")}</div>` : ""}${d.history ? `<div style="white-space:pre-wrap">${esc(d.history)}</div>` : ""}`
+      });
+      return;
+    }
+    case "dyn-legacy-add": {
+      if (!isGM) return;
+      openDynastyLegacyDialog(null, { onSave: render });
+      return;
+    }
+    case "dyn-legacy-edit": {
+      if (!isGM) return;
+      const st = getProtectorateState();
+      const leg = (st.dynasty?.legacies || []).find(x => x.id === btn.dataset.id);
+      if (leg) openDynastyLegacyDialog(leg, { onSave: render });
+      return;
+    }
+    case "dyn-legacy-toggle": {
+      if (!isGM) return;
+      const st = getProtectorateState();
+      const leg = (st.dynasty?.legacies || []).find(x => x.id === btn.dataset.id);
+      if (!leg) return;
+      leg.active = leg.active === false;
+      await saveProtectorateState(st);
+      render(); return;
+    }
+    case "dyn-legacy-del": {
+      if (!isGM) return;
+      const st = getProtectorateState();
+      const leg = (st.dynasty?.legacies || []).find(x => x.id === btn.dataset.id);
+      if (!leg) return;
+      const ok = await WhDialog.confirm({ title: `Удалить веху «${leg.title}»?`, content: `<p>Убрать запись Наследия <b>«${esc(leg.title)}»</b> из хроник Династии?</p>` });
+      if (!ok) return;
+      st.dynasty.legacies = (st.dynasty.legacies || []).filter(x => x.id !== btn.dataset.id);
+      await saveProtectorateState(st);
+      render(); return;
+    }
+    case "dyn-legacy-chat": {
+      if (!isGM) return;
+      const st = getProtectorateState();
+      const leg = (st.dynasty?.legacies || []).find(x => x.id === btn.dataset.id);
+      if (!leg) return;
+      const kd = DYNASTY_LEGACY_KINDS[leg.kind] || DYNASTY_LEGACY_KINDS.origin;
+      await postLoreCardToChat({
+        icon: kd.icon,
+        heading: "Наследие Династии",
+        title: leg.title,
+        subtitle: [kd.label, leg.era].filter(Boolean).join(" · "),
+        badge: leg.active === false ? "Угасло" : kd.label,
+        badgeColor: kd.color,
+        bodyHtml: leg.desc ? `<div style="white-space:pre-wrap">${esc(leg.desc)}</div>` : ""
+      });
+      return;
+    }
+    case "dyn-lineage-add": {
+      if (!isGM) return;
+      openDynastyLineageDialog(null, { onSave: render });
+      return;
+    }
+    case "dyn-lineage-edit": {
+      if (!isGM) return;
+      const st = getProtectorateState();
+      const m = (st.dynasty?.lineage || []).find(x => x.id === btn.dataset.id);
+      if (m) openDynastyLineageDialog(m, { onSave: render });
+      return;
+    }
+    case "dyn-lineage-move": {
+      if (!isGM) return;
+      const st = getProtectorateState();
+      const list = Array.isArray(st.dynasty?.lineage) ? [...st.dynasty.lineage] : [];
+      const idx = list.findIndex(x => x.id === btn.dataset.id);
+      const step = Number(btn.dataset.d) || 0;
+      const nxt = idx + step;
+      if (idx < 0 || nxt < 0 || nxt >= list.length) return;
+      [list[idx], list[nxt]] = [list[nxt], list[idx]];
+      st.dynasty.lineage = list;
+      await saveProtectorateState(st);
+      render(); return;
+    }
+    case "dyn-lineage-del": {
+      if (!isGM) return;
+      const st = getProtectorateState();
+      const m = (st.dynasty?.lineage || []).find(x => x.id === btn.dataset.id);
+      if (!m) return;
+      const ok = await WhDialog.confirm({ title: `Удалить «${m.name}» из родословной?`, content: `<p>Убрать запись <b>${esc(m.name)}</b> из Линии Крови Династии?</p>` });
+      if (!ok) return;
+      st.dynasty.lineage = (st.dynasty.lineage || []).filter(x => x.id !== btn.dataset.id);
+      await saveProtectorateState(st);
+      render(); return;
+    }
+    case "dyn-lineage-chat": {
+      if (!isGM) return;
+      const st = getProtectorateState();
+      const m = (st.dynasty?.lineage || []).find(x => x.id === btn.dataset.id);
+      if (!m) return;
+      const stDef = LINEAGE_STATUSES[m.status] || LINEAGE_STATUSES.deceased;
+      await postLoreCardToChat({
+        icon: stDef.icon,
+        heading: "Родословная Династии",
+        title: `${m.name}${m.epithet ? ` ${m.epithet}` : ""}`,
+        subtitle: [m.title, m.years].filter(Boolean).join(" · "),
+        badge: stDef.label,
+        badgeColor: stDef.color,
+        bodyHtml: m.note ? `<div style="white-space:pre-wrap">${esc(m.note)}</div>` : ""
+      });
+      return;
+    }
+    case "dyn-heirloom-add": {
+      if (!isGM) return;
+      openDynastyHeirloomDialog(null, { onSave: render });
+      return;
+    }
+    case "dyn-heirloom-edit": {
+      if (!isGM) return;
+      const st = getProtectorateState();
+      const hr = (st.dynasty?.heirlooms || []).find(x => x.id === btn.dataset.id);
+      if (hr) openDynastyHeirloomDialog(hr, { onSave: render });
+      return;
+    }
+    case "dyn-heirloom-del": {
+      if (!isGM) return;
+      const st = getProtectorateState();
+      const hr = (st.dynasty?.heirlooms || []).find(x => x.id === btn.dataset.id);
+      if (!hr) return;
+      const ok = await WhDialog.confirm({ title: `Удалить реликвию «${hr.name}»?`, content: `<p>Убрать <b>«${esc(hr.name)}»</b> из сокровищницы Династии?</p>` });
+      if (!ok) return;
+      st.dynasty.heirlooms = (st.dynasty.heirlooms || []).filter(x => x.id !== btn.dataset.id);
+      await saveProtectorateState(st);
+      render(); return;
+    }
+    case "dyn-heirloom-chat": {
+      if (!isGM) return;
+      const st = getProtectorateState();
+      const hr = (st.dynasty?.heirlooms || []).find(x => x.id === btn.dataset.id);
+      if (!hr) return;
+      const cat = HEIRLOOM_CATEGORIES[hr.category] || HEIRLOOM_CATEGORIES.relic;
+      const hst = HEIRLOOM_STATUSES[hr.status] || HEIRLOOM_STATUSES.held;
+      await postLoreCardToChat({
+        icon: cat.icon,
+        heading: "Сокровищница Династии",
+        title: hr.name,
+        subtitle: [cat.label, hr.holder].filter(Boolean).join(" · "),
+        badge: hst.label,
+        badgeColor: hst.color,
+        bodyHtml: hr.desc ? `<div style="white-space:pre-wrap">${esc(hr.desc)}</div>` : "",
+        footerHtml: hr.pfMod ? `Влияние на Фактор Прибыли: <b>${hr.pfMod > 0 ? "+" : ""}${hr.pfMod}</b>${hst.active ? "" : " (неактивно)"}` : ""
       });
       return;
     }

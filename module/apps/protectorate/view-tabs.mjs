@@ -12,6 +12,7 @@ import { esc, ixSec, ixNote } from "../sector-ix.mjs";
 import { RES_KEYS } from "./state.mjs";
 import { computeShipResupplyCost, computeShipRepairCost } from "./cycle-math.mjs";
 import { fmtCost, costChipsHtml } from "./dialogs.mjs";
+import { renderDynastyTab } from "./view-dynasty.mjs";
 
 const STAR_COLOR = {
   yellowDwarf: "#e9c46a", orangeDwarf: "#e09a52", redDwarf: "#c8553d", whiteStar: "#e8e2d0",
@@ -21,7 +22,7 @@ const STAR_COLOR = {
 };
 export const starIco = (cls) => `<span class="ix-star" style="--c:${STAR_COLOR[cls] || "#e9c46a"}"><i></i></span>`;
 
-export function renderProtectorateRightColumn({ D, snap, isGM, contracts, otherCosts, regions, dynasties, wAge, wOri }) {
+export function renderProtectorateRightColumn({ D, snap, isGM, dynName = "", crest = "", motto = "", contracts, otherCosts, regions, dynasties, wAge, wOri }) {
   const st = snap.state;
   const maxBar = Math.max(1, ...RES_KEYS.flatMap(k => [snap.income[k] || 0, snap.expense[k] || 0]));
   const balGrp = (grp, title) => {
@@ -270,7 +271,7 @@ export function renderProtectorateRightColumn({ D, snap, isGM, contracts, otherC
   const tabRules = `
     ${ixSec("Книга Власти — краткий свод", `
       <p class="px-p"><b>Стратегический цикл</b> длится <b>90 суток</b>. В конце цикла нетто-профицит пополняет <b>Склады</b>, продвигаются очереди строительства, пересчитывается <b>Порядок</b> и бросается <b>1d100 Событие</b>.</p>
-      <p class="px-p"><b>Фактор Прибыли (ФП)</b> складывается из Патента, накопленных сделок, развитых миров и особых построек, линий снабжения, профицита, Указов, <b>Дипломатии</b> и <b>Хартий</b>, за вычетом критического дефицита и временного сжигания ФП.</p>
+      <p class="px-p"><b>Фактор Прибыли (ФП)</b> складывается из Патента, <b>Наследия и Реликвий Династии</b>, накопленных сделок, развитых миров и особых построек, линий снабжения, профицита, Указов, <b>Дипломатии</b> и <b>Хартий</b>, за вычетом критического дефицита и временного сжигания ФП.</p>
       <div class="px-f">Профиль мира: класс планеты, среда (Океан/Джунгли/Мир смерти/Лёд), гравитация, атмосфера и черты системы напрямую меняют выпуск, Оборону, Порядок и лимит построек!</div>
       <div class="px-f">Линии снабжения: Столица/Надёжная 100% · Опасный 85% · Отрезан 60% · Блокада 25%</div>
       <div class="px-f">Порядок: 85+ Процветание (×1.15) · 60–84 Стаб. (×1.0) · 35–59 Брожение (×0.85) · 15–34 Волнения (×0.65) · 0–14 Мятеж (×0.35)</div>
@@ -310,8 +311,12 @@ export function renderProtectorateRightColumn({ D, snap, isGM, contracts, otherC
         <button type="button" class="bad" data-pact="prot-delete" data-tooltip="Полностью очистить все владения, контракты, дипломатию, склады и отключить Протекторат"><i class="fa-solid fa-trash-can"></i>Удалить Протекторат</button>
       </div>`)}` : null;
 
+  const tabDynasty = renderDynastyTab({ snap, isGM, dynName, crest, motto });
+  const dynBadgeCount = (st.dynasty?.legacies?.length || 0) + (st.dynasty?.heirlooms?.length || 0) || null;
+
   const rTabs = [
     { key: "bal",       label: "Баланс",   icon: "fa-scale-balanced", count: snap.deficits.length || null, html: tabBal },
+    { key: "dynasty",   label: "Династия", icon: "fa-crown",          count: dynBadgeCount, html: tabDynasty },
     { key: "warrant",   label: "Патент",   icon: "fa-scroll",         html: tabWarrant },
     { key: "diplomacy", label: "Договоры", icon: "fa-file-signature", count: (st.diplomacy?.length || 0) + contracts.length || null, html: tabDiplomacy },
     { key: "fleet",     label: "Флот",     icon: "fa-rocket",         count: snap.fleet.length || null, html: tabFleet },

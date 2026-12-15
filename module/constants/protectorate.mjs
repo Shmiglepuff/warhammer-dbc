@@ -4,6 +4,13 @@
 //  движком и консолью Протектората и полностью покрывается unit-тестами.
 // ════════════════════════════════════════════════════════════════════════
 
+import { defaultDynastyState } from "./protectorate-dynasty.mjs";
+
+export {
+  DYNASTY_RENOWN, DYNASTY_CREEDS, DYNASTY_LEGACY_KINDS, DYNASTY_LEGACY_PRESETS,
+  LINEAGE_STATUSES, HEIRLOOM_CATEGORIES, HEIRLOOM_STATUSES, defaultDynastyState
+} from "./protectorate-dynasty.mjs";
+
 export const CYCLE_DAYS_DEFAULT = 90;
 
 // ── 1. Патент Вольного Торговца (Warrant of Trade) ───────────────────────
@@ -409,6 +416,7 @@ export function defaultProtectorateState() {
       obligations: [],
       notes: ""
     },
+    dynasty: defaultDynastyState(),
     pf: {
       earned: 0,
       tempBurn: 0,
