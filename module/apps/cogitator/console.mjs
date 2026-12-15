@@ -6,6 +6,7 @@ import { HACK_GAME_TYPES } from "../../constants/hacking-minigames.mjs";
 import { WhAppBase } from "../../sheets/v2/legacy-app.mjs";
 import {
   NS, FLAG, secLabel, defaultCogitator,
+  normalizePageFolders, buildPageTreeRows, buildFolderSelectOptions, getFolderPathLabel,
   userQualifiesBinary, canEditCogitator, getCogOwnerIds, buildOwnerOwnershipPatch,
   pageCommands, extractInlineLinkTargets,
   getCog, isCog, _consoles, refreshCogManager
@@ -83,6 +84,7 @@ export class CogitatorConsole extends WhAppBase {
     this.editTab = "pages";
     this.currentPageId = null;
     this.selectedPageId = null;
+    this._collapsedFolders = new Set();
     this.draft = null;
     this.draftPrivate = false;
     this.cmdMsg = "";
@@ -113,6 +115,9 @@ export class CogitatorConsole extends WhAppBase {
     this._stopLockTimer();
     this._stopScrap();
     this.draft = foundry.utils.deepClone(getCog(this.journal)) || defaultCogitator();
+    this.draft.folders = Array.isArray(this.draft.folders) ? this.draft.folders : [];
+    normalizePageFolders(this.draft);
+    this._collapsedFolders = new Set();
     const normOwners = getCogOwnerIds(this.draft);
     this.draft.ownerUserIds = normOwners;
     this.draft.ownerUserId = normOwners[0] || "";
@@ -251,8 +256,18 @@ export class CogitatorConsole extends WhAppBase {
 
     if (this.mode === "edit") {
       const d = this.draft;
+      normalizePageFolders(d);
       const page = this._page(d, this.selectedPageId);
       this.selectedPageId = page?.id || null;
+      const treeRows = buildPageTreeRows(d, { selectedPageId: this.selectedPageId, collapsedIds: this._collapsedFolders });
+      const curFolderId = page?.folderId || "";
+      const folderOptions = buildFolderSelectOptions(d.folders).map(o => ({ ...o, selected: o.id === curFolderId }));
+      const hasFolders = d.folders.length > 0;
+      const allCollapsed = hasFolders && d.folders.every(f => this._collapsedFolders.has(f.id));
+      const pageOptions = d.pages.map(pp => {
+        const fp = getFolderPathLabel(d.folders, pp.folderId);
+        return { id: pp.id, name: fp ? `${fp} / ${pp.name}` : pp.name };
+      });
       const acc = d.binaryAccess ||= { techpriest: true, users: [] };
       const ownerIds = getCogOwnerIds(d);
       const ownerSet = new Set(ownerIds);
@@ -294,9 +309,14 @@ export class CogitatorConsole extends WhAppBase {
         players: game.users.filter(u => !u.isGM).map(u => ({ id: u.id, name: u.name, allowed: (acc.users || []).includes(u.id) })),
         startPage: d.startPage,
         pagesCount: d.pages.length,
+        foldersCount: d.folders.length,
+        hasFolders,
+        allCollapsed,
         canDeletePage: d.pages.length > 1,
+        treeRows,
+        folderOptions,
         pages: d.pages.map((p, i) => ({
-          id: p.id, name: p.name, selected: p.id === this.selectedPageId,
+          id: p.id, name: p.name, folderId: p.folderId || "", selected: p.id === this.selectedPageId,
           isStart: p.id === d.startPage,
           hasInput: !!p.input,
           actionsCount: (p.actions || []).length,
@@ -305,6 +325,7 @@ export class CogitatorConsole extends WhAppBase {
         })),
         page: page ? {
           ...page,
+          folderId: page.folderId || "",
           isStart: page.id === d.startPage,
           inputMode: resolvedInputMode,
           prompt: page.prompt ?? "ВВЕДИТЕ КОМАНДУ:",
@@ -316,10 +337,10 @@ export class CogitatorConsole extends WhAppBase {
             locked: !!a.locked, onLabel: a.onLabel || "ВКЛ", offLabel: a.offLabel || "ВЫКЛ",
             text: a.text || "", isToggleLike: a.type !== "clue"
           })),
-          pageOptions: d.pages.map(pp => ({ id: pp.id, name: pp.name }))
+          pageOptions
         } : null,
         previewStyle: buildCogStyle(d, null),
-        pageOptions: d.pages.map(pp => ({ id: pp.id, name: pp.name }))
+        pageOptions
       };
     }
 
@@ -627,6 +648,7 @@ export class CogitatorConsole extends WhAppBase {
     if (!j || !canEditCogitator(j)) return;
     this._saving = true;
     try {
+      normalizePageFolders(this.draft);
       const prevOwners = getCogOwnerIds(getCog(j));
       const nextOwners = getCogOwnerIds(this.draft);
       this.draft.ownerUserIds = nextOwners;

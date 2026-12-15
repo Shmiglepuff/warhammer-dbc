@@ -16,20 +16,33 @@
   <div class="cge-body">
     {{#if isPagesTab}}
     <div class="cge-pages-split">
-      <aside class="cge-sidebar" aria-label="Список страниц">
-        <div class="cge-side-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="text" class="cog-b-pagefilter" placeholder="Поиск страницы…" spellcheck="false"/></div>
+      <aside class="cge-sidebar" aria-label="Список страниц и папок">
+        <div class="cge-side-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="text" class="cog-b-pagefilter" placeholder="Поиск страницы или папки…" spellcheck="false"/>{{#if hasFolders}}<button type="button" class="cg-raw cge-colall" data-act="toggle-all-folders" title="{{#if allCollapsed}}Развернуть все папки{{else}}Свернуть все папки{{/if}}"><i class="fa-solid {{#if allCollapsed}}fa-angles-down{{else}}fa-angles-up{{/if}}"></i></button>{{/if}}</div>
+        {{#if hasFolders}}<div class="cge-root-drop" data-drop-folder=""><i class="fa-solid fa-level-up-alt" aria-hidden="true"></i><span>Перетащите сюда — в корень</span></div>{{/if}}
         <div class="cge-pagelist">
-          {{#each pages as |p|}}
-          <div class="cge-pageitem {{#if p.selected}}on{{/if}}" data-pagerow="{{p.id}}">
-            <button type="button" class="cg-raw cge-pagesel" data-selpage="{{p.id}}" title="{{p.name}}">{{#if p.isStart}}<i class="fa-solid fa-star cge-star" title="Стартовая страница"></i>{{else}}<i class="fa-regular fa-file-lines cge-fdoc"></i>{{/if}}<span class="cge-pagename">{{p.name}}</span>{{#if p.hasInput}}<i class="fa-solid fa-book-journal-whills cge-pflag" title="Страница-дневник"></i>{{/if}}{{#if p.actionsCount}}<span class="cge-pcnt" title="Интерактивных действий: {{p.actionsCount}}">{{p.actionsCount}}</span>{{/if}}</button>
-            <div class="cge-pmoves">
-              <button type="button" class="cg-raw cge-pmv" data-moveup="{{p.id}}" title="Выше" {{#if p.isFirst}}disabled{{/if}}><i class="fa-solid fa-chevron-up"></i></button>
-              <button type="button" class="cg-raw cge-pmv" data-movedown="{{p.id}}" title="Ниже" {{#if p.isLast}}disabled{{/if}}><i class="fa-solid fa-chevron-down"></i></button>
+          {{#each treeRows as |row|}}
+          {{#if row.isFolder}}
+          <div class="cge-folderitem {{#if row.collapsed}}is-col{{/if}} {{#if row.hiddenByCollapse}}is-hidden-col{{/if}}" data-folderrow="{{row.id}}" data-drop-folder="{{row.id}}" data-ancestors="{{row.ancestors}}" data-search="{{row.searchText}}" style="--cge-depth:{{row.depth}};" draggable="true" data-drag-kind="folder" data-drag-id="{{row.id}}">
+            <button type="button" class="cg-raw cge-foldsel" data-toggle-folder="{{row.id}}" title="{{row.pathLabel}} (2× клик — переименовать)"><i class="fa-solid {{#if row.collapsed}}fa-caret-right{{else}}fa-caret-down{{/if}} cge-fcar"></i><i class="fa-solid {{#if row.collapsed}}fa-folder{{else}}fa-folder-open{{/if}} cge-fico"></i><span class="cge-foldname">{{row.name}}</span><em class="cge-fcnt">{{row.totalPages}}</em></button>
+            <div class="cge-factions">
+              <button type="button" class="cg-raw cge-fact" data-addpage-in="{{row.id}}" title="Новая страница в этой папке"><i class="fa-solid fa-file-circle-plus"></i></button>
+              {{#if row.canAddSub}}<button type="button" class="cg-raw cge-fact" data-addsub="{{row.id}}" title="Создать подпапку"><i class="fa-solid fa-folder-plus"></i></button>{{/if}}
+              <button type="button" class="cg-raw cge-fact" data-renfolder="{{row.id}}" title="Настроить / переименовать папку"><i class="fa-solid fa-pen"></i></button>
+              <button type="button" class="cg-raw cge-fact del" data-delfolder="{{row.id}}" title="Удалить папку (содержимое перенесётся выше)"><i class="fa-solid fa-trash"></i></button>
             </div>
           </div>
+          {{else}}
+          <div class="cge-pageitem {{#if row.selected}}on{{/if}} {{#if row.hiddenByCollapse}}is-hidden-col{{/if}}" data-pagerow="{{row.id}}" data-folder="{{row.folderId}}" data-ancestors="{{row.ancestors}}" data-search="{{row.searchText}}" style="--cge-depth:{{row.depth}};" draggable="true" data-drag-kind="page" data-drag-id="{{row.id}}">
+            <button type="button" class="cg-raw cge-pagesel" data-selpage="{{row.id}}" title="{{row.pathLabel}}">{{#if row.isStart}}<i class="fa-solid fa-star cge-star" title="Стартовая страница"></i>{{else}}<i class="fa-regular fa-file-lines cge-fdoc"></i>{{/if}}<span class="cge-pagename">{{row.name}}</span>{{#if row.hasInput}}<i class="fa-solid fa-book-journal-whills cge-pflag" title="Страница-дневник"></i>{{/if}}{{#if row.actionsCount}}<span class="cge-pcnt" title="Интерактивных действий: {{row.actionsCount}}">{{row.actionsCount}}</span>{{/if}}</button>
+            <div class="cge-pmoves"><button type="button" class="cg-raw cge-pmv" data-moveup="{{row.id}}" title="Выше" {{#if row.isFirst}}disabled{{/if}}><i class="fa-solid fa-chevron-up"></i></button><button type="button" class="cg-raw cge-pmv" data-movedown="{{row.id}}" title="Ниже" {{#if row.isLast}}disabled{{/if}}><i class="fa-solid fa-chevron-down"></i></button></div>
+          </div>
+          {{/if}}
           {{/each}}
         </div>
-        <button type="button" data-act="addpage" class="cg-raw cge-addpage"><i class="fa-solid fa-plus"></i> Новая страница</button>
+        <div class="cge-side-foot">
+          <button type="button" data-act="addpage" class="cg-raw cge-addpage"><i class="fa-solid fa-plus"></i> Страница</button>
+          <button type="button" data-act="addfolder" class="cg-raw cge-addfolder" title="Создать папку или подпапку"><i class="fa-solid fa-folder-plus"></i> Папка</button>
+        </div>
       </aside>
 
       <section class="cge-editor">
@@ -37,6 +50,7 @@
         <div class="cge-page-head">
           <label class="cge-field"><span>Имя в списке</span><input type="text" name="page-name" value="{{page.name}}" placeholder="Название раздела…"/></label>
           <label class="cge-field"><span>Заголовок шапки</span><input type="text" name="page-title" value="{{page.title}}" placeholder="ЗАГОЛОВОК"/></label>
+          <label class="cge-field"><span>Папка</span><select name="page-folder"><option value="" {{#unless page.folderId}}selected{{/unless}}>— Корень —</option>{{#each folderOptions as |fo|}}<option value="{{fo.id}}" {{#if fo.selected}}selected{{/if}}>{{fo.pathLabel}}</option>{{/each}}</select></label>
           <div class="cge-page-tools">
             <button type="button" class="cg-raw cge-toolbtn {{#if page.isStart}}on{{/if}}" data-act="setstart" title="{{#if page.isStart}}Это стартовая страница{{else}}Сделать стартовой страницей{{/if}}"><i class="fa-solid fa-star"></i></button>
             <button type="button" class="cg-raw cge-toolbtn del" data-act="delpage" title="Удалить эту страницу" {{#unless canDeletePage}}disabled{{/unless}}><i class="fa-solid fa-trash"></i></button>

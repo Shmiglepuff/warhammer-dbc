@@ -1095,7 +1095,7 @@ html .application.wh-cogterm .cge-pages-split {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: 224px minmax(0, 1fr);
+  grid-template-columns: 256px minmax(0, 1fr);
   overflow: hidden;
 }
 
@@ -1137,6 +1137,52 @@ html .application.wh-cogterm .cge-side-search input {
   font-size: 12px !important;
 }
 
+html .application.wh-cogterm .cge-colall {
+  flex: none;
+  width: 22px !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  display: grid !important;
+  place-items: center !important;
+  border: none !important;
+  background: transparent !important;
+  color: var(--cs-muted) !important;
+  font-size: 10.5px !important;
+  cursor: pointer;
+}
+html .application.wh-cogterm .cge-colall:hover { color: var(--cs-rim-hi) !important; }
+
+html .application.wh-cogterm .cge-root-drop {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border: 1px dashed color-mix(in srgb, var(--cs-rim) 34%, transparent);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--cs-bg-0) 68%, transparent);
+  color: var(--cs-muted);
+  font-size: 10.5px;
+  opacity: 0.72;
+  transition: opacity 0.14s ease, border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+html .application.wh-cogterm .cge-sidebar.is-dnd .cge-root-drop {
+  opacity: 1;
+  border-color: color-mix(in srgb, var(--cs-rim-hi) 68%, transparent);
+  color: var(--cs-rim-hi);
+}
+html .application.wh-cogterm .cge-root-drop.drop-hover {
+  opacity: 1;
+  border-style: solid;
+  border-color: var(--cs-acc);
+  background: color-mix(in srgb, var(--cs-acc) 18%, var(--cs-bg-0));
+  color: #ffffff;
+  box-shadow: 0 0 8px var(--cs-glow);
+}
+
 html .application.wh-cogterm .cge-pagelist {
   flex: 1 1 auto;
   min-height: 0;
@@ -1147,11 +1193,110 @@ html .application.wh-cogterm .cge-pagelist {
   padding-right: 2px;
 }
 
+html .application.wh-cogterm .cge-folderitem {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px;
+  margin-left: calc(var(--cge-depth, 0) * 12px);
+  padding: 2px 4px;
+  border: 1px solid color-mix(in srgb, var(--cs-rim) 44%, #000);
+  border-left: 2px solid var(--cs-rim);
+  border-radius: 2px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--cs-rim) 14%, var(--cs-bg-0)), color-mix(in srgb, var(--cs-bg-0) 86%, transparent));
+  transition: border-color 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
+}
+html .application.wh-cogterm .cge-folderitem:hover {
+  border-color: color-mix(in srgb, var(--cs-rim-hi) 70%, #000);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--cs-rim) 22%, var(--cs-bg-0)), color-mix(in srgb, var(--cs-bg-0) 82%, transparent));
+}
+html .application.wh-cogterm .cge-folderitem.drop-hover {
+  border-color: var(--cs-acc);
+  background: color-mix(in srgb, var(--cs-acc) 18%, var(--cs-bg-0));
+  box-shadow: inset 0 0 0 1px var(--cs-acc), 0 0 8px var(--cs-glow);
+}
+html .application.wh-cogterm .cge-foldsel {
+  min-width: 0;
+  width: 100%;
+  min-height: 24px !important;
+  height: auto !important;
+  padding: 2px 4px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  text-align: left;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--cs-rim-hi) !important;
+  font-family: var(--cs-f-ui) !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+}
+html .application.wh-cogterm .cge-fcar {
+  flex: none;
+  width: 9px;
+  font-size: 10px;
+  color: var(--cs-muted);
+}
+html .application.wh-cogterm .cge-fico {
+  flex: none;
+  font-size: 11px;
+  color: var(--cs-rim-hi);
+}
+html .application.wh-cogterm .cge-foldname {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html .application.wh-cogterm .cge-fcnt {
+  flex: none;
+  padding: 0 4px;
+  font-style: normal;
+  font-family: var(--cs-f-num, sans-serif);
+  font-size: 10px;
+  color: var(--cs-muted);
+  background: rgba(0, 0, 0, 0.45);
+  border-radius: 2px;
+}
+html .application.wh-cogterm .cge-factions {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  opacity: 0.35;
+  transition: opacity 0.12s ease;
+}
+html .application.wh-cogterm .cge-folderitem:hover .cge-factions,
+html .application.wh-cogterm .cge-folderitem:focus-within .cge-factions {
+  opacity: 1;
+}
+html .application.wh-cogterm .cge-fact {
+  width: 20px !important;
+  height: 20px !important;
+  min-height: 20px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  display: grid !important;
+  place-items: center !important;
+  border: none !important;
+  background: transparent !important;
+  color: var(--cs-ink) !important;
+  font-size: 10px !important;
+  cursor: pointer;
+}
+html .application.wh-cogterm .cge-fact:hover { color: #ffffff !important; }
+html .application.wh-cogterm .cge-fact.del:hover { color: #ff8e86 !important; }
+
 html .application.wh-cogterm .cge-pageitem {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 2px;
+  margin-left: calc(var(--cge-depth, 0) * 12px);
   padding: 2px 4px;
   border: 4px solid transparent;
   border-image-source: var(--rt-chat-well-url);
@@ -1159,7 +1304,23 @@ html .application.wh-cogterm .cge-pageitem {
   border-image-width: 4px 5px;
   border-image-repeat: stretch;
   background: color-mix(in srgb, var(--cs-bg-0) 70%, transparent);
-  transition: filter 0.12s ease;
+  transition: filter 0.12s ease, opacity 0.12s ease;
+}
+html .application.wh-cogterm .cge-pageitem.is-dragging,
+html .application.wh-cogterm .cge-folderitem.is-dragging {
+  opacity: 0.42;
+}
+html .application.wh-cogterm .cge-folderitem.is-hidden-col,
+html .application.wh-cogterm .cge-pageitem.is-hidden-col {
+  display: none;
+}
+html .application.wh-cogterm .cge-folderitem.is-search-hit,
+html .application.wh-cogterm .cge-pageitem.is-search-hit {
+  display: grid;
+}
+html .application.wh-cogterm .cge-folderitem.is-search-miss,
+html .application.wh-cogterm .cge-pageitem.is-search-miss {
+  display: none;
 }
 
 html .application.wh-cogterm .cge-pageitem.on {
@@ -1266,15 +1427,24 @@ html .application.wh-cogterm .cge-pmv:disabled {
   cursor: default;
 }
 
-html .application.wh-cogterm .cge-addpage {
+html .application.wh-cogterm .cge-side-foot {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+html .application.wh-cogterm .cge-addpage,
+html .application.wh-cogterm .cge-addfolder {
   flex: none;
   width: 100%;
   height: 32px !important;
   min-height: 32px !important;
+  padding: 0 6px !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  gap: 6px !important;
+  gap: 5px !important;
   border: 5px solid transparent !important;
   border-image-source: var(--rt-chat-btn-url) !important;
   border-image-slice: 26 34 26 34 fill !important;
@@ -1283,14 +1453,15 @@ html .application.wh-cogterm .cge-addpage {
   background: transparent !important;
   color: var(--cs-rim-hi) !important;
   font-family: var(--cs-f-title, Georgia, serif) !important;
-  font-size: 11.5px !important;
+  font-size: 11px !important;
   font-weight: 700 !important;
-  letter-spacing: 0.08em !important;
+  letter-spacing: 0.06em !important;
   text-transform: uppercase !important;
   cursor: pointer;
 }
 
-html .application.wh-cogterm .cge-addpage:hover {
+html .application.wh-cogterm .cge-addpage:hover,
+html .application.wh-cogterm .cge-addfolder:hover {
   color: #ffffff !important;
   filter: brightness(1.2) drop-shadow(0 0 7px var(--cs-glow));
 }
@@ -1309,9 +1480,9 @@ html .application.wh-cogterm .cge-editor {
 html .application.wh-cogterm .cge-page-head {
   flex: none;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(135px, 0.85fr) auto;
   align-items: end;
-  gap: 10px;
+  gap: 8px;
 }
 
 html .application.wh-cogterm .cge-field {
