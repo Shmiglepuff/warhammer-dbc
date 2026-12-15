@@ -97,6 +97,20 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
     }
     if (t.dataset.pick) {
       D.inspCollapsed = false;
+      if (t.dataset.pick === "body") {
+        const sysId = t.dataset.sys || D.sysId;
+        const bodyId = t.dataset.id;
+        if (!sysId || !bodyId) return;
+        const needEnter = D.layer !== "system" || D.sysId !== sysId;
+        if (needEnter) await enterSystem(sysId, { animate: D.layer === "sector" });
+        if (D.sysId === sysId) {
+          D.body = bodyId;
+          D.sel = { kind: "system", id: sysId };
+          CB.refresh();
+          if (isHololithMode()) setTimeout(() => system3DFocusBody(bodyId, 520), needEnter ? 110 : 30);
+        }
+        return;
+      }
       select(t.dataset.pick, t.dataset.id);
       const raw = atlasRaw();
       if (t.dataset.pick === "system") { const p = raw?.pos?.[t.dataset.id]; if (p) centerOn(p); }
@@ -368,6 +382,23 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
         D.archiveSub = t.dataset.sub || "";
         CB.refresh();
         break;
+      case "archive-mode":
+        D.archiveMode = t.dataset.mode === "objects" ? "objects" : "all";
+        CB.refresh();
+        break;
+      case "archive-obj-cat":
+        D.archiveObjCat = t.dataset.cat || "";
+        CB.refresh();
+        break;
+      case "focus-body-sys": {
+        const sid = t.dataset.id;
+        if (!sid) break;
+        D.inspCollapsed = false;
+        select("system", sid);
+        const p = atlasRaw()?.pos?.[sid];
+        if (p) centerOn(p, 600);
+        break;
+      }
       case "insp-wide":
         D.inspWide = !D.inspWide;
         D.inspCollapsed = false;
@@ -873,7 +904,7 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
       return;
     }
     const f = ev.target.dataset.f, sf = ev.target.dataset.sysF, fl = ev.target.dataset.flag, secF = ev.target.dataset.sectorF;
-    if (f === "search") { doSearch(ev.target.value); return; }
+    if (f === "search") { await doSearch(ev.target.value); return; }
     if (!game.user.isGM) return;
     if (f === "mapW" || f === "mapH" || f === "resizeMode") return;
     if (sf && D.sel?.kind === "system") {
@@ -929,21 +960,33 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
     await handleProtSubmit(form);
   }));
 
-  el.addEventListener("keydown", ev => { if (ev.target.dataset?.f === "search" && ev.key === "Enter") doSearch(ev.target.value); });
+  el.addEventListener("keydown", safeAsync("search-enter", async ev => { if (ev.target.dataset?.f === "search" && ev.key === "Enter") await doSearch(ev.target.value); }));
 
   el.addEventListener("input", ev => {
     if (ev.target.dataset?.act === "archive-search") {
       D.archiveQ = ev.target.value || "";
       const q = D.archiveQ.trim().toLowerCase();
+      let totalVis = 0;
       el.querySelectorAll(".sx-archive .sx-ar-grp").forEach(g => {
+        const searchOnly = g.classList.contains("is-search-only");
+        if (searchOnly && !q) {
+          g.style.display = "none";
+          return;
+        }
         let n = 0;
         g.querySelectorAll(".sx-ar-item").forEach(r => {
           const on = !q || (r.dataset.q || "").includes(q);
-          r.style.display = on ? "" : "none";
+          const wrap = r.closest(".sx-ar-item-wrap") || r;
+          wrap.style.display = on ? "" : "none";
           if (on) n++;
         });
         g.style.display = n ? "" : "none";
+        const badge = g.querySelector(".sx-ar-gh em");
+        if (badge) badge.textContent = String(n);
+        totalVis += n;
       });
+      const emptyEl = el.querySelector(".sx-archive .sx-ar-empty");
+      if (emptyEl) emptyEl.style.display = totalVis ? "none" : "";
       return;
     }
     if (ev.target.dataset?.act === "brush-width") {

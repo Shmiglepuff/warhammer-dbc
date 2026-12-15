@@ -5521,6 +5521,81 @@ html.wh-anim-off #wh-sector :is(
   font: 700 9.5px/1.2 var(--f-data);
 }
 
+#wh-sector .sx-ar-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+#wh-sector .sx-ar-mode {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 25px;
+  padding: 0 6px;
+  border: 1px solid var(--sx-edge-soft);
+  background: var(--sx-well);
+  color: var(--sx-ink);
+  font: 700 9.8px/1 var(--f-label);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 0.12s ease, border-color 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease;
+}
+#wh-sector .sx-ar-mode em {
+  font-style: normal;
+  font-family: var(--f-data);
+  font-size: 9.5px;
+  padding: 1px 4px;
+  background: rgba(0, 0, 0, 0.42);
+  color: var(--sx-ink-dim);
+}
+#wh-sector .sx-ar-mode:hover {
+  color: #ffffff;
+  border-color: var(--sx-acc);
+  background-color: var(--sx-bg-2);
+}
+#wh-sector .sx-ar-mode.on {
+  color: #ffffff;
+  border-color: var(--sx-acc);
+  background: color-mix(in srgb, var(--sx-acc) 26%, var(--sx-bg-2));
+  box-shadow: inset 0 0 10px var(--sx-acc-dim);
+}
+#wh-sector .sx-ar-mode.on em {
+  color: var(--sx-acc-hi);
+}
+
+#wh-sector .sx-ar-item-wrap {
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+  margin-bottom: 3px;
+}
+#wh-sector .sx-ar-item-wrap > .sx-ar-item {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+}
+#wh-sector .sx-ar-pin {
+  flex: none;
+  width: 24px;
+  display: grid;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--sx-edge-soft) 40%, transparent);
+  background: color-mix(in srgb, var(--sx-card-1) 62%, transparent);
+  color: var(--sx-ink-dim);
+  font-size: 10.5px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: color 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
+}
+#wh-sector .sx-ar-pin:hover {
+  color: var(--sx-acc-hi);
+  border-color: var(--sx-acc);
+  background-color: var(--sx-bg-2);
+}
+
 #wh-sector .sx-ar-chips {
   display: flex;
   flex-wrap: wrap;

@@ -107,7 +107,7 @@ export const D = {
   overlay: "normal", ruler: false, rulerFrom: null, rulerTo: null, // слои карты и дальномер
   ptab: "bal", psel: null, pdynEdit: false, legend: false,    // совместимость, легенда
   engine: "hololith", holoPaused: false,                      // движок карты: "hololith" (WebGL2+2D) | "classic" (SVG)
-  archiveOpen: true, archiveQ: "", archiveSub: "", archiveRole: "", // левый «Архивный индекс»
+  archiveOpen: true, archiveMode: "all", archiveQ: "", archiveSub: "", archiveRole: "", archiveObjCat: "", // левый «Архивный индекс»
   inspWide: false, inspCollapsed: false,                      // расширенный / свёрнутый режим досье
   layersOpen: false, eraId: "",                               // поповер слоёв и выбранная эпоха просмотра
   layers: { routes: true, labels: true, subsectors: true, zones: true, grid: true, ships: true }

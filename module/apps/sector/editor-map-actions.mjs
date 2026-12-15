@@ -8,7 +8,8 @@ import {
 } from "./state-storage.mjs";
 import { dist, inPoly } from "./geometry.mjs";
 import { assignRegions } from "./systems-ctx.mjs";
-import { centerOn, enterSystem, drawDraft, toolHint } from "./map-render.mjs";
+import { centerOn, enterSystem, drawDraft, toolHint, isHololithMode, system3DFocusBody } from "./map-render.mjs";
+import { collectLocalObjectEntries } from "./archive-index.mjs";
 import {
   promptMapLabel, promptNewSystem, confirmDeleteContour
 } from "./editor-dialogs.mjs";
@@ -380,34 +381,78 @@ export async function onMapClick(p, t) {
   }
 }
 
-export function doSearch(q) {
+export async function doSearch(q) {
   D.search = q || "";
   const lq = D.search.trim().toLowerCase();
   if (!lq) { CB.refresh(); return; }
   const isGM = !!game.user.isGM;
   const canSee = a => isGM || a.testUserPermission(game.user, "OBSERVER");
   const candidates = game.actors.filter(a => a.type === "starSystem" && canSee(a));
-  const exact = candidates.filter(a => a.name.toLowerCase() === lq);
-  const partial = candidates.filter(a => a.name.toLowerCase().includes(lq) && !exact.includes(a));
-  const ordered = [...exact, ...partial];
   const curRaw = atlasRaw();
-  let target = ordered.find(a => curRaw?.pos?.[a.id]) || null;
-  let targetAtlasId = null;
-  if (!target) {
-    const env = rawEnvelope();
-    for (const a of ordered) {
+  const env = rawEnvelope();
+
+  const findSystemMatch = (list) => {
+    const inCur = list.find(a => curRaw?.pos?.[a.id]);
+    if (inCur) return { actor: inCur, atlasId: null };
+    for (const a of list) {
       const foundId = findAtlasIdForSystem(env, a.id, { isGM });
-      if (foundId) { target = a; targetAtlasId = foundId; break; }
+      if (foundId) return { actor: a, atlasId: foundId };
     }
-  }
-  if (target) {
-    if (targetAtlasId && targetAtlasId !== activeAtlasId()) setActiveAtlas(targetAtlasId);
-    const p = atlasRaw()?.pos?.[target.id];
+    return null;
+  };
+
+  const exactSys = candidates.filter(a => a.name.toLowerCase() === lq);
+  const partialSys = candidates.filter(a => a.name.toLowerCase().includes(lq) && !exactSys.includes(a));
+
+  const sysEntries = candidates.map(a => ({ id: a.id, name: a.name, actor: a, region: a.system?.region || "", prot: !!a.system?.inProtectorate, pos: curRaw?.pos?.[a.id] || null }));
+  const allBodies = collectLocalObjectEntries(sysEntries, { isGM, includeUnplaced: true });
+  const exactBodies = allBodies.filter(b => b.name.toLowerCase() === lq);
+  const partialBodies = allBodies.filter(b => !exactBodies.includes(b) && b.q.includes(lq));
+
+  const findBodyMatch = (list) => {
+    const inCur = list.find(b => curRaw?.pos?.[b.sysId]);
+    if (inCur) return { entry: inCur, atlasId: null };
+    for (const b of list) {
+      const foundId = findAtlasIdForSystem(env, b.sysId, { isGM });
+      if (foundId) return { entry: b, atlasId: foundId };
+    }
+    return null;
+  };
+
+  // Приоритет: точная система → точный локальный объект (станция/планета) → частичная система → частичный объект
+  const hitSys = findSystemMatch(exactSys);
+  const hitBodyExact = !hitSys ? findBodyMatch(exactBodies) : null;
+  const hitSysPartial = (!hitSys && !hitBodyExact) ? findSystemMatch(partialSys) : null;
+  const hitBodyPartial = (!hitSys && !hitBodyExact && !hitSysPartial) ? findBodyMatch(partialBodies) : null;
+
+  const sysHit = hitSys || hitSysPartial;
+  const bodyHit = hitBodyExact || hitBodyPartial;
+
+  if (sysHit) {
+    if (sysHit.atlasId && sysHit.atlasId !== activeAtlasId()) setActiveAtlas(sysHit.atlasId);
+    const p = atlasRaw()?.pos?.[sysHit.actor.id];
     if (p) {
       if (D.layer === "system") { D.layer = "sector"; D.body = null; }
-      D.sel = { kind: "system", id: target.id };
+      D.sel = { kind: "system", id: sysHit.actor.id };
       centerOn(p, 600);
     }
+    CB.refresh();
+    return;
   }
+
+  if (bodyHit) {
+    const { entry, atlasId } = bodyHit;
+    if (atlasId && atlasId !== activeAtlasId()) setActiveAtlas(atlasId);
+    D.inspCollapsed = false;
+    if (D.layer !== "system" || D.sysId !== entry.sysId) {
+      await enterSystem(entry.sysId, { animate: false });
+    }
+    D.body = entry.id;
+    D.sel = { kind: "system", id: entry.sysId };
+    CB.refresh();
+    if (isHololithMode()) setTimeout(() => system3DFocusBody(entry.id, 520), 90);
+    return;
+  }
+
   CB.refresh();
 }
