@@ -1,10 +1,10 @@
 <div class="tx-root">
   <header class="tx-banner">
-    <img class="tx-crest" src="systems/warhammer-dbc/assets/rogue-trader/ui/rt-trade-scales-crest.webp" alt="" decoding="async"/>
+    <img class="tx-crest" src="systems/warhammer-dbc/assets/rogue-trader/ui/rt-trade-scales-crest.webp" alt="" decoding="async" loading="lazy"/>
     <nav class="tx-tabs" role="tablist">
-      <button type="button" class="cg-raw tx-tab {{#if (eq st.tab 'deal')}}is-on{{/if}}" data-tx-tab="deal"><img class="tx-tico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-trade.webp" alt="" decoding="async"/><span>Сделка</span></button>
-      <button type="button" class="cg-raw tx-tab {{#if (eq st.tab 'markets')}}is-on{{/if}}" data-tx-tab="markets"><img class="tx-tico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-rosette.webp" alt="" decoding="async"/><span>Рынки и Рекв.</span></button>
-      <button type="button" class="cg-raw tx-tab {{#if (eq st.tab 'codex')}}is-on{{/if}}" data-tx-tab="codex"><img class="tx-tico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-dataslate.webp" alt="" decoding="async"/><span>Кодекс</span></button>
+      <button type="button" class="cg-raw tx-tab {{#if (eq st.tab 'deal')}}is-on{{/if}}" data-tx-tab="deal"><img class="tx-tico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-trade.webp" alt="" decoding="async" loading="lazy"/><span>Сделка</span></button>
+      <button type="button" class="cg-raw tx-tab {{#if (eq st.tab 'markets')}}is-on{{/if}}" data-tx-tab="markets"><img class="tx-tico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-rosette.webp" alt="" decoding="async" loading="lazy"/><span>Рынки и Рекв.</span></button>
+      <button type="button" class="cg-raw tx-tab {{#if (eq st.tab 'codex')}}is-on{{/if}}" data-tx-tab="codex"><img class="tx-tico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-dataslate.webp" alt="" decoding="async" loading="lazy"/><span>Кодекс</span></button>
     </nav>
   </header>
 
@@ -51,7 +51,7 @@
         <div class="tx-hold-list">
           {{#each holdLots as |h|}}
           <div class="tx-hold-row is-{{h.demand.status}} {{#unless h.canAdd}}is-dis{{/unless}}" data-tooltip="{{h.lc}} LC · {{h.qualityShort}} · R {{h.rarityText}} · {{h.demand.label}}">
-            <img src="{{h.img}}" alt="" loading="lazy"/>
+            <img src="{{h.img}}" alt="" loading="lazy" decoding="async"/>
             <div class="tx-hold-info"><b>{{h.name}}</b><small>{{h.lc}} LC · R {{h.rarityText}} · {{h.avail}}/{{h.totalQty}}</small></div>
             {{#if h.showDemand}}<span class="tx-dem is-{{h.demand.status}}">{{h.demand.label}}</span>{{/if}}
             <b class="tx-hold-val">{{h.effUnit}}</b>
@@ -63,8 +63,8 @@
         </div>
 
         <div class="tx-quick-strip">
-          <button type="button" class="cg-raw tx-pill-btn" data-tx-offer-inv="1"><img class="tx-pico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-auspex.webp" alt="" decoding="async"/><span>Инвентарь</span></button>
-          <button type="button" class="cg-raw tx-pill-btn" data-tx-offer-lib="weapons"><img class="tx-pico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-relic.webp" alt="" decoding="async"/><span>Библиотека</span></button>
+          <button type="button" class="cg-raw tx-pill-btn" data-tx-offer-inv="1"><img class="tx-pico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-auspex.webp" alt="" decoding="async" loading="lazy"/><span>Инвентарь</span></button>
+          <button type="button" class="cg-raw tx-pill-btn" data-tx-offer-lib="weapons"><img class="tx-pico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-relic.webp" alt="" decoding="async" loading="lazy"/><span>Библиотека</span></button>
         </div>
 
         <details class="tx-fold" data-tx-fold="offer" {{#if st.offerFoldOpen}}open{{/if}}>
@@ -109,13 +109,13 @@
         </div>
 
         <div class="tx-lib-grid">
-          <button type="button" class="cg-raw tx-lib-tile" data-tx-lib="weapons"><img class="tx-lico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/wpn-rifle.webp" alt="" decoding="async"/><span>Оружие</span></button>
-          <button type="button" class="cg-raw tx-lib-tile" data-tx-lib="armor"><img class="tx-lico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/arm-power.webp" alt="" decoding="async"/><span>Броня</span></button>
-          <button type="button" class="cg-raw tx-lib-tile" data-tx-lib="weapon-mods"><img class="tx-lico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/mod-tech.webp" alt="" decoding="async"/><span>Моды</span></button>
-          <button type="button" class="cg-raw tx-lib-tile" data-tx-lib="implants"><img class="tx-lico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/implant/imp-cortex.webp" alt="" decoding="async"/><span>Импланты</span></button>
-          <button type="button" class="cg-raw tx-lib-tile" data-tx-lib="chemistry"><img class="tx-lico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/drug/drug-stimm.webp" alt="" decoding="async"/><span>Химия</span></button>
-          <button type="button" class="cg-raw tx-lib-tile" data-tx-lib="gear"><img class="tx-lico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-tool.webp" alt="" decoding="async"/><span>Снаряж.</span></button>
-          <button type="button" class="cg-raw tx-lib-tile tx-lib-span" data-tx-lib="ship-components"><img class="tx-lico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/psy/psy-navigator.webp" alt="" decoding="async"/><span>Узлы корабля</span></button>
+          <button type="button" class="cg-raw tx-lib-tile" data-tx-lib="weapons"><img class="tx-lico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/wpn-rifle.webp" alt="" decoding="async" loading="lazy"/><span>Оружие</span></button>
+          <button type="button" class="cg-raw tx-lib-tile" data-tx-lib="armor"><img class="tx-lico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/arm-power.webp" alt="" decoding="async" loading="lazy"/><span>Броня</span></button>
+          <button type="button" class="cg-raw tx-lib-tile" data-tx-lib="weapon-mods"><img class="tx-lico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/mod-tech.webp" alt="" decoding="async" loading="lazy"/><span>Моды</span></button>
+          <button type="button" class="cg-raw tx-lib-tile" data-tx-lib="implants"><img class="tx-lico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/implant/imp-cortex.webp" alt="" decoding="async" loading="lazy"/><span>Импланты</span></button>
+          <button type="button" class="cg-raw tx-lib-tile" data-tx-lib="chemistry"><img class="tx-lico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/drug/drug-stimm.webp" alt="" decoding="async" loading="lazy"/><span>Химия</span></button>
+          <button type="button" class="cg-raw tx-lib-tile" data-tx-lib="gear"><img class="tx-lico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-tool.webp" alt="" decoding="async" loading="lazy"/><span>Снаряж.</span></button>
+          <button type="button" class="cg-raw tx-lib-tile tx-lib-span" data-tx-lib="ship-components"><img class="tx-lico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/psy/psy-navigator.webp" alt="" decoding="async" loading="lazy"/><span>Узлы корабля</span></button>
         </div>
 
         <details class="tx-fold" data-tx-fold="want" {{#if st.wantFoldOpen}}open{{/if}}>

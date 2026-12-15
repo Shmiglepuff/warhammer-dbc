@@ -147,6 +147,7 @@ export function refreshSectorDrawer() {
   RT.busy = true;
   try {
     el.classList.toggle("open", D.open);
+    document.body?.classList?.toggle("wh-sector-open", Boolean(D.open));
     el.classList.toggle("is-edit", editing());
     el.querySelector(".sx-handle-name").textContent = activeAtlasName();
     if (!D.open) { pauseHololith(); stopSystem3D(); return; }

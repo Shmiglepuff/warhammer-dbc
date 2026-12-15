@@ -10,6 +10,7 @@ import {
   buildFormation, resolveFormationClash, applyAttritionAndMorale
 } from "../constants/battles.mjs";
 import { evalTest } from "../helpers/test.mjs";
+import { ensureStyle } from "../helpers/lazy-css.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { decorateCogFrame } from "../sheets/v2/legacy-sheet.mjs";
 import { esc } from "../helpers/html.mjs";
@@ -121,6 +122,7 @@ export class BattleHQ extends BaseApp {
   }
 
   async _prepareContext() {
+    await ensureStyle("battle-hq");
     const { list: roster, loadFailed } = loadRosterState();
     const hasId = (id) => Boolean(id && roster.some(f => f.id === id));
     if (!hasId(this._clash.attackerId)) this._clash.attackerId = roster[0]?.id || "";

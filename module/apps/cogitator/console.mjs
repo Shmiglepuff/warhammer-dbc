@@ -4,6 +4,7 @@
 import { COG_SECURITY } from "../cogitator-gen.mjs";
 import { HACK_GAME_TYPES } from "../../constants/hacking-minigames.mjs";
 import { WhAppBase } from "../../sheets/v2/legacy-app.mjs";
+import { ensureStyle } from "../../helpers/lazy-css.mjs";
 import {
   NS, FLAG, secLabel, defaultCogitator,
   normalizePageFolders, buildPageTreeRows, buildFolderSelectOptions, getFolderPathLabel,
@@ -684,7 +685,9 @@ export function openCogitator(journalId, edit = false) {
   } else if (edit && canEditCogitator(app.journal) && app.mode !== "edit") {
     app._initDraft();
   }
-  app._lastRenderPromise = Promise.resolve(app.render(true)).catch(err => {
+  app._lastRenderPromise = ensureStyle("cogitator")
+    .then(() => app.render(true))
+    .catch(err => {
     if (!app.rendered && _consoles.get(journalId) === app) _consoles.delete(journalId);
     console.error("warhammer-dbc | openCogitator render failed:", err);
     ui.notifications?.error(`Когитатор: не удалось открыть окно — ${err?.message || err}`);

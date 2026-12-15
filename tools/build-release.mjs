@@ -39,18 +39,39 @@ function dirSize(dir) {
 
 const EPHEMERAL_PACK_FILES = new Set(["LOCK", "LOG", "LOG.old"]);
 
-function copyDir(src, dst, { skipEphemeralPacks = false } = {}) {
+/** Вторичные CSS-бандлы, лениво подгружаемые через module/helpers/lazy-css.mjs. */
+export const LAZY_CSS_BUNDLES = {
+  sector: ["cog/cog-sector.css", "cog/cog-starsys.css", "ui/systems-overview.css", "sector-polish.css", "cog/cog-sector-reliquary.css"],
+  ship: ["sheets/ship-sheet.css", "cog/cog-ship.css", "ui/ship-forge.css", "cog/cog-ship-reliquary.css"],
+  craft: ["ui/craft-workshop.css", "cog/cog-craft.css", "cog/cog-craft-reliquary.css"],
+  cogitator: ["ui/cogitator.css", "cog/cog-cogitator.css", "cog/cog-cogitator-reliquary.css"],
+  hacking: ["ui/hack-minigames.css"],
+  surgeon: ["ui/surgeon.css", "cog/cog-surgeon.css", "cog/cog-surgeon-reliquary.css"],
+  relations: ["cog/cog-relations.css"],
+  vehicle: ["sheets/vehicle-sheet.css", "cog/cog-vehicle.css"],
+  veil: ["ui/veil.css", "ui/veil-defile.css", "cog/cog-veil.css", "ui/tarot.css"],
+  "gm-console": ["ui/gm-console.css"],
+  trade: ["cog/cog-trade.css"],
+  bestiary: ["ui/bestiary.css"],
+  "battle-hq": ["ui/battle-hq.css", "ui/command-console.css", "ui/rig-manager.css"],
+  libraries: ["cog/cog-libraries.css"]
+};
+
+const LAZY_CSS_FILE_SET = new Set(Object.values(LAZY_CSS_BUNDLES).flat());
+
+function copyDir(src, dst, { skipEphemeralPacks = false, skipMarkdown = true } = {}) {
   fs.mkdirSync(dst, { recursive: true });
   let bytes = 0, files = 0;
   for (const ent of fs.readdirSync(src, { withFileTypes: true })) {
     const sp = path.join(src, ent.name);
     const dp = path.join(dst, ent.name);
     if (ent.isDirectory()) {
-      const sub = copyDir(sp, dp, { skipEphemeralPacks });
+      const sub = copyDir(sp, dp, { skipEphemeralPacks, skipMarkdown });
       bytes += sub.bytes;
       files += sub.files;
     } else {
       if (skipEphemeralPacks && EPHEMERAL_PACK_FILES.has(ent.name)) continue;
+      if (skipMarkdown && ent.name.toLowerCase().endsWith(".md")) continue;
       fs.copyFileSync(sp, dp);
       bytes += fs.statSync(sp).size;
       files++;
@@ -159,14 +180,18 @@ export function collectUsedColorTokens(baseDir = root) {
   return used;
 }
 
-/** Переписывает относительные url(...) из подпапки CSS относительно styles/. */
-export function rewriteRelativeUrls(css, relDirPosix) {
-  if (!relDirPosix || relDirPosix === ".") return css;
+/** Переписывает относительные url(...) из каталога исходника (relFromRoot) относительно целевого каталога (targetRelFromRoot). */
+export function rewriteRelativeUrls(css, fromRelPosix, toRelPosix = "styles") {
+  const fromNorm = fromRelPosix && fromRelPosix !== "." ? fromRelPosix : "";
+  const toNorm = toRelPosix && toRelPosix !== "." ? toRelPosix : "";
+  if (fromNorm === toNorm) return css;
   return css.replace(/url\(\s*(['"]?)([^)'"]+)\1\s*\)/gi, (full, q, raw) => {
     const trimmed = raw.trim();
     if (!trimmed || /^(?:data:|https?:|\/\/|\/|#)/i.test(trimmed)) return full;
-    const rewritten = path.posix.normalize(path.posix.join(relDirPosix, trimmed));
-    return `url(${q}${rewritten}${q})`;
+    const [urlPart, suffix = ""] = trimmed.split(/(?=[?#])/);
+    const resolved = path.posix.normalize(path.posix.join(fromNorm, urlPart));
+    const rewritten = path.posix.relative(toNorm, resolved);
+    return `url(${q}${rewritten}${suffix}${q})`;
   });
 }
 
@@ -212,7 +237,8 @@ export function verifyBundledTokens(bundledCssByFile) {
 /**
  * Безопасная минификация CSS: сохраняет все строковые литералы ("...", '...'),
  * пробелы в calc()/color-mix()/медиа-запросах и селекторах потомков; убирает
- * комментарии и лишние пробелы вокруг { } ; ( ).
+ * комментарии и лишние пробелы вокруг { } ; , > ~ ( ), после :, перед !important,
+ * сокращает 6-значные hex (#rrggbb -> #rgb) и безопасные :0px / ,0px -> 0.
  */
 export function minifyCssSafe(css) {
   const parts = [];
@@ -241,7 +267,7 @@ export function minifyCssSafe(css) {
     }
 
     if (ch === '"' || ch === "'") {
-      if (inSpace && parts.length && !"{};(,".includes(lastCh)) pushCh(" ");
+      if (inSpace && parts.length && !"{};(,:>~".includes(lastCh)) pushCh(" ");
       inSpace = false;
       quote = ch;
       pushCh(ch);
@@ -263,7 +289,7 @@ export function minifyCssSafe(css) {
       continue;
     }
 
-    if (ch === "{" || ch === "}" || ch === ";" || ch === ")") {
+    if (ch === "{" || ch === "}" || ch === ";" || ch === ")" || ch === "," || ch === ">" || ch === "~") {
       if (ch === "}" && lastCh === ";") parts.pop();
       inSpace = false;
       pushCh(ch);
@@ -271,18 +297,34 @@ export function minifyCssSafe(css) {
       continue;
     }
 
-    if (inSpace && parts.length && !"{};(,".includes(lastCh)) {
+    if (ch === "!" && css.slice(i, i + 10).toLowerCase() === "!important") {
+      inSpace = false;
+      pushCh("!");
+      i++;
+      continue;
+    }
+
+    if (inSpace && parts.length && !"{};(,:>~".includes(lastCh)) {
       pushCh(" ");
     }
     inSpace = false;
     pushCh(ch);
     i++;
   }
-  return parts.join("").trim();
+  const joined = parts.join("").trim();
+  // Safe token-level shrink outside quoted strings: #rrggbb -> #rgb and (:|,)0px -> $10
+  return joined.replace(
+    /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|#([0-9a-fA-F])\2([0-9a-fA-F])\3([0-9a-fA-F])\4(?![0-9a-fA-F])|([:,])0px(?=[;,)} ])/g,
+    (m, str, r, g, b, sep) => {
+      if (str) return str;
+      if (r) return `#${r}${g}${b}`.toLowerCase();
+      return `${sep}0`;
+    }
+  );
 }
 
-/** Рекурсивно склеивает @import внутри entryCss относительно stylesDir. */
-export function bundleCssEntry(entryFile, stylesDir, usedTokens, stats, visited = new Set()) {
+/** Рекурсивно склеивает @import внутри entryCss относительно targetRelPosix. */
+export function bundleCssEntry(entryFile, stylesDir, usedTokens, stats, visited = new Set(), { skipRelSet = null, targetRelPosix = "styles" } = {}) {
   const full = path.resolve(entryFile);
   if (visited.has(full)) return "";
   visited.add(full);
@@ -301,7 +343,7 @@ export function bundleCssEntry(entryFile, stylesDir, usedTokens, stats, visited 
   }
 
   const fileDir = path.dirname(full);
-  const relDirPosix = path.relative(stylesDir, fileDir).split(path.sep).join("/");
+  const fromRelPosix = path.relative(root, fileDir).split(path.sep).join("/");
 
   const importRe = /@import\s+(?:url\(\s*(['"]?)([^)'"]+)\1\s*\)|(['"])([^'"]+)\3)\s*;/g;
   let result = "";
@@ -309,58 +351,104 @@ export function bundleCssEntry(entryFile, stylesDir, usedTokens, stats, visited 
   let m;
   while ((m = importRe.exec(raw))) {
     const chunk = raw.slice(lastIdx, m.index);
-    if (chunk) result += rewriteRelativeUrls(chunk, relDirPosix);
+    if (chunk) result += rewriteRelativeUrls(chunk, fromRelPosix, targetRelPosix);
     const targetRel = m[2] || m[4];
     const targetFull = path.resolve(fileDir, targetRel);
     if (!fs.existsSync(targetFull)) {
       throw new Error(`Missing CSS @import target: ${targetRel} (from ${path.relative(root, full)})`);
     }
-    result += "\n" + bundleCssEntry(targetFull, stylesDir, usedTokens, stats, visited) + "\n";
+    const relFromStyles = path.relative(stylesDir, targetFull).split(path.sep).join("/");
+    if (!skipRelSet || !skipRelSet.has(relFromStyles)) {
+      result += "\n" + bundleCssEntry(targetFull, stylesDir, usedTokens, stats, visited, { skipRelSet, targetRelPosix }) + "\n";
+    }
     lastIdx = importRe.lastIndex;
   }
   const tail = raw.slice(lastIdx);
-  if (tail) result += rewriteRelativeUrls(tail, relDirPosix);
+  if (tail) result += rewriteRelativeUrls(tail, fromRelPosix, targetRelPosix);
   return result;
+}
+
+function assertCleanCssBundle(entryName, minified) {
+  if (/@import\s+/i.test(minified)) {
+    throw new Error(`CSS bundle ${entryName} still contains @import!`);
+  }
+  let open = 0, close = 0, q = "";
+  for (let i = 0; i < minified.length; i++) {
+    const c = minified[i];
+    if (q) { if (c === "\\") i++; else if (c === q) q = ""; continue; }
+    if (c === '"' || c === "'") { q = c; continue; }
+    if (c === "{") open++; else if (c === "}") close++;
+  }
+  if (open !== close) {
+    throw new Error(`CSS bundle ${entryName} has unbalanced braces: open=${open} close=${close}`);
+  }
 }
 
 function buildOptimizedStyles() {
   const stylesSrc = path.join(root, "styles");
   const stylesDst = path.join(outDir, "styles");
-  fs.mkdirSync(stylesDst, { recursive: true });
+  const lazyDst = path.join(stylesDst, "lazy");
+  fs.mkdirSync(lazyDst, { recursive: true });
 
   const usedTokens = collectUsedColorTokens(root);
-  const stats = { sourceFiles: 0, sourceBytes: 0, outFiles: 0, outBytes: 0, prunedTokenDecls: 0, verifiedTokenDefs: 0 };
+  const stats = {
+    sourceFiles: 0,
+    sourceBytes: 0,
+    outFiles: 0,
+    outBytes: 0,
+    coreOutBytes: 0,
+    lazyOutFiles: 0,
+    lazyOutBytes: 0,
+    prunedTokenDecls: 0,
+    verifiedTokenDefs: 0
+  };
   const bundledCssByFile = {};
 
   for (const entryName of ["warhammer-dbc.css", "automation.css"]) {
     const srcPath = path.join(stylesSrc, entryName);
     if (!fs.existsSync(srcPath)) continue;
-    const flattened = bundleCssEntry(srcPath, stylesSrc, usedTokens, stats);
-    const minified = minifyCssSafe(flattened);
-
-    // Self-check: no residual @import, balanced braces
-    if (/@import\s+/i.test(minified)) {
-      throw new Error(`CSS bundle ${entryName} still contains @import!`);
-    }
-    let open = 0, close = 0, q = "";
-    for (let i = 0; i < minified.length; i++) {
-      const c = minified[i];
-      if (q) { if (c === "\\") i++; else if (c === q) q = ""; continue; }
-      if (c === '"' || c === "'") { q = c; continue; }
-      if (c === "{") open++; else if (c === "}") close++;
-    }
-    if (open !== close) {
-      throw new Error(`CSS bundle ${entryName} has unbalanced braces: open=${open} close=${close}`);
-    }
+    const isMain = entryName === "warhammer-dbc.css";
+    const flattened = bundleCssEntry(srcPath, stylesSrc, usedTokens, stats, new Set(), {
+      skipRelSet: isMain ? LAZY_CSS_FILE_SET : null,
+      targetRelPosix: "styles"
+    });
+    const minified = (isMain ? ":root{--wh-lazy-css:1}" : "") + minifyCssSafe(flattened);
+    assertCleanCssBundle(entryName, minified);
 
     bundledCssByFile[entryName] = minified;
     const dstPath = path.join(stylesDst, entryName);
     fs.writeFileSync(dstPath, minified, "utf8");
+    const sz = Buffer.byteLength(minified);
     stats.outFiles++;
-    stats.outBytes += Buffer.byteLength(minified);
+    stats.outBytes += sz;
+    stats.coreOutBytes += sz;
   }
 
-  // Self-check: zero undefined --c-* / --cr-* custom properties in bundled CSS
+  for (const [bundleName, relList] of Object.entries(LAZY_CSS_BUNDLES)) {
+    const visited = new Set();
+    let flattened = "";
+    for (const rel of relList) {
+      const srcPath = path.join(stylesSrc, ...rel.split("/"));
+      if (!fs.existsSync(srcPath)) {
+        throw new Error(`Missing lazy CSS source: styles/${rel} (bundle "${bundleName}")`);
+      }
+      flattened += "\n" + bundleCssEntry(srcPath, stylesSrc, usedTokens, stats, visited, {
+        targetRelPosix: "styles/lazy"
+      }) + "\n";
+    }
+    const minified = minifyCssSafe(flattened);
+    const outKey = `lazy/${bundleName}.css`;
+    assertCleanCssBundle(outKey, minified);
+    bundledCssByFile[outKey] = minified;
+    fs.writeFileSync(path.join(lazyDst, `${bundleName}.css`), minified, "utf8");
+    const sz = Buffer.byteLength(minified);
+    stats.outFiles++;
+    stats.outBytes += sz;
+    stats.lazyOutFiles++;
+    stats.lazyOutBytes += sz;
+  }
+
+  // Self-check: zero undefined --c-* / --cr-* custom properties across core + lazy CSS
   const tokenCheck = verifyBundledTokens(bundledCssByFile);
   stats.verifiedTokenDefs = tokenCheck.definedCount;
   if (tokenCheck.missing.length > 0) {
@@ -433,8 +521,8 @@ export function buildRelease() {
   console.log(`Release staged at ${outDir}: ${copiedFiles} files (${(copiedBytes / (1024 * 1024)).toFixed(2)} MB).`);
   console.log(
     `CSS bundled & minified: ${cssStats.sourceFiles} files (${(cssStats.sourceBytes / 1024).toFixed(1)} KB)`
-    + ` -> ${cssStats.outFiles} files (${(cssStats.outBytes / 1024).toFixed(1)} KB), pruned ${cssStats.prunedTokenDecls} unused token declarations`
-    + ` (${cssStats.verifiedTokenDefs} live token defs verified, 0 undefined).`
+    + ` -> core 2 files (${(cssStats.coreOutBytes / 1024).toFixed(1)} KB) + ${cssStats.lazyOutFiles} lazy chunks (${(cssStats.lazyOutBytes / 1024).toFixed(1)} KB),`
+    + ` pruned ${cssStats.prunedTokenDecls} unused token decls (${cssStats.verifiedTokenDefs} live token defs verified, 0 undefined).`
   );
   if (skipped.length) {
     console.log("Excluded non-runtime directories:");

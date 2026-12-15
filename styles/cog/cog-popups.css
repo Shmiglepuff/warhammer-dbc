@@ -416,10 +416,14 @@ html.wh-theme-night body:not(.wh-anim-full) .wh-cog .cg-frame::after {
   content-visibility: auto;
   contain-intrinsic-size: auto 136px;
 }
-/* В режиме «Экономно» фоновые окна не тратят GPU на зацикленные анимации */
-body.wh-anim-focus :is(.app.window-app, .application):not(.wh-live):not(:hover) *,
-body.wh-anim-focus :is(.app.window-app, .application):not(.wh-live):not(:hover) *::before,
-body.wh-anim-focus :is(.app.window-app, .application):not(.wh-live):not(:hover) *::after,
+#chat-log .chat-message {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 130px;
+}
+/* В режиме «Экономно» фоновые окна не тратят GPU на зацикленные анимации (без :hover на * — исключаем рекалк поддерева при движении мыши) */
+body.wh-anim-focus :is(.app.window-app, .application):not(.wh-live) *,
+body.wh-anim-focus :is(.app.window-app, .application):not(.wh-live) *::before,
+body.wh-anim-focus :is(.app.window-app, .application):not(.wh-live) *::after,
 body.wh-dragging .wh-drag-target *,
 body.wh-dragging .wh-drag-target *::before,
 body.wh-dragging .wh-drag-target *::after {
@@ -429,6 +433,9 @@ body.wh-anim-off *, body.wh-anim-off *::before, body.wh-anim-off *::after {
   animation-iteration-count: 1 !important;
   animation-duration: 0.001s !important;
   transition-duration: 0.001s !important;
+}
+body.wh-anim-off #chat-log .chat-message :is(.wh-vx-well, .wh-vx-dial-cog, .wh-vx-loz, .wh-vx-ico-box img) {
+  filter: none !important;
 }
 
 /* ── Быстрый перенос и изменение размера окон (module/helpers/perf.mjs) ──────
@@ -512,6 +519,11 @@ body:not(.wh-anim-full) .whx-lamps span.bad,
 body:not(.wh-anim-full) .whv-gun.empty .whv-mag { animation: none !important; }
 body:not(.wh-anim-full) .wh-cog .shx-sweep { will-change: auto !important; display: none !important; }
 body:not(.wh-anim-full) .whc-bar.crit > i { animation: none !important; }
+body:not(.wh-anim-full) .wh-cog .cbx-matrix-scan::before,
+body:not(.wh-anim-full) .wh-cog .bs-svg .bs-heart-pulse,
+body:not(.wh-anim-full) .whx-ped-side.is-fat.is-over b,
+body:not(.wh-anim-full) .whx-dr-env > div.danger,
+body:not(.wh-anim-full) .whc-term-pill.is-int.is-critical { animation: none !important; }
 body:not(.wh-anim-full) .wv-readout-num { animation: none !important; }
 body:not(.wh-anim-full) .wv-rift { animation: none !important; }
 

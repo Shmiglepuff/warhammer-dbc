@@ -26,7 +26,7 @@ const REQUIRED_FILES = [
 ];
 
 const REQUIRED_DIRS_MIN_FILES = {
-  fonts: 70,
+  fonts: 60,
   "icons/gi": 300,
   "item-icons": 80,
   "cogitator/scans": 56,
@@ -61,5 +61,14 @@ test("all core static assets, fonts, icons, sigils, and scans exist in assets/",
     const fullDir = path.join(ASSETS, ...relDir.split("/"));
     const count = countFiles(fullDir);
     assert.ok(count >= minCount, `Expected at least ${minCount} files in assets/${relDir}, got ${count}`);
+  }
+  const fontsCss = fs.readFileSync(path.join(ROOT, "styles/themes/fonts.css"), "utf8");
+  const referencedFonts = new Set();
+  for (const m of fontsCss.matchAll(/url\("\.\.\/\.\.\/assets\/fonts\/([^"]+)"\)/g)) {
+    referencedFonts.add(m[1]);
+    assert.ok(fs.existsSync(path.join(ASSETS, "fonts", m[1])), `Missing font referenced in fonts.css: ${m[1]}`);
+  }
+  for (const f of fs.readdirSync(path.join(ASSETS, "fonts"))) {
+    assert.ok(referencedFonts.has(f), `Orphan unreferenced font file in assets/fonts/: ${f}`);
   }
 });

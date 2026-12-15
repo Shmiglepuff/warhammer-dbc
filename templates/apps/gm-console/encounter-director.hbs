@@ -15,7 +15,7 @@
 
       {{#each roster}}
       <div class="gmc-list-row">
-        <img src="{{img}}" alt="" width="26" height="26" style="border-radius:3px;object-fit:cover">
+        <img src="{{img}}" alt="" width="26" height="26" style="border-radius:3px;object-fit:cover" loading="lazy" decoding="async">
         <b style="flex:1">{{name}}</b>
         <select data-roster-scale="{{idx}}" style="width:132px">
           {{#each scales}}<option value="{{key}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}
@@ -54,7 +54,7 @@
       <div style="max-height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:4px">
         {{#each catalog}}
         <div class="gmc-list-row">
-          <img src="{{img}}" alt="" width="24" height="24" style="border-radius:3px;object-fit:cover">
+          <img src="{{img}}" alt="" width="24" height="24" style="border-radius:3px;object-fit:cover" loading="lazy" decoding="async">
           <span style="flex:1;font-size:12.5px"><b>{{name}}</b> <small class="gmc-muted">· {{source}}</small></span>
           <button type="button" class="gmc-btn gmc-btn-sm" data-action="addCatalog" data-uuid="{{uuid}}"><i class="fa-solid fa-plus"></i></button>
         </div>

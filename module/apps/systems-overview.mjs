@@ -15,10 +15,12 @@ export {
   openBuildImprovementDialog
 } from "./protectorate/planet-menu.mjs";
 
+import { ensureStyle } from "../helpers/lazy-css.mjs";
+
 /** Открыть вкладку «Протекторат» шторки «Картограф сектора». */
 export function openSystemsOverview() {
-  return import("./sector-drawer.mjs")
-    .then(m => m.openProtectorate?.())
+  return Promise.all([ensureStyle("sector"), import("./sector-drawer.mjs")])
+    .then(([, m]) => m.openProtectorate?.())
     .catch(err => console.error("warhammer-dbc | openSystemsOverview:", err));
 }
 

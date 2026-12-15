@@ -4,6 +4,7 @@
 // полный модуль ../sector-drawer.mjs (~422 КБ, 27 файлов) только по первому клику / вызову.
 
 import { resolveActiveSectorName } from "../scene-dock.mjs";
+import { ensureStyle } from "../../helpers/lazy-css.mjs";
 
 const NS = "warhammer-dbc";
 const KEY = "sectorAtlas";
@@ -36,8 +37,8 @@ function _updateHandleLabel() {
 async function _ensureDrawer() {
   if (_mod) return _mod;
   if (!_loading) {
-    _loading = import("../sector-drawer.mjs")
-      .then(m => {
+    _loading = Promise.all([ensureStyle("sector"), import("../sector-drawer.mjs")])
+      .then(([, m]) => {
         _mod = m;
         m.initSectorDrawer();
         return m;

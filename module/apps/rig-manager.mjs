@@ -10,6 +10,7 @@ import { STOWABLE_TYPES, itemSizeStr, fits, expandSlots, isContainerRig, RIG_COM
 import { ITEM_TYPES } from "../constants/items.mjs";
 import { resolveActor } from "../helpers/actor-resolve.mjs";
 import { WhAppBase } from "../sheets/v2/legacy-app.mjs";
+import { ensureStyle } from "../helpers/lazy-css.mjs";
 
 const NS = "warhammer-dbc";
 const FLAG = "stowage";
@@ -223,6 +224,6 @@ export function openRigManager(actor) {
   const existing = foundry.applications?.instances?.get?.(_rigWinId(actor));
   if (existing) { existing.render({ force: true }); existing.bringToFront?.(); return existing; }
   const app = new RigManager(actor);
-  app.render(true);
+  ensureStyle("battle-hq").then(() => app.render(true));
   return app;
 }

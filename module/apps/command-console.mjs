@@ -7,6 +7,7 @@
 import { loadCommandSquads, registerCommandRefresher } from "../combat/command.mjs";
 import { decorateCogFrame } from "../sheets/v2/legacy-sheet.mjs";
 import { COMMAND_SUBTEMPLATES, ensureTemplates } from "../helpers/template-loader.mjs";
+import { ensureStyle } from "../helpers/lazy-css.mjs";
 import { buildCommandContext } from "./command/context.mjs";
 import { wireCommandListeners } from "./command/wire.mjs";
 
@@ -77,7 +78,7 @@ export class CommandConsole extends BaseApp {
   }
 
   async _prepareContext() {
-    await ensureTemplates(COMMAND_SUBTEMPLATES);
+    await Promise.all([ensureStyle("battle-hq"), ensureTemplates(COMMAND_SUBTEMPLATES)]);
     return buildCommandContext(this);
   }
 

@@ -889,6 +889,23 @@ html.wh-theme-chaos .wh-sd-popover {
 .wh-sd-qbtn:hover { filter: brightness(1.24) drop-shadow(0 0 6px var(--sd-glow)); color: #ffffff; transform: translateY(-1px); }
 
 /* ── 5. Единая верхне-центральная крылатая балка Картографа (#wh-sector .sx-handle.sx-winged) ─ */
+#wh-sector {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 68;
+  pointer-events: none;
+}
+#wh-sector:not(.open) .sx-panel {
+  position: fixed;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+  content-visibility: hidden;
+  pointer-events: none;
+  translate: 0 -102%;
+}
 #wh-sector .sx-handle.sx-winged {
   pointer-events: auto;
   position: absolute;

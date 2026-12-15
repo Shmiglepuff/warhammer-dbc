@@ -16,6 +16,7 @@ import {
   resolveHackLevel
 } from "../../constants/hacking-minigames.mjs";
 import { esc } from "../../helpers/html.mjs";
+import { ensureStyle } from "../../helpers/lazy-css.mjs";
 import {
   registerGmRequestHandler,
   sendGmRequest,
@@ -192,7 +193,7 @@ export function recordGmChallengeStatus(entry, { ephemeral = false } = {}) {
 }
 
 export async function openHackMinigame(config = {}) {
-  const mod = await import("./app.mjs");
+  const [, mod] = await Promise.all([ensureStyle("hacking"), import("./app.mjs")]);
   return mod.openHackMinigame(config);
 }
 
@@ -204,7 +205,7 @@ export async function openHackHub(opts = {}) {
     ui.notifications?.warn("Конструктор мини-игр взлома доступен только ГМу.");
     return null;
   }
-  const mod = await import("./hub.mjs");
+  const [, mod] = await Promise.all([ensureStyle("hacking"), import("./hub.mjs")]);
   return mod.openHackHub(opts);
 }
 
@@ -283,7 +284,10 @@ export async function openDoorHack(wallDoc, explicitActor = null) {
     return { ok: false, mode: "requested" };
   }
 
-  const { openHackMinigame: runGame, getHackMinigamesMode } = await import("./app.mjs");
+  const [, { openHackMinigame: runGame, getHackMinigamesMode }] = await Promise.all([
+    ensureStyle("hacking"),
+    import("./app.mjs")
+  ]);
   const mode = getHackMinigamesMode();
   let res;
   if (mode === "dice_only") {

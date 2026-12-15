@@ -16,6 +16,7 @@ import { effectiveImplantQuality, isMechanicusFrame, resolveActorFrameState } fr
 import { buildBioscan } from "../sheets/bioscan.mjs";
 import { MECHADENDRITE_PRESET_ORDER, MECHADENDRITE_PRESET_META, resolveSingleMechadendritePreset } from "../sheets/bioscan-mechadendrites.mjs";
 import { SURGEON_SLOT_TEMPLATE, ensureTemplates } from "../helpers/template-loader.mjs";
+import { ensureStyle } from "../helpers/lazy-css.mjs";
 import { resolveActor } from "../helpers/actor-resolve.mjs";
 import { resolveSheetItemIcon } from "../helpers/hud-icons.mjs";
 import { resolveHitScan } from "../ui/cogitator-terminal.mjs";
@@ -106,7 +107,7 @@ export class SurgeonWindow extends HandlebarsApplicationMixin(ApplicationV2) {
   get title() { return `Хирургеон — ${this.actor?.name || ""}`; }
 
   async _prepareContext(options) {
-    await ensureTemplates([SURGEON_SLOT_TEMPLATE]);
+    await Promise.all([ensureStyle("surgeon"), ensureTemplates([SURGEON_SLOT_TEMPLATE])]);
     return { ...(await super._prepareContext(options)), ...(await this.getData()) };
   }
 

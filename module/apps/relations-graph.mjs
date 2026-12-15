@@ -2,6 +2,7 @@
 // Интерактивное окно «Паутина Связей» (AppV2):
 // 60 FPS pan/zoom/drag, цветные кривые связей, фильтры, инспектор досье и живая синхронизация ГМ ↔ игроки.
 
+import { ensureStyle } from "../helpers/lazy-css.mjs";
 import {
   RELATION_KINDS,
   PERSONAL_RELATION_KINDS,
@@ -775,6 +776,7 @@ export class RelationsGraphApp extends BaseApp {
   }
 
   async _prepareContext(options) {
+    await ensureStyle("relations");
     registerRelationsRefresher(this._onSync);
     return { ...(await super._prepareContext(options)), ...this._collectGraphModel() };
   }

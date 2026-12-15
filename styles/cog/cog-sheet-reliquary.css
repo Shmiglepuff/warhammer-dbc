@@ -1635,10 +1635,10 @@ html .application.wh-cog.wh-holo.character .stx-pips i.on {
 
 /* ── 12. БИОСКАН И СХЕМА ЗОН (БОЙ + ТЕЛО): ЖИВОПИСНАЯ ГОТИЧЕСКАЯ КАМЕРА АУСПЕКСА ── */
 @keyframes csScanSweepBg {
-  0%   { background-position: 0 -110%; opacity: 0; }
+  0%   { transform: translate3d(0, -105%, 0); opacity: 0; }
   10%  { opacity: 0.85; }
   88%  { opacity: 0.85; }
-  100% { background-position: 0 210%; opacity: 0; }
+  100% { transform: translate3d(0, 310%, 0); opacity: 0; }
 }
 html .application.wh-cog.wh-holo.character .cbx-matrix-wrap {
   min-height: 248px !important;
@@ -1662,21 +1662,19 @@ html .application.wh-cog.wh-holo.character .cbx-matrix-scan {
 html .application.wh-cog.wh-holo.character .cbx-matrix-scan::before {
   content: "";
   position: absolute;
-  inset: 12% 13% 13% 13%;
-  height: auto !important;
+  top: 12%;
+  left: 13%;
+  right: 13%;
+  height: 24% !important;
   z-index: 2;
   background: linear-gradient(
     180deg,
     transparent 0%,
-    transparent 38%,
-    color-mix(in srgb, var(--cs-acc-hi) 8%, transparent) 46%,
+    color-mix(in srgb, var(--cs-acc-hi) 8%, transparent) 30%,
     color-mix(in srgb, var(--cs-acc-hi) 38%, transparent) 50%,
-    color-mix(in srgb, var(--cs-acc-hi) 6%, transparent) 52%,
-    transparent 60%,
+    color-mix(in srgb, var(--cs-acc-hi) 6%, transparent) 70%,
     transparent 100%
   );
-  background-size: 100% 240%;
-  background-repeat: no-repeat;
   mix-blend-mode: screen;
   pointer-events: none;
   animation: csScanSweepBg 5.5s linear infinite;

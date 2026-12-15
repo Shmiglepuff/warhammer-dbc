@@ -7,6 +7,7 @@ import { SYS, setting } from "./util.mjs";
 import { initGmConsoleSocket, registerLazyGMHandler, registerBroadcast } from "./sockets.mjs";
 import { registerGmConsoleChatListeners, registerLazyChatAction } from "./chat-actions.mjs";
 import { registerGmConsoleSettings } from "./settings.mjs";
+import { ensureStyle } from "../../helpers/lazy-css.mjs";
 
 let _booted = false;
 
@@ -49,21 +50,23 @@ export function lazyOpenHandle(loader, { queuedMethods = [] } = {}) {
 let _gmScreenP = null;
 const loadGmScreen = () => {
   if (!_gmScreenP) {
-    _gmScreenP = import("./gm-screen.mjs").catch(err => {
-      _gmScreenP = null;
-      console.error("warhammer-dbc | failed to load gm-screen.mjs:", err);
-      globalThis.ui?.notifications?.error?.(`Ошибка загрузки Пульта ГМа: ${err?.message || err}`);
-      throw err;
-    });
+    _gmScreenP = Promise.all([ensureStyle("gm-console"), import("./gm-screen.mjs")])
+      .then(([, m]) => m)
+      .catch(err => {
+        _gmScreenP = null;
+        console.error("warhammer-dbc | failed to load gm-screen.mjs:", err);
+        globalThis.ui?.notifications?.error?.(`Ошибка загрузки Пульта ГМа: ${err?.message || err}`);
+        throw err;
+      });
   }
   return _gmScreenP;
 };
-const loadQuick = () => import("./quick-actions.mjs");
-const loadHub = () => import("./campaign-hub.mjs");
-const loadClocks = () => import("./clocks-timers.mjs");
-const loadSound = () => import("./soundboard.mjs");
-const loadHandouts = () => import("./handouts-spotlight.mjs");
-const loadPalette = () => import("./command-palette.mjs");
+const loadQuick = () => Promise.all([ensureStyle("gm-console"), import("./quick-actions.mjs")]).then(([, m]) => m);
+const loadHub = () => Promise.all([ensureStyle("gm-console"), import("./campaign-hub.mjs")]).then(([, m]) => m);
+const loadClocks = () => Promise.all([ensureStyle("gm-console"), import("./clocks-timers.mjs")]).then(([, m]) => m);
+const loadSound = () => Promise.all([ensureStyle("gm-console"), import("./soundboard.mjs")]).then(([, m]) => m);
+const loadHandouts = () => Promise.all([ensureStyle("gm-console"), import("./handouts-spotlight.mjs")]).then(([, m]) => m);
+const loadPalette = () => Promise.all([ensureStyle("gm-console"), import("./command-palette.mjs")]).then(([, m]) => m);
 
 export function openGmScreenLazy() {
   if (!globalThis.game?.user?.isGM) return null;
@@ -89,11 +92,11 @@ export const openHandoutsLazy = (...a) => loadHandouts().then(m => m.openHandout
 export const openImprovNpcLazy = (...a) => loadQuick().then(m => m.openImprovNpcDialog(...a));
 export const openCheckPromptLazy = (...a) => loadQuick().then(m => m.openCheckPromptDialog(...a));
 export const openTableLootLazy = (...a) => loadQuick().then(m => m.openTableLootDialog(...a));
-export const openChaseStealthLazy = (...a) => import("./chase-stealth-40k.mjs").then(m => m.openChaseStealth(...a));
-export const openEncounterDirectorLazy = (...a) => import("./encounter-director.mjs").then(m => m.openEncounterDirector(...a));
-export const triggerEncounterWaveLazy = (...a) => import("./encounter-director.mjs").then(m => m.triggerEncounterWave(...a));
-export const openGmGeneratorsLazy = (...a) => import("./gm-generators-40k.mjs").then(m => m.openGmGenerators(...a));
-export const openDowntime40kLazy = (...a) => import("./downtime-40k.mjs").then(m => m.openDowntime40k(...a));
+export const openChaseStealthLazy = (...a) => Promise.all([ensureStyle("gm-console"), import("./chase-stealth-40k.mjs")]).then(([, m]) => m.openChaseStealth(...a));
+export const openEncounterDirectorLazy = (...a) => Promise.all([ensureStyle("gm-console"), import("./encounter-director.mjs")]).then(([, m]) => m.openEncounterDirector(...a));
+export const triggerEncounterWaveLazy = (...a) => Promise.all([ensureStyle("gm-console"), import("./encounter-director.mjs")]).then(([, m]) => m.triggerEncounterWave(...a));
+export const openGmGeneratorsLazy = (...a) => Promise.all([ensureStyle("gm-console"), import("./gm-generators-40k.mjs")]).then(([, m]) => m.openGmGenerators(...a));
+export const openDowntime40kLazy = (...a) => Promise.all([ensureStyle("gm-console"), import("./downtime-40k.mjs")]).then(([, m]) => m.openDowntime40k(...a));
 
 const LAUNCHER_ID = "wh-gmc-launcher";
 const LAUNCHER_POS_KEY = "wh-gmc-launcher-pos";
@@ -319,7 +322,7 @@ export function initGmConsoleBoot() {
   const ensureCombatMod = () => {
     if (_combatModLoaded) return;
     _combatModLoaded = true;
-    import("./combat-enhancements.mjs").then(m => {
+    Promise.all([ensureStyle("gm-console"), import("./combat-enhancements.mjs")]).then(([, m]) => {
       m.registerCombatEnhancements?.();
       if (globalThis.ui?.combat?.rendered) globalThis.ui.combat.render();
     }).catch(() => { _combatModLoaded = false; });

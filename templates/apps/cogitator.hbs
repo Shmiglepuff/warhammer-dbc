@@ -109,7 +109,7 @@
               </div>
               <div class="cge-extra-block">
                 <div class="cge-img-row"><label class="cge-field"><span>Изображение на экране (с CRT-фильтром)</span><input type="text" name="page-image" value="{{page.image}}" placeholder="путь к картинке…"/></label><button type="button" data-act="pickimg" class="cg-raw cge-mini-btn">Выбрать</button>{{#if page.image}}<button type="button" data-act="clearimg" class="cg-raw cge-mini-btn del">Убрать</button>{{/if}}</div>
-                {{#if page.previewImg}}<img class="cge-img-thumb" src="{{page.previewImg}}" alt=""/>{{/if}}
+                {{#if page.previewImg}}<img class="cge-img-thumb" src="{{page.previewImg}}" alt="" loading="lazy" decoding="async"/>{{/if}}
               </div>
               <div class="cge-extra-block cge-subrow">
                 <label class="cge-field"><span>Приглашение командной строки</span><input type="text" name="page-prompt" value="{{page.prompt}}" placeholder="ВВЕДИТЕ КОМАНДУ:"/></label>

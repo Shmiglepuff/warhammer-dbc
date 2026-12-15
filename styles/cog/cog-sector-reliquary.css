@@ -510,10 +510,10 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   z-index: 68;
 }
 /* Диалоги, листы и файловый выбор поверх полноэкранной шторки Картографа/Протектората */
-body:has(#wh-sector.open) :is(.application, .app):is(.filepicker, .file-picker) {
+body.wh-sector-open :is(.application, .app):is(.filepicker, .file-picker) {
   z-index: 260 !important;
 }
-body:has(#wh-sector.open) :is(#context-menu, .wh-extr-menu) {
+body.wh-sector-open :is(#context-menu, .wh-extr-menu) {
   z-index: 270 !important;
 }
 

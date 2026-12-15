@@ -5,6 +5,7 @@ import { wireEngine } from "../loyalists/engine.mjs";
 import { fatiguePenaltyForActor } from "../data/derived/character.mjs";
 export { fatiguePenaltyForActor };
 import { ensureActorTabTemplate } from "../helpers/template-loader.mjs";
+import { ensureStyle } from "../helpers/lazy-css.mjs";
 import { buildGetData } from "./sheet-helpers.mjs";
 import { WhActorSheetBase, wrapLegacyDom } from "./v2/legacy-sheet.mjs";
 import { applyOriginFactionsContext } from "./actor/context-origin-factions.mjs";
@@ -118,6 +119,7 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     await applyOriginFactionsContext(this, context, tabNeed);
     applyVitalsSensorsContext(this, context, tabNeed);
     if (needContextBlock(tabNeed, "relations")) {
+      await ensureStyle("relations");
       context.relations = buildRelationsContext(this.actor, this);
     }
     return context;

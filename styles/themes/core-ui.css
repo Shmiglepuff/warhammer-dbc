@@ -301,3 +301,36 @@ html { --wh-tier1: #c8834a; --wh-tier2: #c9d3dc; --wh-tier3: #ffcf5a; }
 .wh-sheet select,
 .wh-cog select,
 .wh-cgn select { white-space: nowrap !important; text-overflow: ellipsis; overflow: hidden; }
+
+/* Поля замка в WallConfig и быстрая кнопка выдачи взлома в списке игроков (всегда в core CSS) */
+.wh-wall-hack-fs {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.35));
+  border-radius: 3px;
+}
+.wh-wall-hack-fs legend { padding: 0 6px; font-weight: 700; color: var(--cs-rim-hi, #f0d48a); }
+.wh-pl-hack-btn {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px !important;
+  min-height: 0;
+  margin: 0 0 0 auto !important;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 2px;
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.42));
+  background: rgba(12, 16, 14, 0.72);
+  color: var(--cs-rim-hi, #f0d48a);
+  font-size: 11px;
+  line-height: 1 !important;
+  cursor: pointer;
+  opacity: 0.78;
+}
+.wh-pl-hack-btn:hover {
+  opacity: 1;
+  border-color: var(--cs-rim-hi, #f0d48a);
+  color: #ffffff;
+  background: rgba(24, 34, 28, 0.92);
+}

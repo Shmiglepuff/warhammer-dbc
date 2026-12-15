@@ -8,6 +8,7 @@
 
 import { veilTotal, WARP_GODS_MAP } from "../constants/veil.mjs";
 import { readVeilForScene } from "../constants/scene-nexus.mjs";
+import { ensureStyle } from "../helpers/lazy-css.mjs";
 
 const ASSET = (n) => `systems/warhammer-dbc/assets/${n}.png`;
 
@@ -207,7 +208,9 @@ export function refreshVeilOverlay() {
     if (!scene) { _overlay.set(0); return; }
     // Группо-осознанный резолв: сцена в группе → общая Завеса группы.
     const v = readVeilForScene(scene);
-    _overlay.set(veilTotal(v), v?.god || "");
+    const total = veilTotal(v);
+    if (total > 0) ensureStyle("veil");
+    _overlay.set(total, v?.god || "");
   } catch (e) {
     if (globalThis.canvas?.ready) console.debug("warhammer-dbc | refreshVeilOverlay:", e);
   }

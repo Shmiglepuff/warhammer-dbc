@@ -2,7 +2,7 @@
 <header class="gmc-head">
   <div class="gmc-head-top">
     <div class="gmc-brand">
-      <img class="gmc-crest" src="systems/warhammer-dbc/assets/rogue-trader/ui/rt-gmc-throne-crest.webp" alt="" decoding="async"/>
+      <img class="gmc-crest" src="systems/warhammer-dbc/assets/rogue-trader/ui/rt-gmc-throne-crest.webp" alt="" decoding="async" loading="lazy"/>
       <div class="gmc-brand-tx">
         <h2>Пульт ГМ</h2>
         <span class="gmc-sub"><b>{{heroes.length}}</b> <i>·</i> {{sceneName}}</span>
@@ -11,14 +11,14 @@
 
     <nav class="gmc-top-acts" aria-label="Быстрые инструменты">
       <button type="button" class="gmc-cmd-trigger" data-action="openPalette" data-tooltip="Командная палитра (Ctrl+K)">
-        <img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-visor.webp" alt="" decoding="async"/><span>Поиск</span><kbd>^K</kbd>
+        <img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-visor.webp" alt="" decoding="async" loading="lazy"/><span>Поиск</span><kbd>^K</kbd>
       </button>
-      <button type="button" class="gmc-btn gmc-top-pill" data-action="launch" data-app="campaignHub" data-tooltip="Хаб кампании: План сессии, Летопись, CRM, Фронты"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-rosette.webp" alt="" decoding="async"/><span>Штаб</span></button>
-      <button type="button" class="gmc-btn gmc-top-pill" data-action="launch" data-app="quickNpc" data-tooltip="Импровизированный NPC 40k за 5 секунд"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-servoskull.webp" alt="" decoding="async"/><span>НИП</span></button>
-      <button type="button" class="gmc-btn gmc-top-pill" data-action="launch" data-app="tableLoot" data-tooltip="Стол Лута — трофеи в чат"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-relic.webp" alt="" decoding="async"/><span>Добыча</span></button>
-      <button type="button" class="gmc-btn gmc-top-pill" data-action="launch" data-app="clocks" data-tooltip="Часы прогресса и таймер"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-auspex.webp" alt="" decoding="async"/><span>Часы</span></button>
-      <button type="button" class="gmc-btn gmc-top-pill" data-action="launch" data-app="soundboard" data-tooltip="Звуковой пульт и автомузыка"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-vox-bead.webp" alt="" decoding="async"/><span>Звук</span></button>
-      <button type="button" class="gmc-btn gmc-top-pill" data-action="launch" data-app="handouts" data-tooltip="Раздатки и Прожектор арта"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-dataslate.webp" alt="" decoding="async"/><span>Раздатки</span></button>
+      <button type="button" class="gmc-btn gmc-top-pill" data-action="launch" data-app="campaignHub" data-tooltip="Хаб кампании: План сессии, Летопись, CRM, Фронты"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-rosette.webp" alt="" decoding="async" loading="lazy"/><span>Штаб</span></button>
+      <button type="button" class="gmc-btn gmc-top-pill" data-action="launch" data-app="quickNpc" data-tooltip="Импровизированный NPC 40k за 5 секунд"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-servoskull.webp" alt="" decoding="async" loading="lazy"/><span>НИП</span></button>
+      <button type="button" class="gmc-btn gmc-top-pill" data-action="launch" data-app="tableLoot" data-tooltip="Стол Лута — трофеи в чат"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-relic.webp" alt="" decoding="async" loading="lazy"/><span>Добыча</span></button>
+      <button type="button" class="gmc-btn gmc-top-pill" data-action="launch" data-app="clocks" data-tooltip="Часы прогресса и таймер"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-auspex.webp" alt="" decoding="async" loading="lazy"/><span>Часы</span></button>
+      <button type="button" class="gmc-btn gmc-top-pill" data-action="launch" data-app="soundboard" data-tooltip="Звуковой пульт и автомузыка"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-vox-bead.webp" alt="" decoding="async" loading="lazy"/><span>Звук</span></button>
+      <button type="button" class="gmc-btn gmc-top-pill" data-action="launch" data-app="handouts" data-tooltip="Раздатки и Прожектор арта"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-dataslate.webp" alt="" decoding="async" loading="lazy"/><span>Раздатки</span></button>
     </nav>
   </div>
 
@@ -126,13 +126,13 @@
       {{#if showCombatTools}}
       <div class="gmc-dock-group">
         {{#if isModeAll}}<span class="gmc-dock-cat">Бой</span>{{/if}}
-        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="encounterDirector" data-tooltip="Конструктор Столкновений и Волн"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/wpn-chainsword.webp" alt="" decoding="async"/><span>Столкновения</span></button>
-        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="chaseStealth" data-tooltip="Погоня и Скрытность / Тревога"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/act-dodge.webp" alt="" decoding="async"/><span>Погоня</span></button>
-        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="bestiary"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/nat-claw.webp" alt="" decoding="async"/><span>Бестиарий</span></button>
+        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="encounterDirector" data-tooltip="Конструктор Столкновений и Волн"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/wpn-chainsword.webp" alt="" decoding="async" loading="lazy"/><span>Столкновения</span></button>
+        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="chaseStealth" data-tooltip="Погоня и Скрытность / Тревога"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/act-dodge.webp" alt="" decoding="async" loading="lazy"/><span>Погоня</span></button>
+        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="bestiary"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/nat-claw.webp" alt="" decoding="async" loading="lazy"/><span>Бестиарий</span></button>
         <button type="button" class="gmc-dock-btn" data-action="launch" data-app="squadGen"><i class="fa-solid fa-people-group is-ico-gold"></i> Отряд</button>
-        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="battleHq"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/wpn-axe.webp" alt="" decoding="async"/><span>Штаб Битв</span></button>
-        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="commandConsole"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-vox-bead.webp" alt="" decoding="async"/><span>Командование</span></button>
-        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="hackHub"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-tool.webp" alt="" decoding="async"/><span>Взлом</span></button>
+        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="battleHq"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/wpn-axe.webp" alt="" decoding="async" loading="lazy"/><span>Штаб Битв</span></button>
+        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="commandConsole"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-vox-bead.webp" alt="" decoding="async" loading="lazy"/><span>Командование</span></button>
+        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="hackHub"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-tool.webp" alt="" decoding="async" loading="lazy"/><span>Взлом</span></button>
         <button type="button" class="gmc-dock-btn" data-action="launch" data-app="volleyAttack" data-tooltip="Залп / Превосходство числом"><i class="fa-solid fa-users-rays is-ico-red"></i> Залп</button>
         <button type="button" class="gmc-dock-btn" data-action="launch" data-app="batchTokens" data-tooltip="Массовая правка токенов"><i class="fa-solid fa-users-gear is-ico-amber"></i> Токены</button>
       </div>
@@ -142,14 +142,14 @@
       <div class="gmc-dock-group">
         {{#if isModeAll}}<span class="gmc-dock-cat">Пустота</span>{{/if}}
         <button type="button" class="gmc-dock-btn" data-action="launch" data-app="downtime"><i class="fa-solid fa-hourglass-half is-ico-gold"></i> Межсезонье</button>
-        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="sector"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/psy/psy-navigator.webp" alt="" decoding="async"/><span>Сектор</span></button>
+        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="sector"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/psy/psy-navigator.webp" alt="" decoding="async" loading="lazy"/><span>Сектор</span></button>
         <button type="button" class="gmc-dock-btn" data-action="launch" data-app="systemsOverview"><i class="fa-solid fa-globe is-ico-gold"></i> Протекторат</button>
         <button type="button" class="gmc-dock-btn" data-action="launch" data-app="environment"><i class="fa-solid fa-cloud-bolt is-ico-cyan"></i> Среда</button>
-        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="veil"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/psy/psy-umbra.webp" alt="" decoding="async"/><span>Завеса</span></button>
-        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="tarot"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/psy/psy-divination.webp" alt="" decoding="async"/><span>Таро</span></button>
-        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="nightWidget"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/mod-night.webp" alt="" decoding="async"/><span>Ночь</span></button>
-        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="nightGuide"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-nl-trophy.webp" alt="" decoding="async"/><span>Кодекс Ночи</span></button>
-        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="sceneNexus"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-auspex.webp" alt="" decoding="async"/><span>Нексус</span></button>
+        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="veil"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/psy/psy-umbra.webp" alt="" decoding="async" loading="lazy"/><span>Завеса</span></button>
+        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="tarot"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/psy/psy-divination.webp" alt="" decoding="async" loading="lazy"/><span>Таро</span></button>
+        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="nightWidget"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/mod-night.webp" alt="" decoding="async" loading="lazy"/><span>Ночь</span></button>
+        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="nightGuide"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-nl-trophy.webp" alt="" decoding="async" loading="lazy"/><span>Кодекс Ночи</span></button>
+        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="sceneNexus"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-auspex.webp" alt="" decoding="async" loading="lazy"/><span>Нексус</span></button>
         <button type="button" class="gmc-dock-btn" data-action="launch" data-app="shipForge"><i class="fa-solid fa-shuttle-space is-ico-gold"></i> Верфь</button>
       </div>
       {{/if}}
@@ -157,13 +157,13 @@
       {{#if showCityTools}}
       <div class="gmc-dock-group">
         {{#if isModeAll}}<span class="gmc-dock-cat">Улей</span>{{/if}}
-        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="trade"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-trade.webp" alt="" decoding="async"/><span>Торговля</span></button>
+        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="trade"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-trade.webp" alt="" decoding="async" loading="lazy"/><span>Торговля</span></button>
         <button type="button" class="gmc-dock-btn" data-action="launch" data-app="marketEditor"><i class="fa-solid fa-store is-ico-amber"></i> Рынки</button>
-        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="relations"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-rosette.webp" alt="" decoding="async"/><span>Связи</span></button>
-        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="cogitator"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-dataslate.webp" alt="" decoding="async"/><span>Когитаторы</span></button>
+        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="relations"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-rosette.webp" alt="" decoding="async" loading="lazy"/><span>Связи</span></button>
+        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="cogitator"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-dataslate.webp" alt="" decoding="async" loading="lazy"/><span>Когитаторы</span></button>
         <button type="button" class="gmc-dock-btn" data-action="launch" data-app="cyberHack"><i class="fa-solid fa-microchip is-ico-cyan"></i> Ноосфера</button>
-        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="craft"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/mod-tech.webp" alt="" decoding="async"/><span>Крафт</span></button>
-        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="surgeon"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-medicae.webp" alt="" decoding="async"/><span>Хирургеон</span></button>
+        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="craft"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/mod-tech.webp" alt="" decoding="async" loading="lazy"/><span>Крафт</span></button>
+        <button type="button" class="gmc-dock-btn" data-action="launch" data-app="surgeon"><img class="gmc-mico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-medicae.webp" alt="" decoding="async" loading="lazy"/><span>Хирургеон</span></button>
         <button type="button" class="gmc-dock-btn" data-action="launch" data-app="spotlight"><i class="fa-solid fa-image is-ico-vio"></i> Прожектор</button>
       </div>
       {{/if}}

@@ -5,6 +5,7 @@
 import { esc } from "../../helpers/html.mjs";
 import { COG_PRESETS } from "../cogitator-gen.mjs";
 import { WhAppBase } from "../../sheets/v2/legacy-app.mjs";
+import { ensureStyle } from "../../helpers/lazy-css.mjs";
 import {
   NS, FLAG, secLabel, userQualifiesBinary, canEditCogitator, getCogOwnerIds, buildOwnerOwnershipPatch,
   getCog, listCogitators, countCogActions,
@@ -395,7 +396,7 @@ export async function openCogitatorManager() {
     mgr = new CogitatorManager();
     setCogManager(mgr);
   }
-  await ensureCogRoot();
+  await Promise.all([ensureStyle("cogitator"), ensureCogRoot()]);
   mgr.render(true);
   return mgr;
 }

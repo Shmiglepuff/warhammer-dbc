@@ -7,6 +7,7 @@ import {
 } from "../bestiary-engine.mjs";
 import { shipForgeView, sfRollPlan, sfCreate, loadShipLib } from "../ship-forge.mjs";
 import { WhDialog as Dialog } from "../../helpers/dialog.mjs";
+import { ensureStyles } from "../../helpers/lazy-css.mjs";
 import {
   NS, LIST_STEP, number, plural, initialState, catalog, byId,
   variantOf, selectedEntry, selectedBase, selectedRecord
@@ -354,6 +355,7 @@ export function openBestiary(options = {}) {
     ui.notifications.warn("Кузница Бестиария доступна только ГМ.");
     return null;
   }
+  ensureStyles(["bestiary", "ship"]);
   if (dialog?.rendered) {
     if (options.tab && state && options.tab !== state.tab) {
       state.tab = options.tab;

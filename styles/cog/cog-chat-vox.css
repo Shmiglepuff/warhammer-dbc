@@ -618,7 +618,7 @@ html .chat-popout .chat-message.wh-vx-msg :is(.wh-roll-result, .wh-roll-result.c
   border-image-slice: 40 50 40 50 fill;
   border-image-width: 10px 12px;
   border-image-repeat: stretch;
-  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.78));
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.78);
 }
 /* Полноценная живописная пластина ауспекса с уникальной гравировкой под каждую из 7 тем */
 .wh-vx-well.is-roll {

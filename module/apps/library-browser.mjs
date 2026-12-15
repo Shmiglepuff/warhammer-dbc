@@ -10,6 +10,7 @@ import { gearNameRu } from "../constants/gear-localization.mjs";
 import { packDocs } from "../helpers/pack-cache.mjs";
 import { esc } from "../helpers/html.mjs";
 import { isHouseruleDocAllowed } from "../helpers/houserules.mjs";
+import { ensureStyle } from "../helpers/lazy-css.mjs";
 import { resolveSheetItemIcon } from "../helpers/hud-icons.mjs";
 
 const DISEASE_TYPE_LABELS = { common: "Обычная", artificial: "Искусственная", warp: "Варп" };
@@ -161,14 +162,17 @@ export async function openLibraryBrowser(actor, {
   includeDisabledHouserules = false,
   empty = "В этой библиотеке пока нет доступных записей."
 } = {}) {
-  const loadedPacks = await Promise.all(packs.map(async collection => {
-    const pack = game.packs.get(collection);
-    if (!pack) {
-      console.warn(`Warhammer DBC | Библиотека не найдена: ${collection}`);
-      return null;
-    }
-    return { collection, docs: await packDocs(pack.collection) };
-  }));
+  const [, loadedPacks] = await Promise.all([
+    ensureStyle("libraries"),
+    Promise.all(packs.map(async collection => {
+      const pack = game.packs.get(collection);
+      if (!pack) {
+        console.warn(`Warhammer DBC | Библиотека не найдена: ${collection}`);
+        return null;
+      }
+      return { collection, docs: await packDocs(pack.collection) };
+    }))
+  ]);
   const documents = [];
   for (const entry of loadedPacks) {
     if (!entry) continue;

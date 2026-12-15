@@ -9,7 +9,7 @@
   <div class="hk-player-grid">
     {{#each players}}
     <div class="hk-player-card {{#if this.focused}}is-sel{{/if}} {{#unless this.active}}is-off{{/unless}}" data-hkhub-focus-user="{{this.id}}">
-      <img class="hk-player-ava" src="{{this.img}}" alt="" loading="lazy"/>
+      <img class="hk-player-ava" src="{{this.img}}" alt="" loading="lazy" decoding="async"/>
       <div class="hk-player-meta">
         <div class="hk-player-name">
           <i class="hk-online-dot {{#if this.active}}on{{/if}}"></i>

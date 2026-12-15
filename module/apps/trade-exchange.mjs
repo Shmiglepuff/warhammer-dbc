@@ -7,6 +7,7 @@
 //  исключительно в мировых настройках (`customTradeMarkets`) и настраиваются ГМом.
 // ════════════════════════════════════════════════════════════════════════════
 
+import { ensureStyle } from "../helpers/lazy-css.mjs";
 import {
   TRADE_RARITY_TABLE,
   TRADE_QUALITY,
@@ -221,6 +222,7 @@ export class TradeExchangeApp extends BaseApp {
   }
 
   async _prepareContext() {
+    await ensureStyle("trade");
     const st = this.tradeState;
     const isGM = Boolean(globalThis.game?.user?.isGM);
     const activeMarkets = getActiveTradeMarkets();

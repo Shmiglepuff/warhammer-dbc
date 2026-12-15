@@ -10,6 +10,7 @@ import { evalTest, testOpts } from "../helpers/test.mjs";
 import { esc } from "../helpers/html.mjs";
 import { talentFatigueRules } from "../constants/talent-mechanics.mjs";
 import { craftIcon } from "../constants/craft-icons.mjs";
+import { ensureStyle } from "../helpers/lazy-css.mjs";
 import { BIO_TEST_SKILLS, BIO_OUTCOMES, failQuality } from "../constants/bio-lab.mjs";
 import { rollIcon } from "../constants/roll-icons.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
@@ -132,7 +133,7 @@ export class CraftWorkshop extends BaseApp {
   async _prepareContext(options) {
     registerCraftRefresher(this._onWorldSync);
     if (!this.projects?.length) this._loadFromWorld();
-    await ensureTemplates(CRAFT_SUBTEMPLATES);
+    await Promise.all([ensureStyle("craft"), ensureTemplates(CRAFT_SUBTEMPLATES)]);
     return { ...(await super._prepareContext(options)), ...this.getData() };
   }
 
