@@ -234,6 +234,14 @@ export function engineContext(actor) {
   const calcRanks = isSig ? sigilliteRuneCalculatorRanks(actor) : 0;
   const calcBonus = isSig ? sigilliteFirstTurnBonus(actor) : 0;
   const startRunes = isSig ? sigilliteStartRunes(actor) : 0;
+  const ratio = max > 0 ? Math.max(0, Math.min(1, v / max)) : 0;
+  const pct = Math.round(ratio * 100);
+  const fillH = Number((ratio * 120).toFixed(2));
+  const fillY = Number((126 - fillH).toFixed(2));
+  const showMeniscus = pct > 0 && pct < 100;
+  const sealState = ratio >= 1 ? "is-full" : (ratio >= 0.5 ? "is-mid" : (ratio > 0 ? "is-low" : "is-empty"));
+  const activeStrikeEpr = isSig && charge?.sigilliteRuneStrike ? (Number(charge.psyEpr) || 0) : 0;
+  const uid = String(actor?.id || actor?._id || "sig").replace(/[^a-zA-Z0-9_-]/g, "") || "sig";
   const gainTooltip = isSig
     ? `Начало хода: +${gainAmount} Рун (бPR ${bpr} + ${flSteps} за Forbidden Lore (Archeotech), макс. +5 за +30 и Mastery)`
     : e.gain;
@@ -242,6 +250,9 @@ export function engineContext(actor) {
       ? `Начало боя: ${startRunes} Рун (бPR ${bpr} + ${calcBonus} от Rune Calculator ×${calcRanks}, не более 3×)`
       : `Начало боя: бPR (${startRunes}) Рун`)
     : (RESET_HINT[e.reset] || "");
+  const sealTooltip = isSig
+    ? `Печать Сигиллита: ${v} / ${max} Рун (${pct}%). ЛКМ: +1 Руна · ПКМ: −1 Руна. ${gainTooltip}. ${resetHint}.${activeStrikeEpr > 0 ? ` Активен Рунный Удар: +${activeStrikeEpr} эPR.` : ""}`
+    : "";
 
   const spends = [];
   for (let i = 0; i < e.spends.length; i++) {
@@ -265,7 +276,16 @@ export function engineContext(actor) {
 
   return {
     ...e, max, value: v, iconHtml: gi(e.icon, { cls: "gi-lg" }),
-    pips: Array.from({ length: max }, (_, i) => ({ n: i + 1, on: i < v })),
+    isSigillite: isSig,
+    uid,
+    pct,
+    fillY,
+    fillH,
+    showMeniscus,
+    sealState,
+    activeStrikeEpr,
+    sealTooltip,
+    pips: isSig ? [] : Array.from({ length: max }, (_, i) => ({ n: i + 1, on: i < v })),
     modes,
     compactSpends: Boolean(e.compactSpends),
     gainAmount,
@@ -470,6 +490,8 @@ export function wireEngine(html, actor) {
   }));
   on("[data-leng-pip]", d => { const n = Number(d.lengPip); return setEngineValue(actor, engineValue(actor) === n ? n - 1 : n); });
   on("[data-leng-mode]", d => setEngineMode(actor, Number(d.lengMode)));
+  on('[data-leng="step-up"]', () => setEngineValue(actor, engineValue(actor) + 1));
+  on('[data-leng="step-down"]', () => setEngineValue(actor, engineValue(actor) - 1));
   on('[data-leng="gain"]', () => {
     const e = engineOf(actor);
     const delta = e?.start === "sigillite" ? sigilliteTurnGain(actor) : 1;
@@ -482,6 +504,20 @@ export function wireEngine(html, actor) {
       await takeLoyalEngineCharge(actor, "psy");
     }
     return setEngineValue(actor, val);
+  });
+  card.querySelectorAll(".sig-seal-btn").forEach(el => {
+    el.addEventListener("contextmenu", async ev => {
+      ev.preventDefault();
+      if (el.dataset.busy === "1") return;
+      el.dataset.busy = "1";
+      try { await setEngineValue(actor, engineValue(actor) - 1); } finally { delete el.dataset.busy; }
+    });
+  });
+  card.querySelectorAll("[data-leng-input]").forEach(inp => {
+    inp.addEventListener("change", async () => {
+      const n = Number(inp.value);
+      if (Number.isFinite(n)) await setEngineValue(actor, n);
+    });
   });
   on("[data-leng-spend]", d => spendEngine(actor, Number(d.lengSpend)));
   card.querySelectorAll("[data-leng-spend]").forEach(el => {

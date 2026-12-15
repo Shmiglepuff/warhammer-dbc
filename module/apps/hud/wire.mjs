@@ -9,7 +9,18 @@ import { techMeta } from "../../constants/tech-header.mjs";
 import { toggleTechSustain } from "../../sheets/character/tech-rules.mjs";
 import { _performDodge, _performParry } from "../../combat/defense.mjs";
 import { openEnvironment } from "../environment.mjs";
-import { spendEngine } from "../../loyalists/engine.mjs";
+import {
+  engineMax,
+  engineOf,
+  engineValue,
+  peekLoyalEngineCharge,
+  setEngineValue,
+  sigilliteStartRunes,
+  sigilliteTurnGain,
+  spendEngine,
+  takeLoyalEngineCharge,
+  undoSigilliteRuneStrikeStack
+} from "../../loyalists/engine.mjs";
 import { SYSTEM, PSY_TARGETED, UNARMED_STRIKES, gunMeleeStrike } from "./model.mjs";
 
 let _popWatcherCleanup = null;
@@ -288,9 +299,42 @@ export function wire(el, actor) {
     const m = actor.items.get(b.dataset.hudMiracle);
     if (own && m) actor.sheet._activateFaithMiracle?.(m);
   }));
-  el.querySelectorAll("[data-hud-leng]").forEach(b => b.addEventListener("click", () => {
-    if (own) spendEngine(actor, Number(b.dataset.hudLeng));
-  }));
+  el.querySelectorAll("[data-hud-leng]").forEach(b => {
+    b.addEventListener("click", () => {
+      if (own) spendEngine(actor, Number(b.dataset.hudLeng));
+    });
+    b.addEventListener("contextmenu", ev => {
+      if (!own) return;
+      const eng = engineOf(actor);
+      const sp = eng?.spends?.[Number(b.dataset.hudLeng)];
+      if (!sp?.fx?.sigilliteRuneStrike) return;
+      ev.preventDefault();
+      undoSigilliteRuneStrikeStack(actor);
+    });
+  });
+  el.querySelector("[data-hud-leng-step]")?.addEventListener("click", () => {
+    if (own) setEngineValue(actor, engineValue(actor) + 1);
+  });
+  el.querySelector("[data-hud-leng-step]")?.addEventListener("contextmenu", ev => {
+    if (!own) return;
+    ev.preventDefault();
+    setEngineValue(actor, engineValue(actor) - 1);
+  });
+  el.querySelector("[data-hud-leng-gain]")?.addEventListener("click", () => {
+    if (!own) return;
+    const eng = engineOf(actor);
+    const delta = eng?.start === "sigillite" ? sigilliteTurnGain(actor) : 1;
+    setEngineValue(actor, engineValue(actor) + delta);
+  });
+  el.querySelector("[data-hud-leng-reset]")?.addEventListener("click", async () => {
+    if (!own) return;
+    const eng = engineOf(actor);
+    const val = eng?.start === "sigillite" ? sigilliteStartRunes(actor) : (eng?.reset === "earn" ? 0 : engineMax(actor));
+    if (eng?.start === "sigillite" && peekLoyalEngineCharge(actor)?.sigilliteRuneStrike) {
+      await takeLoyalEngineCharge(actor, "psy");
+    }
+    setEngineValue(actor, val);
+  });
   el.querySelector("[data-hud-purify]")?.addEventListener("click", () => {
     if (own) import("../../loyalists/corruption.mjs").then(m => m.openPurification(actor));
   });

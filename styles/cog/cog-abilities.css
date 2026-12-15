@@ -327,3 +327,136 @@
 .wh-cog .leng-spend span { font-size: .8em; color: var(--cog-phos-mid, var(--c-9fbf9f)); }
 .wh-cog .leng-spend-badge { font-style: normal; font-size: .78em; font-weight: 700; padding: 1px 6px; border-radius: 3px; border: 1px solid rgba(var(--cr-ffd77a), 0.55); background: rgba(var(--cr-ffd77a), 0.16); color: var(--c-ffe9a8); white-space: nowrap; }
 .wh-cog .leng-spend:disabled { opacity: .45; cursor: not-allowed; }
+
+/* ── Магия Сигиллитов: голографическая заполняемая Печать Малкадора (Вариант А) ── */
+.wh-cog .leng-card.sig-engine-card {
+  border: 1px solid rgba(95, 211, 154, 0.44);
+  border-left: 3px solid #52e59a;
+  background:
+    radial-gradient(ellipse 140px 105px at 46px 50%, rgba(82, 229, 154, 0.18), transparent 72%),
+    linear-gradient(95deg, rgba(6, 28, 18, 0.92), rgba(4, 14, 10, 0.78) 65%, rgba(8, 12, 10, 0.55));
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.55), 0 0 12px rgba(34, 182, 110, 0.12);
+}
+.wh-cog .leng-card.sig-engine-card.is-charged {
+  border-color: rgba(var(--cr-ffd77a), 0.58);
+  border-left-color: var(--c-ffd77a);
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.55), 0 0 14px rgba(var(--cr-ffd77a), 0.22);
+}
+.wh-cog .sig-engine-grid { display: flex; align-items: stretch; gap: 12px; }
+.wh-cog .sig-seal-btn {
+  flex: none; width: 68px; height: 88px; min-height: 0; padding: 5px; margin: 0; cursor: pointer;
+  display: grid; place-items: center; border-radius: 4px; position: relative;
+  border: 1px solid rgba(95, 211, 154, 0.38);
+  background:
+    repeating-linear-gradient(0deg, rgba(98, 242, 166, 0.05) 0 1px, transparent 1px 4px),
+    radial-gradient(circle at 50% 45%, rgba(28, 110, 72, 0.34), rgba(3, 12, 8, 0.94) 76%);
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.75);
+  transition: border-color .18s, box-shadow .18s, transform .15s;
+}
+.wh-cog .sig-seal-btn:hover {
+  border-color: #62f2a6;
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.7), 0 0 12px rgba(98, 242, 166, 0.35);
+  transform: translateY(-1px);
+}
+.wh-cog .sig-engine-card.is-charged .sig-seal-btn {
+  border-color: rgba(var(--cr-ffd77a), 0.65);
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.7), 0 0 14px rgba(var(--cr-ffd77a), 0.35);
+}
+.wh-cog .sig-seal-svg { width: 100%; height: 100%; overflow: visible; display: block; }
+.wh-cog .sig-seal-empty {
+  fill: rgba(14, 42, 28, 0.72);
+  stroke: rgba(98, 242, 166, 0.36);
+  stroke-width: 1.4;
+}
+.wh-cog .sig-seal-fill {
+  filter: drop-shadow(0 0 3.5px rgba(98, 242, 166, 0.62));
+}
+.wh-cog .sig-seal-meniscus { fill: #e8fff2; opacity: .95; }
+.wh-cog .sig-seal-eye {
+  fill: transparent;
+  stroke: rgba(98, 242, 166, 0.25);
+  stroke-width: 1;
+  transition: fill .25s, filter .25s;
+}
+.wh-cog .sig-engine-card.is-mid .sig-seal-eye {
+  fill: rgba(210, 255, 230, 0.45);
+  filter: drop-shadow(0 0 4px rgba(98, 242, 166, 0.75));
+}
+.wh-cog .sig-engine-card.is-full .sig-seal-eye {
+  fill: #e8fff2;
+  filter: drop-shadow(0 0 6px rgba(154, 255, 204, 0.95));
+  animation: sigEyePulse 2.6s ease-in-out infinite;
+}
+.wh-cog .sig-engine-card.is-charged .sig-seal-eye {
+  fill: var(--c-ffe9a8);
+  stroke: var(--c-ffd77a);
+  filter: drop-shadow(0 0 6px rgba(var(--cr-ffd77a), 0.95));
+  animation: sigEyePulse 1.8s ease-in-out infinite;
+}
+@keyframes sigEyePulse {
+  0%, 100% { opacity: 0.82; }
+  50% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wh-cog .sig-engine-card.is-full .sig-seal-eye,
+  .wh-cog .sig-engine-card.is-charged .sig-seal-eye { animation: none; }
+}
+.wh-cog .sig-engine-body { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
+.wh-cog .sig-engine-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.wh-cog .sig-engine-card .leng-title small { color: #7ad8a8; }
+.wh-cog .sig-engine-card .leng-title b { color: #dcfce9; }
+.wh-cog .sig-counter-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wh-cog .sig-counter-ctrl { display: inline-flex; align-items: center; gap: 4px; }
+.wh-cog .sig-step-btn {
+  width: 22px; height: 22px; min-height: 0; padding: 0; margin: 0; cursor: pointer;
+  display: inline-grid; place-items: center; border-radius: 3px;
+  border: 1px solid rgba(95, 211, 154, 0.35); background: rgba(6, 26, 17, 0.85); color: #8be8b8; font-size: 10px;
+}
+.wh-cog .sig-step-btn:hover { border-color: #62f2a6; color: #e8fff2; }
+.wh-cog.wh-cog.wh-holo .sig-num-input {
+  width: 44px; height: 22px; min-height: 0; padding: 0 4px; text-align: center;
+  border: 1px solid rgba(95, 211, 154, 0.45); border-radius: 3px;
+  background: rgba(3, 14, 9, 0.9); color: #7dffba;
+  font: 700 13.5px/1 var(--cog-font-data, monospace);
+  -moz-appearance: textfield;
+}
+.wh-cog.wh-cog.wh-holo .sig-num-input::-webkit-inner-spin-button,
+.wh-cog.wh-cog.wh-holo .sig-num-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.wh-cog .sig-engine-card .leng-max { color: rgba(154, 214, 184, 0.72); font-size: .92em; font-family: var(--cog-font-data, monospace); }
+.wh-cog .sig-pct {
+  font: 600 10.5px/1 var(--cog-font-data, monospace); color: rgba(122, 216, 168, 0.78);
+  padding: 2px 5px; border-radius: 3px; background: rgba(95, 211, 154, 0.1);
+}
+.wh-cog .sig-strike-pill {
+  font: 700 10.5px/1 var(--cog-font-data, monospace); color: var(--c-ffe9a8);
+  padding: 3px 6px; border-radius: 3px;
+  border: 1px solid rgba(var(--cr-ffd77a), 0.58); background: rgba(var(--cr-ffd77a), 0.16);
+}
+.wh-cog .sig-engine-acts { display: inline-flex; align-items: center; gap: 5px; }
+.wh-cog .sig-act-btn {
+  height: 25px; min-height: 0; padding: 0 9px; white-space: nowrap; cursor: pointer;
+  border: 1px solid rgba(95, 211, 154, 0.4); border-radius: 3px;
+  background: rgba(8, 30, 20, 0.85); color: #bff8da; font-size: 11.5px;
+}
+.wh-cog .sig-act-btn:hover { border-color: #62f2a6; color: #ffffff; background: rgba(24, 96, 62, 0.55); }
+.wh-cog .sig-act-btn.is-gain {
+  border-color: rgba(98, 242, 166, 0.65); background: rgba(24, 108, 68, 0.48); color: #e8fff2; font-weight: 700;
+}
+.wh-cog .sig-meter {
+  height: 3px; border-radius: 2px; overflow: hidden;
+  background: rgba(14, 42, 28, 0.85); border: 1px solid rgba(95, 211, 154, 0.22);
+}
+.wh-cog .sig-meter i {
+  display: block; height: 100%;
+  background: linear-gradient(90deg, #1b8f57, #62f2a6, #dcffea);
+  box-shadow: 0 0 8px rgba(98, 242, 166, 0.6);
+  transition: width .22s ease-out;
+}
+.wh-cog .sig-engine-card .leng-spends { margin-top: 2px; }
+.wh-cog .sig-engine-card .leng-spend {
+  border-color: rgba(95, 211, 154, 0.36); background: rgba(6, 24, 16, 0.78);
+}
+.wh-cog .sig-engine-card .leng-spend:hover:not(:disabled) {
+  border-color: #62f2a6; background: rgba(18, 72, 46, 0.55);
+}
+.wh-cog .sig-engine-card .leng-spend b { color: #d6fbe7; }

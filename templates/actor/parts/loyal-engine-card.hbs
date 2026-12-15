@@ -1,0 +1,88 @@
+{{#if loyalEngine.isSigillite}}
+<section class="leng-card sig-engine-card {{loyalEngine.sealState}}{{#if loyalEngine.activeStrikeEpr}} is-charged{{/if}}">
+  <div class="sig-engine-grid">
+    <button type="button" class="sig-seal-btn" data-leng="step-up" data-tooltip="{{loyalEngine.sealTooltip}}" aria-label="Печать Малкадора: {{loyalEngine.value}} из {{loyalEngine.max}} Рун">
+      <svg class="sig-seal-svg" viewBox="0 0 100 132" aria-hidden="true">
+        <defs>
+          <linearGradient id="sig-grad-{{loyalEngine.uid}}-sheet" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#dcffea"/>
+            <stop offset="28%" stop-color="#62f2a6"/>
+            <stop offset="72%" stop-color="#22b66e"/>
+            <stop offset="100%" stop-color="#0f5c39"/>
+          </linearGradient>
+          <pattern id="sig-scan-{{loyalEngine.uid}}-sheet" width="4" height="4" patternUnits="userSpaceOnUse">
+            <line x1="0" y1="0" x2="4" y2="0" stroke="rgba(220,255,234,0.16)" stroke-width="1"/>
+          </pattern>
+          <clipPath id="sig-clip-{{loyalEngine.uid}}-sheet">
+            <rect x="0" y="{{loyalEngine.fillY}}" width="100" height="{{loyalEngine.fillH}}"/>
+          </clipPath>
+        </defs>
+        <g class="sig-seal-empty">
+          <path d="M26 6 H74 V18 H66 V22 H62 V39 H38 V22 H34 V18 H26 Z"/>
+          <rect x="26" y="21" width="6" height="20" rx="0.5"/>
+          <rect x="68" y="21" width="6" height="20" rx="0.5"/>
+          <path d="M10 33 H19 V50 H28.44 A23 23 0 0 1 71.56 50 H81 V33 H90 V58 H65 A15 15 0 0 0 35 58 H10 Z"/>
+          <circle cx="50" cy="49" r="6.2"/>
+          <path d="M11 63 H89 V78 H80 V73 H62 V110 H66 V114 H74 V126 H26 V114 H34 V110 H38 V73 H20 V78 H11 Z"/>
+          <rect x="26" y="76" width="6" height="34" rx="0.5"/>
+          <rect x="68" y="76" width="6" height="34" rx="0.5"/>
+        </g>
+        <g class="sig-seal-fill" clip-path="url(#sig-clip-{{loyalEngine.uid}}-sheet)" fill="url(#sig-grad-{{loyalEngine.uid}}-sheet)">
+          <path d="M26 6 H74 V18 H66 V22 H62 V39 H38 V22 H34 V18 H26 Z"/>
+          <rect x="26" y="21" width="6" height="20" rx="0.5"/>
+          <rect x="68" y="21" width="6" height="20" rx="0.5"/>
+          <path d="M10 33 H19 V50 H28.44 A23 23 0 0 1 71.56 50 H81 V33 H90 V58 H65 A15 15 0 0 0 35 58 H10 Z"/>
+          <circle cx="50" cy="49" r="6.2"/>
+          <path d="M11 63 H89 V78 H80 V73 H62 V110 H66 V114 H74 V126 H26 V114 H34 V110 H38 V73 H20 V78 H11 Z"/>
+          <rect x="26" y="76" width="6" height="34" rx="0.5"/>
+          <rect x="68" y="76" width="6" height="34" rx="0.5"/>
+          <rect x="0" y="0" width="100" height="132" fill="url(#sig-scan-{{loyalEngine.uid}}-sheet)"/>
+          {{#if loyalEngine.showMeniscus}}
+          <rect class="sig-seal-meniscus" x="6" y="{{loyalEngine.fillY}}" width="88" height="2.6"/>
+          {{/if}}
+        </g>
+        <circle class="sig-seal-eye" cx="50" cy="49" r="6.2"/>
+      </svg>
+    </button>
+    <div class="sig-engine-body">
+      <div class="sig-engine-top">
+        <div class="leng-title">
+          <small>Двигатель · {{loyalEngine.trait}}</small>
+          <div class="sig-counter-row">
+            <b>{{loyalEngine.label}}</b>
+            <div class="sig-counter-ctrl">
+              <button type="button" class="sig-step-btn" data-leng="step-down" data-tooltip="−1 Руна"><i class="fa-solid fa-minus"></i></button>
+              <input type="number" class="sig-num-input" data-leng-input value="{{loyalEngine.value}}" min="0" max="{{loyalEngine.max}}" aria-label="Текущие Руны Сигиллитов"/>
+              <span class="leng-max">/ {{loyalEngine.max}}</span>
+              <span class="sig-pct">{{loyalEngine.pct}}%</span>
+            </div>
+            {{#if loyalEngine.activeStrikeEpr}}<span class="sig-strike-pill" data-tooltip="Активный заряд Рунного Удара на следующую манифестацию (ПКМ по кнопке Рунного Удара отменяет стак)">⚡ +{{loyalEngine.activeStrikeEpr}} эPR</span>{{/if}}
+          </div>
+        </div>
+        <div class="sig-engine-acts">
+          <button type="button" class="sig-act-btn is-gain" data-leng="gain" data-tooltip="{{loyalEngine.gainTooltip}}"><i class="fa-solid fa-plus"></i> {{loyalEngine.gainAmount}}</button>
+          <button type="button" class="sig-act-btn" data-leng="reset" data-tooltip="{{loyalEngine.resetHint}}"><i class="fa-solid fa-rotate"></i> {{loyalEngine.resetLabel}}</button>
+        </div>
+      </div>
+      <div class="sig-meter" aria-hidden="true"><i style="width:{{loyalEngine.pct}}%"></i></div>
+      {{#if loyalEngine.spends.length}}
+      <div class="leng-spends is-compact">{{#each loyalEngine.spends as |s|}}<button type="button" class="leng-spend is-compact" data-leng-spend="{{s.i}}" {{#if s.dis}}disabled{{/if}} data-tooltip="{{s.tooltip}}"><b>{{s.name}}</b>{{#if s.badge}}<em class="leng-spend-badge">{{s.badge}}</em>{{/if}}</button>{{/each}}</div>
+      {{/if}}
+    </div>
+  </div>
+</section>
+{{else}}
+<section class="leng-card" data-tooltip="{{loyalEngine.gain}} ({{loyalEngine.resetHint}})">
+  <div class="leng-head">
+    <span class="leng-ic">{{{loyalEngine.iconHtml}}}</span>
+    <div class="leng-title"><small>Двигатель · {{loyalEngine.trait}}</small><b>{{loyalEngine.label}} <span class="leng-v">{{loyalEngine.value}}</span><span class="leng-max">/ {{loyalEngine.max}}</span></b></div>
+    <div class="leng-pips">{{#each loyalEngine.pips as |p|}}<i class="{{#if p.on}}on{{/if}}" data-leng-pip="{{p.n}}"></i>{{/each}}</div>
+    <button type="button" data-leng="gain" data-tooltip="{{loyalEngine.gainTooltip}}"><i class="fa-solid fa-plus"></i>{{#if loyalEngine.gainAmount}} {{loyalEngine.gainAmount}}{{/if}}</button>
+    <button type="button" data-leng="reset" data-tooltip="{{loyalEngine.resetHint}}"><i class="fa-solid fa-rotate"></i> {{loyalEngine.resetLabel}}</button>
+  </div>
+  {{#if loyalEngine.modes.length}}<div class="leng-modes">{{#each loyalEngine.modes as |m|}}<button type="button" class="leng-mode {{#if m.on}}on{{/if}}" data-leng-mode="{{m.i}}">{{m.label}}</button>{{/each}}</div>{{/if}}
+  {{#if loyalEngine.spends.length}}
+  <div class="leng-spends {{#if loyalEngine.compactSpends}}is-compact{{/if}}">{{#each loyalEngine.spends as |s|}}<button type="button" class="leng-spend {{#if ../loyalEngine.compactSpends}}is-compact{{/if}}" data-leng-spend="{{s.i}}" {{#if s.dis}}disabled{{/if}} data-tooltip="{{s.tooltip}}"><b>{{s.name}}</b>{{#if s.badge}}<em class="leng-spend-badge">{{s.badge}}</em>{{/if}}{{#unless ../loyalEngine.compactSpends}}<span>{{s.text}}</span>{{/unless}}</button>{{/each}}</div>
+  {{/if}}
+</section>
+{{/if}}

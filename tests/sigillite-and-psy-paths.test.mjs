@@ -742,3 +742,55 @@ test("9. Путь Силы «Руны Сигиллитов»: совмещени
   assert.equal(planAll.PATH.perilsMod, -30);
   assert.equal(planAll.sigSub.labels.length, 4);
 });
+
+test("10. Печать Малкадора (Вариант А): метрики заполнения SVG, состояния ока, мениск и заряд Рунного Удара", async () => {
+  const sig = makeStatefulSigillite({
+    pr: 6,
+    intBonus: 5,
+    items: [{ type: "talent", name: "Rune Strike / Рунный Удар" }]
+  });
+
+  // 0 / 20 → пустая печать, мениск скрыт
+  await setEngineValue(sig, 0);
+  const c0 = engineContext(sig);
+  assert.equal(c0.isSigillite, true);
+  assert.equal(c0.pct, 0);
+  assert.equal(c0.fillH, 0);
+  assert.equal(c0.fillY, 126);
+  assert.equal(c0.showMeniscus, false);
+  assert.equal(c0.sealState, "is-empty");
+  assert.deepEqual(c0.pips, [], "У Сигиллита ромбы заменены заполняемой печатью");
+
+  // 6 / 20 (30%) → low, мениск виден
+  await setEngineValue(sig, 6);
+  const c30 = engineContext(sig);
+  assert.equal(c30.pct, 30);
+  assert.equal(c30.fillH, 36);
+  assert.equal(c30.fillY, 90);
+  assert.equal(c30.showMeniscus, true);
+  assert.equal(c30.sealState, "is-low");
+
+  // 12 / 20 (60%) → mid, око загорается
+  await setEngineValue(sig, 12);
+  const c60 = engineContext(sig);
+  assert.equal(c60.pct, 60);
+  assert.equal(c60.fillH, 72);
+  assert.equal(c60.fillY, 54);
+  assert.equal(c60.showMeniscus, true);
+  assert.equal(c60.sealState, "is-mid");
+
+  // 20 / 20 (100%) → full, мениск скрыт
+  await setEngineValue(sig, 20);
+  const c100 = engineContext(sig);
+  assert.equal(c100.pct, 100);
+  assert.equal(c100.fillH, 120);
+  assert.equal(c100.fillY, 6);
+  assert.equal(c100.showMeniscus, false);
+  assert.equal(c100.sealState, "is-full");
+
+  // Активный заряд Рунного Удара → activeStrikeEpr > 0 и упоминание в sealTooltip
+  await sig.setFlag("warhammer-dbc", "lengCharge", { sigilliteRuneStrike: true, psyEpr: 2, runeStrikeSpent: 8 });
+  const cCharged = engineContext(sig);
+  assert.equal(cCharged.activeStrikeEpr, 2);
+  assert.match(cCharged.sealTooltip, /\+2 эPR/);
+});

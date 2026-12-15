@@ -17,6 +17,7 @@ export const CHARACTER_TEMPLATES = Object.freeze([
   `${BASE}/actor/parts/tab-stats.hbs`,
   `${BASE}/actor/parts/tab-combat.hbs`,
   `${BASE}/actor/parts/combat-weapon-card.hbs`,
+  `${BASE}/actor/parts/loyal-engine-card.hbs`,
   `${BASE}/actor/parts/tab-abilities.hbs`,
   `${BASE}/actor/parts/tab-psy.hbs`,
   `${BASE}/actor/parts/tab-gear.hbs`,

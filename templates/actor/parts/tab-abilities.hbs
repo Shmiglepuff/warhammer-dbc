@@ -1,18 +1,6 @@
 <div class="tab abil-cog" data-tab="abilities" data-group="primary">
   {{#if loyalEngine}}
-  <section class="leng-card" data-tooltip="{{loyalEngine.gain}} ({{loyalEngine.resetHint}})">
-    <div class="leng-head">
-      <span class="leng-ic">{{{loyalEngine.iconHtml}}}</span>
-      <div class="leng-title"><small>Двигатель · {{loyalEngine.trait}}</small><b>{{loyalEngine.label}} <span class="leng-v">{{loyalEngine.value}}</span><span class="leng-max">/ {{loyalEngine.max}}</span></b></div>
-      <div class="leng-pips">{{#each loyalEngine.pips as |p|}}<i class="{{#if p.on}}on{{/if}}" data-leng-pip="{{p.n}}"></i>{{/each}}</div>
-      <button type="button" data-leng="gain" data-tooltip="{{loyalEngine.gainTooltip}}"><i class="fa-solid fa-plus"></i>{{#if loyalEngine.gainAmount}} {{loyalEngine.gainAmount}}{{/if}}</button>
-      <button type="button" data-leng="reset" data-tooltip="{{loyalEngine.resetHint}}"><i class="fa-solid fa-rotate"></i> {{loyalEngine.resetLabel}}</button>
-    </div>
-    {{#if loyalEngine.modes.length}}<div class="leng-modes">{{#each loyalEngine.modes as |m|}}<button type="button" class="leng-mode {{#if m.on}}on{{/if}}" data-leng-mode="{{m.i}}">{{m.label}}</button>{{/each}}</div>{{/if}}
-    {{#if loyalEngine.spends.length}}
-    <div class="leng-spends {{#if loyalEngine.compactSpends}}is-compact{{/if}}">{{#each loyalEngine.spends as |s|}}<button type="button" class="leng-spend {{#if ../loyalEngine.compactSpends}}is-compact{{/if}}" data-leng-spend="{{s.i}}" {{#if s.dis}}disabled{{/if}} data-tooltip="{{s.tooltip}}"><b>{{s.name}}</b>{{#if s.badge}}<em class="leng-spend-badge">{{s.badge}}</em>{{/if}}{{#unless ../loyalEngine.compactSpends}}<span>{{s.text}}</span>{{/unless}}</button>{{/each}}</div>
-    {{/if}}
-  </section>
+  {{> "systems/warhammer-dbc/templates/actor/parts/loyal-engine-card.hbs"}}
   {{/if}}
   {{#if isAstartes}}
   <div class="ability-section-panel gene-seed-panel"> <div class="panel-title"> ГЕНОСЕМЯ

@@ -353,6 +353,19 @@ export function hudData(actor) {
   const loyalEng = engCtx ? {
     label: engCtx.label, trait: engCtx.trait, icon: engCtx.icon || "eagle-emblem",
     value: engCtx.value, max: engCtx.max,
+    isSigillite: Boolean(engCtx.isSigillite),
+    uid: engCtx.uid,
+    pct: engCtx.pct,
+    fillY: engCtx.fillY,
+    fillH: engCtx.fillH,
+    showMeniscus: Boolean(engCtx.showMeniscus),
+    sealState: engCtx.sealState,
+    activeStrikeEpr: engCtx.activeStrikeEpr || 0,
+    sealTooltip: engCtx.sealTooltip || "",
+    gainAmount: engCtx.gainAmount || 0,
+    gainTooltip: engCtx.gainTooltip || "",
+    resetLabel: engCtx.resetLabel || "Сброс",
+    resetHint: engCtx.resetHint || "",
     spends: engCtx.spends.map(s => ({ idx: s.i, name: s.badge ? `${s.name} [${s.badge}]` : s.name, text: s.tooltip || s.text, cost: s.cost, dis: s.dis }))
   } : null;
   const faithActions = prayers.length + miracles.length + (loyalEng?.spends?.length || 0);
