@@ -18,17 +18,10 @@
         <div class="tx-ctl"><span class="tx-lbl">Переговорщик</span><select data-tx-field="negotiatorId">{{#each negotiatorGroups as |g|}}<optgroup label="{{g.label}}">{{#each g.items as |p|}}<option value="{{p.id}}" {{#if p.selected}}selected{{/if}}>{{p.name}} (Inf {{p.inf}})</option>{{/each}}</optgroup>{{/each}}{{#unless hasNegotiators}}<option value="">— нет —</option>{{/unless}}</select></div>
         <div class="tx-ctl"><span class="tx-lbl">Тактика</span><select data-tx-field="tactic">{{#each tactics as |t|}}<option value="{{t.key}}" {{#if t.selected}}selected{{/if}}>{{t.short}} ({{t.skillVal}})</option>{{/each}}</select></div>
       </div>
-
       <details class="tx-opts-fold" data-tx-fold="opts" {{#if st.optsFoldOpen}}open{{/if}}>
-        <summary>
-          <span class="tx-juris-pill is-{{deal.reqAccess.status}}">{{deal.reqAccess.label}}</span>
-          <span class="tx-opts-brief">{{activeRelationLabel}} · Маржа <b>+{{deal.effectiveSpreadPct}}%</b> · Брокер <b>{{brokerTarget}}</b> · До <b>R +{{deal.market.maxRarity}}</b></span>
-          <span class="tx-more-cue">Параметры <i class="fa-solid fa-chevron-down"></i></span>
-        </summary>
+        <summary><span class="tx-juris-pill is-{{deal.reqAccess.status}}">{{deal.reqAccess.label}}</span><span class="tx-opts-brief">{{activeRelationLabel}} · Маржа <b>+{{deal.effectiveSpreadPct}}%</b> · Брокер <b>{{brokerTarget}}</b> · До <b>R +{{deal.market.maxRarity}}</b></span><span class="tx-more-cue">Параметры <i class="fa-solid fa-chevron-down"></i></span></summary>
         <div class="tx-opts-body">
-          <div class="tx-ctl"><span class="tx-lbl">Отношение контрагента</span>
-            <select data-tx-field="relation">{{#each relations as |r|}}<option value="{{r.val}}" {{#if r.selected}}selected{{/if}}>{{r.label}}</option>{{/each}}</select>
-          </div>
+          <div class="tx-ctl"><span class="tx-lbl">Отношение контрагента</span><select data-tx-field="relation">{{#each relations as |r|}}<option value="{{r.val}}" {{#if r.selected}}selected{{/if}}>{{r.label}}</option>{{/each}}</select></div>
           <div class="tx-opts-note"><b>{{deal.market.jurisdiction}}:</b> {{deal.reqAccess.note}}</div>
         </div>
       </details>
@@ -273,19 +266,25 @@
       <details class="tx-card" open>
         <summary class="tx-card-h"><span>Шкала Редкости → ОЦ</span><i class="fa-solid fa-chevron-down"></i></summary>
         <table class="tx-tbl">
-          <thead><tr><th>Редкость</th><th>Рекв.</th><th>1 шт.</th><th>1 LC</th><th>Где найти</th></tr></thead>
-          <tbody>{{#each rarities as |r|}}<tr><td><span class="tx-rar-pill is-{{r.tone}}">{{r.label}}</span></td><td class="tx-num-cell">{{r.reqModSigned}}</td><td class="tx-num-cell"><b>{{r.unit}}</b></td><td class="tx-num-cell"><b>{{r.lc}}</b></td><td class="tx-muted-cell">{{r.access}}</td></tr>{{/each}}</tbody>
+          <thead><tr><th data-tooltip="Редкость предмета или груза по шкале DoomBC (от −5 до +5)">Редкость</th><th data-tooltip="Модификатор к тесту Реквизиции от Inf (если реквизиция разрешена на площадке)">Рекв.</th><th data-tooltip="Базовая цена 1 предмета обычного качества (Comm.Q) в Очках Ценности">1 шт.</th><th data-tooltip="Базовая цена 1 единицы корабельного трюма (Load Capacity) оптового груза в ОЦ">1 LC</th><th data-tooltip="Порог доступа: открытый рынок, тест поиска Inquiry или минимальное Влияние / Бесчестье (Inf)">Где найти</th></tr></thead>
+          <tbody>{{#each rarities as |r|}}<tr data-tooltip="{{r.accessTip}}"><td><span class="tx-rar-pill is-{{r.tone}}">{{r.label}}</span></td><td class="tx-num-cell">{{r.reqModSigned}}</td><td class="tx-num-cell"><b>{{r.unit}}</b></td><td class="tx-num-cell"><b>{{r.lc}}</b></td><td class="tx-muted-cell">{{r.access}}</td></tr>{{/each}}</tbody>
         </table>
+        <div class="tx-codex-legend">{{#each codexLegend as |l|}}<div class="tx-leg-row"><b>{{l.term}}</b> — <span>{{l.text}}</span></div>{{/each}}</div>
       </details>
       <div class="tx-codex-col">
         <details class="tx-card" open>
-          <summary class="tx-card-h"><span>Четыре тактики торга</span><i class="fa-solid fa-chevron-down"></i></summary>
-          <div class="tx-tac-grid">{{#each tactics as |t|}}<div class="tx-tac-card"><b>{{t.short}}</b><div class="tx-tac-ok"><i class="fa-solid fa-check"></i> {{t.successNote}}</div><div class="tx-tac-bad"><i class="fa-solid fa-triangle-exclamation"></i> {{t.failNote}}</div></div>{{/each}}</div>
+          <summary class="tx-card-h"><span>Формула ОЦ, качество, масштаб и баланс</span><i class="fa-solid fa-chevron-down"></i></summary>
+          <div class="tx-guide">
+            <div class="tx-guide-sec">{{#each codexFormula.steps as |s|}}<div class="tx-leg-row"><b>{{s.k}}</b> <span>{{s.v}}</span></div>{{/each}}</div>
+            <div class="tx-guide-chips"><span class="tx-guide-lbl">Качество:</span>{{#each codexFormula.qualities as |q|}}<span class="tx-gchip" data-tooltip="{{q.label}} · Рекв. {{q.reqModSigned}}"><b>{{q.short}}</b> {{q.multText}}</span>{{/each}}</div>
+            <div class="tx-guide-chips"><span class="tx-guide-lbl">Масштаб:</span>{{#each codexFormula.scales as |s|}}<span class="tx-gchip" data-tooltip="{{s.label}} · Рекв. {{s.reqModSigned}}"><b>{{s.short}}</b> {{s.multText}}</span>{{/each}}</div>
+            <div class="tx-guide-chips"><span class="tx-guide-lbl">Покрытие:</span>{{#each codexFormula.balances as |b|}}<span class="tx-bchip is-{{b.tone}}" data-tooltip="{{b.text}}"><b>{{b.range}}</b> {{b.mod}}</span>{{/each}}</div>
+            <div class="tx-guide-sec">{{#each codexFormula.notes as |n|}}<div class="tx-leg-row is-note">{{n}}</div>{{/each}}</div>
+          </div>
         </details>
-        <details class="tx-card">
-          <summary class="tx-card-h"><span>Осложнения сделки (1d10) — развернуть</span><i class="fa-solid fa-chevron-down"></i></summary>
-          <div class="tx-comp-grid">{{#each complications as |c|}}<div class="tx-comp-card"><span class="tx-comp-num">{{c.roll}}</span><div><b>{{c.title}}</b><small>{{c.text}}</small></div></div>{{/each}}</div>
-        </details>
+        <details class="tx-card" open><summary class="tx-card-h"><span>Четыре тактики торга</span><i class="fa-solid fa-chevron-down"></i></summary><div class="tx-tac-grid">{{#each tactics as |t|}}<div class="tx-tac-card"><b>{{t.short}}</b><div class="tx-tac-ok"><i class="fa-solid fa-check"></i> {{t.successNote}}</div><div class="tx-tac-bad"><i class="fa-solid fa-triangle-exclamation"></i> {{t.failNote}}</div></div>{{/each}}</div></details>
+        <details class="tx-card"><summary class="tx-card-h"><span>Отношения с площадкой (−2..+2) — развернуть</span><i class="fa-solid fa-chevron-down"></i></summary><div class="tx-rel-list">{{#each relations as |r|}}<div class="tx-leg-row"><b>{{r.label}}</b> — <span>{{r.note}}</span></div>{{/each}}</div></details>
+        <details class="tx-card"><summary class="tx-card-h"><span>Осложнения сделки (1d10) — развернуть</span><i class="fa-solid fa-chevron-down"></i></summary><div class="tx-comp-grid">{{#each complications as |c|}}<div class="tx-comp-card"><span class="tx-comp-num">{{c.roll}}</span><div><b>{{c.title}}</b><small>{{c.text}}</small></div></div>{{/each}}</div></details>
       </div>
     </div>
     {{/if}}

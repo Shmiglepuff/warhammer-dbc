@@ -367,14 +367,57 @@ export class TradeExchangeApp extends BaseApp {
       relations: TRADE_RELATIONS.map(r => ({ ...r, selected: r.val === Number(st.relation) })),
       activeRelationLabel: (TRADE_RELATIONS.find(r => r.val === Number(st.relation)) || TRADE_RELATIONS[2]).label,
       tactics: Object.values(TRADE_TACTICS).map(t => ({ ...t, selected: t.key === st.tactic, skillVal: pc ? actorSkillTotal(pc, t.skill) : 40 })),
-      rarities: TRADE_RARITY_TABLE.map(r => ({
-        ...r,
-        reqModSigned: r.reqMod > 0 ? `+${r.reqMod}` : (r.reqMod < 0 ? `−${Math.abs(r.reqMod)}` : "0"),
-        tone: r.r <= -2 ? "abundant" : r.r <= 0 ? "common" : r.r <= 2 ? "rare" : "relic",
-        selectedWant: r.r === Number(st.wantRarity),
-        selectedOffer: r.r === Number(st.offerCustomRarity),
-        selectedReq: r.r === Number(st.reqRarity)
-      })),
+      rarities: TRADE_RARITY_TABLE.map(r => {
+        const searchSigned = r.searchMod > 0 ? `+${r.searchMod}` : (r.searchMod < 0 ? `−${Math.abs(r.searchMod)}` : "0");
+        return {
+          ...r,
+          reqModSigned: r.reqMod > 0 ? `+${r.reqMod}` : (r.reqMod < 0 ? `−${Math.abs(r.reqMod)}` : "0"),
+          accessTip: `Поиск (Inquiry): ${searchSigned}${r.minInf ? ` · Реком. Inf ${r.minInf}+` : ""} · 1 шт. = ${r.unit} ОЦ · 1 LC = ${r.lc} ОЦ`,
+          tone: r.r <= -2 ? "abundant" : r.r <= 0 ? "common" : r.r <= 2 ? "rare" : "relic",
+          selectedWant: r.r === Number(st.wantRarity),
+          selectedOffer: r.r === Number(st.offerCustomRarity),
+          selectedReq: r.r === Number(st.reqRarity)
+        };
+      }),
+      codexLegend: [
+        { term: "ОЦ (Очки Ценности)", text: "мера бартерного обмена там, где имперская реквизиция не действует (вольные порты, фронтир, чёрный рынок)." },
+        { term: "Рекв.", text: "модификатор к тесту Реквизиции от Inf (действует лишь в своей юрисдикции: лоялисты на имперских рынках; Хаос — дань −10)." },
+        { term: "1 шт. / 1 LC", text: "база для 1 предмета обычного качества (Comm.Q) или 1 ед. корабельного трюма (LC — Load Capacity) оптового груза." },
+        { term: "Где найти", text: "условие доступа: для R +1..+5 нужен указанный Inf, тест Inquiry или брокер; при Отношении +1/+2 лимит редкости рынка растёт на +1/+2." }
+      ],
+      codexFormula: {
+        steps: [
+          { k: "Предмет:", v: "База (1 шт.) × Качество × Масштаб × Кол-во" },
+          { k: "Груз (LC):", v: "База (1 LC) × LC × Качество × Кол-во" },
+          { k: "Отдаём:", v: "× Спрос площадки (×0.30..×1.60; запрещённый груз = 0 ОЦ)" },
+          { k: "Получаем:", v: "× Дефицит (×0.85..×1.15) × (1 + Маржа ± Отношение)" }
+        ],
+        qualities: Object.values(TRADE_QUALITY).map(q => ({
+          short: q.short,
+          label: q.label,
+          multText: `×${q.mult}`,
+          reqModSigned: q.reqMod > 0 ? `+${q.reqMod}` : (q.reqMod < 0 ? `−${Math.abs(q.reqMod)}` : "0")
+        })),
+        scales: Object.values(TRADE_SCALES).map(s => ({
+          short: s.key === "single" ? "1 шт." : s.key === "pair" ? "2–3 шт." : s.key === "squad" ? "5–10 шт." : s.key === "platoon" ? "20–30 шт." : s.key === "company" ? "100 шт." : "Груз LC",
+          label: s.label,
+          multText: s.isCargo ? "по LC" : `×${s.mult}`,
+          reqModSigned: s.reqMod > 0 ? `+${s.reqMod}` : (s.reqMod < 0 ? `−${Math.abs(s.reqMod)}` : "0")
+        })),
+        balances: [
+          { range: "≥140%", mod: "+25", text: "Щедрое перепокрытие — авто-согласие (если не Вражда)", tone: "hi" },
+          { range: "120–139%", mod: "+20", text: "Выгодное для торговца предложение", tone: "hi" },
+          { range: "108–119%", mod: "+10", text: "Хороший запас сверху", tone: "hi" },
+          { range: "95–107%", mod: "0", text: "Равноценный обмен", tone: "norm" },
+          { range: "80–94%", mod: "−10", text: "Недоплата — жёсткий торг", tone: "warn" },
+          { range: "60–79%", mod: "−25", text: "Сильный демпинг", tone: "lo" },
+          { range: "<60%", mod: "−40", text: "Оскорбительно мало", tone: "lo" }
+        ],
+        notes: [
+          "Вес имени (Inf): каждые +10 сверх 20 дают +5 к торгу (до +10 на чужом рынке, +15 при Запугивании, +20 в своей юрисдикции). Гарантия (−1..3 Inf) даёт +10 за очко.",
+          "Пример: 1 плазмаган R +2 (42 ОЦ) качества Good.Q (×2 = 84 ОЦ) на рынке с маржой +16% стоит ~97 ОЦ — его с запасом покрывает 1 LC обычного груза R 0 (120 ОЦ)."
+        ]
+      },
       qualities: Object.values(TRADE_QUALITY).map(q => ({ ...q, selectedWant: q.key === st.wantQuality, selectedOffer: q.key === st.offerCustomQuality, selectedReq: q.key === st.reqQuality })),
       scales: Object.values(TRADE_SCALES).filter(s => !s.isCargo).map(s => ({ ...s, selectedWant: s.key === st.wantScale, selectedReq: s.key === st.reqScale })),
       cargoPresets: SHIP_CARGO_PRESETS.map((p, idx) => ({ idx, name: p.name, lc: p.system.lc, r: p.system.rarity >= 0 ? `+${p.system.rarity}` : `−${Math.abs(p.system.rarity)}`, selected: idx === Number(st.wantPresetIdx) })),
