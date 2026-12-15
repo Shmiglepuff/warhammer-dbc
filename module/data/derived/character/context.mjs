@@ -24,8 +24,9 @@ export function buildCharacterContext(actor, system = actor.system) {
     system.paths = Object.values(system.paths);
   }
 
-  // Однопроходная индексация предметов по id и типу.
+  // Однопроходная индексация предметов по id, типу, хосту armorMod и установленным имплантам.
   const itemsById = new Map();
+  const armorModsByHost = new Map();
   const buckets = {
     armor: [],
     equippedArmor: [],
@@ -33,6 +34,7 @@ export function buildCharacterContext(actor, system = actor.system) {
     trait: [],
     talent: [],
     implant: [],
+    installedImplants: [],
     psychicPower: [],
     techPower: [],
     navigatorPower: [],
@@ -50,9 +52,16 @@ export function buildCharacterContext(actor, system = actor.system) {
         buckets.armor.push(it);
         if (it.system?.equipped) buckets.equippedArmor.push(it);
         break;
-      case "armorMod":
+      case "armorMod": {
         buckets.armorMod.push(it);
+        const hostId = it.system?.installedOn;
+        if (hostId) {
+          let list = armorModsByHost.get(hostId);
+          if (!list) { list = []; armorModsByHost.set(hostId, list); }
+          list.push(it);
+        }
         break;
+      }
       case "trait":
         buckets.trait.push(it);
         break;
@@ -62,6 +71,7 @@ export function buildCharacterContext(actor, system = actor.system) {
       case "implant":
       case "cybernetic":
         buckets.implant.push(it);
+        if (_getFlag(it, "warhammer-dbc", "installed")) buckets.installedImplants.push(it);
         break;
       case "psychicPower":
         buckets.psychicPower.push(it);
@@ -165,6 +175,7 @@ export function buildCharacterContext(actor, system = actor.system) {
     actorType,
     items,
     itemsById,
+    armorModsByHost,
     buckets,
     chars,
     drugCharMods,

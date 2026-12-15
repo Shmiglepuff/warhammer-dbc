@@ -31,6 +31,14 @@ export function resolveStationActor(station) {
   return doc?.actor ?? doc ?? null;
 }
 
+const CHASSIS_OPERATE_RE = Object.freeze({
+  plane:   /aeronaut|авиа|самол|воздуш|летат/i,
+  skimmer: /skimmer|скиммер|aeronaut|авиа|surface|поверхн/i,
+  walker:  /walker|шагоход|surface|поверхн/i,
+  tracked: /surface|назем|поверхн|тяж|танк/i,
+  wheeled: /surface|назем|поверхн|кол[её]с/i
+});
+
 /**
  * Прочитать итоговое значение навыка Operate (Управление) у посаженного водителя/пилота.
  * Возвращает число либо null, если навык/актёр недоступны.
@@ -40,14 +48,7 @@ export function readDriverOperateTotal(driverActor, chassisType, eldarWalker = f
   const sys = driverActor.system;
   const grp = sys.groupSkills?.operate;
   if (Array.isArray(grp) && grp.length) {
-    const CHASSIS_RE = {
-      plane:   /aeronaut|авиа|самол|воздуш|летат/i,
-      skimmer: /skimmer|скиммер|aeronaut|авиа|surface|поверхн/i,
-      walker:  /walker|шагоход|surface|поверхн/i,
-      tracked: /surface|назем|поверхн|тяж|танк/i,
-      wheeled: /surface|назем|поверхн|кол[её]с/i
-    };
-    const prefRe = CHASSIS_RE[chassisType] || null;
+    const prefRe = CHASSIS_OPERATE_RE[chassisType] || null;
     const totals = grp
       .map(e => ({ name: String(e?.specialty || e?.name || e?.spec || ""), total: Number(e?.total) }))
       .filter(e => Number.isFinite(e.total));

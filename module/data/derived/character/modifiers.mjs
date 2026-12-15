@@ -5,9 +5,9 @@
 // поля клонирования/голо, физиология и проворность, разрешение Natural Armour vs Machine.
 
 import { IMPROVEMENT_BONUS } from "../../../constants/characteristics.mjs";
-import { HAEM_STAGES, isHaemonculus } from "../../../constants/haemonculus.mjs";
+import { HAEM_STAGE_GRANTS, isHaemonculus } from "../../../constants/haemonculus-stages.mjs";
 import { isActiveGearOrTool, POWER_SYSTEM_ARMOR_TYPES } from "../../../combat/armor-mods.mjs";
-import { cloneFieldTier } from "../../../constants/drukhari-gear.mjs";
+import { cloneFieldTier } from "../../../constants/drukhari-clone-field.mjs";
 import { classifyImplant } from "../../../constants/body-map.mjs";
 import {
   effectiveImplantQuality,
@@ -41,7 +41,7 @@ export function collectCharacterModifiers(ctx) {
   const natArmourLoc = { head: 0, body: 0, leftArm: 0, rightArm: 0, leftLeg: 0, rightLeg: 0 };
   const traitArmorLoc = { head: 0, body: 0, leftArm: 0, rightArm: 0, leftLeg: 0, rightLeg: 0 };
   const traitTbLoc = { head: 0, body: 0, leftArm: 0, rightArm: 0, leftLeg: 0, rightLeg: 0 };
-  const frameState = resolveActorFrameState(items);
+  const frameState = resolveActorFrameState(buckets.installedImplants);
   let bionicArmAutoSide = "right";
   let bionicLegAutoSide = "right";
   let fleshArmAutoSide = "right";
@@ -68,6 +68,8 @@ export function collectCharacterModifiers(ctx) {
   const saintSuppressed = corValNow > 0 || !!_getFlag(actor, "warhammer-dbc", "saintSuppressed");
   const omenSuppressed  = corValNow > 20 || !!_getFlag(actor, "warhammer-dbc", "omenFrozen");
 
+  let _psyPreActorView = null;
+  let _techPreActorView = null;
   for (const item of items) {
     const t = item.type;
     const isActivePower =
@@ -223,20 +225,22 @@ export function collectCharacterModifiers(ctx) {
     // Поддерживаемые психосилы (проход 1): модификаторы характеристик; не-хар-к эффекты считаются в проходе 2 на финальных бонусах.
     if (t === "psychicPower") {
       if ((item.system?.effects?.targetScope || "self") === "enemies") continue;
-      const preActorView = {
-        system: {
-          ...system,
-          characteristics: Object.fromEntries(
-            Object.entries(chars).map(([ck, cObj]) => [ck, { ...(cObj || {}), bonus: preCharBonuses[ck] ?? 0 }])
-          )
-        }
-      };
+      if (!_psyPreActorView) {
+        _psyPreActorView = {
+          system: {
+            ...system,
+            characteristics: Object.fromEntries(
+              Object.entries(chars).map(([ck, cObj]) => [ck, { ...(cObj || {}), bonus: preCharBonuses[ck] ?? 0 }])
+            )
+          }
+        };
+      }
       const pev = evaluatePsyEffects(item, {
         pr: Number(item.system?.manifestedEPR) || psyScaleCurPR || psyBasePR,
         basePR: psyBasePR,
         currentPR: psyScaleCurPR,
         deg: Number(item.system?.manifestedDoS) || 1,
-        actor: preActorView
+        actor: _psyPreActorView
       });
       for (const cb of pev.charBonuses) {
         traitCharBonus[cb.stat] = (traitCharBonus[cb.stat] || 0) + cb.value;
@@ -252,25 +256,27 @@ export function collectCharacterModifiers(ctx) {
     // и плоская натуральная / локационная броня; не-хар-к эффекты считаются в проходе 2 на финальном I / I.b.
     if (t === "techPower") {
       if ((item.system?.effects?.targetScope || "self") === "enemies") continue;
-      const preActorView = {
-        system: {
-          ...system,
-          characteristics: Object.fromEntries(
-            Object.entries(chars).map(([ck, cObj]) => {
-              const baseVal = Number(cObj?.base) || 0;
-              const advVal  = Number(cObj?.advance) || 0;
-              const impVal  = IMPROVEMENT_BONUS[cObj?.improvement] || 0;
-              const drugVal = drugCharMods?.[ck] || 0;
-              const rawTot  = baseVal > 0
-                ? Math.min(ck === "inf" ? 999 : 100, Math.max(0, baseVal + advVal + impVal + drugVal))
-                : (Number(cObj?.total ?? cObj?.value) || 0);
-              return [ck, { ...(cObj || {}), total: rawTot, bonus: preCharBonuses[ck] ?? 0 }];
-            })
-          )
-        }
-      };
+      if (!_techPreActorView) {
+        _techPreActorView = {
+          system: {
+            ...system,
+            characteristics: Object.fromEntries(
+              Object.entries(chars).map(([ck, cObj]) => {
+                const baseVal = Number(cObj?.base) || 0;
+                const advVal  = Number(cObj?.advance) || 0;
+                const impVal  = IMPROVEMENT_BONUS[cObj?.improvement] || 0;
+                const drugVal = drugCharMods?.[ck] || 0;
+                const rawTot  = baseVal > 0
+                  ? Math.min(ck === "inf" ? 999 : 100, Math.max(0, baseVal + advVal + impVal + drugVal))
+                  : (Number(cObj?.total ?? cObj?.value) || 0);
+                return [ck, { ...(cObj || {}), total: rawTot, bonus: preCharBonuses[ck] ?? 0 }];
+              })
+            )
+          }
+        };
+      }
       const tev = evaluateTechEffects(item, {
-        actor: preActorView,
+        actor: _techPreActorView,
         x: Number(item.system?.activatedX) || Number(item.system?.rating) || 1,
         deg: Number(item.system?.activatedDoS) || 1,
         ironIbDelta: Number(item.system?.activatedIbDelta) || 0
@@ -384,8 +390,9 @@ export function collectCharacterModifiers(ctx) {
   let diseaseApAllPenalty = 0;
   let diseaseFearless = false;
   const diseaseNotes = [];
-  const isNurglePatron = isExpandedDiseasesEnabled() ? _hasChaosPatron(actor, "nurgle") : false;
-  if (isExpandedDiseasesEnabled()) {
+  const expandedDiseasesOn = isExpandedDiseasesEnabled();
+  const isNurglePatron = (expandedDiseasesOn && buckets.disease.length > 0) ? _hasChaosPatron(actor, "nurgle") : false;
+  if (expandedDiseasesOn && buckets.disease.length > 0) {
     for (const item of buckets.disease) {
       if (item.system?.active !== true) continue;
       const nm = String(item.name || "");
@@ -474,7 +481,7 @@ export function collectCharacterModifiers(ctx) {
   if (actorType === "character" && isHaemonculus(actor)) {
     const hStage = Math.max(0, Math.min(5, Number(system.haemonculus?.stage) || 0));
     let hUnI = 0, hFear = 0;
-    for (const st of HAEM_STAGES) {
+    for (const st of HAEM_STAGE_GRANTS) {
       if (st.stage > hStage) break;
       hUnI  += st.grants.unnaturalI || 0;
       hFear += st.grants.fear       || 0;
@@ -518,7 +525,8 @@ export function collectCharacterModifiers(ctx) {
   }
 
   // ── Физиология (Астартес) и Проворность ──────────────────────────────────
-  const phys = actorType === "character" ? physiology(actor) : null;
+  const physOpts = { traits: buckets.trait, equippedArmor: buckets.equippedArmor, frameState };
+  const phys = actorType === "character" ? physiology(actor, physOpts) : null;
   if (phys?.astartes) {
     traitCharBonus.s = (traitCharBonus.s || 0) + phys.delta.s;
     traitCharBonus.t = (traitCharBonus.t || 0) + phys.delta.t;
@@ -541,7 +549,7 @@ export function collectCharacterModifiers(ctx) {
     carapace: phys.carapace, blindCap: phys.blindCap, susan: phys.susan, betcher: phys.betcher,
     delta: phys.delta, val: phys.muts?.val || {}, init: phys.muts?.init || 0, off: [...phys.off], lost: [...phys.lost]
   } : null;
-  system.nimble = effectiveNimble(actor, phys || physiology(actor));
+  system.nimble = effectiveNimble(actor, phys || physiology(actor, physOpts), physOpts);
 
   // ── Разрешение Natural Armour vs Machine ─────────────────────────────────
   const hasTermOrExo = buckets.equippedArmor.some(i => {

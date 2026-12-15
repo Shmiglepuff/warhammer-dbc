@@ -77,13 +77,16 @@ function hasTraitOrItem(actor, re, types = null) {
 }
 
 /** Найти установленный имплант/кибернетику актора по regex (с лучшим качеством, учитывая +1Q Максимуса). */
-export function findInstalledImplant(actor, re) {
+export function findInstalledImplant(actor, re, opts = null) {
+  const src = opts?.installedImplants ?? actorItemsArray(actor);
+  if (!src.length) return null;
   const rank = { poor: 0, common: 1, good: 2, best: 3, artisan: 3 };
-  const qBoost = resolveActorFrameState(actor).qualityBoost;
+  let qBoost = opts?.frameState ? opts.frameState.qualityBoost : null;
   let best = null;
-  for (const it of actorItemsArray(actor)) {
-    if (!isInstalledImplant(it)) continue;
+  for (const it of src) {
+    if (!opts?.installedImplants && !isInstalledImplant(it)) continue;
     if (!re.test(String(it.name || ""))) continue;
+    if (qBoost === null) qBoost = resolveActorFrameState(actor).qualityBoost;
     const q = normalizeIronQuality(effectiveImplantQuality(it, qBoost));
     if (!best || (rank[q] ?? 1) > (rank[best.quality] ?? 1)) {
       best = { item: it, quality: q };
@@ -145,11 +148,27 @@ export function isCyberEligibleItem(item) {
 }
 
 /** Имеет ли актор Импланты Механикум (черта, флаг isTechpriest или установленные базовые импланты). */
-export function actorHasMechanicumImplants(actor) {
+export function actorHasMechanicumImplants(actor, opts = null) {
   if (!actor) return false;
   if (actor.system?.isTechpriest) return true;
-  if (hasTraitOrItem(actor, /mechanicum\s+implant|имплант[а-яё]*\s+механикум/i, ["trait", "ability", "talent"])) return true;
-  return Boolean(findInstalledImplant(actor, RE_NOOSPHERIC_UPLINK));
+  if (opts?.traits) {
+    for (const it of opts.traits) {
+      if (/mechanicum\s+implant|имплант[а-яё]*\s+механикум/i.test(String(it?.name || ""))) return true;
+    }
+    if (opts.talents) {
+      for (const it of opts.talents) {
+        if (/mechanicum\s+implant|имплант[а-яё]*\s+механикум/i.test(String(it?.name || ""))) return true;
+      }
+    }
+    if (opts.abilities) {
+      for (const it of opts.abilities) {
+        if (/mechanicum\s+implant|имплант[а-яё]*\s+механикум/i.test(String(it?.name || ""))) return true;
+      }
+    }
+  } else if (hasTraitOrItem(actor, /mechanicum\s+implant|имплант[а-яё]*\s+механикум/i, ["trait", "ability", "talent"])) {
+    return true;
+  }
+  return Boolean(findInstalledImplant(actor, RE_NOOSPHERIC_UPLINK, opts));
 }
 
 /**
@@ -196,12 +215,13 @@ export function resolveSkillEffectiveTotal(actor, skillKey, charOverride = null)
 }
 
 /** Профиль подключения к Ноосфере (Ноосферное Подключение vs Фид Лат Скитарии, стр. 20 и 368). */
-export function computeNoosphereUplinkProfile(actor) {
-  const uplink = findInstalledImplant(actor, RE_NOOSPHERIC_UPLINK);
-  const hasMechTrait = actorHasMechanicumImplants(actor);
+export function computeNoosphereUplinkProfile(actor, opts = null) {
+  const uplink = findInstalledImplant(actor, RE_NOOSPHERIC_UPLINK, opts);
+  const hasMechTrait = uplink ? true : actorHasMechanicumImplants(actor, opts);
+  const armorSrc = opts?.equippedArmor ?? actorItemsArray(actor);
   const hasFeed = Boolean(
-    findInstalledImplant(actor, RE_SKITARII_WAR_PLATE)
-    || actorItemsArray(actor).some(i => i.type === "armor" && i.system?.equipped && RE_SKITARII_WAR_PLATE.test(String(i.name || "")))
+    findInstalledImplant(actor, RE_SKITARII_WAR_PLATE, opts)
+    || armorSrc.some(i => i.type === "armor" && i.system?.equipped && RE_SKITARII_WAR_PLATE.test(String(i.name || "")))
   );
   const hasUplink = Boolean(uplink || hasMechTrait);
   const quality = uplink ? uplink.quality : "common";
@@ -217,7 +237,7 @@ export function computeNoosphereUplinkProfile(actor) {
 }
 
 /** Расчёт стоимости поддержания/генерации Ноосферы за ход (стр. 368 и 272). */
-export function computeNoosphereUpkeep(actor) {
+export function computeNoosphereUpkeep(actor, opts = null) {
   const noos = normalizeNoosphereState(actor?.system?.noosphere);
   const envDef = NOOSPHERE_ENVS[noos.env] || NOOSPHERE_ENVS.standard;
   if (!noos.connected) {
@@ -232,7 +252,21 @@ export function computeNoosphereUpkeep(actor) {
       label: "Отключён от Ноосферы"
     };
   }
-  const frameState = resolveActorFrameState(actor);
+  // Быстрый путь: стандартная среда имеет базовую стоимость 0 (не требует resolveActorFrameState и поиска имплантов).
+  if (noos.env === "standard") {
+    return {
+      connected: true,
+      env: noos.env,
+      envLabel: envDef.label,
+      peersCount: noos.peersCount,
+      base: 0,
+      emittersDiscount: 0,
+      xenariteFreeXeno: false,
+      total: 0,
+      label: envDef.short
+    };
+  }
+  const frameState = opts?.frameState || resolveActorFrameState(actor);
   const wastesBase = (noos.env === "wastes" || noos.env === "both")
     ? (noos.peersCount >= 3 ? 0 : (noos.peersCount === 2 ? 1 : 2))
     : 0;
@@ -240,7 +274,7 @@ export function computeNoosphereUpkeep(actor) {
   // Фрейм Ксенарита (стр. 274): не тратит ⚙ на расшифровку Ксеноосферы.
   const xenoBase = (xenoEnv && !frameState.freeXenoosphere) ? 1 : 0;
   const base = wastesBase + xenoBase;
-  const emitters = findInstalledImplant(actor, RE_NOOSPHERIC_EMITTERS);
+  const emitters = base > 0 ? findInstalledImplant(actor, RE_NOOSPHERIC_EMITTERS, opts) : null;
   const emittersDiscount = (emitters && base > 0) ? 1 : 0;
   const total = Math.max(0, base - emittersDiscount);
   const xenariteFreeXeno = Boolean(xenoEnv && frameState.freeXenoosphere);
@@ -261,11 +295,11 @@ export function computeNoosphereUpkeep(actor) {
 }
 
 /** Базовый заряд Катушки Потенции по Качеству (или 1⚡ от Актуаторных Банков Лат Скитарии). */
-export function computePotentiaCoilBaseCharges(actor) {
-  const coil = findInstalledImplant(actor, RE_POTENTIA_COIL);
+export function computePotentiaCoilBaseCharges(actor, opts = null) {
+  const coil = findInstalledImplant(actor, RE_POTENTIA_COIL, opts);
   if (coil) return POTENTIA_COIL_CHARGES[coil.quality] ?? 3;
   // Боевые Латы Скитарии (Актуаторные Банки): работают как Потенциа Коил на 1⚡.
-  if (findInstalledImplant(actor, RE_SKITARII_WAR_PLATE)) return 1;
+  if (findInstalledImplant(actor, RE_SKITARII_WAR_PLATE, opts)) return 1;
   return 0;
 }
 

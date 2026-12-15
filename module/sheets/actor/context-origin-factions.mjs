@@ -12,7 +12,7 @@ import { BODY_TYPES } from "../../constants/body-map.mjs";
 import { CHAOS_PATRONS, chaosPatronMeta } from "../../constants/chaos-patron.mjs";
 import { LOYAL_VIRTUES, loyalVirtueByKey } from "../../constants/imperial-faith.mjs";
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
-import { isHaemonculus } from "../../constants/haemonculus.mjs";
+import { isHaemonculus } from "../../constants/haemonculus-stages.mjs";
 import { nightTabFor } from "../../nightlords/core.mjs";
 import { POSSESSION_TALENTS, TWIN_SPIRIT_DEMONS, manifestProfile, twinSpiritMeta } from "../../constants/possession.mjs";
 import { AELDARI_RACES, RACES, RACE_GROUPS, SUBRACES } from "../../constants/races.mjs";

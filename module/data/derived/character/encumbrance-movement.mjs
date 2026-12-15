@@ -4,7 +4,7 @@
 
 import { _calcMaxCarry } from "../../../helpers/utils.mjs";
 import { getArmorModEffects } from "../../../combat/armor-mods.mjs";
-import { getHarlequinRoleMask } from "../../../constants/harlequin-masques.mjs";
+import { getHarlequinRoleMask } from "../../../constants/harlequin-role-masks.mjs";
 import { itemHasMech } from "../../../constants/mech-slugs.mjs";
 import { calcMovement } from "../movement.mjs";
 import { POWER_ARMOR_TYPES, _findItem, _getFlag, feudalCarryBonusForActor } from "./predicates.mjs";
@@ -159,12 +159,11 @@ export function prepareEncumbranceAndMovement(ctx) {
     delete system.movement.sprint;
   }
 
-  // Крылья Бичевателя Друкхари (bioimplant): Flyer (A.b в воздухе + 4 [+2 Крылья Ястреба] [+2 Перья Ястреба])
-  // при наличии Полых Костей и Модифицированных Мышц (Unnatural A +2 в воздухе), иначе Flyer (8).
+  // Крылья Бичевателя Друкхари (bioimplant): итерируем только buckets.implant вместо всех items.
   let wingsFlyer = 0;
   let hasScourgeWings = false, hasHollowBones = false, hasModMuscles = false, hasHawkWings = false, hasHawkFeathers = false;
-  for (const it of items) {
-    if ((it.type !== "implant" && it.type !== "cybernetic") || !_getFlag(it, "warhammer-dbc", "installed")) continue;
+  for (const it of buckets.implant) {
+    if (!_getFlag(it, "warhammer-dbc", "installed")) continue;
     if (String(it.system?.category || "").toLowerCase() !== "bioimplant") continue;
     const nm = String(it.name || "");
     if (/hollow\s+bones|полые\s+кости/i.test(nm)) hasHollowBones = true;

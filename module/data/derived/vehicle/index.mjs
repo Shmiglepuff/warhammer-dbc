@@ -5,6 +5,7 @@ import { collectVehicleTraitFlags } from "./traits-effects.mjs";
 import { resolveStationActor, readDriverOperateTotal } from "./crew-operate.mjs";
 
 const CHASSIS_BONUS = { wheeled: 10, tracked: 0, walker: 0, skimmer: 10, plane: 0 };
+const AELDARI_FACTIONS = new Set(["asuryani", "drukhari", "harlequins", "exodites"]);
 
 /**
  * Производные данные Техники: эффективная SPD (с учётом повреждений Ходовой),
@@ -85,7 +86,6 @@ export function prepareVehicleData(actor, system = actor.system) {
     ? seatedOperate
     : (manualOperate > 0 ? manualOperate : (tf.autonomousOperate || manualOperate));
 
-  const AELDARI_FACTIONS = new Set(["asuryani", "drukhari", "harlequins", "exodites"]);
   const isAeldari = AELDARI_FACTIONS.has(system.faction) || system.book === "aeldari-tech";
   const isDaemonShell = Boolean(system.daemonShell?.enabled || system.houserule === "daemonShells");
   const isDreadnought = !isAeldari && !isDaemonShell && (

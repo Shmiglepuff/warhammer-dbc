@@ -451,14 +451,23 @@ export function registerThroneHooks() {
   Hooks.on("deleteCombat", async (combat) => {
     if (!game.user.isGM || game.users.activeGM?.id !== game.user.id) return;
     const seen = new Set();
-    const clear = async (a) => {
+    const worldBatch = [];
+    const synthActors = [];
+    const check = (a) => {
       if (!a || seen.has(a)) return;
       seen.add(a);
       const f = a.getFlag?.(SYS, "martyrInspired");
-      if (f && (f === combat.id || f === "scene")) await a.unsetFlag(SYS, "martyrInspired");
+      if (!f || (f !== combat.id && f !== "scene")) return;
+      if (!a.isToken && a.id && typeof Actor?.updateDocuments === "function") {
+        worldBatch.push({ _id: a.id, [`flags.${SYS}.-=martyrInspired`]: null });
+      } else {
+        synthActors.push(a);
+      }
     };
-    for (const a of game.actors ?? []) await clear(a);
-    for (const c of combat.combatants ?? []) await clear(c.actor);
-    for (const t of (combat.scene ?? canvas?.scene)?.tokens ?? []) await clear(t.actor);
+    for (const a of game.actors ?? []) check(a);
+    for (const c of combat.combatants ?? []) check(c.actor);
+    for (const t of (combat.scene ?? canvas?.scene)?.tokens ?? []) check(t.actor);
+    if (worldBatch.length) await Actor.updateDocuments(worldBatch);
+    if (synthActors.length) await Promise.all(synthActors.map(a => a.unsetFlag(SYS, "martyrInspired")));
   });
 }

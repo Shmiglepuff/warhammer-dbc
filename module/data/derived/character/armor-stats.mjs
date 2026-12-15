@@ -5,7 +5,7 @@
 
 import { getArmorModEffects } from "../../../combat/armor-mods.mjs";
 import { qualityEffects } from "../../../constants/quality.mjs";
-import { computePathPassives } from "../../../constants/aeldari-paths.mjs";
+import { computePathPassives } from "../../../constants/aeldari-path-passives.mjs";
 import { isHelmetlessEnabled, isPowerArmourHistoriesEnabled } from "../../../helpers/houserules.mjs";
 import {
   isPowerArmourItem,
@@ -102,7 +102,7 @@ export function prepareArmorStats(ctx) {
     if (s.auramite) hasAuramite = true;
     armorCharBonus.s  += s.strengthBonus || 0;
     armorCharBonus.wp += s.wpBonus       || 0;
-    const aFx = getArmorModEffects(actor, item);
+    const aFx = getArmorModEffects(actor, item, ctx.armorModsByHost);
     armorModFxByArmor.set(item, aFx);
     const terminator = s.armorType === "terminator" || s.armorType === "exosuit" || (s.armorType === "power" && s.apSecond?.kind === "super");
     const trained = trainings.some(t => armorTrainingFits(t, s, terminator));

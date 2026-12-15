@@ -657,19 +657,28 @@ export const IMPLANT_MECH = [
     note: "R:1. Интегрированная броня 6/7/7/5/5 + технологический дефлектор (1–10). Актуаторные Банки работают как Потенциа-Коил на 1⚡ и дают иммунитет к Усталости от бега/марша; встроенный Ноосферный Фид и Черепные Цепи." }
 ];
 
-/** Находит запись механики по имени и категории импланта (или null). */
+const _implantMechCache = new Map();
+const _qualityRuleCache = new Map();
+const _IMPLANT_CACHE_MAX = 1024;
+
+/** Находит запись механики по имени и категории импланта (или null) с мемоизацией. */
 export function implantMech(name = "", category = "") {
   const nm = String(name || "");
   if (!nm) return null;
   const cat = String(category || "").trim().toLowerCase();
+  const key = `${cat}\0${nm}`;
+  if (_implantMechCache.has(key)) return _implantMechCache.get(key);
   const isWraithbone = /психокост|wraithbone/i.test(nm);
+  let found = null;
   for (const m of IMPLANT_MECH) {
     if (cat === "bioimplant" && m.category !== "bioimplant") continue;
     if (m.category && m.category !== cat) continue;
     if (isWraithbone && !m.allowWraithbone) continue;
-    if (m.re.test(nm)) return m;
+    if (m.re.test(nm)) { found = m; break; }
   }
-  return null;
+  if (_implantMechCache.size >= _IMPLANT_CACHE_MAX) _implantMechCache.clear();
+  _implantMechCache.set(key, found);
+  return found;
 }
 
 // ════════════════════════════════════════════════════════════════════════
@@ -1035,15 +1044,20 @@ function _findQualityRule(name, category) {
   const nm = String(name || "");
   if (!nm) return null;
   const cat = String(category || "").trim().toLowerCase();
+  const key = `${cat}\0${nm}`;
+  if (_qualityRuleCache.has(key)) return _qualityRuleCache.get(key);
   const isWraithbone = /психокост|wraithbone/i.test(nm);
+  let found = null;
   for (const rule of IMPLANT_QUALITY_RULES) {
     if (rule.category && rule.category !== cat) continue;
     if (rule.excludeCategory && rule.excludeCategory === cat) continue;
     if (rule.excludeNameRe && rule.excludeNameRe.test(nm)) continue;
     if (isWraithbone && !rule.allowWraithbone) continue;
-    if (rule.re.test(nm)) return rule;
+    if (rule.re.test(nm)) { found = rule; break; }
   }
-  return null;
+  if (_qualityRuleCache.size >= _IMPLANT_CACHE_MAX) _qualityRuleCache.clear();
+  _qualityRuleCache.set(key, found);
+  return found;
 }
 
 /**

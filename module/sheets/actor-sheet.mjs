@@ -283,10 +283,8 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     this._applyThemeClasses();
     if (!this._onRelationsSync) {
       this._onRelationsSync = () => {
-        const warmRel = Array.isArray(this._whWarm)
-          ? this._whWarm.includes("relations")
-          : Boolean(this._whWarm?.has?.("relations"));
-        if (this.rendered && (this._legacyTabs?.primary === "relations" || warmRel)) {
+        // Не перерисовываем лист персонажа на правках связей, если вкладка «Связи» сейчас не открыта.
+        if (this.rendered && this._legacyTabs?.primary === "relations") {
           this.render();
         }
       };

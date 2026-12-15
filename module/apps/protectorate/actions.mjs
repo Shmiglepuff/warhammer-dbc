@@ -96,15 +96,14 @@ export function addDaysToCycle(days) {
 export async function syncProfitFactorToActors(effectivePF) {
   if (!game.user?.isGM) return 0;
   const pf = Math.max(1, Math.round(Number(effectivePF) || 1));
-  const rts = game.actors.filter(a => a.type === "character" && a.system?.isRogueTrader);
-  let count = 0;
-  for (const a of rts) {
-    if (Number(a.system.profitFactor) !== pf) {
-      await a.update({ "system.profitFactor": pf });
-      count++;
-    }
+  const rts = game.actors.filter(a => a.type === "character" && a.system?.isRogueTrader && Number(a.system.profitFactor) !== pf);
+  if (!rts.length) return 0;
+  if (typeof globalThis.Actor?.updateDocuments === "function") {
+    await globalThis.Actor.updateDocuments(rts.map(a => ({ _id: a.id, "system.profitFactor": pf })));
+  } else {
+    for (const a of rts) await a.update({ "system.profitFactor": pf });
   }
-  return count;
+  return rts.length;
 }
 
 function pushQueueEntry(st, cost, entry) {

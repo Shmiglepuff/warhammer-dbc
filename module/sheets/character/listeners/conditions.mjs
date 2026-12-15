@@ -272,60 +272,92 @@ export function bindConditionsUI(html) {
       let onlyEq = Boolean(this._gearOnlyEq);
       // Пустые категории — свёрнуты до заголовка (кроме выбранной фильтром).
       cats.forEach(c => c.classList.toggle("gx-emptycat", (c.querySelector(".gear-cat-count")?.textContent.trim() || "0") === "0"));
+      // Однократная индексация строк категории (убираем O(N²) querySelectorAll на каждом рендере и нажатии клавиши).
+      const catIndex = cats.map(c => {
+        const rows = [...c.querySelectorAll("tr.item-row")];
+        const hostById = new Map();
+        const detailsById = new Map();
+        for (const hr of c.querySelectorAll("tr.gear-host-row[data-item-id]")) {
+          if (hr.dataset.itemId) hostById.set(hr.dataset.itemId, hr);
+        }
+        for (const dr of c.querySelectorAll("tr.ability-detail-row[data-item-id]")) {
+          const id = dr.dataset.itemId;
+          if (!id) continue;
+          let list = detailsById.get(id);
+          if (!list) { list = []; detailsById.set(id, list); }
+          list.push(dr);
+        }
+        const rowMeta = rows.map(tr => ({
+          tr,
+          id: tr.dataset.itemId || "",
+          isModSub: tr.classList.contains("gear-modsub-row"),
+          hostId: tr.dataset.hostId || "",
+          eqCb: tr.querySelector("input[type='checkbox']"),
+          text: (tr.textContent || "").toLowerCase()
+        }));
+        const freeBlocks = [...c.querySelectorAll(".gear-free-block")].map(fb => ({
+          fb,
+          rows: [...fb.querySelectorAll("tr.item-row")]
+        }));
+        return { c, cat: c.dataset.cat, rowMeta, hostById, detailsById, freeBlocks };
+      });
+      const chips = [...nav.querySelectorAll(".gx-chip")];
+      let _hadFilter = false;
       const apply = (f = this._gearFilter || "all") => {
-        if (f !== "all" && !cats.some(c => c.dataset.cat === f)) f = "all";
+        if (f !== "all" && !catIndex.some(x => x.cat === f)) f = "all";
         this._gearFilter = f;
         this._gearOnlyEq = onlyEq;
         const q = (qInp?.value || "").trim().toLowerCase();
         this._gearSearch = qInp?.value || "";
         const filtering = Boolean(q || onlyEq);
         eqBtn?.classList.toggle("active", onlyEq);
-        cats.forEach(c => {
-          const baseHidden = f !== "all" && c.dataset.cat !== f;
+        for (const entry of catIndex) {
+          const { c, cat, rowMeta, hostById, detailsById, freeBlocks } = entry;
+          const baseHidden = f !== "all" && cat !== f;
           let matchedRows = 0;
-          const isRowEquipped = (row) => {
-            if (!row) return false;
-            if (row.classList.contains("gear-modsub-row")) {
-              const hid = row.dataset.hostId;
-              const host = hid ? c.querySelector(`tr.gear-host-row[data-item-id="${hid}"]`) : null;
-              return isRowEquipped(host);
+          if (!filtering) {
+            if (_hadFilter) {
+              for (const rm of rowMeta) {
+                rm.tr.classList.remove("wh-search-hide");
+                const drs = rm.id ? detailsById.get(rm.id) : null;
+                if (drs) for (const dr of drs) dr.classList.remove("wh-search-hide");
+              }
+              for (const { fb } of freeBlocks) fb.classList.remove("wh-search-hide");
             }
-            const eqCb = row.querySelector("input[type='checkbox']");
-            return Boolean(eqCb?.checked || row.classList.contains("item-row-equipped"));
-          };
-          const toggleDetail = (row, hidden) => {
-            const id = row.dataset.itemId;
-            if (!id) return;
-            c.querySelectorAll(`tr.ability-detail-row[data-item-id="${id}"]`).forEach(dr => {
-              dr.classList.toggle("wh-search-hide", hidden);
-            });
-          };
-          const rows = [...c.querySelectorAll("tr.item-row")];
-          for (const tr of rows) {
-            if (!filtering) {
-              tr.classList.remove("wh-search-hide");
-              toggleDetail(tr, false);
-              matchedRows++;
-              continue;
+            matchedRows = rowMeta.length;
+          } else {
+            const isRowEquipped = (rm) => {
+              if (!rm) return false;
+              if (rm.isModSub) {
+                const hostTr = rm.hostId ? hostById.get(rm.hostId) : null;
+                if (!hostTr) return false;
+                const eqCb = hostTr.querySelector("input[type='checkbox']");
+                return Boolean(eqCb?.checked || hostTr.classList.contains("item-row-equipped"));
+              }
+              return Boolean(rm.eqCb?.checked || rm.tr.classList.contains("item-row-equipped"));
+            };
+            for (const rm of rowMeta) {
+              const textOk = !q || rm.text.includes(q);
+              const eqOk = !onlyEq || isRowEquipped(rm);
+              const show = textOk && eqOk;
+              rm.tr.classList.toggle("wh-search-hide", !show);
+              const drs = rm.id ? detailsById.get(rm.id) : null;
+              if (drs) for (const dr of drs) dr.classList.toggle("wh-search-hide", !show);
+              if (show) matchedRows++;
             }
-            const textOk = !q || (tr.textContent || "").toLowerCase().includes(q);
-            const eqOk = !onlyEq || isRowEquipped(tr);
-            const show = textOk && eqOk;
-            tr.classList.toggle("wh-search-hide", !show);
-            toggleDetail(tr, !show);
-            if (show) matchedRows++;
-          }
-          for (const fb of c.querySelectorAll(".gear-free-block")) {
-            const anyFreeVis = [...fb.querySelectorAll("tr.item-row")].some(tr => !tr.classList.contains("wh-search-hide"));
-            fb.classList.toggle("wh-search-hide", filtering && !anyFreeVis);
+            for (const { fb, rows: fbRows } of freeBlocks) {
+              const anyFreeVis = fbRows.some(tr => !tr.classList.contains("wh-search-hide"));
+              fb.classList.toggle("wh-search-hide", !anyFreeVis);
+            }
           }
           const hideCat = baseHidden || (filtering && matchedRows === 0);
           c.classList.toggle("gx-hidden", hideCat);
-          c.classList.toggle("gx-solo", f !== "all" && c.dataset.cat === f);
+          c.classList.toggle("gx-solo", f !== "all" && cat === f);
           if (filtering && matchedRows > 0) c.classList.remove("collapsed");
-          else if (!filtering && this._gearCollapse?.[c.dataset.cat]) c.classList.add("collapsed");
-        });
-        nav.querySelectorAll(".gx-chip").forEach(b => b.classList.toggle("active", b.dataset.gf === f));
+          else if (!filtering && this._gearCollapse?.[cat]) c.classList.add("collapsed");
+        }
+        _hadFilter = filtering;
+        for (const b of chips) b.classList.toggle("active", b.dataset.gf === f);
       };
       apply(this._gearFilter || "all");
       nav.addEventListener("click", ev => {
@@ -336,7 +368,11 @@ export function bindConditionsUI(html) {
         const b = ev.target.closest(".gx-chip"); if (!b) return;
         ev.preventDefault(); apply(b.dataset.gf);
       });
-      qInp?.addEventListener("input", () => apply());
+      let _gearSearchT = 0;
+      qInp?.addEventListener("input", () => {
+        if (_gearSearchT) clearTimeout(_gearSearchT);
+        _gearSearchT = setTimeout(() => { _gearSearchT = 0; apply(); }, 60);
+      });
       qInp?.addEventListener("change", ev => ev.stopPropagation());
       qInp?.addEventListener("keydown", ev => {
         if (ev.key === "Escape" && qInp.value) { ev.stopPropagation(); qInp.value = ""; apply(); }

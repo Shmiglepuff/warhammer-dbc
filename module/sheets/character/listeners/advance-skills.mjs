@@ -243,7 +243,8 @@ export function bindAdvanceSkills(html) {
     });
   });
 
-  html.find(".skills-advance-scroll").on("scroll", () => {
-    closeContextMenu();
+  const scrollRoot = html?.[0] ?? html;
+  scrollRoot?.querySelectorAll?.(".skills-advance-scroll")?.forEach(el => {
+    el.addEventListener("scroll", () => closeContextMenu(), { passive: true });
   });
 }

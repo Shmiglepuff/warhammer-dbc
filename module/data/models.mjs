@@ -43,6 +43,19 @@ function _isForcedDeletion(v) {
   return v.constructor?.name === "ForcedDeletion";
 }
 
+function _needsUnknownKeyPass(raw, knownFields) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
+  const known = knownFields || {};
+  for (const k in raw) {
+    if (!Object.prototype.hasOwnProperty.call(raw, k)) continue;
+    if (k.startsWith("-=") || k.startsWith("==")) return true;
+    if (!(k in known)) return true;
+    const v = raw[k];
+    if (v && typeof v === "object" && _isDataOperator(v)) return true;
+  }
+  return false;
+}
+
 function _preserveUnknownKeys(raw, cleaned, knownFields) {
   if (!raw || !cleaned || typeof cleaned !== "object") return cleaned;
   const known = knownFields || {};
@@ -199,7 +212,12 @@ class LooseBooleanField extends fields.BooleanField {
 /** Массив произвольных элементов; объект {0:…,1:…} из формы → массив. */
 class LooseArrayField extends fields.ArrayField {
   constructor(initial = []) {
-    super(new fields.AnyField({ required: false, nullable: true }), { required: true, nullable: false, initial: () => _clone(initial) });
+    const isEmpty = Array.isArray(initial) && initial.length === 0;
+    super(new fields.AnyField({ required: false, nullable: true }), {
+      required: true,
+      nullable: false,
+      initial: isEmpty ? () => [] : () => _clone(initial)
+    });
   }
   _cast(value) {
     if (Array.isArray(value)) return value;
@@ -223,7 +241,8 @@ class LooseArrayField extends fields.ArrayField {
 /** Свободный словарь (в шаблоне был `{}`): любые ключи. */
 class LooseObjectField extends fields.ObjectField {
   constructor(initial = {}) {
-    super({ required: true, nullable: false, initial: () => _clone(initial) });
+    const isEmpty = initial && typeof initial === "object" && !Array.isArray(initial) && Object.keys(initial).length === 0;
+    super({ required: true, nullable: false, initial: isEmpty ? () => ({}) : () => _clone(initial) });
   }
   _cast(value) {
     return (value && typeof value === "object" && !Array.isArray(value)) ? value : this.getInitialValue();
@@ -236,7 +255,10 @@ class LooseSchemaField extends fields.SchemaField {
     return (value && typeof value === "object" && !Array.isArray(value)) ? value : {};
   }
   _cleanType(data, options, _state = {}) {
-    const raw = (data && typeof data === "object" && !Array.isArray(data)) ? { ...data } : null;
+    if (!_needsUnknownKeyPass(data, this.fields)) {
+      return super._cleanType(data, options, _state);
+    }
+    const raw = { ...data };
     const cleaned = super._cleanType(data, options, _state);
     return _preserveUnknownKeys(raw, cleaned, this.fields);
   }
@@ -279,9 +301,13 @@ class WarhammerSystemModel extends BaseTypeDataModel {
 
   /** Не выбрасываем неизвестные ключи корневого уровня из старых данных (v13 и v14). */
   static cleanData(source = {}, options = {}, _state = {}) {
-    const raw = (source && typeof source === "object" && !Array.isArray(source)) ? { ...source } : null;
+    const known = this.schema?.fields;
+    if (!_needsUnknownKeyPass(source, known)) {
+      return super.cleanData(source, options, _state);
+    }
+    const raw = { ...source };
     const cleaned = super.cleanData(source, options, _state);
-    return _preserveUnknownKeys(raw, cleaned, this.schema?.fields);
+    return _preserveUnknownKeys(raw, cleaned, known);
   }
 }
 

@@ -650,18 +650,10 @@ function decorateEntry(entry, isGM) {
   return { ...entry, cat, badge, tone, icoCls, _decorated: true };
 }
 
-function collectEntries(query, activeCat = "all") {
-  const isGM = Boolean(globalThis.game?.user?.isGM);
-  const trimmed = String(query || "").trim();
-  if (isGM && (trimmed.startsWith("/") || activeCat === "slash")) {
-    const slashQuery = trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
-    return matchSlashCommands(slashQuery).map(e => decorateEntry(e, true));
-  }
-
+function buildStaticPaletteEntries(isGM) {
   const entries = [];
   if (isGM) {
     entries.push(...buildGmTools());
-    // Актёры
     for (const a of globalThis.game?.actors ?? []) {
       entries.push({
         id: `act:${a.id}`,
@@ -686,7 +678,6 @@ function collectEntries(query, activeCat = "all") {
         }
       });
     }
-    // Сцены
     for (const sc of globalThis.game?.scenes ?? []) {
       entries.push({
         id: `sc:${sc.id}`,
@@ -700,7 +691,6 @@ function collectEntries(query, activeCat = "all") {
         run: ({ shiftKey = false } = {}) => shiftKey ? transferPartyToScene(sc.id, { activate: true }) : sc.view?.()
       });
     }
-    // Журналы
     for (const j of globalThis.game?.journal ?? []) {
       entries.push({
         id: `jrn:${j.id}`,
@@ -713,7 +703,6 @@ function collectEntries(query, activeCat = "all") {
         run: () => j.sheet?.render?.(true)
       });
     }
-    // Встроенные таблицы 40k
     for (const t of BUILTIN_TABLES_40K) {
       entries.push({
         id: `tbl:${t.key}`,
@@ -727,11 +716,9 @@ function collectEntries(query, activeCat = "all") {
       });
     }
   } else {
-    // РЕЖИМ ИГРОКА (Zero-Leak!)
     const actor = activePlayerActor();
     entries.push(...buildPlayerTools(actor));
     entries.push(...getPlayerPaletteEntries(actor));
-    // Только видимые игроку журналы
     for (const j of globalThis.game?.journal ?? []) {
       if (!j.testUserPermission?.(globalThis.game.user, "OBSERVER")) continue;
       entries.push({
@@ -746,8 +733,18 @@ function collectEntries(query, activeCat = "all") {
       });
     }
   }
+  return entries.map(e => decorateEntry(e, isGM));
+}
 
-  const decorated = entries.map(e => decorateEntry(e, isGM));
+function collectEntries(query, activeCat = "all", cachedDecorated = null) {
+  const isGM = Boolean(globalThis.game?.user?.isGM);
+  const trimmed = String(query || "").trim();
+  if (isGM && (trimmed.startsWith("/") || activeCat === "slash")) {
+    const slashQuery = trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
+    return matchSlashCommands(slashQuery).map(e => decorateEntry(e, true));
+  }
+
+  const decorated = cachedDecorated || buildStaticPaletteEntries(isGM);
   const filtered = activeCat && activeCat !== "all"
     ? decorated.filter(e => e.cat === activeCat)
     : decorated;
@@ -829,9 +826,12 @@ export function toggleCommandPalette(initialQuery = "") {
     });
   };
 
+  const staticEntries = buildStaticPaletteEntries(isGM);
+  let inputRaf = 0;
+
   const renderList = () => {
     syncCatPills();
-    items = collectEntries(input.value, activeCat);
+    items = collectEntries(input.value, activeCat, staticEntries);
     if (sel >= items.length) sel = 0;
     if (cntEl) cntEl.innerHTML = `Найдено: <b>${items.length}</b>`;
     if (!items.length) {
@@ -907,7 +907,11 @@ export function toggleCommandPalette(initialQuery = "") {
 
   input.addEventListener("input", () => {
     sel = 0;
-    renderList();
+    if (inputRaf) return;
+    inputRaf = requestAnimationFrame(() => {
+      inputRaf = 0;
+      renderList();
+    });
   });
 
   input.addEventListener("keydown", (ev) => {

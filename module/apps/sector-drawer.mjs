@@ -77,19 +77,27 @@ export function initSectorDrawer() {
   D.view = fitViewRect(atlas());
   wireSectorDrawer(el);
   refreshSectorDrawer();
+  let _drawerRefreshRaf = 0;
+  const scheduleDrawerRefresh = () => {
+    if (!D.open || _drawerRefreshRaf) return;
+    _drawerRefreshRaf = requestAnimationFrame(() => {
+      _drawerRefreshRaf = 0;
+      if (D.open) refreshSectorDrawer();
+    });
+  };
   for (const h of ["createActor", "updateActor", "deleteActor"]) {
     Hooks.on(h, async a => {
       if (h === "deleteActor" && (a?.type === "starSystem" || a?.type === "ship")) {
         await purgeDeletedActor(a);
       }
-      if (!D.open) { pauseHololith(); stopSystem3D(); return; }
-      if (a?.type === "starSystem" || (a?.type === "ship" && atlasRaw()?.ships?.[a.id])) refreshSectorDrawer();
+      if (!D.open) return;
+      if (a?.type === "starSystem" || (a?.type === "ship" && atlasRaw()?.ships?.[a.id])) scheduleDrawerRefresh();
     });
   }
   for (const h of ["createItem", "updateItem", "deleteItem"]) {
     Hooks.on(h, i => {
-      if (!D.open) { pauseHololith(); stopSystem3D(); return; }
-      if (i?.parent?.type === "starSystem" || (i?.parent?.type === "ship" && atlasRaw()?.ships?.[i.parent.id])) refreshSectorDrawer();
+      if (!D.open) return;
+      if (i?.parent?.type === "starSystem" || (i?.parent?.type === "ship" && atlasRaw()?.ships?.[i.parent.id])) scheduleDrawerRefresh();
     });
   }
   let resizeRaf = 0;

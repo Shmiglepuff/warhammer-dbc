@@ -315,6 +315,15 @@ function _scheduleFlush() {
   }
 }
 
+const SKIP_SUBTREE_IDS = new Set(["wh-veil-fx", "tooltip", "wh-countdown-hud"]);
+
+function _shouldSkipSubtree(node) {
+  if (!(node instanceof Element)) return true;
+  if (node.id && SKIP_SUBTREE_IDS.has(node.id)) return true;
+  if (node.classList?.contains("wh-gi-skip")) return true;
+  return false;
+}
+
 /** Поставить в очередь все <img> внутри контейнера. */
 export function smoothImagesIn(root) {
   if (!root) return;
@@ -322,6 +331,7 @@ export function smoothImagesIn(root) {
     _queueImg(root);
     return;
   }
+  if (_shouldSkipSubtree(root)) return;
   if (typeof root.querySelectorAll !== "function") return;
   for (const img of root.querySelectorAll("img[src]")) {
     _queueImg(img);
@@ -366,9 +376,10 @@ export function initSmoothThumbs() {
           }
           _queueImg(img);
         } else if (m.type === "childList") {
+          if (m.target instanceof Element && _shouldSkipSubtree(m.target)) continue;
           for (const node of m.addedNodes) {
             if (node instanceof HTMLImageElement) _queueImg(node);
-            else if (node instanceof Element && node.querySelectorAll) smoothImagesIn(node);
+            else if (node instanceof Element && !_shouldSkipSubtree(node) && node.querySelectorAll) smoothImagesIn(node);
           }
         }
       }

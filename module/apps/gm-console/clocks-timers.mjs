@@ -121,36 +121,53 @@ export function renderClocksHud() {
 /*  Синхронный таймер обратного отсчёта (#wh-countdown-hud)                   */
 /* -------------------------------------------------------------------------- */
 
-const timerState = { endAt: 0, label: "", interval: null, active: false };
+const timerState = { endAt: 0, label: "", interval: null, active: false, lastSecs: -1, lastLabel: null };
 
 function renderCountdownHud() {
   if (typeof document === "undefined") return;
   let el = document.getElementById("wh-countdown-hud");
   if (!timerState.active) {
     el?.remove();
+    timerState.lastSecs = -1;
+    timerState.lastLabel = null;
     return;
   }
   const remMs = Math.max(0, timerState.endAt - Date.now());
   const secs = Math.ceil(remMs / 1000);
   const mm = String(Math.floor(secs / 60)).padStart(2, "0");
   const ss = String(secs % 60).padStart(2, "0");
+  const isGM = Boolean(globalThis.game?.user?.isGM);
   if (!el) {
     el = document.createElement("div");
     el.id = "wh-countdown-hud";
     el.setAttribute("role", "timer");
+    el.innerHTML = `<i class="fa-solid fa-stopwatch" style="color:var(--gmc-rim-hi)"></i>
+      <span class="gmc-cd-time">${mm}:${ss}</span>
+      <span class="gmc-cd-lbl"></span>
+      ${isGM ? `<button type="button" class="gmc-ico-btn" data-cd-stop="1" title="Остановить таймер"><i class="fa-solid fa-xmark"></i></button>` : ""}`;
+    if (isGM) {
+      el.dataset.gmcWired = "1";
+      el.addEventListener("click", (ev) => {
+        if (ev.target instanceof Element && ev.target.closest("[data-cd-stop]")) stopSyncedTimer();
+      });
+    }
     document.body.append(el);
+    timerState.lastSecs = -1;
+    timerState.lastLabel = null;
   }
-  el.classList.toggle("is-urgent", secs <= 10);
-  const isGM = Boolean(globalThis.game?.user?.isGM);
-  el.innerHTML = `<i class="fa-solid fa-stopwatch" style="color:var(--gmc-rim-hi)"></i>
-    <span class="gmc-cd-time">${mm}:${ss}</span>
-    ${timerState.label ? `<span class="gmc-cd-lbl">${esc(timerState.label)}</span>` : ""}
-    ${isGM ? `<button type="button" class="gmc-ico-btn" data-cd-stop="1" title="Остановить таймер"><i class="fa-solid fa-xmark"></i></button>` : ""}`;
-  if (isGM && !el.dataset.gmcWired) {
-    el.dataset.gmcWired = "1";
-    el.addEventListener("click", (ev) => {
-      if (ev.target instanceof Element && ev.target.closest("[data-cd-stop]")) stopSyncedTimer();
-    });
+  if (timerState.lastLabel !== timerState.label) {
+    timerState.lastLabel = timerState.label;
+    const lblEl = el.querySelector(".gmc-cd-lbl");
+    if (lblEl) {
+      lblEl.textContent = timerState.label;
+      lblEl.hidden = !timerState.label;
+    }
+  }
+  if (timerState.lastSecs !== secs) {
+    timerState.lastSecs = secs;
+    el.classList.toggle("is-urgent", secs <= 10);
+    const timeEl = el.querySelector(".gmc-cd-time");
+    if (timeEl) timeEl.textContent = `${mm}:${ss}`;
   }
   if (remMs <= 0) {
     clearInterval(timerState.interval);

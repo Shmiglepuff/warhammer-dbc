@@ -7,8 +7,16 @@ import { BOOK_FOLDER_NAMES, BOOK_ROOT_STRIP_BY_NAME, RENAMES, seedLog } from "./
 
 export { withUnlockedPack };
 
+const _folderMapCache = new WeakMap();
+
 export function _folderChainNames(pack, folderRef) {
-  const byId = new Map((pack.folders?.contents ?? []).map(f => [f.id, f]));
+  const list = pack.folders?.contents ?? [];
+  let entry = _folderMapCache.get(list);
+  if (!entry || entry.len !== list.length) {
+    entry = { len: list.length, byId: new Map(list.map(f => [f.id, f])) };
+    _folderMapCache.set(list, entry);
+  }
+  const byId = entry.byId;
   const out = [];
   let cur = byId.get(folderRef?.id ?? folderRef);
   while (cur) {
@@ -156,10 +164,11 @@ export async function _purgeMalformedFolders(pack, knownJoinedNames = null) {
 export async function _purgeEmptyFolders(pack) {
   if (!seedMode.sync) return;
   let removed = 0;
+  // Удаление пустых папок не меняет ссылки документов на папки — достаточно одного getDocuments() до цикла.
+  const curUsed = new Set((await pack.getDocuments()).map(d => d.folder?.id ?? d.folder).filter(Boolean));
   for (let pass = 0; pass < 8; pass++) {
     const cur = pack.folders?.contents ?? [];
-    const curUsed = new Set((await pack.getDocuments()).map(d => d.folder?.id).filter(Boolean));
-    const curPar  = new Set(cur.map(f => f.folder?.id).filter(Boolean));
+    const curPar  = new Set(cur.map(f => f.folder?.id ?? f.folder).filter(Boolean));
     const empty = cur.filter(f => !curUsed.has(f.id) && !curPar.has(f.id));
     if (!empty.length) break;
     await Folder.deleteDocuments(empty.map(f => f.id), { pack: pack.collection });

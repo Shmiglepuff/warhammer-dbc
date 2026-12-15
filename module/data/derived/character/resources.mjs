@@ -197,9 +197,16 @@ export function prepareResources(ctx) {
   }
 
   // ── Ноосфера (подключение, среда, поддержание, профиль аплинка) ────────
+  const noosOpts = {
+    frameState,
+    installedImplants: buckets.installedImplants,
+    equippedArmor: buckets.equippedArmor,
+    traits: buckets.trait,
+    talents: buckets.talent
+  };
   const noosState = normalizeNoosphereState(system.noosphere);
-  const noosUpkeep = computeNoosphereUpkeep(actor);
-  const noosUplink = computeNoosphereUplinkProfile(actor);
+  const noosUpkeep = computeNoosphereUpkeep(actor, noosOpts);
+  const noosUplink = computeNoosphereUplinkProfile(actor, noosOpts);
   system.noosphere = {
     ...noosState,
     upkeep: noosUpkeep.total,
@@ -233,7 +240,7 @@ export function prepareResources(ctx) {
     const hasPowerCache = items.some(i => itemHasMech(i, "power-cache")
       || (i.type === "talent" && /Power Cache|Силов[а-яё]*\s+Заряд/i.test(String(i.name || ""))));
     const powerCacheBonus = hasPowerCache ? Math.ceil((chars.int?.bonus ?? 0) / 2) : 0;
-    const coilBase = (Number(system.energy.max) || 0) <= 0 ? computePotentiaCoilBaseCharges(actor) : 0;
+    const coilBase = (Number(system.energy.max) || 0) <= 0 ? computePotentiaCoilBaseCharges(actor, noosOpts) : 0;
     system.energy.bonusMax = coilBase + implantEnergyMax + powerCacheBonus;
     system.energy.maxTotal = Math.max(0, (system.energy.max || 0) + system.energy.bonusMax);
     if ((system.energy.value || 0) > system.energy.maxTotal) {

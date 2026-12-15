@@ -160,12 +160,7 @@ export const HAEM_TRAIT_MAP = {
   warp:  Object.fromEntries(HAEM_WARP_TRAITS.map(t => [t.key, t]))
 };
 
-import { hasElite } from "../helpers/elites.mjs";
-
-/** Гемункул ли персонаж — по Элитному архетипу в шапке листа. */
-export function isHaemonculus(actor) {
-  return hasElite(actor, /гемункул/i);
-}
+export { isHaemonculus } from "./haemonculus-stages.mjs";
 
 /**
  * Цена трейта при данном числе рейтингов: первый по take, каждый следующий

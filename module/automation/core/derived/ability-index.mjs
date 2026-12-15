@@ -215,8 +215,8 @@ export function buildActorAbilityIndex(actor) {
     }
   }
 
-  // Единый детектор Dark Sight (охватывает все типы предметов, шлемы, Оккулоб и system.traits).
-  index.hasDarkSight = hasDarkSightUniversal(actor);
+  // Единый детектор Dark Sight (переиспользуем уже собранные items и equippedArmorById).
+  index.hasDarkSight = hasDarkSightUniversal(actor, { items, equippedArmorById });
 
   // Regeneration: максимум из черт/способностей/мутаций Regeneration (кроме Wraithbone) и Гемункула (Stage 1+).
   let maxRegen = Math.max(0, Number(actor.system?.haemActive?.regen) || 0);

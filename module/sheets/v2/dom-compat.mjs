@@ -484,18 +484,14 @@ let _activeCtx = null;
 
 /** Close and clean up any active `.wh-context-menu` and its document listeners. */
 export function closeContextMenu() {
-  if (_activeCtx) {
-    if (_activeCtx.timer) clearTimeout(_activeCtx.timer);
-    if (typeof document !== "undefined") {
-      if (_activeCtx.onDocClick) document.removeEventListener("click", _activeCtx.onDocClick);
-      if (_activeCtx.onDocKey) document.removeEventListener("keydown", _activeCtx.onDocKey);
-    }
-    _activeCtx.el?.remove?.();
-    _activeCtx = null;
-  }
+  if (!_activeCtx) return;
+  if (_activeCtx.timer) clearTimeout(_activeCtx.timer);
   if (typeof document !== "undefined") {
-    document.querySelectorAll(".wh-context-menu").forEach(el => el.remove());
+    if (_activeCtx.onDocClick) document.removeEventListener("click", _activeCtx.onDocClick);
+    if (_activeCtx.onDocKey) document.removeEventListener("keydown", _activeCtx.onDocKey);
   }
+  _activeCtx.el?.remove?.();
+  _activeCtx = null;
 }
 
 /**

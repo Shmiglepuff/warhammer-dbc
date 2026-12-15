@@ -195,12 +195,23 @@ Hooks.once("ready", () => initSectorDrawer());
 Hooks.once("init", () => initTokenVariants());
 
 // ── Виджет «Окружающая Среда» (левый-нижний угол, видят все) и кнопки когитаторов на сцене ──
+let _cogPinsMounted = false;
 const _syncCogPins = (fn = "refreshSceneCogPins") => {
   const sc = canvas?.scene;
   const hasPins = Array.isArray(sc?.flags?.["warhammer-dbc"]?.cogPins) && sc.flags["warhammer-dbc"].cogPins.length > 0;
-  if (fn !== "teardownSceneCogPins" && !hasPins && !document.getElementById("wh-cog-scene-pins")?.childElementCount) return;
+  if (fn === "scheduleRepositionSceneCogPins" && !hasPins && !_cogPinsMounted) return;
+  if (fn !== "teardownSceneCogPins" && !hasPins && !_cogPinsMounted) return;
+  if (fn === "teardownSceneCogPins") {
+    if (!_cogPinsMounted) return;
+    _cogPinsMounted = false;
+  } else if (hasPins) {
+    _cogPinsMounted = true;
+  }
   import("../apps/cogitator/scene-pins.mjs")
-    .then(m => m[fn]?.())
+    .then(m => {
+      m[fn]?.();
+      if (fn === "refreshSceneCogPins" && !hasPins) _cogPinsMounted = false;
+    })
     .catch(err => console.warn(`warhammer-dbc | ${fn}:`, err));
 };
 Hooks.once("ready",     () => { refreshEnvWidget(); _syncCogPins("refreshSceneCogPins"); });

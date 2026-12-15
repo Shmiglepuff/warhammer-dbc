@@ -18,10 +18,10 @@ import {
 import { SKILL_CHAR_MAP, GROUP_SKILL_CHAR_MAP } from "./derived/propagation.mjs";
 import { buildActorAbilityIndex } from "./derived/ability-index.mjs";
 import {
-  DEFAULT_AE_MODES,
-  applyActiveEffectsCore,
-  applyActiveEffectsToDerived
+  DEFAULT_AE_MODES, getEffectModes, collectActiveChanges,
+  resetCleanDerivedWda, applyActiveEffectsCore, applyActiveEffectsToDerived
 } from "./derived/ae-processor.mjs";
+import { resolveFrenzyState } from "./actor-access.mjs";
 import {
   applyFrenzyCore,
   applyFrenzyDerived,
@@ -60,6 +60,14 @@ export function applyDerivedEnhancements(actor, system = actor?.system) {
 
   try {
     const prev = getDerivedSnapshotEntry(system);
+    // Быстрый путь: без ActiveEffects и Ярости пропускаем 3× captureDerivedSnapshot (~150 аллокаций + WeakMap).
+    if (!prev && !resolveFrenzyState(actor, system) && collectActiveChanges(actor, getEffectModes()).length === 0) {
+      const index = buildActorAbilityIndex(actor);
+      resetCleanDerivedWda(system);
+      applyMovementAndAblativeDerived(actor, system, index);
+      return { index, wda: system.wda };
+    }
+
     let base;
     if (prev && matchesDerivedFingerprint(system, prev.post)) {
       restoreDerivedSnapshot(system, prev.base, {
@@ -72,7 +80,8 @@ export function applyDerivedEnhancements(actor, system = actor?.system) {
 
     const index = buildActorAbilityIndex(actor);
     applyActiveEffectsCore(actor, system, index);
-    const preFrenzy = captureDerivedSnapshot(system);
+    const isFrenziedNow = resolveFrenzyState(actor, system);
+    const preFrenzy = isFrenziedNow ? captureDerivedSnapshot(system) : base;
     applyFrenzyCore(actor, system, index);
     applyMovementAndAblativeDerived(actor, system, index);
 

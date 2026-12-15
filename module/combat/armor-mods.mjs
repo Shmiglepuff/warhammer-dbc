@@ -30,24 +30,26 @@ export function isActiveGearOrTool(item) {
   return true;
 }
 
-/** Все модификации, установленные на данную броню. */
-export function getInstalledArmorMods(actor, armor) {
+/** Все модификации, установленные на данную броню (поддерживает пред-индексированный Map armorModsByHost). */
+export function getInstalledArmorMods(actor, armor, armorModsByHost = null) {
   if (!actor || !armor) return [];
   const armorId = armor.id ?? armor._id;
   if (!armorId) return [];
-  return _actorItemsArray(actor).filter(i =>
-    i?.type === "armorMod" && i.system?.installedOn === armorId &&
-    // Системы силовой брони действуют только на силовую/аспектную броню
-    !(i.system.category === "powerSystem" && !POWER_SYSTEM_ARMOR_TYPES.has(armor.system?.armorType)) &&
-    // Включаемые системы дают бонусы только когда активны
-    !(i.system.activatable && !i.system.active) &&
-    // Снятый шлем отключает модификации и системы группы «Шлем»
-    !isHelmetModSuppressed(armor, i)
-  );
+  const candidates = armorModsByHost ? (armorModsByHost.get(armorId) || []) : _actorItemsArray(actor);
+  if (!candidates.length) return [];
+  const out = [];
+  for (const i of candidates) {
+    if (!i || i.type !== "armorMod" || i.system?.installedOn !== armorId) continue;
+    if (i.system.category === "powerSystem" && !POWER_SYSTEM_ARMOR_TYPES.has(armor.system?.armorType)) continue;
+    if (i.system.activatable && !i.system.active) continue;
+    if (isHelmetModSuppressed(armor, i)) continue;
+    out.push(i);
+  }
+  return out;
 }
 
 /** Свёрнутые эффекты всех модификаций данной брони. */
-export function getArmorModEffects(actor, armor) {
+export function getArmorModEffects(actor, armor, armorModsByHost = null) {
   const fx = {
     apAll: 0, apHead: 0, apBody: 0, apArms: 0, apLegs: 0,
     vs: { energy: 0, impact: 0, rending: 0, blast: 0 },
@@ -82,7 +84,7 @@ export function getArmorModEffects(actor, armor) {
   let warpAnyTorso = false;
   let warpAnyNonTorso = false;
 
-  for (const mod of getInstalledArmorMods(actor, armor)) {
+  for (const mod of getInstalledArmorMods(actor, armor, armorModsByHost)) {
     const e = mod.system?.effects || {};
     fx.apAll  += Number(e.apAll)  || 0;
     fx.apHead += Number(e.apHead) || 0;

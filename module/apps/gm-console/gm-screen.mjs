@@ -176,15 +176,21 @@ export class GmScreen extends BaseApp {
     return GmScreen.open();
   }
 
-  async _prepareContext() {
+  async _prepareContext(options = {}) {
     await ensureGmcTemplates(SCREEN_TEMPLATES);
-    const party = getPartyActors();
+    const reqParts = Array.isArray(options?.parts) && options.parts.length ? options.parts : null;
+    const needRef = !reqParts || reqParts.includes("ref");
+    const needHead = !reqParts || reqParts.includes("head");
+    const needParty = !reqParts || reqParts.includes("party");
+    const party = (needParty || !this.picked) ? getPartyActors() : [];
     const partyIds = new Set(party.map(a => a.id));
-    if (!this.picked) this.picked = new Set(partyIds);
-    else for (const id of [...this.picked]) if (!partyIds.has(id)) this.picked.delete(id);
+    if (needParty) {
+      if (!this.picked) this.picked = new Set(partyIds);
+      else for (const id of [...this.picked]) if (!partyIds.has(id)) this.picked.delete(id);
+    }
 
-    const heroes = party.map(a => ({ ...getHeroCardData(a), picked: this.picked.has(a.id) }));
-    const skills = getSkillsList().map(s => ({ ...s, selected: s.key === this.checkSkill }));
+    const heroes = needParty ? party.map(a => ({ ...getHeroCardData(a), picked: this.picked.has(a.id) })) : [];
+    const skills = needParty ? getSkillsList().map(s => ({ ...s, selected: s.key === this.checkSkill })) : [];
 
     const savedMode = setting("gmcTableMode", "");
     const activeMode = this.tableMode ?? (savedMode || (globalThis.game?.combat?.started ? "combat" : "city"));
@@ -213,7 +219,7 @@ export class GmScreen extends BaseApp {
     let wxPenItems = [];
     let wxShelterCount = 0;
     let wxMoreSummary = "без частиц";
-    if (scene) {
+    if (scene && needHead) {
       try {
         const rawEnv = readEnvForScene(scene);
         const ev = envView(rawEnv);
@@ -283,16 +289,20 @@ export class GmScreen extends BaseApp {
       typeLabel: { Actor: "Актёр", Scene: "Сцена", JournalEntry: "Журнал", Item: "Предмет" }[p.type] || p.type || ""
     }));
 
-    const q = normName(this.tableFilter);
-    const builtinTables = BUILTIN_TABLES_40K.filter(t => !q || normName(t.label).includes(q) || normName(t.hint).includes(q));
-    const worldTables = [...(globalThis.game?.tables ?? [])]
-      .filter(t => !q || normName(t.name).includes(q))
-      .sort((a, b) => compareRu(a.name, b.name))
-      .map(t => ({ uuid: t.uuid, name: t.name }));
+    const q = needRef ? normName(this.tableFilter) : "";
+    const builtinTables = needRef
+      ? BUILTIN_TABLES_40K.filter(t => !q || normName(t.label).includes(q) || normName(t.hint).includes(q))
+      : [];
+    const worldTables = needRef
+      ? [...(globalThis.game?.tables ?? [])]
+          .filter(t => !q || normName(t.name).includes(q))
+          .sort((a, b) => compareRu(a.name, b.name))
+          .map(t => ({ uuid: t.uuid, name: t.name }))
+      : [];
 
     let sceneNotesHtml = "";
-    const sceneNotes = String(scene?.getFlag?.(SYS, "sceneNotes") ?? "");
-    if (this.notesTab === "scene" && this.sceneNotesPreview && sceneNotes.trim()) {
+    const sceneNotes = needRef ? String(scene?.getFlag?.(SYS, "sceneNotes") ?? "") : "";
+    if (needRef && this.notesTab === "scene" && this.sceneNotesPreview && sceneNotes.trim()) {
       const TE = globalThis.foundry?.applications?.ux?.TextEditor?.implementation ?? globalThis.TextEditor;
       sceneNotesHtml = TE?.enrichHTML ? await TE.enrichHTML(sceneNotes.replace(/\n/g, "<br>"), { async: true }) : esc(sceneNotes);
     }
@@ -461,12 +471,15 @@ export class GmScreen extends BaseApp {
       this.#sceneNoteTimer = setTimeout(() => sc.setFlag(SYS, "sceneNotes", val), 450);
     });
 
-    const previewBox = el.querySelector("[data-gmc-scene-preview]");
-    if (previewBox && context?.sceneNotesHtml) {
-      previewBox.replaceChildren();
-      const tpl = document.createElement("template");
-      tpl.innerHTML = String(context.sceneNotesHtml);
-      previewBox.append(tpl.content.cloneNode(true));
+    const reqParts = Array.isArray(options?.parts) && options.parts.length ? options.parts : null;
+    if (!reqParts || reqParts.includes("ref")) {
+      const previewBox = el.querySelector("[data-gmc-scene-preview]");
+      if (previewBox && context?.sceneNotesHtml) {
+        previewBox.replaceChildren();
+        const tpl = document.createElement("template");
+        tpl.innerHTML = String(context.sceneNotesHtml);
+        previewBox.append(tpl.content.cloneNode(true));
+      }
     }
   }
 
@@ -922,15 +935,25 @@ export class GmScreen extends BaseApp {
       rejectClose: false
     });
     if (!ok) return;
+    const worldBatch = [];
+    const synthActors = [];
     for (const a of actors) {
       const s = a.system || {};
       const upd = { "system.fatigue.value": 0 };
       if (s.conditions) upd["system.conditions.fatigued"] = false;
       if ((Number(s.cognition?.max) || 0) > 0) upd["system.cognition.value"] = Number(s.cognition.max);
       if ((Number(s.energy?.max) || 0) > 0) upd["system.energy.value"] = Number(s.energy.max);
-      await a.update(upd);
-      await applyHealing(a, 2);
+      const wMax = Number(s.wounds?.max) || 0;
+      const wCur = Number(s.wounds?.value) || 0;
+      if (wMax > 0 && wCur < wMax) upd["system.wounds.value"] = Math.min(wMax, wCur + 2);
+      if (!a.isToken && a.id && typeof globalThis.Actor?.updateDocuments === "function") {
+        worldBatch.push({ _id: a.id, ...upd });
+      } else {
+        synthActors.push([a, upd]);
+      }
     }
+    if (worldBatch.length) await globalThis.Actor.updateDocuments(worldBatch);
+    if (synthActors.length) await Promise.all(synthActors.map(([a, upd]) => a.update(upd)));
     await postSimpleCard(null, "Отдых отряда", `<p>Отдохнули: ${esc(actors.map(a => a.name).join(", "))}. Усталость снята, пулы восстановлены (+2 Раны).</p>`, {
       icon: "fa-solid fa-bed"
     });

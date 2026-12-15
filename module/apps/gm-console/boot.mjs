@@ -393,8 +393,19 @@ export function initGmConsoleBoot() {
       if (app?.rendered) app.render({ parts: ["party"] });
     });
   };
+  const isTrackedPartyDoc = (actor) => {
+    if (!actor) return false;
+    if (actor.type === "ship") return true;
+    if (actor.type !== "character") return false;
+    if (actor.hasPlayerOwner) return true;
+    try {
+      const ov = globalThis.game?.settings?.get?.(SYS, "gmcPartyOverride");
+      if (Array.isArray(ov?.includeIds) && ov.includeIds.includes(actor.id)) return true;
+    } catch { /* ignore */ }
+    return false;
+  };
   for (const h of ["updateActor", "createActor", "deleteActor"]) {
-    HooksRef.on(h, (doc) => { if (doc?.type === "character" || doc?.type === "ship") refreshParty(); });
+    HooksRef.on(h, (doc) => { if (isTrackedPartyDoc(doc)) refreshParty(); });
   }
   let headQueued = false;
   const refreshHead = () => {
@@ -421,7 +432,7 @@ export function initGmConsoleBoot() {
     HooksRef.on(h, refreshHead);
   }
   for (const h of ["createItem", "deleteItem", "createActiveEffect", "updateActiveEffect", "deleteActiveEffect"]) {
-    HooksRef.on(h, (doc) => { if (doc?.parent?.type === "character") refreshParty(); });
+    HooksRef.on(h, (doc) => { if (isTrackedPartyDoc(doc?.parent)) refreshParty(); });
   }
 
   // Кнопка «Показать портрет игрокам» (Art Spotlight) прямо в TokenHUD (только ГМ)

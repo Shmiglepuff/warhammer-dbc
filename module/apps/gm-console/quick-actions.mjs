@@ -247,14 +247,22 @@ registerGMHandler("tableLootClaim", async ({ messageId, itemIdx, targetActorUuid
     if (!caller.isGM) return { ok: false };
     const party = getPartyActors();
     if (!party.length) return { ok: false };
+    const byRecipient = new Map();
     let pi = 0;
     for (const it of nextState.items) {
       if (it.claimedBy) continue;
       const recipient = party[pi % party.length];
       pi++;
-      if (it.itemData) await recipient.createEmbeddedDocuments("Item", [it.itemData]);
+      if (it.itemData) {
+        let arr = byRecipient.get(recipient);
+        if (!arr) { arr = []; byRecipient.set(recipient, arr); }
+        arr.push(it.itemData);
+      }
       it.claimedBy = recipient.uuid;
       it.claimedByName = recipient.name;
+    }
+    if (byRecipient.size) {
+      await Promise.all([...byRecipient.entries()].map(([rec, list]) => rec.createEmbeddedDocuments("Item", list)));
     }
   } else {
     const it = nextState.items[itemIdx];

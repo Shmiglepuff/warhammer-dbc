@@ -124,16 +124,19 @@ function _isDarkSightEquipmentActive(item, equippedArmorById) {
  *    (вкл. Photo-Visor, Preysense, Auto-Senses, Ночные Линзы, Шлем Тсагуальсы, Целеуказатель Фаэтон, Шлем Диагностор);
  *  - Строковое поле `system.traits`.
  */
-export function hasDarkSightUniversal(actor) {
+export function hasDarkSightUniversal(actor, opts = null) {
   if (!actor || typeof actor !== "object") return false;
   if (_hasAstartesOcculobe(actor.system)) return true;
 
-  const items = actorItemsArray(actor);
-  const equippedArmorById = new Map();
-  for (const item of items) {
-    if (item?.type === "armor" && (item.system?.equipped === true || item.system?.worn === true)) {
-      if (item.id) equippedArmorById.set(String(item.id), item);
-      if (item._id) equippedArmorById.set(String(item._id), item);
+  const items = opts?.items ?? actorItemsArray(actor);
+  let equippedArmorById = opts?.equippedArmorById ?? null;
+  if (!equippedArmorById) {
+    equippedArmorById = new Map();
+    for (const item of items) {
+      if (item?.type === "armor" && (item.system?.equipped === true || item.system?.worn === true)) {
+        if (item.id) equippedArmorById.set(String(item.id), item);
+        if (item._id) equippedArmorById.set(String(item._id), item);
+      }
     }
   }
 

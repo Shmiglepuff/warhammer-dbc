@@ -392,12 +392,50 @@ export async function pruneDeletedMinionLinks(deletedDoc) {
   return pruned;
 }
 
+let _pendingDeletes = [];
+let _deleteFlushTimer = 0;
+
+async function flushPendingMinionPrunes() {
+  const docs = _pendingDeletes;
+  _pendingDeletes = [];
+  if (!docs.length || !isActiveGM()) return 0;
+  const owners = collectAllOwnerActors();
+  if (!owners.length) return 0;
+
+  let pruned = 0;
+  for (const owner of owners) {
+    // Быстрый предчек до очереди: пропускаем актёров без привязанных миньонов
+    const quickLinks = getLinkedMinions(owner);
+    if (!quickLinks.length) continue;
+    pruned += await enqueueOwnerPrune(owner, async () => {
+      const links = getLinkedMinions(owner);
+      if (!links.length) return 0;
+      const kept = links.filter(m => !docs.some(d => linkMatchesDeletedDoc(d, m.uuid)));
+      if (kept.length === links.length) return 0;
+      await setFlag(owner, MODULE_ID, "minions", kept);
+      return links.length - kept.length;
+    });
+  }
+  return pruned;
+}
+
+function schedulePruneDeletedMinionLink(doc) {
+  if (!doc || !isActiveGM()) return;
+  _pendingDeletes.push(doc);
+  if (_deleteFlushTimer) return;
+  _deleteFlushTimer = setTimeout(() => {
+    _deleteFlushTimer = 0;
+    void flushPendingMinionPrunes();
+  }, 60);
+}
+
 /**
  * Зарегистрировать глобальные хуки очистки устаревших ссылок миньонов на `deleteActor`/`deleteToken`.
+ * Массовое удаление токенов схлопывается в один 60мс батч (вместо K полных проходов по миру).
  */
 export function registerMinionCleanupHooks() {
   if (_cleanupHooksRegistered || typeof globalThis.Hooks?.on !== "function") return;
   _cleanupHooksRegistered = true;
-  globalThis.Hooks.on("deleteActor", (doc) => { void pruneDeletedMinionLinks(doc); });
-  globalThis.Hooks.on("deleteToken", (doc) => { void pruneDeletedMinionLinks(doc); });
+  globalThis.Hooks.on("deleteActor", schedulePruneDeletedMinionLink);
+  globalThis.Hooks.on("deleteToken", schedulePruneDeletedMinionLink);
 }

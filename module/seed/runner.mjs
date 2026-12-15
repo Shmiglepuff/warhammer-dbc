@@ -12,7 +12,7 @@
 //   • Перезаписать существующее из библиотек — вручную: Настройки → «Библиотеки
 //     компендиумов» → «Синхронизировать» (или game.warhammerDBC.seed({ sync: true })).
 // ════════════════════════════════════════════════════════════════════════════
-import { registerDerivedActorProvider, DERIVED_ACTOR_PROVIDERS } from "../data/derived/character.mjs";
+// Регистрация провайдеров производных данных перенесена в boot/init.mjs (без стат. импорта derived/character из seed).
 
 const NS = "warhammer-dbc";
 const SEEDERS = [];
@@ -375,9 +375,7 @@ Hooks.once("ready", () => {
     seederIds,
     organizeLibraries: organizeLibrariesProxy,
     syncWorldActors: syncWorldActorsProxy,
-    syncActor: syncActorFromLibrariesProxy,
-    registerDerivedActorProvider,
-    DERIVED_ACTOR_PROVIDERS
+    syncActor: syncActorFromLibrariesProxy
   });
   if (!game.user.isGM || (game.users.activeGM && game.users.activeGM !== game.user)) return;
   setTimeout(() => runStartupSync(), 1500);

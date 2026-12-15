@@ -15,7 +15,8 @@ import {
   getEffectModes,
   applyNumericMode,
   collectActiveChanges,
-  computeStandaloneAeAblative
+  computeStandaloneAeAblative,
+  resetCleanDerivedWda
 } from "./ae/modes-collect.mjs";
 import { partitionChanges } from "./ae/key-classifier.mjs";
 import { applyCharChanges, applyArmorChanges } from "./ae/appliers-stats.mjs";
@@ -26,7 +27,8 @@ export {
   getEffectModes,
   applyNumericMode,
   collectActiveChanges,
-  computeStandaloneAeAblative
+  computeStandaloneAeAblative,
+  resetCleanDerivedWda
 };
 
 export function applyActiveEffectsCore(actor, system, index = null) {

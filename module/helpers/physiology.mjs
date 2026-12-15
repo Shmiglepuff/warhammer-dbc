@@ -5,7 +5,7 @@
 // Одна точка правды для листа, окна теста, автоматизации ходов, урона и лечения.
 
 import { GENE_SEED_ORGANS, PRIMARIS_GENE_ORGANS, resolveGeneMuts } from "../constants/gene-seed.mjs";
-import { getLegion, getChapter } from "../constants/legions.mjs";
+import { getLegionMin, getChapterGeneSeedMin } from "../constants/legion-geneseed-index.mjs";
 import { resolveActorFrameState } from "../constants/implant-mechanics.mjs";
 
 // Расы, которые по книге «лечатся как Космодесантник».
@@ -51,19 +51,25 @@ export function isAeldariNimblePreservingArmor(armor) {
 }
 
 /** Сводка физиологии актора. Дёшево: только чтение system и items. */
-export function physiology(actor) {
+export function physiology(actor, opts = null) {
   const s = actor?.system || {};
   const race = s.race || "";
   const astartes = race === "astartes";
   const primaris = astartes && s.subrace === "primaris";
-  const actorItems = Array.isArray(actor?.items) ? actor.items : [...(actor?.items || [])];
-  const hasFleshOfPrimarch = actorItems.some(i =>
-    i?.type === "trait" && /Flesh of the Primarch|Плоть от плоти примарха/i.test(String(i.name || ""))
-  );
+  let hasFleshOfPrimarch = false;
+  if (astartes && s.subrace !== "pureSeeded") {
+    const traits = opts?.traits || (Array.isArray(actor?.items) ? actor.items : [...(actor?.items || [])]);
+    for (const i of traits) {
+      if (i?.type === "trait" && /Flesh of the Primarch|Плоть от плоти примарха/i.test(String(i.name || ""))) {
+        hasFleshOfPrimarch = true;
+        break;
+      }
+    }
+  }
   const pureSeeded = astartes && (s.subrace === "pureSeeded" || hasFleshOfPrimarch);
   const gs = s.geneSeed || {};
-  const legion  = astartes ? getLegion(gs.legion || "") : null;
-  const chapter = legion ? getChapter(gs.legion || "", gs.chapter || "") : null;
+  const legion  = astartes ? getLegionMin(gs.legion || "") : null;
+  const chapter = legion ? getChapterGeneSeedMin(gs.legion || "", gs.chapter || "") : null;
   const muts = astartes ? resolveGeneMuts(legion, chapter, { pureSeeded }) : null;
   const lost = new Set(Array.isArray(gs.lost) ? gs.lost : []);
   const off  = new Set(muts?.off || []);
@@ -122,10 +128,11 @@ export function organRows(actor) {
  * его не сохраняет Чёрный Панцирь; в Терминаторской броне и Экзо-Костюмах
  * Панцирь не помогает. Утраченные Оссмодула/Бископея — по −5.
  */
-export function effectiveNimble(actor, phys = physiology(actor)) {
-  const p = phys || physiology(actor);
+export function effectiveNimble(actor, phys = physiology(actor), opts = null) {
+  const p = phys || physiology(actor, opts);
   let base = 0;
-  for (const i of actor.items ?? []) {
+  const traitSrc = opts?.traits || actor.items || [];
+  for (const i of traitSrc) {
     if (i.type !== "trait") continue;
     const nm = String(i.name || "");
     if (/Nimble|Проворн/i.test(nm)) {
@@ -143,12 +150,12 @@ export function effectiveNimble(actor, phys = physiology(actor)) {
     }
   }
   // Фрейм Максимус (DoomBC Core, стр. 274): даёт Трейт Nimble (10).
-  const frameNimble = resolveActorFrameState(actor).nimbleRating;
+  const frameNimble = (opts?.frameState || resolveActorFrameState(actor)).nimbleRating;
   if (frameNimble > 0) base = Math.max(base, frameNimble);
   if (!base) return { value: 0, note: "" };
   let value = Math.max(0, base + (p.astartes ? p.delta.nimble : 0));
   let note = "";
-  const worn = (actor.items ?? []).filter(i => i.type === "armor" && i.system?.equipped);
+  const worn = opts?.equippedArmor || (actor.items ?? []).filter(i => i.type === "armor" && i.system?.equipped);
   const nonAeldariWorn = worn.filter(i => !isAeldariNimblePreservingArmor(i));
   const power = nonAeldariWorn.find(i => i.system.armorType === "terminator" || i.system.armorType === "exosuit")
     || nonAeldariWorn.find(i => ARMOR_POWER.has(i.system.armorType));

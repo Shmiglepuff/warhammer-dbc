@@ -372,7 +372,15 @@ export function ensureWheelHooks() {
     if (!a) return false;
     return (W.actor.uuid && a.uuid) ? a.uuid === W.actor.uuid : a === W.actor;
   };
-  const refresh = (doc) => { if (W && sameWheelActor(doc)) render(); };
+  let _renderRaf = 0;
+  const scheduleRender = () => {
+    if (!W || _renderRaf) return;
+    _renderRaf = requestAnimationFrame(() => {
+      _renderRaf = 0;
+      if (W) render();
+    });
+  };
+  const refresh = (doc) => { if (W && sameWheelActor(doc)) scheduleRender(); };
   Hooks.on("updateActor", refresh);
   Hooks.on("deleteActor", doc => { if (W && sameWheelActor(doc)) closeWheel(); });
   Hooks.on("createItem", refresh);
@@ -381,12 +389,12 @@ export function ensureWheelHooks() {
   Hooks.on("createActiveEffect", refresh);
   Hooks.on("updateActiveEffect", refresh);
   Hooks.on("deleteActiveEffect", refresh);
-  Hooks.on("createCombatant", () => { if (W) render(); });
-  Hooks.on("updateCombatant", () => { if (W) render(); });
-  Hooks.on("deleteCombatant", () => { if (W) render(); });
-  Hooks.on("updateCombat", () => { if (W) render(); });
-  Hooks.on("targetToken", () => { if (W) render(); });
-  Hooks.on("controlToken", () => { if (W) render(); });
+  Hooks.on("createCombatant", scheduleRender);
+  Hooks.on("updateCombatant", scheduleRender);
+  Hooks.on("deleteCombatant", scheduleRender);
+  Hooks.on("updateCombat", scheduleRender);
+  Hooks.on("targetToken", scheduleRender);
+  Hooks.on("controlToken", scheduleRender);
 }
 
 export function registerActionWheel() {

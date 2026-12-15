@@ -20,6 +20,7 @@ import { RACES, SUBRACES } from "../constants/races.mjs";
 import { GROUP_SKILLS_DEF, SKILLS_DEF } from "../constants/skills.mjs";
 import { WEAPON_PROPERTIES } from "../constants/weapon-properties.mjs";
 import { registerDataModels } from "../data/models.mjs";
+import { registerDerivedActorProvider, DERIVED_ACTOR_PROVIDERS } from "../data/derived/character.mjs";
 import { WarhammerActor } from "../documents/actor.mjs";
 import { WarhammerItem } from "../documents/item.mjs";
 import { registerGameIcons } from "../helpers/gi.mjs";
@@ -93,6 +94,12 @@ Hooks.once("init", () => {
     HIT_LOCATIONS, MELEE_TECHNIQUES, MELEE_STANCES,
     BALANCE_PARRY_MOD, AMMO_CATEGORIES, WEAPON_PROPERTIES
   };
+
+  // Реестр провайдеров производных данных (доступен с init до ready).
+  game.warhammerDBC = foundry.utils.mergeObject(game.warhammerDBC || {}, {
+    registerDerivedActorProvider,
+    DERIVED_ACTOR_PROVIDERS
+  });
 
   // ── Регистрация листов (только новый API v13) ─────────────────────────────
 

@@ -344,32 +344,44 @@ export function handleCharGenInput(app, ev) {
     if (combo) app._openCombo(combo);
     return;
   }
+  const scheduleSearch = (key, fn) => {
+    app._searchRafs ??= {};
+    if (app._searchRafs[key]) cancelAnimationFrame(app._searchRafs[key]);
+    app._searchRafs[key] = requestAnimationFrame(() => {
+      app._searchRafs[key] = 0;
+      if (app.rendered && app.element) fn();
+    });
+  };
   if (t.matches("[data-psy-search]")) {
     app.S.psySearch = t.value;
     const q = t.value.trim().toLocaleLowerCase("ru");
-    for (const group of app.element.querySelectorAll("[data-psy-group]")) {
-      let visible = 0;
-      for (const option of group.querySelectorAll(".cg-psy-power:not(.cg-tech-power)")) {
-        option.hidden = !!q && !option.dataset.search.includes(q);
-        if (!option.hidden) visible++;
+    scheduleSearch("psy", () => {
+      for (const group of app.element.querySelectorAll("[data-psy-group]")) {
+        let visible = 0;
+        for (const option of group.querySelectorAll(".cg-psy-power:not(.cg-tech-power)")) {
+          option.hidden = !!q && !option.dataset.search.includes(q);
+          if (!option.hidden) visible++;
+        }
+        group.hidden = !visible;
+        if (q) group.open = true;
       }
-      group.hidden = !visible;
-      if (q) group.open = true;
-    }
+    });
     return;
   }
   if (t.matches("[data-tech-search]")) {
     app.S.techSearch = t.value;
     const q = t.value.trim().toLocaleLowerCase("ru");
-    for (const group of app.element.querySelectorAll("[data-tech-group]")) {
-      let visible = 0;
-      for (const option of group.querySelectorAll(".cg-tech-power")) {
-        option.hidden = !!q && !option.dataset.search.includes(q);
-        if (!option.hidden) visible++;
+    scheduleSearch("tech", () => {
+      for (const group of app.element.querySelectorAll("[data-tech-group]")) {
+        let visible = 0;
+        for (const option of group.querySelectorAll(".cg-tech-power")) {
+          option.hidden = !!q && !option.dataset.search.includes(q);
+          if (!option.hidden) visible++;
+        }
+        group.hidden = !visible;
+        if (q) group.open = true;
       }
-      group.hidden = !visible;
-      if (q) group.open = true;
-    }
+    });
     return;
   }
   if (t.matches("[data-gp-search]")) {
@@ -386,17 +398,21 @@ export function handleCharGenInput(app, ev) {
     app.S.gearSearch[index] = t.value;
     const q = t.value.trim().toLocaleLowerCase("ru");
     const request = t.closest(".cg-gear-request");
-    for (const option of request?.querySelectorAll(".cg-gear-option") || []) {
-      option.hidden = !!q && !option.dataset.search.includes(q);
-    }
+    scheduleSearch(`gear_${index}`, () => {
+      for (const option of request?.querySelectorAll(".cg-gear-option") || []) {
+        option.hidden = !!q && !option.dataset.search.includes(q);
+      }
+    });
     return;
   }
   if (!t.matches("[data-arch-search]")) return;
   const q = t.value.trim().toLocaleLowerCase("ru");
-  for (const card of app.element.querySelectorAll(".cg-grid.archs .cg-arch")) {
-    card.hidden = !!q && !card.dataset.search.includes(q);
-  }
-  for (const group of app.element.querySelectorAll("[data-arch-group]")) {
-    group.hidden = ![...group.querySelectorAll(".cg-arch")].some(card => !card.hidden);
-  }
+  scheduleSearch("arch", () => {
+    for (const card of app.element.querySelectorAll(".cg-grid.archs .cg-arch")) {
+      card.hidden = !!q && !card.dataset.search.includes(q);
+    }
+    for (const group of app.element.querySelectorAll("[data-arch-group]")) {
+      group.hidden = ![...group.querySelectorAll(".cg-arch")].some(card => !card.hidden);
+    }
+  });
 }

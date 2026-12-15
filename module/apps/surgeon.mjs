@@ -151,24 +151,29 @@ export class SurgeonWindow extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   async _loadCatalog() {
-    let docs = [];
-    try {
-      const p = game.packs.get(NS + ".implants");
-      if (p) docs = await packDocs(p.collection);
-    } catch (e) {
+    const worldDocs = (game.items?.contents ?? []).filter(isImplantItem);
+    const p = game.packs.get(NS + ".implants");
+    const docsPromise = p ? packDocs(p.collection).catch(e => {
       console.warn("warhammer-dbc | surgeon implants pack:", e);
+      return [];
+    }) : Promise.resolve([]);
+    const docs = await docsPromise;
+    const sig = `${docs.length}:${worldDocs.length}:${worldDocs.map(d => `${d.id}:${d.name}`).join(",")}`;
+    if (this._catalog && this._catalogDocsRef === docs && this._catalogSig === sig) {
+      return this._catalog;
     }
     if (!this._implantLibrary) {
       const mod = await import("../constants/implants.mjs");
       this._implantLibrary = mod.IMPLANT_LIBRARY || [];
     }
-    const worldDocs = (game.items?.contents ?? []).filter(isImplantItem);
     const merged = mergeImplantCatalog({
       packDocs: docs,
       libraryDocs: this._implantLibrary,
       worldDocs
     });
     this._catalog = merged;
+    this._catalogDocsRef = docs;
+    this._catalogSig = sig;
     this._catalogByKey = new Map(merged.entries.map(e => [e.key, e]));
     return merged;
   }
