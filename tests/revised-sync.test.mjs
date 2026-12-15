@@ -169,7 +169,8 @@ test("5. Книга Трона Revised гл. V: Пути Псиканы, Аст�
   assert.equal(PSY_PATHS.escalation.phenMod, 15);
   assert.equal(PSY_PATHS.escalation.perilsMod, 0);
   assert.equal(PSY_PATHS.nativeSoil.phenOnly66_99, true);
-  assert.equal(PSY_PATHS.sigilliteRunes.testMod, 20);
+  assert.equal(PSY_PATHS.sigilliteRunes.testMod, 0);
+  assert.equal(PSY_PATHS.sigilliteRunes.sigilliteHybrid, true);
   assert.equal(PSY_PATHS.sigilliteRunes.phenOnly99, true);
   assert.equal(PSY_PATHS.sigilliteRunes.perilsMod, -30);
   assert.equal(PSY_PATHS.sigilliteRunes.perilsCap, undefined);

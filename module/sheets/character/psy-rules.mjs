@@ -63,6 +63,76 @@ export function computeSigilliteRuneCastCost(actor, powerSys = {}, { preparedRun
   return { reqPR, baseCost, finalCost, discount, ib, hasPrepared, appliedPrepared };
 }
 
+/**
+ * Совмещаемые Пути Силы для Пути «Руны Сигиллитов» («Жабья Книга Псайкеров»):
+ * псайкер сам выбирает любые комбинации из 4 путей одновременно:
+ *  - Best.Q Психофокус на все дисциплины (тест W+0: Успех +15, Крит +20, Крит. провал 0)
+ *  - Инкантация (+1 эPR, +20 к Феноменам, Полудействие → Полное действие)
+ *  - Медитация (+3 эPR, требует концентрации, рвётся при Оглушении)
+ *  - Нечестивые Символы (−10 к психотесту, переброс Феномена / расширение области, Тауматургия)
+ */
+export function resolveSigilliteSubPaths(opts = {}) {
+  if (opts?.path !== "sigilliteRunes") {
+    return {
+      active: false,
+      psychofocus: false,
+      incantation: false,
+      meditation: false,
+      unholy: false,
+      ePR: 0,
+      testMod: 0,
+      phenMod: 0,
+      focusTest: false,
+      bestFocus: false,
+      labels: [],
+      notes: []
+    };
+  }
+  const psychofocus = Boolean(opts.sigPsychofocus);
+  const incantation = Boolean(opts.sigIncantation);
+  const meditation  = Boolean(opts.sigMeditation);
+  const unholy      = Boolean(opts.sigUnholy);
+  let ePR = 0;
+  let testMod = 0;
+  let phenMod = 0;
+  const labels = [];
+  const notes = [];
+  if (psychofocus) {
+    labels.push("Best.Q Психофокус");
+    notes.push("Best.Q Психофокус (все дисциплины): тест W+0 (1/ход) → Успех +15, Крит +20, Крит. провал без штрафа.");
+  }
+  if (incantation) {
+    ePR += 1;
+    phenMod += 20;
+    labels.push("Инкантация");
+    notes.push("Инкантация: +1 эPR, +20 к Феноменам (Полудействие → Полное действие).");
+  }
+  if (meditation) {
+    ePR += 3;
+    labels.push("Медитация");
+    notes.push("Медитация: +3 эPR (требует концентрации; развеивается при Оглушении).");
+  }
+  if (unholy) {
+    testMod -= 10;
+    labels.push("Нечестивые Символы");
+    notes.push("Нечестивые Символы (Тауматургия): −10 к психотесту; переброс Феномена (оставив второй результат) либо расширение области; позволяет манифестировать психосилы Тауматургии.");
+  }
+  return {
+    active: labels.length > 0,
+    psychofocus,
+    incantation,
+    meditation,
+    unholy,
+    ePR,
+    testMod,
+    phenMod,
+    focusTest: psychofocus,
+    bestFocus: psychofocus,
+    labels,
+    notes
+  };
+}
+
 /** Расчёт стоимости и условий покупки психосилы как Руны Сигиллита vs обычной психосилы. */
 export function sigilliteRunePurchaseInfo(actor, powerDoc) {
   const sys = powerDoc?.system || powerDoc || {};
@@ -455,7 +525,20 @@ export function computePsyManifestPlan(actor, item, opts = {}, { getFatiguePenal
   const isEldar = Boolean(opts.eldar);
   const nature = isEldar ? "ancientMastery" : (psy.class || "bound");
   const NAT = PSY_NATURES[nature] || PSY_NATURES.bound;
-  const PATH = PSY_PATHS[opts.path] || PSY_PATHS[""];
+  const sigSub = resolveSigilliteSubPaths(opts);
+  const PATH_RAW = PSY_PATHS[opts.path] || PSY_PATHS[""];
+  const PATH = sigSub.active
+    ? {
+        ...PATH_RAW,
+        label: `${PATH_RAW.label} (${sigSub.labels.join(" + ")})`,
+        ePR: (PATH_RAW.ePR || 0) + sigSub.ePR,
+        testMod: (PATH_RAW.testMod || 0) + sigSub.testMod,
+        phenMod: (PATH_RAW.phenMod || 0) + sigSub.phenMod,
+        focusTest: Boolean(PATH_RAW.focusTest || sigSub.focusTest),
+        bestFocus: Boolean(PATH_RAW.bestFocus || sigSub.bestFocus),
+        unholyPhenReroll: Boolean(PATH_RAW.unholyPhenReroll || sigSub.unholy)
+      }
+    : PATH_RAW;
 
   let effMode = opts.mode || "normal";
   let runeDowngraded = false;
@@ -540,7 +623,7 @@ export function computePsyManifestPlan(actor, item, opts = {}, { getFatiguePenal
     + eldarCorPen + aeldariDisc.totalMod + drukhariPain.manifestBonus + (Number(extraTestMod) || 0);
 
   return {
-    nature, NAT, PATH, MODE, effMode, runeDowngraded,
+    nature, NAT, PATH, MODE, effMode, runeDowngraded, sigSub,
     cast, fatKey, prMod, mPR, tpfx,
     fullEPR, ePR: effEPR, pushBonus, pushPart, eprSuffix,
     splitOn, split, splitCap, eprTest, phenMod,

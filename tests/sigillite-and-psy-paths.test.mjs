@@ -15,11 +15,13 @@ import {
   runSigilliteTalentsFix
 } from "../module/seed/sigillite-talents-fix.mjs";
 import {
+  computePsyManifestPlan,
   computeSigilliteRuneCastCost,
   getAvailablePsyPaths,
   hasPreparedRuneTalent,
   isPsyPathAvailable,
   isSigilliteFollower,
+  resolveSigilliteSubPaths,
   sigilliteRunePurchaseInfo
 } from "../module/sheets/character/psy-rules.mjs";
 import { promptSigillitePsyPurchase } from "../module/sheets/character/psy-dialog.mjs";
@@ -666,4 +668,77 @@ test("8. Требования элитного архетипа Сигиллит
   assert.equal(rowsPartial.find(r => /Psykers/i.test(r.text))?.ok, false, "Обычный Варп без Псайкеров не засчитывает Psykers");
   assert.equal(rowsPartial.find(r => /Legend/i.test(r.text))?.ok, true, "Legend+30 засчитан");
   assert.equal(rowsPartial.find(r => /Occult/i.test(r.text))?.ok, false, "Отсутствующий Occult+30 больше не перекрывается Legend+30");
+});
+
+test("9. Путь Силы «Руны Сигиллитов»: совмещение Best.Q Психофокуса, Инкантации, Медитации и Нечестивых Символов (Тауматургии)", () => {
+  const actor = makeStatefulSigillite({ pr: 6, intBonus: 5 });
+  const thaumPower = {
+    name: "Круг Защиты",
+    type: "psychicPower",
+    system: { discipline: "thaumaturgy", subtype: "Ограждение", testChar: "wp", testMod: 0, prRequired: 3, sigilliteRune: true }
+  };
+
+  // Вне пути sigilliteRunes флаги игнорируются
+  const subOff = resolveSigilliteSubPaths({ path: "", sigIncantation: true, sigMeditation: true, sigPsychofocus: true, sigUnholy: true });
+  assert.equal(subOff.active, false);
+  assert.equal(subOff.ePR, 0);
+  assert.equal(subOff.testMod, 0);
+
+  // Базовый sigilliteRunes без выбранных под-путей (нет навязанного +20)
+  const planBase = computePsyManifestPlan(actor, thaumPower, { path: "sigilliteRunes", mPR: 4, mode: "normal" });
+  assert.equal(planBase.fullEPR, 4);
+  assert.equal(planBase.pathBaseTestMod, 0);
+  assert.equal(planBase.phenMod, 0);
+  assert.equal(planBase.threshold, 50 + 4 * 5);
+  assert.equal(planBase.PATH.focusTest, undefined);
+  assert.equal(planBase.PATH.phenOnly99, true);
+  assert.equal(planBase.PATH.perilsMod, -30);
+
+  // Только Best.Q Психофокус
+  const planFocus = computePsyManifestPlan(actor, thaumPower, { path: "sigilliteRunes", mPR: 4, mode: "normal", sigPsychofocus: true });
+  assert.equal(planFocus.PATH.focusTest, true);
+  assert.equal(planFocus.PATH.bestFocus, true);
+  assert.match(planFocus.PATH.label, /Best\.Q Психофокус/);
+
+  // Только Инкантация (+1 эPR, +20 к Феноменам)
+  const planInc = computePsyManifestPlan(actor, thaumPower, { path: "sigilliteRunes", mPR: 4, mode: "normal", sigIncantation: true });
+  assert.equal(planInc.fullEPR, 5);
+  assert.equal(planInc.phenMod, 20);
+  assert.equal(planInc.threshold, 50 + 5 * 5);
+
+  // Только Медитация (+3 эPR)
+  const planMed = computePsyManifestPlan(actor, thaumPower, { path: "sigilliteRunes", mPR: 4, mode: "normal", sigMeditation: true });
+  assert.equal(planMed.fullEPR, 7);
+  assert.equal(planMed.phenMod, 0);
+  assert.equal(planMed.threshold, 50 + 7 * 5);
+
+  // Только Нечестивые Символы (−10, Тауматургия, переброс Феномена)
+  const planUnh = computePsyManifestPlan(actor, thaumPower, { path: "sigilliteRunes", mPR: 4, mode: "normal", sigUnholy: true });
+  assert.equal(planUnh.fullEPR, 4);
+  assert.equal(planUnh.pathBaseTestMod, -10);
+  assert.equal(planUnh.threshold, 50 + 4 * 5 - 10);
+  assert.equal(planUnh.PATH.unholyPhenReroll, true);
+
+  // Все 4 пути одновременно + попытка Push (понижается до Normal)
+  const planAll = computePsyManifestPlan(actor, thaumPower, {
+    path: "sigilliteRunes",
+    mPR: 4,
+    mode: "push",
+    sigPsychofocus: true,
+    sigIncantation: true,
+    sigMeditation: true,
+    sigUnholy: true
+  });
+  assert.equal(planAll.effMode, "normal", "Push для Рун Сигиллитов понижается до Обычного");
+  assert.equal(planAll.runeDowngraded, true);
+  assert.equal(planAll.fullEPR, 8, "mPR 4 + Инкантация 1 + Медитация 3 = 8");
+  assert.equal(planAll.phenMod, 20, "Инкантация +20 к Феноменам");
+  assert.equal(planAll.pathBaseTestMod, -10, "Нечестивые Символы −10");
+  assert.equal(planAll.threshold, 50 + 8 * 5 - 10, "50 + 40 − 10 = 80");
+  assert.equal(planAll.PATH.focusTest, true);
+  assert.equal(planAll.PATH.bestFocus, true);
+  assert.equal(planAll.PATH.unholyPhenReroll, true);
+  assert.equal(planAll.PATH.phenOnly99, true);
+  assert.equal(planAll.PATH.perilsMod, -30);
+  assert.equal(planAll.sigSub.labels.length, 4);
 });

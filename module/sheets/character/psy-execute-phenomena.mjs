@@ -194,6 +194,7 @@ export async function resolvePsyPhenomenaAndWarpShock({
         ${prevLine(phen)}
         ${anomalyLine(phen)}
         ${favNote ? `<div class="psy-phen-text" style="font-style:italic;opacity:.85">${favNote}</div>` : ""}
+        ${(opts.path === "unholy" || PATH.unholyPhenReroll) ? `<div class="psy-phen-text" style="font-style:italic;opacity:.85">Нечестивые Символы: можно перебросить Феномен (оставив второй результат).</div>` : ""}
         ${(NAT.ignoresOwnPhenomena && !phen.peril) ? `<div class="psy-phen-text" style="font-style:italic;opacity:.85">Демонический дар: негативные эффекты собственного Феномена на псайкера не действуют (стр. 289).</div>` : ""}
       </div>`;
 

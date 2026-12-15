@@ -84,21 +84,29 @@ export async function executePsychotest(sheet, item, opts) {
     }
   }
 
-  // Психофокус: отдельный тест W+0 (свободное действие, 1/ход).
+  // Психофокус (обычный или Best.Q от Рун Сигиллитов): отдельный тест W+0 (свободное действие, 1/ход).
   let focusMod = 0, focusNote = "", focusRoll = null;
-  if (PATH0.focusTest) {
+  if (PATH.focusTest) {
     const wpv = actor.system.characteristics.wp?.total ?? 0;
     const wpFat = sheet._getFatiguePenalty("wp");
     const fThr = wpv + wpFat;
     focusRoll = await new Roll("1d100").evaluate();
     const fv = focusRoll.total;
     const ft = evalTest(fv, fThr, testOpts(actor, "wp"));
-    if (ft.critSuccess) focusMod = 15;
-    else if (ft.success) focusMod = 10;
-    else if (ft.critFail) focusMod = -10;
-    const fWord = ft.critSuccess ? "крит. успех" : ft.success ? "успех" : ft.critFail ? "крит. провал" : "провал";
-    const fCls = focusMod >= 0 ? "roll-success" : "roll-failure";
-    focusNote = `<div class="roll-defense-note">${rollIcon("spark","#c98bff")}Психофокус (W ${fThr}): бросок <b>${fv}</b> → <span class="${fCls}">${fWord}${focusMod ? `, ${focusMod > 0 ? "+" : ""}${focusMod}` : ", без бонуса"}</span> к психотесту. <i>(свободное действие, 1/ход, в свой Ход)</i></div>`;
+    const isBestFocus = Boolean(PATH.bestFocus);
+    if (isBestFocus) {
+      if (ft.critSuccess) focusMod = 20;
+      else if (ft.success) focusMod = 15;
+      else focusMod = 0;
+    } else {
+      if (ft.critSuccess) focusMod = 15;
+      else if (ft.success) focusMod = 10;
+      else if (ft.critFail) focusMod = -10;
+    }
+    const fWord = ft.critSuccess ? "крит. успех" : ft.success ? "успех" : ft.critFail ? (isBestFocus ? "крит. провал (Best.Q: штраф −10 игнорирован)" : "крит. провал") : "провал";
+    const fCls = focusMod > 0 ? "roll-success" : (focusMod < 0 ? "roll-failure" : "");
+    const fTitle = isBestFocus ? "Best.Q Психофокус" : "Психофокус";
+    focusNote = `<div class="roll-defense-note">${rollIcon("spark","#c98bff")}${fTitle} (W ${fThr}): бросок <b>${fv}</b> → <span class="${fCls}">${fWord}${focusMod ? `, ${focusMod > 0 ? "+" : ""}${focusMod}` : ", без бонуса"}</span> к психотесту. <i>(свободное действие, 1/ход, в свой Ход)</i></div>`;
   }
 
   // Liber Noctis: заряд Теней Колдуна Нострамо (+5 к манифестации / −10 к Феноменам).
@@ -203,6 +211,7 @@ export async function executePsychotest(sheet, item, opts) {
   const curCorVal = Number(actor.system.corruption?.value) || 0;
   const corAcc = { failure: 0 };
   if (opts.path === "sigilliteRunes") {
+    for (const sn of (plan.sigSub?.notes || [])) loyalNotes.push(esc(sn));
     if (opts.sigilliteLedger !== false) {
       const { engineValue, setEngineValue } = loyalEngMod || await import("../../loyalists/engine.mjs");
       const costInfo = computeSigilliteRuneCastCost(actor, sys, { preparedRune: Boolean(opts.sigillitePrepared) });

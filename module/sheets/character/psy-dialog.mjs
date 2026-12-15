@@ -92,6 +92,8 @@ export function showManifestDialog(sheet, item) {
     : "";
   const sigCostBase = computeSigilliteRuneCastCost(sheet.actor, sys, { preparedRune: false });
   const sigCostPrep = computeSigilliteRuneCastCost(sheet.actor, sys, { preparedRune: true });
+  const defaultSigFocus = sys.action !== "reaction";
+  const defaultSigUnholy = sys.discipline === "thaumaturgy";
   const activeLoyalCharge = peekLoyalEngineCharge(sheet.actor);
   const runeStrikeNote = activeLoyalCharge?.sigilliteRuneStrike && Number(activeLoyalCharge.psyEpr) > 0
     ? `<div class="pm-note">Рунный Удар: <b>+${Number(activeLoyalCharge.psyEpr)} эPR</b> (потрачено ${Number(activeLoyalCharge.runeStrikeSpent) || Number(activeLoyalCharge.psyEpr) * 4} Рун; при провале автовозврат +${sigCostBase.ib} Рун).</div>`
@@ -202,6 +204,28 @@ export function showManifestDialog(sheet, item) {
       <div class="pm-row pm-sig-prepared" style="display:none">
         <label data-tooltip="Талант «Заготовленная Руна» (Prepared Rune): первый раз за бой стоимость выбранной Руны снижается на I.b (${sigCostPrep.ib}), но не ниже 1."><input id="psy-sigillite-prepared" type="checkbox"/> Заготовленная Руна (−I.b ${sigCostPrep.ib}, мин. 1 → ${sigCostPrep.finalCost} Рун)</label>
       </div>` : ""}
+      <div class="pm-sig-subpaths" style="display:none">
+        <div class="pm-sig-sub-head">Совмещаемые Пути Силы (любые комбинации):</div>
+        <div class="pm-sig-sub-grid">
+          <label class="pm-sig-chip" data-tooltip="Best.Q Психофокус на все дисциплины псайкера (свободное действие, 1/ход в свой Ход): тест W+0 → Успех +15, Крит. успех +20, Крит. провал без штрафа (0).">
+            <input id="psy-sig-focus" type="checkbox" ${defaultSigFocus ? "checked" : ""}/>
+            <span><b>Best.Q Психофокус</b><small>W+0: +15 / +20 · крит 0</small></span>
+          </label>
+          <label class="pm-sig-chip" data-tooltip="Инкантация: +1 эPR, +20 к Феноменам; Полудействие → Полное действие при манифестации.">
+            <input id="psy-sig-incantation" type="checkbox"/>
+            <span><b>Инкантация</b><small>+1 эPR · +20 Фен.</small></span>
+          </label>
+          <label class="pm-sig-chip" data-tooltip="Медитация: +3 эPR; требует концентрации и развеивается при Оглушении.">
+            <input id="psy-sig-meditation" type="checkbox"/>
+            <span><b>Медитация</b><small>+3 эPR · концентрация</small></span>
+          </label>
+          <label class="pm-sig-chip" data-tooltip="Нечестивые Символы (с возможностью манифестировать Тауматургию): −10 к психотесту; позволяет перебросить Феномен (оставив второй результат) либо расширить область.">
+            <input id="psy-sig-unholy" type="checkbox" ${defaultSigUnholy ? "checked" : ""}/>
+            <span><b>Нечестивые Символы</b><small>−10 · Тауматургия</small></span>
+          </label>
+        </div>
+        <div class="pm-note pm-sig-focus-note" style="display:none"></div>
+      </div>
       ${isAstroPow ? `
       <div class="pm-row">
         <label>Дальность Астропатии</label>
@@ -269,9 +293,13 @@ export function showManifestDialog(sheet, item) {
             split:            parseInt(html.find("#psy-split").val(), 10) || 0,
             profileIdx:       parseIdx(html.find("#psy-profile").val()),
             variantIdx:       parseIdx(html.find("#psy-variant").val()),
-            sigilliteLedger:  html.find("#psy-sigillite-ledger").is(":checked"),
+            sigilliteLedger:   html.find("#psy-sigillite-ledger").is(":checked"),
             sigillitePrepared: html.find("#psy-sigillite-prepared").is(":checked"),
-            astroDist:        html.find("#psy-astro-dist").val() || "",
+            sigPsychofocus:    html.find("#psy-sig-focus").is(":checked"),
+            sigIncantation:    html.find("#psy-sig-incantation").is(":checked"),
+            sigMeditation:     html.find("#psy-sig-meditation").is(":checked"),
+            sigUnholy:         html.find("#psy-sig-unholy").is(":checked"),
+            astroDist:         html.find("#psy-astro-dist").val() || "",
             astroInt:         html.find("#psy-astro-int").val() || "",
             useMusician:      html.find("#psy-ws-musician").is(":checked"),
             worldSingerBiome: html.find("#psy-ws-biome").val() || "none",
@@ -294,6 +322,7 @@ export function wirePsyManifestPreview(sheet, html, m, dlg = null) {
   const el = html[0] ?? html;
   const q = (sel) => el.querySelector(sel);
   const modeInput = q("#psy-mode");
+  let lastLayoutSig = "";
 
   const recalc = () => {
     const path = q("#psy-path")?.value || "";
@@ -308,6 +337,10 @@ export function wirePsyManifestPreview(sheet, html, m, dlg = null) {
       pushChoice:       parseInt(q("#psy-push-bonus")?.value, 10) || 1,
       split:            parseInt(q("#psy-split")?.value, 10) || 0,
       variantIdx:       parseIdx(q("#psy-variant")?.value),
+      sigPsychofocus:   Boolean(q("#psy-sig-focus")?.checked),
+      sigIncantation:   Boolean(q("#psy-sig-incantation")?.checked),
+      sigMeditation:    Boolean(q("#psy-sig-meditation")?.checked),
+      sigUnholy:        Boolean(q("#psy-sig-unholy")?.checked),
       astroDist:        q("#psy-astro-dist")?.value || "",
       astroInt:         q("#psy-astro-int")?.value || "",
       useMusician:      m.isWorldSinger && Boolean(q("#psy-ws-musician")?.checked),
@@ -325,7 +358,23 @@ export function wirePsyManifestPreview(sheet, html, m, dlg = null) {
     if (sigRow) sigRow.style.display = sigOn ? "" : "none";
     const ledgerChecked = q("#psy-sigillite-ledger")?.checked !== false;
     const prepRow = el.querySelector(".pm-sig-prepared");
-    if (prepRow) prepRow.style.display = (sigOn && ledgerChecked) ? "" : "none";
+    const prepVis = Boolean(prepRow && sigOn && ledgerChecked);
+    if (prepRow) prepRow.style.display = prepVis ? "" : "none";
+    const sigSubBox = el.querySelector(".pm-sig-subpaths");
+    if (sigSubBox) sigSubBox.style.display = sigOn ? "" : "none";
+    const sigFocusNote = el.querySelector(".pm-sig-focus-note");
+    const focusNoteVis = Boolean(sigFocusNote && sigOn && (opts.sigPsychofocus || plan.runeDowngraded));
+    if (sigFocusNote) {
+      if (focusNoteVis) {
+        const parts = [];
+        if (opts.sigPsychofocus) parts.push("Best.Q Психофокус: перед психотестом бросок W+0 (Успех +15, Крит +20, Крит. провал 0).");
+        if (plan.runeDowngraded) parts.push("Усиленный режим недоступен для Рун Сигиллитов → Обычный.");
+        sigFocusNote.textContent = parts.join(" ");
+        sigFocusNote.style.display = "";
+      } else {
+        sigFocusNote.style.display = "none";
+      }
+    }
     const sigCostTxt = q("#pm-sig-cost-txt");
     if (sigCostTxt && sigOn) {
       const prepOn = Boolean(q("#psy-sigillite-prepared")?.checked);
@@ -336,6 +385,9 @@ export function wirePsyManifestPreview(sheet, html, m, dlg = null) {
           : `спишет ${costInfo.baseCost} Рун`)
         : "обычная сила — Руны не тратятся";
     }
+    const layoutSig = `${sigOn}|${prepVis}|${focusNoteVis}`;
+    if (lastLayoutSig && layoutSig !== lastLayoutSig) dlg?.setPosition?.({ height: "auto" });
+    lastLayoutSig = layoutSig;
     const runeFateRow = el.querySelector(".pm-rune-fate-row");
     if (runeFateRow) runeFateRow.style.display = (path === "runeFate" && m.powerSys?.sustainable) ? "" : "none";
     const runeNoteEl = el.querySelector(".pm-rune-note");
