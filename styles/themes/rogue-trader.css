@@ -1348,12 +1348,13 @@ html.wh-theme-drukhari {
   --drk-cut-slash: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
   --drk-diamond: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
-/* Резные угловые скосы на кнопках, вкладках, пилюлях и контролах всех окон Друкхари */
+/* Резные угловые скосы на кнопках, вкладках, пилюлях и контролах не-Реликварных окон Друкхари
+   (внутри .wh-holo используются 9-slice рамы Реликвария и круглые медальоны — без срезания углов) */
 html.wh-theme-drukhari :is(
   .wh-snx .snx-btn, .wh-snx .snx-tab, .wh-snx .snx-grp, .wh-snx .snx-add-grp,
   .wh-settings-hub .whs-seg button, .wh-settings-hub .whs-btn, .wh-settings-hub .whs-nav-item,
-  .wh-cog .tabs .item, .wh-cog .sheet-tabs .item, .wh-cog .cs-tab,
-  .warhammer-dbc button:not(.wh-sd-medallion):not(.wh-sd-cmed):not(.wh-sd-ctrl):not(.wh-sd-cbtn):not(.wh-sd-pop-btn):not(.wh-sd-bar-btn):not(.whx-btn):not(.whx-slot):not(.wh-vx-act):not(.header-control)
+  .wh-cog:not(.wh-holo) .tabs .item, .wh-cog:not(.wh-holo) .sheet-tabs .item, .wh-cog:not(.wh-holo) .cs-tab,
+  .warhammer-dbc:not(.wh-holo) button:not(.wh-sd-medallion):not(.wh-sd-cmed):not(.wh-sd-ctrl):not(.wh-sd-cbtn):not(.wh-sd-pop-btn):not(.wh-sd-bar-btn):not(.whx-btn):not(.whx-slot):not(.wh-vx-act):not(.header-control)
 ) {
   border-radius: 0;
   clip-path: var(--drk-cut-sm);
@@ -1444,12 +1445,12 @@ html.wh-theme-haemonculi {
   --hmc-cut-md: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
   --hmc-diamond: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
-/* Хирургически скошенные грани на кнопках, вкладках и контролах (родство с Друкхари) */
+/* Хирургически скошенные грани на кнопках, вкладках и контролах не-Реликварных окон (родство с Друкхари) */
 html.wh-theme-haemonculi :is(
   .wh-snx .snx-btn, .wh-snx .snx-tab, .wh-snx .snx-grp, .wh-snx .snx-add-grp,
   .wh-settings-hub .whs-seg button, .wh-settings-hub .whs-btn, .wh-settings-hub .whs-nav-item,
-  .wh-cog .tabs .item, .wh-cog .sheet-tabs .item, .wh-cog .cs-tab,
-  .warhammer-dbc button:not(.wh-sd-medallion):not(.wh-sd-cmed):not(.wh-sd-ctrl):not(.wh-sd-cbtn):not(.wh-sd-pop-btn):not(.wh-sd-bar-btn):not(.whx-btn):not(.whx-slot):not(.wh-vx-act):not(.header-control)
+  .wh-cog:not(.wh-holo) .tabs .item, .wh-cog:not(.wh-holo) .sheet-tabs .item, .wh-cog:not(.wh-holo) .cs-tab,
+  .warhammer-dbc:not(.wh-holo) button:not(.wh-sd-medallion):not(.wh-sd-cmed):not(.wh-sd-ctrl):not(.wh-sd-cbtn):not(.wh-sd-pop-btn):not(.wh-sd-bar-btn):not(.whx-btn):not(.whx-slot):not(.wh-vx-act):not(.header-control)
 ) {
   border-radius: 0;
   clip-path: var(--hmc-cut-sm);

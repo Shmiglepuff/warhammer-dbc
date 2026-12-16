@@ -267,7 +267,8 @@ export async function exitSystem({ animate = true } = {}) {
   if (_layerTransition || D.layer !== "system") return;
   const seq = ++_enterSeq;
   const sysId = D.sysId;
-  const shouldFade = animate && isHololithMode() && typeof document !== "undefined";
+  const returningToWebway = D.returnTab === "webway";
+  const shouldFade = !returningToWebway && animate && isHololithMode() && typeof document !== "undefined";
   _layerTransition = true;
   try {
     if (shouldFade) {
@@ -285,6 +286,13 @@ export async function exitSystem({ animate = true } = {}) {
     stopSystem3D();
     disposeSystem3DResources();
     cancelViewAnim();
+    if (returningToWebway) {
+      D.returnTab = "";
+      D.layer = "sector"; D.body = null; D.sysTool = "select"; RT.svSig = "";
+      D.tab = "webway";
+      CB.refresh();
+      return;
+    }
     const rawA = atlasRaw();
     const { w: cw, h: ch } = atlasSize(rawA);
     const p = rawA?.pos?.[sysId];

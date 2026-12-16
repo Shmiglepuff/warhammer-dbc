@@ -407,6 +407,7 @@ export function defaultProtectorateState() {
     cycle: 1,
     daysInCycle: 0,
     cycleDays: CYCLE_DAYS_DEFAULT,
+    trackTravelDays: true,
     sandboxMode: false,
     excludedShips: [],
     warrant: {

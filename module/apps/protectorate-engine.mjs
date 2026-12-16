@@ -35,6 +35,9 @@ export {
 
 export {
   addDaysToCycle,
+  adjustDaysInCycle,
+  setDaysInCycle,
+  setTrackTravelDays,
   syncProfitFactorToActors,
   executeProtectorateCycle,
   rollbackProtectorateCycle,

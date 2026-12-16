@@ -7679,6 +7679,38 @@ html.wh-anim-off #wh-sector :is(
   border-color: var(--sx-acc);
   box-shadow: inset 0 0 14px var(--sx-acc-dim);
 }
+#wh-sector .px-day-btn {
+  border-color: var(--sx-edge-soft);
+  background: var(--sx-well);
+  color: var(--sx-ink);
+}
+#wh-sector .px-day-btn:hover:not(:disabled) {
+  border-color: var(--sx-acc);
+  background: var(--sx-bg-2);
+  color: var(--sx-acc-hi);
+}
+#wh-sector .px-days-in {
+  border-color: var(--sx-edge-soft);
+  background: var(--sx-well);
+  color: var(--sx-edge-hi);
+}
+#wh-sector .px-days-in:focus {
+  border-color: var(--sx-acc);
+}
+#wh-sector .px-travel-btn {
+  border-color: var(--sx-edge-soft);
+  background: var(--sx-well);
+  color: var(--sx-ink-dim);
+}
+#wh-sector .px-travel-btn.on {
+  border-color: var(--sx-acc);
+  background: var(--sx-on-bg);
+  color: var(--sx-on-fg);
+}
+#wh-sector .px-travel-btn:hover {
+  border-color: var(--sx-edge-hi);
+  color: var(--sx-ink-hi);
+}
 
 #wh-sector .px-filter a {
   padding: 4px 10px;

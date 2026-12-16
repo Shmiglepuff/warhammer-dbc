@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 
 globalThis.foundry ??= {
   applications: { api: { DialogV2: {} } },
@@ -24,8 +26,12 @@ import {
   engineValue,
   peekLoyalEngineCharge,
   setEngineValue,
-  spendEngine
+  spendEngine,
+  wireEngine
 } from "../module/loyalists/engine.mjs";
+import { itemHasMech } from "../module/constants/mech-slugs.mjs";
+import { prepareCharacterData } from "../module/data/derived/character.mjs";
+import { EliteBecomeMixin } from "../module/sheets/character/elite-become.mjs";
 
 function makeMockActor({
   id = "act_test",
@@ -413,4 +419,202 @@ test("5. Благословлённый: золотая эмблема Эккл�
     assert.equal(daemon.system.wounds.critical, 1);
     assert.equal(engineContext(blessed).spends[2].dis, true, "При 0 Очков Веры кнопка Прикосновения Благодати отключена");
   });
+});
+
+test("6. Эмблема Астропатов окрашена в тот же изумрудный цвет, что и Печать Сигиллита (SVG + CSS)", () => {
+  const rootDir = path.resolve(import.meta.dirname, "..");
+  const tpl = fs.readFileSync(path.join(rootDir, "templates/actor/parts/loyal-engine-card.hbs"), "utf8");
+  const sigStart = tpl.indexOf('id="sig-grad-{{eng.uid}}-sheet"');
+  const sigEnd = tpl.indexOf("</pattern>", sigStart);
+  const astraStart = tpl.indexOf('id="astra-grad-{{eng.uid}}-sheet"');
+  const astraEnd = tpl.indexOf("</pattern>", astraStart);
+  assert.ok(sigStart > 0 && astraStart > 0, "Найдены градиенты Сигиллита и Астропатов");
+  const sigGrad = tpl.slice(sigStart, sigEnd).replaceAll("sig-", "ENG-");
+  const astraGrad = tpl.slice(astraStart, astraEnd).replaceAll("astra-", "ENG-");
+  assert.equal(astraGrad, sigGrad, "SVG-градиент и сканлайн Астропатов совпадают с Сигиллитом");
+
+  const cogAbil = fs.readFileSync(path.join(rootDir, "styles/cog/cog-abilities.css"), "utf8");
+  const astraCss = cogAbil.slice(cogAbil.indexOf(".leng-card.astra-engine-card"), cogAbil.indexOf(".leng-card.eccl-engine-card"));
+  assert.doesNotMatch(astraCss, /#72c4ff|#8fd4ff|143,\s*212,\s*255/i, "В стилях Астропатов не осталось лазурных цветов");
+  assert.match(astraCss, /var\(--wh-ok,\s*#52e59a\)/, "Карточка Астропатов использует изумрудный акцент Сигиллита");
+  assert.match(cogAbil, /\.leng-tab\.is-astra\b/, "Вкладка Астропатов имеет стиль в тон Сигиллиту");
+
+  const relCss = fs.readFileSync(path.join(rootDir, "styles/cog/cog-sheet-reliquary.css"), "utf8");
+  assert.doesNotMatch(relCss, /114,\s*196,\s*255/, "В Реликварии убран лазурный бордер .astra-emblem-box");
+
+  const relTabsCss = fs.readFileSync(path.join(rootDir, "styles/cog/cog-sheet-tabs-reliquary.css"), "utf8");
+  assert.doesNotMatch(relTabsCss, /\.astra-engine-card[\s\S]{0,160}#72c4ff/i, "В Реликварии убрано лазурное свечение .astra-engine-card");
+  assert.match(relTabsCss, /:is\(\.sig-engine-card,\s*\.astra-engine-card\)/, "В Реликварии Астропаты делят изумрудное свечение с Сигиллитом");
+});
+
+test("7. Благословлённый: Очки Веры работают без отдельного трейта True Faith, синхронизируются с формой и защищены от submitOnChange", async () => {
+  // 7a. itemHasMech принимает True Faith / Истинную Веру и как трейт, и как талант/способность
+  assert.equal(itemHasMech({ type: "trait", name: "True Faith / Истинная Вера", system: {} }, "true-faith"), true);
+  assert.equal(itemHasMech({ type: "talent", name: "Истинная Вера", system: {} }, "true-faith"), true);
+  assert.equal(itemHasMech({ type: "ability", name: "True Faith", system: {} }, "true-faith"), true);
+
+  // 7b. prepareCharacterData даёт Благословлённому (с «ё» и с «е») hasTrueFaith=true и max=3 без отдельного трейта True Faith
+  for (const eliteName of ["Благословлённый", "Благословленный"]) {
+    const actor = {
+      type: "character",
+      items: [],
+      flags: { "warhammer-dbc": {} },
+      system: {
+        alignment: "loyalist",
+        eliteArchetype: eliteName,
+        eliteArchetypes: [{ name: eliteName, xp: 3000, order: 0 }],
+        faithPoints: { value: 2, max: 0 },
+        characteristics: {
+          ws: { base: 30 }, bs: { base: 30 }, s: { base: 30 }, t: { base: 30 },
+          ag: { base: 30 }, int: { base: 30 }, per: { base: 30 }, wp: { base: 40 },
+          fel: { base: 40 }, inf: { base: 35 }
+        }
+      }
+    };
+    prepareCharacterData(actor);
+    assert.equal(actor.system.hasTrueFaith, true, `${eliteName}: hasTrueFaith=true`);
+    assert.equal(actor.system.faithPoints.max, 3, `${eliteName}: faithPoints.max=3`);
+    assert.equal(actor.system.faithPoints.value, 2, `${eliteName}: faithPoints.value сохранён`);
+    assert.equal(engineMax(actor), 3, `${eliteName}: engineMax=3`);
+  }
+
+  // Еретик НЕ получает True Faith от записи Благословлённый
+  const fallen = {
+    type: "character",
+    items: [],
+    flags: { "warhammer-dbc": {} },
+    system: {
+      alignment: "heretic",
+      eliteArchetype: "Благословлённый",
+      faithPoints: { value: 2, max: 0 },
+      characteristics: {
+        ws: { base: 30 }, bs: { base: 30 }, s: { base: 30 }, t: { base: 30 },
+        ag: { base: 30 }, int: { base: 30 }, per: { base: 30 }, wp: { base: 40 },
+        fel: { base: 40 }, inf: { base: 35 }
+      }
+    }
+  };
+  prepareCharacterData(fallen);
+  assert.equal(fallen.system.hasTrueFaith, false);
+  assert.equal(fallen.system.faithPoints.max, 0);
+  assert.equal(fallen.system.faithPoints.value, 0);
+
+  // 7c. _setEliteName при выдаче Благословлённого инициализирует пустые Очки Веры в 3
+  const freshBlessed = makeMockActor({ eliteArchetype: "", hasTrueFaith: false, faithValue: 0, faithMax: 0 });
+  freshBlessed.system.alignment = "loyalist";
+  const sh = new EliteBecomeMixin();
+  sh.actor = freshBlessed;
+  await sh._setEliteName("Благословлённый", { name: "Благословлённый", xpCost: 3000 }, true, "replace");
+  assert.equal(freshBlessed.system.faithPoints.value, 3, "При Становлении Благословлённым стартовый запас = 3");
+
+  // 7d. wireEngine: остановка всплытия change/Enter (нет перезаписи submitOnChange) и синхронизация с input[name="system.faithPoints.value"]
+  const makeNode = ({ dataset = {}, value = "", parent = null } = {}) => {
+    const listeners = new Map();
+    const node = {
+      dataset,
+      value,
+      parent,
+      disabled: false,
+      classList: { toggle() {} },
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, []);
+        listeners.get(type).push(fn);
+      },
+      async trigger(type, extra = {}) {
+        let stopped = false, prevented = false;
+        const ev = {
+          type,
+          ...extra,
+          preventDefault() { prevented = true; },
+          stopPropagation() { stopped = true; }
+        };
+        for (const fn of (listeners.get(type) || [])) await fn(ev);
+        return { stopped, prevented };
+      },
+      closest(sel) {
+        let cur = node;
+        while (cur) {
+          if (sel === "[data-leng-id]" && cur.dataset?.lengId) return cur;
+          if (sel === "form" && cur._isForm) return cur;
+          cur = cur.parent;
+        }
+        return null;
+      }
+    };
+    return node;
+  };
+
+  const blessedActor = makeMockActor({ eliteArchetype: "Благословлённый", hasTrueFaith: true, faithValue: 3, faithMax: 3 });
+  const headerFaithInp = makeNode({ value: "3" });
+  const form = {
+    _isForm: true,
+    querySelectorAll(sel) { return sel === 'input[name="system.faithPoints.value"]' ? [headerFaithInp] : []; }
+  };
+  const card = makeNode({ dataset: { lengId: "Благословлённый" }, parent: form });
+  const stepDown = makeNode({ dataset: { leng: "step-down" }, parent: card });
+  const stepUp = makeNode({ dataset: { leng: "step-up" }, parent: card });
+  const resetBtn = makeNode({ dataset: { leng: "reset" }, parent: card });
+  const cardInp = makeNode({ value: "3", parent: card });
+  card.querySelector = (sel) => (sel === "[data-leng-input]" ? cardInp : null);
+
+  const deck = {
+    dataset: {},
+    parent: form,
+    classList: { toggle() {} },
+    closest(sel) { return sel === "form" ? form : null; },
+    querySelector() { return null; },
+    querySelectorAll(sel) {
+      if (sel === ".leng-card[data-leng-id]") return [card];
+      if (sel === '[data-leng="step-down"]') return [stepDown];
+      if (sel === '[data-leng="step-up"]') return [stepUp];
+      if (sel === '[data-leng="reset"]') return [resetBtn];
+      if (sel === "[data-leng-input]") return [cardInp];
+      return [];
+    }
+  };
+  const root = { querySelector: (sel) => (sel === ".leng-deck" ? deck : null), closest: () => form };
+
+  wireEngine(root, blessedActor);
+  // Повторный вызов на той же колоде не должен удваивать слушатели
+  wireEngine(root, blessedActor);
+
+  await stepDown.trigger("click");
+  assert.equal(blessedActor.system.faithPoints.value, 2, "Кнопка «−» снижает Очки Веры ровно на 1");
+  assert.equal(headerFaithInp.value, "2", "Инпут шапки синхронизирован с карточкой");
+
+  cardInp.value = "1";
+  const chRes = await cardInp.trigger("change");
+  assert.equal(chRes.stopped, true, "change на [data-leng-input] не всплывает в submitOnChange формы");
+  assert.equal(blessedActor.system.faithPoints.value, 1);
+  assert.equal(headerFaithInp.value, "1");
+
+  cardInp.value = "2";
+  const keyRes = await cardInp.trigger("keydown", { key: "Enter" });
+  assert.equal(keyRes.prevented, true, "Enter не отправляет форму с устаревшими полями");
+  assert.equal(keyRes.stopped, true);
+  assert.equal(blessedActor.system.faithPoints.value, 2);
+  assert.equal(headerFaithInp.value, "2");
+
+  await stepUp.trigger("click");
+  assert.equal(blessedActor.system.faithPoints.value, 3, "Кнопка «+» увеличивает Очки Веры до 3");
+  assert.equal(headerFaithInp.value, "3");
+
+  await setEngineValue(blessedActor, 0);
+  await resetBtn.trigger("click");
+  assert.equal(blessedActor.system.faithPoints.value, 3, "Кнопка «Новая сессия» восстанавливает 3/3");
+  assert.equal(headerFaithInp.value, "3");
+
+  // 7e. В нуль-поле Прикосновение Благодати блокируется и не тратит Очки Веры
+  blessedActor.system.conditions.nullField = true;
+  const nfRes = await spendEngine(blessedActor, 2, null, { mode: "heal" });
+  assert.equal(nfRes.blocked, "nullField");
+  assert.equal(blessedActor.system.faithPoints.value, 3);
+
+  // 7f. Шаблоны содержат явную кнопку «+» у Благословлённого и пилюлю Очков Веры в HUD
+  const rootDir = path.resolve(import.meta.dirname, "..");
+  const cardTpl = fs.readFileSync(path.join(rootDir, "templates/actor/parts/loyal-engine-card.hbs"), "utf8");
+  const ecclBlock = cardTpl.slice(cardTpl.indexOf("eccl-engine-card"));
+  assert.match(ecclBlock, /eccl-step-btn"[^>]*data-leng="step-up"/, "У Благословлённого есть явная кнопка «+1 Очко Веры»");
+  const hudTpl = fs.readFileSync(path.join(rootDir, "templates/apps/hud.hbs"), "utf8");
+  assert.match(hudTpl, /eng\.isEcclesiarchyEmblem[\s\S]{0,200}whx-sig-pill is-eccl/, "В HUD выведена золотая шкала Очков Веры Благословлённого");
 });

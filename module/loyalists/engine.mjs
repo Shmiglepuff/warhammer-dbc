@@ -138,7 +138,10 @@ export function sigilliteTurnGain(actor) {
   return bpr + flArcheotechSteps(actor);
 }
 
-const LEGACY_ELITE_ALIASES = { "Караул Смерти": "Ветеран Караула Смерти" };
+const LEGACY_ELITE_ALIASES = {
+  "Караул Смерти": "Ветеран Караула Смерти",
+  "Благословленный": "Благословлённый"
+};
 const _storeKey = (id) => String(id || "").replace(/\./g, "_").trim();
 const _domSlug = (id) => {
   const raw = String(id || "eng");
@@ -195,7 +198,8 @@ export function engineMax(actor, engineOrId = null) {
   if (e.max === "faithPoints" || e.resourceBinding === "faithPoints") {
     const fpMax = Number(actor?.system?.faithPoints?.max) || 0;
     if (fpMax > 0) return fpMax;
-    return actor?.system?.hasTrueFaith ? 3 : 0;
+    const blessedFallback = e.id === "Благословлённый" && actor?.system?.alignment !== "heretic";
+    return (actor?.system?.hasTrueFaith || blessedFallback) ? 3 : 0;
   }
   if (typeof e.max === "number") return e.max;
   if (e.max === "pr") return Math.max(1, Number(actor.system?.psyker?.rating) || 1);
@@ -775,11 +779,48 @@ export async function spendEngine(actor, i, engineOrId = null, actionOpts = {}) 
 export function wireEngine(html, actor) {
   if (!actor?.isOwner) return;
   const root = html?.[0] ?? html; if (!root?.querySelector) return;
-  const deck = root.querySelector(".leng-deck") || root.querySelector(".leng-card");
+  const pickLoyalDeck = (sel, excl) => {
+    const exact = root.querySelector(`${sel}:not(.${excl})`);
+    if (exact) return exact;
+    const fb = root.querySelector(sel);
+    return fb && !fb.classList?.contains?.(excl) ? fb : null;
+  };
+  const deck = pickLoyalDeck(".leng-deck", "ceng-deck") || pickLoyalDeck(".leng-card", "ceng-card");
   if (!deck) return;
+  if (deck.dataset?.whLengWired === "1") return;
+  if (deck.dataset) deck.dataset.whLengWired = "1";
 
   const actorId = String(actor.id || actor._id || "");
   const engIdOf = (el) => el?.closest?.("[data-leng-id]")?.dataset?.lengId || null;
+  const formEl = deck.closest?.("form") || root.closest?.("form") || null;
+
+  // Синхронизируем дублирующие инпуты формы (например, header.hbs input[name="system.faithPoints.value"]),
+  // чтобы submitOnChange родительской <form> никогда не перезаписывал Очки Веры устаревшим значением.
+  const syncBoundInputs = (engOrId, val) => {
+    const e = engineOf(actor, engOrId);
+    if (!e || !Number.isFinite(val)) return;
+    const strVal = String(val);
+    deck.querySelectorAll(".leng-card[data-leng-id]").forEach(card => {
+      if (card.dataset.lengId !== e.id) return;
+      const cardInp = card.querySelector("[data-leng-input]");
+      if (cardInp && cardInp.value !== strVal) cardInp.value = strVal;
+    });
+    if (e.resourceBinding === "faithPoints" && formEl) {
+      formEl.querySelectorAll('input[name="system.faithPoints.value"]').forEach(el => {
+        if (el.value !== strVal) el.value = strVal;
+      });
+    }
+  };
+
+  const commitEngineValue = async (engOrId, targetVal) => {
+    const e = engineOf(actor, engOrId);
+    if (!e || e.noCounter) return 0;
+    const clamped = Math.max(0, Math.min(engineMax(actor, e), Math.round(Number(targetVal) || 0)));
+    syncBoundInputs(e, clamped);
+    const saved = await setEngineValue(actor, clamped, e);
+    syncBoundInputs(e, saved);
+    return saved;
+  };
 
   // Гибридный переключатель вкладок + кнопка «⊞ Все / ⊟ Вкладки» (без ре-рендера листа)
   const applyDeckView = (activeId, showAll) => {
@@ -831,15 +872,15 @@ export function wireEngine(html, actor) {
 
   on("[data-leng-pip]", (d, id) => {
     const n = Number(d.lengPip);
-    return setEngineValue(actor, engineValue(actor, id) === n ? n - 1 : n, id);
+    return commitEngineValue(id, engineValue(actor, id) === n ? n - 1 : n);
   });
   on("[data-leng-mode]", (d, id) => setEngineMode(actor, Number(d.lengMode), id));
-  on('[data-leng="step-up"]', (_d, id) => setEngineValue(actor, engineValue(actor, id) + 1, id));
-  on('[data-leng="step-down"]', (_d, id) => setEngineValue(actor, engineValue(actor, id) - 1, id));
+  on('[data-leng="step-up"]', (_d, id) => commitEngineValue(id, engineValue(actor, id) + 1));
+  on('[data-leng="step-down"]', (_d, id) => commitEngineValue(id, engineValue(actor, id) - 1));
   on('[data-leng="gain"]', (_d, id) => {
     const e = engineOf(actor, id);
     const delta = e?.start === "sigillite" ? sigilliteTurnGain(actor) : 1;
-    return setEngineValue(actor, engineValue(actor, e) + delta, e);
+    return commitEngineValue(e, engineValue(actor, e) + delta);
   });
   on('[data-leng="reset"]', async (_d, id) => {
     const e = engineOf(actor, id);
@@ -847,7 +888,7 @@ export function wireEngine(html, actor) {
     if (e?.start === "sigillite" && peekLoyalEngineCharge(actor)?.sigilliteRuneStrike) {
       await takeLoyalEngineCharge(actor, "psy");
     }
-    return setEngineValue(actor, val, e);
+    return commitEngineValue(e, val);
   });
 
   deck.querySelectorAll(".sig-seal-btn, .eccl-seal-btn").forEach(el => {
@@ -856,19 +897,30 @@ export function wireEngine(html, actor) {
       if (el.dataset.busy === "1") return;
       el.dataset.busy = "1";
       const id = engIdOf(el);
-      try { await setEngineValue(actor, engineValue(actor, id) - 1, id); } finally { delete el.dataset.busy; }
+      try { await commitEngineValue(id, engineValue(actor, id) - 1); } finally { delete el.dataset.busy; }
     });
   });
 
   deck.querySelectorAll("[data-leng-input]").forEach(inp => {
-    inp.addEventListener("change", async () => {
+    const applyInp = async (ev) => {
+      ev.stopPropagation();
       const n = Number(inp.value);
       const id = engIdOf(inp);
-      if (Number.isFinite(n)) await setEngineValue(actor, n, id);
+      if (Number.isFinite(n)) await commitEngineValue(id, n);
+    };
+    inp.addEventListener("change", applyInp);
+    inp.addEventListener("keydown", async ev => {
+      if (ev.key !== "Enter") return;
+      ev.preventDefault();
+      await applyInp(ev);
     });
   });
 
-  on("[data-leng-spend]", (d, id) => spendEngine(actor, Number(d.lengSpend), id));
+  on("[data-leng-spend]", async (d, id) => {
+    const res = await spendEngine(actor, Number(d.lengSpend), id);
+    syncBoundInputs(id, engineValue(actor, id));
+    return res;
+  });
 
   deck.querySelectorAll("[data-leng-spend]").forEach(el => {
     el.addEventListener("contextmenu", async ev => {

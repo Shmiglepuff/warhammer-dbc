@@ -26,7 +26,7 @@
   padding: 6px 10px; border: 1px solid rgba(var(--cr-d8bc78), 0.28);
   background: linear-gradient(90deg, rgba(var(--cr-d8bc78), 0.09), rgba(0, 0, 0, 0.2));
 }
-.warhammer-dbc .fb-trad { display: flex; align-items: center; gap: 8px; flex: 1 1 260px; min-width: 0; }
+.warhammer-dbc .fb-trad { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; flex: 1 1 260px; min-width: 0; }
 .warhammer-dbc .fb-aquila {
   flex: 0 0 34px; height: 14px;
   background: linear-gradient(180deg, var(--fb-gold-hi), var(--fb-gold-dim));
@@ -64,7 +64,7 @@
 
 /* Активная Молитва */
 .warhammer-dbc .fb-active {
-  display: flex; align-items: center; gap: 8px; padding: 5px 10px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 5px 10px;
   color: var(--c-efe2bb); border: 1px solid rgba(var(--cr-8fd0a0), 0.45); background: rgba(var(--cr-467850), 0.16);
   font-size: calc(13px + var(--wfz2, 0px));
 }
@@ -95,14 +95,14 @@
 .warhammer-dbc .fb-row { border-bottom: 1px solid rgba(var(--cr-d8bc78), 0.1); }
 .warhammer-dbc .fb-row:last-child { border-bottom: 0; }
 .warhammer-dbc .fb-row > summary {
-  display: grid; grid-template-columns: 12px minmax(90px, auto) minmax(0, 1fr) auto; align-items: center; gap: 8px;
+  display: grid; grid-template-columns: 12px minmax(0, 1fr) auto auto; align-items: center; gap: 6px 8px;
   padding: 5px 8px 5px 10px; cursor: pointer; list-style: none;
 }
 .warhammer-dbc .fb-row > summary::-webkit-details-marker { display: none; }
 .warhammer-dbc .fb-row > summary:hover { background: var(--fb-row); }
 .warhammer-dbc .fb-caret { font-size: calc(9px + var(--wfz, 0px)); color: var(--fb-gold-dim); transition: transform .12s; }
 .warhammer-dbc .fb-row[open] .fb-caret { transform: rotate(90deg); }
-.warhammer-dbc .fb-name { font-size: calc(13px + var(--wfz2, 0px)); font-weight: 600; color: var(--fb-gold-hi); }
+.warhammer-dbc .fb-name { min-width: 0; overflow-wrap: anywhere; font-size: calc(13px + var(--wfz2, 0px)); font-weight: 600; color: var(--fb-gold-hi); }
 .warhammer-dbc .fb-short { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(12px + var(--wfz, 0px)); color: var(--c-b9ab86); }
 .warhammer-dbc .fb-row[open] .fb-short { visibility: hidden; }
 .warhammer-dbc .fb-chips { display: flex; flex-wrap: nowrap; gap: 3px; min-width: 0; overflow: hidden; mask-image: linear-gradient(90deg, #000000 85%, transparent); }

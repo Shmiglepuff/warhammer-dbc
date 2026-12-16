@@ -93,11 +93,16 @@ function collectSystemsPartition(A, { raw = rawEnvelope(), atlasId = activeAtlas
   );
 
   const systems = [];
+  const pocketSystems = [];
   const otherSectorUnplaced = [];
   for (const a of game.actors.filter(x => x.type === "starSystem")) {
     if (!isGM && !a.testUserPermission(game.user, L.OBSERVER)) continue;
     const placedHere = !!A.pos?.[a.id];
     if (!placedHere) {
+      if (a.getFlag?.(NS, "webwayPocket")) {
+        pocketSystems.push(mapSystemActor(a, A, isGM, capital, L));
+        continue;
+      }
       if (elsewhere.has(a.id)) continue;
       if (multiSector) {
         const sysSec = String(a.system?.sector || "").trim().toLowerCase();
@@ -110,8 +115,9 @@ function collectSystemsPartition(A, { raw = rawEnvelope(), atlasId = activeAtlas
     systems.push(mapSystemActor(a, A, isGM, capital, L));
   }
   systems.sort((x, y) => x.name.localeCompare(y.name, "ru"));
+  pocketSystems.sort((x, y) => x.name.localeCompare(y.name, "ru"));
   otherSectorUnplaced.sort((x, y) => x.name.localeCompare(y.name, "ru"));
-  return { systems, otherSectorUnplaced };
+  return { systems, pocketSystems, otherSectorUnplaced };
 }
 
 /** Список видимых пользователю звёздных систем активного сектора. */
@@ -150,14 +156,14 @@ export function buildCtx() {
   const activeMeta = activeAtlasMeta();
   const A = atlas();
   const sectorName = activeMeta?.name || game.settings.get(NS, "defaultSector") || "Сектор";
-  const { systems, otherSectorUnplaced } = collectSystemsPartition(A, { raw, atlasId: activeId, sectorName });
+  const { systems, pocketSystems, otherSectorUnplaced } = collectSystemsPartition(A, { raw, atlasId: activeId, sectorName });
   const nodes = {};
   for (const s of systems) if (s.pos) nodes[s.id] = { id: s.id, kind: "system", name: s.name, pos: s.pos, region: s.region };
   for (const w of A.worlds) if (game.user.isGM || !w.gmOnly) nodes[w.id] = { id: w.id, kind: "world", name: w.name, pos: [w.x, w.y], region: w.sub || "" };
   const fleet = fleetList(A);
   return {
-    A, systems, otherSectorUnplaced,
-    byId: Object.fromEntries(systems.map(s => [s.id, s])),
+    A, systems, pocketSystems, otherSectorUnplaced,
+    byId: Object.fromEntries([...pocketSystems, ...systems].map(s => [s.id, s])),
     nodes, fleet,
     fleetById: Object.fromEntries(fleet.map(f => [f.id, f])),
     sectorName,

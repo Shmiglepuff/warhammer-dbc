@@ -24,6 +24,35 @@ export { orOptions, checkToken, eliteReqRows, talentReqRows, eliteCharParts, eli
 
 const NS = "warhammer-dbc";
 
+const CHAOS_GOD_RU_TO_KEY = Object.freeze({
+  "кхорн": "khorne",
+  "нургл": "nurgle",
+  "тзинч": "tzeentch",
+  "слаанеш": "slaanesh",
+  "неделимый": "undivided"
+});
+const PACT_ELITE_RE = /^(?:Вампир|Мейстер|Ревенант|Когитор)$/i;
+
+/** Определить требуемого Покровителя Хаоса для Пактового / хаоситского элитного архетипа. */
+export function resolveEntryPatronGod(entry) {
+  if (!entry) return null;
+  const req = String(entry.req || "");
+  const m = req.match(/Покровительство\s+(Кхорна|Нургла|Тзинча|Слаанеш|Неделимого)/i);
+  if (m) {
+    const g = m[1].toLowerCase();
+    if (g.startsWith("кхорн")) return { key: "khorne", label: "Кхорн" };
+    if (g.startsWith("нургл")) return { key: "nurgle", label: "Нургл" };
+    if (g.startsWith("тзинч")) return { key: "tzeentch", label: "Тзинч" };
+    if (g.startsWith("слаанеш")) return { key: "slaanesh", label: "Слаанеш" };
+    if (g.startsWith("неделим")) return { key: "undivided", label: "Неделимый" };
+  }
+  const godRaw = String(entry.god || "").trim().toLowerCase();
+  if (PACT_ELITE_RE.test(String(entry.name || "").trim()) && CHAOS_GOD_RU_TO_KEY[godRaw]) {
+    return { key: CHAOS_GOD_RU_TO_KEY[godRaw], label: String(entry.god).trim() };
+  }
+  return null;
+}
+
 const TRAIT_EDITORIAL_PAREN_RE = /^(?:корбук|глава|стр\.?|все\s+трейты|боевые\s+трейты|сросшийся\s+ранец|если\s+персонаж|при\s+сохранении|unnatural\s+)/i;
 
 const FREE_TALENT_ACTUALLY_TRAIT_RE = /^(?:Fanatic|Unnatural\s+Senses|Warp\s+Sight)(?:\s*\([^)]*\))?$/i;
@@ -222,6 +251,11 @@ export class EliteBecomeMixin {
     const chosenLimit = chosenEliteSlotLimit(this.actor);
     const exoPathDiscount = exoditeIgnoresPathReq(this.actor, entry);
     const canBurnFateNow = (Number(this.actor.system.fate?.max) || 0) >= 1;
+    const entryPatron = resolveEntryPatronGod(entry);
+    const needsPatronApply = Boolean(entryPatron) && (
+      this.actor.system?.alignment !== "heretic"
+      || String(this.actor.system?.patronGod || "").toLowerCase() !== entryPatron.key
+    );
     const ASSASSIN_NAMES = new Set(["Виндикар", "Каллидус", "Эверсор", "Кулексус", "Ванус", "Вененум"]);
     const isTargetAssassin = entry.group === "Официо Ассасинорум" || ASSASSIN_NAMES.has(entry.name);
     const hasExistingAssassin = existing.some(e => ASSASSIN_NAMES.has(e.name));
@@ -387,6 +421,9 @@ export class EliteBecomeMixin {
               <label class="eb-opt-card"><input type="checkbox" name="grant" checked/>
                 <span><b>Выдать преимущества</b><small>Характеристики, Раны, Порча, особые трейты и стартовые таланты</small></span>
               </label>
+              ${needsPatronApply ? `<label class="eb-opt-card"><input type="checkbox" name="applyPatron" checked/>
+                <span><b>Принять Покровительство (${esc(entryPatron.label)})</b><small>Перевести мировоззрение в «Хаос / Пакт» и назначить Покровителя (${esc(entryPatron.label)}) — открывает блок Покровителя и панель Пакта на листе</small></span>
+              </label>` : ""}
               ${entry.gear ? `<label class="eb-opt-card"><input type="checkbox" name="grantGear" checked/>
                 <span><b>Автовыдача стартового снаряжения</b><small>Автоматически найти и выдать указанные предметы из библиотек</small></span>
               </label>` : ""}
@@ -434,12 +471,12 @@ export class EliteBecomeMixin {
       rejectClose: false
     });
     if (!res || res === "cancel") return;
-    if (res._nameOnly) return this._setEliteName(entry.name, entry, !!res.xp, res.mode || "replace", { freezeSlot: !!res.freezeSlot, burnFate: !!res.burnFate });
+    if (res._nameOnly) return this._setEliteName(entry.name, entry, !!res.xp, res.mode || "replace", { freezeSlot: !!res.freezeSlot, burnFate: !!res.burnFate, applyPatron: !!res.applyPatron });
     await this._applyElite(entry, res, charParts, traitTokens);
   }
 
   /** Записать архетип без выдачи (имя + цена в опыт, поддержка мульти-элит ×2^n). */
-  async _setEliteName(name, entry, chargeXp = true, mode = "replace", { freezeSlot = false, burnFate = false } = {}) {
+  async _setEliteName(name, entry, chargeXp = true, mode = "replace", { freezeSlot = false, burnFate = false, applyPatron = false } = {}) {
     const existing = actorEliteEntries(this.actor);
     const curFateMax = Number(this.actor.system?.fate?.max) || 0;
     const canBurnFate = Boolean(burnFate) && !!this.actor.system?.fate && curFateMax >= 1;
@@ -473,8 +510,25 @@ export class EliteBecomeMixin {
       upd["system.fate.burned"] = nextBurned;
       upd["system.fate.value"] = Math.max(0, Math.min(Number(this.actor.system.fate.value) || 0, nextMax));
     }
+    let appliedPatron = "";
+    if (applyPatron) {
+      const entryPatron = resolveEntryPatronGod(entry);
+      if (entryPatron) {
+        upd["system.alignment"] = "heretic";
+        upd["system.patronGod"] = entryPatron.key;
+        appliedPatron = entryPatron.label;
+      }
+    }
+    const nextAlignment = upd["system.alignment"] ?? this.actor.system?.alignment;
+    if (
+      nextAlignment !== "heretic"
+      && nextList.some(e => /^Благословл[её]нный$/i.test(e.name))
+      && (Number(this.actor.system?.faithPoints?.value) || 0) <= 0
+    ) {
+      upd["system.faithPoints.value"] = Math.max(3, Number(this.actor.system?.faithPoints?.max) || 3);
+    }
     await this.actor.update(upd);
-    return { burnedFate: canBurnFate };
+    return { burnedFate: canBurnFate, appliedPatron };
   }
 
   /** Снять всё (или только указанный архетип), что выдал прежний архетип, и откатить Раны/Порчу. */
@@ -656,7 +710,8 @@ export class EliteBecomeMixin {
       if (gearResult.matched?.length) log.push(`снаряжение: ${gearResult.matched.length}`);
     }
 
-    const setRes = await this._setEliteName(entry.name, entry, !!form.xp, mode, { freezeSlot: !!form.freezeSlot, burnFate: !!form.burnFate });
+    const setRes = await this._setEliteName(entry.name, entry, !!form.xp, mode, { freezeSlot: !!form.freezeSlot, burnFate: !!form.burnFate, applyPatron: !!form.applyPatron });
+    if (setRes?.appliedPatron) log.push(`Покровительство: ${setRes.appliedPatron}`);
     const gearLines = [];
     if (entry.gear && form.grant) {
       if (gearResult) {

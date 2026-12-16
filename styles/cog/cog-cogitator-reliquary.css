@@ -411,6 +411,12 @@ html .application.wh-cog-manager .wh-cog-folder-moves {
   align-items: center;
   gap: 2px;
   margin-left: 4px;
+  opacity: 0.38;
+  transition: opacity 0.12s ease;
+}
+html .application.wh-cog-manager .wh-cog-folder-head:hover .wh-cog-folder-moves,
+html .application.wh-cog-manager .wh-cog-folder-head:focus-within .wh-cog-folder-moves {
+  opacity: 1;
 }
 
 html .application.wh-cog-manager .wh-cog-foldermv {
@@ -1162,7 +1168,7 @@ html .application.wh-cogterm .cge-pages-split {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: 256px minmax(0, 1fr);
+  grid-template-columns: 272px minmax(0, 1fr);
   overflow: hidden;
 }
 
@@ -1262,11 +1268,9 @@ html .application.wh-cogterm .cge-pagelist {
 
 html .application.wh-cogterm .cge-folderitem {
   position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
-  gap: 2px;
-  margin-left: calc(var(--cge-depth, 0) * 12px);
+  margin-left: calc(var(--cge-depth, 0) * 10px);
   padding: 2px 4px;
   border: 1px solid color-mix(in srgb, var(--cs-rim) 44%, #000);
   border-left: 2px solid var(--cs-rim);
@@ -1274,7 +1278,8 @@ html .application.wh-cogterm .cge-folderitem {
   background: linear-gradient(90deg, color-mix(in srgb, var(--cs-rim) 14%, var(--cs-bg-0)), color-mix(in srgb, var(--cs-bg-0) 86%, transparent));
   transition: border-color 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
 }
-html .application.wh-cogterm .cge-folderitem:hover {
+html .application.wh-cogterm .cge-folderitem:hover,
+html .application.wh-cogterm .cge-folderitem.is-menu-open {
   border-color: color-mix(in srgb, var(--cs-rim-hi) 70%, #000);
   background: linear-gradient(90deg, color-mix(in srgb, var(--cs-rim) 22%, var(--cs-bg-0)), color-mix(in srgb, var(--cs-bg-0) 82%, transparent));
 }
@@ -1337,42 +1342,56 @@ html .application.wh-cogterm .cge-fcnt {
   color: var(--cs-muted);
   background: rgba(0, 0, 0, 0.45);
   border-radius: 2px;
-}
-html .application.wh-cogterm .cge-factions {
-  display: flex;
-  align-items: center;
-  gap: 1px;
-  opacity: 0.35;
   transition: opacity 0.12s ease;
 }
-html .application.wh-cogterm .cge-folderitem:hover .cge-factions,
-html .application.wh-cogterm .cge-folderitem:focus-within .cge-factions {
-  opacity: 1;
+html .application.wh-cogterm .cge-folderitem:hover .cge-fcnt,
+html .application.wh-cogterm .cge-folderitem:focus-within .cge-fcnt,
+html .application.wh-cogterm .cge-folderitem.is-menu-open .cge-fcnt {
+  opacity: 0;
 }
-html .application.wh-cogterm .cge-fact {
-  width: 20px !important;
-  height: 20px !important;
-  min-height: 20px !important;
+html .application.wh-cogterm .cge-rowmenu {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  width: 22px !important;
+  height: 22px !important;
+  min-height: 22px !important;
   padding: 0 !important;
   margin: 0 !important;
   display: grid !important;
   place-items: center !important;
-  border: none !important;
-  background: transparent !important;
+  border: 1px solid color-mix(in srgb, var(--cs-rim) 45%, transparent) !important;
+  border-radius: 2px !important;
+  background: color-mix(in srgb, var(--cs-bg-0, #090b10) 92%, transparent) !important;
   color: var(--cs-ink) !important;
-  font-size: 10px !important;
+  font-size: 11px !important;
   cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
-html .application.wh-cogterm .cge-fact:hover:not(:disabled) { color: #ffffff !important; }
-html .application.wh-cogterm .cge-fact:disabled { opacity: 0.28; cursor: default; }
-html .application.wh-cogterm .cge-fact.del:hover { color: #ff8e86 !important; }
+html .application.wh-cogterm .cge-folderitem:hover .cge-rowmenu,
+html .application.wh-cogterm .cge-folderitem:focus-within .cge-rowmenu,
+html .application.wh-cogterm .cge-folderitem.is-menu-open .cge-rowmenu,
+html .application.wh-cogterm .cge-pageitem:hover .cge-rowmenu,
+html .application.wh-cogterm .cge-pageitem:focus-within .cge-rowmenu,
+html .application.wh-cogterm .cge-pageitem.is-menu-open .cge-rowmenu {
+  opacity: 1;
+  pointer-events: auto;
+}
+html .application.wh-cogterm .cge-rowmenu:hover,
+html .application.wh-cogterm .is-menu-open .cge-rowmenu {
+  border-color: var(--cs-rim-hi) !important;
+  color: #ffffff !important;
+}
 
 html .application.wh-cogterm .cge-pageitem {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  position: relative;
+  display: flex;
   align-items: center;
-  gap: 2px;
-  margin-left: calc(var(--cge-depth, 0) * 12px);
+  margin-left: calc(var(--cge-depth, 0) * 10px);
   padding: 2px 4px;
   border: 4px solid transparent;
   border-image-source: var(--rt-chat-well-url);
@@ -1392,7 +1411,7 @@ html .application.wh-cogterm .cge-pageitem.is-hidden-col {
 }
 html .application.wh-cogterm .cge-folderitem.is-search-hit,
 html .application.wh-cogterm .cge-pageitem.is-search-hit {
-  display: grid;
+  display: flex;
 }
 html .application.wh-cogterm .cge-folderitem.is-search-miss,
 html .application.wh-cogterm .cge-pageitem.is-search-miss {
@@ -1464,43 +1483,12 @@ html .application.wh-cogterm .cge-pcnt {
   color: var(--cs-rim-hi);
   background: rgba(0, 0, 0, 0.55);
   border-radius: 2px;
-}
-
-html .application.wh-cogterm .cge-pmoves {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  opacity: 0.45;
   transition: opacity 0.12s ease;
 }
-
-html .application.wh-cogterm .cge-pageitem:hover .cge-pmoves,
-html .application.wh-cogterm .cge-pageitem.on .cge-pmoves {
-  opacity: 1;
-}
-
-html .application.wh-cogterm .cge-pmv {
-  width: 18px !important;
-  height: 13px !important;
-  min-height: 13px !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  display: grid !important;
-  place-items: center !important;
-  border: none !important;
-  background: transparent !important;
-  color: var(--cs-muted) !important;
-  font-size: 8px !important;
-  cursor: pointer;
-}
-
-html .application.wh-cogterm .cge-pmv:hover:not(:disabled) {
-  color: #ffffff !important;
-}
-
-html .application.wh-cogterm .cge-pmv:disabled {
-  opacity: 0.22;
-  cursor: default;
+html .application.wh-cogterm .cge-pageitem:hover .cge-pcnt,
+html .application.wh-cogterm .cge-pageitem:focus-within .cge-pcnt,
+html .application.wh-cogterm .cge-pageitem.is-menu-open .cge-pcnt {
+  opacity: 0;
 }
 
 html .application.wh-cogterm .cge-side-foot {

@@ -123,11 +123,14 @@ export class HololithCamera {
     this.ch = 1200;
     this.vw = 1200;
     this.vh = 720;
-    // Цель в мировых координатах (центр атласа = (0, 0))
+    // Цель в мировых координатах (центр атласа = (0, 0, 0))
     this.tx = 0;
+    this.ty = 0;
     this.tz = 0;
     this.yaw = -18 * DEG;
     this.pitch = 58 * DEG;
+    this.minPitch = MIN_PITCH;
+    this.maxPitch = MAX_PITCH;
     this.dist = 1550;
     this.targetDist = 1550;
     this.minDist = 380;
@@ -183,14 +186,16 @@ export class HololithCamera {
 
   /** Ограничивает цель и дистанцию камеры, не давая карте улететь в пустую черноту. */
   clampBounds() {
-    this.pitch = clamp(this.pitch, MIN_PITCH, MAX_PITCH);
+    this.pitch = clamp(this.pitch, this.minPitch, this.maxPitch);
     this.dist = clamp(this.dist, this.minDist, this.maxDist);
     this.targetDist = clamp(Number.isFinite(this.targetDist) ? this.targetDist : this.dist, this.minDist, this.maxDist);
     const zoomFrac = clamp((this.dist - this.minDist) / Math.max(1, this.maxDist - this.minDist), 0, 1);
     const padRatio = 0.49 - zoomFrac * 0.28;
     const padX = this.cw * padRatio;
     const padZ = this.ch * padRatio;
+    const padY = Math.max(this.cw, this.ch) * 0.52;
     this.tx = clamp(this.tx, -padX, padX);
+    this.ty = clamp(Number.isFinite(this.ty) ? this.ty : 0, -padY, padY);
     this.tz = clamp(this.tz, -padZ, padZ);
   }
 
@@ -202,14 +207,14 @@ export class HololithCamera {
     const sy = Math.sin(this.yaw);
     const cy = Math.cos(this.yaw);
     this.eye[0] = this.tx + this.dist * cp * sy;
-    this.eye[1] = this.dist * sp;
+    this.eye[1] = this.ty + this.dist * sp;
     this.eye[2] = this.tz + this.dist * cp * cy;
 
     const aspect = this.vw / this.vh;
     const near = Math.max(12, this.dist * 0.015);
-    const far = Math.max(12000, this.dist * 12);
+    const far = Math.max(24000, this.dist * 12);
     perspectiveMat4(FOV_Y, aspect, near, far, this.proj);
-    const la = lookAtMat4(this.eye, [this.tx, 0, this.tz], this.view);
+    const la = lookAtMat4(this.eye, [this.tx, this.ty, this.tz], this.view);
     this.right = la.right;
     this.up = la.up;
     this.forward = la.forward;
@@ -246,8 +251,8 @@ export class HololithCamera {
     return this.projectWorld(ax - this.cw * 0.5, wy, ay - this.ch * 0.5, out);
   }
 
-  /** Точное пересечение экранного луча `(sx, sy)` с галактической плоскостью `y = 0` → `[wx, wz]`. */
-  screenToWorld(sx, sy) {
+  /** Точное пересечение экранного луча `(sx, sy)` с горизонтальной плоскостью `y = planeY` → `[wx, wz]`. */
+  screenToWorld(sx, sy, planeY = 0) {
     const ndcX = (sx / this.vw) * 2 - 1;
     const ndcY = 1 - (sy / this.vh) * 2;
     const aspect = this.vw / this.vh;
@@ -257,7 +262,7 @@ export class HololithCamera {
     const dy = this.forward[1] + this.right[1] * tx + this.up[1] * ty;
     const dz = this.forward[2] + this.right[2] * tx + this.up[2] * ty;
     if (Math.abs(dy) < 1e-5) return [this.tx, this.tz];
-    const t = -this.eye[1] / dy;
+    const t = (planeY - this.eye[1]) / dy;
     if (t <= 0) {
       // Луч ушёл выше горизонта — проецируем далеко вдоль направления взгляда
       const farT = this.dist * 3.5;
@@ -266,9 +271,9 @@ export class HololithCamera {
     return [this.eye[0] + dx * t, this.eye[2] + dz * t];
   }
 
-  /** Пересечение экранного луча `(sx, sy)` с плоскостью атласа → `[ax, ay]`. */
-  screenToAtlas(sx, sy) {
-    const [wx, wz] = this.screenToWorld(sx, sy);
+  /** Пересечение экранного луча `(sx, sy)` с плоскостью атласа на высоте `planeY` → `[ax, ay]`. */
+  screenToAtlas(sx, sy, planeY = 0) {
+    const [wx, wz] = this.screenToWorld(sx, sy, planeY);
     return [wx + this.cw * 0.5, wz + this.ch * 0.5];
   }
 
@@ -316,10 +321,11 @@ export class HololithCamera {
   }
 
   /** Мгновенно выставить параметры камеры (без анимации). */
-  jumpTo({ tx, tz, dist, yaw, pitch }) {
+  jumpTo({ tx, ty, tz, dist, yaw, pitch }) {
     this.cancelFly();
     this.stopMomentum();
     if (Number.isFinite(tx)) this.tx = tx;
+    if (Number.isFinite(ty)) this.ty = ty;
     if (Number.isFinite(tz)) this.tz = tz;
     if (Number.isFinite(dist)) this.dist = dist;
     if (Number.isFinite(yaw)) this.yaw = yaw;
@@ -332,13 +338,14 @@ export class HololithCamera {
   animateTo(target, ms = 360) {
     this.cancelFly();
     this.stopMomentum();
-    const from = { tx: this.tx, tz: this.tz, dist: this.dist, yaw: this.yaw, pitch: this.pitch };
+    const from = { tx: this.tx, ty: this.ty, tz: this.tz, dist: this.dist, yaw: this.yaw, pitch: this.pitch };
     const to = {
       tx: Number.isFinite(target.tx) ? target.tx : from.tx,
+      ty: Number.isFinite(target.ty) ? target.ty : from.ty,
       tz: Number.isFinite(target.tz) ? target.tz : from.tz,
       dist: Number.isFinite(target.dist) ? clamp(target.dist, this.minDist, this.maxDist) : from.dist,
       yaw: Number.isFinite(target.yaw) ? target.yaw : from.yaw,
-      pitch: Number.isFinite(target.pitch) ? clamp(target.pitch, MIN_PITCH, MAX_PITCH) : from.pitch
+      pitch: Number.isFinite(target.pitch) ? clamp(target.pitch, this.minPitch, this.maxPitch) : from.pitch
     };
     this.targetDist = to.dist;
     // Кратчайший угловой путь для yaw
@@ -407,7 +414,7 @@ export class HololithCamera {
     this.cancelFly();
     this.zoomAnchor = null;
     this.yaw -= dx * 0.0052;
-    this.pitch = clamp(this.pitch + dy * 0.0046, MIN_PITCH, MAX_PITCH);
+    this.pitch = clamp(this.pitch + dy * 0.0046, this.minPitch, this.maxPitch);
     this.yawVel = clamp(-dx * 0.015, -0.45, 0.45);
     this.pitchVel = clamp(dy * 0.012, -0.35, 0.35);
     this.updateMatrices();
@@ -466,6 +473,7 @@ export class HololithCamera {
       const e = easeInOutCubic(t);
       const { from, to } = this.fly;
       this.tx = from.tx + (to.tx - from.tx) * e;
+      this.ty = from.ty + (to.ty - from.ty) * e;
       this.tz = from.tz + (to.tz - from.tz) * e;
       this.dist = from.dist + (to.dist - from.dist) * e;
       this.targetDist = this.dist;
@@ -509,9 +517,10 @@ export class HololithCamera {
             this.tz += corrZ * sc;
           }
         } else if (zoomingOut) {
-          // Мягко подтягиваем камеру к центру сектора по мере отдаления
+          // Мягко подтягиваем камеру к центру сектора/сферы по мере отдаления
           const pull = Math.min(0.24, (nextDist - prevDist) / Math.max(200, this.maxDist - prevDist + 240));
           this.tx *= (1 - pull);
+          this.ty *= (1 - pull);
           this.tz *= (1 - pull);
         }
         this.zoomVel = (this.targetDist - this.dist) / Math.max(1, this.dist);
@@ -539,7 +548,7 @@ export class HololithCamera {
     // Мягкое затухание орбиты
     if (Math.abs(this.yawVel) > 1e-4 || Math.abs(this.pitchVel) > 1e-4) {
       this.yaw += this.yawVel * dt * 4.2;
-      this.pitch = clamp(this.pitch + this.pitchVel * dt * 4.2, MIN_PITCH, MAX_PITCH);
+      this.pitch = clamp(this.pitch + this.pitchVel * dt * 4.2, this.minPitch, this.maxPitch);
       const damp = Math.pow(0.0008, dt);
       this.yawVel *= damp;
       this.pitchVel *= damp;

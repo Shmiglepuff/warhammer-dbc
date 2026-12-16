@@ -355,6 +355,7 @@ export function hudData(actor) {
     value: engCtx.value, max: engCtx.max,
     noCounter: Boolean(engCtx.noCounter),
     isSigillite: Boolean(engCtx.isSigillite),
+    isEcclesiarchyEmblem: Boolean(engCtx.isEcclesiarchyEmblem),
     uid: engCtx.uid,
     pct: engCtx.pct,
     fillY: engCtx.fillY,
@@ -370,7 +371,7 @@ export function hudData(actor) {
     spends: engCtx.spends.map(s => ({ idx: s.i, name: s.badge ? `${s.name} [${s.badge}]` : s.name, text: s.tooltip || s.text, cost: s.cost, dis: s.dis }))
   }));
   const loyalEng = engList[0] || null;
-  const faithActions = prayers.length + miracles.length + engList.reduce((acc, e) => acc + e.spends.length + (e.isSigillite ? 1 : 0), 0);
+  const faithActions = prayers.length + miracles.length + engList.reduce((acc, e) => acc + e.spends.length + ((e.isSigillite || e.isEcclesiarchyEmblem) ? 1 : 0), 0);
   const countedEngs = engList.filter(e => !e.noCounter);
   const engBadge = countedEngs.length > 1
     ? countedEngs.map(e => e.value).join("·")

@@ -16,6 +16,7 @@ import {
   getLiveProtectorate, getProtectorateState, saveProtectorateState, invalidateProtectorateCache
 } from "./store.mjs";
 import {
+  adjustDaysInCycle, setDaysInCycle, setTrackTravelDays,
   executeProtectorateCycle, rollbackProtectorateCycle,
   clearProtectorateHistory, deleteProtectorateHistoryEntry,
   enqueueBuild, upgradeColonyTier, pacifyWorld,
@@ -71,6 +72,23 @@ export async function handleProtectorateAction(act, btn, D, hooks) {
       const n = await syncProfitFactorToActors(snap.pf.effective);
       ui.notifications.info(n ? `ФП (${snap.pf.effective}) синхронизирован на ${n} лист(а) Вольных Торговцев.` : `ФП уже актуален (${snap.pf.effective}).`);
       return;
+    }
+
+    case "days-delta": {
+      if (!game.user.isGM) return;
+      await adjustDaysInCycle(Number(btn.dataset.d) || 0);
+      render(); return;
+    }
+
+    case "toggle-travel-days": {
+      if (!game.user.isGM) return;
+      const st = getProtectorateState();
+      const next = !st.trackTravelDays;
+      await setTrackTravelDays(next);
+      ui.notifications?.info(next
+        ? "Учёт дней перелётов в Протекторате включён (межпланетные и варп-перелёты)."
+        : "Учёт дней перелётов в Протекторате отключён (дни цикла меняются вручную).");
+      render(); return;
     }
 
     case "toggle-sandbox": {
@@ -756,6 +774,11 @@ export async function handleProtectorateAction(act, btn, D, hooks) {
 export async function handleProtectorateFieldChange(target, render) {
   const path = target.dataset.pfield;
   if (path && game.user.isGM) {
+    if (path === "cycle.daysInCycle") {
+      await setDaysInCycle(Number(target.value));
+      render();
+      return true;
+    }
     const st = getProtectorateState();
     const [sec, key] = path.split(".");
     if (sec === "warrant" && key) {

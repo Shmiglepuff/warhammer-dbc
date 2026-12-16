@@ -98,6 +98,211 @@ function wrapTextareaSelection(ta, page, pre, post, placeholder = "текст") 
   ta.setSelectionRange?.(caretStart, caretEnd);
 }
 
+function openAnchoredMenu(app, { anchorEl = null, clientX = 0, clientY = 0, rowEl = null, compact = false, entries = [] } = {}) {
+  const toggleKey = rowEl ? `${rowEl.dataset.folderrow ? "f" : "p"}:${rowEl.dataset.folderrow || rowEl.dataset.pagerow || ""}` : "";
+  if (toggleKey && app._activeCtxMenuKey === toggleKey && typeof app._closeBodyMenu === "function") {
+    app._closeBodyMenu();
+    return;
+  }
+  app._closeBodyMenu?.();
+  document.querySelectorAll(".cog-ctxmenu").forEach(n => n.remove());
+  const menu = document.createElement("div");
+  menu.className = compact ? "cog-ctxmenu is-compact" : "cog-ctxmenu";
+  let timer = null;
+  const cleanup = () => {
+    if (timer) { clearTimeout(timer); timer = null; }
+    menu.remove();
+    rowEl?.classList.remove("is-menu-open");
+    document.removeEventListener("mousedown", onOutside);
+    document.removeEventListener("keydown", onKey);
+    if (app._closeBodyMenu === cleanup) {
+      app._closeBodyMenu = null;
+      app._activeCtxMenuKey = "";
+    }
+  };
+  const onOutside = e2 => {
+    if (menu.contains(e2.target)) return;
+    if (anchorEl && anchorEl.contains(e2.target)) return;
+    cleanup();
+  };
+  const onKey = e2 => {
+    if (e2.key === "Escape") { e2.stopPropagation(); cleanup(); }
+  };
+  app._closeBodyMenu = cleanup;
+  app._activeCtxMenuKey = toggleKey;
+  rowEl?.classList.add("is-menu-open");
+
+  for (const ent of entries) {
+    if (!ent) continue;
+    if (ent.sep) {
+      const sep = document.createElement("div");
+      sep.className = "cog-ctxsep";
+      menu.appendChild(sep);
+      continue;
+    }
+    const b = document.createElement("div");
+    b.className = "cog-ctxitem"
+      + (ent.disabled ? " disabled" : "")
+      + (ent.danger ? " danger" : "");
+    if (ent.icon) {
+      const ic = document.createElement("i");
+      ic.className = `fa-solid ${ent.icon}`;
+      ic.setAttribute("aria-hidden", "true");
+      b.appendChild(ic);
+    }
+    const sp = document.createElement("span");
+    sp.textContent = ent.label;
+    b.appendChild(sp);
+    if (!ent.disabled && typeof ent.onClick === "function") {
+      b.addEventListener("mousedown", ie => {
+        ie.preventDefault();
+        ie.stopPropagation();
+        cleanup();
+        ent.onClick();
+      });
+    }
+    menu.appendChild(b);
+  }
+
+  let left = clientX;
+  let top = clientY;
+  if (anchorEl) {
+    const ar = anchorEl.getBoundingClientRect();
+    left = ar.right + 4;
+    top = ar.top - 2;
+  }
+  menu.style.left = `${left}px`;
+  menu.style.top = `${top}px`;
+  document.body.appendChild(menu);
+  const r = menu.getBoundingClientRect();
+  if (r.right > window.innerWidth - 6) {
+    const fallbackX = anchorEl ? (anchorEl.getBoundingClientRect().left - r.width - 4) : (window.innerWidth - r.width - 6);
+    menu.style.left = `${Math.max(6, fallbackX)}px`;
+  }
+  if (r.bottom > window.innerHeight - 6) {
+    menu.style.top = `${Math.max(6, window.innerHeight - r.height - 6)}px`;
+  }
+  timer = setTimeout(() => {
+    timer = null;
+    document.addEventListener("mousedown", onOutside);
+    document.addEventListener("keydown", onKey);
+  }, 0);
+}
+
+export function showFolderContextMenu(app, rowEl, opts, rerender) {
+  const d = app.draft;
+  const fid = rowEl?.dataset?.folderrow || "";
+  const f = (d?.folders || []).find(x => x.id === fid);
+  if (!d || !f) return;
+  const canAddSub = rowEl.dataset.canAddsub === "1";
+  const isFirst = rowEl.dataset.isFirst === "1";
+  const isLast = rowEl.dataset.isLast === "1";
+
+  const entries = [
+    {
+      icon: "fa-file-circle-plus",
+      label: "Новая страница в папке",
+      onClick: () => {
+        const p = newPage("Новая страница", f.id);
+        d.pages.push(p);
+        expandFolderChain(app, d, f.id);
+        app.selectedPageId = p.id;
+        rerender();
+      }
+    },
+    canAddSub ? {
+      icon: "fa-folder-plus",
+      label: "Создать подпапку",
+      onClick: () => openFolderDialog(app, { mode: "create", defaultParentId: f.id })
+    } : null,
+    {
+      icon: "fa-pen",
+      label: "Настроить / переименовать…",
+      onClick: () => openFolderDialog(app, { mode: "edit", folder: f })
+    },
+    { sep: true },
+    {
+      icon: "fa-chevron-up",
+      label: "Переместить выше",
+      disabled: isFirst,
+      onClick: () => { if (moveFolderInParent(d, f.id, -1)) rerender(); }
+    },
+    {
+      icon: "fa-chevron-down",
+      label: "Переместить ниже",
+      disabled: isLast,
+      onClick: () => { if (moveFolderInParent(d, f.id, +1)) rerender(); }
+    },
+    { sep: true },
+    {
+      icon: "fa-trash",
+      label: "Удалить папку",
+      danger: true,
+      onClick: async () => {
+        const ok = await foundry.applications.api.DialogV2.confirm({
+          classes: ["warhammer-dbc", "wh-holo"],
+          window: { title: "Удалить папку?" },
+          content: `<p>Удалить папку «<b>${esc(f.name)}</b>»? Все страницы и подпапки внутри перенесутся на уровень выше.</p>`,
+          rejectClose: false
+        });
+        if (!ok || !app.rendered || !app.draft) return;
+        app._collapsedFolders?.delete?.(f.id);
+        deletePageFolder(app.draft, f.id);
+        rerender();
+      }
+    }
+  ];
+  openAnchoredMenu(app, { ...opts, rowEl, compact: true, entries });
+}
+
+export function showPageContextMenu(app, rowEl, opts, rerender) {
+  const d = app.draft;
+  const pid = rowEl?.dataset?.pagerow || "";
+  const p = (d?.pages || []).find(x => x.id === pid);
+  if (!d || !p) return;
+  const isStart = rowEl.dataset.isStart === "1" || d.startPage === p.id;
+  const isFirst = rowEl.dataset.isFirst === "1";
+  const isLast = rowEl.dataset.isLast === "1";
+  const canDelete = (d.pages || []).length > 1;
+
+  const entries = [
+    {
+      icon: "fa-star",
+      label: isStart ? "Стартовая страница" : "Сделать стартовой",
+      disabled: isStart,
+      onClick: () => { d.startPage = p.id; rerender(); }
+    },
+    { sep: true },
+    {
+      icon: "fa-chevron-up",
+      label: "Переместить выше",
+      disabled: isFirst,
+      onClick: () => { if (movePageInFolder(d, p.id, -1)) rerender(); }
+    },
+    {
+      icon: "fa-chevron-down",
+      label: "Переместить ниже",
+      disabled: isLast,
+      onClick: () => { if (movePageInFolder(d, p.id, +1)) rerender(); }
+    },
+    { sep: true },
+    {
+      icon: "fa-trash",
+      label: "Удалить страницу",
+      danger: true,
+      disabled: !canDelete,
+      onClick: () => {
+        if ((d.pages || []).length <= 1) return;
+        d.pages = d.pages.filter(x => x.id !== p.id);
+        if (d.startPage === p.id) d.startPage = d.pages[0].id;
+        if (app.selectedPageId === p.id) app.selectedPageId = d.pages[0].id;
+        rerender();
+      }
+    }
+  ];
+  openAnchoredMenu(app, { ...opts, rowEl, compact: true, entries });
+}
+
 export function showBodyContextMenu(app, ev, el) {
   const ta = el.querySelector("[name=page-body]");
   if (!ta) return;
@@ -333,38 +538,27 @@ export function wireEditListeners(app, el, rerender) {
     const curPage = app._page(d, app.selectedPageId);
     openFolderDialog(app, { mode: "create", defaultParentId: curPage?.folderId || "" });
   });
-  el.querySelectorAll("[data-addsub]").forEach(b => b.addEventListener("click", ev => {
+  el.querySelectorAll("[data-folder-menu]").forEach(b => b.addEventListener("click", ev => {
+    ev.preventDefault();
     ev.stopPropagation();
-    openFolderDialog(app, { mode: "create", defaultParentId: b.dataset.addsub || "" });
+    const rowEl = b.closest(".cge-folderitem");
+    if (rowEl) showFolderContextMenu(app, rowEl, { anchorEl: b }, rerender);
   }));
-  el.querySelectorAll("[data-renfolder]").forEach(b => b.addEventListener("click", ev => {
+  el.querySelectorAll(".cge-folderitem").forEach(rowEl => rowEl.addEventListener("contextmenu", ev => {
+    ev.preventDefault();
     ev.stopPropagation();
-    const f = (d.folders || []).find(x => x.id === b.dataset.renfolder);
-    if (f) openFolderDialog(app, { mode: "edit", folder: f });
+    showFolderContextMenu(app, rowEl, { clientX: ev.clientX, clientY: ev.clientY }, rerender);
   }));
-  el.querySelectorAll("[data-delfolder]").forEach(b => b.addEventListener("click", async ev => {
+  el.querySelectorAll("[data-page-menu]").forEach(b => b.addEventListener("click", ev => {
+    ev.preventDefault();
     ev.stopPropagation();
-    const f = (d.folders || []).find(x => x.id === b.dataset.delfolder);
-    if (!f) return;
-    const ok = await foundry.applications.api.DialogV2.confirm({
-      classes: ["warhammer-dbc", "wh-holo"],
-      window: { title: "Удалить папку?" },
-      content: `<p>Удалить папку «<b>${esc(f.name)}</b>»? Все страницы и подпапки внутри перенесутся на уровень выше.</p>`,
-      rejectClose: false
-    });
-    if (!ok || !app.rendered || !app.draft) return;
-    app._collapsedFolders?.delete?.(f.id);
-    deletePageFolder(app.draft, f.id);
-    rerender();
+    const rowEl = b.closest(".cge-pageitem");
+    if (rowEl) showPageContextMenu(app, rowEl, { anchorEl: b }, rerender);
   }));
-  el.querySelectorAll("[data-addpage-in]").forEach(b => b.addEventListener("click", ev => {
+  el.querySelectorAll(".cge-pageitem").forEach(rowEl => rowEl.addEventListener("contextmenu", ev => {
+    ev.preventDefault();
     ev.stopPropagation();
-    const fid = b.dataset.addpageIn || "";
-    const p = newPage("Новая страница", fid);
-    d.pages.push(p);
-    expandFolderChain(app, d, fid);
-    app.selectedPageId = p.id;
-    rerender();
+    showPageContextMenu(app, rowEl, { clientX: ev.clientX, clientY: ev.clientY }, rerender);
   }));
   el.querySelector("[data-act=addpage]")?.addEventListener("click", () => {
     const curPage = app._page(d, app.selectedPageId);
@@ -544,16 +738,6 @@ export function wireEditListeners(app, el, rerender) {
       }
     });
   }
-  const movePage = (id, dir) => {
-    if (movePageInFolder(d, id, dir)) rerender();
-  };
-  el.querySelectorAll("[data-moveup]").forEach(b => b.addEventListener("click", ev => { ev.stopPropagation(); movePage(b.dataset.moveup, -1); }));
-  el.querySelectorAll("[data-movedown]").forEach(b => b.addEventListener("click", ev => { ev.stopPropagation(); movePage(b.dataset.movedown, +1); }));
-  const moveFolder = (id, dir) => {
-    if (moveFolderInParent(d, id, dir)) rerender();
-  };
-  el.querySelectorAll("[data-movefolder-up]").forEach(b => b.addEventListener("click", ev => { ev.stopPropagation(); moveFolder(b.dataset.movefolderUp, -1); }));
-  el.querySelectorAll("[data-movefolder-down]").forEach(b => b.addEventListener("click", ev => { ev.stopPropagation(); moveFolder(b.dataset.movefolderDown, +1); }));
   el.querySelector("[data-act=setstart]")?.addEventListener("click", () => {
     if (app.selectedPageId) { d.startPage = app.selectedPageId; rerender(); }
   });

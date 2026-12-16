@@ -129,6 +129,7 @@
 
 @container (max-width: 720px) {
   .wh-cog .pgx-main, .wh-cog .pgx-nav .pgx-main { grid-template-columns: 32px minmax(110px, 1fr) auto minmax(50px, auto) 28px auto; }
+  .wh-cog .pgx-nav .pgx-main > .pgx-meta { grid-column: 2 / -1; grid-row: 2; padding-top: 2px; }
   .wh-cog .pgx-main.pgx-psy-main { grid-template-columns: 32px minmax(110px, 1fr) auto minmax(52px, auto) 28px auto; }
   .wh-cog .pgx-tech .pgx-main { grid-template-columns: 32px minmax(110px, 1fr) auto minmax(52px, auto) auto auto; }
   .wh-cog .pgx-xp { display: none; }

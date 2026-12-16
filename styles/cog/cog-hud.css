@@ -233,10 +233,13 @@ html.wh-theme-drukhari .whx-bar {
   --hud-btn-rim: rgba(140, 154, 179, 0.36);
 }
 html.wh-theme-drukhari .whx-bar .whx-btn,
-html.wh-theme-drukhari .whx-bar .whx-tab,
 html.wh-theme-drukhari .whx-bar .whx-pill {
   border-radius: 0;
   clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+}
+html.wh-theme-drukhari .whx-bar .whx-tab {
+  border-radius: 0;
+  clip-path: none;
 }
 html.wh-theme-drukhari .whx-bar .whx-btn:hover {
   border-color: rgba(150, 238, 38, 0.72);
@@ -265,10 +268,13 @@ html.wh-theme-haemonculi .whx-bar {
   --hud-btn-rim: rgba(203, 189, 168, 0.38);
 }
 html.wh-theme-haemonculi .whx-bar .whx-btn,
-html.wh-theme-haemonculi .whx-bar .whx-tab,
 html.wh-theme-haemonculi .whx-bar .whx-pill {
   border-radius: 0;
   clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+}
+html.wh-theme-haemonculi .whx-bar .whx-tab {
+  border-radius: 0;
+  clip-path: none;
 }
 html.wh-theme-haemonculi .whx-bar .whx-btn:hover {
   border-color: rgba(220, 42, 77, 0.74);
@@ -1150,6 +1156,12 @@ html.wh-theme-haemonculi .whx-slot.hand-off b { color: #140a0c; }
   transition: background 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
 }
 .whx-tabs > .whx-tab:last-child:nth-child(odd) { grid-column: 1 / -1; }
+/* Компактный режим при 5+ / 7+ модулях в правом крыле (псайкер + тех + вера + эффекты) */
+.whx-tabs:has(> .whx-tab:nth-child(5)) { gap: 2px; }
+.whx-tabs:has(> .whx-tab:nth-child(5)) .whx-tab { height: 19px; font-size: 10px; padding: 0 4px; }
+.whx-tabs:has(> .whx-tab:nth-child(7)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.whx-tabs:has(> .whx-tab:nth-child(7)) .whx-tab { height: 18px; font-size: 9.5px; padding: 0 3px; gap: 2px; }
+.whx-tabs:has(> .whx-tab:nth-child(7)) > .whx-tab:last-child:nth-child(odd) { grid-column: auto; }
 .whx-tab b { font: 700 10px/1 var(--f-data); color: var(--hud-num); }
 .whx-tab.psy b { color: #d6bff7; }
 .whx-tab.tech b { color: var(--hud-ranged); }
@@ -1182,7 +1194,7 @@ html.wh-theme-haemonculi .whx-slot.hand-off b { color: #140a0c; }
 /* Нижняя полочка правого крыла: Снаряжение + Макросы */
 .whx-w-foot {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1.24fr 1fr;
   gap: 3px;
   padding-top: 2px;
 }
@@ -1225,10 +1237,11 @@ html.wh-theme-haemonculi .whx-stance,
 html.wh-theme-haemonculi .whx-shield,
 html.wh-theme-haemonculi .whx-foot-btn { height: 20px; }
 html.wh-theme-haemonculi .whx-tab { height: 22px; }
+html.wh-theme-haemonculi .whx-tabs:has(> .whx-tab:nth-child(5)) .whx-tab { height: 18px; }
 html.wh-theme-haemonculi .whx-slot,
 html.wh-theme-haemonculi .whx-unarmed a,
-html.wh-theme-haemonculi .whx-rack-gear { width: 21px; height: 21px; flex-basis: 21px; }
-html.wh-theme-haemonculi .whx-slot img.whx-art-ico { width: 17px; height: 17px; }
+html.wh-theme-haemonculi .whx-rack-gear { width: 20px; height: 20px; flex-basis: 20px; }
+html.wh-theme-haemonculi .whx-slot img.whx-art-ico { width: 16px; height: 16px; }
 html.wh-theme-haemonculi .whx-socket { top: 33.9%; width: 5.8%; height: 19.3%; }
 html.wh-theme-haemonculi .whx-socket.is-main { left: 35.6%; }
 html.wh-theme-haemonculi .whx-socket.is-off  { left: 58.5%; }
@@ -1256,6 +1269,7 @@ html.wh-theme-drukhari .whx-stance,
 html.wh-theme-drukhari .whx-shield,
 html.wh-theme-drukhari .whx-foot-btn { height: 20px; }
 html.wh-theme-drukhari .whx-tab { height: 21px; }
+html.wh-theme-drukhari .whx-tabs:has(> .whx-tab:nth-child(5)) .whx-tab { height: 17px; }
 html.wh-theme-drukhari .whx-slot,
 html.wh-theme-drukhari .whx-unarmed a,
 html.wh-theme-drukhari .whx-rack-gear { width: 20px; height: 20px; flex-basis: 20px; }
@@ -1507,6 +1521,12 @@ html.wh-theme-haemonculi .whx-wpn-hbtn.is-main.on { color: #ffffff; }
   color: var(--hud-ink-hi); font: 700 10.5px/1 var(--f-data);
 }
 .whx-sig-act:hover { border-color: var(--cs-acc-hi, var(--brass-hi)); background: color-mix(in srgb, var(--cs-acc, var(--hud-ranged)) 32%, var(--cs-bg-1, #0c1210)); color: #ffffff; }
+.whx-sig-pill.is-eccl { border-color: color-mix(in srgb, var(--cs-rim-hi, #f0d48a) 52%, transparent); background: linear-gradient(90deg, color-mix(in srgb, var(--cs-rim, #c49c4e) 18%, var(--cs-bg-0, #060908)), var(--cs-well, rgba(4, 7, 7, 0.86))); }
+.whx-sig-pill.is-eccl .whx-sig-seal { color: var(--cs-rim-hi, #f0d48a); }
+.whx-sig-pill.is-eccl .whx-sig-act { border-color: color-mix(in srgb, var(--cs-rim-hi, #f0d48a) 44%, transparent); background: color-mix(in srgb, var(--cs-rim, #c49c4e) 18%, var(--cs-bg-0, #060908)); color: var(--cs-rim-hi, #f0d48a); }
+.whx-sig-pill.is-eccl .whx-sig-act:hover { border-color: var(--cs-rim-hi, #f0d48a); background: color-mix(in srgb, var(--cs-rim, #c49c4e) 32%, var(--cs-bg-1, #0c1210)); color: #ffffff; }
+.whx-eccl-empty { fill: color-mix(in srgb, var(--cs-bg-1, #0c1210) 76%, var(--cs-rim, #c49c4e)); }
+.whx-eccl-fill { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--cs-rim-hi, #f0d48a) 62%, transparent)); }
 .whx-pow--purify      { --dc: color-mix(in srgb, var(--hud-ranged) 68%, #98d8f5); }
 .whx-pow--nl-terror   { --dc: var(--hud-danger); }
 .whx-pow--nl-spend    { --dc: var(--warn); }

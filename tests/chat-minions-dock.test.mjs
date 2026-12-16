@@ -601,8 +601,9 @@ test("Rogue Trader UI assets exist and Scene Dock uses euphonic 'АУСПЕКС 
   assert.ok(!/<line\b[^>]*x1="32"\s+y1="9\.5"/i.test(chatJs), "Chat dial SVG must not draw radial needle tick line");
   assert.ok(chatJs.includes("wh-vx-dial-rim"), "Chat dial SVG should render glowing rim ring");
   assert.ok(
-    /\.wh-sd-aus-gear:hover\s*>\s*i\s*\{[^}]*rotate\(/i.test(navCss) && !/\.wh-sd-aus-gear:hover\s*\{[^}]*rotate\(/i.test(navCss),
-    "Scene Dock gear button must rotate only its inner <i> icon, not the entire square frame"
+    !/\.wh-sd-aus-gear:hover(?:\s*>\s*i)?\s*\{[^}]*rotate\(/i.test(navCss)
+      && /\.wh-sd-aus-gear\s*\{[^}]*display:\s*inline-flex;[^}]*align-items:\s*center;[^}]*justify-content:\s*center/is.test(navCss),
+    "Scene Dock gear button must stay centered without rotation animation"
   );
   assert.ok(!chatCss.includes(".wh-vx-pips"), "Chat CSS should have dead pips rules removed");
   assert.ok(!chatCss.includes(".wh-vx-scale"), "Chat CSS should have dead scale slider rules removed");

@@ -151,6 +151,13 @@ export function purgeActorFromEnvelope(raw, actorId, actorType) {
         slot.plan = null;
         changed = true;
       }
+      if (slot.webway && Array.isArray(slot.webway.nodes)) {
+        for (const wn of slot.webway.nodes) {
+          if (!wn || typeof wn !== "object") continue;
+          if (wn.linkedSystemId === actorId) { wn.linkedSystemId = ""; wn.linkedBodyId = ""; changed = true; }
+          if (wn.pocketSystemId === actorId) { wn.pocketSystemId = ""; changed = true; }
+        }
+      }
     } else if (actorType === "ship") {
       if (slot.ships && actorId in slot.ships) { delete slot.ships[actorId]; changed = true; }
       if (slot.plan?.ship === actorId) { slot.plan = null; changed = true; }

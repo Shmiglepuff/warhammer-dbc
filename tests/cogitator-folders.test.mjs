@@ -140,16 +140,22 @@ test("Защита от циклов, лимит глубины, переста�
   assert.equal(pB1.folderId, fA.id, "Страница B1 перешла к родителю A");
 });
 
-test("Интеграция: cogitator.hbs (<300 LOC), console.mjs и authoring.mjs поддерживают папки и подпапки", () => {
+test("Интеграция: cogitator.hbs (<300 LOC), console.mjs и authoring.mjs поддерживают папки, подпапки и компактное меню действий", () => {
   const hbs = readFileSync(path.join(ROOT, "templates/apps/cogitator.hbs"), "utf8");
   const auth = readFileSync(path.join(ROOT, "module/apps/cogitator/authoring.mjs"), "utf8");
   const cons = readFileSync(path.join(ROOT, "module/apps/cogitator/console.mjs"), "utf8");
+  const css = readFileSync(path.join(ROOT, "styles/cog/cog-cogitator-reliquary.css"), "utf8");
 
   assert.ok(hbs.split(/\r?\n/).length < 300, `cogitator.hbs обязан быть < 300 строк (сейчас ${hbs.split(/\r?\n/).length})`);
-  assert.ok(hbs.includes("data-act=\"addfolder\""), "Кнопка создания папки в сайдбаре");
-  assert.ok(hbs.includes("data-addsub="), "Кнопка создания подпапки");
+  assert.ok(hbs.includes('data-act="addfolder"'), "Кнопка создания папки в сайдбаре");
+  assert.ok(hbs.includes("data-folder-menu=") && hbs.includes("data-can-addsub="), "Компактная кнопка ⋯ меню папки с поддержкой подпапок");
+  assert.ok(hbs.includes("data-page-menu="), "Компактная кнопка ⋯ меню страницы");
+  assert.equal(hbs.includes("cge-factions"), false, "Строка папки не должна быть перегружена 6 inline-кнопками, сжимающими название");
   assert.ok(hbs.includes("data-drop-folder="), "Drag-and-drop зоны папок и корня");
   assert.ok(hbs.includes('name="page-folder"'), "Селект выбора папки страницы");
+  assert.ok(auth.includes("showFolderContextMenu") && auth.includes("showPageContextMenu"), "Контекстные меню папки и страницы в authoring.mjs");
+  assert.ok(auth.includes("Создать подпапку") && auth.includes("Новая страница в папке"), "Все действия папки доступны в контекстном меню");
   assert.ok(auth.includes("openFolderDialog") && auth.includes("reparentFolder"), "Диалог папок и drag-drop в authoring.mjs");
   assert.ok(cons.includes("buildPageTreeRows") && cons.includes("normalizePageFolders"), "Дерево и нормализация в console.mjs");
+  assert.ok(css.includes(".cge-rowmenu") && css.includes("position: absolute"), "Кнопка ⋯ накладывается при наведении и не отнимает ширину у названия");
 });

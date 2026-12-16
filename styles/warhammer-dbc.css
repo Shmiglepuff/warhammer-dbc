@@ -113,6 +113,7 @@
 @import url("cog/cog-craft-reliquary.css");
 @import url("cog/cog-cogitator-reliquary.css");
 @import url("cog/cog-chat-vox.css");
+@import url("cog/cog-languages.css");
 @import url("cog/cog-scene-nexus.css");
 @import url("cog/cog-dialogs-rt.css");
 @import url("ui/system-settings.css");
@@ -121,6 +122,7 @@
 @import url("cogitator-motion.css");
 @import url("sector-polish.css");
 @import url("cog/cog-sector-reliquary.css");
+@import url("cog/cog-webway.css");
 @import url("cog/cog-relations.css");
 @import url("cog/cog-trade.css");
 @import url("cog/cog-libraries.css");

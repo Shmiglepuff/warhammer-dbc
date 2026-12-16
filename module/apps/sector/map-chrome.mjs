@@ -16,6 +16,7 @@ import { undoCount, redoCount } from "./editor-shapes.mjs";
 import { sysToolHint } from "./system-editor.mjs";
 import { collectLocalObjectEntries } from "./archive-index.mjs";
 import { isHoloAudioEnabled } from "./holo-audio.mjs";
+import { isWebwayTabVisible } from "./webway-tab.mjs";
 
 const LAYER_OPTS = [
   ["routes",     "Варп-маршруты",    "fa-route"],
@@ -43,11 +44,14 @@ export function renderOverlays() {
   const audioOn = isHoloAudioEnabled();
   const audioBtn = `<a class="sx-ov-btn sx-audio-btn ${audioOn ? "on" : ""}" data-act="holo-audio-toggle" data-tooltip="${audioOn ? "Выключить фоновый звук мостика" : "Включить атмосферный звук Когитатора мостика"}"><i class="fa-solid ${audioOn ? "fa-volume-high" : "fa-volume-xmark"}"></i></a>`;
   if (D.layer === "system") {
+    const wwBack = D.returnTab === "webway"
+      ? `<a class="sx-ov-btn sx-tab-webway active" data-act="sys-exit" data-tooltip="Вернуться из Карманного измерения в Атлас Паутины (Esc)"><i class="fa-solid fa-dharmachakra"></i><span>← В Паутину</span></a>`
+      : "";
     const baseBtns = isGM
       ? `<a class="sx-ov-btn" data-act="sys-open-generator" data-tooltip="Открыть Астрокартографический конструктор (плотность, точное число планет, газовые гиганты, миры)"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Конструктор</span></a>`
         + `<a class="sx-ov-btn sx-ov-edit ${D.edit ? "on" : ""}" data-act="edit-mode" data-tooltip="${D.edit ? "Закончить редактирование системы" : "Открыть панель редактора системы справа (планеты, звёзды, спутники по ЛКМ)"}"><i class="fa-solid ${D.edit ? "fa-check" : "fa-pen-ruler"}"></i><span>${D.edit ? "Готово" : "Редактор системы"}</span></a>`
       : "";
-    return baseBtns + audioBtn;
+    return wwBack + baseBtns + audioBtn;
   }
   const protOn = isProtectorateEnabled();
   const OVS = [
@@ -120,6 +124,7 @@ export function renderHead(ctx) {
       <datalist id="sx-sys-list">${systems.map(s => `<option value="${esc(s.name)}">`).join("")}${collectLocalObjectEntries(systems, { isGM: !!game.user?.isGM }).map(b => `<option value="${esc(b.name)}" label="${esc(b.roleLabel)}">`).join("")}</datalist></div>
     <nav class="sx-tabs">
       <a class="${D.tab === "map" ? "active" : ""}" data-tab="map"><i class="fa-solid fa-map"></i>Карта</a>
+      ${isWebwayTabVisible(A) ? `<a class="sx-tab-webway ${D.tab === "webway" ? "active" : ""}" data-tab="webway" data-tooltip="Атлас и Генератор Паутины Древних"><i class="fa-solid fa-dharmachakra"></i>Паутина</a>` : ""}
       ${protOn ? `<a class="${D.tab === "prot" ? "active" : ""}" data-tab="prot"><i class="fa-solid fa-crown"></i>Протекторат</a>` : ""}
     </nav>
     ${D.tab === "prot" ? (() => {

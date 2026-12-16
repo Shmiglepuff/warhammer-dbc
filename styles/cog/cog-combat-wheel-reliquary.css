@@ -234,7 +234,8 @@
   filter: brightness(1.2) drop-shadow(0 0 6px var(--rt-acc-glow, rgba(91, 240, 168, 0.45)));
 }
 :is(#combat, #combat-popout, .combat-sidebar) .whc-bar {
-  height: 7px !important;
+  box-sizing: border-box !important;
+  height: 10px !important;
   border: 2px solid transparent !important;
   border-radius: 0 !important;
   border-image: url("../../assets/rogue-trader/sheet/cs-bar-track.webp") 18 28 18 28 fill / 2px 4px stretch !important;

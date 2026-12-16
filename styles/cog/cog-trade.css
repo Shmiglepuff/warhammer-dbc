@@ -248,7 +248,7 @@
 .wh-trade .tx-meter-diff b { color: var(--cs-rim-hi, #f0d48a); font-family: var(--cs-f-num, "WH Jura", sans-serif); }
 
 .wh-trade .tx-meter {
-  position: relative; height: 14px; padding: 2px 5px;
+  box-sizing: border-box; position: relative; height: 16px; padding: 1px 4px;
   border: 3px solid transparent;
   border-image: url("../../assets/rogue-trader/sheet/cs-bar-track.webp") 22 44 22 44 fill / 3px 8px stretch;
   background: var(--cs-bg-0); overflow: hidden;

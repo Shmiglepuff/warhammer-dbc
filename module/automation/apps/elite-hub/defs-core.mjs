@@ -1,7 +1,105 @@
 // module/automation/apps/elite-hub/defs-core.mjs
-// Определения двигателей Core Pact Элитных Архетипов (Мейстер, Ревенант, Когитор).
+// Определения двигателей Core Pact Элитных Архетипов (Вампир, Мейстер, Ревенант, Когитор).
 
 export const DEFS_CORE = {
+  "Вампир": {
+    key: "Вампир",
+    slug: "vampire",
+    name: "Вампир",
+    subtitle: "Пакт Слаанеш · Жажда, Боевая Форма и Рабы Крови",
+    god: "Слаанеш",
+    theme: "slaanesh",
+    icon: "fa-solid fa-droplet",
+    matcher: /вампир|vampire/i,
+    hasStages: true,
+    maxStage: 5,
+    primaryCounter: "thirst",
+    stageCaps: {
+      maxThirst:      [6, 9, 12, 15, 18, 24],
+      thirstPerRound: [2, 3, 4, 5, 6, 7],
+      thirstAsInfamy: [2, 3, 3, 4, 4, 5],
+      maxUnnatural:   ["нет", "+2", "+2", "+3", "+3", "+4"],
+      psyRating:      ["нет", "нет", 3, 4, 5, 6]
+    },
+    capLabels: [
+      { key: "maxThirst",      label: "Макс. Жажды" },
+      { key: "thirstPerRound", label: "Жажда / Раунд" },
+      { key: "thirstAsInfamy", label: "Как ОБ / Раунд" },
+      { key: "maxUnnatural",   label: "Макс. Unnatural" },
+      { key: "psyRating",      label: "бPR (Слаанеш)" }
+    ],
+    counters: [
+      { key: "thirst", label: "Жажда", capKey: "maxThirst", defaultValue: 0, resetTo: "keep" }
+    ],
+    toggles: [
+      {
+        key: "combatForm",
+        label: "Боевая форма",
+        minStage: 2,
+        hint: "+10 S/T/A, Deadly Natural Weapons (3, Когти/Укус), Fear (1), Flyer (A.b×2). Стадия 3+: ещё +10 S/T/A и Natural Armour (+2). Стадия 4+: Daemonic Presence (10/10), Nimble (10)."
+      }
+    ],
+    lists: [
+      {
+        key: "bloodThralls",
+        label: "Рабы Крови (Стадия 3+)",
+        max: 8,
+        placeholder: "Имя Раба Крови (или возвышенного)..."
+      }
+    ],
+    spends: [
+      {
+        id: "thirst-as-infamy",
+        name: "Жажда как Очко Бесчестия",
+        counter: "thirst",
+        cost: 1,
+        minStage: 0,
+        text: "Потратить 1 Жажды как Очко Бесчестия (считая Cor 0–19; не выше лимита Жажды/ОБ за Раунд для текущей Стадии Пакта)."
+      },
+      {
+        id: "vampire-unnatural-boost",
+        name: "Усиление Unnatural S/T/A (+1) (Стадия 1)",
+        counter: "thirst",
+        cost: 1,
+        minStage: 1,
+        text: "Получить Unnatural S, T или A (+1) на 1 мин (Стадия 3: ¼Cor.b мин; Стадия 4+: Cor.b мин), складываясь до капа Стадии Пакта."
+      },
+      {
+        id: "enter-combat-form",
+        name: "Принять Боевую форму (Стадия 2)",
+        counter: "thirst",
+        cost: 3,
+        minStage: 2,
+        fx: { setToggle: { key: "combatForm", value: true } },
+        text: "За ментальное полудействие (3 Жажды) трансформироваться в боевую форму на Cor.b×10 мин (+10 S/T/A, Когти/Укус DNW 3, Fear 1, Flyer A.b×2)."
+      },
+      {
+        id: "vampire-psy-manifest",
+        name: "Манифестация за Жажду (Стадия 2)",
+        counter: "thirst",
+        cost: 1,
+        minStage: 2,
+        text: "Вложить Жажду в манифестацию психосилы (1 Жажда = 1 эPR, вплоть до бPR текущей Стадии; при большем эPR спишите доп. очки вручную)."
+      },
+      {
+        id: "vampire-thirst-reaction",
+        name: "Доп. Реакция за Жажду (Стадия 5)",
+        counter: "thirst",
+        cost: 1,
+        minStage: 5,
+        text: "Раз в Раунд потратить 1 Жажды вместо Реакции."
+      },
+      {
+        id: "vampire-thirst-half-action",
+        name: "Доп. Полудействие за Жажду (Стадия 5)",
+        counter: "thirst",
+        cost: 2,
+        minStage: 5,
+        text: "Раз за Ход потратить 2 Жажды и получить 1 полудействие (физическое действие, психосила Слаанеш или трансформация в боевую форму)."
+      }
+    ]
+  },
+
   "Мейстер": {
     key: "Мейстер",
     slug: "maester",

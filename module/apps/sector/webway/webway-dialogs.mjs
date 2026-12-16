@@ -1,0 +1,485 @@
+// module/apps/sector/webway/webway-dialogs.mjs
+// Диалоги Паутины: процедурный Генератор Сети, Генератор Особых Территорий,
+// создание уникальных Врат на карте сектора, генератор Карманной Звёздной Системы и карточки в чат.
+
+import { WhDialog } from "../../../helpers/dialog.mjs";
+import { esc } from "../../../helpers/html.mjs";
+import { STAR_CONFIGS, generateSystem } from "../../../constants/star-system.mjs";
+import { NS, atlasSize, rid } from "../state-storage.mjs";
+import {
+  WEBWAY_OWNERS, WEBWAY_STABILITY, SPECIAL_TERRITORY_ARCHETYPES,
+  generateSpecialTerritoryProfile
+} from "./webway-catalog.mjs";
+import {
+  WEBWAY_SCALE_PRESETS, scanSectorGateCandidates, generateWebwayNetwork
+} from "./webway-generator.mjs";
+import { makeWebwayId } from "./webway-model.mjs";
+
+/** Безопасное слияние двух сетей Паутины без коллизий ID (переименовывает совпадающие id с сохранением связей). */
+export function mergeWebwayNetworks(base, incoming) {
+  if (!base?.nodes?.length) return incoming;
+  if (!incoming?.nodes?.length) return base;
+  const usedN = new Set((base.nodes || []).map(n => n.id));
+  const usedE = new Set((base.edges || []).map(e => e.id));
+  const usedZ = new Set((base.zones || []).map(z => z.id));
+  const nMap = new Map();
+  const eMap = new Map();
+
+  const newNodes = (incoming.nodes || []).map(n => {
+    let id = n.id;
+    while (usedN.has(id)) id = makeWebwayId("wn");
+    usedN.add(id);
+    nMap.set(n.id, id);
+    return { ...n, id };
+  });
+  const newEdges = (incoming.edges || []).map(e => {
+    let id = e.id;
+    while (usedE.has(id)) id = makeWebwayId("we");
+    usedE.add(id);
+    eMap.set(e.id, id);
+    return {
+      ...e,
+      id,
+      a: nMap.get(e.a) || e.a,
+      b: nMap.get(e.b) || e.b
+    };
+  });
+  for (const n of newNodes) {
+    if (n.intelNodeIds?.length) n.intelNodeIds = n.intelNodeIds.map(x => nMap.get(x) || x);
+    if (n.intelEdgeIds?.length) n.intelEdgeIds = n.intelEdgeIds.map(x => eMap.get(x) || x);
+  }
+  const newZones = (incoming.zones || []).map(z => {
+    let id = z.id;
+    while (usedZ.has(id)) id = makeWebwayId("wz");
+    usedZ.add(id);
+    return { ...z, id };
+  });
+  return {
+    ...base,
+    nodes: [...(base.nodes || []), ...newNodes],
+    edges: [...(base.edges || []), ...newEdges],
+    zones: [...(base.zones || []), ...newZones]
+  };
+}
+
+const WW_DLG_OPT = { width: 640, classes: ["wh-dialog", "ww-dialog-wrap"] };
+
+/** Открыть диалог полного процедурного генератора Паутины. */
+export function openWebwayGeneratorDialog({ ctx, currentWebway, onGenerated }) {
+  const candidates = scanSectorGateCandidates(ctx?.systems || []);
+  const defScale = "region";
+  const defP = WEBWAY_SCALE_PRESETS[defScale];
+  const initSeed = `ww-${Math.floor(10000 + Math.random() * 89999)}`;
+
+  const archChecks = SPECIAL_TERRITORY_ARCHETYPES.map(a => `
+    <label class="ww-chk">
+      <input type="checkbox" class="ww-arch-chk" value="${esc(a.key)}" checked/>
+      <span><i class="fa-solid ${esc(a.icon)}" style="color:${esc(a.color)};width:14px"></i> ${esc(a.category)}</span>
+    </label>`).join("");
+
+  const content = `<div class="ww-gen-dlg">
+    <h4><i class="fa-solid fa-dharmachakra"></i> Параметры сети Паутины</h4>
+    <div class="ww-gen-grid">
+      <label>Масштаб сети
+        <select id="ww-scale">
+          ${Object.entries(WEBWAY_SCALE_PRESETS).map(([k, p]) => `<option value="${esc(k)}" ${k === defScale ? "selected" : ""}>${esc(p.label)}</option>`).join("")}
+        </select>
+      </label>
+      <label>Запутанность лабиринта
+        <select id="ww-lab">
+          <option value="low">Умеренная (читаемые тракты)</option>
+          <option value="medium" selected>Высокая (переплетение)</option>
+          <option value="high">Безумный лабиринт</option>
+        </select>
+      </label>
+      <label>Стабильность стен
+        <select id="ww-instab">
+          <option value="calm">Спокойная (18% брешей)</option>
+          <option value="contested" selected>Спорная (36% брешей)</option>
+          <option value="breached">Разорванная (62% брешей)</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="ww-gen-grid two">
+      <label>Зерно генерации (Seed)
+        <input type="text" id="ww-seed" value="${esc(initSeed)}"/>
+      </label>
+      <label>Режим записи
+        <select id="ww-mode">
+          <option value="replace" selected>Сгенерировать новую сеть</option>
+          <option value="merge">Дополнить текущую сеть новыми узлами</option>
+        </select>
+      </label>
+    </div>
+
+    <h4><i class="fa-solid fa-torii-gate"></i> Состав узлов и территорий</h4>
+    <div class="ww-gen-grid">
+      <label>Врата в Паутину <input type="number" id="ww-c-gates" min="1" max="24" value="${defP.gates}"/></label>
+      <label>Варп-разломы <input type="number" id="ww-c-rifts" min="0" max="12" value="${defP.rifts}"/></label>
+      <label>Дольменные врата <input type="number" id="ww-c-dolmens" min="0" max="10" value="${defP.dolmens}"/></label>
+      <label>Нексус-зоны <input type="number" id="ww-c-nexuses" min="0" max="6" value="${defP.nexuses}"/></label>
+      <label>Хабы (порты/заставы) <input type="number" id="ww-c-hubs" min="0" max="16" value="${defP.hubs}"/></label>
+      <label>Терминалы разведки <input type="number" id="ww-c-terminals" min="0" max="12" value="${defP.terminals}"/></label>
+      <label>Карманные измерения <input type="number" id="ww-c-pockets" min="0" max="10" value="${defP.pockets}"/></label>
+      <label>Города-порты <input type="number" id="ww-c-cities" min="0" max="10" value="${defP.cities}"/></label>
+      <label>Особые территории <input type="number" id="ww-c-specials" min="0" max="12" value="${defP.specials}"/></label>
+      <label>Развилки лабиринта <input type="number" id="ww-c-junctions" min="0" max="30" value="${defP.junctions}"/></label>
+      <label>Скрытые тупики <input type="number" id="ww-c-deadEnds" min="0" max="18" value="${defP.deadEnds}"/></label>
+      <label>Зоны (штормы/туманности) <input type="number" id="ww-c-zones" min="0" max="16" value="${defP.zones}"/></label>
+    </div>
+
+    <h4><i class="fa-solid fa-link"></i> Интеграция и туман войны</h4>
+    <div class="ww-chk-grid">
+      <label class="ww-chk">
+        <input type="checkbox" id="ww-import-gates" ${candidates.length ? "checked" : ""}/>
+        <span>Связать с системами/вратами сектора (найдено: ${candidates.length})</span>
+      </label>
+      <label class="ww-chk">
+        <input type="checkbox" id="ww-reveal-all"/>
+        <span>Открыть всю карту игрокам сразу (иначе — туман и терминалы)</span>
+      </label>
+    </div>
+
+    <h4><i class="fa-solid fa-book-journal-whills"></i> Разрешённые Особые территории</h4>
+    <div class="ww-chk-grid">${archChecks}</div>
+  </div>`;
+
+  new WhDialog({
+    title: "Генератор Паутины Древних",
+    content,
+    buttons: {
+      generate: {
+        icon: '<i class="fa-solid fa-wand-magic-sparkles"></i>',
+        label: "Сгенерировать Паутину",
+        callback: html => {
+          const val = sel => html.find(sel).val();
+          const num = (sel, fb) => {
+            const raw = val(sel);
+            if (raw === "" || raw == null) return fb;
+            const parsed = Number(raw);
+            return Number.isFinite(parsed) ? Math.max(0, parsed) : fb;
+          };
+          const importGates = html.find("#ww-import-gates").is(":checked");
+          const revealAll = html.find("#ww-reveal-all").is(":checked");
+          const mode = String(val("#ww-mode") || "replace");
+          const specialArchetypes = html.find(".ww-arch-chk:checked").map((_i, el) => el.value).get();
+
+          const generated = generateWebwayNetwork({
+            scale: String(val("#ww-scale") || "region"),
+            seed: String(val("#ww-seed") || initSeed).trim(),
+            labyrinth: String(val("#ww-lab") || "medium"),
+            instability: String(val("#ww-instab") || "contested"),
+            gates: Math.max(1, num("#ww-c-gates", defP.gates)),
+            rifts: num("#ww-c-rifts", defP.rifts),
+            dolmens: num("#ww-c-dolmens", defP.dolmens),
+            nexuses: num("#ww-c-nexuses", defP.nexuses),
+            hubs: num("#ww-c-hubs", defP.hubs),
+            terminals: num("#ww-c-terminals", defP.terminals),
+            pockets: num("#ww-c-pockets", defP.pockets),
+            cities: num("#ww-c-cities", defP.cities),
+            specials: num("#ww-c-specials", defP.specials),
+            junctions: num("#ww-c-junctions", defP.junctions),
+            deadEnds: num("#ww-c-deadEnds", defP.deadEnds),
+            zones: num("#ww-c-zones", defP.zones),
+            sectorGates: importGates ? candidates : [],
+            revealAll,
+            specialArchetypes
+          });
+
+          if (mode === "merge" && currentWebway?.nodes?.length) {
+            onGenerated?.(mergeWebwayNetworks(currentWebway, generated), { mode: "merge", generated });
+          } else {
+            onGenerated?.(generated, { mode: "replace", generated });
+          }
+        }
+      },
+      cancel: { label: "Отмена" }
+    },
+    default: "generate",
+    render: html => {
+      html.find("#ww-scale").on("change", ev => {
+        const key = ev.currentTarget.value;
+        const p = WEBWAY_SCALE_PRESETS[key];
+        if (!p) return;
+        for (const k of ["gates", "rifts", "dolmens", "nexuses", "hubs", "terminals", "pockets", "cities", "specials", "junctions", "deadEnds", "zones"]) {
+          html.find(`#ww-c-${k}`).val(p[k]);
+        }
+      });
+    }
+  }, WW_DLG_OPT).render(true);
+}
+
+/** Открыть отдельный Генератор Особых Территорий (Великие Библиотеки, Верфи, Порты и др.). */
+export function openSpecialTerritoryDialog({ initialArchetype = "", onCreate }) {
+  let draft = generateSpecialTerritoryProfile(initialArchetype || "", Math.random);
+
+  const renderPreviewHtml = d => `
+    <div class="ww-sp-head">
+      <i class="fa-solid ${esc(d.icon)}" style="color:${esc(d.color)}"></i>
+      <div>
+        <div class="ww-sp-cat">${esc(d.category)}</div>
+        <div class="ww-sp-title">${esc(d.name)}</div>
+      </div>
+    </div>
+    <div class="ww-sp-row"><b>Ключевые залы:</b> ${d.halls.map(h => esc(h)).join(" · ")}</div>
+    <div class="ww-sp-row is-mech"><b>Механика:</b> ${esc(d.mechanics)}</div>
+    <div class="ww-sp-row is-hook"><b>Зацепка ГМа:</b> ${esc(d.hook)}</div>`;
+
+  const content = `<div class="ww-gen-dlg">
+    <h4><i class="fa-solid fa-book-journal-whills"></i> Генератор Особых Территорий Паутины</h4>
+    <div class="ww-gen-grid">
+      <label>Категория территории
+        <select id="ww-sp-arch">
+          <option value="">Случайная категория</option>
+          ${SPECIAL_TERRITORY_ARCHETYPES.map(a => `<option value="${esc(a.key)}" ${a.key === draft.archetypeKey ? "selected" : ""}>${esc(a.category)}</option>`).join("")}
+        </select>
+      </label>
+      <label>Контроль / Состояние
+        <select id="ww-sp-owner">
+          ${Object.entries(WEBWAY_OWNERS).map(([k, o]) => `<option value="${esc(k)}" ${k === draft.owner ? "selected" : ""}>${esc(o.label)}</option>`).join("")}
+        </select>
+      </label>
+      <label>Стабильность
+        <select id="ww-sp-stab">
+          ${Object.entries(WEBWAY_STABILITY).map(([k, s]) => `<option value="${esc(k)}" ${k === "stable" ? "selected" : ""}>${esc(s.label)}</option>`).join("")}
+        </select>
+      </label>
+    </div>
+    <label>Название (можно изменить вручную)
+      <input type="text" id="ww-sp-name" value="${esc(draft.name)}"/>
+    </label>
+    <div id="ww-sp-preview" class="ww-sp-preview">${renderPreviewHtml(draft)}</div>
+    <div class="ww-sp-actions">
+      <button type="button" id="ww-sp-reroll" class="ww-sp-reroll">
+        <i class="fa-solid fa-dice"></i> Перебросить опись
+      </button>
+    </div>
+  </div>`;
+
+  new WhDialog({
+    title: "Генератор Особых Территорий Паутины",
+    content,
+    buttons: {
+      place: {
+        icon: '<i class="fa-solid fa-plus"></i>',
+        label: "Создать на карте Паутины",
+        callback: html => {
+          const customName = String(html.find("#ww-sp-name").val() || "").trim() || draft.name;
+          const owner = String(html.find("#ww-sp-owner").val() || draft.owner || "abandoned");
+          const stability = String(html.find("#ww-sp-stab").val() || "stable");
+          onCreate?.({
+            ...draft,
+            name: customName,
+            owner,
+            stability
+          });
+        }
+      },
+      cancel: { label: "Отмена" }
+    },
+    default: "place",
+    render: html => {
+      const reroll = () => {
+        const archKey = String(html.find("#ww-sp-arch").val() || "");
+        draft = generateSpecialTerritoryProfile(archKey, Math.random);
+        html.find("#ww-sp-name").val(draft.name);
+        html.find("#ww-sp-owner").val(draft.owner);
+        html.find("#ww-sp-preview").html(renderPreviewHtml(draft));
+      };
+      html.find("#ww-sp-arch").on("change", reroll);
+      html.find("#ww-sp-reroll").on("click", reroll);
+    }
+  }, { width: 580, classes: ["wh-dialog", "ww-dialog-wrap"] }).render(true);
+}
+
+/**
+ * Подобрать свободную точку на карте сектора («посреди нигде») вдали от существующих звёзд
+ * для размещения уникальных Врат в Паутину / Варп-разлома / Дольмена.
+ */
+function pickRemoteSectorPoint(A) {
+  const { w, h } = atlasSize(A);
+  const occupied = [
+    ...Object.values(A?.pos || {}).filter(p => Array.isArray(p) && p.length >= 2),
+    ...(A?.worlds || []).map(x => [x.x, x.y])
+  ];
+  let best = [Math.round(w * 0.5), Math.round(h * 0.5)];
+  let bestScore = -1;
+  for (let i = 0; i < 48; i++) {
+    const x = Math.round(w * (0.12 + Math.random() * 0.76));
+    const y = Math.round(h * (0.12 + Math.random() * 0.76));
+    let minD = Infinity;
+    for (const [ox, oy] of occupied) {
+      const d = Math.hypot(x - ox, y - oy);
+      if (d < minD) minD = d;
+    }
+    if (!occupied.length) return [x, y];
+    if (minD > bestScore) { bestScore = minD; best = [x, y]; }
+  }
+  return best;
+}
+
+/** Диалог создания уникальных Врат в Паутину «посреди нигде» на карте сектора (в `A.worlds`). */
+export function openCreateSectorGateDialog({ node, ctx, onCreated }) {
+  const A = ctx?.A;
+  const [dx, dy] = pickRemoteSectorPoint(A);
+  const { w, h } = atlasSize(A);
+  const kindLabel = node.kind === "dolmenGate"
+    ? "Дольменные врата Некронов"
+    : node.kind === "warpRift"
+      ? "Варп-разлом в Паутину"
+      : "Врата в Паутину";
+  const loyaltyDefault = node.kind === "dolmenGate"
+    ? "Некроны"
+    : node.kind === "warpRift"
+      ? "Имматериум"
+      : "Аэльдари / Неизведано";
+
+  const content = `<div class="ww-gen-dlg">
+    <h4><i class="fa-solid fa-torii-gate"></i> Создать уникальные врата на карте сектора</h4>
+    <p class="ww-dlg-note">На карте сектора Материума появится отдельная точка-маркер («посреди нигде»), двусторонне связанная с этим узлом Паутины.</p>
+    <div class="ww-gen-grid two">
+      <label>Название на карте сектора
+        <input type="text" id="ww-sg-name" value="${esc(node.name)}"/>
+      </label>
+      <label>Тип объекта
+        <input type="text" id="ww-sg-type" value="${esc(kindLabel)}"/>
+      </label>
+      <label>Координата X (0..${w})
+        <input type="number" id="ww-sg-x" min="40" max="${w - 40}" value="${dx}"/>
+      </label>
+      <label>Координата Y (0..${h})
+        <input type="number" id="ww-sg-y" min="40" max="${h - 40}" value="${dy}"/>
+      </label>
+    </div>
+    <label class="ww-chk">
+      <input type="checkbox" id="ww-sg-gmonly" ${node.gmOnly || !node.revealed ? "checked" : ""}/>
+      <span>Скрыть точку на карте сектора от игроков (только ГМ)</span>
+    </label>
+  </div>`;
+
+  new WhDialog({
+    title: "Разместить врата на карте сектора",
+    content,
+    buttons: {
+      create: {
+        icon: '<i class="fa-solid fa-map-pin"></i>',
+        label: "Создать на карте сектора",
+        callback: html => {
+          const name = String(html.find("#ww-sg-name").val() || "").trim() || node.name;
+          const type = String(html.find("#ww-sg-type").val() || "").trim() || kindLabel;
+          const x = Math.max(40, Math.min(w - 40, Number(html.find("#ww-sg-x").val()) || dx));
+          const y = Math.max(40, Math.min(h - 40, Number(html.find("#ww-sg-y").val()) || dy));
+          const gmOnly = html.find("#ww-sg-gmonly").is(":checked");
+          const worldEntry = {
+            id: rid("wwg"),
+            name,
+            type,
+            sub: "Пустота (Врата Паутины)",
+            x: Math.round(x),
+            y: Math.round(y),
+            tithe: "Нет",
+            loyalty: loyaltyDefault,
+            population: "Неизвестно",
+            desc: node.notes || `${type}. Ведёт напрямую в Паутину Древних (${node.name}).`,
+            gmOnly,
+            webwayNodeId: node.id,
+            webwayKind: node.kind
+          };
+          onCreated?.(worldEntry);
+        }
+      },
+      cancel: { label: "Отмена" }
+    },
+    default: "create"
+  }, { width: 500, classes: ["wh-dialog", "ww-dialog-wrap"] }).render(true);
+}
+
+/**
+ * Создать полноценного актёра `starSystem` для Карманного Измерения Паутины
+ * через штатный `generateSystem`, пометить флагом `webwayPocket: true`
+ * (чтобы карманная звезда не засоряла список неразмещённых систем Материума).
+ */
+export async function generatePocketStarSystem({ node, sectorName = "Паутина" }) {
+  if (!game.user?.isGM) return null;
+  const avoid = new Set(game.actors.filter(a => a.type === "starSystem").map(a => a.name));
+  const inh = node.owner === "drukhari" || node.owner === "aeldari" || node.owner === "harlequins" || node.owner === "necrons"
+    ? ["xenos"]
+    : node.owner === "daemons"
+      ? ["heretics"]
+      : node.owner === "imperium"
+        ? ["imperium"]
+        : [];
+  const xenosSpecies = node.owner === "drukhari"
+    ? "Друкхари"
+    : node.owner === "necrons"
+      ? "Некроны"
+      : node.owner === "harlequins"
+        ? "Арлекины"
+        : "Аэльдари";
+
+  const { features, baseName, config, bodies } = generateSystem({
+    inhabitants: inh,
+    xenosSpecies,
+    density: "sparse",
+    bodyCount: 0,
+    guaranteedBodies: { warpGate: 1 },
+    stars: 1,
+    starClass: null,
+    life: "auto",
+    lifeType: "auto",
+    anomalies: "many",
+    encounters: "auto",
+    useNames: true,
+    avoid
+  });
+
+  const starName = bodies.find(b => b.system?.bodyType === "star")?.name || baseName || node.name;
+  const sysName = (node.name || "").trim() || baseName || "Карманное измерение";
+  const actor = await Actor.create({
+    name: sysName,
+    type: "starSystem",
+    ownership: { default: node.revealed && !node.gmOnly ? 2 : 0 },
+    flags: {
+      [NS]: {
+        webwayPocket: true,
+        webwayNodeId: node.id
+      }
+    },
+    system: {
+      sector: sectorName,
+      region: "Карманное измерение Паутины",
+      dominantStar: starName,
+      starConfig: STAR_CONFIGS[config] || "",
+      inhabitants: inh,
+      xenosSpecies: inh.includes("xenos") ? xenosSpecies : "",
+      systemFeatures: [...new Set([...(features || []), "stellarAnomaly"])],
+      description: `Карманное измерение внутри Паутины Древних (${sysName}). ${node.notes || ""}`.trim()
+    }
+  });
+  if (actor && bodies?.length) {
+    await actor.createEmbeddedDocuments("Item", bodies, { keepId: true });
+  }
+  ui.notifications?.info(`Создана карманная звёздная система «${sysName}» (${bodies.length} тел).`);
+  return actor;
+}
+
+/** Опубликовать золотисто-белую карточку разведки / Особой территории в чат Foundry. */
+export async function postWebwayChatCard({ title, subtitle = "Паутина Древних", badges = [], lines = [], whisperGM = false }) {
+  const badgesHtml = badges.length
+    ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin:6px 0">${badges.map(b => `<span style="padding:2px 7px;border-radius:999px;background:#fbf2d8;border:1px solid rgba(176,134,48,0.45);color:#4f3812;font-size:10.5px;font-weight:700">${esc(b)}</span>`).join("")}</div>`
+    : "";
+  const bodyHtml = lines.map(l => `<p style="margin:4px 0;font-size:12px;color:#2e200b;line-height:1.45">${l}</p>`).join("");
+  const html = `<div style="background:linear-gradient(180deg,#fcf8ec 0%,#efe3c4 100%);border:1px solid #b88a2c;border-left:4px solid #c8962e;border-radius:10px 2px 10px 2px;padding:10px 12px;color:#281e10">
+    <div style="font-size:10px;text-transform:uppercase;letter-spacing:.12em;color:#7a5c24;font-weight:700">${esc(subtitle)}</div>
+    <div style="font-family:'WH Cormorant SC',Georgia,serif;font-size:16px;font-weight:700;color:#241807;margin-top:2px">${esc(title)}</div>
+    ${badgesHtml}
+    ${bodyHtml}
+  </div>`;
+  const data = { content: html, speaker: { alias: "Атлас Паутины" } };
+  if (whisperGM) {
+    const gmIds = game.users?.filter?.(u => u.isGM).map(u => u.id) || [];
+    if (gmIds.length) data.whisper = gmIds;
+  }
+  await ChatMessage.create(data);
+}

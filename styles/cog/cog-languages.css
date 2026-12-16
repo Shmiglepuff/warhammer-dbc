@@ -1,0 +1,563 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   WARHAMMER DBC — РУНИЧЕСКИЕ ЯЗЫКИ ЧАТА (OUTER WILDS NOMAI TRANSLATOR)
+   Стили композера выбора языка (.wh-lang-bar) и карточек чата (.wh-lang-card)
+   с процедурными SVG-спиралями, волной расшифровки и панелью ГМа под все 7 тем.
+   Без размытия фона · 0 tofu · полная адаптация к светлым/тёмным акцентам.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. Композер выбора языка над полем ввода чата ────────────────────────── */
+#chat .wh-lang-bar,
+#chat-popout .wh-lang-bar {
+  --whl-acc: var(--rt-rim-hi, #e8ca82);
+  --whl-soft: color-mix(in srgb, var(--rt-rim, #b69049) 14%, transparent);
+  --whl-glow: color-mix(in srgb, var(--rt-acc, #5bf0a8) 38%, transparent);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 6px 4px;
+  padding: 3px 6px;
+  min-height: 28px;
+  border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 46%, #000);
+  border-radius: 2px;
+  background: linear-gradient(180deg, rgba(14, 19, 17, 0.92), rgba(6, 9, 8, 0.96));
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.08), 0 2px 6px rgba(0, 0, 0, 0.55);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+#chat .wh-lang-bar.is-active,
+#chat-popout .wh-lang-bar.is-active {
+  border-color: color-mix(in srgb, var(--whl-acc) 78%, transparent);
+  background:
+    linear-gradient(90deg, var(--whl-soft), transparent 65%),
+    linear-gradient(180deg, rgba(14, 19, 17, 0.94), rgba(6, 9, 8, 0.98));
+  box-shadow: inset 0 0 10px var(--whl-soft), 0 0 8px -2px var(--whl-glow);
+}
+.wh-lang-bar .whl-bar-ico {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  color: var(--whl-acc);
+  font-size: 12px;
+  cursor: help;
+}
+.wh-lang-bar.is-active .whl-bar-ico {
+  filter: drop-shadow(0 0 4px var(--whl-glow));
+}
+.wh-lang-bar .whl-bar-select {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 22px !important;
+  min-height: 22px !important;
+  padding: 0 6px !important;
+  margin: 0 !important;
+  border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 34%, transparent) !important;
+  border-radius: 2px !important;
+  background: rgba(3, 6, 5, 0.92) !important;
+  color: var(--rt-bone, #e7dec9) !important;
+  font-family: var(--vx-f-ui, var(--cs-f-ui, sans-serif)) !important;
+  font-size: 11.5px !important;
+  line-height: 1.2 !important;
+  cursor: pointer;
+}
+.wh-lang-bar.is-active .whl-bar-select {
+  color: var(--whl-acc) !important;
+  border-color: color-mix(in srgb, var(--whl-acc) 55%, transparent) !important;
+  font-weight: 600 !important;
+}
+.wh-lang-bar .whl-bar-select option,
+.wh-lang-bar .whl-bar-select optgroup {
+  background: #0a0f0d;
+  color: #e7dec9;
+}
+.wh-lang-bar .whl-bar-btn {
+  flex: none;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: auto !important;
+  min-width: 24px !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  padding: 0 6px !important;
+  margin: 0 !important;
+  border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 42%, transparent) !important;
+  border-radius: 2px !important;
+  background: rgba(8, 12, 11, 0.88) !important;
+  color: var(--rt-muted, #92a99c) !important;
+  font-family: var(--vx-f-num, var(--cs-f-num, monospace)) !important;
+  font-size: 10.5px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+.wh-lang-bar .whl-bar-btn:hover {
+  border-color: var(--whl-acc) !important;
+  color: #ffffff !important;
+}
+.wh-lang-bar .whl-bar-btn.is-on {
+  border-color: var(--whl-acc) !important;
+  background: color-mix(in srgb, var(--whl-acc) 22%, #070b0a) !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 6px var(--whl-glow);
+}
+
+/* ── 2. Карточка рунического сообщения (.wh-lang-card) ────────────────────── */
+.chat-message.wh-vx-msg[data-wh-cat="lang"] {
+  border-color: color-mix(in srgb, var(--vx-rim, #b69049) 62%, transparent);
+}
+.wh-lang-card {
+  --whl-acc: #62f2c8;
+  --whl-soft: rgba(98, 242, 200, 0.15);
+  --whl-glow: rgba(98, 242, 200, 0.42);
+  --whl-ink: #e2fff5;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 8px 8px;
+  border: 1px solid color-mix(in srgb, var(--whl-acc) 48%, rgba(182, 144, 73, 0.35));
+  border-left: 3px solid var(--whl-acc);
+  border-radius: 2px;
+  background:
+    radial-gradient(90% 55% at 50% 0%, var(--whl-soft), transparent 72%),
+    linear-gradient(180deg, rgba(8, 12, 14, 0.92), rgba(4, 6, 8, 0.96));
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.68), 0 2px 10px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+.wh-lang-card.is-locked {
+  border-color: color-mix(in srgb, var(--whl-acc) 30%, rgba(120, 130, 140, 0.32));
+  border-left-color: color-mix(in srgb, var(--whl-acc) 62%, #444);
+}
+.wh-lang-card.is-decoded {
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.62), 0 0 12px -4px var(--whl-glow);
+}
+
+/* Шапка карточки */
+.wh-lang-card .whl-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.wh-lang-card .whl-sigil {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid color-mix(in srgb, var(--whl-acc) 55%, transparent);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--whl-soft), rgba(0, 0, 0, 0.72) 75%);
+  color: var(--whl-acc);
+  font-size: 11px;
+  box-shadow: 0 0 8px -2px var(--whl-glow);
+}
+.wh-lang-card .whl-titles {
+  flex: 1 1 110px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+.wh-lang-card .whl-titles b {
+  font-family: var(--vx-f-title, var(--cs-f-title, serif));
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--whl-ink);
+  text-shadow: 0 1px 3px #000000;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wh-lang-card .whl-titles small {
+  font-family: var(--vx-f-num, var(--cs-f-num, monospace));
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--whl-acc) 68%, #9aa8a4);
+  opacity: 0.85;
+}
+.wh-lang-card .whl-status {
+  flex: none;
+  padding: 2px 6px;
+  border-radius: 2px;
+  font-family: var(--vx-f-ui, var(--cs-f-ui, sans-serif));
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  border: 1px solid color-mix(in srgb, var(--whl-acc) 44%, transparent);
+  background: rgba(0, 0, 0, 0.45);
+  color: var(--whl-ink);
+}
+.wh-lang-card .whl-status.is-locked {
+  border-color: rgba(180, 160, 120, 0.34);
+  color: #b8c2c8;
+}
+.wh-lang-card .whl-status.is-partial {
+  border-color: rgba(255, 196, 86, 0.58);
+  background: rgba(92, 62, 12, 0.35);
+  color: #ffe29a;
+}
+.wh-lang-card .whl-status.is-decoded {
+  border-color: color-mix(in srgb, var(--whl-acc) 68%, transparent);
+  background: var(--whl-soft);
+  color: #ffffff;
+}
+.wh-lang-card .whl-toggle-btn {
+  flex: none;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  width: auto !important;
+  height: 20px !important;
+  min-height: 20px !important;
+  padding: 0 7px !important;
+  margin: 0 !important;
+  border: 1px solid color-mix(in srgb, var(--whl-acc) 52%, transparent) !important;
+  border-radius: 2px !important;
+  background: rgba(4, 8, 9, 0.84) !important;
+  color: var(--whl-acc) !important;
+  font-family: var(--vx-f-ui, var(--cs-f-ui, sans-serif)) !important;
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  cursor: pointer;
+  transition: filter 0.14s ease, color 0.14s ease;
+}
+.wh-lang-card .whl-toggle-btn:hover {
+  filter: brightness(1.24);
+  color: #ffffff !important;
+}
+
+/* ── 3. Процедурная SVG-спираль в стиле Outer Wilds (Nomai Wall Script) ───── */
+.wh-lang-card .whl-spiral-wrap {
+  position: relative;
+  height: 32px;
+  padding: 2px 4px;
+  border-top: 1px solid color-mix(in srgb, var(--whl-acc) 22%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--whl-acc) 22%, transparent);
+  background: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.36) 15%, rgba(0, 0, 0, 0.36) 85%, transparent);
+}
+.wh-lang-card .whl-spiral-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.wh-lang-card .whl-svg-base {
+  fill: none;
+  stroke: color-mix(in srgb, var(--whl-acc) 30%, rgba(160, 180, 190, 0.25));
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.wh-lang-card .whl-svg-glow {
+  fill: none;
+  stroke: var(--whl-acc);
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 4px var(--whl-glow));
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  opacity: 0.2;
+}
+.wh-lang-card .whl-spiral-svg.is-decoded .whl-svg-glow {
+  stroke-dashoffset: 0;
+  opacity: 0.92;
+}
+.wh-lang-card .whl-spiral-svg.is-partial .whl-svg-glow {
+  stroke-dashoffset: 38;
+  opacity: 0.72;
+}
+.wh-lang-card.is-sweep .whl-spiral-svg.is-decoded .whl-svg-glow,
+.wh-lang-card.is-sweep .whl-spiral-svg.is-partial .whl-svg-glow {
+  animation: whlSpiralSweep 0.85s cubic-bezier(0.22, 0.8, 0.28, 1) forwards;
+}
+.wh-lang-card .whl-svg-branch {
+  fill: none;
+  stroke: color-mix(in srgb, var(--whl-acc) 52%, transparent);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+}
+.wh-lang-card .whl-spiral-svg.is-locked .whl-svg-branch {
+  opacity: 0.45;
+}
+.wh-lang-card .whl-svg-node {
+  fill: var(--whl-acc);
+  opacity: 0.85;
+  filter: drop-shadow(0 0 3px var(--whl-glow));
+}
+.wh-lang-card .whl-spiral-svg.is-locked .whl-svg-node {
+  opacity: 0.35;
+  filter: none;
+}
+
+@keyframes whlSpiralSweep {
+  0%   { stroke-dashoffset: 100; opacity: 0.35; }
+  65%  { opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0.92; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wh-lang-card.is-sweep .whl-spiral-svg .whl-svg-glow { animation: none; stroke-dashoffset: 0; }
+}
+
+/* ── 4. Тело текста: руны, переведённая речь и диалектные фрагменты ───────── */
+.wh-lang-card .whl-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 2px 2px 0;
+}
+.wh-lang-card .whl-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  transition: color 0.18s ease;
+}
+.wh-lang-card .whl-text.is-translated {
+  font-family: var(--vx-f-body, var(--cs-f-body, Georgia, serif));
+  font-size: 13.5px;
+  color: var(--vx-ink-hi, #f6edd6);
+}
+.wh-lang-card .whl-text.is-decoding {
+  color: var(--whl-ink);
+  text-shadow: 0 0 6px var(--whl-glow);
+}
+.wh-lang-card .whl-text.is-runic {
+  font-family: "Segoe UI Historic", "Segoe UI Symbol", "Cambria Math", "WH Cormorant SC", serif;
+  font-size: 14.5px;
+  letter-spacing: 0.11em;
+  line-height: 1.62;
+  color: var(--whl-acc);
+  text-shadow: 0 0 6px var(--whl-glow);
+  cursor: crosshair;
+  user-select: text;
+}
+.wh-lang-card[data-script="eldar-spiral"] .whl-text.is-runic {
+  font-family: "WH Cormorant SC", "Cambria Math", "Segoe UI Symbol", serif;
+  font-style: italic;
+  letter-spacing: 0.13em;
+}
+.wh-lang-card[data-script="binary-cant"] .whl-text.is-runic {
+  font-family: "WH Jura", monospace;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+.wh-lang-card[data-script="necron-cartouche"] .whl-text.is-runic,
+.wh-lang-card[data-script="tau-caste"] .whl-text.is-runic {
+  font-family: "Cambria Math", "Segoe UI Symbol", "WH Jura", sans-serif;
+  letter-spacing: 0.12em;
+}
+/* Нерасшифрованные слова внутри частичного диалекта */
+.wh-lang-card .whl-frag-rune {
+  display: inline-block;
+  padding: 0 3px;
+  margin: 0 1px;
+  border-radius: 2px;
+  border-bottom: 1px dotted color-mix(in srgb, var(--whl-acc) 70%, transparent);
+  background: color-mix(in srgb, var(--whl-acc) 11%, rgba(0, 0, 0, 0.35));
+  font-family: "Segoe UI Historic", "Segoe UI Symbol", "Cambria Math", serif;
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
+  color: var(--whl-acc);
+  text-shadow: 0 0 5px var(--whl-glow);
+  cursor: help;
+}
+/* Тонкая руническая подпись-подлинник под переведённой речью */
+.wh-lang-card .whl-runes-sub {
+  padding-top: 4px;
+  border-top: 1px dashed color-mix(in srgb, var(--whl-acc) 22%, transparent);
+  font-family: "Segoe UI Historic", "Segoe UI Symbol", "Cambria Math", serif;
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  color: color-mix(in srgb, var(--whl-acc) 56%, #88969a);
+  opacity: 0.72;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wh-lang-card .whl-lock-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--vx-f-ui, var(--cs-f-ui, sans-serif));
+  font-size: 10.5px;
+  color: var(--vx-muted, #92a99c);
+  opacity: 0.9;
+}
+.wh-lang-card .whl-lock-note i {
+  color: var(--whl-acc);
+  opacity: 0.75;
+}
+
+/* Кнопка теста Лингвистики для игрока */
+.wh-lang-card .whl-player-acts {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 2px;
+}
+.wh-lang-card .whl-roll-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  width: auto !important;
+  height: 23px !important;
+  min-height: 23px !important;
+  padding: 0 9px !important;
+  margin: 0 !important;
+  border: 1px solid color-mix(in srgb, var(--whl-acc) 52%, transparent) !important;
+  border-radius: 2px !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--whl-acc) 18%, #0e1412), rgba(5, 8, 9, 0.92)) !important;
+  color: var(--whl-ink) !important;
+  font-family: var(--vx-f-ui, var(--cs-f-ui, sans-serif)) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  cursor: pointer;
+}
+.wh-lang-card .whl-roll-btn:hover {
+  border-color: var(--whl-acc) !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 8px -1px var(--whl-glow);
+}
+
+/* ── 5. Панель ГМа: раскрытие всем и персональные чипы игроков ────────────── */
+.wh-lang-card .whl-gm-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 2px;
+  padding-top: 6px;
+  border-top: 1px solid color-mix(in srgb, var(--vx-rim, #b69049) 34%, transparent);
+}
+.wh-lang-card .whl-gm-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.wh-lang-card .whl-gm-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: auto;
+  font-family: var(--vx-f-num, var(--cs-f-num, monospace));
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--vx-rim-hi, #e8ca82);
+}
+.wh-lang-card .whl-gm-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  width: auto !important;
+  height: 21px !important;
+  min-height: 21px !important;
+  padding: 0 7px !important;
+  margin: 0 !important;
+  border: 1px solid color-mix(in srgb, var(--vx-rim, #b69049) 46%, transparent) !important;
+  border-radius: 2px !important;
+  background: rgba(10, 14, 13, 0.88) !important;
+  color: var(--vx-ink, #e2d7be) !important;
+  font-family: var(--vx-f-ui, var(--cs-f-ui, sans-serif)) !important;
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  cursor: pointer;
+}
+.wh-lang-card .whl-gm-btn:hover {
+  border-color: var(--vx-rim-hi, #f0d48a) !important;
+  color: #ffffff !important;
+}
+.wh-lang-card .whl-gm-btn.is-on {
+  border-color: var(--whl-acc) !important;
+  background: color-mix(in srgb, var(--whl-acc) 22%, #080d0c) !important;
+  color: #ffffff !important;
+}
+.wh-lang-card .whl-gm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.wh-lang-card .whl-gm-chip {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  width: auto !important;
+  height: 21px !important;
+  min-height: 21px !important;
+  padding: 0 6px !important;
+  margin: 0 !important;
+  border: 1px solid rgba(140, 150, 160, 0.32) !important;
+  border-radius: 10px !important;
+  background: rgba(6, 9, 10, 0.85) !important;
+  color: #a8b6be !important;
+  font-family: var(--vx-f-ui, var(--cs-f-ui, sans-serif)) !important;
+  font-size: 10px !important;
+  line-height: 1 !important;
+  cursor: pointer;
+  transition: border-color 0.13s ease, background 0.13s ease, color 0.13s ease;
+}
+.wh-lang-card .whl-gm-chip:hover:not(:disabled) {
+  border-color: var(--whl-acc) !important;
+  color: #ffffff !important;
+}
+.wh-lang-card .whl-gm-chip.is-skill {
+  border-color: rgba(94, 227, 154, 0.5) !important;
+  background: rgba(20, 68, 44, 0.35) !important;
+  color: #b7ffda !important;
+  cursor: default;
+}
+.wh-lang-card .whl-gm-chip.is-partial {
+  border-color: rgba(255, 196, 86, 0.52) !important;
+  background: rgba(88, 60, 14, 0.34) !important;
+  color: #ffe29a !important;
+}
+.wh-lang-card .whl-gm-chip.is-revealed {
+  border-color: var(--whl-acc) !important;
+  background: color-mix(in srgb, var(--whl-acc) 22%, #070b0a) !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 6px -1px var(--whl-glow);
+}
+.wh-lang-card .whl-user-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+  box-shadow: 0 0 3px rgba(0, 0, 0, 0.8);
+}
+.wh-lang-card .whl-user-mark {
+  font-style: normal;
+  font-family: var(--vx-f-num, var(--cs-f-num, monospace));
+  font-size: 9.5px;
+  font-weight: 700;
+  opacity: 0.92;
+}
+.wh-lang-card .whl-gm-empty {
+  font-size: 10px;
+  color: var(--vx-muted, #92a99c);
+  font-style: italic;
+}
+
+/* Фолбек до гидратации */
+.wh-lang-card.wh-lang-pending .whl-fallback-head {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--whl-acc);
+  letter-spacing: 0.08em;
+}
+.wh-lang-card.wh-lang-pending .whl-fallback-runes {
+  font-family: "Segoe UI Historic", "Segoe UI Symbol", serif;
+  color: var(--whl-acc);
+  letter-spacing: 0.1em;
+}

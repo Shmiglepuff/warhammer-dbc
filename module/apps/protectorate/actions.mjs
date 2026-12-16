@@ -79,17 +79,61 @@ function resolveCurrentWorldOrder(bodyId, st, atlasData = null) {
   return clamp(tier.orderBase + mods.orderBaseMod, 10, 95);
 }
 
-export function addDaysToCycle(days) {
+export function addDaysToCycle(days, { fromTravel = false } = {}) {
   const n = Math.max(0, Math.round(Number(days) || 0));
   if (!n) return Promise.resolve(false);
   return gmLocked("", async () => {
     const st = getProtectorateState();
+    if (fromTravel && st.trackTravelDays === false) return false;
     st.daysInCycle += n;
     if (!(await saveProtectorateState(st))) return false;
     if (st.daysInCycle >= st.cycleDays) {
       ui.notifications?.info(`Протекторат: прошло ${st.daysInCycle} сут. — Стратегический цикл #${st.cycle} готов к завершению!`);
     }
     return true;
+  });
+}
+
+export function adjustDaysInCycle(delta) {
+  const d = Math.round(Number(delta) || 0);
+  if (!d) return Promise.resolve(false);
+  return gmLocked("", async () => {
+    const st = getProtectorateState();
+    const prev = Math.max(0, Math.round(Number(st.daysInCycle) || 0));
+    const next = Math.max(0, prev + d);
+    if (next === prev) return false;
+    st.daysInCycle = next;
+    if (!(await saveProtectorateState(st))) return false;
+    if (d > 0 && st.daysInCycle >= st.cycleDays) {
+      ui.notifications?.info(`Протекторат: прошло ${st.daysInCycle} сут. — Стратегический цикл #${st.cycle} готов к завершению!`);
+    }
+    return true;
+  });
+}
+
+export function setDaysInCycle(days) {
+  const raw = Number(days);
+  if (!Number.isFinite(raw)) return Promise.resolve(false);
+  const next = Math.max(0, Math.round(raw));
+  return gmLocked("", async () => {
+    const st = getProtectorateState();
+    const prev = Math.max(0, Math.round(Number(st.daysInCycle) || 0));
+    if (next === prev) return false;
+    st.daysInCycle = next;
+    if (!(await saveProtectorateState(st))) return false;
+    if (next > prev && st.daysInCycle >= st.cycleDays) {
+      ui.notifications?.info(`Протекторат: прошло ${st.daysInCycle} сут. — Стратегический цикл #${st.cycle} готов к завершению!`);
+    }
+    return true;
+  });
+}
+
+export function setTrackTravelDays(enabled) {
+  const next = Boolean(enabled);
+  return gmLocked("", async () => {
+    const st = getProtectorateState();
+    st.trackTravelDays = next;
+    return Boolean(await saveProtectorateState(st));
   });
 }
 

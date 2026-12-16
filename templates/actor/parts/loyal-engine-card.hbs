@@ -102,13 +102,13 @@
             <svg class="sig-seal-svg" viewBox="0 0 100 132" aria-hidden="true">
               <defs>
                 <linearGradient id="astra-grad-{{eng.uid}}-sheet" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#e8f7ff"/>
-                  <stop offset="30%" stop-color="#8fd4ff"/>
-                  <stop offset="72%" stop-color="#3c8cc8"/>
-                  <stop offset="100%" stop-color="#19446e"/>
+                  <stop offset="0%" stop-color="#dcffea"/>
+                  <stop offset="28%" stop-color="#62f2a6"/>
+                  <stop offset="72%" stop-color="#22b66e"/>
+                  <stop offset="100%" stop-color="#0f5c39"/>
                 </linearGradient>
                 <pattern id="astra-scan-{{eng.uid}}-sheet" width="4" height="4" patternUnits="userSpaceOnUse">
-                  <line x1="0" y1="0" x2="4" y2="0" stroke="rgba(220,244,255,0.16)" stroke-width="1"/>
+                  <line x1="0" y1="0" x2="4" y2="0" stroke="rgba(220,255,234,0.18)" stroke-width="1"/>
                 </pattern>
                 <mask id="astra-mask-{{eng.uid}}-sheet">
                   <g fill="#ffffff">
@@ -194,6 +194,7 @@
                   <div class="sig-counter-ctrl">
                     <button type="button" class="sig-step-btn eccl-step-btn" data-leng="step-down" data-tooltip="−1 Очко Веры"><i class="fa-solid fa-minus"></i></button>
                     <input type="number" class="sig-num-input eccl-num-input" data-leng-input value="{{eng.value}}" min="0" max="{{eng.max}}" aria-label="Текущие Очки Веры"/>
+                    <button type="button" class="sig-step-btn eccl-step-btn" data-leng="step-up" data-tooltip="+1 Очко Веры"><i class="fa-solid fa-plus"></i></button>
                     <span class="leng-max">/ {{eng.max}}</span>
                     <span class="sig-pct eccl-pct">{{eng.pct}}%</span>
                   </div>

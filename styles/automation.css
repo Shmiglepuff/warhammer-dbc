@@ -39,6 +39,10 @@
   --wda-accent: #56b8ff;
   --wda-accent-soft: color-mix(in srgb, #56b8ff 16%, transparent);
 }
+.wda-theme-slaanesh {
+  --wda-accent: #e47ce8;
+  --wda-accent-soft: color-mix(in srgb, #e47ce8 18%, transparent);
+}
 .wda-theme-chaos {
   --wda-accent: var(--wda-gold);
   --wda-accent-soft: color-mix(in srgb, var(--wda-gold) 18%, transparent);

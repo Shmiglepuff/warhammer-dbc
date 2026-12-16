@@ -20,6 +20,7 @@ import { initSidebarRail, applySidebarRail } from "../ui/sidebar-rail.mjs";
 import { initDirectoryIcons } from "../ui/directory-icons.mjs";
 import { registerCraftSync, migrateLegacyCraftProjects, notifyCraftRefresh } from "../apps/craft/store.mjs";
 import { registerRelationsSync, syncKnownNpcActorSnapshot } from "../apps/relations/store.mjs";
+import { initLanguagesChat, setChatLanguage, createLanguageChatMessage } from "../chat/languages-ui.mjs";
 
 registerSystemSettingsUI();
 initVeilBoot();
@@ -27,6 +28,7 @@ initHackingBoot();
 initGmConsoleBoot();
 initSidebarRail();
 initDirectoryIcons();
+initLanguagesChat();
 
 // Тяжёлые окна и разовые миграции грузятся лениво по первому обращению —
 // чтобы не тащить при старте ~1.5+ МБ библиотек бестиария, био-лаборатории, когитатора и т.п.
@@ -54,7 +56,7 @@ export const refreshSceneNexus = () => { _nexusMod?.refreshSceneNexus?.(); };
 // ── Кнопка «Обзор звёздных систем» в меню управления сценой ───────────────────
 // Доступ-фолбэк (на случай иной версии API контролов): game.warhammerDBC.openSystemsOverview()
 Hooks.once("ready", () => {
-  game.warhammerDBC = foundry.utils.mergeObject(game.warhammerDBC || {}, { openSystemsOverview, openProtectorate, toggleSectorDrawer, openCraftWorkshop, openRelationsGraph, openCogitatorManager, openBestiary, openTarotReader, openRigManager, openSurgeon, openVeilMystic, veilShift, openSceneNexus, openEnvironment, openBattleHQ, openCommandConsole, openTradeExchange, openHackHub, openHackMinigame, openGmScreen: openGmScreenLazy, openCommandPalette: openCommandPaletteLazy, migrateWeaponGrips, applySidebarRail });
+  game.warhammerDBC = foundry.utils.mergeObject(game.warhammerDBC || {}, { openSystemsOverview, openProtectorate, toggleSectorDrawer, openCraftWorkshop, openRelationsGraph, openCogitatorManager, openBestiary, openTarotReader, openRigManager, openSurgeon, openVeilMystic, veilShift, openSceneNexus, openEnvironment, openBattleHQ, openCommandConsole, openTradeExchange, openHackHub, openHackMinigame, openGmScreen: openGmScreenLazy, openCommandPalette: openCommandPaletteLazy, migrateWeaponGrips, applySidebarRail, setChatLanguage, createLanguageChatMessage });
 });
 
 // Кузница живёт в нижней панели вкладки актёров, а не в отдельном меню сцены.

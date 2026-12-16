@@ -15,6 +15,7 @@ export const CHAT_CATEGORIES = Object.freeze({
   ship:         { key: "ship",         label: "ФЛОТ",         icon: "fa-rocket" },
   attack:       { key: "attack",       label: "БОЙ",          icon: "fa-crosshairs" },
   system:       { key: "system",       label: "СИСТЕМА",      icon: "fa-microchip" },
+  lang:         { key: "lang",         label: "РУНЫ",         icon: "fa-language" },
   roll:         { key: "roll",         label: "ТЕСТ",         icon: "fa-dice-d20" },
   rp:           { key: "rp",           label: "ВОКС",         icon: "fa-tower-broadcast" }
 });
@@ -184,7 +185,10 @@ export function classifyChatContent({ html = "", text = "", classes = [] } = {})
   let cat = "rp";
   let tone = "neutral";
 
-  if (/wh-shield-msg|wh-shield-roll/i.test(h) || /wh-shield-msg|wh-shield-roll/i.test(clsStr)) {
+  if (/wh-lang-card/i.test(h) || /wh-lang-card/i.test(clsStr)) {
+    cat = "lang";
+    tone = "info";
+  } else if (/wh-shield-msg|wh-shield-roll/i.test(h) || /wh-shield-msg|wh-shield-roll/i.test(clsStr)) {
     cat = "shield";
     if (/shield-msg-active|shield-msg-absorbed|roll-success/i.test(h)) tone = "ok";
     else if (/shield-msg-overload|roll-warning/i.test(h)) tone = "warn";

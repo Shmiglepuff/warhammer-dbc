@@ -16,6 +16,7 @@ import { fleetRequest, activeCommandShip } from "./systems-ctx.mjs";
 import {
   ensureProtLoaded, handleProtClick, handleProtChange, handleProtSubmit, handleShipProtDock, applyProtectorateZoom
 } from "./protectorate-tab.mjs";
+import { openWebwayTab } from "./webway-tab.mjs";
 import { importJournal, worldToSystem, completeAll, clearMap, relaxAtlas, autoPlace } from "./journal-import.mjs";
 import {
   animateView, cancelViewAnim, centerOn, scheduleMap,
@@ -82,6 +83,7 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
     if (t.dataset.tab) {
       if (D.tab === t.dataset.tab) return;
       cancelViewAnim();
+      D.returnTab = "";
       D.tab = t.dataset.tab;
       try { game.tooltip?.deactivate?.(); } catch (err) { console.debug("warhammer-dbc | sector tooltip deactivate:", err); }
       CB.refresh();
@@ -539,7 +541,13 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
         system3DToggleTilt();
         t.classList.toggle("on");
         break;
-      case "tab-prot": cancelViewAnim(); D.tab = "prot"; CB.refresh(); break;
+      case "tab-prot": cancelViewAnim(); D.returnTab = ""; D.tab = "prot"; CB.refresh(); break;
+      case "open-webway-node": {
+        cancelViewAnim();
+        const nodeId = t.dataset.wwnode || "";
+        openWebwayTab(nodeId);
+        break;
+      }
       case "prot-enable": {
         if (!game.user.isGM) break;
         const cur = foundry.utils.deepClone(game.settings.get(NS, "protectorateState") || {});

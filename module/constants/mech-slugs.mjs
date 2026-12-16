@@ -19,7 +19,7 @@ export const MECH_SLUGS = Object.freeze({
   "armour-training":  { types: ["talent"], pattern: /Armou?r Training|Тренировка в Броне/i },
   "graceful-giant":   { types: null,       pattern: /Graceful Giant|Изящный Гигант/i },
   "mental-fortitude": { types: ["talent"], pattern: /^Mental Fortitude\b|Ментальная Стойкость/i },
-  "true-faith":       { types: ["trait"],  pattern: /True Faith|Истинная Вера/i },
+  "true-faith":       { types: ["trait", "talent", "ability"], pattern: /True Faith|Истинная Вера/i },
   "blessed":          { types: ["trait"],  pattern: /^Blessed|Благословл?[её]нный/i },
   "touched-by-fate":  { types: ["trait"],  pattern: /Touched by the Fate|Избранный Судьбой/i },
   "golden-blood":     { types: ["trait"],  pattern: /Golden Blood|Золотая Кровь/i },

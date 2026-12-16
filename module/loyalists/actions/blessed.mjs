@@ -98,6 +98,10 @@ export async function actBlessedGrace(actor, engine, spend, opts = {}, helpers =
     globalThis.ui?.notifications?.warn?.("При Порче 11+ черты Благословлённого заморожены до Очищения.");
     return { blocked: "corruption" };
   }
+  if (actor.system?.conditions?.nullField) {
+    globalThis.ui?.notifications?.warn?.("В нуль-поле или ауре Парии Очки Веры заблокированы.");
+    return { blocked: "nullField" };
+  }
   const curFaith = helpers.getValue ? helpers.getValue() : (Number(actor.system?.faithPoints?.value) || 0);
   if (curFaith < 1) {
     globalThis.ui?.notifications?.warn?.("Недостаточно Очков Веры (нужно 1).");
@@ -123,7 +127,17 @@ export async function actBlessedGrace(actor, engine, spend, opts = {}, helpers =
       </div>`,
       buttons: [
         { action: "heal", label: "Возложение Рук (−1 Вера)", icon: "fa-solid fa-heart", default: true, callback: () => ({ mode: "heal" }) },
-        { action: "banish", label: "Слово Изгнания (−1 Вера)", icon: "fa-solid fa-bolt", callback: (_e, _b, d) => ({ mode: "banish", mod: Number(d.element.querySelector('[name="mod"]')?.value) || 0, twp: Number(d.element.querySelector('[name="twp"]')?.value) || 35 }) },
+        {
+          action: "banish", label: "Слово Изгнания (−1 Вера)", icon: "fa-solid fa-bolt",
+          callback: (_e, btn, dlg) => {
+            const root = dlg?.element || btn?.form;
+            return {
+              mode: "banish",
+              mod: Number(root?.querySelector?.('[name="mod"]')?.value) || 0,
+              twp: Number(root?.querySelector?.('[name="twp"]')?.value) || 35
+            };
+          }
+        },
         { action: "cancel", label: "Отмена" }
       ]
     });

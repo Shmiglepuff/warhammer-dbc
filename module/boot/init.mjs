@@ -30,6 +30,7 @@ import { registerLoyalistMechanics } from "../loyalists/boot.mjs";
 import { registerDeathCultMechanics } from "../deathcult/boot.mjs";
 import { registerHandlebarsHelpers } from "../helpers/handlebars.mjs";
 import { registerSidebarRailSettings, applySidebarRail } from "../ui/sidebar-rail.mjs";
+import { registerLanguageSettings } from "../chat/languages-ui.mjs";
 import { HOT_TEMPLATES, ensureTemplates, scheduleDeferredTemplateWarmup } from "../helpers/template-loader.mjs";
 import { installPackCache } from "../helpers/pack-cache.mjs";
 import { installPerf } from "../helpers/perf.mjs";
@@ -180,6 +181,8 @@ Hooks.once("init", () => {
   registerToadSettings();
   // Включаемые хоумрулы кампании (Астартес, Предсказания d100, Снятый шлем и Особенности брони).
   registerHouseruleSettings();
+  // Рунические языки чата (Outer Wilds Translator) и персональное раскрытие ГМом.
+  registerLanguageSettings();
 
   // Версия разложенных по папкам компендиумов (одноразовая миграция раскладки)
   game.settings.register("warhammer-dbc", "packFoldersVersion", {

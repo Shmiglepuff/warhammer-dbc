@@ -7,6 +7,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { SECTOR_MODEL_IDS } from "../module/apps/sector/sector-models.mjs";
+import { WEBWAY_GLB_FILES, WEBWAY_HORIZON_GLB_FILES } from "../module/apps/sector/webway/webway-webgl.mjs";
+import { COMMORRAGH_GLB_FILES } from "../module/apps/sector/webway/webway-diorama-webgl.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DEFAULT_DEST = "C:\\Users\\User\\AppData\\Local\\FoundryVTT\\Data\\systems\\warhammer-dbc";
@@ -87,12 +89,30 @@ function main() {
     assertExactFile(path.join("assets/sector/models/silence-reach", file), destRoot);
     assertExactFile(path.join("assets/sector/models/silence-reach/lod", file), destRoot);
   }
+  const wwFiles = Object.values(WEBWAY_GLB_FILES);
+  for (const file of wwFiles) {
+    assertExactFile(path.join("assets/sector/models/webway", file), destRoot);
+    assertExactFile(path.join("assets/sector/models/webway/lod", file), destRoot);
+  }
+  const wwHorizonFiles = Object.values(WEBWAY_HORIZON_GLB_FILES);
+  for (const file of wwHorizonFiles) {
+    assertExactFile(path.join("assets/sector/models/webway", file), destRoot);
+    assertExactFile(path.join("assets/sector/models/webway/lod", file), destRoot);
+  }
+  const commFiles = Object.values(COMMORRAGH_GLB_FILES);
+  for (const file of commFiles) {
+    assertExactFile(path.join("assets/sector/models/webway", file), destRoot);
+    assertExactFile(path.join("assets/sector/models/webway/lod", file), destRoot);
+  }
   for (const mapFile of ["silence-reach-scene.webp", "silence-reach-backdrop.webp"]) {
     assertExactFile(path.join("assets/sector/maps/silence-reach", mapFile), destRoot);
   }
+  for (const wwTex of ["ww-panel-bg.webp", "ww-card-frame.webp", "ww-sky-panorama.webp"]) {
+    assertExactFile(path.join("assets/sector/webway", wwTex), destRoot);
+  }
 
   console.log(
-    `[DEPLOY] Synced to ${destRoot} -> copied=${stats.copied}, unchanged=${stats.skipped}, removed=${stats.removed}, verifiedModels=${modelIds.length}x2 (hero+lod), verifiedMaps=2 (packs/ untouched)`
+    `[DEPLOY] Synced to ${destRoot} -> copied=${stats.copied}, unchanged=${stats.skipped}, removed=${stats.removed}, verifiedModels=${modelIds.length}x2 (hero+lod), verifiedWebwayModels=${wwFiles.length + wwHorizonFiles.length + commFiles.length}x2 (hero+lod), verifiedWebwayUI=3, verifiedMaps=2 (packs/ untouched)`
   );
 }
 

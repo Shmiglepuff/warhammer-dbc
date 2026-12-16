@@ -46,7 +46,7 @@ const EPHEMERAL_PACK_FILES = new Set(["LOCK", "LOG", "LOG.old"]);
 
 /** Вторичные CSS-бандлы, лениво подгружаемые через module/helpers/lazy-css.mjs. */
 export const LAZY_CSS_BUNDLES = {
-  sector: ["cog/cog-sector.css", "cog/cog-starsys.css", "ui/systems-overview.css", "sector-polish.css", "cog/cog-sector-reliquary.css"],
+  sector: ["cog/cog-sector.css", "cog/cog-starsys.css", "ui/systems-overview.css", "sector-polish.css", "cog/cog-sector-reliquary.css", "cog/cog-webway.css"],
   ship: ["sheets/ship-sheet.css", "cog/cog-ship.css", "ui/ship-forge.css", "cog/cog-ship-reliquary.css"],
   craft: ["ui/craft-workshop.css", "cog/cog-craft.css", "cog/cog-craft-reliquary.css"],
   cogitator: ["ui/cogitator.css", "cog/cog-cogitator.css", "cog/cog-cogitator-reliquary.css"],

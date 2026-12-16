@@ -1023,6 +1023,31 @@ body:not(.wh-anim-full) #wh-sector .sx-ship .disc { filter: none; }
 #wh-sector .px-bar.sm { height: 5px; }
 #wh-sector .px-bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--brass), var(--brass-hi)); transition: width .2s; }
 #wh-sector .px-cycle-acts { display: flex; gap: 4px; margin-top: 7px; }
+#wh-sector .px-days-ctrl { display: grid; grid-template-columns: 32px 28px minmax(44px, 1fr) 28px 32px; gap: 3px; margin-top: 6px; align-items: center; }
+#wh-sector .px-day-btn {
+  height: 22px; min-height: 0; padding: 0; margin: 0;
+  font: 700 calc(10.5px + var(--wfz, 0px))/1 var(--f-data); color: var(--bone);
+  border: 1px solid rgba(var(--cr-a8843f), 0.42); background: rgba(0, 0, 0, 0.45);
+  cursor: pointer; border-radius: 2px;
+}
+#wh-sector .px-day-btn:hover:not(:disabled) { border-color: var(--brass-hi); color: var(--brass-hi); background: rgba(var(--cr-d9bd7a), 0.14); }
+#wh-sector .px-day-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+#wh-sector .px-days-in {
+  height: 22px; min-height: 0; width: 100%; min-width: 0; padding: 0 4px; margin: 0;
+  text-align: center; font: 700 calc(11.5px + var(--wfz, 0px))/1 var(--f-data);
+  color: var(--brass-hi); background: rgba(0, 0, 0, 0.62);
+  border: 1px solid rgba(var(--cr-a8843f), 0.45); border-radius: 2px;
+}
+#wh-sector .px-days-in:focus { outline: none; border-color: var(--brass-hi); }
+#wh-sector .px-travel-btn {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  width: 100%; height: 22px; min-height: 0; margin: 5px 0 0; padding: 0 7px;
+  font: 600 calc(10.5px + var(--wfz, 0px))/1 var(--f-label); letter-spacing: .04em;
+  color: var(--bone-dim); background: rgba(0, 0, 0, 0.42);
+  border: 1px solid rgba(var(--cr-a8843f), 0.32); border-radius: 2px; cursor: pointer;
+}
+#wh-sector .px-travel-btn.on { color: var(--brass-hi); border-color: rgba(var(--cr-d9bd7a), 0.58); background: rgba(var(--cr-d9bd7a), 0.12); }
+#wh-sector .px-travel-btn:hover { border-color: var(--brass-hi); color: var(--bone); }
 #wh-sector .px-sup-ico { font-size: 11px; flex: none; }
 #wh-sector .px-cr-ico { font-size: 11px; color: var(--c-e05a5a); flex: none; }
 

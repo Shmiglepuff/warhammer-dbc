@@ -5,6 +5,7 @@
 import { LOYAL_SIGNS } from "../../loyalists/corruption.mjs";
 import { saintContext } from "../../loyalists/saint.mjs";
 import { loyalEnginesPanelContext } from "../../loyalists/engine.mjs";
+import { coreEnginesPanelContext, hasChaosPactElite } from "../../automation/apps/elite-hub/sheet-panel.mjs";
 import { MINDSETS, LOYALIST_ORIGINS, originByKey, godOwner, claimOf, AFFILIATIONS, affilKindFor, affilEntry } from "../../loyalists/throne.mjs";
 import { infamyContext, painContext, deadMightContext } from "../../apps/infamy-points.mjs";
 import { isAeldariBranch, effectiveAeldariBranch, buildExoditeWorldOptions, getExoditeWorld } from "../../constants/aeldari-branches.mjs";
@@ -185,6 +186,7 @@ export async function applyOriginFactionsContext(sheet, context, tabNeed) {
 
   // ── Бесчестие / Очки Судьбы / Очки Боли / Мёртвое Могущество ────────────
   context.isHeretic = system.alignment === "heretic";
+  context.hasChaosPactElite = actor.type === "character" && hasChaosPactElite(actor);
   if (sheet._infamyLoyal && sheet._infamyEnabled) {
     const ip = Math.max(0, Number(foundry.utils.getProperty(actor, sheet._infamyPath)) || 0);
     context.infamy = infamyContext(actor, sheet._infamyKey,
@@ -196,13 +198,17 @@ export async function applyOriginFactionsContext(sheet, context, tabNeed) {
   if (actor.type === "character" && needBlock("loyalEngine")) {
     context.loyalEngines = loyalEnginesPanelContext(actor);
     context.loyalEngine = context.loyalEngines?.engines?.[0] || null;
+    context.coreEngines = coreEnginesPanelContext(actor);
   }
-  if (context.isHeretic && sheet._infamyEnabled) {
-    const ip = Math.max(0, Number(foundry.utils.getProperty(actor, sheet._infamyPath)) || 0);
-    context.infamy = infamyContext(actor, sheet._infamyKey,
-      { ip, ipMax: sheet._infamyMax, showCounter: sheet._infamyShowCounter });
-    context.chaosPatron = chaosPatronMeta(sheet._infamyKey);
-    context.chaosPatrons = CHAOS_PATRONS.map(p => ({ ...p, selected: p.key === sheet._infamyKey }));
+  if ((context.isHeretic || context.hasChaosPactElite) && sheet._infamyEnabled) {
+    const patronKey = system.patronGod || "undivided";
+    if (context.isHeretic) {
+      const ip = Math.max(0, Number(foundry.utils.getProperty(actor, sheet._infamyPath)) || 0);
+      context.infamy = infamyContext(actor, sheet._infamyKey,
+        { ip, ipMax: sheet._infamyMax, showCounter: sheet._infamyShowCounter });
+    }
+    context.chaosPatron = chaosPatronMeta(patronKey);
+    context.chaosPatrons = CHAOS_PATRONS.map(p => ({ ...p, selected: p.key === patronKey }));
     context.showPatronPicker = sheet._showPatronPicker;
   }
   if (actor.type === "character" && system.race === "drukhari") {

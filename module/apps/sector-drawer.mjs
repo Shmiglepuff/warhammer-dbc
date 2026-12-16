@@ -18,10 +18,11 @@ import {
 } from "./sector/map-render.mjs";
 import { renderInspector } from "./sector/inspector.mjs";
 import { ensureProtLoaded, renderProtectorateTab, openProtectorate } from "./sector/protectorate-tab.mjs";
+import { isWebwayTabVisible, renderWebwayTab, stopWebwayTab, resizeWebwayTab, openWebwayTab } from "./sector/webway-tab.mjs";
 import { wireSectorDrawer } from "./sector/editor-wire.mjs";
 import { worldProfile } from "./sector/journal-import.mjs";
 
-export { ZONE_KINDS, ROUTE_KINDS, registerSectorSettings, openProtectorate, handleSectorFleetSocket, worldProfile };
+export { ZONE_KINDS, ROUTE_KINDS, registerSectorSettings, openProtectorate, openWebwayTab, handleSectorFleetSocket, worldProfile };
 
 export function initSectorDrawer() {
   let el = document.getElementById(EL_ID);
@@ -38,14 +39,7 @@ export function initSectorDrawer() {
   el.innerHTML = `
     <a class="sx-handle sx-winged" data-act="toggle" data-tooltip="Картограф сектора">
       <span class="sx-wing is-left" aria-hidden="true"></span>
-      <span class="sx-handle-plate">
-        <i class="fa-solid fa-book-atlas"></i>
-        <span class="sx-handle-tx">
-          <small class="sx-handle-eye">КАРТА СЕКТОРА</small>
-          <span class="sx-handle-name"></span>
-        </span>
-        <i class="fa-solid fa-chevron-down sx-handle-car"></i>
-      </span>
+      <span class="sx-handle-plate"><i class="fa-solid fa-book-atlas"></i><span class="sx-handle-tx"><small class="sx-handle-eye">КАРТА СЕКТОРА</small><span class="sx-handle-name"></span></span><i class="fa-solid fa-chevron-down sx-handle-car"></i></span>
       <span class="sx-wing is-right" aria-hidden="true"></span>
     </a>
     <div class="sx-panel">
@@ -72,6 +66,7 @@ export function initSectorDrawer() {
         </div>
         <aside class="sx-insp"></aside>
         <div class="sx-prot"></div>
+        <div class="sx-webway"></div>
       </div>
     </div>`;
   D.view = fitViewRect(atlas());
@@ -87,25 +82,23 @@ export function initSectorDrawer() {
   };
   for (const h of ["createActor", "updateActor", "deleteActor"]) {
     Hooks.on(h, async a => {
-      if (h === "deleteActor" && (a?.type === "starSystem" || a?.type === "ship")) {
-        await purgeDeletedActor(a);
-      }
-      if (!D.open) return;
-      if (a?.type === "starSystem" || (a?.type === "ship" && atlasRaw()?.ships?.[a.id])) scheduleDrawerRefresh();
+      if (h === "deleteActor" && (a?.type === "starSystem" || a?.type === "ship")) await purgeDeletedActor(a);
+      if (D.open && (a?.type === "starSystem" || (a?.type === "ship" && atlasRaw()?.ships?.[a.id]))) scheduleDrawerRefresh();
     });
   }
   for (const h of ["createItem", "updateItem", "deleteItem"]) {
     Hooks.on(h, i => {
-      if (!D.open) return;
-      if (i?.parent?.type === "starSystem" || (i?.parent?.type === "ship" && atlasRaw()?.ships?.[i.parent.id])) scheduleDrawerRefresh();
+      if (D.open && (i?.parent?.type === "starSystem" || (i?.parent?.type === "ship" && atlasRaw()?.ships?.[i.parent.id]))) scheduleDrawerRefresh();
     });
   }
   let resizeRaf = 0;
   window.addEventListener("resize", () => {
-    if (!D.open || D.tab !== "map" || resizeRaf) return;
+    if (!D.open || (D.tab !== "map" && D.tab !== "webway") || resizeRaf) return;
     resizeRaf = requestAnimationFrame(() => {
       resizeRaf = 0;
-      if (!D.open || D.tab !== "map") return;
+      if (!D.open) return;
+      if (D.tab === "webway") { resizeWebwayTab(); return; }
+      if (D.tab !== "map") return;
       if (D.layer === "system") { const host = document.querySelector(`#${EL_ID} .sx-sysview`); if (host) applyCam(host); }
       else scheduleMap();
     });
@@ -150,11 +143,12 @@ export function refreshSectorDrawer() {
     syncFoundryCanvasThrottle(Boolean(D.open));
     el.classList.toggle("is-edit", editing());
     el.querySelector(".sx-handle-name").textContent = activeAtlasName();
-    if (!D.open) { pauseHololith(); stopSystem3D(); disposeDossierPlanets3D(el); return; }
+    if (!D.open) { pauseHololith(); stopSystem3D(); stopWebwayTab(); disposeDossierPlanets3D(el); return; }
     if (!isProtectorateEnabled()) {
       if (D.tab === "prot") D.tab = "map";
       if (D.overlay === "protectorate") D.overlay = "normal";
     }
+    if (D.tab === "webway" && !isWebwayTabVisible()) D.tab = "map";
     RT.ctx = buildCtx();
     const headEl = el.querySelector(".sx-head");
     const activeSearch = document.activeElement?.matches?.(`#${EL_ID} [data-f="search"]`);
@@ -173,6 +167,7 @@ export function refreshSectorDrawer() {
     el.querySelector(".sx-mapwrap").classList.toggle("in-sys", D.layer === "system" && D.tab === "map");
     el.querySelector(".sx-mapwrap").classList.toggle("coursing", !!D.course);
     if (D.tab === "map") {
+      stopWebwayTab();
       if ((D.overlay === "protectorate" || D.overlay === "threats") && !ensureProtLoaded()) { /* догрузится асинхронно */ }
       if (D.layer === "system") renderSystemLayer(el, RT.ctx); else { stopSystem3D(); renderMap(el, RT.ctx); }
       const ins = el.querySelector(".sx-insp");
@@ -198,8 +193,11 @@ export function refreshSectorDrawer() {
       el.querySelector(".sx-hint").innerHTML = editing() ? toolHint()
         : D.ruler ? `<i class="fa-solid fa-ruler"></i> Режим дальномера: кликните по двум системам на карте · Esc — выход`
         : D.course ? `<i class="fa-solid fa-route"></i> Курс «${esc(game.actors.get(D.course)?.name || "")}»: выберите систему назначения на карте · Esc — отмена` : "";
-    } else {
+    } else if (D.tab === "webway") {
       pauseHololith(); stopSystem3D(); disposeDossierPlanets3D(el);
+      renderWebwayTab(el, RT.ctx);
+    } else {
+      pauseHololith(); stopSystem3D(); stopWebwayTab(); disposeDossierPlanets3D(el);
       renderProtectorateTab(el, RT.ctx);
     }
   } catch (e) {
@@ -209,10 +207,4 @@ export function refreshSectorDrawer() {
   }
 }
 
-registerSectorCallbacks({
-  refresh: refreshSectorDrawer,
-  toggle: toggleSectorDrawer,
-  focusSystem: focusSystemOnMap,
-  setView,
-  scheduleMap
-});
+registerSectorCallbacks({ refresh: refreshSectorDrawer, toggle: toggleSectorDrawer, focusSystem: focusSystemOnMap, setView, scheduleMap });

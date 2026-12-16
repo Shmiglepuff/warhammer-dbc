@@ -1,0 +1,131 @@
+<div class="leng-deck ceng-deck {{#if coreEngines.multi}}is-multi{{/if}} {{#if coreEngines.showAll}}is-all{{/if}}">
+  {{#if coreEngines.multi}}
+  <div class="leng-tabs-bar ceng-tabs-bar" role="tablist" aria-label="Двигатели Пактов и особых элитных архетипов">
+    <div class="leng-tabs-list">
+      {{#each coreEngines.engines as |eng|}}
+      <button type="button" class="leng-tab ceng-tab ceng-theme-{{eng.theme}} {{#if eng.isTabActive}}is-active{{/if}}" data-ce-tab="{{eng.key}}" role="tab" data-tooltip="{{eng.subtitle}}">
+        <i class="{{eng.icon}}" aria-hidden="true"></i>
+        <span class="leng-tab-lbl">{{eng.name}}</span>
+        {{#if eng.hasStages}}<b class="leng-tab-val">Ст.{{eng.stage}}</b>{{/if}}
+        {{#if eng.primaryMax}}<b class="leng-tab-val">{{eng.primaryVal}}/{{eng.primaryMax}}</b>{{/if}}
+      </button>
+      {{/each}}
+    </div>
+    <button type="button" class="leng-view-toggle {{#if coreEngines.showAll}}is-on{{/if}}" data-ce-view-all data-ce-count="{{coreEngines.count}}" data-tooltip="{{#if coreEngines.showAll}}Свернуть обратно в компактные вкладки{{else}}Развернуть все двигатели стопкой{{/if}}">
+      <i class="fa-solid {{#if coreEngines.showAll}}fa-layer-group{{else}}fa-table-cells-large{{/if}}"></i>
+      <span>{{#if coreEngines.showAll}}Вкладки{{else}}Все ({{coreEngines.count}}){{/if}}</span>
+    </button>
+  </div>
+  {{/if}}
+
+  <div class="leng-stack">
+    {{#each coreEngines.engines as |eng|}}
+    <section class="leng-card ceng-card ceng-theme-{{eng.theme}}" data-ceng-key="{{eng.key}}" {{#unless eng.isVisible}}hidden{{/unless}}>
+      <div class="ceng-head">
+        <span class="leng-ic ceng-ic" aria-hidden="true"><i class="{{eng.icon}}"></i></span>
+        <div class="leng-title">
+          <small>{{eng.subtitle}}</small>
+          <b>{{eng.name}}{{#if eng.hasStages}} <span class="ceng-stage-tag">Стадия Пакта {{eng.stage}} / {{eng.maxStage}}</span>{{/if}}</b>
+        </div>
+        <div class="ceng-head-acts">
+          <button type="button" class="ceng-act-btn" data-ce-open-hub data-tooltip="Открыть расширенное окно Хаба Элитных Двигателей"><i class="fa-solid fa-up-right-from-square"></i> Хаб</button>
+          <button type="button" class="ceng-act-btn" data-ce-reset {{#unless eng.editable}}disabled{{/unless}} data-tooltip="Сбросить боевые счётчики и активные формы к базовым значениям"><i class="fa-solid fa-rotate"></i> Сброс</button>
+        </div>
+      </div>
+
+      {{#if eng.hasStages}}
+      <div class="ceng-stages" role="group" aria-label="Стадия Пакта">
+        <span class="ceng-sec-lbl">Стадия Пакта</span>
+        <div class="ceng-stage-pills">
+          {{#each eng.stages as |st|}}
+          <button type="button" class="ceng-stage-btn {{#if st.active}}is-on{{/if}}" data-ce-stage="{{st.n}}" {{#unless ../editable}}disabled{{/unless}} data-tooltip="Установить Стадию Пакта {{st.n}}">{{st.n}}</button>
+          {{/each}}
+        </div>
+      </div>
+      {{/if}}
+
+      {{#if eng.capPills.length}}
+      <div class="ceng-caps">
+        {{#each eng.capPills as |cap|}}
+        <span class="ceng-cap"><em>{{cap.label}}</em><b>{{cap.value}}</b></span>
+        {{/each}}
+      </div>
+      {{/if}}
+
+      {{#if eng.counters.length}}
+      <div class="ceng-counters">
+        {{#each eng.counters as |c|}}
+        <div class="ceng-counter-row">
+          <span class="ceng-counter-lbl">{{c.label}}</span>
+          <div class="ceng-counter-ctrl">
+            <button type="button" class="ceng-step-btn" data-ce-step="{{c.key}}" data-delta="-1" {{#unless c.canDec}}disabled{{/unless}} data-tooltip="−1">−</button>
+            {{#if c.showPips}}
+            <div class="leng-pips ceng-pips">
+              {{#each c.pips as |p|}}
+              <i class="{{#if p.on}}on{{/if}}" data-ce-pip="{{c.key}}" data-val="{{p.n}}" data-tooltip="{{c.label}}: {{p.n}} / {{c.max}}"></i>
+              {{/each}}
+            </div>
+            {{/if}}
+            <b class="ceng-counter-val">{{c.value}}<span>/ {{c.max}}</span></b>
+            <button type="button" class="ceng-step-btn" data-ce-step="{{c.key}}" data-delta="1" {{#unless c.canInc}}disabled{{/unless}} data-tooltip="+1">+</button>
+          </div>
+        </div>
+        {{/each}}
+      </div>
+      {{/if}}
+
+      {{#if eng.toggles.length}}
+      <div class="ceng-toggles">
+        {{#each eng.toggles as |tg|}}
+        <button type="button" class="ceng-toggle-btn {{#if tg.on}}is-on{{/if}} {{#if tg.locked}}is-locked{{/if}}" data-ce-toggle="{{tg.key}}" {{#if tg.disabled}}disabled{{/if}} data-tooltip="{{tg.hint}}">
+          <i class="fa-solid {{#if tg.locked}}fa-lock{{else if tg.on}}fa-toggle-on{{else}}fa-toggle-off{{/if}}" aria-hidden="true"></i>
+          <span>{{tg.label}}</span>
+          <em>{{#if tg.locked}}Ст.{{tg.minStage}}+{{else if tg.on}}ВКЛ{{else}}ВЫКЛ{{/if}}</em>
+        </button>
+        {{/each}}
+      </div>
+      {{/if}}
+
+      {{#if eng.lists.length}}
+      <div class="ceng-lists">
+        {{#each eng.lists as |ls|}}
+        <div class="ceng-list-box">
+          <div class="ceng-list-head">
+            <span>{{ls.label}}</span>
+            <em>{{ls.count}} / {{ls.max}}</em>
+          </div>
+          {{#if ls.entries.length}}
+          <div class="ceng-tags">
+            {{#each ls.entries as |en|}}
+            <span class="ceng-tag">
+              <span>{{en.text}}</span>
+              {{#if ../../editable}}<button type="button" class="ceng-tag-del" data-ce-list-del="{{ls.key}}" data-idx="{{en.idx}}" data-tooltip="Удалить">×</button>{{/if}}
+            </span>
+            {{/each}}
+          </div>
+          {{/if}}
+          {{#if ../editable}}
+          <div class="ceng-list-add">
+            <input type="text" class="ceng-list-input" data-ce-list-input="{{ls.key}}" placeholder="{{ls.placeholder}}" {{#if ls.inputDisabled}}disabled{{/if}}/>
+            <button type="button" class="ceng-act-btn" data-ce-list-add="{{ls.key}}" {{#if ls.inputDisabled}}disabled{{/if}}><i class="fa-solid fa-plus"></i></button>
+          </div>
+          {{/if}}
+        </div>
+        {{/each}}
+      </div>
+      {{/if}}
+
+      {{#if eng.spends.length}}
+      <div class="leng-spends is-compact ceng-spends">
+        {{#each eng.spends as |s|}}
+        <button type="button" class="leng-spend is-compact ceng-spend {{#if s.stageLocked}}is-locked{{/if}}" data-ce-spend="{{s.i}}" {{#if s.dis}}disabled{{/if}} data-tooltip="{{s.tooltip}}">
+          <b>{{s.name}}</b>
+          <em class="leng-spend-badge">{{#if s.reqTag}}{{s.reqTag}}{{else}}{{s.badge}}{{/if}}</em>
+        </button>
+        {{/each}}
+      </div>
+      {{/if}}
+    </section>
+    {{/each}}
+  </div>
+</div>

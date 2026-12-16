@@ -429,7 +429,10 @@ test("release cascade, select/input clipping, terminal bar, xenos litanies & bes
   assert.match(secCss, /#wh-sector\s+\.sx-handle:not\(\.sx-winged\)\s*\{/, "cog-sector.css fallback handle must not paint dark box over .sx-winged");
 
   const navCss = read("styles/cog/cog-nav.css");
-  assert.match(navCss, /html\.wh-theme-aeldari\s+#wh-sector\s+\.sx-wing\s*\{[^}]*flex-basis:\s*46px/, "cog-nav.css must give Aeldari wing its own flex-basis: 46px rule");
+  assert.match(navCss, /#wh-sector\s+\.sx-wing\s*\{[^}]*display:\s*none/, "cog-nav.css must render sector handle as a single monolithic plaque without detached wing cutouts");
+  assert.match(navCss, /#wh-sector\s+\.sx-handle-plate\s*\{[\s\S]{0,600}border-image-source:\s*var\(--rt-chat-btn-url/, "cog-nav.css monolithic sector handle must use themed --rt-chat-btn-url 9-slice art");
+  assert.match(navCss, /html\.wh-theme-haemonculi\s+#wh-sector\s+\.sx-handle-plate::before/, "cog-nav.css must tint Haemonculi monolithic plaque interior so it never renders as a flat black box");
+  assert.match(navCss, /html\.wh-theme-drukhari\s+#wh-sector\s+\.sx-handle-plate::before/, "cog-nav.css must tint Drukhari monolithic plaque interior so it never renders as a flat black box");
 
   const hudCss = read("styles/cog/cog-hud.css");
   assert.match(hudCss, /html\.wh-theme-haemonculi\s+\.whx-wing\s*\{[^}]*top:\s*27\.6%/, "cog-hud.css must fit wings inside Haemonculi chassis");
@@ -442,4 +445,64 @@ test("release cascade, select/input clipping, terminal bar, xenos litanies & bes
   const shipHudCss = read("styles/cog/cog-ship-hud.css");
   assert.match(shipHudCss, /html\.wh-theme-haemonculi\s+\.whs4\s+\.whs-wing\s*\{[^}]*top:\s*29\.6%/, "cog-ship-hud.css must fit wings inside Haemonculi ship chassis");
   assert.match(shipHudCss, /html\.wh-theme-drukhari\s+\.whs4\s+\.whs-wing\s*\{[^}]*top:\s*31\.6%/, "cog-ship-hud.css must fit wings inside Drukhari ship chassis");
+});
+
+test("Reliquary sheet bars, meters, scene-controls hover, HUD & Drukhari/Haemonculi clipping invariants hold", () => {
+  const sheetCss = read("styles/cog/cog-sheet-reliquary.css");
+  const tabsCss = read("styles/cog/cog-sheet-tabs-reliquary.css");
+  const statsCss = read("styles/cog/cog-stats.css");
+  const bodyCss = read("styles/cog/cog-body.css");
+  const hudCss = read("styles/cog/cog-hud.css");
+  const rtCss = read("styles/themes/rogue-trader.css");
+  const coreUiCss = read("styles/themes/core-ui.css");
+  const voxCss = read("styles/cog/cog-chat-vox.css");
+  const dlgCss = read("styles/cog/cog-dialogs-rt.css");
+
+  // 1. Progress-bar base rule uses :where() so .stx-m-bar/.xp-bar (24px) & .gl-bar (28px) are never crushed to 14px
+  assert.match(sheetCss, /:where\(\s*\.cg-segbar\.fatigue-bar,\s*\.stx-m-bar,\s*\.cbx-wbar,\s*\.xp-bar,\s*\.gl-bar/,
+    "cog-sheet-reliquary.css must use :where() on shared progress bar base rule");
+  assert.match(sheetCss, /:is\(\.stx-m-bar,\s*\.xp-bar\)\s*\{[^}]*height:\s*24px\s*!important/,
+    "cog-sheet-reliquary.css must keep .stx-m-bar and .xp-bar tall enough for percent labels");
+  assert.match(sheetCss, /\.sheet-body\s*\{[^}]*container-type:\s*inline-size/,
+    "cog-sheet-reliquary.css must establish inline-size container on .sheet-body");
+  assert.match(sheetCss, /nav\.sheet-tabs\s+\.item\s*>\s*span\s*\{[^}]*display:\s*inline\s*!important/,
+    "cog-sheet-reliquary.css must keep sidebar tab labels visible on narrow sheets");
+
+  // 2. Insanity/Corruption meters wrap instead of overflowing right border
+  assert.match(statsCss, /\.stx-mind\s*\{[^}]*minmax\(min\(100%,\s*460px\),\s*1fr\)/,
+    "cog-stats.css .stx-mind must stack below 460px per column");
+  assert.match(statsCss, /\.stx-meter\s*\{[^}]*flex-wrap:\s*wrap/,
+    "cog-stats.css .stx-meter must allow wrapping when buttons exceed column width");
+
+  // 3. ActiveEffect title span is not squashed into a 24px circular button; apt-count uses wide pill
+  assert.match(tabsCss, /button\.ae-edit-btn/,
+    "cog-sheet-tabs-reliquary.css must qualify button.ae-edit-btn so ActiveEffect title spans stay full width");
+  assert.match(tabsCss, /\.apt-count\s*\{[^}]*min-width:\s*32px\s*!important/,
+    "cog-sheet-tabs-reliquary.css must give .apt-count capsule room for 8/8 fraction");
+
+  // 4. Body crit badge does not overlap wounds readout
+  assert.match(bodyCss, /\.bcx-ro-crit\s*\{[^}]*position:\s*static;\s*grid-column:\s*1\s*\/\s*-1/,
+    "cog-body.css .bcx-ro-crit must sit in its own grid row without overlapping .bcx-ro-v");
+
+  // 5. Scene Controls hover must never revert to flat dark square (core-ui.css fallback uses :where)
+  assert.match(coreUiCss, /:where\(#scene-controls\s+\.ui-control:hover/,
+    "core-ui.css must lower #scene-controls :hover fallback specificity via :where()");
+  assert.match(voxCss, /html\s+body\s+#scene-controls\s+:is\([^)]*menu\s*>\s*li\s*>\s*button[^)]*\):hover\s*\{[^}]*--rt-rail-btn-url/,
+    "cog-chat-vox.css must preserve rt-rail-btn.webp on #scene-controls hover for all button types");
+
+  // 6. Drukhari/Haemonculi polygon clip-path must exclude .wh-holo Reliquary windows and HUD .whx-tab badges
+  assert.match(rtCss, /html\.wh-theme-drukhari\s+:is\([\s\S]{0,400}\.warhammer-dbc:not\(\.wh-holo\)\s+button/,
+    "rogue-trader.css Drukhari polygon button clip-path must exclude .wh-holo");
+  assert.match(rtCss, /html\.wh-theme-haemonculi\s+:is\([\s\S]{0,400}\.warhammer-dbc:not\(\.wh-holo\)\s+button/,
+    "rogue-trader.css Haemonculi polygon button clip-path must exclude .wh-holo");
+  assert.match(hudCss, /html\.wh-theme-drukhari\s+\.whx-bar\s+\.whx-tab\s*\{[^}]*clip-path:\s*none/,
+    "cog-hud.css must not polygon-clip .whx-tab badges in Drukhari");
+  assert.match(hudCss, /html\.wh-theme-haemonculi\s+\.whx-bar\s+\.whx-tab\s*\{[^}]*clip-path:\s*none/,
+    "cog-hud.css must not polygon-clip .whx-tab badges in Haemonculi");
+  assert.match(hudCss, /\.whx-w-foot\s*\{[^}]*grid-template-columns:\s*1\.24fr\s+1fr/,
+    "cog-hud.css .whx-w-foot must allocate extra width for 'Снаряжение'");
+
+  // 7. Test Dialog modifier box and segmented tray align at 40px border-box
+  assert.match(dlgCss, /\.wh-test-dialog\s+\.wt-mod-box\s*\{[^}]*box-sizing:\s*border-box;\s*height:\s*40px/,
+    "cog-dialogs-rt.css .wt-mod-box must use 40px border-box so inner nudge buttons fit comfortably");
 });

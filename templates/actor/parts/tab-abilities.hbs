@@ -2,6 +2,9 @@
   {{#if loyalEngines}}
   {{> "systems/warhammer-dbc/templates/actor/parts/loyal-engine-card.hbs"}}
   {{/if}}
+  {{#if coreEngines}}
+  {{> "systems/warhammer-dbc/templates/actor/parts/core-engine-card.hbs"}}
+  {{/if}}
   {{#if isAstartes}}
   <div class="ability-section-panel gene-seed-panel"> <div class="panel-title"> ГЕНОСЕМЯ
       <button type="button" class="gene-toggle-btn" data-tooltip="Свернуть/развернуть импланты">▸ Импланты</button> </div> <div class="gene-seed-head"> <span class="gene-origin-label" style="flex:1;align-self:center;">Происхождение и Легион — на вкладке «Записи».</span> <button type="button" class="gene-apply-btn" data-tooltip="Создать расовые Черты Астартес (Unnatural S/T, Size, Nimble, Amphibious, Gene-Seed) и базовые характеристики"> {{#if hasGeneSeedTrait}}↻ Обновить расовые бонусы{{else}}Применить расовые бонусы{{/if}}

@@ -139,26 +139,26 @@ html.wh-theme-chaos.wh-accent-undivided #wh-scene-dock {
 html.wh-theme-aeldari #wh-scene-dock {
   --sd-med-l: 9.74%;  --sd-med-t: 28.46%; --sd-med-w: 19.08%; --sd-med-h: 41.66%;
   --sd-head-l: 35.5%; --sd-head-t: 22.0%; --sd-head-w: 36.0%; --sd-head-h: 32.5%;
-  --sd-aus-l: 33.4%;  --sd-aus-t: 63.0%;  --sd-aus-w: 32.6%;  --sd-aus-h: 10.6%;
-  --sd-gear-l: 66.2%; --sd-gear-t: 68.2%;
+  --sd-aus-l: 33.4%;  --sd-aus-t: 63.0%;  --sd-aus-w: 29.8%;  --sd-aus-h: 10.6%;
+  --sd-gear-l: 63.4%; --sd-gear-t: 68.3%;
   --sd-hide-l: 72.4%; --sd-hide-t: 16.5%;
-  --sd-foot-l: 29.2%; --sd-foot-t: 80.8%; --sd-foot-w: 30.0%;
+  --sd-foot-l: 28.2%; --sd-foot-t: 81.3%; --sd-foot-w: 30.2%; --sd-tech-w: 41.0%;
 }
 html.wh-theme-drukhari #wh-scene-dock {
   --sd-med-l: 10.79%; --sd-med-t: 28.62%; --sd-med-w: 19.32%; --sd-med-h: 41.14%;
   --sd-head-l: 39.2%; --sd-head-t: 38.6%; --sd-head-w: 38.0%; --sd-head-h: 22.8%;
-  --sd-aus-l: 38.6%;  --sd-aus-t: 64.6%;  --sd-aus-w: 34.4%;  --sd-aus-h: 7.4%;
-  --sd-gear-l: 73.6%; --sd-gear-t: 68.2%;
+  --sd-aus-l: 33.4%;  --sd-aus-t: 64.8%;  --sd-aus-w: 31.6%;  --sd-aus-h: 7.4%;
+  --sd-gear-l: 65.4%; --sd-gear-t: 68.5%;
   --sd-hide-l: 76.6%; --sd-hide-t: 31.2%;
-  --sd-foot-l: 36.2%; --sd-foot-t: 76.4%; --sd-foot-w: 39.0%;
+  --sd-foot-mt: -70px; --sd-foot-ml: 33.4%;
 }
 html.wh-theme-haemonculi #wh-scene-dock {
   --sd-med-l: 9.68%;  --sd-med-t: 28.58%; --sd-med-w: 19.29%; --sd-med-h: 41.22%;
   --sd-head-l: 36.4%; --sd-head-t: 36.2%; --sd-head-w: 38.6%; --sd-head-h: 25.4%;
-  --sd-aus-l: 35.6%;  --sd-aus-t: 67.2%;  --sd-aus-w: 34.4%;  --sd-aus-h: 6.4%;
-  --sd-gear-l: 70.6%; --sd-gear-t: 70.4%;
+  --sd-aus-l: 33.4%;  --sd-aus-t: 67.0%;  --sd-aus-w: 33.8%;  --sd-aus-h: 6.8%;
+  --sd-gear-l: 67.6%; --sd-gear-t: 70.4%;
   --sd-hide-l: 74.6%; --sd-hide-t: 28.4%;
-  --sd-foot-l: 34.0%; --sd-foot-t: 77.6%; --sd-foot-w: 39.5%;
+  --sd-foot-mt: -63px; --sd-foot-ml: 33.4%;
 }
 
 .wh-sd-card {
@@ -613,18 +613,32 @@ html.wh-theme-haemonculi #wh-scene-dock {
   transform: rotate(90deg);
 }
 .wh-sd-cgear {
-  width: 19px;
-  height: 19px;
-  flex: 0 0 19px;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  padding: 0;
+  box-sizing: border-box;
   border-radius: 50%;
   border: 1px solid color-mix(in srgb, var(--sd-rim) 52%, transparent);
-  display: inline-grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
   background: radial-gradient(circle at 42% 35%, color-mix(in srgb, var(--sd-bg1) 78%, #18202c), #06090e 86%);
   color: var(--sd-rim-hi);
-  font-size: 9.5px;
+  font-size: 10px;
+  line-height: 1;
   transition: color 0.14s ease, border-color 0.14s ease, filter 0.14s ease;
+}
+.wh-sd-cgear > i {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1em;
+  height: 1em;
+  line-height: 1;
+  margin: 0;
+  padding: 0;
 }
 .wh-sd-cgear:hover {
   color: #ffffff;
@@ -813,41 +827,46 @@ html.wh-theme-chaos:not(.wh-accent-tzeentch) .wh-sd-aus-tx small {
 .wh-sd-stack.is-alert-warp .wh-sd-aus-tx small   { color: #d6bfff; }
 .wh-sd-stack.is-alert-warn .wh-sd-aus-tx small   { color: #f2d59a; }
 
-/* Скульптурная круглая шестерня настроек среды — строго внутри правого края канала без наползания на фаску */
+/* Скульптурная круглая шестерня настроек среды — строго по центру внутри правого края канала без вращения */
 .wh-sd-aus-gear {
   position: absolute;
   left: var(--sd-gear-l, 63.6%);
   top: var(--sd-gear-t, 67.8%);
   transform: translateY(-50%);
-  width: 21px;
-  height: 21px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  box-sizing: border-box;
   z-index: 4;
   border-radius: 50%;
   border: 1px solid color-mix(in srgb, var(--sd-rim) 55%, transparent);
-  display: inline-grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
   pointer-events: auto;
   background: radial-gradient(circle at 42% 35%, color-mix(in srgb, var(--sd-bg1) 76%, #18202c), #06090e 84%);
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--sd-rim-hi) 24%, transparent), 0 2px 6px rgba(0, 0, 0, 0.9);
   color: var(--sd-rim-hi);
-  font-size: 10.5px;
+  font-size: 11px;
+  line-height: 1;
   text-shadow: 0 1px 3px #000;
   transition: color 0.14s ease, border-color 0.14s ease, filter 0.14s ease;
 }
 .wh-sd-aus-gear > i {
-  display: inline-block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1em;
+  height: 1em;
   line-height: 1;
-  transform-origin: center center;
-  transition: transform 0.28s ease;
+  margin: 0;
+  padding: 0;
 }
 .wh-sd-aus-gear:hover {
   color: #ffffff;
   border-color: var(--sd-rim-hi);
   filter: brightness(1.2) drop-shadow(0 0 7px var(--sd-glow));
-}
-.wh-sd-aus-gear:hover > i {
-  transform: rotate(60deg);
 }
 .wh-sd-aus-gear:focus-visible { outline: 2px solid var(--sd-rim-hi); outline-offset: 2px; }
 
@@ -871,7 +890,7 @@ html.wh-theme-chaos:not(.wh-accent-tzeentch) .wh-sd-aus-tx small {
   align-items: center;
   justify-content: center;
   gap: 7px;
-  width: 43.2%;
+  width: var(--sd-tech-w, 43.2%);
   max-width: 184px;
   height: 20px;
   padding: 0 10px;
@@ -907,17 +926,17 @@ html.wh-theme-chaos:not(.wh-accent-tzeentch) .wh-sd-aus-tx small {
 .wh-sd-techbar .wh-sd-chev { font-size: 9.5px; margin-left: 1px; }
 .wh-sd-stack.is-open .wh-sd-techbar .wh-sd-chev { transform: rotate(90deg); color: var(--sd-rim-hi); }
 
-/* 2-отсечные корпуса Хаоса (нет 3-го чёрного слота): кованый ключ плотно пристыкован к нижней фаске */
-html.wh-theme-chaos .wh-sd-foot {
+/* 2-отсечные корпуса Хаоса, Друкхари и Ковенов (нет 3-го чёрного слота): кованый ключ плотно пристыкован к нижней фаске */
+html:is(.wh-theme-chaos, .wh-theme-drukhari, .wh-theme-haemonculi) .wh-sd-foot {
   position: relative;
   left: auto;
   top: auto;
   transform: none;
-  margin: var(--sd-foot-mt, -22px) 0 0 26%;
+  margin: var(--sd-foot-mt, -22px) 0 0 var(--sd-foot-ml, 26%);
   width: min(350px, calc(100% - 140px));
   pointer-events: auto;
 }
-html.wh-theme-chaos .wh-sd-techbar {
+html:is(.wh-theme-chaos, .wh-theme-drukhari, .wh-theme-haemonculi) .wh-sd-techbar {
   width: auto;
   max-width: none;
   height: auto;
@@ -932,8 +951,8 @@ html.wh-theme-chaos .wh-sd-techbar {
   background: transparent;
   filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.92));
 }
-html.wh-theme-chaos .wh-sd-techbar:hover,
-html.wh-theme-chaos .wh-sd-stack.is-open .wh-sd-techbar {
+html:is(.wh-theme-chaos, .wh-theme-drukhari, .wh-theme-haemonculi) .wh-sd-techbar:hover,
+html:is(.wh-theme-chaos, .wh-theme-drukhari, .wh-theme-haemonculi) .wh-sd-stack.is-open .wh-sd-techbar {
   background: transparent;
   filter: brightness(1.22) drop-shadow(0 0 9px var(--sd-glow)) drop-shadow(0 5px 12px rgba(0, 0, 0, 0.92));
   transform: translateY(-1px);
@@ -1237,7 +1256,40 @@ html.wh-theme-chaos .wh-sd-popover {
 }
 .wh-sd-qbtn:hover { filter: brightness(1.24) drop-shadow(0 0 6px var(--sd-glow)); color: #ffffff; transform: translateY(-1px); }
 
-/* ── 5. Единая верхне-центральная крылатая балка Картографа (#wh-sector .sx-handle.sx-winged) ─ */
+html.wh-theme-haemonculi .wh-sd-cwing {
+  width: 56px;
+  height: 58px;
+  filter: drop-shadow(0 0 8px rgba(220, 42, 77, 0.28));
+}
+html.wh-theme-haemonculi .wh-sd-cbtn,
+html.wh-theme-haemonculi .wh-sd-ctrl {
+  border-radius: 0;
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+}
+html.wh-theme-haemonculi .wh-sd-cbody {
+  background:
+    radial-gradient(70% 100% at 15% 0%, rgba(168, 28, 58, 0.18), transparent 64%),
+    linear-gradient(180deg, rgba(22, 11, 24, 0.96), rgba(7, 4, 10, 0.98));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.86), inset 0 1px 0 rgba(203, 189, 168, 0.24);
+}
+html.wh-theme-drukhari .wh-sd-cwing {
+  width: 58px;
+  height: 58px;
+  filter: drop-shadow(0 0 8px rgba(150, 238, 38, 0.24));
+}
+html.wh-theme-drukhari .wh-sd-cbtn,
+html.wh-theme-drukhari .wh-sd-ctrl {
+  border-radius: 0;
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+}
+html.wh-theme-drukhari .wh-sd-cbody {
+  background:
+    radial-gradient(70% 100% at 15% 0%, rgba(157, 80, 255, 0.16), transparent 64%),
+    linear-gradient(180deg, rgba(16, 12, 30, 0.96), rgba(6, 4, 11, 0.98));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(150, 238, 38, 0.24);
+}
+
+/* ── 5. Единая верхне-центральная монолитная плашка Картографа (#wh-sector .sx-handle.sx-winged) ─ */
 #wh-sector {
   position: fixed;
   left: 0;
@@ -1264,6 +1316,7 @@ html.wh-theme-chaos .wh-sd-popover {
   z-index: 2;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0;
   padding: 0;
   border: none;
@@ -1276,112 +1329,104 @@ html.wh-theme-chaos .wh-sd-popover {
 }
 #wh-sector .sx-handle.sx-winged:hover {
   transform: translateY(-1px);
-  filter: drop-shadow(0 0 10px var(--rt-acc-glow, rgba(91, 240, 168, 0.32)));
+  filter: brightness(1.12) drop-shadow(0 0 10px var(--rt-acc-glow, rgba(91, 240, 168, 0.36)));
 }
 #wh-sector.open .sx-handle.sx-winged {
   opacity: 0;
   pointer-events: none;
 }
+/* Монолитная плашка без отдельных стыкуемых крыльев — единый скульптурный барельеф темы */
 #wh-sector .sx-wing {
-  width: 86px;
-  height: 29px;
-  flex: 0 0 86px;
-  background-image: var(--rt-finial-url, url("../../assets/rogue-trader/ui/rt-wing-finial.webp"));
-  background-position: right center;
-  background-size: contain;
-  background-repeat: no-repeat;
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.92));
-  pointer-events: none;
-  z-index: 2;
+  display: none;
 }
-#wh-sector .sx-wing.is-left  { margin-right: -10px; }
-#wh-sector .sx-wing.is-right { margin-left: -10px; transform: scaleX(-1); }
-html.wh-theme-night #wh-sector .sx-wing { width: 52px; height: 40px; flex-basis: 52px; }
-html.wh-theme-night #wh-sector .sx-wing.is-left  { margin-right: -4px; }
-html.wh-theme-night #wh-sector .sx-wing.is-right { margin-left: -4px; }
-html.wh-theme-chaos #wh-sector .sx-wing { width: 38px; height: 42px; flex-basis: 38px; }
-html.wh-theme-chaos #wh-sector .sx-wing.is-left  { margin-right: -3px; }
-html.wh-theme-chaos #wh-sector .sx-wing.is-right { margin-left: -3px; }
-html.wh-theme-aeldari #wh-sector .sx-wing {
-  width: 46px;
-  height: 44px;
-  flex-basis: 46px;
-  filter: drop-shadow(0 0 8px rgba(72, 220, 224, 0.28));
-}
-html.wh-theme-haemonculi .wh-sd-cwing {
-  width: 56px;
-  height: 58px;
-  filter: drop-shadow(0 0 8px rgba(220, 42, 77, 0.28));
-}
-html.wh-theme-haemonculi .wh-sd-cbtn,
-html.wh-theme-haemonculi .wh-sd-ctrl {
-  border-radius: 0;
-  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
-}
-html.wh-theme-haemonculi .wh-sd-cbody {
-  background:
-    radial-gradient(70% 100% at 15% 0%, rgba(168, 28, 58, 0.18), transparent 64%),
-    linear-gradient(180deg, rgba(22, 11, 24, 0.96), rgba(7, 4, 10, 0.98));
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.86), inset 0 1px 0 rgba(203, 189, 168, 0.24);
-}
-html.wh-theme-haemonculi #wh-sector .sx-wing { width: 46px; height: 44px; flex-basis: 46px; }
-html.wh-theme-drukhari .wh-sd-cwing {
-  width: 58px;
-  height: 58px;
-  filter: drop-shadow(0 0 8px rgba(150, 238, 38, 0.24));
-}
-html.wh-theme-drukhari .wh-sd-cbtn,
-html.wh-theme-drukhari .wh-sd-ctrl {
-  border-radius: 0;
-  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
-}
-html.wh-theme-drukhari .wh-sd-cbody {
-  background:
-    radial-gradient(70% 100% at 15% 0%, rgba(157, 80, 255, 0.16), transparent 64%),
-    linear-gradient(180deg, rgba(16, 12, 30, 0.96), rgba(6, 4, 11, 0.98));
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(150, 238, 38, 0.24);
-}
-html.wh-theme-drukhari #wh-sector .sx-wing { width: 46px; height: 44px; flex-basis: 46px; }
-html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) #wh-sector .sx-wing.is-left  { margin-right: -4px; }
-html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) #wh-sector .sx-wing.is-right { margin-left: -4px; }
 
 #wh-sector .sx-handle-plate {
   position: relative;
   z-index: 1;
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  padding: 4px 14px;
-  min-height: 32px;
-  border-radius: 3px;
-  border: 1.5px solid color-mix(in srgb, var(--rt-rim, #b69049) 76%, #000);
-  background:
-    url("../../assets/rogue-trader/ui/rt-hud-plate-bg.webp") center / 180px repeat,
-    linear-gradient(180deg, var(--rt-crt-well, #0a1813) 0%, var(--rt-shell-0, #060908) 100%);
-  background-blend-mode: soft-light, normal;
-  box-shadow:
-    0 6px 18px rgba(0, 0, 0, 0.9),
-    inset 0 1px 0 color-mix(in srgb, var(--rt-rim-hi, #e8ca82) 30%, transparent),
-    inset 0 0 12px var(--rt-crt-edge, rgba(91, 240, 168, 0.16));
+  justify-content: center;
+  gap: 10px;
+  min-width: 218px;
+  max-width: 316px;
+  min-height: 44px;
+  padding: 8px 24px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
+  border-image-slice: 26 38 26 38 fill;
+  border-image-width: 9px 15px;
+  border-image-repeat: stretch;
+  box-shadow: none;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.90));
+  transition: filter 0.15s ease;
 }
-html.wh-theme-night #wh-sector .sx-handle-plate {
-  border-top-color: color-mix(in srgb, var(--rt-acc, #d4323c) 72%, var(--rt-rim, #c6bca4));
+#wh-sector .sx-handle-plate::before {
+  content: "";
+  position: absolute;
+  inset: 7px 14px;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: 2px;
+  background: radial-gradient(82% 130% at 50% 0%, color-mix(in srgb, var(--rt-acc, #5bf0a8) 16%, transparent) 0%, transparent 72%);
 }
-html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) #wh-sector .sx-handle-plate {
-  border-top-color: color-mix(in srgb, var(--rt-acc) 68%, var(--rt-rim));
+#wh-sector .sx-handle-plate > * {
+  position: relative;
+  z-index: 1;
 }
-#wh-sector .sx-handle.sx-winged:hover .sx-handle-plate {
-  border-color: var(--rt-rim-hi, #e8ca82);
+html.wh-theme-imperium:is(
+  .wh-mode-amber, .wh-mode-contrast, .wh-mode-pink, .wh-mode-violet, .wh-mode-blue,
+  .wh-mode-cyan, .wh-mode-magenta, .wh-mode-indigo, .wh-mode-teal, .wh-mode-orange,
+  .wh-mode-crimson, .wh-mode-darkgreen
+) #wh-sector .sx-handle-plate::before {
+  background: radial-gradient(88% 140% at 50% 0%, color-mix(in srgb, var(--rt-acc) 28%, transparent) 0%, color-mix(in srgb, var(--rt-crt-well) 36%, transparent) 66%, transparent 100%);
+}
+html.wh-theme-imperium:is(
+  .wh-mode-amber, .wh-mode-contrast, .wh-mode-pink, .wh-mode-violet, .wh-mode-blue,
+  .wh-mode-cyan, .wh-mode-magenta, .wh-mode-indigo, .wh-mode-teal, .wh-mode-orange,
+  .wh-mode-crimson, .wh-mode-darkgreen
+) #wh-sector .sx-handle-plate > i {
+  color: color-mix(in srgb, var(--rt-acc-hi) 68%, var(--rt-rim-hi));
+}
+html.wh-theme-imperium:is(
+  .wh-mode-amber, .wh-mode-contrast, .wh-mode-pink, .wh-mode-violet, .wh-mode-blue,
+  .wh-mode-cyan, .wh-mode-magenta, .wh-mode-indigo, .wh-mode-teal, .wh-mode-orange,
+  .wh-mode-crimson, .wh-mode-darkgreen
+) #wh-sector .sx-handle-eye {
+  color: color-mix(in srgb, var(--rt-acc-hi) 58%, var(--rt-rim-hi));
+}
+html.wh-theme-aeldari #wh-sector .sx-handle-plate {
+  padding: 9px 26px;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.90)) drop-shadow(0 0 8px rgba(72, 220, 224, 0.24));
+}
+html.wh-theme-drukhari #wh-sector .sx-handle-plate {
+  padding: 8px 26px;
+  filter: brightness(1.12) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.92)) drop-shadow(0 0 8px rgba(150, 238, 38, 0.22));
+}
+html.wh-theme-drukhari #wh-sector .sx-handle-plate::before {
+  inset: 7px 15px;
+  background: radial-gradient(84% 135% at 50% 0%, rgba(157, 80, 255, 0.26) 0%, rgba(28, 20, 52, 0.42) 56%, rgba(14, 10, 26, 0.18) 100%);
+}
+html.wh-theme-haemonculi #wh-sector .sx-handle-plate {
+  padding: 8px 26px;
+  filter: brightness(1.20) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.92)) drop-shadow(0 0 8px rgba(220, 42, 77, 0.28));
+}
+html.wh-theme-haemonculi #wh-sector .sx-handle-plate::before {
+  inset: 7px 15px;
+  background: radial-gradient(84% 135% at 50% 0%, rgba(220, 42, 77, 0.34) 0%, rgba(62, 18, 38, 0.46) 56%, rgba(24, 9, 24, 0.24) 100%);
 }
 #wh-sector .sx-handle-plate > i {
   font-size: 12px;
   color: var(--rt-rim-hi, #e8ca82);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92);
 }
 #wh-sector .sx-handle-tx {
   display: flex;
   flex-direction: column;
   gap: 1px;
-  max-width: 200px;
+  max-width: 210px;
   text-align: left;
 }
 #wh-sector .sx-handle-eye {
@@ -1389,6 +1434,7 @@ html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) #wh-sector 
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: color-mix(in srgb, var(--rt-rim-hi, #e8ca82) 78%, var(--rt-muted, #9aa6c2));
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.92);
 }
 #wh-sector .sx-handle-name {
   font: 700 13.5px/1.12 var(--cs-f-title, var(--wf-engrave, Georgia, serif));
@@ -1402,8 +1448,8 @@ html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) #wh-sector 
 }
 #wh-sector .sx-handle-car {
   font-size: 10px !important;
-  color: var(--rt-rim, #b69049) !important;
-  opacity: 0.85;
+  color: var(--rt-rim-hi, #e8ca82) !important;
+  opacity: 0.88;
 }
 
 body.wh-anim-off .wh-sd-hero,

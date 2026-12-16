@@ -361,9 +361,8 @@
 .wh-cgn.wh-cog.wh-holo .cg-set header b { font: 700 calc(12px + var(--wfz, 0px)) var(--fl); letter-spacing: .14em; text-transform: uppercase; color: var(--ph-hi); }
 .wh-cgn.wh-cog.wh-holo .cg-set.on header b { color: var(--br-hi); }
 .wh-cgn.wh-cog.wh-holo .cg-set .sum { margin-left: auto; font: 700 calc(13px + var(--wfz2, 0px)) var(--fd); color: var(--amb); }
-.wh-cgn.wh-cog.wh-holo .cg-reroll { width: 24px; height: 24px; display: grid; place-items: center; color: var(--ph-mid); border: 1px solid var(--ph-line); cursor: pointer; }
+.wh-cgn.wh-cog.wh-holo .cg-reroll { width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; line-height: 1; color: var(--ph-mid); border: 1px solid var(--ph-line); cursor: pointer; }
 .wh-cgn.wh-cog.wh-holo .cg-reroll:hover { color: var(--ph-hi); border-color: var(--ph); }
-.wh-cgn.wh-cog.wh-holo .cg-reroll:hover i { animation: cgSpin .6s linear; }
 .wh-cgn.wh-cog.wh-holo .cg-set .dice { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 3px; }
 .wh-cgn.wh-cog.wh-holo .die { min-width: 0; aspect-ratio: 1; display: grid; place-items: center; font: 700 calc(14px + var(--wfz2, 0px)) var(--fd); color: var(--ph-hi);
   border: 1px solid var(--ph-line); border-radius: 4px; background: radial-gradient(circle at 35% 30%, var(--c-0e3a24), var(--c-031009) 75%); box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.7); }

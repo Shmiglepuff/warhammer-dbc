@@ -112,7 +112,7 @@ export const TOOLS = [
 
 // ── Состояние шторки (клиентское) ────────────────────────────────────────
 export const D = {
-  open: false, tab: "map", edit: false, tool: "select", sel: null,
+  open: false, tab: "map", returnTab: "", edit: false, tool: "select", sel: null,
   atlasId: "", zoneKind: "warpstorm", routeKind: "stable",
   drawMode: "brush", brushWidth: 56, zoneDensity: 1.0,
   view: fitViewRect({ width: W, height: H }), pts: [], routeFrom: null,

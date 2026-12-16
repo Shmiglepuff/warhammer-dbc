@@ -392,6 +392,10 @@ function inspSystem(s, ctx) {
     </div>` : null;
   const cmdShip = activeCommandShip(ctx);
   const canCourseHere = !!(cmdShip && cmdShip.sys && !cmdShip.inWarp && cmdShip.sys !== s.id && s.pos);
+  const wwGate = (A.webway?.nodes || []).find(n =>
+    (n.linkedSystemId === s.id || n.pocketSystemId === s.id)
+    && (isGM || (A.webway?.enabled !== false && !n.gmOnly && (n.revealed || n.scoutedByTerminal)))
+  );
   return ixFrame({
     key: "system", kind: "system", accent: STAR_COLOR[s.starClass] || "#e9c46a",
     hero: heroHtml,
@@ -401,10 +405,12 @@ function inspSystem(s, ctx) {
     badges: [eraSt.lost ? ixBadge("Потерянный мир", "bad", "fa-skull") : "",
       eraSt.besieged ? ixBadge("В осаде", "gold", "fa-fire") : "",
       s.capital ? ixBadge("Столица протектората", "gold", "fa-crown") : s.prot ? ixBadge("Протекторат", "gold", "fa-crown") : "",
+      wwGate ? ixBadge("Врата Паутины", "gold", "fa-dharmachakra") : "",
       isGM ? ixBadge(s.discovered ? "Видна игрокам" : "Скрыта от игроков", s.discovered ? "ok" : "dim", s.discovered ? "fa-eye" : "fa-eye-slash") : "",
       isGM && s.chaos ? ixBadge("Скверна", "bad", "fa-skull-crossbones") : "",
       s.signals ? ixBadge(`Сигналов: ${s.signals}`, "warn", "fa-satellite-dish") : ""],
-    acts: [inLayer ? { act: "sys-exit", icon: "fa-arrow-left-long", label: "К сектору" } : { act: "sys-enter", icon: "fa-magnifying-glass-plus", label: "3D Орбиты", cls: "pri" },
+    acts: [inLayer ? { act: "sys-exit", icon: D.returnTab === "webway" ? "fa-dharmachakra" : "fa-arrow-left-long", label: D.returnTab === "webway" ? "В Паутину" : "К сектору" } : { act: "sys-enter", icon: "fa-magnifying-glass-plus", label: "3D Орбиты", cls: "pri" },
+      wwGate && !(inLayer && D.returnTab === "webway") ? { act: "open-webway-node", icon: "fa-dharmachakra", label: "Войти в Паутину", tip: `Открыть связанный узел Паутины: ${wwGate.name}`, data: { wwnode: wwGate.id } } : null,
       canCourseHere ? { act: "sys-course-here", icon: "fa-route", label: "Курс сюда", cls: "go" } : null,
       s.canOpen ? { act: "sys-open", icon: "fa-book-open", label: "Лист" } : null,
       !inLayer ? { act: "sys-center", icon: "fa-crosshairs", label: "Центр" } : null],
@@ -783,19 +789,25 @@ function inspWorld(w, ctx) {
         <button type="button" data-act="del-shape" class="bad"><i class="fa-solid fa-trash"></i>Удалить</button>
       </div>`) : ""}`;
   const linkCount = (A.routes || []).filter(r => (r.a === w.id || r.b === w.id) && (isGM || !r.gmOnly)).length;
+  const wwGate = (A.webway?.nodes || []).find(n =>
+    (n.id === w.webwayNodeId || n.linkedWorldId === w.id)
+    && (isGM || (A.webway?.enabled !== false && !n.gmOnly && (n.revealed || n.scoutedByTerminal)))
+  );
   return ixFrame({
     key: "world", kind: "world", accent: eraSt.lost ? "#e65c64" : "#e8c87a",
     hero,
     crumbs: [crumbSector(ctx), w.sub ? { label: w.sub, data: subObj ? { pick: "subsector", id: subObj.id } : null } : null],
-    icon: `<span class="ix-sw"><i class="fa-solid ${eraSt.lost ? "fa-skull" : "fa-earth-europe"}"></i></span>`,
+    icon: `<span class="ix-sw"><i class="fa-solid ${wwGate ? "fa-dharmachakra" : (eraSt.lost ? "fa-skull" : "fa-earth-europe")}"></i></span>`,
     title: `${w.capital || w.key ? "✠ " : ""}${w.name}`,
     sub: `${w.type || "Мир Империума"}${w.sub ? ` · ${w.sub}` : ""}`,
     badges: [
+      wwGate ? ixBadge("Врата Паутины", "gold", "fa-dharmachakra") : "",
       eraSt.lost ? ixBadge("Разрушен / Потерян", "bad", "fa-skull") : "",
       eraSt.besieged ? ixBadge("В осаде", "gold", "fa-fire") : "",
       eraSt.warpCut ? ixBadge("Отрезан бурей", "dim", "fa-hurricane") : ""
     ],
     acts: [
+      wwGate ? { act: "open-webway-node", icon: "fa-dharmachakra", label: "Войти в Паутину", cls: "pri", tip: `Перейти к узлу Паутины: ${wwGate.name}`, data: { wwnode: wwGate.id } } : null,
       { act: "world-center", icon: "fa-crosshairs", label: "Показать" },
       isGM ? { act: "world-to-system", icon: "fa-sun", label: "В игровую систему", tip: "Превратить в актёра Звёздной Системы" } : null
     ].filter(Boolean),

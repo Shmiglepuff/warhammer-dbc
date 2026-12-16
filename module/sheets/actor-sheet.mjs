@@ -2,6 +2,7 @@
 // Контекст вкладок вынесен в module/sheets/actor/*.mjs, методы — в module/sheets/character/*.mjs.
 
 import { wireEngine } from "../loyalists/engine.mjs";
+import { wireCoreEngines } from "../automation/apps/elite-hub/sheet-panel.mjs";
 import { fatiguePenaltyForActor } from "../data/derived/character.mjs";
 export { fatiguePenaltyForActor };
 import { ensureActorTabTemplate, ensureCharacterCoreTemplates } from "../helpers/template-loader.mjs";
@@ -526,7 +527,10 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
       });
     }
 
-    if (need("loyalEngine")) wireEngine(html, this.actor);
+    if (need("loyalEngine")) {
+      wireEngine(html, this.actor);
+      wireCoreEngines(html, this.actor);
+    }
 
     if (need("surgeon")) {
       html.find(".bc-surgeon-btn").click(ev => {

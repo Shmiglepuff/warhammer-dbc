@@ -2,6 +2,7 @@
 // Чистый разбор и проверка требований Элитных Архетипов и Талантов (без UI).
 
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
+import { _hasChaosPatron } from "../../data/derived/character/predicates.mjs";
 import { SKILL_SPECIALTY_RU, specialtyMatches } from "../../constants/skills.mjs";
 import { packIndex } from "../../helpers/pack-cache.mjs";
 import { PATH_REQ_RE, actorEliteEntries, exoditeIgnoresPathReq } from "../../helpers/elites.mjs";
@@ -104,6 +105,26 @@ export function checkToken(tok, actor, opts = {}) {
     const hasMark = (actor.items || []).some(i => /Метка\s+(?:Кхорна|Нургла|Тзинча|Слаанеш|Хаоса)|Mark of /i.test(i.name || ""));
     const ok = !hasChaosPatron && !hasMark;
     return { ok, have: ok ? "чист" : (patron || "Метка Хаоса") };
+  }
+
+  const patronM = clean.match(/^Покровительство\s+(Кхорна|Нургла|Тзинча|Слаанеш|Неделимого)$/i);
+  if (patronM) {
+    const PATRON_REQ = {
+      "кхорна": { key: "khorne", label: "Кхорн" },
+      "нургла": { key: "nurgle", label: "Нургл" },
+      "тзинча": { key: "tzeentch", label: "Тзинч" },
+      "слаанеш": { key: "slaanesh", label: "Слаанеш" },
+      "неделимого": { key: "undivided", label: "Неделимый" }
+    };
+    const GOD_RU = { khorne: "Кхорн", nurgle: "Нургл", tzeentch: "Тзинч", slaanesh: "Слаанеш", undivided: "Неделимый" };
+    const target = PATRON_REQ[patronM[1].toLowerCase()];
+    if (target) {
+      const ok = target.key === "undivided"
+        ? (s.alignment === "heretic" && (!s.patronGod || s.patronGod === "undivided"))
+        : _hasChaosPatron(actor, target.key);
+      const curGod = String(s.patronGod || "").trim().toLowerCase();
+      return { ok, have: ok ? target.label : (s.alignment === "heretic" && GOD_RU[curGod] ? GOD_RU[curGod] : "нет") };
+    }
   }
 
   const noTraitM = clean.match(/^Нет\s+Трейта\s+(.+)$/i);

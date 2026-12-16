@@ -263,6 +263,30 @@ export const CLIENT_SETTING_ITEMS = Object.freeze([
     keywords: "сцена нексус панель док ауспекс компактный полный двигать перетаскивать вид"
   },
   {
+    key: "langAutoDecodeAnim",
+    section: "interface",
+    subgroup: "controls",
+    scope: "client",
+    kind: "toggle",
+    valueType: "boolean",
+    default: true,
+    label: "Переводчик чата: волновая анимация (Outer Wilds)",
+    desc: "Плавное перетекание рун в переведённый текст и световая волна по спирали при получении или раскрытии сообщения.",
+    keywords: "языки переводчик анимация волна спираль руны чат outer wilds"
+  },
+  {
+    key: "langAudioFx",
+    section: "audio",
+    subgroup: "mixer",
+    scope: "client",
+    kind: "toggle",
+    valueType: "boolean",
+    default: true,
+    label: "Переводчик чата: звуковой перезвон расшифровки",
+    desc: "Тихий процедурный ксено-сигнал при расшифровке рунических сообщений в чате (зависит от общей громкости).",
+    keywords: "языки звук переводчик перезвон руны чат outer wilds"
+  },
+  {
     key: "sidebarShowAllTabs",
     section: "interface",
     subgroup: "controls",

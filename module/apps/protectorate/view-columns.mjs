@@ -99,10 +99,21 @@ export function renderProtectorateView(D, atlasData) {
     <div class="px-cycle-box ${cycleReady ? "ready" : ""}">
       <div class="px-cycle-top">
         <span><i class="fa-solid fa-hourglass-half"></i> Цикл <b>#${st.cycle}</b></span>
-        <em>${st.daysInCycle} / ${st.cycleDays} сут.</em>
+        <em data-tooltip="${st.trackTravelDays ? "Дни цикла (учитываются межпланетные и варп-перелёты)" : "Дни цикла (автоучёт перелётов отключён Мастером)"}">${st.daysInCycle} / ${st.cycleDays} сут.</em>
       </div>
       <div class="px-bar"><i style="width:${cyclePct}%"></i></div>
-      ${isGM ? `<div class="px-cycle-acts">
+      ${isGM ? `<div class="px-days-ctrl">
+        <button type="button" class="px-day-btn" data-pact="days-delta" data-d="-10" ${st.daysInCycle <= 0 ? "disabled" : ""} data-tooltip="Отмотать 10 суток">−10</button>
+        <button type="button" class="px-day-btn" data-pact="days-delta" data-d="-1" ${st.daysInCycle <= 0 ? "disabled" : ""} data-tooltip="Отмотать 1 сутки">−1</button>
+        <input type="number" class="px-days-in" data-pfield="cycle.daysInCycle" value="${st.daysInCycle}" min="0" step="1" aria-label="Прошедшие дни цикла" data-tooltip="Задать точное число прошедших дней в цикле"/>
+        <button type="button" class="px-day-btn" data-pact="days-delta" data-d="1" data-tooltip="Прибавить 1 сутки">+1</button>
+        <button type="button" class="px-day-btn" data-pact="days-delta" data-d="10" data-tooltip="Прибавить 10 суток">+10</button>
+      </div>
+      <button type="button" class="px-travel-btn ${st.trackTravelDays ? "on" : ""}" data-pact="toggle-travel-days" data-tooltip="Автоматически засчитывать дни межпланетных и варп-перелётов кораблей игроков в счётчик цикла Протектората">
+        <i class="fa-solid ${st.trackTravelDays ? "fa-shuttle-space" : "fa-ban"}"></i>
+        <span>${st.trackTravelDays ? "Учёт перелётов: ВКЛ" : "Учёт перелётов: ВЫКЛ"}</span>
+      </button>
+      <div class="px-cycle-acts">
         <button type="button" class="go" data-pact="run-cycle" data-tooltip="Завершить стратегический цикл: обновить склады, продвинуть очереди, бросить событие и записать летопись"><i class="fa-solid fa-forward-step"></i>Завершить цикл</button>
         <button type="button" data-pact="rollback-cycle" ${canRollback ? "" : "disabled"} data-tooltip="${esc(rollbackTip)}"><i class="fa-solid fa-rotate-left"></i></button>
         <button type="button" class="${st.sandboxMode ? "on" : ""}" data-pact="toggle-sandbox" data-tooltip="Песочница ГМа: мгновенная постройка без траты складов"><i class="fa-solid fa-wand-magic-sparkles"></i></button>

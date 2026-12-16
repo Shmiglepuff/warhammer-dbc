@@ -2138,9 +2138,14 @@ html #scene-controls menu,
 html #scene-controls ol {
   gap: 4px !important;
 }
-html #scene-controls .ui-control,
-html #scene-controls button.ui-control {
+html body #scene-controls .ui-control,
+html body #scene-controls button.ui-control,
+html body #scene-controls menu > li > button,
+html body #scene-controls ol > li > button {
   position: relative;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
   border: none !important;
   border-radius: 0 !important;
   clip-path: none !important;
@@ -2152,15 +2157,17 @@ html #scene-controls button.ui-control {
   filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.85));
   transition: transform 0.13s ease, filter 0.14s ease, color 0.14s ease;
 }
-html #scene-controls .ui-control:hover {
+html body #scene-controls :is(.ui-control, button.ui-control, menu > li > button, ol > li > button):hover {
+  background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat !important;
   color: #ffffff !important;
   filter: brightness(1.24) drop-shadow(0 0 6px var(--rt-acc-glow, rgba(91, 240, 168, 0.52)));
   transform: scale(1.06);
 }
-html #scene-controls .ui-control:active {
+html body #scene-controls :is(.ui-control, button.ui-control, menu > li > button, ol > li > button):active {
   transform: scale(0.96);
 }
-html #scene-controls .ui-control:is(.active, [aria-pressed="true"]) {
+html body #scene-controls :is(.ui-control, button.ui-control, menu > li > button, ol > li > button):is(.active, [aria-pressed="true"]),
+html body #scene-controls :is(.ui-control, button.ui-control, menu > li > button, ol > li > button):is(.active, [aria-pressed="true"]):hover {
   background: var(--rt-rail-btn-act-url, url("../../assets/rogue-trader/ui/rt-rail-btn-active.webp")) center / 100% 100% no-repeat !important;
   color: #ffffff !important;
   text-shadow: 0 0 8px var(--rt-acc-glow, rgba(91, 240, 168, 0.72)), 0 1px 3px #000000;

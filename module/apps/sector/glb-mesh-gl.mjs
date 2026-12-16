@@ -53,6 +53,7 @@ uniform vec3 uStarCol;
 uniform vec3 uAtmoCol;
 uniform float uHighlight;
 uniform float uTime;
+uniform vec4 uFogCol; // rgb = atmospheric mist tint, a = fog blend (0 = disabled)
 
 uniform vec4 uBaseColor;
 uniform float uMetallic;
@@ -190,12 +191,19 @@ void main() {
     vec3 lit = direct * 1.14 + fillLit * 0.92 + ibl * 1.06 + rimHi * 1.12;
     vec3 bodyCol = pow(max(vec3(1e-4), aces(lit * 1.06)), vec3(1.0 / 2.15)) * 0.92;
     vec3 emisHdr = pow(max(vec3(1e-4), emis), vec3(1.0 / 1.80)) * 1.85;
-    outColor = vec4(bodyCol + emisHdr, alpha);
+    vec3 finalCol = bodyCol + emisHdr;
+    if (uFogCol.a > 0.002) finalCol = mix(finalCol, uFogCol.rgb, clamp(uFogCol.a, 0.0, 0.96));
+    outColor = vec4(finalCol, alpha);
   } else {
     vec3 col = direct * 1.22 + fillLit * 0.94 + ibl * 1.08 + emis * 0.90 + rimHi * 1.18;
     vec3 mapped = aces(col);
     // sRGB OETF to match Blender AgX/sRGB brightness for linear glTF PBR materials
     vec3 displayCol = pow(max(vec3(1e-4), mapped), vec3(1.0 / 2.2));
+    if (uFogCol.a > 0.002) {
+      float baseMist = 1.0 - smoothstep(-28.0, 95.0, vWorldPos.y);
+      float fogAmt = clamp(uFogCol.a + baseMist * 0.34 * uFogCol.a, 0.0, 0.96);
+      displayCol = mix(displayCol, uFogCol.rgb, fogAmt);
+    }
     outColor = vec4(displayCol, alpha);
   }
 }
@@ -298,6 +306,54 @@ function normalMat3FromMat4(m, out = new Float32Array(9)) {
 
 // ── Pure Binary glTF 2.0 (.glb) Parser (Node & Browser compatible) ───────────
 
+const _IS_LITTLE_ENDIAN = (() => {
+  const b = new ArrayBuffer(4);
+  new Uint32Array(b)[0] = 0x04030201;
+  return new Uint8Array(b)[0] === 0x01;
+})();
+
+// Общий ограниченный LRU-кэш сырых .glb ArrayBuffer между рендерерами/вкладками (до 64 МБ),
+// плюс дедупликация одновременных fetch — повторное открытие карты или диорамы мгновенно!
+const _RAW_GLB_MAX_BYTES = 64 * 1024 * 1024;
+const _RAW_GLB_CACHE = new Map(); // url -> ArrayBuffer (порядок вставки = LRU)
+let _rawGlbBytes = 0;
+const _INFLIGHT_GLB_FETCH = new Map(); // url -> Promise<ArrayBuffer>
+
+function fetchGlbArrayBufferCached(url) {
+  const hit = _RAW_GLB_CACHE.get(url);
+  if (hit) {
+    _RAW_GLB_CACHE.delete(url);
+    _RAW_GLB_CACHE.set(url, hit);
+    return Promise.resolve(hit);
+  }
+  const inflight = _INFLIGHT_GLB_FETCH.get(url);
+  if (inflight) return inflight;
+  const p = fetch(url)
+    .then(res => {
+      if (!res.ok) throw new Error(`HTTP ${res.status} loading ${url}`);
+      return res.arrayBuffer();
+    })
+    .then(buf => {
+      const sz = buf?.byteLength || 0;
+      if (sz > 0 && sz <= _RAW_GLB_MAX_BYTES * 0.5) {
+        while (_rawGlbBytes + sz > _RAW_GLB_MAX_BYTES && _RAW_GLB_CACHE.size > 0) {
+          const oldestKey = _RAW_GLB_CACHE.keys().next().value;
+          const oldBuf = _RAW_GLB_CACHE.get(oldestKey);
+          _RAW_GLB_CACHE.delete(oldestKey);
+          _rawGlbBytes = Math.max(0, _rawGlbBytes - (oldBuf?.byteLength || 0));
+        }
+        _RAW_GLB_CACHE.set(url, buf);
+        _rawGlbBytes += sz;
+      }
+      return buf;
+    })
+    .finally(() => {
+      _INFLIGHT_GLB_FETCH.delete(url);
+    });
+  _INFLIGHT_GLB_FETCH.set(url, p);
+  return p;
+}
+
 function readAccessorFloats(gltf, binBytes, accIdx, targetComps = null) {
   const acc = gltf.accessors?.[accIdx];
   if (!acc) return null;
@@ -309,6 +365,16 @@ function readAccessorFloats(gltf, binBytes, accIdx, targetComps = null) {
   const count = acc.count || 0;
   const stride = bv.byteStride || (nComp * bpc);
   const baseOff = (bv.byteOffset || 0) + (acc.byteOffset || 0);
+  const absOff = binBytes.byteOffset + baseOff;
+
+  // Быстрый SIMD-путь (в ~15× быстрее DataView): плотный Float32 массив без переупаковки
+  if (_IS_LITTLE_ENDIAN && acc.componentType === 5126 && stride === nComp * 4 && outComps === nComp && (absOff & 3) === 0) {
+    const total = count * nComp;
+    if (baseOff + total * 4 <= binBytes.byteLength) {
+      return new Float32Array(binBytes.buffer, absOff, total).slice();
+    }
+  }
+
   const dv = new DataView(binBytes.buffer, binBytes.byteOffset, binBytes.byteLength);
   const out = new Float32Array(count * outComps);
   const norm = !!acc.normalized;
@@ -342,9 +408,21 @@ function readAccessorIndices(gltf, binBytes, accIdx) {
   const bpc = COMP_BYTES[acc.componentType] || 2;
   const stride = bv.byteStride || bpc;
   const baseOff = (bv.byteOffset || 0) + (acc.byteOffset || 0);
+  const absOff = binBytes.byteOffset + baseOff;
   const count = acc.count || 0;
-  const dv = new DataView(binBytes.buffer, binBytes.byteOffset, binBytes.byteLength);
   const useU32 = acc.componentType === 5125 || count > 65535;
+
+  // Быстрый SIMD-путь для плотных Uint16 / Uint32 индексных буферов
+  if (_IS_LITTLE_ENDIAN && stride === bpc) {
+    if (acc.componentType === 5125 && useU32 && (absOff & 3) === 0 && baseOff + count * 4 <= binBytes.byteLength) {
+      return { data: new Uint32Array(binBytes.buffer, absOff, count).slice(), isUint32: true };
+    }
+    if (acc.componentType === 5123 && !useU32 && (absOff & 1) === 0 && baseOff + count * 2 <= binBytes.byteLength) {
+      return { data: new Uint16Array(binBytes.buffer, absOff, count).slice(), isUint32: false };
+    }
+  }
+
+  const dv = new DataView(binBytes.buffer, binBytes.byteOffset, binBytes.byteLength);
   const out = useU32 ? new Uint32Array(count) : new Uint16Array(count);
   for (let i = 0; i < count; i++) {
     const off = baseOff + i * stride;
@@ -525,8 +603,13 @@ export class GlbMeshRenderer {
     this.onAssetReady = null;
     this._loadQueue = [];
     this._activeLoads = 0;
+    this._texUploadQueue = [];
+    this._texDrainRaf = 0;
     this._batchActive = false;
     this._cullState = -1;
+    this._boundVao = null;
+    this._boundTex = [null, null, null, null, null];
+    this._boundHasTex = [-1, -1, -1, -1, -1];
     this._tmpModel = new Float32Array(16);
     this._tmpNormal = new Float32Array(9);
 
@@ -553,7 +636,7 @@ export class GlbMeshRenderer {
     this.u = {};
     for (const k of [
       "uViewProj", "uModel", "uNormalMat", "uCamEye", "uLightDir", "uStarCol", "uAtmoCol",
-      "uHighlight", "uTime", "uBaseColor", "uMetallic", "uRoughness", "uEmissive",
+      "uHighlight", "uTime", "uFogCol", "uBaseColor", "uMetallic", "uRoughness", "uEmissive",
       "uNormalScale", "uOccStrength", "uHasBaseTex", "uHasEmissiveTex", "uHasMrTex",
       "uHasNormalTex", "uHasOccTex", "uLinearOutput", "uBaseTex", "uEmissiveTex",
       "uMrTex", "uNormalTex", "uOccTex"
@@ -589,11 +672,7 @@ export class GlbMeshRenderer {
       const entry = this._loadQueue.shift();
       if (!entry || entry.state !== "loading") continue;
       this._activeLoads++;
-      fetch(entry.url)
-        .then(res => {
-          if (!res.ok) throw new Error(`HTTP ${res.status} loading ${entry.url}`);
-          return res.arrayBuffer();
-        })
+      fetchGlbArrayBufferCached(entry.url)
         .then(buf => {
           if (this.disposed) return;
           const parsed = parseGlb(buf);
@@ -612,6 +691,74 @@ export class GlbMeshRenderer {
           if (!this.disposed) this._pumpLoadQueue();
         });
     }
+  }
+
+  /**
+   * Загружает декодированные ImageBitmap на GPU с бюджетом времени на кадр,
+   * полностью устраняя фризы от одновременных texImage2D + generateMipmap на 2K-текстурах.
+   */
+  flushTextureUploads(budgetMs = 4.5, maxCount = 2) {
+    if (this.disposed || !this._texUploadQueue.length || !this.gl) return 0;
+    const gl = this.gl;
+    const t0 = typeof performance !== "undefined" ? performance.now() : 0;
+    let uploaded = 0;
+    let notifyUrl = null;
+    while (this._texUploadQueue.length > 0 && uploaded < maxCount) {
+      const job = this._texUploadQueue.shift();
+      const { bmp, isSRGB, rec, onDone, entry } = job;
+      try {
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        if (this.anisoExt && this.maxAniso > 1) {
+          gl.texParameterf(gl.TEXTURE_2D, this.anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, this.maxAniso);
+        }
+        const internalFmt = isSRGB ? gl.SRGB8_ALPHA8 : gl.RGBA8;
+        gl.texImage2D(gl.TEXTURE_2D, 0, internalFmt, gl.RGBA, gl.UNSIGNED_BYTE, bmp);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        const isLarge = Math.max(bmp.width || 0, bmp.height || 0) >= 1536;
+        try { bmp.close?.(); } catch { /* ignore */ }
+        if (rec) {
+          rec.tex = tex;
+          for (const cb of rec.waiters) cb(tex);
+          rec.waiters.length = 0;
+        } else {
+          onDone(tex);
+        }
+        uploaded++;
+        if (entry) {
+          entry.pendingTex = Math.max(0, (entry.pendingTex || 1) - 1);
+          if (entry.state === "ready" && entry.pendingTex === 0) notifyUrl = entry.url;
+        }
+        // Одна тяжёлая 2K-текстура за кадр = ноль микрофризов при подгрузке Hero-моделей!
+        if (isLarge || (t0 && (performance.now() - t0) >= budgetMs)) break;
+      } catch {
+        try { bmp?.close?.(); } catch { /* ignore */ }
+        if (entry) entry.pendingTex = Math.max(0, (entry.pendingTex || 1) - 1);
+        if (rec) rec.waiters.length = 0;
+      }
+    }
+    if (this._texUploadQueue.length > 0) this._scheduleTexDrain();
+    if (notifyUrl && !this.disposed) this.onAssetReady?.(notifyUrl);
+    return uploaded;
+  }
+
+  _scheduleTexDrain() {
+    if (this.disposed || this._texDrainRaf || !this._texUploadQueue.length) return;
+    if (typeof requestAnimationFrame !== "function") {
+      this.flushTextureUploads(16, 4);
+      return;
+    }
+    this._texDrainRaf = requestAnimationFrame(() => {
+      this._texDrainRaf = 0;
+      if (this.disposed) return;
+      this.flushTextureUploads(4.5, 2);
+      if (this._texUploadQueue.length > 0) this._scheduleTexDrain();
+    });
   }
 
   isReady(url) {
@@ -656,35 +803,17 @@ export class GlbMeshRenderer {
           } catch { /* fallback to original bitmap */ }
         }
         if (this.disposed) { uploadBmp.close?.(); return; }
-        const gl = this.gl;
-        const tex = gl.createTexture();
-        gl.bindTexture(gl.TEXTURE_2D, tex);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-        if (this.anisoExt && this.maxAniso > 1) {
-          gl.texParameterf(gl.TEXTURE_2D, this.anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, this.maxAniso);
-        }
-        const internalFmt = isSRGB ? gl.SRGB8_ALPHA8 : gl.RGBA8;
-        gl.texImage2D(gl.TEXTURE_2D, 0, internalFmt, gl.RGBA, gl.UNSIGNED_BYTE, uploadBmp);
-        gl.generateMipmap(gl.TEXTURE_2D);
-        gl.bindTexture(gl.TEXTURE_2D, null);
-        uploadBmp.close?.();
-        if (rec) {
-          rec.tex = tex;
-          for (const cb of rec.waiters) cb(tex);
-          rec.waiters.length = 0;
-        } else {
-          onDone(tex);
-        }
-      } finally {
+        this._texUploadQueue.push({ bmp: uploadBmp, isSRGB, rec, onDone, entry });
+        this._scheduleTexDrain();
+      } catch {
+        try { uploadBmp?.close?.(); } catch { /* ignore */ }
         if (entry) {
           entry.pendingTex = Math.max(0, (entry.pendingTex || 1) - 1);
           if (!this.disposed && entry.state === "ready" && entry.pendingTex === 0) {
             this.onAssetReady?.(entry.url);
           }
         }
+        if (rec) rec.waiters.length = 0;
       }
     }).catch(() => {
       if (entry) {
@@ -777,8 +906,11 @@ export class GlbMeshRenderer {
   beginBatch(viewProj, camEye, time = 0) {
     const gl = this.gl;
     if (!gl || !this.prog) return;
+    if (this._texUploadQueue.length > 0) this.flushTextureUploads(4.0, 2);
     this._batchActive = true;
     this._cullState = -1;
+    this._boundVao = null;
+    for (let t = 0; t < 5; t++) { this._boundTex[t] = null; this._boundHasTex[t] = -1; }
     gl.useProgram(this.prog);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
@@ -801,6 +933,7 @@ export class GlbMeshRenderer {
     if (!this._batchActive) return;
     this._batchActive = false;
     this._cullState = -1;
+    this._boundVao = null;
     const gl = this.gl;
     if (!gl) return;
     gl.bindVertexArray(null);
@@ -842,6 +975,8 @@ export class GlbMeshRenderer {
     gl.uniform3fv(this.u.uAtmoCol, opts.atmoCol);
     gl.uniform1f(this.u.uHighlight, opts.highlight || 0);
     gl.uniform1i(this.u.uLinearOutput, opts.linearOutput ? 1 : 0);
+    if (opts.fogCol) gl.uniform4fv(this.u.uFogCol, opts.fogCol);
+    else gl.uniform4f(this.u.uFogCol, 0, 0, 0, 0);
 
     for (let i = 0; i < entry.prims.length; i++) {
       const p = entry.prims[i];
@@ -864,43 +999,28 @@ export class GlbMeshRenderer {
       gl.uniform1f(this.u.uNormalScale, p.mat.normalScale ?? 1.0);
       gl.uniform1f(this.u.uOccStrength, p.mat.occStrength ?? 1.0);
 
-      if (p.baseTex) {
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, p.baseTex);
-        gl.uniform1i(this.u.uHasBaseTex, 1);
-      } else {
-        gl.uniform1i(this.u.uHasBaseTex, 0);
-      }
-      if (p.emissiveTex) {
-        gl.activeTexture(gl.TEXTURE1);
-        gl.bindTexture(gl.TEXTURE_2D, p.emissiveTex);
-        gl.uniform1i(this.u.uHasEmissiveTex, 1);
-      } else {
-        gl.uniform1i(this.u.uHasEmissiveTex, 0);
-      }
-      if (p.mrTex) {
-        gl.activeTexture(gl.TEXTURE2);
-        gl.bindTexture(gl.TEXTURE_2D, p.mrTex);
-        gl.uniform1i(this.u.uHasMrTex, 1);
-      } else {
-        gl.uniform1i(this.u.uHasMrTex, 0);
-      }
-      if (p.normalTex) {
-        gl.activeTexture(gl.TEXTURE3);
-        gl.bindTexture(gl.TEXTURE_2D, p.normalTex);
-        gl.uniform1i(this.u.uHasNormalTex, 1);
-      } else {
-        gl.uniform1i(this.u.uHasNormalTex, 0);
-      }
-      if (p.occTex) {
-        gl.activeTexture(gl.TEXTURE4);
-        gl.bindTexture(gl.TEXTURE_2D, p.occTex);
-        gl.uniform1i(this.u.uHasOccTex, 1);
-      } else {
-        gl.uniform1i(this.u.uHasOccTex, 0);
-      }
+      const bindSlot = (slot, tex, hasLoc) => {
+        const has = tex ? 1 : 0;
+        if (tex && (!batched || this._boundTex[slot] !== tex)) {
+          gl.activeTexture(gl.TEXTURE0 + slot);
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          this._boundTex[slot] = tex;
+        }
+        if (!batched || this._boundHasTex[slot] !== has) {
+          gl.uniform1i(hasLoc, has);
+          this._boundHasTex[slot] = has;
+        }
+      };
+      bindSlot(0, p.baseTex, this.u.uHasBaseTex);
+      bindSlot(1, p.emissiveTex, this.u.uHasEmissiveTex);
+      bindSlot(2, p.mrTex, this.u.uHasMrTex);
+      bindSlot(3, p.normalTex, this.u.uHasNormalTex);
+      bindSlot(4, p.occTex, this.u.uHasOccTex);
 
-      gl.bindVertexArray(p.vao);
+      if (!batched || this._boundVao !== p.vao) {
+        gl.bindVertexArray(p.vao);
+        this._boundVao = p.vao;
+      }
       if (p.ibo) gl.drawElements(gl.TRIANGLES, p.indexCount, p.indexType, 0);
       else gl.drawArrays(gl.TRIANGLES, 0, p.vertCount);
     }
@@ -919,6 +1039,14 @@ export class GlbMeshRenderer {
     if (this.disposed) return;
     this.disposed = true;
     this._loadQueue.length = 0;
+    if (this._texDrainRaf && typeof cancelAnimationFrame === "function") {
+      cancelAnimationFrame(this._texDrainRaf);
+      this._texDrainRaf = 0;
+    }
+    for (const job of this._texUploadQueue) {
+      try { job.bmp?.close?.(); } catch { /* ignore */ }
+    }
+    this._texUploadQueue.length = 0;
     this.onAssetReady = null;
     const gl = this.gl;
     const deletedTex = new Set();

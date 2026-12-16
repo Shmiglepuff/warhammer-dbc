@@ -24,7 +24,7 @@ const BASE_DIAG = Math.hypot(W, H);
 export const ATLAS_KEYS = Object.freeze([
   "width", "height", "sectors", "subsectors", "zones",
   "routes", "labels", "worlds", "pos", "flags", "ships", "plan", "jump", "visual",
-  "eras", "activeEra", "chronicle"
+  "eras", "activeEra", "chronicle", "webway"
 ]);
 
 export function cloneAtlasVal(val) {
@@ -124,7 +124,8 @@ export function blankAtlas({ width = W, height = H } = {}) {
     routes: [], labels: [], worlds: [],
     pos: {}, flags: {}, ships: {},
     plan: null, jump: null, visual: {},
-    eras: [], activeEra: "", chronicle: []
+    eras: [], activeEra: "", chronicle: [],
+    webway: null
   };
 }
 
@@ -148,6 +149,7 @@ export function normalizeSingleAtlas(raw) {
     visual: a.visual && typeof a.visual === "object" && !Array.isArray(a.visual) ? cloneAtlasVal(a.visual) : {},
     eras: Array.isArray(a.eras) ? cloneAtlasVal(a.eras) : [],
     activeEra: typeof a.activeEra === "string" ? a.activeEra : "",
-    chronicle: Array.isArray(a.chronicle) ? cloneAtlasVal(a.chronicle) : []
+    chronicle: Array.isArray(a.chronicle) ? cloneAtlasVal(a.chronicle) : [],
+    webway: a.webway && typeof a.webway === "object" && !Array.isArray(a.webway) ? cloneAtlasVal(a.webway) : null
   };
 }

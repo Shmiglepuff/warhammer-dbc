@@ -172,6 +172,7 @@ export function normalizeProtectorateState(raw = null) {
     ...base,
     ...raw,
     enabled: raw.enabled !== false,
+    trackTravelDays: raw.trackTravelDays !== false,
     excludedShips,
     warrant: {
       ...base.warrant,

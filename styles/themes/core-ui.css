@@ -119,8 +119,9 @@ html.wh-theme-imperium.wh-mode-contrast {
 
 /* ── Кнопки-значки: панель сцены, вкладки сайдбара, хотбар ── */
 /* Размер кнопок не трогаем: ширину панели Foundry считает от своего --control-size,
-   а #scene-controls режет всё, что шире (overflow: hidden). */
-#scene-controls .ui-control, #sidebar-tabs .ui-control, #hotbar .hotbar-controls .ui-control {
+   а #scene-controls режет всё, что шире (overflow: hidden).
+   :where() для #scene-controls и #sidebar-tabs не даёт базовому фолбеку перебивать медальоны cog-chat-vox.css на :hover. */
+:where(#scene-controls .ui-control, #sidebar-tabs .ui-control), #hotbar .hotbar-controls .ui-control {
   background: linear-gradient(180deg, var(--u-bg2), var(--u-bg)) !important;
   color: var(--u-dim) !important;
   border: 1px solid var(--u-line) !important;
@@ -129,12 +130,12 @@ html.wh-theme-imperium.wh-mode-contrast {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 0 0 1px rgba(0, 0, 0, 0.5) !important;
   transition: color .15s, background .15s, border-color .15s, transform .1s;
 }
-#scene-controls .ui-control:hover, #sidebar-tabs .ui-control:hover, #hotbar .hotbar-controls .ui-control:hover {
+:where(#scene-controls .ui-control:hover, #sidebar-tabs .ui-control:hover), #hotbar .hotbar-controls .ui-control:hover {
   color: var(--u-acc-hi, var(--u-acc)) !important; border-color: var(--u-hi) !important;
   background: linear-gradient(180deg, var(--u-bg2), var(--u-bg2)) !important;
 }
-#scene-controls .ui-control:active, #sidebar-tabs .ui-control:active { transform: translateY(1px); }
-#scene-controls .ui-control:is(.active, [aria-pressed="true"]), #sidebar-tabs .ui-control.active {
+:where(#scene-controls .ui-control:active, #sidebar-tabs .ui-control:active) { transform: translateY(1px); }
+:where(#scene-controls .ui-control:is(.active, [aria-pressed="true"]), #sidebar-tabs .ui-control.active) {
   color: var(--u-ink) !important; border-color: var(--u-acc) !important;
   background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--u-acc) 90%, #fff), var(--u-acc) 70%) !important;
   box-shadow: 0 0 10px var(--u-glow), inset 0 0 0 1px rgba(0, 0, 0, 0.35) !important;
