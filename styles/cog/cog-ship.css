@@ -623,7 +623,7 @@ body.wh-anim-off .wh-cog .shx-dpgauge.daemon .shx-dpfill { animation: none; }
 .wh-cog .yd-mark.k-supplemental, .wh-cog .yd-mark.k-hold, .wh-cog .yd-mark.k-other { border-color: var(--c-74e8ff) !important; color: var(--c-74e8ff) !important; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.6), 0 0 10px rgba(var(--cr-74e8ff), 0.3) !important; }
 .wh-cog .yd-mark.k-supplemental b, .wh-cog .yd-mark.k-hold b, .wh-cog .yd-mark.k-other b { background: var(--c-74e8ff); }
 .wh-cog .yd-mark.down { border-color: #ff3b3b !important; color: #ff3b3b !important; background: repeating-linear-gradient(45deg, #500000 0 4px, #140000 4px 8px) !important; }
-.wh-cog .yd-mark.empty { border-style: dashed !important; border-color: rgba(var(--cr-9dffc9), 0.6) !important; color: rgba(var(--cr-9dffc9), 0.7) !important; background: rgba(0, 0, 0, 0.6) !important; box-shadow: none !important; }
+.wh-cog .yd-mark.empty { border-style: dashed !important; border-color: color-mix(in srgb, var(--cs-rim, #c49c4e) 65%, transparent) !important; color: var(--cs-muted, #92a99c) !important; background: rgba(0, 0, 0, 0.6) !important; box-shadow: none !important; }
 .wh-cog .yd-mark:hover, .wh-cog .yd-mark.hl { filter: brightness(1.35); box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.7), 0 0 18px currentColor !important; }
 .wh-cog .yd-mark.sel { box-shadow: 0 0 0 2px #ffffff, 0 0 20px currentColor !important; }
 .wh-cog .yd-mark:focus, .wh-cog .yd-mark:active { outline: none; transform: none !important; }

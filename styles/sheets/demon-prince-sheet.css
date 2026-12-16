@@ -16,14 +16,14 @@
      и .wh-holo, поэтому раньше эти переменные были не определены → тёмный
      текст на тёмном фоне и «сломанные» таблицы. Задаём зелёную базу здесь,
      а затем единым hue-rotate перекрашиваем тело в цвет Бога. */
-  --cg: var(--th-acc, var(--c-4dffa6)); --cg-dim: var(--th-mid, var(--c-2f9e6a)); --cg-line: var(--th-line, var(--c-1f6f4a)); --cg-fire: var(--c-ffb84d); --cg-red: #ff6b6b;
+  --cg: var(--gc, var(--cs-acc, #b477ff)); --cg-dim: var(--cs-rim, #c49c4e); --cg-line: var(--cs-line, rgba(196, 156, 78, 0.34)); --cg-fire: var(--wh-warn, var(--c-ffb84d)); --cg-red: var(--wh-fail, #ff6b6b);
 
-  --wh-bg: var(--th-bg0, var(--c-06120c)); --wh-parchment: var(--th-bg0b, var(--c-08160e)); --wh-parchment2: var(--th-bg1, var(--c-0c2016)); --wh-parchment3: var(--th-bg2, var(--c-103022));
-  --wh-panel-dark: var(--th-bg00, var(--c-04100a)); --wh-panel-mid: var(--th-mid, var(--c-2f8f5e)); --wh-red: #ff6b6b; --wh-red-tab: var(--th-bg00, var(--c-04100a));
-  --wh-text: var(--th-text, var(--c-b8ffd8)); --wh-text-dark: var(--th-text-hi, var(--c-d8ffe8)); --wh-text-mid: var(--th-text-mid, var(--c-7fe0a8)); --wh-text-light: var(--th-text-hi, var(--c-d8ffe8));
-  --wh-link: var(--c-6fe6ff); --wh-link-hover: var(--c-a8f4ff); --wh-border: var(--th-line, var(--c-1f6f4a)); --wh-border-light: var(--th-mid, var(--c-2f9e6a));
-  --wh-input-bg: var(--th-bg1, var(--c-0c2418)); --wh-input-dark: var(--th-bg0b, var(--c-081a10)); --wh-xp-spent: #ff6b6b; --wh-xp-current: var(--th-acc, var(--c-4dffa6));
-  --wh-accent: var(--th-acc, var(--c-4dffa6)); --wh-panel-bg: var(--th-bg1, var(--c-0c2016));
+  --wh-bg: var(--cs-bg-0, #090303); --wh-parchment: var(--cs-bg-1, #140706); --wh-parchment2: color-mix(in srgb, var(--cs-bg-1, #140706) 82%, transparent); --wh-parchment3: color-mix(in srgb, var(--cs-bg-0, #090303) 86%, transparent);
+  --wh-panel-dark: var(--cs-bg-0, #090303); --wh-panel-mid: var(--cs-rim, #b86c3a); --wh-red: var(--wh-fail, #ff6b6b); --wh-red-tab: var(--cs-bg-0, #090303);
+  --wh-text: var(--cs-ink, #e6d0ba); --wh-text-dark: var(--cs-ink-hi, #f8ead8); --wh-text-mid: var(--cs-muted, #b68d7c); --wh-text-light: var(--cs-ink-hi, #f8ead8);
+  --wh-link: var(--cs-rim-hi, #e8a468); --wh-link-hover: #ffffff; --wh-border: var(--cs-line, rgba(206, 92, 58, 0.36)); --wh-border-light: var(--cs-rim, #b86c3a);
+  --wh-input-bg: var(--cs-well, rgba(12, 4, 4, 0.86)); --wh-input-dark: var(--cs-bg-0, #090303); --wh-xp-spent: var(--wh-fail, #ff6b6b); --wh-xp-current: var(--gc, var(--cs-acc, #b477ff));
+  --wh-accent: var(--gc, var(--cs-acc, #b477ff)); --wh-panel-bg: var(--cs-bg-1, #140706);
 }
 
 /* Тон переиспользуемых вкладок под каждого Бога (green var(--th-acc, #4dffa6) → цвет Бога). */

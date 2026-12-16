@@ -250,7 +250,7 @@ html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-at
 }
 
 /* ── 5. Кованые кнопки футера диалогов (без оранжевой обводки и переносов строк!) ── */
-html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog, .wh-elite-picker-dialog, .wh-elite-become-dlg, .wh-atk3-dialog) :is(.form-footer, .dialog-buttons) {
+html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-psy-dialog, .wh-tech-dialog, .wda-twf-dialog, .wda-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog, .wh-gmc-dlg, .wh-damage-dialog, .cyh-dialog, .ssx-builder-dlg, .wh-add-item-dialog, .wh-rename-dialog, .wh-skill-add-dialog, .wh-talent-dialog, .wh-vehicle-preset-dialog, .wh-dyn-apt-dialog):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wh-cgn, .wh-veil, .wh-item-picker-dialog, .wh-library-browser-dialog, .wh-elite-picker-dialog, .wh-elite-become-dlg, .wh-atk3-dialog, .wh-seed-menu) :is(.form-footer, .dialog-buttons) {
   display: flex !important;
   align-items: center;
   gap: 8px !important;
@@ -472,7 +472,7 @@ html body :is(.app.window-app.window-app, .application.application):is(.dialog, 
   border-radius: 2px !important;
   border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp")) !important;
   border-image-slice: var(--rt-chat-panel-slice, 78) fill !important;
-  border-image-width: var(--rt-chat-panel-biw, 11px) !important;
+  border-image-width: min(var(--rt-chat-panel-biw, 11px), 12px) !important;
   border-image-repeat: stretch !important;
   background: var(--dlg-shell-1) !important;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.82);
@@ -906,7 +906,7 @@ html body .application.wh-test-dialog.wh-cog.wh-holo .window-content button.wt-n
   border: 11px solid transparent;
   border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
   border-image-slice: var(--rt-chat-panel-slice, 78) fill;
-  border-image-width: var(--rt-chat-panel-biw, 11px);
+  border-image-width: min(var(--rt-chat-panel-biw, 11px), 12px);
   border-image-repeat: stretch;
   background: var(--dlg-shell-1);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.78);
@@ -1247,4 +1247,38 @@ html body .application.wh-cog.wh-cog.wh-atk3-dialog .wh-atk3 .a3-dial #atk-total
   background: transparent !important;
   color: #ffffff !important;
   font-family: var(--dlg-f-ui) !important;
+}
+
+/* Окно «Библиотеки компендиумов» (#wh-seed-menu): 2×2 сетка кнопок без горизонтального переполнения */
+html body :is(.app.window-app, .application).wh-seed-menu :is(.form-footer, .dialog-buttons) {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  margin: 4px 0 0 !important;
+  padding: 10px 0 0 !important;
+  border-top: 1px solid color-mix(in srgb, var(--dlg-rim) 36%, transparent) !important;
+  background: transparent !important;
+}
+html body :is(.app.window-app.window-app, .application.application).dialog.wh-seed-menu .window-content :is(.form-footer, .dialog-buttons) button {
+  width: 100% !important;
+  white-space: normal !important;
+  text-align: center;
+  line-height: 1.2 !important;
+  min-height: 40px !important;
+  height: auto !important;
+  padding: 4px 10px !important;
+}
+html body .application.wh-seed-menu .dialog-content ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+  font-family: var(--cs-f-ui, var(--dlg-f-ui)) !important;
+  font-size: calc(12px + var(--wfz, 0px)) !important;
+  color: var(--cs-ink, var(--dlg-bone)) !important;
+}
+html body .application.wh-seed-menu .dialog-content ul i.fa-circle-check {
+  color: var(--wh-ok, #5ee39a);
+}
+html body .application.wh-seed-menu .dialog-content ul i.fa-circle-dot {
+  color: var(--cs-muted, var(--dlg-muted));
 }

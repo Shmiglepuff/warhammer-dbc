@@ -52,12 +52,34 @@ export function wireCanvasPointers(el) {
   const sysViewOf = () => el.querySelector(".sx-sysview");
   let _panRaf = 0, _panNext = null;
   let _wheelRaf = 0, _wheelFactor = 1, _wheelClientX = 0, _wheelClientY = 0, _wheelSvg = null, _wheelRect = null, _wheelRectAt = 0;
+  let _holoRect = null, _holoRectAt = 0;
+  let _holoDragRaf = 0, _holoDragPending = null;
   let _svRaf = 0;
   let _dragRaf = 0, _dragEv = null, _dragSvg = null;
   let _shipSnapEl = null;
   let _shipDragCardKey = "", _shipDragCardW = 210, _shipDragCardH = 52;
   let _hoverWrapRect = null, _hoverWrapRectAt = 0;
   let _holoOrbitSuppressedMenu = false;
+
+  const flushHoloDragMove = () => {
+    _holoDragRaf = 0;
+    const pend = _holoDragPending;
+    _holoDragPending = null;
+    if (!pend || !D.drag?.holo) return;
+    const { clientX, clientY, r } = pend;
+    const now = performance.now();
+    const dtSec = Math.max(0.008, (now - D.drag.lastAt) / 1000);
+    const cam = holoCamera();
+    if (D.drag.mode === "holo-pan") {
+      cam.panByScreenDelta(D.drag.last[0] - r.left, D.drag.last[1] - r.top, clientX - r.left, clientY - r.top, dtSec);
+      holoWake();
+    } else if (D.drag.mode === "holo-orbit") {
+      cam.orbitByPixels(clientX - D.drag.last[0], clientY - D.drag.last[1]);
+      holoWake();
+    }
+    D.drag.last = [clientX, clientY];
+    D.drag.lastAt = now;
+  };
 
   /** Быстрый пересчёт координат мыши в координаты viewBox без getScreenCTM() reflow. */
   const fastSvgPoint = (svg, clientX, clientY, rect) => {
@@ -128,7 +150,21 @@ export function wireCanvasPointers(el) {
       ev.preventDefault();
       ev.stopPropagation();
       cancelViewAnim();
-      const r = stage.getBoundingClientRect();
+      const nowWheel = performance.now();
+      RT._lastWheelAt = nowWheel;
+      if (_hoverRaf) { cancelAnimationFrame(_hoverRaf); _hoverRaf = 0; }
+      _hoverEv = null;
+      if (_lastMapKey) {
+        _lastMapKey = "";
+        el.querySelector(".sx-hovercard")?.classList.remove("on");
+        clearCoursePreview();
+        holoSetCoursePreview(null);
+      }
+      if (!_holoRect || nowWheel - _holoRectAt > 250) {
+        _holoRect = stage.getBoundingClientRect();
+        _holoRectAt = nowWheel;
+      }
+      const r = _holoRect;
       const sx = ev.clientX - r.left, sy = ev.clientY - r.top;
       const cam = holoCamera();
       const atFloor = cam.dist <= cam.minDist * 1.06;
@@ -309,12 +345,25 @@ export function wireCanvasPointers(el) {
           else if (hit?.onLabel && (hit.k === "subsector" || hit.k === "zone")) mode = "holo-area-label";
         }
       }
+      if (_hoverRaf) { cancelAnimationFrame(_hoverRaf); _hoverRaf = 0; }
+      if (_holoDragRaf) { cancelAnimationFrame(_holoDragRaf); _holoDragRaf = 0; }
+      _hoverEv = null;
+      _holoDragPending = null;
+      if (_lastMapKey) {
+        _lastMapKey = "";
+        el.querySelector(".sx-hovercard")?.classList.remove("on");
+        clearCoursePreview();
+      }
+      holoSetHover(null);
+      holoSetCoursePreview(null);
       const stageRect = stage.getBoundingClientRect();
+      _holoRect = stageRect;
+      _holoRectAt = performance.now();
       const wrapEl = el.querySelector(".sx-mapwrap");
       const wrapRect = wrapEl ? wrapEl.getBoundingClientRect() : stageRect;
       D.drag = {
         holo: true, button: ev.button, shift: Boolean(ev.shiftKey), start: [ev.clientX, ev.clientY],
-        last: [ev.clientX, ev.clientY], lastAt: performance.now(),
+        last: [ev.clientX, ev.clientY], lastAt: _holoRectAt,
         stageRect, wrapRect,
         p0: p, origPos, labelMeta, moved: false, tgt: hit, mode, stroke
       };
@@ -571,19 +620,17 @@ export function wireCanvasPointers(el) {
       const dxTotal = ev.clientX - D.drag.start[0], dyTotal = ev.clientY - D.drag.start[1];
       if (!D.drag.moved && Math.hypot(dxTotal, dyTotal) < 4) return;
       D.drag.moved = true;
-      const now = performance.now();
-      const dtSec = Math.max(0.008, (now - D.drag.lastAt) / 1000);
       const r = D.drag.stageRect || stage.getBoundingClientRect();
-      const cam = holoCamera();
       const m = D.drag.mode;
+      if (m === "holo-pan" || m === "holo-orbit") {
+        _holoDragPending = { clientX: ev.clientX, clientY: ev.clientY, r };
+        if (!_holoDragRaf) _holoDragRaf = requestAnimationFrame(flushHoloDragMove);
+        return;
+      }
+      const now = performance.now();
+      const cam = holoCamera();
       const sx = ev.clientX - r.left, sy = ev.clientY - r.top;
-      if (m === "holo-pan") {
-        cam.panByScreenDelta(D.drag.last[0] - r.left, D.drag.last[1] - r.top, sx, sy, dtSec);
-        holoWake();
-      } else if (m === "holo-orbit") {
-        cam.orbitByPixels(ev.clientX - D.drag.last[0], ev.clientY - D.drag.last[1]);
-        holoWake();
-      } else if (m === "holo-ship") {
+      if (m === "holo-ship") {
         const ap = cam.screenToAtlas(sx, sy);
         const snapR = Math.max(48, cam.visibleAtlasWidth() * 0.04);
         const snap = findSnapSystem(ap, snapR);
@@ -724,6 +771,11 @@ export function wireCanvasPointers(el) {
       return;
     }
     if (D.drag?.holo) {
+      if (_holoDragRaf) {
+        cancelAnimationFrame(_holoDragRaf); _holoDragRaf = 0;
+        flushHoloDragMove();
+      }
+      _holoDragPending = null;
       const drag = D.drag; D.drag = null;
       _shipDragCardKey = "";
       holoSetDragPreview(null);
@@ -1066,6 +1118,7 @@ export function wireCanvasPointers(el) {
 
   let _hoverRaf = 0, _hoverEv = null;
   let _lastMapKey = "", _mapCardW = 220, _mapCardH = 74;
+  let _hoverPlanCache = { ctx: null, shipId: "", from: "", map: new Map() };
   let _sysHoverRaf = 0, _sysHoverEv = null;
   let _lastSysEl = null, _sysCardW = 200, _sysCardH = 60;
 
@@ -1111,6 +1164,7 @@ export function wireCanvasPointers(el) {
       let isRoute = false, isShip = false, isZone = false, isWorld = false, id = "", hitKind = "";
       if (isHololithMode() && e.target.closest?.(".sx-holo-stage")) {
         holoUpdateCoords(el, e.clientX, e.clientY);
+        if (performance.now() - (RT._lastWheelAt || 0) < 140) return;
         const hHit = holoHitTest(el, e.clientX, e.clientY);
         holoSetHover(hHit);
         if (hHit && ["system", "world", "ship", "route", "zone"].includes(hHit.k)) {
@@ -1154,7 +1208,15 @@ export function wireCanvasPointers(el) {
             : (isHololithMode() ? "ЛКМ — досье · 2× ЛКМ — 3D орбиты · Shift+ЛКМ — пинг" : "ЛКМ — войти в систему");
           let preview = null;
           if (cmdShip && cmdShip.sys && !cmdShip.inWarp && cmdShip.sys !== s.id && RT.ctx?.nodes) {
-            preview = planCourse({ A: RT.ctx.A, nodes: RT.ctx.nodes, inPoly }, cmdShip.sys, s.id, { direct: false });
+            if (_hoverPlanCache.ctx !== RT.ctx || _hoverPlanCache.shipId !== cmdShip.id || _hoverPlanCache.from !== cmdShip.sys) {
+              _hoverPlanCache = { ctx: RT.ctx, shipId: cmdShip.id, from: cmdShip.sys, map: new Map() };
+            }
+            if (_hoverPlanCache.map.has(s.id)) {
+              preview = _hoverPlanCache.map.get(s.id);
+            } else {
+              preview = planCourse({ A: RT.ctx.A, nodes: RT.ctx.nodes, inPoly }, cmdShip.sys, s.id, { direct: false });
+              _hoverPlanCache.map.set(s.id, preview);
+            }
             const estMn = preview ? preview.legs.reduce((n, l) => n + l.est[0], 0) : 0;
             const estMx = preview ? preview.legs.reduce((n, l) => n + l.est[1], 0) : 0;
             const estTag = preview ? ` (~${estMn}–${estMx} сут.${preview.legs.length > 1 ? `, ${preview.legs.length} отр.` : ""})` : "";
@@ -1243,7 +1305,24 @@ export function wireCanvasPointers(el) {
     el.querySelectorAll(".sv-hover").forEach(c => c.classList.remove("on"));
   });
 
+  el.addEventListener("pointercancel", () => {
+    if (_holoDragRaf) { cancelAnimationFrame(_holoDragRaf); _holoDragRaf = 0; }
+    if (_dragRaf) { cancelAnimationFrame(_dragRaf); _dragRaf = 0; }
+    if (_panRaf) { cancelAnimationFrame(_panRaf); _panRaf = 0; }
+    if (_svRaf) { cancelAnimationFrame(_svRaf); _svRaf = 0; }
+    _holoDragPending = null;
+    _dragEv = null;
+    _dragSvg = null;
+    _panNext = null;
+    D.drag = null;
+    RT.svDrag = null;
+    RT.svMoved = false;
+    clearShipDragFx();
+    holoSetDragPreview(null);
+  });
+
   el.addEventListener("pointerover", ev => {
+    if (D.drag || isHololithMode()) return;
     const g = ev.target.closest?.(".sx-sys");
     const next = g ? el.querySelector(`.sx-sys-name[data-for="${g.dataset.id}"]`) : null;
     if (_lastHoverSysName !== next) {

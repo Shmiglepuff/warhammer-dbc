@@ -7,12 +7,12 @@
      Нострамо — щит (остриё вниз), кость и кровь.
    ═══════════════════════════════════════════════════════════════════════ */
 html {
-  --u-bg: #06120c; --u-bg2: #0b1c13; --u-line: #1f5c40; --u-hi: #3fae7a;
-  --u-text: #d4f7e3; --u-dim: #86c4a2; --u-acc: #9dffc9; --u-acc-hi: #9dffc9; --u-ink: #04140c;
-  --u-rim: #b8924a; --u-rim2: #5a4319; --u-glow: rgba(157, 255, 201, 0.45);
-  --u-r: 3px; --u-clip: none;
-  --u-font: var(--wf-label, "Bahnschrift SemiCondensed", "Arial Narrow", sans-serif);
-  --u-head: var(--wf-engrave, "Palatino Linotype", Georgia, serif);
+  --u-bg: #070b0a; --u-bg2: #0e1513; --u-line: rgba(196, 156, 78, 0.36); --u-hi: #c49c4e;
+  --u-text: #e6ddc8; --u-dim: #9ab0a4; --u-acc: #5bf0a8; --u-acc-hi: #b8ffdc; --u-ink: #04100a;
+  --u-rim: #c49c4e; --u-rim2: #5a4319; --u-glow: rgba(91, 240, 168, 0.36);
+  --u-r: 2px; --u-clip: none;
+  --u-font: var(--cs-f-ui, var(--wf-label, "WH Philosopher", sans-serif));
+  --u-head: var(--cs-f-title, var(--wf-engrave, "WH Cormorant SC", Georgia, serif));
 }
 html.wh-theme-chaos {
   --u-bg: #110606; --u-bg2: #1d0b09; --u-line: #5a1d16; --u-hi: #a0352a;

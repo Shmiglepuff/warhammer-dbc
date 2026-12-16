@@ -218,10 +218,12 @@ void main() {
           if (z >= uZoneCount) break;
           vec4 mt = uZoneMeta[z];${zoneDensityHeader}
           vec4 pr = uZonePosRad[z];
+          vec2 rad = max(pr.zw, vec2(20.0));
+          float maxR = length(rad);
           vec2 dp = hitXZ - pr.xy;
+          if (abs(dp.x) > maxR || abs(dp.y) > maxR) continue;
           float ca = cos(mt.y), sa = sin(mt.y);
           vec2 lp = vec2(dp.x * ca + dp.y * sa, -dp.x * sa + dp.y * ca);
-          vec2 rad = max(pr.zw, vec2(20.0));
           vec2 q = lp / rad;
           if (abs(q.x) > 1.0 || abs(q.y) > 1.0) continue;
 
@@ -312,7 +314,8 @@ void main() {
       }
     }
 
-    if (uZonesOn > 0.5 && uZoneCount > 0) {
+    float auroraFade = 1.0 - smoothstep(0.68, 0.90, -rd.y);
+    if (uZonesOn > 0.5 && uZoneCount > 0 && auroraFade > 0.01) {
       float auroraH = uDiskScale * 0.085;
       float tTop = max(8.0, (auroraH - ro.y) * invDy);
       float tBot = (-uDiskScale * 0.008 - ro.y) * invDy;
@@ -331,10 +334,12 @@ void main() {
           int kind = int(mt.x + 0.5);
           if (kind != 1 && kind != 3 && kind != 4) continue;
           vec4 pr = uZonePosRad[z];
-          float ca = cos(mt.y), sa = sin(mt.y);
           vec2 rad = max(pr.zw, vec2(20.0));
+          float maxR = length(rad);
           vec2 dTop = pTop - pr.xy;
           vec2 dBot = pBot - pr.xy;
+          if (min(dTop.x, dBot.x) > maxR || max(dTop.x, dBot.x) < -maxR || min(dTop.y, dBot.y) > maxR || max(dTop.y, dBot.y) < -maxR) continue;
+          float ca = cos(mt.y), sa = sin(mt.y);
           vec2 qTop = vec2(dTop.x * ca + dTop.y * sa, -dTop.x * sa + dTop.y * ca) / rad;
           vec2 qBot = vec2(dBot.x * ca + dBot.y * sa, -dBot.x * sa + dBot.y * ca) / rad;
           vec2 qSeg = qBot - qTop;
@@ -363,13 +368,13 @@ void main() {
           float zDensA = clamp(abs(mt.z), 0.15, 2.20);
           float sizeH = clamp(zMinor / (uDiskScale * 0.115), 0.36, 1.0);
           float hScale = ((kind == 4) ? 0.72 : 1.0) * sizeH * clamp(0.68 + zDensA * 0.30, 0.70, 1.32);
-          float ds = spanU * (1.45 / 8.0) * zDensA * grazing;
+          float ds = spanU * (1.45 / 5.0) * zDensA * grazing * auroraFade;
           float ribLo = mix(0.42, 0.18, clamp(zDensA * 0.50, 0.0, 1.0));
           float riftScale = (kind == 1) ? clamp(uEraRift, 0.16, 1.65) : 1.0;
           vec2 zSeed = vec2(mt.w * 7.3, mt.w * 11.7);
 
-          for (int s = 0; s < 8; s++) {
-            float u = mix(u0, u1, (float(s) + subJit) / 8.0);
+          for (int s = 0; s < 5; s++) {
+            float u = mix(u0, u1, (float(s) + subJit) / 5.0);
             float yFrac = clamp(mix(yTop, yBot, u) / auroraH, 0.0, 1.0);
             vec2 q = mix(qTop, qBot, u);
             float sdfA = (0.5 - texture(uZoneMask, vec3(q * 0.5 + 0.5, float(z))).r) * 2.0;

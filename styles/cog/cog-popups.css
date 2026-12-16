@@ -7,25 +7,25 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 :root {
-  --pp-iron-0: var(--c-0b0907);
-  --pp-iron-1: var(--c-15110c);
-  --pp-iron-2: var(--c-221b12);
-  --pp-brass-0: var(--c-3a2a10);
-  --pp-brass-1: var(--c-7a5c28);
-  --pp-brass-2: var(--c-b8924a);
-  --pp-brass-3: var(--c-e6c983);
-  --pp-glass-0: var(--c-020a06);
-  --pp-glass-1: var(--c-04140c);
-  --pp-glass-3: var(--c-0b2e1e);
-  --pp-phos: var(--c-9dffc9);
-  --pp-phos-hi: var(--c-dcfff0);
-  --pp-phos-mid: var(--c-5fd39a);
-  --pp-phos-dim: var(--c-3d8d65);
-  --pp-phos-line: rgba(var(--cr-5fd39a), 0.32);
-  --pp-amber: var(--c-ffbf52);
-  --pp-red: #ff5a4d;
-  --pp-font-engrave: var(--wf-engrave, "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif);
-  --pp-font-label: var(--wf-label, "Bahnschrift SemiCondensed", "Bahnschrift", "Arial Narrow", sans-serif);
+  --pp-iron-0: var(--cs-bg-0, var(--c-0b0907));
+  --pp-iron-1: var(--cs-bg-1, var(--c-15110c));
+  --pp-iron-2: var(--rt-shell-2, var(--c-221b12));
+  --pp-brass-0: var(--rt-rim-lo, var(--c-3a2a10));
+  --pp-brass-1: color-mix(in srgb, var(--cs-rim, var(--c-b8924a)) 68%, #000);
+  --pp-brass-2: var(--cs-rim, var(--c-b8924a));
+  --pp-brass-3: var(--cs-rim-hi, var(--c-e6c983));
+  --pp-glass-0: var(--cs-bg-0, var(--c-0b0907));
+  --pp-glass-1: var(--cs-bg-1, var(--c-15110c));
+  --pp-glass-3: var(--rt-shell-2, var(--c-221b12));
+  --pp-phos: var(--cs-ink, #e2d7be);
+  --pp-phos-hi: var(--cs-ink-hi, #f6edd6);
+  --pp-phos-mid: var(--cs-rim-hi, var(--c-e6c983));
+  --pp-phos-dim: var(--cs-muted, #92a99c);
+  --pp-phos-line: var(--cs-line, rgba(196, 156, 78, 0.34));
+  --pp-amber: var(--wh-warn, var(--c-ffbf52));
+  --pp-red: var(--wh-fail, #ff5a4d);
+  --pp-font-engrave: var(--cs-f-title, var(--wf-engrave, "WH Cormorant SC", Georgia, serif));
+  --pp-font-label: var(--cs-f-ui, var(--wf-label, "WH Philosopher", sans-serif));
   --pp-plate: linear-gradient(180deg, var(--c-5a4319) 0%, var(--c-dcbb72) 11%, var(--c-c9a55c) 38%, var(--c-b38e48) 70%, var(--c-8a6a30) 90%, var(--c-4e3a16) 100%);
   --pp-scan: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px);
 }
@@ -200,14 +200,13 @@ body.wh-anim-full :where(.app.window-app, .application):not(:where(.warhammer-db
   border-color: var(--c-8e2018) !important; color: #ffb4a8 !important;
 }
 
-/* ── Выпадающие списки: единый настраиваемый select по всей Foundry (Chrome 135+) ──
-   Охватывает все окна, диалоги, сайдбар, HUD, Картограф, виджеты, Кузницу и Мастер создания.
-   Листы персонажей/кораблей на корпусе .wh-cog.wh-themed переопределяют палитру ниже на --th-*. */
-:is(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select,
-:is(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) ::picker(select) {
+/* ── Выпадающие списки: нативный base-select резерв с нулевой специфичностью (:where),
+   чтобы никогда не перебивать скин automation.css и 7-темный Реликварий. ── */
+body:not(.wh-select-skin) :where(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select,
+body:not(.wh-select-skin) :where(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) ::picker(select) {
   appearance: base-select;
 }
-:is(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select {
+:where(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -216,75 +215,75 @@ body.wh-anim-full :where(.app.window-app, .application):not(:where(.warhammer-db
   color-scheme: dark;
   transition: border-color .14s, box-shadow .14s, background .14s;
 }
-:is(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select selectedcontent {
+:where(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select selectedcontent {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-:is(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select::picker-icon {
-  color: var(--pp-brass-2);
+:where(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select::picker-icon {
+  color: var(--cs-rim-hi, var(--pp-brass-2));
   font-size: calc(10px + var(--wfz, 0px));
   margin-left: auto;
   padding-left: 4px;
   transition: rotate .15s;
 }
-:is(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select:open::picker-icon { rotate: 180deg; }
-:is(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) ::picker(select) {
+:where(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select:open::picker-icon { rotate: 180deg; }
+:where(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) ::picker(select) {
   margin-top: 3px;
   min-width: anchor-size(width);
   max-height: min(360px, 60vh);
   padding: 4px 0;
-  background: linear-gradient(180deg, var(--c-120e09), var(--c-070504));
-  border: 1px solid var(--pp-brass-1);
+  background: linear-gradient(180deg, var(--cs-bg-1, #0c1210), var(--cs-bg-0, #060908));
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #c49c4e) 68%, #000);
   border-radius: 3px;
   box-shadow: 0 0 0 1px #000000, 0 12px 28px rgba(0, 0, 0, 0.85);
-  color: var(--pp-phos);
-  scrollbar-color: var(--pp-brass-1) transparent;
+  color: var(--cs-ink, #e2d7be);
+  scrollbar-color: var(--cs-rim, #c49c4e) transparent;
 }
-:is(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select option {
+:where(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select option {
   padding: 5px 12px 5px 9px;
   min-height: 0; line-height: 1.35;
-  background: var(--c-120e09);
-  color: var(--c-cfe9d8) !important;
-  font: 400 calc(13px + var(--wfz2, 0px))/1.35 var(--pp-font-label); letter-spacing: 0.02em;
+  background: var(--cs-bg-1, #0c1210);
+  color: var(--cs-ink, #e2d7be) !important;
+  font: 400 calc(13px + var(--wfz2, 0px))/1.35 var(--cs-f-ui, var(--pp-font-label)); letter-spacing: 0.02em;
   border-left: 2px solid transparent;
   transition: background .1s, color .1s, border-color .1s;
 }
 @supports (appearance: base-select) {
-  :is(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select option {
+  body:not(.wh-select-skin) :where(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select option {
     background: transparent !important;
   }
 }
-:is(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select option::checkmark {
-  color: var(--pp-brass-3);
+:where(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select option::checkmark {
+  color: var(--cs-rim-hi, #f0d48a);
   font-size: 0.85em;
 }
-:is(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select option:is(:hover, :focus-visible) {
-  background: rgba(var(--cr-9dffc9), 0.11) !important;
+:where(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select option:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--cs-rim, #c49c4e) 18%, transparent) !important;
   color: #ffffff !important;
-  border-left-color: var(--pp-brass-3);
+  border-left-color: var(--cs-rim-hi, #f0d48a);
   outline: none;
 }
-:is(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select option:checked {
-  color: var(--pp-brass-3) !important;
+:where(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select option:checked {
+  color: var(--cs-rim-hi, #f0d48a) !important;
   font-weight: 600;
 }
-:is(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select option:disabled {
-  color: color-mix(in srgb, var(--pp-phos, #cfe9d8) 64%, #000000) !important;
+:where(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select option:disabled {
+  color: color-mix(in srgb, var(--cs-muted, #92a99c) 68%, #000000) !important;
 }
-:is(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select option[value=""] {
-  color: var(--pp-phos-dim) !important;
+:where(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select option[value=""] {
+  color: var(--cs-muted, #92a99c) !important;
   font-style: italic;
 }
-:is(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select optgroup {
+:where(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select optgroup {
   background: transparent !important;
-  color: var(--pp-brass-2) !important;
+  color: var(--cs-rim-hi, #f0d48a) !important;
   /* подпись группы рисует сам optgroup; пункты ниже возвращают свой шрифт */
-  font: 700 calc(10.5px + var(--wfz, 0px))/1.3 var(--pp-font-label); letter-spacing: 0.16em; text-transform: uppercase;
+  font: 700 calc(10.5px + var(--wfz, 0px))/1.3 var(--cs-f-ui, var(--pp-font-label)); letter-spacing: 0.16em; text-transform: uppercase;
 }
-:is(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select optgroup option {
-  font: 400 calc(13px + var(--wfz2, 0px))/1.35 var(--pp-font-label); letter-spacing: 0.02em; text-transform: none;
+:where(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select optgroup option {
+  font: 400 calc(13px + var(--wfz2, 0px))/1.35 var(--cs-f-ui, var(--pp-font-label)); letter-spacing: 0.02em; text-transform: none;
 }
 :is(.app.dialog, .application.dialog, .wh-sx-dlg, .wh-sx-win, .wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, #wh-sector) select optgroup legend {
   padding: 6px 8px 2px;
@@ -540,51 +539,49 @@ body:not(.wh-anim-full) .wv-rift { animation: none !important; }
 .warhammer-dbc:is(.wh-veil, .wh-cog-manager, .wh-sx-dlg) :is(input, textarea):focus { outline: none; border-color: var(--c-e6c983) !important; box-shadow: 0 0 8px rgba(var(--cr-e6c983), 0.3); }
 .warhammer-dbc.wh-veil input[type=checkbox] { accent-color: var(--c-c79bff); }
 
-/* ── Выпадающие списки в ЛИСТАХ на корпусе когитатора ──────────────────────
-   Тот же настраиваемый select, но в цветах темы листа (--th-*): у Хаоса/ксеносов
-   список сам перекрашивается. Окна со своей латунной схемой исключены. */
-:is(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select,
-:is(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) ::picker(select) { appearance: base-select !important; }
-:is(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select {
+/* ── Выпадающие списки в ЛИСТАХ (резерв без wh-select-skin) ────────────────── */
+body:not(.wh-select-skin) :where(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select,
+body:not(.wh-select-skin) :where(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) ::picker(select) { appearance: base-select !important; }
+:where(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select {
   align-items: center; min-height: 0; color-scheme: dark;
 }
-:is(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select::picker-icon {
-  color: var(--th-acc, var(--c-4dffa6)); font-size: calc(9px + var(--wfz, 0px)); margin-left: auto; padding-left: 4px; transition: rotate .15s;
+:where(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select::picker-icon {
+  color: var(--cs-rim-hi, var(--th-acc, #f0d48a)); font-size: calc(9px + var(--wfz, 0px)); margin-left: auto; padding-left: 4px; transition: rotate .15s;
 }
-:is(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select:open::picker-icon { rotate: 180deg; }
-:is(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) ::picker(select) {
+:where(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select:open::picker-icon { rotate: 180deg; }
+:where(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) ::picker(select) {
   margin-top: 2px; max-height: min(380px, 60vh); padding: 3px 0; min-width: anchor-size(width);
-  background: linear-gradient(180deg, var(--th-bg1, var(--c-071a10)), var(--th-bg00, var(--c-020805)));
-  border: 1px solid var(--th-mid, var(--c-2f8a5c)); border-radius: 2px;
-  box-shadow: 0 0 0 1px #000000, 0 0 14px -4px var(--th-acc, var(--c-4dffa6)), 0 12px 30px rgba(0, 0, 0, 0.85);
-  color: var(--th-text, var(--c-cfe9d8));
-  scrollbar-color: var(--th-mid, var(--c-2f8a5c)) transparent;
+  background: linear-gradient(180deg, var(--cs-bg-1, #0c1210), var(--cs-bg-0, #060908));
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #c49c4e) 68%, #000); border-radius: 2px;
+  box-shadow: 0 0 0 1px #000000, 0 12px 30px rgba(0, 0, 0, 0.85);
+  color: var(--cs-ink, #e2d7be);
+  scrollbar-color: var(--cs-rim, #c49c4e) transparent;
 }
-:is(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select option {
+:where(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select option {
   padding: 4px 12px 4px 8px; min-height: 0; line-height: 1.35;
-  background: var(--th-bg1, var(--c-071a10)); color: var(--th-text, var(--c-cfe9d8)) !important;
-  font: 400 calc(13px + var(--wfz2, 0px))/1.35 var(--pp-font-label); letter-spacing: .02em; text-transform: none;
+  background: var(--cs-bg-1, #0c1210); color: var(--cs-ink, #e2d7be) !important;
+  font: 400 calc(13px + var(--wfz2, 0px))/1.35 var(--cs-f-ui, var(--pp-font-label)); letter-spacing: .02em; text-transform: none;
   border-left: 2px solid transparent;
 }
 @supports (appearance: base-select) {
-  :is(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select option {
+  body:not(.wh-select-skin) :where(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select option {
     background: transparent !important;
   }
 }
-:is(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select option::checkmark { color: var(--th-acc, var(--c-4dffa6)); }
-:is(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select option:is(:hover, :focus-visible) {
-  background: color-mix(in srgb, var(--th-acc, var(--c-4dffa6)) 13%, transparent) !important; color: #ffffff !important;
-  border-left-color: var(--th-acc, var(--c-4dffa6)); outline: none;
+:where(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select option::checkmark { color: var(--cs-rim-hi, #f0d48a); }
+:where(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select option:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--cs-rim, #c49c4e) 18%, transparent) !important; color: #ffffff !important;
+  border-left-color: var(--cs-rim-hi, #f0d48a); outline: none;
 }
-:is(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select option:checked { color: var(--th-text-hi, var(--c-eafff4)) !important; font-weight: 700; }
-:is(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select option:disabled { color: color-mix(in srgb, var(--th-text, var(--c-cfe9d8)) 64%, #000000) !important; }
-:is(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select option[value=""] { color: color-mix(in srgb, var(--th-text, var(--c-cfe9d8)) 55%, #000000) !important; font-style: italic; }
-:is(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select optgroup {
-  background: transparent !important; color: var(--th-acc, var(--c-4dffa6)) !important;
-  font: 700 calc(10.5px + var(--wfz, 0px))/1.3 var(--pp-font-label); letter-spacing: .16em; text-transform: uppercase;
+:where(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select option:checked { color: var(--cs-ink-hi, #f6edd6) !important; font-weight: 700; }
+:where(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select option:disabled { color: color-mix(in srgb, var(--cs-muted, #92a99c) 64%, #000000) !important; }
+:where(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select option[value=""] { color: var(--cs-muted, #92a99c) !important; font-style: italic; }
+:where(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select optgroup {
+  background: transparent !important; color: var(--cs-rim-hi, #f0d48a) !important;
+  font: 700 calc(10.5px + var(--wfz, 0px))/1.3 var(--cs-f-ui, var(--pp-font-label)); letter-spacing: .16em; text-transform: uppercase;
 }
-:is(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select optgroup legend {
-  padding: 7px 8px 3px; min-height: 0; color: var(--th-acc, var(--c-4dffa6));
-  border-top: 1px solid color-mix(in srgb, var(--th-acc, var(--c-4dffa6)) 25%, transparent);
+:where(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select optgroup legend {
+  padding: 7px 8px 3px; min-height: 0; color: var(--cs-rim-hi, #f0d48a);
+  border-top: 1px solid color-mix(in srgb, var(--cs-rim, #c49c4e) 30%, transparent);
 }
-:is(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select optgroup option { padding-left: 14px; }
+:where(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select optgroup option { padding-left: 14px; }

@@ -1730,7 +1730,10 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .mnx-dro
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .leng-card:is(.sig-engine-card, .astra-engine-card, .eccl-engine-card) {
   border: 9px solid transparent !important;
   border-radius: 2px !important;
-  border-image: var(--rt-chat-panel-url, var(--cs-panel-url)) 76 fill / 9px stretch !important;
+  border-image-source: var(--rt-chat-panel-url, var(--cs-panel-url)) !important;
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill !important;
+  border-image-width: 9px !important;
+  border-image-repeat: stretch !important;
   background-color: color-mix(in srgb, var(--cs-bg-1) 86%, transparent) !important;
   box-shadow: 0 5px 16px rgba(0, 0, 0, 0.72) !important;
 }

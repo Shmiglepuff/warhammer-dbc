@@ -29,14 +29,25 @@ export function renderClearanceBar() {
 }
 
 /** Баннер с живой вращающейся 3D WebGL2-планетой или звездой вверху досье. */
-export function renderPlanetHero3D(src, { era = null, lost = false, asStar = false, refCode = "", caption = "", glbUrl = "" } = {}) {
+export function renderPlanetHero3D(src, { era = null, lost = false, asStar = false, refCode = "", caption = "", glbUrl = "", glbLodUrl = "", previewUrl = "" } = {}) {
   const spec = resolvePlanet3DSpec(src, { lost, asStar });
-  if (glbUrl || src?.glbUrl) spec.glbUrl = glbUrl || src.glbUrl;
+  const finalGlbUrl = glbUrl || src?.glbUrl || "";
+  const finalGlbLodUrl = glbLodUrl || src?.glbLodUrl || "";
+  const finalPreviewUrl = previewUrl || src?.previewUrl || "";
+  if (finalGlbUrl) spec.glbUrl = finalGlbUrl;
+  if (finalGlbLodUrl) spec.glbLodUrl = finalGlbLodUrl;
+  if (finalPreviewUrl) spec.previewUrl = finalPreviewUrl;
   const specJson = JSON.stringify(spec);
   const eraBadge = era ? `<span class="dx-hero-era ${era.nihilus ? "is-nihilus" : ""}">${esc(era.code || era.label)}</span>` : "";
   const refBadge = refCode ? `<span class="dx-hero-ref">${esc(refCode)}</span>` : "";
-  return `<div class="dx-hero3d" data-tooltip="Потяните мышью, чтобы покрутить 3D-модель планеты">
+  const hasGlb = Boolean(finalGlbUrl || finalGlbLodUrl);
+  const posterHtml = finalPreviewUrl
+    ? `<img class="dx-hero-poster" src="${esc(finalPreviewUrl)}" alt="" draggable="false" decoding="async"/>`
+    : "";
+  const hostCls = `dx-hero3d${finalPreviewUrl ? " has-poster" : ""}${hasGlb ? " is-3d-loading" : " is-3d-ready"}`;
+  return `<div class="${hostCls}" data-tooltip="Потяните мышью, чтобы покрутить 3D-модель планеты">
     <canvas class="dx-hero-canvas" data-planet3d="${esc(specJson)}"></canvas>
+    ${posterHtml}
     <div class="dx-hero-top">${eraBadge}${refBadge}</div>
     ${caption ? `<div class="dx-hero-cap">${esc(caption)}</div>` : ""}
     <div class="dx-hero-drag"><i class="fa-solid fa-arrows-rotate"></i> 3D</div>

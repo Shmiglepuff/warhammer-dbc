@@ -122,6 +122,7 @@ html.wh-theme-chaos {
   --cs-f-ui:      "WH Cuprum", "WH Philosopher", sans-serif;
   --cs-f-num:     "WH Jura", "WH Cuprum", sans-serif;
   --cs-f-body:    "WH Cormorant Garamond", "WH Spectral", Georgia, serif;
+  --cs-chevron-url: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23e8a468' d='M1.2 1.2L6 6.2l4.8-5z'/%3E%3C/svg%3E");
 }
 
 /* ── Хаос · Нургл ── */
@@ -429,6 +430,26 @@ html.wh-theme-imperium.wh-mode-orange[data-wh-screen-mode="orange"] {
 }
 
 /* ── 2. КОРПУС ОКНА ЧАРЛИСТА: ЖИВОПИСНАЯ РАМА + ГОТИЧЕСКАЯ ПЕРЕБОРКА ── */
+/* Единый мост legacy-токенов (--cog-phos*, --cg*, --wh-parchment*) в 7-темный Реликварий */
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) {
+  --cog-phos:      var(--cs-ink);
+  --cog-phos-hi:   var(--cs-ink-hi);
+  --cog-phos-mid:  var(--cs-acc);
+  --cog-phos-dim:  var(--cs-muted);
+  --cog-brass-0:   color-mix(in srgb, var(--cs-rim) 45%, #000);
+  --cog-brass-1:   var(--cs-rim);
+  --cog-brass-2:   var(--cs-rim);
+  --cog-brass-3:   var(--cs-rim-hi);
+  --cg:            var(--cs-acc);
+  --cg-dim:        var(--cs-rim);
+  --cg-line:       var(--cs-line);
+  --wh-parchment2: color-mix(in srgb, var(--cs-bg-1) 82%, transparent);
+  --wh-parchment3: color-mix(in srgb, var(--cs-bg-0) 86%, transparent);
+  --wh-xp-current: var(--cs-acc);
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.gear-cog::before, .combat-cog::before) {
+  display: none !important;
+}
 html .application.wh-cog.wh-holo.character {
   background: var(--cs-bg-0) !important;
   border: 12px solid transparent !important;
@@ -1280,7 +1301,7 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(
   .wpx-st, .wpx-special span, .fb-meter, .fb-row,
   .pgx-row, .tcx-gauge, .tcx-skill, .poss-mcell,
   .haem-step, .haem-chip, .body-type-opt, .loy-chip,
-  .gene-organ, .apx-grade, .nlt-row-card, .nlt-vision, .nlt-stage, .mnx-banner
+  .gene-organ, .apx-grade, .mnx-banner
 ) {
   border: 4px solid transparent !important;
   border-radius: 0 !important;
@@ -1362,10 +1383,10 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .bcx-ro-
   border-image-width: 3px 7px !important;
 }
 
-/* ── 9. ВСЕ ПОЛЯ ВВОДА, СПИСКИ И ПОИСК: УТОПЛЕННЫЕ КОВАНЫЕ ЛОТКИ (cs-well-slot.webp) ── */
-html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content :is(
+/* ── 9. ВСЕ ПОЛЯ ВВОДА, СПИСКИ И ПОИСК: УТОПЛЕННЫЕ КОВАНЫЕ ЛОТКИ (cs-well-slot.webp; :where не давит частные правила) ── */
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content :where(
   input[type="text"], input[type="number"], input:not([type]), input[type="search"], textarea
-):not(.cg-name):not(.char-debuff-input):not(.char-pf-input):not(.dx-name):not(.dx-portfolio):not(.dp-name) {
+):where(:not(.cg-name, .char-debuff-input, .char-pf-input, .dx-name, .dx-portfolio, .dp-name)) {
   border: 4px solid transparent !important;
   border-radius: 0 !important;
   border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 fill / 4px 6px stretch !important;
@@ -1376,6 +1397,13 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-
   padding: 0 6px 3px !important;
   line-height: 1 !important;
   box-sizing: border-box !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content .nlt-title input {
+  border: none !important;
+  border-image: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 4px !important;
 }
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content textarea {
   line-height: 1.38 !important;
@@ -1443,7 +1471,7 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-
   padding: 6px 8px !important;
   min-height: 76px;
 }
-html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content :is(input, select, textarea):not(.cg-name):not(.char-debuff-input):not(.char-pf-input):not(.dx-name):not(.dx-portfolio):not(.dp-name):focus {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content :where(input, select, textarea):where(:not(.cg-name, .char-debuff-input, .char-pf-input, .dx-name, .dx-portfolio, .dp-name)):focus {
   box-shadow: 0 0 0 1px var(--cs-rim), 0 0 10px var(--cs-glow) !important;
 }
 /* Поиск по навыкам в заголовке секции */
@@ -1459,9 +1487,9 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-ski
   font-size: 11px !important;
 }
 
-/* ── 10. ВСЕ КНОПКИ (ВКЛЮЧАЯ cg-raw!): РОДНЫЕ 7-ТЕМНЫЕ КОВАНЫЕ ПЛАСТИНЫ (--rt-chat-btn-url) ── */
-html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content :is(
-  button:not(.cg-raw):not(.wh-sel-opt):not(.grant-toggle):not(.pgx-ico):not(.leng-tab):not(.cbx-subtab):not(.bcx-subtab):not(.sig-step-btn):not(.dp-favor-minus):not(.dp-favor-plus):not(.dp-gift-sacrifice),
+/* ── 10. ВСЕ КНОПКИ (ВКЛЮЧАЯ cg-raw!): РОДНЫЕ 7-ТЕМНЫЕ КОВАНЫЕ ПЛАСТИНЫ (--rt-chat-btn-url; :where не давит активные/круглые кнопки) ── */
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content :where(
+  button:not(.cg-raw, .wh-sel-opt, .grant-toggle, .pgx-ico, .leng-tab, .cbx-subtab, .bcx-subtab, .sig-step-btn, .dp-favor-minus, .dp-favor-plus, .dp-gift-sacrifice),
   .dp-ip-spend, .loy-fate, .stx-buffs-btn, .stx-trained-toggle,
   .cbx-def-stance, .cbx-helmet-pill, .cbx-pa-chip, .cbx-pa-btn,
   .mnx-btn, .mnx-act, .apx-cur, .apx-btn, .pcx-add, .pcx-disc, .tcx-type, .leng-mode, .leng-spend, .leng-view-toggle,
@@ -1485,8 +1513,8 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-
   text-shadow: 0 1px 3px #000000 !important;
   transition: filter 0.14s ease, color 0.14s ease, transform 0.1s ease;
 }
-html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content :is(
-  button:not(.cg-raw):not(.wh-sel-opt):not(.grant-toggle):not(.pgx-ico):not(.leng-tab):not(.cbx-subtab):not(.bcx-subtab):not(.sig-step-btn):not(.dp-favor-minus):not(.dp-favor-plus):not(.dp-gift-sacrifice),
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content :where(
+  button:not(.cg-raw, .wh-sel-opt, .grant-toggle, .pgx-ico, .leng-tab, .cbx-subtab, .bcx-subtab, .sig-step-btn, .dp-favor-minus, .dp-favor-plus, .dp-gift-sacrifice),
   .dp-ip-spend, .loy-fate, .stx-buffs-btn, .stx-trained-toggle,
   .cbx-def-stance, .cbx-helmet-pill, .cbx-pa-chip, .cbx-pa-btn,
   .mnx-btn, .mnx-act, .apx-cur, .apx-btn, .pcx-add, .pcx-disc, .tcx-type, .leng-mode, .leng-spend, .leng-view-toggle,
@@ -2712,7 +2740,7 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cg-cond
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .notes-cog textarea,
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .editor-content {
   font-family: var(--cs-f-body) !important;
-  line-height: 1.5;
+  line-height: 1.5 !important;
 }
 
 /* Адаптация под узкое окно листа */

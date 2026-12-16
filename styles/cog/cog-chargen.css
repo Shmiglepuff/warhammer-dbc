@@ -412,7 +412,7 @@
   background: repeating-linear-gradient(135deg, var(--br) 0 14px, var(--c-9c7a3c) 14px 28px); text-shadow: 0 1px 0 rgba(var(--cr-fff0c8), 0.4); }
 .wh-cgn.wh-cog.wh-holo .cg-file-top { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 18px; }
 .wh-cgn.wh-cog.wh-holo .cg-portrait { position: relative; display: block; height: 210px; overflow: hidden; cursor: pointer; border: 1px solid var(--ph-dim); background: var(--c-020a06); }
-.wh-cgn.wh-cog.wh-holo .cg-portrait img { width: 100%; height: 100%; object-fit: cover; border: 0; filter: sepia(.25) hue-rotate(70deg) saturate(.8) brightness(.95); }
+.wh-cgn.wh-cog.wh-holo .cg-portrait img { width: 100%; height: 100%; object-fit: cover; border: 0; filter: contrast(1.04) brightness(0.96); }
 .wh-cgn.wh-cog.wh-holo .cg-portrait .scan { position: absolute; left: 0; right: 0; top: 0; height: 30%; background: linear-gradient(180deg, transparent, rgba(var(--cr-9dffc9), 0.18), rgba(var(--cr-9dffc9), 0.35));
   border-bottom: 1px solid rgba(var(--cr-9dffc9), 0.6); animation: cgScan 3.6s ease-in-out infinite; }
 @keyframes cgScan { 0% { transform: translateY(-100%); opacity: 0; } 15%, 85% { opacity: 1; } 100% { transform: translateY(333%); opacity: 0; } }

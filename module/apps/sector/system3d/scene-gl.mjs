@@ -265,8 +265,15 @@ export function renderSystemSceneGL(S3D, {
   for (let i = 0; i < draw3D.length; i++) {
     const it = draw3D[i].it, sp = it.spec;
     const hi = (activeBodyId === it.id) ? 1.0 : (S3D.hoverId === it.id ? 0.6 : 0.0);
-    const customUrl = (!it.isStar && !it.isMasked && sp.customGlbUrl) ? sp.customGlbUrl : null;
-    const glbUrl = (!it.isStar && S3D.glb) ? (customUrl || resolveGlbModelUrl(sp.kind, sp.variantIdx)) : null;
+    const customHeroUrl = (!it.isStar && !it.isMasked && sp.customGlbUrl) ? sp.customGlbUrl : null;
+    const customLodUrl = (!it.isStar && !it.isMasked && sp.customGlbLodUrl) ? sp.customGlbLodUrl : null;
+    const activeCustomUrl = (customHeroUrl && S3D.glb?.isReady(customHeroUrl))
+      ? customHeroUrl
+      : (customLodUrl && S3D.glb?.isReady(customLodUrl) ? customLodUrl : null);
+    const customUrl = customHeroUrl || customLodUrl;
+    const glbUrl = (!it.isStar && S3D.glb)
+      ? (activeCustomUrl || customLodUrl || customHeroUrl || resolveGlbModelUrl(sp.kind, sp.variantIdx))
+      : null;
 
     let lx = mainStarPos[0] - it.pos[0];
     let ly = mainStarPos[1] - it.pos[1];
@@ -284,7 +291,7 @@ export function renderSystemSceneGL(S3D, {
       lLocal[0] = 0.65; lLocal[1] = 0.45; lLocal[2] = 0.60;
     }
 
-    const customReady = Boolean(customUrl && S3D.glb?.isReady(customUrl));
+    const customReady = Boolean(activeCustomUrl);
     const needBillboard = !customReady && (!glbUrl || sp.kind === 13 || sp.kind === 15 || sp.kind === 16 || sp.kind === 12 || hi > 0.1 || !S3D.glb.isReady(glbUrl));
     if (needBillboard) {
       bindBodyProg();
@@ -367,8 +374,12 @@ export function renderSystemSceneGL(S3D, {
           highlight: hi,
           time: S3D.time
         });
+        if (customHeroUrl && glbUrl === customLodUrl && !S3D.glb.isReady(customHeroUrl) && !S3D.glb.isFailed?.(customHeroUrl)) {
+          S3D.glb.ensureLoaded(customHeroUrl, { priority: false });
+        }
       } else {
-        S3D.glb.ensureLoaded(glbUrl);
+        const nextUrl = (customLodUrl && !S3D.glb.isFailed?.(customLodUrl)) ? customLodUrl : glbUrl;
+        S3D.glb.ensureLoaded(nextUrl, { priority: Boolean(customLodUrl && nextUrl === customLodUrl) });
       }
     }
   }

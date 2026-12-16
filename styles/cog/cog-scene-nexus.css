@@ -458,7 +458,7 @@ html :is(.window-app, .application).wh-scene-nexus > .window-content {
   border-radius: 2px !important;
   border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp")) !important;
   border-image-slice: var(--rt-chat-panel-slice, 78) fill !important;
-  border-image-width: var(--rt-chat-panel-biw, 11px) !important;
+  border-image-width: min(var(--rt-chat-panel-biw, 11px), 12px) !important;
   border-image-repeat: stretch !important;
   background: var(--nx-shell-1) !important;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.78) !important;
@@ -572,18 +572,24 @@ html :is(.window-app, .application).wh-scene-nexus > .window-content {
   color: var(--nx-title) !important;
 }
 
-/* Селект добавления сцены в группу (утопленный живописный лоток без пунктира!) */
+/* Селект добавления сцены в группу (утопленный живописный лоток с чётким шевроном без fill-перекрытия) */
 html :is(.app, .application).wh-scene-nexus .window-content .wh-nx-add select,
 .wh-scene-nexus .wh-nx-add select {
   height: 34px !important;
-  padding: 0 24px 0 10px !important;
+  padding: 0 26px 0 10px !important;
   border: 7px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp")) !important;
-  border-image-slice: 40 50 40 50 fill !important;
+  border-image-slice: 40 50 40 50 !important;
   border-image-width: 7px 9px !important;
   border-image-repeat: stretch !important;
-  background-color: transparent !important;
+  background-color: var(--cs-bg-0, var(--nx-shell-0)) !important;
+  background-image:
+    var(--cs-chevron-url, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23e8ca82' d='M1.2 1.2L6 6.2l4.8-5z'/%3E%3C/svg%3E")),
+    linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-1, var(--nx-shell-1)) 92%, var(--cs-bg-0, #060908)), var(--cs-bg-0, var(--nx-shell-0))) !important;
+  background-repeat: no-repeat, no-repeat !important;
+  background-position: right 8px center, center !important;
+  background-size: 9px 6px, 100% 100% !important;
   color: var(--nx-title) !important;
   font: 400 12px/1.2 var(--nx-f-body) !important;
 }
@@ -602,12 +608,23 @@ html :is(.app, .application).wh-scene-nexus .window-content .wh-nx-add select,
   border: 11px solid transparent;
   border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
   border-image-slice: var(--rt-chat-panel-slice, 78) fill;
-  border-image-width: var(--rt-chat-panel-biw, 11px);
+  border-image-width: min(var(--rt-chat-panel-biw, 11px), 12px);
   border-image-repeat: stretch;
   background: var(--nx-shell-1);
   color: var(--nx-muted) !important;
   filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.85));
 }
+.wh-scene-nexus .wh-nx-body {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--cs-rim, #c49c4e) 55%, transparent) transparent;
+}
+.wh-scene-nexus .wh-nx-body::-webkit-scrollbar { width: 6px; }
+.wh-scene-nexus .wh-nx-body::-webkit-scrollbar-track { background: transparent; }
+.wh-scene-nexus .wh-nx-body::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--cs-rim, #c49c4e) 48%, var(--cs-bg-1, #0c1210));
+  border-radius: 2px;
+}
+.wh-scene-nexus .wh-nx-body::-webkit-scrollbar-thumb:hover { background: var(--cs-rim-hi, #f0d48a); }
 .wh-scene-nexus .wh-nx-empty-big i { color: var(--nx-rim) !important; }
 .wh-scene-nexus .wh-nx-empty-big b { font-family: var(--nx-f-title) !important; color: var(--nx-title) !important; }
 

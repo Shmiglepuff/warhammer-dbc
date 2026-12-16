@@ -309,87 +309,126 @@ function _drawArcGlyphs(targetCtx, chars, widths, totalW, tracking, R, sign, cen
 
 /** Текст вдоль плавной дуги (субсекторы, зоны, подписи) с поддержкой произвольного изгиба, поворота и LRU-спрайтом. */
 export function drawArcedTitle(ctx, text, cx, cy, tracking = 2, curveLift = 16, outline = null, outlineW = 3.4, angleDeg = 0) {
+  const raw = String(text ?? "");
   const rad = (Number(angleDeg) || 0) * Math.PI / 180;
   const absLift = Math.abs(Number(curveLift) || 0);
   ctx.save();
   ctx.translate(cx, cy);
   if (Math.abs(rad) > 0.0005) ctx.rotate(rad);
 
-  if (absLift < 2 || String(text).length < 3) {
-    drawTrackedText(ctx, text, 0, 0, tracking, "center", outline, outlineW);
+  if (absLift < 2 || raw.length < 3) {
+    drawTrackedText(ctx, raw, 0, 0, tracking, "center", outline, outlineW);
     ctx.restore();
     return;
   }
-  const chars = Array.from(text);
+
+  const fontStr = String(ctx.font || "600 14px sans-serif");
+  const fontMatch = fontStr.match(/(\d+(?:\.\d+)?)px/);
+  const estFs = fontMatch ? parseFloat(fontMatch[1]) : 14;
+  if (typeof document !== "undefined" && typeof ctx.fillStyle === "string" && estFs > 0.5) {
+    const REF_FS = 22;
+    const sc = estFs / REF_FS;
+    const refFont = fontMatch ? fontStr.replace(/(\d+(?:\.\d+)?)px/, `${REF_FS}px`) : fontStr;
+    const qTrack = Math.round((tracking / sc) * 2) / 2;
+    const qLift = Math.round(absLift * 2) / 2;
+    const qOutW = outline ? Math.round(outlineW * 2) / 2 : 0;
+    const sprDpr = 1.5;
+    const sign = curveLift > 0 ? 1 : -1;
+    const key = `${refFont}|${ctx.fillStyle}|${outline || ""}|${qOutW}|${qTrack}|${sign * qLift}|${raw}`;
+    let spr = _arcLabelCache.get(key);
+    if (spr) {
+      _arcLabelCache.delete(key);
+      _arcLabelCache.set(key, spr);
+      if (!spr.canvas || spr.totalW * sc < 28) {
+        drawTrackedText(ctx, raw, 0, 0, tracking, "center", outline, outlineW);
+      } else {
+        ctx.drawImage(spr.canvas, spr.minX * sc, spr.minY * sc, spr.w * sc, spr.h * sc);
+      }
+      ctx.restore();
+      return;
+    }
+
+    const chars = Array.from(raw);
+    if (chars.length < 3) {
+      drawTrackedText(ctx, raw, 0, 0, tracking, "center", outline, outlineW);
+      ctx.restore();
+      return;
+    }
+    const oc = document.createElement("canvas");
+    const mctx = oc.getContext("2d");
+    if (mctx) {
+      mctx.font = refFont;
+      const widths = chars.map(ch => _measureCharWidth(mctx, ch));
+      const totalW = widths.reduce((a, b) => a + b, 0) + qTrack * (chars.length - 1);
+      if (totalW < 18) {
+        oc.width = 0; oc.height = 0;
+        _arcLabelCache.set(key, { canvas: null, totalW });
+        drawTrackedText(ctx, raw, 0, 0, tracking, "center", outline, outlineW);
+        ctx.restore();
+        return;
+      }
+      const effLift = Math.min(qLift, totalW * 0.44);
+      const R = (totalW * totalW) / (8 * effLift) + effLift * 0.5;
+      const centerY = sign * R;
+      const endY = sign * (R - Math.cos((totalW * 0.5) / R) * R);
+      const pad = Math.ceil(REF_FS * 1.15 + qOutW + 6);
+      const minX = -totalW * 0.5 - pad;
+      const maxX = totalW * 0.5 + pad;
+      const minY = Math.min(0, endY) - pad;
+      const maxY = Math.max(0, endY) + pad;
+      const w = Math.max(4, Math.ceil(maxX - minX));
+      const h = Math.max(4, Math.ceil(maxY - minY));
+      oc.width = Math.round(w * sprDpr);
+      oc.height = Math.round(h * sprDpr);
+      const octx = oc.getContext("2d");
+      if (octx) {
+        octx.setTransform(sprDpr, 0, 0, sprDpr, -minX * sprDpr, -minY * sprDpr);
+        octx.font = refFont;
+        octx.fillStyle = ctx.fillStyle;
+        octx.textBaseline = ctx.textBaseline || "middle";
+        if (outline) {
+          octx.strokeStyle = outline;
+          octx.lineWidth = qOutW;
+          octx.lineJoin = "round";
+          octx.miterLimit = 2;
+        }
+        _drawArcGlyphs(octx, chars, widths, totalW, qTrack, R, sign, centerY, outline);
+        spr = { canvas: oc, minX, minY, w, h, totalW };
+        _arcLabelCache.set(key, spr);
+        while (_arcLabelCache.size > MAX_ARC_LABEL_CACHE) {
+          const fk = _arcLabelCache.keys().next().value;
+          const ev = _arcLabelCache.get(fk);
+          _arcLabelCache.delete(fk);
+          if (ev?.canvas) { ev.canvas.width = 0; ev.canvas.height = 0; }
+        }
+        if (!spr.canvas || spr.totalW * sc < 28) {
+          drawTrackedText(ctx, raw, 0, 0, tracking, "center", outline, outlineW);
+        } else {
+          ctx.drawImage(spr.canvas, spr.minX * sc, spr.minY * sc, spr.w * sc, spr.h * sc);
+        }
+        ctx.restore();
+        return;
+      }
+    }
+  }
+
+  const chars = Array.from(raw);
   if (chars.length < 3) {
-    drawTrackedText(ctx, text, 0, 0, tracking, "center", outline, outlineW);
+    drawTrackedText(ctx, raw, 0, 0, tracking, "center", outline, outlineW);
     ctx.restore();
     return;
   }
   const widths = chars.map(ch => _measureCharWidth(ctx, ch));
   const totalW = widths.reduce((a, b) => a + b, 0) + tracking * (chars.length - 1);
   if (totalW < 28) {
-    drawTrackedText(ctx, text, 0, 0, tracking, "center", outline, outlineW);
+    drawTrackedText(ctx, raw, 0, 0, tracking, "center", outline, outlineW);
     ctx.restore();
     return;
   }
-
   const effLift = Math.min(absLift, totalW * 0.44);
   const R = (totalW * totalW) / (8 * effLift) + effLift * 0.5;
   const sign = curveLift > 0 ? 1 : -1;
   const centerY = sign * R;
-
-  if (typeof document !== "undefined" && typeof ctx.fillStyle === "string") {
-    const sprDpr = Math.min(2, Math.max(1, globalThis.window?.devicePixelRatio || 1));
-    const key = `${sprDpr}|${ctx.font}|${ctx.fillStyle}|${outline || ""}|${outlineW}|${tracking.toFixed(1)}|${Math.round(curveLift * 2)}|${text}`;
-    let spr = _arcLabelCache.get(key);
-    if (spr) {
-      _arcLabelCache.delete(key);
-      _arcLabelCache.set(key, spr);
-      ctx.drawImage(spr.canvas, spr.minX, spr.minY, spr.w, spr.h);
-      ctx.restore();
-      return;
-    }
-    const fontMatch = String(ctx.font || "").match(/(\d+(?:\.\d+)?)px/);
-    const estFs = fontMatch ? parseFloat(fontMatch[1]) : 14;
-    const endY = sign * (R - Math.cos((totalW * 0.5) / R) * R);
-    const pad = Math.ceil(estFs * 1.15 + (outline ? outlineW : 0) + 6);
-    const minX = -totalW * 0.5 - pad;
-    const maxX = totalW * 0.5 + pad;
-    const minY = Math.min(0, endY) - pad;
-    const maxY = Math.max(0, endY) + pad;
-    const w = Math.max(4, Math.ceil(maxX - minX));
-    const h = Math.max(4, Math.ceil(maxY - minY));
-    const oc = document.createElement("canvas");
-    oc.width = Math.round(w * sprDpr);
-    oc.height = Math.round(h * sprDpr);
-    const octx = oc.getContext("2d");
-    if (octx) {
-      octx.setTransform(sprDpr, 0, 0, sprDpr, -minX * sprDpr, -minY * sprDpr);
-      octx.font = ctx.font;
-      octx.fillStyle = ctx.fillStyle;
-      octx.textBaseline = ctx.textBaseline || "middle";
-      if (outline) {
-        octx.strokeStyle = outline;
-        octx.lineWidth = outlineW;
-        octx.lineJoin = "round";
-        octx.miterLimit = 2;
-      }
-      _drawArcGlyphs(octx, chars, widths, totalW, tracking, R, sign, centerY, outline);
-      spr = { canvas: oc, minX, minY, w, h };
-      _arcLabelCache.set(key, spr);
-      while (_arcLabelCache.size > MAX_ARC_LABEL_CACHE) {
-        const fk = _arcLabelCache.keys().next().value;
-        const ev = _arcLabelCache.get(fk);
-        _arcLabelCache.delete(fk);
-        if (ev?.canvas) { ev.canvas.width = 0; ev.canvas.height = 0; }
-      }
-      ctx.drawImage(spr.canvas, spr.minX, spr.minY, spr.w, spr.h);
-      ctx.restore();
-      return;
-    }
-  }
-
   if (outline) {
     ctx.strokeStyle = outline;
     ctx.lineWidth = outlineW;

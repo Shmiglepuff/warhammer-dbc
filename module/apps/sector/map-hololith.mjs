@@ -285,7 +285,7 @@ function renderOneFrame(now, dtSec, isIdleAmbient = false) {
     H.beaconGain = targetBeacon;
   }
 
-  const shouldDraw = H.dirty || !paused || moved;
+  const shouldDraw = H.dirty || !paused || moved || Boolean(H.ov?._labelAnimating);
   if (!shouldDraw) return false;
 
   const t0 = performance.now();
@@ -419,7 +419,7 @@ function renderOneFrame(now, dtSec, isIdleAmbient = false) {
   H.lastRenderAt = now;
 
   applyCompassDom(wrap, H.cam.yaw, H.cam.pitch);
-  if (moved || now - H.lastScaleBarAt > 400) {
+  if ((moved && now - H.lastScaleBarAt > 120) || now - H.lastScaleBarAt > 400) {
     H.lastScaleBarAt = now;
     updateHoloScaleBar(wrap);
   }
@@ -435,7 +435,8 @@ function tick(now) {
   const targetRift = Number.isFinite(activeEra?.riftIntensity) ? activeEra.riftIntensity : 1.0;
   const eraTransition = Math.abs(H.eraRift - targetRift) > 0.005;
   const hasPings = getActiveSectorPings(now, H.ctx?.activeAtlasId || "").length > 0;
-  const moving = !!H.cam.fly || eraTransition || !!H.auspex || hasPings || !!H.drag || Math.hypot(H.cam.vx, H.cam.vz) > 0.8
+  const labelGlide = Boolean(H.ov?._labelAnimating);
+  const moving = !!H.cam.fly || eraTransition || !!H.auspex || hasPings || !!H.drag || labelGlide || Math.hypot(H.cam.vx, H.cam.vz) > 0.8
     || Math.abs(H.cam.zoomVel) > 1e-4 || Math.abs(H.cam.targetDist - H.cam.dist) > 0.35
     || Math.abs(H.cam.yawVel) > 1e-4 || Math.abs(H.cam.pitchVel) > 1e-4;
   // В покое снижаем фоновый рендер до ~30 FPS для плавного орбитального движения с умеренной нагрузкой GPU/CPU
@@ -448,7 +449,7 @@ function tick(now) {
   H.lastNow = now;
   renderOneFrame(now, dt, isIdleAmbient);
   const stillPings = getActiveSectorPings(now, H.ctx?.activeAtlasId || "").length > 0;
-  const stillMoving = !!H.cam.fly || eraTransition || !!H.auspex || stillPings || !!H.drag || Math.hypot(H.cam.vx, H.cam.vz) > 0.8
+  const stillMoving = !!H.cam.fly || eraTransition || !!H.auspex || stillPings || !!H.drag || Boolean(H.ov?._labelAnimating) || Math.hypot(H.cam.vx, H.cam.vz) > 0.8
     || Math.abs(H.cam.zoomVel) > 1e-4 || Math.abs(H.cam.targetDist - H.cam.dist) > 0.35
     || Math.abs(H.cam.yawVel) > 1e-4 || Math.abs(H.cam.pitchVel) > 1e-4;
   if (active || stillMoving || H.dirty) {

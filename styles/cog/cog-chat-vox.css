@@ -54,7 +54,7 @@ html.wh-theme-imperium:is(
 html #chat .chat-log .chat-message.wh-vx-msg,
 html #chat .chat-log .chat-message.message.wh-vx-msg,
 html #chat-notifications .chat-message.wh-vx-msg,
-html .chat-popout .chat-message.wh-vx-msg {
+html :is(.chat-popout, #chat-popout) .chat-message.wh-vx-msg {
   position: relative;
   margin: 7px 4px !important;
   padding: 5px 7px 7px !important;
@@ -273,7 +273,7 @@ html.wh-theme-night .chat-message.wh-vx-msg[data-wh-tone="off"]    { --vx-acc: v
 /* ── 1. ОДНОСТРОЧНАЯ ШАПКА СООБЩЕНИЯ (как в эталоне: • Имя слева · время справа) ── */
 #chat .chat-log .chat-message.wh-vx-msg .message-header,
 #chat-notifications .chat-message.wh-vx-msg .message-header,
-.chat-popout .chat-message.wh-vx-msg .message-header {
+:is(.chat-popout, #chat-popout) .chat-message.wh-vx-msg .message-header {
   display: flex !important;
   flex-wrap: nowrap !important;
   align-items: center !important;
@@ -306,7 +306,7 @@ html .chat-message.wh-vx-msg .message-metadata { order: 3; }
 
 #chat .chat-log .chat-message.wh-vx-msg .message-sender,
 #chat-notifications .chat-message.wh-vx-msg .message-sender,
-.chat-popout .chat-message.wh-vx-msg .message-sender {
+:is(.chat-popout, #chat-popout) .chat-message.wh-vx-msg .message-sender {
   flex: 1 1 auto;
   min-width: 0;
   margin: 0 !important;
@@ -325,7 +325,7 @@ html .chat-message.wh-vx-msg .message-metadata { order: 3; }
 }
 #chat .chat-log .chat-message.wh-vx-msg .message-sender::before,
 #chat-notifications .chat-message.wh-vx-msg .message-sender::before,
-.chat-popout .chat-message.wh-vx-msg .message-sender::before {
+:is(.chat-popout, #chat-popout) .chat-message.wh-vx-msg .message-sender::before {
   content: "";
   width: 5px;
   height: 5px;
@@ -337,10 +337,10 @@ html .chat-message.wh-vx-msg .message-metadata { order: 3; }
 
 #chat .chat-log .chat-message.wh-vx-msg .message-metadata,
 #chat-notifications .chat-message.wh-vx-msg .message-metadata,
-.chat-popout .chat-message.wh-vx-msg .message-metadata,
+:is(.chat-popout, #chat-popout) .chat-message.wh-vx-msg .message-metadata,
 #chat .chat-log .chat-message.wh-vx-msg .message-timestamp,
 #chat-notifications .chat-message.wh-vx-msg .message-timestamp,
-.chat-popout .chat-message.wh-vx-msg .message-timestamp {
+:is(.chat-popout, #chat-popout) .chat-message.wh-vx-msg .message-timestamp {
   flex: 0 0 auto;
   margin: 0 !important;
   display: inline-flex !important;
@@ -384,7 +384,7 @@ html .chat-message.wh-vx-msg .message-metadata { order: 3; }
 /* ── Бесшовное снятие старых двойных рамок и цветных полос у всех вложенных карточек ── */
 html #chat .chat-log .chat-message.wh-vx-msg :is(.wh-roll-result, .wh-roll-result.cc, .wh-roll-result.cc.is-ok, .wh-roll-result.cc.is-fail, .wh-roll-result.cc.is-warn, .wh-roll-result.cc.is-crit, .wh-roll-result.cc.is-fumble, .shx-apo-chat, .wh-nl-card, .wh-dp-card, .wh-craft-msg, .wh-shield-msg, .wh-cog-hackmsg, .wh-path-card, .wh-poss-card, .wh-veil-chat, .wh-warp-card, .wh-tarot-reading, .wh-chat-card),
 html #chat-notifications .chat-message.wh-vx-msg :is(.wh-roll-result, .wh-roll-result.cc, .wh-roll-result.cc.is-ok, .wh-roll-result.cc.is-fail, .wh-roll-result.cc.is-warn, .wh-roll-result.cc.is-crit, .wh-roll-result.cc.is-fumble, .shx-apo-chat, .wh-nl-card, .wh-dp-card, .wh-craft-msg, .wh-shield-msg, .wh-cog-hackmsg, .wh-path-card, .wh-poss-card, .wh-veil-chat, .wh-warp-card, .wh-tarot-reading, .wh-chat-card),
-html .chat-popout .chat-message.wh-vx-msg :is(.wh-roll-result, .wh-roll-result.cc, .wh-roll-result.cc.is-ok, .wh-roll-result.cc.is-fail, .wh-roll-result.cc.is-warn, .wh-roll-result.cc.is-crit, .wh-roll-result.cc.is-fumble, .shx-apo-chat, .wh-nl-card, .wh-dp-card, .wh-craft-msg, .wh-shield-msg, .wh-cog-hackmsg, .wh-path-card, .wh-poss-card, .wh-veil-chat, .wh-warp-card, .wh-tarot-reading, .wh-chat-card) {
+html :is(.chat-popout, #chat-popout) .chat-message.wh-vx-msg :is(.wh-roll-result, .wh-roll-result.cc, .wh-roll-result.cc.is-ok, .wh-roll-result.cc.is-fail, .wh-roll-result.cc.is-warn, .wh-roll-result.cc.is-crit, .wh-roll-result.cc.is-fumble, .shx-apo-chat, .wh-nl-card, .wh-dp-card, .wh-craft-msg, .wh-shield-msg, .wh-cog-hackmsg, .wh-path-card, .wh-poss-card, .wh-veil-chat, .wh-warp-card, .wh-tarot-reading, .wh-chat-card) {
   border: none !important;
   border-left: none !important;
   border-top: none !important;
@@ -393,7 +393,8 @@ html .chat-popout .chat-message.wh-vx-msg :is(.wh-roll-result, .wh-roll-result.c
   padding: 0 !important;
   margin: 0 !important;
 }
-#chat .chat-log .chat-message.wh-vx-msg .wh-roll-result::before { display: none !important; }
+#chat .chat-log .chat-message.wh-vx-msg .wh-roll-result::before,
+#chat-popout .chat-log .chat-message.wh-vx-msg .wh-roll-result::before { display: none !important; }
 .wh-vx-sr-redundant { display: none !important; }
 
 /* ── 2. HERO-ПОЛОСА: ЖИВОПИСНАЯ ИКОНКА В ОПРАВЕ · НАЗВАНИЕ · ЦИФЕРБЛАТ ── */
@@ -1522,21 +1523,21 @@ html .chat-message.wh-vx-msg .wh-vx-fold > summary em {
 
 /* ── 8. ПОЛНАЯ ТЕМАТИЗАЦИЯ ВКЛАДКИ ЧАТА, ЛОГА, РЕЖИМОВ БРОСКА И ПОЛЯ ВВОДА ПОД ВСЕ 7 ТЕМ ── */
 #chat,
-.chat-popout .window-content {
+:is(.chat-popout, #chat-popout) .window-content {
   position: relative;
   background:
     radial-gradient(90% 34% at 50% 0%, color-mix(in srgb, var(--cs-acc, var(--rt-rim, #b69049)) 8%, transparent), transparent 65%),
     linear-gradient(180deg, var(--rt-shell-1, #101215), var(--rt-shell-0, #090a0c)) !important;
 }
 html.wh-theme-night #chat,
-html.wh-theme-night .chat-popout .window-content {
+html.wh-theme-night :is(.chat-popout, #chat-popout) .window-content {
   background:
     radial-gradient(90% 36% at 50% 0%, rgba(92, 140, 204, 0.11), transparent 64%),
     radial-gradient(85% 28% at 50% 100%, rgba(180, 46, 56, 0.08), transparent 64%),
     linear-gradient(180deg, #091122, #040711) !important;
 }
 html.wh-theme-chaos #chat,
-html.wh-theme-chaos .chat-popout .window-content {
+html.wh-theme-chaos :is(.chat-popout, #chat-popout) .window-content {
   background:
     radial-gradient(90% 36% at 50% 0%, color-mix(in srgb, var(--rt-rim, #9e683c) 11%, transparent), transparent 65%),
     linear-gradient(180deg, var(--rt-shell-1, #130807), var(--rt-shell-0, #090404)) !important;
@@ -1557,12 +1558,14 @@ html.wh-theme-chaos .chat-popout .window-content {
 #chat > * { position: relative; z-index: 1; }
 
 #chat .chat-log,
+#chat-popout .chat-log,
 .chat-popout .chat-log {
   position: relative;
   background: transparent !important;
   scrollbar-color: color-mix(in srgb, var(--rt-rim, #b69049) 55%, #181818) transparent;
 }
 #chat .chat-log::-webkit-scrollbar-thumb,
+#chat-popout .chat-log::-webkit-scrollbar-thumb,
 .chat-popout .chat-log::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--rt-rim, #b69049) 42%, var(--rt-shell-1, #101215));
   border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 65%, transparent);
@@ -1629,7 +1632,8 @@ html.wh-theme-chaos .chat-popout .window-content {
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rt-rim-hi, #e8ca82) 30%, transparent) !important;
 }
 
-#chat .jump-to-bottom {
+#chat .jump-to-bottom,
+#chat-popout .jump-to-bottom {
   background: linear-gradient(180deg, var(--rt-plate, #131619), var(--rt-well, #07080a)) !important;
   color: var(--rt-title, #f3e6c8) !important;
   border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 52%, transparent) !important;
@@ -1651,6 +1655,7 @@ html.wh-theme-chaos .chat-popout .window-content {
   font-family: var(--wf-body, "WH PT Serif", Georgia, serif) !important;
 }
 #chat #chat-message:focus,
+#chat #chat-message:focus-within,
 #chat-form textarea#chat-message:focus {
   border-color: var(--rt-rim-hi, #e8ca82) !important;
   box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.84) !important;
@@ -1660,6 +1665,44 @@ html.wh-theme-chaos .chat-popout .window-content {
 #chat-form textarea#chat-message::placeholder {
   color: color-mix(in srgb, var(--rt-bone, #dcd1bc) 45%, transparent) !important;
   font-style: italic;
+}
+/* Панель форматирования ProseMirror в #chat и #chat-popout (перебиваем зелёный .sidebar-tab button) */
+#chat #chat-message menu,
+#chat-popout #chat-message menu {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rt-plate, #121518) 92%, #000), var(--rt-shell-0, #08090b)) !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 34%, transparent) !important;
+  padding: 4px 5px !important;
+  gap: 3px !important;
+}
+#chat #chat-message menu button,
+#chat-popout #chat-message menu button {
+  border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 34%, rgba(255, 255, 255, 0.06)) !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rt-plate, #121518) 88%, #000), var(--rt-well, #07080a)) !important;
+  color: var(--rt-bone, #dcd1bc) !important;
+  border-radius: 2px !important;
+  box-shadow: none !important;
+}
+#chat #chat-message menu button:hover,
+#chat-popout #chat-message menu button:hover,
+#chat #chat-message menu button.active,
+#chat-popout #chat-message menu button.active {
+  border-color: var(--rt-rim-hi, #e8ca82) !important;
+  color: var(--rt-title, #f3e6c8) !important;
+  box-shadow: none !important;
+}
+#chat #chat-message .pm-dropdown ul,
+#chat-popout #chat-message .pm-dropdown ul,
+#prosemirror-dropdown {
+  background: linear-gradient(180deg, var(--rt-plate, #121518), var(--rt-shell-0, #08090b)) !important;
+  border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 52%, #000) !important;
+  color: var(--rt-bone, #dcd1bc) !important;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.85) !important;
+}
+#chat #chat-message .pm-dropdown li:hover,
+#chat-popout #chat-message .pm-dropdown li:hover,
+#prosemirror-dropdown li:hover {
+  background: color-mix(in srgb, var(--rt-rim, #b69049) 18%, transparent) !important;
+  color: var(--rt-title, #f3e6c8) !important;
 }
 
 /* Подложка иконки внутри оправы под тему */
@@ -1711,29 +1754,66 @@ html.wh-theme-chaos .chat-message.wh-vx-msg .wh-vx-ico-box {
 .chat-message.wh-vx-msg .wh-res-banner.warn { border-left-color: var(--vx-warn); }
 .chat-message.wh-vx-msg .wh-res-banner.done { border-left-color: var(--vx-rim); }
 
-/* Лоток кубов (.wh-dice-tray) внутри чата — в сдержанном металле текущей темы */
-#chat .wh-dice-tray {
+/* Лоток кубов (.wh-dice-tray) внутри чата и откреплённого чата — в сдержанном металле текущей темы */
+#chat .wh-dice-tray,
+#chat-popout .wh-dice-tray {
   margin: 0 6px 4px !important;
   border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 34%, transparent) !important;
   border-radius: 2px !important;
   background: linear-gradient(180deg, color-mix(in srgb, var(--rt-plate, #121518) 88%, #000), var(--rt-well, #07080a)) !important;
   color: var(--rt-bone, #dcd1bc) !important;
 }
-#chat .wh-dice-tray .wh-dt-head {
-  font-family: var(--wf-label, "WH Oswald", sans-serif) !important;
+#chat .wh-dice-tray .wh-dt-head,
+#chat-popout .wh-dice-tray .wh-dt-head {
+  font-family: var(--cs-f-title, var(--wf-engrave, Georgia, serif)) !important;
   color: var(--rt-title, #f0e4c8) !important;
 }
-#chat .wh-dice-tray button {
+#chat .wh-dice-tray :is(.wh-dt-formula, .wh-dt-head-formula, .wh-dt-qty, .wh-dt-mod),
+#chat-popout .wh-dice-tray :is(.wh-dt-formula, .wh-dt-head-formula, .wh-dt-qty, .wh-dt-mod) {
+  font-family: var(--cs-f-num, var(--wf-data, sans-serif)) !important;
+  color: var(--rt-title, #f0e4c8) !important;
+}
+#chat .wh-dice-tray .wh-dt-head-formula,
+#chat-popout .wh-dice-tray .wh-dt-head-formula {
+  color: var(--rt-muted, #97b3a4) !important;
+}
+#chat .wh-dice-tray button,
+#chat-popout .wh-dice-tray button {
   border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 32%, rgba(255, 255, 255, 0.06)) !important;
   background: color-mix(in srgb, var(--rt-shell-1, #101215) 90%, #000) !important;
   color: var(--rt-bone, #dcd1bc) !important;
 }
 #chat .wh-dice-tray button:hover,
-#chat .wh-dice-tray button.on,
-#chat .wh-dice-tray button.wh-dt-roll {
+#chat-popout .wh-dice-tray button:hover {
   border-color: var(--rt-rim-hi, #e8ca82) !important;
   color: var(--rt-title, #f0e4c8) !important;
   box-shadow: none !important;
+}
+#chat .wh-dice-tray button.wh-dt-keep.on,
+#chat-popout .wh-dice-tray button.wh-dt-keep.on {
+  border-color: var(--cs-acc, var(--rt-acc, #5bf0a8)) !important;
+  background: color-mix(in srgb, var(--cs-acc, var(--rt-acc, #5bf0a8)) 24%, var(--rt-shell-1, #101215)) !important;
+  color: #ffffff !important;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--cs-acc-hi, #b8ffdc) 32%, transparent) !important;
+}
+#chat .wh-dice-tray button.wh-dt-clear,
+#chat-popout .wh-dice-tray button.wh-dt-clear {
+  border-color: color-mix(in srgb, var(--wh-fail, #ff6b6b) 48%, transparent) !important;
+  color: color-mix(in srgb, var(--wh-fail, #ff6b6b) 78%, #ffffff) !important;
+}
+#chat .wh-dice-tray button.wh-dt-clear:hover,
+#chat-popout .wh-dice-tray button.wh-dt-clear:hover {
+  border-color: var(--wh-fail, #ff6b6b) !important;
+  background: color-mix(in srgb, var(--wh-fail, #ff6b6b) 22%, var(--rt-shell-1, #101215)) !important;
+  color: #ffffff !important;
+}
+#chat .wh-dice-tray button.wh-dt-roll,
+#chat-popout .wh-dice-tray button.wh-dt-roll {
+  border-color: var(--rt-rim-hi, #e8ca82) !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rt-rim, #b69049) 28%, var(--rt-plate, #121518)), var(--rt-well, #07080a)) !important;
+  color: #ffffff !important;
+  font-family: var(--cs-f-ui, var(--wf-label, sans-serif)) !important;
+  letter-spacing: 0.06em;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════

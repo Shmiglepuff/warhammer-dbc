@@ -15,7 +15,8 @@ export const CANVAS_PRESETS = Object.freeze([
   Object.freeze({ key: "calixis",   label: "Огромный (Каликсида)", w: 4800,  h: 3000,  hint: "60–100+ систем" }),
   Object.freeze({ key: "segmentum", label: "Сегментум",            w: 6400,  h: 4000,  hint: "мультисектор" }),
   Object.freeze({ key: "koronus",   label: "Простор Коронуса",     w: 12000, h: 7500,  hint: "100–250+ систем" }),
-  Object.freeze({ key: "expanse",   label: "Мега-простор",         w: 16000, h: 10000, hint: "до 24000×15000" })
+  Object.freeze({ key: "expanse",   label: "Мега-простор",         w: 16000, h: 10000, hint: "150–300+ систем" }),
+  Object.freeze({ key: "max",       label: "Максимум (Сегментум+)", w: 24000, h: 15000, hint: "до 500+ систем" })
 ]);
 
 const BASE_DIAG = Math.hypot(W, H);

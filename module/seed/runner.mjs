@@ -214,7 +214,7 @@ class SeedMenu extends ApplicationV2 {
     id: "wh-seed-menu",
     classes: ["warhammer-dbc", "dialog", "wh-seed-menu"],
     window: { title: "Библиотеки компендиумов", icon: "fa-solid fa-books" },
-    position: { width: 480 }
+    position: { width: 540 }
   };
   async _renderHTML() {
     await ensureSeedersLoaded();

@@ -120,7 +120,7 @@
 /* ── Центральный хаб с кольцом ХП и бюджетом ОД ── */
 .wh-aw .aw-hub {
   fill: var(--aw-hub-bg);
-  stroke: rgba(var(--aw-rim-rgb), 0.68); stroke-width: 1.6;
+  stroke: color-mix(in srgb, var(--aw-rim, var(--cs-rim, #c49c4e)) 68%, transparent); stroke-width: 1.6;
   pointer-events: all;
 }
 .wh-aw .aw-hub-track {
@@ -150,16 +150,16 @@
 .wh-aw .aw-hub-ap {
   display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px;
   border-radius: 999px; background: rgba(0, 0, 0, 0.45);
-  border: 1px solid rgba(var(--aw-rim-rgb), 0.4);
+  border: 1px solid color-mix(in srgb, var(--aw-rim, var(--cs-rim, #c49c4e)) 40%, transparent);
   pointer-events: all;
 }
 .wh-aw .aw-hub-ap .aw-ap {
   display: inline-block; width: 7px; height: 7px; border-radius: 50%;
-  background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(var(--aw-accent-rgb), 0.45);
+  background: rgba(255, 255, 255, 0.14); border: 1px solid color-mix(in srgb, var(--aw-accent, var(--cs-rim-hi, #f0d48a)) 45%, transparent);
 }
 .wh-aw .aw-hub-ap .aw-ap.on {
   background: var(--aw-accent); border-color: var(--aw-accent);
-  box-shadow: 0 0 5px rgba(var(--aw-accent-rgb), 0.65);
+  box-shadow: 0 0 5px color-mix(in srgb, var(--aw-accent, var(--cs-rim-hi, #f0d48a)) 65%, transparent);
 }
 .wh-aw .aw-hub-ap .aw-re {
   display: inline-block; width: 6px; height: 6px; transform: rotate(45deg);
@@ -177,8 +177,8 @@
   display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px;
   border-radius: 999px; font-size: 9.5px; font-weight: 700; line-height: 1.25;
   font-family: var(--wf-data, "WH Tektur", sans-serif);
-  background: rgba(var(--aw-accent-rgb), 0.18);
-  border: 1px solid rgba(var(--aw-accent-rgb), 0.48);
+  background: color-mix(in srgb, var(--aw-accent, var(--cs-rim-hi, #f0d48a)) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--aw-accent, var(--cs-rim-hi, #f0d48a)) 48%, transparent);
   color: var(--aw-accent);
 }
 .wh-aw .aw-pill .wh-gi { width: 10px; height: 10px; }
@@ -188,17 +188,17 @@
 .wh-aw .aw-hubbtns { display: flex; gap: 5px; margin-top: 2px; pointer-events: all; }
 .wh-aw .aw-hubbtns button {
   width: 24px; height: 22px; min-height: 0; padding: 0; margin: 0; display: grid; place-items: center;
-  border-radius: 6px; border: 1px solid rgba(var(--aw-rim-rgb), 0.62);
+  border-radius: 6px; border: 1px solid color-mix(in srgb, var(--aw-rim, var(--cs-rim, #c49c4e)) 62%, transparent);
   background: rgba(0, 0, 0, 0.62); color: var(--aw-accent); cursor: pointer;
   transition: background .12s, border-color .12s, color .12s;
 }
 .wh-aw .aw-hubbtns button .wh-gi { width: 13px; height: 13px; }
 .wh-aw .aw-hubbtns button:hover {
-  color: #ffffff; border-color: var(--aw-accent); background: rgba(var(--aw-accent-rgb), 0.26);
+  color: #ffffff; border-color: var(--aw-accent); background: color-mix(in srgb, var(--aw-accent, var(--cs-rim-hi, #f0d48a)) 26%, transparent);
 }
 .wh-aw .aw-hubbtns .aw-pin.on {
   color: var(--c-140d04); background: var(--aw-accent); border-color: var(--aw-accent);
-  box-shadow: 0 0 10px rgba(var(--aw-accent-rgb), 0.55);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--aw-accent, var(--cs-rim-hi, #f0d48a)) 55%, transparent);
 }
 .wh-aw.pinned .aw-halo { stroke: var(--aw-accent); stroke-dasharray: none; stroke-width: 2; }
 
@@ -208,7 +208,7 @@
   position: absolute; left: 0; top: 0; pointer-events: all;
   width: max-content; max-width: calc(100vw - 24px);
   display: flex; flex-direction: column; gap: 7px; padding: 10px 10px 8px;
-  border: 1px solid rgba(var(--aw-rim-rgb), 0.82); border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--aw-rim, var(--cs-rim, #c49c4e)) 82%, transparent); border-radius: 12px;
   background: var(--aw-panel-bg);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
@@ -216,19 +216,19 @@
 .wh-aw .aw-panel::before {
   content: ""; position: absolute; pointer-events: all; background: transparent;
 }
-.wh-aw .aw-panel.right { border-left-color: rgba(var(--aw-accent-rgb), 0.75); }
+.wh-aw .aw-panel.right { border-left-color: color-mix(in srgb, var(--aw-accent, var(--cs-rim-hi, #f0d48a)) 75%, transparent); }
 .wh-aw .aw-panel.right::before { left: -18px; top: 0; bottom: 0; width: 18px; }
-.wh-aw .aw-panel.left { border-right-color: rgba(var(--aw-accent-rgb), 0.75); }
+.wh-aw .aw-panel.left { border-right-color: color-mix(in srgb, var(--aw-accent, var(--cs-rim-hi, #f0d48a)) 75%, transparent); }
 .wh-aw .aw-panel.left::before { right: -18px; top: 0; bottom: 0; width: 18px; }
-.wh-aw .aw-panel.top { border-bottom-color: rgba(var(--aw-accent-rgb), 0.75); }
+.wh-aw .aw-panel.top { border-bottom-color: color-mix(in srgb, var(--aw-accent, var(--cs-rim-hi, #f0d48a)) 75%, transparent); }
 .wh-aw .aw-panel.top::before { bottom: -18px; left: 0; right: 0; height: 18px; }
-.wh-aw .aw-panel.bottom { border-top-color: rgba(var(--aw-accent-rgb), 0.75); }
+.wh-aw .aw-panel.bottom { border-top-color: color-mix(in srgb, var(--aw-accent, var(--cs-rim-hi, #f0d48a)) 75%, transparent); }
 .wh-aw .aw-panel.bottom::before { top: -18px; left: 0; right: 0; height: 18px; }
 
 .wh-aw .aw-panel-head {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   padding: 0 2px 6px;
-  border-bottom: 1px solid rgba(var(--aw-rim-rgb), 0.35);
+  border-bottom: 1px solid color-mix(in srgb, var(--aw-rim, var(--cs-rim, #c49c4e)) 35%, transparent);
 }
 .wh-aw .aw-panel-h {
   display: flex; align-items: center; gap: 6px; margin: 0;
@@ -267,7 +267,7 @@
 .wh-aw .aw-grp { display: flex; flex-direction: column; gap: 4px; }
 .wh-aw .aw-grp-h {
   font-size: 9.5px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase;
-  color: rgba(var(--aw-accent-rgb), 0.78); padding: 0 2px;
+  color: color-mix(in srgb, var(--aw-accent, var(--cs-rim-hi, #f0d48a)) 78%, transparent); padding: 0 2px;
 }
 .wh-aw .aw-panel-grid {
   display: grid; grid-template-columns: repeat(var(--cols, 2), 196px); gap: 6px;
@@ -285,7 +285,7 @@
   width: 100%; min-height: 48px; margin: 0; padding: 6px 8px 6px 7px;
   pointer-events: all; text-align: left; line-height: 1.15;
   display: flex; flex-direction: row; align-items: center; gap: 7px;
-  border-radius: 8px; border: 1px solid rgba(var(--aw-rim-rgb), 0.62);
+  border-radius: 8px; border: 1px solid color-mix(in srgb, var(--aw-rim, var(--cs-rim, #c49c4e)) 62%, transparent);
   background: var(--aw-card-bg);
   color: var(--aw-text);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.1);
@@ -306,14 +306,14 @@
 .wh-aw .aw-sub:hover {
   border-color: var(--aw-accent);
   background: var(--aw-card-hover);
-  box-shadow: 0 0 12px rgba(var(--aw-accent-rgb), 0.34), 0 6px 14px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--aw-accent, var(--cs-rim-hi, #f0d48a)) 34%, transparent), 0 6px 14px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 .wh-aw .aw-sub.off { opacity: .45; cursor: not-allowed; border-color: rgba(255, 90, 77, 0.55); }
 
 .wh-aw .aw-sub .aw-ic {
   flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 6px;
-  background: rgba(var(--aw-accent-rgb), 0.14);
-  border: 1px solid rgba(var(--aw-accent-rgb), 0.36);
+  background: color-mix(in srgb, var(--aw-accent, var(--cs-rim-hi, #f0d48a)) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--aw-accent, var(--cs-rim-hi, #f0d48a)) 36%, transparent);
 }
 .wh-aw .aw-sub.compact .aw-ic { width: 22px; height: 22px; border-radius: 5px; }
 .wh-aw .aw-sub .aw-ic .wh-gi { width: 19px; height: 19px; color: var(--aw-accent); }
@@ -346,7 +346,7 @@
   border-radius: 3px; font-family: var(--wf-data, "WH Tektur", sans-serif);
   color: var(--aw-accent);
   background: rgba(0, 0, 0, 0.78);
-  border: 1px solid rgba(var(--aw-accent-rgb), 0.38);
+  border: 1px solid color-mix(in srgb, var(--aw-accent, var(--cs-rim-hi, #f0d48a)) 38%, transparent);
   pointer-events: none;
 }
 
@@ -356,8 +356,8 @@
   padding: 1px 5px; border-radius: 4px;
   font-size: 9.5px; font-weight: 800; letter-spacing: .03em; line-height: 1.25;
   font-family: var(--wf-data, "WH Tektur", sans-serif);
-  border: 1px solid rgba(var(--aw-rim-rgb), 0.45);
-  background: rgba(var(--aw-accent-rgb), 0.16); color: var(--aw-accent);
+  border: 1px solid color-mix(in srgb, var(--aw-rim, var(--cs-rim, #c49c4e)) 45%, transparent);
+  background: color-mix(in srgb, var(--aw-accent, var(--cs-rim-hi, #f0d48a)) 16%, transparent); color: var(--aw-accent);
 }
 .wh-aw .aw-cost-full  { background: rgba(var(--cr-ff8252), 0.22); color: var(--c-ffb996); border-color: rgba(var(--cr-ff8252), 0.58); }
 .wh-aw .aw-cost-react { background: rgba(var(--cr-60e0ff), 0.22); color: var(--c-9ceeff); border-color: rgba(var(--cr-60e0ff), 0.58); }
@@ -384,8 +384,8 @@
   flex: none; padding: 1px 5px; border-radius: 4px;
   font-size: 9.5px; font-weight: 800; letter-spacing: .04em; line-height: 1.15;
   font-family: var(--wf-data, "WH Tektur", sans-serif);
-  background: rgba(var(--aw-rim-rgb), 0.24); color: var(--c-ffe4ae);
-  border: 1px solid rgba(var(--aw-rim-rgb), 0.55);
+  background: color-mix(in srgb, var(--aw-rim, var(--cs-rim, #c49c4e)) 24%, transparent); color: var(--c-ffe4ae);
+  border: 1px solid color-mix(in srgb, var(--aw-rim, var(--cs-rim, #c49c4e)) 55%, transparent);
 }
 .wh-aw .aw-arc-prow   { background: rgba(var(--cr-ffbf52), 0.22); color: var(--c-ffd98a); border-color: rgba(var(--cr-ffbf52), 0.65); }
 .wh-aw .aw-arc-port   { background: rgba(255, 90, 90, 0.24);  color: #ffa6a6; border-color: rgba(255, 90, 90, 0.65); }
@@ -402,7 +402,7 @@
 /* ── Встроенная строка-подсказка в подвале панели ── */
 .wh-aw .aw-panel-foot {
   padding: 6px 8px 2px;
-  border-top: 1px solid rgba(var(--aw-rim-rgb), 0.32);
+  border-top: 1px solid color-mix(in srgb, var(--aw-rim, var(--cs-rim, #c49c4e)) 32%, transparent);
   display: flex; flex-direction: column; gap: 2px;
   max-width: 400px;
 }

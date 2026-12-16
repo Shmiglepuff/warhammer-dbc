@@ -273,7 +273,9 @@ export function syncThemeTokens(popup, select) {
 
   const themeClasses = copyPrefix("wh-theme-");
   const accentClasses = copyPrefix("wh-accent-");
-  const modeClasses = copyPrefix("wh-mode-");
+  const isImperium = themeClasses.includes("wh-theme-imperium")
+    || (!themeClasses.includes("wh-theme-chaos") && !themeClasses.includes("wh-theme-night"));
+  const modeClasses = isImperium ? copyPrefix("wh-mode-") : [];
 
   const accentGod = accentClasses[0]?.slice("wh-accent-".length) || "";
   const chaosGod = root?.dataset?.whChaos || body?.dataset?.whChaos
@@ -281,9 +283,9 @@ export function syncThemeTokens(popup, select) {
   if (chaosGod) popup.dataset.whChaos = chaosGod;
   else delete popup.dataset.whChaos;
 
-  const screenMode = root?.dataset?.whScreenMode
-    || modeClasses[0]?.slice("wh-mode-".length)
-    || "";
+  const screenMode = isImperium
+    ? (root?.dataset?.whScreenMode || modeClasses[0]?.slice("wh-mode-".length) || "")
+    : "";
   if (screenMode) popup.dataset.whScreenMode = screenMode;
   else delete popup.dataset.whScreenMode;
 
@@ -298,7 +300,7 @@ export function syncThemeTokens(popup, select) {
     }
   } catch { /* ignore */ }
 
-  const modeVars = SCREEN_MODE_POPUP_VARS[screenMode] || null;
+  const modeVars = isImperium ? (SCREEN_MODE_POPUP_VARS[screenMode] || null) : null;
   if (modeVars) {
     for (const [k, v] of Object.entries(modeVars)) {
       popup.style.setProperty(k, v);

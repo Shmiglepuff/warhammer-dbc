@@ -197,6 +197,15 @@ export function astrolabeAvoidBoxes(w, h, k = 1) {
   return boxes;
 }
 
+/** Адаптивный шаг координатной сетки 2D SVG (не плодит тысячи узлов на картах 12000–24000). */
+export function adaptiveGridStep(w, h) {
+  const m = Math.max(Number(w) || 2000, Number(h) || 1200);
+  if (m <= 4000) return 200;
+  if (m <= 9000) return 400;
+  if (m <= 18000) return 800;
+  return 1000;
+}
+
 export function astrolabeSvg(w, h) {
   const key = `${w}x${h}`;
   const hit = _astroCache.get(key);
@@ -269,9 +278,12 @@ export function astrolabeSvg(w, h) {
     parts.push(`<text class="astro-quad" x="${qx}" y="${qy}">${rom}</text>`);
   }
   const crossTicks = [];
-  for (let x = 200; x < w; x += 400) {
-    for (let y = 200; y < h; y += 400) {
-      crossTicks.push(`M${x - 7} ${y}H${x + 7}M${x} ${y - 7}V${y + 7}`);
+  const crossStep = adaptiveGridStep(w, h) * 2;
+  const crossStart = crossStep / 2;
+  const crossArm = Math.round(7 * Math.max(1, crossStep / 400));
+  for (let x = crossStart; x < w; x += crossStep) {
+    for (let y = crossStart; y < h; y += crossStep) {
+      crossTicks.push(`M${x - crossArm} ${y}H${x + crossArm}M${x} ${y - crossArm}V${y + crossArm}`);
     }
   }
   if (crossTicks.length) parts.push(`<path class="tick" d="${crossTicks.join("")}"/>`);
@@ -498,19 +510,21 @@ export function buildMapBackdrop(cw, ch, k, visSectors, visSubs = [], { bgImg = 
     ${starDefs}${subDefs}
   </defs>`;
 
+  const gStep = adaptiveGridStep(cw, ch);
+  const halfStep = gStep / 2;
   let grid = "";
-  for (let x = 0; x <= cw; x += 200) grid += `<line x1="${x}" y1="0" x2="${x}" y2="${ch}"/>`;
-  for (let y = 0; y <= ch; y += 200) grid += `<line x1="0" y1="${y}" x2="${cw}" y2="${y}"/>`;
-  const nCols = Math.ceil(cw / 200), nRows = Math.ceil(ch / 200), gl = [];
+  for (let x = 0; x <= cw; x += gStep) grid += `<line x1="${x}" y1="0" x2="${x}" y2="${ch}"/>`;
+  for (let y = 0; y <= ch; y += gStep) grid += `<line x1="0" y1="${y}" x2="${cw}" y2="${y}"/>`;
+  const nCols = Math.ceil(cw / gStep), nRows = Math.ceil(ch / gStep), gl = [];
   const topY = (-8 * k).toFixed(1), botY = (ch + 15 * k).toFixed(1);
   const leftX = (-13 * k).toFixed(1), rightX = (cw + 13 * k).toFixed(1);
   for (let i = 0; i < nCols; i++) {
-    const cx = (i * 200 + Math.min(100, (cw - i * 200) / 2)).toFixed(1);
+    const cx = (i * gStep + Math.min(halfStep, (cw - i * gStep) / 2)).toFixed(1);
     const lbl = colLabel(i);
     gl.push(`<text x="${cx}" y="${topY}">${lbl}</text><text x="${cx}" y="${botY}">${lbl}</text>`);
   }
   for (let j = 0; j < nRows; j++) {
-    const cy = (j * 200 + Math.min(100, (ch - j * 200) / 2) + 3.5 * k).toFixed(1);
+    const cy = (j * gStep + Math.min(halfStep, (ch - j * gStep) / 2) + 3.5 * k).toFixed(1);
     gl.push(`<text x="${leftX}" y="${cy}">${j + 1}</text><text x="${rightX}" y="${cy}">${j + 1}</text>`);
   }
   const outsideHoles = visSectors.map(sc => smoothPath(sc.poly)).join(" ");
@@ -586,7 +600,7 @@ export function updateScaleBar(svg, rawA = atlasRaw()) {
   const lyPerPx = unitsPerPx * 0.10;
   const targetPx = 112;
   const rawLy = lyPerPx * targetPx;
-  const steps = [1, 2, 5, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200];
+  const steps = [1, 2, 5, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 300, 400, 500, 750, 1000, 1500];
   let bestLy = 25;
   for (const st of steps) {
     bestLy = st;

@@ -298,8 +298,8 @@ html body .application.wh-gmc-app.wh-gmc-screen > .window-content {
   font-size: 10px; padding: 1px 5px; border-radius: 2px;
   border: 1px solid color-mix(in srgb, var(--gmc-rim) 30%, #000); background: rgba(0, 0, 0, 0.5);
 }
-.gmc-wx-pen.is-neg { border-color: rgba(235, 92, 92, 0.48); color: #ffb4ae; }
-.gmc-wx-pen.is-pos { border-color: rgba(95, 211, 154, 0.48); color: #9df2c4; }
+.gmc-wx-pen.is-neg { border-color: color-mix(in srgb, var(--wh-fail, #ff6b6b) 48%, transparent); color: color-mix(in srgb, var(--wh-fail, #ff6b6b) 72%, #fff); }
+.gmc-wx-pen.is-pos { border-color: color-mix(in srgb, var(--wh-ok, #5ee39a) 48%, transparent); color: color-mix(in srgb, var(--wh-ok, #5ee39a) 74%, #fff); }
 
 .gmc-mode-tabs { display: inline-flex; flex-wrap: wrap; gap: 3px; }
 .gmc-mode-tab {

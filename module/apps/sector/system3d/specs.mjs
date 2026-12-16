@@ -11,7 +11,8 @@ function attachBodySectorModel(spec, b) {
   const sectorModelId = resolveBodySectorModelId(b);
   if (!sectorModelId) return spec;
   const customGlbUrl = sectorModelUrl(sectorModelId);
-  return customGlbUrl ? { ...spec, sectorModelId, customGlbUrl } : spec;
+  const customGlbLodUrl = sectorModelUrl(sectorModelId, { lod: true });
+  return customGlbUrl ? { ...spec, sectorModelId, customGlbUrl, customGlbLodUrl } : spec;
 }
 
 /** Карта 15 реальных 3D-моделей (.glb из Blender) по паре (kind, variantIdx). */

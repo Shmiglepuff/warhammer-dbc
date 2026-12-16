@@ -877,8 +877,8 @@ test("Voidship Bridge HUD v4 has all 7 faction chassis, resolves ship icons, pre
     "html.wh-theme-chaos.wh-accent-tzeentch .whx-bar.whx-ship.whs4",
     "html.wh-theme-chaos.wh-accent-slaanesh .whx-bar.whx-ship.whs4",
     "html.wh-theme-chaos.wh-accent-undivided .whx-bar.whx-ship.whs4",
-    "html.wh-mode-amber .whx-bar.whx-ship.whs4",
-    "html.wh-mode-contrast .whx-bar.whx-ship.whs4"
+    "html.wh-theme-imperium.wh-mode-amber .whx-bar.whx-ship.whs4",
+    "html.wh-theme-imperium.wh-mode-contrast .whx-bar.whx-ship.whs4"
   ]) {
     assert.ok(shipCss.includes(sel), `cog-ship-hud.css missing theme/mode block: ${sel}`);
   }
@@ -1022,8 +1022,8 @@ test("Voidship Sheet Reliquary CSS covers all 8 tabs, 7 themes, zero Consolas, v
     "html.wh-theme-chaos.wh-accent-tzeentch .application.wh-cog.wh-holo.ship .shx",
     "html.wh-theme-chaos.wh-accent-slaanesh .application.wh-cog.wh-holo.ship .shx",
     "html.wh-theme-chaos.wh-accent-undivided .application.wh-cog.wh-holo.ship .shx",
-    "html.wh-mode-amber .application.wh-cog.wh-holo.ship .shx",
-    "html.wh-mode-contrast .application.wh-cog.wh-holo.ship .shx",
+    "html.wh-theme-imperium.wh-mode-amber .application.wh-cog.wh-holo.ship .shx",
+    "html.wh-theme-imperium.wh-mode-contrast .application.wh-cog.wh-holo.ship .shx",
     "--cs-panel-url",
     "--cs-header-url",
     "--cs-portrait-url",

@@ -148,7 +148,7 @@
   border: 6px solid transparent;
   border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
   border-image-slice: var(--rt-chat-panel-slice, 78) fill;
-  border-image-width: var(--rt-chat-panel-biw, 7px);
+  border-image-width: min(var(--rt-chat-panel-biw, 7px), 8px);
   border-image-repeat: stretch;
   overflow: hidden;
   /* Без размытия сцены под виджетом — 60 FPS на канвасе. */

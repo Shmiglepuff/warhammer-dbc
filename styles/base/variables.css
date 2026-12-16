@@ -98,17 +98,17 @@
 .warhammer-dbc.wh-holo .wrt-extreme { background: var(--c-3a1515); }
 .warhammer-dbc.wh-holo .wrt-extreme .wrt-mod { color: #ff8a8a; }
 
-/* Плашка «Развитие» — приглушённая, чтобы не сливалась с зелёными чипами */
-.warhammer-dbc.wh-holo .ss-imp-tag { background: var(--th-bg1, var(--c-0f3a24)); color: var(--th-text-mid, var(--c-7fe0a8)); border: 1px solid var(--th-mid, var(--c-2f8f5e)); }
+/* Плашка «Развитие» — в 7-темной палитре Реликвария */
+.warhammer-dbc.wh-holo .ss-imp-tag { background: var(--cs-well, rgba(4, 7, 7, 0.84)); color: var(--cs-ink-hi, #f6edd6); border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.34)); }
 
 /* ═══════════════ Тотальная ревизия контраста (тёмный/слабочитаемый текст) ═══════════════ */
-/* Плейсхолдеры: браузер делает их полупрозрачными → форсируем непрозрачность и акцент. */
+/* Плейсхолдеры: браузер делает их полупрозрачными → форсируем читаемый тон текущей темы. */
 .warhammer-dbc input::placeholder, .warhammer-dbc textarea::placeholder,
 .wh-attack-dialog input::placeholder, .wh-attack-dialog textarea::placeholder,
 .wh-rename-dialog input::placeholder, .wh-rename-dialog textarea::placeholder,
 .wh-roll-dialog-window input::placeholder, .wh-roll-dialog-window textarea::placeholder,
 .wh-ammo-dialog input::placeholder {
-  color: var(--th-phos-dim, var(--c-5fb88a)) !important; opacity: 1 !important;
+  color: var(--cs-muted, var(--th-phos-dim, #92a99c)) !important; opacity: 1 !important;
 }
 /* Приглушённые/пустые подписи с тёмными хардкод-цветами → читаемый зелёный. */
 .warhammer-dbc.wh-holo [class$="-empty"],

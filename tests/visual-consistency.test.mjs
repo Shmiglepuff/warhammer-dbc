@@ -99,3 +99,66 @@ test("visual unification: zero backdrop-filter regressions across entire styles/
   }
   assert.deepEqual(hits, [], `Unexpected backdrop-filter in: ${hits.join(", ")}`);
 });
+
+test("visual unification: Imperium wh-mode-* never leaks into Chaos/Night Lords in HUD, Ship, or Select Skin", () => {
+  const leakedMode = /(?:^|[\r\n,])\s*html\.wh-mode-(?:amber|cyan|darkgreen|crimson|violet|pink|blue|white|red|yellow|contrast|magenta|indigo|teal|orange)\b/;
+  for (const rel of [
+    "styles/cog/cog-hud.css",
+    "styles/cog/cog-ship-hud.css",
+    "styles/cog/cog-ship-reliquary.css"
+  ]) {
+    const css = read(rel);
+    assert.doesNotMatch(css, leakedMode, `${rel} must scope every wh-mode-* rule under html.wh-theme-imperium`);
+  }
+  const selTheme = read("module/ui/select-skin-theme.mjs");
+  assert.match(selTheme, /const isImperium\s*=/, "select-skin-theme.mjs must gate screen-mode popup overrides to Imperium");
+});
+
+test("visual unification: sheet catch-alls use :where() so active toggles, medallions, textareas & chips stay intact", () => {
+  const sheetCss = read("styles/cog/cog-sheet-reliquary.css");
+  assert.match(sheetCss, /\.window-content\s+:where\(\s*input\[type="text"\]/, "Character sheet input catch-all must use :where()");
+  assert.match(sheetCss, /\.window-content\s+:where\(\s*button:not\(/, "Character sheet button catch-all must use :where()");
+  assert.match(sheetCss, /html\.wh-theme-chaos\s*\{[^}]*--cs-chevron-url:/, "Chaos theme must define bronze --cs-chevron-url");
+  assert.doesNotMatch(sheetCss, /\.nlt-row-card,\s*\.nlt-vision,\s*\.nlt-stage/, "Mini-plate catch-all must not clobber Night Lords tab cards/stages");
+
+  const shipCss = read("styles/cog/cog-ship-reliquary.css");
+  assert.match(shipCss, /\.window-content\s+:where\(\s*input\[type="text"\]/, "Ship sheet input catch-all must use :where()");
+
+  const itemCss = read("styles/cog/cog-item-reliquary.css");
+  assert.match(itemCss, /\.ix\s+:where\(input\[type="text"\]/, "Item sheet input catch-all must use :where()");
+  assert.match(itemCss, /\.ix\s+:where\(button:not\(/, "Item sheet button catch-all must use :where()");
+  assert.match(itemCss, /--cog-phos-hi:\s*var\(--cs-ink-hi\)/, "Item sheet skin bridge must remap --cog-phos-hi");
+
+  const popupsCss = read("styles/cog/cog-popups.css");
+  assert.doesNotMatch(popupsCss, /:is\([^)]*#sidebar[^)]*\)\s*select\b/, "cog-popups.css must use :where() instead of ID-specificity :is(...#sidebar...) on select");
+});
+
+test("visual unification: Foundry core windows, sidebar-popouts, Esc #menu, Chat ProseMirror, Action Wheel, SeedMenu & SVGs stay Reliquary", () => {
+  const appsCss = read("styles/cog/cog-apps-reliquary.css");
+  assert.match(appsCss, /\.application\.sidebar-popout:not\(\.minimized\)[\s\S]{0,160}calc\(var\(--sidebar-width/, "All .sidebar-popout windows must compensate 12px Reliquary border");
+  assert.match(appsCss, /html body #menu\s*\{/, "Foundry Esc main menu (#menu) must be styled in Reliquary");
+  assert.match(read("styles/cog/cog-chat-vox.css"), /:is\(\.chat-popout,\s*#chat-popout\)\s+\.chat-message\.wh-vx-msg/, "#chat-popout must inherit dark Reliquary message cards");
+  assert.match(read("styles/ui/chat.css"), /:is\(\.chat-popout,\s*#chat-popout\)\s+\.message:not\(\.wh-vx-msg\)/, "#chat-popout must inherit dark non-vox message styling");
+
+  const chatCss = read("styles/cog/cog-chat-vox.css");
+  assert.match(chatCss, /#chat-popout #chat-message menu button/, "ProseMirror toolbar buttons in #chat-popout must be styled in Reliquary");
+  assert.match(chatCss, /#chat-popout \.wh-dice-tray button\.wh-dt-keep\.on/, "Dice tray active KH/KL button must have distinct Reliquary highlight");
+
+  const awCss = read("styles/ui/action-wheel.css");
+  assert.doesNotMatch(awCss, /var\(--aw-(?:rim|accent)-rgb\)/, "action-wheel.css must use color-mix() instead of undefined --aw-*-rgb tokens");
+
+  const tabsCss = read("styles/cog/cog-sheet-tabs-reliquary.css");
+  assert.match(tabsCss, /\.sig-engine-card[\s\S]{0,280}--rt-chat-panel-slice/, "Loyalist engine cards must use --rt-chat-panel-slice for Chaos compatibility");
+
+  const envCss = read("styles/ui/environment.css");
+  assert.match(envCss, /border-image-width:\s*min\(var\(--rt-chat-panel-biw/, "#wh-env-widget must clamp --rt-chat-panel-biw");
+
+  const dlgCss = read("styles/cog/cog-dialogs-rt.css");
+  assert.match(dlgCss, /\.wh-seed-menu\s+:is\(\.form-footer,\s*\.dialog-buttons\)[\s\S]{0,160}grid-template-columns:\s*repeat\(2/, "SeedMenu must lay out its 4 footer buttons in a 2x2 grid");
+
+  const shipConst = read("module/sheets/ship/constants.mjs");
+  assert.doesNotMatch(shipConst, /#4dffa6/i, "Ship SVG chat icons must use currentColor instead of hardcoded #4dffa6");
+
+  const cgCss = read("styles/cog/cog-chargen.css");
+  assert.doesNotMatch(cgCss, /\.cg-portrait img[^}]*hue-rotate\(70deg\)/, "Chargen portrait must not tint green with hue-rotate(70deg)");
+});

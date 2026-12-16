@@ -24,7 +24,7 @@ import { layoutSystem } from "../module/apps/sector/system-layout.mjs";
 import { parseGlb, buildModelMatrix } from "../module/apps/sector/glb-mesh-gl.mjs";
 import {
   SECTOR_MODEL_IDS, SILENCE_REACH_MODEL_BY_KEY, SILENCE_REACH_BODY_MODEL_BY_NAME,
-  sectorModelUrl, resolveSectorModelId, resolveBodySectorModelId, resolveShipModelId
+  sectorModelUrl, sectorModelPreviewUrl, resolveSectorModelId, resolveBodySectorModelId, resolveShipModelId
 } from "../module/apps/sector/sector-models.mjs";
 import { buildSilenceReachBlueprint, syncSilenceReachInWorld } from "../module/apps/sector/preset-silence-reach.mjs";
 import { BODY_3D_MODELS, modelsForBodyType } from "../module/apps/sector/system-look.mjs";
@@ -48,9 +48,11 @@ import {
 import {
   emitSectorPing, getActiveSectorPings, clearExpiredPings
 } from "../module/apps/sector/holo-pings.mjs";
-import { renderConstellationTab, renderChronicleTab } from "../module/apps/sector/dossier-widgets.mjs";
+import { renderPlanetHero3D, renderConstellationTab, renderChronicleTab } from "../module/apps/sector/dossier-widgets.mjs";
 import { D } from "../module/apps/sector/state-storage.mjs";
 import { hitTestOverlay } from "../module/apps/sector/overlay2d/hit-test.mjs";
+import { resolveStableSystemSlot, resolveStableAreaOffset } from "../module/apps/sector/overlay2d/layers-entities.mjs";
+import { adaptiveGridStep, astrolabeSvg } from "../module/apps/sector/map-backdrop.mjs";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..");
 
@@ -1233,4 +1235,227 @@ test("Bridge tactical hololith upgrades: audio, pings, overlays & GLSL shaders",
   const bigStars = buildStarFieldData(16000, 10000, 42, 1.0, 0.7);
   assert.ok(bigStars.count > stdStars.count && bigStars.count <= 24000,
     `Giant expanse increases starfield budget safely (${bigStars.count})`);
+});
+
+test("Dossier 3D planet switch: WebP preview + LOD-first GLB loading prevents legacy procedural sphere flash", () => {
+  // 1. All 23 sector models have an existing transparent WebP preview resolved by sectorModelPreviewUrl()
+  for (const [id, spec] of Object.entries(SECTOR_MODEL_IDS)) {
+    const url = sectorModelPreviewUrl(id);
+    const webp = spec.file.replace(/\.glb$/i, ".webp");
+    assert.ok(url?.endsWith(`/previews/${webp}`), `previewUrl for ${id} ends with /previews/${webp}`);
+    const abs = path.join(ROOT, "assets/sector/models/silence-reach/previews", webp);
+    assert.ok(fs.existsSync(abs), `Preview WebP must exist on disk: ${abs}`);
+    assert.ok(fs.statSync(abs).size > 4096, `Preview WebP must be non-empty: ${webp}`);
+  }
+  assert.equal(sectorModelPreviewUrl("unknown-id"), null);
+
+  // 2. renderPlanetHero3D embeds poster <img> + glbLodUrl + previewUrl and marks is-3d-loading for GLB heroes
+  const glbHeroHtml = renderPlanetHero3D(
+    { id: "bastion", name: "Бастион Арктурия", worldClass: "fortress" },
+    {
+      glbUrl: sectorModelUrl("world-fortress"),
+      glbLodUrl: sectorModelUrl("world-fortress", { lod: true }),
+      previewUrl: sectorModelPreviewUrl("world-fortress")
+    }
+  );
+  assert.ok(glbHeroHtml.includes('class="dx-hero3d has-poster is-3d-loading"'), "GLB hero starts with has-poster + is-3d-loading");
+  assert.ok(glbHeroHtml.includes('class="dx-hero-poster"'), "GLB hero includes instant WebP poster image");
+  assert.ok(glbHeroHtml.includes("/previews/world-fortress.webp"), "GLB hero poster points to matching model preview");
+  assert.ok(glbHeroHtml.includes("glbLodUrl") && glbHeroHtml.includes("/lod/world-fortress.glb"), "GLB hero spec includes fast LOD URL");
+
+  // Procedural-only hero (no GLB) starts immediately ready without poster
+  const procHeroHtml = renderPlanetHero3D({ id: "proc-1", name: "Тестовая звезда", bodyType: "star", starClass: "yellowDwarf" }, { asStar: true });
+  assert.ok(procHeroHtml.includes('class="dx-hero3d is-3d-ready"'), "Procedural hero starts is-3d-ready");
+  assert.equal(procHeroHtml.includes("dx-hero-poster"), false, "Procedural hero omits GLB poster");
+
+  // 3. DossierPlanet3D never falls through to legacy procedural shader while GLB is loading
+  const p3dSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/planet-3d.mjs"), "utf8");
+  assert.ok(p3dSrc.includes("s.glbLodUrl"), "DossierPlanet3D checks fast glbLodUrl before hero glbUrl");
+  assert.ok(p3dSrc.includes("if (!allFailed)"), "DossierPlanet3D skips legacy procedural fallback while GLB is still loading");
+  assert.ok(p3dSrc.includes("this._syncHostState(true, false)") && p3dSrc.includes("this._syncHostState(false, true)"),
+    "DossierPlanet3D toggles is-3d-ready / is-3d-loading on .dx-hero3d host");
+  assert.ok(p3dSrc.includes("ensureLoaded(lodUrl, { priority: true })"), "DossierPlanet3D prioritizes LOD GLB load");
+  assert.ok(p3dSrc.includes("_clearHeroTimer"), "DossierPlanet3D cancels pending background hero upgrade on planet switch / dispose");
+
+  // 4. GlbMeshRenderer supports priority queue promotion and failure detection
+  const glbSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/glb-mesh-gl.mjs"), "utf8");
+  assert.ok(glbSrc.includes("ensureLoaded(url, { priority = false } = {})"), "GlbMeshRenderer supports priority option");
+  assert.ok(glbSrc.includes("isFailed(url)"), "GlbMeshRenderer exposes isFailed(url)");
+  assert.ok(glbSrc.includes("this._loadQueue.unshift(entry)"), "Priority loads jump to front of GLB queue");
+
+  // 5. System3D specs attach both customGlbUrl and customGlbLodUrl for fast 3D system loading
+  const customBody = {
+    id: "b-fort",
+    name: "Бастион Арктурия",
+    system: { bodyType: "planet", worldClass: "fortress" },
+    flags: { "warhammer-dbc": { sectorModel: "world-fortress" } }
+  };
+  const bodySpec = resolveDiverseBodySpec(customBody, 0, 3);
+  assert.ok(bodySpec.customGlbUrl?.endsWith("/world-fortress.glb"), "System3D body spec includes hero GLB");
+  assert.ok(bodySpec.customGlbLodUrl?.endsWith("/lod/world-fortress.glb"), "System3D body spec includes fast LOD GLB");
+
+  // 6. CSS styles .dx-hero-poster and hides it smoothly when .is-3d-ready is active
+  const cssSrc = fs.readFileSync(path.join(ROOT, "styles/cog/cog-sector-reliquary.css"), "utf8");
+  assert.ok(cssSrc.includes("#wh-sector .dx-hero-poster"), "CSS defines .dx-hero-poster");
+  assert.ok(cssSrc.includes("#wh-sector .dx-hero3d.is-3d-ready .dx-hero-poster"), "CSS hides poster once 3D GLB renders");
+});
+
+test("3D Hololith labels stay locked during camera rotation and settle with hysteresis", () => {
+  const bounds = { left: 10, right: 1190, top: 10, bottom: 710 };
+  const cands = [
+    { offX: 0, offY: 30, box: [450, 320, 550, 340] },   // 0: below
+    { offX: 0, offY: -30, box: [450, 260, 550, 280] },  // 1: above
+    { offX: 70, offY: 0, box: [520, 290, 620, 310] },   // 2: right
+    { offX: -70, offY: 0, box: [380, 290, 480, 310] }   // 3: left
+  ];
+
+  // Heavy blocker on slot 0 (below), slot 1 (above) is completely clear
+  const heavyOcc = [[440, 315, 560, 345]];
+
+  // While rotating (camFrozen=true), existing slot 0 MUST stay locked — zero jumping mid-orbit!
+  const locked = resolveStableSystemSlot(0, cands, heavyOcc, bounds, { camFrozen: true });
+  assert.equal(locked.slotIdx, 0, "System label stays locked to previous slot while camera rotates");
+
+  // Brand-new label entering while rotating defaults cleanly to slot 0
+  const freshRotating = resolveStableSystemSlot(-1, cands, heavyOcc, bounds, { camFrozen: true });
+  assert.equal(freshRotating.slotIdx, 0, "Unseen label defaults to canonical slot 0 while rotating");
+
+  // Tiny 1-pixel graze on slot 0 while settled does NOT trigger a jump (hysteresis)
+  const grazeOcc = [[546, 336, 560, 350]]; // 4x4 = 16 px^2 <= 48 px^2
+  const grazed = resolveStableSystemSlot(0, cands, grazeOcc, bounds, { camFrozen: false });
+  assert.equal(grazed.slotIdx, 0, "Small edge graze does not jump system label");
+
+  // Substantial collision once settled switches cleanly to free slot 1 (above)
+  const settled = resolveStableSystemSlot(0, cands, heavyOcc, bounds, { camFrozen: false });
+  assert.equal(settled.slotIdx, 1, "Substantial collision moves label to clear slot once camera settles");
+
+  // Once calmly at slot 1 with no collision, stays at slot 1 without ping-ponging back to slot 0
+  const calm = resolveStableSystemSlot(1, cands, [], bounds, { camFrozen: false });
+  assert.equal(calm.slotIdx, 1, "Hysteresis prevents ping-pong back when current slot is clear");
+
+  // Subsector / zone area title stays locked during camera rotation (no 30-85px teleport)
+  const offsets = [[0, 0], [0, -26], [0, 26], [-38, 0], [38, 0]];
+  const areaOcc = [[460, 290, 540, 310]]; // blocks center (500, 300)
+  const areaLocked = resolveStableAreaOffset(0, 500, 300, 120, 24, offsets, areaOcc, bounds, { camFrozen: true });
+  assert.equal(areaLocked.idx, 0, "Area title stays locked during camera rotation");
+
+  const areaSettled = resolveStableAreaOffset(0, 500, 300, 120, 24, offsets, areaOcc, bounds, { camFrozen: false });
+  assert.notEqual(areaSettled.idx, 0, "Area title moves to clear offset once camera settles");
+
+  // Structural contract: map-hololith keeps loop alive until label glide finishes & entities use zoomScale
+  const holoSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/map-hololith.mjs"), "utf8");
+  const entSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/overlay2d/layers-entities.mjs"), "utf8");
+  assert.ok(holoSrc.includes("H.ov?._labelAnimating"), "map-hololith wakes render loop during post-rotation label glide");
+  assert.ok(entSrc.includes("zoomScale") && entSrc.includes("camFrozen"),
+    "layers-entities freezes label slots during rotation and uses zoom-only font sizing");
+});
+
+test("Top-down aurora culling, canonical arc label cache, smooth horizon pan & coalesced input", () => {
+  // 1. GALAXY_FS top-down fade + AABB culling + reduced aurora steps
+  const gfs = buildGalaxyFS(true);
+  assert.ok(gfs.includes("float auroraFade = 1.0 - smoothstep(0.68, 0.90, -rd.y);"),
+    "GALAXY_FS fades aurora curtain smoothly near top-down view");
+  assert.ok(gfs.includes("auroraFade > 0.01"), "GALAXY_FS gates aurora raymarch block by auroraFade");
+  assert.ok(gfs.includes("float maxR = length(rad);") && gfs.includes("for (int s = 0; s < 5; s++)"),
+    "GALAXY_FS pre-rejects zones via AABB maxR and uses 5 aurora raymarch steps");
+
+  // 2. drawArcedTitle canonicalizes font size at REF_FS=22, keeps qLift/qOutW zoom-invariant & guards cache before char measurement
+  const primSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/overlay2d/primitives.mjs"), "utf8");
+  assert.ok(primSrc.includes("const REF_FS = 22;") && primSrc.includes("let spr = _arcLabelCache.get(key);"),
+    "drawArcedTitle rasterizes at canonical REF_FS=22 and looks up _arcLabelCache cleanly");
+  assert.ok(primSrc.includes("qLift = Math.round(absLift * 2) / 2") && primSrc.includes("qOutW = outline ? Math.round(outlineW * 2) / 2 : 0"),
+    "drawArcedTitle uses zoom-invariant quantized lift and outline width");
+  assert.ok(primSrc.includes("spr.totalW * sc < 28") && !primSrc.includes("absLift / sc") && !primSrc.includes("outlineW / sc"),
+    "drawArcedTitle prevents zoomed-out cache poisoning and never divides curve/outline by zoom scale");
+  assert.ok(primSrc.indexOf("let spr = _arcLabelCache.get(key);") < primSrc.indexOf("_measureCharWidth(mctx, ch)"),
+    "drawArcedTitle checks _arcLabelCache before measuring glyph widths");
+
+  // 3. Smooth panning across upper-screen horizon & steep pitches (never jumps or produces NaN)
+  const cam = new HololithCamera();
+  cam.configure({ width: 4000, height: 2500 }, 1400, 900);
+  cam.pitch = 22 * Math.PI / 180;
+  cam.updateMatrices();
+  const deltas = [];
+  for (let sy = 10; sy <= 320; sy += 25) {
+    cam.tx = 2000;
+    cam.tz = 1250;
+    cam.vx = 0;
+    cam.vz = 0;
+    cam.updateMatrices();
+    cam.panByScreenDelta(700, sy, 700, sy + 18, 0.016);
+    assert.ok(Number.isFinite(cam.tx) && Number.isFinite(cam.tz), `Horizon pan finite at sy=${sy}`);
+    deltas.push(Math.hypot(cam.tx - 2000, cam.tz - 1250));
+  }
+  const maxStep = Math.max(...deltas);
+  const minStep = Math.min(...deltas);
+  assert.ok(maxStep > 0 && minStep > 0, "Pan produces continuous positive displacement near upper screen");
+  assert.ok(maxStep / minStep < 2, `Smooth horizon blend avoids sharp pan jump (ratio=${(maxStep / minStep).toFixed(2)})`);
+
+  // Top-down pitch (MAX_PITCH) panning at upper edge remains finite and responsive
+  cam.pitch = MAX_PITCH;
+  cam.tx = 2000;
+  cam.tz = 1250;
+  cam.vx = 0;
+  cam.vz = 0;
+  cam.updateMatrices();
+  cam.panByScreenDelta(700, 15, 720, 35, 0.016);
+  assert.ok(Number.isFinite(cam.tx) && Number.isFinite(cam.tz) && Math.hypot(cam.tx - 2000, cam.tz - 1250) > 1,
+    "Top-down panning near upper edge moves camera smoothly without NaN");
+
+  // 4. Input coalescing, pointercancel, hover Dijkstra cache & scalebar throttle
+  const ptrSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/editor-canvas-pointer.mjs"), "utf8");
+  assert.ok(ptrSrc.includes("_holoDragRaf") && ptrSrc.includes("flushHoloDragMove"),
+    "editor-canvas-pointer coalesces holo-pan/holo-orbit into RAF");
+  assert.ok(ptrSrc.includes("_hoverPlanCache"), "editor-canvas-pointer caches hover planCourse queries");
+  assert.ok(ptrSrc.includes("pointercancel") && ptrSrc.includes("if (D.drag || isHololithMode()) return;"),
+    "editor-canvas-pointer handles pointercancel and skips SVG pointerover in hololith mode");
+
+  const s3dInputSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/system3d/input.mjs"), "utf8");
+  assert.ok(s3dInputSrc.includes("flushDragMove") && s3dInputSrc.includes("onPointerCancel"),
+    "system3d/input.mjs coalesces drag pointermove and handles pointercancel");
+
+  const holoSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/map-hololith.mjs"), "utf8");
+  assert.ok(holoSrc.includes("now - H.lastScaleBarAt > 120"),
+    "map-hololith throttles updateHoloScaleBar during continuous camera motion");
+});
+
+test("Koronus Expanse large canvas scaling (up to 24000x15000), adaptive grid & 3D pan bounds", () => {
+  // 1. Canvas limits and 1-click presets up to 24000x15000
+  assert.equal(MAX_W, 24000, "MAX_W raised to 24000 for Koronus Expanse");
+  assert.equal(MAX_H, 15000, "MAX_H raised to 15000 for Koronus Expanse");
+  assert.deepEqual(clampSize(24000, 15000), { w: 24000, h: 15000 });
+  assert.deepEqual(clampSize(99999, 99999), { w: 24000, h: 15000 });
+
+  const presetMap = new Map(CANVAS_PRESETS.map(p => [p.key, p]));
+  assert.deepEqual({ w: presetMap.get("koronus")?.w, h: presetMap.get("koronus")?.h }, { w: 12000, h: 7500 });
+  assert.deepEqual({ w: presetMap.get("expanse")?.w, h: presetMap.get("expanse")?.h }, { w: 16000, h: 10000 });
+  assert.deepEqual({ w: presetMap.get("max")?.w, h: presetMap.get("max")?.h }, { w: 24000, h: 15000 });
+
+  // 2. Adaptive SVG grid step prevents thousands of DOM nodes on massive maps while preserving 2000x1200
+  assert.equal(adaptiveGridStep(2000, 1200), 200);
+  assert.equal(adaptiveGridStep(6400, 4000), 400);
+  assert.equal(adaptiveGridStep(12000, 7500), 800);
+  assert.equal(adaptiveGridStep(24000, 15000), 1000);
+
+  const astroMax = astrolabeSvg(24000, 15000);
+  assert.ok(astroMax.length > 500 && astroMax.length < 22000,
+    `astrolabeSvg(24000, 15000) stays lean (${astroMax.length} chars)`);
+
+  // 3. 3D camera zoom & zoomed-in pan reach full corners of 24000x15000
+  const cam = new HololithCamera();
+  cam.configure({ width: 24000, height: 15000 }, 1600, 900);
+  assert.ok(cam.maxDist > 15000, `maxDist=${cam.maxDist} covers full 24000x15000 map`);
+  cam.dist = cam.minDist;
+  cam.tx = 11500;
+  cam.tz = 7200;
+  cam.clampBounds();
+  assert.ok(cam.tx >= 11400 && cam.tz >= 7100,
+    `Zoomed-in camera reaches near corners on 24000x15000 (tx=${cam.tx}, tz=${cam.tz})`);
+
+  // 4. Scale bar & black-hole intrinsic void cap cover large maps cleanly
+  const backdropSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/map-backdrop.mjs"), "utf8");
+  assert.ok(backdropSrc.includes("1500]"), "updateScaleBar supports up to 1500 ly steps");
+  const packSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/webgl/scene-packing.mjs"), "utf8");
+  assert.ok(packSrc.includes("Math.min(520, Math.max(185, cw * 0.115))"),
+    "scene-packing caps black-hole intrinsic void radius proportionally on huge canvases");
 });

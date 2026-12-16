@@ -637,9 +637,24 @@ export class DossierPlanet3D {
     this.drag = null;
     this.disposed = false;
     this._specJson = "";
+    this._heroTimer = 0;
     this._modelMat = new Float32Array(16);
     this._vpMat = new Float32Array(16);
     this._wireDrag();
+  }
+
+  _clearHeroTimer() {
+    if (this._heroTimer) {
+      clearTimeout(this._heroTimer);
+      this._heroTimer = 0;
+    }
+  }
+
+  _syncHostState(ready, loading = false) {
+    const host = this.canvas?.closest?.(".dx-hero3d");
+    if (!host) return;
+    host.classList.toggle("is-3d-ready", !!ready);
+    host.classList.toggle("is-3d-loading", !!loading);
   }
 
   _wireDrag() {
@@ -663,7 +678,12 @@ export class DossierPlanet3D {
   }
 
   setSpec(spec) {
+    this._clearHeroTimer();
+    this.spinOffset = 0;
+    this.tiltOffset = 0.18;
     this.spec = { ...PLANET_PRESETS.hive, ...(spec || {}) };
+    _liveGlobes.add(this);
+    _ensurePlanetVisHook();
     this.renderOnce(0, true);
     this.start();
   }
@@ -692,15 +712,20 @@ export class DossierPlanet3D {
       off.height = cssH;
     }
     const s = this.spec;
-    if (s.glbUrl && glb) {
-      glb.ensureLoaded(s.glbUrl);
-      if (glb.isReady(s.glbUrl)) {
+    const heroUrl = s.glbUrl || "";
+    const lodUrl = (s.glbLodUrl && s.glbLodUrl !== heroUrl) ? s.glbLodUrl : "";
+    const hasGlbSpec = Boolean(heroUrl || lodUrl);
+    if (hasGlbSpec && glb) {
+      const drawUrl = (heroUrl && glb.isReady(heroUrl))
+        ? heroUrl
+        : ((lodUrl && glb.isReady(lodUrl)) ? lodUrl : "");
+      if (drawUrl) {
         gl.viewport(0, 0, cssW, cssH);
         gl.clearColor(0.012, 0.017, 0.028, 1.0);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         buildModelMatrix([0, -0.02, 0], 1.05, this.tiltOffset, this.spinOffset + this.time * 0.22, 0, this._modelMat);
         const vp = buildPerspectiveViewProj(cssW / Math.max(1, cssH), 3.15, 0.66, 0.1, 20.0, this._vpMat);
-        glb.draw(s.glbUrl, vp, this._modelMat, {
+        glb.draw(drawUrl, vp, this._modelMat, {
           camEye: [0, 0, 3.15],
           lightDir: [0.66, 0.44, 0.60],
           starCol: [1.0, 0.95, 0.88],
@@ -710,6 +735,23 @@ export class DossierPlanet3D {
           linearOutput: false
         });
         this.ctx2d.drawImage(off, 0, 0, cssW, cssH);
+        this._syncHostState(true, false);
+        if (drawUrl === lodUrl && heroUrl && !glb.isReady(heroUrl) && !glb.isFailed?.(heroUrl) && !this._heroTimer) {
+          const targetSpec = s;
+          this._heroTimer = setTimeout(() => {
+            this._heroTimer = 0;
+            if (this.disposed || this.spec !== targetSpec || !this.canvas.isConnected) return;
+            glb.ensureLoaded(heroUrl, { priority: false });
+          }, 900);
+        }
+        return;
+      }
+      if (lodUrl && !glb.isFailed?.(lodUrl)) glb.ensureLoaded(lodUrl, { priority: true });
+      else if (heroUrl && !glb.isFailed?.(heroUrl)) glb.ensureLoaded(heroUrl, { priority: true });
+      const allFailed = (!lodUrl || glb.isFailed?.(lodUrl)) && (!heroUrl || glb.isFailed?.(heroUrl));
+      if (!allFailed) {
+        this.ctx2d.clearRect(0, 0, cssW, cssH);
+        this._syncHostState(false, true);
         return;
       }
     }
@@ -733,11 +775,17 @@ export class DossierPlanet3D {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindVertexArray(null);
     this.ctx2d.drawImage(off, 0, 0, cssW, cssH);
+    this._syncHostState(true, false);
   }
 
   _renderFallback2D(w, h) {
     const ctx = this.ctx2d || this.canvas.getContext("2d");
     if (!ctx) return;
+    if (this.spec?.previewUrl) {
+      ctx.clearRect(0, 0, w, h);
+      this._syncHostState(false, false);
+      return;
+    }
     ctx.fillStyle = "#06080f";
     ctx.fillRect(0, 0, w, h);
     const s = this.spec;
@@ -750,6 +798,7 @@ export class DossierPlanet3D {
     g.addColorStop(1, "#05070c");
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+    this._syncHostState(true, false);
   }
 
   start() {
@@ -797,6 +846,7 @@ export class DossierPlanet3D {
 
   dispose() {
     this.disposed = true;
+    this._clearHeroTimer();
     _liveGlobes.delete(this);
     this.stop();
     const c = this.canvas;

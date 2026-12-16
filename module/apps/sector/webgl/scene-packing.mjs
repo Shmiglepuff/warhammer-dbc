@@ -247,8 +247,8 @@ export function packSceneUniforms(host, A, systems, starColors, isGM, zoneKindId
     const h = hashStr(bh.id || bh.name || "bh");
     const bhCx = bh.pos[0] - cw * 0.5;
     const bhCz = bh.pos[1] - ch * 0.5;
-    const bhRx = Math.max(185, cw * 0.115);
-    const bhRy = Math.max(145, ch * 0.125);
+    const bhRx = Math.min(520, Math.max(185, cw * 0.115));
+    const bhRy = Math.min(420, Math.max(145, ch * 0.125));
     const obb = rebuildSdf
       ? (host._zoneObbCache[idx] = buildCircleSdfLayer(bhCx, bhCz, bhRx, bhRy, -0.14, host._zoneSdfBuf, idx * layerStride, ZONE_SDF_SIZE))
       : host._zoneObbCache[idx];

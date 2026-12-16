@@ -115,14 +115,14 @@ export const WTYPE_LABELS = {
   other: "Прочее"
 };
 
-// Мелкие SVG-иконки для чат-карточек (когитаторный стиль) вместо эмодзи.
-const _s = (b) => `<svg width="14" height="14" viewBox="0 0 16 16" style="vertical-align:-2px;margin-right:2px" fill="none" stroke="#4dffa6" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round">${b}</svg>`;
+// Мелкие SVG-иконки для чат-карточек (наследуют currentColor текущей темы).
+const _s = (b) => `<svg width="14" height="14" viewBox="0 0 16 16" style="vertical-align:-2px;margin-right:2px" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round">${b}</svg>`;
 export const ICO = {
-  dice:   _s(`<path d="M8 1.5 L14.5 8 L8 14.5 L1.5 8 Z"/><circle cx="8" cy="8" r="1.3" fill="#4dffa6" stroke="none"/>`),
+  dice:   _s(`<path d="M8 1.5 L14.5 8 L8 14.5 L1.5 8 Z"/><circle cx="8" cy="8" r="1.3" fill="currentColor" stroke="none"/>`),
   hit:    _s(`<circle cx="8" cy="8" r="5.5"/><path d="M8 0.5 V4 M8 12 V15.5 M0.5 8 H4 M12 8 H15.5"/>`),
-  crit:   _s(`<path d="M8 1 L9.6 6.2 L15 8 L9.6 9.8 L8 15 L6.4 9.8 L1 8 L6.4 6.2 Z" fill="#4dffa6" stroke="none"/>`),
+  crit:   _s(`<path d="M8 1 L9.6 6.2 L15 8 L9.6 9.8 L8 15 L6.4 9.8 L1 8 L6.4 6.2 Z" fill="currentColor" stroke="none"/>`),
   shield: _s(`<path d="M8 1.5 L14 4 V8.5 Q14 12.5 8 14.5 Q2 12.5 2 8.5 V4 Z"/>`),
-  dmg:    _s(`<path d="M8 1.5 L14 8 L11 8 L11 14.5 L5 14.5 L5 8 L2 8 Z" fill="#4dffa6" stroke="none"/>`),
+  dmg:    _s(`<path d="M8 1.5 L14 8 L11 8 L11 14.5 L5 14.5 L5 8 L2 8 Z" fill="currentColor" stroke="none"/>`),
   torp:   _s(`<path d="M1.5 8 H10 M10 5 Q15 5.5 15 8 Q15 10.5 10 11 Z M10 5 L10 11" /><path d="M2 6 L2 10 M4.5 6 L4.5 10"/>`)
 };
 

@@ -5676,9 +5676,13 @@ html.wh-anim-off #wh-sector :is(
 }
 #wh-sector .sx-ar-role select {
   height: 27px;
-  padding: 0 8px;
+  padding: 0 24px 0 8px;
   border: 1px solid var(--sx-edge-soft);
-  background: var(--sx-well);
+  background-color: var(--sx-well);
+  background-image: var(--cs-chevron-url, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23e8ca82' d='M1.2 1.2L6 6.2l4.8-5z'/%3E%3C/svg%3E"));
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 9px 6px;
   color: var(--sx-ink-hi);
   font: 600 11px var(--f-label);
 }
@@ -6040,12 +6044,53 @@ html.wh-anim-off #wh-sector :is(
   display: none;
 }
 #wh-sector .dx-hero-canvas {
+  position: relative;
+  z-index: 0;
   width: 100%;
   height: 100%;
   display: block;
 }
+#wh-sector .dx-hero-poster {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 0.14s ease;
+}
+#wh-sector .dx-hero3d.is-3d-ready .dx-hero-poster {
+  opacity: 0;
+}
+.wh-anim-off #wh-sector .dx-hero-poster {
+  transition: none;
+}
+#wh-sector .dx-hero3d.is-3d-loading:not(.has-poster)::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 54px;
+  height: 54px;
+  margin: -27px 0 0 -27px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--sx-edge) 38%, transparent);
+  border-top-color: var(--sx-edge-hi);
+  pointer-events: none;
+  z-index: 1;
+  animation: dxHeroSpin 1.1s linear infinite;
+}
+.wh-anim-off #wh-sector .dx-hero3d.is-3d-loading:not(.has-poster)::after {
+  animation: none;
+}
+@keyframes dxHeroSpin {
+  to { transform: rotate(360deg); }
+}
 #wh-sector .dx-hero-top {
   position: absolute;
+  z-index: 2;
   left: 8px;
   right: 8px;
   top: 7px;
@@ -6078,6 +6123,7 @@ html.wh-anim-off #wh-sector :is(
 }
 #wh-sector .dx-hero-cap {
   position: absolute;
+  z-index: 2;
   left: 8px;
   bottom: 7px;
   max-width: 72%;
@@ -6095,6 +6141,7 @@ html.wh-anim-off #wh-sector :is(
 }
 #wh-sector .dx-hero-drag {
   position: absolute;
+  z-index: 2;
   right: 8px;
   bottom: 7px;
   padding: 2px 6px;
@@ -6748,12 +6795,16 @@ html.wh-anim-off #wh-sector :is(
   border-image: none;
   border: 1px solid var(--sx-edge-soft);
   border-radius: 2px;
-  background: var(--sx-well);
+  background-color: var(--sx-well);
   box-shadow: none;
   transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
 }
 #wh-sector .sx-sec-pick {
-  padding: 0 24px 0 10px;
+  padding: 0 26px 0 10px;
+  background-image: var(--cs-chevron-url, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23e8ca82' d='M1.2 1.2L6 6.2l4.8-5z'/%3E%3C/svg%3E"));
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 9px 6px;
   font: 700 calc(12.5px + var(--wfz, 0px)) var(--f-engrave);
   letter-spacing: 0.05em;
   color: var(--sx-ink-hi);
@@ -7226,8 +7277,15 @@ html.wh-anim-off #wh-sector :is(
   border-image: none;
   border: 1px solid var(--sx-edge-soft);
   border-radius: 2px;
-  background: rgba(4, 8, 14, 0.90);
+  background-color: rgba(4, 8, 14, 0.90);
   padding: 4px 8px;
+}
+#wh-sector :is(.sx-fld, .sx-shipplace, .px-edict) select {
+  padding-right: 24px;
+  background-image: var(--cs-chevron-url, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23e8ca82' d='M1.2 1.2L6 6.2l4.8-5z'/%3E%3C/svg%3E"));
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 9px 6px;
 }
 #wh-sector .sx-fld :is(input, select, textarea):focus,
 #wh-sector .px-edict select:focus,

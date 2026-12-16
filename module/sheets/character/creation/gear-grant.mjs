@@ -564,11 +564,11 @@ export class GearGrantCreationMixin {
     // Карта в чат: конкретное снаряжение создано, выборы и особые комплекты — вручную.
     const rows = resolved.map((r, i) => {
       const done = matched.get(i);
-      return `<li${done ? ' style="color:var(--cog-phos, #4dffa6);"' : ""}>${done ? "✓ " : "▫ "}${esc(r)}</li>`;
+      return `<li${done ? ' style="color:var(--cs-acc-hi, var(--rt-acc-hi, #b8ffdc));"' : ""}>${done ? "✓ " : "▫ "}${esc(r)}</li>`;
     }).join("");
     const builtInRow = created.find(c => /встроенные модификации силовой брони/.test(c));
     const astartes = builtInRow
-      ? `<div style="margin-top:6px;padding-top:5px;border-top:1px solid color-mix(in srgb, var(--cog-phos, #4dffa6) 28%, transparent);"><b>✓ Силовая броня: встроены Термальная, Герметизирующая Пена, Сопла и Охладитель</b> (корбук, стр. 233).</div>`
+      ? `<div style="margin-top:6px;padding-top:5px;border-top:1px solid var(--cs-line, rgba(196,156,78,0.34));"><b>✓ Силовая броня: встроены Термальная, Герметизирующая Пена, Сопла и Охладитель</b> (корбук, стр. 233).</div>`
       : "";
     ChatMessage.create({
       content: `<div class="wh-roll-result"><div class="roll-header">🎒 Стартовое снаряжение — ${esc(arch?.name || race?.label || "персонаж")}</div>
@@ -647,7 +647,7 @@ export class GearGrantCreationMixin {
     ChatMessage.create({
       content: `<div class="wh-roll-result"><div class="roll-header">🪙 Очки Снаряжения — ${esc(this.actor.name)}</div>
         <ul style="margin:4px 0;padding-left:16px;font-size:.9em;">${names.map(n => `<li>${esc(n)}</li>`).join("")}</ul>
-        ${builtIn ? `<div style="margin-top:4px;font-size:.82em;color:var(--cog-phos, #4dffa6);">✓ В силовую броню встроены базовые модификации (×${builtIn}).</div>` : ""}
+        ${builtIn ? `<div style="margin-top:4px;font-size:.82em;color:var(--cs-acc-hi, var(--rt-acc-hi, #b8ffdc));">✓ В силовую броню встроены базовые модификации (×${builtIn}).</div>` : ""}
         <div style="font-size:.8em;opacity:.7;">Корбук, стр. 23. Каждому оружию полагается 4 полных магазина или 20 боеприпасов.</div></div>`,
       whisper: ChatMessage.getWhisperRecipients?.("GM") || [], speaker: { alias: this.actor.name }
     });

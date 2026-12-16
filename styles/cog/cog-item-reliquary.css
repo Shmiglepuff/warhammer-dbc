@@ -798,14 +798,21 @@ html .application.wh-cog.wh-holo.item .ix[data-item-skin="alphalegion"] {
 }
 
 /* Синхронизация legacy-переменных (--cog-*, --wt-acc, --u-*) со скином предмета */
+html .application.wh-cog.wh-holo.item,
 html .application.wh-cog.wh-holo.item[data-item-skin],
 html .application.wh-cog.wh-holo.item .ix[data-item-skin] {
-  --cog-phos:     var(--cs-acc);
+  --cog-phos:     var(--cs-ink);
+  --cog-phos-hi:  var(--cs-ink-hi);
+  --cog-phos-mid: var(--cs-acc);
   --cog-phos-dim: var(--cs-muted);
   --cog-amber:    var(--cs-rim-hi);
+  --cog-brass-0:  color-mix(in srgb, var(--cs-rim) 45%, #000);
   --cog-brass-1:  var(--cs-rim);
   --cog-brass-2:  var(--cs-rim);
   --cog-brass-3:  var(--cs-rim-hi);
+  --cg:           var(--cs-acc);
+  --cg-dim:       var(--cs-rim);
+  --cg-line:      var(--cs-line);
   --wt-acc:       var(--cs-acc);
   --u-accent:     var(--cs-acc);
   --u-text:       var(--cs-ink);
@@ -1299,8 +1306,8 @@ html .application.wh-cog.wh-holo.item .ix .weapon-props-head .wr-label {
   letter-spacing: 0.1em !important;
 }
 
-/* ── 5. Поля ввода и текстовые области (9-slice лотки --rt-chat-well-url) ── */
-html .application.wh-cog.wh-holo.item .ix :is(input[type="text"], input[type="number"], input[type="search"], textarea):not(.ix-name) {
+/* ── 5. Поля ввода и текстовые области (9-slice лотки --rt-chat-well-url; :where не давит частные чипы/плитки) ── */
+html .application.wh-cog.wh-holo.item .ix :where(input[type="text"], input[type="number"], input[type="search"], textarea):where(:not(.ix-name)) {
   min-height: 28px !important;
   padding: 2px 8px !important;
   border: 5px solid transparent !important;
@@ -1399,9 +1406,8 @@ html .application.wh-cog.wh-holo.item .ix .wprop-chip input {
   font-family: var(--cs-f-num) !important;
 }
 
-/* Кованые кнопки внутри листа предмета */
-html .application.wh-cog.wh-holo.item .ix button:not(.wprop-remove):not(.ix-chip-del):not(.aprop-remove):not(.wprofile-prop-remove):not(.shipprop-remove):not(.wbuff-remove):not(.pa-mini-btn):not(.ix-skin-reset):not(.cg-raw),
-html .application.wh-cog.wh-holo.item .ix a.wprofile-add {
+/* Кованые кнопки внутри листа предмета (:where не перебивает активные режимы/пресеты) */
+html .application.wh-cog.wh-holo.item .ix :where(button:not(.wprop-remove, .ix-chip-del, .aprop-remove, .wprofile-prop-remove, .shipprop-remove, .wbuff-remove, .pa-mini-btn, .ix-skin-reset, .cg-raw), a.wprofile-add) {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -1424,10 +1430,31 @@ html .application.wh-cog.wh-holo.item .ix a.wprofile-add {
   cursor: pointer;
   transition: filter 0.14s ease, color 0.14s ease;
 }
-html .application.wh-cog.wh-holo.item .ix button:not(.wprop-remove):not(.ix-chip-del):not(.aprop-remove):not(.wprofile-prop-remove):not(.shipprop-remove):not(.wbuff-remove):not(.pa-mini-btn):not(.ix-skin-reset):not(.cg-raw):hover,
-html .application.wh-cog.wh-holo.item .ix a.wprofile-add:hover {
+html .application.wh-cog.wh-holo.item .ix :where(button:not(.wprop-remove, .ix-chip-del, .aprop-remove, .wprofile-prop-remove, .shipprop-remove, .wbuff-remove, .pa-mini-btn, .ix-skin-reset, .cg-raw), a.wprofile-add):hover {
   color: #ffffff !important;
   filter: brightness(1.22) drop-shadow(0 0 6px var(--cs-glow));
+}
+html .application.wh-cog.wh-holo.item .ix .wr-field-mode {
+  flex-direction: column !important;
+  gap: 2px;
+  padding: 5px 10px !important;
+}
+html .application.wh-cog.wh-holo.item .ix .wr-field-mode.is-on,
+html .application.wh-cog.wh-holo.item .ix .pa-btn-primary {
+  border-image-source: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") !important;
+  border-image-slice: 18 76 18 84 fill !important;
+  border-image-width: 4px 10px 4px 12px !important;
+  filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 6px var(--cs-glow)) !important;
+  color: #ffffff !important;
+}
+html .application.wh-cog.wh-holo.item .ix :is(.cargo-flags, .wprofile-badge, .wprofile-props, .psy-auto-badge, .tech-sustain-live) {
+  border-color: var(--cs-line) !important;
+  color: var(--cs-ink-hi) !important;
+}
+html .application.wh-cog.wh-holo.item .ix :is(.psy-auto-badge, .tech-sustain-live) {
+  background: color-mix(in srgb, var(--cs-acc) 16%, var(--cs-well)) !important;
+  border-color: color-mix(in srgb, var(--cs-acc) 55%, transparent) !important;
+  color: var(--cs-acc-hi) !important;
 }
 
 /* Кованые чекбоксы Реликвария на листе предмета (скрытые в .cmx-flag не трогаем) */

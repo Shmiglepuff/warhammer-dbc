@@ -270,7 +270,7 @@ html .application.wh-cog-manager .cgm-starter {
   border: 10px solid transparent;
   border-image-source: var(--rt-chat-panel-url);
   border-image-slice: var(--rt-chat-panel-slice, 78) fill;
-  border-image-width: var(--rt-chat-panel-biw, 12px);
+  border-image-width: min(var(--rt-chat-panel-biw, 12px), 12px);
   border-image-repeat: stretch;
   background: color-mix(in srgb, var(--cs-bg-0) 90%, transparent);
 }

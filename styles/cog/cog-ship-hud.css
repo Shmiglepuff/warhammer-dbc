@@ -219,86 +219,86 @@ html.wh-theme-night .whx-bar.whx-ship.whs4 {
   --sh-nav-bar: #8db9ea;
 }
 
-/* Режимы экрана и выбираемые схемы подсветки текста */
-html.wh-mode-amber .whx-bar.whx-ship.whs4,
-html.wh-mode-amber[data-wh-screen-mode="amber"] .whx-bar.whx-ship.whs4 {
+/* Режимы экрана и выбираемые схемы подсветки текста (только тема Империум) */
+html.wh-theme-imperium.wh-mode-amber .whx-bar.whx-ship.whs4,
+html.wh-theme-imperium.wh-mode-amber[data-wh-screen-mode="amber"] .whx-bar.whx-ship.whs4 {
   --sh-shield: #f2be58; --sh-shield-hi: #fff0c4; --sh-shield-glow: rgba(242, 190, 88, 0.55);
   --sh-arc-ok: #e5ac44; --sh-arc-ok-ink: #171004; --sh-grid: rgba(240, 174, 68, 0.2);
   --sh-holo-bg: radial-gradient(circle at 50% 42%, #241908 0%, #0b0703 76%, #050301 100%);
   --sh-fire: #f5c768; --sh-lance: #ffdf96; --sh-nav-bar: #f0ae44; --sh-def-bar: #e27f42;
 }
-html.wh-mode-contrast .whx-bar.whx-ship.whs4,
-html.wh-mode-contrast[data-wh-screen-mode="contrast"] .whx-bar.whx-ship.whs4 {
+html.wh-theme-imperium.wh-mode-contrast .whx-bar.whx-ship.whs4,
+html.wh-theme-imperium.wh-mode-contrast[data-wh-screen-mode="contrast"] .whx-bar.whx-ship.whs4 {
   --sh-shield: #ffffff; --sh-shield-hi: #ffffff; --sh-shield-glow: rgba(255, 255, 255, 0.4);
   --sh-arc-ok: #ffe58f; --sh-arc-ok-ink: #050505; --sh-grid: rgba(255, 255, 255, 0.24);
   --sh-holo-bg: radial-gradient(circle at 50% 42%, #10141c 0%, #030406 80%);
   --sh-fire: #ffe58f; --sh-lance: #ffffff; --sh-nav-bar: #ffffff; --sh-def-bar: #ffe58f;
 }
-html.wh-mode-cyan .whx-bar.whx-ship.whs4,
-html.wh-mode-cyan[data-wh-screen-mode="cyan"] .whx-bar.whx-ship.whs4 {
+html.wh-theme-imperium.wh-mode-cyan .whx-bar.whx-ship.whs4,
+html.wh-theme-imperium.wh-mode-cyan[data-wh-screen-mode="cyan"] .whx-bar.whx-ship.whs4 {
   --sh-shield: #46c8ff; --sh-shield-hi: #cdeeff; --sh-shield-glow: rgba(70, 200, 255, 0.52);
   --sh-arc-ok: #46c8ff; --sh-arc-ok-ink: #04121d; --sh-grid: rgba(70, 200, 255, 0.2);
   --sh-holo-bg: radial-gradient(circle at 50% 42%, #091d2e 0%, #040b14 76%, #02060a 100%);
   --sh-fire: #76d8ff; --sh-lance: #cdeeff; --sh-nav-bar: #46c8ff; --sh-def-bar: #3ea0d6;
 }
-html.wh-mode-darkgreen .whx-bar.whx-ship.whs4,
-html.wh-mode-darkgreen[data-wh-screen-mode="darkgreen"] .whx-bar.whx-ship.whs4 {
+html.wh-theme-imperium.wh-mode-darkgreen .whx-bar.whx-ship.whs4,
+html.wh-theme-imperium.wh-mode-darkgreen[data-wh-screen-mode="darkgreen"] .whx-bar.whx-ship.whs4 {
   --sh-shield: #329958; --sh-shield-hi: #a9dbb8; --sh-shield-glow: rgba(50, 153, 88, 0.46);
   --sh-arc-ok: #329958; --sh-arc-ok-ink: #041209; --sh-grid: rgba(50, 153, 88, 0.2);
   --sh-holo-bg: radial-gradient(circle at 50% 42%, #081e11 0%, #030d07 76%, #020604 100%);
   --sh-fire: #5ab879; --sh-lance: #a9dbb8; --sh-nav-bar: #329958; --sh-def-bar: #2a7e4a;
 }
-html.wh-mode-crimson .whx-bar.whx-ship.whs4,
-html.wh-mode-crimson[data-wh-screen-mode="crimson"] .whx-bar.whx-ship.whs4 {
+html.wh-theme-imperium.wh-mode-crimson .whx-bar.whx-ship.whs4,
+html.wh-theme-imperium.wh-mode-crimson[data-wh-screen-mode="crimson"] .whx-bar.whx-ship.whs4 {
   --sh-shield: #eb4d4b; --sh-shield-hi: #ffd0ce; --sh-shield-glow: rgba(235, 77, 75, 0.52);
   --sh-arc-ok: #eb4d4b; --sh-arc-ok-ink: #1a0405; --sh-grid: rgba(235, 77, 75, 0.2);
   --sh-holo-bg: radial-gradient(circle at 50% 42%, #290a0c 0%, #100405 76%, #070202 100%);
   --sh-fire: #ff7a78; --sh-lance: #ffd0ce; --sh-nav-bar: #eb4d4b; --sh-def-bar: #c43635;
 }
-html.wh-mode-violet .whx-bar.whx-ship.whs4,
-html.wh-mode-violet[data-wh-screen-mode="violet"] .whx-bar.whx-ship.whs4 {
+html.wh-theme-imperium.wh-mode-violet .whx-bar.whx-ship.whs4,
+html.wh-theme-imperium.wh-mode-violet[data-wh-screen-mode="violet"] .whx-bar.whx-ship.whs4 {
   --sh-shield: #b378ff; --sh-shield-hi: #ebd8ff; --sh-shield-glow: rgba(179, 120, 255, 0.52);
   --sh-arc-ok: #b378ff; --sh-arc-ok-ink: #120521; --sh-grid: rgba(179, 120, 255, 0.22);
   --sh-holo-bg: radial-gradient(circle at 50% 42%, #1d0c33 0%, #0a0414 76%, #05020a 100%);
   --sh-fire: #cb9eff; --sh-lance: #ebd8ff; --sh-nav-bar: #b378ff; --sh-def-bar: #9058d6;
 }
-html.wh-mode-pink .whx-bar.whx-ship.whs4,
-html.wh-mode-pink[data-wh-screen-mode="pink"] .whx-bar.whx-ship.whs4 {
+html.wh-theme-imperium.wh-mode-pink .whx-bar.whx-ship.whs4,
+html.wh-theme-imperium.wh-mode-pink[data-wh-screen-mode="pink"] .whx-bar.whx-ship.whs4 {
   --sh-shield: #ff6eb8; --sh-shield-hi: #ffd6eb; --sh-shield-glow: rgba(255, 110, 184, 0.52);
   --sh-arc-ok: #ff6eb8; --sh-arc-ok-ink: #1f0413; --sh-grid: rgba(255, 110, 184, 0.22);
   --sh-holo-bg: radial-gradient(circle at 50% 42%, #330b22 0%, #14040d 76%, #090206 100%);
   --sh-fire: #ff99ce; --sh-lance: #ffd6eb; --sh-nav-bar: #ff6eb8; --sh-def-bar: #d44c92;
 }
-html.wh-mode-blue .whx-bar.whx-ship.whs4,
-html.wh-mode-blue[data-wh-screen-mode="blue"] .whx-bar.whx-ship.whs4 {
+html.wh-theme-imperium.wh-mode-blue .whx-bar.whx-ship.whs4,
+html.wh-theme-imperium.wh-mode-blue[data-wh-screen-mode="blue"] .whx-bar.whx-ship.whs4 {
   --sh-shield: #4d8eff; --sh-shield-hi: #d0e2ff; --sh-shield-glow: rgba(77, 142, 255, 0.52);
   --sh-arc-ok: #4d8eff; --sh-arc-ok-ink: #040d21; --sh-grid: rgba(77, 142, 255, 0.22);
   --sh-holo-bg: radial-gradient(circle at 50% 42%, #0a1836 0%, #040917 76%, #02050c 100%);
   --sh-fire: #7daeff; --sh-lance: #d0e2ff; --sh-nav-bar: #4d8eff; --sh-def-bar: #366fd6;
 }
-html.wh-mode-magenta .whx-bar.whx-ship.whs4,
-html.wh-mode-magenta[data-wh-screen-mode="magenta"] .whx-bar.whx-ship.whs4 {
+html.wh-theme-imperium.wh-mode-magenta .whx-bar.whx-ship.whs4,
+html.wh-theme-imperium.wh-mode-magenta[data-wh-screen-mode="magenta"] .whx-bar.whx-ship.whs4 {
   --sh-shield: #e854e0; --sh-shield-hi: #ffd4fc; --sh-shield-glow: rgba(232, 84, 224, 0.52);
   --sh-arc-ok: #e854e0; --sh-arc-ok-ink: #1d041c; --sh-grid: rgba(232, 84, 224, 0.22);
   --sh-holo-bg: radial-gradient(circle at 50% 42%, #2e0a2e 0%, #120413 76%, #080209 100%);
   --sh-fire: #f588ef; --sh-lance: #ffd4fc; --sh-nav-bar: #e854e0; --sh-def-bar: #bd3bb6;
 }
-html.wh-mode-indigo .whx-bar.whx-ship.whs4,
-html.wh-mode-indigo[data-wh-screen-mode="indigo"] .whx-bar.whx-ship.whs4 {
+html.wh-theme-imperium.wh-mode-indigo .whx-bar.whx-ship.whs4,
+html.wh-theme-imperium.wh-mode-indigo[data-wh-screen-mode="indigo"] .whx-bar.whx-ship.whs4 {
   --sh-shield: #7c7eff; --sh-shield-hi: #d9daff; --sh-shield-glow: rgba(124, 126, 255, 0.52);
   --sh-arc-ok: #7c7eff; --sh-arc-ok-ink: #080821; --sh-grid: rgba(124, 126, 255, 0.22);
   --sh-holo-bg: radial-gradient(circle at 50% 42%, #131338 0%, #070717 76%, #03030c 100%);
   --sh-fire: #a3a5ff; --sh-lance: #d9daff; --sh-nav-bar: #7c7eff; --sh-def-bar: #5e60d6;
 }
-html.wh-mode-teal .whx-bar.whx-ship.whs4,
-html.wh-mode-teal[data-wh-screen-mode="teal"] .whx-bar.whx-ship.whs4 {
+html.wh-theme-imperium.wh-mode-teal .whx-bar.whx-ship.whs4,
+html.wh-theme-imperium.wh-mode-teal[data-wh-screen-mode="teal"] .whx-bar.whx-ship.whs4 {
   --sh-shield: #36e6c4; --sh-shield-hi: #c2fff3; --sh-shield-glow: rgba(54, 230, 196, 0.50);
   --sh-arc-ok: #36e6c4; --sh-arc-ok-ink: #031714; --sh-grid: rgba(54, 230, 196, 0.22);
   --sh-holo-bg: radial-gradient(circle at 50% 42%, #072924 0%, #031210 76%, #010807 100%);
   --sh-fire: #6ef0d7; --sh-lance: #c2fff3; --sh-nav-bar: #36e6c4; --sh-def-bar: #28ba9e;
 }
-html.wh-mode-orange .whx-bar.whx-ship.whs4,
-html.wh-mode-orange[data-wh-screen-mode="orange"] .whx-bar.whx-ship.whs4 {
+html.wh-theme-imperium.wh-mode-orange .whx-bar.whx-ship.whs4,
+html.wh-theme-imperium.wh-mode-orange[data-wh-screen-mode="orange"] .whx-bar.whx-ship.whs4 {
   --sh-shield: #ff7f42; --sh-shield-hi: #ffd6bf; --sh-shield-glow: rgba(255, 127, 66, 0.52);
   --sh-arc-ok: #ff7f42; --sh-arc-ok-ink: #1f0a03; --sh-grid: rgba(255, 127, 66, 0.22);
   --sh-holo-bg: radial-gradient(circle at 50% 42%, #331507 0%, #140803 76%, #080301 100%);

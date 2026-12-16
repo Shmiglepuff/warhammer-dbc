@@ -55,6 +55,11 @@ export class HololithOverlay2D {
     this._hitById = new Map();
     this._labelOrder = [];
     this._dimById = {};
+    this._sysLabelState = new Map();
+    this._areaLabelState = new Map();
+    this._camTrack = null;
+    this._labelAtlasRef = null;
+    this._labelAnimating = false;
     this._visSectors = [];
     this._visSubs = [];
     this._visZones = [];
@@ -300,6 +305,11 @@ export class HololithOverlay2D {
     this._hitById.clear();
     this._labelOrder.length = 0;
     this._dimById = {};
+    this._sysLabelState.clear();
+    this._areaLabelState.clear();
+    this._camTrack = null;
+    this._labelAtlasRef = null;
+    this._labelAnimating = false;
     this._visSectors.length = 0;
     this._visSubs.length = 0;
     this._visZones.length = 0;

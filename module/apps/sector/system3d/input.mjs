@@ -23,10 +23,46 @@ export function wireSystem3DInput(S3D, host, stage, { onFit, onFocusBody }) {
   let lastExitAt = 0;
   let moveRaf = 0;
   let pendingEv = null;
+  let dragRaf = 0;
+  let dragPending = null;
+  let stageRect = null;
+  let stageRectAt = 0;
   let lastCardKey = "";
   let cardW = 190;
   let cardH = 48;
   const card = host.querySelector(".sv-hover");
+
+  const getStageRect = now => {
+    if (!stageRect || now - stageRectAt > 250) {
+      stageRect = stage.getBoundingClientRect();
+      stageRectAt = now;
+    }
+    return stageRect;
+  };
+
+  const flushDragMove = () => {
+    dragRaf = 0;
+    const pend = dragPending;
+    dragPending = null;
+    if (!pend || !S3D.drag) return;
+    const now = performance.now();
+    const dt = Math.max(0.008, (now - S3D.drag.lastAt) / 1000);
+    if (S3D.drag.mode === "orbit") {
+      S3D.cam.orbitByPixels(pend.clientX - S3D.drag.last[0], pend.clientY - S3D.drag.last[1]);
+    } else {
+      S3D.focusBodyId = "";
+      S3D.cam.panByScreenDelta(
+        S3D.drag.last[0] - S3D.drag.rectLeft,
+        S3D.drag.last[1] - S3D.drag.rectTop,
+        pend.clientX - S3D.drag.rectLeft,
+        pend.clientY - S3D.drag.rectTop,
+        dt
+      );
+    }
+    S3D.drag.last = [pend.clientX, pend.clientY];
+    S3D.drag.lastAt = now;
+    S3D._dirty = true;
+  };
 
   const hideCard = () => {
     if (lastCardKey) {
@@ -53,12 +89,13 @@ export function wireSystem3DInput(S3D, host, stage, { onFit, onFocusBody }) {
     if (ev.target.closest(".sv-ctl, .sv3d-quickbar")) return;
     ev.preventDefault();
     ev.stopPropagation();
-    const r = stage.getBoundingClientRect();
+    const r = getStageRect(performance.now());
     if (S3D.focusBodyId && ev.deltaY > 0) {
       S3D.focusBodyId = "";
     }
     const atOuterEdge = !S3D.focusBodyId && ev.deltaY > 0 && S3D.cam.dist >= S3D.cam.maxDist * 0.96;
     S3D.cam.impulseZoom(ev.deltaY, ev.clientX - r.left, ev.clientY - r.top, ev.deltaMode);
+    S3D._dirty = true;
     if (atOuterEdge) {
       outEdgeTicks++;
       const nowAt = performance.now();
@@ -79,12 +116,15 @@ export function wireSystem3DInput(S3D, host, stage, { onFit, onFocusBody }) {
     ev.stopPropagation();
     S3D.cam.stopMomentum();
     const r = stage.getBoundingClientRect();
+    const now = performance.now();
+    stageRect = r;
+    stageRectAt = now;
     S3D.drag = {
       btn: ev.button,
       mode: (ev.button === 2 || ev.shiftKey) ? "orbit" : "pan",
       start: [ev.clientX, ev.clientY],
       last: [ev.clientX, ev.clientY],
-      lastAt: performance.now(),
+      lastAt: now,
       rectLeft: r.left,
       rectTop: r.top,
       moved: false
@@ -99,9 +139,11 @@ export function wireSystem3DInput(S3D, host, stage, { onFit, onFocusBody }) {
     if (!ev || S3D.drag || !stage.isConnected) return;
     const r = stage.getBoundingClientRect();
     const sx = ev.clientX - r.left, sy = ev.clientY - r.top;
+    const prevHover = S3D.hoverId;
     const hit = hitTestSystem3D(S3D, sx, sy);
     S3D.hoverId = hit?.id || "";
     const sysEdActive = editing() && D.sysTool && D.sysTool !== "select";
+    if (prevHover !== S3D.hoverId || sysEdActive) S3D._dirty = true;
     const wp = sysEdActive ? S3D.cam.screenToWorld(sx, sy) : null;
     S3D.hoverWorld = wp ? [wp[0], wp[1]] : null;
     if (sysEdActive) {
@@ -146,22 +188,12 @@ export function wireSystem3DInput(S3D, host, stage, { onFit, onFocusBody }) {
       const dxT = ev.clientX - S3D.drag.start[0], dyT = ev.clientY - S3D.drag.start[1];
       if (!S3D.drag.moved && Math.hypot(dxT, dyT) < 4) return;
       S3D.drag.moved = true;
-      const now = performance.now();
-      const dt = Math.max(0.008, (now - S3D.drag.lastAt) / 1000);
-      if (S3D.drag.mode === "orbit") {
-        S3D.cam.orbitByPixels(ev.clientX - S3D.drag.last[0], ev.clientY - S3D.drag.last[1]);
-      } else {
-        S3D.focusBodyId = "";
-        S3D.cam.panByScreenDelta(
-          S3D.drag.last[0] - S3D.drag.rectLeft,
-          S3D.drag.last[1] - S3D.drag.rectTop,
-          ev.clientX - S3D.drag.rectLeft,
-          ev.clientY - S3D.drag.rectTop,
-          dt
-        );
+      dragPending = { clientX: ev.clientX, clientY: ev.clientY };
+      if (!dragRaf && typeof requestAnimationFrame === "function") {
+        dragRaf = requestAnimationFrame(flushDragMove);
+      } else if (typeof requestAnimationFrame !== "function") {
+        flushDragMove();
       }
-      S3D.drag.last = [ev.clientX, ev.clientY];
-      S3D.drag.lastAt = now;
       return;
     }
     pendingEv = { clientX: ev.clientX, clientY: ev.clientY };
@@ -178,9 +210,25 @@ export function wireSystem3DInput(S3D, host, stage, { onFit, onFocusBody }) {
     hideCard();
   };
 
+  const onPointerCancel = () => {
+    if (dragRaf) { cancelAnimationFrame(dragRaf); dragRaf = 0; }
+    if (moveRaf) { cancelAnimationFrame(moveRaf); moveRaf = 0; }
+    dragPending = null;
+    pendingEv = null;
+    S3D.drag = null;
+    S3D.hoverWorld = null;
+    S3D.hoverId = "";
+    hideCard();
+  };
+
   const onPointerUp = ev => {
     if (!S3D.drag) return;
     ev.stopPropagation();
+    if (dragRaf) {
+      cancelAnimationFrame(dragRaf); dragRaf = 0;
+      flushDragMove();
+    }
+    dragPending = null;
     const dr = S3D.drag;
     S3D.drag = null;
     if (dr.moved) return;
@@ -236,17 +284,21 @@ export function wireSystem3DInput(S3D, host, stage, { onFit, onFocusBody }) {
   stage.addEventListener("pointermove", onPointerMove, { passive: true });
   stage.addEventListener("pointerleave", onPointerLeave);
   stage.addEventListener("pointerup", onPointerUp);
+  stage.addEventListener("pointercancel", onPointerCancel);
   stage.addEventListener("dblclick", onDblClick);
   stage.addEventListener("contextmenu", onContextMenu);
 
   return () => {
+    if (dragRaf) { cancelAnimationFrame(dragRaf); dragRaf = 0; }
     if (moveRaf) { cancelAnimationFrame(moveRaf); moveRaf = 0; }
+    dragPending = null;
     pendingEv = null;
     stage.removeEventListener("wheel", onWheel);
     stage.removeEventListener("pointerdown", onPointerDown);
     stage.removeEventListener("pointermove", onPointerMove);
     stage.removeEventListener("pointerleave", onPointerLeave);
     stage.removeEventListener("pointerup", onPointerUp);
+    stage.removeEventListener("pointercancel", onPointerCancel);
     stage.removeEventListener("dblclick", onDblClick);
     stage.removeEventListener("contextmenu", onContextMenu);
   };

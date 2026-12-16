@@ -14,25 +14,25 @@
 /* ── Семантическая левая полоса исхода на карточке (побеждает общий border в cogitator-hardware.css) ── */
 #chat .chat-log .chat-message .wh-roll-result.cc.is-ok,
 #chat-notifications .chat-message .wh-roll-result.cc.is-ok,
-.chat-popout .chat-message .wh-roll-result.cc.is-ok,
+:is(.chat-popout, #chat-popout) .chat-message .wh-roll-result.cc.is-ok,
 .chat-message .wh-roll-result.cc.is-ok {
   border-left: 3px solid var(--wh-ok, #5ee39a) !important;
 }
 #chat .chat-log .chat-message .wh-roll-result.cc.is-fail,
 #chat-notifications .chat-message .wh-roll-result.cc.is-fail,
-.chat-popout .chat-message .wh-roll-result.cc.is-fail,
+:is(.chat-popout, #chat-popout) .chat-message .wh-roll-result.cc.is-fail,
 .chat-message .wh-roll-result.cc.is-fail {
   border-left: 3px solid var(--wh-fail, #ff6b6b) !important;
 }
 #chat .chat-log .chat-message .wh-roll-result.cc.is-warn,
 #chat-notifications .chat-message .wh-roll-result.cc.is-warn,
-.chat-popout .chat-message .wh-roll-result.cc.is-warn,
+:is(.chat-popout, #chat-popout) .chat-message .wh-roll-result.cc.is-warn,
 .chat-message .wh-roll-result.cc.is-warn {
   border-left: 3px solid var(--wh-warn, #f2b84b) !important;
 }
 #chat .chat-log .chat-message .wh-roll-result.cc.is-crit,
 #chat-notifications .chat-message .wh-roll-result.cc.is-crit,
-.chat-popout .chat-message .wh-roll-result.cc.is-crit,
+:is(.chat-popout, #chat-popout) .chat-message .wh-roll-result.cc.is-crit,
 .chat-message .wh-roll-result.cc.is-crit {
   border-left: 3px solid var(--wh-crit, #ffd978) !important;
   border-top-color: color-mix(in srgb, var(--wh-crit, #ffd978) 82%, var(--rt-rim, #b69049)) !important;
@@ -43,7 +43,7 @@
 }
 #chat .chat-log .chat-message .wh-roll-result.cc.is-fumble,
 #chat-notifications .chat-message .wh-roll-result.cc.is-fumble,
-.chat-popout .chat-message .wh-roll-result.cc.is-fumble,
+:is(.chat-popout, #chat-popout) .chat-message .wh-roll-result.cc.is-fumble,
 .chat-message .wh-roll-result.cc.is-fumble {
   border-left: 3px solid var(--wh-fumble, #ff3e4d) !important;
   border-top-color: var(--wh-fumble, #ff3e4d) !important;

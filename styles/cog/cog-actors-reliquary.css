@@ -12,6 +12,20 @@
    1. ОБЩИЙ КАРКАС ОКНА ДЛЯ ВСЕХ 5 ЧАРЛИСТОВ (7-темная рама + соборный фон)
    ═══════════════════════════════════════════════════════════════════════════ */
 html .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) {
+  --cog-phos:      var(--cs-ink);
+  --cog-phos-hi:   var(--cs-ink-hi);
+  --cog-phos-mid:  var(--cs-acc);
+  --cog-phos-dim:  var(--cs-muted);
+  --cog-brass-0:   color-mix(in srgb, var(--cs-rim) 45%, #000);
+  --cog-brass-1:   var(--cs-rim);
+  --cog-brass-2:   var(--cs-rim);
+  --cog-brass-3:   var(--cs-rim-hi);
+  --cg:            var(--cs-acc);
+  --cg-dim:        var(--cs-rim);
+  --cg-line:       var(--cs-line);
+  --wh-parchment2: color-mix(in srgb, var(--cs-bg-1) 82%, transparent);
+  --wh-parchment3: color-mix(in srgb, var(--cs-bg-0) 86%, transparent);
+  --wh-xp-current: var(--cs-acc);
   background: var(--cs-bg-0) !important;
   border: 11px solid transparent !important;
   border-radius: 3px !important;
@@ -551,7 +565,7 @@ html .application.wh-cog.vehicle .sheet-body :is(.vhx-arm, .vhx-num) input[type=
 html .application.wh-cog:is(.vehicle, .star-system) :is(
   button.shx-hbtn, a.shx-hbtn, a.ssx-tg, .vhx-action-btn, .veh-fire-btn,
   .veh-fire-weapon.shx-fire, .veh-sanity-btn, .ss-star-toggle, .body-reveal,
-  .shx-fire, .shx-btn
+  .shx-fire, .shx-btn, .shx-act, button.vhx-avail-pill, .vhx-ds-res button
 ) {
   display: inline-flex !important;
   align-items: center !important;
@@ -592,10 +606,33 @@ html .application.wh-cog.star-system :is(.ss-star-toggle, .body-reveal) {
 html .application.wh-cog:is(.vehicle, .star-system) :is(
   button.shx-hbtn, a.shx-hbtn, a.ssx-tg, .vhx-action-btn, .veh-fire-btn,
   .veh-fire-weapon.shx-fire, .veh-sanity-btn, .ss-star-toggle, .body-reveal,
-  .shx-fire, .shx-btn
+  .shx-fire, .shx-btn, .shx-act, button.vhx-avail-pill, .vhx-ds-res button
 ):hover {
   color: #ffffff !important;
   filter: brightness(1.22) drop-shadow(0 0 6px var(--cs-glow));
+}
+/* Активные состояния GM-переключателей Звёздной Системы и общих блоков Техники */
+html .application.wh-cog.star-system a.ssx-tg.on,
+html .application.wh-cog.star-system a.ssx-tg.gold.on {
+  border-image-source: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") !important;
+  border-image-slice: 18 76 18 84 fill !important;
+  border-image-width: 4px 10px 4px 12px !important;
+  filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 6px var(--cs-glow)) !important;
+  color: #ffffff !important;
+}
+html .application.wh-cog.vehicle :is(.shx-char, .shx-officer, .shx-ref, .vhx-ds-item, .vhx-fx-chip) {
+  border-color: var(--cs-line) !important;
+  background: color-mix(in srgb, var(--cs-bg-1) 76%, var(--cs-bg-0)) !important;
+  color: var(--cs-ink) !important;
+}
+html .application.wh-cog.vehicle :is(.shx-char b, .shx-ref > summary, .vhx-subsec-h, .vhx-lore-view) {
+  color: var(--cs-ink-hi) !important;
+  text-shadow: none !important;
+}
+html .application.wh-cog.vehicle .vhx-lore-view { font-family: var(--cs-f-body) !important; }
+html .application.wh-cog.vehicle :is(.shx-officer-slot, .ship-officer-empty, .shx-ref-text, .shx-gun-props, .shx-empty, .shx-hintline) {
+  border-color: var(--cs-line) !important;
+  color: var(--cs-muted) !important;
 }
 /* Техника: исправление <details> аккордеонов + реликвийная унификация узлов (.vhx-*) */
 html .application.wh-cog.vehicle details.veh-accordion.veh-gear-row,
@@ -1016,11 +1053,30 @@ html .application.wh-cog.horde .hx-panel-h {
   font-family: var(--cs-f-title) !important;
   color: var(--cs-ink-hi) !important;
 }
+html .application.wh-cog.horde .hx-panel-h > span {
+  font-family: var(--cs-f-title) !important;
+  color: var(--cs-ink-hi) !important;
+}
 html .application.wh-cog.horde .hx-wrow,
 html .application.wh-cog.horde .hx-trow,
 html .application.wh-cog.horde .hx-th {
   border: 1px solid color-mix(in srgb, var(--cs-rim) 28%, transparent) !important;
   background: color-mix(in srgb, var(--cs-bg-1) 72%, #000) !important;
+}
+html .application.wh-cog.horde .hx-wrow:hover,
+html .application.wh-cog.horde .hx-trow:hover {
+  border-color: var(--cs-rim-hi) !important;
+  background: color-mix(in srgb, var(--cs-rim) 14%, var(--cs-bg-1)) !important;
+}
+html .application.wh-cog.horde .hx-th.on {
+  border-color: var(--wh-warn, #f2b84b) !important;
+  background: color-mix(in srgb, var(--wh-warn, #f2b84b) 20%, var(--cs-bg-0)) !important;
+  color: #ffe8b0 !important;
+}
+html .application.wh-cog.horde .hx-th.hx-th-red.on {
+  border-color: var(--wh-fail, #ff6b6b) !important;
+  background: color-mix(in srgb, var(--wh-fail, #ff6b6b) 24%, var(--cs-bg-0)) !important;
+  color: #ffd0cc !important;
 }
 html .application.wh-cog.horde textarea.hx-text {
   border: 5px solid transparent !important;

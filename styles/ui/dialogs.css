@@ -428,7 +428,13 @@
 /* Перекрестие вместо курсора над канвасом. Одной строкой намеренно: перенос
    внутри url() утащил бы отступы в саму картинку. «16 16» — остриё по центру. */
 body.wh-aiming #board, body.wh-aiming canvas {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><circle cx='16' cy='16' r='9' fill='none' stroke='%234dffa6' stroke-width='2'/><circle cx='16' cy='16' r='1.5' fill='%234dffa6'/><path d='M16 0v7M16 25v7M0 16h7M25 16h7' stroke='%234dffa6' stroke-width='2'/></svg>") 16 16, crosshair !important;
+  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><circle cx='16' cy='16' r='9' fill='none' stroke='%23e8ca82' stroke-width='2'/><circle cx='16' cy='16' r='1.5' fill='%23e8ca82'/><path d='M16 0v7M16 25v7M0 16h7M25 16h7' stroke='%23e8ca82' stroke-width='2'/></svg>") 16 16, crosshair !important;
+}
+html.wh-theme-chaos body.wh-aiming #board, html.wh-theme-chaos body.wh-aiming canvas {
+  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><circle cx='16' cy='16' r='9' fill='none' stroke='%23e63b2e' stroke-width='2'/><circle cx='16' cy='16' r='1.5' fill='%23e63b2e'/><path d='M16 0v7M16 25v7M0 16h7M25 16h7' stroke='%23e63b2e' stroke-width='2'/></svg>") 16 16, crosshair !important;
+}
+html.wh-theme-night body.wh-aiming #board, html.wh-theme-night body.wh-aiming canvas {
+  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><circle cx='16' cy='16' r='9' fill='none' stroke='%2394cbff' stroke-width='2'/><circle cx='16' cy='16' r='1.5' fill='%23d62f3a'/><path d='M16 0v7M16 25v7M0 16h7M25 16h7' stroke='%2394cbff' stroke-width='2'/></svg>") 16 16, crosshair !important;
 }
 
 #wh-aim-hint {
@@ -1234,36 +1240,36 @@ body.wh-aiming #board, body.wh-aiming canvas {
 .wh-elite-picker .ep-tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 11px 12px 8px; }
 .wh-elite-picker .ep-tools input, .wh-elite-picker .ep-tools select, .wh-elite-picker .ep-custom input {
   width: 100%; height: 32px; min-width: 0; margin: 0; padding: 5px 9px;
-  border: 1px solid var(--c-354a3c); border-radius: 0; outline: none;
-  background: rgba(var(--cr-030a06), 0.78); color: var(--c-d4e2d7); font-size: calc(12px + var(--wfz, 0px)); box-shadow: inset 0 1px 8px rgba(0, 0, 0, 0.32);
+  border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.34)); border-radius: 2px; outline: none;
+  background-color: var(--cs-well, rgba(4, 7, 7, 0.84)); color: var(--cs-ink-hi, #f6edd6); font-size: calc(12px + var(--wfz, 0px)); box-shadow: inset 0 1px 8px rgba(0, 0, 0, 0.42);
 }
-.wh-elite-picker .ep-tools select { height: 29px; color: var(--c-aebfb2); cursor: pointer; }
-.wh-elite-picker .ep-tools input:focus, .wh-elite-picker .ep-tools select:focus, .wh-elite-picker .ep-custom input:focus { border-color: var(--ep-gold); }
+.wh-elite-picker .ep-tools select { height: 29px; color: var(--cs-ink, #e2d7be); cursor: pointer; }
+.wh-elite-picker .ep-tools input:focus, .wh-elite-picker .ep-tools select:focus, .wh-elite-picker .ep-custom input:focus { border-color: var(--cs-rim-hi, var(--ep-gold)); }
 .wh-elite-picker .ep-result-line {
-  display: flex; justify-content: space-between; padding: 0 14px 7px; color: var(--c-6f8275);
-  font: calc(9.5px + var(--wfz, 0px))/1.2 var(--wf-data, Consolas, monospace); letter-spacing: .09em; text-transform: uppercase;
+  display: flex; justify-content: space-between; padding: 0 14px 7px; color: var(--cs-muted, #92a99c);
+  font: calc(9.5px + var(--wfz, 0px))/1.2 var(--cs-f-num, var(--wf-data, sans-serif)); letter-spacing: .09em; text-transform: uppercase;
 }
-.wh-elite-picker .ep-result-line b { color: var(--ep-gold); font-weight: 400; }
-.wh-elite-picker .ep-list { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; padding: 0 8px 12px; scrollbar-color: var(--c-645738) var(--c-0a100c); scrollbar-width: thin; contain: layout style; overscroll-behavior: contain; }
+.wh-elite-picker .ep-result-line b { color: var(--cs-rim-hi, var(--ep-gold)); font-weight: 400; }
+.wh-elite-picker .ep-list { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; padding: 0 8px 12px; scrollbar-color: color-mix(in srgb, var(--cs-rim, #c49c4e) 55%, transparent) transparent; scrollbar-width: thin; contain: layout style; overscroll-behavior: contain; }
 .wh-elite-picker .ep-group { margin: 0 0 10px; }
 .wh-elite-picker .ep-group > header {
   display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 7px 7px 6px;
-  color: var(--ep-gold); border-bottom: 1px solid var(--ep-line);
+  color: var(--cs-rim-hi, var(--ep-gold)); border-bottom: 1px solid var(--cs-line, var(--ep-line));
 }
-.wh-elite-picker .ep-group > header b { font-size: calc(10px + var(--wfz, 0px)); letter-spacing: .1em; text-transform: uppercase; }
-.wh-elite-picker .ep-group > header span { font: calc(10px + var(--wfz, 0px)) var(--wf-data, Consolas, monospace); }
-.wh-elite-picker .ep-group > header small { grid-column: 1 / -1; color: var(--c-6f8174); font-size: calc(9.5px + var(--wfz, 0px)); }
+.wh-elite-picker .ep-group > header b { font-size: calc(10px + var(--wfz, 0px)); font-family: var(--cs-f-title, serif); letter-spacing: .1em; text-transform: uppercase; }
+.wh-elite-picker .ep-group > header span { font: calc(10px + var(--wfz, 0px)) var(--cs-f-num, var(--wf-data, sans-serif)); }
+.wh-elite-picker .ep-group > header small { grid-column: 1 / -1; color: var(--cs-muted, #92a99c); font-size: calc(9.5px + var(--wfz, 0px)); }
 .wh-elite-picker .ep-group-items { display: flex; flex-direction: column; gap: 3px; padding-top: 4px; }
 .wh-elite-picker .ep-item {
   position: relative; display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; align-items: center; gap: 9px;
   width: 100%; height: auto; min-height: 60px; margin: 0; padding: 7px 8px; cursor: pointer; text-align: left;
-  color: var(--c-c9d8cd); background: rgba(var(--cr-131e17), 0.48); border: 1px solid transparent; border-left-color: var(--c-2a3a2f); border-radius: 0;
+  color: var(--cs-ink, #e2d7be); background: color-mix(in srgb, var(--cs-bg-1, #0c1210) 64%, transparent); border: 1px solid transparent; border-left-color: var(--cs-line, rgba(196, 156, 78, 0.34)); border-radius: 2px;
   box-shadow: none; transition: background .12s, border-color .12s;
   content-visibility: auto; contain-intrinsic-size: auto 60px;
 }
-.wh-elite-picker .ep-item:hover { background: rgba(var(--cr-505e3c), 0.2); border-color: var(--c-635a3d); }
-.wh-elite-picker .ep-item.selected { background: linear-gradient(90deg, rgba(var(--cr-c7aa6b), 0.17), rgba(var(--cr-273324), 0.45)); border-color: var(--ep-gold-dim); border-left-color: var(--ep-gold-hi); }
-.wh-elite-picker .ep-item.ready:not(.selected) { border-left-color: var(--c-467557); }
+.wh-elite-picker .ep-item:hover { background: color-mix(in srgb, var(--cs-rim, #c49c4e) 14%, var(--cs-bg-1, #0c1210)); border-color: color-mix(in srgb, var(--cs-rim, #c49c4e) 55%, transparent); }
+.wh-elite-picker .ep-item.selected { background: linear-gradient(90deg, color-mix(in srgb, var(--cs-rim, #c49c4e) 22%, transparent), color-mix(in srgb, var(--cs-bg-1, #0c1210) 72%, transparent)); border-color: var(--cs-rim, var(--ep-gold-dim)); border-left-color: var(--cs-rim-hi, var(--ep-gold-hi)); }
+.wh-elite-picker .ep-item.ready:not(.selected) { border-left-color: var(--wh-ok, #5ee39a); }
 .wh-elite-picker .ep-item.rest { opacity: 0.74; }
 .wh-elite-picker .ep-item.on .ep-state { color: var(--ep-gold-hi); }
 .wh-elite-picker .ep-sigil {
@@ -2219,7 +2225,7 @@ html.wh-theme-night .warhammer-dbc .wh-setup-frame h1 { color: #efe6d2; }
 .warhammer-dbc .wh-setup-primary:hover,
 .warhammer-dbc .wh-setup-primary.char-wizard-btn:hover {
   filter: brightness(1.1);
-  box-shadow: inset 0 1px 0 rgba(255, 250, 224, 0.8), 0 0 20px rgba(77, 255, 166, 0.32), 0 6px 18px rgba(0, 0, 0, 0.8);
+  box-shadow: inset 0 1px 0 rgba(255, 250, 224, 0.8), 0 0 20px var(--cs-glow, var(--rt-acc-glow, rgba(91, 240, 168, 0.32))), 0 6px 18px rgba(0, 0, 0, 0.8);
 }
 
 html.wh-theme-chaos .warhammer-dbc .wh-setup-primary,

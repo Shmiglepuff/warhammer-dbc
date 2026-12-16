@@ -28,7 +28,7 @@ import {
 import { renderSystemEditorPanel } from "./system-editor.mjs";
 import {
   SECTOR_MODEL_IDS, readExplicitSectorModelFlag,
-  resolveSectorModelId, resolveBodySectorModelId, sectorModelUrl
+  resolveSectorModelId, resolveBodySectorModelId, sectorModelUrl, sectorModelPreviewUrl
 } from "./sector-models.mjs";
 import { resolveDiverseBodySpec, resolveGlbModelUrl } from "./system3d/specs.mjs";
 
@@ -97,6 +97,8 @@ export function renderInspector(ctx) {
       const hasSphereHero = !maskedBody && ["planet", "moon", "gasGiant", "star"].includes(bt);
       const bodyModelId = !maskedBody ? resolveBodySectorModelId(b) : null;
       let heroGlbUrl = bodyModelId ? sectorModelUrl(bodyModelId) : "";
+      const heroGlbLodUrl = bodyModelId ? sectorModelUrl(bodyModelId, { lod: true }) : "";
+      const heroPreviewUrl = bodyModelId ? sectorModelPreviewUrl(bodyModelId) : "";
       if (!maskedBody && !heroGlbUrl && !hasSphereHero && ["station", "derelict", "warpGate", "anomaly", "asteroidCluster"].includes(bt)) {
         const divSpec = resolveDiverseBodySpec(b, 0, 1);
         heroGlbUrl = resolveGlbModelUrl(divSpec.kind, divSpec.variantIdx) || "";
@@ -105,7 +107,7 @@ export function renderInspector(ctx) {
         ? renderPlanetHero3D({
           id: b.id, name: b.name, bodyType: bt, starClass: b.system.starClass,
           worldClass: b.system.worldClass, climate: b.system.climate, description: b.system.description
-        }, { asStar: bt === "star", glbUrl: heroGlbUrl })
+        }, { asStar: bt === "star", glbUrl: heroGlbUrl, glbLodUrl: heroGlbLodUrl, previewUrl: heroPreviewUrl })
         : "";
       const heroHtml = heroInnerHtml ? `<div class="dx-body-hero">${heroInnerHtml}</div>` : "";
       return sysEdHtml + heroHtml + bodyDossierHTML(b, {
@@ -318,7 +320,9 @@ function inspSystem(s, ctx) {
     lost: eraSt.lost,
     refCode: `REF // ${String(s.id || "SYS").slice(0, 6).toUpperCase()}`,
     caption: heroBody ? `Главный мир: ${heroBody.name}` : "",
-    glbUrl: sysModelId ? sectorModelUrl(sysModelId) : ""
+    glbUrl: sysModelId ? sectorModelUrl(sysModelId) : "",
+    glbLodUrl: sysModelId ? sectorModelUrl(sysModelId, { lod: true }) : "",
+    previewUrl: sysModelId ? sectorModelPreviewUrl(sysModelId) : ""
   }) + renderClearanceBar();
   const metaHtml = renderMetaGrid([
     { label: "Субсектор", value: s.region || "Вне субсектора" },

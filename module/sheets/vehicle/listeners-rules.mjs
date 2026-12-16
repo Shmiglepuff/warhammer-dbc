@@ -21,7 +21,7 @@ const TRAIT_GROUP_LABELS = {
 
 async function postVehicleCard(actor, { icon = "fa-scroll", subtitle = "", title = "", chips = [], body = "" }) {
   const chipHtml = chips.length
-    ? `<div class="veh-chat-chips" style="display:flex;flex-wrap:wrap;gap:4px;margin:4px 0;">${chips.map(c => `<span style="padding:1px 6px;border:1px solid rgba(184,146,74,0.45);font-size:0.82em;">${esc(c)}</span>`).join("")}</div>`
+    ? `<div class="veh-chat-chips" style="display:flex;flex-wrap:wrap;gap:4px;margin:4px 0;">${chips.map(c => `<span style="padding:1px 6px;border:1px solid var(--cs-line, rgba(196,156,78,0.34));font-size:0.82em;">${esc(c)}</span>`).join("")}</div>`
     : "";
   const bodyHtml = body
     ? `<div class="roll-threshold" style="white-space:pre-wrap;line-height:1.45;">${esc(body)}</div>`

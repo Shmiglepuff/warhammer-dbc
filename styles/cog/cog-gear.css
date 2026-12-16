@@ -98,9 +98,9 @@
   font-family: var(--cog-font-label); font-size: calc(10px + var(--wfz, 0px));
 }
 .wh-cog.wh-cog.wh-holo .gear-cog .implant-toggle-install-btn.is-installed {
-  border-color: var(--cog-phos);
-  color: var(--cog-phos);
-  background: rgba(var(--cr-4dffa6), 0.14);
+  border-color: var(--cs-acc, var(--cog-phos));
+  color: var(--cs-acc-hi, var(--cog-phos-hi));
+  background: color-mix(in srgb, var(--cs-acc, #5bf0a8) 16%, var(--cs-well, #050907));
 }
 .wh-cog.wh-cog.wh-holo .gear-cog .implant-toggle-install-btn.is-stowed {
   border-color: var(--rt-line, rgba(182, 144, 73, 0.34));

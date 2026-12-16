@@ -189,17 +189,17 @@ html.wh-theme-night .whx-bar {
   --hud-btn-rim: rgba(98, 118, 148, 0.36);
 }
 
-/* ── Режимы экрана и выбираемые схемы подсветки текста ── */
-html.wh-mode-amber .whx-bar,
-html.wh-mode-amber[data-wh-screen-mode="amber"] .whx-bar {
+/* ── Режимы экрана и выбираемые схемы подсветки текста (только тема Империум) ── */
+html.wh-theme-imperium.wh-mode-amber .whx-bar,
+html.wh-theme-imperium.wh-mode-amber[data-wh-screen-mode="amber"] .whx-bar {
   --phos: #f0ae44; --phos-hi: #ffe6b3; --phos-mid: #dec084; --phos-dim: #b59258;
   --cyan: #f0ae44; --amber: #f5c768;
   --hud-ink-hi: #fff2d4; --hud-ink: #ebd5a6; --hud-label: #deb262; --hud-muted: #ad8d57;
   --hud-ranged: #f0ae44; --hud-melee: #f5c768; --hud-hp-ok: #f0ae44; --hud-num: #fff3d6;
   --hud-glow: rgba(240, 174, 68, 0.42);
 }
-html.wh-mode-contrast .whx-bar,
-html.wh-mode-contrast[data-wh-screen-mode="contrast"] .whx-bar {
+html.wh-theme-imperium.wh-mode-contrast .whx-bar,
+html.wh-theme-imperium.wh-mode-contrast[data-wh-screen-mode="contrast"] .whx-bar {
   --brass: #e5c678; --brass-hi: #fff1c2; --brass-lo: #8f773e;
   --phos: #ffffff; --phos-hi: #ffffff; --phos-mid: #eef2f6; --phos-dim: #d5dce2;
   --cyan: #ffffff; --amber: #ffe58f;
@@ -208,80 +208,80 @@ html.wh-mode-contrast[data-wh-screen-mode="contrast"] .whx-bar {
   --hud-glow: rgba(255, 255, 255, 0.28);
   --hud-line: rgba(232, 202, 130, 0.62); --hud-ink-bg: #020304;
 }
-html.wh-mode-cyan .whx-bar,
-html.wh-mode-cyan[data-wh-screen-mode="cyan"] .whx-bar {
+html.wh-theme-imperium.wh-mode-cyan .whx-bar,
+html.wh-theme-imperium.wh-mode-cyan[data-wh-screen-mode="cyan"] .whx-bar {
   --phos: #46c8ff; --phos-hi: #cdeeff; --phos-mid: #8fd6f5; --phos-dim: #689cb8;
   --cyan: #46c8ff; --amber: #82dcff;
   --hud-ink-hi: #e2f6ff; --hud-ink: #c6e4f2; --hud-label: #74d4ff; --hud-muted: #769fb5;
   --hud-ranged: #46c8ff; --hud-melee: #82dcff; --hud-hp-ok: #46c8ff; --hud-num: #e6f7ff;
   --hud-glow: rgba(70, 200, 255, 0.42);
 }
-html.wh-mode-darkgreen .whx-bar,
-html.wh-mode-darkgreen[data-wh-screen-mode="darkgreen"] .whx-bar {
+html.wh-theme-imperium.wh-mode-darkgreen .whx-bar,
+html.wh-theme-imperium.wh-mode-darkgreen[data-wh-screen-mode="darkgreen"] .whx-bar {
   --phos: #329958; --phos-hi: #a9dbb8; --phos-mid: #74b388; --phos-dim: #548263;
   --cyan: #3da865; --amber: #82c496;
   --hud-ink-hi: #d4f0dc; --hud-ink: #b2d4bc; --hud-label: #58b878; --hud-muted: #658f73;
   --hud-ranged: #3da865; --hud-melee: #6ec489; --hud-hp-ok: #329958; --hud-num: #daf2e1;
   --hud-glow: rgba(50, 153, 88, 0.38);
 }
-html.wh-mode-crimson .whx-bar,
-html.wh-mode-crimson[data-wh-screen-mode="crimson"] .whx-bar {
+html.wh-theme-imperium.wh-mode-crimson .whx-bar,
+html.wh-theme-imperium.wh-mode-crimson[data-wh-screen-mode="crimson"] .whx-bar {
   --phos: #eb4d4b; --phos-hi: #ffd0ce; --phos-mid: #e09290; --phos-dim: #b06c6b;
   --cyan: #f26866; --amber: #ff9c99;
   --hud-ink-hi: #ffe3e2; --hud-ink: #ebc7c5; --hud-label: #f27472; --hud-muted: #b57b79;
   --hud-ranged: #eb4d4b; --hud-melee: #ff8e8c; --hud-hp-ok: #eb4d4b; --hud-num: #ffe8e7;
   --hud-glow: rgba(235, 77, 75, 0.44);
 }
-html.wh-mode-violet .whx-bar,
-html.wh-mode-violet[data-wh-screen-mode="violet"] .whx-bar {
+html.wh-theme-imperium.wh-mode-violet .whx-bar,
+html.wh-theme-imperium.wh-mode-violet[data-wh-screen-mode="violet"] .whx-bar {
   --phos: #b378ff; --phos-hi: #ebd8ff; --phos-mid: #c9a6f5; --phos-dim: #9275ba;
   --cyan: #c492ff; --amber: #d8b5ff;
   --hud-ink-hi: #f2e6ff; --hud-ink: #dac7f2; --hud-label: #c492ff; --hud-muted: #987eb8;
   --hud-ranged: #b378ff; --hud-melee: #d4adff; --hud-hp-ok: #b378ff; --hud-num: #f5ebff;
   --hud-glow: rgba(179, 120, 255, 0.44);
 }
-html.wh-mode-pink .whx-bar,
-html.wh-mode-pink[data-wh-screen-mode="pink"] .whx-bar {
+html.wh-theme-imperium.wh-mode-pink .whx-bar,
+html.wh-theme-imperium.wh-mode-pink[data-wh-screen-mode="pink"] .whx-bar {
   --phos: #ff6eb8; --phos-hi: #ffd6eb; --phos-mid: #f09bc6; --phos-dim: #ba7097;
   --cyan: #ff8cc8; --amber: #ffb5dc;
   --hud-ink-hi: #ffe6f3; --hud-ink: #f0c9de; --hud-label: #ff8cc8; --hud-muted: #bd7c9f;
   --hud-ranged: #ff6eb8; --hud-melee: #ff9ed0; --hud-hp-ok: #ff6eb8; --hud-num: #ffedf7;
   --hud-glow: rgba(255, 110, 184, 0.44);
 }
-html.wh-mode-blue .whx-bar,
-html.wh-mode-blue[data-wh-screen-mode="blue"] .whx-bar {
+html.wh-theme-imperium.wh-mode-blue .whx-bar,
+html.wh-theme-imperium.wh-mode-blue[data-wh-screen-mode="blue"] .whx-bar {
   --phos: #4d8eff; --phos-hi: #d0e2ff; --phos-mid: #8cb4f5; --phos-dim: #6586ba;
   --cyan: #6ea4ff; --amber: #9cc2ff;
   --hud-ink-hi: #e6f0ff; --hud-ink: #c7d9f5; --hud-label: #78abff; --hud-muted: #7492bf;
   --hud-ranged: #4d8eff; --hud-melee: #8cb7ff; --hud-hp-ok: #4d8eff; --hud-num: #edf4ff;
   --hud-glow: rgba(77, 142, 255, 0.44);
 }
-html.wh-mode-magenta .whx-bar,
-html.wh-mode-magenta[data-wh-screen-mode="magenta"] .whx-bar {
+html.wh-theme-imperium.wh-mode-magenta .whx-bar,
+html.wh-theme-imperium.wh-mode-magenta[data-wh-screen-mode="magenta"] .whx-bar {
   --phos: #e854e0; --phos-hi: #ffd4fc; --phos-mid: #e092dc; --phos-dim: #b06aad;
   --cyan: #f076ea; --amber: #f7a6f3;
   --hud-ink-hi: #ffe8fe; --hud-ink: #edc9eb; --hud-label: #f076ea; --hud-muted: #b378b0;
   --hud-ranged: #e854e0; --hud-melee: #f594f0; --hud-hp-ok: #e854e0; --hud-num: #fff0fe;
   --hud-glow: rgba(232, 84, 224, 0.44);
 }
-html.wh-mode-indigo .whx-bar,
-html.wh-mode-indigo[data-wh-screen-mode="indigo"] .whx-bar {
+html.wh-theme-imperium.wh-mode-indigo .whx-bar,
+html.wh-theme-imperium.wh-mode-indigo[data-wh-screen-mode="indigo"] .whx-bar {
   --phos: #7c7eff; --phos-hi: #d9daff; --phos-mid: #a6a8f5; --phos-dim: #7779ba;
   --cyan: #9496ff; --amber: #b8baff;
   --hud-ink-hi: #ebebff; --hud-ink: #cfd0f5; --hud-label: #999bff; --hud-muted: #8284bd;
   --hud-ranged: #7c7eff; --hud-melee: #abacff; --hud-hp-ok: #7c7eff; --hud-num: #f0f0ff;
   --hud-glow: rgba(124, 126, 255, 0.44);
 }
-html.wh-mode-teal .whx-bar,
-html.wh-mode-teal[data-wh-screen-mode="teal"] .whx-bar {
+html.wh-theme-imperium.wh-mode-teal .whx-bar,
+html.wh-theme-imperium.wh-mode-teal[data-wh-screen-mode="teal"] .whx-bar {
   --phos: #36e6c4; --phos-hi: #c2fff3; --phos-mid: #7edec9; --phos-dim: #57a696;
   --cyan: #52edd0; --amber: #8cf5e1;
   --hud-ink-hi: #e0fff9; --hud-ink: #c0ebe3; --hud-label: #58edd1; --hud-muted: #69aba0;
   --hud-ranged: #36e6c4; --hud-melee: #7cf2dc; --hud-hp-ok: #36e6c4; --hud-num: #e8fffa;
   --hud-glow: rgba(54, 230, 196, 0.42);
 }
-html.wh-mode-orange .whx-bar,
-html.wh-mode-orange[data-wh-screen-mode="orange"] .whx-bar {
+html.wh-theme-imperium.wh-mode-orange .whx-bar,
+html.wh-theme-imperium.wh-mode-orange[data-wh-screen-mode="orange"] .whx-bar {
   --phos: #ff7f42; --phos-hi: #ffd6bf; --phos-mid: #f0a781; --phos-dim: #ba7c5c;
   --cyan: #ff9763; --amber: #ffba94;
   --hud-ink-hi: #ffece0; --hud-ink: #f0d2c0; --hud-label: #ff9b69; --hud-muted: #bd886d;

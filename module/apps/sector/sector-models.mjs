@@ -166,6 +166,18 @@ export function sectorModelUrl(id, { lod = false } = {}) {
   return `/${rel}`;
 }
 
+/** Возвращает URL пререндеренного прозрачного WebP-превью 3D-модели сектора (28–116 КБ) или null. */
+export function sectorModelPreviewUrl(id) {
+  const spec = id ? SECTOR_MODEL_IDS[id] : null;
+  if (!spec) return null;
+  const webpFile = spec.file.replace(/\.glb$/i, ".webp");
+  const rel = `${SECTOR_MODELS_DIR}/previews/${webpFile}`;
+  if (typeof globalThis.foundry?.utils?.getRoute === "function") {
+    return globalThis.foundry.utils.getRoute(rel);
+  }
+  return `/${rel}`;
+}
+
 /** Извлекает явный флаг `flags.warhammer-dbc.sectorModel` из объекта системы / актёра или самого тела (не проваливаясь в Item.actor). */
 export function readExplicitSectorModelFlag(s, { unwrapActor = true } = {}) {
   if (!s || typeof s !== "object") return "";

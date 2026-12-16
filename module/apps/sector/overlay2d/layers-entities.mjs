@@ -15,6 +15,111 @@ import {
 const _pA = { x: 0, y: 0, depth: 0, ndcZ: 0, visible: false, scale: 0 };
 const _pB = { x: 0, y: 0, depth: 0, ndcZ: 0, visible: false, scale: 0 };
 
+const SYS_SLOT_PENALTIES = [0, 18, 26, 30];
+const SYS_HYSTERESIS_PX2 = 180;
+const SYS_MIN_COLLISION_PX2 = 48;
+const AREA_HYSTERESIS_PX2 = 320;
+const CAM_SETTLE_MS = 220;
+
+function calcBoxOverlapArea(box, occ) {
+  let score = 0;
+  for (let i = 0; i < occ.length; i++) {
+    const o = occ[i];
+    const ox = Math.min(box[2], o[2]) - Math.max(box[0], o[0]);
+    const oy = Math.min(box[3], o[3]) - Math.max(box[1], o[1]);
+    if (ox > 0 && oy > 0) score += ox * oy;
+  }
+  return score;
+}
+
+/**
+ * Выбирает стабильный слот подписи системы с блокировкой на время вращения камеры
+ * и гистерезисом в покое, чтобы подписи не «прыгали» вокруг звёзд при повороте.
+ */
+export function resolveStableSystemSlot(prevSlot, cands, occ, bounds, { camFrozen = false } = {}) {
+  const n = cands.length;
+  const hasPrev = Number.isInteger(prevSlot) && prevSlot >= 0 && prevSlot < n;
+  const isOut = box => box[0] < bounds.left || box[2] > bounds.right || box[1] < bounds.top || box[3] > bounds.bottom;
+
+  if (camFrozen) {
+    const idx = hasPrev ? prevSlot : 0;
+    const c = cands[idx];
+    const box = c.box;
+    const ovArea = calcBoxOverlapArea(box, occ);
+    return { slotIdx: idx, overlap: ovArea, outOfBounds: isOut(box) };
+  }
+
+  let bestIdx = 0;
+  let bestScore = Infinity;
+  let bestOverlap = 0;
+  let bestOut = false;
+  let prevScore = Infinity;
+  let prevOverlap = 0;
+  let prevOut = false;
+
+  for (let i = 0; i < n; i++) {
+    const box = cands[i].box;
+    const out = isOut(box);
+    const ovArea = calcBoxOverlapArea(box, occ);
+    const sc = ovArea + (SYS_SLOT_PENALTIES[i] ?? 32) + (out ? 1e7 : 0);
+    if (i === prevSlot) {
+      prevScore = sc;
+      prevOverlap = ovArea;
+      prevOut = out;
+    }
+    if (sc < bestScore) {
+      bestScore = sc;
+      bestIdx = i;
+      bestOverlap = ovArea;
+      bestOut = out;
+    }
+  }
+
+  if (hasPrev) {
+    const keepPrev = (!prevOut || bestOut)
+      && (prevOverlap <= SYS_MIN_COLLISION_PX2 || (bestScore + SYS_HYSTERESIS_PX2) >= prevScore);
+    if (keepPrev) {
+      return { slotIdx: prevSlot, overlap: prevOverlap, outOfBounds: prevOut };
+    }
+  }
+  return { slotIdx: bestIdx, overlap: bestOverlap, outOfBounds: bestOut };
+}
+
+/**
+ * Выбирает стабильное смещение заголовка субсектора/зоны с блокировкой при вращении камеры
+ * и гистерезисом в покое (исключает телепортацию названий областей на 30–85 px).
+ */
+export function resolveStableAreaOffset(prevIdx, cx, cy, tw, th, offsets, occ, bounds, { camFrozen = false } = {}) {
+  const n = offsets.length;
+  const hasPrev = Number.isInteger(prevIdx) && prevIdx >= 0 && prevIdx < n;
+  const evalAt = idx => {
+    const [dx, dy] = offsets[idx];
+    const x = cx + dx, y = cy + dy;
+    const box = [x - tw * 0.5, y - th * 0.5, x + tw * 0.5, y + th * 0.5];
+    const out = box[0] < bounds.left || box[2] > bounds.right || box[1] < bounds.top || box[3] > bounds.bottom;
+    const ovArea = calcBoxOverlapArea(box, occ);
+    const distPen = Math.hypot(dx, dy) * 0.6;
+    return { idx, dx, dy, box, ovArea, out, score: ovArea + distPen + (out ? 1e7 : 0) };
+  };
+
+  if (camFrozen) {
+    return evalAt(hasPrev ? prevIdx : 0);
+  }
+
+  let best = null;
+  let prev = null;
+  for (let i = 0; i < n; i++) {
+    const r = evalAt(i);
+    if (i === prevIdx) prev = r;
+    if (!best || r.score < best.score) best = r;
+  }
+
+  if (prev && (!prev.out || best.out) && (prev.ovArea <= 40 || (best.score + AREA_HYSTERESIS_PX2) >= prev.score)) {
+    return prev;
+  }
+  return best;
+}
+
 export function renderEntityLayers(ov, ctx, frame, routeByPair) {
   const {
     cam, A, nodes, vis, timeSec, state, cw, ch, lod, isCoolTheme, ed, isGM, layers, safe,
@@ -310,7 +415,6 @@ export function renderEntityLayers(ov, ctx, frame, routeByPair) {
   const jumpState = jump ? { ship: jump.ship, jPts, jPathIds, jumpU } : null;
   const gpuShipIds = state?.gpuShipIds || null;
 
-  const shipBoxes = [];
   if (layers.ships !== false) {
     for (const f of fleet) {
       const i = (perSys[f.sys] = (perSys[f.sys] ?? -1) + 1);
@@ -466,17 +570,64 @@ export function renderEntityLayers(ov, ctx, frame, routeByPair) {
         const pillY = sy;
         const pw = drawShipTag(ov, ctx, f.name, pillX, pillY, sCol, selS || hovS || isJumpingNow || isPlayer);
         tagBox = [pillX - 2, pillY - 11, pillX + pw + 2, pillY + 11];
-        shipBoxes.push(tagBox);
       }
       ctx.restore();
 
-      shipBoxes.push([sx - discR - 5, sy - discR - 5, sx + discR + 5, sy + discR + 5]);
       ov.hits.ships.push({ k: "ship", id: f.id, x: sx, y: sy, r: Math.max(19, discR + 7), box: tagBox });
     }
   }
 
-  // ── 7. Приоритетные подписи систем + анти-коллизия + Zoom-LOD ──
-  const occ = [...shipBoxes];
+  // ── 7. Приоритетные подписи систем + стабильная анти-коллизия без прыжков при вращении камеры ──
+  const nowMs = state.nowMs ?? (typeof performance !== "undefined" ? performance.now() : 0);
+  if (ov._labelAtlasRef !== A) {
+    ov._labelAtlasRef = A;
+    ov._sysLabelState?.clear?.();
+    ov._areaLabelState?.clear?.();
+    ov._camTrack = null;
+  }
+  const sysLabelState = ov._sysLabelState || (ov._sysLabelState = new Map());
+  const areaLabelState = ov._areaLabelState || (ov._areaLabelState = new Map());
+  if (sysLabelState.size > 400) sysLabelState.clear();
+  if (areaLabelState.size > 400) areaLabelState.clear();
+
+  const camTrack = ov._camTrack || (ov._camTrack = {
+    yaw: cam.yaw || 0,
+    pitch: cam.pitch || 0,
+    dist: cam.dist || 1000,
+    tx: cam.tx || 0,
+    tz: cam.tz || 0,
+    lastMoveAt: -1e9,
+    lastFrameAt: nowMs
+  });
+  const dtSec = clamp((nowMs - (camTrack.lastFrameAt || nowMs)) / 1000, 0.004, 0.08);
+  const dYaw = Math.abs((cam.yaw || 0) - camTrack.yaw);
+  const dPitch = Math.abs((cam.pitch || 0) - camTrack.pitch);
+  const dDist = Math.abs((cam.dist || 0) - camTrack.dist);
+  const dPan = Math.hypot((cam.tx || 0) - camTrack.tx, (cam.tz || 0) - camTrack.tz);
+  const velMove = Math.abs(cam.yawVel || 0) > 0.0025 || Math.abs(cam.pitchVel || 0) > 0.0025
+    || Math.abs(cam.zoomVel || 0) > 0.002 || Math.hypot(cam.vx || 0, cam.vz || 0) > 1.2;
+  const activeNavDrag = dragPrev?.mode === "holo-orbit" || dragPrev?.mode === "holo-pan"
+    || D.drag?.mode === "holo-orbit" || D.drag?.mode === "holo-pan";
+  const isCamMoving = dYaw > 0.0004 || dPitch > 0.0004 || dDist > 0.8 || dPan > 0.8
+    || velMove || activeNavDrag || Boolean(cam.fly);
+  if (isCamMoving) camTrack.lastMoveAt = nowMs;
+  const camFrozen = isCamMoving || (nowMs - camTrack.lastMoveAt < CAM_SETTLE_MS);
+  camTrack.yaw = cam.yaw || 0;
+  camTrack.pitch = cam.pitch || 0;
+  camTrack.dist = cam.dist || 1000;
+  camTrack.tx = cam.tx || 0;
+  camTrack.tz = cam.tz || 0;
+  camTrack.lastFrameAt = nowMs;
+
+  // Единый zoom-масштаб от дистанции камеры (не зависит от yaw/pitch -> заголовки не дрожат при повороте!)
+  const zoomScale = (cam.vh && cam.tanHalfY && cam.dist)
+    ? (cam.vh / (2 * cam.tanHalfY * Math.max(120, cam.dist)))
+    : 0.7;
+  const glideK = 1 - Math.exp(-dtSec * 14);
+  let labelAnimating = false;
+
+  // В occ входят только стабильные опоры (панели UI, звёзды и подписи), но НЕ кружащиеся по орбитам корабли
+  const occ = [];
   const leftGuard = Math.max(0, Number(safe.left) || 0);
   if (leftGuard > 0) occ.push([0, 0, leftGuard + 10, cam.vh]);
   occ.push([leftGuard, 0, leftGuard + 340, Math.max(86, Number(safe.top) || 86)]);
@@ -488,36 +639,45 @@ export function renderEntityLayers(ov, ctx, frame, routeByPair) {
     if (pr?.visible) occ.push([pr.x - br, pr.y - br, pr.x + br, pr.y + br]);
   }
 
-  const overlaps = b => occ.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
-  const areaOverlapScore = box => {
-    let score = 0;
-    for (const o of occ) {
-      const ox = Math.min(box[2], o[2]) - Math.max(box[0], o[0]);
-      const oy = Math.min(box[3], o[3]) - Math.max(box[1], o[1]);
-      if (ox > 0 && oy > 0) score += ox * oy;
-    }
-    if (box[0] < leftGuard + 12 || box[2] > cam.vw - 12 || box[1] < 14 || box[3] > cam.vh - 14) score += 1e6;
-    return score;
-  };
-  const placeAreaTitle = (cx, cy, tw, th, stepY = 26, stepX = 34) => {
+  const sysBounds = { left: leftGuard + 8, right: cam.vw - 10, top: 10, bottom: cam.vh - 10 };
+  const areaBounds = { left: leftGuard + 12, right: cam.vw - 12, top: 14, bottom: cam.vh - 14 };
+
+  const placeAreaTitle = (key, cx, cy, tw, th, stepY = 24, stepX = 32) => {
     const offsets = [
       [0, 0], [0, -stepY], [0, stepY], [-stepX, 0], [stepX, 0],
-      [0, -stepY * 1.9], [0, stepY * 1.9], [-stepX, -stepY], [stepX, -stepY],
-      [-stepX, stepY], [stepX, stepY], [0, -stepY * 2.8], [0, stepY * 2.8]
+      [0, -stepY * 1.6], [0, stepY * 1.6], [-stepX, -stepY], [stepX, -stepY],
+      [-stepX, stepY], [stepX, stepY]
     ];
-    let best = [cx, cy], bestS = Infinity;
-    for (const [dx, dy] of offsets) {
-      const x = cx + dx, y = cy + dy;
-      const box = [x - tw * 0.5, y - th * 0.5, x + tw * 0.5, y + th * 0.5];
-      const sc = areaOverlapScore(box);
-      if (sc < bestS) { bestS = sc; best = [x, y, box]; if (sc === 0) break; }
+    let st = areaLabelState.get(key);
+    const picked = resolveStableAreaOffset(st ? st.offIdx : -1, cx, cy, tw, th, offsets, occ, areaBounds, { camFrozen });
+    if (!st) {
+      st = { offIdx: picked.idx, offX: picked.dx, offY: picked.dy };
+      areaLabelState.set(key, st);
+    } else {
+      st.offIdx = picked.idx;
+      if (!camFrozen) {
+        const errX = picked.dx - st.offX;
+        const errY = picked.dy - st.offY;
+        if (Math.hypot(errX, errY) > 0.35) {
+          st.offX += errX * glideK;
+          st.offY += errY * glideK;
+          labelAnimating = true;
+        } else {
+          st.offX = picked.dx;
+          st.offY = picked.dy;
+        }
+      }
     }
-    if (best[2]) occ.push(best[2]);
-    return best;
+    const lx = cx + st.offX;
+    const ly = cy + st.offY;
+    const finalBox = [lx - tw * 0.5, ly - th * 0.5, lx + tw * 0.5, ly + th * 0.5];
+    occ.push(finalBox);
+    return [lx, ly, finalBox];
   };
 
   const drawSubsectorTitles = () => {
     if (layers.subsectors === false || layers.labels === false) return;
+    const baseSubFs = Math.round(clamp(13.5 * Math.pow(zoomScale * 1.4, 0.26) * lod.subsectorScale, 11.5, 19.5) * 2) * 0.5;
     for (let idx = 0; idx < visSubs.length; idx++) {
       const sb = visSubs[idx];
       if (!sb.poly?.length || !sb.name) continue;
@@ -531,13 +691,20 @@ export function renderEntityLayers(ov, ctx, frame, routeByPair) {
       const col = sb.color || vis.accentHex;
       const hi = isSel("subsector", sb.id) || isHov("subsector", sb.id);
       ctx.save();
-      const fs = clamp(13.5 * Math.pow(cp.scale * 1.4, 0.26) * lod.subsectorScale, 11.5, 19.5);
+      const fs = baseSubFs;
       const fontStr = `600 ${fs.toFixed(1)}px ${FONT_DISPLAY}`;
       ctx.font = fontStr;
       const txt = sb.name.toUpperCase();
       const track = fs * 0.28;
       const tw = ov._measureText(ctx, txt, fontStr) + Math.max(0, txt.length - 1) * track + 16;
-      const [lx, ly] = (dragPos || hasCustomPos) ? [cp.x, cp.y] : placeAreaTitle(cp.x, cp.y, tw, fs + 12, 30, 46);
+      const areaKey = `sub:${sb.id}`;
+      let lx, ly;
+      if (dragPos || hasCustomPos) {
+        areaLabelState.delete(areaKey);
+        lx = cp.x; ly = cp.y;
+      } else {
+        [lx, ly] = placeAreaTitle(areaKey, cp.x, cp.y, tw, fs + 12, 26, 38);
+      }
       const defaultLift = ((b.y + b.y2) * 0.5 < ch * 0.5) ? 9 : -9;
       const rawCurve = (dragPrev?.mode === "label-curve" && dragPrev.kind === "subsector" && dragPrev.id === sb.id)
         ? dragPrev.curve
@@ -561,9 +728,6 @@ export function renderEntityLayers(ov, ctx, frame, routeByPair) {
       }
     }
   };
-
-  const subsectorsFirst = lod.keyWorldAlpha < 0.22;
-  if (subsectorsFirst) drawSubsectorTitles();
 
   const prio = s => (isSel(s.nodeKind || "system", s.id) ? 1000 : 0)
     + (isHov(s.nodeKind || "system", s.id) ? 900 : 0)
@@ -611,56 +775,73 @@ export function renderEntityLayers(ov, ctx, frame, routeByPair) {
       const bw = tw + padX * 2;
       const bh = fs + padY * 2;
       const bodyR = bodyRadiusById.get(s.id) || (isKey ? 18 : 13);
-      const gap = Math.round(bodyR + (isKey ? 16 : 12));
+      const gap = bodyR + (isKey ? 16 : 12);
 
+      // 4 кардинальных слота вокруг звезды (все центрированы по boxCx -> плавный переход без скачка выравнивания)
       const cands = [
-        { x: pr.x - bw * 0.5, y: pr.y + gap, tx: pr.x, align: "center", far: false },
-        { x: pr.x + gap, y: pr.y - bh * 0.5, tx: pr.x + gap + padX, align: "left", far: false },
-        { x: pr.x - bw * 0.5, y: pr.y - gap - bh, tx: pr.x, align: "center", far: false },
-        { x: pr.x - gap - bw, y: pr.y - bh * 0.5, tx: pr.x - gap - bw + padX, align: "left", far: false },
-        { x: pr.x + gap + 14, y: pr.y - gap - bh, tx: pr.x + gap + 14 + padX, align: "left", far: true },
-        { x: pr.x - gap - 14 - bw, y: pr.y + gap, tx: pr.x - gap - 14 - bw + padX, align: "left", far: true }
+        { offX: 0, offY: gap + bh * 0.5 },
+        { offX: 0, offY: -(gap + bh * 0.5) },
+        { offX: gap + bw * 0.5, offY: 0 },
+        { offX: -(gap + bw * 0.5), offY: 0 }
       ];
-
-      let chosen = null;
-      for (const c of cands) {
-        const box = [c.x, c.y, c.x + bw, c.y + bh];
-        if (box[0] < leftGuard + 8 || box[2] > cam.vw - 10 || box[1] < 10 || box[3] > cam.vh - 10) continue;
-        if (!overlaps(box)) { chosen = { ...c, box }; break; }
+      for (let ci = 0; ci < cands.length; ci++) {
+        const cx = pr.x + cands[ci].offX;
+        const cy = pr.y + cands[ci].offY;
+        cands[ci].box = [cx - bw * 0.5, cy - bh * 0.5, cx + bw * 0.5, cy + bh * 0.5];
       }
-      if (!chosen) {
-        if (framed || isKey || lod.closeDetailAlpha > 0.45) {
-          const c = cands[0];
-          chosen = { ...c, box: [c.x, c.y, c.x + bw, c.y + bh], crowded: true };
-        } else {
-          continue;
+
+      let st = sysLabelState.get(s.id);
+      const resolved = resolveStableSystemSlot(st ? st.slotIdx : -1, cands, occ, sysBounds, { camFrozen });
+      const targetCand = cands[resolved.slotIdx];
+      const crowded = resolved.overlap > SYS_MIN_COLLISION_PX2;
+      const targetVisAlpha = (crowded && !framed && !isKey) ? 0.62 : 1.0;
+
+      if (!st) {
+        st = { slotIdx: resolved.slotIdx, offX: targetCand.offX, offY: targetCand.offY, visAlpha: targetVisAlpha };
+        sysLabelState.set(s.id, st);
+      } else {
+        st.slotIdx = resolved.slotIdx;
+        if (!camFrozen) {
+          const ex = targetCand.offX - st.offX;
+          const ey = targetCand.offY - st.offY;
+          if (Math.hypot(ex, ey) > 0.35) {
+            st.offX += ex * glideK;
+            st.offY += ey * glideK;
+            labelAnimating = true;
+          } else {
+            st.offX = targetCand.offX;
+            st.offY = targetCand.offY;
+          }
+          const ea = targetVisAlpha - st.visAlpha;
+          if (Math.abs(ea) > 0.01) {
+            st.visAlpha += ea * glideK;
+            labelAnimating = true;
+          } else {
+            st.visAlpha = targetVisAlpha;
+          }
         }
       }
-      occ.push([chosen.box[0] - 3, chosen.box[1] - 3, chosen.box[2] + 3, chosen.box[3] + 3]);
+
+      const boxCx = pr.x + st.offX;
+      const boxCy = pr.y + st.offY;
+      const box = [boxCx - bw * 0.5, boxCy - bh * 0.5, boxCx + bw * 0.5, boxCy + bh * 0.5];
+      occ.push([box[0] - 3, box[1] - 3, box[2] + 3, box[3] + 3]);
 
       const dim = dimById[s.id];
-      const baseLblAlpha = dim ? 0.25 : chosen.crowded && !framed && !isKey ? 0.62 : 1.0;
+      const baseLblAlpha = dim ? 0.25 : st.visAlpha;
       const lblAlpha = baseLblAlpha * lodAlpha;
-      const boxCx = (chosen.box[0] + chosen.box[2]) * 0.5;
-      const boxCy = (chosen.box[1] + chosen.box[3]) * 0.5;
 
       ctx.save();
       ctx.globalAlpha = lblAlpha;
-      if (chosen.far) {
-        ctx.beginPath(); ctx.moveTo(pr.x, pr.y); ctx.lineTo(boxCx, boxCy);
-        ctx.strokeStyle = hexToRgba(framed ? vis.accentHex : vis.frostHex, 0.45);
-        ctx.lineWidth = 0.85;
-        ctx.stroke();
-      }
       if (framed) {
         ctx.fillStyle = selNow || hovNow ? "rgba(6, 9, 16, 0.94)" : "rgba(7, 11, 19, 0.84)";
         ctx.strokeStyle = selNow || hovNow ? hexToRgba(vis.accentHex, 0.92) : hexToRgba(vis.frostHex, 0.50);
         ctx.lineWidth = selNow || hovNow ? 1.15 : 0.9;
-        ctx.fillRect(chosen.box[0], chosen.box[1], bw, bh);
-        ctx.strokeRect(chosen.box[0] + 0.5, chosen.box[1] + 0.5, bw - 1, bh - 1);
+        ctx.fillRect(box[0], box[1], bw, bh);
+        ctx.strokeRect(box[0] + 0.5, box[1] + 0.5, bw - 1, bh - 1);
         if (selNow) {
           ctx.fillStyle = vis.accentHex;
-          ctx.fillRect(chosen.box[0], chosen.box[1], 3, bh);
+          ctx.fillRect(box[0], box[1], 3, bh);
         }
       }
       ctx.textBaseline = "middle";
@@ -669,7 +850,7 @@ export function renderEntityLayers(ov, ctx, frame, routeByPair) {
           : (selNow || hovNow ? "#ffffff"
             : isKey ? (isCoolTheme ? "#fff2cc" : "#faeac2")
               : isConn ? "#f4f8ff" : "#eef4ff"));
-      drawTrackedText(ctx, labelTxt, chosen.tx, boxCy + 0.5, track, chosen.align, framed ? null : "rgba(2, 5, 11, 0.96)", 4.2);
+      drawTrackedText(ctx, labelTxt, boxCx, boxCy + 0.5, track, "center", framed ? null : "rgba(2, 5, 11, 0.96)", 4.2);
 
       if (lod.closeDetailAlpha > 0.30 && !dim) {
         const roleKey = eraSt.lost ? "lost" : (s.role || (s.capital ? "capital" : ""));
@@ -678,13 +859,13 @@ export function renderEntityLayers(ov, ctx, frame, routeByPair) {
           ctx.font = `500 8.5px ${FONT_MONO}`;
           ctx.globalAlpha = lblAlpha * lod.closeDetailAlpha * 0.78;
           ctx.fillStyle = eraSt.lost ? "#ff9ca4" : (isKey ? "#e9d4a2" : "#9db8d6");
-          drawTrackedText(ctx, micro, chosen.tx, chosen.box[3] + 6, 1.0, chosen.align, "rgba(2, 4, 10, 0.92)", 3.0);
+          drawTrackedText(ctx, micro, boxCx, box[3] + 6, 1.0, "center", "rgba(2, 4, 10, 0.92)", 3.0);
         }
       }
       ctx.restore();
 
       const hitRec = hitById.get(s.id);
-      if (hitRec) hitRec.box = chosen.box;
+      if (hitRec) hitRec.box = box;
     }
   }
 
@@ -701,9 +882,11 @@ export function renderEntityLayers(ov, ctx, frame, routeByPair) {
     }
   }
 
-  if (!subsectorsFirst) drawSubsectorTitles();
+  drawSubsectorTitles();
 
   if (layers.zones !== false && layers.labels !== false) {
+    const terrZoneFs = Math.round(clamp(11.2 * Math.pow(zoomScale * 1.4, 0.22), 9.8, 14.2) * 2) * 0.5;
+    const stdZoneFs = Math.round(clamp(10.2 * Math.pow(zoomScale * 1.4, 0.22), 9.2, 12.6) * 2) * 0.5;
     for (const z of visZones) {
       if (!z.poly?.length) continue;
       const kd = ZONE_KINDS[z.kind] || ZONE_KINDS.hazard;
@@ -724,17 +907,24 @@ export function renderEntityLayers(ov, ctx, frame, routeByPair) {
       const hasTerrEmblem = isTerr && Boolean(z.variant && z.variant !== "none" && TERRITORY_VARIANTS[z.variant]?.art);
       const ownerTxt = isTerr ? String(z.owner || "").trim() : "";
       ctx.save();
-      const fs = clamp((isTerr ? 11.2 : 10.2) * Math.pow(cp.scale * 1.4, 0.22), isTerr ? 9.8 : 9.2, isTerr ? 14.2 : 12.6);
+      const fs = isTerr ? terrZoneFs : stdZoneFs;
       const fontStr = `700 ${fs.toFixed(1)}px ${isTerr ? FONT_DISPLAY : FONT_MONO}`;
       ctx.font = fontStr;
       const txt = zTitle.toUpperCase();
       const track = fs * (isTerr ? 0.14 : 0.16);
       const tw = ov._measureText(ctx, txt, fontStr) + Math.max(0, txt.length - 1) * track + 12;
       const baseY = (!dragPos && !hasCustomPos && (z.kind === "xenos" || hasTerrEmblem))
-        ? cp.y - clamp((b.y2 - b.y) * cp.scale * (hasTerrEmblem ? 0.24 : 0.30), 20, 46)
+        ? cp.y - clamp((b.y2 - b.y) * zoomScale * (hasTerrEmblem ? 0.24 : 0.30), 20, 46)
         : cp.y;
       const boxH = ownerTxt ? fs * 2.0 + 10 : fs + 8;
-      const [lx, ly] = (dragPos || hasCustomPos) ? [cp.x, cp.y] : placeAreaTitle(cp.x, baseY, tw, boxH, 24, 34);
+      const areaKey = `zone:${z.id}`;
+      let lx, ly;
+      if (dragPos || hasCustomPos) {
+        areaLabelState.delete(areaKey);
+        lx = cp.x; ly = cp.y;
+      } else {
+        [lx, ly] = placeAreaTitle(areaKey, cp.x, baseY, tw, boxH, 22, 30);
+      }
       const rawCurve = (dragPrev?.mode === "label-curve" && dragPrev.kind === "zone" && dragPrev.id === z.id)
         ? dragPrev.curve
         : (Number.isFinite(Number(z.labelCurve)) ? Number(z.labelCurve) : 0);
@@ -828,4 +1018,6 @@ export function renderEntityLayers(ov, ctx, frame, routeByPair) {
       }
     }
   }
+
+  ov._labelAnimating = labelAnimating || (camFrozen && !isCamMoving);
 }

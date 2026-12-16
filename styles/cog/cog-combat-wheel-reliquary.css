@@ -458,6 +458,27 @@
   filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.94));
   overflow: visible !important;
 }
+#wh-nl-widget .nlw-eff li,
+#wh-nl-widget .nlw-log small {
+  color: var(--rt-muted, var(--cs-muted, #9aa6c2)) !important;
+}
+#wh-nl-widget .nlw-pips i:not(.on) {
+  background: var(--cs-well, rgba(4, 8, 20, 0.86));
+  border-color: var(--cs-line, rgba(198, 188, 164, 0.30));
+}
+:is(#combat, #combat-popout, .combat-sidebar) :is(#combat-tracker, .combat-tracker) {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--cs-rim, #c49c4e) 55%, transparent) transparent;
+}
+:is(#combat, #combat-popout, .combat-sidebar) :is(#combat-tracker, .combat-tracker)::-webkit-scrollbar { width: 6px; }
+:is(#combat, #combat-popout, .combat-sidebar) :is(#combat-tracker, .combat-tracker)::-webkit-scrollbar-track { background: transparent; }
+:is(#combat, #combat-popout, .combat-sidebar) :is(#combat-tracker, .combat-tracker)::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--cs-rim, #c49c4e) 48%, var(--cs-bg-1, #0c1210));
+  border-radius: 2px;
+}
+:is(#combat, #combat-popout, .combat-sidebar) :is(#combat-tracker, .combat-tracker)::-webkit-scrollbar-thumb:hover {
+  background: var(--cs-rim-hi, #f0d48a);
+}
 #wh-nl-widget .nlw-head {
   margin: -4px -4px 4px !important;
   padding: 3px 10px !important;

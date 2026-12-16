@@ -184,8 +184,9 @@
 .wh-cog .wpx-cyb-tag {
   display: inline-flex; align-items: center; gap: 3px;
   padding: 0 5px; border-radius: 2px;
-  border: 1px solid rgba(var(--cr-5fd39a), 0.45); background: rgba(14, 48, 36, 0.45);
-  color: #b4f7d8; font: 700 calc(9px + var(--wfz, 0px))/1.4 var(--cog-font-label);
+  border: 1px solid color-mix(in srgb, var(--cs-acc, #5bf0a8) 45%, transparent);
+  background: color-mix(in srgb, var(--cs-acc, #5bf0a8) 14%, var(--cs-well, #050907));
+  color: var(--cs-acc-hi, #b8ffdc); font: 700 calc(9px + var(--wfz, 0px))/1.4 var(--cs-f-ui, var(--cog-font-label));
 }
 .wh-cog .wpx-cyb-tag.is-hack,
 .wh-cog .wpx-cyb-tag.is-warn { border-color: rgba(240, 178, 72, 0.65); background: rgba(96, 62, 14, 0.45); color: #ffd98f; }

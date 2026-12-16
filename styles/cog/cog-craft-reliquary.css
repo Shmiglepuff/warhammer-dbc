@@ -408,7 +408,7 @@ html .application.wh-cwx.wh-cog.wh-holo .cwx-core {
   border-radius: 2px !important;
   border-image-source: var(--rt-chat-panel-url) !important;
   border-image-slice: var(--rt-chat-panel-slice, 78) fill !important;
-  border-image-width: var(--rt-chat-panel-biw, 12px) !important;
+  border-image-width: min(var(--rt-chat-panel-biw, 12px), 12px) !important;
   border-image-repeat: stretch !important;
   background:
     radial-gradient(ellipse at 18% 50%, color-mix(in srgb, var(--mc) 10%, transparent), transparent 46%),
@@ -654,7 +654,7 @@ html .application.wh-cwx.wh-cog.wh-holo .cwx-panel {
   border-radius: 2px !important;
   border-image-source: var(--rt-chat-panel-url) !important;
   border-image-slice: var(--rt-chat-panel-slice, 78) fill !important;
-  border-image-width: var(--rt-chat-panel-biw, 12px) !important;
+  border-image-width: min(var(--rt-chat-panel-biw, 12px), 12px) !important;
   border-image-repeat: stretch !important;
   background: color-mix(in srgb, var(--cs-bg-0) 90%, transparent) !important;
   box-shadow: none !important;
@@ -1360,4 +1360,17 @@ html .application.wh-cwx.wh-cog.wh-holo .cwx-details summary {
     flex: 1 !important;
     height: 44px !important;
   }
+}
+html .application.wh-cwx.wh-cog.wh-holo :is(.cwx-rail-list, .cwx-main) {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--cs-rim, #c49c4e) 55%, transparent) transparent;
+}
+html .application.wh-cwx.wh-cog.wh-holo :is(.cwx-rail-list, .cwx-main)::-webkit-scrollbar { width: 6px; }
+html .application.wh-cwx.wh-cog.wh-holo :is(.cwx-rail-list, .cwx-main)::-webkit-scrollbar-track { background: transparent; }
+html .application.wh-cwx.wh-cog.wh-holo :is(.cwx-rail-list, .cwx-main)::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--cs-rim, #c49c4e) 48%, var(--cs-bg-1, #0c1210));
+  border-radius: 2px;
+}
+html .application.wh-cwx.wh-cog.wh-holo :is(.cwx-rail-list, .cwx-main)::-webkit-scrollbar-thumb:hover {
+  background: var(--cs-rim-hi, #f0d48a);
 }

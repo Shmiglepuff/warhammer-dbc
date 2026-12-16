@@ -1791,8 +1791,8 @@ body.wh-select-skin select.wh-sel-open {
 }
 
 :is(.warhammer-dbc, .wh-cog, .wh-cgn, .wda-window, .wda-dialog, .wda-twf-dialog, .wh-elite-picker-dialog, .wh-elite-become-dlg) select optgroup {
-  background-color: var(--u-bg, #060a07) !important;
-  color: var(--u-rim, #b8924a) !important;
+  background-color: var(--cs-bg-0, var(--u-bg, #060908)) !important;
+  color: var(--cs-rim-hi, var(--u-rim, #f0d48a)) !important;
 }
 
 /* Внутри листов богов/ксеносов (.wh-cog.wh-themed) — палитра листа, а не глобальная тема */

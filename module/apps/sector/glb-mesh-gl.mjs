@@ -563,13 +563,23 @@ export class GlbMeshRenderer {
   }
 
   /** Triggers bounded non-blocking fetch + GPU upload of a .glb model if not already cached. */
-  ensureLoaded(url) {
+  ensureLoaded(url, { priority = false } = {}) {
     if (!url || this.disposed) return null;
     const existing = this.cache.get(url);
-    if (existing) return existing;
+    if (existing) {
+      if (priority && existing.state === "loading") {
+        const idx = this._loadQueue.indexOf(existing);
+        if (idx > 0) {
+          this._loadQueue.splice(idx, 1);
+          this._loadQueue.unshift(existing);
+        }
+      }
+      return existing;
+    }
     const entry = { url, state: "loading", prims: [], pendingTex: 0 };
     this.cache.set(url, entry);
-    this._loadQueue.push(entry);
+    if (priority) this._loadQueue.unshift(entry);
+    else this._loadQueue.push(entry);
     this._pumpLoadQueue();
     return entry;
   }
@@ -595,6 +605,7 @@ export class GlbMeshRenderer {
         .catch(err => {
           console.warn("warhammer-dbc | GLB load failed:", entry.url, err);
           entry.state = "error";
+          if (!this.disposed) this.onAssetReady?.(entry.url);
         })
         .finally(() => {
           this._activeLoads = Math.max(0, this._activeLoads - 1);
@@ -606,6 +617,10 @@ export class GlbMeshRenderer {
   isReady(url) {
     const entry = this.cache.get(url);
     return entry?.state === "ready" && entry.prims.length > 0 && (entry.pendingTex || 0) === 0;
+  }
+
+  isFailed(url) {
+    return this.cache.get(url)?.state === "error";
   }
 
   _uploadTextureAsync(imgSpec, isSRGB, onDone, texCache = null, entry = null) {
@@ -672,7 +687,12 @@ export class GlbMeshRenderer {
         }
       }
     }).catch(() => {
-      if (entry) entry.pendingTex = Math.max(0, (entry.pendingTex || 1) - 1);
+      if (entry) {
+        entry.pendingTex = Math.max(0, (entry.pendingTex || 1) - 1);
+        if (!this.disposed && entry.state === "ready" && entry.pendingTex === 0) {
+          this.onAssetReady?.(entry.url);
+        }
+      }
       if (rec) rec.waiters.length = 0;
     });
   }

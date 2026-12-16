@@ -170,6 +170,20 @@ export function installSafeChatPopout() {
   if (proto && !proto._whSafeChatPopout) {
     proto._whSafeChatPopout = true;
 
+    const origToggleNotif = proto._toggleNotifications;
+    if (typeof origToggleNotif === "function") {
+      proto._toggleNotifications = function (options) {
+        try {
+          return origToggleNotif.call(this, options);
+        } catch (err) {
+          console.error("warhammer-dbc | ChatLog _toggleNotifications error (recovered):", err);
+          if (options?.closing || this?.isPopout) {
+            rescueChatPopoutInput(this?.element?.[0] ?? this?.element);
+          }
+        }
+      };
+    }
+
     const origPreClose = proto._preClose;
     if (typeof origPreClose === "function") {
       proto._preClose = async function (options) {
@@ -282,13 +296,14 @@ export function installSafeChatPopout() {
       // Не мешаем закрытию открытых модальных диалогов, контекстных меню и выпадающих меню ProseMirror.
       if (doc.querySelector(
         "dialog[open], .application.dialog, .app.dialog, #context-menu, #wh-select-popup.is-open, "
-        + "#chat-popout .pm-dropdown ul.active, #chat-popout menu .active ul"
+        + "#prosemirror-dropdown, #chat-popout .pm-dropdown ul.active, #chat-popout menu .active ul"
       )) return;
       try { active.blur?.(); } catch { /* ignore */ }
       ev.preventDefault();
       ev.stopPropagation();
       const popoutApp = globalThis.foundry?.applications?.instances?.get?.("chat-popout")
-        ?? globalThis.ui?.chat?.popout;
+        ?? globalThis.ui?.chat?.popout
+        ?? globalThis.ui?.sidebar?.popouts?.chat;
       if (popoutApp && typeof popoutApp.close === "function") {
         popoutApp.close({ closeKey: true }).catch?.(() => {});
       }

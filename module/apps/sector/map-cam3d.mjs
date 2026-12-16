@@ -187,7 +187,7 @@ export class HololithCamera {
     this.dist = clamp(this.dist, this.minDist, this.maxDist);
     this.targetDist = clamp(Number.isFinite(this.targetDist) ? this.targetDist : this.dist, this.minDist, this.maxDist);
     const zoomFrac = clamp((this.dist - this.minDist) / Math.max(1, this.maxDist - this.minDist), 0, 1);
-    const padRatio = 0.44 - zoomFrac * 0.26;
+    const padRatio = 0.49 - zoomFrac * 0.28;
     const padX = this.cw * padRatio;
     const padZ = this.ch * padRatio;
     this.tx = clamp(this.tx, -padX, padX);
@@ -357,24 +357,32 @@ export class HololithCamera {
   panByScreenDelta(sx0, sy0, sx1, sy1, dtSec = 0.016) {
     this.cancelFly();
     this.zoomAnchor = null;
-    // Проверяем, не уходит ли луч слишком близко к горизонту (при сильном наклоне в верхней части экрана)
+    // Плавный переход между экранным панорамированием (у горизонта) и проекцией на плоскость карты
     const rayY = sy => {
       const ndcY = 1 - (sy / this.vh) * 2;
       return this.forward[1] + this.up[1] * (ndcY * this.tanHalfY);
     };
-    let dx, dz;
-    if (rayY(sy0) < -0.22 && rayY(sy1) < -0.22) {
+    const minRay = Math.max(rayY(sy0), rayY(sy1));
+    const tRay = Math.min(1, Math.max(0, (-minRay - 0.10) / 0.24));
+    const wRay = tRay * tRay * (3 - 2 * tRay);
+
+    const worldPerPx = (2 * this.dist * this.tanHalfY) / Math.max(120, this.vh);
+    const pxDx = sx1 - sx0, pxDy = sy1 - sy0;
+    const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
+    const sDx = (-this.right[0] * pxDx + fx * pxDy) * worldPerPx;
+    const sDz = (-this.right[2] * pxDx + fz * pxDy) * worldPerPx;
+
+    let dx = sDx, dz = sDz;
+    if (wRay > 0.005) {
       const p0 = this.screenToWorld(sx0, sy0);
       const p1 = this.screenToWorld(sx1, sy1);
-      dx = p0[0] - p1[0];
-      dz = p0[1] - p1[1];
-    } else {
-      // Надёжный экранный фоллбек у горизонта: никаких выбросов за пределы карты
-      const worldPerPx = (2 * this.dist * this.tanHalfY) / Math.max(120, this.vh);
-      const pxDx = sx1 - sx0, pxDy = sy1 - sy0;
-      const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
-      dx = (-this.right[0] * pxDx + fx * pxDy) * worldPerPx;
-      dz = (-this.right[2] * pxDx + fz * pxDy) * worldPerPx;
+      const rDx = p0[0] - p1[0];
+      const rDz = p0[1] - p1[1];
+      const rMax = this.dist * 0.35;
+      const rLen = Math.hypot(rDx, rDz);
+      const rScale = rLen > rMax ? rMax / rLen : 1;
+      dx = sDx + (rDx * rScale - sDx) * wRay;
+      dz = sDz + (rDz * rScale - sDz) * wRay;
     }
     const maxStep = this.dist * 0.28;
     const len = Math.hypot(dx, dz);
