@@ -345,8 +345,10 @@ test("release cascade, select/input clipping, terminal bar, xenos litanies & bes
     assert.ok(PRE_CORE_BUNDLES.has(key), `PRE_CORE_BUNDLES must include ${key} so release matches dev CSS cascade order`);
   }
   const lazyJs = read("module/helpers/lazy-css.mjs");
-  assert.match(lazyJs, /if\s*\(\s*coreLink\s*&&\s*PRE_CORE_BUNDLES\.has\(key\)\s*\)\s*coreLink\.parentNode\.insertBefore\(link,\s*coreLink\)/,
-    "lazy-css.mjs must insert PRE_CORE_BUNDLES before coreLink");
+  assert.match(lazyJs, /const preCore = PRE_CORE_BUNDLES\.has\(key\)/,
+    "lazy-css.mjs must check PRE_CORE_BUNDLES for core insertion order");
+  assert.match(lazyJs, /if\s*\(\s*coreNode\?\.parentNode\s*&&\s*preCore\s*\)\s*coreNode\.parentNode\.insertBefore\(el,\s*coreNode\)/,
+    "lazy-css.mjs must insert PRE_CORE_BUNDLES before coreNode");
 
   const cgCss = read("styles/cog/cog-chargen.css");
   assert.match(cgCss, /\.wh-cgn\.wh-cog\.wh-holo\s+\.cg-root\s*\{[\s\S]{0,900}grid-template-columns:\s*224px\s+minmax\(0,\s*1fr\)\s+224px/,
@@ -400,4 +402,44 @@ test("release cascade, select/input clipping, terminal bar, xenos litanies & bes
   assert.doesNotMatch(subfactionHintText({ faction: "Культ Генокрадов", variants: [{}] }), /геносем/i);
   assert.match(subfactionHintText({ faction: "Космодесант", variants: [{}] }), /геносемя/i);
   assert.match(subfactionHintText({ faction: "Космодесант Хаоса", variants: [{}] }), /геносемя/i);
+
+  // Foundry v13/v14 @layer detection in lazy-css.mjs + belt-and-suspenders icon/handle/choice guards
+  const { findCoreStylesheet } = await import("../module/helpers/lazy-css.mjs");
+  const mockCoreStyle = { textContent: '@import url("systems/warhammer-dbc/styles/warhammer-dbc.css") layer(system);' };
+  const mockDoc = {
+    styleSheets: [],
+    head: {
+      querySelector: () => null,
+      querySelectorAll: () => [mockCoreStyle],
+    },
+  };
+  assert.deepEqual(findCoreStylesheet(mockDoc), { node: mockCoreStyle, layer: "system" });
+
+  assert.match(lazyJs, /@import\s+url\(/, "lazy-css.mjs must wrap layered lazy CSS via @import url(...) layer(...)");
+  assert.match(lazyJs, /layer\(\$\{safeLayer\}\)/, "lazy-css.mjs must preserve detected Foundry CSS cascade layer");
+  assert.match(lazyJs, /\[data-wh-lazy-css=/, "lazy-css.mjs must deduplicate both <link> and <style> lazy entries");
+  assert.match(lazyJs, /--wh-lazy-css:2/, "lazy-css.mjs must include CSSOM layer probe fallback");
+
+  assert.match(cgCss, /\.cg-medal:not\(:has\(>\s*\.cg-icon-img\)\)/, "cog-chargen.css must not draw circular fallback borders around .cg-icon-img medallions");
+  assert.match(cgCss, /\.cg-arch\s+\.ico:not\(:has\(>\s*\.cg-icon-img\)\)/, "cog-chargen.css must not draw 6px chamfered borders around .cg-icon-img archetypes");
+  assert.match(cgCss, /\.cg-icon:not\(\.cg-icon-img\)/, "cog-chargen.css must scope 72%/28px vector sizing away from .cg-icon-img");
+  assert.match(cgCss, /\.cg-training-choice\.has-preview:not\(\.wild\)\s*\{[^}]*flex-direction:\s*column/, "cog-chargen.css must stack .cg-training-choice.has-preview cleanly");
+
+  const secCss = read("styles/cog/cog-sector.css");
+  assert.match(secCss, /#wh-sector\s+\.sx-handle:not\(\.sx-winged\)\s*\{/, "cog-sector.css fallback handle must not paint dark box over .sx-winged");
+
+  const navCss = read("styles/cog/cog-nav.css");
+  assert.match(navCss, /html\.wh-theme-aeldari\s+#wh-sector\s+\.sx-wing\s*\{[^}]*flex-basis:\s*46px/, "cog-nav.css must give Aeldari wing its own flex-basis: 46px rule");
+
+  const hudCss = read("styles/cog/cog-hud.css");
+  assert.match(hudCss, /html\.wh-theme-haemonculi\s+\.whx-wing\s*\{[^}]*top:\s*27\.6%/, "cog-hud.css must fit wings inside Haemonculi chassis");
+  assert.match(hudCss, /html\.wh-theme-haemonculi\s+\.whx-socket\s*\{[^}]*top:\s*33\.9%/, "cog-hud.css must center Haemonculi weapon sockets");
+  assert.match(hudCss, /html\.wh-theme-haemonculi\s+\.whx-pedestal\s*\{[^}]*top:\s*66\.4%/, "cog-hud.css must seat Haemonculi pedestal plaque inside frame");
+  assert.match(hudCss, /html\.wh-theme-drukhari\s+\.whx-wing\s*\{[^}]*top:\s*32\.6%/, "cog-hud.css must fit wings inside Drukhari chassis");
+  assert.match(hudCss, /html\.wh-theme-drukhari\s+\.whx-socket\s*\{[^}]*top:\s*35\.9%/, "cog-hud.css must center Drukhari weapon sockets");
+  assert.match(hudCss, /html\.wh-theme-drukhari\s+\.whx-pedestal\s*\{[^}]*top:\s*66\.2%/, "cog-hud.css must seat Drukhari pedestal plaque inside frame");
+
+  const shipHudCss = read("styles/cog/cog-ship-hud.css");
+  assert.match(shipHudCss, /html\.wh-theme-haemonculi\s+\.whs4\s+\.whs-wing\s*\{[^}]*top:\s*29\.6%/, "cog-ship-hud.css must fit wings inside Haemonculi ship chassis");
+  assert.match(shipHudCss, /html\.wh-theme-drukhari\s+\.whs4\s+\.whs-wing\s*\{[^}]*top:\s*31\.6%/, "cog-ship-hud.css must fit wings inside Drukhari ship chassis");
 });

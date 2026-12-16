@@ -454,6 +454,8 @@ html.wh-theme-haemonculi {
 
 /* Медальон расы в Мастере (восьмиугольный латунный реликварий) */
 .wh-cgn.wh-cog.wh-holo .cg-medal:has(> .cg-icon-img) {
+  box-sizing: border-box;
+  overflow: hidden;
   padding: 2px;
   border-radius: 0;
   clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%);
@@ -465,8 +467,11 @@ html.wh-theme-haemonculi {
   display: none;
 }
 .wh-cgn.wh-cog.wh-holo .cg-medal:has(> .cg-icon-img) > .cg-icon-img {
+  display: block;
   width: 100%;
   height: 100%;
+  object-fit: cover;
+  object-position: center;
   clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%);
   filter: contrast(1.06) saturate(1.04);
 }
@@ -477,6 +482,8 @@ html.wh-theme-haemonculi {
 
 /* Знак архетипа в сетке Мастера — на всю площадь гранёного щита */
 .wh-cgn.wh-cog.wh-holo .cg-arch .ico:has(> .cg-icon-img) {
+  box-sizing: border-box;
+  overflow: hidden;
   width: 46px;
   height: 46px;
   padding: 2px;
@@ -487,8 +494,11 @@ html.wh-theme-haemonculi {
   display: none;
 }
 .wh-cgn.wh-cog.wh-holo .cg-arch .ico > .cg-icon-img {
+  display: block;
   width: 100%;
   height: 100%;
+  object-fit: cover;
+  object-position: center;
   clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%);
   filter: contrast(1.06);
 }

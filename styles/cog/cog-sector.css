@@ -48,7 +48,7 @@ body:not(.wh-anim-full) #wh-sector .sx-ship .disc { filter: none; }
 }
 
 /* Язычок */
-#wh-sector .sx-handle {
+#wh-sector .sx-handle:not(.sx-winged) {
   pointer-events: auto; position: absolute; left: 50%; top: 0; translate: -50% 0; z-index: 2;
   display: flex; align-items: center; gap: 9px; padding: 3px 18px 5px; cursor: pointer; text-decoration: none;
   font: 700 calc(12px + var(--wfz, 0px)) var(--f-engrave); font-variant: small-caps; letter-spacing: .2em; color: var(--brass-hi);
@@ -56,8 +56,8 @@ body:not(.wh-anim-full) #wh-sector .sx-ship .disc { filter: none; }
   background: linear-gradient(180deg, var(--c-1a140c), var(--c-090705)); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.8);
   transition: opacity .2s;
 }
-#wh-sector .sx-handle i { color: var(--brass); font-size: calc(11px + var(--wfz, 0px)); }
-#wh-sector .sx-handle:hover { color: #ffffff; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.8), 0 0 10px rgba(var(--cr-d9bd7a), 0.3); }
+#wh-sector .sx-handle:not(.sx-winged) i { color: var(--brass); font-size: calc(11px + var(--wfz, 0px)); }
+#wh-sector .sx-handle:not(.sx-winged):hover { color: #ffffff; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.8), 0 0 10px rgba(var(--cr-d9bd7a), 0.3); }
 #wh-sector.open .sx-handle { opacity: 0; pointer-events: none; }
 
 /* Шапка */

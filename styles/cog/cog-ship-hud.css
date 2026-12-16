@@ -640,6 +640,20 @@ html.wh-theme-chaos.wh-accent-nurgle .whs4 .whs-stage {
 .whs-wing.is-left  { left: 16.15%; gap: 3px; }
 .whs-wing.is-right { left: 60.45%; justify-content: space-between; gap: 3px; }
 
+html.wh-theme-haemonculi .whs4 .whs-wing { top: 29.6%; width: 27.6%; height: 31.0%; padding: 3px 5px; }
+html.wh-theme-haemonculi .whs4 .whs-wing.is-left  { left: 11.4%; }
+html.wh-theme-haemonculi .whs4 .whs-wing.is-right { left: 61.0%; }
+html.wh-theme-haemonculi .whs4 .whs-pedestal { top: 64.6%; height: 8.8%; }
+html.wh-theme-haemonculi .whs4 .whs-shields-arc { top: 59.8%; }
+html.wh-theme-haemonculi .whs4 .whs-orb-name { top: 52.8%; }
+
+html.wh-theme-drukhari .whs4 .whs-wing { top: 31.6%; width: 27.6%; height: 26.4%; padding: 2px 5px; }
+html.wh-theme-drukhari .whs4 .whs-wing.is-left  { left: 11.4%; }
+html.wh-theme-drukhari .whs4 .whs-wing.is-right { left: 61.0%; }
+html.wh-theme-drukhari .whs4 .whs-pedestal { top: 64.8%; height: 8.8%; }
+html.wh-theme-drukhari .whs4 .whs-shields-arc { top: 59.8%; }
+html.wh-theme-drukhari .whs4 .whs-orb-name { top: 52.8%; }
+
 /* Заголовок левого крыла (Орудийные палубы) */
 .whs-wing-h {
   display: flex;

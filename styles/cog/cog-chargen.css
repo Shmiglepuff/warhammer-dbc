@@ -193,13 +193,14 @@
 .wh-cgn.wh-cog.wh-holo .cg-icon .cut-hole { fill: var(--cg-cut, var(--c-040b07)); stroke: none; }
 
 /* Медальон-герб */
-.wh-cgn.wh-cog.wh-holo .cg-medal { --s: 54px; position: relative; flex: none; width: var(--s); height: var(--s); display: grid; place-items: center; color: var(--mc);
+.wh-cgn.wh-cog.wh-holo .cg-medal { --s: 54px; position: relative; flex: none; width: var(--s); height: var(--s); display: grid; place-items: center; color: var(--mc); }
+.wh-cgn.wh-cog.wh-holo .cg-medal:not(:has(> .cg-icon-img)) {
   border-radius: 50%; background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--mc) 26%, var(--c-02100a)) 0%, var(--c-020a06) 72%);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--mc) 55%, transparent), inset 0 0 14px rgba(0, 0, 0, 0.8), 0 0 16px color-mix(in srgb, var(--mc) 18%, transparent); }
 .wh-cgn.wh-cog.wh-holo .cg-medal > i { font-size: calc(var(--s) * .42); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--mc) 60%, transparent)); }
-.wh-cgn.wh-cog.wh-holo .cg-medal > .cg-icon { width: 72%; height: 72%; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--mc) 48%, transparent)); }
+.wh-cgn.wh-cog.wh-holo .cg-medal > .cg-icon:not(.cg-icon-img) { width: 72%; height: 72%; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--mc) 48%, transparent)); }
 .wh-cgn.wh-cog.wh-holo .cg-medal > .cg-aquila { width: calc(var(--s) * .8); height: calc(var(--s) * .3); }
-.wh-cgn.wh-cog.wh-holo .cg-medal .ring { position: absolute; inset: 3px; border-radius: 50%; border: 1px dashed color-mix(in srgb, var(--mc) 45%, transparent); }
+.wh-cgn.wh-cog.wh-holo .cg-medal:not(:has(> .cg-icon-img)) .ring { position: absolute; inset: 3px; border-radius: 50%; border: 1px dashed color-mix(in srgb, var(--mc) 45%, transparent); }
 .wh-cgn.wh-cog.wh-holo .cg-medal.lg { --s: 76px; }
 .wh-cgn.wh-cog.wh-holo .cg-medal.lg .ring { animation: cgSpin 30s linear infinite; }
 .wh-cgn.wh-cog.wh-holo .cg-medal.sm { --s: 40px; }
@@ -225,11 +226,12 @@
 .wh-cgn.wh-cog.wh-holo .cg-spark { display: flex; align-items: flex-end; gap: 2px; height: 22px; width: 84px; }
 .wh-cgn.wh-cog.wh-holo .cg-spark i { flex: 1; height: var(--h); background: linear-gradient(180deg, var(--ph), var(--ph-dim)); opacity: .8; }
 .wh-cgn.wh-cog.wh-holo .cg-arch { flex-direction: row; text-align: left; align-items: center; gap: 10px; padding: 10px; }
-.wh-cgn.wh-cog.wh-holo .cg-arch .ico { flex: none; width: 42px; height: 42px; padding: 6px; display: grid; place-items: center; color: var(--mc, var(--ph-mid));
+.wh-cgn.wh-cog.wh-holo .cg-arch .ico { flex: none; display: grid; place-items: center; }
+.wh-cgn.wh-cog.wh-holo .cg-arch .ico:not(:has(> .cg-icon-img)) { width: 42px; height: 42px; padding: 6px; color: var(--mc, var(--ph-mid));
   border: 1px solid color-mix(in srgb, var(--mc, var(--ph-mid)) 48%, var(--c-15241b)); clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
   background: linear-gradient(145deg, color-mix(in srgb, var(--mc, var(--c-9dffc9)) 12%, var(--c-101712)), var(--c-020604) 70%); box-shadow: inset 0 0 12px #000000; }
-.wh-cgn.wh-cog.wh-holo .cg-arch .ico .cg-icon { width: 28px; height: 28px; filter: drop-shadow(0 1px 1px #000000); }
-.wh-cgn.wh-cog.wh-holo .cg-arch.on .ico { color: var(--br-hi); border-color: var(--br-hi); background: linear-gradient(145deg, rgba(var(--cr-b8924a), 0.22), var(--c-050704) 75%); }
+.wh-cgn.wh-cog.wh-holo .cg-arch .ico .cg-icon:not(.cg-icon-img) { width: 28px; height: 28px; filter: drop-shadow(0 1px 1px #000000); }
+.wh-cgn.wh-cog.wh-holo .cg-arch.on .ico:not(:has(> .cg-icon-img)) { color: var(--br-hi); border-color: var(--br-hi); background: linear-gradient(145deg, rgba(var(--cr-b8924a), 0.22), var(--c-050704) 75%); }
 .wh-cgn.wh-cog.wh-holo .cg-arch b { flex: 1; min-width: 0; }
 .wh-cgn.wh-cog.wh-holo .cg-arch .tags { display: flex; flex-wrap: wrap; gap: 3px; justify-content: flex-end; max-width: 46%; }
 
@@ -473,9 +475,14 @@
   .wh-cgn.wh-cog.wh-holo .cg-btn { padding: 0 13px; }
 }
 @container (max-width: 580px) {
-  .wh-cgn.wh-cog.wh-holo .cg-training-choice { grid-template-columns: minmax(0, 1fr); }
+  .wh-cgn.wh-cog.wh-holo .cg-training-choice,
+  .wh-cgn.wh-cog.wh-holo .cg-training-choice.has-preview > label { grid-template-columns: minmax(0, 1fr); }
   .wh-cgn.wh-cog.wh-holo .cg-dots { display: none; }
   .wh-cgn.wh-cog.wh-holo .cg-foot { justify-content: space-between; }
+}
+@container (max-width: 760px) {
+  .wh-cgn.wh-cog.wh-holo .cg-training-choice,
+  .wh-cgn.wh-cog.wh-holo .cg-training-choice.has-preview > label { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 }
 
 /* ═══ Доработка 2026-10-26: цвет расы, Прошлое, факты, Пути ═════════════════ */
@@ -675,7 +682,7 @@
 .wh-cgn.wh-cog.wh-holo .cg-training-layout { grid-template-columns: minmax(0, 1fr) 318px; }
 .wh-cgn.wh-cog.wh-holo .cg-training-choices { display: grid; gap: 9px; }
 .wh-cgn.wh-cog.wh-holo .cg-training-choice {
-  display: grid; grid-template-columns: minmax(165px, .72fr) minmax(220px, 1fr); align-items: center; gap: 14px;
+  display: grid; grid-template-columns: minmax(0, .78fr) minmax(170px, 1fr); align-items: center; gap: 12px; min-width: 0;
   padding: 11px 14px; border-radius: 3px;
   border: 1px solid var(--ph-line); border-left: 3px solid rgba(var(--cr-ffbf52), 0.72);
   background: linear-gradient(180deg, rgba(var(--cr-061e12), 0.5), rgba(0, 0, 0, 0.34));
@@ -709,6 +716,10 @@
 .wh-cgn.wh-cog.wh-holo .cg-training-choice :is(select, input):focus { outline: none; border-color: var(--br-hi); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5), 0 0 8px rgba(var(--cr-e6c983), 0.25); }
 .wh-cgn.wh-cog.wh-holo .cg-training-choice input::placeholder { color: var(--ph-dim); font-weight: 400; }
 .wh-cgn.wh-cog.wh-holo .cg-training-choice.wild { align-items: start; }
+.wh-cgn.wh-cog.wh-holo .cg-training-choice.has-preview:not(.wild) { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.wh-cgn.wh-cog.wh-holo .cg-training-choice.has-preview > label { display: grid; grid-template-columns: minmax(0, .78fr) minmax(170px, 1fr); align-items: center; gap: 12px; min-width: 0; }
+.wh-cgn.wh-cog.wh-holo .cg-training-choice.has-preview > label > span { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.wh-cgn.wh-cog.wh-holo .cg-training-choice.wild.has-preview .cg-talent-info { grid-column: 1 / -1; }
 .wh-cgn.wh-cog.wh-holo .cg-training-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
 
 /* ── Тематический комбобокс специализаций (единый стиль с ::picker(select)) ── */
@@ -776,8 +787,13 @@
   .wh-cgn.wh-cog.wh-holo .cg-training-layout { grid-template-columns: minmax(0, 1fr); }
   .wh-cgn.wh-cog.wh-holo .cg-training-summary, .wh-cgn.wh-cog.wh-holo .cg-faith-detail { position: static; max-height: none; }
 }
+@media (max-width: 960px) {
+  .wh-cgn.wh-cog.wh-holo .cg-training-choice,
+  .wh-cgn.wh-cog.wh-holo .cg-training-choice.has-preview > label { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+}
 @media (max-width: 680px) {
-  .wh-cgn.wh-cog.wh-holo .cg-training-choice { grid-template-columns: minmax(0, 1fr); }
+  .wh-cgn.wh-cog.wh-holo .cg-training-choice,
+  .wh-cgn.wh-cog.wh-holo .cg-training-choice.has-preview > label { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Дома Навис Нобилитэ: наследие и обязательный выбор стартовой мутации. */
@@ -938,13 +954,13 @@
 @container (max-width: 900px) { .wh-cgn.wh-cog.wh-holo .cg-origs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Рамка иконки архетипа: border у clip-path срезается на скосах — подложка + внутренний слой. */
-.wh-cgn.wh-cog.wh-holo .cg-arch .ico { position: relative; isolation: isolate; border: 0; box-shadow: none;
+.wh-cgn.wh-cog.wh-holo .cg-arch .ico:not(:has(> .cg-icon-img)) { position: relative; isolation: isolate; border: 0; box-shadow: none;
   background: color-mix(in srgb, var(--mc, var(--ph-mid)) 55%, var(--c-15241b)); }
-.wh-cgn.wh-cog.wh-holo .cg-arch .ico::before { content: ""; position: absolute; inset: 1px; z-index: -1; pointer-events: none;
+.wh-cgn.wh-cog.wh-holo .cg-arch .ico:not(:has(> .cg-icon-img))::before { content: ""; position: absolute; inset: 1px; z-index: -1; pointer-events: none;
   clip-path: polygon(6.5px 0, 100% 0, 100% calc(100% - 6.5px), calc(100% - 6.5px) 100%, 0 100%, 0 6.5px);
   background: linear-gradient(145deg, color-mix(in srgb, var(--mc, var(--c-9dffc9)) 12%, var(--c-101712)), var(--c-020604) 70%); box-shadow: inset 0 0 12px #000000; }
-.wh-cgn.wh-cog.wh-holo .cg-arch.on .ico { background: var(--br-hi); }
-.wh-cgn.wh-cog.wh-holo .cg-arch.on .ico::before { background: linear-gradient(145deg, rgba(var(--cr-b8924a), 0.22), var(--c-050704) 75%), var(--c-050704); }
+.wh-cgn.wh-cog.wh-holo .cg-arch.on .ico:not(:has(> .cg-icon-img)) { background: var(--br-hi); }
+.wh-cgn.wh-cog.wh-holo .cg-arch.on .ico:not(:has(> .cg-icon-img))::before { background: linear-gradient(145deg, rgba(var(--cr-b8924a), 0.22), var(--c-050704) 75%), var(--c-050704); }
 
 /* ── VII. Склонности развития ────────────────────────────────────────────── */
 .wh-cgn.wh-cog.wh-holo .cg-apt-layout { grid-template-columns: minmax(0, 1fr) 318px; }

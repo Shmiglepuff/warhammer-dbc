@@ -4,6 +4,7 @@
 
 const _loaded = new Map();
 let _lazyMode = null;
+let _coreLayer = null;
 
 /**
  * Бандлы, чьи исходные файлы подключаются ДО `themes.css` / `cogitator-hardware.css` / `*-reliquary.css`
@@ -11,6 +12,78 @@ let _lazyMode = null;
  * полностью совпадал с dev-режимом и не затирал тематические/аппаратные правила.
  */
 export const PRE_CORE_BUNDLES = new Set(["chargen", "veil", "vehicle", "bestiary", "battle-hq"]);
+
+const CORE_CSS_RE = /@import\s+(?:url\(\s*)?["']?[^"')\s]*styles\/warhammer-dbc\.css[^"')\s]*["']?\s*\)?\s*(?:layer\(\s*([^)]+)\s*\))?/i;
+
+/**
+ * Находит основной узел `styles/warhammer-dbc.css` и его CSS Cascade Layer (в Foundry v13/v14 core
+ * оборачивает стили системы в `@layer system` — без того же слоя ленивые стили перебивают весь Реликварий).
+ */
+export function findCoreStylesheet(doc = globalThis.document) {
+  if (!doc) return { node: null, layer: "" };
+  try {
+    for (const sheet of doc.styleSheets || []) {
+      const href = String(sheet?.href || "");
+      if (href.includes("styles/warhammer-dbc.css")) {
+        let layer = String(sheet.ownerRule?.layerName || sheet.ownerNode?.getAttribute?.("layer") || "").trim();
+        if (!layer) {
+          try {
+            const rules = sheet.cssRules;
+            if (rules?.length === 1 && rules[0]?.name && rules[0]?.cssRules) layer = String(rules[0].name).trim();
+          } catch { /* ignore cross-origin rules */ }
+        }
+        return { node: sheet.ownerNode || null, layer };
+      }
+      try {
+        for (const rule of sheet.cssRules || []) {
+          if (rule?.href?.includes?.("styles/warhammer-dbc.css")) {
+            return { node: sheet.ownerNode || null, layer: String(rule.layerName || "").trim() };
+          }
+        }
+      } catch { /* ignore cross-origin rules */ }
+    }
+  } catch { /* ignore */ }
+
+  const link = doc.head?.querySelector?.('link[href*="styles/warhammer-dbc.css"]');
+  if (link) return { node: link, layer: String(link.getAttribute?.("layer") || "").trim() };
+
+  for (const styleEl of doc.head?.querySelectorAll?.("style") || []) {
+    const m = CORE_CSS_RE.exec(styleEl.textContent || "");
+    if (m) return { node: styleEl, layer: String(m[1] || "").trim() };
+  }
+  return { node: null, layer: "" };
+}
+
+/**
+ * Определяет активный CSS-слой `warhammer-dbc.css`: сначала по CSSOM/DOM (`findCoreStylesheet`),
+ * а при его отсутствии — надёжной CSSOM-пробой: если неслоёный `:root{--wh-lazy-css:2}` в начале `<head>`
+ * побеждает `warhammer-dbc.css`, значит стили системы загружены в CSS-слой (`"system"`).
+ */
+export function detectCoreCssLayer(doc = globalThis.document, core = findCoreStylesheet(doc)) {
+  const isGlobal = doc === globalThis.document;
+  if (isGlobal && _coreLayer !== null) return _coreLayer;
+  const detected = String(core?.layer || "").trim();
+  if (detected) {
+    if (isGlobal) _coreLayer = detected;
+    return detected;
+  }
+  if (typeof getComputedStyle !== "function" || !doc?.head || !doc?.documentElement || typeof doc.createElement !== "function") {
+    return "";
+  }
+  try {
+    if (getComputedStyle(doc.documentElement).getPropertyValue("--wh-lazy-css").trim() !== "1") return "";
+    const probe = doc.createElement("style");
+    probe.textContent = ":root{--wh-lazy-css:2}";
+    doc.head.insertBefore(probe, doc.head.firstChild);
+    const val = getComputedStyle(doc.documentElement).getPropertyValue("--wh-lazy-css").trim();
+    probe.remove();
+    const res = val === "2" ? "system" : "";
+    if (isGlobal) _coreLayer = res;
+    return res;
+  } catch {
+    return "";
+  }
+}
 
 function isLazyCssActive() {
   if (typeof document === "undefined" || typeof getComputedStyle !== "function") return false;
@@ -29,6 +102,12 @@ function isLazyCssActive() {
   return false;
 }
 
+function insertRelativeToCore(el, coreNode, preCore) {
+  if (coreNode?.parentNode && preCore) coreNode.parentNode.insertBefore(el, coreNode);
+  else if (coreNode?.parentNode && coreNode.nextSibling) coreNode.parentNode.insertBefore(el, coreNode.nextSibling);
+  else (document.head || document.documentElement).appendChild(el);
+}
+
 /**
  * Гарантирует загрузку ленивого CSS-бандла `styles/lazy-<bundleName>.css`
  * (в релизной сборке). В dev-режиме и в Node-тестах — мгновенный no-op.
@@ -39,8 +118,8 @@ export function ensureStyle(bundleName) {
   const existing = _loaded.get(key);
   if (existing) return existing;
 
-  const existingLink = document.head?.querySelector?.(`link[data-wh-lazy-css="${key}"]`);
-  if (existingLink) {
+  const existingEl = document.head?.querySelector?.(`[data-wh-lazy-css="${key}"]`);
+  if (existingEl) {
     const p = Promise.resolve(true);
     _loaded.set(key, p);
     return p;
@@ -48,12 +127,10 @@ export function ensureStyle(bundleName) {
 
   const relPath = `systems/warhammer-dbc/styles/lazy-${key}.css`;
   const href = globalThis.foundry?.utils?.getRoute?.(relPath) ?? `/${relPath}`;
+  const core = findCoreStylesheet(document);
+  const layer = detectCoreCssLayer(document, core);
 
   const p = new Promise(resolve => {
-    const link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.href = href;
-    link.dataset.whLazyCss = key;
     let settled = false;
     const done = (ok) => {
       if (settled) return;
@@ -62,15 +139,38 @@ export function ensureStyle(bundleName) {
       resolve(ok);
     };
     const timer = setTimeout(() => done(false), 2500);
+    const preCore = PRE_CORE_BUNDLES.has(key);
+
+    if (layer) {
+      const el = document.createElement("style");
+      el.dataset.whLazyCss = key;
+      const safeHref = String(href).replace(/[\\"]/g, "\\$&");
+      const safeLayer = String(layer).replace(/[^a-zA-Z0-9_.-]/g, "") || "system";
+      el.textContent = `@import url("${safeHref}") layer(${safeLayer});`;
+      el.addEventListener("load", () => done(true), { once: true });
+      el.addEventListener("error", () => {
+        _loaded.delete(key);
+        done(false);
+      }, { once: true });
+      insertRelativeToCore(el, core.node, preCore);
+      queueMicrotask(() => {
+        try {
+          if (!settled && el.sheet?.cssRules?.[0]?.styleSheet?.cssRules?.length >= 0) done(true);
+        } catch { /* ignore pending @import */ }
+      });
+      return;
+    }
+
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = href;
+    link.dataset.whLazyCss = key;
     link.addEventListener("load", () => done(true), { once: true });
     link.addEventListener("error", () => {
       _loaded.delete(key);
       done(false);
     }, { once: true });
-    const coreLink = document.head?.querySelector?.('link[href*="styles/warhammer-dbc.css"]');
-    if (coreLink && PRE_CORE_BUNDLES.has(key)) coreLink.parentNode.insertBefore(link, coreLink);
-    else if (coreLink?.nextSibling) coreLink.parentNode.insertBefore(link, coreLink.nextSibling);
-    else (document.head || document.documentElement).appendChild(link);
+    insertRelativeToCore(link, core.node, preCore);
     queueMicrotask(() => {
       if (!settled && link.sheet) done(true);
     });

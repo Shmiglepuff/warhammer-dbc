@@ -1210,6 +1210,71 @@ body.wh-hotbar-on .whx-macro-btn {
   text-shadow: 0 0 5px var(--hud-glow);
 }
 
+/* Точная посадка элементов HUD на скульптурное шасси Ковена Гомункулов (1600×480) */
+html.wh-theme-haemonculi .whx-wing {
+  top: 27.6%;
+  width: 20.6%;
+  height: 32.6%;
+  padding: 2px 4px;
+}
+html.wh-theme-haemonculi .whx-wing.is-left  { left: 10.6%; }
+html.wh-theme-haemonculi .whx-wing.is-right { left: 68.8%; }
+html.wh-theme-haemonculi .whx-w-defs { gap: 2px; }
+html.wh-theme-haemonculi .whx-row-btn,
+html.wh-theme-haemonculi .whx-stance,
+html.wh-theme-haemonculi .whx-shield,
+html.wh-theme-haemonculi .whx-foot-btn { height: 20px; }
+html.wh-theme-haemonculi .whx-tab { height: 22px; }
+html.wh-theme-haemonculi .whx-slot,
+html.wh-theme-haemonculi .whx-unarmed a,
+html.wh-theme-haemonculi .whx-rack-gear { width: 21px; height: 21px; flex-basis: 21px; }
+html.wh-theme-haemonculi .whx-slot img.whx-art-ico { width: 17px; height: 17px; }
+html.wh-theme-haemonculi .whx-socket { top: 33.9%; width: 5.8%; height: 19.3%; }
+html.wh-theme-haemonculi .whx-socket.is-main { left: 35.6%; }
+html.wh-theme-haemonculi .whx-socket.is-off  { left: 58.5%; }
+html.wh-theme-haemonculi .whx-sock-top { top: -15px; }
+html.wh-theme-haemonculi .whx-sock-bot { bottom: -16px; }
+html.wh-theme-haemonculi .whx-pedestal { left: 42.4%; top: 66.4%; width: 15.2%; height: 8.4%; }
+html.wh-theme-haemonculi .whx-ped-side { gap: 1px; }
+html.wh-theme-haemonculi .whx-ped-side small { font-size: 8.5px; }
+html.wh-theme-haemonculi .whx-ped-side b { font-size: 13.5px; }
+html.wh-theme-haemonculi .whx-fate-arc { top: 61.4%; }
+html.wh-theme-haemonculi .whx-port-name { top: 53.8%; }
+
+/* Точная посадка элементов HUD на скульптурное шасси Друкхари (1600×480) */
+html.wh-theme-drukhari .whx-wing {
+  top: 32.6%;
+  width: 20.6%;
+  height: 31.6%;
+  padding: 2px 4px;
+}
+html.wh-theme-drukhari .whx-wing.is-left  { left: 10.4%; }
+html.wh-theme-drukhari .whx-wing.is-right { left: 69.0%; }
+html.wh-theme-drukhari .whx-w-defs { gap: 2px; }
+html.wh-theme-drukhari .whx-row-btn,
+html.wh-theme-drukhari .whx-stance,
+html.wh-theme-drukhari .whx-shield,
+html.wh-theme-drukhari .whx-foot-btn { height: 20px; }
+html.wh-theme-drukhari .whx-tab { height: 21px; }
+html.wh-theme-drukhari .whx-slot,
+html.wh-theme-drukhari .whx-unarmed a,
+html.wh-theme-drukhari .whx-rack-gear { width: 20px; height: 20px; flex-basis: 20px; }
+html.wh-theme-drukhari .whx-slot img.whx-art-ico { width: 16px; height: 16px; }
+html.wh-theme-drukhari .whx-socket { top: 35.9%; width: 7.1%; height: 23.7%; }
+html.wh-theme-drukhari .whx-socket.is-main { left: 34.35%; }
+html.wh-theme-drukhari .whx-socket.is-off  { left: 58.55%; }
+html.wh-theme-drukhari .whx-pedestal { left: 41.4%; top: 66.2%; width: 17.2%; height: 8.8%; }
+html.wh-theme-drukhari .whx-ped-side { gap: 1px; }
+html.wh-theme-drukhari .whx-ped-side small { font-size: 8.5px; }
+html.wh-theme-drukhari .whx-ped-side b { font-size: 13.5px; }
+html.wh-theme-drukhari .whx-fate-arc { top: 61.4%; }
+html.wh-theme-drukhari .whx-port-name { top: 53.8%; }
+
+html:is(.wh-theme-haemonculi, .wh-theme-drukhari) #wh-hud .whx-stance select {
+  height: 18px;
+  line-height: 18px;
+}
+
 /* ── Выдвижные панели (по центру прямо над консолью) ── */
 .whx-drawer {
   display: none;

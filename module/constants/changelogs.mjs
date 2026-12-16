@@ -5,6 +5,27 @@ export const GITHUB_RELEASES_URL = "https://github.com/Shmiglepuff/warhammer-dbc
 
 export const CHANGELOG_RELEASES = Object.freeze([
   {
+    version: "0.8.16",
+    date: "2026-12-16",
+    major: false,
+    codename: "Совместимость @layer system, иконки и выбор талантов CharGen, крылья Карты сектора и HUD Гомункулов/Друкхари",
+    summary: "Ленивая загрузка CSS (`lazy-css.mjs`) теперь определяет `@layer system` в Foundry v13/v14 и подключает бандлы внутрь того же каскадного слоя (`@import url(...) layer(system)`), устраняя поломку тем; в Мастере создания персонажа убрана толстая рамка архетипов, выровнены медальоны рас и восстановлен выпадающий выбор парных талантов; с крылатой ручки Карты сектора убрана чёрная рамка и исправлена геометрия крыльев Аэльдари; HUD персонажа и HUD корабля в темах Ковена Гомункулов и Друкхари точно выровнены по вырезам шасси.",
+    sections: [
+      {
+        kind: "fixed",
+        title: "Исправления — Каскад @layer system, Мастер создания, Карта сектора и HUD ксеносов",
+        items: [
+          "**Ленивые CSS-бандлы в `@layer system` Foundry v13/v14 (`lazy-css.mjs`)**: добавлены `findCoreStylesheet()` и `detectCoreCssLayer()` (проверка CSSOM и проба `--wh-lazy-css`); при слоистом `warhammer-dbc.css` бандлы загружаются через `<style>@import url(...) layer(system);</style>` до или после ядра вместо неслоистого `<link>`, который раньше перебивал все правила темы.",
+          "**Иконки архетипов и медальоны рас в CharGen (`cog-chargen.css`, `rogue-trader.css`)**: старые круглые рамки `.cg-medal`/`.ring`, 6px-скос `.cg-arch .ico` и размеры `.cg-icon` ограничены через `:not(:has(> .cg-icon-img))` и `:not(.cg-icon-img)`, добавлены `box-sizing: border-box; overflow: hidden` и центрирование `object-fit: cover`.",
+          "**Крылатая ручка Карты сектора (`cog-sector.css`, `cog-nav.css`)**: фоллбек `#wh-sector .sx-handle` ограничен `:not(.sx-winged)`, чтобы убрать чёрную прямоугольную рамку вокруг крыльев; в `cog-nav.css` разделены случайно склеенные правила `html.wh-theme-aeldari #wh-sector .sx-wing` (`46×44px`) и `html.wh-theme-haemonculi .wh-sd-cwing`.",
+          "**Выбор парных талантов в CharGen (`cog-chargen.css`, `automation.css`)**: добавлен защитный вертикальный flex-стек `.cg-training-choice.has-preview:not(.wild)`, скорректированы колонки `minmax(0, .78fr) minmax(170px, 1fr)` и адаптивный перенос в 1 колонку (`@container max-width: 760px` / `@media max-width: 960px`), чтобы `<select>` никогда не прятался за превью `.cg-talent-info`.",
+          "**Выравнивание HUD персонажа и корабля для Гомункулов и Друкхари (`cog-hud.css`, `cog-ship-hud.css`)**: по точным координатам вырезов текстур `1600×480` выровнены боковые крылья (`.whx-wing`, `.whs-wing`), сокеты оружия (`51×51` и `63×63`), нижние пьедесталы ран/усталости/корпуса/щитов и плашки имён.",
+          "**Регрессионные тесты (`tests/visual-consistency.test.mjs`)**: добавлены автоматические проверки для `@layer`-загрузки `lazy-css.mjs`, гардов иконок/талантов CharGen, крылатой ручки сектора и координат HUD Гомункулов/Друкхари."
+        ]
+      }
+    ]
+  },
+  {
     version: "0.8.15",
     date: "2026-12-16",
     major: false,

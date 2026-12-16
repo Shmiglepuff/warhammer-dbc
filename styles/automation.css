@@ -1851,9 +1851,9 @@ body.wh-select-skin select.wh-sel-open {
 
 .wh-cgn.wh-cog.wh-holo .cg-training-choice.has-preview > label {
   display: grid;
-  grid-template-columns: minmax(165px, .72fr) minmax(220px, 1fr);
+  grid-template-columns: minmax(0, .78fr) minmax(170px, 1fr);
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   min-width: 0;
 }
 

@@ -1302,7 +1302,12 @@ html.wh-theme-night #wh-sector .sx-wing.is-right { margin-left: -4px; }
 html.wh-theme-chaos #wh-sector .sx-wing { width: 38px; height: 42px; flex-basis: 38px; }
 html.wh-theme-chaos #wh-sector .sx-wing.is-left  { margin-right: -3px; }
 html.wh-theme-chaos #wh-sector .sx-wing.is-right { margin-left: -3px; }
-html.wh-theme-aeldari #wh-sector .sx-wing,
+html.wh-theme-aeldari #wh-sector .sx-wing {
+  width: 46px;
+  height: 44px;
+  flex-basis: 46px;
+  filter: drop-shadow(0 0 8px rgba(72, 220, 224, 0.28));
+}
 html.wh-theme-haemonculi .wh-sd-cwing {
   width: 56px;
   height: 58px;
