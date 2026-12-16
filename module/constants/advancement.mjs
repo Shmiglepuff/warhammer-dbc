@@ -11,6 +11,7 @@ import { aptitudeKey } from "./characteristics.mjs";
 import { hasHomeworld, parseFriendlyLoreSpecs } from "./homeworlds.mjs";
 import { specialtyMatches } from "./skills.mjs";
 import { resolveActorFrameState } from "./implant-mechanics.mjs";
+import { isAeldariBranch } from "./aeldari-branches.mjs";
 
 // Склонности характеристик (стр. 24): Хар → [склонность хар-ки, склонность спец.].
 export const CHAR_APTITUDES = {
@@ -519,10 +520,11 @@ export function talentCostXP(tier, itemApts, charApts, cultCat = null, actor = n
 export function specialTalentCostXP(actor, talentName, talentObj = null) {
   const s = String(talentName || "");
   if (/Sound Constitution|Крепкое Здоровье/i.test(s)) {
-    const isLoyalist = actor?.system?.alignment === "loyalist";
+    const isAel = isAeldariBranch(actor?.system?.race);
+    const isLoyalist = !isAel && actor?.system?.alignment === "loyalist";
     const pg = String(actor?.system?.patronGod || "").toLowerCase();
     const vt = String(actor?.system?.virtue || "").toLowerCase();
-    const isNurgle = !isLoyalist && (pg === "nurgle" || /нургл|nurgle/i.test(pg));
+    const isNurgle = !isAel && !isLoyalist && (pg === "nurgle" || /нургл|nurgle/i.test(pg));
     const isFortitude = isLoyalist && (vt === "fortitude" || /стойкост/i.test(vt));
     return (isNurgle || isFortitude) ? 70 : 100;
   }
@@ -561,7 +563,7 @@ export function virtueXpModeEnabled() {
   try { return !!game.settings.get("warhammer-dbc", "loyalVirtueXpMode"); } catch { return false; }
 }
 export function virtueCatForItem(actor, itemGodOrVirtue) {
-  if (!virtueXpModeEnabled() || actor?.system?.alignment !== "loyalist") return null;
+  if (!virtueXpModeEnabled() || isAeldariBranch(actor?.system?.race) || actor?.system?.alignment !== "loyalist") return null;
   const v = String(actor?.system?.virtue || "faith").toLowerCase();
   const norm = GOD_TO_VIRTUE[String(itemGodOrVirtue || "").trim().toLowerCase()] || "faith";
   if (v === "faith" || norm === "faith") return "neutral";
@@ -570,7 +572,7 @@ export function virtueCatForItem(actor, itemGodOrVirtue) {
   return "neutral";
 }
 export function virtueCatForChar(actor, charKey) {
-  if (!actor || !virtueXpModeEnabled() || actor?.system?.alignment !== "loyalist") return null;
+  if (!actor || !virtueXpModeEnabled() || isAeldariBranch(actor?.system?.race) || actor?.system?.alignment !== "loyalist") return null;
   const v = String(actor?.system?.virtue || "faith").toLowerCase();
   if (v === "faith") return "neutral";
   if (VIRTUE_CHAR_ALLY[v]?.has(charKey)) return "ally";
@@ -578,7 +580,7 @@ export function virtueCatForChar(actor, charKey) {
   return "neutral";
 }
 export function virtueCatForSkill(actor, itemAptsOrCharKey, { alwaysFriendly = false, itemGodOrVirtue = "" } = {}) {
-  if (!actor || !virtueXpModeEnabled() || actor?.system?.alignment !== "loyalist") return null;
+  if (!actor || !virtueXpModeEnabled() || isAeldariBranch(actor?.system?.race) || actor?.system?.alignment !== "loyalist") return null;
   if (alwaysFriendly) return "ally";
   if (itemGodOrVirtue) return virtueCatForItem(actor, itemGodOrVirtue);
   const list = Array.isArray(itemAptsOrCharKey) ? itemAptsOrCharKey : [itemAptsOrCharKey];

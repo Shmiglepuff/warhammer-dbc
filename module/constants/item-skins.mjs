@@ -225,7 +225,7 @@ export const ITEM_SKINS = Object.freeze([
     label: "Аэльдари",
     shortLabel: "Аэльдари",
     icon: "fa-gem",
-    swatch: "#5cf2de"
+    swatch: "#48dce0"
   },
   {
     key: "drukhari",
@@ -234,6 +234,14 @@ export const ITEM_SKINS = Object.freeze([
     shortLabel: "Друкхари",
     icon: "fa-khanda",
     swatch: "#96ee26"
+  },
+  {
+    key: "haemonculi",
+    group: "faction",
+    label: "Гемункулы · Ковен Плоти",
+    shortLabel: "Гемункулы",
+    icon: "fa-syringe",
+    swatch: "#dc2a4d"
   },
   {
     key: "mechanicus",
@@ -285,7 +293,8 @@ function matchFactionText(text) {
   if (/саламандр|salamander|ноктюрн|nocturne|вулкан|vulkan/.test(s)) return "salamanders";
   if (/гварди[яиюе]\s+ворон|raven\s*guard|деливеранс|deliverance|коракс|corax/.test(s)) return "ravenguard";
   if (/альфа[-\s]?легион|alpha\s*legion|альфари|alpharius|омегон|omegon/.test(s)) return "alphalegion";
-  if (/друкхар|коммор|кабал|гемункул|сслит|drukhari|commorragh|kabal|haemoncul|sslyth|dark\s*eldar/.test(s)) return "drukhari";
+  if (/гемункул|ковен\s+плоти|haemoncul|wrack|гротеск|талос|кронос/.test(s)) return "haemonculi";
+  if (/друкхар|коммор|кабал|сслит|drukhari|commorragh|kabal|sslyth|dark\s*eldar/.test(s)) return "drukhari";
   if (/аэльдар|эльдар|азуриан|иннари|арлекин|экзодит|aeldari|eldar|asuryan|ynnari|harlequin|exodite|craftworld/.test(s)) return "aeldari";
   if (/механикус|адмех|скитар|техножр|марс|mechanicus|admech|skitarii|forge\s*world/.test(s)) return "mechanicus";
   if (/гварди[яи]\s+смерт|death\s*guard|чумн|plague/.test(s)) return "nurgle";
@@ -335,8 +344,14 @@ export function resolveActorItemSkin(actor) {
       const alignment = String(sys.alignment || "loyalist").trim().toLowerCase();
       const patron    = normItemSkinGod(sys.patronGod);
 
-      // Друкхари и Сслиты (Комморра).
-      if (race === "drukhari" || race === "sslyth") return "drukhari";
+      // Друкхари, Ковен Плоти (Гемункулы) и Сслиты (Комморра).
+      if (race === "drukhari" || race === "sslyth") {
+        if (race === "drukhari" && (
+          String(sys.subrace || "").toLowerCase() === "wrack"
+          || /гемункул|ковен|haemoncul|wrack/i.test(`${sys.archetype || ""} ${sys.eliteArchetype || ""} ${sys.origin || ""}`)
+        )) return "haemonculi";
+        return "drukhari";
+      }
 
       // Аэльдари (Азуриане, Иннари, Арлекины, Экзодиты; Полуэльдар-еретик получает скин Хаоса).
       if (AELDARI_SET.has(race)) {

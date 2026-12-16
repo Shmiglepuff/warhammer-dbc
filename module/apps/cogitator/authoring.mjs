@@ -324,22 +324,26 @@ export function showBodyContextMenu(app, ev, el) {
   };
   const onOutside = e2 => { if (!menu.contains(e2.target)) cleanup(); };
   app._closeBodyMenu = cleanup;
-  const item = (label, fn, disabled = false) => {
+  const item = (iconCls, label, fn, disabled = false) => {
     const b = document.createElement("div");
     b.className = "cog-ctxitem" + (disabled ? " disabled" : "");
-    b.textContent = label;
+    const ico = document.createElement("i");
+    ico.className = `fa-solid ${iconCls}`;
+    ico.setAttribute("aria-hidden", "true");
+    ico.style.marginRight = "6px";
+    b.append(ico, document.createTextNode(label));
     if (!disabled) b.addEventListener("mousedown", ie => { ie.preventDefault(); cleanup(); fn(); });
     menu.appendChild(b);
   };
   const wrapSel = (pre, post) => {
     wrapTextareaSelection(ta, page, pre, post);
   };
-  item("🔗 Сделать ссылкой…", () => { page.body = ta.value; openLinkDialog(app, ta, page, s, e); }, !hasSel);
-  item("⚙ Требует техножреца (двоичный код)", () => wrapSel("【TP】", "【/TP】"), !hasSel);
-  item("☠ Скрапкод (красная мешанина)", () => wrapSel("【S】", "【/S】"), !hasSel);
-  item("🔒 Заблокировано ([ЗАБЛОКИРОВАНО] для игроков)", () => wrapSel("【B】", "【/B】"), !hasSel);
-  item("🔑 Пароль / скрытая команда…", () => { page.body = ta.value; openPasswordDialog(app, page); });
-  item((d.clickableTokens ? "☑ " : "☐ ") + "Кликабельные токены", () => {
+  item("fa-link", "Сделать ссылкой…", () => { page.body = ta.value; openLinkDialog(app, ta, page, s, e); }, !hasSel);
+  item("fa-gear", "Требует техножреца (двоичный код)", () => wrapSel("【TP】", "【/TP】"), !hasSel);
+  item("fa-skull", "Скрапкод (красная мешанина)", () => wrapSel("【S】", "【/S】"), !hasSel);
+  item("fa-lock", "Заблокировано ([ЗАБЛОКИРОВАНО] для игроков)", () => wrapSel("【B】", "【/B】"), !hasSel);
+  item("fa-key", "Пароль / скрытая команда…", () => { page.body = ta.value; openPasswordDialog(app, page); });
+  item(d.clickableTokens ? "fa-square-check" : "fa-square", "Кликабельные токены", () => {
     page.body = ta.value;
     d.clickableTokens = !d.clickableTokens;
     app.render(false);

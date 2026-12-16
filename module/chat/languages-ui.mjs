@@ -367,24 +367,24 @@ function buildGmPanelHtml(message, flagData, lang) {
       });
       const isRev = revealedSet.has(u.id) || Boolean(flagData.revealAll);
       let cls = "is-locked";
-      let mark = "🔒";
+      let markHtml = `<i class="fa-solid fa-lock" aria-hidden="true"></i>`;
       let tip = `${u.name}: не знает язык — клик, чтобы раскрыть перевод персонально`;
 
       if (acc.level === "full") {
         cls = "is-skill";
-        mark = "✓";
+        markHtml = `<i class="fa-solid fa-check" aria-hidden="true"></i>`;
         tip = acc.reason === "author"
           ? `${u.name}: автор сообщения`
           : `${u.name}: понимает по навыку (${acc.matchedSpec || lang.short}${acc.rankBonus ? ` +${acc.rankBonus}` : ""})`;
       } else if (isRev) {
         cls = "is-revealed";
-        mark = "👁";
+        markHtml = `<i class="fa-solid fa-eye" aria-hidden="true"></i>`;
         tip = flagData.revealAll
           ? `${u.name}: открыто для всех`
           : `${u.name}: перевод раскрыт ГМом — клик, чтобы скрыть обратно`;
       } else if (acc.level === "partial") {
         cls = "is-partial";
-        mark = `${Math.round(acc.ratio * 100)}%`;
+        markHtml = escHtml(`${Math.round(acc.ratio * 100)}%`);
         tip = `${u.name}: родственный диалект (${acc.matchedSpec || "частично"}) — клик, чтобы раскрыть 100%`;
       }
 
@@ -393,7 +393,7 @@ function buildGmPanelHtml(message, flagData, lang) {
       return `<button type="button" class="whl-gm-chip ${cls}" data-whl-act="toggle-user" data-msg-id="${escHtml(message.id)}" data-user-id="${escHtml(u.id)}" data-tooltip="${escHtml(tip)}"${disabledAttr}>`
         + `<i class="whl-user-dot" style="background:${escHtml(dotColor)}"></i>`
         + `<span class="whl-user-name">${escHtml(u.name)}</span>`
-        + `<em class="whl-user-mark">${escHtml(mark)}</em>`
+        + `<em class="whl-user-mark">${markHtml}</em>`
         + `</button>`;
     }).join("")
     : `<span class="whl-gm-empty">Нет игроков в мире</span>`;
@@ -668,10 +668,9 @@ async function handleLanguageCardAction(btn) {
 
     const cardHtml = `<div class="wh-roll-result">`
       + `<div class="roll-header">Расшифровка · ${escHtml(titleLang)}</div>`
-      + `<div class="cc-res ${ok ? "is-ok" : "is-fail"}">`
-      + `<b>${ok ? "УСПЕХ" : "ПРОВАЛ"}</b> (${deg} ст.) · Бросок <b>${total}</b> / Цель <b>${target}</b>`
-      + `</div>`
-      + `<div class="roll-detail">${escHtml(basis)}</div>`
+      + `<div class="roll-threshold">${escHtml(basis)} → Порог: <b>${target}</b></div>`
+      + `<div class="roll-dice">Бросок d100: <b>${total}</b></div>`
+      + `<div class="roll-outcome"><span class="${ok ? "roll-success" : "roll-failure"}">${ok ? "Успех" : "Провал"} (${deg} ст.)</span></div>`
       + `</div>`;
 
     const rollMsgData = {
@@ -946,7 +945,7 @@ export function initLanguagesChat() {
   if (!HooksRef?.on) return;
 
   // 1. Монтирование полосы языка в сайдбар и popout
-  for (const hook of ["renderChatLog", "renderChatInput", "renderSidebarTab", "renderSidebar", "collapseSidebar"]) {
+  for (const hook of ["renderChatLog", "renderChatPopout", "renderChatInput", "renderSidebarTab", "renderSidebar", "collapseSidebar"]) {
     HooksRef.on(hook, () => { setTimeout(() => mountAllLanguageBars(), 30); });
   }
   HooksRef.on("controlToken", () => refreshAllLanguageBars(true));

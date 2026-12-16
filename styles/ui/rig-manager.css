@@ -104,12 +104,18 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: var(--cs-bg-0, #060908);
-  background: var(--wr-accent);
+  color: var(--cs-ink-hi, #f6eedc);
+  background: color-mix(in srgb, var(--wr-accent) 26%, var(--cs-bg-0, #080b0e));
+  border: 1px solid color-mix(in srgb, var(--wr-accent) 68%, transparent);
+  text-shadow: 0 1px 2px #000;
   border-radius: 2px;
   padding: 1px 6px;
 }
-.wr-badge.bp { background: var(--cs-rim-hi, #f0d48a); }
+.wr-badge.bp {
+  background: color-mix(in srgb, var(--cs-rim-hi, #f0d48a) 24%, var(--cs-bg-0, #080b0e));
+  border-color: color-mix(in srgb, var(--cs-rim-hi, #f0d48a) 72%, transparent);
+  color: var(--cs-rim-hi, #f0d48a);
+}
 .wr-badge.mag {
   background: none;
   color: var(--wr-mag);

@@ -209,8 +209,11 @@ export function refreshVeilOverlay() {
     // Группо-осознанный резолв: сцена в группе → общая Завеса группы.
     const v = readVeilForScene(scene);
     const total = veilTotal(v);
-    if (total > 0) ensureStyle("veil");
-    _overlay.set(total, v?.god || "");
+    if (total > 0) {
+      Promise.resolve(ensureStyle("veil")).then(() => _overlay.set(total, v?.god || "")).catch(() => {});
+    } else {
+      _overlay.set(total, v?.god || "");
+    }
   } catch (e) {
     if (globalThis.canvas?.ready) console.debug("warhammer-dbc | refreshVeilOverlay:", e);
   }

@@ -158,18 +158,18 @@ section.settings button, .settings-sidebar button, #game-settings button,
   background: transparent !important; border: none !important; box-shadow: none !important;
 }
 
-/* ── Контраст текста чата (перебиваем дефолтный #444444 Foundry, не затирая цветные бейджи) ── */
-.chat-message .message-sender, .chat-message h4.message-sender { color: var(--wh-cg-text) !important; }
-.chat-message .flavor-text { color: var(--wh-cg-dim) !important; }
-.chat-message .message-timestamp,
-.chat-message .message-metadata,
-.chat-message .whisper-to { color: var(--wh-cg-dim) !important; }
-.chat-message .message-content { color: var(--wh-cg-text); }
-.chat-message .dice-formula, .chat-message .dice-total {
-  color: var(--wh-cg-text) !important;
-  background: var(--wh-cg-bg2) !important; border: 1px solid var(--wh-cg-border2) !important;
+/* ── Контраст текста чата (перебиваем дефолтный #444444 Foundry, не затирая цветные бейджи и .wh-vx-msg) ── */
+.chat-message:not(.wh-vx-msg) .message-sender, .chat-message:not(.wh-vx-msg) h4.message-sender { color: var(--rt-title, var(--wh-cg-text)) !important; }
+.chat-message:not(.wh-vx-msg) .flavor-text { color: var(--rt-muted, var(--wh-cg-dim)) !important; }
+.chat-message:not(.wh-vx-msg) .message-timestamp,
+.chat-message:not(.wh-vx-msg) .message-metadata,
+.chat-message:not(.wh-vx-msg) .whisper-to { color: var(--rt-muted, var(--wh-cg-dim)) !important; }
+.chat-message:not(.wh-vx-msg) .message-content { color: var(--rt-bone, var(--wh-cg-text)); }
+.chat-message:not(.wh-vx-msg) .dice-formula, .chat-message:not(.wh-vx-msg) .dice-total {
+  color: var(--rt-title, var(--wh-cg-text)) !important;
+  background: var(--rt-well, var(--wh-cg-bg2)) !important; border: 1px solid var(--rt-line, var(--wh-cg-border2)) !important;
 }
-.chat-message .dice-result, .chat-message .dice-tooltip, .chat-message .dice-roll { color: var(--wh-cg-text); }
+.chat-message:not(.wh-vx-msg) .dice-result, .chat-message:not(.wh-vx-msg) .dice-tooltip, .chat-message:not(.wh-vx-msg) .dice-roll { color: var(--rt-bone, var(--wh-cg-text)); }
 
 /* ── Выпадающие списки <select>/<option> — тёмный фон, светлый текст ── */
 .wh-add-item-select, .wh-add-item-select option,

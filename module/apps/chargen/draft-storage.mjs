@@ -23,7 +23,7 @@ export class CharGenDraftStorageMixin {
   _resetState() {
     const sys = this.actor.system;
     const rk = RACES[sys.race] ? sys.race : "human";
-    const initAlign = isAeldariBranch(rk) ? "loyalist" : rk === "sslyth" ? "renegade" : (sys.alignment || "loyalist");
+    const initAlign = isAeldariBranch(rk) ? "" : rk === "sslyth" ? "renegade" : (sys.alignment || "loyalist");
     const savedAsp = Array.isArray(sys.aspirations) ? sys.aspirations : [];
     const aspAlign = (isAeldariBranch(rk) || rk === "sslyth") ? "renegade" : initAlign;
     const aspirations = aspirationTablesFor(aspAlign).map(t => {
@@ -276,7 +276,7 @@ export class CharGenDraftStorageMixin {
         if (S.subKey && !inheritedSubracesOf(S.raceKey, S.ynnariPast, S.harlequinPast).includes(S.subKey)) {
           S.subKey = "";
         }
-        if (isAeldariBranch(S.raceKey)) S.align = "loyalist";
+        if (isAeldariBranch(S.raceKey)) S.align = "";
         if (S.raceKey === "sslyth") S.align = "renegade";
         S.aspirAutoApply = S.aspirAutoApply !== false;
         this._syncAspirationTables?.();

@@ -8,6 +8,7 @@ import {
   generateNodeName
 } from "./webway-catalog.mjs";
 import { webwaySphereRadius, nodeWorldY } from "./webway-meshes-gl.mjs";
+import { normalizeDioramaData } from "./webway-diorama-data.mjs";
 
 /** Каноническое имя уникального Нексуса, который может существовать в Паутине только в единственном экземпляре. */
 export const VAULT_OF_THOUSAND_PATHS_NAME = "Свод Тысячи Троп";
@@ -42,7 +43,8 @@ export function blankWebway({ width = WEBWAY_DEFAULT_W, height = WEBWAY_DEFAULT_
     height: Math.max(800, Math.round(Number(height) || WEBWAY_DEFAULT_H)),
     nodes: [],
     edges: [],
-    zones: []
+    zones: [],
+    dioramas: {}
   };
 }
 
@@ -203,6 +205,17 @@ export function normalizeWebway(raw) {
   base.nodes = nodes;
   base.edges = edges;
   base.zones = zones;
+  const dioramas = {};
+  if (raw.dioramas && typeof raw.dioramas === "object" && !Array.isArray(raw.dioramas)) {
+    for (const [k, dRaw] of Object.entries(raw.dioramas)) {
+      if (!k || !dRaw || typeof dRaw !== "object") continue;
+      const targetKey = k === "commorragh" ? "commorragh" : remapId(k);
+      if (dioramas[targetKey]) continue;
+      if (targetKey !== "commorragh" && nodes.length && !nodeMap.has(targetKey)) continue;
+      dioramas[targetKey] = normalizeDioramaData(dRaw, targetKey);
+    }
+  }
+  base.dioramas = dioramas;
   return base;
 }
 

@@ -94,7 +94,7 @@ html.wh-theme-aeldari {
   --ssx-bg-url:      url("../../assets/rogue-trader/ui/rt-star-chart-bg-aeldari.webp");
   --ssx-chart-tint:  rgba(12, 46, 52, 0.28);
   --ssx-ring:        rgba(216, 202, 164, 0.44);
-  --ssx-ring-life:   rgba(92, 242, 222, 0.72);
+  --ssx-ring-life:   rgba(72, 220, 224, 0.72);
   --ssx-ring-belt:   rgba(216, 202, 164, 0.32);
   --ssx-ring-unk:    rgba(142, 184, 182, 0.30);
   --ssx-halo:        rgba(72, 220, 224, 0.78);

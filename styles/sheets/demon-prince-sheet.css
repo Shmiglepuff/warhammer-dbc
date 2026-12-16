@@ -542,7 +542,7 @@
 }
 
 /* ── Узкие экраны ─────────────────────────────────────── */
-@media (max-width: 760px) {
+@container (max-width: 760px) {
   .warhammer-dbc .dp-gift-list { grid-template-columns: 1fr; }
   .warhammer-dbc .dp-manifest-row { flex-direction: column; align-items: stretch; }
 }

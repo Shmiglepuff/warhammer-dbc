@@ -504,16 +504,16 @@
   box-shadow: 0 0 8px var(--hw-crt-glow, rgba(91, 240, 168, 0.3));
 }
 
-/* Сворачиваемые секции и под-секции конструктора */
-.wh-cog .ix details.psy-ctor-sec > summary.item-section-title { cursor: pointer; list-style: none; user-select: none; }
-.wh-cog .ix details.psy-ctor-sec > summary.item-section-title::-webkit-details-marker { display: none; }
-.wh-cog .ix details.psy-ctor-sec:not([open]) > summary.item-section-title { margin-bottom: -10px; border-bottom: none; }
-.wh-cog .ix details.psy-ctor-sec > summary .psy-sec-hint {
+/* Сворачиваемые секции и под-секции (конструктор, киберзащита и др.) */
+.wh-cog .ix details:is(.psy-ctor-sec, .item-section) > summary.item-section-title { cursor: pointer; list-style: none; user-select: none; }
+.wh-cog .ix details:is(.psy-ctor-sec, .item-section) > summary.item-section-title::-webkit-details-marker { display: none; }
+.wh-cog .ix details:is(.psy-ctor-sec, .item-section):not([open]) > summary.item-section-title { margin-bottom: -10px; border-bottom: none; }
+.wh-cog .ix details:is(.psy-ctor-sec, .item-section) > summary .psy-sec-hint {
   margin-left: auto; font: 500 calc(10px + var(--wfz, 0px)) var(--cog-font-data);
   letter-spacing: .04em; text-transform: none; color: var(--cog-phos-dim);
 }
-.wh-cog .ix details.psy-ctor-sec > summary::after { content: "▸"; margin-left: 6px; color: var(--cog-amber); }
-.wh-cog .ix details.psy-ctor-sec[open] > summary::after { content: "▾"; }
+.wh-cog .ix details:is(.psy-ctor-sec, .item-section) > summary::after { content: "▸"; margin-left: auto; padding-left: 6px; color: var(--cog-amber); }
+.wh-cog .ix details:is(.psy-ctor-sec, .item-section)[open] > summary::after { content: "▾"; }
 .wh-cog .ix .psy-sec-body { padding-top: 2px; }
 
 .wh-cog .ix .psy-formula-legend {

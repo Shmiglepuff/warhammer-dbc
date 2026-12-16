@@ -9,7 +9,7 @@
 //  Cor 21+ (Чудеса закрыты) и Cor 40+ (−1 к максимуму Очков Судьбы) считает actor.mjs.
 // ════════════════════════════════════════════════════════════════════════
 import { LOYAL_VIRTUES, loyalVirtueByKey } from "../constants/imperial-faith.mjs";
-import { isImperialLoyalist } from "../constants/races.mjs";
+import { isImperialLoyalist, isNonImperialRace } from "../constants/races.mjs";
 import { gi } from "../helpers/gi.mjs";
 import { esc } from "../helpers/html.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
@@ -229,7 +229,7 @@ export async function openRedemption(actor) {
   if (actor.type === "demonPrince") {
     return ui.notifications.warn("Искупление невозможно для Демон-Принца и Одержимого (Книга Трона Revised, стр. 197).");
   }
-  if (actor.type !== "character" || actor.system.alignment === "loyalist") return;
+  if (actor.type !== "character" || actor.system.alignment === "loyalist" || isNonImperialRace(actor.system.race)) return;
   const cor = corOf(actor), god = actor.system.patronGod || "undivided", virtue = loyalVirtueByKey(unmirror(god));
   if (actor.system.possessed) {
     return ui.notifications.warn("Искупление невозможно для Демон-Принца и Одержимого (Книга Трона Revised, стр. 197).");

@@ -441,7 +441,7 @@ function compactCard(card) {
     }
     if (!sec.querySelector("button, .roll-hit-line, .roll-damage-label")) sec.remove();
   }
-  card.querySelectorAll(".wh-soulburn-btn, .wh-susan-btn, .wh-mockery-btn, .wh-psy-oppose-btn, .wh-psy-interfere-btn, .wh-ship-dmg-btn, .wh-ship-vs-btn, .wh-vehicle-track-dmg-btn").forEach(take);
+  card.querySelectorAll(".wh-soulburn-btn, .wh-susan-btn, .wh-mockery-btn, .wh-psy-oppose-btn, .wh-psy-interfere-btn, .wh-ship-dmg-btn, .wh-ship-vs-btn, .wh-vehicle-track-dmg-btn, .loy-ins-test").forEach(take);
   // Сырые кубы (.roll-dice-details) убираем в «Из чего сложилось», чтобы не захламлять кнопки действий
   const dice = kids(card, "details.roll-dice-details")[0];
   if (dice) {

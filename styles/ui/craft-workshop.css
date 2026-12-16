@@ -2,15 +2,15 @@
 .craft-ico { width: 18px; height: 18px; vertical-align: -3px; flex: 0 0 auto; color: var(--c-78ffbe); }
 .wh-craft-slot { width: 100%; }
 
-/* Чат-сообщение смены */
-.wh-craft-msg { border: 1px solid rgba(var(--cr-78ffbe), 0.35); border-radius: 5px; padding: 6px 8px; background: rgba(var(--cr-081811), 0.4); }
-.wh-craft-msg-head { font-weight: bold; color: var(--c-8cf0a0); margin-bottom: 4px; }
-.wh-craft-roll-line { font-size: 0.85em; padding: 1px 0; }
-.wh-craft-roll-line.ok { color: var(--c-bdf0d6); }
-.wh-craft-roll-line.fail { color: var(--c-f0968a); }
-.wh-craft-msg-sum { margin-top: 4px; padding-top: 4px; border-top: 1px solid rgba(var(--cr-78ffbe), 0.2); font-size: 0.9em; }
-.wh-craft-msg-sum.fail { color: var(--c-f0968a); }
-.wh-craft-msg-foot { font-size: 0.75em; color: var(--c-7fc4a6); margin-top: 3px; }
+/* Чат-сообщение смены (наследует палитру активной темы через --vx-* / --rt-*) */
+.wh-craft-msg { border: 1px solid color-mix(in srgb, var(--vx-rim, var(--rt-rim, #b69049)) 36%, transparent); border-radius: 3px; padding: 6px 8px; background: color-mix(in srgb, var(--rt-well, #0a0c10) 64%, transparent); }
+.wh-craft-msg-head { font-weight: bold; color: var(--vx-title-col, var(--rt-title, #f0e4c8)); margin-bottom: 4px; }
+.wh-craft-roll-line { font-size: 0.85em; padding: 1px 0; color: var(--vx-ink, var(--rt-bone, #cfc4ae)); }
+.wh-craft-roll-line.ok { color: var(--vx-ok, #8bc29a); }
+.wh-craft-roll-line.fail { color: var(--vx-fail, #cc5e58); }
+.wh-craft-msg-sum { margin-top: 4px; padding-top: 4px; border-top: 1px solid color-mix(in srgb, var(--vx-rim, var(--rt-rim, #b69049)) 26%, transparent); font-size: 0.9em; color: var(--vx-ink-hi, #ede1c7); }
+.wh-craft-msg-sum.fail { color: var(--vx-fail, #cc5e58); }
+.wh-craft-msg-foot { font-size: 0.78em; color: var(--vx-muted, var(--rt-muted, #938a7a)); margin-top: 3px; }
 
 
 /* ════════════════════════════════════════════════════════════════════

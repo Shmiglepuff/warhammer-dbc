@@ -4,6 +4,7 @@
 //  Прегрешения против Добродетели/Веры и Знамения.
 // ════════════════════════════════════════════════════════════════════════
 import { loyalVirtueByKey } from "../constants/imperial-faith.mjs";
+import { isImperialLoyalist } from "../constants/races.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { ipCard, VIRTUE_MIRROR, SYS, sameActorRef } from "./shared.mjs";
 import { gi } from "../helpers/gi.mjs";
@@ -115,7 +116,7 @@ export async function martyrdom(actor) {
   const seenAllies = new Set();
   for (const t of scene?.tokens ?? []) {
     const a = t.actor;
-    if (!a || sameActorRef(a, actor) || a.type !== "character" || a.system.alignment !== "loyalist") continue;
+    if (!a || sameActorRef(a, actor) || !isImperialLoyalist(a)) continue;
     if (t.disposition !== CONST.TOKEN_DISPOSITIONS.FRIENDLY && !a.hasPlayerOwner) continue;
     const key = a.uuid || a.id;
     if (seenAllies.has(key)) continue;
@@ -324,7 +325,7 @@ export function registerThroneHooks() {
     if (!requester || !payload || typeof payload !== "object") return;
     const martyrDoc = typeof payload.martyrActorUuid === "string" ? await fromUuid(payload.martyrActorUuid).catch(() => null) : null;
     const martyr = martyrDoc?.actor ?? martyrDoc;
-    if (!martyr || martyr.type !== "character" || martyr.system?.alignment !== "loyalist" || !martyr.system?.fate) return;
+    if (!martyr || !isImperialLoyalist(martyr) || !martyr.system?.fate) return;
     if (!requester.isGM && !martyr.testUserPermission?.(requester, "OWNER")) return;
     const infTotal = Number(martyr.system.characteristics?.inf?.total ?? martyr.system.characteristics?.inf?.base) || 0;
     if (infTotal < 10) return;
@@ -378,7 +379,7 @@ export function registerThroneHooks() {
       const rolled = Math.max(1, Math.min(5, Math.round(rawRolled)));
       const doc = await fromUuid(entry.actorUuid).catch(() => null);
       const ally = doc?.actor ?? doc;
-      if (!ally || sameActorRef(ally, martyr) || ally.type !== "character" || ally.system?.alignment !== "loyalist" || !ally.system?.fate) continue;
+      if (!ally || sameActorRef(ally, martyr) || !isImperialLoyalist(ally) || !ally.system?.fate) continue;
       const allyKey = ally.uuid || ally.id;
       if (seenTargets.has(allyKey)) continue;
       seenTargets.add(allyKey);
@@ -414,7 +415,7 @@ export function registerThroneHooks() {
     const cur = Number(actor.system.corruption?.value) || 0;
     let d = Number(next) - cur;
     if (!(d > 0)) return;
-    const isLoyal = actor?.type === "character" && actor.system?.alignment === "loyalist";
+    const isLoyal = isImperialLoyalist(actor);
     const isCursedLegion = isLoyal && actor.system?.race === "astartes" && ["III", "XII", "XIV", "XV"].includes(actor.system?.geneSeed?.legion);
     // Знак Скверны «Голос» (Cor 60+): у обычного лоялиста (не Сына Проклятого Легиона) вся дальнейшая Порча считается Порчей от Провала.
     const isFailureCor = !!options?.whFailureCor || (isLoyal && cur >= 60 && !isCursedLegion);

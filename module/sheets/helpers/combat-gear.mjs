@@ -55,6 +55,7 @@ export function buildShieldData(actor) {
     const isActive = statusKey === "active";
     return {
       id:                i.id,
+      img:               resolveSheetItemIcon(i, actor),
       name:              gearNameRu(i.name),
       isImplant:         i.type === "implant" || i.type === "cybernetic",
       shieldNature:      s.shieldNature       || "technological",

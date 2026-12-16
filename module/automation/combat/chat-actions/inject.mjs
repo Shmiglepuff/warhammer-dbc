@@ -176,7 +176,7 @@ export function registerChatActions() {
     const isGM = Boolean(globalThis.game?.user?.isGM);
     const headerText = String(
       card.dataset.whOrigHeader
-      || card.querySelector(".roll-header, .wh-vx-hero-title")?.textContent
+      || card.querySelector(".roll-header, .wh-vx-hero-t, .wh-vx-hero-title")?.textContent
       || ""
     ).trim();
     const contentText = String(card.textContent || "");
@@ -196,7 +196,7 @@ export function registerChatActions() {
         const undoBtn = document.createElement("button");
         undoBtn.type = "button";
         undoBtn.className = "wda-btn wda-undo-dmg-btn";
-        undoBtn.textContent = "↩ Откатить урон";
+        undoBtn.innerHTML = `<i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Откатить урон`;
         undoBtn.addEventListener("click", async (ev) => {
           ev.preventDefault();
           if (undoBtn.disabled) return;
@@ -235,7 +235,7 @@ export function registerChatActions() {
         const cntrBtn = document.createElement("button");
         cntrBtn.type = "button";
         cntrBtn.className = "wda-btn wda-counter-attack-btn";
-        cntrBtn.textContent = "⚔ Контратака (−10)";
+        cntrBtn.innerHTML = `<i class="fa-solid fa-swords" aria-hidden="true"></i> Контратака (−10)`;
         cntrBtn.addEventListener("click", async (ev) => {
           ev.preventDefault();
           if (cntrBtn.disabled) return;
@@ -275,7 +275,7 @@ export function registerChatActions() {
       const denyBtn = document.createElement("button");
       denyBtn.type = "button";
       denyBtn.className = "wda-btn wda-deny-witch-btn";
-      denyBtn.textContent = "🛡 Отринуть Ведьму";
+      denyBtn.innerHTML = `<i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Отринуть Ведьму`;
       denyBtn.addEventListener("click", async (ev) => {
         ev.preventDefault();
         if (denyBtn.dataset.wdaBusy === "1") return;
@@ -335,9 +335,15 @@ export function registerChatActions() {
         const rrBtn = document.createElement("button");
         rrBtn.type = "button";
         rrBtn.className = "wda-btn wda-reroll-btn";
-        rrBtn.textContent = cand.rerollType === "damage"
-          ? `✨ Переброс урона: ${cand.label}`
-          : `✨ Переброс: ${cand.label}`;
+        const rrIco = document.createElement("i");
+        rrIco.className = "fa-solid fa-dice-d20";
+        rrIco.setAttribute("aria-hidden", "true");
+        rrBtn.append(
+          rrIco,
+          document.createTextNode(cand.rerollType === "damage"
+            ? ` Переброс урона: ${cand.label}`
+            : ` Переброс: ${cand.label}`)
+        );
         rrBtn.addEventListener("click", async (ev) => {
           ev.preventDefault();
           if (rrBtn.disabled) return;

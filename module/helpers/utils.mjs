@@ -1,4 +1,5 @@
 import { WEAPON_PROPERTIES } from "../constants/weapon-properties.mjs";
+import { isAeldariBranch } from "../constants/aeldari-branches.mjs";
 import { esc } from "./html.mjs";
 
 export function _getAmmoSpent(weapon, rofMode) {
@@ -210,6 +211,8 @@ export function resolveCharFormula(formula, chars, corB = 0) {
 export function fateTerm(system) {
   if (system?.race === "drukhari")
     return { plural: "Очки Боли", one: "Очко Боли", word: "Боль" };
+  if (isAeldariBranch(system?.race))
+    return { plural: "Очки Судьбы", one: "Очко Судьбы", word: "Судьба" };
   if (system?.alignment === "heretic")
     return { plural: "Очки Бесчестья", one: "Очко Бесчестья", word: "Бесчестье" };
   return { plural: "Очки Судьбы", one: "Очко Судьбы", word: "Судьба" };

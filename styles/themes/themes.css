@@ -217,9 +217,13 @@ html.wh-theme-haemonculi .application.warhammer-dbc .window-content { font-famil
 
 /* ── Размер текста окон системы (client-настройка uiTextSize) ──────────
    Прибавка к мелкому (<13px: --wfz) и обычному (13–16px: --wfz2) тексту;
-   размеры в CSS обёрнуты tools/font_scale.py. Чат и HUD не затронуты. */
+   размеры в CSS обёрнуты tools/font_scale.py. Доступны и на html (для #wh-sector,
+   #wh-env-widget, #wh-nl-widget, .wh-aw), при этом #wh-hud обнуляет их локально. */
+html.wh-fz-1,
 html.wh-fz-1 :is(.application, .app.window-app):is(.warhammer-dbc, .wh-cog) { --wfz: 1.5px; --wfz2: 1px; }
+html.wh-fz-2,
 html.wh-fz-2 :is(.application, .app.window-app):is(.warhammer-dbc, .wh-cog) { --wfz: 2.5px; --wfz2: 2px; }
+#wh-hud { --wfz: 0px; --wfz2: 0px; }
 
 /* ── Текст по теме: <span class="wt-i">…</span><span class="wt-c">…</span><span class="wt-n">…</span><span class="wt-a">…</span><span class="wt-d">…</span><span class="wt-h">…</span> ── */
 .wt-c, .wt-n, .wt-a, .wt-d, .wt-h { display: none; }

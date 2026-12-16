@@ -48,7 +48,7 @@
 
 /* ── Третий Глаз ────────────────────────────────────────── */
 .warhammer-dbc .nav-tab .nav-hero { display: grid; grid-template-columns: 200px 1fr; gap: 18px; align-items: center; padding: 14px; }
-@media (max-width: 620px) { .warhammer-dbc .nav-tab .nav-hero { grid-template-columns: 1fr; justify-items: center; text-align: center; } }
+@container (max-width: 620px) { .warhammer-dbc .nav-tab .nav-hero { grid-template-columns: 1fr; justify-items: center; text-align: center; } }
 .warhammer-dbc .nav-tab .nav-eye-stage { position: relative; width: 200px; height: 130px; display: flex; align-items: center; justify-content: center; }
 
 /* варп-течения за глазом */

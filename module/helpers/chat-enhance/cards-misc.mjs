@@ -15,21 +15,25 @@ export function upgradeCraftCard(crEl) {
   const head = crEl.querySelector(":scope > .wh-craft-msg-head");
   const whatLine = crEl.querySelector(":scope > .wh-bio-msg-what");
   const rollLine = crEl.querySelector(":scope > .wh-craft-msg-roll");
+  const craftLines = [...crEl.querySelectorAll(":scope > .wh-craft-roll-line")];
+  const combinedLine = craftLines.find(n => /\d+\s*vs\s*Предел\s*-?\d+/i.test(n.textContent || "")) || null;
+  const rollTarget = rollLine || combinedLine;
   const sumLine = crEl.querySelector(":scope > .wh-craft-msg-sum, :scope > .wh-bio-msg-out");
   const bioText = crEl.querySelector(":scope > .wh-bio-msg-text");
   const bioCycle = crEl.querySelector(":scope > .wh-bio-msg-cycle");
   const footLine = crEl.querySelector(":scope > .wh-craft-msg-foot");
   const title = cleanTitle(head?.textContent || "Мастерская");
 
-  const rTxt = (rollLine?.textContent || "").replace(/\s+/g, " ");
-  const m = rTxt.match(/1d100\s*=\s*(\d+)\s*против\s*(-?\d+)/i);
-  const kind = (sumLine?.classList?.contains("fail") || sumLine?.classList?.contains("bad"))
+  const rTxt = (rollTarget?.textContent || "").replace(/\s+/g, " ");
+  const m = rTxt.match(/1d100\s*=\s*(\d+)\s*против\s*(-?\d+)/i)
+    || rTxt.match(/(\d+)\s*vs\s*Предел\s*(-?\d+)/i);
+  const kind = (sumLine?.classList?.contains("fail") || sumLine?.classList?.contains("bad") || combinedLine?.classList?.contains("fail"))
     ? "fail"
-    : ((sumLine?.classList?.contains("ok") || sumLine?.classList?.contains("good")) ? "ok" : "warn");
+    : ((sumLine?.classList?.contains("ok") || sumLine?.classList?.contains("good") || combinedLine?.classList?.contains("ok")) ? "ok" : "warn");
 
   const verdict = m
     ? parseRollVerdict({
-        outcomeText: sumLine?.textContent || "",
+        outcomeText: combinedLine ? combinedLine.textContent : (sumLine?.textContent || ""),
         rollVal: m[1],
         targetVal: m[2],
         classes: kind === "fail" ? "is-fail" : (kind === "ok" ? "is-ok" : "is-warn")
@@ -47,16 +51,18 @@ export function upgradeCraftCard(crEl) {
   if (whatLine) whatLine.classList.add("wh-vx-sr-redundant");
   crEl.prepend(hero);
 
-  if (m && rollLine && verdict) {
+  if (m && rollTarget && verdict) {
     hero.after(buildResultWell(verdict, {
       rollVal: m[1],
       thrVal: m[2],
+      rightLabel: combinedLine ? "ПРЕДЕЛ" : "ПОРОГ",
       centerSub: bioCycle ? bioCycle.textContent.trim() : ""
     }));
-    rollLine.classList.add("wh-vx-sr-redundant");
+    rollTarget.classList.add("wh-vx-sr-redundant");
     if (bioCycle) bioCycle.classList.add("wh-vx-sr-redundant");
   }
-  const extraFold = [bioText, footLine].filter(Boolean);
+  const extraCraftLines = craftLines.filter(n => n !== combinedLine && !/Критический провал/i.test(n.textContent || ""));
+  const extraFold = [...extraCraftLines, bioText, footLine].filter(Boolean);
   if (extraFold.length) {
     const det = document.createElement("details");
     det.className = "wh-vx-fold";
@@ -72,7 +78,18 @@ export function upgradeProtectorateCard(el) {
   el.dataset.whVxProt = "1";
   const head = el.querySelector(".wh-cc-head");
   const leg = el.querySelector(".sx-jleg");
-  const title = cleanTitle(head?.textContent || "Протекторат");
+  let badgeText = "";
+  let rawHeadTitle = "Протекторат";
+  if (head) {
+    const clone = head.cloneNode(true);
+    const badgeEl = clone.querySelector(".wh-cc-badge, :scope > span:last-child");
+    if (badgeEl) {
+      badgeText = (badgeEl.textContent || "").trim();
+      badgeEl.remove();
+    }
+    rawHeadTitle = (clone.textContent || "").trim() || "Протекторат";
+  }
+  const title = cleanTitle(rawHeadTitle);
   const legTxt = (leg?.textContent || "").replace(/\s+/g, " ").trim();
   const m = legTxt.match(/Бросок\s*(\d+)\s*против\s*порога\s*(-?\d+)/i);
   const ul = leg?.querySelector("ul");
@@ -88,6 +105,7 @@ export function upgradeProtectorateCard(el) {
     const hero = buildHeroBand({
       iconSrc: resolveChatIcon({ cat: "ship", title }),
       title,
+      subtitleHtml: badgeText ? esc(badgeText) : "",
       ...dialPayloadFor(verdict, m[1]),
       kind: verdict.kind
     });
@@ -106,10 +124,12 @@ export function upgradeProtectorateCard(el) {
     return;
   }
 
+  const protKind = leg?.querySelector(".bad") ? "warn" : "ok";
   const hero = buildHeroBand({
     iconSrc: resolveChatIcon({ cat: "ship", title }),
     title,
-    kind: leg?.querySelector(".bad") ? "warn" : "ok"
+    rightHtml: badgeText ? `<span class="wh-vx-pill is-${esc(protKind)}">${esc(badgeText)}</span>` : "",
+    kind: protKind
   });
   if (head) head.classList.add("wh-vx-sr-redundant");
   el.prepend(hero);
@@ -169,13 +189,22 @@ export function foldSecondaryInfoCard(card, message = null, cat = "roll") {
     const headEl = headWrap?.matches?.(".cc-top") ? headWrap.querySelector(".roll-header") : headWrap;
     const tagsEl = headWrap?.matches?.(".cc-top") ? headWrap.querySelector(".cc-tags") : null;
     if (headWrap && !card.querySelector(":scope > .wh-vx-hero")) {
-      const titleRaw = headEl?.textContent || "";
+      const itemNameEl = headEl?.querySelector?.(".wh-item-chat-name");
+      const itemTypeEl = headEl?.querySelector?.(".wh-item-chat-type");
+      const subText = (headEl?.dataset?.subtitle || itemTypeEl?.textContent || "").trim();
+      let titleRaw = itemNameEl ? (itemNameEl.textContent || "") : (headEl?.textContent || "");
+      if (!itemNameEl && subText && itemTypeEl) {
+        const clone = headEl.cloneNode(true);
+        clone.querySelector(".wh-item-chat-type")?.remove();
+        titleRaw = clone.textContent || titleRaw;
+      }
       card.dataset.whOrigHeader = titleRaw.trim();
       const ico = resolveCardIcon(card, message, cat, titleRaw);
       const hero = buildHeroBand({
         iconSrc: ico.src,
         isToken: ico.isToken,
         title: stripSpeakerSuffix(titleRaw, message),
+        subtitleHtml: subText ? esc(subText) : "",
         kind: card.classList.contains("is-fail") ? "fail" : (card.classList.contains("is-ok") ? "ok" : "neutral")
       });
       if (tagsEl) hero.querySelector(".wh-vx-hero-tx")?.append(tagsEl);

@@ -28,18 +28,26 @@ import {
 import { WebwayHololithWebGL } from "./webway-webgl.mjs";
 import { renderWebwayOverlay2D, hitTestWebway3D } from "./webway-overlay2d.mjs";
 import {
-  COMMORRAGH_STRATA, COMMORRAGH_ARCHETYPE_META, COMMORRAGH_DATA, buildDioramaForWebwayNode
+  COMMORRAGH_STRATA, COMMORRAGH_STRATA_MAP, COMMORRAGH_ARCHETYPE_META, COMMORRAGH_FACTIONS,
+  COMMORRAGH_LINK_TYPES, DIORAMA_ARCHETYPE_LABELS, DIORAMA_GLB_PRESETS, DIORAMA_QUICK_PRESETS,
+  dioramaKeyForNode, makeDioramaId, normalizeDioramaData,
+  projectDioramaView, duplicateDioramaNode
 } from "./webway-diorama-data.mjs";
+import {
+  DIORAMA_DISTRICT_STAMPS, inferDioramaPresetForNode, generateDioramaLayout,
+  stampDioramaCluster, mergeDioramaData, autoConnectDioramaLinks,
+  relaxDioramaLayout, resolveOrGenerateDioramaForNode
+} from "./webway-diorama-generator.mjs";
 import {
   DioramaCamera, WebwayDioramaWebGL, renderDioramaOverlay2D, hitTestDiorama
 } from "./webway-diorama-webgl.mjs";
 import {
   renderWebwayTopbar, renderWebwayRail, renderWebwayInspector, renderOverviewListsHtml,
   renderWebwayEmptyOverlay,
-  renderDioramaTopbar, renderDioramaStrataRail, renderDioramaInspector
+  renderDioramaTopbar, renderDioramaRail, renderDioramaStrataRail, renderDioramaInspector
 } from "./webway-inspector.mjs";
 import {
-  openWebwayGeneratorDialog, openSpecialTerritoryDialog,
+  openWebwayGeneratorDialog, openSpecialTerritoryDialog, openDioramaGeneratorDialog,
   openCreateSectorGateDialog, generatePocketStarSystem, postWebwayChatCard
 } from "./webway-dialogs.mjs";
 
@@ -124,9 +132,25 @@ const ST = {
   transitioning: false,
   diorama: null,
   dioramaCam: new DioramaCamera(),
+  dioramaKey: "",
+  dioramaSourceNode: null,
   dioramaData: null,
+  dioramaLoadedSig: "",
   dioramaSelId: "",
   dioramaHovId: "",
+  dioramaEditMode: false,
+  dioramaTool: "select",         // select | place | stamp | link | erase
+  dioramaStampKey: "aeldari_port",
+  dioramaPlaceStratum: "mid",
+  dioramaPlaceGlb: "webway-gate.glb",
+  dioramaPlaceArchetype: "webway_gate",
+  dioramaPlaceFaction: "aeldari_craft",
+  dioramaAutoLink: true,
+  dioramaPlaceGmOnly: false,
+  dioramaLinkType: "webway",
+  dioramaLinkChain: true,
+  dioramaLinkFrom: "",
+  dioramaGhost: null,            // { x, y, z, stratum, label, color, autoLinkId }
   dioramaStrata: new Set(COMMORRAGH_STRATA.map(s => s.id)),
   dioramaShowLabels: true,
   dioramaShowTerritories: false,
@@ -376,6 +400,20 @@ function configureCam3D(W, stage) {
 
 function stageHintText(isGM) {
   if (ST.level === 2) {
+    if (isGM && !ST.asPlayer && ST.dioramaEditMode) {
+      switch (ST.dioramaTool) {
+        case "place": return "Поставить 3D-объект: клик ЛКМ · ПКМ — вращение · Esc — к выбору";
+        case "stamp": {
+          const stp = DIORAMA_DISTRICT_STAMPS.find(s => s.key === ST.dioramaStampKey) || DIORAMA_DISTRICT_STAMPS[0];
+          return `Квартал «${stp?.label || "Комплекс"}»: клик ЛКМ ставит ${stp?.pieces?.length || 3} связанных здания · ПКМ — орбита · Esc — к выбору`;
+        }
+        case "link": return ST.dioramaLinkFrom
+          ? "Кликните по 2-му объекту связи (ПКМ / Esc — сброс)"
+          : "Кликните 1-й объект или протяните линию А → Б · ПКМ — вращение · Esc — к выбору";
+        case "erase": return "Ластик (X): клик по 3D-объекту удаляет его · Ctrl+Z — вернуть · Esc — к выбору";
+        default: return "ЛКМ по объекту — выбрать/перетащить · Alt+ЛКМ — высота Y · ЛКМ по пустому — вращение · ПКМ — панорама";
+      }
+    }
     return "ЛКМ — вращение/выбор · ПКМ — панорама · Колесо назад до упора или ESC — в Паутину";
   }
   if (ST.pathMode) {
@@ -399,6 +437,50 @@ function stageHintText(isGM) {
     case "erase": return "Ластик (X): клик по объекту удаляет его · Ctrl+Z — вернуть · Esc — к выбору";
     default: return nav;
   }
+}
+
+function activeDioramaBannerHtml(data, isGM) {
+  if (!isGM || ST.asPlayer || !ST.dioramaEditMode || ST.dioramaTool === "select") return "";
+  const exitBtn = `<button type="button" class="ww-banner-exit" data-diotool="select" data-tooltip="Вернуться к инструменту «Выбор» (Esc)"><i class="fa-solid fa-xmark"></i> Выбор (Esc)</button>`;
+  if (ST.dioramaTool === "place") {
+    const st = COMMORRAGH_STRATA_MAP[ST.dioramaPlaceStratum] || { short: "Порты", elevationY: 0 };
+    const lbl = DIORAMA_ARCHETYPE_LABELS[ST.dioramaPlaceArchetype] || "Объект";
+    return `<div class="ww-stage-banner is-tool">
+      <i class="fa-solid fa-circle-plus" style="color:var(--sx-acc, #5bf0a8)"></i>
+      <span>Поставить: <b>${esc(lbl)}</b> (ярус ${esc(st.short)}, Y=${st.elevationY}) — кликните в 3D</span>
+      ${exitBtn}
+    </div>`;
+  }
+  if (ST.dioramaTool === "stamp") {
+    const st = COMMORRAGH_STRATA_MAP[ST.dioramaPlaceStratum] || { short: "Порты", elevationY: 0 };
+    const stp = DIORAMA_DISTRICT_STAMPS.find(s => s.key === ST.dioramaStampKey) || DIORAMA_DISTRICT_STAMPS[0];
+    return `<div class="ww-stage-banner is-tool">
+      <i class="fa-solid ${esc(stp?.icon || "fa-cubes")}" style="color:${esc(stp?.color || "var(--sx-acc, #5bf0a8)")}"></i>
+      <span>Квартал: <b>${esc(stp?.label || "Комплекс")}</b> (${stp?.pieces?.length || 3} зд., ярус ${esc(st.short)}) — кликните в 3D</span>
+      ${exitBtn}
+    </div>`;
+  }
+  if (ST.dioramaTool === "link") {
+    const fromN = ST.dioramaLinkFrom ? data?.nodes?.find(n => n.id === ST.dioramaLinkFrom) : null;
+    const lt = COMMORRAGH_LINK_TYPES[ST.dioramaLinkType] || COMMORRAGH_LINK_TYPES.webway;
+    const msg = fromN
+      ? `${esc(lt.name)} от <b>«${esc(fromN.name)}»</b> → кликните 2-й объект`
+      : `${esc(lt.name)}: кликните 1-й объект или протяните А → Б`;
+    return `<div class="ww-stage-banner is-tool">
+      <i class="fa-solid fa-route" style="color:${esc(lt.color)}"></i>
+      <span>${msg}</span>
+      ${fromN ? `<button type="button" class="ww-banner-exit" data-wwact="diorama-cancel-link"><i class="fa-solid fa-ban"></i> Сброс</button>` : ""}
+      ${exitBtn}
+    </div>`;
+  }
+  if (ST.dioramaTool === "erase") {
+    return `<div class="ww-stage-banner is-tool is-danger">
+      <i class="fa-solid fa-eraser"></i>
+      <span>Ластик: кликните по 3D-объекту для удаления (Ctrl+Z вернёт)</span>
+      ${exitBtn}
+    </div>`;
+  }
+  return "";
 }
 
 function activeModeBannerHtml(W, isGM) {
@@ -475,7 +557,7 @@ function pathBannerHtml(W) {
   const a = byId.get(ST.pathFrom), b = byId.get(ST.pathTo);
   const wDef = CORRIDOR_WIDTHS[ST.pathWidth] || CORRIDOR_WIDTHS.narrow;
   if (!ST.pathResult) {
-    return `<div class="ww-stage-banner" style="border-color:#a8244a;color:#7a1632;background:#fff4f6">
+    return `<div class="ww-stage-banner is-danger">
       <i class="fa-solid fa-triangle-exclamation"></i>
       <span>Нет пути для «${esc(wDef.short)}» (${esc(a?.name || "?")} → ${esc(b?.name || "?")})</span>
       ${widthChips}
@@ -577,6 +659,14 @@ const WW_TOOL_HOTKEYS = Object.freeze({
   x: "erase",     ч: "erase"
 });
 
+const DIO_TOOL_HOTKEYS = Object.freeze({
+  v: "select", м: "select",
+  n: "place",  т: "place",
+  b: "stamp",  и: "stamp",
+  c: "link",   с: "link",
+  x: "erase",  ч: "erase"
+});
+
 function wireWebwayKeyboard() {
   if (ST.keyWired || typeof window === "undefined") return;
   ST.keyWired = true;
@@ -591,6 +681,19 @@ function wireWebwayKeyboard() {
       ev.preventDefault();
       ev.stopPropagation();
       if (ST.level === 2) {
+        if (ST.dioramaLinkFrom || ST.drag || (canEdit && ST.dioramaTool !== "select")) {
+          ST.dioramaLinkFrom = "";
+          ST.dioramaGhost = null;
+          ST.drag = null;
+          if (canEdit && ST.dioramaTool !== "select") ST.dioramaTool = "select";
+          renderChromeAndCanvas(ST.host, ST.ctx);
+          return;
+        }
+        if (ST.dioramaSelId) {
+          ST.dioramaSelId = "";
+          renderChromeAndCanvas(ST.host, ST.ctx);
+          return;
+        }
         await exitDiorama(ST.host);
         return;
       }
@@ -637,8 +740,6 @@ function wireWebwayKeyboard() {
       }
     }
 
-    if (ST.level === 2) return;
-
     if ((ev.ctrlKey || ev.metaKey) && canEdit) {
       const k = ev.key.toLowerCase();
       if ((k === "z" || k === "я") && !ev.shiftKey && ST.undo.length) {
@@ -647,6 +748,25 @@ function wireWebwayKeyboard() {
       } else if (((k === "y" || k === "н") || ((k === "z" || k === "я") && ev.shiftKey)) && ST.redo.length) {
         ev.preventDefault();
         await handleWebwayAction("redo", null, ST.host);
+      }
+      return;
+    }
+
+    if (ST.level === 2) {
+      if (!canEdit || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+      if ((ev.key === "Delete" || ev.key === "Backspace") && ST.dioramaSelId) {
+        ev.preventDefault();
+        await handleWebwayAction("diorama-del-node", { dataset: { id: ST.dioramaSelId } }, ST.host);
+        return;
+      }
+      const dm = DIO_TOOL_HOTKEYS[ev.key.toLowerCase()];
+      if (dm) {
+        ev.preventDefault();
+        ST.dioramaTool = dm;
+        ST.dioramaLinkFrom = "";
+        ST.dioramaGhost = null;
+        if (dm !== "select") ST.dioramaEditMode = true;
+        renderChromeAndCanvas(ST.host, ST.ctx);
       }
       return;
     }
@@ -681,6 +801,8 @@ function drawFrame(overrideW = null) {
 
   if (ST.level === 2) {
     if (!ST.diorama?.ok || !ST.dioramaData) return;
+    const isGM2 = Boolean(game.user?.isGM);
+    const canEdit2 = Boolean(isGM2 && !ST.asPlayer && ST.dioramaEditMode);
     ST.dioramaCam.resize(vw, vh);
     ST.diorama.render(ST.dioramaCam, {
       stageW: vw,
@@ -696,9 +818,19 @@ function drawFrame(overrideW = null) {
       stageW: vw,
       stageH: vh,
       showLabels: ST.dioramaShowLabels,
+      showHidden: Boolean(isGM2 && !ST.asPlayer),
       visibleStrata: ST.dioramaStrata,
       selectedId: ST.dioramaSelId,
-      hoveredId: ST.dioramaHovId
+      hoveredId: ST.dioramaHovId,
+      tool: canEdit2 ? ST.dioramaTool : "select",
+      ghost: canEdit2 && (ST.dioramaTool === "place" || ST.dioramaTool === "stamp") ? ST.dioramaGhost : null,
+      linkFrom: canEdit2 && ST.dioramaTool === "link" ? ST.dioramaLinkFrom : "",
+      linkType: ST.dioramaLinkType,
+      cursorSx: ST.cursorSx,
+      cursorSy: ST.cursorSy,
+      draggingId: ST.drag?.mode === "dio-drag-node" && ST.drag.moved ? ST.drag.id : "",
+      timeSec: ST.timeSec,
+      forceOverlay: ST.dirtyFrame || Boolean(ST.dioramaGhost) || Boolean(ST.drag)
     });
     ST.dirtyFrame = false;
     return;
@@ -909,29 +1041,36 @@ function renderChromeAndCanvas(host, ctx) {
 
   const isPlayerView = !isGM || ST.asPlayer;
   const isDio = ST.level === 2;
+  if (isDio) {
+    syncActiveDioramaFromWebway(W, isGM);
+  }
+  const dioIsCustom = Boolean(isDio && ST.dioramaKey && W.dioramas && W.dioramas[ST.dioramaKey]);
+  const dioEditOpen = Boolean(isDio && !isPlayerView && ST.dioramaEditMode);
+  const dioEditCollapsed = Boolean(isDio && !isPlayerView && !ST.dioramaEditMode);
+
   host.classList.toggle("is-diorama", isDio);
   host.classList.toggle("is-player", isPlayerView);
   host.classList.toggle("is-rail-collapsed", !isDio && !isPlayerView && ST.editMode === false);
+  host.classList.toggle("is-dio-rail-open", dioEditOpen);
+  host.classList.toggle("is-dio-rail-collapsed", dioEditCollapsed);
   host.classList.toggle("is-insp-collapsed", Boolean(ST.inspCollapsed));
 
   const topSlot = host.querySelector(".ww-top-slot");
   if (topSlot) {
     topSlot.innerHTML = isDio
-      ? renderDioramaTopbar({ data: ST.dioramaData, uiState: ST })
+      ? renderDioramaTopbar({ data: ST.dioramaData, isGM, uiState: ST, undoLen: ST.undo.length, redoLen: ST.redo.length })
       : renderWebwayTopbar({ W, view, isGM, uiState: ST, undoLen: ST.undo.length, redoLen: ST.redo.length });
   }
 
   const railSlot = host.querySelector(".ww-rail-slot");
   if (railSlot) {
-    if (isDio) {
-      railSlot.innerHTML = "";
-    } else {
-      const prevRail = host.querySelector(".ww-rail");
-      const rScroll = prevRail ? prevRail.scrollTop : 0;
-      railSlot.innerHTML = renderWebwayRail({ W, isGM, uiState: ST, undoLen: ST.undo.length, redoLen: ST.redo.length });
-      const nextRail = host.querySelector(".ww-rail");
-      if (nextRail) nextRail.scrollTop = rScroll;
-    }
+    const prevRail = host.querySelector(".ww-rail");
+    const rScroll = prevRail ? prevRail.scrollTop : 0;
+    railSlot.innerHTML = isDio
+      ? renderDioramaRail({ data: ST.dioramaData, isGM, uiState: ST, undoLen: ST.undo.length, redoLen: ST.redo.length, isCustom: dioIsCustom })
+      : renderWebwayRail({ W, isGM, uiState: ST, undoLen: ST.undo.length, redoLen: ST.redo.length });
+    const nextRail = host.querySelector(".ww-rail");
+    if (nextRail) nextRail.scrollTop = rScroll;
   }
 
   const strataSlot = host.querySelector(".ww-strata-slot");
@@ -944,7 +1083,10 @@ function renderChromeAndCanvas(host, ctx) {
     if (isDio) {
       const restore = captureScroll(insp);
       insp.classList.toggle("is-collapsed", Boolean(ST.inspCollapsed));
-      insp.innerHTML = renderDioramaInspector({ data: ST.dioramaData, selectedId: ST.dioramaSelId, uiState: ST });
+      insp.innerHTML = renderDioramaInspector({
+        data: ST.dioramaData, selectedId: ST.dioramaSelId,
+        isGM, asPlayer: ST.asPlayer, uiState: ST, isCustom: dioIsCustom
+      });
       restore?.();
     } else {
       const activeSearch = document.activeElement?.matches?.("#wh-sector [data-wwsearch]");
@@ -971,7 +1113,7 @@ function renderChromeAndCanvas(host, ctx) {
   if (hintEl) hintEl.textContent = stageHintText(isGM);
 
   const bannerSlot = host.querySelector(".ww-banner-slot");
-  if (bannerSlot) bannerSlot.innerHTML = isDio ? "" : activeModeBannerHtml(W, isGM);
+  if (bannerSlot) bannerSlot.innerHTML = isDio ? activeDioramaBannerHtml(ST.dioramaData, isGM) : activeModeBannerHtml(W, isGM);
 
   const emptySlot = host.querySelector(".ww-empty-slot");
   if (emptySlot) {
@@ -980,7 +1122,9 @@ function renderChromeAndCanvas(host, ctx) {
       : "";
   }
 
-  const isDraw = !isDio && isGM && !ST.asPlayer && ["node", "corridor", "zone", "stability", "fog", "erase"].includes(ST.tool);
+  const isDraw = isDio
+    ? (dioEditOpen && ["place", "stamp", "link", "erase"].includes(ST.dioramaTool))
+    : (isGM && !ST.asPlayer && ["node", "corridor", "zone", "stability", "fog", "erase"].includes(ST.tool));
   host.querySelectorAll(".ww-ov2d, .ww-canvas").forEach(c => c.classList.toggle("is-draw", isDraw));
   if (!isDio) syncStageCtlButtons(host);
 
@@ -1033,16 +1177,72 @@ export function resizeWebwayCanvas() {
 
 const waitMs = ms => new Promise(res => setTimeout(res, ms));
 
+/** Подтянуть актуальную 3D-диораму из `W.dioramas` (автоматически синхронизирует Undo, Redo, «Игрок» и правки ГМа). */
+function syncActiveDioramaFromWebway(W, isGM, { forceReload = false } = {}) {
+  if (!ST.dioramaKey) return null;
+  const srcNode = ST.dioramaKey === "commorragh"
+    ? null
+    : (W?.nodes?.find(n => n.id === ST.dioramaKey) || ST.dioramaSourceNode || null);
+  const fullData = resolveOrGenerateDioramaForNode(W, srcNode);
+  const viewData = projectDioramaView(fullData, { isGM, asPlayer: ST.asPlayer });
+  const sig = `${ST.dataRev}|${ST.dioramaKey}|${isGM ? 1 : 0}|${ST.asPlayer ? 1 : 0}|${JSON.stringify(viewData)}`;
+  if (forceReload || sig !== ST.dioramaLoadedSig) {
+    ST.dioramaData = viewData;
+    ST.dioramaLoadedSig = sig;
+    if (ST.diorama?.ok) ST.diorama.loadDiorama(viewData);
+    if (ST.dioramaSelId && !viewData.nodes.some(n => n.id === ST.dioramaSelId)) {
+      ST.dioramaSelId = "";
+    }
+    if (ST.dioramaLinkFrom && !viewData.nodes.some(n => n.id === ST.dioramaLinkFrom)) {
+      ST.dioramaLinkFrom = "";
+    }
+  }
+  return ST.dioramaData;
+}
+
+/** Получить свежую изменяемую копию текущей 3D-диорамы для безопасного редактирования ГМом. */
+function editableDiorama() {
+  const W = editableWebway();
+  const srcNode = ST.dioramaKey === "commorragh"
+    ? null
+    : (W.nodes.find(n => n.id === ST.dioramaKey) || ST.dioramaSourceNode || null);
+  return { W, data: resolveOrGenerateDioramaForNode(W, srcNode) };
+}
+
+/** Сохранить отредактированную 3D-диораму в `atlas.webway.dioramas[key]` с поддержкой Undo и синхронизацией игрокам. */
+async function persistDiorama(nextDioData, { recordUndo = true } = {}) {
+  if (!ST.dioramaKey) return;
+  const W = editableWebway();
+  if (!W.dioramas || typeof W.dioramas !== "object") W.dioramas = {};
+  W.dioramas[ST.dioramaKey] = normalizeDioramaData(nextDioData, ST.dioramaKey);
+  ST.dioramaLoadedSig = "";
+  await persistWebway(W, { recordUndo });
+}
+
+/** Найти ближайший объект диорамы для авто-связи при постановке нового объекта. */
+function findNearestDioramaNode(data, x, y, z, maxDist = 42) {
+  if (!data?.nodes?.length) return null;
+  let best = null, bestD = maxDist;
+  for (const n of data.nodes) {
+    const d = Math.hypot(n.x - x, (n.y - y) * 0.8, n.z - z);
+    if (d < bestD) { bestD = d; best = n; }
+  }
+  return best;
+}
+
 async function enterDiorama(nodeOrNull, host) {
   if (ST.transitioning || !host) return;
   ST.transitioning = true;
   const flash = host.querySelector(".ww-warp-flash");
   const animOff = isAnimOff();
   try {
-    const data = nodeOrNull ? buildDioramaForWebwayNode(nodeOrNull) : COMMORRAGH_DATA;
+    const W = currentWebway();
+    const isGM = Boolean(game.user?.isGM);
+    const key = dioramaKeyForNode(nodeOrNull);
+    const fullData = resolveOrGenerateDioramaForNode(W, nodeOrNull);
+    const data = projectDioramaView(fullData, { isGM, asPlayer: ST.asPlayer });
     if (ST.level === 1 && is3DActive() && !animOff) {
       if (nodeOrNull) {
-        const W = currentWebway();
         const [tx, tz] = ST.cam3d.atlasToWorld(nodeOrNull.x, nodeOrNull.y);
         const ty = nodeWorldY(nodeOrNull, W);
         ST.cam3d.animateTo({ tx, ty, tz, dist: 240 }, 260);
@@ -1067,10 +1267,16 @@ async function enterDiorama(nodeOrNull, host) {
       return;
     }
 
+    ST.dioramaKey = key;
+    ST.dioramaSourceNode = nodeOrNull ? { ...nodeOrNull } : null;
     ST.diorama.loadDiorama(data);
     ST.dioramaData = data;
+    ST.dioramaLoadedSig = `${ST.dataRev}|${key}|${isGM ? 1 : 0}|${ST.asPlayer ? 1 : 0}|${JSON.stringify(data)}`;
     ST.dioramaSelId = "";
     ST.dioramaHovId = "";
+    ST.dioramaTool = "select";
+    ST.dioramaLinkFrom = "";
+    ST.dioramaGhost = null;
     ST.dioramaStrata = new Set(COMMORRAGH_STRATA.map(s => s.id));
     ST.dioramaDysjunction = data.skyMood === "breach";
     ST.dioramaDysjCur = ST.dioramaDysjunction ? 1 : 0;
@@ -1082,7 +1288,7 @@ async function enterDiorama(nodeOrNull, host) {
     ST.corridorFrom = null;
     ST.draftZone = null;
 
-    const isComm = data.id === "commorragh";
+    const isComm = key === "commorragh";
     if (animOff) {
       ST.dioramaCam.jumpTo({ tx: 0, ty: isComm ? 5 : 3, tz: isComm ? 2 : 0, yaw: 0.68, pitch: isComm ? 0.36 : 0.40, dist: isComm ? 96 : 68 });
       ST.dioramaCam.autoRotate = false;
@@ -1256,11 +1462,61 @@ function wireWebwayEvents(host) {
   /** Сбросить фокус с активного поля инспектора перед сменой выделения, чтобы введённый текст не пропал! */
   const flushFocusedInspectorField = async () => {
     const ae = document.activeElement;
-    if (!ae || !host.contains(ae) || !ae.dataset?.wwfield || !ST.sel || !game.user?.isGM) return;
+    if (!ae || !host.contains(ae) || !game.user?.isGM) return;
     if (ae.type === "range" || ae.type === "checkbox") return;
+    if (ST.level === 2) {
+      if (ae.dataset?.diofield && ST.dioramaSelId) {
+        ae.dataset.wwFlushed = "1";
+        ae.blur?.();
+        await handleDioramaFieldChange(ae.dataset.diofield, ae);
+      } else if (ae.dataset?.dioenv) {
+        ae.dataset.wwFlushed = "1";
+        ae.blur?.();
+        await handleDioramaEnvChange(ae.dataset.dioenv, ae);
+      } else if (ae.dataset?.diolinkId && ae.dataset?.diolinkField) {
+        ae.dataset.wwFlushed = "1";
+        ae.blur?.();
+        await handleDioramaLinkFieldChange(ae.dataset.diolinkId, ae.dataset.diolinkField, ae);
+      }
+      return;
+    }
+    if (!ae.dataset?.wwfield || !ST.sel) return;
     ae.dataset.wwFlushed = "1";
     ae.blur?.();
     await handleInspectorFieldChange(ae.dataset.wwfield, ae);
+  };
+
+  /** Проложить 3D-связь между двумя объектами измерения (Уровень 2). */
+  const commitDioramaLink = async (fromId, toId) => {
+    if (!fromId || !toId || fromId === toId) {
+      ST.dioramaLinkFrom = "";
+      renderChromeAndCanvas(host, ST.ctx);
+      return false;
+    }
+    const { data } = editableDiorama();
+    const nA = data.nodes.find(n => n.id === fromId);
+    const nB = data.nodes.find(n => n.id === toId);
+    if (!nA || !nB) { ST.dioramaLinkFrom = ""; return false; }
+    const exists = data.links.find(l => (l.fromId === nA.id && l.toId === nB.id) || (l.fromId === nB.id && l.toId === nA.id));
+    if (exists) {
+      ST.dioramaSelId = nB.id;
+      ST.dioramaLinkFrom = ST.dioramaLinkChain !== false ? nB.id : "";
+      ui.notifications?.info(`Связь «${nA.name} ↔ ${nB.name}» уже существует.`);
+      renderChromeAndCanvas(host, ST.ctx);
+      return false;
+    }
+    const lType = COMMORRAGH_LINK_TYPES[ST.dioramaLinkType] ? ST.dioramaLinkType : "webway";
+    data.links.push({
+      id: makeDioramaId("dl"),
+      fromId: nA.id,
+      toId: nB.id,
+      type: lType,
+      label: COMMORRAGH_LINK_TYPES[lType].name
+    });
+    ST.dioramaSelId = nB.id;
+    ST.dioramaLinkFrom = ST.dioramaLinkChain !== false ? nB.id : "";
+    await persistDiorama(data);
+    return true;
   };
 
   /** Создать коридор между двумя узлами (используется и для клик-клик, и для перетаскивания А → Б). */
@@ -1357,6 +1613,17 @@ function wireWebwayEvents(host) {
         ST.lastRightDragged = false;
         return;
       }
+      if (ST.level === 2) {
+        if (ST.dioramaLinkFrom) {
+          ST.dioramaLinkFrom = "";
+          renderChromeAndCanvas(host, ST.ctx);
+        } else if (ST.dioramaTool !== "select" && game.user?.isGM && !ST.asPlayer) {
+          ST.dioramaTool = "select";
+          ST.dioramaGhost = null;
+          renderChromeAndCanvas(host, ST.ctx);
+        }
+        return;
+      }
       if (ST.corridorFrom) {
         ST.corridorFrom = null;
         renderChromeAndCanvas(host, ST.ctx);
@@ -1369,18 +1636,168 @@ function wireWebwayEvents(host) {
 
     surf.addEventListener("pointerdown", async ev => {
       if (ST.level === 2) {
+        if (ev.button === 0) await flushFocusedInspectorField();
         const rect = getStageRectCached(stage, true);
         const sx = ev.clientX - rect.left, sy = ev.clientY - rect.top;
-        if (ev.button === 1 || ev.button === 2 || (ev.button === 0 && ev.shiftKey)) {
+        ST.cursorSx = sx;
+        ST.cursorSy = sy;
+        const isGM2 = Boolean(game.user?.isGM);
+        const canEdit2 = Boolean(isGM2 && !ST.asPlayer && ST.dioramaEditMode);
+
+        // В режиме рисования (Объект/Связь/Ластик) ПКМ вращает камеру (Shift+ПКМ — панорама), а в Выбор ПКМ панорамирует
+        if (ev.button === 1 || (ev.button === 0 && ev.shiftKey)) {
+          ST.lastRightDragged = false;
           ST.drag = { mode: "dio-pan", sx, sy, lastX: sx, lastY: sy, moved: false };
           surf.setPointerCapture?.(ev.pointerId);
           surf.classList.add("is-drag");
           return;
         }
-        if (ev.button === 0) {
-          ST.drag = { mode: "dio-orbit-or-click", sx, sy, lastX: sx, lastY: sy, moved: false };
+        if (ev.button === 2) {
+          ST.lastRightDragged = false;
+          const mode = (canEdit2 && ST.dioramaTool !== "select" && !ev.shiftKey) ? "dio-orbit-right" : "dio-pan";
+          ST.drag = { mode, sx, sy, lastX: sx, lastY: sy, moved: false, isRight: true };
           surf.setPointerCapture?.(ev.pointerId);
+          surf.classList.add("is-drag");
+          return;
         }
+        if (ev.button !== 0) return;
+
+        const hId = hitTestDiorama(sx, sy, ST.dioramaCam, ST.dioramaData, ST.dioramaLabelBoxes, ST.dioramaStrata);
+
+        // Инструмент Уровня 2: Поставить новый 3D-объект
+        if (canEdit2 && ST.dioramaTool === "place") {
+          const { data } = editableDiorama();
+          const stInfo = COMMORRAGH_STRATA_MAP[ST.dioramaPlaceStratum] || COMMORRAGH_STRATA_MAP.mid;
+          const pos = ST.dioramaCam.screenToStratumPoint(sx, sy, stInfo.elevationY);
+          const arch = COMMORRAGH_ARCHETYPE_META[ST.dioramaPlaceArchetype] ? ST.dioramaPlaceArchetype : "webway_gate";
+          const fac = COMMORRAGH_FACTIONS[ST.dioramaPlaceFaction] ? ST.dioramaPlaceFaction : "aeldari_craft";
+          const glbPreset = DIORAMA_GLB_PRESETS.find(p => p.file === (ST.dioramaPlaceGlb || ""));
+          const baseName = (glbPreset && glbPreset.file ? glbPreset.label : DIORAMA_ARCHETYPE_LABELS[arch]) || "Локация";
+          const usedNames = new Set(data.nodes.map(n => n.name));
+          let nm = baseName, idx = 2;
+          while (usedNames.has(nm)) nm = `${baseName} ${idx++}`;
+          const newNode = {
+            id: makeDioramaId("dn"),
+            archetype: arch,
+            name: nm,
+            subtitle: stInfo.name,
+            factionId: fac,
+            stratum: stInfo.id,
+            x: pos.x, y: pos.y, z: pos.z,
+            rotationY: 0,
+            scale: 1.15,
+            inverted: arch === "inverted_spire",
+            threatLevel: 3,
+            ruler: COMMORRAGH_FACTIONS[fac]?.name || "",
+            lore: "",
+            gmOnly: Boolean(ST.dioramaPlaceGmOnly)
+          };
+          if (glbPreset?.file) {
+            newNode.glbFile = glbPreset.file;
+            newNode.glbScale = glbPreset.scale;
+            newNode.glbYOff = glbPreset.yOff;
+          }
+          const near = ST.dioramaAutoLink ? findNearestDioramaNode(data, pos.x, pos.y, pos.z) : null;
+          data.nodes.push(newNode);
+          if (near) {
+            const lType = COMMORRAGH_LINK_TYPES[ST.dioramaLinkType] ? ST.dioramaLinkType : "webway";
+            data.links.push({
+              id: makeDioramaId("dl"),
+              fromId: near.id,
+              toId: newNode.id,
+              type: lType,
+              label: COMMORRAGH_LINK_TYPES[lType].name
+            });
+          }
+          ST.dioramaSelId = newNode.id;
+          ST.dioramaStrata.add(stInfo.id);
+          await persistDiorama(data);
+          return;
+        }
+
+        // Инструмент Уровня 2: Поставить модульный 3D-квартал (3–4 связанных здания 1 кликом!)
+        if (canEdit2 && ST.dioramaTool === "stamp") {
+          const { data } = editableDiorama();
+          const stInfo = COMMORRAGH_STRATA_MAP[ST.dioramaPlaceStratum] || COMMORRAGH_STRATA_MAP.mid;
+          const pos = ST.dioramaCam.screenToStratumPoint(sx, sy, stInfo.elevationY);
+          const stamped = stampDioramaCluster(data, {
+            stampKey: ST.dioramaStampKey,
+            x: pos.x,
+            y: pos.y,
+            z: pos.z,
+            stratum: stInfo.id,
+            autoLink: Boolean(ST.dioramaAutoLink),
+            gmOnly: Boolean(ST.dioramaPlaceGmOnly)
+          });
+          if (stamped.nodes.length) {
+            ST.dioramaSelId = stamped.nodes[0].id;
+            ST.dioramaStrata.add(stInfo.id);
+            await persistDiorama(data);
+            ui.notifications?.info(`Построен квартал: +${stamped.nodes.length} зд., +${stamped.links.length} связей.`);
+          }
+          return;
+        }
+
+        // Инструмент Уровня 2: Проложить 3D-связь (клик А→Б ИЛИ протянуть А→Б)
+        if (canEdit2 && ST.dioramaTool === "link") {
+          if (!hId) {
+            if (ST.dioramaLinkFrom) {
+              ST.dioramaLinkFrom = "";
+              renderChromeAndCanvas(host, ST.ctx);
+            } else {
+              ST.drag = { mode: "dio-orbit-or-click", sx, sy, lastX: sx, lastY: sy, moved: false };
+              surf.setPointerCapture?.(ev.pointerId);
+            }
+            return;
+          }
+          if (!ST.dioramaLinkFrom) {
+            ST.dioramaLinkFrom = hId;
+            ST.drag = { mode: "dio-link-drag", fromId: hId, sx, sy, moved: false };
+            surf.setPointerCapture?.(ev.pointerId);
+            renderChromeAndCanvas(host, ST.ctx);
+            return;
+          }
+          if (ST.dioramaLinkFrom === hId) {
+            ST.dioramaLinkFrom = "";
+            renderChromeAndCanvas(host, ST.ctx);
+            return;
+          }
+          await commitDioramaLink(ST.dioramaLinkFrom, hId);
+          return;
+        }
+
+        // Инструмент Уровня 2: Ластик
+        if (canEdit2 && ST.dioramaTool === "erase") {
+          if (!hId) {
+            ST.drag = { mode: "dio-orbit-or-click", sx, sy, lastX: sx, lastY: sy, moved: false };
+            surf.setPointerCapture?.(ev.pointerId);
+            return;
+          }
+          await handleWebwayAction("diorama-del-node", { dataset: { id: hId } }, host);
+          return;
+        }
+
+        // Режим Выбора Уровня 2: ЛКМ по объекту в Редакторе позволяет перетащить его в 3D (или кликом выбрать)
+        if (canEdit2 && hId && ST.dioramaData) {
+          const hitNode = ST.dioramaData.nodes.find(x => x.id === hId);
+          if (hitNode) {
+            const [px, py, pz] = ST.dioramaCam.intersectCameraPlane(sx, sy, hitNode.x, hitNode.y, hitNode.z);
+            ST.drag = {
+              mode: "dio-drag-node",
+              id: hId,
+              sx, sy,
+              origX: hitNode.x, origY: hitNode.y, origZ: hitNode.z,
+              ox: px - hitNode.x, oy: py - hitNode.y, oz: pz - hitNode.z,
+              altY: Boolean(ev.altKey),
+              moved: false
+            };
+            surf.setPointerCapture?.(ev.pointerId);
+            return;
+          }
+        }
+
+        ST.drag = { mode: "dio-orbit-or-click", sx, sy, lastX: sx, lastY: sy, moved: false };
+        surf.setPointerCapture?.(ev.pointerId);
         return;
       }
       if (ev.button === 0) await flushFocusedInspectorField();
@@ -1676,12 +2093,30 @@ function wireWebwayEvents(host) {
       if (ST.level === 2) {
         const rect = getStageRectCached(stage);
         const sx = ev.clientX - rect.left, sy = ev.clientY - rect.top;
+        ST.cursorSx = sx;
+        ST.cursorSy = sy;
+        const isGM2 = Boolean(game.user?.isGM);
+        const canEdit2 = Boolean(isGM2 && !ST.asPlayer && ST.dioramaEditMode);
+
         if (ST.drag) {
-          const dx = sx - ST.drag.lastX, dy = sy - ST.drag.lastY;
+          const dx = sx - (ST.drag.lastX ?? sx), dy = sy - (ST.drag.lastY ?? sy);
           ST.drag.lastX = sx; ST.drag.lastY = sy;
           if (ST.drag.mode === "dio-pan") {
             ST.dioramaCam.panByPixels(dx, dy);
-            ST.drag.moved = true;
+            if (!ST.drag.moved && Math.hypot(sx - ST.drag.sx, sy - ST.drag.sy) > 4) {
+              ST.drag.moved = true;
+              if (ST.drag.isRight) ST.lastRightDragged = true;
+            }
+            ST.dirtyFrame = true;
+            if (!ST.raf || ST.paused) drawFrame();
+            return;
+          }
+          if (ST.drag.mode === "dio-orbit-right") {
+            ST.dioramaCam.orbitByPixels(dx, dy);
+            if (!ST.drag.moved && Math.hypot(sx - ST.drag.sx, sy - ST.drag.sy) > 4) {
+              ST.drag.moved = true;
+              if (ST.drag.isRight) ST.lastRightDragged = true;
+            }
             ST.dirtyFrame = true;
             if (!ST.raf || ST.paused) drawFrame();
             return;
@@ -1698,14 +2133,77 @@ function wireWebwayEvents(host) {
             }
             return;
           }
+          if (ST.drag.mode === "dio-link-drag") {
+            if (!ST.drag.moved && Math.hypot(sx - ST.drag.sx, sy - ST.drag.sy) > 7) {
+              ST.drag.moved = true;
+            }
+            ST.dioramaHovId = hitTestDiorama(sx, sy, ST.dioramaCam, ST.dioramaData, ST.dioramaLabelBoxes, ST.dioramaStrata) || "";
+            ST.dirtyFrame = true;
+            if (!ST.raf || ST.paused) drawFrame();
+            return;
+          }
+          if (ST.drag.mode === "dio-drag-node") {
+            if (!ST.drag.moved && Math.hypot(sx - ST.drag.sx, sy - ST.drag.sy) < 6) return;
+            ST.drag.moved = true;
+            ST.dioramaCam.autoRotate = false;
+            const liveNode = ST.dioramaData?.nodes?.find(x => x.id === ST.drag.id);
+            if (liveNode) {
+              if (ST.drag.altY || ev.altKey) {
+                const pxPerUnit = Math.max(1.5, ST.dioramaCam.vh / (2 * ST.dioramaCam.tanHalfY * Math.max(12, ST.dioramaCam.dist)));
+                liveNode.y = Math.max(-48, Math.min(48, Math.round((ST.drag.origY - (sy - ST.drag.sy) / pxPerUnit) * 10) / 10));
+              } else {
+                const [px, py, pz] = ST.dioramaCam.intersectCameraPlane(sx, sy, ST.drag.origX, ST.drag.origY, ST.drag.origZ);
+                liveNode.x = Math.max(-84, Math.min(84, Math.round((px - ST.drag.ox) * 10) / 10));
+                liveNode.y = Math.max(-48, Math.min(48, Math.round((py - ST.drag.oy) * 10) / 10));
+                liveNode.z = Math.max(-84, Math.min(84, Math.round((pz - ST.drag.oz) * 10) / 10));
+              }
+              ST.diorama?.syncNodeTransform(liveNode.id);
+              ST.dirtyFrame = true;
+              if (!ST.raf || ST.paused) drawFrame();
+            }
+            return;
+          }
         }
+
+        // Призрачный 3D-прицел постановки объекта или модульного квартала
+        if (canEdit2 && (ST.dioramaTool === "place" || ST.dioramaTool === "stamp")) {
+          const stInfo = COMMORRAGH_STRATA_MAP[ST.dioramaPlaceStratum] || COMMORRAGH_STRATA_MAP.mid;
+          const pos = ST.dioramaCam.screenToStratumPoint(sx, sy, stInfo.elevationY);
+          const near = ST.dioramaAutoLink ? findNearestDioramaNode(ST.dioramaData, pos.x, pos.y, pos.z) : null;
+          if (ST.dioramaTool === "stamp") {
+            const stp = DIORAMA_DISTRICT_STAMPS.find(s => s.key === ST.dioramaStampKey) || DIORAMA_DISTRICT_STAMPS[0];
+            ST.dioramaGhost = {
+              x: pos.x, y: pos.y, z: pos.z,
+              stratum: stInfo.id,
+              label: `Квартал: ${stp?.label || "Комплекс"} (${stp?.pieces?.length || 3})`,
+              color: stp?.color || "#5bf0a8",
+              autoLinkId: near?.id || ""
+            };
+          } else {
+            const facCol = COMMORRAGH_FACTIONS[ST.dioramaPlaceFaction]?.color || "#25f4c8";
+            const glbP = DIORAMA_GLB_PRESETS.find(p => p.file === (ST.dioramaPlaceGlb || ""));
+            ST.dioramaGhost = {
+              x: pos.x, y: pos.y, z: pos.z,
+              stratum: stInfo.id,
+              label: (glbP?.file ? glbP.label : DIORAMA_ARCHETYPE_LABELS[ST.dioramaPlaceArchetype]) || "Объект",
+              color: facCol,
+              autoLinkId: near?.id || ""
+            };
+          }
+          ST.dirtyFrame = true;
+          if (!ST.raf || ST.paused) drawFrame();
+          return;
+        } else if (ST.dioramaGhost) {
+          ST.dioramaGhost = null;
+        }
+
         const now = performance.now();
-        if (now - ST.lastHoverAt < 32) return;
+        if (!ST.dioramaLinkFrom && now - ST.lastHoverAt < 32) return;
         ST.lastHoverAt = now;
         const hId = hitTestDiorama(sx, sy, ST.dioramaCam, ST.dioramaData, ST.dioramaLabelBoxes, ST.dioramaStrata) || "";
-        if (hId !== ST.dioramaHovId) {
+        if (hId !== ST.dioramaHovId || ST.dioramaLinkFrom) {
           ST.dioramaHovId = hId;
-          surf.style.cursor = hId ? "pointer" : "";
+          surf.style.cursor = hId ? (canEdit2 && ST.dioramaTool === "erase" ? "not-allowed" : "pointer") : "";
           ST.dirtyFrame = true;
           if (!ST.raf || ST.paused) drawFrame();
         }
@@ -1859,8 +2357,9 @@ function wireWebwayEvents(host) {
     });
 
     surf.addEventListener("pointerleave", () => {
-      if (ST.ghost3d) {
+      if (ST.ghost3d || ST.dioramaGhost) {
         ST.ghost3d = null;
+        ST.dioramaGhost = null;
         ST.dirtyFrame = true;
         if (!ST.raf || ST.paused) drawFrame();
       }
@@ -1883,6 +2382,36 @@ function wireWebwayEvents(host) {
       ST.drag = null;
       if (!drag) return;
       if (ST.level === 2) {
+        if (drag.mode === "dio-drag-node") {
+          if (drag.moved) {
+            const liveNode = ST.dioramaData?.nodes?.find(x => x.id === drag.id);
+            if (liveNode) {
+              const { data } = editableDiorama();
+              const target = data.nodes.find(x => x.id === drag.id);
+              if (target) {
+                target.x = liveNode.x;
+                target.y = liveNode.y;
+                target.z = liveNode.z;
+                ST.dioramaSelId = target.id;
+                await persistDiorama(data);
+              }
+            }
+          } else {
+            selectDioramaNode(drag.id, host, { fly: true });
+          }
+          return;
+        }
+        if (drag.mode === "dio-link-drag") {
+          if (drag.moved) {
+            const rect = getStageRectCached(stage, true);
+            const sx = ev.clientX - rect.left, sy = ev.clientY - rect.top;
+            const hId = hitTestDiorama(sx, sy, ST.dioramaCam, ST.dioramaData, ST.dioramaLabelBoxes, ST.dioramaStrata);
+            if (hId && hId !== drag.fromId) {
+              await commitDioramaLink(drag.fromId, hId);
+            }
+          }
+          return;
+        }
         if (drag.mode === "dio-orbit-or-click" && !drag.moved) {
           const rect = getStageRectCached(stage, true);
           const sx = ev.clientX - rect.left, sy = ev.clientY - rect.top;
@@ -1996,6 +2525,17 @@ function wireWebwayEvents(host) {
       return;
     }
 
+    const dioToolEl = ev.target.closest("[data-diotool]");
+    if (dioToolEl) {
+      ev.preventDefault();
+      ST.dioramaTool = dioToolEl.dataset.diotool || "select";
+      ST.dioramaLinkFrom = "";
+      ST.dioramaGhost = null;
+      if (ST.dioramaTool !== "select") ST.dioramaEditMode = true;
+      renderChromeAndCanvas(host, ST.ctx);
+      return;
+    }
+
     const toolEl = ev.target.closest("[data-wwtool]");
     if (toolEl) {
       ev.preventDefault();
@@ -2065,6 +2605,27 @@ function wireWebwayEvents(host) {
         drawFrame(prevW);
       }
     }
+    // Живые 60 FPS ползунки 3D-объекта измерения (X / Y / Z / Масштаб / Поворот)
+    if (ST.level === 2 && target.dataset?.diofield && ST.dioramaSelId && game.user?.isGM) {
+      const df = target.dataset.diofield;
+      if (["x", "y", "z", "scale", "rotationDeg"].includes(df)) {
+        const liveNode = ST.dioramaData?.nodes?.find(x => x.id === ST.dioramaSelId);
+        if (liveNode) {
+          const num = Number(target.value);
+          if (Number.isFinite(num)) {
+            if (df === "rotationDeg") liveNode.rotationY = Math.round((num * DEG) * 100) / 100;
+            else liveNode[df] = num;
+            const outEl = host.querySelector(`[data-dioval="${df}"]`);
+            if (outEl) {
+              outEl.textContent = df === "scale" ? `${num.toFixed(2)}×` : (df === "rotationDeg" ? `${Math.round(num)}°` : `${Math.round(num)}`);
+            }
+            ST.diorama?.syncNodeTransform(liveNode.id);
+            ST.dirtyFrame = true;
+            if (!ST.raf || ST.paused) drawFrame();
+          }
+        }
+      }
+    }
   });
 
   host.addEventListener("change", async ev => {
@@ -2077,15 +2638,99 @@ function wireWebwayEvents(host) {
       await handleWebwayAction(target.dataset.wwact, target, host);
       return;
     }
+    if (ST.level === 2 && game.user?.isGM) {
+      if (target.dataset?.diofield && ST.dioramaSelId) {
+        await handleDioramaFieldChange(target.dataset.diofield, target);
+        return;
+      }
+      if (target.dataset?.dioenv) {
+        await handleDioramaEnvChange(target.dataset.dioenv, target);
+        return;
+      }
+      if (target.dataset?.diolinkId && target.dataset?.diolinkField) {
+        await handleDioramaLinkFieldChange(target.dataset.diolinkId, target.dataset.diolinkField, target);
+        return;
+      }
+    }
     const field = target.dataset?.wwfield;
     if (!field || !ST.sel || !game.user?.isGM) return;
     await handleInspectorFieldChange(field, target);
   });
 }
 
+async function handleDioramaFieldChange(field, input) {
+  if (!ST.dioramaSelId || !ST.dioramaKey) return;
+  const { data } = editableDiorama();
+  const n = data.nodes.find(x => x.id === ST.dioramaSelId);
+  if (!n) return;
+  const val = input.type === "checkbox"
+    ? Boolean(input.checked)
+    : input.type === "number" || input.type === "range"
+      ? Number(input.value)
+      : String(input.value ?? "");
+
+  if (field === "rotationDeg") {
+    const rad = Math.round(((Number(val) || 0) * DEG) * 100) / 100;
+    if (Math.abs((n.rotationY || 0) - rad) < 0.005) return;
+    n.rotationY = rad;
+  } else if (field === "glbFile") {
+    const cleanFile = String(val || "").trim();
+    if ((n.glbFile || "") === cleanFile) return;
+    if (!cleanFile) {
+      delete n.glbFile;
+      delete n.glbScale;
+      delete n.glbYOff;
+    } else {
+      const preset = DIORAMA_GLB_PRESETS.find(p => p.file === cleanFile);
+      n.glbFile = cleanFile;
+      n.glbScale = preset?.scale || 9.0;
+      n.glbYOff = preset?.yOff ?? -0.5;
+    }
+  } else if (field === "stratum") {
+    const st = COMMORRAGH_STRATA_MAP[val];
+    if (!st || n.stratum === st.id) return;
+    n.stratum = st.id;
+    n.y = st.elevationY;
+    ST.dioramaStrata.add(st.id);
+  } else if (field === "threatLevel") {
+    const tl = Math.max(1, Math.min(5, Math.round(Number(val) || 3)));
+    if (n.threatLevel === tl) return;
+    n.threatLevel = tl;
+  } else {
+    if (n[field] === val) return;
+    n[field] = val;
+  }
+  await persistDiorama(data);
+}
+
+async function handleDioramaEnvChange(field, input) {
+  if (!ST.dioramaKey) return;
+  const { data } = editableDiorama();
+  const val = input.type === "checkbox" ? Boolean(input.checked) : String(input.value ?? "");
+  if (data[field] === val) return;
+  data[field] = val;
+  if (field === "skyMood") {
+    ST.dioramaDysjunction = val === "breach";
+  }
+  await persistDiorama(data);
+}
+
+async function handleDioramaLinkFieldChange(linkId, field, input) {
+  if (!ST.dioramaKey || !linkId) return;
+  const { data } = editableDiorama();
+  const link = data.links.find(l => l.id === linkId);
+  if (!link) return;
+  const val = String(input.value ?? "").trim();
+  if (field === "type" && !COMMORRAGH_LINK_TYPES[val]) return;
+  if (link[field] === val) return;
+  link[field] = val;
+  await persistDiorama(data);
+}
+
 function deleteItemFromWebway(W, kind, id) {
   if (kind === "node") {
     W.nodes = W.nodes.filter(n => n.id !== id);
+    if (W.dioramas && W.dioramas[id]) delete W.dioramas[id];
     const removedEdges = new Set(W.edges.filter(e => e.a === id || e.b === id).map(e => e.id));
     W.edges = W.edges.filter(e => !removedEdges.has(e.id));
     for (const n of W.nodes) {
@@ -2174,9 +2819,13 @@ const READ_ONLY_ACTIONS = new Set([
   "open-generator", "open-special", "term-chat", "jump-materium",
   "create-sector-gate", "open-pocket-3d", "pocket-constructor",
   "open-pocket-sheet", "special-chat",
-  "enter-commorragh", "enter-diorama", "exit-diorama",
+  "enter-commorragh", "enter-diorama", "enter-diorama-builder", "exit-diorama",
   "diorama-dysjunction", "diorama-labels", "diorama-territories",
-  "diorama-reset", "diorama-toggle-stratum", "diorama-select", "diorama-clear-sel"
+  "diorama-reset", "diorama-toggle-stratum", "diorama-select", "diorama-clear-sel",
+  "diorama-toggle-edit", "diorama-open-place", "diorama-quick-preset", "diorama-open-generator", "diorama-set-stamp",
+  "diorama-set-place-stratum", "diorama-set-place-glb", "diorama-set-place-arch", "diorama-set-place-fac",
+  "diorama-toggle-autolink", "diorama-toggle-place-gmonly",
+  "diorama-start-link", "diorama-cancel-link", "diorama-set-link-type", "diorama-toggle-link-chain"
 ]);
 
 async function handleWebwayAction(act, el, host) {
@@ -2192,6 +2841,16 @@ async function handleWebwayAction(act, el, host) {
       const nid = el?.dataset?.id || (ST.sel?.kind === "node" ? ST.sel.id : "");
       const node = W.nodes.find(x => x.id === nid) || null;
       await enterDiorama(node, host);
+      break;
+    }
+    case "enter-diorama-builder": {
+      if (!isGM || ST.asPlayer) break;
+      const nid = el?.dataset?.id || (ST.sel?.kind === "node" ? ST.sel.id : "");
+      const node = W.nodes.find(x => x.id === nid) || null;
+      await enterDiorama(node, host);
+      ST.dioramaEditMode = true;
+      renderChromeAndCanvas(host, ST.ctx);
+      await handleWebwayAction("diorama-open-generator", null, host);
       break;
     }
     case "exit-diorama": {
@@ -2237,6 +2896,272 @@ async function handleWebwayAction(act, el, host) {
     case "diorama-clear-sel": {
       ST.dioramaSelId = "";
       renderChromeAndCanvas(host, ST.ctx);
+      break;
+    }
+    case "diorama-toggle-edit": {
+      if (!isGM || ST.asPlayer) break;
+      ST.dioramaEditMode = !ST.dioramaEditMode;
+      if (!ST.dioramaEditMode) {
+        ST.dioramaTool = "select";
+        ST.dioramaLinkFrom = "";
+        ST.dioramaGhost = null;
+      }
+      renderChromeAndCanvas(host, ST.ctx);
+      break;
+    }
+    case "diorama-open-place": {
+      if (!isGM || ST.asPlayer) break;
+      ST.dioramaEditMode = true;
+      ST.dioramaTool = "place";
+      ST.dioramaLinkFrom = "";
+      renderChromeAndCanvas(host, ST.ctx);
+      break;
+    }
+    case "diorama-open-generator": {
+      if (!isGM || ST.asPlayer || !ST.dioramaKey) break;
+      const srcNode = ST.dioramaKey === "commorragh"
+        ? null
+        : (W.nodes.find(n => n.id === ST.dioramaKey) || ST.dioramaSourceNode || null);
+      openDioramaGeneratorDialog({
+        node: srcNode,
+        currentData: ST.dioramaData,
+        onGenerated: async (generated, mode) => {
+          const { data: cur } = editableDiorama();
+          const finalDio = mode === "append" ? mergeDioramaData(cur, generated) : generated;
+          ST.dioramaSelId = "";
+          ST.dioramaLinkFrom = "";
+          ST.dioramaEditMode = true;
+          ST.dioramaStrata = new Set(COMMORRAGH_STRATA.map(s => s.id));
+          ST.dioramaDysjunction = finalDio.skyMood === "breach";
+          await persistDiorama(finalDio);
+          ST.dioramaCam.reset(finalDio.nodes.length >= 24);
+          ui.notifications?.info(
+            mode === "append"
+              ? `Район достроен: теперь ${finalDio.nodes.length} зд. и ${finalDio.links.length} связей.`
+              : `Узел сгенерирован: ${finalDio.nodes.length} зд. и ${finalDio.links.length} связей.`
+          );
+        }
+      });
+      break;
+    }
+    case "diorama-quick-reroll": {
+      if (!isGM || ST.asPlayer || !ST.dioramaKey) break;
+      const srcNode = ST.dioramaKey === "commorragh"
+        ? null
+        : (W.nodes.find(n => n.id === ST.dioramaKey) || ST.dioramaSourceNode || null);
+      const preset = inferDioramaPresetForNode(srcNode);
+      const seed = `dio-${Math.floor(10000 + Math.random() * 89999)}`;
+      const generated = generateDioramaLayout({
+        id: ST.dioramaKey,
+        title: ST.dioramaData?.title || preset.title,
+        subtitle: ST.dioramaData?.subtitle || preset.subtitle,
+        biome: preset.biome,
+        layout: preset.layout,
+        scale: preset.scale,
+        seed,
+        ensureGate: true,
+        ensureSun: true,
+        ensurePort: true,
+        ensureLandmark: true,
+        ensureUnderbelly: preset.biome === "drukhari_subrealm" || preset.scale === "citadel",
+        ensureBreach: preset.biome === "warp_breach" || preset.biome === "drukhari_subrealm",
+        sourceNode: srcNode
+      });
+      ST.dioramaSelId = "";
+      ST.dioramaLinkFrom = "";
+      ST.dioramaStrata = new Set(COMMORRAGH_STRATA.map(s => s.id));
+      ST.dioramaDysjunction = generated.skyMood === "breach";
+      await persistDiorama(generated);
+      ui.notifications?.info(`Узел пересобран (${seed}): ${generated.nodes.length} зд., ${generated.links.length} связей.`);
+      break;
+    }
+    case "diorama-set-stamp": {
+      if (!isGM || ST.asPlayer) break;
+      const stp = DIORAMA_DISTRICT_STAMPS.find(s => s.key === el?.dataset?.val);
+      if (stp) {
+        ST.dioramaStampKey = stp.key;
+        if (COMMORRAGH_STRATA_MAP[stp.defaultStratum]) ST.dioramaPlaceStratum = stp.defaultStratum;
+      }
+      ST.dioramaEditMode = true;
+      ST.dioramaTool = "stamp";
+      ST.dioramaLinkFrom = "";
+      renderChromeAndCanvas(host, ST.ctx);
+      break;
+    }
+    case "diorama-autoconnect": {
+      if (!isGM || ST.asPlayer || !ST.dioramaKey) break;
+      const { data } = editableDiorama();
+      const added = autoConnectDioramaLinks(data, { density: "balanced", defaultType: ST.dioramaLinkType || "webway" });
+      if (added > 0) {
+        await persistDiorama(data);
+        ui.notifications?.info(`Авто-мосты: проложено связей — ${added}.`);
+      } else {
+        ui.notifications?.info("Все объекты уже соединены.");
+      }
+      break;
+    }
+    case "diorama-relax": {
+      if (!isGM || ST.asPlayer || !ST.dioramaKey) break;
+      const { data } = editableDiorama();
+      const moved = relaxDioramaLayout(data, { iterations: 20, minGap: 15 });
+      if (moved > 0) {
+        await persistDiorama(data);
+        ui.notifications?.info(`Компоновка разведена: смещено объектов — ${moved}.`);
+      } else {
+        ui.notifications?.info("Перекрывающихся зданий не найдено.");
+      }
+      break;
+    }
+    case "diorama-clear-all": {
+      if (!isGM || ST.asPlayer || !ST.dioramaKey) break;
+      const ok = await WhDialog.confirm({
+        title: "Очистить 3D-сцену узла",
+        content: "<p>Удалить все объекты и связи из текущего измерения, чтобы застроить его с чистого листа? (<b>Ctrl+Z</b> вернёт всё назад.)</p>",
+        yesLabel: "Очистить",
+        noLabel: "Отмена"
+      });
+      if (!ok) break;
+      const { data } = editableDiorama();
+      data.nodes = [];
+      data.links = [];
+      ST.dioramaSelId = "";
+      ST.dioramaLinkFrom = "";
+      await persistDiorama(data);
+      ui.notifications?.info("Сцена очищена — можно строить с чистого листа или запустить Генератор.");
+      break;
+    }
+    case "diorama-quick-preset": {
+      if (!isGM || ST.asPlayer) break;
+      const preset = DIORAMA_QUICK_PRESETS.find(p => p.key === el?.dataset?.val);
+      if (preset) {
+        ST.dioramaPlaceArchetype = preset.archetype;
+        ST.dioramaPlaceGlb = preset.glbFile;
+        ST.dioramaPlaceStratum = preset.stratum;
+        ST.dioramaPlaceFaction = preset.factionId;
+      }
+      ST.dioramaEditMode = true;
+      ST.dioramaTool = "place";
+      ST.dioramaLinkFrom = "";
+      renderChromeAndCanvas(host, ST.ctx);
+      break;
+    }
+    case "diorama-set-place-stratum": {
+      if (COMMORRAGH_STRATA_MAP[el?.dataset?.val]) {
+        ST.dioramaPlaceStratum = el.dataset.val;
+        renderChromeAndCanvas(host, ST.ctx);
+      }
+      break;
+    }
+    case "diorama-set-place-glb": {
+      ST.dioramaPlaceGlb = String(el?.value ?? "");
+      break;
+    }
+    case "diorama-set-place-arch": {
+      if (COMMORRAGH_ARCHETYPE_META[el?.value]) ST.dioramaPlaceArchetype = el.value;
+      break;
+    }
+    case "diorama-set-place-fac": {
+      if (COMMORRAGH_FACTIONS[el?.value]) ST.dioramaPlaceFaction = el.value;
+      break;
+    }
+    case "diorama-toggle-autolink": {
+      ST.dioramaAutoLink = Boolean(el?.checked);
+      break;
+    }
+    case "diorama-toggle-place-gmonly": {
+      ST.dioramaPlaceGmOnly = Boolean(el?.checked);
+      break;
+    }
+    case "diorama-start-link": {
+      if (!isGM || ST.asPlayer) break;
+      const did = el?.dataset?.id || ST.dioramaSelId;
+      if (!did) break;
+      ST.dioramaEditMode = true;
+      ST.dioramaTool = "link";
+      ST.dioramaLinkFrom = did;
+      renderChromeAndCanvas(host, ST.ctx);
+      break;
+    }
+    case "diorama-cancel-link": {
+      ST.dioramaLinkFrom = "";
+      renderChromeAndCanvas(host, ST.ctx);
+      break;
+    }
+    case "diorama-set-link-type": {
+      if (COMMORRAGH_LINK_TYPES[el?.dataset?.val]) {
+        ST.dioramaLinkType = el.dataset.val;
+        renderChromeAndCanvas(host, ST.ctx);
+      }
+      break;
+    }
+    case "diorama-toggle-link-chain": {
+      ST.dioramaLinkChain = Boolean(el?.checked);
+      break;
+    }
+    case "diorama-dup-node": {
+      if (!isGM || ST.asPlayer) break;
+      const did = el?.dataset?.id || ST.dioramaSelId;
+      if (!did) break;
+      const { data } = editableDiorama();
+      const copy = duplicateDioramaNode(data, did);
+      if (copy) {
+        ST.dioramaSelId = copy.id;
+        await persistDiorama(data);
+        ui.notifications?.info(`Создана копия объекта «${copy.name}».`);
+      }
+      break;
+    }
+    case "diorama-toggle-gmonly": {
+      if (!isGM || ST.asPlayer) break;
+      const did = el?.dataset?.id || ST.dioramaSelId;
+      if (!did) break;
+      const { data } = editableDiorama();
+      const n = data.nodes.find(x => x.id === did);
+      if (n) {
+        n.gmOnly = !n.gmOnly;
+        await persistDiorama(data);
+        ui.notifications?.info(n.gmOnly ? `«${n.name}» скрыт от игроков.` : `«${n.name}» открыт игрокам.`);
+      }
+      break;
+    }
+    case "diorama-del-node": {
+      if (!isGM || ST.asPlayer) break;
+      const did = el?.dataset?.id || ST.dioramaSelId;
+      if (!did) break;
+      const { data } = editableDiorama();
+      data.nodes = data.nodes.filter(x => x.id !== did);
+      data.links = data.links.filter(l => l.fromId !== did && l.toId !== did);
+      if (ST.dioramaSelId === did) ST.dioramaSelId = "";
+      if (ST.dioramaLinkFrom === did) ST.dioramaLinkFrom = "";
+      await persistDiorama(data);
+      break;
+    }
+    case "diorama-del-link": {
+      if (!isGM || ST.asPlayer) break;
+      const lid = el?.dataset?.id;
+      if (!lid) break;
+      const { data } = editableDiorama();
+      data.links = data.links.filter(l => l.id !== lid);
+      await persistDiorama(data);
+      break;
+    }
+    case "diorama-reset-default": {
+      if (!isGM || ST.asPlayer || !ST.dioramaKey) break;
+      const ok = await WhDialog.confirm({
+        title: "Сбросить измерение к исходному",
+        content: "<p>Удалить все ручные правки в этой 3D-диораме и восстановить исходную версию?</p>",
+        yesLabel: "Сбросить",
+        noLabel: "Отмена"
+      });
+      if (!ok) break;
+      if (W.dioramas && W.dioramas[ST.dioramaKey]) {
+        delete W.dioramas[ST.dioramaKey];
+        ST.dioramaSelId = "";
+        ST.dioramaLinkFrom = "";
+        ST.dioramaLoadedSig = "";
+        await persistWebway(W);
+        ui.notifications?.info("Измерение возвращено к исходной конфигурации.");
+      }
       break;
     }
     case "toggle-edit-mode": {

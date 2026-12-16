@@ -11,6 +11,7 @@ import { cultureCat } from "../../constants/legions.mjs";
 import { GROUP_SKILLS_DEF, SKILLS_DEF } from "../../constants/skills.mjs";
 import { actorEliteList } from "../../helpers/elites.mjs";
 import { esc } from "../../helpers/html.mjs";
+import { ensureStyle } from "../../helpers/lazy-css.mjs";
 import { packDocs } from "../../helpers/pack-cache.mjs";
 import { psyRatingTalentCost } from "../../helpers/toad-rules.mjs";
 import { applyChatMode, chatMode } from "../../helpers/utils.mjs";
@@ -146,6 +147,7 @@ export function promptDynamicAptTalent(actor, doc, kind, charApts) {
 }
 
 export async function openItemPicker(sheet, kind) {
+  await ensureStyle("libraries");
   const actor = sheet.actor;
   const PACKS = { trait: "warhammer-dbc.traits", mutation: "warhammer-dbc.mutations", talent: "warhammer-dbc.talents" };
   const packName = PACKS[kind] || PACKS.talent;

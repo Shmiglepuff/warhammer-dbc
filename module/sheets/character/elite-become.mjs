@@ -3,6 +3,7 @@
 // Разбор и проверка требований вынесены в module/sheets/character/elite-requirements.mjs.
 
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
+import { isAeldariBranch } from "../../constants/aeldari-branches.mjs";
 import { inferMechanicalTraitEffects } from "../../constants/trait-effects.mjs";
 import { archetypeArtKey, artFrame } from "../../constants/archetype-art.mjs";
 import { eliteEmblemPath, eliteEmblemUrl } from "../../constants/elite-icons.mjs";
@@ -251,9 +252,10 @@ export class EliteBecomeMixin {
     const chosenLimit = chosenEliteSlotLimit(this.actor);
     const exoPathDiscount = exoditeIgnoresPathReq(this.actor, entry);
     const canBurnFateNow = (Number(this.actor.system.fate?.max) || 0) >= 1;
+    const isAelBranch = isAeldariBranch(this.actor.system?.race);
     const entryPatron = resolveEntryPatronGod(entry);
     const needsPatronApply = Boolean(entryPatron) && (
-      this.actor.system?.alignment !== "heretic"
+      (!isAelBranch && this.actor.system?.alignment !== "heretic")
       || String(this.actor.system?.patronGod || "").toLowerCase() !== entryPatron.key
     );
     const ASSASSIN_NAMES = new Set(["Виндикар", "Каллидус", "Эверсор", "Кулексус", "Ванус", "Вененум"]);
@@ -510,18 +512,21 @@ export class EliteBecomeMixin {
       upd["system.fate.burned"] = nextBurned;
       upd["system.fate.value"] = Math.max(0, Math.min(Number(this.actor.system.fate.value) || 0, nextMax));
     }
+    const isAelBranch = isAeldariBranch(this.actor.system?.race);
     let appliedPatron = "";
     if (applyPatron) {
       const entryPatron = resolveEntryPatronGod(entry);
       if (entryPatron) {
-        upd["system.alignment"] = "heretic";
+        if (!isAelBranch) upd["system.alignment"] = "heretic";
+        else if (this.actor.system?.alignment) upd["system.alignment"] = "";
         upd["system.patronGod"] = entryPatron.key;
         appliedPatron = entryPatron.label;
       }
     }
     const nextAlignment = upd["system.alignment"] ?? this.actor.system?.alignment;
     if (
-      nextAlignment !== "heretic"
+      !isAelBranch
+      && nextAlignment !== "heretic"
       && nextList.some(e => /^Благословл[её]нный$/i.test(e.name))
       && (Number(this.actor.system?.faithPoints?.value) || 0) <= 0
     ) {

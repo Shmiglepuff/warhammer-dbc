@@ -8,6 +8,7 @@ import { gearNameRu }                                     from "../../constants/
 import { buildBodyState, buildEcg, implantCatColor }      from "../../constants/body-map.mjs";
 import { VITALS, VITAL_MAX_STAGE }                        from "../../constants/vitals.mjs";
 import { IMPL_CAT }                                       from "./combat-gear.mjs";
+import { resolveSheetItemIcon }                           from "../../helpers/hud-icons.mjs";
 
 const DIS_GODS  = { "": "", nurgle: "Нургл", tzeentch: "Тзинч", slaanesh: "Слаанеш", khorne: "Кхорн", other: "Иное" };
 const DIS_TYPES = { common: "Обычная", artificial: "Искусственная", warp: "Варп" };
@@ -137,6 +138,7 @@ function _buildDrugData(item) {
 
   return {
     id:              item.id,
+    img:             resolveSheetItemIcon(item, item.parent || null),
     name:            gearNameRu(item.name),
     drugCategory:    s.drugCategory     || "medicine",
     categoryLabel:   DRUG_CATEGORIES[s.drugCategory] ?? s.drugCategory,

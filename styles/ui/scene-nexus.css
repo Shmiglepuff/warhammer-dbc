@@ -94,7 +94,7 @@
 }
 .wh-nx-search:focus-within { border-color: var(--brass-hi); }
 .wh-nx-search i { font-size: calc(11px + var(--wfz, 0px)); color: var(--bone-dim); }
-.wh-nx-search input { flex: 1; min-width: 0; height: 26px; border: none; background: transparent; color: var(--bone); font: calc(12.5px + var(--wfz, 0px)) var(--f-label); box-shadow: none; }
+.wh-nx-search input { flex: 1; min-width: 0; min-height: calc(26px + var(--wfz, 0px)); height: auto; border: none; background: transparent; color: var(--bone); font: calc(12.5px + var(--wfz, 0px)) var(--f-label); box-shadow: none; }
 .wh-nx-search input:focus { outline: none; box-shadow: none; }
 .wh-nx-qclear {
   width: 22px; height: 22px; min-height: 0; margin: 0; padding: 0; border: none !important; background: transparent !important;

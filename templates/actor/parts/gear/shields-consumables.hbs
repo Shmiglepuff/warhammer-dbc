@@ -22,7 +22,7 @@
           {{#each gearForcefields as |f|}}
           <tr class="item-row shield-row shield-row-{{f.statusKey}} {{#if f.isActive}}item-row-equipped{{/if}}" data-item-id="{{f.id}}">
             <td class="shield-status-cell"><span class="shield-status-dot shield-dot-{{f.statusKey}}" data-tooltip="{{f.statusLabel}}">{{f.statusIcon}}</span></td>
-            <td class="item-name-cell">{{f.name}}{{#each f.cyberBadges as |cb|}} <span class="gx-cy-b is-{{cb.kind}}" data-tooltip="{{cb.tip}}"><i class="fa-solid {{cb.icon}}"></i> {{cb.text}}</span>{{/each}}</td>
+            <td class="item-name-cell"><img class="gx-img" src="{{f.img}}" alt="" loading="lazy" decoding="async"/>{{f.name}}{{#each f.cyberBadges as |cb|}} <span class="gx-cy-b is-{{cb.kind}}" data-tooltip="{{cb.tip}}"><i class="fa-solid {{cb.icon}}"></i> {{cb.text}}</span>{{/each}}</td>
             <td class="shield-nature-cell">
               {{#if (eq f.shieldNature "technological")}}<span class="shield-nature-tech" data-tooltip="Технологический"><i class="fa-solid fa-microchip" aria-hidden="true"></i></span>{{else}}<span class="shield-nature-warp" data-tooltip="Чародейский"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i></span>{{/if}}
             </td>
@@ -108,7 +108,7 @@
       <tbody>
         {{#if gearDrugs.length}}
           {{#each gearDrugs as |d|}}
-          <tr class="item-row" data-item-id="{{d.id}}"><td class="item-name-cell">{{d.name}}</td><td class="gear-desc-cell"{{#if d.summaryFull}} data-tooltip="{{d.summaryFull}}"{{/if}}>{{#if d.summary}}{{d.summary}}{{else}}—{{/if}}</td><td>{{d.quantity}}</td><td>{{d.weight}}</td><td>{{d.totalWeight}}</td></tr>
+          <tr class="item-row" data-item-id="{{d.id}}"><td class="item-name-cell"><img class="gx-img" src="{{d.img}}" alt="" loading="lazy" decoding="async"/>{{d.name}}</td><td class="gear-desc-cell"{{#if d.summaryFull}} data-tooltip="{{d.summaryFull}}"{{/if}}>{{#if d.summary}}{{d.summary}}{{else}}—{{/if}}</td><td>{{d.quantity}}</td><td>{{d.weight}}</td><td>{{d.totalWeight}}</td></tr>
           {{/each}}
         {{else}}
           <tr class="items-empty"><td colspan="5"><div class="gx-empty"><span class="gx-empty-ic" aria-hidden="true"><i class="fa-solid fa-vial"></i></span><div class="gx-empty-txt"><b>Нет препаратов</b><small>Выберите стимуляторы и химию из библиотеки или добавьте вручную</small></div><div class="gx-empty-acts"><button type="button" class="gear-lib-btn gx-empty-btn" data-tooltip="Выбрать оружие, броню или снаряжение из библиотеки"><i class="fa-solid fa-book-open"></i> Из библиотеки</button><button type="button" class="add-item-btn gx-empty-btn"><i class="fa-solid fa-plus"></i> Добавить</button></div></div></td></tr>

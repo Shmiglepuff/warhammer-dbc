@@ -2,6 +2,7 @@
 // Полная реализация 14 методов SystemAdapter для warhammer-dbc + встроенные 40k-таблицы.
 
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
+import { isAeldariBranch } from "../../constants/aeldari-branches.mjs";
 import { SKILLS_DEF, GROUP_SKILLS_DEF } from "../../constants/skills.mjs";
 import { evalTest, rollTest, testOpts, testNotes } from "../../helpers/test.mjs";
 import { evaluateFatiguePenalty } from "../../helpers/fatigue.mjs";
@@ -207,10 +208,11 @@ export function getHeroCardData(actor) {
   const dodge = computeSkillInfo(actor, "dodge").threshold;
   const parry = computeSkillInfo(actor, "parry").threshold;
   const aware = computeSkillInfo(actor, "awareness").threshold;
-  const isHeretic = s.alignment === "heretic";
+  const isAel = isAeldariBranch(s.race);
+  const isHeretic = !isAel && s.alignment === "heretic";
   const fateVal = isHeretic ? (Number(s.infamyPoints) || 0) : (Number(s.fate?.value) || 0);
   const fateMax = isHeretic ? (Number(s.fate?.max) || Math.max(1, fateVal)) : (Number(s.fate?.max) || 0);
-  const fateLabel = isHeretic ? "Бесчестье" : "Судьба";
+  const fateLabel = s.race === "drukhari" ? "Боль" : (isHeretic ? "Бесчестье" : "Судьба");
   const cor = Number(s.corruption?.value) || 0;
   const ins = Number(s.insanity?.value) || 0;
   const xpCur = Number(s.experience?.current) || Math.max(0, (Number(s.experience?.total) || 0) - (Number(s.experience?.spent) || 0));
@@ -575,7 +577,7 @@ export async function grantAward(actors, { xp = 0, pf = 0, fate = 0, corruption 
     if (xp) upd["system.experience.total"] = (Number(s.experience?.total) || 0) + Number(xp);
     if (pf) upd["system.profitFactor"] = (Number(s.profitFactor) || 0) + Number(pf);
     if (fate) {
-      if (s.alignment === "heretic") {
+      if (!isAeldariBranch(s.race) && s.alignment === "heretic") {
         upd["system.infamyPoints"] = Math.max(0, (Number(s.infamyPoints) || 0) + Number(fate));
       } else {
         upd["system.fate.value"] = Math.max(0, (Number(s.fate?.value) || 0) + Number(fate));

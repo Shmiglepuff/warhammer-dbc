@@ -67,10 +67,10 @@ export function buildItemChatHtml(item) {
   const rawDesc = String(sys.benefit || sys.effect || sys.notes || sys.description || "")
     .replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
   const shortDesc = rawDesc.length > 340 ? `${rawDesc.slice(0, 337)}…` : rawDesc;
-  const img = item?.img ? `<img src="${esc(item.img)}" alt="" style="width:26px;height:26px;object-fit:cover;border:1px solid var(--rt-rim,#a8843f);flex:none;"/>` : "";
+  const img = item?.img ? `<img src="${esc(item.img)}" alt="" class="wh-item-chat-ico"/>` : "";
   return `<div class="wh-roll-result wh-item-chat-card">
-    <div class="roll-header" style="display:flex;align-items:center;gap:8px;">${img}<div><div>${esc(item?.name || "Предмет")}</div><div style="font-size:0.74em;opacity:.75;font-weight:500;">${esc(typeLabel)}</div></div></div>
+    <div class="roll-header" data-subtitle="${esc(typeLabel)}">${img}<span class="wh-item-chat-name">${esc(item?.name || "Предмет")}</span><span class="wh-item-chat-type">${esc(typeLabel)}</span></div>
     ${facts.length ? `<div class="roll-threshold">${facts.join(" · ")}</div>` : ""}
-    ${shortDesc ? `<div class="roll-threshold" style="font-size:0.86em;line-height:1.38;">${esc(shortDesc)}</div>` : ""}
+    ${shortDesc ? `<div class="roll-threshold wh-item-chat-desc">${esc(shortDesc)}</div>` : ""}
   </div>`;
 }

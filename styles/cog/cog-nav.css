@@ -166,7 +166,7 @@ html.wh-theme-haemonculi #wh-scene-dock {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  width: min(588px, calc(100vw - 84px));
+  width: min(588px, max(340px, calc(50vw - 170px)), calc(100vw - 84px));
   margin: -6px 0 0 -4px;
   padding: 0;
   border: none;
@@ -1052,7 +1052,7 @@ html:is(.wh-theme-chaos, .wh-theme-drukhari, .wh-theme-haemonculi) .wh-sd-stack.
   flex-direction: column;
   gap: 8px;
 }
-html.wh-theme-chaos .wh-sd-popover {
+html:is(.wh-theme-chaos, .wh-theme-drukhari, .wh-theme-haemonculi) .wh-sd-popover {
   margin-top: 6px;
 }
 .wh-sd-stack.is-compact .wh-sd-popover {

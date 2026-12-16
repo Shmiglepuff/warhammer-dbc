@@ -63,7 +63,7 @@
 .nlw-light { width: 24px; height: 22px; display: grid; place-items: center; border: 1px solid var(--nl-line); border-radius: 3px; color: var(--nl-mute); background: var(--nl-deep); }
 .nlw-light[data-light] { cursor: pointer; }
 .nlw-light.on { color: var(--nl-ink); background: var(--nl-bolt); border-color: var(--nl-bolt); }
-.nlw-shift { flex: 1; min-width: 0; height: 22px; font-size: 0.72em; background: var(--nl-deep); color: var(--nl-bone); border: 1px solid var(--nl-line); }
+.nlw-shift { flex: 1; min-width: 0; min-height: calc(24px + var(--wfz, 0px)); height: auto; font-size: 0.72em; background: var(--nl-deep); color: var(--nl-bone); border: 1px solid var(--nl-line); }
 
 .nlw-acts { display: flex; gap: 4px; }
 .nlw-btn {

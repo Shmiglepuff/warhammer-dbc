@@ -44,7 +44,7 @@ async function applyCogitatorHackOutcome(app, d, page, actor, { ok, deg = 1, dos
       : `> ТРЕВОГА: НЕСАНКЦИОНИРОВАННЫЙ ДОСТУП. БЛОКИРОВКА ${secs} С`;
     if (dos <= -3) {
       await ChatMessage.create({
-        content: `<b>Когитатор «${title}»:</b> ${esc(actor.name)} провалил взлом на ${Math.abs(dos)} ст. — дух машины разгневан, узел поднимает тревогу.`,
+        content: `<div class="wh-cog-hackmsg bad"><b>Когитатор «${title}»</b>${esc(actor.name)} провалил взлом на ${Math.abs(dos)} ст. — дух машины разгневан, узел поднимает тревогу.</div>`,
         whisper: game.users.filter(u => u.isGM).map(u => u.id)
       });
     }

@@ -183,7 +183,7 @@ function makeAeldariActor(overrides = {}) {
       race: overrides.race || "azuriane",
       subrace: overrides.subrace || "",
       archetype: overrides.archetype || "Ирикиар (Воин Храма)",
-      alignment: overrides.alignment || "loyalist",
+      alignment: overrides.alignment ?? "",
       patronGod: overrides.patronGod ?? "",
       eliteArchetype: overrides.eliteArchetype || "",
       eliteArchetypes: overrides.eliteArchetypes || [],
@@ -283,7 +283,7 @@ test("Aeldari (Azuriane) can take all 4 Pact Elite Archetypes with automatic Cha
     );
 
     assert.equal(actor.system.eliteArchetype, name);
-    assert.equal(actor.system.alignment, "heretic");
+    assert.equal(actor.system.alignment, "");
     assert.equal(actor.system.patronGod, godKey);
     assert.equal(hasChaosPactElite(actor), true);
 
@@ -301,14 +301,14 @@ test("Aeldari (Azuriane) can take all 4 Pact Elite Archetypes with automatic Cha
   }
 });
 
-test("Templates expose Aeldari alignment selector and inline core-engine-card partial on Abilities tab", () => {
+test("Templates hide Loyalist/Renegade/Heretic alignment selector for Aeldari branches and expose inline core-engine-card partial on Abilities tab", () => {
   const headerHbs = fs.readFileSync(path.join(ROOT, "templates/actor/parts/header.hbs"), "utf8");
   const abilHbs = fs.readFileSync(path.join(ROOT, "templates/actor/parts/tab-abilities.hbs"), "utf8");
   const coreCardHbs = fs.readFileSync(path.join(ROOT, "templates/actor/parts/core-engine-card.hbs"), "utf8");
   const loaderJs = fs.readFileSync(path.join(ROOT, "module/helpers/template-loader.mjs"), "utf8");
 
-  assert.doesNotMatch(headerHbs, /\{\{#unless isAeldari\}\}\s*<label[^>]*>\s*<span[^>]*>Мировоззрение/);
-  assert.match(headerHbs, /Хаос \/ Пакт/);
+  assert.match(headerHbs, /\{\{#unless isAeldariBranch\}\}\s*<label[^>]*>\s*<span[^>]*>Мировоззрение/);
+  assert.doesNotMatch(headerHbs, /Хаос \/ Пакт|Путь Аэльдари|Изгой \/ Корсар/);
   assert.match(abilHbs, /core-engine-card\.hbs/);
   assert.match(coreCardHbs, /data-ce-stage/);
   assert.match(loaderJs, /core-engine-card\.hbs/);

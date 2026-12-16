@@ -232,10 +232,10 @@ html:is(.wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemon
 .horde-atk .horde-chip { display: inline-block; font-size: 0.8em; border: 1px solid var(--c-6a5a2a);
   background: rgba(var(--cr-785f28), 0.2); color: var(--c-ffd98a); border-radius: 8px; padding: 0 6px; }
 .horde-atk .roll-damage-line { margin-top: 3px; font-size: 0.9em; }
-.horde-atk .roll-dmg-big { font-size: 1.3em; color: var(--c-4dffa6); }
-.horde-atk .roll-defense-note { font-size: 0.82em; color: var(--c-7fbf9f); font-style: italic; margin-top: 5px; }
+.horde-atk .roll-dmg-big { font-size: 1.3em; color: var(--vx-crit, var(--rt-rim-hi, #ebd082)); }
+.horde-atk .roll-defense-note { font-size: 0.82em; color: var(--vx-muted, var(--rt-muted, #938a7a)); font-style: italic; margin-top: 5px; }
 
 /* Диалог атаки Орды (вне scope .wh-horde) */
-.wh-horde-attack .atk-horde-info { font-size: 0.85em; color: var(--c-9fe8c4); background: rgba(var(--cr-2f9e6a), 0.12);
-  border: 1px solid var(--c-2f9e6a); border-radius: 4px; padding: 5px 8px; margin: 6px 0; line-height: 1.45; }
-.wh-horde-attack .atk-horde-char { font-weight: bold; color: var(--c-4dffa6); }
+.wh-horde-attack .atk-horde-info { font-size: 0.85em; color: var(--rt-bone, #e7dec9); background: color-mix(in srgb, var(--rt-rim, #b69049) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 48%, transparent); border-radius: 3px; padding: 5px 8px; margin: 6px 0; line-height: 1.45; }
+.wh-horde-attack .atk-horde-char { font-weight: bold; color: var(--rt-rim-hi, #e8ca82); }

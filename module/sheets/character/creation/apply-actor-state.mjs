@@ -95,7 +95,7 @@ export async function applyCreationActorState(sheet, ctx) {
   const updates = {
     "system.race":           raceKey,
     "system.subrace":        subraceKey || "",
-    "system.alignment":      alignment || "loyalist",
+    "system.alignment":      isAelBranch ? "" : (alignment || "loyalist"),
     "system.archetype":      arch?.name || "",
     "system.navigatorHouse": house?.name || "",
     "system.ynnariPast":     raceKey === "ynnari" ? (ynnariPast || "") : "",
@@ -118,6 +118,9 @@ export async function applyCreationActorState(sheet, ctx) {
     updates["system.exoditeWorldName"]  = aeldariOrigin.exoditeWorldName || "";
   }
   if (isAelBranch) {
+    updates["system.virtue"]    = "";
+    updates["system.patronGod"] = "";
+    updates["system.possessed"] = false;
     updates["flags.warhammer-dbc.ynnariRevenant"] = Boolean(ynnariRevenantOn);
     updates["flags.warhammer-dbc.psyAwakening"]   = Boolean(psyAwakeningOn);
   }

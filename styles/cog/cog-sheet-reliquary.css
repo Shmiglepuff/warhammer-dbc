@@ -332,6 +332,7 @@ html.wh-theme-chaos.wh-accent-tzeentch {
   --cs-f-title:     "WH Cormorant SC", "WH Spectral SC", Georgia, serif;
   --cs-f-ui:        "WH Philosopher", "WH Cuprum", sans-serif;
   --cs-f-body:      "WH Spectral", Georgia, serif;
+  --cs-chevron-url: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23bce9ff' d='M1.2 1.2L6 6.2l4.8-5z'/%3E%3C/svg%3E");
 }
 
 /* ── Хаос · Слаанеш ── */
@@ -403,6 +404,7 @@ html.wh-theme-chaos.wh-accent-undivided {
   --cs-f-title:     "WH Alegreya SC", "WH Cormorant SC", Georgia, serif;
   --cs-f-ui:        "WH Cuprum", "WH Philosopher", sans-serif;
   --cs-f-body:      "WH Spectral", "WH PT Serif", Georgia, serif;
+  --cs-chevron-url: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23f0d38e' d='M1.2 1.2L6 6.2l4.8-5z'/%3E%3C/svg%3E");
 }
 
 /* Совместимость со всеми 12 выбираемыми схемами подсветки темы «Империум · Когитатор» (без утечки в Хаос/Нострамо) */
@@ -629,7 +631,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari,
           mask: none !important;
   background: var(--rt-sigil-url) center / cover no-repeat !important;
   clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%) !important;
-  box-shadow: 0 0 0 1px var(--cs-rim);
+  box-shadow: 0 0 0 1px var(--cs-rim), 0 0 6px var(--cs-glow);
   filter: drop-shadow(0 2px 5px #000000) !important;
 }
 html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog.wh-holo.character > .window-header::after { display: none !important; }
@@ -1251,9 +1253,9 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-nam
   padding: 0 3px !important;
   overflow-wrap: anywhere;
   font-family: var(--cs-f-ui) !important;
-  font-size: calc(8px + var(--wfz, 0px)) !important;
+  font-size: calc(10px + var(--wfz, 0px)) !important;
   font-weight: 500 !important;
-  line-height: 1.06 !important;
+  line-height: 1.08 !important;
   color: var(--cs-muted) !important;
 }
 
@@ -1341,7 +1343,7 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-car
 /* Заголовки секций и категорий: единая 36px кованая планка с ромбами (cs-sec-bar.webp) */
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(
   .panel-title, .stx-buffs-head, .tech-panel-title, .poss-panel-title, .haem-panel-title,
-  .nav-panel-title, .psy-panel-title, .conditions-panel-title,
+  .nav-panel-title, .psy-panel-title, .conditions-panel-title, .pain-head,
   .gear-cat-head, .pgx-sec-h, .fb-col-head, .bc-ecg-head, .bcx-box-head, .bcx-fig-head, .nlt-card > h3
 ) {
   box-sizing: border-box !important;
@@ -1754,6 +1756,16 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-
   min-height: 22px !important;
   padding: 1px 7px !important;
   line-height: 1.15 !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-m-bar .side-pct {
+  right: 7px !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content .stx-m-btns .side-roll-btn {
+  border-width: 3px 4px !important;
+  border-image-width: 4px 5px !important;
+  padding: 1px 5px !important;
+  font-size: calc(10px + var(--wfz, 0px)) !important;
+  white-space: nowrap !important;
 }
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content .cg-btnrow button {
   width: auto !important;

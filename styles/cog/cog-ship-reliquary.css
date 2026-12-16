@@ -1228,7 +1228,7 @@ html .application.wh-cog.wh-holo.ship .brx-char span {
   padding-top: 6px !important;
   max-width: calc(100% - 10px) !important;
   font-family: var(--cs-f-ui) !important;
-  font-size: calc(7.5px + var(--wfz, 0px)) !important;
+  font-size: calc(9.5px + var(--wfz, 0px)) !important;
   font-weight: 600 !important;
   letter-spacing: 0.02em !important;
   text-transform: uppercase !important;

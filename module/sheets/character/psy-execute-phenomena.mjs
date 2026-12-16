@@ -4,6 +4,7 @@
 import { readVeil, writeVeil } from "../../helpers/veil-state.mjs";
 import { getPeril, getPhenomenon } from "../../constants/psyker-tables.mjs";
 import { isImperialLoyalist } from "../../constants/races.mjs";
+import { isAeldariBranch } from "../../constants/aeldari-branches.mjs";
 import { toadFailK, toadPhenOn } from "../../helpers/toad-rules.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { eldarNormalPhenomena, psyActorItems } from "./psy-rules.mjs";
@@ -226,7 +227,7 @@ export async function resolvePsyPhenomenaAndWarpShock({
   }
 
   // Варп-Шок / Псайкер-Друкхари / Воля Цегораха (взаимоисключающие ветви — без двойного штрафа Друкхари!).
-  const isChaosCaster = NAT.isChaos || actor.system.alignment === "heretic";
+  const isChaosCaster = NAT.isChaos || (!isAeldariBranch(actor.system.race) && actor.system.alignment === "heretic");
   const isHarlequinCorImmune = actor.system.race === "harlequin"
     || psyActorItems(actor).some(i => i?.type === "trait" && /Will of Cegorach|Воля Цегораха/i.test(String(i.name || "")));
   let warpShockSection = "";

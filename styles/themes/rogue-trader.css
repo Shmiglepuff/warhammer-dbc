@@ -724,23 +724,23 @@ html.wh-theme-night .warhammer-dbc .wh-setup-bar {
 }
 html.wh-theme-aeldari .warhammer-dbc .wh-setup-bar {
   background:
-    linear-gradient(90deg, transparent, rgba(92, 242, 222, 0.14) 50%, transparent),
-    linear-gradient(180deg, #132c33 0%, #071317 100%) !important;
-  border-bottom: 1px solid #d8caa4 !important;
+    linear-gradient(90deg, transparent, rgba(72, 220, 224, 0.14) 50%, transparent),
+    linear-gradient(180deg, #162d4f 0%, #081223 100%) !important;
+  border-bottom: 1px solid #d8b566 !important;
   color: #faf5e6 !important;
 }
 html.wh-theme-drukhari .warhammer-dbc .wh-setup-bar {
   background:
-    linear-gradient(90deg, transparent, rgba(59, 224, 149, 0.14) 50%, transparent),
-    linear-gradient(180deg, #122420 0%, #060d0b 100%) !important;
-  border-bottom: 1px solid rgba(59, 224, 149, 0.52) !important;
-  color: #edf7f3 !important;
+    linear-gradient(90deg, transparent, rgba(150, 238, 38, 0.14) 50%, transparent),
+    linear-gradient(180deg, #18112b 0%, #090612 100%) !important;
+  border-bottom: 1px solid rgba(150, 238, 38, 0.52) !important;
+  color: #eef4fa !important;
 }
 html.wh-theme-haemonculi .warhammer-dbc .wh-setup-bar {
   background:
-    linear-gradient(90deg, transparent, rgba(217, 43, 70, 0.18) 50%, transparent),
-    linear-gradient(180deg, #211218 0%, #0a0508 100%) !important;
-  border-bottom: 1px solid rgba(217, 43, 70, 0.65) !important;
+    linear-gradient(90deg, transparent, rgba(220, 42, 77, 0.18) 50%, transparent),
+    linear-gradient(180deg, #211018 0%, #0a0508 100%) !important;
+  border-bottom: 1px solid rgba(220, 42, 77, 0.65) !important;
   color: #f5eee6 !important;
 }
 
@@ -836,14 +836,14 @@ html.wh-theme-haemonculi .warhammer-dbc .wh-setup-sigil {
   border-bottom: 1px solid #d8b566 !important;
 }
 .wtm-drukhari .wtm-bar {
-  background: linear-gradient(180deg, #122420, #060d0b) !important;
-  color: #edf7f3 !important;
-  border-bottom: 1px solid rgba(59, 224, 149, 0.56) !important;
+  background: linear-gradient(180deg, #19122d, #080512) !important;
+  color: #f0f4fa !important;
+  border-bottom: 1px solid rgba(150, 238, 38, 0.56) !important;
 }
 .wtm-haemonculi .wtm-bar {
-  background: linear-gradient(180deg, #221218, #090507) !important;
+  background: linear-gradient(180deg, #221018, #090507) !important;
   color: #f5eee6 !important;
-  border-bottom: 1px solid rgba(217, 43, 70, 0.66) !important;
+  border-bottom: 1px solid rgba(220, 42, 77, 0.66) !important;
 }
 .wtm-desc {
   color: #f0e6d2;
@@ -902,7 +902,7 @@ html.wh-accent-undivided .wtm-chaos .wtm-sigil::before { background-image: url("
   background-image: url("../../assets/elite-icons/elite-aeldari-seer.webp");
 }
 .wtm-drukhari .wtm-sigil {
-  background: linear-gradient(160deg, #d0e2dc, #3a6056 54%, #186b47) !important;
+  background: linear-gradient(160deg, #d8e6f8, #5c3a8a 54%, #4f8816) !important;
 }
 .wtm-drukhari .wtm-sigil::before {
   background-image: url("../../assets/elite-icons/elite-drukhari-wych.webp");
@@ -1256,7 +1256,7 @@ html.wh-theme-aeldari :is(
   .wh-snx .snx-btn, .wh-snx .snx-tab, .wh-snx .snx-grp, .wh-snx .snx-add-grp,
   .wh-settings-hub .whs-seg button, .wh-settings-hub .whs-btn, .wh-settings-hub .whs-nav-item,
   .wh-cog .tabs .item, .wh-cog .cs-tab,
-  .warhammer-dbc button:not(.wh-sd-medallion):not(.wh-sd-cmed):not(.wh-sd-ctrl):not(.wh-sd-cbtn):not(.wh-sd-pop-btn):not(.wh-sd-bar-btn):not(.whx-btn):not(.whx-slot):not(.wh-vx-act):not(.header-control)
+  .warhammer-dbc:not(.wh-holo) button:not(.wh-sd-medallion):not(.wh-sd-cmed):not(.wh-sd-ctrl):not(.wh-sd-cbtn):not(.wh-sd-pop-btn):not(.wh-sd-bar-btn):not(.whx-btn):not(.whx-slot):not(.wh-vx-act):not(.header-control):not(.wh-cog-pin):not(.wh-gmc-launcher):not(.wh-vx-btn):not(.icon):not(.ui-control)
 ) {
   border-radius: var(--ael-arch-sm);
 }
@@ -1354,7 +1354,7 @@ html.wh-theme-drukhari :is(
   .wh-snx .snx-btn, .wh-snx .snx-tab, .wh-snx .snx-grp, .wh-snx .snx-add-grp,
   .wh-settings-hub .whs-seg button, .wh-settings-hub .whs-btn, .wh-settings-hub .whs-nav-item,
   .wh-cog:not(.wh-holo) .tabs .item, .wh-cog:not(.wh-holo) .sheet-tabs .item, .wh-cog:not(.wh-holo) .cs-tab,
-  .warhammer-dbc:not(.wh-holo) button:not(.wh-sd-medallion):not(.wh-sd-cmed):not(.wh-sd-ctrl):not(.wh-sd-cbtn):not(.wh-sd-pop-btn):not(.wh-sd-bar-btn):not(.whx-btn):not(.whx-slot):not(.wh-vx-act):not(.header-control)
+  .warhammer-dbc:not(.wh-holo) button:not(.wh-sd-medallion):not(.wh-sd-cmed):not(.wh-sd-ctrl):not(.wh-sd-cbtn):not(.wh-sd-pop-btn):not(.wh-sd-bar-btn):not(.whx-btn):not(.whx-slot):not(.wh-vx-act):not(.header-control):not(.wh-cog-pin):not(.wh-gmc-launcher):not(.wh-vx-btn):not(.icon):not(.ui-control)
 ) {
   border-radius: 0;
   clip-path: var(--drk-cut-sm);
@@ -1450,7 +1450,7 @@ html.wh-theme-haemonculi :is(
   .wh-snx .snx-btn, .wh-snx .snx-tab, .wh-snx .snx-grp, .wh-snx .snx-add-grp,
   .wh-settings-hub .whs-seg button, .wh-settings-hub .whs-btn, .wh-settings-hub .whs-nav-item,
   .wh-cog:not(.wh-holo) .tabs .item, .wh-cog:not(.wh-holo) .sheet-tabs .item, .wh-cog:not(.wh-holo) .cs-tab,
-  .warhammer-dbc:not(.wh-holo) button:not(.wh-sd-medallion):not(.wh-sd-cmed):not(.wh-sd-ctrl):not(.wh-sd-cbtn):not(.wh-sd-pop-btn):not(.wh-sd-bar-btn):not(.whx-btn):not(.whx-slot):not(.wh-vx-act):not(.header-control)
+  .warhammer-dbc:not(.wh-holo) button:not(.wh-sd-medallion):not(.wh-sd-cmed):not(.wh-sd-ctrl):not(.wh-sd-cbtn):not(.wh-sd-pop-btn):not(.wh-sd-bar-btn):not(.whx-btn):not(.whx-slot):not(.wh-vx-act):not(.header-control):not(.wh-cog-pin):not(.wh-gmc-launcher):not(.wh-vx-btn):not(.icon):not(.ui-control)
 ) {
   border-radius: 0;
   clip-path: var(--hmc-cut-sm);

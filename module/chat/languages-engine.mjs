@@ -552,7 +552,7 @@ export function buildOuterWildsSvg(langId, seed = 0, { decoded = false, partial 
     .map(([cx, cy, r]) => `<circle class="whl-svg-node" cx="${cx}" cy="${cy}" r="${r}"/>`)
     .join("");
 
-  return `<svg class="whl-spiral-svg ${stateCls}" viewBox="0 0 320 44" preserveAspectRatio="none" aria-hidden="true">`
+  return `<svg class="whl-spiral-svg ${stateCls}" viewBox="0 0 320 44" preserveAspectRatio="xMidYMid meet" aria-hidden="true">`
     + `<path class="whl-svg-base" d="${mainPath}" pathLength="100"/>`
     + `<path class="whl-svg-glow" d="${mainPath}" pathLength="100"/>`
     + branchMarkup

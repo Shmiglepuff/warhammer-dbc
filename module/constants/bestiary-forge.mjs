@@ -3,6 +3,7 @@
 import { BESTIARY_LIBRARY } from "./bestiary-library.mjs";
 import { LEGIONS } from "./legions.mjs";
 import { AELDARI_WORLDS, AELDARI_CORSAIR_BANDS } from "./aeldari-origins.mjs";
+import { isAeldariBranch } from "./aeldari-branches.mjs";
 import { DRUKHARI_KABALS, DRUKHARI_WYCH_CULTS, DRUKHARI_COVENS } from "./drukhari-factions.mjs";
 import { NL_ARCHETYPES } from "./nightlords-chargen.mjs";
 import { NL_ELITES } from "./nightlords-elites.mjs";
@@ -297,7 +298,7 @@ function aeldariEntries() {
     const faction = origin.kind === "corsair" ? "Корсары Аэльдари" : "Аэльдари";
     const extra = { fate: role.fate || 1, world: origin.kind === "world" ? origin.id : "", band: origin.kind === "corsair" ? origin.id : "", ...(role.psy ? { isPsyker: true, psyker: { class: "unbound", rating: role.psy, currentRating: role.psy, sustain: 0 } } : {}) };
     out.push(asVariant(record(`aeldari:${origin.id}:${role.id}`, `${roleName} · ${origin.label}`, faction, origin.label, role.role, role.threat,
-      baseSystem("azuriane", "renegade", c, 18 + (role.wounds || 0), { ...ELDAR_SK, ...(role.psy ? { psyniscience: "expert" } : {}) }, extra),
+      baseSystem("azuriane", "", c, 18 + (role.wounds || 0), { ...ELDAR_SK, ...(role.psy ? { psyniscience: "expert" } : {}) }, extra),
       [...ELDAR_CORE, ability(`Происхождение: ${origin.label}`, origin.special, 3), ...role.kit], role.tactics, origin.chars, ["аэльдари", origin.kind, role.id]),
       `aeldari:${origin.kind}:${role.id}`, roleName, origin.kind === "corsair" ? "Базовые профили банд" : "Базовые профили миров-кораблей",
       origin.label, origin.kind === "corsair" ? "Корсарские банды" : "Миры-корабли"));
@@ -343,7 +344,7 @@ function drukhariEntries() {
       ...(role.haem ? { archetype: "Гемункул", haemonculus: { stage: role.haem, flesh: [], warp: [] } } : {}) };
     const family = { kabal: "Кабалы", wych: "Культы Ведьм", coven: "Ковены" }[kind];
     out.push(asVariant(record(`dru:${kind}:${origin.id}:${role.id}`, `${role.name} · ${origin.label}`, "Друкхари", origin.label, role.role, role.threat,
-      baseSystem("drukhari", "renegade", c, 18 + (role.wounds || 0), DRU_SK, extra),
+      baseSystem("drukhari", "", c, 18 + (role.wounds || 0), DRU_SK, extra),
       [...DRU_CORE, ability(`Происхождение: ${origin.label}`, origin.special, 3), ...role.kit], role.tactics, origin.chars, ["друкхари", kind, role.id]),
       `dru:${kind}:${role.id}`, role.name, `${family} — базовые профили`, origin.label, family));
   }
@@ -492,7 +493,7 @@ function otherEntries() {
     ["crisis", "Командир Кризис Тау", "Тау", "Септы", 5, "Летающая боевая платформа", "Наносит залп с прыжка, уходит за укрытие и комбинирует оружие против конкретной цели.", "", { ws: 36, bs: 53, s: 45, t: 48, ag: 42, int: 42, per: 46, wp: 44, fel: 44 }, 32, [nat(5), size(1), gun(["Циклический Ионный Разрядник", "Cyclic Ion Blaster"]), gun("Плазменная Винтовка (Тау)"), tal("Mighty Shot"), tal("Air of Authority")]]
   ];
   return defs.map(([id, name, faction, subfaction, threat, role, tactics, race, c, wounds, kit]) => record(`other:${id}`, name, faction, subfaction, role, threat,
-    baseSystem(race, faction === "Империум" ? "loyalist" : faction === "Арлекины" || faction === "Экзодиты" ? "renegade" : "heretic", c, wounds, HUMAN_SK, { fate: threat >= 5 ? 1 : 0, size: c.ws > 60 ? 1 : 0,
+    baseSystem(race, isAeldariBranch(race) ? "" : (faction === "Империум" ? "loyalist" : faction === "Арлекины" || faction === "Экзодиты" ? "renegade" : "heretic"), c, wounds, HUMAN_SK, { fate: threat >= 5 ? 1 : 0, size: c.ws > 60 ? 1 : 0,
       ...(id === "mandrake" ? { subrace: "mandrake" } : {}),
       isPsyker: ["weirdboy", "zoanthrope"].includes(id), psyker: ["weirdboy", "zoanthrope"].includes(id) ? { class: "unbound", rating: id === "zoanthrope" ? 6 : 4, currentRating: id === "zoanthrope" ? 6 : 4, sustain: 0 } : undefined }),
     kit, tactics, "", [faction, id]));

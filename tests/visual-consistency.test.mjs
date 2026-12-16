@@ -468,9 +468,9 @@ test("Reliquary sheet bars, meters, scene-controls hover, HUD & Drukhari/Haemonc
   assert.match(sheetCss, /nav\.sheet-tabs\s+\.item\s*>\s*span\s*\{[^}]*display:\s*inline\s*!important/,
     "cog-sheet-reliquary.css must keep sidebar tab labels visible on narrow sheets");
 
-  // 2. Insanity/Corruption meters wrap instead of overflowing right border
-  assert.match(statsCss, /\.stx-mind\s*\{[^}]*minmax\(min\(100%,\s*460px\),\s*1fr\)/,
-    "cog-stats.css .stx-mind must stack below 460px per column");
+  // 2. Insanity/Corruption meters stay side-by-side on standard sheets and wrap gracefully inside narrow columns
+  assert.match(statsCss, /\.stx-mind\s*\{[^}]*minmax\(min\(100%,\s*340px\),\s*1fr\)/,
+    "cog-stats.css .stx-mind must stay 2-column side-by-side on standard sheet widths");
   assert.match(statsCss, /\.stx-meter\s*\{[^}]*flex-wrap:\s*wrap/,
     "cog-stats.css .stx-meter must allow wrapping when buttons exceed column width");
 
@@ -505,4 +505,62 @@ test("Reliquary sheet bars, meters, scene-controls hover, HUD & Drukhari/Haemonc
   // 7. Test Dialog modifier box and segmented tray align at 40px border-box
   assert.match(dlgCss, /\.wh-test-dialog\s+\.wt-mod-box\s*\{[^}]*box-sizing:\s*border-box;\s*height:\s*40px/,
     "cog-dialogs-rt.css .wt-mod-box must use 40px border-box so inner nudge buttons fit comfortably");
+});
+
+test("deep visual & chat audit invariants: zero v1 seafoam/teal leaks, Vox dice/whisper/core cards, lazy-CSS guards & Haemonculi item skin", () => {
+  // 1. Zero v1 Drukhari seafoam (59,224,149 / #3be095) or v1 Aeldari teal (92,242,222 / #5cf2de) across styles/
+  const cssFiles = walkCss(path.join(ROOT, "styles"));
+  const v1Leaks = [];
+  for (const f of cssFiles) {
+    const rel = path.relative(ROOT, f).replace(/\\/g, "/");
+    const txt = fs.readFileSync(f, "utf8");
+    if (/59,\s*224,\s*149|92,\s*242,\s*222|#3be095|#5cf2de/i.test(txt)) v1Leaks.push(rel);
+  }
+  assert.deepEqual(v1Leaks, [], `Legacy v1 Drukhari/Aeldari colors leaked in: ${v1Leaks.join(", ")}`);
+
+  // 2. Chat Vox-Log: dice-tooltip internals, whisper/blind styling, High Contrast, Webway & GM/Veil core card styles
+  const voxCss = read("styles/cog/cog-chat-vox.css");
+  assert.match(voxCss, /\.chat-message\.wh-vx-msg\s+\.dice-roll\s+\.dice-tooltip\s+\.dice-rolls\s+\.roll\b/,
+    "cog-chat-vox.css must style expanded .dice-tooltip dice rolls");
+  assert.match(voxCss, /html\s+\.chat-message\.wh-vx-msg\.whisper\s+\.message-header::after/,
+    "cog-chat-vox.css must give .whisper Vox cards distinct amethyst badge");
+  assert.match(voxCss, /html\.wh-theme-imperium\.wh-mode-contrast\s+\.chat-message\.wh-vx-msg/,
+    "cog-chat-vox.css must raise contrast tokens for High-Contrast mode");
+  assert.match(voxCss, /\.gmc-card-head\s*\{/, "cog-chat-vox.css must ship core .gmc-card styles for players");
+  assert.match(voxCss, /\.gmc-enricher\s*\{/, "cog-chat-vox.css must ship core .gmc-enricher styles for players");
+  assert.match(voxCss, /\.chat-message\s+\.wh-ritual-fail\s*\{/, "cog-chat-vox.css must ship core .wh-ritual-fail styles");
+
+  const chatCss = read("styles/ui/chat.css");
+  assert.doesNotMatch(chatCss, /#chat-log\s+\.chat-message\.whisper\s*\*/,
+    "chat.css must not use wildcard whisper * { opacity: 1 !important }");
+
+  const wwDlgJs = read("module/apps/sector/webway/webway-dialogs.mjs");
+  assert.doesNotMatch(wwDlgJs, /#fcf8ec/i, "postWebwayChatCard must not emit light cream inline background");
+  assert.match(wwDlgJs, /wh-roll-result\s+wh-webway-card/, "postWebwayChatCard must emit .wh-roll-result.wh-webway-card");
+
+  // 3. Lazy-CSS entry guards
+  assert.match(read("module/sheets/character/picker-gear.mjs"), /await\s+ensureStyle\("libraries"\)/);
+  assert.match(read("module/sheets/character/picker-abilities.mjs"), /await\s+ensureStyle\("libraries"\)/);
+  assert.match(read("module/apps/hacking/app.mjs"), /ensureStyle\("hacking"\)/);
+  assert.match(read("module/apps/cogitator/scene-pins.mjs"), /ensureStyle\("cogitator"\)/);
+  assert.match(read("module/apps/gm-console/enrichers.mjs"), /await\s+ensureStyle\("gm-console"\)/);
+  assert.match(read("module/apps/bestiary/app.mjs"), /await\s+ensureStyles\(\["bestiary",\s*"ship"\]\)/);
+
+  // 4. Item sheet Haemonculi skin, high-contrast .armor-power-title, and Setup Welcome Xenos cants
+  const itemRelCss = read("styles/cog/cog-item-reliquary.css");
+  assert.match(itemRelCss, /\[data-item-skin="haemonculi"\]/, "cog-item-reliquary.css must define haemonculi item skin");
+  assert.match(itemRelCss, /\.armor-power-title/, "cog-item-reliquary.css must style .armor-power-title for dark readability");
+  assert.match(itemRelCss, /--hw-crt:\s*var\(--cs-acc\)/, "cog-item-reliquary.css must bridge --hw-crt to --cs-acc");
+
+  const setupHbs = read("templates/actor/parts/setup-welcome.hbs");
+  for (const t of ["aeldari", "drukhari", "haemonculi"]) {
+    assert.ok(setupHbs.includes(`data-t="${t}"`), `setup-welcome.hbs must include data-t="${t}" cant`);
+  }
+
+  // 5. GM Console launcher resize handler typo fixed & Foundry v14 sidebar collapse parity
+  const gmcBoot = read("module/apps/gm-console/boot.mjs");
+  assert.doesNotMatch(gmcBoot, /\bmountGmLauncher\b/, "boot.mjs must not reference undefined mountGmLauncher");
+  const gmcCss = read("styles/ui/gm-console.css");
+  assert.match(gmcCss, /body:has\(#sidebar:not\(:has\(#sidebar-content\.expanded\)\)\)\s+#wh-clocks-hud/,
+    "gm-console.css must support Foundry v14 collapsed sidebar selector for #wh-clocks-hud");
 });

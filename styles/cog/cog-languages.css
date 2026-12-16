@@ -13,13 +13,15 @@
   --whl-glow: color-mix(in srgb, var(--rt-acc, #5bf0a8) 38%, transparent);
   display: flex;
   align-items: center;
+  flex: 0 0 auto;
+  box-sizing: border-box;
   gap: 5px;
   margin: 0 6px 4px;
   padding: 3px 6px;
   min-height: 28px;
   border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 46%, #000);
   border-radius: 2px;
-  background: linear-gradient(180deg, rgba(14, 19, 17, 0.92), rgba(6, 9, 8, 0.96));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rt-plate, #121518) 92%, #000), color-mix(in srgb, var(--rt-shell-0, #07080a) 96%, #000));
   box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.08), 0 2px 6px rgba(0, 0, 0, 0.55);
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
@@ -28,7 +30,7 @@
   border-color: color-mix(in srgb, var(--whl-acc) 78%, transparent);
   background:
     linear-gradient(90deg, var(--whl-soft), transparent 65%),
-    linear-gradient(180deg, rgba(14, 19, 17, 0.94), rgba(6, 9, 8, 0.98));
+    linear-gradient(180deg, color-mix(in srgb, var(--rt-plate, #121518) 94%, #000), color-mix(in srgb, var(--rt-shell-0, #07080a) 98%, #000));
   box-shadow: inset 0 0 10px var(--whl-soft), 0 0 8px -2px var(--whl-glow);
 }
 .wh-lang-bar .whl-bar-ico {
@@ -54,7 +56,7 @@
   margin: 0 !important;
   border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 34%, transparent) !important;
   border-radius: 2px !important;
-  background: rgba(3, 6, 5, 0.92) !important;
+  background: color-mix(in srgb, var(--rt-well, #07080a) 92%, #000) !important;
   color: var(--rt-bone, #e7dec9) !important;
   font-family: var(--vx-f-ui, var(--cs-f-ui, sans-serif)) !important;
   font-size: 11.5px !important;
@@ -68,8 +70,8 @@
 }
 .wh-lang-bar .whl-bar-select option,
 .wh-lang-bar .whl-bar-select optgroup {
-  background: #0a0f0d;
-  color: #e7dec9;
+  background: var(--rt-shell-0, #0c0e12);
+  color: var(--rt-bone, #e7dec9);
 }
 .wh-lang-bar .whl-bar-btn {
   flex: none;
@@ -84,7 +86,7 @@
   margin: 0 !important;
   border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 42%, transparent) !important;
   border-radius: 2px !important;
-  background: rgba(8, 12, 11, 0.88) !important;
+  background: color-mix(in srgb, var(--rt-well, #0a0c10) 90%, #000) !important;
   color: var(--rt-muted, #92a99c) !important;
   font-family: var(--vx-f-num, var(--cs-f-num, monospace)) !important;
   font-size: 10.5px !important;
@@ -99,7 +101,7 @@
 }
 .wh-lang-bar .whl-bar-btn.is-on {
   border-color: var(--whl-acc) !important;
-  background: color-mix(in srgb, var(--whl-acc) 22%, #070b0a) !important;
+  background: color-mix(in srgb, var(--whl-acc) 22%, var(--rt-shell-0, #07080a)) !important;
   color: #ffffff !important;
   box-shadow: 0 0 6px var(--whl-glow);
 }
@@ -133,6 +135,14 @@
 }
 .wh-lang-card.is-decoded {
   box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.62), 0 0 12px -4px var(--whl-glow);
+}
+/* Внутри кованой Vox-Log карточки убираем двойную внешнюю рамку, оставляя акцентную полосу языка */
+.chat-message.wh-vx-msg .wh-lang-card {
+  border-top: none;
+  border-right: none;
+  border-bottom: none;
+  box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.45);
+  background: radial-gradient(92% 52% at 50% 0%, var(--whl-soft), transparent 72%);
 }
 
 /* Шапка карточки */

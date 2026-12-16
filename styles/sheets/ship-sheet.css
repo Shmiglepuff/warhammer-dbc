@@ -167,7 +167,7 @@
 .warhammer-dbc .ss-res-ico { width: 16px; height: 16px; flex: 0 0 auto; }
 
 /* ── Диалог генератора ── */
-.ss-gen { display: flex; flex-direction: column; gap: 12px; padding: 4px 2px; }
+.ss-gen { display: flex; flex-direction: column; gap: 12px; padding: 4px 2px; container-type: inline-size; }
 .ss-gen-sec { display: flex; flex-direction: column; gap: 7px; }
 .ss-gen-sec h4 { margin: 0; font-size: 0.95em; letter-spacing: 0.04em; text-transform: uppercase;
   border-bottom: 2px solid var(--wh-accent, var(--c-a37a20)); padding-bottom: 3px; color: var(--wh-text-dark, var(--c-2a1a0a)); }
@@ -181,7 +181,7 @@
 .ss-gen-check { display: flex; align-items: center; gap: 7px; font-size: 0.95em; font-weight: bold; cursor: pointer; }
 .ss-gen-hint { margin: 0; font-size: 0.85em; line-height: 1.45; color: var(--wh-panel-mid);
   background: rgba(0, 0, 0, 0.04); border-left: 3px solid var(--wh-accent, var(--c-a37a20)); border-radius: 3px; padding: 6px 9px; }
-@media (max-width: 480px) { .ss-gen-cols { grid-template-columns: 1fr; } .ss-gen-grid { grid-template-columns: 1fr; } }
+@container (max-width: 480px) { .ss-gen-cols { grid-template-columns: 1fr; } .ss-gen-grid { grid-template-columns: 1fr; } }
 
 /* ── Развитие колонии (диалог + список улучшений) ── */
 .ss-colony { display: flex; flex-direction: column; gap: 9px; padding: 2px; }
@@ -257,7 +257,7 @@
 }
 .warhammer-dbc .ship-tabs .item.active { background: var(--wh-panel-dark, var(--c-2a1a0a)); }
 
-.warhammer-dbc .ship-tab { padding: 6px; }
+.warhammer-dbc .ship-tab { padding: 6px; container-type: inline-size; }
 .warhammer-dbc .ship-panel {
   background: var(--wh-parchment2); border: 1px solid var(--wh-border-light);
   border-radius: 4px; padding: 6px; margin-bottom: 6px;
@@ -278,7 +278,7 @@
 }
 .warhammer-dbc .ship-overview-grid > .ship-panel { grid-column: 1 / -1; margin-bottom: 0; }
 .warhammer-dbc .ship-overview-grid > .ship-panel.ship-col-half { grid-column: span 1; }
-@media (max-width: 620px) {
+@container (max-width: 620px) {
   .warhammer-dbc .ship-overview-grid > .ship-panel.ship-col-half { grid-column: 1 / -1; }
 }
 

@@ -122,7 +122,11 @@ export function organizeActionButtons(card) {
   if (!acts.previousElementSibling?.classList?.contains("wh-vx-acts-cap")) {
     const cap = document.createElement("div");
     cap.className = "wh-vx-acts-cap";
-    cap.textContent = defBtns.length ? "ЗАЩИЩАЕТСЯ ВЫДЕЛЕННЫЙ ТОКЕН" : "ДЕЙСТВИЯ ПО ЦЕЛИ";
+    const isTargetBtn = (b) => b.matches(".wh-apply-dmg-btn, .wh-deflagrate-btn, .wh-soulburn-btn, .wh-susan-btn, .wh-mockery-btn, .wh-ship-dmg-btn, .wh-ship-vs-btn, .wh-vehicle-track-dmg-btn, .wh-wprop-btn");
+    const hasTargetAction = mainBtns.some(isTargetBtn);
+    cap.textContent = defBtns.length
+      ? "ЗАЩИЩАЕТСЯ ВЫДЕЛЕННЫЙ ТОКЕН"
+      : (hasTargetAction ? "ДЕЙСТВИЯ ПО ЦЕЛИ" : "ДЕЙСТВИЯ");
     acts.before(cap);
   }
 }

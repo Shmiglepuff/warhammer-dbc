@@ -869,7 +869,8 @@ button.gmc-bar { cursor: pointer; width: 100%; }
   display: flex; flex-direction: column; gap: 6px; max-width: 240px; pointer-events: auto;
 }
 body.sidebar-collapsed #wh-clocks-hud,
-body:has(#sidebar.collapsed) #wh-clocks-hud { right: 56px; }
+body:has(#sidebar.collapsed) #wh-clocks-hud,
+body:has(#sidebar:not(:has(#sidebar-content.expanded))) #wh-clocks-hud { right: 56px; }
 .gmc-clock-chip {
   display: flex; align-items: center; gap: 8px; padding: 5px 8px;
   border: 6px solid transparent;
@@ -1003,7 +1004,8 @@ body:has(#sidebar.collapsed) #wh-clocks-hud { right: 56px; }
   transition: filter 0.14s ease, box-shadow 0.14s ease, right 0.18s ease, transform 0.12s ease;
 }
 body.sidebar-collapsed #wh-gmc-launcher:not(.is-dragged),
-body:has(#sidebar.collapsed) #wh-gmc-launcher:not(.is-dragged) { right: 56px; }
+body:has(#sidebar.collapsed) #wh-gmc-launcher:not(.is-dragged),
+body:has(#sidebar:not(:has(#sidebar-content.expanded))) #wh-gmc-launcher:not(.is-dragged) { right: 56px; }
 #wh-gmc-launcher:hover {
   filter: brightness(1.2);
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.92), 0 0 12px color-mix(in srgb, var(--cs-glow, rgba(226, 197, 126, 0.45)) 55%, transparent);

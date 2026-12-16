@@ -6,7 +6,7 @@
 
 .warhammer-dbc .possession-tab {
   --gc: #b477ff; --glow: color-mix(in srgb, var(--gc) 88%, transparent);
-  position: relative; overflow: hidden auto;
+  position: relative; overflow-x: hidden; overflow-y: visible;
   font-family: var(--cs-f-ui, var(--wf-ui, sans-serif));
   font-size: calc(14px + var(--wfz2, 0px)); line-height: 1.4;
   padding: 26px 10px 12px; color: var(--cs-ink, #d8cde8);

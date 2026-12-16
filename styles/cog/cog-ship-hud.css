@@ -363,6 +363,9 @@ html.wh-theme-imperium.wh-mode-orange[data-wh-screen-mode="orange"] .whx-bar.whx
 body.wh-hud-on.wh-hotbar-on:has(.whs4) #hotbar {
   bottom: 298px !important;
 }
+html.wh-theme-chaos.wh-accent-nurgle body.wh-hud-on.wh-hotbar-on:has(.whs4) #hotbar {
+  bottom: 328px !important;
+}
 
 /* ── Пропорциональная сцена ширококрылого мостика (1600 : 480 → 1180 × 354) ── */
 .whs4 .whs-stage {

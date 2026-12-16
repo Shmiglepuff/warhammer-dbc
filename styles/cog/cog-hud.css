@@ -516,6 +516,8 @@ html.wh-theme-chaos.wh-accent-nurgle .whx-stage {
   pointer-events: none;
 }
 .whx-lamps span {
+  pointer-events: auto;
+  cursor: pointer;
   padding: 1px 6px; border-radius: 2px;
   border: 1px solid rgba(0, 0, 0, 0.7);
   font: 600 9.5px/14px var(--f-label); letter-spacing: 0.08em;
@@ -1064,6 +1066,7 @@ html.wh-theme-chaos.wh-accent-nurgle .whx-stage {
   text-decoration: none; cursor: pointer;
 }
 .whx-shield.on { background: var(--hud-ranged); color: #050a08; border-color: var(--phos-hi); box-shadow: 0 0 6px var(--hud-glow); }
+html.wh-theme-haemonculi .whx-shield.on { color: #ffffff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85); }
 
 /* Нижняя полочка левого крыла: быстрые слоты оружия + безоружный бой */
 .whx-w-rack {
@@ -1573,6 +1576,9 @@ body.wh-hud-on.wh-hotbar-on #hotbar {
     linear-gradient(180deg, var(--rt-shell-2, #141d19), var(--rt-shell-0, #060908)) !important;
   background-blend-mode: normal, soft-light, normal;
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.94), inset 0 1px 0 color-mix(in srgb, var(--rt-rim-hi, #e8ca82) 32%, transparent) !important;
+}
+html.wh-theme-chaos.wh-accent-nurgle body.wh-hud-on.wh-hotbar-on #hotbar {
+  bottom: 276px !important;
 }
 body.wh-hud-on.wh-hotbar-on #hotbar::before,
 body.wh-hud-on.wh-hotbar-on #hotbar::after {

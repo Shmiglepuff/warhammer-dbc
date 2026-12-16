@@ -1,5 +1,6 @@
 // module/sheets/character/shared.mjs — общие хелперы листа персонажа (рефакторинг 2026-10-26)
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
+import { isAeldariBranch } from "../../constants/aeldari-branches.mjs";
 import { resolveCultureFx } from "../../constants/legions.mjs";
 import { POSSESSION_GIFTS } from "../../constants/possession.mjs";
 import { rollIcon } from "../../constants/roll-icons.mjs";
@@ -368,9 +369,9 @@ export function buildPsySustainUpdate(actor, item, sustained) {
   };
 }
 
-// Метка характеристики с учётом мировоззрения: у Хаосита «Влияние» → «Бесчестие».
-export function _charLabel(key, alignment) {
-  if (key === "inf" && alignment === "heretic") return "Бесчестие";
+// Метка характеристики с учётом мировоззрения: у Хаосита «Влияние» → «Бесчестие» (Аэльдари вне мировоззрений).
+export function _charLabel(key, alignment, race = "") {
+  if (key === "inf" && alignment === "heretic" && !isAeldariBranch(race)) return "Бесчестие";
   return CHARACTERISTICS[key]?.label ?? key;
 }
 

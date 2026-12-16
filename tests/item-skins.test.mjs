@@ -110,10 +110,10 @@ function makeMockActor({ type = "character", name = "Owner", system = {}, items 
   };
 }
 
-test("ITEM_SKINS catalog covers all 23 alignment, chaos god, legion, and faction skins cleanly", () => {
-  assert.equal(ITEM_SKINS.length, 23);
+test("ITEM_SKINS catalog covers all 24 alignment, chaos god, legion, and faction skins cleanly", () => {
+  assert.equal(ITEM_SKINS.length, 24);
   const keys = ITEM_SKINS.map(s => s.key);
-  assert.equal(new Set(keys).size, 23);
+  assert.equal(new Set(keys).size, 24);
   assert.equal(Object.keys(LEGION_ITEM_SKIN_MAP).length, 18);
   for (const s of ITEM_SKINS) {
     assert.equal(ITEM_SKINS_MAP[s.key], s);
@@ -244,11 +244,11 @@ test("resolveItemSkin respects GM override flag, system override, and auto fallb
   assert.equal(badRes.isCustom, false);
 });
 
-test("buildItemSkinGroups structures all 23 options across 4 groups and marks selected entry", () => {
+test("buildItemSkinGroups structures all 24 options across 4 groups and marks selected entry", () => {
   const groups = buildItemSkinGroups("aeldari");
   assert.equal(groups.length, 4);
   const all = groups.flatMap(g => g.options);
-  assert.equal(all.length, 23);
+  assert.equal(all.length, 24);
   assert.deepEqual(all.filter(o => o.selected).map(o => o.key), ["aeldari"]);
 });
 

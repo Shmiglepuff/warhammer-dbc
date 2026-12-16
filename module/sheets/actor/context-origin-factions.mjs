@@ -45,6 +45,7 @@ export async function applyOriginFactionsContext(sheet, context, tabNeed) {
   context.hasSubraces = context.availableSubraces.length > 0;
   context.subraceNeedsApply = subraceNeedsApply(actor);
   context.isAeldari = AELDARI_RACES.includes(system.race);
+  context.isAeldariBranch = isAeldariBranch(system.race);
   context.isYnnari = system.race === "ynnari";
   context.profitFactorBonus = Math.floor((Number(system.profitFactor) || 0) / 10);
 
@@ -185,7 +186,7 @@ export async function applyOriginFactionsContext(sheet, context, tabNeed) {
   }
 
   // ── Бесчестие / Очки Судьбы / Очки Боли / Мёртвое Могущество ────────────
-  context.isHeretic = system.alignment === "heretic";
+  context.isHeretic = !context.isAeldariBranch && system.alignment === "heretic";
   context.hasChaosPactElite = actor.type === "character" && hasChaosPactElite(actor);
   if (sheet._infamyLoyal && sheet._infamyEnabled) {
     const ip = Math.max(0, Number(foundry.utils.getProperty(actor, sheet._infamyPath)) || 0);
@@ -218,7 +219,7 @@ export async function applyOriginFactionsContext(sheet, context, tabNeed) {
   }
 
   // ── Добродетель Императора / Книга Трона (вкладки Записи и Вера) ────────
-  if (system.alignment === "loyalist" && actor.type === "character" && !AELDARI_NO_VIRTUE.has(system.race) && needBlock("loyalVirtue")) {
+  if (system.alignment === "loyalist" && actor.type === "character" && !context.isAeldariBranch && !AELDARI_NO_VIRTUE.has(system.race) && needBlock("loyalVirtue")) {
     context.showVirtuePicker = true;
     context.loyalVirtues = LOYAL_VIRTUES.map(v => ({ ...v, selected: v.key === system.virtue }));
     context.loyalVirtue = loyalVirtueByKey(system.virtue);
@@ -249,7 +250,7 @@ export async function applyOriginFactionsContext(sheet, context, tabNeed) {
       };
     }
   }
-  context.canRedeem = actor.type === "character" && system.alignment !== "loyalist" && !AELDARI_NO_VIRTUE.has(system.race);
+  context.canRedeem = actor.type === "character" && system.alignment !== "loyalist" && !context.isAeldariBranch && !AELDARI_NO_VIRTUE.has(system.race);
 
   // ── Liber Noctis (вкладка НОЧЬ) и Гемункул ──────────────────────────────
   context.nightTab = nightTabFor(actor);

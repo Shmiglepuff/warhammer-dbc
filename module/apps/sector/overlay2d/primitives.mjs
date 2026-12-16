@@ -4,7 +4,7 @@
 import { bbox } from "../geometry.mjs";
 import { hexToRgba } from "../holo-visual.mjs";
 
-export const FONT_DISPLAY = '"WH Cinzel", "Cormorant Garamond", Georgia, serif';
+export const FONT_DISPLAY = '"WH Cormorant SC", "WH Forum", Georgia, serif';
 export const FONT_UI = '"WH Oswald", "IBM Plex Sans", system-ui, sans-serif';
 export const FONT_MONO = '"IBM Plex Mono", ui-monospace, monospace';
 

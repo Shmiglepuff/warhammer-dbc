@@ -111,7 +111,7 @@ export function prepareResources(ctx) {
   // ── Очки Судьбы / Очки Веры / Бесчестья / Боли ───────────────────────────
   system.painActive   = false;
   system.fateMaxAuto  = false;
-  const isBlessedElite = system.alignment !== "heretic" && hasElite(actor, /Благословл[её]нный/i);
+  const isBlessedElite = !isAeldariBranch(system.race) && system.alignment !== "heretic" && hasElite(actor, /Благословл[её]нный/i);
   system.hasTrueFaith = items.some(i => itemHasMech(i, "true-faith")) || isBlessedElite;
   // Книга Трона Revised (гл. I, VI, Приложение): 3 Очка Веры от True Faith — ОТДЕЛЬНАЯ шкала!
   if (!system.faithPoints || typeof system.faithPoints !== "object") system.faithPoints = { value: 0, max: 0 };

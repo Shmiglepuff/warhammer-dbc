@@ -2,7 +2,8 @@
 // Контекст вкладок вынесен в module/sheets/actor/*.mjs, методы — в module/sheets/character/*.mjs.
 
 import { wireEngine } from "../loyalists/engine.mjs";
-import { wireCoreEngines } from "../automation/apps/elite-hub/sheet-panel.mjs";
+import { wireCoreEngines, hasChaosPactElite } from "../automation/apps/elite-hub/sheet-panel.mjs";
+import { isAeldariBranch } from "../constants/aeldari-branches.mjs";
 import { fatiguePenaltyForActor } from "../data/derived/character.mjs";
 export { fatiguePenaltyForActor };
 import { ensureActorTabTemplate, ensureCharacterCoreTemplates } from "../helpers/template-loader.mjs";
@@ -132,13 +133,30 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     let nextSub = undefined;
     if (submitData && typeof submitData === "object") {
       const hasFlat = Object.prototype.hasOwnProperty.call(submitData, "system.race");
+      const useFlat = hasFlat || Object.keys(submitData).some(k => k.includes("."));
+      const setField = (path, val) => {
+        if (useFlat) submitData[path] = val;
+        else foundry.utils.setProperty(submitData, path, val);
+      };
+      const getField = (path) => (
+        Object.prototype.hasOwnProperty.call(submitData, path)
+          ? submitData[path]
+          : foundry.utils.getProperty(submitData, path)
+      );
+      const prevRace = this.actor.system?.race;
       const nextRace = hasFlat ? submitData["system.race"] : foundry.utils.getProperty(submitData, "system.race");
-      if (nextRace !== undefined && nextRace !== this.actor.system?.race) {
-        if (hasFlat || Object.keys(submitData).some(k => k.includes("."))) {
-          submitData["system.subrace"] = "";
-        } else {
-          foundry.utils.setProperty(submitData, "system.subrace", "");
+      if (nextRace !== undefined && nextRace !== prevRace) {
+        setField("system.subrace", "");
+        if (isAeldariBranch(nextRace)) {
+          setField("system.alignment", "");
+          setField("system.virtue", "");
+          setField("system.possessed", false);
+          if (!hasChaosPactElite(this.actor)) setField("system.patronGod", "");
+        } else if (isAeldariBranch(prevRace) && !getField("system.alignment")) {
+          setField("system.alignment", "loyalist");
         }
+      } else if (isAeldariBranch(prevRace) && this.actor.system?.alignment) {
+        setField("system.alignment", "");
       }
       const hasSubFlat = Object.prototype.hasOwnProperty.call(submitData, "system.subrace");
       const rawSub = hasSubFlat ? submitData["system.subrace"] : foundry.utils.getProperty(submitData, "system.subrace");

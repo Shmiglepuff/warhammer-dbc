@@ -49,6 +49,16 @@ html.wh-theme-imperium:is(
   --vx-muted: var(--cs-muted, var(--rt-muted, #938a7a));
   --vx-glow: var(--cs-glow, var(--rt-acc-glow, rgba(212, 178, 108, 0.34)));
 }
+html.wh-theme-imperium.wh-mode-contrast .chat-message.wh-vx-msg {
+  --vx-card-bg: #050505;
+  --vx-title-col: #ffffff;
+  --vx-ink-hi: #f8f8f8;
+  --vx-ink: #e4e4e4;
+  --vx-muted: #c4c4c4;
+  --vx-rim: #f4dc8c;
+  --vx-header-line: rgba(244, 220, 140, 0.48);
+  --vx-tag-line: rgba(244, 220, 140, 0.56);
+}
 
 /* ── Единый кованый корпус сообщения чата (9-slice rt-chat-panel*.webp под все 7 тем) ── */
 html #chat .chat-log .chat-message.wh-vx-msg,
@@ -393,20 +403,38 @@ html.wh-theme-haemonculi .chat-message.wh-vx-msg[data-wh-tone="off"]    { --vx-a
 }
 html .chat-message.wh-vx-msg:is(.whisper, .blind) .message-header::after {
   margin-left: 0 !important;
-  padding: 1px 5px !important;
-  border: 1px solid var(--vx-tag-line) !important;
-  background: var(--vx-tag-bg) !important;
-  color: var(--vx-muted) !important;
+  padding: 1px 6px !important;
+  border-radius: 2px !important;
   font-family: var(--vx-f-num) !important;
-  font-size: 8px !important;
-  font-weight: 600 !important;
-  line-height: 1.2 !important;
-  letter-spacing: 0.09em !important;
+  font-size: 9.5px !important;
+  font-weight: 700 !important;
+  line-height: 1.25 !important;
+  letter-spacing: 0.08em !important;
   order: 2;
 }
+html .chat-message.wh-vx-msg.whisper {
+  box-shadow: inset 3px 0 0 rgba(168, 126, 255, 0.85), inset 0 18px 26px -18px rgba(154, 112, 255, 0.28), 0 6px 16px rgba(0, 0, 0, 0.78) !important;
+}
+html .chat-message.wh-vx-msg.whisper .message-header::after {
+  content: "ШЁПОТ";
+  border: 1px solid rgba(183, 148, 255, 0.62) !important;
+  background: rgba(157, 116, 255, 0.22) !important;
+  color: #dfd0ff !important;
+}
+html .chat-message.wh-vx-msg.whisper .message-sender {
+  color: #dfd0ff !important;
+}
+html .chat-message.wh-vx-msg.blind {
+  box-shadow: inset 3px 0 0 rgba(242, 184, 75, 0.9), inset 0 18px 26px -18px rgba(242, 184, 75, 0.26), 0 6px 16px rgba(0, 0, 0, 0.78) !important;
+}
 html .chat-message.wh-vx-msg.blind .message-header::after {
-  border-color: color-mix(in srgb, var(--vx-warn) 48%, transparent) !important;
-  color: var(--vx-warn) !important;
+  content: "СКРЫТЫЙ";
+  border: 1px solid rgba(242, 184, 75, 0.65) !important;
+  background: rgba(242, 184, 75, 0.2) !important;
+  color: #ffe2a4 !important;
+}
+html .chat-message.wh-vx-msg.blind .message-sender {
+  color: #ffe2a4 !important;
 }
 html .chat-message.wh-vx-msg .message-metadata { order: 3; }
 
@@ -1602,17 +1630,81 @@ html .chat-message.wh-vx-msg .wh-vx-fold > summary em {
   padding: 2px 8px !important;
 }
 .chat-message.wh-vx-msg .dice-roll .dice-tooltip {
-  background: rgba(6, 8, 12, 0.82) !important;
-  border: 1px solid color-mix(in srgb, var(--vx-rim) 36%, transparent) !important;
+  background: rgba(6, 8, 12, 0.88) !important;
+  border: 1px solid color-mix(in srgb, var(--vx-rim) 38%, transparent) !important;
   border-radius: 2px !important;
-  padding: 5px 7px !important;
+  padding: 6px 8px !important;
   margin: 4px 0 !important;
   color: var(--vx-ink) !important;
 }
 .chat-message.wh-vx-msg .dice-roll .dice-tooltip .part-header {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+  padding-bottom: 3px !important;
+  margin-bottom: 4px !important;
   color: var(--vx-muted) !important;
   font-family: var(--vx-f-ui) !important;
+}
+.chat-message.wh-vx-msg .dice-roll .dice-tooltip .part-formula {
+  color: var(--vx-ink-hi) !important;
+  font-family: var(--vx-f-num) !important;
+  font-weight: 600 !important;
+}
+.chat-message.wh-vx-msg .dice-roll .dice-tooltip .part-flavor {
+  color: var(--vx-muted) !important;
+}
+.chat-message.wh-vx-msg .dice-roll .dice-tooltip .part-total {
+  background: rgba(0, 0, 0, 0.45) !important;
+  border: 1px solid color-mix(in srgb, var(--vx-rim) 44%, transparent) !important;
+  border-radius: 2px !important;
+  color: var(--vx-title-col) !important;
+  font-family: var(--vx-f-num) !important;
+  font-weight: 700 !important;
+  padding: 0 5px !important;
+}
+.chat-message.wh-vx-msg .dice-roll .dice-tooltip .dice-rolls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0 0 !important;
+  padding: 0 !important;
+}
+.chat-message.wh-vx-msg .dice-roll .dice-tooltip .dice-rolls .roll {
+  float: none !important;
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 4px !important;
+  margin: 0 !important;
+  background: linear-gradient(180deg, rgba(28, 32, 38, 0.92), rgba(12, 14, 18, 0.96)) !important;
+  background-image: none !important;
+  border: 1px solid color-mix(in srgb, var(--vx-rim) 44%, rgba(255, 255, 255, 0.12)) !important;
+  border-radius: 2px !important;
+  color: var(--vx-title-col) !important;
+  font-family: var(--vx-f-num) !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  text-shadow: 0 1px 2px #000;
+}
+.chat-message.wh-vx-msg .dice-roll .dice-tooltip .dice-rolls .roll.max {
+  border-color: var(--vx-ok) !important;
+  background: color-mix(in srgb, var(--vx-ok) 22%, #0a0d0b) !important;
+  color: #e9fff0 !important;
+}
+.chat-message.wh-vx-msg .dice-roll .dice-tooltip .dice-rolls .roll.min {
+  border-color: var(--vx-fail) !important;
+  background: color-mix(in srgb, var(--vx-fail) 24%, #120808) !important;
+  color: #ffdcd8 !important;
+}
+.chat-message.wh-vx-msg .dice-roll .dice-tooltip .dice-rolls .roll.exploded {
+  border-color: var(--vx-crit) !important;
+  box-shadow: 0 0 6px color-mix(in srgb, var(--vx-crit) 48%, transparent) !important;
+}
+.chat-message.wh-vx-msg .dice-roll .dice-tooltip .dice-rolls .roll.discarded,
+.chat-message.wh-vx-msg .dice-roll .dice-tooltip .dice-rolls .roll.rerolled {
+  opacity: 0.45 !important;
+  text-decoration: line-through;
 }
 
 /* Раскрытие кликом длинных заметок/критов */
@@ -1660,16 +1752,16 @@ html.wh-theme-aeldari :is(.chat-popout, #chat-popout) .window-content {
 html.wh-theme-drukhari #chat,
 html.wh-theme-drukhari :is(.chat-popout, #chat-popout) .window-content {
   background:
-    radial-gradient(90% 36% at 50% 0%, rgba(59, 224, 149, 0.11), transparent 64%),
-    radial-gradient(85% 28% at 50% 100%, rgba(214, 54, 78, 0.07), transparent 64%),
-    linear-gradient(180deg, #081210, #030807) !important;
+    radial-gradient(90% 36% at 50% 0%, rgba(150, 238, 38, 0.10), transparent 64%),
+    radial-gradient(85% 30% at 50% 100%, rgba(132, 68, 212, 0.12), transparent 64%),
+    linear-gradient(180deg, #0c0713, #040208) !important;
 }
 html.wh-theme-haemonculi #chat,
 html.wh-theme-haemonculi :is(.chat-popout, #chat-popout) .window-content {
   background:
-    radial-gradient(90% 36% at 50% 0%, rgba(217, 43, 70, 0.12), transparent 64%),
-    radial-gradient(85% 28% at 50% 100%, rgba(184, 175, 160, 0.06), transparent 64%),
-    linear-gradient(180deg, #11090c, #060305) !important;
+    radial-gradient(90% 36% at 50% 0%, rgba(220, 42, 77, 0.13), transparent 64%),
+    radial-gradient(85% 28% at 50% 100%, rgba(184, 175, 160, 0.07), transparent 64%),
+    linear-gradient(180deg, #12080b, #060305) !important;
 }
 #chat::before {
   content: "";
@@ -2054,7 +2146,6 @@ html #sidebar #sidebar-tabs button.ui-control {
   border: none !important;
   border-radius: 0 !important;
   clip-path: none !important;
-  outline: none !important;
   background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat !important;
   box-shadow: none !important;
   color: var(--rt-bone, #e7dec9) !important;
@@ -2064,6 +2155,13 @@ html #sidebar #sidebar-tabs button.ui-control {
   overflow: visible !important;
   cursor: pointer;
   transition: transform 0.14s ease, filter 0.14s ease, color 0.14s ease;
+}
+html #sidebar #sidebar-tabs .ui-control:focus:not(:focus-visible) {
+  outline: none !important;
+}
+html #sidebar #sidebar-tabs .ui-control:focus-visible {
+  outline: 2px solid var(--rt-rim-hi, #e8ca82) !important;
+  outline-offset: 2px !important;
 }
 
 html #sidebar #sidebar-tabs .ui-control:hover {
@@ -2149,13 +2247,19 @@ html body #scene-controls ol > li > button {
   border: none !important;
   border-radius: 0 !important;
   clip-path: none !important;
-  outline: none !important;
   background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat !important;
   box-shadow: none !important;
   color: var(--rt-bone, #e7dec9) !important;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.96);
   filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.85));
   transition: transform 0.13s ease, filter 0.14s ease, color 0.14s ease;
+}
+html body #scene-controls :is(.ui-control, button.ui-control, menu > li > button, ol > li > button):focus:not(:focus-visible) {
+  outline: none !important;
+}
+html body #scene-controls :is(.ui-control, button.ui-control, menu > li > button, ol > li > button):focus-visible {
+  outline: 2px solid var(--rt-rim-hi, #e8ca82) !important;
+  outline-offset: 2px !important;
 }
 html body #scene-controls :is(.ui-control, button.ui-control, menu > li > button, ol > li > button):hover {
   background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat !important;
@@ -2222,7 +2326,7 @@ html #sidebar .header-actions {
 }
 html #sidebar .directory-header .header-actions button,
 html #sidebar .directory-footer > button:not(.wh-bestiary-open),
-html #combat :is(#combat-controls, .combat-controls) :is(button:not(.icon), a.combat-control:not(.icon)) {
+html :is(#combat, #combat-popout) :is(#combat-controls, .combat-controls) :is(button:not(.icon), a.combat-control:not(.icon)) {
   height: 30px !important;
   min-height: 30px !important;
   padding: 0 8px !important;
@@ -2245,7 +2349,7 @@ html #combat :is(#combat-controls, .combat-controls) :is(button:not(.icon), a.co
 }
 html #sidebar .directory-header .header-actions button:hover,
 html #sidebar .directory-footer > button:not(.wh-bestiary-open):hover,
-html #combat :is(#combat-controls, .combat-controls) :is(button, a.combat-control):hover {
+html :is(#combat, #combat-popout) :is(#combat-controls, .combat-controls) :is(button, a.combat-control):hover {
   filter: brightness(1.24) drop-shadow(0 0 6px var(--rt-acc-glow, rgba(91, 240, 168, 0.44)));
   color: #ffffff !important;
 }
@@ -2629,3 +2733,153 @@ html body #chat-popout #chat-message {
   border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 38%, rgba(255, 255, 255, 0.06)) !important;
   border-radius: 2px !important;
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   13. CORE CHAT CARD STYLES (доступны игрокам без загрузки lazy-CSS бандлов)
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Карточка Паутины Древних (.wh-webway-card) */
+.chat-message.wh-vx-msg .wh-webway-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 5px 0 4px;
+}
+.chat-message.wh-vx-msg .wh-webway-badge {
+  padding: 2px 7px;
+  border-radius: 2px;
+  background: var(--vx-tag-bg);
+  border: 1px solid var(--vx-tag-line);
+  color: var(--vx-ink-hi);
+  font-family: var(--vx-f-num);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.chat-message.wh-vx-msg .wh-webway-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.chat-message.wh-vx-msg .wh-webway-line {
+  margin: 0;
+  font-size: calc(12px + var(--wfz, 0px));
+  line-height: 1.45;
+  color: var(--vx-ink);
+}
+
+/* Карточка публикации предмета (.wh-item-chat-card) */
+.wh-item-chat-card .wh-item-chat-ico {
+  width: 26px;
+  height: 26px;
+  object-fit: cover;
+  border: 1px solid var(--rt-rim, #a8843f);
+  flex: none;
+}
+.wh-item-chat-card .wh-item-chat-type {
+  font-size: 0.78em;
+  opacity: 0.78;
+  font-weight: 500;
+  margin-left: 6px;
+}
+.wh-item-chat-card .wh-item-chat-desc {
+  font-size: 0.88em;
+  line-height: 1.4;
+}
+
+/* Карточки Пульта ГМ (.gmc-card) и Inline Enrichers (.gmc-enricher) — видимы всем игрокам */
+.gmc-card .gmc-muted { color: var(--gmc-muted, var(--vx-muted, #938a7a)); font-size: 11.5px; margin: 0; }
+.gmc-card .gmc-small { font-size: 11px; color: var(--gmc-muted, var(--vx-muted, #938a7a)); }
+.gmc-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim, var(--vx-rim, #8a7347)) 45%, transparent);
+}
+.gmc-card-img { width: 32px; height: 32px; object-fit: cover; border-radius: 2px; border: 1px solid var(--cs-rim, var(--vx-rim, #8a7347)); }
+.gmc-card-ico {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--cs-rim-hi, var(--vx-title-col, #e2c57e));
+  border: 1px solid var(--cs-rim, var(--vx-rim, #8a7347));
+}
+.gmc-card-ident { display: flex; flex-direction: column; min-width: 0; }
+.gmc-card-title { font-weight: 700; font-size: calc(13px + var(--wfz2, 0px)); font-family: var(--vx-f-title, Georgia, serif); color: var(--vx-title-col, #f4ead6); }
+.gmc-card-sub { font-size: calc(11px + var(--wfz, 0px)); color: var(--vx-ink, #d8d1c2); opacity: 0.82; }
+.gmc-card-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.gmc-card-actions button,
+.gmc-btn-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  padding: 1px 8px;
+  font-size: calc(11px + var(--wfz, 0px));
+  font-weight: 600;
+  cursor: pointer;
+  border: 4px solid transparent;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
+  border-image-slice: 26 34 26 34 fill;
+  border-image-width: 4px 6px;
+  border-image-repeat: stretch;
+  background: transparent;
+  color: var(--vx-title-col, #f4ead6);
+  text-shadow: 0 1px 2px #000;
+}
+.gmc-card-actions button:hover,
+.gmc-btn-mini:hover { color: #fff; filter: brightness(1.22); }
+.gmc-card-actions button:disabled,
+.gmc-btn-mini:disabled { opacity: 0.5; cursor: default; filter: none; }
+.gmc-roll-line { display: flex; align-items: baseline; gap: 8px; margin: 4px 0; }
+.gmc-roll-val { font-family: var(--vx-f-num, "WH Jura", sans-serif); font-size: calc(20px + var(--wfz2, 0px)); font-weight: 800; }
+.gmc-roll-thr { font-size: calc(12px + var(--wfz, 0px)); opacity: 0.85; }
+.gmc-mini-tbl { width: 100%; border-collapse: collapse; font-size: calc(11.5px + var(--wfz, 0px)); margin-top: 4px; }
+.gmc-mini-tbl th, .gmc-mini-tbl td { padding: 3px 5px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); text-align: left; }
+
+.gmc-enricher {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  margin: 0 1px;
+  border-radius: 3px;
+  font-size: 0.92em;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--rt-plate, #141923) 86%, var(--rt-rim, #8a7347) 14%);
+  color: var(--rt-title, #f4ead6) !important;
+  border: 1px solid color-mix(in srgb, var(--rt-rim, #8a7347) 65%, #000);
+  text-decoration: none !important;
+  cursor: pointer;
+}
+.gmc-enricher:hover { border-color: var(--rt-rim-hi, #e2c57e); filter: brightness(1.15); }
+.gmc-enricher i { color: var(--rt-rim-hi, #e2c57e); font-size: 0.88em; }
+
+/* Карточки Завесы / Ритуалов / Кузницы Душ в чате (без ожидания lazy-veil.css) */
+.chat-message .wh-warp-card .rf-veil,
+.chat-message .wh-ritual-card .rf-veil { font-size: 0.85em; margin-top: 4px; color: #c79bff; }
+.chat-message .wh-ritual-fail {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--vx-fail, #cc5e58) 14%, rgba(10, 7, 16, 0.85));
+  border: 1px solid color-mix(in srgb, var(--vx-fail, #cc5e58) 38%, transparent);
+  border-left: 3px solid var(--vx-fail, #cc5e58);
+}
+.chat-message .wh-ritual-fail .rf-title { font-family: var(--vx-f-title, Georgia, serif); font-weight: 700; color: var(--vx-fail, #ff8a5a); margin-bottom: 4px; }
+.chat-message .wh-ritual-fail .rf-text { font-size: 0.9em; line-height: 1.45; color: var(--vx-ink, #d8d1c2); }
+.chat-message .wv-defile-card {
+  --gc: #b477ff;
+  box-shadow: inset 3px 0 0 var(--gc), inset 0 0 18px color-mix(in srgb, var(--gc) 12%, transparent);
+}
+.chat-message .wv-defile-card .dc-line,
+.chat-message .wv-defile-card .dc-foot { font-size: 0.86em; color: var(--vx-ink, #d8d1c2); margin-top: 4px; line-height: 1.45; }
+.chat-message .wv-defile-card .dc-foot { color: var(--vx-muted, #9a9080); font-style: italic; }
+.chat-message .wv-defile-card .dc-props { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+.chat-message .wv-defile-card .dc-prop { font-size: 0.86em; color: var(--vx-ink, #d8d1c2); line-height: 1.4; }
+.chat-message .wv-defile-card .dc-prop-god { font-weight: 700; font-size: 0.88em; color: var(--gc); }

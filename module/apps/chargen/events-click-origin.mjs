@@ -23,16 +23,18 @@ export async function handleOriginClick(app, _t, d) {
     S.halfEldarUnnaturalMode = "two2"; S.halfEldarUnnaturalStats = ["", ""]; S.halfEldarPsyker = "none";
     app._resetAeldariOriginFields();
     if (isAeldariBranch(S.raceKey)) {
-      S.align = "loyalist";
+      S.align = "";
       S.virtue = ""; S.faith = ""; S.patronSaint = ""; S.prayers = []; S.miracle = "";
       S.aelAspirationsEnabled = false;
       S.aspirations = [0, 1, 2].map(() => ({ id: "", choice: "", up: "", down: ["", ""] }));
     } else if (S.raceKey === "sslyth") {
       S.align = "renegade";
       S.virtue = ""; S.faith = ""; S.patronSaint = ""; S.prayers = []; S.miracle = "";
-    } else if (S.raceKey === "naga" && S.align === "loyalist") {
+    } else if (S.raceKey === "naga" && (!S.align || S.align === "loyalist")) {
       S.align = "heretic";
       S.virtue = ""; S.faith = ""; S.patronSaint = ""; S.prayers = []; S.miracle = "";
+    } else if (!S.align) {
+      S.align = "loyalist";
     }
     if (S.raceKey !== "splice") {
       S.spliceBase = { sensory: "", defensive: "", offensive: "" };

@@ -25,6 +25,7 @@ import { itemHasMech } from "../../../constants/mech-slugs.mjs";
 import { evaluatePsyEffects } from "../../../combat/psy-effects.mjs";
 import { evaluateTechEffects } from "../../../combat/tech-effects.mjs";
 import { isItemWorn } from "../../../helpers/utils.mjs";
+import { isAeldariBranch } from "../../../constants/aeldari-branches.mjs";
 import { _getFlag, _findItem, _hasChaosPatron } from "./predicates.mjs";
 
 export function collectCharacterModifiers(ctx) {
@@ -467,7 +468,7 @@ export function collectCharacterModifiers(ctx) {
 
   // ── Одержимый: авто-эффекты Проявления (DoomBC 129-132) ──────────────────
   system.possessionActive = null;
-  if (system.possessed && system.possession?.manifested && system.alignment === "heretic") {
+  if (system.possessed && system.possession?.manifested && system.alignment === "heretic" && !isAeldariBranch(system.race)) {
     const cor  = system.corruption?.value ?? 0;
     const corB = Math.floor(cor / 10);
     const prof = manifestProfile(cor);

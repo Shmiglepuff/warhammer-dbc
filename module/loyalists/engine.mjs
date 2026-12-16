@@ -9,6 +9,7 @@
 //   • сброс всех двигателей в начале боя и прирост Рун Сигиллита в свой ход.
 // ════════════════════════════════════════════════════════════════════════
 import { LOYAL_ENGINES } from "./engines.mjs";
+import { isAeldariBranch } from "../constants/aeldari-branches.mjs";
 import {
   actorItemsArray,
   applyChatMode,
@@ -198,7 +199,7 @@ export function engineMax(actor, engineOrId = null) {
   if (e.max === "faithPoints" || e.resourceBinding === "faithPoints") {
     const fpMax = Number(actor?.system?.faithPoints?.max) || 0;
     if (fpMax > 0) return fpMax;
-    const blessedFallback = e.id === "Благословлённый" && actor?.system?.alignment !== "heretic";
+    const blessedFallback = e.id === "Благословлённый" && !isAeldariBranch(actor?.system?.race) && actor?.system?.alignment !== "heretic";
     return (actor?.system?.hasTrueFaith || blessedFallback) ? 3 : 0;
   }
   if (typeof e.max === "number") return e.max;

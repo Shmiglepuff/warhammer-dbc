@@ -8,6 +8,7 @@
 // ════════════════════════════════════════════════════════════════════════════
 
 import { ensureStyle } from "../helpers/lazy-css.mjs";
+import { isAeldariBranch } from "../constants/aeldari-branches.mjs";
 import {
   TRADE_RARITY_TABLE,
   TRADE_QUALITY,
@@ -70,6 +71,8 @@ function actorInfTotal(actor) {
 }
 
 function actorAlignmentKey(actor) {
+  const race = String(actor?.system?.race || "").trim();
+  if (isAeldariBranch(race) || race === "sslyth") return "xenos";
   const raw = String(actor?.system?.alignment || "").toLowerCase();
   if (/лоял|loyal|imp/i.test(raw)) return "loyalist";
   if (/хаос|chaos|heret|khorne|nurgle|tzeentch|slaanesh|undiv/i.test(raw)) return "chaos";
@@ -665,7 +668,7 @@ export class TradeExchangeApp extends BaseApp {
           this.render();
         });
       }
-    }, { classes: ["wh-cog", "wh-holo", "wh-trade-ed"], width: 520 }).render(true);
+    }, { classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-trade-ed"], width: 520 }).render(true);
   }
 
   _addHoldItem(itemId) {

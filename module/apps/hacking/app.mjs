@@ -21,6 +21,7 @@ import {
 } from "../../helpers/hacking-engines.mjs";
 import { evalTest, testOpts } from "../../helpers/test.mjs";
 import { esc } from "../../helpers/html.mjs";
+import { ensureStyle } from "../../helpers/lazy-css.mjs";
 import { sendGmRequest } from "../../helpers/socket-auth.mjs";
 import { WhAppBase } from "../../sheets/v2/legacy-app.mjs";
 import { hackSfx, isHackAudioMuted, setHackAudioMuted } from "./audio.mjs";
@@ -845,7 +846,9 @@ export function openHackMinigame(config = {}) {
     return Promise.resolve({ ok: false, mode: "cancelled", summary: "Доступ только через ГМа." });
   }
   return new Promise((resolve) => {
-    const app = new HackMinigameApp(config, resolve);
-    app.render(true);
+    Promise.resolve(ensureStyle("hacking")).finally(() => {
+      const app = new HackMinigameApp(config, resolve);
+      app.render(true);
+    });
   });
 }

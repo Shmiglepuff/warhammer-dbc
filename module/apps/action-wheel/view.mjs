@@ -6,6 +6,8 @@ import { nightTabFor, sceneState } from "../../nightlords/core.mjs";
 import { isNightShip, voidTerror } from "../../nightlords/void-hunt.mjs";
 import { getCombatantForActor, getTurnBudget } from "../../combat/auto-combat.mjs";
 import { esc } from "../../helpers/html.mjs";
+import { fateTerm } from "../../helpers/utils.mjs";
+import { isAeldariBranch } from "../../constants/aeldari-branches.mjs";
 import { WHEEL_R_OUT } from "../action-wheel-layout.mjs";
 import { shortName } from "./sectors-units.mjs";
 
@@ -35,7 +37,7 @@ export function wheelTheme(actor) {
   if (actor.type === "ship") return isNightShip(actor) ? "theme-night" : "theme-ship";
   if (actor.type === "vehicle") return "theme-veh";
   if (nightTabFor(actor)) return "theme-night";
-  if (actor.system?.alignment === "loyalist") return "theme-loyal";
+  if (!isAeldariBranch(actor.system?.race) && actor.system?.alignment === "loyalist") return "theme-loyal";
   return "";
 }
 
@@ -56,7 +58,9 @@ function hubResourcePill(actor) {
   const fMax = Number(actor.system?.fate?.max) || 0;
   if (fMax > 0) {
     const fVal = Number(actor.system?.fate?.value) || 0;
-    const lbl = actor.system?.alignment === "loyalist" ? "Судьба" : "Бесч.";
+    const lbl = isAeldariBranch(actor.system?.race)
+      ? fateTerm(actor.system).word
+      : (actor.system?.alignment === "loyalist" ? "Судьба" : "Бесч.");
     return `<span class="aw-pill"><i class="wh-gi gi-sparkles"></i>${lbl} ${fVal}/${fMax}</span>`;
   }
   return "";

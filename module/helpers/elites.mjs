@@ -3,6 +3,8 @@
 // Книга Аэльдари, Ответвления: Экзодиты, Развалина, Боец Ямы, Сибарит, Аэльдарии, Изгнанник, Иннари).
 // Не зависит от Foundry globals — безопасно для unit-тестов в Node.
 
+import { isImperialLoyalist } from "../constants/races.mjs";
+
 /** Регексп требований Пути Азуриана в строке req элитного архетипа. */
 export const PATH_REQ_RE = /(?:Пут(?:ь|и|ей)\s+(?!Трона(?=$|[\s.,;)])|Истинной(?=$|[\s.,;)]))|Мастер\s*(?:Пути|\/\s*Заблудившийся)|Идущий|Заблудившийся)/i;
 
@@ -98,7 +100,7 @@ export function eliteRaceMatch(entry, actor) {
   const arch = String(sys.archetype || "");
   if (/люб(?:ая)?(?:\s+имперск)?/i.test(r)) {
     if (/имперск/i.test(r)) {
-      return ["human", "astartes", "custodes", "ogryn", "ratling", "navigator", "squat"].includes(race) || sys.alignment === "loyalist";
+      return ["human", "astartes", "custodes", "ogryn", "ratling", "navigator", "squat"].includes(race) || isImperialLoyalist(actor);
     }
     return true;
   }

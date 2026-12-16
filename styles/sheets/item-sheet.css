@@ -363,23 +363,26 @@
 /* ─── Силовая броня ─── */
 .armor-power-block {
   margin: 6px 0;
-  padding: 6px 8px;
-  background: rgba(var(--cr-3c1414), 0.08);
-  border-left: 3px solid var(--c-8b3a3a);
+  padding: 7px 9px;
+  background: color-mix(in srgb, var(--cs-acc, #c8984c) 10%, var(--cs-well, rgba(14, 10, 10, 0.72)));
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #b69049) 34%, transparent);
+  border-left: 3px solid var(--cs-acc, #c85848);
   border-radius: 2px;
 }
 
 .armor-power-title {
-  font-weight: bold;
-  font-size: 0.88em;
-  color: var(--c-6b1a1a);
+  font-family: var(--cs-f-title, Georgia, serif);
+  font-weight: 700;
+  font-size: 0.9em;
+  letter-spacing: 0.04em;
+  color: var(--cs-rim-hi, #f2d796);
   margin-bottom: 4px;
 }
 
 .armor-power-note {
-  font-size: 0.8em;
-  color: var(--wh-text-mid);
-  line-height: 1.4;
+  font-size: 0.84em;
+  color: var(--cs-ink, var(--wh-text-mid, #d8d1c2));
+  line-height: 1.45;
   margin-bottom: 6px;
 }
 

@@ -73,7 +73,7 @@
 
 /* датчики Когниции/Энергии */
 .warhammer-dbc .tech-tab .tech-gauges { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; min-width: 0; }
-@media (max-width: 640px) { .warhammer-dbc .tech-tab .tech-gauges { grid-template-columns: 1fr; } }
+@container (max-width: 640px) { .warhammer-dbc .tech-tab .tech-gauges { grid-template-columns: 1fr; } }
 .warhammer-dbc .tech-tab .tech-gauge {
   border-radius: 6px; padding: 8px 10px; background: rgba(0, 0, 0, 0.32);
   border: 1px solid var(--c-2a3038); border-top: 2px solid var(--mc-data);

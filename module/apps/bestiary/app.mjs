@@ -350,12 +350,12 @@ function wire() {
   });
 }
 
-export function openBestiary(options = {}) {
+export async function openBestiary(options = {}) {
   if (!game.user.isGM) {
     ui.notifications.warn("Кузница Бестиария доступна только ГМ.");
     return null;
   }
-  ensureStyles(["bestiary", "ship"]);
+  await ensureStyles(["bestiary", "ship"]);
   if (dialog?.rendered) {
     if (options.tab && state && options.tab !== state.tab) {
       state.tab = options.tab;

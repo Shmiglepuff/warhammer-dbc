@@ -531,7 +531,15 @@ body:not(.wh-anim-full) .wv-rift { animation: none !important; }
 }
 .warhammer-dbc:is(.wh-veil, .wh-cwx, .wh-cog-manager, .wh-cgn, .wh-sx-dlg, .wh-sx-win) select:hover { border-color: rgba(var(--cr-e6c983), 0.7) !important; }
 .warhammer-dbc:is(.wh-veil, .wh-cwx, .wh-cog-manager, .wh-cgn, .wh-sx-dlg, .wh-sx-win) select:focus { outline: none; border-color: var(--c-e6c983) !important; box-shadow: 0 0 8px rgba(var(--cr-e6c983), 0.3); }
-.warhammer-dbc:is(.wh-veil, .wh-cwx, .wh-cog-manager, .wh-cgn, .wh-sx-dlg, .wh-sx-win) select option { background: transparent !important; }
+.warhammer-dbc:is(.wh-veil, .wh-cwx, .wh-cog-manager, .wh-cgn, .wh-sx-dlg, .wh-sx-win) select option {
+  background: var(--cs-bg-0, #0d1016) !important;
+  color: var(--cs-ink-hi, var(--c-e8dcc0)) !important;
+}
+@supports (appearance: base-select) {
+  body:not(.wh-select-skin) .warhammer-dbc:is(.wh-veil, .wh-cwx, .wh-cog-manager, .wh-cgn, .wh-sx-dlg, .wh-sx-win) select option {
+    background: transparent !important;
+  }
+}
 .warhammer-dbc:is(.wh-veil, .wh-cog-manager, .wh-sx-dlg) :is(input[type=text], input[type=number], input[type=search], textarea) {
   background: rgba(var(--cr-060504), 0.75) !important; color: var(--c-e8dcc0) !important; border: 1px solid rgba(var(--cr-b8924a), 0.35) !important;
 }

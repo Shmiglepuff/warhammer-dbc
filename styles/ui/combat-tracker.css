@@ -583,6 +583,10 @@
   background: var(--hw-crt, var(--u-acc)) !important;
   border-color: var(--hw-crt, var(--u-acc)) !important;
 }
+html.wh-theme-night :is(#combat, #combat-popout, .combat-sidebar) .token-initiative .combatant-control.roll:hover {
+  color: #060a16 !important;
+  text-shadow: none !important;
+}
 .wh-init-parts { margin-top: 2px; font-size: calc(11px + var(--wfz, 0px)); opacity: 0.82; }
 
 /* ── Бюджет ОД / Реакций и кнопка Авто-бой в карте хода ── */

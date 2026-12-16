@@ -197,7 +197,7 @@
 .wh-veil .vx-vrituals { display: flex; flex-direction: column; gap: 4px; }
 .wh-veil .vx-vritual { display: grid; grid-template-columns: 34px 1fr 56px 26px; gap: 6px; align-items: center; padding: 4px 6px; border: 1px solid rgba(255, 255, 255, 0.06); background: rgba(0, 0, 0, 0.3); }
 .wh-veil .vx-vritual.on { border-color: rgba(var(--cr-c79bff), 0.45); }
-.wh-veil .vx-vritual input[type=text], .wh-veil .vx-vritual input.d { height: 26px; background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(var(--cr-b8924a), 0.25); color: var(--bone); }
+.wh-veil .vx-vritual input[type=text], .wh-veil .vx-vritual input.d { min-height: calc(26px + var(--wfz, 0px)); height: auto; background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(var(--cr-b8924a), 0.25); color: var(--bone); }
 .wh-veil .vx-vritual input.d { text-align: center; font-family: var(--fd); }
 .wh-veil .vx-vritual .x { height: 26px; width: 26px; padding: 0; cursor: pointer; border: 1px solid rgba(255, 90, 77, 0.35); background: transparent; color: #ff8a7a; border-radius: 2px; }
 .wh-veil .vx-sw { position: relative; display: inline-block; width: 30px; height: 16px; cursor: pointer; }
@@ -254,7 +254,7 @@
 .wh-veil .vx-cast:hover { box-shadow: 0 0 26px color-mix(in srgb, var(--t) 65%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.3); }
 .wh-veil .vx-cast.sm { width: auto; height: 34px; padding: 0 14px; font-size: calc(11.5px + var(--wfz, 0px)); }
 .wh-veil .vx-perfail { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: calc(11.5px + var(--wfz, 0px)); color: var(--dim); }
-.wh-veil .vx-perfail input { width: 50px; height: 24px; text-align: center; font-family: var(--fd); background: rgba(0, 0, 0, 0.5); border: 1px solid rgba(var(--cr-b8924a), 0.3); color: #ffffff; }
+.wh-veil .vx-perfail input { width: 50px; min-height: calc(24px + var(--wfz, 0px)); height: auto; text-align: center; font-family: var(--fd); background: rgba(0, 0, 0, 0.5); border: 1px solid rgba(var(--cr-b8924a), 0.3); color: #ffffff; }
 .wh-veil .vx-lore p { margin: 0 0 6px; font-size: calc(12px + var(--wfz, 0px)); line-height: 1.55; color: var(--dim); }
 .wh-veil .vx-lore b { color: var(--bone); }
 .wh-veil .vx-formrow { padding: 5px 0; border-bottom: 1px dotted rgba(var(--cr-b8924a), 0.18); font-size: calc(12px + var(--wfz, 0px)); }
@@ -355,6 +355,8 @@
 
 /* Тёмные нативные контролы (чекбоксы, ползунки) во всём окне. */
 .wh-veil .wvx { color-scheme: dark; }
+.wh-veil .wvx select option,
+.wh-veil .wvx select optgroup { background: var(--cs-bg-0, #0d1016); color: var(--cs-ink-hi, #e8dcc0); }
 .wh-veil .wvx input[type=checkbox] { accent-color: var(--t); width: 15px; height: 15px; }
 /* Осквернение: боги — плиткой, подсказки цветом кости. */
 .wh-veil .vx-defile .dfl-gods { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px; }

@@ -3,6 +3,7 @@
 // (Орки +9, Тау и союзники +9, Некроны +8, Лиги Вотанна +6, Аэльдари и Арлекины +8).
 
 import { createBestiaryBuilders } from "./bestiary-builders.mjs";
+import { isAeldariBranch } from "./aeldari-branches.mjs";
 
 const {
   CH, SK, tr, ab, wp, arm, ff, tal, psy, unnat, nat, fear, sizeTr
@@ -38,7 +39,7 @@ function makeRec(id, name, faction, sub, role, threat, race, c, wounds, sk, extr
     tags: [faction.toLocaleLowerCase("ru"), sub.toLocaleLowerCase("ru"), role.toLocaleLowerCase("ru"), id.split(":")[1] || "xenos"],
     special,
     system: {
-      race, alignment: extra.alignment || "renegade", size: extra.size ?? 0,
+      race, alignment: isAeldariBranch(race) ? "" : (extra.alignment ?? "renegade"), size: extra.size ?? 0,
       characteristics: CH(c),
       wounds: { value: wounds, max: wounds, critical: 0, firstAidUsed: false },
       fate: { value: extra.fate ?? 0, max: extra.fate ?? 0 },
@@ -406,7 +407,7 @@ function aeldariExpandedEntries() {
   return [
     makeRec("xenos:ael:hawk", "Парящий Ястреб (Swooping Hawk)", "Аэльдари", "Аспектные Воины", "Крылатый перехватчик", 4, "azuriane",
       { ws: 44, bs: 52, s: 34, t: 34, ag: 58, int: 38, per: 50, wp: 42, fel: 34, inf: 26 }, 18,
-      { acrobatics: "expert", dodge: "expert", awareness: "expert" }, { alignment: "loyalist" },
+      { acrobatics: "expert", dodge: "expert", awareness: "expert" }, { alignment: "" },
       [...ELDAR_CORE, arm("Аспектная Броня Ястреба", 6),
        tr("Flyer (14) / Крылья Ястреба (14)", "Стремительный маневренный полёт 14 м.", {}, 14),
        wp("Лазбластер Ястреба", { cls: "basic", wtype: "las", rng: 90, rof: [1, 4, 6], dmg: "1d10+5", type: "energy", pen: 3, clip: 60, props: ["reliable"] }),
@@ -416,7 +417,7 @@ function aeldariExpandedEntries() {
 
     makeRec("xenos:ael:dragon", "Огненный Дракон (Fire Dragon)", "Аэльдари", "Аспектные Воины", "Охотник на бронетехнику", 4, "azuriane",
       { ws: 46, bs: 54, s: 36, t: 38, ag: 48, int: 38, per: 46, wp: 46, fel: 32, inf: 28 }, 20,
-      { awareness: "trained", dodge: "trained", athletics: "trained", techUse: "knows" }, { alignment: "loyalist" },
+      { awareness: "trained", dodge: "trained", athletics: "trained", techUse: "knows" }, { alignment: "" },
       [...ELDAR_CORE, arm("Тяжёлая Аспектная Броня Дракона", 8, { bodyBonus: 1, special: "Жаростойкая защита против огня и плазмы." }),
        wp("Фузионная Пушка (Fusion Gun)", { cls: "basic", wtype: "melta", rng: 35, rof: [1, 0, 0], dmg: "2d10+12", type: "energy", pen: 14, clip: 8, props: ["melta", "wrecker"] }),
        wp("Мельта-Бомба Аэльдари", { cls: "thrown", wtype: "melta", rng: 5, rof: [1, 0, 0], dmg: "6d10+6", type: "energy", pen: 16, props: ["melta", "wrecker"], equipped: false }),
@@ -425,7 +426,7 @@ function aeldariExpandedEntries() {
 
     makeRec("xenos:ael:reaper", "Тёмный Жнец (Dark Reaper)", "Аэльдари", "Аспектные Воины", "Дальнобойная ракетная элита", 4, "azuriane",
       { ws: 42, bs: 58, s: 38, t: 38, ag: 42, int: 40, per: 54, wp: 48, fel: 28, inf: 30 }, 20,
-      { awareness: "expert", dodge: "trained" }, { alignment: "loyalist" },
+      { awareness: "expert", dodge: "trained" }, { alignment: "" },
       [...ELDAR_CORE, arm("Тяжёлая Броня Жнеца", 8, { bodyBonus: 1, special: "Стабилизирующие захваты для стрельбы без штрафов." }),
        ab("Дальномер Жнеца", "Игнорирует штрафы укрытия и движения цели при стрельбе из пусковой установки.", 3),
        wp("Ракетница Жнеца (Звёздный Залп)", { cls: "heavy", wtype: "explosive", rng: 300, rof: [1, 2, 0], dmg: "2d10+8", type: "explosive", pen: 8, clip: 12, props: ["accurate", "felling"] }),
@@ -435,7 +436,7 @@ function aeldariExpandedEntries() {
 
     makeRec("xenos:ael:spider", "Паук Варпа (Warp Spider)", "Аэльдари", "Аспектные Воины", "Телепортирующийся штурмовик", 4, "azuriane",
       { ws: 48, bs: 54, s: 36, t: 36, ag: 54, int: 42, per: 48, wp: 48, fel: 32, inf: 30 }, 20,
-      { acrobatics: "expert", dodge: "expert", awareness: "trained", stealth: "trained" }, { alignment: "loyalist" },
+      { acrobatics: "expert", dodge: "expert", awareness: "trained", stealth: "trained" }, { alignment: "" },
       [...ELDAR_CORE, arm("Броня Паука Варпа", 8, { bodyBonus: 1, properties: ["sealed"] }),
        ab("Генератор Варп-Прыжка", "За Движение совершает короткий прыжок через Варп до 24 м, игнорируя любые стены и зоны контроля.", 4),
        wp("Смертопрялка (Death Spinner)", { cls: "basic", wtype: "exotic", rng: 30, rof: [1, 3, 0], dmg: "1d10+7", type: "rending", pen: 5, clip: 24, props: ["razorSharp", "tearing", "spray"], special: "Облако мономолекулярной нити, разрезающее жертву при движении." }),
@@ -444,7 +445,7 @@ function aeldariExpandedEntries() {
 
     makeRec("xenos:ael:wraithguard", "Призрачный Страж (Wraithguard)", "Аэльдари", "Призрачное Воинство", "Тяжёлый психокостяной конструкт", 5, "azuriane",
       { ws: 46, bs: 50, s: 54, t: 62, ag: 30, int: 28, per: 40, wp: 54, fel: 15, inf: 0 }, 40,
-      { awareness: "trained", parry: "trained" }, { alignment: "loyalist", size: 1 },
+      { awareness: "trained", parry: "trained" }, { alignment: "", size: 1 },
       [unnat("s", 4, "Сила"), unnat("t", 6, "Стойкость"), nat(9), sizeTr(1), fear(1),
        tr("From Beyond / Душа в Камне", "Иммунитет к Страху, ядам, болезням, удушью и усталости."),
        wp("Призрачная Пушка (Wraithcannon)", { cls: "heavy", wtype: "exotic", rng: 35, rof: [1, 0, 0], dmg: "3d10+10", type: "energy", pen: 14, clip: 10, props: ["warpWeapon", "wrecker", "felling"], special: "Открывает микроразрыв в Варп внутри цели." }),
@@ -454,7 +455,7 @@ function aeldariExpandedEntries() {
 
     makeRec("xenos:ael:wraithlord", "Призрачный Лорд (Wraithlord)", "Аэльдари", "Призрачное Воинство", "Колоссальный дух-шагоход (босс)", 6, "azuriane",
       { ws: 58, bs: 54, s: 72, t: 74, ag: 36, int: 38, per: 46, wp: 62, fel: 20, inf: 0 }, 76,
-      { awareness: "expert", parry: "expert", athletics: "expert", intimidate: "expert" }, { alignment: "loyalist", size: 3, fate: 1 },
+      { awareness: "expert", parry: "expert", athletics: "expert", intimidate: "expert" }, { alignment: "", size: 3, fate: 1 },
       [unnat("s", 8, "Сила"), unnat("t", 8, "Стойкость"), nat(12), sizeTr(3), fear(2),
        tr("From Beyond / Древний Герой в Психокости", "Иммунитет к Страху, ядам, усталости и ментальному контролю."),
        wp("Призрачная Глефа Лорда", { rng: 3, dmg: "2d10+12", type: "energy", pen: 10, props: ["powerField", "felling", "wrecker", "balanced"] }),
@@ -466,7 +467,7 @@ function aeldariExpandedEntries() {
     makeRec("xenos:harl:shadowseer", "Провидец Теней (Shadowseer)", "Арлекины", "Труппа Цегораха", "Мастер иллюзий и псайкер", 5, "harlequin",
       { ws: 58, bs: 52, s: 36, t: 38, ag: 66, int: 54, per: 58, wp: 66, fel: 54, inf: 48 }, 28,
       { psyniscience: "master", acrobatics: "expert", dodge: "master", deceive: "master", awareness: "expert" },
-      { alignment: "loyalist", fate: 2, isPsyker: true, pr: 6, psyClass: "bound" },
+      { alignment: "", fate: 2, isPsyker: true, pr: 6, psyClass: "bound" },
       [...ELDAR_CORE, unnat("wp", 4, "Воля"), arm("Мантия Смеющегося Бога", 5),
        ff("Голо-Костюм Арлекина (1-55)", 55, "tech", "dome", "Рассыпает силуэт в вихрь зеркальных осколков."),
        ab("Завеса Слёз", "Противники дальше 18 м не могут выбирать Провидца и его труппу целью стрельбы (тест Per −20).", 4),
@@ -478,7 +479,7 @@ function aeldariExpandedEntries() {
 
     makeRec("xenos:harl:master", "Мастер Труппы (Troupe Master)", "Арлекины", "Труппа Цегораха", "Хореограф смерти (босс)", 6, "harlequin",
       { ws: 72, bs: 60, s: 40, t: 40, ag: 74, int: 50, per: 58, wp: 60, fel: 58, inf: 52 }, 34,
-      { acrobatics: "master", dodge: "master", parry: "master", command: "expert", charm: "expert" }, { alignment: "loyalist", fate: 2 },
+      { acrobatics: "master", dodge: "master", parry: "master", command: "expert", charm: "expert" }, { alignment: "", fate: 2 },
       [...ELDAR_CORE, unnat("ws", 5, "Мастерство Боя"), unnat("ag", 5, "Ловкость"), arm("Мантия Мастера Труппы", 5),
        ff("Голо-Костюм Хореографа (1-60)", 60, "tech", "dome"),
        ab("Хореограф Войны", "Союзные Арлекины в 15 м перебрасывают провалы на урон и получают +10 WS.", 4),

@@ -799,26 +799,79 @@ html .application.wh-cog.wh-holo.item .ix[data-item-skin="alphalegion"] {
   --rt-bone:            #d0e6e4;
 }
 
-/* Синхронизация legacy-переменных (--cog-*, --wt-acc, --u-*) со скином предмета */
+html .application.wh-cog.wh-holo.item[data-item-skin="haemonculi"],
+html .application.wh-cog.wh-holo.item .ix[data-item-skin="haemonculi"] {
+  --cs-header-url:      url("../../assets/rogue-trader/sheet/cs-header-haemonculi.webp");
+  --cs-panel-url:       url("../../assets/rogue-trader/sheet/cs-panel-haemonculi.webp");
+  --cs-canvas-url:      url("../../assets/rogue-trader/sheet/cs-canvas-bg-haemonculi.webp");
+  --cs-tab-idle-url:    url("../../assets/rogue-trader/sheet/cs-tab-idle-haemonculi.webp");
+  --cs-tab-active-url:  url("../../assets/rogue-trader/sheet/cs-tab-active-haemonculi.webp");
+  --cs-bg-0:            #090406;
+  --cs-bg-1:            #16090e;
+  --cs-bg-tint:         rgba(22, 9, 14, 0.82);
+  --cs-well:            rgba(9, 4, 7, 0.90);
+  --cs-rim:             #cbbda8;
+  --cs-rim-hi:          #f2e9dc;
+  --cs-line:            rgba(220, 42, 77, 0.36);
+  --cs-acc:             #dc2a4d;
+  --cs-acc-hi:          #ff8ea3;
+  --cs-glow:            rgba(220, 42, 77, 0.44);
+  --cs-ink-hi:          #f5eee6;
+  --cs-ink:             #ded3c8;
+  --cs-muted:           #a89390;
+  --cs-tab-flt:         none;
+  --cs-tab-act-flt:     none;
+  --cs-f-title:         "WH Cormorant SC", "WH Playfair Display SC", Georgia, serif;
+  --rt-sigil-url:       url("../../assets/rogue-trader/sheet/fate-haemonculi.webp");
+  --rt-chat-panel-url:  url("../../assets/rogue-trader/ui/rt-chat-panel-haemonculi.webp");
+  --rt-chat-well-url:   url("../../assets/rogue-trader/ui/rt-chat-well-haemonculi.webp");
+  --rt-chat-btn-url:    url("../../assets/rogue-trader/ui/rt-chat-btn-haemonculi.webp");
+  --rt-chat-ico-url:    url("../../assets/rogue-trader/ui/rt-chat-ico-frame-haemonculi.webp");
+  --rt-rail-btn-url:    url("../../assets/rogue-trader/ui/rt-rail-btn-haemonculi.webp");
+  --rt-rim:             #cbbda8;
+  --rt-rim-hi:          #f2e9dc;
+  --rt-muted:           #a89390;
+  --rt-title:           #f5eee6;
+  --rt-bone:            #ded3c8;
+}
+
+/* Синхронизация legacy-переменных (--cog-*, --wt-acc, --u-*, --wh-*, --hw-crt*) со скином предмета */
 html .application.wh-cog.wh-holo.item,
 html .application.wh-cog.wh-holo.item[data-item-skin],
 html .application.wh-cog.wh-holo.item .ix[data-item-skin] {
-  --cog-phos:     var(--cs-ink);
-  --cog-phos-hi:  var(--cs-ink-hi);
-  --cog-phos-mid: var(--cs-acc);
-  --cog-phos-dim: var(--cs-muted);
-  --cog-amber:    var(--cs-rim-hi);
-  --cog-brass-0:  color-mix(in srgb, var(--cs-rim) 45%, #000);
-  --cog-brass-1:  var(--cs-rim);
-  --cog-brass-2:  var(--cs-rim);
-  --cog-brass-3:  var(--cs-rim-hi);
-  --cg:           var(--cs-acc);
-  --cg-dim:       var(--cs-rim);
-  --cg-line:      var(--cs-line);
-  --wt-acc:       var(--cs-acc);
-  --u-accent:     var(--cs-acc);
-  --u-text:       var(--cs-ink);
-  --u-dim:        var(--cs-muted);
+  --cog-phos:       var(--cs-ink);
+  --cog-phos-hi:    var(--cs-ink-hi);
+  --cog-phos-mid:   var(--cs-acc);
+  --cog-phos-dim:   var(--cs-muted);
+  --cog-amber:      var(--cs-rim-hi);
+  --cog-brass-0:    color-mix(in srgb, var(--cs-rim) 45%, #000);
+  --cog-brass-1:    var(--cs-rim);
+  --cog-brass-2:    var(--cs-rim);
+  --cog-brass-3:    var(--cs-rim-hi);
+  --cg:             var(--cs-acc);
+  --cg-dim:         var(--cs-rim);
+  --cg-line:        var(--cs-line);
+  --wt-acc:         var(--cs-acc);
+  --u-accent:       var(--cs-acc);
+  --u-acc:          var(--cs-acc);
+  --u-text:         var(--cs-ink);
+  --u-dim:          var(--cs-muted);
+  --hw-crt:         var(--cs-acc);
+  --hw-crt-glow:    var(--cs-glow);
+  --hw-crt-dim:     var(--cs-muted);
+  --wh-accent:      var(--cs-acc);
+  --wh-text:        var(--cs-ink);
+  --wh-text-dark:   var(--cs-ink-hi);
+  --wh-text-mid:    var(--cs-muted);
+  --wh-text-light:  var(--cs-ink-hi);
+  --wh-panel-dark:  var(--cs-bg-0);
+  --wh-panel-mid:   var(--cs-bg-1);
+  --wh-parchment:   var(--cs-bg-0);
+  --wh-parchment2:  var(--cs-bg-1);
+  --wh-parchment3:  var(--cs-well);
+  --wh-border-dark: var(--cs-rim);
+  --wh-border-light: var(--cs-line);
+  --wh-input-bg:    var(--cs-well);
 }
 
 /* ── 1. Корпус окна и шапка Foundry с гербом фракции ── */
@@ -1231,10 +1284,12 @@ html .application.wh-cog.wh-holo.item nav.sheet-tabs.ix-tabs {
 html .application.wh-cog.wh-holo.item nav.sheet-tabs.ix-tabs .item {
   height: 32px !important;
   min-height: 32px !important;
-  padding: 0 12px !important;
+  padding: 0 14px !important;
   border: 6px solid transparent !important;
+  border-left-width: 12px !important;
+  border-right-width: 12px !important;
   border-radius: 0 !important;
-  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 28 18 28 fill / 5px 8px stretch !important;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 72 18 72 fill / 5px 12px stretch !important;
   background: transparent !important;
   box-shadow: none !important;
   color: var(--cs-muted) !important;
@@ -1251,6 +1306,7 @@ html .application.wh-cog.wh-holo.item nav.sheet-tabs.ix-tabs .item:hover {
 }
 html .application.wh-cog.wh-holo.item nav.sheet-tabs.ix-tabs .item.active {
   border-image-source: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) !important;
+  border-image-slice: 18 76 18 84 fill !important;
   color: #ffffff !important;
   text-shadow: 0 1px 4px #000, 0 0 8px var(--cs-glow) !important;
   filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 6px var(--cs-glow));
@@ -1986,4 +2042,30 @@ html .application.wh-cog.wh-holo.item .ix .drug-active-badge {
 html .application.wh-cog.wh-holo.item .ix .drug-active-rounds,
 html .application.wh-cog.wh-holo.item .ix .drug-active-mods {
   color: var(--cs-muted) !important;
+}
+/* Контрастная унификация блоков силовой брони, рунных таблиц, модов боеприпасов и сетки локаций */
+html .application.wh-cog.wh-holo.item .ix .armor-power-block {
+  background: color-mix(in srgb, var(--cs-acc) 9%, var(--cs-well)) !important;
+  border: 1px solid var(--cs-line) !important;
+  border-left: 3px solid var(--cs-acc) !important;
+}
+html .application.wh-cog.wh-holo.item .ix .armor-power-title,
+html .application.wh-cog.wh-holo.item .ix .wrt-title,
+html .application.wh-cog.wh-holo.item .ix .ammo-mods-title {
+  color: var(--cs-rim-hi) !important;
+  font-family: var(--cs-f-title) !important;
+  letter-spacing: 0.05em;
+}
+html .application.wh-cog.wh-holo.item .ix .armor-power-note {
+  color: var(--cs-ink) !important;
+}
+html .application.wh-cog.wh-holo.item .ix .ammo-mods-grid,
+html .application.wh-cog.wh-holo.item .ix .armor-location-grid {
+  background: var(--cs-well) !important;
+  border: 1px solid var(--cs-line) !important;
+  border-radius: 2px;
+  padding: 6px 8px;
+}
+html .application.wh-cog.wh-holo.item .ix .ix-field > label[style*="margin-left"] {
+  margin-left: 0 !important;
 }

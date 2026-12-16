@@ -267,7 +267,7 @@ export async function openMarketEditorDialog(initial = null) {
         });
       },
       close: () => finish(null)
-    }, { classes: ["wh-cog", "wh-holo", "wh-trade-ed"], width: 640 }).render(true);
+    }, { classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-trade-ed"], width: 640 }).render(true);
   });
 }
 

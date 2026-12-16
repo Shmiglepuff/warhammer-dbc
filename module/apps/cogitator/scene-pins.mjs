@@ -4,6 +4,7 @@
 // ПКМ-меню ГМа и 60 FPS синхронизация с панорамированием).
 
 import { esc } from "../../helpers/html.mjs";
+import { ensureStyle } from "../../helpers/lazy-css.mjs";
 import { NS, getCog, isCog, rid, refreshCogManager } from "./model.mjs";
 import { safeCssColor } from "./render-text.mjs";
 
@@ -523,6 +524,7 @@ export function refreshSceneCogPins() {
     return;
   }
 
+  Promise.resolve(ensureStyle("cogitator")).then(() => scheduleRepositionSceneCogPins()).catch(() => {});
   const root = ensureOverlay();
   root.innerHTML = "";
 

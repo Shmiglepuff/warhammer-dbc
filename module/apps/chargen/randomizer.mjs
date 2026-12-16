@@ -77,7 +77,7 @@ export class CharGenRandomizerMixin {
     if (S.raceKey === "ynnari") S.ynnariPast = rnd(["azuriane", "drukhari", "harlequin", "exodite"]);
     if (S.raceKey === "harlequin") S.harlequinPast = rnd(["azuriane", "drukhari", "exodite"]);
     if (isAeldariBranch(S.raceKey)) {
-      S.align = "loyalist";
+      S.align = "";
       S.aelAspirationsEnabled = false;
       const eff = effectiveAeldariBranch(S.raceKey, S.ynnariPast);
       if (eff === "azuriane") {

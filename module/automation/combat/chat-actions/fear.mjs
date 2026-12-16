@@ -233,7 +233,7 @@ export async function resolveFearTest(actor, {
     }
     await postChatCard({
       actor,
-      title: `😱 Тест Страха (${ratingNum}) — ${actor.name}`,
+      title: `Тест Страха (${ratingNum}) — ${actor.name}`,
       lines,
       rolls,
       cls: "wda-fear-result-card"
@@ -270,7 +270,7 @@ export async function requestFearTestCard(sourceActor, opts = {}) {
   const btnHtml = `<button type="button" class="wda-btn wda-fear-roll-btn"
     data-fear-rating="${esc(fearRating)}"
     data-source-name="${esc(sourceName)}"
-    data-source-id="${esc(sourceId)}">😱 Пройти тест Страха (${esc(fearRating)})</button>`;
+    data-source-id="${esc(sourceId)}"><i class="fa-solid fa-skull" aria-hidden="true"></i> Пройти тест Страха (${esc(fearRating)})</button>`;
 
   const lines = [
     `Рейтинг: <b>${esc(rDef.label)}</b> · Важный: <b>W${esc(formatSigned(rDef.important))}</b> (авто-успех Infamy ${esc(rDef.infamy)}+) · Обычный: <b>W${esc(formatSigned(rDef.normal))}</b>`,
@@ -281,7 +281,7 @@ export async function requestFearTestCard(sourceActor, opts = {}) {
   const message = await postChatCard({
     actor: sourceActor || null,
     alias: sourceName,
-    title: `😱 Аура Страха (${fearRating}) — ${sourceName}`,
+    title: `Аура Страха (${fearRating}) — ${sourceName}`,
     lines,
     cls: "wda-fear-request-card",
     flags: {

@@ -29,15 +29,22 @@ import {
 } from "../module/apps/sector/atlas-geometry.mjs";
 import { purgeActorFromEnvelope } from "../module/apps/sector/atlas-transform.mjs";
 import {
-  WEBWAY_EDITOR_TOOLS, renderWebwayTopbar, renderWebwayRail, renderWebwayInspector,
+  WEBWAY_EDITOR_TOOLS, DIORAMA_EDITOR_TOOLS, renderWebwayTopbar, renderWebwayRail, renderWebwayInspector,
   renderWebwayEmptyOverlay,
-  renderDioramaTopbar, renderDioramaStrataRail, renderDioramaInspector
+  renderDioramaTopbar, renderDioramaRail, renderDioramaStrataRail, renderDioramaInspector
 } from "../module/apps/sector/webway/webway-inspector.mjs";
 import { hitTestWebway } from "../module/apps/sector/webway/webway-canvas.mjs";
 import {
   COMMORRAGH_FACTIONS, COMMORRAGH_STRATA, COMMORRAGH_ARCHETYPE_META,
-  COMMORRAGH_DATA, isCommorraghNode, buildDioramaForWebwayNode
+  COMMORRAGH_DATA, DIORAMA_GLB_PRESETS, DIORAMA_QUICK_PRESETS,
+  isCommorraghNode, buildDioramaForWebwayNode, normalizeDioramaData,
+  resolveDioramaForWebwayNode, projectDioramaView, duplicateDioramaNode
 } from "../module/apps/sector/webway/webway-diorama-data.mjs";
+import {
+  DIORAMA_SCALE_PRESETS, DIORAMA_LAYOUTS, DIORAMA_BIOME_PRESETS, DIORAMA_DISTRICT_STAMPS,
+  inferDioramaPresetForNode, generateDioramaLayout, stampDioramaCluster,
+  mergeDioramaData, autoConnectDioramaLinks, relaxDioramaLayout, resolveOrGenerateDioramaForNode
+} from "../module/apps/sector/webway/webway-diorama-generator.mjs";
 import {
   DIORAMA_VERT_STRIDE, buildArchetypeGeometry, buildHorizonSilhouetteSpireMesh,
   buildKhaidesRiverMesh, buildDioramaLinkMesh
@@ -656,7 +663,7 @@ describe("Webway Generator & Canonical Invariants", () => {
     assert.ok(aelDio.nodes.some(n => n.glbFile === "webway-nexus.glb"), "Aeldari Nexus diorama must use Wraithbone Nexus GLB");
     assert.ok(aelDio.nodes.some(n => n.glbFile === "webway-horizon-citadel.glb"), "Aeldari diorama must use Wraithbone Citadel GLB");
     const necDio = buildDioramaForWebwayNode({ id: "nec-dg", name: "Дольмен", kind: "dolmenGate", owner: "necrons" });
-    assert.ok(necDio.nodes.some(n => n.glbFile === "webway-dolmen-gate.glb"), "Necron diorama must use Dolmen Gate GLB");
+    assert.ok(necDio.nodes.some(n => n.glbFile === "webway-dolmen.glb"), "Necron diorama must use Dolmen Gate GLB");
 
     // 4. All 11 Meshy 7.1 + Blender 5.3 2K Commorragh Hero + LOD GLBs are valid glTF 2.0 files
     const cEntries = Object.entries(COMMORRAGH_GLB_FILES);
@@ -816,5 +823,213 @@ describe("Webway Generator & Canonical Invariants", () => {
     assert.equal(hitVisible?.kind, "edge");
     const hitHidden = hitTestWebway(700, 500, view, 1, { arterial: false, secondary: true, breached: true });
     assert.equal(hitHidden, null, "Hidden arterial layer edge must not be hit-tested");
+  });
+
+  it("supports full Level 2 Dimension (3D Diorama) editing: persistence, gmOnly fog, duplicate, raycast, verified GLB presets, and GM UI", () => {
+    // 1. Every GLB preset in DIORAMA_GLB_PRESETS exists on disk (both hero and lod)
+    const wwModelDir = path.join(REPO_ROOT, "assets", "sector", "models", "webway");
+    for (const p of DIORAMA_GLB_PRESETS) {
+      if (!p.file) continue;
+      assert.ok(fs.existsSync(path.join(wwModelDir, p.file)), `Missing hero GLB for DIORAMA_GLB_PRESETS: ${p.file}`);
+      assert.ok(fs.existsSync(path.join(wwModelDir, "lod", p.file)), `Missing lod GLB for DIORAMA_GLB_PRESETS: ${p.file}`);
+    }
+    assert.equal(DIORAMA_QUICK_PRESETS.length, 8);
+    assert.equal(DIORAMA_EDITOR_TOOLS.length, 5);
+
+    // 2. normalizeWebway persists custom dioramas, clamps coordinates, filters bad links, and GC-cleans orphaned node keys
+    const customDio = {
+      id: "n_pocket",
+      title: "Мираж Павшей Короны (ред.)",
+      subtitle: "Собственное измерение",
+      skyMood: "aeldari",
+      hasRiver: true,
+      hasTraffic: false,
+      nodes: [
+        { id: "a1", archetype: "webway_gate", name: "Врата", factionId: "aeldari_craft", stratum: "mid", x: 150, y: 120, z: -200, scale: 5, gmOnly: false },
+        { id: "a2", archetype: "ilmaea_sun", name: "Тайный Маяк", factionId: "aeldari_ancient", stratum: "ilmaea", x: 10, y: 28, z: -12, scale: 1.2, gmOnly: true }
+      ],
+      links: [
+        { id: "l1", fromId: "a1", toId: "a2", type: "webway", label: "Тайный мост" },
+        { id: "l_bad", fromId: "a1", toId: "missing", type: "skybridge", label: "Сломанный" },
+        { id: "l_self", fromId: "a1", toId: "a1", type: "webway", label: "Петля" }
+      ]
+    };
+    const W = normalizeWebway({
+      nodes: [{ id: "n_pocket", kind: "pocket", name: "Мираж Павшей Короны", x: 1100, y: 1100 }],
+      dioramas: {
+        n_pocket: customDio,
+        commorragh: { ...COMMORRAGH_DATA, title: "Мой Комморраг" },
+        orphan_node_id: customDio
+      }
+    });
+    assert.ok(W.dioramas.n_pocket, "Saved node diorama must persist through normalizeWebway");
+    assert.ok(W.dioramas.commorragh, "Saved Commorragh diorama must persist through normalizeWebway");
+    assert.equal(W.dioramas.orphan_node_id, undefined, "Orphaned node diorama must be pruned");
+    assert.equal(W.dioramas.n_pocket.nodes[0].x, 92, "Diorama X coordinate must clamp safely");
+    assert.equal(W.dioramas.n_pocket.nodes[0].y, 52, "Diorama Y coordinate must clamp safely");
+    assert.equal(W.dioramas.n_pocket.nodes[0].scale, 2.8, "Diorama scale must clamp safely");
+    assert.equal(W.dioramas.n_pocket.links.length, 1, "Invalid and self-loop diorama links must drop");
+
+    // 3. resolveDioramaForWebwayNode returns saved override & projectDioramaView hides gmOnly nodes/links from players
+    const resolved = resolveDioramaForWebwayNode(W, W.nodes[0]);
+    assert.equal(resolved.title, "Мираж Павшей Короны (ред.)");
+    const playerDio = projectDioramaView(resolved, { isGM: false, asPlayer: false });
+    assert.equal(playerDio.nodes.length, 1, "gmOnly diorama object must be hidden from players");
+    assert.equal(playerDio.links.length, 0, "Links attached to gmOnly diorama object must be hidden from players");
+    const gmDio = projectDioramaView(resolved, { isGM: true, asPlayer: false });
+    assert.equal(gmDio.nodes.length, 2);
+
+    // 4. duplicateDioramaNode clones with unique ID and offset position
+    const clonedDio = normalizeDioramaData(resolved, "n_pocket");
+    const dup = duplicateDioramaNode(clonedDio, "a1");
+    assert.ok(dup && dup.id !== "a1" && dup.name.includes("копия"));
+    assert.equal(clonedDio.nodes.length, 3);
+
+    // 5. DioramaCamera 3D placement raycast stays finite & clamped even at shallow horizon pitch
+    const cam = new DioramaCamera();
+    cam.resize(1280, 720);
+    cam.jumpTo({ tx: 0, ty: 0, tz: 0, yaw: 0.4, pitch: 0.04, dist: 72 });
+    const pt = cam.screenToStratumPoint(640, 180, 13);
+    assert.ok(Number.isFinite(pt.x) && Number.isFinite(pt.y) && Number.isFinite(pt.z));
+    assert.ok(Math.abs(pt.x) <= 82 && Math.abs(pt.z) <= 82 && pt.y === 13);
+
+    // 6. Level 2 Editor UI renders GM controls safely and hides them from players
+    const topGm = renderDioramaTopbar({ data: resolved, isGM: true, uiState: { dioramaEditMode: true }, undoLen: 2, redoLen: 1 });
+    assert.ok(topGm.includes('data-wwact="diorama-toggle-edit"') && topGm.includes('data-wwact="toggle-as-player"'));
+    const topPl = renderDioramaTopbar({ data: playerDio, isGM: false, uiState: {} });
+    assert.ok(!topPl.includes('data-wwact="diorama-toggle-edit"'));
+
+    const railGm = renderDioramaRail({ data: resolved, isGM: true, uiState: { dioramaEditMode: true, dioramaTool: "place", dioramaPlaceStratum: "high" }, isCustom: true });
+    for (const t of DIORAMA_EDITOR_TOOLS) {
+      assert.ok(railGm.includes(`data-diotool="${t.key}"`), `Missing diorama tool '${t.key}'`);
+    }
+    assert.ok(railGm.includes('data-wwact="diorama-reset-default"') && railGm.includes('data-dioenv="skyMood"'));
+
+    const inspGm = renderDioramaInspector({ data: resolved, selectedId: "a1", isGM: true, asPlayer: false, uiState: {}, isCustom: true });
+    assert.ok(inspGm.includes('data-diofield="name"') && inspGm.includes('data-diofield="glbFile"') && inspGm.includes('data-diolink-id="l1"'));
+    const inspPl = renderDioramaInspector({ data: playerDio, selectedId: "a1", isGM: false, asPlayer: false, uiState: {} });
+    assert.ok(!inspPl.includes('data-diofield="name"'), "Player inspector must not show GM edit controls");
+  });
+
+  it("supports procedural Hub & Node Generator-Builder (8 biomes, 5 layouts, custom count, 7 modular 3D district stamps, merge, autoConnect, relax, verified GLBs)", () => {
+    const wwModelDir = path.join(REPO_ROOT, "assets", "sector", "models", "webway");
+    const biomeKeys = Object.keys(DIORAMA_BIOME_PRESETS);
+    const layoutKeys = Object.keys(DIORAMA_LAYOUTS);
+    assert.equal(biomeKeys.length, 8, "Expected 8 canonical diorama architectural biomes");
+    assert.equal(layoutKeys.length, 5, "Expected 5 distinct 3D diorama layouts");
+    assert.equal(Object.keys(DIORAMA_SCALE_PRESETS).length, 5, "Expected 5 diorama scale presets including custom");
+    assert.equal(DIORAMA_DISTRICT_STAMPS.length, 7, "Expected 7 modular 3D district stamps");
+
+    // 1. Every biome generates valid connected geometry with 100% verified hero+LOD GLBs on disk
+    for (let i = 0; i < biomeKeys.length; i++) {
+      const biome = biomeKeys[i];
+      const layout = layoutKeys[i % layoutKeys.length];
+      const dio = generateDioramaLayout({
+        sourceNode: { id: `node_${biome}`, name: `Тест-${biome}`, kind: "hub" },
+        biome,
+        layout,
+        scale: "hub",
+        seed: `qa-biome-${biome}`
+      });
+      assert.ok(dio.nodes.length >= 6 && dio.nodes.length <= 24, `Biome '${biome}' node count out of range: ${dio.nodes.length}`);
+      assert.ok(dio.links.length >= dio.nodes.length - 2, `Biome '${biome}' should be connected`);
+      for (const n of dio.nodes) {
+        if (!n.glbFile) continue;
+        assert.ok(fs.existsSync(path.join(wwModelDir, n.glbFile)), `Biome '${biome}' references missing hero GLB: ${n.glbFile}`);
+        assert.ok(fs.existsSync(path.join(wwModelDir, "lod", n.glbFile)), `Biome '${biome}' references missing lod GLB: ${n.glbFile}`);
+      }
+    }
+
+    // 2. Deterministic seed reproducibility, exact custom count, guaranteed buildings & strata filtering
+    const detOpts = {
+      biome: "aeldari_hub", layout: "radial_hub", scale: "custom", exactCount: 14,
+      ensureGate: true, ensureSun: true, ensurePort: true, ensureLandmark: true,
+      strata: ["ilmaea", "high", "mid"], gmSecretPct: 35, seed: "exact-seed-77"
+    };
+    const detA = generateDioramaLayout(detOpts);
+    const detB = generateDioramaLayout(detOpts);
+    assert.deepEqual(detA, detB, "Same generator parameters and seed must produce identical 3D diorama");
+    assert.equal(detA.nodes.length, 14, "Custom exactCount=14 must produce exactly 14 structures");
+    assert.ok(detA.nodes.some(n => n.archetype === "webway_gate"), "ensureGate must guarantee a webway_gate");
+    assert.ok(detA.nodes.some(n => n.archetype === "ilmaea_sun"), "ensureSun must guarantee an ilmaea_sun");
+    assert.ok(detA.nodes.every(n => ["ilmaea", "high", "mid"].includes(n.stratum)), "All generated buildings must honor selected strata");
+    assert.ok(detA.nodes.some(n => n.gmOnly), "gmSecretPct=35 must mark some non-core buildings as gmOnly");
+
+    // 3. Every modular 3D district stamp uses verified hero+LOD GLBs and places 3 connected buildings + auto-link
+    for (const st of DIORAMA_DISTRICT_STAMPS) {
+      assert.equal(st.pieces.length, 3, `Stamp '${st.key}' must contain 3 modular pieces`);
+      for (const pc of st.pieces) {
+        if (!pc.glbFile) continue;
+        assert.ok(fs.existsSync(path.join(wwModelDir, pc.glbFile)), `Stamp '${st.key}' missing hero GLB: ${pc.glbFile}`);
+        assert.ok(fs.existsSync(path.join(wwModelDir, "lod", pc.glbFile)), `Stamp '${st.key}' missing lod GLB: ${pc.glbFile}`);
+      }
+    }
+    const work = normalizeDioramaData(generateDioramaLayout({ biome: "aeldari_sanctum", scale: "outpost", seed: "stamp-base" }), "stamp_hub");
+    const beforeN = work.nodes.length;
+    const beforeL = work.links.length;
+    const stamped = stampDioramaCluster(work, { stampKey: "aeldari_port", x: 24, y: 0, z: -18, stratum: "mid", autoLink: true });
+    assert.equal(stamped.nodes.length, 3, "stampDioramaCluster must insert 3 nodes");
+    assert.equal(work.nodes.length, beforeN + 3);
+    assert.ok(work.links.length >= beforeL + 3, "stampDioramaCluster must add internal links + bridge to existing network");
+
+    // 4. mergeDioramaData appends cleanly with unique IDs & cross-district bridge
+    const extra = generateDioramaLayout({ biome: "corsair_haven", scale: "outpost", seed: "append-wing" });
+    const merged = mergeDioramaData(work, extra);
+    assert.equal(merged.nodes.length, work.nodes.length + extra.nodes.length);
+    assert.equal(new Set(merged.nodes.map(n => n.id)).size, merged.nodes.length, "Merged diorama IDs must be strictly unique");
+    assert.ok(merged.links.length > work.links.length + extra.links.length - 1, "mergeDioramaData must bridge the appended district");
+
+    // 5. autoConnectDioramaLinks connects disconnected clusters & relaxDioramaLayout separates overlaps preserving Y
+    const rawCluster = normalizeDioramaData({
+      id: "cluster_test",
+      title: "Кластер",
+      nodes: [
+        { id: "c1", name: "А", x: 0, y: 12, z: 0 },
+        { id: "c2", name: "Б", x: 1, y: 12, z: 0 },
+        { id: "c3", name: "В", x: 35, y: -14, z: 20 },
+        { id: "c4", name: "Г", x: 36, y: -14, z: 20 }
+      ],
+      links: []
+    }, "cluster_test");
+    const addedLinks = autoConnectDioramaLinks(rawCluster, { density: "balanced" });
+    assert.ok(addedLinks >= 3, "autoConnectDioramaLinks must connect all 4 nodes into one component");
+    const relaxed = relaxDioramaLayout(rawCluster, { minGap: 14, iterations: 12 });
+    assert.ok(relaxed >= 2, "relaxDioramaLayout must separate overlapping pairs");
+    const d12 = Math.hypot(rawCluster.nodes[0].x - rawCluster.nodes[1].x, rawCluster.nodes[0].z - rawCluster.nodes[1].z);
+    assert.ok(d12 >= 11, `Overlapping nodes should separate cleanly (got dist=${d12.toFixed(1)})`);
+    assert.equal(rawCluster.nodes[0].y, 12, "relaxDioramaLayout must preserve vertical stratum Y");
+    assert.equal(rawCluster.nodes[2].y, -14, "relaxDioramaLayout must preserve negative vertical stratum Y");
+
+    // 6. inferDioramaPresetForNode & resolveOrGenerateDioramaForNode produce unique layouts per node & honor saved override
+    assert.equal(inferDioramaPresetForNode({ kind: "dolmenGate", owner: "necrons" }).biome, "necron_dolmen");
+    assert.equal(inferDioramaPresetForNode({ kind: "warpRift", stability: "breached" }).biome, "warp_breach");
+    assert.equal(inferDioramaPresetForNode({ kind: "special", special: { archetype: "library" } }).biome, "great_archive");
+    const W = normalizeWebway({
+      nodes: [
+        { id: "h1", kind: "hub", name: "Гавань А", owner: "aeldari", x: 800, y: 600 },
+        { id: "h2", kind: "hub", name: "Гавань Б", owner: "aeldari", x: 1200, y: 600 }
+      ]
+    });
+    const d1 = resolveOrGenerateDioramaForNode(W, W.nodes[0]);
+    const d2 = resolveOrGenerateDioramaForNode(W, W.nodes[1]);
+    assert.notDeepEqual(d1.nodes.map(n => n.name), d2.nodes.map(n => n.name), "Different hubs must generate distinct seeded interiors");
+    W.dioramas.h1 = normalizeDioramaData({ ...d1, title: "Кастомная Гавань А" }, "h1");
+    assert.equal(resolveOrGenerateDioramaForNode(W, W.nodes[0]).title, "Кастомная Гавань А");
+
+    // 7. UI exposes Generator-Builder controls to GM and hides them from players
+    const topGm = renderDioramaTopbar({ data: d1, isGM: true, uiState: { dioramaEditMode: true } });
+    assert.ok(topGm.includes('data-wwact="diorama-open-generator"') && topGm.includes('data-wwact="diorama-toggle-edit"'));
+    const topPl = renderDioramaTopbar({ data: d1, isGM: false, uiState: {} });
+    assert.ok(!topPl.includes('data-wwact="diorama-open-generator"'));
+
+    const railStamp = renderDioramaRail({ data: d1, isGM: true, uiState: { dioramaEditMode: true, dioramaTool: "stamp", dioramaStampKey: "kabal_enclave" }, isCustom: true });
+    assert.ok(railStamp.includes('data-wwact="diorama-set-stamp"') && railStamp.includes('data-wwact="diorama-quick-reroll"'));
+    assert.ok(railStamp.includes('data-wwact="diorama-autoconnect"') && railStamp.includes('data-wwact="diorama-relax"') && railStamp.includes('data-wwact="diorama-clear-all"'));
+
+    const view1 = projectWebwayView(W, { isGM: true, asPlayer: false });
+    const l1InspGm = renderWebwayInspector({ W, view: view1, sel: { kind: "node", id: "h1" }, isGM: true, asPlayer: false, ctx: {} });
+    assert.ok(l1InspGm.includes('data-wwact="enter-diorama-builder"'), "Level 1 GM node inspector must expose Builder button");
+    const l1InspPl = renderWebwayInspector({ W, view: view1, sel: { kind: "node", id: "h1" }, isGM: false, asPlayer: false, ctx: {} });
+    assert.ok(!l1InspPl.includes('data-wwact="enter-diorama-builder"'), "Level 1 player node inspector must hide Builder button");
   });
 });

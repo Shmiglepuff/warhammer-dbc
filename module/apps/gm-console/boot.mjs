@@ -225,17 +225,17 @@ export function mountGmConsoleLauncher() {
     btn.classList.add("is-open");
   }
 
-  if (mountGmLauncher._resizeHandler) {
-    globalThis.window?.removeEventListener?.("resize", mountGmLauncher._resizeHandler);
+  if (mountGmConsoleLauncher._resizeHandler) {
+    globalThis.window?.removeEventListener?.("resize", mountGmConsoleLauncher._resizeHandler);
   }
-  mountGmLauncher._resizeHandler = () => {
+  mountGmConsoleLauncher._resizeHandler = () => {
     if (!btn.isConnected || !btn.classList.contains("is-dragged")) return;
     const rect = btn.getBoundingClientRect();
     const clamped = clampLauncherPos(rect.left, rect.top, btn);
     btn.style.left = `${clamped.left}px`;
     btn.style.top = `${clamped.top}px`;
   };
-  globalThis.window?.addEventListener?.("resize", mountGmLauncher._resizeHandler);
+  globalThis.window?.addEventListener?.("resize", mountGmConsoleLauncher._resizeHandler);
 
   return btn;
 }

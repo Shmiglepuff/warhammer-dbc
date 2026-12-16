@@ -31,7 +31,7 @@ export class CharGenAlignLoyalistMixin {
       }[S.raceKey] || ["fa-gem", "Вне войны Империума и Хаоса", "Эта раса не выбирает сторону в войне людей и Губительных Сил."];
       const hwHtml = this._homeworldBlock();
       return `<div class="cg-paths ${hwHtml ? "cg-paths-compact" : ""}" style="--mc:${RACE_LOOK[S.raceKey]?.c}">${medal(S.raceKey, "lg")}<h3>${esc(NOTE[1])}</h3><p>${esc(NOTE[2])}</p>
-        <p class="cg-hint">Мировоззрение на листе останется «Лоялист» только как служебное значение — тема листа и механики Хаоса к этой расе не применяются.</p></div>${hwHtml}`;
+        <p class="cg-hint">Эта раса не относится к Лоялистам, Ренегатам или Хаоситам — механики Империума и Хаоса к ней не применяются.</p></div>${hwHtml}`;
     }
     const virtues = this._needsVirtue() ? `<section class="cg-virtues">
         <header><b>Добродетель Императора <em class="cg-opt">необязательно</em></b><small>Отражение одного из Богов: Знамения, Прегрешения и траты Очков Судьбы (Книга Трона, гл. I). Продвижения по умолчанию покупаются по Склонностям; цены по Добродетели — вариант по решению ГМа. Повторный клик снимает выбор.</small></header>

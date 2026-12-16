@@ -102,7 +102,13 @@
 }
 .wh-bestiary .bf-seg button:last-child { border-right: 0; }
 .wh-bestiary .bf-seg button:hover { color: var(--bf-gold-hi); background: color-mix(in srgb, var(--cs-rim, #c49c4e) 12%, transparent); }
-.wh-bestiary .bf-seg button.on { color: var(--cs-bg-0, #060908); background: var(--bf-gold); font-weight: 700; }
+.wh-bestiary .bf-seg button.on {
+  color: var(--cs-ink-hi, #f8f2e4);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bf-gold) 36%, var(--cs-bg-1, #141918)), color-mix(in srgb, var(--bf-gold) 20%, var(--cs-bg-0, #060908)));
+  box-shadow: inset 0 0 0 1px var(--bf-gold-hi);
+  text-shadow: 0 1px 2px #000;
+  font-weight: 700;
+}
 .wh-bestiary .bf-seg.threat button { font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif); }
 .wh-bestiary .bf-seg.threat button.native:not(.on) { box-shadow: inset 0 -2px 0 var(--bf-gold); }
 .wh-bestiary .bf-stepper { display: flex; height: 30px; border: 1px solid var(--bf-line); background: var(--cs-well, rgba(4, 7, 7, 0.84)); }
@@ -466,7 +472,12 @@
 .wh-bestiary-dialog .wh-bestiary .bf-row.selected { background: linear-gradient(90deg, color-mix(in srgb, var(--cs-rim, #c49c4e) 26%, transparent), color-mix(in srgb, var(--cs-rim, #c49c4e) 4%, transparent)) !important; }
 .wh-bestiary-dialog .wh-bestiary .bf-node.on { background: color-mix(in srgb, var(--cs-rim, #c49c4e) 16%, transparent) !important; }
 .wh-bestiary-dialog .wh-bestiary .bf-seg button:not(.on) { background: transparent !important; }
-.wh-bestiary-dialog .wh-bestiary .bf-seg button.on { background: var(--bf-gold) !important; color: var(--cs-bg-0, #060908) !important; }
+.wh-bestiary-dialog .wh-bestiary .bf-seg button.on {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bf-gold) 36%, var(--cs-bg-1, #141918)), color-mix(in srgb, var(--bf-gold) 20%, var(--cs-bg-0, #060908))) !important;
+  color: var(--cs-ink-hi, #f8f2e4) !important;
+  box-shadow: inset 0 0 0 1px var(--bf-gold-hi) !important;
+  text-shadow: 0 1px 2px #000 !important;
+}
 .wh-bestiary h3, .wh-bestiary h4 { font-variant: normal; text-transform: none; }
 .wh-bestiary .bf-section h4 { text-transform: uppercase; }
 .wh-bestiary .bf-preview-card h4 { font-family: inherit; }

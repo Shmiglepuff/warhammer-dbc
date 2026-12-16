@@ -6,6 +6,7 @@
 //   [[/veil]] / [[/завеса]], [[/terror]] / [[/ужас]], [[/hack]] / [[/взлом]].
 
 import { veilShift } from "../../helpers/veil-state.mjs";
+import { ensureStyle } from "../../helpers/lazy-css.mjs";
 import { applyNightToScenes, sceneState } from "../../nightlords/core.mjs";
 import { esc, normName, signedMod, refuse } from "./util.mjs";
 import {
@@ -254,7 +255,8 @@ export function registerGmConsoleEnrichers() {
   }
 }
 
-export function openEnrichersGuideDialog() {
+export async function openEnrichersGuideDialog() {
+  await ensureStyle("gm-console");
   const DialogV2 = globalThis.foundry?.applications?.api?.DialogV2;
   const rows = [
     ["[[/check awareness -20]]", "Живой запрос проверки (ГМ) или бросок (игрок); также [[/проверка бдительность -20]]"],

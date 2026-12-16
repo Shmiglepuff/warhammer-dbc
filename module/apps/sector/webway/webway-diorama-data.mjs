@@ -76,6 +76,88 @@ export const COMMORRAGH_LINK_TYPES = Object.freeze({
   raid_route:  { name: "Маршрут Рейдеров", color: "#ff3b6b" }
 });
 
+export const DIORAMA_SKY_MOODS = Object.freeze({
+  commorragh: { key: "commorragh", label: "Комморраг (багровые сумерки)" },
+  aeldari:    { key: "aeldari",    label: "Святилище Аэльдари (бирюза и золото)" },
+  necron:     { key: "necron",     label: "Гробница Некронов (изумруд)" },
+  breach:     { key: "breach",     label: "Разрыв Варпа (пурпурный шторм)" }
+});
+
+export const DIORAMA_ARCHETYPE_LABELS = Object.freeze({
+  black_heart_citadel:  "Цитадель / Великий Шпиль",
+  kabal_spire:          "Шпиль Кабала",
+  inverted_spire:       "Перевёрнутый Шпиль",
+  archon_bastion:       "Бастион / Обсерватория",
+  foundations_monument: "Монумент / Монолит",
+  grand_crucibael:      "Великая Арена",
+  spire_pit_arena:      "Арена «Яма»",
+  skyboard_coliseum:    "Воздушный Колизей / Трек",
+  coven_glass_spire:    "Стеклянная Башня Ковена",
+  anatomical_opera:     "Анатомическая Опера",
+  flesh_tower:          "Башня Плоти",
+  bone_pits:            "Костяные Ямы",
+  webway_gate:          "Врата Паутины",
+  khaines_gate:         "Врата Кхейна / Печать",
+  obsidian_starport:    "Звёздный Порт / Доки",
+  vertinex_hangar:      "Небесный Ангар",
+  iconoclast_mound:     "Курган Руин",
+  incubus_shrine:       "Святилище / Храм",
+  scourge_aerie:        "Высотная Игла / Маяк",
+  null_city_enclave:    "Анклав / Нулевой Город",
+  sprawls_ruin:         "Руины / Трущобы",
+  slave_promenade:      "Торговый Променад",
+  ilmaea_sun:           "Светило / Пленённое Солнце",
+  aelindrach_rift:      "Теневой Провал",
+  subrealm_island:      "Парящий Остров / Причал",
+  dysjunction_chasm:    "Пропасть Дисъюнкции"
+});
+
+export const DIORAMA_GLB_PRESETS = Object.freeze([
+  { file: "",                              label: "По умолчанию архетипа",             group: "Базовые",    scale: 9.0,  yOff: -0.5 },
+  { file: "webway-gate.glb",               label: "Врата Паутины (Аэльдари)",          group: "Аэльдари",   scale: 9.4,  yOff: -0.4 },
+  { file: "webway-nexus.glb",              label: "Великий Нексус Паутины",            group: "Аэльдари",   scale: 11.5, yOff: -0.6 },
+  { file: "webway-city.glb",               label: "Город-Порт Призрачной Кости",       group: "Аэльдари",   scale: 10.5, yOff: -0.6 },
+  { file: "webway-hub.glb",                label: "Причал / Хаб Аэльдари",             group: "Аэльдари",   scale: 9.2,  yOff: -0.5 },
+  { file: "webway-pocket.glb",             label: "Астральное Светило / Карман",       group: "Аэльдари",   scale: 8.8,  yOff: -0.4 },
+  { file: "webway-terminal.glb",           label: "Кристалл Навигации / Терминал",     group: "Аэльдари",   scale: 8.6,  yOff: -0.4 },
+  { file: "webway-special.glb",            label: "Особое Святилище / Библиотека",     group: "Аэльдари",   scale: 10.8, yOff: -0.6 },
+  { file: "webway-horizon-citadel.glb",    label: "Шпиль Ясновидящих (Цитадель)",      group: "Аэльдари",   scale: 9.8,  yOff: -0.5 },
+  { file: "webway-horizon-vault.glb",      label: "Зал Камней Душ (Свод)",             group: "Аэльдари",   scale: 9.2,  yOff: -0.5 },
+  { file: "webway-horizon-viaduct.glb",    label: "Хрустальный Виадук",                group: "Аэльдари",   scale: 9.0,  yOff: -0.5 },
+  { file: "webway-astrolabe-ring.glb",     label: "Кольцо Астролябии",                 group: "Аэльдари",   scale: 9.0,  yOff: -0.2 },
+  { file: "webway-seal-ward.glb",          label: "Руническая Печать",                 group: "Аэльдари",   scale: 8.2,  yOff: -0.3 },
+  { file: "commorragh-black-heart.glb",    label: "Цитадель Чёрного Сердца",           group: "Друкхари",   scale: 12.6, yOff: -1.6 },
+  { file: "webway-drukhari-spire.glb",     label: "Шпиль Друкхари",                    group: "Друкхари",   scale: 8.8,  yOff: -1.0 },
+  { file: "commorragh-crucibael.glb",      label: "Арена Крусибаэль",                  group: "Друкхари",   scale: 8.8,  yOff: -0.4 },
+  { file: "commorragh-starport.glb",       label: "Обсидиановый Космопорт",            group: "Друкхари",   scale: 9.2,  yOff: -1.4 },
+  { file: "commorragh-shrine.glb",         label: "Святилище Инкубов",                 group: "Друкхари",   scale: 7.8,  yOff: -0.4 },
+  { file: "commorragh-coven-spire.glb",    label: "Стеклянная Башня Ковена",           group: "Друкхари",   scale: 9.0,  yOff: -0.5 },
+  { file: "commorragh-bone-pits.glb",      label: "Костяные Ямы Гомункулов",           group: "Друкхари",   scale: 8.6,  yOff: -0.9 },
+  { file: "commorragh-sec-maegra.glb",     label: "Нулевой Город (Сек-Мегра)",         group: "Друкхари",   scale: 9.4,  yOff: -1.1 },
+  { file: "commorragh-slave-promenade.glb",label: "Променад Невольников",              group: "Друкхари",   scale: 8.6,  yOff: -0.8 },
+  { file: "commorragh-sprawls.glb",        label: "Трущобы / Руины Шпилей",            group: "Друкхари",   scale: 8.2,  yOff: -0.9 },
+  { file: "commorragh-sky-track.glb",      label: "Воздушный Трек",                    group: "Друкхари",   scale: 8.8,  yOff: -0.4 },
+  { file: "commorragh-khaines-gate.glb",   label: "Врата Кхейна",                      group: "Друкхари",   scale: 10.6, yOff: -0.3 },
+  { file: "webway-ilmaea-cage.glb",        label: "Клетка Пленённого Солнца",          group: "Аномалии",   scale: 9.2,  yOff: -0.4 },
+  { file: "webway-chasm-island.glb",       label: "Парящий Остров Суб-реальности",     group: "Аномалии",   scale: 8.2,  yOff: -1.0 },
+  { file: "webway-warp-rift.glb",          label: "Разрыв Имматериума",                group: "Аномалии",   scale: 8.8,  yOff: -0.4 },
+  { file: "webway-daemon-bastion.glb",     label: "Демонический Бастион",              group: "Аномалии",   scale: 8.4,  yOff: -0.8 },
+  { file: "webway-dead-end.glb",           label: "Обрыв / Разрушенная Арка",          group: "Аномалии",   scale: 8.4,  yOff: -0.5 },
+  { file: "webway-dolmen.glb",             label: "Дольменные Врата Некронов",         group: "Некроны",    scale: 10.2, yOff: -0.6 },
+  { file: "webway-necron-pylon.glb",       label: "Ноктилитовый Пилон Некронов",       group: "Некроны",    scale: 9.6,  yOff: -0.6 }
+]);
+
+export const DIORAMA_QUICK_PRESETS = Object.freeze([
+  { key: "gate",     label: "Врата",      icon: "fa-torii-gate",      color: "#38e8ff", archetype: "webway_gate",         glbFile: "webway-gate.glb",            stratum: "mid",        factionId: "aeldari_craft" },
+  { key: "sanctum",  label: "Святилище",  icon: "fa-chess-rook",      color: "#f6c453", archetype: "black_heart_citadel", glbFile: "webway-horizon-citadel.glb", stratum: "high",       factionId: "aeldari_ancient" },
+  { key: "spire",    label: "Шпиль",      icon: "fa-dungeon",         color: "#c084fc", archetype: "kabal_spire",         glbFile: "webway-drukhari-spire.glb",  stratum: "high",       factionId: "black_heart" },
+  { key: "island",   label: "Причал",     icon: "fa-mountain",        color: "#25f4c8", archetype: "subrealm_island",     glbFile: "webway-hub.glb",             stratum: "mid",        factionId: "aeldari_craft" },
+  { key: "port",     label: "Космопорт",  icon: "fa-shuttle-space",   color: "#38bdf8", archetype: "obsidian_starport",   glbFile: "commorragh-starport.glb",    stratum: "mid",        factionId: "null_city" },
+  { key: "sun",      label: "Светило",    icon: "fa-sun",             color: "#ff9b42", archetype: "ilmaea_sun",          glbFile: "webway-pocket.glb",          stratum: "ilmaea",     factionId: "warp_anomaly" },
+  { key: "rift",     label: "Разлом",     icon: "fa-burst",           color: "#fb7185", archetype: "khaines_gate",        glbFile: "commorragh-khaines-gate.glb",stratum: "abyss",      factionId: "warp_anomaly" },
+  { key: "pylon",    label: "Пилон",      icon: "fa-monument",        color: "#22c55e", archetype: "foundations_monument",glbFile: "webway-necron-pylon.glb",    stratum: "high",       factionId: "necron_dynasty" }
+]);
+
 /** Каноничный Комморраг — 34 узла на 6 ярусах и 36 связей. */
 export const COMMORRAGH_DATA = Object.freeze({
   id: "commorragh",
@@ -258,7 +340,7 @@ export function buildDioramaForWebwayNode(node) {
       hasTraffic: false,
       skyMood: "necron",
       nodes: [
-        { id: "dolmen-gate", archetype: "webway_gate", glbFile: "webway-dolmen-gate.glb", glbScale: 10.5, glbYOff: -0.6, name: node.name, subtitle: "Дольменные врата", factionId: "necron_dynasty", stratum: "mid", x: 0, y: 0, z: 22, rotationY: 0, scale: 1.35, inverted: false, threatLevel: 5, ruler: "Криптеки Династии", lore: mainLore },
+        { id: "dolmen-gate", archetype: "webway_gate", glbFile: "webway-dolmen.glb", glbScale: 10.5, glbYOff: -0.6, name: node.name, subtitle: "Дольменные врата", factionId: "necron_dynasty", stratum: "mid", x: 0, y: 0, z: 22, rotationY: 0, scale: 1.35, inverted: false, threatLevel: 5, ruler: "Криптеки Династии", lore: mainLore },
         { id: "pylon-core", archetype: "foundations_monument", glbFile: "webway-necron-pylon.glb", glbScale: 11.2, glbYOff: -0.7, name: "Ноктилитовый Монолит", subtitle: "Поле Безмолвия", factionId: "necron_dynasty", stratum: "high", x: 0, y: 13, z: -6, rotationY: 0.4, scale: 1.3, inverted: false, threatLevel: 5, ruler: "Владыка-Надзиратель", lore: "Массивный пилон Чёрного Камня, гасящий псайкерский резонанс Паутины." },
         { id: "bast-l", archetype: "incubus_shrine", glbFile: "webway-necron-pylon.glb", glbScale: 8.6, glbYOff: -0.5, name: "Обелиск Удержания I", subtitle: "Опорный узел", factionId: "necron_dynasty", stratum: "mid", x: -24, y: 0, z: -2, rotationY: 0.9, scale: 1.15, inverted: false, threatLevel: 4, ruler: "Стражи Гробницы", lore: "Живой металл удерживает распадающиеся психокостные стены." },
         { id: "bast-r", archetype: "incubus_shrine", glbFile: "webway-necron-pylon.glb", glbScale: 8.6, glbYOff: -0.5, name: "Обелиск Удержания II", subtitle: "Опорный узел", factionId: "necron_dynasty", stratum: "mid", x: 24, y: 0, z: -2, rotationY: -0.9, scale: 1.15, inverted: false, threatLevel: 4, ruler: "Стражи Гробницы", lore: "Второй якорь фазовой стабилизации коридора." },
@@ -276,7 +358,7 @@ export function buildDioramaForWebwayNode(node) {
   // Аэльдари / Арлекины / Нексус / Великая Библиотека / Порт / Карманное измерение — подлинные 3D-модели Призрачной Кости!
   const fId = isHarlequin ? "harlequins_troupe" : (node.kind === "nexus" || node.kind === "special" ? "aeldari_ancient" : "aeldari_craft");
   const coreGlb = isHarlequin
-    ? "webway-harlequin-stage.glb"
+    ? "webway-special.glb"
     : node.kind === "nexus"
       ? "webway-nexus.glb"
       : node.kind === "special"
@@ -300,7 +382,7 @@ export function buildDioramaForWebwayNode(node) {
       { id: "spire-c", archetype: "black_heart_citadel", glbFile: coreGlb, glbScale: 12.0, glbYOff: -0.6, name: spHalls[0] || `Святилище «${node.name}»`, subtitle: "Центральный чертог из психокости", factionId: fId, stratum: "high", x: 0, y: 13, z: -4, rotationY: rotOff * 0.25, scale: 1.28, inverted: false, threatLevel: 4, ruler: isHarlequin ? "Труппа Теней" : "Совет Провидцев", lore: node.special?.mechanics || "Древняя конструкция из психокости, стабилизирующая локальные потоки Паутины." },
       { id: "island-1", archetype: "subrealm_island", glbFile: "webway-hub.glb", glbScale: 9.2, glbYOff: -0.5, name: spHalls[1] || "Причал Призрачной Кости", subtitle: "Парящий причал Аэльдари", factionId: "aeldari_craft", stratum: "mid", x: -26, y: 0, z: 4, rotationY: 0.9, scale: 1.2, inverted: false, threatLevel: 2, ruler: "Гарнизон Врат", lore: "Перевалочная платформа из поющей психокости для кораблей и патрулей Паутины." },
       { id: "inv-1", archetype: "archon_bastion", glbFile: "webway-horizon-citadel.glb", glbScale: 9.8, glbYOff: -0.5, name: spHalls[2] || "Шпиль Ясновидящих", subtitle: "Обсерватория Призрачной Кости", factionId: isHarlequin ? "harlequins_troupe" : "aeldari_craft", stratum: "high", x: 24, y: 15, z: -8, rotationY: 1.8, scale: 1.15, inverted: false, threatLevel: 3, ruler: "Наблюдатели Троп", lore: "Изящный шпиль наблюдения за стабильностью соседних артерий Паутины." },
-      { id: "shrine-1", archetype: "incubus_shrine", glbFile: isHarlequin ? "webway-harlequin-stage.glb" : "webway-horizon-vault.glb", glbScale: 9.2, glbYOff: -0.5, name: "Зал Камней Душ", subtitle: "Нижний ярус памяти", factionId: fId, stratum: "low", x: -12, y: -13, z: -18, rotationY: -0.5, scale: 1.15, inverted: false, threatLevel: 3, ruler: "Костоправы", lore: "Тихий сводчатый зал, в чьих кристаллах сохраняются карты утраченных коридоров." },
+      { id: "shrine-1", archetype: "incubus_shrine", glbFile: "webway-horizon-vault.glb", glbScale: 9.2, glbYOff: -0.5, name: "Зал Камней Душ", subtitle: "Нижний ярус памяти", factionId: fId, stratum: "low", x: -12, y: -13, z: -18, rotationY: -0.5, scale: 1.15, inverted: false, threatLevel: 3, ruler: "Костоправы", lore: "Тихий сводчатый зал, в чьих кристаллах сохраняются карты утраченных коридоров." },
       { id: "waystone-1", archetype: "scourge_aerie", glbFile: "webway-terminal.glb", glbScale: 8.6, glbYOff: -0.4, name: "Кристалл Навигации", subtitle: "Резонатор троп", factionId: "aeldari_craft", stratum: "mid", x: 22, y: -2, z: 16, rotationY: -0.8, scale: 1.1, inverted: false, threatLevel: 2, ruler: "Певцы Кости", lore: "Психический маяк, направляющий корабли сквозь развилки Паутины." },
       { id: "sun-node", archetype: "ilmaea_sun", glbFile: "webway-pocket.glb", glbScale: 8.8, glbYOff: -0.4, name: "Астральное Светило", subtitle: "Энергетический маяк Аэльдари", factionId: "aeldari_ancient", stratum: "ilmaea", x: -12, y: 30, z: -18, rotationY: 0, scale: 1.1, inverted: false, threatLevel: 3, ruler: "Автономный контур", lore: "Искусственное светило, поддерживающее энергетический баланс святилища." }
     ],
@@ -313,4 +395,151 @@ export function buildDioramaForWebwayNode(node) {
       { id: "al-6", fromId: "hub",      toId: "waystone-1", type: "webway",    label: "Луч Навигации" }
     ]
   };
+}
+
+/** Ключ хранения сохранённой 3D-диорамы внутри `W.dioramas`. */
+export function dioramaKeyForNode(nodeOrNull) {
+  if (!nodeOrNull || isCommorraghNode(nodeOrNull)) return "commorragh";
+  return String(nodeOrNull.id || "diorama");
+}
+
+/** Генерация короткого уникального ID для объекта или связи диорамы. */
+export function makeDioramaId(prefix = "dn") {
+  const rnd = Math.floor(Math.random() * 1e9).toString(36);
+  const ts = Date.now().toString(36).slice(-4);
+  return `${prefix}_${ts}${rnd}`.slice(0, 16);
+}
+
+/** Нормализация и глубокое клонирование данных 3D-диорамы Уровня 2. */
+export function normalizeDioramaData(raw, fallbackId = "diorama") {
+  if (!raw || typeof raw !== "object") {
+    return {
+      id: String(fallbackId || "diorama"),
+      title: "Измерение Паутины",
+      subtitle: "Пользовательская 3D-диорама",
+      hasRiver: false,
+      hasTraffic: true,
+      skyMood: "aeldari",
+      nodes: [],
+      links: []
+    };
+  }
+  const skyMood = DIORAMA_SKY_MOODS[raw.skyMood] ? raw.skyMood : "aeldari";
+  const nodes = [];
+  const nodeIds = new Set();
+  for (const n of (Array.isArray(raw.nodes) ? raw.nodes : [])) {
+    if (!n || typeof n !== "object") continue;
+    let id = String(n.id || makeDioramaId("dn")).trim();
+    if (!id || nodeIds.has(id)) continue;
+    nodeIds.add(id);
+    const archetype = COMMORRAGH_ARCHETYPE_META[n.archetype] ? n.archetype : "kabal_spire";
+    const factionId = COMMORRAGH_FACTIONS[n.factionId] ? n.factionId : "aeldari_craft";
+    const stratum = COMMORRAGH_STRATA_MAP[n.stratum] ? n.stratum : "mid";
+    const defY = COMMORRAGH_STRATA_MAP[stratum]?.elevationY ?? 0;
+    const x = Number.isFinite(Number(n.x)) ? Math.max(-92, Math.min(92, Math.round(Number(n.x) * 10) / 10)) : 0;
+    const y = Number.isFinite(Number(n.y)) ? Math.max(-52, Math.min(52, Math.round(Number(n.y) * 10) / 10)) : defY;
+    const z = Number.isFinite(Number(n.z)) ? Math.max(-92, Math.min(92, Math.round(Number(n.z) * 10) / 10)) : 0;
+    const rotationY = Number.isFinite(Number(n.rotationY)) ? Math.round(Number(n.rotationY) * 100) / 100 : 0;
+    const scale = Number.isFinite(Number(n.scale)) ? Math.max(0.35, Math.min(2.8, Math.round(Number(n.scale) * 100) / 100)) : 1.15;
+    const threatLevel = Math.max(1, Math.min(5, Math.round(Number(n.threatLevel) || 3)));
+    const outNode = {
+      id,
+      archetype,
+      name: String(n.name || DIORAMA_ARCHETYPE_LABELS[archetype] || "Локация").trim(),
+      subtitle: String(n.subtitle || "").trim(),
+      factionId,
+      stratum,
+      x,
+      y,
+      z,
+      rotationY,
+      scale,
+      inverted: Boolean(n.inverted),
+      threatLevel,
+      ruler: String(n.ruler || "").trim(),
+      lore: String(n.lore || "").trim(),
+      gmOnly: Boolean(n.gmOnly)
+    };
+    const glbFile = String(n.glbFile || "").trim();
+    if (glbFile) {
+      outNode.glbFile = glbFile;
+      if (Number.isFinite(Number(n.glbScale)) && Number(n.glbScale) > 0) outNode.glbScale = Number(n.glbScale);
+      if (Number.isFinite(Number(n.glbYOff))) outNode.glbYOff = Number(n.glbYOff);
+    }
+    nodes.push(outNode);
+  }
+  const links = [];
+  const linkIds = new Set();
+  for (const l of (Array.isArray(raw.links) ? raw.links : [])) {
+    if (!l || typeof l !== "object") continue;
+    const fromId = String(l.fromId || "").trim();
+    const toId = String(l.toId || "").trim();
+    if (!fromId || !toId || fromId === toId || !nodeIds.has(fromId) || !nodeIds.has(toId)) continue;
+    let id = String(l.id || makeDioramaId("dl")).trim();
+    if (!id || linkIds.has(id)) id = makeDioramaId("dl");
+    linkIds.add(id);
+    const type = COMMORRAGH_LINK_TYPES[l.type] ? l.type : "webway";
+    links.push({
+      id,
+      fromId,
+      toId,
+      type,
+      label: String(l.label || COMMORRAGH_LINK_TYPES[type].name).trim()
+    });
+  }
+  return {
+    id: String(raw.id || fallbackId || "diorama"),
+    title: String(raw.title || "Измерение Паутины").trim(),
+    subtitle: String(raw.subtitle || "").trim(),
+    hasRiver: Boolean(raw.hasRiver),
+    hasTraffic: raw.hasTraffic !== false,
+    skyMood,
+    nodes,
+    links
+  };
+}
+
+/** Глубокая изменяемая копия данных 3D-диорамы. */
+export function cloneDioramaData(raw, fallbackId = "diorama") {
+  return normalizeDioramaData(raw, fallbackId);
+}
+
+/** Разрешить 3D-диораму для узла Паутины (или Комморрага): сохранённая кастомная версия ГМа → иначе каноническая/процедурная. */
+export function resolveDioramaForWebwayNode(W, nodeOrNull) {
+  const key = dioramaKeyForNode(nodeOrNull);
+  const saved = W?.dioramas && typeof W.dioramas === "object" ? W.dioramas[key] : null;
+  if (saved && typeof saved === "object") {
+    return normalizeDioramaData(saved, key);
+  }
+  const base = nodeOrNull ? buildDioramaForWebwayNode(nodeOrNull) : COMMORRAGH_DATA;
+  return normalizeDioramaData(base, key);
+}
+
+/** Отфильтровать скрытые от игроков объекты диорамы (gmOnly) для вида игрока. */
+export function projectDioramaView(data, { isGM = true, asPlayer = false } = {}) {
+  if (!data) return null;
+  if (isGM && !asPlayer) return data;
+  const visNodes = (data.nodes || []).filter(n => !n.gmOnly);
+  const visIds = new Set(visNodes.map(n => n.id));
+  const visLinks = (data.links || []).filter(l => visIds.has(l.fromId) && visIds.has(l.toId));
+  return { ...data, nodes: visNodes, links: visLinks };
+}
+
+/** Дублировать объект внутри 3D-диорамы рядом с исходным. */
+export function duplicateDioramaNode(data, nodeId) {
+  if (!data?.nodes?.length || !nodeId) return null;
+  const src = data.nodes.find(n => n.id === nodeId);
+  if (!src) return null;
+  const usedIds = new Set(data.nodes.map(n => n.id));
+  let id = makeDioramaId("dn");
+  while (usedIds.has(id)) id = makeDioramaId("dn");
+  const copy = {
+    ...src,
+    id,
+    name: `${src.name} (копия)`,
+    x: Math.max(-86, Math.min(86, Math.round((src.x + 12) * 10) / 10)),
+    z: Math.max(-86, Math.min(86, Math.round((src.z + 10) * 10) / 10))
+  };
+  data.nodes.push(copy);
+  return copy;
 }

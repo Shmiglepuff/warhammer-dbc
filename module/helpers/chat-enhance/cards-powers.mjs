@@ -161,7 +161,10 @@ export function upgradeVeilCard(el) {
   const factors = [...el.querySelectorAll(".wv-chat-factors")];
   const totTxt = (totEl?.textContent || "0").trim();
   const totNum = Number(totTxt.replace(/[^\d-]/g, "")) || 0;
-  const kind = /wv-tier-3|wv-tier-4/.test(el.className) ? "fail" : (/wv-tier-2/.test(el.className) ? "warn" : "psy");
+  const cls = el.className || "";
+  const kind = /wv-tier-(?:3|4|torn|infernal)\b/i.test(cls)
+    ? "fail"
+    : (/wv-tier-(?:2|thin)\b/i.test(cls) ? "warn" : (/wv-tier-(?:sacred|dense)\b/i.test(cls) ? "ok" : "psy"));
 
   const hero = buildHeroBand({
     iconSrc: resolveChatIcon({ cat: "psy", title: "Завеса" }),
@@ -200,11 +203,15 @@ export function upgradeWarpCard(el) {
   const outTxt = (out?.textContent || "").replace(/\s+/g, " ").trim();
   const m = outTxt.match(/(\d+)\s*vs\s*Порог\s*([+-]?\d+)/i);
   const isOk = Boolean(out?.querySelector(".roll-success"));
-  const kind = isOk ? "ok" : "fail";
+  const isFail = Boolean(out?.querySelector(".roll-fail, .roll-failure"))
+    || /wv-tier-(?:3|4|torn|infernal)\b/i.test(el.className || "");
+  const isWarn = /wv-tier-(?:2|thin)\b/i.test(el.className || "");
+  const isFleet = el.classList.contains("sx-jump-card");
+  const kind = isOk ? "ok" : (isFail ? "fail" : (isWarn ? "warn" : (isFleet ? "info" : "psy")));
   const verdict = m ? parseRollVerdict({ outcomeText: outTxt, rollVal: m[1], targetVal: m[2], classes: isOk ? "is-ok" : "is-fail" }) : null;
 
   const hero = buildHeroBand({
-    iconSrc: resolveChatIcon({ cat: "psy", title }),
+    iconSrc: resolveChatIcon({ cat: isFleet ? "ship" : "psy", title }),
     title,
     ...(m ? dialPayloadFor(verdict, m[1]) : {}),
     kind

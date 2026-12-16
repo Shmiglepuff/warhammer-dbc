@@ -29,7 +29,7 @@ const RE_NIGHT = /ужас\s+сцен|приговор|повелител[а-я�
 const RE_FAITH = /очки\s+судьбы|очки\s+бесчестия|очки\s+боли|мёртвое\s+могущество|молитв|чудо\s+веры|отпущение|очищение|несгибаемый\s+дух|притязание\s+/i;
 const RE_SHIP = /прочност[а-яё]*\s+корабл|пустотн[а-яё]*\s+щит|макробатаре|торпедн|корабельн[а-яё]+\s+оруд/i;
 
-const LEADING_EMOJI_RE = /^(?:[\u2600-\u27BF\uFE0F\u200D]|[\uD83C-\uDBFF][\uDC00-\uDFFF]|[⚜✦⚡👁⚙☣⚔🛡📜🏳✨🔥💀🩸🌙]+|\s)+/u;
+const LEADING_EMOJI_RE = /^(?:[\u2600-\u27BF\uFE0F\u200D]|[\uD83C-\uDBFF][\uDC00-\uDFFF]|[⚜✦⚡👁⚙☣⚔🛡📜🏳✨🔥💀🩸🌙⟁◎◈]+|\s)+/u;
 const STOCK_TOKEN_RE = /(?:^|\/)(?:icons\/svg\/|mystery-man|steve\.svg)/i;
 
 export function cleanTitle(raw) {
@@ -220,12 +220,12 @@ export function classifyChatContent({ html = "", text = "", classes = [] } = {})
   } else if (/wh-ico-cog|data-is-anima|data-tech-id/i.test(h) || RE_TECH.test(t)) {
     cat = "tech";
     tone = /is-fail|is-fumble/i.test(h) ? "fail" : (/is-ok|is-crit/i.test(h) ? "ok" : "warn");
-  } else if (/wh-path-card|wh-poss-card|wh-veil-chat|wh-warp-card/i.test(h)) {
-    cat = "psy";
-    if (/\blost\b|\bbad\b|roll-fail|wv-tier-3|wv-tier-4|провал/i.test(h + " " + t)) tone = "fail";
-    else if (/wv-tier-2/i.test(h)) tone = "warn";
-    else if (/\bok\b|roll-success|успех/i.test(h + " " + t)) tone = "ok";
-    else tone = "psy";
+  } else if (/wh-path-card|wh-poss-card|wh-veil-chat|wh-warp-card|wh-webway-card/i.test(h)) {
+    cat = /sx-jump-card/i.test(h) ? "ship" : "psy";
+    if (/\blost\b|\bbad\b|roll-fail|wv-tier-(?:3|4|torn|infernal)\b|провал/i.test(h + " " + t)) tone = "fail";
+    else if (/wv-tier-(?:2|thin)\b/i.test(h)) tone = "warn";
+    else if (/\bok\b|roll-success|wv-tier-(?:sacred|dense)\b|успех/i.test(h + " " + t)) tone = "ok";
+    else tone = /sx-jump-card|wh-webway-card/i.test(h) ? "info" : "psy";
   } else if (/wh-tarot-reading/i.test(h)) {
     cat = "faith";
     tone = "warn";

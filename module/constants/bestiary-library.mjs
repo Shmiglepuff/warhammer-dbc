@@ -2881,7 +2881,7 @@ BESTIARY_LIBRARY.push(
   {
     name: "Призрачный Воин (Призыв)", folderParent: "Аэльдари", folder: "Призванные духи", img: "icons/svg/aura.svg",
     system: {
-      race: "azuriane", alignment: "loyalist", size: 0,
+      race: "azuriane", alignment: "", size: 0,
       characteristics: CH({ ws:45, bs:45, s:45, t:50, ag:35, int:20, per:35, wp:40, fel:10, inf:0 }),
       wounds: { value: 24, max: 24, critical: 0, firstAidUsed: false }, fate: { value: 0, max: 0 },
       skills: SK({ awareness:"trained", dodge:"knows", parry:"trained" }),
@@ -2899,7 +2899,7 @@ BESTIARY_LIBRARY.push(
   {
     name: "Духовный Воин (Призыв)", folderParent: "Аэльдари", folder: "Призванные духи", img: "icons/svg/aura.svg",
     system: {
-      race: "azuriane", alignment: "loyalist", size: 1,
+      race: "azuriane", alignment: "", size: 1,
       characteristics: CH({ ws:55, bs:50, s:55, t:60, ag:40, int:25, per:40, wp:50, fel:15, inf:0 }),
       wounds: { value: 36, max: 36, critical: 0, firstAidUsed: false }, fate: { value: 0, max: 0 },
       skills: SK({ awareness:"veteran", dodge:"trained", parry:"veteran" }),
@@ -2919,7 +2919,7 @@ BESTIARY_LIBRARY.push(
   {
     name: "Лесной Дух (Призыв)", folderParent: "Аэльдари", folder: "Призванные духи", img: "icons/svg/aura.svg",
     system: {
-      race: "exodite", alignment: "loyalist", size: 0,
+      race: "exodite", alignment: "", size: 0,
       characteristics: CH({ ws:45, bs:35, s:45, t:45, ag:50, int:30, per:50, wp:45, fel:25, inf:0 }),
       wounds: { value: 22, max: 22, critical: 0, firstAidUsed: false }, fate: { value: 0, max: 0 },
       skills: SK({ acrobatics:"trained", awareness:"veteran", dodge:"veteran", stealth:"veteran" }),
@@ -2937,7 +2937,7 @@ BESTIARY_LIBRARY.push(
   {
     name: "Древолюд / Treeman (Великий Дух)", folderParent: "Аэльдари", folder: "Призванные духи", img: "icons/svg/aura.svg",
     system: {
-      race: "exodite", alignment: "loyalist", size: 3,
+      race: "exodite", alignment: "", size: 3,
       characteristics: CH({ ws:60, bs:35, s:75, t:75, ag:35, int:40, per:55, wp:65, fel:35, inf:0 }),
       wounds: { value: 65, max: 65, critical: 0, firstAidUsed: false }, fate: { value: 1, max: 1 },
       skills: SK({ athletics:"veteran", awareness:"veteran", intimidate:"veteran", parry:"trained", stealth:"trained" }),

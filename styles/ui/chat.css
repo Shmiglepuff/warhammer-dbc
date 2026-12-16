@@ -358,47 +358,47 @@
   border-radius: var(--u-r, 3px);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.48);
 }
-#chat-log .message:not(.wh-vx-msg) .message-header,
+:is(#chat .chat-log, #chat-log) .message:not(.wh-vx-msg) .message-header,
 :is(.chat-popout, #chat-popout) .message:not(.wh-vx-msg) .message-header {
   color: var(--rt-muted, var(--u-dim, var(--c-8fe8b0)));
   border-bottom: 1px solid var(--rt-line, rgba(var(--cr-2f9e6a), 0.4));
 }
 /* Текст сообщения и имя отправителя — только для не-vox карточек (.wh-vx-msg оформлен в cog-chat-vox.css). */
-#chat-log .message:not(.wh-vx-msg) .message-content,
-#chat-log .message:not(.wh-vx-msg) .message-content p,
-#chat-log .message:not(.wh-vx-msg) .message-content span:not([class*="roll-"]):not([class*="dmg-"]):not([class*="cc-"]),
+:is(#chat .chat-log, #chat-log) .message:not(.wh-vx-msg) .message-content,
+:is(#chat .chat-log, #chat-log) .message:not(.wh-vx-msg) .message-content p,
+:is(#chat .chat-log, #chat-log) .message:not(.wh-vx-msg) .message-content span:not([class*="roll-"]):not([class*="dmg-"]):not([class*="cc-"]),
 #chat-notifications .message:not(.wh-vx-msg) .message-content,
 :is(.chat-popout, #chat-popout) .message:not(.wh-vx-msg) .message-content { color: var(--rt-bone, var(--u-text, var(--c-d8ffe8))) !important; }
-#chat-log .message:not(.wh-vx-msg) .message-sender,
-#chat-log .message:not(.wh-vx-msg) h4.message-sender,
+:is(#chat .chat-log, #chat-log) .message:not(.wh-vx-msg) .message-sender,
+:is(#chat .chat-log, #chat-log) .message:not(.wh-vx-msg) h4.message-sender,
 #chat-notifications .message:not(.wh-vx-msg) .message-sender,
 :is(.chat-popout, #chat-popout) .message:not(.wh-vx-msg) .message-sender { color: var(--rt-title, var(--u-text, var(--c-b8ffd8))) !important; }
-#chat-log .message:not(.wh-vx-msg) .message-metadata,
-#chat-log .message:not(.wh-vx-msg) .whisper-to,
+:is(#chat .chat-log, #chat-log) .message:not(.wh-vx-msg) .message-metadata,
+:is(#chat .chat-log, #chat-log) .message:not(.wh-vx-msg) .whisper-to,
 :is(.chat-popout, #chat-popout) .message:not(.wh-vx-msg) .message-metadata,
 :is(.chat-popout, #chat-popout) .message:not(.wh-vx-msg) .whisper-to { color: var(--rt-muted, var(--u-dim, var(--c-5fb588))); }
-#chat-log .message a.content-link,
-#chat-log .message a.inline-roll,
+:is(#chat .chat-log, #chat-log) .message a.content-link,
+:is(#chat .chat-log, #chat-log) .message a.inline-roll,
 :is(.chat-popout, #chat-popout) .message a.content-link,
 :is(.chat-popout, #chat-popout) .message a.inline-roll {
   background: var(--rt-plate, var(--u-bg2, var(--c-0e3a26)));
   color: var(--rt-title, var(--u-text, var(--c-cfffe6)));
   border: 1px solid var(--rt-line, var(--u-hi, var(--c-2f9e6a)));
 }
-#chat-log .message a.content-link i,
-#chat-log .message a.inline-roll i,
+:is(#chat .chat-log, #chat-log) .message a.content-link i,
+:is(#chat .chat-log, #chat-log) .message a.inline-roll i,
 :is(.chat-popout, #chat-popout) .message a.content-link i,
 :is(.chat-popout, #chat-popout) .message a.inline-roll i { color: var(--hw-crt, var(--u-acc, var(--c-4dffa6))); }
-#chat-log .message .dice-roll .dice-total,
+:is(#chat .chat-log, #chat-log) .message .dice-roll .dice-total,
 :is(.chat-popout, #chat-popout) .message .dice-roll .dice-total {
   background: var(--rt-plate, var(--u-bg2, var(--c-0e3a26)));
   color: var(--rt-title, var(--u-text, var(--c-e8fff2)));
   border: 1px solid var(--rt-line, var(--u-hi, var(--c-2f9e6a)));
   font-variant-numeric: tabular-nums;
 }
-#chat-log .message .dice-formula,
-#chat-log .message .dice-tooltip,
-#chat-log .message .dice-tooltip .dice,
+:is(#chat .chat-log, #chat-log) .message .dice-formula,
+:is(#chat .chat-log, #chat-log) .message .dice-tooltip,
+:is(#chat .chat-log, #chat-log) .message .dice-tooltip .dice,
 :is(.chat-popout, #chat-popout) .message .dice-formula,
 :is(.chat-popout, #chat-popout) .message .dice-tooltip {
   background: var(--rt-well, var(--u-bg, var(--c-0c2418)));
@@ -408,38 +408,38 @@
 
 /* Широкая сеть: текст любых элементов броска в чате (в т.ч. блайнд «???/?»),
    без привязки к классу-предку — разметка v13 могла отличаться. */
-#chat-log .message:not(.wh-vx-msg) .dice-formula, #chat-log .message:not(.wh-vx-msg) .dice-total, #chat-log .message:not(.wh-vx-msg) .dice-result,
-#chat-log .message:not(.wh-vx-msg) .part-formula, #chat-log .message:not(.wh-vx-msg) .part-total, #chat-log .message:not(.wh-vx-msg) .dice-tooltip,
-#chat-log .message:not(.wh-vx-msg) .dice-tooltip .dice, #chat-log .message:not(.wh-vx-msg) .dice-tooltip .roll,
+:is(#chat .chat-log, #chat-log) .message:not(.wh-vx-msg) .dice-formula, :is(#chat .chat-log, #chat-log) .message:not(.wh-vx-msg) .dice-total, :is(#chat .chat-log, #chat-log) .message:not(.wh-vx-msg) .dice-result,
+:is(#chat .chat-log, #chat-log) .message:not(.wh-vx-msg) .part-formula, :is(#chat .chat-log, #chat-log) .message:not(.wh-vx-msg) .part-total, :is(#chat .chat-log, #chat-log) .message:not(.wh-vx-msg) .dice-tooltip,
+:is(#chat .chat-log, #chat-log) .message:not(.wh-vx-msg) .dice-tooltip .dice, :is(#chat .chat-log, #chat-log) .message:not(.wh-vx-msg) .dice-tooltip .roll,
 #chat-notifications .message:not(.wh-vx-msg) .dice-formula, #chat-notifications .message:not(.wh-vx-msg) .dice-total,
 :is(.chat-popout, #chat-popout) .message:not(.wh-vx-msg) .dice-formula, :is(.chat-popout, #chat-popout) .message:not(.wh-vx-msg) .dice-total {
   color: var(--rt-title, var(--u-text, var(--c-eafff4))) !important;
   font-variant-numeric: tabular-nums;
 }
-#chat-log .message:not(.wh-vx-msg) .dice-formula, #chat-log .message:not(.wh-vx-msg) .dice-total,
+:is(#chat .chat-log, #chat-log) .message:not(.wh-vx-msg) .dice-formula, :is(#chat .chat-log, #chat-log) .message:not(.wh-vx-msg) .dice-total,
 #chat-notifications .message:not(.wh-vx-msg) .dice-formula, #chat-notifications .message:not(.wh-vx-msg) .dice-total,
 :is(.chat-popout, #chat-popout) .message:not(.wh-vx-msg) .dice-formula, :is(.chat-popout, #chat-popout) .message:not(.wh-vx-msg) .dice-total {
   background: var(--rt-well, var(--u-bg2, var(--c-0e2a1c))) !important;
   border: 1px solid var(--rt-line, var(--u-line, var(--c-2f9e6a))) !important;
 }
 /* Катч-олл: любой текст внутри блока броска (не-vox) — светлый. */
-#chat-log .message:not(.wh-vx-msg) .dice-roll, #chat-log .message:not(.wh-vx-msg) .dice-roll *,
+:is(#chat .chat-log, #chat-log) .message:not(.wh-vx-msg) .dice-roll, :is(#chat .chat-log, #chat-log) .message:not(.wh-vx-msg) .dice-roll *,
 #chat-notifications .message:not(.wh-vx-msg) .dice-roll, #chat-notifications .message:not(.wh-vx-msg) .dice-roll *,
 :is(.chat-popout, #chat-popout) .message:not(.wh-vx-msg) .dice-roll, :is(.chat-popout, #chat-popout) .message:not(.wh-vx-msg) .dice-roll * {
   color: var(--rt-title, var(--u-text, var(--c-eafff4))) !important;
 }
-/* Шёпот/блайнд-сообщения Foundry приглушает прозрачностью — возвращаем полную. */
-#chat-log .chat-message.whisper, #chat-log .message.whisper,
-#chat-log .chat-message.whisper *, #chat-log .message.whisper *,
-#chat-log .chat-message.blind, #chat-log .message.blind,
-#chat-log .chat-message.blind *, #chat-log .message.blind *,
+/* Шёпот/блайнд-сообщения Foundry приглушает прозрачностью — возвращаем полную на корне карточки (не затирая disabled-кнопки внутри). */
+:is(#chat .chat-log, #chat-log, #chat-popout .chat-log) .chat-message.whisper,
+:is(#chat .chat-log, #chat-log, #chat-popout .chat-log) .message.whisper,
+:is(#chat .chat-log, #chat-log, #chat-popout .chat-log) .chat-message.blind,
+:is(#chat .chat-log, #chat-log, #chat-popout .chat-log) .message.blind,
 .chat-message.whisper, .chat-message.blind {
   opacity: 1 !important;
 }
-#chat-log .chat-message.whisper:not(.wh-vx-msg) .dice-formula, #chat-log .message.whisper:not(.wh-vx-msg) .dice-formula,
-#chat-log .chat-message.whisper:not(.wh-vx-msg) .dice-total,   #chat-log .message.whisper:not(.wh-vx-msg) .dice-total,
-#chat-log .chat-message.blind:not(.wh-vx-msg) .dice-formula,   #chat-log .message.blind:not(.wh-vx-msg) .dice-formula,
-#chat-log .chat-message.blind:not(.wh-vx-msg) .dice-total,     #chat-log .message.blind:not(.wh-vx-msg) .dice-total {
+:is(#chat .chat-log, #chat-log) .chat-message.whisper:not(.wh-vx-msg) .dice-formula, :is(#chat .chat-log, #chat-log) .message.whisper:not(.wh-vx-msg) .dice-formula,
+:is(#chat .chat-log, #chat-log) .chat-message.whisper:not(.wh-vx-msg) .dice-total,   :is(#chat .chat-log, #chat-log) .message.whisper:not(.wh-vx-msg) .dice-total,
+:is(#chat .chat-log, #chat-log) .chat-message.blind:not(.wh-vx-msg) .dice-formula,   :is(#chat .chat-log, #chat-log) .message.blind:not(.wh-vx-msg) .dice-formula,
+:is(#chat .chat-log, #chat-log) .chat-message.blind:not(.wh-vx-msg) .dice-total,     :is(#chat .chat-log, #chat-log) .message.blind:not(.wh-vx-msg) .dice-total {
   color: var(--rt-title, var(--u-text, var(--c-eafff4))) !important;
   background: var(--rt-well, var(--u-bg2, var(--c-0e2a1c))) !important;
   border: 1px solid var(--rt-line, var(--u-line, var(--c-2f9e6a))) !important;

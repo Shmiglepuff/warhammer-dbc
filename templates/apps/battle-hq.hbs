@@ -3,9 +3,9 @@
     <div class="bhq-title"><i class="fa-solid fa-chess-rook"></i> ШТАБ МАСШТАБНЫХ БИТВ <small>Книга Битв · Стратегический раунд = 4 часа</small></div>
     <nav class="bhq-tabs">
       <button type="button" class="bhq-tab {{#if isRoster}}active{{/if}}" data-bhq-tab="roster">Формирования ({{roster.length}})</button>
-      <button type="button" class="bhq-tab {{#if isClash}}active{{/if}}" data-bhq-tab="clash">⚔️ Столкновение</button>
-      <button type="button" class="bhq-tab {{#if isOrders}}active{{/if}}" data-bhq-tab="orders">📜 Приказы (12)</button>
-      <button type="button" class="bhq-tab {{#if isEvents}}active{{/if}}" data-bhq-tab="events">⚡ Ключевые события (9)</button>
+      <button type="button" class="bhq-tab {{#if isClash}}active{{/if}}" data-bhq-tab="clash"><i class="fa-solid fa-crosshairs" aria-hidden="true"></i> Столкновение</button>
+      <button type="button" class="bhq-tab {{#if isOrders}}active{{/if}}" data-bhq-tab="orders"><i class="fa-solid fa-scroll" aria-hidden="true"></i> Приказы (12)</button>
+      <button type="button" class="bhq-tab {{#if isEvents}}active{{/if}}" data-bhq-tab="events"><i class="fa-solid fa-bolt" aria-hidden="true"></i> Ключевые события (9)</button>
     </nav>
   </header>
 
@@ -63,9 +63,9 @@
             <small>{{f.unitLabel}} · {{#if (eq f.side "ally")}}Союзники{{else}}Враги{{/if}} · Приказ: {{f.orderLabel}}</small>
           </div>
           <div class="bhq-card-acts">
-            <button type="button" class="bhq-btn" data-init-id="{{f.id}}" data-tooltip="Бросить инициативу (1d10+{{f.initBonus}})">⚡ Иниц.</button>
-            <button type="button" class="bhq-btn" data-dig-id="{{f.id}}" data-tooltip="Окопаться (+10/+5 или +1d10 танкам)">🛡️ Окоп</button>
-            <button type="button" class="bhq-btn" data-morale-id="{{f.id}}" data-tooltip="Тест Боевого духа">🏳️ Дух</button>
+            <button type="button" class="bhq-btn" data-init-id="{{f.id}}" data-tooltip="Бросить инициативу (1d10+{{f.initBonus}})"><i class="fa-solid fa-bolt" aria-hidden="true"></i> Иниц.</button>
+            <button type="button" class="bhq-btn" data-dig-id="{{f.id}}" data-tooltip="Окопаться (+10/+5 или +1d10 танкам)"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Окоп</button>
+            <button type="button" class="bhq-btn" data-morale-id="{{f.id}}" data-tooltip="Тест Боевого духа"><i class="fa-solid fa-flag" aria-hidden="true"></i> Дух</button>
             {{#if ../isGM}}<button type="button" class="bhq-btn danger" data-del-id="{{f.id}}" data-tooltip="Удалить">✕</button>{{/if}}
           </div>
         </div>
@@ -107,8 +107,8 @@
         <label><span>Орбитальный удар (вместо атакующего)</span>
           <select data-c-field="orbital">
             <option value="" {{#unless clash.orbital}}selected{{/unless}}>— Обычный бой формирований —</option>
-            <option value="macro" {{#if (eq clash.orbital "macro")}}selected{{/if}}>💥 Орбитальная Макробатарея (40+5d10)</option>
-            <option value="lance" {{#if (eq clash.orbital "lance")}}selected{{/if}}>☄️ Орбитальный Лэнс (75+5d10)</option>
+            <option value="macro" {{#if (eq clash.orbital "macro")}}selected{{/if}}>Орбитальная Макробатарея (40+5d10)</option>
+            <option value="lance" {{#if (eq clash.orbital "lance")}}selected{{/if}}>Орбитальный Лэнс (75+5d10)</option>
           </select>
         </label>
         <label><span>Ландшафт обороняющегося</span>

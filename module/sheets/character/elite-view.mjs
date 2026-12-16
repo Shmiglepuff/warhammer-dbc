@@ -334,7 +334,7 @@ export function eliteDossier(record, talents = [], actor = null, reqOpts = {}) {
       <div class="ep-price"><small>Базовая цена</small><b>${cost || "—"}</b><span>${cost ? "XP" : "по решению ГМ"}</span></div>
     </div>
     <div class="ep-dossier-scroll">
-      <div class="ep-status ${stateCls}"><span class="ep-status-seal">${stateCls === "ok" || stateCls === "current" ? "◆" : "!"}</span><div><b>${esc(stateLabel)}</b><p>${esc(statusNote)}</p>
+      <div class="ep-status ${stateCls}"><span class="ep-status-seal"><i>${stateCls === "ok" || stateCls === "current" ? "◆" : "!"}</i></span><div><b>${esc(stateLabel)}</b><p>${esc(statusNote)}</p>
         ${missing.length ? `<div class="ep-missing">${missing.map(r => `<span><b>${esc(r.text)}</b>${r.have ? `<em>сейчас: ${esc(r.have)}</em>` : ""}</span>`).join("")}</div>` : ""}</div></div>
       ${section("Требования и соответствие", reqRows.length || null, requirements, "ep-requirements")}
       ${gifts.length ? section("Дары при Становлении", null, `<div class="ep-gifts">${gifts.join("")}</div>`) : ""}

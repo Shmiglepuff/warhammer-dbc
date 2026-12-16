@@ -179,7 +179,10 @@
   padding: 4px 10px;
   border: 5px solid transparent;
   border-radius: 0;
-  border-image: url("../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 28 18 28 fill / 5px 8px stretch;
+  border-image-source: var(--cs-tab-idle-url, url("../assets/rogue-trader/sheet/cs-tab-idle.webp"));
+  border-image-slice: 18 28 18 28 fill;
+  border-image-width: 5px 8px;
+  border-image-repeat: stretch;
   background: transparent;
   color: var(--wda-muted);
   font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
@@ -197,7 +200,7 @@
 }
 
 .wda-tab.is-active {
-  border-image-source: url("../assets/rogue-trader/sheet/cs-tab-active.webp");
+  border-image-source: var(--cs-tab-active-url, url("../assets/rogue-trader/sheet/cs-tab-active.webp"));
   color: #ffffff;
   text-shadow: 0 1px 4px #000000;
   filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 6px var(--cs-glow, rgba(91, 240, 168, 0.36)));
@@ -1666,26 +1669,27 @@ body.wh-select-skin select.wh-sel-open {
 
 .wh-sel-popup.wh-theme-aeldari {
   border-radius: 2px;
-  background-color: var(--cs-bg-0, #050e11);
+  background-color: var(--cs-bg-0, #050b17);
   background-image:
-    radial-gradient(ellipse at 50% 0%, rgba(92, 242, 222, 0.12), transparent 62%),
-    linear-gradient(180deg, var(--cs-bg-1, #0b1c22), var(--cs-bg-0, #050e11));
+    radial-gradient(ellipse at 50% 0%, rgba(72, 220, 224, 0.13), transparent 62%),
+    linear-gradient(180deg, var(--cs-bg-1, #0c1930), var(--cs-bg-0, #050b17));
 }
 
 .wh-sel-popup.wh-theme-drukhari {
   border-radius: 1px;
-  background-color: var(--cs-bg-0, #050a09);
+  background-color: var(--cs-bg-0, #06040b);
   background-image:
-    radial-gradient(ellipse at 50% 0%, rgba(59, 224, 149, 0.12), transparent 62%),
-    linear-gradient(180deg, var(--cs-bg-1, #0b1513), var(--cs-bg-0, #050a09));
+    radial-gradient(ellipse at 50% 0%, rgba(150, 238, 38, 0.11), transparent 62%),
+    radial-gradient(ellipse at 85% 100%, rgba(157, 80, 255, 0.12), transparent 60%),
+    linear-gradient(180deg, var(--cs-bg-1, #110b20), var(--cs-bg-0, #06040b));
 }
 
 .wh-sel-popup.wh-theme-haemonculi {
   border-radius: 1px;
   background-color: var(--cs-bg-0, #070507);
   background-image:
-    radial-gradient(ellipse at 50% 0%, rgba(217, 43, 70, 0.14), transparent 62%),
-    linear-gradient(180deg, var(--cs-bg-1, #120b0e), var(--cs-bg-0, #070507));
+    radial-gradient(ellipse at 50% 0%, rgba(220, 42, 77, 0.15), transparent 62%),
+    linear-gradient(180deg, var(--cs-bg-1, #15090d), var(--cs-bg-0, #070507));
 }
 
 .wh-sel-popup .wh-sel-list {

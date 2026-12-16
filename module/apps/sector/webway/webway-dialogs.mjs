@@ -14,6 +14,11 @@ import {
   WEBWAY_SCALE_PRESETS, scanSectorGateCandidates, generateWebwayNetwork
 } from "./webway-generator.mjs";
 import { makeWebwayId, isVaultOfThousandPaths, VAULT_OF_THOUSAND_PATHS_NAME } from "./webway-model.mjs";
+import { COMMORRAGH_STRATA } from "./webway-diorama-data.mjs";
+import {
+  DIORAMA_BIOME_PRESETS, DIORAMA_LAYOUTS, DIORAMA_SCALE_PRESETS,
+  inferDioramaPresetForNode, generateDioramaLayout
+} from "./webway-diorama-generator.mjs";
 
 /**
  * Безопасное слияние двух сетей Паутины без коллизий ID.
@@ -80,15 +85,24 @@ export function mergeWebwayNetworks(base, incoming) {
     usedZ.add(id);
     return { ...z, id };
   });
+  const mergedDioramas = { ...(base.dioramas && typeof base.dioramas === "object" ? base.dioramas : {}) };
+  if (incoming.dioramas && typeof incoming.dioramas === "object") {
+    for (const [dk, dv] of Object.entries(incoming.dioramas)) {
+      if (!dk || !dv || typeof dv !== "object") continue;
+      const mappedKey = dk === "commorragh" ? "commorragh" : (nMap.get(dk) || dk);
+      if (!mergedDioramas[mappedKey]) mergedDioramas[mappedKey] = { ...dv, id: mappedKey };
+    }
+  }
   return {
     ...base,
     nodes: [...(base.nodes || []), ...newNodes],
     edges: [...(base.edges || []), ...newEdges],
-    zones: [...(base.zones || []), ...newZones]
+    zones: [...(base.zones || []), ...newZones],
+    dioramas: mergedDioramas
   };
 }
 
-const WW_DLG_OPT = { width: 640, classes: ["wh-dialog", "ww-dialog-wrap"] };
+const WW_DLG_OPT = { width: 700, classes: ["warhammer-dbc", "wh-dialog", "wh-sx-dlg", "ww-dialog-wrap"] };
 
 /** Открыть диалог полного процедурного генератора Паутины. */
 export function openWebwayGeneratorDialog({ ctx, currentWebway, onGenerated }) {
@@ -324,7 +338,7 @@ export function openSpecialTerritoryDialog({ initialArchetype = "", onCreate }) 
       html.find("#ww-sp-arch").on("change", reroll);
       html.find("#ww-sp-reroll").on("click", reroll);
     }
-  }, { width: 580, classes: ["wh-dialog", "ww-dialog-wrap"] }).render(true);
+  }, { width: 580, classes: ["warhammer-dbc", "wh-dialog", "ww-dialog-wrap"] }).render(true);
 }
 
 /**
@@ -426,7 +440,7 @@ export function openCreateSectorGateDialog({ node, ctx, onCreated }) {
       cancel: { label: "Отмена" }
     },
     default: "create"
-  }, { width: 500, classes: ["wh-dialog", "ww-dialog-wrap"] }).render(true);
+  }, { width: 500, classes: ["warhammer-dbc", "wh-dialog", "ww-dialog-wrap"] }).render(true);
 }
 
 /**
@@ -498,17 +512,16 @@ export async function generatePocketStarSystem({ node, sectorName = "Паути�
   return actor;
 }
 
-/** Опубликовать золотисто-белую карточку разведки / Особой территории в чат Foundry. */
+/** Опубликовать карточку разведки / Особой территории Паутины в чат Foundry (единый стиль Reliquary). */
 export async function postWebwayChatCard({ title, subtitle = "Паутина Древних", badges = [], lines = [], whisperGM = false }) {
   const badgesHtml = badges.length
-    ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin:6px 0">${badges.map(b => `<span style="padding:2px 7px;border-radius:999px;background:#fbf2d8;border:1px solid rgba(176,134,48,0.45);color:#4f3812;font-size:10.5px;font-weight:700">${esc(b)}</span>`).join("")}</div>`
+    ? `<div class="wh-webway-badges">${badges.map(b => `<span class="wh-webway-badge">${esc(b)}</span>`).join("")}</div>`
     : "";
-  const bodyHtml = lines.map(l => `<p style="margin:4px 0;font-size:12px;color:#2e200b;line-height:1.45">${l}</p>`).join("");
-  const html = `<div style="background:linear-gradient(180deg,#fcf8ec 0%,#efe3c4 100%);border:1px solid #b88a2c;border-left:4px solid #c8962e;border-radius:10px 2px 10px 2px;padding:10px 12px;color:#281e10">
-    <div style="font-size:10px;text-transform:uppercase;letter-spacing:.12em;color:#7a5c24;font-weight:700">${esc(subtitle)}</div>
-    <div style="font-family:'WH Cormorant SC',Georgia,serif;font-size:16px;font-weight:700;color:#241807;margin-top:2px">${esc(title)}</div>
+  const bodyHtml = lines.map(l => `<p class="wh-webway-line">${l}</p>`).join("");
+  const html = `<div class="wh-roll-result wh-webway-card">
+    <div class="roll-header" data-subtitle="${esc(subtitle)}">${esc(title)}</div>
     ${badgesHtml}
-    ${bodyHtml}
+    ${bodyHtml ? `<div class="wh-webway-body">${bodyHtml}</div>` : ""}
   </div>`;
   const data = { content: html, speaker: { alias: "Атлас Паутины" } };
   if (whisperGM) {
@@ -516,4 +529,188 @@ export async function postWebwayChatCard({ title, subtitle = "Паутина Д�
     if (gmIds.length) data.whisper = gmIds;
   }
   await ChatMessage.create(data);
+}
+
+/**
+ * Открыть диалог «Генератор-Строитель узла / хаба Паутины» (Уровень 2).
+ * Позволяет сгенерировать внутреннее 3D-измерение заново или достроить новый район к текущему.
+ */
+export function openDioramaGeneratorDialog({ node = null, currentData = null, onGenerated }) {
+  const preset = inferDioramaPresetForNode(node);
+  const initBiome = preset.biome || "aeldari_sanctum";
+  const initLayout = preset.layout || "citadel_tiers";
+  const initScale = preset.scale || "hub";
+  const initBiomeObj = DIORAMA_BIOME_PRESETS[initBiome] || DIORAMA_BIOME_PRESETS.aeldari_sanctum;
+  const initSeed = `dio-${Math.floor(10000 + Math.random() * 89999)}`;
+  const hasExisting = Boolean(currentData?.nodes?.length);
+
+  const strataChecks = COMMORRAGH_STRATA.map(s => `
+    <label class="ww-chk">
+      <input type="checkbox" class="ww-dio-stratum" value="${esc(s.id)}" checked/>
+      <span><i class="ww-dot" style="background:${esc(s.color)}"></i> ${esc(s.short)} <small style="opacity:.7">(${s.elevationY})</small></span>
+    </label>`).join("");
+
+  const content = `<div class="ww-gen-dlg">
+    <h4><i class="fa-solid fa-cubes"></i> Архитектура и планировка узла</h4>
+    <div class="ww-gen-grid two">
+      <label>Название измерения
+        <input type="text" id="ww-dio-title" value="${esc(currentData?.title || preset.title || "Узел Паутины")}"/>
+      </label>
+      <label>Архитектурный биом
+        <select id="ww-dio-biome">
+          ${Object.values(DIORAMA_BIOME_PRESETS).map(b => `<option value="${esc(b.key)}" ${b.key === initBiome ? "selected" : ""}>${esc(b.label)}</option>`).join("")}
+        </select>
+      </label>
+    </div>
+
+    <div class="ww-gen-grid">
+      <label>3D-планировка
+        <select id="ww-dio-layout">
+          ${Object.values(DIORAMA_LAYOUTS).map(l => `<option value="${esc(l.key)}" ${l.key === initLayout ? "selected" : ""}>${esc(l.label)}</option>`).join("")}
+        </select>
+      </label>
+      <label>Масштаб застройки
+        <select id="ww-dio-scale">
+          ${Object.values(DIORAMA_SCALE_PRESETS).map(s => `<option value="${esc(s.key)}" ${s.key === initScale ? "selected" : ""}>${esc(s.label)}</option>`).join("")}
+        </select>
+      </label>
+      <label>Точное число (4–36)
+        <input type="number" id="ww-dio-exact" min="4" max="36" step="1" value="${initScale === "outpost" ? 7 : (initScale === "citadel" ? 19 : 13)}" ${initScale === "custom" ? "" : "disabled"}/>
+      </label>
+    </div>
+
+    <div class="ww-gen-grid">
+      <label>Плотность мостов
+        <select id="ww-dio-links">
+          <option value="sparse">Редкие (изолированные)</option>
+          <option value="balanced" selected>Сбалансированные</option>
+          <option value="dense">Плотная сеть виадуков</option>
+        </select>
+      </label>
+      <label>Базовая угроза (1–5)
+        <select id="ww-dio-threat">
+          ${[1, 2, 3, 4, 5].map(v => `<option value="${v}" ${v === (initBiome === "warp_breach" ? 5 : initBiome === "drukhari_subrealm" ? 4 : 3) ? "selected" : ""}>${"★".repeat(v)} (${v})</option>`).join("")}
+        </select>
+      </label>
+      <label>Скрыто от игроков (ГМ, %)
+        <input type="number" id="ww-dio-secret" min="0" max="50" step="5" value="10"/>
+      </label>
+    </div>
+
+    <div class="ww-gen-grid two">
+      <label>Зерно генерации (Seed)
+        <div class="ww-seed-row">
+          <input type="text" id="ww-dio-seed" value="${esc(initSeed)}"/>
+          <button type="button" class="ww-sp-reroll" id="ww-dio-seed-btn" data-tooltip="Случайное зерно"><i class="fa-solid fa-dice"></i></button>
+        </div>
+      </label>
+      <div class="ww-env-chks">
+        <label class="ww-chk"><input type="checkbox" id="ww-dio-river" ${initBiomeObj.hasRiver ? "checked" : ""}/><span>Кислотная река внизу</span></label>
+        <label class="ww-chk"><input type="checkbox" id="ww-dio-traffic" ${initBiomeObj.hasTraffic ? "checked" : ""}/><span>Воздушный трафик</span></label>
+      </div>
+    </div>
+
+    <h4><i class="fa-solid fa-chess-rook"></i> Гарантированные постройки</h4>
+    <div class="ww-chk-grid">
+      <label class="ww-chk"><input type="checkbox" id="ww-dio-gate" checked/><span>Врата Паутины / Вход</span></label>
+      <label class="ww-chk"><input type="checkbox" id="ww-dio-port" checked/><span>Космопорт / Причал</span></label>
+      <label class="ww-chk"><input type="checkbox" id="ww-dio-land" checked/><span>Главная святыня / Арена</span></label>
+      <label class="ww-chk"><input type="checkbox" id="ww-dio-sun" ${initScale !== "outpost" || initBiome === "drukhari_subrealm" ? "checked" : ""}/><span>Светило / Пленённое Солнце</span></label>
+      <label class="ww-chk"><input type="checkbox" id="ww-dio-under" ${initBiome === "drukhari_subrealm" || initScale === "citadel" ? "checked" : ""}/><span>Ковен / Подбрюшье / Своды</span></label>
+      <label class="ww-chk"><input type="checkbox" id="ww-dio-breach" ${initBiome === "warp_breach" || initBiome === "drukhari_subrealm" ? "checked" : ""}/><span>Разлом / Печать в Бездне</span></label>
+    </div>
+
+    <h4><i class="fa-solid fa-layer-group"></i> Активные вертикальные ярусы</h4>
+    <div class="ww-chk-grid three">${strataChecks}</div>
+  </div>`;
+
+  const collectOpts = html => {
+    const q = sel => html.querySelector(sel);
+    const strata = [...html.querySelectorAll(".ww-dio-stratum:checked")].map(el => el.value);
+    const biome = q("#ww-dio-biome")?.value || initBiome;
+    const scale = q("#ww-dio-scale")?.value || initScale;
+    const exactCount = Number(q("#ww-dio-exact")?.value) || 12;
+    return {
+      id: currentData?.id || node?.id || "diorama",
+      title: q("#ww-dio-title")?.value?.trim() || preset.title,
+      biome,
+      layout: q("#ww-dio-layout")?.value || initLayout,
+      scale,
+      exactCount,
+      seed: q("#ww-dio-seed")?.value?.trim() || initSeed,
+      strata: strata.length ? strata : COMMORRAGH_STRATA.map(s => s.id),
+      linkDensity: q("#ww-dio-links")?.value || "balanced",
+      threatLevel: Number(q("#ww-dio-threat")?.value) || 3,
+      gmSecretPct: Number(q("#ww-dio-secret")?.value) || 0,
+      hasRiver: Boolean(q("#ww-dio-river")?.checked),
+      hasTraffic: Boolean(q("#ww-dio-traffic")?.checked),
+      ensureGate: Boolean(q("#ww-dio-gate")?.checked),
+      ensurePort: Boolean(q("#ww-dio-port")?.checked),
+      ensureLandmark: Boolean(q("#ww-dio-land")?.checked),
+      ensureSun: Boolean(q("#ww-dio-sun")?.checked),
+      ensureUnderbelly: Boolean(q("#ww-dio-under")?.checked),
+      ensureBreach: Boolean(q("#ww-dio-breach")?.checked),
+      sourceNode: node
+    };
+  };
+
+  const buttons = {
+    replace: {
+      icon: '<i class="fa-solid fa-wand-magic-sparkles"></i>',
+      label: hasExisting ? "Сгенерировать заново" : "Сгенерировать узел",
+      callback: html => {
+        const root = html?.[0] || html;
+        const generated = generateDioramaLayout(collectOpts(root));
+        onGenerated?.(generated, "replace");
+      }
+    }
+  };
+  if (hasExisting) {
+    buttons.append = {
+      icon: '<i class="fa-solid fa-layer-group"></i>',
+      label: "Достроить район",
+      callback: html => {
+        const root = html?.[0] || html;
+        const generated = generateDioramaLayout(collectOpts(root));
+        onGenerated?.(generated, "append");
+      }
+    };
+  }
+  buttons.cancel = { icon: '<i class="fa-solid fa-times"></i>', label: "Отмена" };
+
+  new WhDialog({
+    title: "Генератор-Строитель узла / хаба Паутины",
+    content,
+    buttons,
+    default: "replace",
+    render: html => {
+      const root = html?.[0] || html;
+      const scaleSel = root.querySelector("#ww-dio-scale");
+      const exactIn = root.querySelector("#ww-dio-exact");
+      const biomeSel = root.querySelector("#ww-dio-biome");
+      const layoutSel = root.querySelector("#ww-dio-layout");
+      const riverChk = root.querySelector("#ww-dio-river");
+      const trafficChk = root.querySelector("#ww-dio-traffic");
+      const seedIn = root.querySelector("#ww-dio-seed");
+      const seedBtn = root.querySelector("#ww-dio-seed-btn");
+      scaleSel?.addEventListener("change", () => {
+        const sk = scaleSel.value;
+        if (exactIn) {
+          exactIn.disabled = sk !== "custom";
+          const def = DIORAMA_SCALE_PRESETS[sk];
+          if (def && sk !== "custom") exactIn.value = String(Math.round((def.min + def.max) * 0.5));
+        }
+      });
+      biomeSel?.addEventListener("change", () => {
+        const b = DIORAMA_BIOME_PRESETS[biomeSel.value];
+        if (!b) return;
+        if (layoutSel && DIORAMA_LAYOUTS[b.defaultLayout]) layoutSel.value = b.defaultLayout;
+        if (riverChk) riverChk.checked = Boolean(b.hasRiver);
+        if (trafficChk) trafficChk.checked = Boolean(b.hasTraffic);
+      });
+      seedBtn?.addEventListener("click", () => {
+        if (seedIn) seedIn.value = `dio-${Math.floor(10000 + Math.random() * 89999)}`;
+      });
+    }
+  }, WW_DLG_OPT).render(true);
 }

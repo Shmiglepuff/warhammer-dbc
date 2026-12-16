@@ -21,6 +21,7 @@ import {
 import { esc } from "../../helpers/html.mjs";
 import { isHouseruleDocAllowed } from "../../helpers/houserules.mjs";
 import { resolveSheetItemIcon } from "../../helpers/hud-icons.mjs";
+import { ensureStyle } from "../../helpers/lazy-css.mjs";
 import { packDocs } from "../../helpers/pack-cache.mjs";
 import { IMPL_CAT } from "../helpers/combat-gear.mjs";
 import { Dialog, centerPicker, pickerPos } from "./shared.mjs";
@@ -221,6 +222,7 @@ export async function openArsenalBrowser({
   market = null,
   markets = null
 } = {}) {
+  await ensureStyle("libraries");
   const isTradeMode = typeof onPick === "function";
   const wantPacks = GEAR_PACKS.filter(p => !p.shipOnly || includeShip || initialTab === p.key);
 

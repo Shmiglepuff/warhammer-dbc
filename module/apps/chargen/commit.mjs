@@ -76,7 +76,7 @@ export class CharGenCommitMixin {
       } : null;
       await this.sheet._applyCreation({
         raceKey: S.raceKey, subraceKey: S.subKey,
-        alignment: this._noAlign() ? (S.raceKey === "sslyth" ? "renegade" : "loyalist") : S.align,
+        alignment: isAeldariBranch(S.raceKey) ? "" : (this._noAlign() ? (S.raceKey === "sslyth" ? "renegade" : "") : S.align),
         startingXp: Math.max(0, Number(S.xpStart) || 0),
         paths: walksPaths(S)
           ? S.paths.map(p => ({ ...p, active: Boolean(S.activePathKey && S.activePathKey === p.key) }))

@@ -274,6 +274,6 @@ export function bindGeneral(html) {
     const meta  = CHARACTERISTICS[key];
     if (!meta) return;
     const total = this.actor.system.characteristics[key]?.total ?? 0;
-    this._rollCharacteristic(_charLabel(key, this.actor.system.alignment), meta.abbr, total, key, false, { fast });
+    this._rollCharacteristic(_charLabel(key, this.actor.system.alignment, this.actor.system.race), meta.abbr, total, key, false, { fast });
   });
 }

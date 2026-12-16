@@ -146,7 +146,7 @@ export function applyVitalsSensorsContext(sheet, context, tabNeed) {
   const charApts = charAptitudeSet(system.aptitudes);
   context.chars = Object.entries(CHARACTERISTICS).map(([key, meta]) => {
     const ch = system.characteristics[key] || {};
-    const label = _charLabel(key, system.alignment);
+    const label = _charLabel(key, system.alignment, system.race);
     const modBreakdown = ch.modBreakdown || `База ${ch.base ?? 0}`;
     return {
       key,

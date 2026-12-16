@@ -45,7 +45,7 @@
 .wh-cog.wh-surgeon .wh-surg-inst-name { color: var(--cog-phos-hi); }
 .wh-cog.wh-surgeon .wh-surg-inst-q { color: var(--cog-phos-dim); font-family: var(--cog-font-data); }
 .wh-cog.wh-surgeon .wh-surg-empty { color: var(--cog-phos-dim); font-family: var(--cog-font-data); font-size: calc(10px + var(--wfz, 0px)); }
-.wh-cog.wh-surgeon.wh-holo .window-content select.wh-surg-install { height: 24px; width: 100%; font-size: calc(11px + var(--wfz, 0px)); }
+.wh-cog.wh-surgeon.wh-holo .window-content select.wh-surg-install { min-height: calc(26px + var(--wfz, 0px)); height: auto; width: 100%; font-size: calc(11px + var(--wfz, 0px)); }
 .wh-cog.wh-surgeon.wh-holo .window-content :is(.wh-surg-side-btn, .wh-surg-remove) { width: 18px; height: 18px; min-height: 0; padding: 0; font-size: calc(10px + var(--wfz, 0px)); flex: none; }
 .wh-cog.wh-surgeon.wh-holo .window-content .wh-surg-side-btn.is-on { background: var(--imp-col); border-color: var(--imp-col); color: var(--th-bg00, var(--c-04140d)); }
 

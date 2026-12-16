@@ -223,7 +223,7 @@ html.wh-theme-aeldari .wh-extr-menu.sx-menu {
   --sx-pri-fg:      #050b16;
   --sx-pri-bg:      linear-gradient(180deg, #ecdba8 0%, #b5924a 100%);
   --sx-on-fg:       #ebfffb;
-  --sx-on-bg:       linear-gradient(180deg, rgba(92, 242, 222, 0.34) 0%, rgba(12, 42, 46, 0.94) 100%);
+  --sx-on-bg:       linear-gradient(180deg, rgba(72, 220, 224, 0.34) 0%, rgba(12, 30, 56, 0.94) 100%);
 }
 
 /* ── Друкхари · Комморра ── */
