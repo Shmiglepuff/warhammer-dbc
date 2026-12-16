@@ -12,6 +12,8 @@ html {
   --cs-panel-url:    url("../../assets/rogue-trader/sheet/cs-panel-imperium.webp");
   --cs-stat-url:     url("../../assets/rogue-trader/sheet/cs-stat-imperium.webp");
   --cs-canvas-url:   url("../../assets/rogue-trader/sheet/cs-canvas-bg-imperium.webp");
+  --cs-tab-idle-url:   url("../../assets/rogue-trader/sheet/cs-tab-idle.webp");
+  --cs-tab-active-url: url("../../assets/rogue-trader/sheet/cs-tab-active.webp");
 
   /* Точное окно портрета внутри живописной рамы */
   --cs-p-top:    9.5%;
@@ -85,6 +87,142 @@ html.wh-theme-night {
   --cs-f-num:     "WH Jura", "WH Cuprum", sans-serif;
   --cs-f-body:    "WH Spectral", "WH PT Serif", Georgia, serif;
   --cs-chevron-url: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23e6ddc8' d='M1.2 1.2L6 6.2l4.8-5z'/%3E%3C/svg%3E");
+}
+
+/* ── Аэльдари · Мир-Корабль ── */
+html.wh-theme-aeldari {
+  --cs-portrait-url: url("../../assets/rogue-trader/sheet/cs-portrait-aeldari.webp");
+  --cs-header-url:   url("../../assets/rogue-trader/sheet/cs-header-aeldari.webp");
+  --cs-panel-url:    url("../../assets/rogue-trader/sheet/cs-panel-aeldari.webp");
+  --cs-stat-url:     url("../../assets/rogue-trader/sheet/cs-stat-aeldari.webp");
+  --cs-canvas-url:   url("../../assets/rogue-trader/sheet/cs-canvas-bg-aeldari.webp");
+  --cs-tab-idle-url:   url("../../assets/rogue-trader/sheet/cs-tab-idle-aeldari.webp");
+  --cs-tab-active-url: url("../../assets/rogue-trader/sheet/cs-tab-active-aeldari.webp");
+  --cs-p-top:    11.8%;
+  --cs-p-right:  21.3%;
+  --cs-p-bottom: 13.2%;
+  --cs-p-left:   21.3%;
+  --cs-p-clip:   inset(0 round 46% 46% 0 0 / 26% 26% 0 0);
+  --cs-st-top: 20px;
+  --cs-st-bot: 15px;
+  --cs-bg-0:      #050a14;
+  --cs-bg-1:      #0b182b;
+  --cs-bg-tint:   rgba(9, 21, 38, 0.80);
+  --cs-well:      rgba(4, 9, 19, 0.90);
+  --cs-rim:       #dfd2b5;
+  --cs-rim-hi:    #f8f1e0;
+  --cs-line:      rgba(216, 181, 102, 0.38);
+  --cs-acc:       #48dce0;
+  --cs-acc-hi:    #c4fff9;
+  --cs-glow:      rgba(72, 220, 224, 0.38);
+  --cs-ink-hi:    #faf4e6;
+  --cs-ink:       #e3ecf4;
+  --cs-muted:     #8eaac4;
+  --cs-tab-flt:     brightness(1);
+  --cs-tab-act-flt: brightness(1);
+  --cs-sec-flt:     none;
+  --cs-scan-flt:    hue-rotate(42deg) saturate(1.12) brightness(1.10) contrast(1.06);
+  --cs-f-title:   "WH Cormorant SC", "WH Playfair Display SC", Georgia, serif;
+  --cs-f-ui:      "WH Philosopher", "WH Spectral", sans-serif;
+  --cs-f-num:     "WH Jura", "WH Philosopher", sans-serif;
+  --cs-f-body:    "WH Cormorant Garamond", "WH Spectral", Georgia, serif;
+  --cs-chevron-url: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23d8b566' d='M1.2 1.2L6 6.2l4.8-5z'/%3E%3C/svg%3E");
+}
+html.wh-theme-aeldari .application.wh-cog.wh-holo.character .cg-head.sheet-header {
+  padding: 16px 20px 18px 18px !important;
+}
+html.wh-theme-aeldari .application.wh-cog.wh-holo.character .cg-head.is-min.sheet-header {
+  padding: 10px 16px !important;
+}
+
+/* ── Друкхари · Комморра ── */
+html.wh-theme-drukhari {
+  --cs-portrait-url: url("../../assets/rogue-trader/sheet/cs-portrait-drukhari.webp");
+  --cs-header-url:   url("../../assets/rogue-trader/sheet/cs-header-drukhari.webp");
+  --cs-panel-url:    url("../../assets/rogue-trader/sheet/cs-panel-drukhari.webp");
+  --cs-stat-url:     url("../../assets/rogue-trader/sheet/cs-stat-drukhari.webp");
+  --cs-canvas-url:   url("../../assets/rogue-trader/sheet/cs-canvas-bg-drukhari.webp");
+  --cs-p-top:    18.1%;
+  --cs-p-right:  24.7%;
+  --cs-p-bottom: 12.0%;
+  --cs-p-left:   24.7%;
+  --cs-p-clip:   polygon(50% 0%, 84% 14%, 100% 34%, 100% 100%, 0% 100%, 0% 34%, 16% 14%);
+  --cs-st-top: 22px;
+  --cs-st-bot: 11px;
+  --cs-bg-0:      #06040b;
+  --cs-bg-1:      #0e0a1a;
+  --cs-bg-tint:   rgba(11, 8, 22, 0.82);
+  --cs-well:      rgba(5, 3, 10, 0.90);
+  --cs-rim:       #8c9ab3;
+  --cs-rim-hi:    #dae6f7;
+  --cs-line:      rgba(140, 154, 179, 0.30);
+  --cs-acc:       #96ee26;
+  --cs-acc-hi:    #dcff80;
+  --cs-glow:      rgba(150, 238, 38, 0.36);
+  --cs-ink-hi:    #f0f4fa;
+  --cs-ink:       #d2dbe8;
+  --cs-muted:     #938fb2;
+  --cs-tab-flt:     saturate(0.45) hue-rotate(228deg) brightness(0.92) contrast(1.12);
+  --cs-tab-act-flt: saturate(0.95) hue-rotate(72deg) brightness(1.04) contrast(1.12);
+  --cs-sec-flt:     none;
+  --cs-scan-flt:    hue-rotate(-26deg) saturate(1.18) brightness(1.04) contrast(1.10);
+  --cs-f-title:   "WH Alegreya SC", "WH Spectral SC", Georgia, serif;
+  --cs-f-ui:      "WH Cuprum", "WH PT Sans Narrow", sans-serif;
+  --cs-f-num:     "WH Jura", "WH Cuprum", sans-serif;
+  --cs-f-body:    "WH Spectral", "WH PT Serif", Georgia, serif;
+  --cs-chevron-url: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%2396ee26' d='M1.2 1.2L6 6.2l4.8-5z'/%3E%3C/svg%3E");
+}
+html.wh-theme-drukhari .application.wh-cog.wh-holo.character .cg-head.sheet-header {
+  padding: 18px 20px 22px 18px !important;
+}
+html.wh-theme-drukhari .application.wh-cog.wh-holo.character .cg-head.is-min.sheet-header {
+  padding: 10px 16px !important;
+}
+
+/* ── Гемункулы · Ковен Плоти ── */
+html.wh-theme-haemonculi {
+  --cs-portrait-url: url("../../assets/rogue-trader/sheet/cs-portrait-haemonculi.webp");
+  --cs-header-url:   url("../../assets/rogue-trader/sheet/cs-header-haemonculi.webp");
+  --cs-panel-url:    url("../../assets/rogue-trader/sheet/cs-panel-haemonculi.webp");
+  --cs-stat-url:     url("../../assets/rogue-trader/sheet/cs-stat-haemonculi.webp");
+  --cs-canvas-url:   url("../../assets/rogue-trader/sheet/cs-canvas-bg-haemonculi.webp");
+  --cs-tab-idle-url:   url("../../assets/rogue-trader/sheet/cs-tab-idle-haemonculi.webp");
+  --cs-tab-active-url: url("../../assets/rogue-trader/sheet/cs-tab-active-haemonculi.webp");
+  --cs-p-top:    20.3%;
+  --cs-p-right:  21.5%;
+  --cs-p-bottom: 12.2%;
+  --cs-p-left:   21.5%;
+  --cs-p-clip:   polygon(50% 0%, 84% 14%, 100% 34%, 100% 100%, 0% 100%, 0% 34%, 16% 14%);
+  --cs-st-top: 22px;
+  --cs-st-bot: 11px;
+  --cs-bg-0:      #07040a;
+  --cs-bg-1:      #120a14;
+  --cs-bg-tint:   rgba(16, 8, 18, 0.82);
+  --cs-well:      rgba(6, 3, 9, 0.90);
+  --cs-rim:       #cbbda8;
+  --cs-rim-hi:    #f0e6d6;
+  --cs-line:      rgba(203, 189, 168, 0.32);
+  --cs-acc:       #dc2a4d;
+  --cs-acc-hi:    #ff94a8;
+  --cs-glow:      rgba(220, 42, 77, 0.38);
+  --cs-ink-hi:    #f5ede4;
+  --cs-ink:       #ded4cb;
+  --cs-muted:     #a6929b;
+  --cs-tab-flt:     brightness(1);
+  --cs-tab-act-flt: brightness(1);
+  --cs-sec-flt:     none;
+  --cs-scan-flt:    hue-rotate(-146deg) saturate(1.55) brightness(1.04) contrast(1.12);
+  --cs-f-title:   "WH Cormorant SC", "WH Alegreya SC", Georgia, serif;
+  --cs-f-ui:      "WH Cuprum", "WH Philosopher", sans-serif;
+  --cs-f-num:     "WH Jura", "WH Cuprum", sans-serif;
+  --cs-f-body:    "WH Spectral", "WH PT Serif", Georgia, serif;
+  --cs-chevron-url: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23dc2a4d' d='M1.2 1.2L6 6.2l4.8-5z'/%3E%3C/svg%3E");
+}
+html.wh-theme-haemonculi .application.wh-cog.wh-holo.character .cg-head.sheet-header {
+  padding: 18px 20px 22px 18px !important;
+}
+html.wh-theme-haemonculi .application.wh-cog.wh-holo.character .cg-head.is-min.sheet-header {
+  padding: 10px 16px !important;
 }
 
 /* ── Хаос · Кхорн (по умолчанию для Скверны) ── */
@@ -471,7 +609,7 @@ html .application.wh-cog.wh-holo.character > .whc-casing .whc-rivet {
 }
 
 /* Шапка окна приложения с геральдическим гербом темы */
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog.wh-holo.character > .window-header {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog.wh-holo.character > .window-header {
   min-height: 36px !important;
   margin: -12px -12px 0 -12px !important;
   padding: 0 12px 0 46px !important;
@@ -483,7 +621,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .applicatio
   box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.24), 0 4px 14px rgba(0, 0, 0, 0.78) !important;
 }
 html .application.wh-cog.wh-holo.character.minimized > .window-header { margin: 0 !important; }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog.wh-holo.character > .window-header::before {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog.wh-holo.character > .window-header::before {
   left: 10px !important;
   width: 26px !important;
   height: 26px !important;
@@ -494,15 +632,15 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .applicatio
   box-shadow: 0 0 0 1px var(--cs-rim);
   filter: drop-shadow(0 2px 5px #000000) !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog.wh-holo.character > .window-header::after { display: none !important; }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog.wh-holo.character > .window-header .window-title {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog.wh-holo.character > .window-header::after { display: none !important; }
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog.wh-holo.character > .window-header .window-title {
   font-family: var(--cs-f-title) !important;
   font-size: calc(16px + var(--wfz2, 0px)) !important;
   letter-spacing: 0.12em !important;
   color: var(--cs-ink-hi) !important;
   text-shadow: 0 2px 6px #000000 !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog.wh-holo.character > .window-header > :is(.header-control, .header-button) {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog.wh-holo.character > .window-header > :is(.header-control, .header-button) {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -523,7 +661,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .applicatio
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.88)) !important;
   transition: filter 0.14s ease, color 0.14s ease, transform 0.12s ease;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog.wh-holo.character > .window-header > :is(.header-control, .header-button):hover {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog.wh-holo.character > .window-header > :is(.header-control, .header-button):hover {
   color: #ffffff !important;
   border: none !important;
   box-shadow: none !important;
@@ -955,7 +1093,7 @@ html .application.wh-cog.wh-holo.character .window-content > div:has(> nav.sheet
   border-left-width: 12px !important;
   border-right-width: 12px !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 72 18 72 fill / 6px 12px stretch !important;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 72 18 72 fill / 6px 12px stretch !important;
   background: transparent !important;
   box-shadow: none !important;
   filter: var(--cs-tab-flt) drop-shadow(0 2px 5px rgba(0, 0, 0, 0.75));
@@ -981,7 +1119,7 @@ html .application.wh-cog.wh-holo.character .window-content > div:has(> nav.sheet
 html .application.wh-cog.wh-holo.character .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item.active {
   border-left-width: 16px !important;
   border-right-width: 13px !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") 18 76 18 84 fill / 6px 13px 6px 16px stretch !important;
+  border-image: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) 18 76 18 84 fill / 6px 13px 6px 16px stretch !important;
   color: #ffffff !important;
   text-shadow: 0 1px 4px #000000, 0 0 10px var(--cs-glow) !important;
   filter: var(--cs-tab-act-flt) drop-shadow(0 3px 8px rgba(0, 0, 0, 0.88)) drop-shadow(0 0 8px var(--cs-glow));
@@ -1224,7 +1362,7 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.cbx
   border-left-width: 10px !important;
   border-right-width: 10px !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 72 18 72 fill / 4px 10px stretch !important;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 72 18 72 fill / 4px 10px stretch !important;
   background: transparent !important;
   box-shadow: none !important;
   filter: var(--cs-tab-flt);
@@ -1238,7 +1376,7 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.cbx
 }
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.cbx-subtab, .bcx-subtab, .leng-tab):hover { filter: var(--cs-tab-flt) brightness(1.18); color: #ffffff !important; }
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.cbx-subtab.active, .bcx-subtab.active, .leng-tab.is-active) {
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") 18 76 18 84 fill / 5px 11px 5px 14px stretch !important;
+  border-image: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) 18 76 18 84 fill / 5px 11px 5px 14px stretch !important;
   filter: var(--cs-tab-act-flt) drop-shadow(0 0 7px var(--cs-glow)) !important;
   color: #ffffff !important;
 }
@@ -1315,7 +1453,7 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .bcx-con
   display: none !important;
 }
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.cbx-stance.stance-active, .bcx-cond.is-on, .body-type-opt.sel, .loy-chip.on) {
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") 18 76 18 84 fill / 5px 10px 5px 12px stretch !important;
+  border-image: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) 18 76 18 84 fill / 5px 10px 5px 12px stretch !important;
   filter: var(--cs-tab-act-flt) drop-shadow(0 0 7px var(--cs-glow)) !important;
   color: #ffffff !important;
 }
@@ -1531,7 +1669,7 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-
   .ae-filter-btn.active, .ae-toggle-btn.is-on, .pcx-disc.active, .tcx-type.active,
   .shield-hand-btn.is-on, .shield-raise-btn.is-on, .haem-toggle-btn.is-on
 ) {
-  border-image-source: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") !important;
+  border-image-source: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) !important;
   border-image-slice: 18 76 18 84 fill !important;
   border-image-width: 4px 10px 4px 12px !important;
   filter: var(--cs-tab-act-flt) drop-shadow(0 0 6px var(--cs-glow)) !important;

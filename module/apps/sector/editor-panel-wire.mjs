@@ -38,6 +38,7 @@ import {
   SYS_TOOL_BY_KEY, canHostSatellite, openSystemPlaceBodyDialog, deleteSystemBody
 } from "./system-editor.mjs";
 import { toggleHoloAudio, setHoloAmbienceActive, playRelayClick, playAuspexPing, playWarpCue } from "./holo-audio.mjs";
+import { isAtlasLabelLocked } from "./overlay2d/primitives.mjs";
 
 export function wirePanelEvents(el, { installSilenceReachPreset, installImperiumGalaxyPreset } = {}) {
   el.addEventListener("click", safeAsync("click", async ev => {
@@ -331,7 +332,7 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
         const A = getA();
         if (D.sel.kind === "label") {
           const l = (A.labels || []).find(x => x.id === D.sel.id);
-          if (l) {
+          if (l && !l.labelLocked) {
             pushEditUndo(A);
             delete l.curve;
             delete l.angle;
@@ -340,7 +341,7 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
           }
         } else if (D.sel.kind === "subsector" || D.sel.kind === "zone") {
           const shp = findShape(A, D.sel.kind, D.sel.id);
-          if (shp) {
+          if (shp && !shp.labelLocked) {
             pushEditUndo(A);
             delete shp.labelPos;
             delete shp.labelCurve;
@@ -1028,9 +1029,11 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
     }
     if (!f || !D.sel) return;
     if (f === "labelCurve" || f === "labelAngle" || f === "curve" || f === "angle") {
+      if (isAtlasLabelLocked(atlasRaw(), D.sel.kind, D.sel.id)) return;
       holoSetDragPreview(null);
     }
     const val = ev.target.type === "checkbox" ? ev.target.checked : ev.target.type === "range" ? Number(ev.target.value) : ev.target.value;
+    if (f === "labelLocked" && val) holoSetDragPreview(null);
     await editSel(atlas(), f, val);
   }));
 
@@ -1093,6 +1096,7 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
       return;
     }
     if ((ev.target.dataset?.f === "labelCurve" || ev.target.dataset?.f === "curve") && D.sel && game.user?.isGM) {
+      if (isAtlasLabelLocked(atlasRaw(), D.sel.kind, D.sel.id)) return;
       const val = Math.max(-110, Math.min(110, Math.round(Number(ev.target.value) || 0)));
       const bEl = ev.target.closest(".sx-lbl-pose")?.querySelector(`[data-lbl-readout="${ev.target.dataset.f}"]`);
       if (bEl) bEl.textContent = val > 0 ? `+${val}` : String(val);
@@ -1100,6 +1104,7 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
       return;
     }
     if ((ev.target.dataset?.f === "labelAngle" || ev.target.dataset?.f === "angle") && D.sel && game.user?.isGM) {
+      if (isAtlasLabelLocked(atlasRaw(), D.sel.kind, D.sel.id)) return;
       const val = Math.max(-180, Math.min(180, Math.round(Number(ev.target.value) || 0)));
       const bEl = ev.target.closest(".sx-lbl-pose")?.querySelector(`[data-lbl-readout="${ev.target.dataset.f}"]`);
       if (bEl) bEl.textContent = `${val}°`;

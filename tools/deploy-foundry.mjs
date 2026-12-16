@@ -12,7 +12,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DEFAULT_DEST = "C:\\Users\\User\\AppData\\Local\\FoundryVTT\\Data\\systems\\warhammer-dbc";
 
 const SYNC_FILES = ["warhammer-dbc.mjs", "system.json"];
-const SYNC_DIRS = ["module", "styles", "templates", "lang", "assets/sector"];
+const SYNC_DIRS = ["module", "styles", "templates", "lang", "assets/sector", "assets/rogue-trader", "assets/themes"];
 
 function mirrorDir(srcDir, dstDir, stats) {
   if (!fs.existsSync(srcDir)) return;

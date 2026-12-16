@@ -13,7 +13,9 @@ import {
   clampLabelCurve,
   clampLabelAngle,
   computeArcLabelGeometry,
-  hitArcLabel
+  hitArcLabel,
+  isAtlasLabelLocked,
+  canDragAtlasLabel
 } from "../module/apps/sector/overlay2d/primitives.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -169,4 +171,67 @@ test("Карта сектора: ручное перетаскивание, из
     "2D SVG-карта должна рендерить изогнутые подписи через <textPath> и интерактивные ручки");
   assert.ok(insSrc.includes("labelPoseEditorHTML") && insSrc.includes("reset-label-pose"),
     "Инспектор должен предоставлять слайдеры изгиба/поворота и кнопку сброса подписи");
+});
+
+test("Защита подписей субсекторов/зон/пометок: перетаскивание только после выбора и заморозка labelLocked", () => {
+  const atlasMock = {
+    subsectors: [
+      { id: "sub1", name: "Марка Рэнос", labelLocked: false },
+      { id: "subLocked", name: "Пепельные Кузни", labelLocked: true }
+    ],
+    zones: [
+      { id: "z1", name: "Протекторат", kind: "territory", labelLocked: false },
+      { id: "zLocked", name: "Карантин Ордо", kind: "hazard", labelLocked: true }
+    ],
+    labels: [
+      { id: "lbl1", text: "Граница", labelLocked: false },
+      { id: "lblLocked", text: "Маяк", labelLocked: true }
+    ]
+  };
+
+  assert.equal(isAtlasLabelLocked(atlasMock, "subsector", "sub1"), false);
+  assert.equal(isAtlasLabelLocked(atlasMock, "subsector", "subLocked"), true);
+  assert.equal(isAtlasLabelLocked(atlasMock, "zone", "z1"), false);
+  assert.equal(isAtlasLabelLocked(atlasMock, "zone", "zLocked"), true);
+  assert.equal(isAtlasLabelLocked(atlasMock, "label", "lbl1"), false);
+  assert.equal(isAtlasLabelLocked(atlasMock, "label", "lblLocked"), true);
+  assert.equal(isAtlasLabelLocked(atlasMock, "zone", "missing"), false);
+
+  // Пока объект не выбран — тащить подпись нельзя
+  assert.equal(canDragAtlasLabel(atlasMock, null, "zone", "z1"), false);
+  assert.equal(canDragAtlasLabel(atlasMock, { kind: "zone", id: "zLocked" }, "zone", "z1"), false);
+  assert.equal(canDragAtlasLabel(atlasMock, { kind: "subsector", id: "z1" }, "zone", "z1"), false);
+
+  // Когда объект выбран и не заморожен — тащить можно
+  assert.equal(canDragAtlasLabel(atlasMock, { kind: "subsector", id: "sub1" }, "subsector", "sub1"), true);
+  assert.equal(canDragAtlasLabel(atlasMock, { kind: "zone", id: "z1" }, "zone", "z1"), true);
+  assert.equal(canDragAtlasLabel(atlasMock, { kind: "label", id: "lbl1" }, "label", "lbl1"), true);
+
+  // Если подпись заморожена — даже при активном выборе тащить запрещено
+  assert.equal(canDragAtlasLabel(atlasMock, { kind: "subsector", id: "subLocked" }, "subsector", "subLocked"), false);
+  assert.equal(canDragAtlasLabel(atlasMock, { kind: "zone", id: "zLocked" }, "zone", "zLocked"), false);
+  assert.equal(canDragAtlasLabel(atlasMock, { kind: "label", id: "lblLocked" }, "label", "lblLocked"), false);
+
+  const ptrSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/editor-canvas-pointer.mjs"), "utf8");
+  const holoSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/map-hololith.mjs"), "utf8");
+  const entSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/overlay2d/layers-entities.mjs"), "utf8");
+  const svgSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/map-svg.mjs"), "utf8");
+  const insSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/inspector.mjs"), "utf8");
+  const wireSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/editor-panel-wire.mjs"), "utf8");
+  const cssSrc = fs.readFileSync(path.join(ROOT, "styles/cog/cog-sector-reliquary.css"), "utf8");
+
+  assert.ok(ptrSrc.includes("canDragAtlasLabel") && ptrSrc.includes("isAtlasLabelLocked"),
+    "editor-canvas-pointer.mjs должен ограничивать перетаскивание подписей выбором объекта и флагом labelLocked");
+  assert.ok(holoSrc.includes("canDragAtlasLabel"),
+    "map-hololith.mjs должен показывать курсор перетаскивания только для выбранной и незамороженной подписи");
+  assert.ok(entSrc.includes("!sb.labelLocked") && entSrc.includes("!z.labelLocked") && entSrc.includes("!l.labelLocked"),
+    "layers-entities.mjs должен скрывать ручки редактирования у замороженной подписи");
+  assert.ok(svgSrc.includes("is-draggable") && svgSrc.includes("obj.labelLocked") && svgSrc.includes("z.labelLocked") && svgSrc.includes("l.labelLocked"),
+    "map-svg.mjs должен ограничивать перетаскивание и ручки 2D SVG замороженных/невыбранных подписей");
+  assert.ok(insSrc.includes('data-f="labelLocked"') && insSrc.includes("Заморозить подпись на карте"),
+    "inspector.mjs должен отображать переключатель заморозки подписи");
+  assert.ok(wireSrc.includes("isAtlasLabelLocked") && wireSrc.includes("!l.labelLocked") && wireSrc.includes("!shp.labelLocked"),
+    "editor-panel-wire.mjs должен блокировать сброс и ползунки при активной заморозке подписи");
+  assert.ok(cssSrc.includes(".sx-lbl-wrap.is-draggable"),
+    "CSS должен отличать курсор выбора и курсор перетаскивания .sx-lbl-wrap.is-draggable");
 });

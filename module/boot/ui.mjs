@@ -11,7 +11,7 @@ import { veilShift } from "../helpers/veil-state.mjs";
 import { initVeilBoot, openTarotReader, openVeilMystic } from "../apps/veil/boot.mjs";
 import { initHackingBoot, openHackHub, openHackMinigame } from "../apps/hacking/boot.mjs";
 import { initGmConsoleBoot, openGmScreenLazy, openCommandPaletteLazy } from "../apps/gm-console/boot.mjs";
-import { mountSceneDock, refreshSceneDock, scheduleSceneDock } from "../apps/scene-dock.mjs";
+import { mountSceneDock, refreshSceneDock, scheduleSceneDock, registerSceneDockSettings } from "../apps/scene-dock.mjs";
 import { registerSystemSettingsUI } from "../apps/settings/boot.mjs";
 import { addSceneControlTools } from "../automation/apps/hotbar-macros.mjs";
 import { getSetting } from "../automation/core/utils.mjs";
@@ -359,6 +359,9 @@ const dockCallbacks = {
   openGmScreen: openGmScreenLazy,
   openCommandPalette: openCommandPaletteLazy
 };
+Hooks.once("init", () => {
+  registerSceneDockSettings();
+});
 Hooks.on("renderSceneNavigation", (_app, element) => {
   const root = element instanceof HTMLElement ? element : element?.[0];
   if (root) mountSceneDock(root, dockCallbacks);

@@ -238,6 +238,15 @@ html.wh-theme-chaos .cog-image {
 html.wh-theme-night .cog-image {
   filter: grayscale(1) sepia(0.25) hue-rotate(175deg) saturate(1.4) brightness(0.95) contrast(1.22);
 }
+html.wh-theme-aeldari .cog-image {
+  filter: grayscale(1) sepia(0.55) hue-rotate(128deg) saturate(1.5) brightness(0.96) contrast(1.16);
+}
+html.wh-theme-drukhari .cog-image {
+  filter: grayscale(1) sepia(0.65) hue-rotate(96deg) saturate(1.7) brightness(0.90) contrast(1.22);
+}
+html.wh-theme-haemonculi .cog-image {
+  filter: grayscale(1) sepia(0.75) hue-rotate(-32deg) saturate(1.65) brightness(0.90) contrast(1.22);
+}
 .cog-image-frame::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.28) 0 1px, transparent 1px 3px);

@@ -12,8 +12,17 @@ html.wh-theme-chaos :where(.app.window-app, .application):not(:where(.warhammer-
 html.wh-theme-night :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header::before {
   -webkit-mask-image: url("../../assets/NightLords.png"); mask-image: url("../../assets/NightLords.png");
 }
-html:where(.wh-theme-chaos, .wh-theme-night) :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header::before { flex: 0 0 22px; width: 22px; height: 20px; }
-html:where(.wh-theme-chaos, .wh-theme-night) :where(.application.wh-cog.wh-cog) > .window-header::before { width: 24px; height: 22px; left: 18px; }
+html.wh-theme-aeldari :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header::before {
+  -webkit-mask-image: url("../../assets/themes/sigil-aeldari.png"); mask-image: url("../../assets/themes/sigil-aeldari.png");
+}
+html.wh-theme-drukhari :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header::before {
+  -webkit-mask-image: url("../../assets/themes/sigil-drukhari.png"); mask-image: url("../../assets/themes/sigil-drukhari.png");
+}
+html.wh-theme-haemonculi :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header::before {
+  -webkit-mask-image: url("../../assets/themes/sigil-haemonculi.png"); mask-image: url("../../assets/themes/sigil-haemonculi.png");
+}
+html:where(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header::before { flex: 0 0 22px; width: 22px; height: 20px; }
+html:where(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) :where(.application.wh-cog.wh-cog) > .window-header::before { width: 24px; height: 22px; left: 18px; }
 
 /* ── Скверна: резервная шапка для окон вне Реликвария ─────────── */
 html.wh-theme-chaos :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header {
@@ -38,6 +47,34 @@ html.wh-theme-night :where(.app.window-app, .application):not(:where(.warhammer-
   color: #efe6d2; text-shadow: 0 0 10px rgba(143, 196, 255, 0.45), 0 1px 0 #000; letter-spacing: 0.08em;
 }
 html.wh-theme-night :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header :where(.header-control, .header-button) { color: #b9c4dc; }
+
+/* ── Аэльдари · Друкхари · Гемункулы: резервные шапки окон вне Реликвария ── */
+html.wh-theme-aeldari :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header {
+  background: linear-gradient(180deg, #142744 0%, #0b182d 52%, #050c18 100%);
+  box-shadow: inset 0 1px 0 rgba(248, 241, 224, 0.28), inset 0 -2px 0 rgba(216, 181, 102, 0.62), 0 2px 8px rgba(0, 0, 0, 0.72);
+  color: #faf4e6;
+}
+html.wh-theme-aeldari :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header::before { background: linear-gradient(180deg, #faf4e6 0%, #48dce0 62%, #d8b566 100%); filter: drop-shadow(0 0 4px rgba(72, 220, 224, 0.68)); }
+html.wh-theme-aeldari :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header .window-title { color: #faf4e6; text-shadow: 0 0 10px rgba(72, 220, 224, 0.42), 0 1px 0 #000; letter-spacing: 0.08em; }
+html.wh-theme-aeldari :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header :where(.header-control, .header-button) { color: #dfd2b5; }
+
+html.wh-theme-drukhari :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header {
+  background: linear-gradient(180deg, #18112b 0%, #0d0919 52%, #06040b 100%);
+  box-shadow: inset 0 1px 0 rgba(218, 230, 247, 0.20), inset 0 -2px 0 rgba(150, 238, 38, 0.56), 0 2px 8px rgba(0, 0, 0, 0.78);
+  color: #f0f4fa;
+}
+html.wh-theme-drukhari :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header::before { background: #96ee26; filter: drop-shadow(0 0 4px rgba(150, 238, 38, 0.68)); }
+html.wh-theme-drukhari :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header .window-title { color: #f0f4fa; text-shadow: 0 0 10px rgba(157, 80, 255, 0.45), 0 1px 0 #000; letter-spacing: 0.11em; }
+html.wh-theme-drukhari :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header :where(.header-control, .header-button) { color: #a7a2c7; }
+
+html.wh-theme-haemonculi :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header {
+  background: linear-gradient(180deg, #211020 0%, #110814 52%, #07040a 100%);
+  box-shadow: inset 0 1px 0 rgba(240, 230, 214, 0.22), inset 0 -2px 0 rgba(220, 42, 77, 0.64), 0 2px 8px rgba(0, 0, 0, 0.80);
+  color: #f5ede4;
+}
+html.wh-theme-haemonculi :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header::before { background: #dc2a4d; filter: drop-shadow(0 0 4px rgba(220, 42, 77, 0.72)); }
+html.wh-theme-haemonculi :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header .window-title { color: #f5ede4; text-shadow: 0 0 10px rgba(220, 42, 77, 0.45), 0 1px 0 #000; letter-spacing: 0.09em; }
+html.wh-theme-haemonculi :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header :where(.header-control, .header-button) { color: #cbbda8; }
 
 /* ═══════════════════════ ЭКРАН ПАУЗЫ ═══════════════════════ */
 #pause { animation: none !important; transform: none !important; background: none !important; box-shadow: none !important; }
@@ -160,6 +197,54 @@ html.wh-theme-night #pause .whp-text { color: #e6dcc6; }
 html.wh-theme-night #pause .whp-text b { text-shadow: 0 0 22px rgba(143, 196, 255, 0.55), 0 0 2px #000; }
 html.wh-theme-night #pause .whp-text em, html.wh-theme-night #pause .whp-text small { color: #a2abc2; }
 
+/* ── Аэльдари: «Паутина замерла» ───────────────────────────────────── */
+html.wh-theme-aeldari #pause .whp-veil {
+  background: radial-gradient(ellipse 64% 56% at 50% 50%, rgba(12, 28, 52, 0.52) 0%, rgba(5, 11, 22, 0.78) 58%, rgba(2, 4, 10, 0.92) 100%);
+}
+html.wh-theme-aeldari #pause .whp-ring { display: block; left: 50%; border-radius: 50%; }
+html.wh-theme-aeldari #pause .whp-ring1 { top: -8px; width: 420px; height: 420px; margin-left: -210px; border: 1px solid rgba(216, 181, 102, 0.36); animation: whpSpin 52s linear infinite; }
+html.wh-theme-aeldari #pause .whp-ring2 { top: 32px; width: 340px; height: 340px; margin-left: -170px; border: 2px solid rgba(72, 220, 224, 0.14); border-top-color: rgba(72, 220, 224, 0.80); border-bottom-color: rgba(207, 53, 92, 0.68); animation: whpSpinBack 11s linear infinite; }
+html.wh-theme-aeldari #pause .whp-sigil { left: 50%; top: 18px; width: 224px; height: 224px; margin-left: -112px; background: linear-gradient(180deg, #faf4e6 0%, #d8b566 42%, #48dce0 100%);
+  -webkit-mask-image: url("../../assets/themes/sigil-aeldari.png"); mask-image: url("../../assets/themes/sigil-aeldari.png"); animation: whpBreath 4.6s ease-in-out infinite; filter: drop-shadow(0 0 18px rgba(72, 220, 224, 0.62)) drop-shadow(0 0 8px rgba(216, 181, 102, 0.40)); }
+html.wh-theme-aeldari #pause .whp-embers { display: block; inset: 0; }
+html.wh-theme-aeldari #pause .whp-embers i { position: absolute; bottom: -8px; width: 3px; height: 5px; border-radius: 999px; background: #c4fff9; box-shadow: 0 0 9px #48dce0; animation-name: whpEmber; animation-timing-function: linear; animation-iteration-count: infinite; }
+html.wh-theme-aeldari #pause .whp-text { color: #faf4e6; }
+html.wh-theme-aeldari #pause .whp-text b { text-shadow: 0 0 22px rgba(72, 220, 224, 0.56), 0 0 12px rgba(216, 181, 102, 0.34), 0 2px 10px rgba(0, 0, 0, 0.92); animation: whpBreath 4.6s ease-in-out infinite; }
+html.wh-theme-aeldari #pause .whp-text em, html.wh-theme-aeldari #pause .whp-text small { color: #9cb8d4; }
+
+/* ── Друкхари: «Тёмный Город ждёт» ──────────────────────────────────── */
+html.wh-theme-drukhari #pause .whp-veil {
+  background: radial-gradient(ellipse 64% 56% at 50% 50%, rgba(22, 12, 42, 0.52) 0%, rgba(7, 4, 14, 0.78) 58%, rgba(2, 1, 5, 0.94) 100%);
+}
+html.wh-theme-drukhari #pause .whp-fog { display: block; left: 0; bottom: calc(200px - 50vh); width: 200%; height: 220px; background: radial-gradient(40% 70% at 25% 100%, rgba(150, 238, 38, 0.14), transparent 70%), radial-gradient(38% 64% at 72% 100%, rgba(157, 80, 255, 0.18), transparent 70%); animation: whpFog 18s linear infinite alternate; }
+html.wh-theme-drukhari #pause .whp-bolt { display: block; left: 0; right: 0; top: calc(200px - 50vh); bottom: auto; height: 100vh; background: radial-gradient(70% 60% at 62% 0%, rgba(150, 238, 38, 0.28), rgba(157, 80, 255, 0.10) 55%, transparent 80%); animation: whpBolt 8s linear infinite; }
+html.wh-theme-drukhari #pause .whp-bolt-svg { display: block; left: 58%; top: calc(200px - 50vh); bottom: auto; width: 150px; height: calc(50vh - 180px); overflow: visible; fill: none; stroke: #dcff80; stroke-width: 2.2; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 4px #96ee26) drop-shadow(0 0 14px rgba(150, 238, 38, 0.75)); animation: whpBolt 8s linear infinite; }
+html.wh-theme-drukhari #pause .whp-bolt-svg path { vector-effect: non-scaling-stroke; }
+html.wh-theme-drukhari #pause .whp-bolt-svg .br { stroke-width: 1.2; opacity: .8; }
+html.wh-theme-drukhari #pause .whp-sigil { left: 50%; top: 14px; width: 230px; height: 230px; margin-left: -115px; background: linear-gradient(180deg, #e4edf8 0%, #96ee26 58%, #5e2aa8 100%);
+  -webkit-mask-image: url("../../assets/themes/sigil-drukhari.png"); mask-image: url("../../assets/themes/sigil-drukhari.png"); animation: whpRise 5.2s ease-in-out infinite; filter: drop-shadow(0 0 14px rgba(150, 238, 38, 0.52)) drop-shadow(0 0 28px rgba(157, 80, 255, 0.42)); }
+html.wh-theme-drukhari #pause .whp-embers { display: block; inset: 0; }
+html.wh-theme-drukhari #pause .whp-embers i { position: absolute; bottom: -8px; width: 3px; height: 6px; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: #96ee26; box-shadow: 0 0 7px rgba(150, 238, 38, 0.75); animation-name: whpEmber; animation-timing-function: linear; animation-iteration-count: infinite; }
+html.wh-theme-drukhari #pause .whp-text { color: #f0f4fa; }
+html.wh-theme-drukhari #pause .whp-text b { text-shadow: 0 0 18px rgba(150, 238, 38, 0.46), 0 0 32px rgba(157, 80, 255, 0.44), 0 2px 10px rgba(0, 0, 0, 0.94); }
+html.wh-theme-drukhari #pause .whp-text em, html.wh-theme-drukhari #pause .whp-text small { color: #a7a2c7; }
+
+/* ── Гемункулы: «Операция прервана» ─────────────────────────────────── */
+html.wh-theme-haemonculi #pause .whp-veil {
+  background: radial-gradient(ellipse 64% 56% at 50% 50%, rgba(28, 10, 22, 0.54) 0%, rgba(10, 5, 11, 0.80) 58%, rgba(3, 1, 5, 0.94) 100%);
+}
+html.wh-theme-haemonculi #pause .whp-ring { display: block; left: 50%; border-radius: 50%; }
+html.wh-theme-haemonculi #pause .whp-ring1 { top: -4px; width: 410px; height: 410px; margin-left: -205px; border: 1px dashed rgba(203, 189, 168, 0.34); animation: whpSpin 46s linear infinite; }
+html.wh-theme-haemonculi #pause .whp-ring2 { top: 36px; width: 330px; height: 330px; margin-left: -165px; border: 2px solid rgba(220, 42, 77, 0.14); border-top-color: rgba(220, 42, 77, 0.82); border-bottom-color: rgba(203, 189, 168, 0.50); animation: whpSpinBack 9s linear infinite; }
+html.wh-theme-haemonculi #pause .whp-fog { display: block; left: 0; bottom: calc(200px - 50vh); width: 200%; height: 220px; background: radial-gradient(40% 70% at 30% 100%, rgba(220, 42, 77, 0.18), transparent 70%), radial-gradient(35% 60% at 72% 100%, rgba(146, 214, 69, 0.08), transparent 70%); animation: whpFog 20s linear infinite alternate; }
+html.wh-theme-haemonculi #pause .whp-sigil { left: 50%; top: 16px; width: 228px; height: 228px; margin-left: -114px; background: linear-gradient(180deg, #f0e6d6 0%, #cbbda8 46%, #dc2a4d 100%);
+  -webkit-mask-image: url("../../assets/themes/sigil-haemonculi.png"); mask-image: url("../../assets/themes/sigil-haemonculi.png"); animation: whpBreath 4.2s ease-in-out infinite; filter: drop-shadow(0 0 16px rgba(220, 42, 77, 0.65)); }
+html.wh-theme-haemonculi #pause .whp-embers { display: block; inset: 0; }
+html.wh-theme-haemonculi #pause .whp-embers i { position: absolute; bottom: -8px; width: 3px; height: 5px; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: #ff7e96; box-shadow: 0 0 8px rgba(220, 42, 77, 0.82); animation-name: whpEmber; animation-timing-function: linear; animation-iteration-count: infinite; }
+html.wh-theme-haemonculi #pause .whp-text { color: #f5ede4; }
+html.wh-theme-haemonculi #pause .whp-text b { text-shadow: 0 0 22px rgba(220, 42, 77, 0.64), 0 2px 10px rgba(0, 0, 0, 0.94), 0 0 2px #000; animation: whpBreath 4.2s ease-in-out infinite; }
+html.wh-theme-haemonculi #pause .whp-text em, html.wh-theme-haemonculi #pause .whp-text small { color: #b8a3ac; }
+
 /* Покой: без зацикленных анимаций */
 body.wh-anim-off #pause *, body.wh-anim-off #pause::before { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { #pause * { animation: none !important; } }
@@ -189,10 +274,16 @@ body.wh-anim-off #pause *, body.wh-anim-off #pause::before { animation: none !im
 .wtm-on { position: absolute; right: 12px; bottom: 12px; z-index: 1; padding: 2px 7px; border-radius: 2px; background: rgba(0, 0, 0, .65); font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
 .wtm-imperium,
 .wtm-chaos,
-.wtm-night { position: relative; }
+.wtm-night,
+.wtm-aeldari,
+.wtm-drukhari,
+.wtm-haemonculi { position: relative; }
 .wtm-imperium::before,
 .wtm-chaos::before,
-.wtm-night::before {
+.wtm-night::before,
+.wtm-aeldari::before,
+.wtm-drukhari::before,
+.wtm-haemonculi::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -244,6 +335,50 @@ body.wh-anim-off #pause *, body.wh-anim-off #pause::before { animation: none !im
 .wtm-night .wtm-sigil { background: #e6dcc6; -webkit-mask-image: url("../../assets/NightLords.png"); mask-image: url("../../assets/NightLords.png"); }
 .wtm-night.on { border-color: #c82832; box-shadow: 0 0 22px -4px #c82832; }
 .wtm-night .wtm-on { color: #ff6b74; border: 1px solid rgba(200, 40, 50, .55); }
+.wtm-aeldari {
+  background: linear-gradient(155deg, #0e213b 0%, #050a14 100%);
+  color: #faf4e6; border-color: #8f7b52;
+  border-radius: 14px 3px 14px 3px;
+}
+.wtm-aeldari::before {
+  background-image: url("../../assets/themes/banner-aeldari.webp");
+  opacity: 0.34;
+  filter: saturate(1.06) brightness(0.95);
+}
+.wtm-aeldari .wtm-bar { background: linear-gradient(180deg, #162d4f, #081223); color: #faf4e6; border-bottom: 1px solid rgba(216, 181, 102, 0.58); font-family: "WH Cormorant SC", serif; }
+.wtm-aeldari .wtm-sigil { background: linear-gradient(180deg, #faf4e6 0%, #48dce0 62%, #d8b566 100%); -webkit-mask-image: url("../../assets/themes/sigil-aeldari.png"); mask-image: url("../../assets/themes/sigil-aeldari.png"); }
+.wtm-aeldari.on { border-color: #48dce0; box-shadow: 0 0 22px -4px #48dce0, inset 0 0 18px rgba(216, 181, 102, 0.16); }
+.wtm-aeldari .wtm-on { color: #c4fff9; border: 1px solid rgba(72, 220, 224, .56); }
+
+.wtm-drukhari {
+  background: linear-gradient(155deg, #160f28 0%, #06040b 100%);
+  color: #f0f4fa; border-color: #463a66;
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+}
+.wtm-drukhari::before {
+  background-image: url("../../assets/themes/banner-drukhari.webp");
+  opacity: 0.30;
+  filter: saturate(1.0) brightness(0.92);
+}
+.wtm-drukhari .wtm-bar { background: linear-gradient(180deg, #1a1230, #080512); color: #f0f4fa; border-bottom: 1px solid rgba(150, 238, 38, 0.48); font-family: "WH Alegreya SC", serif; }
+.wtm-drukhari .wtm-sigil { background: #96ee26; -webkit-mask-image: url("../../assets/themes/sigil-drukhari.png"); mask-image: url("../../assets/themes/sigil-drukhari.png"); }
+.wtm-drukhari.on { border-color: #96ee26; box-shadow: 0 0 22px -6px rgba(150, 238, 38, 0.72), inset 0 0 18px rgba(157, 80, 255, 0.22); }
+.wtm-drukhari .wtm-on { color: #dcff80; border: 1px solid rgba(150, 238, 38, .55); }
+
+.wtm-haemonculi {
+  background: linear-gradient(155deg, #1f0e1c 0%, #07040a 100%);
+  color: #f5ede4; border-color: #624650;
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+}
+.wtm-haemonculi::before {
+  background-image: url("../../assets/themes/banner-haemonculi.webp");
+  opacity: 0.32;
+  filter: saturate(1.0) brightness(0.92);
+}
+.wtm-haemonculi .wtm-bar { background: linear-gradient(180deg, #241120, #0b050d); color: #f5ede4; border-bottom: 1px solid rgba(220, 42, 77, 0.56); font-family: "WH Cormorant SC", serif; }
+.wtm-haemonculi .wtm-sigil { background: linear-gradient(180deg, #f0e6d6 0%, #dc2a4d 100%); -webkit-mask-image: url("../../assets/themes/sigil-haemonculi.png"); mask-image: url("../../assets/themes/sigil-haemonculi.png"); }
+.wtm-haemonculi.on { border-color: #dc2a4d; box-shadow: 0 0 22px -6px rgba(220, 42, 77, 0.76), inset 0 0 18px rgba(125, 22, 44, 0.28); }
+.wtm-haemonculi .wtm-on { color: #ff94a8; border: 1px solid rgba(220, 42, 77, .58); }
 .wtm-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .wtm-k { flex: 0 0 170px; font-size: calc(12px + var(--wfz, 0px)); font-family: var(--cs-f-ui, var(--u-font)); letter-spacing: .16em; text-transform: uppercase; color: var(--cs-muted, var(--u-dim)); }
 .wtm-gods { display: flex; gap: 6px; flex-wrap: wrap; }

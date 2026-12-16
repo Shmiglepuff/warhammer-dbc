@@ -17,7 +17,13 @@ export const THEMES = {
   chaos: { label: "Хаос · Скверна", short: "Скверна", desc: "Почерневшая бронза, тлеющие угли и руны. Акцент — цвет выбранного Бога.",
     swatches: ["#120707", "#24100e", "#e2412f", "#b9925a", "#efdcc8"], pause: { title: "Варп замер", sub: "Боги ждут вашего хода", status: "Время остановлено волей Тёмных Богов" } },
   night: { label: "Повелители Ночи · Нострамо", short: "Нострамо", desc: "Полуночная синь, кость и кровь. Молнии и крылья — как в книге Liber Noctis.",
-    swatches: ["#070b16", "#111a30", "#c82832", "#8fc4ff", "#e6dcc6"], pause: { title: "Ночь ждёт", sub: "Мы пришли за тобой", status: "Коготь замер в тени" } }
+    swatches: ["#070b16", "#111a30", "#c82832", "#8fc4ff", "#e6dcc6"], pause: { title: "Ночь ждёт", sub: "Мы пришли за тобой", status: "Коготь замер в тени" } },
+  aeldari: { label: "Аэльдари · Мир-Корабль", short: "Аэльдари", desc: "Живая призрачная кость, звёздное золото Азуриана, сапфир Паутины и рубиново-лазурные камни душ.",
+    swatches: ["#050a14", "#0e213b", "#48dce0", "#dfd2b5", "#cf355c"], pause: { title: "Паутина замерла", sub: "Путь провидца приостановлен", status: "Нити Контура Бесконечности в равновесии" } },
+  drukhari: { label: "Друкхари · Комморра", short: "Друкхари", desc: "Обсидиан-фиолет, бритвенные клинки Кабалов и контролируемый кислотный яд Паутины.",
+    swatches: ["#06040b", "#140f24", "#96ee26", "#9d50ff", "#e0245e"], pause: { title: "Тёмный Город ждёт", sub: "Добыча замерла в тени шпилей", status: "Налёт Кабала приостановлен" } },
+  haemonculi: { label: "Гемункулы · Ковен Плоти", short: "Гемункулы", desc: "Биомеханика Друкхари: обсидиан-слива, резная кость, алые жилы и рубины витэ Анатомической Оперы.",
+    swatches: ["#07040a", "#1b0f1d", "#dc2a4d", "#cbbda8", "#92d645"], pause: { title: "Операция прервана", sub: "Ковен изучает образец в стазисе", status: "Механизм боли Талос в ожидании" } }
 };
 export const ACCENTS = { khorne: ["Кхорн", "#e2412f"], nurgle: ["Нургл", "#9bc04a"], tzeentch: ["Тзинч", "#4fb4ff"], slaanesh: ["Слаанеш", "#e05aa8"], undivided: ["Неделимый", "#d8b25a"] };
 
@@ -45,7 +51,7 @@ if (globalThis.document) {
 
 globalThis.Hooks?.once?.("init", () => {
   game.settings.register(NS, "uiTheme", {
-    name: "Тема интерфейса", hint: "Облик всей системы на этом компьютере: Империум, Скверна или Нострамо.",
+    name: "Тема интерфейса", hint: "Облик всей системы на этом компьютере: Империум, Скверна, Нострамо, Аэльдари, Друкхари или Гемункулы.",
     scope: "client", config: false, type: String, default: "imperium",
     choices: Object.fromEntries(Object.entries(THEMES).map(([k, v]) => [k, v.label])), onChange: v => applyTheme(v)
   });
@@ -80,7 +86,7 @@ globalThis.Hooks?.once?.("init", () => {
   const ThemeMenuCtor = getThemeMenuClass();
   if (ThemeMenuCtor) {
     game.settings.registerMenu(NS, "uiThemeMenu", {
-      name: "Тема интерфейса", label: "Выбрать тему", hint: "Империум, Скверна или Нострамо — у каждого игрока своя.",
+      name: "Тема интерфейса", label: "Выбрать тему", hint: "Империум, Скверна, Нострамо, Аэльдари, Друкхари или Гемункулы — у каждого игрока своя.",
       icon: "fa-solid fa-palette", type: ThemeMenuCtor, restricted: false
     });
   }
@@ -137,6 +143,23 @@ function decoratePause(pausedArg) {
         <path d="M118 0 L104 92 L126 104 L92 214 L114 226 L70 360 L96 368 L52 520 L64 600"/>
         <path class="br" d="M104 92 L74 150 L82 176 L58 230"/><path class="br" d="M114 226 L150 290 L140 318 L168 380"/><path class="br" d="M96 368 L120 430 L110 462"/></svg>`;
     extra = `<div class="whp-rain"><div class="whp-drops">${drops}</div>${splashes}</div><div class="whp-fog"></div><div class="whp-bolt"></div>${bolt}`;
+  } else if (theme === "aeldari") {
+    const motes = Array.from({ length: 16 }, (_, i) =>
+      `<i style="left:${6 + ((i * 29) % 88)}%;--dx:${((i * 41) % 90) - 45}px;animation-duration:${(7 + (i % 5) * 1.4).toFixed(1)}s;animation-delay:${((i * 0.65) % 6).toFixed(1)}s"></i>`).join("");
+    extra = `<div class="whp-ring whp-ring1"></div><div class="whp-ring whp-ring2"></div>
+      <div class="whp-embers">${motes}</div>`;
+  } else if (theme === "drukhari") {
+    const shards = Array.from({ length: 14 }, (_, i) =>
+      `<i style="left:${8 + ((i * 33) % 84)}%;--dx:${((i * 59) % 130) - 65}px;animation-duration:${(5 + (i % 4) * 1.2).toFixed(1)}s;animation-delay:${((i * 0.55) % 5).toFixed(1)}s"></i>`).join("");
+    const bolt = `<svg class="whp-bolt-svg" viewBox="0 0 200 600" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M124 0 L98 110 L130 124 L82 250 L112 266 L64 410 L92 422 L48 600"/>
+        <path class="br" d="M98 110 L66 175 L76 205"/><path class="br" d="M112 266 L156 335 L142 365"/></svg>`;
+    extra = `<div class="whp-fog"></div><div class="whp-bolt"></div>${bolt}<div class="whp-embers">${shards}</div>`;
+  } else if (theme === "haemonculi") {
+    const drops = Array.from({ length: 14 }, (_, i) =>
+      `<i style="left:${10 + ((i * 31) % 80)}%;--dx:${((i * 37) % 80) - 40}px;animation-duration:${(6.5 + (i % 5) * 1.3).toFixed(1)}s;animation-delay:${((i * 0.7) % 6).toFixed(1)}s"></i>`).join("");
+    extra = `<div class="whp-ring whp-ring1"></div><div class="whp-ring whp-ring2"></div>
+      <div class="whp-fog"></div><div class="whp-embers">${drops}</div>`;
   }
 
   fx.innerHTML = `<div class="whp-veil"></div>${extra}

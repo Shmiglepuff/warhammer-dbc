@@ -141,13 +141,226 @@ html.wh-theme-night .wh-cog .cg-plate { background: linear-gradient(180deg, #1a2
 html.wh-theme-night .wh-cog .cg-barcode i { transform: skewX(18deg); background: rgba(143, 196, 255, 0.55); }
 
 /* ── Водяные знаки и чеканка вне листов — знак темы вместо аквилы ── */
-html:is(.wh-theme-chaos, .wh-theme-night) .wh-roll-result::before {
+html:is(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) .wh-roll-result::before {
   -webkit-mask-image: var(--wt-sigil); mask-image: var(--wt-sigil); width: 30px; height: 28px;
 }
-html:is(.wh-theme-chaos, .wh-theme-night) .warhammer-dbc.wh-holo .window-header::before {
+html:is(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) .warhammer-dbc.wh-holo .window-header::before {
   -webkit-mask-image: var(--wt-sigil); mask-image: var(--wt-sigil);
 }
-html:is(.wh-theme-chaos, .wh-theme-night) .warhammer-dbc .sheet-header.loyalist-aligned::before { opacity: 0; }
+html:is(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) .warhammer-dbc .sheet-header.loyalist-aligned::before { opacity: 0; }
+html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) .application.wh-cog.wh-cog .whc-led {
+  background: var(--wt-acc); box-shadow: 0 0 7px var(--wt-acc);
+}
+html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) .application.wh-cog.wh-cog .whc-footer {
+  color: color-mix(in srgb, var(--u-dim) 78%, transparent);
+}
+html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) .wh-cog .cg-crest-glyph {
+  width: 24px; height: 24px; background: var(--wt-acc);
+  -webkit-mask: var(--wt-sigil) center / contain no-repeat;
+          mask: var(--wt-sigil) center / contain no-repeat;
+}
+
+/* ════════════════════════════ АЭЛЬДАРИ · МИР-КОРАБЛЬ ════════════════════════════ */
+/* Медальон-печать → реликварий Призрачной Кости и звёздного золота с пульсирующим рубиновым Камнем Душ */
+html.wh-theme-aeldari .application.wh-cog.wh-cog .whc-seal { right: -16px; top: 50px; width: 34px; height: 34px; }
+html.wh-theme-aeldari .application.wh-cog.wh-cog .whc-seal-wax {
+  background: radial-gradient(circle at 38% 32%, #faf3e2 0%, #d8c7a2 48%, #8f743c 82%, #132138 100%);
+  border-radius: 50%;
+  clip-path: polygon(50% 0%, 66% 18%, 88% 14%, 82% 38%, 100% 50%, 82% 62%, 88% 86%, 66% 82%, 50% 100%, 34% 82%, 12% 86%, 18% 62%, 0% 50%, 18% 38%, 12% 14%, 34% 18%);
+  box-shadow: none;
+}
+html.wh-theme-aeldari .application.wh-cog.wh-cog .whc-seal-wax::after {
+  inset: 7px 10px;
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  -webkit-mask: none; mask: none;
+  background: radial-gradient(circle at 38% 32%, #ff9ab4 0%, #cf355c 48%, #5e0c22 100%);
+  box-shadow: 0 0 8px rgba(207, 53, 92, 0.72), inset 0 0 0 1px rgba(248, 224, 152, 0.75);
+  animation: whcEmber 4.2s ease-in-out infinite;
+}
+html.wh-theme-aeldari .application.wh-cog.wh-cog .whc-seal-ribbon {
+  top: -28px; width: 5px; height: 36px; box-shadow: none;
+  background: linear-gradient(180deg, #1b3b61, #0d1f3a 55%, #060e1c);
+  clip-path: polygon(0 0, 100% 0, 100% 82%, 50% 100%, 0 82%);
+}
+html.wh-theme-aeldari .application.wh-cog.wh-cog .whc-seal-ribbon.a { left: 9px; transform: rotate(-10deg); }
+html.wh-theme-aeldari .application.wh-cog.wh-cog .whc-seal-ribbon.b { left: 20px; transform: rotate(10deg); height: 34px; }
+/* Заклёпки → полированные овальные кабошоны Камней Душ в золотой оправе */
+html.wh-theme-aeldari .application.wh-cog.wh-cog .whc-rivet {
+  width: 8px; height: 11px; border-radius: 999px;
+  background: radial-gradient(circle at 36% 30%, #e4ffff 0%, #48dce0 46%, #0c485e 100%);
+  box-shadow: inset 0 0 0 1px #e2c67c, 0 0 5px rgba(72, 220, 224, 0.45);
+}
+/* Стекло экрана: без скан-линий — астральная звёздная глубина и нежная нить Контура Бесконечности */
+html.wh-theme-aeldari .application.wh-cog.wh-cog > .window-content::after {
+  background:
+    radial-gradient(110% 52% at 50% 0%, rgba(72, 220, 224, 0.085), transparent 58%),
+    radial-gradient(95% 44% at 50% 108%, rgba(216, 181, 102, 0.06), transparent 56%),
+    radial-gradient(ellipse at 50% 50%, transparent 60%, rgba(3, 7, 16, 0.56) 100%);
+}
+html.wh-theme-aeldari .application.wh-cog.wh-cog > .window-content::before {
+  top: 0; bottom: auto; height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(216, 181, 102, 0.46) 22%, rgba(72, 220, 224, 0.72) 50%, rgba(216, 181, 102, 0.46) 78%, transparent);
+  animation: whcEmber 5.8s ease-in-out infinite;
+}
+/* Реликварий портрета в мастере/диалогах: плавная стрельчатая арка Призрачной Кости */
+html.wh-theme-aeldari .wh-cog .cg-frame,
+html.wh-theme-aeldari .wh-cog .cg-frame .cg-portrait,
+html.wh-theme-aeldari .wh-cog .cg-frame-scan {
+  clip-path: inset(0 round 48% 48% 8px 8px / 28% 28% 8px 8px);
+}
+html.wh-theme-aeldari .wh-cog .cg-frame {
+  background: linear-gradient(168deg, #faf3e2 0%, #d8c69f 28%, #8f743c 54%, #102440 80%, #48dce0 100%);
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.85));
+}
+html.wh-theme-aeldari .wh-cog .cg-frame-scan {
+  background: radial-gradient(88% 48% at 50% 0%, rgba(72, 220, 224, 0.24), transparent 72%);
+  background-size: 100% 100%; mix-blend-mode: screen; animation: whcEmber 5.0s ease-in-out infinite;
+}
+html.wh-theme-aeldari .wh-cog .cg-crest {
+  background: radial-gradient(circle at 40% 34%, #183254, #0a172b 62%, #040914);
+  box-shadow: inset 0 0 0 1.5px rgba(216, 181, 102, 0.82), 0 0 10px rgba(72, 220, 224, 0.36);
+}
+html.wh-theme-aeldari .wh-cog .cg-plate {
+  background: linear-gradient(180deg, #12243e, #071121);
+  color: #faf4e6;
+  border-radius: 8px 2px 8px 2px;
+  box-shadow: inset 0 0 0 1px rgba(216, 181, 102, 0.52), 0 1px 2px #000;
+}
+html.wh-theme-aeldari .wh-cog .cg-barcode i { transform: skewX(-16deg); background: rgba(72, 220, 224, 0.62); }
+
+/* ════════════════════════════ ДРУКХАРИ · КОММОРРА ════════════════════════════ */
+/* Медальон-печать → острый клинковый талисман Кабала с ядовитым кристаллом на тёмных лентах */
+html.wh-theme-drukhari .application.wh-cog.wh-cog .whc-seal { right: -16px; top: 50px; width: 34px; height: 34px; }
+html.wh-theme-drukhari .application.wh-cog.wh-cog .whc-seal-wax {
+  background: linear-gradient(155deg, #d8e4f5 0%, #6f7c94 36%, #18122b 68%, #07050d 100%);
+  box-shadow: none;
+  clip-path: polygon(50% 0%, 62% 24%, 92% 14%, 74% 44%, 100% 50%, 74% 56%, 92% 86%, 62% 76%, 50% 100%, 38% 76%, 8% 86%, 26% 56%, 0% 50%, 26% 44%, 8% 14%, 38% 24%);
+}
+html.wh-theme-drukhari .application.wh-cog.wh-cog .whc-seal-wax::after {
+  inset: 9px; border-radius: 0;
+  -webkit-mask: none; mask: none;
+  clip-path: polygon(50% 0, 88% 50%, 50% 100%, 12% 50%);
+  background: linear-gradient(180deg, #dcff80 0%, #96ee26 52%, #3f7a0e 100%);
+  box-shadow: 0 0 8px rgba(150, 238, 38, 0.72);
+  animation: whcEmber 3.8s ease-in-out infinite;
+}
+html.wh-theme-drukhari .application.wh-cog.wh-cog .whc-seal-ribbon {
+  top: -28px; width: 5px; height: 36px; box-shadow: none;
+  background: linear-gradient(180deg, #2b1a48, #120b20 55%, #07050d);
+  clip-path: polygon(0 0, 100% 0, 100% 82%, 50% 100%, 0 82%);
+}
+html.wh-theme-drukhari .application.wh-cog.wh-cog .whc-seal-ribbon.a { left: 9px; transform: rotate(-12deg); }
+html.wh-theme-drukhari .application.wh-cog.wh-cog .whc-seal-ribbon.b { left: 20px; transform: rotate(12deg); height: 34px; }
+/* Заклёпки → бритвенные ромбы из воронёной стали с искрой кислоты */
+html.wh-theme-drukhari .application.wh-cog.wh-cog .whc-rivet {
+  width: 10px; height: 10px; border-radius: 0;
+  background: linear-gradient(135deg, #d8e4f5 0%, #6d7b94 46%, #96ee26 60%, #151026 100%);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+/* Стекло экрана: без CRT-сканлиний — холодный сумрак Комморры + тончайший кислотно-аметистовый отблеск */
+html.wh-theme-drukhari .application.wh-cog.wh-cog > .window-content::after {
+  background:
+    radial-gradient(110% 55% at 50% 0%, rgba(157, 80, 255, 0.08), transparent 58%),
+    radial-gradient(100% 50% at 50% 108%, rgba(150, 238, 38, 0.06), transparent 56%),
+    radial-gradient(ellipse at 50% 50%, transparent 60%, rgba(3, 2, 8, 0.56) 100%);
+}
+html.wh-theme-drukhari .application.wh-cog.wh-cog > .window-content::before {
+  top: 0; bottom: auto; height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(157, 80, 255, 0.45) 22%, rgba(150, 238, 38, 0.65) 50%, rgba(157, 80, 255, 0.45) 78%, transparent);
+  animation: whcEmber 5.4s ease-in-out infinite;
+}
+/* Реликварий портрета в мастере/диалогах: стрельчатый шпиль Комморры */
+html.wh-theme-drukhari .wh-cog .cg-frame,
+html.wh-theme-drukhari .wh-cog .cg-frame .cg-portrait,
+html.wh-theme-drukhari .wh-cog .cg-frame-scan {
+  clip-path: polygon(50% 0, 74% 8%, 94% 24%, 100% 42%, 96% 88%, 84% 100%, 16% 100%, 4% 88%, 0 42%, 6% 24%, 26% 8%);
+}
+html.wh-theme-drukhari .wh-cog .cg-frame {
+  background: linear-gradient(165deg, #d8e4f5 0%, #6d7b94 26%, #18112b 58%, #96ee26 100%);
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.88));
+}
+html.wh-theme-drukhari .wh-cog .cg-frame-scan {
+  background: radial-gradient(85% 45% at 50% 0%, rgba(150, 238, 38, 0.24), transparent 70%);
+  background-size: 100% 100%; mix-blend-mode: screen; animation: whcEmber 4.6s ease-in-out infinite;
+}
+html.wh-theme-drukhari .wh-cog .cg-crest {
+  background: radial-gradient(circle at 40% 34%, #1e1635, #0a0715 62%, #040308);
+  box-shadow: inset 0 0 0 1.5px rgba(150, 238, 38, 0.72), 0 0 10px rgba(157, 80, 255, 0.36);
+}
+html.wh-theme-drukhari .wh-cog .cg-plate {
+  background: linear-gradient(180deg, #17112a, #090614);
+  color: #e6ecf5;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  box-shadow: inset 0 0 0 1px rgba(150, 238, 38, 0.45), 0 1px 2px #000;
+}
+html.wh-theme-drukhari .wh-cog .cg-barcode i { transform: skewX(-28deg); background: rgba(150, 238, 38, 0.65); }
+
+/* ════════════════════════════ ГЕМУНКУЛЫ · КОВЕН ПЛОТИ ════════════════════════════ */
+/* Медальон-печать → анатомический реликвийный шип из кости и стали с каплей витэ на жилах */
+html.wh-theme-haemonculi .application.wh-cog.wh-cog .whc-seal { right: -16px; top: 50px; width: 34px; height: 34px; }
+html.wh-theme-haemonculi .application.wh-cog.wh-cog .whc-seal-wax {
+  background: linear-gradient(155deg, #f0e6d6 0%, #a89985 38%, #2a121f 70%, #09050c 100%);
+  box-shadow: none;
+  clip-path: polygon(50% 0%, 62% 24%, 92% 14%, 74% 44%, 100% 50%, 74% 56%, 92% 86%, 62% 76%, 50% 100%, 38% 76%, 8% 86%, 26% 56%, 0% 50%, 26% 44%, 8% 14%, 38% 24%);
+}
+html.wh-theme-haemonculi .application.wh-cog.wh-cog .whc-seal-wax::after {
+  inset: 9px; border-radius: 0;
+  -webkit-mask: none; mask: none;
+  clip-path: polygon(50% 0, 86% 52%, 50% 100%, 14% 52%);
+  background: linear-gradient(180deg, #ff94a8 0%, #dc2a4d 52%, #680d22 100%);
+  box-shadow: 0 0 8px rgba(220, 42, 77, 0.72);
+  animation: whcEmber 3.6s ease-in-out infinite;
+}
+html.wh-theme-haemonculi .application.wh-cog.wh-cog .whc-seal-ribbon {
+  top: -28px; width: 5px; height: 36px; box-shadow: none;
+  background: linear-gradient(180deg, #7d162c, #3d0a18 58%, #10060c);
+  clip-path: polygon(0 0, 100% 0, 100% 82%, 50% 100%, 0 82%);
+}
+html.wh-theme-haemonculi .application.wh-cog.wh-cog .whc-seal-ribbon.a { left: 9px; transform: rotate(-12deg); }
+html.wh-theme-haemonculi .application.wh-cog.wh-cog .whc-seal-ribbon.b { left: 20px; transform: rotate(12deg); height: 34px; }
+/* Заклёпки → хирургические костяно-стальные скобы-ромбы */
+html.wh-theme-haemonculi .application.wh-cog.wh-cog .whc-rivet {
+  width: 10px; height: 10px; border-radius: 0;
+  background: linear-gradient(135deg, #f0e6d6 0%, #a89985 45%, #dc2a4d 62%, #180a14 100%);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+/* Стекло экрана: без скан-линий — глубокий обсидиан-слива и артериальный отблеск */
+html.wh-theme-haemonculi .application.wh-cog.wh-cog > .window-content::after {
+  background:
+    radial-gradient(110% 55% at 50% 0%, rgba(168, 28, 58, 0.10), transparent 58%),
+    radial-gradient(90% 45% at 50% 108%, rgba(203, 189, 168, 0.05), transparent 56%),
+    radial-gradient(ellipse at 50% 50%, transparent 60%, rgba(4, 2, 7, 0.58) 100%);
+}
+html.wh-theme-haemonculi .application.wh-cog.wh-cog > .window-content::before {
+  top: 0; bottom: auto; height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(203, 189, 168, 0.40) 22%, rgba(220, 42, 77, 0.68) 50%, rgba(203, 189, 168, 0.40) 78%, transparent);
+  animation: whcEmber 5.0s ease-in-out infinite;
+}
+/* Реликварий портрета в мастере/диалогах: стрельчатый анатомический шпиль Ковена */
+html.wh-theme-haemonculi .wh-cog .cg-frame,
+html.wh-theme-haemonculi .wh-cog .cg-frame .cg-portrait,
+html.wh-theme-haemonculi .wh-cog .cg-frame-scan {
+  clip-path: polygon(50% 0, 74% 8%, 94% 24%, 100% 42%, 96% 88%, 84% 100%, 16% 100%, 4% 88%, 0 42%, 6% 24%, 26% 8%);
+}
+html.wh-theme-haemonculi .wh-cog .cg-frame {
+  background: linear-gradient(165deg, #f0e6d6 0%, #9b8d7a 28%, #26101d 58%, #dc2a4d 100%);
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.88));
+}
+html.wh-theme-haemonculi .wh-cog .cg-frame-scan {
+  background: radial-gradient(85% 45% at 50% 0%, rgba(220, 42, 77, 0.24), transparent 70%);
+  background-size: 100% 100%; mix-blend-mode: screen; animation: whcEmber 4.4s ease-in-out infinite;
+}
+html.wh-theme-haemonculi .wh-cog .cg-crest {
+  background: radial-gradient(circle at 40% 34%, #261120, #0d060e 62%, #050207);
+  box-shadow: inset 0 0 0 1.5px rgba(220, 42, 77, 0.74), 0 0 10px rgba(203, 189, 168, 0.28);
+}
+html.wh-theme-haemonculi .wh-cog .cg-plate {
+  background: linear-gradient(180deg, #1d0e1a, #0a050c);
+  color: #f0e6d6;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  box-shadow: inset 0 0 0 1px rgba(220, 42, 77, 0.48), 0 1px 2px #000;
+}
+html.wh-theme-haemonculi .wh-cog .cg-barcode i { transform: skewX(-24deg); background: rgba(220, 42, 77, 0.65); }
 
 /* ── Выключенные анимации ── */
 body.wh-anim-off .whc-seal-wax::after,
@@ -155,8 +368,8 @@ body.wh-anim-off .whc-led,
 body.wh-anim-off .cg-frame-scan,
 body.wh-anim-off .application.wh-cog.wh-cog > .window-content::before { animation: none !important; }
 @media (prefers-reduced-motion: reduce) {
-  html:is(.wh-theme-chaos, .wh-theme-night) .application.wh-cog.wh-cog > .window-content::before,
-  html:is(.wh-theme-chaos, .wh-theme-night) .wh-cog .cg-frame-scan { animation: none; }
+  html:is(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) .application.wh-cog.wh-cog > .window-content::before,
+  html:is(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) .wh-cog .cg-frame-scan { animation: none; }
 }
 
 /* Табличка под портретом — в одну строку при любой теме и размере текста */

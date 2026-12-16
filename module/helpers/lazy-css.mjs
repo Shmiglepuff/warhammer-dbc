@@ -23,7 +23,7 @@ function isLazyCssActive() {
 }
 
 /**
- * Гарантирует загрузку ленивого CSS-бандла `styles/lazy/<bundleName>.css`
+ * Гарантирует загрузку ленивого CSS-бандла `styles/lazy-<bundleName>.css`
  * (в релизной сборке). В dev-режиме и в Node-тестах — мгновенный no-op.
  */
 export function ensureStyle(bundleName) {
@@ -39,7 +39,7 @@ export function ensureStyle(bundleName) {
     return p;
   }
 
-  const relPath = `systems/warhammer-dbc/styles/lazy/${key}.css`;
+  const relPath = `systems/warhammer-dbc/styles/lazy-${key}.css`;
   const href = globalThis.foundry?.utils?.getRoute?.(relPath) ?? `/${relPath}`;
 
   const p = new Promise(resolve => {

@@ -525,7 +525,7 @@ export function renderMap(el, ctx) {
    * Рисует подпись (субсектор, зона или пометка) в SVG с поддержкой ручного смещения,
    * изгиба вдоль круговой дуги (`textPath`) и произвольного поворота.
    */
-  const renderCustomSvgLabel = ({ kind, id, cls, text, x, y, fsPx, color, curve = 0, angle = 0, trackFactor = 0.76, extraStyle = "", ownerText = "", isPointer = false }) => {
+  const renderCustomSvgLabel = ({ kind, id, cls, text, x, y, fsPx, color, curve = 0, angle = 0, trackFactor = 0.76, extraStyle = "", ownerText = "", isPointer = false, locked = false }) => {
     const estW = Math.max(48 * k, String(text || "").length * fsPx * trackFactor + fsPx * 0.5);
     const halfW = estW * 0.5;
     const scaledCurve = (Number(curve) || 0) * k;
@@ -559,10 +559,11 @@ export function renderMap(el, ctx) {
       const oFs = (fsPx * 0.72).toFixed(2);
       inner += `<text class="sx-zone-owner" x="0" y="${(fsPx * 1.05).toFixed(1)}" style="font-size:${oFs}px;${color ? `--c:${color}` : ""}" data-k="${kind}" data-id="${id}">${esc(ownerText)}</text>`;
     }
-    if (ed && D.tool === "select" && isSel(kind, id)) {
+    const canDrag = ed && D.tool === "select" && isSel(kind, id) && !locked;
+    if (canDrag) {
       activeSvgLabelMeta = { kind, id, x, y, w: estW, curve: Number(curve) || 0, angle: ang };
     }
-    return `<g class="sx-lbl-wrap" transform="${tr}" ${dataAttrs}>${inner}</g>`;
+    return `<g class="sx-lbl-wrap${canDrag ? " is-draggable" : ""}${locked ? " is-locked" : ""}" transform="${tr}" ${dataAttrs}>${inner}</g>`;
   };
 
   const putArea = (cls, name, obj, color, maxFs, minFs, em, data, defaultCurve = 0) => {
@@ -580,7 +581,7 @@ export function renderMap(el, ctx) {
       if (lab?.rect) { boxes.push(lab.rect); areaAvoid.push(lab.rect); }
       areaSvg.push(renderCustomSvgLabel({
         kind: data.k, id: data.id, cls, text: name, x: lx, y: ly, fsPx, color,
-        curve: curveVal, angle: angleVal, trackFactor: em * 0.82
+        curve: curveVal, angle: angleVal, trackFactor: em * 0.82, locked: Boolean(obj.labelLocked)
       }));
       return;
     }
@@ -590,10 +591,12 @@ export function renderMap(el, ctx) {
     boxes.push(lab.rect);
     areaAvoid.push(lab.rect);
     const estW = Math.max(48 * k, (lab.rect[2] - lab.rect[0]));
-    if (ed && D.tool === "select" && isSel(data.k, data.id)) {
+    const locked = Boolean(obj.labelLocked);
+    const canDrag = ed && D.tool === "select" && isSel(data.k, data.id) && !locked;
+    if (canDrag) {
       activeSvgLabelMeta = { kind: data.k, id: data.id, x: lab.x, y: lab.y, w: estW, curve: 0, angle: 0 };
     }
-    areaSvg.push(`<g class="sx-lbl-wrap" transform="translate(${lab.x.toFixed(1)} ${lab.y.toFixed(1)})" data-k="${data.k}" data-id="${data.id}" data-lk="${data.k}" data-label-drag="1" data-lx="${lab.x.toFixed(1)}" data-ly="${lab.y.toFixed(1)}" data-lw="${estW.toFixed(1)}" data-lcurve="0" data-langle="0"><text class="${cls}" x="0" y="0" style="font-size:${lab.fs}px;${color ? `--c:${color}` : ""}" data-k="${data.k}" data-id="${data.id}">${lab.lines.map((ln, i) => `<tspan x="0" dy="${i ? lab.fs * 1.16 : 0}">${esc(ln)}</tspan>`).join("")}</text></g>`);
+    areaSvg.push(`<g class="sx-lbl-wrap${canDrag ? " is-draggable" : ""}${locked ? " is-locked" : ""}" transform="translate(${lab.x.toFixed(1)} ${lab.y.toFixed(1)})" data-k="${data.k}" data-id="${data.id}" data-lk="${data.k}" data-label-drag="1" data-lx="${lab.x.toFixed(1)}" data-ly="${lab.y.toFixed(1)}" data-lw="${estW.toFixed(1)}" data-lcurve="0" data-langle="0"><text class="${cls}" x="0" y="0" style="font-size:${lab.fs}px;${color ? `--c:${color}` : ""}" data-k="${data.k}" data-id="${data.id}">${lab.lines.map((ln, i) => `<tspan x="0" dy="${i ? lab.fs * 1.16 : 0}">${esc(ln)}</tspan>`).join("")}</text></g>`);
   };
   for (const sb of visSubs) {
     const b = bbox(sb.poly);
@@ -632,7 +635,7 @@ export function renderMap(el, ctx) {
         text: zName, x: lx, y: ly, fsPx: zFs, color: zLblCol,
         curve: Number.isFinite(Number(z.labelCurve)) ? Number(z.labelCurve) : 0,
         angle: Number.isFinite(Number(z.labelAngle)) ? Number(z.labelAngle) : 0,
-        trackFactor: 0.72, ownerText: xa.owner || ""
+        trackFactor: 0.72, ownerText: xa.owner || "", locked: Boolean(z.labelLocked)
       }));
       continue;
     }
@@ -650,7 +653,7 @@ export function renderMap(el, ctx) {
       text: txt, x: l.x, y: l.y, fsPx: lFs, color: l.color || "",
       curve: Number.isFinite(Number(l.curve)) ? Number(l.curve) : 0,
       angle: Number.isFinite(Number(l.angle)) ? Number(l.angle) : 0,
-      trackFactor: 0.68, extraStyle: l.color ? `fill:${l.color};` : "", isPointer
+      trackFactor: 0.68, extraStyle: l.color ? `fill:${l.color};` : "", isPointer, locked: Boolean(l.labelLocked)
     });
   }).join("");
 

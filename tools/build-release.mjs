@@ -393,8 +393,7 @@ function assertCleanCssBundle(entryName, minified) {
 function buildOptimizedStyles() {
   const stylesSrc = path.join(root, "styles");
   const stylesDst = path.join(outDir, "styles");
-  const lazyDst = path.join(stylesDst, "lazy");
-  fs.mkdirSync(lazyDst, { recursive: true });
+  fs.mkdirSync(stylesDst, { recursive: true });
 
   const usedTokens = collectUsedColorTokens(root);
   const stats = {
@@ -439,14 +438,14 @@ function buildOptimizedStyles() {
         throw new Error(`Missing lazy CSS source: styles/${rel} (bundle "${bundleName}")`);
       }
       flattened += "\n" + bundleCssEntry(srcPath, stylesSrc, usedTokens, stats, visited, {
-        targetRelPosix: "styles/lazy"
+        targetRelPosix: "styles"
       }) + "\n";
     }
     const minified = minifyCssSafe(flattened);
-    const outKey = `lazy/${bundleName}.css`;
+    const outKey = `lazy-${bundleName}.css`;
     assertCleanCssBundle(outKey, minified);
     bundledCssByFile[outKey] = minified;
-    fs.writeFileSync(path.join(lazyDst, `${bundleName}.css`), minified, "utf8");
+    fs.writeFileSync(path.join(stylesDst, outKey), minified, "utf8");
     const sz = Buffer.byteLength(minified);
     stats.outFiles++;
     stats.outBytes += sz;

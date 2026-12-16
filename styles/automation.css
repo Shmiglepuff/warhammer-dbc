@@ -1660,6 +1660,30 @@ body.wh-select-skin select.wh-sel-open {
     linear-gradient(180deg, var(--cs-bg-1, #091024), var(--cs-bg-0, #040712));
 }
 
+.wh-sel-popup.wh-theme-aeldari {
+  border-radius: 2px;
+  background-color: var(--cs-bg-0, #050e11);
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgba(92, 242, 222, 0.12), transparent 62%),
+    linear-gradient(180deg, var(--cs-bg-1, #0b1c22), var(--cs-bg-0, #050e11));
+}
+
+.wh-sel-popup.wh-theme-drukhari {
+  border-radius: 1px;
+  background-color: var(--cs-bg-0, #050a09);
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgba(59, 224, 149, 0.12), transparent 62%),
+    linear-gradient(180deg, var(--cs-bg-1, #0b1513), var(--cs-bg-0, #050a09));
+}
+
+.wh-sel-popup.wh-theme-haemonculi {
+  border-radius: 1px;
+  background-color: var(--cs-bg-0, #070507);
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgba(217, 43, 70, 0.14), transparent 62%),
+    linear-gradient(180deg, var(--cs-bg-1, #120b0e), var(--cs-bg-0, #070507));
+}
+
 .wh-sel-popup .wh-sel-list {
   display: flex;
   flex-direction: column;

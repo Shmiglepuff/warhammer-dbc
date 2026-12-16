@@ -309,6 +309,138 @@ html.wh-theme-night {
   --rt-crt-edge: rgba(143, 196, 255, 0.28);
 }
 
+html.wh-theme-aeldari {
+  --rt-shell-0: #050a14;
+  --rt-shell-1: #0a1526;
+  --rt-shell-2: #12233d;
+  --rt-well:    #040811;
+  --rt-plate:   #0b172b;
+  --rt-plate-2: #142744;
+  --rt-rim-lo:  #7a6846;
+  --rt-rim:     #dfd2b5;
+  --rt-rim-hi:  #f8f1e0;
+  --rt-line:    rgba(223, 210, 181, 0.36);
+  --rt-line-hi: rgba(72, 220, 224, 0.72);
+  --rt-title:   #faf4e6;
+  --rt-bone:    #e3ecf4;
+  --rt-muted:   #8eaac4;
+  --rt-acc:     #48dce0;
+  --rt-acc-hi:  #c4fff9;
+  --rt-acc-glow: rgba(72, 220, 224, 0.38);
+  --rt-wax:     #cf355c;
+  --ael-gold:   #d8b566;
+  --ael-ruby:   #cf355c;
+  --ael-ruby-hi: #ff94ae;
+  --rt-sigil-url: url("../../assets/rogue-trader/sheet/fate-aeldari.webp");
+  --rt-chassis-url: url("../../assets/rogue-trader/ui/rt-hud-chassis-aeldari.webp");
+  --rt-dock-chassis-url: url("../../assets/rogue-trader/ui/rt-dock-chassis-aeldari.webp");
+  --rt-ship-chassis-url: url("../../assets/rogue-trader/ui/rt-ship-chassis-aeldari.webp");
+  --rt-finial-url: url("../../assets/rogue-trader/ui/rt-wing-finial-aeldari.webp");
+  --rt-chat-panel-url: url("../../assets/rogue-trader/ui/rt-chat-panel-aeldari.webp");
+  --rt-chat-panel-slice: 80;
+  --rt-chat-panel-biw: 13px;
+  --rt-chat-dial-url: url("../../assets/rogue-trader/ui/rt-chat-dial-aeldari.webp");
+  --rt-chat-auspex-url: url("../../assets/rogue-trader/ui/rt-chat-auspex-well-aeldari.webp");
+  --rt-chat-btn-url: url("../../assets/rogue-trader/ui/rt-chat-btn-aeldari.webp");
+  --rt-chat-loz-url: url("../../assets/rogue-trader/ui/rt-chat-lozenge-aeldari.webp");
+  --rt-chat-ico-url: url("../../assets/rogue-trader/ui/rt-chat-ico-frame-aeldari.webp");
+  --rt-chat-well-url: url("../../assets/rogue-trader/ui/rt-chat-well-aeldari.webp");
+  --rt-rail-plate-url: url("../../assets/rogue-trader/ui/rt-rail-plate-aeldari.webp");
+  --rt-rail-btn-url: url("../../assets/rogue-trader/ui/rt-rail-btn-aeldari.webp");
+  --rt-rail-btn-act-url: url("../../assets/rogue-trader/ui/rt-rail-btn-active-aeldari.webp");
+  --rt-fate-pip-url: url("../../assets/rogue-trader/sheet/fate-aeldari.webp");
+  --rt-ornament-filter: sepia(0.14) saturate(0.86) brightness(1.06) contrast(1.04);
+  --rt-crt-well: #061020;
+  --rt-crt-edge: rgba(72, 220, 224, 0.34);
+}
+
+html.wh-theme-drukhari {
+  --rt-shell-0: #06040b;
+  --rt-shell-1: #0b0815;
+  --rt-shell-2: #140f24;
+  --rt-well:    #040308;
+  --rt-plate:   #0d0a1a;
+  --rt-plate-2: #18122c;
+  --rt-rim-lo:  #2c2942;
+  --rt-rim:     #8c9ab3;
+  --rt-rim-hi:  #dae6f7;
+  --rt-line:    rgba(140, 154, 179, 0.30);
+  --rt-line-hi: rgba(150, 238, 38, 0.68);
+  --rt-title:   #f0f4fa;
+  --rt-bone:    #d2dbe8;
+  --rt-muted:   #938fb2;
+  --rt-acc:     #96ee26;
+  --rt-acc-hi:  #dcff80;
+  --rt-acc-glow: rgba(150, 238, 38, 0.34);
+  --rt-wax:     #b81448;
+  --drk-violet: #9d50ff;
+  --rt-sigil-url: url("../../assets/elite-icons/elite-drukhari-wych.webp");
+  --rt-chassis-url: url("../../assets/rogue-trader/ui/rt-hud-chassis-drukhari.webp");
+  --rt-dock-chassis-url: url("../../assets/rogue-trader/ui/rt-dock-chassis-drukhari.webp");
+  --rt-ship-chassis-url: url("../../assets/rogue-trader/ui/rt-ship-chassis-drukhari.webp");
+  --rt-finial-url: url("../../assets/rogue-trader/ui/rt-wing-finial-drukhari.webp");
+  --rt-chat-panel-url: url("../../assets/rogue-trader/ui/rt-chat-panel-drukhari.webp");
+  --rt-chat-panel-slice: 80;
+  --rt-chat-panel-biw: 13px;
+  --rt-chat-dial-url: url("../../assets/rogue-trader/ui/rt-chat-dial-drukhari.webp");
+  --rt-chat-auspex-url: url("../../assets/rogue-trader/ui/rt-chat-auspex-well-drukhari.webp");
+  --rt-chat-btn-url: url("../../assets/rogue-trader/ui/rt-chat-btn-drukhari.webp");
+  --rt-chat-loz-url: url("../../assets/rogue-trader/ui/rt-chat-lozenge-drukhari.webp");
+  --rt-chat-ico-url: url("../../assets/rogue-trader/ui/rt-chat-ico-frame-drukhari.webp");
+  --rt-chat-well-url: url("../../assets/rogue-trader/ui/rt-chat-well-drukhari.webp");
+  --rt-rail-plate-url: url("../../assets/rogue-trader/ui/rt-rail-plate-drukhari.webp");
+  --rt-rail-btn-url: url("../../assets/rogue-trader/ui/rt-rail-btn-drukhari.webp");
+  --rt-rail-btn-act-url: url("../../assets/rogue-trader/ui/rt-rail-btn-active-drukhari.webp");
+  --rt-fate-pip-url: url("../../assets/rogue-trader/sheet/fate-drukhari.webp");
+  --rt-ornament-filter: hue-rotate(196deg) saturate(0.62) brightness(0.94) contrast(1.16);
+  --rt-crt-well: #070b08;
+  --rt-crt-edge: rgba(150, 238, 38, 0.30);
+}
+
+html.wh-theme-haemonculi {
+  --rt-shell-0: #07040a;
+  --rt-shell-1: #100912;
+  --rt-shell-2: #1b0f1d;
+  --rt-well:    #050307;
+  --rt-plate:   #120a14;
+  --rt-plate-2: #1e1120;
+  --rt-rim-lo:  #4c3f3d;
+  --rt-rim:     #cbbda8;
+  --rt-rim-hi:  #f0e6d6;
+  --rt-line:    rgba(203, 189, 168, 0.30);
+  --rt-line-hi: rgba(220, 42, 77, 0.72);
+  --rt-title:   #f5ede4;
+  --rt-bone:    #ded4cb;
+  --rt-muted:   #a6929b;
+  --rt-acc:     #dc2a4d;
+  --rt-acc-hi:  #ff94a8;
+  --rt-acc-glow: rgba(220, 42, 77, 0.36);
+  --rt-wax:     #8e142d;
+  --hmc-sinew:  #7d162c;
+  --hmc-ichor:  #92d645;
+  --rt-sigil-url: url("../../assets/rogue-trader/sheet/fate-haemonculi.webp");
+  --rt-chassis-url: url("../../assets/rogue-trader/ui/rt-hud-chassis-haemonculi.webp");
+  --rt-dock-chassis-url: url("../../assets/rogue-trader/ui/rt-dock-chassis-haemonculi.webp");
+  --rt-ship-chassis-url: url("../../assets/rogue-trader/ui/rt-ship-chassis-haemonculi.webp");
+  --rt-finial-url: url("../../assets/rogue-trader/ui/rt-wing-finial-haemonculi.webp");
+  --rt-chat-panel-url: url("../../assets/rogue-trader/ui/rt-chat-panel-haemonculi.webp");
+  --rt-chat-panel-slice: 83;
+  --rt-chat-panel-biw: 13px;
+  --rt-chat-dial-url: url("../../assets/rogue-trader/ui/rt-chat-dial-haemonculi.webp");
+  --rt-chat-auspex-url: url("../../assets/rogue-trader/ui/rt-chat-auspex-well-haemonculi.webp");
+  --rt-chat-btn-url: url("../../assets/rogue-trader/ui/rt-chat-btn-haemonculi.webp");
+  --rt-chat-loz-url: url("../../assets/rogue-trader/ui/rt-chat-lozenge-haemonculi.webp");
+  --rt-chat-ico-url: url("../../assets/rogue-trader/ui/rt-chat-ico-frame-haemonculi.webp");
+  --rt-chat-well-url: url("../../assets/rogue-trader/ui/rt-chat-well-haemonculi.webp");
+  --rt-rail-plate-url: url("../../assets/rogue-trader/ui/rt-rail-plate-haemonculi.webp");
+  --rt-rail-btn-url: url("../../assets/rogue-trader/ui/rt-rail-btn-haemonculi.webp");
+  --rt-rail-btn-act-url: url("../../assets/rogue-trader/ui/rt-rail-btn-active-haemonculi.webp");
+  --rt-fate-pip-url: url("../../assets/rogue-trader/sheet/fate-haemonculi.webp");
+  --rt-ornament-filter: saturate(0.32) brightness(0.98) contrast(1.14);
+  --rt-crt-well: #0d060a;
+  --rt-crt-edge: rgba(220, 42, 77, 0.34);
+}
+
 /* ── 1. Живописные геральдические эмблемы и медальоны (Мастер, Записи, Ночь) ── */
 /* Универсальная рамка-щит для новых .webp иконок вместо плоского вектора */
 .wh-cgn.wh-cog.wh-holo .cg-icon-img {
@@ -501,6 +633,21 @@ html.wh-theme-night .warhammer-dbc .wh-setup-welcome::before {
   opacity: 0.76 !important;
   filter: contrast(1.08) saturate(1.05) brightness(0.86) !important;
 }
+html.wh-theme-aeldari .warhammer-dbc .wh-setup-welcome::before {
+  background-image: url("../../assets/themes/banner-aeldari.webp") !important;
+  opacity: 0.78 !important;
+  filter: contrast(1.06) saturate(1.06) brightness(0.88) !important;
+}
+html.wh-theme-drukhari .warhammer-dbc .wh-setup-welcome::before {
+  background-image: url("../../assets/themes/banner-drukhari.webp") !important;
+  opacity: 0.76 !important;
+  filter: contrast(1.08) saturate(1.05) brightness(0.84) !important;
+}
+html.wh-theme-haemonculi .warhammer-dbc .wh-setup-welcome::before {
+  background-image: url("../../assets/themes/banner-haemonculi.webp") !important;
+  opacity: 0.76 !important;
+  filter: contrast(1.10) saturate(1.04) brightness(0.82) !important;
+}
 
 /* Карточка-декрет Rogue Trader */
 .warhammer-dbc .wh-setup-frame {
@@ -521,6 +668,24 @@ html.wh-theme-night .warhammer-dbc .wh-setup-frame {
   border: 1px solid #3c5080 !important;
   border-top: 2px solid #c82832 !important;
   border-bottom: 2px solid #c82832 !important;
+}
+html.wh-theme-aeldari .warhammer-dbc .wh-setup-frame {
+  border: 1px solid #d8b566 !important;
+  border-top: 2px solid #48dce0 !important;
+  border-bottom: 2px solid #cf355c !important;
+  border-radius: 16px 4px 16px 4px !important;
+}
+html.wh-theme-drukhari .warhammer-dbc .wh-setup-frame {
+  border: 1px solid rgba(140, 154, 179, 0.38) !important;
+  border-top: 2px solid #96ee26 !important;
+  border-bottom: 2px solid #9d50ff !important;
+  clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
+}
+html.wh-theme-haemonculi .warhammer-dbc .wh-setup-frame {
+  border: 1px solid rgba(203, 189, 168, 0.38) !important;
+  border-top: 2px solid #dc2a4d !important;
+  border-bottom: 2px solid #cbbda8 !important;
+  clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
 }
 
 /* Верхняя гравированная балка в духе Rogue Trader: тёмная кованая бронза с золотой строкой */
@@ -547,11 +712,35 @@ html.wh-theme-night .warhammer-dbc .wh-setup-bar {
   border-bottom: 1px solid rgba(200, 40, 50, 0.65) !important;
   color: #efe6d2 !important;
 }
+html.wh-theme-aeldari .warhammer-dbc .wh-setup-bar {
+  background:
+    linear-gradient(90deg, transparent, rgba(92, 242, 222, 0.14) 50%, transparent),
+    linear-gradient(180deg, #132c33 0%, #071317 100%) !important;
+  border-bottom: 1px solid #d8caa4 !important;
+  color: #faf5e6 !important;
+}
+html.wh-theme-drukhari .warhammer-dbc .wh-setup-bar {
+  background:
+    linear-gradient(90deg, transparent, rgba(59, 224, 149, 0.14) 50%, transparent),
+    linear-gradient(180deg, #122420 0%, #060d0b 100%) !important;
+  border-bottom: 1px solid rgba(59, 224, 149, 0.52) !important;
+  color: #edf7f3 !important;
+}
+html.wh-theme-haemonculi .warhammer-dbc .wh-setup-bar {
+  background:
+    linear-gradient(90deg, transparent, rgba(217, 43, 70, 0.18) 50%, transparent),
+    linear-gradient(180deg, #211218 0%, #0a0508 100%) !important;
+  border-bottom: 1px solid rgba(217, 43, 70, 0.65) !important;
+  color: #f5eee6 !important;
+}
 
 /* Геральдический щит в центре Setup Welcome (живописный, вместо плоской маски!) */
 .warhammer-dbc .wh-setup-sigil,
 html.wh-theme-chaos .warhammer-dbc .wh-setup-sigil,
-html.wh-theme-night .warhammer-dbc .wh-setup-sigil {
+html.wh-theme-night .warhammer-dbc .wh-setup-sigil,
+html.wh-theme-aeldari .warhammer-dbc .wh-setup-sigil,
+html.wh-theme-drukhari .warhammer-dbc .wh-setup-sigil,
+html.wh-theme-haemonculi .warhammer-dbc .wh-setup-sigil {
   position: relative;
   width: 92px !important;
   height: 98px !important;
@@ -604,7 +793,10 @@ html.wh-theme-night .warhammer-dbc .wh-setup-sigil {
 }
 .wtm-imperium::before,
 .wtm-chaos::before,
-.wtm-night::before {
+.wtm-night::before,
+.wtm-aeldari::before,
+.wtm-drukhari::before,
+.wtm-haemonculi::before {
   mix-blend-mode: normal !important;
   opacity: 0.78 !important;
   filter: contrast(1.06) saturate(1.04) brightness(0.76) !important;
@@ -627,6 +819,21 @@ html.wh-theme-night .warhammer-dbc .wh-setup-sigil {
   background: linear-gradient(180deg, #172a58, #080d1c) !important;
   color: #f2e8d2 !important;
   border-bottom: 1px solid rgba(200, 40, 50, 0.65) !important;
+}
+.wtm-aeldari .wtm-bar {
+  background: linear-gradient(180deg, #162d4f, #081223) !important;
+  color: #faf4e6 !important;
+  border-bottom: 1px solid #d8b566 !important;
+}
+.wtm-drukhari .wtm-bar {
+  background: linear-gradient(180deg, #122420, #060d0b) !important;
+  color: #edf7f3 !important;
+  border-bottom: 1px solid rgba(59, 224, 149, 0.56) !important;
+}
+.wtm-haemonculi .wtm-bar {
+  background: linear-gradient(180deg, #221218, #090507) !important;
+  color: #f5eee6 !important;
+  border-bottom: 1px solid rgba(217, 43, 70, 0.66) !important;
 }
 .wtm-desc {
   color: #f0e6d2;
@@ -678,6 +885,24 @@ html.wh-accent-undivided .wtm-chaos .wtm-sigil::before { background-image: url("
 .wtm-night .wtm-sigil::before {
   background-image: url("../../assets/elite-icons/elite-nightlords.webp");
 }
+.wtm-aeldari .wtm-sigil {
+  background: linear-gradient(160deg, #faf0d4, #b69e6a 52%, #1e706a) !important;
+}
+.wtm-aeldari .wtm-sigil::before {
+  background-image: url("../../assets/elite-icons/elite-aeldari-seer.webp");
+}
+.wtm-drukhari .wtm-sigil {
+  background: linear-gradient(160deg, #d0e2dc, #3a6056 54%, #186b47) !important;
+}
+.wtm-drukhari .wtm-sigil::before {
+  background-image: url("../../assets/elite-icons/elite-drukhari-wych.webp");
+}
+.wtm-haemonculi .wtm-sigil {
+  background: linear-gradient(160deg, #ece4d6, #5e544d 52%, #8c162b) !important;
+}
+.wtm-haemonculi .wtm-sigil::before {
+  background-image: url("../../assets/rogue-trader/sheet/fate-haemonculi.webp");
+}
 
 /* ── 4. Экран паузы (#pause) оставлен в оригинальном виде (styles/themes/ui.css) ── */
 
@@ -692,7 +917,7 @@ html.wh-accent-undivided .wtm-chaos .wtm-sigil::before { background-image: url("
 }
 
 /* Шапка Империума: резерв низкой специфичности (:where) для окон вне Реликвария */
-html:not(:where(.wh-theme-chaos, .wh-theme-night)) :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header {
+html:not(:where(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi)) :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header {
   background:
     linear-gradient(90deg, rgba(232, 202, 130, 0.14), rgba(232, 202, 130, 0.04) 36%, transparent 72%),
     linear-gradient(180deg, #272014 0%, #17130c 52%, #0e0b07 100%);
@@ -703,18 +928,18 @@ html:not(:where(.wh-theme-chaos, .wh-theme-night)) :where(.app.window-app, .appl
     0 3px 12px rgba(0, 0, 0, 0.72);
   color: #f3e6c8;
 }
-html:not(:where(.wh-theme-chaos, .wh-theme-night)) :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header .window-title {
+html:not(:where(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi)) :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header .window-title {
   color: #f4e6c6;
   text-shadow: 0 1px 4px #000000, 0 0 12px rgba(232, 202, 130, 0.25);
 }
-html:not(:where(.wh-theme-chaos, .wh-theme-night)) :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header::before {
+html:not(:where(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi)) :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header::before {
   background: linear-gradient(180deg, #f5dfa2, #b8924a);
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.9));
 }
-html:not(:where(.wh-theme-chaos, .wh-theme-night)) :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header :where(.header-control, .header-button) {
+html:not(:where(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi)) :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header :where(.header-control, .header-button) {
   color: #e8ca82;
 }
-html:not(.wh-theme-chaos):not(.wh-theme-night) .application.wh-cog.wh-cog > .window-header::after {
+html:not(.wh-theme-chaos):not(.wh-theme-night):not(.wh-theme-aeldari):not(.wh-theme-drukhari):not(.wh-theme-haemonculi) .application.wh-cog.wh-cog > .window-header::after {
   background: linear-gradient(90deg, transparent, rgba(232, 202, 130, 0.42) 18%, rgba(232, 202, 130, 0.42) 82%, transparent);
   box-shadow: none;
 }
@@ -1001,6 +1226,289 @@ html.wh-theme-night #chat .chat-log .chat-message:not(.wh-vx-msg) {
   background:
     linear-gradient(90deg, rgba(143, 196, 255, 0.08), transparent 40%),
     linear-gradient(180deg, var(--rt-plate-2), var(--rt-well)) !important;
+}
+html.wh-theme-aeldari #chat .chat-log .chat-message:not(.wh-vx-msg) {
+  border-left-color: #48dce0 !important;
+  background:
+    linear-gradient(90deg, rgba(72, 220, 224, 0.10), rgba(216, 181, 102, 0.05) 38%, transparent 66%),
+    linear-gradient(180deg, var(--rt-plate-2), var(--rt-well)) !important;
+  border-radius: 2px 10px 2px 10px !important;
+}
+
+/* ── Аэльдари · Мир-Корабль: плавная лепестковая геометрия Призрачной Кости, звёздное золото и Контур Бесконечности ── */
+html.wh-theme-aeldari {
+  --ael-arch-sm: 10px 2px 10px 2px;
+  --ael-arch-md: 14px 3px 14px 3px;
+  --ael-gem: 999px;
+}
+/* Органически изогнутые асимметричные лепестковые грани на кнопках, пилюлях и контролах */
+html.wh-theme-aeldari :is(
+  .wh-snx .snx-btn, .wh-snx .snx-tab, .wh-snx .snx-grp, .wh-snx .snx-add-grp,
+  .wh-settings-hub .whs-seg button, .wh-settings-hub .whs-btn, .wh-settings-hub .whs-nav-item,
+  .wh-cog .tabs .item, .wh-cog .cs-tab,
+  .warhammer-dbc button:not(.wh-sd-medallion):not(.wh-sd-cmed):not(.wh-sd-ctrl):not(.wh-sd-cbtn):not(.wh-sd-pop-btn):not(.wh-sd-bar-btn):not(.whx-btn):not(.whx-slot):not(.wh-vx-act):not(.header-control)
+) {
+  border-radius: var(--ael-arch-sm);
+}
+/* Поля поиска и селекты: глубокий астральный сапфир + тонкий золотой контур, лазурный свет Паутины при фокусе */
+html.wh-theme-aeldari :is(.wh-snx, .wh-settings-hub, .warhammer-dbc) :is(input[type="text"], input[type="search"], input[type="number"], select) {
+  border-radius: 8px 2px 8px 2px;
+  background-color: #050b17;
+  border-color: rgba(216, 181, 102, 0.36);
+  color: #edf3f9;
+}
+html.wh-theme-aeldari :is(.wh-snx, .wh-settings-hub, .warhammer-dbc) :is(input[type="text"], input[type="search"], input[type="number"], select):focus {
+  border-color: #48dce0;
+  box-shadow: 0 0 0 1px rgba(72, 220, 224, 0.42), inset 0 0 12px rgba(72, 220, 224, 0.14);
+}
+/* Карточки Нексуса Сцен и блоки настроек: плавная лепестковая арка Призрачной Кости */
+html.wh-theme-aeldari .wh-snx .snx-card,
+html.wh-theme-aeldari .wh-settings-hub .whs-theme-card,
+html.wh-theme-aeldari .wh-settings-hub .whs-card {
+  border-radius: var(--ael-arch-md);
+}
+html.wh-theme-aeldari .wh-snx .snx-card {
+  background:
+    radial-gradient(65% 45% at 0% 0%, rgba(216, 181, 102, 0.10), transparent 62%),
+    linear-gradient(180deg, #11223b 0%, #07101f 100%);
+  border-color: rgba(223, 210, 181, 0.34);
+  box-shadow: inset 0 1px 0 rgba(248, 241, 224, 0.18), inset 0 -1px 0 rgba(72, 220, 224, 0.22);
+}
+html.wh-theme-aeldari .wh-snx .snx-card:hover,
+html.wh-theme-aeldari .wh-snx .snx-card.is-active {
+  border-color: rgba(72, 220, 224, 0.74);
+  box-shadow:
+    inset 0 1px 0 rgba(248, 241, 224, 0.32),
+    inset 0 0 22px rgba(72, 220, 224, 0.14),
+    0 0 16px -4px rgba(72, 220, 224, 0.44);
+}
+/* Активные элементы списков/вкладок: золотой и лазурный луч Контура Бесконечности */
+html.wh-theme-aeldari .wh-snx .snx-grp.is-on,
+html.wh-theme-aeldari .wh-snx .snx-tab.is-on {
+  border-color: rgba(216, 181, 102, 0.68);
+  background:
+    linear-gradient(90deg, rgba(72, 220, 224, 0.22), rgba(216, 181, 102, 0.10) 48%, rgba(8, 17, 34, 0.94) 100%);
+  color: #faf4e6;
+  box-shadow: inset 3px 0 0 #48dce0;
+}
+html.wh-theme-aeldari .wh-snx .snx-head,
+html.wh-theme-aeldari .wh-settings-hub .whs-topbar {
+  background:
+    radial-gradient(60% 140% at 18% 0%, rgba(72, 220, 224, 0.14), transparent 66%),
+    radial-gradient(50% 120% at 86% 0%, rgba(207, 53, 92, 0.10), transparent 68%),
+    linear-gradient(180deg, #132540 0%, #081223 100%);
+  border-bottom: 1px solid rgba(216, 181, 102, 0.44);
+}
+/* Шкалы и прогресс-бары: гладкие органические капсулы Контура Бесконечности */
+html.wh-theme-aeldari :is(.whx-bar-fill, .cs-bar-fill, .shx-bar-fill) {
+  border-radius: var(--ael-gem);
+}
+/* Овальные кабошоны Камней Душ вместо плоских кругов и квадратов */
+html.wh-theme-aeldari :is(.whs-swatch, .whx-pip, .snx-dot) {
+  border-radius: var(--ael-gem) !important;
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.45), 0 0 0 1px rgba(216, 181, 102, 0.52);
+}
+/* Тонкая астрально-золотая подсветка оконного корпуса Аэльдари */
+html.wh-theme-aeldari .application:is(.warhammer-dbc, .wh-cog, .wh-holo, .wh-snx, .wh-settings-hub) > .window-header {
+  background-image:
+    linear-gradient(90deg, rgba(72, 220, 224, 0.18) 0%, rgba(216, 181, 102, 0.16) 32%, transparent 72%, rgba(207, 53, 92, 0.12) 100%),
+    linear-gradient(180deg, #142744 0%, #0b182d 56%, #050c18 100%);
+  border-bottom: 1px solid rgba(216, 181, 102, 0.48);
+}
+html.wh-theme-aeldari .application:is(.warhammer-dbc, .wh-cog, .wh-holo, .wh-snx, .wh-settings-hub) > .window-content {
+  background-color: #050a14;
+  background-image:
+    radial-gradient(88% 42% at 50% 0%, rgba(72, 220, 224, 0.095), transparent 64%),
+    radial-gradient(56% 32% at 88% 100%, rgba(216, 181, 102, 0.055), transparent 65%),
+    linear-gradient(180deg, #0a1629 0%, #050a14 100%);
+}
+
+html.wh-theme-drukhari #chat .chat-log .chat-message:not(.wh-vx-msg) {
+  border-left-color: #96ee26 !important;
+  background:
+    linear-gradient(90deg, rgba(150, 238, 38, 0.09), rgba(157, 80, 255, 0.05) 36%, transparent 62%),
+    linear-gradient(180deg, var(--rt-plate-2), var(--rt-well)) !important;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+}
+
+/* ── Друкхари · Комморра: бритвенная геометрия Кабалов, обсидиан-фиолет и контролируемый кислотный яд ── */
+html.wh-theme-drukhari {
+  --drk-cut-sm: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  --drk-cut-md: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  --drk-cut-slash: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  --drk-diamond: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+/* Резные угловые скосы на кнопках, вкладках, пилюлях и контролах всех окон Друкхари */
+html.wh-theme-drukhari :is(
+  .wh-snx .snx-btn, .wh-snx .snx-tab, .wh-snx .snx-grp, .wh-snx .snx-add-grp,
+  .wh-settings-hub .whs-seg button, .wh-settings-hub .whs-btn, .wh-settings-hub .whs-nav-item,
+  .wh-cog .tabs .item, .wh-cog .sheet-tabs .item, .wh-cog .cs-tab,
+  .warhammer-dbc button:not(.wh-sd-medallion):not(.wh-sd-cmed):not(.wh-sd-ctrl):not(.wh-sd-cbtn):not(.wh-sd-pop-btn):not(.wh-sd-bar-btn):not(.whx-btn):not(.whx-slot):not(.wh-vx-act):not(.header-control)
+) {
+  border-radius: 0;
+  clip-path: var(--drk-cut-sm);
+}
+/* Поля поиска и селекты: острая грань + фиолетово-обсидиановая глубина, кислотная кромка только при фокусе */
+html.wh-theme-drukhari :is(.wh-snx, .wh-settings-hub, .warhammer-dbc) :is(input[type="text"], input[type="search"], input[type="number"], select) {
+  border-radius: 0;
+  background-color: #06040c;
+  border-color: rgba(140, 154, 179, 0.34);
+  color: #e4eaf4;
+}
+html.wh-theme-drukhari :is(.wh-snx, .wh-settings-hub, .warhammer-dbc) :is(input[type="text"], input[type="search"], input[type="number"], select):focus {
+  border-color: #96ee26;
+  box-shadow: 0 0 0 1px rgba(150, 238, 38, 0.38), inset 0 0 12px rgba(157, 80, 255, 0.16);
+}
+/* Карточки Нексуса Сцен и блоки настроек: острые клиновидные фаски, обсидиан-фиолет + тончайшая кислотная грань */
+html.wh-theme-drukhari .wh-snx .snx-card,
+html.wh-theme-drukhari .wh-settings-hub .whs-theme-card,
+html.wh-theme-drukhari .wh-settings-hub .whs-card {
+  border-radius: 0;
+  clip-path: var(--drk-cut-md);
+}
+html.wh-theme-drukhari .wh-snx .snx-card {
+  background:
+    linear-gradient(135deg, rgba(150, 238, 38, 0.14) 0 1px, transparent 1px) top left / 16px 16px no-repeat,
+    linear-gradient(180deg, #130e23 0%, #080511 100%);
+  border-color: rgba(140, 154, 179, 0.32);
+  box-shadow: inset 0 1px 0 rgba(218, 230, 247, 0.12), inset 0 -1px 0 rgba(157, 80, 255, 0.22);
+}
+html.wh-theme-drukhari .wh-snx .snx-card:hover,
+html.wh-theme-drukhari .wh-snx .snx-card.is-active {
+  border-color: rgba(150, 238, 38, 0.72);
+  box-shadow:
+    inset 0 1px 0 rgba(220, 255, 128, 0.26),
+    inset 0 0 22px rgba(157, 80, 255, 0.16),
+    0 0 16px -4px rgba(150, 238, 38, 0.42);
+}
+/* Активные элементы списков/вкладок: косой бритвенный маркер яда вместо мягкой заливки */
+html.wh-theme-drukhari .wh-snx .snx-grp.is-on,
+html.wh-theme-drukhari .wh-snx .snx-tab.is-on {
+  border-color: rgba(150, 238, 38, 0.68);
+  background:
+    linear-gradient(90deg, rgba(150, 238, 38, 0.22), rgba(157, 80, 255, 0.12) 48%, rgba(11, 8, 21, 0.94) 100%);
+  color: #f0f4fa;
+  box-shadow: inset 3px 0 0 #96ee26;
+}
+html.wh-theme-drukhari .wh-snx .snx-head,
+html.wh-theme-drukhari .wh-settings-hub .whs-topbar {
+  background:
+    radial-gradient(60% 140% at 18% 0%, rgba(157, 80, 255, 0.16), transparent 65%),
+    linear-gradient(180deg, #161028 0%, #090614 100%);
+  border-bottom: 1px solid rgba(150, 238, 38, 0.36);
+}
+/* Шкалы и прогресс-бары: диагональный бритвенный срез */
+html.wh-theme-drukhari :is(.whx-bar-fill, .cs-bar-fill, .shx-bar-fill) {
+  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+}
+/* Ромбовидные кристаллы-индикаторы вместо мягких кружочков */
+html.wh-theme-drukhari :is(.whs-swatch, .whx-pip, .snx-dot) {
+  border-radius: 0 !important;
+  clip-path: var(--drk-diamond);
+}
+/* Тонкая бритвенная подсветка оконного корпуса Друкхари: фиолетовая глубина сверху + лезвие кислоты по краю */
+html.wh-theme-drukhari .application:is(.warhammer-dbc, .wh-cog, .wh-holo, .wh-snx, .wh-settings-hub) > .window-header {
+  background-image:
+    linear-gradient(90deg, rgba(150, 238, 38, 0.22) 0%, rgba(157, 80, 255, 0.18) 28%, transparent 72%, rgba(150, 238, 38, 0.14) 100%),
+    linear-gradient(180deg, #171129 0%, #0c0818 56%, #06040d 100%);
+  border-bottom: 1px solid rgba(150, 238, 38, 0.42);
+}
+html.wh-theme-drukhari .application:is(.warhammer-dbc, .wh-cog, .wh-holo, .wh-snx, .wh-settings-hub) > .window-content {
+  background-color: #07050e;
+  background-image:
+    radial-gradient(88% 42% at 50% 0%, rgba(157, 80, 255, 0.11), transparent 64%),
+    radial-gradient(60% 34% at 88% 100%, rgba(150, 238, 38, 0.055), transparent 65%),
+    linear-gradient(180deg, #0b0816 0%, #06040b 100%);
+}
+html.wh-theme-haemonculi #chat .chat-log .chat-message:not(.wh-vx-msg) {
+  border-left-color: #dc2a4d !important;
+  background:
+    linear-gradient(90deg, rgba(220, 42, 77, 0.11), rgba(125, 22, 44, 0.06) 36%, transparent 62%),
+    linear-gradient(180deg, var(--rt-plate-2), var(--rt-well)) !important;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+}
+
+/* ── Гемункулы · Ковен Плоти: бритвенная геометрия Друкхари + анатомическая кость и артериальная глубина ── */
+html.wh-theme-haemonculi {
+  --hmc-cut-sm: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  --hmc-cut-md: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  --hmc-diamond: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+/* Хирургически скошенные грани на кнопках, вкладках и контролах (родство с Друкхари) */
+html.wh-theme-haemonculi :is(
+  .wh-snx .snx-btn, .wh-snx .snx-tab, .wh-snx .snx-grp, .wh-snx .snx-add-grp,
+  .wh-settings-hub .whs-seg button, .wh-settings-hub .whs-btn, .wh-settings-hub .whs-nav-item,
+  .wh-cog .tabs .item, .wh-cog .sheet-tabs .item, .wh-cog .cs-tab,
+  .warhammer-dbc button:not(.wh-sd-medallion):not(.wh-sd-cmed):not(.wh-sd-ctrl):not(.wh-sd-cbtn):not(.wh-sd-pop-btn):not(.wh-sd-bar-btn):not(.whx-btn):not(.whx-slot):not(.wh-vx-act):not(.header-control)
+) {
+  border-radius: 0;
+  clip-path: var(--hmc-cut-sm);
+}
+html.wh-theme-haemonculi :is(.wh-snx, .wh-settings-hub, .warhammer-dbc) :is(input[type="text"], input[type="search"], input[type="number"], select) {
+  border-radius: 0;
+  background-color: #08050b;
+  border-color: rgba(203, 189, 168, 0.34);
+  color: #f0e8df;
+}
+html.wh-theme-haemonculi :is(.wh-snx, .wh-settings-hub, .warhammer-dbc) :is(input[type="text"], input[type="search"], input[type="number"], select):focus {
+  border-color: #dc2a4d;
+  box-shadow: 0 0 0 1px rgba(220, 42, 77, 0.42), inset 0 0 12px rgba(125, 22, 44, 0.24);
+}
+html.wh-theme-haemonculi .wh-snx .snx-card,
+html.wh-theme-haemonculi .wh-settings-hub .whs-theme-card,
+html.wh-theme-haemonculi .wh-settings-hub .whs-card {
+  border-radius: 0;
+  clip-path: var(--hmc-cut-md);
+}
+html.wh-theme-haemonculi .wh-snx .snx-card {
+  background:
+    linear-gradient(135deg, rgba(203, 189, 168, 0.22) 0 1px, transparent 1px) top left / 16px 16px no-repeat,
+    linear-gradient(180deg, #190d1b 0%, #09050c 100%);
+  border-color: rgba(203, 189, 168, 0.32);
+  box-shadow: inset 0 1px 0 rgba(240, 230, 214, 0.14), inset 0 -1px 0 rgba(220, 42, 77, 0.28);
+}
+html.wh-theme-haemonculi .wh-snx .snx-card:hover,
+html.wh-theme-haemonculi .wh-snx .snx-card.is-active {
+  border-color: rgba(220, 42, 77, 0.74);
+  box-shadow:
+    inset 0 1px 0 rgba(240, 230, 214, 0.28),
+    inset 0 0 22px rgba(125, 22, 44, 0.26),
+    0 0 16px -4px rgba(220, 42, 77, 0.44);
+}
+html.wh-theme-haemonculi .wh-snx .snx-grp.is-on,
+html.wh-theme-haemonculi .wh-snx .snx-tab.is-on {
+  border-color: rgba(220, 42, 77, 0.70);
+  background:
+    linear-gradient(90deg, rgba(220, 42, 77, 0.24), rgba(125, 22, 44, 0.14) 48%, rgba(12, 7, 15, 0.94) 100%);
+  color: #f5ede4;
+  box-shadow: inset 3px 0 0 #dc2a4d;
+}
+html.wh-theme-haemonculi .wh-snx .snx-head,
+html.wh-theme-haemonculi .wh-settings-hub .whs-topbar {
+  background:
+    radial-gradient(60% 140% at 18% 0%, rgba(168, 28, 58, 0.18), transparent 66%),
+    linear-gradient(180deg, #1b0e1d 0%, #0b060e 100%);
+  border-bottom: 1px solid rgba(203, 189, 168, 0.36);
+}
+html.wh-theme-haemonculi :is(.whx-bar-fill, .cs-bar-fill, .shx-bar-fill) {
+  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+}
+html.wh-theme-haemonculi :is(.whs-swatch, .whx-pip, .snx-dot) {
+  border-radius: 0 !important;
+  clip-path: var(--hmc-diamond);
+}
+html.wh-theme-haemonculi .application:is(.warhammer-dbc, .wh-cog, .wh-holo, .wh-snx, .wh-settings-hub) > .window-header {
+  background-image:
+    linear-gradient(90deg, rgba(220, 42, 77, 0.22) 0%, rgba(203, 189, 168, 0.12) 30%, transparent 72%, rgba(220, 42, 77, 0.16) 100%),
+    linear-gradient(180deg, #1e101f 0%, #100813 56%, #07040a 100%);
+  border-bottom: 1px solid rgba(220, 42, 77, 0.44);
+}
+html.wh-theme-haemonculi .application:is(.warhammer-dbc, .wh-cog, .wh-holo, .wh-snx, .wh-settings-hub) > .window-content {
+  background-color: #08040b;
+  background-image:
+    radial-gradient(88% 42% at 50% 0%, rgba(140, 24, 52, 0.13), transparent 64%),
+    radial-gradient(56% 32% at 88% 100%, rgba(146, 214, 69, 0.035), transparent 65%),
+    linear-gradient(180deg, #0e0812 0%, #07040a 100%);
 }
 
 #players,

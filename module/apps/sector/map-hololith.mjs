@@ -10,6 +10,7 @@ import { HololithWebGL } from "./map-webgl.mjs";
 import { HololithOverlay2D } from "./map-overlay2d.mjs";
 import { installSectorPingSocket, getActiveSectorPings } from "./holo-pings.mjs";
 import { playRelayClick, playAuspexPing } from "./holo-audio.mjs";
+import { canDragAtlasLabel } from "./overlay2d/primitives.mjs";
 
 const DEG = Math.PI / 180;
 
@@ -686,13 +687,15 @@ export function holoTriggerAuspex(atlasPos, dur = 1750) {
 
 export function holoSetHover(hit) {
   const prev = H.hover;
-  if (prev?.k === hit?.k && prev?.id === hit?.id && prev?.i === hit?.i && Boolean(prev?.onLabel) === Boolean(hit?.onLabel)) return;
-  H.hover = hit || null;
+  const A = H.ctx?.A || atlasRaw();
+  const canDrag = Boolean(editing() && D.tool === "select" && hit?.onLabel && canDragAtlasLabel(A, D.sel, hit.k, hit.id));
+  if (prev?.k === hit?.k && prev?.id === hit?.id && prev?.i === hit?.i && Boolean(prev?.onLabel) === Boolean(hit?.onLabel) && Boolean(prev?.canDrag) === canDrag) return;
+  H.hover = hit ? { ...hit, canDrag } : null;
   if (H.stage) {
     if (hit?.k === "move-shape" || hit?.k === "label-move") H.stage.style.cursor = "move";
     else if (hit?.k === "label-curve") H.stage.style.cursor = "ns-resize";
     else if (hit?.k === "label-rot") H.stage.style.cursor = "grab";
-    else if (editing() && D.tool === "select" && hit?.onLabel) H.stage.style.cursor = "move";
+    else if (editing() && D.tool === "select" && hit?.onLabel) H.stage.style.cursor = canDrag ? "move" : "pointer";
     else if (hit?.k === "vtx" || hit?.k === "mid") H.stage.style.cursor = "grab";
     else if (editing() && D.tool === "erase" && hit) H.stage.style.cursor = "not-allowed";
     else H.stage.style.cursor = "";

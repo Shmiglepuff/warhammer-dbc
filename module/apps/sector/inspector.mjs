@@ -47,18 +47,23 @@ const colorInput = (f, val) =>
   `<span class="sx-colors">${PALETTE.map(c => `<a class="${c === val ? "on" : ""}" data-color="${c}" data-f="${f}" style="background:${c}"></a>`).join("")}</span>`;
 
 /** Компактный блок настройки положения, изгиба и поворота подписи прямо в инспекторе. */
-function labelPoseEditorHTML({ curveField = "labelCurve", angleField = "labelAngle", curve = 0, angle = 0, hasCustom = false, defaultCurve = 0 }) {
+function labelPoseEditorHTML({ curveField = "labelCurve", angleField = "labelAngle", curve = 0, angle = 0, hasCustom = false, defaultCurve = 0, locked = false }) {
   const cVal = Number.isFinite(Number(curve)) ? Math.round(Number(curve)) : defaultCurve;
   const aVal = Number.isFinite(Number(angle)) ? Math.round(Number(angle)) : 0;
+  const dis = locked ? "disabled" : "";
+  const hint = locked
+    ? "Подпись заморожена — её нельзя случайно сдвинуть, изогнуть или повернуть на карте."
+    : "Подпись двигается только когда объект выбран. На карте: тяните само название (или ✥) — сдвинуть, зелёный ромб ◆ — изогнуть дугой, золотой кружок — повернуть.";
   return `<div class="sx-fld sx-lbl-pose">
+    <label class="sx-check sx-lbl-lock" data-tooltip="Запретить перетаскивание, изгиб и поворот подписи на карте"><input type="checkbox" data-f="labelLocked" ${locked ? "checked" : ""}/><span><i class="fa-solid ${locked ? "fa-lock" : "fa-lock-open"}"></i>Заморозить подпись на карте</span></label>
     <div class="sx-ed-wrow"><span>Изгиб подписи</span><b data-lbl-readout="${curveField}">${cVal > 0 ? `+${cVal}` : cVal}</b></div>
-    <input type="range" data-f="${curveField}" min="-90" max="90" step="1" value="${cVal}"/>
+    <input type="range" data-f="${curveField}" min="-90" max="90" step="1" value="${cVal}" ${dis}/>
     <div class="sx-ed-wrow"><span>Поворот подписи</span><b data-lbl-readout="${angleField}">${aVal}°</b></div>
-    <input type="range" data-f="${angleField}" min="-180" max="180" step="1" value="${aVal}"/>
+    <input type="range" data-f="${angleField}" min="-180" max="180" step="1" value="${aVal}" ${dis}/>
     <div class="sx-btns">
-      <button type="button" data-act="reset-label-pose" ${hasCustom ? "" : "disabled"} data-tooltip="Вернуть стандартное положение, изгиб и поворот подписи"><i class="fa-solid fa-rotate-left"></i>Сбросить подпись</button>
+      <button type="button" data-act="reset-label-pose" ${hasCustom && !locked ? "" : "disabled"} data-tooltip="Вернуть стандартное положение, изгиб и поворот подписи"><i class="fa-solid fa-rotate-left"></i>Сбросить подпись</button>
     </div>
-    ${ixNote("На карте: тяните само название (или ✥) — сдвинуть, зелёный ромб ◆ — изогнуть дугой, золотой кружок — повернуть.")}
+    ${ixNote(hint)}
   </div>`;
 }
 
@@ -568,7 +573,8 @@ function inspRegion(r, kind, ctx) {
       curve: r.labelCurve,
       angle: r.labelAngle,
       defaultCurve: ((bbox(r.poly).y + bbox(r.poly).y2) * 0.5 < atlasSize(ctx.A).h * 0.5) ? 14 : -14,
-      hasCustom: Boolean(r.labelPos || Number.isFinite(Number(r.labelCurve)) || Number(r.labelAngle))
+      hasCustom: Boolean(r.labelPos || Number.isFinite(Number(r.labelCurve)) || Number(r.labelAngle)),
+      locked: Boolean(r.labelLocked)
     }) : ""}
     <label class="sx-fld"><span>Описание (видят игроки)</span><textarea data-f="desc" rows="4" placeholder="История, власть, угрозы…">${esc(r.desc || "")}</textarea></label>
     <label class="sx-check"><input type="checkbox" data-f="gmOnly" ${r.gmOnly ? "checked" : ""}/><span>Скрыть от игроков</span></label>
@@ -582,7 +588,10 @@ function inspRegion(r, kind, ctx) {
     crumbs: [crumbSector(ctx)],
     icon: `<span class="ix-sw" style="--c:${r.color || "#c9b98a"}"><i class="fa-solid ${kind === "sector" ? "fa-draw-polygon" : "fa-vector-square"}"></i></span>`,
     title: r.name, sub: kind === "sector" ? "Сектор" : "Субсектор",
-    badges: [isGM && r.gmOnly ? ixBadge("Скрыт от игроков", "dim", "fa-eye-slash") : ""],
+    badges: [
+      isGM && r.gmOnly ? ixBadge("Скрыт от игроков", "dim", "fa-eye-slash") : "",
+      isGM && kind === "subsector" && r.labelLocked ? ixBadge("Подпись заморожена", "dim", "fa-lock") : ""
+    ],
     acts: [{ act: "shape-center", icon: "fa-crosshairs", label: "Показать" }],
     tabs: [ed ? { key: "edit", label: "Правка", icon: "fa-pen-ruler", html: tabEdit } : null,
       { key: "main", label: "Обзор", icon: "fa-scroll", html: tabMain },
@@ -641,7 +650,8 @@ function inspZone(z, ctx) {
         curve: z.labelCurve,
         angle: z.labelAngle,
         defaultCurve: 0,
-        hasCustom: Boolean(z.labelPos || Number.isFinite(Number(z.labelCurve)) || Number(z.labelAngle))
+        hasCustom: Boolean(z.labelPos || Number.isFinite(Number(z.labelCurve)) || Number(z.labelAngle)),
+        locked: Boolean(z.labelLocked)
       })}
       <label class="sx-fld"><span>Описание</span><textarea data-f="desc" rows="3">${esc(z.desc || "")}</textarea></label>
       <label class="sx-check"><input type="checkbox" data-f="gmOnly" ${z.gmOnly ? "checked" : ""}/><span>Скрыть от игроков</span></label>
@@ -660,7 +670,10 @@ function inspZone(z, ctx) {
     key: "zone", kind: "zone", accent: z.color || kd.color, crumbs: [crumbSector(ctx)],
     icon: `<span class="ix-sw" style="--c:${z.color || kd.color}"><i class="fa-solid ${kd.icon}"></i></span>`,
     title: z.name || kd.label, sub: subLbl,
-    badges: [isGM && z.gmOnly ? ixBadge("Скрыта от игроков", "dim", "fa-eye-slash") : ""],
+    badges: [
+      isGM && z.gmOnly ? ixBadge("Скрыта от игроков", "dim", "fa-eye-slash") : "",
+      isGM && z.labelLocked ? ixBadge("Подпись заморожена", "dim", "fa-lock") : ""
+    ],
     acts: [{ act: "shape-center", icon: "fa-crosshairs", label: "Показать" }],
     tabs: [
       ed ? { key: "edit", label: "Правка", icon: "fa-pen-ruler", html: tabEdit } : null,
@@ -721,14 +734,18 @@ function inspLabel(l, ctx) {
         curve: l.curve,
         angle: l.angle,
         defaultCurve: 0,
-        hasCustom: Boolean(Number(l.curve) || Number(l.angle))
+        hasCustom: Boolean(Number(l.curve) || Number(l.angle)),
+        locked: Boolean(l.labelLocked)
       })}
       <label class="sx-check"><input type="checkbox" data-f="gmOnly" ${l.gmOnly ? "checked" : ""}/><span>Скрыть от игроков</span></label>
       <div class="sx-btns"><button type="button" data-act="del-shape" class="bad"><i class="fa-solid fa-trash"></i>Удалить</button></div>` : null;
   return ixFrame({
     key: "label", kind: "label", crumbs: [crumbSector(ctx)],
     icon: `<span class="ix-sw"><i class="fa-solid fa-feather-pointed"></i></span>`, title: l.text, sub: "Пометка картографа",
-    badges: [isGM && l.gmOnly ? ixBadge("Скрыта от игроков", "dim", "fa-eye-slash") : ""],
+    badges: [
+      isGM && l.gmOnly ? ixBadge("Скрыта от игроков", "dim", "fa-eye-slash") : "",
+      isGM && l.labelLocked ? ixBadge("Подпись заморожена", "dim", "fa-lock") : ""
+    ],
     acts: [{ act: "label-center", icon: "fa-crosshairs", label: "Показать" }],
     tabs: [
       ed ? { key: "edit", label: "Правка", icon: "fa-pen-ruler", html: tabEdit } : null,

@@ -50,6 +50,24 @@ html.wh-theme-night {
   --u-rim: #c9bfa6; --u-rim2: #3a4866; --u-glow: rgba(143, 196, 255, 0.45);
   --u-r: 3px; --u-clip: polygon(0 0, 100% 0, 100% 80%, 50% 100%, 0 80%);
 }
+html.wh-theme-aeldari {
+  --u-bg: #050a14; --u-bg2: #0c1b33; --u-line: rgba(216, 181, 102, 0.38); --u-hi: #dfd2b5;
+  --u-text: #e3ecf4; --u-dim: #8eaac4; --u-acc: #48dce0; --u-acc-hi: #c4fff9; --u-ink: #040a16;
+  --u-rim: #dfd2b5; --u-rim2: #7a6846; --u-glow: rgba(72, 220, 224, 0.42);
+  --u-r: 6px; --u-clip: polygon(50% 0, 100% 14%, 100% 86%, 50% 100%, 0 86%, 0 14%);
+}
+html.wh-theme-drukhari {
+  --u-bg: #06040b; --u-bg2: #120d21; --u-line: rgba(140, 154, 179, 0.30); --u-hi: #96ee26;
+  --u-text: #d2dbe8; --u-dim: #938fb2; --u-acc: #96ee26; --u-acc-hi: #dcff80; --u-ink: #060e03;
+  --u-rim: #8c9ab3; --u-rim2: #2c2942; --u-glow: rgba(150, 238, 38, 0.36);
+  --u-r: 0px; --u-clip: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+}
+html.wh-theme-haemonculi {
+  --u-bg: #07040a; --u-bg2: #160c19; --u-line: rgba(203, 189, 168, 0.30); --u-hi: #dc2a4d;
+  --u-text: #ded4cb; --u-dim: #a6929b; --u-acc: #dc2a4d; --u-acc-hi: #ff94a8; --u-ink: #ffffff;
+  --u-rim: #cbbda8; --u-rim2: #4c3f3d; --u-glow: rgba(220, 42, 77, 0.38);
+  --u-r: 0px; --u-clip: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+}
 /* 12 цветовых режимов когитатора Империума каскадируются в --u-* (сайдбар, чекбоксы, настройки, уведомления, select) */
 html.wh-theme-imperium:is(
   .wh-mode-amber, .wh-mode-contrast, .wh-mode-pink, .wh-mode-violet,
@@ -139,7 +157,8 @@ html.wh-theme-imperium.wh-mode-contrast {
   background: var(--u-bg2) !important; color: var(--u-text) !important; border: 1px solid var(--u-line) !important;
   border-radius: var(--u-r) !important; clip-path: var(--u-clip); font-family: var(--u-font); letter-spacing: .04em;
 }
-html.wh-theme-night #sidebar .header-actions button, html.wh-theme-night #sidebar .directory-footer button { clip-path: none; }
+html:is(.wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) #sidebar .header-actions button,
+html:is(.wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) #sidebar .directory-footer button { clip-path: none; }
 #sidebar .header-actions button:hover, #sidebar .directory-footer button:hover { border-color: var(--u-acc-hi, var(--u-acc)) !important; color: var(--u-acc-hi, var(--u-acc)) !important; }
 
 /* ── Чат: карточки сообщений (фоллбэк для нестандартных сообщений; .wh-vx-msg стилизуется в cog-chat-vox.css) ── */
@@ -162,7 +181,7 @@ html.wh-theme-night #sidebar .header-actions button, html.wh-theme-night #sideba
 #chat .chat-log .chat-message:not(.wh-vx-msg).whisper { border-left-color: #8a6ac8 !important; }
 #chat .chat-log .chat-message:not(.wh-vx-msg).blind { border-left-color: #c8a04a !important; }
 /* Империум: латунная кромка сверху */
-html:not(.wh-theme-chaos):not(.wh-theme-night) #chat .chat-log .chat-message:not(.wh-vx-msg) { box-shadow: inset 0 2px 0 color-mix(in srgb, var(--u-rim) 45%, transparent), 0 2px 6px rgba(0, 0, 0, 0.45) !important; }
+html:not(.wh-theme-chaos):not(.wh-theme-night):not(.wh-theme-aeldari):not(.wh-theme-drukhari):not(.wh-theme-haemonculi) #chat .chat-log .chat-message:not(.wh-vx-msg) { box-shadow: inset 0 2px 0 color-mix(in srgb, var(--u-rim) 45%, transparent), 0 2px 6px rgba(0, 0, 0, 0.45) !important; }
 /* Скверна: срезанный угол и тлеющий край (только для не-vox карточек) */
 html.wh-theme-chaos #chat .chat-log .chat-message:not(.wh-vx-msg) {
   border-radius: 0 !important; border-left-color: var(--wt-acc) !important;
@@ -175,6 +194,18 @@ html.wh-theme-chaos body.wh-anim-full #chat .chat-log .chat-message:not(.wh-vx-m
 html.wh-theme-night #chat .chat-log .chat-message:not(.wh-vx-msg) {
   border-left-color: var(--u-acc) !important;
   background: radial-gradient(140% 50% at 100% 0%, rgba(143, 196, 255, 0.06), transparent 55%), linear-gradient(180deg, var(--u-bg2), var(--u-bg)) !important;
+}
+html.wh-theme-aeldari #chat .chat-log .chat-message:not(.wh-vx-msg) {
+  border-left-color: #48dce0 !important;
+  background: radial-gradient(140% 50% at 100% 0%, rgba(72, 220, 224, 0.09), transparent 55%), linear-gradient(180deg, var(--u-bg2), var(--u-bg)) !important;
+}
+html.wh-theme-drukhari #chat .chat-log .chat-message:not(.wh-vx-msg) {
+  border-left-color: #96ee26 !important;
+  background: radial-gradient(140% 50% at 100% 0%, rgba(157, 80, 255, 0.10), transparent 58%), linear-gradient(180deg, var(--u-bg2), var(--u-bg)) !important;
+}
+html.wh-theme-haemonculi #chat .chat-log .chat-message:not(.wh-vx-msg) {
+  border-left-color: #dc2a4d !important;
+  background: radial-gradient(140% 50% at 100% 0%, rgba(168, 28, 58, 0.12), transparent 58%), linear-gradient(180deg, var(--u-bg2), var(--u-bg)) !important;
 }
 
 /* Поле ввода чата */

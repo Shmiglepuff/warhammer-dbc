@@ -221,6 +221,94 @@ html.wh-theme-chaos.wh-accent-undivided .chat-message.wh-vx-msg {
   --vx-fumble: #e3433a;
 }
 
+/* Аэльдари (Мир-Корабль): живая призрачная кость, звёздное золото, сапфир Паутины и камни душ */
+html.wh-theme-aeldari .chat-message.wh-vx-msg {
+  --vx-card-bg: #071122;
+  --vx-theme-acc: #48dce0;
+  --vx-acc: #48dce0;
+  --vx-rim: #dfd2b5;
+  --vx-title-col: #faf4e6;
+  --vx-ink-hi: #f2f5f9;
+  --vx-ink: #dae6f0;
+  --vx-muted: #8eaac4;
+  --vx-header-line: rgba(216, 181, 102, 0.34);
+  --vx-tag-bg: rgba(7, 17, 34, 0.78);
+  --vx-tag-line: rgba(72, 220, 224, 0.32);
+  --vx-fold-bg: rgba(5, 11, 22, 0.72);
+  --vx-well-tint: rgba(72, 220, 224, 0.09);
+  --vx-glow: rgba(72, 220, 224, 0.38);
+  --vx-ok: #5ee8c8;
+  --vx-crit: #faf0c4;
+  --vx-warn: #e6c678;
+  --vx-fail: #e24a6e;
+  --vx-fumble: #f03860;
+  --vx-f-title: "WH Cormorant SC", "WH Playfair Display SC", Georgia, serif;
+  --vx-f-ui: "WH Philosopher", "WH Spectral", sans-serif;
+  --vx-f-body: "WH Cormorant Garamond", "WH Spectral", Georgia, serif;
+}
+
+/* Друкхари (Комморра): обсидиан-фиолет, бритвенная сталь и кислотный яд */
+html.wh-theme-drukhari .chat-message.wh-vx-msg {
+  --vx-card-bg: #080611;
+  --vx-theme-acc: #96ee26;
+  --vx-acc: #96ee26;
+  --vx-rim: #8c9ab3;
+  --vx-title-col: #f0f4fa;
+  --vx-ink-hi: #e6ecf5;
+  --vx-ink: #cad3e2;
+  --vx-muted: #938fb2;
+  --vx-header-line: rgba(150, 238, 38, 0.28);
+  --vx-tag-bg: rgba(16, 11, 30, 0.78);
+  --vx-tag-line: rgba(150, 238, 38, 0.34);
+  --vx-fold-bg: rgba(7, 5, 14, 0.72);
+  --vx-well-tint: rgba(157, 80, 255, 0.11);
+  --vx-glow: rgba(150, 238, 38, 0.34);
+  --vx-ok: #96ee26;
+  --vx-crit: #dcff80;
+  --vx-warn: #d8a254;
+  --vx-fail: #e0245e;
+  --vx-fumble: #ff3868;
+  --vx-f-title: "WH Alegreya SC", "WH Spectral SC", Georgia, serif;
+  --vx-f-ui: "WH Cuprum", "WH PT Sans Narrow", sans-serif;
+  --vx-f-body: "WH Spectral", "WH PT Serif", Georgia, serif;
+}
+html.wh-theme-drukhari .chat-message.wh-vx-msg .wh-vx-tag,
+html.wh-theme-drukhari .chat-message.wh-vx-msg .wh-vx-verdict {
+  border-radius: 0;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+
+/* Гемункулы (Ковен Плоти): биомеханика Друкхари — обсидиан-слива, резная кость, жилы и рубин витэ */
+html.wh-theme-haemonculi .chat-message.wh-vx-msg {
+  --vx-card-bg: #0c060f;
+  --vx-theme-acc: #dc2a4d;
+  --vx-acc: #dc2a4d;
+  --vx-rim: #cbbda8;
+  --vx-title-col: #f5ede4;
+  --vx-ink-hi: #eee4db;
+  --vx-ink: #d6cbc2;
+  --vx-muted: #a6929b;
+  --vx-header-line: rgba(220, 42, 77, 0.30);
+  --vx-tag-bg: rgba(22, 10, 20, 0.78);
+  --vx-tag-line: rgba(203, 189, 168, 0.34);
+  --vx-fold-bg: rgba(10, 5, 12, 0.72);
+  --vx-well-tint: rgba(168, 28, 58, 0.12);
+  --vx-glow: rgba(220, 42, 77, 0.36);
+  --vx-ok: #92d645;
+  --vx-crit: #f0e6d6;
+  --vx-warn: #d4a668;
+  --vx-fail: #e0385a;
+  --vx-fumble: #ff2e52;
+  --vx-f-title: "WH Cormorant SC", "WH Alegreya SC", Georgia, serif;
+  --vx-f-ui: "WH Cuprum", "WH Philosopher", sans-serif;
+  --vx-f-body: "WH Spectral", "WH PT Serif", Georgia, serif;
+}
+html.wh-theme-haemonculi .chat-message.wh-vx-msg .wh-vx-tag,
+html.wh-theme-haemonculi .chat-message.wh-vx-msg .wh-vx-verdict {
+  border-radius: 0;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+
 /* Семантика исхода берёт гармонизированные цвета АКТИВНОЙ темы (--vx-ok / --vx-fail / --vx-crit) */
 html .chat-message.wh-vx-msg[data-wh-tone="ok"],
 html.wh-theme-chaos .chat-message.wh-vx-msg[data-wh-tone="ok"],
@@ -228,7 +316,10 @@ html.wh-theme-chaos.wh-accent-nurgle .chat-message.wh-vx-msg[data-wh-tone="ok"],
 html.wh-theme-chaos.wh-accent-tzeentch .chat-message.wh-vx-msg[data-wh-tone="ok"],
 html.wh-theme-chaos.wh-accent-slaanesh .chat-message.wh-vx-msg[data-wh-tone="ok"],
 html.wh-theme-chaos.wh-accent-undivided .chat-message.wh-vx-msg[data-wh-tone="ok"],
-html.wh-theme-night .chat-message.wh-vx-msg[data-wh-tone="ok"]     { --vx-acc: var(--vx-ok); }
+html.wh-theme-night .chat-message.wh-vx-msg[data-wh-tone="ok"],
+html.wh-theme-aeldari .chat-message.wh-vx-msg[data-wh-tone="ok"],
+html.wh-theme-drukhari .chat-message.wh-vx-msg[data-wh-tone="ok"],
+html.wh-theme-haemonculi .chat-message.wh-vx-msg[data-wh-tone="ok"]     { --vx-acc: var(--vx-ok); }
 
 html .chat-message.wh-vx-msg[data-wh-tone="fail"],
 html.wh-theme-chaos .chat-message.wh-vx-msg[data-wh-tone="fail"],
@@ -236,7 +327,10 @@ html.wh-theme-chaos.wh-accent-nurgle .chat-message.wh-vx-msg[data-wh-tone="fail"
 html.wh-theme-chaos.wh-accent-tzeentch .chat-message.wh-vx-msg[data-wh-tone="fail"],
 html.wh-theme-chaos.wh-accent-slaanesh .chat-message.wh-vx-msg[data-wh-tone="fail"],
 html.wh-theme-chaos.wh-accent-undivided .chat-message.wh-vx-msg[data-wh-tone="fail"],
-html.wh-theme-night .chat-message.wh-vx-msg[data-wh-tone="fail"]   { --vx-acc: var(--vx-fail); }
+html.wh-theme-night .chat-message.wh-vx-msg[data-wh-tone="fail"],
+html.wh-theme-aeldari .chat-message.wh-vx-msg[data-wh-tone="fail"],
+html.wh-theme-drukhari .chat-message.wh-vx-msg[data-wh-tone="fail"],
+html.wh-theme-haemonculi .chat-message.wh-vx-msg[data-wh-tone="fail"]   { --vx-acc: var(--vx-fail); }
 
 html .chat-message.wh-vx-msg[data-wh-tone="warn"],
 html.wh-theme-chaos .chat-message.wh-vx-msg[data-wh-tone="warn"],
@@ -244,7 +338,10 @@ html.wh-theme-chaos.wh-accent-nurgle .chat-message.wh-vx-msg[data-wh-tone="warn"
 html.wh-theme-chaos.wh-accent-tzeentch .chat-message.wh-vx-msg[data-wh-tone="warn"],
 html.wh-theme-chaos.wh-accent-slaanesh .chat-message.wh-vx-msg[data-wh-tone="warn"],
 html.wh-theme-chaos.wh-accent-undivided .chat-message.wh-vx-msg[data-wh-tone="warn"],
-html.wh-theme-night .chat-message.wh-vx-msg[data-wh-tone="warn"]   { --vx-acc: var(--vx-warn); }
+html.wh-theme-night .chat-message.wh-vx-msg[data-wh-tone="warn"],
+html.wh-theme-aeldari .chat-message.wh-vx-msg[data-wh-tone="warn"],
+html.wh-theme-drukhari .chat-message.wh-vx-msg[data-wh-tone="warn"],
+html.wh-theme-haemonculi .chat-message.wh-vx-msg[data-wh-tone="warn"]   { --vx-acc: var(--vx-warn); }
 
 html .chat-message.wh-vx-msg[data-wh-tone="crit"],
 html.wh-theme-chaos .chat-message.wh-vx-msg[data-wh-tone="crit"],
@@ -252,7 +349,10 @@ html.wh-theme-chaos.wh-accent-nurgle .chat-message.wh-vx-msg[data-wh-tone="crit"
 html.wh-theme-chaos.wh-accent-tzeentch .chat-message.wh-vx-msg[data-wh-tone="crit"],
 html.wh-theme-chaos.wh-accent-slaanesh .chat-message.wh-vx-msg[data-wh-tone="crit"],
 html.wh-theme-chaos.wh-accent-undivided .chat-message.wh-vx-msg[data-wh-tone="crit"],
-html.wh-theme-night .chat-message.wh-vx-msg[data-wh-tone="crit"]   { --vx-acc: var(--vx-crit); }
+html.wh-theme-night .chat-message.wh-vx-msg[data-wh-tone="crit"],
+html.wh-theme-aeldari .chat-message.wh-vx-msg[data-wh-tone="crit"],
+html.wh-theme-drukhari .chat-message.wh-vx-msg[data-wh-tone="crit"],
+html.wh-theme-haemonculi .chat-message.wh-vx-msg[data-wh-tone="crit"]   { --vx-acc: var(--vx-crit); }
 
 html .chat-message.wh-vx-msg[data-wh-tone="fumble"],
 html.wh-theme-chaos .chat-message.wh-vx-msg[data-wh-tone="fumble"],
@@ -260,7 +360,10 @@ html.wh-theme-chaos.wh-accent-nurgle .chat-message.wh-vx-msg[data-wh-tone="fumbl
 html.wh-theme-chaos.wh-accent-tzeentch .chat-message.wh-vx-msg[data-wh-tone="fumble"],
 html.wh-theme-chaos.wh-accent-slaanesh .chat-message.wh-vx-msg[data-wh-tone="fumble"],
 html.wh-theme-chaos.wh-accent-undivided .chat-message.wh-vx-msg[data-wh-tone="fumble"],
-html.wh-theme-night .chat-message.wh-vx-msg[data-wh-tone="fumble"] { --vx-acc: var(--vx-fumble); }
+html.wh-theme-night .chat-message.wh-vx-msg[data-wh-tone="fumble"],
+html.wh-theme-aeldari .chat-message.wh-vx-msg[data-wh-tone="fumble"],
+html.wh-theme-drukhari .chat-message.wh-vx-msg[data-wh-tone="fumble"],
+html.wh-theme-haemonculi .chat-message.wh-vx-msg[data-wh-tone="fumble"] { --vx-acc: var(--vx-fumble); }
 
 html .chat-message.wh-vx-msg[data-wh-tone="off"],
 html.wh-theme-chaos .chat-message.wh-vx-msg[data-wh-tone="off"],
@@ -268,7 +371,10 @@ html.wh-theme-chaos.wh-accent-nurgle .chat-message.wh-vx-msg[data-wh-tone="off"]
 html.wh-theme-chaos.wh-accent-tzeentch .chat-message.wh-vx-msg[data-wh-tone="off"],
 html.wh-theme-chaos.wh-accent-slaanesh .chat-message.wh-vx-msg[data-wh-tone="off"],
 html.wh-theme-chaos.wh-accent-undivided .chat-message.wh-vx-msg[data-wh-tone="off"],
-html.wh-theme-night .chat-message.wh-vx-msg[data-wh-tone="off"]    { --vx-acc: var(--vx-muted); }
+html.wh-theme-night .chat-message.wh-vx-msg[data-wh-tone="off"],
+html.wh-theme-aeldari .chat-message.wh-vx-msg[data-wh-tone="off"],
+html.wh-theme-drukhari .chat-message.wh-vx-msg[data-wh-tone="off"],
+html.wh-theme-haemonculi .chat-message.wh-vx-msg[data-wh-tone="off"]    { --vx-acc: var(--vx-muted); }
 
 /* ── 1. ОДНОСТРОЧНАЯ ШАПКА СООБЩЕНИЯ (как в эталоне: • Имя слева · время справа) ── */
 #chat .chat-log .chat-message.wh-vx-msg .message-header,
@@ -1542,6 +1648,27 @@ html.wh-theme-chaos :is(.chat-popout, #chat-popout) .window-content {
     radial-gradient(90% 36% at 50% 0%, color-mix(in srgb, var(--rt-rim, #9e683c) 11%, transparent), transparent 65%),
     linear-gradient(180deg, var(--rt-shell-1, #130807), var(--rt-shell-0, #090404)) !important;
 }
+html.wh-theme-aeldari #chat,
+html.wh-theme-aeldari :is(.chat-popout, #chat-popout) .window-content {
+  background:
+    radial-gradient(90% 36% at 50% 0%, rgba(72, 220, 224, 0.11), transparent 64%),
+    radial-gradient(85% 28% at 50% 100%, rgba(216, 181, 102, 0.09), transparent 64%),
+    linear-gradient(180deg, #0b182d, #040914) !important;
+}
+html.wh-theme-drukhari #chat,
+html.wh-theme-drukhari :is(.chat-popout, #chat-popout) .window-content {
+  background:
+    radial-gradient(90% 36% at 50% 0%, rgba(59, 224, 149, 0.11), transparent 64%),
+    radial-gradient(85% 28% at 50% 100%, rgba(214, 54, 78, 0.07), transparent 64%),
+    linear-gradient(180deg, #081210, #030807) !important;
+}
+html.wh-theme-haemonculi #chat,
+html.wh-theme-haemonculi :is(.chat-popout, #chat-popout) .window-content {
+  background:
+    radial-gradient(90% 36% at 50% 0%, rgba(217, 43, 70, 0.12), transparent 64%),
+    radial-gradient(85% 28% at 50% 100%, rgba(184, 175, 160, 0.06), transparent 64%),
+    linear-gradient(180deg, #11090c, #060305) !important;
+}
 #chat::before {
   content: "";
   position: absolute;
@@ -1711,6 +1838,9 @@ html.wh-theme-night .chat-message.wh-vx-msg .wh-vx-ico-box {
 }
 html.wh-theme-chaos .chat-message.wh-vx-msg .wh-vx-ico-box {
   background: radial-gradient(circle at 42% 34%, color-mix(in srgb, var(--rt-plate-2, #220f0d) 96%, #000), var(--rt-well, #080303) 88%);
+}
+html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) .chat-message.wh-vx-msg .wh-vx-ico-box {
+  background: radial-gradient(circle at 42% 34%, color-mix(in srgb, var(--rt-plate-2) 96%, #000), var(--rt-well) 88%);
 }
 
 /* Скрытый бросок ГМа */
@@ -2063,6 +2193,12 @@ html.wh-theme-chaos #sidebar #sidebar-content {
     linear-gradient(90deg, transparent 0 12px, var(--rt-rim, #9e683c) 12px 14px, transparent 14px),
     radial-gradient(95% 40% at 50% 0%, color-mix(in srgb, var(--rt-acc, #e2412f) 16%, transparent), transparent 66%),
     linear-gradient(180deg, var(--rt-shell-2, #200d0b), var(--rt-shell-0, #090404)) !important;
+}
+html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) #sidebar #sidebar-content {
+  background:
+    linear-gradient(90deg, transparent 0 12px, var(--rt-rim) 12px 14px, transparent 14px),
+    radial-gradient(95% 40% at 50% 0%, color-mix(in srgb, var(--rt-acc) 14%, transparent), transparent 66%),
+    linear-gradient(180deg, var(--rt-shell-2), var(--rt-shell-0)) !important;
 }
 
 /* Шапка директорий (Актёры, Библиотека и др.): кованые кнопки + утопленный поиск */
@@ -2427,6 +2563,11 @@ html.wh-theme-chaos body #chat-popout.application.sidebar-popout > .window-conte
   background:
     radial-gradient(90% 36% at 50% 0%, color-mix(in srgb, var(--rt-rim, #9e683c) 11%, transparent), transparent 65%),
     linear-gradient(180deg, var(--rt-shell-1, #130807), var(--rt-shell-0, #090404)) !important;
+}
+html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) body #chat-popout.application.sidebar-popout > .window-content {
+  background:
+    radial-gradient(90% 36% at 50% 0%, color-mix(in srgb, var(--rt-acc) 12%, transparent), transparent 64%),
+    linear-gradient(180deg, var(--rt-shell-1), var(--rt-shell-0)) !important;
 }
 html body #chat-popout .chat-scroll {
   flex: 1 1 auto;

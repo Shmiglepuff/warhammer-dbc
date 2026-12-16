@@ -118,6 +118,24 @@ html.wh-theme-night {
   --wf-body: "WH Spectral", "WH PT Serif", Georgia, serif;
   --wf-data: "WH Jura", "WH Cuprum", sans-serif;
 }
+html.wh-theme-aeldari {
+  --wf-engrave: "WH Cormorant SC", "WH Playfair Display SC", "Palatino Linotype", Georgia, serif;
+  --wf-label: "WH Philosopher", "WH Spectral", sans-serif;
+  --wf-body: "WH Cormorant Garamond", "WH Spectral", Georgia, serif;
+  --wf-data: "WH Jura", "WH Philosopher", sans-serif;
+}
+html.wh-theme-drukhari {
+  --wf-engrave: "WH Alegreya SC", "WH Spectral SC", Georgia, serif;
+  --wf-label: "WH Cuprum", "WH PT Sans Narrow", sans-serif;
+  --wf-body: "WH Spectral", "WH PT Serif", Georgia, serif;
+  --wf-data: "WH Jura", "WH Cuprum", sans-serif;
+}
+html.wh-theme-haemonculi {
+  --wf-engrave: "WH Cormorant SC", "WH Alegreya SC", Georgia, serif;
+  --wf-label: "WH Cuprum", "WH Philosopher", sans-serif;
+  --wf-body: "WH Spectral", "WH PT Serif", Georgia, serif;
+  --wf-data: "WH Jura", "WH Cuprum", sans-serif;
+}
 
 /* ── Скверна: угли и почерневшая бронза (по умолчанию — Кхорн) ───────── */
 html.wh-theme-chaos {
@@ -154,9 +172,48 @@ html.wh-theme-night {
   --wt-acc: #c82832;
 }
 
+/* ── Аэльдари: живая призрачная кость, звёздное золото, астральный сапфир Паутины и камни душ ──── */
+html.wh-theme-aeldari {
+  --tgmH: 46;   --tgmC: .86; --tgmL: 1.00;
+  --tgdH: 96;   --tgdC: .92; --tgdL: .96;
+  --tgtH: 54;   --tgtC: .24;
+  --tcyH: 8;    --tcyC: .94;
+  --tbH: 6;     --tbC: .72;  --tbL: 1.08;
+  --trH: -8;    --trC: .98;
+  --tnH: 246;   --tnC: .016;
+  --wt-acc: #48dce0;
+}
+
+/* ── Друкхари: лакированный обсидиан-фиолет, бритвенная сталь и кислотный яд Комморры ── */
+html.wh-theme-drukhari {
+  --tgmH: -28;  --tgmC: .92; --tgmL: .96;
+  --tgdH: 132;  --tgdC: .66; --tgdL: .90;
+  --tgtH: 110;  --tgtC: .20;
+  --tcyH: 76;   --tcyC: .88;
+  --tbH: 165;   --tbC: .22;  --tbL: .92;
+  --trH: -10;   --trC: 1.06;
+  --tnH: 282;   --tnC: .015;
+  --wt-acc: #96ee26;
+}
+
+/* ── Гемункулы: Ковен Плоти (Друкхари · обсидиан-слива, анатомическая кость, жилы и рубин витэ) ─── */
+html.wh-theme-haemonculi {
+  --tgmH: -142; --tgmC: .94;  --tgmL: .94;
+  --tgdH: 158;  --tgdC: .64;  --tgdL: .90;
+  --tgtH: -115; --tgtC: .18;
+  --tcyH: -92;  --tcyC: .68;
+  --tbH: -4;    --tbC: .26;   --tbL: .98;
+  --trH: -6;    --trC: 1.06;
+  --tnH: 318;   --tnC: .015;
+  --wt-acc: #dc2a4d;
+}
+
 /* Основной текст окон системы — шрифт темы (если задан). */
 html.wh-theme-chaos .application.warhammer-dbc .window-content,
-html.wh-theme-night .application.warhammer-dbc .window-content { font-family: var(--wf-body, inherit); }
+html.wh-theme-night .application.warhammer-dbc .window-content,
+html.wh-theme-aeldari .application.warhammer-dbc .window-content,
+html.wh-theme-drukhari .application.warhammer-dbc .window-content,
+html.wh-theme-haemonculi .application.warhammer-dbc .window-content { font-family: var(--wf-body, inherit); }
 
 /* ── Размер текста окон системы (client-настройка uiTextSize) ──────────
    Прибавка к мелкому (<13px: --wfz) и обычному (13–16px: --wfz2) тексту;
@@ -181,7 +238,13 @@ html {
 }
 html.wh-theme-chaos { --wt-sigil: url("/systems/warhammer-dbc/assets/Chaos.png"); }
 html.wh-theme-night { --wt-sigil: url("/systems/warhammer-dbc/assets/NightLords.png"); }
+html.wh-theme-aeldari { --wt-sigil: url("/systems/warhammer-dbc/assets/themes/sigil-aeldari.png"); }
+html.wh-theme-drukhari { --wt-sigil: url("/systems/warhammer-dbc/assets/themes/sigil-drukhari.png"); }
+html.wh-theme-haemonculi { --wt-sigil: url("/systems/warhammer-dbc/assets/themes/sigil-haemonculi.png"); }
 
 /* Приглушённый текст когитатора (подписи, метки) — читаемый в тёмных темах */
 html.wh-theme-chaos { --th-phos-dim: #b8907c; }
 html.wh-theme-night { --th-phos-dim: #94a0bc; }
+html.wh-theme-aeldari { --th-phos-dim: #8eaac4; }
+html.wh-theme-drukhari { --th-phos-dim: #938fb2; }
+html.wh-theme-haemonculi { --th-phos-dim: #a6929b; }

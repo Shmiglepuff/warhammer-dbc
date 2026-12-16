@@ -267,7 +267,7 @@
   border-left-width: 10px !important;
   border-right-width: 10px !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 72 18 72 fill / 4px 10px stretch !important;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 72 18 72 fill / 4px 10px stretch !important;
   background: transparent !important;
   color: var(--cs-ink, var(--rt-bone, #e2d7be)) !important;
   font-family: var(--cs-f-ui, var(--wf-label, sans-serif));
@@ -299,7 +299,7 @@
   color: var(--cs-rim-hi, var(--rt-rim-hi, #f0d48a));
 }
 #wh-settings-hub .whs-nav-btn.is-active {
-  border-image-source: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") !important;
+  border-image-source: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) !important;
   color: #ffffff !important;
   font-weight: 700;
   text-shadow: 0 1px 4px #000000;
@@ -878,6 +878,87 @@
 .wh-settings-hub .whs-tc-night.is-on {
   border-color: #c82832;
   box-shadow: 0 0 22px -6px #c82832;
+}
+
+.wh-settings-hub .whs-tc-aeldari {
+  background: linear-gradient(155deg, #0e213b 0%, #050a14 100%);
+  color: #faf4e6;
+  border-color: #8f7b52;
+}
+.wh-settings-hub .whs-tc-aeldari::before {
+  background-image: url("../../assets/themes/banner-aeldari.webp");
+  opacity: 0.40;
+  filter: saturate(1.06) brightness(0.95);
+}
+.wh-settings-hub .whs-tc-aeldari .whs-tc-top {
+  background: linear-gradient(180deg, #162d4f, #081223);
+  color: #faf4e6;
+  border-bottom: 1px solid rgba(216, 181, 102, 0.58);
+  font-family: "WH Cormorant SC", Georgia, serif;
+}
+.wh-settings-hub .whs-tc-aeldari .whs-tc-active { color: #c4fff9; }
+.wh-settings-hub .whs-tc-aeldari .whs-tc-sigil {
+  background: linear-gradient(180deg, #faf4e6 0%, #48dce0 62%, #d8b566 100%);
+  -webkit-mask-image: url("../../assets/themes/sigil-aeldari.png");
+  mask-image: url("../../assets/themes/sigil-aeldari.png");
+}
+.wh-settings-hub .whs-tc-aeldari.is-on {
+  border-color: #48dce0;
+  box-shadow: 0 0 22px -6px #48dce0, inset 0 0 18px rgba(216, 181, 102, 0.18);
+}
+
+.wh-settings-hub .whs-tc-drukhari {
+  background: linear-gradient(155deg, #160f28 0%, #06040b 100%);
+  color: #f0f4fa;
+  border-color: #463a66;
+}
+.wh-settings-hub .whs-tc-drukhari::before {
+  background-image: url("../../assets/themes/banner-drukhari.webp");
+  opacity: 0.38;
+  filter: saturate(1.04) brightness(0.92);
+}
+.wh-settings-hub .whs-tc-drukhari .whs-tc-top {
+  background: linear-gradient(180deg, #1a1230, #080512);
+  color: #f0f4fa;
+  border-bottom: 1px solid rgba(150, 238, 38, 0.52);
+  font-family: "WH Alegreya SC", Georgia, serif;
+}
+.wh-settings-hub .whs-tc-drukhari .whs-tc-active { color: #dcff80; }
+.wh-settings-hub .whs-tc-drukhari .whs-tc-sigil {
+  background: #96ee26;
+  -webkit-mask-image: url("../../assets/themes/sigil-drukhari.png");
+  mask-image: url("../../assets/themes/sigil-drukhari.png");
+}
+.wh-settings-hub .whs-tc-drukhari.is-on {
+  border-color: #96ee26;
+  box-shadow: 0 0 22px -6px rgba(150, 238, 38, 0.72), inset 0 0 20px rgba(157, 80, 255, 0.22);
+}
+
+.wh-settings-hub .whs-tc-haemonculi {
+  background: linear-gradient(155deg, #1f0e1c 0%, #07040a 100%);
+  color: #f5ede4;
+  border-color: #624650;
+}
+.wh-settings-hub .whs-tc-haemonculi::before {
+  background-image: url("../../assets/themes/banner-haemonculi.webp");
+  opacity: 0.40;
+  filter: saturate(1.04) brightness(0.92);
+}
+.wh-settings-hub .whs-tc-haemonculi .whs-tc-top {
+  background: linear-gradient(180deg, #241120, #0b050d);
+  color: #f5ede4;
+  border-bottom: 1px solid rgba(220, 42, 77, 0.58);
+  font-family: "WH Cormorant SC", Georgia, serif;
+}
+.wh-settings-hub .whs-tc-haemonculi .whs-tc-active { color: #ff94a8; }
+.wh-settings-hub .whs-tc-haemonculi .whs-tc-sigil {
+  background: linear-gradient(180deg, #f0e6d6 0%, #dc2a4d 100%);
+  -webkit-mask-image: url("../../assets/themes/sigil-haemonculi.png");
+  mask-image: url("../../assets/themes/sigil-haemonculi.png");
+}
+.wh-settings-hub .whs-tc-haemonculi.is-on {
+  border-color: #dc2a4d;
+  box-shadow: 0 0 22px -6px rgba(220, 42, 77, 0.76), inset 0 0 20px rgba(125, 22, 44, 0.28);
 }
 
 /* Панель акцентов Скверны / Палитры Когитатора (скульптурная рама --rt-chat-panel-url) */

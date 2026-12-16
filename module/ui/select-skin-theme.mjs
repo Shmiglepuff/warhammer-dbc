@@ -274,7 +274,7 @@ export function syncThemeTokens(popup, select) {
   const themeClasses = copyPrefix("wh-theme-");
   const accentClasses = copyPrefix("wh-accent-");
   const isImperium = themeClasses.includes("wh-theme-imperium")
-    || (!themeClasses.includes("wh-theme-chaos") && !themeClasses.includes("wh-theme-night"));
+    || !themeClasses.some(c => c !== "wh-theme-imperium");
   const modeClasses = isImperium ? copyPrefix("wh-mode-") : [];
 
   const accentGod = accentClasses[0]?.slice("wh-accent-".length) || "";

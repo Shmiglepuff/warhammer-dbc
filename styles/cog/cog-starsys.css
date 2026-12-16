@@ -90,6 +90,93 @@ html.wh-theme-night {
   --ssx-meta-bg:     rgba(5, 9, 20, 0.82);
   --ssx-sub:         #96b2de;
 }
+html.wh-theme-aeldari {
+  --ssx-bg-url:      url("../../assets/rogue-trader/ui/rt-star-chart-bg-aeldari.webp");
+  --ssx-chart-tint:  rgba(12, 46, 52, 0.28);
+  --ssx-ring:        rgba(216, 202, 164, 0.44);
+  --ssx-ring-life:   rgba(92, 242, 222, 0.72);
+  --ssx-ring-belt:   rgba(216, 202, 164, 0.32);
+  --ssx-ring-unk:    rgba(142, 184, 182, 0.30);
+  --ssx-halo:        rgba(72, 220, 224, 0.78);
+  --ssx-halo-glow:   rgba(72, 220, 224, 0.36);
+  --ssx-halo-bg:     rgba(72, 220, 224, 0.12);
+  --ssx-halo-hi:     #f8f1e0;
+  --ssx-halo-hi-gl:  rgba(248, 241, 224, 0.56);
+  --ssx-bracket:     rgba(216, 181, 102, 0.80);
+  --ssx-bracket-dim: rgba(216, 181, 102, 0.38);
+  --ssx-title:       #faf4e6;
+  --ssx-title-hi:    #c4fff9;
+  --ssx-accent:      #48dce0;
+  --ssx-glyph:       rgba(164, 198, 226, 0.66);
+  --ssx-unk-bg:      #48dce0;
+  --ssx-unk-fg:      #050a14;
+  --ssx-ship-fill:   #48dce0;
+  --ssx-ship-glow:   rgba(72, 220, 224, 0.90);
+  --ssx-hud-border:  rgba(216, 181, 102, 0.58);
+  --ssx-hud-rim:     rgba(72, 220, 224, 0.44);
+  --ssx-hud-bg0:     rgba(11, 24, 44, 0.92);
+  --ssx-hud-bg1:     rgba(5, 11, 22, 0.96);
+  --ssx-meta-bg:     rgba(5, 11, 22, 0.84);
+  --ssx-sub:         #8eaac4;
+}
+html.wh-theme-drukhari {
+  --ssx-bg-url:      url("../../assets/rogue-trader/ui/rt-star-chart-bg-drukhari.webp");
+  --ssx-chart-tint:  rgba(10, 36, 28, 0.30);
+  --ssx-ring:        rgba(140, 154, 179, 0.38);
+  --ssx-ring-life:   rgba(150, 238, 38, 0.68);
+  --ssx-ring-belt:   rgba(157, 80, 255, 0.32);
+  --ssx-ring-unk:    rgba(147, 143, 178, 0.30);
+  --ssx-halo:        rgba(150, 238, 38, 0.74);
+  --ssx-halo-glow:   rgba(150, 238, 38, 0.32);
+  --ssx-halo-bg:     rgba(157, 80, 255, 0.14);
+  --ssx-halo-hi:     #e0245e;
+  --ssx-halo-hi-gl:  rgba(224, 36, 94, 0.56);
+  --ssx-bracket:     rgba(150, 238, 38, 0.70);
+  --ssx-bracket-dim: rgba(157, 80, 255, 0.38);
+  --ssx-title:       #f0f4fa;
+  --ssx-title-hi:    #dcff80;
+  --ssx-accent:      #96ee26;
+  --ssx-glyph:       rgba(155, 150, 188, 0.66);
+  --ssx-unk-bg:      #96ee26;
+  --ssx-unk-fg:      #060d03;
+  --ssx-ship-fill:   #96ee26;
+  --ssx-ship-glow:   rgba(150, 238, 38, 0.80);
+  --ssx-hud-border:  rgba(140, 154, 179, 0.48);
+  --ssx-hud-rim:     rgba(150, 238, 38, 0.38);
+  --ssx-hud-bg0:     rgba(14, 10, 26, 0.92);
+  --ssx-hud-bg1:     rgba(6, 4, 12, 0.96);
+  --ssx-meta-bg:     rgba(8, 5, 16, 0.86);
+  --ssx-sub:         #938fb2;
+}
+html.wh-theme-haemonculi {
+  --ssx-bg-url:      url("../../assets/rogue-trader/ui/rt-star-chart-bg-haemonculi.webp");
+  --ssx-chart-tint:  rgba(36, 10, 24, 0.32);
+  --ssx-ring:        rgba(203, 189, 168, 0.40);
+  --ssx-ring-life:   rgba(220, 42, 77, 0.72);
+  --ssx-ring-belt:   rgba(203, 189, 168, 0.30);
+  --ssx-ring-unk:    rgba(166, 146, 155, 0.30);
+  --ssx-halo:        rgba(220, 42, 77, 0.76);
+  --ssx-halo-glow:   rgba(220, 42, 77, 0.34);
+  --ssx-halo-bg:     rgba(168, 28, 58, 0.14);
+  --ssx-halo-hi:     #ff94a8;
+  --ssx-halo-hi-gl:  rgba(220, 42, 77, 0.60);
+  --ssx-bracket:     rgba(220, 42, 77, 0.74);
+  --ssx-bracket-dim: rgba(203, 189, 168, 0.36);
+  --ssx-title:       #f5ede4;
+  --ssx-title-hi:    #ff94a8;
+  --ssx-accent:      #ff7c96;
+  --ssx-glyph:       rgba(196, 174, 182, 0.66);
+  --ssx-unk-bg:      #dc2a4d;
+  --ssx-unk-fg:      #ffffff;
+  --ssx-ship-fill:   #ff7c96;
+  --ssx-ship-glow:   rgba(220, 42, 77, 0.86);
+  --ssx-hud-border:  rgba(203, 189, 168, 0.50);
+  --ssx-hud-rim:     rgba(220, 42, 77, 0.42);
+  --ssx-hud-bg0:     rgba(20, 10, 20, 0.92);
+  --ssx-hud-bg1:     rgba(8, 4, 11, 0.96);
+  --ssx-meta-bg:     rgba(10, 5, 13, 0.86);
+  --ssx-sub:         #a6929b;
+}
 html.wh-theme-chaos {
   --ssx-bg-url:      url("../../assets/rogue-trader/ui/rt-star-chart-bg-khorne.webp");
   --ssx-chart-tint:  rgba(84, 18, 22, 0.28);

@@ -24,7 +24,7 @@ import { playAuspexPing } from "./holo-audio.mjs";
 import { safeAsync } from "./editor-dialogs.mjs";
 import { finishPolygon, svActivate, onMapClick, setCourse, createShapeFromPoly, pushEditUndo } from "./editor-map-actions.mjs";
 import { strokeToRibbonPoly, ellipseToPoly, translatePoly } from "./editor-shapes.mjs";
-import { clampLabelCurve, clampLabelAngle } from "./overlay2d/primitives.mjs";
+import { clampLabelCurve, clampLabelAngle, isAtlasLabelLocked, canDragAtlasLabel } from "./overlay2d/primitives.mjs";
 import { handleSystemCanvasClick } from "./system-editor.mjs";
 import { layoutSystem } from "./system-layout.mjs";
 import { CX, CY } from "./system-look.mjs";
@@ -328,9 +328,9 @@ export function wireCanvasPointers(el) {
         const canDragShip = hit?.k === "ship" && (!editing() || D.tool === "select")
           && (game.user.isGM || !!RT.ctx?.fleetById?.[hit.id]?.canMove);
         if (canDragShip) mode = "holo-ship";
-        else if (editing() && D.tool === "select" && hit?.k === "label-curve") mode = "holo-label-curve";
-        else if (editing() && D.tool === "select" && hit?.k === "label-rot") mode = "holo-label-rot";
-        else if (editing() && D.tool === "select" && hit?.k === "label-move") mode = "holo-area-label";
+        else if (editing() && D.tool === "select" && hit?.k === "label-curve" && canDragAtlasLabel(rawA, D.sel, hit.targetKind, hit.id)) mode = "holo-label-curve";
+        else if (editing() && D.tool === "select" && hit?.k === "label-rot" && canDragAtlasLabel(rawA, D.sel, hit.targetKind, hit.id)) mode = "holo-label-rot";
+        else if (editing() && D.tool === "select" && hit?.k === "label-move" && canDragAtlasLabel(rawA, D.sel, hit.targetKind, hit.id)) mode = "holo-area-label";
         else if (editing() && D.editShape && hit?.k === "vtx") mode = "holo-vtx";
         else if (editing() && D.editShape && hit?.k === "mid") mode = "holo-mid";
         else if (editing() && D.editShape && hit?.k === "move-shape") mode = "holo-move-shape";
@@ -341,8 +341,8 @@ export function wireCanvasPointers(el) {
           mode = "holo-oval";
         } else if (editing() && D.tool === "select") {
           if (hit?.k === "system") mode = "holo-sys";
-          else if (hit?.k === "label") mode = "holo-label";
-          else if (hit?.onLabel && (hit.k === "subsector" || hit.k === "zone")) mode = "holo-area-label";
+          else if (hit?.k === "label" && canDragAtlasLabel(rawA, D.sel, "label", hit.id)) mode = "holo-label";
+          else if (hit?.onLabel && (hit.k === "subsector" || hit.k === "zone") && canDragAtlasLabel(rawA, D.sel, hit.k, hit.id)) mode = "holo-area-label";
         }
       }
       if (_hoverRaf) { cancelAnimationFrame(_hoverRaf); _hoverRaf = 0; }
@@ -422,18 +422,18 @@ export function wireCanvasPointers(el) {
       && (game.user.isGM || !!RT.ctx?.fleetById?.[tgt.dataset.id]?.canMove);
     if (canDragShip) {
       D.drag.mode = "ship";
-    } else if (editing() && D.tool === "select" && tgt?.dataset.k === "label-curve") {
+    } else if (editing() && D.tool === "select" && tgt?.dataset.k === "label-curve" && canDragAtlasLabel(rawA, D.sel, svgLabelMeta?.kind, svgLabelMeta?.id)) {
       D.drag.mode = "svg-label-curve";
-    } else if (editing() && D.tool === "select" && tgt?.dataset.k === "label-rot") {
+    } else if (editing() && D.tool === "select" && tgt?.dataset.k === "label-rot" && canDragAtlasLabel(rawA, D.sel, svgLabelMeta?.kind, svgLabelMeta?.id)) {
       D.drag.mode = "svg-label-rot";
-    } else if (editing() && D.tool === "select" && tgt?.dataset.k === "label-move") {
+    } else if (editing() && D.tool === "select" && tgt?.dataset.k === "label-move" && canDragAtlasLabel(rawA, D.sel, svgLabelMeta?.kind, svgLabelMeta?.id)) {
       D.drag.mode = "svg-area-label";
     } else if (editing() && D.editShape && tgt?.dataset.k === "vtx") {
       D.drag.mode = "vtx";
     } else if (editing() && D.tool === "select") {
       if (tgt?.dataset.k === "system") D.drag.mode = "sys";
-      else if (lblWrap && svgLabelMeta?.kind) D.drag.mode = "svg-area-label";
-      else if (tgt?.dataset.k === "label") D.drag.mode = "label";
+      else if (lblWrap && svgLabelMeta?.kind && canDragAtlasLabel(rawA, D.sel, svgLabelMeta.kind, svgLabelMeta.id)) D.drag.mode = "svg-area-label";
+      else if (tgt?.dataset.k === "label" && canDragAtlasLabel(rawA, D.sel, "label", tgt.dataset.id)) D.drag.mode = "label";
     }
     svg.setPointerCapture(ev.pointerId);
   });
@@ -831,7 +831,7 @@ export function wireCanvasPointers(el) {
           await assignRegions(A, t.id);
         } else if (drag.mode === "holo-label") {
           const l = A.labels.find(x => x.id === t.id);
-          if (l) {
+          if (l && !l.labelLocked) {
             pushEditUndo(A);
             l.x = Math.round(drag.origPos ? drag.origPos[0] + (p[0] - drag.p0[0]) : p[0]);
             l.y = Math.round(drag.origPos ? drag.origPos[1] + (p[1] - drag.p0[1]) : p[1]);
@@ -839,34 +839,40 @@ export function wireCanvasPointers(el) {
           }
         } else if (drag.mode === "holo-area-label") {
           const kind = t?.targetKind || t?.k || drag.labelMeta?.k || "";
-          const nx = Math.round(drag.livePos ? drag.livePos[0] : (drag.origPos ? drag.origPos[0] + (p[0] - drag.p0[0]) : p[0]));
-          const ny = Math.round(drag.livePos ? drag.livePos[1] : (drag.origPos ? drag.origPos[1] + (p[1] - drag.p0[1]) : p[1]));
-          if (kind === "label") {
-            const l = A.labels.find(x => x.id === t.id);
-            if (l) { pushEditUndo(A); l.x = nx; l.y = ny; await saveAtlas(A); }
-          } else {
-            const shp = findShape(A, kind, t.id);
-            if (shp) { pushEditUndo(A); shp.labelPos = [nx, ny]; await saveAtlas(A); }
+          if (!isAtlasLabelLocked(A, kind, t.id)) {
+            const nx = Math.round(drag.livePos ? drag.livePos[0] : (drag.origPos ? drag.origPos[0] + (p[0] - drag.p0[0]) : p[0]));
+            const ny = Math.round(drag.livePos ? drag.livePos[1] : (drag.origPos ? drag.origPos[1] + (p[1] - drag.p0[1]) : p[1]));
+            if (kind === "label") {
+              const l = A.labels.find(x => x.id === t.id);
+              if (l && !l.labelLocked) { pushEditUndo(A); l.x = nx; l.y = ny; await saveAtlas(A); }
+            } else {
+              const shp = findShape(A, kind, t.id);
+              if (shp && !shp.labelLocked) { pushEditUndo(A); shp.labelPos = [nx, ny]; await saveAtlas(A); }
+            }
           }
         } else if (drag.mode === "holo-label-curve") {
           const kind = t?.targetKind || drag.labelMeta?.k || "";
-          const val = clampLabelCurve(drag.liveCurve ?? drag.labelMeta?.curve ?? 0, true);
-          if (kind === "label") {
-            const l = A.labels.find(x => x.id === t.id);
-            if (l) { pushEditUndo(A); l.curve = val; await saveAtlas(A); }
-          } else {
-            const shp = findShape(A, kind, t.id);
-            if (shp) { pushEditUndo(A); shp.labelCurve = val; await saveAtlas(A); }
+          if (!isAtlasLabelLocked(A, kind, t.id)) {
+            const val = clampLabelCurve(drag.liveCurve ?? drag.labelMeta?.curve ?? 0, true);
+            if (kind === "label") {
+              const l = A.labels.find(x => x.id === t.id);
+              if (l && !l.labelLocked) { pushEditUndo(A); l.curve = val; await saveAtlas(A); }
+            } else {
+              const shp = findShape(A, kind, t.id);
+              if (shp && !shp.labelLocked) { pushEditUndo(A); shp.labelCurve = val; await saveAtlas(A); }
+            }
           }
         } else if (drag.mode === "holo-label-rot") {
           const kind = t?.targetKind || drag.labelMeta?.k || "";
-          const val = clampLabelAngle(drag.liveAngle ?? drag.labelMeta?.angle ?? 0, true);
-          if (kind === "label") {
-            const l = A.labels.find(x => x.id === t.id);
-            if (l) { pushEditUndo(A); l.angle = val; await saveAtlas(A); }
-          } else {
-            const shp = findShape(A, kind, t.id);
-            if (shp) { pushEditUndo(A); shp.labelAngle = val; await saveAtlas(A); }
+          if (!isAtlasLabelLocked(A, kind, t.id)) {
+            const val = clampLabelAngle(drag.liveAngle ?? drag.labelMeta?.angle ?? 0, true);
+            if (kind === "label") {
+              const l = A.labels.find(x => x.id === t.id);
+              if (l && !l.labelLocked) { pushEditUndo(A); l.angle = val; await saveAtlas(A); }
+            } else {
+              const shp = findShape(A, kind, t.id);
+              if (shp && !shp.labelLocked) { pushEditUndo(A); shp.labelAngle = val; await saveAtlas(A); }
+            }
           }
         } else if (drag.mode === "holo-vtx" && D.editShape) {
           const shp = findShape(A, D.editShape.kind, D.editShape.id);
@@ -964,7 +970,7 @@ export function wireCanvasPointers(el) {
         await assignRegions(A, t.id);
       } else if (drag.mode === "label") {
         const l = A.labels.find(x => x.id === t.id);
-        if (l) {
+        if (l && !l.labelLocked) {
           pushEditUndo(A);
           l.x = Math.round(drag.origPos ? drag.origPos[0] + (p[0] - drag.p0[0]) : p[0]);
           l.y = Math.round(drag.origPos ? drag.origPos[1] + (p[1] - drag.p0[1]) : p[1]);
@@ -972,34 +978,40 @@ export function wireCanvasPointers(el) {
         }
       } else if (drag.mode === "svg-area-label" && drag.svgLabelMeta) {
         const lm = drag.svgLabelMeta;
-        const nx = Math.round(drag.origPos ? drag.origPos[0] + (p[0] - drag.p0[0]) : p[0]);
-        const ny = Math.round(drag.origPos ? drag.origPos[1] + (p[1] - drag.p0[1]) : p[1]);
-        if (lm.kind === "label") {
-          const l = A.labels.find(x => x.id === lm.id);
-          if (l) { pushEditUndo(A); l.x = nx; l.y = ny; await saveAtlas(A); }
-        } else {
-          const shp = findShape(A, lm.kind, lm.id);
-          if (shp) { pushEditUndo(A); shp.labelPos = [nx, ny]; await saveAtlas(A); }
+        if (!isAtlasLabelLocked(A, lm.kind, lm.id)) {
+          const nx = Math.round(drag.origPos ? drag.origPos[0] + (p[0] - drag.p0[0]) : p[0]);
+          const ny = Math.round(drag.origPos ? drag.origPos[1] + (p[1] - drag.p0[1]) : p[1]);
+          if (lm.kind === "label") {
+            const l = A.labels.find(x => x.id === lm.id);
+            if (l && !l.labelLocked) { pushEditUndo(A); l.x = nx; l.y = ny; await saveAtlas(A); }
+          } else {
+            const shp = findShape(A, lm.kind, lm.id);
+            if (shp && !shp.labelLocked) { pushEditUndo(A); shp.labelPos = [nx, ny]; await saveAtlas(A); }
+          }
         }
       } else if (drag.mode === "svg-label-curve" && drag.svgLabelMeta) {
         const lm = drag.svgLabelMeta;
-        const val = clampLabelCurve(drag.liveCurve ?? lm.curve, true);
-        if (lm.kind === "label") {
-          const l = A.labels.find(x => x.id === lm.id);
-          if (l) { pushEditUndo(A); l.curve = val; await saveAtlas(A); }
-        } else {
-          const shp = findShape(A, lm.kind, lm.id);
-          if (shp) { pushEditUndo(A); shp.labelCurve = val; await saveAtlas(A); }
+        if (!isAtlasLabelLocked(A, lm.kind, lm.id)) {
+          const val = clampLabelCurve(drag.liveCurve ?? lm.curve, true);
+          if (lm.kind === "label") {
+            const l = A.labels.find(x => x.id === lm.id);
+            if (l && !l.labelLocked) { pushEditUndo(A); l.curve = val; await saveAtlas(A); }
+          } else {
+            const shp = findShape(A, lm.kind, lm.id);
+            if (shp && !shp.labelLocked) { pushEditUndo(A); shp.labelCurve = val; await saveAtlas(A); }
+          }
         }
       } else if (drag.mode === "svg-label-rot" && drag.svgLabelMeta) {
         const lm = drag.svgLabelMeta;
-        const val = clampLabelAngle(drag.liveAngle ?? lm.angle, true);
-        if (lm.kind === "label") {
-          const l = A.labels.find(x => x.id === lm.id);
-          if (l) { pushEditUndo(A); l.angle = val; await saveAtlas(A); }
-        } else {
-          const shp = findShape(A, lm.kind, lm.id);
-          if (shp) { pushEditUndo(A); shp.labelAngle = val; await saveAtlas(A); }
+        if (!isAtlasLabelLocked(A, lm.kind, lm.id)) {
+          const val = clampLabelAngle(drag.liveAngle ?? lm.angle, true);
+          if (lm.kind === "label") {
+            const l = A.labels.find(x => x.id === lm.id);
+            if (l && !l.labelLocked) { pushEditUndo(A); l.angle = val; await saveAtlas(A); }
+          } else {
+            const shp = findShape(A, lm.kind, lm.id);
+            if (shp && !shp.labelLocked) { pushEditUndo(A); shp.labelAngle = val; await saveAtlas(A); }
+          }
         }
       } else if (drag.mode === "vtx" && D.editShape) {
         const shp = findShape(A, D.editShape.kind, D.editShape.id);

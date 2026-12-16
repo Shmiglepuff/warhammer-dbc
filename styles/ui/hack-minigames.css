@@ -1170,7 +1170,7 @@
   padding: 5px 13px;
   border: 5px solid transparent;
   border-radius: 0;
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 28 18 28 fill / 5px 8px stretch;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 28 18 28 fill / 5px 8px stretch;
   background: transparent;
   color: var(--hk-muted);
   font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
@@ -1183,7 +1183,7 @@
 }
 .hk-tab:hover { color: var(--hk-ink-hi); filter: var(--cs-tab-flt, none) brightness(1.18); }
 .hk-tab.active {
-  border-image-source: url("../../assets/rogue-trader/sheet/cs-tab-active.webp");
+  border-image-source: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp"));
   color: #ffffff;
   text-shadow: 0 1px 4px #000000;
   filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 6px var(--cs-glow, rgba(91, 240, 168, 0.36)));

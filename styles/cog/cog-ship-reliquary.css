@@ -36,6 +36,45 @@ html.wh-theme-night .application.wh-cog.wh-holo.ship .shx {
   --shx-role-col: #7ec8ff;
 }
 
+html.wh-theme-aeldari .application.wh-cog.wh-holo.ship .shx {
+  --ok:        #48dce0;
+  --warn:      #e6c678;
+  --bad:       #df3d64;
+  --cy:        #a8f8ff;
+  --warp:      #c6b0ff;
+  --shx-rad:   #48dce0;
+  --shx-arc:   #e6c678;
+  --shx-fire:  #d8b566;
+  --shx-fire2: #4a3b1a;
+  --shx-role-col: #8ceeff;
+}
+
+html.wh-theme-drukhari .application.wh-cog.wh-holo.ship .shx {
+  --ok:        #96ee26;
+  --warn:      #d89c56;
+  --bad:       #e0245e;
+  --cy:        #dcff80;
+  --warp:      #b57aff;
+  --shx-rad:   #96ee26;
+  --shx-arc:   #b57aff;
+  --shx-fire:  #e0245e;
+  --shx-fire2: #4a0d26;
+  --shx-role-col: #b6f55c;
+}
+
+html.wh-theme-haemonculi .application.wh-cog.wh-holo.ship .shx {
+  --ok:        #92d645;
+  --warn:      #d4b48a;
+  --bad:       #dc2a4d;
+  --cy:        #ff94a8;
+  --warp:      #c87af0;
+  --shx-rad:   #dc2a4d;
+  --shx-arc:   #cbbda8;
+  --shx-fire:  #d92b46;
+  --shx-fire2: #5a0e1b;
+  --shx-role-col: #ff8fa2;
+}
+
 html.wh-theme-chaos .application.wh-cog.wh-holo.ship .shx {
   --ok:        #df6a4c;
   --warn:      #e89c4c;
@@ -187,7 +226,7 @@ html .application.wh-cog.wh-holo.ship > .whc-casing .whc-seal {
 }
 
 /* Шапка окна с геральдическим гербом темы */
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog.wh-holo.ship > .window-header {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog.wh-holo.ship > .window-header {
   min-height: 36px !important;
   margin: -12px -12px 0 -12px !important;
   padding: 0 12px 0 46px !important;
@@ -199,7 +238,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .applicatio
   box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.24), 0 4px 14px rgba(0, 0, 0, 0.78) !important;
 }
 html .application.wh-cog.wh-holo.ship.minimized > .window-header { margin: 0 !important; }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog.wh-holo.ship > .window-header::before {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog.wh-holo.ship > .window-header::before {
   left: 10px !important;
   width: 26px !important;
   height: 26px !important;
@@ -210,15 +249,15 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .applicatio
   box-shadow: 0 0 0 1px var(--cs-rim-hi), 0 0 6px var(--cs-glow);
   filter: drop-shadow(0 2px 5px #000000) !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog.wh-holo.ship > .window-header::after { display: none !important; }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog.wh-holo.ship > .window-header .window-title {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog.wh-holo.ship > .window-header::after { display: none !important; }
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog.wh-holo.ship > .window-header .window-title {
   font-family: var(--cs-f-title) !important;
   font-size: calc(16px + var(--wfz2, 0px)) !important;
   letter-spacing: 0.12em !important;
   color: var(--cs-ink-hi) !important;
   text-shadow: 0 2px 6px #000000 !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog.wh-holo.ship > .window-header > :is(.header-control, .header-button) {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog.wh-holo.ship > .window-header > :is(.header-control, .header-button) {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -239,7 +278,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .applicatio
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.88)) !important;
   transition: filter 0.14s ease, color 0.14s ease, transform 0.12s ease;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog.wh-holo.ship > .window-header > :is(.header-control, .header-button):hover {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog.wh-holo.ship > .window-header > :is(.header-control, .header-button):hover {
   color: #ffffff !important;
   border: none !important;
   box-shadow: none !important;
@@ -568,7 +607,7 @@ html .application.wh-cog.wh-holo.ship .window-content > div:has(> nav.sheet-tabs
   border-left-width: 11px !important;
   border-right-width: 11px !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 72 18 72 fill / 5px 11px stretch !important;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 72 18 72 fill / 5px 11px stretch !important;
   background: transparent !important;
   box-shadow: none !important;
   filter: var(--cs-tab-flt) drop-shadow(0 2px 5px rgba(0, 0, 0, 0.75));
@@ -594,7 +633,7 @@ html .application.wh-cog.wh-holo.ship .window-content > div:has(> nav.sheet-tabs
 html .application.wh-cog.wh-holo.ship .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item.active {
   border-left-width: 16px !important;
   border-right-width: 13px !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") 18 76 18 84 fill / 6px 13px 6px 16px stretch !important;
+  border-image: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) 18 76 18 84 fill / 6px 13px 6px 16px stretch !important;
   color: #ffffff !important;
   text-shadow: 0 1px 4px #000000, 0 0 10px var(--cs-glow) !important;
   filter: var(--cs-tab-act-flt) drop-shadow(0 3px 8px rgba(0, 0, 0, 0.88)) drop-shadow(0 0 8px var(--cs-glow));
@@ -1287,7 +1326,7 @@ html .application.wh-cog.wh-holo.ship .shx .shx-act small { font-family: var(--c
 html .application.wh-cog.wh-holo.ship .shx .shx-act.crit i { color: var(--bad) !important; }
 html .application.wh-cog.wh-holo.ship .shx .shx-act.craft i { color: var(--cy) !important; }
 html .application.wh-cog.wh-holo.ship .window-content .shx label.shx-vs-toggle.on {
-  border-image-source: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") !important;
+  border-image-source: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) !important;
   border-image-slice: 18 76 18 84 fill !important;
   border-image-width: 5px 10px 5px 12px !important;
   filter: var(--cs-tab-act-flt) drop-shadow(0 0 8px color-mix(in srgb, var(--bad) 55%, transparent)) !important;
@@ -1399,7 +1438,7 @@ html .application.wh-cog.wh-holo.ship .yd-slot.hl {
   filter: brightness(1.18) drop-shadow(0 0 6px var(--cs-glow));
 }
 html .application.wh-cog.wh-holo.ship .yd-slot.sel {
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") 18 76 18 84 fill / 4px 10px 4px 12px stretch !important;
+  border-image: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) 18 76 18 84 fill / 4px 10px 4px 12px stretch !important;
   filter: var(--cs-tab-act-flt) drop-shadow(0 0 8px var(--cs-glow));
 }
 html .application.wh-cog.wh-holo.ship .yd-slot.down {
@@ -1473,7 +1512,7 @@ html .application.wh-cog.wh-holo.ship .window-content .shx .yd-seg button {
   border-image-width: 4px 6px !important;
 }
 html .application.wh-cog.wh-holo.ship .window-content .shx .yd-seg button.on {
-  border-image-source: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") !important;
+  border-image-source: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) !important;
   border-image-slice: 18 76 18 84 fill !important;
   border-image-width: 4px 10px 4px 12px !important;
   filter: var(--cs-tab-act-flt) drop-shadow(0 0 7px var(--cs-glow)) !important;
@@ -1489,7 +1528,7 @@ html .application.wh-cog.wh-holo.ship .window-content .shx .yd-arcpick button {
   padding: 0 6px !important;
 }
 html .application.wh-cog.wh-holo.ship .window-content .shx .yd-arcpick button.on {
-  border-image-source: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") !important;
+  border-image-source: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) !important;
   border-image-slice: 18 76 18 84 fill !important;
   border-image-width: 4px 8px !important;
   filter: var(--cs-tab-act-flt) drop-shadow(0 0 6px var(--cs-glow)) !important;
@@ -1574,7 +1613,7 @@ html .application.wh-cog.wh-holo.ship .window-content .shx button.shx-apo-stbtn 
   border-left-width: 10px !important;
   border-right-width: 10px !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 72 18 72 fill / 4px 10px stretch !important;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 72 18 72 fill / 4px 10px stretch !important;
   background: transparent !important;
   box-shadow: none !important;
   filter: var(--cs-tab-flt) drop-shadow(0 2px 5px rgba(0, 0, 0, 0.78));
@@ -1601,7 +1640,7 @@ html .application.wh-cog.wh-holo.ship .window-content .shx button.shx-apo-stbtn:
 html .application.wh-cog.wh-holo.ship .window-content .shx button.shx-apo-stbtn.active {
   border-left-width: 12px !important;
   border-right-width: 10px !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") 18 76 18 84 fill / 4px 10px 4px 12px stretch !important;
+  border-image: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) 18 76 18 84 fill / 4px 10px 4px 12px stretch !important;
   filter: var(--cs-tab-act-flt) drop-shadow(0 3px 8px rgba(0, 0, 0, 0.88)) drop-shadow(0 0 9px var(--cs-glow)) !important;
   color: #ffffff !important;
   text-shadow: 0 1px 4px #000000, 0 0 10px var(--cs-glow) !important;

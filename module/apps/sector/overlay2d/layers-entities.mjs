@@ -723,7 +723,7 @@ export function renderEntityLayers(ov, ctx, frame, routeByPair) {
         curve: rawCurve, angle: rawAngle, atlasPos: placedAtlas, color: col
       };
       ov.hits.subLabels.push(meta);
-      if (ed && D.tool === "select" && isSel("subsector", sb.id)) {
+      if (ed && D.tool === "select" && isSel("subsector", sb.id) && !sb.labelLocked) {
         ov.hits.activeLabelMeta = meta;
       }
     }
@@ -951,7 +951,7 @@ export function renderEntityLayers(ov, ctx, frame, routeByPair) {
         x1: lx - tw * 0.5, y1: ly - fs * 0.6, x2: lx + tw * 0.5, y2: ly + (ownerTxt ? fs * 1.45 : fs * 0.6)
       };
       ov.hits.zoneLabels.push(meta);
-      if (ed && D.tool === "select" && isSel("zone", z.id)) {
+      if (ed && D.tool === "select" && isSel("zone", z.id) && !z.labelLocked) {
         ov.hits.activeLabelMeta = meta;
       }
       ctx.restore();
@@ -1013,7 +1013,7 @@ export function renderEntityLayers(ov, ctx, frame, routeByPair) {
         x2: pr.x + tw * 0.5 + 6, y2: pr.y + 8
       };
       ov.hits.labels.push(meta);
-      if (ed && D.tool === "select" && isSel("label", l.id)) {
+      if (ed && D.tool === "select" && isSel("label", l.id) && !l.labelLocked) {
         ov.hits.activeLabelMeta = meta;
       }
     }

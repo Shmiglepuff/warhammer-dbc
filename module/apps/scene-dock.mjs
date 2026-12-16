@@ -20,6 +20,18 @@ import {
 import { veilTotal, veilLevelInfo, veilNavMod, warpGod } from "../constants/veil.mjs";
 import { envView } from "../constants/environment.mjs";
 import { LIGHT, sceneState } from "../nightlords/core.mjs";
+import {
+  getSceneDockStyle,
+  setSceneDockStyle as _setSceneDockStyle,
+  registerSceneDockSettings as _registerSceneDockSettings,
+  getSceneDockPos,
+  setSceneDockPos,
+  applyDockPosition,
+  updatePopoverPlacement,
+  wireDockDragging
+} from "./scene-dock-layout.mjs";
+
+export { getSceneDockStyle, getSceneDockPos, setSceneDockPos };
 
 const COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;
 const DEFAULT_USER_COLORS = ["#9e4d18", "#9c2024", "#1f5a30", "#6f248f", "#1e4978", "#856a24"];
@@ -334,6 +346,24 @@ export function toggleSceneDockHidden() {
   return setSceneDockHidden(!isSceneDockHidden());
 }
 
+export function setSceneDockStyle(style) {
+  return _setSceneDockStyle(style, { onChanged: () => refreshSceneDock() });
+}
+
+export function toggleSceneDockStyle() {
+  return setSceneDockStyle(getSceneDockStyle() === "compact" ? "full" : "compact");
+}
+
+export function resetSceneDockPos() {
+  setSceneDockPos(null);
+  if (_dockEl) applyDockPosition(_dockEl);
+  refreshSceneDock();
+}
+
+export function registerSceneDockSettings() {
+  _registerSceneDockSettings(() => refreshSceneDock());
+}
+
 function readLiveSceneModel() {
   const g = globalThis.game;
   const scene = globalThis.canvas?.scene || g?.scenes?.viewed || g?.scenes?.active || null;
@@ -366,9 +396,9 @@ function readLiveSceneModel() {
   });
 }
 
-function renderDockHTML(m, open, hidden = false) {
+export function renderDockHTML(m, open, hidden = false, style = "full", isFloating = false) {
   if (hidden) {
-    const restoreTip = `Показать панель сцены: ${m.sceneName}`;
+    const restoreTip = `Показать панель сцены: ${m.sceneName} · Перетащите для перемещения`;
     return `
       <div class="wh-sd-stack is-collapsed${m.alertTone ? ` is-alert-${esc(m.alertTone)}` : ""}">
         <div role="button" tabindex="0" class="wh-sd-restore" data-sd-hide-toggle="1" data-tooltip="${esc(restoreTip)}" aria-label="${esc(restoreTip)}" aria-expanded="false">
@@ -378,6 +408,13 @@ function renderDockHTML(m, open, hidden = false) {
       </div>
     `;
   }
+
+  const isCompact = style === "compact";
+  const modeNextLabel = isCompact ? "Полный скульптурный вид панели сцены" : "Компактный вид панели сцены";
+  const modeIcon = isCompact ? "fa-expand" : "fa-compress";
+  const dragTip = isFloating
+    ? "Перетащить панель сцены · Двойной клик — вернуть в угол"
+    : "Перетащить панель сцены в любое место экрана";
 
   // Чтобы на плашке не было дубля «-25°C · ☢4 [☢ 4]», при радиации выносим ☢N в отдельный
   // цветовой чип рядом с температурой; для Ужаса/Завесы (уже есть в нижней строке) дубль не нужен.
@@ -403,7 +440,11 @@ function renderDockHTML(m, open, hidden = false) {
     <div class="wh-sd-popover" role="region" aria-label="Показания ауспекса">
       <div class="wh-sd-pop-head">
         <span class="wh-sd-pop-t"><i class="fa-solid fa-compass"></i> ПОКАЗАНИЯ АУСПЕКСА</span>
-        <span class="wh-sd-pop-x" role="button" tabindex="0" data-sd-close="1" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></span>
+        <span class="wh-sd-pop-acts">
+          <span class="wh-sd-pop-btn" role="button" tabindex="0" data-sd-mode-toggle="1" data-tooltip="${esc(modeNextLabel)}" aria-label="${esc(modeNextLabel)}"><i class="fa-solid ${modeIcon}" aria-hidden="true"></i></span>
+          ${isFloating ? `<span class="wh-sd-pop-btn" role="button" tabindex="0" data-sd-reset-pos="1" data-tooltip="Вернуть панель в верхний левый угол" aria-label="Вернуть панель в угол"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></span>` : ""}
+          <span class="wh-sd-pop-x" role="button" tabindex="0" data-sd-close="1" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></span>
+        </span>
       </div>
 
       <div class="wh-sd-kpis">
@@ -467,8 +508,57 @@ function renderDockHTML(m, open, hidden = false) {
   const titleSizeCls = titleLen <= 13 ? "is-t-xl" : titleLen <= 20 ? "is-t-lg" : titleLen <= 30 ? "is-t-md" : "is-t-sm";
   const eyeSizeCls = realmLabel.length > 26 ? "is-eye-sm" : "";
 
+  if (isCompact) {
+    return `
+      <div class="wh-sd-stack is-compact${m.alertTone ? ` is-alert-${esc(m.alertTone)}` : ""}${open ? " is-open" : ""}">
+        <div class="wh-sd-card wh-sd-compact">
+          <div class="wh-sd-cbar">
+            <div role="button" tabindex="0" class="wh-sd-cmed" data-sd-act="nexus" data-tooltip="Нексус Сцен — ${esc(realmLabel)}: ${esc(m.sceneName)}" aria-label="Нексус Сцен: ${esc(m.sceneName)}">
+              <span class="wh-sd-med-inner">${thumbHtml}</span>
+              <span class="wh-sd-cmed-rim" aria-hidden="true"></span>
+            </div>
+
+            <div class="wh-sd-cplate">
+              <div class="wh-sd-ctop">
+                <div role="button" tabindex="0" class="wh-sd-chero" data-sd-act="nexus" data-tooltip="Нексус Сцен — ${esc(realmLabel)}: ${esc(m.sceneName)}" aria-label="Нексус Сцен: ${esc(m.sceneName)}">
+                  <span class="wh-sd-ctitle">${esc(m.sceneName)}</span>
+                </div>
+                <div class="wh-sd-cacts">
+                  <span class="wh-sd-cbtn is-drag" role="button" tabindex="0" data-sd-drag-handle="1" data-tooltip="${esc(dragTip)}" aria-label="${esc(dragTip)}"><i class="fa-solid fa-arrows-up-down-left-right" aria-hidden="true"></i></span>
+                  <span class="wh-sd-cbtn" role="button" tabindex="0" data-sd-mode-toggle="1" data-tooltip="${esc(modeNextLabel)}" aria-label="${esc(modeNextLabel)}"><i class="fa-solid fa-expand" aria-hidden="true"></i></span>
+                  <span class="wh-sd-cbtn" role="button" tabindex="0" data-sd-hide-toggle="1" data-tooltip="Скрыть панель сцены" aria-label="Скрыть панель сцены" aria-expanded="true"><i class="fa-solid fa-eye-slash" aria-hidden="true"></i></span>
+                </div>
+              </div>
+
+              <span class="wh-sd-crule" aria-hidden="true"></span>
+
+              <div class="wh-sd-cbot">
+                <div role="button" tabindex="0" class="wh-sd-caus" data-sd-toggle="1" aria-expanded="${open ? "true" : "false"}" data-tooltip="Ауспекс мира — показания среды и панель управления">
+                  <span class="wh-sd-aus-lens" style="--alens:${esc(m.auspex.iconTone)}"><i class="fa-solid ${esc(m.auspex.faIcon || "fa-sun")}" aria-hidden="true"></i></span>
+                  <b class="wh-sd-ctemp">${esc(auspexTopText)}</b>
+                  ${hazardHtml}
+                  <span class="wh-sd-aus-sep" aria-hidden="true"></span>
+                  <small class="wh-sd-csub">${esc(m.auspex.sub)}</small>
+                  <span class="wh-sd-cpill"><i class="fa-solid fa-compass" aria-hidden="true"></i><i class="wh-sd-chev fa-solid fa-chevron-right" aria-hidden="true"></i></span>
+                </div>
+                <div role="button" tabindex="0" class="wh-sd-cgear" data-sd-act="${auspexAction}" data-tooltip="${esc(auspexTip)}" aria-label="${esc(auspexTip)}">
+                  <i class="fa-solid fa-gear" aria-hidden="true"></i>
+                </div>
+              </div>
+            </div>
+
+            <span class="wh-sd-cwing" aria-hidden="true"></span>
+          </div>
+          ${playersHtml ? `<div class="wh-sd-players wh-sd-cplayers" aria-label="Игроки в сети">${playersHtml}</div>` : ""}
+        </div>
+
+        ${popoverHtml}
+      </div>
+    `;
+  }
+
   return `
-    <div class="wh-sd-stack${m.alertTone ? ` is-alert-${esc(m.alertTone)}` : ""}${open ? " is-open" : ""}">
+    <div class="wh-sd-stack is-full${m.alertTone ? ` is-alert-${esc(m.alertTone)}` : ""}${open ? " is-open" : ""}">
       <div class="wh-sd-card wh-sd-sculpted">
         <div class="wh-sd-chassis">
           <span class="wh-sd-cog-frame" aria-hidden="true"></span>
@@ -477,8 +567,16 @@ function renderDockHTML(m, open, hidden = false) {
             <span class="wh-sd-med-inner">${thumbHtml}</span>
           </div>
 
-          <div role="button" tabindex="0" class="wh-sd-hide" data-sd-hide-toggle="1" data-tooltip="Скрыть панель сцены" aria-label="Скрыть панель сцены" aria-expanded="true">
-            <i class="fa-solid fa-eye-slash" aria-hidden="true"></i>
+          <div class="wh-sd-ctrl-rail">
+            <div role="button" tabindex="0" class="wh-sd-ctrl-btn wh-sd-drag" data-sd-drag-handle="1" data-tooltip="${esc(dragTip)}" aria-label="${esc(dragTip)}">
+              <i class="fa-solid fa-arrows-up-down-left-right" aria-hidden="true"></i>
+            </div>
+            <div role="button" tabindex="0" class="wh-sd-ctrl-btn wh-sd-mode-btn" data-sd-mode-toggle="1" data-tooltip="${esc(modeNextLabel)}" aria-label="${esc(modeNextLabel)}">
+              <i class="fa-solid fa-compress" aria-hidden="true"></i>
+            </div>
+            <div role="button" tabindex="0" class="wh-sd-hide" data-sd-hide-toggle="1" data-tooltip="Скрыть панель сцены" aria-label="Скрыть панель сцены" aria-expanded="true">
+              <i class="fa-solid fa-eye-slash" aria-hidden="true"></i>
+            </div>
           </div>
 
           <div class="wh-sd-head">
@@ -572,6 +670,18 @@ function wireDockInteractions(el) {
     });
   });
 
+  el.querySelectorAll("[data-sd-mode-toggle]").forEach(btn => {
+    bindActivate(btn, () => {
+      toggleSceneDockStyle();
+    });
+  });
+
+  el.querySelectorAll("[data-sd-reset-pos]").forEach(btn => {
+    bindActivate(btn, () => {
+      resetSceneDockPos();
+    });
+  });
+
   el.querySelectorAll("[data-sd-toggle]").forEach(btn => {
     bindActivate(btn, () => {
       _popoverOpen = !_popoverOpen;
@@ -641,6 +751,14 @@ function ensureGlobalDockListeners() {
   });
   document.addEventListener("wh-env-changed", () => refreshSceneDock());
   document.addEventListener("wh-sector-changed", () => refreshSceneDock());
+  let resizeRaf = 0;
+  window.addEventListener("resize", () => {
+    if (resizeRaf) return;
+    resizeRaf = requestAnimationFrame(() => {
+      resizeRaf = 0;
+      if (_dockEl) applyDockPosition(_dockEl);
+    });
+  });
 }
 
 let _lastDockHtml = "";
@@ -668,6 +786,7 @@ export function mountSceneDock(navRoot, callbacks = {}) {
     _lastDockEl = null;
   }
   _dockEl = dock;
+  wireDockDragging(dock, { onResetPos: () => refreshSceneDock() });
   navRoot.classList.add("wh-has-dock");
   navRoot.classList.remove("expanded");
   refreshSceneDock();
@@ -694,12 +813,19 @@ export function refreshSceneDock() {
   try {
     const model = readLiveSceneModel();
     const hidden = isSceneDockHidden();
-    const html = renderDockHTML(model, _popoverOpen && !hidden, hidden);
-    if (_lastDockEl === _dockEl && html === _lastDockHtml && _dockEl.firstElementChild) return;
+    const style = getSceneDockStyle();
+    const isFloating = Boolean(getSceneDockPos());
+    const html = renderDockHTML(model, _popoverOpen && !hidden, hidden, style, isFloating);
+    if (_lastDockEl === _dockEl && html === _lastDockHtml && _dockEl.firstElementChild) {
+      applyDockPosition(_dockEl);
+      return;
+    }
     _lastDockEl = _dockEl;
     _lastDockHtml = html;
     _dockEl.innerHTML = html;
     wireDockInteractions(_dockEl);
+    applyDockPosition(_dockEl);
+    updatePopoverPlacement(_dockEl);
   } catch (err) {
     console.warn("warhammer-dbc | scene dock refresh:", err);
   }

@@ -2165,6 +2165,9 @@ html.wh-theme-night .warhammer-dbc .wh-setup-sigil {
 }
 html.wh-theme-chaos .warhammer-dbc .wh-setup-kicker { color: var(--u-acc-hi, var(--wt-acc, #e2412f)); }
 html.wh-theme-night .warhammer-dbc .wh-setup-kicker { color: #8fc4ff; }
+html.wh-theme-aeldari .warhammer-dbc .wh-setup-kicker { color: #48dce0; }
+html.wh-theme-drukhari .warhammer-dbc .wh-setup-kicker { color: #96ee26; }
+html.wh-theme-haemonculi .warhammer-dbc .wh-setup-kicker { color: #ff7890; }
 
 .warhammer-dbc .wh-setup-frame h1 {
   margin: 0 0 12px;
@@ -2260,6 +2263,54 @@ html.wh-theme-night .warhammer-dbc .wh-setup-primary.char-wizard-btn:hover {
   border-color: #e6dcc6;
   background: linear-gradient(180deg, #d63038 0%, #981a22 100%);
   box-shadow: 0 0 20px rgba(200, 40, 50, 0.48), 0 0 12px rgba(143, 196, 255, 0.22);
+}
+
+html.wh-theme-aeldari .warhammer-dbc .wh-setup-primary,
+html.wh-theme-aeldari .warhammer-dbc .wh-setup-primary.char-wizard-btn {
+  border: 1px solid #d8b566;
+  border-radius: 10px 2px 10px 2px;
+  background: linear-gradient(180deg, #f0dfa8 0%, #c6a052 58%, #826227 100%);
+  color: #060e1c;
+  box-shadow: inset 0 1px 0 rgba(255, 250, 224, 0.65), 0 6px 18px rgba(0, 0, 0, 0.78);
+}
+html.wh-theme-aeldari .warhammer-dbc .wh-setup-primary:hover,
+html.wh-theme-aeldari .warhammer-dbc .wh-setup-primary.char-wizard-btn:hover {
+  border-color: #48dce0;
+  box-shadow: 0 0 22px rgba(72, 220, 224, 0.44);
+}
+
+html.wh-theme-drukhari .warhammer-dbc .wh-setup-primary,
+html.wh-theme-drukhari .warhammer-dbc .wh-setup-primary.char-wizard-btn {
+  border: 1px solid #96ee26;
+  border-radius: 0;
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  background: linear-gradient(180deg, #271a46 0%, #120b22 100%);
+  color: #f0f4fa;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  box-shadow: inset 0 1px 0 rgba(150, 238, 38, 0.36), 0 6px 18px rgba(0, 0, 0, 0.84);
+}
+html.wh-theme-drukhari .warhammer-dbc .wh-setup-primary:hover,
+html.wh-theme-drukhari .warhammer-dbc .wh-setup-primary.char-wizard-btn:hover {
+  border-color: #dcff80;
+  background: linear-gradient(180deg, #35235e 0%, #1a1032 100%);
+  box-shadow: 0 0 20px rgba(150, 238, 38, 0.38), inset 0 0 18px rgba(157, 80, 255, 0.28);
+}
+
+html.wh-theme-haemonculi .warhammer-dbc .wh-setup-primary,
+html.wh-theme-haemonculi .warhammer-dbc .wh-setup-primary.char-wizard-btn {
+  border: 1px solid #dc2a4d;
+  border-radius: 0;
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  background: linear-gradient(180deg, #541428 0%, #240814 100%);
+  color: #f5ede4;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  box-shadow: inset 0 1px 0 rgba(240, 230, 214, 0.30), 0 6px 18px rgba(0, 0, 0, 0.84);
+}
+html.wh-theme-haemonculi .warhammer-dbc .wh-setup-primary:hover,
+html.wh-theme-haemonculi .warhammer-dbc .wh-setup-primary.char-wizard-btn:hover {
+  border-color: #ece4d6;
+  background: linear-gradient(180deg, #d92b46 0%, #8a1528 100%);
+  box-shadow: 0 0 22px rgba(217, 43, 70, 0.52);
 }
 
 .warhammer-dbc .wh-setup-hint {

@@ -42,7 +42,7 @@ html .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prin
 }
 
 /* Шапка окна Foundry с цветным гербом темы */
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .window-header {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .window-header {
   min-height: 36px !important;
   margin: -11px -11px 0 -11px !important;
   padding: 0 12px 0 46px !important;
@@ -56,7 +56,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .applicatio
 html .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince).minimized > .window-header {
   margin: 0 !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body :is(.app.window-app, .application).warhammer-dbc.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .window-header::before {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) body :is(.app.window-app, .application).warhammer-dbc.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .window-header::before {
   content: "" !important;
   position: absolute !important;
   top: 50% !important;
@@ -72,17 +72,17 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body :is(.a
   box-shadow: 0 0 0 1px var(--cs-rim-hi), 0 0 6px var(--cs-glow);
   filter: drop-shadow(0 2px 5px #000000) !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .window-header::after {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .window-header::after {
   display: none !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .window-header .window-title {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .window-header .window-title {
   font-family: var(--cs-f-title) !important;
   font-size: calc(15.5px + var(--wfz2, 0px)) !important;
   letter-spacing: 0.11em !important;
   color: var(--cs-ink-hi) !important;
   text-shadow: 0 2px 6px #000000 !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .window-header > :is(.header-control, .header-button) {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .window-header > :is(.header-control, .header-button) {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -103,7 +103,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .applicatio
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.88)) !important;
   transition: filter 0.14s ease, color 0.14s ease, transform 0.12s ease;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .window-header > :is(.header-control, .header-button):hover {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .window-header > :is(.header-control, .header-button):hover {
   color: #ffffff !important;
   border: none !important;
   box-shadow: none !important;
@@ -305,7 +305,7 @@ html body .application.wh-cog.wh-cog.wh-holo:is(.vehicle, .star-system, .daemon,
   border-left-width: 12px !important;
   border-right-width: 12px !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 72 18 72 fill / 6px 12px stretch !important;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 72 18 72 fill / 6px 12px stretch !important;
   background: transparent !important;
   box-shadow: none !important;
   filter: var(--cs-tab-flt, none) drop-shadow(0 2px 5px rgba(0, 0, 0, 0.75));
@@ -330,7 +330,7 @@ html body .application.wh-cog.wh-cog.wh-holo:is(.vehicle, .star-system, .daemon,
 html body .application.wh-cog.wh-cog.wh-holo:is(.vehicle, .star-system, .daemon, .demon-prince) .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item.active {
   border-left-width: 16px !important;
   border-right-width: 13px !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") 18 76 18 84 fill / 6px 13px 6px 16px stretch !important;
+  border-image: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) 18 76 18 84 fill / 6px 13px 6px 16px stretch !important;
   color: #ffffff !important;
   text-shadow: 0 1px 4px #000000, 0 0 10px var(--cs-glow) !important;
   filter: var(--cs-tab-act-flt, none) drop-shadow(0 3px 8px rgba(0, 0, 0, 0.88)) drop-shadow(0 0 8px var(--cs-glow));
@@ -478,7 +478,7 @@ html .application.wh-cog:is(.vehicle, .star-system) nav.sheet-tabs .item {
   border-left-width: 12px !important;
   border-right-width: 12px !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 72 18 72 fill / 6px 12px stretch !important;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 72 18 72 fill / 6px 12px stretch !important;
   background: transparent !important;
   box-shadow: none !important;
   color: var(--cs-ink) !important;
@@ -494,7 +494,7 @@ html .application.wh-cog:is(.vehicle, .star-system) nav.sheet-tabs .item:hover {
 html .application.wh-cog:is(.vehicle, .star-system) nav.sheet-tabs .item.active {
   border-left-width: 16px !important;
   border-right-width: 13px !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") 18 76 18 84 fill / 6px 13px 6px 16px stretch !important;
+  border-image: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) 18 76 18 84 fill / 6px 13px 6px 16px stretch !important;
   color: #ffffff !important;
   text-shadow: 0 1px 4px #000, 0 0 8px var(--cs-glow) !important;
   filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 6px var(--cs-glow));
@@ -614,7 +614,7 @@ html .application.wh-cog:is(.vehicle, .star-system) :is(
 /* Активные состояния GM-переключателей Звёздной Системы и общих блоков Техники */
 html .application.wh-cog.star-system a.ssx-tg.on,
 html .application.wh-cog.star-system a.ssx-tg.gold.on {
-  border-image-source: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") !important;
+  border-image-source: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) !important;
   border-image-slice: 18 76 18 84 fill !important;
   border-image-width: 4px 10px 4px 12px !important;
   filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 6px var(--cs-glow)) !important;
@@ -744,7 +744,7 @@ html .application.wh-cog.star-system :is(.ssx-feature, .ssx-resc, .ssx-counts sp
   font-family: var(--cs-f-ui) !important;
 }
 html .application.wh-cog.star-system .ssx-feature:is(.on, :has(input:checked)) {
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") 18 76 18 84 fill / 4px 10px 4px 12px stretch !important;
+  border-image: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) 18 76 18 84 fill / 4px 10px 4px 12px stretch !important;
   color: var(--cs-ink-hi) !important;
   filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 5px var(--cs-glow));
 }
@@ -969,7 +969,7 @@ html .application.wh-cog.horde .hx-tabs .item {
   border-left-width: 12px !important;
   border-right-width: 12px !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 72 18 72 fill / 6px 12px stretch !important;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 72 18 72 fill / 6px 12px stretch !important;
   background: transparent !important;
   color: var(--cs-ink) !important;
   font-family: var(--cs-f-ui) !important;
@@ -980,7 +980,7 @@ html .application.wh-cog.horde .hx-tabs .item {
 html .application.wh-cog.horde .hx-tabs .item.active {
   border-left-width: 15px !important;
   border-right-width: 13px !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") 18 76 18 84 fill / 6px 13px 6px 15px stretch !important;
+  border-image: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) 18 76 18 84 fill / 6px 13px 6px 15px stretch !important;
   color: #ffffff !important;
   text-shadow: 0 1px 4px #000, 0 0 8px var(--cs-glow) !important;
   filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 6px var(--cs-glow));
@@ -1133,7 +1133,7 @@ html .application.wh-cog:is(.daemon, .demon-prince) nav.sheet-tabs .item {
   border-left-width: 12px !important;
   border-right-width: 12px !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 72 18 72 fill / 6px 12px stretch !important;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 72 18 72 fill / 6px 12px stretch !important;
   background: transparent !important;
   color: var(--cs-ink) !important;
   font-family: var(--cs-f-ui) !important;
@@ -1143,7 +1143,7 @@ html .application.wh-cog:is(.daemon, .demon-prince) nav.sheet-tabs .item {
 html .application.wh-cog:is(.daemon, .demon-prince) nav.sheet-tabs .item.active {
   border-left-width: 16px !important;
   border-right-width: 13px !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") 18 76 18 84 fill / 6px 13px 6px 16px stretch !important;
+  border-image: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) 18 76 18 84 fill / 6px 13px 6px 16px stretch !important;
   color: #ffffff !important;
   text-shadow: 0 1px 4px #000, 0 0 8px var(--gc, var(--cs-glow)) !important;
   filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 7px color-mix(in srgb, var(--gc, var(--cs-acc)) 60%, transparent));
@@ -1303,7 +1303,7 @@ html .application.wh-cog.demon-prince .dp-ascended-badge {
   color: var(--cs-rim-hi) !important;
 }
 html .application.wh-cog.demon-prince .dp-ascend-btn {
-  border-image-source: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") !important;
+  border-image-source: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) !important;
   border-image-slice: 18 76 18 84 fill !important;
   border-image-width: 4px 10px 4px 12px !important;
   color: #ffffff !important;

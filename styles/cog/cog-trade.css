@@ -41,7 +41,7 @@
 .wh-trade .tx-tab {
   min-height: 28px; padding: 2px 8px;
   border: 5px solid transparent;
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 76 18 84 fill / 5px 10px stretch;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 76 18 84 fill / 5px 10px stretch;
   background: transparent; color: var(--cs-ink, #dcd3be);
   font: 700 calc(11.5px + var(--wfz, 0px))/1.1 var(--cs-f-title, "WH Spectral SC", Georgia, serif);
   letter-spacing: 0.05em; text-transform: uppercase; text-shadow: 0 1px 2px #000;
@@ -50,7 +50,7 @@
 }
 .wh-trade .tx-tab:hover { filter: var(--cs-tab-flt, none) brightness(1.18); color: #fff; }
 .wh-trade .tx-tab.is-on {
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") 18 76 18 84 fill / 5px 10px stretch;
+  border-image: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) 18 76 18 84 fill / 5px 10px stretch;
   color: #fff; filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 6px var(--cs-glow, rgba(226, 197, 126, 0.4)));
 }
 .wh-trade .tx-tico { width: 16px; height: 16px; object-fit: cover; border: 1px solid color-mix(in srgb, var(--cs-rim, #c49c4e) 65%, #000); flex: none; }

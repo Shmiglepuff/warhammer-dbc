@@ -233,7 +233,7 @@ export const ITEM_SKINS = Object.freeze([
     label: "Друкхари",
     shortLabel: "Друкхари",
     icon: "fa-khanda",
-    swatch: "#3be095"
+    swatch: "#96ee26"
   },
   {
     key: "mechanicus",

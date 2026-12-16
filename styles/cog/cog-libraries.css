@@ -72,7 +72,7 @@ html body .application:is(.wh-arsenal-dialog, .wh-library-browser-dialog) :is(fo
   min-height: 33px;
   padding: 4px 8px;
   border: 4px solid transparent;
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 76 18 84 fill / 4px 8px stretch;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 76 18 84 fill / 4px 8px stretch;
   filter: var(--cs-tab-flt, none);
   background: transparent;
   color: var(--cs-ink);
@@ -114,7 +114,7 @@ html body .application:is(.wh-arsenal-dialog, .wh-library-browser-dialog) :is(fo
 }
 .lb-shell .lb-rtab:hover { filter: var(--cs-tab-flt, none) brightness(1.16); color: #ffffff; }
 .lb-shell .lb-rtab.is-on {
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") 18 76 18 84 fill / 4px 8px stretch;
+  border-image: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) 18 76 18 84 fill / 4px 8px stretch;
   color: #ffffff;
   filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 6px var(--cs-glow));
 }

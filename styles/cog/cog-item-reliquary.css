@@ -291,28 +291,30 @@ html .application.wh-cog.wh-holo.item .ix[data-item-skin="aeldari"] {
   --cs-header-url:      url("../../assets/rogue-trader/sheet/cs-header-aeldari.webp");
   --cs-panel-url:       url("../../assets/rogue-trader/sheet/cs-panel-aeldari.webp");
   --cs-canvas-url:      url("../../assets/rogue-trader/sheet/cs-canvas-bg-aeldari.webp");
-  --cs-bg-0:            #061013;
-  --cs-bg-1:            #0c1d22;
-  --cs-bg-tint:         rgba(10, 26, 30, 0.78);
-  --cs-well:            rgba(5, 13, 16, 0.88);
-  --cs-rim:             #d8caa4;
-  --cs-rim-hi:          #f7ecd0;
-  --cs-line:            rgba(216, 202, 164, 0.36);
-  --cs-acc:             #5cf2de;
-  --cs-acc-hi:          #c2fff6;
-  --cs-glow:            rgba(92, 242, 222, 0.42);
-  --cs-ink-hi:          #faf5e6;
-  --cs-ink:             #e2ece8;
-  --cs-muted:           #8eb8b6;
-  --cs-tab-flt:         hue-rotate(138deg) saturate(0.55) brightness(1.04);
-  --cs-tab-act-flt:     hue-rotate(130deg) saturate(0.85) brightness(1.08);
+  --cs-tab-idle-url:    url("../../assets/rogue-trader/sheet/cs-tab-idle-aeldari.webp");
+  --cs-tab-active-url:  url("../../assets/rogue-trader/sheet/cs-tab-active-aeldari.webp");
+  --cs-bg-0:            #050a14;
+  --cs-bg-1:            #0b182b;
+  --cs-bg-tint:         rgba(9, 21, 38, 0.80);
+  --cs-well:            rgba(4, 9, 19, 0.90);
+  --cs-rim:             #dfd2b5;
+  --cs-rim-hi:          #f8f1e0;
+  --cs-line:            rgba(216, 181, 102, 0.38);
+  --cs-acc:             #48dce0;
+  --cs-acc-hi:          #c4fff9;
+  --cs-glow:            rgba(72, 220, 224, 0.40);
+  --cs-ink-hi:          #faf4e6;
+  --cs-ink:             #e3ecf4;
+  --cs-muted:           #8eaac4;
+  --cs-tab-flt:         brightness(1);
+  --cs-tab-act-flt:     brightness(1);
   --cs-f-title:         "WH Cormorant SC", "WH Playfair Display SC", Georgia, serif;
-  --rt-sigil-url:       url("../../assets/elite-icons/elite-aeldari-seer.webp");
-  --rt-chat-panel-url:  url("../../assets/rogue-trader/ui/rt-chat-panel.webp");
-  --rt-chat-well-url:   url("../../assets/rogue-trader/ui/rt-chat-well.webp");
-  --rt-chat-btn-url:    url("../../assets/rogue-trader/ui/rt-chat-btn.webp");
-  --rt-chat-ico-url:    url("../../assets/rogue-trader/ui/rt-chat-ico-frame.webp");
-  --rt-rail-btn-url:    url("../../assets/rogue-trader/ui/rt-rail-btn.webp");
+  --rt-sigil-url:       url("../../assets/rogue-trader/sheet/fate-aeldari.webp");
+  --rt-chat-panel-url:  url("../../assets/rogue-trader/ui/rt-chat-panel-aeldari.webp");
+  --rt-chat-well-url:   url("../../assets/rogue-trader/ui/rt-chat-well-aeldari.webp");
+  --rt-chat-btn-url:    url("../../assets/rogue-trader/ui/rt-chat-btn-aeldari.webp");
+  --rt-chat-ico-url:    url("../../assets/rogue-trader/ui/rt-chat-ico-frame-aeldari.webp");
+  --rt-rail-btn-url:    url("../../assets/rogue-trader/ui/rt-rail-btn-aeldari.webp");
   --rt-rim:             #d8caa4;
   --rt-rim-hi:          #f7ecd0;
   --rt-muted:           #8eb8b6;
@@ -325,33 +327,33 @@ html .application.wh-cog.wh-holo.item .ix[data-item-skin="drukhari"] {
   --cs-header-url:      url("../../assets/rogue-trader/sheet/cs-header-drukhari.webp");
   --cs-panel-url:       url("../../assets/rogue-trader/sheet/cs-panel-drukhari.webp");
   --cs-canvas-url:      url("../../assets/rogue-trader/sheet/cs-canvas-bg-drukhari.webp");
-  --cs-bg-0:            #050a09;
-  --cs-bg-1:            #0b1513;
-  --cs-bg-tint:         rgba(9, 19, 17, 0.80);
-  --cs-well:            rgba(4, 9, 8, 0.90);
-  --cs-rim:             #8fa6a0;
-  --cs-rim-hi:          #d0e2dc;
-  --cs-line:            rgba(59, 224, 149, 0.28);
-  --cs-acc:             #3be095;
-  --cs-acc-hi:          #a8ffda;
-  --cs-glow:            rgba(59, 224, 149, 0.44);
-  --cs-ink-hi:          #edf7f3;
-  --cs-ink:             #cfe0da;
-  --cs-muted:           #7fa397;
-  --cs-tab-flt:         saturate(0.38) hue-rotate(112deg) brightness(0.90) contrast(1.08);
-  --cs-tab-act-flt:     saturate(0.82) hue-rotate(112deg) brightness(1.00) contrast(1.08);
+  --cs-bg-0:            #06040b;
+  --cs-bg-1:            #0e0a1a;
+  --cs-bg-tint:         rgba(12, 8, 24, 0.82);
+  --cs-well:            rgba(5, 3, 10, 0.90);
+  --cs-rim:             #8c9ab3;
+  --cs-rim-hi:          #dae6f7;
+  --cs-line:            rgba(150, 238, 38, 0.28);
+  --cs-acc:             #96ee26;
+  --cs-acc-hi:          #dcff80;
+  --cs-glow:            rgba(150, 238, 38, 0.36);
+  --cs-ink-hi:          #f0f4fa;
+  --cs-ink:             #d2dbe8;
+  --cs-muted:           #938fb2;
+  --cs-tab-flt:         saturate(0.45) hue-rotate(228deg) brightness(0.92) contrast(1.12);
+  --cs-tab-act-flt:     saturate(0.95) hue-rotate(72deg) brightness(1.04) contrast(1.12);
   --cs-f-title:         "WH Playfair Display SC", "WH Cormorant SC", Georgia, serif;
   --rt-sigil-url:       url("../../assets/elite-icons/elite-drukhari-wych.webp");
-  --rt-chat-panel-url:  url("../../assets/rogue-trader/ui/rt-chat-panel.webp");
-  --rt-chat-well-url:   url("../../assets/rogue-trader/ui/rt-chat-well.webp");
-  --rt-chat-btn-url:    url("../../assets/rogue-trader/ui/rt-chat-btn.webp");
-  --rt-chat-ico-url:    url("../../assets/rogue-trader/ui/rt-chat-ico-frame.webp");
-  --rt-rail-btn-url:    url("../../assets/rogue-trader/ui/rt-rail-btn.webp");
-  --rt-rim:             #8fa6a0;
-  --rt-rim-hi:          #d0e2dc;
-  --rt-muted:           #7fa397;
-  --rt-title:           #edf7f3;
-  --rt-bone:            #cfe0da;
+  --rt-chat-panel-url:  url("../../assets/rogue-trader/ui/rt-chat-panel-drukhari.webp");
+  --rt-chat-well-url:   url("../../assets/rogue-trader/ui/rt-chat-well-drukhari.webp");
+  --rt-chat-btn-url:    url("../../assets/rogue-trader/ui/rt-chat-btn-drukhari.webp");
+  --rt-chat-ico-url:    url("../../assets/rogue-trader/ui/rt-chat-ico-frame-drukhari.webp");
+  --rt-rail-btn-url:    url("../../assets/rogue-trader/ui/rt-rail-btn-drukhari.webp");
+  --rt-rim:             #8c9ab3;
+  --rt-rim-hi:          #dae6f7;
+  --rt-muted:           #938fb2;
+  --rt-title:           #f0f4fa;
+  --rt-bone:            #d2dbe8;
 }
 
 html .application.wh-cog.wh-holo.item[data-item-skin="mechanicus"],
@@ -836,7 +838,7 @@ html .application.wh-cog.wh-holo.item > .whc-casing :is(.whc-bezel, .whc-gland, 
   display: none !important;
 }
 
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog.wh-holo.item > .window-header {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog.wh-holo.item > .window-header {
   min-height: 36px !important;
   margin: -11px -11px 0 -11px !important;
   padding: 0 10px 0 44px !important;
@@ -864,17 +866,17 @@ html body:is(body) :is(.app.window-app, .application).wh-cog.wh-holo.item > .win
   box-shadow: 0 0 0 1px var(--cs-rim-hi), 0 0 6px var(--cs-glow);
   filter: drop-shadow(0 2px 5px #000000) !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog.wh-holo.item > .window-header::after {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog.wh-holo.item > .window-header::after {
   display: none !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog.wh-holo.item > .window-header .window-title {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog.wh-holo.item > .window-header .window-title {
   font-family: var(--cs-f-title) !important;
   font-size: calc(15.5px + var(--wfz2, 0px)) !important;
   letter-spacing: 0.1em !important;
   color: var(--cs-ink-hi) !important;
   text-shadow: 0 2px 6px #000000 !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog.wh-holo.item > .window-header > :is(.header-control, .header-button) {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog.wh-holo.item > .window-header > :is(.header-control, .header-button) {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -895,7 +897,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .applicatio
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.88)) !important;
   transition: filter 0.14s ease, color 0.14s ease, transform 0.12s ease;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog.wh-holo.item > .window-header > :is(.header-control, .header-button):hover {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog.wh-holo.item > .window-header > :is(.header-control, .header-button):hover {
   color: #ffffff !important;
   border: none !important;
   box-shadow: none !important;
@@ -1230,7 +1232,7 @@ html .application.wh-cog.wh-holo.item nav.sheet-tabs.ix-tabs .item {
   padding: 0 12px !important;
   border: 6px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 28 18 28 fill / 5px 8px stretch !important;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 28 18 28 fill / 5px 8px stretch !important;
   background: transparent !important;
   box-shadow: none !important;
   color: var(--cs-muted) !important;
@@ -1246,7 +1248,7 @@ html .application.wh-cog.wh-holo.item nav.sheet-tabs.ix-tabs .item:hover {
   filter: var(--cs-tab-flt, none) brightness(1.18);
 }
 html .application.wh-cog.wh-holo.item nav.sheet-tabs.ix-tabs .item.active {
-  border-image-source: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") !important;
+  border-image-source: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) !important;
   color: #ffffff !important;
   text-shadow: 0 1px 4px #000, 0 0 8px var(--cs-glow) !important;
   filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 6px var(--cs-glow));
@@ -1441,7 +1443,7 @@ html .application.wh-cog.wh-holo.item .ix .wr-field-mode {
 }
 html .application.wh-cog.wh-holo.item .ix .wr-field-mode.is-on,
 html .application.wh-cog.wh-holo.item .ix .pa-btn-primary {
-  border-image-source: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") !important;
+  border-image-source: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) !important;
   border-image-slice: 18 76 18 84 fill !important;
   border-image-width: 4px 10px 4px 12px !important;
   filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 6px var(--cs-glow)) !important;

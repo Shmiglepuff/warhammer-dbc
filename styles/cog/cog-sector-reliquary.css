@@ -157,6 +157,213 @@ html.wh-theme-night .wh-extr-menu.sx-menu {
   --sx-on-bg:       linear-gradient(180deg, rgba(92, 158, 246, 0.38) 0%, rgba(14, 30, 68, 0.94) 100%);
 }
 
+/* ── Аэльдари · Мир-Корабль ── */
+html.wh-theme-aeldari #wh-sector,
+html.wh-theme-aeldari .warhammer-dbc.wh-sx-dlg,
+html.wh-theme-aeldari .wh-extr-menu.sx-menu {
+  --brass:          #dfd2b5;
+  --brass-hi:       #f8f1e0;
+  --brass-lo:       #7a6846;
+  --bone:           #faf4e6;
+  --bone-dim:       #9ab4cf;
+  --bone-faint:     #6c89a8;
+  --blood:          #cf355c;
+  --ink:            #040a16;
+
+  --sx-bg-0:        #050a14;
+  --sx-bg-1:        #0b182c;
+  --sx-bg-2:        #132642;
+  --sx-well:        rgba(5, 11, 22, 0.92);
+  --sx-card-0:      rgba(12, 25, 46, 0.90);
+  --sx-card-1:      rgba(6, 12, 24, 0.95);
+  --sx-head-0:      rgba(16, 32, 56, 0.96);
+  --sx-head-1:      rgba(6, 14, 27, 0.98);
+  --sx-edge:        rgba(216, 181, 102, 0.54);
+  --sx-edge-soft:   rgba(72, 220, 224, 0.30);
+  --sx-edge-hi:     #f8f1e0;
+  --sx-acc:         #48dce0;
+  --sx-acc-hi:      #c4fff9;
+  --sx-acc-dim:     rgba(72, 220, 224, 0.26);
+  --sx-acc-glow:    rgba(72, 220, 224, 0.44);
+  --sx-rim-glow:    rgba(216, 181, 102, 0.36);
+  --sx-ink-hi:      #faf4e6;
+  --sx-ink:         #e3ecf4;
+  --sx-ink-dim:     #9ab4cf;
+  --sx-ink-faint:   #6c89a8;
+  --sx-danger:      #e8466e;
+  --sx-danger-bg:   rgba(207, 53, 92, 0.22);
+  --sx-ok:          #5ee8c8;
+  --sx-ok-bg:       rgba(72, 220, 224, 0.16);
+
+  --sx-void:        #030711;
+  --sx-grid-ln:     rgba(72, 220, 224, 0.08);
+  --sx-astro-ring:  rgba(216, 181, 102, 0.16);
+  --sx-astro-dash:  rgba(72, 220, 224, 0.16);
+  --sx-astro-ray:   rgba(216, 181, 102, 0.07);
+  --sx-astro-tick:  rgba(216, 181, 102, 0.42);
+  --sx-astro-corn:  rgba(72, 220, 224, 0.68);
+  --sx-frame-ln:    rgba(216, 181, 102, 0.34);
+  --sx-grid-txt:    rgba(164, 198, 226, 0.58);
+  --sx-sec-ticks:   rgba(216, 181, 102, 0.54);
+  --sx-sec-inner:   #c6d8ec;
+  --sx-sec-hair:    rgba(72, 220, 224, 0.56);
+  --sx-sec-sel:     #48dce0;
+  --sx-route-st:    #7af2ff;
+  --sx-route-un:    #e6c678;
+  --sx-route-pe:    #e8466e;
+  --sx-route-uc:    #8eaac4;
+  --sx-route-cor:   #c4fff9;
+  --sx-sys-lbl:     #faf4e6;
+  --sx-sys-key:     #c4fff9;
+  --sx-ruler:       #48dce0;
+
+  --sx-void-tint:   rgba(9, 26, 52, 0.34);
+  --sx-vig-tint:    rgba(8, 22, 46, 0.30);
+
+  --sx-pri-fg:      #050b16;
+  --sx-pri-bg:      linear-gradient(180deg, #ecdba8 0%, #b5924a 100%);
+  --sx-on-fg:       #ebfffb;
+  --sx-on-bg:       linear-gradient(180deg, rgba(92, 242, 222, 0.34) 0%, rgba(12, 42, 46, 0.94) 100%);
+}
+
+/* ── Друкхари · Комморра ── */
+html.wh-theme-drukhari #wh-sector,
+html.wh-theme-drukhari .warhammer-dbc.wh-sx-dlg,
+html.wh-theme-drukhari .wh-extr-menu.sx-menu {
+  --brass:          #8c9ab3;
+  --brass-hi:       #dae6f7;
+  --brass-lo:       #2c2942;
+  --bone:           #f0f4fa;
+  --bone-dim:       #9b96bc;
+  --bone-faint:     #6c668d;
+  --blood:          #e0245e;
+  --ink:            #05030a;
+
+  --sx-bg-0:        #06040b;
+  --sx-bg-1:        #0d0919;
+  --sx-bg-2:        #17112b;
+  --sx-well:        rgba(6, 4, 12, 0.93);
+  --sx-card-0:      rgba(17, 12, 32, 0.92);
+  --sx-card-1:      rgba(7, 5, 14, 0.96);
+  --sx-head-0:      rgba(22, 16, 42, 0.96);
+  --sx-head-1:      rgba(8, 5, 16, 0.98);
+  --sx-edge:        rgba(140, 154, 179, 0.44);
+  --sx-edge-soft:   rgba(150, 238, 38, 0.28);
+  --sx-edge-hi:     #dae6f7;
+  --sx-acc:         #96ee26;
+  --sx-acc-hi:      #dcff80;
+  --sx-acc-dim:     rgba(150, 238, 38, 0.24);
+  --sx-acc-glow:    rgba(150, 238, 38, 0.36);
+  --sx-rim-glow:    rgba(157, 80, 255, 0.36);
+  --sx-ink-hi:      #f0f4fa;
+  --sx-ink:         #d2dbe8;
+  --sx-ink-dim:     #9b96bc;
+  --sx-ink-faint:   #6c668d;
+  --sx-danger:      #f03264;
+  --sx-danger-bg:   rgba(224, 36, 94, 0.22);
+  --sx-ok:          #96ee26;
+  --sx-ok-bg:       rgba(150, 238, 38, 0.14);
+
+  --sx-void:        #030207;
+  --sx-grid-ln:     rgba(150, 238, 38, 0.068);
+  --sx-astro-ring:  rgba(157, 80, 255, 0.16);
+  --sx-astro-dash:  rgba(150, 238, 38, 0.14);
+  --sx-astro-ray:   rgba(157, 80, 255, 0.065);
+  --sx-astro-tick:  rgba(140, 154, 179, 0.38);
+  --sx-astro-corn:  rgba(150, 238, 38, 0.62);
+  --sx-frame-ln:    rgba(140, 154, 179, 0.28);
+  --sx-grid-txt:    rgba(155, 150, 188, 0.56);
+  --sx-sec-ticks:   rgba(140, 154, 179, 0.46);
+  --sx-sec-inner:   #8c9ab3;
+  --sx-sec-hair:    rgba(150, 238, 38, 0.50);
+  --sx-sec-sel:     #96ee26;
+  --sx-route-st:    #96ee26;
+  --sx-route-un:    #b57aff;
+  --sx-route-pe:    #f03264;
+  --sx-route-uc:    #8c9ab3;
+  --sx-route-cor:   #dcff80;
+  --sx-sys-lbl:     #f0f4fa;
+  --sx-sys-key:     #dcff80;
+  --sx-ruler:       #96ee26;
+
+  --sx-void-tint:   rgba(18, 9, 34, 0.36);
+  --sx-vig-tint:    rgba(14, 8, 28, 0.32);
+
+  --sx-pri-fg:      #060d03;
+  --sx-pri-bg:      linear-gradient(180deg, #a7f53c 0%, #5da114 100%);
+  --sx-on-fg:       #f2f7ec;
+  --sx-on-bg:       linear-gradient(180deg, rgba(150, 238, 38, 0.28) 0%, rgba(22, 15, 42, 0.94) 100%);
+}
+
+/* ── Гемункулы · Ковен Плоти ── */
+html.wh-theme-haemonculi #wh-sector,
+html.wh-theme-haemonculi .warhammer-dbc.wh-sx-dlg,
+html.wh-theme-haemonculi .wh-extr-menu.sx-menu {
+  --brass:          #cbbda8;
+  --brass-hi:       #f0e6d6;
+  --brass-lo:       #4c3f3d;
+  --bone:           #f5ede4;
+  --bone-dim:       #b8a3ac;
+  --bone-faint:     #7d6872;
+  --blood:          #dc2a4d;
+  --ink:            #060309;
+
+  --sx-bg-0:        #07040a;
+  --sx-bg-1:        #100912;
+  --sx-bg-2:        #1b0f1d;
+  --sx-well:        rgba(10, 5, 13, 0.93);
+  --sx-card-0:      rgba(24, 12, 24, 0.92);
+  --sx-card-1:      rgba(9, 5, 11, 0.96);
+  --sx-head-0:      rgba(28, 14, 27, 0.96);
+  --sx-head-1:      rgba(10, 5, 12, 0.98);
+  --sx-edge:        rgba(203, 189, 168, 0.46);
+  --sx-edge-soft:   rgba(220, 42, 77, 0.30);
+  --sx-edge-hi:     #f0e6d6;
+  --sx-acc:         #dc2a4d;
+  --sx-acc-hi:      #ff94a8;
+  --sx-acc-dim:     rgba(220, 42, 77, 0.26);
+  --sx-acc-glow:    rgba(220, 42, 77, 0.38);
+  --sx-rim-glow:    rgba(203, 189, 168, 0.32);
+  --sx-ink-hi:      #f5ede4;
+  --sx-ink:         #ded4cb;
+  --sx-ink-dim:     #b8a3ac;
+  --sx-ink-faint:   #7d6872;
+  --sx-danger:      #ff4568;
+  --sx-danger-bg:   rgba(220, 42, 77, 0.24);
+  --sx-ok:          #92d645;
+  --sx-ok-bg:       rgba(146, 214, 69, 0.14);
+
+  --sx-void:        #040207;
+  --sx-grid-ln:     rgba(220, 42, 77, 0.075);
+  --sx-astro-ring:  rgba(203, 189, 168, 0.14);
+  --sx-astro-dash:  rgba(220, 42, 77, 0.14);
+  --sx-astro-ray:   rgba(203, 189, 168, 0.06);
+  --sx-astro-tick:  rgba(203, 189, 168, 0.40);
+  --sx-astro-corn:  rgba(220, 42, 77, 0.64);
+  --sx-frame-ln:    rgba(203, 189, 168, 0.28);
+  --sx-grid-txt:    rgba(184, 163, 172, 0.56);
+  --sx-sec-ticks:   rgba(203, 189, 168, 0.48);
+  --sx-sec-inner:   #cbbda8;
+  --sx-sec-hair:    rgba(220, 42, 77, 0.54);
+  --sx-sec-sel:     #ff7c96;
+  --sx-route-st:    #e6dac6;
+  --sx-route-un:    #92d645;
+  --sx-route-pe:    #ff4568;
+  --sx-route-uc:    #a6929b;
+  --sx-route-cor:   #ff94a8;
+  --sx-sys-lbl:     #f5ede4;
+  --sx-sys-key:     #ff94a8;
+  --sx-ruler:       #ff7c96;
+
+  --sx-void-tint:   rgba(32, 10, 26, 0.36);
+  --sx-vig-tint:    rgba(24, 8, 20, 0.32);
+
+  --sx-pri-fg:      #fff5f7;
+  --sx-pri-bg:      linear-gradient(180deg, #dc2a4d 0%, #7d1229 100%);
+  --sx-on-fg:       #fff2f5;
+  --sx-on-bg:       linear-gradient(180deg, rgba(220, 42, 77, 0.36) 0%, rgba(40, 12, 28, 0.94) 100%);
+}
+
 /* ── Хаос · Кхорн (по умолчанию для Хаоса) ── */
 html.wh-theme-chaos #wh-sector,
 html.wh-theme-chaos .warhammer-dbc.wh-sx-dlg,
@@ -507,13 +714,14 @@ html.wh-theme-imperium:is(.wh-mode-amber, .wh-mode-contrast, .wh-mode-pink, .wh-
 html.wh-theme-imperium:is(.wh-mode-amber, .wh-mode-contrast, .wh-mode-pink, .wh-mode-violet, .wh-mode-blue, .wh-mode-cyan, .wh-mode-magenta, .wh-mode-indigo, .wh-mode-teal, .wh-mode-orange, .wh-mode-crimson, .wh-mode-darkgreen) .warhammer-dbc.wh-sx-dlg,
 html.wh-theme-imperium:is(.wh-mode-amber, .wh-mode-contrast, .wh-mode-pink, .wh-mode-violet, .wh-mode-blue, .wh-mode-cyan, .wh-mode-magenta, .wh-mode-indigo, .wh-mode-teal, .wh-mode-orange, .wh-mode-crimson, .wh-mode-darkgreen) .wh-extr-menu.sx-menu {
   --sx-bg-0:        var(--cs-bg-0);
-  --sx-bg-1:        var(--cs-bg-1);
-  --sx-bg-2:        color-mix(in srgb, var(--cs-bg-1) 76%, var(--cs-acc) 24%);
+  --sx-bg-1:        color-mix(in srgb, var(--cs-bg-1) 88%, var(--cs-acc) 12%);
+  --sx-bg-2:        color-mix(in srgb, var(--cs-bg-1) 70%, var(--cs-acc) 30%);
   --sx-well:        var(--cs-well);
-  --sx-card-0:      color-mix(in srgb, var(--cs-bg-1) 92%, transparent);
-  --sx-card-1:      color-mix(in srgb, var(--cs-bg-0) 96%, transparent);
-  --sx-head-0:      color-mix(in srgb, var(--cs-bg-1) 96%, var(--cs-acc) 4%);
-  --sx-head-1:      color-mix(in srgb, var(--cs-bg-0) 98%, transparent);
+  --sx-card-0:      color-mix(in srgb, var(--cs-bg-1) 80%, var(--cs-acc) 20%);
+  --sx-card-1:      color-mix(in srgb, var(--cs-bg-1) 92%, var(--cs-bg-0) 8%);
+  --sx-head-0:      color-mix(in srgb, var(--cs-bg-1) 88%, var(--cs-acc) 12%);
+  --sx-head-1:      color-mix(in srgb, var(--cs-bg-0) 96%, var(--cs-acc) 4%);
+  --sx-edge-soft:   color-mix(in srgb, var(--cs-acc) 34%, rgba(198, 158, 78, 0.28));
   --sx-acc:         var(--cs-acc);
   --sx-acc-hi:      var(--cs-acc-hi);
   --sx-acc-dim:     color-mix(in srgb, var(--cs-acc) 26%, transparent);
@@ -773,7 +981,7 @@ body.wh-sector-open :is(#context-menu, .wh-extr-menu) {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") center / 100% 100% no-repeat;
+  background: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) center / 100% 100% no-repeat;
   opacity: 0.88;
   pointer-events: none;
 }
@@ -790,7 +998,7 @@ body.wh-sector-open :is(#context-menu, .wh-extr-menu) {
   box-shadow: inset 0 -2px 0 var(--sx-acc), 0 0 14px var(--sx-acc-glow);
 }
 #wh-sector .sx-tabs a.active::before {
-  background-image: url("../../assets/rogue-trader/sheet/cs-tab-active.webp");
+  background-image: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp"));
   opacity: 1;
 }
 #wh-sector .sx-tabs a.active i {
@@ -1454,6 +1662,9 @@ body.wh-sector-open :is(#context-menu, .wh-extr-menu) {
 }
 /* Прямое перетаскивание и изгиб подписей в редакторе 2D SVG */
 #wh-sector.is-edit .sx-lbl-wrap {
+  cursor: pointer;
+}
+#wh-sector.is-edit .sx-lbl-wrap.is-draggable {
   cursor: move;
 }
 #wh-sector .sx-lbl-guide {
@@ -1505,6 +1716,14 @@ body.wh-sector-open :is(#context-menu, .wh-extr-menu) {
 #wh-sector .sx-lbl-pose input[type="range"] {
   width: 100%;
   accent-color: var(--sx-acc-hi, #e8c87a);
+}
+#wh-sector .sx-lbl-pose input[type="range"]:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+#wh-sector .sx-lbl-lock i {
+  margin-right: 4px;
+  color: var(--sx-acc-hi, #e8c87a);
 }
 
 /* Гравированные внешние указатели границ сектора */
@@ -7246,13 +7465,13 @@ html.wh-anim-off #wh-sector :is(
   border-image: none;
   border: 1px solid var(--sx-edge-soft);
   border-radius: 2px;
-  background: rgba(5, 9, 16, 0.72);
+  background: var(--sx-well);
 }
 #wh-sector :is(.ix-grp, .ix-card, .ix-filter, .sx-desc, .ix-note.call, .sx-callout, .ix-note.rule, .sx-course-box, .ix-art-card, .px-contract, .px-edict, .px-hist, .px-crisis-card) {
   border-image: none;
   border: 1px solid var(--sx-edge-soft);
   border-radius: 2px;
-  background: rgba(5, 9, 16, 0.78);
+  background: linear-gradient(180deg, var(--sx-card-0) 0%, var(--sx-card-1) 100%);
 }
 #wh-sector .ix-art-card {
   background: radial-gradient(circle at 46% 42%, var(--sx-bg-2) 0%, var(--sx-bg-0) 70%, #020305 100%);
@@ -7268,7 +7487,7 @@ html.wh-anim-off #wh-sector :is(
 }
 #wh-sector .ix-card:hover {
   border-color: var(--sx-edge-hi);
-  background: rgba(12, 20, 32, 0.88);
+  background: var(--sx-bg-2);
   box-shadow: none;
 }
 #wh-sector .sx-fld :is(input[type="text"], input[type="number"], select, textarea),
@@ -7277,7 +7496,7 @@ html.wh-anim-off #wh-sector :is(
   border-image: none;
   border: 1px solid var(--sx-edge-soft);
   border-radius: 2px;
-  background-color: rgba(4, 8, 14, 0.90);
+  background-color: var(--sx-well);
   padding: 4px 8px;
 }
 #wh-sector :is(.sx-fld, .sx-shipplace, .px-edict) select {
@@ -7383,5 +7602,274 @@ html.wh-anim-off #wh-sector :is(
 .wh-extr-menu.sx-menu {
   padding: 5px;
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.86);
+}
+
+/* ── 13.7. Консоль Протектората (.sx-prot / .px) — единый обсидианово-латунный стиль ── */
+#wh-sector .sx-prot {
+  background: var(--sx-bg-0);
+}
+#wh-sector .sx-prot-zoom {
+  background: var(--sx-well);
+  border-color: var(--sx-edge-soft);
+}
+#wh-sector .px-left {
+  border-right: 1px solid var(--sx-edge);
+  background:
+    radial-gradient(ellipse 100% 34% at 50% 0%, color-mix(in srgb, var(--sx-acc) 11%, transparent), transparent 64%),
+    linear-gradient(180deg, var(--sx-bg-1) 0%, var(--sx-bg-0) 100%);
+}
+#wh-sector .px-center {
+  background:
+    radial-gradient(ellipse 88% 42% at 50% 0%, color-mix(in srgb, var(--sx-acc) 15%, transparent), transparent 64%),
+    linear-gradient(180deg, color-mix(in srgb, var(--sx-bg-1) 90%, var(--sx-bg-2)) 0%, var(--sx-bg-0) 100%);
+}
+#wh-sector .px-right {
+  border-left: 1px solid var(--sx-edge);
+  background:
+    radial-gradient(ellipse 100% 34% at 50% 0%, color-mix(in srgb, var(--sx-acc) 11%, transparent), transparent 64%),
+    linear-gradient(180deg, var(--sx-bg-1) 0%, var(--sx-bg-0) 100%);
+}
+
+#wh-sector .px-tabs {
+  background: linear-gradient(180deg, var(--sx-head-0), var(--sx-head-1));
+  border-bottom: 1px solid var(--sx-edge);
+}
+#wh-sector .px-tabs a {
+  border-image: none;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--sx-ink-dim);
+}
+#wh-sector .px-tabs a:hover {
+  color: var(--sx-ink-hi);
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: none;
+}
+#wh-sector .px-tabs a.active {
+  border-color: var(--sx-acc);
+  background: var(--sx-on-bg);
+  color: var(--sx-on-fg);
+  box-shadow: inset 0 -2px 0 var(--sx-acc-hi);
+}
+
+#wh-sector .px-crest,
+#wh-sector .px-dyn-crest-sm {
+  border-image: none;
+  border: 1px solid var(--sx-edge);
+  border-radius: 3px;
+  background: var(--sx-well);
+  clip-path: none;
+}
+
+#wh-sector .px-pf-box {
+  border-image: none;
+  border: 1px solid var(--sx-edge);
+  border-radius: 3px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sx-bg-2) 55%, var(--sx-card-0)) 0%, var(--sx-card-1) 100%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--sx-edge-hi) 18%, transparent), 0 6px 16px rgba(0, 0, 0, 0.5);
+}
+#wh-sector .px-cycle-box {
+  border-image: none;
+  border: 1px solid var(--sx-edge-soft);
+  border-radius: 3px;
+  background: linear-gradient(180deg, var(--sx-card-0) 0%, var(--sx-well) 100%);
+}
+#wh-sector .px-cycle-box.ready {
+  border-color: var(--sx-acc);
+  box-shadow: inset 0 0 14px var(--sx-acc-dim);
+}
+
+#wh-sector .px-filter a {
+  padding: 4px 10px;
+  border-image: none;
+  border: 1px solid var(--sx-edge-soft);
+  border-radius: 2px;
+  background: var(--sx-well);
+  color: var(--sx-ink-dim);
+}
+#wh-sector .px-filter a:hover {
+  border-color: var(--sx-edge-hi);
+  background: var(--sx-bg-2);
+  color: var(--sx-ink-hi);
+}
+#wh-sector .px-filter a.on {
+  border-image: none;
+  border-color: var(--sx-acc);
+  background: var(--sx-on-bg);
+  color: var(--sx-on-fg);
+  box-shadow: inset 0 -2px 0 var(--sx-acc-hi);
+}
+#wh-sector .px-filter a.warn {
+  border-color: color-mix(in srgb, var(--sx-danger) 55%, var(--sx-edge-soft));
+  background: var(--sx-danger-bg);
+  color: var(--sx-danger);
+}
+#wh-sector .px-filter a.warn.on {
+  border-color: var(--sx-danger);
+  background: var(--sx-danger);
+  color: #ffffff;
+  box-shadow: none;
+}
+
+#wh-sector .px-world {
+  padding: 11px 13px;
+  border-image: none;
+  border: 1px solid var(--sx-edge-soft);
+  border-top-color: var(--sx-edge);
+  border-radius: 3px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sx-bg-2) 58%, var(--sx-card-0)) 0%, var(--sx-card-0) 100%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--sx-edge-hi) 15%, transparent), 0 6px 16px rgba(0, 0, 0, 0.48);
+  transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+}
+#wh-sector .px-world:hover {
+  border-color: var(--sx-edge-hi);
+  background: linear-gradient(180deg, var(--sx-bg-2) 0%, var(--sx-card-0) 100%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--sx-edge-hi) 24%, transparent), 0 8px 20px rgba(0, 0, 0, 0.62);
+}
+#wh-sector .px-world.cap {
+  border-color: var(--sx-edge-hi);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sx-acc) 16%, var(--sx-bg-2)) 0%, var(--sx-card-0) 100%);
+  box-shadow: inset 0 0 0 1px var(--sx-acc-dim), 0 6px 18px rgba(0, 0, 0, 0.6);
+}
+#wh-sector .px-world.dim {
+  opacity: 0.92;
+  border-color: color-mix(in srgb, var(--sx-edge-soft) 85%, transparent);
+  border-top-color: var(--sx-edge-soft);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sx-card-0) 86%, var(--sx-bg-1)) 0%, var(--sx-card-1) 100%);
+}
+#wh-sector .px-world.has-crisis {
+  border-color: color-mix(in srgb, var(--sx-danger) 75%, var(--sx-edge-soft));
+  box-shadow: inset 3px 0 0 var(--sx-danger), 0 6px 16px rgba(0, 0, 0, 0.58);
+}
+
+#wh-sector .px-pf-acts button,
+#wh-sector .px-cycle-acts button,
+#wh-sector .px-w-acts button {
+  border-image: none;
+  border: 1px solid var(--sx-edge-soft);
+  border-radius: 2px;
+  background: var(--sx-well);
+  color: var(--sx-ink-hi);
+  box-shadow: none;
+}
+#wh-sector .px-pf-acts button:hover:not(:disabled),
+#wh-sector .px-cycle-acts button:hover:not(:disabled),
+#wh-sector .px-w-acts button:hover:not(:disabled) {
+  border-color: var(--sx-edge-hi);
+  background: var(--sx-bg-2);
+  color: #ffffff;
+  box-shadow: none;
+}
+#wh-sector .px-pf-acts button.go,
+#wh-sector .px-cycle-acts button.go,
+#wh-sector .px-w-acts button.go {
+  border-color: var(--sx-acc);
+  background: var(--sx-on-bg);
+  color: var(--sx-on-fg);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--sx-acc-hi) 24%, transparent), 0 0 8px var(--sx-acc-dim);
+}
+#wh-sector .px-pf-acts button.go:hover:not(:disabled),
+#wh-sector .px-cycle-acts button.go:hover:not(:disabled),
+#wh-sector .px-w-acts button.go:hover:not(:disabled) {
+  border-color: var(--sx-acc-hi);
+  color: #ffffff;
+  box-shadow: 0 0 12px var(--sx-acc-glow);
+}
+#wh-sector .px-cycle-acts button.on,
+#wh-sector .px-w-acts button.on {
+  border-color: var(--sx-acc);
+  background: var(--sx-acc-dim);
+  color: var(--sx-acc-hi);
+  box-shadow: none;
+}
+
+#wh-sector .px-mini {
+  border-image: none;
+  border: 1px solid var(--sx-edge-soft);
+  border-radius: 2px;
+  background: var(--sx-well);
+  color: var(--sx-ink-dim);
+}
+#wh-sector .px-mini:hover {
+  border-color: var(--sx-edge-hi);
+  background: var(--sx-bg-2);
+  color: #ffffff;
+  box-shadow: none;
+}
+
+#wh-sector .px-raw {
+  padding: 3px 8px;
+  border-image: none;
+  border: 1px dashed var(--sx-edge-soft);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--sx-bg-1) 75%, var(--sx-well));
+  color: var(--sx-ink);
+}
+#wh-sector .px-raw:hover:not(:disabled) {
+  border-style: solid;
+  border-color: var(--sx-edge-hi);
+  background: var(--sx-bg-2);
+  color: #ffffff;
+  box-shadow: none;
+}
+#wh-sector .px-raw.on {
+  border-style: solid;
+  border-color: var(--sx-acc);
+  background: var(--sx-acc-dim);
+  color: #ffffff;
+  box-shadow: none;
+}
+#wh-sector .px-imp {
+  padding: 3px 8px;
+  border-image: none;
+  border: 1px solid var(--sx-edge-soft);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--sx-bg-2) 60%, var(--sx-well));
+  color: var(--sx-ink-hi);
+}
+
+#wh-sector .sx-size-presets button {
+  border-image: none;
+  border: 1px solid var(--sx-edge-soft);
+  border-radius: 2px;
+  background: var(--sx-well);
+}
+#wh-sector .sx-size-presets button:hover {
+  border-color: var(--sx-edge-hi);
+  background: var(--sx-bg-2);
+}
+#wh-sector .sx-size-presets button.on {
+  border-color: var(--sx-acc);
+  background: var(--sx-on-bg);
+  box-shadow: none;
+}
+
+#wh-sector .px-bar {
+  background: var(--sx-well);
+  border-color: var(--sx-edge-soft);
+}
+#wh-sector .px-def-pill,
+#wh-sector .px-wtag,
+#wh-sector .px-bal .stk,
+#wh-sector .px-pill,
+#wh-sector .px-pf-edit,
+#wh-sector .px-wtrait:not(.t-good, .t-mix, .t-warn) {
+  background: var(--sx-well);
+  border-color: var(--sx-edge-soft);
+}
+#wh-sector .px-pill.on {
+  border-color: var(--sx-acc);
+  background: var(--sx-acc-dim);
+  color: var(--sx-ink-hi);
+}
+#wh-sector .px-dip-card,
+#wh-sector .px-dyn-hero,
+#wh-sector .px-dyn-card,
+#wh-sector .px-lin-card,
+#wh-sector .px-dyn-facts,
+#wh-sector .px-dyn-chronicle {
+  background: linear-gradient(180deg, var(--sx-card-0) 0%, var(--sx-card-1) 100%);
+  border-color: var(--sx-edge-soft);
 }
 

@@ -42,6 +42,27 @@
   pointer-events: none;
   position: relative;
 }
+#wh-scene-dock.is-floating {
+  position: fixed !important;
+  z-index: 66;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+#wh-scene-dock.is-floating .wh-sd-card {
+  margin: 0;
+}
+#wh-scene-dock.is-dragging {
+  cursor: grabbing !important;
+  user-select: none;
+}
+#wh-scene-dock.is-dragging * {
+  cursor: grabbing !important;
+}
+#wh-scene-dock.is-dragging .wh-sd-chassis,
+#wh-scene-dock.is-dragging .wh-sd-cbar,
+#wh-scene-dock.is-dragging .wh-sd-restore {
+  filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.96)) drop-shadow(0 0 12px var(--sd-glow));
+}
 
 .wh-sd-stack {
   display: flex;
@@ -49,6 +70,12 @@
   align-items: flex-start;
   gap: 5px;
   pointer-events: none;
+}
+.wh-sd-stack.is-pop-up {
+  flex-direction: column-reverse;
+}
+.wh-sd-stack.is-pop-right {
+  align-items: flex-end;
 }
 
 /* ── СКУЛЬПТУРНЫЙ 7-ТЕМНЫЙ КОРПУС АУСПЕКСА МИРА (ТОЧНАЯ ГЕОМЕТРИЯ ДЛЯ ВСЕХ 7 ТЕМ) ── */
@@ -108,6 +135,30 @@ html.wh-theme-chaos.wh-accent-undivided #wh-scene-dock {
   --sd-gear-l: 61.3%; --sd-gear-t: 69.0%;
   --sd-hide-l: 72.8%; --sd-hide-t: 16.5%;
   --sd-foot-mt: -16px;
+}
+html.wh-theme-aeldari #wh-scene-dock {
+  --sd-med-l: 9.74%;  --sd-med-t: 28.46%; --sd-med-w: 19.08%; --sd-med-h: 41.66%;
+  --sd-head-l: 35.5%; --sd-head-t: 22.0%; --sd-head-w: 36.0%; --sd-head-h: 32.5%;
+  --sd-aus-l: 33.4%;  --sd-aus-t: 63.0%;  --sd-aus-w: 32.6%;  --sd-aus-h: 10.6%;
+  --sd-gear-l: 66.2%; --sd-gear-t: 68.2%;
+  --sd-hide-l: 72.4%; --sd-hide-t: 16.5%;
+  --sd-foot-l: 29.2%; --sd-foot-t: 80.8%; --sd-foot-w: 30.0%;
+}
+html.wh-theme-drukhari #wh-scene-dock {
+  --sd-med-l: 10.79%; --sd-med-t: 28.62%; --sd-med-w: 19.32%; --sd-med-h: 41.14%;
+  --sd-head-l: 39.2%; --sd-head-t: 38.6%; --sd-head-w: 38.0%; --sd-head-h: 22.8%;
+  --sd-aus-l: 38.6%;  --sd-aus-t: 64.6%;  --sd-aus-w: 34.4%;  --sd-aus-h: 7.4%;
+  --sd-gear-l: 73.6%; --sd-gear-t: 68.2%;
+  --sd-hide-l: 76.6%; --sd-hide-t: 31.2%;
+  --sd-foot-l: 36.2%; --sd-foot-t: 76.4%; --sd-foot-w: 39.0%;
+}
+html.wh-theme-haemonculi #wh-scene-dock {
+  --sd-med-l: 9.68%;  --sd-med-t: 28.58%; --sd-med-w: 19.29%; --sd-med-h: 41.22%;
+  --sd-head-l: 36.4%; --sd-head-t: 36.2%; --sd-head-w: 38.6%; --sd-head-h: 25.4%;
+  --sd-aus-l: 35.6%;  --sd-aus-t: 67.2%;  --sd-aus-w: 34.4%;  --sd-aus-h: 6.4%;
+  --sd-gear-l: 70.6%; --sd-gear-t: 70.4%;
+  --sd-hide-l: 74.6%; --sd-hide-t: 28.4%;
+  --sd-foot-l: 34.0%; --sd-foot-t: 77.6%; --sd-foot-w: 39.5%;
 }
 
 .wh-sd-card {
@@ -313,14 +364,22 @@ html.wh-theme-chaos.wh-accent-undivided #wh-scene-dock {
   transform: translateX(2px);
 }
 
-/* Миниатюрная кованая кнопка сворачивания — на верхне-правой заклёпке рамы (не режет текст!) */
-.wh-sd-hide {
+/* Рейка миниатюрных кованых кнопок управления на верхне-правой кромке рамы (двигать · компакт · скрыть) */
+.wh-sd-ctrl-rail {
   position: absolute;
-  left: var(--sd-hide-l, 72.3%);
+  left: calc(var(--sd-hide-l, 72.3%) - 46px);
   top: var(--sd-hide-t, 15.8%);
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  pointer-events: auto;
+}
+.wh-sd-ctrl-btn,
+.wh-sd-hide {
+  position: relative;
   width: 20px;
   height: 20px;
-  z-index: 5;
   border-radius: 50%;
   border: 1px solid color-mix(in srgb, var(--sd-rim) 58%, transparent);
   display: inline-grid;
@@ -331,9 +390,16 @@ html.wh-theme-chaos.wh-accent-undivided #wh-scene-dock {
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--sd-rim-hi) 24%, transparent), 0 2px 6px rgba(0, 0, 0, 0.92);
   color: color-mix(in srgb, var(--sd-muted) 75%, var(--sd-rim-hi));
   font-size: 8.5px;
-  opacity: 0.84;
+  opacity: 0.86;
   transition: border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease, opacity 0.14s ease, transform 0.12s ease;
 }
+.wh-sd-drag {
+  cursor: grab;
+}
+.wh-sd-drag:active {
+  cursor: grabbing;
+}
+.wh-sd-ctrl-btn:hover,
 .wh-sd-hide:hover {
   opacity: 1;
   color: #ffffff;
@@ -341,7 +407,258 @@ html.wh-theme-chaos.wh-accent-undivided #wh-scene-dock {
   border-color: var(--sd-rim-hi);
   box-shadow: 0 0 8px var(--sd-glow), inset 0 0 6px color-mix(in srgb, var(--sd-rim) 24%, transparent);
 }
+.wh-sd-ctrl-btn:focus-visible,
 .wh-sd-hide:focus-visible { outline: 1px solid var(--sd-rim-hi); outline-offset: 2px; opacity: 1; }
+
+/* ── КОМПАКТНАЯ РЕЛИКВИЙНАЯ ПЛАШКА СЦЕНЫ (~355×66px, все 6 тем + 5 Богов Хаоса + 12 режимов) ── */
+.wh-sd-card.wh-sd-compact {
+  width: auto;
+  max-width: min(420px, calc(100vw - 84px));
+  margin: 2px 0 0 2px;
+  gap: 5px;
+}
+.wh-sd-cbar {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  pointer-events: none;
+  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.92));
+  transition: filter 0.18s ease;
+}
+.wh-sd-stack.is-alert-warn .wh-sd-cbar {
+  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.92)) drop-shadow(0 0 9px rgba(232, 178, 76, 0.40));
+}
+.wh-sd-stack.is-alert-warp .wh-sd-cbar {
+  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.92)) drop-shadow(0 0 11px rgba(176, 114, 255, 0.54));
+}
+.wh-sd-stack.is-alert-danger .wh-sd-cbar {
+  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.92)) drop-shadow(0 0 11px rgba(218, 52, 62, 0.60));
+}
+.wh-sd-cmed {
+  position: relative;
+  width: 62px;
+  height: 62px;
+  flex: 0 0 62px;
+  margin-right: -15px;
+  z-index: 3;
+  border-radius: 50%;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: filter 0.16s ease, transform 0.14s ease;
+}
+.wh-sd-cmed:hover {
+  filter: brightness(1.16) drop-shadow(0 0 10px var(--sd-glow));
+  transform: scale(1.04);
+}
+.wh-sd-cmed .wh-sd-med-inner {
+  inset: 9px;
+  z-index: 3;
+}
+.wh-sd-cmed-rim {
+  position: absolute;
+  inset: -2px;
+  z-index: 1;
+  background: var(--rt-chat-dial-url, url("../../assets/rogue-trader/ui/rt-chat-dial.webp")) center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+.wh-sd-cplate {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-width: 248px;
+  max-width: 318px;
+  padding: 5px 9px 5px 21px;
+  pointer-events: auto;
+  border: 7px solid transparent;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: 7px;
+  border-image-repeat: stretch;
+  background:
+    radial-gradient(ellipse at 18% 0%, color-mix(in srgb, var(--sd-acc) 12%, transparent), transparent 66%),
+    var(--rt-shell-0, #060908);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--sd-rim-hi) 24%, transparent),
+    inset 0 0 14px rgba(0, 0, 0, 0.72);
+  box-sizing: border-box;
+}
+.wh-sd-ctop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+.wh-sd-chero {
+  flex: 1 1 auto;
+  min-width: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  transition: filter 0.14s ease;
+}
+.wh-sd-chero:hover {
+  filter: brightness(1.18);
+}
+.wh-sd-ctitle {
+  font: 700 14px/1.15 var(--cs-f-title, var(--wf-engrave, "WH Spectral SC", Georgia, serif));
+  letter-spacing: 0.035em;
+  color: var(--sd-title);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.96);
+}
+.wh-sd-cacts {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: 0 0 auto;
+}
+.wh-sd-cbtn {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--sd-rim) 52%, transparent);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  background: radial-gradient(circle at 42% 35%, color-mix(in srgb, var(--sd-bg1) 82%, #18202c), #05080c 88%);
+  color: color-mix(in srgb, var(--sd-muted) 72%, var(--sd-rim-hi));
+  font-size: 8px;
+  opacity: 0.86;
+  transition: border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease, opacity 0.14s ease, transform 0.12s ease;
+}
+.wh-sd-cbtn.is-drag {
+  cursor: grab;
+}
+.wh-sd-cbtn.is-drag:active {
+  cursor: grabbing;
+}
+.wh-sd-cbtn:hover {
+  opacity: 1;
+  color: #ffffff;
+  transform: scale(1.08);
+  border-color: var(--sd-rim-hi);
+  box-shadow: 0 0 7px var(--sd-glow);
+}
+.wh-sd-crule {
+  display: block;
+  width: 100%;
+  height: 1px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--sd-rim) 62%, transparent) 0%, color-mix(in srgb, var(--sd-rim) 18%, transparent) 84%, transparent 100%);
+  pointer-events: none;
+}
+.wh-sd-cbot {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.wh-sd-caus {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  padding: 1px 4px 1px 0;
+  border-radius: 2px;
+  transition: filter 0.14s ease, background 0.14s ease;
+}
+.wh-sd-caus:hover,
+.wh-sd-stack.is-open .wh-sd-caus {
+  filter: brightness(1.16);
+  background: color-mix(in srgb, var(--sd-rim) 10%, transparent);
+}
+.wh-sd-caus .wh-sd-aus-lens {
+  width: 15px;
+  height: 15px;
+  flex-basis: 15px;
+  font-size: 8px;
+}
+.wh-sd-ctemp {
+  font: 700 11px/1 var(--cs-f-num, var(--wf-data, "WH Jura", sans-serif));
+  font-variant-numeric: tabular-nums;
+  color: var(--sd-title);
+  white-space: nowrap;
+}
+.wh-sd-csub {
+  flex: 1 1 auto;
+  min-width: 0;
+  font: 600 10px/1 var(--cs-f-ui, var(--wf-label, "WH Cuprum", sans-serif));
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--sd-bone) 86%, var(--sd-muted));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wh-sd-cpill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: 0 0 auto;
+  padding: 2px 5px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--sd-rim) 48%, transparent);
+  background: color-mix(in srgb, var(--sd-bg1) 75%, #000);
+  color: var(--sd-rim-hi);
+  font-size: 9px;
+  line-height: 1;
+}
+.wh-sd-stack.is-open .wh-sd-cpill .wh-sd-chev {
+  transform: rotate(90deg);
+}
+.wh-sd-cgear {
+  width: 19px;
+  height: 19px;
+  flex: 0 0 19px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--sd-rim) 52%, transparent);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  background: radial-gradient(circle at 42% 35%, color-mix(in srgb, var(--sd-bg1) 78%, #18202c), #06090e 86%);
+  color: var(--sd-rim-hi);
+  font-size: 9.5px;
+  transition: color 0.14s ease, border-color 0.14s ease, filter 0.14s ease;
+}
+.wh-sd-cgear:hover {
+  color: #ffffff;
+  border-color: var(--sd-rim-hi);
+  filter: brightness(1.2) drop-shadow(0 0 6px var(--sd-glow));
+}
+.wh-sd-cwing {
+  width: 58px;
+  height: 24px;
+  flex: 0 0 58px;
+  margin-left: -8px;
+  z-index: 1;
+  background-image: var(--rt-finial-url, url("../../assets/rogue-trader/ui/rt-wing-finial.webp"));
+  background-position: right center;
+  background-size: contain;
+  background-repeat: no-repeat;
+  transform: scaleX(-1);
+  pointer-events: none;
+}
+html:is(.wh-theme-night, .wh-theme-chaos, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) .wh-sd-cwing {
+  width: 46px;
+  height: 50px;
+  flex-basis: 46px;
+  margin-left: -7px;
+}
+.wh-sd-cplayers {
+  margin-left: 58px;
+  gap: 4px;
+}
+.wh-sd-cplayers .wh-sd-orb {
+  width: 22px;
+  height: 22px;
+  font-size: 10px;
+}
 
 /* Свёрнутая кнопка возврата — круглый реликвийный циферблат-астролябия */
 .wh-sd-restore {
@@ -719,6 +1036,37 @@ html.wh-theme-chaos .wh-sd-stack.is-open .wh-sd-techbar {
 html.wh-theme-chaos .wh-sd-popover {
   margin-top: 6px;
 }
+.wh-sd-stack.is-compact .wh-sd-popover {
+  margin: 4px 0 0 10px;
+}
+.wh-sd-stack.is-pop-up .wh-sd-popover {
+  margin: 0 0 6px 10px;
+}
+.wh-sd-stack.is-pop-right .wh-sd-popover {
+  margin-left: 0;
+  margin-right: 4px;
+}
+.wh-sd-pop-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.wh-sd-pop-btn {
+  width: 22px;
+  height: 22px;
+  cursor: pointer;
+  background: url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp") center / contain no-repeat;
+  filter: var(--cs-tab-flt, none);
+  color: var(--sd-rim-hi);
+  display: inline-grid;
+  place-items: center;
+  font-size: 9.5px;
+  transition: filter 0.14s ease, color 0.14s ease;
+}
+.wh-sd-pop-btn:hover {
+  filter: var(--cs-tab-flt, none) brightness(1.28);
+  color: #ffffff;
+}
 .wh-sd-pop-head {
   display: flex;
   align-items: center;
@@ -954,6 +1302,43 @@ html.wh-theme-night #wh-sector .sx-wing.is-right { margin-left: -4px; }
 html.wh-theme-chaos #wh-sector .sx-wing { width: 38px; height: 42px; flex-basis: 38px; }
 html.wh-theme-chaos #wh-sector .sx-wing.is-left  { margin-right: -3px; }
 html.wh-theme-chaos #wh-sector .sx-wing.is-right { margin-left: -3px; }
+html.wh-theme-aeldari #wh-sector .sx-wing,
+html.wh-theme-haemonculi .wh-sd-cwing {
+  width: 56px;
+  height: 58px;
+  filter: drop-shadow(0 0 8px rgba(220, 42, 77, 0.28));
+}
+html.wh-theme-haemonculi .wh-sd-cbtn,
+html.wh-theme-haemonculi .wh-sd-ctrl {
+  border-radius: 0;
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+}
+html.wh-theme-haemonculi .wh-sd-cbody {
+  background:
+    radial-gradient(70% 100% at 15% 0%, rgba(168, 28, 58, 0.18), transparent 64%),
+    linear-gradient(180deg, rgba(22, 11, 24, 0.96), rgba(7, 4, 10, 0.98));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.86), inset 0 1px 0 rgba(203, 189, 168, 0.24);
+}
+html.wh-theme-haemonculi #wh-sector .sx-wing { width: 46px; height: 44px; flex-basis: 46px; }
+html.wh-theme-drukhari .wh-sd-cwing {
+  width: 58px;
+  height: 58px;
+  filter: drop-shadow(0 0 8px rgba(150, 238, 38, 0.24));
+}
+html.wh-theme-drukhari .wh-sd-cbtn,
+html.wh-theme-drukhari .wh-sd-ctrl {
+  border-radius: 0;
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+}
+html.wh-theme-drukhari .wh-sd-cbody {
+  background:
+    radial-gradient(70% 100% at 15% 0%, rgba(157, 80, 255, 0.16), transparent 64%),
+    linear-gradient(180deg, rgba(16, 12, 30, 0.96), rgba(6, 4, 11, 0.98));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(150, 238, 38, 0.24);
+}
+html.wh-theme-drukhari #wh-sector .sx-wing { width: 46px; height: 44px; flex-basis: 46px; }
+html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) #wh-sector .sx-wing.is-left  { margin-right: -4px; }
+html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) #wh-sector .sx-wing.is-right { margin-left: -4px; }
 
 #wh-sector .sx-handle-plate {
   position: relative;
@@ -976,6 +1361,9 @@ html.wh-theme-chaos #wh-sector .sx-wing.is-right { margin-left: -3px; }
 }
 html.wh-theme-night #wh-sector .sx-handle-plate {
   border-top-color: color-mix(in srgb, var(--rt-acc, #d4323c) 72%, var(--rt-rim, #c6bca4));
+}
+html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) #wh-sector .sx-handle-plate {
+  border-top-color: color-mix(in srgb, var(--rt-acc) 68%, var(--rt-rim));
 }
 #wh-sector .sx-handle.sx-winged:hover .sx-handle-plate {
   border-color: var(--rt-rim-hi, #e8ca82);

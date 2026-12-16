@@ -841,3 +841,24 @@ export function drawCourseLegs(ov, ctx, cam, legs, nodes, routeByPair, { direct,
   }
   ctx.restore();
 }
+
+/** Проверяет, заморожена ли подпись объекта атласа (`subsector`, `zone`, `label`). */
+export function isAtlasLabelLocked(A, kind, id) {
+  if (!A || !kind || !id) return false;
+  const list = kind === "subsector" ? A.subsectors
+    : kind === "zone" ? A.zones
+    : kind === "label" ? A.labels
+    : null;
+  const obj = Array.isArray(list) ? list.find(x => x?.id === id) : null;
+  return Boolean(obj?.labelLocked);
+}
+
+/**
+ * Разрешено ли прямо сейчас перетаскивать/гнуть/поворачивать подпись на карте:
+ * объект должен быть УЖЕ выбран (`sel`) и его подпись не должна быть заморожена (`labelLocked`).
+ */
+export function canDragAtlasLabel(A, sel, kind, id) {
+  if (!sel || !kind || !id) return false;
+  if (sel.kind !== kind || sel.id !== id) return false;
+  return !isAtlasLabelLocked(A, kind, id);
+}

@@ -219,6 +219,60 @@ html.wh-theme-night .whx-bar.whx-ship.whs4 {
   --sh-nav-bar: #8db9ea;
 }
 
+html.wh-theme-aeldari .whx-bar.whx-ship.whs4 {
+  --sh-shield: #48dce0;
+  --sh-shield-hi: #d6fff9;
+  --sh-shield-glow: rgba(72, 220, 224, 0.56);
+  --sh-arc-ok: #48dce0;
+  --sh-arc-ok-ink: #040d1a;
+  --sh-arc-part: #e6c678;
+  --sh-arc-dead: #df3d64;
+  --sh-grid: rgba(72, 220, 224, 0.22);
+  --sh-holo-bg: radial-gradient(circle at 50% 42%, #0e2544 0%, #061022 76%, #02060e 100%);
+  --sh-fire: #e6c678;
+  --sh-lance: #7af2ff;
+  --sh-torp: #cf355c;
+  --sh-nova: #faf4e6;
+  --sh-def-bar: #d8b566;
+  --sh-nav-bar: #48dce0;
+}
+
+html.wh-theme-drukhari .whx-bar.whx-ship.whs4 {
+  --sh-shield: #96ee26;
+  --sh-shield-hi: #dcff80;
+  --sh-shield-glow: rgba(150, 238, 38, 0.46);
+  --sh-arc-ok: #96ee26;
+  --sh-arc-ok-ink: #060e03;
+  --sh-arc-part: #b57aff;
+  --sh-arc-dead: #e0245e;
+  --sh-grid: rgba(150, 238, 38, 0.22);
+  --sh-holo-bg: radial-gradient(circle at 50% 42%, #191030 0%, #090614 74%, #040308 100%);
+  --sh-fire: #e0245e;
+  --sh-lance: #b57aff;
+  --sh-torp: #f0386b;
+  --sh-nova: #dcff80;
+  --sh-def-bar: #9d50ff;
+  --sh-nav-bar: #96ee26;
+}
+
+html.wh-theme-haemonculi .whx-bar.whx-ship.whs4 {
+  --sh-shield: #dc2a4d;
+  --sh-shield-hi: #ffa6b8;
+  --sh-shield-glow: rgba(220, 42, 77, 0.50);
+  --sh-arc-ok: #dc2a4d;
+  --sh-arc-ok-ink: #ffffff;
+  --sh-arc-part: #cbbda8;
+  --sh-arc-dead: #ff3c5c;
+  --sh-grid: rgba(220, 42, 77, 0.22);
+  --sh-holo-bg: radial-gradient(circle at 50% 42%, #240c1a 0%, #0d050c 74%, #050206 100%);
+  --sh-fire: #dc2a4d;
+  --sh-lance: #f0e6d6;
+  --sh-torp: #ff5878;
+  --sh-nova: #92d645;
+  --sh-def-bar: #dc2a4d;
+  --sh-nav-bar: #cbbda8;
+}
+
 /* Режимы экрана и выбираемые схемы подсветки текста (только тема Империум) */
 html.wh-theme-imperium.wh-mode-amber .whx-bar.whx-ship.whs4,
 html.wh-theme-imperium.wh-mode-amber[data-wh-screen-mode="amber"] .whx-bar.whx-ship.whs4 {

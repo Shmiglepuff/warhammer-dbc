@@ -79,7 +79,7 @@ html body .application:is(
 }
 
 /* Шапка всех плавающих окон — вровень с 12px рамой, с геральдическим гербом темы (как у чарлиста) */
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body :is(
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) body :is(
   .app.window-app,
   .application:has(> .window-header)
 ):not(:where(
@@ -91,7 +91,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body :is(
   .dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog,
   .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog
 )) > .window-header,
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body .application:is(
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) body .application:is(
   .wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade,
   .wh-item-picker-dialog, .wh-library-browser-dialog,
   .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
@@ -134,7 +134,7 @@ html body .application:is(
 ).minimized > .window-header {
   margin: 0 !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body :is(
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) body :is(
   .app.window-app,
   .application:has(> .window-header)
 ):not(:where(
@@ -146,7 +146,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body :is(
   .dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog,
   .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog
 )) > .window-header::before,
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body .application:is(
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) body .application:is(
   .wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade,
   .wh-item-picker-dialog, .wh-library-browser-dialog,
   .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
@@ -170,7 +170,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body .appli
   box-shadow: 0 0 0 1px var(--cs-rim);
   filter: drop-shadow(0 2px 5px #000000) !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body :is(
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) body :is(
   .app.window-app,
   .application:has(> .window-header)
 ):not(:where(
@@ -182,7 +182,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body :is(
   .dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog,
   .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog
 )) > .window-header :is(.window-icon),
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body .application:is(
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) body .application:is(
   .wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade,
   .wh-item-picker-dialog, .wh-library-browser-dialog,
   .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
@@ -192,7 +192,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body .appli
 ) > .window-header :is(.window-icon) {
   display: none !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body :is(
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) body :is(
   .app.window-app,
   .application:has(> .window-header)
 ):not(:where(
@@ -204,7 +204,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body :is(
   .dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog,
   .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog
 )) > .window-header::after,
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body .application:is(
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) body .application:is(
   .wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade,
   .wh-item-picker-dialog, .wh-library-browser-dialog,
   .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
@@ -214,7 +214,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body .appli
 ) > .window-header::after {
   display: none !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body :is(
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) body :is(
   .app.window-app,
   .application:has(> .window-header)
 ):not(:where(
@@ -226,7 +226,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body :is(
   .dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog,
   .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog
 )) > .window-header .window-title,
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body .application:is(
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) body .application:is(
   .wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade,
   .wh-item-picker-dialog, .wh-library-browser-dialog,
   .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
@@ -241,7 +241,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body .appli
   text-shadow: 0 2px 6px #000000 !important;
 }
 /* Единый стандарт кнопок шапки («Крестик», «⋮», замок, досье и т.д.) для ВСЕХ AppV2-окон системы и Foundry */
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body .application:has(> .window-header):not(:where(
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) body .application:has(> .window-header):not(:where(
   #sidebar, #hotbar, #players, #scene-controls, #scene-navigation,
   #chat-notifications, #notifications, #fps, #pause, #wh-sector, #wh-hud,
   #wh-world-auspex, #wh-nl-widget, #wh-env-widget, #camera-views, .tour
@@ -266,7 +266,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body .appli
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.88)) !important;
   transition: filter 0.14s ease, color 0.14s ease, transform 0.12s ease;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body .application:has(> .window-header):not(:where(
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) body .application:has(> .window-header):not(:where(
   #sidebar, #hotbar, #players, #scene-controls, #scene-navigation,
   #chat-notifications, #notifications, #fps, #pause, #wh-sector, #wh-hud,
   #wh-world-auspex, #wh-nl-widget, #wh-env-widget, #camera-views, .tour
@@ -275,7 +275,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body .appli
   font-size: 12px !important;
   line-height: 1 !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body .application:has(> .window-header):not(:where(
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) body .application:has(> .window-header):not(:where(
   #sidebar, #hotbar, #players, #scene-controls, #scene-navigation,
   #chat-notifications, #notifications, #fps, #pause, #wh-sector, #wh-hud,
   #wh-world-auspex, #wh-nl-widget, #wh-env-widget, #camera-views, .tour
@@ -287,11 +287,11 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body .appli
   transform: scale(1.05);
 }
 /* Кнопки шапки V1-окон (текст + иконка) без обрезания ширины */
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body .app.window-app:not(:where(.dialog, .wh-cog)) > .window-header .header-button {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) body .app.window-app:not(:where(.dialog, .wh-cog)) > .window-header .header-button {
   color: var(--cs-rim-hi) !important;
   text-shadow: 0 1px 3px #000000 !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body .app.window-app:not(:where(.dialog, .wh-cog)) > .window-header .header-button:hover {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) body .app.window-app:not(:where(.dialog, .wh-cog)) > .window-header .header-button:hover {
   color: #ffffff !important;
   text-shadow: 0 0 8px var(--cs-glow) !important;
 }
@@ -556,7 +556,7 @@ html .application.wh-cgn .cg-step:hover:not(.cur) {
   border-color: color-mix(in srgb, var(--cs-rim) 28%, transparent) !important;
 }
 html .application.wh-cgn .cg-step.cur {
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") 18 28 18 28 fill / 4px 6px stretch !important;
+  border-image: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) 18 28 18 28 fill / 4px 6px stretch !important;
   background: transparent !important;
   box-shadow: none !important;
   filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 6px var(--cs-glow));
@@ -738,7 +738,7 @@ html .application.wh-veil .vx-navbtn {
   border-left-width: 13px !important;
   border-right-width: 12px !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 72 18 72 fill / 6px 12px 6px 13px stretch !important;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 72 18 72 fill / 6px 12px 6px 13px stretch !important;
   background: transparent !important;
   box-shadow: none !important;
   filter: var(--cs-tab-flt, none) drop-shadow(0 2px 6px rgba(0, 0, 0, 0.78));
@@ -753,7 +753,7 @@ html .application.wh-veil .vx-navbtn:focus-visible {
   outline-offset: -2px;
 }
 html .application.wh-veil .vx-navbtn.on {
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") 18 76 18 84 fill / 6px 12px 6px 13px stretch !important;
+  border-image: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) 18 76 18 84 fill / 6px 12px 6px 13px stretch !important;
   filter: var(--cs-tab-act-flt, none) drop-shadow(0 3px 8px rgba(0, 0, 0, 0.90)) drop-shadow(0 0 8px color-mix(in srgb, var(--nc) 55%, transparent));
   transform: translateX(2px);
 }
@@ -928,7 +928,7 @@ html .application.wh-veil :is(input[type="text"], input[type="number"], input[ty
 html .application.wh-veil .tr-tab {
   border: 5px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 28 18 28 fill / 5px 8px stretch !important;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 28 18 28 fill / 5px 8px stretch !important;
   background: transparent !important;
   color: var(--cs-muted) !important;
   font-family: var(--cs-f-title) !important;
@@ -936,7 +936,7 @@ html .application.wh-veil .tr-tab {
   filter: var(--cs-tab-flt, none);
 }
 html .application.wh-veil .tr-tab.active {
-  border-image-source: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") !important;
+  border-image-source: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) !important;
   color: #ffffff !important;
   filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 6px var(--cs-glow));
 }
@@ -1292,7 +1292,7 @@ html .application.wh-veil .tr-gm-notes > summary {
   padding: 5px 14px !important;
   border: 4px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 28 18 28 fill / 4px 7px stretch !important;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 28 18 28 fill / 4px 7px stretch !important;
   background: transparent !important;
   font-family: var(--cs-f-title) !important;
   font-size: calc(11.5px + var(--wfz, 0px)) !important;
@@ -1305,7 +1305,7 @@ html .application.wh-veil .tr-gm-notes > summary:hover {
   filter: brightness(1.18);
 }
 html .application.wh-veil .tr-gm-notes[open] > summary {
-  border-image-source: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") !important;
+  border-image-source: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) !important;
   color: #ffffff !important;
   filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 6px var(--cs-glow));
 }
@@ -1544,7 +1544,7 @@ html .application.wh-bestiary-dialog .bf-brand h2 {
 }
 html .application.wh-bestiary-dialog .bf-tabs button {
   border: 5px solid transparent !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 28 18 28 fill / 5px 8px stretch !important;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 28 18 28 fill / 5px 8px stretch !important;
   background: transparent !important;
   color: var(--cs-muted) !important;
   font-family: var(--cs-f-title) !important;
@@ -1552,7 +1552,7 @@ html .application.wh-bestiary-dialog .bf-tabs button {
   filter: var(--cs-tab-flt, none);
 }
 html .application.wh-bestiary-dialog .bf-tabs button.active {
-  border-image-source: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") !important;
+  border-image-source: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) !important;
   color: #ffffff !important;
   filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 6px var(--cs-glow));
 }
@@ -1684,7 +1684,7 @@ html .application:is(.wh-command-console, .wh-battle-hq) :is(.cc-title, .bhq-tit
 html .application:is(.wh-command-console, .wh-battle-hq) :is(.cc-tab, .bhq-tab) {
   border: 5px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 28 18 28 fill / 5px 8px stretch !important;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 28 18 28 fill / 5px 8px stretch !important;
   background: transparent !important;
   color: var(--cs-muted) !important;
   font-family: var(--cs-f-title) !important;
@@ -1692,7 +1692,7 @@ html .application:is(.wh-command-console, .wh-battle-hq) :is(.cc-tab, .bhq-tab) 
   filter: var(--cs-tab-flt, none);
 }
 html .application:is(.wh-command-console, .wh-battle-hq) :is(.cc-tab, .bhq-tab).active {
-  border-image-source: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") !important;
+  border-image-source: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) !important;
   color: #ffffff !important;
   filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 6px var(--cs-glow));
 }

@@ -55,7 +55,7 @@ function vol() {
 function activeTheme() {
   try {
     const t = game.settings.get(NS, "uiTheme");
-    return (t === "chaos" || t === "night") ? t : "imperium";
+    return (t === "chaos" || t === "night" || t === "aeldari" || t === "drukhari" || t === "haemonculi") ? t : "imperium";
   } catch (e) { return "imperium"; }
 }
 
@@ -488,6 +488,145 @@ const SOUNDS = {
     modalStrike(a, d, { t: 0.048, base: 440, ratios: [1, 1.5, 2.75], amps: [0.5, 0.28, 0.15], decays: [0.42, 0.28, 0.16], gain: 0.13 });
   },
 
+  // ── АЭЛЬДАРИ · МИР-КОРАБЛЬ (поющая призрачная кость, кристаллические камни душ) ──
+
+  "click-aeldari": (a, nomGain) => {
+    const d = makeOut(a, nomGain, { room: 0.22 });
+    const k = jit(1, 0.02);
+    noiseBurst(a, d, { buf: "white", dur: 0.014, attack: 0.003, type: "bandpass", f0: 3600 * k, f1: 2400 * k, q: 2.2, gain: 0.14 });
+    modalStrike(a, d, { base: 880 * k, ratios: [1, 1.5, 2.0, 3.01], amps: [0.55, 0.34, 0.20, 0.08], decays: [0.065, 0.048, 0.032, 0.020], gain: 0.16 });
+  },
+
+  "tab-aeldari": (a, nomGain) => {
+    const d = makeOut(a, nomGain, { room: 0.28, hall: 0.08 });
+    const k = jit(1, 0.02);
+    modalStrike(a, d, { t: 0, base: 659.25 * k, ratios: [1, 1.5, 2.0], amps: [0.46, 0.28, 0.14], decays: [0.070, 0.048, 0.028], gain: 0.14 });
+    modalStrike(a, d, { t: 0.032, base: 987.77 * k, ratios: [1, 1.5, 2.5], amps: [0.52, 0.30, 0.12], decays: [0.095, 0.062, 0.036], gain: 0.15 });
+  },
+
+  "open-aeldari": (a, nomGain) => {
+    const d = makeOut(a, nomGain, { room: 0.34, hall: 0.24 });
+    const k = jit(1, 0.015);
+    warmTone(a, d, { type: "sine", f0: 329.63 * k, f1: 329.63 * k, t: 0, dur: 0.34, attack: 0.04, gain: 0.12, lp0: 1400, lp1: 3200 });
+    modalStrike(a, d, { t: 0.012, base: 493.88 * k, ratios: [1, 1.5, 2.0, 3.0], amps: [0.54, 0.34, 0.18, 0.08], decays: [0.30, 0.22, 0.14, 0.09], gain: 0.15, attack: 0.012 });
+    noiseBurst(a, d, { buf: "pink", t: 0.01, dur: 0.22, attack: 0.06, type: "bandpass", f0: 2200, f1: 4200, q: 2.0, gain: 0.05 });
+  },
+
+  "pause-aeldari": (a, nomGain) => {
+    const d = makeOut(a, nomGain, { room: 0.30, hall: 0.72 });
+    modalStrike(a, d, {
+      t: 0, base: 293.66,
+      ratios: [1, 1.5, 2.0, 2.5, 3.0, 4.0],
+      amps:   [0.82, 0.56, 0.40, 0.22, 0.16, 0.08],
+      decays: [1.95, 1.55, 1.25, 0.90, 0.65, 0.38],
+      gain: 0.22, attack: 0.018
+    });
+    warmTone(a, d, { type: "sine", f0: 146.83, f1: 146.83, t: 0.04, dur: 1.65, attack: 0.24, gain: 0.14, lp0: 700, lp1: 340 });
+    noiseBurst(a, d, { buf: "pink", t: 0.06, dur: 1.45, attack: 0.28, type: "bandpass", f0: 2800, f1: 1200, q: 4.5, gain: 0.055 });
+  },
+
+  "unpause-aeldari": (a, nomGain) => {
+    const d = makeOut(a, nomGain, { room: 0.30, hall: 0.38 });
+    modalStrike(a, d, { t: 0, base: 440, ratios: [1, 1.5, 2.0, 3.0], amps: [0.60, 0.40, 0.26, 0.12], decays: [0.62, 0.46, 0.32, 0.18], gain: 0.18, attack: 0.01 });
+    modalStrike(a, d, { t: 0.055, base: 659.25, ratios: [1, 1.5, 2.0], amps: [0.55, 0.32, 0.16], decays: [0.55, 0.38, 0.24], gain: 0.16, attack: 0.01 });
+  },
+
+  // ── ДРУКХАРИ · КОММОРРА (бритвенная сталь, шипение осколков, тень шпилей) ──
+
+  "click-drukhari": (a, nomGain) => {
+    const d = makeOut(a, nomGain, { room: 0.16 });
+    const k = jit(1, 0.025);
+    noiseBurst(a, d, { buf: "white", dur: 0.016, attack: 0.003, type: "bandpass", f0: 4200 * k, f1: 2100 * k, q: 2.0, gain: 0.26 });
+    thump(a, d, { f0: 210 * k, f1: 72 * k, dur: 0.028, gain: 0.24, attack: 0.003 });
+    modalStrike(a, d, { base: 1680 * k, ratios: [1, 1.62, 2.91], amps: [0.48, 0.28, 0.14], decays: [0.032, 0.020, 0.016], gain: 0.095, drift: 0.96 });
+  },
+
+  "tab-drukhari": (a, nomGain) => {
+    const d = makeOut(a, nomGain, { room: 0.20 });
+    const k = jit(1, 0.025);
+    noiseBurst(a, d, { buf: "white", t: 0, dur: 0.038, attack: 0.003, type: "bandpass", f0: 4600 * k, f1: 1900 * k, q: 2.6, gain: 0.20, pan: -0.2 });
+    thump(a, d, { t: 0.024, f0: 200 * k, f1: 68 * k, dur: 0.032, gain: 0.24 });
+    modalStrike(a, d, { t: 0.024, base: 1460 * k, ratios: [1, 1.58, 2.74], amps: [0.46, 0.26, 0.12], decays: [0.048, 0.030, 0.018], gain: 0.09, drift: 0.95 });
+  },
+
+  "open-drukhari": (a, nomGain) => {
+    const d = makeOut(a, nomGain, { room: 0.28, hall: 0.20 });
+    const k = jit(1, 0.02);
+    noiseBurst(a, d, { buf: "white", t: 0, dur: 0.18, attack: 0.02, type: "bandpass", f0: 1400 * k, f1: 3800 * k, q: 2.4, gain: 0.15 });
+    thump(a, d, { t: 0.01, f0: 145 * k, f1: 52 * k, dur: 0.06, gain: 0.22 });
+    modalStrike(a, d, { t: 0.02, base: 740 * k, ratios: [1, 1.414, 2.38], amps: [0.42, 0.28, 0.14], decays: [0.24, 0.17, 0.11], gain: 0.10, drift: 0.97 });
+  },
+
+  "pause-drukhari": (a, nomGain) => {
+    const d = makeOut(a, nomGain, { room: 0.24, hall: 0.66 });
+    thump(a, d, { t: 0, f0: 92, f1: 30, dur: 0.26, gain: 0.52, attack: 0.005 });
+    noiseBurst(a, d, { buf: "white", t: 0, dur: 0.14, attack: 0.004, type: "bandpass", f0: 4400, f1: 1100, q: 2.2, gain: 0.26 });
+    modalStrike(a, d, {
+      t: 0.015, base: 155.56,
+      ratios: [1, 1.414, 2.0, 2.83, 4.12],
+      amps:   [0.72, 0.46, 0.34, 0.20, 0.10],
+      decays: [1.75, 1.35, 1.05, 0.65, 0.32],
+      gain: 0.22, drift: 0.975, attack: 0.006
+    });
+    noiseBurst(a, d, { buf: "pink", t: 0.12, dur: 1.55, attack: 0.26, type: "bandpass", f0: 2400, f1: 950, q: 5.0, gain: 0.065, pan: -0.22 });
+    noiseBurst(a, d, { buf: "brown", t: 0.04, dur: 1.65, attack: 0.22, type: "lowpass", f0: 210, f1: 55, q: 0.9, gain: 0.28 });
+  },
+
+  "unpause-drukhari": (a, nomGain) => {
+    const d = makeOut(a, nomGain, { room: 0.26, hall: 0.32 });
+    noiseBurst(a, d, { buf: "white", t: 0, dur: 0.055, attack: 0.004, type: "bandpass", f0: 2200, f1: 4600, q: 2.4, gain: 0.22 });
+    thump(a, d, { t: 0.036, f0: 185, f1: 58, dur: 0.08, gain: 0.38 });
+    modalStrike(a, d, { t: 0.038, base: 523.25, ratios: [1, 1.414, 2.38], amps: [0.54, 0.30, 0.15], decays: [0.46, 0.32, 0.18], gain: 0.15 });
+  },
+
+  // ── ГЕМУНКУЛЫ · КОВЕН ПЛОТИ (хирургическое стекло, хруст кости, стазис Талоса) ──
+
+  "click-haemonculi": (a, nomGain) => {
+    const d = makeOut(a, nomGain, { room: 0.20 });
+    const k = jit(1, 0.025);
+    noiseBurst(a, d, { buf: "pink", dur: 0.015, attack: 0.003, type: "bandpass", f0: 2100 * k, f1: 1150 * k, q: 2.4, gain: 0.26 });
+    thump(a, d, { f0: 162 * k, f1: 74 * k, dur: 0.034, gain: 0.26, attack: 0.003 });
+    modalStrike(a, d, { base: 1820 * k, ratios: [1, 2.18, 3.45], amps: [0.42, 0.24, 0.11], decays: [0.042, 0.026, 0.016], gain: 0.09 });
+  },
+
+  "tab-haemonculi": (a, nomGain) => {
+    const d = makeOut(a, nomGain, { room: 0.24, hall: 0.08 });
+    const k = jit(1, 0.025);
+    noiseBurst(a, d, { buf: "pink", t: 0, dur: 0.032, attack: 0.004, type: "bandpass", f0: 1400 * k, f1: 2400 * k, q: 2.8, gain: 0.18, pan: -0.14 });
+    thump(a, d, { t: 0.026, f0: 168 * k, f1: 68 * k, dur: 0.044, gain: 0.27 });
+    modalStrike(a, d, { t: 0.026, base: 1240 * k, ratios: [1, 1.92, 3.12], amps: [0.46, 0.26, 0.12], decays: [0.060, 0.038, 0.022], gain: 0.095, drift: 0.98 });
+  },
+
+  "open-haemonculi": (a, nomGain) => {
+    const d = makeOut(a, nomGain, { room: 0.30, hall: 0.22 });
+    const k = jit(1, 0.02);
+    noiseBurst(a, d, { buf: "pink", t: 0, dur: 0.22, attack: 0.03, type: "bandpass", f0: 1850 * k, f1: 620 * k, q: 2.8, gain: 0.16 });
+    thump(a, d, { t: 0.015, f0: 118 * k, f1: 48 * k, dur: 0.075, gain: 0.25 });
+    modalStrike(a, d, { t: 0.02, base: 587.33 * k, ratios: [1, 1.59, 2.66], amps: [0.44, 0.26, 0.13], decays: [0.28, 0.19, 0.12], gain: 0.11, drift: 0.985 });
+  },
+
+  "pause-haemonculi": (a, nomGain) => {
+    const d = makeOut(a, nomGain, { room: 0.26, hall: 0.68 });
+    thump(a, d, { t: 0, f0: 88, f1: 32, dur: 0.28, gain: 0.54, attack: 0.008 });
+    noiseBurst(a, d, { buf: "pink", t: 0.01, dur: 0.32, attack: 0.01, type: "bandpass", f0: 2600, f1: 640, q: 2.6, gain: 0.24 });
+    modalStrike(a, d, {
+      t: 0.03, base: 123.47,
+      ratios: [1, 1.49, 2.12, 3.16, 4.42],
+      amps:   [0.80, 0.44, 0.34, 0.20, 0.10],
+      decays: [2.0, 1.55, 1.15, 0.72, 0.36],
+      gain: 0.24, drift: 0.982, attack: 0.008
+    });
+    warmTone(a, d, { type: "sawtooth", f0: 61.7, f1: 48, t: 0.06, dur: 1.55, attack: 0.22, gain: 0.13, lp0: 200, lp1: 82 });
+    noiseBurst(a, d, { buf: "brown", t: 0.08, dur: 1.75, attack: 0.28, type: "lowpass", f0: 220, f1: 58, q: 0.9, gain: 0.26 });
+  },
+
+  "unpause-haemonculi": (a, nomGain) => {
+    const d = makeOut(a, nomGain, { room: 0.28, hall: 0.34 });
+    noiseBurst(a, d, { buf: "pink", t: 0, dur: 0.08, attack: 0.005, type: "bandpass", f0: 950, f1: 2600, q: 2.4, gain: 0.20 });
+    thump(a, d, { t: 0.035, f0: 138, f1: 54, dur: 0.09, gain: 0.40 });
+    modalStrike(a, d, { t: 0.04, base: 369.99, ratios: [1, 1.5, 2.24, 3.18], amps: [0.58, 0.34, 0.20, 0.10], decays: [0.54, 0.38, 0.24, 0.14], gain: 0.16 });
+  },
+
   "unpause": (a, nomGain) => {
     const fn = SOUNDS[`unpause-${activeTheme()}`] || SOUNDS["unpause-imperium"];
     fn(a, nomGain);
@@ -511,11 +650,26 @@ export const SFX_LEVEL_TRIM = Object.freeze({
   "open-chaos":       0.98,
   "pause-chaos":      0.34,
   "unpause-chaos":    0.54,
-  "click-night":      0.74,
-  "tab-night":        0.82,
-  "open-night":       1.15,
-  "pause-night":      0.34,
-  "unpause-night":    0.66
+  "click-night":        0.74,
+  "tab-night":          0.82,
+  "open-night":         1.15,
+  "pause-night":        0.34,
+  "unpause-night":      0.66,
+  "click-aeldari":      0.72,
+  "tab-aeldari":        0.76,
+  "open-aeldari":       1.02,
+  "pause-aeldari":      0.40,
+  "unpause-aeldari":    0.66,
+  "click-drukhari":     0.72,
+  "tab-drukhari":       0.78,
+  "open-drukhari":      1.05,
+  "pause-drukhari":     0.36,
+  "unpause-drukhari":   0.64,
+  "click-haemonculi":   0.72,
+  "tab-haemonculi":     0.78,
+  "open-haemonculi":    1.04,
+  "pause-haemonculi":   0.36,
+  "unpause-haemonculi": 0.64
 });
 
 /** Сыграть звук темы по имени (тихо пропускается при громкости 0 или без WebAudio). */

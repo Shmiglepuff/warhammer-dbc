@@ -162,3 +162,179 @@ test("visual unification: Foundry core windows, sidebar-popouts, Esc #menu, Chat
   const cgCss = read("styles/cog/cog-chargen.css");
   assert.doesNotMatch(cgCss, /\.cg-portrait img[^}]*hue-rotate\(70deg\)/, "Chargen portrait must not tint green with hue-rotate(70deg)");
 });
+
+test("xenos & coven themes: Aeldari, Drukhari & Haemonculi are fully wired across JS, SFX, CSS & assets", async () => {
+  const { THEMES } = await import("../module/ui/themes.mjs");
+  const { SFX_NAMES, SFX_LEVEL_TRIM } = await import("../module/ui/sfx.mjs");
+
+  const NEW_THEMES = ["aeldari", "drukhari", "haemonculi"];
+  for (const t of NEW_THEMES) {
+    assert.ok(THEMES[t], `THEMES must include ${t}`);
+    assert.equal(THEMES[t].swatches.length, 5, `THEMES.${t} must have 5 swatches`);
+    assert.ok(THEMES[t].pause?.title, `THEMES.${t} must define pause copy`);
+
+    for (const kind of ["click", "tab", "open", "pause", "unpause"]) {
+      const cue = `${kind}-${t}`;
+      assert.ok(SFX_NAMES.includes(cue), `SFX_NAMES must include ${cue}`);
+      assert.ok(Number.isFinite(SFX_LEVEL_TRIM[cue]), `SFX_LEVEL_TRIM must include ${cue}`);
+    }
+
+    const expectedAssets = [
+      `assets/rogue-trader/ui/rt-dock-chassis-${t}.webp`,
+      `assets/rogue-trader/ui/rt-hud-chassis-${t}.webp`,
+      `assets/rogue-trader/ui/rt-ship-chassis-${t}.webp`,
+      `assets/rogue-trader/ui/rt-wing-finial-${t}.webp`,
+      `assets/rogue-trader/ui/rt-chat-panel-${t}.webp`,
+      `assets/rogue-trader/ui/rt-chat-dial-${t}.webp`,
+      `assets/rogue-trader/ui/rt-chat-auspex-well-${t}.webp`,
+      `assets/rogue-trader/ui/rt-chat-btn-${t}.webp`,
+      `assets/rogue-trader/ui/rt-chat-well-${t}.webp`,
+      `assets/rogue-trader/ui/rt-chat-ico-frame-${t}.webp`,
+      `assets/rogue-trader/ui/rt-chat-lozenge-${t}.webp`,
+      `assets/rogue-trader/ui/rt-rail-plate-${t}.webp`,
+      `assets/rogue-trader/ui/rt-rail-btn-${t}.webp`,
+      `assets/rogue-trader/ui/rt-rail-btn-active-${t}.webp`,
+      `assets/rogue-trader/ui/rt-star-chart-bg-${t}.webp`,
+      `assets/rogue-trader/sheet/cs-panel-${t}.webp`,
+      `assets/rogue-trader/sheet/cs-header-${t}.webp`,
+      `assets/rogue-trader/sheet/cs-canvas-bg-${t}.webp`,
+      `assets/rogue-trader/sheet/cs-portrait-${t}.webp`,
+      `assets/rogue-trader/sheet/cs-stat-${t}.webp`,
+      `assets/rogue-trader/sheet/fate-${t}.webp`,
+      `assets/themes/banner-${t}.webp`,
+      `assets/themes/sigil-${t}.png`
+    ];
+    for (const rel of expectedAssets) {
+      assert.ok(fs.existsSync(path.join(ROOT, rel)), `Missing theme asset: ${rel}`);
+    }
+
+    for (const cssRel of [
+      "styles/themes/rogue-trader.css",
+      "styles/themes/themes.css",
+      "styles/themes/core-ui.css",
+      "styles/themes/ui.css",
+      "styles/themes/tokens.css",
+      "styles/cog/cog-nav.css",
+      "styles/cog/cog-hud.css",
+      "styles/cog/cog-ship-hud.css",
+      "styles/cog/cog-sheet-reliquary.css",
+      "styles/cog/cog-ship-reliquary.css",
+      "styles/cog/cog-chat-vox.css"
+    ]) {
+      assert.match(read(cssRel), new RegExp(`wh-theme-${t}\\b`), `${cssRel} must include .wh-theme-${t}`);
+    }
+    assert.match(read("styles/ui/system-settings.css"), new RegExp(`\\.whs-tc-${t}\\b`), `system-settings.css must style .whs-tc-${t}`);
+  }
+
+  // Aeldari v2, Drukhari v2 & Haemonculi v2 visual identity guards
+  const rtCss = read("styles/themes/rogue-trader.css");
+  const casingCss = read("styles/themes/casing.css");
+  const sheetRelCss = read("styles/cog/cog-sheet-reliquary.css");
+
+  assert.match(rtCss, /--rt-acc:\s*#48dce0/, "Aeldari v2 must use Infinity Circuit aquamarine #48dce0");
+  assert.match(rtCss, /--ael-arch-sm:/, "Aeldari v2 must define organic petal arch radius tokens");
+  assert.match(rtCss, /--ael-ruby:\s*#cf355c/, "Aeldari v2 must define Craftworld ruby Waystone accent #cf355c");
+  assert.match(casingCss, /html\.wh-theme-aeldari \.application\.wh-cog\.wh-cog \.whc-seal-wax/, "Aeldari v2 must style bespoke Wraithbone Waystone casing seal");
+  assert.ok(fs.existsSync(path.join(ROOT, "assets/rogue-trader/sheet/cs-tab-idle-aeldari.webp")), "Aeldari v2 idle tab plate must exist");
+  assert.ok(fs.existsSync(path.join(ROOT, "assets/rogue-trader/sheet/cs-tab-active-aeldari.webp")), "Aeldari v2 active tab plate must exist");
+  assert.match(sheetRelCss, /--cs-tab-idle-url:\s*url\("\.\.\/\.\.\/assets\/rogue-trader\/sheet\/cs-tab-idle-aeldari\.webp"\)/, "Aeldari v2 must bind bespoke idle tab asset");
+  assert.match(sheetRelCss, /--cs-tab-active-url:\s*url\("\.\.\/\.\.\/assets\/rogue-trader\/sheet\/cs-tab-active-aeldari\.webp"\)/, "Aeldari v2 must bind bespoke active tab asset");
+
+  assert.match(rtCss, /--rt-acc:\s*#96ee26/, "Drukhari must use acidic chartreuse #96ee26");
+  assert.match(rtCss, /--drk-cut-sm:/, "Drukhari must define razor-cut clip-path tokens");
+  assert.match(casingCss, /html\.wh-theme-drukhari \.application\.wh-cog\.wh-cog \.whc-seal-wax/, "Drukhari must style bespoke casing seal");
+  assert.doesNotMatch(rtCss, /#3be095/i, "No legacy seafoam #3be095 in rogue-trader.css");
+  assert.match(rtCss, /--rt-acc:\s*#dc2a4d/, "Haemonculi must use arterial ruby-crimson #dc2a4d");
+  assert.match(rtCss, /--hmc-cut-sm:/, "Haemonculi must define Drukhari-kin razor-cut clip-path tokens");
+  assert.match(casingCss, /html\.wh-theme-haemonculi \.application\.wh-cog\.wh-cog \.whc-seal-wax/, "Haemonculi must style bespoke anatomical casing seal");
+  assert.ok(fs.existsSync(path.join(ROOT, "assets/rogue-trader/sheet/cs-tab-idle-haemonculi.webp")), "Haemonculi burgundy idle tab plate must exist");
+  assert.ok(fs.existsSync(path.join(ROOT, "assets/rogue-trader/sheet/cs-tab-active-haemonculi.webp")), "Haemonculi burgundy active tab plate must exist");
+  assert.match(sheetRelCss, /--cs-tab-idle-url:\s*url\("\.\.\/\.\.\/assets\/rogue-trader\/sheet\/cs-tab-idle-haemonculi\.webp"\)/, "Haemonculi must bind burgundy idle tab asset");
+  assert.match(sheetRelCss, /--cs-tab-active-url:\s*url\("\.\.\/\.\.\/assets\/rogue-trader\/sheet\/cs-tab-active-haemonculi\.webp"\)/, "Haemonculi must bind burgundy active tab asset");
+  assert.match(sheetRelCss, /var\(--cs-tab-idle-url,/, "Sheet tabs must consume --cs-tab-idle-url");
+  assert.match(sheetRelCss, /var\(--cs-tab-active-url,/, "Sheet tabs must consume --cs-tab-active-url");
+});
+
+test("scene dock: compact mode, full/compact toggle, free dragging clamp & popover auto-flip work across all themes", async () => {
+  const { clampDockPos, computePopoverPlacement, normalizeDockStyle } = await import("../module/apps/scene-dock-layout.mjs");
+  const { renderDockHTML } = await import("../module/apps/scene-dock.mjs");
+  const { CLIENT_SETTING_ITEMS } = await import("../module/apps/settings/schema-items-client.mjs");
+
+  assert.equal(normalizeDockStyle("compact"), "compact");
+  assert.equal(normalizeDockStyle("full"), "full");
+  assert.equal(normalizeDockStyle("invalid"), "full");
+
+  // Clamping keeps dock strictly inside viewport
+  assert.deepEqual(clampDockPos(-120, -40, 360, 70, 1920, 1080), { x: 6, y: 6 });
+  assert.deepEqual(clampDockPos(2500, 1400, 360, 70, 1920, 1080), { x: 1554, y: 1004 });
+  assert.deepEqual(clampDockPos(500, 300, 360, 70, 1920, 1080), { x: 500, y: 300 });
+
+  // Popover flips upward near bottom and right-aligns near right edge
+  assert.deepEqual(computePopoverPlacement({ left: 20, top: 20, right: 380, bottom: 90 }, 1920, 1080), { flipUp: false, alignRight: false });
+  assert.deepEqual(computePopoverPlacement({ left: 1580, top: 960, right: 1900, bottom: 1030 }, 1920, 1080), { flipUp: true, alignRight: true });
+
+  // Render full vs compact vs collapsed with drag/mode/reset controls
+  const model = {
+    sceneName: "Врата Паутины", scopeLabel: "Мир-Корабль", thumb: "", alertTone: "", isGM: true, hazardBadge: null,
+    auspex: { faIcon: "fa-sun", iconTone: "#ffd98a", top: "+18°C", sub: "Завеса 0" },
+    veil: { signed: "0", tier: "calm", shortLabel: "Стабильна" },
+    env: { rowLabel: "Среда", weatherFaIcon: "fa-sun", tempStr: "+18°C", tempTone: "#ffd98a", weatherLabel: "Ясно", gravStr: "1.0g", radActive: false, radLvl: 0, note: "" },
+    night: { terror: 1, terrorTone: "ok", lightLabel: "Ясно" },
+    sceneMeta: { gridText: "2 м", tokenCount: 2, combatActive: false, combatText: "Вне боя" },
+    activeAlerts: [], players: []
+  };
+  const fullHtml = renderDockHTML(model, true, false, "full", true);
+  assert.match(fullHtml, /wh-sd-sculpted/);
+  assert.match(fullHtml, /data-sd-drag-handle="1"/);
+  assert.match(fullHtml, /data-sd-mode-toggle="1"/);
+  assert.match(fullHtml, /data-sd-reset-pos="1"/);
+
+  const compactHtml = renderDockHTML(model, false, false, "compact", false);
+  assert.match(compactHtml, /wh-sd-compact/);
+  assert.match(compactHtml, /wh-sd-cmed-rim/);
+  assert.match(compactHtml, /wh-sd-cwing/);
+  assert.match(compactHtml, /data-sd-drag-handle="1"/);
+  assert.match(compactHtml, /data-sd-mode-toggle="1"/);
+
+  const settingItem = CLIENT_SETTING_ITEMS.find(i => i.key === "sceneDockStyle");
+  assert.ok(settingItem, "CLIENT_SETTING_ITEMS must expose sceneDockStyle");
+  assert.equal(settingItem.kind, "segmented");
+});
+
+test("visual unification: Protectorate uses architectural obsidian-brass surfaces and lazy CSS shares styles/ URL depth", () => {
+  const secCss = read("styles/cog/cog-sector-reliquary.css");
+  const idx = secCss.indexOf("13.7. Консоль Протектората");
+  assert.ok(idx !== -1, "Section 13.7 Protectorate obsidian-brass unification block must exist");
+  const sec137 = secCss.slice(idx);
+
+  for (const selector of [
+    "#wh-sector .sx-prot",
+    "#wh-sector .px-left",
+    "#wh-sector .px-center",
+    "#wh-sector .px-right",
+    "#wh-sector .px-pf-box",
+    "#wh-sector .px-cycle-box",
+    "#wh-sector .px-filter a.on",
+    "#wh-sector .px-world",
+    "#wh-sector .px-world.dim",
+    "#wh-sector .px-w-acts button",
+    "#wh-sector .px-raw",
+    "#wh-sector .px-imp"
+  ]) {
+    assert.ok(sec137.includes(selector), `Section 13.7 must style ${selector}`);
+  }
+  assert.match(sec137, /#wh-sector \.px-filter a\.on\s*\{[^}]*background:\s*var\(--sx-on-bg\)/,
+    "#wh-sector .px-filter a.on must override pale brass background with var(--sx-on-bg)");
+  assert.match(sec137, /#wh-sector \.px-world\s*\{[^}]*border-image:\s*none[^}]*background:\s*linear-gradient\([^}]*var\(--sx-card-0\)/,
+    "#wh-sector .px-world must clear 9-slice border-image and use themed card surface gradient");
+  assert.match(secCss, /html\.wh-theme-imperium:is\([^)]*\.wh-mode-violet[\s\S]{0,600}--sx-card-0:\s*color-mix\(/,
+    "Imperium wh-mode-* token block must elevate --sx-card-0 for dark modes like violet");
+
+  const lazyJs = read("module/helpers/lazy-css.mjs");
+  assert.match(lazyJs, /styles\/lazy-\$\{key\}\.css/, "lazy-css.mjs must load flat styles/lazy-<key>.css");
+  assert.doesNotMatch(lazyJs, /styles\/lazy\/\$\{key\}\.css/, "lazy-css.mjs must not nest lazy bundles under styles/lazy/");
+
+  const buildJs = read("tools/build-release.mjs");
+  assert.match(buildJs, /targetRelPosix:\s*"styles"/, "build-release.mjs must emit lazy CSS at targetRelPosix: 'styles'");
+  assert.doesNotMatch(buildJs, /targetRelPosix:\s*"styles\/lazy"/, "build-release.mjs must not emit lazy CSS at depth 2 (styles/lazy)");
+});
