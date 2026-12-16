@@ -577,11 +577,15 @@ html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) .applicatio
 .whc-term-xp {
   display: inline-flex;
   align-items: center;
+  flex: 0 0 auto !important;
   gap: 4px;
+  width: auto !important;
+  min-width: max-content !important;
   height: 20px;
   min-height: 0;
   margin: 0;
   padding: 0 8px;
+  box-sizing: border-box;
   border-radius: 2px;
   border: 1px solid var(--rt-rim);
   background: linear-gradient(180deg, rgba(232, 202, 130, 0.18), rgba(16, 12, 6, 0.85));
@@ -605,6 +609,7 @@ html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) .applicatio
 .whc-mode-switch {
   display: inline-flex;
   align-items: center;
+  flex: 0 0 auto !important;
   padding: 1px;
   border-radius: 2px;
   border: 1px solid var(--rt-line);
@@ -614,7 +619,8 @@ html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) .applicatio
 .whc-mode-btn {
   height: 18px;
   min-height: 0;
-  width: auto;
+  width: auto !important;
+  flex: 0 0 auto !important;
   margin: 0;
   padding: 0 7px;
   border: 1px solid transparent;
@@ -627,6 +633,7 @@ html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) .applicatio
   letter-spacing: 0.06em;
   text-transform: uppercase;
   line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
   transition: color 0.12s, background 0.12s, border-color 0.12s;
 }
@@ -2143,6 +2150,8 @@ html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) .applicatio
   box-shadow: none !important;
   color: var(--rt-bone) !important;
   font: 600 11.5px/1 var(--wf-label, sans-serif) !important;
+  line-height: 1 !important;
+  box-sizing: border-box;
 }
 .wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes td.apt-char-del-cell {
   flex: none;

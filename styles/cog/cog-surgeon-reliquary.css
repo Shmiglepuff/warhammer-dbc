@@ -763,8 +763,10 @@ html .application.wh-cog.wh-holo.wh-surgeon .window-content input.wh-surg-search
   width: 100% !important;
   height: 30px !important;
   min-height: 30px !important;
-  padding: 2px 28px 2px 28px !important;
-  border: 5px solid transparent !important;
+  padding: 2px 28px !important;
+  line-height: 1.25 !important;
+  box-sizing: border-box !important;
+  border: 1px solid transparent !important;
   border-radius: 0 !important;
   border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 14 20 14 20 fill / 5px 7px stretch !important;
   background: transparent !important;
@@ -1227,8 +1229,10 @@ html .application.wh-cog.wh-holo.wh-surgeon .wh-surg-lbl {
 }
 html .application.wh-cog.wh-holo.wh-surgeon .window-content :is(input.wh-surg-input, textarea.wh-surg-textarea) {
   width: 100% !important;
-  padding: 5px 10px !important;
-  border: 6px solid transparent !important;
+  padding: 7px 12px !important;
+  line-height: 1.3 !important;
+  box-sizing: border-box !important;
+  border: 1px solid transparent !important;
   border-radius: 0 !important;
   border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 14 20 14 20 fill / 6px 8px stretch !important;
   background: transparent !important;

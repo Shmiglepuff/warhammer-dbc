@@ -1525,15 +1525,15 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .bcx-ro-
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content :where(
   input[type="text"], input[type="number"], input:not([type]), input[type="search"], textarea
 ):where(:not(.cg-name, .char-debuff-input, .char-pf-input, .dx-name, .dx-portfolio, .dp-name)) {
-  border: 4px solid transparent !important;
+  border: 1px solid transparent !important;
   border-radius: 0 !important;
   border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 fill / 4px 6px stretch !important;
   background: transparent !important;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.65) !important;
   color: var(--cs-ink-hi) !important;
   font-family: var(--cs-f-ui) !important;
-  padding: 0 6px 3px !important;
-  line-height: 1 !important;
+  padding: 3px 8px !important;
+  line-height: 1.25 !important;
   box-sizing: border-box !important;
 }
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content .nlt-title input {
@@ -1562,21 +1562,23 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content select {
   -webkit-appearance: none !important;
           appearance: none !important;
-  border: 4px solid transparent !important;
+  border: 1px solid transparent !important;
   border-radius: 0 !important;
   border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 / 4px 6px stretch !important;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.65) !important;
   color: var(--cs-ink-hi) !important;
   font-family: var(--cs-f-ui) !important;
-  line-height: 1.2 !important;
+  height: auto !important;
+  min-height: 26px !important;
+  line-height: 1.25 !important;
   box-sizing: border-box !important;
-  padding: 0 24px 2px 7px !important;
+  padding: 3px 26px 3px 9px !important;
   background-color: var(--cs-bg-0) !important;
   background-image:
     var(--cs-chevron-url),
     linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-1) 92%, var(--cs-bg-0)), var(--cs-bg-0)) !important;
   background-repeat: no-repeat, no-repeat !important;
-  background-position: right 7px center, center !important;
+  background-position: right 9px center, center !important;
   background-size: 9px 6px, 100% 100% !important;
   cursor: pointer;
 }
@@ -1588,12 +1590,12 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content :is(
   .char-table-edit, .skills-advance-table, .items-table, .gear-table, .wpx-ammo, .cbx-pa-trance-wrap, .xp-table
 ) :is(input, select) {
-  border-width: 3px 5px !important;
+  border-width: 1px !important;
   border-image-width: 3px 5px !important;
   height: 24px !important;
   min-height: 22px !important;
-  line-height: 1 !important;
-  padding: 0 5px 2px !important;
+  line-height: 1.15 !important;
+  padding: 0 7px !important;
 }
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content :is(
   .char-table-edit, .skills-advance-table, .items-table, .gear-table, .wpx-ammo, .cbx-pa-trance-wrap, .xp-table
@@ -1603,7 +1605,7 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content :is(
   .char-table-edit, .skills-advance-table, .items-table, .gear-table, .wpx-ammo, .cbx-pa-trance-wrap
 ) select {
-  padding-right: 18px !important;
+  padding-right: 20px !important;
 }
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content textarea {
   padding: 6px 8px !important;
@@ -1618,10 +1620,11 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-ski
   background: transparent !important;
 }
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-skill-search input.stx-skill-q {
-  border-width: 3px 5px !important;
+  border-width: 1px !important;
   border-image-width: 3px 5px !important;
   height: 22px !important;
-  padding: 0 6px !important;
+  line-height: 1.15 !important;
+  padding: 0 8px !important;
   font-size: 11px !important;
 }
 
@@ -2573,9 +2576,11 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx2 .a
   gap: 3px !important;
 }
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx2 .abx-search input.abx-q {
-  border-width: 3px 5px !important;
+  border-width: 1px !important;
   border-image-width: 3px 5px !important;
   height: 24px !important;
+  line-height: 1.15 !important;
+  padding: 0 8px !important;
 }
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx2 .abx-list {
   padding: 4px 2px 6px !important;

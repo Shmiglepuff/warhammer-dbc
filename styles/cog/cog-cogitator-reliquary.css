@@ -1582,6 +1582,8 @@ html .application.wh-cogterm .cge-studio input[type="number"],
 html .application.wh-cogterm .cge-studio select {
   height: 30px;
   padding: 2px 9px;
+  line-height: 1.25;
+  box-sizing: border-box;
   border: 1px solid color-mix(in srgb, var(--cs-rim) 48%, #000) !important;
   border-radius: 2px !important;
   background-color: color-mix(in srgb, var(--cs-bg-0) 92%, #000) !important;

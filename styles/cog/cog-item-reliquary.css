@@ -1036,8 +1036,10 @@ html .application.wh-cog.wh-holo.item .ix-reliq img.item-img.is-wpn-model {
 /* Гравированное название предмета */
 html .application.wh-cog.wh-holo.item .ix-head input.ix-name.item-name-input {
   height: 36px !important;
-  padding: 2px 10px !important;
-  border: 5px solid transparent !important;
+  padding: 2px 12px !important;
+  line-height: 1.2 !important;
+  box-sizing: border-box !important;
+  border: 1px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp")) !important;
   border-image-slice: 40 50 40 50 fill !important;
@@ -1310,9 +1312,12 @@ html .application.wh-cog.wh-holo.item .ix .weapon-props-head .wr-label {
 
 /* ── 5. Поля ввода и текстовые области (9-slice лотки --rt-chat-well-url; :where не давит частные чипы/плитки) ── */
 html .application.wh-cog.wh-holo.item .ix :where(input[type="text"], input[type="number"], input[type="search"], textarea):where(:not(.ix-name)) {
+  height: auto !important;
   min-height: 28px !important;
-  padding: 2px 8px !important;
-  border: 5px solid transparent !important;
+  padding: 4px 10px !important;
+  line-height: 1.25 !important;
+  box-sizing: border-box !important;
+  border: 1px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp")) !important;
   border-image-slice: 40 50 40 50 fill !important;
@@ -1343,6 +1348,8 @@ html .application.wh-cog.wh-holo.item .ix select {
   height: 28px !important;
   min-height: 28px !important;
   padding: 2px 24px 2px 8px !important;
+  line-height: 1.25 !important;
+  box-sizing: border-box !important;
   border: 1px solid color-mix(in srgb, var(--cs-rim) 56%, #000) !important;
   border-radius: 2px !important;
   border-image: none !important;

@@ -221,10 +221,14 @@ html.wh-theme-haemonculi .application.warhammer-dbc .window-content { font-famil
 html.wh-fz-1 :is(.application, .app.window-app):is(.warhammer-dbc, .wh-cog) { --wfz: 1.5px; --wfz2: 1px; }
 html.wh-fz-2 :is(.application, .app.window-app):is(.warhammer-dbc, .wh-cog) { --wfz: 2.5px; --wfz2: 2px; }
 
-/* ── Текст по теме: <span class="wt-i">…</span><span class="wt-c">…</span><span class="wt-n">…</span> ── */
-.wt-c, .wt-n { display: none; }
-html.wh-theme-chaos .wt-i, html.wh-theme-night .wt-i { display: none; }
-html.wh-theme-chaos .wt-c, html.wh-theme-night .wt-n { display: inline; }
+/* ── Текст по теме: <span class="wt-i">…</span><span class="wt-c">…</span><span class="wt-n">…</span><span class="wt-a">…</span><span class="wt-d">…</span><span class="wt-h">…</span> ── */
+.wt-c, .wt-n, .wt-a, .wt-d, .wt-h { display: none; }
+html:is(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) .wt-i { display: none; }
+html.wh-theme-chaos .wt-c,
+html.wh-theme-night .wt-n,
+html.wh-theme-aeldari .wt-a,
+html.wh-theme-drukhari .wt-d,
+html.wh-theme-haemonculi .wt-h { display: inline; }
 
 /* ── Знак темы для водяных знаков и печатей ── */
 html {

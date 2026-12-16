@@ -1410,8 +1410,10 @@
 .hk-field.wide { grid-column: 1 / -1; }
 .hk-field input[type="text"],
 .hk-field input[type="number"] {
-  padding: 5px 9px;
-  border: 5px solid transparent;
+  padding: 6px 11px;
+  line-height: 1.25;
+  box-sizing: border-box;
+  border: 1px solid transparent;
   border-radius: 0;
   border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
   border-image-slice: 40 50 40 50 fill;

@@ -175,6 +175,20 @@ function kitHtml(state) {
     ${missing ? `<div class="bf-warn"><i class="fa-solid fa-triangle-exclamation"></i> Не найдено в компендиумах: ${missing}. Такие предметы не попадут на лист.</div>` : ""}`;
 }
 
+export function subfactionHintText(entry) {
+  const faction = String(entry?.faction || "").trim();
+  const hasGeneSeed = /^(Космодесант|Космодесант Хаоса|Нурглиты)$/i.test(faction)
+    || (entry?.variants || []).some(v => Boolean(v?.system?.geneSeed?.legion)
+      || (v?.items || []).some(i => /gene-?seed|геносем/i.test(i?.name || "")));
+  if (hasGeneSeed) return "Определяет культуру, геносемя и модификаторы.";
+  if (faction === "Друкхари") return "Определяет кабал, культ или ковен, доктрину и модификаторы.";
+  if (faction === "Аэльдари") return "Определяет мир-корабль, традиции и модификаторы.";
+  if (faction === "Корсары Аэльдари") return "Определяет корсарскую банду, доктрину и модификаторы.";
+  if (faction === "Тираниды") return "Определяет флот-улей, адаптации и модификаторы.";
+  if (faction === "Культ Генокрадов") return "Определяет культ, доктрину и модификаторы.";
+  return "Определяет подфракцию, доктрину и модификаторы.";
+}
+
 function variantPicker(state) {
   const entry = selectedEntry(state);
   if (!entry?.template) return "";
@@ -188,7 +202,7 @@ function variantPicker(state) {
   const opts = [...groups.entries()].map(([g, list]) => `<optgroup label="${esc(g)}">${list.map(v =>
     `<option value="${esc(v.id)}" ${v.id === cur.id ? "selected" : ""}>${esc(v.variantLabel)}</option>`).join("")}</optgroup>`).join("");
   return `<label class="bf-variant"><span><i class="fa-solid fa-flag"></i> Подфракция</span><select data-variant>${opts}</select>
-    <small>Определяет культуру, геносемя и модификаторы. Всего: ${entry.variants.length}.</small></label>`;
+    <small>${esc(subfactionHintText(entry))} Всего: ${entry.variants.length}.</small></label>`;
 }
 
 function createBar(state) {

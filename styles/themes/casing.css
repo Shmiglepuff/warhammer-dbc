@@ -5,15 +5,20 @@
    CSS. Анимации — только opacity/transform, гаснут при wh-anim-off.
    ═══════════════════════════════════════════════════════════════════════ */
 
-/* ── Текст ленты по теме (decorateCogFrame выводит три варианта) ── */
+/* ── Текст ленты по теме (decorateCogFrame выводит тематические варианты) ── */
 .application.wh-cog.wh-cog .whc-litany[data-t]:not([data-t="imperium"]),
 .application.wh-cog.wh-cog .whc-cant[data-t]:not([data-t="imperium"]) { display: none; }
-html.wh-theme-chaos .application.wh-cog.wh-cog :is(.whc-litany, .whc-cant)[data-t="imperium"],
-html.wh-theme-night .application.wh-cog.wh-cog :is(.whc-litany, .whc-cant)[data-t="imperium"] { display: none; }
+html:is(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) .application.wh-cog.wh-cog :is(.whc-litany, .whc-cant)[data-t="imperium"] { display: none; }
 html.wh-theme-chaos .application.wh-cog.wh-cog .whc-litany[data-t="chaos"],
-html.wh-theme-night .application.wh-cog.wh-cog .whc-litany[data-t="night"] { display: inline; }
+html.wh-theme-night .application.wh-cog.wh-cog .whc-litany[data-t="night"],
+html.wh-theme-aeldari .application.wh-cog.wh-cog .whc-litany[data-t="aeldari"],
+html.wh-theme-drukhari .application.wh-cog.wh-cog .whc-litany[data-t="drukhari"],
+html.wh-theme-haemonculi .application.wh-cog.wh-cog .whc-litany[data-t="haemonculi"] { display: inline; }
 html.wh-theme-chaos .application.wh-cog.wh-cog .whc-cant[data-t="chaos"],
-html.wh-theme-night .application.wh-cog.wh-cog .whc-cant[data-t="night"] { display: block; }
+html.wh-theme-night .application.wh-cog.wh-cog .whc-cant[data-t="night"],
+html.wh-theme-aeldari .application.wh-cog.wh-cog .whc-cant[data-t="aeldari"],
+html.wh-theme-drukhari .application.wh-cog.wh-cog .whc-cant[data-t="drukhari"],
+html.wh-theme-haemonculi .application.wh-cog.wh-cog .whc-cant[data-t="haemonculi"] { display: block; }
 
 /* ════════════════════════════ СКВЕРНА ════════════════════════════ */
 /* Медальон: восьмиконечная звезда из чёрной бронзы на двух цепях */

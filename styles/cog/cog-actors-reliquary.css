@@ -198,9 +198,12 @@ html .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prin
 
 /* Общие <select> с тематическим шевроном var(--cs-chevron-url) для всех 5 чарлистов */
 html body .application.wh-cog.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) .window-content select {
-  min-height: 26px !important;
-  padding: 2px 24px 2px 8px !important;
-  border: 4px solid transparent !important;
+  height: auto !important;
+  min-height: 28px !important;
+  line-height: 1.25 !important;
+  box-sizing: border-box !important;
+  padding: 3px 26px 3px 10px !important;
+  border: 1px solid transparent !important;
   border-radius: 0 !important;
   border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 / 4px 6px stretch !important;
   background-color: var(--cs-bg-0) !important;
@@ -208,7 +211,7 @@ html body .application.wh-cog.wh-cog:is(.vehicle, .star-system, .horde, .daemon,
     var(--cs-chevron-url),
     linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-1) 92%, var(--cs-bg-0)), var(--cs-bg-0)) !important;
   background-repeat: no-repeat, no-repeat !important;
-  background-position: right 7px center, center !important;
+  background-position: right 10px center, center !important;
   background-size: 9px 6px, 100% 100% !important;
   -webkit-appearance: none !important;
           appearance: none !important;
@@ -429,9 +432,12 @@ html .application.wh-cog:is(.vehicle, .star-system) .shx-idgrid label > span {
   opacity: 0.85;
 }
 html .application.wh-cog:is(.vehicle, .star-system) .shx-idgrid input {
-  min-height: 26px !important;
-  padding: 2px 8px !important;
-  border: 5px solid transparent !important;
+  height: auto !important;
+  min-height: 28px !important;
+  padding: 4px 10px !important;
+  line-height: 1.25 !important;
+  box-sizing: border-box !important;
+  border: 1px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-well-url) !important;
   border-image-slice: 40 50 40 50 fill !important;
@@ -535,12 +541,15 @@ html .application.wh-cog:is(.vehicle, .star-system) .shx-ph i { color: var(--cs-
 
 /* Поля и кованые кнопки внутри техники / звёздной системы (включая <a class="shx-hbtn">!) */
 html .application.wh-cog:is(.vehicle, .star-system) .sheet-body :is(input[type="text"], input[type="number"], textarea) {
-  border: 5px solid transparent !important;
+  border: 1px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-well-url) !important;
   border-image-slice: 40 50 40 50 fill !important;
   border-image-width: 5px 7px !important;
   border-image-repeat: stretch !important;
+  padding: 4px 10px !important;
+  line-height: 1.25 !important;
+  box-sizing: border-box !important;
   background: transparent !important;
   color: var(--cs-ink-hi) !important;
   font-family: var(--cs-f-ui) !important;
@@ -821,12 +830,15 @@ html .application.wh-cog.horde input.hx-name {
   text-shadow: 0 2px 6px #000 !important;
 }
 html .application.wh-cog.horde .hx-sub input {
-  border: 4px solid transparent !important;
+  border: 1px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-well-url) !important;
   border-image-slice: 40 50 40 50 fill !important;
   border-image-width: 4px 6px !important;
   border-image-repeat: stretch !important;
+  padding: 4px 10px !important;
+  line-height: 1.25 !important;
+  box-sizing: border-box !important;
   background: transparent !important;
   color: var(--cs-ink-hi) !important;
 }
@@ -949,9 +961,12 @@ html .application.wh-cog.horde .hx-empty {
   color: var(--cs-muted) !important;
 }
 html .application.wh-cog.horde :is(.hx-tile-in input, .hx-def-grid input) {
-  border: 4px solid transparent !important;
+  border: 1px solid transparent !important;
   border-radius: 0 !important;
   border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 fill / 4px 6px stretch !important;
+  padding: 4px 10px !important;
+  line-height: 1.25 !important;
+  box-sizing: border-box !important;
   background: transparent !important;
   font-family: var(--cs-f-num) !important;
   color: var(--cs-ink-hi) !important;

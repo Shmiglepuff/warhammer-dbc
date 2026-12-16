@@ -5,6 +5,13 @@
 const _loaded = new Map();
 let _lazyMode = null;
 
+/**
+ * Бандлы, чьи исходные файлы подключаются ДО `themes.css` / `cogitator-hardware.css` / `*-reliquary.css`
+ * в `styles/warhammer-dbc.css`. В релизной сборке вставляются ПЕРЕД core-бандлом, чтобы порядок каскада
+ * полностью совпадал с dev-режимом и не затирал тематические/аппаратные правила.
+ */
+export const PRE_CORE_BUNDLES = new Set(["chargen", "veil", "vehicle", "bestiary", "battle-hq"]);
+
 function isLazyCssActive() {
   if (typeof document === "undefined" || typeof getComputedStyle !== "function") return false;
   if (_lazyMode === true) return true;
@@ -61,7 +68,8 @@ export function ensureStyle(bundleName) {
       done(false);
     }, { once: true });
     const coreLink = document.head?.querySelector?.('link[href*="styles/warhammer-dbc.css"]');
-    if (coreLink?.nextSibling) coreLink.parentNode.insertBefore(link, coreLink.nextSibling);
+    if (coreLink && PRE_CORE_BUNDLES.has(key)) coreLink.parentNode.insertBefore(link, coreLink);
+    else if (coreLink?.nextSibling) coreLink.parentNode.insertBefore(link, coreLink.nextSibling);
     else (document.head || document.documentElement).appendChild(link);
     queueMicrotask(() => {
       if (!settled && link.sheet) done(true);

@@ -294,9 +294,11 @@ html .application.wh-cwx.wh-cog.wh-holo .cwx-fat {
 html .application.wh-cwx.wh-cog.wh-holo input.cwx-title,
 html .application.wh-cwx.wh-cog.wh-holo .cwx-inline input[type="number"],
 html .application.wh-cwx.wh-cog.wh-holo .cwx-stepper input[type="number"] {
-  border: 4px solid transparent !important;
+  border: 1px solid transparent !important;
   border-radius: 0 !important;
   border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 fill / 4px 6px stretch !important;
+  line-height: 1.25 !important;
+  box-sizing: border-box !important;
   background: transparent !important;
   box-shadow: none !important;
   color: var(--cs-ink-hi) !important;
@@ -331,9 +333,12 @@ html .application.wh-cwx.wh-cog.wh-holo input.cwx-title::placeholder {
 
 /* Шеврон у <select> поверх утопленного кованого лотка (border-image БЕЗ fill, чтобы не перекрывал стрелку!) */
 html .application.wh-cwx.wh-cog.wh-holo .window-content select {
+  height: auto !important;
   min-height: 32px !important;
-  padding: 2px 26px 2px 10px !important;
-  border: 4px solid transparent !important;
+  line-height: 1.25 !important;
+  box-sizing: border-box !important;
+  padding: 4px 28px 4px 11px !important;
+  border: 1px solid transparent !important;
   border-radius: 0 !important;
   border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 / 4px 6px stretch !important;
   background-color: var(--cs-bg-0) !important;
@@ -341,7 +346,7 @@ html .application.wh-cwx.wh-cog.wh-holo .window-content select {
     var(--cs-chevron-url, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23e8ca82' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")),
     linear-gradient(180deg, var(--cs-bg-0), var(--cs-well, var(--cs-bg-1))) !important;
   background-repeat: no-repeat, no-repeat !important;
-  background-position: right 8px center, center !important;
+  background-position: right 10px center, center !important;
   background-size: 9px 6px, 100% 100% !important;
   -webkit-appearance: none !important;
           appearance: none !important;

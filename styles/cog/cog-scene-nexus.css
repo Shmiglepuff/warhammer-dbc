@@ -576,8 +576,10 @@ html :is(.window-app, .application).wh-scene-nexus > .window-content {
 html :is(.app, .application).wh-scene-nexus .window-content .wh-nx-add select,
 .wh-scene-nexus .wh-nx-add select {
   height: 34px !important;
-  padding: 0 26px 0 10px !important;
-  border: 7px solid transparent !important;
+  line-height: 1.25 !important;
+  box-sizing: border-box !important;
+  padding: 0 30px 0 13px !important;
+  border: 1px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp")) !important;
   border-image-slice: 40 50 40 50 !important;
@@ -588,10 +590,10 @@ html :is(.app, .application).wh-scene-nexus .window-content .wh-nx-add select,
     var(--cs-chevron-url, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23e8ca82' d='M1.2 1.2L6 6.2l4.8-5z'/%3E%3C/svg%3E")),
     linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-1, var(--nx-shell-1)) 92%, var(--cs-bg-0, #060908)), var(--cs-bg-0, var(--nx-shell-0))) !important;
   background-repeat: no-repeat, no-repeat !important;
-  background-position: right 8px center, center !important;
+  background-position: right 13px center, center !important;
   background-size: 9px 6px, 100% 100% !important;
   color: var(--nx-title) !important;
-  font: 400 12px/1.2 var(--nx-f-body) !important;
+  font: 400 12px/1.25 var(--nx-f-body) !important;
 }
 .wh-scene-nexus .wh-nx-add option,
 .wh-scene-nexus .wh-nx-add optgroup {

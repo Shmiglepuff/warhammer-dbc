@@ -338,3 +338,66 @@ test("visual unification: Protectorate uses architectural obsidian-brass surface
   assert.match(buildJs, /targetRelPosix:\s*"styles"/, "build-release.mjs must emit lazy CSS at targetRelPosix: 'styles'");
   assert.doesNotMatch(buildJs, /targetRelPosix:\s*"styles\/lazy"/, "build-release.mjs must not emit lazy CSS at depth 2 (styles/lazy)");
 });
+
+test("release cascade, select/input clipping, terminal bar, xenos litanies & bestiary lore invariants hold", async () => {
+  const { PRE_CORE_BUNDLES } = await import("../module/helpers/lazy-css.mjs");
+  for (const key of ["chargen", "veil", "vehicle", "bestiary", "battle-hq"]) {
+    assert.ok(PRE_CORE_BUNDLES.has(key), `PRE_CORE_BUNDLES must include ${key} so release matches dev CSS cascade order`);
+  }
+  const lazyJs = read("module/helpers/lazy-css.mjs");
+  assert.match(lazyJs, /if\s*\(\s*coreLink\s*&&\s*PRE_CORE_BUNDLES\.has\(key\)\s*\)\s*coreLink\.parentNode\.insertBefore\(link,\s*coreLink\)/,
+    "lazy-css.mjs must insert PRE_CORE_BUNDLES before coreLink");
+
+  const cgCss = read("styles/cog/cog-chargen.css");
+  assert.match(cgCss, /\.wh-cgn\.wh-cog\.wh-holo\s+\.cg-root\s*\{[\s\S]{0,900}grid-template-columns:\s*224px\s+minmax\(0,\s*1fr\)\s+224px/,
+    "cog-chargen.css must keep 3-column layout matching .cg-rail/.cg-main/.cg-telem");
+
+  // Single-line <select> and search <input> with border-image must use border: 1px solid transparent + explicit line-height
+  for (const [rel, needle] of [
+    ["styles/cog/cog-dialogs-rt.css", ".window-content select {"],
+    ["styles/cog/cog-scene-nexus.css", ".wh-nx-add select {"],
+    ["styles/cog/cog-actors-reliquary.css", ".window-content select {"],
+    ["styles/cog/cog-craft-reliquary.css", ".window-content select {"],
+    ["styles/cog/cog-sheet-reliquary.css", ".window-content select {"]
+  ]) {
+    const css = read(rel);
+    const idx = css.indexOf(needle);
+    assert.ok(idx !== -1, `${rel} must contain ${needle}`);
+    const block = css.slice(idx, idx + 1100);
+    assert.match(block, /border:\s*1px\s+solid\s+transparent\s*!important/, `${rel} ${needle} must not use thick border that clips text`);
+    assert.match(block, /line-height:\s*1\.[123]/, `${rel} ${needle} must explicitly override Foundry line-height`);
+  }
+
+  const hwCss = read("styles/themes/cogitator-hardware.css");
+  assert.match(hwCss, /\.whc-term-xp\s*\{[^}]*flex:\s*0\s+0\s+auto\s*!important[\s\S]{0,120}width:\s*auto\s*!important/,
+    "cogitator-hardware.css must prevent Foundry button width/flex from crushing .whc-term-xp");
+
+  const appsCss = read("styles/cog/cog-apps-reliquary.css");
+  assert.match(appsCss, />\s*\.whc-casing\s+\.whc-footer\s*\{[^}]*bottom:\s*-10px/,
+    "cog-apps-reliquary.css must position .whc-footer inside the 12px bottom Reliquary frame");
+  assert.match(appsCss, />\s*\.whc-term-bar\s*\{/, "cog-apps-reliquary.css must style .whc-term-bar for app windows");
+
+  // Aeldari, Drukhari & Haemonculi litanies and sheet header labels
+  const chromeJs = read("module/sheets/v2/cog-chrome.mjs");
+  const casingCss = read("styles/themes/casing.css");
+  const headerHbs = read("templates/actor/parts/header.hbs");
+  const themesCss = read("styles/themes/themes.css");
+  for (const t of ["aeldari", "drukhari", "haemonculi"]) {
+    assert.ok(chromeJs.includes(`data-t="${t}"`), `cog-chrome.mjs must emit data-t="${t}" litany/cant`);
+    assert.ok(casingCss.includes(`data-t="${t}"`), `casing.css must toggle data-t="${t}"`);
+  }
+  for (const cls of ["wt-a", "wt-d", "wt-h"]) {
+    assert.ok(headerHbs.includes(cls), `header.hbs must include .${cls} theme label`);
+    assert.ok(themesCss.includes(`.${cls}`), `themes.css must toggle .${cls}`);
+  }
+
+  // Bestiary subfaction hint must never mention геносемя for Xenos
+  const { subfactionHintText } = await import("../module/apps/bestiary/view-catalog.mjs");
+  assert.doesNotMatch(subfactionHintText({ faction: "Друкхари", variants: [{}] }), /геносем/i);
+  assert.doesNotMatch(subfactionHintText({ faction: "Аэльдари", variants: [{}] }), /геносем/i);
+  assert.doesNotMatch(subfactionHintText({ faction: "Корсары Аэльдари", variants: [{}] }), /геносем/i);
+  assert.doesNotMatch(subfactionHintText({ faction: "Тираниды", variants: [{}] }), /геносем/i);
+  assert.doesNotMatch(subfactionHintText({ faction: "Культ Генокрадов", variants: [{}] }), /геносем/i);
+  assert.match(subfactionHintText({ faction: "Космодесант", variants: [{}] }), /геносемя/i);
+  assert.match(subfactionHintText({ faction: "Космодесант Хаоса", variants: [{}] }), /геносемя/i);
+});

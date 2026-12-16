@@ -29,9 +29,13 @@
   min-height: 0;
   min-width: 0;
   display: grid;
-  grid-template-columns: 244px minmax(0, 1fr);
+  grid-template-columns: 224px minmax(0, 1fr) 224px;
   color: var(--ph);
   font-family: var(--fl);
+}
+@media (max-width: 1080px) {
+  .wh-cgn.wh-cog.wh-holo .cg-root { grid-template-columns: 204px minmax(0, 1fr); }
+  .wh-cgn.wh-cog.wh-holo .cg-telem { display: none; }
 }
 
 /* ── Рейка этапов ─────────────────────────────────────────────────────────── */

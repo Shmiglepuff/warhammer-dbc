@@ -310,9 +310,129 @@ html body .application:is(
   box-shadow: none !important;
 }
 
+/* Нижняя строка литании строго внутри 12px нижней рамы и верхняя планка .whc-term-bar в Реликварии */
+html body .application:is(
+  .wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade,
+  .wh-item-picker-dialog, .wh-library-browser-dialog,
+  .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
+  .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
+  .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+) > .whc-casing .whc-footer {
+  left: 14px;
+  right: 28px;
+  bottom: -10px;
+  height: 11px;
+  font-family: var(--cs-f-title);
+  font-size: 8.5px;
+  color: color-mix(in srgb, var(--cs-rim-hi) 76%, transparent);
+}
+html body .application:is(
+  .wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade,
+  .wh-item-picker-dialog, .wh-library-browser-dialog,
+  .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
+  .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
+  .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+) > .whc-casing .whc-led {
+  background: var(--cs-acc);
+  box-shadow: 0 0 6px var(--cs-acc);
+}
+html body .application:is(
+  .wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade,
+  .wh-item-picker-dialog, .wh-library-browser-dialog,
+  .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
+  .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
+  .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+) > .whc-term-bar {
+  margin: 0 !important;
+  padding: 3px 10px !important;
+  border-left: none !important;
+  border-right: none !important;
+  border-bottom: 1px solid var(--cs-line) !important;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--cs-acc) 10%, transparent), transparent 44%, color-mix(in srgb, var(--cs-rim) 8%, transparent)),
+    var(--cs-bg-0) !important;
+  font-family: var(--cs-f-num) !important;
+  font-size: 10px !important;
+  letter-spacing: 0.06em !important;
+  color: var(--cs-ink) !important;
+}
+html body .application:is(
+  .wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade,
+  .wh-item-picker-dialog, .wh-library-browser-dialog,
+  .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
+  .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
+  .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+) > .whc-term-bar .whc-term-pill,
+html body .application:is(
+  .wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade,
+  .wh-item-picker-dialog, .wh-library-browser-dialog,
+  .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
+  .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
+  .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+) > .whc-term-bar .whc-term-xp {
+  width: auto !important;
+  min-width: max-content !important;
+  flex: 0 0 auto !important;
+  height: auto !important;
+  min-height: 20px !important;
+  padding: 1px 8px !important;
+  border: 1px solid color-mix(in srgb, var(--cs-rim) 56%, #000) !important;
+  border-radius: 2px !important;
+  background: color-mix(in srgb, var(--cs-bg-1) 82%, transparent) !important;
+  font-family: var(--cs-f-num) !important;
+  white-space: nowrap !important;
+}
+html body .application:is(
+  .wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade,
+  .wh-item-picker-dialog, .wh-library-browser-dialog,
+  .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
+  .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
+  .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+) > .whc-term-bar .whc-mode-switch {
+  border: 1px solid color-mix(in srgb, var(--cs-rim) 44%, #000) !important;
+  background: color-mix(in srgb, var(--cs-bg-0) 90%, transparent) !important;
+  padding: 1px 2px !important;
+}
+html body .application:is(
+  .wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade,
+  .wh-item-picker-dialog, .wh-library-browser-dialog,
+  .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
+  .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
+  .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+) > .whc-term-bar .whc-mode-btn {
+  width: auto !important;
+  flex: 0 0 auto !important;
+  font-family: var(--cs-f-ui) !important;
+  font-weight: 600 !important;
+  border: none !important;
+  color: var(--cs-muted) !important;
+  background: transparent !important;
+}
+html body .application:is(
+  .wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade,
+  .wh-item-picker-dialog, .wh-library-browser-dialog,
+  .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
+  .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-rel-graph, .wh-scene-nexus,
+  .wh-surgeon, .wh-theme-menu, .wh-settings-hub, .wh-changelog-app, .wh-nl-guide, .wda-window,
+  .wh-hack-app, .wh-hack-hub, .wh-gmc-app
+) > .whc-term-bar .whc-mode-btn.is-on {
+  background: color-mix(in srgb, var(--cs-acc) 24%, rgba(0, 0, 0, 0.7)) !important;
+  color: var(--cs-ink-hi) !important;
+}
+
 /* Выпадающие списки с видимой тематической стрелкой во всех окнах */
 html .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade, .wh-item-picker-dialog, .wh-library-browser-dialog, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-scene-nexus, .wh-rel-graph, .wh-settings-hub, .wh-changelog-app, .wda-window, .wh-nl-guide, .wh-theme-menu, .wh-hack-app, .wh-hack-hub, .wh-gmc-app) .window-content select {
+  height: auto !important;
   min-height: 28px !important;
+  line-height: 1.25 !important;
+  box-sizing: border-box !important;
   padding: 2px 24px 2px 8px !important;
   border: 1px solid color-mix(in srgb, var(--cs-rim) 56%, #000) !important;
   border-radius: 2px !important;
@@ -332,6 +452,10 @@ html .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .w
 html .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade, .wh-item-picker-dialog, .wh-library-browser-dialog, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-scene-nexus, .wh-rel-graph, .wh-settings-hub, .wh-changelog-app, .wda-window, .wh-nl-guide, .wh-theme-menu, .wh-hack-app, .wh-hack-hub, .wh-gmc-app) .window-content select option {
   background-color: var(--cs-bg-1) !important;
   color: var(--cs-ink-hi) !important;
+}
+:where(.application, .app.window-app, #sidebar) :where(select, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"])) {
+  box-sizing: border-box;
+  line-height: normal;
 }
 
 /* ── 1b. ЕДИНЫЙ 7-ТЕМНЫЙ РЕЛИКВАРИЙ ДЛЯ ОКОН ЯДРА FOUNDRY, SIDEBAR-POPOUT И ESC-МЕНЮ (#menu) ──
@@ -380,6 +504,8 @@ html body :is(.app.window-app, .application:has(> .window-header)):not(:where(
   color: var(--cs-ink-hi, #f6edd6);
   border: 1px solid color-mix(in srgb, var(--cs-rim, #c49c4e) 46%, #000);
   border-radius: 2px;
+  line-height: 1.25;
+  box-sizing: border-box;
   box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.72);
 }
 html body :is(.app.window-app, .application:has(> .window-header)):not(:where(
@@ -916,12 +1042,15 @@ html .application.wh-veil .tr-roll:hover {
   filter: brightness(1.24) drop-shadow(0 0 6px var(--cs-glow));
 }
 html .application.wh-veil :is(input[type="text"], input[type="number"], input[type="search"], textarea) {
-  border: 4px solid transparent !important;
+  border: 1px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-well-url) !important;
   border-image-slice: 40 50 40 50 fill !important;
   border-image-width: 4px 6px !important;
   border-image-repeat: stretch !important;
+  padding: 4px 10px !important;
+  line-height: 1.25 !important;
+  box-sizing: border-box !important;
   background: color-mix(in srgb, var(--cs-bg-0) 82%, transparent) !important;
   color: var(--cs-ink-hi) !important;
 }
@@ -1489,11 +1618,14 @@ html .application.wh-environment .ex-fxbox {
   background: transparent !important;
 }
 html .application.wh-environment :is(input[type="text"], input[type="number"], textarea) {
-  border: 5px solid transparent !important;
+  border: 1px solid transparent !important;
   border-image-source: var(--rt-chat-well-url) !important;
   border-image-slice: 40 50 40 50 fill !important;
   border-image-width: 5px 7px !important;
   border-image-repeat: stretch !important;
+  padding: 4px 10px !important;
+  line-height: 1.25 !important;
+  box-sizing: border-box !important;
   background: transparent !important;
   color: var(--cs-ink-hi) !important;
 }
@@ -1557,11 +1689,14 @@ html .application.wh-bestiary-dialog .bf-tabs button.active {
   filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 6px var(--cs-glow));
 }
 html .application.wh-bestiary-dialog :is(input[type="text"], input[type="search"], input[type="number"]) {
-  border: 4px solid transparent !important;
+  border: 1px solid transparent !important;
   border-image-source: var(--rt-chat-well-url) !important;
   border-image-slice: 40 50 40 50 fill !important;
   border-image-width: 4px 6px !important;
   border-image-repeat: stretch !important;
+  padding: 4px 10px !important;
+  line-height: 1.25 !important;
+  box-sizing: border-box !important;
   background: transparent !important;
   color: var(--cs-ink-hi) !important;
 }
@@ -1805,11 +1940,14 @@ html .application.wh-command-console .cc-risk-btn.on {
   filter: brightness(1.24) drop-shadow(0 0 6px var(--cs-glow));
 }
 html .application:is(.wh-command-console, .wh-battle-hq) :is(input[type="text"], input[type="number"], textarea) {
-  border: 4px solid transparent !important;
+  border: 1px solid transparent !important;
   border-image-source: var(--rt-chat-well-url) !important;
   border-image-slice: 40 50 40 50 fill !important;
   border-image-width: 4px 6px !important;
   border-image-repeat: stretch !important;
+  padding: 4px 10px !important;
+  line-height: 1.25 !important;
+  box-sizing: border-box !important;
   background: transparent !important;
   color: var(--cs-ink-hi) !important;
 }

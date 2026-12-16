@@ -5,6 +5,32 @@ export const GITHUB_RELEASES_URL = "https://github.com/Shmiglepuff/warhammer-dbc
 
 export const CHANGELOG_RELEASES = Object.freeze([
   {
+    version: "0.8.15",
+    date: "2026-12-16",
+    major: false,
+    codename: "Исправление каскада CSS, 3-колоночного Мастера создания, полей ввода, ксено-литаний и Бестиария",
+    summary: "Исправлен порядок загрузки ленивых CSS-бандлов (`PRE_CORE_BUNDLES` до `warhammer-dbc.css`), восстановлена 3-колоночная раскладка Мастера создания персонажа, защита кнопки `XP 0 / 0` и нижняя рамка-корпус для 26 окон; устранено вертикальное обрезание текста в `<select>`, `<input>` и узких 9-slice кнопках в 11 CSS-файлах; добавлены тематические литании, рунические канты и бейджи шапки для Аэльдари, Друкхари и Ковена Гомункулов; исправлена лорная подсказка подфракции в Бестиарии для ксеносов и не-астартес.",
+    sections: [
+      {
+        kind: "fixed",
+        title: "Исправления — Каскад CSS, вёрстка окон и Бестиарий",
+        items: [
+          "**Порядок каскада ленивых CSS и 3-колоночный CharGen (`lazy-css.mjs`, `cog-chargen.css`, `veil/app.mjs`, `dialogs.css`)**: бандлы `chargen`, `veil`, `vehicle`, `bestiary` и `battle-hq` теперь вставляются перед `warhammer-dbc.css`, чтобы не перебивать темы; в `cog-chargen.css` восстановлен 3-колоночный грид `.cg-root` с адаптивным фоллбеком, а в `VeilMystic` добавлен `ensureStyle(\"veil\")`.",
+          "**Строка терминала `.whc-term-xp` и корпус для 26 окон (`cogitator-hardware.css`, `cog-apps-reliquary.css`)**: кнопка `XP 0 / 0` защищена от сжатия (`flex: 0 0 auto !important; width: auto !important`), а нижняя полоса `.whc-casing .whc-footer` и `.whc-term-bar` оформлены для всех 26 прикладных окон.",
+          "**Вертикальное обрезание текста в `<select>`, `<input>` и 9-slice кнопках (11 CSS-файлов)**: толстый `border-width` заменён на `border: 1px solid transparent` с сохранением `border-image-width`, явным `line-height` и скомпенсированным `padding` в диалогах, листах, магазинах, когитаторе, крафте, хирургеоне и консоли ГМа.",
+          "**Подсказка подфракции в Бестиарии (`view-catalog.mjs`)**: функция `subfactionHintText(entry)` больше не упоминает «геносемя» для Друкхари, Аэльдари, Корсаров, Тиранидов и Культов Генокрадов."
+        ]
+      },
+      {
+        kind: "improved",
+        title: "Улучшения — Тематические литании, канты и бейджи ксеносов",
+        items: [
+          "**Литании, глифы и бейджи для Аэльдари, Друкхари и Гомункулов (`cog-chrome.mjs`, `casing.css`, `header.hbs`, `themes.css`)**: в нижней рамке окон (`whc-footer`) и шапках акторов (`.wt-a`, `.wt-d`, `.wt-h`) теперь выводятся фракционные тексты и руны вместо имперских заглушек."
+        ]
+      }
+    ]
+  },
+  {
     version: "0.8.14",
     date: "2026-12-16",
     major: true,

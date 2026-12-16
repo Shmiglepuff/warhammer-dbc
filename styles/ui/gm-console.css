@@ -80,6 +80,8 @@ html body .application.wh-gmc-app.wh-gmc-screen > .window-content {
   height: 28px;
   min-height: 28px !important;
   padding: 0 7px;
+  line-height: 1.25;
+  box-sizing: border-box;
   font-size: calc(11.5px + var(--wfz, 0px));
   font-family: var(--gmc-f-ui);
   background: var(--gmc-well);

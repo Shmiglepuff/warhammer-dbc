@@ -27,7 +27,24 @@ const LITANIES_NIGHT = Object.freeze([
   "— ОТЕЦ ВИДЕЛ ЭТО —", "— ПРАВОСУДИЕ ВОЗДАЁТСЯ КРОВЬЮ —", "— КОГОТЬ ЖДЁТ ПРИКАЗА —"
 ]);
 
+const LITANIES_AELDARI = Object.freeze([
+  "✦ КОНТУР БЕСКОНЕЧНОСТИ ПОМНИТ ✦", "✦ ЗВЕЗДА ИДЕТ ПО ПУТИ ✦", "✦ КАМЕНЬ ДУШ ХРАНИТ ИСКРУ ✦",
+  "✦ ПЛАМЯ АСУРИАНА НЕ ГАСНЕТ ✦", "✦ ПРЯДЬ СУДЬБЫ СПЛЕТЕНА ✦"
+]);
+
+const LITANIES_DRUKHARI = Object.freeze([
+  "❖ КОММОРРА ПЬЁТ ЧУЖУЮ БОЛЬ ❖", "❖ ЖАТВА КЛИНКОВ ПРОДОЛЖАЕТСЯ ❖", "❖ ВОЛЯ КАБАЛА — ЗАКОН ТЕМНОТЫ ❖",
+  "❖ НЕ СЫЩЕТ ПОЩАДЫ НИКТО ❖", "❖ ЭФИР ЖАЖДЕТ НОВОЙ ДОБЫЧИ ❖"
+]);
+
+const LITANIES_HAEMONCULI = Object.freeze([
+  "✠ ПЛОТЬ — ЭТО ЛИШЬ СЫРЬЁ ✠", "✠ КАТАЛОГ КОВЕНА ОБНОВЛЁН ✠", "✠ СМЕРТЬ — ПРИМЕЧАНИЕ НА ПОЛЯХ ✠",
+  "✠ АНАТОМИЯ СТРАДАНИЯ БЕЗУПРЕЧНА ✠", "✠ ИХОРОМ СШИТЫ НИТИ ЖИЗНИ ✠"
+]);
+
 const RUNES = "ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ✶";
+const ELDAR_GLYPHS = "◇◈✧✦⋆❖◈◇";
+const HAEM_GLYPHS = "✠×÷†‡·•";
 
 const pickOf = (arr, seed) => arr[seed % arr.length];
 
@@ -45,13 +62,15 @@ export function binaryCant(seed, len = 96) {
 /** Случайная литания для нового окна. */
 export const randomLitany = () => LITANIES[Math.floor(Math.random() * LITANIES.length)];
 
-/** Рунная лента (Скверна) и «вокс-пеленг» (Нострамо) — детерминированно от seed. */
+/** Рунная/глифическая лента тем («chaos», «night», «aeldari», «drukhari», «haemonculi») — детерминированно от seed. */
 export function themedCant(seed, kind, len = 40) {
   let x = (seed * 7919 + 104729) % 233280, out = "";
   for (let i = 0; i < len; i++) {
     x = (x * 9301 + 49297) % 233280;
     const r = x / 233280;
     if (kind === "chaos") out += RUNES[Math.floor(r * RUNES.length)];
+    else if (kind === "aeldari" || kind === "drukhari") out += ELDAR_GLYPHS[Math.floor(r * ELDAR_GLYPHS.length)];
+    else if (kind === "haemonculi") out += HAEM_GLYPHS[Math.floor(r * HAEM_GLYPHS.length)];
     else out += r < 0.45 ? "·" : r < 0.75 ? "–" : r < 0.9 ? "—" : " ";
   }
   return out;
@@ -72,8 +91,8 @@ export function decorateCogFrame(el, litany = randomLitany(), seed = Math.floor(
     <i class="whc-gland l" aria-hidden="true"></i><i class="whc-gland r" aria-hidden="true"></i>
     <i class="whc-rivet tl"></i><i class="whc-rivet tr"></i><i class="whc-rivet bl"></i><i class="whc-rivet br"></i>
     <div class="whc-footer" aria-hidden="true">
-      <span class="whc-led"></span><span class="whc-litany" data-t="imperium">${litany}</span><span class="whc-litany" data-t="chaos">${pickOf(LITANIES_CHAOS, seed)}</span><span class="whc-litany" data-t="night">${pickOf(LITANIES_NIGHT, seed)}</span>
-      <span class="whc-cant" data-t="imperium">${binaryCant(seed, 48)}</span><span class="whc-cant" data-t="chaos">${themedCant(seed, "chaos")}</span><span class="whc-cant" data-t="night">${themedCant(seed, "night", 56)}</span>
+      <span class="whc-led"></span><span class="whc-litany" data-t="imperium">${litany}</span><span class="whc-litany" data-t="chaos">${pickOf(LITANIES_CHAOS, seed)}</span><span class="whc-litany" data-t="night">${pickOf(LITANIES_NIGHT, seed)}</span><span class="whc-litany" data-t="aeldari">${pickOf(LITANIES_AELDARI, seed)}</span><span class="whc-litany" data-t="drukhari">${pickOf(LITANIES_DRUKHARI, seed)}</span><span class="whc-litany" data-t="haemonculi">${pickOf(LITANIES_HAEMONCULI, seed)}</span>
+      <span class="whc-cant" data-t="imperium">${binaryCant(seed, 48)}</span><span class="whc-cant" data-t="chaos">${themedCant(seed, "chaos")}</span><span class="whc-cant" data-t="night">${themedCant(seed, "night", 56)}</span><span class="whc-cant" data-t="aeldari">${themedCant(seed, "aeldari", 44)}</span><span class="whc-cant" data-t="drukhari">${themedCant(seed, "drukhari", 44)}</span><span class="whc-cant" data-t="haemonculi">${themedCant(seed, "haemonculi", 48)}</span>
     </div>`;
   el.appendChild(casing);
   // «Включение экрана» — только при первом открытии; потом перерисовки без вспышки.
