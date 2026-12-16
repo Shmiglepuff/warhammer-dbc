@@ -13,20 +13,28 @@ export const SECTOR_ANIM_DIR = routeUrl("systems/warhammer-dbc/assets/sector/ani
 export const STAR_SUN_ART = routeUrl("systems/warhammer-dbc/assets/rogue-trader/hud-icons/star/star-sun.webp");
 
 export const STAR_ANIM_ART = {
-  yellowDwarf: `${SECTOR_ANIM_DIR}/star-yellow.webp`,
-  orangeDwarf: `${SECTOR_ANIM_DIR}/star-orange.webp`,
-  redDwarf:    `${SECTOR_ANIM_DIR}/star-red.webp`,
-  redGiant:    `${SECTOR_ANIM_DIR}/star-red-giant.webp`,
-  supergiant:  `${SECTOR_ANIM_DIR}/star-supergiant.webp`,
-  blueGiant:   `${SECTOR_ANIM_DIR}/star-blue.webp`,
-  whiteStar:   `${SECTOR_ANIM_DIR}/star-white.webp`,
-  whiteDwarf:  `${SECTOR_ANIM_DIR}/star-white.webp`,
-  neutronStar: `${SECTOR_ANIM_DIR}/star-pulsar.webp`,
-  pulsar:      `${SECTOR_ANIM_DIR}/star-pulsar.webp`,
-  blackHole:   `${SECTOR_ANIM_DIR}/star-blackhole.webp`,
-  flareStar:   `${SECTOR_ANIM_DIR}/star-flare.webp`,
-  protostar:   `${SECTOR_ANIM_DIR}/star-protostar.webp`,
-  variable:    `${SECTOR_ANIM_DIR}/star-yellow.webp`
+  yellowDwarf:   `${SECTOR_ANIM_DIR}/star-yellow.webp`,
+  orangeDwarf:   `${SECTOR_ANIM_DIR}/star-orange.webp`,
+  redDwarf:      `${SECTOR_ANIM_DIR}/star-red.webp`,
+  redGiant:      `${SECTOR_ANIM_DIR}/star-red-giant.webp`,
+  supergiant:    `${SECTOR_ANIM_DIR}/star-supergiant.webp`,
+  blueGiant:     `${SECTOR_ANIM_DIR}/star-blue.webp`,
+  whiteStar:     `${SECTOR_ANIM_DIR}/star-white.webp`,
+  whiteDwarf:    `${SECTOR_ANIM_DIR}/star-white.webp`,
+  neutronStar:   `${SECTOR_ANIM_DIR}/star-pulsar.webp`,
+  pulsar:        `${SECTOR_ANIM_DIR}/star-pulsar.webp`,
+  blackHole:     `${SECTOR_ANIM_DIR}/star-blackhole.webp`,
+  whiteHole:     `${SECTOR_ANIM_DIR}/star-white.webp`,
+  redHole:       `${SECTOR_ANIM_DIR}/star-blackhole.webp`,
+  greenStar:     `${SECTOR_ANIM_DIR}/star-yellow.webp`,
+  violetStar:    `${SECTOR_ANIM_DIR}/star-protostar.webp`,
+  darkStar:      `${SECTOR_ANIM_DIR}/star-blackhole.webp`,
+  magnetar:      `${SECTOR_ANIM_DIR}/star-pulsar.webp`,
+  prismaticStar: `${SECTOR_ANIM_DIR}/star-white.webp`,
+  wolfRayet:     `${SECTOR_ANIM_DIR}/star-blue.webp`,
+  flareStar:     `${SECTOR_ANIM_DIR}/star-flare.webp`,
+  protostar:     `${SECTOR_ANIM_DIR}/star-protostar.webp`,
+  variable:      `${SECTOR_ANIM_DIR}/star-yellow.webp`
 };
 
 export function starAnimUrl(cls = "yellowDwarf") {
@@ -102,9 +110,12 @@ export const MAP_ART = {
 
 export const STAR_SCALE = {
   blueGiant: 1.34, redGiant: 1.36, supergiant: 1.46, whiteStar: 1.12, yellowDwarf: 1.04, orangeDwarf: 0.98, redDwarf: 0.88,
-  whiteDwarf: 0.80, neutronStar: 1.02, pulsar: 1.14, blackHole: 1.24, flareStar: 0.96, protostar: 1.22, variable: 1.02
+  whiteDwarf: 0.80, neutronStar: 1.02, pulsar: 1.14, blackHole: 1.24,
+  whiteHole: 1.30, redHole: 1.34, greenStar: 1.08, violetStar: 1.12, darkStar: 1.06,
+  magnetar: 1.16, prismaticStar: 1.18, wolfRayet: 1.28,
+  flareStar: 0.96, protostar: 1.22, variable: 1.02
 };
-export const STAR_BRIGHT = new Set(["blueGiant", "supergiant", "whiteStar"]);
+export const STAR_BRIGHT = new Set(["blueGiant", "supergiant", "whiteStar", "whiteHole", "prismaticStar", "wolfRayet"]);
 
 const _starCache = new Map();
 const _astroCache = new Map();

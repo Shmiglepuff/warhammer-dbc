@@ -118,7 +118,7 @@ export function eliteRaceMatch(entry, actor) {
     if (race === "ynnari" && YNNARI_CROSS_BRANCH_LABELS.has(matchedKey)) return true;
     const keys = ELITE_RACE_MAP[matchedKey];
     return keys.includes(race) || keys.includes(sub);
-  });
+  }) || (sys.harlequinMasque === "shatteredMirage" && /^(?:Ведьма|Суккуб|Укротитель|Кровавая Невеста|Кровавый Танцор|Геллион|Ривер)$/i.test(String(entry?.name || "").trim()));
 }
 
 /**
@@ -279,6 +279,23 @@ export function calcEliteXpCost(entry, actor, { slotIndex = null, freezeSlot = f
   const isPitGladiator = isPitFighterActor(actor) && /^Гладиатор$/i.test(entryName);
   if (isPitGladiator) {
     base = Math.max(0, base - 1000);
+  }
+
+  // Скидки происхождений Аэльдари/Друкхари/Арлекинов на элитные архетипы
+  if (sys.world === "uthuriel" && /^Странник Хоека$/i.test(entryName)) {
+    base = Math.max(0, base - 1000);
+  }
+  if (sys.drukhariFaction === "kab_klinkov_zhelaniya" && /^(?:Ведьма|Суккуб|Укротитель|Кровавая Невеста|Кровавый Танцор|Геллион|Ривер|Бичеватель)$/i.test(entryName)) {
+    base = Math.max(0, base - 750);
+  }
+  if ((sys.drukhariFaction === "kab_slomannogo_pozvonochnika" || sys.drukhariFaction === "wych_yarosti") && /^Укротитель$/i.test(entryName)) {
+    base = Math.max(0, base - 750);
+  }
+  if (sys.drukhariFaction === "kab_chernoy_slezy" && /^Ламия$/i.test(entryName)) {
+    base = Math.max(0, base - 1000);
+  }
+  if (sys.harlequinMasque === "reaperMirth" && sys.harlequinRoleMask === "night" && /Шут\s+Смерти/i.test(entryName)) {
+    base = Math.max(0, base - 1500);
   }
 
   const isChosenFrozen = Boolean(freezeSlot)

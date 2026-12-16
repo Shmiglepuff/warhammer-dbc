@@ -419,6 +419,59 @@ export function computeAeldariDisciplineMods(actor, discipline, { biome = "none"
   };
 }
 
+const SEER_PATH_SET = new Set(["warlock", "farseer", "spiritseer", "bonesinger", "civilPsyker", "wayseer"]);
+function groupSkillBonus(actor, groupKey, specRx) {
+  const sys = actor?.system || {};
+  const list = Array.isArray(sys.groupSkills?.[groupKey]) ? sys.groupSkills[groupKey] : [];
+  let best = null;
+  for (const sp of list) {
+    const label = String(sp?.specialty || sp?.name || sp?.spec || "");
+    if (!specRx.test(label)) continue;
+    const r = String(sp?.rank || "").toLowerCase();
+    const b = SKILL_RANKS[r]?.bonus ?? Number(sp?.adv ?? sp?.bonus ?? 0);
+    if (best == null || b > best) best = b;
+  }
+  return best;
+}
+
+/**
+ * Правило не-Видящего Эльдара (Книга Аэльдари VI. Псайкана):
+ * персонаж без Пути Видящего или архетипа Риоссаибха, кастующий силу с бPR ≥ 3,
+ * всегда вызывает Феномен с +30 и ограничивает Прорыв Варпа ≤ 60 (если нет 2 из 5 условий).
+ */
+export function checkEldarNonSeerOverload(actor, requiredBpr = 1) {
+  const none = { active: false, phenomenaMod: 0, perilMax: 100, note: "" };
+  if (!actor || !isAncientMasteryCaster(actor) || Number(requiredBpr) < 3) return none;
+  const sys = actor.system || {};
+  if (/риоссаибх|riossaibh/i.test(String(sys.archetype || ""))) return none;
+  const paths = Array.isArray(sys.paths) ? sys.paths : Object.values(sys.paths || {});
+  if (paths.some(p => SEER_PATH_SET.has(p?.key))) return none;
+
+  const awake = Boolean(sys.flags?.["warhammer-dbc"]?.psyAwakening
+    || actor.flags?.["warhammer-dbc"]?.psyAwakening
+    || psyActorItems(actor).some(i => /Пси-Пробуждение/i.test(String(i?.name || ""))));
+
+  let checks = 0;
+  const flWarp = groupSkillBonus(actor, "forbiddenLore", /warp|варп|daemons|демон/i);
+  if (flWarp != null && flWarp >= (awake ? 0 : 20)) checks++;
+  const flPsy = groupSkillBonus(actor, "forbiddenLore", /psyker|псайкер/i);
+  if (flPsy != null && flPsy >= (awake ? 10 : 30)) checks++;
+  const slOcc = groupSkillBonus(actor, "scholasticLore", /occult|оккульт/i);
+  if (slOcc != null && slOcc >= (awake ? 0 : 20)) checks++;
+  const intTot = Number(sys.characteristics?.int?.total ?? sys.characteristics?.int?.base) || 0;
+  const wpTot = Number(sys.characteristics?.wp?.total ?? sys.characteristics?.wp?.base) || 0;
+  if (intTot >= (awake ? 40 : 50)) checks++;
+  if (wpTot >= (awake ? 50 : 60)) checks++;
+
+  if (checks >= 2) return none;
+  return {
+    active: true,
+    phenomenaMod: 30,
+    perilMax: 60,
+    note: `Не-Видящий (бPR ${requiredBpr} ≥ 3, условий ${checks}/2): гарант. Феномен (+30), Прорыв ≤ 60.`
+  };
+}
+
 /** Проверка правил Путей Силы «Руна Судьбы» и «Руна Битвы» (Книга Аэльдари #2872–2875). */
 export function validateRunePowerWay(pathKey, powerSystem = {}, basePR = 0) {
   if (pathKey !== "runeFate" && pathKey !== "runeBattle") {

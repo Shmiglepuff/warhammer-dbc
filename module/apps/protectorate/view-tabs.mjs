@@ -17,8 +17,10 @@ import { renderDynastyTab } from "./view-dynasty.mjs";
 const STAR_COLOR = {
   yellowDwarf: "#e9c46a", orangeDwarf: "#e09a52", redDwarf: "#c8553d", whiteStar: "#e8e2d0",
   blueGiant: "#8fb3d9", redGiant: "#b8442f", supergiant: "#f0dca0", whiteDwarf: "#d9dccf",
-  neutronStar: "#a9c9d6", pulsar: "#9fd0d0", blackHole: "#7b4e8e", flareStar: "#d9822b",
-  protostar: "#c2709a", variable: "#d9b26a"
+  neutronStar: "#a9c9d6", pulsar: "#9fd0d0", blackHole: "#7b4e8e",
+  whiteHole: "#eef8ff", redHole: "#ff3348", greenStar: "#38f08c", violetStar: "#c062ff",
+  darkStar: "#8c96c6", magnetar: "#5ca6ff", prismaticStar: "#7cf2e2", wolfRayet: "#3ce8e4",
+  flareStar: "#d9822b", protostar: "#c2709a", variable: "#d9b26a"
 };
 export const starIco = (cls) => `<span class="ix-star" style="--c:${STAR_COLOR[cls] || "#e9c46a"}"><i></i></span>`;
 

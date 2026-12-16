@@ -85,11 +85,13 @@ export class CharGenTrainingMixin {
       ? resolveCultureFx(S.cultLegion || S.legion, S.cultChapter || S.chapter)
       : null;
     const house = this.navigatorHouse;
+    const bundle = this._aeldariBundle?.();
     const nls = this._nlState();
     const nlx = nlCreationExtras({ ...nls, origin: nls.any ? nlOrigin(S.nlOrigin) : null });
     const talRaw = [].concat(
       race?.talents || [], past?.talents || [], sub?.talents || [],
-      arch?.talents ? [arch.talents] : [], cultFx?.grantTalents || [], house?.talents || [], nlx.talents
+      arch?.talents ? [arch.talents] : [], cultFx?.grantTalents || [], house?.talents || [],
+      bundle?.grantTalents || [], nlx.talents
     );
     const removedTalents = [
       ...(Array.isArray(sub?.removesTalents) ? sub.removesTalents : []),
@@ -103,7 +105,7 @@ export class CharGenTrainingMixin {
         })
       : talRaw;
     const skillPlan = this.sheet._buildCreationSkillPlan({
-      race, past, sub, arch, extraSkills: [...(cultFx?.grantSkills || []), ...(house?.skills || []), ...nlx.skills]
+      race, past, sub, arch, extraSkills: [...(cultFx?.grantSkills || []), ...(house?.skills || []), ...(bundle?.grantSkills || []), ...nlx.skills]
     });
     const talentPlan = await this.sheet._buildStartingTalentPlan(talFiltered);
     S.skillUpgrades ||= {};

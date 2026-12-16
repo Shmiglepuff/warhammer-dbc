@@ -106,20 +106,26 @@ export function resolveCelestialBodyIcon(item, { folderHint = "" } = {}) {
   const sc = String(s.starClass || "").toLowerCase();
   const ctx = `${item?.name || ""} ${folderHint}`.toLowerCase();
 
-  if (bt === "star" || /звезд|солнц|карлик|пульсар|нейтрон|ч[её]рн[а-яё]*\s+дыр|протозвезд|star|sun|dwarf|pulsar|black\s*hole|protostar/i.test(ctx)) {
-    if (sc === "blackhole" || /ч[её]рн[а-яё]*\s+дыр|сингулярн|black\s*hole/i.test(ctx)) {
+  if (bt === "star" || /звезд|солнц|карлик|пульсар|нейтрон|магнетар|вольф|призмат|ч[её]рн[а-яё]*\s+дыр|бел[а-яё]*\s+дыр|красн[а-яё]*\s+дыр|протозвезд|star|sun|dwarf|pulsar|magnetar|wolf|prismatic|black\s*hole|white\s*hole|red\s*hole|protostar/i.test(ctx)) {
+    if (sc === "blackhole" || sc === "darkstar" || /ч[её]рн[а-яё]*\s+дыр|т[её]мн[а-яё]*\s+звезд|сингулярн|black\s*hole|dark\s*star/i.test(ctx)) {
       return `${HUD_ICON_DIR}/star/star-blackhole.webp`;
     }
-    if (sc === "pulsar" || sc === "neutronstar" || /пульсар|нейтрон|pulsar|neutron/i.test(ctx)) {
+    if (sc === "redhole" || /красн[а-яё]*\s+дыр|гадекс|red\s*hole|hadex/i.test(ctx)) {
+      return `${HUD_ICON_DIR}/star/star-red.webp`;
+    }
+    if (sc === "whitehole" || /бел[а-яё]*\s+дыр|white\s*hole/i.test(ctx)) {
+      return `${HUD_ICON_DIR}/star/star-white.webp`;
+    }
+    if (sc === "pulsar" || sc === "neutronstar" || sc === "magnetar" || /пульсар|нейтрон|магнетар|pulsar|neutron|magnetar/i.test(ctx)) {
       return `${HUD_ICON_DIR}/star/star-pulsar.webp`;
     }
-    if (sc === "protostar" || /протозвезд|protostar/i.test(ctx)) {
+    if (sc === "protostar" || sc === "violetstar" || /протозвезд|аметист|варп-?звезд|protostar|violet\s*star/i.test(ctx)) {
       return `${HUD_ICON_DIR}/star/star-protostar.webp`;
     }
-    if (sc === "bluegiant" || /голуб[а-яё]*\s+гигант|blue\s*giant/i.test(ctx)) {
+    if (sc === "bluegiant" || sc === "wolfrayet" || sc === "greenstar" || /голуб[а-яё]*\s+гигант|вольф|зел[её]н[а-яё]*\s+звезд|blue\s*giant|wolf|green\s*star/i.test(ctx)) {
       return `${HUD_ICON_DIR}/star/star-blue.webp`;
     }
-    if (sc === "whitestar" || sc === "whitedwarf" || /бел[а-яё]*\s+(?:звезд|карлик)|white\s*(?:star|dwarf)/i.test(ctx)) {
+    if (sc === "whitestar" || sc === "whitedwarf" || sc === "prismaticstar" || /бел[а-яё]*\s+(?:звезд|карлик)|призмат|white\s*(?:star|dwarf)|prismatic/i.test(ctx)) {
       return `${HUD_ICON_DIR}/star/star-white.webp`;
     }
     if (sc === "reddwarf" || sc === "redgiant" || /красн[а-яё]*\s+(?:карлик|гигант)|red\s*(?:dwarf|giant)/i.test(ctx)) {

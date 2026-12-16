@@ -3,6 +3,9 @@
 
 import { CX, CY, hashStr, rng } from "../system-look.mjs";
 import { D } from "../state-storage.mjs";
+import {
+  SYSTEM_ZONE_KIND_INDEX, SYSTEM_ZONE_SHAPE_INDEX, resolveZoneColors
+} from "../../../constants/system-zones.mjs";
 import { buildModelMatrix } from "../glb-mesh-gl.mjs";
 import { createSystem3DPrograms } from "./shaders.mjs";
 import { resolveGlbModelUrl } from "./specs.mjs";
@@ -46,12 +49,27 @@ export function buildBeltBuffer(layout) {
       pts.push(rOff, a0, yH, -(0.65 + rr() * 1.05), 0.032 + rr() * 0.025, 0, 0);
     }
   }
+  // Красная дыра (Гадекс): вылетающие наружу светящиеся искры и тлеющие обломки
+  const mainStarCls = layout?.groups?.[0]?.stars?.[0]?.system?.starClass || "";
+  if (mainStarCls === "redHole") {
+    const rEj = rng(hashStr(layout.actorId || "hadex") + 404);
+    for (let i = 0; i < 220; i++) {
+      const phase = rEj();
+      const ang = rEj() * Math.PI * 2;
+      const yH = (rEj() + rEj() - 1) * 28;
+      const sz = 1.2 + rEj() * 2.2;
+      const spd = 0.045 + rEj() * 0.065;
+      pts.push(phase, ang, yH, -(100.0 + sz), spd, 0, 0);
+    }
+  }
   return { arr: new Float32Array(pts), count: pts.length / 7 };
 }
 
 export function syncBeltBuffer(S3D, lay) {
   if (!S3D.gl || !S3D.beltVbo || !lay) return;
-  const nextBeltSig = `${lay.actorId}:${(lay.belts || []).map(b => `${b.b.id}:${Math.round(b.r)}`).join(",")}:${Math.round(lay.ext || 0)}`;
+  const st0 = lay?.groups?.[0]?.stars?.[0]?.system || {};
+  const sc0 = st0.starClass || "";
+  const nextBeltSig = `${lay.actorId}:${sc0}:${st0.starSize || 0}:${(lay.belts || []).map(b => `${b.b.id}:${Math.round(b.r)}`).join(",")}:${Math.round(lay.ext || 0)}`;
   if (S3D.beltSig === nextBeltSig) return;
   S3D.beltSig = nextBeltSig;
   const built = buildBeltBuffer(lay);
@@ -67,6 +85,7 @@ function _setupGLObjects(S3D, gl, createGlbRenderer) {
   const progs = createSystem3DPrograms(gl);
   S3D.skyProg = progs.skyProg;
   S3D.beltProg = progs.beltProg;
+  S3D.zoneProg = progs.zoneProg;
   S3D.bodyProg = progs.bodyProg;
 
   S3D.emptyVao = gl.createVertexArray();
@@ -100,6 +119,7 @@ function _deleteGLObjects(S3D, releaseContext = false) {
     try {
       if (S3D.skyProg?.prog) gl.deleteProgram(S3D.skyProg.prog);
       if (S3D.beltProg?.prog) gl.deleteProgram(S3D.beltProg.prog);
+      if (S3D.zoneProg?.prog) gl.deleteProgram(S3D.zoneProg.prog);
       if (S3D.bodyProg?.prog) gl.deleteProgram(S3D.bodyProg.prog);
       if (S3D.emptyVao) gl.deleteVertexArray(S3D.emptyVao);
       if (S3D.quadVao) gl.deleteVertexArray(S3D.quadVao);
@@ -114,6 +134,7 @@ function _deleteGLObjects(S3D, releaseContext = false) {
   S3D.gl = null;
   S3D.skyProg = null;
   S3D.beltProg = null;
+  S3D.zoneProg = null;
   S3D.bodyProg = null;
   S3D.emptyVao = null;
   S3D.quadVao = null;
@@ -172,7 +193,7 @@ export function disposeSystem3DGL(S3D) {
 }
 
 export function renderSystemSceneGL(S3D, {
-  pw, ph, vw, vh, dpr, lay, vis, mood, bodies3D, mainStarPos, mainStarCol, activeBodyId, ships3D = []
+  pw, ph, vw, vh, dpr, lay, vis, mood, bodies3D, mainStarPos, mainStarCol, mainStarRad = 75, activeBodyId, ships3D = []
 }) {
   const gl = S3D.gl;
   if (!gl || S3D._contextLost || !S3D.skyProg || !S3D.bodyProg) return;
@@ -200,9 +221,11 @@ export function renderSystemSceneGL(S3D, {
   gl.uniform3fv(ps.u.uBgColor, vis.bgRgb);
   gl.uniform3fv(ps.u.uMoodA, mood.moodA);
   gl.uniform3fv(ps.u.uMoodB, mood.moodB);
+  const starScale = Math.max(0.45, Math.min(2.25, (Number(mainStarRad) || 75) / 75));
   gl.uniform3fv(ps.u.uStarPos, mainStarPos);
   gl.uniform3fv(ps.u.uStarCol, mainStarCol);
   gl.uniform1f(ps.u.uStarIsBH, mood.isBH);
+  if (ps.u.uStarScale !== null && ps.u.uStarScale !== undefined) gl.uniform1f(ps.u.uStarScale, starScale);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 
   // 1b. 3D звёзды + 3D пояса астероидов
@@ -218,7 +241,61 @@ export function renderSystemSceneGL(S3D, {
     gl.uniform3fv(pb.u.uCamEye, S3D.cam.eye);
     gl.uniform3fv(pb.u.uStarPos, mainStarPos);
     gl.uniform1f(pb.u.uStarIsBH, mood.isBH);
+    if (pb.u.uStarScale !== null && pb.u.uStarScale !== undefined) gl.uniform1f(pb.u.uStarScale, starScale);
+    if (pb.u.uStarCol !== null && pb.u.uStarCol !== undefined) gl.uniform3fv(pb.u.uStarCol, mainStarCol);
     gl.drawArrays(gl.POINTS, 0, S3D.beltCount);
+  }
+
+  // 1b-zones. Крупные внутренние пространственные зоны на плоскости эклиптики (радиация, туманности, пыль, варп-марево, ионные бури)
+  const sysZones = lay?.systemZones || [];
+  if (S3D.zoneProg && sysZones.length) {
+    const pz = S3D.zoneProg;
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(pz.prog);
+    gl.bindVertexArray(S3D.quadVao);
+    gl.uniformMatrix4fv(pz.u.uViewProj, false, S3D.cam.viewProj);
+    gl.uniform1f(pz.u.uTime, S3D.time);
+    gl.uniform2f(pz.u.uStarXZ, mainStarPos[0], mainStarPos[2]);
+    const DEG = Math.PI / 180;
+    for (let zi = 0; zi < sysZones.length; zi++) {
+      const z = sysZones[zi];
+      const cols = resolveZoneColors(z);
+      const shapeIdx = SYSTEM_ZONE_SHAPE_INDEX[z.shape] ?? 0;
+      const kindIdx = SYSTEM_ZONE_KIND_INDEX[z.kind] ?? 1;
+      const hi = (D.sysZoneId === z.id) ? 1.0 : (S3D.hoverId === z.id ? 0.55 : 0.0);
+      const op = z.hidden ? 0.54 : 1.0;
+      let qx = 0, qz = 0, hx = 220, hz = 220;
+      if (shapeIdx === 0) {
+        const pad = Math.max(z.rx, z.rz) * 1.38 + 36;
+        qx = z.x; qz = z.z; hx = pad; hz = pad;
+        gl.uniform4f(pz.u.uShapeA, z.x, z.z, z.rx, z.rz);
+      } else {
+        const extR = z.rOut + 58;
+        qx = 0; qz = 0; hx = extR; hz = extR;
+        const a0 = (z.aStart || 0) * DEG;
+        let span = ((z.aEnd - z.aStart) % 360 + 360) % 360;
+        if (span < 15) span = 60;
+        gl.uniform4f(pz.u.uShapeA, z.rIn, z.rOut, a0, span * DEG);
+      }
+      gl.uniform2f(pz.u.uQuadCenter, qx, qz);
+      gl.uniform2f(pz.u.uQuadHalf, hx, hz);
+      gl.uniform1f(pz.u.uYOff, Number(z.yOff) || (-3.5 - (zi % 4) * 1.1));
+      gl.uniform1i(pz.u.uZoneKind, kindIdx);
+      gl.uniform1i(pz.u.uShape, shapeIdx);
+      gl.uniform1f(pz.u.uRotRad, (z.rot || 0) * DEG);
+      gl.uniform1f(pz.u.uSeed, Number(z.seed) || (zi * 131 + 17));
+      gl.uniform1f(pz.u.uDensity, Number(z.density) || 0.65);
+      gl.uniform1f(pz.u.uIntensity, Number(z.intensity) || 2);
+      gl.uniform1f(pz.u.uHighlight, hi);
+      gl.uniform1f(pz.u.uOpacity, op);
+      gl.uniform3fv(pz.u.uColA, cols.colA);
+      gl.uniform3fv(pz.u.uColB, cols.colB);
+      gl.uniform3fv(pz.u.uRimCol, cols.rim);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+    }
   }
 
   // 1c. 3D-сферы и реальные 3D .glb модели от дальних к ближним

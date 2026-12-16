@@ -29,8 +29,8 @@ export function renderClearanceBar() {
 }
 
 /** Баннер с живой вращающейся 3D WebGL2-планетой или звездой вверху досье. */
-export function renderPlanetHero3D(src, { era = null, lost = false, asStar = false, refCode = "", caption = "", glbUrl = "", glbLodUrl = "", previewUrl = "" } = {}) {
-  const spec = resolvePlanet3DSpec(src, { lost, asStar });
+export function renderPlanetHero3D(src, { era = null, lost = false, asStar = false, previewSize = false, refCode = "", caption = "", glbUrl = "", glbLodUrl = "", previewUrl = "" } = {}) {
+  const spec = resolvePlanet3DSpec(src, { lost, asStar, previewSize });
   const finalGlbUrl = glbUrl || src?.glbUrl || "";
   const finalGlbLodUrl = glbLodUrl || src?.glbLodUrl || "";
   const finalPreviewUrl = previewUrl || src?.previewUrl || "";

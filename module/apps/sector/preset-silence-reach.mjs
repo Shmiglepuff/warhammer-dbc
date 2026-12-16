@@ -39,17 +39,25 @@ const SECTOR_DESC =
 
 const SYS_IMG = "systems/warhammer-dbc/assets/map-icons/system.svg";
 const STAR_CLASS_ICON_FILE = {
-  blackHole:   "star-blackhole.webp",
-  protostar:   "star-protostar.webp",
-  pulsar:      "star-pulsar.webp",
-  neutronStar: "star-pulsar.webp",
-  blueGiant:   "star-blue.webp",
-  whiteStar:   "star-white.webp",
-  whiteDwarf:  "star-white.webp",
-  redDwarf:    "star-red.webp",
-  redGiant:    "star-red.webp",
-  orangeDwarf: "star-orange.webp",
-  flareStar:   "star-orange.webp"
+  blackHole:     "star-blackhole.webp",
+  whiteHole:     "star-white.webp",
+  redHole:       "star-red.webp",
+  greenStar:     "star-blue.webp",
+  violetStar:    "star-protostar.webp",
+  darkStar:      "star-blackhole.webp",
+  magnetar:      "star-pulsar.webp",
+  prismaticStar: "star-white.webp",
+  wolfRayet:     "star-blue.webp",
+  protostar:     "star-protostar.webp",
+  pulsar:        "star-pulsar.webp",
+  neutronStar:   "star-pulsar.webp",
+  blueGiant:     "star-blue.webp",
+  whiteStar:     "star-white.webp",
+  whiteDwarf:    "star-white.webp",
+  redDwarf:      "star-red.webp",
+  redGiant:      "star-red.webp",
+  orangeDwarf:   "star-orange.webp",
+  flareStar:     "star-orange.webp"
 };
 const starSystemImg = (cls) =>
   `${HUD_ICON_DIR}/star/${STAR_CLASS_ICON_FILE[cls] || "star-sun.webp"}`;

@@ -14,3 +14,9 @@ export {
   openColonyDevDialog
 } from "./colony-dialog.mjs";
 export { openCreateBodyDialog, openGenerateSystemDialog } from "./generator-dialog.mjs";
+export { openStarGeneratorDialog } from "./star-generator-dialog.mjs";
+export {
+  openSystemZoneDialog,
+  deleteSystemZone,
+  updateSystemZoneField
+} from "../../apps/sector/system-editor.mjs";

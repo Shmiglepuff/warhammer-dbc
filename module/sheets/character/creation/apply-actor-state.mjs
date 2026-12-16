@@ -27,7 +27,9 @@ export function prepareCreationContext(sheet, params) {
     navigatorHouse = null, spliceAdaptations = null,
     infValue = null, gearPointPicks = null, loyal = null, aeldariOrigin = null,
     archCharPicks = null, subCharPicks = null,
-    fateRollValue = null, halfEldarChoices = null
+    fateRollValue = null, halfEldarChoices = null,
+    eldanarFriendlyChars = null, eldanarFriendlySkills = null,
+    gearUpgrades = null, scopedGp = null
   } = params;
 
   const { race, arch, sub, past, pastKey } =
@@ -41,6 +43,8 @@ export function prepareCreationContext(sheet, params) {
   const aelBundle = (isAelBranch || arch?.charChoice || sub?.charChoice)
     ? computeAeldariOriginBundle({
         raceKey: isAelBranch ? raceKey : "",
+        subKey: subraceKey || "",
+        archKey: archKey || "",
         ynnariPast: raceKey === "ynnari" ? (ynnariPast || "") : "",
         harlequinPast: raceKey === "harlequin" ? (harlequinPast || "") : "",
         ...(isAelBranch ? (aeldariOrigin || {}) : {}),
@@ -74,6 +78,8 @@ export function prepareCreationContext(sheet, params) {
     gearPicks, gearLibraryPicks, skillPicks, talentPicks, freeTalentPicks, psychicPicks, techPicks,
     navigatorHouse, spliceAdaptations, infValue, gearPointPicks, loyal, aeldariOrigin,
     fateRollValue, halfEldarChoices,
+    eldanarFriendlyChars, eldanarFriendlySkills,
+    gearUpgrades, scopedGp,
     race, arch, sub, past, pastKey,
     isAelBranch, aelEffBranch, aelBundle, psyAwakeningOn, ynnariRevenantOn, aelPrBonus, drukhariDropImm,
     aspirList, aspFx, divFx, hwResolved, hwFx, house, houseMutationKey, tradition, hePsyClass
@@ -124,6 +130,10 @@ export async function applyCreationActorState(sheet, ctx) {
     updates["flags.warhammer-dbc.ynnariRevenant"] = Boolean(ynnariRevenantOn);
     updates["flags.warhammer-dbc.psyAwakening"]   = Boolean(psyAwakeningOn);
   }
+  updates["system.eldanarFriendlyChars"] = (subraceKey === "eldanar" && Array.isArray(ctx.eldanarFriendlyChars))
+    ? [...new Set(ctx.eldanarFriendlyChars)].slice(0, 3) : [];
+  updates["system.eldanarFriendlySkills"] = (subraceKey === "eldanar" && Array.isArray(ctx.eldanarFriendlySkills))
+    ? [...new Set(ctx.eldanarFriendlySkills)].slice(0, 6) : [];
   if (tradition) {
     updates["system.imperialFaith.traditionKey"] = tradition.key;
     updates["system.imperialFaith.tradition"] = tradition.name;
@@ -139,13 +149,26 @@ export async function applyCreationActorState(sheet, ctx) {
   if (arch?.isTechpriest) updates["system.isTechpriest"] = true;
   if (arch?.psykerClass)  updates["system.psyker.class"] = arch.psykerClass;
 
-  if (startingXp != null && Number(startingXp) > (Number(actor.system.experience?.total) || 0)) {
-    updates["system.experience.total"] = Math.max(0, Number(startingXp) || 0);
+  const prevBonusXp = Number(getFlagSafe(actor, "warhammer-dbc", "originBonusXp")) || 0;
+  const nextBonusXp = Math.max(0, Number(aelBundle?.bonusXp) || 0);
+  if (startingXp != null || nextBonusXp !== prevBonusXp) {
+    const baseTotal = startingXp != null
+      ? Math.max(Number(startingXp) || 0, Number(actor.system.experience?.total) || 0)
+      : (Number(actor.system.experience?.total) || 0);
+    const deltaBonus = nextBonusXp - prevBonusXp;
+    if (startingXp != null && Number(startingXp) > (Number(actor.system.experience?.total) || 0)) {
+      updates["system.experience.total"] = Math.max(0, baseTotal + deltaBonus);
+    } else if (deltaBonus !== 0) {
+      updates["system.experience.total"] = Math.max(0, baseTotal + deltaBonus);
+    }
+    if (nextBonusXp !== prevBonusXp) {
+      updates["flags.warhammer-dbc.originBonusXp"] = nextBonusXp;
+    }
   }
   const prevRaceXp = Number(getFlagSafe(actor, "warhammer-dbc", "raceXpCost")) || 0;
   const nextRaceXp = Math.max(0, Number(race?.cost) || 0);
   const prevSubXp = Number(getFlagSafe(actor, "warhammer-dbc", "subraceXpCost")) || 0;
-  const nextSubXp = Math.max(0, Number(sub?.cost) || 0);
+  const nextSubXp = (aelBundle?.waiveTruebornXp && subraceKey === "truebornDrukhari") ? 0 : Math.max(0, Number(sub?.cost) || 0);
   if (nextRaceXp !== prevRaceXp || nextSubXp !== prevSubXp) {
     const curOther = Number(actor._source?.system?.experience?.spentOther ?? actor.system.experience?.spentOther) || 0;
     updates["system.experience.spentOther"] = Math.max(0, curOther - prevRaceXp + nextRaceXp - prevSubXp + nextSubXp);
@@ -173,9 +196,12 @@ export async function applyCreationActorState(sheet, ctx) {
     updates["system.isPsyker"] = true;
     updates["system.psyker.class"] = hePsyClass;
   }
-  if (["azuriane", "exodite"].includes(raceKey) || ["azuriane", "exodite"].includes(pastKey)
+  if (["azuriane", "exodite", "harlequin", "ynnari"].includes(raceKey) || ["azuriane", "exodite"].includes(pastKey)
       || ynnariRevenantOn || psyAwakeningOn || aelPrBonus > 0) {
     updates["system.isPsyker"] = true;
+    if (!arch?.psykerClass && !sub?.psyClass && !actor._source?.system?.psyker?.class && raceKey !== "drukhari" && subraceKey !== "grayman") {
+      updates["system.psyker.class"] = "ancientMastery";
+    }
   }
 
   const extraCorMod = (Number(aspFx?.cor) || 0) + (Number(divFx?.cor) || 0);
@@ -325,7 +351,12 @@ export async function applyCreationActorState(sheet, ctx) {
   if (infValue != null && (chars.inf?.base || 0) === 0) {
     updates["system.characteristics.inf.base"] = Math.min(loyalInfCap, Number(infValue) || 0);
   } else if (arch?.infRoll && (chars.inf?.base || 0) === 0) {
-    const infv = await sheet._rollWoundsFormula(arch.infRoll);
+    const bestOf = Math.max(1, Number(sub?.infBestOf) || 1);
+    let infv = 0;
+    for (let i = 0; i < bestOf; i++) {
+      const r = await sheet._rollWoundsFormula(arch.infRoll);
+      if (r > infv) infv = r;
+    }
     if (infv) {
       const dropImmBonus = drukhariDropImm ? (await sheet._rollWoundsFormula("3d5")) : 0;
       const infTotal = infv + (Number(sub?.charMods?.inf) || 0) + (Number(aelBundle?.infBonus) || 0) + (Number(hwFx?.infBonus) || 0) + dropImmBonus;

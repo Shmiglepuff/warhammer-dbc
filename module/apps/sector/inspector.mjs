@@ -3,11 +3,21 @@
 // ════════════════════════════════════════════════════════════════════════
 
 import {
-  BODY_TYPES, SYSTEM_FEATURES, INHABITANTS, RESOURCE_TYPES, RESOURCE_ICONS, STAR_CLASSES
+  BODY_TYPES, SYSTEM_FEATURES, INHABITANTS, RESOURCE_TYPES, RESOURCE_ICONS,
+  STAR_CLASSES, SINGULARITY_STARS, EXOTIC_STARS
 } from "../../constants/star-system.mjs";
+import {
+  STAR_SIZE_MIN, STAR_SIZE_MAX, resolveStarAppearance
+} from "../../constants/star-appearance.mjs";
+import {
+  renderStarClassOptionsHTML, renderStarColorPresetOptionsHTML
+} from "../../sheets/star-system/star-generator-dialog.mjs";
+import {
+  SYSTEM_ZONE_KINDS, visibleSystemZones, resolveZoneColors
+} from "../../constants/system-zones.mjs";
 import { ownerInfo } from "../../constants/star-view.mjs";
 import { SHIP_RELATIONS } from "../../constants/ship-tokens.mjs";
-import { bodyDossierHTML, bodiesListHTML, keyWorlds, bodyIcon, canComplete } from "../sector-system.mjs";
+import { bodyDossierHTML, bodiesListHTML, systemZoneDossierHTML, keyWorlds, bodyIcon, canComplete } from "../sector-system.mjs";
 import { fleetList, shipNavigator, navSkill } from "../sector-fleet.mjs";
 import { ixFrame, ixSec, ixKpis, ixRow, ixNote, ixBadge } from "../sector-ix.mjs";
 import { esc } from "../../helpers/html.mjs";
@@ -25,7 +35,8 @@ import {
   renderClearanceBar, renderPlanetHero3D, renderMetaGrid, renderLoreProse,
   renderConstellationTab, renderChronicleTab, renderErasEditorSection, renderNodeEraStatusPicker
 } from "./dossier-widgets.mjs";
-import { renderSystemEditorPanel } from "./system-editor.mjs";
+import { renderSystemEditorPanel, renderSystemZoneEditorHTML } from "./system-editor.mjs";
+import { STAR_FILTER } from "./system-look.mjs";
 import {
   SECTOR_MODEL_IDS, readExplicitSectorModelFlag,
   resolveSectorModelId, resolveBodySectorModelId, sectorModelUrl, sectorModelPreviewUrl
@@ -68,13 +79,16 @@ function labelPoseEditorHTML({ curveField = "labelCurve", angleField = "labelAng
 }
 
 /** Иконка звезды для строк и шапок (реальный вращающийся спектральный RGBA WebP). */
-export const starIco = (cls, big = false) => {
+export const starIco = (cls, big = false, starOpts = null) => {
   const sc = cls || "yellowDwarf";
-  return `<span class="ix-star ix-star-gif k-${esc(sc)} ${big ? "big" : ""}" style="--c:${STAR_COLOR[sc] || "#e9c46a"}"><img src="${starAnimUrl(sc)}" alt="" draggable="false"/></span>`;
+  const col = starOpts?.starColor || STAR_COLOR[sc] || "#e9c46a";
+  const rawFlt = (starOpts && "starFilter" in starOpts) ? starOpts.starFilter : STAR_FILTER[sc];
+  const flt = rawFlt && rawFlt !== "none" ? ` style="filter:${rawFlt}"` : "";
+  return `<span class="ix-star ix-star-gif k-${esc(sc)} ${big ? "big" : ""}" style="--c:${esc(col)}"><img src="${starAnimUrl(sc)}"${flt} alt="" draggable="false"/></span>`;
 };
 
 const sysRow = (s, meta) => ixRow({
-  icon: starIco(s.starClass),
+  icon: starIco(s.starClass, false, s),
   name: `${s.key || s.capital ? "✦ " : ""}${s.name}`,
   meta,
   data: { pick: "system", id: s.id },
@@ -111,14 +125,24 @@ export function renderInspector(ctx) {
       const heroInnerHtml = (hasSphereHero || heroGlbUrl)
         ? renderPlanetHero3D({
           id: b.id, name: b.name, bodyType: bt, starClass: b.system.starClass,
+          starColorPreset: b.system.starColorPreset, starCustomColor: b.system.starCustomColor, starSize: b.system.starSize,
           worldClass: b.system.worldClass, climate: b.system.climate, description: b.system.description
-        }, { asStar: bt === "star", glbUrl: heroGlbUrl, glbLodUrl: heroGlbLodUrl, previewUrl: heroPreviewUrl })
+        }, { asStar: bt === "star", previewSize: bt === "star", glbUrl: heroGlbUrl, glbLodUrl: heroGlbLodUrl, previewUrl: heroPreviewUrl })
         : "";
       const heroHtml = heroInnerHtml ? `<div class="dx-body-hero">${heroInnerHtml}</div>` : "";
       return sysEdHtml + heroHtml + bodyDossierHTML(b, {
         isGM: game.user.isGM, actor, ships: fleetList(A),
         sectorName: ctx.sectorName, tab: tabOf("body"), region: byId[D.sysId].region
       });
+    }
+    if (D.sysZoneId && actor) {
+      const z = visibleSystemZones(actor, game.user.isGM).find(item => item.id === D.sysZoneId);
+      if (z) {
+        return sysEdHtml + systemZoneDossierHTML(z, {
+          isGM: game.user.isGM, actor, sectorName: ctx.sectorName,
+          inlineEditorHtml: editing() ? renderSystemZoneEditorHTML(z) : ""
+        });
+      }
     }
     return sysEdHtml + inspSystem(byId[D.sysId], ctx);
   }
@@ -278,9 +302,9 @@ function inspOverview(ctx) {
         <button type="button" data-act="preset-silence-reach" data-tooltip="Развернуть готовый проработанный сектор «Предел Безмолвия» (М42, Восточный край Империума Нигилус, 4 субсектора, 19 систем)"><i class="fa-solid fa-moon"></i>Сектор «Предел Безмолвия»</button>
         <button type="button" data-act="clear-map" class="bad"><i class="fa-solid fa-broom"></i>Очистить карту…</button>
       </div>`)}
-    ${ixSec("Не на карте", `${unplaced.length ? unplaced.map(s => `<a class="ix-row ${D.placing === s.id ? "on" : ""}" data-place="${s.id}" data-tooltip="Нажмите и кликните по карте">${starIco(s.starClass)}<span class="nm">${esc(s.name)}</span><em>${esc(s.region || "—")}</em></a>`).join("") : ixNote("Все системы сектора на карте.")}
+    ${ixSec("Не на карте", `${unplaced.length ? unplaced.map(s => `<a class="ix-row ${D.placing === s.id ? "on" : ""}" data-place="${s.id}" data-tooltip="Нажмите и кликните по карте">${starIco(s.starClass, false, s)}<span class="nm">${esc(s.name)}</span><em>${esc(s.region || "—")}</em></a>`).join("") : ixNote("Все системы сектора на карте.")}
       ${otherUnplaced.length ? `<details class="ix-grp sx-other-unplaced"><summary>Другие секторы (не на карте)<em>${otherUnplaced.length}</em></summary>
-        ${otherUnplaced.map(s => `<a class="ix-row ${D.placing === s.id ? "on" : ""}" data-place="${s.id}" data-tooltip="Нажмите и кликните по карте (${esc(s.sector)})">${starIco(s.starClass)}<span class="nm">${esc(s.name)}</span><em>${esc(s.sector || s.region || "—")}</em></a>`).join("")}</details>` : ""}`, String(unplaced.length))}
+        ${otherUnplaced.map(s => `<a class="ix-row ${D.placing === s.id ? "on" : ""}" data-place="${s.id}" data-tooltip="Нажмите и кликните по карте (${esc(s.sector)})">${starIco(s.starClass, false, s)}<span class="nm">${esc(s.name)}</span><em>${esc(s.sector || s.region || "—")}</em></a>`).join("")}</details>` : ""}`, String(unplaced.length))}
     ${nEmpty ? ixSec("Пустые системы", `${ixNote("Звезда и главный мир без окружения: генератор листа достроит планеты, луны, пояса, станции и сигналы; главный мир получит физику, десятину, ресурсы, оборону и улучшения.")}
       <div class="sx-btns"><button type="button" data-act="complete-all"><i class="fa-solid fa-wand-magic-sparkles"></i>Достроить все (${nEmpty})</button></div>`, String(nEmpty)) : ""}
     ${js.length ? ixSec("Импорт из журнала", `${ixNote("Миры журнала («N. Имя · Тип: · Население: · Пояснение:») станут системами; страницы — субсекторами; пояснения — в заметки Мастера.")}
@@ -316,13 +340,16 @@ function inspSystem(s, ctx) {
   const eraSt = resolveEraNodeState(activeEra, s);
   const eraMeta = ERA_STATUS_META[eraSt.status] || ERA_STATUS_META.intact;
   const heroBody = worlds[0];
+  const heroIsStar = !heroBody && (SINGULARITY_STARS.has(s.starClass) || EXOTIC_STARS.has(s.starClass));
   const heroSrc = heroBody
-    ? { id: heroBody.id, name: heroBody.name, bodyType: heroBody.system.bodyType, worldClass: heroBody.system.worldClass, climate: heroBody.system.climate, role: s.role, starClass: s.starClass, description: heroBody.system.description }
-    : { id: s.id, name: s.name, role: s.role, starClass: s.starClass, bodyType: s.starClass === "blackHole" ? "star" : "" };
+    ? { id: heroBody.id, name: heroBody.name, bodyType: heroBody.system.bodyType, worldClass: heroBody.system.worldClass, climate: heroBody.system.climate, role: s.role, starClass: s.starClass, starColorPreset: s.starColorPreset, starCustomColor: s.starCustomColor, starSize: s.starSize, description: heroBody.system.description }
+    : { id: s.id, name: s.name, role: s.role, starClass: s.starClass, starColorPreset: s.starColorPreset, starCustomColor: s.starCustomColor, starSize: s.starSize, bodyType: heroIsStar ? "star" : "" };
   const sysModelId = resolveSectorModelId(s, A) || (heroBody ? resolveBodySectorModelId(heroBody) : null);
   const heroHtml = renderPlanetHero3D(heroSrc, {
     era: activeEra,
     lost: eraSt.lost,
+    asStar: heroIsStar,
+    previewSize: heroIsStar,
     refCode: `REF // ${String(s.id || "SYS").slice(0, 6).toUpperCase()}`,
     caption: heroBody ? `Главный мир: ${heroBody.name}` : "",
     glbUrl: sysModelId ? sectorModelUrl(sysModelId) : "",
@@ -350,7 +377,24 @@ function inspSystem(s, ctx) {
       });
     }).join(""))}
     ${ixSec("Власть и присутствие", inh.length ? chipList(inh.map(kk => `<span class="sx-fac" style="--c:${FACTION[kk]?.color || "#9c8a5a"}">${INHABITANTS[kk]}</span>`)) : "")}
-    ${ixSec("Особенности", (s.features || []).length ? chipList((s.features || []).map(kk => `<span class="sx-feat f-${kk}">${SYSTEM_FEATURES[kk]}</span>`)) : "")}`;
+    ${ixSec("Особенности", (s.features || []).length ? chipList((s.features || []).map(kk => `<span class="sx-feat f-${kk}">${SYSTEM_FEATURES[kk]}</span>`)) : "")}
+    ${(() => {
+      const sZones = visibleSystemZones(s.actor, isGM);
+      if (!sZones.length && !isGM) return "";
+      const rows = sZones.map(z => {
+        const kCfg = SYSTEM_ZONE_KINDS[z.kind] || SYSTEM_ZONE_KINDS.nebula;
+        const cols = resolveZoneColors(z);
+        return ixRow({
+          icon: `<span class="sx-zico-dot" style="--zc:${cols.primaryHex}">${esc(kCfg.icon)}</span>`,
+          name: `${esc(z.name)}${z.hidden ? " [СКР]" : ""}`,
+          meta: `${esc(kCfg.short)} · Ур.${z.intensity}`,
+          data: { syszone: z.id, sys: s.id },
+          on: D.sysZoneId === z.id
+        });
+      }).join("");
+      const addBtn = isGM ? `<div class="sx-btns"><button type="button" data-act="sys-zone-add" data-sys="${esc(s.id)}"><i class="fa-solid fa-cloud-bolt"></i>+ Добавить зону / туманность</button></div>` : "";
+      return ixSec("Внутренние зоны и поля", (rows || ixNote("Крупных радиационных зон и туманностей нет.")) + addBtn, sZones.length ? String(sZones.length) : "");
+    })()}`;
   const tabBodies = bodiesListHTML(s.actor, isGM, D.body, s.id);
   const tabRes = ixSec("Ресурсы", resChips(s.res), isGM ? "" : "разведанные");
   const tabWays = `
@@ -367,15 +411,41 @@ function inspSystem(s, ctx) {
     ${s.gmNotes ? `<div class="sx-secret-box"><h5><i class="fa-solid fa-user-secret"></i>Заметки Мастера</h5><div>${esc(s.gmNotes)}</div></div>` : ixNote("Заметок Мастера нет — их пишут на листе системы.")}
     <div class="sx-btns">
       <button type="button" data-act="sys-open-generator" data-tooltip="Открыть Астрокартографический конструктор для этой системы"><i class="fa-solid fa-wand-magic-sparkles"></i>Конструктор</button>
+      <button type="button" data-act="sys-star-gen" data-tooltip="Открыть 3D-генератор звёзд и сингулярностей (цвет, шаблоны, размер 1–10)"><i class="fa-solid fa-sun"></i>3D Генератор звезды</button>
       <button type="button" data-act="sys-disc"><i class="fa-solid ${s.discovered ? "fa-eye-slash" : "fa-eye"}"></i>${s.discovered ? "Скрыть от игроков" : "Открыть игрокам"}</button>
       <button type="button" data-act="sys-prot"><i class="fa-solid fa-crown"></i>${s.prot ? "Из протектората" : "В протекторат"}</button>
       ${canComplete(s.actor) ? `<button type="button" data-act="sys-complete" data-tooltip="Генератор листа: планеты, луны, пояса, станции, сигналы вокруг звезды; главному миру — физика, десятина, ресурсы, оборона, улучшения"><i class="fa-solid fa-wand-magic-sparkles"></i>Достроить систему</button>` : ""}
       ${s.journal ? `<button type="button" data-act="sys-journal"><i class="fa-solid fa-book"></i>Журнал</button>` : ""}
     </div>` : null;
   const curSysModel = ed ? readExplicitSectorModelFlag(s.actor || s) : "";
+  const primaryStarApp = resolveStarAppearance({
+    starClass: s.starClass || "yellowDwarf",
+    starColorPreset: s.starColorPreset,
+    starCustomColor: s.starCustomColor,
+    starSize: s.starSize
+  });
   const tabEdit = ed ? `
     <label class="sx-fld"><span>Название системы</span><input type="text" data-sys-f="name" value="${esc(s.name)}"/></label>
-    <label class="sx-fld"><span>Класс звезды</span><select data-sys-f="starClass">${Object.entries(STAR_CLASSES).map(([k, lbl]) => `<option value="${esc(k)}" ${k === s.starClass ? "selected" : ""}>${esc(lbl)}</option>`).join("")}</select></label>
+    <label class="sx-fld"><span>Класс звезды / дыры</span><select data-sys-f="starClass">${renderStarClassOptionsHTML(s.starClass || "yellowDwarf")}</select></label>
+    <label class="sx-fld">
+      <span>Размер светила / дыры: <b data-star-size-readout>${primaryStarApp.sizeTier}/10 · ${esc(primaryStarApp.sizeLabel)}${primaryStarApp.hasExplicitSize ? "" : " (авто)"}</b></span>
+      <div class="sx-star-rng-row">
+        <input type="range" data-sys-f="starSize" min="${STAR_SIZE_MIN}" max="${STAR_SIZE_MAX}" step="1" value="${primaryStarApp.sizeTier}"/>
+        <a class="${primaryStarApp.hasExplicitSize ? "" : "on"}" data-act="sys-primary-size-auto" data-tooltip="Вернуть авто-размер по классу">Авто</a>
+      </div>
+    </label>
+    <div class="sx-sys-ed-row2">
+      <label class="sx-fld"><span>Цветовой шаблон</span><select data-sys-f="starColorPreset">${renderStarColorPresetOptionsHTML(s.starColorPreset || "")}</select></label>
+      <label class="sx-fld"><span>Свой цвет</span>
+        <div class="sx-zcol-row">
+          <input type="color" data-sys-f="starCustomColor" value="${esc(primaryStarApp.hex)}"/>
+          ${s.starCustomColor ? `<a data-act="sys-primary-color-clear" data-tooltip="Сбросить свой цвет"><i class="fa-solid fa-rotate-left"></i></a>` : ""}
+        </div>
+      </label>
+    </div>
+    <div class="sx-btns" style="margin-bottom:4px">
+      <button type="button" data-act="sys-star-gen" data-tooltip="Открыть 3D-генератор звезды / сингулярности"><i class="fa-solid fa-sun"></i>3D Генератор звезды</button>
+    </div>
     <label class="sx-fld"><span>Субсектор</span><select data-sys-f="region"><option value="">— вне субсектора —</option>${regionList(A, s.region).map(r => `<option value="${esc(r)}" ${r === String(s.region || "").trim() ? "selected" : ""}>${esc(r)}</option>`).join("")}</select></label>
     <label class="sx-fld"><span>3D-модель на карте сектора</span><select data-sys-f="sectorModel"><option value="" ${curSysModel === "" ? "selected" : ""}>— Авто (по роли / стандартная) —</option><option value="none" ${curSysModel === "none" ? "selected" : ""}>Без подмены (процедурная)</option>${Object.entries(SECTOR_MODEL_IDS).map(([mk, mv]) => `<option value="${esc(mk)}" ${curSysModel === mk ? "selected" : ""}>${esc(mv.label)}</option>`).join("")}</select></label>
     <div class="sx-edit-checks">
@@ -397,11 +467,11 @@ function inspSystem(s, ctx) {
     && (isGM || (A.webway?.enabled !== false && !n.gmOnly && (n.revealed || n.scoutedByTerminal)))
   );
   return ixFrame({
-    key: "system", kind: "system", accent: STAR_COLOR[s.starClass] || "#e9c46a",
+    key: "system", kind: "system", accent: s.starColor || STAR_COLOR[s.starClass] || "#e9c46a",
     hero: heroHtml,
     crumbs: [crumbSector(ctx), s.region ? { label: s.region, data: sub ? { pick: "subsector", id: sub.id } : null } : null],
-    icon: starIco(s.starClass, true), title: `${s.key || s.capital ? "✠ " : ""}${s.name}`,
-    sub: `${STAR_CLASSES[s.starClass] || ""}${s.starConfig ? ` · ${s.starConfig}` : ""}`,
+    icon: starIco(s.starClass, true, s), title: `${s.key || s.capital ? "✠ " : ""}${s.name}`,
+    sub: `${STAR_CLASSES[s.starClass] || ""}${s.starSize ? ` · Размер ${s.starSize}/10` : ""}${s.starConfig ? ` · ${s.starConfig}` : ""}`,
     badges: [eraSt.lost ? ixBadge("Потерянный мир", "bad", "fa-skull") : "",
       eraSt.besieged ? ixBadge("В осаде", "gold", "fa-fire") : "",
       s.capital ? ixBadge("Столица протектората", "gold", "fa-crown") : s.prot ? ixBadge("Протекторат", "gold", "fa-crown") : "",

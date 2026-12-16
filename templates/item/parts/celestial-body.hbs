@@ -56,13 +56,35 @@
 
   {{#if (eq system.bodyType "star")}}
   <div class="weapon-row">
-    <label class="wr-label">Класс звезды</label>
+    <label class="wr-label">Класс звезды / дыры</label>
     <select name="system.starClass" class="wr-select">
       <option value="" {{#if (eq system.starClass "")}}selected{{/if}}>—</option>
       {{#each cbStarClasses as |o|}}
       <option value="{{o.key}}" {{#if (eq @root.system.starClass o.key)}}selected{{/if}}>{{o.label}}</option>
       {{/each}}
     </select>
+    <label class="wr-label">Размер (1–10)</label>
+    <select name="system.starSize" data-dtype="Number" class="wr-select-sm cb-star-size">
+      <option value="0" {{#if (eq system.starSize 0)}}selected{{/if}}>Авто ({{cbStarApp.sizeTier}}/10)</option>
+      {{#each cbStarSizeTiers as |t|}}
+      <option value="{{t.tier}}" {{#if (eq @root.system.starSize t.tier)}}selected{{/if}}>{{t.tier}}/10 · {{t.label}}</option>
+      {{/each}}
+    </select>
+  </div>
+  <div class="weapon-row">
+    <label class="wr-label">Цветовой шаблон</label>
+    <select name="system.starColorPreset" class="wr-select-sm cb-star-preset">
+      <option value="" {{#if (eq system.starColorPreset "")}}selected{{/if}}>— По классу —</option>
+      {{#each cbStarColorPresets as |p|}}
+      <option value="{{p.key}}" {{#if (eq @root.system.starColorPreset p.key)}}selected{{/if}}>{{p.label}}</option>
+      {{/each}}
+    </select>
+    <label class="wr-label">Свой цвет</label>
+    <div class="cb-star-swatches">
+      <input type="color" class="cb-star-color-pick" value="{{cbStarApp.hex}}"/>
+      {{#if system.starCustomColor}}<button type="button" class="cb-star-gen-btn cb-star-color-clear" data-tooltip="Сбросить свой цвет"><i class="fa-solid fa-rotate-left"></i></button>{{/if}}
+      {{#if cbIsGM}}<button type="button" class="cb-star-gen-btn cb-open-star-gen" data-tooltip="Открыть 3D-генератор звёзд и сингулярностей"><i class="fa-solid fa-sun"></i>Генератор 3D</button>{{/if}}
+    </div>
   </div>
   {{/if}}
 

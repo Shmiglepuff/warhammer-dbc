@@ -15,7 +15,8 @@ import { DRUKHARI_DISTRICTS, DRUKHARI_WYCH_CULTS, DRUKHARI_COVENS } from "../../
 import { HARLEQUIN_MASQUES, HARLEQUIN_ROLE_MASKS } from "../../constants/harlequin-masques.mjs";
 import {
   CH, APT_MAX, STEPS, RACE_ART, ARCH_ART, NL_ART, ALIGN_ART,
-  archetypesFor, inheritedSubracesOf, PATH_STEP_COST, POINT_BUY_MIN, POINT_BUY_MAX
+  archetypesFor, inheritedSubracesOf, PATH_STEP_COST, POINT_BUY_MIN, POINT_BUY_MAX,
+  WRACK_TRAIT_UPGRADES
 } from "./constants.mjs";
 import { ALL_DRUKHARI_FACTIONS, EMPTY_HOMEWORLD_STATE, cleanPickMap } from "./choice-helpers.mjs";
 
@@ -110,6 +111,11 @@ export class CharGenDraftStorageMixin {
       loyMindset: sys.loyalMindset || "puritan", loyOrigin: sys.loyalOrigin || "", loyPick: [],
       loyAffil: String(sys.loyalAffil || "").includes(":") ? String(sys.loyalAffil).split(":").slice(1).join(":") : String(sys.loyalAffil || ""),
       infBonus: Math.ceil((globalThis.CONFIG?.Dice?.randomUniform?.() ?? Math.random()) * 5) || 1, infArch: null, infArchRolls: [], gp: [], gpKind: "weapons", gpSearch: "",
+      gearUpgrades: [], gearUpgradePool: "", gearUpgradeKind: "weapon-mods", gearUpgradeSearch: "",
+      scopedGp: {}, scopedGpPool: "", scopedGpKind: "weapons", scopedGpSearch: "",
+      wrackTraitUpgrade: "",
+      eldanarFriendlyChars: Array.isArray(sys.eldanarFriendlyChars) ? [...sys.eldanarFriendlyChars].slice(0, 3) : [],
+      eldanarFriendlySkills: Array.isArray(sys.eldanarFriendlySkills) ? [...sys.eldanarFriendlySkills].slice(0, 6) : [],
       tarot: null,
       name: this.actor.name, img: this.actor.img,
       paths: (Array.isArray(sys.paths) ? sys.paths : Object.values(sys.paths || {}))
@@ -276,6 +282,22 @@ export class CharGenDraftStorageMixin {
         if (S.subKey && !inheritedSubracesOf(S.raceKey, S.ynnariPast, S.harlequinPast).includes(S.subKey)) {
           S.subKey = "";
         }
+        S.gearUpgrades = Array.isArray(S.gearUpgrades) ? S.gearUpgrades.filter(Boolean) : [];
+        S.gearUpgradePool = typeof S.gearUpgradePool === "string" ? S.gearUpgradePool : "";
+        S.gearUpgradeKind = ["weapon-mods", "armor-mods"].includes(S.gearUpgradeKind) ? S.gearUpgradeKind : "weapon-mods";
+        S.gearUpgradeSearch = typeof S.gearUpgradeSearch === "string" ? S.gearUpgradeSearch : "";
+        S.scopedGp = (S.scopedGp && typeof S.scopedGp === "object" && !Array.isArray(S.scopedGp))
+          ? Object.fromEntries(Object.entries(S.scopedGp).map(([k, v]) => [k, Array.isArray(v) ? v.filter(Boolean) : []]))
+          : {};
+        S.scopedGpPool = typeof S.scopedGpPool === "string" ? S.scopedGpPool : "";
+        S.scopedGpKind = typeof S.scopedGpKind === "string" && S.scopedGpKind ? S.scopedGpKind : "weapons";
+        S.scopedGpSearch = typeof S.scopedGpSearch === "string" ? S.scopedGpSearch : "";
+        S.wrackTraitUpgrade = (S.subKey === "wrack" && WRACK_TRAIT_UPGRADES.some(u => u.id === S.wrackTraitUpgrade))
+          ? S.wrackTraitUpgrade : "";
+        const rawEldChars = Array.isArray(S.eldanarFriendlyChars) ? S.eldanarFriendlyChars : [];
+        S.eldanarFriendlyChars = [...new Set(rawEldChars.filter(c => CH.includes(c)))].slice(0, 3);
+        const rawEldSkills = Array.isArray(S.eldanarFriendlySkills) ? S.eldanarFriendlySkills : [];
+        S.eldanarFriendlySkills = [...new Set(rawEldSkills.map(v => String(v || "").trim()).filter(Boolean))].slice(0, 6);
         if (isAeldariBranch(S.raceKey)) S.align = "";
         if (S.raceKey === "sslyth") S.align = "renegade";
         S.aspirAutoApply = S.aspirAutoApply !== false;

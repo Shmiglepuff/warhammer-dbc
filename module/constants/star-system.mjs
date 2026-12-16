@@ -4,6 +4,26 @@
 //  Списки опций + генератор системы в духе Rogue Trader (Stars of Inferno).
 // ─────────────────────────────────────────────────────────────────────────────
 import { genUnique, toRoman } from "./name-gen.mjs";
+import { generateSystemZones } from "./system-zones.mjs";
+
+function sanitizeStarHex(raw) {
+  const s = String(raw || "").trim();
+  const m6 = s.match(/^#?([0-9a-f]{6})$/i);
+  if (m6) return `#${m6[1].toLowerCase()}`;
+  const m3 = s.match(/^#?([0-9a-f]{3})$/i);
+  if (m3) {
+    const [a, b, c] = m3[1].toLowerCase();
+    return `#${a}${a}${b}${b}${c}${c}`;
+  }
+  return "";
+}
+
+function sanitizeStarSize(raw) {
+  if (raw === null || raw === undefined || raw === "") return 0;
+  const n = Math.round(Number(raw));
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.max(1, Math.min(10, n));
+}
 
 // Типы небесных тел (с иконкой для строки на листе).
 export const BODY_TYPES = {
@@ -33,28 +53,119 @@ export const ZONES = {
 
 // Класс (тип) звезды.
 export const STAR_CLASSES = {
-  blueGiant:   "Голубой гигант",
-  whiteStar:   "Белая звезда",
-  yellowDwarf: "Жёлтый карлик",
-  orangeDwarf: "Оранжевый карлик",
-  redDwarf:    "Красный карлик",
-  redGiant:    "Красный гигант",
-  supergiant:  "Сверхгигант",
-  whiteDwarf:  "Белый карлик",
-  neutronStar: "Нейтронная звезда",
-  pulsar:      "Пульсар",
-  blackHole:   "Чёрная дыра",
-  flareStar:   "Вспыхивающая звезда",
-  protostar:   "Протозвезда",
-  variable:    "Переменная звезда"
+  blueGiant:     "Голубой гигант",
+  whiteStar:     "Белая звезда",
+  yellowDwarf:   "Жёлтый карлик",
+  orangeDwarf:   "Оранжевый карлик",
+  redDwarf:      "Красный карлик",
+  redGiant:      "Красный гигант",
+  supergiant:    "Сверхгигант",
+  whiteDwarf:    "Белый карлик",
+  neutronStar:   "Нейтронная звезда",
+  pulsar:        "Пульсар",
+  blackHole:     "Чёрная дыра",
+  whiteHole:     "Белая дыра",
+  redHole:       "Красная дыра (Аномалия Гадекса)",
+  greenStar:     "Зелёная звезда",
+  violetStar:    "Аметистовая (Варп-) звезда",
+  darkStar:      "Тёмная звезда (Затменная)",
+  magnetar:      "Магнетар",
+  prismaticStar: "Призматическая звезда",
+  wolfRayet:     "Звезда Вольфа-Райе",
+  flareStar:     "Вспыхивающая звезда",
+  protostar:     "Протозвезда",
+  variable:      "Переменная звезда"
 };
+
+/** Сингулярности и разломы пространства-времени. */
+export const SINGULARITY_STARS = new Set(["blackHole", "whiteHole", "redHole"]);
+
+/** Нестандартные / экзотические светила и космические аномалии. */
+export const EXOTIC_STARS = new Set([
+  "greenStar", "whiteHole", "redHole", "violetStar",
+  "darkStar", "magnetar", "prismaticStar", "wolfRayet"
+]);
+
+/** Лорные и игромеханические профили редких/экзотических звёзд и сингулярностей. */
+export const STAR_PROFILES = Object.freeze({
+  greenStar: {
+    tag: "Аномальный спектр · Ксено- или Варп-эмиссия",
+    summary: "Изумрудное светило, нарушающее привычную астрофизику: фотосфера сияет неестественным нефритово-зелёным светом из-за экзотической ионизации, древних звёздных машин или тонкой Завесы.",
+    rules: "Освещает миры болезненным зелёным сиянием; повышает шанс экзотической или биолюминесцентной биосферы; проверки авгуров в системе получают −10 из-за спектрального шума."
+  },
+  whiteHole: {
+    tag: "Антисингулярность · Исходящий горизонт",
+    summary: "Ослепительный источник материи, света и излучения, в который невозможно войти: поток релятивистских частиц непрерывно вырывается наружу, выжигая внутренние орбиты.",
+    rules: "Внутри Внутреннего Котла действуют экстремальные радиация и гравитационный отпор (передвижение к центру стоит удвоенных ПЕ); −20 к авгурам в направлении центра, +10 к скорости бегства от звезды."
+  },
+  redHole: {
+    tag: "Варп-разлом класса Гадекса · Временной исток",
+    summary: "Кровоточащая алая прореха в ткани реальности, подобная Аномалии Гадекса в Иерихонском Пределе. Из багровой пасти разлома вышвыривает обломки, остовы кораблей, Скитальцев и сигналы из всех эпох и секторов.",
+    rules: "Постоянная Варп-турбулентность и истончённая Завеса (+15 к Психическим Феноменам, сбой хронометров); каждый переход через систему имеет шанс встречи с выброшенным из иных времён кораблём-скитальцем."
+  },
+  violetStar: {
+    tag: "Варп-искажённое светило · Аметистовая корона",
+    summary: "Звезда, чьё ядро пропитано эманациями Имматериума. Пурпурные протуберанцы поют в умах псайкеров и астропатов, искажая сны и навигационные приборы.",
+    rules: "Псайкеры в системе получают +1 к Пси-Рейтингу, но +10 к броскам Психических Феноменов; Навигаторы проходят проверку (−10) при выходе в варп."
+  },
+  darkStar: {
+    tag: "Затменное светило · Обсидиановая кора",
+    summary: "Древнее остывающее или окутанное тёмной материей светило: его чёрный диск прорезан тлеющими трещинами и окантован призрачной серебристо-пепельной короной вечного затмения.",
+    rules: "В системе царит ледяной полумрак (+10 к скрытному движению кораблей на тихом ходу); оптические и тепловые сенсоры работают на урезанной дистанции."
+  },
+  magnetar: {
+    tag: "Сверхмагнитная нейтронная звезда",
+    summary: "Сверхплотный остаток звезды с чудовищным магнитным полем, скручивающим плазму в сияющие кобальтовые дуги и бьющим релятивистскими джетами с полюсов.",
+    rules: "Электроника и вокс-связь подвержены жёстким помехам (−20 к проверкам Техумения и авгуров); вблизи полюсов пустотные щиты теряют 1 единицу рейтинга."
+  },
+  prismaticStar: {
+    tag: "Переливчатое светило · Археотех / Ксено-призма",
+    summary: "Редчайшее сияющее светило, чья корона непрерывно переливается всеми цветами спектра — словно пропущенная через исполинскую древнюю призму ксеносов или богов-звёзд.",
+    rules: "Хроматические вспышки сбивают оптическое наведение (−10 к дальней стрельбе лэнсами), но кристаллическая пыль системы нередко богата редким археотехом и ксенотехом."
+  },
+  wolfRayet: {
+    tag: "Сверхмассивный источник звёздного ветра",
+    summary: "Обнажённое раскалённое ядро гигантской звезды, сбрасывающее внешние слои со скоростью тысяч километров в секунду и окутывающее систему бирюзовой туманностью.",
+    rules: "Мощнейший звёздный ветер и жёсткий ультрафиолет: планеты Внутреннего Котла лишены атмосферы, а внутри газовых оболочек действует −15 к обнаружению."
+  },
+  blackHole: {
+    tag: "Гравитационная сингулярность",
+    summary: "Коллапсировавший остаток сверхмассивной звезды, окружённый релятивистским аккреционным диском и искажающий само течение времени у горизонта событий.",
+    rules: "Экстремальные гравитационные приливы (−20 к Пилотированию вблизи горизонта), замедление времени и мощное рентгеновское излучение аккреционного диска."
+  },
+  pulsar: {
+    tag: "Вращающийся радиопульсар",
+    summary: "Сверхбыстро вращающаяся нейтронная звезда, прорезающая пустоту двумя ослепительными лучами жёсткого излучения, словно космический маяк.",
+    rules: "Периодические импульсы сбивают авгуры (−10) и перегружают незащищённую электронику, но служат отличным ориентиром для астронавигации."
+  },
+  neutronStar: {
+    tag: "Компактный вырожденный остаток",
+    summary: "Сверхплотная голубовато-белая звезда диаметром в считанные километры, обладающая сокрушительной гравитацией и яростным излучением.",
+    rules: "Гравитационные приливы во внутренних орбитах и повышенный радиационный фон."
+  },
+  flareStar: {
+    tag: "Нестабильный вспыхивающий карлик",
+    summary: "Светило с частыми катастрофическими корональными выбросами, способными в считанные минуты увеличить яркость системы в десятки раз.",
+    rules: "Во время вспышки все корабли в системе получают −20 к вокс-связи и проверкам обнаружения на 1к5 часов."
+  },
+  protostar: {
+    tag: "Формирующееся светило",
+    summary: "Молодая звезда, ещё окружённая плотным раскалённым протопланетным диском пыли, газа и роящихся астероидов.",
+    rules: "Обилие обломков и пыли: −10 к обнаружению и повышенная опасность микрометеоритов при форсаже."
+  }
+});
+
 // Генерация звезды: [ключ, вес, фактор пригодности для жизни 0..1].
+// Обычные звёзды масштабированы ×2, чтобы экзотические и дыры оставались запоминающейся редкостью.
 const STAR_GEN = [
-  ["yellowDwarf", 6, 1.00], ["orangeDwarf", 5, 0.90], ["redDwarf", 7, 0.50],
-  ["whiteStar", 3, 0.65],   ["blueGiant", 2, 0.25],   ["redGiant", 3, 0.15],
-  ["supergiant", 1, 0.08],  ["whiteDwarf", 2, 0.10],  ["neutronStar", 1, 0.03],
-  ["pulsar", 1, 0.02],      ["blackHole", 1, 0.00],   ["flareStar", 2, 0.20],
-  ["protostar", 1, 0.05],   ["variable", 2, 0.30]
+  ["yellowDwarf", 12, 1.00], ["orangeDwarf", 10, 0.90], ["redDwarf", 14, 0.50],
+  ["whiteStar", 6, 0.65],    ["blueGiant", 4, 0.25],    ["redGiant", 6, 0.15],
+  ["supergiant", 2, 0.08],   ["whiteDwarf", 4, 0.10],   ["neutronStar", 2, 0.03],
+  ["pulsar", 2, 0.02],       ["blackHole", 2, 0.00],    ["whiteHole", 1, 0.00],
+  ["redHole", 1, 0.00],      ["greenStar", 2, 0.45],    ["violetStar", 2, 0.22],
+  ["darkStar", 1, 0.05],     ["magnetar", 1, 0.02],     ["prismaticStar", 1, 0.40],
+  ["wolfRayet", 2, 0.06],    ["flareStar", 4, 0.20],    ["protostar", 2, 0.05],
+  ["variable", 4, 0.30]
 ];
 const STAR_LIFE = Object.fromEntries(STAR_GEN.map(s => [s[0], s[2]]));
 const pickStar = () => pickW(STAR_GEN.map(s => [s[0], s[1]]));
@@ -1404,6 +1515,83 @@ const ENC = [
 const ENC_TWIST = ["Поблизости зреет варп-шторм, и окно для манёвра стремительно закрывается.",
   "На сенсорах — ещё одна сигнатура: кто-то идёт следом.", "Времени почти не осталось.",
   "Всё это слишком похоже на западню.", "За кораблём явно наблюдают чужие глаза."];
+
+// ── Выбросы Красной Дыры (класс Аномалии Гадекса: корабли и обломки из всех времён) ──
+export const HADEX_DERELICTS = [
+  {
+    name: "Остов крейсера эпохи Великого Крестового Похода",
+    modelVariant: "0",
+    threat: "Временной выброс · Древний остов",
+    desc: "Выброшенный из Красной Дыры ударный крейсер с гербами, не встречавшимися со времён Ереси Хоруса. Обшивка местами оплавлена варп-пламенем, местами блестит, словно сошла со стапелей вчера.",
+    truth: "Внутри в криостазисе и искажённом времени сохранились уцелевшие отсеки археотеха — но часть палуб застряла в бесконечной петле последнего абордажа."
+  },
+  {
+    name: "Скиталец «Сросшийся Венец»",
+    modelVariant: "1",
+    threat: "Космический Скиталец · Выброс разлома",
+    desc: "Исполинская громада из десятка сплетённых корпусов: имперских барж, ксено-судов и неизвестных конструкций. Вокруг остова ещё тлеет багровый шлейф разлома.",
+    truth: "Внутри Скитальца сталкиваются сразу две угрозы — пробудившиеся мутанты-обитатели и уцелевший навигационный реликварий, ради которого сюда уже спешит рейдер."
+  },
+  {
+    name: "Осколок призрачной кости Аэльдари",
+    modelVariant: "2",
+    threat: "Ксено-обломок · Выброс из иного сектора",
+    desc: "Расколотый клин древнего корабля из поющей призрачной кости, выплюнутый разломом вместе с роем кристаллических осколков.",
+    truth: "Камни душ на борту ещё теплятся — если их потревожить или попытаться вырезать, проснётся автоматическая защита и призрачные стражи."
+  },
+  {
+    name: "Исследовательский ковчег Тёмной Эры",
+    modelVariant: "0",
+    threat: "Археотех-скиталец · Реликт ДЭТ",
+    desc: "Гладкий бесшовный корпус без аквил и готических шпилей. Вышел из Красной Дыры без единого сигнала, но бортовой маяк шлёт древнюю двоичную телеметрию.",
+    truth: "Машинный разум корабля (или Изуверский Интеллект) всё ещё активен и считает, что на дворе М23; за право вскрыть его архивы Механикус отдадут состояние."
+  },
+  {
+    name: "Фрегат с бортовым номером из будущего",
+    modelVariant: "3",
+    threat: "Темпоральный парадокс · Разлом",
+    desc: "Израненный имперский фрегат, чьи регистры и даты вахтенного журнала опережают текущий век на три столетия. Некоторые пробоины ещё дымятся.",
+    truth: "В каюте капитана лежит запись о гибели самого корабля игроков — или о катастрофе в этом секторе, которую ещё можно предотвратить."
+  },
+  {
+    name: "Кладбище разновременных обломков",
+    modelVariant: "1",
+    threat: "Поле выброса · Обломки всех эпох",
+    desc: "Растянувшийся на тысячи километров след металла: рядом дрейфуют орочий крузер, челнок Вольного Торговца, обломок чёрного камня и ржавый транспорт.",
+    truth: "Среди обломков спрятан нетронутый контейнер с археотехом или ксенотехом, но аномалия периодически выбрасывает сюда новые осколки на огромной скорости."
+  }
+];
+
+/** Генерирует корабль-скиталец или обломок, выплюнутый Красной Дырой (Гадекс). */
+export function generateHadexEjecta(o = {}) {
+  const avoid = o.avoid || new Set();
+  const useNames = o.useNames !== false;
+  const e = o.index != null && HADEX_DERELICTS[o.index] ? HADEX_DERELICTS[o.index] : pick(HADEX_DERELICTS);
+  const name = useNames
+    ? `${e.name} (${genUnique(avoid, { kind: "station" })})`
+    : e.name;
+  const res = emptyRes();
+  res.archeotech = pickW([[25, 2], [45, 3], [65, 2], [85, 1]]);
+  if (chance(0.45)) res.xenotech = pickW([[20, 2], [40, 2], [60, 1]]);
+  if (chance(0.35)) res.plasteel = pickW([[25, 2], [45, 2]]);
+  return {
+    _id: rid(), type: "celestialBody",
+    name,
+    system: {
+      bodyType: "derelict",
+      zone: o.zone || pick(["innerCauldron", "primaryBiosphere", "outerReaches"]),
+      parentId: o.parentId || "",
+      allegiance: "abandoned",
+      signal: true,
+      modelVariant: e.modelVariant,
+      threat: e.threat,
+      description: e.desc,
+      gmNotes: `[Выброс Красной Дыры]\n${e.truth}`,
+      resources: res
+    }
+  };
+}
+
 export function generateEncounter(o = {}) {
   const avoid = o.avoid || new Set();
   const useNames = o.useNames !== false;
@@ -1577,9 +1765,15 @@ export function buildManualCelestialBody(o = {}) {
     const sc = o.starClass && STAR_CLASSES[o.starClass] ? o.starClass : pickStar();
     const sName = String(o.name || "").trim()
       || (useNames ? genUnique(avoid, { kind: "base" }) : `Звезда (${STAR_CLASSES[sc]})`);
+    const starColorPreset = String(o.starColorPreset || "").trim();
+    const starCustomColor = sanitizeStarHex(o.starCustomColor || "");
+    const starSize = sanitizeStarSize(o.starSize);
     const system = {
       bodyType: "star",
       starClass: sc,
+      starColorPreset,
+      starCustomColor,
+      starSize,
       parentId: "",
       starGroup: Math.max(0, Number(o.starGroup) || 0),
       scouted: true,
@@ -1704,6 +1898,9 @@ export function generateSystem(o = {}) {
   const starCount = Number(o.stars) > 0 ? Math.min(3, Number(o.stars)) : pickW([[1, 70], [2, 22], [3, 8]]);
   const layout = starLayout(starCount);
   const stars = [];
+  const primaryStarColorPreset = String(o.starColorPreset || "").trim();
+  const primaryStarCustomColor = sanitizeStarHex(o.starCustomColor || "");
+  const primaryStarSize = sanitizeStarSize(o.starSize);
   for (let s = 0; s < starCount; s++) {
     const sc = (s === 0 && forcedClass) ? forcedClass : pickStar();
     const grp = Math.max(0, layout.groups.findIndex(g => g.includes(s)));
@@ -1711,12 +1908,41 @@ export function generateSystem(o = {}) {
       : starCount === 1 ? baseName : `${baseName}-${s + 1}`;
     const _id = rid();
     bodies.push({ _id, type: "celestialBody", name: sName,
-      system: { bodyType: "star", starClass: sc, parentId: "", starGroup: grp, scouted: true,
-        orbitalFeatures: s === 0 ? layout.note : "" } });
+      system: {
+        bodyType: "star",
+        starClass: sc,
+        starColorPreset: s === 0 ? primaryStarColorPreset : "",
+        starCustomColor: s === 0 ? primaryStarCustomColor : "",
+        starSize: s === 0 ? primaryStarSize : 0,
+        parentId: "",
+        starGroup: grp,
+        scouted: true,
+        orbitalFeatures: s === 0 ? layout.note : ""
+      } });
     stars.push({ id: _id, life: STAR_LIFE[sc] ?? 1 });
   }
   const primaryId = stars[0].id;
+  const primaryStarClass = bodies.find(b => b._id === primaryId)?.system?.starClass || "yellowDwarf";
   const hosts = layout.hosts.map(([si, w]) => ({ id: stars[si].id, life: stars[si].life, w }));
+
+  // Особенности экзотических звёзд и сингулярностей
+  if (primaryStarClass === "redHole") {
+    features.add("warpTurbulence");
+    features.add("stellarAnomaly");
+    features.add("illOmened");
+  } else if (primaryStarClass === "whiteHole") {
+    features.add("stellarAnomaly");
+    features.add("gravityTides");
+  } else if (primaryStarClass === "violetStar") {
+    features.add("warpTurbulence");
+    features.add("stellarAnomaly");
+  } else if (primaryStarClass === "greenStar" || primaryStarClass === "prismaticStar") {
+    features.add("stellarAnomaly");
+  } else if (primaryStarClass === "darkStar") {
+    features.add("illOmened");
+  } else if (primaryStarClass === "magnetar" || primaryStarClass === "wolfRayet") {
+    features.add("stellarAnomaly");
+  }
 
   const counter = {};
   const fallbackName = (type) => { counter[type] = (counter[type] || 0) + 1; return `${BODY_TYPES[type].label} ${toRoman(counter[type])}`; };
@@ -1890,8 +2116,28 @@ export function generateSystem(o = {}) {
   for (let i = 0; i < nAnom; i++) bodies.push(generateAnomaly({ avoid, useNames, zone: pick(zoneKeys), parentId: primaryId }));
   for (let i = 0; i < nEnc; i++) bodies.push(generateEncounter({ avoid, useNames, zone: pick(zoneKeys), parentId: primaryId }));
 
+  // Красная Дыра (класс Гадекса) выплёвывает корабли-скитальцы и обломки из всех времён (если встречи не отключены)
+  if (primaryStarClass === "redHole" && o.encounters !== "none") {
+    const ejectaCount = density === "sparse" ? 1 : density === "rich" ? 3 : 2;
+    const poolIdx = sample(HADEX_DERELICTS.map((_, idx) => idx), Math.min(ejectaCount, HADEX_DERELICTS.length));
+    for (const idx of poolIdx) {
+      bodies.push(generateHadexEjecta({ avoid, useNames, zone: pick(zoneKeys), parentId: primaryId, index: idx }));
+    }
+  }
+  if (primaryStarClass === "redHole" && o.anomalies !== "none") {
+    bodies.push(generateAnomaly({ avoid, useNames, zone: pick(["innerCauldron", "primaryBiosphere"]), parentId: primaryId, category: pick(["temporal", "warp"]) }));
+  }
+
+  // Крупные внутренние пространственные зоны (радиационные пояса, туманности, пылевые облака, варп-марево)
+  const systemZones = generateSystemZones({
+    starClass: primaryStarClass,
+    density,
+    features,
+    mode: o.systemZones ?? "auto"
+  });
+
   for (const b of bodies) delete b._life;   // служебное поле — не сохраняем
-  return { baseName, config: layout.config, starNote: layout.note, features: [...features], bodies };
+  return { baseName, config: layout.config, starNote: layout.note, features: [...features], bodies, systemZones };
 }
 
 // ════════════════════════════════════════════════════════════════════════
@@ -2002,5 +2248,5 @@ export function completeSystemPlan(o = {}) {
   if (o.known) for (const b of create) {
     if (["planet", "gasGiant", "moon", "asteroidBelt", "station"].includes(b.system.bodyType) && !b.system.signal) b.system.scouted = true;
   }
-  return { create, mainPatch, starPatch, config: gen.config, features: gen.features };
+  return { create, mainPatch, starPatch, config: gen.config, features: gen.features, systemZones: gen.systemZones || [] };
 }

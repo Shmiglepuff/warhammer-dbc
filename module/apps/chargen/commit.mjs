@@ -55,7 +55,8 @@ export class CharGenCommitMixin {
         psyAwakening: !!S.psyAwakening,
         aelOriginPicks: { ...(S.aelOriginPicks || {}) },
         archCharPicks: { ...(S.archCharPicks || {}) },
-        subCharPicks: { ...(S.subCharPicks || {}) }
+        subCharPicks: { ...(S.subCharPicks || {}) },
+        wrackTraitUpgrade: S.subKey === "wrack" ? (S.wrackTraitUpgrade || "") : ""
       } : null;
       const divSel = isDivinationsEnabled() && S.divination?.id ? this._divinationSelected?.() : null;
       const divPayload = divSel?.entry ? {
@@ -107,6 +108,10 @@ export class CharGenCommitMixin {
         freeTalentPicks: this._freeTalentPicksFlat(),
         psychicPicks: [...S.psyPicks], techPicks: [...(S.techPicks || [])],
         infValue: this._infValue(), gearPointPicks: S.gp.map(c => ({ ref: c.ref, quality: c.quality })),
+        gearUpgrades: [...(S.gearUpgrades || [])],
+        scopedGp: Object.fromEntries(Object.entries(S.scopedGp || {}).map(([k, v]) => [k, Array.isArray(v) ? v.map(c => ({ ref: c.ref, quality: c.quality || "common" })) : []])),
+        eldanarFriendlyChars: S.subKey === "eldanar" ? [...(S.eldanarFriendlyChars || [])] : [],
+        eldanarFriendlySkills: S.subKey === "eldanar" ? [...(S.eldanarFriendlySkills || [])] : [],
         fateRollValue: S.fateRollValue != null ? Number(S.fateRollValue) : null,
         halfEldarChoices: (S.raceKey === "halfEldar" && S.subKey !== "grayman")
           ? {

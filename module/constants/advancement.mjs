@@ -320,6 +320,13 @@ export function racialAffinityShift(actor, kind, keyOrBranches) {
     if (sub === "eldanar" && Array.isArray(sys.eldanarFriendlySkills) && sys.eldanarFriendlySkills.map(_normalizeSkillKey).includes(sk)) {
       out.forceCat = "ally";
     }
+    // Район Костяные Отвалы (Друкхари): Medicae, F.L (Xenos/Xenobiology), S.L (Beasts) дружественны.
+    if (sys.drukhariDistrict === "dist_kostyanye_otvaly") {
+      const rawSkStr = typeof keyOrBranches === "string" ? keyOrBranches : `${keyOrBranches?.name || ""} ${keyOrBranches?.spec || ""}`;
+      if (sk === "medicae") out.forceCat = "ally";
+      else if (sk === "forbiddenLore" && /xenos|xenobiolog|ксенос|ксенобиолог/i.test(rawSkStr)) out.forceCat = "ally";
+      else if (sk === "scholasticLore" && /beast|звер/i.test(rawSkStr)) out.forceCat = "ally";
+    }
     return out;
   }
 
@@ -360,6 +367,14 @@ export function racialAffinityShift(actor, kind, keyOrBranches) {
     // Элитный архетип Воин Курноуса: ветка «Всадник» всегда дружественна.
     if (/всадник|rider/i.test(joined) && _hasEliteName(actor, /Воин\s+Курноуса/i)) {
       out.forceCat = "ally";
+    }
+    // Происхождения Миров-Кораблей и Фракций (Книга Аэльдари / Ответвления)
+    if (sys.world === "zulasa" && /пугилист|pugilist|берсерк|berserk/i.test(joined)) out.forceCat = "ally";
+    if (sys.world === "drohai" && /социальн|social/i.test(joined)) out.forceCat = "enemy";
+    if (sys.world === "ultwe" && /psy.?rating|пси.?рейтинг/i.test(joined)) out.forceCat = "ally";
+    if (sys.world === "ilSaraidh" && /паранойя|paranoia/i.test(joined)) out.forceCat = "ally";
+    if (sys.drukhariFaction === "kab_oniksovogo_shrama" && /resistance.*(?:psychic|психо)|gaze\s+into\s+abyss|взгляд\s+в\s+бездн/i.test(joined)) {
+      out.shift += 1;
     }
     return out;
   }

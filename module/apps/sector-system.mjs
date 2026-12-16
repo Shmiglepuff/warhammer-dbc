@@ -18,5 +18,6 @@ export {
 export {
   systemLayerHTML,
   bodyDossierHTML,
-  bodiesListHTML
+  bodiesListHTML,
+  systemZoneDossierHTML
 } from "./sector/system-render.mjs";

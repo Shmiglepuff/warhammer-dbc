@@ -7,7 +7,7 @@
 
   <header class="shx-head">
     <div class="ssx-reliq" style="--c:{{ssx.color}}">
-      <img src="{{ssx.reliqImg}}" data-edit="img" data-action="editImage" data-tooltip="Изображение системы" loading="lazy" decoding="async"/>
+      <img src="{{ssx.reliqImg}}" {{#if ssx.reliqFilter}}style="filter:{{ssx.reliqFilter}}"{{/if}} data-edit="img" data-action="editImage" data-tooltip="Изображение системы" loading="lazy" decoding="async"/>
       <span class="ssx-glyph"><i></i>{{#if ssx.binary}}<i class="b"></i>{{/if}}</span>
     </div>
 
@@ -60,6 +60,8 @@
         <header class="shx-ph"><i class="fa-solid fa-compass"></i><span>Звёздная карта системы</span><em>ЛКМ — досье · ПКМ — лист тела</em>
           <span class="shx-addpost ssx-tools">
             <button type="button" class="body-create shx-hbtn" data-tooltip="Добавить тело вручную"><i class="fa-solid fa-plus"></i>Тело</button>
+            {{#if isGM}}<button type="button" class="star-generator-open shx-hbtn" data-tooltip="Открыть 3D-генератор звёзд и дыр (цвет, шаблоны, размер 1–10)"><i class="fa-solid fa-sun"></i>Звезда</button>{{/if}}
+            {{#if isGM}}<button type="button" class="system-zone-add shx-hbtn" data-tooltip="Добавить крупную радиационную зону, туманность или пылевое облако"><i class="fa-solid fa-cloud-bolt"></i>Зона</button>{{/if}}
             <button type="button" class="system-generate shx-hbtn" data-tooltip="Сгенерировать систему"><i class="fa-solid fa-dice"></i>Генератор</button>
             {{#if isGM}}<button type="button" class="system-anomaly shx-hbtn" data-tooltip="Добавить аномалию"><i class="fa-solid fa-atom"></i></button>
             <button type="button" class="system-encounter shx-hbtn" data-tooltip="Добавить встречу"><i class="fa-solid fa-satellite-dish"></i></button>{{/if}}
@@ -86,6 +88,14 @@
               {{/each}}
             </defs>
             <circle cx="{{g.chart.cx}}" cy="{{g.chart.cy}}" r="260" fill="url(#ssx-sun-glow-{{g.idx}})"/>
+            {{#if g.chart.zones.length}}
+            <g class="ssx-rt-syszones">
+              {{#each g.chart.zones as |sz|}}
+              <path class="ssx-rt-zone {{#if sz.hidden}}is-hidden{{/if}}" d="{{sz.path}}" fill="{{sz.fill}}" fill-opacity="{{sz.fillOpacity}}" fill-rule="evenodd" stroke="{{sz.stroke}}" stroke-opacity="0.55" stroke-width="1.2" stroke-dasharray="{{sz.strokeDash}}"/>
+              <text class="ssx-rt-zone-lbl" x="{{sz.lx}}" y="{{sz.ly}}" fill="{{sz.stroke}}">{{sz.label}}</text>
+              {{/each}}
+            </g>
+            {{/if}}
             {{#each g.chart.belts as |bl|}}<ellipse class="ssx-rt-beltband" cx="{{g.chart.cx}}" cy="{{g.chart.cy}}" rx="{{bl.rx}}" ry="{{bl.ry}}" stroke-width="{{bl.bandW}}"/>{{/each}}
             <g class="ssx-rt-dust">{{#each g.chart.dustDots as |d|}}<circle cx="{{d.cx}}" cy="{{d.cy}}" r="{{d.r}}" fill="{{d.fill}}" fill-opacity="{{d.op}}"/>{{/each}}</g>
             <g class="ssx-rt-shadows">{{#each g.chart.shadows as |sh|}}<polygon points="{{sh.points}}" fill="url(#{{sh.gradId}})"/>{{/each}}</g>
@@ -94,7 +104,7 @@
 
           {{#each g.chart.stars as |st|}}
           <div class="ssx-rt-sun ss-star-line {{#if st.isSecondary}}is-sec{{/if}} c-{{st.starClass}}" data-item-id="{{st.id}}" data-tooltip="{{st.name}} · {{st.classLabel}} (ПКМ — действия)" style="left:{{st.xPct}}%;top:{{st.yPct}}%;--sz:{{st.sz}}px;--c:{{st.color}}">
-            <i class="ssx-sun-corona"></i><img src="{{st.img}}" alt="{{st.name}}" draggable="false" loading="lazy" decoding="async"/>
+            <i class="ssx-sun-corona"></i><img src="{{st.img}}" {{#if st.filter}}style="filter:{{st.filter}}"{{/if}} alt="{{st.name}}" draggable="false" loading="lazy" decoding="async"/>
           </div>
           {{/each}}
 
@@ -132,6 +142,21 @@
         {{#unless starGroups.length}}{{#unless orphanZones.length}}
         <div class="shx-empty">Тел нет. Добавьте вручную («+ Тело») или нажмите «Генератор».</div>
         {{/unless}}{{/unless}}
+        {{#if systemZones.length}}
+        <div class="ssx-syszones-bar">
+          <span class="ssx-szb-hd"><i class="fa-solid fa-cloud-bolt"></i>Внутренние зоны</span>
+          {{#each systemZones as |sz|}}
+          <span class="ssx-szb-chip {{#if sz.hidden}}is-hidden{{/if}}" style="--zc:{{sz.colorHex}};--zr:{{sz.rimHex}}" data-tooltip="{{sz.kindLabel}} ({{sz.shapeLabel}} · {{sz.tierLabel}}): {{sz.rules}}">
+            <b>{{sz.icon}} {{sz.name}}</b><em>{{sz.shortLabel}} · Ур.{{sz.intensity}}</em>
+            {{#if ../isGM}}
+            <a data-sz-edit="{{sz.id}}" data-tooltip="Настроить зону"><i class="fa-solid fa-sliders"></i></a>
+            <a data-sz-hide="{{sz.id}}" data-tooltip="{{#if sz.hidden}}Показать игрокам{{else}}Скрыть от игроков{{/if}}"><i class="fa-solid {{#if sz.hidden}}fa-eye{{else}}fa-eye-slash{{/if}}"></i></a>
+            <a class="is-bad" data-sz-del="{{sz.id}}" data-tooltip="Удалить зону"><i class="fa-solid fa-trash"></i></a>
+            {{/if}}
+          </span>
+          {{/each}}
+        </div>
+        {{/if}}
       </section>
 
       {{!-- Строка тела (переиспользуется в зонах звёзд и «прочих объектах») --}}
@@ -170,8 +195,8 @@
         <header class="shx-ph ss-star-head">
           <button type="button" class="ss-star-toggle" data-tooltip="Свернуть/развернуть"><i class="fas fa-chevron-down"></i></button>
           {{#each g.stars as |st|}}
-          <span class="ss-star-line" data-item-id="{{st.id}}" data-tooltip="ПКМ — действия со звездой" style="--c:{{st.color}}">
-            <i class="ssx-dot"></i><span class="ss-body-name">{{st.name}}</span><span class="ss-body-type">{{st.classLabel}}</span>
+          <span class="ss-star-line" data-item-id="{{st.id}}" data-tooltip="ПКМ — действия и генератор звезды" style="--c:{{st.color}}">
+            <i class="ssx-dot"></i><span class="ss-body-name">{{st.name}}</span><span class="ss-body-type">{{st.classLabel}}</span>{{#if st.hasExplicitSize}}<span class="ssx-star-size-pill" data-tooltip="{{st.sizeLabel}}">{{st.sizeTier}}/10</span>{{/if}}
           </span>
           {{/each}}
         </header>

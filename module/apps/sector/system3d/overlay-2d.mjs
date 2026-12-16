@@ -3,6 +3,9 @@
 // Zero-allocation scratch projection (без 2000+ аллокаций на кадр) и одиночный measureText на тело.
 
 import { BODY_TYPES } from "../../../constants/star-system.mjs";
+import {
+  SYSTEM_ZONE_KINDS, resolveZoneColors, systemZoneAnchor
+} from "../../../constants/system-zones.mjs";
 import { ownerInfo } from "../../../constants/star-view.mjs";
 import { fleetList } from "../../sector-fleet.mjs";
 import { D, editing } from "../state-storage.mjs";
@@ -262,6 +265,89 @@ export function renderSystemOverlay2D(S3D, {
   }
   ctx.restore();
 
+  // 2a-syszones. Тактические границы и маркеры крупных внутренних зон системы
+  const sysZones = lay?.systemZones || [];
+  if (sysZones.length) {
+    const DEG = Math.PI / 180;
+    for (let zi = 0; zi < sysZones.length; zi++) {
+      const z = sysZones[zi];
+      const cols = resolveZoneColors(z);
+      const kindCfg = SYSTEM_ZONE_KINDS[z.kind] || SYSTEM_ZONE_KINDS.nebula;
+      const selZ = D.sysZoneId === z.id;
+      const hovZ = S3D.hoverId === z.id;
+      const showContour = selZ || hovZ || editing();
+      if (showContour) {
+        ctx.save();
+        ctx.strokeStyle = selZ ? "#fff4d2" : hexToRgba(cols.primaryHex, hovZ ? 0.72 : 0.42);
+        ctx.lineWidth = selZ ? 1.55 : 1.05;
+        ctx.setLineDash(z.hidden ? [3, 5] : [6, 5]);
+        const drawWorldRing = (r, a0Deg, a1Deg, closed) => {
+          const steps = closed ? 56 : 36;
+          ctx.beginPath();
+          let pen = false;
+          for (let i = 0; i <= steps; i++) {
+            const a = (a0Deg + (a1Deg - a0Deg) * (i / steps)) * DEG;
+            const p = cam.projectWorld(Math.cos(a) * r, z.yOff || -3, Math.sin(a) * r, _pA);
+            if (p.depth <= 10) { pen = false; continue; }
+            if (!pen) { ctx.moveTo(p.x, p.y); pen = true; } else ctx.lineTo(p.x, p.y);
+          }
+          ctx.stroke();
+        };
+        if (z.shape === "cloud") {
+          const rot = (z.rot || 0) * DEG;
+          const cr = Math.cos(rot), sr = Math.sin(rot);
+          ctx.beginPath();
+          let pen = false;
+          for (let i = 0; i <= 48; i++) {
+            const a = (i / 48) * Math.PI * 2;
+            const lx = Math.cos(a) * z.rx, lz = Math.sin(a) * z.rz;
+            const p = cam.projectWorld(z.x + lx * cr - lz * sr, z.yOff || -3, z.z + lx * sr + lz * cr, _pA);
+            if (p.depth <= 10) { pen = false; continue; }
+            if (!pen) { ctx.moveTo(p.x, p.y); pen = true; } else ctx.lineTo(p.x, p.y);
+          }
+          ctx.stroke();
+        } else if (z.shape === "belt") {
+          drawWorldRing(z.rIn, 0, 360, true);
+          drawWorldRing(z.rOut, 0, 360, true);
+        } else {
+          const span = ((z.aEnd - z.aStart) % 360 + 360) % 360 || 90;
+          drawWorldRing(z.rIn, z.aStart, z.aStart + span, false);
+          drawWorldRing(z.rOut, z.aStart, z.aStart + span, false);
+        }
+        ctx.restore();
+      }
+
+      const anc = systemZoneAnchor(z);
+      const ap = cam.projectWorld(anc.x, (z.yOff || -3) + 2, anc.z, _pA);
+      if (ap.visible && ap.depth > 10) {
+        const badgeTxt = `${kindCfg.icon} ${z.name}${z.hidden ? " [СКР]" : ""}`.toUpperCase();
+        ctx.save();
+        ctx.font = `600 ${selZ ? 9.5 : 8.5}px ${FONT_MONO}`;
+        const tw = measureTextCached(S3D, ctx, badgeTxt);
+        const bw = tw + 14, bh = 16;
+        const bx = ap.x - bw * 0.5, by = ap.y - bh * 0.5;
+        ctx.fillStyle = selZ ? "rgba(10, 14, 24, 0.94)" : "rgba(6, 10, 18, 0.78)";
+        ctx.strokeStyle = selZ ? "#fff4d2" : hexToRgba(cols.primaryHex, hovZ ? 0.92 : 0.58);
+        ctx.lineWidth = selZ ? 1.35 : 0.95;
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+        ctx.fillStyle = selZ ? "#fff8e6" : cols.rimHex;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(badgeTxt, ap.x, ap.y + 0.5);
+        ctx.restore();
+        S3D.hits.push({
+          kind: "syszone",
+          id: z.id,
+          name: z.name,
+          sub: `${kindCfg.label} · Уровень ${z.intensity}`,
+          x: ap.x, y: ap.y,
+          r: Math.max(18, bw * 0.52)
+        });
+      }
+    }
+  }
+
   for (const bl of (lay.belts || [])) {
     const b = bl.b;
     const gcx = bl.gr.c[0] - CX, gcz = bl.gr.c[1] - CY;
@@ -316,6 +402,27 @@ export function renderSystemOverlay2D(S3D, {
           ctx.restore();
         }
       }
+    } else if (D.sysTool === "sysZone") {
+      // Предпросмотр области новой пространственной зоны под курсором
+      const wx = S3D.hoverWorld[0], wz = S3D.hoverWorld[1];
+      const rx = 155, rz = 115;
+      ctx.save();
+      ctx.beginPath();
+      let pen = false;
+      for (let i = 0; i <= 40; i++) {
+        const a = (i / 40) * Math.PI * 2;
+        const p = cam.projectWorld(wx + Math.cos(a) * rx, -3, wz + Math.sin(a) * rz, _pA);
+        if (p.depth <= 10) { pen = false; continue; }
+        if (!pen) { ctx.moveTo(p.x, p.y); pen = true; } else ctx.lineTo(p.x, p.y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = "rgba(74, 217, 232, 0.10)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(110, 238, 250, 0.85)";
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([6, 5]);
+      ctx.stroke();
+      ctx.restore();
     } else if (hitBody && canHostSatellite(hitBody) && D.sysTool !== "star" && D.sysTool !== "asteroidBelt") {
       const bInfo = S3D.bodyPosMap.get(hitBody.id);
       if (bInfo) {

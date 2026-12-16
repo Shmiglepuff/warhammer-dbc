@@ -6,6 +6,7 @@ import { hashStr } from "../geometry.mjs";
 import { hexToRgb01 } from "../holo-visual.mjs";
 import { ZONE_SDF_SIZE, buildZoneSdfLayer, buildCircleSdfLayer } from "../zone-sdf.mjs";
 import { MAX_ZONES, MAX_LIGHTS } from "./shaders.mjs";
+import { resolveStarAppearance } from "../../../constants/star-appearance.mjs";
 
 export function makeRng(seed) {
   let s = (Math.abs(Math.round(seed)) >>> 0) || 1337;
@@ -196,7 +197,7 @@ export function packSceneUniforms(host, A, systems, starColors, isGM, zoneKindId
   const visWorlds = (A?.worlds || []).filter(w => (isGM || !w.gmOnly) && Number.isFinite(w.x) && Number.isFinite(w.y) && !w.lost)
     .map(w => ({ pos: [w.x, w.y], key: !!w.key, capital: !!w.capital, prot: false, starClass: w.starClass || "yellowDwarf", role: w.role || "" }));
   const combined = [...placed, ...visWorlds];
-  const blackHoles = combined.filter(bh => bh.starClass === "blackHole").slice(0, Math.max(0, MAX_ZONES - sortedZones.length));
+  const blackHoles = combined.filter(bh => bh.starClass === "blackHole" || bh.starClass === "redHole").slice(0, Math.max(0, MAX_ZONES - sortedZones.length));
 
   let sdfKey = `${cw}x${ch}`;
   for (let i = 0; i < sortedZones.length; i++) {
@@ -205,7 +206,7 @@ export function packSceneUniforms(host, A, systems, starColors, isGM, zoneKindId
     for (let k = 0; k < poly.length; k++) sdfKey += `${Math.round(poly[k][0])},${Math.round(poly[k][1])};`;
   }
   for (let i = 0; i < blackHoles.length; i++) {
-    sdfKey += `|b${i}:${Math.round(blackHoles[i].pos[0])},${Math.round(blackHoles[i].pos[1])}`;
+    sdfKey += `|b${i}:${Math.round(blackHoles[i].pos[0])},${Math.round(blackHoles[i].pos[1])}:${blackHoles[i].starSize || 0}:${blackHoles[i].starColor || ""}`;
   }
 
   const rebuildSdf = sdfKey !== host._zoneSdfKey;
@@ -247,23 +248,30 @@ export function packSceneUniforms(host, A, systems, starColors, isGM, zoneKindId
     const h = hashStr(bh.id || bh.name || "bh");
     const bhCx = bh.pos[0] - cw * 0.5;
     const bhCz = bh.pos[1] - ch * 0.5;
-    const bhRx = Math.min(520, Math.max(185, cw * 0.115));
-    const bhRy = Math.min(420, Math.max(145, ch * 0.125));
+    const bhScale = Number(bh.starSectorScale) > 0
+      ? Number(bh.starSectorScale)
+      : (Number(bh.starSize) > 0 ? resolveStarAppearance(bh).sectorScale : 1.0);
+    const baseBhRx = Math.min(520, Math.max(185, cw * 0.115));
+    const baseBhRy = Math.min(410, Math.max(150, ch * 0.125));
+    const bhRx = Math.min(680, Math.max(130, baseBhRx * bhScale));
+    const bhRy = Math.min(540, Math.max(105, baseBhRy * bhScale));
     const obb = rebuildSdf
       ? (host._zoneObbCache[idx] = buildCircleSdfLayer(bhCx, bhCz, bhRx, bhRy, -0.14, host._zoneSdfBuf, idx * layerStride, ZONE_SDF_SIZE))
       : host._zoneObbCache[idx];
+    const isRedHole = bh.starClass === "redHole";
+    const redCol = isRedHole && bh.starColor ? hexToRgb01(bh.starColor) : [0.85, 0.10, 0.18];
     host._zoneIds[idx]            = "";
     host._zonePosRad[idx * 4]     = obb.cx;
     host._zonePosRad[idx * 4 + 1] = obb.cz;
     host._zonePosRad[idx * 4 + 2] = obb.rx;
     host._zonePosRad[idx * 4 + 3] = obb.ry;
-    host._zoneMeta[idx * 4]       = 2;
+    host._zoneMeta[idx * 4]       = isRedHole ? 1 : 2;
     host._zoneMeta[idx * 4 + 1]   = obb.rot;
-    host._zoneMeta[idx * 4 + 2]   = -1.0;
+    host._zoneMeta[idx * 4 + 2]   = isRedHole ? 0.95 : -1.0;
     host._zoneMeta[idx * 4 + 3]   = (h % 997) / 997;
-    host._zoneCol[idx * 3]        = 0.02;
-    host._zoneCol[idx * 3 + 1]    = 0.03;
-    host._zoneCol[idx * 3 + 2]    = 0.05;
+    host._zoneCol[idx * 3]        = isRedHole ? redCol[0] : 0.02;
+    host._zoneCol[idx * 3 + 1]    = isRedHole ? redCol[1] : 0.03;
+    host._zoneCol[idx * 3 + 2]    = isRedHole ? redCol[2] : 0.05;
   }
   if (rebuildSdf) host._zoneSdfDirty = true;
 
@@ -284,11 +292,14 @@ export function packSceneUniforms(host, A, systems, starColors, isGM, zoneKindId
     const wx = s.pos[0] - cw * 0.5;
     const wz = s.pos[1] - ch * 0.5;
     const isKey = !!(s.key || s.capital);
-    const col = hexToRgb01(starColors?.[s.starClass] || "#e9c46a");
+    const szMul = Number(s.starSectorScale) > 0
+      ? Number(s.starSectorScale)
+      : (Number(s.starSize) > 0 ? resolveStarAppearance(s).sectorScale : 1.0);
+    const col = hexToRgb01(s.starColor || starColors?.[s.starClass] || "#e9c46a");
     host._lightPos[i * 4]     = wx;
     host._lightPos[i * 4 + 1] = wz;
-    host._lightPos[i * 4 + 2] = (isKey ? 130 : 88) * lightScale;
-    host._lightPos[i * 4 + 3] = isKey ? 0.95 : 0.48;
+    host._lightPos[i * 4 + 2] = (isKey ? 130 : 88) * lightScale * (0.65 + 0.35 * szMul);
+    host._lightPos[i * 4 + 3] = (isKey ? 0.95 : 0.48) * (0.75 + 0.25 * szMul);
     host._lightCol[i * 3]     = col[0];
     host._lightCol[i * 3 + 1] = col[1];
     host._lightCol[i * 3 + 2] = col[2];

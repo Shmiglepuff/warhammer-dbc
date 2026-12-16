@@ -198,7 +198,7 @@ export function renderTools(ctx = null) {
   const sysSub = D.tool === "system"
     ? `<div class="sx-ed-sub"><small>${unplaced.length ? `Поставить из списка (${unplaced.length})` : "Новая система"}</small>
         ${unplaced.length
-          ? `<div class="sx-ed-unplaced">${unplaced.map(s => `<a class="sx-tchip ${D.placing === s.id ? "on" : ""}" data-place="${esc(s.id)}" style="--c:${STAR_COLOR[s.starClass] || "#e9c46a"}" data-tooltip="Нажмите и кликните по карте"><i class="fa-solid fa-sun"></i><span>${esc(s.name)}</span></a>`).join("")}</div>`
+          ? `<div class="sx-ed-unplaced">${unplaced.map(s => `<a class="sx-tchip ${D.placing === s.id ? "on" : ""}" data-place="${esc(s.id)}" style="--c:${s.starColor || STAR_COLOR[s.starClass] || "#e9c46a"}" data-tooltip="Нажмите и кликните по карте"><i class="fa-solid fa-sun"></i><span>${esc(s.name)}</span></a>`).join("")}</div>`
           : `<div class="sx-ed-tip">Кликните в любую точку карты, чтобы создать новую звёздную систему.</div>`}
       </div>`
     : "";
@@ -368,16 +368,20 @@ export function renderLegend() {
   };
   const routes = Object.entries(ROUTE_KINDS).map(([key, k]) => `<span>${swatchSvg(key)}${k.label}</span>`).join("");
   const stars = [
-    ["yellowDwarf", "Жёлтый карлик"],
-    ["orangeDwarf", "Оранжевый"],
-    ["redDwarf",    "Красный карлик"],
-    ["whiteStar",   "Белая звезда"],
-    ["blueGiant",   "Голубой гигант"],
-    ["redGiant",    "Красный гигант"],
-    ["pulsar",      "Пульсар / Нейтр."],
-    ["protostar",   "Протозвезда"],
-    ["blackHole",   "Чёрная дыра"]
-  ].map(([k, l]) => `<span><i class="lg-dot${k === "blackHole" ? " lg-bh" : ""}" style="--c:${STAR_COLOR[k]}"></i>${l}</span>`).join("");
+    ["yellowDwarf",   "Жёлтый карлик"],
+    ["orangeDwarf",   "Оранжевый"],
+    ["redDwarf",      "Красный карлик"],
+    ["whiteStar",     "Белая звезда"],
+    ["blueGiant",     "Голубой гигант"],
+    ["greenStar",     "Зелёная звезда"],
+    ["violetStar",    "Аметистовая"],
+    ["darkStar",      "Тёмная звезда"],
+    ["pulsar",        "Пульсар / Магнетар"],
+    ["prismaticStar", "Призматическая"],
+    ["blackHole",     "Чёрная дыра"],
+    ["whiteHole",     "Белая дыра"],
+    ["redHole",       "Красная дыра"]
+  ].map(([k, l]) => `<span><i class="lg-dot${(k === "blackHole" || k === "redHole" || k === "darkStar") ? " lg-bh" : ""}" style="--c:${STAR_COLOR[k]}"></i>${l}</span>`).join("");
   const roles = [
     ["hive",     "Улей"],
     ["forge",    "Кузница"],

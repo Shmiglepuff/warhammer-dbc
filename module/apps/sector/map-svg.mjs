@@ -280,11 +280,32 @@ export function renderMap(el, ctx) {
   const R = 6.35 * k;
   const resOverlaySvg = [];
   const dimById = {};
+  const customStarDefs = [];
+  const customStarGradByHex = new Map();
+  const ensureCustomGrad = hex => {
+    const clean = /^#[0-9a-f]{6}$/i.test(String(hex || "")) ? String(hex).toLowerCase() : "";
+    if (!clean) return "";
+    let tag = customStarGradByHex.get(clean);
+    if (!tag) {
+      tag = `cust-${customStarGradByHex.size}`;
+      customStarGradByHex.set(clean, tag);
+      customStarDefs.push(
+        `<radialGradient id="sxH-${tag}"><stop offset="0" stop-color="#fffdf4" stop-opacity=".94"/><stop offset=".22" stop-color="${clean}" stop-opacity=".72"/><stop offset=".54" stop-color="${clean}" stop-opacity=".26"/><stop offset="1" stop-color="${clean}" stop-opacity="0"/></radialGradient>`
+        + `<radialGradient id="sxC-${tag}"><stop offset="0" stop-color="#fffef8"/><stop offset=".38" stop-color="${clean}"/><stop offset=".78" stop-color="${clean}" stop-opacity=".86"/><stop offset="1" stop-color="${clean}" stop-opacity="0"/></radialGradient>`
+        + `<radialGradient id="sxBh-${tag}" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#000002" stop-opacity=".95"/><stop offset=".28" stop-color="#120708" stop-opacity=".82"/><stop offset=".44" stop-color="${clean}" stop-opacity=".72"/><stop offset=".62" stop-color="${clean}" stop-opacity=".28"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>`
+      );
+    }
+    return tag;
+  };
   const sysSvg = placed.map(s => {
     const [x, y] = s.pos;
     const cls = STAR_COLOR[s.starClass] ? s.starClass : "yellowDwarf";
+    const sCol = s.starColor || STAR_COLOR[cls];
+    const custTag = s.starColor ? ensureCustomGrad(s.starColor) : "";
+    const gradKey = custTag || cls;
     const isKey = !!(s.key || s.capital);
-    const r = R * (STAR_SCALE[cls] || 1) * (isKey ? 1.24 : 1);
+    const sizeScale = Number(s.starSectorScale) > 0 ? Number(s.starSectorScale) : (STAR_SCALE[cls] || 1);
+    const r = R * sizeScale * (isKey ? 1.24 : 1);
     const hit = D.search && s.name.toLowerCase().includes(D.search.toLowerCase());
     const selNow = isSel("system", s.id);
     const hasCrisis = crisisSys.has(s.id);
@@ -293,34 +314,60 @@ export function renderMap(el, ctx) {
     const resTot = Object.values(s.res || {}).reduce((acc, val) => acc + (Number(val) || 0), 0);
     const dimOv = (ov === "protectorate" && !s.prot) || (ov === "threats" && !isThreat) || (ov === "resources" && resTot <= 0);
     dimById[s.id] = dimOv;
-    const parts = [`<circle class="hitc" cx="${x}" cy="${y}" r="${R * 3.4}"/>`];
+    const parts = [`<circle class="hitc" cx="${x}" cy="${y}" r="${Math.max(R * 3.4, r * 3.1)}"/>`];
     if (!s.lost) {
       if (cls === "blackHole") {
-        // Чистая векторная чёрная дыра (0 анимированных WebP в SVG — никакого мерцания декодера Chromium)
+        // Чистая векторная чёрная дыра (с поддержкой кастомного цвета диска и размера 1–10)
         const bhCoreR = r * 1.48;
-        parts.push(`<circle class="halo bh-lens" cx="${x}" cy="${y}" r="${(r * 6.0).toFixed(1)}" fill="url(#sxBhLens)"/>`);
-        parts.push(`<ellipse class="sx-bh-ring bh-ring-outer" cx="${x}" cy="${y}" rx="${(r * 4.25).toFixed(1)}" ry="${(r * 1.38).toFixed(1)}" transform="rotate(-16 ${x} ${y})"/>`);
-        parts.push(`<circle class="bh-photon" cx="${x}" cy="${y}" r="${(bhCoreR * 1.24).toFixed(1)}"/>`);
+        const bhRingStroke = custTag ? ` stroke="${sCol}"` : "";
+        parts.push(`<circle class="halo bh-lens" cx="${x}" cy="${y}" r="${(r * 6.0).toFixed(1)}" fill="url(#${custTag ? `sxBh-${custTag}` : "sxBhLens"})"/>`);
+        parts.push(`<ellipse class="sx-bh-ring bh-ring-outer" cx="${x}" cy="${y}" rx="${(r * 4.25).toFixed(1)}" ry="${(r * 1.38).toFixed(1)}"${bhRingStroke} transform="rotate(-16 ${x} ${y})"/>`);
+        parts.push(`<circle class="bh-photon" cx="${x}" cy="${y}" r="${(bhCoreR * 1.24).toFixed(1)}"${bhRingStroke}/>`);
         parts.push(`<circle class="bh-core" cx="${x}" cy="${y}" r="${bhCoreR.toFixed(1)}"/>`);
-        parts.push(`<ellipse class="sx-bh-ring" cx="${x}" cy="${y}" rx="${(r * 3.85).toFixed(1)}" ry="${(r * 1.12).toFixed(1)}" transform="rotate(-16 ${x} ${y})"/>`);
+        parts.push(`<ellipse class="sx-bh-ring" cx="${x}" cy="${y}" rx="${(r * 3.85).toFixed(1)}" ry="${(r * 1.12).toFixed(1)}"${bhRingStroke} transform="rotate(-16 ${x} ${y})"/>`);
+      } else if (cls === "whiteHole") {
+        const whCoreR = r * 1.56;
+        const whStroke = custTag ? sCol : "#b8f0ff";
+        parts.push(`<circle class="halo" cx="${x}" cy="${y}" r="${(r * 6.8).toFixed(1)}" fill="url(#sxH-${gradKey})"/>`);
+        parts.push(`<circle class="sx-wh-wave" cx="${x}" cy="${y}" r="${(r * 3.3).toFixed(1)}" fill="none" stroke="${whStroke}" stroke-opacity=".62" stroke-width="1.2" stroke-dasharray="6 4"/>`);
+        parts.push(`<circle class="sx-wh-wave" cx="${x}" cy="${y}" r="${(r * 2.2).toFixed(1)}" fill="none" stroke="#ffffff" stroke-opacity=".8" stroke-width="1.4"/>`);
+        parts.push(`<circle class="star-core" cx="${x}" cy="${y}" r="${whCoreR.toFixed(1)}" fill="#ffffff"/>`);
+      } else if (cls === "redHole") {
+        const rhCoreR = r * 1.52;
+        const rhCol = custTag ? sCol : "#ff384e";
+        parts.push(`<circle class="halo" cx="${x}" cy="${y}" r="${(r * 6.4).toFixed(1)}" fill="url(#sxH-${gradKey})"/>`);
+        parts.push(`<ellipse cx="${x}" cy="${y}" rx="${(r * 4.4).toFixed(1)}" ry="${(r * 1.45).toFixed(1)}" fill="none" stroke="${rhCol}" stroke-opacity=".88" stroke-width="1.8" transform="rotate(-20 ${x} ${y})"/>`);
+        parts.push(`<circle cx="${x}" cy="${y}" r="${(rhCoreR * 1.28).toFixed(1)}" fill="none" stroke="${rhCol}" stroke-width="1.8" stroke-dasharray="4 2"/>`);
+        parts.push(`<circle cx="${x}" cy="${y}" r="${rhCoreR.toFixed(1)}" fill="#160208" stroke="${rhCol}" stroke-width="1.4"/>`);
+      } else if (cls === "darkStar") {
+        const dsR = r * 1.38;
+        const dsCol = custTag ? sCol : "#c8d4ff";
+        parts.push(`<circle class="halo" cx="${x}" cy="${y}" r="${(r * 5.0).toFixed(1)}" fill="url(#sxH-${gradKey})"/>`);
+        parts.push(`<circle cx="${x}" cy="${y}" r="${(dsR * 1.24).toFixed(1)}" fill="none" stroke="${dsCol}" stroke-opacity=".85" stroke-width="1.4"/>`);
+        parts.push(`<circle cx="${x}" cy="${y}" r="${dsR.toFixed(1)}" fill="#070812" stroke="${sCol}" stroke-width="1.2"/>`);
       } else {
         // Чёткие векторные светила без 24-кадровых WebP-декодеров: 60 FPS, 0 «гипноденса» и пропаданий
-        const isExotic = cls === "pulsar" || cls === "neutronStar" || cls === "protostar";
+        const isExotic = ["pulsar", "neutronStar", "protostar", "magnetar", "prismaticStar", "wolfRayet", "greenStar", "violetStar"].includes(cls);
         const sr = r * (isExotic ? 1.56 : STAR_BRIGHT.has(cls) ? 1.48 : 1.34) * (isKey ? 1.10 : 1);
         const haloR = r * (isKey ? 6.4 : STAR_BRIGHT.has(cls) ? 5.6 : 4.5);
-        parts.push(`<circle class="halo" cx="${x}" cy="${y}" r="${haloR.toFixed(1)}" fill="url(#sxH-${cls})"/>`);
-        if (cls === "pulsar" || cls === "neutronStar") {
+        parts.push(`<circle class="halo" cx="${x}" cy="${y}" r="${haloR.toFixed(1)}" fill="url(#sxH-${gradKey})"/>`);
+        if (cls === "pulsar" || cls === "neutronStar" || cls === "magnetar") {
           const jLen = r * 3.8;
-          parts.push(`<line class="sx-pulsar-jet" x1="${(x - jLen * 0.62).toFixed(1)}" y1="${(y - jLen * 0.78).toFixed(1)}" x2="${(x + jLen * 0.62).toFixed(1)}" y2="${(y + jLen * 0.78).toFixed(1)}"/>`);
+          parts.push(`<line class="sx-pulsar-jet" x1="${(x - jLen * 0.62).toFixed(1)}" y1="${(y - jLen * 0.78).toFixed(1)}" x2="${(x + jLen * 0.62).toFixed(1)}" y2="${(y + jLen * 0.78).toFixed(1)}"${custTag ? ` stroke="${sCol}"` : ""}/>`);
         }
-        parts.push(`<circle class="star-core" cx="${x}" cy="${y}" r="${sr.toFixed(1)}" fill="url(#sxC-${cls})"/>`);
+        if (cls === "wolfRayet" || cls === "prismaticStar") {
+          parts.push(`<circle cx="${x}" cy="${y}" r="${(sr * 1.68).toFixed(1)}" fill="none" stroke="${sCol}" stroke-opacity=".62" stroke-width="1.2" stroke-dasharray="5 3"/>`);
+        }
+        parts.push(`<circle class="star-core" cx="${x}" cy="${y}" r="${sr.toFixed(1)}" fill="url(#sxC-${gradKey})"/>`);
         parts.push(`<circle class="star-hot" cx="${x}" cy="${y}" r="${(sr * 0.48).toFixed(1)}"/>`);
         if (s.nStars > 1) {
-          const c2 = STAR_COLOR[s.starClasses[1]] ? s.starClasses[1] : cls;
+          const meta2 = s.starsMeta?.[1];
+          const c2 = STAR_COLOR[meta2?.starClass || s.starClasses[1]] ? (meta2?.starClass || s.starClasses[1]) : cls;
+          const g2Key = (meta2?.starColor ? ensureCustomGrad(meta2.starColor) : "") || c2;
           const x2 = x + r * 2.15, y2 = y - r * 1.55, sr2 = r * 0.84;
           parts.push(`<line class="sx-star-link" x1="${x}" y1="${y}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`);
-          parts.push(`<circle class="halo halo-2" cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="${(sr2 * 3.1).toFixed(1)}" fill="url(#sxH-${c2})"/>`);
-          parts.push(`<circle class="star-core star-core-2" cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="${sr2.toFixed(1)}" fill="url(#sxC-${c2})"/>`);
+          parts.push(`<circle class="halo halo-2" cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="${(sr2 * 3.1).toFixed(1)}" fill="url(#sxH-${g2Key})"/>`);
+          parts.push(`<circle class="star-core star-core-2" cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="${sr2.toFixed(1)}" fill="url(#sxC-${g2Key})"/>`);
           parts.push(`<circle class="star-hot" cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="${(sr2 * 0.45).toFixed(1)}"/>`);
         }
       }
@@ -354,7 +401,7 @@ export function renderMap(el, ctx) {
     if (selNow) {
       parts.push(selBracketsSvg(x, y, Math.max(R * 3.6, r * 3.15), R * 1.12));
     }
-    return `<g class="sx-sys ${selNow ? "sel" : ""} ${s.discovered ? "" : "undisc"} ${s.prot ? "prot" : ""} ${hit ? "hit" : ""} ${s.lost ? "lost" : ""} ${isKey ? "key" : ""} ${dimOv ? "dim-ov" : ""}" data-k="system" data-id="${s.id}" style="--c:${STAR_COLOR[cls]}">${parts.join("")}</g>`;
+    return `<g class="sx-sys ${selNow ? "sel" : ""} ${s.discovered ? "" : "undisc"} ${s.prot ? "prot" : ""} ${hit ? "hit" : ""} ${s.lost ? "lost" : ""} ${isKey ? "key" : ""} ${dimOv ? "dim-ov" : ""}" data-k="system" data-id="${s.id}" style="--c:${sCol}">${parts.join("")}</g>`;
   }).join("");
 
   const boxes = [];
@@ -733,7 +780,8 @@ export function renderMap(el, ctx) {
       <text class="sx-ruler-lbl" x="${(ra[0] + rb[0]) / 2}" y="${(ra[1] + rb[1]) / 2 - 8 * k}" style="font-size:${11 * k}px">${dPx} ед.</text>`;
   }
 
-  const arcDefsSvg = labelArcDefs.length ? `<defs class="sx-lbl-arcdefs">${labelArcDefs.join("")}</defs>` : "";
+  const allExtraDefs = [...labelArcDefs, ...customStarDefs];
+  const arcDefsSvg = allExtraDefs.length ? `<defs class="sx-lbl-arcdefs">${allExtraDefs.join("")}</defs>` : "";
   svg.innerHTML = backdrop + arcDefsSvg
     + `<g class="sx-l-sectors">${sectors}</g><g class="sx-l-subs">${subs}</g><g class="sx-l-zones">${zones}</g>`
     + `<g class="sx-l-routes">${routes}${wakeSvg}</g><g class="sx-l-course">${courseSvg}${rulerSvg}</g><g class="sx-l-sys">${sysSvg}</g>`

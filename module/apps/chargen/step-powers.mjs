@@ -7,6 +7,7 @@ import { packDocs } from "../../helpers/pack-cache.mjs";
 import { TECH_DISCIPLINE_LABELS, techPowerXpCost } from "../../constants/tech-powers-library.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { isAeldariBranch, effectiveAeldariBranch, getAllowedAeldariPsyDisciplines } from "../../constants/aeldari-chargen.mjs";
+import { walksPaths, SEER_PATH_KEYS } from "./constants.mjs";
 
 export class CharGenPowersMixin {
   /** Отдельный стартовый резерв XP на психосилы (архетип + Пси-Пробуждение Аэльдари). */
@@ -24,7 +25,8 @@ export class CharGenPowersMixin {
         archGrant = match ? Number(match[1].replace(/\s/g, "")) || 0 : 0;
       }
     }
-    return archGrant + awakeningBonus;
+    const seerPathBonus = (walksPaths(this.S) && (this.S.paths || []).some(p => SEER_PATH_KEYS.has(p?.key))) ? 250 : 0;
+    return archGrant + awakeningBonus + seerPathBonus;
   }
 
   /** Ограничение дисциплин, указанное в скобках после «на Психосилы (...)», если это строгий список, а не минимальная квота. */
@@ -100,10 +102,18 @@ export class CharGenPowersMixin {
         const hitSub = discLimit.subtypes.size > 0 && discLimit.subtypes.has(subLow);
         return hitDisc || hitSub;
       }
-      const group = PSY_DISCIPLINES[doc.system.discipline]?.group || "";
+      const disc = doc.system.discipline;
+      const group = PSY_DISCIPLINES[disc]?.group || "";
       if (aeldariBranch) {
         if (group === "Фундаментальные") return true;
-        if (group === "Аэльдари") return allowedAeldariDiscs.has(doc.system.discipline);
+        const subLow = String(doc.system.subtype || "").toLocaleLowerCase("ru");
+        if (disc === "thaumaturgy") return subLow !== "астропатия";
+        if (disc === "sorcery") return true;
+        if (disc === "highSorcery") {
+          return walksPaths(this.S) && (this.S.paths || []).some(p => SEER_PATH_KEYS.has(p?.key) && p?.grade === "lost");
+        }
+        if (group === "Редкие") return disc !== "librarium" && disc !== "bloodMagic";
+        if (group === "Аэльдари") return allowedAeldariDiscs.has(disc);
         return false;
       }
       if (this.S.align === "loyalist") {

@@ -7,18 +7,25 @@ import {
 } from "../../constants/star-view.mjs";
 import { canComplete } from "../../apps/sector-system.mjs";
 import { buildStarChart, resolveBodyArtImg } from "./context-chart.mjs";
-import { starAnimSprite } from "../../apps/sector/system-look.mjs";
+import { starAnimSprite, STAR_FILTER } from "../../apps/sector/system-look.mjs";
 import {
   BODY_TYPES, ZONES, STAR_CLASSES, SYSTEM_FEATURES,
   XENOS_SPECIES, RESOURCE_TYPES, RESOURCE_ICONS, INHABITANTS, IMP_CATEGORIES
 } from "../../constants/star-system.mjs";
+import { resolveStarAppearance } from "../../constants/star-appearance.mjs";
+import {
+  SYSTEM_ZONE_KINDS, SYSTEM_ZONE_SHAPES, SYSTEM_ZONE_INTENSITIES,
+  visibleSystemZones, resolveZoneColors
+} from "../../constants/system-zones.mjs";
 
 // Цвет звезды по классу — для шапки и схемы орбит (как на карте сектора).
 export const STAR_COLOR = Object.freeze({
   yellowDwarf: "#ffd65a", orangeDwarf: "#ffa04d", redDwarf: "#ff6a4d", whiteStar: "#f2f6ff",
   blueGiant: "#7ab8ff", redGiant: "#ff5040", supergiant: "#ffe9a8", whiteDwarf: "#dfe8ff",
-  neutronStar: "#82d4ee", pulsar: "#74dcf2", blackHole: "#e69a42", flareStar: "#e07828",
-  protostar: "#ff7ad0", variable: "#ffcf7a"
+  neutronStar: "#82d4ee", pulsar: "#74dcf2", blackHole: "#e69a42",
+  whiteHole: "#eef8ff", redHole: "#ff3348", greenStar: "#38f08c", violetStar: "#c062ff",
+  darkStar: "#8c96c6", magnetar: "#5ca6ff", prismaticStar: "#7cf2e2", wolfRayet: "#3ce8e4",
+  flareStar: "#e07828", protostar: "#ff7ad0", variable: "#ffcf7a"
 });
 
 const ZONE_ORDER = ["innerCauldron", "primaryBiosphere", "outerReaches"];
@@ -136,6 +143,23 @@ export function buildStarSystemContext(sheet, context) {
     return zones;
   };
 
+  // Крупные внутренние пространственные зоны (радиационные пояса, туманности, пылевые облака, варп-марево)
+  const visSysZones = visibleSystemZones(actor, isGM);
+  context.systemZones = visSysZones.map(z => {
+    const kCfg = SYSTEM_ZONE_KINDS[z.kind] || SYSTEM_ZONE_KINDS.nebula;
+    const cols = resolveZoneColors(z);
+    return {
+      ...z,
+      icon: kCfg.icon,
+      kindLabel: kCfg.label,
+      shortLabel: kCfg.short,
+      shapeLabel: SYSTEM_ZONE_SHAPES[z.shape] || z.shape,
+      tierLabel: SYSTEM_ZONE_INTENSITIES[z.intensity] || `Ур. ${z.intensity}`,
+      colorHex: cols.primaryHex,
+      rimHex: cols.rimHex
+    };
+  });
+
   // Группировка по звёздам (кратные звёзды → группы; планеты под своей звездой).
   const stars = bodies.filter(isStar);
   const groupsMap = new Map();
@@ -148,20 +172,33 @@ export function buildStarSystemContext(sheet, context) {
   for (const [gi, gstars] of [...groupsMap.entries()].sort((a, b) => a[0] - b[0])) {
     const starIds = new Set(gstars.map(s => s.id));
     const orbiting = bodies.filter(b => !isStar(b) && starIds.has(b.system.parentId || ""));
-    const mappedStars = gstars.map(s => ({
-      id: s.id, name: s.name,
-      classLabel: STAR_CLASSES[s.system.starClass] || s.system.starClass || "звезда",
-      starClass: s.system.starClass || "yellowDwarf",
-      color: STAR_COLOR[s.system.starClass] || "#ffd65a",
-      artImg: resolveBodyArtImg(s, false)
-    }));
+    const mappedStars = gstars.map(s => {
+      const sc = s.system.starClass || "yellowDwarf";
+      const app = resolveStarAppearance(s);
+      return {
+        id: s.id, name: s.name,
+        classLabel: STAR_CLASSES[sc] || sc || "звезда",
+        starClass: sc,
+        starColorPreset: app.starColorPreset,
+        starCustomColor: app.starCustomColor,
+        starSize: app.starSize,
+        sizeTier: app.sizeTier,
+        sizeLabel: app.sizeLabel,
+        hasExplicitSize: app.hasExplicitSize,
+        hasCustomColor: app.hasCustomColor,
+        customCssFilter: app.customCssFilter || "",
+        chartSize: app.chartSize,
+        color: app.hasCustomColor ? app.hex : (STAR_COLOR[sc] || "#ffd65a"),
+        artImg: resolveBodyArtImg(s, false)
+      };
+    });
     const builtZones = buildZones(orbiting);
     context.starGroups.push({
       idx: gi,
       stars: mappedStars,
       note: gstars[0]?.system.orbitalFeatures || "",
       zones: builtZones,
-      chart: buildStarChart(mappedStars, builtZones, `${actor.id || "sys"}-g${gi}`)
+      chart: buildStarChart(mappedStars, builtZones, `${actor.id || "sys"}-g${gi}`, gi === 0 ? visSysZones : [])
     });
   }
 
@@ -202,13 +239,20 @@ export function buildStarSystemContext(sheet, context) {
   const der = context.derived;
   const rawActorImg = String(actor.img || "").trim();
   const isDefaultActorImg = !rawActorImg || /mystery-man\.svg|actor-icons\/|icons\/svg\/|\/star\/star-(?:warp|sun)\.webp$/i.test(rawActorImg);
+  const firstSc = firstStar?.system.starClass || "yellowDwarf";
+  const firstApp = resolveStarAppearance(firstStar || { system: { bodyType: "star", starClass: firstSc } });
   const reliqImg = isDefaultActorImg
-    ? starAnimSprite(firstStar?.system.starClass || "yellowDwarf")
+    ? starAnimSprite(firstSc)
     : rawActorImg;
+  const reliqFilter = isDefaultActorImg
+    ? (firstApp.customCssFilter || (STAR_FILTER[firstSc] && STAR_FILTER[firstSc] !== "none" ? STAR_FILTER[firstSc] : ""))
+    : "";
   context.ssx = {
-    color: STAR_COLOR[firstStar?.system.starClass] || "#ffd65a",
+    color: firstApp.hasCustomColor ? firstApp.hex : (STAR_COLOR[firstSc] || "#ffd65a"),
     reliqImg,
+    reliqFilter,
     starLabel: STAR_CLASSES[firstStar?.system.starClass] || "",
+    starSizeTag: firstStar ? `Размер ${firstApp.sizeTier}/10` : "",
     binary: stars.length > 1,
     discovered: (actor.ownership?.default ?? 0) >= L.OBSERVER,
     prot: !!sys.inProtectorate,

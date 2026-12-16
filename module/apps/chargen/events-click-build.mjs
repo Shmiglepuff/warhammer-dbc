@@ -14,7 +14,7 @@ import { HARLEQUIN_MASQUES } from "../../constants/harlequin-masques.mjs";
 import {
   CH, TAROT_CIPHERS, APT_MAX, APT_PRESETS,
   POINT_BUY_MIN, POINT_BUY_MAX, pointBuyStepCost,
-  parseFateRollTable, evaluateFateRoll
+  parseFateRollTable, evaluateFateRoll, SEER_RECORD_TIERS
 } from "./constants.mjs";
 import { clearPrefixedPicks, ensureHomeworldState } from "./pick-helpers.mjs";
 
@@ -195,6 +195,74 @@ export async function handleBuildClick(app, t, d, ev) {
     return true;
   }
   if (d.gpDel != null) { S.gp.splice(Number(d.gpDel), 1); app.render(); return true; }
+  if (d.upgPool) { S.gearUpgradePool = d.upgPool; await app._prepareUpgrades(); app.render(); return true; }
+  if (d.upgKind) { S.gearUpgradeKind = d.upgKind; await app._prepareUpgrades(); app.render(); return true; }
+  if (d.upgAdd) {
+    const pools = app._upgradePools();
+    const pool = pools.find(p => p.id === S.gearUpgradePool) || pools[0];
+    const opt = (app._upgOptions || []).find(x => x.value === d.upgAdd);
+    if (pool && opt) {
+      const used = (S.gearUpgrades || []).filter(u => u.poolId === pool.id).length;
+      if (used < pool.maxSlots) {
+        (S.gearUpgrades ||= []).push({
+          poolId: pool.id, ref: opt.value, name: opt.name, img: opt.img,
+          rarity: opt.rarity, target: S.gearUpgradeTarget || pool.targetHint || ""
+        });
+      }
+    }
+    app.render();
+    return true;
+  }
+  if (d.upgDel != null) { (S.gearUpgrades || []).splice(Number(d.upgDel), 1); app.render(); return true; }
+  if (d.sgpPool) { S.scopedGpPool = d.sgpPool; await app._prepareScopedGp(); app.render(); return true; }
+  if (d.sgpKind) { S.scopedGpKind = d.sgpKind; await app._prepareScopedGp(); app.render(); return true; }
+  if (d.sgpAdd) {
+    const pools = app._scopedGpPools();
+    const pool = pools.find(p => p.id === S.scopedGpPool) || pools[0];
+    if (pool) {
+      S.scopedGp ||= {};
+      const list = (S.scopedGp[pool.id] ||= []);
+      if (String(d.sgpAdd).startsWith("seerRecord|")) {
+        const key = String(d.sgpAdd).split("|")[1];
+        const tier = SEER_RECORD_TIERS.find(x => x.key === key);
+        if (tier) list.push({ ref: d.sgpAdd, name: tier.name, img: "icons/svg/scroll.svg", rarity: tier.rarity, quality: "common" });
+      } else {
+        const opt = (app._sgpOptions || []).find(x => x.value === d.sgpAdd);
+        if (opt) list.push({ ref: opt.value, name: opt.name, img: opt.img, rarity: opt.rarity, quality: "common" });
+      }
+    }
+    app.render();
+    return true;
+  }
+  if (d.sgpDel != null) {
+    const list = S.scopedGp?.[S.scopedGpPool];
+    if (Array.isArray(list)) list.splice(Number(d.sgpDel), 1);
+    app.render();
+    return true;
+  }
+  if (d.wrackUpg) {
+    S.wrackTraitUpgrade = S.wrackTraitUpgrade === d.wrackUpg ? "" : d.wrackUpg;
+    app.render();
+    return true;
+  }
+  if (d.eldChar && CH.includes(d.eldChar)) {
+    const cur = Array.isArray(S.eldanarFriendlyChars) ? [...S.eldanarFriendlyChars] : [];
+    const at = cur.indexOf(d.eldChar);
+    if (at >= 0) cur.splice(at, 1);
+    else if (cur.length < 3) cur.push(d.eldChar);
+    S.eldanarFriendlyChars = cur;
+    app.render();
+    return true;
+  }
+  if (d.eldSkill) {
+    const cur = Array.isArray(S.eldanarFriendlySkills) ? [...S.eldanarFriendlySkills] : [];
+    const at = cur.indexOf(d.eldSkill);
+    if (at >= 0) cur.splice(at, 1);
+    else if (cur.length < 6) cur.push(d.eldSkill);
+    S.eldanarFriendlySkills = cur;
+    app.render();
+    return true;
+  }
   if (d.go != null) { app._go(Number(d.go)); return true; }
   if (d.group != null) { S.group = d.group; app.render(); return true; }
 

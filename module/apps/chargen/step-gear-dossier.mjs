@@ -21,7 +21,8 @@ import { isDivinationsEnabled } from "../../helpers/houserules.mjs";
 import { esc } from "../../helpers/html.mjs";
 import {
   GP_KINDS, GP_QUALITY, gearPointCost, CH, ROMAN, APT_MAX, ALIGNS, walksPaths,
-  truebornBonusGp
+  truebornBonusGp, truebornUpgradeSlots, WRACK_UPGRADE_GP_COST, WRACK_TRAIT_UPGRADES,
+  SEER_PATH_KEYS, SEER_RECORD_TIERS
 } from "./constants.mjs";
 import { filterRemovedTraits } from "../../sheets/character/creation/race-legion.mjs";
 import { qualityMix, gearDescriptionHTML, capFirst, radarSVG } from "./visuals.mjs";
@@ -41,10 +42,31 @@ export class CharGenGearDossierMixin {
       ...actorTals
     ].filter(Boolean);
   }
+  _creationGearCtx() {
+    const S = this.S;
+    const { race, past, sub, arch } = this.resolved;
+    const bundle = this._aeldariBundle?.();
+    return {
+      race, past, sub, arch,
+      raceKey: S.raceKey, subKey: S.subKey, archKey: S.archKey, align: S.align,
+      ynnariPast: S.ynnariPast, harlequinPast: S.harlequinPast, harlequinMasque: S.harlequinMasque,
+      extraOriginGear: bundle?.extraOriginGear || [],
+      aeldariOrigin: {
+        worldId: S.aelWorld || "",
+        bandId: S.aelBand || "",
+        districtId: S.drukhariDistrict || "",
+        factionId: S.drukhariFaction || "",
+        harlequinMasque: S.harlequinMasque || ""
+      },
+      isAstartes: S.raceKey === "astartes",
+      talents: this._gearTalentNames()
+    };
+  }
   _gearSignature() {
     const S = this.S;
     const hasAW = this._gearTalentNames().some(t => /ancient\s+warrior|древний\s+воин/i.test(String(t)));
-    return JSON.stringify([S.raceKey, S.subKey, S.align, S.ynnariPast, S.harlequinPast, S.harlequinMasque, S.archKey, hasAW]);
+    const pathsKey = (S.paths || []).map(p => p?.key).filter(Boolean).join(",");
+    return JSON.stringify([S.raceKey, S.subKey, S.align, S.ynnariPast, S.harlequinPast, S.harlequinMasque, S.aelWorld, S.aelBand, S.drukhariDistrict, S.drukhariFaction, S.archKey, pathsKey, hasAW]);
   }
   _invalidateGear() {
     this._preserveGearOnFirstPrepare = false;
@@ -66,15 +88,7 @@ export class CharGenGearDossierMixin {
       this._gearOptionCache = new Map();
     }
     this._gearOptionCache ||= new Map();
-    const { race, past, sub, arch } = this.resolved;
-    const talents = this._gearTalentNames();
-    const base = {
-      race, past, sub, arch,
-      raceKey: S.raceKey, subKey: S.subKey, archKey: S.archKey, align: S.align,
-      ynnariPast: S.ynnariPast, harlequinPast: S.harlequinPast, harlequinMasque: S.harlequinMasque,
-      aeldariOrigin: { harlequinMasque: S.harlequinMasque || "" },
-      isAstartes: S.raceKey === "astartes", talents
-    };
+    const base = this._creationGearCtx();
     let plan = this.sheet._buildCreationGearPlan({ ...base, picks: S.gearPicks });
     const picks = plan.choiceDefs.map((options, i) => options.includes(S.gearPicks[i]) ? S.gearPicks[i] : options[0]);
     if (picks.some((value, i) => value !== S.gearPicks[i])) {
@@ -97,6 +111,8 @@ export class CharGenGearDossierMixin {
       if (!plan.requests.some(req => String(req.index) === key)) delete S.gearRefs[key];
     }
     await this._gpPrepare();
+    await this._prepareUpgrades();
+    await this._prepareScopedGp();
   }
   _gearDetailOption(ref = this.S.gearDetail) {
     if (!ref) return null;
@@ -168,40 +184,209 @@ export class CharGenGearDossierMixin {
     const base = v == null ? 0 : Math.floor(v / 10);
     const raceBonus = Number(RACES[this.S.raceKey]?.gpBonus) || 0;
     const subBonus = Number(SUBRACE_DATA[this.S.subKey]?.gpBonus) || 0;
-    const tbBonus = truebornBonusGp(this.S.subKey);
     const originGp = Number(this._aeldariBundle?.()?.gpBonus) || 0;
     const aspGp = this._aspirationFx?.().gpMod || 0;
-    return Math.max(0, base + raceBonus + subBonus + tbBonus + originGp + aspGp);
+    return Math.max(0, base + raceBonus + subBonus + originGp + aspGp);
   }
-  _gpSpent() { return gearPointCost(this.S.gp); }
+  _gpSpent() {
+    const wrackCost = (this.S.subKey === "wrack" && this.S.wrackTraitUpgrade) ? WRACK_UPGRADE_GP_COST : 0;
+    return gearPointCost(this.S.gp) + wrackCost;
+  }
+  async _queryPackOptions(kind, { maxRarity = 4, reqExtras = {} } = {}, ctx = this._creationGearCtx()) {
+    const reqKind = kind === "implants" ? "implant"
+      : kind === "armor" ? "armor"
+      : kind === "weapon-mods" ? "weaponMod"
+      : kind === "armor-mods" ? "armorMod"
+      : "gear";
+    const docs = await packDocs(`warhammer-dbc.${kind}`);
+    const opts = [];
+    for (const doc of docs) {
+      if (!creationGearDocAllowed(doc, { kind: reqKind, rarity: maxRarity, ...reqExtras }, ctx)) continue;
+      const eff = effectiveGearRarity(doc, ctx);
+      if (eff.rarity > maxRarity) continue;
+      const name = gearNameRu(doc.name);
+      opts.push({ value: `${kind}|${doc.id}`, name, img: doc.img, rarity: eff.rarity, shift: eff.shift, reason: eff.reason, search: `${doc.name} ${name}`.toLocaleLowerCase("ru") });
+    }
+    opts.sort((a, b) => a.rarity - b.rarity || a.name.localeCompare(b.name, "ru"));
+    return opts;
+  }
   async _gpPrepare() {
     await this._ensureInf();
     this._gpCache ||= new Map();
     const kind = this.S.gpKind, sig = `${kind}|${this._gearSignature()}`;
     if (!this._gpCache.has(sig)) {
-      const { race, past, sub, arch } = this.resolved;
-      const talents = this._gearTalentNames();
-      const ctx = {
-        race, past, sub, arch,
-        raceKey: this.S.raceKey, subKey: this.S.subKey, archKey: this.S.archKey, align: this.S.align,
-        ynnariPast: this.S.ynnariPast, harlequinPast: this.S.harlequinPast, harlequinMasque: this.S.harlequinMasque,
-        aeldariOrigin: { harlequinMasque: this.S.harlequinMasque || "" },
-        isAstartes: this.S.raceKey === "astartes", talents
-      };
-      const reqKind = kind === "implants" ? "implant" : kind === "armor" ? "armor" : "gear";
-      const docs = await packDocs(`warhammer-dbc.${kind}`);
-      const opts = [];
-      for (const doc of docs) {
-        if (!creationGearDocAllowed(doc, { kind: reqKind, rarity: 4 }, ctx)) continue;
-        const eff = effectiveGearRarity(doc, ctx);
-        if (eff.rarity > 4) continue;
-        const name = gearNameRu(doc.name);
-        opts.push({ value: `${kind}|${doc.id}`, name, img: doc.img, rarity: eff.rarity, shift: eff.shift, reason: eff.reason, search: `${doc.name} ${name}`.toLocaleLowerCase("ru") });
-      }
-      opts.sort((a, b) => a.rarity - b.rarity || a.name.localeCompare(b.name, "ru"));
-      this._gpCache.set(sig, opts);
+      this._gpCache.set(sig, await this._queryPackOptions(kind, { maxRarity: 4 }, this._creationGearCtx()));
     }
     this._gpOptions = this._gpCache.get(sig);
+  }
+  _upgradePools() {
+    const S = this.S, bundle = this._aeldariBundle?.(), pools = [];
+    const tbSlots = truebornUpgradeSlots(S.subKey);
+    if (tbSlots > 0) {
+      pools.push({ id: "trueborn", maxSlots: tbSlots, maxRarity: 2, kinds: ["weapon-mods", "armor-mods"], label: "Истиннорождённый (6 модификаций ≤ R2)" });
+    }
+    if (S.archKey === "aelEshairr") {
+      pools.push({ id: "ranger_lasgun", maxSlots: 2, maxRarity: 2, kinds: ["weapon-mods"], targetHint: "Eldar Lasgun (Best.Q)", label: "Эшайрр (2 мода для Eldar Lasgun ≤ R2)" });
+    }
+    if (bundle?.factionObj?.id === "kab_otsechennyh") {
+      pools.push({ id: "kab_otsechennyh", maxSlots: 3, maxRarity: 2, kinds: ["weapon-mods", "armor-mods"], targetHint: "Имплант левой руки (Best.Q)", label: "Кабал Отсечённых (3 мода импланта ≤ R2)" });
+    }
+    return pools;
+  }
+  _startingGearTargets(pool) {
+    if (pool?.targetHint) return [pool.targetHint];
+    const plan = this._gearPlan;
+    const reqIdx = new Set((plan?.requests || []).map(r => r.index));
+    const fixed = (plan?.resolved || []).filter((_, i) => !reqIdx.has(i));
+    const chosen = (plan?.requests || []).flatMap(r =>
+      (this.S.gearRefs[r.index] || []).map(ref => (this._gearOptions?.get(r.index) || []).find(o => o.value === ref)?.name).filter(Boolean)
+    );
+    const out = [...new Set([...fixed, ...chosen].map(s => String(s || "").trim()).filter(Boolean))];
+    return out.length ? out : ["Стартовое снаряжение"];
+  }
+  _upgradesOverspent() {
+    const pools = this._upgradePools();
+    const byId = new Map(pools.map(p => [p.id, p]));
+    const counts = new Map();
+    for (const u of this.S.gearUpgrades || []) {
+      const p = byId.get(u?.poolId);
+      if (!p) continue;
+      counts.set(p.id, (counts.get(p.id) || 0) + 1);
+      if (counts.get(p.id) > p.maxSlots) return `${p.label}: превышен лимит (${counts.get(p.id)}/${p.maxSlots})`;
+    }
+    return "";
+  }
+  async _prepareUpgrades() {
+    const S = this.S, pools = this._upgradePools();
+    const validIds = new Set(pools.map(p => p.id));
+    S.gearUpgrades = (S.gearUpgrades || []).filter(u => validIds.has(u?.poolId));
+    if (!pools.length) { this._upgOptions = []; return; }
+    if (!validIds.has(S.gearUpgradePool)) S.gearUpgradePool = pools[0].id;
+    const pool = pools.find(p => p.id === S.gearUpgradePool) || pools[0];
+    if (!pool.kinds.includes(S.gearUpgradeKind)) S.gearUpgradeKind = pool.kinds[0];
+    const targets = this._startingGearTargets(pool);
+    if (!S.gearUpgradeTarget || !targets.includes(S.gearUpgradeTarget)) S.gearUpgradeTarget = targets[0];
+    this._upgCache ||= new Map();
+    const sig = `${pool.id}|${S.gearUpgradeKind}|${this._gearSignature()}`;
+    if (!this._upgCache.has(sig)) {
+      this._upgCache.set(sig, await this._queryPackOptions(S.gearUpgradeKind, {
+        maxRarity: pool.maxRarity,
+        reqExtras: { allowEldarModsForDrukhari: true }
+      }, this._creationGearCtx()));
+    }
+    this._upgOptions = this._upgCache.get(sig);
+  }
+  _upgradesSection() {
+    const S = this.S, pools = this._upgradePools();
+    if (!pools.length) return "";
+    const pool = pools.find(p => p.id === S.gearUpgradePool) || pools[0];
+    const targets = this._startingGearTargets(pool);
+    const chosen = (S.gearUpgrades || []).map((u, idx) => ({ ...u, idx })).filter(u => u.poolId === pool.id);
+    const over = chosen.length > pool.maxSlots;
+    const poolTabs = pools.length > 1
+      ? `<div class="cg-gp-tabs">${pools.map(p => `<button type="button" class="cg-gp-tab ${p.id === pool.id ? "on" : ""}" data-upg-pool="${p.id}">${esc(p.label)}</button>`).join("")}</div>`
+      : "";
+    const kindMeta = { "weapon-mods": ["Мод. оружия", "fa-crosshairs"], "armor-mods": ["Мод. брони", "fa-shield"] };
+    const kindTabs = pool.kinds.map(k => `<button type="button" class="cg-gp-tab ${k === S.gearUpgradeKind ? "on" : ""}" data-upg-kind="${k}"><i class="fa-solid ${kindMeta[k]?.[1] || "fa-wrench"}"></i>${kindMeta[k]?.[0] || k}</button>`).join("");
+    const q = (S.gearUpgradeSearch || "").trim().toLocaleLowerCase("ru");
+    const opts = (this._upgOptions || []).filter(o => !q || o.search.includes(q));
+    const list = opts.slice(0, 120).map(o => `<button type="button" class="cg-gp-opt" data-upg-add="${esc(o.value)}" ${chosen.length >= pool.maxSlots ? "disabled" : ""}>
+      <img src="${esc(o.img || "icons/svg/item-bag.svg")}" alt="" loading="lazy"/><span>${esc(o.name)}</span><em class="r${Math.max(0, o.rarity)}">R ${o.rarity}</em><i class="fa-solid fa-plus"></i></button>`).join("");
+    const cart = chosen.map(u => `<li><img src="${esc(u.img || "icons/svg/item-bag.svg")}" alt=""/><span><b>${esc(u.name)}</b><small>Для: ${esc(u.target || "стартового снаряжения")} · R ${u.rarity}</small></span><span></span><button type="button" class="cg-raw cg-gp-del" data-upg-del="${u.idx}" data-tooltip="Убрать"><i class="fa-solid fa-xmark"></i></button></li>`).join("");
+    return `<section class="cg-sec cg-gp ${over ? "over" : ""}"><h4><i class="fa-solid fa-wrench"></i>Бесплатные улучшения стартового снаряжения
+        <span class="cg-gp-meter"><b>${chosen.length}</b> / ${pool.maxSlots}</span></h4>
+      ${poolTabs}
+      <div class="cg-upg-target-row"><span>Цель улучшения:</span><select data-upg-target>${targets.map(t => `<option value="${esc(t)}" ${S.gearUpgradeTarget === t ? "selected" : ""}>${esc(capFirst(ruGearString(t)))}</option>`).join("")}</select></div>
+      <div class="cg-gp-grid"><div class="cg-gp-shop"><div class="cg-gp-tabs">${kindTabs}</div>
+        <label class="cg-gear-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" data-upg-search value="${esc(S.gearUpgradeSearch || "")}" placeholder="Поиск модификации до R${pool.maxRarity}…" autocomplete="off"/></label>
+        <div class="cg-gp-list">${list || `<div class="cg-empty"><i class="fa-solid fa-lock"></i>Нет подходящих модификаций до R${pool.maxRarity}.</div>`}</div></div>
+        <div class="cg-gp-cart"><h5>Выбрано <em>${chosen.length} / ${pool.maxSlots}</em></h5>${cart ? `<ul>${cart}</ul>` : `<p class="cg-hint">Выберите модификацию слева (до R${pool.maxRarity}) — она установится на выбранный стартовый предмет.</p>`}</div></div></section>`;
+  }
+  _scopedGpPools() {
+    const S = this.S, bundle = this._aeldariBundle?.();
+    const pools = [...(bundle?.scopedGpPools || []).map(p => ({ ...p }))];
+    const hasSeerPath = walksPaths(S) && (S.paths || []).some(p => SEER_PATH_KEYS.has(p?.key));
+    if (hasSeerPath) {
+      pools.push({ id: "seer_records", gp: 2, scope: "Записи Психических Сил (×3 копии)", filter: "seerRecords", label: "Путь Видящих (+2 ОС: Записи Психических Сил)" });
+    }
+    return pools;
+  }
+  _scopedGpOverspent() {
+    for (const p of this._scopedGpPools()) {
+      const items = this.S.scopedGp?.[p.id] || [];
+      const spent = gearPointCost(items);
+      if (spent > p.gp) return `${p.label}: превышен бюджет (${spent}/${p.gp} ОС)`;
+    }
+    return "";
+  }
+  _scopedKindsForPool(pool) {
+    if (pool?.filter === "drukhariStims") return [["chemistry", "Химия и стимуляторы", "fa-flask"]];
+    if (pool?.filter === "drukhariCombat") return GP_KINDS.filter(([k]) => ["weapons", "armor", "weapon-mods", "armor-mods"].includes(k));
+    return GP_KINDS;
+  }
+  async _prepareScopedGp() {
+    const S = this.S, pools = this._scopedGpPools();
+    S.scopedGp ||= {};
+    const validIds = new Set(pools.map(p => p.id));
+    for (const k of Object.keys(S.scopedGp)) {
+      if (!validIds.has(k)) delete S.scopedGp[k];
+    }
+    if (!pools.length) { this._sgpOptions = []; return; }
+    if (!validIds.has(S.scopedGpPool)) S.scopedGpPool = pools[0].id;
+    const pool = pools.find(p => p.id === S.scopedGpPool) || pools[0];
+    if (pool.filter === "seerRecords") { this._sgpOptions = []; return; }
+    const kinds = this._scopedKindsForPool(pool);
+    if (!kinds.some(([k]) => k === S.scopedGpKind)) S.scopedGpKind = kinds[0][0];
+    this._sgpCache ||= new Map();
+    const sig = `${pool.id}|${S.scopedGpKind}|${this._gearSignature()}`;
+    if (!this._sgpCache.has(sig)) {
+      this._sgpCache.set(sig, await this._queryPackOptions(S.scopedGpKind, {
+        maxRarity: 4,
+        reqExtras: { scopedFilter: pool.filter }
+      }, this._creationGearCtx()));
+    }
+    this._sgpOptions = this._sgpCache.get(sig);
+  }
+  _scopedGpSection() {
+    const S = this.S, pools = this._scopedGpPools();
+    if (!pools.length) return "";
+    const pool = pools.find(p => p.id === S.scopedGpPool) || pools[0];
+    const items = S.scopedGp?.[pool.id] || [];
+    const spent = gearPointCost(items), over = spent > pool.gp;
+    const poolTabs = pools.length > 1
+      ? `<div class="cg-gp-tabs">${pools.map(p => `<button type="button" class="cg-gp-tab ${p.id === pool.id ? "on" : ""}" data-sgp-pool="${p.id}">${esc(p.label)}</button>`).join("")}</div>`
+      : "";
+    const cart = items.map((c, i) => `<li><img src="${esc(c.img || "icons/svg/item-bag.svg")}" alt=""/><span><b>${esc(c.name)}</b><small>R ${c.rarity}</small></span>
+      ${pool.filter === "seerRecords" ? "<span></span>" : `<select data-sgp-q="${i}">${Object.entries(GP_QUALITY).map(([k, l]) => `<option value="${k}" ${c.quality === k ? "selected" : ""}>${l}</option>`).join("")}</select>`}
+      <button type="button" class="cg-raw cg-gp-del" data-sgp-del="${i}" data-tooltip="Убрать"><i class="fa-solid fa-xmark"></i></button></li>`).join("");
+    let shopHtml = "";
+    if (pool.filter === "seerRecords") {
+      shopHtml = `<div class="cg-sgp-records">${SEER_RECORD_TIERS.map(t => `<button type="button" class="cg-gp-opt" data-sgp-add="seerRecord|${t.key}"><i class="fa-solid fa-scroll"></i><span>${esc(t.name)}<small>${esc(t.label)}</small></span><em class="r${t.rarity}">R ${t.rarity}</em><i class="fa-solid fa-plus"></i></button>`).join("")}</div>`;
+    } else {
+      const kinds = this._scopedKindsForPool(pool);
+      const kindTabs = kinds.map(([k, l, i]) => `<button type="button" class="cg-gp-tab ${k === S.scopedGpKind ? "on" : ""}" data-sgp-kind="${k}"><i class="fa-solid ${i}"></i>${l}</button>`).join("");
+      const q = (S.scopedGpSearch || "").trim().toLocaleLowerCase("ru");
+      const opts = (this._sgpOptions || []).filter(o => !q || o.search.includes(q));
+      const list = opts.slice(0, 120).map(o => `<button type="button" class="cg-gp-opt" data-sgp-add="${esc(o.value)}">
+        <img src="${esc(o.img || "icons/svg/item-bag.svg")}" alt="" loading="lazy"/><span>${esc(o.name)}</span><em class="r${Math.max(0, o.rarity)}">R ${o.rarity}</em><i class="fa-solid fa-plus"></i></button>`).join("");
+      shopHtml = `<div class="cg-gp-tabs">${kindTabs}</div>
+        <label class="cg-gear-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" data-sgp-search value="${esc(S.scopedGpSearch || "")}" placeholder="Поиск в целевом пуле…" autocomplete="off"/></label>
+        <div class="cg-gp-list">${list || `<div class="cg-empty"><i class="fa-solid fa-lock"></i>Нет подходящих предметов для этого пула.</div>`}</div>`;
+    }
+    return `<section class="cg-sec cg-gp ${over ? "over" : ""}"><h4><i class="fa-solid fa-bullseye"></i>${esc(pool.label)}
+        <span class="cg-gp-meter"><b>${spent}</b> / ${pool.gp}</span></h4>
+      ${poolTabs}
+      <div class="cg-gp-grid"><div class="cg-gp-shop">${shopHtml}</div>
+        <div class="cg-gp-cart"><h5>Взято по целевому пулу <em>${items.length}</em></h5>${cart ? `<ul>${cart}</ul>` : `<p class="cg-hint">Тратится только на: ${esc(pool.scope)}.</p>`}
+          ${over ? `<p class="cg-gp-warn"><i class="fa-solid fa-triangle-exclamation"></i>Превышено на ${spent - pool.gp}.</p>` : ""}</div></div></section>`;
+  }
+  _wrackUpgradeSection() {
+    if (this.S.subKey !== "wrack") return "";
+    const cur = this.S.wrackTraitUpgrade || "";
+    const cards = WRACK_TRAIT_UPGRADES.map(u => `<button type="button" class="cg-wrack-opt ${cur === u.id ? "on" : ""}" data-wrack-upg="${u.id}">
+      <b>${esc(u.label)}</b><small>${esc(u.desc)}</small></button>`).join("");
+    return `<div class="cg-wrack-box"><h5><i class="fa-solid fa-biohazard"></i>Улучшение черты Тела Развалины (${WRACK_UPGRADE_GP_COST} ОС) ${cur ? "· выбрано" : "· опционально"}</h5>
+      <div class="cg-wrack-grid">${cards}</div></div>`;
   }
   _gpSection() {
     const S = this.S, budget = this._gpBudget(), spent = this._gpSpent(), inf = this._infValue(), over = spent > budget;
@@ -228,11 +413,11 @@ export class CharGenGearDossierMixin {
     ].filter(Boolean);
     const infNote = esc(infParts.join(" "));
     const subGp = Number(SUBRACE_DATA[S.subKey]?.gpBonus) || 0;
-    const tbGp = truebornBonusGp(S.subKey);
+    const tbSlots = truebornUpgradeSlots(S.subKey);
+    const wrackCost = (S.subKey === "wrack" && S.wrackTraitUpgrade) ? WRACK_UPGRADE_GP_COST : 0;
     const originGp = Number(bundle?.gpBonus) || 0;
     const gpParts = [
       subGp ? `субраса +${subGp}` : "",
-      tbGp ? `Истиннорождённый (+${tbGp} ОП на R2)` : "",
       originGp ? `происхождение +${originGp}` : "",
       aspGp ? `Стремления ${aspGp > 0 ? "+" : "−"}${Math.abs(aspGp)}` : ""
     ].filter(Boolean);
@@ -253,12 +438,13 @@ export class CharGenGearDossierMixin {
       <div class="cg-gp-head"><span>Влияние <b>${inf ?? "—"}</b> <small>(${infNote})</small> → ОС <b>${budget}</b><small>${gpModNote}</small></span>
         <span class="cg-gp-prices">1 очко: 50 шт. R≤−1 · 10 шт. R0 · 3 шт. R1 · 1 шт. R2 · R3 — 2 · R4 — 5. Качество: +1 трём R≤1 или +2 одному R≤1 — 1; +1 предмету R2–4 — 1.</span></div>
       ${S.subKey === "primaris" ? `<div class="cg-boon ok"><h5><i class="fa-solid fa-shield-halved"></i>Примарис: снаряжение и редкость Legion (P)</h5><p>Любая стартовая броня заменена на Mk X Primaris. На старте игры редкость любого оружия со свойством <b>Legion (P)</b> снижена на 1 (не складывается с талантом <i>Ancient Warrior</i>).</p></div>` : ""}
-      ${tbGp ? `<div class="cg-boon ok"><h5><i class="fa-solid fa-crown"></i>Истиннорождённый (+${tbGp} ОП на R2)</h5><p>В бюджет Очков Снаряжения включены +${subGp} ОС и +${tbGp} ОП на улучшения стартового снаряжения до редкости R2.</p></div>` : ""}
+      ${tbSlots ? `<div class="cg-boon ok"><h5><i class="fa-solid fa-crown"></i>Истиннорождённый (+${subGp} ОС и ${tbSlots} модов ≤ R2)</h5><p>Субраса даёт +${subGp} общих ОС и до ${tbSlots} бесплатных модификаций стартового снаряжения редкостью не выше R2 в блоке улучшений.</p></div>` : ""}
+      ${this._wrackUpgradeSection()}
       ${extraR4 ? `<div class="cg-boon ok cg-gp-wealth"><h5><i class="fa-solid fa-gem"></i>Стремление «Богатство»</h5><p>+${extraR4} доп. снаряжение с редкостью до R4 (согласуется с ГМом отдельно сверх Очков Снаряжения).</p></div>` : ""}
       <div class="cg-gp-grid"><div class="cg-gp-shop"><div class="cg-gp-tabs">${tabs}</div>
           <label class="cg-gear-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" data-gp-search value="${esc(S.gpSearch)}" placeholder="Поиск по названию…" autocomplete="off"/></label>
           <div class="cg-gp-list">${list || `<div class="cg-empty"><i class="fa-solid fa-lock"></i>Ничего не найдено.</div>`}${more > 0 ? `<button type="button" class="cg-raw cg-gp-more" data-act="gp-all">Показать ещё ${more} — или уточните поиск</button>` : ""}</div></div>
-        <div class="cg-gp-cart"><h5>Корзина <em>${S.gp.length}</em></h5>${cart ? `<ul>${cart}</ul>` : `<p class="cg-hint">Нажмите на предмет слева, чтобы добавить. Один предмет можно взять несколько раз.</p>`}
+        <div class="cg-gp-cart"><h5>Корзина <em>${S.gp.length}${wrackCost ? ` (+${wrackCost} ОС черта)` : ""}</em></h5>${cart ? `<ul>${cart}</ul>` : `<p class="cg-hint">Нажмите на предмет слева, чтобы добавить. Один предмет можно взять несколько раз.</p>`}
           ${over ? `<p class="cg-gp-warn"><i class="fa-solid fa-triangle-exclamation"></i>Превышено на ${spent - budget}: уберите предметы или понизьте качество.</p>` : ""}
           <p class="cg-hint">Руническое, Наследия и Демоническое оружие (1/2/4 очка) и обмен стартовой экипировки на 3 модификации ≤R2 — по договорённости с ГМом на листе.</p></div></div></section>`;
   }
@@ -299,6 +485,8 @@ export class CharGenGearDossierMixin {
       <div class="cg-gear-intro"><i class="fa-solid fa-shield-halved"></i><div><b>Арсенал персонажа</b><p>Выберите снаряжение здесь. Наведите курсор или нажмите на предмет — его правила появятся справа.</p></div></div>
       ${choices ? `<section class="cg-sec"><h4><i class="fa-solid fa-list-check"></i>Обязательные альтернативы</h4><div class="cg-gear-choices">${choices}</div></section>` : ""}
       ${requests ? `<section class="cg-sec"><h4><i class="fa-solid fa-boxes-stacked"></i>Свободный выбор <small>с поиском и изображениями</small></h4><div class="cg-gear-requests">${requests}</div></section>` : ""}
+      ${this._upgradesSection()}
+      ${this._scopedGpSection()}
       ${this._gpSection()}
       </div><aside class="cg-detail cg-gear-summary" data-scroll-key="gear-summary"><div class="cg-hero"><span class="cg-medal lg" style="--mc:#d9bd7a"><span class="ring"></span><i class="fa-solid fa-box-open"></i></span><div><h3>Комплект</h3><p>${esc(this.arch?.name || this.race?.label || "Персонаж")}</p></div></div>
       ${this._gearDetailPanel(detailOption)}
@@ -437,6 +625,10 @@ export class CharGenGearDossierMixin {
           <div class="cg-boon ok"><b>«${esc(divSel.entry.name)}»</b><p>${esc(divSel.entry.effectText)}</p></div>` : ""}
         <h5>Склонности <em>${(S.aptitudes || []).length} / ${APT_MAX} + Общее</em></h5>
         <div class="cg-traits"><span class="cg-trait">Общее</span>${(S.aptitudes || []).map(k => `<span class="cg-trait">${esc(APTITUDES[k] || k)}</span>`).join("")}</div>
+        ${S.subKey === "eldanar" && (S.eldanarFriendlyChars?.length || S.eldanarFriendlySkills?.length) ? `<h5>Дружественное обучение (Эльданар)</h5>
+          <div class="cg-traits">${(S.eldanarFriendlyChars || []).map(c => `<span class="cg-trait">${esc(CHARACTERISTICS[c]?.abbr || c)}</span>`).join("")}${(S.eldanarFriendlySkills || []).map(sk => `<span class="cg-trait">${esc(this.sheet._ruSkills(sk))}</span>`).join("")}</div>` : ""}
+        ${S.subKey === "wrack" && S.wrackTraitUpgrade ? `<h5>Улучшение Тела Развалины (${WRACK_UPGRADE_GP_COST} ОС)</h5>
+          <div class="cg-traits"><span class="cg-trait">${esc(WRACK_TRAIT_UPGRADES.find(u => u.id === S.wrackTraitUpgrade)?.label || S.wrackTraitUpgrade)}</span></div>` : ""}
         <h5>Будут созданы черты <em>${traits.length}</em></h5>
         <div class="cg-traits">${traits.map(renderTraitChipHtml).join("") || `<span class="cg-hint">Нет</span>`}</div>
         ${originTraits.length ? `<h5>Особенности происхождения <em>${originTraits.length}</em></h5>
@@ -447,7 +639,9 @@ export class CharGenGearDossierMixin {
           <div class="cg-traits">${(this._psyOptions || []).filter(o => S.psyPicks.includes(o.id)).map(o => `<span class="cg-trait">${esc(o.name)}</span>`).join("") || `<span class="cg-hint">Не выбраны</span>`}</div>` : ""}
         ${this._techGrant() ? `<h5>Техночудеса <em>${(S.techPicks || []).length} · ${this._techSpent()} / ${this._techGrant()} XP</em></h5>
           <div class="cg-traits">${(this._techOptions || []).filter(o => (S.techPicks || []).includes(o.id)).map(o => `<span class="cg-trait">${esc(o.name)}</span>`).join("") || `<span class="cg-hint">Не выбраны</span>`}</div>` : ""}
-        <h5>Снаряжение <em>${(this._gearPlan?.resolved.length || 0) + Object.values(S.gearRefs).reduce((sum, refs) => sum + refs.length, 0)}</em></h5>
+        <h5>Снаряжение <em>${(this._gearPlan?.resolved.length || 0) + Object.values(S.gearRefs).reduce((sum, refs) => sum + refs.length, 0) + (S.gearUpgrades?.length || 0) + Object.values(S.scopedGp || {}).reduce((s, a) => s + (a?.length || 0), 0)}</em></h5>
+        ${S.gearUpgrades?.length ? `<div class="cg-traits">${S.gearUpgrades.map(u => `<span class="cg-trait">${esc(u.name)} → ${esc(capFirst(ruGearString(u.target || "")))}</span>`).join("")}</div>` : ""}
+        ${Object.values(S.scopedGp || {}).flat().length ? `<div class="cg-traits">${Object.values(S.scopedGp || {}).flat().map(x => `<span class="cg-trait">${esc(x.name)}</span>`).join("")}</div>` : ""}
         <p class="cg-hint">Комплект и все ручные выборы зафиксированы на этапе «Снаряжение» и будут выданы без дополнительных окон.</p>
         <p class="cg-hint">Характеристики, раны и влияние заполняются только там, где на листе пусто; недостающие черты, таланты и навыки добавятся бесплатно. Повторный запуск безопасен.</p>
         ${xpShort ? `<div class="cg-boon warn"><h5><i class="fa-solid fa-triangle-exclamation"></i>Недостаточно стартового опыта для происхождения</h5><p>${raceXpCost > 0 ? `Раса «${esc(race?.label || S.raceKey)}» стоит ${raceXpCost} XP${raceMinXp > raceXpCost ? ` (минимум кампании ${raceMinXp} XP)` : ""}. ` : ""}${subXpCost > 0 ? `Субраса «${esc(sub?.label || SUBRACES[S.subKey] || S.subKey)}» стоит ${subXpCost} XP. ` : ""}Стартовый опыт равен ${startXpVal} XP (нужно не менее ${minNeededXp} XP, остаток станет ${startXpVal - totalOriginXpCost} XP). Можно создать по решению ГМа или повысить XP на этапе «Происхождение».</p></div>` : ""}

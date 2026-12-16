@@ -38,7 +38,8 @@ export {
   charShiftBudget, applyCharShifts,
   requiredPathKeys, startingPathStepsForXp,
   freeTalentPoolOptions, parseFateRollTable, evaluateFateRoll,
-  truebornBonusGp, isNoAlignRace
+  truebornBonusGp, truebornUpgradeSlots, TRUEBORN_UPGRADE_SLOTS,
+  WRACK_UPGRADE_GP_COST, WRACK_TRAIT_UPGRADES, SEER_PATH_KEYS, SEER_RECORD_TIERS, isNoAlignRace
 } from "./chargen/constants.mjs";
 
 const { ApplicationV2 } = foundry.applications.api;

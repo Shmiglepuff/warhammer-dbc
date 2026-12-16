@@ -72,40 +72,72 @@ export function modelsForBodyType(bt) {
 export const STAR_TINT = {
   yellowDwarf: "#e9c46a", orangeDwarf: "#e09a52", redDwarf: "#c8553d", whiteStar: "#e8eef8",
   blueGiant: "#7ab8f0", redGiant: "#d04c2c", supergiant: "#f6e2a6", whiteDwarf: "#d9e4f2",
-  neutronStar: "#82d4ee", pulsar: "#74dcf2", blackHole: "#e69a42", flareStar: "#e07828",
-  protostar: "#d472a8", variable: "#dfb466"
+  neutronStar: "#82d4ee", pulsar: "#74dcf2", blackHole: "#e69a42",
+  whiteHole: "#eef8ff", redHole: "#ff3348", greenStar: "#38f08c", violetStar: "#c062ff",
+  darkStar: "#8c96c6", magnetar: "#5ca6ff", prismaticStar: "#7cf2e2", wolfRayet: "#3ce8e4",
+  flareStar: "#e07828", protostar: "#d472a8", variable: "#dfb466"
 };
 export const STAR_SIZE = {
   yellowDwarf: 94, orangeDwarf: 86, redDwarf: 76, whiteStar: 98, blueGiant: 128, redGiant: 138,
-  supergiant: 152, whiteDwarf: 54, neutronStar: 52, pulsar: 58, blackHole: 110, flareStar: 82,
-  protostar: 106, variable: 88
+  supergiant: 152, whiteDwarf: 54, neutronStar: 52, pulsar: 58, blackHole: 110,
+  whiteHole: 112, redHole: 118, greenStar: 98, violetStar: 102, darkStar: 92,
+  magnetar: 62, prismaticStar: 108, wolfRayet: 126,
+  flareStar: 82, protostar: 106, variable: 88
 };
 export const STAR_TEX = {
   yellowDwarf: "yellow", orangeDwarf: "orange", redDwarf: "red", whiteStar: "white", blueGiant: "blue",
   redGiant: "red", supergiant: "yellow", whiteDwarf: "white", neutronStar: "white", pulsar: "blue",
-  blackHole: "orange", flareStar: "orange", protostar: "violet", variable: "yellow"
+  blackHole: "orange", whiteHole: "white", redHole: "red", greenStar: "blue", violetStar: "violet",
+  darkStar: "violet", magnetar: "blue", prismaticStar: "white", wolfRayet: "blue",
+  flareStar: "orange", protostar: "violet", variable: "yellow"
 };
 export const STAR_ANIM = {
-  yellowDwarf: "star-yellow.webp",
-  orangeDwarf: "star-orange.webp",
-  redDwarf:    "star-red.webp",
-  redGiant:    "star-red-giant.webp",
-  supergiant:  "star-supergiant.webp",
-  blueGiant:   "star-blue.webp",
-  whiteStar:   "star-white.webp",
-  whiteDwarf:  "star-white.webp",
-  neutronStar: "star-pulsar.webp",
-  pulsar:      "star-pulsar.webp",
-  blackHole:   "star-blackhole.webp",
-  flareStar:   "star-flare.webp",
-  protostar:   "star-protostar.webp",
-  variable:    "star-yellow.webp"
+  yellowDwarf:   "star-yellow.webp",
+  orangeDwarf:   "star-orange.webp",
+  redDwarf:      "star-red.webp",
+  redGiant:      "star-red-giant.webp",
+  supergiant:    "star-supergiant.webp",
+  blueGiant:     "star-blue.webp",
+  whiteStar:     "star-white.webp",
+  whiteDwarf:    "star-white.webp",
+  neutronStar:   "star-pulsar.webp",
+  pulsar:        "star-pulsar.webp",
+  blackHole:     "star-blackhole.webp",
+  whiteHole:     "star-white.webp",
+  redHole:       "star-blackhole.webp",
+  greenStar:     "star-yellow.webp",
+  violetStar:    "star-protostar.webp",
+  darkStar:      "star-blackhole.webp",
+  magnetar:      "star-pulsar.webp",
+  prismaticStar: "star-white.webp",
+  wolfRayet:     "star-blue.webp",
+  flareStar:     "star-flare.webp",
+  protostar:     "star-protostar.webp",
+  variable:      "star-yellow.webp"
 };
 export const STAR_FILTER = {
-  yellowDwarf: "none", orangeDwarf: "none", redDwarf: "none", redGiant: "none",
-  blueGiant: "none", whiteStar: "none", whiteDwarf: "none", supergiant: "none",
-  neutronStar: "none", pulsar: "none", protostar: "none", flareStar: "none",
-  variable: "none", blackHole: "none"
+  yellowDwarf:   "none",
+  orangeDwarf:   "none",
+  redDwarf:      "none",
+  redGiant:      "none",
+  blueGiant:     "none",
+  whiteStar:     "none",
+  whiteDwarf:    "none",
+  supergiant:    "none",
+  neutronStar:   "none",
+  pulsar:        "none",
+  protostar:     "none",
+  flareStar:     "none",
+  variable:      "none",
+  blackHole:     "none",
+  whiteHole:     "brightness(1.42) contrast(1.18) drop-shadow(0 0 12px rgba(176,236,255,0.85))",
+  redHole:       "hue-rotate(-32deg) saturate(2.35) contrast(1.22) drop-shadow(0 0 12px rgba(255,44,68,0.85))",
+  greenStar:     "hue-rotate(92deg) saturate(1.85) brightness(1.06)",
+  violetStar:    "hue-rotate(-28deg) saturate(1.75) brightness(1.08)",
+  darkStar:      "grayscale(0.62) brightness(0.68) contrast(1.45) drop-shadow(0 0 10px rgba(144,158,218,0.75))",
+  magnetar:      "hue-rotate(24deg) saturate(1.85) brightness(1.14)",
+  prismaticStar: "saturate(1.75) brightness(1.12) drop-shadow(0 0 12px rgba(124,242,226,0.78))",
+  wolfRayet:     "hue-rotate(-24deg) saturate(1.55) brightness(1.12)"
 };
 
 /** URL 3D-вращающегося анимированного RGBA WebP звезды нужного спектрального класса. */

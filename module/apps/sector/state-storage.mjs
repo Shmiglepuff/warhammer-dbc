@@ -46,8 +46,10 @@ export function syncFoundryCanvasThrottle(isOpen) {
 export const STAR_COLOR = {
   yellowDwarf: "#e9c46a", orangeDwarf: "#e09a52", redDwarf: "#c8553d", whiteStar: "#e8eef8",
   blueGiant: "#7ab8f0", redGiant: "#d04c2c", supergiant: "#f6e2a6", whiteDwarf: "#d9e4f2",
-  neutronStar: "#82d4ee", pulsar: "#74dcf2", blackHole: "#e69a42", flareStar: "#e07828",
-  protostar: "#d472a8", variable: "#dfb466"
+  neutronStar: "#82d4ee", pulsar: "#74dcf2", blackHole: "#e69a42",
+  whiteHole: "#eef8ff", redHole: "#ff3348", greenStar: "#38f08c", violetStar: "#c062ff",
+  darkStar: "#8c96c6", magnetar: "#5ca6ff", prismaticStar: "#7cf2e2", wolfRayet: "#3ce8e4",
+  flareStar: "#e07828", protostar: "#d472a8", variable: "#dfb466"
 };
 
 export const FACTION = {
@@ -117,7 +119,7 @@ export const D = {
   drawMode: "brush", brushWidth: 56, zoneDensity: 1.0,
   view: fitViewRect({ width: W, height: H }), pts: [], routeFrom: null,
   editShape: null, placing: null, search: "", cursor: null, drag: null,
-  layer: "sector", sysId: null, body: null, prevView: null,   // слой системы (приближение к звезде)
+  layer: "sector", sysId: null, body: null, sysZoneId: null, prevView: null, // слой системы (приближение к звезде)
   sysTool: "select",                                          // инструмент интерактивного редактора внутри системы
   course: null, plan: null, activeShip: null, spin: true,     // прокладка курса корабля и активный флагман
   itab: {}, ixq: "",                                          // вкладки досье, фильтр списка систем

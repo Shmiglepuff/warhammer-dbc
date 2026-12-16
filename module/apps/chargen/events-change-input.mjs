@@ -217,6 +217,16 @@ export async function handleCharGenChange(app, ev) {
     app.render();
   }
   else if (t.matches("[data-gp-q]")) { const c = S.gp[Number(t.dataset.gpQ)]; if (c) c.quality = t.value; app.render(); }
+  else if (t.matches("[data-sgp-q]")) {
+    const list = S.scopedGp?.[S.scopedGpPool];
+    const c = Array.isArray(list) ? list[Number(t.dataset.sgpQ)] : null;
+    if (c) c.quality = t.value;
+    app.render();
+  }
+  else if (t.matches("[data-upg-target]")) {
+    S.gearUpgradeTarget = t.value;
+    app._saveDraft();
+  }
   else if (t.matches("[data-gear-choice]")) {
     S.gearPicks[Number(t.dataset.gearChoice)] = t.value;
     app.render();
@@ -389,6 +399,24 @@ export function handleCharGenInput(app, ev) {
     clearTimeout(app._gpSearchTimer);
     app._gpSearchTimer = setTimeout(() => {
       app._gpSearchTimer = null;
+      if (app.rendered) app.render();
+    }, 220);
+    return;
+  }
+  if (t.matches("[data-upg-search]")) {
+    app.S.gearUpgradeSearch = t.value;
+    clearTimeout(app._upgSearchTimer);
+    app._upgSearchTimer = setTimeout(() => {
+      app._upgSearchTimer = null;
+      if (app.rendered) app.render();
+    }, 220);
+    return;
+  }
+  if (t.matches("[data-sgp-search]")) {
+    app.S.scopedGpSearch = t.value;
+    clearTimeout(app._sgpSearchTimer);
+    app._sgpSearchTimer = setTimeout(() => {
+      app._sgpSearchTimer = null;
       if (app.rendered) app.render();
     }, 220);
     return;

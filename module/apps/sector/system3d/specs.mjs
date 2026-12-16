@@ -2,6 +2,7 @@
 // Каталог .glb-моделей, палитра настроения системы, подбор 3D-спецификаций тел и кэши.
 
 import { BODY_TYPES, STAR_CLASSES } from "../../../constants/star-system.mjs";
+import { resolveStarAppearance } from "../../../constants/star-appearance.mjs";
 import { CX, CY, masked, bodySize, STAR_SIZE, hashStr, BODY_3D_MODELS } from "../system-look.mjs";
 import { resolvePlanet3DSpec, PLANET_VARIANT_BANKS } from "../planet-3d.mjs";
 import { resolveBodySectorModelId, sectorModelUrl } from "../sector-models.mjs";
@@ -50,6 +51,35 @@ export function resolveSystemMood(lay, vis) {
   const mainStar = lay?.groups?.[0]?.stars?.[0];
   const cls = mainStar?.system?.starClass || "yellowDwarf";
   const feats = lay?.actor?.system?.systemFeatures || [];
+  const isBH = cls === "redHole" ? 3 : cls === "whiteHole" ? 2 : cls === "blackHole" ? 1 : 0;
+  const app = mainStar ? resolveStarAppearance(mainStar) : null;
+  if (app?.hasCustomColor && app.moodA && app.moodB) {
+    return { moodA: app.moodA, moodB: app.moodB, isBH };
+  }
+  if (cls === "redHole") {
+    return { moodA: [0.28, 0.04, 0.08], moodB: [0.76, 0.14, 0.22], isBH: 3 };
+  }
+  if (cls === "whiteHole") {
+    return { moodA: [0.10, 0.24, 0.36], moodB: [0.68, 0.86, 0.96], isBH: 2 };
+  }
+  if (cls === "greenStar") {
+    return { moodA: [0.04, 0.22, 0.15], moodB: [0.16, 0.68, 0.42], isBH: 0 };
+  }
+  if (cls === "violetStar") {
+    return { moodA: [0.18, 0.06, 0.30], moodB: [0.62, 0.24, 0.82], isBH: 0 };
+  }
+  if (cls === "darkStar") {
+    return { moodA: [0.06, 0.07, 0.14], moodB: [0.24, 0.28, 0.48], isBH: 0 };
+  }
+  if (cls === "magnetar") {
+    return { moodA: [0.06, 0.12, 0.34], moodB: [0.28, 0.48, 0.96], isBH: 0 };
+  }
+  if (cls === "prismaticStar") {
+    return { moodA: [0.12, 0.22, 0.30], moodB: [0.66, 0.44, 0.78], isBH: 0 };
+  }
+  if (cls === "wolfRayet") {
+    return { moodA: [0.05, 0.22, 0.28], moodB: [0.26, 0.74, 0.78], isBH: 0 };
+  }
   if (cls === "blackHole" || feats.includes("warpTurbulence") || feats.includes("illOmened")) {
     return { moodA: [0.16, 0.07, 0.24], moodB: [0.56, 0.16, 0.34], isBH: cls === "blackHole" ? 1 : 0 };
   }
@@ -178,6 +208,7 @@ export function resolveDiverseBodySpec(b, orbIndex = 0, totalOrbs = 4, usedFinge
 
   let base = resolvePlanet3DSpec({
     id: b.id, name: b.name, bodyType: s.bodyType, starClass: s.starClass,
+    starColorPreset: s.starColorPreset, starCustomColor: s.starCustomColor, starSize: s.starSize,
     worldClass: s.worldClass, worldEnv: s.worldEnv, climate: s.climate,
     description: s.description, orbitalFeatures: s.orbitalFeatures
   }, { asStar: bt === "star" });
@@ -251,7 +282,7 @@ export function rebuildSystemSpecs(S3D, lay) {
 export function getCachedSpec(S3D, b, orbIdx, totalOrbs) {
   const pre = S3D._systemSpecs.get(b.id);
   if (pre) return pre;
-  const k = `${b.id}:${b.system.bodyType}:${b.system.modelVariant ?? ""}:${b.system.allegiance || ""}:${b.system.starClass || ""}:${b.system.worldClass || ""}:${b.system.climate || ""}:${b.system.exotic ? 1 : 0}:${resolveBodySectorModelId(b) || ""}:${orbIdx}`;
+  const k = `${b.id}:${b.system.bodyType}:${b.system.modelVariant ?? ""}:${b.system.allegiance || ""}:${b.system.starClass || ""}:${b.system.starColorPreset || ""}:${b.system.starCustomColor || ""}:${b.system.starSize ?? 0}:${b.system.worldClass || ""}:${b.system.climate || ""}:${b.system.exotic ? 1 : 0}:${resolveBodySectorModelId(b) || ""}:${orbIdx}`;
   let sp = S3D._specCache.get(k);
   if (!sp) {
     sp = resolveDiverseBodySpec(b, orbIdx, totalOrbs);
@@ -261,27 +292,36 @@ export function getCachedSpec(S3D, b, orbIdx, totalOrbs) {
   return sp;
 }
 
+function starWorldRadius3D(st) {
+  const app = resolveStarAppearance(st);
+  if (app.hasExplicitSize) return app.radius3D;
+  const rawStarSz = STAR_SIZE[st?.system?.starClass] || 94;
+  return Math.max(46, Math.min(112, rawStarSz * 0.80));
+}
+
 export function collectBodies3D(S3D, lay, isGM) {
   const bodies3D = [];
   let mainStarPos = [0, 0, 0];
   let mainStarCol = [1.0, 0.88, 0.62];
+  let mainStarRad = 75;
 
   for (const gr of lay.groups) {
     const gcx = gr.c[0] - CX, gcz = gr.c[1] - CY;
     const maxStarRad = gr.stars.length
-      ? Math.max(...gr.stars.map(s0 => Math.max(46, Math.min(112, (STAR_SIZE[s0.system.starClass] || 94) * 0.80))))
+      ? Math.max(...gr.stars.map(starWorldRadius3D))
       : 75;
-    const offR = gr.stars.length > 1 ? Math.max(48, maxStarRad * 0.72) : 0;
+    const offR = gr.stars.length > 1 ? Math.max(48, maxStarRad * (maxStarRad > 85 ? 1.06 : 0.78)) : 0;
     gr.stars.forEach((st, si) => {
       const binAng = S3D.time * 0.25 + si * Math.PI;
       const spec = getCachedSpec(S3D, st, si, gr.stars.length);
-      const rawStarSz = STAR_SIZE[st.system.starClass] || 94;
-      const rad = Math.max(46, Math.min(112, rawStarSz * 0.80));
+      const rad = starWorldRadius3D(st);
       const pos = [gcx + Math.cos(binAng) * offR, 0, gcz + Math.sin(binAng) * offR];
-      if (gr.gi === 0 && si === 0) { mainStarPos = pos; mainStarCol = spec.colA; }
+      if (gr.gi === 0 && si === 0) { mainStarPos = pos; mainStarCol = spec.colA; mainStarRad = rad; }
       bodies3D.push({
         id: st.id, name: st.name, sub: STAR_CLASSES[st.system.starClass] || "Звезда",
-        pos, r: rad, spec, isStar: true, is3D: true, isPulsar: st.system.starClass === "pulsar", body: st
+        pos, r: rad, spec, isStar: true, is3D: true,
+        isPulsar: st.system.starClass === "pulsar" || st.system.starClass === "magnetar",
+        body: st
       });
     });
 
@@ -342,5 +382,5 @@ export function collectBodies3D(S3D, lay, isGM) {
       is3D: true, isSphere: false, isStar: false, isMasked: msk, isStatic: true, body: b
     });
   }
-  return { bodies3D, mainStarPos, mainStarCol };
+  return { bodies3D, mainStarPos, mainStarCol, mainStarRad };
 }

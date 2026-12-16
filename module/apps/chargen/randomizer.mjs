@@ -240,6 +240,14 @@ export class CharGenRandomizerMixin {
       });
     }
     this._autoAptitudes();
+    if (S.subKey === "eldanar") {
+      S.eldanarFriendlyChars = [...CH].sort(() => Math.random() - 0.5).slice(0, 3);
+      S.eldanarFriendlySkills = ["dodge", "parry", "awareness", "stealth", "acrobatics", "psyniscience", "medicae", "deceive", "charm", "intimidate"]
+        .sort(() => Math.random() - 0.5).slice(0, 6);
+    } else {
+      S.eldanarFriendlyChars = [];
+      S.eldanarFriendlySkills = [];
+    }
     const first = this._firstBlocked();
     S.step = first >= 0 ? first : STEPS.length - 1;
     ui.notifications.info(`Случайный персонаж: ${[this.race?.label, this.arch?.name].filter(Boolean).join(" · ")}. Проверьте этапы — всё можно поменять.`);

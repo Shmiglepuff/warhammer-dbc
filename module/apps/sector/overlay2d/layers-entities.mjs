@@ -149,7 +149,7 @@ export function renderEntityLayers(ov, ctx, frame, routeByPair) {
     const eraSt = resolveEraNodeState(activeEra, s);
     const isLost = eraSt.lost;
     const cls = STAR_COLOR[s.starClass] ? s.starClass : "yellowDwarf";
-    const sCol = STAR_COLOR[cls];
+    const sCol = s.starColor || STAR_COLOR[cls];
     const isKey = !!(s.key || s.capital);
     const selNow = isSel(nKind, s.id);
     const hovNow = isHov(nKind, s.id);
@@ -163,9 +163,10 @@ export function renderEntityLayers(ov, ctx, frame, routeByPair) {
     const dimOv = (ovMode === "protectorate" && !s.prot) || (ovMode === "threats" && !isThreat) || (ovMode === "resources" && resTot <= 0);
     dimById[s.id] = dimOv;
 
+    const szScale2d = Number(s.starSectorScale) > 0 ? Number(s.starSectorScale) : 1.0;
     const baseR = gpuBodies
       ? sectorBodyScreenRadius(s, cam, { isLost, isGalactic })
-      : (s.capital ? 11.8 : isKey ? 10.2 : (isLost ? 8.0 : 6.4));
+      : (s.capital ? 11.8 : isKey ? 10.2 : (isLost ? 8.0 : 6.4)) * szScale2d;
     const r = baseR * (selNow ? 1.14 : hovNow ? 1.09 : 1.0);
     bodyRadiusById.set(s.id, r);
     const alpha = dimOv ? 0.28 : (!s.discovered && isGM ? 0.68 : 1.0);
@@ -222,31 +223,63 @@ export function renderEntityLayers(ov, ctx, frame, routeByPair) {
         g.addColorStop(1, "rgba(0,0,0,0)");
         ctx.fillStyle = g;
         ctx.beginPath(); ctx.arc(pr.x, pr.y, r * 2.8, 0, Math.PI * 2); ctx.fill();
-      } else if (cls === "blackHole") {
+      } else if (cls === "blackHole" || cls === "redHole") {
+        const isRed = cls === "redHole";
+        const holeHex = s.starColor || (isRed ? "#ff384e" : "#f5aa4a");
         ctx.save();
         ctx.translate(pr.x, pr.y);
         ctx.rotate(-0.28);
-        const lg = ctx.createRadialGradient(0, 0, r * 0.4, 0, 0, r * 2.8);
-        lg.addColorStop(0, "rgba(245, 170, 74, 0.55)");
-        lg.addColorStop(0.55, "rgba(220, 118, 42, 0.16)");
+        const lg = ctx.createRadialGradient(0, 0, r * 0.4, 0, 0, r * 3.0);
+        lg.addColorStop(0, hexToRgba(holeHex, isRed ? 0.65 : 0.55));
+        lg.addColorStop(0.55, hexToRgba(holeHex, isRed ? 0.24 : 0.18));
         lg.addColorStop(1, "rgba(0,0,0,0)");
         ctx.fillStyle = lg;
-        ctx.beginPath(); ctx.arc(0, 0, r * 2.8, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = "rgba(246, 186, 98, 0.88)";
+        ctx.beginPath(); ctx.arc(0, 0, r * 3.0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = hexToRgba(holeHex, 0.90);
         ctx.lineWidth = 1.6;
-        ctx.beginPath(); ctx.ellipse(0, 0, r * 1.95, r * 0.58, 0, 0, Math.PI * 2); ctx.stroke();
-        ctx.fillStyle = "#030408";
+        ctx.beginPath(); ctx.ellipse(0, 0, r * 2.05, r * 0.62, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = isRed ? "#140206" : "#030408";
         ctx.beginPath(); ctx.arc(0, 0, r * 0.84, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = "rgba(255, 224, 152, 0.85)";
-        ctx.lineWidth = 1.1;
+        ctx.strokeStyle = hexToRgba(holeHex, 0.92);
+        ctx.lineWidth = 1.2;
         ctx.stroke();
+        ctx.restore();
+      } else if (cls === "whiteHole") {
+        const whHex = s.starColor || "#b0ecff";
+        ctx.save();
+        ctx.translate(pr.x, pr.y);
+        const lg = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, r * 3.4);
+        lg.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+        lg.addColorStop(0.45, hexToRgba(whHex, 0.55));
+        lg.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = lg;
+        ctx.beginPath(); ctx.arc(0, 0, r * 3.4, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = hexToRgba(whHex, 0.82);
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.arc(0, 0, r * 1.55, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.86, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      } else if (cls === "darkStar") {
+        const dsHex = s.starColor || "#c4d4ff";
+        ctx.save();
+        ctx.translate(pr.x, pr.y);
+        const lg = ctx.createRadialGradient(0, 0, r * 0.5, 0, 0, r * 2.4);
+        lg.addColorStop(0, hexToRgba(dsHex, 0.65));
+        lg.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = lg;
+        ctx.beginPath(); ctx.arc(0, 0, r * 2.4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#080a14";
+        ctx.strokeStyle = hexToRgba(dsHex, 0.92);
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.88, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         ctx.restore();
       } else {
         const glowSpr = ov._getStarGlowSprite(sCol);
         const gSz = r * (isKey ? 5.6 : 4.2);
         ctx.drawImage(glowSpr, pr.x - gSz * 0.5, pr.y - gSz * 0.5, gSz, gSz);
         if (s.nStars > 1) {
-          const c2 = STAR_COLOR[s.starClasses?.[1]] || sCol;
+          const c2 = s.starsMeta?.[1]?.starColor || STAR_COLOR[s.starClasses?.[1]] || sCol;
           const g2 = ov._getStarGlowSprite(c2);
           ctx.drawImage(g2, pr.x + r * 0.9 - r * 1.3, pr.y - r * 0.7 - r * 1.3, r * 2.6, r * 2.6);
         }

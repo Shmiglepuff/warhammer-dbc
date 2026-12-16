@@ -127,6 +127,7 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
       const ctx = openContextMenu({
         html: `<div class="wh-context-menu">
           <div class="wh-ctx-item wh-ctx-edit">📖 Открыть лист</div>
+          ${(isGM && bt === "star") ? `<div class="wh-ctx-item wh-ctx-stargen">☀ Генератор / настройка звезды…</div>` : ""}
           ${isGM ? `<div class="wh-ctx-item wh-ctx-scout">${item.system.scouted ? "🙈" : "🔭"} ${scoutLbl}</div>` : ""}
           ${isGM ? `<div class="wh-ctx-item wh-ctx-reveal">${item.system.revealed ? "🔒" : "👁"} ${revealLbl}</div>` : ""}
           ${(canExtr && extrBody) ? `<div class="wh-ctx-sep"></div><div class="wh-ctx-item wh-ctx-extractium">⛏ Мобильные Экстракциумы…</div>` : ""}
@@ -147,6 +148,7 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
         fn(e2);
       });
       onCtx(".wh-ctx-edit", () => item.sheet.render(true));
+      onCtx(".wh-ctx-stargen", () => this._starGeneratorDialog(item));
       onCtx(".wh-ctx-scout", () => item.update({ "system.scouted": !item.system.scouted }));
       onCtx(".wh-ctx-reveal", () => item.update({ "system.revealed": !item.system.revealed }));
       onCtx(".wh-ctx-extractium", () => this._extractiumDialog(item));
@@ -157,7 +159,35 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
     });
 
     html.find(".system-generate").click(() => this._generateDialog());
+    html.find(".star-generator-open").click(() => this._starGeneratorDialog());
     html.find(".system-anomaly").click(() => this._addAnomaly());
+    html.on("click", ".system-zone-add", async ev => {
+      ev.preventDefault();
+      if (!game.user.isGM) return;
+      const rt = await _ensureStarSystemRuntime();
+      await rt.openSystemZoneDialog(this.actor);
+    });
+    html.on("click", "[data-sz-edit]", async ev => {
+      ev.preventDefault(); ev.stopPropagation();
+      if (!game.user.isGM) return;
+      const rt = await _ensureStarSystemRuntime();
+      await rt.openSystemZoneDialog(this.actor, { zoneId: ev.currentTarget.dataset.szEdit });
+    });
+    html.on("click", "[data-sz-hide]", async ev => {
+      ev.preventDefault(); ev.stopPropagation();
+      if (!game.user.isGM) return;
+      const zid = ev.currentTarget.dataset.szHide;
+      const curZ = (this.actor.system?.systemZones || []).find(z => z?.id === zid);
+      if (!curZ) return;
+      const rt = await _ensureStarSystemRuntime();
+      await rt.updateSystemZoneField(this.actor, zid, "hidden", !curZ.hidden);
+    });
+    html.on("click", "[data-sz-del]", async ev => {
+      ev.preventDefault(); ev.stopPropagation();
+      if (!game.user.isGM) return;
+      const rt = await _ensureStarSystemRuntime();
+      await rt.deleteSystemZone(this.actor, ev.currentTarget.dataset.szDel);
+    });
     html.find(".system-encounter").click(() => this._addEncounter());
     html.find(".system-journal").click(() => this._journalPin());
     html.find(".system-clear").click(() => this._clearBodies());
@@ -210,6 +240,10 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
   async _colonyDevDialog(item)   { return (await _ensureStarSystemRuntime()).openColonyDevDialog(this, item); }
   async _createBodyDialog()      { return (await _ensureStarSystemRuntime()).openCreateBodyDialog(this.actor); }
   async _generateDialog()        { return (await _ensureStarSystemRuntime()).openGenerateSystemDialog(this.actor); }
+  async _starGeneratorDialog(starItem = null) {
+    const rt = await _ensureStarSystemRuntime();
+    return rt.openStarGeneratorDialog({ actor: this.actor, starItem, editPrimary: !starItem });
+  }
 
   async _clearBodies() {
     const ids = this.actor.items.filter(i => i.type === "celestialBody").map(i => i.id);

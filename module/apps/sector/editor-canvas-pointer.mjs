@@ -759,8 +759,10 @@ export function wireCanvasPointers(el) {
             const wz = (ev.clientY - r.top - RT.svCam.y) / RT.svCam.s - CY;
             const bodyEl = d.tgt?.closest?.("[data-body]");
             const hitBody = bodyEl ? (actor.items.get(bodyEl.dataset.body) || null) : null;
+            const zoneEl = !hitBody ? d.tgt?.closest?.("[data-syszone]") : null;
             const lay = layoutSystem(actor, !!game.user?.isGM);
-            await handleSystemCanvasClick(actor, lay, { hitBody, worldX: wx, worldZ: wz });
+            const hitZone = zoneEl ? (lay.systemZones || []).find(z => z.id === zoneEl.dataset.syszone) || null : null;
+            await handleSystemCanvasClick(actor, lay, { hitBody, hitZone, worldX: wx, worldZ: wz });
             RT.svMoved = false;
             return;
           }

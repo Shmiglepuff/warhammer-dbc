@@ -2,6 +2,8 @@
 // Геометрическая раскладка орбит/зон звёздной системы и достройка системы вокруг звезды.
 
 import { STAR_CONFIGS, completeSystemPlan } from "../../constants/star-system.mjs";
+import { resolveStarAppearance } from "../../constants/star-appearance.mjs";
+import { visibleSystemZones } from "../../constants/system-zones.mjs";
 import { worldNames } from "../../constants/star-view.mjs";
 import { findSystemFlagAcrossAtlases } from "./atlas-store.mjs";
 import {
@@ -96,8 +98,16 @@ export function layoutSystem(actor, isGM) {
 
   const g0 = groups[0];
   const mine0 = top.filter(b => (groupOf(b.system.parentId) || g0) === g0);
-  const starR = Math.max(...g0.stars.map(s => (STAR_SIZE[s.system.starClass] || 94) * 0.74), 48) * (g0.stars.length > 1 ? 1.48 : 1);
-  let cur = Math.max(134, Math.round(starR + 60));
+  const starClearance = st => {
+    const app = resolveStarAppearance(st);
+    return app.hasExplicitSize ? app.clearanceR : (STAR_SIZE[st.system.starClass] || 94) * 0.74;
+  };
+  const starR = Math.max(...g0.stars.map(starClearance), 44) * (g0.stars.length > 1 ? 1.52 : 1);
+  const anySmallExplicit = g0.stars.length > 0 && g0.stars.every(s0 => {
+    const app = resolveStarAppearance(s0);
+    return app.hasExplicitSize && app.sizeTier <= 3;
+  });
+  let cur = Math.max(anySmallExplicit ? 104 : 134, Math.round(starR + 60));
   const zoneR = {};
   for (const z of ZONE_ORDER) {
     const z0 = cur;
@@ -143,7 +153,10 @@ export function layoutSystem(actor, isGM) {
 
   for (const gr of groups.slice(1)) {
     const mine = top.filter(b => groupOf(b.system.parentId) === gr);
-    let c2 = 34, prev = 0;
+    const compStarR = gr.stars.length
+      ? Math.max(...gr.stars.map(s0 => Math.round(starClearance(s0) * 0.50)), 34)
+      : 34;
+    let c2 = compStarR, prev = 0;
     const compOrbits = [];
     ringSort(mine.filter(b => ORBITING.has(b.system.bodyType))).forEach((b, i) => {
       const f = foot(b) * 0.55;
@@ -169,7 +182,8 @@ export function layoutSystem(actor, isGM) {
   const ma = (rng(hashStr(actor.id + "mv"))() * 0.5 + 0.15) * Math.PI * 2;
   const mandeville = { x: CX + Math.cos(ma) * mvR, y: CY + Math.sin(ma) * mvR };
   const ext = Math.max(mvR + 60, ...groups.slice(1).map(g => g.ext || 0));
-  return { groups, statics, belts, mandeville, byId, bodies, mainId, zoneR, ext };
+  const systemZones = visibleSystemZones(actor, isGM);
+  return { groups, statics, belts, mandeville, byId, bodies, mainId, zoneR, ext, systemZones };
 }
 
 /** Главные миры системы: заселённые тела (для досье системы и карты). */
@@ -200,9 +214,11 @@ export async function completeSystem(actor, { quiet = false } = {}) {
     known: (actor.ownership?.default ?? 0) >= L.OBSERVER,
     key: !!findSystemFlagAcrossAtlases(game.settings.get("warhammer-dbc", "sectorAtlas"), actor.id)?.key
   });
+  const existingZones = Array.isArray(actor.system.systemZones) ? actor.system.systemZones : [];
   await actor.update({
     "system.starConfig": STAR_CONFIGS[plan.config] || actor.system.starConfig || "",
-    "system.systemFeatures": [...new Set([...(actor.system.systemFeatures || []), ...plan.features])]
+    "system.systemFeatures": [...new Set([...(actor.system.systemFeatures || []), ...plan.features])],
+    ...(!existingZones.length && plan.systemZones?.length ? { "system.systemZones": plan.systemZones } : {})
   });
   await star.update(plan.starPatch);
   if (main && plan.mainPatch) await main.update(plan.mainPatch);

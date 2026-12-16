@@ -4,7 +4,11 @@
 // золотая пыль астероидных поясов, безаварийная расстановка подписей и маркер флагмана.
 
 import { resolveCelestialBodyIcon, HUD_ICON_DIR } from "../../helpers/hud-icons.mjs";
-import { starAnimSprite, planetSprite } from "../../apps/sector/system-look.mjs";
+import { starAnimSprite, planetSprite, STAR_FILTER } from "../../apps/sector/system-look.mjs";
+import { resolveStarAppearance } from "../../constants/star-appearance.mjs";
+import {
+  SYSTEM_ZONE_KINDS, resolveZoneColors, systemZoneAnchor, systemZoneSvgPath
+} from "../../constants/system-zones.mjs";
 
 export const CHART_W = 1000;
 export const CHART_H = 540;
@@ -90,7 +94,7 @@ function romanTelemetry(idx, rx) {
  * @param {Array} zones — зоны с подготовленными строками тел
  * @param {string} seedKey — уникальный идентификатор для детерминированного шума
  */
-export function buildStarChart(gstars, zones, seedKey = "sys") {
+export function buildStarChart(gstars, zones, seedKey = "sys", systemZones = []) {
   const topRows = [];
   for (const z of zones || []) {
     for (const r of z.rows || []) {
@@ -101,10 +105,15 @@ export function buildStarChart(gstars, zones, seedKey = "sys") {
   const beltItems = topRows.filter(x => BELT_TYPES.has(x.row.bodyType));
   const bodyItems = topRows.filter(x => !BELT_TYPES.has(x.row.bodyType));
 
-  // Распределяем эллиптические орбиты от внутренней (rx=118) до внешней (rx=392).
+  const primaryStar = gstars?.[0] || null;
+  const primaryApp = resolveStarAppearance(primaryStar || { starClass: "yellowDwarf" });
+  const primarySzHint = primaryApp.hasExplicitSize ? primaryApp.chartSize : 82;
+  const extraStarBuf = Math.max(0, Math.round((primarySzHint - 84) * 0.55));
+
+  // Распределяем эллиптические орбиты от внутренней до внешней (с учётом гигантской звезды/дыры).
   const totalSlots = Math.max(1, bodyItems.length + beltItems.length);
-  const minRx = bodyItems.length <= 2 ? 150 : 114;
-  const maxRx = Math.min(392, 130 + totalSlots * 54);
+  const minRx = Math.min(200, (bodyItems.length <= 2 ? 150 : 114) + extraStarBuf);
+  const maxRx = Math.min(410, Math.max(minRx + 90, 130 + totalSlots * 54 + extraStarBuf));
 
   // Промежуточный порядок всех орбитальных элементов в соответствии с порядком зон.
   const orderedAll = topRows.map((entry, idx) => {
@@ -168,8 +177,8 @@ export function buildStarChart(gstars, zones, seedKey = "sys") {
   const nodes = [];
   const shadows = [];
   const placedBoxes = [
-    // Центральная звезда + её корона (увеличенный буфер, чтобы подписи не наезжали на солнце)
-    { x0: CHART_CX - 66, y0: CHART_CY - 58, x1: CHART_CX + 66, y1: CHART_CY + 58 },
+    // Центральная звезда + её корона (адаптивный буфер под размер 1–10)
+    { x0: CHART_CX - (66 + extraStarBuf), y0: CHART_CY - (58 + Math.round(extraStarBuf * 0.72)), x1: CHART_CX + (66 + extraStarBuf), y1: CHART_CY + (58 + Math.round(extraStarBuf * 0.72)) },
     // Верхний центральный картуш названия системы
     { x0: CHART_CX - 160, y0: 0, x1: CHART_CX + 160, y1: 42 }
   ];
@@ -271,25 +280,62 @@ export function buildStarChart(gstars, zones, seedKey = "sys") {
     });
   });
 
-  // ── 3. Центральные звёзды (3D-вращающиеся GIF по классу, включая классическую Чёрную дыру) ──
-  const primaryStar = gstars?.[0] || null;
+  // ── 3. Центральные звёзды (3D-вращающиеся GIF по классу + CSS-фильтры + кастомный цвет и размер 1–10) ──
   const starNodes = (gstars || []).slice(0, 2).map((st, idx) => {
     const sc = st.starClass || "yellowDwarf";
+    const app = resolveStarAppearance(st);
     const img = starAnimSprite(sc);
-    const offsetX = gstars.length > 1 ? (idx === 0 ? -22 : 24) : 0;
+    const baseSz = app.hasExplicitSize
+      ? app.chartSize
+      : ((sc === "blackHole" || sc === "whiteHole" || sc === "redHole") ? 96
+        : ["pulsar", "neutronStar", "protostar", "magnetar", "wolfRayet", "prismaticStar"].includes(sc) ? 88 : 78);
+    const spread = Math.max(22, Math.round(baseSz * 0.30));
+    const offsetX = gstars.length > 1 ? (idx === 0 ? -spread : spread + 2) : 0;
     const offsetY = gstars.length > 1 ? (idx === 0 ? 6 : -10) : 0;
-    const baseSz = sc === "blackHole" ? 96 : (sc === "pulsar" || sc === "neutronStar" || sc === "protostar") ? 88 : 78;
+    const filter = (st.customCssFilter || app.customCssFilter)
+      || (STAR_FILTER[sc] && STAR_FILTER[sc] !== "none" ? STAR_FILTER[sc] : "");
+    const sz = idx === 0
+      ? (gstars.length > 1 ? Math.round(baseSz * 0.84) : baseSz)
+      : (app.hasExplicitSize ? Math.round(baseSz * 0.62) : 48);
     return {
       id: st.id,
       name: st.name,
       classLabel: st.classLabel,
       starClass: sc,
-      color: st.color || "#ff9c42",
+      sizeTier: app.sizeTier,
+      sizeLabel: app.sizeLabel,
+      color: app.hasCustomColor ? app.hex : (st.color || "#ff9c42"),
       img,
-      sz: idx === 0 ? (gstars.length > 1 ? Math.round(baseSz * 0.84) : baseSz) : 48,
+      filter,
+      sz,
       xPct: (((CHART_CX + offsetX) / CHART_W) * 100).toFixed(2),
       yPct: (((CHART_CY + offsetY) / CHART_H) * 100).toFixed(2),
       isSecondary: idx > 0
+    };
+  });
+
+  // ── 3b. Проекция крупных внутренних зон (радиация, туманности, пыль, варп-марево) на эллиптическую карту RT ──
+  const zScaleX = 0.72;
+  const zScaleY = zScaleX * CHART_RY_RATIO;
+  const chartZones = (Array.isArray(systemZones) ? systemZones : []).map((z, zi) => {
+    const cols = resolveZoneColors(z);
+    const kCfg = SYSTEM_ZONE_KINDS[z.kind] || SYSTEM_ZONE_KINDS.nebula;
+    const anc = systemZoneAnchor(z);
+    return {
+      id: z.id,
+      name: z.name,
+      kind: z.kind,
+      icon: kCfg.icon,
+      label: `${kCfg.icon} ${z.name}`,
+      path: systemZoneSvgPath(z, CHART_CX, CHART_CY, zScaleX, zScaleY),
+      fill: cols.primaryHex,
+      stroke: cols.rimHex,
+      fillOpacity: (0.14 + (z.density || 0.65) * 0.22 * (z.hidden ? 0.55 : 1)).toFixed(2),
+      strokeDash: z.hidden ? "4 5" : "6 4",
+      lx: (CHART_CX + anc.x * zScaleX).toFixed(1),
+      ly: (CHART_CY + anc.z * zScaleY).toFixed(1),
+      idx: zi,
+      hidden: !!z.hidden
     };
   });
 
@@ -323,6 +369,7 @@ export function buildStarChart(gstars, zones, seedKey = "sys") {
     primaryClass: primaryStar?.classLabel || "",
     primaryColor: primaryStar?.color || "#ff9c42",
     stars: starNodes,
+    zones: chartZones,
     belts,
     dustDots,
     orbits,

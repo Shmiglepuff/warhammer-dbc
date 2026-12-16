@@ -113,7 +113,7 @@ export async function resolveLoyalAndAstralEffects({
 export async function resolvePsyPhenomenaAndWarpShock({
   actor, opts, NAT, PATH, MODE, tpfx, effMode, rv, success,
   fullEPR, phenMod, curCorVal, drukhariPain, actorUpdates, loyalNotes, toadNotes,
-  takenLoyalCharge = null
+  takenLoyalCharge = null, eldarOverload = null
 }) {
   const extraRolls = [];
   let phenomena = false;
@@ -128,7 +128,10 @@ export async function resolvePsyPhenomenaAndWarpShock({
   } else if (PATH.phenOnly99) {
     phenomena = (effMode === "normal") && rv === 99;
   } else if (opts.eldar) {
-    if (effMode === "safe") {
+    if (eldarOverload?.active) {
+      phenomena = true;
+      loyalNotes.push(eldarOverload.note);
+    } else if (effMode === "safe") {
       phenomena = false;
     } else if (effMode === "normal") {
       phenomena = eldarNormalPhenomena(rv, success);
@@ -208,8 +211,18 @@ export async function resolvePsyPhenomenaAndWarpShock({
       let combinedReduce = (tpfx.perilsMod || 0) + pathPerils;
       if (PATH.perilsCap && combinedReduce < PATH.perilsCap) combinedReduce = PATH.perilsCap;
       const perilMod = (toadPhenOn() ? phenMod : 0) + combinedReduce;
-      const perilRoll = await new Roll(perilMod ? `1d100 + ${perilMod}` : "1d100").evaluate();
+      const perilMax = eldarOverload?.active ? (Number(eldarOverload.perilMax) || 60) : 0;
+      let perilRoll = await new Roll(perilMod ? `1d100 + ${perilMod}` : "1d100").evaluate();
       extraRolls.push(perilRoll);
+      if (perilMax > 0) {
+        let rerolls = 0;
+        while (perilRoll.total > perilMax && rerolls < 25) {
+          rerolls++;
+          perilRoll = await new Roll(perilMod ? `1d100 + ${perilMod}` : "1d100").evaluate();
+          extraRolls.push(perilRoll);
+        }
+        if (perilRoll.total > perilMax) perilRoll = { total: perilMax };
+      }
       const peril = getPeril(perilRoll.total, fullEPR);
       phenSection += `
         <div class="psy-peril">

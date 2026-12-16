@@ -3,6 +3,7 @@
 
 import { Dialog, ruGearString } from "../shared.mjs";
 import { GEAR_NAME_ALIASES, gearNameRu } from "../../../constants/gear-localization.mjs";
+import { SEER_RECORD_TIERS } from "../../../apps/chargen/constants.mjs";
 import { classifyImplant } from "../../../constants/body-map.mjs";
 import { packDocs, packIndex } from "../../../helpers/pack-cache.mjs";
 import { esc } from "../../../helpers/html.mjs";
@@ -16,7 +17,7 @@ import {
   isPrimarisContext
 } from "./gear-rules.mjs";
 
-const GEAR_PACK_NAMES = ["weapons", "armor", "gear", "ammunition", "shields", "tools", "armour-systems", "weapon-mods", "implants"];
+const GEAR_PACK_NAMES = ["weapons", "armor", "gear", "ammunition", "shields", "tools", "armour-systems", "weapon-mods", "armor-mods", "implants", "chemistry"];
 
 /** Стартовое снаряжение расы Астартес для начинающего игру Примарис (Mk X Primaris + альтернативный выбор оружия). */
 export const PRIMARIS_RACE_GEAR = "Mk X Primaris, L. Bolter или L. Bolt Pistol или L. Heavy Bolt Pistol или L. Bolt Rifle, Astartes Combat Knife";
@@ -113,7 +114,42 @@ const EXTRA_GEAR_ALIASES = {
   "dathedhi": "голокостюм dathedi",
   "smoke grenade": "дымовая",
   "corsair jet pack": "corsar jet pack",
-  "серворука": "серво рука"
+  "серворука": "серво рука",
+  "hekatarii blade": "гекатрийский клинок",
+  "hekatrii blade": "гекатрийский клинок",
+  "monofilament pistol": "мононитевый пистолет",
+  "ranger rifle": "винтовка рейнджера",
+  "ranger long rifle": "длинная винтовка рейнджера",
+  "eldar lasgun": "эльдарский лазган",
+  "shuriken catapult": "сюрикен катапульта tuelean",
+  "shuriken pistol": "сюрикен пистолет murehk",
+  "star pistol": "звёздный пистолет",
+  "cloudsweeper": "сметающий облака",
+  "agonizer": "агонайзер",
+  "needler pistol": "иглопистолет",
+  "needler rifle": "игловинтовка",
+  "drukhari pistol needler": "иглопистолет",
+  "drukhari autogun": "автоган",
+  "dragon s breath pistol": "пистолет драконьего дыхания",
+  "farseer armour": "броня провидца",
+  "farseer armor": "броня провидца",
+  "punch dagger": "тычковый кинжал",
+  "единиц химических реагентов": "chemical reagents",
+  "химических реагентов": "chemical reagents",
+  "химические реагенты": "chemical reagents",
+  "xenomesh armour": "ксеноячеистая броня",
+  "kabalite armour": "кабалитская броня",
+  "wychsuit": "ведьмин костюм",
+  "eldar void armor": "эльдарская пустотная броня",
+  "eldar void armour": "эльдарская пустотная броня",
+  "swooping hawk lasblaster": "лазбластер пикирующего ястреба",
+  "spectral wings": "спектральные крылья",
+  "chem injector": "химинъектор",
+  "surgical kit": "хирургический набор",
+  "chemical laboratory": "химическая лаборатория",
+  "chemistry analyzer": "химический анализатор",
+  "enzyme vat": "ферментный чан",
+  "spirit stone": "камень душ"
 };
 
 const normGear = s => String(s || "").toLowerCase().replace(/[‑–—]/g, "-")
@@ -287,7 +323,7 @@ function resolveGearEntries(layout, choiceDefs, picks, fallbackFirst = false) {
   });
 }
 
-function composeCreationGearRaw({ race, past, sub, arch, archKey = "", subKey = "" }) {
+function composeCreationGearRaw({ race, past, sub, arch, archKey = "", subKey = "", extraOriginGear = [] }) {
   const isPrimaris = isPrimarisContext({ sub, subKey });
   const archGearBase = isPrimaris
     ? primarisOverrideArchGear(arch, archKey)
@@ -300,17 +336,18 @@ function composeCreationGearRaw({ race, past, sub, arch, archKey = "", subKey = 
       .join(", ");
   }
   const subGear = Array.isArray(sub?.gear) ? sub.gear.filter(Boolean).join(", ") : String(sub?.gear || "");
+  const origGear = Array.isArray(extraOriginGear) ? extraOriginGear.filter(Boolean).join("; ") : String(extraOriginGear || "");
   if (sub?.replacesBaseGear) {
     // Субраса вроде Мандрагоры заменяет боевое стартовое снаряжение, сохраняя лишь базовые «снаряжение и инструменты».
     const keepTools = [race?.gear, past?.gear]
       .filter(Boolean)
       .flatMap(g => String(g).split(/\s*[;,]\s*/))
       .filter(part => /снаряжен|инструмент/i.test(part));
-    const raw = [...keepTools, subGear].filter(Boolean).join(", ");
+    const raw = [...keepTools, subGear, origGear].filter(Boolean).join(", ");
     return { archGear: "", archHasArmor: /armou?r|carapace|брон[яиюей]|доспех|панцирь|tunic|туника/i.test(subGear), raw };
   }
   const archHasArmor = /armou?r|carapace|брон[яиюей]|доспех|панцирь/i.test(archGear);
-  const raw = [archGear, raceGear, past?.gear, subGear].filter(Boolean).join(", ");
+  const raw = [archGear, raceGear, past?.gear, subGear, origGear].filter(Boolean).join(", ");
   return { archGear, archHasArmor, raw };
 }
 
@@ -318,19 +355,23 @@ function extractGearRequests(resolved) {
   const requests = [];
   for (let ri = 0; ri < resolved.length; ri++) {
     const r = resolved[ri];
-    if (/хот-?шот\s+дампер/i.test(r)) continue;
-    if (!/люб|модификац|систем[а-яё]*\s+для\s+брони|доз|химии|магазин|бионик|биоимплант|кибернетик|мехадендрит|элемент|предмет[а-яё]*\s+арсенала|стандартных|снаряжения|броня\s+до|броня\s+эльдар|комплект\s+брони|оружие\s+типа|ближн[а-яё]*\s+оружи|стрелков[а-яё]*\s+оружи|ядов|наркотик[а-яё]*\s+до/i.test(r)) continue;
-    const isArsenal = /элемент[а-яё]*\s+арсенала|предмет[а-яё]*\s+арсенала/i.test(r);
+    if (/хот-?шот\s+дампер|химических\s+реагентов/i.test(r)) continue;
+    if (!/люб|модификац|систем[а-яё]*\s+для\s+брони|доз|химии|магазин|бионик|биоимплант|кибернетик|мехадендрит|элемент|предмет[а-яё]*\s+арсенала|стандартных|снаряжения|броня\s+до|броня\s+эльдар|комплект\s+брони|оружие\s+типа|ближн[а-яё]*\s+оружи|стрелков[а-яё]*\s+оружи|ядов|наркотик[а-яё]*\s+до|(?:^|[^а-яё])рун[аы](?=$|[^а-яё])|аспектн[а-яё]+\s+брон|aspect\s+armou?r|(?:shuriken|eldar\s+las|monofilament|chain|power|wraithbone)\s+weapon|моносетевое\s+оружие|друкхарийское\s+оружие/i.test(r)) continue;
+    const isArsenal = /элемент[а-яё]*\s+арсенала|предмет[а-яё]*\s+арсенала|арлекинское\s+снаряжение/i.test(r);
+    const isRune = /(?:^|[^а-яё])рун[аы]\s+до\s+R/i.test(r);
+    const isAspectArmor = /аспектн[а-яё]+\s+брон|aspect\s+armou?r/i.test(r);
     const kind = isArsenal ? "any"
+      : isRune ? "gear"
+      : isAspectArmor ? "armor"
       : /мехадендрит|бионик|биоимплант|кибернетик/i.test(r) ? "implant"
-      : /доз|химии|ядов|реагент|наркотик/i.test(r) ? "chemistry"
+      : /доз|химии|ядов|наркотик/i.test(r) ? "chemistry"
       : /магазин/i.test(r) ? "ammo"
       : /систем[а-яё]*\s+для\s+брони/i.test(r) ? "system"
       : /модификац.*брони/i.test(r) ? "armorMod"
       : /модификац/i.test(r) ? "weaponMod"
-      : /рукопашн|ближн|оружие\s+типа\s+(?:меч|копь[ёе])/i.test(r) ? "melee"
+      : /рукопашн|ближн|оружие\s+типа\s+(?:меч|копь[ёе])|(?:chain|power|wraithbone)\s+weapon/i.test(r) ? "melee"
       : /стрелков/i.test(r) ? "ranged"
-      : /любое\s+(?:человеческое\s+)?оружие|оружие\s+до\s+R/i.test(r) ? "weapons"
+      : /любое\s+(?:человеческое\s+)?оружие|оружие\s+(?:до\s+R|\(|друкхарий|shuriken|eldar\s+las|monofilament|моносетевое)|(?:shuriken|eldar\s+las|monofilament)\s+weapon/i.test(r) ? "weapons"
       : /броня\s+до|комплект\s+брони|броня\s+эльдар|любая\s+броня/i.test(r) ? "armor" : "gear";
     const req = creationGearRequest(ri, r, kind);
     if (/друкхари|drukhari/i.test(r)) req.allowDrukhari = true;
@@ -341,8 +382,8 @@ function extractGearRequests(resolved) {
 
 export class GearGrantCreationMixin {
   /** Модель этапа снаряжения: те же исходные строки и правила, что при выдаче. */
-  _buildCreationGearPlan({ race, past, sub, arch, archKey = "", subKey = "", isAstartes, picks = [] }) {
-    const { archGear, archHasArmor, raw } = composeCreationGearRaw({ race, past, sub, arch, archKey, subKey });
+  _buildCreationGearPlan({ race, past, sub, arch, archKey = "", subKey = "", extraOriginGear = [], isAstartes, picks = [] }) {
+    const { archGear, archHasArmor, raw } = composeCreationGearRaw({ race, past, sub, arch, archKey, subKey, extraOriginGear });
     const { layout, choiceDefs } = parseGearLayout(raw, s => this._splitTopLevel(s));
     const resolved = resolveGearEntries(layout, choiceDefs, picks, true);
     const requests = extractGearRequests(resolved);
@@ -358,9 +399,10 @@ export class GearGrantCreationMixin {
   async _grantCreationGear({
     race, past, sub, arch, archKey = "", subKey = "", align = "", isAstartes,
     raceKey = "", ynnariPast = "", harlequinPast = "", harlequinMasque = "", aeldariOrigin = null,
+    extraOriginGear = [], upgradeStartGearQuality = null, upgradeStartWeaponsQuality = null,
     talents = null, gearPicks = null, gearLibraryPicks = null
   }) {
-    const { archGear, archHasArmor, raw } = composeCreationGearRaw({ race, past, sub, arch, archKey, subKey });
+    const { archGear, archHasArmor, raw } = composeCreationGearRaw({ race, past, sub, arch, archKey, subKey, extraOriginGear });
     if (!raw.trim() && !isAstartes) return 0;
 
     const { layout, choiceDefs } = parseGearLayout(raw, s => this._splitTopLevel(s));
@@ -387,6 +429,7 @@ export class GearGrantCreationMixin {
         }
       });
 
+      const isDrukhariCtx = raceKey === "drukhari" || ynnariPast === "drukhari" || harlequinPast === "drukhari";
       const findItem = txt => {
         const s = cleanGearName(txt), legion = isAstartes || /^\s*L\./i.test(txt);
         const rawKey = normGear(s);
@@ -402,11 +445,18 @@ export class GearGrantCreationMixin {
             const hit = variants.find(r => r.name.split("/").some(p => normGear(p).replace(/ астартес/g, "").trim() === k));
             if (hit) return hit;
           }
+          if (isDrukhariCtx) {
+            const drHit = all.find(r => /друкхари/i.test(r.name) && r.name.split("/").some(p => normGear(p) === `${k} друкхари` || normGear(p) === k));
+            if (drHit) return drHit;
+          }
           if (index.has(k)) return index.get(k);
         }
         const k = candidates[0] || rawKey;
         for (const [name, ref] of index) {
-          if (k.length > 4 && (name.includes(k) || k.includes(name)) && Math.abs(name.length - k.length) < 6) return ref;
+          if (k.length > 4 && (name.includes(k) || k.includes(name)) && Math.abs(name.length - k.length) < 6) {
+            if (/twin|спарен|экзарх|exarch/i.test(name) && !/twin|спарен|экзарх|exarch/i.test(k)) continue;
+            return ref;
+          }
         }
         return null;
       };
@@ -508,6 +558,31 @@ export class GearGrantCreationMixin {
         : [];
       const fixedDocMap = new Map(fixedKeys.map((k, i) => [k, fixedDocsArr[i]]));
 
+      const applyMonoBonus = (data, labelStr) => {
+        if (!/\(\s*\+?\s*mono\s*\)/i.test(String(labelStr || "")) || data.type !== "weapon") return;
+        data.system.penetration = (Number(data.system.penetration) || 0) + 2;
+        if (typeof data.system.special === "string") {
+          data.system.special = data.system.special.replace(/\b(?:Primitive|Примитивное)\b[,;\s]*/gi, "").trim();
+        }
+        if (Array.isArray(data.system.weaponProps)) {
+          data.system.weaponProps = data.system.weaponProps.filter(p => !/^(?:primitive|примитивное)$/i.test(String(p?.key || "")));
+        }
+      };
+      const applyOriginQualBump = (data) => {
+        if (upgradeStartGearQuality?.step) {
+          const order = ["poor", "common", "good", "best"];
+          const idx = order.indexOf(data.system?.quality || "common");
+          const capIdx = order.indexOf(upgradeStartGearQuality.cap || "best");
+          if (idx >= 0 && idx < capIdx) data.system.quality = order[Math.min(capIdx, idx + upgradeStartGearQuality.step)];
+        }
+        if (upgradeStartWeaponsQuality?.target && data.type === "weapon") {
+          const r = creationGearRarity(data);
+          if (r <= (upgradeStartWeaponsQuality.maxRarity ?? 3)) {
+            data.system.quality = upgradeStartWeaponsQuality.target;
+          }
+        }
+      };
+
       const linkedRefs = new Map();
       const linkedSeen = new Set();
       for (const { ri, r, qty, refKey } of fixedPending) {
@@ -525,6 +600,8 @@ export class GearGrantCreationMixin {
           delete data._id; delete data.folder; delete data.sort;
           data.system = { ...(data.system || {}), quality,
             ...(doc.type === "armor" ? { equipped: !archHasArmor || archGear.includes(r) } : {}) };
+          applyMonoBonus(data, r);
+          applyOriginQualBump(data);
           data.flags = { ...(data.flags || {}), "warhammer-dbc": {
             ...((data.flags || {})["warhammer-dbc"] || {}), creationGear: true,
             ...(isImplant ? { installed: true } : {}) } };
@@ -554,6 +631,15 @@ export class GearGrantCreationMixin {
       }
 
       const made = toCreate.length ? await this.actor.createEmbeddedDocuments("Item", toCreate) : [];
+      // Применяем origin-повышения качества и на предметы, выбранные из библиотеки (S.gearRefs)
+      if (upgradeStartGearQuality?.step || upgradeStartWeaponsQuality?.target) {
+        for (const item of made) {
+          const before = item.system?.quality || "common";
+          const fake = { type: item.type, system: { ...item.system } };
+          applyOriginQualBump(fake);
+          if (fake.system.quality !== before) await item.update({ "system.quality": fake.system.quality });
+        }
+      }
       actualAdded = toCreate.length;
       // Корбук, стр. 233: в любую силовую броню встроены модификации Thermal, Foam Sealant,
       // Thrusters и Cooler (+ когитатор Good.Q) — ставим их на броню, а не даём выбирать.
@@ -607,12 +693,52 @@ export class GearGrantCreationMixin {
     return data.length;
   }
 
+  /** Бесплатные модификации стартового снаряжения (Истиннорождённый 6×≤R2, Эшайрр 2×≤R2, Кабал Отсечённых 3×≤R2). */
+  async _grantCreationUpgrades(upgrades = []) {
+    if (!Array.isArray(upgrades) || !upgrades.length) return 0;
+    const uniquePacks = [...new Set(upgrades.map(u => String(u?.ref || "").split("|")[0]).filter(Boolean))];
+    const packMap = new Map(await Promise.all(uniquePacks.map(async pid => [pid, await packDocs(`warhammer-dbc.${pid}`)])));
+    const actorItems = [...(this.actor.items || [])];
+    const data = [];
+    for (const upg of upgrades) {
+      const [packId, id] = String(upg?.ref || "").split("|");
+      const doc = (packMap.get(packId) || []).find(d => d.id === id);
+      if (!doc) continue;
+      const d = doc.toObject(); delete d._id; delete d.folder; delete d.sort;
+      const targetStr = String(upg.target || "").trim();
+      const targetNorm = normGear(targetStr);
+      const matchItem = targetNorm
+        ? actorItems.find(it => normGear(it.name).includes(targetNorm) || targetNorm.includes(normGear(it.name)))
+        : null;
+      const note = targetStr ? `Установлено на: ${targetStr}` : "";
+      d.system = {
+        ...(d.system || {}),
+        ...(matchItem ? { installedOn: matchItem.id } : {}),
+        ...(note ? { description: `${note}${d.system?.description ? `\n\n${d.system.description}` : ""}` } : {})
+      };
+      d.flags = {
+        ...(d.flags || {}),
+        "warhammer-dbc": {
+          ...((d.flags || {})["warhammer-dbc"] || {}),
+          creationGear: true,
+          creationUpgrade: true,
+          upgradeTarget: targetStr
+        }
+      };
+      data.push(d);
+    }
+    if (!data.length) return 0;
+    await this.actor.createEmbeddedDocuments("Item", data);
+    return data.length;
+  }
+
   /**
-   * Покупки на Очки Снаряжения (корбук, стр. 23): предметы из компендиумов с выбранным
-   * качеством; оружие сразу получает 4 полных магазина (магазин заполнен на листе).
+   * Покупки на Очки Снаряжения (корбук, стр. 23) и целевые пулы ОС: предметы из компендиумов
+   * с выбранным качеством плюс записи Психических Сил (Путь Видящих).
    */
   async _grantGearPoints(picks) {
-    const uniquePacks = [...new Set(picks.map(p => String(p.ref).split("|")[0]).filter(Boolean))];
+    if (!Array.isArray(picks) || !picks.length) return 0;
+    const uniquePacks = [...new Set(picks.map(p => String(p.ref).split("|")[0]).filter(p => p && p !== "seerRecord"))];
     const packMap = new Map(await Promise.all(uniquePacks.map(async pid => [pid, await packDocs(`warhammer-dbc.${pid}`)])));
     const implantCounts = new Map();
     for (const item of this.actor.items) {
@@ -623,6 +749,25 @@ export class GearGrantCreationMixin {
     const data = [], names = [];
     for (const { ref, quality } of picks) {
       const [packId, id] = String(ref).split("|");
+      if (packId === "seerRecord") {
+        const tier = SEER_RECORD_TIERS.find(t => t.key === id);
+        if (!tier) continue;
+        data.push({
+          name: tier.name,
+          type: "gear",
+          img: "icons/svg/scroll.svg",
+          system: {
+            availability: tier.rarity,
+            rarity: tier.rarity,
+            quality: "common",
+            quantity: 3,
+            description: `Записи Психических Сил (Путь Видящих, 3 копии, ${tier.label}).`
+          },
+          flags: { "warhammer-dbc": { creationGear: true, gearPoints: true, seerRecord: tier.key } }
+        });
+        names.push(tier.name);
+        continue;
+      }
       const docs = packMap.get(packId) || [];
       const doc = docs.find(d => d.id === id);
       if (!doc) continue;

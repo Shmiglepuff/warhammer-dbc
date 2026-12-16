@@ -36,10 +36,17 @@ import {
   undoEdit, redoEdit, duplicateSelectedShape, simplifySelectedShape, pushEditUndo
 } from "./editor-map-actions.mjs";
 import {
-  SYS_TOOL_BY_KEY, canHostSatellite, openSystemPlaceBodyDialog, deleteSystemBody
+  SYS_TOOL_BY_KEY, canHostSatellite, openSystemPlaceBodyDialog, deleteSystemBody,
+  openSystemZoneDialog, deleteSystemZone, updateSystemZoneField
 } from "./system-editor.mjs";
 import { toggleHoloAudio, setHoloAmbienceActive, playRelayClick, playAuspexPing, playWarpCue } from "./holo-audio.mjs";
 import { isAtlasLabelLocked } from "./overlay2d/primitives.mjs";
+import { normalizeStarHex, normalizeStarSize, starSizeLabel } from "../../constants/star-appearance.mjs";
+
+function findPrimaryStar(actor) {
+  const stars = actor?.items?.filter(i => i.type === "celestialBody" && i.system?.bodyType === "star") || [];
+  return stars.find(i => !Number(i.system?.starGroup)) || stars[0] || null;
+}
 
 export function wirePanelEvents(el, { installSilenceReachPreset, installImperiumGalaxyPreset } = {}) {
   el.addEventListener("click", safeAsync("click", async ev => {
@@ -160,10 +167,101 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
         openGenerateSystemDialog(targetActor);
         break;
       }
+      case "sys-star-gen": {
+        if (!game.user.isGM) break;
+        const targetActor = game.actors.get(D.layer === "system" ? D.sysId : D.sel?.id);
+        if (!targetActor || targetActor.type !== "starSystem") break;
+        const explicitBody = t.dataset.body ? targetActor.items.get(t.dataset.body) : null;
+        const activeBody = (D.layer === "system" && D.body) ? targetActor.items.get(D.body) : null;
+        const starItem = (explicitBody?.system?.bodyType === "star" ? explicitBody : null)
+          || (activeBody?.system?.bodyType === "star" ? activeBody : null)
+          || findPrimaryStar(targetActor);
+        const { openStarGeneratorDialog } = await import("../../sheets/star-system/star-generator-dialog.mjs");
+        openStarGeneratorDialog({
+          actor: targetActor,
+          starItem,
+          editPrimary: !starItem,
+          onSaved: () => { holoWake(); CB.refresh(); }
+        });
+        break;
+      }
+      case "sys-star-preset-pick": {
+        if (!game.user.isGM || D.layer !== "system") break;
+        const targetActor = game.actors.get(D.sysId);
+        const bid = t.closest("[data-edit-body]")?.dataset.editBody || D.body;
+        const b = targetActor?.items.get(bid);
+        const preset = String(t.dataset.preset || "");
+        if (b && preset) {
+          const same = !b.system?.starCustomColor && b.system?.starColorPreset === preset;
+          await b.update({ "system.starColorPreset": same ? "" : preset, "system.starCustomColor": "" });
+          holoWake();
+        }
+        break;
+      }
+      case "sys-star-color-clear": {
+        if (!game.user.isGM || D.layer !== "system") break;
+        const targetActor = game.actors.get(D.sysId);
+        const bid = t.closest("[data-edit-body]")?.dataset.editBody || D.body;
+        const b = targetActor?.items.get(bid);
+        if (b) { await b.update({ "system.starCustomColor": "" }); holoWake(); }
+        break;
+      }
+      case "sys-star-size-auto": {
+        if (!game.user.isGM || D.layer !== "system") break;
+        const targetActor = game.actors.get(D.sysId);
+        const bid = t.closest("[data-edit-body]")?.dataset.editBody || D.body;
+        const b = targetActor?.items.get(bid);
+        if (b) { await b.update({ "system.starSize": 0 }); holoWake(); }
+        break;
+      }
+      case "sys-primary-color-clear": {
+        if (!game.user.isGM || D.sel?.kind !== "system") break;
+        const star = findPrimaryStar(game.actors.get(D.sel.id));
+        if (star) { await star.update({ "system.starCustomColor": "" }); holoWake(); }
+        break;
+      }
+      case "sys-primary-size-auto": {
+        if (!game.user.isGM || D.sel?.kind !== "system") break;
+        const star = findPrimaryStar(game.actors.get(D.sel.id));
+        if (star) { await star.update({ "system.starSize": 0 }); holoWake(); }
+        break;
+      }
       case "sys-body-del": {
         const targetActor = game.actors.get(D.sysId);
         const bid = t.dataset.id || D.body;
         if (targetActor && bid) await deleteSystemBody(targetActor, bid);
+        break;
+      }
+      case "sys-zone-add": {
+        const targetActor = game.actors.get(t.dataset.sys || (D.layer === "system" ? D.sysId : D.sel?.id));
+        if (targetActor && game.user.isGM) await openSystemZoneDialog(targetActor);
+        break;
+      }
+      case "sys-zone-edit": {
+        const targetActor = game.actors.get(D.layer === "system" ? D.sysId : D.sel?.id);
+        const zid = t.dataset.id || D.sysZoneId;
+        if (targetActor && zid && game.user.isGM) await openSystemZoneDialog(targetActor, { zoneId: zid });
+        break;
+      }
+      case "sys-zone-del": {
+        const targetActor = game.actors.get(D.layer === "system" ? D.sysId : D.sel?.id);
+        const zid = t.dataset.id || D.sysZoneId;
+        if (targetActor && zid && game.user.isGM) await deleteSystemZone(targetActor, zid);
+        break;
+      }
+      case "sys-zone-hide": {
+        const targetActor = game.actors.get(D.layer === "system" ? D.sysId : D.sel?.id);
+        const zid = t.dataset.id || D.sysZoneId;
+        if (targetActor && zid && game.user.isGM) {
+          const curZ = (targetActor.system?.systemZones || []).find(z => z?.id === zid);
+          if (curZ) await updateSystemZoneField(targetActor, zid, "hidden", !curZ.hidden);
+        }
+        break;
+      }
+      case "sys-zone-color-clear": {
+        const targetActor = game.actors.get(D.layer === "system" ? D.sysId : D.sel?.id);
+        const zid = t.dataset.id || D.sysZoneId;
+        if (targetActor && zid && game.user.isGM) await updateSystemZoneField(targetActor, zid, "customColor", "");
         break;
       }
       case "sys-add-moon": {
@@ -232,7 +330,7 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
         D.pts = []; D.cursor = null; D.routeFrom = null; D.placing = null; D.editShape = null;
         CB.refresh(); break;
       case "sys-enter": if (D.sel?.kind === "system") await enterSystem(D.sel.id); break;
-      case "ix-home": if (D.layer === "system") exitSystem(); D.sel = null; D.body = null; CB.refresh(); break;
+      case "ix-home": if (D.layer === "system") exitSystem(); D.sel = null; D.body = null; D.sysZoneId = null; CB.refresh(); break;
       case "ix-fleet": D.sel = null; D.itab.sector = "fleet"; CB.refresh(); break;
       case "map-fit":
         if (isHololithMode()) holoFit(true, 380);
@@ -580,7 +678,7 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
         if (isHololithMode()) system3DZoom(Number(t.dataset.z) || 1);
         else svZoom(el.querySelector(".sx-sysview"), Number(t.dataset.z) || 1);
         break;
-      case "body-back": D.body = null; CB.refresh(); break;
+      case "body-back": D.body = null; D.sysZoneId = null; CB.refresh(); break;
       case "body-focus": if (D.body && isHololithMode()) system3DFocusBody(D.body, 520); break;
       case "body-sheet": { const b = game.actors.get(D.sysId)?.items.get(D.body); b?.sheet.render(true); break; }
       case "body-journal": {
@@ -966,6 +1064,18 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
       holoInvalidateVisual();
       return;
     }
+    const sysZoneF = ev.target.dataset.syszoneF;
+    if (sysZoneF && game.user.isGM && D.layer === "system") {
+      const actor = game.actors.get(D.sysId);
+      const zid = ev.target.closest("[data-edit-syszone]")?.dataset.editSyszone || D.sysZoneId;
+      if (actor && zid) {
+        const val = ev.target.type === "checkbox" ? !!ev.target.checked
+          : (ev.target.type === "number" || ev.target.type === "range" || sysZoneF === "intensity") ? Number(ev.target.value)
+            : ev.target.value;
+        await updateSystemZoneField(actor, zid, sysZoneF, val);
+      }
+      return;
+    }
     const bodyF = ev.target.dataset.bodyF;
     if (bodyF && game.user.isGM && D.layer === "system") {
       const actor = game.actors.get(D.sysId);
@@ -977,6 +1087,25 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
           if (nm) await b.update({ name: nm });
         } else if (bodyF === "starGroup") {
           await b.update({ "system.starGroup": Math.max(0, Math.min(2, Number(ev.target.value) || 0)) });
+          holoWake();
+        } else if (bodyF === "starSize") {
+          await b.update({ "system.starSize": normalizeStarSize(ev.target.value) });
+          holoWake();
+        } else if (bodyF === "starColorPreset") {
+          const val = String(ev.target.value || "");
+          await b.update(val
+            ? { "system.starColorPreset": val, "system.starCustomColor": "" }
+            : { "system.starColorPreset": "" });
+          holoWake();
+        } else if (bodyF === "starCustomColor") {
+          const hex = normalizeStarHex(ev.target.value);
+          if (hex) {
+            await b.update({ "system.starCustomColor": hex, "system.starColorPreset": "" });
+            holoWake();
+          }
+        } else if (bodyF === "starClass") {
+          await b.update({ "system.starClass": ev.target.value });
+          holoWake();
         } else if (bodyF === "sectorModel") {
           await b.update({ "flags.warhammer-dbc.sectorModel": ev.target.value });
         } else if (ev.target.type === "checkbox") {
@@ -998,8 +1127,27 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
           const nm = String(ev.target.value || "").trim();
           if (nm) await a.update({ name: nm });
         } else if (sf === "starClass") {
-          const star = a.items?.find(i => i.type === "celestialBody" && i.system?.bodyType === "star");
-          if (star) await star.update({ "system.starClass": ev.target.value });
+          const star = findPrimaryStar(a);
+          if (star) { await star.update({ "system.starClass": ev.target.value }); holoWake(); }
+        } else if (sf === "starSize") {
+          const star = findPrimaryStar(a);
+          if (star) { await star.update({ "system.starSize": normalizeStarSize(ev.target.value) }); holoWake(); }
+        } else if (sf === "starColorPreset") {
+          const star = findPrimaryStar(a);
+          const val = String(ev.target.value || "");
+          if (star) {
+            await star.update(val
+              ? { "system.starColorPreset": val, "system.starCustomColor": "" }
+              : { "system.starColorPreset": "" });
+            holoWake();
+          }
+        } else if (sf === "starCustomColor") {
+          const star = findPrimaryStar(a);
+          const hex = normalizeStarHex(ev.target.value);
+          if (star && hex) {
+            await star.update({ "system.starCustomColor": hex, "system.starColorPreset": "" });
+            holoWake();
+          }
         } else if (sf === "discovered") {
           const L = CONST.DOCUMENT_OWNERSHIP_LEVELS;
           await a.update({ "ownership.default": ev.target.checked ? L.OBSERVER : L.NONE, "system.discovered": ev.target.checked });
@@ -1117,6 +1265,15 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
       const bEl = ev.target.closest(".sx-lbl-pose")?.querySelector(`[data-lbl-readout="${ev.target.dataset.f}"]`);
       if (bEl) bEl.textContent = `${val}°`;
       holoSetDragPreview({ mode: "label-rot", kind: D.sel.kind, id: D.sel.id, angle: val });
+      return;
+    }
+    if (ev.target.dataset?.bodyF === "starSize" || ev.target.dataset?.sysF === "starSize") {
+      const n = normalizeStarSize(ev.target.value);
+      const fld = ev.target.closest(".sx-fld");
+      const out = fld?.querySelector("[data-star-size-readout]");
+      const clsSel = ev.target.closest(".sx-sys-ed-sel, .ix-body")?.querySelector('[data-body-f="starClass"], [data-sys-f="starClass"]');
+      const cls = clsSel?.value || "yellowDwarf";
+      if (out && n > 0) out.textContent = `${n}/10 · ${starSizeLabel(n, cls)}`;
       return;
     }
     const visF = ev.target.dataset?.visF;

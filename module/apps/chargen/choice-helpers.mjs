@@ -168,9 +168,18 @@ export function computeAeldariBundleForState(S, { arch, sub } = {}) {
         corExprs: [...bundle.corExprs, ...bandOnly.corExprs],
         fateMod: (bundle.fateMod || 0) + (bandOnly.fateMod || 0),
         gpBonus: (bundle.gpBonus || 0) + (bandOnly.gpBonus || 0),
+        scopedGpPools: [...(bundle.scopedGpPools || []), ...(bandOnly.scopedGpPools || [])],
         infBonus: (bundle.infBonus || 0) + (bandOnly.infBonus || 0),
         woundsMod: (bundle.woundsMod || 0) + (bandOnly.woundsMod || 0),
         prBonus: (bundle.prBonus || 0) + (bandOnly.prBonus || 0),
+        bonusXp: (bundle.bonusXp || 0) + (bandOnly.bonusXp || 0),
+        waiveTruebornXp: Boolean(bundle.waiveTruebornXp || bandOnly.waiveTruebornXp),
+        grantSkills: [...(bundle.grantSkills || []), ...(bandOnly.grantSkills || [])],
+        grantTalents: [...(bundle.grantTalents || []), ...(bandOnly.grantTalents || [])],
+        extraOriginGear: [...(bundle.extraOriginGear || []), ...(bandOnly.extraOriginGear || [])],
+        removesTraits: [...(bundle.removesTraits || []), ...(bandOnly.removesTraits || [])],
+        upgradeStartGearQuality: bundle.upgradeStartGearQuality || bandOnly.upgradeStartGearQuality || null,
+        upgradeStartWeaponsQuality: bundle.upgradeStartWeaponsQuality || bandOnly.upgradeStartWeaponsQuality || null,
         originTraits: [...bundle.originTraits, ...bandOnly.originTraits],
         summaryLines: [...bundle.summaryLines, ...bandOnly.summaryLines]
       };
@@ -285,8 +294,22 @@ export function computeStepBlocker(app, step) {
       }
     }
   }
-  if (key === "aptitudes" && (S.aptitudes?.length || 0) < APT_MAX) return `Выберите склонности (${S.aptitudes?.length || 0}/${APT_MAX})`;
-  if (key === "gear" && app._gpSpent() > app._gpBudget()) return `Очки Снаряжения превышены (${app._gpSpent()}/${app._gpBudget()})`;
+  if (key === "aptitudes") {
+    if ((S.aptitudes?.length || 0) < APT_MAX) return `Выберите склонности (${S.aptitudes?.length || 0}/${APT_MAX})`;
+    if (S.subKey === "eldanar") {
+      const fc = Array.isArray(S.eldanarFriendlyChars) ? S.eldanarFriendlyChars.filter(Boolean).length : 0;
+      const fs = Array.isArray(S.eldanarFriendlySkills) ? S.eldanarFriendlySkills.filter(Boolean).length : 0;
+      if (fc < 3) return `Эльданар: выберите 3 дружественные характеристики (${fc}/3)`;
+      if (fs < 6) return `Эльданар: выберите 6 дружественных навыков (${fs}/6)`;
+    }
+  }
+  if (key === "gear") {
+    if (app._gpSpent() > app._gpBudget()) return `Очки Снаряжения превышены (${app._gpSpent()}/${app._gpBudget()})`;
+    const scopedOverspend = app._scopedGpOverspent?.();
+    if (scopedOverspend) return scopedOverspend;
+    const upgradeOverspend = app._upgradesOverspent?.();
+    if (upgradeOverspend) return upgradeOverspend;
+  }
   return "";
 }
 

@@ -32,6 +32,7 @@ uniform vec3 uMoodB;
 uniform vec3 uStarPos;
 uniform vec3 uStarCol;
 uniform float uStarIsBH;
+uniform float uStarScale;
 
 float hash21(vec2 p) {
   p = fract(p * vec2(234.34, 435.345));
@@ -70,21 +71,35 @@ void main() {
   vec3 rd = normalize(uCamFwd + uCamRight * (ndc.x * uAspect * uTanHalfY) + uCamUp * (ndc.y * uTanHalfY));
   vec3 ro = uCamEye;
 
-  // Гравитационное линзирование вокруг Чёрной Дыры (искривление туманности + кольцо Эйнштейна при вращении камеры!)
+  // Гравитационное линзирование вокруг Чёрной/Красной Дыры и исходящий ореол Белой Дыры
   vec3 toS = uStarPos - ro;
   float projS = max(0.0, dot(toS, rd));
   vec3 perpVec = (ro + rd * projS) - uStarPos;
   float perpS = length(perpVec);
   vec3 skyRd = rd;
+  float sSc = clamp(uStarScale > 0.05 ? uStarScale : 1.0, 0.45, 2.25);
   float einsteinRing = 0.0;
+  vec3 ringTint = mix(uStarCol, vec3(1.0, 0.94, 0.86), 0.45);
   if (uStarIsBH > 0.5 && projS > 1.0) {
-    float rE = 62.0;
-    float defl = (rE * rE) / (perpS * perpS + 620.0);
-    vec3 bendDir = perpVec / max(perpS, 0.001);
-    skyRd = normalize(rd - bendDir * clamp(defl * 0.46, 0.0, 0.62));
-    float e1 = (perpS - 46.0) / 8.5;
-    float e2 = (perpS - 66.0) / 14.0;
-    einsteinRing = exp(-(e1 * e1)) * 0.44 + exp(-(e2 * e2)) * 0.16;
+    if (uStarIsBH > 1.5 && uStarIsBH < 2.5) {
+      // Белая дыра (uStarIsBH == 2.0): яркий исходящий световой импульс и расходящиеся кольца
+      float wR = (48.0 + fract(uTime * 0.22) * 140.0) * sSc;
+      float w1 = (perpS - wR) / (11.0 * sSc);
+      float w2 = (perpS - (48.0 + fract(uTime * 0.22 + 0.5) * 140.0) * sSc) / (13.0 * sSc);
+      einsteinRing = exp(-(w1 * w1)) * 0.32 + exp(-(w2 * w2)) * 0.22 + exp(-perpS / (54.0 * sSc)) * 0.28;
+      ringTint = mix(uStarCol, vec3(0.95, 0.99, 1.0), 0.38);
+    } else {
+      // Чёрная дыра (1.0) или Красная дыра Гадекса (3.0)
+      float isRedHole = step(2.5, uStarIsBH);
+      float rE = mix(62.0, 70.0, isRedHole) * sSc;
+      float defl = (rE * rE) / (perpS * perpS + 620.0 * sSc * sSc);
+      vec3 bendDir = perpVec / max(perpS, 0.001);
+      skyRd = normalize(rd - bendDir * clamp(defl * mix(0.46, 0.54, isRedHole), 0.0, 0.65));
+      float e1 = (perpS - 46.0 * sSc) / (8.5 * sSc);
+      float e2 = (perpS - 66.0 * sSc) / (14.0 * sSc);
+      einsteinRing = exp(-(e1 * e1)) * mix(0.44, 0.56, isRedHole) + exp(-(e2 * e2)) * mix(0.16, 0.24, isRedHole);
+      if (isRedHole > 0.5) ringTint = mix(uStarCol, vec3(1.0, 0.72, 0.62), 0.16);
+    }
   }
 
   // Плавная 3D-туманность без полярных лучей внизу экрана + мягкий зодиакальный свет
@@ -111,10 +126,10 @@ void main() {
     }
   }
 
-  // Чёткая компактная корона центральной звезды + фотонное кольцо Эйнштейна у чёрной дыры
-  float glowFar = exp(-perpS / 120.0) * (uStarIsBH > 0.5 ? 0.05 : 0.06);
-  float glowMid = exp(-perpS / 38.0) * (uStarIsBH > 0.5 ? 0.12 : 0.14);
-  col += uStarCol * (glowFar + glowMid) + mix(uStarCol, vec3(1.0, 0.94, 0.82), 0.55) * einsteinRing;
+  // Чёткая компактная корона центральной звезды + фотонное кольцо Эйнштейна / импульс Белой и Красной Дыры
+  float glowFar = exp(-perpS / (120.0 * sSc)) * (uStarIsBH > 1.5 && uStarIsBH < 2.5 ? 0.12 : (uStarIsBH > 0.5 ? 0.05 : 0.06));
+  float glowMid = exp(-perpS / (38.0 * sSc)) * (uStarIsBH > 1.5 && uStarIsBH < 2.5 ? 0.24 : (uStarIsBH > 0.5 ? 0.12 : 0.14));
+  col += uStarCol * (glowFar + glowMid) + ringTint * einsteinRing;
 
   // Деликатная виньетка по краям экрана
   float vig = 1.0 - smoothstep(0.45, 1.12, length((vUv - 0.5) * vec2(1.18, 1.06))) * 0.36;
@@ -134,6 +149,7 @@ uniform float uDpr;
 uniform vec3 uCamEye;
 uniform vec3 uStarPos;
 uniform float uStarIsBH;
+uniform float uStarScale;
 
 out float vKind;
 out float vTint;
@@ -141,7 +157,19 @@ out float vTwinkle;
 
 void main() {
   vec3 pos;
-  if (aPosSize.w < 0.0) {
+  float sz = abs(aPosSize.w);
+  float sSc = clamp(uStarScale > 0.05 ? uStarScale : 1.0, 0.45, 2.25);
+  if (aPosSize.w < -50.0) {
+    // Выброшенные из Красной Дыры (Гадекса) светящиеся искры и обломки, летящие наружу по спирали
+    vKind = 2.0;
+    sz = abs(aPosSize.w) - 100.0;
+    float fracR = fract(aPosSize.x + uTime * aMeta.x);
+    float r = 56.0 * sSc + fracR * (460.0 * (0.75 + 0.25 * sSc));
+    float ang = aPosSize.y + r * 0.0042;
+    pos = vec3(aMeta.y + cos(ang) * r, aPosSize.z * (0.35 + fracR * 1.15), aMeta.z + sin(ang) * r);
+    vTint = fract(aPosSize.y * 5.31 + aPosSize.x * 11.7);
+    vTwinkle = smoothstep(0.0, 0.12, fracR) * (1.0 - smoothstep(0.68, 1.0, fracR));
+  } else if (aPosSize.w < 0.0) {
     vKind = 1.0;
     float r = aPosSize.x;
     float ang = aPosSize.y + uTime * aMeta.x;
@@ -151,8 +179,8 @@ void main() {
   } else {
     vKind = 0.0;
     pos = aPosSize.xyz;
-    // Гравитационное смещение фоновых звёзд позади Чёрной Дыры
-    if (uStarIsBH > 0.5) {
+    // Гравитационное смещение фоновых звёзд позади Чёрной/Красной Дыры
+    if (uStarIsBH > 0.5 && abs(uStarIsBH - 2.0) > 0.4) {
       vec3 toStar = pos - uCamEye;
       float starDist = length(toStar);
       vec3 rd = toStar / max(starDist, 0.001);
@@ -161,9 +189,9 @@ void main() {
       if (bhProj > 20.0 && bhProj < starDist) {
         vec3 perp = (uCamEye + rd * bhProj) - uStarPos;
         float d = length(perp);
-        if (d > 1.0 && d < 260.0) {
-          float push = (5400.0 / (d * d + 900.0)) * (starDist / max(bhProj, 40.0));
-          pos += (perp / d) * clamp(push, 0.0, 260.0);
+        if (d > 1.0 && d < 260.0 * sSc) {
+          float push = ((5400.0 * sSc * sSc) / (d * d + 900.0 * sSc * sSc)) * (starDist / max(bhProj, 40.0));
+          pos += (perp / d) * clamp(push, 0.0, 260.0 * sSc);
         }
       }
     }
@@ -172,8 +200,11 @@ void main() {
   }
   vec4 clip = uViewProj * vec4(pos, 1.0);
   gl_Position = clip;
-  float sz = abs(aPosSize.w);
-  float pt = (vKind > 0.5) ? clamp((sz * 1350.0 / max(clip.w, 60.0)) * uDpr, 1.3 * uDpr, 5.2 * uDpr) : (sz * uDpr);
+  float pt = (vKind > 1.5)
+    ? clamp((sz * 1650.0 / max(clip.w, 60.0)) * uDpr, 1.8 * uDpr, 6.4 * uDpr)
+    : (vKind > 0.5)
+      ? clamp((sz * 1350.0 / max(clip.w, 60.0)) * uDpr, 1.3 * uDpr, 5.2 * uDpr)
+      : (sz * uDpr);
   gl_PointSize = pt;
 }
 `;
@@ -183,13 +214,19 @@ precision highp float;
 in float vKind;
 in float vTint;
 in float vTwinkle;
+uniform vec3 uStarCol;
 out vec4 outColor;
 
 void main() {
   vec2 c = gl_PointCoord * 2.0 - 1.0;
   float r2 = dot(c, c);
   if (r2 > 1.0) discard;
-  if (vKind > 0.5) {
+  if (vKind > 1.5) {
+    // Выброшенные из Красной Дыры искры и тлеющие обломки
+    float g = exp(-r2 * 4.2) * vTwinkle;
+    vec3 ejectCol = mix(uStarCol, mix(uStarCol, vec3(1.0, 0.90, 0.68), 0.52), vTint);
+    outColor = vec4(ejectCol * 1.45, clamp(g * 0.92, 0.0, 1.0));
+  } else if (vKind > 0.5) {
     // 3D освещённый астероид (каменный/рудный/ледяной оттенок)
     float body = 1.0 - smoothstep(0.35, 1.0, r2);
     float shade = clamp(0.55 + c.x * 0.35 - c.y * 0.35, 0.2, 1.15);
@@ -307,10 +344,92 @@ void main() {
   vec3 seedVec = vec3(fract(uSeed * 0.013) * 19.0, fract(uSeed * 0.029) * 23.0, fract(uSeed * 0.047) * 17.0);
   float dist2d = length(vLocal);
 
-  // ── 11. Чёрная дыра (сингалярность класса Гаргантюа: тень горизонта, фотонное кольцо, линзированные арки, холодно-лиловый аккреционный диск) ──
+  // ── 11. Сингулярности: 0 = Чёрная дыра, 1 = Белая дыра, 2 = Красная дыра (Гадекс) ──
   if (uKind == 11) {
     vec3 ringN = normalize(vec3(0.14, 0.92, 0.36));
     float denom = dot(rd, ringN);
+
+    if (uVariant == 1) {
+      // Белая дыра: ослепительная антисингулярность с исходящими ударными кольцами, диском выброса и лучами
+      float core = 1.0 - smoothstep(0.42, 0.58, dist2d);
+      float burst = exp(-dist2d * 1.9) * 1.45;
+      float w1 = exp(-pow((dist2d - (0.64 + fract(uTime * 0.30) * 1.55)) * 9.5, 2.0)) * 0.80;
+      float w2 = exp(-pow((dist2d - (0.64 + fract(uTime * 0.30 + 0.5) * 1.55)) * 9.5, 2.0)) * 0.62;
+      float rayAng = atan(vLocal.y, vLocal.x);
+      float rays = pow(max(0.0, 0.5 + 0.5 * sin(rayAng * 8.0 + uTime * 0.55)), 4.0) * exp(-dist2d * 1.15) * 0.92;
+      float jet = exp(-abs(vLocal.x) * 15.0) * smoothstep(0.32, 0.92, abs(vLocal.y)) * exp(-abs(vLocal.y) * 0.72) * 1.05;
+      vec3 dCol = vec3(0.0);
+      float dA = 0.0;
+      if (abs(denom) > 0.002) {
+        float tR = -dot(ro, ringN) / denom;
+        if (tR > 0.0) {
+          vec3 rp = ro + rd * tR;
+          float rr = length(rp);
+          if (rr > 0.54 && rr < 2.45) {
+            float ang = atan(rp.z, rp.x) - uTime * 0.95 - (1.8 / (rr + 0.18));
+            float band = fbm3(vec3(cos(ang) * rr * 2.4, sin(ang) * rr * 2.4, rr * 4.2 - uTime * 0.72));
+            float env = smoothstep(0.54, 0.72, rr) * (1.0 - smoothstep(1.55, 2.45, rr));
+            dCol = mix(uColB, uColA, smoothstep(0.24, 0.84, band)) * (1.28 + band * 0.75);
+            dA = clamp(env * (0.38 + band * 0.48), 0.0, 0.90);
+          }
+        }
+      }
+      vec3 glow = mix(uAtmoCol, vec3(1.0, 0.98, 0.94), 0.36) * (burst + w1 + w2 + rays + jet);
+      vec3 col = glow + dCol * dA;
+      col = mix(col, vec3(1.0, 0.99, 0.95) * 1.75, core);
+      float outA = clamp(max(core, max(dA, (burst + w1 + w2 + rays + jet) * 0.72)), 0.0, 1.0);
+      if (outA < 0.008) discard;
+      outColor = vec4(aces(col), outA);
+      return;
+    }
+
+    if (uVariant == 2) {
+      // Красная дыра (Аномалия Гадекса): багровый рваный разлом, спираль варп-пламени и искры выброса
+      float wob = (ridged3(vec3(vLocal * 4.4, uTime * 0.38 + uSeed)) - 0.5) * 0.12;
+      float dTear = dist2d + wob;
+      float bhMask = 1.0 - smoothstep(0.42, 0.50, dTear);
+      float pd = (dTear - 0.505) * 14.0;
+      float riftRim = exp(-(pd * pd)) * 2.7 + exp(-max(0.0, dTear - 0.48) * 2.4) * 0.72;
+      float lensBand = abs(dTear - 0.68);
+      float lensVert = smoothstep(0.10, 0.64, abs(vLocal.y) / max(0.01, dist2d));
+      float lensFil = 0.65 + 0.35 * ridged3(vec3(vLocal * 4.6, uTime * 0.42 + uSeed));
+      float lensArc = exp(-lensBand * lensBand * 44.0) * lensVert * lensFil * 1.65;
+
+      vec3 dCol = vec3(0.0);
+      float dA = 0.0;
+      float frontW = 0.0;
+      if (abs(denom) > 0.002) {
+        float tR = -dot(ro, ringN) / denom;
+        if (tR > 0.0) {
+          vec3 rp = ro + rd * tR;
+          float rr = length(rp);
+          if (rr > 0.52 && rr < 2.55) {
+            float ang = atan(rp.z, rp.x) - uTime * 0.90 + (2.8 / (rr + 0.16));
+            float band = ridged3(vec3(cos(ang) * rr * 2.5, sin(ang) * rr * 2.5, rr * 4.6 - uTime * 0.58));
+            float streaks = smoothstep(0.24, 0.86, sin(rr * 22.0 + uTime * 2.1 + band * 5.0) * 0.5 + 0.5);
+            float env = smoothstep(0.52, 0.70, rr) * (1.0 - smoothstep(1.62, 2.55, rr));
+            vec3 diskBase = mix(uColB, uColA, clamp(band * 0.78 + streaks * 0.42, 0.0, 1.0));
+            vec3 riftHot = mix(uColA, vec3(1.0, 0.94, 0.86), 0.36);
+            dCol = (diskBase + riftHot * smoothstep(0.75, 0.96, band) * 0.95) * (1.35 + streaks * 0.75);
+            dA = clamp(env * (0.44 + band * 0.42 + streaks * 0.22), 0.0, 0.96);
+            frontW = smoothstep(-0.14, 0.14, rp.z);
+          }
+        }
+      }
+      float visDiskA = dA * (1.0 - bhMask * (1.0 - frontW));
+      float veins = pow(max(1e-4, ridged3(vec3(vLocal * 6.8, uTime * 0.44 + uSeed))), 3.8) * bhMask;
+      vec3 coreCol = uColB * 0.06 + uColA * veins * 1.15;
+      vec3 premul = coreCol * bhMask * (1.0 - visDiskA) + dCol * visDiskA;
+      vec3 glow = mix(uColA, mix(uAtmoCol, vec3(1.0, 0.92, 0.84), 0.35), 0.40) * riftRim + mix(uColB, uColA, lensFil) * lensArc;
+      premul += glow * (1.0 - 0.30 * visDiskA);
+      float glowA = clamp(riftRim * 0.66 + lensArc * 0.74, 0.0, 1.0);
+      float outA = clamp(max(visDiskA + bhMask * (1.0 - visDiskA), glowA), 0.0, 1.0);
+      vec3 finalCol = premul / max(outA, 0.02);
+      if (outA < 0.008) discard;
+      outColor = vec4(aces(finalCol), outA);
+      return;
+    }
+
     float bhMask = 1.0 - smoothstep(0.43, 0.49, dist2d);
     float pd = (dist2d - 0.495) * 18.0;
     float photon = exp(-(pd * pd)) * 2.4;
@@ -532,16 +651,38 @@ void main() {
     float ay = exp(-abs(vLocal.x) * 28.0) * exp(-abs(vLocal.y) * 1.6);
     float flare = (ax + ay) * 0.46;
     float jet = 0.0;
-    if (uIsPulsar == 1) {
+    if (uIsPulsar == 1 || uVariant == 4) {
       float ja = uTime * 0.45 + uSeed;
       vec2 jDir = vec2(cos(ja), sin(ja));
       float along = abs(dot(vLocal, jDir));
       float perp = abs(dot(vLocal, vec2(-jDir.y, jDir.x)));
       float coneW = 0.06 + along * 0.10;
       jet = exp(-(perp * perp) / (coneW * coneW)) * smoothstep(0.55, 1.05, along) * (1.0 - smoothstep(1.8, 2.55, along)) * 1.25;
+      if (uVariant == 4) {
+        // Магнетар: дуги силовых линий магнитного диполя
+        float arcR = abs(length(vec2(abs(perp) - 0.56, along * 0.72)) - 0.74);
+        jet += exp(-arcR * 18.0) * smoothstep(0.75, 0.92, dist2d) * 0.85;
+      }
     }
-    haloCol = mix(uAtmoCol, vec3(1.0, 0.96, 0.88), 0.32) * (corona * rays + flare) + vec3(0.62, 0.88, 1.0) * jet;
-    haloA = clamp(corona * 0.72 + flare * 0.70 + jet * 0.85, 0.0, 0.92);
+    vec3 corTint = mix(uAtmoCol, vec3(1.0, 0.96, 0.88), 0.32);
+    if (uVariant == 3) {
+      // Тёмная звезда: резкая корона полного солнечного затмения
+      float eclRing = exp(-pow((dist2d - limbR - 0.03) * 20.0, 2.0)) * 1.85;
+      float stream = pow(max(0.0, 0.5 + 0.5 * sin(atan(vLocal.y, vLocal.x) * 6.0 + uTime * 0.22)), 2.0) * exp(-max(0.0, dist2d - limbR) * 3.0);
+      corona = eclRing + stream * 0.55;
+      flare *= 0.35;
+      corTint = mix(uAtmoCol, vec3(0.94, 0.96, 1.0), 0.45);
+    } else if (uVariant == 5) {
+      float ph = atan(vLocal.y, vLocal.x) * 2.0 + dist2d * 3.2 - uTime * 0.9;
+      corTint = 0.55 + 0.45 * cos(ph + vec3(0.0, 2.094, 4.188));
+    } else if (uVariant == 6) {
+      // Вольф-Райе: внешняя оболочка сброшенного звёздного ветра
+      float shell = exp(-pow((dist2d - 1.38) * 8.5, 2.0)) * (0.68 + 0.32 * fbm3(vec3(vLocal * 4.2, uTime * 0.32)));
+      haloCol += mix(uAtmoCol, vec3(0.96, 0.36, 0.82), 0.38) * shell * 1.15;
+      haloA = max(haloA, clamp(shell * 0.75, 0.0, 0.85));
+    }
+    haloCol += corTint * (corona * rays + flare) + mix(uAtmoCol, vec3(0.84, 0.94, 1.0), 0.40) * jet;
+    haloA = max(haloA, clamp(corona * 0.72 + flare * 0.70 + jet * 0.85, 0.0, 0.92));
   } else {
     float atmGlow = exp(-max(0.0, dist2d - limbR) * 7.2) * (0.34 + uHighlight * 0.26);
     haloCol = uAtmoCol * atmGlow * 1.08;
@@ -568,11 +709,23 @@ void main() {
       float pore = smoothstep(0.18, 0.52, macroC * 0.55 + fineC * 0.45);
       float limb = pow(max(1e-4, ndv), 0.62);
       float chromo = pow(max(1e-4, 1.0 - ndv), 3.6);
-      vec3 coolPore = uColB * 0.42;
-      vec3 hotCell = uColA * 1.15;
-      vec3 sc = mix(coolPore, hotCell, clamp(pore * 0.72 + cellR * 0.36, 0.0, 1.0));
-      sc = mix(sc, vec3(1.0, 0.96, 0.84), smoothstep(0.76, 0.98, fineC * 0.50 + cellR * 0.62));
-      sphereCol = sc * (0.48 + 1.08 * limb) + uAtmoCol * (chromo * 0.85);
+      if (uVariant == 3) {
+        float cracks = pow(max(1e-4, ridged3(P * 5.6 + seedVec * 0.7)), 4.2);
+        vec3 darkCrust = vec3(0.022, 0.024, 0.042) + uColB * macroC * 0.14;
+        sphereCol = darkCrust + uColA * cracks * 1.85 + mix(uAtmoCol, vec3(0.94, 0.96, 1.0), 0.45) * pow(max(1e-4, 1.0 - ndv), 2.3) * 1.80;
+      } else if (uVariant == 5) {
+        float ph = (P.x * 2.4 + P.y * 3.1 + macroC * 2.8) - uTime * 0.7;
+        vec3 spCol = 0.55 + 0.45 * cos(ph + vec3(0.0, 2.094, 4.188));
+        vec3 sc = mix(spCol, vec3(1.0, 0.99, 0.97), smoothstep(0.74, 0.98, fineC * 0.50 + cellR * 0.62));
+        sphereCol = sc * (0.58 + 0.98 * limb) + spCol * (chromo * 1.15);
+      } else {
+        vec3 coolPore = uColB * 0.42;
+        vec3 hotCell = uColA * 1.15;
+        vec3 sc = mix(coolPore, hotCell, clamp(pore * 0.72 + cellR * 0.36, 0.0, 1.0));
+        vec3 hotCore = mix(uColA, vec3(1.0, 0.99, 0.96), 0.72);
+        sc = mix(sc, hotCore, smoothstep(0.76, 0.98, fineC * 0.50 + cellR * 0.62));
+        sphereCol = sc * (0.48 + 1.08 * limb) + uAtmoCol * (chromo * 0.85);
+      }
     } else {
       float e = 0.032;
       float f0 = fbm3(P * 3.2 + seedVec);
@@ -701,13 +854,220 @@ export function linkProg(gl, vsSrc, fsSrc, uniforms) {
   return { prog, u };
 }
 
+// ── Крупные пространственные зоны в плоскости эклиптики (радиация, туманности, пыль, варп-марево, ионные бури) ──
+export const ZONE_VS = `#version 300 es
+precision highp float;
+
+layout(location = 0) in vec2 aCorner;
+
+uniform mat4 uViewProj;
+uniform vec2 uQuadCenter;
+uniform vec2 uQuadHalf;
+uniform float uYOff;
+
+out vec2 vWorldXZ;
+
+void main() {
+  vec2 xz = uQuadCenter + aCorner * uQuadHalf;
+  vWorldXZ = xz;
+  gl_Position = uViewProj * vec4(xz.x, uYOff, xz.y, 1.0);
+}
+`;
+
+export const ZONE_FS = `#version 300 es
+precision highp float;
+
+in vec2 vWorldXZ;
+out vec4 outColor;
+
+uniform float uTime;
+uniform int uZoneKind;      // 0:radiationZone, 1:nebula, 2:dustCloud, 3:warpMiasma, 4:ionStorm
+uniform int uShape;         // 0:cloud, 1:belt, 2:arc
+uniform vec4 uShapeA;       // cloud: (cx, cz, rx, rz); belt/arc: (rIn, rOut, aStartRad, aSpanRad)
+uniform float uRotRad;
+uniform float uSeed;
+uniform float uDensity;
+uniform float uIntensity;   // 1..3
+uniform float uHighlight;   // 0..1 (выделение/наведение)
+uniform float uOpacity;     // 1.0 (0.55 для скрытых зон ГМа)
+uniform vec3 uColA;
+uniform vec3 uColB;
+uniform vec3 uRimCol;
+uniform vec2 uStarXZ;
+
+const float TWO_PI = 6.2831853;
+
+float hash21(vec2 p) {
+  p = fract(p * vec2(234.34, 435.345));
+  p += dot(p, p + 34.23);
+  return fract(p.x * p.y);
+}
+
+float noise2(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+    mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+
+float fbm2(vec2 p) {
+  float v = 0.0, a = 0.54;
+  mat2 r = mat2(0.80, -0.60, 0.60, 0.80);
+  for (int i = 0; i < 3; i++) {
+    v += a * noise2(p);
+    p = r * p * 2.05 + vec2(17.3, 31.7);
+    a *= 0.48;
+  }
+  return v;
+}
+
+float ridged2(vec2 p) {
+  float v = 0.0, a = 0.56;
+  mat2 r = mat2(0.80, -0.60, 0.60, 0.80);
+  for (int i = 0; i < 2; i++) {
+    float n = 1.0 - abs(noise2(p) * 2.0 - 1.0);
+    v += a * n * n;
+    p = r * p * 2.12 + vec2(9.1, 21.4);
+    a *= 0.48;
+  }
+  return v;
+}
+
+vec3 aces(vec3 x) {
+  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+
+void main() {
+  vec2 p = vWorldXZ;
+  vec2 seedOff = vec2(fract(uSeed * 0.017) * 43.0, fract(uSeed * 0.031) * 57.0);
+
+  // Органическая модуляция краёв
+  float edgeNoise = fbm2(p * 0.0105 + seedOff + vec2(uTime * 0.018, -uTime * 0.014));
+  float mask = 0.0;
+  float edgeDist = 1.0;
+
+  if (uShape == 0) {
+    vec2 d = p - uShapeA.xy;
+    float c = cos(-uRotRad), s = sin(-uRotRad);
+    vec2 loc = vec2(d.x * c - d.y * s, d.x * s + d.y * c);
+    vec2 nrm = loc / max(vec2(24.0), uShapeA.zw);
+    float rEll = length(nrm) + (edgeNoise - 0.5) * 0.34;
+    mask = 1.0 - smoothstep(0.62, 1.04, rEll);
+    edgeDist = abs(rEll - 0.96);
+  } else {
+    float r = length(p);
+    float rIn = uShapeA.x;
+    float rOut = max(rIn + 24.0, uShapeA.y);
+    float halfW = (rOut - rIn) * 0.5;
+    float wob = (edgeNoise - 0.5) * min(38.0, halfW * 0.42);
+    float rW = r + wob;
+    float feather = max(14.0, min(42.0, halfW * 0.36));
+    float radMask = smoothstep(rIn - feather * 0.35, rIn + feather, rW)
+      * (1.0 - smoothstep(rOut - feather, rOut + feather * 0.35, rW));
+    float radEdge = min(abs(rW - rIn), abs(rW - rOut)) / max(18.0, halfW);
+    if (uShape == 2) {
+      float ang = mod(atan(p.y, p.x), TWO_PI);
+      float aStart = mod(uShapeA.z, TWO_PI);
+      float span = clamp(uShapeA.w, 0.25, TWO_PI - 0.05);
+      float rel = mod(ang - aStart, TWO_PI);
+      float angWob = (edgeNoise - 0.5) * 0.14;
+      float relW = rel + angWob;
+      float tip = min(0.26, span * 0.22);
+      float angMask = smoothstep(-0.04, tip, relW) * (1.0 - smoothstep(span - tip, span + 0.04, relW));
+      mask = radMask * angMask;
+      float angEdge = min(abs(relW), abs(relW - span));
+      edgeDist = min(radEdge, angEdge * 1.4);
+    } else {
+      mask = radMask;
+      edgeDist = radEdge;
+    }
+  }
+
+  if (mask < 0.004 && uHighlight < 0.02) discard;
+
+  // Подсветка края, обращённого к центральной звезде
+  vec2 toStar = uStarXZ - p;
+  float starDist = max(40.0, length(toStar));
+  float starLit = clamp(240.0 / (starDist + 120.0), 0.22, 1.0);
+
+  vec2 uv1 = p * 0.0115 + seedOff;
+  vec2 uv2 = p * 0.024 - seedOff * 0.6;
+  float n1 = fbm2(uv1 + vec2(uTime * 0.032, -uTime * 0.022));
+  float n2 = fbm2(uv2 + vec2(n1 * 1.4, -n1 * 1.1) + vec2(-uTime * 0.026, uTime * 0.020));
+  float rdg = ridged2(p * 0.020 + seedOff * 0.8 + vec2(n1 * 1.2, uTime * 0.04));
+
+  vec3 col = mix(uColB, uColA, clamp(n1 * 0.65 + n2 * 0.35, 0.0, 1.0));
+  float alpha = 0.0;
+  float tierBoost = 0.72 + uIntensity * 0.16;
+
+  if (uZoneKind == 0) {
+    // 0. Радиационная зона: пульсирующие волны Черенкова + ионизированные искры
+    float wave = 0.5 + 0.5 * sin(starDist * 0.085 - uTime * 2.1 + n1 * 4.5);
+    float pulse = pow(wave, 2.6);
+    float sparks = smoothstep(0.84, 0.97, noise2(p * 0.095 + vec2(uTime * 0.25, -uTime * 0.18) + seedOff));
+    col = mix(uColB, uColA, clamp(n2 * 0.7 + pulse * 0.45, 0.0, 1.0)) * (0.75 + pulse * 0.75)
+      + uRimCol * (pulse * 0.55 + sparks * 1.85);
+    alpha = mask * (0.14 + n1 * 0.22 + pulse * 0.24 + sparks * 0.42);
+  } else if (uZoneKind == 1) {
+    // 1. Внутренняя туманность: сочные газовые волокна и ионизированные сгустки
+    float fil = smoothstep(0.24, 0.84, n1 * 0.52 + n2 * 0.48);
+    float wisps = pow(clamp(rdg, 0.0, 1.0), 1.9);
+    col = mix(uColB * 0.85, uColA * 1.15, fil) * (0.65 + starLit * 0.55)
+      + uRimCol * wisps * (0.42 + starLit * 0.35);
+    alpha = mask * (0.16 + fil * 0.32 + wisps * 0.22);
+  } else if (uZoneKind == 2) {
+    // 2. Пылевое облако: плотная зернистая взвесь с тёплым рассеянием звёздного света
+    float grain = noise2(p * 0.14 + seedOff * 1.7);
+    float clump = smoothstep(0.20, 0.82, n1 * 0.58 + n2 * 0.42);
+    col = mix(uColB * 0.75, uColA * 1.08, clump) * (0.62 + starLit * 0.52)
+      + uRimCol * smoothstep(0.70, 0.96, grain * clump) * 0.65;
+    alpha = mask * (0.20 + clump * 0.38 + grain * 0.08);
+  } else if (uZoneKind == 3) {
+    // 3. Варп-марево: тревожные вьющиеся жилы Имматериума и вспышки разломов
+    float swirl = ridged2(p * 0.022 + vec2(n2 * 2.2 - uTime * 0.06, -n1 * 2.0 + uTime * 0.05) + seedOff);
+    float veins = pow(clamp(swirl, 0.0, 1.0), 2.5);
+    float flicker = 0.82 + 0.18 * sin(uTime * 3.4 + n1 * 7.0);
+    col = mix(uColB * 0.72, uColA * 1.25, n2) * (0.65 + veins * 1.15) * flicker
+      + uRimCol * (veins * 0.95);
+    alpha = mask * (0.18 + n1 * 0.24 + veins * 0.36);
+  } else {
+    // 4. Ионная буря: динамические электрические дуги и штормовые фронты
+    float bolt = pow(clamp(ridged2(p * 0.030 + vec2(uTime * 0.16, -uTime * 0.12) + seedOff), 0.0, 1.0), 3.4);
+    float crackle = smoothstep(0.68, 0.96, bolt) * (0.65 + 0.35 * sin(uTime * 9.0 + n2 * 14.0));
+    col = mix(uColB, uColA, n1) * (0.68 + n2 * 0.45) + uRimCol * (bolt * 0.90 + crackle * 1.9);
+    alpha = mask * (0.14 + n1 * 0.22 + bolt * 0.30 + crackle * 0.45);
+  }
+
+  // Тонкий тактический контур при выделении или наведении
+  if (uHighlight > 0.01) {
+    float rimLine = exp(-edgeDist * 28.0) * uHighlight;
+    col += uRimCol * rimLine * 1.35;
+    alpha = max(alpha, rimLine * 0.55);
+  }
+
+  alpha = clamp(alpha * uDensity * tierBoost * uOpacity, 0.0, 0.78);
+  if (alpha < 0.004) discard;
+  outColor = vec4(aces(col), alpha);
+}
+`;
+
 export function createSystem3DPrograms(gl) {
   return {
     skyProg: linkProg(gl, FULLSCREEN_VS, SKY_FS, [
       "uCamEye", "uCamFwd", "uCamRight", "uCamUp", "uAspect", "uTanHalfY", "uTime", "uSeed",
-      "uBgColor", "uMoodA", "uMoodB", "uStarPos", "uStarCol", "uStarIsBH"
+      "uBgColor", "uMoodA", "uMoodB", "uStarPos", "uStarCol", "uStarIsBH", "uStarScale"
     ]),
-    beltProg: linkProg(gl, BELT_VS, BELT_FS, ["uViewProj", "uTime", "uDpr", "uCamEye", "uStarPos", "uStarIsBH"]),
+    beltProg: linkProg(gl, BELT_VS, BELT_FS, ["uViewProj", "uTime", "uDpr", "uCamEye", "uStarPos", "uStarIsBH", "uStarScale", "uStarCol"]),
+    zoneProg: linkProg(gl, ZONE_VS, ZONE_FS, [
+      "uViewProj", "uQuadCenter", "uQuadHalf", "uYOff",
+      "uTime", "uZoneKind", "uShape", "uShapeA", "uRotRad", "uSeed",
+      "uDensity", "uIntensity", "uHighlight", "uOpacity",
+      "uColA", "uColB", "uRimCol", "uStarXZ"
+    ]),
     bodyProg: linkProg(gl, BODY_VS, BODY_FS, [
       "uViewProj", "uCamRight", "uCamUp", "uCenter", "uWorldRadius", "uQuadScale",
       "uTime", "uKind", "uVariant", "uHasRing", "uShattered", "uIsPulsar", "uSeed", "uHighlight",

@@ -4,7 +4,7 @@
 
 import { TRUE_FAITH_BOOK_NOTES } from "../../../constants/imperial-faith.mjs";
 import { sanitizeSpliceState, spliceResolvedTraits } from "../../../constants/splice-adaptations.mjs";
-import { HALF_ELDAR_UNNATURAL_META } from "../../../apps/chargen/constants.mjs";
+import { HALF_ELDAR_UNNATURAL_META, WRACK_TRAIT_UPGRADES } from "../../../apps/chargen/constants.mjs";
 import { CREATION_ROLL_CHARS } from "../shared.mjs";
 import { filterRemovedTraits } from "./race-legion.mjs";
 
@@ -83,7 +83,7 @@ export async function applyCreationOrigins(sheet, ctx) {
       const srcKey = `${traitSrc}|${traitName}`;
       if (existingBySrc.has(srcKey)) continue;
       existingBySrc.add(srcKey);
-      const roleFx = (isRoleMask && aelBundle.roleMaskObj.id === "light") ? { initMod: 1, speedMod: 1 } : {};
+      const roleFx = {};
       toCreate.push({
         name: traitName,
         type: "trait",
@@ -127,13 +127,41 @@ export async function applyCreationOrigins(sheet, ctx) {
     }], "Пси-Пробуждение M41–M42");
   }
 
-  if (Array.isArray(sub?.removesTraits) && sub.removesTraits.length) {
+  const allRemovedTraits = [
+    ...(Array.isArray(sub?.removesTraits) ? sub.removesTraits : []),
+    ...(Array.isArray(aelBundle?.removesTraits) ? aelBundle.removesTraits : [])
+  ];
+  if (allRemovedTraits.length) {
     const rmIds = actor.items
-      .filter(i => i.type === "trait" && sub.removesTraits.some(rm => String(i.name || "").toLowerCase().startsWith(String(rm).toLowerCase())))
+      .filter(i => i.type === "trait" && allRemovedTraits.some(rm => String(i.name || "").toLowerCase().startsWith(String(rm).toLowerCase())))
       .map(i => i.id);
     if (rmIds.length) {
       await actor.deleteEmbeddedDocuments("Item", rmIds);
       traits = Math.max(0, traits - rmIds.length);
+    }
+  }
+  if (subraceKey === "wrack" && ctx.aeldariOrigin?.wrackTraitUpgrade) {
+    const upg = WRACK_TRAIT_UPGRADES.find(u => u.id === ctx.aeldariOrigin.wrackTraitUpgrade);
+    if (upg) {
+      const rmIds = actor.items
+        .filter(i => i.type === "trait" && upg.aliases.some(a => String(i.name || "").toLowerCase().includes(a.toLowerCase())))
+        .map(i => i.id);
+      if (rmIds.length) {
+        await actor.deleteEmbeddedDocuments("Item", rmIds);
+        traits = Math.max(0, traits - rmIds.length);
+      }
+      const statFx = upg.id === "unnaturalS4"
+        ? { charBonusStat: "s", charBonusValue: 4 }
+        : upg.id === "unnaturalT4"
+          ? { charBonusStat: "t", charBonusValue: 4 }
+          : {};
+      traits += await sheet._createTraitsFromList([{
+        name: `${upg.name} (${upg.value})`,
+        benefit: upg.desc,
+        rating: Number(upg.value) || 4,
+        hasRating: true,
+        effects: statFx
+      }], "Тело Развалины (улучшение за 3 ОС)");
     }
   }
 

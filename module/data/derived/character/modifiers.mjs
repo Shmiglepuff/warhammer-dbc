@@ -547,6 +547,12 @@ export function collectCharacterModifiers(ctx) {
   if (hrAstartes.unAg) {
     traitCharBonus.ag = (traitCharBonus.ag || 0) + hrAstartes.unAg;
   }
+  if (system.harlequinMasque === "twistedPath") {
+    const agUnnat = (Number(chars.ag?.supernatural) || 0)
+      + Math.max(traitCharBonus.ag || 0, Math.max(0, (traitUnnaturalFloor.ag || 0) - (Number(chars.ag?.supernatural) || 0)));
+    const wantFelFloor = Math.floor(agUnnat / 2);
+    if (wantFelFloor > 0) traitUnnaturalFloor.fel = Math.max(traitUnnaturalFloor.fel || 0, wantFelFloor);
+  }
   for (const [k, floorVal] of Object.entries(traitUnnaturalFloor)) {
     if (floorVal > 0) {
       const sup = Math.max(0, Number(chars[k]?.supernatural) || 0);

@@ -2,9 +2,14 @@
 // HTML-рендер слоя звёздной системы, досье небесного тела и дерева тел по зонам.
 
 import {
-  BODY_TYPES, ZONES, STAR_CLASSES, BODY_SIZES, GRAVITY, ATMOSPHERE_PRESENCE,
+  BODY_TYPES, ZONES, STAR_CLASSES, STAR_PROFILES, BODY_SIZES, GRAVITY, ATMOSPHERE_PRESENCE,
   ATMOSPHERE_TYPE, CLIMATE, HABITABILITY, WORLD_CLASSES, WORLD_ENVIRONMENTS, IMP_CATEGORIES
 } from "../../constants/star-system.mjs";
+import { resolveStarAppearance } from "../../constants/star-appearance.mjs";
+import {
+  SYSTEM_ZONE_KINDS, SYSTEM_ZONE_SHAPES, SYSTEM_ZONE_INTENSITIES,
+  resolveZoneColors, systemZoneAnchor, systemZoneSvgPath
+} from "../../constants/system-zones.mjs";
 import { ixFrame, ixSec, ixRow, ixNote, ixBadge } from "../sector-ix.mjs";
 import {
   impVisible, visibleImps, impTooltip, effRes, titheLabel, isLifeWorld, ownerInfo, resourceChips
@@ -61,10 +66,14 @@ function orbitArrowsSvg(cx, cy, r, cls = "") {
 
 function sunHTML(st, extraCls = "") {
   const sc = st?.system.starClass || "yellowDwarf";
-  const col = STAR_TINT[sc] || "#e9c46a", d = STAR_SIZE[sc] || 84;
+  const app = resolveStarAppearance(st || { system: { bodyType: "star", starClass: sc } });
+  const col = app.hasCustomColor ? app.hex : (STAR_TINT[sc] || "#e9c46a");
+  const d = app.hasExplicitSize ? app.diameter2D : (STAR_SIZE[sc] || 84);
+  const fltVal = app.customCssFilter || (STAR_FILTER[sc] && STAR_FILTER[sc] !== "none" ? STAR_FILTER[sc] : "");
   const art = planetSprite(st || { system: { bodyType: "star", starClass: sc } }, true);
-  return `<div class="sv-sun art-sun k-${sc} ${extraCls}" data-body="${st?.id || ""}" data-hn="${esc(st?.name || "Звезда")}" data-ht="${esc(STAR_CLASSES[sc] || "Звезда")}" style="--c:${col};--d0:${d}px">
-    <i class="halo"></i><i class="corona"></i><i class="disk"><img class="sun-img" src="${art}" alt="" draggable="false"/></i></div>`;
+  const szTag = app.hasExplicitSize ? ` · Размер ${app.sizeTier}/10 (${app.sizeLabel})` : "";
+  return `<div class="sv-sun art-sun k-${sc} ${extraCls}" data-body="${st?.id || ""}" data-hn="${esc(st?.name || "Звезда")}" data-ht="${esc((STAR_CLASSES[sc] || "Звезда") + szTag)}" style="--c:${col};--d0:${d}px">
+    <i class="halo"></i><i class="corona"></i><i class="disk"><img class="sun-img" src="${art}" style="${fltVal ? `filter:${fltVal}` : ""}" alt="" draggable="false"/></i></div>`;
 }
 
 function planetHTML(b, size, opts, up = true) {
@@ -111,14 +120,18 @@ export function systemLayerHTML(actor, opts = {}) {
   const isGM = !!opts.isGM;
   const L = layoutSystem(actor, isGM);
   const sel = opts.sel || "";
+  const selZone = opts.selZone || "";
   const ships = opts.ships || [];
   const sig = JSON.stringify([actor.id, L.bodies.map(b => {
     const s = b.system;
-    return [b.id, b.name, s.bodyType, s.starClass, s.starGroup, s.scouted, s.signal, s.allegiance, s.xenosSpecies, s.dynasty, s.worldClass, s.worldEnv, s.climate, s.atmospherePresence, s.atmosphereType, s.habitability, s.exotic, s.bodySize, s.population?.size, s.parentId, s.zone, s.stationType, s.orbitOrder, s.orbitAngle, s.orbitPos, b.flags?.["warhammer-dbc"]?.sectorModel || ""];
-  }), ships.map(x => [x.id, x.body, x.name, x.color]), isGM]);
+    return [b.id, b.name, s.bodyType, s.starClass, s.starColorPreset || "", s.starCustomColor || "", s.starSize || 0, s.starGroup, s.scouted, s.signal, s.allegiance, s.xenosSpecies, s.dynasty, s.worldClass, s.worldEnv, s.climate, s.atmospherePresence, s.atmosphereType, s.habitability, s.exotic, s.bodySize, s.population?.size, s.parentId, s.zone, s.stationType, s.orbitOrder, s.orbitAngle, s.orbitPos, b.flags?.["warhammer-dbc"]?.sectorModel || ""];
+  }), (L.systemZones || []).map(z => [z.id, z.name, z.kind, z.shape, z.palette, z.customColor, z.x, z.z, z.rx, z.rz, z.rot, z.rIn, z.rOut, z.aStart, z.aEnd, z.density, z.intensity, z.hidden]), ships.map(x => [x.id, x.body, x.name, x.color]), isGM, selZone]);
   const g0 = L.groups[0];
-  const sc0 = g0.stars[0]?.system.starClass || "yellowDwarf";
-  const col0 = STAR_TINT[sc0] || "#e9c46a";
+  const st0 = g0.stars[0] || null;
+  const sc0 = st0?.system.starClass || "yellowDwarf";
+  const app0 = resolveStarAppearance(st0 || { system: { bodyType: "star", starClass: sc0 } });
+  const col0 = app0.hasCustomColor ? app0.hex : (STAR_TINT[sc0] || "#e9c46a");
+  const starD0 = app0.hasExplicitSize ? app0.diameter2D : (STAR_SIZE[sc0] || 90);
 
   const r = rng(hashStr(actor.id + "bg"));
   const starPalette = ["#fff8e6", "#d4e6ff", "#f6d8a6", "#bce8dc", "#e8c4c0"];
@@ -162,19 +175,41 @@ export function systemLayerHTML(actor, opts = {}) {
   for (let gy = CY - E; gy <= CY + E; gy += gStep) holoGrid += `<line x1="${CX - E}" y1="${gy}" x2="${CX + E}" y2="${gy}"/>`;
   const mv = L.mandeville;
   const mvDx = mv.x - CX, mvDy = mv.y - CY, mvLen = Math.hypot(mvDx, mvDy) || 1;
-  const mvStartR = Math.max((STAR_SIZE[sc0] || 90) * 0.95 + 32, 118);
+  const mvStartR = Math.max(starD0 * 0.95 + 32, 118);
   const mvX1 = (CX + (mvDx / mvLen) * mvStartR).toFixed(1);
   const mvY1 = (CY + (mvDy / mvLen) * mvStartR).toFixed(1);
+  const sysZoneDefs = [];
+  const sysZoneShapes = (L.systemZones || []).map((z, zi) => {
+    const cols = resolveZoneColors(z);
+    const kCfg = SYSTEM_ZONE_KINDS[z.kind] || SYSTEM_ZONE_KINDS.nebula;
+    const gid = `svsz-${zi}-${hashStr(z.id) % 9999}`;
+    const anc = systemZoneAnchor(z);
+    const ax = (CX + anc.x).toFixed(1), ay = (CY + anc.z).toFixed(1);
+    const fillOp = (0.14 + z.density * 0.24 * (z.hidden ? 0.55 : 1)).toFixed(2);
+    const pathD = systemZoneSvgPath(z, CX, CY, 1, 1);
+    sysZoneDefs.push(`<radialGradient id="${gid}" cx="${ax}" cy="${ay}" r="${Math.max(180, z.shape === "cloud" ? Math.max(z.rx, z.rz) * 1.25 : z.rOut)}" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="${cols.primaryHex}" stop-opacity="${fillOp}"/>
+      <stop offset=".68" stop-color="${cols.secondaryHex}" stop-opacity="${(Number(fillOp) * 0.65).toFixed(2)}"/>
+      <stop offset="1" stop-color="${cols.secondaryHex}" stop-opacity="0.06"/>
+    </radialGradient>`);
+    const isZSel = selZone === z.id;
+    return `<g class="sv-syszone k-${esc(z.kind)} ${isZSel ? "sel" : ""} ${z.hidden ? "is-hidden" : ""}" data-syszone="${esc(z.id)}" data-hn="${esc(z.name)}" data-ht="${esc(`${kCfg.label} · Уровень ${z.intensity}`)}">
+      <path class="sv-syszone-fill" d="${pathD}" fill="url(#${gid})" fill-rule="evenodd" stroke="${isZSel ? "#fff4d2" : cols.primaryHex}" stroke-opacity="${isZSel ? "0.95" : "0.52"}" stroke-width="${isZSel ? "2.1" : "1.2"}" stroke-dasharray="${z.hidden ? "4 5" : "7 5"}"/>
+      <text class="sv-syszone-lbl" x="${ax}" y="${ay}" fill="${cols.rimHex}">${esc(`${kCfg.icon} ${z.name}`)}</text>
+    </g>`;
+  }).join("");
   const back = `<svg class="sv-back" viewBox="0 0 ${C} ${C}" width="${C}" height="${C}">
       <defs>
         <radialGradient id="svWarm" cx="${CX}" cy="${CY}" r="${Math.round(L.zoneR.primaryBiosphere[1] * 1.3)}" gradientUnits="userSpaceOnUse">
           <stop offset="0" stop-color="${col0}" stop-opacity=".28"/><stop offset=".18" stop-color="${col0}" stop-opacity=".11"/>
           <stop offset=".45" stop-color="${col0}" stop-opacity=".03"/><stop offset="1" stop-color="${col0}" stop-opacity="0"/></radialGradient>
+        ${sysZoneDefs.join("")}
       </defs>
       <g class="sv-holo-grid">${holoGrid}</g>
       <g class="sv-stars">${stars}</g>
       <circle cx="${CX}" cy="${CY}" r="${Math.round(L.zoneR.primaryBiosphere[1] * 1.45)}" fill="url(#svWarm)"/>
       <circle class="sv-bio" cx="${CX}" cy="${CY}" r="${(bio[0] + bio[1]) / 2}" stroke-width="${bio[1] - bio[0] - 30}"/>
+      <g class="sv-syszones">${sysZoneShapes}</g>
       <g class="sv-astro-far">${outerAstro}</g>
       <g class="sv-zones">${zoneEdges}${zoneLbl}</g>
       <g class="sv-belts">${beltBands}</g>
@@ -307,9 +342,30 @@ export function bodyDossierHTML(b, opts = {}) {
     html: `<div class="ix-art-card"><img src="${objectSprite(b, isGM)}" alt=""/></div>${ixNote("Сенсоры держат слабый отклик. Что это — станет ясно только после разведки.", "call")}${moveHTML(b, opts)}` }] });
   if (isStar(b)) {
     const sc = s.starClass || "yellowDwarf";
-    const starShowcase = `<div class="ix-art-card ix-star-card k-${esc(sc)}" style="--c:${STAR_TINT[sc] || "#e9c46a"}"><img src="${planetSprite(b, isGM)}" alt="${esc(b.name)}"/></div>`;
-    return ixFrame({ ...base, sub: esc(STAR_CLASSES[sc] || "Звезда"), accent: STAR_TINT[sc], acts: [backAct, focusAct], tabs: [{ key: "main", label: "Обзор", icon: "fa-scroll",
-      html: `${starShowcase}${s.orbitalFeatures ? `<div class="sx-desc">${esc(s.orbitalFeatures)}</div>` : ""}${actor.system.starConfig ? ixNote(`Конфигурация: ${esc(actor.system.starConfig)}`) : ""}` }] });
+    const app = resolveStarAppearance(b);
+    const tintCol = app.hasCustomColor ? app.hex : (STAR_TINT[sc] || "#e9c46a");
+    const prof = STAR_PROFILES[sc] || null;
+    const fltVal = app.customCssFilter || (STAR_FILTER[sc] && STAR_FILTER[sc] !== "none" ? STAR_FILTER[sc] : "");
+    const flt = fltVal ? ` style="filter:${fltVal}"` : "";
+    const starShowcase = `<div class="ix-art-card ix-star-card k-${esc(sc)}" style="--c:${tintCol}"><img src="${planetSprite(b, isGM)}"${flt} alt="${esc(b.name)}"/></div>`;
+    const colorDesc = app.starCustomColor
+      ? `Свой цвет (${app.hex.toUpperCase()})`
+      : app.presetLabel
+        ? `${app.presetLabel} (${app.hex.toUpperCase()})`
+        : "По классу";
+    const metaKvs = ixSec("Параметры светила", `<div class="sv-kvs">
+      ${row("Размер", `${app.sizeTier} / 10 · ${app.sizeLabel}${app.hasExplicitSize ? "" : " (авто)"}`)}
+      ${row("Спектр / цвет", colorDesc)}
+    </div>${isGM ? `<div class="sx-btns" style="margin-top:6px"><button type="button" data-act="sys-star-gen" data-body="${esc(b.id)}"><i class="fa-solid fa-sun"></i>Генератор звезды…</button></div>` : ""}`);
+    const profHtml = prof ? `
+      ${ixSec("Астрофизический профиль", `<div class="sx-star-prof">
+        <div class="sx-star-tag">${esc(prof.tag)}</div>
+        <p>${esc(prof.summary)}</p>
+        <div class="sx-star-rules"><b>Игровые эффекты:</b> ${esc(prof.rules)}</div>
+      </div>`)}` : "";
+    const subTxt = `${STAR_CLASSES[sc] || "Звезда"} · Размер ${app.sizeTier}/10`;
+    return ixFrame({ ...base, sub: esc(subTxt), accent: tintCol, acts: [backAct, focusAct], tabs: [{ key: "main", label: "Обзор", icon: "fa-scroll",
+      html: `${starShowcase}${metaKvs}${profHtml}${s.orbitalFeatures ? `<div class="sx-desc">${esc(s.orbitalFeatures)}</div>` : ""}${actor.system.starConfig ? ixNote(`Конфигурация: ${esc(actor.system.starConfig)}`) : ""}` }] });
   }
   const own = scouted ? ownerInfo(s) : null;
   const imps = isGM ? (s.improvements || []) : visibleImps(s, false);
@@ -427,4 +483,62 @@ export function bodiesListHTML(actor, isGM, sel, sysId = actor.id) {
     out.push(`</details>`);
   }
   return out.join("");
+}
+
+/** Досье крупной пространственной зоны внутри звёздной системы. */
+export function systemZoneDossierHTML(z, opts = {}) {
+  const isGM = !!opts.isGM;
+  const actor = opts.actor;
+  const kCfg = SYSTEM_ZONE_KINDS[z.kind] || SYSTEM_ZONE_KINDS.nebula;
+  const cols = resolveZoneColors(z);
+  const shapeLabel = SYSTEM_ZONE_SHAPES[z.shape] || z.shape;
+  const tierLabel = SYSTEM_ZONE_INTENSITIES[z.intensity] || `Уровень ${z.intensity}`;
+  const crumbs = [
+    { label: opts.sectorName || "Сектор", data: { act: "ix-home" } },
+    { label: actor?.name || "Система", data: { act: "body-back" } }
+  ];
+  const acts = [
+    { act: "body-back", icon: "fa-sun", label: "К системе" },
+    isGM ? { act: "sys-zone-edit", icon: "fa-sliders", label: "Настроить", cls: "pri", data: { id: z.id } } : null,
+    isGM ? { act: "sys-zone-hide", icon: z.hidden ? "fa-eye" : "fa-eye-slash", label: z.hidden ? "Показать" : "Скрыть", data: { id: z.id } } : null,
+    isGM ? { act: "sys-zone-del", icon: "fa-trash", label: "Удалить", cls: "dan", data: { id: z.id } } : null
+  ];
+  const geomText = z.shape === "cloud"
+    ? `Центр (${z.x}, ${z.z}) · Полуоси ${z.rx}×${z.rz} · Угол ${z.rot}°`
+    : z.shape === "belt"
+      ? `Орбитальное кольцо R = ${z.rIn}..${z.rOut} (360°)`
+      : `Орбитальный сектор R = ${z.rIn}..${z.rOut} · ${z.aStart}°–${z.aEnd}°`;
+  const tabMain = `
+    <div class="sx-zone-banner" style="--zc:${cols.primaryHex};--zs:${cols.secondaryHex};--zr:${cols.rimHex}">
+      <span class="sx-zb-ico">${esc(kCfg.icon)}</span>
+      <div class="sx-zb-meta">
+        <b>${esc(kCfg.label)}</b>
+        <em>${esc(shapeLabel)} · ${esc(tierLabel)}</em>
+      </div>
+    </div>
+    ${z.description ? `<div class="sx-desc">${esc(z.description)}</div>` : ""}
+    ${ixSec("Игровые эффекты", `<div class="sx-star-rules">${esc(z.rules)}</div>`)}
+    ${ixSec("Параметры области", `<div class="sv-kvs one">
+      ${row("Геометрия", geomText)}
+      ${row("Плотность", `${Math.round((z.density || 0.65) * 100)}%`)}
+      ${row("Опасность", `${tierLabel} (${z.intensity}/3)`)}
+    </div>`)}
+    ${opts.inlineEditorHtml || ""}
+    ${isGM && z.gmNotes ? `<div class="sx-secret-box"><h5><i class="fa-solid fa-user-secret"></i>Заметки Мастера</h5><div>${esc(z.gmNotes)}</div></div>` : ""}`;
+  return ixFrame({
+    key: "syszone",
+    kind: "zone",
+    crumbs,
+    icon: `<span class="sx-zico-dot" style="--zc:${cols.primaryHex}">${esc(kCfg.icon)}</span>`,
+    title: esc(z.name),
+    sub: `${esc(kCfg.label)} · ${esc(tierLabel)}`,
+    accent: cols.primaryHex,
+    badges: [
+      ixBadge(esc(shapeLabel), "", "fa-draw-polygon"),
+      ixBadge(esc(tierLabel), z.intensity >= 3 ? "bad" : z.intensity === 2 ? "gold" : "ok", "fa-gauge-high"),
+      isGM && z.hidden ? ixBadge("Скрыто от игроков", "dim", "fa-eye-slash") : ""
+    ],
+    acts,
+    tabs: [{ key: "main", label: "Обзор", icon: "fa-scroll", html: tabMain }]
+  });
 }

@@ -3,6 +3,7 @@
 // ════════════════════════════════════════════════════════════════════════
 
 import { SYSTEM_FEATURES, INHABITANTS, RESOURCE_TYPES } from "../../constants/star-system.mjs";
+import { resolveStarAppearance } from "../../constants/star-appearance.mjs";
 import { effRes, visibleImps } from "../../constants/star-view.mjs";
 import { fleetList, canCommand, orbitShip, moveShipFree, planCourse, legFormula } from "../sector-fleet.mjs";
 import { sendGmRequest } from "../../helpers/socket-auth.mjs";
@@ -16,6 +17,8 @@ import { inPoly } from "./geometry.mjs";
 function resolveSystemRole({ starClass, visBodies, inh, features, isGM, lost }) {
   if (lost) return "lost";
   if (starClass === "blackHole") return "blackHole";
+  if (starClass === "whiteHole") return "whiteHole";
+  if (starClass === "redHole") return "redHole";
   const wcSet = new Set(visBodies.map(b => b.system?.worldClass).filter(Boolean));
   const btSet = new Set(visBodies.map(b => b.system?.bodyType).filter(Boolean));
   const stationTxt = visBodies
@@ -33,7 +36,7 @@ function resolveSystemRole({ starClass, visBodies, inh, features, isGM, lost }) 
   if (wcSet.has("industrial") || wcSet.has("quarry") || (inh.includes("mechanicus") && !inh.includes("imperium"))) return "forge";
   if (features.includes("pirateDen") || wcSet.has("penal")) return "pirate";
   if (inh.includes("xenos")) return "xenos";
-  if (features.includes("ruinedEmpire") || features.includes("stellarAnomaly") || starClass === "neutronStar" || starClass === "pulsar") return "ruins";
+  if (features.includes("ruinedEmpire") || features.includes("stellarAnomaly") || ["neutronStar", "pulsar", "magnetar", "greenStar", "violetStar", "darkStar", "prismaticStar", "wolfRayet"].includes(starClass)) return "ruins";
   if (btSet.has("station")) return "shipyard";
   return "";
 }
@@ -58,7 +61,20 @@ function mapSystemActor(a, A, isGM, capital, L) {
   }
   const inh = (s.inhabitants || []).filter(k => INHABITANTS[k]);
   const features = (s.systemFeatures || []).filter(k => SYSTEM_FEATURES[k]);
+  const primaryStar = stars[0] || null;
   const primaryClass = starClasses[0] || "yellowDwarf";
+  const starApp = resolveStarAppearance(primaryStar || { system: { bodyType: "star", starClass: primaryClass } });
+  const starsMeta = stars.map(st => {
+    const a2 = resolveStarAppearance(st);
+    return {
+      starClass: a2.starClass,
+      starColorPreset: a2.starColorPreset,
+      starCustomColor: a2.starCustomColor,
+      starColor: a2.hasCustomColor ? a2.hex : "",
+      starSize: a2.starSize,
+      sizeTier: a2.sizeTier
+    };
+  });
   const sysRole = resolveSystemRole({ starClass: primaryClass, visBodies, inh, features, isGM, lost: !!fl.lost });
   return {
     id: a.id, name: a.name, actor: a,
@@ -66,7 +82,14 @@ function mapSystemActor(a, A, isGM, capital, L) {
     discovered: (a.ownership?.default ?? 0) >= L.OBSERVER,
     prot: !!s.inProtectorate, capital: capital === a.id, key: !!fl.key, lost: !!fl.lost, journal: fl.journal || s.journalUuid || "",
     canOpen: a.testUserPermission(game.user, L.OBSERVER),
-    starClass: primaryClass, starClasses, nStars: Math.max(1, stars.length || der.stars || 1),
+    starClass: primaryClass, starClasses, starsMeta, nStars: Math.max(1, stars.length || der.stars || 1),
+    starColorPreset: starApp.starColorPreset,
+    starCustomColor: starApp.starCustomColor,
+    starColor: starApp.hasCustomColor ? starApp.hex : "",
+    starFilter: starApp.customCssFilter || "",
+    starSize: starApp.starSize,
+    starSizeTier: starApp.sizeTier,
+    starSectorScale: starApp.hasExplicitSize ? starApp.sectorScale : 0,
     starConfig: s.starConfig || "",
     role: sysRole,
     total: isGM ? (der.total ?? bodies.length) : visBodies.length,

@@ -174,22 +174,25 @@ export class CharGenAptitudesMixin {
     const S = this.S, picks = S.aptitudes || [], full = picks.length >= APT_MAX;
     const swapTarget = full ? ((S.aptSwapSlot && picks.includes(S.aptSwapSlot)) ? S.aptSwapSlot : picks[0]) : null;
     const counts = { ally: 0, neutral: 0, enemy: 0 };
+    const eldChars = S.subKey === "eldanar" ? new Set(S.eldanarFriendlyChars || []) : null;
+    const eldSkills = S.subKey === "eldanar" ? new Set(S.eldanarFriendlySkills || []) : null;
     const matrix = CH.map(k => {
-      const cat = aptitudeCat(picks, CHAR_APTITUDES[k]);
+      const cat = eldChars?.has(k) ? "ally" : aptitudeCat(picks, CHAR_APTITUDES[k]);
       counts[cat]++;
       const cost = CHAR_COST[cat][0];
       const badge = CAT_BADGE[cat];
-      return `<div class="cg-apt-mrow cat-${cat}" data-tooltip="${esc(CHARACTERISTICS[k].label)}: ${esc(CHAR_APTITUDES[k].map(a => APTITUDES[a]).join(" + "))} · +5 за ${cost} XP">
+      return `<div class="cg-apt-mrow cat-${cat}" data-tooltip="${esc(CHARACTERISTICS[k].label)}: ${esc(CHAR_APTITUDES[k].map(a => APTITUDES[a]).join(" + "))}${eldChars?.has(k) ? " · Дружественная (Эльданар)" : ""} · +5 за ${cost} XP">
         <b>${CHARACTERISTICS[k].abbr}</b><span class="cg-apt-cat ${cat}">${badge}</span><em>${cost} XP</em></div>`;
     }).join("");
 
     const skillCounts = { ally: 0, neutral: 0, enemy: 0 };
     const skillRows = (previewSkills || []).map(sk => {
       const apts = [sk.def.char, sk.def.apt2].filter(Boolean);
-      const cat = sk.def.alwaysFriendly ? "ally" : aptitudeCat(picks, apts);
+      const rawSkKey = sk.key.replace(/^[sg]:/, "");
+      const cat = (sk.def.alwaysFriendly || eldSkills?.has(rawSkKey)) ? "ally" : aptitudeCat(picks, apts);
       skillCounts[cat]++;
       const cost = SKILL_COST[cat][0];
-      const tip = `${sk.label}${sk.starting ? " (стартовый)" : ""}: ${apts.map(a => APTITUDES[a] || a).join(" + ")} · ранг за ${cost} XP`;
+      const tip = `${sk.label}${sk.starting ? " (стартовый)" : ""}: ${apts.map(a => APTITUDES[a] || a).join(" + ")}${eldSkills?.has(rawSkKey) ? " · Дружественный (Эльданар)" : ""} · ранг за ${cost} XP`;
       return `<div class="cg-apt-skrow cat-${cat} ${sk.starting ? "is-start" : ""}" data-tooltip="${esc(tip)}">
         <span>${sk.starting ? `<i class="fa-solid fa-star"></i>` : ""}${esc(sk.label)}</span>
         <span class="cg-apt-cat ${cat}">${CAT_BADGE[cat]}</span>
@@ -234,6 +237,31 @@ export class CharGenAptitudesMixin {
       <div class="cg-apt-skills">${skillRows}</div>
       <p class="cg-hint">★ — стартовые навыки персонажа; остальные — ключевые боевые и полевые. 2 совпадения — Дружественная (100 XP), 1 — Нейтральная (250 XP), 0 — Враждебная (500 XP).</p>
     </aside>`;
+  }
+
+  _eldanarFriendlyPickerHtml() {
+    const S = this.S;
+    if (S.subKey !== "eldanar") return "";
+    const chSel = new Set(S.eldanarFriendlyChars || []);
+    const skSel = new Set(S.eldanarFriendlySkills || []);
+    const charChips = CH.map(k => {
+      const on = chSel.has(k), locked = !on && chSel.size >= 3;
+      return `<button type="button" class="cg-eld-chip ${on ? "on" : ""} ${locked ? "locked" : ""}" data-eld-char="${k}" ${locked ? "disabled" : ""}>${esc(CHARACTERISTICS[k]?.abbr || k)} — ${esc(CHARACTERISTICS[k]?.label || k)}</button>`;
+    }).join("");
+    const allSkills = [
+      ...Object.entries(SKILLS_DEF).map(([k, d]) => ({ key: k, label: d.label })),
+      ...Object.entries(GROUP_SKILLS_DEF).map(([k, d]) => ({ key: k, label: d.label }))
+    ].sort((a, b) => a.label.localeCompare(b.label, "ru"));
+    const skillChips = allSkills.map(s => {
+      const on = skSel.has(s.key), locked = !on && skSel.size >= 6;
+      return `<button type="button" class="cg-eld-chip ${on ? "on" : ""} ${locked ? "locked" : ""}" data-eld-skill="${esc(s.key)}" ${locked ? "disabled" : ""}>${esc(s.label)}</button>`;
+    }).join("");
+    return `<section class="cg-sec"><h4><i class="fa-solid fa-star-of-life"></i>Кровь Эльданеша (Эльданар) · Дружественное обучение</h4>
+      <p class="cg-hint">Выберите <b>3 Характеристики (${chSel.size}/3)</b> и <b>6 Навыков (${skSel.size}/6)</b>, которые всегда будут Дружественными при развитии.</p>
+      <h5>Характеристики <em>${chSel.size} / 3</em></h5>
+      <div class="cg-eld-grid">${charChips}</div>
+      <h5>Навыки <em>${skSel.size} / 6</em></h5>
+      <div class="cg-eld-grid">${skillChips}</div></section>`;
   }
 
   _aptitudesStep() {
@@ -295,6 +323,7 @@ export class CharGenAptitudesMixin {
         <div class="cg-apt-grid">${charCards}</div></section>
       <section class="cg-sec"><h4><i class="fa-solid fa-wand-magic-sparkles"></i>Склонности специализаций <small>${APT_SPEC_META.filter(m => picks.has(m.key)).length} выбрано</small></h4>
         <div class="cg-apt-grid">${specCards}</div></section>
+      ${this._eldanarFriendlyPickerHtml()}
     </div>${this._aptitudeSummary(previewSkills)}</div>`;
   }
 }

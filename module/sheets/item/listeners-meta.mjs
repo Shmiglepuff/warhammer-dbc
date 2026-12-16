@@ -309,4 +309,39 @@ export function bindMetaListeners(sheet, html) {
     });
     ui.notifications?.info(`Скрапкод и остаточное эхо очищены с «${item.name}».`);
   });
+
+  // ── Небесное тело (звезда / сингулярность): цвет, размер 1–10 и 3D-генератор ──
+  if (item.type === "celestialBody") {
+    const root = html?.[0] ?? html;
+    root?.querySelector(".cb-star-color-pick")?.addEventListener("change", async ev => {
+      ev.stopPropagation();
+      const raw = String(ev.currentTarget.value || "").trim().toLowerCase();
+      if (/^#[0-9a-f]{6}$/.test(raw)) {
+        await item.update({ "system.starCustomColor": raw, "system.starColorPreset": "" });
+      }
+    });
+    root?.querySelector(".cb-star-color-clear")?.addEventListener("click", async ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      await item.update({ "system.starCustomColor": "" });
+    });
+    root?.querySelector(".cb-star-preset")?.addEventListener("change", async ev => {
+      ev.stopPropagation();
+      const val = String(ev.currentTarget.value || "");
+      await item.update(val
+        ? { "system.starColorPreset": val, "system.starCustomColor": "" }
+        : { "system.starColorPreset": "" });
+    });
+    root?.querySelector(".cb-star-size")?.addEventListener("change", async ev => {
+      ev.stopPropagation();
+      const n = Math.max(0, Math.min(10, parseInt(ev.currentTarget.value, 10) || 0));
+      await item.update({ "system.starSize": n });
+    });
+    root?.querySelector(".cb-open-star-gen")?.addEventListener("click", async ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const { openStarGeneratorDialog } = await import("../star-system/star-generator-dialog.mjs");
+      openStarGeneratorDialog({ actor: item.parent || null, starItem: item });
+    });
+  }
 }

@@ -12,6 +12,7 @@ import { BODY_TYPES, ZONES, STAR_CLASSES, BODY_SIZES, GRAVITY,
          ATMOSPHERE_PRESENCE, ATMOSPHERE_TYPE, CLIMATE, HABITABILITY, ALLEGIANCE,
          XENOS_SPECIES, RESOURCE_TYPES, RESOURCE_ICONS,
          WORLD_CLASSES, WORLD_ENVIRONMENTS, TITHE_GRADES }  from "../../constants/star-system.mjs";
+import { STAR_SIZE_TIERS, STAR_COLOR_PRESETS, resolveStarAppearance } from "../../constants/star-appearance.mjs";
 
 const COMP_KINDS = [
   ["hull", "Корпус", "Корпус", "space-shuttle"], ["drive", "Плазм. двигатель", "Двигатель", "rocket-thruster"],
@@ -147,6 +148,19 @@ export function applyShipSpaceContext(item, context) {
     context.cbBodyTypes    = Object.entries(BODY_TYPES).map(([key, v]) => ({ key, label: v.label, icon: v.icon }));
     context.cbZones        = opts(ZONES);
     context.cbStarClasses  = opts(STAR_CLASSES);
+    const starApp = resolveStarAppearance({
+      starClass: sys.starClass || "yellowDwarf",
+      starColorPreset: sys.starColorPreset || "",
+      starCustomColor: sys.starCustomColor || "",
+      starSize: sys.starSize || 0
+    });
+    if (sys.starSize === undefined || sys.starSize === null) sys.starSize = 0;
+    context.cbStarApp = starApp;
+    context.cbStarColorPresets = Object.values(STAR_COLOR_PRESETS).map(p => ({ key: p.key, label: p.label, hex: p.hex, group: p.group }));
+    context.cbStarSizeTiers = Object.values(STAR_SIZE_TIERS).map(t => ({
+      tier: t.tier,
+      label: starApp.isSingularity ? t.holeLabel : t.label
+    }));
     context.cbBodySizes    = opts(BODY_SIZES);
     context.cbGravity      = opts(GRAVITY);
     context.cbAtmPres      = opts(ATMOSPHERE_PRESENCE);

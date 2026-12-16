@@ -3,6 +3,7 @@
 
 import { resolveCultureFx } from "../../../constants/legions.mjs";
 import { grantPathGifts } from "../../../constants/aeldari-path-engine.mjs";
+import { SEER_PATH_KEYS } from "../../../apps/chargen/constants.mjs";
 import { packDocs } from "../../../helpers/pack-cache.mjs";
 import { applyCreationLoyalistOrigin } from "./apply-origins.mjs";
 
@@ -13,7 +14,8 @@ export async function applyCreationGrants(sheet, ctx, { appliedPaths, nlx }) {
     race, past, sub, arch, geneSeed, house, houseMutationKey,
     tradition, faith, divination, divFx, homeworld, hwFx,
     talentPicks, freeTalentPicks, psychicPicks, techPicks, skillPicks,
-    psyAwakeningOn, aeldariOrigin, gearPicks, gearLibraryPicks, gearPointPicks
+    psyAwakeningOn, aeldariOrigin, aelBundle, gearPicks, gearLibraryPicks, gearPointPicks,
+    gearUpgrades, scopedGp
   } = ctx;
 
   let traits = 0;
@@ -31,6 +33,7 @@ export async function applyCreationGrants(sheet, ctx, { appliedPaths, nlx }) {
     arch?.talents ? [arch.talents] : [],
     cultFx?.grantTalents || [],
     house?.talents || [],
+    aelBundle?.grantTalents || [],
     nlx.talents
   );
   const removedTalents = [
@@ -98,7 +101,10 @@ export async function applyCreationGrants(sheet, ctx, { appliedPaths, nlx }) {
   const psyText = [...talRaw, race?.talentsNote, past?.talentsNote, sub?.talentsNote, arch?.talentsNote].filter(Boolean).join(" ");
   const psyMatch = psyText.match(/(\d[\d\s]*)\s*(?:xp|хр|опыта)\s+на\s+психосил/i)
     || (/психосил/i.test(psyText) ? psyText.match(/(\d[\d\s]*)\s*(?:xp|хр|опыта)/i) : null);
-  const psyBudget = (psyMatch ? Number(psyMatch[1].replace(/\s/g, "")) || 0 : 0) + (psyAwakeningOn ? 550 : 0);
+  const hasSeerPath = Array.isArray(appliedPaths) && appliedPaths.some(p => SEER_PATH_KEYS.has(p?.key));
+  const psyBudget = (psyMatch ? Number(psyMatch[1].replace(/\s/g, "")) || 0 : 0)
+    + (psyAwakeningOn ? 550 : 0)
+    + (hasSeerPath ? 250 : 0);
   let psychicPowers = await sheet._grantCreationPsychicPowers(psychicPicks, srcLabel, psyBudget);
 
   if (Array.isArray(sub?.innatePowers) && sub.innatePowers.length) {
@@ -176,7 +182,7 @@ export async function applyCreationGrants(sheet, ctx, { appliedPaths, nlx }) {
   const houseSkills = house?.skills || [];
   const hwSkills = Array.isArray(hwFx?.skills) ? hwFx.skills : [];
   let grantedSkills = await sheet._grantCreationSkills(
-    { race, past, sub, arch }, skillPicks, [...(cultFx?.grantSkills || []), ...houseSkills, ...nlx.skills, ...hwSkills]
+    { race, past, sub, arch }, skillPicks, [...(cultFx?.grantSkills || []), ...houseSkills, ...(aelBundle?.grantSkills || []), ...nlx.skills, ...hwSkills]
   );
 
   if (appliedPaths.length) {
@@ -232,10 +238,18 @@ export async function applyCreationGrants(sheet, ctx, { appliedPaths, nlx }) {
     raceKey, ynnariPast, harlequinPast,
     harlequinMasque: aeldariOrigin?.harlequinMasque || actor.system.harlequinMasque || "",
     aeldariOrigin,
+    extraOriginGear: aelBundle?.extraOriginGear || [],
+    upgradeStartGearQuality: aelBundle?.upgradeStartGearQuality || null,
+    upgradeStartWeaponsQuality: aelBundle?.upgradeStartWeaponsQuality || null,
     talents: actor.items.filter(i => i.type === "talent").map(i => i.name),
     gearPicks, gearLibraryPicks
   });
-  if (gearPointPicks?.length) gearN += await sheet._grantGearPoints(gearPointPicks);
+  const scopedFlat = (scopedGp && typeof scopedGp === "object")
+    ? Object.values(scopedGp).flat().filter(Boolean)
+    : [];
+  const allGpPicks = [...(gearPointPicks || []), ...scopedFlat];
+  if (allGpPicks.length) gearN += await sheet._grantGearPoints(allGpPicks);
+  if (Array.isArray(gearUpgrades) && gearUpgrades.length) gearN += await sheet._grantCreationUpgrades(gearUpgrades);
 
   return { traits, implants, talents, psychicPowers, techPowers, navigatorPowers, prayers, miracles, grantedSkills, houseResult, gearN };
 }

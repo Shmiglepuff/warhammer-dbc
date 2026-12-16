@@ -36,6 +36,7 @@ const S3D = {
   ovCtx: null,
   skyProg: null,
   beltProg: null,
+  zoneProg: null,
   bodyProg: null,
   _modelMat: new Float32Array(16),
   emptyVao: null,
@@ -219,7 +220,9 @@ function renderFrame(now, dt) {
 
   const lay = S3D.layout;
   const isGM = !!game?.user?.isGM;
-  const vKey = `${lay.actorId}:${S3D.ctx.sectorName || ""}:${S3D.ctx.A?.visual?.preset || ""}:${S3D.ctx.A?.visual?.seed || 0}`;
+  const st0 = lay?.groups?.[0]?.stars?.[0]?.system || {};
+  const starCls0 = st0.starClass || "";
+  const vKey = `${lay.actorId}:${starCls0}:${st0.starColorPreset || ""}:${st0.starCustomColor || ""}:${st0.starSize || 0}:${S3D.ctx.sectorName || ""}:${S3D.ctx.A?.visual?.preset || ""}:${S3D.ctx.A?.visual?.seed || 0}`;
   if (!S3D.visCache || S3D.visKey !== vKey) {
     S3D.visKey = vKey;
     S3D.visCache = resolveVisualPalette(S3D.ctx.A?.visual, S3D.ctx.sectorName || "system");
@@ -227,7 +230,7 @@ function renderFrame(now, dt) {
   }
   const vis = S3D.visCache;
   const mood = S3D.moodCache;
-  const { bodies3D, mainStarPos, mainStarCol } = collectBodies3D(S3D, lay, isGM);
+  const { bodies3D, mainStarPos, mainStarCol, mainStarRad } = collectBodies3D(S3D, lay, isGM);
 
   S3D.bodyPosMap.clear();
   for (const it of bodies3D) S3D.bodyPosMap.set(it.id, { pos: it.pos, r: it.r, isStar: it.isStar });
@@ -325,7 +328,7 @@ function renderFrame(now, dt) {
   }
 
   const gpuShipIds = renderSystemSceneGL(S3D, {
-    pw, ph, vw, vh, dpr: glDpr, lay, vis, mood, bodies3D, mainStarPos, mainStarCol, activeBodyId: D.body, ships3D
+    pw, ph, vw, vh, dpr: glDpr, lay, vis, mood, bodies3D, mainStarPos, mainStarCol, mainStarRad, activeBodyId: D.body, ships3D
   });
   renderSystemOverlay2D(S3D, {
     now, vw, vh, ovDpr, lay, vis, bodies3D, mainStarPos, isGM, applySphereClipMask, ships3D, gpuShipIds
@@ -355,7 +358,7 @@ function tick(now) {
     || Math.abs(S3D.cam.zoomVel) > 1e-4 || Math.abs(S3D.cam.targetDist - S3D.cam.dist) > 0.35
     || Math.abs(S3D.cam.yawVel) > 1e-4 || Math.abs(S3D.cam.pitchVel) > 1e-4);
   if (!D.spin && !camMoving && !S3D._hasFlyingShip && !S3D._dirty) {
-    const idleSig = `${D.body || ""}|${D.sel?.kind || ""}:${D.sel?.id || ""}|${S3D.hoverId}|${S3D.hoverWorld?.[0] ?? ""},${S3D.hoverWorld?.[1] ?? ""}|${S3D._stageEl?.clientWidth || 0}x${S3D._stageEl?.clientHeight || 0}|${D.sysTool || ""}`;
+    const idleSig = `${D.body || ""}|${D.sysZoneId || ""}|${D.sel?.kind || ""}:${D.sel?.id || ""}|${S3D.hoverId}|${S3D.hoverWorld?.[0] ?? ""},${S3D.hoverWorld?.[1] ?? ""}|${S3D._stageEl?.clientWidth || 0}x${S3D._stageEl?.clientHeight || 0}|${D.sysTool || ""}`;
     if (idleSig === S3D._lastIdleSig) {
       S3D.raf = requestAnimationFrame(tick);
       return;
@@ -455,7 +458,9 @@ export function system3DFocusBody(bodyId, ms = 520) {
   if (!info) return;
   S3D._dirty = true;
   S3D.focusBodyId = bodyId;
-  const targetDist = Math.max(115, Math.min(340, (info.r || 18) * (info.isStar ? 6.8 : 7.8)));
+  const targetDist = info.isStar
+    ? Math.max(125, Math.min(780, (info.r || 75) * 5.2))
+    : Math.max(115, Math.min(340, (info.r || 18) * 7.8));
   S3D.cam.animateTo({ tx: info.pos[0], tz: info.pos[2], dist: targetDist, pitch: 34 * DEG }, ms);
 }
 

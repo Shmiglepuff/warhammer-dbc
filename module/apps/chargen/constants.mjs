@@ -9,11 +9,36 @@ import { TALENT_LIBRARY } from "../../constants/talents-library.mjs";
 
 export { startingPathStepsForXp };
 
-export const TRUEBORN_UPGRADE_GP = 6;
-/** Истиннорождённый Друкхари получает +6 ОП на улучшения стартового снаряжения до R2 (br[95]). */
-export function truebornBonusGp(subKey) {
-  return (subKey === "truebornDrukhari" || subKey === "trueborn") ? TRUEBORN_UPGRADE_GP : 0;
+export const TRUEBORN_UPGRADE_GP = 0;
+export const TRUEBORN_UPGRADE_SLOTS = 6;
+/** Истиннорождённый Друкхари получает 0 обычных ОС и до 6 бесплатных модификаций стартового снаряжения (≤ R2). */
+export function truebornBonusGp() {
+  return 0;
 }
+/** Количество бесплатных модификаций стартового снаряжения (≤ R2) для Истиннорождённого Друкхари. */
+export function truebornUpgradeSlots(subKey) {
+  return (subKey === "truebornDrukhari" || subKey === "trueborn") ? TRUEBORN_UPGRADE_SLOTS : 0;
+}
+
+export const WRACK_UPGRADE_GP_COST = 3;
+/** Варианты улучшения одной черты Тела Развалины за 3 ОС (Книга Аэльдари: Ответвления). */
+export const WRACK_TRAIT_UPGRADES = [
+  { id: "machine4",       label: "Machine (2) → Machine (4)",               name: "Machine",             aliases: ["Machine", "Машина"],                         value: "4", desc: "Повышает черту Machine (2) до Machine (4) (+4 AP во всех зонах)." },
+  { id: "multipleArms4",  label: "Multiple Arms (2) → Multiple Arms (4)",   name: "Multiple Arms",       aliases: ["Multiple Arms", "Множественные руки"],       value: "4", desc: "Наделяет чертой Multiple Arms (4) — четыре полноценные руки." },
+  { id: "naturalArmour4", label: "Natural Armour (0) → Natural Armour (4)", name: "Natural Armour",      aliases: ["Natural Armour", "Естественная броня"],      value: "4", desc: "Повышает Natural Armour до (4); складывается с Machine." },
+  { id: "toxic4",         label: "Toxic (2) → Toxic (4)",                   name: "Toxic",               aliases: ["Toxic", "Токсичность", "Токсичный"],         value: "4", desc: "Повышает черту Toxic (2) до Toxic (4)." },
+  { id: "unnaturalS4",    label: "Unnatural S (2) → Unnatural S (4)",       name: "Unnatural Strength",  aliases: ["Unnatural S", "Unnatural Strength", "Сверхъест. Сила"], value: "4", desc: "Повышает Unnatural S (2) до Unnatural S (4)." },
+  { id: "unnaturalT4",    label: "Unnatural T (2) → Unnatural T (4)",       name: "Unnatural Toughness", aliases: ["Unnatural T", "Unnatural Toughness", "Сверхъест. Стойкость"], value: "4", desc: "Повышает Unnatural T (2) до Unnatural T (4)." }
+];
+
+export const SEER_PATH_KEYS = new Set(["warlock", "farseer", "spiritseer", "bonesinger", "civilPsyker", "wayseer"]);
+/** Записи Психических Сил для Пути Видящих (2 ОС → 3 копии по таблице бPR). */
+export const SEER_RECORD_TIERS = [
+  { key: "bpr1_2", name: "Запись Психической Силы (бPR 1–2, ×3 копии)", rarity: 0, label: "бPR 1–2 · R0 (10 шт. за 1 ОС)" },
+  { key: "bpr3_4", name: "Запись Психической Силы (бPR 3–4, ×3 копии)", rarity: 1, label: "бPR 3–4 · R1 (3 шт. за 1 ОС)" },
+  { key: "bpr5_6", name: "Запись Психической Силы (бPR 5–6, ×3 копии)", rarity: 2, label: "бPR 5–6 · R2 (1 шт. за 1 ОС)" },
+  { key: "bpr7_8", name: "Запись Психической Силы (бPR 7–8, ×3 копии)", rarity: 3, label: "бPR 7–8 · R3 (2 ОС за 1 шт.)" }
+];
 
 export const POINT_BUY_MIN = 2;
 export const POINT_BUY_MAX = 20;

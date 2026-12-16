@@ -135,7 +135,9 @@ test("v0.5.5 Aeldari Origin Bundle: все 5 ветвей (включая кро
     ynnariPast: "drukhari",
     drukhariDistrict: "dist_pandaymon"
   });
-  assert.equal(yn.gpBonus, 3);
+  assert.equal(yn.gpBonus, 0);
+  assert.equal(yn.scopedGpPools[0]?.gp, 3);
+  assert.equal(yn.scopedGpPools[0]?.filter, "drukhariCombat");
   assert.equal(yn.resolvedMods.bs, 3);
 });
 

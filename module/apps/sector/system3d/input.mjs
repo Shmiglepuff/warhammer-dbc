@@ -2,6 +2,7 @@
 // Интерактивность 3D-оррерия системы: RAF-троттлинг pointermove, кэш размеров тултипа, зум/орбита/клик.
 
 import { ZONES } from "../../../constants/star-system.mjs";
+import { pointInSystemZone } from "../../../constants/system-zones.mjs";
 import { esc } from "../../../helpers/html.mjs";
 import { D, CB, editing } from "../state-storage.mjs";
 import {
@@ -10,10 +11,31 @@ import {
 
 export function hitTestSystem3D(S3D, sx, sy) {
   let best = null, bd = Infinity;
+  // Приоритет 1: небесные тела и корабли (планеты внутри туманности всегда удобно кликать!)
   for (let i = 0; i < S3D.hits.length; i++) {
     const h = S3D.hits[i];
+    if (h.kind === "syszone") continue;
     const d = Math.hypot(sx - h.x, sy - h.y);
     if (d <= h.r && d < bd) { bd = d; best = h; }
+  }
+  if (best) return best;
+  // Приоритет 2: тактические маркеры пространственных зон
+  for (let i = 0; i < S3D.hits.length; i++) {
+    const h = S3D.hits[i];
+    if (h.kind !== "syszone") continue;
+    const d = Math.hypot(sx - h.x, sy - h.y);
+    if (d <= h.r && d < bd) { bd = d; best = h; }
+  }
+  return best;
+}
+
+function findZoneAtWorld(lay, wx, wz) {
+  const list = lay?.systemZones || [];
+  let best = null, bestArea = Infinity;
+  for (const z of list) {
+    if (!pointInSystemZone(z, wx, wz)) continue;
+    const area = z.shape === "cloud" ? (z.rx * z.rz) : (z.rOut * z.rOut - z.rIn * z.rIn);
+    if (area < bestArea) { bestArea = area; best = z; }
   }
   return best;
 }
@@ -47,7 +69,14 @@ export function wireSystem3DInput(S3D, host, stage, { onFit, onFocusBody }) {
     if (!pend || !S3D.drag) return;
     const now = performance.now();
     const dt = Math.max(0.008, (now - S3D.drag.lastAt) / 1000);
-    if (S3D.drag.mode === "orbit") {
+    if (S3D.drag.mode === "moveZone") {
+      const wp = S3D.cam.screenToWorld(pend.clientX - S3D.drag.rectLeft, pend.clientY - S3D.drag.rectTop);
+      if (wp && S3D.drag.zoneObj) {
+        S3D.drag.zoneObj.x = Math.round(wp[0]);
+        S3D.drag.zoneObj.z = Math.round(wp[1]);
+        S3D.drag.zoneMoved = true;
+      }
+    } else if (S3D.drag.mode === "orbit") {
       S3D.cam.orbitByPixels(pend.clientX - S3D.drag.last[0], pend.clientY - S3D.drag.last[1]);
     } else {
       S3D.focusBodyId = "";
@@ -119,9 +148,21 @@ export function wireSystem3DInput(S3D, host, stage, { onFit, onFocusBody }) {
     const now = performance.now();
     stageRect = r;
     stageRectAt = now;
+    const sx = ev.clientX - r.left, sy = ev.clientY - r.top;
+    let dragMode = (ev.button === 2 || ev.shiftKey) ? "orbit" : "pan";
+    let zoneObj = null;
+    if (ev.button === 0 && !ev.shiftKey && editing() && (!D.sysTool || D.sysTool === "select") && D.sysZoneId) {
+      const hit = hitTestSystem3D(S3D, sx, sy);
+      if (hit?.kind === "syszone" && hit.id === D.sysZoneId) {
+        const z = (S3D.layout?.systemZones || []).find(item => item.id === D.sysZoneId);
+        if (z && z.shape === "cloud") { dragMode = "moveZone"; zoneObj = z; }
+      }
+    }
     S3D.drag = {
       btn: ev.button,
-      mode: (ev.button === 2 || ev.shiftKey) ? "orbit" : "pan",
+      mode: dragMode,
+      zoneObj,
+      zoneMoved: false,
       start: [ev.clientX, ev.clientY],
       last: [ev.clientX, ev.clientY],
       lastAt: now,
@@ -147,19 +188,24 @@ export function wireSystem3DInput(S3D, host, stage, { onFit, onFocusBody }) {
     const wp = sysEdActive ? S3D.cam.screenToWorld(sx, sy) : null;
     S3D.hoverWorld = wp ? [wp[0], wp[1]] : null;
     if (sysEdActive) {
-      stage.style.cursor = D.sysTool === "erase" ? (hit?.kind === "body" ? "not-allowed" : "crosshair") : "crosshair";
+      stage.style.cursor = D.sysTool === "erase" ? ((hit?.kind === "body" || hit?.kind === "syszone") ? "not-allowed" : "crosshair") : "crosshair";
     } else {
       stage.style.cursor = hit ? "pointer" : "grab";
     }
     if (!card) return;
     if (sysEdActive) {
       const hitBody = hit?.kind === "body" ? S3D.layout?.byId?.get(hit.id) || null : null;
+      const hitZone = hit?.kind === "syszone" ? (S3D.layout?.systemZones || []).find(z => z.id === hit.id) || null : null;
       if (D.sysTool === "erase") {
         if (hitBody) {
           updateCard(`ed:erase:${hit.id}`, `<b>Удалить: ${esc(hit.name)}</b><i>ЛКМ — убрать из системы</i>`, sx, sy, r.width, r.height);
+        } else if (hitZone) {
+          updateCard(`ed:eraseZ:${hit.id}`, `<b>Удалить зону: ${esc(hit.name)}</b><i>ЛКМ — убрать зону</i>`, sx, sy, r.width, r.height);
         } else {
           hideCard();
         }
+      } else if (D.sysTool === "sysZone") {
+        updateCard(`ed:sysZone`, `<b>+ Зона / Туманность</b><i>ЛКМ — разместить в этой области</i>`, sx, sy, r.width, r.height);
       } else if (hitBody && canHostSatellite(hitBody) && D.sysTool !== "star" && D.sysTool !== "asteroidBelt") {
         const satLbl = (D.sysTool === "planet" || D.sysTool === "gasGiant" || D.sysTool === "moon")
           ? "Спутник"
@@ -231,15 +277,28 @@ export function wireSystem3DInput(S3D, host, stage, { onFit, onFocusBody }) {
     dragPending = null;
     const dr = S3D.drag;
     S3D.drag = null;
-    if (dr.moved) return;
+    if (dr.moved) {
+      if (dr.mode === "moveZone" && dr.zoneMoved && dr.zoneObj && S3D.layout?.actor) {
+        const actor = S3D.layout.actor;
+        const nextZones = (actor.system?.systemZones || []).map(item =>
+          item?.id === dr.zoneObj.id ? { ...item, x: dr.zoneObj.x, z: dr.zoneObj.z } : item
+        );
+        actor.update({ "system.systemZones": nextZones });
+      }
+      return;
+    }
     const r = stage.getBoundingClientRect();
     const sx = ev.clientX - r.left, sy = ev.clientY - r.top;
     const hit = hitTestSystem3D(S3D, sx, sy);
     if (dr.btn === 0 && editing() && D.sysTool && D.sysTool !== "select") {
       const hitBody = hit?.kind === "body" ? (S3D.layout?.byId?.get(hit.id) || null) : null;
       const wp = S3D.cam.screenToWorld(sx, sy);
+      const hitZone = hit?.kind === "syszone"
+        ? (S3D.layout?.systemZones || []).find(z => z.id === hit.id) || null
+        : (D.sysTool === "erase" && wp ? findZoneAtWorld(S3D.layout, wp[0], wp[1]) : null);
       handleSystemCanvasClick(S3D.layout?.actor, S3D.layout, {
         hitBody,
+        hitZone,
         worldX: wp?.[0] ?? 0,
         worldZ: wp?.[1] ?? 0
       });
@@ -247,20 +306,38 @@ export function wireSystem3DInput(S3D, host, stage, { onFit, onFocusBody }) {
     }
     if (hit?.kind === "body") {
       D.body = hit.id;
+      D.sysZoneId = null;
       D.sel = { kind: "system", id: S3D.actorId };
       S3D.lastSyncedBodyId = hit.id;
       if (S3D.focusBodyId && S3D.focusBodyId !== hit.id) S3D.focusBodyId = "";
       CB.refresh();
     } else if (hit?.kind === "ship") {
+      D.sysZoneId = null;
       D.sel = { kind: "ship", id: hit.id };
       CB.refresh();
-    } else if (D.body || S3D.focusBodyId) {
+    } else if (hit?.kind === "syszone") {
+      D.sysZoneId = hit.id;
+      D.body = null;
+      D.sel = { kind: "system", id: S3D.actorId };
+      S3D.focusBodyId = "";
+      S3D.lastSyncedBodyId = "";
+      CB.refresh();
+    } else if (D.body || D.sysZoneId || S3D.focusBodyId) {
       const wasFocused = !!S3D.focusBodyId;
       D.body = null;
+      D.sysZoneId = null;
       S3D.focusBodyId = "";
       S3D.lastSyncedBodyId = "";
       if (wasFocused) onFit();
       CB.refresh();
+    } else {
+      const wp = S3D.cam.screenToWorld(sx, sy);
+      const zHit = wp ? findZoneAtWorld(S3D.layout, wp[0], wp[1]) : null;
+      if (zHit) {
+        D.sysZoneId = zHit.id;
+        D.sel = { kind: "system", id: S3D.actorId };
+        CB.refresh();
+      }
     }
   };
 

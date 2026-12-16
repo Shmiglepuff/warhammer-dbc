@@ -14,6 +14,7 @@ import { resolvePlanet3DSpec } from "./planet-3d.mjs";
 import { GlbMeshRenderer } from "./glb-mesh-gl.mjs";
 import { resolveBodySectorModelId } from "./sector-models.mjs";
 import { masked } from "./system-look.mjs";
+import { resolveStarAppearance } from "../../constants/star-appearance.mjs";
 
 const BODY_VS = `#version 300 es
 precision highp float;
@@ -46,7 +47,8 @@ in vec2 vLocal;
 out vec4 outColor;
 
 uniform float uTime;
-uniform int uKind;        // 0..9 планеты, 10 звезда, 11 чёрная дыра
+uniform int uKind;        // 0..9 планеты, 10 звезда, 11 сингулярность
+uniform int uVariant;     // подтип звезды/сингулярности (11: 0=ЧД, 1=БД, 2=КД; 10: 1=зелёная, 2=варп, 3=тёмная, 4=магнетар, 5=призма, 6=Вольф-Райе)
 uniform int uStarStyle;   // 0 обычная звезда, 1 яркий гигант/ключевая, 2 пульсар/нейтронная с джетами
 uniform int uHasRing;
 uniform int uShattered;
@@ -114,10 +116,85 @@ void main() {
   vec3 seedVec = vec3(fract(uSeed * 0.013) * 19.0, fract(uSeed * 0.029) * 23.0, fract(uSeed * 0.047) * 17.0);
   float dist2d = length(vLocal);
 
-  // ── 11. Чёрная дыра (релятивистский наклонный диск + фотонное кольцо) ──
+  // ── 11. Сингулярности: 0 = Чёрная дыра, 1 = Белая дыра, 2 = Красная дыра (Гадекс) ──
   if (uKind == 11) {
     vec3 ringN = normalize(vec3(0.16, 0.91, 0.38));
     float denom = dot(rd, ringN);
+
+    if (uVariant == 1) {
+      // Белая дыра: ослепительное ядро, расходящиеся волны и исходящий диск
+      float core = 1.0 - smoothstep(0.42, 0.56, dist2d);
+      float burst = exp(-dist2d * 1.95) * 1.35;
+      float w1 = exp(-pow((dist2d - (0.62 + fract(uTime * 0.30) * 1.35)) * 10.0, 2.0)) * 0.72;
+      float w2 = exp(-pow((dist2d - (0.62 + fract(uTime * 0.30 + 0.5) * 1.35)) * 10.0, 2.0)) * 0.55;
+      float rayAng = atan(vLocal.y, vLocal.x);
+      float rays = pow(max(0.0, 0.5 + 0.5 * sin(rayAng * 8.0 + uTime * 0.6)), 4.0) * exp(-dist2d * 1.2) * 0.85;
+      float ax = exp(-abs(vLocal.y) * 20.0) * exp(-abs(vLocal.x) * 1.15);
+      float ay = exp(-abs(vLocal.x) * 20.0) * exp(-abs(vLocal.y) * 1.15);
+      vec3 glow = mix(uAtmoCol, vec3(1.0, 0.98, 0.94), 0.36) * (burst + w1 + w2 + rays + (ax + ay) * 0.65);
+      vec3 dCol = vec3(0.0);
+      float dA = 0.0;
+      if (abs(denom) > 0.002) {
+        float tR = -dot(ro, ringN) / denom;
+        if (tR > 0.0) {
+          vec3 rp = ro + rd * tR;
+          float rr = length(rp);
+          if (rr > 0.54 && rr < 2.25) {
+            float ang = atan(rp.z, rp.x) - uTime * 0.95 - (1.8 / (rr + 0.2));
+            float band = fbm3(vec3(cos(ang) * rr * 2.4, sin(ang) * rr * 2.4, rr * 4.2 - uTime * 0.7));
+            float env = smoothstep(0.54, 0.72, rr) * (1.0 - smoothstep(1.45, 2.25, rr));
+            dCol = mix(uColB, uColA, smoothstep(0.25, 0.84, band)) * (1.2 + band * 0.7);
+            dA = clamp(env * (0.35 + band * 0.45), 0.0, 0.88);
+          }
+        }
+      }
+      vec3 col = glow + dCol * dA;
+      col = mix(col, vec3(1.0, 0.99, 0.95) * 1.7, core);
+      float outA = clamp(max(core, max(dA, (burst + w1 + w2 + rays + ax + ay) * 0.72)), 0.0, 1.0) * uAlpha;
+      if (outA < 0.008) discard;
+      outColor = vec4(col, outA);
+      return;
+    }
+
+    if (uVariant == 2) {
+      // Красная дыра (Гадекс): багровый рваный разлом и алая спираль с искрами
+      float wob = (ridged3(vec3(vLocal * 4.2, uTime * 0.38 + uSeed)) - 0.5) * 0.11;
+      float dTear = dist2d + wob;
+      float bhMask = 1.0 - smoothstep(0.42, 0.50, dTear);
+      float pd = (dTear - 0.50) * 14.0;
+      float riftRim = exp(-(pd * pd)) * 2.6 + exp(-max(0.0, dTear - 0.48) * 2.5) * 0.65;
+      vec3 dCol = vec3(0.0);
+      float dA = 0.0;
+      float frontW = 0.0;
+      if (abs(denom) > 0.002) {
+        float tR = -dot(ro, ringN) / denom;
+        if (tR > 0.0) {
+          vec3 rp = ro + rd * tR;
+          float rr = length(rp);
+          if (rr > 0.52 && rr < 2.40) {
+            float ang = atan(rp.z, rp.x) - uTime * 0.88 + (2.8 / (rr + 0.16));
+            float band = ridged3(vec3(cos(ang) * rr * 2.5, sin(ang) * rr * 2.5, rr * 4.6 - uTime * 0.55));
+            float env = smoothstep(0.52, 0.70, rr) * (1.0 - smoothstep(1.52, 2.40, rr));
+            vec3 riftHot = mix(uColA, vec3(1.0, 0.94, 0.86), 0.36);
+            dCol = mix(uColB, uColA, smoothstep(0.22, 0.82, band)) * (1.4 + band * 0.8)
+              + riftHot * smoothstep(0.76, 0.96, band) * 0.85;
+            dA = clamp(env * (0.44 + band * 0.48), 0.0, 0.96);
+            frontW = smoothstep(-0.14, 0.14, rp.z);
+          }
+        }
+      }
+      float visDiskA = dA * (1.0 - bhMask * (1.0 - frontW));
+      float veins = pow(max(1e-4, ridged3(vec3(vLocal * 6.5, uTime * 0.45 + uSeed))), 4.0) * bhMask;
+      vec3 coreCol = uColB * 0.06 + uColA * veins * 1.1;
+      vec3 premul = coreCol * bhMask * (1.0 - visDiskA) + dCol * visDiskA;
+      premul += mix(uColA, mix(uAtmoCol, vec3(1.0, 0.92, 0.84), 0.35), 0.40) * riftRim * (1.0 - 0.3 * visDiskA);
+      float outA = clamp(max(visDiskA + bhMask * (1.0 - visDiskA), riftRim * 0.62), 0.0, 1.0);
+      vec3 finalCol = premul / max(outA, 0.02);
+      outA *= uAlpha;
+      if (outA < 0.008) discard;
+      outColor = vec4(finalCol, outA);
+      return;
+    }
 
     float bhMask = 1.0 - smoothstep(0.42, 0.48, dist2d);
     float pd = (dist2d - 0.485) * 18.0;
@@ -226,7 +303,19 @@ void main() {
       float pulseRing = exp(-abs(dist2d - (1.05 + fract(uTime * 0.45 + uSeed * 0.1) * 1.15)) * 14.0) * 0.34;
       flare += beam * (0.86 + 0.30 * sin(uTime * 5.2 + uSeed)) + pulseRing;
     }
-    haloCol = mix(uAtmoCol, vec3(1.0, 0.98, 0.94), 0.18) * (corona * rays + flare);
+    vec3 corTint = mix(uAtmoCol, vec3(1.0, 0.98, 0.94), 0.18);
+    if (uVariant == 3) {
+      float eclRing = exp(-pow((dist2d - limbR - 0.04) * 18.0, 2.0)) * 1.45;
+      corona = eclRing + corona * 0.45;
+      flare *= 0.45;
+    } else if (uVariant == 5) {
+      float ph = atan(vLocal.y, vLocal.x) * 2.0 + dist2d * 3.0 - uTime * 0.9;
+      corTint = 0.55 + 0.45 * cos(ph + vec3(0.0, 2.094, 4.188));
+    } else if (uVariant == 6) {
+      float shell = exp(-pow((dist2d - 1.32) * 8.0, 2.0)) * 0.58;
+      corona += shell;
+    }
+    haloCol = corTint * (corona * rays + flare);
     haloA = clamp((corona * 0.64 + flare * 0.82), 0.0, 0.92);
   } else {
     float atmGlow = exp(-max(0.0, dist2d - limbR) * 7.2) * (0.34 + uHighlight * 0.24);
@@ -247,14 +336,25 @@ void main() {
     float fres = pow(max(1e-4, 1.0 - ndv), 2.8);
 
     if (uKind == 10) {
-      // 3D спектральная звезда: контрастное ядро + насыщенный спектральный фотосферный диск
+      // 3D спектральная звезда + экзотические подтипы (uVariant)
       float gran = fbm3(P * 5.4 + seedVec + vec3(uTime * 0.22, -uTime * 0.15, 0.0));
       float flareN = ridged3(P * 3.6 - vec3(uTime * 0.18));
       float limb = pow(max(1e-4, ndv), 0.56);
       float coreHot = pow(max(1e-4, ndv), 2.4);
-      vec3 sc = mix(uColB, uColA, clamp(gran * 0.78 + flareN * 0.36, 0.0, 1.0));
-      sc = mix(sc, vec3(1.0, 0.99, 0.96), clamp(coreHot * 0.56 + smoothstep(0.72, 0.98, gran + flareN * 0.26) * 0.28, 0.0, 0.85));
-      sphereCol = sc * (0.58 + 0.96 * limb) + uAtmoCol * fres * 0.68;
+      if (uVariant == 3) {
+        float cracks = pow(max(1e-4, ridged3(P * 5.2 + seedVec)), 4.0);
+        sphereCol = vec3(0.025, 0.028, 0.048) + uColA * cracks * 1.65 + uAtmoCol * pow(max(1e-4, 1.0 - ndv), 2.4) * 1.55;
+      } else if (uVariant == 5) {
+        float ph = (P.x * 2.4 + P.y * 3.0 + gran * 2.6) - uTime * 0.7;
+        vec3 spCol = 0.55 + 0.45 * cos(ph + vec3(0.0, 2.094, 4.188));
+        vec3 sc = mix(spCol, vec3(1.0, 0.99, 0.96), clamp(coreHot * 0.48, 0.0, 0.80));
+        sphereCol = sc * (0.64 + 0.90 * limb) + spCol * fres * 0.92;
+      } else {
+        vec3 sc = mix(uColB, uColA, clamp(gran * 0.78 + flareN * 0.36, 0.0, 1.0));
+        vec3 hotTint = mix(uColA, vec3(1.0, 0.99, 0.96), 0.72);
+        sc = mix(sc, hotTint, clamp(coreHot * 0.56 + smoothstep(0.72, 0.98, gran + flareN * 0.26) * 0.28, 0.0, 0.85));
+        sphereCol = sc * (0.58 + 0.96 * limb) + uAtmoCol * fres * 0.68;
+      }
     } else if (uKind == 6) {
       // Газовый гигант: пропускаем 3 лишних FBM до ветвления (экономия ~64–120 hash31 на пиксель)
       float turb = fbm3(P * 4.2 + seedVec + vec3(uTime * 0.05, 0.0, 0.0));
@@ -444,18 +544,38 @@ export function collectSectorSystemOrbiters(s, { isGM = false } = {}) {
     || (Array.isArray(s?.actorData?.items) ? s.actorData.items : []);
 
   const starItems = rawItems.filter(i => i?.type === "celestialBody" && i.system?.bodyType === "star");
-  const makeStarRec = (id, name, cls) => ({
-    id,
-    name,
-    starClass: cls,
-    colHex: STAR_COLOR[cls] || STAR_COLOR.yellowDwarf,
-    spec: resolvePlanet3DSpec({ id, name, bodyType: "star", starClass: cls }, { asStar: true }),
-    lostSpec: resolvePlanet3DSpec({ id, name, bodyType: "star", starClass: "redDwarf" }, { asStar: true })
-  });
+  const makeStarRec = (id, name, cls, extra = {}) => {
+    const app = resolveStarAppearance({
+      starClass: cls,
+      starColorPreset: extra.starColorPreset || "",
+      starCustomColor: extra.starCustomColor || "",
+      starSize: extra.starSize || 0
+    });
+    return {
+      id,
+      name,
+      starClass: cls,
+      starColorPreset: app.starColorPreset,
+      starCustomColor: app.starCustomColor,
+      starSize: app.starSize,
+      starSectorScale: app.sectorScale,
+      colHex: app.hasCustomColor ? app.hex : (STAR_COLOR[cls] || STAR_COLOR.yellowDwarf),
+      spec: resolvePlanet3DSpec({
+        id, name, bodyType: "star", starClass: cls,
+        starColorPreset: app.starColorPreset, starCustomColor: app.starCustomColor, starSize: app.starSize
+      }, { asStar: true }),
+      lostSpec: resolvePlanet3DSpec({ id, name, bodyType: "star", starClass: "redDwarf" }, { asStar: true })
+    };
+  };
   const stars = starItems.map((st, idx) => makeStarRec(
     st.id || st._id || `${s?.id || "sys"}-star-${idx}`,
     st.name || s?.name || "Звезда",
-    st.system?.starClass || s?.starClass || "yellowDwarf"
+    st.system?.starClass || s?.starClass || "yellowDwarf",
+    {
+      starColorPreset: st.system?.starColorPreset || "",
+      starCustomColor: st.system?.starCustomColor || "",
+      starSize: st.system?.starSize || 0
+    }
   ));
   if (!stars.length) {
     const fallbackClasses = Array.isArray(s?.starClasses) && s.starClasses.length
@@ -464,7 +584,12 @@ export function collectSectorSystemOrbiters(s, { isGM = false } = {}) {
     const nStars = Math.max(1, Math.min(2, Number(s?.nStars) || fallbackClasses.length));
     for (let i = 0; i < nStars; i++) {
       const cls = fallbackClasses[i] || fallbackClasses[0] || "yellowDwarf";
-      stars.push(makeStarRec(`${s?.id || "sys"}-star-${i}`, s?.name || "Звезда", cls));
+      const meta = Array.isArray(s?.starsMeta) ? s.starsMeta[i] : null;
+      stars.push(makeStarRec(`${s?.id || "sys"}-star-${i}`, s?.name || "Звезда", cls, {
+        starColorPreset: meta?.starColorPreset ?? (i === 0 ? s?.starColorPreset : ""),
+        starCustomColor: meta?.starCustomColor ?? (i === 0 ? s?.starCustomColor : ""),
+        starSize: meta?.starSize ?? (i === 0 ? s?.starSize : 0)
+      }));
     }
   }
 
@@ -628,14 +753,23 @@ export function resolveSectorStarSpec(s, { lost = false } = {}) {
     ? s.actor.items.find(i => i?.type === "celestialBody" && i.system?.bodyType === "star")
     : null;
   const starCls = actorStar?.system?.starClass || s.starClass || "yellowDwarf";
-  if (starCls === "blackHole") {
-    return resolvePlanet3DSpec({ id: s.id, name: s.name, bodyType: "star", starClass: "blackHole" }, { asStar: true, lost: false });
+  const starColorPreset = actorStar?.system?.starColorPreset ?? s.starColorPreset ?? "";
+  const starCustomColor = actorStar?.system?.starCustomColor ?? s.starCustomColor ?? "";
+  const starSize = actorStar?.system?.starSize ?? s.starSize ?? 0;
+  if (starCls === "blackHole" || starCls === "whiteHole" || starCls === "redHole") {
+    return resolvePlanet3DSpec({
+      id: actorStar?.id || s.id, name: actorStar?.name || s.name, bodyType: "star",
+      starClass: starCls, starColorPreset, starCustomColor, starSize
+    }, { asStar: true, lost: false });
   }
   const spec = resolvePlanet3DSpec({
     id: actorStar?.id || s.id,
     name: actorStar?.name || s.name,
     bodyType: "star",
-    starClass: lost ? "redDwarf" : starCls
+    starClass: lost ? "redDwarf" : starCls,
+    starColorPreset: lost ? "" : starColorPreset,
+    starCustomColor: lost ? "" : starCustomColor,
+    starSize
   }, { asStar: true, lost: false });
   if (lost) {
     return { ...spec, colA: [0.82, 0.30, 0.18], colB: [0.42, 0.08, 0.06], atmo: [0.76, 0.24, 0.16] };
@@ -645,16 +779,24 @@ export function resolveSectorStarSpec(s, { lost = false } = {}) {
 
 /** Определяет выразительный 3D-визуал небесного тела системы на карте сектора (главная планета при приближении, газовый гигант с кольцами, звезда или чёрная дыра). */
 export function resolveSectorBodySpec(s, { lost = false } = {}) {
-  const starCls = s.starClass || "yellowDwarf";
-  if (starCls === "blackHole") {
-    return resolvePlanet3DSpec({ id: s.id, name: s.name, bodyType: "star", starClass: "blackHole" }, { asStar: true, lost: false });
+  const actorStar = s.actor?.items && typeof s.actor.items.find === "function"
+    ? s.actor.items.find(i => i?.type === "celestialBody" && i.system?.bodyType === "star")
+    : null;
+  const starCls = actorStar?.system?.starClass || s.starClass || "yellowDwarf";
+  const starCustom = {
+    starColorPreset: actorStar?.system?.starColorPreset ?? s.starColorPreset ?? "",
+    starCustomColor: actorStar?.system?.starCustomColor ?? s.starCustomColor ?? "",
+    starSize: actorStar?.system?.starSize ?? s.starSize ?? 0
+  };
+  if (starCls === "blackHole" || starCls === "whiteHole" || starCls === "redHole") {
+    return resolvePlanet3DSpec({ id: s.id, name: s.name, bodyType: "star", starClass: starCls, ...starCustom }, { asStar: true, lost: false });
   }
   if (lost) {
     return resolvePlanet3DSpec({ id: s.id, name: s.name, role: s.role || "fortress", starClass: starCls }, { lost: true });
   }
-  // Маяки Навигаторов и гигантские звёзды — яркие кипящие 3D-светила с мощной короной
-  if (s.role === "beacon" || ["blueGiant", "redGiant", "pulsar"].includes(starCls)) {
-    return resolvePlanet3DSpec({ id: s.id, name: s.name, bodyType: "star", starClass: starCls }, { asStar: true });
+  // Маяки Навигаторов, гигантские и экзотические звёзды — яркие кипящие 3D-светила с мощной короной
+  if (s.role === "beacon" || ["blueGiant", "redGiant", "pulsar", "magnetar", "greenStar", "violetStar", "darkStar", "prismaticStar", "wolfRayet"].includes(starCls)) {
+    return resolvePlanet3DSpec({ id: s.id, name: s.name, bodyType: "star", starClass: starCls, ...starCustom }, { asStar: true });
   }
   // Если в системе есть разведанные ключевые планеты — берём главную планету (или газовый гигант)
   const actorItems = s.actor?.items;
@@ -686,23 +828,23 @@ export function resolveSectorBodySpec(s, { lost = false } = {}) {
     return spec;
   }
   if (starCls === "whiteStar") {
-    return resolvePlanet3DSpec({ id: s.id, name: s.name, bodyType: "star", starClass: starCls }, { asStar: true });
+    return resolvePlanet3DSpec({ id: s.id, name: s.name, bodyType: "star", starClass: starCls, ...starCustom }, { asStar: true });
   }
   // Остальные системы чередуем между выразительными 3D-планетами (включая миры с кольцами, ледяные, вулканические, океанские) и 3D-звёздами
   const h = hashStr(s.id || s.name || "sys") % 6;
   if (h === 0) return resolvePlanet3DSpec({ id: s.id, name: s.name, bodyType: "gasGiant", description: "кольца" });
-  if (h === 1) return resolvePlanet3DSpec({ id: s.id, name: s.name, bodyType: "star", starClass: starCls }, { asStar: true });
+  if (h === 1) return resolvePlanet3DSpec({ id: s.id, name: s.name, bodyType: "star", starClass: starCls, ...starCustom }, { asStar: true });
   if (h === 2) return resolvePlanet3DSpec({ id: s.id, name: s.name, worldClass: "ocean", description: "океан" });
   if (h === 3) return resolvePlanet3DSpec({ id: s.id, name: s.name, worldClass: "ice", description: "лед" });
   if (h === 4) return resolvePlanet3DSpec({ id: s.id, name: s.name, worldClass: "lava", description: "вулкан" });
-  return resolvePlanet3DSpec({ id: s.id, name: s.name, bodyType: "star", starClass: starCls }, { asStar: true });
+  return resolvePlanet3DSpec({ id: s.id, name: s.name, bodyType: "star", starClass: starCls, ...starCustom }, { asStar: true });
 }
 
 /** Единая 3D-высота звёздной системы над плоскостью астролябии `y = 0` (источник истины для WebGL2 и оверлея). */
 export function systemWorldY(s, A = null) {
   if (!s || A?.visual?.galacticOverlay) return 4.0;
   const yScale = A ? Math.max(1.0, Math.min(3.2, Math.sqrt(Math.max(atlasSize(A).w, atlasSize(A).h) / 2000))) : 1.0;
-  if (s.starClass === "blackHole") return 44.0 * yScale;
+  if (s.starClass === "blackHole" || s.starClass === "whiteHole" || s.starClass === "redHole") return 44.0 * yScale;
   const h = (hashStr(s.id || s.name || "sys") % 1000) / 1000;
   if (s.capital || s.key) return (48.0 + h * 14.0) * yScale;
   if (s.lost) return (26.0 + h * 10.0) * yScale;
@@ -712,13 +854,16 @@ export function systemWorldY(s, A = null) {
 /** Возвращает согласованный экранный радиус 3D-тела системы (для выравнивания 2D-колец, подписей и хит-теста). */
 export function sectorBodyScreenRadius(s, cam, { isLost = false, isGalactic = false } = {}) {
   const isKey = !!(s.key || s.capital);
-  const isBH = s.starClass === "blackHole";
+  const isBH = s.starClass === "blackHole" || s.starClass === "whiteHole" || s.starClass === "redHole";
   const basePx = isGalactic
     ? (s.capital ? 17.5 : isKey ? 13.5 : (isLost ? 11.5 : 9.8))
     : (s.capital ? 20.5 : isBH ? 26.0 : isKey ? 17.8 : (isLost ? 14.5 : 13.8));
+  const explicitMul = Number(s.starSectorScale) > 0
+    ? Number(s.starSectorScale)
+    : (Number(s.starSize) > 0 ? resolveStarAppearance(s).sectorScale : 1.0);
   const refDist = Math.max(1320, (cam?.cw || 2000) * 0.52);
   const zoomBoost = Math.max(0.86, Math.min(2.05, refDist / Math.max(220, cam.dist)));
-  return basePx * zoomBoost;
+  return basePx * explicitMul * zoomBoost;
 }
 
 export class SectorBodiesGL {
@@ -726,7 +871,7 @@ export class SectorBodiesGL {
     this.gl = gl;
     this.prog = link(gl, BODY_VS, BODY_FS, [
       "uViewProj", "uCamRight", "uCamUp", "uCenter", "uWorldRadius", "uQuadScale",
-      "uTime", "uKind", "uStarStyle", "uHasRing", "uShattered", "uSeed", "uAlpha", "uHighlight",
+      "uTime", "uKind", "uVariant", "uStarStyle", "uHasRing", "uShattered", "uSeed", "uAlpha", "uHighlight",
       "uColA", "uColB", "uAtmoCol", "uLightDir"
     ]);
     this.vao = gl.createVertexArray();
@@ -749,7 +894,7 @@ export class SectorBodiesGL {
   }
 
   _getSpec(s, lost, mode = "planet") {
-    const key = `${mode}:${s.id}:${s.role || ""}:${s.starClass || ""}:${lost ? 1 : 0}:${s.actor?.items?.contents?.length ?? ""}`;
+    const key = `${mode}:${s.id}:${s.role || ""}:${s.starClass || ""}:${s.starColorPreset || ""}:${s.starCustomColor || ""}:${s.starSize || 0}:${lost ? 1 : 0}:${s.actor?.items?.contents?.length ?? ""}`;
     let spec = this._specCache.get(key);
     if (!spec) {
       spec = mode === "star" ? resolveSectorStarSpec(s, { lost }) : resolveSectorBodySpec(s, { lost });
@@ -816,6 +961,7 @@ export class SectorBodiesGL {
       gl.uniform1f(p.u.uWorldRadius, worldRadius);
       gl.uniform1f(p.u.uQuadScale, quadScale);
       gl.uniform1i(p.u.uKind, spec.kind);
+      if (p.u.uVariant !== undefined && p.u.uVariant !== null) gl.uniform1i(p.u.uVariant, spec.variantIdx ?? spec.variant ?? 0);
       if (p.u.uStarStyle !== undefined && p.u.uStarStyle !== null) gl.uniform1i(p.u.uStarStyle, starStyle);
       gl.uniform1i(p.u.uHasRing, spec.ring ? 1 : 0);
       gl.uniform1i(p.u.uShattered, spec.shattered ? 1 : 0);
@@ -834,7 +980,7 @@ export class SectorBodiesGL {
       for (const d of drawList) {
         const starSpec = this._getSpec(d.s, d.isLost, "star");
         const sCls = d.s.starClass || "";
-        const stStyle = (sCls === "pulsar" || sCls === "neutronStar") ? 2 : (d.s.key || d.s.capital || ["blueGiant", "redGiant", "supergiant", "whiteStar"].includes(sCls)) ? 1 : 0;
+        const stStyle = (sCls === "pulsar" || sCls === "neutronStar" || sCls === "magnetar") ? 2 : (d.s.key || d.s.capital || ["blueGiant", "redGiant", "supergiant", "whiteStar", "prismaticStar", "wolfRayet"].includes(sCls)) ? 1 : 0;
         drawSpecAt(d.wx, d.wy, d.wz, d.worldR * (starSpec.kind === 11 ? 1.0 : 0.86), starSpec, d.alpha, d.hi, DEFAULT_LIGHT_VIEW, null, stStyle);
       }
       gl.bindVertexArray(null);
@@ -843,13 +989,14 @@ export class SectorBodiesGL {
 
     // На карте сектора на любом приближении отображается только главная звезда системы (или чёрная дыра).
     // Планеты, орбиты, спутники и станции открываются только внутри 3D-вида самой звёздной системы.
-    const maxStarR = 30.0 * Math.max(1.0, Math.max(cw, ch) / 2000);
+    const maxStarR = 40.0 * Math.max(1.0, Math.max(cw, ch) / 2000);
     for (const d of drawList) {
       const isKey = !!(d.s.key || d.s.capital);
-      const isBH = d.s.starClass === "blackHole";
-      const starBaseR = Math.max(11.0, Math.min(maxStarR, d.worldR * (isBH ? 1.32 : isKey ? 0.68 : 0.58))) * 1.20;
+      const isBH = d.s.starClass === "blackHole" || d.s.starClass === "whiteHole" || d.s.starClass === "redHole";
+      const minStarR = (Number(d.s.starSize) > 0 && Number(d.s.starSize) <= 3) ? 7.5 : 11.0;
+      const starBaseR = Math.max(minStarR, Math.min(maxStarR, d.worldR * (isBH ? 1.32 : isKey ? 0.68 : 0.58))) * 1.20;
       const sCls = d.s.starClass || "";
-      const starStyle = (sCls === "pulsar" || sCls === "neutronStar") ? 2 : (isKey || ["blueGiant", "redGiant", "supergiant", "whiteStar"].includes(sCls)) ? 1 : 0;
+      const starStyle = (sCls === "pulsar" || sCls === "neutronStar" || sCls === "magnetar") ? 2 : (isKey || ["blueGiant", "redGiant", "supergiant", "whiteStar", "prismaticStar", "wolfRayet"].includes(sCls)) ? 1 : 0;
       const starSpec = this._getSpec(d.s, d.isLost, "star");
       drawSpecAt(d.wx, d.wy, d.wz, starBaseR, starSpec, d.alpha, d.hi, DEFAULT_LIGHT_VIEW, null, starStyle);
     }

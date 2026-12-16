@@ -3,12 +3,19 @@
 
 import { worldNames } from "../../constants/star-view.mjs";
 import {
-  BODY_TYPES, ZONES, STAR_CLASSES, STAR_CONFIGS,
+  BODY_TYPES, ZONES, STAR_CLASSES, STAR_CONFIGS, STAR_PROFILES,
   XENOS_SPECIES, INHABITANTS, WORLD_CLASSES, generateSystem
 } from "../../constants/star-system.mjs";
+import {
+  STAR_SIZE_MIN, STAR_SIZE_MAX, STAR_COLOR_PRESETS,
+  normalizeStarHex, normalizeStarSize, resolveStarAppearance
+} from "../../constants/star-appearance.mjs";
+import {
+  openStarGeneratorDialog, renderStarClassOptionsHTML, renderStarColorPresetOptionsHTML
+} from "./star-generator-dialog.mjs";
 import { STAR_COLOR } from "./context-orbit.mjs";
 import { resolveCelestialBodyIcon } from "../../helpers/hud-icons.mjs";
-import { starAnimSprite } from "../../apps/sector/system-look.mjs";
+import { starAnimSprite, STAR_FILTER } from "../../apps/sector/system-look.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { WhDialog as Dialog } from "../../helpers/dialog.mjs";
 
@@ -28,13 +35,25 @@ const SYSTEM_PRESETS = Object.freeze({
   warp: {
     inhabitants: ["heretics"],
     stars: "1", starClass: "redGiant", density: "normal", bodyCount: 0,
-    life: "1", lifeType: "exotic", anomalies: "many", encounters: "many",
+    life: "1", lifeType: "exotic", anomalies: "many", encounters: "many", systemZones: "many",
     names: true, worldClasses: ["death"], guaranteedBodies: { anomaly: 1, derelict: 1 }
+  },
+  hadex: {
+    inhabitants: ["uncharted"],
+    stars: "1", starClass: "redHole", density: "normal", bodyCount: 0,
+    life: "none", lifeType: "exotic", anomalies: "many", encounters: "many", systemZones: "many",
+    names: true, worldClasses: [], guaranteedBodies: { derelict: 2, anomaly: 1 }
+  },
+  whiteHole: {
+    inhabitants: ["uncharted"],
+    stars: "1", starClass: "whiteHole", density: "normal", bodyCount: 0,
+    life: "none", lifeType: "exotic", anomalies: "many", encounters: "few", systemZones: "many",
+    names: true, worldClasses: [], guaranteedBodies: { radiationField: 1 }
   },
   uncharted: {
     inhabitants: ["uncharted"],
     stars: "0", starClass: "", density: "rich", bodyCount: 0,
-    life: "auto", lifeType: "any", anomalies: "many", encounters: "few",
+    life: "auto", lifeType: "any", anomalies: "many", encounters: "few", systemZones: "auto",
     names: false, worldClasses: [], guaranteedBodies: { gasGiant: 1 }
   }
 });
@@ -71,6 +90,8 @@ export function openCreateBodyDialog(actor) {
     + Object.entries(XENOS_SPECIES).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join("");
   const firstKey = Object.keys(BODY_TYPES)[0] || "planet";
   const initArt = resolveCelestialBodyIcon({ type: "celestialBody", system: { bodyType: firstKey } });
+  const cbStarClassOpts = renderStarClassOptionsHTML("yellowDwarf");
+  const cbStarPresetOpts = renderStarColorPresetOptionsHTML("");
 
   new Dialog({
     title: "Добавить небесное тело",
@@ -87,9 +108,13 @@ export function openCreateBodyDialog(actor) {
         <div class="ss-gen-cols two">
           <label class="ss-gen-field" style="grid-column:1 / -1;"><span>Название (опционально)</span><input type="text" id="cb-name" placeholder="Оставьте пустым для названия по типу…"/></label>
           <label class="ss-gen-field"><span>Тип тела</span><select id="cb-type">${opts}</select></label>
-          <label class="ss-gen-field"><span>Орбитальная зона</span><select id="cb-zone">${zopts}</select></label>
-          <label class="ss-gen-field"><span>Обращается вокруг</span><select id="cb-parent">${popts}</select></label>
-          <label class="ss-gen-field"><span>Присутствие ксеносов</span><select id="cb-xeno">${xopts}</select></label>
+          <label class="ss-gen-field" data-cb-nonstar><span>Орбитальная зона</span><select id="cb-zone">${zopts}</select></label>
+          <label class="ss-gen-field" data-cb-nonstar><span>Обращается вокруг</span><select id="cb-parent">${popts}</select></label>
+          <label class="ss-gen-field" data-cb-nonstar><span>Присутствие ксеносов</span><select id="cb-xeno">${xopts}</select></label>
+          <label class="ss-gen-field" data-cb-star style="display:none"><span>Класс звезды / дыры</span><select id="cb-starclass">${cbStarClassOpts}</select></label>
+          <label class="ss-gen-field" data-cb-star style="display:none"><span>Размер (1–10 · 0=Авто)</span><input type="number" id="cb-starsize" min="0" max="${STAR_SIZE_MAX}" value="0"/></label>
+          <label class="ss-gen-field" data-cb-star style="display:none"><span>Цветовой шаблон</span><select id="cb-starpreset">${cbStarPresetOpts}</select></label>
+          <label class="ss-gen-field" data-cb-star style="display:none"><span>Свой цвет</span><span class="sx-zcol-row"><input type="checkbox" id="cb-starusecol"/><input type="color" id="cb-starcol" value="#ffd65a"/></span></label>
         </div>
       </section>
     </div>`,
@@ -99,12 +124,21 @@ export function openCreateBodyDialog(actor) {
         callback: async html => {
           const bodyType = html.find("#cb-type").val();
           const customName = String(html.find("#cb-name").val() || "").trim();
-          const system = {
-            bodyType,
-            zone: html.find("#cb-zone").val(),
-            parentId: html.find("#cb-parent").val(),
-            xenosSpecies: html.find("#cb-xeno").val()
-          };
+          const system = bodyType === "star"
+            ? {
+              bodyType: "star",
+              starClass: html.find("#cb-starclass").val() || "yellowDwarf",
+              starColorPreset: html.find("#cb-starusecol").is(":checked") ? "" : (html.find("#cb-starpreset").val() || ""),
+              starCustomColor: html.find("#cb-starusecol").is(":checked") ? normalizeStarHex(html.find("#cb-starcol").val()) : "",
+              starSize: normalizeStarSize(html.find("#cb-starsize").val()),
+              scouted: true
+            }
+            : {
+              bodyType,
+              zone: html.find("#cb-zone").val(),
+              parentId: html.find("#cb-parent").val(),
+              xenosSpecies: html.find("#cb-xeno").val()
+            };
           const [it] = await actor.createEmbeddedDocuments("Item", [{
             name: customName || BODY_TYPES[bodyType]?.label || "Тело",
             type: "celestialBody",
@@ -117,13 +151,22 @@ export function openCreateBodyDialog(actor) {
     },
     default: "add",
     render: html => {
-      html.find("#cb-type").on("change", ev => {
-        const bt = ev.currentTarget.value;
-        const art = resolveCelestialBodyIcon({ type: "celestialBody", system: { bodyType: bt } });
+      const syncType = () => {
+        const bt = html.find("#cb-type").val();
+        const isSt = bt === "star";
+        html.find("[data-cb-star]").css("display", isSt ? "" : "none");
+        html.find("[data-cb-nonstar]").css("display", isSt ? "none" : "");
+        const art = isSt
+          ? starAnimSprite(html.find("#cb-starclass").val() || "yellowDwarf")
+          : resolveCelestialBodyIcon({ type: "celestialBody", system: { bodyType: bt } });
         html.find("#cb-preview-img").attr("src", art);
-      });
+      };
+      html.find("#cb-type").on("change", syncType);
+      html.find("#cb-starclass").on("change", syncType);
+      html.find("#cb-starcol").on("input", () => html.find("#cb-starusecol").prop("checked", true));
+      syncType();
     }
-  }, { width: 470, classes: ["warhammer-dbc", "wh-holo", "ssx-builder-dlg"] }).render(true);
+  }, { width: 490, classes: ["warhammer-dbc", "wh-holo", "ssx-builder-dlg"] }).render(true);
 }
 
 /** Диалог процедурной генерации (конструктор) звёздной системы. */
@@ -132,8 +175,11 @@ export function openGenerateSystemDialog(actor) {
     `<label class="ss-gen-opt"><input type="checkbox" class="gen-inh" value="${esc(k)}"/><span>${esc(v)}</span></label>`).join("");
   const xopts = Object.entries(XENOS_SPECIES)
     .map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join("");
-  const scopts = `<option value="" selected>Случайно</option>`
-    + Object.entries(STAR_CLASSES).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join("");
+  const scopts = renderStarClassOptionsHTML("", { includeRandom: true });
+  const presetOpts = renderStarColorPresetOptionsHTML("");
+  const miniSwatchesHtml = Object.values(STAR_COLOR_PRESETS).map(p =>
+    `<button type="button" class="sg-mini-dot" data-gen-spreset="${esc(p.key)}" style="--sw:${esc(p.hex)}" data-tooltip="${esc(`${p.label} (${p.hex.toUpperCase()})`)}"></button>`
+  ).join("");
   const wcopts = Object.entries(WORLD_CLASSES)
     .map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join("");
   const playerDyn = game.settings.get("warhammer-dbc", "playerDynasty") || "";
@@ -170,8 +216,11 @@ export function openGenerateSystemDialog(actor) {
         <button type="button" class="ssx-gen-preset" data-preset="imperial"><i class="fa-solid fa-landmark"></i><span>Империум</span><small>Улей · Агромир</small></button>
         <button type="button" class="ssx-gen-preset" data-preset="frontier"><i class="fa-solid fa-compass"></i><span>Пограничье</span><small>ВТ · Пираты</small></button>
         <button type="button" class="ssx-gen-preset" data-preset="warp"><i class="fa-solid fa-burst"></i><span>Разлом</span><small>Хаос · Аномалии</small></button>
+        <button type="button" class="ssx-gen-preset" data-preset="hadex"><i class="fa-solid fa-hurricane"></i><span>Красная Дыра</span><small>Гадекс · Скитальцы</small></button>
+        <button type="button" class="ssx-gen-preset" data-preset="whiteHole"><i class="fa-solid fa-sun"></i><span>Белая Дыра</span><small>Радиация · Выброс</small></button>
         <button type="button" class="ssx-gen-preset" data-preset="uncharted"><i class="fa-solid fa-meteor"></i><span>Дикий космос</span><small>Без имён · Риск</small></button>
       </div>
+      <div id="gen-star-prof" class="ssx-gen-star-prof" style="display:none"></div>
 
       <section class="ss-gen-sec">
         <h4><i class="fa-solid fa-flag"></i>Заселённость и фракции <em>можно комбинировать</em></h4>
@@ -186,6 +235,27 @@ export function openGenerateSystemDialog(actor) {
             <select id="gen-stars"><option value="0" selected>Случайно (1–3)</option><option value="1">1 звезда</option><option value="2">2 (двойная)</option><option value="3">3 (тройная)</option></select></label>
           <label class="ss-gen-field"><span>Класс главной</span><select id="gen-starclass">${scopts}</select></label>
         </div>
+        <div class="ss-gen-cols two" style="margin-top:6px;">
+          <label class="ss-gen-field"><span>Размер светила / дыры (<b id="gen-starsize-lbl">Авто</b>)</span>
+            <div class="sg-size-ctrl">
+              <button type="button" class="sg-auto-btn is-on" id="gen-starsize-auto" data-tooltip="Автоматический размер по классу">Авто</button>
+              <input type="range" id="gen-starsize" min="${STAR_SIZE_MIN}" max="${STAR_SIZE_MAX}" step="1" value="5"/>
+              <input type="hidden" id="gen-starsize-val" value="0"/>
+            </div>
+          </label>
+          <label class="ss-gen-field"><span>Шаблон цвета звезды</span>
+            <select id="gen-starpreset">${presetOpts}</select>
+          </label>
+        </div>
+        <div class="sg-mini-row">
+          <label class="sg-picker-wrap" data-tooltip="Задать свой произвольный цвет звезды или диска дыры">
+            <input type="checkbox" id="gen-starusecol"/>
+            <input type="color" id="gen-starcol" value="#ffd65a"/>
+            <span>Свой цвет</span>
+          </label>
+          <button type="button" class="sg-roll-btn is-pri" id="gen-open-stargen" style="flex:0 0 auto;margin-left:auto" data-tooltip="Открыть 3D-генератор звёзд и дыр с живым предпросмотром"><i class="fa-solid fa-sun"></i>3D Генератор звезды…</button>
+        </div>
+        <div class="sg-mini-swatches">${miniSwatchesHtml}</div>
         <div class="ss-gen-dens-row">
           <div class="ss-gen-seg" role="group" aria-label="Число планет и тел">
             <button type="button" class="ss-gen-seg-btn" data-dens="sparse">Разрежённо</button>
@@ -228,14 +298,16 @@ export function openGenerateSystemDialog(actor) {
       </section>
 
       <section class="ss-gen-sec">
-        <h4><i class="fa-solid fa-satellite-dish"></i>Феномены и каталог</h4>
+        <h4><i class="fa-solid fa-satellite-dish"></i>Феномены, внутренние зоны и каталог</h4>
         <div class="ss-gen-cols">
           <label class="ss-gen-field"><span>Аномалии</span>
             <select id="gen-anom"><option value="auto" selected>Авто</option><option value="none">Нет</option><option value="few">Немного</option><option value="many">Много</option></select></label>
           <label class="ss-gen-field"><span>Случайные встречи</span>
             <select id="gen-enc"><option value="auto" selected>Авто</option><option value="none">Нет</option><option value="few">Немного</option><option value="many">Много</option></select></label>
-          <label class="ss-gen-check" style="align-self:end;"><input type="checkbox" id="gen-names" checked/><span>Лорные имена</span></label>
+          <label class="ss-gen-field"><span>Внутренние зоны</span>
+            <select id="gen-syszones"><option value="auto" selected>Авто (по звезде)</option><option value="none">Нет</option><option value="few">1–2 зоны</option><option value="many">Насыщенно (3–4)</option></select></label>
         </div>
+        <label class="ss-gen-check" style="margin-top:6px;"><input type="checkbox" id="gen-names" checked/><span>Лорные имена (иначе каталожные номера)</span></label>
       </section>
 
       <div id="gen-telemetry" class="ssx-gen-telemetry"></div>
@@ -252,26 +324,34 @@ export function openGenerateSystemDialog(actor) {
           const bodyCount = densMode === "exact" ? Math.max(1, Math.min(16, Number(html.find("#gen-body-count").val()) || 6)) : 0;
           const stars = Number(html.find("#gen-stars").val()) || 0;
           const starClass = html.find("#gen-starclass").val() || null;
+          const useCustomCol = html.find("#gen-starusecol").is(":checked");
+          const starColorPreset = useCustomCol ? "" : (html.find("#gen-starpreset").val() || "");
+          const starCustomColor = useCustomCol ? normalizeStarHex(html.find("#gen-starcol").val()) : "";
+          const starSize = normalizeStarSize(html.find("#gen-starsize-val").val());
           const life = html.find("#gen-life").val();
           const lifeType = html.find("#gen-lifetype").val();
           const anomalies = html.find("#gen-anom").val();
           const encounters = html.find("#gen-enc").val();
+          const systemZonesMode = html.find("#gen-syszones").val() || "auto";
           const useNames = html.find("#gen-names").is(":checked");
           const dynasty = inhabitants.includes("rogueTrader") ? (html.find("#gen-dyn").val() || "") : "";
           const worldClasses = [...wcList];
           const guaranteedBodies = { ...guarMap };
           const avoid = worldNames();
-          const { features, baseName, config, bodies } = generateSystem({
-            inhabitants, xenosSpecies, density, bodyCount, guaranteedBodies, stars, starClass, life, lifeType,
-            anomalies, encounters, useNames, avoid, dynasty, worldClasses
+          const { features, baseName, config, bodies, systemZones } = generateSystem({
+            inhabitants, xenosSpecies, density, bodyCount, guaranteedBodies, stars, starClass,
+            starColorPreset, starCustomColor, starSize, life, lifeType,
+            anomalies, encounters, systemZones: systemZonesMode, useNames, avoid, dynasty, worldClasses
           });
           const starName = bodies.find(b => b.system.bodyType === "star")?.name || baseName;
+          const prevZones = Array.isArray(actor.system.systemZones) ? actor.system.systemZones : [];
           const update = {
             "system.dominantStar": starName,
             "system.starConfig": STAR_CONFIGS[config] || "",
             "system.inhabitants": inhabitants,
             "system.xenosSpecies": inhabitants.includes("xenos") ? xenosSpecies : actor.system.xenosSpecies,
-            "system.systemFeatures": [...new Set([...(actor.system.systemFeatures || []), ...features])]
+            "system.systemFeatures": [...new Set([...(actor.system.systemFeatures || []), ...features])],
+            ...(systemZones?.length ? { "system.systemZones": [...prevZones, ...systemZones] } : {})
           };
           const cur = (actor.name || "").trim();
           if (useNames && baseName && (!cur || /^(Звёздная система|Новый Актор|New Actor|Unnamed)/i.test(cur))) {
@@ -279,7 +359,8 @@ export function openGenerateSystemDialog(actor) {
           }
           await actor.update(update);
           await actor.createEmbeddedDocuments("Item", bodies, { keepId: true });
-          ui.notifications.info(`Сгенерировано тел: ${bodies.length}.`);
+          const zMsg = systemZones?.length ? `, внутренних зон: ${systemZones.length}` : "";
+          ui.notifications.info(`Сгенерировано тел: ${bodies.length}${zMsg}.`);
         }
       },
       cancel: { label: "Отмена" }
@@ -287,11 +368,45 @@ export function openGenerateSystemDialog(actor) {
     default: "go",
     render: html => {
       const updateStarPreview = () => {
-        const sc = html.find("#gen-starclass").val() || "yellowDwarf";
+        const rawSc = html.find("#gen-starclass").val();
+        const sc = rawSc || "yellowDwarf";
+        const useCol = html.find("#gen-starusecol").is(":checked");
+        const presetKey = useCol ? "" : (html.find("#gen-starpreset").val() || "");
+        const customHex = useCol ? normalizeStarHex(html.find("#gen-starcol").val()) : "";
+        const explicitSz = normalizeStarSize(html.find("#gen-starsize-val").val());
+        const app = resolveStarAppearance({ starClass: sc, starColorPreset: presetKey, starCustomColor: customHex, starSize: explicitSz });
+        const col = app.hasCustomColor ? app.hex : (STAR_COLOR[sc] || "#e9c46a");
+        const flt = app.customCssFilter || (STAR_FILTER[sc] && STAR_FILTER[sc] !== "none" ? STAR_FILTER[sc] : "");
         const orb = html.find("#gen-star-orb")[0];
-        if (!orb) return;
-        orb.src = starAnimSprite(sc);
-        orb.style.setProperty("--orb-c", STAR_COLOR[sc] || "#e9c46a");
+        if (orb) {
+          orb.src = starAnimSprite(sc);
+          orb.style.setProperty("--orb-c", col);
+          orb.style.filter = flt;
+          orb.style.transform = app.hasExplicitSize ? `scale(${(0.68 + (app.sizeTier - 1) * 0.068).toFixed(2)})` : "";
+        }
+        html.find("#gen-starsize").val(String(app.sizeTier));
+        html.find("#gen-starsize-auto").toggleClass("is-on", !app.hasExplicitSize);
+        html.find("#gen-starsize-lbl").text(app.hasExplicitSize ? `${app.sizeTier}/10 · ${app.sizeLabel}` : `Авто (${app.sizeTier}/10)`);
+        if (!useCol) html.find("#gen-starcol").val(col);
+        html.find(".sg-mini-dot").each((_i, el) => {
+          el.classList.toggle("is-on", !useCol && el.dataset.genSpreset === presetKey);
+        });
+        const profEl = html.find("#gen-star-prof")[0];
+        const prof = rawSc ? STAR_PROFILES[rawSc] : null;
+        if (profEl) {
+          if (prof) {
+            profEl.style.display = "";
+            profEl.style.setProperty("--orb-c", col);
+            profEl.textContent = "";
+            const bEl = document.createElement("b");
+            bEl.textContent = `${STAR_CLASSES[rawSc]} · ${prof.tag}`;
+            const pEl = document.createElement("span");
+            pEl.textContent = prof.rules;
+            profEl.append(bEl, pEl);
+          } else {
+            profEl.style.display = "none";
+          }
+        }
       };
 
       const setDensMode = mode => {
@@ -411,6 +526,7 @@ export function openGenerateSystemDialog(actor) {
         html.find("#gen-lifetype").val(p.lifeType);
         html.find("#gen-anom").val(p.anomalies);
         html.find("#gen-enc").val(p.encounters);
+        if (p.systemZones) html.find("#gen-syszones").val(p.systemZones);
         html.find("#gen-names").prop("checked", p.names);
         wcList.length = 0;
         wcList.push(...p.worldClasses);
@@ -425,6 +541,57 @@ export function openGenerateSystemDialog(actor) {
       html.find('.gen-inh').on("change", toggleDyn);
       html.find("#gen-starclass").on("change", () => { updateStarPreview(); updateTelemetry(); });
       html.find("#gen-stars").on("change", updateTelemetry);
+      html.find("#gen-starsize").on("input", ev => {
+        html.find("#gen-starsize-val").val(String(normalizeStarSize(ev.currentTarget.value)));
+        updateStarPreview();
+      });
+      html.find("#gen-starsize-auto").on("click", () => {
+        html.find("#gen-starsize-val").val("0");
+        updateStarPreview();
+      });
+      html.find("#gen-starpreset").on("change", () => {
+        html.find("#gen-starusecol").prop("checked", false);
+        updateStarPreview();
+      });
+      html.find("#gen-starcol").on("input", () => {
+        html.find("#gen-starusecol").prop("checked", true);
+        html.find("#gen-starpreset").val("");
+        updateStarPreview();
+      });
+      html.find("#gen-starusecol").on("change", updateStarPreview);
+      html.find("[data-gen-spreset]").on("click", ev => {
+        const key = ev.currentTarget.dataset.genSpreset || "";
+        const cur = html.find("#gen-starpreset").val();
+        html.find("#gen-starusecol").prop("checked", false);
+        html.find("#gen-starpreset").val(cur === key ? "" : key);
+        updateStarPreview();
+      });
+      html.find("#gen-open-stargen").on("click", () => {
+        const useCol = html.find("#gen-starusecol").is(":checked");
+        openStarGeneratorDialog({
+          initial: {
+            starClass: html.find("#gen-starclass").val() || "yellowDwarf",
+            starColorPreset: useCol ? "" : (html.find("#gen-starpreset").val() || ""),
+            starCustomColor: useCol ? normalizeStarHex(html.find("#gen-starcol").val()) : "",
+            starSize: normalizeStarSize(html.find("#gen-starsize-val").val())
+          },
+          applyLabel: "Применить в конструктор",
+          onApply: data => {
+            html.find("#gen-starclass").val(data.starClass);
+            html.find("#gen-starsize-val").val(String(data.starSize || 0));
+            if (data.starCustomColor) {
+              html.find("#gen-starusecol").prop("checked", true);
+              html.find("#gen-starcol").val(data.starCustomColor);
+              html.find("#gen-starpreset").val("");
+            } else {
+              html.find("#gen-starusecol").prop("checked", false);
+              html.find("#gen-starpreset").val(data.starColorPreset || "");
+            }
+            updateStarPreview();
+            updateTelemetry();
+          }
+        });
+      });
       html.find("#gen-wc-add").on("click", () => {
         const wc = html.find("#gen-wc-pick").val();
         if (wc) { wcList.push(wc); renderWc(); }

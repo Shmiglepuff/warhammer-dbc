@@ -5,6 +5,7 @@
 
 import { hashStr } from "./geometry.mjs";
 import { GlbMeshRenderer, buildModelMatrix } from "./glb-mesh-gl.mjs";
+import { resolveStarAppearance } from "../../constants/star-appearance.mjs";
 
 const FULLSCREEN_VS = `#version 300 es
 precision highp float;
@@ -28,12 +29,14 @@ uniform float uTime;
 uniform float uSeed;
 uniform float uSpin;
 uniform float uTilt;
-uniform int uKind;     // 0:terra/agri, 1:hive/throne, 2:forge/mars, 3:ice, 4:lava/death, 5:desert, 6:gas, 7:ocean, 8:shrine/fortress, 9:barren/dead, 10:star, 11:blackhole
+uniform int uKind;     // 0:terra/agri, 1:hive/throne, 2:forge/mars, 3:ice, 4:lava/death, 5:desert, 6:gas, 7:ocean, 8:shrine/fortress, 9:barren/dead, 10:star, 11:singularity
+uniform int uVariant;  // подтип звезды/сингулярности (11: 0=ЧД, 1=БД, 2=КД; 10: 1=зелёная, 2=варп, 3=тёмная, 4=магнетар, 5=призма, 6=Вольф-Райе)
 uniform int uHasRing;  // 0 | 1
 uniform int uShattered;// 0 | 1 (расколотый / Экстерминатус мир)
 uniform vec3 uColA;    // основной цвет поверхности / моря / ядра
 uniform vec3 uColB;    // цвет континентов / полос / коры
 uniform vec3 uAtmoCol; // цвет атмосферы / короны / огней
+uniform float uSizeScale; // визуальный масштаб сферы/сингулярности в 3D-превью (0.60..1.26)
 
 float hash31(vec3 p) {
   p = fract(p * 0.1031);
@@ -103,6 +106,7 @@ void main() {
   vec2 uv = (vUv * 2.0 - 1.0) * aspect;
   float wideHero = smoothstep(1.35, 1.95, aspect.x);
   uv.y -= wideHero * 0.16;
+  uv /= clamp(uSizeScale > 0.05 ? uSizeScale : 1.0, 0.52, 1.38);
 
   vec3 ro = vec3(0.0, 0.0, 3.05);
   vec3 rd = normalize(vec3(uv * 0.58, -1.0));
@@ -126,13 +130,78 @@ void main() {
   vec3 lightDir = normalize(vec3(0.68, 0.42, 0.60));
   vec3 seedVec = vec3(fract(uSeed * 0.013) * 19.0, fract(uSeed * 0.029) * 23.0, fract(uSeed * 0.047) * 17.0);
 
-  // Чёрная дыра (релятивистское линзирование + наклонный аккреционный диск)
+  // Сингулярности: 0 = Чёрная дыра, 1 = Белая дыра, 2 = Красная дыра (Гадекс)
   if (uKind == 11) {
     vec3 ringN = normalize(vec3(0.14, 0.92, 0.36));
     float denom = dot(rd, ringN);
     vec3 col = bg;
-    // Задняя и передняя части аккреционного диска + гравитационный ореол
     float dCenter = length(cross(ro, rd));
+    if (uVariant == 1) {
+      // Белая дыра: ослепительное антигравитационное ядро, расходящиеся ударные кольца и лучи выброса
+      float core = 1.0 - smoothstep(0.42, 0.56, dCenter);
+      float burst = exp(-dCenter * 2.2) * 1.45;
+      float wave1 = exp(-pow((dCenter - (0.62 + fract(uTime * 0.28) * 1.15)) * 12.0, 2.0)) * 0.72;
+      float wave2 = exp(-pow((dCenter - (0.62 + fract(uTime * 0.28 + 0.5) * 1.15)) * 12.0, 2.0)) * 0.58;
+      float rayAng = atan(uv.y, uv.x);
+      float rays = pow(max(0.0, 0.5 + 0.5 * sin(rayAng * 8.0 + uTime * 0.5)), 4.0) * exp(-dCenter * 1.35) * 0.85;
+      float jet = exp(-abs(uv.x) * 14.0) * smoothstep(0.25, 0.85, abs(uv.y)) * exp(-abs(uv.y) * 0.95) * 0.95;
+      col += mix(uAtmoCol, vec3(1.0, 0.98, 0.94), 0.36) * (burst + wave1 + wave2 + rays + jet);
+      if (abs(denom) > 0.002) {
+        float tRing = -dot(ro, ringN) / denom;
+        if (tRing > 0.0) {
+          vec3 rp = ro + rd * tRing;
+          float rr = length(rp);
+          if (rr > 0.54 && rr < 1.95) {
+            float ang = atan(rp.z, rp.x) - uTime * 0.95 - (1.8 / (rr + 0.20));
+            float band = fbm3(vec3(cos(ang) * rr * 2.4, sin(ang) * rr * 2.4, rr * 4.0 - uTime * 0.8));
+            float env = smoothstep(0.54, 0.72, rr) * (1.0 - smoothstep(1.22, 1.95, rr));
+            vec3 dCol = mix(uColB, uColA, smoothstep(0.25, 0.82, band));
+            col += dCol * env * (0.75 + band * 1.1);
+          }
+        }
+      }
+      col = mix(col, vec3(1.0, 0.99, 0.96) * 1.65, core);
+      outColor = vec4(aces(col), 1.0);
+      return;
+    }
+    if (uVariant == 2) {
+      // Красная дыра (Аномалия Гадекса): багровый разлом реальности, рваная спираль и летящие наружу искры
+      float tearWob = (ridged3(vec3(uv * 4.5, uTime * 0.35 + uSeed)) - 0.5) * 0.09;
+      float dTear = dCenter + tearWob;
+      float p1 = (dTear - 0.52) * 14.0;
+      float p2 = (dTear - 0.68) * 4.0;
+      float riftRim = exp(-(p1 * p1)) * 2.5 + exp(-(p2 * p2)) * 0.85;
+      vec3 riftHot = mix(uColA, vec3(1.0, 0.94, 0.86), 0.36);
+      col += mix(uColA, riftHot, 0.38) * riftRim;
+      if (abs(denom) > 0.002) {
+        float tRing = -dot(ro, ringN) / denom;
+        if (tRing > 0.0) {
+          vec3 rp = ro + rd * tRing;
+          float rr = length(rp);
+          if (rr > 0.52 && rr < 2.05) {
+            float ang = atan(rp.z, rp.x) - uTime * 0.85 + (2.6 / (rr + 0.14));
+            float band = ridged3(vec3(cos(ang) * rr * 2.6, sin(ang) * rr * 2.6, rr * 4.5 - uTime * 0.55));
+            float env = smoothstep(0.52, 0.72, rr) * (1.0 - smoothstep(1.25, 2.05, rr));
+            vec3 diskCol = mix(uColB, uColA, smoothstep(0.22, 0.82, band))
+              + riftHot * smoothstep(0.76, 0.96, band) * 0.9;
+            float behind = step(0.0, rp.z);
+            float holeMask = smoothstep(0.45, 0.53, dTear);
+            col += diskCol * env * (0.72 + band * 1.45) * mix(holeMask, 1.0, behind);
+          }
+        }
+      }
+      // Выброшенные из разлома светящиеся искры-обломки
+      float spAng = atan(uv.y, uv.x);
+      float spN = hash31(vec3(floor(spAng * 9.0), floor(dCenter * 8.0 - uTime * 1.4), uSeed));
+      float sparks = smoothstep(0.90, 0.99, spN) * smoothstep(0.50, 0.72, dCenter) * (1.0 - smoothstep(1.25, 1.85, dCenter));
+      col += mix(uAtmoCol, vec3(1.0, 0.92, 0.82), 0.35) * sparks * 2.4;
+      float hole = 1.0 - smoothstep(0.44, 0.50, dTear);
+      float veins = pow(max(1e-4, ridged3(vec3(uv * 7.0, uTime * 0.4 + uSeed))), 4.0) * hole;
+      col = mix(col, uColB * 0.06 + uColA * veins * 0.95, hole);
+      outColor = vec4(aces(col), 1.0);
+      return;
+    }
+    // Чёрная дыра (стандартная релятивистская сингулярность)
     float p1 = (dCenter - 0.52) * 16.0;
     float p2 = (dCenter - 0.62) * 4.5;
     float photonRing = exp(-(p1 * p1)) * 2.1;
@@ -148,8 +217,7 @@ void main() {
           float band = fbm3(vec3(cos(ang) * rr * 2.5, sin(ang) * rr * 2.5, rr * 4.2));
           float env = smoothstep(0.56, 0.74, rr) * (1.0 - smoothstep(1.18, 1.85, rr));
           float doppler = 0.72 + 0.42 * clamp(rp.x / max(rr, 0.1), -1.0, 1.0);
-          vec3 diskCol = mix(uColB, vec3(1.0, 0.92, 0.76), smoothstep(0.35, 0.85, band)) * doppler;
-          // Затеняем заднюю часть за горизонтом событий
+          vec3 diskCol = mix(uColB, mix(uColA, vec3(1.0, 0.96, 0.90), 0.45), smoothstep(0.32, 0.85, band)) * doppler;
           float behind = step(0.0, rp.z);
           float holeMask = smoothstep(0.46, 0.52, dCenter);
           float visDisk = mix(holeMask, 1.0, behind);
@@ -157,7 +225,6 @@ void main() {
         }
       }
     }
-    // Чёрный горизонт событий
     float hole = 1.0 - smoothstep(0.46, 0.50, dCenter);
     col = mix(col, vec3(0.004, 0.005, 0.009), hole);
     outColor = vec4(aces(col), 1.0);
@@ -201,7 +268,30 @@ void main() {
   if (uKind == 10) {
     float corona = exp(-max(0.0, dRim - 0.96) * 4.2) * 1.15;
     float rays = 0.75 + 0.25 * fbm3(vec3(uv * 3.5, uTime * 0.25));
-    col += uAtmoCol * corona * rays;
+    vec3 corCol = uAtmoCol;
+    if (uVariant == 3) {
+      // Тёмная звезда: резкое серебристо-фиолетовое кольцо полного затмения
+      float eclRing = exp(-pow((dRim - 1.01) * 18.0, 2.0)) * 2.1;
+      float stream = pow(max(0.0, 0.5 + 0.5 * sin(atan(uv.y, uv.x) * 6.0 + uTime * 0.22)), 2.0) * exp(-max(0.0, dRim - 0.98) * 3.0);
+      col += mix(uAtmoCol, vec3(0.92, 0.95, 1.0), 0.45) * (eclRing + stream * 0.65);
+    } else if (uVariant == 4) {
+      // Магнетар: биполярные магнитные дуги и полярные джеты
+      float arcR = abs(length(vec2(abs(uv.x) - 0.72, uv.y * 0.75)) - 0.85);
+      float magArc = exp(-arcR * 18.0) * smoothstep(0.90, 1.04, dRim) * 0.95;
+      float jet = exp(-abs(uv.x) * 16.0) * smoothstep(0.88, 1.25, abs(uv.y)) * exp(-abs(uv.y) * 0.7) * 1.1;
+      col += corCol * (corona * rays + magArc) + mix(uAtmoCol, vec3(0.84, 0.94, 1.0), 0.40) * jet;
+    } else if (uVariant == 5) {
+      // Призматическая звезда: переливчатая радужная корона
+      float ph = atan(uv.y, uv.x) * 2.0 + dRim * 3.5 - uTime * 0.9;
+      corCol = 0.55 + 0.45 * cos(ph + vec3(0.0, 2.094, 4.188));
+      col += corCol * corona * (0.9 + 0.35 * rays);
+    } else if (uVariant == 6) {
+      // Звезда Вольфа-Райе: внешняя оболочка ионизированного звёздного ветра
+      float shell = exp(-pow((dRim - 1.38) * 9.0, 2.0)) * (0.65 + 0.35 * fbm3(vec3(uv * 4.5, uTime * 0.35)));
+      col += corCol * corona * rays + mix(uAtmoCol, vec3(0.96, 0.36, 0.82), 0.38) * shell * 1.25;
+    } else {
+      col += corCol * corona * rays;
+    }
   } else {
     float halo = exp(-max(0.0, dRim - 0.98) * 9.5) * 0.42;
     col += uAtmoCol * halo;
@@ -219,13 +309,27 @@ void main() {
     float fres = pow(max(1e-4, 1.0 - ndv), 3.1);
 
     if (uKind == 10) {
-      // 3D кипящая плазма звезды с конвективными гранулами и потемнением к краю
+      // 3D кипящая плазма звезды с экзотическими подтипами (uVariant 0..6)
       float gran = fbm3(P * 5.8 + seedVec + vec3(uTime * 0.22, -uTime * 0.15, 0.0));
       float flare = ridged3(P * 3.4 - vec3(uTime * 0.18));
       float limb = pow(max(1e-4, ndv), 0.42);
-      vec3 sCol = mix(uColB, uColA, clamp(gran * 0.8 + flare * 0.45, 0.0, 1.0));
-      sCol = mix(sCol, vec3(1.0, 0.98, 0.92), smoothstep(0.62, 0.95, gran + flare * 0.35));
-      col = sCol * (0.75 + 0.95 * limb) + uAtmoCol * fres * 0.85;
+      if (uVariant == 3) {
+        // Тёмная звезда: обсидиановый затменный диск с тлеющими трещинами коры и ярким серебряным ободом
+        float cracks = pow(max(1e-4, ridged3(P * 5.6 + seedVec * 0.7)), 4.2);
+        vec3 darkCrust = vec3(0.022, 0.024, 0.040) + uColB * gran * 0.14;
+        col = darkCrust + uColA * cracks * 1.75 + mix(uAtmoCol, vec3(0.94, 0.96, 1.0), 0.45) * pow(max(1e-4, 1.0 - ndv), 2.3) * 1.85;
+      } else if (uVariant == 5) {
+        // Призматическая звезда: переливчатый спектр по поверхности и лимбу
+        float ph = (P.x * 2.4 + P.y * 3.1 + gran * 2.8) - uTime * 0.7;
+        vec3 specCol = 0.55 + 0.45 * cos(ph + vec3(0.0, 2.094, 4.188));
+        vec3 sCol = mix(specCol, vec3(1.0, 0.99, 0.97), smoothstep(0.64, 0.94, gran + flare * 0.32));
+        col = sCol * (0.78 + 0.90 * limb) + specCol * fres * 1.1;
+      } else {
+        vec3 sCol = mix(uColB, uColA, clamp(gran * 0.8 + flare * 0.45, 0.0, 1.0));
+        vec3 hotCore = mix(uColA, vec3(1.0, 0.99, 0.97), 0.72);
+        sCol = mix(sCol, hotCore, smoothstep(0.62, 0.95, gran + flare * 0.35));
+        col = sCol * (0.75 + 0.95 * limb) + uAtmoCol * fres * 0.85;
+      }
     } else if (uKind == 6) {
       // Газовый гигант: пропускаем 5 тяжёлых FBM для рельефа (не используются у гигантов!)
       float turb = fbm3(P * 4.4 + seedVec + vec3(uTime * 0.06, 0.0, 0.0));
@@ -370,12 +474,20 @@ export const PLANET_PRESETS = Object.freeze({
   fortress: { kind: 8, colA: [0.24, 0.28, 0.34], colB: [0.50, 0.54, 0.60], atmo: [0.62, 0.74, 0.92], ring: 0 },
   shrine:   { kind: 8, colA: [0.42, 0.36, 0.26], colB: [0.78, 0.70, 0.52], atmo: [0.96, 0.84, 0.52], ring: 0 },
   barren:   { kind: 9, colA: [0.26, 0.26, 0.28], colB: [0.48, 0.46, 0.44], atmo: [0.46, 0.52, 0.62], ring: 0 },
-  starGold:   { kind: 10, colA: [1.00, 0.84, 0.46], colB: [0.90, 0.46, 0.12], atmo: [1.00, 0.78, 0.36], ring: 0 },
-  starOrange: { kind: 10, colA: [1.00, 0.68, 0.30], colB: [0.84, 0.28, 0.08], atmo: [0.98, 0.56, 0.22], ring: 0 },
-  starBlue:   { kind: 10, colA: [0.72, 0.90, 1.00], colB: [0.24, 0.52, 0.98], atmo: [0.48, 0.78, 1.00], ring: 0 },
-  starWhite:  { kind: 10, colA: [0.94, 0.96, 1.00], colB: [0.56, 0.68, 0.86], atmo: [0.78, 0.88, 1.00], ring: 0 },
-  starRed:    { kind: 10, colA: [1.00, 0.46, 0.22], colB: [0.72, 0.12, 0.08], atmo: [0.96, 0.34, 0.18], ring: 0 },
-  blackHole:  { kind: 11, colA: [0.84, 0.56, 1.00], colB: [0.42, 0.16, 0.78], atmo: [0.76, 0.44, 1.00], ring: 0 }
+  starGold:      { kind: 10, variant: 0, colA: [1.00, 0.84, 0.46], colB: [0.90, 0.46, 0.12], atmo: [1.00, 0.78, 0.36], ring: 0 },
+  starOrange:    { kind: 10, variant: 0, colA: [1.00, 0.68, 0.30], colB: [0.84, 0.28, 0.08], atmo: [0.98, 0.56, 0.22], ring: 0 },
+  starBlue:      { kind: 10, variant: 0, colA: [0.72, 0.90, 1.00], colB: [0.24, 0.52, 0.98], atmo: [0.48, 0.78, 1.00], ring: 0 },
+  starWhite:     { kind: 10, variant: 0, colA: [0.94, 0.96, 1.00], colB: [0.56, 0.68, 0.86], atmo: [0.78, 0.88, 1.00], ring: 0 },
+  starRed:       { kind: 10, variant: 0, colA: [1.00, 0.46, 0.22], colB: [0.72, 0.12, 0.08], atmo: [0.96, 0.34, 0.18], ring: 0 },
+  starGreen:     { kind: 10, variant: 1, colA: [0.36, 1.00, 0.62], colB: [0.06, 0.44, 0.24], atmo: [0.24, 0.96, 0.58], ring: 0 },
+  starViolet:    { kind: 10, variant: 2, colA: [0.84, 0.44, 1.00], colB: [0.34, 0.08, 0.62], atmo: [0.76, 0.34, 1.00], ring: 0 },
+  darkStar:      { kind: 10, variant: 3, colA: [0.64, 0.72, 0.96], colB: [0.18, 0.16, 0.32], atmo: [0.72, 0.78, 0.98], ring: 0 },
+  magnetar:      { kind: 10, variant: 4, colA: [0.64, 0.86, 1.00], colB: [0.20, 0.28, 0.94], atmo: [0.46, 0.74, 1.00], ring: 0 },
+  prismaticStar: { kind: 10, variant: 5, colA: [0.62, 0.96, 0.92], colB: [0.86, 0.44, 0.94], atmo: [0.74, 0.94, 1.00], ring: 0 },
+  wolfRayet:     { kind: 10, variant: 6, colA: [0.48, 0.98, 1.00], colB: [0.12, 0.44, 0.72], atmo: [0.32, 0.92, 0.96], ring: 0 },
+  blackHole:     { kind: 11, variant: 0, colA: [0.84, 0.56, 1.00], colB: [0.42, 0.16, 0.78], atmo: [0.76, 0.44, 1.00], ring: 0 },
+  whiteHole:     { kind: 11, variant: 1, colA: [1.00, 0.98, 0.92], colB: [0.58, 0.88, 1.00], atmo: [0.86, 0.96, 1.00], ring: 0 },
+  redHole:       { kind: 11, variant: 2, colA: [1.00, 0.22, 0.24], colB: [0.58, 0.04, 0.14], atmo: [1.00, 0.18, 0.34], ring: 0 }
 });
 
 export const PLANET_VARIANT_BANKS = Object.freeze({
@@ -453,8 +565,16 @@ export function resolvePlanet3DSpec(src = {}, opts = {}) {
   const shattered = !!(opts.lost || src.lost);
 
   let key = "";
-  if (bodyType === "star" || opts.asStar || starClass === "blackhole") {
+  if (bodyType === "star" || opts.asStar || ["blackhole", "whitehole", "redhole"].includes(starClass)) {
     if (starClass === "blackhole") key = "blackHole";
+    else if (starClass === "whitehole") key = "whiteHole";
+    else if (starClass === "redhole") key = "redHole";
+    else if (starClass === "greenstar") key = "starGreen";
+    else if (starClass === "violetstar") key = "starViolet";
+    else if (starClass === "darkstar") key = "darkStar";
+    else if (starClass === "magnetar") key = "magnetar";
+    else if (starClass === "prismaticstar") key = "prismaticStar";
+    else if (starClass === "wolfrayet") key = "wolfRayet";
     else if (["bluegiant", "bluestar", "bluesupergiant", "pulsar"].includes(starClass)) key = "starBlue";
     else if (["whitestar", "whitedwarf", "neutronstar"].includes(starClass)) key = "starWhite";
     else if (["orangedwarf", "orangegiant", "subgiant"].includes(starClass)) key = "starOrange";
@@ -493,17 +613,20 @@ export function resolvePlanet3DSpec(src = {}, opts = {}) {
     key = fallbackPool[hashStr(String(src.id || src.name || "world")) % fallbackPool.length];
   }
 
+  const isStarSpec = bodyType === "star" || opts.asStar || ["blackhole", "whitehole", "redhole"].includes(starClass);
   const base = PLANET_PRESETS[key] || PLANET_PRESETS.barren;
   const h = hashStr(String(src.id || src.name || key));
   const seed = (h % 9973) + 17;
   const bank = PLANET_VARIANT_BANKS[base.kind];
-  const varIdx = bank ? (Number.isInteger(opts.variantIndex) ? ((opts.variantIndex % bank.length) + bank.length) % bank.length : (h % bank.length)) : 0;
+  let varIdx = bank
+    ? (Number.isInteger(opts.variantIndex) ? ((opts.variantIndex % bank.length) + bank.length) % bank.length : (h % bank.length))
+    : (base.variant ?? 0);
   const variant = bank ? bank[varIdx] : null;
   const ringText = `${src.description || ""} ${src.orbitalFeatures || ""}`;
   const hasRing = opts.hasRing != null
     ? (opts.hasRing ? 1 : 0)
     : ((variant?.ring ?? base.ring) || (/кольц|ring/i.test(ringText) ? 1 : 0));
-  return {
+  const out = {
     ...base,
     ...(variant || {}),
     key,
@@ -513,6 +636,27 @@ export function resolvePlanet3DSpec(src = {}, opts = {}) {
     hasRing,
     shattered: shattered ? 1 : 0
   };
+  if (isStarSpec) {
+    const app = resolveStarAppearance({
+      starClass: src.starClass || "yellowDwarf",
+      starColorPreset: src.starColorPreset || "",
+      starCustomColor: src.starCustomColor || "",
+      starSize: src.starSize ?? 0
+    });
+    if (app.hasCustomColor) {
+      if (app.colA) out.colA = app.colA;
+      if (app.colB) out.colB = app.colB;
+      if (app.atmo) out.atmo = app.atmo;
+      if (out.kind === 10) {
+        if (app.isPrismaticMode) out.variantIdx = 5;
+        else if (out.variantIdx === 5) out.variantIdx = 0;
+      }
+    }
+    out.starSizeTier = app.sizeTier;
+    out.starHex = app.hex;
+    if (opts.previewSize) out.sizeScale = app.previewScale;
+  }
+  return out;
 }
 
 function compile(gl, type, src) {
@@ -577,7 +721,7 @@ function getSharedPlanetGL() {
       return null;
     }
     const vao = gl.createVertexArray();
-    const names = ["uRes", "uTime", "uSeed", "uSpin", "uTilt", "uKind", "uHasRing", "uShattered", "uColA", "uColB", "uAtmoCol"];
+    const names = ["uRes", "uTime", "uSeed", "uSpin", "uTilt", "uKind", "uVariant", "uHasRing", "uShattered", "uColA", "uColB", "uAtmoCol", "uSizeScale"];
     const u = Object.fromEntries(names.map(n => [n, gl.getUniformLocation(prog, n)]));
     off.addEventListener("webglcontextlost", ev => {
       ev.preventDefault();
@@ -767,11 +911,15 @@ export class DossierPlanet3D {
     gl.uniform1f(u.uSpin, this.spinOffset);
     gl.uniform1f(u.uTilt, this.tiltOffset);
     gl.uniform1i(u.uKind, s.kind ?? 1);
+    if (u.uVariant !== null && u.uVariant !== undefined) gl.uniform1i(u.uVariant, s.variantIdx ?? s.variant ?? 0);
     gl.uniform1i(u.uHasRing, (s.hasRing || s.ring) ? 1 : 0);
     gl.uniform1i(u.uShattered, s.shattered ? 1 : 0);
     gl.uniform3fv(u.uColA, s.colA || [0.24, 0.22, 0.20]);
     gl.uniform3fv(u.uColB, s.colB || [0.50, 0.44, 0.36]);
     gl.uniform3fv(u.uAtmoCol, s.atmo || [0.82, 0.68, 0.42]);
+    if (u.uSizeScale !== null && u.uSizeScale !== undefined) {
+      gl.uniform1f(u.uSizeScale, Number(s.sizeScale) || 1.0);
+    }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindVertexArray(null);
     this.ctx2d.drawImage(off, 0, 0, cssW, cssH);
@@ -817,11 +965,11 @@ export class DossierPlanet3D {
       this.raf = 0;
       if (this.disposed || !this.canvas.isConnected) { _liveGlobes.delete(this); return; }
       if (typeof document !== "undefined" && document.hidden) return;
-      const drawer = document.getElementById("wh-sector");
-      if (drawer && (!drawer.classList.contains("open") || drawer.querySelector(".sx-body")?.dataset?.tab !== "map")) return;
+      const inSectorDrawer = this.canvas.closest?.("#wh-sector");
+      if (inSectorDrawer && (!inSectorDrawer.classList.contains("open") || inSectorDrawer.querySelector(".sx-body")?.dataset?.tab !== "map")) return;
       // Пауза при свёрнутом досье (display: none → offsetParent === null)
       if (this.canvas.offsetParent === null) return;
-      if (drawer?.classList?.contains("is-holo-paused")) {
+      if (inSectorDrawer?.classList?.contains("is-holo-paused")) {
         if (now - this.lastDrawAt >= 250) {
           this.lastDrawAt = now;
           this.lastNow = now;

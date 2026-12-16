@@ -245,7 +245,7 @@ function drukhariQualityEffects(cat, q, info) {
       if (q === "poor")    { auto.reliabilityMod = -1; R("Низкое: Надёжность −1."); }
       if (q === "good")    { auto.reliabilityMod = +1; auto.damageMod = +1; R("Хорошее: Надёжность +1, +1 к урону."); }
       if (q === "best")    { auto.reliabilityMod = +2; auto.damageMod = +1; R("Высшее: Надёжность +2, +1 к урону."); }
-      if (q === "artisan") { auto.reliabilityMod = +4; auto.damageMod = +2; R("Ремесленное: Надёжность +4, +2 к урону."); }
+      if (q === "artisan") { auto.reliabilityMod = +4; auto.damageMod = +2; auto.penMod = +1; R("Ремесленное: Надёжность +4, +2 к урону, +1 Pen."); }
       break;
 
     case "meleeWeapon":
@@ -309,22 +309,22 @@ function eldarQualityEffects(cat, q, info) {
     case "meleeWeapon":
       if (q === "poor")    { auto.testMod = -5;  R("Низкое: −5 на все тесты с этим оружием."); }
       if (q === "good")    { auto.testMod = +5;  auto.damageMod = +1; R("Хорошее: +5 на все тесты, +1 к урону."); }
-      if (q === "best")    { auto.testMod = +10; auto.damageMod = +2; auto.penMod = +1; R("Высшее: +10 на все тесты, +2 к урону, +1 Pen."); }
-      if (q === "artisan") { auto.testMod = +15; auto.damageMod = +2; auto.penMod = +2; R("Ремесленное (Arts.Q): +15 на все тесты, +2 к урону, +2 Pen."); }
+      if (q === "best")    { auto.testMod = +10; auto.damageMod = +2; auto.penMod = +1; auto.grantsPropChoice = ["stepByStep", "duelingWeapon"]; R("Высшее: +10 на все тесты, +2 к урону, +1 Pen; даёт Step By Step ИЛИ Dueling Weapon."); }
+      if (q === "artisan") { auto.testMod = +15; auto.damageMod = +2; auto.penMod = +2; auto.grantsProps = ["stepByStep", "duelingWeapon"]; R("Ремесленное (Arts.Q): +15 на все тесты, +2 к урону, +2 Pen; даёт Step By Step и Dueling Weapon."); }
       break;
 
     case "armor":
       if (q === "poor")    { auto.addsJoints = true; R("Низкое: броня получает Сочленения."); }
       if (q === "good")    { auto.apAll = 1; R("Хорошее: +1 AP во всех частях тела."); }
-      if (q === "best")    { auto.apAll = 2; auto.runesOfProtection = 1; R("Высшее: +2 AP во всех частях тела; Руны Защиты (+1 бPR)."); }
-      if (q === "artisan") { auto.apAll = 3; auto.runesOfProtection = 2; R("Ремесленное (Arts.Q): +3 AP во всех частях тела; Руны Защиты (+2 бPR)."); }
+      if (q === "best")    { auto.apAll = 1; auto.runesOfProtection = 1; R("Высшее: +1 AP во всех частях тела; Руны Защиты (+1 бPR)."); }
+      if (q === "artisan") { auto.apAll = 1; auto.runesOfProtection = 2; R("Ремесленное (Arts.Q): +1 AP во всех частях тела; Руны Защиты (+2 бPR)."); }
       break;
 
     case "shield":
       if (q === "poor")    { auto.overloadMod = +5;  R("Низкое: +5 к рейтингу Перегрузки."); }
       if (q === "good")    { auto.overloadMod = -5;  R("Хорошее: −5 к рейтингу Перегрузки (до мин. 1)."); }
       if (q === "best")    { auto.overloadMod = -10; R("Высшее: −10 к рейтингу Перегрузки (до мин. 1)."); }
-      if (q === "artisan") { auto.overloadMod = -15; auto.ratingMod = +5; auto.ratingCap = 99; R("Ремесленное (Arts.Q): −15 к Перегрузке (мин. 1), +5 к рейтингу (макс. 99)."); }
+      if (q === "artisan") { auto.overloadMod = -15; auto.ratingMod = +5; auto.ratingCap = 99; auto.fateReroll = true; R("Ремесленное (Arts.Q): −15 к Перегрузке (мин. 1), +5 к рейтингу (макс. 99); можно перебрасывать за Очки Судьбы."); }
       break;
 
     default:

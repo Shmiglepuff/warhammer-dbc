@@ -243,7 +243,7 @@ export async function enterSystem(id, { animate = true } = {}) {
     }
     if (D.sysId !== id) { D.itab.system = "main"; D.itab.body = "main"; }
     pauseHololith();
-    D.layer = "system"; D.sysId = id; D.body = null; D.sel = { kind: "system", id };
+    D.layer = "system"; D.sysId = id; D.body = null; D.sysZoneId = null; D.sel = { kind: "system", id };
     RT.svCam = null; RT.svSig = "";
     CB.refresh();
     // Фаза 2: даём GPU/DOM спокойно отрендерить первый кадр за тёмной завесой, затем синхронно проявляем + плавный подлёт!
@@ -288,7 +288,7 @@ export async function exitSystem({ animate = true } = {}) {
     cancelViewAnim();
     if (returningToWebway) {
       D.returnTab = "";
-      D.layer = "sector"; D.body = null; D.sysTool = "select"; RT.svSig = "";
+      D.layer = "sector"; D.body = null; D.sysZoneId = null; D.sysTool = "select"; RT.svSig = "";
       D.tab = "webway";
       CB.refresh();
       return;
@@ -296,7 +296,7 @@ export async function exitSystem({ animate = true } = {}) {
     const rawA = atlasRaw();
     const { w: cw, h: ch } = atlasSize(rawA);
     const p = rawA?.pos?.[sysId];
-    D.layer = "sector"; D.body = null; D.sysTool = "select"; RT.svSig = "";
+    D.layer = "sector"; D.body = null; D.sysZoneId = null; D.sysTool = "select"; RT.svSig = "";
     if (p) { const w = 240; D.view = { x: p[0] - w / 2, y: p[1] - w * (ch / cw) / 2, w, h: w * (ch / cw) }; }
     CB.refresh();
     let back = D.prevView || fitViewRect(rawA);
@@ -592,7 +592,7 @@ export function renderSystemLayer(el, ctx) {
   disposeSystem3DResources();
   const ships = fleetList(ctx.A).filter(f => f.sys === D.sysId)
     .map(f => ({ id: f.id, name: f.name, color: f.color, body: f.body, sel: D.sel?.kind === "ship" && D.sel.id === f.id }));
-  const { html, sig } = systemLayerHTML(actor, { isGM: game.user.isGM, sel: D.body || "", ships });
+  const { html, sig } = systemLayerHTML(actor, { isGM: game.user.isGM, sel: D.body || "", selZone: D.sysZoneId || "", ships });
   host.classList.toggle("paused", !D.spin);
   if (sig !== RT.svSig || !host.querySelector(".sv-cam")) {
     _orbitPausedMs = 0;
@@ -607,10 +607,13 @@ export function renderSystemLayer(el, ctx) {
     _svDomCache = null;
     freezeAnimSpritesInHost(host);
   }
-  host.querySelectorAll(".sel[data-body], .sv-ring.sel, .sv-ship.sel").forEach(e => e.classList.remove("sel"));
+  host.querySelectorAll(".sel[data-body], .sv-ring.sel, .sv-ship.sel, .sv-syszone.sel").forEach(e => e.classList.remove("sel"));
   if (D.body) {
     host.querySelectorAll(`[data-body="${D.body}"]`).forEach(e => e.classList.add("sel"));
     host.querySelector(`[data-ring="${D.body}"]`)?.classList.add("sel");
+  }
+  if (D.sysZoneId) {
+    host.querySelectorAll(`[data-syszone="${D.sysZoneId}"]`).forEach(e => e.classList.add("sel"));
   }
   if (D.sel?.kind === "ship") host.querySelectorAll(`[data-ship="${D.sel.id}"]`).forEach(e => e.classList.add("sel"));
   applyCam(host);

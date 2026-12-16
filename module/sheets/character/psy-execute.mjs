@@ -12,7 +12,7 @@ import { evalTest, testOpts, unnaturalRating } from "../../helpers/test.mjs";
 import { _degWord, applyChatMode, chatMode } from "../../helpers/utils.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { _computeWoundDamage } from "./shared.mjs";
-import { computePsyManifestPlan, computeSigilliteRuneCastCost, validateRunePowerWay } from "./psy-rules.mjs";
+import { computePsyManifestPlan, computeSigilliteRuneCastCost, validateRunePowerWay, checkEldarNonSeerOverload } from "./psy-rules.mjs";
 import { resolveLoyalAndAstralEffects, resolvePsyPhenomenaAndWarpShock } from "./psy-execute-phenomena.mjs";
 import { buildPsyDamageAndEffectsSections, renderPsyCastCardHtml } from "./psy-execute-card.mjs";
 
@@ -52,6 +52,10 @@ export async function executePsychotest(sheet, item, opts) {
   const effMode = plan.effMode;
   let ePR = plan.fullEPR;
   let phenMod = plan.phenMod;
+  const eldarOverload = opts.eldar ? checkEldarNonSeerOverload(actor, sys.prRequired || 1) : { active: false, phenomenaMod: 0, perilMax: 100, note: "" };
+  if (eldarOverload.active) {
+    phenMod += eldarOverload.phenomenaMod;
+  }
 
   // Книга Трона Revised (стр. 171): Продавливание Нуль-поля (Push + эPR > Порог) — ДО расхода зарядов и бросков!
   const inNullField = !!actor.system.conditions?.nullField;
@@ -315,7 +319,7 @@ export async function executePsychotest(sheet, item, opts) {
   const phenRes = await resolvePsyPhenomenaAndWarpShock({
     actor, opts, NAT, PATH, MODE, tpfx, effMode, rv, success,
     fullEPR, phenMod, curCorVal, drukhariPain, actorUpdates, loyalNotes, toadNotes,
-    takenLoyalCharge
+    takenLoyalCharge, eldarOverload
   });
   allRolls.push(...phenRes.extraRolls);
 

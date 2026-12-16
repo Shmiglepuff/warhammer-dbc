@@ -146,7 +146,7 @@ export async function handleEditorKeydown(ev, svgOf) {
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return false;
     if (key === "Escape") {
       if (D.sysTool && D.sysTool !== "select") { D.sysTool = "select"; CB.refresh(); ev.stopPropagation(); return true; }
-      if (D.body) { D.body = null; CB.refresh(); ev.stopPropagation(); return true; }
+      if (D.body || D.sysZoneId) { D.body = null; D.sysZoneId = null; CB.refresh(); ev.stopPropagation(); return true; }
       return false;
     }
     const mappedSys = SYS_TOOL_HOTKEYS[low];
@@ -215,10 +215,20 @@ export function pickShip(id) {
   CB.refresh();
 }
 
-/** Выбор в слое системы и в списках: корабль, иначе тело (вход в систему при нужде). */
+/** Выбор в слое системы и в списках: корабль, пространственная зона, иначе тело (вход в систему при нужде). */
 export async function svActivate(target) {
   const shp = target.closest?.("[data-ship], [data-pick-ship]");
   if (shp && !shp.closest("[data-act]")) { pickShip(shp.dataset.ship || shp.dataset.pickShip); return true; }
+  const svz = target.closest?.("[data-syszone]");
+  if (svz && !svz.closest("[data-act]")) {
+    const sysId = svz.dataset.sys || D.sysId;
+    if (sysId && (D.layer !== "system" || D.sysId !== sysId)) await enterSystem(sysId, { animate: false });
+    D.sysZoneId = svz.dataset.syszone || null;
+    D.body = null;
+    D.sel = { kind: "system", id: D.sysId };
+    CB.refresh();
+    return true;
+  }
   const svb = target.closest?.(".sx-sysview [data-body], [data-sv-body]");
   if (!svb) return false;
   const sysId = svb.dataset.sys || D.sysId;
@@ -226,6 +236,7 @@ export async function svActivate(target) {
   const id = svb.dataset.body ?? svb.dataset.svBody;
   const b = game.actors.get(D.sysId)?.items.get(id);
   D.body = b ? id : null;
+  D.sysZoneId = null;
   D.sel = { kind: "system", id: D.sysId };
   CB.refresh();
   return true;
