@@ -49,36 +49,31 @@ function matchesOverviewFilter(n, filterKey) {
   return !n._maskedDeadEnd && n.kind !== "junction";
 }
 
-/** Верхняя реликвариевая лента управления Паутины. */
+/** Верхняя реликвариевая лента управления Паутины (компактная, без горизонтального переполнения). */
 export function renderWebwayTopbar({ W, view, isGM, uiState, undoLen, redoLen }) {
   const showAll = Boolean(isGM && !uiState.asPlayer);
   const stableCnt = view.nodes.filter(n => n.stability === "stable").length;
   const breachCnt = view.nodes.filter(n => n.stability === "breached").length;
   const deadCnt = showAll ? W.nodes.filter(n => n.deadEnd).length : 0;
   const editOn = Boolean(showAll && uiState.editMode !== false);
+  const metricsTip = `Узлы: ${view.nodes.length} · Коридоры: ${view.edges.length} · Стабильные: ${stableCnt}${breachCnt ? ` · Нарушенные: ${breachCnt}` : ""}${deadCnt ? ` · Тупики: ${deadCnt}` : ""}`;
 
   const gmBtns = isGM ? `
     <span class="ww-top-sep" aria-hidden="true"></span>
     <button type="button" class="ww-btn is-primary" data-wwact="open-generator" data-tooltip="Процедурно сгенерировать сеть Паутины (врата, коридоры, лабиринт, зоны, особые территории)">
       <i class="fa-solid fa-wand-magic-sparkles"></i><span>Генератор</span>
     </button>
-    <button type="button" class="ww-btn" data-wwact="open-special" data-tooltip="Сгенерировать и добавить Особую территорию (Великая Библиотека, Верфь, Порт и др.)">
-      <i class="fa-solid fa-book-journal-whills"></i><span>Особая зона</span>
-    </button>
-    <button type="button" class="ww-btn" data-wwact="import-sector-gates" data-tooltip="Найти на карте сектора системы с вратами и перенести входы в Паутину">
-      <i class="fa-solid fa-torii-gate"></i><span>Импорт врат</span>
-    </button>
-    <button type="button" class="ww-btn ${uiState.asPlayer ? "is-on" : ""}" data-wwact="toggle-as-player" data-tooltip="Посмотреть карту точно так, как её видят игроки (без нексус-линий и нераскрытых тупиков)">
+    ${!uiState.asPlayer ? `<button type="button" class="ww-btn ww-edit-toggle ${editOn ? "is-edit-on" : ""}" data-wwact="toggle-edit-mode" data-tooltip="${editOn ? "Свернуть левую панель Редактора Паутины" : "Открыть левую панель Редактора Паутины (узлы, коридоры, зоны, туман)"}">
+      <i class="fa-solid ${editOn ? "fa-check" : "fa-pen-ruler"}"></i><span>${editOn ? "Готово" : "Редактор"}</span>
+    </button>` : ""}
+    <button type="button" class="ww-btn ${uiState.asPlayer ? "is-on" : ""}" data-wwact="toggle-as-player" data-tooltip="Посмотреть карту глазами игрока (скрывает нексус-линии, туман и нераскрытые тупики)">
       <i class="fa-solid ${uiState.asPlayer ? "fa-user-check" : "fa-user-secret"}"></i><span>Игрок</span>
     </button>
-    <button type="button" class="ww-btn is-sm ${W.enabled !== false ? "" : "is-danger"}" data-wwact="toggle-enabled" data-tooltip="${W.enabled !== false ? "Паутина открыта для игроков (нажмите, чтобы скрыть вкладку)" : "Вкладка Паутины скрыта от игроков"}">
+    <button type="button" class="ww-btn is-sm ${W.enabled !== false ? "" : "is-danger"}" data-wwact="toggle-enabled" data-tooltip="${W.enabled !== false ? "Вкладка «Паутина» открыта для игроков (нажмите, чтобы скрыть)" : "Вкладка «Паутина» скрыта от игроков (нажмите, чтобы открыть)"}">
       <i class="fa-solid ${W.enabled !== false ? "fa-eye" : "fa-eye-slash"}"></i>
     </button>
     <span class="ww-top-sep" aria-hidden="true"></span>
-    ${!uiState.asPlayer ? `<button type="button" class="ww-btn ww-edit-toggle ${editOn ? "is-edit-on" : ""}" data-wwact="toggle-edit-mode" data-tooltip="${editOn ? "Свернуть студию Редактора Паутины" : "Открыть студию Редактора Паутины (узлы, коридоры, зоны, кисти)"}">
-      <i class="fa-solid ${editOn ? "fa-check" : "fa-pen-ruler"}"></i><span>${editOn ? "Готово" : "Редактор"}</span>
-    </button>` : ""}
-    <button type="button" class="ww-btn is-sm" data-wwact="undo" ${undoLen ? "" : "disabled"} data-tooltip="Отменить (${undoLen}) · Ctrl+Z">
+    <button type="button" class="ww-btn is-sm" data-wwact="undo" ${undoLen ? "" : "disabled"} data-tooltip="Отменить последнее действие (${undoLen}) · Ctrl+Z">
       <i class="fa-solid fa-rotate-left"></i>
     </button>
     <button type="button" class="ww-btn is-sm" data-wwact="redo" ${redoLen ? "" : "disabled"} data-tooltip="Повторить (${redoLen}) · Ctrl+Y">
@@ -93,15 +88,13 @@ export function renderWebwayTopbar({ W, view, isGM, uiState, undoLen, redoLen })
       <span class="ww-brand-gem"><i class="fa-solid fa-dharmachakra"></i></span>
       <div class="ww-brand-tx">
         <b>Паутина Древних</b>
-        <small>${uiState.asPlayer ? "Предпросмотр игрока" : (editOn ? "Студия картографа ГМа" : (isGM ? "Атлас Паутины ГМа" : "Карта разведанных троп"))}</small>
+        <small>${uiState.asPlayer ? "Режим предпросмотра игрока" : (editOn ? "Редактор карты ГМа" : (isGM ? "Просмотр карты ГМа" : "Карта разведанных троп"))}</small>
       </div>
     </div>
-    <div class="ww-metrics">
+    <div class="ww-metrics" data-tooltip="${esc(metricsTip)}">
       <span class="ww-metric-pill"><i class="ww-dot is-gold"></i>Узлы <b>${view.nodes.length}</b></span>
       <span class="ww-metric-pill"><i class="ww-dot is-ivory"></i>Коридоры <b>${view.edges.length}</b></span>
-      <span class="ww-metric-pill"><i class="ww-dot is-teal"></i>Стаб. <b>${stableCnt}</b></span>
-      ${breachCnt ? `<span class="ww-metric-pill is-bad"><i class="ww-dot is-bad"></i>Наруш. <b>${breachCnt}</b></span>` : ""}
-      ${deadCnt ? `<span class="ww-metric-pill"><i class="ww-dot is-rust"></i>Тупики <b>${deadCnt}</b></span>` : ""}
+      ${breachCnt ? `<span class="ww-metric-pill is-bad"><i class="ww-dot is-bad"></i>Наруш. <b>${breachCnt}</b></span>` : `<span class="ww-metric-pill"><i class="ww-dot is-teal"></i>Стаб. <b>${stableCnt}</b></span>`}
     </div>
     <div class="ww-top-actions">
       <button type="button" class="ww-btn is-commorragh" data-wwact="enter-commorragh" data-tooltip="Открыть 3D-диораму Комморрага (6 ярусов, 34 локации, Великая Дисъюнкция)">
@@ -113,6 +106,30 @@ export function renderWebwayTopbar({ W, view, isGM, uiState, undoLen, redoLen })
       ${gmBtns}
     </div>
   </header>`;
+}
+
+/** Понятная 1-строчная инструкция под сеткой инструментов в левом редакторе. */
+function activeToolLead(uiState, W) {
+  switch (uiState.tool) {
+    case "node":
+      return `Кликните <b>ЛКМ</b> в любое место карты — узел встанет точно под курсором.`;
+    case "corridor":
+      if (uiState.corridorFrom) {
+        const fromN = W?.nodes?.find(n => n.id === uiState.corridorFrom);
+        return `От <b>«${esc(fromN?.name || "узла")}»</b> кликните по второму узлу (<b>ПКМ / Esc</b> — завершить).`;
+      }
+      return `Кликните по 1-му узлу, затем по 2-му — <b>или протяните</b> линию от узла к узлу.`;
+    case "zone":
+      return `<b>Кликните</b> для стандартной зоны или <b>зажмите и растяните ЛКМ</b> нужный размер.`;
+    case "stability":
+      return `Кликайте <b>ЛКМ</b> по любым узлам и коридорам, чтобы перекрасить их стабильность.`;
+    case "fog":
+      return `Кликайте <b>ЛКМ</b> по объектам: показать/скрыть от игроков. Скрытые помечены значком глаза.`;
+    case "erase":
+      return `Клик <b>ЛКМ</b> удаляет объект под курсором. <b>Ctrl+Z</b> всегда вернёт назад.`;
+    default:
+      return `<b>ЛКМ</b> — выбрать/перетащить узел · <b>Alt+ЛКМ</b> — высота 3D · <b>ПКМ</b> — вращение.`;
+  }
 }
 
 /** Левая студия «Редактор Паутины» (сворачивается в тонкую вертикальную кромку). */
@@ -133,6 +150,7 @@ export function renderWebwayRail({ W = null, isGM, uiState, undoLen = 0, redoLen
       <i class="fa-solid ${esc(t.icon)}"></i><span>${esc(t.label)}</span><kbd>${esc(t.keycap)}</kbd>
     </a>`).join("");
 
+  const newRev = uiState.newRevealed !== false;
   let subPanel = "";
   if (uiState.tool === "select") {
     const sel = uiState.sel;
@@ -146,6 +164,7 @@ export function renderWebwayRail({ W = null, isGM, uiState, undoLen = 0, redoLen
         <div class="ww-sec-hd"><span>Выбранный объект</span><small>${selNode ? "Узел" : (selEdge ? "Коридор" : "Зона")}</small></div>
         <div class="ww-sel-name">${esc(targetName)}</div>
         <div class="ww-qacts">
+          ${selNode ? `<button type="button" class="ww-btn is-sm" data-wwact="start-corridor-from" data-id="${esc(selNode.id)}" data-tooltip="Провести коридор от этого узла к другому"><i class="fa-solid fa-route"></i><span>Коридор отсюда</span></button>` : ""}
           ${selNode ? `<button type="button" class="ww-btn is-sm" data-wwact="duplicate-node" data-id="${esc(selNode.id)}" data-tooltip="Создать копию узла рядом"><i class="fa-solid fa-copy"></i><span>Дубль</span></button>` : ""}
           ${selNode ? `<button type="button" class="ww-btn is-sm" data-wwact="route-from-node" data-id="${esc(selNode.id)}" data-tooltip="Проложить маршрут от этого узла"><i class="fa-solid fa-compass"></i><span>Маршрут</span></button>` : ""}
           <button type="button" class="ww-btn is-sm" data-wwact="quick-toggle-fog" data-tooltip="Переключить видимость игрокам"><i class="fa-solid ${isRev ? "fa-eye-slash" : "fa-eye"}"></i><span>${isRev ? "Скрыть" : "Открыть"}</span></button>
@@ -162,7 +181,7 @@ export function renderWebwayRail({ W = null, isGM, uiState, undoLen = 0, redoLen
       </section>`;
     } else {
       subPanel = `<section class="ww-sec">
-        <div class="ww-sec-hd"><span>Быстрое создание</span><small>1 клик</small></div>
+        <div class="ww-sec-hd"><span>Быстро поставить узел</span><small>клик → на карту</small></div>
         <div class="ww-tool-grid is-compact">
           ${QUICK_PALETTE_KINDS.map(key => {
             const k = WEBWAY_NODE_KINDS[key];
@@ -172,12 +191,11 @@ export function renderWebwayRail({ W = null, isGM, uiState, undoLen = 0, redoLen
             </a>`;
           }).join("")}
         </div>
-        <div class="ww-tip-box">Тяните узлы и зоны мышью · <b>ПКМ</b> — орбита 360° · <b>Del</b> — удалить · <b>Ctrl+Z</b> — отмена</div>
       </section>`;
     }
   } else if (uiState.tool === "node") {
     subPanel = `<section class="ww-sec is-accent">
-      <div class="ww-sec-hd"><span>Кисть узла</span><small>ЛКМ на карту</small></div>
+      <div class="ww-sec-hd"><span>Новый узел</span><small>ЛКМ на карту</small></div>
       <div class="ww-tool-grid is-compact">
         ${Object.values(WEBWAY_NODE_KINDS).map(k => `
           <a class="ww-tile ${uiState.nodeKind === k.key ? "is-on" : ""}" data-wwact="set-node-kind" data-val="${esc(k.key)}" style="--c:${esc(k.color)}" data-tooltip="${esc(k.desc)}">
@@ -189,10 +207,10 @@ export function renderWebwayRail({ W = null, isGM, uiState, undoLen = 0, redoLen
         ${Object.values(WEBWAY_STABILITY).map(st => `
           <a class="ww-chip ${uiState.stability === st.key ? "is-on" : ""}" data-wwact="set-stability" data-val="${esc(st.key)}" style="--c:${esc(st.color)}">${esc(st.short)}</a>`).join("")}
       </div>
-      <div class="ww-mini-lbl">Ярус в 3D-сфере</div>
+      <div class="ww-mini-lbl">Высота в 3D</div>
       <div class="ww-chips">
-        ${[["auto", "По шару"], ["upper", "Верх"], ["mid", "Центр"], ["lower", "Низ"]].map(([k, lbl]) => `
-          <a class="ww-chip ${(uiState.nodeLayer || "auto") === k ? "is-on" : ""}" data-wwact="set-node-layer" data-val="${k}">${lbl}</a>`).join("")}
+        ${[["auto", "Под курсор"], ["upper", "Верх"], ["mid", "Экватор"], ["lower", "Низ"]].map(([k, lbl]) => `
+          <a class="ww-chip ${(uiState.nodeLayer || "auto") === k ? "is-on" : ""}" data-wwact="set-node-layer" data-val="${k}" data-tooltip="${k === "auto" ? "Ставить точно под курсор в плоскости экрана" : `Фиксировать на уровне «${lbl}»`}">${lbl}</a>`).join("")}
       </div>
       <label class="ww-field">Контроль по умолчанию
         <select data-wwact="set-node-owner">
@@ -200,15 +218,23 @@ export function renderWebwayRail({ W = null, isGM, uiState, undoLen = 0, redoLen
           ${Object.values(WEBWAY_OWNERS).map(o => `<option value="${esc(o.key)}" ${o.key === (uiState.nodeOwner || "") ? "selected" : ""}>${esc(o.label)}</option>`).join("")}
         </select>
       </label>
-      <label class="ww-check" data-tooltip="Автоматически соединять новый узел коридором с ближайшим узлом в радиусе 520 ед.">
+      <label class="ww-check" data-tooltip="Автоматически соединять новый узел коридором с ближайшим узлом (линия показана заранее)">
         <input type="checkbox" data-wwact="toggle-node-autolink" ${uiState.nodeAutoLink ? "checked" : ""}/>
         <span>Авто-связь с ближайшим</span>
+      </label>
+      <label class="ww-check" data-tooltip="Если включено, новые узлы и коридоры сразу видны игрокам без кисти Тумана">
+        <input type="checkbox" data-wwact="toggle-new-revealed" ${newRev ? "checked" : ""}/>
+        <span>Сразу виден игрокам</span>
       </label>
     </section>`;
   } else if (uiState.tool === "corridor") {
     const bend = Math.round(Number(uiState.corridorBend) || 0);
+    const fromNode = uiState.corridorFrom ? W?.nodes?.find(n => n.id === uiState.corridorFrom) : null;
     subPanel = `<section class="ww-sec is-accent">
-      <div class="ww-sec-hd"><span>Кисть коридора</span><small>Узел А → Б</small></div>
+      <div class="ww-sec-hd"><span>Новый коридор</span><small>${fromNode ? "Шаг 2/2" : "Шаг 1/2"}</small></div>
+      ${fromNode
+        ? `<div class="ww-step-pill is-active"><i class="fa-solid fa-location-dot"></i><span>От: <b>${esc(fromNode.name)}</b> → кликните 2-й узел</span><a data-wwact="cancel-corridor" data-tooltip="Сбросить начальный узел"><i class="fa-solid fa-xmark"></i></a></div>`
+        : `<div class="ww-step-pill"><i class="fa-solid fa-hand-pointer"></i><span>Кликните 1-й узел (или потяните А → Б)</span></div>`}
       <div class="ww-mini-lbl">Габарит коридора</div>
       <div class="ww-chips">
         ${Object.values(CORRIDOR_WIDTHS).map(cw => `
@@ -228,15 +254,19 @@ export function renderWebwayRail({ W = null, isGM, uiState, undoLen = 0, redoLen
         <input type="checkbox" data-wwact="toggle-corridor-chain" ${uiState.corridorChain !== false ? "checked" : ""}/>
         <span>Цепочка коридоров (А→Б→В)</span>
       </label>
-      <label class="ww-check" data-tooltip="Скрытая от игроков линия Нексуса — связывает ТОЛЬКО Нексус-зону с Вратами в Паутину (без разломов и дольменов)">
+      <label class="ww-check" data-tooltip="Скрытая от игроков линия Нексуса — связывает ТОЛЬКО Нексус с Вратами в Паутину (без разломов и дольменов)">
         <input type="checkbox" data-wwact="toggle-nexus-brush" ${uiState.corridorNexus ? "checked" : ""}/>
         <span>Скрытая линия Нексуса</span>
       </label>
+      ${!uiState.corridorNexus ? `<label class="ww-check" data-tooltip="Сразу показывать новые коридоры игрокам">
+        <input type="checkbox" data-wwact="toggle-new-revealed" ${newRev ? "checked" : ""}/>
+        <span>Сразу виден игрокам</span>
+      </label>` : ""}
     </section>`;
   } else if (uiState.tool === "zone") {
     const rot = Number(uiState.zoneRot) || 0;
     subPanel = `<section class="ww-sec is-accent">
-      <div class="ww-sec-hd"><span>Кисть зоны</span><small>Зажать и тянуть</small></div>
+      <div class="ww-sec-hd"><span>Новая зона</span><small>Клик или тянуть</small></div>
       <div class="ww-tool-grid is-compact">
         ${Object.values(WEBWAY_ZONE_KINDS).map(z => `
           <a class="ww-tile ${uiState.zoneKind === z.key ? "is-on" : ""}" data-wwact="set-zone-kind" data-val="${esc(z.key)}" style="--c:${esc(z.stroke)}" data-tooltip="${esc(z.desc)}">
@@ -249,9 +279,9 @@ export function renderWebwayRail({ W = null, isGM, uiState, undoLen = 0, redoLen
         <a class="ww-chip ${Math.abs(rot) <= 0.1 ? "is-on" : ""}" data-wwact="set-zone-rot" data-val="0">0°</a>
         <a class="ww-chip ${rot > 0.1 ? "is-on" : ""}" data-wwact="set-zone-rot" data-val="0.42">+24°</a>
       </div>
-      <div class="ww-mini-lbl">Ярус в 3D-сфере</div>
+      <div class="ww-mini-lbl">Уровень зоны в 3D</div>
       <div class="ww-chips">
-        ${[["auto", "По шару"], ["upper", "Верх"], ["mid", "Центр"], ["lower", "Низ"]].map(([k, lbl]) => `
+        ${[["auto", "Под курсор"], ["upper", "Верх"], ["mid", "Экватор"], ["lower", "Низ"]].map(([k, lbl]) => `
           <a class="ww-chip ${(uiState.nodeLayer || "auto") === k ? "is-on" : ""}" data-wwact="set-node-layer" data-val="${k}">${lbl}</a>`).join("")}
       </div>
       <label class="ww-check">
@@ -262,7 +292,6 @@ export function renderWebwayRail({ W = null, isGM, uiState, undoLen = 0, redoLen
   } else if (uiState.tool === "stability") {
     subPanel = `<section class="ww-sec is-accent">
       <div class="ww-sec-hd"><span>Кисть стабильности</span><small>1 клик</small></div>
-      <div class="ww-tip-box">Выберите состояние ниже и кликайте по любым узлам или коридорам на карте для мгновенной перекраски.</div>
       <div class="ww-stab-stack">
         ${Object.values(WEBWAY_STABILITY).map(st => `
           <a class="ww-stab-btn ${uiState.stability === st.key ? "is-on" : ""}" data-wwact="set-stability" data-val="${esc(st.key)}" style="--c:${esc(st.color)}">
@@ -274,7 +303,7 @@ export function renderWebwayRail({ W = null, isGM, uiState, undoLen = 0, redoLen
   } else if (uiState.tool === "fog") {
     subPanel = `<section class="ww-sec is-accent">
       <div class="ww-sec-hd"><span>Кисть Тумана</span><small>Видимость</small></div>
-      <div class="ww-tip-box">Кликайте по узлам, коридорам или зонам для показа/скрытия игрокам. Повторный клик по тупику раскрывает обрыв.</div>
+      <div class="ww-tip-box">Скрытые от игроков узлы отмечены пунктирным кольцом и значком <b>скрыто</b>. Повторный клик по тупику раскрывает обрыв.</div>
       <div class="ww-row">
         <button type="button" class="ww-btn is-sm" data-wwact="reveal-all"><i class="fa-solid fa-eye"></i>Открыть всё</button>
         <button type="button" class="ww-btn is-sm" data-wwact="hide-all"><i class="fa-solid fa-eye-slash"></i>Скрыть всё</button>
@@ -283,15 +312,15 @@ export function renderWebwayRail({ W = null, isGM, uiState, undoLen = 0, redoLen
     </section>`;
   } else if (uiState.tool === "erase") {
     subPanel = `<section class="ww-sec is-danger-sec">
-      <div class="ww-sec-hd"><span>Ластик</span><small>Осторожно</small></div>
-      <div class="ww-tip-box">Кликните по узлу, коридору или зоне для удаления. Удаление узла убирает примыкающие коридоры. <b>Ctrl+Z</b> вернёт всё назад.</div>
+      <div class="ww-sec-hd"><span>Ластик</span><small>Клик удаляет</small></div>
+      <div class="ww-tip-box">Наведите на узел, коридор или зону — он подсветится красным. Клик <b>ЛКМ</b> удалит его (<b>Ctrl+Z</b> вернёт назад).</div>
     </section>`;
   }
 
   const cw = W?.width || 2400;
   return `<aside class="ww-rail">
     <div class="ww-rail-hd">
-      <span class="ww-rail-title"><i class="fa-solid fa-compass-drafting"></i><span>Редактор Паутины</span></span>
+      <span class="ww-rail-title"><i class="fa-solid fa-compass-drafting"></i><span>Редактор</span></span>
       <span class="ww-rail-acts">
         <a class="ww-ico-btn ${undoLen ? "" : "is-dis"}" data-wwact="undo" data-tooltip="Отменить (${undoLen}) · Ctrl+Z"><i class="fa-solid fa-rotate-left"></i></a>
         <a class="ww-ico-btn ${redoLen ? "" : "is-dis"}" data-wwact="redo" data-tooltip="Повторить (${redoLen}) · Ctrl+Y"><i class="fa-solid fa-rotate-right"></i></a>
@@ -301,11 +330,18 @@ export function renderWebwayRail({ W = null, isGM, uiState, undoLen = 0, redoLen
     <section class="ww-sec">
       <div class="ww-sec-hd"><span>Инструменты</span><small>Клавиши</small></div>
       <div class="ww-tool-grid">${toolButtons}</div>
+      <div class="ww-tool-lead">${activeToolLead(uiState, W)}</div>
     </section>
     ${subPanel}
-    <section class="ww-sec">
-      <div class="ww-sec-hd"><span>Операции сети</span></div>
+    <details class="ww-sec ww-sec-collapse" ${!W?.nodes?.length ? "open" : ""}>
+      <summary class="ww-sec-hd"><span>Генерация и операции сети</span><i class="fa-solid fa-chevron-down ww-chev"></i></summary>
       <div class="ww-ops-grid">
+        <button type="button" class="ww-btn is-sm" data-wwact="open-special" data-tooltip="Сгенерировать и добавить Особую территорию (Великая Библиотека, Верфь, Порт и др.)">
+          <i class="fa-solid fa-book-journal-whills"></i><span>Особая зона</span>
+        </button>
+        <button type="button" class="ww-btn is-sm" data-wwact="import-sector-gates" data-tooltip="Найти на карте сектора системы с вратами и перенести входы в Паутину">
+          <i class="fa-solid fa-torii-gate"></i><span>Импорт врат</span>
+        </button>
         <button type="button" class="ww-btn is-sm" data-wwact="auto-link-nexuses" data-tooltip="Подключить все Нексус-зоны скрытыми линиями ко всем Вратам в Паутину (строго без разломов и дольменов)">
           <i class="fa-solid fa-diagram-project"></i><span>Связать Нексусы</span>
         </button>
@@ -318,17 +354,38 @@ export function renderWebwayRail({ W = null, isGM, uiState, undoLen = 0, redoLen
         <button type="button" class="ww-btn is-sm" data-wwact="distribute-sphere" data-tooltip="Равномерно распределить все узлы и зоны по всему объёму 3D-шара">
           <i class="fa-solid fa-globe"></i><span>По всему шару</span>
         </button>
-        <button type="button" class="ww-btn is-sm is-danger" data-wwact="clear-webway" data-tooltip="Полностью очистить карту Паутины текущего сектора">
-          <i class="fa-solid fa-trash"></i><span>Очистить</span>
-        </button>
       </div>
       <div class="ww-mini-lbl">Масштаб поля Паутины</div>
       <div class="ww-chips">
         ${CANVAS_SIZE_PRESETS.map(p => `
           <a class="ww-chip ${Math.abs(cw - p.w) < 250 ? "is-on" : ""}" data-wwact="set-canvas-size" data-w="${p.w}" data-h="${p.h}" data-tooltip="Размер поля ${p.w}×${p.h}">${esc(p.label)}</a>`).join("")}
       </div>
-    </section>
+      <button type="button" class="ww-btn is-sm is-danger" data-wwact="clear-webway" data-tooltip="Полностью очистить карту Паутины текущего сектора">
+        <i class="fa-solid fa-trash"></i><span>Очистить карту Паутины</span>
+      </button>
+    </details>
   </aside>`;
+}
+
+/** Стартовая карточка на пустой карте Паутины (чтобы ГМ сразу понимал, с чего начать). */
+export function renderWebwayEmptyOverlay({ isGM, asPlayer, tool }) {
+  if (!isGM || asPlayer || tool !== "select") return "";
+  return `<div class="ww-empty-card">
+    <span class="ww-empty-gem"><i class="fa-solid fa-dharmachakra"></i></span>
+    <h3>Карта Паутины сектора пуста</h3>
+    <p>Сгенерируйте готовую сеть за 1 клик, перенесите врата с карты сектора или начните расставлять узлы и коридоры вручную.</p>
+    <div class="ww-empty-btns">
+      <button type="button" class="ww-btn is-primary" data-wwact="open-generator">
+        <i class="fa-solid fa-wand-magic-sparkles"></i><span>Сгенерировать Паутину</span>
+      </button>
+      <button type="button" class="ww-btn" data-wwact="import-sector-gates">
+        <i class="fa-solid fa-torii-gate"></i><span>Импорт врат сектора</span>
+      </button>
+      <button type="button" class="ww-btn" data-wwact="quick-place-node" data-val="webwayGate">
+        <i class="fa-solid fa-circle-plus"></i><span>Поставить узел вручную</span>
+      </button>
+    </div>
+  </div>`;
 }
 
 /** Отрисовка списка узлов/зон в Сводке (используется и при живом поиске без потери фокуса). */

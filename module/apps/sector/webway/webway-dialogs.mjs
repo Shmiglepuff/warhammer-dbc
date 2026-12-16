@@ -13,40 +13,66 @@ import {
 import {
   WEBWAY_SCALE_PRESETS, scanSectorGateCandidates, generateWebwayNetwork
 } from "./webway-generator.mjs";
-import { makeWebwayId } from "./webway-model.mjs";
+import { makeWebwayId, isVaultOfThousandPaths, VAULT_OF_THOUSAND_PATHS_NAME } from "./webway-model.mjs";
 
-/** Безопасное слияние двух сетей Паутины без коллизий ID (переименовывает совпадающие id с сохранением связей). */
+/**
+ * Безопасное слияние двух сетей Паутины без коллизий ID.
+ * Канонический инвариант: «Свод Тысячи Троп» всегда один — при дополнении текущей сети
+ * входящий «Свод Тысячи Троп» не дублируется, а его связи аккуратно переподключаются к существующему.
+ */
 export function mergeWebwayNetworks(base, incoming) {
   if (!base?.nodes?.length) return incoming;
   if (!incoming?.nodes?.length) return base;
   const usedN = new Set((base.nodes || []).map(n => n.id));
   const usedE = new Set((base.edges || []).map(e => e.id));
   const usedZ = new Set((base.zones || []).map(z => z.id));
+  const existingPairKeys = new Set(
+    (base.edges || []).map(e => `${e.a < e.b ? `${e.a}|${e.b}` : `${e.b}|${e.a}`}|${e.isNexusLink ? 1 : 0}`)
+  );
+  const existingVault = (base.nodes || []).find(n => isVaultOfThousandPaths(n)) || null;
+  let keptVaultId = existingVault?.id || "";
   const nMap = new Map();
   const eMap = new Map();
 
-  const newNodes = (incoming.nodes || []).map(n => {
+  const newNodes = [];
+  for (const n of (incoming.nodes || [])) {
+    if (isVaultOfThousandPaths(n)) {
+      if (keptVaultId) {
+        nMap.set(n.id, keptVaultId);
+        continue;
+      }
+      let id = n.id;
+      while (usedN.has(id)) id = makeWebwayId("wn");
+      usedN.add(id);
+      keptVaultId = id;
+      nMap.set(n.id, id);
+      newNodes.push({ ...n, id });
+      continue;
+    }
     let id = n.id;
     while (usedN.has(id)) id = makeWebwayId("wn");
     usedN.add(id);
     nMap.set(n.id, id);
-    return { ...n, id };
-  });
-  const newEdges = (incoming.edges || []).map(e => {
+    newNodes.push({ ...n, id });
+  }
+
+  const newEdges = [];
+  for (const e of (incoming.edges || [])) {
+    const a = nMap.get(e.a) || e.a;
+    const b = nMap.get(e.b) || e.b;
+    if (!a || !b || a === b) continue;
+    const pk = `${a < b ? `${a}|${b}` : `${b}|${a}`}|${e.isNexusLink ? 1 : 0}`;
+    if (existingPairKeys.has(pk)) continue;
+    existingPairKeys.add(pk);
     let id = e.id;
     while (usedE.has(id)) id = makeWebwayId("we");
     usedE.add(id);
     eMap.set(e.id, id);
-    return {
-      ...e,
-      id,
-      a: nMap.get(e.a) || e.a,
-      b: nMap.get(e.b) || e.b
-    };
-  });
+    newEdges.push({ ...e, id, a, b });
+  }
   for (const n of newNodes) {
-    if (n.intelNodeIds?.length) n.intelNodeIds = n.intelNodeIds.map(x => nMap.get(x) || x);
-    if (n.intelEdgeIds?.length) n.intelEdgeIds = n.intelEdgeIds.map(x => eMap.get(x) || x);
+    if (n.intelNodeIds?.length) n.intelNodeIds = [...new Set(n.intelNodeIds.map(x => nMap.get(x) || x).filter(x => x !== n.id))];
+    if (n.intelEdgeIds?.length) n.intelEdgeIds = [...new Set(n.intelEdgeIds.map(x => eMap.get(x)).filter(Boolean))];
   }
   const newZones = (incoming.zones || []).map(z => {
     let id = z.id;
@@ -165,6 +191,13 @@ export function openWebwayGeneratorDialog({ ctx, currentWebway, onGenerated }) {
           const mode = String(val("#ww-mode") || "replace");
           const specialArchetypes = html.find(".ww-arch-chk:checked").map((_i, el) => el.value).get();
 
+          const existingNames = (mode === "merge" && currentWebway?.nodes?.length)
+            ? currentWebway.nodes.map(n => n.name).filter(Boolean)
+            : [];
+          if (mode === "merge" && (currentWebway?.nodes || []).some(n => isVaultOfThousandPaths(n))) {
+            existingNames.push(VAULT_OF_THOUSAND_PATHS_NAME);
+          }
+
           const generated = generateWebwayNetwork({
             scale: String(val("#ww-scale") || "region"),
             seed: String(val("#ww-seed") || initSeed).trim(),
@@ -183,6 +216,7 @@ export function openWebwayGeneratorDialog({ ctx, currentWebway, onGenerated }) {
             deadEnds: num("#ww-c-deadEnds", defP.deadEnds),
             zones: num("#ww-c-zones", defP.zones),
             sectorGates: importGates ? candidates : [],
+            existingNames,
             revealAll,
             specialArchetypes
           });

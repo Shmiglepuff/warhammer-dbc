@@ -4,9 +4,19 @@
 
 import {
   WEBWAY_DEFAULT_W, WEBWAY_DEFAULT_H,
-  WEBWAY_NODE_KINDS, CORRIDOR_WIDTHS, WEBWAY_STABILITY, WEBWAY_OWNERS, WEBWAY_ZONE_KINDS
+  WEBWAY_NODE_KINDS, CORRIDOR_WIDTHS, WEBWAY_STABILITY, WEBWAY_OWNERS, WEBWAY_ZONE_KINDS,
+  generateNodeName
 } from "./webway-catalog.mjs";
 import { webwaySphereRadius, nodeWorldY } from "./webway-meshes-gl.mjs";
+
+/** Каноническое имя уникального Нексуса, который может существовать в Паутине только в единственном экземпляре. */
+export const VAULT_OF_THOUSAND_PATHS_NAME = "Свод Тысячи Троп";
+
+/** Проверка, является ли узел (или строка названия) уникальным «Сводом Тысячи Троп». */
+export function isVaultOfThousandPaths(nodeOrName) {
+  const raw = typeof nodeOrName === "string" ? nodeOrName : nodeOrName?.name;
+  return String(raw || "").trim().replace(/\s+/g, " ").toLowerCase() === "свод тысячи троп";
+}
 
 export function makeWebwayId(prefix = "ww") {
   const rnd = Math.floor(Math.random() * 1e9).toString(36);
@@ -141,21 +151,45 @@ export function normalizeWebway(raw) {
   base.seed = String(raw.seed || "");
   const nodes = [];
   const nodeMap = new Map();
+  const idRemap = new Map();
+  let primaryVaultId = "";
   for (const n of (Array.isArray(raw.nodes) ? raw.nodes : [])) {
     const nn = normalizeNode(n);
-    if (nn && !nodeMap.has(nn.id)) {
-      nodeMap.set(nn.id, nn);
-      nodes.push(nn);
+    if (!nn || nodeMap.has(nn.id)) continue;
+    // Канонический инвариант: «Свод Тысячи Троп» всегда один на всю Паутину (дубли сливаются в первичный узел)
+    if (isVaultOfThousandPaths(nn)) {
+      if (primaryVaultId) {
+        idRemap.set(nn.id, primaryVaultId);
+        continue;
+      }
+      primaryVaultId = nn.id;
+    }
+    nodeMap.set(nn.id, nn);
+    nodes.push(nn);
+  }
+  const remapId = id => idRemap.get(id) || id;
+  if (idRemap.size) {
+    for (const nn of nodes) {
+      if (nn.intelNodeIds?.length) {
+        nn.intelNodeIds = [...new Set(nn.intelNodeIds.map(remapId).filter(x => x !== nn.id && nodeMap.has(x)))];
+      }
     }
   }
   const edges = [];
   const edgeIds = new Set();
+  const edgePairKeys = new Set();
   for (const e of (Array.isArray(raw.edges) ? raw.edges : [])) {
-    const ne = normalizeEdge(e, nodeMap);
-    if (ne && !edgeIds.has(ne.id)) {
-      edgeIds.add(ne.id);
-      edges.push(ne);
+    if (!e || typeof e !== "object") continue;
+    const remapped = idRemap.size ? { ...e, a: remapId(String(e.a || "")), b: remapId(String(e.b || "")) } : e;
+    const ne = normalizeEdge(remapped, nodeMap);
+    if (!ne || edgeIds.has(ne.id)) continue;
+    if (idRemap.size) {
+      const pk = `${ne.a < ne.b ? `${ne.a}|${ne.b}` : `${ne.b}|${ne.a}`}|${ne.isNexusLink ? 1 : 0}`;
+      if (edgePairKeys.has(pk)) continue;
+      edgePairKeys.add(pk);
     }
+    edgeIds.add(ne.id);
+    edges.push(ne);
   }
   const zones = [];
   const zoneIds = new Set();
@@ -465,9 +499,15 @@ export function duplicateWebwayNode(W, nodeId) {
   const x = Math.max(pad, Math.min(cw - pad, Math.round(src.x + 90)));
   const y = Math.max(pad, Math.min(ch - pad, Math.round(src.y + 68)));
   const used = new Set((W.nodes || []).map(n => n.name));
-  let name = `${src.name} (копия)`;
-  let idx = 2;
-  while (used.has(name)) name = `${src.name} (${idx++})`;
+  let name;
+  if (isVaultOfThousandPaths(src)) {
+    used.add(VAULT_OF_THOUSAND_PATHS_NAME);
+    name = generateNodeName(src.kind, Math.random, used);
+  } else {
+    name = `${src.name} (копия)`;
+    let idx = 2;
+    while (used.has(name)) name = `${src.name} (${idx++})`;
+  }
   const clone = {
     ...src,
     id: makeWebwayId("wn"),

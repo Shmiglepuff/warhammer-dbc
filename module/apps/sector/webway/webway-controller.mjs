@@ -18,7 +18,7 @@ import {
   blankWebway, makeWebwayId, normalizeWebway, canConnectNexusLink,
   pointInWebwayZone, projectWebwayView, revealTerminalIntel,
   autoCollectTerminalIntel, findWebwayPath, duplicateWebwayNode, relaxWebwayLayout,
-  distributeWebwayInSphere
+  distributeWebwayInSphere, isVaultOfThousandPaths, VAULT_OF_THOUSAND_PATHS_NAME
 } from "./webway-model.mjs";
 import { webwaySphereRadius, nodeWorldY, zoneWorldY } from "./webway-meshes-gl.mjs";
 import { scanSectorGateCandidates } from "./webway-generator.mjs";
@@ -35,6 +35,7 @@ import {
 } from "./webway-diorama-webgl.mjs";
 import {
   renderWebwayTopbar, renderWebwayRail, renderWebwayInspector, renderOverviewListsHtml,
+  renderWebwayEmptyOverlay,
   renderDioramaTopbar, renderDioramaStrataRail, renderDioramaInspector
 } from "./webway-inspector.mjs";
 import {
@@ -72,7 +73,8 @@ const ST = {
   corridorFrom: null,
   zoneKind: "breached",
   zoneRot: 0,
-  zoneReveal: false,
+  zoneReveal: true,
+  newRevealed: true,
   searchQuery: "",
   overviewFilter: "all",
   asPlayer: false,
@@ -83,6 +85,11 @@ const ST = {
   pathTo: null,
   pathResult: null,
   cursor: null,
+  cursorSx: -1,
+  cursorSy: -1,
+  ghost3d: null,         // { x, y, z, autoLinkId }
+  livePreviewW: null,    // предпросмотр ползунков Z / изгиба без лишних сохранений
+  lastRightDragged: false,
   draftZone: null,
   drag: null,
   undo: [],
@@ -201,10 +208,11 @@ function pushUndoSnapshot(W) {
 
 async function persistWebway(W, { recordUndo = true, mutateAtlas = null } = {}) {
   const A = atlas();
-  if (recordUndo && A.webway) pushUndoSnapshot(normalizeWebway(A.webway));
+  if (recordUndo) pushUndoSnapshot(normalizeWebway(A.webway || blankWebway()));
   const clean = normalizeWebway(W);
   A.webway = clean;
   if (typeof mutateAtlas === "function") mutateAtlas(A, clean);
+  ST.livePreviewW = null;
   invalidateWebwayCache();
   const epochBefore = ST.renderEpoch;
   await saveAtlas(A);
@@ -212,6 +220,83 @@ async function persistWebway(W, { recordUndo = true, mutateAtlas = null } = {}) 
   // если он уже перерисовал вкладку (epoch вырос), не делаем дублирующий перерендер DOM!
   if (ST.host && ST.renderEpoch === epochBefore) renderChromeAndCanvas(ST.host, ST.ctx);
   return clean;
+}
+
+// ── Безопасная 3D-математика размещения и перетаскивания (0 взрывов у горизонта!) ──
+
+function cameraRayDir(cam, sx, sy) {
+  const ndcX = (sx / Math.max(1, cam.vw)) * 2 - 1;
+  const ndcY = 1 - (sy / Math.max(1, cam.vh)) * 2;
+  const aspect = Math.max(0.1, cam.vw / Math.max(1, cam.vh));
+  const tx = ndcX * cam.tanHalfY * aspect;
+  const ty = ndcY * cam.tanHalfY;
+  let dx = cam.forward[0] + cam.right[0] * tx + cam.up[0] * ty;
+  let dy = cam.forward[1] + cam.right[1] * tx + cam.up[1] * ty;
+  let dz = cam.forward[2] + cam.right[2] * tx + cam.up[2] * ty;
+  const len = Math.hypot(dx, dy, dz) || 1;
+  return [dx / len, dy / len, dz / len];
+}
+
+/** Пересечение луча с плоскостью, параллельной экрану и проходящей через точку (px, py, pz). Всегда стабильно при любом наклоне! */
+function intersectCameraPlane(cam, sx, sy, px, py, pz) {
+  const [dx, dy, dz] = cameraRayDir(cam, sx, sy);
+  const fx = cam.forward[0], fy = cam.forward[1], fz = cam.forward[2];
+  const denom = dx * fx + dy * fy + dz * fz;
+  const num = (px - cam.eye[0]) * fx + (py - cam.eye[1]) * fy + (pz - cam.eye[2]) * fz;
+  const t = Math.max(80, denom > 1e-4 ? num / denom : cam.dist);
+  return [cam.eye[0] + dx * t, cam.eye[1] + dy * t, cam.eye[2] + dz * t];
+}
+
+/** Мягко удерживает 3D-точку внутри голографической сферы Паутины. */
+function clampWorldPointInSphere(wx, wy, wz, W) {
+  const maxR = webwaySphereRadius(W) * 0.84;
+  const r3 = Math.hypot(wx, wy, wz);
+  if (r3 > maxR && r3 > 1) {
+    const s = maxR / r3;
+    wx *= s; wy *= s; wz *= s;
+  }
+  const cw = W?.width || 2200, ch = W?.height || 2200;
+  return {
+    x: Math.round(cw * 0.5 + wx),
+    y: Math.round(ch * 0.5 + wz),
+    z: Math.round(wy)
+  };
+}
+
+/** Надёжная конвертация клика (sx, sy) в 3D-позицию для постановки нового узла или зоны (строго под курсором, без случайных скачков!). */
+function screenToSafePlacement3D(sx, sy, W, layer = "auto") {
+  const cam = ST.cam3d;
+  const sphR = webwaySphereRadius(W);
+  const maxR = sphR * 0.84;
+  if (layer === "upper" || layer === "mid" || layer === "lower") {
+    const targetY = layer === "upper" ? Math.round(sphR * 0.38) : (layer === "lower" ? Math.round(-sphR * 0.38) : 0);
+    const [dx, dy, dz] = cameraRayDir(cam, sx, sy);
+    if (Math.abs(dy) >= 0.14) {
+      const t = (targetY - cam.eye[1]) / dy;
+      if (t > 40 && t < cam.dist * 3.2) {
+        const wx = cam.eye[0] + dx * t;
+        const wz = cam.eye[2] + dz * t;
+        if (Math.hypot(wx, targetY, wz) <= maxR * 1.18) {
+          return clampWorldPointInSphere(wx, targetY, wz, W);
+        }
+      }
+    }
+    const [cx, , cz] = intersectCameraPlane(cam, sx, sy, cam.tx, targetY, cam.tz);
+    return clampWorldPointInSphere(cx, targetY, cz, W);
+  }
+  const [wx, wy, wz] = intersectCameraPlane(cam, sx, sy, cam.tx, cam.ty || 0, cam.tz);
+  return clampWorldPointInSphere(wx, wy, wz, W);
+}
+
+/** Найти ближайший узел для предпросмотра и создания авто-связи. */
+function findAutoLinkTarget(W, nx, ny, nz, maxDist = 760) {
+  if (!W?.nodes?.length) return null;
+  let nearest = null, bestD = maxDist;
+  for (const prev of W.nodes) {
+    const d = Math.hypot(prev.x - nx, prev.y - ny, nodeWorldY(prev, W) - nz);
+    if (d < bestD) { bestD = d; nearest = prev; }
+  }
+  return nearest;
 }
 
 function computeIntelHighlight(W, isGM) {
@@ -249,9 +334,9 @@ function measureStage(stage) {
   return { vw, vh };
 }
 
-function getStageRectCached(stage) {
+function getStageRectCached(stage, fresh = false) {
   const now = performance.now();
-  if (ST.stageRect && (now - ST.stageRectAt) < 1200) return ST.stageRect;
+  if (!fresh && ST.stageRect && (now - ST.stageRectAt) < 160) return ST.stageRect;
   const r = stage.getBoundingClientRect();
   ST.stageRect = r;
   ST.stageRectAt = now;
@@ -300,20 +385,78 @@ function stageHintText(isGM) {
     return `Маршрут (${wLbl}): кликните по узлу для нового расчёта`;
   }
   const nav = is3DActive()
-    ? "ЛКМ — сдвиг/выбор · ПКМ или Shift+ЛКМ — 3D-орбита · Колесо — зум · 2×ЛКМ по узлу — 3D-диорама"
-    : "ЛКМ — выбор · Колесо — зум · ПКМ — сдвиг · 2×ЛКМ по узлу — 3D-диорама";
+    ? "ЛКМ — выбор/перетащить · Alt+ЛКМ — высота узла · ПКМ — 3D-орбита · Колесо — зум · 2×ЛКМ — 3D-диорама"
+    : "ЛКМ — выбор/перетащить · Колесо — зум · ПКМ — сдвиг · 2×ЛКМ по узлу — 3D-диорама";
   if (!isGM || ST.asPlayer) return nav;
   switch (ST.tool) {
-    case "node": return `Кликните по карте, чтобы поставить: ${WEBWAY_NODE_KINDS[ST.nodeKind]?.label || "Узел"} · ПКМ — 3D-орбита`;
+    case "node": return `Поставить «${WEBWAY_NODE_KINDS[ST.nodeKind]?.label || "Узел"}»: клик ЛКМ по карте · ПКМ — орбита · Esc — к выбору`;
     case "corridor": return ST.corridorFrom
-      ? "Кликните по второму узлу коридора (Esc или ПКМ — отмена)"
-      : "Кликните по первому узлу коридора";
-    case "zone": return `Зона (${WEBWAY_ZONE_KINDS[ST.zoneKind]?.label || "Зона"}): зажмите ЛКМ и растяните область · Esc — к выбору`;
-    case "stability": return `Кисть стабильности (${WEBWAY_STABILITY[ST.stability]?.label || ""}): кликайте по узлам и коридорам · Esc — к выбору`;
-    case "fog": return "Кисть тумана: кликайте по узлам, коридорам или зонам для показа/скрытия игрокам · Esc — к выбору";
-    case "erase": return "Ластик (X): кликните по узлу, коридору или зоне, чтобы удалить (Ctrl+Z вернёт)";
+      ? "Кликните по второму узлу коридора (ПКМ или Esc — сбросить)"
+      : "Кликните по 1-му узлу или протяните линию А → Б · ПКМ — орбита · Esc — к выбору";
+    case "zone": return `Зона «${WEBWAY_ZONE_KINDS[ST.zoneKind]?.label || "Зона"}»: кликните или зажмите и растяните ЛКМ · Esc — к выбору`;
+    case "stability": return `Стабильность → «${WEBWAY_STABILITY[ST.stability]?.label || ""}»: кликайте по узлам и коридорам · Esc — к выбору`;
+    case "fog": return "Туман войны: кликните по узлу, коридору или зоне (показать/скрыть) · Esc — к выбору";
+    case "erase": return "Ластик (X): клик по объекту удаляет его · Ctrl+Z — вернуть · Esc — к выбору";
     default: return nav;
   }
+}
+
+function activeModeBannerHtml(W, isGM) {
+  if (ST.pathMode) return pathBannerHtml(W);
+  if (!isGM || ST.asPlayer || ST.tool === "select") return "";
+  const exitBtn = `<button type="button" class="ww-banner-exit" data-wwtool="select" data-tooltip="Вернуться к инструменту «Выбор» (Esc)"><i class="fa-solid fa-xmark"></i> Выбор (Esc)</button>`;
+  if (ST.tool === "node") {
+    const kd = WEBWAY_NODE_KINDS[ST.nodeKind] || WEBWAY_NODE_KINDS.webwayGate;
+    return `<div class="ww-stage-banner is-tool">
+      <i class="fa-solid ${esc(kd.icon)}" style="color:${esc(kd.color)}"></i>
+      <span>Поставить узел: <b>${esc(kd.label)}</b> — кликните в нужное место карты</span>
+      ${exitBtn}
+    </div>`;
+  }
+  if (ST.tool === "corridor") {
+    const fromN = ST.corridorFrom ? W.nodes.find(n => n.id === ST.corridorFrom) : null;
+    const wDef = CORRIDOR_WIDTHS[ST.corridorWidth] || CORRIDOR_WIDTHS.medium;
+    const msg = fromN
+      ? `Коридор от <b>«${esc(fromN.name)}»</b> → кликните второй узел`
+      : `Коридор (${esc(wDef.short)}): кликните первый узел или протяните А → Б`;
+    return `<div class="ww-stage-banner is-tool">
+      <i class="fa-solid fa-route"></i>
+      <span>${msg}</span>
+      ${fromN ? `<button type="button" class="ww-banner-exit" data-wwact="cancel-corridor"><i class="fa-solid fa-ban"></i> Сброс</button>` : ""}
+      ${exitBtn}
+    </div>`;
+  }
+  if (ST.tool === "zone") {
+    const zd = WEBWAY_ZONE_KINDS[ST.zoneKind] || WEBWAY_ZONE_KINDS.breached;
+    return `<div class="ww-stage-banner is-tool">
+      <i class="fa-solid ${esc(zd.icon)}" style="color:${esc(zd.stroke)}"></i>
+      <span>Зона: <b>${esc(zd.label)}</b> — кликните или растяните область ЛКМ</span>
+      ${exitBtn}
+    </div>`;
+  }
+  if (ST.tool === "stability") {
+    const sd = WEBWAY_STABILITY[ST.stability] || WEBWAY_STABILITY.stable;
+    return `<div class="ww-stage-banner is-tool">
+      <i class="fa-solid fa-bolt" style="color:${esc(sd.color)}"></i>
+      <span>Кисть стабильности → <b>${esc(sd.label)}</b>: кликайте по узлам и коридорам</span>
+      ${exitBtn}
+    </div>`;
+  }
+  if (ST.tool === "fog") {
+    return `<div class="ww-stage-banner is-tool">
+      <i class="fa-solid fa-eye"></i>
+      <span>Кисть тумана: кликайте по узлам, коридорам или зонам (скрыть / открыть)</span>
+      ${exitBtn}
+    </div>`;
+  }
+  if (ST.tool === "erase") {
+    return `<div class="ww-stage-banner is-tool is-danger">
+      <i class="fa-solid fa-eraser"></i>
+      <span>Ластик: кликните по узлу, коридору или зоне для удаления</span>
+      ${exitBtn}
+    </div>`;
+  }
+  return "";
 }
 
 function pathBannerHtml(W) {
@@ -376,6 +519,7 @@ function ensureScaffold(host) {
         <button type="button" class="ww-leg-item" data-wwlayer="labels" data-tooltip="Показать / скрыть подписи узлов и зон (L)"><i class="fa-solid fa-tags" style="font-size:10px;opacity:0.86"></i>Подписи</button>
       </div>
       <div class="ww-banner-slot"></div>
+      <div class="ww-empty-slot"></div>
       <div class="ww-strata-slot"></div>
       <div class="ww-stage-hint"></div>
       <div class="ww-stage-ctl">
@@ -388,7 +532,7 @@ function ensureScaffold(host) {
         <button type="button" class="ww-btn is-sm" data-wwact="zoom" data-val="1.25" data-tooltip="Приблизить"><i class="fa-solid fa-plus"></i></button>
         <button type="button" class="ww-btn is-sm" data-wwact="zoom" data-val="0.8" data-tooltip="Отдалить"><i class="fa-solid fa-minus"></i></button>
         <button type="button" class="ww-btn is-sm" data-wwact="fit" data-tooltip="Вписать всю Паутину"><i class="fa-solid fa-expand"></i></button>
-        <button type="button" class="ww-btn is-sm" data-wwact="toggle-engine" data-tooltip="Переключить движок: 3D Паутина (WebGL2) / 2D Схема"><i class="fa-solid fa-cube"></i><span>3D</span></button>
+        <button type="button" class="ww-btn is-sm ww-mode-switch" data-wwact="toggle-engine" data-tooltip="Переключить вид: объёмная 3D-сфера ↔ плоская 2D-схема (удобно для точного черчения)"><i class="fa-solid fa-cube"></i><span>3D</span></button>
       </div>
       <div class="ww-warp-flash" aria-hidden="true"></div>
     </div>
@@ -444,18 +588,17 @@ function wireWebwayKeyboard() {
     const canEdit = isGM && !ST.asPlayer;
 
     if (ev.key === "Escape") {
+      ev.preventDefault();
+      ev.stopPropagation();
       if (ST.level === 2) {
-        ev.preventDefault();
-        ev.stopPropagation();
         await exitDiorama(ST.host);
         return;
       }
       if (ST.corridorFrom || ST.draftZone || ST.drag || ST.pathMode || (canEdit && ST.tool !== "select")) {
-        ev.preventDefault();
-        ev.stopPropagation();
         ST.corridorFrom = null;
         ST.draftZone = null;
         ST.drag = null;
+        ST.ghost3d = null;
         if (ST.pathMode) {
           ST.pathMode = false;
           ST.pathFrom = null;
@@ -465,7 +608,14 @@ function wireWebwayKeyboard() {
           ST.tool = "select";
         }
         renderChromeAndCanvas(ST.host, ST.ctx);
+        return;
       }
+      if (ST.sel) {
+        ST.sel = null;
+        renderChromeAndCanvas(ST.host, ST.ctx);
+        return;
+      }
+      CB.toggle(false);
       return;
     }
 
@@ -555,8 +705,9 @@ function drawFrame(overrideW = null) {
   }
 
   const isGM = Boolean(game.user?.isGM);
-  const isOverride = Boolean(overrideW);
-  const W = overrideW || currentWebway();
+  const effOverride = overrideW || ST.livePreviewW;
+  const isOverride = Boolean(effOverride);
+  const W = effOverride || currentWebway();
   const view = getProjectedView(W, isGM, ST.asPlayer, isOverride);
   const use3d = is3DActive();
   stage.classList.toggle("is-3d", use3d);
@@ -568,16 +719,28 @@ function drawFrame(overrideW = null) {
   const pathKey = ST.pathResult ? `${ST.pathFrom}|${ST.pathTo}|${ST.pathWidth}|${ST.pathResult.hops}` : "";
   const intelKey = intelHighlight ? `${ST.sel?.id || ""}:${intelHighlight.edgeIds.size}` : "";
   const layerKey = `${ST.layers.arterial ? 1 : 0}${ST.layers.secondary ? 1 : 0}${ST.layers.breached ? 1 : 0}${ST.layers.rings ? 1 : 0}${ST.layers.strata ? 1 : 0}${ST.layers.labels ? 1 : 0}`;
+  const toolKey = `${ST.tool}:${ST.nodeKind}:${ST.stability}:${ST.zoneKind}:${ST.corridorNexus ? 1 : 0}:${ST.editMode ? 1 : 0}`;
   const baseKey = isOverride ? "" : `${ST.dataRev}|${isGM ? 1 : 0}|${ST.asPlayer ? 1 : 0}|${layerKey}`;
   const geomKey = baseKey ? `${baseKey}|${pathKey}|${intelKey}` : "";
-  const ovKey = baseKey ? `${baseKey}|${selKey}|${hovKey}|${ST.corridorFrom || ""}|${pathKey}|${intelKey}` : "";
+  const ovKey = baseKey ? `${baseKey}|${toolKey}|${selKey}|${hovKey}|${ST.corridorFrom || ""}|${pathKey}|${intelKey}` : "";
 
   const renderState = {
     sel: ST.sel,
     hover: ST.hover,
     layers: ST.layers,
+    tool: (isGM && !ST.asPlayer) ? ST.tool : "select",
+    nodeKind: ST.nodeKind,
+    stability: ST.stability,
+    corridorNexus: ST.corridorNexus,
+    zoneKind: ST.zoneKind,
+    zoneRot: ST.zoneRot,
     corridorFrom: ST.corridorFrom,
     cursor: ST.cursor,
+    cursorSx: ST.cursorSx,
+    cursorSy: ST.cursorSy,
+    ghost3d: (isGM && !ST.asPlayer && ST.tool === "node") ? ST.ghost3d : null,
+    dragMode: ST.drag?.mode || "",
+    dragTargetId: ST.drag?.id || "",
     draftZone: ST.draftZone,
     pathResult: ST.pathResult,
     pathNodeSet,
@@ -590,7 +753,7 @@ function drawFrame(overrideW = null) {
     plumbKey: baseKey,
     geomKey,
     ovKey,
-    forceOverlay: isOverride || ST.dirtyFrame
+    forceOverlay: isOverride || ST.dirtyFrame || Boolean(ST.ghost3d) || Boolean(ST.drag)
   };
 
   if (use3d) {
@@ -695,8 +858,8 @@ function syncStageCtlButtons(host) {
   if (engBtn) {
     const ic = engBtn.querySelector("i");
     const sp = engBtn.querySelector("span");
-    if (ic) ic.className = `fa-solid ${use3d ? "fa-cube" : "fa-scroll"}`;
-    if (sp) sp.textContent = use3d ? "3D" : "2D";
+    if (ic) ic.className = `fa-solid ${use3d ? "fa-cube" : "fa-map"}`;
+    if (sp) sp.textContent = use3d ? "3D Сфера" : "2D Схема";
     engBtn.classList.toggle("is-on", use3d);
   }
   const pBtn = host.querySelector('[data-wwact="cam-pause"]');
@@ -808,9 +971,16 @@ function renderChromeAndCanvas(host, ctx) {
   if (hintEl) hintEl.textContent = stageHintText(isGM);
 
   const bannerSlot = host.querySelector(".ww-banner-slot");
-  if (bannerSlot) bannerSlot.innerHTML = isDio ? "" : pathBannerHtml(W);
+  if (bannerSlot) bannerSlot.innerHTML = isDio ? "" : activeModeBannerHtml(W, isGM);
 
-  const isDraw = !isDio && isGM && !ST.asPlayer && ["node", "corridor", "zone", "stability"].includes(ST.tool);
+  const emptySlot = host.querySelector(".ww-empty-slot");
+  if (emptySlot) {
+    emptySlot.innerHTML = (!isDio && !W.nodes.length)
+      ? renderWebwayEmptyOverlay({ isGM, asPlayer: ST.asPlayer, tool: ST.tool })
+      : "";
+  }
+
+  const isDraw = !isDio && isGM && !ST.asPlayer && ["node", "corridor", "zone", "stability", "fog", "erase"].includes(ST.tool);
   host.querySelectorAll(".ww-ov2d, .ww-canvas").forEach(c => c.classList.toggle("is-draw", isDraw));
   if (!isDio) syncStageCtlButtons(host);
 
@@ -1064,8 +1234,8 @@ function wireWebwayEvents(host) {
   const stage = host.querySelector(".ww-stage");
   const surfaces = [host.querySelector(".ww-ov2d"), host.querySelector(".ww-canvas")].filter(Boolean);
 
-  const eventCoords = ev => {
-    const rect = getStageRectCached(stage);
+  const eventCoords = (ev, fresh = false) => {
+    const rect = getStageRectCached(stage, fresh);
     const sx = ev.clientX - rect.left;
     const sy = ev.clientY - rect.top;
     const W = currentWebway();
@@ -1079,8 +1249,63 @@ function wireWebwayEvents(host) {
   };
 
   const hitTestAt = (sx, sy, world, W, view) => {
-    if (is3DActive()) return hitTestWebway3D(sx, sy, ST.cam3d, W, view, ST.webwayLabelBoxes);
-    return hitTestWebway(world.x, world.y, view, ST.cam2d?.zoom || 1);
+    if (is3DActive()) return hitTestWebway3D(sx, sy, ST.cam3d, W, view, ST.webwayLabelBoxes, ST.layers);
+    return hitTestWebway(world.x, world.y, view, ST.cam2d?.zoom || 1, ST.layers);
+  };
+
+  /** Сбросить фокус с активного поля инспектора перед сменой выделения, чтобы введённый текст не пропал! */
+  const flushFocusedInspectorField = async () => {
+    const ae = document.activeElement;
+    if (!ae || !host.contains(ae) || !ae.dataset?.wwfield || !ST.sel || !game.user?.isGM) return;
+    if (ae.type === "range" || ae.type === "checkbox") return;
+    ae.dataset.wwFlushed = "1";
+    ae.blur?.();
+    await handleInspectorFieldChange(ae.dataset.wwfield, ae);
+  };
+
+  /** Создать коридор между двумя узлами (используется и для клик-клик, и для перетаскивания А → Б). */
+  const commitCorridorBetween = async (fromId, toId) => {
+    if (!fromId || !toId || fromId === toId) {
+      ST.corridorFrom = null;
+      renderChromeAndCanvas(host, ST.ctx);
+      return false;
+    }
+    const editW = editableWebway();
+    const nA = editW.nodes.find(n => n.id === fromId);
+    const nB = editW.nodes.find(n => n.id === toId);
+    if (!nA || !nB) { ST.corridorFrom = null; return false; }
+    const isNex = Boolean(ST.corridorNexus);
+    if (isNex && !canConnectNexusLink(nA, nB)) {
+      ui.notifications?.warn("Скрытая линия Нексуса может связывать ТОЛЬКО Нексус-зону с Вратами в Паутину (варп-разломы и дольмены запрещены).");
+      ST.corridorFrom = null;
+      renderChromeAndCanvas(host, ST.ctx);
+      return false;
+    }
+    const existingEdge = editW.edges.find(e =>
+      ((e.a === nA.id && e.b === nB.id) || (e.a === nB.id && e.b === nA.id))
+      && Boolean(e.isNexusLink) === isNex
+    );
+    if (existingEdge) {
+      ST.sel = { kind: "edge", id: existingEdge.id };
+      ST.corridorFrom = (!isNex && ST.corridorChain !== false) ? nB.id : null;
+      ui.notifications?.info(`Коридор «${nA.name} ↔ ${nB.name}» уже существует (выбран для настройки).`);
+      renderChromeAndCanvas(host, ST.ctx);
+      return false;
+    }
+    const bendVal = isNex ? (Math.round(Number(ST.corridorBend) || 0) || 24) : Math.round(Number(ST.corridorBend) || 0);
+    const edge = {
+      id: makeWebwayId("we"), a: nA.id, b: nB.id,
+      widthClass: isNex ? "giant" : ST.corridorWidth,
+      stability: ST.stability, isNexusLink: isNex,
+      isDeadEnd: Boolean(nA.deadEnd || nB.deadEnd),
+      revealed: isNex ? false : Boolean(ST.newRevealed !== false),
+      bend: bendVal
+    };
+    editW.edges.push(edge);
+    ST.corridorFrom = (!isNex && ST.corridorChain !== false) ? nB.id : null;
+    ST.sel = { kind: "edge", id: edge.id };
+    await persistWebway(editW);
+    return true;
   };
 
   for (const surf of surfaces) {
@@ -1108,7 +1333,7 @@ function wireWebwayEvents(host) {
         startLoop();
         return;
       }
-      const { sx, sy, rect, world } = eventCoords(ev);
+      const { sx, sy, rect, world } = eventCoords(ev, true);
       if (is3DActive()) {
         // Для 3D-сферы Паутины зум идёт строго вдоль луча взгляда без рывков к плоскости y=0!
         ST.cam3d.impulseZoom(ev.deltaY * 1.25, Number.NaN, Number.NaN, ev.deltaMode);
@@ -1128,15 +1353,23 @@ function wireWebwayEvents(host) {
 
     surf.addEventListener("contextmenu", ev => {
       ev.preventDefault();
+      if (ST.lastRightDragged) {
+        ST.lastRightDragged = false;
+        return;
+      }
       if (ST.corridorFrom) {
         ST.corridorFrom = null;
+        renderChromeAndCanvas(host, ST.ctx);
+      } else if (ST.tool !== "select" && game.user?.isGM && !ST.asPlayer) {
+        ST.tool = "select";
+        ST.ghost3d = null;
         renderChromeAndCanvas(host, ST.ctx);
       }
     });
 
     surf.addEventListener("pointerdown", async ev => {
       if (ST.level === 2) {
-        const rect = getStageRectCached(stage);
+        const rect = getStageRectCached(stage, true);
         const sx = ev.clientX - rect.left, sy = ev.clientY - rect.top;
         if (ev.button === 1 || ev.button === 2 || (ev.button === 0 && ev.shiftKey)) {
           ST.drag = { mode: "dio-pan", sx, sy, lastX: sx, lastY: sy, moved: false };
@@ -1150,21 +1383,27 @@ function wireWebwayEvents(host) {
         }
         return;
       }
+      if (ev.button === 0) await flushFocusedInspectorField();
       const isGM = Boolean(game.user?.isGM);
       const showAll = isGM && !ST.asPlayer;
-      const { sx, sy, W, world } = eventCoords(ev);
+      const { sx, sy, W, world } = eventCoords(ev, true);
+      ST.cursorSx = sx;
+      ST.cursorSy = sy;
+      ST.cursor = world;
       const view = getProjectedView(W, isGM, ST.asPlayer);
 
       // ПКМ или Shift+ЛКМ в 3D → орбитальное вращение 360° и наклон камеры!
       if (is3DActive() && (ev.button === 2 || (ev.button === 0 && ev.shiftKey))) {
-        ST.drag = { mode: "orbit", sx, sy, lastX: sx, lastY: sy, moved: false };
+        ST.lastRightDragged = false;
+        ST.drag = { mode: "orbit", sx, sy, lastX: sx, lastY: sy, moved: false, isRight: ev.button === 2 };
         surf.setPointerCapture?.(ev.pointerId);
         surf.classList.add("is-drag");
         return;
       }
       // СКМ (или ПКМ в 2D) → панорамирование
       if (ev.button === 1 || (!is3DActive() && ev.button === 2)) {
-        ST.drag = { mode: "pan", sx, sy, lastX: sx, lastY: sy, lastT: performance.now(), camX: ST.cam2d?.x || 0, camY: ST.cam2d?.y || 0, moved: false };
+        ST.lastRightDragged = false;
+        ST.drag = { mode: "pan", sx, sy, lastX: sx, lastY: sy, lastT: performance.now(), camX: ST.cam2d?.x || 0, camY: ST.cam2d?.y || 0, moved: false, isRight: ev.button === 2 };
         surf.setPointerCapture?.(ev.pointerId);
         surf.classList.add("is-drag");
         return;
@@ -1194,11 +1433,12 @@ function wireWebwayEvents(host) {
         return;
       }
 
-      // Инструмент: Узел (+ опциональная авто-связь с ближайшим узлом!)
+      // Инструмент: Узел — ставится ТОЧНО под курсором (без случайных скачков Y и вылетов за горизонт!)
       if (showAll && ST.tool === "node") {
         const editW = editableWebway();
         const kind = ST.nodeKind || "webwayGate";
         const used = new Set(editW.nodes.map(n => n.name));
+        if (editW.nodes.some(n => isVaultOfThousandPaths(n))) used.add(VAULT_OF_THOUSAND_PATHS_NAME);
         let sp = null, owner = ST.nodeOwner || "";
         let name = generateNodeName(kind, Math.random, used);
         if (kind === "special") {
@@ -1210,101 +1450,85 @@ function wireWebwayEvents(host) {
             color: prof.color, halls: prof.halls, mechanics: prof.mechanics, hook: prof.hook
           };
         }
-        const cw = editW.width || 2200, ch = editW.height || 2200;
-        const sphR = webwaySphereRadius(editW);
-        const maxR = sphR * 0.84;
-        let wx = world.x - cw * 0.5;
-        let wz = world.y - ch * 0.5;
-        const rXZ = Math.hypot(wx, wz);
-        if (rXZ > maxR * 0.94 && rXZ > 1) {
-          const s = (maxR * 0.94) / rXZ;
-          wx *= s; wz *= s;
+        let nx, ny, nz;
+        if (is3DActive()) {
+          const pos3 = screenToSafePlacement3D(sx, sy, editW, ST.nodeLayer || "auto");
+          nx = pos3.x; ny = pos3.y; nz = pos3.z;
+        } else {
+          const cw = editW.width || 2200, ch = editW.height || 2200;
+          const sphR = webwaySphereRadius(editW);
+          nx = Math.max(80, Math.min(cw - 80, Math.round(world.x)));
+          ny = Math.max(80, Math.min(ch - 80, Math.round(world.y)));
+          nz = ST.nodeLayer === "upper" ? Math.round(sphR * 0.38) : (ST.nodeLayer === "lower" ? Math.round(-sphR * 0.38) : 0);
         }
-        const yDome = Math.max(220, Math.sqrt(Math.max(0, maxR * maxR - (wx * wx + wz * wz))));
-        let nz = 0;
-        if (ST.nodeLayer === "upper") nz = Math.round(yDome * (0.42 + Math.random() * 0.44));
-        else if (ST.nodeLayer === "lower") nz = Math.round(-yDome * (0.42 + Math.random() * 0.44));
-        else if (ST.nodeLayer === "mid") nz = Math.round((Math.random() - 0.5) * yDome * 0.45);
-        else {
-          const isDark = owner === "drukhari" || owner === "daemons" || kind === "warpRift" || kind === "dolmenGate";
-          nz = isDark
-            ? Math.round(-yDome * (0.24 + Math.random() * 0.62))
-            : Math.round((Math.random() * 1.72 - 0.86) * yDome);
-        }
-        const nx = Math.round(cw * 0.5 + wx), ny = Math.round(ch * 0.5 + wz);
+        const rev = Boolean(ST.newRevealed !== false);
         const newNode = {
           id: makeWebwayId("wn"), kind,
           x: nx, y: ny, z: nz,
           name, stability: kind === "warpRift" ? "breached" : ST.stability,
           owner, deadEnd: kind === "deadEnd", deadEndRevealed: false,
-          revealed: false, gmOnly: false, special: sp
+          revealed: rev, gmOnly: false, special: sp
         };
-        if (ST.nodeAutoLink && editW.nodes.length) {
-          let nearest = null, bestD = 760;
-          for (const prev of editW.nodes) {
-            const d = Math.hypot(prev.x - nx, prev.y - ny, nodeWorldY(prev, editW) - nz);
-            if (d < bestD) { bestD = d; nearest = prev; }
-          }
-          editW.nodes.push(newNode);
-          if (nearest) {
-            editW.edges.push({
-              id: makeWebwayId("we"), a: nearest.id, b: newNode.id,
-              widthClass: ST.corridorWidth || "medium",
-              stability: newNode.stability === "breached" ? "breached" : ST.stability,
-              isNexusLink: false,
-              isDeadEnd: Boolean(nearest.deadEnd || newNode.deadEnd),
-              revealed: false, bend: Math.round(Number(ST.corridorBend) || 0)
-            });
-          }
-        } else {
-          editW.nodes.push(newNode);
+        const nearest = (ST.nodeAutoLink && editW.nodes.length) ? findAutoLinkTarget(editW, nx, ny, nz, 760) : null;
+        editW.nodes.push(newNode);
+        if (nearest) {
+          editW.edges.push({
+            id: makeWebwayId("we"), a: nearest.id, b: newNode.id,
+            widthClass: ST.corridorWidth || "medium",
+            stability: newNode.stability === "breached" ? "breached" : ST.stability,
+            isNexusLink: false,
+            isDeadEnd: Boolean(nearest.deadEnd || newNode.deadEnd),
+            revealed: rev, bend: Math.round(Number(ST.corridorBend) || 0)
+          });
         }
         ST.sel = { kind: "node", id: newNode.id };
         await persistWebway(editW);
         return;
       }
 
-      // Инструмент: Коридор (+ опциональная цепочка А→Б→В и настройка кривизны!)
+      // Инструмент: Коридор — работает И кликом А → Б, И перетаскиванием от А к Б!
       if (showAll && ST.tool === "corridor") {
-        if (hit?.kind !== "node") { ST.corridorFrom = null; renderChromeAndCanvas(host, ST.ctx); return; }
-        if (!ST.corridorFrom) { ST.corridorFrom = hit.id; renderChromeAndCanvas(host, ST.ctx); return; }
-        if (ST.corridorFrom === hit.id) { ST.corridorFrom = null; renderChromeAndCanvas(host, ST.ctx); return; }
-        const editW = editableWebway();
-        const nA = editW.nodes.find(n => n.id === ST.corridorFrom);
-        const nB = editW.nodes.find(n => n.id === hit.id);
-        if (!nA || !nB) { ST.corridorFrom = null; return; }
-        const isNex = Boolean(ST.corridorNexus);
-        if (isNex && !canConnectNexusLink(nA, nB)) {
-          ui.notifications?.warn("Скрытая линия Нексуса может связывать ТОЛЬКО Нексус-зону с Вратами в Паутину (варп-разломы и дольмены запрещены).");
+        if (hit?.kind !== "node") {
+          if (ST.corridorFrom) {
+            ST.corridorFrom = null;
+            renderChromeAndCanvas(host, ST.ctx);
+          } else {
+            ST.drag = { mode: "pan", sx, sy, lastX: sx, lastY: sy, lastT: performance.now(), camX: ST.cam2d?.x || 0, camY: ST.cam2d?.y || 0, moved: false };
+            surf.setPointerCapture?.(ev.pointerId);
+            surf.classList.add("is-drag");
+          }
+          return;
+        }
+        if (!ST.corridorFrom) {
+          ST.corridorFrom = hit.id;
+          ST.drag = { mode: "corridorDrag", fromId: hit.id, sx, sy, moved: false };
+          surf.setPointerCapture?.(ev.pointerId);
+          renderChromeAndCanvas(host, ST.ctx);
+          return;
+        }
+        if (ST.corridorFrom === hit.id) {
           ST.corridorFrom = null;
           renderChromeAndCanvas(host, ST.ctx);
           return;
         }
-        const bendVal = isNex ? (Math.round(Number(ST.corridorBend) || 0) || 24) : Math.round(Number(ST.corridorBend) || 0);
-        const edge = {
-          id: makeWebwayId("we"), a: nA.id, b: nB.id,
-          widthClass: isNex ? "giant" : ST.corridorWidth,
-          stability: ST.stability, isNexusLink: isNex,
-          isDeadEnd: Boolean(nA.deadEnd || nB.deadEnd),
-          revealed: false, bend: bendVal
-        };
-        editW.edges.push(edge);
-        ST.corridorFrom = (!isNex && ST.corridorChain !== false) ? nB.id : null;
-        ST.sel = { kind: "edge", id: edge.id };
-        await persistWebway(editW);
+        await commitCorridorBetween(ST.corridorFrom, hit.id);
         return;
       }
 
-      // Инструмент: Зона
+      // Инструмент: Зона — клик ставит стандартную зону, а зажатие и растягивание задаёт точный размер!
       if (showAll && ST.tool === "zone") {
-        const sphR = webwaySphereRadius(W);
-        const zElev = ST.nodeLayer === "upper" ? Math.round(sphR * 0.42)
-          : ST.nodeLayer === "lower" ? Math.round(-sphR * 0.42)
-          : ST.nodeLayer === "mid" ? 0
-          : Math.round((Math.random() * 1.10 - 0.55) * sphR * 0.72);
-        const [zx, zy] = is3DActive() ? ST.cam3d.screenToAtlas(sx, sy, zElev) : [world.x, world.y];
-        ST.draftZone = { kind: ST.zoneKind, x: zx, y: zy, z: zElev, rx: 90, ry: 70 };
-        ST.drag = { mode: "zoneDraw", startX: zx, startY: zy, planeY: zElev };
+        let zx, zy, zElev;
+        if (is3DActive()) {
+          const p3 = screenToSafePlacement3D(sx, sy, W, ST.nodeLayer || "auto");
+          zx = p3.x; zy = p3.y; zElev = p3.z;
+        } else {
+          const sphR = webwaySphereRadius(W);
+          zx = Math.round(world.x);
+          zy = Math.round(world.y);
+          zElev = ST.nodeLayer === "upper" ? Math.round(sphR * 0.38) : (ST.nodeLayer === "lower" ? Math.round(-sphR * 0.38) : 0);
+        }
+        ST.draftZone = { kind: ST.zoneKind, x: zx, y: zy, z: zElev, rx: 180, ry: 140, rot: Number(ST.zoneRot) || 0 };
+        ST.drag = { mode: "zoneDraw", sx, sy, startX: zx, startY: zy, planeY: zElev, moved: false };
         surf.setPointerCapture?.(ev.pointerId);
         drawFrame();
         return;
@@ -1312,7 +1536,11 @@ function wireWebwayEvents(host) {
 
       // Инструмент: Кисть стабильности (1 клик перекрашивает стабильность узла или коридора!)
       if (showAll && ST.tool === "stability") {
-        if (!hit || (hit.kind !== "node" && hit.kind !== "edge")) return;
+        if (!hit || (hit.kind !== "node" && hit.kind !== "edge")) {
+          ST.drag = { mode: "pan", sx, sy, lastX: sx, lastY: sy, lastT: performance.now(), camX: ST.cam2d?.x || 0, camY: ST.cam2d?.y || 0, moved: false };
+          surf.setPointerCapture?.(ev.pointerId);
+          return;
+        }
         const editW = editableWebway();
         const target = hit.kind === "node"
           ? editW.nodes.find(x => x.id === hit.id)
@@ -1321,34 +1549,71 @@ function wireWebwayEvents(host) {
           target.stability = ST.stability;
           ST.sel = { kind: hit.kind, id: hit.id };
           await persistWebway(editW);
+        } else if (target) {
+          ST.sel = { kind: hit.kind, id: hit.id };
+          renderChromeAndCanvas(host, ST.ctx);
         }
         return;
       }
 
-      // Инструмент: Кисть тумана
+      // Инструмент: Кисть тумана (чёткое переключение видимости с очисткой gmOnly и уведомлением)
       if (showAll && ST.tool === "fog") {
-        if (!hit) return;
+        if (!hit) {
+          ST.drag = { mode: "pan", sx, sy, lastX: sx, lastY: sy, lastT: performance.now(), camX: ST.cam2d?.x || 0, camY: ST.cam2d?.y || 0, moved: false };
+          surf.setPointerCapture?.(ev.pointerId);
+          return;
+        }
         const editW = editableWebway();
+        let statusMsg = "";
         if (hit.kind === "node") {
           const rn = editW.nodes.find(x => x.id === hit.id);
           if (rn) {
-            if (rn.deadEnd && rn.revealed && !rn.deadEndRevealed) rn.deadEndRevealed = true;
-            else rn.revealed = !rn.revealed;
+            if (rn.deadEnd && rn.revealed && !rn.deadEndRevealed) {
+              rn.deadEndRevealed = true;
+              rn.gmOnly = false;
+              statusMsg = `Тупик «${rn.name}»: обрыв раскрыт игрокам.`;
+            } else {
+              const nextVis = rn.gmOnly ? true : !rn.revealed;
+              rn.revealed = nextVis;
+              if (nextVis) rn.gmOnly = false;
+              else if (rn.deadEnd) rn.deadEndRevealed = false;
+              statusMsg = nextVis ? `Узел «${rn.name}» открыт игрокам.` : `Узел «${rn.name}» скрыт под туманом.`;
+            }
+            ST.sel = { kind: "node", id: rn.id };
             await persistWebway(editW);
           }
         } else if (hit.kind === "edge") {
           const re = editW.edges.find(x => x.id === hit.id);
-          if (re) { re.revealed = !re.revealed; await persistWebway(editW); }
+          if (re) {
+            const nextVis = re.gmOnly ? true : !re.revealed;
+            re.revealed = nextVis;
+            if (nextVis) re.gmOnly = false;
+            ST.sel = { kind: "edge", id: re.id };
+            statusMsg = nextVis ? "Коридор открыт игрокам." : "Коридор скрыт под туманом.";
+            await persistWebway(editW);
+          }
         } else if (hit.kind === "zone") {
           const rz = editW.zones.find(x => x.id === hit.id);
-          if (rz) { rz.revealed = !rz.revealed; await persistWebway(editW); }
+          if (rz) {
+            const nextVis = rz.gmOnly ? true : !rz.revealed;
+            rz.revealed = nextVis;
+            if (nextVis) rz.gmOnly = false;
+            ST.sel = { kind: "zone", id: rz.id };
+            statusMsg = nextVis ? `Зона «${rz.name}» открыта игрокам.` : `Зона «${rz.name}» скрыта под туманом.`;
+            await persistWebway(editW);
+          }
         }
+        if (statusMsg) ui.notifications?.info(statusMsg);
         return;
       }
 
       // Инструмент: Ластик
       if (showAll && ST.tool === "erase") {
-        if (!hit) return;
+        if (!hit) {
+          ST.drag = { mode: "pan", sx, sy, lastX: sx, lastY: sy, lastT: performance.now(), camX: ST.cam2d?.x || 0, camY: ST.cam2d?.y || 0, moved: false };
+          surf.setPointerCapture?.(ev.pointerId);
+          return;
+        }
         const editW = editableWebway();
         deleteItemFromWebway(editW, hit.kind, hit.id);
         if (ST.sel?.id === hit.id) ST.sel = null;
@@ -1356,7 +1621,7 @@ function wireWebwayEvents(host) {
         return;
       }
 
-      // Режим Выбора: выделение, перетаскивание узла/зоны или панорамирование
+      // Режим Выбора: выделение, стабильное 3D/2D-перетаскивание узла/зоны (Alt+ЛКМ — высота 3D) или панорамирование
       if (hit) {
         ST.sel = { kind: hit.kind, id: hit.id };
         if (showAll && (hit.kind === "node" || hit.kind === "zone")) {
@@ -1365,14 +1630,33 @@ function wireWebwayEvents(host) {
             ? snapW.nodes.find(x => x.id === hit.id)
             : snapW.zones.find(x => x.id === hit.id);
           if (raw) {
+            const cw = snapW.width || 2200, ch = snapW.height || 2200;
             const planeY = hit.kind === "node"
               ? nodeWorldY(raw, snapW)
               : zoneWorldY(raw, view.nodes, snapW);
-            const [ax, ay] = is3DActive() ? ST.cam3d.screenToAtlas(sx, sy, planeY) : [world.x, world.y];
+            const wx0 = raw.x - cw * 0.5;
+            const wz0 = raw.y - ch * 0.5;
+            // При пологом наклоне (<52°) тащим в плоскости экрана (объект приклеен к курсору и никогда не улетает за горизонт!)
+            const useHoriz3D = is3DActive() && !ev.altKey && Math.abs(ST.cam3d.pitch) >= 52 * DEG;
+            let ox = 0, oy = 0, oz = 0;
+            if (is3DActive()) {
+              if (useHoriz3D) {
+                const [ax, ay] = ST.cam3d.screenToAtlas(sx, sy, planeY);
+                ox = ax - raw.x; oy = ay - raw.y;
+              } else {
+                const [px, py, pz] = intersectCameraPlane(ST.cam3d, sx, sy, wx0, planeY, wz0);
+                ox = px - wx0; oy = py - planeY; oz = pz - wz0;
+              }
+            } else {
+              ox = world.x - raw.x; oy = world.y - raw.y;
+            }
             ST.drag = {
-              mode: hit.kind, id: hit.id, planeY,
+              mode: hit.kind, id: hit.id,
+              planeY, wx0, wz0,
+              altY: Boolean(ev.altKey && is3DActive()),
+              useHoriz3D,
               sx, sy,
-              ox: ax - raw.x, oy: ay - raw.y,
+              ox, oy, oz,
               moved: false, snapshot: snapW
             };
             surf.setPointerCapture?.(ev.pointerId);
@@ -1429,6 +1713,10 @@ function wireWebwayEvents(host) {
       }
       const { sx, sy, W, world } = eventCoords(ev);
       ST.cursor = world;
+      ST.cursorSx = sx;
+      ST.cursorSy = sy;
+      const isGM = Boolean(game.user?.isGM);
+      const showAll = isGM && !ST.asPlayer;
 
       if (ST.drag) {
         if (ST.drag.mode === "orbit" && is3DActive()) {
@@ -1436,7 +1724,10 @@ function wireWebwayEvents(host) {
           ST.drag.lastX = sx; ST.drag.lastY = sy;
           ST.cam3d.orbitByPixels(dx, dy);
           ST.camPreset = "";
-          ST.drag.moved = true;
+          if (!ST.drag.moved && Math.hypot(sx - ST.drag.sx, sy - ST.drag.sy) > 4) {
+            ST.drag.moved = true;
+            if (ST.drag.isRight) ST.lastRightDragged = true;
+          }
           ST.dirtyFrame = true;
           if (!ST.raf || ST.paused) drawFrame();
           return;
@@ -1451,15 +1742,39 @@ function wireWebwayEvents(host) {
             ST.cam2d.x = ST.drag.camX - (sx - ST.drag.sx) / ST.cam2d.zoom;
             ST.cam2d.y = ST.drag.camY - (sy - ST.drag.sy) / ST.cam2d.zoom;
           }
-          ST.drag.moved = true;
+          if (!ST.drag.moved && Math.hypot(sx - ST.drag.sx, sy - ST.drag.sy) > 4) {
+            ST.drag.moved = true;
+            if (ST.drag.isRight) ST.lastRightDragged = true;
+          }
+          ST.dirtyFrame = true;
+          if (!ST.raf || ST.paused) drawFrame();
+          return;
+        }
+        if (ST.drag.mode === "corridorDrag") {
+          if (!ST.drag.moved && Math.hypot(sx - ST.drag.sx, sy - ST.drag.sy) > 7) {
+            ST.drag.moved = true;
+          }
+          const view = getProjectedView(W, isGM, ST.asPlayer);
+          const h = hitTestAt(sx, sy, world, W, view);
+          ST.hover = h ? { kind: h.kind, id: h.id } : null;
           ST.dirtyFrame = true;
           if (!ST.raf || ST.paused) drawFrame();
           return;
         }
         if (ST.drag.mode === "zoneDraw" && ST.draftZone) {
-          const [ax, ay] = is3DActive() ? ST.cam3d.screenToAtlas(sx, sy, ST.drag.planeY || 0) : [world.x, world.y];
-          ST.draftZone.rx = Math.max(70, Math.min(800, Math.abs(ax - ST.drag.startX)));
-          ST.draftZone.ry = Math.max(60, Math.min(650, Math.abs(ay - ST.drag.startY)));
+          if (Math.hypot(sx - ST.drag.sx, sy - ST.drag.sy) > 8) ST.drag.moved = true;
+          if (ST.drag.moved) {
+            if (is3DActive()) {
+              const cw = W.width || 2200, ch = W.height || 2200;
+              const [px, , pz] = intersectCameraPlane(ST.cam3d, sx, sy, ST.drag.startX - cw * 0.5, ST.drag.planeY || 0, ST.drag.startY - ch * 0.5);
+              const ax = cw * 0.5 + px, ay = ch * 0.5 + pz;
+              ST.draftZone.rx = Math.max(70, Math.min(620, Math.round(Math.abs(ax - ST.drag.startX))));
+              ST.draftZone.ry = Math.max(60, Math.min(520, Math.round(Math.abs(ay - ST.drag.startY))));
+            } else {
+              ST.draftZone.rx = Math.max(70, Math.min(620, Math.round(Math.abs(world.x - ST.drag.startX))));
+              ST.draftZone.ry = Math.max(60, Math.min(520, Math.round(Math.abs(world.y - ST.drag.startY))));
+            }
+          }
           ST.dirtyFrame = true;
           if (!ST.raf || ST.paused) drawFrame();
           return;
@@ -1472,9 +1787,32 @@ function wireWebwayEvents(host) {
           const list = ST.drag.mode === "node" ? snapW.nodes : snapW.zones;
           const target = list.find(x => x.id === ST.drag.id);
           if (target) {
-            const [ax, ay] = is3DActive() ? ST.cam3d.screenToAtlas(sx, sy, ST.drag.planeY || 0) : [world.x, world.y];
-            target.x = Math.round(ax - ST.drag.ox);
-            target.y = Math.round(ay - ST.drag.oy);
+            if (is3DActive()) {
+              if (ST.drag.altY) {
+                // Alt+ЛКМ — чистая регулировка высоты 3D-яруса (Y) по вертикальному движению мыши
+                const pxPerUnit = Math.max(0.12, ST.cam3d.vh / (2 * ST.cam3d.tanHalfY * Math.max(250, ST.cam3d.dist)));
+                const maxY = Math.round(webwaySphereRadius(snapW) * 0.80);
+                target.z = Math.max(-maxY, Math.min(maxY, Math.round(ST.drag.planeY - (sy - ST.drag.sy) / pxPerUnit)));
+              } else if (ST.drag.useHoriz3D) {
+                const cw = snapW.width || 2200, ch = snapW.height || 2200;
+                const [ax, ay] = ST.cam3d.screenToAtlas(sx, sy, ST.drag.planeY || 0);
+                const clamped = clampWorldPointInSphere((ax - ST.drag.ox) - cw * 0.5, ST.drag.planeY, (ay - ST.drag.oy) - ch * 0.5, snapW);
+                target.x = clamped.x;
+                target.y = clamped.y;
+                target.z = Math.round(ST.drag.planeY);
+              } else {
+                // Свободное 3D-перемещение строго в плоскости экрана — объект приклеен к курсору и никогда не улетает!
+                const [px, py, pz] = intersectCameraPlane(ST.cam3d, sx, sy, ST.drag.wx0, ST.drag.planeY, ST.drag.wz0);
+                const clamped = clampWorldPointInSphere(px - ST.drag.ox, py - ST.drag.oy, pz - ST.drag.oz, snapW);
+                target.x = clamped.x;
+                target.y = clamped.y;
+                target.z = clamped.z;
+              }
+            } else {
+              const cw = snapW.width || 2200, ch = snapW.height || 2200;
+              target.x = Math.max(70, Math.min(cw - 70, Math.round(world.x - ST.drag.ox)));
+              target.y = Math.max(70, Math.min(ch - 70, Math.round(world.y - ST.drag.oy)));
+            }
             ST.drag.moved = true;
             ST.dirtyFrame = true;
             if (!ST.raf || ST.paused) drawFrame(snapW);
@@ -1483,18 +1821,46 @@ function wireWebwayEvents(host) {
         }
       }
 
+      // Живой призрачный предпросмотр постановки узла (и линии авто-связи) прямо под курсором!
+      if (showAll && ST.tool === "node") {
+        let gx, gy, gz;
+        if (is3DActive()) {
+          const p3 = screenToSafePlacement3D(sx, sy, W, ST.nodeLayer || "auto");
+          gx = p3.x; gy = p3.y; gz = p3.z;
+        } else {
+          const sphR = webwaySphereRadius(W);
+          gx = Math.round(world.x);
+          gy = Math.round(world.y);
+          gz = ST.nodeLayer === "upper" ? Math.round(sphR * 0.38) : (ST.nodeLayer === "lower" ? Math.round(-sphR * 0.38) : 0);
+        }
+        const near = ST.nodeAutoLink ? findAutoLinkTarget(W, gx, gy, gz, 760) : null;
+        ST.ghost3d = { x: gx, y: gy, z: gz, autoLinkId: near?.id || "" };
+        ST.dirtyFrame = true;
+        if (!ST.raf || ST.paused) drawFrame();
+        return;
+      } else if (ST.ghost3d) {
+        ST.ghost3d = null;
+      }
+
       // Троттлинг 3D hover-пикинга (~30 Гц) спасает главный поток на игровых мышках 500–1000 Гц
       const now = performance.now();
       if (!ST.corridorFrom && now - ST.lastHoverAt < 32) return;
       ST.lastHoverAt = now;
 
-      const isGM = Boolean(game.user?.isGM);
       const view = getProjectedView(W, isGM, ST.asPlayer);
       const h = hitTestAt(sx, sy, world, W, view);
       const nextKey = h ? `${h.kind}:${h.id}` : "";
       const prevKey = ST.hover ? `${ST.hover.kind}:${ST.hover.id}` : "";
       if (nextKey !== prevKey || ST.corridorFrom) {
         ST.hover = h ? { kind: h.kind, id: h.id } : null;
+        ST.dirtyFrame = true;
+        if (!ST.raf || ST.paused) drawFrame();
+      }
+    });
+
+    surf.addEventListener("pointerleave", () => {
+      if (ST.ghost3d) {
+        ST.ghost3d = null;
         ST.dirtyFrame = true;
         if (!ST.raf || ST.paused) drawFrame();
       }
@@ -1518,7 +1884,7 @@ function wireWebwayEvents(host) {
       if (!drag) return;
       if (ST.level === 2) {
         if (drag.mode === "dio-orbit-or-click" && !drag.moved) {
-          const rect = getStageRectCached(stage);
+          const rect = getStageRectCached(stage, true);
           const sx = ev.clientX - rect.left, sy = ev.clientY - rect.top;
           const hId = hitTestDiorama(sx, sy, ST.dioramaCam, ST.dioramaData, ST.dioramaLabelBoxes, ST.dioramaStrata);
           if (hId) selectDioramaNode(hId, host, { fly: true });
@@ -1530,16 +1896,31 @@ function wireWebwayEvents(host) {
         return;
       }
 
+      if (drag.mode === "corridorDrag") {
+        if (drag.moved) {
+          const { sx, sy, W, world } = eventCoords(ev, true);
+          const isGM = Boolean(game.user?.isGM);
+          const view = getProjectedView(W, isGM, ST.asPlayer);
+          const hit = hitTestAt(sx, sy, world, W, view);
+          if (hit?.kind === "node" && hit.id !== drag.fromId) {
+            await commitCorridorBetween(drag.fromId, hit.id);
+          }
+        }
+        return;
+      }
+
       if (drag.mode === "zoneDraw" && ST.draftZone) {
         const dz = ST.draftZone;
         ST.draftZone = null;
         const editW = editableWebway();
         const def = WEBWAY_ZONE_KINDS[dz.kind] || WEBWAY_ZONE_KINDS.breached;
+        const rx = drag.moved ? Math.max(85, Math.round(dz.rx)) : 190;
+        const ry = drag.moved ? Math.max(70, Math.round(dz.ry)) : 150;
         const zone = {
           id: makeWebwayId("wz"), kind: dz.kind,
           name: generateZoneName(dz.kind, Math.random),
           x: Math.round(dz.x), y: Math.round(dz.y), z: Math.round(Number(dz.z) || 0),
-          rx: Math.max(85, Math.round(dz.rx)), ry: Math.max(70, Math.round(dz.ry)),
+          rx, ry,
           rot: Number(ST.zoneRot) || 0, veilShift: def.veilShift, enemyMult: def.enemyMult, navMod: def.navMod,
           revealed: Boolean(ST.zoneReveal), gmOnly: false, desc: def.desc
         };
@@ -1560,7 +1941,7 @@ function wireWebwayEvents(host) {
       if (isGM && !ST.asPlayer && ST.tool !== "select") return;
       ev.preventDefault();
       ST.drag = null;
-      const { sx, sy, W, world } = eventCoords(ev);
+      const { sx, sy, W, world } = eventCoords(ev, true);
       const view = getProjectedView(W, isGM, ST.asPlayer);
       let hit = hitTestAt(sx, sy, world, W, view);
       // Если первый клик уже выбрал узел прямо под курсором, страхуем двойной клик по нему
@@ -1657,15 +2038,41 @@ function wireWebwayEvents(host) {
       const bEl = target.closest(".ww-field")?.querySelector("b");
       if (bEl) bEl.textContent = `${ST.corridorBend} px`;
     }
-    if (target.dataset?.wwfield === "z") {
-      const bEl = target.closest(".ww-field")?.querySelector("b");
+    if (target.dataset?.wwfield === "z" && ST.sel && game.user?.isGM) {
       const zv = Math.round(Number(target.value) || 0);
+      const bEl = target.closest(".ww-field")?.querySelector("b");
       if (bEl) bEl.textContent = `${zv > 0 ? `+${zv}` : zv} ед.`;
+      const prevW = ST.livePreviewW || editableWebway();
+      const list = ST.sel.kind === "node" ? prevW.nodes : (ST.sel.kind === "zone" ? prevW.zones : null);
+      const item = list?.find(x => x.id === ST.sel.id);
+      if (item) {
+        item.z = zv;
+        ST.livePreviewW = prevW;
+        ST.dirtyFrame = true;
+        drawFrame(prevW);
+      }
+    }
+    if (target.dataset?.wwfield === "bend" && ST.sel?.kind === "edge" && game.user?.isGM) {
+      const bv = Math.round(Number(target.value) || 0);
+      const bEl = target.closest(".ww-field")?.querySelector("b");
+      if (bEl) bEl.textContent = `${bv} px`;
+      const prevW = ST.livePreviewW || editableWebway();
+      const edge = prevW.edges.find(x => x.id === ST.sel.id);
+      if (edge) {
+        edge.bend = bv;
+        ST.livePreviewW = prevW;
+        ST.dirtyFrame = true;
+        drawFrame(prevW);
+      }
     }
   });
 
   host.addEventListener("change", async ev => {
     const target = ev.target;
+    if (target.dataset?.wwFlushed === "1") {
+      delete target.dataset.wwFlushed;
+      return;
+    }
     if (target.dataset?.wwact) {
       await handleWebwayAction(target.dataset.wwact, target, host);
       return;
@@ -1706,6 +2113,12 @@ async function handleInspectorFieldChange(field, input) {
   if (ST.sel.kind === "node") {
     const n = W.nodes.find(x => x.id === ST.sel.id);
     if (!n) return;
+    if (n[field] === val) return;
+    if (field === "name" && isVaultOfThousandPaths(val) && W.nodes.some(x => x.id !== n.id && isVaultOfThousandPaths(x))) {
+      input.value = n.name;
+      ui.notifications?.warn(`«${VAULT_OF_THOUSAND_PATHS_NAME}» может быть только один на всю Паутину.`);
+      return;
+    }
     n[field] = val;
     if (field === "kind") {
       n.deadEnd = val === "deadEnd";
@@ -1722,6 +2135,7 @@ async function handleInspectorFieldChange(field, input) {
   } else if (ST.sel.kind === "edge") {
     const e = W.edges.find(x => x.id === ST.sel.id);
     if (!e) return;
+    if (e[field] === val) return;
     if (field === "isNexusLink" && val) {
       const nA = W.nodes.find(x => x.id === e.a);
       const nB = W.nodes.find(x => x.id === e.b);
@@ -1735,6 +2149,7 @@ async function handleInspectorFieldChange(field, input) {
   } else if (ST.sel.kind === "zone") {
     const z = W.zones.find(x => x.id === ST.sel.id);
     if (!z) return;
+    if (z[field] === val) return;
     z[field] = val;
     if (field === "kind" && WEBWAY_ZONE_KINDS[val]) {
       const def = WEBWAY_ZONE_KINDS[val];
@@ -1753,8 +2168,8 @@ const READ_ONLY_ACTIONS = new Set([
   "clear-path", "set-node-kind", "set-stability", "set-corridor-width",
   "set-zone-kind", "toggle-nexus-brush", "toggle-as-player",
   "toggle-edit-mode", "toggle-insp-collapse", "back-to-overview", "focus-selected",
-  "quick-place-node", "route-from-node", "set-overview-filter", "clear-search",
-  "set-node-owner", "set-node-layer", "toggle-node-autolink", "set-corridor-bend", "toggle-corridor-chain",
+  "quick-place-node", "route-from-node", "start-corridor-from", "cancel-corridor", "set-overview-filter", "clear-search",
+  "set-node-owner", "set-node-layer", "toggle-node-autolink", "toggle-new-revealed", "set-corridor-bend", "toggle-corridor-chain",
   "set-zone-rot", "toggle-zone-reveal",
   "open-generator", "open-special", "term-chat", "jump-materium",
   "create-sector-gate", "open-pocket-3d", "pocket-constructor",
@@ -1891,6 +2306,26 @@ async function handleWebwayAction(act, el, host) {
       ST.nodeAutoLink = Boolean(el.checked);
       break;
     }
+    case "toggle-new-revealed": {
+      ST.newRevealed = Boolean(el.checked);
+      break;
+    }
+    case "start-corridor-from": {
+      if (!isGM || ST.asPlayer) break;
+      const nid = el?.dataset?.id || (ST.sel?.kind === "node" ? ST.sel.id : "");
+      if (!nid) break;
+      ST.editMode = true;
+      ST.tool = "corridor";
+      ST.pathMode = false;
+      ST.corridorFrom = nid;
+      renderChromeAndCanvas(host, ST.ctx);
+      break;
+    }
+    case "cancel-corridor": {
+      ST.corridorFrom = null;
+      renderChromeAndCanvas(host, ST.ctx);
+      break;
+    }
     case "set-corridor-bend": {
       ST.corridorBend = Math.max(-140, Math.min(140, Math.round(Number(el.value) || 0)));
       break;
@@ -1934,7 +2369,10 @@ async function handleWebwayAction(act, el, host) {
       const list = ST.sel.kind === "node" ? W.nodes : (ST.sel.kind === "edge" ? W.edges : W.zones);
       const item = list.find(x => x.id === ST.sel.id);
       if (item) {
-        item.revealed = !item.revealed;
+        const nextVis = item.gmOnly ? true : !item.revealed;
+        item.revealed = nextVis;
+        if (nextVis) item.gmOnly = false;
+        else if (ST.sel.kind === "node" && item.deadEnd) item.deadEndRevealed = false;
         await persistWebway(W);
       }
       break;
@@ -2213,8 +2651,9 @@ async function handleWebwayAction(act, el, host) {
             id: makeWebwayId("wn"), kind: "special",
             x: Math.round(cx + (Math.random() - 0.5) * 140),
             y: Math.round(cy + (Math.random() - 0.5) * 120),
+            z: Math.round(is3DActive() ? (ST.cam3d.ty || 0) : 0),
             name: prof.name, stability: prof.stability || "stable",
-            owner: prof.owner || "abandoned", revealed: false,
+            owner: prof.owner || "abandoned", revealed: Boolean(ST.newRevealed !== false),
             special: {
               archetypeKey: prof.archetypeKey, category: prof.category, icon: prof.icon,
               color: prof.color, halls: prof.halls, mechanics: prof.mechanics, hook: prof.hook
@@ -2237,6 +2676,7 @@ async function handleWebwayAction(act, el, host) {
         ui.notifications?.info("Все найденные врата и системы сектора уже связаны с Паутиной.");
         break;
       }
+      const wasEmpty = !W.nodes.length;
       const cx = W.width * 0.5, cy = W.height * 0.5;
       const rx = W.width * 0.36, ry = W.height * 0.34;
       toAdd.forEach((c, idx) => {
@@ -2244,11 +2684,13 @@ async function handleWebwayAction(act, el, host) {
         W.nodes.push({
           id: makeWebwayId("wn"), kind: c.suggestedKind,
           x: Math.round(cx + Math.cos(a) * rx), y: Math.round(cy + Math.sin(a) * ry),
+          z: 0,
           name: c.bodyName ? `${c.bodyName} (${c.systemName})` : `Врата ${c.systemName}`,
           stability: c.suggestedKind === "warpRift" ? "breached" : "stable",
-          linkedSystemId: c.systemId, linkedBodyId: c.bodyId || "", revealed: false
+          linkedSystemId: c.systemId, linkedBodyId: c.bodyId || "", revealed: Boolean(ST.newRevealed !== false)
         });
       });
+      if (wasEmpty) { ST.cam3dFitted = false; ST.cam2d = null; }
       await persistWebway(W);
       ui.notifications?.info(`Импортировано точек входа из сектора: ${toAdd.length}.`);
       break;

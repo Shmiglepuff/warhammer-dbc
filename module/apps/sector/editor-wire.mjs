@@ -36,6 +36,8 @@ export function wireSectorDrawer(el) {
       holoExportPng("sector-hololith.png"); return;
     }
     if (!editing() && ev.key === "Escape") {
+      // Во вкладке Паутины Escape обрабатывает собственный контроллер (сначала отмена кисти/коридора/диорамы, и только потом закрытие шторки)
+      if (D.tab === "webway") return;
       if (D.layersOpen) { D.layersOpen = false; CB.refresh(); ev.stopPropagation(); }
       else if (D.ruler) { D.ruler = false; D.rulerFrom = null; D.rulerTo = null; CB.refresh(); ev.stopPropagation(); }
       else if (D.course) { D.course = null; CB.refresh(); ev.stopPropagation(); }

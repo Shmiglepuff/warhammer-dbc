@@ -3,8 +3,8 @@
 // 3D-проецируемые подписи с де-коллизией, рамки выбора, бейджи Материума/Кармана,
 // превью рисования коридоров/зон и точный 3D экранный хит-тест.
 
-import { WEBWAY_ZONE_KINDS } from "./webway-catalog.mjs";
-import { pointInWebwayZone } from "./webway-model.mjs";
+import { WEBWAY_NODE_KINDS, WEBWAY_STABILITY, WEBWAY_ZONE_KINDS } from "./webway-catalog.mjs";
+import { canConnectNexusLink, pointInWebwayZone } from "./webway-model.mjs";
 import { nodeWorldY, nodeWorldScale, zoneWorldY } from "./webway-meshes-gl.mjs";
 import { corridor3DPoint, corridorArchHeight } from "./webway-webgl.mjs";
 import { getWebwayInsetSafeZones, renderWebwayCutawayInsets } from "./webway-insets2d.mjs";
@@ -135,11 +135,71 @@ function drawAeldariCartouche(ctx, cx, cy, w, h, {
   ctx.restore();
 }
 
+/** Контрастная подсказка-плашка рядом с курсором/объектом в редакторе (зажата в границах холста). */
+function drawEditorPill(ctx, x, y, text, cssW, cssH, {
+  bg = "rgba(18, 13, 8, 0.94)",
+  border = "rgba(232, 192, 98, 0.85)",
+  fg = "#fff3d0"
+} = {}) {
+  if (!text) return;
+  ctx.save();
+  const fontStr = '700 11px "WH Philosopher", "Segoe UI", sans-serif';
+  ctx.font = fontStr;
+  const tw = measureCached(ctx, fontStr, text);
+  const w = tw + 16;
+  const h = 22;
+  const px = Math.max(w * 0.5 + 8, Math.min(cssW - w * 0.5 - 8, x));
+  const py = Math.max(h * 0.5 + 8, Math.min(cssH - h * 0.5 - 8, y));
+  ctx.fillStyle = bg;
+  ctx.strokeStyle = border;
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.roundRect(px - w * 0.5, py - h * 0.5, w, h, 7);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = fg;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, px, py + 0.5);
+  ctx.restore();
+}
+
+/** Значок перечёркнутого глаза для скрытых от игроков объектов (режим ГМа). */
+function drawHiddenEyeBadge(ctx, cx, cy, r = 7.5) {
+  ctx.save();
+  ctx.fillStyle = "rgba(26, 20, 44, 0.94)";
+  ctx.strokeStyle = "#a8bcff";
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  // Контур глаза
+  ctx.strokeStyle = "#dce6ff";
+  ctx.lineWidth = 1.15;
+  ctx.beginPath();
+  ctx.moveTo(cx - r * 0.55, cy);
+  ctx.quadraticCurveTo(cx, cy - r * 0.52, cx + r * 0.55, cy);
+  ctx.quadraticCurveTo(cx, cy + r * 0.52, cx - r * 0.55, cy);
+  ctx.stroke();
+  // Перечёркивание
+  ctx.strokeStyle = "#ff7c9c";
+  ctx.lineWidth = 1.45;
+  ctx.beginPath();
+  ctx.moveTo(cx - r * 0.52, cy + r * 0.52);
+  ctx.lineTo(cx + r * 0.52, cy - r * 0.52);
+  ctx.stroke();
+  ctx.restore();
+}
+
 /** Точный 3D хит-тест в экранных пикселях: Плашка подписи узла → 3D Узел → 3D-арка Коридора → Зона. */
-export function hitTestWebway3D(sx, sy, cam, W, view, labelBoxes = null) {
+export function hitTestWebway3D(sx, sy, cam, W, view, labelBoxes = null, layers = null) {
   if (!cam || !W || !view) return null;
   const cw = W.width || 2400, ch = W.height || 1500;
   const byId = view._nodeMap || new Map(view.nodes.map(n => [n.id, n]));
+  const showArt = layers ? layers.arterial !== false : true;
+  const showSec = layers ? layers.secondary !== false : true;
+  const showBrk = layers ? layers.breached !== false : true;
 
   // 0. Точное попадание в картуш-подпись узла (чтобы клик и 2×клик по названию узла срабатывали безотказно!)
   if (Array.isArray(labelBoxes) && labelBoxes.length) {
@@ -169,12 +229,17 @@ export function hitTestWebway3D(sx, sy, cam, W, view, labelBoxes = null) {
   }
   if (bestNode) return { kind: "node", id: bestNode.id, item: bestNode };
 
-  // 2. 3D-коридоры — проекция 12 сегментов 3D-кривой Безье в экранные пиксели (без аллокаций)
+  // 2. 3D-коридоры — проекция 12 сегментов 3D-кривой Безье в экранные пиксели (с учётом включённых слоёв)
   let bestEdge = null;
-  let bestEdgeDist = 11;
+  let bestEdgeDist = 15;
   const STEPS = 12;
   for (let ei = 0; ei < view.edges.length; ei++) {
     const e = view.edges[ei];
+    if (e.stability === "breached" && !showBrk) continue;
+    if (!e.isNexusLink && e.stability !== "breached") {
+      if (e.widthClass === "giant" && !showArt) continue;
+      if (e.widthClass !== "giant" && !showSec) continue;
+    }
     const nA = byId.get(e.a), nB = byId.get(e.b);
     if (!nA || !nB) continue;
     const distLen = Math.hypot(nB.x - nA.x, nB.y - nA.y);
@@ -197,6 +262,7 @@ export function hitTestWebway3D(sx, sy, cam, W, view, labelBoxes = null) {
   // 3. Объёмные 3D-зоны — пересечение луча камеры с реальной 3D-высотой каждой зоны
   for (let i = view.zones.length - 1; i >= 0; i--) {
     const z = view.zones[i];
+    if (!showBrk && (z.kind === "warpTear" || z.kind === "breached")) continue;
     const zWy = zoneWorldY(z, view.nodes, W);
     const [ax, ay] = cam.screenToAtlas(sx, sy, zWy);
     if (pointInWebwayZone(ax, ay, z)) return { kind: "zone", id: z.id, item: z };
@@ -223,7 +289,11 @@ export function renderWebwayOverlay2D(canvas, cam, W, view, state = {}) {
   const resized = canvas.width !== pw || canvas.height !== ph;
 
   // Пропускаем перерисовку 2D-текста на 60 FPS-тиках, когда камера, выбор, наведение и данные не менялись!
-  if (!resized && !state.forceOverlay && !state.draftZone && !(state.corridorFrom && state.cursor) && state.ovKey) {
+  const hasInteractivePreview = Boolean(
+    state.forceOverlay || state.draftZone || state.ghost3d || state.dragMode
+    || (state.corridorFrom && (state.cursor || state.cursorSx != null))
+  );
+  if (!resized && !hasInteractivePreview && state.ovKey) {
     const prev = _ovCache.get(canvas);
     if (
       prev
@@ -263,59 +333,262 @@ export function renderWebwayOverlay2D(canvas, cam, W, view, state = {}) {
   const sel = state.sel;
   const hover = state.hover;
   const showHidden = Boolean(state.showHidden);
+  const tool = state.tool || "select";
+  const isDrawingTool = Boolean(tool && tool !== "select");
+  const byId = view._nodeMap || new Map(view.nodes.map(n => [n.id, n]));
   const pathNodes = state.pathNodeSet || (state.pathResult?.nodeIds?.length ? new Set(state.pathResult.nodeIds) : null);
   const intelNodes = state.intelHighlight?.nodeIds || null;
 
-  // Защитные зоны UI (легенда, подсказка, панель камеры и левая/правая круговые врезки-сечения)
+  // Защитные зоны UI (легенда, подсказка, панель камеры и врезки — во время рисования врезки скрыты, чтобы не мешать!)
   const uiSafeZones = [
     { x1: 0, y1: 0, x2: Math.min(cssW, 470), y2: 42 },
     { x1: 0, y1: Math.max(0, cssH - 46), x2: Math.min(cssW, 470), y2: cssH },
     { x1: Math.max(0, cssW - 360), y1: Math.max(0, cssH - 46), x2: cssW, y2: cssH },
-    ...getWebwayInsetSafeZones(cssW, cssH)
+    ...(isDrawingTool ? [] : getWebwayInsetSafeZones(cssW, cssH))
   ];
 
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
-  // ── 1. Превью рисования новой зоны (3D-проецируемый эллипс на y = 0) ──
+  // ── 1. Превью рисования новой зоны (по реальной 3D-высоте dz.z и с реальным поворотом dz.rot!) ──
   if (state.draftZone) {
     const dz = state.draftZone;
     const def = WEBWAY_ZONE_KINDS[dz.kind] || WEBWAY_ZONE_KINDS.breached;
+    const zElev = Number(dz.z) || 0;
+    const rot = Number(dz.rot ?? state.zoneRot) || 0;
+    const cosR = Math.cos(rot), sinR = Math.sin(rot);
     ctx.save();
     ctx.strokeStyle = def.stroke;
     ctx.fillStyle = def.fill;
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = 2.4;
     ctx.setLineDash([7, 5]);
     ctx.beginPath();
-    const N = 36;
+    const N = 40;
+    let started = false;
     for (let i = 0; i <= N; i++) {
       const a = (i / N) * Math.PI * 2;
-      const pr = cam.projectAtlas(dz.x + Math.cos(a) * dz.rx, dz.y + Math.sin(a) * dz.ry, 1);
-      if (i === 0) ctx.moveTo(pr.x, pr.y);
+      const lx = Math.cos(a) * dz.rx;
+      const ly = Math.sin(a) * dz.ry;
+      const wx = dz.x + lx * cosR - ly * sinR;
+      const wy = dz.y + lx * sinR + ly * cosR;
+      const pr = cam.projectAtlas(wx, wy, zElev);
+      if (!pr.visible) continue;
+      if (!started) { ctx.moveTo(pr.x, pr.y); started = true; }
       else ctx.lineTo(pr.x, pr.y);
     }
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    if (started) {
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
     ctx.restore();
+    const pc = cam.projectAtlas(dz.x, dz.y, zElev);
+    if (pc.visible) {
+      ctx.save();
+      ctx.strokeStyle = def.stroke;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(pc.x - 8, pc.y); ctx.lineTo(pc.x + 8, pc.y);
+      ctx.moveTo(pc.x, pc.y - 8); ctx.lineTo(pc.x, pc.y + 8);
+      ctx.stroke();
+      ctx.restore();
+      drawEditorPill(ctx, pc.x, pc.y - 22, `${def.short} · ${Math.round(dz.rx)}×${Math.round(dz.ry)} · Y ${zElev >= 0 ? "+" : ""}${Math.round(zElev)}`, cssW, cssH, {
+        border: def.stroke
+      });
+    }
   }
 
-  // ── 2. Превью рисования нового коридора (от 3D-узла к 3D-курсору) ──
-  if (state.corridorFrom && state.cursor) {
-    const fromNode = view.nodes.find(n => n.id === state.corridorFrom);
+  // ── 1b. Призрачный 3D-превью постановки нового узла (+ авто-связь и отвес высоты!) ──
+  if (state.ghost3d && tool === "node") {
+    const g = state.ghost3d;
+    const kd = WEBWAY_NODE_KINDS[state.nodeKind] || WEBWAY_NODE_KINDS.webwayGate;
+    const pg = cam.projectAtlas(g.x, g.y, g.z);
+    if (pg.visible) {
+      // Вертикальный отвес к экватору сферы (чтобы сразу ощущать 3D-высоту узла)
+      if (Math.abs(g.z) > 18) {
+        const peq = cam.projectAtlas(g.x, g.y, 0);
+        if (peq.visible) {
+          ctx.save();
+          ctx.strokeStyle = "rgba(232, 198, 114, 0.42)";
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(pg.x, pg.y);
+          ctx.lineTo(peq.x, peq.y);
+          ctx.stroke();
+          ctx.fillStyle = "rgba(232, 198, 114, 0.55)";
+          ctx.beginPath();
+          ctx.arc(peq.x, peq.y, 3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+      // Превью линии авто-связи к ближайшему узлу
+      if (g.autoLinkId) {
+        const near = byId.get(g.autoLinkId);
+        if (near) {
+          const pn = cam.projectAtlas(near.x, near.y, nodeWorldY(near, W) + 8);
+          if (pn.visible) {
+            ctx.save();
+            ctx.strokeStyle = "#5ce4f0";
+            ctx.lineWidth = 2.2;
+            ctx.setLineDash([7, 5]);
+            ctx.beginPath();
+            ctx.moveTo(pn.x, pn.y);
+            ctx.lineTo(pg.x, pg.y);
+            ctx.stroke();
+            ctx.restore();
+            drawEditorPill(ctx, (pn.x + pg.x) * 0.5, (pn.y + pg.y) * 0.5 - 12, `Авто-связь ↔ ${near.name}`, cssW, cssH, {
+              bg: "rgba(12, 34, 40, 0.92)",
+              border: "#5ce4f0",
+              fg: "#c8fbff"
+            });
+          }
+        }
+      }
+      // Пульсирующий прицел постановки узла
+      const col = kd.color || "#f5d276";
+      const r = 15 + Math.sin((state.timeSec || 0) * 5.0) * 2.0;
+      ctx.save();
+      ctx.strokeStyle = "rgba(16, 11, 6, 0.80)";
+      ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      ctx.arc(pg.x, pg.y, r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.arc(pg.x, pg.y, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(pg.x, pg.y, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(pg.x - r - 6, pg.y); ctx.lineTo(pg.x - r + 4, pg.y);
+      ctx.moveTo(pg.x + r - 4, pg.y); ctx.lineTo(pg.x + r + 6, pg.y);
+      ctx.moveTo(pg.x, pg.y - r - 6); ctx.lineTo(pg.x, pg.y - r + 4);
+      ctx.moveTo(pg.x, pg.y + r - 4); ctx.lineTo(pg.x, pg.y + r + 6);
+      ctx.stroke();
+      ctx.restore();
+
+      const yTag = Math.abs(g.z) > 4 ? ` · Y ${g.z > 0 ? "+" : ""}${Math.round(g.z)}` : "";
+      drawEditorPill(ctx, pg.x, pg.y + r + 18, `+ ${kd.label}${yTag}`, cssW, cssH, { border: col });
+    }
+  }
+
+  // ── 2. Превью рисования нового коридора (точное прилипание к целевому узлу ИЛИ прямо к экранному курсору!) ──
+  if (state.corridorFrom) {
+    const fromNode = byId.get(state.corridorFrom);
     if (fromNode) {
       const p0 = cam.projectAtlas(fromNode.x, fromNode.y, nodeWorldY(fromNode, W) + 8);
-      const p1 = cam.projectAtlas(state.cursor.x, state.cursor.y, nodeWorldY(fromNode, W));
-      if (p0.visible && p1.visible) {
+      const hoverTarget = (hover?.kind === "node" && hover.id !== fromNode.id) ? byId.get(hover.id) : null;
+      let p1 = null;
+      let snapped = false;
+      let nexusInvalid = false;
+      if (hoverTarget) {
+        const pt = cam.projectAtlas(hoverTarget.x, hoverTarget.y, nodeWorldY(hoverTarget, W) + 8);
+        if (pt.visible) {
+          p1 = pt;
+          snapped = true;
+          if (state.corridorNexus && !canConnectNexusLink(fromNode, hoverTarget)) nexusInvalid = true;
+        }
+      }
+      if (!p1 && Number.isFinite(state.cursorSx) && Number.isFinite(state.cursorSy)) {
+        p1 = { x: state.cursorSx, y: state.cursorSy, visible: true };
+      } else if (!p1 && state.cursor) {
+        p1 = cam.projectAtlas(state.cursor.x, state.cursor.y, nodeWorldY(fromNode, W));
+      }
+      if (p0.visible && p1?.visible) {
+        const lineCol = nexusInvalid ? "#ff5c84" : (snapped ? "#6ef0c4" : "#54dce6");
         ctx.save();
-        ctx.strokeStyle = "#54dce6";
-        ctx.lineWidth = 2.6;
-        ctx.setLineDash([8, 6]);
+        ctx.strokeStyle = "rgba(14, 10, 5, 0.72)";
+        ctx.lineWidth = 5.2;
         ctx.beginPath();
         ctx.moveTo(p0.x, p0.y);
         ctx.lineTo(p1.x, p1.y);
         ctx.stroke();
+
+        ctx.strokeStyle = lineCol;
+        ctx.lineWidth = snapped ? 3.2 : 2.6;
+        ctx.setLineDash(snapped && !nexusInvalid ? [] : [8, 6]);
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Маяк-кольцо на конце линии
+        ctx.strokeStyle = lineCol;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(p1.x, p1.y, snapped ? 20 : 6, 0, Math.PI * 2);
+        ctx.stroke();
         ctx.restore();
+
+        if (snapped && hoverTarget) {
+          const msg = nexusInvalid
+            ? "Нексус-линия: только Нексус ↔ Врата Паутины"
+            : `Соединить → ${hoverTarget.name}`;
+          drawEditorPill(ctx, p1.x, p1.y - 30, msg, cssW, cssH, {
+            bg: nexusInvalid ? "rgba(62, 14, 26, 0.96)" : "rgba(12, 38, 36, 0.94)",
+            border: lineCol,
+            fg: nexusInvalid ? "#ffd0dc" : "#d4fff0"
+          });
+        }
+      }
+    }
+  }
+
+  // ── 2b. Подсветка наведённого коридора для инструментов Ластик / Стабильность / Туман ──
+  if (hover?.kind === "edge" && ["erase", "stability", "fog"].includes(tool)) {
+    const he = view.edges.find(e => e.id === hover.id);
+    const nA = he ? byId.get(he.a) : null;
+    const nB = he ? byId.get(he.b) : null;
+    if (he && nA && nB) {
+      const cw = W.width || 2400, ch = W.height || 1500;
+      const distLen = Math.hypot(nB.x - nA.x, nB.y - nA.y);
+      const archH = corridorArchHeight(he, distLen);
+      const col = tool === "erase"
+        ? "#ff5c84"
+        : tool === "fog"
+          ? "#a8bcff"
+          : (WEBWAY_STABILITY[state.stability]?.color || "#f5d276");
+      ctx.save();
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 4.0;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      let started = false;
+      let midScr = null;
+      const STEPS = 14;
+      for (let s = 0; s <= STEPS; s++) {
+        const p3 = corridor3DPoint(nA, nB, he.bend, archH, s / STEPS, cw, ch);
+        const pr = cam.projectWorld(p3[0], p3[1], p3[2]);
+        if (!pr.visible) continue;
+        if (s === 7) midScr = pr;
+        if (!started) { ctx.moveTo(pr.x, pr.y); started = true; }
+        else ctx.lineTo(pr.x, pr.y);
+      }
+      if (started) ctx.stroke();
+      ctx.restore();
+      if (midScr) {
+        const lbl = tool === "erase"
+          ? "Удалить коридор"
+          : tool === "fog"
+            ? ((he.gmOnly || !he.revealed) ? "Открыть коридор игрокам" : "Скрыть коридор под туманом")
+            : `→ ${WEBWAY_STABILITY[state.stability]?.label || ""}`;
+        drawEditorPill(ctx, midScr.x, midScr.y - 16, lbl, cssW, cssH, {
+          bg: tool === "erase" ? "rgba(62, 14, 26, 0.95)" : "rgba(18, 13, 8, 0.94)",
+          border: col
+        });
       }
     }
   }
@@ -338,14 +611,32 @@ export function renderWebwayOverlay2D(canvas, cam, W, view, state = {}) {
     projected.push({ n, pr, screenR, isSel, isHov, isFrom, inPath, inIntel, priority });
   }
 
-  // 3D-рамки выбора/маршрута/разведки + бейджи M/★/?
+  // 3D-рамки выбора/маршрута/разведки + заметные маркеры тумана войны ГМа + бейджи M/★/?
   for (const it of projected) {
     const { n, pr, screenR, isSel, isHov, isFrom, inPath, inIntel } = it;
+    const hiddenToPlayers = n.gmOnly || (!n.revealed && !n.scoutedByTerminal);
+    const isDraggedNode = state.dragMode === "node" && state.dragTargetId === n.id;
 
-    // Кольцо выделения / наведения / маршрута / разведки
+    // Недвусмысленный маркер «Скрыто от игроков» для ГМа (пунктирное кольцо + значок перечёркнутого глаза!)
+    if (showHidden && hiddenToPlayers) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(164, 184, 255, 0.86)";
+      ctx.lineWidth = tool === "fog" ? 2.2 : 1.55;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.arc(pr.x, pr.y, screenR + 4, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      drawHiddenEyeBadge(ctx, pr.x - screenR * 0.86, pr.y - screenR * 0.72, 7.5);
+    }
+
+    // Кольцо выделения / наведения / маршрута / разведки / активной кисти
     if (isSel || isHov || isFrom || inPath || inIntel) {
       ctx.save();
-      const ringCol = isFrom ? "#5ce0ec" : inPath ? "#6ce4f0" : inIntel ? "#52d8e4" : "#f7dc92";
+      let ringCol = isFrom ? "#5ce0ec" : inPath ? "#6ce4f0" : inIntel ? "#52d8e4" : "#f7dc92";
+      if (isHov && tool === "erase") ringCol = "#ff5c84";
+      else if (isHov && tool === "fog") ringCol = "#a8bcff";
+      else if (isHov && tool === "stability") ringCol = WEBWAY_STABILITY[state.stability]?.color || ringCol;
       const rr = screenR + (isSel ? 7 : 5);
       // Тонкий тёмный контрастный контур под светящимся золотым/бирюзовым кольцом
       ctx.strokeStyle = "rgba(22, 15, 7, 0.78)";
@@ -372,6 +663,45 @@ export function renderWebwayOverlay2D(canvas, cam, W, view, state = {}) {
         }
       }
       ctx.restore();
+    }
+
+    // При перетаскивании узла в 3D — отвес к экватору и плашка с живыми координатами/высотой!
+    if (isDraggedNode) {
+      const wy = nodeWorldY(n, W);
+      const peq = cam.projectAtlas(n.x, n.y, 0);
+      if (Math.abs(wy) > 12 && peq.visible) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(92, 224, 236, 0.65)";
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(pr.x, pr.y);
+        ctx.lineTo(peq.x, peq.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+      drawEditorPill(ctx, pr.x, pr.y - screenR - 22, `Высота Y: ${wy >= 0 ? "+" : ""}${Math.round(wy)} · Alt+тянуть — ярус`, cssW, cssH, {
+        bg: "rgba(12, 34, 40, 0.94)",
+        border: "#5ce4f0",
+        fg: "#d0fcff"
+      });
+    } else if (isHov && ["erase", "fog", "stability"].includes(tool)) {
+      const pillText = tool === "erase"
+        ? `Удалить «${n.name}»`
+        : tool === "fog"
+          ? (n.deadEnd && n.revealed && !n.deadEndRevealed
+              ? "Раскрыть тупик игрокам"
+              : (hiddenToPlayers ? `Открыть «${n.name}» игрокам` : `Скрыть «${n.name}» под туманом`))
+          : `→ ${WEBWAY_STABILITY[state.stability]?.label || ""}`;
+      const pillBorder = tool === "erase"
+        ? "#ff5c84"
+        : tool === "fog"
+          ? "#a8bcff"
+          : (WEBWAY_STABILITY[state.stability]?.color || "#f5d276");
+      drawEditorPill(ctx, pr.x, pr.y - screenR - 22, pillText, cssW, cssH, {
+        bg: tool === "erase" ? "rgba(62, 14, 26, 0.96)" : "rgba(18, 13, 8, 0.94)",
+        border: pillBorder
+      });
     }
 
     // Маскированный тупик / неразведанный конец для игрока — чёткий золотой медальон «?»
@@ -523,6 +853,19 @@ export function renderWebwayOverlay2D(canvas, cam, W, view, state = {}) {
     });
     ctx.fillStyle = isSel ? "#fff8e2" : zCol.text;
     ctx.fillText(txt, zx, zy + 0.5);
+    const zHidden = showHidden && (z.gmOnly || !z.revealed);
+    if (zHidden) {
+      drawHiddenEyeBadge(ctx, zx + totalBw * 0.5 + 8, zy, 6.5);
+    }
+    if (isHovZ && (tool === "erase" || tool === "fog")) {
+      const zMsg = tool === "erase"
+        ? `Удалить зону «${z.name || def.label}»`
+        : (zHidden ? "Открыть зону игрокам" : "Скрыть зону под туманом");
+      drawEditorPill(ctx, zx, zy - bh - 10, zMsg, cssW, cssH, {
+        bg: tool === "erase" ? "rgba(62, 14, 26, 0.96)" : "rgba(18, 13, 8, 0.94)",
+        border: tool === "erase" ? "#ff5c84" : "#a8bcff"
+      });
+    }
   }
 
   // Подписи узлов поверх заголовков зон — резные эльдарские плашки с камнем душ
@@ -561,8 +904,8 @@ export function renderWebwayOverlay2D(canvas, cam, W, view, state = {}) {
     ctx.restore();
   }
 
-  // ── 5. Парящие круговые голографические врезки (сечение психокости слева + резонанс врат и слой справа) ──
-  renderWebwayCutawayInsets(ctx, cssW, cssH, view, state, W);
+  // ── 5. Парящие круговые голографические врезки (скрываются при активных инструментах рисования, чтобы не загораживать карту) ──
+  if (!isDrawingTool) renderWebwayCutawayInsets(ctx, cssW, cssH, view, state, W);
   const cached = _ovCache.get(canvas);
   if (cached) cached.labelBoxes = labelBoxes;
   return labelBoxes;

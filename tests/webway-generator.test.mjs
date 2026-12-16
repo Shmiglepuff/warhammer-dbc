@@ -13,12 +13,13 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..
 
 import {
   WEBWAY_NODE_KINDS, CORRIDOR_WIDTHS, WEBWAY_ZONE_KINDS,
-  SPECIAL_TERRITORY_ARCHETYPES, generateSpecialTerritoryProfile
+  SPECIAL_TERRITORY_ARCHETYPES, generateSpecialTerritoryProfile, generateNodeName
 } from "../module/apps/sector/webway/webway-catalog.mjs";
 import {
   blankWebway, canConnectNexusLink, normalizeWebway, computeNodeConditions,
   projectWebwayView, revealTerminalIntel, autoCollectTerminalIntel, findWebwayPath,
-  duplicateWebwayNode, relaxWebwayLayout, distributeWebwayInSphere
+  duplicateWebwayNode, relaxWebwayLayout, distributeWebwayInSphere,
+  VAULT_OF_THOUSAND_PATHS_NAME, isVaultOfThousandPaths
 } from "../module/apps/sector/webway/webway-model.mjs";
 import {
   generateWebwayNetwork, createSeededRng, scanSectorGateCandidates
@@ -29,8 +30,10 @@ import {
 import { purgeActorFromEnvelope } from "../module/apps/sector/atlas-transform.mjs";
 import {
   WEBWAY_EDITOR_TOOLS, renderWebwayTopbar, renderWebwayRail, renderWebwayInspector,
+  renderWebwayEmptyOverlay,
   renderDioramaTopbar, renderDioramaStrataRail, renderDioramaInspector
 } from "../module/apps/sector/webway/webway-inspector.mjs";
+import { hitTestWebway } from "../module/apps/sector/webway/webway-canvas.mjs";
 import {
   COMMORRAGH_FACTIONS, COMMORRAGH_STRATA, COMMORRAGH_ARCHETYPE_META,
   COMMORRAGH_DATA, isCommorraghNode, buildDioramaForWebwayNode
@@ -430,11 +433,13 @@ describe("Webway Generator & Canonical Invariants", () => {
   });
 
   it("remaps colliding IDs in mergeWebwayNetworks, clears stale isDeadEnd, routes dolmen/rift candidates, and purges deleted starSystem refs", () => {
-    // 1. Merge with identical seed must keep ALL nodes/edges/zones with unique IDs and intact links
+    // 1. Merge with identical seed must remap colliding IDs while strictly keeping at most 1 'Свод Тысячи Троп'
     const netA = generateWebwayNetwork({ scale: "branch", seed: "merge-dup-1" });
     const netB = generateWebwayNetwork({ scale: "branch", seed: "merge-dup-1" });
     const merged = normalizeWebway(mergeWebwayNetworks(netA, netB));
-    assert.equal(merged.nodes.length, netA.nodes.length + netB.nodes.length);
+    const bothHaveVault = netA.nodes.some(isVaultOfThousandPaths) && netB.nodes.some(isVaultOfThousandPaths);
+    assert.equal(merged.nodes.length, netA.nodes.length + netB.nodes.length - (bothHaveVault ? 1 : 0));
+    assert.ok(merged.nodes.filter(isVaultOfThousandPaths).length <= 1, "Merged identical seeds must keep at most 1 Vault");
     assert.equal(merged.edges.length, netA.edges.length + netB.edges.length);
     assert.equal(merged.zones.length, netA.zones.length + netB.zones.length);
 
@@ -693,5 +698,123 @@ describe("Webway Generator & Canonical Invariants", () => {
     const inspH = renderDioramaInspector({ data: xssData, selectedId: xssData.nodes[0].id, uiState: {} });
     assert.ok(!inspH.includes("<img src=x"), "Diorama inspector must escape HTML");
     assert.ok(inspH.includes("Верховный Владыка Асдрубаэль Вект"));
+  });
+
+  it("enforces strictly singleton 'Свод Тысячи Троп' across normalize, merge, generator existingNames, duplicate, and catalog", () => {
+    // 1. normalizeWebway collapses duplicate 'Свод Тысячи Троп' nodes and remaps edges & terminal intel to the single primary Vault
+    const dirty = {
+      nodes: [
+        { id: "v1", kind: "nexus", name: VAULT_OF_THOUSAND_PATHS_NAME, x: 900, y: 700, revealed: true },
+        { id: "v2", kind: "nexus", name: "  свод тысячи троп ", x: 1400, y: 700, revealed: true },
+        { id: "g1", kind: "webwayGate", name: "Врата Зари", x: 1100, y: 500, revealed: true },
+        { id: "g2", kind: "webwayGate", name: "Врата Заката", x: 1500, y: 500, revealed: true },
+        { id: "t1", kind: "terminal", name: "Терминал", x: 1200, y: 900, intelNodeIds: ["v2", "g2"] }
+      ],
+      edges: [
+        { id: "e1", a: "v1", b: "g1", isNexusLink: true },
+        { id: "e2", a: "v2", b: "g2", isNexusLink: true },
+        { id: "eDup", a: "v2", b: "g1", isNexusLink: true },
+        { id: "eSelf", a: "v1", b: "v2", isNexusLink: false }
+      ]
+    };
+    const clean = normalizeWebway(dirty);
+    const vaults = clean.nodes.filter(n => isVaultOfThousandPaths(n));
+    assert.equal(vaults.length, 1, "normalizeWebway must keep strictly 1 Vault of a Thousand Paths");
+    assert.equal(vaults[0].id, "v1");
+    assert.ok(clean.edges.some(e => e.a === "v1" && e.b === "g2"), "Edges from duplicate Vault must remap to primary Vault");
+    assert.equal(clean.edges.filter(e => (e.a === "v1" && e.b === "g1") || (e.a === "g1" && e.b === "v1")).length, 1, "Duplicate edge after Vault merge must collapse");
+    assert.equal(clean.edges.some(e => e.a === e.b), false, "Self-loop created by merging two Vaults must be dropped");
+    const term = clean.nodes.find(n => n.id === "t1");
+    assert.ok(term.intelNodeIds.includes("v1") && !term.intelNodeIds.includes("v2"), "Terminal intelNodeIds must remap to primary Vault");
+
+    // 2. mergeWebwayNetworks preserves singleton Vault even when appending a network that also contains one
+    const base = normalizeWebway({
+      nodes: [
+        { id: "bv", kind: "nexus", name: VAULT_OF_THOUSAND_PATHS_NAME, x: 800, y: 700 },
+        { id: "bg", kind: "webwayGate", name: "Врата Альфа", x: 600, y: 700 }
+      ],
+      edges: [{ id: "be1", a: "bv", b: "bg", isNexusLink: true }]
+    });
+    const incoming = normalizeWebway({
+      nodes: [
+        { id: "iv", kind: "nexus", name: VAULT_OF_THOUSAND_PATHS_NAME, x: 1400, y: 700 },
+        { id: "ig", kind: "webwayGate", name: "Врата Омега", x: 1600, y: 700 }
+      ],
+      edges: [{ id: "ie1", a: "iv", b: "ig", isNexusLink: true }]
+    });
+    const merged = normalizeWebway(mergeWebwayNetworks(base, incoming));
+    assert.equal(merged.nodes.filter(n => isVaultOfThousandPaths(n)).length, 1, "Merged network must have strictly 1 Vault");
+    assert.equal(merged.nodes.length, 3, "Incoming duplicate Vault must collapse into base Vault");
+    const omega = merged.nodes.find(n => n.name === "Врата Омега");
+    assert.ok(omega);
+    assert.ok(merged.edges.some(e => (e.a === "bv" && e.b === omega.id) || (e.b === "bv" && e.a === omega.id)), "Incoming Vault links must attach to existing base Vault");
+
+    // 3. generateWebwayNetwork with existingNames containing Vault never generates a second Vault
+    for (const seed of ["v-seed-1", "v-seed-2", "v-seed-3", "v-seed-4", "v-seed-5", "v-seed-6"]) {
+      const addNet = generateWebwayNetwork({
+        scale: "labyrinth",
+        seed,
+        existingNames: [VAULT_OF_THOUSAND_PATHS_NAME]
+      });
+      assert.equal(
+        addNet.nodes.filter(n => isVaultOfThousandPaths(n)).length,
+        0,
+        `Appended generation (seed=${seed}) must NOT create a second '${VAULT_OF_THOUSAND_PATHS_NAME}'`
+      );
+    }
+
+    // 4. duplicateWebwayNode on Vault must generate a distinct Nexus name (not a second Vault)
+    const dupW = normalizeWebway({
+      nodes: [{ id: "v0", kind: "nexus", name: VAULT_OF_THOUSAND_PATHS_NAME, x: 1000, y: 700 }]
+    });
+    const dupCopy = duplicateWebwayNode(dupW, "v0");
+    assert.ok(dupCopy);
+    assert.equal(isVaultOfThousandPaths(dupCopy), false, "Duplicated Vault must receive a distinct Nexus name");
+    assert.equal(dupW.nodes.filter(n => isVaultOfThousandPaths(n)).length, 1);
+
+    // 5. generateNodeName matches existing names case-insensitively
+    const used = new Set(["свод тысячи троп"]);
+    const rng = createSeededRng("ci-vault-check");
+    for (let i = 0; i < 15; i++) {
+      const nm = generateNodeName("nexus", rng, used);
+      assert.equal(isVaultOfThousandPaths(nm), false, "Case-insensitive used set must block Vault duplicate");
+    }
+  });
+
+  it("renders redesigned Webway Editor UX helpers (empty overlay, tool leads, quick actions) and filters 2D hit-tests by layers", () => {
+    const W = normalizeWebway({
+      nodes: [
+        { id: "a", kind: "webwayGate", name: "Врата А", x: 500, y: 500, revealed: true },
+        { id: "b", kind: "hub", name: "Хаб Б", x: 900, y: 500, revealed: true }
+      ],
+      edges: [
+        { id: "e_art", a: "a", b: "b", widthClass: "giant", stability: "stable", revealed: true, bend: 0 }
+      ]
+    });
+
+    // Empty starter overlay appears only for GM in select mode
+    const emptyGm = renderWebwayEmptyOverlay({ isGM: true, asPlayer: false, tool: "select" });
+    assert.ok(emptyGm.includes("ww-empty-card") && emptyGm.includes('data-wwact="open-generator"') && emptyGm.includes('data-wwact="quick-place-node"'));
+    assert.equal(renderWebwayEmptyOverlay({ isGM: false, asPlayer: false, tool: "select" }), "");
+    assert.equal(renderWebwayEmptyOverlay({ isGM: true, asPlayer: true, tool: "select" }), "");
+    assert.equal(renderWebwayEmptyOverlay({ isGM: true, asPlayer: false, tool: "node" }), "");
+
+    // Rail includes clear 1-line tool lead, quick corridor action on selected node, and Step 2/2 indicator
+    const railSel = renderWebwayRail({ W, isGM: true, uiState: { tool: "select", editMode: true, sel: { kind: "node", id: "a" } } });
+    assert.ok(railSel.includes("ww-tool-lead"));
+    assert.ok(railSel.includes('data-wwact="start-corridor-from"'));
+
+    const railNode = renderWebwayRail({ W, isGM: true, uiState: { tool: "node", editMode: true, nodeKind: "hub", stability: "stable", newRevealed: true } });
+    assert.ok(railNode.includes('data-wwact="toggle-new-revealed"'));
+
+    const railCorr = renderWebwayRail({ W, isGM: true, uiState: { tool: "corridor", editMode: true, corridorFrom: "a", corridorWidth: "medium", stability: "stable" } });
+    assert.ok(railCorr.includes("ww-step-pill is-active") && railCorr.includes('data-wwact="cancel-corridor"'));
+
+    // 2D hitTestWebway skips arterial edges when arterial layer is disabled
+    const view = projectWebwayView(W, { isGM: true, asPlayer: false });
+    const hitVisible = hitTestWebway(700, 500, view, 1, { arterial: true, secondary: true, breached: true });
+    assert.equal(hitVisible?.kind, "edge");
+    const hitHidden = hitTestWebway(700, 500, view, 1, { arterial: false, secondary: true, breached: true });
+    assert.equal(hitHidden, null, "Hidden arterial layer edge must not be hit-tested");
   });
 });

@@ -119,7 +119,7 @@ export function generateWebwayNetwork(opts = {}) {
     ? opts.specialArchetypes
     : SPECIAL_TERRITORY_ARCHETYPES.map(a => a.key);
 
-  const usedNames = new Set();
+  const usedNames = new Set(Array.isArray(opts.existingNames) ? opts.existingNames.map(s => String(s || "").trim()).filter(Boolean) : []);
   const nodes = [];
   const edges = [];
   const zones = [];

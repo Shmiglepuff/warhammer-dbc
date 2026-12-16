@@ -426,16 +426,27 @@ export function pickFrom(arr, rng) {
 }
 
 export function generateNodeName(kind, rng, used = new Set()) {
+  const norm = s => String(s || "").trim().toLowerCase();
+  const usedNorm = new Set();
+  for (const existing of used) usedNorm.add(norm(existing));
+  const isTaken = candidate => usedNorm.has(norm(candidate));
+  const claim = candidate => {
+    used.add(candidate);
+    usedNorm.add(norm(candidate));
+    return candidate;
+  };
   const tryPick = (list, fallbackPrefix) => {
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 12; i++) {
       const candidate = pickFrom(list, rng);
-      if (candidate && !used.has(candidate)) { used.add(candidate); return candidate; }
+      if (candidate && !isTaken(candidate)) return claim(candidate);
+    }
+    for (const candidate of list) {
+      if (candidate && !isTaken(candidate)) return claim(candidate);
     }
     const base = `${fallbackPrefix} ${pickFrom(AELDARI_ROOTS, rng)}`;
     let out = base, n = 2;
-    while (used.has(out)) out = `${base} ${n++}`;
-    used.add(out);
-    return out;
+    while (isTaken(out)) out = `${base} ${n++}`;
+    return claim(out);
   };
   switch (kind) {
     case "nexus":      return tryPick(NEXUS_TITLES, "Нексус");
@@ -460,7 +471,7 @@ export function generateNodeName(kind, rng, used = new Set()) {
     default: {
       for (let i = 0; i < 12; i++) {
         const cand = `${pickFrom(NAME_PREFIXES, rng)} ${pickFrom(AELDARI_ROOTS, rng)}`;
-        if (!used.has(cand)) { used.add(cand); return cand; }
+        if (!isTaken(cand)) return claim(cand);
       }
       return tryPick(AELDARI_ROOTS.map(r => `Врата ${r}`), "Врата");
     }
