@@ -136,6 +136,12 @@ html.wh-theme-haemonculi {
   --wf-body: "WH Spectral", "WH PT Serif", Georgia, serif;
   --wf-data: "WH Jura", "WH Cuprum", sans-serif;
 }
+html.wh-theme-harlequin {
+  --wf-engrave: "WH Playfair Display SC", "WH Cormorant SC", Georgia, serif;
+  --wf-label: "WH Philosopher", "WH Spectral", sans-serif;
+  --wf-body: "WH Cormorant Garamond", "WH Spectral", Georgia, serif;
+  --wf-data: "WH Jura", "WH Philosopher", sans-serif;
+}
 
 /* ── Скверна: угли и почерневшая бронза (по умолчанию — Кхорн) ───────── */
 html.wh-theme-chaos {
@@ -208,12 +214,25 @@ html.wh-theme-haemonculi {
   --wt-acc: #dc2a4d;
 }
 
+/* ── Арлекины: Театр Смеющегося Бога (бархат полуночи, фарфоровая кость, барочное золото, кармин и Домино-бирюза) ── */
+html.wh-theme-harlequin {
+  --tgmH: -152; --tgmC: 1.18; --tgmL: .78;
+  --tgdH: 138;  --tgdC: .86;  --tgdL: .92;
+  --tgtH: 130;  --tgtC: .18;
+  --tcyH: -10;  --tcyC: 1.04;
+  --tbH: 4;     --tbC: .86;   --tbL: 1.06;
+  --trH: -4;    --trC: 1.06;
+  --tnH: 280;   --tnC: .016;
+  --wt-acc: #f03878;
+}
+
 /* Основной текст окон системы — шрифт темы (если задан). */
 html.wh-theme-chaos .application.warhammer-dbc .window-content,
 html.wh-theme-night .application.warhammer-dbc .window-content,
 html.wh-theme-aeldari .application.warhammer-dbc .window-content,
 html.wh-theme-drukhari .application.warhammer-dbc .window-content,
-html.wh-theme-haemonculi .application.warhammer-dbc .window-content { font-family: var(--wf-body, inherit); }
+html.wh-theme-haemonculi .application.warhammer-dbc .window-content,
+html.wh-theme-harlequin .application.warhammer-dbc .window-content { font-family: var(--wf-body, inherit); }
 
 /* ── Размер текста окон системы (client-настройка uiTextSize) ──────────
    Прибавка к мелкому (<13px: --wfz) и обычному (13–16px: --wfz2) тексту;
@@ -225,14 +244,15 @@ html.wh-fz-2,
 html.wh-fz-2 :is(.application, .app.window-app):is(.warhammer-dbc, .wh-cog) { --wfz: 2.5px; --wfz2: 2px; }
 #wh-hud { --wfz: 0px; --wfz2: 0px; }
 
-/* ── Текст по теме: <span class="wt-i">…</span><span class="wt-c">…</span><span class="wt-n">…</span><span class="wt-a">…</span><span class="wt-d">…</span><span class="wt-h">…</span> ── */
-.wt-c, .wt-n, .wt-a, .wt-d, .wt-h { display: none; }
-html:is(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) .wt-i { display: none; }
+/* ── Текст по теме: <span class="wt-i">…</span><span class="wt-c">…</span><span class="wt-n">…</span><span class="wt-a">…</span><span class="wt-d">…</span><span class="wt-h">…</span><span class="wt-q">…</span> ── */
+.wt-c, .wt-n, .wt-a, .wt-d, .wt-h, .wt-q { display: none; }
+html:is(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) .wt-i { display: none; }
 html.wh-theme-chaos .wt-c,
 html.wh-theme-night .wt-n,
 html.wh-theme-aeldari .wt-a,
 html.wh-theme-drukhari .wt-d,
-html.wh-theme-haemonculi .wt-h { display: inline; }
+html.wh-theme-haemonculi .wt-h,
+html.wh-theme-harlequin .wt-q { display: inline; }
 
 /* ── Знак темы для водяных знаков и печатей ── */
 html {
@@ -249,6 +269,7 @@ html.wh-theme-night { --wt-sigil: url("/systems/warhammer-dbc/assets/NightLords.
 html.wh-theme-aeldari { --wt-sigil: url("/systems/warhammer-dbc/assets/themes/sigil-aeldari.png"); }
 html.wh-theme-drukhari { --wt-sigil: url("/systems/warhammer-dbc/assets/themes/sigil-drukhari.png"); }
 html.wh-theme-haemonculi { --wt-sigil: url("/systems/warhammer-dbc/assets/themes/sigil-haemonculi.png"); }
+html.wh-theme-harlequin { --wt-sigil: url("/systems/warhammer-dbc/assets/themes/sigil-harlequin.png"); }
 
 /* Приглушённый текст когитатора (подписи, метки) — читаемый в тёмных темах */
 html.wh-theme-chaos { --th-phos-dim: #b8907c; }
@@ -256,3 +277,4 @@ html.wh-theme-night { --th-phos-dim: #94a0bc; }
 html.wh-theme-aeldari { --th-phos-dim: #8eaac4; }
 html.wh-theme-drukhari { --th-phos-dim: #938fb2; }
 html.wh-theme-haemonculi { --th-phos-dim: #a6929b; }
+html.wh-theme-harlequin { --th-phos-dim: #a699c4; }

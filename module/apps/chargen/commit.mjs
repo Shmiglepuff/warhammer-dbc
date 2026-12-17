@@ -24,8 +24,13 @@ export class CharGenCommitMixin {
       const { skillPicks, talentPicks } = this._trainingPicks();
       await this._prepareGear();
       const gearLibraryPicks = new Map((this._gearPlan?.requests || [])
-        .filter(req => (S.gearRefs[req.index] || []).length)
-        .map(req => [req.index, { refs: [...S.gearRefs[req.index]], qty: req.qty, quality: req.quality, qualities: req.qualities, tierQualities: req.tierQualities }]));
+        .map(req => {
+          const exN = Number(S.gearExchanges?.[req.index]) || 0;
+          const effQty = Math.max(0, req.qty - exN);
+          const refs = (S.gearRefs[req.index] || []).slice(0, effQty);
+          return refs.length ? [req.index, { refs, qty: effQty, quality: req.quality, qualities: req.qualities, tierQualities: req.tierQualities }] : null;
+        })
+        .filter(Boolean));
       const aspirAllowed = isAeldariBranch(S.raceKey)
         ? Boolean(S.aelAspirationsEnabled)
         : Boolean(this._aspirationsAllowed?.());
@@ -110,6 +115,7 @@ export class CharGenCommitMixin {
         psychicPicks: [...S.psyPicks], techPicks: [...(S.techPicks || [])],
         infValue: this._infValue(), gearPointPicks: S.gp.map(c => ({ ref: c.ref, quality: c.quality })),
         gearUpgrades: [...(S.gearUpgrades || [])],
+        gearExchanges: { ...(S.gearExchanges || {}) },
         scopedGp: Object.fromEntries(Object.entries(S.scopedGp || {}).map(([k, v]) => [k, Array.isArray(v) ? v.map(c => ({ ref: c.ref, quality: c.quality || "common" })) : []])),
         eldanarFriendlyChars: S.subKey === "eldanar" ? [...(S.eldanarFriendlyChars || [])] : [],
         eldanarFriendlySkills: S.subKey === "eldanar" ? [...(S.eldanarFriendlySkills || [])] : [],

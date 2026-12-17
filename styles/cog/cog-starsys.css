@@ -177,6 +177,35 @@ html.wh-theme-haemonculi {
   --ssx-meta-bg:     rgba(10, 5, 13, 0.86);
   --ssx-sub:         #a6929b;
 }
+html.wh-theme-harlequin {
+  --ssx-bg-url:      url("../../assets/rogue-trader/ui/rt-star-chart-bg-harlequin.webp");
+  --ssx-chart-tint:  rgba(28, 12, 52, 0.30);
+  --ssx-ring:        rgba(232, 194, 106, 0.44);
+  --ssx-ring-life:   rgba(62, 242, 232, 0.74);
+  --ssx-ring-belt:   rgba(232, 194, 106, 0.32);
+  --ssx-ring-unk:    rgba(166, 153, 196, 0.32);
+  --ssx-halo:        rgba(240, 56, 120, 0.78);
+  --ssx-halo-glow:   rgba(240, 56, 120, 0.36);
+  --ssx-halo-bg:     rgba(240, 56, 120, 0.14);
+  --ssx-halo-hi:     #74fff7;
+  --ssx-halo-hi-gl:  rgba(62, 242, 232, 0.60);
+  --ssx-bracket:     rgba(240, 56, 120, 0.76);
+  --ssx-bracket-dim: rgba(232, 194, 106, 0.38);
+  --ssx-title:       #fcf6ec;
+  --ssx-title-hi:    #ff9ec4;
+  --ssx-accent:      #3ef2e8;
+  --ssx-glyph:       rgba(210, 198, 236, 0.66);
+  --ssx-unk-bg:      #f03878;
+  --ssx-unk-fg:      #ffffff;
+  --ssx-ship-fill:   #3ef2e8;
+  --ssx-ship-glow:   rgba(62, 242, 232, 0.86);
+  --ssx-hud-border:  rgba(232, 194, 106, 0.54);
+  --ssx-hud-rim:     rgba(240, 56, 120, 0.44);
+  --ssx-hud-bg0:     rgba(22, 13, 44, 0.92);
+  --ssx-hud-bg1:     rgba(7, 5, 17, 0.96);
+  --ssx-meta-bg:     rgba(11, 7, 26, 0.88);
+  --ssx-sub:         #a699c4;
+}
 html.wh-theme-chaos {
   --ssx-bg-url:      url("../../assets/rogue-trader/ui/rt-star-chart-bg-khorne.webp");
   --ssx-chart-tint:  rgba(84, 18, 22, 0.28);

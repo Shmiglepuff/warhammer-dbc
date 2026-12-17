@@ -319,6 +319,36 @@ html.wh-theme-haemonculi .chat-message.wh-vx-msg .wh-vx-verdict {
   clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
 }
 
+/* Арлекины (Маска Цегораха): полуночный бархат, барочное золото, фарфор, кармин и Домино-бирюза */
+html.wh-theme-harlequin .chat-message.wh-vx-msg {
+  --vx-card-bg: #0b071b;
+  --vx-theme-acc: #f03878;
+  --vx-acc: #f03878;
+  --vx-rim: #e8c26a;
+  --vx-title-col: #fcf6ec;
+  --vx-ink-hi: #f2ecf9;
+  --vx-ink: #dfd7ec;
+  --vx-muted: #a699c4;
+  --vx-header-line: rgba(232, 194, 106, 0.34);
+  --vx-tag-bg: rgba(24, 14, 48, 0.80);
+  --vx-tag-line: rgba(232, 194, 106, 0.38);
+  --vx-fold-bg: rgba(11, 7, 26, 0.76);
+  --vx-well-tint: rgba(240, 56, 120, 0.11);
+  --vx-glow: rgba(240, 56, 120, 0.40);
+  --vx-ok: #3ef2e8;
+  --vx-crit: #ffe39c;
+  --vx-warn: #e8c26a;
+  --vx-fail: #ff4274;
+  --vx-fumble: #ff2862;
+  --vx-f-title: "WH Playfair Display SC", "WH Cormorant SC", Georgia, serif;
+  --vx-f-ui: "WH Philosopher", "WH Spectral", sans-serif;
+  --vx-f-body: "WH Cormorant Garamond", "WH Spectral", Georgia, serif;
+}
+html.wh-theme-harlequin .chat-message.wh-vx-msg .wh-vx-tag,
+html.wh-theme-harlequin .chat-message.wh-vx-msg .wh-vx-verdict {
+  border-radius: 2px 8px 2px 8px;
+}
+
 /* Семантика исхода берёт гармонизированные цвета АКТИВНОЙ темы (--vx-ok / --vx-fail / --vx-crit) */
 html .chat-message.wh-vx-msg[data-wh-tone="ok"],
 html.wh-theme-chaos .chat-message.wh-vx-msg[data-wh-tone="ok"],
@@ -329,7 +359,8 @@ html.wh-theme-chaos.wh-accent-undivided .chat-message.wh-vx-msg[data-wh-tone="ok
 html.wh-theme-night .chat-message.wh-vx-msg[data-wh-tone="ok"],
 html.wh-theme-aeldari .chat-message.wh-vx-msg[data-wh-tone="ok"],
 html.wh-theme-drukhari .chat-message.wh-vx-msg[data-wh-tone="ok"],
-html.wh-theme-haemonculi .chat-message.wh-vx-msg[data-wh-tone="ok"]     { --vx-acc: var(--vx-ok); }
+html.wh-theme-haemonculi .chat-message.wh-vx-msg[data-wh-tone="ok"],
+html.wh-theme-harlequin .chat-message.wh-vx-msg[data-wh-tone="ok"]      { --vx-acc: var(--vx-ok); }
 
 html .chat-message.wh-vx-msg[data-wh-tone="fail"],
 html.wh-theme-chaos .chat-message.wh-vx-msg[data-wh-tone="fail"],
@@ -340,7 +371,8 @@ html.wh-theme-chaos.wh-accent-undivided .chat-message.wh-vx-msg[data-wh-tone="fa
 html.wh-theme-night .chat-message.wh-vx-msg[data-wh-tone="fail"],
 html.wh-theme-aeldari .chat-message.wh-vx-msg[data-wh-tone="fail"],
 html.wh-theme-drukhari .chat-message.wh-vx-msg[data-wh-tone="fail"],
-html.wh-theme-haemonculi .chat-message.wh-vx-msg[data-wh-tone="fail"]   { --vx-acc: var(--vx-fail); }
+html.wh-theme-haemonculi .chat-message.wh-vx-msg[data-wh-tone="fail"],
+html.wh-theme-harlequin .chat-message.wh-vx-msg[data-wh-tone="fail"]    { --vx-acc: var(--vx-fail); }
 
 html .chat-message.wh-vx-msg[data-wh-tone="warn"],
 html.wh-theme-chaos .chat-message.wh-vx-msg[data-wh-tone="warn"],
@@ -351,7 +383,8 @@ html.wh-theme-chaos.wh-accent-undivided .chat-message.wh-vx-msg[data-wh-tone="wa
 html.wh-theme-night .chat-message.wh-vx-msg[data-wh-tone="warn"],
 html.wh-theme-aeldari .chat-message.wh-vx-msg[data-wh-tone="warn"],
 html.wh-theme-drukhari .chat-message.wh-vx-msg[data-wh-tone="warn"],
-html.wh-theme-haemonculi .chat-message.wh-vx-msg[data-wh-tone="warn"]   { --vx-acc: var(--vx-warn); }
+html.wh-theme-haemonculi .chat-message.wh-vx-msg[data-wh-tone="warn"],
+html.wh-theme-harlequin .chat-message.wh-vx-msg[data-wh-tone="warn"]    { --vx-acc: var(--vx-warn); }
 
 html .chat-message.wh-vx-msg[data-wh-tone="crit"],
 html.wh-theme-chaos .chat-message.wh-vx-msg[data-wh-tone="crit"],
@@ -362,7 +395,8 @@ html.wh-theme-chaos.wh-accent-undivided .chat-message.wh-vx-msg[data-wh-tone="cr
 html.wh-theme-night .chat-message.wh-vx-msg[data-wh-tone="crit"],
 html.wh-theme-aeldari .chat-message.wh-vx-msg[data-wh-tone="crit"],
 html.wh-theme-drukhari .chat-message.wh-vx-msg[data-wh-tone="crit"],
-html.wh-theme-haemonculi .chat-message.wh-vx-msg[data-wh-tone="crit"]   { --vx-acc: var(--vx-crit); }
+html.wh-theme-haemonculi .chat-message.wh-vx-msg[data-wh-tone="crit"],
+html.wh-theme-harlequin .chat-message.wh-vx-msg[data-wh-tone="crit"]    { --vx-acc: var(--vx-crit); }
 
 html .chat-message.wh-vx-msg[data-wh-tone="fumble"],
 html.wh-theme-chaos .chat-message.wh-vx-msg[data-wh-tone="fumble"],
@@ -373,7 +407,8 @@ html.wh-theme-chaos.wh-accent-undivided .chat-message.wh-vx-msg[data-wh-tone="fu
 html.wh-theme-night .chat-message.wh-vx-msg[data-wh-tone="fumble"],
 html.wh-theme-aeldari .chat-message.wh-vx-msg[data-wh-tone="fumble"],
 html.wh-theme-drukhari .chat-message.wh-vx-msg[data-wh-tone="fumble"],
-html.wh-theme-haemonculi .chat-message.wh-vx-msg[data-wh-tone="fumble"] { --vx-acc: var(--vx-fumble); }
+html.wh-theme-haemonculi .chat-message.wh-vx-msg[data-wh-tone="fumble"],
+html.wh-theme-harlequin .chat-message.wh-vx-msg[data-wh-tone="fumble"]  { --vx-acc: var(--vx-fumble); }
 
 html .chat-message.wh-vx-msg[data-wh-tone="off"],
 html.wh-theme-chaos .chat-message.wh-vx-msg[data-wh-tone="off"],
@@ -384,7 +419,8 @@ html.wh-theme-chaos.wh-accent-undivided .chat-message.wh-vx-msg[data-wh-tone="of
 html.wh-theme-night .chat-message.wh-vx-msg[data-wh-tone="off"],
 html.wh-theme-aeldari .chat-message.wh-vx-msg[data-wh-tone="off"],
 html.wh-theme-drukhari .chat-message.wh-vx-msg[data-wh-tone="off"],
-html.wh-theme-haemonculi .chat-message.wh-vx-msg[data-wh-tone="off"]    { --vx-acc: var(--vx-muted); }
+html.wh-theme-haemonculi .chat-message.wh-vx-msg[data-wh-tone="off"],
+html.wh-theme-harlequin .chat-message.wh-vx-msg[data-wh-tone="off"]     { --vx-acc: var(--vx-muted); }
 
 /* ── 1. ОДНОСТРОЧНАЯ ШАПКА СООБЩЕНИЯ (как в эталоне: • Имя слева · время справа) ── */
 #chat .chat-log .chat-message.wh-vx-msg .message-header,
@@ -1763,6 +1799,13 @@ html.wh-theme-haemonculi :is(.chat-popout, #chat-popout) .window-content {
     radial-gradient(85% 28% at 50% 100%, rgba(184, 175, 160, 0.07), transparent 64%),
     linear-gradient(180deg, #12080b, #060305) !important;
 }
+html.wh-theme-harlequin #chat,
+html.wh-theme-harlequin :is(.chat-popout, #chat-popout) .window-content {
+  background:
+    radial-gradient(75% 36% at 24% 0%, rgba(240, 56, 120, 0.13), transparent 64%),
+    radial-gradient(75% 34% at 78% 100%, rgba(62, 242, 232, 0.11), transparent 64%),
+    linear-gradient(180deg, #110a24, #06040f) !important;
+}
 #chat::before {
   content: "";
   position: absolute;
@@ -1933,7 +1976,7 @@ html.wh-theme-night .chat-message.wh-vx-msg .wh-vx-ico-box {
 html.wh-theme-chaos .chat-message.wh-vx-msg .wh-vx-ico-box {
   background: radial-gradient(circle at 42% 34%, color-mix(in srgb, var(--rt-plate-2, #220f0d) 96%, #000), var(--rt-well, #080303) 88%);
 }
-html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) .chat-message.wh-vx-msg .wh-vx-ico-box {
+html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) .chat-message.wh-vx-msg .wh-vx-ico-box {
   background: radial-gradient(circle at 42% 34%, color-mix(in srgb, var(--rt-plate-2) 96%, #000), var(--rt-well) 88%);
 }
 
@@ -2307,7 +2350,7 @@ html.wh-theme-chaos #sidebar #sidebar-content {
     radial-gradient(95% 40% at 50% 0%, color-mix(in srgb, var(--rt-acc, #e2412f) 16%, transparent), transparent 66%),
     linear-gradient(180deg, var(--rt-shell-2, #200d0b), var(--rt-shell-0, #090404)) !important;
 }
-html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) #sidebar #sidebar-content {
+html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) #sidebar #sidebar-content {
   background:
     linear-gradient(90deg, transparent 0 12px, var(--rt-rim) 12px 14px, transparent 14px),
     radial-gradient(95% 40% at 50% 0%, color-mix(in srgb, var(--rt-acc) 14%, transparent), transparent 66%),
@@ -2679,7 +2722,7 @@ html.wh-theme-chaos body #chat-popout.application.sidebar-popout > .window-conte
     radial-gradient(90% 36% at 50% 0%, color-mix(in srgb, var(--rt-rim, #9e683c) 11%, transparent), transparent 65%),
     linear-gradient(180deg, var(--rt-shell-1, #130807), var(--rt-shell-0, #090404)) !important;
 }
-html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) body #chat-popout.application.sidebar-popout > .window-content {
+html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) body #chat-popout.application.sidebar-popout > .window-content {
   background:
     radial-gradient(90% 36% at 50% 0%, color-mix(in srgb, var(--rt-acc) 12%, transparent), transparent 64%),
     linear-gradient(180deg, var(--rt-shell-1), var(--rt-shell-0)) !important;

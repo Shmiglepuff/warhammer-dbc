@@ -23,7 +23,9 @@ export const THEMES = {
   drukhari: { label: "Друкхари · Комморра", short: "Друкхари", desc: "Обсидиан-фиолет, бритвенные клинки Кабалов и контролируемый кислотный яд Паутины.",
     swatches: ["#06040b", "#140f24", "#96ee26", "#9d50ff", "#e0245e"], pause: { title: "Тёмный Город ждёт", sub: "Добыча замерла в тени шпилей", status: "Налёт Кабала приостановлен" } },
   haemonculi: { label: "Гемункулы · Ковен Плоти", short: "Гемункулы", desc: "Биомеханика Друкхари: обсидиан-слива, резная кость, алые жилы и рубины витэ Анатомической Оперы.",
-    swatches: ["#07040a", "#1b0f1d", "#dc2a4d", "#cbbda8", "#92d645"], pause: { title: "Операция прервана", sub: "Ковен изучает образец в стазисе", status: "Механизм боли Талос в ожидании" } }
+    swatches: ["#07040a", "#1b0f1d", "#dc2a4d", "#cbbda8", "#92d645"], pause: { title: "Операция прервана", sub: "Ковен изучает образец в стазисе", status: "Механизм боли Талос в ожидании" } },
+  harlequin: { label: "Арлекины · Маска Цегораха", short: "Арлекины", desc: "Театр Паутины: полуночный бархат, фарфоровая кость, барочное золото, ромбы и призмы Домино-поля.",
+    swatches: ["#070511", "#1b1136", "#f03878", "#3ef2e8", "#e8c26a"], pause: { title: "Занавес замер", sub: "Танец Смеющегося Бога приостановлен", status: "Труппа ждёт нового акта в Паутине" } }
 };
 export const ACCENTS = { khorne: ["Кхорн", "#e2412f"], nurgle: ["Нургл", "#9bc04a"], tzeentch: ["Тзинч", "#4fb4ff"], slaanesh: ["Слаанеш", "#e05aa8"], undivided: ["Неделимый", "#d8b25a"] };
 
@@ -51,7 +53,7 @@ if (globalThis.document) {
 
 globalThis.Hooks?.once?.("init", () => {
   game.settings.register(NS, "uiTheme", {
-    name: "Тема интерфейса", hint: "Облик всей системы на этом компьютере: Империум, Скверна, Нострамо, Аэльдари, Друкхари или Гемункулы.",
+    name: "Тема интерфейса", hint: "Облик всей системы на этом компьютере: Империум, Скверна, Нострамо, Аэльдари, Друкхари, Гемункулы или Арлекины.",
     scope: "client", config: false, type: String, default: "imperium",
     choices: Object.fromEntries(Object.entries(THEMES).map(([k, v]) => [k, v.label])), onChange: v => applyTheme(v)
   });
@@ -86,7 +88,7 @@ globalThis.Hooks?.once?.("init", () => {
   const ThemeMenuCtor = getThemeMenuClass();
   if (ThemeMenuCtor) {
     game.settings.registerMenu(NS, "uiThemeMenu", {
-      name: "Тема интерфейса", label: "Выбрать тему", hint: "Империум, Скверна, Нострамо, Аэльдари, Друкхари или Гемункулы — у каждого игрока своя.",
+      name: "Тема интерфейса", label: "Выбрать тему", hint: "Империум, Скверна, Нострамо, Аэльдари, Друкхари, Гемункулы или Арлекины — у каждого игрока своя.",
       icon: "fa-solid fa-palette", type: ThemeMenuCtor, restricted: false
     });
   }
@@ -160,6 +162,11 @@ function decoratePause(pausedArg) {
       `<i style="left:${10 + ((i * 31) % 80)}%;--dx:${((i * 37) % 80) - 40}px;animation-duration:${(6.5 + (i % 5) * 1.3).toFixed(1)}s;animation-delay:${((i * 0.7) % 6).toFixed(1)}s"></i>`).join("");
     extra = `<div class="whp-ring whp-ring1"></div><div class="whp-ring whp-ring2"></div>
       <div class="whp-fog"></div><div class="whp-embers">${drops}</div>`;
+  } else if (theme === "harlequin") {
+    const shards = Array.from({ length: 18 }, (_, i) =>
+      `<i class="hq-s${i % 3}" style="left:${6 + ((i * 27) % 88)}%;--dx:${((i * 47) % 110) - 55}px;animation-duration:${(5.6 + (i % 5) * 1.25).toFixed(1)}s;animation-delay:${((i * 0.55) % 5.5).toFixed(1)}s"></i>`).join("");
+    extra = `<div class="whp-ring whp-ring1"></div><div class="whp-ring whp-ring2"></div>
+      <div class="whp-fog"></div><div class="whp-embers">${shards}</div>`;
   }
 
   fx.innerHTML = `<div class="whp-veil"></div>${extra}

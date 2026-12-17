@@ -160,6 +160,14 @@ html.wh-theme-haemonculi #wh-scene-dock {
   --sd-hide-l: 74.6%; --sd-hide-t: 28.4%;
   --sd-foot-mt: -63px; --sd-foot-ml: 33.4%;
 }
+html.wh-theme-harlequin #wh-scene-dock {
+  --sd-med-l: 8.84%;  --sd-med-t: 26.34%; --sd-med-w: 27.32%; --sd-med-h: 55.73%;
+  --sd-head-l: 39.0%; --sd-head-t: 31.0%; --sd-head-w: 40.0%; --sd-head-h: 24.4%;
+  --sd-aus-l: 37.2%;  --sd-aus-t: 61.6%;  --sd-aus-w: 35.0%;  --sd-aus-h: 7.4%;
+  --sd-gear-l: 74.2%; --sd-gear-t: 65.3%;
+  --sd-hide-l: 79.4%; --sd-hide-t: 24.4%;
+  --sd-foot-l: 36.2%; --sd-foot-t: 73.0%; --sd-foot-w: 31.8%; --sd-tech-w: 41.0%;
+}
 
 .wh-sd-card {
   position: relative;
@@ -658,7 +666,7 @@ html.wh-theme-haemonculi #wh-scene-dock {
   transform: scaleX(-1);
   pointer-events: none;
 }
-html:is(.wh-theme-night, .wh-theme-chaos, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) .wh-sd-cwing {
+html:is(.wh-theme-night, .wh-theme-chaos, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) .wh-sd-cwing {
   width: 46px;
   height: 50px;
   flex-basis: 46px;
@@ -1288,6 +1296,22 @@ html.wh-theme-drukhari .wh-sd-cbody {
     linear-gradient(180deg, rgba(16, 12, 30, 0.96), rgba(6, 4, 11, 0.98));
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(150, 238, 38, 0.24);
 }
+html.wh-theme-harlequin .wh-sd-cwing {
+  width: 56px;
+  height: 58px;
+  filter: drop-shadow(0 0 8px rgba(240, 56, 120, 0.30)) drop-shadow(0 0 6px rgba(62, 242, 232, 0.22));
+}
+html.wh-theme-harlequin .wh-sd-cbtn,
+html.wh-theme-harlequin .wh-sd-ctrl {
+  border-radius: 2px 7px 2px 7px;
+}
+html.wh-theme-harlequin .wh-sd-cbody {
+  background:
+    radial-gradient(62% 100% at 14% 0%, rgba(240, 56, 120, 0.18), transparent 64%),
+    radial-gradient(56% 100% at 88% 100%, rgba(62, 242, 232, 0.14), transparent 64%),
+    linear-gradient(180deg, rgba(25, 16, 50, 0.96), rgba(7, 5, 17, 0.98));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.86), inset 0 1px 0 rgba(232, 194, 106, 0.28);
+}
 
 /* ── 5. Единая верхне-центральная монолитная плашка Картографа (#wh-sector .sx-handle.sx-winged) ─ */
 #wh-sector {
@@ -1416,6 +1440,14 @@ html.wh-theme-haemonculi #wh-sector .sx-handle-plate {
 html.wh-theme-haemonculi #wh-sector .sx-handle-plate::before {
   inset: 7px 15px;
   background: radial-gradient(84% 135% at 50% 0%, rgba(220, 42, 77, 0.34) 0%, rgba(62, 18, 38, 0.46) 56%, rgba(24, 9, 24, 0.24) 100%);
+}
+html.wh-theme-harlequin #wh-sector .sx-handle-plate {
+  padding: 9px 26px;
+  filter: brightness(1.12) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.92)) drop-shadow(0 0 8px rgba(240, 56, 120, 0.30));
+}
+html.wh-theme-harlequin #wh-sector .sx-handle-plate::before {
+  inset: 7px 15px;
+  background: radial-gradient(76% 130% at 28% 0%, rgba(240, 56, 120, 0.28) 0%, rgba(44, 22, 82, 0.42) 54%, rgba(62, 242, 232, 0.20) 100%);
 }
 #wh-sector .sx-handle-plate > i {
   font-size: 12px;

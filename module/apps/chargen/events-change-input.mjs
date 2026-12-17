@@ -229,14 +229,17 @@ export async function handleCharGenChange(app, ev) {
   }
   else if (t.matches("[data-gear-choice]")) {
     S.gearPicks[Number(t.dataset.gearChoice)] = t.value;
+    await app._prepareGear();
     app.render();
   } else if (t.matches("[data-gear-ref]")) {
     S.gearDetail = t.dataset.gearRef;
     const index = Number(t.dataset.req), req = app._gearPlan?.requests.find(r => r.index === index);
     if (!req) return;
+    const exN = Math.max(0, Math.floor(Number(S.gearExchanges?.[index]) || 0));
+    const effQty = Math.max(0, req.qty - exN);
     const refs = S.gearRefs[index] ||= [];
     const at = refs.indexOf(t.dataset.gearRef);
-    if (t.checked && at < 0 && refs.length < req.qty) refs.push(t.dataset.gearRef);
+    if (t.checked && at < 0 && refs.length < effQty) refs.push(t.dataset.gearRef);
     if (!t.checked && at >= 0) refs.splice(at, 1);
     app.render();
   }

@@ -187,6 +187,31 @@ export async function handleBuildClick(app, t, d, ev) {
     return true;
   }
   if (d.gearDetail) { app._showGearDetail(d.gearDetail); return true; }
+  if (d.gearExToggle != null) {
+    const idx = Number(d.gearExToggle);
+    S.gearExchanges ||= {};
+    const wasEmpty = !Object.values(S.gearExchanges).some(v => Number(v) > 0);
+    if (Number(S.gearExchanges[idx]) > 0) delete S.gearExchanges[idx];
+    else S.gearExchanges[idx] = 1;
+    if (wasEmpty && Number(S.gearExchanges[idx]) > 0) S.gearUpgradePool = "gear_exchange";
+    await app._prepareGear();
+    app.render();
+    return true;
+  }
+  if (d.gearExInc != null || d.gearExDec != null) {
+    const isInc = d.gearExInc != null;
+    const idx = Number(isInc ? d.gearExInc : d.gearExDec);
+    S.gearExchanges ||= {};
+    const wasEmpty = !Object.values(S.gearExchanges).some(v => Number(v) > 0);
+    const cur = Math.max(0, Math.floor(Number(S.gearExchanges[idx]) || 0));
+    const next = isInc ? cur + 1 : Math.max(0, cur - 1);
+    if (next > 0) S.gearExchanges[idx] = next;
+    else delete S.gearExchanges[idx];
+    if (wasEmpty && next > 0) S.gearUpgradePool = "gear_exchange";
+    await app._prepareGear();
+    app.render();
+    return true;
+  }
   if (d.gpKind) { S.gpKind = d.gpKind; S.gpAll = false; await app._gpPrepare(); app.render(); return true; }
   if (d.gpAdd) {
     const o = (app._gpOptions || []).find(x => x.value === d.gpAdd);

@@ -271,8 +271,7 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-
   min-height: 20px !important;
   font-size: 10px !important;
 }
-html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content .cbx-wv input,
-html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content .tcx-g-read input {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content .cbx-wv input {
   border: none !important;
   border-image: none !important;
   border-bottom: 1px solid transparent !important;
@@ -285,14 +284,8 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-
   padding: 0 !important;
   text-shadow: 0 2px 5px #000000, 0 0 10px var(--cs-glow) !important;
 }
-html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content .cbx-wv input:focus,
-html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content .tcx-g-read input:focus {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content .cbx-wv input:focus {
   border-bottom-color: var(--cs-rim-hi) !important;
-}
-html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content .tcx-g-read input:is(.cognition-max-input, .energy-max-input) {
-  font-size: 18px !important;
-  width: 42px !important;
-  opacity: 0.85;
 }
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-wbar {
   display: flex !important;
@@ -1406,12 +1399,84 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .nav-eye
 
 /* Техножрец: Когниция и Катушка Потенции в 7-темных ауспекс-нишах + Ноосфера */
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .tcx-gauge {
-  border: none !important;
-  padding: 8px 12px !important;
+  border: 6px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-auspex-url, url("../../assets/rogue-trader/ui/rt-chat-auspex-well.webp")) !important;
+  border-image-slice: 24 34 24 34 fill !important;
+  border-image-width: 6px 9px !important;
+  border-image-repeat: stretch !important;
+  padding: 6px 10px !important;
   background:
-    radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--cs-acc) 12%, transparent), transparent 72%),
-    var(--rt-chat-auspex-url, url("../../assets/rogue-trader/ui/rt-chat-auspex-well.webp")) center / 100% 100% no-repeat !important;
-  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.85));
+    radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--cs-acc) 10%, transparent), transparent 72%),
+    color-mix(in srgb, var(--cs-bg-0) 84%, transparent) !important;
+  box-shadow: 0 3px 9px rgba(0, 0, 0, 0.78) !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .tcx-gauge.tcx-cog {
+  background:
+    radial-gradient(ellipse at 28% 42%, rgba(116, 232, 255, 0.12), transparent 72%),
+    color-mix(in srgb, var(--cs-bg-0) 84%, transparent) !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .tcx-gauge.tcx-en {
+  background:
+    radial-gradient(ellipse at 28% 42%, rgba(255, 210, 77, 0.12), transparent 72%),
+    color-mix(in srgb, var(--cs-bg-0) 84%, transparent) !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .tcx-g-read {
+  align-items: center !important;
+  gap: 6px !important;
+  margin: 2px 0 !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .tcx-g-read > span {
+  font-family: var(--cs-f-num) !important;
+  font-size: 16px !important;
+  line-height: 1 !important;
+  opacity: 0.72;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content .tcx-g-read input {
+  border: 1px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 fill / 4px 6px stretch !important;
+  background: transparent !important;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.72) !important;
+  color: var(--cs-ink-hi) !important;
+  font-family: var(--cs-f-num) !important;
+  font-size: 20px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  height: 32px !important;
+  width: 54px !important;
+  padding: 0 4px !important;
+  text-align: center !important;
+  text-shadow: 0 1px 4px #000000, 0 0 8px var(--cs-glow) !important;
+  transition: box-shadow 0.14s ease, color 0.14s ease;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content .tcx-cog .tcx-g-read input {
+  box-shadow: inset 0 0 6px rgba(116, 232, 255, 0.18), 0 2px 5px rgba(0, 0, 0, 0.72) !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content .tcx-en .tcx-g-read input {
+  box-shadow: inset 0 0 6px rgba(255, 210, 77, 0.18), 0 2px 5px rgba(0, 0, 0, 0.72) !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content .tcx-cog .tcx-g-read input:hover {
+  box-shadow: inset 0 0 10px rgba(116, 232, 255, 0.32), 0 2px 6px rgba(0, 0, 0, 0.78) !important;
+  color: #ffffff !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content .tcx-en .tcx-g-read input:hover {
+  box-shadow: inset 0 0 10px rgba(255, 210, 77, 0.34), 0 2px 6px rgba(0, 0, 0, 0.78) !important;
+  color: #ffffff !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content .tcx-cog .tcx-g-read input:focus {
+  box-shadow: inset 0 0 12px rgba(116, 232, 255, 0.48), 0 0 8px rgba(116, 232, 255, 0.40) !important;
+  color: #ffffff !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content .tcx-en .tcx-g-read input:focus {
+  box-shadow: inset 0 0 12px rgba(255, 210, 77, 0.48), 0 0 8px rgba(255, 210, 77, 0.40) !important;
+  color: #ffffff !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content .tcx-g-read input:is(.cognition-max-input, .energy-max-input) {
+  font-size: 16px !important;
+  height: 27px !important;
+  width: 46px !important;
+  opacity: 0.92;
 }
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .tcx-skill {
   border: 7px solid transparent !important;

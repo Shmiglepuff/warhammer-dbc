@@ -208,10 +208,10 @@
 html.wh-theme-chaos .wh-horde.hx { --hx-r: 0px; --hx-clip: none; --hx-acc: var(--cs-acc, var(--wt-acc)); --hx-ink: var(--cs-bg-0, #090303); }
 html.wh-theme-chaos .hx-pane { background: transparent; }
 html.wh-theme-chaos .hx-ring svg { filter: drop-shadow(0 0 10px var(--cs-glow, rgba(230, 59, 46, 0.35))); }
-html:is(.wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) .wh-horde.hx { --hx-r: 2px; --hx-clip: none; --hx-acc: var(--cs-acc, var(--wt-acc)); --hx-ink: var(--cs-ink-hi, #f4ecda); }
-html:is(.wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) .hx-tile { clip-path: none; padding-bottom: 0; }
-html:is(.wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) .hx-pane { background: transparent; }
-html:is(.wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) .hx-tabs .item.active { text-shadow: none; }
+html:is(.wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) .wh-horde.hx { --hx-r: 2px; --hx-clip: none; --hx-acc: var(--cs-acc, var(--wt-acc)); --hx-ink: var(--cs-ink-hi, #f4ecda); }
+html:is(.wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) .hx-tile { clip-path: none; padding-bottom: 0; }
+html:is(.wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) .hx-pane { background: transparent; }
+html:is(.wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) .hx-tabs .item.active { text-shadow: none; }
 
 /* SVG-иконки через CSS-маску (красятся в цвет текста кнопки) */
 .wh-horde .hi { display: inline-block; width: 14px; height: 14px; flex: 0 0 auto; background-color: currentColor;

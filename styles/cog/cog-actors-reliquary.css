@@ -42,7 +42,7 @@ html .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prin
 }
 
 /* Шапка окна Foundry с цветным гербом темы */
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .window-header {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, :root) .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .window-header {
   min-height: 36px !important;
   margin: -11px -11px 0 -11px !important;
   padding: 0 12px 0 46px !important;
@@ -56,7 +56,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari,
 html .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince).minimized > .window-header {
   margin: 0 !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) body :is(.app.window-app, .application).warhammer-dbc.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .window-header::before {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, :root) body :is(.app.window-app, .application).warhammer-dbc.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .window-header::before {
   content: "" !important;
   position: absolute !important;
   top: 50% !important;
@@ -72,17 +72,17 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari,
   box-shadow: 0 0 0 1px var(--cs-rim-hi), 0 0 6px var(--cs-glow);
   filter: drop-shadow(0 2px 5px #000000) !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .window-header::after {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, :root) .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .window-header::after {
   display: none !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .window-header .window-title {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, :root) .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .window-header .window-title {
   font-family: var(--cs-f-title) !important;
   font-size: calc(15.5px + var(--wfz2, 0px)) !important;
   letter-spacing: 0.11em !important;
   color: var(--cs-ink-hi) !important;
   text-shadow: 0 2px 6px #000000 !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .window-header > :is(.header-control, .header-button) {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, :root) .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .window-header > :is(.header-control, .header-button) {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -103,7 +103,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari,
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.88)) !important;
   transition: filter 0.14s ease, color 0.14s ease, transform 0.12s ease;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .window-header > :is(.header-control, .header-button):hover {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, :root) .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .window-header > :is(.header-control, .header-button):hover {
   color: #ffffff !important;
   border: none !important;
   box-shadow: none !important;

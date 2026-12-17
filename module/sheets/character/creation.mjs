@@ -9,6 +9,13 @@
 
 export {
   POWER_ARMOUR_BUILT_INS,
+  GEAR_MOD_EXCHANGE_COUNT,
+  GEAR_MOD_EXCHANGE_MAX_RARITY,
+  GEAR_MOD_EXCHANGE_PACKS,
+  isExchangeableStartingGear,
+  sanitizeGearExchanges,
+  totalGearExchangedCount,
+  isExchangeableActorItem,
   stripBookFolderPrefix,
   creationGearFolderPath,
   creationGearRarity,

@@ -835,6 +835,42 @@ html .application.wh-cog.wh-holo.item .ix[data-item-skin="haemonculi"] {
   --rt-bone:            #ded3c8;
 }
 
+html .application.wh-cog.wh-holo.item[data-item-skin="harlequin"],
+html .application.wh-cog.wh-holo.item .ix[data-item-skin="harlequin"] {
+  --cs-header-url:      url("../../assets/rogue-trader/sheet/cs-header-harlequin.webp");
+  --cs-panel-url:       url("../../assets/rogue-trader/sheet/cs-panel-harlequin.webp");
+  --cs-canvas-url:      url("../../assets/rogue-trader/sheet/cs-canvas-bg-harlequin.webp");
+  --cs-tab-idle-url:    url("../../assets/rogue-trader/sheet/cs-tab-idle-harlequin.webp");
+  --cs-tab-active-url:  url("../../assets/rogue-trader/sheet/cs-tab-active-harlequin.webp");
+  --cs-bg-0:            #070511;
+  --cs-bg-1:            #140c29;
+  --cs-bg-tint:         rgba(20, 12, 41, 0.84);
+  --cs-well:            rgba(6, 4, 15, 0.90);
+  --cs-rim:             #e8c26a;
+  --cs-rim-hi:          #faf3e6;
+  --cs-line:            rgba(232, 194, 106, 0.38);
+  --cs-acc:             #f03878;
+  --cs-acc-hi:          #ff9ec4;
+  --cs-glow:            rgba(240, 56, 120, 0.44);
+  --cs-ink-hi:          #fcf6ec;
+  --cs-ink:             #e8e2f2;
+  --cs-muted:           #a699c4;
+  --cs-tab-flt:         none;
+  --cs-tab-act-flt:     none;
+  --cs-f-title:         "WH Playfair Display SC", "WH Cormorant SC", Georgia, serif;
+  --rt-sigil-url:       url("../../assets/rogue-trader/sheet/fate-harlequin.webp");
+  --rt-chat-panel-url:  url("../../assets/rogue-trader/ui/rt-chat-panel-harlequin.webp");
+  --rt-chat-well-url:   url("../../assets/rogue-trader/ui/rt-chat-well-harlequin.webp");
+  --rt-chat-btn-url:    url("../../assets/rogue-trader/ui/rt-chat-btn-harlequin.webp");
+  --rt-chat-ico-url:    url("../../assets/rogue-trader/ui/rt-chat-ico-frame-harlequin.webp");
+  --rt-rail-btn-url:    url("../../assets/rogue-trader/ui/rt-rail-btn-harlequin.webp");
+  --rt-rim:             #e8c26a;
+  --rt-rim-hi:          #faf3e6;
+  --rt-muted:           #a699c4;
+  --rt-title:           #fcf6ec;
+  --rt-bone:            #e8e2f2;
+}
+
 /* Синхронизация legacy-переменных (--cog-*, --wt-acc, --u-*, --wh-*, --hw-crt*) со скином предмета */
 html .application.wh-cog.wh-holo.item,
 html .application.wh-cog.wh-holo.item[data-item-skin],
@@ -891,7 +927,7 @@ html .application.wh-cog.wh-holo.item > .whc-casing :is(.whc-bezel, .whc-gland, 
   display: none !important;
 }
 
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog.wh-holo.item > .window-header {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, :root) .application.wh-cog.wh-holo.item > .window-header {
   min-height: 36px !important;
   margin: -11px -11px 0 -11px !important;
   padding: 0 10px 0 44px !important;
@@ -919,17 +955,17 @@ html body:is(body) :is(.app.window-app, .application).wh-cog.wh-holo.item > .win
   box-shadow: 0 0 0 1px var(--cs-rim-hi), 0 0 6px var(--cs-glow);
   filter: drop-shadow(0 2px 5px #000000) !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog.wh-holo.item > .window-header::after {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, :root) .application.wh-cog.wh-holo.item > .window-header::after {
   display: none !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog.wh-holo.item > .window-header .window-title {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, :root) .application.wh-cog.wh-holo.item > .window-header .window-title {
   font-family: var(--cs-f-title) !important;
   font-size: calc(15.5px + var(--wfz2, 0px)) !important;
   letter-spacing: 0.1em !important;
   color: var(--cs-ink-hi) !important;
   text-shadow: 0 2px 6px #000000 !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog.wh-holo.item > .window-header > :is(.header-control, .header-button) {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, :root) .application.wh-cog.wh-holo.item > .window-header > :is(.header-control, .header-button) {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -950,7 +986,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari,
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.88)) !important;
   transition: filter 0.14s ease, color 0.14s ease, transform 0.12s ease;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog.wh-holo.item > .window-header > :is(.header-control, .header-button):hover {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, :root) .application.wh-cog.wh-holo.item > .window-header > :is(.header-control, .header-button):hover {
   color: #ffffff !important;
   border: none !important;
   box-shadow: none !important;

@@ -15,7 +15,7 @@ export async function applyCreationGrants(sheet, ctx, { appliedPaths, nlx }) {
     tradition, faith, divination, divFx, homeworld, hwFx,
     talentPicks, freeTalentPicks, psychicPicks, techPicks, skillPicks,
     psyAwakeningOn, aeldariOrigin, aelBundle, gearPicks, gearLibraryPicks, gearPointPicks,
-    gearUpgrades, scopedGp
+    gearUpgrades, gearExchanges, scopedGp
   } = ctx;
 
   let traits = 0;
@@ -247,7 +247,7 @@ export async function applyCreationGrants(sheet, ctx, { appliedPaths, nlx }) {
     extraOriginGear: aelBundle?.extraOriginGear || [],
     upgradeStartGearQuality: aelBundle?.upgradeStartGearQuality || null,
     upgradeStartWeaponsQuality: aelBundle?.upgradeStartWeaponsQuality || null,
-    gearPicks, gearLibraryPicks
+    gearPicks, gearLibraryPicks, gearExchanges
   });
   const scopedFlat = (scopedGp && typeof scopedGp === "object")
     ? Object.values(scopedGp).flat().filter(Boolean)

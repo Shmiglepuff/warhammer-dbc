@@ -1691,6 +1691,14 @@ body.wh-select-skin select.wh-sel-open {
     radial-gradient(ellipse at 50% 0%, rgba(220, 42, 77, 0.15), transparent 62%),
     linear-gradient(180deg, var(--cs-bg-1, #15090d), var(--cs-bg-0, #070507));
 }
+.wh-sel-popup.wh-theme-harlequin {
+  border-radius: 3px 10px 3px 10px;
+  background-color: var(--cs-bg-0, #070511);
+  background-image:
+    radial-gradient(ellipse at 25% 0%, rgba(240, 56, 120, 0.15), transparent 60%),
+    radial-gradient(ellipse at 78% 100%, rgba(62, 242, 232, 0.12), transparent 60%),
+    linear-gradient(180deg, var(--cs-bg-1, #140c29), var(--cs-bg-0, #070511));
+}
 
 .wh-sel-popup .wh-sel-list {
   display: flex;

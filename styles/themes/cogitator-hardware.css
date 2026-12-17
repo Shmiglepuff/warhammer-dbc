@@ -61,6 +61,14 @@ html.wh-theme-haemonculi {
   --hw-crt-bg:   rgba(32, 11, 24, 0.54);
   --hw-wire-flt: hue-rotate(-144deg) saturate(1.22) brightness(1.02);
 }
+html.wh-theme-harlequin {
+  --hw-crt:      #f03878;
+  --hw-crt-hi:   #ff9ec4;
+  --hw-crt-dim:  #a699c4;
+  --hw-crt-glow: rgba(240, 56, 120, 0.42);
+  --hw-crt-bg:   rgba(24, 12, 46, 0.56);
+  --hw-wire-flt: hue-rotate(-150deg) saturate(1.25) brightness(1.06);
+}
 
 /* Режим «Янтарный логис» — тёплый логис-люминофор Адептус Механикус (только тема Империум) */
 html.wh-theme-imperium.wh-mode-amber,
@@ -505,7 +513,7 @@ html.wh-theme-night .application.wh-cog.wh-cog > .whc-term-bar {
     linear-gradient(90deg, rgba(143, 196, 255, 0.1), transparent 45%),
     linear-gradient(180deg, #0f1933, #060b18);
 }
-html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) .application.wh-cog.wh-cog > .whc-term-bar {
+html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) .application.wh-cog.wh-cog > .whc-term-bar {
   background:
     linear-gradient(90deg, color-mix(in srgb, var(--hw-crt) 12%, transparent), transparent 45%),
     linear-gradient(180deg, var(--rt-shell-2), var(--rt-shell-0));

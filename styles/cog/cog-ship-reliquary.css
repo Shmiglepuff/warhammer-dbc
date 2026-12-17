@@ -74,6 +74,18 @@ html.wh-theme-haemonculi .application.wh-cog.wh-holo.ship .shx {
   --shx-fire2: #5a0e1b;
   --shx-role-col: #ff8fa2;
 }
+html.wh-theme-harlequin .application.wh-cog.wh-holo.ship .shx {
+  --ok:        #3ef2e8;
+  --warn:      #e8c26a;
+  --bad:       #f03878;
+  --cy:        #8cfff8;
+  --warp:      #c48aff;
+  --shx-rad:   #f03878;
+  --shx-arc:   #e8c26a;
+  --shx-fire:  #f03878;
+  --shx-fire2: #581242;
+  --shx-role-col: #74fff7;
+}
 
 html.wh-theme-chaos .application.wh-cog.wh-holo.ship .shx {
   --ok:        #df6a4c;
@@ -226,7 +238,7 @@ html .application.wh-cog.wh-holo.ship > .whc-casing .whc-seal {
 }
 
 /* Шапка окна с геральдическим гербом темы */
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog.wh-holo.ship > .window-header {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, :root) .application.wh-cog.wh-holo.ship > .window-header {
   min-height: 36px !important;
   margin: -12px -12px 0 -12px !important;
   padding: 0 12px 0 46px !important;
@@ -238,7 +250,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari,
   box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.24), 0 4px 14px rgba(0, 0, 0, 0.78) !important;
 }
 html .application.wh-cog.wh-holo.ship.minimized > .window-header { margin: 0 !important; }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog.wh-holo.ship > .window-header::before {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, :root) .application.wh-cog.wh-holo.ship > .window-header::before {
   left: 10px !important;
   width: 26px !important;
   height: 26px !important;
@@ -249,15 +261,15 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari,
   box-shadow: 0 0 0 1px var(--cs-rim-hi), 0 0 6px var(--cs-glow);
   filter: drop-shadow(0 2px 5px #000000) !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog.wh-holo.ship > .window-header::after { display: none !important; }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog.wh-holo.ship > .window-header .window-title {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, :root) .application.wh-cog.wh-holo.ship > .window-header::after { display: none !important; }
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, :root) .application.wh-cog.wh-holo.ship > .window-header .window-title {
   font-family: var(--cs-f-title) !important;
   font-size: calc(16px + var(--wfz2, 0px)) !important;
   letter-spacing: 0.12em !important;
   color: var(--cs-ink-hi) !important;
   text-shadow: 0 2px 6px #000000 !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog.wh-holo.ship > .window-header > :is(.header-control, .header-button) {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, :root) .application.wh-cog.wh-holo.ship > .window-header > :is(.header-control, .header-button) {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -278,7 +290,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari,
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.88)) !important;
   transition: filter 0.14s ease, color 0.14s ease, transform 0.12s ease;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) .application.wh-cog.wh-holo.ship > .window-header > :is(.header-control, .header-button):hover {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, :root) .application.wh-cog.wh-holo.ship > .window-header > :is(.header-control, .header-button):hover {
   color: #ffffff !important;
   border: none !important;
   box-shadow: none !important;

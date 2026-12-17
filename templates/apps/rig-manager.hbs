@@ -12,24 +12,61 @@
     <div class="wr-warn">Внимание: несколько разгрузок занимают спину — обычно можно носить только одну заплечную разгрузку.</div>
     {{/if}}
 
+    {{#if rigFxNotes.length}}
+    <div class="wr-fx-summary">
+      <b>Эффекты качества разгрузок:</b>
+      {{#each rigFxNotes as |note|}}<span class="wr-fx-pill">{{note}}</span>{{/each}}
+    </div>
+    {{/if}}
+
     {{#each rigs as |rig|}}
-    <div class="wr-rig">
+    <div class="wr-rig wr-q-{{rig.qualityKey}}">
       <div class="wr-rig-head">
         <span class="wr-rig-name">{{rig.name}}</span>
+        {{#if ../editable}}
+        <select class="wr-q-sel" data-rig-quality="{{rig.id}}" data-tooltip="Качество разгрузки (меняет слоты, замки, удобство и вес)">
+          {{#each rig.qualityOptions as |qo|}}
+          <option value="{{qo.key}}" {{#if qo.selected}}selected{{/if}}>{{qo.label}} ({{qo.abbr}})</option>
+          {{/each}}
+        </select>
+        {{else}}
+        <span class="wr-badge wr-qbadge-{{rig.qualityKey}}">{{rig.qualityAbbr}}</span>
+        {{/if}}
         {{#if rig.backSlot}}<span class="wr-badge">спина</span>{{/if}}
         {{#if rig.container}}<span class="wr-badge bp">рюкзак</span>{{/if}}
         <span class="wr-rig-meta">
-          {{#if rig.container}}{{rig.count}} предм.{{else}}{{rig.count}} / {{rig.total}}{{/if}}
-          · {{rig.weight}} кг
-          · {{#if rig.canQuickDraw}}<span class="wr-qd yes">Quick Draw ✓</span>{{else}}<span class="wr-qd no">без Quick Draw</span>{{/if}}
+          {{#if rig.container}}{{rig.bpCount}} в рюкзаке{{#if rig.hasSlots}} · {{rig.slotCount}}/{{rig.slotTotal}} замк.{{/if}}{{else if rig.hasSlots}}{{rig.slotCount}} / {{rig.slotTotal}}{{else}}заплечный{{/if}}
+          · {{rig.weight}} кг{{#if rig.bpDiscount}} <span class="wr-qd yes">(−{{rig.bpDiscount}} кг)</span>{{/if}}{{#if rig.weightIgnored}} <span class="wr-qd yes">(0 кг)</span>{{/if}}
+          {{#unless rig.backOnly}}· {{#if rig.canQuickDraw}}<span class="wr-qd yes">Quick Draw ✓</span>{{else}}<span class="wr-qd no">без Quick Draw</span>{{/if}}{{/unless}}
         </span>
       </div>
+
+      {{#if rig.qualityBadges.length}}
+      <div class="wr-q-badges">
+        {{#each rig.qualityBadges as |b|}}
+        <span class="wr-qpill tone-{{b.tone}}">{{b.label}}</span>
+        {{/each}}
+      </div>
+      {{/if}}
+
+      {{#if rig.variants.length}}
+      <div class="wr-variant-row">
+        <span>Компоновка ({{rig.qualityAbbr}}):</span>
+        <select class="wr-var-sel" data-rig-variant="{{rig.id}}" {{#unless ../editable}}disabled{{/unless}}>
+          {{#each rig.variants as |v|}}
+          <option value="{{v.key}}" {{#if v.selected}}selected{{/if}}>{{v.label}}</option>
+          {{/each}}
+        </select>
+      </div>
+      {{/if}}
+
       {{#if rig.comfortHint}}<div class="wr-hint">{{rig.comfortHint}}</div>{{/if}}
+      {{#if rig.qualitySummary}}<div class="wr-q-note">{{rig.qualitySummary}}</div>{{/if}}
 
       {{#if rig.container}}
       {{!-- Рюкзак-контейнер --}}
       <div class="wr-bp">
-        <div class="wr-bp-hint">Доставание из рюкзака — полное действие.</div>
+        <div class="wr-bp-hint">Доставание из рюкзака — полное действие.{{#if rig.bpDiscount}} Каркас снимает −{{rig.bpDiscount}} кг из веса Ношения.{{/if}}</div>
         {{#each rig.contents as |it|}}
         <div class="wr-bp-item"><span class="wr-it-name">{{it.name}}</span> <span class="wr-it-size">{{it.size}}</span> <span class="wr-it-w">{{it.weight}} кг</span>
           <button type="button" class="wr-x" data-item-clear="{{it.id}}" data-tooltip="Достать">✕</button></div>
@@ -43,13 +80,20 @@
         </select>
         {{/if}}
       </div>
+      {{/if}}
 
-      {{else}}
-      {{!-- Слоты --}}
-      <div class="wr-slots">
+      {{#if rig.hasSlots}}
+      {{!-- Слоты и магнитные замки --}}
+      <div class="wr-slots {{#if rig.container}}wr-slots-under-bp{{/if}}">
         {{#each rig.slots as |sl|}}
         <div class="wr-slot {{#if sl.isMag}}mag{{/if}} {{#if sl.item}}filled{{/if}}">
-          <div class="wr-slot-top"><span class="wr-slot-size">{{sl.size}}</span>{{#if sl.isMag}}<span class="wr-badge mag">МАГ</span>{{/if}}</div>
+          <div class="wr-slot-top">
+            <span class="wr-slot-size">{{sl.size}}</span>
+            <span class="wr-slot-tags">
+              {{#if sl.slotComfortTag}}<span class="wr-slot-cmf">{{sl.slotComfortTag}}</span>{{/if}}
+              {{#if sl.isMag}}<span class="wr-badge mag">МАГ</span>{{/if}}
+            </span>
+          </div>
           {{#if sl.note}}<div class="wr-slot-note">{{sl.note}}</div>{{/if}}
           {{#if sl.item}}
           <div class="wr-slot-item"><span class="wr-it-name">{{sl.item.name}}</span>
@@ -64,6 +108,10 @@
         {{/each}}
       </div>
       {{#if rig.isMagAny}}<div class="wr-magnote">На магнитных замках предметы нельзя забрать в Борьбе/телекинезом; сорвать самому — полудействие, тест S−30.</div>{{/if}}
+      {{/if}}
+
+      {{#if rig.backOnly}}
+      <div class="wr-bp-hint">Занимает слот спины (без ячеек разгрузки).</div>
       {{/if}}
     </div>
     {{/each}}

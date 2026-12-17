@@ -17,6 +17,7 @@ import { pickFreeBodySide, systemDefForImplant } from "../../../apps/surgeon-cat
 export function bindAdvanceMeta(html) {
   // ── Снаряжение и импланты ──────────────────────────────────────────────
   html.find(".add-item-btn").click(() => { this._showAddItemDialog(); });
+  html.find(".gear-mod-exchange-btn").click(() => { import("../../../apps/gear-mod-exchange.mjs").then(m => m.openGearModExchange(this.actor)); });
   html.find(".rig-open-btn").click(() => { import("../../../apps/rig-manager.mjs").then(m => m.openRigManager(this.actor)); });
   html.find(".craft-workshop-open-btn").click(ev => {
     ev.preventDefault();

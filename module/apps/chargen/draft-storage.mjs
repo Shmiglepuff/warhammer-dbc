@@ -107,7 +107,7 @@ export class CharGenDraftStorageMixin {
       skillChoices: [], talentChoices: [], talentOrSpecs: {}, psyPicks: [], psySearch: "", techPicks: [], techSearch: "",
       freeTalentPicks: { t1: [], t2: [], t3: [] }, freeTalentTab: "t1", freeTalentSearch: "",
       racialBonusSkills: ["", ""], skillUpgrades: {},
-      gearPicks: [], gearRefs: {}, gearSearch: {}, gearDetail: "",
+      gearPicks: [], gearRefs: {}, gearSearch: {}, gearDetail: "", gearExchanges: {},
       loyMindset: sys.loyalMindset || "puritan", loyOrigin: sys.loyalOrigin || "", loyPick: [],
       loyAffil: String(sys.loyalAffil || "").includes(":") ? String(sys.loyalAffil).split(":").slice(1).join(":") : String(sys.loyalAffil || ""),
       infBonus: Math.ceil((globalThis.CONFIG?.Dice?.randomUniform?.() ?? Math.random()) * 5) || 1, infArch: null, infArchRolls: [], gp: [], gpKind: "weapons", gpSearch: "",
@@ -283,8 +283,11 @@ export class CharGenDraftStorageMixin {
           S.subKey = "";
         }
         S.gearUpgrades = Array.isArray(S.gearUpgrades) ? S.gearUpgrades.filter(Boolean) : [];
+        S.gearExchanges = (S.gearExchanges && typeof S.gearExchanges === "object" && !Array.isArray(S.gearExchanges))
+          ? Object.fromEntries(Object.entries(S.gearExchanges).map(([k, v]) => [k, Math.max(0, Math.floor(Number(v) || 0))]).filter(([, v]) => v > 0))
+          : {};
         S.gearUpgradePool = typeof S.gearUpgradePool === "string" ? S.gearUpgradePool : "";
-        S.gearUpgradeKind = ["weapon-mods", "armor-mods"].includes(S.gearUpgradeKind) ? S.gearUpgradeKind : "weapon-mods";
+        S.gearUpgradeKind = ["weapon-mods", "armor-mods", "armour-systems"].includes(S.gearUpgradeKind) ? S.gearUpgradeKind : "weapon-mods";
         S.gearUpgradeSearch = typeof S.gearUpgradeSearch === "string" ? S.gearUpgradeSearch : "";
         S.scopedGp = (S.scopedGp && typeof S.scopedGp === "object" && !Array.isArray(S.scopedGp))
           ? Object.fromEntries(Object.entries(S.scopedGp).map(([k, v]) => [k, Array.isArray(v) ? v.filter(Boolean) : []]))

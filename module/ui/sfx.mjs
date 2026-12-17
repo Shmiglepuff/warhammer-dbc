@@ -55,7 +55,7 @@ function vol() {
 function activeTheme() {
   try {
     const t = game.settings.get(NS, "uiTheme");
-    return (t === "chaos" || t === "night" || t === "aeldari" || t === "drukhari" || t === "haemonculi") ? t : "imperium";
+    return (t === "chaos" || t === "night" || t === "aeldari" || t === "drukhari" || t === "haemonculi" || t === "harlequin") ? t : "imperium";
   } catch (e) { return "imperium"; }
 }
 
@@ -627,6 +627,52 @@ const SOUNDS = {
     modalStrike(a, d, { t: 0.04, base: 369.99, ratios: [1, 1.5, 2.24, 3.18], amps: [0.58, 0.34, 0.20, 0.10], decays: [0.54, 0.38, 0.24, 0.14], gain: 0.16 });
   },
 
+  // ── АРЛЕКИНЫ · МАСКА ЦЕГОРАХА (фарфоровый перезвон, шёлк занавеса, хрустальная арфа Домино-поля) ──
+
+  "click-harlequin": (a, nomGain) => {
+    const d = makeOut(a, nomGain, { room: 0.24 });
+    const k = jit(1, 0.022);
+    noiseBurst(a, d, { buf: "white", dur: 0.014, attack: 0.003, type: "bandpass", f0: 4400 * k, f1: 2900 * k, q: 2.6, gain: 0.13 });
+    modalStrike(a, d, { base: 1046.5 * k, ratios: [1, 1.5, 1.875, 2.5], amps: [0.52, 0.32, 0.20, 0.10], decays: [0.058, 0.042, 0.028, 0.018], gain: 0.15 });
+  },
+
+  "tab-harlequin": (a, nomGain) => {
+    const d = makeOut(a, nomGain, { room: 0.28, hall: 0.10 });
+    const k = jit(1, 0.02);
+    noiseBurst(a, d, { buf: "pink", t: 0, dur: 0.036, attack: 0.004, type: "bandpass", f0: 2600 * k, f1: 4800 * k, q: 2.2, gain: 0.10, pan: -0.15 });
+    modalStrike(a, d, { t: 0, base: 783.99 * k, ratios: [1, 1.5, 2.0], amps: [0.46, 0.28, 0.14], decays: [0.068, 0.046, 0.026], gain: 0.14 });
+    modalStrike(a, d, { t: 0.030, base: 1174.66 * k, ratios: [1, 1.5, 2.5], amps: [0.50, 0.30, 0.14], decays: [0.092, 0.060, 0.036], gain: 0.15 });
+  },
+
+  "open-harlequin": (a, nomGain) => {
+    const d = makeOut(a, nomGain, { room: 0.34, hall: 0.28 });
+    const k = jit(1, 0.018);
+    noiseBurst(a, d, { buf: "pink", t: 0, dur: 0.24, attack: 0.05, type: "bandpass", f0: 1800 * k, f1: 4600 * k, q: 2.2, gain: 0.09 });
+    modalStrike(a, d, { t: 0.008, base: 587.33 * k, ratios: [1, 1.5, 2.0, 3.0], amps: [0.50, 0.34, 0.20, 0.09], decays: [0.28, 0.20, 0.14, 0.08], gain: 0.14, attack: 0.01 });
+    modalStrike(a, d, { t: 0.048, base: 880.0 * k, ratios: [1, 1.5, 2.25], amps: [0.48, 0.30, 0.14], decays: [0.34, 0.24, 0.14], gain: 0.14, attack: 0.01 });
+  },
+
+  "pause-harlequin": (a, nomGain) => {
+    const d = makeOut(a, nomGain, { room: 0.32, hall: 0.74 });
+    thump(a, d, { t: 0, f0: 118, f1: 42, dur: 0.24, gain: 0.34, attack: 0.01 });
+    modalStrike(a, d, {
+      t: 0.01, base: 261.63,
+      ratios: [1, 1.5, 1.875, 2.25, 3.0, 4.0],
+      amps:   [0.78, 0.54, 0.36, 0.26, 0.16, 0.09],
+      decays: [2.05, 1.65, 1.25, 0.95, 0.65, 0.38],
+      gain: 0.21, attack: 0.015
+    });
+    modalStrike(a, d, { t: 0.11, base: 783.99, ratios: [1, 1.5, 2.5], amps: [0.44, 0.26, 0.14], decays: [1.15, 0.80, 0.45], gain: 0.13, attack: 0.012 });
+    noiseBurst(a, d, { buf: "pink", t: 0.04, dur: 1.5, attack: 0.25, type: "bandpass", f0: 3600, f1: 1400, q: 4.2, gain: 0.065 });
+  },
+
+  "unpause-harlequin": (a, nomGain) => {
+    const d = makeOut(a, nomGain, { room: 0.30, hall: 0.40 });
+    modalStrike(a, d, { t: 0, base: 523.25, ratios: [1, 1.5, 2.0, 3.0], amps: [0.56, 0.38, 0.24, 0.10], decays: [0.55, 0.40, 0.28, 0.16], gain: 0.17, attack: 0.008 });
+    modalStrike(a, d, { t: 0.045, base: 659.25, ratios: [1, 1.5, 2.0], amps: [0.52, 0.32, 0.16], decays: [0.50, 0.36, 0.22], gain: 0.16, attack: 0.008 });
+    modalStrike(a, d, { t: 0.090, base: 987.77, ratios: [1, 1.5, 2.5], amps: [0.54, 0.34, 0.14], decays: [0.58, 0.40, 0.24], gain: 0.15, attack: 0.008 });
+  },
+
   "unpause": (a, nomGain) => {
     const fn = SOUNDS[`unpause-${activeTheme()}`] || SOUNDS["unpause-imperium"];
     fn(a, nomGain);
@@ -669,7 +715,12 @@ export const SFX_LEVEL_TRIM = Object.freeze({
   "tab-haemonculi":     0.78,
   "open-haemonculi":    1.04,
   "pause-haemonculi":   0.36,
-  "unpause-haemonculi": 0.64
+  "unpause-haemonculi": 0.64,
+  "click-harlequin":    0.72,
+  "tab-harlequin":      0.76,
+  "open-harlequin":     1.02,
+  "pause-harlequin":    0.38,
+  "unpause-harlequin":  0.64
 });
 
 /** Сыграть звук темы по имени (тихо пропускается при громкости 0 или без WebAudio). */

@@ -244,6 +244,14 @@ export const ITEM_SKINS = Object.freeze([
     swatch: "#dc2a4d"
   },
   {
+    key: "harlequin",
+    group: "faction",
+    label: "Арлекины · Маска Цегораха",
+    shortLabel: "Арлекины",
+    icon: "fa-masks-theater",
+    swatch: "#f03878"
+  },
+  {
     key: "mechanicus",
     group: "faction",
     label: "Адептус Механикус",
@@ -294,8 +302,9 @@ function matchFactionText(text) {
   if (/гварди[яиюе]\s+ворон|raven\s*guard|деливеранс|deliverance|коракс|corax/.test(s)) return "ravenguard";
   if (/альфа[-\s]?легион|alpha\s*legion|альфари|alpharius|омегон|omegon/.test(s)) return "alphalegion";
   if (/гемункул|ковен\s+плоти|haemoncul|wrack|гротеск|талос|кронос/.test(s)) return "haemonculi";
+  if (/арлекин|цегорах|солитер|теневидец|шут\s+смерти|трупп|harlequin|cegorach|solitaire|shadowseer|death\s*jester|troupe|masque/.test(s)) return "harlequin";
   if (/друкхар|коммор|кабал|сслит|drukhari|commorragh|kabal|sslyth|dark\s*eldar/.test(s)) return "drukhari";
-  if (/аэльдар|эльдар|азуриан|иннари|арлекин|экзодит|aeldari|eldar|asuryan|ynnari|harlequin|exodite|craftworld/.test(s)) return "aeldari";
+  if (/аэльдар|эльдар|азуриан|иннари|экзодит|aeldari|eldar|asuryan|ynnari|exodite|craftworld/.test(s)) return "aeldari";
   if (/механикус|адмех|скитар|техножр|марс|mechanicus|admech|skitarii|forge\s*world/.test(s)) return "mechanicus";
   if (/гварди[яи]\s+смерт|death\s*guard|чумн|plague/.test(s)) return "nurgle";
   if (/тысяч[аи]\s+сынов|thousand\s*sons|тзинчит/.test(s)) return "tzeentch";
@@ -355,6 +364,7 @@ export function resolveActorItemSkin(actor) {
 
       // Аэльдари (Азуриане, Иннари, Арлекины, Экзодиты; Полуэльдар-еретик получает скин Хаоса).
       if (AELDARI_SET.has(race)) {
+        if (race === "harlequin") return "harlequin";
         if (race === "halfEldar" && alignment === "heretic") return patron || "undivided";
         return "aeldari";
       }

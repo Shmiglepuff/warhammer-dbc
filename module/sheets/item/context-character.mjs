@@ -4,6 +4,7 @@
 import { DRUG_CATEGORIES, DRUG_DELIVERY, DRUG_CHAR_KEYS,
          GEAR_CATEGORIES, TOOL_CATEGORIES,
          RIG_COMFORT, RIG_SLOT_SIZES }           from "../../constants/items.mjs";
+import { resolveRigProfile, RIG_COMFORT_LABEL }  from "../../constants/rig.mjs";
 import { implantMech, formatImplantAutoChips, resolveActorFrameState } from "../../constants/implant-mechanics.mjs";
 import { DISEASE_GODS, DISEASE_TYPES, BLOOM_STRAINS } from "../../constants/disease-meta.mjs";
 import { SKILLS_DEF, GROUP_SKILLS_DEF }          from "../../constants/skills.mjs";
@@ -202,12 +203,19 @@ export function applyCharacterContext(item, context, addons = {}) {
 
     if (item.type === "gear") {
       if (!sys.gearCategory) sys.gearCategory = "misc";
-      if (!sys.rig) sys.rig = { comfort: "normal", backSlot: false, slots: [], magLocks: [] };
+      if (!sys.rig) sys.rig = { comfort: "normal", backSlot: false, variant: "", slots: [], magLocks: [] };
       if (!Array.isArray(sys.rig.slots))    sys.rig.slots = [];
       if (!Array.isArray(sys.rig.magLocks)) sys.rig.magLocks = [];
       context.gearCategories = GEAR_CATEGORIES;
       context.rigComfort     = RIG_COMFORT;
       context.rigSlotSizes   = RIG_SLOT_SIZES;
+      if (sys.isRig) {
+        const prof = resolveRigProfile(item, item.parent || null);
+        context.effectiveRig = {
+          ...prof,
+          comfortLabel: RIG_COMFORT_LABEL[prof.comfort] || prof.comfort
+        };
+      }
     } else {
       if (!sys.toolCategory) sys.toolCategory = "general";
       context.toolCategories = TOOL_CATEGORIES;

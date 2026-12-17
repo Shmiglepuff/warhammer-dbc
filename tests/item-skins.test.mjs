@@ -110,10 +110,10 @@ function makeMockActor({ type = "character", name = "Owner", system = {}, items 
   };
 }
 
-test("ITEM_SKINS catalog covers all 24 alignment, chaos god, legion, and faction skins cleanly", () => {
-  assert.equal(ITEM_SKINS.length, 24);
+test("ITEM_SKINS catalog covers all 25 alignment, chaos god, legion, and faction skins cleanly", () => {
+  assert.equal(ITEM_SKINS.length, 25);
   const keys = ITEM_SKINS.map(s => s.key);
-  assert.equal(new Set(keys).size, 24);
+  assert.equal(new Set(keys).size, 25);
   assert.equal(Object.keys(LEGION_ITEM_SKIN_MAP).length, 18);
   for (const s of ITEM_SKINS) {
     assert.equal(ITEM_SKINS_MAP[s.key], s);
@@ -161,10 +161,11 @@ test("resolveActorItemSkin resolves character alignment, patron god, Night Lords
     system: { alignment: "heretic", patronGod: "khorne", geneSeed: { legion: "VIII" } }
   })), "khorne");
 
-  // Aeldari & Drukhari
-  for (const r of ["azuriane", "ynnari", "harlequin", "exodite", "halfEldar"]) {
+  // Aeldari, Harlequins & Drukhari
+  for (const r of ["azuriane", "ynnari", "exodite", "halfEldar"]) {
     assert.equal(resolveActorItemSkin(makeMockActor({ system: { race: r, alignment: "loyalist" } })), "aeldari");
   }
+  assert.equal(resolveActorItemSkin(makeMockActor({ system: { race: "harlequin", alignment: "loyalist" } })), "harlequin");
   assert.equal(resolveActorItemSkin(makeMockActor({ system: { race: "halfEldar", alignment: "heretic", patronGod: "slaanesh" } })), "slaanesh");
   assert.equal(resolveActorItemSkin(makeMockActor({ system: { race: "drukhari" } })), "drukhari");
   assert.equal(resolveActorItemSkin(makeMockActor({ system: { race: "sslyth" } })), "drukhari");
@@ -244,11 +245,11 @@ test("resolveItemSkin respects GM override flag, system override, and auto fallb
   assert.equal(badRes.isCustom, false);
 });
 
-test("buildItemSkinGroups structures all 24 options across 4 groups and marks selected entry", () => {
+test("buildItemSkinGroups structures all 25 options across 4 groups and marks selected entry", () => {
   const groups = buildItemSkinGroups("aeldari");
   assert.equal(groups.length, 4);
   const all = groups.flatMap(g => g.options);
-  assert.equal(all.length, 24);
+  assert.equal(all.length, 25);
   assert.deepEqual(all.filter(o => o.selected).map(o => o.key), ["aeldari"]);
 });
 

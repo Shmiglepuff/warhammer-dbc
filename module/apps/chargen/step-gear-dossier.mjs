@@ -14,7 +14,11 @@ import {
   SPLICE_ADAPTATION_BY_KEY, SPLICE_UNNATURAL_META, computeSpliceSummary, spliceResolvedTraits
 } from "../../constants/splice-adaptations.mjs";
 import { packDocs } from "../../helpers/pack-cache.mjs";
-import { creationGearDocAllowed, effectiveGearRarity } from "../../sheets/character/creation.mjs";
+import {
+  creationGearDocAllowed, effectiveGearRarity,
+  GEAR_MOD_EXCHANGE_COUNT, GEAR_MOD_EXCHANGE_MAX_RARITY, GEAR_MOD_EXCHANGE_PACKS,
+  isExchangeableStartingGear, sanitizeGearExchanges, totalGearExchangedCount
+} from "../../sheets/character/creation.mjs";
 import { gearNameRu } from "../../constants/gear-localization.mjs";
 import { aspirationDesc } from "../../constants/aspirations.mjs";
 import { isDivinationsEnabled } from "../../helpers/houserules.mjs";
@@ -74,6 +78,7 @@ export class CharGenGearDossierMixin {
     this._gearPlan = null;
     this.S.gearPicks = [];
     this.S.gearRefs = {};
+    this.S.gearExchanges = {};
     this._invalidateTraining();
   }
   async _prepareGear() {
@@ -84,7 +89,7 @@ export class CharGenGearDossierMixin {
       this._gearOptionCache = new Map();
     } else if (signature !== this._gearSignatureValue) {
       this._gearSignatureValue = signature;
-      S.gearPicks = []; S.gearRefs = {};
+      S.gearPicks = []; S.gearRefs = {}; S.gearExchanges = {};
       this._gearOptionCache = new Map();
     }
     this._gearOptionCache ||= new Map();
@@ -96,6 +101,7 @@ export class CharGenGearDossierMixin {
       plan = this.sheet._buildCreationGearPlan({ ...base, picks });
     }
     this._gearPlan = plan;
+    S.gearExchanges = sanitizeGearExchanges(S.gearExchanges, plan);
     this._gearOptions = new Map();
     for (const req of plan.requests) {
       const key = `${signature}|${req.index}|${req.label}|${req.kind}|${req.qty}`;
@@ -105,7 +111,9 @@ export class CharGenGearDossierMixin {
       const options = this._gearOptionCache.get(key);
       this._gearOptions.set(req.index, options);
       const allowed = new Set(options.map(option => option.value));
-      S.gearRefs[req.index] = (S.gearRefs[req.index] || []).filter(ref => allowed.has(ref)).slice(0, req.qty);
+      const exN = Number(S.gearExchanges[req.index]) || 0;
+      const effQty = Math.max(0, req.qty - exN);
+      S.gearRefs[req.index] = (S.gearRefs[req.index] || []).filter(ref => allowed.has(ref)).slice(0, effQty);
     }
     for (const key of Object.keys(S.gearRefs)) {
       if (!plan.requests.some(req => String(req.index) === key)) delete S.gearRefs[key];
@@ -196,7 +204,7 @@ export class CharGenGearDossierMixin {
     const reqKind = kind === "implants" ? "implant"
       : kind === "armor" ? "armor"
       : kind === "weapon-mods" ? "weaponMod"
-      : kind === "armor-mods" ? "armorMod"
+      : (kind === "armor-mods" || kind === "armour-systems") ? "armorMod"
       : "gear";
     const docs = await packDocs(`warhammer-dbc.${kind}`);
     const opts = [];
@@ -243,13 +251,24 @@ export class CharGenGearDossierMixin {
   }
   _upgradePools() {
     const S = this.S, bundle = this._aeldariBundle?.(), pools = [];
+    const exCount = totalGearExchangedCount(S.gearExchanges);
+    if (exCount > 0) {
+      const modCap = exCount * GEAR_MOD_EXCHANGE_COUNT;
+      pools.push({
+        id: "gear_exchange",
+        maxSlots: modCap,
+        maxRarity: GEAR_MOD_EXCHANGE_MAX_RARITY,
+        kinds: [...GEAR_MOD_EXCHANGE_PACKS],
+        label: `Обмен снаряжения (${exCount} шт. → ${modCap} мод. ≤ R${GEAR_MOD_EXCHANGE_MAX_RARITY})`
+      });
+    }
     const tbSlots = truebornUpgradeSlots(S.subKey);
     if (tbSlots > 0) {
       pools.push({ id: "trueborn", maxSlots: tbSlots, maxRarity: 2, kinds: ["weapon-mods", "armor-mods"], label: "Истиннорождённый (6 модификаций ≤ R2)" });
     }
     if (S.archKey === "aelEshairr") {
       const hasLasgun = !this._gearPlan?.resolved?.length
-        || this._gearPlan.resolved.some(r => /eldar\s+lasgun|эльдарский\s+лазган/i.test(String(r)));
+        || this._gearPlan.resolved.some((r, idx) => !S.gearExchanges?.[idx] && /eldar\s+lasgun|эльдарский\s+лазган/i.test(String(r)));
       if (hasLasgun) {
         pools.push({ id: "ranger_lasgun", maxSlots: 2, maxRarity: 2, kinds: ["weapon-mods"], targetHint: "Eldar Lasgun (Best.Q)", label: "Эшайрр (2 мода для Eldar Lasgun ≤ R2)" });
       }
@@ -262,13 +281,28 @@ export class CharGenGearDossierMixin {
   _startingGearTargets(pool) {
     if (pool?.targetHint) return [pool.targetHint];
     const plan = this._gearPlan;
+    const exMap = this.S.gearExchanges || {};
     const reqIdx = new Set((plan?.requests || []).map(r => r.index));
-    const fixed = (plan?.resolved || []).filter((_, i) => !reqIdx.has(i));
+    const fixed = (plan?.resolved || []).filter((_, i) => !reqIdx.has(i) && !(Number(exMap[i]) > 0));
     const chosen = (plan?.requests || []).flatMap(r =>
       (this.S.gearRefs[r.index] || []).map(ref => (this._gearOptions?.get(r.index) || []).find(o => o.value === ref)?.name).filter(Boolean)
     );
-    const out = [...new Set([...fixed, ...chosen].map(s => String(s || "").trim()).filter(Boolean))];
-    return out.length ? out : ["Стартовое снаряжение"];
+    const gpTargets = [
+      ...(this.S.gp || []),
+      ...Object.values(this.S.scopedGp || {}).flat()
+    ]
+      .filter(c => {
+        const pk = String(c?.ref || "").split("|")[0];
+        return pk === "weapons" || pk === "armor" || pk === "implants";
+      })
+      .map(c => c.name);
+    const out = [...new Set([...fixed, ...chosen, ...gpTargets].map(s => String(s || "").trim()).filter(Boolean))];
+    out.push("__none__");
+    return out;
+  }
+  _upgradeTargetLabel(t) {
+    if (!t || t === "__none__") return "Без установки (в инвентарь)";
+    return capFirst(ruGearString(t));
   }
   _upgradesOverspent() {
     const pools = this._upgradePools();
@@ -312,21 +346,29 @@ export class CharGenGearDossierMixin {
     const poolTabs = pools.length > 1
       ? `<div class="cg-gp-tabs">${pools.map(p => `<button type="button" class="cg-gp-tab ${p.id === pool.id ? "on" : ""}" data-upg-pool="${p.id}">${esc(p.label)}</button>`).join("")}</div>`
       : "";
-    const kindMeta = { "weapon-mods": ["Мод. оружия", "fa-crosshairs"], "armor-mods": ["Мод. брони", "fa-shield"] };
+    const kindMeta = {
+      "weapon-mods": ["Мод. оружия", "fa-crosshairs"],
+      "armor-mods": ["Мод. брони", "fa-shield"],
+      "armour-systems": ["Системы брони", "fa-microchip"]
+    };
     const kindTabs = pool.kinds.map(k => `<button type="button" class="cg-gp-tab ${k === S.gearUpgradeKind ? "on" : ""}" data-upg-kind="${k}"><i class="fa-solid ${kindMeta[k]?.[1] || "fa-wrench"}"></i>${kindMeta[k]?.[0] || k}</button>`).join("");
     const q = (S.gearUpgradeSearch || "").trim().toLocaleLowerCase("ru");
     const opts = (this._upgOptions || []).filter(o => !q || o.search.includes(q));
     const list = opts.slice(0, 120).map(o => `<button type="button" class="cg-gp-opt" data-upg-add="${esc(o.value)}" ${chosen.length >= pool.maxSlots ? "disabled" : ""}>
       <img src="${esc(o.img || "icons/svg/item-bag.svg")}" alt="" loading="lazy"/><span>${esc(o.name)}</span><em class="r${Math.max(0, o.rarity)}">R ${o.rarity}</em><i class="fa-solid fa-plus"></i></button>`).join("");
-    const cart = chosen.map(u => `<li><img src="${esc(u.img || "icons/svg/item-bag.svg")}" alt=""/><span><b>${esc(u.name)}</b><small>Для: ${esc(u.target || "стартового снаряжения")} · R ${u.rarity}</small></span><span></span><button type="button" class="cg-raw cg-gp-del" data-upg-del="${u.idx}" data-tooltip="Убрать"><i class="fa-solid fa-xmark"></i></button></li>`).join("");
-    return `<section class="cg-sec cg-gp ${over ? "over" : ""}"><h4><i class="fa-solid fa-wrench"></i>Бесплатные улучшения стартового снаряжения
+    const cart = chosen.map(u => `<li><img src="${esc(u.img || "icons/svg/item-bag.svg")}" alt=""/><span><b>${esc(u.name)}</b><small>${u.target && u.target !== "__none__" ? `Для: ${esc(this._upgradeTargetLabel(u.target))}` : "В инвентарь"} · R ${u.rarity}</small></span><span></span><button type="button" class="cg-raw cg-gp-del" data-upg-del="${u.idx}" data-tooltip="Убрать"><i class="fa-solid fa-xmark"></i></button></li>`).join("");
+    const titleText = pool.id === "gear_exchange"
+      ? "Обмен снаряжения на модификации (корбук, стр. 23)"
+      : "Бесплатные улучшения стартового снаряжения";
+    return `<section class="cg-sec cg-gp ${over ? "over" : ""}"><h4><i class="fa-solid fa-wrench"></i>${titleText}
         <span class="cg-gp-meter"><b>${chosen.length}</b> / ${pool.maxSlots}</span></h4>
       ${poolTabs}
-      <div class="cg-upg-target-row"><span>Цель улучшения:</span><select data-upg-target>${targets.map(t => `<option value="${esc(t)}" ${S.gearUpgradeTarget === t ? "selected" : ""}>${esc(capFirst(ruGearString(t)))}</option>`).join("")}</select></div>
+      <div class="cg-upg-target-row"><span>Цель установки:</span><select data-upg-target>${targets.map(t => `<option value="${esc(t)}" ${S.gearUpgradeTarget === t ? "selected" : ""}>${esc(this._upgradeTargetLabel(t))}</option>`).join("")}</select></div>
       <div class="cg-gp-grid"><div class="cg-gp-shop"><div class="cg-gp-tabs">${kindTabs}</div>
         <label class="cg-gear-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" data-upg-search value="${esc(S.gearUpgradeSearch || "")}" placeholder="Поиск модификации до R${pool.maxRarity}…" autocomplete="off"/></label>
         <div class="cg-gp-list">${list || `<div class="cg-empty"><i class="fa-solid fa-lock"></i>Нет подходящих модификаций до R${pool.maxRarity}.</div>`}</div></div>
-        <div class="cg-gp-cart"><h5>Выбрано <em>${chosen.length} / ${pool.maxSlots}</em></h5>${cart ? `<ul>${cart}</ul>` : `<p class="cg-hint">Выберите модификацию слева (до R${pool.maxRarity}) — она установится на выбранный стартовый предмет.</p>`}</div></div></section>`;
+        <div class="cg-gp-cart"><h5>Выбрано <em>${chosen.length} / ${pool.maxSlots}</em></h5>${cart ? `<ul>${cart}</ul>` : `<p class="cg-hint">Выберите модификацию слева (до R${pool.maxRarity}) — она установится на выбранный предмет или ляжет в инвентарь.</p>`}
+          ${over ? `<p class="cg-gp-warn"><i class="fa-solid fa-triangle-exclamation"></i>Превышен лимит на ${chosen.length - pool.maxSlots}: уберите лишние модификации.</p>` : ""}</div></div></section>`;
   }
   _scopedGpPools() {
     const S = this.S, bundle = this._aeldariBundle?.();
@@ -472,7 +514,7 @@ export class CharGenGearDossierMixin {
           <div class="cg-gp-list">${list || `<div class="cg-empty"><i class="fa-solid fa-lock"></i>Ничего не найдено.</div>`}${more > 0 ? `<button type="button" class="cg-raw cg-gp-more" data-act="gp-all">Показать ещё ${more} — или уточните поиск</button>` : ""}</div></div>
         <div class="cg-gp-cart"><h5>Корзина <em>${S.gp.length}${wrackCost ? ` (+${wrackCost} ОС черта)` : ""}</em></h5>${cart ? `<ul>${cart}</ul>` : `<p class="cg-hint">Нажмите на предмет слева, чтобы добавить. Один предмет можно взять несколько раз.</p>`}
           ${over ? `<p class="cg-gp-warn"><i class="fa-solid fa-triangle-exclamation"></i>Превышено на ${spent - budget}: уберите предметы или понизьте качество.</p>` : ""}
-          <p class="cg-hint">Руническое, Наследия и Демоническое оружие (1/2/4 очка) и обмен стартовой экипировки на 3 модификации ≤R2 — по договорённости с ГМом на листе.</p></div></div></section>`;
+          <p class="cg-hint">Руническое, Наследия и Демоническое оружие (1/2/4 очка) — по договорённости с ГМом на листе. Стартовое снаряжение можно обменять на 3 модификации ≤R2 кнопкой ⇄ выше (корбук, стр. 23).</p></div></div></section>`;
   }
 
   _gearStep() {
@@ -486,11 +528,17 @@ export class CharGenGearDossierMixin {
       detailOption = this._gearDetailOption(selectedRefs[0]) || [...(this._gearOptions?.values?.() || [])][0]?.[0] || null;
       S.gearDetail = detailOption?.value || "";
     }
+    const exMap = S.gearExchanges || {};
+    const totalEx = totalGearExchangedCount(exMap);
     const choices = plan.choiceDefs.map((options, i) => `<label class="cg-gear-choice"><span><i class="fa-solid fa-code-branch"></i>Вариант снаряжения ${i + 1}</span><select data-gear-choice="${i}">${options.map(option => `<option value="${esc(option)}" ${S.gearPicks[i] === option ? "selected" : ""}>${esc(capFirst(ruGearString(option)))}</option>`).join("")}</select></label>`).join("");
     const requests = plan.requests.map((req, requestIndex) => {
       const options = this._gearOptions.get(req.index) || [], selected = S.gearRefs[req.index] || [];
-      const cards = options.map(option => {
-        const checked = selected.includes(option.value), disabled = !checked && selected.length >= req.qty;
+      const elig = isExchangeableStartingGear(req.label, req);
+      const exN = Math.max(0, Math.floor(Number(exMap[req.index]) || 0));
+      const effQty = Math.max(0, req.qty - exN);
+      const fullyExchanged = exN > 0 && effQty === 0;
+      const cards = fullyExchanged ? "" : options.map(option => {
+        const checked = selected.includes(option.value), disabled = !checked && selected.length >= effQty;
         return `<label class="cg-gear-option ${checked ? "on" : ""} ${disabled ? "limited" : ""} ${option.value === S.gearDetail ? "detail" : ""}" data-search="${esc(option.search)}" data-gear-detail="${esc(option.value)}">
           <input type="checkbox" data-gear-ref="${esc(option.value)}" data-req="${req.index}" ${checked ? "checked" : ""} ${disabled ? "disabled" : ""}/>
           <img src="${esc(option.img || "icons/svg/item-bag.svg")}" alt=""/><span class="cg-gear-option-text"><b>${esc(option.name)}</b><small>${esc(kindLabel[req.kind] || "Предмет")}</small></span><em>R ${option.rarity}</em><i class="fa-solid fa-check"></i></label>`;
@@ -498,28 +546,60 @@ export class CharGenGearDossierMixin {
       const tierSummary = req.tierQualities
         ? req.tierQualities.map(t => `до R${t.maxR} — ${(qualityLabel[t.quality] || t.quality).toLowerCase()}`).join(" или ")
         : req.qualities ? qualityMix(req.qualities, qualityLabel) : (qualityLabel[req.quality] || req.quality);
-      return `<details class="cg-gear-request" data-request="${req.index}" ${requestIndex === 0 || selected.length ? "open" : ""}>
-        <summary><span class="cg-gear-request-icon"><i class="fa-solid fa-box-archive"></i></span><span><b>${esc(ruGearString(req.label))}</b><small>${esc(kindLabel[req.kind] || "Свободный выбор")} · ${esc(tierSummary)}${!req.tierQualities && req.rarity != null ? ` · редкость не выше R ${req.rarity}` : ""}</small></span><em>${selected.length} / ${req.qty}</em></summary>
-        <div class="cg-gear-request-body"><label class="cg-gear-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" data-gear-search="${req.index}" value="${esc(S.gearSearch[req.index] || "")}" placeholder="Название на русском или английском…" autocomplete="off"/></label>
+      const exBar = elig.ok
+        ? (elig.maxQty > 1
+            ? `<div class="cg-gear-ex-bar ${exN > 0 ? "is-on" : ""}">
+                <span><i class="fa-solid fa-arrows-rotate"></i>Обмен на моды (≤R${GEAR_MOD_EXCHANGE_MAX_RARITY}):</span>
+                <div class="cg-gear-ex-step">
+                  <button type="button" class="cg-raw cg-gear-ex-btn" data-gear-ex-dec="${req.index}" ${exN <= 0 ? "disabled" : ""}>−</button>
+                  <b>${exN} / ${elig.maxQty}</b>
+                  <button type="button" class="cg-raw cg-gear-ex-btn" data-gear-ex-inc="${req.index}" ${exN >= elig.maxQty ? "disabled" : ""}>+</button>
+                </div>
+                ${exN > 0 ? `<em>→ +${exN * GEAR_MOD_EXCHANGE_COUNT} мод. ≤R${GEAR_MOD_EXCHANGE_MAX_RARITY}</em>` : `<small>1 шт. → ${GEAR_MOD_EXCHANGE_COUNT} мод. ≤R${GEAR_MOD_EXCHANGE_MAX_RARITY}</small>`}
+              </div>`
+            : `<div class="cg-gear-ex-bar ${exN > 0 ? "is-on" : ""}">
+                <span><i class="fa-solid fa-arrows-rotate"></i>${exN > 0 ? `Обменено на +${GEAR_MOD_EXCHANGE_COUNT} мод. ≤R${GEAR_MOD_EXCHANGE_MAX_RARITY}` : `Можно обменять на ${GEAR_MOD_EXCHANGE_COUNT} мод. ≤R${GEAR_MOD_EXCHANGE_MAX_RARITY}`}</span>
+                <button type="button" class="cg-raw cg-gear-ex-btn ${exN > 0 ? "on" : ""}" data-gear-ex-toggle="${req.index}">${exN > 0 ? "↩ Вернуть" : `⇄ На ${GEAR_MOD_EXCHANGE_COUNT} мод. ≤R${GEAR_MOD_EXCHANGE_MAX_RARITY}`}</button>
+              </div>`)
+        : "";
+      const summaryCounter = fullyExchanged
+        ? `⇄ +${exN * GEAR_MOD_EXCHANGE_COUNT} мод.`
+        : (exN > 0 ? `${selected.length} / ${effQty} · ⇄${exN}` : `${selected.length} / ${req.qty}`);
+      return `<details class="cg-gear-request ${fullyExchanged ? "is-exchanged" : ""}" data-request="${req.index}" ${(!fullyExchanged && (requestIndex === 0 || selected.length)) ? "open" : ""}>
+        <summary><span class="cg-gear-request-icon"><i class="fa-solid ${fullyExchanged ? "fa-arrows-rotate" : "fa-box-archive"}"></i></span><span><b>${esc(ruGearString(req.label))}</b><small>${esc(kindLabel[req.kind] || "Свободный выбор")} · ${esc(tierSummary)}${!req.tierQualities && req.rarity != null ? ` · редкость не выше R ${req.rarity}` : ""}${exN > 0 ? ` · обменено ${exN} → +${exN * GEAR_MOD_EXCHANGE_COUNT} мод.` : ""}</small></span><em>${summaryCounter}</em></summary>
+        <div class="cg-gear-request-body">${exBar}${fullyExchanged
+          ? `<p class="cg-hint">Этот слот полностью обменян на ${exN * GEAR_MOD_EXCHANGE_COUNT} модификации ≤R${GEAR_MOD_EXCHANGE_MAX_RARITY}. Выберите их в блоке «Обмен снаряжения на модификации» ниже.</p>`
+          : `<label class="cg-gear-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" data-gear-search="${req.index}" value="${esc(S.gearSearch[req.index] || "")}" placeholder="Название на русском или английском…" autocomplete="off"/></label>
           <div class="cg-gear-options">${cards || `<div class="cg-empty"><i class="fa-solid fa-lock"></i>Нет предметов, подходящих под тип, фракцию и редкость этого выбора.</div>`}</div>
-          <p class="cg-hint">Показано: ${options.length}. Можно выбрать до ${req.qty}; пустой слот не мешает завершить создание.${req.qualities ? " Качество раздаётся по порядку выбора: первые выбранные — лучшие." : ""}</p></div></details>`;
+          <p class="cg-hint">Показано: ${options.length}. Можно выбрать до ${effQty}; пустой слот не мешает завершить создание.${req.qualities ? " Качество раздаётся по порядку выбора: первые выбранные — лучшие." : ""}</p>`}</div></details>`;
     }).join("");
     const requestIndices = new Set(plan.requests.map(req => req.index));
-    const automatic = plan.resolved.filter((_, index) => !requestIndices.has(index));
+    const automaticEntries = plan.resolved
+      .map((text, index) => ({ text, index, exN: Number(exMap[index]) || 0, elig: isExchangeableStartingGear(text, null) }))
+      .filter(e => !requestIndices.has(e.index));
+    const automaticExchangeRows = automaticEntries.map(e => {
+      const lbl = capFirst(ruGearString(e.text));
+      const action = e.elig.ok
+        ? `<button type="button" class="cg-raw cg-gear-ex-btn ${e.exN > 0 ? "on" : ""}" data-gear-ex-toggle="${e.index}" data-tooltip="${e.exN > 0 ? "Отменить обмен и вернуть предмет в стартовый комплект" : `Отказаться от этого предмета взамен на ${GEAR_MOD_EXCHANGE_COUNT} модификации ≤R${GEAR_MOD_EXCHANGE_MAX_RARITY} (корбук, стр. 23)`}">${e.exN > 0 ? `↩ Вернуть (+${GEAR_MOD_EXCHANGE_COUNT} мод.)` : `⇄ На ${GEAR_MOD_EXCHANGE_COUNT} мод. ≤R${GEAR_MOD_EXCHANGE_MAX_RARITY}`}</button>`
+        : `<span class="cg-gear-ex-lock" data-tooltip="${esc(e.elig.reason)}"><i class="fa-solid fa-lock"></i></span>`;
+      return `<li class="cg-gear-ex-row ${e.exN > 0 ? "is-exchanged" : ""}"><i class="fa-solid ${e.exN > 0 ? "fa-arrows-rotate" : "fa-check"}"></i><span>${esc(lbl)}</span>${action}</li>`;
+    }).join("");
     const selectedItems = plan.requests.flatMap(req => (S.gearRefs[req.index] || []).map(ref => (this._gearOptions.get(req.index) || []).find(option => option.value === ref)?.name).filter(Boolean));
+    const keptAutoCount = automaticEntries.filter(e => !e.exN).length;
     return `<div class="cg-split cg-gear-layout"><div class="cg-col">
-      <div class="cg-gear-intro"><i class="fa-solid fa-shield-halved"></i><div><b>Арсенал персонажа</b><p>Выберите снаряжение здесь. Наведите курсор или нажмите на предмет — его правила появятся справа.</p></div></div>
+      <div class="cg-gear-intro"><i class="fa-solid fa-shield-halved"></i><div><b>Арсенал персонажа</b><p>Выберите снаряжение здесь. Любую подходящую позицию стартового комплекта можно обменять на ${GEAR_MOD_EXCHANGE_COUNT} модификации ≤R${GEAR_MOD_EXCHANGE_MAX_RARITY} (корбук, стр. 23).</p></div></div>
       ${choices ? `<section class="cg-sec"><h4><i class="fa-solid fa-list-check"></i>Обязательные альтернативы</h4><div class="cg-gear-choices">${choices}</div></section>` : ""}
-      ${requests ? `<section class="cg-sec"><h4><i class="fa-solid fa-boxes-stacked"></i>Свободный выбор <small>с поиском и изображениями</small></h4><div class="cg-gear-requests">${requests}</div></section>` : ""}
+      ${automaticEntries.length ? `<section class="cg-sec"><h4><i class="fa-solid fa-arrows-rotate"></i>Стартовый комплект <small>обмен на ${GEAR_MOD_EXCHANGE_COUNT} модификации ≤ R${GEAR_MOD_EXCHANGE_MAX_RARITY}${totalEx ? ` · обменено ${totalEx} → +${totalEx * GEAR_MOD_EXCHANGE_COUNT} мод.` : ""}</small></h4><ul class="cg-gear-ex-list">${automaticExchangeRows}</ul></section>` : ""}
+      ${requests ? `<section class="cg-sec"><h4><i class="fa-solid fa-boxes-stacked"></i>Свободный выбор <small>с поиском, изображениями и обменом</small></h4><div class="cg-gear-requests">${requests}</div></section>` : ""}
       ${this._upgradesSection()}
       ${this._scopedGpSection()}
       ${this._gpSection()}
       </div><aside class="cg-detail cg-gear-summary" data-scroll-key="gear-summary"><div class="cg-hero"><span class="cg-medal lg" style="--mc:#d9bd7a"><span class="ring"></span><i class="fa-solid fa-box-open"></i></span><div><h3>Комплект</h3><p>${esc(this.arch?.name || this.race?.label || "Персонаж")}</p></div></div>
       ${this._gearDetailPanel(detailOption)}
-      <div class="cg-kpis"><span><small>Строк выдачи</small><b>${plan.resolved.length}</b></span><span><small>Выбрано</small><b>${selectedItems.length}</b></span></div>
-      <h5>Автоматическая выдача <em>${automatic.length}</em></h5><ul class="cg-gear-list">${automatic.map(item => `<li><i class="fa-solid fa-check"></i><span>${esc(capFirst(ruGearString(item)))}</span></li>`).join("") || "<li><span>Нет фиксированных предметов</span></li>"}</ul>
+      <div class="cg-kpis"><span><small>В комплекте</small><b>${keptAutoCount + selectedItems.length}</b></span><span><small>Обмен → мод.</small><b>${totalEx ? `+${totalEx * GEAR_MOD_EXCHANGE_COUNT}` : "0"}</b></span></div>
+      <h5>Автоматическая выдача <em>${keptAutoCount}${totalEx ? ` / ${automaticEntries.length}` : ""}</em></h5><ul class="cg-gear-list">${automaticEntries.map(e => `<li class="${e.exN > 0 ? "exchanged" : ""}"><i class="fa-solid ${e.exN > 0 ? "fa-arrows-rotate" : "fa-check"}"></i><span>${esc(capFirst(ruGearString(e.text)))}${e.exN > 0 ? ` <em>⇄ +${GEAR_MOD_EXCHANGE_COUNT} мод.</em>` : ""}</span></li>`).join("") || "<li><span>Нет фиксированных предметов</span></li>"}</ul>
       ${selectedItems.length ? `<h5>Выбрано вручную <em>${selectedItems.length}</em></h5><ul class="cg-gear-list selected">${selectedItems.map(name => `<li><i class="fa-solid fa-plus"></i><span>${esc(name)}</span></li>`).join("")}</ul>` : ""}
-      <p class="cg-hint">Найденные предметы будут созданы и экипированы по правилам архетипа. Нераспознанные особые записи останутся в GM-отчёте.</p></aside></div>`;
+      <p class="cg-hint">Найденные предметы будут созданы и экипированы по правилам архетипа. Обменянные позиции не выдаются — вместо них создаются выбранные модификации.</p></aside></div>`;
   }
 
   // ── IX. Досье ────────────────────────────────────────────────────────────
@@ -666,7 +746,8 @@ export class CharGenGearDossierMixin {
         ${this._techGrant() ? `<h5>Техночудеса <em>${(S.techPicks || []).length} · ${this._techSpent()} / ${this._techGrant()} XP</em></h5>
           <div class="cg-traits">${(this._techOptions || []).filter(o => (S.techPicks || []).includes(o.id)).map(o => `<span class="cg-trait">${esc(o.name)}</span>`).join("") || `<span class="cg-hint">Не выбраны</span>`}</div>` : ""}
         <h5>Снаряжение <em>${(this._gearPlan?.resolved.length || 0) + Object.values(S.gearRefs).reduce((sum, refs) => sum + refs.length, 0) + (S.gearUpgrades?.length || 0) + Object.values(S.scopedGp || {}).reduce((s, a) => s + (a?.length || 0), 0)}</em></h5>
-        ${S.gearUpgrades?.length ? `<div class="cg-traits">${S.gearUpgrades.map(u => `<span class="cg-trait">${esc(u.name)} → ${esc(capFirst(ruGearString(u.target || "")))}</span>`).join("")}</div>` : ""}
+        ${totalGearExchangedCount(S.gearExchanges) ? `<div class="cg-traits">${Object.entries(S.gearExchanges || {}).filter(([, n]) => n > 0).map(([idx, n]) => `<span class="cg-trait">⇄ ${esc(capFirst(ruGearString(this._gearPlan?.resolved?.[Number(idx)] || "")))}${n > 1 ? ` ×${n}` : ""} → +${n * GEAR_MOD_EXCHANGE_COUNT} мод. ≤R${GEAR_MOD_EXCHANGE_MAX_RARITY}</span>`).join("")}</div>` : ""}
+        ${S.gearUpgrades?.length ? `<div class="cg-traits">${S.gearUpgrades.map(u => `<span class="cg-trait">${esc(u.name)} → ${esc(this._upgradeTargetLabel(u.target))}</span>`).join("")}</div>` : ""}
         ${Object.values(S.scopedGp || {}).flat().length ? `<div class="cg-traits">${Object.values(S.scopedGp || {}).flat().map(x => `<span class="cg-trait">${esc(x.name)}</span>`).join("")}</div>` : ""}
         <p class="cg-hint">Комплект и все ручные выборы зафиксированы на этапе «Снаряжение» и будут выданы без дополнительных окон.</p>
         <p class="cg-hint">Характеристики, раны и влияние заполняются только там, где на листе пусто; недостающие черты, таланты и навыки добавятся бесплатно. Повторный запуск безопасен.</p>

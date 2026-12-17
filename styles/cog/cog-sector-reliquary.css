@@ -364,6 +364,75 @@ html.wh-theme-haemonculi .wh-extr-menu.sx-menu {
   --sx-on-bg:       linear-gradient(180deg, rgba(220, 42, 77, 0.36) 0%, rgba(40, 12, 28, 0.94) 100%);
 }
 
+/* ── Арлекины · Маска Цегораха ── */
+html.wh-theme-harlequin #wh-sector,
+html.wh-theme-harlequin .warhammer-dbc.wh-sx-dlg,
+html.wh-theme-harlequin .wh-extr-menu.sx-menu {
+  --brass:          #e8c26a;
+  --brass-hi:       #faf3e6;
+  --brass-lo:       #6c5442;
+  --bone:           #fcf6ec;
+  --bone-dim:       #b8abd6;
+  --bone-faint:     #7a6d9c;
+  --blood:          #f03878;
+  --ink:            #06040f;
+
+  --sx-bg-0:        #070511;
+  --sx-bg-1:        #100922;
+  --sx-bg-2:        #1b1136;
+  --sx-well:        rgba(10, 6, 22, 0.93);
+  --sx-card-0:      rgba(26, 16, 52, 0.92);
+  --sx-card-1:      rgba(9, 6, 20, 0.96);
+  --sx-head-0:      rgba(32, 19, 62, 0.96);
+  --sx-head-1:      rgba(11, 7, 24, 0.98);
+  --sx-edge:        rgba(232, 194, 106, 0.50);
+  --sx-edge-soft:   rgba(240, 56, 120, 0.30);
+  --sx-edge-hi:     #faf3e6;
+  --sx-acc:         #f03878;
+  --sx-acc-hi:      #ff9ec4;
+  --sx-acc-dim:     rgba(240, 56, 120, 0.26);
+  --sx-acc-glow:    rgba(240, 56, 120, 0.42);
+  --sx-rim-glow:    rgba(62, 242, 232, 0.32);
+  --sx-ink-hi:      #fcf6ec;
+  --sx-ink:         #e8e2f2;
+  --sx-ink-dim:     #b8abd6;
+  --sx-ink-faint:   #7a6d9c;
+  --sx-danger:      #ff4274;
+  --sx-danger-bg:   rgba(240, 56, 120, 0.24);
+  --sx-ok:          #3ef2e8;
+  --sx-ok-bg:       rgba(62, 242, 232, 0.14);
+
+  --sx-void:        #04030b;
+  --sx-grid-ln:     rgba(232, 194, 106, 0.08);
+  --sx-astro-ring:  rgba(232, 194, 106, 0.16);
+  --sx-astro-dash:  rgba(62, 242, 232, 0.16);
+  --sx-astro-ray:   rgba(240, 56, 120, 0.07);
+  --sx-astro-tick:  rgba(232, 194, 106, 0.44);
+  --sx-astro-corn:  rgba(240, 56, 120, 0.66);
+  --sx-frame-ln:    rgba(232, 194, 106, 0.32);
+  --sx-grid-txt:    rgba(184, 171, 214, 0.58);
+  --sx-sec-ticks:   rgba(232, 194, 106, 0.50);
+  --sx-sec-inner:   #e8c26a;
+  --sx-sec-hair:    rgba(62, 242, 232, 0.52);
+  --sx-sec-sel:     #ff85b4;
+  --sx-route-st:    #f4ead6;
+  --sx-route-un:    #3ef2e8;
+  --sx-route-pe:    #ff4274;
+  --sx-route-uc:    #a699c4;
+  --sx-route-cor:   #c48aff;
+  --sx-sys-lbl:     #fcf6ec;
+  --sx-sys-key:     #74fff7;
+  --sx-ruler:       #ff9ec4;
+
+  --sx-void-tint:   rgba(24, 12, 52, 0.36);
+  --sx-vig-tint:    rgba(16, 8, 36, 0.32);
+
+  --sx-pri-fg:      #fcf6ec;
+  --sx-pri-bg:      linear-gradient(135deg, #c92567 0%, #521d7a 60%, #197a82 100%);
+  --sx-on-fg:       #fcf6ec;
+  --sx-on-bg:       linear-gradient(180deg, rgba(240, 56, 120, 0.34) 0%, rgba(28, 16, 56, 0.94) 100%);
+}
+
 /* ── Хаос · Кхорн (по умолчанию для Хаоса) ── */
 html.wh-theme-chaos #wh-sector,
 html.wh-theme-chaos .warhammer-dbc.wh-sx-dlg,

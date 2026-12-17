@@ -386,8 +386,8 @@ body:not(.wh-anim-full) .application.wh-cog.wh-cog > .window-content::before,
 html.wh-theme-chaos body:not(.wh-anim-full) .application.wh-cog.wh-cog .whc-led,
 html.wh-theme-chaos body:not(.wh-anim-full) .application.wh-cog.wh-cog .whc-seal-wax::after,
 html.wh-theme-chaos body:not(.wh-anim-full) .wh-cog .cg-frame::after,
-html:is(.wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) body:not(.wh-anim-full) .application.wh-cog.wh-cog > .window-content::before,
-html:is(.wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) body:not(.wh-anim-full) .wh-cog .cg-frame::after {
+html:is(.wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) body:not(.wh-anim-full) .application.wh-cog.wh-cog > .window-content::before,
+html:is(.wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) body:not(.wh-anim-full) .wh-cog .cg-frame::after {
   animation: none !important;
 }
 .wh-cog .sheet-body, .wh-cog .bcx-pane, .wh-cog .horde-body, .wh-cog .skills-advance-scroll, .wh-battle-hq .bhq-body {

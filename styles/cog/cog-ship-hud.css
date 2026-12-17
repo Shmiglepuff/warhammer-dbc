@@ -272,6 +272,23 @@ html.wh-theme-haemonculi .whx-bar.whx-ship.whs4 {
   --sh-def-bar: #dc2a4d;
   --sh-nav-bar: #cbbda8;
 }
+html.wh-theme-harlequin .whx-bar.whx-ship.whs4 {
+  --sh-shield: #3ef2e8;
+  --sh-shield-hi: #c8fffc;
+  --sh-shield-glow: rgba(62, 242, 232, 0.56);
+  --sh-arc-ok: #3ef2e8;
+  --sh-arc-ok-ink: #070511;
+  --sh-arc-part: #e8c26a;
+  --sh-arc-dead: #f03878;
+  --sh-grid: rgba(232, 194, 106, 0.24);
+  --sh-holo-bg: radial-gradient(circle at 50% 42%, #241348 0%, #0d0820 74%, #05030d 100%);
+  --sh-fire: #f03878;
+  --sh-lance: #fcf6ec;
+  --sh-torp: #ff7aa8;
+  --sh-nova: #3ef2e8;
+  --sh-def-bar: #3ef2e8;
+  --sh-nav-bar: #e8c26a;
+}
 
 /* Режимы экрана и выбираемые схемы подсветки текста (только тема Империум) */
 html.wh-theme-imperium.wh-mode-amber .whx-bar.whx-ship.whs4,
@@ -656,6 +673,13 @@ html.wh-theme-drukhari .whs4 .whs-wing.is-right { left: 61.0%; }
 html.wh-theme-drukhari .whs4 .whs-pedestal { top: 64.8%; height: 8.8%; }
 html.wh-theme-drukhari .whs4 .whs-shields-arc { top: 59.8%; }
 html.wh-theme-drukhari .whs4 .whs-orb-name { top: 52.8%; }
+
+html.wh-theme-harlequin .whs4 .whs-wing { top: 27.6%; width: 25.8%; height: 32.8%; padding: 3px 5px; }
+html.wh-theme-harlequin .whs4 .whs-wing.is-left  { left: 14.8%; }
+html.wh-theme-harlequin .whs4 .whs-wing.is-right { left: 59.4%; }
+html.wh-theme-harlequin .whs4 .whs-pedestal { top: 70.6%; height: 9.2%; }
+html.wh-theme-harlequin .whs4 .whs-shields-arc { top: 65.2%; }
+html.wh-theme-harlequin .whs4 .whs-orb-name { top: 56.8%; }
 
 /* Заголовок левого крыла (Орудийные палубы) */
 .whs-wing-h {

@@ -21,8 +21,11 @@ html.wh-theme-drukhari :where(.app.window-app, .application):not(:where(.warhamm
 html.wh-theme-haemonculi :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header::before {
   -webkit-mask-image: url("../../assets/themes/sigil-haemonculi.png"); mask-image: url("../../assets/themes/sigil-haemonculi.png");
 }
-html:where(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header::before { flex: 0 0 22px; width: 22px; height: 20px; }
-html:where(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) :where(.application.wh-cog.wh-cog) > .window-header::before { width: 24px; height: 22px; left: 18px; }
+html.wh-theme-harlequin :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header::before {
+  -webkit-mask-image: url("../../assets/themes/sigil-harlequin.png"); mask-image: url("../../assets/themes/sigil-harlequin.png");
+}
+html:where(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header::before { flex: 0 0 22px; width: 22px; height: 20px; }
+html:where(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) :where(.application.wh-cog.wh-cog) > .window-header::before { width: 24px; height: 22px; left: 18px; }
 
 /* ── Скверна: резервная шапка для окон вне Реликвария ─────────── */
 html.wh-theme-chaos :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header {
@@ -75,6 +78,15 @@ html.wh-theme-haemonculi :where(.app.window-app, .application):not(:where(.warha
 html.wh-theme-haemonculi :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header::before { background: #dc2a4d; filter: drop-shadow(0 0 4px rgba(220, 42, 77, 0.72)); }
 html.wh-theme-haemonculi :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header .window-title { color: #f5ede4; text-shadow: 0 0 10px rgba(220, 42, 77, 0.45), 0 1px 0 #000; letter-spacing: 0.09em; }
 html.wh-theme-haemonculi :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header :where(.header-control, .header-button) { color: #cbbda8; }
+
+html.wh-theme-harlequin :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header {
+  background: linear-gradient(90deg, rgba(240, 56, 120, 0.16), transparent 46%, rgba(62, 242, 232, 0.12)), linear-gradient(180deg, #211440 0%, #110a24 52%, #070511 100%);
+  box-shadow: inset 0 1px 0 rgba(250, 243, 230, 0.28), inset 0 -2px 0 rgba(232, 194, 106, 0.66), 0 2px 8px rgba(0, 0, 0, 0.80);
+  color: #fcf6ec;
+}
+html.wh-theme-harlequin :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header::before { background: linear-gradient(180deg, #faf3e6 0%, #f03878 58%, #3ef2e8 100%); filter: drop-shadow(0 0 4px rgba(240, 56, 120, 0.72)); }
+html.wh-theme-harlequin :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header .window-title { color: #fcf6ec; text-shadow: 0 0 10px rgba(240, 56, 120, 0.44), 0 0 6px rgba(62, 242, 232, 0.28), 0 1px 0 #000; letter-spacing: 0.09em; }
+html.wh-theme-harlequin :where(.app.window-app, .application):not(:where(.warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg)) > .window-header :where(.header-control, .header-button) { color: #e8c26a; }
 
 /* ═══════════════════════ ЭКРАН ПАУЗЫ ═══════════════════════ */
 #pause { animation: none !important; transform: none !important; background: none !important; box-shadow: none !important; }
@@ -245,6 +257,28 @@ html.wh-theme-haemonculi #pause .whp-text { color: #f5ede4; }
 html.wh-theme-haemonculi #pause .whp-text b { text-shadow: 0 0 22px rgba(220, 42, 77, 0.64), 0 2px 10px rgba(0, 0, 0, 0.94), 0 0 2px #000; animation: whpBreath 4.2s ease-in-out infinite; }
 html.wh-theme-haemonculi #pause .whp-text em, html.wh-theme-haemonculi #pause .whp-text small { color: #b8a3ac; }
 
+/* ── Арлекины: «Занавес замер» (призма Домино-поля, кольца сцены и Маска Цегораха) ── */
+html.wh-theme-harlequin #pause .whp-veil {
+  background:
+    radial-gradient(ellipse 48% 42% at 36% 42%, rgba(240, 56, 120, 0.16), transparent 65%),
+    radial-gradient(ellipse 48% 42% at 64% 46%, rgba(62, 242, 232, 0.14), transparent 65%),
+    radial-gradient(ellipse 64% 56% at 50% 50%, rgba(20, 11, 44, 0.56) 0%, rgba(7, 5, 17, 0.84) 58%, rgba(3, 2, 8, 0.95) 100%);
+}
+html.wh-theme-harlequin #pause .whp-ring { display: block; left: 50%; border-radius: 50%; }
+html.wh-theme-harlequin #pause .whp-ring1 { top: -8px; width: 422px; height: 422px; margin-left: -211px; border: 1px dashed rgba(232, 194, 106, 0.44); animation: whpSpin 44s linear infinite; }
+html.wh-theme-harlequin #pause .whp-ring2 { top: 32px; width: 342px; height: 342px; margin-left: -171px; border: 2px solid rgba(232, 194, 106, 0.14); border-top-color: rgba(240, 56, 120, 0.88); border-bottom-color: rgba(62, 242, 232, 0.84); animation: whpSpinBack 10s linear infinite; }
+html.wh-theme-harlequin #pause .whp-fog { display: block; left: 0; bottom: calc(200px - 50vh); width: 200%; height: 220px; background: radial-gradient(40% 70% at 28% 100%, rgba(240, 56, 120, 0.18), transparent 70%), radial-gradient(38% 66% at 72% 100%, rgba(62, 242, 232, 0.16), transparent 70%); animation: whpFog 18s linear infinite alternate; }
+html.wh-theme-harlequin #pause .whp-sigil { left: 50%; top: 14px; width: 230px; height: 230px; margin-left: -115px; background: linear-gradient(155deg, #fcf6ec 0%, #e8c26a 28%, #f03878 66%, #3ef2e8 100%);
+  -webkit-mask-image: url("../../assets/themes/sigil-harlequin.png"); mask-image: url("../../assets/themes/sigil-harlequin.png"); animation: whpBreath 4.4s ease-in-out infinite; filter: drop-shadow(0 0 18px rgba(240, 56, 120, 0.62)) drop-shadow(0 0 10px rgba(62, 242, 232, 0.48)); }
+html.wh-theme-harlequin #pause .whp-embers { display: block; inset: 0; }
+html.wh-theme-harlequin #pause .whp-embers i { position: absolute; bottom: -10px; width: 5px; height: 8px; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); animation-name: whpEmber; animation-timing-function: linear; animation-iteration-count: infinite; }
+html.wh-theme-harlequin #pause .whp-embers i.hq-s0 { background: #ff7aa8; box-shadow: 0 0 9px rgba(240, 56, 120, 0.85); }
+html.wh-theme-harlequin #pause .whp-embers i.hq-s1 { background: #74fff7; box-shadow: 0 0 9px rgba(62, 242, 232, 0.85); }
+html.wh-theme-harlequin #pause .whp-embers i.hq-s2 { background: #ffe5a3; box-shadow: 0 0 8px rgba(232, 194, 106, 0.82); }
+html.wh-theme-harlequin #pause .whp-text { color: #fcf6ec; }
+html.wh-theme-harlequin #pause .whp-text b { text-shadow: 0 0 22px rgba(240, 56, 120, 0.58), 0 0 14px rgba(62, 242, 232, 0.40), 0 2px 10px rgba(0, 0, 0, 0.94); animation: whpBreath 4.4s ease-in-out infinite; }
+html.wh-theme-harlequin #pause .whp-text em, html.wh-theme-harlequin #pause .whp-text small { color: #b9aed4; }
+
 /* Покой: без зацикленных анимаций */
 body.wh-anim-off #pause *, body.wh-anim-off #pause::before { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { #pause * { animation: none !important; } }
@@ -277,13 +311,15 @@ body.wh-anim-off #pause *, body.wh-anim-off #pause::before { animation: none !im
 .wtm-night,
 .wtm-aeldari,
 .wtm-drukhari,
-.wtm-haemonculi { position: relative; }
+.wtm-haemonculi,
+.wtm-harlequin { position: relative; }
 .wtm-imperium::before,
 .wtm-chaos::before,
 .wtm-night::before,
 .wtm-aeldari::before,
 .wtm-drukhari::before,
-.wtm-haemonculi::before {
+.wtm-haemonculi::before,
+.wtm-harlequin::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -379,6 +415,21 @@ body.wh-anim-off #pause *, body.wh-anim-off #pause::before { animation: none !im
 .wtm-haemonculi .wtm-sigil { background: linear-gradient(180deg, #f0e6d6 0%, #dc2a4d 100%); -webkit-mask-image: url("../../assets/themes/sigil-haemonculi.png"); mask-image: url("../../assets/themes/sigil-haemonculi.png"); }
 .wtm-haemonculi.on { border-color: #dc2a4d; box-shadow: 0 0 22px -6px rgba(220, 42, 77, 0.76), inset 0 0 18px rgba(125, 22, 44, 0.28); }
 .wtm-haemonculi .wtm-on { color: #ff94a8; border: 1px solid rgba(220, 42, 77, .58); }
+
+.wtm-harlequin {
+  background: linear-gradient(155deg, #1b1136 0%, #070511 100%);
+  color: #fcf6ec; border-color: #9e8149;
+  border-radius: 4px 14px 4px 14px;
+}
+.wtm-harlequin::before {
+  background-image: url("../../assets/themes/banner-harlequin.webp");
+  opacity: 0.36;
+  filter: saturate(1.08) brightness(0.95);
+}
+.wtm-harlequin .wtm-bar { background: linear-gradient(90deg, rgba(240, 56, 120, 0.22), transparent 50%, rgba(62, 242, 232, 0.16)), linear-gradient(180deg, #211440, #0b071a); color: #fcf6ec; border-bottom: 1px solid rgba(232, 194, 106, 0.62); font-family: "WH Playfair Display SC", serif; }
+.wtm-harlequin .wtm-sigil { background: linear-gradient(155deg, #fcf6ec 0%, #f03878 55%, #3ef2e8 100%); -webkit-mask-image: url("../../assets/themes/sigil-harlequin.png"); mask-image: url("../../assets/themes/sigil-harlequin.png"); }
+.wtm-harlequin.on { border-color: #f03878; box-shadow: 0 0 22px -5px rgba(240, 56, 120, 0.78), inset 0 0 18px rgba(62, 242, 232, 0.20); }
+.wtm-harlequin .wtm-on { color: #ff9ec4; border: 1px solid rgba(240, 56, 120, .62); }
 .wtm-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .wtm-k { flex: 0 0 170px; font-size: calc(12px + var(--wfz, 0px)); font-family: var(--cs-f-ui, var(--u-font)); letter-spacing: .16em; text-transform: uppercase; color: var(--cs-muted, var(--u-dim)); }
 .wtm-gods { display: flex; gap: 6px; flex-wrap: wrap; }

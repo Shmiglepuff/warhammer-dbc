@@ -272,6 +272,9 @@ html.wh-theme-drukhari .cog-image {
 html.wh-theme-haemonculi .cog-image {
   filter: grayscale(1) sepia(0.75) hue-rotate(-32deg) saturate(1.65) brightness(0.90) contrast(1.22);
 }
+html.wh-theme-harlequin .cog-image {
+  filter: grayscale(1) sepia(0.70) hue-rotate(-52deg) saturate(1.85) brightness(0.96) contrast(1.18);
+}
 .cog-image-frame::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.28) 0 1px, transparent 1px 3px);

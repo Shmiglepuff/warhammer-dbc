@@ -4,6 +4,88 @@
 /** Встроенные модификации любой силовой брони (корбук, стр. 233). */
 export const POWER_ARMOUR_BUILT_INS = ["Термальная", "Герметизирующая Пена", "Сопла", "Охладитель"];
 
+/** Обмен стартового снаряжения на модификации (корбук DoomBC, стр. 23): 1 позиция → 3 модификации ≤ R2. */
+export const GEAR_MOD_EXCHANGE_COUNT = 3;
+export const GEAR_MOD_EXCHANGE_MAX_RARITY = 2;
+export const GEAR_MOD_EXCHANGE_PACKS = ["weapon-mods", "armor-mods", "armour-systems"];
+
+const EXCHANGE_MULTI_REQ_KINDS = new Set(["weapons", "melee", "ranged", "armor", "implant", "any"]);
+const EXCHANGE_ACTOR_ITEM_TYPES = new Set(["weapon", "armor", "forcefield", "gear", "tool", "drug", "implant", "cybernetic"]);
+
+/**
+ * Можно ли обменять строку стартового снаряжения на 3 модификации ≤ R2 (корбук, стр. 23).
+ * Запрещает обмен модификаций, записей «нельзя поменять» (напр. Skitarii War Plate),
+ * абстрактных примечаний (+2 ОС, «по архетипу», «+1 к качеству») и чистых боеприпасов.
+ * Для мульти-слотов оружия/брони/имплантов (`2 любых рукопашных оружия`) возвращает `maxQty = req.qty`,
+ * для одиночных предметов и сборок расходников (`5 элементов Снаряжения до R1`) — `maxQty = 1`.
+ */
+export function isExchangeableStartingGear(label, req = null) {
+  const s = String(label || "").trim();
+  if (!s) return { ok: false, maxQty: 0, reason: "" };
+  if (/нельзя\s+(?:по|об)?менять/i.test(s)) {
+    return { ok: false, maxQty: 0, reason: "Нельзя обменять по правилам архетипа" };
+  }
+  if (req && (req.kind === "weaponMod" || req.kind === "armorMod" || req.kind === "system")) {
+    return { ok: false, maxQty: 0, reason: "Модификации нельзя обменять на другие модификации" };
+  }
+  if (/(?:^|[\s(])(?:\d+\s+)?модификац[а-яё]*|систем[а-яё]*\s+для\s+брони|^\+?\s*ammo\s+selector\b/i.test(s)) {
+    return { ok: false, maxQty: 0, reason: "Модификации нельзя обменять на другие модификации" };
+  }
+  if (req?.kind === "ammo" || /магазин[а-яё]*\s+(?:болтов|спецпатронов)|хот-?шот\s+дампер|химических\s+реагентов/i.test(s)) {
+    return { ok: false, maxQty: 0, reason: "Боеприпасы и реагенты не обмениваются на модификации" };
+  }
+  if (/по\s+архетипу|^(?:импланты\s+механикум|mechanicum\s+implants)\b|\+?\d+\s+очк[ао]?\s+стартов|\+\d+\s+к\s+качеству|бесплатно\s+модифицируется|записи\s+ритуалов/i.test(s)) {
+    return { ok: false, maxQty: 0, reason: "Служебное правило или бонус — не обменивается" };
+  }
+  const maxQty = (req && Number(req.qty) > 1 && EXCHANGE_MULTI_REQ_KINDS.has(req.kind))
+    ? Math.max(1, Math.floor(Number(req.qty)))
+    : 1;
+  return { ok: true, maxQty, reason: "" };
+}
+
+/** Приводит карту обменов `{ [resolvedIndex]: count }` к допустимым индексам и лимитам `plan`. */
+export function sanitizeGearExchanges(exchanges, plan) {
+  if (!exchanges || typeof exchanges !== "object" || Array.isArray(exchanges) || !plan?.resolved?.length) return {};
+  const reqByIdx = new Map((plan.requests || []).map(r => [r.index, r]));
+  const out = {};
+  for (const [rawKey, rawVal] of Object.entries(exchanges)) {
+    const idx = Number(rawKey);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= plan.resolved.length) continue;
+    const n = Math.floor(Number(rawVal) || 0);
+    if (n <= 0) continue;
+    const elig = isExchangeableStartingGear(plan.resolved[idx], reqByIdx.get(idx) || null);
+    if (!elig.ok) continue;
+    out[idx] = Math.min(elig.maxQty, n);
+  }
+  return out;
+}
+
+/** Суммарное количество обменянных позиций стартового снаряжения. */
+export function totalGearExchangedCount(exchanges) {
+  if (!exchanges || typeof exchanges !== "object") return 0;
+  let sum = 0;
+  for (const v of Object.values(exchanges)) sum += Math.max(0, Math.floor(Number(v) || 0));
+  return sum;
+}
+
+/** Можно ли обменять существующий предмет на листе актора на 3 модификации ≤ R2 (DoomBC, стр. 23). */
+export function isExchangeableActorItem(item) {
+  if (!item || !EXCHANGE_ACTOR_ITEM_TYPES.has(item.type)) return false;
+  const builtIn = typeof item.getFlag === "function"
+    ? Boolean(item.getFlag("warhammer-dbc", "builtIn"))
+    : Boolean(item.flags?.["warhammer-dbc"]?.builtIn);
+  if (builtIn) return false;
+  const nm = String(item.name || "");
+  if (/skitarii\s+war\s+plate|боевые\s+латы\s+скитария|нельзя\s+(?:по|об)?менять|mechanicum\s+implants|импланты\s+механикум/i.test(nm)) {
+    return false;
+  }
+  if (["gear", "tool", "drug"].includes(item.type)) {
+    const qty = Number(item.system?.quantity);
+    if (Number.isFinite(qty) && qty <= 0) return false;
+  }
+  return true;
+}
+
 /** Верхнеуровневые папки книг (organize.mjs), не влияющие на фракционные/книжные замки. */
 const BOOK_FOLDER_PREFIXES = new Set([
   "корбук doombc",

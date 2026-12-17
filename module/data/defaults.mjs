@@ -1289,6 +1289,7 @@ export const SYSTEM_DEFAULTS = {
       "rig": {
         "comfort": "normal",
         "backSlot": false,
+        "variant": "",
         "slots": [],
         "magLocks": []
       },

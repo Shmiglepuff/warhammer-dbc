@@ -445,6 +445,9 @@ html.wh-theme-drukhari body.wh-aiming #board, html.wh-theme-drukhari body.wh-aim
 html.wh-theme-haemonculi body.wh-aiming #board, html.wh-theme-haemonculi body.wh-aiming canvas {
   cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><circle cx='16' cy='16' r='9' fill='none' stroke='%23dc2a4d' stroke-width='2'/><circle cx='16' cy='16' r='1.5' fill='%23ece4d6'/><path d='M16 0v7M16 25v7M0 16h7M25 16h7' stroke='%23dc2a4d' stroke-width='2'/></svg>") 16 16, crosshair !important;
 }
+html.wh-theme-harlequin body.wh-aiming #board, html.wh-theme-harlequin body.wh-aiming canvas {
+  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><polygon points='16,6 26,16 16,26 6,16' fill='none' stroke='%23f03878' stroke-width='2'/><circle cx='16' cy='16' r='1.8' fill='%233ef2e8'/><path d='M16 0v6M16 26v6M0 16h6M26 16h6' stroke='%23e8c26a' stroke-width='2'/></svg>") 16 16, crosshair !important;
+}
 
 #wh-aim-hint {
   position: fixed; left: 50%; top: 14px; transform: translateX(-50%); z-index: 200;
@@ -2062,6 +2065,17 @@ html.wh-theme-haemonculi .warhammer-dbc .wh-setup-welcome::before {
   opacity: 0.18;
   filter: saturate(0.85) brightness(0.94) contrast(1.12);
 }
+html.wh-theme-harlequin .warhammer-dbc .wh-setup-welcome {
+  background:
+    radial-gradient(ellipse at 32% 24%, rgba(240, 56, 120, 0.16), transparent 58%),
+    radial-gradient(ellipse at 68% 88%, rgba(62, 242, 232, 0.12), transparent 58%),
+    linear-gradient(180deg, #130a29 0%, #06040f 100%);
+}
+html.wh-theme-harlequin .warhammer-dbc .wh-setup-welcome::before {
+  background-image: url("../../assets/themes/banner-harlequin.webp");
+  opacity: 0.22;
+  filter: saturate(1.04) brightness(0.95) contrast(1.08);
+}
 
 .warhammer-dbc .wh-setup-frame {
   position: relative;
@@ -2122,6 +2136,15 @@ html.wh-theme-haemonculi .warhammer-dbc .wh-setup-frame {
     inset 0 0 0 1px rgba(203, 189, 168, 0.18),
     inset 0 -24px 38px -20px rgba(220, 42, 77, 0.22);
 }
+html.wh-theme-harlequin .warhammer-dbc .wh-setup-frame {
+  border: 1px solid rgba(232, 194, 106, 0.62);
+  border-radius: 4px 16px 4px 16px;
+  background: linear-gradient(180deg, rgba(25, 16, 50, 0.96), rgba(7, 5, 17, 0.98));
+  box-shadow:
+    0 22px 56px rgba(0, 0, 0, 0.92),
+    inset 0 0 0 1px rgba(240, 56, 120, 0.22),
+    inset 0 18px 36px -24px rgba(62, 242, 232, 0.20);
+}
 
 /* Верхняя гравированная плашка (как у когитатора / Скверны / Нострамо) */
 .warhammer-dbc .wh-setup-bar {
@@ -2156,12 +2179,21 @@ html.wh-theme-night .warhammer-dbc .wh-setup-bar {
   text-shadow: 0 0 10px rgba(143, 196, 255, 0.4), 0 1px 0 #000;
 }
 .warhammer-dbc .wh-setup-cant[data-t]:not([data-t="imperium"]) { display: none; }
-html:is(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) .warhammer-dbc .wh-setup-cant[data-t="imperium"] { display: none; }
+html:is(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) .warhammer-dbc .wh-setup-cant[data-t="imperium"] { display: none; }
 html.wh-theme-chaos .warhammer-dbc .wh-setup-cant[data-t="chaos"],
 html.wh-theme-night .warhammer-dbc .wh-setup-cant[data-t="night"],
 html.wh-theme-aeldari .warhammer-dbc .wh-setup-cant[data-t="aeldari"],
 html.wh-theme-drukhari .warhammer-dbc .wh-setup-cant[data-t="drukhari"],
-html.wh-theme-haemonculi .warhammer-dbc .wh-setup-cant[data-t="haemonculi"] { display: inline; }
+html.wh-theme-haemonculi .warhammer-dbc .wh-setup-cant[data-t="haemonculi"],
+html.wh-theme-harlequin .warhammer-dbc .wh-setup-cant[data-t="harlequin"] { display: inline; }
+html.wh-theme-harlequin .warhammer-dbc .wh-setup-bar {
+  background: linear-gradient(90deg, rgba(240, 56, 120, 0.24), transparent 48%, rgba(62, 242, 232, 0.18)), linear-gradient(180deg, #211440 0%, #0b071a 100%);
+  border-bottom: 1px solid rgba(232, 194, 106, 0.56);
+  color: #fcf6ec;
+  font-family: var(--wf-engrave, "WH Playfair Display SC", serif);
+  letter-spacing: 0.18em;
+  text-shadow: 0 0 10px rgba(240, 56, 120, 0.44), 0 1px 0 #000;
+}
 
 .warhammer-dbc .wh-setup-body {
   padding: 28px 42px 30px;
@@ -2214,6 +2246,12 @@ html.wh-theme-haemonculi .warhammer-dbc .wh-setup-rule {
 html.wh-theme-haemonculi .warhammer-dbc .wh-setup-rule:last-child {
   background: linear-gradient(270deg, transparent, rgba(203, 189, 168, 0.52), rgba(220, 42, 77, 0.72));
 }
+html.wh-theme-harlequin .warhammer-dbc .wh-setup-rule {
+  background: linear-gradient(90deg, transparent, rgba(232, 194, 106, 0.65), rgba(240, 56, 120, 0.78));
+}
+html.wh-theme-harlequin .warhammer-dbc .wh-setup-rule:last-child {
+  background: linear-gradient(270deg, transparent, rgba(232, 194, 106, 0.65), rgba(62, 242, 232, 0.78));
+}
 
 .warhammer-dbc .wh-setup-sigil {
   flex: 0 0 auto;
@@ -2241,6 +2279,14 @@ html.wh-theme-night .warhammer-dbc .wh-setup-sigil {
           mask-image: url("../../assets/NightLords.png");
   filter: drop-shadow(0 0 12px rgba(143, 196, 255, 0.42));
 }
+html.wh-theme-harlequin .warhammer-dbc .wh-setup-sigil {
+  width: 78px;
+  height: 78px;
+  background: linear-gradient(155deg, #fcf6ec 0%, #f03878 56%, #3ef2e8 100%);
+  -webkit-mask-image: url("../../assets/themes/sigil-harlequin.png");
+          mask-image: url("../../assets/themes/sigil-harlequin.png");
+  filter: drop-shadow(0 0 14px rgba(240, 56, 120, 0.56)) drop-shadow(0 0 8px rgba(62, 242, 232, 0.42));
+}
 
 .warhammer-dbc .wh-setup-kicker {
   margin: 0 0 6px;
@@ -2256,6 +2302,7 @@ html.wh-theme-night .warhammer-dbc .wh-setup-kicker { color: #8fc4ff; }
 html.wh-theme-aeldari .warhammer-dbc .wh-setup-kicker { color: #48dce0; }
 html.wh-theme-drukhari .warhammer-dbc .wh-setup-kicker { color: #96ee26; }
 html.wh-theme-haemonculi .warhammer-dbc .wh-setup-kicker { color: #ff7890; }
+html.wh-theme-harlequin .warhammer-dbc .wh-setup-kicker { color: #3ef2e8; }
 
 .warhammer-dbc .wh-setup-frame h1 {
   margin: 0 0 12px;
@@ -2399,6 +2446,22 @@ html.wh-theme-haemonculi .warhammer-dbc .wh-setup-primary.char-wizard-btn:hover 
   border-color: #ece4d6;
   background: linear-gradient(180deg, #d92b46 0%, #8a1528 100%);
   box-shadow: 0 0 22px rgba(217, 43, 70, 0.52);
+}
+
+html.wh-theme-harlequin .warhammer-dbc .wh-setup-primary,
+html.wh-theme-harlequin .warhammer-dbc .wh-setup-primary.char-wizard-btn {
+  border: 1px solid #e8c26a;
+  border-radius: 3px 12px 3px 12px;
+  background: linear-gradient(135deg, #6b1548 0%, #2a124a 52%, #113a4d 100%);
+  color: #fcf6ec;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  box-shadow: inset 0 1px 0 rgba(250, 243, 230, 0.34), 0 6px 18px rgba(0, 0, 0, 0.84);
+}
+html.wh-theme-harlequin .warhammer-dbc .wh-setup-primary:hover,
+html.wh-theme-harlequin .warhammer-dbc .wh-setup-primary.char-wizard-btn:hover {
+  border-color: #3ef2e8;
+  background: linear-gradient(135deg, #c92567 0%, #4b1d78 52%, #197a82 100%);
+  box-shadow: 0 0 22px rgba(240, 56, 120, 0.56), 0 0 14px rgba(62, 242, 232, 0.40);
 }
 
 .warhammer-dbc .wh-setup-hint {

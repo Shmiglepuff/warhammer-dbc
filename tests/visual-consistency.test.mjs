@@ -167,7 +167,7 @@ test("xenos & coven themes: Aeldari, Drukhari & Haemonculi are fully wired acros
   const { THEMES } = await import("../module/ui/themes.mjs");
   const { SFX_NAMES, SFX_LEVEL_TRIM } = await import("../module/ui/sfx.mjs");
 
-  const NEW_THEMES = ["aeldari", "drukhari", "haemonculi"];
+  const NEW_THEMES = ["aeldari", "drukhari", "haemonculi", "harlequin"];
   for (const t of NEW_THEMES) {
     assert.ok(THEMES[t], `THEMES must include ${t}`);
     assert.equal(THEMES[t].swatches.length, 5, `THEMES.${t} must have 5 swatches`);
@@ -251,6 +251,14 @@ test("xenos & coven themes: Aeldari, Drukhari & Haemonculi are fully wired acros
   assert.ok(fs.existsSync(path.join(ROOT, "assets/rogue-trader/sheet/cs-tab-active-haemonculi.webp")), "Haemonculi burgundy active tab plate must exist");
   assert.match(sheetRelCss, /--cs-tab-idle-url:\s*url\("\.\.\/\.\.\/assets\/rogue-trader\/sheet\/cs-tab-idle-haemonculi\.webp"\)/, "Haemonculi must bind burgundy idle tab asset");
   assert.match(sheetRelCss, /--cs-tab-active-url:\s*url\("\.\.\/\.\.\/assets\/rogue-trader\/sheet\/cs-tab-active-haemonculi\.webp"\)/, "Haemonculi must bind burgundy active tab asset");
+  assert.match(rtCss, /--rt-acc:\s*#f03878/, "Harlequin must use Laughing God carmine #f03878");
+  assert.match(rtCss, /--hlq-prism:\s*#3ef2e8/, "Harlequin must define Domino-Field turquoise prism #3ef2e8");
+  assert.match(rtCss, /--hlq-lozenge:/, "Harlequin must define faceted diamond lozenge clip-path token");
+  assert.match(casingCss, /html\.wh-theme-harlequin \.application\.wh-cog\.wh-cog \.whc-seal-wax/, "Harlequin must style bespoke Laughing God diamond brooch casing seal");
+  assert.ok(fs.existsSync(path.join(ROOT, "assets/rogue-trader/sheet/cs-tab-idle-harlequin.webp")), "Harlequin idle tab plate must exist");
+  assert.ok(fs.existsSync(path.join(ROOT, "assets/rogue-trader/sheet/cs-tab-active-harlequin.webp")), "Harlequin active tab plate must exist");
+  assert.match(sheetRelCss, /--cs-tab-idle-url:\s*url\("\.\.\/\.\.\/assets\/rogue-trader\/sheet\/cs-tab-idle-harlequin\.webp"\)/, "Harlequin must bind idle tab asset");
+  assert.match(sheetRelCss, /--cs-tab-active-url:\s*url\("\.\.\/\.\.\/assets\/rogue-trader\/sheet\/cs-tab-active-harlequin\.webp"\)/, "Harlequin must bind active tab asset");
   assert.match(sheetRelCss, /var\(--cs-tab-idle-url,/, "Sheet tabs must consume --cs-tab-idle-url");
   assert.match(sheetRelCss, /var\(--cs-tab-active-url,/, "Sheet tabs must consume --cs-tab-active-url");
 });
@@ -384,11 +392,11 @@ test("release cascade, select/input clipping, terminal bar, xenos litanies & bes
   const casingCss = read("styles/themes/casing.css");
   const headerHbs = read("templates/actor/parts/header.hbs");
   const themesCss = read("styles/themes/themes.css");
-  for (const t of ["aeldari", "drukhari", "haemonculi"]) {
+  for (const t of ["aeldari", "drukhari", "haemonculi", "harlequin"]) {
     assert.ok(chromeJs.includes(`data-t="${t}"`), `cog-chrome.mjs must emit data-t="${t}" litany/cant`);
     assert.ok(casingCss.includes(`data-t="${t}"`), `casing.css must toggle data-t="${t}"`);
   }
-  for (const cls of ["wt-a", "wt-d", "wt-h"]) {
+  for (const cls of ["wt-a", "wt-d", "wt-h", "wt-q"]) {
     assert.ok(headerHbs.includes(cls), `header.hbs must include .${cls} theme label`);
     assert.ok(themesCss.includes(`.${cls}`), `themes.css must toggle .${cls}`);
   }
@@ -433,6 +441,7 @@ test("release cascade, select/input clipping, terminal bar, xenos litanies & bes
   assert.match(navCss, /#wh-sector\s+\.sx-handle-plate\s*\{[\s\S]{0,600}border-image-source:\s*var\(--rt-chat-btn-url/, "cog-nav.css monolithic sector handle must use themed --rt-chat-btn-url 9-slice art");
   assert.match(navCss, /html\.wh-theme-haemonculi\s+#wh-sector\s+\.sx-handle-plate::before/, "cog-nav.css must tint Haemonculi monolithic plaque interior so it never renders as a flat black box");
   assert.match(navCss, /html\.wh-theme-drukhari\s+#wh-sector\s+\.sx-handle-plate::before/, "cog-nav.css must tint Drukhari monolithic plaque interior so it never renders as a flat black box");
+  assert.match(navCss, /html\.wh-theme-harlequin\s+#wh-sector\s+\.sx-handle-plate::before/, "cog-nav.css must tint Harlequin monolithic plaque interior");
 
   const hudCss = read("styles/cog/cog-hud.css");
   assert.match(hudCss, /html\.wh-theme-haemonculi\s+\.whx-wing\s*\{[^}]*top:\s*27\.6%/, "cog-hud.css must fit wings inside Haemonculi chassis");
@@ -441,10 +450,14 @@ test("release cascade, select/input clipping, terminal bar, xenos litanies & bes
   assert.match(hudCss, /html\.wh-theme-drukhari\s+\.whx-wing\s*\{[^}]*top:\s*32\.6%/, "cog-hud.css must fit wings inside Drukhari chassis");
   assert.match(hudCss, /html\.wh-theme-drukhari\s+\.whx-socket\s*\{[^}]*top:\s*35\.9%/, "cog-hud.css must center Drukhari weapon sockets");
   assert.match(hudCss, /html\.wh-theme-drukhari\s+\.whx-pedestal\s*\{[^}]*top:\s*66\.2%/, "cog-hud.css must seat Drukhari pedestal plaque inside frame");
+  assert.match(hudCss, /html\.wh-theme-harlequin\s+\.whx-wing\s*\{[^}]*top:\s*26\.8%/, "cog-hud.css must fit wings inside Harlequin chassis");
+  assert.match(hudCss, /html\.wh-theme-harlequin\s+\.whx-socket\s*\{[^}]*top:\s*32\.6%/, "cog-hud.css must center Harlequin weapon sockets");
+  assert.match(hudCss, /html\.wh-theme-harlequin\s+\.whx-pedestal\s*\{[^}]*top:\s*68\.8%/, "cog-hud.css must seat Harlequin pedestal plaque inside frame");
 
   const shipHudCss = read("styles/cog/cog-ship-hud.css");
   assert.match(shipHudCss, /html\.wh-theme-haemonculi\s+\.whs4\s+\.whs-wing\s*\{[^}]*top:\s*29\.6%/, "cog-ship-hud.css must fit wings inside Haemonculi ship chassis");
   assert.match(shipHudCss, /html\.wh-theme-drukhari\s+\.whs4\s+\.whs-wing\s*\{[^}]*top:\s*31\.6%/, "cog-ship-hud.css must fit wings inside Drukhari ship chassis");
+  assert.match(shipHudCss, /html\.wh-theme-harlequin\s+\.whs4\s+\.whs-wing\s*\{[^}]*top:\s*27\.6%/, "cog-ship-hud.css must fit wings inside Harlequin ship chassis");
 });
 
 test("Reliquary sheet bars, meters, scene-controls hover, HUD & Drukhari/Haemonculi clipping invariants hold", () => {
@@ -549,11 +562,12 @@ test("deep visual & chat audit invariants: zero v1 seafoam/teal leaks, Vox dice/
   // 4. Item sheet Haemonculi skin, high-contrast .armor-power-title, and Setup Welcome Xenos cants
   const itemRelCss = read("styles/cog/cog-item-reliquary.css");
   assert.match(itemRelCss, /\[data-item-skin="haemonculi"\]/, "cog-item-reliquary.css must define haemonculi item skin");
+  assert.match(itemRelCss, /\[data-item-skin="harlequin"\]/, "cog-item-reliquary.css must define harlequin item skin");
   assert.match(itemRelCss, /\.armor-power-title/, "cog-item-reliquary.css must style .armor-power-title for dark readability");
   assert.match(itemRelCss, /--hw-crt:\s*var\(--cs-acc\)/, "cog-item-reliquary.css must bridge --hw-crt to --cs-acc");
 
   const setupHbs = read("templates/actor/parts/setup-welcome.hbs");
-  for (const t of ["aeldari", "drukhari", "haemonculi"]) {
+  for (const t of ["aeldari", "drukhari", "haemonculi", "harlequin"]) {
     assert.ok(setupHbs.includes(`data-t="${t}"`), `setup-welcome.hbs must include data-t="${t}" cant`);
   }
 

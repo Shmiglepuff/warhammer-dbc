@@ -1576,3 +1576,55 @@
 .wh-cgn.wh-cog.wh-holo .cg-eld-chip:hover { border-color: var(--ph-mid); color: var(--ph-hi); }
 .wh-cgn.wh-cog.wh-holo .cg-eld-chip.on { border-color: var(--br-hi); background: rgba(var(--cr-b8924a), 0.18); color: var(--br-hi); }
 .wh-cgn.wh-cog.wh-holo .cg-eld-chip.locked { opacity: .45; cursor: not-allowed; }
+
+/* ── Обмен стартового снаряжения на модификации (корбук DoomBC, стр. 23) ── */
+.wh-cgn.wh-cog.wh-holo .cg-gear-ex-list {
+  list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px;
+}
+.wh-cgn.wh-cog.wh-holo .cg-gear-ex-row {
+  display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 8px;
+  padding: 5px 8px; border: 1px solid var(--ph-line);
+  background: rgba(var(--cr-061e12), 0.34);
+  font-size: calc(12px + var(--wfz, 0px)); color: var(--ph-hi);
+}
+.wh-cgn.wh-cog.wh-holo .cg-gear-ex-row > i { color: var(--ph-mid); font-size: calc(11px + var(--wfz, 0px)); }
+.wh-cgn.wh-cog.wh-holo .cg-gear-ex-row.is-exchanged {
+  border-color: rgba(var(--cr-b8924a), 0.6);
+  background: rgba(var(--cr-b8924a), 0.12);
+}
+.wh-cgn.wh-cog.wh-holo .cg-gear-ex-row.is-exchanged > i { color: var(--br-hi); }
+.wh-cgn.wh-cog.wh-holo .cg-gear-ex-row.is-exchanged > span { text-decoration: line-through; opacity: 0.72; }
+.wh-cgn.wh-cog.wh-holo .cg-gear-ex-btn {
+  padding: 3px 8px; border: 1px solid rgba(var(--cr-b8924a), 0.48); border-radius: 2px;
+  background: rgba(0, 0, 0, 0.36); color: var(--br-hi);
+  font: 600 calc(11px + var(--wfz, 0px)) var(--fl); cursor: pointer; white-space: nowrap;
+}
+.wh-cgn.wh-cog.wh-holo .cg-gear-ex-btn:hover:not(:disabled) {
+  border-color: var(--br-hi); background: rgba(var(--cr-b8924a), 0.22);
+}
+.wh-cgn.wh-cog.wh-holo .cg-gear-ex-btn.on {
+  border-color: var(--br-hi); background: rgba(var(--cr-b8924a), 0.26); color: var(--ph-hi);
+}
+.wh-cgn.wh-cog.wh-holo .cg-gear-ex-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.wh-cgn.wh-cog.wh-holo .cg-gear-ex-lock {
+  color: var(--ph-dim); font-size: calc(11px + var(--wfz, 0px)); padding: 2px 6px;
+}
+.wh-cgn.wh-cog.wh-holo .cg-gear-ex-bar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  margin-bottom: 8px; padding: 6px 8px;
+  border: 1px solid rgba(var(--cr-b8924a), 0.35); background: rgba(0, 0, 0, 0.28);
+  font-size: calc(11.5px + var(--wfz, 0px)); color: var(--ph-mid);
+}
+.wh-cgn.wh-cog.wh-holo .cg-gear-ex-bar.is-on {
+  border-color: rgba(var(--cr-b8924a), 0.7); background: rgba(var(--cr-b8924a), 0.14); color: var(--br-hi);
+}
+.wh-cgn.wh-cog.wh-holo .cg-gear-ex-bar > span { display: inline-flex; align-items: center; gap: 6px; }
+.wh-cgn.wh-cog.wh-holo .cg-gear-ex-bar em { font-style: normal; font-weight: 700; color: var(--br-hi); }
+.wh-cgn.wh-cog.wh-holo .cg-gear-ex-step { display: inline-flex; align-items: center; gap: 6px; }
+.wh-cgn.wh-cog.wh-holo .cg-gear-ex-step b { min-width: 34px; text-align: center; font-family: var(--fd); color: var(--ph-hi); }
+.wh-cgn.wh-cog.wh-holo .cg-gear-request.is-exchanged > summary { border-color: rgba(var(--cr-b8924a), 0.65); }
+.wh-cgn.wh-cog.wh-holo .cg-gear-list li.exchanged { opacity: 0.72; }
+.wh-cgn.wh-cog.wh-holo .cg-gear-list li.exchanged > span { text-decoration: line-through; }
+.wh-cgn.wh-cog.wh-holo .cg-gear-list li.exchanged em {
+  text-decoration: none; display: inline-block; margin-left: 4px; font-style: normal; color: var(--br-hi);
+}

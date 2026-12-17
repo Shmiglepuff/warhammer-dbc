@@ -1,0 +1,85 @@
+<div class="wh-rig-app wh-wgx-app">
+  {{#if missing}}
+  <div class="wr-empty">Актор не найден.</div>
+  {{else}}
+  <div class="wgx-body">
+    <div class="wgx-banner">
+      <i class="fa-solid fa-arrows-rotate"></i>
+      <span>Корбук DoomBC (стр. 23): обменяйте <b>1 предмет</b> снаряжения на до <b>{{maxMods}} модификаций</b> редкостью не выше <b>R{{maxRarity}}</b>.</span>
+    </div>
+
+    {{#unless hasEligible}}
+    <div class="wr-empty">У персонажа нет предметов, доступных для обмена на модификации.</div>
+    {{else}}
+    <div class="wgx-source-row">
+      <label class="wgx-lbl">Обмениваемый предмет:</label>
+      <select class="wgx-item-sel" data-wgx-item>
+        {{#each eligibleItems as |it|}}
+        <option value="{{it.id}}" {{#if it.selected}}selected{{/if}}>{{#if it.isCreation}}★ {{/if}}{{it.name}} [{{it.typeLabel}} · {{it.qAbbr}}{{#if (gt it.qty 1)}} · ×{{it.qty}}{{/if}}]</option>
+        {{/each}}
+      </select>
+      {{#if isGM}}
+      <label class="wgx-gm-chk" data-tooltip="Показать модификации всех фракций (в пределах R{{maxRarity}})">
+        <input type="checkbox" data-wgx-gm-all {{#if gmAll}}checked{{/if}}/> Все фракции (ГМ)
+      </label>
+      {{/if}}
+    </div>
+
+    <div class="wgx-grid">
+      <div class="wgx-shop">
+        <div class="wgx-tabs">
+          {{#each tabs as |tb|}}
+          <button type="button" class="wgx-tab {{#if tb.active}}on{{/if}}" data-wgx-tab="{{tb.key}}">
+            <i class="fa-solid {{tb.icon}}"></i> {{tb.label}}
+          </button>
+          {{/each}}
+        </div>
+        <input type="search" class="wgx-search" data-wgx-search value="{{search}}" placeholder="Поиск модификации до R{{maxRarity}}…" autocomplete="off"/>
+        <div class="wgx-list">
+          {{#each options as |o|}}
+          <button type="button" class="wgx-opt" data-wgx-add="{{o.ref}}" {{#if o.disabled}}disabled{{/if}}>
+            <img src="{{o.img}}" alt="" loading="lazy"/>
+            <span class="wgx-opt-name">{{o.name}}</span>
+            <em class="wgx-opt-r">R {{o.rarity}}</em>
+            <i class="fa-solid fa-plus"></i>
+          </button>
+          {{else}}
+          <div class="wr-empty">Нет подходящих модификаций до R{{maxRarity}}.</div>
+          {{/each}}
+        </div>
+      </div>
+
+      <div class="wgx-cart">
+        <div class="wgx-cart-head">Выбранные модификации <b>{{cartCount}} / {{maxMods}}</b></div>
+        <div class="wgx-cart-list">
+          {{#each cart as |c|}}
+          <div class="wgx-cart-item">
+            <div class="wgx-cart-top">
+              <img src="{{c.img}}" alt=""/>
+              <span><b>{{c.name}}</b> <small>R {{c.rarity}}</small></span>
+              <button type="button" class="wr-x" data-wgx-del="{{c.idx}}" data-tooltip="Убрать">✕</button>
+            </div>
+            <select class="wgx-target-sel" data-wgx-target="{{c.idx}}">
+              <option value="" {{#if c.noneSelected}}selected{{/if}}>Без установки (в инвентарь)</option>
+              {{#each c.hosts as |h|}}
+              <option value="{{h.id}}" {{#if h.selected}}selected{{/if}}>Установить на: {{h.name}}</option>
+              {{/each}}
+            </select>
+          </div>
+          {{else}}
+          <div class="wr-bp-empty">Выберите от 1 до {{maxMods}} модификаций слева (≤ R{{maxRarity}}).</div>
+          {{/each}}
+        </div>
+      </div>
+    </div>
+
+    <div class="wgx-foot">
+      <button type="button" class="wgx-btn wgx-btn-cancel" data-wgx-cancel>Отмена</button>
+      <button type="button" class="wgx-btn wgx-btn-commit" data-wgx-commit {{#unless canCommit}}disabled{{/unless}}>
+        <i class="fa-solid fa-arrows-rotate"></i> Провести обмен ({{cartCount}} / {{maxMods}})
+      </button>
+    </div>
+    {{/unless}}
+  </div>
+  {{/if}}
+</div>

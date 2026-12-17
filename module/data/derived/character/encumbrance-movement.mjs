@@ -6,6 +6,7 @@ import { _calcMaxCarry } from "../../../helpers/utils.mjs";
 import { getArmorModEffects } from "../../../combat/armor-mods.mjs";
 import { getHarlequinRoleMask } from "../../../constants/harlequin-role-masks.mjs";
 import { itemHasMech } from "../../../constants/mech-slugs.mjs";
+import { computeRigEncumbranceAndMove } from "../../../constants/rig.mjs";
 import { calcMovement } from "../movement.mjs";
 import { POWER_ARMOR_TYPES, _findItem, _getFlag, feudalCarryBonusForActor } from "./predicates.mjs";
 
@@ -19,8 +20,10 @@ export function prepareEncumbranceAndMovement(ctx) {
   } = ctx;
 
   // ── Вес и грузоподъёмность ────────────────────────────────────────────
+  const rigFx = computeRigEncumbranceAndMove(actor, items);
   let totalWeight = 0;
   for (const item of items) {
+    if (rigFx.exemptItemIds.has(item.id)) continue;
     const s = item.system || {};
     const w = parseFloat(s.weight) || 0;
     if (item.type === "armor" && s.equipped && POWER_ARMOR_TYPES.has(s.armorType)) {
@@ -46,7 +49,17 @@ export function prepareEncumbranceAndMovement(ctx) {
       totalWeight += w;
     }
   }
+  if (rigFx.weightDiscount > 0) {
+    totalWeight = Math.max(0, totalWeight - rigFx.weightDiscount);
+  }
   system.encumbrance.current = Math.round(totalWeight * 100) / 100;
+  system.rigEffects = {
+    weightDiscount: rigFx.weightDiscount,
+    ignoredWeight: rigFx.ignoredWeight,
+    noRun: rigFx.noRun,
+    speedDrop: rigFx.speedDrop,
+    notes: rigFx.notes
+  };
 
   const sb = chars.s?.bonus ?? 0;
   const feudalCarryBonus = feudalCarryBonusForActor(actor);
@@ -138,12 +151,18 @@ export function prepareEncumbranceAndMovement(ctx) {
     run = charge;
   }
 
+  // Заплечные Ножны Poor.Q со сложенным оружием: Бег → Натиск, Натиск → Полное Движение.
+  if (rigFx.speedDrop) {
+    run = Math.min(run, charge);
+    charge = Math.min(charge, move);
+  }
+
   if (armorNoMove) {
     halfMove = 0;
     move     = 0;
     charge   = 0;
     run      = 0;
-  } else if (armorNoRun) {
+  } else if (armorNoRun || rigFx.noRun) {
     run      = 0;
   }
 

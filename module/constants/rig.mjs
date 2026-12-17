@@ -1,15 +1,32 @@
 // ════════════════════════════════════════════════════════════════════════
-//  Разгрузки: размеры предметов, слоты, проверка вместимости.
-//  Модель — слотовая (как в первоисточнике): у разгрузки набор именованных
-//  слотов фикс-размера (rig.slots / rig.magLocks). Предмет занимает слот,
-//  если его «отпечаток» (WxH) помещается в слот. Размещение хранится на акторе
-//  во флаге warhammer-dbc.stowage = { <itemId>: <location> }, где location:
+//  Разгрузки: размеры предметов, слоты, проверка вместимости и масштабирование
+//  от Качества (Poor.Q / Comm.Q / Good.Q / Best.Q / Arts.Q — DoomBC Core).
+//  Модель — слотовая: у разгрузки набор именованных слотов фикс-размера
+//  (rig.slots / rig.magLocks) и/или контейнер-рюкзак. Качество динамически
+//  меняет слоты, магнитные замки, удобство (Quick Draw), скрытность, скорость
+//  движения и скидки веса Ношения, не разрушая базовые данные предмета.
+//  Размещение хранится на акторе во флаге warhammer-dbc.stowage = { <itemId>: <location> },
+//  где location:
 //    "<slotId>"        — конкретный слот разгрузки,
 //    "bp:<rigItemId>"  — в контейнере-рюкзаке.
 // ════════════════════════════════════════════════════════════════════════
 
 // Что можно разместить на разгрузке (броня носится, не стоуится; моды — часть оружия/брони).
 export const STOWABLE_TYPES = ["weapon", "ammo", "gear", "tool", "drug", "forcefield"];
+
+export const RIG_COMFORT_LABEL = {
+  normal:      "Удобная",
+  awkward:     "Неудобная",
+  veryAwkward: "Очень неудобная"
+};
+
+export const RIG_COMFORT_HINT = {
+  normal:      "",
+  awkward:     "Неудобная: не даёт пользоваться Quick Draw.",
+  veryAwkward: "Очень неудобная: не даёт Quick Draw и перемещаться в Ход снятия/укладки."
+};
+
+const COMFORT_ORDER = ["normal", "awkward", "veryAwkward"];
 
 // Размер по классу оружия (первоисточник, таблица размеров).
 const WEAPON_SIZE = {
@@ -41,30 +58,589 @@ export function fits(itemSize, slotSize) {
   return (i.w <= s.w && i.h <= s.h) || (i.h <= s.w && i.w <= s.h);
 }
 
-// Разворачивает конфиг разгрузки в плоский список слотов (с уникальными id).
-export function expandSlots(rigItem) {
-  const r = rigItem?.system?.rig || {};
+function normRigQuality(q) {
+  const k = String(q || "common").toLowerCase();
+  if (k === "poor" || k === "common" || k === "good" || k === "best" || k === "artisan") return k;
+  return "common";
+}
+
+function shiftComfort(comfort, delta) {
+  const idx = COMFORT_ORDER.indexOf(comfort);
+  const base = idx >= 0 ? idx : 0;
+  return COMFORT_ORDER[Math.max(0, Math.min(COMFORT_ORDER.length - 1, base + delta))];
+}
+
+function cloneSlotList(arr = [], fallbackComfort = "") {
+  return (Array.isArray(arr) ? arr : [])
+    .filter(e => e && e.size && (Number(e.count) || 1) > 0)
+    .map(e => ({
+      size: String(e.size),
+      count: Math.max(1, Math.floor(Number(e.count) || 1)),
+      note: String(e.note || ""),
+      ...(e.comfort ? { comfort: e.comfort } : (fallbackComfort ? { comfort: fallbackComfort } : {}))
+    }));
+}
+
+/** Определяет каноничный тип разгрузки DoomBC по имени предмета. */
+export function detectRigKind(rigItem) {
+  const name = String(rigItem?.name || "");
+  if (!name) return "custom";
+  if (/frostfather|пояс\s+морозного\s+отца/i.test(name)) return "frostfatherBelt";
+  if (/missile\s*rack|ракетн[а-яё]*\s+ранец/i.test(name)) return "missileRack";
+  if (/back\s*sheath|заплечн[а-яё]*\s+ножн/i.test(name)) return "backSheath";
+  if (/boot\s*holster|кобур[а-яё]*\s+в\s+сапог/i.test(name)) return "bootHolster";
+  if (/concealed\s*holster|скрыт[а-яё]*\s+кобур/i.test(name)) return "concealedHolster";
+  if (/hip\s*holster|набедренн[а-яё]*\s+кобур/i.test(name)) return "hipHolster";
+  if (/helmet\s*hook|крюк\s+для\s+шлем/i.test(name)) return "helmetHook";
+  if (/\bejector\b|выбрасывател/i.test(name)) return "ejector";
+  if (/\bbandolier\b|бандольер/i.test(name)) return "bandolier";
+  if ((/\bbackpack\b|рюкзак/i.test(name)) && !/chirurgeon|хирургеон|хор|choir|jump|прыжков|grav|грави|vox|вокс/i.test(name)) {
+    return "backpack";
+  }
+  if ((/\bbelt\b|(?:^|[\s/])ремень(?=$|[\s/(])|(?:^|[\s/])пояс(?=$|[\s/(])/i.test(name))
+      && !/flip\s*belt|кувырк|прыгун|ammo\s*belt|лент/i.test(name)) {
+    return "belt";
+  }
+  return "custom";
+}
+
+function isNonCargoBackDevice(rigItem) {
+  const name = String(rigItem?.name || "");
+  return /jump\s*pack|прыжков|gravchute|гравишют|vox\s*caster|вокс\s*кастер|chirurgeon|хирургеон|nightmare\s*choir|кошмарн[а-яё]*\s+хор/i.test(name);
+}
+
+/**
+ * Единый движок расчёта разгрузки с учётом Качества (DoomBC Core).
+ * Никогда не мутирует исходный предмет — вычисляет актуальные слоты, магнитные замки,
+ * удобство, варианты компоновки и автоматические эффекты веса/движения.
+ */
+export function resolveRigProfile(rigItem, actor = null) {
+  const sys = rigItem?.system || {};
+  const r = sys.rig || {};
+  const quality = normRigQuality(sys.quality);
+  const tier = quality === "artisan" ? "best" : quality;
+  const kind = detectRigKind(rigItem);
+  const rawVariant = String(r.variant || "").trim();
+  const baseComfort = COMFORT_ORDER.includes(r.comfort) ? r.comfort : "normal";
+  const backSlot = !!r.backSlot;
+  const baseSlots = cloneSlotList(r.slots);
+  const baseMagLocks = cloneSlotList(r.magLocks);
+  const qe = sys.qualityEffects || {};
+  const customQualityText = String(qe[tier] || "").trim();
+
+  let comfort = baseComfort;
+  let drawComfort = null;
+  let storeComfort = null;
+  let container = false;
+  let slots = baseSlots;
+  let magLocks = baseMagLocks;
+  let variants = null;
+  let variant = "";
+  let noRun = false;
+  let loadedSpeedDrop = false;
+  let containerWeightDiscount = 0;
+  let ignoreRigAndContentsWeight = false;
+  let multiActionPair = false;
+  let stealthMod = null;
+  let qualityIgnored = false;
+  let qualitySummary = "";
+  const qualityBadges = [];
+
+  const isLegion = actor?.system?.race === "astartes"
+    || /легион|legion|астартес|astartes/i.test(String(rigItem?.name || ""));
+
+  switch (kind) {
+    case "backpack": {
+      container = true;
+      comfort = "normal";
+      slots = [];
+      magLocks = [];
+      if (tier === "poor") {
+        noRun = true;
+        qualitySummary = "Низкое: не позволяет совершать Бег.";
+        qualityBadges.push({ label: "Без Бега", tone: "warn" });
+      } else if (tier === "good") {
+        containerWeightDiscount = 20;
+        qualitySummary = "Хорошее: жёсткий каркас (−20 кг содержимого в весе Ношения; защищает от ударов/падения).";
+        qualityBadges.push({ label: "−20 кг в Ношении", tone: "ok" }, { label: "Жёсткий каркас", tone: "info" });
+      } else if (tier === "best") {
+        containerWeightDiscount = 20;
+        magLocks = [
+          { size: "3x3", count: 1, note: "сзади · оч. неудобный", comfort: "veryAwkward" },
+          { size: "5x1", count: 2, note: "на боку · неудобный", comfort: "awkward" },
+          { size: "3x1", count: 1, note: "под ранцем · неудобный", comfort: "awkward" }
+        ];
+        qualitySummary = "Высшее: −20 кг содержимого в весе Ношения + 4 магнитных замка (3×3 сзади, 5×1 ×2 на боках, 3×1 под ранцем).";
+        qualityBadges.push(
+          { label: "−20 кг в Ношении", tone: "ok" },
+          { label: "4 маг. замка", tone: "mag" },
+          { label: "Жёсткий каркас", tone: "info" }
+        );
+      }
+      break;
+    }
+
+    case "bandolier": {
+      if (tier === "poor") {
+        comfort = "awkward";
+        slots = [{ size: "1x1", count: 4, note: "спереди" }];
+        magLocks = [];
+        qualitySummary = "Низкое: считается неудобным (без Quick Draw).";
+        qualityBadges.push({ label: "Неудобный", tone: "warn" });
+      } else if (tier === "common") {
+        comfort = "normal";
+        slots = [{ size: "1x1", count: 4, note: "спереди" }];
+        magLocks = [];
+      } else {
+        comfort = "normal";
+        variants = [
+          { key: "mag2",    label: "2 маг. замка 2×1" },
+          { key: "hybrid",  label: "2 кармана 1×1 + 1 замок 2×1" },
+          { key: "pockets", label: "4 кармана 1×1" }
+        ];
+        variant = variants.some(v => v.key === rawVariant) ? rawVariant : "mag2";
+        if (variant === "hybrid") {
+          slots = [{ size: "1x1", count: 2, note: "спереди" }];
+          magLocks = [{ size: "2x1", count: 1, note: "спереди · маг. замок" }];
+        } else if (variant === "pockets") {
+          slots = [{ size: "1x1", count: 4, note: "спереди" }];
+          magLocks = [];
+        } else {
+          slots = [];
+          magLocks = [{ size: "2x1", count: 2, note: "спереди · маг. замки" }];
+        }
+        qualityBadges.push({ label: variant === "pockets" ? "4 кармана 1×1" : (variant === "hybrid" ? "2×(1×1) + 1 замок" : "2 маг. замка 2×1"), tone: variant === "pockets" ? "info" : "mag" });
+        if (tier === "best") {
+          multiActionPair = true;
+          qualitySummary = "Высшее: замена карманов на маг. замки 2×1; взятие/складывание двух предметов с бандольера считается как одно.";
+          qualityBadges.push({ label: "2 предмета = 1 действие", tone: "ok" });
+        } else {
+          qualitySummary = "Хорошее: заменяет все карманы двумя магнитными замками 2×1 (или два кармана одним замком 2×1).";
+        }
+      }
+      break;
+    }
+
+    case "belt": {
+      comfort = "normal";
+      if (tier === "poor") {
+        slots = [
+          { size: "1x1", count: 4, note: "спереди", comfort: "normal" },
+          { size: "2x1", count: 2, note: "кобуры · неудобные", comfort: "awkward" }
+        ];
+        magLocks = [];
+        qualitySummary = "Низкое: кобуры и ножны на поясе считаются неудобными (без Quick Draw).";
+        qualityBadges.push({ label: "Кобуры неудобные", tone: "warn" });
+      } else if (tier === "common") {
+        slots = [
+          { size: "1x1", count: 4, note: "спереди" },
+          { size: "2x1", count: 2, note: "кобуры под пистолет" }
+        ];
+        magLocks = [];
+      } else {
+        variants = [
+          { key: "mag",      label: "4 кармана + 2 маг. замка 2×1" },
+          { key: "holsters", label: "4 кармана + 2 кобуры 2×1" }
+        ];
+        variant = variants.some(v => v.key === rawVariant) ? rawVariant : "mag";
+        slots = [{ size: "1x1", count: 4, note: "спереди" }];
+        if (variant === "holsters") {
+          slots.push({ size: "2x1", count: 2, note: "кобуры под пистолет" });
+          magLocks = [];
+        } else {
+          magLocks = [{ size: "2x1", count: 2, note: "одноручн. рукопашное / длинный меч" }];
+          qualityBadges.push({ label: "2 маг. замка 2×1", tone: "mag" });
+        }
+        if (tier === "best") {
+          multiActionPair = true;
+          qualitySummary = "Высшее: кобуры заменены на маг. замки 2×1; взятие/складывание двух предметов с замков считается как одно.";
+          qualityBadges.push({ label: "2 с замков = 1 действие", tone: "ok" });
+        } else {
+          qualitySummary = "Хорошее: заменяет кобуры двумя магнитными замками 2×1 (одноручное рукопашное или длинный меч).";
+        }
+      }
+      break;
+    }
+
+    case "backSheath": {
+      if (tier === "poor") {
+        comfort = "veryAwkward";
+        loadedSpeedDrop = true;
+        slots = [{ size: "5x1", count: 1, note: "двуручное рукопашное" }];
+        magLocks = [];
+        qualitySummary = "Низкое: со сложенным оружием скорость Бега → Натиск, Натиск → Полное Движение.";
+        qualityBadges.push({ label: "С оружием: Бег→Натиск, Натиск→Ход", tone: "warn" });
+      } else if (tier === "common") {
+        comfort = "veryAwkward";
+        slots = [{ size: "5x1", count: 1, note: "двуручное рукопашное" }];
+        magLocks = [];
+      } else if (tier === "good") {
+        comfort = "awkward";
+        slots = [{ size: "5x1", count: 1, note: "двуручное рукопашное" }];
+        magLocks = [];
+        qualitySummary = "Хорошее: считается неудобной (вместо очень неудобной).";
+        qualityBadges.push({ label: "Неудобная (лучше)", tone: "ok" });
+      } else {
+        comfort = "awkward";
+        drawComfort = "awkward";
+        storeComfort = "normal";
+        slots = [];
+        magLocks = [{ size: "5x1", count: 1, note: "двуручн. · неуд. взять / удобн. сложить", comfort: "awkward" }];
+        qualitySummary = "Высшее: магнитный замок 5×1 — неудобный для Взятия, удобный для Складывания.";
+        qualityBadges.push({ label: "Маг. замок 5×1", tone: "mag" }, { label: "Складывание удобно ✓", tone: "ok" });
+      }
+      break;
+    }
+
+    case "bootHolster": {
+      slots = [{ size: "2x1", count: 1, note: "пистолет ≤1.5кг / нож" }];
+      magLocks = [];
+      if (tier === "poor") {
+        comfort = "veryAwkward";
+        stealthMod = -10;
+        qualitySummary = "Низкое: штраф на обнаружение уменьшен до Awareness −10.";
+        qualityBadges.push({ label: "Скрытность −10", tone: "warn" });
+      } else if (tier === "common") {
+        comfort = "veryAwkward";
+        stealthMod = -30;
+        qualityBadges.push({ label: "Awareness −30", tone: "info" });
+      } else if (tier === "good") {
+        comfort = "awkward";
+        stealthMod = -30;
+        qualitySummary = "Хорошее: считается неудобной (вместо очень неудобной).";
+        qualityBadges.push({ label: "Неудобная (лучше)", tone: "ok" }, { label: "Awareness −30", tone: "info" });
+      } else {
+        comfort = "normal";
+        drawComfort = "normal";
+        storeComfort = "awkward";
+        stealthMod = -30;
+        qualitySummary = "Высшее: пружина выбрасывает оружие вверх движением ноги — удобная для Взятия (Quick Draw ✓).";
+        qualityBadges.push({ label: "Пружина: удобн. Взятие ✓", tone: "ok" }, { label: "Awareness −30", tone: "info" });
+      }
+      break;
+    }
+
+    case "concealedHolster": {
+      slots = [{ size: "2x1", count: 1, note: "пистолет ≤1.5кг / нож" }];
+      magLocks = [];
+      if (tier === "poor") {
+        comfort = "veryAwkward";
+        stealthMod = -30;
+        qualitySummary = "Низкое: считается очень неудобной.";
+        qualityBadges.push({ label: "Очень неудобная", tone: "warn" }, { label: "Awareness −30", tone: "info" });
+      } else if (tier === "common") {
+        comfort = "awkward";
+        stealthMod = -30;
+        qualityBadges.push({ label: "Awareness −30", tone: "info" });
+      } else if (tier === "good") {
+        comfort = "normal";
+        stealthMod = -30;
+        qualitySummary = "Хорошее: считается удобной (Quick Draw ✓).";
+        qualityBadges.push({ label: "Удобная ✓", tone: "ok" }, { label: "Awareness −30", tone: "info" });
+      } else {
+        comfort = "normal";
+        stealthMod = -60;
+        qualitySummary = "Высшее: удобная; встраивается в нагрудник Жёсткой брони (без одежды поверх), обнаружение Awareness −60.";
+        qualityBadges.push({ label: "Удобная ✓", tone: "ok" }, { label: "В жёсткую броню · Awareness −60", tone: "mag" });
+      }
+      break;
+    }
+
+    case "hipHolster": {
+      if (tier === "poor") {
+        comfort = "awkward";
+        slots = [{ size: "2x1", count: 1, note: "пистолет/компакт-винтовка/нож/гладиус" }];
+        magLocks = [];
+        qualitySummary = "Низкое: считается неудобной (без Quick Draw).";
+        qualityBadges.push({ label: "Неудобная", tone: "warn" });
+      } else if (tier === "common") {
+        comfort = "normal";
+        slots = [{ size: "2x1", count: 1, note: "пистолет/компакт-винтовка/нож/гладиус" }];
+        magLocks = [];
+      } else if (tier === "good") {
+        comfort = "normal";
+        slots = [];
+        magLocks = [{ size: "2x1", count: 1, note: "пистолет/компакт-винтовка/нож/гладиус" }];
+        qualitySummary = "Хорошее: заменяется магнитным замком 2×1.";
+        qualityBadges.push({ label: "Маг. замок 2×1", tone: "mag" });
+      } else {
+        comfort = "normal";
+        slots = [];
+        magLocks = [{ size: "2x1", count: 1, note: "пистолет/компакт-винтовка/нож/гладиус" }];
+        multiActionPair = true;
+        qualitySummary = "Высшее: магнитный замок 2×1; взятие/складывание двух предметов с замков считается как одно.";
+        qualityBadges.push({ label: "Маг. замок 2×1", tone: "mag" }, { label: "2 предмета = 1 действие", tone: "ok" });
+      }
+      break;
+    }
+
+    case "helmetHook": {
+      comfort = "normal";
+      qualityIgnored = true;
+      slots = [{ size: "3x3", count: 1, note: "шлем" }];
+      magLocks = [];
+      if (tier !== "common") {
+        qualitySummary = "Не получает механических эффектов от Качества — только внешний вид.";
+        qualityBadges.push({ label: "Качество: только внешний вид", tone: "info" });
+      }
+      break;
+    }
+
+    case "missileRack": {
+      comfort = "normal";
+      const count = tier === "best" ? (isLegion ? 20 : 10) : (isLegion ? 14 : 7);
+      slots = [{ size: "3x1", count, note: isLegion ? "ракеты (Легион)" : "ракеты" }];
+      magLocks = [];
+      if (tier === "poor") {
+        qualitySummary = "Низкое: при попадании в торс с задней арки 90° случайная ракета детонирует в носителя.";
+        qualityBadges.push({ label: "⚠ Детонация сзади (90°)", tone: "warn" });
+      } else if (tier === "common") {
+        qualityBadges.push({ label: "Только без перемещения", tone: "info" });
+      } else if (tier === "good") {
+        qualitySummary = "Хорошее: может использоваться на ходу.";
+        qualityBadges.push({ label: "Можно на ходу ✓", tone: "ok" });
+      } else {
+        ignoreRigAndContentsWeight = true;
+        qualitySummary = `Высшее: на ходу, вместимость ${count} ракет, микро-репульсоры (вес ранца и ракет не учитывается в Ношении).`;
+        qualityBadges.push(
+          { label: `${count} ракет`, tone: "mag" },
+          { label: "На ходу ✓", tone: "ok" },
+          { label: "0 кг в Ношении", tone: "ok" }
+        );
+      }
+      break;
+    }
+
+    case "ejector": {
+      slots = [{ size: "2x1", count: 1, note: "компакт-пистолет / нож" }];
+      magLocks = [];
+      drawComfort = "normal";
+      if (tier === "poor") {
+        comfort = "veryAwkward";
+        storeComfort = "veryAwkward";
+        qualitySummary = "Низкое: при выхватывании — тест A+30 или выронить оружие. Складывание очень неудобное.";
+        qualityBadges.push({ label: "Выхват: A+30 или выронить", tone: "warn" });
+      } else if (tier === "common") {
+        comfort = "veryAwkward";
+        storeComfort = "veryAwkward";
+        qualityBadges.push({ label: "Выхват: свободн. · Складыв.: оч. неуд.", tone: "info" });
+      } else if (tier === "good") {
+        comfort = "normal";
+        storeComfort = "normal";
+        qualitySummary = "Хорошее: механизм втягивает оружие — удобен и для Складывания.";
+        qualityBadges.push({ label: "Удобн. Складывание ✓", tone: "ok" });
+      } else {
+        comfort = "normal";
+        storeComfort = "normal";
+        qualitySummary = "Высшее: удобен для Складывания; запасной магазин ускоряет перезарядку пистолета вдвое (окр.▼).";
+        qualityBadges.push({ label: "Удобн. Складывание ✓", tone: "ok" }, { label: "Перезарядка ×½", tone: "mag" });
+      }
+      break;
+    }
+
+    case "frostfatherBelt": {
+      comfort = "normal";
+      magLocks = [];
+      if (tier === "poor") {
+        slots = [
+          { size: "4x1", count: 2, note: "связанные ножны/петли" },
+          { size: "4x1", count: 2, note: "обычные (без связи)" }
+        ];
+        qualitySummary = "Низкое: мистически связывается только с 2 ножнами/петлями.";
+        qualityBadges.push({ label: "Связь: 2 из 4 слотов", tone: "warn" });
+      } else if (tier === "good") {
+        slots = [{ size: "4x1", count: 4, note: "ножны/петли или колчан" }];
+        qualitySummary = "Хорошее: можно намеренно подавить возвращение снарядов/оружия.";
+        qualityBadges.push({ label: "Подавление возврата ✓", tone: "ok" });
+      } else if (tier === "best") {
+        slots = [{ size: "4x1", count: 4, note: "ножны/петли или колчан" }];
+        qualitySummary = "Высшее: можно подавить возврат; за полудействие вернуть оружие/снаряд из чужих рук.";
+        qualityBadges.push({ label: "Возврат из чужих рук (½ д.)", tone: "mag" });
+      } else {
+        slots = [{ size: "4x1", count: 4, note: "ножны/петли или колчан" }];
+      }
+      break;
+    }
+
+    default: {
+      // Кастомная разгрузка или заплечный гаджет (Jump Pack, Gravchute, Vox Caster и т.д.).
+      container = !isNonCargoBackDevice(rigItem)
+        && (r.container === true || (backSlot && !baseSlots.length && !baseMagLocks.length && sys.gearCategory === "rig"));
+      if (sys.gearCategory === "rig" && (baseSlots.length || baseMagLocks.length)) {
+        if (tier === "poor") comfort = shiftComfort(baseComfort, +1);
+        else if (tier === "good") comfort = shiftComfort(baseComfort, -1);
+        else if (tier === "best") comfort = "normal";
+      }
+      if (customQualityText) {
+        qualitySummary = customQualityText;
+        qualityBadges.push({ label: tier === "poor" ? "Низкое кач." : tier === "good" ? "Хорошее кач." : "Высшее кач.", tone: tier === "poor" ? "warn" : "ok" });
+      } else if (comfort !== baseComfort) {
+        qualitySummary = `Качество изменяет удобство: ${RIG_COMFORT_LABEL[baseComfort]} → ${RIG_COMFORT_LABEL[comfort]}.`;
+        qualityBadges.push({ label: RIG_COMFORT_LABEL[comfort], tone: tier === "poor" ? "warn" : "ok" });
+      }
+      break;
+    }
+  }
+
+  const effDrawComfort = drawComfort || comfort;
+  const effStoreComfort = storeComfort || comfort;
+  const canQuickDraw = effDrawComfort === "normal";
+
+  return {
+    kind,
+    quality,
+    effectiveTier: tier,
+    comfort,
+    drawComfort: effDrawComfort,
+    storeComfort: effStoreComfort,
+    canQuickDraw,
+    backSlot,
+    container,
+    slots,
+    magLocks,
+    variants,
+    variant,
+    noRun,
+    loadedSpeedDrop,
+    containerWeightDiscount,
+    ignoreRigAndContentsWeight,
+    multiActionPair,
+    stealthMod,
+    qualityIgnored,
+    qualitySummary,
+    qualityBadges
+  };
+}
+
+// Разворачивает конфиг разгрузки (с учётом Качества) в плоский список слотов с уникальными id.
+export function expandSlots(rigItem, actor = null) {
+  const prof = resolveRigProfile(rigItem, actor);
   const out = [];
-  (r.slots || []).forEach((e, ei) => {
-    for (let c = 0; c < (e.count || 1); c++)
-      out.push({ id: `${rigItem.id}:s:${ei}:${c}`, size: e.size, note: e.note || "", isMag: false });
+  (prof.slots || []).forEach((e, ei) => {
+    const slComfort = e.comfort || prof.comfort;
+    for (let c = 0; c < (e.count || 1); c++) {
+      out.push({
+        id: `${rigItem.id}:s:${ei}:${c}`,
+        size: e.size,
+        note: e.note || "",
+        isMag: false,
+        comfort: slComfort,
+        canQuickDraw: slComfort === "normal"
+      });
+    }
   });
-  (r.magLocks || []).forEach((e, ei) => {
-    for (let c = 0; c < (e.count || 1); c++)
-      out.push({ id: `${rigItem.id}:m:${ei}:${c}`, size: e.size, note: e.note || "", isMag: true });
+  (prof.magLocks || []).forEach((e, ei) => {
+    const slComfort = e.comfort || prof.comfort;
+    for (let c = 0; c < (e.count || 1); c++) {
+      out.push({
+        id: `${rigItem.id}:m:${ei}:${c}`,
+        size: e.size,
+        note: e.note || "",
+        isMag: true,
+        comfort: slComfort,
+        canQuickDraw: slComfort === "normal"
+      });
+    }
   });
   return out;
 }
 
-// Разгрузка-контейнер (рюкзак): занимает спину и не имеет размерных слотов —
-// вмещает произвольные предметы, но доставание = полное действие.
-export function isContainerRig(rigItem) {
-  const r = rigItem?.system?.rig || {};
-  return !!r.backSlot && !(r.slots?.length) && !(r.magLocks?.length);
+// Разгрузка-контейнер (рюкзак): вмещает произвольные предметы, доставание = полное действие.
+// Для Best.Q Рюкзака остаётся true даже при наличии 4 магнитных замков; не срабатывает на Прыжковый Ранец / Вокс Кастер.
+export function isContainerRig(rigItem, actor = null) {
+  return resolveRigProfile(rigItem, actor).container;
 }
 
-export const RIG_COMFORT_HINT = {
-  normal:      "",
-  awkward:     "Неудобная: не даёт пользоваться Quick Draw.",
-  veryAwkward: "Очень неудобная: не даёт Quick Draw и перемещаться в Ход снятия/укладки."
-};
+/**
+ * Рассчитывает автоматические эффекты разгрузок (с учётом их Качества) на вес Ношения и Движение:
+ *  - Backpack Poor.Q: запрет Бега (noRun = true);
+ *  - Backpack Good.Q / Best.Q: −20 кг переносимого в рюкзаке в расчёте веса Ношения;
+ *  - Missile Rack Best.Q: вес ранца и всех ракет в нём не учитывается в Ношении (микро-репульсоры);
+ *  - Back Sheath Poor.Q (при наличии сложенного оружия): Бег → Натиск, Натиск → Полное Движение.
+ */
+export function computeRigEncumbranceAndMove(actor, items = [], stow = null) {
+  const stowMap = stow ?? (typeof actor?.getFlag === "function"
+    ? actor.getFlag("warhammer-dbc", "stowage")
+    : actor?.flags?.["warhammer-dbc"]?.stowage) ?? {};
+  const list = Array.isArray(items) ? items : [...(items || [])];
+  const itemWeight = (it) => {
+    const s = it?.system || {};
+    const w = parseFloat(s.weight) || 0;
+    if (["gear", "drug", "tool", "ammo"].includes(it?.type)) {
+      const rawQty = (s.quantity === undefined || s.quantity === null || s.quantity === "") ? 1 : Number(s.quantity);
+      const qty = Number.isFinite(rawQty) ? Math.max(0, Math.floor(rawQty)) : 1;
+      return w * qty;
+    }
+    return w;
+  };
+
+  const exemptItemIds = new Set();
+  let weightDiscount = 0;
+  let ignoredWeight = 0;
+  let noRun = false;
+  let speedDrop = false;
+  const notes = [];
+
+  for (const rig of list) {
+    if (rig?.type !== "gear" || !rig.system?.isRig) continue;
+    const rawQty = (rig.system?.quantity === undefined || rig.system?.quantity === null || rig.system?.quantity === "") ? 1 : Number(rig.system.quantity);
+    if (Number.isFinite(rawQty) && rawQty <= 0) continue;
+    // Если сама разгрузка спрятана внутри другой разгрузки — не применяем её активные эффекты ношения.
+    if (stowMap[rig.id]) continue;
+
+    const prof = resolveRigProfile(rig, actor);
+
+    if (prof.noRun) {
+      noRun = true;
+      notes.push(`${rig.name} (Poor.Q): нельзя совершать Бег.`);
+    }
+
+    if (prof.containerWeightDiscount > 0 && prof.container) {
+      const bpLoc = `bp:${rig.id}`;
+      let bpW = 0;
+      for (const it of list) {
+        if (it.id !== rig.id && stowMap[it.id] === bpLoc) bpW += itemWeight(it);
+      }
+      const saved = Math.round(Math.min(bpW, prof.containerWeightDiscount) * 100) / 100;
+      if (saved > 0) {
+        weightDiscount += saved;
+        notes.push(`${rig.name} (${prof.effectiveTier === "best" ? "Best.Q" : "Good.Q"}): −${saved} кг содержимого в Ношении.`);
+      }
+    }
+
+    if (prof.ignoreRigAndContentsWeight) {
+      exemptItemIds.add(rig.id);
+      let saved = itemWeight(rig);
+      const validIds = new Set(expandSlots(rig, actor).map(sl => sl.id));
+      for (const it of list) {
+        if (it.id !== rig.id && validIds.has(stowMap[it.id])) {
+          exemptItemIds.add(it.id);
+          saved += itemWeight(it);
+        }
+      }
+      saved = Math.round(saved * 100) / 100;
+      if (saved > 0) {
+        ignoredWeight += saved;
+        notes.push(`${rig.name} (Best.Q): микро-репульсоры (−${saved} кг).`);
+      }
+    }
+
+    if (prof.loadedSpeedDrop) {
+      const validIds = new Set(expandSlots(rig, actor).map(sl => sl.id));
+      const hasLoaded = list.some(it => it.id !== rig.id && validIds.has(stowMap[it.id]));
+      if (hasLoaded) {
+        speedDrop = true;
+        notes.push(`${rig.name} (Poor.Q): сложенное оружие снижает Бег → Натиск, Натиск → Полное Движение.`);
+      }
+    }
+  }
+
+  return {
+    exemptItemIds,
+    weightDiscount: Math.round(weightDiscount * 100) / 100,
+    ignoredWeight: Math.round(ignoredWeight * 100) / 100,
+    noRun,
+    speedDrop,
+    notes
+  };
+}

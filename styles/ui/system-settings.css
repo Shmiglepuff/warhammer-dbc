@@ -961,6 +961,33 @@
   box-shadow: 0 0 22px -6px rgba(220, 42, 77, 0.76), inset 0 0 20px rgba(125, 22, 44, 0.28);
 }
 
+.wh-settings-hub .whs-tc-harlequin {
+  background: linear-gradient(155deg, #1b1136 0%, #070511 100%);
+  color: #fcf6ec;
+  border-color: #9e8149;
+}
+.wh-settings-hub .whs-tc-harlequin::before {
+  background-image: url("../../assets/themes/banner-harlequin.webp");
+  opacity: 0.42;
+  filter: saturate(1.08) brightness(0.96);
+}
+.wh-settings-hub .whs-tc-harlequin .whs-tc-top {
+  background: linear-gradient(90deg, rgba(240, 56, 120, 0.22), transparent 50%, rgba(62, 242, 232, 0.16)), linear-gradient(180deg, #211440, #0b071a);
+  color: #fcf6ec;
+  border-bottom: 1px solid rgba(232, 194, 106, 0.62);
+  font-family: "WH Playfair Display SC", Georgia, serif;
+}
+.wh-settings-hub .whs-tc-harlequin .whs-tc-active { color: #74fff7; }
+.wh-settings-hub .whs-tc-harlequin .whs-tc-sigil {
+  background: linear-gradient(155deg, #fcf6ec 0%, #f03878 55%, #3ef2e8 100%);
+  -webkit-mask-image: url("../../assets/themes/sigil-harlequin.png");
+  mask-image: url("../../assets/themes/sigil-harlequin.png");
+}
+.wh-settings-hub .whs-tc-harlequin.is-on {
+  border-color: #f03878;
+  box-shadow: 0 0 22px -5px rgba(240, 56, 120, 0.78), inset 0 0 20px rgba(62, 242, 232, 0.20);
+}
+
 /* Панель акцентов Скверны / Палитры Когитатора (скульптурная рама --rt-chat-panel-url) */
 .wh-settings-hub .whs-accent-bar {
   display: flex;

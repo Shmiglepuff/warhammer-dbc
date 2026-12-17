@@ -79,7 +79,7 @@ html body .application:is(
 }
 
 /* Шапка всех плавающих окон — вровень с 12px рамой, с геральдическим гербом темы (как у чарлиста) */
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) body :is(
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, :root) body :is(
   .app.window-app,
   .application:has(> .window-header)
 ):not(:where(
@@ -91,7 +91,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari,
   .dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog,
   .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog
 )) > .window-header,
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) body .application:is(
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, :root) body .application:is(
   .wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade,
   .wh-item-picker-dialog, .wh-library-browser-dialog,
   .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
@@ -134,7 +134,7 @@ html body .application:is(
 ).minimized > .window-header {
   margin: 0 !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) body :is(
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, :root) body :is(
   .app.window-app,
   .application:has(> .window-header)
 ):not(:where(
@@ -146,7 +146,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari,
   .dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog,
   .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog
 )) > .window-header::before,
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) body .application:is(
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, :root) body .application:is(
   .wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade,
   .wh-item-picker-dialog, .wh-library-browser-dialog,
   .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
@@ -170,7 +170,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari,
   box-shadow: 0 0 0 1px var(--cs-rim);
   filter: drop-shadow(0 2px 5px #000000) !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) body :is(
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, :root) body :is(
   .app.window-app,
   .application:has(> .window-header)
 ):not(:where(
@@ -182,7 +182,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari,
   .dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog,
   .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog
 )) > .window-header :is(.window-icon),
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) body .application:is(
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, :root) body .application:is(
   .wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade,
   .wh-item-picker-dialog, .wh-library-browser-dialog,
   .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
@@ -192,7 +192,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari,
 ) > .window-header :is(.window-icon) {
   display: none !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) body :is(
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, :root) body :is(
   .app.window-app,
   .application:has(> .window-header)
 ):not(:where(
@@ -204,7 +204,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari,
   .dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog,
   .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog
 )) > .window-header::after,
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) body .application:is(
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, :root) body .application:is(
   .wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade,
   .wh-item-picker-dialog, .wh-library-browser-dialog,
   .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
@@ -214,7 +214,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari,
 ) > .window-header::after {
   display: none !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) body :is(
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, :root) body :is(
   .app.window-app,
   .application:has(> .window-header)
 ):not(:where(
@@ -226,7 +226,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari,
   .dialog, .wh-test-dialog, .wh-atk3-dialog, .wh-psy-dialog, .wh-tech-dialog,
   .wda-twf-dialog, .wh-ae-dialog, .wh-rel-dialog, .wh-cgq-dlg, .wh-attack-dialog, .wh-ammo-dialog
 )) > .window-header .window-title,
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) body .application:is(
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, :root) body .application:is(
   .wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade,
   .wh-item-picker-dialog, .wh-library-browser-dialog,
   .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm,
@@ -241,7 +241,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari,
   text-shadow: 0 2px 6px #000000 !important;
 }
 /* Единый стандарт кнопок шапки («Крестик», «⋮», замок, досье и т.д.) для ВСЕХ AppV2-окон системы и Foundry */
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) body .application:has(> .window-header):not(:where(
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, :root) body .application:has(> .window-header):not(:where(
   #sidebar, #hotbar, #players, #scene-controls, #scene-navigation,
   #chat-notifications, #notifications, #fps, #pause, #wh-sector, #wh-hud,
   #wh-world-auspex, #wh-nl-widget, #wh-env-widget, #camera-views, .tour
@@ -266,7 +266,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari,
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.88)) !important;
   transition: filter 0.14s ease, color 0.14s ease, transform 0.12s ease;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) body .application:has(> .window-header):not(:where(
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, :root) body .application:has(> .window-header):not(:where(
   #sidebar, #hotbar, #players, #scene-controls, #scene-navigation,
   #chat-notifications, #notifications, #fps, #pause, #wh-sector, #wh-hud,
   #wh-world-auspex, #wh-nl-widget, #wh-env-widget, #camera-views, .tour
@@ -275,7 +275,7 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari,
   font-size: 12px !important;
   line-height: 1 !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) body .application:has(> .window-header):not(:where(
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, :root) body .application:has(> .window-header):not(:where(
   #sidebar, #hotbar, #players, #scene-controls, #scene-navigation,
   #chat-notifications, #notifications, #fps, #pause, #wh-sector, #wh-hud,
   #wh-world-auspex, #wh-nl-widget, #wh-env-widget, #camera-views, .tour
@@ -287,11 +287,11 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari,
   transform: scale(1.05);
 }
 /* Кнопки шапки V1-окон (текст + иконка) без обрезания ширины */
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) body .app.window-app:not(:where(.dialog, .wh-cog)) > .window-header .header-button {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, :root) body .app.window-app:not(:where(.dialog, .wh-cog)) > .window-header .header-button {
   color: var(--cs-rim-hi) !important;
   text-shadow: 0 1px 3px #000000 !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, :root) body .app.window-app:not(:where(.dialog, .wh-cog)) > .window-header .header-button:hover {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin, :root) body .app.window-app:not(:where(.dialog, .wh-cog)) > .window-header .header-button:hover {
   color: #ffffff !important;
   text-shadow: 0 0 8px var(--cs-glow) !important;
 }

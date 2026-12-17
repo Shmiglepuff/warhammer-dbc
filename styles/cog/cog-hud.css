@@ -280,6 +280,38 @@ html.wh-theme-haemonculi .whx-bar .whx-btn:hover {
   border-color: rgba(220, 42, 77, 0.74);
   box-shadow: inset 0 0 12px rgba(125, 22, 44, 0.28), 0 0 10px -2px rgba(220, 42, 77, 0.44);
 }
+html.wh-theme-harlequin .whx-bar {
+  --phos: #f03878;
+  --phos-hi: #ff9ec4;
+  --phos-mid: #d9b8e8;
+  --phos-dim: #9e90be;
+  --amber: #e8c26a;
+  --cyan: #3ef2e8;
+  --hud-ink-hi: #fcf6ec;
+  --hud-ink: #e8e2f2;
+  --hud-label: #e8c26a;
+  --hud-muted: #a699c4;
+  --hud-ranged: #3ef2e8;
+  --hud-melee: #f03878;
+  --hud-hp-ok: #3ef2e8;
+  --hud-num: #fcf6ec;
+  --hud-danger: #ff4274;
+  --hud-icon-flt: saturate(1.06) brightness(1.06) contrast(1.06);
+  --hud-glow: rgba(240, 56, 120, 0.42);
+  --hud-btn-rim: rgba(232, 194, 106, 0.42);
+}
+html.wh-theme-harlequin .whx-bar .whx-btn,
+html.wh-theme-harlequin .whx-bar .whx-pill {
+  border-radius: 2px 8px 2px 8px;
+}
+html.wh-theme-harlequin .whx-bar .whx-tab {
+  border-radius: 2px 8px 2px 8px;
+  clip-path: none;
+}
+html.wh-theme-harlequin .whx-bar .whx-btn:hover {
+  border-color: rgba(62, 242, 232, 0.78);
+  box-shadow: inset 0 0 12px rgba(240, 56, 120, 0.24), 0 0 10px -2px rgba(62, 242, 232, 0.44);
+}
 
 /* ── Режимы экрана и выбираемые схемы подсветки текста (только тема Империум) ── */
 html.wh-theme-imperium.wh-mode-amber .whx-bar,
@@ -460,10 +492,10 @@ html.wh-theme-night .whx-idle-wing.is-r { margin-left: -4px; }
 html.wh-theme-chaos .whx-idle-wing { width: 38px; height: 42px; flex-basis: 38px; }
 html.wh-theme-chaos .whx-idle-wing.is-l { margin-right: -3px; }
 html.wh-theme-chaos .whx-idle-wing.is-r { margin-left: -3px; }
-html:is(.wh-theme-aeldari, .wh-theme-haemonculi) .whx-idle-wing { width: 44px; height: 40px; flex-basis: 44px; }
+html:is(.wh-theme-aeldari, .wh-theme-haemonculi, .wh-theme-harlequin) .whx-idle-wing { width: 44px; height: 40px; flex-basis: 44px; }
 html.wh-theme-drukhari .whx-idle-wing { width: 46px; height: 42px; flex-basis: 46px; }
-html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) .whx-idle-wing.is-l { margin-right: -4px; }
-html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) .whx-idle-wing.is-r { margin-left: -4px; }
+html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) .whx-idle-wing.is-l { margin-right: -4px; }
+html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) .whx-idle-wing.is-r { margin-left: -4px; }
 .whx-idle-body {
   display: inline-flex; align-items: center; gap: 10px; height: 38px; padding: 0 14px;
   border-radius: 3px; border: 1.5px solid color-mix(in srgb, var(--brass) 75%, #000);
@@ -1067,6 +1099,7 @@ html.wh-theme-chaos.wh-accent-nurgle .whx-stage {
 }
 .whx-shield.on { background: var(--hud-ranged); color: #050a08; border-color: var(--phos-hi); box-shadow: 0 0 6px var(--hud-glow); }
 html.wh-theme-haemonculi .whx-shield.on { color: #ffffff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85); }
+html.wh-theme-harlequin .whx-shield.on { color: #fcf6ec; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85); }
 
 /* Нижняя полочка левого крыла: быстрые слоты оружия + безоружный бой */
 .whx-w-rack {
@@ -1099,6 +1132,8 @@ html.wh-theme-haemonculi .whx-shield.on { color: #ffffff; text-shadow: 0 1px 2px
 html:is(.wh-theme-night, .wh-theme-drukhari) .whx-slot.hand-off b { color: #ffffff; }
 html.wh-theme-haemonculi .whx-slot b { color: #ffffff; }
 html.wh-theme-haemonculi .whx-slot.hand-off b { color: #140a0c; }
+html.wh-theme-harlequin .whx-slot b { color: #fcf6ec; }
+html.wh-theme-harlequin .whx-slot.hand-off b { color: #070511; }
 .whx-slot.is-stowed { opacity: 0.72; }
 .whx-slot.is-stowed:hover { opacity: 1; }
 .whx-slot-add {
@@ -1256,6 +1291,37 @@ html.wh-theme-haemonculi .whx-ped-side small { font-size: 8.5px; }
 html.wh-theme-haemonculi .whx-ped-side b { font-size: 13.5px; }
 html.wh-theme-haemonculi .whx-fate-arc { top: 61.4%; }
 html.wh-theme-haemonculi .whx-port-name { top: 53.8%; }
+
+/* Точная посадка элементов HUD на скульптурное шасси Арлекинов (1600×480) */
+html.wh-theme-harlequin .whx-wing {
+  top: 26.8%;
+  width: 22.0%;
+  height: 35.6%;
+  padding: 2px 5px;
+}
+html.wh-theme-harlequin .whx-wing.is-left  { left: 8.6%; }
+html.wh-theme-harlequin .whx-wing.is-right { left: 69.4%; }
+html.wh-theme-harlequin .whx-w-defs { gap: 2px; }
+html.wh-theme-harlequin .whx-row-btn,
+html.wh-theme-harlequin .whx-stance,
+html.wh-theme-harlequin .whx-shield,
+html.wh-theme-harlequin .whx-foot-btn { height: 21px; }
+html.wh-theme-harlequin .whx-tab { height: 22px; }
+html.wh-theme-harlequin .whx-tabs:has(> .whx-tab:nth-child(5)) .whx-tab { height: 18px; }
+html.wh-theme-harlequin .whx-slot,
+html.wh-theme-harlequin .whx-unarmed a,
+html.wh-theme-harlequin .whx-rack-gear { width: 20px; height: 20px; flex-basis: 20px; }
+html.wh-theme-harlequin .whx-slot img.whx-art-ico { width: 16px; height: 16px; }
+html.wh-theme-harlequin .whx-socket { top: 32.6%; width: 6.6%; height: 21.8%; }
+html.wh-theme-harlequin .whx-socket.is-main { left: 31.8%; }
+html.wh-theme-harlequin .whx-socket.is-off  { left: 61.6%; }
+html.wh-theme-harlequin .whx-sock-top { top: -15px; }
+html.wh-theme-harlequin .whx-sock-bot { bottom: -16px; }
+html.wh-theme-harlequin .whx-pedestal { left: 41.0%; top: 68.8%; width: 18.0%; height: 9.6%; }
+html.wh-theme-harlequin .whx-ped-side small { font-size: 8.5px; }
+html.wh-theme-harlequin .whx-ped-side b { font-size: 13.5px; }
+html.wh-theme-harlequin .whx-fate-arc { top: 63.4%; }
+html.wh-theme-harlequin .whx-port-name { top: 55.6%; }
 
 /* Точная посадка элементов HUD на скульптурное шасси Друкхари (1600×480) */
 html.wh-theme-drukhari .whx-wing {
@@ -1466,6 +1532,7 @@ html:is(.wh-theme-haemonculi, .wh-theme-drukhari) #wh-hud .whx-stance select {
 }
 html:is(.wh-theme-night, .wh-theme-drukhari) .whx-wpn-hbtn.is-off.on { color: #ffffff; }
 html.wh-theme-haemonculi .whx-wpn-hbtn.is-main.on { color: #ffffff; }
+html.wh-theme-harlequin .whx-wpn-hbtn.is-main.on { color: #fcf6ec; }
 .whx-dr-note { margin-top: 6px; font-size: calc(10.5px + var(--wfz, 0px)); color: var(--hud-ink); }
 .whx-dr-note em { margin-right: 8px; color: var(--hud-ink-hi); font-style: normal; }
 .whx-dr-armor { display: flex; align-items: center; gap: 16px; }
@@ -1599,10 +1666,10 @@ html.wh-theme-chaos body.wh-hud-on.wh-hotbar-on #hotbar::before,
 html.wh-theme-chaos body.wh-hud-on.wh-hotbar-on #hotbar::after { width: 38px; height: 44px; }
 html.wh-theme-chaos body.wh-hud-on.wh-hotbar-on #hotbar::before { left: -35px; }
 html.wh-theme-chaos body.wh-hud-on.wh-hotbar-on #hotbar::after  { right: -35px; }
-html:is(.wh-theme-aeldari, .wh-theme-haemonculi) body.wh-hud-on.wh-hotbar-on #hotbar::before,
-html:is(.wh-theme-aeldari, .wh-theme-haemonculi) body.wh-hud-on.wh-hotbar-on #hotbar::after { width: 44px; height: 40px; }
-html:is(.wh-theme-aeldari, .wh-theme-haemonculi) body.wh-hud-on.wh-hotbar-on #hotbar::before { left: -40px; }
-html:is(.wh-theme-aeldari, .wh-theme-haemonculi) body.wh-hud-on.wh-hotbar-on #hotbar::after  { right: -40px; }
+html:is(.wh-theme-aeldari, .wh-theme-haemonculi, .wh-theme-harlequin) body.wh-hud-on.wh-hotbar-on #hotbar::before,
+html:is(.wh-theme-aeldari, .wh-theme-haemonculi, .wh-theme-harlequin) body.wh-hud-on.wh-hotbar-on #hotbar::after { width: 44px; height: 40px; }
+html:is(.wh-theme-aeldari, .wh-theme-haemonculi, .wh-theme-harlequin) body.wh-hud-on.wh-hotbar-on #hotbar::before { left: -40px; }
+html:is(.wh-theme-aeldari, .wh-theme-haemonculi, .wh-theme-harlequin) body.wh-hud-on.wh-hotbar-on #hotbar::after  { right: -40px; }
 html.wh-theme-drukhari body.wh-hud-on.wh-hotbar-on #hotbar::before,
 html.wh-theme-drukhari body.wh-hud-on.wh-hotbar-on #hotbar::after { width: 44px; height: 44px; }
 html.wh-theme-drukhari body.wh-hud-on.wh-hotbar-on #hotbar::before { left: -40px; }

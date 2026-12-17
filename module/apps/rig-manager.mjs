@@ -1,12 +1,17 @@
 // ════════════════════════════════════════════════════════════════════════
 //  Разгрузка — окно размещения предметов по слотам (Warhammer DBC).
-//  Слотовая модель: разгрузки (gear с isRig) дают именованные слоты фикс-
-//  размера; предмет кладётся в слот, если помещается по размеру. Рюкзаки —
-//  контейнеры (любой предмет, доставание = полное действие). Размещение
-//  хранится на акторе во флаге warhammer-dbc.stowage = { itemId: location }.
+//  Слотовая модель с масштабированием от Качества (Poor/Common/Good/Best):
+//  разгрузки (gear с isRig) дают именованные слоты, магнитные замки и/или
+//  контейнер-рюкзак. Качество меняет слоты, замки, удобство (Quick Draw),
+//  вес Ношения и ограничения движения в реальном времени.
+//  Размещение хранится на акторе во флаге warhammer-dbc.stowage = { itemId: location }.
 // ════════════════════════════════════════════════════════════════════════
 
-import { STOWABLE_TYPES, itemSizeStr, fits, expandSlots, isContainerRig, RIG_COMFORT_HINT } from "../constants/rig.mjs";
+import {
+  STOWABLE_TYPES, itemSizeStr, fits, expandSlots, resolveRigProfile,
+  RIG_COMFORT_HINT, RIG_COMFORT_LABEL, computeRigEncumbranceAndMove
+} from "../constants/rig.mjs";
+import { ITEM_QUALITY, qualityListFor, normQuality } from "../constants/quality.mjs";
 import { ITEM_TYPES } from "../constants/items.mjs";
 import { resolveActor } from "../helpers/actor-resolve.mjs";
 import { WhAppBase } from "../sheets/v2/legacy-app.mjs";
@@ -41,7 +46,7 @@ export class RigManager extends WhAppBase {
     return foundry.utils.mergeObject(super.defaultOptions, {
       classes: ["warhammer-dbc", "wh-holo", "wh-rig"],
       template: "systems/warhammer-dbc/templates/apps/rig-manager.hbs",
-      width: 640, height: 720, resizable: true,
+      width: 680, height: 740, resizable: true,
       scrollY: [".wh-rig-scroll"]
     });
   }
@@ -105,42 +110,64 @@ export class RigManager extends WhAppBase {
       if (this.rendered) this.render(false);
     }
   }
+  async _setRigQuality(rigId, quality) {
+    const actor = this.actor;
+    if (!_canEditActor(actor) || !rigId) return;
+    const rig = actor.items?.get(rigId);
+    if (!rig || rig.type !== "gear") return;
+    const allowed = qualityListFor(rig);
+    const nextQ = allowed.includes(quality) ? quality : normQuality(quality);
+    await rig.update({ "system.quality": nextQ });
+    if (this.rendered) this.render(false);
+  }
+  async _setRigVariant(rigId, variant) {
+    const actor = this.actor;
+    if (!_canEditActor(actor) || !rigId) return;
+    const rig = actor.items?.get(rigId);
+    if (!rig || rig.type !== "gear") return;
+    await rig.update({ "system.rig.variant": String(variant || "") });
+    if (this.rendered) this.render(false);
+  }
 
   getData() {
     const actor = this.actor;
     if (!actor) return { missing: true };
     const stow = actor.getFlag(NS, FLAG) || {};
     const items = actor.items;
+    const editable = _canEditActor(actor);
 
     const stowable = items.filter(i => STOWABLE_TYPES.includes(i.type));
     const rigs = items.filter(i => i.type === "gear" && i.system?.isRig);
 
-    // Первый проход: собираем все валидные слоты/контейнеры и реально занятые предметы,
-    // чтобы исчезнувшие слоты или дубликаты в одном слоте возвращались в «Не размещено».
+    // Первый проход: собираем все валидные слоты/контейнеры (с учётом Качества!)
+    // и реально занятые предметы, чтобы исчезнувшие при понижении качества слоты
+    // автоматически возвращали предметы в «Не размещено».
     const locOf = (id) => stow[id];
     const validLocs = new Set();
     const claimedItemIds = new Set();
+    const rigProfileMap = new Map();
     const rigSlotsMap = new Map();
     const slotOccupant = new Map();
     const containerItems = new Map();
 
     for (const rig of rigs) {
-      if (isContainerRig(rig)) {
+      const prof = resolveRigProfile(rig, actor);
+      rigProfileMap.set(rig.id, prof);
+      if (prof.container) {
         const loc = `bp:${rig.id}`;
         validLocs.add(loc);
-        const inBp = stowable.filter(i => i.id !== rig.id && locOf(i.id) === loc && !wouldCreateCycle(i.id, loc, stow));
+        const inBp = stowable.filter(i => i.id !== rig.id && !claimedItemIds.has(i.id) && locOf(i.id) === loc && !wouldCreateCycle(i.id, loc, stow));
         containerItems.set(rig.id, inBp);
         for (const i of inBp) claimedItemIds.add(i.id);
-      } else {
-        const expanded = expandSlots(rig);
-        rigSlotsMap.set(rig.id, expanded);
-        for (const sl of expanded) {
-          validLocs.add(sl.id);
-          const occ = stowable.find(i => i.id !== rig.id && !claimedItemIds.has(i.id) && locOf(i.id) === sl.id && !wouldCreateCycle(i.id, sl.id, stow));
-          if (occ) {
-            slotOccupant.set(sl.id, occ);
-            claimedItemIds.add(occ.id);
-          }
+      }
+      const expanded = expandSlots(rig, actor);
+      rigSlotsMap.set(rig.id, expanded);
+      for (const sl of expanded) {
+        validLocs.add(sl.id);
+        const occ = stowable.find(i => i.id !== rig.id && !claimedItemIds.has(i.id) && locOf(i.id) === sl.id && !wouldCreateCycle(i.id, sl.id, stow));
+        if (occ) {
+          slotOccupant.set(sl.id, occ);
+          claimedItemIds.add(occ.id);
         }
       }
     }
@@ -150,37 +177,108 @@ export class RigManager extends WhAppBase {
       return Boolean(loc && validLocs.has(loc) && claimedItemIds.has(item.id));
     };
 
-    const wt = (i) => Number(i.system?.weight) || 0;
+    const wt = (i) => {
+      const w = Number(i.system?.weight) || 0;
+      if (["gear", "drug", "tool", "ammo"].includes(i.type)) {
+        const q = Number(i.system?.quantity);
+        return Math.round(w * (Number.isFinite(q) ? Math.max(0, q) : 1) * 100) / 100;
+      }
+      return w;
+    };
     const wsum = (arr) => Math.round(arr.reduce((a, i) => a + wt(i), 0) * 100) / 100;
 
     const rigViews = rigs.map(rig => {
-      const comfort = rig.system?.rig?.comfort || "normal";
-      const comfortHint = RIG_COMFORT_HINT[comfort] || "";
-      const canQuickDraw = comfort === "normal";        // неудобные не дают Quick Draw
-      const backSlot = !!rig.system?.rig?.backSlot;
-      if (isContainerRig(rig)) {
+      const prof = rigProfileMap.get(rig.id) || resolveRigProfile(rig, actor);
+      const qKey = normQuality(rig.system?.quality);
+      const qInfo = ITEM_QUALITY[qKey] || ITEM_QUALITY.common;
+      const qualityOptions = qualityListFor(rig).map(k => ({
+        key: k,
+        label: ITEM_QUALITY[k]?.label || k,
+        abbr: ITEM_QUALITY[k]?.abbr || k,
+        selected: k === qKey
+      }));
+      const comfortHint = RIG_COMFORT_HINT[prof.comfort] || "";
+      const canQuickDraw = prof.canQuickDraw;
+      const backSlot = prof.backSlot;
+      const hasContainer = prof.container;
+      const expanded = rigSlotsMap.get(rig.id) || [];
+      const hasSlots = expanded.length > 0;
+      const backOnly = !hasContainer && !hasSlots;
+
+      let contents = [];
+      let addable = [];
+      let bpWeight = 0;
+      let bpDiscount = 0;
+      if (hasContainer) {
         const loc = `bp:${rig.id}`;
         const inBp = containerItems.get(rig.id) || [];
-        const contents = inBp.map(i => ({ id: i.id, name: i.name, size: itemSizeStr(i), weight: wt(i) }));
-        const addable = stowable
+        bpWeight = wsum(inBp);
+        bpDiscount = prof.containerWeightDiscount > 0
+          ? Math.round(Math.min(bpWeight, prof.containerWeightDiscount) * 100) / 100
+          : 0;
+        contents = inBp.map(i => ({ id: i.id, name: i.name, size: itemSizeStr(i), weight: wt(i) }));
+        addable = stowable
           .filter(i => i.id !== rig.id && !isAssigned(i) && !wouldCreateCycle(i.id, loc, stow))
           .map(i => ({ id: i.id, name: i.name, size: itemSizeStr(i) }));
-        return { id: rig.id, name: rig.name, container: true, comfortHint, canQuickDraw, backSlot,
-          contents, addable, count: contents.length, weight: wsum(inBp) };
       }
-      const inRig = [];
-      const slots = (rigSlotsMap.get(rig.id) || []).map(sl => {
+
+      const inSlots = [];
+      const mixedComfort = expanded.some(s => s.comfort !== prof.comfort);
+      const slots = expanded.map(sl => {
         const occ = slotOccupant.get(sl.id) || null;
-        if (occ) inRig.push(occ);
+        if (occ) inSlots.push(occ);
         const opts = occ ? [] : stowable
           .filter(i => i.id !== rig.id && !isAssigned(i) && !wouldCreateCycle(i.id, sl.id, stow) && fits(itemSizeStr(i), sl.size))
           .map(i => ({ id: i.id, name: i.name, size: itemSizeStr(i) }));
-        return { id: sl.id, size: sl.size, note: sl.note, isMag: sl.isMag,
-          item: occ ? { id: occ.id, name: occ.name, weight: wt(occ) } : null, opts };
+        const slotComfortTag = (mixedComfort && sl.comfort !== "normal")
+          ? (sl.comfort === "veryAwkward" ? "оч. неуд." : "неуд.")
+          : "";
+        return {
+          id: sl.id, size: sl.size, note: sl.note, isMag: sl.isMag,
+          slotComfortTag,
+          item: occ ? { id: occ.id, name: occ.name, weight: wt(occ) } : null,
+          opts
+        };
       });
-      return { id: rig.id, name: rig.name, container: false, comfortHint, canQuickDraw, backSlot,
-        slots, count: inRig.length, total: slots.length, weight: wsum(inRig),
-        isMagAny: slots.some(s => s.isMag) };
+
+      const slotsWeight = wsum(inSlots);
+      const totalWeight = Math.round((bpWeight + slotsWeight) * 100) / 100;
+      const variants = prof.variants
+        ? prof.variants.map(v => ({ ...v, selected: v.key === prof.variant }))
+        : null;
+
+      return {
+        id: rig.id,
+        name: rig.name,
+        qualityKey: qKey,
+        qualityAbbr: qInfo.abbr,
+        qualityLabel: qInfo.label,
+        qualityOptions,
+        qualitySummary: prof.qualitySummary,
+        qualityBadges: prof.qualityBadges,
+        variants,
+        container: hasContainer,
+        hasSlots,
+        backOnly,
+        comfort: prof.comfort,
+        comfortLabel: RIG_COMFORT_LABEL[prof.comfort] || prof.comfort,
+        comfortHint,
+        canQuickDraw,
+        backSlot,
+        contents,
+        addable,
+        bpCount: contents.length,
+        bpWeight,
+        bpDiscount,
+        slots,
+        slotCount: inSlots.length,
+        slotTotal: slots.length,
+        count: contents.length + inSlots.length,
+        total: slots.length,
+        weight: totalWeight,
+        weightIgnored: prof.ignoreRigAndContentsWeight,
+        isMagAny: slots.some(s => s.isMag)
+      };
     });
 
     // Не размещено: стоуимые предметы без валидной/занятой локации.
@@ -190,11 +288,17 @@ export class RigManager extends WhAppBase {
       .sort((a, b) => a.name.localeCompare(b.name, "ru"));
 
     // Спину можно занять только одной разгрузкой — предупреждаем при конфликте.
-    const backCount = rigs.filter(r => r.system?.rig?.backSlot).length;
+    const backCount = rigViews.filter(r => r.backSlot).length;
+    const rigFx = computeRigEncumbranceAndMove(actor, [...items], stow);
 
     return {
-      actorName: actor.name, hasRigs: rigViews.length > 0, rigs: rigViews, unassigned,
+      actorName: actor.name,
+      editable,
+      hasRigs: rigViews.length > 0,
+      rigs: rigViews,
+      unassigned,
       backConflict: backCount > 1,
+      rigFxNotes: rigFx.notes,
       unassignedWeight: wsum(unassignedItems)
     };
   }
@@ -202,6 +306,14 @@ export class RigManager extends WhAppBase {
   activateListeners(html) {
     super.activateListeners(html);
     const el = html[0] ?? html;
+    // Смена качества разгрузки прямо в менеджере
+    el.querySelectorAll("[data-rig-quality]").forEach(sel => sel.addEventListener("change", e => {
+      this._setRigQuality(sel.dataset.rigQuality, e.target.value);
+    }));
+    // Смена компоновки (Good.Q / Best.Q Бандольер и Ремень)
+    el.querySelectorAll("[data-rig-variant]").forEach(sel => sel.addEventListener("change", e => {
+      this._setRigVariant(sel.dataset.rigVariant, e.target.value);
+    }));
     // Назначить предмет в слот
     el.querySelectorAll("[data-slot-assign]").forEach(sel => sel.addEventListener("change", e => {
       const itemId = e.target.value; if (!itemId) return;

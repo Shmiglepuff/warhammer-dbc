@@ -11,6 +11,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { esc } from "../helpers/html.mjs";
+import { resolveRigProfile } from "./rig.mjs";
 
 /** Базовый реестр качества. acqMod — модификатор сложности добычи/крафта/улучшения. */
 export const ITEM_QUALITY = {
@@ -93,6 +94,7 @@ export function qualityCategory(item) {
   }
   if (t === "armor")      return "armor";
   if (t === "forcefield") return "shield";
+  if (t === "gear" && item?.system?.isRig && item?.system?.gearCategory === "rig") return "rig";
   return "misc"; // gear, tool, cybernetic, implant и прочее
 }
 
@@ -114,6 +116,13 @@ export function qualityEffects(item) {
   const info = ITEM_QUALITY[q];
   const auto = {};
   const reminders = [];
+
+  if (cat === "rig") {
+    const prof = resolveRigProfile(item, item?.parent || null);
+    auto.rigProfile = prof;
+    if (prof.qualitySummary) reminders.push(prof.qualitySummary);
+    return { cat, info, auto, reminders };
+  }
 
   // У друкхари и эльдар свои таблицы эффектов (Arts.Q, Руны Защиты и т.д.).
   if (isDrukhariItem(item)) return drukhariQualityEffects(cat, q, info);

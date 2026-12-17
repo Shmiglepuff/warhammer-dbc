@@ -42,9 +42,15 @@ const LITANIES_HAEMONCULI = Object.freeze([
   "✠ АНАТОМИЯ СТРАДАНИЯ БЕЗУПРЕЧНА ✠", "✠ ИХОРОМ СШИТЫ НИТИ ЖИЗНИ ✠"
 ]);
 
+const LITANIES_HARLEQUIN = Object.freeze([
+  "◆ ТАНЕЦ СМЕЮЩЕГОСЯ БОГА БЕСКОНЕЧЕН ◆", "◆ МАСКА ХРАНИТ ИСТИННЫЙ ЛИК ◆", "◆ ЧЁРНАЯ БИБЛИОТЕКА ПОМНИТ ВСЕ АКТЫ ◆",
+  "◆ ЗАНАВЕС ПОДНЯТ · ИГРА НАЧАЛАСЬ ◆", "◆ ДОМИНО-ПОЛЕ СКРЫВАЕТ ШАГИ ТРУППЫ ◆"
+]);
+
 const RUNES = "ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ✶";
 const ELDAR_GLYPHS = "◇◈✧✦⋆❖◈◇";
 const HAEM_GLYPHS = "✠×÷†‡·•";
+const HARLEQUIN_GLYPHS = "◆◇◈❖♦✧✦◊";
 
 const pickOf = (arr, seed) => arr[seed % arr.length];
 
@@ -62,7 +68,7 @@ export function binaryCant(seed, len = 96) {
 /** Случайная литания для нового окна. */
 export const randomLitany = () => LITANIES[Math.floor(Math.random() * LITANIES.length)];
 
-/** Рунная/глифическая лента тем («chaos», «night», «aeldari», «drukhari», «haemonculi») — детерминированно от seed. */
+/** Рунная/глифическая лента тем («chaos», «night», «aeldari», «drukhari», «haemonculi», «harlequin») — детерминированно от seed. */
 export function themedCant(seed, kind, len = 40) {
   let x = (seed * 7919 + 104729) % 233280, out = "";
   for (let i = 0; i < len; i++) {
@@ -71,6 +77,7 @@ export function themedCant(seed, kind, len = 40) {
     if (kind === "chaos") out += RUNES[Math.floor(r * RUNES.length)];
     else if (kind === "aeldari" || kind === "drukhari") out += ELDAR_GLYPHS[Math.floor(r * ELDAR_GLYPHS.length)];
     else if (kind === "haemonculi") out += HAEM_GLYPHS[Math.floor(r * HAEM_GLYPHS.length)];
+    else if (kind === "harlequin") out += HARLEQUIN_GLYPHS[Math.floor(r * HARLEQUIN_GLYPHS.length)];
     else out += r < 0.45 ? "·" : r < 0.75 ? "–" : r < 0.9 ? "—" : " ";
   }
   return out;
@@ -91,8 +98,8 @@ export function decorateCogFrame(el, litany = randomLitany(), seed = Math.floor(
     <i class="whc-gland l" aria-hidden="true"></i><i class="whc-gland r" aria-hidden="true"></i>
     <i class="whc-rivet tl"></i><i class="whc-rivet tr"></i><i class="whc-rivet bl"></i><i class="whc-rivet br"></i>
     <div class="whc-footer" aria-hidden="true">
-      <span class="whc-led"></span><span class="whc-litany" data-t="imperium">${litany}</span><span class="whc-litany" data-t="chaos">${pickOf(LITANIES_CHAOS, seed)}</span><span class="whc-litany" data-t="night">${pickOf(LITANIES_NIGHT, seed)}</span><span class="whc-litany" data-t="aeldari">${pickOf(LITANIES_AELDARI, seed)}</span><span class="whc-litany" data-t="drukhari">${pickOf(LITANIES_DRUKHARI, seed)}</span><span class="whc-litany" data-t="haemonculi">${pickOf(LITANIES_HAEMONCULI, seed)}</span>
-      <span class="whc-cant" data-t="imperium">${binaryCant(seed, 48)}</span><span class="whc-cant" data-t="chaos">${themedCant(seed, "chaos")}</span><span class="whc-cant" data-t="night">${themedCant(seed, "night", 56)}</span><span class="whc-cant" data-t="aeldari">${themedCant(seed, "aeldari", 44)}</span><span class="whc-cant" data-t="drukhari">${themedCant(seed, "drukhari", 44)}</span><span class="whc-cant" data-t="haemonculi">${themedCant(seed, "haemonculi", 48)}</span>
+      <span class="whc-led"></span><span class="whc-litany" data-t="imperium">${litany}</span><span class="whc-litany" data-t="chaos">${pickOf(LITANIES_CHAOS, seed)}</span><span class="whc-litany" data-t="night">${pickOf(LITANIES_NIGHT, seed)}</span><span class="whc-litany" data-t="aeldari">${pickOf(LITANIES_AELDARI, seed)}</span><span class="whc-litany" data-t="drukhari">${pickOf(LITANIES_DRUKHARI, seed)}</span><span class="whc-litany" data-t="haemonculi">${pickOf(LITANIES_HAEMONCULI, seed)}</span><span class="whc-litany" data-t="harlequin">${pickOf(LITANIES_HARLEQUIN, seed)}</span>
+      <span class="whc-cant" data-t="imperium">${binaryCant(seed, 48)}</span><span class="whc-cant" data-t="chaos">${themedCant(seed, "chaos")}</span><span class="whc-cant" data-t="night">${themedCant(seed, "night", 56)}</span><span class="whc-cant" data-t="aeldari">${themedCant(seed, "aeldari", 44)}</span><span class="whc-cant" data-t="drukhari">${themedCant(seed, "drukhari", 44)}</span><span class="whc-cant" data-t="haemonculi">${themedCant(seed, "haemonculi", 48)}</span><span class="whc-cant" data-t="harlequin">${themedCant(seed, "harlequin", 44)}</span>
     </div>`;
   el.appendChild(casing);
   // «Включение экрана» — только при первом открытии; потом перерисовки без вспышки.

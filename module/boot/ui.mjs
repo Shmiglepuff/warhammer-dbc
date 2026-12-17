@@ -41,6 +41,7 @@ const openCraftWorkshop = (...a) => import("../apps/craft-workshop.mjs").then(m 
 const openRelationsGraph = (...a) => import("../apps/relations-graph.mjs").then(m => m.openRelationsGraph(...a));
 const openBestiary      = (...a) => import("../apps/bestiary.mjs").then(m => m.openBestiary(...a));
 const openRigManager    = (...a) => import("../apps/rig-manager.mjs").then(m => m.openRigManager(...a));
+const openGearModExchange = (...a) => import("../apps/gear-mod-exchange.mjs").then(m => m.openGearModExchange(...a));
 const openSurgeon       = (...a) => import("../apps/surgeon.mjs").then(m => m.openSurgeon(...a));
 const openBattleHQ      = (...a) => import("../apps/battle-hq.mjs").then(m => m.openBattleHQ(...a));
 const openCommandConsole = (...a) => import("../apps/command-console.mjs").then(m => m.openCommandConsole(...a));
@@ -56,7 +57,7 @@ export const refreshSceneNexus = () => { _nexusMod?.refreshSceneNexus?.(); };
 // ── Кнопка «Обзор звёздных систем» в меню управления сценой ───────────────────
 // Доступ-фолбэк (на случай иной версии API контролов): game.warhammerDBC.openSystemsOverview()
 Hooks.once("ready", () => {
-  game.warhammerDBC = foundry.utils.mergeObject(game.warhammerDBC || {}, { openSystemsOverview, openProtectorate, toggleSectorDrawer, openCraftWorkshop, openRelationsGraph, openCogitatorManager, openBestiary, openTarotReader, openRigManager, openSurgeon, openVeilMystic, veilShift, openSceneNexus, openEnvironment, openBattleHQ, openCommandConsole, openTradeExchange, openHackHub, openHackMinigame, openGmScreen: openGmScreenLazy, openCommandPalette: openCommandPaletteLazy, migrateWeaponGrips, applySidebarRail, setChatLanguage, createLanguageChatMessage });
+  game.warhammerDBC = foundry.utils.mergeObject(game.warhammerDBC || {}, { openSystemsOverview, openProtectorate, toggleSectorDrawer, openCraftWorkshop, openRelationsGraph, openCogitatorManager, openBestiary, openTarotReader, openRigManager, openGearModExchange, openSurgeon, openVeilMystic, veilShift, openSceneNexus, openEnvironment, openBattleHQ, openCommandConsole, openTradeExchange, openHackHub, openHackMinigame, openGmScreen: openGmScreenLazy, openCommandPalette: openCommandPaletteLazy, migrateWeaponGrips, applySidebarRail, setChatLanguage, createLanguageChatMessage });
 });
 
 // Кузница живёт в нижней панели вкладки актёров, а не в отдельном меню сцены.

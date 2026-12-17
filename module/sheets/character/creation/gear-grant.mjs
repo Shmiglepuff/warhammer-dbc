@@ -9,6 +9,8 @@ import { packDocs, packIndex } from "../../../helpers/pack-cache.mjs";
 import { esc } from "../../../helpers/html.mjs";
 import {
   POWER_ARMOUR_BUILT_INS,
+  GEAR_MOD_EXCHANGE_COUNT,
+  sanitizeGearExchanges,
   creationGearRarity,
   resolveRequestQuality,
   creationGearRequest,
@@ -474,7 +476,7 @@ export class GearGrantCreationMixin {
     race, past, sub, arch, archKey = "", subKey = "", align = "", isAstartes,
     raceKey = "", ynnariPast = "", harlequinPast = "", harlequinMasque = "", aeldariOrigin = null,
     extraOriginGear = [], upgradeStartGearQuality = null, upgradeStartWeaponsQuality = null,
-    talents = null, gearPicks = null, gearLibraryPicks = null
+    talents = null, gearPicks = null, gearLibraryPicks = null, gearExchanges = null
   }) {
     const { archGear, archHasArmor, raw } = composeCreationGearRaw({ race, past, sub, arch, archKey, subKey, extraOriginGear });
     if (!raw.trim() && !isAstartes) return 0;
@@ -484,6 +486,9 @@ export class GearGrantCreationMixin {
     // Связку внутри выбора («Клинок и Щит») разбираем только после выбора,
     // чтобы не разорвать её на независимые и потому неверные варианты.
     const resolved = resolveGearEntries(layout, choiceDefs, picks, false);
+    const allRequests = extractGearRequests(resolved);
+    const exchangedMap = sanitizeGearExchanges(gearExchanges, { resolved, requests: allRequests });
+    const reqByIdx = new Map(allRequests.map(rq => [rq.index, rq]));
 
     // Создаём конкретные предметы из компендиев; абстрактные категории оставляем GM.
     const created = [], matched = new Map();
@@ -565,11 +570,22 @@ export class GearGrantCreationMixin {
         race, past, sub, arch, archKey, subKey, align, isAstartes, raceKey, ynnariPast, harlequinPast, harlequinMasque, aeldariOrigin,
         talents, actorItems: [...this.actor.items]
       };
-      const requests = extractGearRequests(resolved);
+      const requests = allRequests
+        .map(rq => {
+          const exN = Number(exchangedMap[rq.index]) || 0;
+          const effQty = Math.max(0, rq.qty - exN);
+          return effQty > 0 ? { ...rq, qty: effQty } : null;
+        })
+        .filter(Boolean);
       const libraryPicks = gearLibraryPicks ?? await this._promptGearLibraryChoices(requests, gearCtx);
 
       // Батч-загрузка документов выбранных из библиотеки предметов (1 RTT вместо N).
-      const libEntries = [...libraryPicks];
+      const libEntries = [...libraryPicks].map(([ri, pick]) => {
+        const rq = reqByIdx.get(ri);
+        const exN = Number(exchangedMap[ri]) || 0;
+        const maxRefs = rq ? Math.max(0, rq.qty - exN) : (pick?.refs?.length || 0);
+        return [ri, { ...pick, refs: (pick?.refs || []).slice(0, maxRefs) }];
+      }).filter(([, pick]) => pick.refs.length > 0);
       const uniqueLibJobs = new Map();
       for (const [, pick] of libEntries) {
         for (const value of pick.refs) {
@@ -629,6 +645,7 @@ export class GearGrantCreationMixin {
       const uniqueFixedRefs = new Map();
       for (let ri = 0; ri < resolved.length; ri++) {
         if (matched.get(ri)) continue;
+        if (Number(exchangedMap[ri]) > 0) continue;
         const r = resolved[ri];
         if (/люб|модификац|доз|магазин|бионик|биоимплант|кибернетик|мехадендрит|ядов|реагент|элемент[а-я]*\s+арсенала|предмет[а-я]*\s+арсенала/i.test(r)
             || /по архетипу/i.test(r) || /^(?:импланты механикум|mechanicum implants)/i.test(r)) continue;
@@ -733,9 +750,16 @@ export class GearGrantCreationMixin {
       if (builtIn) { actualAdded += builtIn; created.push(`встроенные модификации силовой брони ×${builtIn}`); }
     } catch (e) { console.warn("warhammer-dbc | grant gear", e); }
 
-    // Карта в чат: конкретное снаряжение создано, выборы и особые комплекты — вручную.
+    // Карта в чат: конкретное снаряжение создано, обменянные позиции помечены ⇄, особые комплекты — вручную.
     const rows = resolved.map((r, i) => {
+      const exN = Number(exchangedMap[i]) || 0;
       const done = matched.get(i);
+      if (exN > 0 && !done) {
+        return `<li style="color:var(--cs-rim-hi, #f0d48a);opacity:.88;">⇄ ${esc(r)} <em>(обменено на ${exN * GEAR_MOD_EXCHANGE_COUNT} мод. ≤R2)</em></li>`;
+      }
+      if (exN > 0 && done) {
+        return `<li style="color:var(--cs-acc-hi, var(--rt-acc-hi, #b8ffdc));">✓ ${esc(r)} <em>(частично обменено: ${exN} → ${exN * GEAR_MOD_EXCHANGE_COUNT} мод. ≤R2)</em></li>`;
+      }
       return `<li${done ? ' style="color:var(--cs-acc-hi, var(--rt-acc-hi, #b8ffdc));"' : ""}>${done ? "✓ " : "▫ "}${esc(r)}</li>`;
     }).join("");
     const builtInRow = created.find(c => /встроенные модификации силовой брони/.test(c));
@@ -791,15 +815,16 @@ export class GearGrantCreationMixin {
       const doc = (packMap.get(packId) || []).find(d => d.id === id);
       if (!doc) continue;
       const d = doc.toObject(); delete d._id; delete d.folder; delete d.sort;
-      const targetStr = String(upg.target || "").trim();
+      const rawTarget = String(upg.target || "").trim();
+      const targetStr = (rawTarget === "__none__" || /^без\s+установки|^в\s+инвентарь/i.test(rawTarget)) ? "" : rawTarget;
       const targetCleaned = cleanGearName(targetStr);
       const targetRawKey = normGear(targetCleaned || targetStr);
-      const targetCandidates = [
+      const targetCandidates = targetStr ? [
         targetRawKey,
         EXTRA_GEAR_ALIASES[targetRawKey] ? normGear(EXTRA_GEAR_ALIASES[targetRawKey]) : "",
         GEAR_NAME_ALIASES[targetRawKey] ? normGear(GEAR_NAME_ALIASES[targetRawKey]) : "",
         normGear(targetStr)
-      ].filter((v, i, a) => v && a.indexOf(v) === i);
+      ].filter((v, i, a) => v && a.indexOf(v) === i) : [];
       const allowedHostTypes = doc.type === "weaponMod"
         ? new Set(["weapon"])
         : doc.type === "armorMod"

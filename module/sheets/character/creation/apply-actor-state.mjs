@@ -29,7 +29,7 @@ export function prepareCreationContext(sheet, params) {
     archCharPicks = null, subCharPicks = null,
     fateRollValue = null, halfEldarChoices = null,
     eldanarFriendlyChars = null, eldanarFriendlySkills = null,
-    gearUpgrades = null, scopedGp = null
+    gearUpgrades = null, gearExchanges = null, scopedGp = null
   } = params;
 
   const { race, arch, sub, past, pastKey } =
@@ -79,7 +79,7 @@ export function prepareCreationContext(sheet, params) {
     navigatorHouse, spliceAdaptations, infValue, gearPointPicks, loyal, aeldariOrigin,
     fateRollValue, halfEldarChoices,
     eldanarFriendlyChars, eldanarFriendlySkills,
-    gearUpgrades, scopedGp,
+    gearUpgrades, gearExchanges, scopedGp,
     race, arch, sub, past, pastKey,
     isAelBranch, aelEffBranch, aelBundle, psyAwakeningOn, ynnariRevenantOn, aelPrBonus, drukhariDropImm,
     aspirList, aspFx, divFx, hwResolved, hwFx, house, houseMutationKey, tradition, hePsyClass

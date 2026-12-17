@@ -60,11 +60,36 @@
     <label class="wr-label">Свой размер</label>
     <input type="text" name="system.itemSize" value="{{system.itemSize}}" class="wr-input-xs" placeholder="напр. 4x3"/>
   </div>
-  {{#if system.rig.slots.length}}
-  <div class="wprop-hint">Слоты: {{#each system.rig.slots}}<span class="roll-wprop">{{this.size}}×{{this.count}}{{#if this.note}} ({{this.note}}){{/if}}</span> {{/each}}</div>
-  {{/if}}
-  {{#if system.rig.magLocks.length}}
-  <div class="wprop-hint">Магнитные замки: {{#each system.rig.magLocks}}<span class="roll-wprop">{{this.size}}×{{this.count}}{{#if this.note}} ({{this.note}}){{/if}}</span> {{/each}}</div>
+  {{#if effectiveRig}}
+    {{#if effectiveRig.variants.length}}
+    <div class="weapon-row">
+      <label class="wr-label">Компоновка ({{qualityInfo.abbr}})</label>
+      <select name="system.rig.variant" class="wr-select-sm">
+        {{#each effectiveRig.variants as |v|}}
+        <option value="{{v.key}}" {{#if (eq ../effectiveRig.variant v.key)}}selected{{/if}}>{{v.label}}</option>
+        {{/each}}
+      </select>
+    </div>
+    {{/if}}
+    <div class="wprop-hint">
+      С учётом качества <b>{{qualityInfo.abbr}}</b>: удобство — <span class="roll-wprop">{{effectiveRig.comfortLabel}}</span>{{#if effectiveRig.canQuickDraw}} <span class="roll-wprop">Quick Draw ✓</span>{{/if}}{{#if effectiveRig.container}} <span class="roll-wprop">Контейнер-рюкзак</span>{{/if}}
+    </div>
+    {{#if effectiveRig.slots.length}}
+    <div class="wprop-hint">Слоты: {{#each effectiveRig.slots}}<span class="roll-wprop">{{this.size}}×{{this.count}}{{#if this.note}} ({{this.note}}){{/if}}</span> {{/each}}</div>
+    {{/if}}
+    {{#if effectiveRig.magLocks.length}}
+    <div class="wprop-hint">Магнитные замки: {{#each effectiveRig.magLocks}}<span class="roll-wprop">{{this.size}}×{{this.count}}{{#if this.note}} ({{this.note}}){{/if}}</span> {{/each}}</div>
+    {{/if}}
+    {{#if effectiveRig.qualitySummary}}
+    <div class="wprop-hint"><span class="roll-wprop">{{effectiveRig.qualitySummary}}</span></div>
+    {{/if}}
+  {{else}}
+    {{#if system.rig.slots.length}}
+    <div class="wprop-hint">Слоты: {{#each system.rig.slots}}<span class="roll-wprop">{{this.size}}×{{this.count}}{{#if this.note}} ({{this.note}}){{/if}}</span> {{/each}}</div>
+    {{/if}}
+    {{#if system.rig.magLocks.length}}
+    <div class="wprop-hint">Магнитные замки: {{#each system.rig.magLocks}}<span class="roll-wprop">{{this.size}}×{{this.count}}{{#if this.note}} ({{this.note}}){{/if}}</span> {{/each}}</div>
+    {{/if}}
   {{/if}}
 </div>
 
