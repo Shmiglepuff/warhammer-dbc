@@ -402,7 +402,12 @@ function inspSystem(s, ctx) {
     ${ixSec("Корабли у системы", here.map(f => ixRow({
       icon: `<i class="fa-solid fa-shuttle-space" style="color:${f.color}"></i>`,
       name: f.name,
-      meta: esc(f.body ? (s.actor.items.get(f.body)?.name || "") : "точка Мандевилля"),
+      meta: esc((() => {
+        if (!f.body) return "точка Мандевилля";
+        const b = s.actor.items.get(f.body);
+        if (!b) return "";
+        return (!isGM && b.system?.signal && !b.system?.scouted) ? "Неопознанный сигнал" : b.name;
+      })()),
       data: { "pick-ship": f.id }
     })).join(""))}
     ${isGM && s.pos ? ixSec("Поставить корабль", shipPlaceHTML(A)) : ""}`;
@@ -515,7 +520,10 @@ function shipPlaceHTML(A) {
 function inspShip(f, ctx) {
   const isGM = game.user.isGM, a = f.actor, sys = a.system;
   const where = f.inWarp ? "В Имматериуме" : ctx.byId[f.sys]?.name || "—";
-  const bodyName = f.body && ctx.byId[f.sys] ? ctx.byId[f.sys].actor.items.get(f.body)?.name : "";
+  const bodyDoc = f.body && ctx.byId[f.sys] ? ctx.byId[f.sys].actor.items.get(f.body) : null;
+  const bodyName = bodyDoc
+    ? ((!isGM && bodyDoc.system?.signal && !bodyDoc.system?.scouted) ? "Неопознанный сигнал" : bodyDoc.name)
+    : "";
   const navI = shipNavigator(a), nav = navI ? navSkill(navI.actor) : null;
   const supMax = Number(sys.derived?.supplies?.max) || Number(sys.supplies?.max) || 6;
   const sup = sys.derived?.supplies?.value ?? (Number(sys.supplies?.value) || 0);

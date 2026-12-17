@@ -4,7 +4,7 @@
 import { VEHICLE_BREAKAGES, VEHICLE_STATUS_EFFECTS } from "../../constants/vehicle.mjs";
 import { _performSwerve, showRamDialog, showTerrainDialog, showRepairDialog } from "../../combat/vehicle.mjs";
 const openLibraryBrowser = (...args) => import("../../apps/library-browser.mjs").then(m => m.openLibraryBrowser(...args));
-import { evalTest } from "../../helpers/test.mjs";
+import { evalTest, testOpts } from "../../helpers/test.mjs";
 import { chatMode, applyChatMode } from "../../helpers/utils.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { openContextMenu } from "../v2/dom-compat.mjs";
@@ -51,7 +51,7 @@ async function rollDreadnoughtSanity(actor) {
   const bonus = (hasPod ? 20 : 0) + (hasIron ? 20 : 0);
   const thr = wp + bonus;
   const r = await new Roll("1d100").evaluate();
-  const res = evalTest(r.total, thr);
+  const res = evalTest(r.total, thr, pilot ? testOpts(pilot, "wp") : {});
   const curSan = Number(s.dreadnought?.sanity ?? 50);
   const nextSan = res.success ? curSan : Math.max(0, curSan - res.deg);
   if (!res.success) await actor.update({ "system.dreadnought.sanity": nextSan });

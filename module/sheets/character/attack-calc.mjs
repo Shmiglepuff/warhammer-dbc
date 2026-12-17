@@ -70,7 +70,8 @@ export function buildAttackDialogModel(sheet, item, techniqueOpts = {}) {
   if (profIdx === undefined || profIdx === null) profIdx = item.getFlag?.("warhammer-dbc", "hudProfile");
   profIdx = Number.isFinite(Number(profIdx)) ? Number(profIdx) : -1;
   const atkProfile = (profIdx >= 0) ? (atkProfiles[profIdx] || null) : null;
-  const gripWs = (gripKey === "Об" && techniqueOpts.techKey === "thrust") ? 0 : (gripDef ? gripDef.ws : 0);
+  const dcDashActive = Boolean(techniqueOpts.dcDashStrike || (Array.isArray(techniqueOpts.talentToggles) && techniqueOpts.talentToggles.includes("dc-dash-strike")));
+  const gripWs = (gripKey === "Об" && (techniqueOpts.techKey === "thrust" || dcDashActive)) ? 0 : (gripDef ? gripDef.ws : 0);
   const attackNote = [
     atkProfile ? `Профиль: ${esc(atkProfile.label || "доп.")}${atkProfile.damage ? ` (${esc(atkProfile.damage)})` : ""}` : "",
     gripDef ? `Хват: ${esc(gripDef.label)}${gripDef.ws ? ` · WS ${gripDef.ws >= 0 ? "+" : ""}${gripDef.ws}` : ""}${gripDef.dmgFlat ? ` · урон ${gripDef.dmgFlat >= 0 ? "+" : ""}${gripDef.dmgFlat}` : ""}${gripDef.sbHalf ? " · ½S.b" : ""} — ${esc(gripDef.note)}` : ""

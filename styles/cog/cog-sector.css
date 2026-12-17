@@ -527,6 +527,37 @@ body:not(.wh-anim-full) #wh-sector .sx-ship .disc { filter: none; }
 
 /* Корабли в системе: тёмный диск с корпусом цвета отношения, «пинг», имя */
 @keyframes svPing { from { transform: scale(.55); opacity: .95; } to { transform: scale(1.75); opacity: 0; } }
+@keyframes svTacPingRing {
+  0% { transform: translate(-50%, -50%) scale(0.28); opacity: 0.92; }
+  100% { transform: translate(-50%, -50%) scale(2.6); opacity: 0; }
+}
+#wh-sector .sv-pings-layer { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+#wh-sector .sv-tac-ping { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform, opacity; }
+#wh-sector .sv-tp-r1,
+#wh-sector .sv-tp-r2 {
+  position: absolute; left: 0; top: 0; width: 46px; height: 46px; border-radius: 50%;
+  border: 2px solid var(--pc, #f0c86e); box-shadow: 0 0 10px color-mix(in srgb, var(--pc, #f0c86e) 55%, transparent);
+  animation: svTacPingRing 1.4s ease-out infinite;
+}
+#wh-sector .sv-tp-r2 { border-width: 1.3px; animation-delay: 0.7s; }
+#wh-sector .sv-tp-cross {
+  position: absolute; left: 0; top: 0; width: 22px; height: 22px; transform: translate(-50%, -50%);
+}
+#wh-sector .sv-tp-cross::before,
+#wh-sector .sv-tp-cross::after {
+  content: ""; position: absolute; left: 50%; top: 50%; background: var(--pc, #f0c86e);
+  transform: translate(-50%, -50%); box-shadow: 0 0 6px var(--pc, #f0c86e);
+}
+#wh-sector .sv-tp-cross::before { width: 22px; height: 1.6px; }
+#wh-sector .sv-tp-cross::after { width: 1.6px; height: 22px; }
+#wh-sector .sv-tp-tag {
+  position: absolute; left: 0; top: -28px; transform: translate(-50%, -50%);
+  padding: 2px 7px; white-space: nowrap;
+  font: 600 9.5px/1.25 var(--f-label, monospace); letter-spacing: .06em; text-transform: uppercase;
+  color: var(--pc, #f0c86e); background: rgba(8, 10, 18, 0.92);
+  border: 1px solid color-mix(in srgb, var(--pc, #f0c86e) 82%, transparent);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.75);
+}
 #wh-sector .sv-ship { position: absolute; z-index: 3; left: calc(var(--sz, 0px) / 2 + 8px * var(--inv)); top: calc((-13px + var(--i) * 28px) * var(--inv));
   width: calc(26px * var(--inv)); height: calc(26px * var(--inv)); cursor: pointer; pointer-events: auto; }
 #wh-sector .sv-ship svg { position: relative; width: 100%; height: 100%; display: block; overflow: visible; filter: drop-shadow(0 0 5px var(--c)); }

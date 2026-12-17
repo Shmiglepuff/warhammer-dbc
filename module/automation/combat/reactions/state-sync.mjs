@@ -54,7 +54,7 @@ function getActiveCombatScope() {
 /** Вычислить максимум ОД на начало хода с учётом Арлекина (Acrobatic Mastery) и Эльдарской Ловкости (до +3). */
 function _calcSyncMaxAP(actor) {
   const cond = actor?.system?.conditions || {};
-  if (cond.unconscious || cond.stunned) return 0;
+  if (cond.unconscious || cond.stunned || cond.stupor || cond.helpless) return 0;
   if (cond.pinned) return 1;
   const sys = actor?.system || {};
   const rawItems = actor?.items;

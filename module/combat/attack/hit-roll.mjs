@@ -199,6 +199,8 @@ export async function resolveAttackHit(actor, item, profile, { charKey, threshol
       switch (rofMode) {
         case "throw":
           rofLabel = "Бросок"; hitsCount = 1; break;
+        case "horde":
+          rofLabel = "Орда"; hitsCount = 1; break;
         case "single":
           rofLabel = "Одиночный"; hitsCount = 1; break;
         case "semi":
@@ -232,6 +234,7 @@ export async function resolveAttackHit(actor, item, profile, { charKey, threshol
     }
   } else if (!isMelee) {
     switch (rofMode) {
+      case "horde":       rofLabel = "Орда";             break;
       case "single":      rofLabel = "Одиночный";        break;
       case "semi":        rofLabel = "Полуавтомат";      break;
       case "full":        rofLabel = "Автоматический";   break;

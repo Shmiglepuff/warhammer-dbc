@@ -102,10 +102,9 @@ export function extractLiveInputs(atlasData = null) {
           if (i.type !== "celestialBody" || i.system.bodyType === "star") return false;
           if (isGM) return true;
           const s = i.system;
-          const hasPop = !!(s.population?.size || (Number(s.resources?.manpower) || 0) > 0);
-          const visibleImps = (s.improvements || []).filter(im => !im.hidden && (!im.secret || !!s.revealed));
           const isCapital = capitalRef === `${a.id}.${i.id}`;
-          if (s.scouted === false && !hasPop && !visibleImps.length && !isCapital) return false;
+          if (s.signal && !s.scouted) return false;
+          if (s.scouted === false && !isCapital) return false;
           return true;
         })
         .map(b => {

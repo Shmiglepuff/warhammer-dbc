@@ -101,7 +101,8 @@ export async function applyCreationGrants(sheet, ctx, { appliedPaths, nlx }) {
   const psyText = [...talRaw, race?.talentsNote, past?.talentsNote, sub?.talentsNote, arch?.talentsNote].filter(Boolean).join(" ");
   const psyMatch = psyText.match(/(\d[\d\s]*)\s*(?:xp|хр|опыта)\s+на\s+психосил/i)
     || (/психосил/i.test(psyText) ? psyText.match(/(\d[\d\s]*)\s*(?:xp|хр|опыта)/i) : null);
-  const hasSeerPath = Array.isArray(appliedPaths) && appliedPaths.some(p => SEER_PATH_KEYS.has(p?.key));
+  const hasSeerPath = (Array.isArray(appliedPaths) && appliedPaths.some(p => SEER_PATH_KEYS.has(p?.key)))
+    || (raceKey === "halfEldar" && archKey === "aelVeavarath");
   const psyBudget = (psyMatch ? Number(psyMatch[1].replace(/\s/g, "")) || 0 : 0)
     + (psyAwakeningOn ? 550 : 0)
     + (hasSeerPath ? 250 : 0);
@@ -232,23 +233,29 @@ export async function applyCreationGrants(sheet, ctx, { appliedPaths, nlx }) {
 
   traits += await applyCreationLoyalistOrigin(sheet, ctx);
 
-  let gearN = await sheet._grantCreationGear({
+  const gearCtx = {
     race, past, sub, arch, archKey, subKey: subraceKey, align: ctx.alignment || "",
     isAstartes: raceKey === "astartes",
     raceKey, ynnariPast, harlequinPast,
     harlequinMasque: aeldariOrigin?.harlequinMasque || actor.system.harlequinMasque || "",
     aeldariOrigin,
+    talents: actor.items.filter(i => i.type === "talent").map(i => i.name),
+    actorItems: [...actor.items]
+  };
+  let gearN = await sheet._grantCreationGear({
+    ...gearCtx,
     extraOriginGear: aelBundle?.extraOriginGear || [],
     upgradeStartGearQuality: aelBundle?.upgradeStartGearQuality || null,
     upgradeStartWeaponsQuality: aelBundle?.upgradeStartWeaponsQuality || null,
-    talents: actor.items.filter(i => i.type === "talent").map(i => i.name),
     gearPicks, gearLibraryPicks
   });
   const scopedFlat = (scopedGp && typeof scopedGp === "object")
     ? Object.values(scopedGp).flat().filter(Boolean)
     : [];
-  const allGpPicks = [...(gearPointPicks || []), ...scopedFlat];
-  if (allGpPicks.length) gearN += await sheet._grantGearPoints(allGpPicks);
+  if (Array.isArray(gearPointPicks) && gearPointPicks.length) {
+    gearN += await sheet._grantGearPoints(gearPointPicks, gearCtx);
+  }
+  if (scopedFlat.length) gearN += await sheet._grantGearPoints(scopedFlat);
   if (Array.isArray(gearUpgrades) && gearUpgrades.length) gearN += await sheet._grantCreationUpgrades(gearUpgrades);
 
   return { traits, implants, talents, psychicPowers, techPowers, navigatorPowers, prayers, miracles, grantedSkills, houseResult, gearN };

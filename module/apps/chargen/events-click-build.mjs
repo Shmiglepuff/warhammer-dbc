@@ -327,12 +327,14 @@ export async function handleActClick(app, d) {
         const picked = rnd(AELDARI_WORLDS);
         S.aelWorld = picked.id;
         clearPrefixedPicks(S.aelOriginPicks, "world_");
+        app._invalidateGear();
         app._invalidateTraining();
         ui.notifications?.info(`Мир-Корабль: ${picked.label}`);
       } else if (kind === "band") {
         const picked = rnd(AELDARI_CORSAIR_BANDS);
         S.aelBand = picked.id; S.solarFlareBrother = "";
         clearPrefixedPicks(S.aelOriginPicks, "band_");
+        app._invalidateGear();
         app._invalidateTraining();
         ui.notifications?.info(`Корсарская группа: ${picked.label}`);
       } else if (kind === "district") {
@@ -340,6 +342,7 @@ export async function handleActClick(app, d) {
         const picked = rnd(legal.length ? legal : DRUKHARI_DISTRICTS);
         S.drukhariDistrict = picked.id;
         clearPrefixedPicks(S.aelOriginPicks, "district_");
+        app._invalidateGear();
         app._invalidateTraining();
         ui.notifications?.info(`Район Комморры: ${picked.label}`);
       } else if (kind === "faction") {
@@ -348,12 +351,14 @@ export async function handleActClick(app, d) {
         const picked = rnd(pool);
         S.drukhariFaction = picked.id;
         clearPrefixedPicks(S.aelOriginPicks, "faction_");
+        app._invalidateGear();
         app._invalidateTraining();
         ui.notifications?.info(`Фракция Друкхари: ${picked.label}`);
       } else if (kind === "masque") {
         const picked = rnd(HARLEQUIN_MASQUES);
         S.harlequinMasque = picked.id;
         clearPrefixedPicks(S.aelOriginPicks, "masque_");
+        app._invalidateGear();
         app._invalidateTraining();
         ui.notifications?.info(`Маска Арлекинов: ${picked.label}`);
       } else if (kind === "exworld") {

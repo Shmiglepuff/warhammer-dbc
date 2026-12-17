@@ -31,7 +31,11 @@
           {{#if ixQuality}}<span class="ix-q-badge q-{{ixQuality.key}}" data-tooltip="{{ixQuality.hint}}">{{ixQuality.label}}</span>{{/if}}
         </span>
       </div>
+      {{#if cbMasked}}
+      <input type="text" value="Неопознанный сигнал" class="item-name-input ix-name" disabled/>
+      {{else}}
       <input name="name" type="text" value="{{item.name}}" placeholder="Название предмета" class="item-name-input ix-name"/>
+      {{/if}}
       {{#if ixSummary.length}}
       <div class="ix-sum">{{#each ixSummary as |s|}}<span{{#if s.cls}} class="ix-s-{{s.cls}}"{{/if}}{{#if s.t}} data-tooltip="{{s.t}}"{{/if}}><small>{{s.k}}</small><b>{{s.v}}</b></span>{{/each}}</div>
       {{/if}}
@@ -40,8 +44,10 @@
 
   <nav class="sheet-tabs tabs ix-tabs" data-group="item-primary">
     <a class="item active" data-tab="info" data-tooltip="Параметры"><i class="wh-gi gi-settings-knobs" aria-hidden="true"></i><span>ПАРАМЕТРЫ</span></a>
+    {{#unless (and (eq item.type "celestialBody") (not cbScouted))}}
     <a class="item" data-tab="desc" data-tooltip="Описание"><i class="wh-gi gi-quill" aria-hidden="true"></i><span>ОПИСАНИЕ</span></a>
     <a class="item" data-tab="notes" data-tooltip="Записи"><i class="wh-gi gi-scroll-unfurled" aria-hidden="true"></i><span>ЗАПИСИ</span></a>
+    {{/unless}}
   </nav>
 
   <div class="sheet-body">
@@ -135,6 +141,7 @@
 
     </div>
 
+    {{#unless (and (eq item.type "celestialBody") (not cbScouted))}}
     <div class="tab" data-tab="desc" data-group="item-primary">
       <div class="item-section ix-desc">
         <div class="item-section-title">ОПИСАНИЕ</div>
@@ -150,6 +157,7 @@
                   placeholder="Заметки...">{{system.notes}}</textarea>
       </div>
     </div>
+    {{/unless}}
 
   </div>
 </div>

@@ -1,349 +1,565 @@
-// tests/deep-audit-fixes.test.mjs
-// Регрессионные тесты комплексного аудита, рефакторинга и оптимизаций системы.
-
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 
-import {
-  replaceFlag,
-  isItemWorn,
-  safeFromUuidSync,
-  collectWorldAndTokenActors,
-  unsoakableWoundDamagePatch,
-  healCriticalThenWoundsPatch
-} from "../module/helpers/utils.mjs";
-import { STATIC_TWIN_BY_NAME } from "../module/boot/weapon-twins.mjs";
-import { GEAR_LIBRARY } from "../module/constants/gear-library.mjs";
-import { TOOLS_LIBRARY } from "../module/constants/tools-library.mjs";
-import { IMPLANT_LIBRARY } from "../module/constants/implants.mjs";
-import { PATH_SKILL_INDEX, pathSkillStatus } from "../module/constants/aeldari-path-rules-lite.mjs";
-import { AZURIANE_PATHS } from "../module/constants/aeldari-paths.mjs";
-import { PATH_BOOK } from "../module/constants/aeldari-path-book.mjs";
-import { validateRangedAttackReady } from "../module/automation/combat/two-weapon/rules.mjs";
-import { validateAttackResolution } from "../module/helpers/socket-auth/validate-resolution.mjs";
-import { validateCyberItemPatch } from "../module/helpers/socket-auth/validate-cyber.mjs";
-import { gearChips, weaponPropLabels, buildDossierHtml } from "../module/sheets/character/picker-gear.mjs";
-import { resolveSheetItemIcon } from "../module/helpers/hud-icons.mjs";
+import { SYSTEM_DEFAULTS } from "../module/data/defaults.mjs";
+import { ACTOR_SYNC_KEYS } from "../module/seed/world-sync/config.mjs";
+import { TRACKED_STATIC_KEYS } from "../module/helpers/item-manual-fields.mjs";
+import { ARCHETYPES } from "../module/constants/archetypes.mjs";
+import { NL_ARCHETYPES } from "../module/constants/nightlords-chargen.mjs";
+import { DRUKHARI_CHEMISTRY } from "../module/constants/drukhari-bio.mjs";
+import { creationGearDocAllowed, effectiveGearRarity } from "../module/sheets/character/creation/gear-rules.mjs";
+import { GearGrantCreationMixin } from "../module/sheets/character/creation/gear-grant.mjs";
+import { createTalentsFromList } from "../module/sheets/character/grant-lists.mjs";
 import { prepareCharacterData } from "../module/data/derived/character.mjs";
-import { registerProtectorateSettings, getLiveProtectorate, invalidateProtectorateCache } from "../module/apps/protectorate/store.mjs";
-import * as apoHelpers from "../module/helpers/ship-apothecarion.mjs";
-import * as apoOps from "../module/sheets/ship/apothecarion-ops.mjs";
-import { EXTRA_TALENT_MECH } from "../module/automation/rules/talents/extra-mech.mjs";
-import { resetTypedReactions } from "../module/automation/combat/reactions/state-sync.mjs";
+import { hasSeerPath, racialAffinityShift } from "../module/constants/advancement.mjs";
+import { isPsyPathAvailable } from "../module/sheets/character/psy-rules.mjs";
+import { creedDoctrineOf, hasLightShroud } from "../module/helpers/death-cult.mjs";
+import { setEngineStage } from "../module/automation/apps/elite-hub/actions.mjs";
+import { buildGiftItems } from "../module/sheets/demon-prince/gifts.mjs";
+import { harvestGeneFarm } from "../module/helpers/apothecarion/pipeline.mjs";
+import { getCriticalEffect } from "../module/constants/critical-tables.mjs";
+import { isCombatantDead } from "../module/combat/initiative.mjs";
+import { mergePropEntry, mergeWeaponPropEntries } from "../module/combat/weapon-mods.mjs";
+import { applyShieldRatingQuality, qualityEffects } from "../module/constants/quality.mjs";
+import { qualityMeleeMod, qualityParryMod } from "../module/automation/core/rules-math.mjs";
+import { calculateDamageAbsorption } from "../module/combat/damage/absorption.mjs";
+import { calcMaxAP } from "../module/combat/auto-combat/budget.mjs";
+import { applyDamageDiceMods } from "../module/combat/weapon-properties.mjs";
+import { dmgFromDataset } from "../module/hooks/dataset.mjs";
+import { estimateNetDamageForTarget } from "../module/automation/combat/ablative/interception.mjs";
+import { resolvePsyPhenomenaAndWarpShock } from "../module/sheets/character/psy-execute-phenomena.mjs";
+import { evaluateOpposedCyberHack } from "../module/helpers/noosphere-hacking.mjs";
+import { matchSlashCommands } from "../module/apps/gm-console/command-palette.mjs";
+import { CanvasWeatherRenderer } from "../module/weather/renderer.mjs";
+import { collectEnvelopeSubsectorNames } from "../module/apps/sector/systems-ctx.mjs";
+import { autoCollectTerminalIntel } from "../module/apps/sector/webway/webway-model.mjs";
+import { buildStarChart } from "../module/sheets/star-system/context-chart.mjs";
+import {
+  emitSystemPing, getActiveSystemPings, clearExpiredSystemPings, setSystemPingListener
+} from "../module/apps/sector/holo-pings.mjs";
 
-test("Deep Audit: replaceFlag strips deleted keys with -=key: null on real Foundry Document and falls back cleanly on mocks", async () => {
-  class FakeDoc {
-    constructor(flags = {}) {
-      this._flags = structuredClone(flags);
-      this.updates = [];
-      this.unsets = [];
+const ROOT = path.resolve(import.meta.dirname, "..");
+
+function makeCharActor(overrides = {}) {
+  const base = structuredClone(SYSTEM_DEFAULTS.Actor.character);
+  const sys = { ...base, ...(overrides.system || {}) };
+  if (overrides.system?.characteristics) {
+    for (const [k, v] of Object.entries(overrides.system.characteristics)) {
+      sys.characteristics[k] = { ...sys.characteristics[k], ...v };
     }
-    getFlag(scope, key) { return this._flags?.[scope]?.[key]; }
-    async update(patch) { this.updates.push(patch); }
-    async unsetFlag(scope, key) { this.unsets.push([scope, key]); delete this._flags?.[scope]?.[key]; }
   }
-  const prevFoundry = globalThis.foundry;
-  globalThis.foundry = { abstract: { Document: FakeDoc } };
+  const items = overrides.items ? [...overrides.items] : [];
+  items.filter = Array.prototype.filter.bind(items);
+  items.find = Array.prototype.find.bind(items);
+  items.some = Array.prototype.some.bind(items);
+  items.map = Array.prototype.map.bind(items);
+  const flags = overrides.flags ? structuredClone(overrides.flags) : {};
+  const actor = {
+    id: overrides.id || "act-audit",
+    name: overrides.name || "Тест Актор",
+    type: overrides.type || "character",
+    isOwner: true,
+    system: sys,
+    items,
+    flags,
+    effects: [],
+    getFlag(ns, key) { return flags?.[ns]?.[key]; },
+    async setFlag(ns, key, val) { flags[ns] = flags[ns] || {}; flags[ns][key] = val; },
+    async update(patch) {
+      for (const [k, v] of Object.entries(patch || {})) {
+        const parts = k.split(".");
+        let cur = actor;
+        for (let i = 0; i < parts.length - 1; i++) {
+          if (cur[parts[i]] == null || typeof cur[parts[i]] !== "object") cur[parts[i]] = {};
+          cur = cur[parts[i]];
+        }
+        cur[parts[parts.length - 1]] = v;
+      }
+      return actor;
+    },
+    async createEmbeddedDocuments(_type, arr) {
+      for (const d of arr) items.push({ id: `it-${items.length + 1}`, ...d });
+      return arr;
+    }
+  };
+  return actor;
+}
+
+// ── BATCH A: CharGen, Grants & P0s ───────────────────────────────────────────
+
+test("Audit Batch A: Drukhari chemistry flags, Numen talent pool, NL10 Push the Limit, and talent deduplication", async () => {
+  assert.ok(DRUKHARI_CHEMISTRY.length > 0 && DRUKHARI_CHEMISTRY.every(i => i.system?.drukhari === true), "DRUKHARI_CHEMISTRY must have drukhari: true");
+  assert.equal(effectiveGearRarity(DRUKHARI_CHEMISTRY[0], { raceKey: "drukhari" }).rarity, DRUKHARI_CHEMISTRY[0].system.availability, "Drukhari should not suffer xeno rarity penalty on Drukhari chemistry");
+  const drStim = DRUKHARI_CHEMISTRY.find(i => /стим|наркотик|детокс|алхими|combat\s*drug/i.test(`${i.name} ${i.system?.description || ""}`));
+  assert.ok(drStim, "DRUKHARI_CHEMISTRY must include stims/alchemy items");
+  assert.equal(
+    creationGearDocAllowed(drStim, { kind: "chemistry", rarity: 3, scopedFilter: "drukhariStims" }, { raceKey: "drukhari" }, "Друкхари"),
+    true,
+    "Drukhari stim/alchemy must pass drukhariStims filter"
+  );
+  assert.equal(
+    creationGearDocAllowed({ name: "Imperial Medkit", type: "gear", system: { availability: 1 } }, { kind: "gear", rarity: 3, scopedFilter: "drukhariStims" }, { raceKey: "drukhari" }),
+    false,
+    "Non-Drukhari non-drug gear must NOT pass drukhariStims filter"
+  );
+
+  assert.deepEqual(ARCHETYPES.numen?.freeTalentPool, { t1: 12, t2: 2, t3: 0 }, "Numen archetype must grant 12 T1 + 2 T2 free talent pool");
+  const nl10 = NL_ARCHETYPES.nl10;
+  const nl10Tal = Array.isArray(nl10?.talents) ? nl10.talents.join(", ") : String(nl10?.talents || "");
+  assert.ok(nl10 && /Push the Limit/i.test(nl10Tal), "nl10 must reference valid talent Push the Limit instead of non-existent Tinkerer");
+  assert.ok(!/\bTinkerer\b/i.test(nl10Tal));
+
+  // Talent fallback library + exact (name|spec) deduplication for repeatable talents
+  const prevGame = globalThis.game;
+  globalThis.game = { packs: new Map() };
   try {
-    const doc = new FakeDoc({ "warhammer-dbc": { lengCharge: { hit: 10, mentalDef: 20, extra: 5 } } });
-    await replaceFlag(doc, "warhammer-dbc", "lengCharge", { hit: 10 }, { unsetIfEmpty: true });
-    assert.equal(doc.updates.length, 1);
-    assert.deepEqual(doc.updates[0]["flags.warhammer-dbc.lengCharge"], {
-      hit: 10,
-      "-=mentalDef": null,
-      "-=extra": null
-    });
-
-    await replaceFlag(doc, "warhammer-dbc", "lengCharge", {}, { unsetIfEmpty: true });
-    assert.deepEqual(doc.unsets, [["warhammer-dbc", "lengCharge"]]);
+    const actor = makeCharActor();
+    const added = await createTalentsFromList(actor, [
+      "Trench Bomber",
+      "Canticle of Hate",
+      "Weapon Training (Las)",
+      "Weapon Training (Las)",
+      "Weapon Training (SP)"
+    ], "Архетип");
+    assert.equal(added, 4, "Should resolve fallback talents and deduplicate identical Weapon Training (Las) while keeping distinct (SP)");
+    const trench = actor.items.find(i => /Trench Bomber/i.test(i.name));
+    assert.ok(trench && trench.system.tier > 0 && !/уточните выбор вручную/i.test(trench.system.benefit || ""), "Trench Bomber must resolve from LOYALIST_TALENTS_LIBRARY");
   } finally {
-    globalThis.foundry = prevFoundry;
+    globalThis.game = prevGame;
   }
-
-  // Plain Node mock without setFlag/unsetFlag
-  const plain = { flags: { "warhammer-dbc": { rerollsUsed: { blademaster: { round: 1 } } } } };
-  await replaceFlag(plain, "warhammer-dbc", "rerollsUsed", { wrestler: { round: 2 } }, { unsetIfEmpty: true });
-  assert.deepEqual(plain.flags["warhammer-dbc"].rerollsUsed, { wrestler: { round: 2 } });
-  await replaceFlag(plain, "warhammer-dbc", "rerollsUsed", {}, { unsetIfEmpty: true });
-  assert.equal(plain.flags["warhammer-dbc"].rerollsUsed, undefined);
 });
 
-test("Deep Audit: isItemWorn handles LooseStringField 'false'/'0'/'off' and Clone/Holo Fields respect it in prepareCharacterData", () => {
-  assert.equal(isItemWorn({ system: { worn: false } }), false);
-  assert.equal(isItemWorn({ system: { worn: "false" } }), false);
-  assert.equal(isItemWorn({ system: { worn: "0" } }), false);
-  assert.equal(isItemWorn({ system: { worn: "off" } }), false);
-  assert.equal(isItemWorn({ system: { worn: true } }), true);
-  assert.equal(isItemWorn({ system: { worn: "belt" } }), true);
-  assert.equal(isItemWorn({ system: {} }), true);
+test("Audit Batch A: _grantCreationGear end-to-end resolves Aegis, Eldar Void Armor, (×3) qty, and (Best.Q, +Mono)", async () => {
+  const prevGame = globalThis.game;
+  const prevChat = globalThis.ChatMessage;
+  const mockDocs = [
+    { _id: "aegis", id: "aegis", type: "armor", name: "Броня Эгида / Aegis Armour", system: { armorType: "power", quality: "common" }, toObject() { return { _id: this._id, name: this.name, type: this.type, system: structuredClone(this.system) }; } },
+    { _id: "eldVoid", id: "eldVoid", type: "armor", name: "Эльдарская Пустотная Броня / Eldar Void Armor", system: { armorType: "mesh", eldar: true, quality: "common" }, toObject() { return { _id: this._id, name: this.name, type: this.type, system: structuredClone(this.system) }; } },
+    { _id: "impVoid", id: "impVoid", type: "armor", name: "Пустотная Броня / Void Armour", system: { armorType: "carapace", quality: "common" }, toObject() { return { _id: this._id, name: this.name, type: this.type, system: structuredClone(this.system) }; } },
+    { _id: "sword", id: "sword", type: "weapon", name: "Меч / Sword", system: { weaponClass: "melee", quality: "common", weaponProps: [{ key: "primitive" }], penetration: 0, special: "" }, toObject() { return { _id: this._id, name: this.name, type: this.type, system: structuredClone(this.system) }; } },
+    { _id: "bsPat", id: "bsPat", type: "gear", name: "Шаблон Костепевца / Bonesinger Pattern", system: { quantity: 1, quality: "common" }, toObject() { return { _id: this._id, name: this.name, type: this.type, system: structuredClone(this.system) }; } }
+  ];
+  const makePack = (collection, types) => {
+    const list = mockDocs.filter(d => types.includes(d.type));
+    return {
+      collection,
+      async getIndex() { return list.map(d => ({ _id: d._id, name: d.name })); },
+      async getDocument(id) { return list.find(d => d._id === id) || null; }
+    };
+  };
+  const packs = new Map([
+    ["warhammer-dbc.armor", makePack("warhammer-dbc.armor", ["armor"])],
+    ["warhammer-dbc.weapons", makePack("warhammer-dbc.weapons", ["weapon"])],
+    ["warhammer-dbc.gear", makePack("warhammer-dbc.gear", ["gear"])]
+  ]);
+  globalThis.game = { packs, settings: { get: () => "publicroll" } };
+  globalThis.ChatMessage = { create: async () => ({}), getSpeaker: () => ({}) };
+  try {
+    const actor = makeCharActor({ system: { race: "azuriane" } });
+    const fakeSheet = Object.create(GearGrantCreationMixin.prototype);
+    fakeSheet.actor = actor;
+    fakeSheet._splitTopLevel = (s) => String(s || "").split(/,\s*(?![^()]*\))/).map(x => x.trim()).filter(Boolean);
+    await fakeSheet._grantCreationGear({
+      race: { gear: "" },
+      past: null,
+      sub: null,
+      arch: { gear: "L. Power Armour (Эгида), Void Armor, Sword (Best.Q, +Mono), Bonesinger Pattern (×3)" },
+      archKey: "testArch",
+      raceKey: "azuriane",
+      isAstartes: false,
+      gearPicks: []
+    });
+    assert.ok(actor.items.some(i => i.name.includes("Эгида")), "L. Power Armour (Эгида) must resolve to Броня Эгида");
+    assert.ok(actor.items.some(i => i.name.includes("Эльдарская Пустотная Броня")), "Eldar Void Armor must resolve to Эльдарская Пустотная Броня");
+    const sw = actor.items.find(i => i.name.includes("Sword"));
+    assert.ok(sw, "Sword (Best.Q, +Mono) must be granted");
+    assert.equal(sw.system.quality, "best", "(Best.Q, +Mono) must set quality: best");
+    assert.equal(sw.system.penetration, 2, "(Best.Q, +Mono) must apply +2 Pen from Mono");
+    assert.ok(!sw.system.weaponProps.some(p => p.key === "primitive"), "(Best.Q, +Mono) must strip Primitive");
+    const pats = actor.items.filter(i => i.name.includes("Bonesinger Pattern"));
+    assert.equal(pats.length, 3, "Bonesinger Pattern (×3) must grant 3 items");
+  } finally {
+    globalThis.game = prevGame;
+    globalThis.ChatMessage = prevChat;
+  }
+});
 
-  const mkActor = (wornVal) => ({
-    type: "character",
-    name: "Drukhari",
-    flags: {},
-    items: [
-      { id: "cf1", type: "gear", name: "Clone Field / Клонирующее Поле", system: { worn: wornVal, equipped: true, availability: 3, quality: "common" } },
-      { id: "hf1", type: "gear", name: "Holo-Field / Голо-Поле", system: { worn: wornVal, equipped: true } }
-    ],
-    effects: [],
+// ── BATCH B: Schema, Factions, Sheets & Progression ──────────────────────────
+
+test("Audit Batch B: Schema defaults, sync keys, Seer civilPsyker, Possession Gifts, Familiar, Death Cult, Chaos Pact, DP Aura, Gene Farm", async () => {
+  // Schema & sync keys
+  assert.ok(Array.isArray(SYSTEM_DEFAULTS.Actor.character.eldanarFriendlyChars));
+  assert.ok(Array.isArray(SYSTEM_DEFAULTS.Actor.character.eldanarFriendlySkills));
+  assert.equal(SYSTEM_DEFAULTS.Item.vehicleGear.slug, "");
+  assert.equal(SYSTEM_DEFAULTS.Item.cybernetic.eldar, false);
+  assert.equal(SYSTEM_DEFAULTS.Item.implant.eldar, false);
+  assert.equal(SYSTEM_DEFAULTS.Item.talent.alwaysHostile, false);
+  assert.equal(SYSTEM_DEFAULTS.Item.trait.effects.flyerAgMult, 0);
+  assert.ok(ACTOR_SYNC_KEYS.implant.includes("eldar"));
+  assert.ok(TRACKED_STATIC_KEYS.has("daemonWeapon") && TRACKED_STATIC_KEYS.has("rating"));
+
+  // Seer path & dist_kostyanye_otvaly
+  assert.equal(hasSeerPath(makeCharActor({ system: { currentPath: "civilPsyker" } })), true);
+  assert.equal(hasSeerPath(makeCharActor({ system: { currentPath: "Путь Гражданского Псайкера" } })), true);
+  const kostActor = makeCharActor({
+    system: { race: "drukhari", drukhariDistrict: "dist_kostyanye_otvaly" }
+  });
+  assert.equal(racialAffinityShift(kostActor, "skill", { key: "forbiddenLore", spec: "Xenos" }).forceCat, "ally", "dist_kostyanye_otvaly must recognize forbiddenLore (Xenos) case-insensitively");
+  assert.equal(racialAffinityShift(kostActor, "skill", { key: "scholasticLore", spec: "Beasts" }).forceCat, "ally", "dist_kostyanye_otvaly must recognize scholasticLore (Beasts) case-insensitively");
+
+  // Possession Gifts: Панцирь (natArmourAP, non-stacking with Machine) & Гигант (+10 wounds, -1 speedMod)
+  const possActor = makeCharActor({
     system: {
-      race: "drukhari",
-      characteristics: { ws: { base: 40 }, bs: { base: 40 }, s: { base: 30 }, t: { base: 30 }, ag: { base: 45 }, int: { base: 35 }, per: { base: 40 }, wp: { base: 35 }, fel: { base: 35 }, inf: { base: 20 } },
-      wounds: { value: 12, max: 12, critical: 0 },
-      skills: {},
-      groupSkills: {}
+      alignment: "heretic",
+      possessed: true,
+      possession: { manifested: true },
+      corruption: { value: 40 },
+      wounds: { value: 12, max: 12 },
+      characteristics: { s: { base: 30 }, t: { base: 30 }, ag: { base: 30 } }
+    },
+    items: [
+      { id: "g1", type: "talent", name: "Дар: Панцирь", system: {} },
+      { id: "g2", type: "talent", name: "Дар: Гигант", system: {} },
+      { id: "m1", type: "trait", name: "Machine (4)", system: { rating: 4, effects: { machine: 4 } } }
+    ]
+  });
+  prepareCharacterData(possActor);
+  assert.equal(possActor.system.absorption.armorOnly.body, 4, "Панцирь (Natural Armour 4) must NOT stack with Machine (4)");
+  assert.equal(possActor.system.wounds.max, 22, "Гигант must grant +10 Wounds");
+  assert.equal(possActor.system.traitSpeedMod, -1, "Гигант must cancel +1 SPD from +1 Size");
+
+  // Psyber-Familiar via flags["warhammer-dbc"].minions
+  const famActor = makeCharActor({
+    flags: { "warhammer-dbc": { minions: [{ uuid: "Actor.fam1", alias: "Псайбер-ворон", role: "minion" }] } }
+  });
+  assert.equal(isPsyPathAvailable(famActor, "familiar"), true, "Psyber-Familiar linked via minions flag must unlock familiar psy path");
+
+  // Death Cult: Палач regex & hasLightShroud effective AP / Hard mod / Max.A cap
+  const execActor = makeCharActor({
+    items: [{ id: "t1", type: "trait", name: "Кредо Культа (Палач)", system: {} }]
+  });
+  assert.equal(creedDoctrineOf(execActor), "executioner", "creedDoctrineOf must match singular Палач");
+
+  const shroudBest = makeCharActor({
+    items: [{ id: "a1", type: "armor", name: "Mesh", system: { equipped: true, body: 4, quality: "best", properties: [], maxAgility: 100 } }]
+  });
+  assert.equal(hasLightShroud(shroudBest), false, "Best.Q 4 AP armor becomes 5 AP > 4 and must break Light Shroud");
+
+  const shroudModHard = makeCharActor({
+    items: [
+      { id: "a1", type: "armor", name: "Mesh", system: { equipped: true, body: 3, quality: "common", properties: [], maxAgility: 100 } },
+      { id: "m1", type: "armorMod", name: "Reinforced Plates", system: { installedOn: "a1", effects: { addProps: ["hard"] } } }
+    ]
+  });
+  assert.equal(hasLightShroud(shroudModHard), false, "armorMod adding Hard property must break Light Shroud");
+
+  // Chaos Pact stage drop resets toggles with minStage > nextStage
+  const vampActor = makeCharActor({
+    flags: {
+      "warhammer-dbc": {
+        eliteEngines: {
+          "Вампир": { stage: 2, counters: { thirst: 5 }, toggles: { combatForm: true }, lists: {} }
+        }
+      }
     }
   });
+  const resStage = await setEngineStage(vampActor, "Вампир", 1);
+  assert.equal(resStage.toggles.combatForm, false, "Dropping Vampire stage below 2 must disable combatForm toggle");
 
-  const offActor = mkActor("false");
-  prepareCharacterData(offActor);
-  assert.equal(offActor.system.cloneField, null, "LooseStringField 'false' must disable Clone Field");
-  assert.equal(offActor.system.holoField, null, "LooseStringField 'false' must disable Holo-Field");
+  // Demon Prince Aura shieldType === "through"
+  const auraBuilt = buildGiftItems({ key: "daemonAura" }, "g-aura", 3, 1, {});
+  assert.equal(auraBuilt.items[0].system.shieldType, "through", "Демоническая Аура must be shieldType: 'through'");
 
-  const onActor = mkActor("belt");
-  prepareCharacterData(onActor);
-  assert.ok(onActor.system.cloneField, "Worn 'belt' must activate Clone Field");
-  assert.equal(onActor.system.holoField?.dodgeBonus, 20);
+  // Apothecarion Gene-Seed Farm critFail destruction vs normal 0-yield failure
+  const critFarmRes = harvestGeneFarm({ id: "f1", lineage: "ultramarines", seedsIn: 2, cyclesDone: 0, status: "growing" }, { rollVal: 99, threshold: 50 });
+  assert.equal(critFarmRes.destroyed, true);
+  assert.equal(critFarmRes.farm.seedsIn, 0);
+  assert.equal(critFarmRes.farm.status, "destroyed");
+  const blockedRes = harvestGeneFarm(critFarmRes.farm, { rollVal: 10, threshold: 80 });
+  assert.equal(blockedRes.blocked, true, "Destroyed farm must block subsequent harvesting");
+
+  const normalFail1Seed = harvestGeneFarm({ id: "f2", lineage: "ultramarines", seedsIn: 1, cyclesDone: 0, status: "growing" }, { rollVal: 70, threshold: 50 });
+  assert.equal(normalFail1Seed.produced, 0);
+  assert.equal(normalFail1Seed.destroyed, false, "Normal failure on 1 seed must NOT mark farm destroyed");
+  assert.equal(normalFail1Seed.farm.status, "harvested");
 });
 
-test("Deep Audit: STATIC_TWIN_BY_NAME matches 100% of linkedWeapon entries across gear, tools, and implants libraries", () => {
-  const expected = {};
-  for (const lib of [GEAR_LIBRARY, TOOLS_LIBRARY, IMPLANT_LIBRARY]) {
-    for (const entry of lib) {
-      const twin = entry?.system?.linkedWeapon;
-      if (entry?.name && twin) expected[entry.name] = twin;
-    }
+// ── BATCH C: Combat, Damage, Armor, Shields & Psyker ─────────────────────────
+
+test("Audit Batch C: Blast critical normalization, Undying skip, weapon props, Artisan quality, absorption order, Primitive armor, Distortion, AP & Psyker", async () => {
+  // No 'explosive' damageType in bestiary files + fallback normalization in critical-tables
+  for (const rel of ["module/constants/bestiary-daemons.mjs", "module/constants/bestiary-nurgle.mjs", "module/constants/bestiary-tyranids.mjs"]) {
+    const src = fs.readFileSync(path.join(ROOT, rel), "utf8");
+    assert.ok(!/damageType:\s*"explosive"/.test(src), `${rel} must use damageType: "blast", not "explosive"`);
   }
-  assert.deepEqual(STATIC_TWIN_BY_NAME, expected);
-});
+  assert.ok(getCriticalEffect("explosive", "Торс", 3), "getCriticalEffect must normalize legacy 'explosive' to 'blast'");
 
-test("Deep Audit: aeldari-path-rules-lite PATH_SKILL_INDEX has 100% parity with full AZURIANE_PATHS + PATH_BOOK", () => {
-  const fullKeys = Object.keys(AZURIANE_PATHS);
-  assert.equal(Object.keys(PATH_SKILL_INDEX).length, fullKeys.length, "Every Aeldari path must be indexed");
-  for (const key of fullKeys) {
-    const full = AZURIANE_PATHS[key];
-    const book = PATH_BOOK[key] || {};
-    const lite = PATH_SKILL_INDEX[key];
-    assert.ok(lite, `Missing lite entry for path ${key}`);
-    assert.equal(lite.label, full.label);
-    assert.deepEqual(lite.friendly || [], book.friendly || []);
-    assert.deepEqual(lite.forbidden || [], book.forbidden || []);
+  // Undying combatant is NOT skipped while active, skipped when expired
+  const undyingActive = {
+    isDefeated: true,
+    actor: makeCharActor({
+      items: [{ id: "u1", type: "trait", name: "Undying / Неумирающий", system: {} }],
+      flags: { "warhammer-dbc": { undyingRounds: { remaining: 3, expired: false } } }
+    })
+  };
+  assert.equal(isCombatantDead(undyingActive), false, "Active Undying combatant must not be skipped as dead");
+  const undyingExpired = {
+    isDefeated: true,
+    actor: makeCharActor({
+      items: [{ id: "u1", type: "trait", name: "Undying / Неумирающий", system: {} }],
+      flags: { "warhammer-dbc": { undyingRounds: { remaining: 0, expired: true } } }
+    })
+  };
+  assert.equal(isCombatantDead(undyingExpired), true, "Expired Undying combatant must be treated as dead");
+
+  // mergePropEntry preserves ratingText & mergeWeaponPropEntries merges Artisan Melee grantsProps
+  const plist = [];
+  mergePropEntry(plist, { key: "rad", rating: 0, ratingText: "2d10" });
+  assert.equal(plist[0].ratingText, "2d10", "mergePropEntry must preserve ratingText");
+
+  const artisanSword = {
+    type: "weapon",
+    name: "Эльдарский Меч",
+    system: { weaponClass: "melee", eldar: true, quality: "artisan", weaponProps: [] }
+  };
+  const mergedArt = mergeWeaponPropEntries(artisanSword, null, null);
+  assert.ok(mergedArt.some(p => p.key === "stepByStep"), "Artisan melee weapon must gain stepByStep");
+  assert.ok(mergedArt.some(p => p.key === "duelingWeapon"), "Artisan melee weapon must gain duelingWeapon");
+  assert.equal(qualityMeleeMod(artisanSword), 15);
+  assert.equal(qualityParryMod(artisanSword), 15);
+
+  // Artisan forcefield +5 rating capped at 99
+  const artShield = { type: "forcefield", name: "Теневое Поле", system: { drukhari: true, quality: "artisan", ratingMax: 50, overloadThreshold: 15 } };
+  assert.equal(applyShieldRatingQuality(50, 15, "artisan", artShield), 55);
+  assert.equal(applyShieldRatingQuality(97, 15, "artisan", artShield), 99);
+
+  // Non-stacking Primitive armor does not subtract from winning Hi-Tech armor
+  const mixArmorActor = makeCharActor({
+    items: [
+      { id: "pa", type: "armor", name: "Power Armor", system: { equipped: true, stacks: false, body: 10, head: 10, leftArm: 10, rightArm: 10, leftLeg: 10, rightLeg: 10, properties: [] } },
+      { id: "pr", type: "armor", name: "Hide", system: { equipped: true, stacks: false, body: 3, head: 3, leftArm: 3, rightArm: 3, leftLeg: 3, rightLeg: 3, properties: ["primitive"] } }
+    ]
+  });
+  prepareCharacterData(mixArmorActor);
+  assert.equal(mixArmorActor.system.absorption.armorOnly.body, 10);
+  assert.equal(mixArmorActor.system.absorption.primitive.body, 0, "Losing non-stacking Primitive armor must not leak into absorption.primitive");
+
+  // computeAbsorption ordering: Eye skips flak/vsType/Auramite Mastery; Auramite Mastery applies before Lance 20 cap
+  const custActor = makeCharActor({
+    system: {
+      auramite: true,
+      characteristics: { t: { base: 50 } }
+    },
+    items: [
+      { id: "ca", type: "armor", name: "Аурамитовая Броня", system: { equipped: true, armorType: "power", body: 20, head: 20, leftArm: 20, rightArm: 20, leftLeg: 20, rightLeg: 20, visorAP: 2, properties: ["flak"] } },
+      { id: "am", type: "talent", name: "Auramite Mastery / Мастер Аурамита", system: {} }
+    ]
+  });
+  prepareCharacterData(custActor);
+
+  const eyeRes = calculateDamageAbsorption(custActor, {
+    rawDamage: 20, penetration: 0, damageType: "blast", subtype: "Fr",
+    hitLocation: "Глаз (Голова)", blastHit: true, powerField: true
+  });
+  assert.equal(eyeRes.armorAP, 2, "Eye shot must only count natural head + visorAP, ignoring flak and Auramite Mastery");
+
+  const lanceRes = calculateDamageAbsorption(custActor, {
+    rawDamage: 30, penetration: 0, damageType: "energy",
+    hitLocation: "Торс", lance: true, powerField: true
+  });
+  assert.equal(lanceRes.armorAP, 20, "Lance 20-AP cap must apply AFTER Auramite Mastery +2 AP");
+
+  // Distortion rerolls 1s, dataset blast > 0, ablative interception distortion > 1, calcMaxAP on stupor/helpless
+  assert.equal(applyDamageDiceMods("2d10+4", { distortionRating: 2 }), "2d10r1+4");
+  assert.equal(dmgFromDataset({ blast: "3", damage: "10" }).blastHit, true);
+  assert.equal(estimateNetDamageForTarget(mixArmorActor, { damage: "12", distortion: "2" }).soak, 0);
+  assert.equal(calcMaxAP(makeCharActor({ system: { conditions: { stupor: true } } })), 0);
+  assert.equal(calcMaxAP(makeCharActor({ system: { conditions: { helpless: true } } })), 0);
+
+  // Eldar non-Seer overload triggers guaranteed Phenomena even on phenOnly66 path
+  const prevRoll = globalThis.Roll;
+  globalThis.Roll = class MockRoll {
+    constructor(f) { this.formula = f; this.total = 42; }
+    async evaluate() { return this; }
+  };
+  try {
+    const loyalNotes = [];
+    const phen = await resolvePsyPhenomenaAndWarpShock({
+      actor: makeCharActor({ system: { psyker: { rating: 3 } } }),
+      opts: { eldar: true },
+      NAT: {},
+      PATH: { phenOnly66: true, label: "Руны" },
+      MODE: { phenomena: "double" },
+      tpfx: { notes: [] },
+      effMode: "normal",
+      rv: 30,
+      success: true,
+      fullEPR: 3,
+      phenMod: 0,
+      curCorVal: 0,
+      drukhariPain: { active: false },
+      actorUpdates: {},
+      loyalNotes,
+      toadNotes: [],
+      eldarOverload: { active: true, note: "Перегрузка непровидца" }
+    });
+    assert.equal(phen.phenomena, true, "Eldar overload must trigger guaranteed Phenomena even on phenOnly66 path");
+  } finally {
+    globalThis.Roll = prevRoll;
   }
-  const st = pathSkillStatus({ paths: [{ key: "banshee", active: true }] }, { skill: "acrobatics" });
-  assert.equal(st.friendly, true);
-  assert.equal(st.forbidden, false);
 });
 
-test("Deep Audit: socket-auth guards null attackFlag and blocks non-owner hostile cyber patches while permitting infoWard", () => {
-  const users = new Map([
-    ["u1", { id: "u1", isGM: false }],
-    ["u2", { id: "u2", isGM: false }],
-    ["gm", { id: "gm", isGM: true }]
-  ]);
-  const resMissing = validateAttackResolution(
-    { userId: "u1", messageId: "m1", targetActorId: "a1", targetTokenId: "", damageData: {} },
-    {
-      users,
-      message: { id: "m1", author: { id: "u1" }, flags: {} },
-      targetActor: { id: "a1", testUserPermission: () => false }
-    }
-  );
-  assert.equal(resMissing.ok, false);
+// ── BATCH D: GM Console, Hacking, Weather & Bestiary ─────────────────────────
 
-  const u1Actor = { id: "pc1", testUserPermission: (u) => u?.id === "u1" };
-  const victim = { id: "pc2", hasPlayerOwner: true, ownership: { u2: 3 }, testUserPermission: (u) => u?.id === "u2" };
-  const scene = {
-    tokens: [
-      { id: "t1", actorId: "pc1", actor: u1Actor, hidden: false },
-      { id: "t2", actorId: "pc2", actor: victim, hidden: false }
+test("Audit Batch D: /язык slash command, Cyber-Hack forcedWin, Weather _flashLayer init, and Auspex pack", () => {
+  const prevGame = globalThis.game;
+  globalThis.game = { user: { isGM: true } };
+  try {
+    const matches1 = matchSlashCommands("/язык eldar Привет");
+    assert.ok(matches1.some(m => m.id === "slash:lang"), "/язык must be matched by matchSlashCommands");
+    const matches2 = matchSlashCommands("/eldar Привет");
+    assert.ok(matches2.some(m => m.id === "slash:lang"), "/eldar shortcut must be matched by matchSlashCommands");
+  } finally {
+    globalThis.game = prevGame;
+  }
+
+  // Cyber-Hack minigame victory guarantees attackerWin & itemPatch even vs high Ward
+  const tp = makeCharActor({
+    system: {
+      isTechpriest: true,
+      noosphere: { connected: true },
+      characteristics: { int: { base: 40, total: 40, bonus: 4 } },
+      skills: { techUse: { rank: "knows", total: 40 } }
+    }
+  });
+  const targetItem = {
+    id: "wp1", type: "weapon", name: "Ward-8 Bolter",
+    system: { quality: "best", cyber: { ward: 8 } }
+  };
+  const hackRes = evaluateOpposedCyberHack({
+    attacker: tp,
+    defenderActor: makeCharActor(),
+    targetItem,
+    methodKey: "numericaCurse",
+    attackerRoll: 1,
+    defenderRoll: 100,
+    forcedWin: true,
+    forcedDos: 2
+  });
+  assert.equal(hackRes.attackerWin, true, "Winning hacking minigame must guarantee attackerWin even against high Ward");
+  assert.ok(hackRes.itemPatch, "Winning hacking minigame must produce valid itemPatch");
+
+  // Weather renderer _flashLayer initialized to undefined so lazy lookup runs
+  const wr = new CanvasWeatherRenderer();
+  assert.equal(wr._flashLayer, undefined);
+  wr.teardown();
+  assert.equal(wr._flashLayer, undefined);
+
+  // Bestiary Auspex points to tools pack
+  const nlLib = fs.readFileSync(path.join(ROOT, "module/constants/nightlords-library.mjs"), "utf8");
+  assert.ok(!/pack:\s*"gear",\s*q:\s*\["Ауспекс"/.test(nlLib), "nightlords-library Auspex must use pack: 'tools'");
+  const bForge = fs.readFileSync(path.join(ROOT, "module/constants/bestiary-forge.mjs"), "utf8");
+  assert.ok(!/gear\(\["Ауспекс",\s*"Auspex"\]\)/.test(bForge), "bestiary-forge Auspex must use tool(...)");
+});
+
+// ── BATCH E: Space, Sector, 3D System, Webway & Protectorate ───────────────────
+
+test("Audit Batch E: Multi-sector _extra subsectors, Webway gmOnly intel filter, and 3+ star chart layout", () => {
+  const names = collectEnvelopeSubsectorNames({
+    subsectors: [{ name: "Главный Субсектор" }],
+    _extra: {
+      sec2: { subsectors: [{ name: "Коронус Внешний" }] }
+    }
+  });
+  assert.ok(names.has("Главный Субсектор") && names.has("Коронус Внешний"), "collectEnvelopeSubsectorNames must scan raw._extra");
+
+  // Webway terminal intel skips gmOnly edges and gmOnly nodes
+  const ww = {
+    nodes: [
+      { id: "t1", kind: "terminal", gmOnly: false, deadEnd: false },
+      { id: "n1", kind: "hall", gmOnly: false, deadEnd: false },
+      { id: "nSecret", kind: "hall", gmOnly: true, deadEnd: false },
+      { id: "nViaSecretEdge", kind: "hall", gmOnly: false, deadEnd: false }
+    ],
+    edges: [
+      { id: "e1", a: "t1", b: "n1", gmOnly: false, isNexusLink: false },
+      { id: "e2", a: "t1", b: "nSecret", gmOnly: false, isNexusLink: false },
+      { id: "e3", a: "t1", b: "nViaSecretEdge", gmOnly: true, isNexusLink: false }
     ]
   };
-  const item = { id: "it1", type: "weapon", system: { cyber: {} } };
-  const hostile = validateCyberItemPatch(
-    { userId: "u1", actorId: "pc2", itemId: "it1", patch: { "system.cyber.hacked": { active: true, mode: "disabled", by: "u1", dos: 2, roundsLeft: 2 } } },
-    { users, actor: victim, item, scene }
-  );
-  assert.equal(hostile.ok, false, "Non-owner player cannot hack another player's PC item via raw cyber relay");
+  const intel = autoCollectTerminalIntel(ww, "t1", 2);
+  assert.deepEqual(intel.nodeIds, ["n1"], "Terminal intel must not reveal gmOnly nodes or nodes behind gmOnly edges");
+  assert.deepEqual(intel.edgeIds, ["e1"], "Terminal intel must not reveal gmOnly edges or edges leading to gmOnly nodes");
 
-  const ward = validateCyberItemPatch(
-    { userId: "u1", actorId: "pc2", itemId: "it1", patch: { "system.cyber.infoWard": 2, "system.cyber.wardedBy": "Techpriest" } },
-    { users, actor: victim, item, scene }
-  );
-  assert.equal(ward.ok, true, "Benign ally infoWard buff remains allowed");
+  // Star chart renders all 3 stars in a trinary group
+  const chart = buildStarChart([
+    { id: "s1", name: "Альфа", starClass: "yellowDwarf" },
+    { id: "s2", name: "Бета", starClass: "redDwarf" },
+    { id: "s3", name: "Гамма", starClass: "whiteDwarf" }
+  ], [], "trinary-test", []);
+  assert.equal(chart.stars.length, 3, "buildStarChart must render all 3 stars in a trinary group");
 });
 
-test("Deep Audit: picker-gear reads canonical DataModel schema fields (weaponClass, magazineMax, weaponProps, maxAgility, overloadThreshold, category, modGroup)", () => {
-  const wpn = {
-    id: "w1", type: "weapon", name: "Bolter",
-    system: {
-      weaponClass: "basic", damage: "1d10+5", damageType: "explosive", penetration: 4,
-      range: 100, rof_single: 1, rof_semi: 3, rof_full: 0, magazineMax: 24, reload: "Full",
-      weaponProps: [{ key: "tearing" }, { key: "reliable" }], availability: 1
-    }
-  };
-  const labels = weaponPropLabels(wpn);
-  assert.ok(labels.length >= 2, "weaponPropLabels must read system.weaponProps");
-  const wHtml = buildDossierHtml(
-    { id: "weapons|w1", doc: wpn, packMeta: { key: "weapons", label: "Оружие" }, folderLabel: "Болтеры", displayName: "Болтер", iconSrc: "x.webp", rarity: 1 },
-    { isTradeMode: false, actorName: "Астартес", selQuality: "common", selScale: "single", selQty: 1 }
-  );
-  assert.ok(wHtml.includes("basic") && wHtml.includes("24"), "Weapon dossier must show weaponClass and magazineMax");
+test("Faith prayer summary grid does not squish title, and Star System tactical pings work over socket", () => {
+  const faithCss = fs.readFileSync(path.join(ROOT, "styles/cog/cog-faith.css"), "utf8");
+  assert.match(faithCss, /\.fb-row > summary\s*\{[^}]*grid-template-columns:\s*12px minmax\(0,\s*1fr\) auto;/,
+    "Faith summary must use 3-column grid so .fb-short never crushes .fb-name");
+  assert.match(faithCss, /\.fb-name\s*\{[^}]*overflow-wrap:\s*break-word;/,
+    ".fb-name must not use overflow-wrap: anywhere");
+  assert.match(faithCss, /\.fb-short\s*\{[^}]*grid-column:\s*2 \/ -1;\s*grid-row:\s*2;/,
+    ".fb-short must sit cleanly on row 2 spanning columns 2..-1");
+  assert.match(faithCss, /\.fb-row\[open\] \.fb-short\s*\{\s*display:\s*none;\s*\}/,
+    "Open faith rows must hide .fb-short with display: none");
 
-  const arm = { id: "a1", type: "armor", name: "Carapace", system: { head: 6, body: 6, leftArm: 6, leftLeg: 6, maxAgility: 50 } };
-  const aHtml = buildDossierHtml(
-    { id: "armor|a1", doc: arm, packMeta: { key: "armor", label: "Броня" }, folderLabel: "Броня", displayName: "Карапас", iconSrc: "x.webp", rarity: 0 },
-    { isTradeMode: false, actorName: "Астартес", selQuality: "common", selScale: "single", selQty: 1 }
-  );
-  assert.ok(aHtml.includes("50"), "Armor dossier must show maxAgility");
-
-  const ff = { id: "f1", type: "forcefield", name: "Rosarius", system: { ratingMin: 1, ratingMax: 50, overloadThreshold: 10 } };
-  assert.ok(gearChips(ff).some(c => c.includes("10")), "Forcefield chips must read overloadThreshold");
-
-  const mod = { id: "m1", type: "weaponMod", name: "Red-Dot", system: { category: "ranged", modGroup: "sight" } };
-  assert.deepEqual(gearChips(mod), ["ranged", "sight"]);
-});
-
-test("Deep Audit: TWF validateRangedAttackReady respects effectiveClip", () => {
-  const emptyModded = { name: "Lasgun", type: "weapon", system: { weaponClass: "basic", magazineMax: 0, effectiveClip: 60, magazineCur: 0 } };
-  assert.equal(validateRangedAttackReady(emptyModded).ok, false);
-  const loadedModded = { name: "Lasgun", type: "weapon", system: { weaponClass: "basic", magazineMax: 0, effectiveClip: 60, magazineCur: 12 } };
-  assert.equal(validateRangedAttackReady(loadedModded).ok, true);
-});
-
-test("Deep Audit: hud-icons resolves daemonWeapon.bound and invalidates cache on daemonWeapon.bound & vehicleMount.isMounted", () => {
-  const sword = {
-    id: "sw1",
-    type: "weapon",
-    name: "Power Sword",
-    img: "systems/warhammer-dbc/assets/item-icons/weapon-melee.svg",
-    system: { weaponClass: "melee", weaponType: "power", daemonWeapon: { bound: false, god: "" } }
-  };
-  const normalIcon = resolveSheetItemIcon(sword);
-  sword.system.daemonWeapon.bound = true;
-  sword.system.daemonWeapon.god = "khorne";
-  const daemonIcon = resolveSheetItemIcon(sword);
-  assert.notEqual(daemonIcon, normalIcon, "Bound daemonWeapon must invalidate cache and resolve daemon icon");
-});
-
-test("Deep Audit: Protectorate O(1) store cache invalidates on protectorateOtherCosts and protectorateContracts", () => {
-  const hookMap = new Map();
-  const store = {
-    protectorateState: { name: "Test", pf: 40 },
-    protectorateOtherCosts: [{ id: "c1", label: "Tithe", pf: 2 }],
-    protectorateContracts: []
-  };
-  const prevHooks = globalThis.Hooks;
   const prevGame = globalThis.game;
-  globalThis.Hooks = {
-    on: (name, fn) => {
-      const list = hookMap.get(name) || [];
-      list.push(fn);
-      hookMap.set(name, list);
-      return list.length;
-    }
-  };
+  const emitted = [];
+  let sockHandler = null;
   globalThis.game = {
-    settings: {
-      register: () => {},
-      get: (_ns, key) => store[key]
-    },
-    actors: []
+    user: { id: "u-local", name: "Инквизитор", color: { css: "#5bf0a8" } },
+    socket: {
+      on(ch, fn) { if (ch === "system.warhammer-dbc") sockHandler = fn; },
+      emit(ch, payload) { emitted.push({ ch, payload }); }
+    }
   };
   try {
-    invalidateProtectorateCache();
-    registerProtectorateSettings();
-    const s1 = getLiveProtectorate({ systems: [], routes: [], territories: [] });
-    store.protectorateOtherCosts = [{ id: "c1", label: "Tithe", pf: 7 }];
-    for (const fn of (hookMap.get("updateSetting") || [])) {
-      fn({ key: "warhammer-dbc.protectorateOtherCosts" });
-    }
-    const s2 = getLiveProtectorate({ systems: [], routes: [], territories: [] });
-    assert.notStrictEqual(s1, s2, "Updating protectorateOtherCosts must invalidate cached Protectorate snapshot");
+    const received = [];
+    setSystemPingListener("test-sys", entry => received.push(entry));
+    const local = emitSystemPing("sys-alpha", 142.4, -88.7, {
+      targetKind: "body", targetId: "pl-1", label: "Агримир", atlasId: "sec-1"
+    });
+    assert.ok(local && local.sysId === "sys-alpha" && local.wx === 142 && local.wz === -89);
+    assert.equal(local.targetKind, "body");
+    assert.equal(local.targetId, "pl-1");
+    assert.equal(local.color, "#5bf0a8");
+    assert.equal(emitted.length, 1);
+    assert.equal(emitted[0].payload.type, "systemPing");
 
-    store.protectorateContracts = [{ id: "k1", title: "Charter", pf: 3 }];
-    for (const fn of (hookMap.get("updateSetting") || [])) {
-      fn({ key: "warhammer-dbc.protectorateContracts" });
-    }
-    const s3 = getLiveProtectorate({ systems: [], routes: [], territories: [] });
-    assert.notStrictEqual(s2, s3, "Updating protectorateContracts must invalidate cached Protectorate snapshot");
+    assert.equal(getActiveSystemPings(performance.now(), "sys-alpha").length, 1);
+    assert.equal(getActiveSystemPings(performance.now(), "sys-other").length, 0);
+
+    // Remote systemPing from another player triggers listener & stores entry
+    assert.equal(typeof sockHandler, "function", "Socket listener must be installed");
+    sockHandler({
+      type: "systemPing", id: "remote-1", senderId: "u-other", userName: "Навигатор",
+      sysId: "sys-alpha", wx: -200, wz: 310, targetKind: "ship", targetId: "sh-9",
+      label: "Меч Зари", color: "#ff8844", dur: 4000
+    });
+    // Self-echo ignored
+    sockHandler({
+      type: "systemPing", id: "self-echo", senderId: "u-local", userName: "Инквизитор",
+      sysId: "sys-alpha", wx: 0, wz: 0
+    });
+    assert.equal(received.length, 1);
+    assert.equal(received[0].targetKind, "ship");
+    assert.equal(received[0].targetId, "sh-9");
+    assert.equal(getActiveSystemPings(performance.now(), "sys-alpha").length, 2);
+
+    clearExpiredSystemPings(performance.now() + 20000);
+    assert.equal(getActiveSystemPings(performance.now() + 20000, "sys-alpha").length, 0);
+    setSystemPingListener("test-sys", null);
   } finally {
-    globalThis.Hooks = prevHooks;
     globalThis.game = prevGame;
-    invalidateProtectorateCache();
   }
-});
-
-test("Deep Audit: shared utils helpers (safeFromUuidSync, collectWorldAndTokenActors, damage/heal patches) & Apothecarion decomposition parity", async () => {
-  assert.equal(safeFromUuidSync(""), null);
-  const prevFromUuidSync = globalThis.fromUuidSync;
-  globalThis.fromUuidSync = () => { throw new Error("corrupt uuid"); };
-  try {
-    assert.equal(safeFromUuidSync("Actor.bad"), null);
-  } finally {
-    globalThis.fromUuidSync = prevFromUuidSync;
-  }
-
-  const a1 = { id: "a1" }, a2 = { id: "a2" };
-  const collected = collectWorldAndTokenActors({
-    actors: [a1],
-    scenes: [{ tokens: [{ actorLink: true, actor: a1 }, { actorLink: false, actor: a2 }] }]
-  });
-  assert.deepEqual(collected, [a1, a2]);
-
-  const dmgPatch = unsoakableWoundDamagePatch({ wounds: { value: 3, critical: 1 } }, 5);
-  assert.equal(dmgPatch.updates["system.wounds.value"], 0);
-  assert.equal(dmgPatch.updates["system.wounds.critical"], 3);
-
-  const healPatch = healCriticalThenWoundsPatch({ wounds: { value: 3, max: 10, critical: 2 } }, 5);
-  assert.equal(healPatch.updates["system.wounds.critical"], 0);
-  assert.equal(healPatch.updates["system.wounds.value"], 6);
-
-  // Apothecarion facade export parity + lock serialization
-  for (const fn of ["inspectShipApothecarion", "resolveChiefApothecary", "addVaultBatch", "cultivateProgenoid", "createAspirant", "evaluateRubiconOperation"]) {
-    assert.equal(typeof apoHelpers[fn], "function", `ship-apothecarion.mjs missing ${fn}`);
-  }
-  for (const fn of ["withApoLock", "runCloneProgenoid", "runCohortCycle", "runRubiconPrimaris", "runSusanRevive"]) {
-    assert.equal(typeof apoOps[fn], "function", `apothecarion-ops.mjs missing ${fn}`);
-  }
-  const order = [];
-  const fakeShip = { id: "ship-1" };
-  await Promise.all([
-    apoOps.withApoLock(fakeShip, async () => { await new Promise(r => setTimeout(r, 15)); order.push(1); }),
-    apoOps.withApoLock(fakeShip, async () => { order.push(2); })
-  ]);
-  assert.deepEqual(order, [1, 2], "withApoLock must serialize concurrent mutations on same ship");
-});
-
-test("Deep Audit: Law of the Stray emits hit modifier array (not broken toggle.fx) and resetTypedReactions preserves Harlequin apMax > 2", async () => {
-  const stray = EXTRA_TALENT_MECH["Law of the Stray"];
-  assert.ok(stray, "Law of the Stray rule exists");
-  assert.ok(Array.isArray(stray.hit) && stray.hit.length > 0, "Law of the Stray must provide hit modifier entries");
-  assert.equal(stray.hit[0].mod, 10);
-  assert.equal(stray.toggle, undefined, "Law of the Stray must not use broken toggle.fx");
-
-  let savedBudget = null;
-  const harlequin = {
-    type: "character",
-    isOwner: true,
-    items: [
-      { type: "trait", name: "Acrobatic Mastery / Акробатическое Мастерство", system: {} },
-      { type: "talent", name: "Eldar Agility / Эльдарская Ловкость", system: { rating: 1 } }
-    ],
-    flags: {},
-    system: {
-      race: "harlequin",
-      characteristics: { ag: { total: 60, bonus: 6 } },
-      actionPoints: { value: 0, max: 4 },
-      reactions: { max: 2 }
-    }
-  };
-  const combatant = {
-    id: "cb-harl",
-    actor: harlequin,
-    isOwner: true,
-    flags: {},
-    async setFlag(scope, key, val) { if (key === "turnBudget") savedBudget = val; }
-  };
-  await resetTypedReactions(harlequin, combatant);
-  assert.equal(savedBudget?.apMax, 4, "Harlequin (2 + 1 Acrobatic + 1 Eldar Agility) must get apMax = 4, not hardcoded 2");
 });

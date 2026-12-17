@@ -120,7 +120,7 @@ export function openPlanetContextMenu(ev, actorId, itemId, onRefresh = null) {
               kind: "extractium",
               label: `Экстракциум: ${RESOURCE_TYPES[k]?.label || k}`,
               cat: "extractium",
-              payload: { resourceKey: k }
+              payload: { resKey: k }
             }, { instant: !!st.sandboxMode });
           }
           doRefresh();

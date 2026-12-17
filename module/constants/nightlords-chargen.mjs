@@ -183,7 +183,7 @@ export const NL_CHARGEN = {
     "ag": 2
    },
    "skills": "Tech-Use+10, Trade (Armourer)+10, Operate (Aeronautica)+10, Awareness, Dodge, Security, Scrutiny, Common Lore (Tech, Imperial Navy), Forbidden Lore (Adeptus Astartes), Stealth или Sleight of Hand",
-   "talents": "Weapon-Tech, Technical Knock, Quick Draw, Jaded, Weapon Training (Las, SP, Primary), Ace Operator (Thunderhawk) или Hotshot Pilot, Armour-Monger или Tinkerer, Light Sleeper или Paranoia, Sound Constitution",
+   "talents": "Weapon-Tech, Technical Knock, Quick Draw, Jaded, Weapon Training (Las, SP, Primary), Ace Operator (Thunderhawk) или Hotshot Pilot, Armour-Monger или Push the Limit, Light Sleeper или Paranoia, Sound Constitution",
    "gear": "Laspistol (Best.Q) или Autopistol (Best.Q) с 2 модификациями (до R2), тяжёлый ключ оружейника (Club, Good.Q, +Mono) или Combat Knife, Mesh Armour (Good.Q) или лётный панцирь-комбинезон (AP 4, торс/руки/ноги), набор инструментов Астартес (Combi-Tool Good.Q, Multikey, Auspex), лётный шлем с Photo-Visor и Vox-Bead",
    "trait": {
     "name": "Руки Кузницы и Штурвала",

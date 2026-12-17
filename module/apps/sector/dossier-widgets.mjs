@@ -3,7 +3,7 @@
 // интерактивная орбитальная схема связей, лента Хронологии кампании и редактор Эпох.
 
 import { esc } from "../../helpers/html.mjs";
-import { ROUTE_KINDS } from "./state-storage.mjs";
+import { ROUTE_KINDS, D } from "./state-storage.mjs";
 import {
   DEFAULT_ERAS_M41_M42, ERA_STATUS_META,
   detectActiveThemePreset, sectorEras, resolveActiveEra, resolveEraNodeState
@@ -139,7 +139,7 @@ export function renderConstellationTab(nodeId, ctx) {
 /** Вкладка «Хронология» (вертикальная золотая ось событий сектора или конкретного мира + правка ГМа). */
 export function renderChronicleTab(scopeId, ctx, isGM = false) {
   const { A } = ctx;
-  const activeEra = resolveActiveEra(A, "");
+  const activeEra = resolveActiveEra(A, D.eraId || "");
   const all = Array.isArray(A?.chronicle) ? A.chronicle : [];
   const items = all.filter(ev => {
     if (!ev || typeof ev !== "object") return false;
@@ -216,7 +216,7 @@ export function renderErasEditorSection(A) {
 export function renderNodeEraStatusPicker(node, A) {
   const eras = sectorEras(A);
   if (!eras.length || !node) return "";
-  const activeEra = resolveActiveEra(A, "");
+  const activeEra = resolveActiveEra(A, D.eraId || "");
   if (!activeEra) return "";
   const st = resolveEraNodeState(activeEra, node);
   return `<label class="sx-fld"><span>Статус в эпохе «${esc(activeEra.code || activeEra.label)}»</span>

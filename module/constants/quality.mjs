@@ -195,6 +195,31 @@ export function applyShieldOverloadQuality(baseOverload, q, item = null) {
   return auto.overloadMod < 0 ? Math.max(1, v) : v;
 }
 
+/** Применяет модификатор Рейтинга щита от качества (напр. Arts.Q +5 до макс. 99) с клампом 90/99. */
+export function applyShieldRatingQuality(baseRating, overloadThreshold = 0, q = null, item = null) {
+  const qual = normQuality(q ?? item?.system?.quality);
+  const sys = item && typeof item === "object"
+    ? {
+        ...(item.system || {}),
+        quality: qual,
+        ...(item.drukhari !== undefined ? { drukhari: !!item.drukhari } : {}),
+        ...(item.eldar !== undefined ? { eldar: !!item.eldar } : {}),
+        ...(item.source !== undefined ? { source: item.source } : {})
+      }
+    : { quality: qual, ...(qual === "artisan" ? { drukhari: true } : {}) };
+  const synth = {
+    type: "forcefield",
+    name: item?.name || "",
+    folder: item?.folder || null,
+    system: sys
+  };
+  const { auto } = qualityEffects(synth);
+  const mod = Number(auto.ratingMod) || 0;
+  const baseCap = (Number(overloadThreshold) || 0) > 0 ? 99 : 90;
+  const cap = Math.max(baseCap, Number(auto.ratingCap) || baseCap);
+  return Math.max(0, Math.min(cap, (Number(baseRating) || 0) + mod));
+}
+
 /**
  * Текст качества, специфичный для конкретного предмета библиотеки.
  * Читает system.qualityEffects.{poor,good,best} и возвращает строку для текущего

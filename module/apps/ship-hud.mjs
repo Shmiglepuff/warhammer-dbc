@@ -111,8 +111,9 @@ export function shipHudData(actor) {
       guns: list, ready: list.filter(g => !g.down).length, down: list.filter(g => g.down).length,
       state: !list.length ? "none" : list.every(g => g.down) ? "dead" : list.some(g => g.down) ? "part" : "ok" };
   });
+  const isCrippled = Boolean(d.crippled ?? (hiMax > 0 && hiVal <= 0));
   const alerts = [];
-  if (hiMax > 0 && hiVal <= 0) alerts.push({ cls: "crit", t: "Полуразрушен" });
+  if (isCrippled) alerts.push({ cls: "crit", t: "Полуразрушен" });
   if (d.voidShieldsDown) alerts.push({ cls: "warn", t: "Щиты схлопнуты" });
   if (penalties.some(r => r.mutiny)) alerts.push({ cls: "crit", t: "Порог бунта" });
   const nd = nodes.filter(n => n.down).length; if (nd) alerts.push({ cls: "warn", t: `Узлы −${nd}`, tip: `Не работает узлов: ${nd}` });
@@ -135,7 +136,7 @@ export function shipHudData(actor) {
     shipClass: sys.shipClass || "", isOwner: actor.isOwner,
     hi: {
       value: hiVal, max: hiMax, pct: hiPct, ringOffset: hiRingOffset,
-      state: hiState, color: barColor(hiPct), crippled: hiMax > 0 && hiVal <= 0, segs: hiSegs
+      state: hiState, color: barColor(hiPct), crippled: isCrippled, segs: hiSegs
     },
     shields, vsNow, vsBase, vsDown: !!d.voidShieldsDown,
     chars: d.chars || {},

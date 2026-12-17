@@ -576,6 +576,26 @@ export function matchSlashCommands(raw) {
       run: () => import("../../nightlords/guide.mjs").then(m => m.rollWarband?.())
     });
   }
+  const LANG_SHORTCUTS = new Set(["eldar", "drukhari", "necron", "binary", "chaos", "ork", "tau", "lowgothic", "highgothic", "aeldari", "darktongue", "technalingua"]);
+  if ("язык".startsWith(head) || "lang".startsWith(head) || LANG_SHORTCUTS.has(head)) {
+    const rawCmd = txt;
+    out.push({
+      id: "slash:lang", group: "Чат", icon: "fa-solid fa-language",
+      title: rest ? `${parts[0]} ${rest}` : "/язык eldar Текст — руническое сообщение в чат",
+      sub: "Отправить зашифрованное руническое сообщение (/язык, /eldar, /drukhari, /necron, /binary, /chaos, /ork, /tau)", priority: 286,
+      run: async () => {
+        const [{ parseLanguageCommand }, { createLanguageChatMessage }] = await Promise.all([
+          import("../../chat/languages-engine.mjs"),
+          import("../../chat/languages-ui.mjs")
+        ]);
+        const parsed = parseLanguageCommand(rawCmd);
+        if (!parsed || !parsed.text?.trim()) {
+          return refuse("Укажите язык и текст, например: /язык eldar Приветствие или /eldar Приветствие.");
+        }
+        return createLanguageChatMessage({ text: parsed.text, langId: parsed.langId });
+      }
+    });
+  }
   if ("вбой".startsWith(head) || "stage".startsWith(head)) {
     const cnt = globalThis.canvas?.tokens?.controlled?.length ?? 0;
     out.push({

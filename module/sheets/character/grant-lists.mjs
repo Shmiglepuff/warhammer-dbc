@@ -212,12 +212,19 @@ export function splitTopLevel(str) {
 
 export async function createTalentsFromList(actor, list, source = "", { stackOnExisting = false, idempotentStackable = false } = {}) {
   if (!Array.isArray(list) || !list.length) return 0;
-  const keyOf = (n, s) => `${cleanNorm(n)}|${cleanNorm(s)}`;
   const canonOfItem = (name) => {
     const en = String(name || "").split("/")[0].replace(/\s*\([^)]*\)\s*$/, "").trim();
     const n = cleanNorm(en);
     return TALENT_ALIAS[n] || n;
   };
+  const specOfItem = (item) => {
+    const sp = String(item?.system?.specialization || "").trim();
+    if (sp) return sp;
+    const en = String(item?.name || "").split("/")[0].trim();
+    const m = en.match(/\(([^)]+)\)\s*$/);
+    return m ? m[1].trim() : "";
+  };
+  const canonKeyOf = (canon, spec) => `${canon}|${cleanNorm(spec)}`;
   const srcTrim = String(source || "").trim();
   const srcNote = srcTrim ? `Стартовый талант: ${srcTrim}` : "";
   // Считаем только таланты, уже выданные ЭТИМ же источником (идемпотентность при повторном прогоне мастера),
@@ -230,9 +237,9 @@ export async function createTalentsFromList(actor, list, source = "", { stackOnE
       const itemSrc = String(i.system?.source || "").trim();
       const itemNote = String(i.system?.notes || "").trim();
       if (itemSrc !== srcTrim && itemNote !== srcNote) continue;
-      const k = keyOf(i.name, i.system?.specialization);
-      sameSourceCounts.set(k, (sameSourceCounts.get(k) || 0) + 1);
       const c = canonOfItem(i.name);
+      const k = canonKeyOf(c, specOfItem(i));
+      sameSourceCounts.set(k, (sameSourceCounts.get(k) || 0) + 1);
       if (STACKABLE_TALENTS.has(c)) sameSourceStackCounts.set(c, (sameSourceStackCounts.get(c) || 0) + 1);
     }
   }
@@ -242,10 +249,22 @@ export async function createTalentsFromList(actor, list, source = "", { stackOnE
     if (pack) lib = await packDocs(pack.collection);
   } catch (e) { /* библиотека недоступна — создадим заглушки */ }
   const byEng = new Map();
-  for (const d of lib) {
-    const k = cleanNorm(String(d.name || "").split("/")[0]);
-    if (k && !byEng.has(k)) byEng.set(k, d);
-  }
+  const addToByEng = (arr) => {
+    for (const d of arr || []) {
+      const k = cleanNorm(String(d.name || "").split("/")[0]);
+      if (k && !byEng.has(k)) byEng.set(k, d);
+    }
+  };
+  addToByEng(lib);
+  // Дополняем библиотеками из кода (на случай устаревшего/неперезалитого пака талантов — напр. Trench Bomber / Canticle of Hate).
+  try {
+    const [{ LOYALIST_TALENTS_LIBRARY }, { TALENT_LIBRARY }] = await Promise.all([
+      import("../../constants/loyalists.mjs"),
+      import("../../constants/talents-library.mjs")
+    ]);
+    addToByEng(LOYALIST_TALENTS_LIBRARY);
+    addToByEng(TALENT_LIBRARY);
+  } catch { /* опциональный фолбэк */ }
 
   const buildItemData = (p, hit) => {
     const fullName = hit ? hit.name : (p.spec ? `${p.baseName} (${p.spec})` : p.baseName);
@@ -287,9 +306,11 @@ export async function createTalentsFromList(actor, list, source = "", { stackOnE
       continue;
     }
     const fullName = hit ? hit.name : p.raw;
-    const key = keyOf(fullName, p.spec);
+    const key = canonKeyOf(p.canonical || canonOfItem(fullName), p.spec);
     const repeatable = isStackableTalent(fullName, hit) || isStackableTalent(p.baseName, hit);
-    if (!repeatable) {
+    // Даже для параметрических талантов (Weapon Training, Hatred, Peer, Resistance) дедуплицируем
+    // точное совпадение (имя + специализация) в рамках одного запуска и при повторном применении из того же источника.
+    if (!repeatable || p.spec) {
       const prev = sameSourceCounts.get(key) || 0;
       if (srcTrim && prev > 0) {
         sameSourceCounts.set(key, prev - 1);

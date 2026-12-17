@@ -251,7 +251,7 @@ export function mountPairsGame(stage, puzzle, api) {
 
   renderMem();
 
-  const memStart = Date.now();
+  let memStart = Date.now();
   memInterval = setInterval(() => {
     if (destroyed || api.isEnded() || phase !== "memorize") {
       if (memInterval) { clearInterval(memInterval); memInterval = null; }
@@ -269,7 +269,8 @@ export function mountPairsGame(stage, puzzle, api) {
     useHint() {
       if (api.isEnded()) return false;
       if (phase === "memorize") {
-        memLeft = Math.min(puzzle.memorizeSec, memLeft + 5);
+        memStart = Math.min(Date.now(), memStart + 5000);
+        memLeft = Math.min(puzzle.memorizeSec, Math.max(0, puzzle.memorizeSec - (Date.now() - memStart) / 1000));
         hackSfx.hint();
         return true;
       }

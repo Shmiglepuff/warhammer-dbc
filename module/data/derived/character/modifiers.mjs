@@ -480,8 +480,8 @@ export function collectCharacterModifiers(ctx) {
     applied.push(`Unnatural S +${prof.unnaturalS}`, `Daemonic ${prof.daemonic} (T.b)`, `Fear ${prof.fear}`);
     const giftNames = new Set(buckets.talent.map(i => i.name));
     const hasGift = (n) => giftNames.has(`Дар: ${n}`);
-    if (hasGift("Панцирь"))               { traitArmourAll += corB; applied.push(`Панцирь: Natural Armour ${corB}`); }
-    if (hasGift("Гигант"))                { traitSizeMod += 1; traitCharValueBonus.s = (traitCharValueBonus.s || 0) + 10; applied.push("Гигант: +1 Размер, +10 S"); }
+    if (hasGift("Панцирь"))               { natArmourAP = Math.max(natArmourAP, corB); applied.push(`Панцирь: Natural Armour ${corB}`); }
+    if (hasGift("Гигант"))                { traitSizeMod += 1; traitSpeedMod -= 1; traitWoundsBonus += 10; traitCharValueBonus.s = (traitCharValueBonus.s || 0) + 10; applied.push("Гигант: +1 Размер (без +1 SPD), +10 S, +10 Ран"); }
     if (hasGift("Демоническая Скорость")) { const a = Math.floor(corB / 2); traitCharBonus.ag = (traitCharBonus.ag || 0) + a; applied.push(`Демон. Скорость: Unnatural A +${a}`); }
     system.possessionActive = { prof, corB, applied };
   }

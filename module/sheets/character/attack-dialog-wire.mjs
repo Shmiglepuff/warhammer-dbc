@@ -114,7 +114,9 @@ export function wireAttackDialog(dialog, sheet, m, state) {
     const effThrownMeleeExtra = thrownMeleeNow
       ? ((Number(meleeQualityMod) || 0) + (actor.system.conditions?.prone ? -20 : 0))
       : 0;
-    const base = cTot + (sys.attackBonus || 0) + wpAttackMod + techBonus + effStanceBonus + effThrownMeleeExtra + ammoAtkMod + gripWs;
+    const dashCancelsRevGrip = Boolean(m.gripKey === "Об" && gripWs < 0 && q('.atk-tal-toggle[data-key="dc-dash-strike"]:checked'));
+    const effGripWs = dashCancelsRevGrip ? 0 : gripWs;
+    const base = cTot + (sys.attackBonus || 0) + wpAttackMod + techBonus + effStanceBonus + effThrownMeleeExtra + ammoAtkMod + effGripWs;
     const mod = parseInt(q("#atk-modifier")?.value, 10) || 0;
     const swiftCb = Boolean(q("#atk-swift")?.checked);
     const lightCb = Boolean(q("#atk-lightning")?.checked);
@@ -206,7 +208,7 @@ export function wireAttackDialog(dialog, sheet, m, state) {
     const names = picked.map(cb => (cb.closest("label")?.textContent || "").trim().replace(/\s+/g, " "));
     const parts = [
       [CHARACTERISTICS[ck]?.abbr ?? ck, cTot, true],
-      ["Оружие", (sys.attackBonus || 0) + wpAttackMod + (thrownMeleeNow ? (Number(meleeQualityMod) || 0) : 0)], ["Хват", gripWs], ["Стойка", effStanceBonus],
+      ["Оружие", (sys.attackBonus || 0) + wpAttackMod + (thrownMeleeNow ? (Number(meleeQualityMod) || 0) : 0)], ["Хват", effGripWs], ["Стойка", effStanceBonus],
       ["Сам лежит", thrownMeleeNow && actor.system.conditions?.prone ? -20 : 0],
       ["Приём", techBonus], ["Боеприпас", ammoAtkMod], [rofEl?.dataset.short || "Режим", rofBon],
       ["Прицел", aimBon], ["Цель прицела", aimPen], ["Ситуации", modsSit, false, picked.length > 0, names.join(", ")], ["Боеприпас (усл.)", modsAmmo],

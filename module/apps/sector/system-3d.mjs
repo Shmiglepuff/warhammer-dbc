@@ -17,6 +17,8 @@ import {
 } from "./system3d/scene-gl.mjs";
 import { renderSystemOverlay2D } from "./system3d/overlay-2d.mjs";
 import { wireSystem3DInput } from "./system3d/input.mjs";
+import { setSystemPingListener, getActiveSystemPings } from "./holo-pings.mjs";
+import { playAuspexPing } from "./holo-audio.mjs";
 
 export { GLB_MODEL_FILES, resolveGlbModelUrl, resolveDiverseBodySpec };
 
@@ -68,6 +70,7 @@ const S3D = {
   focusBodyId: "",
   lastSyncedBodyId: "",
   bodyPosMap: new Map(),
+  shipPosMap: new Map(),
   shipTrack: new Map(),
   hits: [],
   drag: null,
@@ -99,6 +102,7 @@ export function disposeSystem3DResources() {
     try { S3D._cleanupInput(); } catch { /* ignore */ }
     S3D._cleanupInput = null;
   }
+  setSystemPingListener("system3d", null);
   disposeSystem3DGL(S3D);
   S3D.host = null;
   S3D._stageEl = null;
@@ -117,6 +121,7 @@ export function disposeSystem3DResources() {
   S3D.hoverId = "";
   S3D.hoverWorld = null;
   S3D.bodyPosMap.clear();
+  S3D.shipPosMap.clear();
   S3D._systemSpecs.clear();
   S3D._specCache.clear();
   S3D._twCache.clear();
@@ -327,11 +332,15 @@ function renderFrame(now, dt) {
     });
   }
 
+  S3D.shipPosMap.clear();
+  for (const sh of ships3D) S3D.shipPosMap.set(sh.f.id, { pos: sh.shipWorld, r: 16 });
+  const pings = getActiveSystemPings(now, S3D.actorId);
+
   const gpuShipIds = renderSystemSceneGL(S3D, {
     pw, ph, vw, vh, dpr: glDpr, lay, vis, mood, bodies3D, mainStarPos, mainStarCol, mainStarRad, activeBodyId: D.body, ships3D
   });
   renderSystemOverlay2D(S3D, {
-    now, vw, vh, ovDpr, lay, vis, bodies3D, mainStarPos, isGM, applySphereClipMask, ships3D, gpuShipIds
+    now, vw, vh, ovDpr, lay, vis, bodies3D, mainStarPos, isGM, applySphereClipMask, ships3D, gpuShipIds, pings
   });
   S3D._hasFlyingShip = anyShipFlying;
   S3D._dirty = false;
@@ -357,7 +366,8 @@ function tick(now) {
   const camMoving = Boolean(S3D.cam.fly || Math.hypot(S3D.cam.vx, S3D.cam.vz) > 0.5
     || Math.abs(S3D.cam.zoomVel) > 1e-4 || Math.abs(S3D.cam.targetDist - S3D.cam.dist) > 0.35
     || Math.abs(S3D.cam.yawVel) > 1e-4 || Math.abs(S3D.cam.pitchVel) > 1e-4);
-  if (!D.spin && !camMoving && !S3D._hasFlyingShip && !S3D._dirty) {
+  const hasPings = getActiveSystemPings(now, S3D.actorId).length > 0;
+  if (!D.spin && !camMoving && !S3D._hasFlyingShip && !hasPings && !S3D._dirty) {
     const idleSig = `${D.body || ""}|${D.sysZoneId || ""}|${D.sel?.kind || ""}:${D.sel?.id || ""}|${S3D.hoverId}|${S3D.hoverWorld?.[0] ?? ""},${S3D.hoverWorld?.[1] ?? ""}|${S3D._stageEl?.clientWidth || 0}x${S3D._stageEl?.clientHeight || 0}|${D.sysTool || ""}`;
     if (idleSig === S3D._lastIdleSig) {
       S3D.raf = requestAnimationFrame(tick);
@@ -423,6 +433,16 @@ export function mountSystem3D(host, actor, ctx) {
     S3D.cam.jumpTo({ tx: 0, tz: 0, dist: Math.min(S3D.cam.maxDist, ext * 1.72), pitch: 44 * DEG, yaw: -20 * DEG });
   }
   _ensureS3dVisibilityHook();
+  setSystemPingListener("system3d", entry => {
+    if (!D.open || D.tab !== "map" || D.layer !== "system" || D.engine === "classic" || !S3D.host) return;
+    if (entry?.sysId && S3D.actorId && entry.sysId !== S3D.actorId) return;
+    playAuspexPing();
+    S3D._dirty = true;
+    if (!S3D.raf && typeof requestAnimationFrame === "function" && !(typeof document !== "undefined" && document.hidden)) {
+      S3D.lastNow = performance.now();
+      S3D.raf = requestAnimationFrame(tick);
+    }
+  });
   S3D._dirty = true;
   renderFrame(performance.now(), 0.016);
   if (!S3D.raf && typeof requestAnimationFrame === "function" && !(typeof document !== "undefined" && document.hidden)) {

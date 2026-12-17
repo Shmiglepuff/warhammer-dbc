@@ -909,7 +909,8 @@ export class TradeExchangeApp extends BaseApp {
           if (baseObj.system && "quality" in baseObj.system && lot.quality) baseObj.system.quality = lot.quality;
           const q = Math.max(1, Number(lot.qty) || 1);
           if (srcDoc.type === "component") {
-            shipCreate.push(baseObj);
+            const count = Math.min(10, q);
+            for (let i = 0; i < count; i++) shipCreate.push(foundry.utils.deepClone(baseObj));
           } else if (baseObj.system && "quantity" in baseObj.system) {
             baseObj.system.quantity = q;
             pcCreate.push(baseObj);
@@ -934,13 +935,14 @@ export class TradeExchangeApp extends BaseApp {
         shipUpd["system.supplies.value"] = Math.min(maxSup, curSup + addSupplies);
       }
       if (addHi > 0) {
-        const maxHi = Number(ship.system?.derived?.hull?.max) || Number(ship.system?.hull?.max) || 60;
-        const curHi = Number(ship.system?.hull?.value) || 0;
-        shipUpd["system.hull.value"] = Math.min(maxHi, curHi + addHi);
+        const maxHi = Number(ship.system?.derived?.hullIntegrityMax) || Number(ship.system?.hullIntegrity?.max) || 60;
+        const curHi = Number(ship.system?.hullIntegrity?.value) || 0;
+        shipUpd["system.hullIntegrity.value"] = Math.min(maxHi, curHi + addHi);
       }
       if (addCp > 0) {
+        const maxCp = Number(ship.system?.derived?.cpMax) || 100;
         const curCp = Number(ship.system?.crew?.population) || 0;
-        shipUpd["system.crew.population"] = Math.min(100, curCp + addCp);
+        shipUpd["system.crew.population"] = Math.min(maxCp, curCp + addCp);
       }
       if (Object.keys(shipUpd).length) await ship.update(shipUpd);
     }

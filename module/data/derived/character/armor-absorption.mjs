@@ -69,7 +69,8 @@ export function prepareArmorAbsorption(ctx) {
   const fromItemsBucket = makeStackBucket();
   const noSoftBucket    = makeStackBucket();
   const noCondBucket    = makeStackBucket();
-  const primBucket      = makeStackBucket();
+  const primStackSum    = emptyLocMap();
+  const nonStackWinnerPrim = Object.fromEntries(HIT_LOCATIONS.map(k => [k, false]));
   const rearBucket      = makeStackBucket();
   let hasRearArmor      = false;
 
@@ -179,14 +180,21 @@ export function prepareArmorAbsorption(ctx) {
     }
 
     const stacks = Boolean(s.stacks);
+    const isPrimArmor = props.includes("primitive") && !qArmor.losesPrimitive;
+    if (!stacks) {
+      for (const k of HIT_LOCATIONS) {
+        const curMax = fromItemsBucket.max[k];
+        if (ap[k] > curMax) nonStackWinnerPrim[k] = isPrimArmor;
+        else if (ap[k] === curMax && ap[k] > 0 && !isPrimArmor) nonStackWinnerPrim[k] = false;
+      }
+    } else if (isPrimArmor) {
+      for (const k of HIT_LOCATIONS) primStackSum[k] += ap[k];
+    }
     putStackBucket(fromItemsBucket, ap, stacks);
     if (!props.includes("soft"))       putStackBucket(noSoftBucket, ap, stacks);
     if (!props.includes("conductive")) putStackBucket(noCondBucket, ap, stacks);
     if (props.includes("flak")) {
       for (const k of HIT_LOCATIONS) armorFlak[k] = Math.max(armorFlak[k], ap[k]);
-    }
-    if (props.includes("primitive") && !qArmor.losesPrimitive) {
-      putStackBucket(primBucket, ap, stacks);
     }
 
     const ap2 = s.apSecond || {};
@@ -217,7 +225,9 @@ export function prepareArmorAbsorption(ctx) {
   const armorFromItems = combineStackBucket(fromItemsBucket);
   const armorNoSoft    = combineStackBucket(noSoftBucket);
   const armorNoCond    = combineStackBucket(noCondBucket);
-  const armorPrim      = combineStackBucket(primBucket);
+  const armorPrim      = Object.fromEntries(HIT_LOCATIONS.map(k => [
+    k, (nonStackWinnerPrim[k] ? fromItemsBucket.max[k] : 0) + primStackSum[k]
+  ]));
   const armorRear      = hasRearArmor ? combineStackBucket(rearBucket) : null;
 
   const armorManual = system.armor || {};

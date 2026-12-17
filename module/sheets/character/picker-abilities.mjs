@@ -343,6 +343,13 @@ export async function openItemPicker(sheet, kind) {
             obj.system.aptSource      = pick.key;
             obj.system.cost           = pick.cost;
             purchasedCat              = pick.cat;
+            obj.flags = {
+              ...(obj.flags || {}),
+              "warhammer-dbc": {
+                ...((obj.flags || {})["warhammer-dbc"] || {}),
+                manualFields: dyn === "char" ? ["aptitudes", "effects"] : ["aptitudes"]
+              }
+            };
             if (dyn === "char") {
               obj.system.effects = { ...(obj.system.effects || {}), charBonusStat: pick.key };
             }

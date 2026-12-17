@@ -13,13 +13,13 @@ import { assignRegions, travelEstimate, fleetRequest, activeCommandShip } from "
 import { handleProtContextMenu, applyProtectorateZoom } from "./protectorate-tab.mjs";
 import {
   svgScale, svgPoint, setView, cancelViewAnim, scheduleMap,
-  applyCam, svZoom, enterSystem, drawDraft, isHololithMode
+  applyCam, svZoom, wakeSystem2DPings, enterSystem, drawDraft, isHololithMode
 } from "./map-render.mjs";
 import {
   holoCamera, holoWake, holoScreenToAtlas, holoHitTest, holoAlignNorth, holoResetPose,
   holoUpdateCoords, holoSetHover, holoSetDragPreview, holoSetCoursePreview
 } from "./map-hololith.mjs";
-import { emitSectorPing } from "./holo-pings.mjs";
+import { emitSectorPing, emitSystemPing } from "./holo-pings.mjs";
 import { playAuspexPing } from "./holo-audio.mjs";
 import { safeAsync } from "./editor-dialogs.mjs";
 import { finishPolygon, svActivate, onMapClick, setCourse, createShapeFromPoly, pushEditUndo } from "./editor-map-actions.mjs";
@@ -296,7 +296,7 @@ export function wireCanvasPointers(el) {
     const host = ev.target.closest(".sx-sysview");
     if (host && ev.button === 0 && !ev.target.closest(".sv-ctl") && RT.svCam) {
       RT.svMoved = false;
-      RT.svDrag = { x: ev.clientX, y: ev.clientY, cx: RT.svCam.x, cy: RT.svCam.y, tgt: ev.target };
+      RT.svDrag = { x: ev.clientX, y: ev.clientY, cx: RT.svCam.x, cy: RT.svCam.y, tgt: ev.target, shift: Boolean(ev.shiftKey) };
       host.setPointerCapture(ev.pointerId);
       return;
     }
@@ -750,6 +750,52 @@ export function wireCanvasPointers(el) {
       }
       const d = RT.svDrag; RT.svDrag = null;
       if (!RT.svMoved) {
+        if (d.shift && D.layer === "system" && (!editing() || !D.sysTool || D.sysTool === "select")) {
+          const actor = game.actors.get(D.sysId);
+          const host = sysViewOf();
+          if (actor && host && RT.svCam) {
+            const r = host.getBoundingClientRect();
+            const wx = (ev.clientX - r.left - RT.svCam.x) / RT.svCam.s - CX;
+            const wz = (ev.clientY - r.top - RT.svCam.y) / RT.svCam.s - CY;
+            const bodyEl = d.tgt?.closest?.("[data-body]");
+            const shipEl = !bodyEl ? d.tgt?.closest?.("[data-ship]") : null;
+            const zoneEl = !bodyEl && !shipEl ? d.tgt?.closest?.("[data-syszone]") : null;
+            const mvEl = !bodyEl && !shipEl && !zoneEl ? d.tgt?.closest?.(".sv-mv") : null;
+            let targetKind = "", targetId = "", label = "";
+            if (bodyEl) {
+              const b = actor.items.get(bodyEl.dataset.body);
+              targetKind = "body";
+              targetId = bodyEl.dataset.body || "";
+              const isMaskedSig = Boolean(b?.system?.signal && !b?.system?.scouted);
+              label = isMaskedSig ? "Неопознанный сигнал" : (b?.name || bodyEl.dataset.hn || "");
+            } else if (shipEl) {
+              targetKind = "ship";
+              targetId = shipEl.dataset.ship || "";
+              label = shipEl.dataset.hn || "";
+            } else if (zoneEl) {
+              const z = (actor.system?.systemZones || []).find(item => item?.id === zoneEl.dataset.syszone);
+              if (z && !z.hidden) {
+                targetKind = "zone";
+                targetId = z.id;
+                label = z.name || zoneEl.dataset.hn || "";
+              }
+            } else if (mvEl) {
+              label = "Точка Мандевилля";
+            }
+            const pingCol = (typeof game !== "undefined" && (game.user?.color?.css || game.user?.color)) || "#f0c86e";
+            emitSystemPing(actor.id, wx, wz, {
+              targetKind,
+              targetId,
+              label,
+              color: typeof pingCol === "string" ? pingCol : "#f0c86e",
+              atlasId: RT.ctx?.atlasId || ""
+            });
+            playAuspexPing();
+            wakeSystem2DPings(host);
+            RT.svMoved = false;
+            return;
+          }
+        }
         if (editing() && D.layer === "system" && D.sysTool && D.sysTool !== "select") {
           const actor = game.actors.get(D.sysId);
           const host = sysViewOf();
@@ -1156,7 +1202,7 @@ export function wireCanvasPointers(el) {
         if (t !== _lastSysEl) {
           _lastSysEl = t;
           card.className = `sv-hover on own-${t.dataset.hk || "none"}`;
-          card.innerHTML = `<b>${esc(t.dataset.hn)}</b>${t.dataset.ht ? `<small>${esc(t.dataset.ht)}</small>` : ""}${t.dataset.ho ? `<em>${esc(t.dataset.ho)}</em>` : ""}`;
+          card.innerHTML = `<b>${esc(t.dataset.hn)}</b>${t.dataset.ht ? `<small>${esc(t.dataset.ht)}</small>` : ""}${t.dataset.ho ? `<em>${esc(t.dataset.ho)}</em>` : ""}${(!editing() || !D.sysTool || D.sysTool === "select") ? `<span class="hc-hint">ЛКМ — выбрать · Shift+ЛКМ — пинг</span>` : ""}`;
           _sysCardW = card.offsetWidth || 200;
           _sysCardH = card.offsetHeight || 60;
         }

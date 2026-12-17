@@ -407,7 +407,8 @@ export function initGmConsoleBoot() {
     if (actor.hasPlayerOwner) return true;
     try {
       const ov = globalThis.game?.settings?.get?.(SYS, "gmcPartyOverride");
-      if (Array.isArray(ov?.includeIds) && ov.includeIds.includes(actor.id)) return true;
+      const inc = Array.isArray(ov?.include) ? ov.include : (Array.isArray(ov?.includeIds) ? ov.includeIds : []);
+      if (inc.includes(actor.id)) return true;
     } catch { /* ignore */ }
     return false;
   };

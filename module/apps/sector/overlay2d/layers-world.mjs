@@ -117,10 +117,12 @@ export function renderWorldLayers(ov, ctx, frame) {
 
   // ── 0d. Слой «Фракции / Контроль» (сферы влияния систем) ──
   if (ovMode === "factions" && !A.visual?.galacticOverlay) {
+    const isGM = Boolean(frame.isGM ?? globalThis.game?.user?.isGM);
     ctx.save();
     for (const s of (frame.placed || [])) {
       if (!Array.isArray(s.pos)) continue;
-      const mainFaction = (s.inhabitants || [])[0] || (s.chaos ? "heretics" : s.xenos ? "xenos" : "imperium");
+      const visInh = isGM ? (s.inhabitants || []) : (s.inhabitants || []).filter(k => k !== "heretics");
+      const mainFaction = visInh[0] || (isGM && s.chaos ? "heretics" : s.xenos ? "xenos" : "imperium");
       const fCol = FACTION[mainFaction]?.color || (s.lost ? "#8c3a3a" : "#c9a85c");
       const wy = gpuRoutes ? systemWorldY(s, A) : 0;
       const pCen = cam.projectAtlas(s.pos[0], s.pos[1], wy, _pA);

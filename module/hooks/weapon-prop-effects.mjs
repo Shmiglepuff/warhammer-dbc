@@ -275,17 +275,31 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
     effChar = "";
   }
   if (effChar) {
-    const charTotal = actor.system.characteristics?.[effChar]?.total ?? 0;
+    const charTotal = (actor.type === "vehicle" && effChar === "s")
+      ? (Number(actor.system.chassis?.strength) || 0)
+      : (actor.system.characteristics?.[effChar]?.total ?? 0);
     let effMod = testMod;
     if (kind === "distortion" && ratingVal > 0) {
       effMod = -(ratingVal * 10);
     } else if (kind === "grav") {
-      const sz = Number(actor.system.sizeTotal ?? actor.system.size) || 0;
+      const sz = Number(actor.system.derived?.sizeTotal ?? actor.system.sizeTotal ?? actor.system.size) || 0;
       const bodyAP = actor.type === "vehicle"
-        ? (Number(actor.system.armor?.front ?? actor.system.armor?.side) || 0)
+        ? (Number(actor.system.derived?.armour?.front ?? actor.system.armour?.front ?? actor.system.armour?.side ?? actor.system.armor?.front ?? actor.system.armor?.side) || 0)
         : (Number(actor.system.absorption?.armorOnly?.body) || 0);
       effMod += -(20 * sz) - (3 * bodyAP);
     }
+    const runesResistKinds = new Set(["blinding", "concussive", "flame", "grav", "hallucinogenic", "rad", "shocking", "snare", "toxic"]);
+    const hasRunesProp = actor.type !== "vehicle" && (
+      (actor.system?.absorption?.armorProps || []).includes("runesOfProtection")
+      || (Number(actor.system?.absorption?.runesOfProtection) || 0) > 0
+    );
+    const runesBonusPR = hasRunesProp
+      ? ((Number(actor.system?.psyker?.rating) || 0) + (Number(actor.system?.absorption?.runesOfProtection) || 0))
+      : 0;
+    const runesResistMod = (runesBonusPR > 0 && (runesResistKinds.has(kind) || runesResistKinds.has(propKey)))
+      ? (runesBonusPR * 5)
+      : 0;
+    effMod += runesResistMod;
     const fatPen = actor.type === "vehicle" ? 0 : evaluateFatiguePenalty(actor, effChar).penalty;
     const haemPen = (effChar === "t" && actor.system.conditions?.haemorrhaging) ? -5 * (Number(actor.system.conditions.haemorrhagingLevel) || 0) : 0;
     const threshold = charTotal + effMod + fatPen + haemPen;
@@ -296,7 +310,7 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
     resisted        = _t.success;
     deg             = _t.deg;
     rollHtml = `
-      <div class="roll-threshold">${esc(effChar.toUpperCase())}: <b>${charTotal}</b>${effMod !== 0 ? ` ${effMod >= 0 ? "+" : ""}${effMod}` : ""}${fatPen ? ` ${fatPen >= 0 ? "+" : "−"}${Math.abs(fatPen)} (Уст.)` : ""}${haemPen ? ` ${haemPen} (Обескр.)` : ""} → Порог: <b>${threshold}</b></div>
+      <div class="roll-threshold">${esc(effChar.toUpperCase())}: <b>${charTotal}</b>${effMod !== 0 ? ` ${effMod >= 0 ? "+" : ""}${effMod}` : ""}${runesResistMod ? ` (вкл. Руны Защиты +${runesResistMod})` : ""}${fatPen ? ` ${fatPen >= 0 ? "+" : "−"}${Math.abs(fatPen)} (Уст.)` : ""}${haemPen ? ` ${haemPen} (Обескр.)` : ""} → Порог: <b>${threshold}</b></div>
       <div class="roll-dice">Бросок: <b>${rv}</b></div>
       <div class="roll-outcome">${resisted
         ? `<span class="roll-success">Цель сопротивилась — эффект не наложен</span>`

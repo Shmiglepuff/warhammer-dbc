@@ -137,7 +137,7 @@ export class CharGenApp extends ApplicationV2 {
     this._closeCombo();
     const restore = captureScroll(content);
     const active = content.contains(document.activeElement) ? document.activeElement : null;
-    const focusKeys = ["skillWild", "talentWild", "skillChoice", "talentChoice", "patronSaint", "gearSearch", "gearChoice", "agroupSelect", "cult", "cultch", "archSearch", "name", "gpSearch", "xpStart", "freeTalentSearch", "racialSkillSpec"];
+    const focusKeys = ["skillWild", "talentWild", "skillChoice", "talentChoice", "patronSaint", "gearSearch", "gearChoice", "agroupSelect", "cult", "cultch", "archSearch", "name", "gpSearch", "upgSearch", "sgpSearch", "xpStart", "freeTalentSearch", "racialSkillSpec"];
     const focusKey = focusKeys.find(key => active?.dataset?.[key] != null);
     const focusValue = focusKey ? active.dataset[focusKey] : "";
     const selection = active && typeof active.selectionStart === "number" ? [active.selectionStart, active.selectionEnd] : null;

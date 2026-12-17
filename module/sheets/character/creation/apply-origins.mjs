@@ -154,7 +154,11 @@ export async function applyCreationOrigins(sheet, ctx) {
         ? { charBonusStat: "s", charBonusValue: 4 }
         : upg.id === "unnaturalT4"
           ? { charBonusStat: "t", charBonusValue: 4 }
-          : {};
+          : upg.id === "machine4"
+            ? { armourAll: 4, machine: 4 }
+            : upg.id === "naturalArmour4"
+              ? { naturalArmour: 4 }
+              : {};
       traits += await sheet._createTraitsFromList([{
         name: `${upg.name} (${upg.value})`,
         benefit: upg.desc,

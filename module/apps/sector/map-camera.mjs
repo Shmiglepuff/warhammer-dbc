@@ -3,14 +3,17 @@
 
 import { systemLayerHTML, systemBackdrop } from "../sector-system.mjs";
 import { fleetList } from "../sector-fleet.mjs";
+import { esc } from "../../helpers/html.mjs";
 import { EL_ID, D, RT, CB, atlasRaw, atlasSize, fitViewRect, maxZoomW } from "./state-storage.mjs";
+import { CX, CY, masked } from "./system-look.mjs";
 import { applyMapParallax, updateScaleBar } from "./map-backdrop.mjs";
 import { renderMap as renderSvgMap, drawDraft as drawSvgDraft } from "./map-svg.mjs";
 import {
   isHololithMode, syncHololith, pauseHololith, holoCamera, holoWake,
   holoCenterOn, holoAnimateToRect, holoFit, resetHoloCompass
 } from "./map-hololith.mjs";
-import { playWarpCue } from "./holo-audio.mjs";
+import { playWarpCue, playAuspexPing } from "./holo-audio.mjs";
+import { setSystemPingListener, getActiveSystemPings } from "./holo-pings.mjs";
 
 // Ленивая подгрузка 3D-оррерия звёздной системы (0 нагрузки при старте Foundry и на карте сектора).
 let _sys3dMod = null;
@@ -283,6 +286,7 @@ export async function exitSystem({ animate = true } = {}) {
       }
     }
     stopSystemOrbitLoop();
+    setSystemPingListener("system2d", null);
     stopSystem3D();
     disposeSystem3DResources();
     cancelViewAnim();
@@ -505,6 +509,90 @@ function projectSystemScene(host, now = performance.now(), { forceCam = false } 
     const b = dom.belts[i];
     if (b.img) b.img.style.rotate = `${((b.a0 + (elapsedSec / b.dur) * 360) % 360).toFixed(2)}deg`;
   }
+  renderSystem2DPings(host, now);
+}
+
+function renderSystem2DPings(host, now = performance.now()) {
+  if (!host || !RT.svCam) return false;
+  const pings = getActiveSystemPings(now, D.sysId);
+  let layer = host.querySelector(".sv-pings-layer");
+  if (!pings.length) {
+    if (layer && layer.childElementCount) layer.innerHTML = "";
+    return false;
+  }
+  if (!layer) {
+    layer = document.createElement("div");
+    layer.className = "sv-pings-layer";
+    host.appendChild(layer);
+  }
+  const hostRect = host.getBoundingClientRect();
+  const actor = game.actors?.get?.(D.sysId);
+  const isGM = !!game.user?.isGM;
+  const liveIds = new Set();
+  for (let i = 0; i < pings.length; i++) {
+    const pg = pings[i];
+    const u = Math.max(0, Math.min(1, (now - pg.t0) / Math.max(500, pg.dur || 4200)));
+    if (u >= 1) continue;
+    liveIds.add(pg.id);
+    let px = RT.svCam.x + (CX + pg.wx) * RT.svCam.s;
+    let py = RT.svCam.y + (CY + pg.wz) * RT.svCam.s;
+    if (pg.targetKind === "body" && pg.targetId && typeof CSS?.escape === "function") {
+      const bEl = host.querySelector(`[data-body="${CSS.escape(pg.targetId)}"]:not(.sv-belt):not(.sv-belt-hit)`);
+      if (bEl) {
+        const br = bEl.getBoundingClientRect();
+        if (br.width > 0 || br.height > 0) {
+          px = br.left + br.width * 0.5 - hostRect.left;
+          py = br.top + br.height * 0.5 - hostRect.top;
+        }
+      }
+    } else if (pg.targetKind === "ship" && pg.targetId && typeof CSS?.escape === "function") {
+      const sEl = host.querySelector(`[data-ship="${CSS.escape(pg.targetId)}"]`);
+      if (sEl) {
+        const sr = sEl.getBoundingClientRect();
+        if (sr.width > 0 || sr.height > 0) {
+          px = sr.left + sr.width * 0.5 - hostRect.left;
+          py = sr.top + sr.height * 0.5 - hostRect.top;
+        }
+      }
+    }
+    let dispLabel = pg.label || "";
+    if (pg.targetKind === "body" && pg.targetId && actor) {
+      const b = actor.items?.get?.(pg.targetId);
+      if (b) {
+        if (masked(b, isGM)) dispLabel = "Неопознанный сигнал";
+        else if (isGM && (!dispLabel || dispLabel === "Неопознанный сигнал")) dispLabel = b.name || dispLabel;
+      }
+    } else if (pg.targetKind === "zone" && pg.targetId && actor) {
+      const z = (actor.system?.systemZones || []).find(item => item?.id === pg.targetId);
+      if (z?.hidden && !isGM) dispLabel = "";
+    }
+    const t = Math.max(0, Math.min(1, (u - 0.58) / 0.42));
+    const fade = 1 - t * t * (3 - 2 * t);
+    const col = /^#[0-9a-f]{6}$/i.test(pg.color || "") ? pg.color : "#f0c86e";
+    const escId = typeof CSS?.escape === "function" ? CSS.escape(pg.id) : String(pg.id).replace(/"/g, "");
+    let node = layer.querySelector(`[data-ping-id="${escId}"]`);
+    if (!node) {
+      const tag = (dispLabel ? `${pg.userName || "ПИНГ"}: ${dispLabel}` : (pg.userName || "ПИНГ")).toUpperCase();
+      node = document.createElement("div");
+      node.className = "sv-tac-ping";
+      node.dataset.pingId = pg.id;
+      node.style.setProperty("--pc", col);
+      node.innerHTML = `<i class="sv-tp-r1"></i><i class="sv-tp-r2"></i><i class="sv-tp-cross"></i><span class="sv-tp-tag">${esc(tag)}</span>`;
+      layer.appendChild(node);
+    }
+    node.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0)`;
+    node.style.opacity = fade.toFixed(3);
+  }
+  for (const ch of Array.from(layer.children)) {
+    if (!liveIds.has(ch.dataset.pingId)) ch.remove();
+  }
+  return liveIds.size > 0;
+}
+
+export function wakeSystem2DPings(host = null) {
+  const targetHost = host || (typeof document !== "undefined" ? document.querySelector(`#${EL_ID} .sx-sysview`) : null);
+  if (targetHost && RT.svCam) renderSystem2DPings(targetHost, performance.now());
+  syncSystemOrbitLoop();
 }
 
 export function applyCam(host) {
@@ -537,32 +625,38 @@ export function stopSystemOrbitLoop() {
 
 function tickSystemOrbits(now) {
   _orbitRaf = 0;
-  if (!D.open || D.tab !== "map" || D.layer !== "system" || !D.spin) return;
-  if (document.documentElement?.classList?.contains("wh-anim-off")) return;
+  if (!D.open || D.tab !== "map" || D.layer !== "system" || isHololithMode()) return;
+  const spinActive = Boolean(D.spin) && !document.documentElement?.classList?.contains("wh-anim-off");
+  const hasPings = getActiveSystemPings(now, D.sysId).length > 0;
+  if (!spinActive && !hasPings) return;
   const host = document.querySelector(`#${EL_ID} .sx-sysview`);
   if (!host?.isConnected) return;
-  if (!_orbitEpoch) _orbitEpoch = now;
+  if (spinActive && !_orbitEpoch) _orbitEpoch = now;
   if (now - _orbitLast >= 33) {
     _orbitLast = now;
-    projectSystemScene(host, now);
+    if (spinActive) projectSystemScene(host, now);
+    else renderSystem2DPings(host, now);
   }
-  _orbitRaf = requestAnimationFrame(tickSystemOrbits);
+  if (spinActive || getActiveSystemPings(now, D.sysId).length > 0) {
+    _orbitRaf = requestAnimationFrame(tickSystemOrbits);
+  }
 }
 
 function syncSystemOrbitLoop() {
   if (typeof requestAnimationFrame !== "function") return;
-  const shouldRun = D.open && D.tab === "map" && D.layer === "system" && D.spin
-    && !document.documentElement?.classList?.contains("wh-anim-off");
-  if (!shouldRun) {
-    if (_orbitEpoch) {
-      _orbitPausedMs += performance.now() - _orbitEpoch;
-      _orbitEpoch = 0;
-    }
+  const in2dSys = D.open && D.tab === "map" && D.layer === "system" && !isHololithMode();
+  const spinActive = in2dSys && Boolean(D.spin) && !document.documentElement?.classList?.contains("wh-anim-off");
+  const hasPings = in2dSys && getActiveSystemPings(performance.now(), D.sysId).length > 0;
+  if (!spinActive && _orbitEpoch) {
+    _orbitPausedMs += performance.now() - _orbitEpoch;
+    _orbitEpoch = 0;
+  }
+  if (!spinActive && !hasPings) {
     stopSystemOrbitLoop();
     return;
   }
   if (!_orbitRaf) {
-    _orbitEpoch = performance.now();
+    if (spinActive) _orbitEpoch = performance.now();
     _orbitLast = 0;
     _orbitRaf = requestAnimationFrame(tickSystemOrbits);
   }
@@ -574,6 +668,7 @@ export function renderSystemLayer(el, ctx) {
   if (!host || !actor) return;
   if (isHololithMode()) {
     stopSystemOrbitLoop();
+    setSystemPingListener("system2d", null);
     RT.svSig = "";
     _svDomCache = null;
     if (_sys3dMod) {
@@ -617,6 +712,12 @@ export function renderSystemLayer(el, ctx) {
   }
   if (D.sel?.kind === "ship") host.querySelectorAll(`[data-ship="${D.sel.id}"]`).forEach(e => e.classList.add("sel"));
   applyCam(host);
+  setSystemPingListener("system2d", entry => {
+    if (!D.open || D.tab !== "map" || D.layer !== "system" || isHololithMode()) return;
+    if (entry?.sysId && D.sysId && entry.sysId !== D.sysId) return;
+    playAuspexPing();
+    wakeSystem2DPings();
+  });
   syncSystemOrbitLoop();
 }
 

@@ -348,7 +348,7 @@ export function renderSystemSceneGL(S3D, {
       ? customHeroUrl
       : (customLodUrl && S3D.glb?.isReady(customLodUrl) ? customLodUrl : null);
     const customUrl = customHeroUrl || customLodUrl;
-    const glbUrl = (!it.isStar && S3D.glb)
+    const glbUrl = (!it.isStar && !it.isMasked && S3D.glb)
       ? (activeCustomUrl || customLodUrl || customHeroUrl || resolveGlbModelUrl(sp.kind, sp.variantIdx))
       : null;
 
@@ -372,24 +372,31 @@ export function renderSystemSceneGL(S3D, {
     const needBillboard = !customReady && (!glbUrl || sp.kind === 13 || sp.kind === 15 || sp.kind === 16 || sp.kind === 12 || hi > 0.1 || !S3D.glb.isReady(glbUrl));
     if (needBillboard) {
       bindBodyProg();
-      const quadScale = sp.kind === 11 ? 3.10
-        : (sp.kind === 10 || it.isPulsar) ? 2.85
-        : sp.ring ? 2.55
-        : (sp.kind === 13 ? 1.48 : 1.50);
-      const bbRad = (sp.kind === 13 && glbUrl) ? it.r * 1.04 * (1 + hi * 0.08) : it.r * (1 + hi * 0.08);
+      const bbKind = it.isMasked ? 12 : sp.kind;
+      const bbRing = it.isMasked ? 0 : (sp.ring ? 1 : 0);
+      const bbShattered = it.isMasked ? 0 : (sp.shattered ? 1 : 0);
+      const bbPulsar = it.isMasked ? 0 : (it.isPulsar ? 1 : 0);
+      const bbColA = it.isMasked ? [0.52, 0.78, 0.96] : sp.colA;
+      const bbColB = it.isMasked ? [0.18, 0.34, 0.52] : sp.colB;
+      const bbAtmo = it.isMasked ? [0.46, 0.74, 0.96] : sp.atmo;
+      const quadScale = bbKind === 11 ? 3.10
+        : (bbKind === 10 || bbPulsar) ? 2.85
+        : bbRing ? 2.55
+        : (bbKind === 13 ? 1.48 : 1.50);
+      const bbRad = (bbKind === 13 && glbUrl) ? it.r * 1.04 * (1 + hi * 0.08) : it.r * (1 + hi * 0.08);
       gl.uniform3fv(pbd.u.uCenter, it.pos);
       gl.uniform1f(pbd.u.uWorldRadius, bbRad);
       gl.uniform1f(pbd.u.uQuadScale, quadScale);
-      gl.uniform1i(pbd.u.uKind, sp.kind);
-      gl.uniform1i(pbd.u.uVariant, Number(sp.variantIdx) || 0);
-      gl.uniform1i(pbd.u.uHasRing, sp.ring ? 1 : 0);
-      gl.uniform1i(pbd.u.uShattered, sp.shattered ? 1 : 0);
-      gl.uniform1i(pbd.u.uIsPulsar, it.isPulsar ? 1 : 0);
+      gl.uniform1i(pbd.u.uKind, bbKind);
+      gl.uniform1i(pbd.u.uVariant, it.isMasked ? 0 : (Number(sp.variantIdx) || 0));
+      gl.uniform1i(pbd.u.uHasRing, bbRing);
+      gl.uniform1i(pbd.u.uShattered, bbShattered);
+      gl.uniform1i(pbd.u.uIsPulsar, bbPulsar);
       gl.uniform1f(pbd.u.uSeed, sp.seed);
       gl.uniform1f(pbd.u.uHighlight, hi);
-      gl.uniform3fv(pbd.u.uColA, sp.colA);
-      gl.uniform3fv(pbd.u.uColB, sp.colB);
-      gl.uniform3fv(pbd.u.uAtmoCol, sp.atmo);
+      gl.uniform3fv(pbd.u.uColA, bbColA);
+      gl.uniform3fv(pbd.u.uColB, bbColB);
+      gl.uniform3fv(pbd.u.uAtmoCol, bbAtmo);
       gl.uniform3fv(pbd.u.uLightDir, lLocal);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     }

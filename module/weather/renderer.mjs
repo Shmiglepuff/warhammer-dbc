@@ -151,7 +151,7 @@ export class CanvasWeatherRenderer {
     this.eraseLayer = null;
     try { this.isolateFilter?.destroy?.(); } catch { /* ignore */ }
     this.isolateFilter = null;
-    this._flashLayer = null;
+    this._flashLayer = undefined;
     this.pool = [];
     this.cfg = null;
     this.layersCfg = [];
@@ -196,7 +196,7 @@ export class CanvasWeatherRenderer {
     this.eraseLayer = null;
     try { this.isolateFilter?.destroy?.(); } catch { /* ignore */ }
     this.isolateFilter = null;
-    this._flashLayer = null;
+    this._flashLayer = undefined;
   }
 
   preview(envOverride) {

@@ -228,7 +228,7 @@ function warEngineAndCavalryDaemons() {
        dTrait("Mockery of Life / Насмешка Над Жизнью", "Иммунитет к болезням и усталости."),
        dTrait("Cloud of Flies / Облако Мух", "−10 к стрельбе по всаднику и мухе."),
        dWeapon("Чумной Меч Всадника", { damage: "1d10+9", damageType: "rending", pen: 5, props: [{ key: "toxic", rating: 3 }, { key: "corrosive", rating: 0 }] }),
-       dWeapon("Мёртвые Головы (Граната)", { class: "thrown", range: 15, rof: [1, 0, 0], damage: "1d10+6", damageType: "explosive", pen: 2, props: [{ key: "blast", rating: 3 }, { key: "toxic", rating: 3 }] }),
+       dWeapon("Мёртвые Головы (Граната)", { class: "thrown", range: 15, rof: [1, 0, 0], damage: "1d10+6", damageType: "blast", pen: 2, props: [{ key: "blast", rating: 3 }, { key: "toxic", rating: 3 }] }),
        dWeapon("Жало и Челюсти Гнильной Мухи", { damage: "1d10+8", damageType: "rending", pen: 3, props: [{ key: "toxic", rating: 2 }] }),
        disRef("Гниль Нургла"), talRef("Swift Attack"), talRef("True Grit")],
       "Чумонос верхом на гигантской Гнильной Мухе: облетает линию фронта, забрасывает тылы Мёртвыми Головами и вязнет в ближнем бою."],

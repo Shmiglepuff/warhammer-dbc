@@ -249,7 +249,7 @@ export function showVehicleFireDialog(actor, item) {
             : (nonVehTargetMods?.totalMod || 0);
 
           const chosen = aimTargets.find(t => t.value === aimVal);
-          const aimMap = { head: "Голова", arm: "Рука", leg: "Нога", eye: "Глаз (Голова)" };
+          const aimMap = { head: "Голова", arm: "Рука", leg: "Нога", joint: "Сочленение / Шея", eye: "Глаз (Голова)" };
           const aimTarget = aimVal
             ? (targetIsVehicle
                 ? { value: aimVal, label: chosen?.label || "", vehiclePart: chosen?.part || "" }

@@ -127,7 +127,7 @@ async function grantEliteSkills(actor, entry) {
       const nextR = RANK_ORDER[targetI];
       ent.rank = nextR;
       if ((RANK_IDX[ent.grantedRank] || 0) < targetI) ent.grantedRank = nextR;
-      ent.cost = 0;
+      ent.cost = Number(ent.cost) || 0;
       granted.push(`${ru} (+${(targetI - 1) * 10})`);
     }
   };
@@ -250,6 +250,12 @@ export class EliteBecomeMixin {
     const replaceCost = calcEliteXpCost(entry, this.actor, { slotIndex: 0 });
     const isPitGladiator = isPitFighterActor(this.actor) && /^Гладиатор$/i.test(String(entry.name || "").trim());
     const chosenLimit = chosenEliteSlotLimit(this.actor);
+    const existingChosen = Array.isArray(this.actor.system?.chosenElites)
+      ? this.actor.system.chosenElites.map(n => String(n || "").trim()).filter(Boolean)
+      : [];
+    const alreadyChosen = existingChosen.some(n => n.toLowerCase() === String(entry.name || "").trim().toLowerCase());
+    const chosenFullInAdd = chosenLimit > 0 && !alreadyChosen && existingChosen.length >= chosenLimit;
+    const initialFreezeDisabled = useAddByDefault && chosenFullInAdd;
     const exoPathDiscount = exoditeIgnoresPathReq(this.actor, entry);
     const canBurnFateNow = (Number(this.actor.system.fate?.max) || 0) >= 1;
     const isAelBranch = isAeldariBranch(this.actor.system?.race);
@@ -413,8 +419,8 @@ export class EliteBecomeMixin {
                 </div>
               ` : `<input type="hidden" name="mode" value="${alreadyOwned ? "replaceOne" : "replace"}"/>`}
               ${chosenLimit > 0 ? `
-                <label class="eb-opt-card"><input type="checkbox" name="freezeSlot"/>
-                  <span><b>Избранный элитный архетип (×1 без удвоения)</b><small>${esc(chosenLimit === 2 ? "Изгнанник Экзодитов: до 2 избранных элитных архетипов сохраняют базовую цену" : "Аэльдарии: 1 избранный элитный архетип сохраняет базовую цену")}</small></span>
+                <label class="eb-opt-card"${initialFreezeDisabled ? ' style="opacity:.45"' : ""} data-eb-freeze-card><input type="checkbox" name="freezeSlot" ${alreadyChosen ? "checked" : ""} ${initialFreezeDisabled ? "disabled" : ""}/>
+                  <span><b>Избранный элитный архетип (×1 без удвоения)</b><small>${esc(chosenLimit === 2 ? `Изгнанник Экзодитов: до 2 избранных элитных архетипов сохраняют базовую цену (занято ${existingChosen.length}/${chosenLimit})` : `Аэльдарии: 1 избранный элитный архетип сохраняет базовую цену (занято ${existingChosen.length}/${chosenLimit})`)}</small></span>
                 </label>
                 <label class="eb-opt-card"${canBurnFateNow ? "" : ' style="opacity:.45"'}><input type="checkbox" name="burnFate" ${canBurnFateNow ? "" : "disabled"}/>
                   <span><b>Сжечь 1 Очко Судьбы (−1500 XP, мин. 500 XP)</b><small>Снижает цену избранного архетипа · Судьба сейчас: ${Number(this.actor.system.fate?.value) || 0}/${Number(this.actor.system.fate?.max) || 0}</small></span>
@@ -451,7 +457,15 @@ export class EliteBecomeMixin {
         const updatePricePreview = () => {
           const modeInp = root.querySelector('input[name="mode"]:checked') || root.querySelector('input[name="mode"]');
           const modeVal = modeInp?.value || "replace";
-          const freezeSlot = Boolean(root.querySelector('input[name="freezeSlot"]')?.checked);
+          const freezeInp = root.querySelector('input[name="freezeSlot"]');
+          const freezeCard = root.querySelector("[data-eb-freeze-card]");
+          if (freezeInp) {
+            const blocked = modeVal === "add" && chosenFullInAdd;
+            freezeInp.disabled = blocked;
+            if (blocked) freezeInp.checked = false;
+            if (freezeCard) freezeCard.style.opacity = blocked ? ".45" : "";
+          }
+          const freezeSlot = Boolean(freezeInp && !freezeInp.disabled && freezeInp.checked);
           const burnFate = canBurnFateNow && Boolean(root.querySelector('input[name="burnFate"]')?.checked);
           const slotIdx = modeVal === "add" ? addIdx : 0;
           const cost = calcEliteXpCost(entry, this.actor, { slotIndex: slotIdx, freezeSlot, burnFate });
@@ -480,12 +494,26 @@ export class EliteBecomeMixin {
   /** Записать архетип без выдачи (имя + цена в опыт, поддержка мульти-элит ×2^n). */
   async _setEliteName(name, entry, chargeXp = true, mode = "replace", { freezeSlot = false, burnFate = false, applyPatron = false } = {}) {
     const existing = actorEliteEntries(this.actor);
+    const chosenLimit = chosenEliteSlotLimit(this.actor);
+    const prevChosen = Array.isArray(this.actor.system?.chosenElites)
+      ? this.actor.system.chosenElites.map(n => String(n || "").trim()).filter(Boolean)
+      : [];
+    const baseChosen = mode === "replace" ? [] : prevChosen;
+    const normName = String(name || "").trim();
+    const alreadyInChosen = Boolean(normName) && baseChosen.some(n => n.toLowerCase() === normName.toLowerCase());
+    const effFreezeSlot = Boolean(freezeSlot) && chosenLimit > 0 && (alreadyInChosen || baseChosen.length < chosenLimit);
+    if (freezeSlot && !effFreezeSlot) {
+      ui.notifications?.warn?.(`Лимит избранных элитных архетипов исчерпан (${baseChosen.length}/${chosenLimit}) — фиксация ×1 не применена.`);
+    }
+    const nextChosen = (effFreezeSlot && normName && !alreadyInChosen)
+      ? [...baseChosen, normName]
+      : baseChosen;
     const curFateMax = Number(this.actor.system?.fate?.max) || 0;
     const canBurnFate = Boolean(burnFate) && !!this.actor.system?.fate && curFateMax >= 1;
     if (burnFate && !canBurnFate) {
       ui.notifications?.warn?.("Недостаточно Очков Судьбы (max < 1) для сжигания — скидка за сжигание Судьбы не применена.");
     }
-    const costOpts = { freezeSlot: Boolean(freezeSlot), burnFate: canBurnFate };
+    const costOpts = { freezeSlot: effFreezeSlot, burnFate: canBurnFate };
     let nextList;
     if (mode === "add") {
       const slotIdx = countEscalatingElites(this.actor);
@@ -506,6 +534,9 @@ export class EliteBecomeMixin {
       "system.eliteArchetype": formatEliteSummary(nextList),
       "system.experience.spentElite": totalXp
     };
+    if (chosenLimit > 0 || prevChosen.length > 0) {
+      upd["system.chosenElites"] = nextChosen;
+    }
     if (canBurnFate) {
       const nextBurned = (Number(this.actor.system.fate.burned) || 0) + 1;
       const nextMax = Math.max(0, curFateMax - 1);

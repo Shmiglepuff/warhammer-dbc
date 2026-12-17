@@ -71,7 +71,8 @@ export async function actBattleTacticalSync(actor, engine, spend, opts = {}) {
   const hasLattice = hasTalent(actor, /Mind-Shield\s+Lattice|Оплетение\s+Щитом/i);
   const mentalBonus = hasLattice ? 20 : 15;
   const tgt = opts.targetActor ? { actor: opts.targetActor } : firstTargetActor();
-  const recipient = (tgt?.actor && canEditActor(tgt.actor)) ? tgt.actor : actor;
+  const recipient = tgt?.actor || actor;
+  const canEditRecipient = canEditActor(recipient);
 
   let mode = opts.mode || "";
   if (!mode && DialogV2()) {
@@ -79,7 +80,7 @@ export async function actBattleTacticalSync(actor, engine, spend, opts = {}) {
       window: { title: "Тактическая Синхронизация", icon: "fa-solid fa-crosshairs" },
       classes: ["warhammer-dbc"], rejectClose: false,
       content: `<div class="loy-dlg">
-        <p>1/Раунд, Полудействие в активном Вокс-Контуре. Получатель заряда: <b>${esc(recipient.name)}</b>${!tgt ? " <i>(выделите токен союзника T, чтобы передать ему напрямую)</i>" : ""}.</p>
+        <p>1/Раунд, Полудействие в активном Вокс-Контуре. Получатель заряда: <b>${esc(recipient.name)}</b>${!tgt ? " <i>(выделите токен союзника T, чтобы передать ему напрямую)</i>" : (!canEditRecipient ? " <i>(нет прав на запись листа — карточка выйдет в чат без авто-заряда на себя)</i>" : "")}.</p>
         <p>• <b>Наведение Огня:</b> +10 BS по видимой цели и −10 штрафа укрытия/дыма.<br/>
         • <b>Ментальный Подпор:</b> +${mentalBonus} против Страха, Подавления или ментальной психосилы${hasLattice ? " <b>+ переброс</b> (Mind-Shield Lattice)" : ""}.</p>
       </div>`,
@@ -92,22 +93,30 @@ export async function actBattleTacticalSync(actor, engine, spend, opts = {}) {
     if (!res || res === "cancel") return { cancelled: true };
     mode = res;
   }
-  if (mode === "fire") {
-    await setChargeSlot(recipient, "atk", { atkHit: 10 }, "Наведение Огня (+10 BS)", engine.id);
-    await postEngineCard(actor, engine, "Тактическая Синхронизация — Наведение Огня", [
-      `Боец <b>${esc(recipient.name)}</b> получает заряд на следующую стрельбу: <b>+10 BS</b> и <b>−10</b> штрафа за укрытие/дым.`
-    ], { footer: `${esc(engine.trait)} · 1/Раунд.` });
-    return { mode: "fire", recipient: recipient.name };
+  if (!canEditRecipient) {
+    globalThis.ui?.notifications?.warn?.(`Нет прав на запись заряда на лист «${recipient.name}» — примените бонус вручную (или через ГМа).`);
   }
-  await setChargeSlot(
-    recipient, "mentalDef",
-    { mentalDef: mentalBonus, mentalDefReroll: hasLattice },
-    `Ментальный Подпор (+${mentalBonus})`, engine.id
-  );
+  const manualSuffix = canEditRecipient ? "" : " <i>(нет прав редактирования цели — учтите вручную)</i>";
+  if (mode === "fire") {
+    if (canEditRecipient) {
+      await setChargeSlot(recipient, "atk", { atkHit: 10 }, "Наведение Огня (+10 BS)", engine.id);
+    }
+    await postEngineCard(actor, engine, "Тактическая Синхронизация — Наведение Огня", [
+      `Боец <b>${esc(recipient.name)}</b> получает заряд на следующую стрельбу: <b>+10 BS</b> и <b>−10</b> штрафа за укрытие/дым.${manualSuffix}`
+    ], { footer: `${esc(engine.trait)} · 1/Раунд.` });
+    return { mode: "fire", recipient: recipient.name, applied: canEditRecipient };
+  }
+  if (canEditRecipient) {
+    await setChargeSlot(
+      recipient, "mentalDef",
+      { mentalDef: mentalBonus, mentalDefReroll: hasLattice },
+      `Ментальный Подпор (+${mentalBonus})`, engine.id
+    );
+  }
   await postEngineCard(actor, engine, "Тактическая Синхронизация — Ментальный Подпор", [
-    `Боец <b>${esc(recipient.name)}</b> получает <b>+${mentalBonus}</b> к следующему тесту против Страха, Подавления или ментальной психосилы${hasLattice ? " и право на <b>переброс</b> (Mind-Shield Lattice)" : ""}.`
+    `Боец <b>${esc(recipient.name)}</b> получает <b>+${mentalBonus}</b> к следующему тесту против Страха, Подавления или ментальной психосилы${hasLattice ? " и право на <b>переброс</b> (Mind-Shield Lattice)" : ""}.${manualSuffix}`
   ], { footer: `${esc(engine.trait)} · 1/Раунд.` });
-  return { mode: "mental", bonus: mentalBonus, recipient: recipient.name };
+  return { mode: "mental", bonus: mentalBonus, recipient: recipient.name, applied: canEditRecipient };
 }
 
 export async function actBattlePsyStatic(actor, engine, spend, opts = {}) {

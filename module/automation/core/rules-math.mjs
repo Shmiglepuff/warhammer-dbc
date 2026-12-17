@@ -4,6 +4,7 @@
 
 import { pluralRu } from "./utils.mjs";
 import { parseGrips } from "../../constants/combat.mjs";
+import { qualityEffects } from "../../constants/quality.mjs";
 import { hasDarkSightUniversal } from "../../helpers/vision.mjs";
 
 export { hasDarkSightUniversal };
@@ -23,15 +24,29 @@ export const QUALITY_MELEE_MOD = Object.freeze({
   poor: -10,
   common: 0,
   good: 5,
-  best: 10
+  best: 10,
+  artisan: 15
 });
 
 export const QUALITY_PARRY_MOD = Object.freeze({
   poor: -10,
   common: 0,
   good: 5,
-  best: 10
+  best: 10,
+  artisan: 15
 });
+
+/** Модификатор рукопашной атаки с учётом расовых таблиц качества (включая Arts.Q +15 и Эльдар/Друкхари Poor −5). */
+export function qualityMeleeMod(item) {
+  if (!item) return 0;
+  return Number(qualityEffects(item)?.auto?.testMod) || 0;
+}
+
+/** Модификатор Парирования с учётом расовых таблиц качества (включая Arts.Q +15 и Эльдар/Друкхари Poor −5). */
+export function qualityParryMod(item) {
+  if (!item) return 0;
+  return Number(qualityEffects(item)?.auto?.testMod) || 0;
+}
 
 // ── Оценка тестов d100 (DoomBC, стр. 25) ────────────────────────────────────
 

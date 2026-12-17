@@ -22,9 +22,9 @@ function _atlasContainsActor(actorId) {
     if (!raw || typeof raw !== "object") return false;
     const scanAtlas = (a) => Boolean(a && (a.pos?.[actorId] || a.ships?.[actorId] || a.plan?.ship === actorId || a.routes?.some?.(r => r?.a === actorId || r?.b === actorId)));
     if (scanAtlas(raw)) return true;
-    const atlases = raw.atlases;
-    if (atlases && typeof atlases === "object") {
-      for (const a of Object.values(atlases)) if (scanAtlas(a)) return true;
+    const extra = raw._extra || raw.atlases;
+    if (extra && typeof extra === "object") {
+      for (const a of Object.values(extra)) if (scanAtlas(a)) return true;
     }
   } catch { /* ignore */ }
   return false;

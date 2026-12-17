@@ -2,6 +2,9 @@
 // Чистые хелперы книги «Ассасин и Культ Смерти» (Лёгкий Покров, Танец Смерти,
 // Ближний контакт, Доктрины Кредо Культа). Без зависимостей от Foundry globals.
 
+import { qualityEffects } from "../constants/quality.mjs";
+import { getArmorModEffects } from "../combat/armor-mods.mjs";
+
 const DANCE_RE = /Dance\s+of\s+Death|Танец\s+Смерти/i;
 const DARKNESS_RE = /Darkness\s*[—–-]\s*My\s+Old\s+Friend|Тень\s*[—–-]\s*Мой\s+Давний\s+Друг/i;
 const CREED_RE = /Creed\s+of\s+the\s+Cult|Кредо\s+Культа/i;
@@ -28,15 +31,34 @@ export function hasLightShroud(actor) {
   for (const item of itemsOf(actor)) {
     if (item?.type !== "armor" || !item.system?.equipped) continue;
     const s = item.system || {};
-    const locs = [s.head, s.body, s.leftArm, s.rightArm, s.leftLeg, s.rightLeg];
-    if (locs.some(v => (Number(v) || 0) > 4)) return false;
-    const props = Array.isArray(s.properties) ? s.properties : [];
-    if (props.some(p => {
+    const qArmor = qualityEffects(item)?.auto || {};
+    const aFx = getArmorModEffects(actor, item);
+    const apQ = Number(qArmor.apAll) || 0;
+    const apMult = Number.isFinite(aFx.apMult) && aFx.apMult > 0 ? aFx.apMult : 1;
+    const locBon = [
+      ["head", aFx.apHead],
+      ["body", aFx.apBody],
+      ["leftArm", aFx.apArms],
+      ["rightArm", aFx.apArms],
+      ["leftLeg", aFx.apLegs],
+      ["rightLeg", aFx.apLegs]
+    ];
+    for (const [k, zoneMod] of locBon) {
+      const base = Number(s[k]) || 0;
+      const eff = base > 0 ? Math.max(0, Math.floor((base + apQ + aFx.apAll + zoneMod) * apMult)) : 0;
+      if (eff > 4) return false;
+    }
+    const rawProps = Array.isArray(s.properties) ? s.properties : [];
+    const allProps = [...rawProps, ...(Array.isArray(aFx.addProps) ? aFx.addProps : [])];
+    if (allProps.some(p => {
       const key = typeof p === "string" ? p : (p?.key || p?.id || "");
       return /^hard$/i.test(String(key).trim());
     })) return false;
-    const maxA = Number(s.maxAgility);
-    if (Number.isFinite(maxA) && maxA > 0 && maxA < 100) return false;
+    const baseMaxA = Number(s.maxAgility);
+    const hasBaseCap = Number.isFinite(baseMaxA) && baseMaxA > 0 && baseMaxA < 100;
+    let effMaxA = hasBaseCap ? (baseMaxA + (Number(aFx.maxAgilityMod) || 0)) : 100;
+    if (aFx.maxAgilityCap > 0) effMaxA = Math.min(effMaxA, aFx.maxAgilityCap);
+    if (effMaxA > 0 && effMaxA < 100) return false;
   }
   return true;
 }
@@ -66,7 +88,7 @@ export function creedDoctrineOf(actor) {
     const matches = [];
     if (/Сангвинари|Моритат|Sanguinary|Moritat/i.test(text)) matches.push("sanguinary");
     if (/Упокоител|Упоко[её]нной\s+Плоти|Quiet\s+Flesh/i.test(text)) matches.push("quiet");
-    if (/Палач[ией]|Крылатый\s+Череп|Executioner/i.test(text)) matches.push("executioner");
+    if (/Палач(?:[ауеийо]|ам|ами|ах)?(?![а-яё])|Крылатый\s+Череп|Executioner/i.test(text)) matches.push("executioner");
     if (/Прядильщик|Кровавая\s+Паутина|Астральные\s+Клинки|Weaver/i.test(text)) matches.push("weaver");
     return matches.length === 1 ? matches[0] : "";
   };

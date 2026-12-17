@@ -127,6 +127,8 @@ export function creationGearRequest(index, label, kind) {
   const noLegion = /не\s+legion|не\s+легион/i.test(r);
   const aspectArmorOnly = /аспектн[а-яё]+\s+брон|aspect\s+armou?r/i.test(r);
   const noExarch = aspectArmorOnly || /кроме\s+(?:оружия\s+)?экзарх|без\s+свойства\s+aspect/i.test(r);
+  const primitiveOnly = /стандартн[а-яё]*\s+примитивн[а-яё]*/i.test(r);
+  const effectiveRarity = (rarity == null && primitiveOnly) ? 1 : rarity;
   const runeOnly = /(?:^|[^а-яё])рун[аы](?=$|[^а-яё])|runes?/i.test(r);
   const weaponFamily = /shuriken|сюрикен/i.test(r) ? "shuriken"
     : /eldar\s+las|лазерн/i.test(r) ? "las"
@@ -136,7 +138,8 @@ export function creationGearRequest(index, label, kind) {
     : /wraithbone|психокост/i.test(r) ? "wraithbone"
     : "";
   return {
-    index, label: r, kind, qty, rarity, quality, qualities, tierQualities,
+    index, label: r, kind, qty, rarity: effectiveRarity, quality, qualities, tierQualities,
+    ...(primitiveOnly ? { primitiveOnly: true } : {}),
     ...(allowDrukhari ? { allowDrukhari: true } : {}),
     ...(onlyDrukhari ? { onlyDrukhari: true } : {}),
     ...(allowHarlequin ? { allowHarlequin: true } : {}),
@@ -259,7 +262,9 @@ export function effectiveGearRarity(doc, context = {}, folderPath = creationGear
   const psyker = !!context.arch?.isPsyker
     || has(/псайкер|колдун|чародей|библиар|провид|астропат|варлок|warlock|пустотн[а-я]*\s+мечтател|void\s*dreamer|духовид|spiritseer|певец\s+кост|певец\s+камн|bonesinger|worldsinger|риоссаибх|эсдаинн|идаинн|таинн|веаваратх|теневид|shadowseer/);
 
-  const itemDrukhari = root === "друкхари" || /друкхари/.test(pathJoined) || cat === "bioimplant";
+  const itemDrukhari = Boolean(sys.drukhari)
+    || (doc?.type === "drug" && sys.book === "aeldari-branches")
+    || root === "друкхари" || /друкхари/.test(pathJoined) || cat === "bioimplant";
   const itemHarlequin = root === "арлекины" || /арлекин/.test(pathJoined);
   const itemExodite = root === "экзодиты" || /экзодит/.test(pathJoined);
   const itemAeldari = !itemDrukhari && !itemHarlequin && (root === "азуриане" || itemExodite || /азуриан|экзодит|эльдар/.test(pathJoined));
@@ -275,7 +280,7 @@ export function effectiveGearRarity(doc, context = {}, folderPath = creationGear
   const itemChaos = root === "хаос" || /демоническ/.test(pathJoined);
 
   const origin = context.aeldariOrigin || {};
-  const factionId = String(origin.factionId || context.drukhariFaction || "");
+  const factionId = String(origin.factionId || origin.drukhariFaction || context.drukhariFaction || "");
   const archKey = String(context.archKey || "");
   const addReason = msg => { reason = reason ? `${reason}; ${msg}` : msg; };
 
@@ -341,13 +346,15 @@ export function creationGearDocAllowed(doc, req, context = {}, folderPath = crea
   if (req.rarity != null && eff.rarity > req.rarity) return false;
   if (req.kind === "melee" && sys.weaponClass !== "melee") return false;
   if (req.kind === "ranged" && sys.weaponClass === "melee") return false;
+  if (req.primitiveOnly && sys.weaponType !== "primitive") return false;
 
   const { custodes, astartes, drukhari, harlequin, aeldari, anyEldar, chaos, imperial, mechanicus, skitarii, necrosmith, psyker, has } = eff.actor;
   const { path, root, pathJoined, itemName, cat, itemDrukhari, itemHarlequin, itemAeldari, itemNecron, itemCustodes, itemAstartes, itemLegionP, itemSkitarii, itemMechanicus, itemPsybernetic, itemChaos } = eff.item;
 
   // Спецфильтры целевых пулов и конкретных запросов
   if (req?.scopedFilter === "drukhariStims") {
-    return /комморит|друкхар|стим|combat\s*drug|наркотик|detox|детокс/i.test(`${pathJoined} ${itemName}`);
+    return itemDrukhari && doc?.type === "drug"
+      && /комморит|друкхар|стим|combat\s*drug|наркотик|detox|детокс|алхими/i.test(`${pathJoined} ${itemName} ${sys.description || ""}`);
   }
   if (req?.scopedFilter === "drukhariCombat") {
     const okCombat = itemDrukhari || (drukhari && isDrukhariAllowedEldarItem(doc, eff.item));

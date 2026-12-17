@@ -376,7 +376,7 @@ export async function deleteSectorAtlas(id = activeAtlasId()) {
     ui.notifications?.warn("Нельзя удалить единственный сектор в мире.");
     return false;
   }
-  const deletedAtlas = (id === (raw?._primaryMeta?.id || PRIMARY_ID)) ? raw : raw?.atlases?.[id];
+  const deletedAtlas = (id === (raw?._primaryMeta?.id || PRIMARY_ID)) ? raw : (raw?._extra?.[id] || raw?.atlases?.[id]);
   const deletedSubNames = new Set(
     (Array.isArray(deletedAtlas?.subsectors) ? deletedAtlas.subsectors : [])
       .map(sb => String(sb?.name || "").trim())
@@ -394,8 +394,9 @@ export async function deleteSectorAtlas(id = activeAtlasId()) {
       }
     };
     scan(next);
-    if (next?.atlases && typeof next.atlases === "object") {
-      for (const a of Object.values(next.atlases)) scan(a);
+    const keptExtra = next?._extra || next?.atlases;
+    if (keptExtra && typeof keptExtra === "object") {
+      for (const a of Object.values(keptExtra)) scan(a);
     }
     const prevRegs = Array.isArray(game.settings.get(NS, "regions")) ? game.settings.get(NS, "regions") : [];
     const nextRegs = [...new Set(

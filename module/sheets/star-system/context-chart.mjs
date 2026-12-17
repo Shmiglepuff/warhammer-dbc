@@ -281,7 +281,8 @@ export function buildStarChart(gstars, zones, seedKey = "sys", systemZones = [])
   });
 
   // ── 3. Центральные звёзды (3D-вращающиеся GIF по классу + CSS-фильтры + кастомный цвет и размер 1–10) ──
-  const starNodes = (gstars || []).slice(0, 2).map((st, idx) => {
+  const starList = Array.isArray(gstars) ? gstars : [];
+  const starNodes = starList.map((st, idx) => {
     const sc = st.starClass || "yellowDwarf";
     const app = resolveStarAppearance(st);
     const img = starAnimSprite(sc);
@@ -290,12 +291,19 @@ export function buildStarChart(gstars, zones, seedKey = "sys", systemZones = [])
       : ((sc === "blackHole" || sc === "whiteHole" || sc === "redHole") ? 96
         : ["pulsar", "neutronStar", "protostar", "magnetar", "wolfRayet", "prismaticStar"].includes(sc) ? 88 : 78);
     const spread = Math.max(22, Math.round(baseSz * 0.30));
-    const offsetX = gstars.length > 1 ? (idx === 0 ? -spread : spread + 2) : 0;
-    const offsetY = gstars.length > 1 ? (idx === 0 ? 6 : -10) : 0;
+    let offsetX = 0, offsetY = 0;
+    if (starList.length === 2) {
+      offsetX = idx === 0 ? -spread : spread + 2;
+      offsetY = idx === 0 ? 6 : -10;
+    } else if (starList.length > 2) {
+      const ang = (idx * 2 * Math.PI) / starList.length - Math.PI / 2;
+      offsetX = Math.round(Math.cos(ang) * (spread + 6));
+      offsetY = Math.round(Math.sin(ang) * (spread + 6));
+    }
     const filter = (st.customCssFilter || app.customCssFilter)
       || (STAR_FILTER[sc] && STAR_FILTER[sc] !== "none" ? STAR_FILTER[sc] : "");
     const sz = idx === 0
-      ? (gstars.length > 1 ? Math.round(baseSz * 0.84) : baseSz)
+      ? (starList.length > 1 ? Math.round(baseSz * 0.84) : baseSz)
       : (app.hasExplicitSize ? Math.round(baseSz * 0.62) : 48);
     return {
       id: st.id,

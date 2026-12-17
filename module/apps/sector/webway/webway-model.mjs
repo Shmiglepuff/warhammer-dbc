@@ -407,9 +407,11 @@ export function autoCollectTerminalIntel(W, terminalId, hops = 2) {
     const next = [];
     for (const cur of frontier) {
       for (const { to, edge } of (adj.get(cur) || [])) {
-        intelEdges.add(edge.id);
+        if (edge.gmOnly) continue;
         const nb = byId.get(to);
-        if (nb && !visited.has(to)) {
+        if (!nb || nb.gmOnly) continue;
+        intelEdges.add(edge.id);
+        if (!visited.has(to)) {
           visited.add(to);
           // Тупики всё равно остаются загадкой, пока отряд не дойдёт лично!
           if (!nb.deadEnd) intelNodes.add(to);

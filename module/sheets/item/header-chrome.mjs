@@ -310,15 +310,18 @@ export function buildItemHeader(item, { isEditable = false } = {}) {
     "component", "smallCraft", "torpedo", "talent", "trait", "ability",
     "mutation", "mentalDisorder", "celestialBody"
   ]);
-  const ixImg         = SKINNED_SHEET_TYPES.has(it.type)
-    ? resolveSheetItemIcon(it, ixSkin.isCustom ? { skin: ixSkin.key } : {})
-    : (it.type === "cargo" ? resolveCargoIcon(it) : (it.img || ""));
+  const isMaskedBody = it.type === "celestialBody" && !globalThis.game?.user?.isGM && !!s.signal && !s.scouted;
+  const ixImg         = isMaskedBody
+    ? "icons/svg/mystery-man.svg"
+    : (SKINNED_SHEET_TYPES.has(it.type)
+      ? resolveSheetItemIcon(it, ixSkin.isCustom ? { skin: ixSkin.key } : {})
+      : (it.type === "cargo" ? resolveCargoIcon(it) : (it.img || "")));
   const ixImgIsWeaponModel = (it.type === "weapon" && (isSystemWeaponIcon(it.img) || isSystemArmorIcon(it.img)))
     || ((it.type === "armor" || it.type === "forcefield") && isSystemArmorIcon(it.img));
 
   return {
     ixIcon:             TYPE_ICONS[it.type] || "fa-cube",
-    ixTypeLabel:        game.i18n.localize(`TYPES.Item.${it.type}`),
+    ixTypeLabel:        isMaskedBody ? "Неопознанный сигнал" : game.i18n.localize(`TYPES.Item.${it.type}`),
     ixOwner:            it.parent?.name || "",
     ixImg,
     ixImgIsWeaponModel,
@@ -328,7 +331,7 @@ export function buildItemHeader(item, { isEditable = false } = {}) {
     ixSkinGroups:       ixCanEditSkin ? buildItemSkinGroups(ixSkin.override) : [],
     ixSkinIsAuto:       ixSkin.override === ITEM_SKIN_AUTO,
     ixSkinIsSystem:     ixSkin.override === ITEM_SKIN_SYSTEM,
-    ixSummary:          S.slice(0, 8)
+    ixSummary:          isMaskedBody ? [] : S.slice(0, 8)
   };
 }
 

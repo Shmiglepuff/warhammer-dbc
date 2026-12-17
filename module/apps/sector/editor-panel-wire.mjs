@@ -680,7 +680,15 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
         break;
       case "body-back": D.body = null; D.sysZoneId = null; CB.refresh(); break;
       case "body-focus": if (D.body && isHololithMode()) system3DFocusBody(D.body, 520); break;
-      case "body-sheet": { const b = game.actors.get(D.sysId)?.items.get(D.body); b?.sheet.render(true); break; }
+      case "body-sheet": {
+        const b = game.actors.get(D.sysId)?.items.get(D.body);
+        if (b && !game.user.isGM && b.system?.signal && !b.system?.scouted) {
+          ui.notifications?.info?.("Неопознанный сигнал — сначала проведите разведку ауспексом.");
+          break;
+        }
+        b?.sheet.render(true);
+        break;
+      }
       case "body-journal": {
         const b = game.actors.get(D.sysId)?.items.get(D.body);
         const jUuid = b?.getFlag?.("warhammer-dbc", "journalUuid") || game.actors.get(D.sysId)?.system?.journalUuid;
@@ -702,7 +710,7 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
       }
       case "body-auspex": {
         const sysActor = game.actors.get(D.sysId), b = sysActor?.items.get(D.body);
-        const shipEntry = RT.ctx?.fleet?.find(sh => sh.canMove && sh.sys === D.sysId);
+        const shipEntry = RT.ctx?.fleet?.find(sh => sh.canMove && sh.sys === D.sysId && !sh.inWarp);
         if (sysActor && b && shipEntry) { playAuspexPing(); await auspexScanBody(sysActor, b, shipEntry.actor, RT.ctx?.A); CB.refresh(); }
         break;
       }

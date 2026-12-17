@@ -225,6 +225,7 @@ export async function spendInfamy(actor, key, { godKey, ipFullPath, ipMax, meta,
   } else if (key === "recover") {
     upd["system.conditions.stunned"] = false;
     upd["system.conditions.stunnedRounds"] = 0;
+    upd["system.conditions.stupor"] = false;
     lines.push("Приход в себя: снято Оглушение / Ступор / Шок.");
   } else if (key === "success" && godKey === "tzeentch" && lvl >= t2) {
     const r = await new Roll("1d5").evaluate(); rolls.push(r);
@@ -341,7 +342,7 @@ export async function spendPain(actor, key) {
   const lines = [];
   const rolls = [];
   if (key === "surge") { upd["system.fatigue.value"] = 0; lines.push("Вся Усталость снята."); }
-  else if (key === "recover") { upd["system.conditions.stunned"] = false; upd["system.conditions.stunnedRounds"] = 0; lines.push("Снято Оглушение / Ступор / Шок."); }
+  else if (key === "recover") { upd["system.conditions.stunned"] = false; upd["system.conditions.stunnedRounds"] = 0; upd["system.conditions.stupor"] = false; lines.push("Снято Оглушение / Ступор / Шок."); }
   else if (key === "heal") {
     const r = await new Roll("1d5").evaluate(); rolls.push(r);
     const val = Number(s.wounds?.value) || 0, wmax = Number(s.wounds?.max) || 0, curCrit = Number(s.wounds?.critical) || 0;
@@ -444,7 +445,7 @@ export async function spendDeadMight(actor, key) {
   const lines = [];
   const rolls = [];
   if (key === "surge") { upd["system.fatigue.value"] = 0; lines.push("Вся Усталость снята."); }
-  else if (key === "recover") { upd["system.conditions.stunned"] = false; upd["system.conditions.stunnedRounds"] = 0; lines.push("Снято Оглушение / Ступор / Шок."); }
+  else if (key === "recover") { upd["system.conditions.stunned"] = false; upd["system.conditions.stunnedRounds"] = 0; upd["system.conditions.stupor"] = false; lines.push("Снято Оглушение / Ступор / Шок."); }
   else if (key === "heal") {
     const r = await new Roll("1d5").evaluate(); rolls.push(r);
     const val = Number(s.wounds?.value) || 0, wmax = Number(s.wounds?.max) || 0, curCrit = Number(s.wounds?.critical) || 0;

@@ -170,12 +170,13 @@ async function applyCompletedBuilds(builds) {
           await body.update({ "system.improvements": list });
           applied.push({ sysId: b.sysId, bodyId: b.bodyId, kind: "improvement", impId: imp.id, impName: imp.name || "", label: b.label || imp.name || "" });
         }
-      } else if (b.kind === "extractium" && b.payload?.resKey) {
+      } else if (b.kind === "extractium" && (b.payload?.resKey || b.payload?.resourceKey)) {
+        const rk = b.payload.resKey || b.payload.resourceKey;
         const cur = extractiumList(body.system.extractiums);
-        if (!cur.includes(b.payload.resKey)) {
-          cur.push(b.payload.resKey);
+        if (!cur.includes(rk)) {
+          cur.push(rk);
           await body.update({ "system.extractiums": cur });
-          applied.push({ sysId: b.sysId, bodyId: b.bodyId, kind: "extractium", resKey: b.payload.resKey, label: b.label || b.payload.resKey });
+          applied.push({ sysId: b.sysId, bodyId: b.bodyId, kind: "extractium", resKey: rk, label: b.label || rk });
         }
       }
     } catch (err) {
@@ -381,13 +382,18 @@ export function enqueueBuild(sysActor, bodyItem, { kind, label, cat = "", payloa
     const useInstant = instant || st.sandboxMode;
     const spec = kind === "extractium" ? EXTRACTIUM_BUILD : buildSpecForCategory(cat);
 
-    if (kind === "extractium" && payload?.resKey) {
-      if (hasExtractium(bodyItem.system?.extractiums, payload.resKey)) {
-        ui.notifications?.info(`${bodyItem.name}: экстракциум «${RESOURCE_TYPES[payload.resKey]?.label || payload.resKey}» уже установлен.`);
+    const normPayload = (kind === "extractium" && payload && !payload.resKey && payload.resourceKey)
+      ? { ...payload, resKey: payload.resourceKey }
+      : payload;
+    const extResKey = normPayload?.resKey || "";
+
+    if (kind === "extractium" && extResKey) {
+      if (hasExtractium(bodyItem.system?.extractiums, extResKey)) {
+        ui.notifications?.info(`${bodyItem.name}: экстракциум «${RESOURCE_TYPES[extResKey]?.label || extResKey}» уже установлен.`);
         return false;
       }
-      if (st.queues.some(q => q.bodyId === bodyItem.id && q.kind === "extractium" && q.payload?.resKey === payload.resKey)) {
-        ui.notifications?.warn(`${bodyItem.name}: экстракциум «${RESOURCE_TYPES[payload.resKey]?.label || payload.resKey}» уже в очереди строительства.`);
+      if (st.queues.some(q => q.bodyId === bodyItem.id && q.kind === "extractium" && (q.payload?.resKey || q.payload?.resourceKey) === extResKey)) {
+        ui.notifications?.warn(`${bodyItem.name}: экстракциум «${RESOURCE_TYPES[extResKey]?.label || extResKey}» уже в очереди строительства.`);
         return false;
       }
     }
@@ -409,7 +415,7 @@ export function enqueueBuild(sysActor, bodyItem, { kind, label, cat = "", payloa
         return false;
       }
       pushQueueEntry(st, spec.cost, {
-        sysId: sysActor.id, bodyId: bodyItem.id, kind, label, cat, payload,
+        sysId: sysActor.id, bodyId: bodyItem.id, kind, label, cat, payload: normPayload,
         cyclesLeft: spec.cycles, cyclesTotal: spec.cycles
       });
       if (!(await saveProtectorateState(st))) return false;
@@ -417,13 +423,13 @@ export function enqueueBuild(sysActor, bodyItem, { kind, label, cat = "", payloa
       return true;
     }
 
-    if (kind === "improvement" && payload.imp) {
+    if (kind === "improvement" && normPayload.imp) {
       const list = cloneData(bodyItem.system.improvements || []);
-      list.push(payload.imp);
+      list.push(normPayload.imp);
       await bodyItem.update({ "system.improvements": list });
-    } else if (kind === "extractium" && payload.resKey) {
+    } else if (kind === "extractium" && extResKey) {
       const cur = extractiumList(bodyItem.system.extractiums);
-      if (!cur.includes(payload.resKey)) cur.push(payload.resKey);
+      if (!cur.includes(extResKey)) cur.push(extResKey);
       await bodyItem.update({ "system.extractiums": cur });
     }
     invalidateProtectorateCache();
@@ -530,9 +536,17 @@ export function resolveProtectorateCrisis(crisisId, optionKey, atlasData = null)
 
     if (opt.requiresShip && !st.sandboxMode) {
       const shipsMap = mergeRoutesAndShips(atlasData || game.settings.get(NS, "sectorAtlas") || {}).ships || {};
-      const hasShip = game.actors.some(a => a.type === "ship" && a.system?.shipRelation === "player" && shipsMap[a.id]?.sys === cr.sysId);
+      const excl = new Set(Array.isArray(st.excludedShips) ? st.excludedShips : []);
+      const hasShip = game.actors.some(a => {
+        if (a.type !== "ship" || a.system?.shipRelation !== "player" || excl.has(a.id)) return false;
+        const entry = shipsMap[a.id];
+        if (!entry || entry.inWarp) return false;
+        return cr.sysId ? (entry.sys === cr.sysId) : Boolean(entry.sys);
+      });
       if (!hasShip) {
-        ui.notifications?.warn(`Для этого действия в системе «${cr.sysName}» должен находиться корабль Династии.`);
+        ui.notifications?.warn(cr.sysId
+          ? `Для этого действия в системе «${cr.sysName}» должен находиться корабль Династии (вне варпа).`
+          : "Для этого действия нужен хотя бы один активный корабль Династии на карте (вне варпа).");
         return false;
       }
     }

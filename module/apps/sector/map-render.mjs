@@ -6,7 +6,7 @@ export { COMPASS_TICKS_PATH } from "./map-cam3d.mjs";
 
 export {
   cancelViewAnim, setView, centerOn, animateView, scheduleMap,
-  enterSystem, exitSystem, svFit, applyCam, renderSystemLayer, svZoom,
+  enterSystem, exitSystem, svFit, applyCam, renderSystemLayer, svZoom, wakeSystem2DPings,
   renderActiveMap as renderMap, drawActiveDraft as drawDraft,
   stopSystem3D, system3DFit, system3DZoom, system3DToggleTilt, system3DFocusBody
 } from "./map-camera.mjs";

@@ -121,8 +121,8 @@ export async function executeQuickAttack(actor, item, targetToken = null) {
   // Стандартная рукопашная +10, одиночный +10, короткая очередь 0, длинная очередь −10, метательное ±0 (корбук, стр. 35, 37)
   const rofBonus = isMelee ? 10
     : rofMode === "single" ? (10 + (modFx.singleShotMod || 0))
-    : rofMode === "semi" ? (modFx.semiMod || 0)
-    : rofMode === "full" ? (-10 + (modFx.fullMod || 0))
+    : rofMode === "semi" ? ((modFx.semiMod || 0) + (Number(loadedAmmo?.system?.semiMod) || 0))
+    : rofMode === "full" ? (-10 + (modFx.fullMod || 0) + (Number(loadedAmmo?.system?.fullMod) || 0))
     : 0;
   const aimBlocked = Boolean(wp.noAim || (vehDef?.blockAim && !pointBlank));
   const aimBonus = computeAimBonus(curAim, wp, rofMode, { blocked: aimBlocked, extraAimMod: aimExtra });

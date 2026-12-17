@@ -7,6 +7,7 @@
 
 import { evaluatePsyEffects } from "./psy-effects.mjs";
 import { evaluateTechEffects } from "./tech-effects.mjs";
+import { qualityEffects } from "../constants/quality.mjs";
 import { NS } from "../helpers/html.mjs";
 import { actorItemsArray } from "../helpers/utils.mjs";
 
@@ -78,8 +79,16 @@ export function mergePropEntry(list, rawEntry) {
       else if (newR2 === 0) existing.rating2 = oldR2;
       else existing.rating2 = Math.abs(newR2) >= Math.abs(oldR2) ? newR2 : oldR2;
     }
+    if (p.ratingText) existing.ratingText = p.ratingText;
+    if (p.rating2Text) existing.rating2Text = p.rating2Text;
   } else {
-    list.push({ key: p.key, rating: p.rating, rating2: p.rating2 });
+    list.push({
+      key: p.key,
+      rating: p.rating,
+      rating2: p.rating2,
+      ...(p.ratingText ? { ratingText: p.ratingText } : {}),
+      ...(p.rating2Text ? { rating2Text: p.rating2Text } : {})
+    });
   }
 }
 
@@ -410,6 +419,12 @@ export function mergeWeaponPropEntries(weapon, modFx, ammo = null) {
     : (weapon?.system?.weaponProps ?? []).map(p => ({ ...p }));
   const removed = new Set(modFx?.removeProps ?? []);
   const result = own.filter(p => p && !removed.has(p.key));
+  const qAuto = weapon?.system?.quality ? qualityEffects(weapon)?.auto : null;
+  for (const gp of (qAuto?.grantsProps ?? [])) {
+    const norm = _normPropEntry(gp);
+    if (!norm || removed.has(norm.key)) continue;
+    mergePropEntry(result, norm);
+  }
   for (const p of (modFx?.addProps ?? [])) {
     const norm = _normPropEntry(p);
     if (!norm || removed.has(norm.key)) continue;

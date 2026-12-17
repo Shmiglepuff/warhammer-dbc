@@ -8,7 +8,7 @@
  */
 
 import { SHIELD_STATUS } from "../constants/shield-enums.mjs";
-import { applyShieldOverloadQuality } from "../constants/quality.mjs";
+import { applyShieldOverloadQuality, applyShieldRatingQuality } from "../constants/quality.mjs";
 import { rollIcon } from "../constants/roll-icons.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { esc } from "../helpers/html.mjs";
@@ -69,9 +69,11 @@ export async function _toggleShield(actor, item) {
 
     if (!sys.isSpecialRating) {
       const max = sys.ratingMax || 35;
-      // Рейтинг не может быть > 99 (с перегрузкой) или > 90 (без)
-      const cap = (sys.overloadThreshold > 0) ? 99 : 90;
-      rating = Math.min(max, cap);
+      // Рейтинг не может быть > 99 (с перегрузкой или Arts.Q) или > 90 (без);
+      // у forcefield Ремесленного качества (Arts.Q) дополнительно +5 к рейтингу (до 99).
+      rating = item.type === "forcefield"
+        ? applyShieldRatingQuality(max, sys.overloadThreshold || 0, item.system.quality || "common", item)
+        : Math.min(max, (sys.overloadThreshold > 0) ? 99 : 90);
     } else if (rating <= 0 && (Number(sys.ratingMax) || 0) > 0) {
       // Фолбэк для старых предметов, у которых особый рейтинг ранее обнулился
       rating = Number(sys.ratingMax);
@@ -213,7 +215,10 @@ export async function _rollShieldActivation(actor, item) {
     return null;
   }
 
-  const rating    = sys.currentRating    || 0;
+  const rawRating = sys.currentRating || 0;
+  const rating = (item.type === "forcefield" && !sys.isSpecialRating && (Number(sys.ratingMax) || 0) > 0 && rawRating === Number(sys.ratingMax))
+    ? applyShieldRatingQuality(sys.ratingMax, sys.overloadThreshold || 0, item.system.quality || "common", item)
+    : rawRating;
   // Качество влияет на рейтинг Перегрузки только у силовых полей (forcefield);
   // у имплантов со встроенным дефлектором качество к перегрузке не применяется.
   const threshold = applyShieldOverloadQuality(

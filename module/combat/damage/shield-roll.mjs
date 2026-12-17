@@ -2,7 +2,7 @@
 // Бросок активного силового щита при получении непоглощённого урона (DoomBC, стр. 240).
 
 import { fieldModeEffects, fieldSuitFor } from "../../constants/drukhari-armor-fields.mjs";
-import { applyShieldOverloadQuality } from "../../constants/quality.mjs";
+import { applyShieldOverloadQuality, applyShieldRatingQuality } from "../../constants/quality.mjs";
 import { chatMode, applyChatMode } from "../../helpers/utils.mjs";
 import { esc } from "../../helpers/html.mjs";
 
@@ -102,7 +102,10 @@ export async function rollActiveShield(actor, {
     if (skipWarp && nat === "warp") continue;
     if (warpWeapon && nat === "technological" && qual === "poor") continue;
     if (ignoreDome && typ === "dome") continue;
-    const distEval = evaluateDistortionShield({ name: i.name, shieldType: typ, quality: qual, rating: s.currentRating ?? 0 }, distortionRating);
+    const rawBaseR = (i.type === "forcefield" && !s.isSpecialRating && (Number(s.ratingMax) || 0) > 0 && Number(s.currentRating) === Number(s.ratingMax))
+      ? applyShieldRatingQuality(s.ratingMax, s.overloadThreshold || 0, qual, i)
+      : (s.currentRating ?? 0);
+    const distEval = evaluateDistortionShield({ name: i.name, shieldType: typ, quality: qual, rating: rawBaseR }, distortionRating);
     if (!distEval.exempt) continue;
     candidates.push({ item: i, s, p, qual, effRating: distEval.effectiveRating, distPenalty: distEval.penalty });
   }

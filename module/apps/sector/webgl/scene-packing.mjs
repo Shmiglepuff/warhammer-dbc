@@ -202,7 +202,7 @@ export function packSceneUniforms(host, A, systems, starColors, isGM, zoneKindId
   let sdfKey = `${cw}x${ch}`;
   for (let i = 0; i < sortedZones.length; i++) {
     const poly = sortedZones[i].poly;
-    sdfKey += `|z${i}:`;
+    sdfKey += `|z${i}:${sortedZones[i].kind || ""}:`;
     for (let k = 0; k < poly.length; k++) sdfKey += `${Math.round(poly[k][0])},${Math.round(poly[k][1])};`;
   }
   for (let i = 0; i < blackHoles.length; i++) {

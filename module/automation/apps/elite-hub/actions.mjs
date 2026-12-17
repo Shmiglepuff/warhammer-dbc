@@ -30,7 +30,13 @@ export async function setEngineStage(actor, engineKey, stage) {
     const cap = Math.max(0, Number(nextCaps[cDef.capKey]) || 0);
     nextCounters[cDef.key] = clamp(cur.counters[cDef.key] ?? 0, 0, cap);
   }
-  const nextState = { ...cur, stage: nextStage, caps: nextCaps, counters: nextCounters };
+  const nextToggles = { ...(cur.toggles || {}) };
+  for (const tDef of (def.toggles || [])) {
+    if ((Number(tDef.minStage) || 0) > nextStage) {
+      nextToggles[tDef.key] = false;
+    }
+  }
+  const nextState = { ...cur, stage: nextStage, caps: nextCaps, counters: nextCounters, toggles: nextToggles };
   return saveEngineState(actor, def, nextState);
 }
 

@@ -162,7 +162,7 @@ export function computeSkillInfo(actor, skillKey) {
   const ch = sys.characteristics?.[sdef.char] || {};
   const cTotal = Number(ch.total) || ((Number(ch.base) || 0) + (Number(ch.advance) || 0));
   const rawTotal = Number(sk.total);
-  const rankMap = { untrained: -20, known: 0, trained: 10, experienced: 20, veteran: 30 };
+  const rankMap = { untrained: -20, knows: 0, known: 0, trained: 10, veteran: 20, experienced: 20, expert: 30, master: 40 };
   const computed = cTotal + (rankMap[sk.rank] ?? -20);
   const threshold = Number.isFinite(rawTotal) && rawTotal > 0 ? rawTotal : Math.max(0, computed);
   return { key: skillKey, label: sdef.label, charKey: sdef.char, threshold, isGroup: false };
@@ -504,7 +504,7 @@ export async function applyHealing(actor, amount, { clearFatigue = false, clearC
   }
   if (actor.type === "ship") {
     const cur = Number(actor.system?.hullIntegrity?.value) || 0;
-    const max = Number(actor.system?.hullIntegrity?.max) || cur;
+    const max = Number(actor.system?.derived?.hullIntegrityMax) || Number(actor.system?.hullIntegrity?.max) || cur;
     return actor.update({ "system.hullIntegrity.value": Math.min(max, cur + amt) });
   }
   const cur = Number(actor.system?.wounds?.value) || 0;
@@ -686,9 +686,11 @@ export async function createImprovNpc({
           damage: cfg.dmg,
           penetration: cfg.pen,
           damageType: role === "melee" ? "rending" : "impact",
-          range: role === "melee" ? "0" : "90",
-          rof: role === "melee" ? "S/-/-" : "S/3/-",
-          clip: role === "melee" ? 0 : 30,
+          range: role === "melee" ? 0 : 90,
+          rof_single: role === "melee" ? 0 : 1,
+          rof_semi: role === "melee" ? 0 : 3,
+          rof_full: 0,
+          magazineMax: role === "melee" ? 0 : 30,
           magazineCur: role === "melee" ? 0 : 30
         }
       },
@@ -701,9 +703,11 @@ export async function createImprovNpc({
           damage: "1d10+2",
           penetration: 0,
           damageType: "impact",
-          range: role === "melee" ? "30" : "0",
-          rof: "S/-/-",
-          clip: role === "melee" ? 12 : 0,
+          range: role === "melee" ? 30 : 0,
+          rof_single: role === "melee" ? 1 : 0,
+          rof_semi: 0,
+          rof_full: 0,
+          magazineMax: role === "melee" ? 12 : 0,
           magazineCur: role === "melee" ? 12 : 0
         }
       }

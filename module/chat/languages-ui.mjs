@@ -44,7 +44,8 @@ const composerState = {
 /** Отслеживание последнего уровня доступа на клиенте для живой волны при раскрытии ГМом. */
 const _seenAccess = new Map();       // messageId -> "none" | "partial" | "full"
 /** Клиентский кэш Zero-Leak расшифровок. */
-const _vaultCache = new Map();       // messageId -> plaintext
+const _vaultCache = new Map();       // messageId -> full plaintext
+const _vaultPartialCache = new Map(); // messageId -> scrubbed partialTokens[]
 /** Активные rAF-анимации расшифровки (для отмены при переключении). */
 const _activeRaf = new WeakMap();    // HTMLElement -> rafId
 /** Защита от двойной регистрации слушателей. */
@@ -416,7 +417,7 @@ function buildGmPanelHtml(message, flagData, lang) {
     + `</div>`;
 }
 
-function hydrateCardDom(card, message, flagData, access, plaintext, { trackSeen = true } = {}) {
+function hydrateCardDom(card, message, flagData, access, plaintext, { trackSeen = true, precomputedPartialTokens = null } = {}) {
   const lang = LANGUAGE_BY_ID[flagData.lang] || LANGUAGES_CATALOG[0];
   const script = getLanguageScript(lang);
   const g = globalThis.game;
@@ -448,17 +449,21 @@ function hydrateCardDom(card, message, flagData, access, plaintext, { trackSeen 
     || Boolean(prevLevel === "none" && access.level === "partial");
   if (msgId && trackSeen) _seenAccess.set(msgId, access.level);
 
+  const hasDecodedContent = Boolean(plaintext || precomputedPartialTokens?.length);
   const shouldAnimate = Boolean(
     canDecode
-    && plaintext
+    && hasDecodedContent
     && getSettingSafe("langAutoDecodeAnim", true)
     && !isReducedMotion()
     && (upgradedNow || (isFresh && prevLevel === undefined))
   );
 
-  const partialTokens = (access.level === "partial" && plaintext)
-    ? buildPartialTokens(plaintext, lang.id, flagData.seed, access.ratio)
+  const partialTokens = access.level === "partial"
+    ? (precomputedPartialTokens?.length
+      ? precomputedPartialTokens
+      : (plaintext ? buildPartialTokens(plaintext, lang.id, flagData.seed, access.ratio) : null))
     : null;
+  const displayPlain = plaintext || (partialTokens ? partialTokens.map(t => t.value).join("") : "");
 
   const svgMarkup = buildOuterWildsSvg(lang.id, flagData.seed, {
     decoded: access.level === "full",
@@ -519,7 +524,7 @@ function hydrateCardDom(card, message, flagData, access, plaintext, { trackSeen 
   card._whlState = {
     langId: lang.id,
     runes: flagData.runes || "",
-    plaintext: canDecode ? plaintext : "",
+    plaintext: canDecode ? displayPlain : "",
     partialTokens,
     showingRunes: !canDecode
   };
@@ -529,9 +534,9 @@ function hydrateCardDom(card, message, flagData, access, plaintext, { trackSeen 
   } else if (shouldAnimate) {
     textEl.textContent = flagData.runes || "";
     playLanguageTranslatorFx(lang.id, upgradedNow ? "reveal" : "decode");
-    runOuterWildsDecodeWave(textEl, flagData.runes, plaintext, lang.id, { partialTokens });
+    runOuterWildsDecodeWave(textEl, flagData.runes, displayPlain, lang.id, { partialTokens });
   } else {
-    renderFinalTextInto(textEl, plaintext, partialTokens);
+    renderFinalTextInto(textEl, displayPlain, partialTokens);
   }
 }
 
@@ -559,14 +564,20 @@ export function hydrateLanguageMessage(message, root) {
   }
 
   let plaintext = "";
+  let precomputedPartialTokens = null;
   if (access.level === "none") {
-    if (message.id && !user?.isGM) _vaultCache.delete(message.id);
+    if (message.id && !user?.isGM) {
+      _vaultCache.delete(message.id);
+      _vaultPartialCache.delete(message.id);
+    }
   } else {
     if (flagData.payload) {
       plaintext = decodeLangPayload(flagData.payload, flagData.seed);
     } else if (flagData.vault) {
       if (_vaultCache.has(message.id)) {
         plaintext = _vaultCache.get(message.id);
+      } else if (access.level === "partial" && _vaultPartialCache.has(message.id)) {
+        precomputedPartialTokens = _vaultPartialCache.get(message.id);
       } else if (user?.isGM) {
         const enc = readVaultPayload(message.id);
         plaintext = decodeLangPayload(enc, flagData.seed);
@@ -580,7 +591,11 @@ export function hydrateLanguageMessage(message, root) {
         asGM("whLangFetch", { messageId: message.id }).then(res => {
           if (res?.ok && res.text) {
             _vaultCache.set(message.id, res.text);
+            _vaultPartialCache.delete(message.id);
             if (card.isConnected) hydrateCardDom(card, message, flagData, access, res.text, { trackSeen: true });
+          } else if (res?.ok && res.partial && Array.isArray(res.partialTokens)) {
+            _vaultPartialCache.set(message.id, res.partialTokens);
+            if (card.isConnected) hydrateCardDom(card, message, flagData, access, "", { trackSeen: true, precomputedPartialTokens: res.partialTokens });
           } else if (card.isConnected) {
             const curNote = card.querySelector(".whl-lock-note");
             if (curNote) curNote.textContent = "Требуется активный ГМ для Zero-Leak расшифровки";
@@ -596,7 +611,7 @@ export function hydrateLanguageMessage(message, root) {
     }
   }
 
-  hydrateCardDom(card, message, flagData, access, plaintext);
+  hydrateCardDom(card, message, flagData, access, plaintext, { precomputedPartialTokens });
 }
 
 // ── Делегированный обработчик кликов на карточках ────────────────────────────
@@ -612,7 +627,7 @@ async function handleLanguageCardAction(btn) {
     const card = btn.closest(".wh-lang-card");
     const st = card?._whlState;
     const textEl = card?.querySelector(".whl-text");
-    if (!st || !textEl || !st.plaintext) return;
+    if (!st || !textEl || (!st.plaintext && !st.partialTokens?.length)) return;
 
     const labelSpan = btn.querySelector("span");
     if (!st.showingRunes) {
@@ -1034,9 +1049,12 @@ export function initLanguagesChat() {
   HooksRef.once("ready", () => {
     setTimeout(() => mountAllLanguageBars(), 180);
 
-    registerGMHandler("whLangFetch", async (data, requester) => {
+    registerGMHandler("whLangFetch", async (data, requesterOrId) => {
       const msg = globalThis.game?.messages?.get?.(data?.messageId);
       const flagData = msg?.flags?.[SYS]?.[FLAG_KEY];
+      const requester = typeof requesterOrId === "string"
+        ? globalThis.game?.users?.get?.(requesterOrId)
+        : requesterOrId;
       if (!msg || !flagData || !requester) return { ok: false };
 
       const allowPartial = Boolean(getSettingSafe("langAllowDialectPartial", true));
@@ -1048,10 +1066,18 @@ export function initLanguagesChat() {
       if (access.level === "none") return { ok: false };
 
       const cached = _vaultCache.get(msg.id);
-      if (cached) return { ok: true, text: cached };
-      const enc = flagData.payload || readVaultPayload(msg.id);
-      const text = decodeLangPayload(enc, flagData.seed);
-      return text ? { ok: true, text } : { ok: false };
+      const text = cached || decodeLangPayload(flagData.payload || readVaultPayload(msg.id), flagData.seed);
+      if (!text) return { ok: false };
+      if (!cached) _vaultCache.set(msg.id, text);
+      if (access.level === "partial") {
+        // Серверная редакция нераспознанных слов — они не покидают клиент ГМа.
+        const rawTokens = buildPartialTokens(text, flagData.lang, flagData.seed, access.ratio);
+        const scrubbed = rawTokens.map(t => t.kind === "rune"
+          ? { kind: "rune", value: t.rune, rune: t.rune }
+          : t);
+        return { ok: true, partial: true, partialTokens: scrubbed };
+      }
+      return { ok: true, text };
     }, { gmOnly: false, auth: "active" });
 
     if (globalThis.document && !globalThis.document._whLangClickBound) {

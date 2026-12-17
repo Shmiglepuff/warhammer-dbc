@@ -214,38 +214,59 @@ export function calculateDamageAbsorption(actor, damageData = {}, { rearAttack =
           armorNotes.push(`Взрывное Экранирование (щит ×2 от взрыва): +${shBlast} AP`);
         }
       }
+      const normDmgType = damageType === "explosive" ? "blast" : damageType;
       const aqm = system.armorQualityMods || {};
+      const hasAuramiteMastery = Boolean(
+        system.auramite && (powerField || melta)
+        && actor.items?.some(i => i.type === "talent" && /Auramite Mastery|Мастер Аурамита/i.test(i.name))
+      );
+
       if (isEye && absorption.natural) {
         const vis = Number(absorption.visorAP ?? aqm.visorAP) || 0;
         armorAP = (absorption.natural.head ?? 0) + vis;
         armorNotes.push(vis ? `Глаз: линзы/визор ${vis} AP` : "Глаз: AP шлема игнорируется");
         if (aqm.jointApBonus && vis > 0) { armorAP += aqm.jointApBonus; armorNotes.push(`Best.Q визор: +${aqm.jointApBonus} AP`); }
-      } else if (isJoint) {
-        armorAP = Math.floor(armorAP / 3);
-        armorNotes.push("Сочленение: ⅓ AP");
-        if (aqm.jointApBonus) { armorAP += aqm.jointApBonus; armorNotes.push(`Best.Q сочленение: +${aqm.jointApBonus} AP`); }
-      } else if (sub === "cr" && armorKey === "head") {
-        armorAP = Math.floor(armorAP / 2);
-        armorNotes.push("I(Cr) в голову: ½ AP (Оглушающее −1)");
+      } else {
+        if (sub === "fr" && blastHit && (absorption.flak?.[armorKey] ?? 0) > 0) {
+          armorAP += absorption.flak[armorKey];
+          armorNotes.push(`Флак ×2 против X(Fr): +${absorption.flak[armorKey]} AP`);
+        }
+        armorAP += (absorption.vsType?.[normDmgType] ?? 0);
+        const subAp = sub ? lookupVsSub(absorption.vsSub, sub) : 0;
+        if (subAp) {
+          armorAP += subAp;
+          armorNotes.push(`Модификация против (${esc(subtype)}): ${subAp > 0 ? "+" : ""}${subAp} AP`);
+        }
+        if (primitive && armorAP > 0) {
+          const hiTech = Math.max(0, armorAP - (absorption.primitive?.[armorKey] ?? 0) - (absorption.natural?.[armorKey] ?? 0));
+          if (hiTech > 0) armorAP += Math.min(hiTech, 6);
+        }
+        if (hasAuramiteMastery) {
+          armorAP += 2;
+          armorNotes.push("Auramite Mastery: +2 AP против Силового поля/Мельты");
+        }
+        if (isJoint) {
+          armorAP = Math.floor(armorAP / 3);
+          armorNotes.push("Сочленение: ⅓ AP");
+          if (aqm.jointApBonus) { armorAP += aqm.jointApBonus; armorNotes.push(`Best.Q сочленение: +${aqm.jointApBonus} AP`); }
+        } else if (sub === "cr" && armorKey === "head") {
+          armorAP = Math.floor(armorAP / 2);
+          armorNotes.push("I(Cr) в голову: ½ AP (Оглушающее −1)");
+        }
       }
-      if (sub === "fr" && blastHit && (absorption.flak?.[armorKey] ?? 0) > 0) {
-        armorAP += absorption.flak[armorKey];
-        armorNotes.push(`Флак ×2 против X(Fr): +${absorption.flak[armorKey]} AP`);
+
+      const hasRunesProp = (absorption.armorProps || []).includes("runesOfProtection") || (Number(absorption.runesOfProtection) || 0) > 0;
+      if (hasRunesProp && !isEye) {
+        const runesPR = (Number(system.psyker?.rating) || 0) + (Number(absorption.runesOfProtection) || 0);
+        if (runesPR > 0) {
+          armorNotes.push(`Защитные Руны (бPR ${runesPR}): тест W+${runesPR * 5} → +(${runesPR}+Усп.+4) AP, при провале +${runesPR} AP`);
+        }
       }
-      armorAP += (absorption.vsType?.[damageType] ?? 0);
-      const subAp = sub ? lookupVsSub(absorption.vsSub, sub) : 0;
-      if (subAp) {
-        armorAP += subAp;
-        armorNotes.push(`Модификация против (${esc(subtype)}): ${subAp > 0 ? "+" : ""}${subAp} AP`);
-      }
-      if (primitive && armorAP > 0) {
-        const hiTech = Math.max(0, armorAP - (absorption.primitive?.[armorKey] ?? 0) - (absorption.natural?.[armorKey] ?? 0));
-        if (hiTech > 0) armorAP += Math.min(hiTech, 6);
-      }
+
       const effCover = Math.max(0, (Number(cover) || 0) - (Number(changeRating) || 0));
       if (cover > 0 && !ignoreHandShield) {
         let mult = 1;
-        if (blastHit) mult = (damageType === "blast") ? (sub === "fr" ? 4 : 3) : 2;
+        if (blastHit) mult = (normDmgType === "blast") ? (sub === "fr" ? 4 : 3) : 2;
         armorAP += effCover * mult;
         armorNotes.push(`Укрытие ${effCover} AP${changeRating ? ` (−${changeRating} Перемены)` : ""}${mult > 1 ? ` ×${mult}` : ""}`);
       }
@@ -271,10 +292,6 @@ export function calculateDamageAbsorption(actor, damageData = {}, { rearAttack =
       }
 
       const auramite = system.auramite ? ((powerField || (melta && !meltaNegated) || lance) ? 1 : 2) : 0;
-      if (system.auramite && (powerField || melta) && actor.items?.some(i => i.type === "talent" && /Auramite Mastery|Мастер Аурамита/i.test(i.name))) {
-        armorAP += 2;
-        armorNotes.push("Auramite Mastery: +2 AP против Силового поля/Мельты");
-      }
 
       const isSoulless = !!actor.system?.isBlank
         || actor.system?.race === "necron"

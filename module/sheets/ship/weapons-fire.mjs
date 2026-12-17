@@ -227,15 +227,20 @@ export const ShipWeaponsFireMixin = {
     const w     = effectiveWeapon(item.system);
     const wt    = w.wType || "macrobattery";
     const S     = Number(w.strength) || 1;
+    // По правилам (полуразрушенный корабль): S всех орудий вдвое с округлением ВВЕРХ.
+    const effS = this.actor.system.derived?.penalties?.strengthHalved ? Math.max(1, Math.ceil(S / 2)) : S;
     // Торпеда (боеголовка + наведение) — переопределяет урон/крит/TP/рейтинг наведения.
     const torpItem = (wt === "torpedo" && o.torpedoItemId) ? this.actor.items.get(o.torpedoItemId) : null;
     const torp = torpItem ? torpedoProfile(torpItem.system.warhead, torpItem.system.navSystem) : null;
-    // Сколько торпед фактически запущено (≤ S, ≤ остаток).
-    const torpAvail  = torpItem ? (Number(torpItem.system.quantity) || 0) : 0;
-    const launched   = torp ? Math.max(1, Math.min(o.launchCount || 1, S, torpAvail)) : 0;
+    // Сколько торпед фактически запущено (≤ effS, ≤ остаток). Если запас исчерпан — запуск невозможен.
+    const torpAvail  = torpItem ? Math.max(0, Number(torpItem.system.quantity) || 0) : 0;
+    if (torp && torpAvail <= 0) {
+      return ui.notifications.warn(`Торпеды «${torpItem.name}» исчерпаны (0 шт.) — выберите другой боезапас или соберите новые.`);
+    }
+    const launched   = torp ? Math.max(1, Math.min(o.launchCount || 1, effS, torpAvail)) : 0;
     const rawDmg = torp?.dmg || w.damage || "";
     const critN  = torp ? (Number(torp.crit) || 0) : (Number(w.crit) || 0);
-    // Terminal Penetration (X) по Книге Пустоты v.2 (стр. 6, 195): переброс кубов урона ≤ X (НЕ вычитание брони!).
+    // Terminal Penetration (X) по Книге Пустоты v.2 (стр. 6, 195): однократный переброс кубов урона ≤ X (НЕ вычитание брони!).
     const tpReroll = torp ? (Number(torp.tp) || 0) : 0;
     const warheadIgnoreArmour = !!torp?.ignoreArmour;
     const navTR = torp ? (Number(torp.navTR) || 0) : 0;
@@ -244,7 +249,7 @@ export const ShipWeaponsFireMixin = {
     // Очищаем формулу урона от лишнего текста (тип урона и т.п.): «2d10+12 R» → «2d10+12».
     const dmgMatch = String(rawDmg).match(/\(?\d*\s*d\s*\d+\s*(?:[+\-]\s*\d+)?\)?\s*(?:[*x×]\s*\d+)?/i);
     let dmgF  = noHullDmg ? "" : ((dmgMatch ? dmgMatch[0] : rawDmg).replace(/\s+/g, "").replace(/[x×]/i, "*") || "1d10");
-    if (dmgF && tpReroll > 0) dmgF = dmgF.replace(/(\d*d\d+)(?!r)/i, `$1r<=${tpReroll}`);
+    if (dmgF && tpReroll > 0) dmgF = dmgF.replace(/(\d*d\d+)(?!r)/i, `$1ro<=${tpReroll}`);
     const penBS = Number(this.actor.system.derived?.penalties?.bs) || 0;
     const novaPenalty = wt === "nova" ? -20 : 0;
     const threshold = o.bs + o.aim + o.range + o.mod + novaPenalty + navTR + penBS;
@@ -254,8 +259,6 @@ export const ShipWeaponsFireMixin = {
     const allRolls = [roll];
 
     let hitsRaw = 0, ignoreArmour = false, shieldsApply = true, sumDamage = true;
-    // По правилам (полуразрушенный корабль): S всех орудий вдвое с округлением ВВЕРХ.
-    const effS = this.actor.system.derived?.penalties?.strengthHalved ? Math.max(1, Math.ceil(S / 2)) : S;
     if (wt === "lance")        { hitsRaw = 1 + Math.floor(deg / 3); ignoreArmour = true;  sumDamage = false; }
     else if (wt === "torpedo") { hitsRaw = Math.min(deg, launched); ignoreArmour = warheadIgnoreArmour; shieldsApply = false; sumDamage = false; }
     else if (wt === "nova")    {

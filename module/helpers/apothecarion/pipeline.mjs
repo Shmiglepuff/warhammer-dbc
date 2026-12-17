@@ -293,7 +293,11 @@ export function resolveCohortRun(cohort, {
 /** Ферма Геносемени (стр. 488): 10-летний цикл удвоения прогеноидов. */
 export function harvestGeneFarm(farm, { rollVal, threshold, unnatural = 0 } = {}) {
   const f = { ...farm };
-  const seeds = Math.max(1, Math.floor(Number(f.seedsIn) || 1));
+  const rawSeeds = Math.floor(Number(f.seedsIn) || 0);
+  if (f.status === "destroyed" || rawSeeds <= 0) {
+    return { farm: f, test: null, produced: 0, batchSpec: null, blocked: true };
+  }
+  const seeds = rawSeeds;
   const test = evalTest(rollVal, threshold, { unnatural });
   let produced = 0;
   if (test.critSuccess) produced = seeds * 2;
@@ -303,11 +307,17 @@ export function harvestGeneFarm(farm, { rollVal, threshold, unnatural = 0 } = {}
 
   f.cyclesDone = (Number(f.cyclesDone) || 0) + 1;
   f.lastYield = produced;
-  f.status = "harvested";
+  if (test.critFail) {
+    f.seedsIn = 0;
+    f.status = "destroyed";
+  } else {
+    f.status = "harvested";
+  }
   return {
     farm: f,
     test,
     produced,
+    destroyed: !!test.critFail,
     batchSpec: produced > 0 ? {
       lineage: f.lineage,
       secondaryLineage: f.secondaryLineage || "",

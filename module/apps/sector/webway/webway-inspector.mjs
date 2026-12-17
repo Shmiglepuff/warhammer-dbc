@@ -579,14 +579,13 @@ function renderNodeInspector({ W, view, node, rawNode, showAll, ctx }) {
   // Блок Врат ↔ Материум
   let gateBlock = "";
   if (kd.isGate) {
-    const canJumpMat = Boolean(
-      (linkedSys && (showAll || linkedSys.testUserPermission?.(game.user, 2)))
-      || (linkedWorld && (showAll || !linkedWorld.gmOnly))
-    );
+    const canSeeLinkedSys = Boolean(linkedSys && (showAll || linkedSys.testUserPermission?.(game.user, 2)));
+    const canSeeLinkedWorld = Boolean(linkedWorld && (showAll || !linkedWorld.gmOnly));
+    const canJumpMat = canSeeLinkedSys || canSeeLinkedWorld;
     gateBlock = `<div class="ww-card">
       <div class="ww-sec-hd"><span>Выход в Материум</span></div>
-      ${linkedSys ? `<div class="ww-kv"><b>Система:</b> ${esc(linkedSys.name)}</div>` : ""}
-      ${linkedWorld ? `<div class="ww-kv"><b>Уникальные врата:</b> ${esc(linkedWorld.name)} (${linkedWorld.x}, ${linkedWorld.y})</div>` : ""}
+      ${linkedSys ? (canSeeLinkedSys ? `<div class="ww-kv"><b>Система:</b> ${esc(linkedSys.name)}</div>` : `<div class="ww-muted-note">Ведут в неизведанную систему Материума.</div>`) : ""}
+      ${linkedWorld ? (canSeeLinkedWorld ? `<div class="ww-kv"><b>Уникальные врата:</b> ${esc(linkedWorld.name)} (${linkedWorld.x}, ${linkedWorld.y})</div>` : `<div class="ww-muted-note">Ведут к скрытой точке Материума.</div>`) : ""}
       ${!linkedSys && !linkedWorld ? `<div class="ww-muted-note">Врата пока не привязаны к точке Материума.</div>` : ""}
       ${showAll ? `
         <label class="ww-field">Привязать звёздную систему сектора
@@ -671,11 +670,13 @@ function renderNodeInspector({ W, view, node, rawNode, showAll, ctx }) {
   let pocketBlock = "";
   if (n.kind === "pocket") {
     const canEnterPocket = Boolean(pocketSys && (showAll || pocketSys.testUserPermission?.(game.user, 2)));
-    const pBodies = pocketSys?.items?.filter?.(i => i.type === "celestialBody")?.length || 0;
+    const pBodies = canEnterPocket ? (pocketSys?.items?.filter?.(i => i.type === "celestialBody")?.length || 0) : 0;
     pocketBlock = `<div class="ww-card">
       <div class="ww-sec-hd"><span>Карманная звёздная система</span></div>
       ${pocketSys
-        ? `<div class="ww-kv"><b>${esc(pocketSys.name)}</b> · небесных тел: <b>${pBodies}</b></div>`
+        ? (canEnterPocket
+          ? `<div class="ww-kv"><b>${esc(pocketSys.name)}</b> · небесных тел: <b>${pBodies}</b></div>`
+          : `<div class="ww-muted-note">Скрытое карманное измерение (требуется допуск).</div>`)
         : `<div class="ww-muted-note">Внутренняя звёздная система ещё не создана.</div>`}
       ${showAll ? `
         <label class="ww-field">Связать существующую систему

@@ -269,11 +269,12 @@ export const CRITICAL_TABLES = {
 // ─── Получить критический эффект ──────────────────────────────────────────────
 export function getCriticalEffect(damageType, location, extremeLevel) {
   const typeMap = {
-    impact:   "impact",
-    rending:  "rending",
-    blast:    "blast",
-    energy:   "energy",
-    chemical: "chemical"
+    impact:    "impact",
+    rending:   "rending",
+    blast:     "blast",
+    explosive: "blast",
+    energy:    "energy",
+    chemical:  "chemical"
   };
 
   const locMap = {

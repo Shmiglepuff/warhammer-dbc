@@ -446,9 +446,12 @@ export async function orbitShip(ctx, shipId, sysActor, bodyId) {
     }
   } catch (err) { console.warn("warhammer-dbc | orbitShip protectorate addDaysToCycle:", err); }
   const body = bodyId ? sysActor.items.get(bodyId) : null;
+  const bodyLabel = body
+    ? ((body.system?.signal && !body.system?.scouted) ? "Неопознанный сигнал" : body.name)
+    : "Точка Мандевилля";
   await ChatMessage.create({ speaker: { alias: "Навигация" }, rolls: [r],
     content: `<div class="wh-roll-result wh-warp-card sx-jump-card"><div class="roll-header">⟁ ${esc(ship.name)}: ${body ? "выход на орбиту" : "возврат к точке прыжка"}</div>
-      <div class="roll-threshold">${esc(sysActor.name)} · ${esc(body?.name || "Точка Мандевилля")} · в пути <b>${dz ? `${travelDays} сут.` : `${hours} ч`}</b>${protDaysAdded ? ` · Протекторат: <b>+${travelDays} сут.</b>` : ""}</div></div>` });
+      <div class="roll-threshold">${esc(sysActor.name)} · ${esc(bodyLabel)} · в пути <b>${dz ? `${travelDays} сут.` : `${hours} ч`}</b>${protDaysAdded ? ` · Протекторат: <b>+${travelDays} сут.</b>` : ""}</div></div>` });
 }
 
 const ROUTE_UPGRADE = { uncharted: "perilous", perilous: "unstable", unstable: "stable" };

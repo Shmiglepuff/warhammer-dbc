@@ -39,7 +39,8 @@ export class CharGenAlignLoyalistMixin {
           <span class="sig is-crest"><img src="${foundry.utils.getRoute(v.crest || v.sigil)}" alt="${esc(v.label)}" loading="lazy"/></span>
           <b>${v.label}</b><em>отражение: ${v.mirror}</em><p>${v.focus}</p><small>${v.fate}</small></a>`).join("")}</div>
       </section>` : "";
-    return `<div class="cg-aligns ${virtues ? "with-virtues" : ""}">${ALIGNS.map(a => `<a class="cg-align ${S.align === a.key ? "on" : ""}" data-align="${a.key}" style="--ac:${a.c}">
+    const allowedAligns = S.raceKey === "custodes" ? ALIGNS.filter(a => a.key === "loyalist") : ALIGNS;
+    return `<div class="cg-aligns ${virtues ? "with-virtues" : ""}">${allowedAligns.map(a => `<a class="cg-align ${S.align === a.key ? "on" : ""}" data-align="${a.key}" style="--ac:${a.c}">
         <span class="sig is-crest"><img src="${sysPath(a.img)}" alt="${esc(a.name)}" loading="lazy"/></span>
         <b>${esc(a.name)}</b><em>${esc(a.motto)}</em><p>${esc(a.text)}</p>
         <span class="pick">${S.align === a.key ? `<i class="fa-solid fa-check"></i>Выбрано` : "Выбрать"}</span>

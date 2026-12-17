@@ -25,7 +25,8 @@ export class CharGenPowersMixin {
         archGrant = match ? Number(match[1].replace(/\s/g, "")) || 0 : 0;
       }
     }
-    const seerPathBonus = (walksPaths(this.S) && (this.S.paths || []).some(p => SEER_PATH_KEYS.has(p?.key))) ? 250 : 0;
+    const seerPathBonus = ((walksPaths(this.S) && (this.S.paths || []).some(p => SEER_PATH_KEYS.has(p?.key)))
+      || (!walksPaths(this.S) && this.S.archKey === "aelVeavarath")) ? 250 : 0;
     return archGrant + awakeningBonus + seerPathBonus;
   }
 
@@ -88,23 +89,22 @@ export class CharGenPowersMixin {
     if (!pack) { this._psyOptions = []; return; }
     this._psyPowerLibrary ||= await packDocs(pack.collection);
     const aeldariBranch = isAeldariBranch(this.S.raceKey);
-    const allowedAeldariDiscs = aeldariBranch
-      ? new Set(getAllowedAeldariPsyDisciplines(this.S.raceKey, this.S.ynnariPast))
+    const halfEldarAeldari = this.S.raceKey === "halfEldar"
+      && (/азуриан|azuriane|аэльдари/i.test(String(this.arch?.group || "")) || String(this.S.archKey || "").startsWith("ael"));
+    const useAeldariPsy = aeldariBranch || halfEldarAeldari;
+    const allowedAeldariDiscs = useAeldariPsy
+      ? new Set(getAllowedAeldariPsyDisciplines(aeldariBranch ? this.S.raceKey : "azuriane", this.S.ynnariPast))
       : null;
     const discLimit = this._psyDisciplineLimit();
-    this._psyOptions = this._psyPowerLibrary.filter(doc => {
+    const baseCandidates = this._psyPowerLibrary.filter(doc => {
       if (doc.type !== "psychicPower") return false;
       const cost = Number(doc.system.cost) || 0, required = Number(doc.system.prRequired) || 0;
-      if (cost <= 0 || cost > budget || required > pr) return false;
-      if (discLimit) {
-        const subLow = String(doc.system.subtype || "").toLocaleLowerCase("ru");
-        const hitDisc = discLimit.disciplines.size > 0 && discLimit.disciplines.has(doc.system.discipline);
-        const hitSub = discLimit.subtypes.size > 0 && discLimit.subtypes.has(subLow);
-        return hitDisc || hitSub;
-      }
+      return cost > 0 && cost <= budget && required <= pr;
+    });
+    const matchesStandardPool = (doc) => {
       const disc = doc.system.discipline;
       const group = PSY_DISCIPLINES[disc]?.group || "";
-      if (aeldariBranch) {
+      if (useAeldariPsy) {
         if (group === "Фундаментальные") return true;
         const subLow = String(doc.system.subtype || "").toLocaleLowerCase("ru");
         if (disc === "thaumaturgy") return subLow !== "астропатия";
@@ -117,7 +117,6 @@ export class CharGenPowersMixin {
         return false;
       }
       if (this.S.align === "loyalist") {
-        const disc = doc.system.discipline;
         const sub = String(doc.system.subtype || "");
         const isRadical = this.S.loyMindset === "radical";
         if (group === "Фундаментальные") return true;
@@ -129,7 +128,21 @@ export class CharGenPowersMixin {
         return false;
       }
       return !["Аэльдари", "Жабья Книга", "Книга Трона"].includes(group);
-    }).map(doc => {
+    };
+    const strictMatches = discLimit
+      ? baseCandidates.filter(doc => {
+        const subLow = String(doc.system.subtype || "").toLocaleLowerCase("ru");
+        const hitDisc = discLimit.disciplines.size > 0 && discLimit.disciplines.has(doc.system.discipline);
+        const hitSub = discLimit.subtypes.size > 0 && discLimit.subtypes.has(subLow);
+        return hitDisc || hitSub;
+      })
+      : null;
+    // Если строгий фильтр подтипа дал 0 доступных сил при стартовом PR (напр. Серый Рыцарь PR 1 при «Доминус и Санктик» PR 6+),
+    // открываем стандартный пул дисциплин, чтобы не терять стартовый резерв XP.
+    const filteredDocs = (strictMatches && strictMatches.length > 0)
+      ? strictMatches
+      : baseCandidates.filter(matchesStandardPool);
+    this._psyOptions = filteredDocs.map(doc => {
       const name = displayName(doc.name), discipline = PSY_DISCIPLINES[doc.system.discipline]?.label || doc.system.discipline || "Без дисциплины";
       return {
         id: doc.id, name, cost: Number(doc.system.cost), pr: Number(doc.system.prRequired) || 0,

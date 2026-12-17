@@ -87,7 +87,7 @@ export function bindShipQualityListeners(sheet, html) {
     if (keys.length > lim) {
       const key = ev.currentTarget.dataset.key;
       // Новый выбор вытесняет самый ранний из отмеченных.
-      const rest = keys.filter(k => k !== key).slice(-(lim - 1 > 0 ? lim - 1 : 0));
+      const rest = lim > 1 ? keys.filter(k => k !== key).slice(-(lim - 1)) : [];
       await item.update({ "system.qualityPicks": [...rest, key] });
     } else {
       await item.update({ "system.qualityPicks": keys });

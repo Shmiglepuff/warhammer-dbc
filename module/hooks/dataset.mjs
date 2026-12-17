@@ -103,7 +103,7 @@ export function dmgFromDataset(ds = {}) {
     meleeSize:           safeInt(ds.meleeSize, -99),
     subtype:             ds.subtype || ds.damageSubtype || "",
     cover:               Math.max(0, safeInt(ds.cover, 0)),
-    blastHit:            ds.blast === "1",
+    blastHit:            safeInt(ds.blast, 0) > 0,
     helpless:            ds.helpless === "1",
     critBonus:           safeInt(ds.critBonus, 0),
     shieldRatingPenalty: safeInt(ds.shieldRatingPenalty, 0),

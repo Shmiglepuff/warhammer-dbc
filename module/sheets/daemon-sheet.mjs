@@ -3,7 +3,7 @@
 // боя/способностей), но с демонической шапкой (сигил бога, ранг, форма,
 // Нестабильность, Истинное Имя) и урезанным набором вкладок.
 
-import { evalTest } from "../helpers/test.mjs";
+import { evalTest, testOpts } from "../helpers/test.mjs";
 import { WarhammerCharacterSheet } from "./actor-sheet.mjs";
 import { DEMON_ALLEGIANCES, DEMON_RANKS, DEMON_FORMS, DEMON_WEAPON_PROPS, DEMON_KEY_TRAITS,
          DEMON_LOCI, HERALD_GIFTS, GREATER_GIFTS, favorBudget, veilManifestStep,
@@ -239,7 +239,7 @@ export class WarhammerDaemonSheet extends WarhammerCharacterSheet {
     const thr = wp + chainsBonus;
     const roll = await new Roll("1d100").evaluate();
     const rv = roll.total;
-    const { success, deg } = evalTest(rv, thr);
+    const { success, deg } = evalTest(rv, thr, testOpts(this.actor, "wp"));
     const rollMode = chatMode();
     const notes = [];
     if (vStep.banished) notes.push(`⚠️ Завеса ${veil} (< 0): Истинная Форма мгновенно изгоняется в Варп!`);

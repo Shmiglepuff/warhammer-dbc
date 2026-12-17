@@ -218,10 +218,12 @@ export function systemLayerHTML(actor, opts = {}) {
     </svg>`;
 
   const sunsHTML = L.groups.map(gr => {
-    const st = gr.stars;
+    const st = gr.stars || [];
+    if (!st.length) return "";
     const far = gr.gi > 0 ? "far" : "";
     if (st.length > 1) {
-      const pair = st.slice(0, 2).map((s, i) => `<div class="sv-pair-arm" style="--a:${i * 180}deg">${sunHTML(s, `small ${far}`)}</div>`).join("");
+      const stepDeg = 360 / st.length;
+      const pair = st.map((s, i) => `<div class="sv-pair-arm" style="--a:${Math.round(i * stepDeg)}deg">${sunHTML(s, `small ${far}`)}</div>`).join("");
       return `<div class="sv-grp sv-proj" data-wx="${gr.c[0]}" data-wy="${gr.c[1]}" style="left:${gr.c[0]}px;top:${gr.c[1]}px"><div class="sv-pair ${far}">${pair}</div></div>`;
     }
     return `<div class="sv-grp sv-proj" data-wx="${gr.c[0]}" data-wy="${gr.c[1]}" style="left:${gr.c[0]}px;top:${gr.c[1]}px">${sunHTML(st[0], far)}</div>`;
@@ -316,7 +318,7 @@ function row(label, val) {
 }
 
 function moveHTML(b, opts) {
-  const mine = (opts.ships || []).filter(sh => sh.canMove && sh.sys === opts.actor.id);
+  const mine = (opts.ships || []).filter(sh => sh.canMove && sh.sys === opts.actor.id && !sh.inWarp);
   const toHere = mine.filter(sh => sh.body !== b.id);
   const atHere = mine.filter(sh => sh.body === b.id);
   if (!toHere.length && !atHere.length) return "";
@@ -329,14 +331,15 @@ export function bodyDossierHTML(b, opts = {}) {
   const mk = masked(b, isGM);
   const scouted = isGM || !!s.scouted;
   const parent = actor.items.get(s.parentId);
+  const parentLabel = parent ? (masked(parent, isGM) ? "Неопознанный сигнал" : parent.name) : "";
   const typeLabel = mk ? "Неопознанный сигнал" : (BODY_TYPES[s.bodyType]?.label || s.bodyType);
-  const where = [s.zone ? ZONES[s.zone] : "", parent && !isStar(parent) ? `орбита ${parent.name}` : ""].filter(Boolean).join(" · ");
+  const where = [s.zone ? ZONES[s.zone] : "", parent && !isStar(parent) ? `орбита ${parentLabel}` : ""].filter(Boolean).join(" · ");
   const crumbs = [{ label: opts.sectorName || "Сектор", data: { act: "ix-home" } }, { label: actor.name, data: { act: "body-back" } },
-    parent && !isStar(parent) ? { label: parent.name, data: { "sv-body": parent.id } } : null];
+    parent && !isStar(parent) ? { label: parentLabel, data: { "sv-body": parent.id } } : null];
   const base = { key: "body", kind: "body", crumbs, icon: bodyIcon(b, isGM), title: esc(mk ? "Неопознанный сигнал" : b.name), sub: `${esc(typeLabel)}${where ? ` · ${esc(where)}` : ""}` };
   const backAct = { act: "body-back", icon: "fa-sun", label: "К системе" };
   const focusAct = { act: "body-focus", icon: "fa-magnifying-glass-plus", label: "Приблизить", tip: "Приблизить камеру к орбите тела (или двойной клик)" };
-  const scanShip = (opts.ships || []).find(sh => sh.canMove && sh.sys === actor.id);
+  const scanShip = (opts.ships || []).find(sh => sh.canMove && sh.sys === actor.id && !sh.inWarp);
   const auspexAct = !s.scouted && scanShip ? { act: "body-auspex", icon: "fa-radar", label: "Ауспекс", cls: "pri", tip: `Просканировать тело ауспексом корабля «${scanShip.name}»` } : null;
   if (mk) return ixFrame({ ...base, acts: [backAct, focusAct, auspexAct], tabs: [{ key: "main", label: "Обзор", icon: "fa-scroll",
     html: `<div class="ix-art-card"><img src="${objectSprite(b, isGM)}" alt=""/></div>${ixNote("Сенсоры держат слабый отклик. Что это — станет ясно только после разведки.", "call")}${moveHTML(b, opts)}` }] });

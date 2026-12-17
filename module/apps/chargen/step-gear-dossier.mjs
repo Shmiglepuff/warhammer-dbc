@@ -213,11 +213,33 @@ export class CharGenGearDossierMixin {
   async _gpPrepare() {
     await this._ensureInf();
     this._gpCache ||= new Map();
+    const ctx = this._creationGearCtx();
     const kind = this.S.gpKind, sig = `${kind}|${this._gearSignature()}`;
     if (!this._gpCache.has(sig)) {
-      this._gpCache.set(sig, await this._queryPackOptions(kind, { maxRarity: 4 }, this._creationGearCtx()));
+      this._gpCache.set(sig, await this._queryPackOptions(kind, { maxRarity: 4 }, ctx));
     }
     this._gpOptions = this._gpCache.get(sig);
+    // Перепроверяем и пересчитываем редкость в корзине S.gp при смене фракции/расы/архетипа/подтипа.
+    if (Array.isArray(this.S.gp) && this.S.gp.length && this._gpCartSig !== this._gearSignature()) {
+      const packsNeeded = [...new Set(this.S.gp.map(p => String(p?.ref || "").split("|")[0]).filter(p => p && p !== "seerRecord"))];
+      const byKind = new Map();
+      for (const pk of packsNeeded) {
+        const pkSig = `${pk}|${this._gearSignature()}`;
+        if (!this._gpCache.has(pkSig)) {
+          this._gpCache.set(pkSig, await this._queryPackOptions(pk, { maxRarity: 4 }, ctx));
+        }
+        byKind.set(pk, new Map((this._gpCache.get(pkSig) || []).map(o => [o.value, o])));
+      }
+      this.S.gp = this.S.gp.filter(item => {
+        const pk = String(item?.ref || "").split("|")[0];
+        if (!pk || pk === "seerRecord") return true;
+        const opt = byKind.get(pk)?.get(item.ref);
+        if (!opt) return false;
+        item.rarity = opt.rarity;
+        return true;
+      });
+      this._gpCartSig = this._gearSignature();
+    }
   }
   _upgradePools() {
     const S = this.S, bundle = this._aeldariBundle?.(), pools = [];
@@ -226,7 +248,11 @@ export class CharGenGearDossierMixin {
       pools.push({ id: "trueborn", maxSlots: tbSlots, maxRarity: 2, kinds: ["weapon-mods", "armor-mods"], label: "Истиннорождённый (6 модификаций ≤ R2)" });
     }
     if (S.archKey === "aelEshairr") {
-      pools.push({ id: "ranger_lasgun", maxSlots: 2, maxRarity: 2, kinds: ["weapon-mods"], targetHint: "Eldar Lasgun (Best.Q)", label: "Эшайрр (2 мода для Eldar Lasgun ≤ R2)" });
+      const hasLasgun = !this._gearPlan?.resolved?.length
+        || this._gearPlan.resolved.some(r => /eldar\s+lasgun|эльдарский\s+лазган/i.test(String(r)));
+      if (hasLasgun) {
+        pools.push({ id: "ranger_lasgun", maxSlots: 2, maxRarity: 2, kinds: ["weapon-mods"], targetHint: "Eldar Lasgun (Best.Q)", label: "Эшайрр (2 мода для Eldar Lasgun ≤ R2)" });
+      }
     }
     if (bundle?.factionObj?.id === "kab_otsechennyh") {
       pools.push({ id: "kab_otsechennyh", maxSlots: 3, maxRarity: 2, kinds: ["weapon-mods", "armor-mods"], targetHint: "Имплант левой руки (Best.Q)", label: "Кабал Отсечённых (3 мода импланта ≤ R2)" });

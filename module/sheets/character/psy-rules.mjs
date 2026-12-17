@@ -259,8 +259,25 @@ export function isPsyPathAvailable(actor, pathKey, power = null) {
       const hasFamItem = hasItemType(["gear", "tool", "implant", "cybernetic"],
         /Psyber[- ]?(?:Familiar|Matrix|Anchor)|Псайбер[- ]?(?:Фамильяр|Матриц|Якор)/i);
       if (hasFamItem) return true;
-      const minions = Array.isArray(actor?.system?.minions) ? actor.system.minions : [];
-      return minions.some(m => /Псайбер|Psyber|Фамильяр|Familiar/i.test(String(m?.name || "")));
+      const famRe = /Псайбер|Psyber|Фамильяр|Familiar/i;
+      const flagMinions = actor?.getFlag?.("warhammer-dbc", "minions")
+        ?? actor?.flags?.["warhammer-dbc"]?.minions
+        ?? actor?.getFlag?.("warhammer-dbc-automation", "minions")
+        ?? actor?.flags?.["warhammer-dbc-automation"]?.minions;
+      const sysMinions = Array.isArray(actor?.system?.minions) ? actor.system.minions : [];
+      const linked = [...(Array.isArray(flagMinions) ? flagMinions : []), ...sysMinions];
+      return linked.some(m => {
+        if (famRe.test(`${m?.name || ""} ${m?.alias || ""} ${m?.role || ""}`)) return true;
+        const uuid = String(m?.uuid || "").trim();
+        if (!uuid) return false;
+        let resolved = null;
+        try { resolved = globalThis.fromUuidSync?.(uuid) ?? null; } catch { resolved = null; }
+        if (!resolved && globalThis.game?.actors?.get) {
+          const id = uuid.startsWith("Actor.") ? uuid.slice(6) : uuid;
+          resolved = globalThis.game.actors.get(id) ?? null;
+        }
+        return famRe.test(String(resolved?.name || resolved?.actor?.name || ""));
+      });
     }
     case "escalation":
       return hasItemType(["implant", "cybernetic", "gear"], /Psi[- ]?Booster|Пси[- ]?Усилител/i);

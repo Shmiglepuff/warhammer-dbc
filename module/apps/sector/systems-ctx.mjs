@@ -91,12 +91,14 @@ function mapSystemActor(a, A, isGM, capital, L) {
     starSizeTier: starApp.sizeTier,
     starSectorScale: starApp.hasExplicitSize ? starApp.sectorScale : 0,
     starConfig: s.starConfig || "",
-    role: sysRole,
+    role: (!isGM && sysRole === "chaos") ? "" : sysRole,
     total: isGM ? (der.total ?? bodies.length) : visBodies.length,
     habitable: isGM ? (der.habitable ?? 0) : visHab,
     counts: isGM ? (der.counts || {}) : visCounts,
     features,
-    inhabitants: inh, chaos: inh.includes("heretics"), xenos: inh.includes("xenos"),
+    inhabitants: isGM ? inh : inh.filter(k => k !== "heretics"),
+    chaos: isGM ? inh.includes("heretics") : false,
+    xenos: inh.includes("xenos"),
     desc: s.description || "", gmNotes: isGM ? (s.gmNotes || "") : "",
     res, signals: isGM ? bodies.filter(b => b.system.signal).length : 0,
     scoutedBodies: bodies.filter(b => b.system.scouted).length,
@@ -227,8 +229,9 @@ export function collectEnvelopeSubsectorNames(raw) {
     }
   };
   scan(raw);
-  if (raw?.atlases && typeof raw.atlases === "object") {
-    for (const a of Object.values(raw.atlases)) scan(a);
+  const extraAtl = raw?._extra || raw?.atlases;
+  if (extraAtl && typeof extraAtl === "object") {
+    for (const a of Object.values(extraAtl)) scan(a);
   }
   return names;
 }
@@ -400,7 +403,7 @@ export async function handleSectorFleetSocket(data, requester) {
     const body = sysA?.items.get(data.body);
     const L = CONST.DOCUMENT_OWNERSHIP_LEVELS;
     const canSeeSys = requester.isGM || sysA?.testUserPermission(requester, L.OBSERVER);
-    if (sysA && canSeeSys && body?.type === "celestialBody" && A.ships[shipId]?.sys === sysA.id && !body.system.scouted) {
+    if (sysA && canSeeSys && body?.type === "celestialBody" && A.ships[shipId]?.sys === sysA.id && !A.ships[shipId]?.inWarp && !body.system.scouted) {
       await body.update({ "system.scouted": true });
     }
   }

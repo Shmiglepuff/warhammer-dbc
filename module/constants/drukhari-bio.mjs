@@ -575,6 +575,7 @@ export const DRUKHARI_BIOIMPLANTS = [].concat(
 const DPOISON = (name, rarity, vector, effect, description, poisonOpts = {}) => ({
   name, type: "drug", img: IMG,
   system: {
+    drukhari: true,
     description, drugCategory: "poison", deliveryMethod: vector, availability: rarity, quantity: 1,
     effect, hasAfterEffect: false,
     poisonVector: poisonOpts.poisonVector || [vector],
@@ -590,6 +591,7 @@ const ALCH_POST = "Пост-эффект: по окончании действи
 const DALCH = (name, rarity, base, sl, occult, xeno, opts = {}) => ({
   name, type: "drug", img: IMG,
   system: {
+    drukhari: true,
     description: `Алхимия Друкхари (R ${rarity}). Действует 10 минут, только на друкхари (для мон-кай — Яд Best.Q). Требует Рецепт (R+1).`,
     drugCategory: "narcotic", deliveryMethod: "injection", availability: rarity, quantity: 1,
     duration: "10 минут",
@@ -629,6 +631,7 @@ export const DRUKHARI_CHEMISTRY = [
   {
     name: "Плод Медузы / Medusae Fruit", type: "drug", img: IMG,
     system: {
+      drukhari: true,
       description: "R 3. Драгоценнейший наркотик Комморы: плод, выросший на щупальцах Медузы из эмоций её жертв. Для друкхари очищает разум и позволяет заново ощущать эмоции добычи.",
       drugCategory: "narcotic", deliveryMethod: "oral", availability: 3, quantity: 1,
       quality: "common", duration: "см. эффект",

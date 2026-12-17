@@ -607,7 +607,9 @@ export function evaluateOpposedCyberHack({
   manualWard = null,
   manualDefenderStat = null,
   attackerRoll = 50,
-  defenderRoll = null
+  defenderRoll = null,
+  forcedWin = null,
+  forcedDos = null
 }) {
   const method = HACK_METHODS[methodKey];
   if (!method) return { blocked: true, blockedReason: `Неизвестный метод взлома: ${methodKey}` };
@@ -646,7 +648,7 @@ export function evaluateOpposedCyberHack({
     const fatPen = evaluateFatiguePenalty(attacker, "int").penalty;
     const threshold = atkDef.techUseTotal + penalty + fatPen + (Number(extraMod) || 0);
     const res = evalTest(Number(attackerRoll) || 100, threshold, testOpts(attacker, "int"));
-    const repaired = res.success && res.deg >= 4;
+    const repaired = forcedWin === true ? true : (forcedWin === false ? false : (res.success && res.deg >= 4));
     const residualEcho = repaired && cyber.scrapcode.state === "confession";
     const itemPatch = repaired ? {
       "system.cyber.scrapcode.state": "none",
@@ -696,7 +698,7 @@ export function evaluateOpposedCyberHack({
 
   const attackerThreshold = atkDef.techUseTotal + method.attackMod + xMod + ironMod + commMod + uplinkMod + lexPen + atkFatPen + (Number(extraMod) || 0);
   const atkRes = evalTest(Number(attackerRoll) || 100, attackerThreshold, testOpts(attacker, "int"));
-  const attackerDos = atkRes.success ? atkRes.deg : 0;
+  let attackerDos = atkRes.success ? atkRes.deg : 0;
 
   // 4. Сопротивление цели (Инфограждение / Заражение / Встречный Tech-Use или W демона)
   const effWard = targetItem
@@ -747,8 +749,17 @@ export function evaluateOpposedCyberHack({
   }
 
   const defenderFinalDos = Math.max(defenderAutoDos, defenderRollDos);
-  const attackerWin = atkRes.success && attackerDos > defenderFinalDos;
-  const margin = atkRes.success ? (attackerDos - defenderFinalDos) : -atkRes.deg;
+  let attackerWin = atkRes.success && attackerDos > defenderFinalDos;
+  let margin = atkRes.success ? (attackerDos - defenderFinalDos) : -atkRes.deg;
+  if (forcedWin === true) {
+    const winMargin = Math.max(1, Number(forcedDos) || 1);
+    attackerDos = Math.max(attackerDos, defenderFinalDos + winMargin);
+    attackerWin = true;
+    margin = Math.max(1, attackerDos - defenderFinalDos);
+  } else if (forcedWin === false) {
+    attackerWin = false;
+    margin = -Math.max(1, Number(forcedDos) || atkRes.deg || 1);
+  }
 
   // 5. Итоговый эффект и патч предмета
   const effIb = Math.max(1, (Number(attacker?.system?.characteristics?.int?.bonus) || 0) + (ironEval.ok ? ironEval.ironIbDelta : 0));

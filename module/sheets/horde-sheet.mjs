@@ -68,7 +68,7 @@ export class WarhammerHordeSheet extends WhActorSheetBase {
       .map(i => ({ id: i.id, name: i.name, img: resolveHudWeaponIcon(i), sys: i.system, cls: WEAPON_CLASSES[i.system?.weaponClass] || "" }));
     context.talents = this.actor.items.filter(i => i.type === "talent" || i.type === "trait")
       .map(i => ({ id: i.id, name: i.name, img: i.img, type: i.type,
-        summary: i.system?.summary || i.system?.description || "" }));
+        summary: i.system?.benefit || i.system?.summary || i.system?.description || "" }));
 
     // Кольцо Магнитуды: длина дуги (r=100 → окружность ≈ 628) и засечки порогов 50% / 25%.
     const pct = Math.max(0, Math.min(100, Number(context.d.pct) || 0));
@@ -348,7 +348,7 @@ export class WarhammerHordeSheet extends WhActorSheetBase {
       data-melta="${wp.meltaShort ? 1 : 0}" data-lance="${wp.lance ? 1 : 0}"
       data-power-field="${wp.powerField ? 1 : 0}" data-sanctified="${wp.sanctified ? 1 : 0}"
       data-force="${wp.forcePR ? 1 : 0}" data-ignore-shield="${wp.ignoreShield ? 1 : 0}"
-      data-blast="${blastVal}" data-weapon-props="${esc(wPropKeys)}"
+      data-blast="${blastVal > 0 ? 1 : 0}" data-blast-rating="${blastVal}" data-weapon-props="${esc(wPropKeys)}"
       data-tainted="${wp.taintedCorB ? 1 : 0}" data-change-rating="${wp.changeRating || 0}"
       data-bane-rating="${wp.baneRating || 0}" data-distortion="${wp.distortionRating || 0}"
       data-ignore-hand-shield="${wp.ignoreHandShield ? 1 : 0}" data-warp-soak="${wp.warpSoak ? 1 : 0}">

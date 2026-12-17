@@ -21,14 +21,14 @@ function inspectSoulTarget(targetActor) {
   }
   const cor = corOf(targetActor);
   const pr = Number(targetActor.system?.psyker?.rating) || 0;
-  const isPsy = Boolean(targetActor.system?.psyker?.isPsyker || pr > 0 || items.some(i => i.type === "psychicPower"));
-  const possessed = Boolean(targetActor.system?.conditions?.possessed)
+  const isPsy = Boolean(targetActor.system?.isPsyker || targetActor.system?.psyker?.isPsyker || pr > 0 || items.some(i => i.type === "psychicPower"));
+  const possessed = Boolean(targetActor.system?.possessed || targetActor.system?.conditions?.possessed)
     || items.some(i => /Одержим|Possessed|Daemonhost/i.test(String(i.name || "")));
   const markItems = items.filter(i => /Метка\s+(Кхорна|Нургла|Тзинча|Слаанеш|Хаоса)|Mark\s+of\s+(Khorne|Nurgle|Tzeentch|Slaanesh|Chaos)/i.test(String(i.name || "")));
-  const align = String(targetActor.system?.alignment || "").trim();
+  const god = String(targetActor.system?.patronGod || targetActor.system?.allegiance || "").trim();
   const markText = markItems.length
     ? markItems.map(i => esc(i.name)).join(", ")
-    : (/^(khorne|nurgle|tzeentch|slaanesh)$/i.test(align) && cor >= 20 ? `Преданность: ${esc(align)}` : "не обнаружена");
+    : (/^(khorne|nurgle|tzeentch|slaanesh)$/i.test(god) && cor >= 20 ? `Преданность: ${esc(god)}` : "не обнаружена");
   return [
     `Порча (Cor 20+): <b>${cor >= 20 ? `Да (${cor})` : `Нет (${cor})`}</b>`,
     `Псайкер: <b>${isPsy ? `Да (бPR ${pr || "?"})` : "Нет"}</b>`,

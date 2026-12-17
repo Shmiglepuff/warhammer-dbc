@@ -207,10 +207,10 @@ export function buildShipContext(sheet, context) {
     };
   });
 
-  // Полуразрушен (Прочность 0 при наличии максимума).
+  // Полуразрушен (Прочность 0 или Экипаж ≤ 20% — единый расчёт в derived.crippled).
   const hiVal = Number(sys.hullIntegrity?.value) || 0;
   const hiMax = Number(context.derived.hullIntegrityMax) || 0;
-  context.halfWrecked = hiMax > 0 && hiVal <= 0;
+  context.halfWrecked = Boolean(context.derived?.crippled ?? (hiMax > 0 && hiVal <= 0));
 
   // ── Экипаж: активные пороговые эффекты ──
   const cpRaw = sys.crew?.population;

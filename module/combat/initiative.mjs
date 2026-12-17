@@ -15,6 +15,7 @@ import { getAstartesHouseruleMods } from "../helpers/houserules.mjs";
 import { safeUuidSync } from "../helpers/actor-resolve.mjs";
 import { actorItemsArray } from "../helpers/utils.mjs";
 import { esc } from "../helpers/html.mjs";
+import { actorHasUndying, isUndyingExpired } from "../automation/combat/turn-automation.mjs";
 
 const SYS = "warhammer-dbc";
 const SETTING = "autoInitiative";
@@ -41,6 +42,7 @@ export function isAutoInitiativeOn() {
 /** Является ли участник боя мёртвым/побеждённым (Node-safe). */
 export function isCombatantDead(cb) {
   if (!cb) return false;
+  if (cb.actor && actorHasUndying(cb.actor) && !isUndyingExpired(cb.actor)) return false;
   if (cb.isDefeated === true || cb.defeated === true) return true;
   if (cb.actor?.statuses?.has?.("dead")) return true;
   return false;

@@ -179,7 +179,7 @@ export class GmScreen extends BaseApp {
   async _prepareContext(options = {}) {
     await ensureGmcTemplates(SCREEN_TEMPLATES);
     const reqParts = Array.isArray(options?.parts) && options.parts.length ? options.parts : null;
-    const needRef = !reqParts || reqParts.includes("ref");
+    const needTables = !reqParts || reqParts.includes("tables");
     const needHead = !reqParts || reqParts.includes("head");
     const needParty = !reqParts || reqParts.includes("party");
     const party = (needParty || !this.picked) ? getPartyActors() : [];
@@ -274,8 +274,8 @@ export class GmScreen extends BaseApp {
       uuid: shipDoc.uuid,
       name: shipDoc.name,
       img: safeImg(shipDoc.img),
-      hull: `${shipDoc.system?.hullIntegrity?.value ?? 0}/${shipDoc.system?.hullIntegrity?.max ?? 0}`,
-      shields: shipDoc.system?.voidShieldsDown ? "Сняты" : (shipDoc.system?.chars?.voidShields ?? 0),
+      hull: `${shipDoc.system?.hullIntegrity?.value ?? 0}/${shipDoc.system?.derived?.hullIntegrityMax ?? shipDoc.system?.hullIntegrity?.max ?? 0}`,
+      shields: shipDoc.system?.voidShieldsDown ? "Сняты" : (shipDoc.system?.derived?.chars?.voidShields ?? shipDoc.system?.chars?.voidShields ?? 0),
       crew: shipDoc.system?.crew?.population ?? 100,
       morale: shipDoc.system?.crew?.morale ?? 100,
       supplies: shipDoc.system?.supplies?.value ?? 0,
@@ -289,11 +289,11 @@ export class GmScreen extends BaseApp {
       typeLabel: { Actor: "Актёр", Scene: "Сцена", JournalEntry: "Журнал", Item: "Предмет" }[p.type] || p.type || ""
     }));
 
-    const q = needRef ? normName(this.tableFilter) : "";
-    const builtinTables = needRef
+    const q = needTables ? normName(this.tableFilter) : "";
+    const builtinTables = needTables
       ? BUILTIN_TABLES_40K.filter(t => !q || normName(t.label).includes(q) || normName(t.hint).includes(q))
       : [];
-    const worldTables = needRef
+    const worldTables = needTables
       ? [...(globalThis.game?.tables ?? [])]
           .filter(t => !q || normName(t.name).includes(q))
           .sort((a, b) => compareRu(a.name, b.name))
@@ -301,8 +301,8 @@ export class GmScreen extends BaseApp {
       : [];
 
     let sceneNotesHtml = "";
-    const sceneNotes = needRef ? String(scene?.getFlag?.(SYS, "sceneNotes") ?? "") : "";
-    if (needRef && this.notesTab === "scene" && this.sceneNotesPreview && sceneNotes.trim()) {
+    const sceneNotes = needTables ? String(scene?.getFlag?.(SYS, "sceneNotes") ?? "") : "";
+    if (needTables && this.notesTab === "scene" && this.sceneNotesPreview && sceneNotes.trim()) {
       const TE = globalThis.foundry?.applications?.ux?.TextEditor?.implementation ?? globalThis.TextEditor;
       sceneNotesHtml = TE?.enrichHTML ? await TE.enrichHTML(sceneNotes.replace(/\n/g, "<br>"), { async: true }) : esc(sceneNotes);
     }
@@ -471,7 +471,7 @@ export class GmScreen extends BaseApp {
     });
 
     const reqParts = Array.isArray(options?.parts) && options.parts.length ? options.parts : null;
-    if (!reqParts || reqParts.includes("ref")) {
+    if (!reqParts || reqParts.includes("tables")) {
       const previewBox = el.querySelector("[data-gmc-scene-preview]");
       if (previewBox && context?.sceneNotesHtml) {
         previewBox.replaceChildren();

@@ -174,7 +174,7 @@ function deathGuardEntries() {
       {}, 32, {}, {},
       [gun(["Болтер (Астартес)", "Болтер"]),
        wp("Чумной Нож", { damage: "1d10+5", damageType: "rending", pen: 3, props: [{ key: "toxic", rating: 3 }, { key: "tainted", rating: 0 }] }),
-       wp("Чумная Граната", { class: "thrown", range: 15, rof: [1, 0, 0], damage: "1d10+6", damageType: "explosive", pen: 2, props: [{ key: "blast", rating: 3 }, { key: "toxic", rating: 3 }, { key: "corrosive", rating: 0 }], equipped: false }),
+       wp("Чумная Граната", { class: "thrown", range: 15, rof: [1, 0, 0], damage: "1d10+6", damageType: "blast", pen: 2, props: [{ key: "blast", rating: 3 }, { key: "toxic", rating: 3 }, { key: "corrosive", rating: 0 }], equipped: false }),
        plagueArmour, CLOUD_FLIES, dis("Вздох Смерти"), tal("True Grit"), tal("Fearless")]],
 
     ["spewer", "Чумной Десантник со Скверноплюем", 4, "Зачистка и спецвооружение",
@@ -212,7 +212,7 @@ function deathGuardEntries() {
       "Раздаёт братьям гиперчумные гранаты и поражает цели ядовитым инъекторным пистолетом.",
       { int: 10, bs: 5, t: 4 }, 38, { medicae: "expert", techUse: "trained", awareness: "expert" }, { fate: 1 },
       [wp("Инъекторный Пистолет", { class: "pistol", weaponType: "exotic", range: 20, rof: [1, 0, 0], damage: "1d10+5", damageType: "rending", pen: 5, props: [{ key: "toxic", rating: 5 }, { key: "felling", rating: 2 }] }),
-       wp("Гиперчумная Граната", { class: "thrown", range: 20, rof: [1, 0, 0], damage: "2d10+6", damageType: "explosive", pen: 4, props: [{ key: "blast", rating: 4 }, { key: "toxic", rating: 4 }, { key: "corrosive", rating: 0 }] }),
+       wp("Гиперчумная Граната", { class: "thrown", range: 20, rof: [1, 0, 0], damage: "2d10+6", damageType: "blast", pen: 4, props: [{ key: "blast", rating: 4 }, { key: "toxic", rating: 4 }, { key: "corrosive", rating: 0 }] }),
        wp("Чумной Нож", { damage: "1d10+6", damageType: "rending", pen: 3, props: [{ key: "toxic", rating: 4 }] }),
        plagueArmour, CONTAGION(6), dis("Дыхание Нургла"),
        ab("Смертоносные Смеси", "Союзные Чумные Десантники в 10 м усиливают Toxic своего оружия на +2 и гранаты получают +4 к урону.", 4),

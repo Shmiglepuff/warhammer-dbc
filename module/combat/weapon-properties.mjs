@@ -176,7 +176,8 @@ export function aggregateAuto(props) {
  */
 export function applyDamageDiceMods(formula, auto) {
   let f = String(formula || "");
-  if (!auto?.tearing && !(auto?.provenRating > 0)) return f;
+  const distReroll = (Number(auto?.distortionRating) || 0) > 0;
+  if (!auto?.tearing && !(auto?.provenRating > 0) && !distReroll) return f;
   const firstMatch = f.match(/(\d+)d(\d+)(?![a-z])/i);
   if (!firstMatch) return f;
 
@@ -184,6 +185,7 @@ export function applyDamageDiceMods(formula, auto) {
   const proven = Number(auto.provenRating) || 0;
   const tearing = Boolean(auto.tearing);
   const extra = tearing ? Math.max(1, Number(auto.tearingExtra) || 1) : 0;   // Flesh Render: +2
+  const distMod = distReroll ? "r1" : "";
 
   let mergedN = parseInt(firstMatch[1], 10);
   let seenFirst = false;
@@ -200,11 +202,12 @@ export function applyDamageDiceMods(formula, auto) {
       return "";
     }
     const provMod = proven > 0 ? `min${Math.min(proven, faces)}` : "";
-    return `${sign || ""}${n}d${faces}${provMod}`;
+    return `${sign || ""}${n}d${faces}${distMod}${provMod}`;
   });
 
   const dice = mergedN + extra;
   let primaryTerm = `${dice}d${primaryFaces}`;
+  if (distReroll) primaryTerm += "r1";
   if (proven > 0) primaryTerm += `min${Math.min(proven, primaryFaces)}`;
   if (tearing)    primaryTerm += `kh${mergedN}`;
 

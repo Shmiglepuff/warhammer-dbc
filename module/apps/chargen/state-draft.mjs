@@ -131,12 +131,15 @@ export class CharGenStateDraftMixin {
   _archList() {
     const list = archetypesFor(this.S.raceKey, this.S.subKey);
     if (this._noAlign()) return list;
+    const isHalfEldar = this.S.raceKey === "halfEldar";
     return list.filter(([key, a]) => {
       if (this.S.align === "loyalist") {
+        if (isHalfEldar && key.startsWith("ael")) return true;
         if (!key.startsWith("loyal") && key !== "skitarii" && key !== "assassin" && !a?.allowLoyalist) return false;
         if (key === "loyal24" && this.S.cultLegion !== "GK" && this.S.legion !== "GK") return false;
       } else {
         if (key.startsWith("loyal")) return false;
+        if (isHalfEldar && this.S.align === "heretic" && key.startsWith("ael")) return false;
       }
       return this.S.raceKey !== "astartes" || archAllowed(a, this.S.legion, this.S.cultLegion);
     });

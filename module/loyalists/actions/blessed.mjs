@@ -152,22 +152,34 @@ export async function actBlessedGrace(actor, engine, spend, opts = {}, helpers =
   const leftFaith = Math.max(0, curFaith - 1);
 
   if (mode === "heal") {
-    const patient = (tgt?.actor && canEditActor(tgt.actor)) ? tgt.actor : actor;
+    const patient = tgt?.actor || actor;
+    const editablePatient = canEditActor(patient);
     const healRoll = await new Roll(`1d10 + ${wpB}`).evaluate();
     const healAmt = Number(healRoll.total) || wpB;
-    const h = await healWoundsAndBleed(patient, healAmt, { clearFatigue: hasHands ? 1 : 0 });
-    const lines = [
-      `<b>Возложение Рук</b> на <b>${esc(patient.name)}</b>: исцелено <b>+${healAmt}</b> (1d10 + W.b ${wpB}).`,
-      `Раны: <b>${h.w} → ${h.nw}</b>${h.crit !== h.nextCrit ? ` · Крит: <b>${h.crit} → ${h.nextCrit}</b>` : ""}${h.hadBleed ? " · <b>Кровотечение остановлено!</b>" : " (останавливает Кровотечение)"}.`
-    ];
-    if (hasHands) {
-      lines.push(`<b>Целящие Руки:</b> ${h.fatInfo ? `Усталость ${h.fatInfo.before} → ${h.fatInfo.after}` : "доп. снимает 1 Усталость"} и исцеляет немагический яд/болезнь.`);
+    let lines;
+    if (editablePatient) {
+      const h = await healWoundsAndBleed(patient, healAmt, { clearFatigue: hasHands ? 1 : 0 });
+      lines = [
+        `<b>Возложение Рук</b> на <b>${esc(patient.name)}</b>: исцелено <b>+${healAmt}</b> (1d10 + W.b ${wpB}).`,
+        `Раны: <b>${h.w} → ${h.nw}</b>${h.crit !== h.nextCrit ? ` · Крит: <b>${h.crit} → ${h.nextCrit}</b>` : ""}${h.hadBleed ? " · <b>Кровотечение остановлено!</b>" : " (останавливает Кровотечение)"}.`
+      ];
+      if (hasHands) {
+        lines.push(`<b>Целящие Руки:</b> ${h.fatInfo ? `Усталость ${h.fatInfo.before} → ${h.fatInfo.after}` : "доп. снимает 1 Усталость"} и исцеляет немагический яд/болезнь.`);
+      }
+    } else {
+      globalThis.ui?.notifications?.warn?.(`Нет прав на изменение листа «${patient.name}» — примените исцеление +${healAmt} вручную (или через ГМа).`);
+      lines = [
+        `<b>Возложение Рук</b> на <b>${esc(patient.name)}</b>: исцеление <b>+${healAmt}</b> (1d10 + W.b ${wpB}) и остановка Кровотечения — <i>примените на листе цели (нет прав редактирования)</i>.`
+      ];
+      if (hasHands) {
+        lines.push(`<b>Целящие Руки:</b> дополнительно снимает 1 Усталость и исцеляет немагический яд/болезнь.`);
+      }
     }
     await postEngineCard(actor, engine, "Прикосновение Благодати — Возложение Рук", lines, {
       rolls: [healRoll],
       footer: `Очки Веры: −1 (осталось ${leftFaith}).`
     });
-    return { mode: "heal", healAmt, leftFaith, patient: patient.name };
+    return { mode: "heal", healAmt, leftFaith, patient: patient.name, applied: editablePatient };
   }
 
   const wpThr = charTotal(actor, "wp") + mod + evaluateFatiguePenalty(actor, "wp").penalty;

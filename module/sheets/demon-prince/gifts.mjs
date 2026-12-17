@@ -44,10 +44,10 @@ export function buildGiftItems(def, giftId, favorAtBuy, x, extra) {
       }
     }
   });
-  const shield = (name, ratingMax, desc) => ({
+  const shield = (name, ratingMax, desc, shieldType = "dome") => ({
     name, type: "forcefield", img: "icons/svg/aura.svg", flags,
     system: {
-      description: desc, shieldNature: "warp", shieldType: "dome", ratingMin: 1, ratingMax,
+      description: desc, shieldNature: "warp", shieldType, ratingMin: 1, ratingMax,
       overloadThreshold: 0, currentRating: ratingMax, isSpecialRating: false, equipped: true,
       status: "active", quality: "best", availability: 0, weight: 0
     }
@@ -81,8 +81,8 @@ export function buildGiftItems(def, giftId, favorAtBuy, x, extra) {
     }
     case "daemonAura":
       return {
-        items: [shield("Демоническая Аура", 30, "Не перегружающийся сквозной чародейский щит 1-30. Вкл/выкл свободным действием.")],
-        notes: ["Создан щит «Демоническая Аура» 1-30 (не перегружается)."]
+        items: [shield("Демоническая Аура", 30, "Не перегружающийся сквозной чародейский щит 1-30. Вкл/выкл свободным действием.", "through")],
+        notes: ["Создан щит «Демоническая Аура» 1-30 (сквозной, не перегружается)."]
       };
     case "warpflameHalo": {
       const rmax = 10 * Math.max(1, favorAtBuy);

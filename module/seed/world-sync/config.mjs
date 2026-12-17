@@ -113,7 +113,7 @@ export const ACTOR_SYNC_KEYS = Object.freeze({
   ]),
   implant: Object.freeze([
     "effect", "description", "availability", "weight", "category",
-    "linkedWeapon", "effects", "bonuses", "book", "source", "slug"
+    "linkedWeapon", "effects", "bonuses", "eldar", "book", "source", "slug"
   ]),
   armorMod: Object.freeze([
     "description", "benefit", "requirement", "availability", "weight",

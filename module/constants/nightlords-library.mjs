@@ -487,7 +487,7 @@ function heroWeapons(line) {
       const bare = part.replace(/^L\.\s*/, "").replace(/\.$/, "").trim();
       if (/^(Bolter|Bolt Pistol)$/.test(bare)) kit.push({ pack: "weapons", q: [RU[bare]], equipped: true });
       else if (/^Narthecium$/i.test(bare)) kit.push({ pack: "gear", q: ["Нартециум", "Narthecium"] });
-      else if (/^(Auspex|Ауспекс)$/i.test(bare)) kit.push({ pack: "gear", q: ["Ауспекс", "Auspex"] });
+      else if (/^(Auspex|Ауспекс)$/i.test(bare)) kit.push({ pack: "tools", q: ["Ауспекс", "Auspex"] });
       continue;
     }
     let name = m[1].split(" — ")[0].replace(/\s*\([^)]*\)\s*$/, "").replace(/^L\.\s*/, "").trim();

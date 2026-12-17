@@ -394,7 +394,7 @@ export function renderMap(el, ctx) {
     if (isGM && s.chaos) parts.push(`<circle class="cring" cx="${x}" cy="${y}" r="${r * 2.75}"/>`);
     if (!s.discovered && isGM) parts.push(`<circle class="hring" cx="${x}" cy="${y}" r="${r * 3.15}"/>`);
     // Живописный медальон специализации системы всегда поверх колец (cring / hring / sup-ring), в чёткой круглой оправе
-    if (!s.lost && s.role && ROLE_META[s.role]) {
+    if (!s.lost && s.role && (isGM || s.role !== "chaos") && ROLE_META[s.role]) {
       const badgeDist = isKey ? r * 2.85 : r * 2.52;
       parts.push(roleBadgeSvg(s.role, x + badgeDist * 0.92, y + badgeDist * 0.62, k));
     }

@@ -364,7 +364,7 @@ async function onAction(ev, combat) {
   const actor = combat?.combatant?.actor; if (!actor) return;
   btn.dataset.busy = "1";
   try {
-    return await _runTrackerAction(btn, actor, combat);
+    return await _runTrackerAction(btn, actor, combat, ev);
   } catch (err) {
     console.error("Warhammer DBC | combat tracker action:", err);
   } finally {
@@ -372,7 +372,7 @@ async function onAction(ev, combat) {
   }
 }
 
-async function _runTrackerAction(btn, actor, combat) {
+async function _runTrackerAction(btn, actor, combat, ev = null) {
   const kind = btn.dataset.whc;
   if (kind === "end") return combat.nextTurn();
   if (kind === "sheet") return actor.sheet.render(true);
@@ -429,7 +429,7 @@ async function _runTrackerAction(btn, actor, combat) {
   if (kind === "attack") {
     const item = actor.items.get(btn.dataset.item); if (!item) return;
     if (actor.type === "ship") return actor.sheet?._aimAndFire?.(item);
-    if (ev.shiftKey && ["character", "daemon", "demonPrince"].includes(actor.type)) {
+    if (ev?.shiftKey && ["character", "daemon", "demonPrince"].includes(actor.type)) {
       return executeQuickAttack(actor, item);
     }
     const sheet = actor.sheet;

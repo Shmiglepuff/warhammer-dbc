@@ -17,7 +17,7 @@ export const TRACKED_STATIC_KEYS = Object.freeze(new Set([
   "damage", "damageType", "damageSubtype", "penetration", "magazineMax", "reload",
   "attackBonus", "weaponProps", "rangeBands", "balance", "profiles", "profileLabel",
   "grips", "offProfile", "gripProps2h", "corEffects", "shieldAP", "shieldZones", "shieldForm",
-  "sacred", "legacyWeapon",
+  "sacred", "legacyWeapon", "daemonWeapon",
   // Броня и силовые поля
   "armorType", "head", "body", "leftArm", "rightArm", "leftLeg", "rightLeg",
   "maxAgility", "strengthBonus", "wpBonus", "properties", "propRatings", "apSecond",
@@ -43,7 +43,7 @@ export const TRACKED_STATIC_KEYS = Object.freeze(new Set([
   "miracleType", "iron", "ironOptional", "variableX", "xLabel", "xMin", "xMax",
   "cognitionCost", "cognitionCostFormula", "energyCost", "energyCostFormula",
   "sustainHalf", "sustainEnergyCost", "sustainFormula", "sustainConditional",
-  "requiresTest", "testSkill", "powerKind",
+  "requiresTest", "testSkill", "powerKind", "rating",
   // Корабль, груз, техника
   "kind", "power", "space", "sp", "hulls", "aspects", "essential", "external",
   "lcBonus", "pcBonus", "modChar", "modValue", "shipProps", "hull", "chars",

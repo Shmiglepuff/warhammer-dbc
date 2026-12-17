@@ -36,7 +36,7 @@ export function eldarAgilityRanks(actor) {
 /** Максимум полудействий (ОД) на начало хода (стр. 31, 36, 43; Арлекин; Эльдарская Ловкость). */
 export function calcMaxAP(actor) {
   const c = actor?.system?.conditions || {};
-  if (c.unconscious || c.stunned) return 0;
+  if (c.unconscious || c.stunned || c.stupor || c.helpless) return 0;
   if (c.pinned) return 1;
   const sys = actor?.system || {};
   const items = actorItemsArray(actor);

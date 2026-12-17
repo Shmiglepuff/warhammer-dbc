@@ -331,7 +331,8 @@ export function renderEntityLayers(ov, ctx, frame, routeByPair) {
     // 5c. Векторный глиф специализации
     const badgeLod = (selNow || hovNow || isConn || isHit) ? 1.0 : (isKey ? lod.keyWorldAlpha : lod.badgeAlpha);
     if (gpuBodies) {
-      const badgeRole = isLost ? "lost" : (s.role || "");
+      const safeRole = (!isGM && s.role === "chaos") ? "" : (s.role || "");
+      const badgeRole = isLost ? "lost" : safeRole;
       if (badgeLod > 0.05 && badgeRole && badgeRole !== "star" && badgeRole !== "blackHole") {
         const bx = pr.x + r * 0.86, by = pr.y + r * 0.74, br = 8.4;
         const badgeCol = isLost ? "#f06870" : (selNow || isKey ? "#f7e3ae" : "#dde6f4");
@@ -345,8 +346,9 @@ export function renderEntityLayers(ov, ctx, frame, routeByPair) {
         ctx.restore();
       }
     } else if (cls !== "blackHole" || isLost) {
+      const safeRole = (!isGM && s.role === "chaos") ? "" : (s.role || "");
       const showRole = isKey || selNow || hovNow || isConn || lod.badgeAlpha > 0.25 || isLost;
-      const glyphKind = isLost ? "lost" : (showRole ? (s.role || (isKey ? "capital" : "star")) : "star");
+      const glyphKind = isLost ? "lost" : (showRole ? (safeRole || (isKey ? "capital" : "star")) : "star");
       const glyphColor = isLost ? "#e85d64" : (selNow || isKey ? "#f7e3ae" : hovNow ? "#ffffff" : "#dde6f4");
       if (glyphKind !== "star") {
         ctx.fillStyle = "rgba(5, 8, 15, 0.78)";
@@ -423,7 +425,8 @@ export function renderEntityLayers(ov, ctx, frame, routeByPair) {
     if (ovMode === "resources" && resTot > 0) {
       drawPill(ov, ctx, `◆ ${resTot}`, pr.x, pr.y - r * 2.2, "#f0d284", "rgba(7, 10, 18, 0.88)");
     } else if (ovMode === "factions") {
-      const fKey = (s.inhabitants || [])[0] || (s.chaos ? "heretics" : s.xenos ? "xenos" : "");
+      const visInh = isGM ? (s.inhabitants || []) : (s.inhabitants || []).filter(k => k !== "heretics");
+      const fKey = visInh[0] || (isGM && s.chaos ? "heretics" : s.xenos ? "xenos" : "");
       const fac = FACTION[fKey];
       if (fac) {
         drawPill(ov, ctx, fac.label.toUpperCase(), pr.x, pr.y - r * 2.15, fac.color || "#c9a85c", "rgba(7, 10, 18, 0.90)", 8.6);
@@ -886,7 +889,8 @@ export function renderEntityLayers(ov, ctx, frame, routeByPair) {
       drawTrackedText(ctx, labelTxt, boxCx, boxCy + 0.5, track, "center", framed ? null : "rgba(2, 5, 11, 0.96)", 4.2);
 
       if (lod.closeDetailAlpha > 0.30 && !dim) {
-        const roleKey = eraSt.lost ? "lost" : (s.role || (s.capital ? "capital" : ""));
+        const safeRole = (!isGM && s.role === "chaos") ? "" : (s.role || "");
+        const roleKey = eraSt.lost ? "lost" : (safeRole || (s.capital ? "capital" : ""));
         const micro = ROLE_MICRO_LABEL[roleKey] || (s.habitable > 0 ? `${s.habitable} ОБИТ.` : "");
         if (micro) {
           ctx.font = `500 8.5px ${FONT_MONO}`;

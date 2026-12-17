@@ -246,20 +246,24 @@ export async function runOverclock(actor) {
   }
   const combatId = game.combat?.id || "-";
   const usedMap = st.overclocked || {};
-  const avail = st.slaves.filter(s => usedMap[s.name] !== combatId);
+  const slaveKey = (s, idx) => String(s?.id || s?.uuid || `${s?.name || "slave"}_${idx}`).replace(/\./g, "_");
+  const avail = st.slaves
+    .map((s, idx) => ({ slave: s, key: slaveKey(s, idx) }))
+    .filter(({ slave, key }) => usedMap[key] !== combatId && (!slave?.name || usedMap[slave.name] !== combatId));
   if (!avail.length) {
     return ui.notifications.warn("Все Порабощённые конструкты уже проходили Форсаж в этом бою (1/бой на конструкт).");
   }
-  const pick = avail.length === 1 ? avail[0].name : await DialogV2().wait({
+  const picked = avail.length === 1 ? avail[0] : await DialogV2().wait({
     window: { title: "Форсаж Порабощённого конструкта" }, classes: ["warhammer-dbc"], rejectClose: false,
     content: `<p>Раз за бой на конструкт, 1 Очко Бесчестия (есть: <b>${cur}</b>): конструкт получает <b>+20 WS, BS, S, A</b> до начала следующего Хода, затем теряет <b>2d10 Структуры</b> и <b>Оглушён на 1d5 Раундов</b>.</p>`,
-    buttons: avail.map((s, i) => ({ action: `s${i}`, label: s.name, callback: () => s.name }))
+    buttons: avail.map((entry, i) => ({ action: `s${i}`, label: entry.slave.name, callback: () => entry }))
   });
-  if (!pick) return;
+  if (!picked) return;
+  const pickName = picked.slave.name;
   await actor.update({ "system.fate.value": cur - 1 });
-  st.overclocked = { ...usedMap, [pick]: combatId };
+  st.overclocked = { ...usedMap, [picked.key]: combatId };
   await save(actor, st);
-  await post(actor, `Форсаж конструкта: ${esc(pick)}`, `<div class="roll-outcome"><span class="roll-success"><b>${esc(pick)}</b> получает <b>+20 WS, BS, S, A</b> до начала своего следующего Хода (раз за бой на конструкт).</span></div>
+  await post(actor, `Форсаж конструкта: ${esc(pickName)}`, `<div class="roll-outcome"><span class="roll-success"><b>${esc(pickName)}</b> получает <b>+20 WS, BS, S, A</b> до начала своего следующего Хода (раз за бой на конструкт).</span></div>
     <div class="roll-threshold">После этого конструкт теряет <b>2d10 Структуры</b> и <b>Оглушён на 1d5 Раундов</b>.</div>`);
 }
 

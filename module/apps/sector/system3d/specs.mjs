@@ -312,7 +312,7 @@ export function collectBodies3D(S3D, lay, isGM) {
       : 75;
     const offR = gr.stars.length > 1 ? Math.max(48, maxStarRad * (maxStarRad > 85 ? 1.06 : 0.78)) : 0;
     gr.stars.forEach((st, si) => {
-      const binAng = S3D.time * 0.25 + si * Math.PI;
+      const binAng = S3D.time * 0.25 + si * ((2 * Math.PI) / Math.max(1, gr.stars.length));
       const spec = getCachedSpec(S3D, st, si, gr.stars.length);
       const rad = starWorldRadius3D(st);
       const pos = [gcx + Math.cos(binAng) * offR, 0, gcz + Math.sin(binAng) * offR];

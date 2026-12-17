@@ -84,8 +84,8 @@ export class Downtime40kApp extends BaseApp {
         const updates = [];
         for (const it of a.items) {
           if (it.type === "weapon") {
-            const clip = Number(it.system?.clip) || 0;
-            const patch = { _id: it.id, "system.jammed": false, "system.needsRecharge": false };
+            const clip = Number(it.system?.magazineMax) || Number(it.system?.clip) || 0;
+            const patch = { _id: it.id, "system.needsRecharge": false };
             if (clip > 0) patch["system.magazineCur"] = clip;
             updates.push(patch);
           }
@@ -118,13 +118,15 @@ export class Downtime40kApp extends BaseApp {
     if (repairShip) {
       const ship = (globalThis.game?.actors?.contents ?? []).find(a => a.type === "ship");
       if (ship) {
-        const hiMax = Number(ship.system?.hullIntegrity?.max) || 0;
+        const hiMax = Number(ship.system?.derived?.hullIntegrityMax) || Number(ship.system?.hullIntegrity?.max) || 0;
         const hiCur = Number(ship.system?.hullIntegrity?.value) || 0;
-        const rep = Math.min(hiMax - hiCur, Math.max(2, Math.round(days / 2)));
+        const rep = Math.max(0, Math.min(Math.max(0, hiMax - hiCur), Math.max(2, Math.round(days / 2))));
         const upd = {};
         if (rep > 0) upd["system.hullIntegrity.value"] = hiCur + rep;
-        if ((Number(ship.system?.crew?.morale) || 0) < (Number(ship.system?.crew?.moraleMax) || 100)) {
-          upd["system.crew.morale"] = Math.min(Number(ship.system?.crew?.moraleMax) || 100, (Number(ship.system?.crew?.morale) || 0) + 5);
+        const morMax = Number(ship.system?.derived?.moraleMax) || Number(ship.system?.crew?.moraleMax) || 100;
+        const morCur = Number(ship.system?.crew?.morale) || 0;
+        if (morCur < morMax) {
+          upd["system.crew.morale"] = Math.min(morMax, morCur + 5);
         }
         if (Object.keys(upd).length) await ship.update(upd);
         lines.push(`<b>Флагман «${esc(ship.name)}»:</b> ремонт корпуса (+${rep}), мораль экипажа восстановлена.`);

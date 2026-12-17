@@ -178,11 +178,12 @@ export async function executePsychotest(sheet, item, opts) {
 
   // Пересчёт split / eprTest от актуального ePR (после возможного Нуль-поля) + добавка focusMod/shadowCh.test.
   const fullEPR = ePR;
-  const effSplit = splitOn ? Math.max(0, Math.min(opts.split || 0, ePR - pushPart, ePR - 1)) : 0;
-  const eprTest = splitOn ? (10 * effSplit + 5 * pushPart) : (5 * ePR);
+  const effPushPart = Math.max(0, Math.min(pushPart, ePR));
+  const effSplit = splitOn ? Math.max(0, Math.min(opts.split || 0, ePR - effPushPart, ePR - 1)) : 0;
+  const eprTest = splitOn ? (10 * effSplit + 5 * effPushPart) : (5 * ePR);
   ePR -= effSplit;
-  if (splitOn && (effSplit || pushPart)) {
-    toadNotes.push(`эPR ${fullEPR}: ${effSplit} в тест (+${10 * effSplit})${pushPart ? `, Усиление ${pushPart} (+${5 * pushPart})` : ""}, ${ePR} в эффект`);
+  if (splitOn && (effSplit || effPushPart)) {
+    toadNotes.push(`эPR ${fullEPR}: ${effSplit} в тест (+${10 * effSplit})${effPushPart ? `, Усиление ${effPushPart} (+${5 * effPushPart})` : ""}, ${ePR} в эффект`);
   }
   const threshold = (nullEprDelta ? (plan.threshold - plan.eprTest + eprTest) : plan.threshold) + focusMod + shadowCh.test;
 
@@ -193,7 +194,7 @@ export async function executePsychotest(sheet, item, opts) {
 
   const roll = await new Roll("1d100").evaluate();
   const rv = roll.total;
-  const unKey = (cast.key === "psyniscience" || cast.key === "cor") ? null : fatKey;
+  const unKey = cast.key === "cor" ? null : (cast.key === "psyniscience" ? "per" : fatKey);
 
   const loyalNotes = [];
   if (eldarCorPen) loyalNotes.push(`Порча Аэльдари: штраф <b>${eldarCorPen}</b> к Древнему Мастерству (−Cor.b×10)`);

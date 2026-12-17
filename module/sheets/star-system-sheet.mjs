@@ -62,7 +62,11 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
     });
     html.on("contextmenu", "[data-orb]", ev => {
       ev.preventDefault();
-      this.actor.items.get(ev.currentTarget.dataset.orb)?.sheet.render(true);
+      const b = this.actor.items.get(ev.currentTarget.dataset.orb);
+      if (b && !game.user.isGM && b.system?.signal && !b.system?.scouted) {
+        return ui.notifications?.info?.("Неопознанный сигнал — сначала проведите разведку.");
+      }
+      b?.sheet.render(true);
     });
     html.on("click", "[data-act=ss-map]", ev => { ev.preventDefault(); focusSystemOnMap(this.actor.id); });
     html.on("click", "[data-act=ss-complete]", async ev => {
@@ -78,7 +82,11 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
     if (!this.isEditable) {
       html.on("contextmenu", ".ss-body-row, .ss-star-line", ev => {
         ev.preventDefault();
-        this.actor.items.get(ev.currentTarget.dataset.itemId)?.sheet.render(true);
+        const b = this.actor.items.get(ev.currentTarget.dataset.itemId);
+        if (b && !game.user.isGM && b.system?.signal && !b.system?.scouted) {
+          return ui.notifications?.info?.("Неопознанный сигнал — сначала проведите разведку.");
+        }
+        b?.sheet.render(true);
       });
       return;
     }

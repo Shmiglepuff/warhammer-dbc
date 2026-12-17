@@ -27,6 +27,8 @@ export async function handleOriginClick(app, _t, d) {
       S.virtue = ""; S.faith = ""; S.patronSaint = ""; S.prayers = []; S.miracle = "";
       S.aelAspirationsEnabled = false;
       S.aspirations = [0, 1, 2].map(() => ({ id: "", choice: "", up: "", down: ["", ""] }));
+    } else if (S.raceKey === "custodes") {
+      S.align = "loyalist";
     } else if (S.raceKey === "sslyth") {
       S.align = "renegade";
       S.virtue = ""; S.faith = ""; S.patronSaint = ""; S.prayers = []; S.miracle = "";
@@ -140,6 +142,7 @@ export async function handleOriginClick(app, _t, d) {
   if (d.aelWorld != null) {
     S.aelWorld = S.aelWorld === d.aelWorld ? "" : d.aelWorld;
     clearPrefixedPicks(S.aelOriginPicks, "world_");
+    app._invalidateGear();
     app._invalidateTraining();
     app.render();
     return true;
@@ -148,6 +151,7 @@ export async function handleOriginClick(app, _t, d) {
     S.aelBand = S.aelBand === d.aelBand ? "" : d.aelBand;
     S.solarFlareBrother = "";
     clearPrefixedPicks(S.aelOriginPicks, "band_");
+    app._invalidateGear();
     app._invalidateTraining();
     app.render();
     return true;
@@ -155,6 +159,7 @@ export async function handleOriginClick(app, _t, d) {
   if (d.drDist != null) {
     S.drukhariDistrict = S.drukhariDistrict === d.drDist ? "" : d.drDist;
     clearPrefixedPicks(S.aelOriginPicks, "district_");
+    app._invalidateGear();
     app._invalidateTraining();
     app.render();
     return true;
@@ -162,6 +167,7 @@ export async function handleOriginClick(app, _t, d) {
   if (d.drFac != null) {
     S.drukhariFaction = S.drukhariFaction === d.drFac ? "" : d.drFac;
     clearPrefixedPicks(S.aelOriginPicks, "faction_");
+    app._invalidateGear();
     app._invalidateTraining();
     app.render();
     return true;
@@ -169,6 +175,7 @@ export async function handleOriginClick(app, _t, d) {
   if (d.hqMasque != null) {
     S.harlequinMasque = S.harlequinMasque === d.hqMasque ? "" : d.hqMasque;
     clearPrefixedPicks(S.aelOriginPicks, "masque_");
+    app._invalidateGear();
     app._invalidateTraining();
     app.render();
     return true;
@@ -271,6 +278,7 @@ export async function handleOriginClick(app, _t, d) {
 
   if (d.virtue) { S.virtue = S.virtue === d.virtue ? "" : d.virtue; app.render(); return true; }
   if (d.align) {
+    if (S.raceKey === "custodes" && d.align !== "loyalist") return true;
     S.align = d.align;
     S.infArch = null;
     S.loyAffil = "";

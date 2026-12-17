@@ -102,8 +102,11 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
 
   const condPen = Number(profile.condPen ?? opts.ammoCondPen) || 0;
   let pen = Math.max(0, effPen0 + (isMelee ? 0 : ammoPenMod) + (modFx?.penMod || 0) + condPen + offPenMod + (qAuto.penMod || 0));
-  // Бритвенно острое: 3+ СУ → ×2 Пробитие | Мельта: короткая дист. → ×2 Пробитие
-  if (wp.razorSharp && hit && deg >= 3) pen *= 2;
+  // Бритвенно острое: 3+ СУ → ×2 Пробитие (Эльдарская Бритвенная Заточка — только одиночные атаки) | Мельта: короткая дист. → ×2 Пробитие
+  const isSingleAttack = isMelee
+    ? (!opts.isSwift && !opts.isLightning && !(wp.multiStrikeRating > 0))
+    : (rofMode === "single" || rofMode === "throw");
+  if (wp.razorSharp && (!wp.eldarRazorSharp || isSingleAttack) && hit && deg >= 3) pen *= 2;
   const meltaDoubled = Boolean(wp.meltaShort && (shortRange || pointBlank));
   const penBeforeMelta = pen;
   if (meltaDoubled) pen *= 2;
@@ -234,9 +237,9 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
       let dmgRoll = await new Roll(dmgFormula).evaluate();
       allRolls.push(dmgRoll);
 
-      // Артиллерия (стр. 169) ИЛИ Эльдарская Бритвенная Заточка по Сочленению:
+      // Артиллерия (стр. 169) ИЛИ Эльдарская Бритвенная Заточка (только одиночная атака) по Сочленению:
       // бросает урон 2 раза и выбирает лучший результат.
-      const rerollDmgBest = wp.doubleDamageRoll || (wp.eldarRazorSharp && locForHit(i) === "Сочленение / Шея");
+      const rerollDmgBest = wp.doubleDamageRoll || (wp.eldarRazorSharp && isSingleAttack && locForHit(i) === "Сочленение / Шея");
       if (rerollDmgBest) {
         const second = await new Roll(dmgFormula).evaluate();
         allRolls.push(second);

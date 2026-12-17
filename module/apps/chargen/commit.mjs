@@ -45,6 +45,7 @@ export class CharGenCommitMixin {
         solarFlareBrother: S.solarFlareBrother || "",
         drukhariDistrict: S.drukhariDistrict || "",
         drukhariFaction: S.drukhariFaction || "",
+        factionId: S.drukhariFaction || "",
         drukhariFactionNoStats: !!S.drukhariFactionNoStats,
         drukhariDropImmortality: !!S.drukhariDropImmortality,
         harlequinMasque: S.harlequinMasque || "",

@@ -383,6 +383,9 @@ export function runHarvestFarm(sheet, farmId) {
     const snap = normalizeApothecarionState(sheet.actor.system?.apothecarion);
     const snapFarm = snap.farms.find(f => f.id === farmId);
     if (!snapFarm) return;
+    if (snapFarm.status === "destroyed" || (Number(snapFarm.seedsIn) || 0) <= 0) {
+      return ui.notifications.warn("Эта Ферма Геносемени уничтожена (исходный материал потерян) — заложите новую партию.");
+    }
     const meta = getLineageMeta(snapFarm.lineage);
     const thr = chief.flAi + diag.flCondMod;
     const roll = await (new Roll("1d100")).evaluate();
@@ -391,11 +394,16 @@ export function runHarvestFarm(sheet, farmId) {
     if (idx < 0) return;
     const farm = next.farms[idx];
     const res = harvestGeneFarm(farm, { rollVal: roll.total, threshold: thr, unnatural: chief.unnaturalInt || 0 });
+    if (res.blocked) {
+      return ui.notifications.warn("Ферма Геносемени уже уничтожена.");
+    }
     next.farms[idx] = res.farm;
     if (res.batchSpec) next = addVaultBatch(next, res.batchSpec).state;
     const outcome = res.produced > 0
       ? `Собрано +${res.produced} прогеноид(ов) (${meta.label}, Ферма R 2, Poor.Q) → помещено в Генный Свод!`
-      : "Цикл провалился критически — все прогеноиды партии потеряны.";
+      : (res.destroyed
+        ? "Цикл провалился критически — все прогеноиды партии потеряны, ферма уничтожена."
+        : "Неудачный цикл (0 прироста при малой закладке), но исходный материал не уничтожен критически.");
     next = pushApothecarionLog(next, { kind: "farm", tone: res.produced > 0 ? "ok" : "bad", title: `Урожай Фермы: ${meta.label}`, text: outcome });
     await persistApoState(sheet, next);
     await postApoChat(sheet.actor, {

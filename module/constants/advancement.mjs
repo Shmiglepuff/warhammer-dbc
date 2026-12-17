@@ -63,8 +63,8 @@ export function shiftAffinityCat(cat, delta) {
 
 // ── Аэльдари: ветви, пси-дисциплины, Путь Видящего, Кристальный Разум ────────
 const AELDARI_CORE_RACES = new Set(["azuriane", "drukhari", "exodite", "ynnari", "harlequin"]);
-const SEER_PATH_KEYS = new Set(["warlock", "farseer", "spiritseer", "bonesinger", "wayseer", "seer"]);
-const SEER_PATH_RE = /Пут[ьи]\s+(?:Видящ|Варлок|Провидц|Духовидц|Певца\s+Кости|Путевидц)|Path\s+of\s+the\s+(?:Seer|Warlock|Farseer|Spiritseer)/i;
+const SEER_PATH_KEYS = new Set(["warlock", "farseer", "spiritseer", "bonesinger", "wayseer", "seer", "civilpsyker"]);
+const SEER_PATH_RE = /Пут[ьи]\s+(?:Видящ|Варлок|Провидц|Духовидц|Певца\s+Кости|Путевидц|Гражданского\s+Псайкера)|Path\s+of\s+the\s+(?:Seer|Warlock|Farseer|Spiritseer|Civil\s+Psyker)/i;
 
 /** Эльдарские пси-дисциплины (не-эльдары платят ×2 XP за их психосилы, «Книга Аэльдари»). */
 export const AELDARI_PSY_DISCIPLINES = new Set([
@@ -324,8 +324,8 @@ export function racialAffinityShift(actor, kind, keyOrBranches) {
     if (sys.drukhariDistrict === "dist_kostyanye_otvaly") {
       const rawSkStr = typeof keyOrBranches === "string" ? keyOrBranches : `${keyOrBranches?.name || ""} ${keyOrBranches?.spec || ""}`;
       if (sk === "medicae") out.forceCat = "ally";
-      else if (sk === "forbiddenLore" && /xenos|xenobiolog|ксенос|ксенобиолог/i.test(rawSkStr)) out.forceCat = "ally";
-      else if (sk === "scholasticLore" && /beast|звер/i.test(rawSkStr)) out.forceCat = "ally";
+      else if (sk === "forbiddenlore" && /xenos|xenobiolog|ксенос|ксенобиолог/i.test(rawSkStr)) out.forceCat = "ally";
+      else if (sk === "scholasticlore" && /beast|звер/i.test(rawSkStr)) out.forceCat = "ally";
     }
     return out;
   }

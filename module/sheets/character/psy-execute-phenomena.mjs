@@ -119,7 +119,10 @@ export async function resolvePsyPhenomenaAndWarpShock({
   let phenomena = false;
   const isDouble = (rv % 11 === 0) || rv === 100;
 
-  if (PATH.phenOnly66) {
+  if (opts.eldar && eldarOverload?.active) {
+    phenomena = true;
+    loyalNotes.push(eldarOverload.note);
+  } else if (PATH.phenOnly66) {
     phenomena = (effMode === "normal") && success && rv === 66;
   } else if (PATH.phenOnly66_99) {
     phenomena = (effMode === "normal") && (rv === 66 || rv === 99);
@@ -128,10 +131,7 @@ export async function resolvePsyPhenomenaAndWarpShock({
   } else if (PATH.phenOnly99) {
     phenomena = (effMode === "normal") && rv === 99;
   } else if (opts.eldar) {
-    if (eldarOverload?.active) {
-      phenomena = true;
-      loyalNotes.push(eldarOverload.note);
-    } else if (effMode === "safe") {
+    if (effMode === "safe") {
       phenomena = false;
     } else if (effMode === "normal") {
       phenomena = eldarNormalPhenomena(rv, success);

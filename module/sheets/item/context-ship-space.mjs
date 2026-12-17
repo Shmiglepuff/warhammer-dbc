@@ -177,7 +177,12 @@ export function applyShipSpaceContext(item, context) {
     const gm      = game.user.isGM;
     const visImps = (sys.improvements || []).filter(im => gm || (im.secret ? sys.revealed : (im.hidden ? sys.scouted : true)));
     const impBonus = {};
-    for (const im of visImps) for (const k in (im.res || {})) impBonus[k] = (impBonus[k] || 0) + Number(im.res[k] || 0);
+    for (const im of visImps) {
+      for (const k in (im.res || {})) {
+        if (im.cat === "military" && k === "weapons") continue;
+        impBonus[k] = (impBonus[k] || 0) + Number(im.res[k] || 0);
+      }
+    }
     context.cbResources = Object.entries(RESOURCE_TYPES).map(([key, v]) => ({
       key, label: v.label, cat: v.cat, icon: RESOURCE_ICONS[key] || "", bonus: impBonus[key] || 0
     }));
@@ -192,12 +197,16 @@ export function applyShipSpaceContext(item, context) {
     const host = item.parent;
     context.cbParents = (host?.items ?? [])
       .filter(i => i.type === "celestialBody" && i.id !== item.id)
-      .map(i => ({ id: i.id, name: i.name }));
+      .map(i => ({
+        id: i.id,
+        name: (!gm && i.system?.signal && !i.system?.scouted) ? "Неопознанный сигнал" : i.name
+      }));
     context.cbHasXenos = sys.allegiance === "xenos" || sys.xenosSpecies;
     // Разведка: ГМ видит всё; игрок — только после разведки тела.
-    context.cbIsGM    = game.user.isGM;
-    context.cbScouted = game.user.isGM || sys.scouted;
+    context.cbIsGM    = gm;
+    context.cbScouted = gm || !!sys.scouted;
+    context.cbMasked  = !gm && !!sys.signal && !sys.scouted;
     // Секретные данные (оборона / истинная природа) — видит ГМ всегда, игрок — после раскрытия.
-    context.cbShowSecret = game.user.isGM || sys.revealed;
+    context.cbShowSecret = gm || !!sys.revealed;
   }
 }

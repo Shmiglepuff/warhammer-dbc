@@ -2,12 +2,14 @@
 // Интерактивность 3D-оррерия системы: RAF-троттлинг pointermove, кэш размеров тултипа, зум/орбита/клик.
 
 import { ZONES } from "../../../constants/star-system.mjs";
-import { pointInSystemZone } from "../../../constants/system-zones.mjs";
+import { pointInSystemZone, systemZoneAnchor } from "../../../constants/system-zones.mjs";
 import { esc } from "../../../helpers/html.mjs";
 import { D, CB, editing } from "../state-storage.mjs";
 import {
   SYS_TOOL_BY_KEY, canHostSatellite, computeOrbitPlacement, handleSystemCanvasClick
 } from "../system-editor.mjs";
+import { emitSystemPing } from "../holo-pings.mjs";
+import { playAuspexPing } from "../holo-audio.mjs";
 
 export function hitTestSystem3D(S3D, sx, sy) {
   let best = null, bd = Infinity;
@@ -160,6 +162,7 @@ export function wireSystem3DInput(S3D, host, stage, { onFit, onFocusBody }) {
     }
     S3D.drag = {
       btn: ev.button,
+      shift: Boolean(ev.shiftKey),
       mode: dragMode,
       zoneObj,
       zoneMoved: false,
@@ -222,7 +225,10 @@ export function wireSystem3DInput(S3D, host, stage, { onFit, onFocusBody }) {
         hideCard();
       }
     } else if (hit) {
-      updateCard(`hit:${hit.kind}:${hit.id}:${hit.name}:${hit.sub}`, `<b>${esc(hit.name)}</b><i>${esc(hit.sub)}</i>`, sx, sy, r.width, r.height);
+      const hintTxt = hit.kind === "body"
+        ? "ЛКМ — досье · 2× ЛКМ — фокус · Shift+ЛКМ — пинг"
+        : "ЛКМ — выбрать · Shift+ЛКМ — пинг";
+      updateCard(`hit:${hit.kind}:${hit.id}:${hit.name}:${hit.sub}`, `<b>${esc(hit.name)}</b><i>${esc(hit.sub)}</i><small class="hc-hint">${esc(hintTxt)}</small>`, sx, sy, r.width, r.height);
     } else {
       hideCard();
     }
@@ -290,6 +296,54 @@ export function wireSystem3DInput(S3D, host, stage, { onFit, onFocusBody }) {
     const r = stage.getBoundingClientRect();
     const sx = ev.clientX - r.left, sy = ev.clientY - r.top;
     const hit = hitTestSystem3D(S3D, sx, sy);
+    if (dr.btn === 0 && dr.shift && (!editing() || !D.sysTool || D.sysTool === "select")) {
+      const wp = S3D.cam.screenToWorld(sx, sy);
+      let wx = wp?.[0], wz = wp?.[1];
+      let targetKind = "", targetId = "", label = "";
+      if (hit?.kind === "body") {
+        const b = S3D.layout?.byId?.get(hit.id);
+        const bPos = S3D.bodyPosMap?.get(hit.id)?.pos;
+        if (bPos) { wx = bPos[0]; wz = bPos[2]; }
+        targetKind = "body";
+        targetId = hit.id;
+        const isMaskedSig = Boolean(b?.system?.signal && !b?.system?.scouted);
+        label = isMaskedSig ? "Неопознанный сигнал" : (b?.name || hit.name || "");
+      } else if (hit?.kind === "ship") {
+        const sPos = S3D.shipPosMap?.get(hit.id)?.pos;
+        if (sPos) { wx = sPos[0]; wz = sPos[2]; }
+        targetKind = "ship";
+        targetId = hit.id;
+        label = hit.name || "";
+      } else if (hit?.kind === "syszone") {
+        const z = (S3D.layout?.systemZones || []).find(item => item.id === hit.id);
+        if (z && !z.hidden) {
+          const anc = systemZoneAnchor(z);
+          wx = anc.x; wz = anc.z;
+          targetKind = "zone";
+          targetId = z.id;
+          label = z.name || hit.name || "";
+        }
+      } else if (Number.isFinite(wx) && Number.isFinite(wz)) {
+        const mandR = Math.max(460, (S3D.layout?.ext || 580) * 1.02);
+        const mandAng = -0.62;
+        if (Math.hypot(wx - Math.cos(mandAng) * mandR, wz - Math.sin(mandAng) * mandR) <= 44) {
+          label = "Точка Мандевилля";
+        }
+      }
+      if (Number.isFinite(wx) && Number.isFinite(wz)) {
+        const pingCol = (typeof game !== "undefined" && (game.user?.color?.css || game.user?.color)) || "#f0c86e";
+        emitSystemPing(S3D.actorId, wx, wz, {
+          targetKind,
+          targetId,
+          label,
+          color: typeof pingCol === "string" ? pingCol : "#f0c86e",
+          atlasId: S3D.ctx?.atlasId || ""
+        });
+        playAuspexPing();
+        S3D._dirty = true;
+      }
+      return;
+    }
     if (dr.btn === 0 && editing() && D.sysTool && D.sysTool !== "select") {
       const hitBody = hit?.kind === "body" ? (S3D.layout?.byId?.get(hit.id) || null) : null;
       const wp = S3D.cam.screenToWorld(sx, sy);

@@ -43,7 +43,7 @@ export function buildStarSystemContext(sheet, context) {
   const rawAtlas = game.settings?.get?.("warhammer-dbc", "sectorAtlas") || null;
   let atlasSubNames = [];
   if (rawAtlas && typeof rawAtlas === "object") {
-    const candidates = [rawAtlas, ...Object.values(rawAtlas.atlases || {})].filter(a => a && typeof a === "object");
+    const candidates = [rawAtlas, ...Object.values(rawAtlas._extra || rawAtlas.atlases || {})].filter(a => a && typeof a === "object");
     const sectorLow = String(sys.sector || "").trim().toLowerCase();
     const matched = candidates.find(a => a.pos && Object.prototype.hasOwnProperty.call(a.pos, actor.id))
       || (sectorLow ? candidates.find(a => {
@@ -127,7 +127,8 @@ export function buildStarSystemContext(sheet, context) {
     visited.add(b.id);
     renderedIds.add(b.id);
     out.push(mk(b, depth, parentName));
-    for (const c of childrenOf(b.id)) flatten(c, depth + 1, b.name, out, visited);
+    const nextParentName = (!isGM && b.system?.signal && !b.system?.scouted) ? "Неопознанный сигнал" : b.name;
+    for (const c of childrenOf(b.id)) flatten(c, depth + 1, nextParentName, out, visited);
   };
 
   const buildZones = (orbiting) => {
@@ -201,6 +202,15 @@ export function buildStarSystemContext(sheet, context) {
       chart: buildStarChart(mappedStars, builtZones, `${actor.id || "sys"}-g${gi}`, gi === 0 ? visSysZones : [])
     });
   }
+  if (!context.starGroups.length && visSysZones.length) {
+    context.starGroups.push({
+      idx: 0,
+      stars: [],
+      note: "",
+      zones: [],
+      chart: buildStarChart([], [], `${actor.id || "sys"}-g0`, visSysZones)
+    });
+  }
 
   // Орфаны: тела без звезды-родителя (ручные, потерянная орбита или циклические ссылки).
   const orphans = bodies.filter(b => !isStar(b) && (!b.system.parentId || !byId.has(b.system.parentId)));
@@ -211,14 +221,28 @@ export function buildStarSystemContext(sheet, context) {
   const active = sys.systemFeatures || [];
   context.featureOptions = Object.entries(SYSTEM_FEATURES).map(([key, label]) => ({ key, label, active: active.includes(key) }));
 
-  const inh = sys.inhabitants || [];
+  const inh = isGM ? (sys.inhabitants || []) : (sys.inhabitants || []).filter(k => k !== "heretics");
   context.inhabitantLabels = inh.map(k => INHABITANTS[k]).filter(Boolean).join(", ");
   context.xenosLabel = sys.xenosSpecies ? (XENOS_SPECIES[sys.xenosSpecies] || sys.xenosSpecies) : "";
 
-  const counts = context.derived.counts || {};
+  let counts;
+  let visHabCount = 0;
+  if (isGM) {
+    counts = context.derived.counts || {};
+    visHabCount = context.derived.habitable ?? 0;
+  } else {
+    counts = {};
+    for (const b of bodies) {
+      const bs = b.system || {};
+      const maskedSig = !bs.scouted && !!bs.signal;
+      const bt = maskedSig ? "signal" : (bs.bodyType || "other");
+      counts[bt] = (counts[bt] || 0) + 1;
+      if (bs.scouted && isLifeWorld(bs)) visHabCount++;
+    }
+  }
   context.typeCounts = Object.entries(counts).map(([k, v]) => ({
-    icon: BODY_TYPES[k]?.icon || "•",
-    label: BODY_TYPES[k]?.label || k,
+    icon: k === "signal" ? "📡" : (BODY_TYPES[k]?.icon || "•"),
+    label: k === "signal" ? "Неопознанный сигнал" : (BODY_TYPES[k]?.label || k),
     count: v
   }));
 
@@ -256,10 +280,10 @@ export function buildStarSystemContext(sheet, context) {
     binary: stars.length > 1,
     discovered: (actor.ownership?.default ?? 0) >= L.OBSERVER,
     prot: !!sys.inProtectorate,
-    total: der.total ?? bodies.length, stars: der.stars ?? stars.length, habitable: der.habitable ?? 0,
+    total: der.total ?? bodies.length, stars: der.stars ?? stars.length, habitable: visHabCount,
     scouted: bodies.filter(b => b.system.scouted && !isStar(b)).length,
     bodiesNoStar: bodies.filter(b => !isStar(b)).length,
-    inhabitants: (sys.inhabitants || []).map(k => ({ key: k, label: INHABITANTS[k] })).filter(x => x.label),
+    inhabitants: inh.map(k => ({ key: k, label: INHABITANTS[k] })).filter(x => x.label),
     features: (sys.systemFeatures || []).map(k => SYSTEM_FEATURES[k]).filter(Boolean),
     canComplete: isGM && canComplete(actor)
   };

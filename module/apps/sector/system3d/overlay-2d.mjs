@@ -146,7 +146,7 @@ export function drawOrbitalStructure(ctx, bt, x, y, r, timeSec, col, sel) {
 }
 
 export function renderSystemOverlay2D(S3D, {
-  now, vw, vh, ovDpr, lay, vis, bodies3D, mainStarPos, isGM, applySphereClipMask, ships3D = null, gpuShipIds = null
+  now, vw, vh, ovDpr, lay, vis, bodies3D, mainStarPos, isGM, applySphereClipMask, ships3D = null, gpuShipIds = null, pings = null
 }) {
   const ctx = S3D.ovCtx;
   if (!ctx) return;
@@ -573,8 +573,8 @@ export function renderSystemOverlay2D(S3D, {
     const hovB = S3D.hoverId === it.id;
 
     if (!S3D.gl && !it.isStar && !it.isSphere) {
-      const bt = it.body.system.bodyType;
-      const col = bt === "warpGate" ? "#d48cff" : bt === "anomaly" ? "#f06870" : bt === "derelict" ? "#a6b4c4" : "#82d8ff";
+      const bt = it.isMasked ? "signal" : it.body.system.bodyType;
+      const col = it.isMasked ? "#82d8ff" : (bt === "warpGate" ? "#d48cff" : bt === "anomaly" ? "#f06870" : bt === "derelict" ? "#a6b4c4" : "#82d8ff");
       drawOrbitalStructure(ctx, bt, px, py, Math.max(10.5, Math.min(18, sr * 0.95)), S3D.time, col, selB);
     }
 
@@ -593,7 +593,7 @@ export function renderSystemOverlay2D(S3D, {
     }
 
     if (!it.isMoon || selB || hovB || cam.dist < 560) {
-      const own = ownerInfo(it.body.system, isGM);
+      const own = it.isMasked ? null : ownerInfo(it.body.system, isGM);
       ctx.save();
       ctx.font = `${selB || it.main ? "600" : "500"} ${selB ? 11.5 : 10.5}px ${FONT_MONO}`;
       const txt = it.name.toUpperCase();
@@ -760,6 +760,109 @@ export function renderSystemOverlay2D(S3D, {
     ctx.fillText(lbl, bx + 9, sy + 0.5);
     ctx.restore();
     S3D.hits.push({ kind: "ship", id: f.id, name: f.name, sub: "Корабль в системе", x: sx, y: sy, r: 20 });
+  }
+
+  // 2e. Сетевые тактические пинги (Shift + ЛКМ)
+  const activePings = Array.isArray(pings) ? pings : [];
+  if (activePings.length) {
+    const smoothstep = (e0, e1, x) => {
+      const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+      return t * t * (3 - 2 * t);
+    };
+    for (let pi = 0; pi < activePings.length; pi++) {
+      const pg = activePings[pi];
+      const u = Math.max(0, Math.min(1, (now - pg.t0) / Math.max(500, pg.dur || 4200)));
+      if (u >= 1) continue;
+      let pxW = pg.wx, pyW = 2, pzW = pg.wz, targetR = 16;
+      let dispLabel = pg.label || "";
+      if (pg.targetKind === "body" && pg.targetId) {
+        const bInfo = S3D.bodyPosMap?.get(pg.targetId);
+        if (bInfo) {
+          pxW = bInfo.pos[0]; pyW = bInfo.pos[1]; pzW = bInfo.pos[2];
+          targetR = Math.max(14, bInfo.r || 16);
+        }
+        const bDoc = lay?.byId?.get(pg.targetId);
+        if (bDoc) {
+          if (masked(bDoc, isGM)) dispLabel = "Неопознанный сигнал";
+          else if (isGM && (!dispLabel || dispLabel === "Неопознанный сигнал")) dispLabel = bDoc.name || dispLabel;
+        }
+      } else if (pg.targetKind === "ship" && pg.targetId) {
+        const sInfo = S3D.shipPosMap?.get(pg.targetId);
+        if (sInfo) {
+          pxW = sInfo.pos[0]; pyW = sInfo.pos[1]; pzW = sInfo.pos[2];
+          targetR = 18;
+        }
+      } else if (pg.targetKind === "zone" && pg.targetId) {
+        const z = (lay?.systemZones || []).find(item => item.id === pg.targetId);
+        if (z) {
+          if (z.hidden && !isGM) {
+            dispLabel = "";
+          } else {
+            const anc = systemZoneAnchor(z);
+            pxW = anc.x; pyW = (z.yOff || -3) + 2; pzW = anc.z;
+            targetR = 24;
+          }
+        }
+      }
+      const pCen = cam.projectWorld(pxW, pyW, pzW, _pA);
+      if (!pCen.visible || pCen.depth <= 10) continue;
+      const pCol = pg.color || "#f0c86e";
+      const fade = 1 - smoothstep(0.58, 1.0, u);
+      const baseR = Math.max(16, targetR * 1.15);
+      const spanR = Math.max(64, Math.min(180, cam.dist * 0.11));
+
+      ctx.save();
+      for (let wi = 0; wi < 2; wi++) {
+        const wave = (u * 3.0 + wi * 0.5) % 1;
+        const radW = baseR + wave * spanR;
+        ctx.beginPath();
+        let pen = false;
+        let allFront = true;
+        for (let k = 0; k <= 36; k++) {
+          const a = (k / 36) * Math.PI * 2;
+          const pr = cam.projectWorld(pxW + Math.cos(a) * radW, pyW, pzW + Math.sin(a) * radW, _pB);
+          if (pr.depth <= 10) { pen = false; allFront = false; continue; }
+          if (!pen) { ctx.moveTo(pr.x, pr.y); pen = true; } else ctx.lineTo(pr.x, pr.y);
+        }
+        if (allFront && pen) ctx.closePath();
+        ctx.strokeStyle = hexToRgba(pCol, (wi === 0 ? 0.88 : 0.52) * fade * (1 - wave * 0.72));
+        ctx.lineWidth = wi === 0 ? 2.1 : 1.3;
+        ctx.stroke();
+      }
+
+      const sz = 12;
+      ctx.strokeStyle = hexToRgba(pCol, 0.95 * fade);
+      ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.moveTo(pCen.x - sz, pCen.y); ctx.lineTo(pCen.x - 4.5, pCen.y);
+      ctx.moveTo(pCen.x + 4.5, pCen.y); ctx.lineTo(pCen.x + sz, pCen.y);
+      ctx.moveTo(pCen.x, pCen.y - sz); ctx.lineTo(pCen.x, pCen.y - 4.5);
+      ctx.moveTo(pCen.x, pCen.y + 4.5); ctx.lineTo(pCen.x, pCen.y + sz);
+      ctx.stroke();
+
+      ctx.fillStyle = hexToRgba(pCol, 0.96 * fade);
+      ctx.beginPath();
+      ctx.arc(pCen.x, pCen.y, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      const tag = (dispLabel ? `${pg.userName || "ПИНГ"}: ${dispLabel}` : (pg.userName || "ПИНГ")).toUpperCase();
+      ctx.globalAlpha = fade;
+      ctx.font = `600 9.5px ${FONT_MONO}`;
+      const tw = measureTextCached(S3D, ctx, tag);
+      const pwPill = Math.round(tw + 14), phPill = 17;
+      const pxPill = Math.round(pCen.x - pwPill * 0.5);
+      const pyPill = Math.round(pCen.y - 28 - phPill * 0.5);
+      ctx.fillStyle = "rgba(8, 10, 18, 0.92)";
+      ctx.strokeStyle = hexToRgba(pCol, 0.85);
+      ctx.lineWidth = 1.05;
+      ctx.fillRect(pxPill, pyPill, pwPill, phPill);
+      ctx.strokeRect(pxPill + 0.5, pyPill + 0.5, pwPill - 1, phPill - 1);
+      ctx.fillStyle = pCol;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(tag, pCen.x, pyPill + phPill * 0.5 + 0.5);
+      ctx.restore();
+    }
   }
 
   const qb = S3D._quickbarEl;

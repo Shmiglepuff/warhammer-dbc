@@ -2,7 +2,7 @@
 // Лист Демон-Принца — производный от листа персонажа (шапка-апофеоз, Фавор, Истинное Имя).
 // Покупка/жертвование Даров вынесены в demon-prince/gifts.mjs, манифестация и Возвышение — в demon-prince/ascension.mjs.
 
-import { evalTest } from "../helpers/test.mjs";
+import { evalTest, testOpts } from "../helpers/test.mjs";
 import { WarhammerCharacterSheet } from "./actor-sheet.mjs";
 import {
   DP_GODS, dpGodMeta, DP_ASCENSION, DP_IMMORTALITY, DP_RETINUE,
@@ -196,7 +196,7 @@ export class WarhammerDemonPrinceSheet extends WarhammerCharacterSheet {
     const wp = this.actor.system.characteristics?.wp?.total ?? 0;
     const rating = this.actor.system.instabilityRating ?? 1;
     const roll = await new Roll("1d100").evaluate();
-    const { success, deg } = evalTest(roll.total, wp);
+    const { success, deg } = evalTest(roll.total, wp, testOpts(this.actor, "wp"));
     const g = this._god;
     const rollMode = chatMode();
     await ChatMessage.create(applyChatMode({

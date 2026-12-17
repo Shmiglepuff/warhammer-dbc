@@ -325,7 +325,9 @@ export function openCyberHackConsole(actor, { defaultMethod = "" } = {}) {
               extraMod,
               manualWard: targetItem ? null : manualWard,
               attackerRoll: mg.ok ? 1 : 100,
-              defenderRoll: mg.ok ? 100 : 1
+              defenderRoll: mg.ok ? 100 : 1,
+              forcedWin: Boolean(mg.ok),
+              forcedDos: Math.max(1, Number(mg.dos) || 1)
             });
             if (!mg.ok && synthRes.fatigueGain > 0 && actor.isOwner) {
               const { addFatigue } = await import("../combat/fatigue.mjs");

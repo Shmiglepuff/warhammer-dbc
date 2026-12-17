@@ -231,8 +231,13 @@ export function diffItemPatch(item, canonical, { renameName = false } = {}) {
   // синхронизация мира не имеет права откатывать их к обычным библиотечным статам.
   const isBoundDaemonWeapon = item.type === "weapon" && Boolean(cur.daemonWeapon?.bound);
 
+  // Защита динамических талантов (Beyond Human / За Гранью Человека, Mastery / Мастерство):
+  // выбранные игроком aptSource / aptitudes / charBonusStat не затираются библиотечным ["general"] / "".
+  const isDynamicAptTalent = typeKey === "talent" && Boolean(String(cur.aptSource || "").trim());
+
   for (const k of keys) {
     if (manualFields.has(k)) continue;
+    if (isDynamicAptTalent && k === "aptitudes") continue;
     if (isBoundDaemonWeapon && (k === "damage" || k === "penetration" || k === "weaponProps")) {
       continue;
     }
@@ -328,7 +333,7 @@ export function diffItemPatch(item, canonical, { renameName = false } = {}) {
   // Эффекты (system.effects): для типов, у которых effects не входит в ACTOR_SYNC_KEYS
   // (пропускаем на параметрических чертах — Unnatural/Fear/Daemonic/Natural Armour).
   // Сравниваем канонически (включая очистку удалённых эффектов), а не поверхностным merge.
-  if (!("system.effects" in upd) && !keys.includes("effects") && !manualFields.has("effects") && !isParametricTrait(item)) {
+  if (!("system.effects" in upd) && !keys.includes("effects") && !manualFields.has("effects") && !isParametricTrait(item) && !isDynamicAptTalent) {
     const shouldSyncEffects = (want.effects && typeof want.effects === "object")
       || (EFFECTS_OWNER_TYPES.has(typeKey) && Boolean(SYSTEM_DEFAULTS.Item?.[typeKey]?.effects));
     if (shouldSyncEffects) {
