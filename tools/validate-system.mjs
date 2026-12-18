@@ -61,6 +61,7 @@ export const EXPECTED_BOOK_KEYS = Object.freeze([
   "aeldari-tech",
   "toad",
   "machines",
+  "mechanicum",
   "deathcult",
   "houserules"
 ]);
@@ -2136,6 +2137,7 @@ export async function auditSystem(targetDir = DEFAULT_TARGET_DIR) {
   const arrayLibSpecs = [
     { rel: "module/constants/aeldari-weapons.mjs", exports: ["AELDARI_WEAPONS", "MECHADENDRITE_WEAPONS"] },
     { rel: "module/constants/imperial-arsenal.mjs", exports: ["IMPERIAL_WEAPONS"] },
+    { rel: "module/constants/mechanicum-arsenal.mjs", exports: ["MECHANICUM_WEAPONS"] },
     { rel: "module/constants/vehicle-weapons-library.mjs", exports: ["VEHICLE_WEAPONS"] },
     { rel: "module/nightlords/library.mjs", exports: ["NL_WEAPONS"] },
     { rel: "module/constants/psychic-powers-library.mjs", exports: ["PSYCHIC_POWERS_LIBRARY"] },

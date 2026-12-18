@@ -8,6 +8,7 @@
 
 import { DRUKHARI_BIOIMPLANTS } from "./drukhari-bio.mjs";
 import { NECRO_IMPLANTS } from "./necro-implants.mjs";
+import { MECHANICUM_IMPLANTS } from "./mechanicum-arsenal.mjs";
 import { applyCatalogOverlay } from "./catalog/apply-catalog.mjs";
 
 const IMG = "icons/svg/item-bag.svg";
@@ -538,7 +539,8 @@ export const AELDARI_WRAITHBONE_IMPLANTS = [
 const _IMPLANT_LIBRARY = [
   ...MECHANICUS_IMPLANTS, ...BIONICS, ...CYBERNETICS, ...PSYBERNETICS,
   ...SKITARII_CYBER, ...MECH_ENERGY, ...MECH_FOCUS, ...MECH_OTHER, ...MECHADENDRITES,
-  ...DRUKHARI_BIOIMPLANTS, ...NECRO_IMPLANTS, ...AELDARI_WRAITHBONE_IMPLANTS
+  ...DRUKHARI_BIOIMPLANTS, ...NECRO_IMPLANTS, ...AELDARI_WRAITHBONE_IMPLANTS,
+  ...MECHANICUM_IMPLANTS
 ];
 
 export const IMPLANT_LIBRARY = applyCatalogOverlay(_IMPLANT_LIBRARY, { pack: "implants" });

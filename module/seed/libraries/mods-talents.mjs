@@ -4,7 +4,7 @@ import { CATALOG_WATCH_FILES, seedLog, _unlockPack, _fillModLibrary, _batchUpdat
 
 export function registerModAndTalentSeeders() {
   // ─── Автозаполнение библиотек модификаций брони и оружия ────────────────────
-  registerSeeder("armor-mods+weapon-mods", ["armor-mods-library.mjs", "weapon-mods-library.mjs", "aeldari-gear-ext.mjs", "death-cult.mjs", ...CATALOG_WATCH_FILES], async () => {
+  registerSeeder("armor-mods+weapon-mods", ["armor-mods-library.mjs", "weapon-mods-library.mjs", "aeldari-gear-ext.mjs", "death-cult.mjs", "mechanicum-arsenal.mjs", ...CATALOG_WATCH_FILES], async () => {
     const { ARMOR_MODS_LIBRARY } = await import("../../constants/armor-mods-library.mjs");
     const { WEAPON_MODS_LIBRARY } = await import("../../constants/weapon-mods-library.mjs");
     if (!game.user.isGM) return;

@@ -128,14 +128,14 @@ html .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prin
 html .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .whc-term-bar .whc-term-pill {
   border: 3px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 3px 5px stretch !important;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 3px 5px stretch !important;
   background: transparent !important;
   padding: 1px 7px !important;
   font-family: var(--cs-f-num) !important;
 }
 html .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .whc-term-bar .whc-mode-switch {
   border: 3px solid transparent !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 fill / 3px 5px stretch !important;
+  border-image: var(--cs-well-slot-url, url("../../assets/rogue-trader/sheet/cs-well-slot.webp")) 26 32 26 32 fill / 3px 5px stretch !important;
   background: transparent !important;
   padding: 0 2px !important;
 }
@@ -205,7 +205,7 @@ html body .application.wh-cog.wh-cog:is(.vehicle, .star-system, .horde, .daemon,
   padding: 3px 26px 3px 10px !important;
   border: 1px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 / 4px 6px stretch !important;
+  border-image: var(--cs-well-slot-url, url("../../assets/rogue-trader/sheet/cs-well-slot.webp")) 26 32 26 32 / 4px 6px stretch !important;
   background-color: var(--cs-bg-0) !important;
   background-image:
     var(--cs-chevron-url),
@@ -245,7 +245,7 @@ html body .application.wh-cog.wh-cog:is(.vehicle, .star-system, .horde, .daemon,
   border-radius: 0 !important;
   outline: none !important;
   box-shadow: none !important;
-  background: url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp") center / contain no-repeat !important;
+  background: var(--cs-bonus-boss-url, url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp")) center / contain no-repeat !important;
   cursor: pointer;
   vertical-align: middle;
   transition: filter 0.14s ease, transform 0.1s ease;
@@ -453,7 +453,7 @@ html .application.wh-cog:is(.vehicle, .star-system) .shx-mini,
 html .application.wh-cog.star-system .ssx-kpis > span {
   border: 5px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 5px 7px stretch !important;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 5px 7px stretch !important;
   background: transparent !important;
   box-shadow: none !important;
   filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.72));
@@ -470,7 +470,7 @@ html .application.wh-cog.vehicle .vhx-crit input {
 html .application.wh-cog.vehicle .shx-segs {
   padding: 2px 4px !important;
   border: 3px solid transparent !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-bar-track.webp") 18 28 18 28 fill / 3px 5px stretch !important;
+  border-image: var(--cs-bar-track-url, url("../../assets/rogue-trader/sheet/cs-bar-track.webp")) 18 28 18 28 fill / 3px 5px stretch !important;
   background: transparent !important;
 }
 
@@ -528,7 +528,7 @@ html .application.wh-cog:is(.vehicle, .star-system) .shx-ph {
   border: 4px solid transparent !important;
   border-left-width: 12px !important;
   border-right-width: 12px !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 12px stretch !important;
+  border-image: var(--cs-sec-bar-url, url("../../assets/rogue-trader/sheet/cs-sec-bar.webp")) 15 62 15 62 fill / 4px 12px stretch !important;
   background: transparent !important;
   font-family: var(--cs-f-title) !important;
   font-size: calc(13px + var(--wfz, 0px)) !important;
@@ -658,7 +658,7 @@ html .application.wh-cog.vehicle .vhx-mag,
 html .application.wh-cog.vehicle .vhx-hitgrid > div {
   border: 4px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 6px stretch !important;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 4px 6px stretch !important;
   background: color-mix(in srgb, var(--cs-bg-0) 76%, transparent) !important;
   color: var(--cs-ink) !important;
   font-family: var(--cs-f-ui) !important;
@@ -747,7 +747,7 @@ html .application.wh-cog.star-system .ss-zone-title {
 html .application.wh-cog.star-system :is(.ssx-feature, .ssx-resc, .ssx-counts span, .ss-res-pill) {
   border: 4px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 6px stretch !important;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 4px 6px stretch !important;
   background: color-mix(in srgb, var(--cs-bg-0) 72%, transparent) !important;
   color: var(--cs-ink) !important;
   font-family: var(--cs-f-ui) !important;
@@ -768,7 +768,7 @@ html .application.wh-cog.star-system .ssx-resbar {
 }
 html .application.wh-cog.star-system .ss-body-dossier {
   border: 4px solid transparent !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 fill / 4px 6px stretch !important;
+  border-image: var(--cs-well-slot-url, url("../../assets/rogue-trader/sheet/cs-well-slot.webp")) 26 32 26 32 fill / 4px 6px stretch !important;
   background: var(--cs-well) !important;
   font-family: var(--cs-f-body) !important;
   color: var(--cs-ink) !important;
@@ -845,7 +845,7 @@ html .application.wh-cog.horde .hx-sub input {
 html .application.wh-cog.horde .hx-state {
   border: 4px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 6px stretch !important;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 4px 6px stretch !important;
   background: transparent !important;
   font-family: var(--cs-f-title) !important;
   letter-spacing: 0.08em !important;
@@ -944,7 +944,7 @@ html .application.wh-cog.horde .hx-state-broken .hx-mag-pct { color: var(--wh-fa
 html .application.wh-cog.horde :is(.hx-chip, .hx-move span) {
   border: 3px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 3px 5px stretch !important;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 3px 5px stretch !important;
   background: color-mix(in srgb, var(--cs-bg-0) 76%, transparent) !important;
   font-family: var(--cs-f-ui) !important;
   color: var(--cs-ink) !important;
@@ -963,7 +963,7 @@ html .application.wh-cog.horde .hx-empty {
 html .application.wh-cog.horde :is(.hx-tile-in input, .hx-def-grid input) {
   border: 1px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 fill / 4px 6px stretch !important;
+  border-image: var(--cs-well-slot-url, url("../../assets/rogue-trader/sheet/cs-well-slot.webp")) 26 32 26 32 fill / 4px 6px stretch !important;
   padding: 4px 10px !important;
   line-height: 1.25 !important;
   box-sizing: border-box !important;
@@ -1006,7 +1006,7 @@ html .application.wh-cog.horde .hx-tile {
   padding-bottom: 0 !important;
   border: 4px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 6px stretch !important;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 4px 6px stretch !important;
   background: transparent !important;
   box-shadow: none !important;
   filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.72));
@@ -1063,7 +1063,7 @@ html .application.wh-cog.horde .hx-panel-h {
   border: 4px solid transparent !important;
   border-left-width: 12px !important;
   border-right-width: 12px !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 12px stretch !important;
+  border-image: var(--cs-sec-bar-url, url("../../assets/rogue-trader/sheet/cs-sec-bar.webp")) 15 62 15 62 fill / 4px 12px stretch !important;
   background: transparent !important;
   font-family: var(--cs-f-title) !important;
   color: var(--cs-ink-hi) !important;
@@ -1186,7 +1186,7 @@ html .application.wh-cog:is(.daemon, .demon-prince) :is(.panel-title, .dp-panel-
   border: 4px solid transparent !important;
   border-left-width: 14px !important;
   border-right-width: 14px !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 14px stretch !important;
+  border-image: var(--cs-sec-bar-url, url("../../assets/rogue-trader/sheet/cs-sec-bar.webp")) 15 62 15 62 fill / 4px 14px stretch !important;
   background: transparent !important;
   font-family: var(--cs-f-title) !important;
   color: var(--cs-ink-hi) !important;
@@ -1231,7 +1231,7 @@ html .application.wh-cog.daemon .daemon-lore-tab > .stat-panel + .stat-panel {
 html .application.wh-cog.daemon .daemon-ref {
   border: 5px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 5px 7px stretch !important;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 5px 7px stretch !important;
   background: color-mix(in srgb, var(--cs-bg-1) 74%, transparent) !important;
   color: var(--cs-ink) !important;
   font-family: var(--cs-f-body) !important;
@@ -1246,7 +1246,7 @@ html .application.wh-cog.daemon .daemon-gift-del {
   height: 22px !important;
   border: none !important;
   border-image: none !important;
-  background: url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp") center / contain no-repeat !important;
+  background: var(--cs-bonus-boss-url, url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp")) center / contain no-repeat !important;
   color: var(--wh-fail, #ff9a92) !important;
 }
 html .application.wh-cog.daemon .daemon-gift-del:hover {
@@ -1267,7 +1267,7 @@ html .application.wh-cog.demon-prince .dp-note-small { color: var(--cs-muted) !i
 html .application.wh-cog.demon-prince .dp-ref {
   border: 5px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 5px 7px stretch !important;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 5px 7px stretch !important;
   background: color-mix(in srgb, var(--cs-bg-1) 74%, transparent) !important;
 }
 html .application.wh-cog.demon-prince .dp-ref b { color: var(--cs-ink-hi) !important; font-family: var(--cs-f-ui) !important; }
@@ -1298,7 +1298,7 @@ html .application.wh-cog.demon-prince .dp-gift:is(:hover, :focus-within) .dp-gif
 html .application.wh-cog.demon-prince .dp-gift-owned {
   border: 4px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 6px stretch !important;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 4px 6px stretch !important;
   background: color-mix(in srgb, var(--gc, var(--cs-acc)) 14%, var(--cs-bg-0)) !important;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.72) !important;
 }
@@ -1485,7 +1485,7 @@ html .application.wh-cog.demon-prince .dp-ascend-btn {
 .whx-bar.whx-ship.whx-veh .whs-stats span {
   border: 3px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 3px 5px stretch !important;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 3px 5px stretch !important;
   background: transparent !important;
   padding: 2px 3px !important;
 }
@@ -1536,7 +1536,7 @@ html .application.wh-cog.demon-prince .dp-ascend-btn {
 }
 .whx-bar.whx-ship.whx-veh .whv-mag {
   border: 4px solid transparent !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 5px stretch !important;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 4px 5px stretch !important;
   background: transparent !important;
   color: var(--rt-rim-hi) !important;
 }
@@ -1564,7 +1564,7 @@ html .application.wh-cog.demon-prince .dp-ascend-btn {
   border: 4px solid transparent !important;
   border-left-width: 12px !important;
   border-right-width: 12px !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 12px stretch !important;
+  border-image: var(--cs-sec-bar-url, url("../../assets/rogue-trader/sheet/cs-sec-bar.webp")) 15 62 15 62 fill / 4px 12px stretch !important;
   background: transparent !important;
   font-family: var(--cs-f-title) !important;
   color: var(--rt-title) !important;

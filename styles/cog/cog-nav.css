@@ -162,11 +162,11 @@ html.wh-theme-haemonculi #wh-scene-dock {
 }
 html.wh-theme-harlequin #wh-scene-dock {
   --sd-med-l: 8.84%;  --sd-med-t: 26.34%; --sd-med-w: 27.32%; --sd-med-h: 55.73%;
-  --sd-head-l: 39.0%; --sd-head-t: 31.0%; --sd-head-w: 40.0%; --sd-head-h: 24.4%;
-  --sd-aus-l: 37.2%;  --sd-aus-t: 61.6%;  --sd-aus-w: 35.0%;  --sd-aus-h: 7.4%;
-  --sd-gear-l: 74.2%; --sd-gear-t: 65.3%;
+  --sd-head-l: 40.0%; --sd-head-t: 30.2%; --sd-head-w: 39.0%; --sd-head-h: 25.0%;
+  --sd-aus-l: 39.2%;  --sd-aus-t: 62.6%;  --sd-aus-w: 31.4%;  --sd-aus-h: 8.2%;
+  --sd-gear-l: 71.0%; --sd-gear-t: 66.6%;
   --sd-hide-l: 79.4%; --sd-hide-t: 24.4%;
-  --sd-foot-l: 36.2%; --sd-foot-t: 73.0%; --sd-foot-w: 31.8%; --sd-tech-w: 41.0%;
+  --sd-foot-l: 36.6%; --sd-foot-t: 77.5%; --sd-foot-w: 32.0%; --sd-tech-w: 39.2%;
 }
 
 .wh-sd-card {
@@ -1082,7 +1082,7 @@ html:is(.wh-theme-chaos, .wh-theme-drukhari, .wh-theme-haemonculi) .wh-sd-popove
   width: 22px;
   height: 22px;
   cursor: pointer;
-  background: url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp") center / contain no-repeat;
+  background: var(--cs-bonus-boss-url, url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp")) center / contain no-repeat;
   filter: var(--cs-tab-flt, none);
   color: var(--sd-rim-hi);
   display: inline-grid;
@@ -1104,7 +1104,7 @@ html:is(.wh-theme-chaos, .wh-theme-drukhari, .wh-theme-haemonculi) .wh-sd-popove
   border: 4px solid transparent;
   border-left-width: 12px;
   border-right-width: 12px;
-  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 12px stretch;
+  border-image: var(--cs-sec-bar-url, url("../../assets/rogue-trader/sheet/cs-sec-bar.webp")) 15 62 15 62 fill / 4px 12px stretch;
 }
 .wh-sd-pop-t {
   display: inline-flex;
@@ -1118,7 +1118,7 @@ html:is(.wh-theme-chaos, .wh-theme-drukhari, .wh-theme-haemonculi) .wh-sd-popove
 .wh-sd-pop-t i { color: var(--sd-rim-hi); }
 .wh-sd-pop-x {
   width: 22px; height: 22px; cursor: pointer;
-  background: url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp") center / contain no-repeat;
+  background: var(--cs-bonus-boss-url, url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp")) center / contain no-repeat;
   filter: var(--cs-tab-flt, none);
   color: var(--sd-bone); display: inline-grid; place-items: center; font-size: 10px;
   transition: filter 0.14s ease, color 0.14s ease;
@@ -1219,7 +1219,7 @@ html:is(.wh-theme-chaos, .wh-theme-drukhari, .wh-theme-haemonculi) .wh-sd-popove
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
   padding: 4px 8px;
   border: 1px solid transparent;
-  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 3px 5px stretch;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 3px 5px stretch;
   font: 600 10px/1.2 var(--cs-f-num, var(--wf-data, "WH Jura", sans-serif));
   font-variant-numeric: tabular-nums;
   color: var(--sd-muted);

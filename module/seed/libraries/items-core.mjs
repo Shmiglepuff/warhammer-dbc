@@ -106,7 +106,7 @@ export function registerCoreItemSeeders() {
   // ─── Автозаполнение библиотеки Снаряжения ───────────────────────────────────
   // При первом запуске наполняет компендиум "gear" из GEAR_LIBRARY и раскладывает
   // по папкам категорий (или по явному d.folder). Неразрушающе (по имени).
-  registerSeeder("gear", ["gear-library.mjs", "imperial-arsenal.mjs", "aeldari-gear-ext.mjs", "aeldari-gear-full.mjs", "drukhari-gear.mjs", "toad-extra.mjs", "death-cult.mjs", ...CATALOG_WATCH_FILES], async () => {
+  registerSeeder("gear", ["gear-library.mjs", "imperial-arsenal.mjs", "aeldari-gear-ext.mjs", "aeldari-gear-full.mjs", "drukhari-gear.mjs", "toad-extra.mjs", "death-cult.mjs", "mechanicum-arsenal.mjs", ...CATALOG_WATCH_FILES], async () => {
     const { GEAR_LIBRARY } = await import("../../constants/gear-library.mjs");
     if (!game.user.isGM) return;
 
@@ -197,7 +197,7 @@ export function registerCoreItemSeeders() {
   // ─── Автозаполнение библиотеки Инструментов ─────────────────────────────────
   // При первом запуске наполняет компендиум "tools" из TOOLS_LIBRARY и раскладывает
   // по папкам категорий (по system.toolCategory). Неразрушающе (по имени).
-  registerSeeder("tools", ["tools-library.mjs", ...CATALOG_WATCH_FILES], async () => {
+  registerSeeder("tools", ["tools-library.mjs", "mechanicum-arsenal.mjs", ...CATALOG_WATCH_FILES], async () => {
     const { TOOLS_LIBRARY } = await import("../../constants/tools-library.mjs");
     if (!game.user.isGM) return;
 
@@ -303,7 +303,7 @@ export function registerCoreItemSeeders() {
 
   // ─── Автозаполнение библиотеки Черт (трейтов) ───────────────────────────────
   // Плоский пак для базовых черт; неразрушающе добавляет недостающие по имени.
-  registerSeeder("traits", ["traits-library.mjs", "toad-extra.mjs", "death-cult.mjs", ...CATALOG_WATCH_FILES], async () => {
+  registerSeeder("traits", ["traits-library.mjs", "toad-extra.mjs", "death-cult.mjs", "mechanicum-arsenal.mjs", ...CATALOG_WATCH_FILES], async () => {
     const { TRAIT_LIBRARY } = await import("../../constants/traits-library.mjs");
     if (!game.user.isGM) return;
 

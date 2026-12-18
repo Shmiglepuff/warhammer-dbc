@@ -28,6 +28,7 @@ import { AELDARI_FULL_GEAR } from "./aeldari-gear-full.mjs";
 import { TOAD_GEAR } from "./toad-extra.mjs";
 import { IMPERIAL_GEAR } from "./imperial-arsenal.mjs";
 import { DEATH_CULT_GEAR } from "./death-cult.mjs";
+import { MECHANICUM_GEAR } from "./mechanicum-arsenal.mjs";
 import { applyCatalogOverlay } from "./catalog/apply-catalog.mjs";
 const IMG = "icons/svg/item-bag.svg";
 const FX0 = {
@@ -1110,6 +1111,6 @@ const _GEAR_LIBRARY = [
   return item;
 }));
 
-_GEAR_LIBRARY.push(...DEATH_CULT_GEAR);
+_GEAR_LIBRARY.push(...DEATH_CULT_GEAR, ...MECHANICUM_GEAR);
 
 export const GEAR_LIBRARY = applyCatalogOverlay(_GEAR_LIBRARY, { pack: "gear" });

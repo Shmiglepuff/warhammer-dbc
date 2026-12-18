@@ -11,6 +11,7 @@
 
 import { AELDARI_BOOK_WEAPONS } from "./aeldari-vehicles-book.mjs";
 import { HR_DAEMON_SHELL_WEAPONS } from "./houserule-daemon-shells.mjs";
+import { MECHANICUM_VEHICLE_WEAPONS } from "./mechanicum-arsenal.mjs";
 import { applyCatalogOverlay } from "./catalog/apply-catalog.mjs";
 
 const IMG = "systems/warhammer-dbc/assets/actor-icons/vehicle.svg";
@@ -634,5 +635,6 @@ export const VEHICLE_WEAPONS = [
         }
       };
     }),
-  ...HR_DAEMON_SHELL_WEAPONS
+  ...HR_DAEMON_SHELL_WEAPONS,
+  ...MECHANICUM_VEHICLE_WEAPONS
 ];

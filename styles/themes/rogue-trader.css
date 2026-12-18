@@ -470,8 +470,8 @@ html.wh-theme-harlequin {
   --rt-ship-chassis-url: url("../../assets/rogue-trader/ui/rt-ship-chassis-harlequin.webp");
   --rt-finial-url: url("../../assets/rogue-trader/ui/rt-wing-finial-harlequin.webp");
   --rt-chat-panel-url: url("../../assets/rogue-trader/ui/rt-chat-panel-harlequin.webp");
-  --rt-chat-panel-slice: 82;
-  --rt-chat-panel-biw: 13px;
+  --rt-chat-panel-slice: 76;
+  --rt-chat-panel-biw: 14px;
   --rt-chat-dial-url: url("../../assets/rogue-trader/ui/rt-chat-dial-harlequin.webp");
   --rt-chat-auspex-url: url("../../assets/rogue-trader/ui/rt-chat-auspex-well-harlequin.webp");
   --rt-chat-btn-url: url("../../assets/rogue-trader/ui/rt-chat-btn-harlequin.webp");

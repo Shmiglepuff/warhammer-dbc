@@ -316,7 +316,7 @@ html .application.wh-cog.wh-holo.ship > .whc-term-bar {
 html .application.wh-cog.wh-holo.ship > .whc-term-bar .whc-term-pill {
   border: 3px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 6px stretch !important;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 4px 6px stretch !important;
   background: transparent !important;
   padding: 1px 7px !important;
   height: auto !important;
@@ -325,7 +325,7 @@ html .application.wh-cog.wh-holo.ship > .whc-term-bar .whc-term-pill {
 }
 html .application.wh-cog.wh-holo.ship > .whc-term-bar .whc-mode-switch {
   border: 3px solid transparent !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 fill / 3px 5px stretch !important;
+  border-image: var(--cs-well-slot-url, url("../../assets/rogue-trader/sheet/cs-well-slot.webp")) 26 32 26 32 fill / 3px 5px stretch !important;
   background: transparent !important;
   padding: 0 2px !important;
 }
@@ -511,7 +511,7 @@ html .application.wh-cog.wh-holo.ship .shx-vs {
   padding: 0 11px !important;
   border: 1px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 5px 6px stretch !important;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 5px 6px stretch !important;
   background: transparent !important;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.72) !important;
   transition: filter 0.14s ease;
@@ -542,7 +542,7 @@ html .application.wh-cog.wh-holo.ship .shx-mini {
   gap: 0 !important;
   border: 1px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 5px 6px stretch !important;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 5px 6px stretch !important;
   background: transparent !important;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.72) !important;
 }
@@ -580,7 +580,7 @@ html .application.wh-cog.wh-holo.ship .shx-alert {
   padding: 2px 10px !important;
   border: 3px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 6px stretch !important;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 4px 6px stretch !important;
   background: transparent !important;
   font-family: var(--cs-f-ui) !important;
   letter-spacing: 0.08em !important;
@@ -695,7 +695,7 @@ html .application.wh-cog.wh-holo.ship .shx :is(.shx-ph, .shx-cgh, .yd-gh) {
   border-left-width: 14px !important;
   border-right-width: 14px !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 14px stretch !important;
+  border-image: var(--cs-sec-bar-url, url("../../assets/rogue-trader/sheet/cs-sec-bar.webp")) 15 62 15 62 fill / 4px 14px stretch !important;
   background: transparent !important;
   box-shadow: none !important;
   filter: var(--cs-sec-flt) drop-shadow(0 2px 5px rgba(0, 0, 0, 0.8));
@@ -742,7 +742,7 @@ html .application.wh-cog.wh-holo.ship .shx :is(.shx-meter, .shx-bar, .shx-dpgaug
   padding: 1px 4px !important;
   border: 3px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-bar-track.webp") 22 48 22 48 fill / 3px 8px stretch !important;
+  border-image: var(--cs-bar-track-url, url("../../assets/rogue-trader/sheet/cs-bar-track.webp")) 22 48 22 48 fill / 3px 8px stretch !important;
   background: transparent !important;
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.72) !important;
   overflow: hidden;
@@ -793,7 +793,7 @@ html .application.wh-cog.wh-holo.ship .window-content :where(
 ):where(:not(.shx-name, .ship-officer-title)) {
   border: 1px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 fill / 4px 6px stretch !important;
+  border-image: var(--cs-well-slot-url, url("../../assets/rogue-trader/sheet/cs-well-slot.webp")) 26 32 26 32 fill / 4px 6px stretch !important;
   background: transparent !important;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.65) !important;
   color: var(--cs-ink-hi) !important;
@@ -838,7 +838,7 @@ html .application.wh-cog.wh-holo.ship .window-content .shx select {
   box-sizing: border-box !important;
   border: 1px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 / 4px 6px stretch !important;
+  border-image: var(--cs-well-slot-url, url("../../assets/rogue-trader/sheet/cs-well-slot.webp")) 26 32 26 32 / 4px 6px stretch !important;
   height: 28px !important;
   min-height: 28px !important;
   line-height: 26px !important;
@@ -869,7 +869,7 @@ html .application.wh-cog.wh-holo.ship .window-content input[type="checkbox"] {
   border-radius: 0 !important;
   outline: none !important;
   box-shadow: none !important;
-  background: url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp") center / contain no-repeat !important;
+  background: var(--cs-bonus-boss-url, url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp")) center / contain no-repeat !important;
   cursor: pointer;
   vertical-align: middle;
   transition: filter 0.14s ease, transform 0.1s ease;
@@ -1012,7 +1012,7 @@ html .application.wh-cog.wh-holo.ship .shx :is(
 ) {
   border: 1px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 6px stretch !important;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 4px 6px stretch !important;
   background: transparent !important;
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.58) !important;
 }
@@ -1134,7 +1134,7 @@ html .application.wh-cog.wh-holo.ship .shx .sheet-body > .tab {
 /* Гололит тактической схемы — готическая камера cs-bioscan-bg.webp + фракционный радар */
 html .application.wh-cog.wh-holo.ship .shx-schem {
   border: 6px solid transparent;
-  border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 fill / 6px 8px stretch;
+  border-image: var(--cs-well-slot-url, url("../../assets/rogue-trader/sheet/cs-well-slot.webp")) 26 32 26 32 fill / 6px 8px stretch;
   background:
     radial-gradient(ellipse at 50% 45%, color-mix(in srgb, var(--shx-rad) 12%, transparent), rgba(3, 5, 8, 0.9) 75%),
     url("../../assets/rogue-trader/sheet/cs-bioscan-bg.webp") center / cover no-repeat;
@@ -1161,7 +1161,7 @@ html .application.wh-cog.wh-holo.ship .shx .shx-arc {
   min-width: 52px !important;
   padding: 3px 8px !important;
   border: 3px solid transparent !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 6px stretch !important;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 4px 6px stretch !important;
   background: transparent !important;
   color: var(--cs-muted) !important;
   filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.9));
@@ -1350,7 +1350,7 @@ html .application.wh-cog.wh-holo.ship .window-content .shx label.shx-vs-toggle.o
 html .application.wh-cog.wh-holo.ship .shx .nlv-terror {
   display: inline-flex; align-items: center; gap: 8px; padding: 5px 11px;
   border: 1px solid transparent;
-  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 6px stretch;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 4px 6px stretch;
 }
 html .application.wh-cog.wh-holo.ship .shx .nlv-pips i.on {
   background: var(--bad) !important;
@@ -1441,7 +1441,7 @@ html .application.wh-cog.wh-holo.ship .yd-slots { padding: 6px 8px !important; }
 html .application.wh-cog.wh-holo.ship .yd-slot {
   border: 3px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 6px stretch !important;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 4px 6px stretch !important;
   background: transparent !important;
   padding: 5px 8px !important;
   transition: filter 0.12s ease;
@@ -1468,7 +1468,7 @@ html .application.wh-cog.wh-holo.ship .yd-n {
   flex: 0 0 22px !important;
   border-radius: 0 !important;
   border: none !important;
-  background: url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp") center / contain no-repeat !important;
+  background: var(--cs-bonus-boss-url, url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp")) center / contain no-repeat !important;
   color: var(--cs-ink-hi) !important;
   font-family: var(--cs-f-num) !important;
   text-shadow: 0 1px 2px #000;
@@ -1549,7 +1549,7 @@ html .application.wh-cog.wh-holo.ship .window-content .shx .yd-arcpick button.on
 }
 html .application.wh-cog.wh-holo.ship .yd-cand {
   border: 3px solid transparent !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 6px stretch !important;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 4px 6px stretch !important;
   background: transparent !important;
 }
 html .application.wh-cog.wh-holo.ship .yd-cand-n b { color: var(--cs-ink-hi) !important; }
@@ -1717,7 +1717,7 @@ html .application.wh-cog.wh-holo.ship .shx :is(.shx-apo-vrow, .shx-apo-oprow, .s
 }
 html .application.wh-cog.wh-holo.ship .shx .shx-apo-cargo-bar {
   border: 4px solid transparent !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 5px 7px stretch !important;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 5px 7px stretch !important;
   background: transparent !important;
   color: var(--cs-ink-hi) !important;
 }
@@ -1908,7 +1908,7 @@ html body .application .sfd-pick b {
 html body .application .sfd-total {
   border: 5px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 5px 7px stretch !important;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 5px 7px stretch !important;
   background: transparent !important;
   padding: 7px 12px !important;
 }

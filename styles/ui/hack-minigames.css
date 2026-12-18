@@ -1229,7 +1229,7 @@
   border: 4px solid transparent;
   border-left-width: 12px;
   border-right-width: 12px;
-  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 12px stretch;
+  border-image: var(--cs-sec-bar-url, url("../../assets/rogue-trader/sheet/cs-sec-bar.webp")) 15 62 15 62 fill / 4px 12px stretch;
   filter: var(--cs-sec-flt, none);
 }
 .hk-sec-head h3 {

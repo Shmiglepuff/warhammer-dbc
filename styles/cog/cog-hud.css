@@ -1294,13 +1294,13 @@ html.wh-theme-haemonculi .whx-port-name { top: 53.8%; }
 
 /* Точная посадка элементов HUD на скульптурное шасси Арлекинов (1600×480) */
 html.wh-theme-harlequin .whx-wing {
-  top: 26.8%;
-  width: 22.0%;
-  height: 35.6%;
-  padding: 2px 5px;
+  top: 32.8%;
+  width: 20.2%;
+  height: 31.4%;
+  padding: 3px 5px;
 }
-html.wh-theme-harlequin .whx-wing.is-left  { left: 8.6%; }
-html.wh-theme-harlequin .whx-wing.is-right { left: 69.4%; }
+html.wh-theme-harlequin .whx-wing.is-left  { left: 10.1%; }
+html.wh-theme-harlequin .whx-wing.is-right { left: 69.6%; }
 html.wh-theme-harlequin .whx-w-defs { gap: 2px; }
 html.wh-theme-harlequin .whx-row-btn,
 html.wh-theme-harlequin .whx-stance,
@@ -1312,16 +1312,18 @@ html.wh-theme-harlequin .whx-slot,
 html.wh-theme-harlequin .whx-unarmed a,
 html.wh-theme-harlequin .whx-rack-gear { width: 20px; height: 20px; flex-basis: 20px; }
 html.wh-theme-harlequin .whx-slot img.whx-art-ico { width: 16px; height: 16px; }
-html.wh-theme-harlequin .whx-socket { top: 32.6%; width: 6.6%; height: 21.8%; }
-html.wh-theme-harlequin .whx-socket.is-main { left: 31.8%; }
-html.wh-theme-harlequin .whx-socket.is-off  { left: 61.6%; }
-html.wh-theme-harlequin .whx-sock-top { top: -15px; }
-html.wh-theme-harlequin .whx-sock-bot { bottom: -16px; }
-html.wh-theme-harlequin .whx-pedestal { left: 41.0%; top: 68.8%; width: 18.0%; height: 9.6%; }
+html.wh-theme-harlequin .whx-orb-port { left: 43.72%; top: 26.2%; width: 12.45%; height: 41.5%; }
+html.wh-theme-harlequin .whx-socket { top: 36.8%; width: 7.0%; height: 23.3%; }
+html.wh-theme-harlequin .whx-socket.is-main { left: 32.85%; }
+html.wh-theme-harlequin .whx-socket.is-off  { left: 60.05%; }
+html.wh-theme-harlequin .whx-sock-top { top: -13px; }
+html.wh-theme-harlequin .whx-sock-bot { bottom: -13px; }
+html.wh-theme-harlequin .whx-pedestal { left: 40.8%; top: 69.5%; width: 18.4%; height: 10.4%; }
+html.wh-theme-harlequin .whx-ped-side { gap: 1px; }
 html.wh-theme-harlequin .whx-ped-side small { font-size: 8.5px; }
 html.wh-theme-harlequin .whx-ped-side b { font-size: 13.5px; }
-html.wh-theme-harlequin .whx-fate-arc { top: 63.4%; }
-html.wh-theme-harlequin .whx-port-name { top: 55.6%; }
+html.wh-theme-harlequin .whx-fate-arc { top: 64.4%; }
+html.wh-theme-harlequin .whx-port-name { top: 57.6%; }
 
 /* Точная посадка элементов HUD на скульптурное шасси Друкхари (1600×480) */
 html.wh-theme-drukhari .whx-wing {

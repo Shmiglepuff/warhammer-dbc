@@ -127,7 +127,7 @@ export function registerNightlordsAndImplantSeeders() {
   // ─── Библиотека Имплантов: вложенная структура (Адептус Механикус → …) ──────
   // Всё, что связано с Механикус/Механикум/Скитариями/мехадендритами — в одной
   // родительской папке с подпапками. Старые плоские папки мигрируются и удаляются.
-  registerSeeder("implants", ["implants.mjs", "necro-implants.mjs", "nightlords-data.mjs", "drukhari-bio.mjs", ...CATALOG_WATCH_FILES], async () => {
+  registerSeeder("implants", ["implants.mjs", "necro-implants.mjs", "nightlords-data.mjs", "drukhari-bio.mjs", "mechanicum-arsenal.mjs", ...CATALOG_WATCH_FILES], async () => {
     const { IMPLANT_LIBRARY } = await import("../../constants/implants.mjs");
     if (!game.user.isGM) return;
     const pack = game.packs.get("warhammer-dbc.implants");

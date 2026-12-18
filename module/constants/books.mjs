@@ -11,6 +11,7 @@ export const BOOKS = {
   "aeldari-tech":     "Книга Аэльдари: Техника",
   toad:               "Жабья Книга Псайкеров",
   machines:           "DoomBC Machines",
+  mechanicum:         "Механикум и Сервиторы",
   deathcult:          "Ассасин и Культ Смерти",
   houserules:         "Хоумрулы"
 };
@@ -18,7 +19,7 @@ export const BOOKS = {
 export const BOOK_ORDER = [
   "core", "throne", "noctis", "void",
   "aeldari", "aeldari-branches", "aeldari-tech",
-  "toad", "machines", "deathcult", "houserules"
+  "toad", "machines", "mechanicum", "deathcult", "houserules"
 ];
 
 export const BOOK_KEY_ALIASES = {
@@ -35,6 +36,13 @@ export const BOOK_KEY_ALIASES = {
   toad:               "toad",
   "toad-psyker":      "toad",
   machines:           "machines",
+  mechanicum:         "mechanicum",
+  mechanicus:         "mechanicum",
+  servitors:          "mechanicum",
+  "механикум":        "mechanicum",
+  "механикум и сервиторы": "mechanicum",
+  "арсенал механикум": "mechanicum",
+  "сервиторы":        "mechanicum",
   deathcult:          "deathcult",
   "death-cult":       "deathcult",
   assassin:           "deathcult",

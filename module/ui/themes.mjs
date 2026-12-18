@@ -39,12 +39,30 @@ const currentAccent = () => { try { return game.settings.get(NS, "uiAccent"); } 
 export const TEXT_SIZES = { 0: "Как было", 1: "Крупнее", 2: "Крупно" };
 const currentTextSize = () => { try { return game.settings.get(NS, "uiTextSize"); } catch (e) { return early("uiTextSize", "1"); } };
 
+function syncBioscanThemeAssets(themeId) {
+  const doc = globalThis.document;
+  if (!doc) return;
+  const hq = themeId === "harlequin" ? "-harlequin" : "";
+  const swap = (sel, base) => {
+    for (const img of doc.querySelectorAll(sel)) {
+      const cur = img.getAttribute("href") || "";
+      const next = cur.replace(new RegExp(`${base}(?:-harlequin)?\\.webp$`), `${base}${hq}.webp`);
+      if (next && next !== cur) img.setAttribute("href", next);
+    }
+  };
+  swap(".bs-svg .bs-chamber-frame", "cs-bioscan-frame");
+  swap(".bs-svg .bs-pl-img", "cs-codex-kpi");
+  swap(".bs-svg .bs-mark-img", "cs-bonus-boss");
+}
+
 export function applyTheme(theme = currentTheme(), accent = currentAccent(), size = currentTextSize()) {
   const el = globalThis.document?.documentElement;
   if (!el) return;
+  const resolvedTheme = THEMES[theme] ? theme : "imperium";
   for (const c of [...el.classList]) if (/^wh-(theme|accent|fz)-/.test(c)) el.classList.remove(c);
-  el.classList.add(`wh-theme-${THEMES[theme] ? theme : "imperium"}`, `wh-accent-${ACCENTS[accent] ? accent : "khorne"}`,
+  el.classList.add(`wh-theme-${resolvedTheme}`, `wh-accent-${ACCENTS[accent] ? accent : "khorne"}`,
     `wh-fz-${TEXT_SIZES[size] ? size : "1"}`);
+  syncBioscanThemeAssets(resolvedTheme);
   decoratePause();
 }
 if (globalThis.document) {

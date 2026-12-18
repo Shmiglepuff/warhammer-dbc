@@ -624,6 +624,10 @@ html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-h
   background: rgba(0, 0, 0, 0.65);
   gap: 2px;
 }
+/* Режимы CRT-подсветки (Люминофор / Логис / Контраст / палитра) — только для темы «Империум · Когитатор» */
+html:not(.wh-theme-imperium) .whc-mode-switch {
+  display: none !important;
+}
 .whc-mode-btn {
   height: 18px;
   min-height: 0;
@@ -2077,6 +2081,7 @@ html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-h
 .wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes tr.apt-general-row td {
   display: block;
   width: 100%;
+  box-sizing: border-box;
   height: auto !important;
   padding: 3px 7px !important;
 }

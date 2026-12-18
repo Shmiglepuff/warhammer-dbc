@@ -6,6 +6,7 @@
 // ════════════════════════════════════════════════════════════════════════
 
 import { AEL_AMODS_EXT } from "./aeldari-gear-ext.mjs";
+import { MECHANICUM_ARMOR_MODS } from "./mechanicum-arsenal.mjs";
 import { applyCatalogOverlay } from "./catalog/apply-catalog.mjs";
 
 const IMG = "icons/svg/upgrade.svg";
@@ -198,5 +199,7 @@ for (const x of AEL_AMODS_EXT) {
     book: x.book || "aeldari", desc: x.desc, effects: eff
   }));
 }
+
+_ARMOR_MODS_LIBRARY.push(...MECHANICUM_ARMOR_MODS);
 
 export const ARMOR_MODS_LIBRARY = applyCatalogOverlay(_ARMOR_MODS_LIBRARY, { pack: "armor-mods", extra: [] });

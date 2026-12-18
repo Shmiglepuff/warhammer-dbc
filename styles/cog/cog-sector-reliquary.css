@@ -980,7 +980,7 @@ body.wh-sector-open :is(#context-menu, .wh-extr-menu) {
   border: 0 solid transparent;
   border-radius: 0;
   background: transparent;
-  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 6px 8px stretch;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 6px 8px stretch;
   box-shadow: none;
 }
 #wh-sector .sx-stats b {
@@ -3333,7 +3333,7 @@ html.wh-anim-off #wh-sector :is(
   border: 0 solid transparent;
   border-radius: 0;
   background: transparent;
-  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 14px stretch;
+  border-image: var(--cs-sec-bar-url, url("../../assets/rogue-trader/sheet/cs-sec-bar.webp")) 15 62 15 62 fill / 4px 14px stretch;
   color: var(--sx-edge-hi);
   letter-spacing: 0.16em;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
@@ -3355,7 +3355,7 @@ html.wh-anim-off #wh-sector :is(
   border: 0 solid transparent;
   border-radius: 0;
   background: transparent;
-  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 6px 8px stretch;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 6px 8px stretch;
   box-shadow: none;
 }
 #wh-sector .ix-kpis b,
@@ -4044,7 +4044,7 @@ html.wh-anim-off #wh-sector :is(
   border: 0 solid transparent;
   border-radius: 0;
   background: transparent;
-  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 14px stretch;
+  border-image: var(--cs-sec-bar-url, url("../../assets/rogue-trader/sheet/cs-sec-bar.webp")) 15 62 15 62 fill / 4px 14px stretch;
   color: var(--sx-edge-hi);
   letter-spacing: 0.16em;
 }

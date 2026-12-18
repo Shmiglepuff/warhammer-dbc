@@ -102,7 +102,7 @@ html .application.wh-cog.wh-holo.character .rel-head {
   min-width: 24px;
   height: 24px;
   padding: 0 4px;
-  background: url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp") center / contain no-repeat;
+  background: var(--cs-bonus-boss-url, url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp")) center / contain no-repeat;
   color: var(--cs-ink-hi);
   font-family: var(--cs-f-num);
   font-size: 11px;
@@ -119,7 +119,7 @@ html .application.wh-cog.wh-holo.character .rel-act-btn {
   height: 27px !important;
   padding: 0 10px !important;
   border: 4px solid transparent !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 6px stretch !important;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 4px 6px stretch !important;
   background: transparent !important;
   color: var(--cs-ink-hi) !important;
   font-family: var(--cs-f-ui) !important;
@@ -341,7 +341,7 @@ html .application.wh-cog.wh-holo.character .rel-act-btn:hover {
   display: inline-grid;
   place-items: center;
   border: none;
-  background: url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp") center / contain no-repeat;
+  background: var(--cs-bonus-boss-url, url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp")) center / contain no-repeat;
   color: var(--cs-ink-hi);
   font-size: 10px;
   cursor: pointer;
@@ -442,7 +442,7 @@ html .application.wh-cog.wh-holo.character .rel-act-btn:hover {
   height: 46px;
   display: grid;
   place-items: center;
-  background: url("../../assets/rogue-trader/sheet/cs-codex-crest.webp") center / contain no-repeat;
+  background: var(--cs-codex-crest-url, url("../../assets/rogue-trader/sheet/cs-codex-crest.webp")) center / contain no-repeat;
   color: var(--cs-rim-hi);
   font-size: 18px;
 }
@@ -1678,7 +1678,7 @@ html .application.wh-rel-graph > .window-content {
   border: 4px solid transparent;
   border-left-width: 11px;
   border-right-width: 11px;
-  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 11px stretch;
+  border-image: var(--cs-sec-bar-url, url("../../assets/rogue-trader/sheet/cs-sec-bar.webp")) 15 62 15 62 fill / 4px 11px stretch;
   filter: var(--cs-sec-flt, none);
 }
 .rg-leg-title {

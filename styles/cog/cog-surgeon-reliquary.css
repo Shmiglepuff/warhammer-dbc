@@ -160,7 +160,7 @@ html .application.wh-cog.wh-holo.wh-surgeon .wh-surg-crest {
   flex: 0 0 38px;
   width: 38px;
   height: 38px;
-  background: url("../../assets/rogue-trader/sheet/cs-codex-crest.webp") center / contain no-repeat;
+  background: var(--cs-codex-crest-url, url("../../assets/rogue-trader/sheet/cs-codex-crest.webp")) center / contain no-repeat;
   filter: drop-shadow(0 3px 7px rgba(0, 0, 0, 0.9));
 }
 html .application.wh-cog.wh-holo.wh-surgeon .wh-surg-crest::after {
@@ -211,7 +211,7 @@ html .application.wh-cog.wh-holo.wh-surgeon .window-content .wh-surg-kpi {
   padding: 2px 10px !important;
   border: 6px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-codex-kpi.webp") 54 60 54 60 fill / 6px 7px stretch !important;
+  border-image: var(--cs-codex-kpi-url, url("../../assets/rogue-trader/sheet/cs-codex-kpi.webp")) 54 60 54 60 fill / 6px 7px stretch !important;
   background: transparent !important;
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.78) !important;
   color: var(--cs-ink-hi) !important;
@@ -341,7 +341,7 @@ html .application.wh-cog.wh-holo.wh-surgeon .wh-surg-fig-bar {
   border: 4px solid transparent;
   border-left-width: 14px;
   border-right-width: 14px;
-  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 14px stretch;
+  border-image: var(--cs-sec-bar-url, url("../../assets/rogue-trader/sheet/cs-sec-bar.webp")) 15 62 15 62 fill / 4px 14px stretch;
   filter: var(--cs-sec-flt, none);
 }
 html .application.wh-cog.wh-holo.wh-surgeon .wh-surg-fig-tag {
@@ -424,7 +424,7 @@ html .application.wh-cog.wh-holo.wh-surgeon .wh-surg-slot-head {
   border: 4px solid transparent !important;
   border-left-width: 13px !important;
   border-right-width: 13px !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 13px stretch !important;
+  border-image: var(--cs-sec-bar-url, url("../../assets/rogue-trader/sheet/cs-sec-bar.webp")) 15 62 15 62 fill / 4px 13px stretch !important;
   filter: var(--cs-sec-flt, none);
   background: transparent !important;
 }
@@ -467,7 +467,7 @@ html .application.wh-cog.wh-holo.wh-surgeon .wh-surg-slot-count {
   place-items: center !important;
   clip-path: none !important;
   border-radius: 0 !important;
-  background: url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp") center / contain no-repeat !important;
+  background: var(--cs-bonus-boss-url, url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp")) center / contain no-repeat !important;
   color: var(--cs-muted) !important;
   font-family: var(--cs-f-num) !important;
   font-size: 10.5px !important;
@@ -592,7 +592,7 @@ html .application.wh-cog.wh-holo.wh-surgeon .window-content :is(.wh-surg-side-bt
   border: none !important;
   border-image: none !important;
   border-radius: 0 !important;
-  background: url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp") center / contain no-repeat !important;
+  background: var(--cs-bonus-boss-url, url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp")) center / contain no-repeat !important;
   box-shadow: none !important;
   color: var(--cs-muted) !important;
   font-family: var(--cs-f-num) !important;
@@ -677,7 +677,7 @@ html .application.wh-cog.wh-holo.wh-surgeon .wh-surg-add-cnt {
   padding: 0 4px;
   display: inline-grid;
   place-items: center;
-  background: url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp") center / contain no-repeat;
+  background: var(--cs-bonus-boss-url, url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp")) center / contain no-repeat;
   font-family: var(--cs-f-num);
   font-size: 9.5px;
   color: var(--cs-rim-hi);
@@ -718,7 +718,7 @@ html .application.wh-cog.wh-holo.wh-surgeon .wh-surg-cat-titlebar {
   border: 4px solid transparent;
   border-left-width: 14px;
   border-right-width: 14px;
-  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 14px stretch;
+  border-image: var(--cs-sec-bar-url, url("../../assets/rogue-trader/sheet/cs-sec-bar.webp")) 15 62 15 62 fill / 4px 14px stretch;
   filter: var(--cs-sec-flt, none);
 }
 html .application.wh-cog.wh-holo.wh-surgeon .wh-surg-cat-heading {
@@ -736,7 +736,7 @@ html .application.wh-cog.wh-holo.wh-surgeon .wh-surg-cat-counter {
   min-width: 24px;
   height: 24px;
   padding: 0 4px;
-  background: url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp") center / contain no-repeat;
+  background: var(--cs-bonus-boss-url, url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp")) center / contain no-repeat;
   font-family: var(--cs-f-num);
   font-size: 10.5px;
   font-weight: 700;
@@ -768,7 +768,7 @@ html .application.wh-cog.wh-holo.wh-surgeon .window-content input.wh-surg-search
   box-sizing: border-box !important;
   border: 1px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 14 20 14 20 fill / 5px 7px stretch !important;
+  border-image: var(--cs-well-slot-url, url("../../assets/rogue-trader/sheet/cs-well-slot.webp")) 14 20 14 20 fill / 5px 7px stretch !important;
   background: transparent !important;
   box-shadow: none !important;
   color: var(--cs-ink-hi) !important;
@@ -787,7 +787,7 @@ html .application.wh-cog.wh-holo.wh-surgeon .window-content .wh-surg-search-clea
   padding: 0 !important;
   border: none !important;
   border-image: none !important;
-  background: url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp") center / contain no-repeat !important;
+  background: var(--cs-bonus-boss-url, url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp")) center / contain no-repeat !important;
   color: var(--cs-muted) !important;
   font-size: 9.5px !important;
   box-shadow: none !important;
@@ -1159,7 +1159,7 @@ html .application.wh-cog.wh-holo.wh-surgeon .wh-surg-cat-empty.is-hidden {
 html .application.wh-cog.wh-holo.wh-surgeon .wh-surg-empty-crest {
   width: 48px;
   height: 48px;
-  background: url("../../assets/rogue-trader/sheet/cs-codex-crest.webp") center / contain no-repeat;
+  background: var(--cs-codex-crest-url, url("../../assets/rogue-trader/sheet/cs-codex-crest.webp")) center / contain no-repeat;
   filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.9));
 }
 html .application.wh-cog.wh-holo.wh-surgeon .wh-surg-cat-empty b {
@@ -1206,7 +1206,7 @@ html .application.wh-cog.wh-holo.wh-surgeon .wh-surg-custom-head {
   border: 4px solid transparent;
   border-left-width: 14px;
   border-right-width: 14px;
-  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 14px stretch;
+  border-image: var(--cs-sec-bar-url, url("../../assets/rogue-trader/sheet/cs-sec-bar.webp")) 15 62 15 62 fill / 4px 14px stretch;
   filter: var(--cs-sec-flt, none);
 }
 html .application.wh-cog.wh-holo.wh-surgeon .wh-surg-custom-hint {
@@ -1234,7 +1234,7 @@ html .application.wh-cog.wh-holo.wh-surgeon .window-content :is(input.wh-surg-in
   box-sizing: border-box !important;
   border: 1px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 14 20 14 20 fill / 6px 8px stretch !important;
+  border-image: var(--cs-well-slot-url, url("../../assets/rogue-trader/sheet/cs-well-slot.webp")) 14 20 14 20 fill / 6px 8px stretch !important;
   background: transparent !important;
   box-shadow: none !important;
   color: var(--cs-ink-hi) !important;

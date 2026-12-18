@@ -251,15 +251,29 @@ export function commandBaseThreshold(actor, { role = "commander", charOverride =
   };
 }
 
-/** Максимум подчинённых (стр. 51–52, 89). */
-export function subordinateCap(actor, { role = "commander", warChant = false } = {}) {
+/** Максимум подчинённых (стр. 51–52, 89 + Кибернетическая Кора ×I.b для машин). */
+export function subordinateCap(actor, { role = "commander", warChant = false, machinesOnly = false } = {}) {
   if (!actor) return 0;
   if (role === "tamer") return Math.max(0, charBonus(actor, "per"));
   const t = detectLeadershipTalents(actor).flags;
   const mult = t.airOfAuthority ? 20 : 2;
-  if (warChant && t.warChant) return Math.max(0, charBonus(actor, "wp") * mult);
-  const prim = commandPrimaryChar(actor, role);
-  return Math.max(0, prim.bonus * mult);
+  let baseCap;
+  if (warChant && t.warChant) {
+    baseCap = Math.max(0, charBonus(actor, "wp") * mult);
+  } else {
+    const prim = commandPrimaryChar(actor, role);
+    baseCap = Math.max(0, prim.bonus * mult);
+  }
+  if (machinesOnly) {
+    const items = actor?.items ? [...actor.items] : [];
+    const hasCybCortex = items.some(i =>
+      (i.type === "implant" || i.type === "cybernetic")
+      && (typeof i.getFlag === "function" ? i.getFlag("warhammer-dbc", "installed") : i.flags?.["warhammer-dbc"]?.installed)
+      && /Cybernetica\s+Cortex|Кибернетическ[а-яё]*\s+Кора/i.test(String(i.name || ""))
+    );
+    if (hasCybCortex) baseCap *= Math.max(1, charBonus(actor, "int"));
+  }
+  return baseCap;
 }
 
 /** Максимум одновременных командиров/координаторов на одного подчинённого: ⌊P.b / 2⌋ (стр. 51). */
@@ -309,6 +323,19 @@ export function resolveRiskCap(actor, { role = "commander", risk = 3, rancor = f
   if (pa?.powerHelmetOff && baseRisk >= 2) {
     if (effRisk < 5) effRisk += 1;
     notes.push("Снятый шлем (+1 Риск)");
+  }
+  // Хоральная Траллсеть (с активной Короной Маршала): Риск командования всегда не ниже 4
+  if (actor) {
+    const items = actor?.items ? [...actor.items] : [];
+    const isInst = i => (i.type === "implant" || i.type === "cybernetic")
+      && (typeof i.getFlag === "function" ? i.getFlag("warhammer-dbc", "installed") : i.flags?.["warhammer-dbc"]?.installed);
+    const hasThrallnet = items.some(i => isInst(i) && /Cantic\s+Thrallnet|Хоральн[а-яё]*\s+Траллсеть/i.test(String(i.name || "")));
+    const hasCrown = items.some(i => (isInst(i) || i.type === "trait" || i.type === "talent")
+      && /Marshal['’]?s?\s+Crown|Корона\s+Маршала/i.test(String(i.name || "")));
+    if (hasThrallnet && hasCrown && effRisk < 4) {
+      effRisk = 4;
+      notes.push("Хоральная Траллсеть: Риск ≥ 4");
+    }
   }
   const row = RISK_LEVELS.find(r => r.level === effRisk) || RISK_LEVELS[2];
   let maxDos = row.maxDos; // null = без лимита

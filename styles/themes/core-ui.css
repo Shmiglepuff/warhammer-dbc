@@ -257,7 +257,13 @@ html.wh-theme-harlequin #chat .chat-log .chat-message:not(.wh-vx-msg) {
 }
 
 /* ── Настройки и панель чата в сайдбаре — кованые кнопки Реликвария ── */
-#settings button:not(.whs-sidebar-launch) {
+#settings button:not(.whs-sidebar-launch),
+#settings a.button:not(.whs-sidebar-launch),
+#settings .documentation a:not(.whs-sidebar-launch) {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
   border: 5px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
@@ -265,22 +271,41 @@ html.wh-theme-harlequin #chat .chat-log .chat-message:not(.wh-vx-msg) {
   border-image-width: 5px 8px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
+  box-shadow: none !important;
   color: var(--cs-ink-hi, var(--u-text)) !important;
-  font-family: var(--cs-f-ui, var(--u-font));
-  letter-spacing: .05em;
-  text-shadow: 0 1px 2px #000;
+  font-family: var(--cs-f-ui, var(--u-font)) !important;
+  font-size: calc(12.5px + var(--wfz, 0px)) !important;
+  font-weight: 600 !important;
+  letter-spacing: .04em !important;
+  text-shadow: 0 1px 2px #000 !important;
+  text-decoration: none !important;
   transition: filter .14s ease, color .14s ease;
 }
-#settings button:not(.whs-sidebar-launch):hover {
+#settings button:not(.whs-sidebar-launch):hover,
+#settings a.button:not(.whs-sidebar-launch):hover,
+#settings .documentation a:not(.whs-sidebar-launch):hover {
   color: #ffffff !important;
   filter: brightness(1.22) drop-shadow(0 0 6px var(--cs-glow, var(--u-glow)));
 }
-#settings h4, #settings .settings-header {
-  font-family: var(--cs-f-title, var(--u-head));
-  letter-spacing: .09em;
-  text-transform: uppercase;
+#settings :is(h2, h3, h4, .divider, .settings-header) {
+  box-sizing: border-box !important;
+  max-width: 100% !important;
+  font-family: var(--cs-f-title, var(--u-head)) !important;
+  font-size: calc(11.5px + var(--wfz, 0px)) !important;
+  font-weight: 700 !important;
+  line-height: 1.25 !important;
+  letter-spacing: .06em !important;
+  text-transform: uppercase !important;
+  white-space: normal !important;
+  text-align: center !important;
+  overflow-wrap: break-word !important;
   color: var(--cs-rim-hi, var(--u-acc-hi)) !important;
   border-bottom: 1px solid color-mix(in srgb, var(--cs-rim, var(--u-rim)) 45%, transparent) !important;
+  padding: 2px 4px 4px !important;
+}
+#settings .divider::before,
+#settings .divider::after {
+  min-width: 12px !important;
 }
 #chat-controls .chat-control-icon, #chat-controls select {
   background: var(--cs-bg-1, var(--u-bg2)) !important;

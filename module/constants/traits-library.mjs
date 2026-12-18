@@ -17,6 +17,7 @@ import { TOAD_TRUE_FAITH } from "./toad-extra.mjs";
 import { TRUE_FAITH_BOOK_NOTES } from "./imperial-faith.mjs";
 import { SUBRACE_DATA } from "./races.mjs";
 import { DEATH_CULT_BASE_TRAITS } from "./death-cult.mjs";
+import { MECHANICUM_TRAITS } from "./mechanicum-arsenal.mjs";
 
 const T = (name, rating, hasRating, description, benefit, source = "", effects = FX0, hasRating2 = false, rating2 = 0) => ({
   name, type: "trait", img: IMG,
@@ -460,3 +461,6 @@ TRAIT_LIBRARY.push(T(TOAD_TRUE_FAITH.name, 0, false, TOAD_TRUE_FAITH.intro,
 
 // «Ассасин и Культ Смерти»: базовая черта архетипа «Ассасин» (Anatomy of Death).
 TRAIT_LIBRARY.push(...DEATH_CULT_BASE_TRAITS);
+
+// «Механикум и Сервиторы»: черты миньонов (База Сервитора, Херувим) и уникальные черты механизмов.
+TRAIT_LIBRARY.push(...MECHANICUM_TRAITS);

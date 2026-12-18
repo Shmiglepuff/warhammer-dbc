@@ -15,6 +15,7 @@
 
 import { AELDARI_BOOK_VEHICLES } from "./aeldari-vehicles-book.mjs";
 import { HR_DAEMON_SHELL_VEHICLES } from "./houserule-daemon-shells.mjs";
+import { MECHANICUM_VEHICLES } from "./mechanicum-arsenal.mjs";
 import { applyVehicleCatalogOverlay } from "./catalog/apply-catalog.mjs";
 
 const FOLDER_FACTION = {
@@ -960,5 +961,6 @@ for (const v of AELDARI_BOOK_VEHICLES) {
 
 export const VEHICLE_LIBRARY = [
   ...applyVehicleCatalogOverlay(_VEHICLE_LIBRARY),
-  ...HR_DAEMON_SHELL_VEHICLES
+  ...HR_DAEMON_SHELL_VEHICLES,
+  ...MECHANICUM_VEHICLES
 ];

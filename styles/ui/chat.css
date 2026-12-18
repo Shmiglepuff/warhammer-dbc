@@ -890,7 +890,7 @@
   border: 4px solid transparent;
   border-left-width: 12px;
   border-right-width: 12px;
-  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 12px stretch;
+  border-image: var(--cs-sec-bar-url, url("../../assets/rogue-trader/sheet/cs-sec-bar.webp")) 15 62 15 62 fill / 4px 12px stretch;
   background: transparent;
   font-family: var(--cs-f-title, var(--wf-engrave, Georgia, serif));
   font-size: calc(11px + var(--wfz, 0px));

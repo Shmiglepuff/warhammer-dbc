@@ -15,11 +15,12 @@ const CANONICAL_BOOKS = [
   "aeldari-tech",
   "toad",
   "machines",
+  "mechanicum",
   "deathcult",
   "houserules"
 ];
 
-test("BOOKS содержит все 11 канонических книг и normalizeBookKey нормализует ключи и алиасы", () => {
+test("BOOKS содержит все 12 канонических книг и normalizeBookKey нормализует ключи и алиасы", () => {
   assert.deepEqual(Object.keys(BOOKS), CANONICAL_BOOKS);
 
   for (const key of CANONICAL_BOOKS) {
@@ -36,6 +37,9 @@ test("BOOKS содержит все 11 канонических книг и norm
   assert.equal(normalizeBookKey("hr"), "houserules");
   assert.equal(normalizeBookKey("хоумрулы"), "houserules");
   assert.equal(normalizeBookKey("death-cult"), "deathcult");
+  assert.equal(normalizeBookKey("mechanicum"), "mechanicum");
+  assert.equal(normalizeBookKey("механикум"), "mechanicum");
+  assert.equal(normalizeBookKey("сервиторы"), "mechanicum");
 
   assert.equal(normalizeBookKey("unknown-book"), "");
   assert.equal(normalizeBookKey(""), "");

@@ -276,7 +276,7 @@ html body .application:is(.wh-item-picker-dialog, .wh-library-browser-dialog) :i
   border: 4px solid transparent !important;
   border-left-width: 12px !important;
   border-right-width: 12px !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 12px stretch !important;
+  border-image: var(--cs-sec-bar-url, url("../../assets/rogue-trader/sheet/cs-sec-bar.webp")) 15 62 15 62 fill / 4px 12px stretch !important;
   filter: var(--cs-sec-flt, none);
   background: var(--cs-bg-1) !important;
   color: var(--cs-rim-hi) !important;

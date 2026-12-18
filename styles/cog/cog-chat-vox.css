@@ -288,30 +288,55 @@ html.wh-theme-drukhari .chat-message.wh-vx-msg .wh-vx-verdict {
   clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
 }
 
-/* Гемункулы (Ковен Плоти): биомеханика Друкхари — обсидиан-слива, резная кость, жилы и рубин витэ */
+/* Гемункулы (Ковен Плоти): биомеханика Друкхари — скульптурная слива, резная кость, чёткий контраст и рубин витэ */
 html.wh-theme-haemonculi .chat-message.wh-vx-msg {
-  --vx-card-bg: #0c060f;
+  --vx-card-bg: #170b15;
   --vx-theme-acc: #dc2a4d;
-  --vx-acc: #dc2a4d;
-  --vx-rim: #cbbda8;
-  --vx-title-col: #f5ede4;
-  --vx-ink-hi: #eee4db;
-  --vx-ink: #d6cbc2;
-  --vx-muted: #a6929b;
-  --vx-header-line: rgba(220, 42, 77, 0.30);
-  --vx-tag-bg: rgba(22, 10, 20, 0.78);
-  --vx-tag-line: rgba(203, 189, 168, 0.34);
-  --vx-fold-bg: rgba(10, 5, 12, 0.72);
-  --vx-well-tint: rgba(168, 28, 58, 0.12);
-  --vx-glow: rgba(220, 42, 77, 0.36);
-  --vx-ok: #92d645;
-  --vx-crit: #f0e6d6;
-  --vx-warn: #d4a668;
-  --vx-fail: #e0385a;
-  --vx-fumble: #ff2e52;
+  --vx-acc: #e6385c;
+  --vx-rim: #d8cbb8;
+  --vx-title-col: #faf2ea;
+  --vx-ink-hi: #f4ebe2;
+  --vx-ink: #e2d7ce;
+  --vx-muted: #c2aab4;
+  --vx-header-line: rgba(220, 42, 77, 0.44);
+  --vx-tag-bg: rgba(34, 14, 28, 0.86);
+  --vx-tag-line: rgba(216, 203, 184, 0.42);
+  --vx-fold-bg: rgba(16, 7, 16, 0.84);
+  --vx-well-tint: rgba(204, 34, 68, 0.16);
+  --vx-glow: rgba(220, 42, 77, 0.40);
+  --vx-ok: #9be04e;
+  --vx-crit: #f6ecdc;
+  --vx-warn: #e0b270;
+  --vx-fail: #ee4264;
+  --vx-fumble: #ff385c;
   --vx-f-title: "WH Cormorant SC", "WH Alegreya SC", Georgia, serif;
   --vx-f-ui: "WH Cuprum", "WH Philosopher", sans-serif;
   --vx-f-body: "WH Spectral", "WH PT Serif", Georgia, serif;
+}
+html.wh-theme-haemonculi #chat .chat-log .chat-message.wh-vx-msg,
+html.wh-theme-haemonculi #chat .chat-log .chat-message.message.wh-vx-msg,
+html.wh-theme-haemonculi #chat-notifications .chat-message.wh-vx-msg,
+html.wh-theme-haemonculi :is(.chat-popout, #chat-popout) .chat-message.wh-vx-msg {
+  background:
+    radial-gradient(74% 44% at 16% 0%, rgba(220, 42, 77, 0.18), transparent 68%),
+    radial-gradient(64% 40% at 88% 100%, rgba(216, 203, 184, 0.08), transparent 68%),
+    linear-gradient(180deg, #21101d 0%, #150a14 54%, #0d060e 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(240, 226, 210, 0.14),
+    0 0 0 1px rgba(216, 203, 184, 0.22),
+    0 8px 20px rgba(0, 0, 0, 0.88) !important;
+}
+html.wh-theme-haemonculi .chat-message.wh-vx-msg .wh-vx-hero {
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(216, 203, 184, 0.16);
+}
+html.wh-theme-haemonculi .chat-message.wh-vx-msg .wh-vx-fold > summary,
+html.wh-theme-haemonculi .chat-message.wh-vx-msg .wh-roll-result.cc .cc-more > summary {
+  padding: 3px 8px !important;
+  border-radius: 2px;
+  border: 1px solid rgba(216, 203, 184, 0.24) !important;
+  background: rgba(34, 14, 28, 0.72) !important;
+  color: #e2d4d8 !important;
 }
 html.wh-theme-haemonculi .chat-message.wh-vx-msg .wh-vx-tag,
 html.wh-theme-haemonculi .chat-message.wh-vx-msg .wh-vx-verdict {
@@ -319,30 +344,104 @@ html.wh-theme-haemonculi .chat-message.wh-vx-msg .wh-vx-verdict {
   clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
 }
 
-/* Арлекины (Маска Цегораха): полуночный бархат, барочное золото, фарфор, кармин и Домино-бирюза */
+/* Арлекины (Маска Цегораха): венецианский бархат, барочное золото, фарфор, кармин и Домино-бирюза */
 html.wh-theme-harlequin .chat-message.wh-vx-msg {
-  --vx-card-bg: #0b071b;
+  --vx-card-bg: #120b28;
   --vx-theme-acc: #f03878;
   --vx-acc: #f03878;
   --vx-rim: #e8c26a;
   --vx-title-col: #fcf6ec;
-  --vx-ink-hi: #f2ecf9;
-  --vx-ink: #dfd7ec;
-  --vx-muted: #a699c4;
-  --vx-header-line: rgba(232, 194, 106, 0.34);
-  --vx-tag-bg: rgba(24, 14, 48, 0.80);
-  --vx-tag-line: rgba(232, 194, 106, 0.38);
-  --vx-fold-bg: rgba(11, 7, 26, 0.76);
-  --vx-well-tint: rgba(240, 56, 120, 0.11);
-  --vx-glow: rgba(240, 56, 120, 0.40);
-  --vx-ok: #3ef2e8;
+  --vx-ink-hi: #f6f0fc;
+  --vx-ink: #e4ddf2;
+  --vx-muted: #b9add4;
+  --vx-header-line: rgba(232, 194, 106, 0.40);
+  --vx-tag-bg: rgba(28, 16, 54, 0.84);
+  --vx-tag-line: rgba(232, 194, 106, 0.42);
+  --vx-fold-bg: rgba(14, 9, 32, 0.82);
+  --vx-well-tint: rgba(240, 56, 120, 0.10);
+  --vx-glow: rgba(240, 56, 120, 0.36);
+  --vx-ok: #52ede4;
   --vx-crit: #ffe39c;
   --vx-warn: #e8c26a;
-  --vx-fail: #ff4274;
-  --vx-fumble: #ff2862;
+  --vx-fail: #ff5682;
+  --vx-fumble: #ff3468;
   --vx-f-title: "WH Playfair Display SC", "WH Cormorant SC", Georgia, serif;
   --vx-f-ui: "WH Philosopher", "WH Spectral", sans-serif;
   --vx-f-body: "WH Cormorant Garamond", "WH Spectral", Georgia, serif;
+}
+html.wh-theme-harlequin #chat .chat-log .chat-message.wh-vx-msg,
+html.wh-theme-harlequin #chat .chat-log .chat-message.message.wh-vx-msg,
+html.wh-theme-harlequin #chat-notifications .chat-message.wh-vx-msg,
+html.wh-theme-harlequin :is(.chat-popout, #chat-popout) .chat-message.wh-vx-msg {
+  margin: 7px 5px !important;
+  padding: 6px 9px 8px !important;
+  border: 9px solid transparent !important;
+  border-image-source: var(--rt-chat-panel-url) !important;
+  border-image-slice: 76 fill !important;
+  border-image-width: 14px !important;
+  border-image-repeat: round !important;
+  background:
+    radial-gradient(64% 38% at 14% 0%, rgba(240, 56, 120, 0.14), transparent 68%),
+    radial-gradient(58% 42% at 88% 100%, rgba(62, 242, 232, 0.11), transparent 68%),
+    repeating-linear-gradient(45deg, rgba(232, 194, 106, 0.025) 0 1px, transparent 1px 18px),
+    linear-gradient(180deg, #1b113a 0%, #110a27 54%, #090517 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(250, 243, 230, 0.16),
+    0 8px 20px rgba(0, 0, 0, 0.86) !important;
+}
+html.wh-theme-harlequin .chat-message.wh-vx-msg .wh-vx-ico-box {
+  padding: 4px;
+  background: radial-gradient(circle at 42% 34%, #1e1340, #070412 88%);
+}
+html.wh-theme-harlequin .chat-message.wh-vx-msg .wh-vx-ico-box.is-token {
+  padding: 3px;
+}
+html.wh-theme-harlequin .chat-message.wh-vx-msg .wh-vx-dial-wrap::before {
+  inset: 12px;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(9, 5, 22, 0.35) 54%,
+    color-mix(in srgb, var(--dial-rim) 16%, transparent) 86%,
+    color-mix(in srgb, var(--dial-rim) 34%, transparent) 100%
+  );
+  box-shadow:
+    inset 0 0 5px color-mix(in srgb, var(--dial-rim) 26%, transparent),
+    inset 0 0 1.5px color-mix(in srgb, var(--dial-rim) 44%, transparent);
+}
+html.wh-theme-harlequin .chat-message.wh-vx-msg .wh-vx-well.is-roll {
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 8px;
+  min-height: 58px;
+  padding: 7px 14px 7px 11px;
+  border: 4px solid transparent !important;
+  border-image-source: var(--rt-chat-auspex-url) !important;
+  border-image-slice: 56 64 56 64 fill !important;
+  border-image-width: 12px 14px !important;
+  border-image-repeat: stretch !important;
+  background:
+    radial-gradient(64% 84% at 50% 50%, color-mix(in srgb, var(--vx-acc) 11%, transparent), transparent 74%),
+    linear-gradient(180deg, rgba(22, 13, 46, 0.92), rgba(10, 6, 22, 0.96)) !important;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.78));
+}
+html.wh-theme-harlequin .chat-message.wh-vx-msg .wh-vx-loz {
+  width: 34px;
+  height: 44px;
+  margin: 0;
+}
+html.wh-theme-harlequin .chat-message.wh-vx-msg .wh-vx-wright {
+  padding-right: 2px;
+}
+html.wh-theme-harlequin .chat-message.wh-vx-msg .wh-vx-out-sub,
+html.wh-theme-harlequin .chat-message.wh-vx-msg .wh-roll-result .roll-aim-note {
+  color: #ddd4f0 !important;
+}
+html.wh-theme-harlequin .chat-message.wh-vx-msg .wh-vx-fold > summary,
+html.wh-theme-harlequin .chat-message.wh-vx-msg .wh-roll-result.cc .cc-more > summary {
+  padding: 3px 8px !important;
+  border-radius: 2px 8px 2px 8px;
+  border: 1px solid rgba(232, 194, 106, 0.28) !important;
+  background: rgba(24, 14, 48, 0.68) !important;
+  color: #e4dbf4 !important;
 }
 html.wh-theme-harlequin .chat-message.wh-vx-msg .wh-vx-tag,
 html.wh-theme-harlequin .chat-message.wh-vx-msg .wh-vx-verdict {

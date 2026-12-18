@@ -13,6 +13,7 @@
 // ════════════════════════════════════════════════════════════════════════
 
 import { AEL_AMMO_EXT } from "./aeldari-gear-ext.mjs";
+import { MECHANICUM_AMMO } from "./mechanicum-arsenal.mjs";
 import { applyCatalogOverlay } from "./catalog/apply-catalog.mjs";
 
 const IMG = "icons/svg/target.svg";
@@ -474,5 +475,7 @@ for (const x of AEL_AMMO_EXT) {
     props: (x.special || "").slice(0, 240) + rmNote, desc: x.desc
   }));
 }
+
+_AMMO_LIBRARY.push(...MECHANICUM_AMMO);
 
 export const AMMO_LIBRARY = applyCatalogOverlay(_AMMO_LIBRARY, { pack: "ammunition" });

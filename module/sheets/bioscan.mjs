@@ -218,10 +218,17 @@ export function buildBioscan({ uid = "x", implants = [], absorption = {}, bodyTy
   const positionedMarks = [...leftNodes, ...rightNodes].sort((a, b) => a.n - b.n);
 
   // ── SVG ──
+  const isHarlequin = (() => {
+    try {
+      if (globalThis.document?.documentElement?.classList?.contains("wh-theme-harlequin")) return true;
+      return globalThis.game?.settings?.get?.("warhammer-dbc", "uiTheme") === "harlequin";
+    } catch { return false; }
+  })();
+  const hq = isHarlequin ? "-harlequin" : "";
   const bioBgUrl = esc(assetUrl(`${SHEET_ROOT}cs-bioscan-bg.webp`));
-  const bioFrameUrl = esc(assetUrl(`${SHEET_ROOT}cs-bioscan-frame.webp`));
-  const plateImgUrl = esc(assetUrl(`${SHEET_ROOT}cs-codex-kpi.webp`));
-  const bossImgUrl = esc(assetUrl(`${SHEET_ROOT}cs-bonus-boss.webp`));
+  const bioFrameUrl = esc(assetUrl(`${SHEET_ROOT}cs-bioscan-frame${hq}.webp`));
+  const plateImgUrl = esc(assetUrl(`${SHEET_ROOT}cs-codex-kpi${hq}.webp`));
+  const bossImgUrl = esc(assetUrl(`${SHEET_ROOT}cs-bonus-boss${hq}.webp`));
   const defaultBare = `${SCAN_ROOT}${isFemale ? "scan-human-female-bare.webp" : "scan-human-bare.webp"}`;
   const effectiveScan = scanSrc || defaultBare;
   const xrayUrl = esc(assetUrl(effectiveScan));

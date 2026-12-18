@@ -20,6 +20,7 @@ import { WEAPON_PROPERTIES } from "../constants/weapon-properties.mjs";
 import { evaluateTechIron } from "./tech-iron.mjs";
 import { computeNoosphereUpkeep } from "./noosphere-hacking.mjs";
 import { resolveActorFrameState } from "../constants/implant-mechanics.mjs";
+import { getBionicsOfVeneration, hasCorposantStave, corposantLuminenShockRange } from "./mechanicum.mjs";
 import { actorItemsArray } from "./utils.mjs";
 
 const DMG_SHORT = Object.freeze({
@@ -308,8 +309,15 @@ export function resolveTechCastPreview(actor, itemSys, opts = {}) {
 
   const ironEval = evaluateTechIron(actor, meta.iron);
   const ironModForRoll = ironEval.ok ? ironEval.ironMod : 0;
+  const venerationBonus = getBionicsOfVeneration(actor) ? 10 : 0;
   const extraMod = Number(opts.extraMod) || 0;
-  const threshold = skillTotal + testMod + fatiguePen + ironModForRoll + extraMod;
+  const threshold = skillTotal + testMod + fatiguePen + ironModForRoll + venerationBonus + extraMod;
+
+  const isLuminen = /luminen|люминен/i.test(`${s.discipline || ""} ${s.school || ""} ${s.subtype || ""} ${s.name || ""}`);
+  const corposantActive = isLuminen && hasCorposantStave(actor);
+  const corposantBoost = corposantActive
+    ? { active: true, luminenShockMeters: corposantLuminenShockRange(actor), halfIbUpgraded: true }
+    : { active: false, luminenShockMeters: 0, halfIbUpgraded: false };
 
   const rawX = opts.x !== undefined
     ? Number(opts.x)
@@ -358,6 +366,8 @@ export function resolveTechCastPreview(actor, itemSys, opts = {}) {
     testMod,
     fatiguePen,
     ironEval,
+    venerationBonus,
+    corposantBoost,
     extraMod,
     threshold,
     cogCost,

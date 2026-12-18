@@ -18,6 +18,7 @@
  * полная таблица ступеней описана в effect.
  */
 
+import { MECHANICUM_TOOLS } from "./mechanicum-arsenal.mjs";
 import { applyCatalogOverlay } from "./catalog/apply-catalog.mjs";
 
 const IMG = "icons/svg/item-bag.svg";
@@ -697,5 +698,7 @@ const _TOOLS_LIBRARY = [
   })
 
 ];
+
+_TOOLS_LIBRARY.push(...MECHANICUM_TOOLS);
 
 export const TOOLS_LIBRARY = applyCatalogOverlay(_TOOLS_LIBRARY, { pack: "tools", extra: [] });

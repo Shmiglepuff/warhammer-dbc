@@ -30,6 +30,7 @@ import { DRUKHARI_BESTIARY }  from "./drukhari-bestiary.mjs";
 import { AELDARI_BEASTS_RAW } from "./aeldari-beasts-ext.mjs";
 import { TOAD_NPCS_RAW } from "./toad-npcs.mjs";
 import { DEATH_CULT_BESTIARY } from "./death-cult.mjs";
+import { MECHANICUM_BESTIARY } from "./mechanicum-bestiary.mjs";
 import { WEAPON_PROPERTIES } from "./weapon-properties.mjs";
 import { esc } from "../helpers/html.mjs";
 
@@ -2956,5 +2957,6 @@ BESTIARY_LIBRARY.push(
       tal(["Crushing Blow", "Крушащий Удар"]), tal(["Fearless", "Бесстрашный"]), tal(["True Grit", "Стальная Стойкость"])
     ]
   },
-  ...DEATH_CULT_BESTIARY
+  ...DEATH_CULT_BESTIARY,
+  ...MECHANICUM_BESTIARY
 );

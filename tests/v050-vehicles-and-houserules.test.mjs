@@ -101,10 +101,10 @@ test("2. Демонические Оболочки (27 машин, 74 оруди
   assert.ok(plagueMortar.system.weaponProps.some(p => p.key === "toxic"), "Toxic распарсен в weaponProps");
 });
 
-test("3. Книга Техники Аэльдари: все 40 машин, 132 техники, 335 орудий, 103 модификации, 50 черт без HTML и артефактов", () => {
+test("3. Книга Техники Аэльдари: все 40 машин, 133 техники, 344 орудия, 103 модификации, 50 черт без HTML и артефактов", () => {
   assert.equal(AELDARI_BOOK_VEHICLES.length, 40);
-  assert.equal(VEHICLE_LIBRARY.length, 132);
-  assert.equal(VEHICLE_WEAPONS.length, 335);
+  assert.equal(VEHICLE_LIBRARY.length, 133);
+  assert.equal(VEHICLE_WEAPONS.length, 344);
   assert.equal(VEHICLE_EQUIPMENT.length, 103);
   assert.equal(VEHICLE_TRAITS.length, 50);
 

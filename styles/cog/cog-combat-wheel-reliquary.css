@@ -88,6 +88,16 @@
   color: #ffffff !important;
   filter: brightness(1.24) drop-shadow(0 0 6px var(--rt-acc-glow, rgba(91, 240, 168, 0.36)));
 }
+/* Убираем рыжую/системную рамку Foundry вокруг активной вкладки боя ([ 1 ]) */
+:is(#combat, #combat-popout, .combat-sidebar) .combat-tracker-header :is(.encounter-controls, .combat-tabs, menu) :is(li, button, a) {
+  outline: none !important;
+}
+:is(#combat, #combat-popout, .combat-sidebar) .combat-tracker-header :is(.encounter-controls, .combat-tabs, menu) :is(li.active, button.active, button[aria-pressed="true"], a.active) {
+  border-color: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  filter: brightness(1.18) drop-shadow(0 0 6px var(--rt-acc-glow, rgba(91, 240, 168, 0.40)));
+}
 
 /* Карта текущего хода — 9-slice рама фракции */
 :is(#combat, #combat-popout, .combat-sidebar) .whc-turn {
@@ -143,9 +153,15 @@
   filter: brightness(1.15) drop-shadow(0 0 5px var(--rt-acc-glow, rgba(91, 240, 168, 0.36)));
 }
 
-/* Строки участников боя — утопленные 9-slice лотки */
+/* Строки участников боя — чёткая 3-колоночная сетка в 9-slice лотке (инициатива никогда не наползает на кнопки) */
 :is(#combat, #combat-popout, .combat-sidebar) li.combatant {
-  padding: 5px 7px !important;
+  display: grid !important;
+  grid-template-columns: 36px minmax(0, 1fr) auto !important;
+  grid-template-rows: auto auto !important;
+  align-items: center !important;
+  column-gap: 6px !important;
+  row-gap: 3px !important;
+  padding: 4px 6px !important;
   border: 5px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp")) !important;
@@ -155,6 +171,29 @@
   background: transparent !important;
   box-shadow: none !important;
   transition: filter 0.14s ease;
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant > .token-image {
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+  width: 36px !important;
+  height: 36px !important;
+  margin: 0 !important;
+  border-width: 1.5px !important;
+  border-radius: 2px !important;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.85), inset 0 0 0 1px rgba(0, 0, 0, 0.7) !important;
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant > .token-name {
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 3px !important;
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant > .gmc-mini-stat {
+  grid-column: 1 / -1 !important;
+  grid-row: 2 !important;
 }
 :is(#combat, #combat-popout, .combat-sidebar) li.combatant:hover {
   filter: brightness(1.16);
@@ -170,35 +209,93 @@
   font-family: var(--cs-f-ui, "WH Oswald", sans-serif) !important;
   letter-spacing: 0.03em;
 }
+/* Единая компактная строка иконок управления бойцом (Foundry + быстрые инструменты ГМа — ровный один ряд 18×18) */
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant .combatant-controls {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 2px !important;
+  margin: 1px 0 0 !important;
+  padding: 0 !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant .combatant-controls :is(button.combatant-control, a.combatant-control),
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant .gmc-cbt-mini {
+  flex: 0 0 18px !important;
+  width: 18px !important;
+  height: 18px !important;
+  min-width: 18px !important;
+  min-height: 18px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  display: inline-grid !important;
+  place-items: center !important;
+  border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 38%, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: 2px !important;
+  border-image: none !important;
+  background: color-mix(in srgb, var(--rt-well, #05080b) 88%, #000000) !important;
+  color: var(--rt-muted, #97b3a4) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.65) !important;
+  font-size: 9.5px !important;
+  line-height: 1 !important;
+  cursor: pointer;
+  transition: border-color 0.12s ease, color 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease;
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant .combatant-controls :is(button.combatant-control, a.combatant-control):hover,
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant .gmc-cbt-mini:hover {
+  border-color: var(--rt-rim-hi, #e8ca82) !important;
+  background: color-mix(in srgb, var(--rt-acc, #5bf0a8) 14%, var(--rt-plate-2, #15211b)) !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 6px var(--rt-acc-glow, rgba(91, 240, 168, 0.32)) !important;
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant .combatant-controls :is(button.combatant-control.active, a.combatant-control.active),
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant .gmc-cbt-mini.is-on {
+  border-color: var(--rt-acc, #5bf0a8) !important;
+  background: color-mix(in srgb, var(--rt-acc, #5bf0a8) 20%, var(--rt-well, #05080b)) !important;
+  color: var(--rt-acc-hi, #ffffff) !important;
+  box-shadow: inset 0 0 6px var(--rt-acc-glow, rgba(91, 240, 168, 0.34)) !important;
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant .gmc-cbt-tools {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 2px !important;
+  margin-left: 2px !important;
+  padding-left: 3px !important;
+  border-left: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 34%, transparent) !important;
+}
 :is(#combat, #combat-popout, .combat-sidebar) li.combatant .token-initiative {
+  grid-column: 3 !important;
+  grid-row: 1 !important;
   align-self: center !important;
   display: flex !important;
   align-items: center !important;
   justify-content: flex-end !important;
   margin: 0 !important;
   padding: 0 !important;
+  min-width: 0 !important;
 }
 :is(#combat, #combat-popout, .combat-sidebar) li.combatant .token-initiative :is(.initiative, .whc-init-btn) {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  height: 28px !important;
-  min-height: 28px !important;
-  min-width: 50px !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  min-width: 46px !important;
   width: auto !important;
   margin: 0 !important;
-  padding: 0 9px !important;
+  padding: 0 7px !important;
   box-sizing: border-box !important;
   border: 5px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
   border-image-slice: 26 34 26 34 fill !important;
-  border-image-width: 5px 7px !important;
+  border-image-width: 5px 6px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
   box-shadow: none !important;
   font-family: var(--cs-f-num, "WH Tektur", sans-serif) !important;
-  font-size: calc(12.5px + var(--wfz, 0px)) !important;
+  font-size: calc(12px + var(--wfz, 0px)) !important;
   font-weight: 700 !important;
   font-variant-numeric: tabular-nums;
   line-height: 1 !important;
@@ -238,7 +335,7 @@
   height: 10px !important;
   border: 2px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-bar-track.webp") 18 28 18 28 fill / 2px 4px stretch !important;
+  border-image: var(--cs-bar-track-url, url("../../assets/rogue-trader/sheet/cs-bar-track.webp")) 18 28 18 28 fill / 2px 4px stretch !important;
   background: transparent !important;
 }
 
@@ -365,7 +462,7 @@
   border: 4px solid transparent !important;
   border-left-width: 12px !important;
   border-right-width: 12px !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 12px stretch !important;
+  border-image: var(--cs-sec-bar-url, url("../../assets/rogue-trader/sheet/cs-sec-bar.webp")) 15 62 15 62 fill / 4px 12px stretch !important;
   background: transparent !important;
 }
 .wh-aw .aw-panel-h {
@@ -486,7 +583,7 @@
   border: 4px solid transparent !important;
   border-left-width: 12px !important;
   border-right-width: 12px !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 12px stretch !important;
+  border-image: var(--cs-sec-bar-url, url("../../assets/rogue-trader/sheet/cs-sec-bar.webp")) 15 62 15 62 fill / 4px 12px stretch !important;
   background: transparent !important;
   font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif) !important;
   letter-spacing: 0.14em !important;
@@ -495,7 +592,7 @@
 #wh-nl-widget .nlw-num {
   border: 4px solid transparent !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 6px stretch !important;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 4px 6px stretch !important;
   background: transparent !important;
   font-family: var(--cs-f-num, "WH Tektur", sans-serif) !important;
 }
@@ -597,7 +694,7 @@
 #wh-fear-hud .wh-fh-counter {
   padding: 2px 7px;
   border: 4px solid transparent;
-  border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 fill / 4px 5px stretch;
+  border-image: var(--cs-well-slot-url, url("../../assets/rogue-trader/sheet/cs-well-slot.webp")) 26 32 26 32 fill / 4px 5px stretch;
 }
 #wh-fear-hud .wh-fh-val {
   font-family: var(--cs-f-num, "WH Tektur", sans-serif);
@@ -622,7 +719,7 @@
 #wh-fear-hud .wh-fh-pips {
   padding: 3px 6px;
   border: 4px solid transparent;
-  border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 fill / 4px 6px stretch;
+  border-image: var(--cs-well-slot-url, url("../../assets/rogue-trader/sheet/cs-well-slot.webp")) 26 32 26 32 fill / 4px 6px stretch;
 }
 #wh-fear-hud .wh-fh-pips i {
   height: 14px;
@@ -719,7 +816,7 @@
   height: 24px;
   padding: 0 9px;
   border: 4px solid transparent;
-  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 6px stretch;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 4px 6px stretch;
   font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
   font-size: 10.5px;
   font-weight: 700;
@@ -761,7 +858,7 @@ menu#context-menu {
   border: 4px solid transparent !important;
   border-left-width: 12px !important;
   border-right-width: 12px !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 12px stretch !important;
+  border-image: var(--cs-sec-bar-url, url("../../assets/rogue-trader/sheet/cs-sec-bar.webp")) 15 62 15 62 fill / 4px 12px stretch !important;
   background: transparent !important;
   font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif) !important;
   color: var(--rt-title, #f3e6c8) !important;
@@ -909,6 +1006,99 @@ menu#context-menu {
 :is(#combat, #combat-popout, .combat-sidebar) .whc-gm-btn:hover {
   color: #ffffff !important;
   filter: brightness(1.2) drop-shadow(0 0 6px var(--rt-acc-glow, rgba(91, 240, 168, 0.36)));
+}
+/* 2-я строка инструментов ГМа (Молния · Групп. · Залп · Токены) — всегда в core CSS, ровный 4-колоночный ряд */
+:is(#combat, #combat-popout, .combat-sidebar) .gmc-cbt-bar {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 3px !important;
+  padding: 3px 6px 5px !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 34%, #000) !important;
+  background: color-mix(in srgb, var(--rt-shell-0, #060908) 92%, transparent) !important;
+}
+:is(#combat, #combat-popout, .combat-sidebar) .gmc-cbt-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 3px !important;
+  min-width: 0 !important;
+  min-height: 24px !important;
+  height: 24px !important;
+  margin: 0 !important;
+  padding: 0 3px !important;
+  border: 4px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp")) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 4px 5px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--rt-bone, #e7dec9) !important;
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif) !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.02em !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  text-shadow: 0 1px 2px #000 !important;
+  cursor: pointer;
+  transition: filter 0.14s ease, color 0.14s ease;
+}
+:is(#combat, #combat-popout, .combat-sidebar) .gmc-cbt-btn > i {
+  flex: 0 0 auto;
+  font-size: 10px;
+  color: var(--rt-rim-hi, #e8ca82);
+}
+:is(#combat, #combat-popout, .combat-sidebar) .gmc-cbt-btn:hover {
+  color: #ffffff !important;
+  filter: brightness(1.22) drop-shadow(0 0 6px var(--rt-acc-glow, rgba(91, 240, 168, 0.36)));
+}
+:is(#combat, #combat-popout, .combat-sidebar) .gmc-cbt-btn.is-on {
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  color: #ffffff !important;
+  filter: brightness(1.15) drop-shadow(0 0 6px var(--rt-acc-glow, rgba(91, 240, 168, 0.42)));
+}
+:is(#combat, #combat-popout, .combat-sidebar) .gmc-cbt-btn.is-on > i {
+  color: var(--rt-acc, #5bf0a8);
+}
+:is(#combat, #combat-popout, .combat-sidebar) .gmc-mini-stat {
+  margin: 2px 0 0 !important;
+  padding: 5px 7px !important;
+  border-radius: 2px !important;
+  font-size: calc(11px + var(--wfz, 0px)) !important;
+  background: color-mix(in srgb, var(--rt-well, #05080b) 92%, #000) !important;
+  border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 42%, transparent) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 4px !important;
+}
+:is(#combat, #combat-popout, .combat-sidebar) .gmc-ms-wpns,
+:is(#combat, #combat-popout, .combat-sidebar) .gmc-ms-sts {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 3px !important;
+}
+:is(#combat, #combat-popout, .combat-sidebar) .gmc-ms-chip {
+  font-size: calc(10px + var(--wfz, 0px)) !important;
+  padding: 2px 6px !important;
+  border-radius: 2px !important;
+  cursor: pointer;
+  background: var(--rt-plate, #0d1512) !important;
+  color: var(--rt-bone, #e7dec9) !important;
+  border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 40%, transparent) !important;
+}
+:is(#combat, #combat-popout, .combat-sidebar) .gmc-ms-chip.is-on {
+  background: color-mix(in srgb, var(--wh-fail, #ff6b6b) 38%, var(--rt-well, #060908)) !important;
+  border-color: var(--wh-fail, #ff8c8c) !important;
+  color: #ffffff !important;
+}
+:is(#combat, #combat-popout, .combat-sidebar).is-gmc-lightning li.combatant {
+  padding-top: 2px !important;
+  padding-bottom: 2px !important;
 }
 
 /* Нижняя плашка быстрой передачи хода (#wh-turn-dock) */

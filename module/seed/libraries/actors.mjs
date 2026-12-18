@@ -17,7 +17,7 @@ export function registerActorSeeders() {
   registerSeeder("vehicles", [
     "vehicle-library.mjs", "vehicle-traits.mjs", "vehicle-weapons-library.mjs",
     "vehicle-equipment.mjs",
-    "aeldari-vehicles-book.mjs", "houserule-daemon-shells.mjs",
+    "aeldari-vehicles-book.mjs", "houserule-daemon-shells.mjs", "mechanicum-arsenal.mjs",
     ...CATALOG_WATCH_FILES
   ], async () => {
     const { VEHICLE_LIBRARY } = await import("../../constants/vehicle-library.mjs");
@@ -347,7 +347,7 @@ export function registerActorSeeders() {
   // Неразрушающе по имени. Снаряжение/способности (kit) резолвятся из уже
   // существующих компендиумов по гибкому совпадению имени (RU/EN токены) и
   // вкладываются копиями в актора. Отсутствующее пропускается с предупреждением.
-  registerSeeder("bestiary", ["nightlords-data.mjs", "nightlords-library.mjs", "aeldari-weapons.mjs", "bestiary-library.mjs", "aeldari-beasts-ext.mjs", "drukhari-bestiary.mjs", "bestiary-portraits.mjs", "toad-npcs.mjs", "death-cult.mjs", ...CATALOG_WATCH_FILES], async () => {
+  registerSeeder("bestiary", ["nightlords-data.mjs", "nightlords-library.mjs", "aeldari-weapons.mjs", "bestiary-library.mjs", "aeldari-beasts-ext.mjs", "drukhari-bestiary.mjs", "bestiary-portraits.mjs", "toad-npcs.mjs", "death-cult.mjs", "mechanicum-arsenal.mjs", "mechanicum-bestiary.mjs", ...CATALOG_WATCH_FILES], async () => {
     const { AELDARI_WEAPONS, MECHADENDRITE_WEAPONS } = await import("../../constants/aeldari-weapons.mjs");
     const { BESTIARY_LIBRARY } = await import("../../constants/bestiary-library.mjs");
     const { resolveBestiaryArt, isPlaceholderArt, bestiaryTokenDim } = await import("../../constants/bestiary-portraits.mjs");

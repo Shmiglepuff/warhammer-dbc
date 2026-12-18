@@ -179,7 +179,7 @@
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   background:
     linear-gradient(90deg, color-mix(in srgb, var(--cs-bg-0, #090c11) 36%, transparent), color-mix(in srgb, var(--cs-bg-0, #090c11) 58%, transparent)),
-    url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") center / 100% 100% no-repeat;
+    var(--cs-sec-bar-url, url("../../assets/rogue-trader/sheet/cs-sec-bar.webp")) center / 100% 100% no-repeat;
   filter: var(--cs-sec-flt, none);
   font: 700 calc(11.5px + var(--wfz, 0px)) var(--fe); font-variant: small-caps;
   letter-spacing: .1em; color: var(--br-hi); text-shadow: 0 1px 2px #000;

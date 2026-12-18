@@ -450,14 +450,24 @@ test("release cascade, select/input clipping, terminal bar, xenos litanies & bes
   assert.match(hudCss, /html\.wh-theme-drukhari\s+\.whx-wing\s*\{[^}]*top:\s*32\.6%/, "cog-hud.css must fit wings inside Drukhari chassis");
   assert.match(hudCss, /html\.wh-theme-drukhari\s+\.whx-socket\s*\{[^}]*top:\s*35\.9%/, "cog-hud.css must center Drukhari weapon sockets");
   assert.match(hudCss, /html\.wh-theme-drukhari\s+\.whx-pedestal\s*\{[^}]*top:\s*66\.2%/, "cog-hud.css must seat Drukhari pedestal plaque inside frame");
-  assert.match(hudCss, /html\.wh-theme-harlequin\s+\.whx-wing\s*\{[^}]*top:\s*26\.8%/, "cog-hud.css must fit wings inside Harlequin chassis");
-  assert.match(hudCss, /html\.wh-theme-harlequin\s+\.whx-socket\s*\{[^}]*top:\s*32\.6%/, "cog-hud.css must center Harlequin weapon sockets");
-  assert.match(hudCss, /html\.wh-theme-harlequin\s+\.whx-pedestal\s*\{[^}]*top:\s*68\.8%/, "cog-hud.css must seat Harlequin pedestal plaque inside frame");
+  assert.match(hudCss, /html\.wh-theme-harlequin\s+\.whx-wing\s*\{[^}]*top:\s*32\.8%/, "cog-hud.css must fit wings cleanly inside Harlequin chassis well (below diamond bezel)");
+  assert.match(hudCss, /html\.wh-theme-harlequin\s+\.whx-orb-port\s*\{[^}]*top:\s*26\.2%/, "cog-hud.css must center Harlequin portrait orb inside central circular bezel");
+  assert.match(hudCss, /html\.wh-theme-harlequin\s+\.whx-socket\s*\{[^}]*top:\s*36\.8%/, "cog-hud.css must center Harlequin weapon sockets inside circular gold rings");
+  assert.match(hudCss, /html\.wh-theme-harlequin\s+\.whx-pedestal\s*\{[^}]*top:\s*69\.5%/, "cog-hud.css must seat Harlequin pedestal plaque inside frame");
 
   const shipHudCss = read("styles/cog/cog-ship-hud.css");
   assert.match(shipHudCss, /html\.wh-theme-haemonculi\s+\.whs4\s+\.whs-wing\s*\{[^}]*top:\s*29\.6%/, "cog-ship-hud.css must fit wings inside Haemonculi ship chassis");
   assert.match(shipHudCss, /html\.wh-theme-drukhari\s+\.whs4\s+\.whs-wing\s*\{[^}]*top:\s*31\.6%/, "cog-ship-hud.css must fit wings inside Drukhari ship chassis");
-  assert.match(shipHudCss, /html\.wh-theme-harlequin\s+\.whs4\s+\.whs-wing\s*\{[^}]*top:\s*27\.6%/, "cog-ship-hud.css must fit wings inside Harlequin ship chassis");
+  assert.match(shipHudCss, /html\.wh-theme-harlequin\s+\.whs4\s+\.whs-wing\s*\{[^}]*top:\s*32\.2%/, "cog-ship-hud.css must fit wings cleanly inside Harlequin ship chassis well (no jewel/bezel overlap)");
+
+  // Regression guards for Combat Tracker core CSS, Settings links, Harlequin dock/sheet/CRT polish
+  const combatReliqCss = read("styles/cog/cog-combat-wheel-reliquary.css");
+  assert.match(combatReliqCss, /\.gmc-cbt-bar\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\)/, "cog-combat-wheel-reliquary.css must keep .gmc-cbt-bar styled as a 4-column single row in core CSS (not lazy-only)");
+  assert.match(combatReliqCss, /li\.combatant\s*\{[^}]*display:\s*grid\s*!important/, "cog-combat-wheel-reliquary.css must use a 3-column grid on li.combatant so initiative never overlaps row buttons");
+  const coreUiCssGuard = read("styles/themes/core-ui.css");
+  assert.match(coreUiCssGuard, /#settings\s+a\.button:not\(\.whs-sidebar-launch\)/, "core-ui.css must style #settings a.button links with the same forged 9-slice frame as buttons");
+  assert.match(hwCss, /html:not\(\.wh-theme-imperium\)\s+\.whc-mode-switch\s*\{[^}]*display:\s*none\s*!important/, "cogitator-hardware.css must hide Imperium CRT screen-mode switcher on non-Imperium themes (including Harlequin)");
+  assert.match(navCss, /html\.wh-theme-harlequin\s+#wh-scene-dock\s*\{[\s\S]{0,400}--sd-foot-t:\s*77\.5%/, "cog-nav.css must seat Harlequin Scene Dock footer inside slot 2 (below the gold divider)");
 });
 
 test("Reliquary sheet bars, meters, scene-controls hover, HUD & Drukhari/Haemonculi clipping invariants hold", () => {
