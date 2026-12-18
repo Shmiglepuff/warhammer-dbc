@@ -804,6 +804,14 @@ export class WebwayDioramaWebGL {
       camEye: null, lightDir: this._glbLightDir, starCol: this._glbStarCol,
       atmoCol: null, highlight: 0, time: 0, fogCol: null, linearOutput: false
     };
+    this._onLost = (ev) => { ev.preventDefault(); this.ok = false; };
+    this._onRestored = () => {
+      if (this.disposed) return;
+      this._init();
+      if (this.ok && this.data) this.loadDiorama(this.data);
+    };
+    this.canvas.addEventListener("webglcontextlost", this._onLost, false);
+    this.canvas.addEventListener("webglcontextrestored", this._onRestored, false);
     this._init();
   }
 
@@ -1097,7 +1105,7 @@ export class WebwayDioramaWebGL {
   }
 
   render(cam, state = {}) {
-    if (!this.ok || !this.gl || this.disposed || !this.data) return;
+    if (!this.ok || !this.gl || this.disposed || !this.data || this.gl.isContextLost?.()) return;
     const gl = this.gl;
     const cssW = Math.max(120, state.stageW || cam.vw || 960);
     const cssH = Math.max(120, state.stageH || cam.vh || 620);
@@ -1457,21 +1465,26 @@ export class WebwayDioramaWebGL {
 
   dispose() {
     this.disposed = true;
+    this.canvas?.removeEventListener?.("webglcontextlost", this._onLost);
+    this.canvas?.removeEventListener?.("webglcontextrestored", this._onRestored);
     if (this.glb) { try { this.glb.dispose(); } catch {} this.glb = null; }
     const gl = this.gl;
     if (!gl) return;
-    this._clearSceneMeshes();
-    this._disposeBloomFbos(gl);
-    for (const g of [this._horizonGpu, this._riverGpu, this._fxSphere, this._fxQuad]) {
-      if (!g) continue;
-      gl.deleteVertexArray(g.vao); gl.deleteBuffer(g.vbo); gl.deleteBuffer(g.ibo);
-    }
-    if (this._ptVao) gl.deleteVertexArray(this._ptVao);
-    if (this._ptVbo) gl.deleteBuffer(this._ptVbo);
-    if (this._boltVao) gl.deleteVertexArray(this._boltVao);
-    if (this._boltVbo) gl.deleteBuffer(this._boltVbo);
-    if (this.emptyVao) gl.deleteVertexArray(this.emptyVao);
-    if (this.progs) for (const p of Object.values(this.progs)) gl.deleteProgram(p.prog);
+    try {
+      this._clearSceneMeshes();
+      this._disposeBloomFbos(gl);
+      for (const g of [this._horizonGpu, this._riverGpu, this._fxSphere, this._fxQuad]) {
+        if (!g) continue;
+        gl.deleteVertexArray(g.vao); gl.deleteBuffer(g.vbo); gl.deleteBuffer(g.ibo);
+      }
+      if (this._ptVao) gl.deleteVertexArray(this._ptVao);
+      if (this._ptVbo) gl.deleteBuffer(this._ptVbo);
+      if (this._boltVao) gl.deleteVertexArray(this._boltVao);
+      if (this._boltVbo) gl.deleteBuffer(this._boltVbo);
+      if (this.emptyVao) gl.deleteVertexArray(this.emptyVao);
+      if (this.progs) for (const p of Object.values(this.progs)) gl.deleteProgram(p.prog);
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
+    } catch { /* ignore */ }
     this.gl = null;
     this.ok = false;
   }

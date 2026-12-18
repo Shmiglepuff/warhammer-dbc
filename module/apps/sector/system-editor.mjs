@@ -24,7 +24,7 @@ import { esc } from "../../helpers/html.mjs";
 import { resolveCelestialBodyIcon } from "../../helpers/hud-icons.mjs";
 import { D, CB } from "./state-storage.mjs";
 import { CX, CY, ZONE_ORDER, isStar, modelsForBodyType } from "./system-look.mjs";
-import { SECTOR_MODEL_IDS, readExplicitSectorModelFlag } from "./sector-models.mjs";
+import { STRUCTURE_SECTOR_MODEL_IDS, SPHERICAL_BODY_TYPES, readExplicitSectorModelFlag } from "./sector-models.mjs";
 
 /** Палитра инструментов редактора внутри звёздной системы. */
 export const SYS_TOOLS = [
@@ -348,13 +348,14 @@ export function renderSystemEditorPanel(actor, selectedBody = null) {
               ${modelList.map(m => `<option value="${m.id}" ${curVar === String(m.id) ? "selected" : ""}>${esc(m.label)}</option>`).join("")}
             </select>
           </label>` : ""}
-          <label class="sx-fld"><span>3D-модель сектора (Meshy)</span>
+          ${!SPHERICAL_BODY_TYPES.has(s.bodyType) ? `
+          <label class="sx-fld"><span>3D-модель сооружения</span>
             <select data-body-f="sectorModel">
               <option value="" ${curSectorModel === "" ? "selected" : ""}>— Авто / стандартная —</option>
               <option value="none" ${curSectorModel === "none" ? "selected" : ""}>Без подмены (процедурная)</option>
-              ${Object.entries(SECTOR_MODEL_IDS).map(([mk, mv]) => `<option value="${esc(mk)}" ${curSectorModel === mk ? "selected" : ""}>${esc(mv.label)}</option>`).join("")}
+              ${Object.entries(STRUCTURE_SECTOR_MODEL_IDS).map(([mk, mv]) => `<option value="${esc(mk)}" ${curSectorModel === mk ? "selected" : ""}>${esc(mv.label)}</option>`).join("")}
             </select>
-          </label>
+          </label>` : ""}
           <div class="sx-edit-checks">
             <label class="sx-check"><input type="checkbox" data-body-f="scouted" ${s.scouted ? "checked" : ""}/><span>Разведано игрокам</span></label>
             <label class="sx-check"><input type="checkbox" data-body-f="signal" ${s.signal ? "checked" : ""}/><span>Скрыть сигналом</span></label>

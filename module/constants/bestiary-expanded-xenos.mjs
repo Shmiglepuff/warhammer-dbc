@@ -45,6 +45,7 @@ function makeRec(id, name, faction, sub, role, threat, race, c, wounds, sk, extr
       fate: { value: extra.fate ?? 0, max: extra.fate ?? 0 },
       corruption: { value: 0, threshold: 0 }, insanity: { value: 0, threshold: 0 },
       skills: SK(sk),
+      ...(extra.groupSkills ? { groupSkills: extra.groupSkills } : {}),
       ...(extra.isPsyker ? { isPsyker: true, psyker: { class: extra.psyClass || "unbound", rating: extra.pr, currentRating: extra.pr, sustain: 0 } } : {}),
       notes: `Боевая роль: ${role}.\n\nТактика: ${tactics}${special ? `\n\nОсобенность: ${special}` : ""}\n\nПрофиль создан Кузницей Бестиария.`
     },
@@ -81,7 +82,7 @@ function orkEntries() {
        ab("Хитрый, но Жестокий", "+20 к Скрытности в руинах/джунглях; при атаке из засады +1d10 урона.", 2),
        wp("Слагга с Глушителем", { cls: "pistol", wtype: "solid", rng: 25, rof: [1, 2, 0], dmg: "1d10+4", type: "impact", pen: 0, clip: 12 }),
        wp("Крупный Тесак Коммандос", { dmg: "1d10+4", type: "rending", pen: 3, props: ["tearing"] }),
-       wp("Стиккбомба (Орочья Граната)", { cls: "thrown", wtype: "explosive", rng: 12, rof: [1, 0, 0], dmg: "2d10+2", type: "explosive", pen: 2, props: [{ key: "blast", rating: 4 }], equipped: false }),
+       wp("Стиккбомба (Орочья Граната)", { cls: "thrown", wtype: "explosive", rng: 12, rof: [1, 0, 0], dmg: "2d10+2", type: "blast", pen: 2, props: [{ key: "blast", rating: 4 }], equipped: false }),
        tal("Assassin Strike"), tal("Frenzy")],
       "Подкрадывается вплотную под видом кучи металлолома, закидывает стиккбомбами и режет расчёты."),
 
@@ -131,7 +132,7 @@ function orkEntries() {
        tr("Bestial / Звериный", "Дикий колосс-зверь, ведомый погонщиками."),
        tr("Brutal Charge (6) / Брутальный Натиск (6)", "+6 урона при Натиске, сносит укрепления.", {}, 6),
        wp("Бивни и Топот Сквиггота", { rng: 3, dmg: "2d10+12", type: "impact", pen: 6, props: [{ key: "concussive", rating: 3 }, "wrecker", "reinforced"] }),
-       wp("Башенная Каннон-Пушка (Хоуда)", { cls: "heavy", wtype: "explosive", rng: 150, rof: [1, 0, 0], dmg: "3d10+8", type: "explosive", pen: 6, props: [{ key: "blast", rating: 5 }], equipped: false }),
+       wp("Башенная Каннон-Пушка (Хоуда)", { cls: "heavy", wtype: "explosive", rng: 150, rof: [1, 0, 0], dmg: "3d10+8", type: "blast", pen: 6, props: [{ key: "blast", rating: 5 }], equipped: false }),
        tal("Thunder Charge"), tal("Fearless"), tal("True Grit")],
       "Сметает баррикады бивнями, неся на спине платформу с орками-стрелками и пушкой."),
 
@@ -201,7 +202,7 @@ function tauEntries() {
        arm("Тяжёлый Бронекостюм XV88", 11, { armorType: "power", bodyBonus: 2, maxAgility: 35, strengthBonus: 20, properties: ["sealed"] }),
        ff("Генератор Щита XV88 (1-45)", 45),
        wp("Тяжёлая Рельсовая Пушка XV88", { cls: "heavy", wtype: "exotic", rng: 400, rof: [1, 0, 0], dmg: "3d10+12", type: "impact", pen: 14, clip: 12, props: ["felling", "wrecker", "accurate"], special: "Пробивает броню Ленд Рейдеров и сверхтяжёлой техники." }),
-       wp("Умная Ракетная Система", { cls: "heavy", wtype: "explosive", rng: 150, rof: [1, 4, 0], dmg: "1d10+6", type: "explosive", pen: 4, clip: 24, props: ["homing", { key: "blast", rating: 2 }], equipped: false }),
+       wp("Умная Ракетная Система", { cls: "heavy", wtype: "explosive", rng: 150, rof: [1, 4, 0], dmg: "1d10+6", type: "blast", pen: 4, clip: 24, props: ["homing", { key: "blast", rating: 2 }], equipped: false }),
        tal("Mighty Shot"), tal("Deadeye Shot"), tal("True Grit"), tal("Bulging Biceps")],
       "Закрепляется на дальней огневой позиции и методично расстреливает танки и монстров гиперзвуковой рельсовой пушкой."),
 
@@ -341,7 +342,7 @@ function votannEntries() {
       { ws: 38, bs: 42, s: 40, t: 44, ag: 30, int: 38, per: 38, wp: 42, fel: 32, inf: 22 }, 16,
       { awareness: "trained", techUse: "trained", athletics: "trained", dodge: "knows" }, { alignment: "loyalist" },
       [...KIN_TRAITS, arm("Броня Пустоты Кинов", 6, { bodyBonus: 1, properties: ["sealed"], special: "Герметичная броня пустоты с вокс-линком." }),
-       wp("Автох-Болтер Кинов", { cls: "basic", wtype: "bolt", rng: 90, rof: [1, 3, 0], dmg: "1d10+6", type: "explosive", pen: 4, clip: 24, props: ["tearing", "reliable"] }),
+       wp("Автох-Болтер Кинов", { cls: "basic", wtype: "bolt", rng: 90, rof: [1, 3, 0], dmg: "1d10+6", type: "blast", pen: 4, clip: 24, props: ["tearing", "reliable"] }),
        wp("Ионный Бластер", { cls: "basic", wtype: "exotic", rng: 70, rof: [1, 2, 0], dmg: "1d10+7", type: "energy", pen: 5, clip: 20, equipped: false }),
        wp("Плазменный Нож Кинов", { dmg: "1d5+4", type: "energy", pen: 3, equipped: false }),
        tal("Rapid Reload"), tal("True Grit")],
@@ -349,9 +350,9 @@ function votannEntries() {
 
     makeRec("xenos:votann:pioneer", "Пионер Гернкиров (Hernkyn)", f, s, "Разведчик-следопыт", 3, "",
       { ws: 38, bs: 46, s: 40, t: 44, ag: 38, int: 40, per: 46, wp: 42, fel: 34, inf: 24 }, 17,
-      { awareness: "expert", survival: "expert", stealth: "trained", pilotGround: "expert" }, { alignment: "loyalist" },
+      { awareness: "expert", survival: "expert", stealth: "trained" }, { alignment: "loyalist", groupSkills: { operate: [{ specialty: "Наземный", rank: "expert", char: "ag", cost: 0, total: 0 }] } },
       [...KIN_TRAITS, arm("Плащ и Броня Гернкира", 5, { properties: ["sealed"] }),
-       wp("Болтерный Дробовик Кинов", { cls: "basic", wtype: "bolt", rng: 40, rof: [1, 2, 0], dmg: "1d10+6", type: "explosive", pen: 3, clip: 12, props: ["scatter", "tearing"] }),
+       wp("Болтерный Дробовик Кинов", { cls: "basic", wtype: "bolt", rng: 40, rof: [1, 2, 0], dmg: "1d10+6", type: "blast", pen: 3, clip: 12, props: ["scatter", "tearing"] }),
        wp("Магна-Рельсовый Карабин", { cls: "basic", wtype: "exotic", rng: 140, rof: [1, 0, 0], dmg: "2d10+7", type: "impact", pen: 8, clip: 8, props: ["accurate"], equipped: false }),
        tal("Marksman"), tal("Hip Shooting"), tal("Hard Target")],
       "Обходит фланги на магна-койл байке, отмечает цели развед-сканерами и бьёт с короткой дистанции."),
@@ -384,7 +385,7 @@ function votannEntries() {
        arm("Экзо-Броня Эйнхира", 10, { armorType: "power", bodyBonus: 2, maxAgility: 40, strengthBonus: 15, properties: ["sealed"] }),
        wp("Волкитный Дезинтегратор Эйнхира", { cls: "basic", wtype: "exotic", rng: 60, rof: [1, 3, 0], dmg: "1d10+8", type: "energy", pen: 5, clip: 24, props: ["tearing", "flame"] }),
        wp("Сотрясающая Перчатка Эйнхира", { dmg: "2d10+8", type: "impact", pen: 8, props: ["powerField", { key: "concussive", rating: 2 }] }),
-       wp("Наплечный Гранатомёт", { cls: "basic", wtype: "explosive", rng: 45, rof: [1, 2, 0], dmg: "1d10+5", type: "explosive", pen: 2, props: [{ key: "blast", rating: 3 }], equipped: false }),
+       wp("Наплечный Гранатомёт", { cls: "basic", wtype: "explosive", rng: 45, rof: [1, 2, 0], dmg: "1d10+5", type: "blast", pen: 2, props: [{ key: "blast", rating: 3 }], equipped: false }),
        tal("Swift Attack"), tal("Crushing Blow"), tal("True Grit"), tal("Fearless")],
       "Телепортируется в ключевую точку в непробиваемой экзо-броне AP 10/12 и сметает вражескую элиту."),
 
@@ -396,7 +397,7 @@ function votannEntries() {
        ff("Рампеарт-Гребень (1-50)", 50, "tech", "dome", "Прикрывает Каля и телохранителей силовым куполом."),
        ab("Мрачная Эффективность", "Раз в раунд вешает Жетон Обиды на видимого врага: вся Лига получает +10 к атакам и +2 урона по нему.", 4),
        wp("Массовый Молот / Силовой Топор Каля", { dmg: "2d10+9", type: "energy", pen: 8, props: ["powerField", "felling"] }),
-       wp("Автох-Комбиболтер Каля", { cls: "basic", wtype: "bolt", rng: 90, rof: [1, 3, 0], dmg: "1d10+7", type: "explosive", pen: 5, clip: 24, props: ["tearing", "accurate"] }),
+       wp("Автох-Комбиболтер Каля", { cls: "basic", wtype: "bolt", rng: 90, rof: [1, 3, 0], dmg: "1d10+7", type: "blast", pen: 5, clip: 24, props: ["tearing", "accurate"] }),
        tal("Air of Authority"), tal("Iron Discipline"), tal("Blademaster"), tal("Combat Master"), tal("Fearless")],
       "Координирует весь Клятвенный Отряд, раздаёт Жетоны Обиды и возглавляет решающий штурм.")
   ];
@@ -410,8 +411,8 @@ function aeldariExpandedEntries() {
       { acrobatics: "expert", dodge: "expert", awareness: "expert" }, { alignment: "" },
       [...ELDAR_CORE, arm("Аспектная Броня Ястреба", 6),
        tr("Flyer (14) / Крылья Ястреба (14)", "Стремительный маневренный полёт 14 м.", {}, 14),
-       wp("Лазбластер Ястреба", { cls: "basic", wtype: "las", rng: 90, rof: [1, 4, 6], dmg: "1d10+5", type: "energy", pen: 3, clip: 60, props: ["reliable"] }),
-       wp("Гранатомётная Бомбардировка", { cls: "thrown", wtype: "explosive", rng: 15, rof: [1, 0, 0], dmg: "2d10+3", type: "explosive", pen: 3, props: [{ key: "blast", rating: 4 }], equipped: false }),
+       wp("Лазбластер Ястреба", { cls: "basic", wtype: "laser", rng: 90, rof: [1, 4, 6], dmg: "1d10+5", type: "energy", pen: 3, clip: 60, props: ["reliable"] }),
+       wp("Гранатомётная Бомбардировка", { cls: "thrown", wtype: "explosive", rng: 15, rof: [1, 0, 0], dmg: "2d10+3", type: "blast", pen: 3, props: [{ key: "blast", rating: 4 }], equipped: false }),
        tal("Hard Target"), tal("Hip Shooting"), tal("Step Aside")],
       "Пролетает над строем врага, сбрасывая осколочные заряды, и осыпает пехоту шквалом лазерного огня."),
 
@@ -429,8 +430,8 @@ function aeldariExpandedEntries() {
       { awareness: "expert", dodge: "trained" }, { alignment: "" },
       [...ELDAR_CORE, arm("Тяжёлая Броня Жнеца", 8, { bodyBonus: 1, special: "Стабилизирующие захваты для стрельбы без штрафов." }),
        ab("Дальномер Жнеца", "Игнорирует штрафы укрытия и движения цели при стрельбе из пусковой установки.", 3),
-       wp("Ракетница Жнеца (Звёздный Залп)", { cls: "heavy", wtype: "explosive", rng: 300, rof: [1, 2, 0], dmg: "2d10+8", type: "explosive", pen: 8, clip: 12, props: ["accurate", "felling"] }),
-       wp("Ракетница Жнеца (Звёздный Рой)", { cls: "heavy", wtype: "explosive", rng: 300, rof: [1, 0, 0], dmg: "1d10+7", type: "explosive", pen: 4, clip: 12, props: [{ key: "blast", rating: 4 }], equipped: false }),
+       wp("Ракетница Жнеца (Звёздный Залп)", { cls: "heavy", wtype: "explosive", rng: 300, rof: [1, 2, 0], dmg: "2d10+8", type: "blast", pen: 8, clip: 12, props: ["accurate", "felling"] }),
+       wp("Ракетница Жнеца (Звёздный Рой)", { cls: "heavy", wtype: "explosive", rng: 300, rof: [1, 0, 0], dmg: "1d10+7", type: "blast", pen: 4, clip: 12, props: [{ key: "blast", rating: 4 }], equipped: false }),
        tal("Marksman"), tal("Deadeye Shot"), tal("Crack Shot"), tal("Bulging Biceps")],
       "Удерживает господствующую высоту и методично стирает тяжёлую пехоту с трёхсот метров."),
 
@@ -459,7 +460,7 @@ function aeldariExpandedEntries() {
       [unnat("s", 8, "Сила"), unnat("t", 8, "Стойкость"), nat(12), sizeTr(3), fear(2),
        tr("From Beyond / Древний Герой в Психокости", "Иммунитет к Страху, ядам, усталости и ментальному контролю."),
        wp("Призрачная Глефа Лорда", { rng: 3, dmg: "2d10+12", type: "energy", pen: 10, props: ["powerField", "felling", "wrecker", "balanced"] }),
-       wp("Светлое Копьё (Bright Lance)", { cls: "heavy", wtype: "las", rng: 250, rof: [1, 0, 0], dmg: "3d10+10", type: "energy", pen: 14, props: ["lance", "accurate"], equipped: false }),
+       wp("Светлое Копьё (Bright Lance)", { cls: "heavy", wtype: "laser", rng: 250, rof: [1, 0, 0], dmg: "3d10+10", type: "energy", pen: 14, props: ["lance", "accurate"], equipped: false }),
        wp("Спаренная Сюрикен-Катапульта", { cls: "basic", wtype: "exotic", rng: 60, rof: [1, 3, 6], dmg: "1d10+5", type: "rending", pen: 4, props: ["twinLinked", "razorSharp"], equipped: false }),
        tal("Crushing Blow"), tal("Swift Attack"), tal("Blademaster"), tal("Fearless")],
       "Возвышается над полем боя, выжигая танки Светлым Копьём и разрубая дредноутов призрачной глефой."),

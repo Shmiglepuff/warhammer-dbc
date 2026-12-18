@@ -12,8 +12,8 @@ export const TAB_MANIFEST = Object.freeze({
     draggableItems: false
   }),
   combat: Object.freeze({
-    // «Бой» использует techMiracles (подвкладка Техночудес), body.ecg (полоса ран) и minions (подвкладка Свиты).
-    context: ["combatWeapons", "shields", "psyPowers", "tech", "bodyEcg", "combatControls", "minions"],
+    // «Бой» использует techMiracles (подвкладка Техночудес), psyker (isEldar), body.ecg (полоса ран) и minions (подвкладка Свиты).
+    context: ["combatWeapons", "shields", "psyPowers", "psyker", "tech", "bodyEcg", "combatControls", "minions"],
     listeners: ["conditionsUI", "minionsUI", "general", "advance", "powers", "items", "conditions", "combat", "minions"],
     draggableItems: true
   }),
@@ -105,7 +105,8 @@ export const SAFE_VIEW_SELECTOR = [
   ".stx-buffs-manage-btn", ".ae-filter-btn", ".ae-edit-btn", ".mech-open-item-btn",
   ".haem-step-head",
   ".mnx-guide-toggle", ".mnx-open-sheet", ".mnx-focus-token", ".mnx-open-window", ".abx-open-minions",
-  ".rel-flt", ".rel-card-open", ".rel-open-graph"
+  ".rel-flt", ".rel-card-open", ".rel-open-graph",
+  "[data-ce-tab]", "[data-ce-view-all]", "[data-ce-open-hub]"
 ].join(", ");
 
 /**

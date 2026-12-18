@@ -64,7 +64,8 @@ export function postSimpleCard(actor, title, bodyHtml, {
  * Шаблонная карточка из .hbs-файла.
  */
 export async function postTemplateCard({ template, data, actor = null, flags = {}, rolls, messageMode, speaker }) {
-  const content = await renderTemplate(template, data);
+  const renderTpl = globalThis.foundry?.applications?.handlebars?.renderTemplate ?? globalThis.renderTemplate;
+  const content = await renderTpl(template, data);
   const msgData = applyMessageModeData({
     speaker: maskedSpeaker(actor, speaker),
     content,

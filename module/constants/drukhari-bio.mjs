@@ -633,7 +633,7 @@ export const DRUKHARI_CHEMISTRY = [
     system: {
       drukhari: true,
       description: "R 3. Драгоценнейший наркотик Комморы: плод, выросший на щупальцах Медузы из эмоций её жертв. Для друкхари очищает разум и позволяет заново ощущать эмоции добычи.",
-      drugCategory: "narcotic", deliveryMethod: "oral", availability: 3, quantity: 1,
+      drugCategory: "narcotic", deliveryMethod: "pill", availability: 3, quantity: 1,
       quality: "common", duration: "см. эффект",
       effect:
         "Приём: таблетка (откусить кусок). Эффект зависит от типа существа.\n\n"

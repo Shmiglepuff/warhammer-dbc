@@ -162,6 +162,12 @@ test("1. Количества библиотек и 0 потерянных за�
     "aeldari-tech|weapon|Pulse-Disintegration / Импульсный Дезинтегратор", // → Pulse Disintegrators / Импульсные Дезинтеграторы
     "aeldari-tech|vehicleGear|Джетбайк Раптор (Друкхари)",             // → Джетбайк Раптор
     "aeldari-tech|vehicleGear|Рассеивающий Щит (Экзодиты)",            // → Рассеивающий Щит
+    // Переименованное оружие техники «Книги Техники Аэльдари» (обновление Google Doc):
+    'aeldari-tech|weapon|"Firestorm" Scatter Laser / Рассеивающий Лазер "Огнешторм"', // → "Firestorm" Scatter Laser / Рассеивающий Лазер "Огненный Шторм"
+    "aeldari-tech|weapon|Deathshroud Cannon / Пушка Покрова Смерти",   // → Deathshroud Cannon / Пушка Саван Смерти
+    "aeldari-tech|weapon|Twin Doomweaver / Сдвоенный Ткач Рока",       // → Twin Doomweaver / Сдвоенный Прядильщик Рока
+    "aeldari-tech|weapon|Twin Pulse Laser / Сдвоенный Импульсный Лазер", // → Twin Phoenix Pulse Laser / Сдвоенный Импульсный Лазер Феникса
+    "aeldari-tech|weapon|Voidspinner Array / Матрица Пустоткача",      // → Voidspinner Array / Матрица Пустотного Прядильщика
     // Дедуплицированные/некнижные записи «Книги Аэльдари» и «Ответвлений» (v0.5.6):
     "aeldari|weapon|Каэла Менша Шхелве, Песнь Кроваворукого",          // → Каэла Менша Шхелве
     "aeldari|weapon|Swooping Hawk Grenade Pack / Набор Гранат Пикирующие Ястреба", // → Набор Гранат Пикирующих Ястребов

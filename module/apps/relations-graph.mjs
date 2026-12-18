@@ -200,6 +200,15 @@ export class RelationsGraphApp extends BaseApp {
     const { signal } = this._renderAbort;
     wireGraphActions(this, part, { signal });
     wireGraphGestures(this, part, { signal });
+    if (this._refocusSearch) {
+      this._refocusSearch = false;
+      const inp = part.querySelector(".rg-search");
+      if (inp) {
+        inp.focus();
+        const pos = inp.value.length;
+        try { inp.setSelectionRange(pos, pos); } catch { /* ignore */ }
+      }
+    }
   }
 }
 

@@ -90,12 +90,19 @@ export async function _applyCommandReq(req, user) {
       }
     } else if (req.op === "patchMember" && typeof req.squadId === "string" && typeof req.memberRef === "string" && isPlainObject(req.patch)) {
       const prev = byId.get(req.squadId);
-      if (prev && canManageSquad(prev, user)) {
+      if (prev) {
         const cleanPatch = {};
         for (const [k, v] of Object.entries(req.patch)) {
           if (MEMBER_PATCH_KEYS.has(k)) cleanPatch[k] = Boolean(v);
         }
-        if (Object.keys(cleanPatch).length) {
+        const patchKeys = Object.keys(cleanPatch);
+        const selfMoraleOnly = patchKeys.length === 1 && patchKeys[0] === "moraleBroken";
+        const memberActor = selfMoraleOnly ? resolveCmdActor(req.memberRef) : null;
+        const ownsSelfMember = Boolean(
+          selfMoraleOnly && memberActor && hasOwnerPerm(memberActor, user)
+          && (prev.members || []).some(m => memberMatchesActor(m, req.memberRef))
+        );
+        if (patchKeys.length && (canManageSquad(prev, user) || ownsSelfMember)) {
           const nextMembers = (prev.members || []).map(m => (memberMatchesActor(m, req.memberRef) ? { ...m, ...cleanPatch } : m));
           byId.set(prev.id, { ...prev, members: nextMembers });
           changed = true;

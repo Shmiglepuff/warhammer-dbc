@@ -275,6 +275,7 @@ export class CanvasWeatherRenderer {
     this.bounds = { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
     this.cfg = fx;
     this.layersCfg = layers;
+    this._flashLayer = undefined;
 
     const freshlyMounted = !this.root || this.root.destroyed;
     if (freshlyMounted) {

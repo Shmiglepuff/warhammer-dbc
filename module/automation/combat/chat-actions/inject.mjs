@@ -310,7 +310,7 @@ export function registerChatActions() {
     }
 
     // ── D. Кнопки «✨ Переброс: <Талант>» (СТРОГО на провалах; Knife Fighter — урон на попадании ножом) ──
-    const cardKind = detectCardKind(message, contentText);
+    const cardKind = detectCardKind(message, message?.content || card.innerHTML || contentText);
     const actingActor = findActorFromMessage(message);
     if (cardKind && cardKind !== "damage" && actingActor && (isGM || actingActor.isOwner)) {
       const atkFlag = getFlag(message, NS, "attack");

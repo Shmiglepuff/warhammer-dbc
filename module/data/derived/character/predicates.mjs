@@ -1,7 +1,7 @@
 // module/data/derived/character/predicates.mjs
 import { ANCIENT_MASTERY_RACES } from "../../../constants/races.mjs";
 import { hasHomeworld } from "../../../constants/homeworlds.mjs";
-import { talentFatigueRules } from "../../../constants/talent-mechanics.mjs";
+import { evaluateFatiguePenalty } from "../../../helpers/fatigue.mjs";
 
 export const HIT_LOCATIONS = Object.freeze([
   "head", "body", "leftArm", "rightArm", "leftLeg", "rightLeg"
@@ -46,27 +46,7 @@ export function miningFatigueThreshold(actor, tb = null) {
  */
 export function fatiguePenaltyForActor(actor, charKey, opts = {}) {
   if (!actor?.system) return 0;
-  const fatigueExempt = ["t", "inf", "cor", "cog", "pf"];
-  const fat = Number(actor.system.fatigue?.value) || 0;
-  if (fat < 1) return 0;
-  const k = String(charKey ?? "").toLowerCase();
-  if (fatigueExempt.includes(k)) return 0;
-  // Добывающий мир («Потом и кровью»): штрафы за усталость начинаются лишь при fat >= T.b.
-  if (hasHomeworld(actor, "mining")) {
-    const tb = Number(actor.system.characteristics?.t?.bonus) || 0;
-    if (fat < tb) return 0;
-  }
-  // Таланты (стр. 67): Tireless — без штрафа на физические тесты;
-  // Mental Fortitude — без штрафов, пока Усталость не выше W.b;
-  // Liber Noctis (Feast of Fear): при Ужасе сцены 6+ — без штрафов Усталости.
-  const rules = talentFatigueRules(actor);
-  if (rules.has("tireless") && ["ws", "bs", "s", "ag"].includes(k)) return 0;
-  if (rules.has("mentalFortitude") && fat <= (Number(actor.system.characteristics?.wp?.bonus) || 0)) return 0;
-  const night = opts.nightFlag ?? globalThis.canvas?.scene?.getFlag?.("warhammer-dbc", "night");
-  const actorItems = Array.isArray(actor.items) ? actor.items : [...(actor.items?.values?.() ?? actor.items ?? [])];
-  if ((night?.terror || 0) >= 6 + (Number(night?.shift) || 0)
-    && actorItems.some(i => i.type === "talent" && /^Feast of Fear\b/i.test(i.name))) return 0;
-  return -10;
+  return evaluateFatiguePenalty(actor, charKey, opts).penalty;
 }
 
 /** Armour Training (стр. 86): специализация таланта (в имени или поле) по основе слова. */

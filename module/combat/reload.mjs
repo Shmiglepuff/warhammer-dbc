@@ -98,7 +98,8 @@ export async function _reloadWeapon(actor, weapon) {
     return false;
   }
 
-  if (needed <= 0 && !availableAmmo.some(a => a.id !== loadedAmmoId)) {
+  const selectableAmmo = needed <= 0 ? availableAmmo.filter(a => a.id !== loadedAmmoId) : availableAmmo;
+  if (needed <= 0 && !selectableAmmo.length) {
     ui.notifications.info(`${weapon.name}: магазин уже полон (${curMag}/${maxMag}).`);
     return false;
   }
@@ -107,13 +108,17 @@ export async function _reloadWeapon(actor, weapon) {
     ? compatAmmo.find(a => a.id === loadedAmmoId && (a.system.quantity || 0) > 0)
     : null;
 
-  if (!preferredAmmo && availableAmmo.length === 1 && (needed > 0 || availableAmmo[0].id !== loadedAmmoId)) {
-    preferredAmmo = availableAmmo[0];
+  if (!preferredAmmo && selectableAmmo.length === 1) {
+    preferredAmmo = selectableAmmo[0];
   }
 
   if (!preferredAmmo) {
-    preferredAmmo = await _showAmmoSelectDialog(weapon, compatAmmo);
+    preferredAmmo = await _showAmmoSelectDialog(weapon, needed <= 0 ? compatAmmo.filter(a => a.id !== loadedAmmoId) : compatAmmo);
     if (!preferredAmmo) return false;
+  }
+  if (needed <= 0 && preferredAmmo.id === loadedAmmoId) {
+    ui.notifications.info(`${weapon.name}: этот тип боеприпасов уже полностью заряжен (${curMag}/${maxMag}).`);
+    return false;
   }
 
   const ammoSys = preferredAmmo.system;

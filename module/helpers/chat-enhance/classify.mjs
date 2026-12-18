@@ -287,7 +287,7 @@ export function parseRollVerdict({ outcomeText = "", rollVal = null, targetVal =
   const degPatterns = [
     /(?:^|[^\d])(\d+)\s*(?:ст(?:епен(?:и|ья|ей|ь)?|еп\.?)|усп(?:ех(?:а|ов)?|\.)|пров(?:ал(?:а|ов)?|\.)|(?:су|сп)(?=$|[^а-яё])|dos\b|dof\b)/i,
     /[+-]\s*(\d+)\s*(?:су|сп|усп|ст\.?)/i,
-    /(?:успех|провал|попадание|промах|засечено)[^0-9]{0,12}(\d+)\b/i
+    /(?:успех|провал|попадание|промах|засечено)\s*\(\s*[+-]?(\d+)\s*\)/i
   ];
   for (const re of degPatterns) {
     const m = txt.match(re);

@@ -22,7 +22,21 @@ const SYSTEM = "warhammer-dbc";
 // Английское имя свойства → ключ реестра (+ пара алиасов из текста корбука).
 const EN_TO_KEY = (() => {
   const m = {};
-  for (const [key, def] of Object.entries(WEAPON_PROPERTIES)) if (def.en) m[def.en.toLowerCase()] = key;
+  const add = (str, key) => {
+    const s = String(str || "").toLowerCase().trim();
+    if (!s) return;
+    m[s] = key;
+    const sp = s.replace(/[-–−]+/g, " ").replace(/\s+/g, " ");
+    m[sp] = key;
+    m[sp.replace(/\s+/g, "-")] = key;
+  };
+  for (const [key, def] of Object.entries(WEAPON_PROPERTIES)) {
+    if (!def.en) continue;
+    const raw = def.en.toLowerCase();
+    add(raw, key);
+    const stripped = raw.replace(/\s*\([^)]*\)\s*$/, "").trim();
+    if (stripped) add(stripped, key);
+  }
   m["graviton"] = m["graviton"] || m["grav"];
   return m;
 })();
@@ -85,12 +99,12 @@ export function parseWeaponSpecial(special) {
   if (bl) out.baseLabel = bl[1].replace(/\.$/, "").trim();
 
   // Альтернативные профили: «Ярлык (Rng): урон ТИП(Pen), свойства …»
-  const re = /([А-ЯЁ][а-яё]+)\s*(?:\(([^)]*)\))?:\s*(\d*d\d+(?:[+\-]\d+)?)\s*([EIRXЕИРХ])\s*(?:\(([^)]*)\))?((?:\s*,\s*[^.;]+?)*)(?=\s*[.;]|\s*$)/g;
+  const re = /([А-ЯЁ][а-яё]+)\s*(?:\(([^)]*)\))?:\s*(\d*d\d+(?:[+\-−–]\d+)?)\s*([EIRXЕИРХ])\s*(?:\(([^)]*)\))?((?:\s*,\s*[^.;]+?)*)(?=\s*[.;]|\s*$)/g;
   let m;
   while ((m = re.exec(sp)) !== null) {
     const label = m[1];
     const range = (m[2] || "").replace(/[–—]/g, "-").trim();
-    const damage = m[3];
+    const damage = m[3].replace(/[−–]/g, "-");
     const damageType = DTYPE[(m[4] || "").toLowerCase()] || "impact";
     const rawParen = (m[5] || "").trim();
     const tail = m[6] || "";
@@ -108,12 +122,13 @@ export function parseWeaponSpecial(special) {
       raw = raw.trim(); if (!raw) continue;
       const penM = raw.match(/^Pen\s*(\d+)/i);
       if (penM) { penetration = parseInt(penM[1]) || 0; continue; }
-      const nameM = raw.match(/^([A-Za-z][A-Za-z\s]*?)(?:\s*\((\d+)\))?$/);
+      const nameM = raw.match(/^([A-Za-z][A-Za-z\s'-]*?)(?:\s*\(([+\-−–]?\d+)\))?$/);
       if (!nameM) continue;
       const en = nameM[1].trim().toLowerCase();
       const key = EN_TO_KEY[en];
       if (!key) continue;
-      weaponProps.push({ key, rating: nameM[2] != null ? parseInt(nameM[2]) : 0, rating2: 0 });
+      const ratingStr = nameM[2] != null ? nameM[2].replace(/[−–]/g, "-") : null;
+      weaponProps.push({ key, rating: ratingStr != null ? parseInt(ratingStr, 10) : 0, rating2: 0 });
     }
     out.profiles.push({ label, range, damage, damageType, damageSubtype, penetration, weaponProps });
   }

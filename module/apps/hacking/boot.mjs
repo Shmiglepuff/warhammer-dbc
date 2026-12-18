@@ -108,8 +108,9 @@ async function applyChallengeConsequences(rec, won) {
         const j = game.journal?.get?.(c.winJournalId);
         if (j) {
           let shown = false;
-          if (typeof Journal?.show === "function") {
-            await Journal.show(j, { force: true, users: [rec.userId] });
+          const JournalCls = globalThis.foundry?.documents?.collections?.Journal ?? globalThis.Journal;
+          if (typeof JournalCls?.show === "function") {
+            await JournalCls.show(j, { force: true, users: [rec.userId] });
             shown = true;
           }
           if (!shown) {
@@ -588,7 +589,7 @@ function injectWallConfigFields(app, html) {
   if (!game.user?.isGM) return;
   const wallDoc = app?.document || app?.object;
   if (!wallDoc) return;
-  const root = html?.[0] ?? html;
+  const root = html instanceof HTMLElement ? html : (html?.[0] ?? html);
   if (!root || root.querySelector?.("[data-wh-wall-hack]")) return;
 
   const form = root.tagName === "FORM" ? root : (root.querySelector("form") || root);
@@ -801,6 +802,11 @@ export function initHackingBoot() {
     } catch (err) {
       console.warn("warhammer-dbc | pending hackChallenge:", err);
     }
+
+    // Гидратация списка игроков (в v13/v14 Players мог отрендериться до ready)
+    if (globalThis.ui?.players?.element) {
+      injectPlayerListButtons(globalThis.ui.players, globalThis.ui.players.element);
+    }
   });
 
   // 2. Входящие персональные вызовы и живые директивы ГМа в реальном времени
@@ -825,8 +831,8 @@ export function initHackingBoot() {
   // 3. Поля замка в диалоге настроек стены (для ГМа)
   Hooks.on("renderWallConfig", injectWallConfigFields);
 
-  // 4. Быстрая кнопка выдачи взлома рядом с игроками в списке Foundry (только ГМ)
-  Hooks.on("renderPlayerList", injectPlayerListButtons);
+  // 4. Быстрая кнопка выдачи взлома рядом с игроками в списке Foundry (только ГМ; v13/v14: renderPlayers)
+  Hooks.on("renderPlayers", injectPlayerListButtons);
 
   // 5. Shift + ЛКМ по запертой двери на канвасе (игрок → запрос ГМу; ГМ/opt-in → запуск)
   let _doorBindT = 0;

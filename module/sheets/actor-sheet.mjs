@@ -519,6 +519,7 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     if (need("activeBuffsUI")) bindActiveBuffsUI.call(this, html);
     if (need("minionsUI"))     bindMinionsUI.call(this, html);
     if (!onlyTab || need("relationsUI")) bindRelationsUI.call(this, html);
+    if (need("loyalEngine")) wireCoreEngines(html, this.actor);
 
     if (!this.isEditable) return;
 
@@ -547,7 +548,6 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
 
     if (need("loyalEngine")) {
       wireEngine(html, this.actor);
-      wireCoreEngines(html, this.actor);
     }
 
     if (need("surgeon")) {

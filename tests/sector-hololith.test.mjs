@@ -18,10 +18,10 @@ import { renderSystemSceneGL } from "../module/apps/sector/system3d/scene-gl.mjs
 import { renderSystemOverlay2D } from "../module/apps/sector/system3d/overlay-2d.mjs";
 import { buildStarFieldData, bakeStarZoneAtten } from "../module/apps/sector/webgl/scene-packing.mjs";
 import { computeZoomLod } from "../module/apps/sector/map-overlay2d.mjs";
-import { resolveDiverseBodySpec, GLB_MODEL_FILES, resolveGlbModelUrl } from "../module/apps/sector/system-3d.mjs";
-import { collectBodies3D } from "../module/apps/sector/system3d/specs.mjs";
+import { resolveDiverseBodySpec, GLB_MODEL_FILES, resolveGlbModelUrl, computeSystemShipState } from "../module/apps/sector/system-3d.mjs";
+import { collectBodies3D, orbitDur3D } from "../module/apps/sector/system3d/specs.mjs";
 import { layoutSystem } from "../module/apps/sector/system-layout.mjs";
-import { parseGlb, buildModelMatrix } from "../module/apps/sector/glb-mesh-gl.mjs";
+import { parseGlb, buildModelMatrix, buildAxialModelMatrix, buildShipModelMatrix } from "../module/apps/sector/glb-mesh-gl.mjs";
 import {
   SECTOR_MODEL_IDS, SILENCE_REACH_MODEL_BY_KEY, SILENCE_REACH_BODY_MODEL_BY_NAME,
   sectorModelUrl, sectorModelPreviewUrl, resolveSectorModelId, resolveBodySectorModelId, resolveShipModelId
@@ -664,24 +664,12 @@ test("Silence Reach canonical per-body Meshy placements, spoiler masking, orbita
       "Кладбище «Меча и Когтя»": "cruiser-wreck",
       "Порт-Сторож": "fortress-naval",
       "«Ночной Плач»": "cruiser-wreck",
-      "Рэнос Прайм": "world-hive",
-      "Венец Аквилы": "world-shrine",
       "«Свет Мучеников»": "cruiser-wreck",
       "Авто-маяк Инквизиции": "buoy-border",
-      "Феррум-Ноктис": "world-forge",
       "Кольцо Железного Обета": "dock-void",
       "Вольная Верфь «Остов Титана»": "dock-void",
       "«Гнев Сегментума»": "cruiser-wreck",
       "Костяной Причал": "outpost-asteroid",
-      "Нива Праведных": "world-agri",
-      "Каллиста": "world-ocean",
-      "Пепельный Порог": "world-penal",
-      "Виридис-Гниль": "world-plague",
-      "Бастион Арктурия": "world-fortress",
-      "Осколок-VIII": "world-ice",
-      "Кровопад": "world-desert",
-      "Сепулькрум-IX": "world-tomb",
-      "Умбра-Прайм": "gasgiant-ringed",
       "Шпиль Чёрной Слезы": "gate-webway"
     };
     for (const [bName, modelId] of Object.entries(expectedCanonical)) {
@@ -690,6 +678,14 @@ test("Silence Reach canonical per-body Meshy placements, spoiler masking, orbita
       assert.equal(bItem.flags?.["warhammer-dbc"]?.sectorModel, modelId, `${bName} must bind ${modelId}`);
       assert.equal(SILENCE_REACH_BODY_MODEL_BY_NAME[bName], modelId);
       assert.equal(resolveBodySectorModelId(bItem), modelId);
+    }
+
+    // Планеты, луны и газовые гиганты больше НЕ подменяются полусферами/комками world-*.glb — всегда полноценные 3D-сферы
+    for (const pName of ["Рэнос Прайм", "Венец Аквилы", "Феррум-Ноктис", "Осколок-VIII", "Умбра-Прайм", "Бастион Арктурия"]) {
+      const bItem = byName.get(pName);
+      assert.ok(bItem, `Missing planet ${pName} in Silence Reach blueprint`);
+      assert.equal(SILENCE_REACH_BODY_MODEL_BY_NAME[pName], undefined, `${pName} must stay a full 3D procedural sphere`);
+      assert.equal(resolveBodySectorModelId(bItem), null, `${pName} must not resolve legacy planetary GLB`);
     }
 
     // Неименованные / процедурные тела вне реестра каноничных 3D-моделей остаются процедурными
@@ -711,8 +707,13 @@ test("Silence Reach canonical per-body Meshy placements, spoiler masking, orbita
       const renosSys = bp.systems.find(s => s.key === "renos");
       const renosPrime = renosSys.actorData.items.find(i => i.name === "Рэнос Прайм");
       const renosSpec = resolveDiverseBodySpec({ id: renosPrime._id, ...renosPrime }, 0, 5);
-      assert.equal(renosSpec.sectorModelId, "world-hive");
-      assert.ok(renosSpec.customGlbUrl.endsWith("/world-hive.glb"));
+      assert.equal(renosSpec.customGlbUrl, undefined, "Planet must render as full 3D sphere, not Meshy half-planet");
+      const legacyIcePlanetSpec = resolveDiverseBodySpec({
+        id: "ice-legacy", name: "Осколок-VIII",
+        flags: { "warhammer-dbc": { sectorModel: "world-ice" } },
+        system: { bodyType: "planet", climate: "ice" }
+      }, 0, 5);
+      assert.equal(legacyIcePlanetSpec.customGlbUrl, undefined, "Legacy world-ice flag on existing world actor must be ignored in favor of real 3D ice sphere");
 
       const noneSpec = resolveDiverseBodySpec({
         id: "none1", name: "Рэнос Прайм",
@@ -749,12 +750,15 @@ test("Silence Reach canonical per-body Meshy placements, spoiler masking, orbita
       const ferrumLay = layoutSystem(fakeFerrumActor, true);
       const { bodies3D: ferrumBodies } = collectBodies3D(S3D, ferrumLay, true);
       const ringDock = ferrumBodies.find(b => b.body?.name === "Кольцо Железного Обета");
-      assert.ok(ringDock?.moonOrbR > 35, `Expected wider orbital clearance for dock around Meshy forge world, got ${ringDock?.moonOrbR}`);
+      assert.ok(ringDock?.moonOrbR > 35, `Expected clear orbital separation for dock around forge world, got ${ringDock?.moonOrbR}`);
       assert.ok(ringDock?.spec?.customGlbUrl?.endsWith("/dock-void.glb"));
 
-      const edHtml = renderSystemEditorPanel(fakeFerrumActor, { ...ferrumSys.actorData.items.find(i => i.name === "Феррум-Ноктис"), id: "fn1" });
-      assert.ok(edHtml.includes('data-body-f="sectorModel"'), "System editor must render Meshy sectorModel selector");
-      assert.ok(edHtml.includes("cruiser-wreck") && edHtml.includes("world-hive"));
+      const edStationHtml = renderSystemEditorPanel(fakeFerrumActor, { ...ferrumSys.actorData.items.find(i => i.name === "Кольцо Железного Обета"), id: "dock1" });
+      assert.ok(edStationHtml.includes('data-body-f="sectorModel"'), "System editor must render structure sectorModel selector for stations");
+      assert.ok(edStationHtml.includes("cruiser-wreck") && edStationHtml.includes("dock-void"));
+      assert.equal(edStationHtml.includes("world-ice"), false, "Editor selector must exclude legacy half-planet Meshy meshes");
+      const edPlanetHtml = renderSystemEditorPanel(fakeFerrumActor, { ...ferrumSys.actorData.items.find(i => i.name === "Феррум-Ноктис"), id: "fn1" });
+      assert.equal(edPlanetHtml.includes('data-body-f="sectorModel"'), false, "Spherical planets should not expose half-planet GLB override selector");
 
       // Проверка мини-оррериев на карте сектора: звёзды + прямые планеты + маскировка сигналов + синтез пустых систем
       const thramasSys = bp.systems.find(s => s.key === "thramas_wedge");
@@ -763,7 +767,7 @@ test("Silence Reach canonical per-body Meshy placements, spoiler masking, orbita
       assert.ok(thramasOrrery.orbiters.length >= 2 && thramasOrrery.orbiters.length <= 5);
 
       const renosOrrery = collectSectorSystemOrbiters({ id: "ren", name: renosSys.name, role: "hive", actor: { items: renosSys.actorData.items } }, { isGM: false });
-      assert.ok(renosOrrery.orbiters.some(o => o.name === "Рэнос Прайм" && o.modelId === "world-hive"));
+      assert.ok(renosOrrery.orbiters.some(o => o.name === "Рэнос Прайм" && o.modelId === null && o.planetSpec?.kind === 1));
 
       const aqPlayerOrrery = collectSectorSystemOrbiters({ id: "aq", name: aquilaSys.name, actor: fakeAquilaActor }, { isGM: false });
       const aqGmOrrery = collectSectorSystemOrbiters({ id: "aq", name: aquilaSys.name, actor: fakeAquilaActor }, { isGM: true });
@@ -896,12 +900,12 @@ test("LOD GLBs, Silence Reach diversity (19 systems), orbital motion math, and s
       }
     }
 
-    // 3. Synthetic empty system generates 3 diverse orbiters including a station
+    // 3. Synthetic empty system generates 3 diverse orbiters: 2 procedural planets + 1 3D station
     const syn = collectSectorSystemOrbiters({ id: "syn-diverse", name: "Новый Предел", role: "pirate" }, { isGM: false });
     assert.equal(syn.orbiters.length, 3);
-    assert.ok(syn.orbiters.some(o => o.bodyType === "planet"));
-    assert.ok(syn.orbiters.some(o => o.bodyType === "station"));
-    assert.equal(new Set(syn.orbiters.map(o => o.modelId).filter(Boolean)).size, 3);
+    assert.ok(syn.orbiters.some(o => o.bodyType === "planet" && o.modelId === null && o.planetSpec));
+    assert.ok(syn.orbiters.some(o => o.bodyType === "station" && o.modelId === "outpost-asteroid"));
+    assert.equal(syn.orbiters.filter(o => o.modelId).length, 1);
   } finally {
     globalThis.foundry = prevFoundry;
     globalThis.CONST = prevConst;
@@ -1011,7 +1015,14 @@ test("Foundry embedded Item.actor getter never leaks parent StarSystem sectorMod
     id: "sys-tartar",
     documentName: "Actor",
     type: "starSystem",
-    flags: { "warhammer-dbc": { sectorModel: "world-penal" } },
+    flags: { "warhammer-dbc": { sectorModel: "fortress-naval" } },
+    getFlag(ns, key) { return this.flags?.[ns]?.[key]; }
+  };
+  const legacyPlanetActor = {
+    id: "sys-ice",
+    documentName: "Actor",
+    type: "starSystem",
+    flags: { "warhammer-dbc": { sectorModel: "world-ice" } },
     getFlag(ns, key) { return this.flags?.[ns]?.[key]; }
   };
   const starItem = {
@@ -1020,25 +1031,26 @@ test("Foundry embedded Item.actor getter never leaks parent StarSystem sectorMod
     documentName: "Item",
     type: "celestialBody",
     actor: parentActor,
-    flags: { "warhammer-dbc": { sectorModel: "world-penal" } },
+    flags: { "warhammer-dbc": { sectorModel: "fortress-naval" } },
     getFlag(ns, key) { return this.flags?.[ns]?.[key]; },
     system: { bodyType: "star", starClass: "redGiant" }
   };
-  const unflaggedPlanetItem = {
-    id: "pl-plain",
-    name: "Вулкан-Пустошь",
+  const unflaggedStationItem = {
+    id: "st-plain",
+    name: "Орбитальный Пост",
     documentName: "Item",
     type: "celestialBody",
     actor: parentActor,
     flags: {},
     getFlag(ns, key) { return this.flags?.[ns]?.[key]; },
-    system: { bodyType: "planet", zone: "primaryBiosphere" }
+    system: { bodyType: "station", zone: "primaryBiosphere" }
   };
 
-  assert.equal(resolveBodySectorModelId(starItem), null, "Star item must never resolve a planetary GLB even with flag or Item.actor");
-  assert.equal(resolveBodySectorModelId(unflaggedPlanetItem), null, "Unflagged body item must never inherit parent StarSystem sectorModel via .actor");
+  assert.equal(resolveBodySectorModelId(starItem), null, "Star item must never resolve a GLB even with flag or Item.actor");
+  assert.equal(resolveBodySectorModelId(unflaggedStationItem), null, "Unflagged station item must never inherit parent StarSystem sectorModel via .actor");
   assert.equal(resolveDiverseBodySpec(starItem, 0, 1).customGlbUrl, undefined, "Star 3D spec must stay procedural without customGlbUrl");
-  assert.equal(resolveSectorModelId({ id: "sys-tartar", actor: parentActor }), "world-penal", "Sector map system node still unwraps parentActor");
+  assert.equal(resolveSectorModelId({ id: "sys-tartar", actor: parentActor }), "fortress-naval", "Sector map system node still unwraps real structure model on parentActor");
+  assert.equal(resolveSectorModelId({ id: "sys-ice", actor: legacyPlanetActor }), null, "Legacy half-planet flag on system falls back to real procedural 3D planet");
 });
 
 test("Bridge tactical hololith upgrades: audio, pings, overlays & GLSL shaders", () => {
@@ -1066,12 +1078,15 @@ test("Bridge tactical hololith upgrades: audio, pings, overlays & GLSL shaders",
 
   // 3. Overlay chrome exposes factions layer, tactical bridge mode, and audio toggle
   const prevLayer = D.layer;
+  const prevGameOv = globalThis.game;
+  globalThis.game = { user: { isGM: true } };
   D.layer = "sector";
   const ovHtml = renderOverlays();
   assert.ok(ovHtml.includes('data-ov="factions"'), "Factions overlay button present");
   assert.ok(ovHtml.includes('data-act="holo-tac-toggle"'), "Tactical bridge mode toggle present");
   assert.ok(ovHtml.includes('data-act="holo-audio-toggle"'), "Audio cogitator toggle present");
   D.layer = prevLayer;
+  globalThis.game = prevGameOv;
 
   // 4. Shaders include tactical composite mode & night-side GLB glow
   assert.ok(COMPOSITE_FS.includes("uTacMode") && COMPOSITE_FS.includes("uTime"), "COMPOSITE_FS has tactical uniforms");
@@ -1283,16 +1298,23 @@ test("Dossier 3D planet switch: WebP preview + LOD-first GLB loading prevents le
   assert.ok(glbSrc.includes("isFailed(url)"), "GlbMeshRenderer exposes isFailed(url)");
   assert.ok(glbSrc.includes("this._loadQueue.unshift(entry)"), "Priority loads jump to front of GLB queue");
 
-  // 5. System3D specs attach both customGlbUrl and customGlbLodUrl for fast 3D system loading
-  const customBody = {
+  // 5. System3D specs attach hero + LOD GLBs for real 3D structures, while keeping planets as true 3D spheres
+  const customStation = {
     id: "b-fort",
-    name: "Бастион Арктурия",
-    system: { bodyType: "planet", worldClass: "fortress" },
-    flags: { "warhammer-dbc": { sectorModel: "world-fortress" } }
+    name: "Порт-Сторож",
+    system: { bodyType: "station" },
+    flags: { "warhammer-dbc": { sectorModel: "fortress-naval" } }
   };
-  const bodySpec = resolveDiverseBodySpec(customBody, 0, 3);
-  assert.ok(bodySpec.customGlbUrl?.endsWith("/world-fortress.glb"), "System3D body spec includes hero GLB");
-  assert.ok(bodySpec.customGlbLodUrl?.endsWith("/lod/world-fortress.glb"), "System3D body spec includes fast LOD GLB");
+  const stationSpec = resolveDiverseBodySpec(customStation, 0, 3);
+  assert.ok(stationSpec.customGlbUrl?.endsWith("/fortress-naval.glb"), "System3D station spec includes hero GLB");
+  assert.ok(stationSpec.customGlbLodUrl?.endsWith("/lod/fortress-naval.glb"), "System3D station spec includes fast LOD GLB");
+  const legacyPlanet = {
+    id: "b-ice",
+    name: "Аквилон-IV",
+    system: { bodyType: "planet", climate: "ice" },
+    flags: { "warhammer-dbc": { sectorModel: "world-ice" } }
+  };
+  assert.equal(resolveDiverseBodySpec(legacyPlanet, 0, 3).customGlbUrl, undefined, "Planet with legacy world-ice flag uses real 3D sphere");
 
   // 6. CSS styles .dx-hero-poster and hides it smoothly when .is-3d-ready is active
   const cssSrc = fs.readFileSync(path.join(ROOT, "styles/cog/cog-sector-reliquary.css"), "utf8");
@@ -1458,4 +1480,78 @@ test("Koronus Expanse large canvas scaling (up to 24000x15000), adaptive grid & 
   const packSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/webgl/scene-packing.mjs"), "utf8");
   assert.ok(packSrc.includes("Math.min(520, Math.max(185, cw * 0.115))"),
     "scene-packing caps black-hole intrinsic void radius proportionally on huge canvases");
+});
+
+test("System3D calm orbital pacing, precession-free axial spins, and physically accurate ship orientation", () => {
+  // 1. buildAxialModelMatrix keeps the tilted spin axis (column 1) strictly invariant as spinY changes (zero precession)
+  const mSpin0 = buildAxialModelMatrix([5, 10, -3], 1, 0.25, -0.18, 0);
+  const mSpin1 = buildAxialModelMatrix([5, 10, -3], 1, 0.25, -0.18, 2.1);
+  assert.ok(Math.abs(mSpin0[4] - mSpin1[4]) < 1e-6 && Math.abs(mSpin0[5] - mSpin1[5]) < 1e-6 && Math.abs(mSpin0[6] - mSpin1[6]) < 1e-6,
+    "Axial spin axis must remain fixed in world space across all spinY angles");
+  // Column vectors are orthonormal
+  const len0 = Math.hypot(mSpin1[0], mSpin1[1], mSpin1[2]);
+  const len1 = Math.hypot(mSpin1[4], mSpin1[5], mSpin1[6]);
+  const len2 = Math.hypot(mSpin1[8], mSpin1[9], mSpin1[10]);
+  const dot01 = mSpin1[0] * mSpin1[4] + mSpin1[1] * mSpin1[5] + mSpin1[2] * mSpin1[6];
+  assert.ok(Math.abs(len0 - 1) < 1e-5 && Math.abs(len1 - 1) < 1e-5 && Math.abs(len2 - 1) < 1e-5 && Math.abs(dot01) < 1e-5,
+    "buildAxialModelMatrix rotation basis must be orthonormal");
+
+  // 2. buildShipModelMatrix aligns bow (-X) along velocity (dx, 0, dz), keeps level pitch=0, banks inward on roll<0, and pitches nose up on pitch<0
+  for (const ang of [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5]) {
+    const tx = -Math.sin(ang);
+    const tz = Math.cos(ang);
+    const yaw = Math.atan2(tz, -tx);
+    const ms = buildShipModelMatrix([0, 0, 0], 1, yaw, 0, -0.12);
+    // Bow = M * (-1, 0, 0) = (-m[0], -m[1], -m[2])
+    const bow = [-ms[0], -ms[1], -ms[2]];
+    assert.ok(Math.hypot(bow[0] - tx, bow[1], bow[2] - tz) < 1e-5, `Ship bow must match tangent at ang=${ang}`);
+    // Dorsal up = M * (0, 1, 0) = (m[4], m[5], m[6]) must lean INWARD toward orbit center (-cos(ang), 0, -sin(ang))
+    const inwardDot = ms[4] * (-Math.cos(ang)) + ms[6] * (-Math.sin(ang));
+    assert.ok(inwardDot > 0.1, `Ship dorsal axis must bank inward into orbital turn (dot=${inwardDot})`);
+  }
+  const mClimb = buildShipModelMatrix([0, 0, 0], 1, 0, -0.20, 0);
+  assert.ok(-mClimb[1] > 0.19, "Negative pitch raises ship bow (-X) upward during climb");
+
+  // 3. Calm planetary & lunar orbital periods + planar tilted moon orbit (y(a+pi) == -y(a), not sin(2a) saddle)
+  assert.ok(orbitDur3D(160) >= 300, `Inner planet orbit must be calm (>=300s), got ${orbitDur3D(160)}`);
+  assert.ok(orbitDur3D(450) > orbitDur3D(160), "Outer planets must take longer per orbit than inner planets");
+  const actor = {
+    id: "sys-calm-orbits",
+    name: "Тест Орбит 3D",
+    items: [
+      { id: "s1", name: "Светило", type: "celestialBody", system: { bodyType: "star", starClass: "yellowDwarf" } },
+      { id: "p1", name: "Мир I", type: "celestialBody", system: { bodyType: "planet", parentId: "s1", zone: "innerCauldron", scouted: true } },
+      { id: "m1", name: "Луна I", type: "celestialBody", system: { bodyType: "moon", parentId: "p1", scouted: true } }
+    ]
+  };
+  const lay = layoutSystem(actor, true);
+  const mRec = lay.groups[0].orbits[0].moons[0];
+  assert.ok(mRec.dur >= 120, `Moon orbital period must be calm (>=120s), got ${mRec.dur}`);
+  const col0 = collectBodies3D({ time: 0, _specCache: new Map(), _systemSpecs: new Map() }, lay, true).bodies3D;
+  const colHalf = collectBodies3D({ time: mRec.dur * 0.5, _specCache: new Map(), _systemSpecs: new Map() }, lay, true).bodies3D;
+  const p0 = col0.find(b => b.id === "p1"), m0 = col0.find(b => b.id === "m1");
+  const pH = colHalf.find(b => b.id === "p1"), mH = colHalf.find(b => b.id === "m1");
+  const relY0 = m0.pos[1] - p0.pos[1];
+  const relYH = mH.pos[1] - pH.pos[1];
+  assert.ok(Math.abs(relY0 + relYH) < 1e-4, `Moon vertical offset must be a true tilted plane (y(a)+y(a+pi)==0), got ${relY0} vs ${relYH}`);
+
+  // 4. System3D ship: stations at Mandeville when !f.body, starts settled without bogus sprint, curves smoothly on transfer
+  const track = new Map();
+  const mandPos = [420, 0, -280];
+  const ship = { id: "sh1", name: "Крестоносец", body: "", rel: "player", color: "#7cc8ff" };
+  const stMand = computeSystemShipState(ship, 0, { timeSec: 10, now: 5000, dt: 0.016, targetInfo: null, mandWorldPos: mandPos, shipTrack: track });
+  assert.equal(stMand.flyU, 1, "Ship starts settled on its orbit upon entering system");
+  assert.ok(Math.hypot(stMand.shipWorld[0] - mandPos[0], stMand.shipWorld[2] - mandPos[2]) < 50,
+    "Ship without body orbits Mandeville point instead of star corona");
+  assert.ok(stMand.roll < 0 && Math.abs(stMand.pitch) < 1e-6, "Orbiting ship flies level with gentle inward bank");
+  assert.ok(stMand.wakePts.length >= 5, "Ship emits curved multi-segment wake trail");
+
+  // Reassigning ship to a planet initiates smooth Hermite transit
+  const shipMoved = { ...ship, body: "p1" };
+  const stFly = computeSystemShipState(shipMoved, 0, {
+    timeSec: 10.5, now: 5500, dt: 0.016,
+    targetInfo: { pos: [120, 0, 80], r: 22, hasRing: false },
+    mandWorldPos: mandPos, shipTrack: track
+  });
+  assert.ok(stFly.flyU < 1 && stFly.arcPts?.length >= 10, "Reassigning ship body triggers smooth 3D Hermite transit arc");
 });

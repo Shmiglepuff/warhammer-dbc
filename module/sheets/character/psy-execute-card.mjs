@@ -71,8 +71,25 @@ export async function buildPsyDamageAndEffectsSections({
 
   const shootType = sys.shootSubtype || "";
   const isDamaging = Boolean(atk.damage) || ["attack", "psychicShoot", "psychicBlade"].includes(sys.powerType) || !!shootType;
-  const fCtx = { pr: damagePR, basePR, currentPR: curPR, deg: success ? deg : 0, dof: success ? 0 : deg, actor };
-  if (atk.penF) atk.pen = psyValue(atk.penF, fCtx) ?? atk.pen;
+  const xVal = (opts.xVal !== null && opts.xVal !== undefined && opts.xVal !== "" && Number.isFinite(Number(opts.xVal)))
+    ? Number(opts.xVal)
+    : null;
+  const fCtx = { pr: damagePR, basePR, currentPR: curPR, deg: success ? deg : 0, dof: success ? 0 : deg, x: xVal, actor };
+  if (atk.penF) {
+    const detPen = psyValue(atk.penF, fCtx);
+    if (detPen != null) {
+      atk.pen = detPen;
+    } else if (success) {
+      const penExpr = psyExpr(atk.penF, fCtx);
+      if (penExpr) {
+        try {
+          const penRoll = await new Roll(penExpr).evaluate();
+          extraRolls.push(penRoll);
+          atk.pen = Math.max(0, Math.floor(penRoll.total));
+        } catch (_e) { /* keep numeric fallback */ }
+      }
+    }
+  }
   const atkProps = resolveWeaponPropsList(resolvePsyProps(atk.props, fCtx));
   const wpAuto = aggregateAuto(atkProps);
   const attackerTokenUuid = (actor.token ?? actor.getActiveTokens?.()[0]?.document)?.uuid || "";

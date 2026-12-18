@@ -390,14 +390,20 @@ export async function rollSkillCheck(actor, skillKey, {
 }
 
 /** 5. Zero-Trust античит-проверка броска игрока на стороне activeGM. */
-export function verifyCheckMessage(msg, caller, prompt = null) {
+export function verifyCheckMessage(msg, caller, prompt = null, { expectedActor = null } = {}) {
   if (!msg || !caller) return null;
   const authorId = msg.author?.id ?? msg.user?.id ?? msg._source?.author;
   if (!caller.isGM && authorId !== caller.id) return null;
 
   const meta = msg.flags?.[SYS]?.gmcCheck;
   if (!meta || typeof meta !== "object") return null;
-  if (prompt?.id && meta.promptId && meta.promptId !== prompt.id) return null;
+  if (prompt?.id && meta.promptId !== prompt.id) return null;
+  if (expectedActor?.uuid && meta.actorUuid !== expectedActor.uuid) return null;
+  if (prompt?.skillKey && meta.skillKey) {
+    const expSkill = resolveSkillKey(prompt.skillKey) || prompt.skillKey;
+    const gotSkill = resolveSkillKey(meta.skillKey) || meta.skillKey;
+    if (expSkill !== gotSkill) return null;
+  }
 
   const rolls = msg.rolls ?? [];
   if (!rolls.length) return null;
@@ -412,25 +418,30 @@ export function verifyCheckMessage(msg, caller, prompt = null) {
   const v1 = Number(rolls[0].total);
   if (!Number.isFinite(v1) || v1 < 1 || v1 > 100) return null;
 
-  // Пересчитываем порог независимо по реальному актору на сервере activeGM
-  const actor = meta.actorUuid ? (globalThis.fromUuidSync?.(meta.actorUuid)?.actor ?? globalThis.fromUuidSync?.(meta.actorUuid)) : null;
+  // Пересчитываем порог строго на сервере activeGM по реальному актору (без клиентского +30 slack)
+  const resolvedActor = expectedActor
+    || (meta.actorUuid ? (globalThis.fromUuidSync?.(meta.actorUuid)?.actor ?? globalThis.fromUuidSync?.(meta.actorUuid)) : null);
   let expectedThreshold = Number(meta.threshold);
   let opts = { unnatural: 0, critFailAt: 96 };
-  if (actor && prompt?.skillKey) {
-    const info = computeSkillInfo(actor, prompt.skillKey);
-    const fatPen = evaluateFatiguePenalty(actor, info.charKey)?.penalty || 0;
-    const promptMod = Number(prompt.mod) || 0;
-    // Допускаем небольшую разницу только если был ситуационный бонус <= 30, но за основу берём серверный порог
-    const serverThr = Math.round(info.threshold + promptMod + fatPen);
-    if (!Number.isFinite(expectedThreshold) || expectedThreshold > serverThr + 30) {
-      expectedThreshold = serverThr;
+  if (resolvedActor && prompt?.skillKey) {
+    const resolvedSkill = resolveSkillKey(prompt.skillKey) || prompt.skillKey;
+    const info = computeSkillInfo(resolvedActor, resolvedSkill);
+    const fatPen = evaluateFatiguePenalty(resolvedActor, info.charKey)?.penalty || 0;
+    let promptMod = Math.round(Number(prompt.mod) || 0);
+    if (resolvedSkill === "fear" && Number(prompt.fearRating) > 0) {
+      const isImportant = Boolean(resolvedActor.hasPlayerOwner);
+      const fearMap = { 1: isImportant ? 10 : 0, 2: isImportant ? 0 : -10, 3: isImportant ? -10 : -20, 4: isImportant ? -20 : -30 };
+      promptMod += fearMap[Math.max(1, Math.min(4, Number(prompt.fearRating) || 1))] ?? 0;
     }
-    opts = testOpts(actor, info.charKey);
+    expectedThreshold = Math.round(info.threshold + promptMod + fatPen);
+    opts = testOpts(resolvedActor, info.charKey);
   }
   if (!Number.isFinite(expectedThreshold)) return null;
 
   let chosenVal = v1;
-  if ((meta.mode === "adv" || meta.mode === "dis") && rolls[1] && isPureD100(rolls[1])) {
+  const allowAdv = Boolean(prompt?.allowAdv || caller.isGM);
+  const honorSecondDie = (meta.mode === "dis") || (meta.mode === "adv" && allowAdv);
+  if (honorSecondDie && rolls[1] && isPureD100(rolls[1])) {
     const v2 = Number(rolls[1].total);
     const t1 = evalTest(v1, expectedThreshold, opts);
     const t2 = evalTest(v2, expectedThreshold, opts);

@@ -190,7 +190,9 @@ export async function loadCanonicalCatalog({ forceReload = false } = {}) {
     loyMod,
     possMod,
     eliteMod,
-    nlMod
+    nlMod,
+    dcMod,
+    mechMod
   ] = await Promise.all([
     import("../../constants/aeldari-weapons.mjs"),
     import("../../constants/aeldari-armor.mjs"),
@@ -219,7 +221,9 @@ export async function loadCanonicalCatalog({ forceReload = false } = {}) {
     import("../../constants/loyalists.mjs"),
     import("../../constants/possession.mjs"),
     import("../../constants/elite-archetypes.mjs"),
-    import("../../constants/nightlords-library.mjs")
+    import("../../constants/nightlords-library.mjs"),
+    import("../../constants/death-cult.mjs"),
+    import("../../constants/mechanicum-arsenal.mjs")
   ]);
 
   const obsoleteElites = [
@@ -228,9 +232,20 @@ export async function loadCanonicalCatalog({ forceReload = false } = {}) {
   ];
 
   _cachedCatalog = buildCanonicalCatalog({
-    weapons: [...(wepMod.AELDARI_WEAPONS || []), ...(wepMod.MECHADENDRITE_WEAPONS || []), ...(impMod.IMPERIAL_WEAPONS || []), ...(nlMod.NL_WEAPONS || [])],
+    weapons: [
+      ...(wepMod.AELDARI_WEAPONS || []),
+      ...(wepMod.MECHADENDRITE_WEAPONS || []),
+      ...(impMod.IMPERIAL_WEAPONS || []),
+      ...(nlMod.NL_WEAPONS || []),
+      ...(dcMod.DEATH_CULT_WEAPONS || []),
+      ...(mechMod.MECHANICUM_WEAPONS || [])
+    ],
     vehicleWeapons: vWepMod.VEHICLE_WEAPONS || [],
-    armor: [...(armMod.AELDARI_ARMOR || []), ...(impMod.IMPERIAL_ARMOR || [])],
+    armor: [
+      ...(armMod.AELDARI_ARMOR || []),
+      ...(impMod.IMPERIAL_ARMOR || []),
+      ...(mechMod.MECHANICUM_ARMOR || [])
+    ],
     shields: shMod.SHIELD_COMPENDIUM || [],
     eldarShields: shMod.ELDAR_SHIELDS || [],
     ammo: ammoMod.AMMO_LIBRARY || [],

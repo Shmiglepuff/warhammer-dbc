@@ -1321,6 +1321,11 @@ async function exitDiorama(host) {
     ST.dioramaLabelBoxes = [];
     ST.dioZoomOutAcc = 0;
     ST.dioZoomOutAt = 0;
+    if (ST.diorama) {
+      try { ST.diorama.dispose(); } catch {}
+      ST.diorama = null;
+      ST.dioramaLoadedSig = "";
+    }
     renderChromeAndCanvas(host, ST.ctx);
     if (flash && !animOff) await waitMs(50);
   } finally {

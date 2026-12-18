@@ -95,7 +95,7 @@
       <option value="common" {{#if (eq system.quality "common")}}selected{{/if}}>Обычное</option>
       <option value="good"   {{#if (eq system.quality "good")}}selected{{/if}}>Хорошее</option>
       <option value="best"   {{#if (eq system.quality "best")}}selected{{/if}}>Высшее</option>
-      {{#if system.drukhari}}<option value="artisan" {{#if (eq system.quality "artisan")}}selected{{/if}}>Ремесленное (Arts.Q)</option>{{/if}}
+      {{#if (or system.drukhari (eq system.quality "artisan"))}}<option value="artisan" {{#if (eq system.quality "artisan")}}selected{{/if}}>Ремесленное (Arts.Q)</option>{{/if}}
     </select>
     <label class="wr-label">Доступность</label>
     <select class="wr-select-avail availability-select">
@@ -110,6 +110,10 @@
       <option value="3"  {{#if (eq system.availabilityStr "3")}}selected{{/if}}>+3 Чрезвычайно редко</option>
       <option value="4"  {{#if (eq system.availabilityStr "4")}}selected{{/if}}>+4 Почти уникально</option>
       <option value="5"  {{#if (eq system.availabilityStr "5")}}selected{{/if}}>+5 Уникально</option>
+      <option value="6"  {{#if (eq system.availabilityStr "6")}}selected{{/if}}>+6 Реликтовое</option>
+      <option value="7"  {{#if (eq system.availabilityStr "7")}}selected{{/if}}>+7 Мифическое</option>
+      <option value="8"  {{#if (eq system.availabilityStr "8")}}selected{{/if}}>+8 Археотех</option>
+      <option value="9"  {{#if (eq system.availabilityStr "9")}}selected{{/if}}>+9 Легендарное</option>
     </select>
   </div>
   {{#if qualityReminders.length}}

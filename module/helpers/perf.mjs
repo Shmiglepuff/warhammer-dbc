@@ -12,6 +12,17 @@
 const NS = "warhammer-dbc";
 const WIN = ".app.window-app, .application";
 
+/** Извлекает HTMLElement из AppV2.element (в т.ч. HTMLFormElement, где [0] — первый <input>!) или jQuery-обёртки. */
+function resolveEl(v) {
+  if (!v || typeof v !== "object") return null;
+  if (typeof globalThis.HTMLElement === "function") {
+    if (v instanceof globalThis.HTMLElement) return v;
+  } else if (v.nodeType === 1) {
+    return v;
+  }
+  return v[0] ?? v;
+}
+
 let _live = null;
 let _dragWin = null;
 let _dragActive = false;
@@ -50,7 +61,7 @@ export function installFastWindowClose() {
   proto._whFastClose = true;
   const origClose = proto.close;
   proto.close = function (options) {
-    const el = this.element?.[0] ?? this.element;
+    const el = resolveEl(this.element);
     if (el && _dragWin && (el === _dragWin || !_dragWin.isConnected)) {
       if (typeof _cancelActiveGpuDrag === "function") _cancelActiveGpuDrag();
       else endDrag();
@@ -178,7 +189,7 @@ export function installSafeChatPopout() {
         } catch (err) {
           console.error("warhammer-dbc | ChatLog _toggleNotifications error (recovered):", err);
           if (options?.closing || this?.isPopout) {
-            rescueChatPopoutInput(this?.element?.[0] ?? this?.element);
+            rescueChatPopoutInput(resolveEl(this?.element));
           }
         }
       };
@@ -188,7 +199,7 @@ export function installSafeChatPopout() {
     if (typeof origPreClose === "function") {
       proto._preClose = async function (options) {
         if (!this?.isPopout) return origPreClose.call(this, options);
-        const el = this.element?.[0] ?? this.element;
+        const el = resolveEl(this.element);
         try {
           return await origPreClose.call(this, options);
         } catch (err) {
@@ -233,7 +244,7 @@ export function installSafeChatPopout() {
     if (typeof origClose === "function") {
       proto.close = function (options) {
         if (!this?.isPopout) return origClose.call(this, options);
-        const el = this.element?.[0] ?? this.element;
+        const el = resolveEl(this.element);
         const forceCleanup = (reason) => {
           if (reason) console.warn("warhammer-dbc | ChatLog popout close fallback:", reason);
           rescueChatPopoutInput(el);
@@ -346,7 +357,7 @@ function installGpuWindowDrag() {
         try { origUp.call(this, event); } catch { /* cleanup prior Draggable listeners */ }
       }
       const res = origDown.call(this, event);
-      const el = this.element?.[0] ?? this.element;
+      const el = resolveEl(this.element);
       const app = this.app;
       const target = event?.target;
       const onControl = target instanceof Element && target.closest("button, a, input, select, textarea, .header-control, .header-button");
@@ -495,6 +506,30 @@ function applyMode() {
   document.body.classList.toggle("wh-anim-full", mode === "full");
 }
 
+/**
+ * Защита от бага ядра Foundry v14 (CombatTracker._onRender):
+ * если обновляется фоновый бой (не текущий ui.combat.viewed), options.renderData
+ * не содержит запись viewed-боя, и `find()` возвращает undefined, после чего ядро
+ * бросает `TypeError: Cannot use 'in' operator to search for 'turn' in undefined`.
+ */
+export function installSafeCombatTrackerRender() {
+  const TrackerCls = globalThis.foundry?.applications?.sidebar?.tabs?.CombatTracker ?? globalThis.CONFIG?.ui?.combat;
+  const proto = TrackerCls?.prototype;
+  if (!proto || typeof proto._onRender !== "function" || proto._whSafeCombatRender) return;
+  proto._whSafeCombatRender = true;
+  const origOnRender = proto._onRender;
+  proto._onRender = async function (context, options) {
+    try {
+      return await origOnRender.call(this, context, options);
+    } catch (err) {
+      if (err instanceof TypeError && /'turn' in undefined|Cannot use 'in' operator/.test(err.message)) {
+        return;
+      }
+      throw err;
+    }
+  };
+}
+
 export function installPerf() {
   if (_perfInstalled) return;
   _perfInstalled = true;
@@ -511,11 +546,13 @@ export function installPerf() {
     installFastWindowClose();
     installSafeWaitForImages();
     installSafeChatPopout();
+    installSafeCombatTrackerRender();
   });
   installGpuWindowDrag();
   installFastWindowClose();
   installSafeWaitForImages();
   installSafeChatPopout();
+  installSafeCombatTrackerRender();
 
   // Активное окно — то, с которым взаимодействовали последним, или только что открытое.
   document.addEventListener("pointerdown", ev => {
@@ -527,7 +564,7 @@ export function installPerf() {
   }, { capture: true, passive: true });
   document.addEventListener("focusin", ev => markLive(ev.target?.closest?.(WIN)), true);
   const onRender = (app, _el, _ctx, options) => {
-    const el = app.element?.[0] ?? app.element;
+    const el = resolveEl(app?.element);
     if (el instanceof HTMLElement && !el.classList.contains("wh-live") && el.matches(WIN)) {
       // Новое или явно открываемое/фокусируемое окно (force/isFirstRender) сразу становится активным.
       if (!el.dataset.whSeen || options?.isFirstRender || options?.force) {
@@ -537,7 +574,7 @@ export function installPerf() {
     }
   };
   const onClose = (app) => {
-    const el = app?.element?.[0] ?? app?.element;
+    const el = resolveEl(app?.element);
     if (_live && (_live === el || !_live.isConnected)) _live = null;
     if (_dragWin && (_dragWin === el || !_dragWin.isConnected)) {
       if (typeof _cancelActiveGpuDrag === "function") _cancelActiveGpuDrag();

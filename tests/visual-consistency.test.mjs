@@ -261,6 +261,24 @@ test("xenos & coven themes: Aeldari, Drukhari & Haemonculi are fully wired acros
   assert.match(sheetRelCss, /--cs-tab-active-url:\s*url\("\.\.\/\.\.\/assets\/rogue-trader\/sheet\/cs-tab-active-harlequin\.webp"\)/, "Harlequin must bind active tab asset");
   assert.match(sheetRelCss, /var\(--cs-tab-idle-url,/, "Sheet tabs must consume --cs-tab-idle-url");
   assert.match(sheetRelCss, /var\(--cs-tab-active-url,/, "Sheet tabs must consume --cs-tab-active-url");
+
+  // Bespoke material buttons/plates/slots/bars/tabs (Haemonculi = bone, Drukhari = pure metal, Aeldari = light gold)
+  for (const theme of ["aeldari", "drukhari", "haemonculi"]) {
+    for (const part of ["tab-idle", "tab-active", "mini-plate", "well-slot", "bar-track", "sec-bar"]) {
+      const rel = `assets/rogue-trader/sheet/cs-${part}-${theme}.webp`;
+      assert.ok(fs.existsSync(path.join(ROOT, rel)), `Bespoke theme button/control asset must exist: ${rel}`);
+      assert.match(
+        sheetRelCss,
+        new RegExp(`cs-${part}-${theme}\\.webp`),
+        `cog-sheet-reliquary.css must bind cs-${part}-${theme}.webp`
+      );
+    }
+  }
+  assert.doesNotMatch(
+    sheetRelCss,
+    /html\.wh-theme-drukhari\s*\{[^}]*--cs-tab-flt:\s*saturate\(/,
+    "Drukhari bespoke pure-metal tabs must not apply legacy hue-rotate filter"
+  );
 });
 
 test("scene dock: compact mode, full/compact toggle, free dragging clamp & popover auto-flip work across all themes", async () => {

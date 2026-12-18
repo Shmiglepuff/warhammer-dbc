@@ -18,6 +18,7 @@ import {
   hasEldarLinguistics10,
   isAncientMasteryCaster,
   isSigilliteFollower,
+  resolvePsyCastAttr,
   sigilliteRunePurchaseInfo,
   validateRunePowerWay,
   worldSingerMusicianThreshold
@@ -54,7 +55,9 @@ export function showManifestDialog(sheet, item) {
   }
 
   const minPR = 1;
-  const cast = sheet._resolvePsyCastAttr(sys);
+  const cast = typeof sheet._resolvePsyCastAttr === "function"
+    ? sheet._resolvePsyCastAttr(sys)
+    : resolvePsyCastAttr(sheet.actor, sys);
   const charAbbr = cast.abbr;
   const charVal = cast.val;
 
@@ -84,6 +87,12 @@ export function showManifestDialog(sheet, item) {
 
   const profiles = sys.profiles || [];
   const variants = sys.variants || [];
+  const X_VAR_RE = /(?<![A-Za-zА-Яа-яЁё0-9])X(?![A-Za-zА-Яа-яЁё0-9])/;
+  const usesXVar = [
+    sys.damage, sys.penFormula, sys.charDamageFormula,
+    ...(sys.weaponProps || []).map(p => p?.rating),
+    ...profiles.flatMap(p => [p?.damage, p?.penFormula, p?.propsText, p?.charDamageFormula])
+  ].some(v => X_VAR_RE.test(String(v ?? "")));
   const NATx = PSY_NATURES[nature] || PSY_NATURES.bound;
   const nonEldarDiscPen = (!isAeldariRace && (isWorldSinger || isWarlockOrSpirit)) ? -30 : 0;
   const isAstroPow = /Астральн(ая Телепатия|ый Слушатель)|Astral (Telepathy|Listener)|Толкование Снов|Dream Deciphering/i.test(item.name || "");
@@ -260,6 +269,11 @@ export function showManifestDialog(sheet, item) {
           ${variants.map((v, i) => `<option value="${i}">${esc(v.label || ("Вариация " + (i + 1)))}${v.testMod ? ` (${v.testMod >= 0 ? "+" : ""}${v.testMod})` : ""}</option>`).join("")}
         </select>
       </div>` : `<input type="hidden" id="psy-variant" value="-1"/>`}
+      ${usesXVar ? `
+      <div class="pm-row">
+        <label data-tooltip="Переменная X из формулы психосилы (например, выбранная область или вложение силы)">Параметр X</label>
+        <input id="psy-x-val" class="pm-input pm-num" type="number" value="1" min="0"/>
+      </div>` : ""}
 
       <details class="pm-adv">
         <summary>Дополнительно</summary>
@@ -310,7 +324,8 @@ export function showManifestDialog(sheet, item) {
             worldSingerBiome: html.find("#psy-ws-biome").val() || "none",
             noEldarRunes:     html.find("#psy-eldar-no-runes").is(":checked"),
             noEldarLang:      html.find("#psy-eldar-no-lang").is(":checked"),
-            runeFateFree:     html.find("#psy-rune-fate-free").length ? html.find("#psy-rune-fate-free").is(":checked") : true
+            runeFateFree:     html.find("#psy-rune-fate-free").length ? html.find("#psy-rune-fate-free").is(":checked") : true,
+            xVal:             usesXVar ? (parseInt(html.find("#psy-x-val").val(), 10) || 0) : null
           });
         }
       },

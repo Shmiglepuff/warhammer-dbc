@@ -5,6 +5,49 @@ export const GITHUB_RELEASES_URL = "https://github.com/Shmiglepuff/warhammer-dbc
 
 export const CHANGELOG_RELEASES = Object.freeze([
   {
+    version: "0.8.24",
+    date: "2026-12-18",
+    major: false,
+    codename: "Книга Техники Эльдар, 3D-Орбиты и Планеты Систем, Тематика Аэльдари и Стабильность Foundry v14",
+    summary: "Полностью синхронизирована обновлённая «Книга Техники Эльдар» (все 40 машин, 99+ орудий, 81 единица снаряжения и автоматика); переработана 3D-карта звёздных систем — орбиты стали спокойными и плавными, корабли получили корректную ориентацию носа, крен и дуги перелёта со шлейфом, а обрезанные полупланеты заменены полноценными 3D-сферами с улучшенными шейдерами; добавлены 14 новых ассетов тем Аэльдари/Друкхари/Гемункулов и проведён 6-волновой аудит стабильности и совместимости с Foundry v14 (766/766 тестов).",
+    sections: [
+      {
+        kind: "added",
+        title: "Новое и Обновлённое — «Книга Техники Эльдар»",
+        items: [
+          "**Полная актуализация парка, орудий и снаряжения Аэльдари (`aeldari-vehicles-book.mjs`, `vehicle-weapons-library.mjs`, `catalog/new-items.mjs`, `vehicle-traits.mjs`, `world-sync/catalog.mjs`, `sync-keys.mjs`)**: перенесены правки по всем **40 машинам** Аэльдари, обновлены характеристики **99+ бортовых орудий** (+2 новых, 6 переименованных с бесшовной миграцией ключей), **81 единицы снаряжения техники** (+2 новых, перерасчёт модификаторов брони) и **9 черт техники**, удалены 5 устаревших патчей в `item-patches.mjs`.",
+          "**Автоматика техники Аэльдари (`vehicle-defense.mjs`, `derived/vehicle/traits-effects.mjs`)**: добавлена и уточнена автоматика *Titanic Holofield* (`−3` к Размеру), разделены правила *Global Pilot* и *Техники Небес*, актуализированы *Энергополе Шагохода 35* и *Полихроматический Камуфляж*."
+        ]
+      },
+      {
+        kind: "improved",
+        title: "Улучшения — 3D-Карта Звёздной Системы: Орбиты, Корабли и Полноценные 3D-Планеты",
+        items: [
+          "**Спокойная динамика орбит и осевое вращение без прецессии (`system-3d.mjs`, `glb-mesh-gl.mjs`, `system3d/scene-gl.mjs`, `system3d/shaders.mjs`)**: замедлены и сбалансированы орбитальные периоды планет (~4,5–29 мин), спутников (140–250 с в честной наклонной плоскости без седловидного раскачивания), двойных звёзд и поясов астероидов (в 8–10× спокойнее); добавлена матрица осевого вращения без прецессии `buildAxialModelMatrix`, убраны скачки времени при переполнении и паразитное покачивание обломков и врат.",
+          "**Кинематика и ориентация кораблей (`glb-mesh-gl.mjs`, `system-3d.mjs`, `system3d/scene-gl.mjs`, `system3d/overlay-2d.mjs`, `sector-ships-gl.mjs`)**: добавлены `buildShipModelMatrix` и `computeSystemShipState` — нос кораблей точно смотрит по курсу, на орбите поддерживается ровный горизонт и мягкий внутренний крен, корабли без цели спокойно обращаются у Точки Мандевилля (быстрее планет, без «отката назад»), а при перелётах летят по плавным кривым Эрмита с физическим тангажом и 8-сегментным шлейфом.",
+          "**Полноценные 3D-сферы вместо «полупланет» (`sector-models.mjs`, `system3d/specs.mjs`, `planet-3d.mjs`, `inspector.mjs`, `system-editor.mjs`, `sector-bodies-gl.mjs`)**: отключены обрубленные legacy-GLB (`world-*.glb`, `gasgiant-ringed.glb`, `star-binary.glb`) на всех планетах, спутниках, газовых гигантах и в досье систем (включая старые миры с сохранёнными флагами) при сохранении реальных 3D-моделей станций, крепостей, доков, врат, обломков и кораблей; процедурные шейдеры планет дополнены ледяными трещинами, тенями облаков, бирюзовыми отмелями и пробросом `worldEnv`/`orbitalFeatures`."
+        ]
+      },
+      {
+        kind: "improved",
+        title: "Улучшения — Темы Аэльдари, Друкхари, Гемункулов и Интерфейс",
+        items: [
+          "**Новые живописные ассеты тем (`assets/rogue-trader/sheet/*-{aeldari,drukhari,haemonculi}.webp`, `assets/rogue-trader/ui/*`, `styles/cog/*`, `styles/themes/cogitator-hardware.css`)**: добавлены **14 новых текстур** (`cs-mini-plate`, `cs-well-slot`, `cs-bar-track`, `cs-sec-bar` для трёх ксено-тем + вкладки Друкхари) и обновлены 13 текстур кнопок чата, боковой панели и вкладок; поправлены переносы названий характеристик, стили диалогов/реликвариев и порядок ленивых CSS-бандлов в `tools/build-release.mjs`.",
+          "**Шаблоны предметов и локализация (`templates/item/parts/*.hbs`, `lang/en.json`, `constants/items.mjs`)**: в селекторы предметов добавлены уровни доступности `+6..+9` (*Реликтовое / Мифическое / Археотех / Легендарное*) и качество *Ремесленное (Arts.Q)*, пополнены `ITEM_TYPES` и английская локализация."
+        ]
+      },
+      {
+        kind: "fixed",
+        title: "Исправления — Совместимость с Foundry v14, Безопасность и Аудит 6 Волн",
+        items: [
+          "**Исправления Foundry v14 E2E (`psy-rules.mjs`, `gear-mod-exchange.mjs`, `fatigue.mjs`, `vision.mjs`, `automation/core/utils.mjs`, `perf.mjs`, `item-sheet.mjs`, `listeners-meta.mjs`, `scroll-keeper.mjs`, `defaults.mjs`)**: убраны падения `doc.getFlag('warhammer-dbc-automation')` на неактивном скоупе, устранена запись в read-only `this.state` в `GearModExchangeApp`, исправлена ловушка `HTMLFormElement[0]` при обращении к `.element?.[0]` и объявлены `shieldNature`, `shieldType`, `overloadThreshold` в `defaults.mjs` (чтобы TypeDataModel v14 не срезал поля щитов психосил и техночудес).",
+          "**Безопасность чата, Пульта ГМа и целостность данных (`languages-ui.mjs`, `languages-engine.mjs`, `gm-console/adapter.mjs`, `bestiary-*.mjs`, `drukhari-bio.mjs`, `cold-trade-catalog.mjs`)**: Zero-Leak хранилище переводов чата переведено на приватный серверный `scope: 'user'` (`langVaultUser`) с синхронной регистрацией сокета `whLangFetch` и командой сброса `/lang common` (`/язык обычный`); усилена серверная проверка `verifyCheckMessage` против подделки порога и преимущества; вычищены некорректные enum-поля оружия, химии и ключи навыков во всём Бестиарии и Кузнице.",
+          "**Бой, Механикум, Псайкерика, Взлом и Фракции (`elite-become.mjs`, `chargen/events-combo.mjs`, `mechanicum/boot.mjs`, `combat/*`, `hacking/*`, `apothecarion/vault.mjs`, `weapon-twins.mjs`, `nightlords-*.mjs`)**: устранены TDZ в `elite-become.mjs`, перехват кликов обмена снаряжения в Мастере создания, ошибки папок сидера черт, механики Механикум (Когниция, Кибернетическая Кора, Латы Сикарийца, Бионика Почтения, парные профили), сброс `aeUnnaturalBonus`, формулы `1-PR*5`/`X`, `Sanctus Vigour`, парсер `weapon-grips.mjs`, разделение `vsSub.warpTorso` и `warp`, полная поддержка `demonPrince` в боевом конвейере, `isLethalCritEffect`, стелс-режим `shell.mjs`, сплит словаря `wordle`, защита стазис-хранилища и пути WebP-артов Повелителей Ночи."
+        ]
+      }
+    ]
+  },
+  {
     version: "0.8.23",
     date: "2026-12-18",
     major: false,

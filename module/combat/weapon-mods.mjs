@@ -254,6 +254,7 @@ export function getModEffects(actor, weapon) {
   const curPR  = Number(actor?.system?.psyker?.currentRating) || 0;
   for (const power of actorItemsArray(actor)) {
     if (power?.type !== "psychicPower" || !power.system?.isSustained) continue;
+    if ((power.system?.effects?.targetScope || "self") === "enemies") continue;
     const wbRaw = power.system?.effects?.weaponBuff;
     if (!wbRaw || !wbRaw.enabled) continue;
     if (!_weaponMatchesBuffScope(weapon, wbRaw.scope || "equipped")) continue;

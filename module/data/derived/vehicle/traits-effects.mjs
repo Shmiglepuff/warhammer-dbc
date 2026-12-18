@@ -37,7 +37,7 @@ export function applyGrantedTraits(tf, grantTraits) {
       tf.holoField = true;
       tf.flickerfield = true;
       tf.rangedHitPenalty = Math.min(tf.rangedHitPenalty, -20);
-      tf.sizeModHit = Math.min(tf.sizeModHit, -2);
+      tf.sizeModHit = Math.min(tf.sizeModHit, /Титаническ.*Голопол|Titanic.*Holofield/i.test(gt) ? -3 : -2);
     }
     if (/Flickerfield|Мерцающ/i.test(gt)) {
       tf.flickerfield = true;
@@ -277,7 +277,7 @@ export function collectVehicleTraitFlags(actor, system) {
       tf.holoField = true;
       tf.flickerfield = true;
       tf.rangedHitPenalty = Math.min(tf.rangedHitPenalty, -20);
-      tf.sizeModHit = Math.min(tf.sizeModHit, -2);
+      tf.sizeModHit = Math.min(tf.sizeModHit, /Титаническ.*Голопол|Titanic.*Holofield/i.test(nm) ? -3 : -2);
     }
     if (/Flickerfield|Мерцающ/i.test(nm)) {
       tf.flickerfield = true;
@@ -321,15 +321,17 @@ export function collectVehicleTraitFlags(actor, system) {
       tf.holoField = true;
       tf.flickerfield = true;
       tf.rangedHitPenalty = Math.min(tf.rangedHitPenalty, -20);
-      tf.sizeModHit = Math.min(tf.sizeModHit, -2);
+      tf.sizeModHit = Math.min(tf.sizeModHit, /Титаническ.*Голопол/i.test(rn) ? -3 : -2);
     }
     if (/Психокость/i.test(rn)) { tf.wraithbone = true; tf.haywireImmune = true; }
-    if (/Техника Небес|Война Небес|Техника Войны Небес|Сверхъестественная ловкость техники Аэльдари/i.test(rn)) {
+    if (/Техника Небес|Война Небес|Техника Войны Небес/i.test(rn)) {
       tf.swerveReroll = true;
       tf.extraSwerveReaction = true;
+    } else if (/Сверхъестественная ловкость техники Аэльдари/i.test(rn)) {
+      tf.swerveReroll = true;
     }
     if (/Эльдарский Шагоход/i.test(rn)) { tf.eldarWalker = true; tf.ignoreDifficultTerrain = true; }
-    if (/Энергополе Шагохода/i.test(rn) && 25 > tf.deflector) { tf.deflector = 25; tf.deflectorDaemonic = false; }
+    if (/Энергополе Шагохода/i.test(rn) && 35 > tf.deflector) { tf.deflector = 35; tf.deflectorDaemonic = false; }
     if (/Волнорез/i.test(rn) && 30 > tf.deflector)           { tf.deflector = 30; tf.deflectorDaemonic = false; }
     if (/Энергополе Вампира/i.test(rn) && 60 > tf.deflector) { tf.deflector = 60; tf.deflectorDaemonic = false; }
     if (/Медные Руны Кхорна/i.test(rn)) tf.warded = true;

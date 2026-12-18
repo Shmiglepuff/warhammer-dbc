@@ -140,6 +140,7 @@ export async function simplifySelectedShape() {
 }
 
 export async function handleEditorKeydown(ev, svgOf) {
+  if (D.tab !== "map") return false;
   const key = ev.key;
   const low = key.toLowerCase();
   if (D.layer === "system") {

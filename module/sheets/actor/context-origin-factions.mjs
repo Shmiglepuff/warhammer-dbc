@@ -196,6 +196,7 @@ export async function applyOriginFactionsContext(sheet, context, tabNeed) {
   }
   context.isGM = game.user.isGM;
   context.fateLoyalAuto = sheet._infamyLoyal;
+  context.fateDerivedFromBase = Boolean(context.isAeldariBranch || system.race === "sslyth");
   if (actor.type === "character" && needBlock("loyalEngine")) {
     context.loyalEngines = loyalEnginesPanelContext(actor);
     context.loyalEngine = context.loyalEngines?.engines?.[0] || null;

@@ -231,9 +231,11 @@ export function prepareResources(ctx) {
     system.cognition.bonusMax = manualMod;
     system.cognition.max      = Math.max(0, autoMax + manualMod);
     system.cognition.regen    = Math.max(0, Math.ceil(ib / 2) + (frameState?.cognitionRegenMod || 0) + implantCogRegenBonus);
+    ctx.cognitionPreClamp = system.cognition.value;
     if ((system.cognition.value || 0) > system.cognition.max) {
       system.cognition.value = system.cognition.max;
     }
+    ctx.cognitionPostClamp = system.cognition.value;
   }
 
   // ── Энергия (Катушка Потенции) ─────────────────────────────────────────
@@ -244,9 +246,11 @@ export function prepareResources(ctx) {
     const coilBase = (Number(system.energy.max) || 0) <= 0 ? computePotentiaCoilBaseCharges(actor, noosOpts) : 0;
     system.energy.bonusMax = coilBase + implantEnergyMax + powerCacheBonus;
     system.energy.maxTotal = Math.max(0, (system.energy.max || 0) + system.energy.bonusMax);
+    ctx.energyPreClamp = system.energy.value;
     if ((system.energy.value || 0) > system.energy.maxTotal) {
       system.energy.value = system.energy.maxTotal;
     }
+    ctx.energyPostClamp = system.energy.value;
   }
   // ── Сводка поддержания Процессов и Славословий ─────────────────────────
   const necroMasked = Boolean(actor?.flags?.["warhammer-dbc"]?.nlHack?.masked);

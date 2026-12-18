@@ -663,7 +663,7 @@ html :is(.chat-popout, #chat-popout) .chat-message.wh-vx-msg :is(.wh-roll-result
   margin: 0 !important;
 }
 #chat .chat-log .chat-message.wh-vx-msg .wh-roll-result::before,
-#chat-popout .chat-log .chat-message.wh-vx-msg .wh-roll-result::before { display: none !important; }
+:is(.chat-popout, #chat-popout) .chat-log .chat-message.wh-vx-msg .wh-roll-result::before { display: none !important; }
 .wh-vx-sr-redundant { display: none !important; }
 
 /* ── 2. HERO-ПОЛОСА: ЖИВОПИСНАЯ ИКОНКА В ОПРАВЕ · НАЗВАНИЕ · ЦИФЕРБЛАТ ── */
@@ -1996,7 +1996,7 @@ html.wh-theme-harlequin :is(.chat-popout, #chat-popout) .window-content {
 }
 
 #chat .jump-to-bottom,
-#chat-popout .jump-to-bottom {
+:is(.chat-popout, #chat-popout) .jump-to-bottom {
   background: linear-gradient(180deg, var(--rt-plate, #131619), var(--rt-well, #07080a)) !important;
   color: var(--rt-title, #f3e6c8) !important;
   border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 52%, transparent) !important;
@@ -2031,14 +2031,15 @@ html.wh-theme-harlequin :is(.chat-popout, #chat-popout) .window-content {
 }
 /* Панель форматирования ProseMirror в #chat и #chat-popout (перебиваем зелёный .sidebar-tab button) */
 #chat #chat-message menu,
-#chat-popout #chat-message menu {
+:is(.chat-popout, #chat-popout) #chat-message menu {
   background: linear-gradient(180deg, color-mix(in srgb, var(--rt-plate, #121518) 92%, #000), var(--rt-shell-0, #08090b)) !important;
   border-bottom: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 34%, transparent) !important;
   padding: 4px 5px !important;
   gap: 3px !important;
 }
 #chat #chat-message menu button,
-#chat-popout #chat-message menu button {
+#chat-popout #chat-message menu button,
+.chat-popout #chat-message menu button {
   border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 34%, rgba(255, 255, 255, 0.06)) !important;
   background: linear-gradient(180deg, color-mix(in srgb, var(--rt-plate, #121518) 88%, #000), var(--rt-well, #07080a)) !important;
   color: var(--rt-bone, #dcd1bc) !important;
@@ -2046,15 +2047,15 @@ html.wh-theme-harlequin :is(.chat-popout, #chat-popout) .window-content {
   box-shadow: none !important;
 }
 #chat #chat-message menu button:hover,
-#chat-popout #chat-message menu button:hover,
+:is(.chat-popout, #chat-popout) #chat-message menu button:hover,
 #chat #chat-message menu button.active,
-#chat-popout #chat-message menu button.active {
+:is(.chat-popout, #chat-popout) #chat-message menu button.active {
   border-color: var(--rt-rim-hi, #e8ca82) !important;
   color: var(--rt-title, #f3e6c8) !important;
   box-shadow: none !important;
 }
 #chat #chat-message .pm-dropdown ul,
-#chat-popout #chat-message .pm-dropdown ul,
+:is(.chat-popout, #chat-popout) #chat-message .pm-dropdown ul,
 #prosemirror-dropdown {
   background: linear-gradient(180deg, var(--rt-plate, #121518), var(--rt-shell-0, #08090b)) !important;
   border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 52%, #000) !important;
@@ -2062,7 +2063,7 @@ html.wh-theme-harlequin :is(.chat-popout, #chat-popout) .window-content {
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.85) !important;
 }
 #chat #chat-message .pm-dropdown li:hover,
-#chat-popout #chat-message .pm-dropdown li:hover,
+:is(.chat-popout, #chat-popout) #chat-message .pm-dropdown li:hover,
 #prosemirror-dropdown li:hover {
   background: color-mix(in srgb, var(--rt-rim, #b69049) 18%, transparent) !important;
   color: var(--rt-title, #f3e6c8) !important;
@@ -2122,7 +2123,7 @@ html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-h
 
 /* Лоток кубов (.wh-dice-tray) внутри чата и откреплённого чата — в сдержанном металле текущей темы */
 #chat .wh-dice-tray,
-#chat-popout .wh-dice-tray {
+:is(.chat-popout, #chat-popout) .wh-dice-tray {
   margin: 0 6px 4px !important;
   border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 34%, transparent) !important;
   border-radius: 2px !important;
@@ -2130,51 +2131,52 @@ html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-h
   color: var(--rt-bone, #dcd1bc) !important;
 }
 #chat .wh-dice-tray .wh-dt-head,
-#chat-popout .wh-dice-tray .wh-dt-head {
+:is(.chat-popout, #chat-popout) .wh-dice-tray .wh-dt-head {
   font-family: var(--cs-f-title, var(--wf-engrave, Georgia, serif)) !important;
   color: var(--rt-title, #f0e4c8) !important;
 }
 #chat .wh-dice-tray :is(.wh-dt-formula, .wh-dt-head-formula, .wh-dt-qty, .wh-dt-mod),
-#chat-popout .wh-dice-tray :is(.wh-dt-formula, .wh-dt-head-formula, .wh-dt-qty, .wh-dt-mod) {
+:is(.chat-popout, #chat-popout) .wh-dice-tray :is(.wh-dt-formula, .wh-dt-head-formula, .wh-dt-qty, .wh-dt-mod) {
   font-family: var(--cs-f-num, var(--wf-data, sans-serif)) !important;
   color: var(--rt-title, #f0e4c8) !important;
 }
 #chat .wh-dice-tray .wh-dt-head-formula,
-#chat-popout .wh-dice-tray .wh-dt-head-formula {
+:is(.chat-popout, #chat-popout) .wh-dice-tray .wh-dt-head-formula {
   color: var(--rt-muted, #97b3a4) !important;
 }
 #chat .wh-dice-tray button,
-#chat-popout .wh-dice-tray button {
+:is(.chat-popout, #chat-popout) .wh-dice-tray button {
   border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 32%, rgba(255, 255, 255, 0.06)) !important;
   background: color-mix(in srgb, var(--rt-shell-1, #101215) 90%, #000) !important;
   color: var(--rt-bone, #dcd1bc) !important;
 }
 #chat .wh-dice-tray button:hover,
-#chat-popout .wh-dice-tray button:hover {
+:is(.chat-popout, #chat-popout) .wh-dice-tray button:hover {
   border-color: var(--rt-rim-hi, #e8ca82) !important;
   color: var(--rt-title, #f0e4c8) !important;
   box-shadow: none !important;
 }
 #chat .wh-dice-tray button.wh-dt-keep.on,
-#chat-popout .wh-dice-tray button.wh-dt-keep.on {
+#chat-popout .wh-dice-tray button.wh-dt-keep.on,
+.chat-popout .wh-dice-tray button.wh-dt-keep.on {
   border-color: var(--cs-acc, var(--rt-acc, #5bf0a8)) !important;
   background: color-mix(in srgb, var(--cs-acc, var(--rt-acc, #5bf0a8)) 24%, var(--rt-shell-1, #101215)) !important;
   color: #ffffff !important;
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--cs-acc-hi, #b8ffdc) 32%, transparent) !important;
 }
 #chat .wh-dice-tray button.wh-dt-clear,
-#chat-popout .wh-dice-tray button.wh-dt-clear {
+:is(.chat-popout, #chat-popout) .wh-dice-tray button.wh-dt-clear {
   border-color: color-mix(in srgb, var(--wh-fail, #ff6b6b) 48%, transparent) !important;
   color: color-mix(in srgb, var(--wh-fail, #ff6b6b) 78%, #ffffff) !important;
 }
 #chat .wh-dice-tray button.wh-dt-clear:hover,
-#chat-popout .wh-dice-tray button.wh-dt-clear:hover {
+:is(.chat-popout, #chat-popout) .wh-dice-tray button.wh-dt-clear:hover {
   border-color: var(--wh-fail, #ff6b6b) !important;
   background: color-mix(in srgb, var(--wh-fail, #ff6b6b) 22%, var(--rt-shell-1, #101215)) !important;
   color: #ffffff !important;
 }
 #chat .wh-dice-tray button.wh-dt-roll,
-#chat-popout .wh-dice-tray button.wh-dt-roll {
+:is(.chat-popout, #chat-popout) .wh-dice-tray button.wh-dt-roll {
   border-color: var(--rt-rim-hi, #e8ca82) !important;
   background: linear-gradient(180deg, color-mix(in srgb, var(--rt-rim, #b69049) 28%, var(--rt-plate, #121518)), var(--rt-well, #07080a)) !important;
   color: #ffffff !important;
@@ -2792,14 +2794,15 @@ html #actors .wh-bestiary-open .wbo-arrow {
    Foundry v14 задаёт min-height/max-height только для legacy .app.sidebar-popout, поэтому в V2
    окно #chat-popout с height:auto схлопывает .chat-scroll (flex-basis:0%) до 0px, а 12px рама
    Реликвария обрезает справа фиксированную ширину .chat-form (var(--sidebar-width)). */
-html body #chat-popout.application.sidebar-popout:not(.minimized):not(.minimizing):not(.maximizing) {
+html body #chat-popout.application.sidebar-popout:not(.minimized):not(.minimizing):not(.maximizing),
+html body .chat-popout.application.sidebar-popout:not(.minimized):not(.minimizing):not(.maximizing) {
   width: calc(var(--sidebar-width, 300px) + 24px);
   min-width: calc(var(--sidebar-width, 300px) + 24px);
   height: min(680px, 82vh);
   min-height: 360px;
   max-height: 90vh;
 }
-html body #chat-popout.application.sidebar-popout > .window-content {
+html body :is(.chat-popout, #chat-popout).application.sidebar-popout > .window-content {
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
@@ -2810,33 +2813,34 @@ html body #chat-popout.application.sidebar-popout > .window-content {
     radial-gradient(90% 34% at 50% 0%, color-mix(in srgb, var(--cs-acc, var(--rt-rim, #b69049)) 8%, transparent), transparent 65%),
     linear-gradient(180deg, var(--rt-shell-1, #101215), var(--rt-shell-0, #090a0c)) !important;
 }
-html.wh-theme-night body #chat-popout.application.sidebar-popout > .window-content {
+html.wh-theme-night body :is(.chat-popout, #chat-popout).application.sidebar-popout > .window-content {
   background:
     radial-gradient(90% 36% at 50% 0%, rgba(92, 140, 204, 0.11), transparent 64%),
     radial-gradient(85% 28% at 50% 100%, rgba(180, 46, 56, 0.08), transparent 64%),
     linear-gradient(180deg, #091122, #040711) !important;
 }
-html.wh-theme-chaos body #chat-popout.application.sidebar-popout > .window-content {
+html.wh-theme-chaos body :is(.chat-popout, #chat-popout).application.sidebar-popout > .window-content {
   background:
     radial-gradient(90% 36% at 50% 0%, color-mix(in srgb, var(--rt-rim, #9e683c) 11%, transparent), transparent 65%),
     linear-gradient(180deg, var(--rt-shell-1, #130807), var(--rt-shell-0, #090404)) !important;
 }
-html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) body #chat-popout.application.sidebar-popout > .window-content {
+html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) body :is(.chat-popout, #chat-popout).application.sidebar-popout > .window-content {
   background:
     radial-gradient(90% 36% at 50% 0%, color-mix(in srgb, var(--rt-acc) 12%, transparent), transparent 64%),
     linear-gradient(180deg, var(--rt-shell-1), var(--rt-shell-0)) !important;
 }
-html body #chat-popout .chat-scroll {
+html body :is(.chat-popout, #chat-popout) .chat-scroll {
   flex: 1 1 auto;
   min-height: 140px;
   width: 100%;
   overflow: hidden auto;
 }
-html body #chat-popout .chat-log {
+html body :is(.chat-popout, #chat-popout) .chat-log {
   width: 100%;
   background: transparent !important;
 }
-html body #chat-popout .chat-form {
+html body #chat-popout .chat-form,
+html body .chat-popout .chat-form {
   width: 100% !important;
   max-width: 100%;
   box-sizing: border-box;
@@ -2844,29 +2848,29 @@ html body #chat-popout .chat-form {
   padding: 4px 6px 6px !important;
   background: var(--rt-shell-0, #08090b) !important;
 }
-html body #chat-popout #chat-controls {
+html body :is(.chat-popout, #chat-popout) #chat-controls {
   width: 100%;
   box-sizing: border-box;
   padding: 5px 4px 4px !important;
   border-top: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 34%, transparent);
   background: linear-gradient(180deg, color-mix(in srgb, var(--rt-plate, #111316) 85%, #000), var(--rt-shell-0, #08090b)) !important;
 }
-html body #chat-popout #chat-controls button {
+html body :is(.chat-popout, #chat-popout) #chat-controls button {
   border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 34%, rgba(255, 255, 255, 0.06)) !important;
   background: linear-gradient(180deg, color-mix(in srgb, var(--rt-plate, #121518) 88%, #000), var(--rt-well, #07080a)) !important;
   color: var(--rt-bone, #dcd1bc) !important;
   border-radius: 2px !important;
 }
-html body #chat-popout #chat-controls button:hover {
+html body :is(.chat-popout, #chat-popout) #chat-controls button:hover {
   border-color: var(--rt-rim, #b69049) !important;
   color: var(--rt-title, #f3e6c8) !important;
 }
-html body #chat-popout #chat-controls button:is(.active, [aria-pressed="true"]) {
+html body :is(.chat-popout, #chat-popout) #chat-controls button:is(.active, [aria-pressed="true"]) {
   border-color: var(--rt-rim-hi, #e8ca82) !important;
   background: linear-gradient(180deg, color-mix(in srgb, var(--rt-rim, #b69049) 24%, var(--rt-plate, #121518)), var(--rt-well, #07080a)) !important;
   color: var(--rt-title, #f3e6c8) !important;
 }
-html body #chat-popout #chat-message {
+html body :is(.chat-popout, #chat-popout) #chat-message {
   width: 100%;
   min-width: 0;
   box-sizing: border-box;

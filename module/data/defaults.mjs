@@ -928,7 +928,8 @@ export const SYSTEM_DEFAULTS = {
         "properties": [],
         "preProps": [],
         "preDamage": "",
-        "prePen": 0
+        "prePen": 0,
+        "hasSnapshot": false
       },
       "vehicleMount": {
         "isMounted": false,
@@ -1832,6 +1833,9 @@ export const SYSTEM_DEFAULTS = {
         "extraReactions": 0,
         "ablativeFormula": "",
         "forceFieldFormula": "",
+        "shieldNature": "warp",
+        "shieldType": "dome",
+        "overloadThreshold": 0,
         "healFormula": "",
         "clearFatigue": "",
         "clearConditions": [],
@@ -1952,6 +1956,8 @@ export const SYSTEM_DEFAULTS = {
         "ablativeFormula": "",
         "forceFieldFormula": "",
         "shieldNature": "technological",
+        "shieldType": "dome",
+        "overloadThreshold": 0,
         "healFormula": "",
         "clearFatigue": "",
         "clearConditions": [],

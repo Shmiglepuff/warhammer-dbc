@@ -327,7 +327,7 @@ test("v0.5.9 Implants (no double-count + Joint Reconfiguration), Drugs, Gear, To
 
   const vehSys = structuredClone(SYSTEM_DEFAULTS.Actor.vehicle);
   vehSys.size = 3;
-  vehSys.armour = { front: 24, side: 24, rear: 20 };
+  vehSys.armour = { front: 18, side: 16, rear: 16 };
   vehSys.structure = { value: 30, max: 30, critical: 0 };
   const vItems = [
     { id: "vg1", type: "vehicleGear", name: spirits.name, system: { ...structuredClone(spirits.system), active: true } },

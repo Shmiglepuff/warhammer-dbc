@@ -33,6 +33,7 @@ export function buildGetData(actor, tabNeed = null) {
     characteristics: CHARACTERISTICS,
     // В форму отдаём сохранённую базу, а не производный максимум с бонусами Веры / черт / хоумрулов.
     fateBaseMax:   actor._source?.system?.fate?.max ?? system.fate?.max ?? 0,
+    fateBaseVal:   actor._source?.system?.fate?.base ?? system.fate?.base ?? 1,
     woundsBaseMax: actor._source?.system?.wounds?.max ?? system.wounds?.max ?? 0,
     maxReactions:  calcDetailedReactions(actor).total
   };

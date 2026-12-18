@@ -8,7 +8,10 @@ import { ITEM_SKIN_SCOPE, ITEM_SKIN_FLAG, ITEM_SKIN_AUTO,
 
 /** Проставляет атрибут data-item-skin на корневое окно предмета (.application) для всех пользователей. */
 export function applyItemSkinToWindow(sheet) {
-  const winEl = sheet?.element?.[0] ?? sheet?.element;
+  const rawEl = sheet?.element;
+  const winEl = (rawEl && (rawEl.nodeType === 1 || (typeof globalThis.HTMLElement === "function" && rawEl instanceof globalThis.HTMLElement)))
+    ? rawEl
+    : rawEl?.[0];
   if (!winEl?.dataset) return;
   const skin = resolveItemSkin(sheet.item);
   if (skin.key) winEl.dataset.itemSkin = skin.key;

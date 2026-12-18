@@ -161,5 +161,5 @@ export const ROOT_SCALAR_KEYS = Object.freeze([
 ]);
 
 export const ROOT_SHALLOW_KEYS = Object.freeze([
-  "psyForceField", "techForceField"
+  "psyForceField", "techForceField", "aeUnnaturalBonus"
 ]);

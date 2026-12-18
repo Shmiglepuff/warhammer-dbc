@@ -435,7 +435,8 @@ export class TradeExchangeApp extends BaseApp {
     };
   }
 
-  _onRender(_ctx, _opts) {
+  async _onRender(ctx, opts) {
+    await super._onRender(ctx, opts);
     const el = this.element;
     if (!el) return;
     decorateCogFrame(el);
@@ -972,11 +973,11 @@ export function openTradeExchange(options = {}) {
     if (options.shipId) _inst.tradeState.shipId = options.shipId;
     if (options.marketKey) _inst.tradeState.marketKey = options.marketKey;
     if (options.tab) _inst.tradeState.tab = options.tab;
-    _inst.render(true);
+    _inst.render({ force: true });
     _inst.bringToFront?.();
     return _inst;
   }
   _inst = new TradeExchangeApp(options);
-  _inst.render(true);
+  _inst.render({ force: true });
   return _inst;
 }

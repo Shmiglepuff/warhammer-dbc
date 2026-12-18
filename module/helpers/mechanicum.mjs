@@ -294,8 +294,10 @@ export function resolveMechanicumDerivedState(actor, opts = {}) {
   };
   if (!actor) return out;
 
-  const qualityBoost = Number(opts.qualityBoost) || 0;
-  const size = Number(actor.system?.size) || 0;
+  const qualityBoost = opts.qualityBoost !== undefined
+    ? (Number(opts.qualityBoost) || 0)
+    : (Number(actor.system?.frameState?.qualityBoost) || 0);
+  const size = Number(actor.system?.sizeTotal ?? actor.system?.size) || 0;
   const hasHeavyFrame = hasDominusSecutorOrArchmagosFrame(actor);
   const intB = Number(actor.system?.characteristics?.int?.bonus) || 0;
 

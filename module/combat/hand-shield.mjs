@@ -182,7 +182,8 @@ export function shieldCoverageLabel(item) {
 
 /** Список надетого оружия актора. */
 export function equippedWeapons(actor) {
-  return actor.items.filter(i => i.type === "weapon" && i.system.equipped);
+  if (!actor?.items) return [];
+  return [...actor.items].filter(i => i?.type === "weapon" && i.system?.equipped);
 }
 
 /**

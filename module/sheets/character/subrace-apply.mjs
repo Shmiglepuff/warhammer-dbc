@@ -146,6 +146,7 @@ export function planSubraceTransition(actor, prevKey = "", nextKey = "") {
           rating: Number(tr.rating) || 0,
           hasRating: Boolean(tr.hasRating),
           effects: {
+            ...fx,
             charBonusStat: fx.charBonusStat || "",
             charBonusValue: Number(fx.charBonusValue) || 0,
             charBonuses: Array.isArray(fx.charBonuses) ? fx.charBonuses.map(b => ({ ...b })) : [],

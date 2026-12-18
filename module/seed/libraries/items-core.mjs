@@ -3,7 +3,7 @@ import { registerSeeder, seedMode } from "../runner.mjs";
 import { GEAR_CATEGORIES, TOOL_CATEGORIES } from "../../constants/items.mjs";
 import {
   BOOK_FOLDER_NAMES, CATALOG_WATCH_FILES, GEAR_SYNC_KEYS, seedLog,
-  _diffSystemFields, _diffEffects, _canonicalEffects, _withSlug, _folderChainNames,
+  _diffSystemFields, _diffEffects, _canonicalEffects, _applyEffectsPatch, _withSlug, _folderChainNames,
   _normalizeWantPath, _matchesWantPath, _applyRenames,
   _ensureWeaponFolder, _unlockPack, _fillModLibrary, _batchCreate, _batchUpdate
 } from "./common.mjs";
@@ -59,14 +59,20 @@ export function registerCoreItemSeeders() {
         }
       }
 
-      const folderNameFor = d => d.folder || FOLDER_MAP[d.system?.drugCategory] || "Медикаменты";
+      const folderPathFor = (d) => {
+        const raw = Array.isArray(d.folder) ? d.folder.flat().filter(Boolean).map(String) : (d.folder ? [String(d.folder)] : []);
+        if (raw.length) return raw.map(seg => FOLDER_MAP[seg] || seg);
+        return [FOLDER_MAP[d.system?.drugCategory] || "Медикаменты"];
+      };
       const cache = {};
       const libByName = new Map(CHEMISTRY_LIBRARY.map(d => [d.name, d]));
 
       const toAdd = [];
       for (const d of missingItems) {
-        const fn = folderNameFor(d);
-        const fid = folderByName[fn] ?? await _ensureWeaponFolder(pack, [fn], cache);
+        const fp = folderPathFor(d);
+        const fid = (fp.length === 1 && folderByName[fp[0]])
+          ? folderByName[fp[0]]
+          : await _ensureWeaponFolder(pack, fp, cache);
         toAdd.push({ ...d, folder: fid ?? null });
       }
 
@@ -321,12 +327,18 @@ export function registerCoreItemSeeders() {
     try {
       const index = await pack.getIndex();
       const existing = new Set(index.map(e => e.name));
-      const toAdd = TRAIT_LIBRARY
-        .filter(d => !existing.has(d.name))
-        .map(d => ({ ...d, system: _withSlug(d, d.type || "trait") }));
-      if (!toAdd.length && !seedMode.sync) return;
+      const missingTraits = TRAIT_LIBRARY.filter(d => !existing.has(d.name));
+      if (!missingTraits.length && !seedMode.sync) return;
 
       await _unlockPack(pack);
+      const folderCache = {};
+      const toAdd = [];
+      for (const d of missingTraits) {
+        const wantPath = [d.folderParent, d.folder].flat().filter(Boolean);
+        const folderId = wantPath.length ? await _ensureWeaponFolder(pack, wantPath, folderCache) : null;
+        const { folderParent: _fp, folder: _f, ...rest } = d;
+        toAdd.push({ ...rest, ...(folderId ? { folder: folderId } : {}), system: _withSlug(d, d.type || "trait") });
+      }
       if (toAdd.length) {
         await _batchCreate(Item, toAdd, pack);
         seedMode.changed += toAdd.length;
@@ -344,15 +356,16 @@ export function registerCoreItemSeeders() {
           // Не перезаписываем одноимённые черты из подпапок элитных архетипов/книг.
           const chain = _folderChainNames(pack, doc.folder);
           const stripped = (chain.length && BOOK_FOLDER_NAMES.has(chain[0])) ? chain.slice(1) : chain;
-          if (stripped.length > 0) continue;
+          const libWantPath = [lib.folderParent, lib.folder].flat().filter(Boolean);
+          if (libWantPath.length) {
+            if (!_matchesWantPath(pack, doc, libWantPath)) continue;
+          } else if (stripped.length > 0) continue;
           if (doc.system?.source && lib.system?.source && doc.system.source !== lib.system.source) continue;
 
           const wantSys = _withSlug(lib, lib.type || "trait");
           const upd = { _id: doc.id };
           _diffSystemFields(doc.system, wantSys, BASE_TRAIT_SYNC_KEYS, upd, "trait");
-          if (_diffEffects(doc.system?.effects, wantSys.effects, "trait")) {
-            upd["system.effects"] = _canonicalEffects("trait", wantSys.effects);
-          }
+          _applyEffectsPatch(doc.system?.effects, wantSys.effects, upd, "trait");
           if (Object.keys(upd).length > 1) updates.push(upd);
         }
         if (updates.length) {
@@ -502,9 +515,7 @@ export function registerCoreItemSeeders() {
             upd.folder = byName[lib.folder] ?? await _ensureWeaponFolder(pack, [lib.folder], cache);
           }
           _diffSystemFields(doc.system, lib.system, PAS_SYNC_KEYS, upd, "armorMod");
-          if (_diffEffects(doc.system?.effects, lib.system?.effects, "armorMod")) {
-            upd["system.effects"] = _canonicalEffects("armorMod", lib.system?.effects);
-          }
+          _applyEffectsPatch(doc.system?.effects, lib.system?.effects, upd, "armorMod");
           if (Object.keys(upd).length > 1) updates.push(upd);
         }
         if (updates.length) {

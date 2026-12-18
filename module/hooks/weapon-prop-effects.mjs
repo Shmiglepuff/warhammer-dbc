@@ -251,13 +251,46 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
     return;
   }
 
-  // Грав (стр. 167): Размер 4+ иммунен
-  if (kind === "grav" && (Number(actor.system.sizeTotal ?? actor.system.size) || 0) >= 4) {
-    await ChatMessage.create(applyChatMode({
-      speaker: ChatMessage.getSpeaker({ actor }),
-      content: `<div class="wh-roll-result"><div class="roll-header">${safeLabel} → ${esc(actor.name)}</div><div class="roll-outcome"><span class="roll-success">Размер 4+ — иммунитет к Грав-эффекту.</span></div></div>`
-    }, rollMode));
-    return;
+  // Грав (стр. 167): Размер 4+ иммунен; по технике (<4) — авто-урон Размер×2 в корпус (мин. 1), SPD=0 на 1 раунд, Operate(A)−10 для шагоходов/скиммеров/летающих.
+  if (kind === "grav") {
+    const gravSize = Number(actor.system.derived?.sizeTotal ?? actor.system.sizeTotal ?? actor.system.size) || 0;
+    if (gravSize >= 4) {
+      await ChatMessage.create(applyChatMode({
+        speaker: ChatMessage.getSpeaker({ actor }),
+        content: `<div class="wh-roll-result"><div class="roll-header">${safeLabel} → ${esc(actor.name)}</div><div class="roll-outcome"><span class="roll-success">Размер 4+ — иммунитет к Грав-эффекту.</span></div></div>`
+      }, rollMode));
+      return;
+    }
+    if (actor.type === "vehicle") {
+      const vehDmg = Math.max(1, gravSize * 2);
+      const applied = await applyDamageToToken(token, {
+        rawDamage: vehDmg,
+        penetration: 0,
+        damageType: "impact",
+        subtype: "Cr",
+        hitLocation: "Корпус",
+        attackerName: label,
+        weaponName: label,
+        unsoakable: true,
+        ignoreShield: true,
+        ignoreArmor: true
+      }, { attackMessageId });
+      const moveType = String(actor.system?.vehicleType || actor.system?.movement?.type || "").toLowerCase();
+      const needsOperate = /walker|skimmer|fly|air|plane|jet|шагоход|скиммер|лет|авиа/i.test(moveType);
+      const opNote = needsOperate
+        ? `<div class="roll-threshold">⚙️ Шагоход / Скиммер / Летающий: экипаж проходит <b>Operate (A) −10</b> или машина опрокидывается / теряет управление.</div>`
+        : `<div class="roll-threshold">⚙️ Если техника — Шагоход, Скиммер или Летающая: тест <b>Operate (A) −10</b>.</div>`;
+      await ChatMessage.create(applyChatMode({
+        speaker: ChatMessage.getSpeaker({ actor }),
+        content: `<div class="wh-roll-result">
+          <div class="roll-header">${safeLabel} → ${esc(actor.name)}</div>
+          <div class="roll-outcome"><span class="roll-failure">Грав-перегрузка по технике (Размер ${gravSize}): <b>${vehDmg}</b> непоглощаемого I(Cr) урона корпусу${!actor.isOwner && applied ? " (отправлено ГМу)" : ""}.</span></div>
+          <div class="roll-threshold">🛑 <b>SPD снижен до 0</b> на 1 раунд.</div>
+          ${opNote}
+        </div>`
+      }, rollMode));
+      return;
+    }
   }
 
   const allRolls = [];
@@ -449,19 +482,25 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
             : (kind === "distortion" || kind === "vibro") ? "blast"
             : "energy";
           const extraSubtype = kind === "grav" ? "Cr" : "";
+          const isGravInfantry = kind === "grav";
+          const gravLoc = isGravInfantry
+            ? (actor.system?.conditions?.prone ? "Торс" : (Math.random() < 0.5 ? "Левая нога" : "Правая нога"))
+            : "Торс";
           const applied = await applyDamageToToken(token, {
             rawDamage: dmg,
             penetration: 0,
             damageType: extraDmgType,
             subtype: extraSubtype,
-            hitLocation: "Торс",
+            hitLocation: gravLoc,
             attackerName: label,
             weaponName: label,
-            unsoakable: true,
+            unsoakable: !isGravInfantry,
             ignoreShield: true,
-            ignoreArmor: true
+            ignoreArmor: !isGravInfantry
           }, { attackMessageId });
-          dmgNote = `<div class="roll-threshold">${rollIcon("burst","#ffb84d")}Доп. непоглощаемый урон${kind === "grav" ? " (I(Cr) в ногу/торс)" : kind === "bane" ? " (C, Погибель — минуя иммунитет к ядам)" : (kind === "vibro" || kind === "distortion") ? " (X, взрывной)" : ""}: <b>${dmg}</b>${!actor.isOwner && applied ? " (отправлено ГМу)" : ""}</div>`;
+          dmgNote = isGravInfantry
+            ? `<div class="roll-threshold">${rollIcon("burst","#ffb84d")}Доп. урон I(Cr) (в ${esc(gravLoc.toLowerCase())}, поглощается бронёй и T.b): <b>${dmg}</b>${!actor.isOwner && applied ? " (отправлено ГМу)" : ""}</div>`
+            : `<div class="roll-threshold">${rollIcon("burst","#ffb84d")}Доп. непоглощаемый урон${kind === "bane" ? " (C, Погибель — минуя иммунитет к ядам)" : (kind === "vibro" || kind === "distortion") ? " (X, взрывной)" : ""}: <b>${dmg}</b>${!actor.isOwner && applied ? " (отправлено ГМу)" : ""}</div>`;
         }
       } catch (err) {
         console.warn(`Warhammer DBC | weapon-prop-effects некорректная формула урона «${effDmgFormula}»:`, err);

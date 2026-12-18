@@ -234,14 +234,16 @@ export function evaluatePsyEffects(itemOrSys, ctx = {}) {
     if (parenRange) {
       ffExpr = parenRange[1].trim();
     } else {
-      const simpleRange = ffExpr.match(/^1\s*[-–−—]\s*(\d+|WS|BS|Inf|Int|Ag|Per|WP|Fel|[STAIPWF])$/);
-      if (simpleRange) ffExpr = simpleRange[1].trim();
+      const prefixRange = ffExpr.match(/^1\s*[-–−—]\s*(.+)$/);
+      if (prefixRange) ffExpr = prefixRange[1].trim();
     }
   }
   const forceFieldRating = ffExpr
     ? Math.max(0, Math.min(100, _psyVal(ffExpr, fCtx) ?? 0))
     : 0;
   const shieldNature = String(ef.shieldNature || (sourceKind === "tech" ? "technological" : "warp"));
+  const shieldType = String(ef.shieldType || "dome");
+  const overloadThreshold = Math.max(0, Number(ef.overloadThreshold) || 0);
 
   const naturalArmour = Number(ef.naturalArmour) || 0;
   const apAll = Number(ef.apAll) || 0;
@@ -367,6 +369,8 @@ export function evaluatePsyEffects(itemOrSys, ctx = {}) {
     ablativeFormula,
     forceFieldRating,
     shieldNature,
+    shieldType,
+    overloadThreshold,
     healFormula,
     clearFatigue,
     clearConditions,

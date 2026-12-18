@@ -7,6 +7,38 @@
    без размытия фона и тяжёлых режимов наложения (60 FPS поверх WebGL-канваса).
    ═══════════════════════════════════════════════════════════════════════════ */
 
+/* Базовый аппаратный слой (перенесён из cogitator-hardware.css для паритета каскада dev/release) */
+.wh-cwx.wh-cog.wh-holo .cwx-rail {
+  border-right: 1px solid var(--rt-rim);
+  background:
+    linear-gradient(180deg, rgba(12, 14, 13, 0.9), rgba(6, 8, 7, 0.96)),
+    url("../../assets/cogitator/metal-grain.webp") center / 340px repeat;
+}
+.wh-cwx.wh-cog.wh-holo .cwx-pcard {
+  border: 1px solid var(--rt-line);
+  border-left: 3px solid color-mix(in srgb, var(--mc) 65%, transparent);
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--rt-plate), var(--rt-well));
+  box-shadow: inset 0 1px 0 rgba(255, 236, 188, 0.1), 0 3px 10px rgba(0, 0, 0, 0.55);
+}
+.wh-cwx.wh-cog.wh-holo .cwx-pcard.active {
+  border-color: var(--mc);
+  box-shadow: inset 0 0 14px color-mix(in srgb, var(--mc) 18%, transparent), 0 0 14px color-mix(in srgb, var(--mc) 24%, transparent);
+}
+.wh-cwx.wh-cog.wh-holo .cwx-core {
+  border-bottom: 1px solid var(--rt-rim);
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--mc) 10%, transparent), transparent 40%),
+    linear-gradient(180deg, var(--rt-plate-2), var(--rt-well));
+  box-shadow: inset 0 1px 0 rgba(255, 236, 188, 0.14), 0 8px 18px -8px rgba(0, 0, 0, 0.88);
+}
+.wh-cwx.wh-cog.wh-holo .cwx-panel {
+  border: 1px solid var(--rt-line);
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--rt-plate), var(--rt-well));
+  box-shadow: inset 0 1px 0 rgba(255, 236, 188, 0.1), 0 4px 12px rgba(0, 0, 0, 0.52);
+}
+
 /* ── 1. Холст, базовая палитра и 7-темный фоновый знак ── */
 html .application.wh-cwx.wh-cog.wh-holo > .window-content {
   background:

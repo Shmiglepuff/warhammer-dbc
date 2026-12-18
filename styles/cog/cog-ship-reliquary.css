@@ -7,6 +7,17 @@
    (+ Янтарный логис и Высокий контраст). Минимум HTML-рамок, фирменные шрифты.
    ═══════════════════════════════════════════════════════════════════════════ */
 
+/* Базовый аппаратный слой (перенесён из cogitator-hardware.css для паритета каскада dev/release) */
+.wh-cog.wh-cog.wh-holo .shx-head {
+  border-bottom: 1px solid var(--rt-rim);
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--hw-crt) 9%, transparent), transparent 44%),
+    linear-gradient(180deg, var(--rt-plate-2), var(--rt-well));
+}
+.wh-cog.wh-cog.wh-holo .shx-reliq {
+  background: linear-gradient(135deg, var(--rt-rim-hi), var(--rt-rim) 58%, var(--rt-rim-lo));
+}
+
 /* ── 1. ФРАКЦИОННЫЕ ТОКЕНЫ КОРАБЕЛЬНОГО РЕЛИКВАРИЯ (ПОверх --cs-* ИЗ cog-sheet-reliquary.css) ── */
 html .application.wh-cog.wh-holo.ship .shx {
   --ok:        #6cd69a;

@@ -366,8 +366,8 @@ void main() {
           vec3 rp = ro + rd * tR;
           float rr = length(rp);
           if (rr > 0.54 && rr < 2.45) {
-            float ang = atan(rp.z, rp.x) - uTime * 0.95 - (1.8 / (rr + 0.18));
-            float band = fbm3(vec3(cos(ang) * rr * 2.4, sin(ang) * rr * 2.4, rr * 4.2 - uTime * 0.72));
+            float ang = atan(rp.z, rp.x) - uTime * 0.42 - (1.8 / (rr + 0.18));
+            float band = fbm3(vec3(cos(ang) * rr * 2.4, sin(ang) * rr * 2.4, rr * 4.2 - uTime * 0.34));
             float env = smoothstep(0.54, 0.72, rr) * (1.0 - smoothstep(1.55, 2.45, rr));
             dCol = mix(uColB, uColA, smoothstep(0.24, 0.84, band)) * (1.28 + band * 0.75);
             dA = clamp(env * (0.38 + band * 0.48), 0.0, 0.90);
@@ -404,9 +404,9 @@ void main() {
           vec3 rp = ro + rd * tR;
           float rr = length(rp);
           if (rr > 0.52 && rr < 2.55) {
-            float ang = atan(rp.z, rp.x) - uTime * 0.90 + (2.8 / (rr + 0.16));
-            float band = ridged3(vec3(cos(ang) * rr * 2.5, sin(ang) * rr * 2.5, rr * 4.6 - uTime * 0.58));
-            float streaks = smoothstep(0.24, 0.86, sin(rr * 22.0 + uTime * 2.1 + band * 5.0) * 0.5 + 0.5);
+            float ang = atan(rp.z, rp.x) - uTime * 0.42 + (2.8 / (rr + 0.16));
+            float band = ridged3(vec3(cos(ang) * rr * 2.5, sin(ang) * rr * 2.5, rr * 4.6 - uTime * 0.28));
+            float streaks = smoothstep(0.24, 0.86, sin(rr * 22.0 + uTime * 0.95 + band * 5.0) * 0.5 + 0.5);
             float env = smoothstep(0.52, 0.70, rr) * (1.0 - smoothstep(1.62, 2.55, rr));
             vec3 diskBase = mix(uColB, uColA, clamp(band * 0.78 + streaks * 0.42, 0.0, 1.0));
             vec3 riftHot = mix(uColA, vec3(1.0, 0.94, 0.86), 0.36);
@@ -449,9 +449,9 @@ void main() {
         vec3 rp = ro + rd * tR;
         float rr = length(rp);
         if (rr > 0.54 && rr < 2.55) {
-          float ang = atan(rp.z, rp.x) + uTime * 0.78 + (2.8 / (rr + 0.16));
+          float ang = atan(rp.z, rp.x) + uTime * 0.36 + (2.8 / (rr + 0.16));
           float band = fbm3(vec3(cos(ang) * rr * 2.5, sin(ang) * rr * 2.5, rr * 4.6));
-          float streaks = smoothstep(0.28, 0.86, sin(rr * 24.0 - uTime * 1.8 + band * 5.0) * 0.5 + 0.5);
+          float streaks = smoothstep(0.28, 0.86, sin(rr * 24.0 - uTime * 0.85 + band * 5.0) * 0.5 + 0.5);
           float env = smoothstep(0.54, 0.72, rr) * (1.0 - smoothstep(1.62, 2.55, rr));
           float innerHot = exp(-max(0.0, rr - 0.54) * 3.6);
           float doppler = 0.70 + 0.52 * clamp(rp.x / max(rr, 0.1), -1.0, 1.0);
@@ -491,7 +491,7 @@ void main() {
     float alpha = clamp(halo * 0.66, 0.0, 0.78);
     float portalLim = (uVariant == 1) ? 0.66 : (uVariant == 2) ? 0.60 : 0.74;
     if (pr < portalLim) {
-      float ang = atan(vLocal.y, vLocal.x) - uTime * (uVariant == 3 ? 1.85 : 1.25) + (1.9 / (pr + 0.22));
+      float ang = atan(vLocal.y, vLocal.x) - uTime * (uVariant == 3 ? 0.80 : 0.55) + (1.9 / (pr + 0.22));
       float vort = (uVariant == 1)
         ? ridged3(vec3(vLocal * 4.8, uTime * 0.42 + uSeed))
         : fbm3(vec3(cos(ang) * pr * 3.6, sin(ang) * pr * 3.6, uTime * 0.32 + uSeed));
@@ -652,7 +652,7 @@ void main() {
     float flare = (ax + ay) * 0.46;
     float jet = 0.0;
     if (uIsPulsar == 1 || uVariant == 4) {
-      float ja = uTime * 0.45 + uSeed;
+      float ja = uTime * 0.28 + uSeed;
       vec2 jDir = vec2(cos(ja), sin(ja));
       float along = abs(dot(vLocal, jDir));
       float perp = abs(dot(vLocal, vec2(-jDir.y, jDir.x)));
@@ -695,7 +695,7 @@ void main() {
     vec3 N = normalize(hitP);
     vec3 V = -rd;
     float axTilt = 0.16 + fract(uSeed * 0.23) * 0.24;
-    vec3 P = rotY(rotX(N, axTilt), uTime * (uKind == 10 ? 0.11 : 0.18) + uSeed);
+    vec3 P = rotY(rotX(N, axTilt), uTime * (uKind == 10 ? 0.045 : 0.055) + uSeed);
     float ndl = dot(N, L);
     float diff = smoothstep(-0.15, 0.94, ndl);
     float night = 1.0 - smoothstep(-0.24, 0.16, ndl);
@@ -758,10 +758,12 @@ void main() {
         emis = vec3(1.0, 0.44, 0.14) * vents * (night * 1.3 + 0.34);
         cloudAmt = 0.14;
       } else if (uKind == 3) {
-        surf = mix(uColA * 0.82, uColB * 1.20, smoothstep(0.30, 0.74, f0));
-        surf = mix(surf, uAtmoCol * 0.75, smoothstep(0.52, 0.86, ridge) * 0.36);
-        specMask = 0.40;
-        cloudAmt = 0.24;
+        float iceSheet = smoothstep(0.28, 0.76, f0 * 0.72 + f1 * 0.28);
+        float crevasse = pow(max(1e-4, clamp(ridged3(P * 7.4 + seedVec * 1.1), 0.0, 1.0)), 3.2);
+        surf = mix(uColA * 0.76, uColB * 1.14, iceSheet);
+        surf = mix(surf, uColA * 0.44 + uAtmoCol * 0.24, crevasse * 0.52);
+        specMask = 0.42;
+        cloudAmt = 0.22;
       } else if (uKind == 4) {
         surf = mix(uColA * 0.48, uColB * 0.78, smoothstep(0.30, 0.72, f0));
         float lava = pow(max(1e-4, clamp(ridged3(P * 6.8 + seedVec + vec3(uTime * 0.02)), 0.0, 1.0)), 3.1);
@@ -804,8 +806,10 @@ void main() {
       vec3 starTint = mix(vec3(1.0), uStarCol, 0.34);
       vec3 lit = surf * (0.065 + bDiff * 1.15) * starTint + vec3(1.0, 0.96, 0.90) * spec * specMask * diff + emis;
       if (cloudAmt > 0.01) {
-        vec3 Pc = rotY(P, uTime * 0.045);
+        vec3 Pc = rotY(P, uTime * 0.018);
         float cl = smoothstep(0.48, 0.80, fbm3(Pc * 4.5 + seedVec * 1.9));
+        float clSh = smoothstep(0.50, 0.82, fbm3((Pc + vec3(0.025, 0.012, 0.0)) * 4.5 + seedVec * 1.9));
+        lit *= (1.0 - clSh * cloudAmt * 0.30 * diff);
         lit = mix(lit, vec3(0.95, 0.97, 1.0) * (0.07 + diff * 1.05) * starTint, cl * cloudAmt);
       }
       lit += uAtmoCol * fres * (0.26 + diff * 0.84 + uHighlight * 0.30);
@@ -1006,9 +1010,9 @@ void main() {
 
   if (uZoneKind == 0) {
     // 0. Радиационная зона: пульсирующие волны Черенкова + ионизированные искры
-    float wave = 0.5 + 0.5 * sin(starDist * 0.085 - uTime * 2.1 + n1 * 4.5);
+    float wave = 0.5 + 0.5 * sin(starDist * 0.085 - uTime * 0.95 + n1 * 4.5);
     float pulse = pow(wave, 2.6);
-    float sparks = smoothstep(0.84, 0.97, noise2(p * 0.095 + vec2(uTime * 0.25, -uTime * 0.18) + seedOff));
+    float sparks = smoothstep(0.84, 0.97, noise2(p * 0.095 + vec2(uTime * 0.12, -uTime * 0.09) + seedOff));
     col = mix(uColB, uColA, clamp(n2 * 0.7 + pulse * 0.45, 0.0, 1.0)) * (0.75 + pulse * 0.75)
       + uRimCol * (pulse * 0.55 + sparks * 1.85);
     alpha = mask * (0.14 + n1 * 0.22 + pulse * 0.24 + sparks * 0.42);
@@ -1028,16 +1032,16 @@ void main() {
     alpha = mask * (0.20 + clump * 0.38 + grain * 0.08);
   } else if (uZoneKind == 3) {
     // 3. Варп-марево: тревожные вьющиеся жилы Имматериума и вспышки разломов
-    float swirl = ridged2(p * 0.022 + vec2(n2 * 2.2 - uTime * 0.06, -n1 * 2.0 + uTime * 0.05) + seedOff);
+    float swirl = ridged2(p * 0.022 + vec2(n2 * 2.2 - uTime * 0.03, -n1 * 2.0 + uTime * 0.025) + seedOff);
     float veins = pow(clamp(swirl, 0.0, 1.0), 2.5);
-    float flicker = 0.82 + 0.18 * sin(uTime * 3.4 + n1 * 7.0);
+    float flicker = 0.85 + 0.15 * sin(uTime * 1.4 + n1 * 7.0);
     col = mix(uColB * 0.72, uColA * 1.25, n2) * (0.65 + veins * 1.15) * flicker
       + uRimCol * (veins * 0.95);
     alpha = mask * (0.18 + n1 * 0.24 + veins * 0.36);
   } else {
     // 4. Ионная буря: динамические электрические дуги и штормовые фронты
-    float bolt = pow(clamp(ridged2(p * 0.030 + vec2(uTime * 0.16, -uTime * 0.12) + seedOff), 0.0, 1.0), 3.4);
-    float crackle = smoothstep(0.68, 0.96, bolt) * (0.65 + 0.35 * sin(uTime * 9.0 + n2 * 14.0));
+    float bolt = pow(clamp(ridged2(p * 0.030 + vec2(uTime * 0.08, -uTime * 0.06) + seedOff), 0.0, 1.0), 3.4);
+    float crackle = smoothstep(0.68, 0.96, bolt) * (0.65 + 0.35 * sin(uTime * 3.2 + n2 * 14.0));
     col = mix(uColB, uColA, n1) * (0.68 + n2 * 0.45) + uRimCol * (bolt * 0.90 + crackle * 1.9);
     alpha = mask * (0.14 + n1 * 0.22 + bolt * 0.30 + crackle * 0.45);
   }

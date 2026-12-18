@@ -236,12 +236,13 @@ export async function applyDamageToActor(actor, damageData = {}) {
   // Таланты и силовая броня атакующего/цели при уходе Ран в минус — после Аблативных Ран.
   const attackerActor = resolveDamageAttacker(damageData);
   const paAttackerCrit = attackerActor ? (resolveActorPowerArmour(attackerActor).critDamageBonus || 0) : 0;
-  const effCritBonus = (Number(critBonus) || 0) > 0 ? Number(critBonus) : paAttackerCrit;
+  const hasExplicitCritBonus = damageData.critBonus !== undefined && damageData.critBonus !== null && damageData.critBonus !== "";
+  const effCritBonus = hasExplicitCritBonus ? (Number(critBonus) || 0) : paAttackerCrit;
   if (netDamage > 0 && netDamage > currentWounds) {
     if (effCritBonus) {
-      netDamage += effCritBonus;
-      const critSrc = (!critBonus && paAttackerCrit > 0) ? "Наслаждение смертью" : "талант / броня атакующего";
-      armorNotes.push(`Раны в минус: +${effCritBonus} урона (${critSrc})`);
+      netDamage = Math.max(0, netDamage + effCritBonus);
+      const critSrc = (!hasExplicitCritBonus && paAttackerCrit > 0) ? "Наслаждение смертью" : "талант / броня атакующего";
+      armorNotes.push(`Раны в минус: ${effCritBonus > 0 ? "+" : ""}${effCritBonus} урона (${critSrc})`);
     }
     if (talentDamageIn(actor).trueGrit) {
       const tbv = system.characteristics?.t?.bonus ?? 0;
@@ -337,7 +338,7 @@ export async function applyDamageToActor(actor, damageData = {}) {
   // кнопка Сус-ан W+30 появляется ТОЛЬКО если спасбросок провален или крит безусловно смертелен.
   const canSusan = Boolean(((gotCritical && newCritical <= 15) || extremeCritLevel > 0) && actor.type === "character" && phys.susan);
   const mockery = Boolean(gotCritical && !sanctified && (
-    (actor.type === "daemon" && actor.system.allegiance === "nurgle")
+    ((actor.type === "daemon" || actor.type === "demonPrince") && actor.system.allegiance === "nurgle")
     || actor.items?.some(i => i.type === "trait" && /Mockery of Life|Насмешка Над Жизнью/i.test(i.name))
   ));
 

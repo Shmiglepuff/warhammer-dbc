@@ -143,6 +143,8 @@ export function createBlankTechEffects() {
     ablativeFormula: "",
     forceFieldFormula: "",
     shieldNature: "technological",
+    shieldType: "dome",
+    overloadThreshold: 0,
     healFormula: "",
     clearFatigue: "",
     clearConditions: [],

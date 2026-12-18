@@ -78,7 +78,7 @@ export function prepareArmorAbsorption(ctx) {
   const armorSuper = emptyLocMap();
 
   const armorVsType = { energy: 0, impact: 0, rending: 0, blast: 0 };
-  const armorVsSub  = { El: 0, Ls: 0, Fl: 0, Cr: 0, Fr: 0, warp: 0 };
+  const armorVsSub  = { El: 0, Ls: 0, Fl: 0, Cr: 0, Fr: 0, warp: 0, warpTorso: 0 };
   let armorVsSubWarpTorsoOnly = true;
   let armorHasVsSubWarp = false;
   let armorApVsWarpWeapon = false;
@@ -139,10 +139,11 @@ export function prepareArmorAbsorption(ctx) {
     armorVsSub.Fl += aFx.vsSub?.Fl || 0;
     armorVsSub.Cr += aFx.vsSub?.Cr || 0;
     armorVsSub.Fr += aFx.vsSub?.Fr || 0;
-    if ((aFx.vsSub?.warp || 0) > 0) {
-      armorVsSub.warp += aFx.vsSub.warp;
+    if ((aFx.vsSub?.warp || 0) > 0 || (aFx.vsSub?.warpTorso || 0) > 0) {
+      armorVsSub.warp += aFx.vsSub?.warp || 0;
+      armorVsSub.warpTorso += aFx.vsSub?.warpTorso || 0;
       armorHasVsSubWarp = true;
-      if (!aFx.vsSubWarpTorsoOnly) armorVsSubWarpTorsoOnly = false;
+      if ((aFx.vsSub?.warp || 0) > 0 || !aFx.vsSubWarpTorsoOnly) armorVsSubWarpTorsoOnly = false;
     }
     if (aFx.apVsWarpWeapon)   armorApVsWarpWeapon = true;
     if (aFx.immuneMelta)      armorImmuneMelta = true;

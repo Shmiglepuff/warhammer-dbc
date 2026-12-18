@@ -23,6 +23,202 @@ import { playAuspexPing } from "./holo-audio.mjs";
 export { GLB_MODEL_FILES, resolveGlbModelUrl, resolveDiverseBodySpec };
 
 const DEG = Math.PI / 180;
+const SHIP_ORBIT_BASE_RATE = 0.072; // рад/с (~87с на оборот: плавно и быстрее планеты, никогда не пятится задом)
+const SHIP_ORBIT_ROLL = -0.11;      // мягкий крен ~6.3° внутрь орбиты (правый борт -Z к планете)
+
+function wrapAngle(a) {
+  let r = a;
+  while (r > Math.PI) r -= Math.PI * 2;
+  while (r < -Math.PI) r += Math.PI * 2;
+  return r;
+}
+
+function easeInOutCubic(t) {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+/**
+ * Вычисляет 3D-положение, курс (`yaw`), тангаж (`pitch`), крен (`roll`) и кильватерную дугу (`wakePts`)
+ * корабля на 3D-карте звёздной системы. Чистая/тестируемая функция; плавно сглаживает углы и вливает
+ * перелёт по кубической кривой Эрмита в касательную целевой орбиты без рывков.
+ */
+export function computeSystemShipState(f, idx, {
+  timeSec = 0,
+  now = 0,
+  dt = 0.016,
+  targetInfo = null,
+  mandWorldPos = [460, 0, -320],
+  shipTrack = null,
+  accentHex = "#e8c47a"
+} = {}) {
+  const atMandeville = !targetInfo?.pos;
+  const targetWorld = atMandeville ? mandWorldPos : targetInfo.pos;
+  const orbRadW = atMandeville
+    ? (32 + idx * 16)
+    : Math.max(30, (targetInfo.r || 20) * (targetInfo.hasRing ? 1.85 : 1.35) + 18 + idx * 16);
+  const yOff = atMandeville ? 5 : 6;
+  const orbRate = SHIP_ORBIT_BASE_RATE / (1 + idx * 0.18);
+  const orbAng = timeSec * orbRate + idx * 1.45;
+  const destWorld = [
+    targetWorld[0] + Math.cos(orbAng) * orbRadW,
+    targetWorld[1] + yOff,
+    targetWorld[2] + Math.sin(orbAng) * orbRadW
+  ];
+  // Истинная касательная орбиты по росту orbAng: (-sin(a), 0, +cos(a)); нос корабля вдоль -X -> yaw = atan2(dz, -dx)
+  const orbTx = -Math.sin(orbAng);
+  const orbTz = Math.cos(orbAng);
+  const orbYaw = Math.atan2(orbTz, -orbTx);
+
+  const targetKey = (f.body && targetInfo?.pos) ? f.body : "__mand__";
+  let tr = shipTrack?.get(f.id) || null;
+  if (!tr) {
+    // При открытии системы корабль сразу на своей текущей орбите без ложного спринта с Мандевилля
+    tr = {
+      bodyKey: targetKey,
+      fromPos: [...destWorld],
+      fromDir: [orbTx, 0, orbTz],
+      t0: now - 10000,
+      dur: 1,
+      lastPos: [...destWorld],
+      curYaw: orbYaw,
+      curPitch: 0,
+      curRoll: SHIP_ORBIT_ROLL
+    };
+    shipTrack?.set(f.id, tr);
+  } else if (tr.bodyKey !== targetKey) {
+    const startPos = Array.isArray(tr.lastPos) ? [...tr.lastPos] : [...mandWorldPos];
+    const startYaw = Number.isFinite(tr.curYaw) ? tr.curYaw : orbYaw;
+    const span = Math.hypot(destWorld[0] - startPos[0], destWorld[2] - startPos[2]);
+    const dur = Math.max(2400, Math.min(4800, Math.round(1800 + span * 4.5)));
+    tr = {
+      bodyKey: targetKey,
+      fromPos: startPos,
+      fromDir: [-Math.cos(startYaw), 0, Math.sin(startYaw)],
+      t0: now,
+      dur,
+      lastPos: startPos,
+      curYaw: startYaw,
+      curPitch: Number.isFinite(tr.curPitch) ? tr.curPitch : 0,
+      curRoll: Number.isFinite(tr.curRoll) ? tr.curRoll : SHIP_ORBIT_ROLL
+    };
+    shipTrack?.set(f.id, tr);
+  }
+
+  const flyU = Math.max(0, Math.min(1, (now - tr.t0) / Math.max(1, tr.dur)));
+  let shipWorld = destWorld;
+  let prevWorld = [
+    targetWorld[0] + Math.cos(orbAng - 0.06) * orbRadW,
+    targetWorld[1] + yOff,
+    targetWorld[2] + Math.sin(orbAng - 0.06) * orbRadW
+  ];
+  let targetYaw = orbYaw;
+  let targetPitch = 0;
+  let targetRoll = SHIP_ORBIT_ROLL;
+  let arcPts = null;
+  const wakePts = [];
+
+  if (flyU < 1) {
+    const s = easeInOutCubic(flyU);
+    const p0 = tr.fromPos;
+    const p1 = destWorld;
+    const chordX = p1[0] - p0[0];
+    const chordZ = p1[2] - p0[2];
+    const span = Math.max(20, Math.hypot(chordX, chordZ));
+    const tangScale = Math.min(span * 0.65, Math.max(45, span * 0.45));
+    const m0x = tr.fromDir[0] * tangScale;
+    const m0z = tr.fromDir[2] * tangScale;
+    const m1x = orbTx * tangScale;
+    const m1z = orbTz * tangScale;
+    const archH = Math.min(26, span * 0.055);
+
+    const evalHermite = u => {
+      const u2 = u * u, u3 = u2 * u;
+      const h00 = 2 * u3 - 3 * u2 + 1;
+      const h10 = u3 - 2 * u2 + u;
+      const h01 = -2 * u3 + 3 * u2;
+      const h11 = u3 - u2;
+      return [
+        h00 * p0[0] + h10 * m0x + h01 * p1[0] + h11 * m1x,
+        p0[1] + (p1[1] - p0[1]) * u + Math.sin(Math.PI * u) * archH,
+        h00 * p0[2] + h10 * m0z + h01 * p1[2] + h11 * m1z
+      ];
+    };
+    const evalDeriv = u => {
+      const u2 = u * u;
+      const dh00 = 6 * u2 - 6 * u;
+      const dh10 = 3 * u2 - 4 * u + 1;
+      const dh01 = -6 * u2 + 6 * u;
+      const dh11 = 3 * u2 - 2 * u;
+      return [
+        dh00 * p0[0] + dh10 * m0x + dh01 * p1[0] + dh11 * m1x,
+        (p1[1] - p0[1]) + Math.cos(Math.PI * u) * Math.PI * archH,
+        dh00 * p0[2] + dh10 * m0z + dh01 * p1[2] + dh11 * m1z
+      ];
+    };
+
+    shipWorld = evalHermite(s);
+    prevWorld = evalHermite(Math.max(0, s - 0.025));
+    const vel = evalDeriv(s);
+    const hLen = Math.hypot(vel[0], vel[2]);
+    if (hLen > 1e-3) {
+      targetYaw = Math.atan2(vel[2], -vel[0]);
+      targetPitch = Math.max(-0.22, Math.min(0.22, -Math.atan2(vel[1], hLen)));
+      // Крен в сторону поворота дуги (вычисляем знак кривизны через соседнюю касательную)
+      const velAhead = evalDeriv(Math.min(1, s + 0.04));
+      const hAhead = Math.hypot(velAhead[0], velAhead[2]);
+      if (hAhead > 1e-3) {
+        const dYawCurv = wrapAngle(Math.atan2(velAhead[2], -velAhead[0]) - targetYaw);
+        targetRoll = Math.max(-0.18, Math.min(0.18, dYawCurv * 1.6));
+      } else {
+        targetRoll = SHIP_ORBIT_ROLL * s;
+      }
+    }
+    arcPts = [];
+    for (let k = 0; k <= 20; k++) arcPts.push(evalHermite(k / 20));
+    const wakeSegs = 8;
+    const wakeSpan = Math.min(s, 0.22);
+    for (let k = 0; k <= wakeSegs; k++) {
+      wakePts.push(evalHermite(Math.max(0, s - wakeSpan * (1 - k / wakeSegs))));
+    }
+  } else {
+    const wakeSegs = 8;
+    const wakeSpan = 0.44;
+    for (let k = 0; k <= wakeSegs; k++) {
+      const a = orbAng - wakeSpan * (1 - k / wakeSegs);
+      wakePts.push([
+        targetWorld[0] + Math.cos(a) * orbRadW,
+        targetWorld[1] + yOff,
+        targetWorld[2] + Math.sin(a) * orbRadW
+      ]);
+    }
+  }
+
+  const smoothK = Math.min(1, 1 - Math.exp(-7.5 * Math.max(0.001, dt)));
+  const curYaw = Number.isFinite(tr.curYaw)
+    ? tr.curYaw + wrapAngle(targetYaw - tr.curYaw) * smoothK
+    : targetYaw;
+  const curPitch = Number.isFinite(tr.curPitch)
+    ? tr.curPitch + (targetPitch - tr.curPitch) * smoothK
+    : targetPitch;
+  const curRoll = Number.isFinite(tr.curRoll)
+    ? tr.curRoll + (targetRoll - tr.curRoll) * smoothK
+    : targetRoll;
+
+  tr.lastPos = shipWorld;
+  tr.curYaw = curYaw;
+  tr.curPitch = curPitch;
+  tr.curRoll = curRoll;
+
+  const sCol = f.color || accentHex;
+  return {
+    f, idx, shipWorld, prevWorld, wakePts,
+    yaw: curYaw,
+    pitch: curPitch,
+    roll: curRoll,
+    bank: curRoll,
+    flyU, arcPts, sCol
+  };
+}
 
 const S3D = {
   host: null,
@@ -211,7 +407,7 @@ function renderFrame(now, dt) {
     S3D.cam.clampBounds();
   }
   if (D.spin) {
-    S3D.time = (S3D.time + dt) % 3600;
+    S3D.time += dt;
   }
 
   const glDpr = Math.min(window.devicePixelRatio || 1, S3D.glDprCap);
@@ -238,7 +434,7 @@ function renderFrame(now, dt) {
   const { bodies3D, mainStarPos, mainStarCol, mainStarRad } = collectBodies3D(S3D, lay, isGM);
 
   S3D.bodyPosMap.clear();
-  for (const it of bodies3D) S3D.bodyPosMap.set(it.id, { pos: it.pos, r: it.r, isStar: it.isStar });
+  for (const it of bodies3D) S3D.bodyPosMap.set(it.id, { pos: it.pos, r: it.r, isStar: it.isStar, hasRing: !!it.hasRing });
   if (D.body !== S3D.lastSyncedBodyId) {
     S3D.lastSyncedBodyId = D.body || "";
     if (!D.body && S3D.focusBodyId) { S3D.focusBodyId = ""; system3DFit(); }
@@ -273,62 +469,23 @@ function renderFrame(now, dt) {
   for (let idx = 0; idx < shipsRaw.length; idx++) {
     const f = shipsRaw[idx];
     const targetInfo = (f.body && S3D.bodyPosMap.get(f.body)) || null;
-    const targetWorld = targetInfo?.pos || [mainStarPos[0] + 68, 0, mainStarPos[2] - 42];
-    const orbRadW = Math.max(24, (targetInfo?.r || 20) + 20 + idx * 14);
-    const orbAng = S3D.time * (0.28 / (1 + idx * 0.2)) + idx * 1.45;
-    const destWorld = [
-      targetWorld[0] + Math.cos(orbAng) * orbRadW,
-      targetWorld[1] + 5,
-      targetWorld[2] + Math.sin(orbAng) * orbRadW
-    ];
-    let tr = S3D.shipTrack.get(f.id);
-    const targetKey = f.body || "__sys__";
-    if (!tr) {
-      tr = { bodyKey: targetKey, fromPos: [...mandWorldPos], t0: now, dur: 2400 };
-      S3D.shipTrack.set(f.id, tr);
-    } else if (tr.bodyKey !== targetKey) {
-      tr = { bodyKey: targetKey, fromPos: tr.lastPos || [...mandWorldPos], t0: now, dur: 1900 };
-      S3D.shipTrack.set(f.id, tr);
-    }
-    const flyU = Math.max(0, Math.min(1, (now - tr.t0) / tr.dur));
-    if (flyU < 1) anyShipFlying = true;
-    let shipWorld = destWorld;
-    let prevWorld = [
-      targetWorld[0] + Math.cos(orbAng - 0.45) * orbRadW,
-      targetWorld[1] + 5,
-      targetWorld[2] + Math.sin(orbAng - 0.45) * orbRadW
-    ];
-    let arcPts = null;
-    if (flyU < 1) {
-      const e = 1 - Math.pow(1 - flyU, 3);
-      const midX = (tr.fromPos[0] + destWorld[0]) * 0.5 - (destWorld[2] - tr.fromPos[2]) * 0.22;
-      const midZ = (tr.fromPos[2] + destWorld[2]) * 0.5 + (destWorld[0] - tr.fromPos[0]) * 0.22;
-      const evalArc = t => {
-        const mt = 1 - t;
-        return [
-          mt * mt * tr.fromPos[0] + 2 * mt * t * midX + t * t * destWorld[0],
-          mt * mt * tr.fromPos[1] + 2 * mt * t * 18 + t * t * destWorld[1],
-          mt * mt * tr.fromPos[2] + 2 * mt * t * midZ + t * t * destWorld[2]
-        ];
-      };
-      shipWorld = evalArc(e);
-      prevWorld = evalArc(Math.max(0, e - 0.08));
-      arcPts = [];
-      for (let s = 0; s <= 16; s++) arcPts.push(evalArc(s / 16));
-    }
-    tr.lastPos = shipWorld;
-    const dx = shipWorld[0] - prevWorld[0];
-    const dz = shipWorld[2] - prevWorld[2];
-    const yaw = Math.hypot(dx, dz) > 0.05 ? Math.atan2(dz, -dx) : -0.48;
-    const sCol = f.color || vis.accentHex;
+    const state = computeSystemShipState(f, idx, {
+      timeSec: S3D.time,
+      now,
+      dt,
+      targetInfo,
+      mandWorldPos,
+      shipTrack: S3D.shipTrack,
+      accentHex: vis.accentHex
+    });
+    if (state.flyU < 1) anyShipFlying = true;
     const modelId = resolveShipModelId(f);
     const glbUrl = modelId ? sectorModelUrl(modelId) : null;
     if (glbUrl && S3D.glb) S3D.glb.ensureLoaded(glbUrl);
     ships3D.push({
-      f, idx, shipWorld, prevWorld, yaw,
-      bank: flyU < 1 ? 0.14 : 0.18,
-      flyU, arcPts, glbUrl, sCol,
-      colRgb: hexToRgb01(sCol, [0.85, 0.72, 0.45])
+      ...state,
+      glbUrl,
+      colRgb: hexToRgb01(state.sCol, [0.85, 0.72, 0.45])
     });
   }
 

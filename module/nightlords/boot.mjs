@@ -413,6 +413,7 @@ export function registerNightLordsHooks() {
         scene,
         actors: actorCandidates,
         isNightUserFn: (a) => a?.type === "character" && (isNightLord(a)
+          || isNecrosmith(a)
           || a.items?.some(i => i.type === "trait" && /Отмеченн(ый|ая) Ночью|^Вестник Ночи/i.test(i.name)))
       });
       if (!check.ok) {

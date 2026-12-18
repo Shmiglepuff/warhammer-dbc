@@ -386,8 +386,13 @@ export function parseLanguageCommand(rawMessage) {
   // 1. Явная команда `/lang <язык> <текст>` или `/язык <язык> <текст>`
   const mExplicit = s.match(/^\/(?:lang|язык)\s+([^\s]+)(?:\s+([\s\S]+))?$/i);
   if (mExplicit) {
+    const rawArg = String(mExplicit[1] || "").trim().toLowerCase();
+    if (/^(?:common|low|lowgothic|off|none|reset|обычный|обычн|низкий|сброс|выкл)$/i.test(rawArg)) {
+      const tailText = String(mExplicit[2] || "").trim();
+      if (!tailText) return { setOnly: true, reset: true };
+    }
     const lang = resolveLanguage(mExplicit[1]);
-    if (!lang) return { error: `Неизвестный язык «${mExplicit[1]}». Попробуйте: eldar, drukhari, necron, binary, chaos, ork, tau, high.` };
+    if (!lang) return { error: `Неизвестный язык «${mExplicit[1]}». Попробуйте: common, eldar, drukhari, necron, binary, chaos, ork, tau, high.` };
     const text = String(mExplicit[2] || "").trim();
     if (!text) return { setOnly: true, lang };
     return { lang, text };

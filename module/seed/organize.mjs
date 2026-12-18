@@ -33,7 +33,7 @@ const BOOK_ROOTS = {
   "aeldari-branches": /^Книга Аэльдари:\s*Ответвления$/i,
   "aeldari-tech":     /^Книга Аэльдари:\s*Техника$/i,
   machines:           /^DoomBC Machines$/i,
-  mechanicum:         /^(?:Механикум и Сервиторы|Арсенал Механикум)$/i,
+  mechanicum:         /^(?:Механикум и Сервиторы|Арсенал Механикум|Механикум)$/i,
   deathcult:          /^(?:Ассасин и Культ Смерти|Культ[ы]? Смерти)$/i,
   houserules:         /^Хоумрулы$/i
 };

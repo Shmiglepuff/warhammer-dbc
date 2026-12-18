@@ -93,15 +93,23 @@ export async function deleteSquad(squadId) {
 export async function patchMember(squadId, memberRef, patch = {}) {
   if (!squadId || !memberRef || !isPlainObject(patch)) return false;
   const sq = loadCommandSquads().find(s => s.id === squadId);
-  if (!sq || !canManageSquad(sq)) {
-    ui.notifications?.warn("Управлять этим отрядом может только Командир, Лидер или ГМ.");
-    return false;
-  }
+  if (!sq) return false;
   const cleanPatch = {};
   for (const [k, v] of Object.entries(patch)) {
     if (MEMBER_PATCH_KEYS.has(k)) cleanPatch[k] = Boolean(v);
   }
-  if (!Object.keys(cleanPatch).length) return true;
+  const patchKeys = Object.keys(cleanPatch);
+  if (!patchKeys.length) return true;
+  const selfMoraleOnly = patchKeys.length === 1 && patchKeys[0] === "moraleBroken";
+  const targetActor = selfMoraleOnly ? resolveCmdActor(memberRef) : null;
+  const ownsSelfMember = Boolean(
+    selfMoraleOnly && targetActor && targetActor.isOwner
+    && (sq.members || []).some(m => memberMatchesActor(m, memberRef))
+  );
+  if (!canManageSquad(sq) && !ownsSelfMember) {
+    ui.notifications?.warn("Управлять этим отрядом может только Командир, Лидер или ГМ.");
+    return false;
+  }
 
   if (game.user.isGM) {
     return enqueueGmWrite(async () => {

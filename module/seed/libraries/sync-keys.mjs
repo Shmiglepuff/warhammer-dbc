@@ -21,6 +21,7 @@ export const BOOK_ROOT_STRIP_BY_NAME = new Map([
   [BOOKS["aeldari-branches"], /^Книга Аэльдари:\s*Ответвления$/i],
   [BOOKS["aeldari-tech"],     /^Книга Аэльдари:\s*Техника$/i],
   [BOOKS.machines,            /^DoomBC Machines$/i],
+  [BOOKS.mechanicum,          /^(?:Механикум и Сервиторы|Арсенал Механикум|Механикум)$/i],
   [BOOKS.deathcult,           /^(?:Ассасин и Культ Смерти|Культ[ы]? Смерти)$/i],
   [BOOKS.houserules,          /^Хоумрулы$/i]
 ]);
@@ -149,5 +150,13 @@ export const RENAMES = {
     "Дробовик Вокс-Леги [Альт]": "Дробовик Вокс-Леги",
     "Бласт Пистолет": "Бласт Пистолет (Друкхари)",
     "Гекатрийский Клинок": "Гекатрийский Клинок (Друкхари)"
+  },
+  "warhammer-dbc.vehicle-weapons": {
+    "Wraithlord Hand / Рука Призрачного Рыцаря": "Wraithknight Hand / Рука Призрачного Рыцаря",
+    "Deathshroud Cannon / Пушка Покрова Смерти": "Deathshroud Cannon / Пушка Саван Смерти",
+    "Twin Pulse Laser / Сдвоенный Импульсный Лазер": "Twin Phoenix Pulse Laser / Сдвоенный Импульсный Лазер Феникса",
+    "Twin Doomweaver / Сдвоенный Ткач Рока": "Twin Doomweaver / Сдвоенный Прядильщик Рока",
+    "Voidspinner Array / Матрица Пустоткача": "Voidspinner Array / Матрица Пустотного Прядильщика",
+    "\"Firestorm\" Scatter Laser / Рассеивающий Лазер \"Огнешторм\"": "\"Firestorm\" Scatter Laser / Рассеивающий Лазер \"Огненный Шторм\""
   }
 };

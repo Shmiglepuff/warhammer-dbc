@@ -282,7 +282,7 @@ export async function runDefileApply(app) {
       bound: true, god: D.god, demonName: D.demonName || "",
       binding, demonWb: wb, demonInf: Number(D.demonInf) || 0,
       subdued: !!D.demonWilling, runic: false, properties: propertiesStore,
-      preProps, preDamage, prePen
+      preProps, preDamage, prePen, hasSnapshot: true
     }
   });
 

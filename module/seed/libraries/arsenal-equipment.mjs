@@ -187,7 +187,8 @@ export async function seedArsenalEquipment() {
   await run("Библиотека орудий техники", () => seedItemPack({
     packId: "warhammer-dbc.vehicle-weapons", label: "Орудия техники",
     items: VEHICLE_WEAPONS, syncKeys: [...WEAPON_SYNC_KEYS, "vehicleMount"],
-    defaultType: "weapon", getSystem: (w) => _withSlug(w, w.type || "weapon")
+    defaultType: "weapon", applyRenames: true,
+    getSystem: (w) => _withSlug(w, w.type || "weapon")
   }));
 
   await run("Библиотека черт техники", () => seedItemPack({

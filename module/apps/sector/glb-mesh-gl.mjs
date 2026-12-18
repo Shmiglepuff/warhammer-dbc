@@ -277,6 +277,59 @@ export function buildModelMatrix(pos, scale, rotX = 0, rotY = 0, rotZ = 0, out =
   return out;
 }
 
+/**
+ * Builds a column-major T * Rx(tiltX) * Rz(tiltZ) * Ry(spinY) * S matrix.
+ * Spins a planet, station, or wreck cleanly around its own tilted local Y axis with zero precession wobble.
+ */
+export function buildAxialModelMatrix(pos, scale, tiltX = 0, tiltZ = 0, spinY = 0, out = new Float32Array(16)) {
+  const ca = Math.cos(tiltX), sa = Math.sin(tiltX);
+  const cg = Math.cos(tiltZ), sg = Math.sin(tiltZ);
+  const cb = Math.cos(spinY), sb = Math.sin(spinY);
+  // R = Rx(tiltX) * Rz(tiltZ) * Ry(spinY); column 1 (local +Y spin axis) is invariant to spinY
+  const r00 = cg * cb;
+  const r10 = ca * sg * cb + sa * sb;
+  const r20 = sa * sg * cb - ca * sb;
+  const r01 = -sg;
+  const r11 = ca * cg;
+  const r21 = sa * cg;
+  const r02 = cg * sb;
+  const r12 = ca * sg * sb - sa * cb;
+  const r22 = sa * sg * sb + ca * cb;
+  out[0] = r00 * scale; out[1] = r10 * scale; out[2] = r20 * scale; out[3] = 0;
+  out[4] = r01 * scale; out[5] = r11 * scale; out[6] = r21 * scale; out[7] = 0;
+  out[8] = r02 * scale; out[9] = r12 * scale; out[10] = r22 * scale; out[11] = 0;
+  out[12] = pos[0];     out[13] = pos[1];     out[14] = pos[2];     out[15] = 1;
+  return out;
+}
+
+/**
+ * Builds a column-major T * Ry(yaw) * Rz(pitch) * Rx(roll) * S matrix for starships whose bow faces local -X,
+ * dorsal spire faces +Y, and starboard faces -Z.
+ * - yaw = atan2(dz, -dx) aligns bow (-X) directly along world velocity (dx, 0, dz).
+ * - pitch = -atan2(dy, horizLen) raises bow when climbing (dy > 0) and dips bow when descending (dy < 0).
+ * - roll < 0 banks starboard (-Z) down into a clockwise/right turn; roll > 0 banks port (+Z) down.
+ */
+export function buildShipModelMatrix(pos, scale, yaw = 0, pitch = 0, roll = 0, out = new Float32Array(16)) {
+  const cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const cr = Math.cos(roll), sr = Math.sin(roll);
+  // R = Ry(yaw) * Rz(pitch) * Rx(roll)
+  const r00 = cy * cp;
+  const r10 = sp;
+  const r20 = -sy * cp;
+  const r01 = -cy * sp * cr + sy * sr;
+  const r11 = cp * cr;
+  const r21 = sy * sp * cr + cy * sr;
+  const r02 = cy * sp * sr + sy * cr;
+  const r12 = -cp * sr;
+  const r22 = -sy * sp * sr + cy * cr;
+  out[0] = r00 * scale; out[1] = r10 * scale; out[2] = r20 * scale; out[3] = 0;
+  out[4] = r01 * scale; out[5] = r11 * scale; out[6] = r21 * scale; out[7] = 0;
+  out[8] = r02 * scale; out[9] = r12 * scale; out[10] = r22 * scale; out[11] = 0;
+  out[12] = pos[0];     out[13] = pos[1];     out[14] = pos[2];     out[15] = 1;
+  return out;
+}
+
 /** Computes inverse-transpose 3×3 normal matrix (column-major) from a 4×4 matrix. */
 function normalMat3FromMat4(m, out = new Float32Array(9)) {
   const a00 = m[0], a01 = m[1], a02 = m[2];

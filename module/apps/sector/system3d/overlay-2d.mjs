@@ -238,10 +238,12 @@ export function renderSystemOverlay2D(S3D, {
     }
   }
 
-  // 2a-bis. Кольца спутников вокруг планет
+  // 2a-bis. Кольца спутников вокруг планет (ровная наклонная орбита, синхронная с specs.mjs)
   for (let bi = 0; bi < bodies3D.length; bi++) {
     const it = bodies3D[bi];
     if (!it.isMoon || !it.parentPos || !it.moonOrbR) continue;
+    const mTiltPhase = Number.isFinite(it.moonTiltPhase) ? it.moonTiltPhase : 0;
+    const mTiltY = Number.isFinite(it.moonTiltY) ? it.moonTiltY : 3.2;
     ctx.save();
     ctx.beginPath();
     const mSeg = 40;
@@ -250,7 +252,7 @@ export function renderSystemOverlay2D(S3D, {
       const a = (i / mSeg) * Math.PI * 2;
       const mp = cam.projectWorld(
         it.parentPos[0] + Math.sin(a) * it.moonOrbR,
-        it.parentPos[1] + Math.sin(a * 2) * 3.5,
+        it.parentPos[1] + Math.sin(a + mTiltPhase) * mTiltY,
         it.parentPos[2] - Math.cos(a) * it.moonOrbR,
         _pA
       );
@@ -351,7 +353,8 @@ export function renderSystemOverlay2D(S3D, {
   for (const bl of (lay.belts || [])) {
     const b = bl.b;
     const gcx = bl.gr.c[0] - CX, gcz = bl.gr.c[1] - CY;
-    const aRad = (((hashStr(b.id) % 360) + S3D.time * 1.6) * Math.PI) / 180;
+    const beltRate = 0.0105 * (300 / Math.max(140, bl.r || 200));
+    const aRad = ((hashStr(b.id) % 360) * Math.PI) / 180 + S3D.time * beltRate;
     const bp = cam.projectWorld(gcx + Math.cos(aRad) * bl.r, 0, gcz + Math.sin(aRad) * bl.r, _pA);
     if (!bp.visible) continue;
     const selBl = D.body === b.id;
@@ -529,8 +532,8 @@ export function renderSystemOverlay2D(S3D, {
   ctx.setLineDash([]);
   const pMand = cam.projectWorld(mandWorldPos[0], 0, mandWorldPos[2], _pA);
   if (pMand.visible) {
-    const mPulse = 0.55 + 0.45 * Math.sin(S3D.time * 2.6);
-    const mRot = S3D.time * 0.55;
+    const mPulse = 0.55 + 0.45 * Math.sin(S3D.time * 1.4);
+    const mRot = S3D.time * 0.16;
     ctx.strokeStyle = hexToRgba(vis.accentHex, 0.45 * mPulse);
     ctx.lineWidth = 1.1;
     ctx.beginPath();
@@ -636,33 +639,36 @@ export function renderSystemOverlay2D(S3D, {
     const ships = S3D.shipsCache || [];
     shipEntries = ships.map((f, idx) => {
       const targetInfo = (f.body && byBodyScreen.get(f.body)) || null;
-      const targetWorld = targetInfo?.worldPos || [mainStarPos[0] + 68, 0, mainStarPos[2] - 42];
-      const orbRadW = Math.max(24, (targetInfo?.worldR || 20) + 20 + idx * 14);
-      const orbAng = S3D.time * (0.28 / (1 + idx * 0.2)) + idx * 1.45;
+      const atMandeville = !targetInfo?.worldPos;
+      const targetWorld = atMandeville ? mandWorldPos : targetInfo.worldPos;
+      const orbRadW = atMandeville ? (32 + idx * 16) : Math.max(30, (targetInfo?.worldR || 20) * 1.35 + 18 + idx * 16);
+      const yOff = atMandeville ? 5 : 6;
+      const orbAng = S3D.time * (0.072 / (1 + idx * 0.18)) + idx * 1.45;
       const destWorld = [
         targetWorld[0] + Math.cos(orbAng) * orbRadW,
-        targetWorld[1] + 5,
+        targetWorld[1] + yOff,
         targetWorld[2] + Math.sin(orbAng) * orbRadW
       ];
       let tr = S3D.shipTrack.get(f.id);
-      const targetKey = f.body || "__sys__";
+      const targetKey = (f.body && targetInfo?.worldPos) ? f.body : "__mand__";
       if (!tr) {
-        tr = { bodyKey: targetKey, fromPos: [...mandWorldPos], t0: now, dur: 2400 };
+        tr = { bodyKey: targetKey, fromPos: [...destWorld], t0: now - 10000, dur: 1 };
         S3D.shipTrack.set(f.id, tr);
       } else if (tr.bodyKey !== targetKey) {
-        tr = { bodyKey: targetKey, fromPos: tr.lastPos || [...mandWorldPos], t0: now, dur: 1900 };
+        tr = { bodyKey: targetKey, fromPos: tr.lastPos || [...mandWorldPos], t0: now, dur: 3000 };
         S3D.shipTrack.set(f.id, tr);
       }
-      const flyU = Math.max(0, Math.min(1, (now - tr.t0) / tr.dur));
+      const flyU = Math.max(0, Math.min(1, (now - tr.t0) / Math.max(1, tr.dur)));
       let shipWorld = destWorld;
       let prevWorld = [
-        targetWorld[0] + Math.cos(orbAng - 0.45) * orbRadW,
-        targetWorld[1] + 5,
-        targetWorld[2] + Math.sin(orbAng - 0.45) * orbRadW
+        targetWorld[0] + Math.cos(orbAng - 0.06) * orbRadW,
+        targetWorld[1] + yOff,
+        targetWorld[2] + Math.sin(orbAng - 0.06) * orbRadW
       ];
       let arcPts = null;
+      const wakePts = [];
       if (flyU < 1) {
-        const e = 1 - Math.pow(1 - flyU, 3);
+        const e = flyU < 0.5 ? 4 * flyU * flyU * flyU : 1 - Math.pow(-2 * flyU + 2, 3) / 2;
         const midX = (tr.fromPos[0] + destWorld[0]) * 0.5 - (destWorld[2] - tr.fromPos[2]) * 0.22;
         const midZ = (tr.fromPos[2] + destWorld[2]) * 0.5 + (destWorld[0] - tr.fromPos[0]) * 0.22;
         const evalArc = t => {
@@ -674,18 +680,28 @@ export function renderSystemOverlay2D(S3D, {
           ];
         };
         shipWorld = evalArc(e);
-        prevWorld = evalArc(Math.max(0, e - 0.08));
+        prevWorld = evalArc(Math.max(0, e - 0.025));
         arcPts = [];
         for (let s = 0; s <= 16; s++) arcPts.push(evalArc(s / 16));
+        for (let s = 0; s <= 8; s++) wakePts.push(evalArc(Math.max(0, e - 0.20 * (1 - s / 8))));
+      } else {
+        for (let s = 0; s <= 8; s++) {
+          const a = orbAng - 0.44 * (1 - s / 8);
+          wakePts.push([
+            targetWorld[0] + Math.cos(a) * orbRadW,
+            targetWorld[1] + yOff,
+            targetWorld[2] + Math.sin(a) * orbRadW
+          ]);
+        }
       }
       tr.lastPos = shipWorld;
-      return { f, idx, shipWorld, prevWorld, flyU, arcPts, sCol: f.color || vis.accentHex };
+      return { f, idx, shipWorld, prevWorld, wakePts, flyU, arcPts, sCol: f.color || vis.accentHex };
     });
   }
 
   for (let idx = 0; idx < shipEntries.length; idx++) {
     const sh = shipEntries[idx];
-    const { f, shipWorld, prevWorld, flyU, arcPts } = sh;
+    const { f, shipWorld, prevWorld, wakePts, flyU, arcPts } = sh;
     const sCol = sh.sCol || f.color || vis.accentHex;
     if (flyU < 1 && arcPts?.length) {
       ctx.save();
@@ -715,14 +731,29 @@ export function renderSystemOverlay2D(S3D, {
     const factionKind = resolveShipFactionKind(f);
     const selS = D.sel?.kind === "ship" && D.sel.id === f.id;
     const hasGpuShip = Boolean(gpuShipIds?.has(f.id));
-    const pulseWave = (S3D.time * 0.72 + idx * 0.37) % 1;
+    const pulseWave = (S3D.time * 0.36 + idx * 0.37) % 1;
 
     ctx.save();
-    ctx.strokeStyle = hexToRgba(sCol, (1 - pulseWave) * 0.75);
-    ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.arc(sx, sy, (hasGpuShip ? 16 : 14) + pulseWave * 18, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = hexToRgba(sCol, (1 - pulseWave) * 0.58);
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(sx, sy, (hasGpuShip ? 16 : 14) + pulseWave * 16, 0, Math.PI * 2); ctx.stroke();
 
-    if (hasPrev) {
+    if (Array.isArray(wakePts) && wakePts.length >= 2) {
+      const segCount = wakePts.length - 1;
+      for (let s = 0; s < segCount; s++) {
+        const w0 = wakePts[s], w1 = wakePts[s + 1];
+        const p0 = cam.projectWorld(w0[0], w0[1], w0[2], _pA);
+        const p1 = cam.projectWorld(w1[0], w1[1], w1[2], _pB);
+        if (p0.depth <= 10 || p1.depth <= 10) continue;
+        const frac = (s + 1) / segCount;
+        ctx.strokeStyle = hexToRgba(sCol, frac * frac * (flyU < 1 ? 0.80 : 0.66));
+        ctx.lineWidth = (flyU < 1 ? 1.1 : 0.8) + frac * (flyU < 1 ? 2.1 : 1.6);
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.stroke();
+      }
+    } else if (hasPrev) {
       const gTail = ctx.createLinearGradient(sx, sy, pPrev.x, pPrev.y);
       gTail.addColorStop(0, hexToRgba(sCol, 0.88));
       gTail.addColorStop(1, "rgba(0, 0, 0, 0)");

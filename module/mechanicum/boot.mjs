@@ -83,9 +83,10 @@ export function registerMechanicumMechanics() {
     }
 
     // Хранилище Эмоций (Best.Q): +30 Scrutiny, +10 Социальные тесты
+    const qBoost = Number(actor.system?.frameState?.qualityBoost) || 0;
     const vault = getEmotionalVault(actor);
     if (vault) {
-      const q = effectiveImplantQuality(vault);
+      const q = effectiveImplantQuality(vault, qBoost);
       if (q === "best" || q === "artisan") {
         if (skillKey === "scrutiny") {
           out.push({
@@ -141,11 +142,11 @@ export function registerMechanicumMechanics() {
       });
     }
 
-    // Бионика Почтения: +10 Соц. тесты с Механикум
-    if ((SOCIAL_SKILLS.has(skillKey) || charKey === "fel") && getBionicsOfVeneration(actor)) {
+    // Бионика Почтения: +10 Соц. тесты и Влияние с Механикум
+    if ((SOCIAL_SKILLS.has(skillKey) || charKey === "fel" || charKey === "inf") && getBionicsOfVeneration(actor)) {
       out.push({
         key: "mech-veneration-social",
-        label: "Бионика Почтения: Социальные тесты в отношении Механикум (любой стороны)",
+        label: "Бионика Почтения: Социальные тесты и Влияние в отношении Механикум (любой стороны)",
         mod: 10,
         auto: false
       });
@@ -175,7 +176,7 @@ export function registerMechanicumMechanics() {
     // Церебральная Техно-Митра: 1–5 Когниции → +5..+25 (×2 на Командование машинами)
     const mitre = getCerebralTechnoMitre(actor);
     if (mitre) {
-      const q = effectiveImplantQuality(mitre);
+      const q = effectiveImplantQuality(mitre, qBoost);
       const isCmd = skillKey === "command";
       const dbl = isCmd && q !== "poor";
       const step = dbl ? 10 : 5;
@@ -430,7 +431,7 @@ export function registerMechanicumMechanics() {
   // ── 4. Производные данные персонажа (Когниция, Энергия, Ловкость, Сикариец) ─
   registerDerivedActorProvider("mechanicum-arsenal", (actor, system) => {
     if (!actor || actor.type !== "character" || !system) return;
-    const ms = resolveMechanicumDerivedState(actor);
+    const ms = resolveMechanicumDerivedState(actor, { qualityBoost: system.frameState?.qualityBoost || 0 });
     system.mechanicumState = ms;
 
     // 4a. Актуаторные Банки Боевых Лат Сикарийца (когда надета как броня): +1⚡
@@ -464,12 +465,9 @@ export function registerMechanicumMechanics() {
       }
     }
 
-    // 4d. Кибернетическая Кора / Гидравлическая Клешня: −10 A при Размере ≤ 0 без Фрейма Доминуса/Секутора/Архимагоса
-    const agPen = ms.cyberneticaAgPenalty + ms.hydraulicClawAgPenalty;
-    if (agPen < 0 && system.characteristics?.ag) {
-      const ag = system.characteristics.ag;
-      ag.total = Math.max(1, (Number(ag.total) || 0) + agPen);
-      ag.bonus = Math.floor(ag.total / 10) + (Number(ag.supernatural) || 0);
+    // 4d. Бионика Почтения (Good.Q+): −2 к броску Haywire по актору
+    if (ms.venerationHaywireReduce > 0 && system.absorption) {
+      system.absorption.haywireReduce = (Number(system.absorption.haywireReduce) || 0) + ms.venerationHaywireReduce;
     }
   });
 
@@ -534,6 +532,13 @@ export async function openServitorReflash(actor) {
   if (!DialogV2) return null;
 
   const chosen = await new Promise(resolve => {
+    let settled = false;
+    const done = (val) => {
+      if (!settled) {
+        settled = true;
+        resolve(val);
+      }
+    };
     const dlg = new DialogV2({
       classes: ["warhammer-dbc", "wh-cog"],
       window: { title: "Перепрошивка Сервитора / Шаблон Механизма", icon: "fa-solid fa-microchip" },
@@ -546,13 +551,13 @@ export async function openServitorReflash(actor) {
           default: true,
           callback: (_ev, _btn, dialog) => {
             const sel = dialog.element?.querySelector(".wh-reflash-sel");
-            resolve(sel?.value || "");
+            done(sel?.value || "");
           }
         },
-        { action: "cancel", label: "Отмена", callback: () => resolve(null) }
-      ],
-      close: () => resolve(null)
+        { action: "cancel", label: "Отмена", callback: () => done(null) }
+      ]
     });
+    dlg.addEventListener("close", () => done(null));
     dlg.addEventListener("render", () => {
       const sel = dlg.element?.querySelector(".wh-reflash-sel");
       const prev = dlg.element?.querySelector(".wh-reflash-preview");
@@ -563,7 +568,7 @@ export async function openServitorReflash(actor) {
         });
       }
     });
-    dlg.render(true);
+    dlg.render({ force: true });
   });
 
   if (!chosen) return null;
@@ -573,19 +578,108 @@ export async function openServitorReflash(actor) {
     return null;
   }
 
-  if (Object.keys(plan.update).length) {
-    await actor.update(plan.update);
+  const actorUpdate = { ...plan.update };
+  if (plan.addAp > 0) {
+    const curArmor = actor.system?.armor || {};
+    for (const loc of ["head", "body", "leftArm", "rightArm", "leftLeg", "rightLeg"]) {
+      actorUpdate[`system.armor.${loc}`] = (Number(curArmor[loc]) || 0) + Number(plan.addAp);
+    }
   }
+  if (Object.keys(actorUpdate).length) {
+    await actor.update(actorUpdate);
+  }
+
+  const CHAR_ABBR_MAP = {
+    ws: "ws", bs: "bs", s: "s", t: "t", a: "ag", ag: "ag",
+    i: "int", int: "int", p: "per", per: "per", w: "wp", wp: "wp",
+    f: "fel", fel: "fel", inf: "inf"
+  };
+  const parseReflashTraitData = (rawName) => {
+    const tName = String(rawName || "").trim();
+    const ratingM = tName.match(/\(([^)]+)\)/);
+    const numM = ratingM?.[1]?.match(/[+-]?\d+/);
+    const ratingVal = numM ? Number(numM[0]) : 0;
+    const hasRating = numM != null;
+    const effects = {};
+    const unM = tName.match(/^Unnatural\s+([A-Za-z]+)\s*\(\+?(\d+)\)/i);
+    if (unM) {
+      const ck = CHAR_ABBR_MAP[unM[1].toLowerCase()];
+      if (ck) effects.charBonuses = [{ stat: ck, value: Number(unM[2]) || 0 }];
+    } else if (/^Machine\b/i.test(tName) && hasRating) {
+      effects.machine = Math.max(0, ratingVal);
+    } else if (/^(?:Hoverer|Flyer)\b/i.test(tName) && hasRating) {
+      effects.flyer = Math.max(0, ratingVal);
+    } else if (/^Natural\s+Armou?r\b/i.test(tName) && hasRating) {
+      effects.armourAll = Math.max(0, ratingVal);
+    } else if (/^Size\b/i.test(tName) && hasRating) {
+      effects.sizeCategory = ratingVal;
+    }
+    return {
+      name: tName,
+      type: "trait",
+      img: "icons/svg/item-bag.svg",
+      system: {
+        benefit: plan.variant.notes,
+        source: plan.variant.name,
+        hasRating,
+        rating: hasRating ? ratingVal : 0,
+        effects
+      }
+    };
+  };
+
   const toCreate = [];
+  const itemUpdates = [];
+  if (plan.setMachine != null && Number.isFinite(Number(plan.setMachine))) {
+    const mVal = Number(plan.setMachine);
+    const existingMachine = actor.items.find(i => i.type === "trait" && /^(?:Machine|Машина)(?![A-Za-zА-Яа-яЁё0-9])/i.test(String(i.name || "")));
+    if (existingMachine) {
+      itemUpdates.push({
+        _id: existingMachine.id,
+        name: `Machine (${mVal})`,
+        "system.hasRating": true,
+        "system.rating": mVal,
+        "system.effects.machine": mVal
+      });
+    } else {
+      toCreate.push(parseReflashTraitData(`Machine (${mVal})`));
+    }
+  }
   for (const tName of plan.newTraits) {
     if (!actor.items.some(i => i.type === "trait" && i.name === tName)) {
-      toCreate.push({ name: tName, type: "trait", img: "icons/svg/item-bag.svg", system: { benefit: plan.variant.notes, source: plan.variant.name } });
+      toCreate.push(parseReflashTraitData(tName));
     }
   }
   for (const talName of plan.newTalents) {
     if (!actor.items.some(i => i.type === "talent" && i.name === talName)) {
       toCreate.push({ name: talName, type: "talent", img: "icons/svg/upgrade.svg", system: { benefit: `Получено по шаблону «${plan.variant.name}».` } });
     }
+  }
+  for (const wSpec of (plan.newWeapons || [])) {
+    const raw = String(wSpec || "").trim();
+    if (!raw) continue;
+    const baseName = raw.replace(/\s*\(.*\)\s*$/, "").trim() || raw;
+    if (actor.items.some(i => i.type === "weapon" && (i.name === raw || i.name === baseName))) continue;
+    const dmgM = raw.match(/(\d+d10(?:\s*[+-]\s*\d+)?)/i);
+    const penM = raw.match(/Pen\s*(\d+)/i);
+    const isMelee = !/\d+\s*м(?![А-Яа-яЁё])/i.test(raw) || /1[–-]\d+\s*м/i.test(raw);
+    toCreate.push({
+      name: baseName,
+      type: "weapon",
+      img: "icons/svg/sword.svg",
+      system: {
+        weaponClass: isMelee ? "melee" : "basic",
+        weaponType: /Power|Силов/i.test(raw) ? "power" : (/Лаз|Las/i.test(raw) ? "laser" : (/Огнем|Зажиг|Flam/i.test(raw) ? "flame" : "exotic")),
+        damage: dmgM ? dmgM[1].replace(/\s+/g, "") : "1d10",
+        damageType: /\bE\b|Энерг|Лаз|Плазм|Огнем/i.test(raw) ? "energy" : (/\bR\b/i.test(raw) ? "rending" : "impact"),
+        penetration: penM ? (Number(penM[1]) || 0) : 0,
+        special: raw,
+        equipped: true
+      }
+    });
+  }
+  if (itemUpdates.length) {
+    await actor.updateEmbeddedDocuments("Item", itemUpdates);
   }
   if (toCreate.length) {
     await actor.createEmbeddedDocuments("Item", toCreate);

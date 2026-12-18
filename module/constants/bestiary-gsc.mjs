@@ -181,7 +181,7 @@ const GSC_DEFS = [
     { ws: 44, bs: 36, s: 34, t: 38, ag: 44, int: 54, per: 54, wp: 66, fel: 62, inf: 55 },
     { charm: "master", deceive: "master", command: "expert", psyniscience: "master", scrutiny: "expert", awareness: "expert" }, 5,
     [unnat("wp", 3, "Воля"), CULT_AMBUSH, BROOD_TELE, DARK_SIGHT, fear(1),
-     wp("Психосиловой Посох Магуса", { weaponType: "force", damage: "1d10+6", damageType: "impact", pen: 5, props: [{ key: "force", rating: 0 }] }),
+     wp("Психосиловой Посох Магуса", { weaponType: "psychic", damage: "1d10+6", damageType: "impact", pen: 5, props: [{ key: "force", rating: 0 }] }),
      gun("Автопистолет"), CULT_CARAPACE,
      psy("Mind Control / Контроль Сознание"), psy("Mass Hypnosis / Массовый Гипноз"),
      psy("Psionic Blast / Псионический Взрыв"), psy("Psionic Shield / Псионический Щит"), psy("Mental Onslaught / Ментальный Натиск"),

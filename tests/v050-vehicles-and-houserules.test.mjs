@@ -101,11 +101,11 @@ test("2. Демонические Оболочки (27 машин, 74 оруди
   assert.ok(plagueMortar.system.weaponProps.some(p => p.key === "toxic"), "Toxic распарсен в weaponProps");
 });
 
-test("3. Книга Техники Аэльдари: все 40 машин, 133 техники, 344 орудия, 103 модификации, 50 черт без HTML и артефактов", () => {
+test("3. Книга Техники Аэльдари: все 40 машин, 133 техники, 346 орудий, 105 модификаций, 50 черт без HTML и артефактов", () => {
   assert.equal(AELDARI_BOOK_VEHICLES.length, 40);
   assert.equal(VEHICLE_LIBRARY.length, 133);
-  assert.equal(VEHICLE_WEAPONS.length, 344);
-  assert.equal(VEHICLE_EQUIPMENT.length, 103);
+  assert.equal(VEHICLE_WEAPONS.length, 346);
+  assert.equal(VEHICLE_EQUIPMENT.length, 105);
   assert.equal(VEHICLE_TRAITS.length, 50);
 
   const byFaction = {};
@@ -379,4 +379,95 @@ test("6. Лист техники (фасад <= 140 строк), контекс�
   if (shellPlan.actorPatch["system.daemonShell"]) {
     assert.equal(shellPlan.actorPatch["system.daemonShell"].resourceValue, 7, "Текущий ресурс оболочки сохранён");
   }
+});
+
+test("7. Обновление Книги Техники Аэльдари: ребаланс характеристик, Титаническое Голополе −3 Size, глобальный пилот, новые опции и орудия", () => {
+  const veh = (name) => AELDARI_BOOK_VEHICLES.find(v => v.name === name);
+  const wpn = (name) => VEHICLE_WEAPONS.find(w => w.name === name);
+  const gear = (name) => VEHICLE_EQUIPMENT.find(g => g.name === name);
+
+  // Ребаланс основных машин
+  assert.deepEqual(veh("Эльдарский Джетбайк").ap, [14, 12, 12]);
+  assert.equal(veh("Эльдарский Джетбайк").struct, 12);
+  assert.deepEqual(veh("Шершень").ap, [20, 18, 16]);
+  assert.equal(veh("Шершень").chassis.spd, 36);
+  assert.deepEqual(veh("Боевой Шагоход").ap, [15, 15, 15]);
+  assert.equal(veh("Боевой Шагоход").struct, 16);
+  assert.equal(veh("Боевой Шагоход").chassis.spd, 18);
+  assert.ok(veh("Боевой Шагоход").traits.some(t => (t?.name || t) === "Open Topped"));
+
+  // Грав-танки: 25/22/18, Struct 25, Rugged; Волновой Змей — 3 слота оружия
+  for (const gt of ["Огненная Призма", "Огненный Шторм", "Ночной Ткач", "Волновой Змей", "Варп Охотник"]) {
+    assert.deepEqual(veh(gt).ap, [25, 22, 18], `${gt} AP`);
+    assert.equal(veh(gt).struct, 25, `${gt} struct`);
+    assert.ok(veh(gt).traits.includes("Rugged"), `${gt} Rugged`);
+  }
+  assert.equal(veh("Волновой Змей").weapons.length, 3, "У Волнового Змея 3 оружейных слота (нос + 2 турели)");
+  assert.deepEqual(veh("Яд").ap, [16, 14, 14]);
+  assert.equal(veh("Яд").size, 2);
+  assert.deepEqual(veh("Рейдер").ap, [18, 16, 16]);
+  assert.deepEqual(veh("Пустотный Ткач Арлекинов").ap, [20, 18, 16]);
+
+  // Призрачный Рыцарь: Титаническое Голополе — опция R:5, а не встроенная черта; Рассеивающий Щит 1–40
+  const wk = veh("Призрачный Рыцарь");
+  assert.equal(wk.traits.includes("Titanic Eldar Holofield"), false);
+  assert.ok(wk.options.some(o => o.name === "Титаническое Голополе Эльдар" && o.rarity === 5));
+  assert.match(wk.options.find(o => o.name === "Рассеивающий Щит").text, /1–40/);
+
+  // Автоматика: глобальное правило пилота даёт swerveReroll, но НЕ даёт extraSwerveReaction (только Техника/Война Небес!)
+  const walkerSpec = VEHICLE_LIBRARY.find(v => v.name === "Боевой Шагоход");
+  const walkerActor = {
+    id: "veh_ww_1", name: walkerSpec.name, type: "vehicle",
+    system: structuredClone(walkerSpec.system), items: []
+  };
+  prepareVehicleData(walkerActor);
+  assert.equal(walkerActor.system.derived.swerveReroll, true, "Глобальное правило даёт переброс Виража");
+  assert.equal(walkerActor.system.derived.extraSwerveReaction, false, "Без Техники/Войны Небес доп. реакции на Вираж нет");
+  assert.equal(walkerActor.system.derived.deflector, 35, "Энергополе Шагохода усилено до 1–35");
+
+  // Автоматика: Титаническое Голополе Эльдар даёт Size −3 (а обычное Голополе — Size −2)
+  const cobraSpec = VEHICLE_LIBRARY.find(v => v.name === "Кобра");
+  const cobraActor = {
+    id: "veh_cobra_1", name: cobraSpec.name, type: "vehicle",
+    system: structuredClone(cobraSpec.system), items: []
+  };
+  prepareVehicleData(cobraActor);
+  assert.equal(cobraActor.system.derived.sizeModHit, -3, "Титаническое Голополе снижает Размер цели на −3");
+  const cobraMods = vehicleTargetAttackMods(cobraActor, { isMelee: false, isPointBlank: false });
+  assert.equal(cobraMods.sizeDelta, -3);
+
+  // Автоматика: Полихроматический Камуфляж Пустотного Ткача Арлекинов даёт памятку
+  const vwSpec = VEHICLE_LIBRARY.find(v => v.name === "Пустотный Ткач Арлекинов");
+  const vwActor = {
+    id: "veh_vw_1", name: vwSpec.name, type: "vehicle",
+    system: structuredClone(vwSpec.system), items: []
+  };
+  prepareVehicleData(vwActor);
+  const vwMods = vehicleTargetAttackMods(vwActor, { isMelee: false, isPointBlank: false });
+  assert.ok(vwMods.notes.some(n => /Полихроматический Камуфляж/i.test(n)));
+
+  // Обновлённые орудия и новое снаряжение
+  assert.equal(wpn("Warp Cannon / Варп Пушка").system.range, 500);
+  assert.equal(wpn("Warp Cannon / Варп Пушка").system.weaponProps.some(p => p.key === "eldarAccurate"), false);
+  assert.equal(wpn("Fire Prism Cannon / Пушка Огненной Призмы").system.damage, "5d10+20");
+  assert.equal(wpn("Fire Prism Cannon / Пушка Огненной Призмы").system.penetration, 20);
+  assert.equal(wpn("Maelstrom Laser / Лазер Мальстрем").system.range, 1500);
+  assert.equal(wpn("Maelstrom Laser / Лазер Мальстрем").system.damage, "6d10+20");
+  assert.equal(wpn("Scythevane / Огромные Косы").system.damage, "2d10+10");
+  assert.equal(wpn("Scythevane / Огромные Косы").system.penetration, 0);
+  assert.equal(wpn("Void Lance / Пустотное Копье").system.damage, "2d10+20");
+  assert.equal(wpn("Knight Lance / Рыцарская Пика (Эльдарский Рыцарь)").system.damage, "5d10+25");
+  assert.ok(wpn("Revenant Sonic Lance / Звуковое Копье Ревенанта").system.weaponProps.some(p => p.key === "blast" && p.rating === 5));
+  assert.equal(wpn("Revenant Sonic Lance / Звуковое Копье Ревенанта").system.weaponProps.some(p => p.key === "spray"), false);
+  assert.equal(wpn("Cloudburst Missile Launcher / Ракетница “Ливень”").system.damageType, "energy");
+  assert.equal(wpn("Phantom Hand / Рука Фантома").system.range, 10);
+
+  assert.ok(gear("Аспектная Модификация"), "Новая модификация Аспектная Модификация добавлена");
+  assert.equal(gear("Титаническое Голополе Эльдар")?.system.effects.sizeModHit, -3);
+  assert.equal(gear("Разведчик")?.system.availability, 1);
+  assert.equal(gear("Разведчик")?.system.effects.apFront, 0);
+  assert.equal(gear("Огненные Рыцари")?.system.effects.apAll, -5);
+  assert.equal(gear("Огненные Рыцари")?.system.effects.structureMod, -10);
+  assert.equal(gear("Небесная Колесница")?.system.effects.sizeMod, 1);
+  assert.equal(gear("Рассеивающий Щит")?.system.effects.deflector, 40);
 });

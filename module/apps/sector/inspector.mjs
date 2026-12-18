@@ -38,7 +38,7 @@ import {
 import { renderSystemEditorPanel, renderSystemZoneEditorHTML } from "./system-editor.mjs";
 import { STAR_FILTER } from "./system-look.mjs";
 import {
-  SECTOR_MODEL_IDS, readExplicitSectorModelFlag,
+  STRUCTURE_SECTOR_MODEL_IDS, readExplicitSectorModelFlag,
   resolveSectorModelId, resolveBodySectorModelId, sectorModelUrl, sectorModelPreviewUrl
 } from "./sector-models.mjs";
 import { resolveDiverseBodySpec, resolveGlbModelUrl } from "./system3d/specs.mjs";
@@ -114,7 +114,7 @@ export function renderInspector(ctx) {
       const maskedBody = !game.user.isGM && !b.system?.scouted && !!b.system?.signal;
       const bt = b.system?.bodyType || "planet";
       const hasSphereHero = !maskedBody && ["planet", "moon", "gasGiant", "star"].includes(bt);
-      const bodyModelId = !maskedBody ? resolveBodySectorModelId(b) : null;
+      const bodyModelId = (!maskedBody && !hasSphereHero) ? resolveBodySectorModelId(b) : null;
       let heroGlbUrl = bodyModelId ? sectorModelUrl(bodyModelId) : "";
       const heroGlbLodUrl = bodyModelId ? sectorModelUrl(bodyModelId, { lod: true }) : "";
       const heroPreviewUrl = bodyModelId ? sectorModelPreviewUrl(bodyModelId) : "";
@@ -126,7 +126,9 @@ export function renderInspector(ctx) {
         ? renderPlanetHero3D({
           id: b.id, name: b.name, bodyType: bt, starClass: b.system.starClass,
           starColorPreset: b.system.starColorPreset, starCustomColor: b.system.starCustomColor, starSize: b.system.starSize,
-          worldClass: b.system.worldClass, climate: b.system.climate, description: b.system.description
+          worldClass: b.system.worldClass, worldEnv: b.system.worldEnv, climate: b.system.climate,
+          atmosphereType: b.system.atmosphereType, habitability: b.system.habitability,
+          description: b.system.description, orbitalFeatures: b.system.orbitalFeatures
         }, { asStar: bt === "star", previewSize: bt === "star", glbUrl: heroGlbUrl, glbLodUrl: heroGlbLodUrl, previewUrl: heroPreviewUrl })
         : "";
       const heroHtml = heroInnerHtml ? `<div class="dx-body-hero">${heroInnerHtml}</div>` : "";
@@ -342,7 +344,7 @@ function inspSystem(s, ctx) {
   const heroBody = worlds[0];
   const heroIsStar = !heroBody && (SINGULARITY_STARS.has(s.starClass) || EXOTIC_STARS.has(s.starClass));
   const heroSrc = heroBody
-    ? { id: heroBody.id, name: heroBody.name, bodyType: heroBody.system.bodyType, worldClass: heroBody.system.worldClass, climate: heroBody.system.climate, role: s.role, starClass: s.starClass, starColorPreset: s.starColorPreset, starCustomColor: s.starCustomColor, starSize: s.starSize, description: heroBody.system.description }
+    ? { id: heroBody.id, name: heroBody.name, bodyType: heroBody.system.bodyType, worldClass: heroBody.system.worldClass, worldEnv: heroBody.system.worldEnv, climate: heroBody.system.climate, atmosphereType: heroBody.system.atmosphereType, habitability: heroBody.system.habitability, role: s.role, starClass: s.starClass, starColorPreset: s.starColorPreset, starCustomColor: s.starCustomColor, starSize: s.starSize, description: heroBody.system.description, orbitalFeatures: heroBody.system.orbitalFeatures }
     : { id: s.id, name: s.name, role: s.role, starClass: s.starClass, starColorPreset: s.starColorPreset, starCustomColor: s.starCustomColor, starSize: s.starSize, bodyType: heroIsStar ? "star" : "" };
   const sysModelId = resolveSectorModelId(s, A) || (heroBody ? resolveBodySectorModelId(heroBody) : null);
   const heroHtml = renderPlanetHero3D(heroSrc, {
@@ -452,7 +454,7 @@ function inspSystem(s, ctx) {
       <button type="button" data-act="sys-star-gen" data-tooltip="Открыть 3D-генератор звезды / сингулярности"><i class="fa-solid fa-sun"></i>3D Генератор звезды</button>
     </div>
     <label class="sx-fld"><span>Субсектор</span><select data-sys-f="region"><option value="">— вне субсектора —</option>${regionList(A, s.region).map(r => `<option value="${esc(r)}" ${r === String(s.region || "").trim() ? "selected" : ""}>${esc(r)}</option>`).join("")}</select></label>
-    <label class="sx-fld"><span>3D-модель на карте сектора</span><select data-sys-f="sectorModel"><option value="" ${curSysModel === "" ? "selected" : ""}>— Авто (по роли / стандартная) —</option><option value="none" ${curSysModel === "none" ? "selected" : ""}>Без подмены (процедурная)</option>${Object.entries(SECTOR_MODEL_IDS).map(([mk, mv]) => `<option value="${esc(mk)}" ${curSysModel === mk ? "selected" : ""}>${esc(mv.label)}</option>`).join("")}</select></label>
+    <label class="sx-fld"><span>3D-модель сооружения в досье</span><select data-sys-f="sectorModel"><option value="" ${curSysModel === "" ? "selected" : ""}>— Авто (3D-планета / станция) —</option><option value="none" ${curSysModel === "none" ? "selected" : ""}>Без подмены (3D-планета)</option>${Object.entries(STRUCTURE_SECTOR_MODEL_IDS).map(([mk, mv]) => `<option value="${esc(mk)}" ${curSysModel === mk ? "selected" : ""}>${esc(mv.label)}</option>`).join("")}</select></label>
     <div class="sx-edit-checks">
       <label class="sx-check"><input type="checkbox" data-sys-f="discovered" ${s.discovered ? "checked" : ""}/><span>Видна игрокам</span></label>
       <label class="sx-check"><input type="checkbox" data-sys-f="inProtectorate" ${s.prot ? "checked" : ""}/><span>Протекторат</span></label>

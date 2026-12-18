@@ -5,12 +5,13 @@ import { BODY_TYPES, STAR_CLASSES } from "../../../constants/star-system.mjs";
 import { resolveStarAppearance } from "../../../constants/star-appearance.mjs";
 import { CX, CY, masked, bodySize, STAR_SIZE, hashStr, BODY_3D_MODELS } from "../system-look.mjs";
 import { resolvePlanet3DSpec, PLANET_VARIANT_BANKS } from "../planet-3d.mjs";
-import { resolveBodySectorModelId, sectorModelUrl } from "../sector-models.mjs";
+import { resolveBodySectorModelId, sectorModelUrl, SPHERICAL_BODY_TYPES, isPlanetarySectorModel } from "../sector-models.mjs";
 
 function attachBodySectorModel(spec, b) {
-  if ((b?.system?.bodyType || b?.bodyType) === "star") return spec;
+  const bt = b?.system?.bodyType || b?.bodyType || "";
+  if (SPHERICAL_BODY_TYPES.has(bt)) return spec;
   const sectorModelId = resolveBodySectorModelId(b);
-  if (!sectorModelId) return spec;
+  if (!sectorModelId || isPlanetarySectorModel(sectorModelId)) return spec;
   const customGlbUrl = sectorModelUrl(sectorModelId);
   const customGlbLodUrl = sectorModelUrl(sectorModelId, { lod: true });
   return customGlbUrl ? { ...spec, sectorModelId, customGlbUrl, customGlbLodUrl } : spec;
@@ -299,6 +300,11 @@ function starWorldRadius3D(st) {
   return Math.max(46, Math.min(112, rawStarSz * 0.80));
 }
 
+/** Спокойный кеплеровский период обращения планеты в 3D-оррерии (в секундах): ~4.5–28 мин при ровной линейной скорости ~2.3–2.9 ед/с. */
+export function orbitDur3D(r) {
+  return Math.max(180, Math.round(340 * Math.pow(Math.max(80, Number(r) || 150) / 150, 1.15)));
+}
+
 export function collectBodies3D(S3D, lay, isGM) {
   const bodies3D = [];
   let mainStarPos = [0, 0, 0];
@@ -312,7 +318,7 @@ export function collectBodies3D(S3D, lay, isGM) {
       : 75;
     const offR = gr.stars.length > 1 ? Math.max(48, maxStarRad * (maxStarRad > 85 ? 1.06 : 0.78)) : 0;
     gr.stars.forEach((st, si) => {
-      const binAng = S3D.time * 0.25 + si * ((2 * Math.PI) / Math.max(1, gr.stars.length));
+      const binAng = S3D.time * 0.024 + si * ((2 * Math.PI) / Math.max(1, gr.stars.length));
       const spec = getCachedSpec(S3D, st, si, gr.stars.length);
       const rad = starWorldRadius3D(st);
       const pos = [gcx + Math.cos(binAng) * offR, 0, gcz + Math.sin(binAng) * offR];
@@ -328,7 +334,7 @@ export function collectBodies3D(S3D, lay, isGM) {
     const totalOrbs = Math.max(1, gr.orbits.length);
     gr.orbits.forEach((o, oi) => {
       const b = o.b;
-      const dur = Math.max(14, Number(o.dur) || Math.round(14 + Math.sqrt(Math.max(0, o.r || 120)) * 1.35));
+      const dur = Math.max(120, Number(o.dur) || orbitDur3D(o.r));
       const baseDeg = Number.isFinite(o.a) ? o.a : Number.isFinite(o.a0) ? o.a0 : ((oi * 137.5 + (hashStr(b.id) % 90)) % 360);
       const ang = ((baseDeg + (S3D.time / dur) * 360) * Math.PI) / 180;
       const incl = (((hashStr(b.id) % 11) - 5) * 0.018);
@@ -341,20 +347,28 @@ export function collectBodies3D(S3D, lay, isGM) {
       const rad = isSphere ? Math.max(15, Math.min(34, (bodySize(b.system, false) || 24) * 0.72)) : 19.5;
       const spec = getCachedSpec(S3D, b, oi, totalOrbs);
       const msk = masked(b, isGM);
+      const hasRing = Boolean(!msk && (spec?.ring || spec?.hasRing || spec?.sectorModelId === "gasgiant-ringed"));
       bodies3D.push({
         id: b.id, name: msk ? "Неизвестный объект" : b.name,
         sub: msk ? "Не разведано" : (BODY_TYPES[b.system.bodyType]?.label || "Тело"),
-        pos: [wx, wy, wz], r: rad, spec, is3D: true, isSphere, isStar: false, isMasked: msk, main: !!o.main, body: b, o
+        pos: [wx, wy, wz], r: rad, spec, is3D: true, isSphere, isStar: false, isMasked: msk, hasRing, main: !!o.main, body: b, o
       });
 
       for (const m of (o.moons || [])) {
-        const mDur = Math.max(10, Number(m.dur) || 18);
+        const mDur = Math.max(90, Number(m.dur) || 140);
         const mBase = Number.isFinite(m.a) ? m.a : Number.isFinite(m.a0) ? m.a0 : (hashStr(m.b.id) % 360);
         const mAng = ((mBase + (S3D.time / mDur) * 360) * Math.PI) / 180;
         const mRadOrb = spec.customGlbUrl
           ? (rad * 1.55 + 18 + (m.r || 16) * 0.55)
           : (rad + 15 + (m.r || 16) * 0.48);
-        const mPos = [wx + Math.sin(mAng) * mRadOrb, wy + Math.sin(mAng * 2) * 3.5, wz - Math.cos(mAng) * mRadOrb];
+        const mHash = hashStr(m.b.id);
+        const mTiltPhase = ((mHash % 360) * Math.PI) / 180;
+        const mTiltY = 2.4 + (mHash % 5) * 0.55;
+        const mPos = [
+          wx + Math.sin(mAng) * mRadOrb,
+          wy + Math.sin(mAng + mTiltPhase) * mTiltY,
+          wz - Math.cos(mAng) * mRadOrb
+        ];
         const mIsSphere = m.b.system.bodyType === "moon" || m.b.system.bodyType === "planet";
         const mMsk = masked(m.b, isGM);
         bodies3D.push({
@@ -362,7 +376,8 @@ export function collectBodies3D(S3D, lay, isGM) {
           sub: mMsk ? "Не разведано" : (BODY_TYPES[m.b.system.bodyType]?.label || "Спутник"),
           pos: mPos, r: Math.max(mIsSphere ? 6.0 : 10.5, rad * (mIsSphere ? 0.34 : 0.54)),
           spec: getCachedSpec(S3D, m.b, oi, 4),
-          is3D: true, isSphere: mIsSphere, isMoon: true, isMasked: mMsk, parentPos: [wx, wy, wz], moonOrbR: mRadOrb, body: m.b
+          is3D: true, isSphere: mIsSphere, isMoon: true, isMasked: mMsk,
+          parentPos: [wx, wy, wz], moonOrbR: mRadOrb, moonTiltPhase: mTiltPhase, moonTiltY: mTiltY, body: m.b
         });
       }
     });

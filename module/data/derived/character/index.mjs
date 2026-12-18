@@ -50,4 +50,13 @@ export function prepareCharacterData(actor, system = actor.system) {
       console.error(`Warhammer DBC | Ошибка derived-провайдера '${p.id}':`, err);
     }
   }
+
+  // Перепроверяем кламп Когниции и Энергии ПОСЛЕ внешних провайдеров (Бинарная Кора, Сикариец, Пластина Всплеска),
+  // чтобы текущее значение не обрезалось преждевременно по до-провайдерному максимуму.
+  if (system.cognition && ctx.cognitionPreClamp != null && system.cognition.value === ctx.cognitionPostClamp) {
+    system.cognition.value = Math.min(Number(ctx.cognitionPreClamp) || 0, Math.max(0, Number(system.cognition.max) || 0));
+  }
+  if (system.energy && ctx.energyPreClamp != null && system.energy.value === ctx.energyPostClamp) {
+    system.energy.value = Math.min(Number(ctx.energyPreClamp) || 0, Math.max(0, Number(system.energy.maxTotal) || 0));
+  }
 }

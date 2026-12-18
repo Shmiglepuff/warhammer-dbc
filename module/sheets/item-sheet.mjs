@@ -112,7 +112,8 @@ export class WarhammerItemSheet extends WhItemSheetBase {
     super.activateListeners(html);
 
     rt?.applyItemSkinToWindow(this);
-    if (this.item.type === "celestialBody") (this.element?.[0] ?? this.element)?.classList?.add("wh-holo");
+    const winEl = this.element instanceof HTMLElement ? this.element : this.element?.[0];
+    if (this.item.type === "celestialBody") winEl?.classList?.add("wh-holo");
     if (!this.isEditable) return;
     if (!rt) return;
 

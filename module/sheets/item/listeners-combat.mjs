@@ -72,7 +72,11 @@ export function bindCombatListeners(sheet, html, addons = {}) {
   // ── Освободить демона: снять осквернение (стать Руническим Оружием) ────────
   html.find(".wms-release").on("click", async () => {
     const dw = item.system.daemonWeapon || {};
-    const hasSnap = Array.isArray(dw.preProps);
+    const hasSnap = Boolean(
+      dw.hasSnapshot
+      || (Array.isArray(dw.preProps) && dw.preProps.length > 0)
+      || String(dw.preDamage || "").trim() !== ""
+    );
     const doRelease = async () => {
       // d10: 1-6 оружие уничтожено, 7-10 → Руническое Оружие. В обоих случаях
       // демоническое усиление снимается — восстанавливаем ИСХОДНЫЕ свойства
@@ -82,7 +86,7 @@ export function bindCombatListeners(sheet, html, addons = {}) {
       const runic = r >= 7;
       // База: снимок исходных свойств (если есть), иначе — текущие как есть
       // (fallback для старых осквернённых предметов — чтобы не потерять родные).
-      let props = foundry.utils.deepClone(hasSnap ? dw.preProps : (item.system.weaponProps || []));
+      let props = foundry.utils.deepClone(hasSnap ? (dw.preProps || []) : (item.system.weaponProps || []));
       if (runic) {
         // Руническое: исходные свойства + Tainted и Reinforced, теряет Primitive.
         props = props.filter(p => p.key !== "primitive");
@@ -94,12 +98,13 @@ export function bindCombatListeners(sheet, html, addons = {}) {
         "system.daemonWeapon.bound": false,
         "system.daemonWeapon.subdued": false,
         "system.daemonWeapon.runic": runic,
-        "system.daemonWeapon.properties": []
+        "system.daemonWeapon.properties": [],
+        "system.daemonWeapon.hasSnapshot": false
       };
-      // Возврат урона/пробивания (снимаем +W.b демона), если есть снимок.
+      // Возврат урона/пробивания (снимаем +W.b демона), если есть реальный снимок.
       if (hasSnap) {
-        update["system.damage"] = dw.preDamage ?? item.system.damage;
-        update["system.penetration"] = dw.prePen ?? item.system.penetration;
+        if (String(dw.preDamage || "").trim()) update["system.damage"] = dw.preDamage;
+        if (dw.prePen !== undefined && dw.prePen !== null) update["system.penetration"] = dw.prePen;
         update["system.daemonWeapon.preProps"] = [];
         update["system.daemonWeapon.preDamage"] = "";
         update["system.daemonWeapon.prePen"] = 0;

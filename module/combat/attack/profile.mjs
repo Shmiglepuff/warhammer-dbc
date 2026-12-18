@@ -175,6 +175,11 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
     }
   }
 
+  // Дикий мир («Старые Пути»): примитивное оружие теряет Primitive и получает Proven (3).
+  // Применяется ДО ветки выключенного оружия (weaponOff), чтобы выключенное Силовое/Шоковое оружие не получало Proven (3).
+  const feralOldWays = applyFeralOldWays(mergedEntries, actor);
+  const feralOldWaysNote = feralOldWays.note;
+
   // ── Выключенное оружие (стр. 209-211) ────────────────────────────────────
   // Цепное теряет 2 урона, 1 пробитие и Рвущее; шоковое считается примитивным
   // с −2 урона; силовое работает как свой примитивный аналог (offProfile).
@@ -220,10 +225,6 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
   if (splinterFullAutoTearing(sys, rofMode) && !mergedEntries.some(x => x.key === "tearing")) {
     mergedEntries.push({ key: "tearing" });
   }
-
-  // Дикий мир («Старые Пути»): примитивное оружие теряет Primitive и получает Proven (3).
-  const feralOldWays = applyFeralOldWays(mergedEntries, actor);
-  const feralOldWaysNote = feralOldWays.note;
 
   // ── Таланты (реестр механик): свойства/урон/Pen/Успехи/Надёжность ─────────
   const tfx = ["character", "daemon", "demonPrince"].includes(actor.type)

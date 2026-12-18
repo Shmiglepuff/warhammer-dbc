@@ -181,8 +181,9 @@ export function renderProtectorateRightColumn({ D, snap, isGM, dynName = "", cre
   const tabFleet = `
     ${ixSec("Флот Династии", snap.fleet.length ? snap.fleet.map(sh => {
       const sysA = game.actors.get(sh.sysId);
-      const inProt = !!sysA?.system?.inProtectorate;
-      const sysView = snap.systems.find(s => s.id === sh.sysId);
+      const canSeeSys = Boolean(sysA && (isGM || sysA.visible !== false));
+      const inProt = Boolean(canSeeSys && sysA.system?.inProtectorate);
+      const sysView = canSeeSys ? snap.systems.find(s => s.id === sh.sysId) : null;
       const hasYard = !!sysView?.bodies.some(b => b.hasShipyard);
       const supMax = Number(sh.suppliesMax) || SHIP_MAX_SUPPLIES;
       const resup = computeShipResupplyCost(sh.supplies, null, supMax);
@@ -195,7 +196,7 @@ export function renderProtectorateRightColumn({ D, snap, isGM, dynName = "", cre
           ${isGM ? `<a class="px-mini bad" data-pact="ship-exclude" data-ship="${sh.id}" data-tooltip="Убрать корабль из флота Протектората, снять с карты или удалить"><i class="fa-solid fa-trash"></i></a>` : ""}
         </header>
         <div class="px-ship-meta">
-          <span><i class="fa-solid fa-location-dot"></i>${esc(sysA?.name || "Вне карты")}${inProt ? " (Протекторат)" : ""}</span>
+          <span><i class="fa-solid fa-location-dot"></i>${esc(canSeeSys ? sysA.name : (sysA ? "Скрытая система" : "Вне карты"))}${inProt ? " (Протекторат)" : ""}</span>
           <span><i class="fa-solid fa-box"></i>Припасы: <b>${sh.supplies}/${supMax}</b> мес.</span>
           <span><i class="fa-solid fa-shield"></i>Корпус: <b>${sh.hullValue}/${sh.hullMax}</b></span>
         </div>

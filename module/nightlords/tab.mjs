@@ -133,13 +133,13 @@ function wireNightTab(app, root, actor, NL) {
   on('[data-nl="tr-add"]', () => {
     const tgt = [...game.user.targets][0]?.actor;
     const inf = Number(tgt?.system?.characteristics?.inf?.total) || 0;
-    setNl(actor, { trophies: [...nlFlags(actor).trophies, { name: tgt ? `Трофей: ${tgt.name}` : "Новый трофей", inf, famous: false, head: false }] });
+    return setNl(actor, { trophies: [...nlFlags(actor).trophies, { name: tgt ? `Трофей: ${tgt.name}` : "Новый трофей", inf, famous: false, head: false }] });
   });
   root.querySelectorAll("[data-tr]").forEach(el => el.addEventListener("change", () => {
     const list = foundry.utils.deepClone(nlFlags(actor).trophies), t = list[Number(el.dataset.tr)];
     if (!t) return;
     t[el.dataset.k] = el.type === "checkbox" ? el.checked : el.type === "number" ? Number(el.value) || 0 : el.value;
-    setNl(actor, { trophies: list });
+    void setNl(actor, { trophies: list });
   }));
   on('[data-nl="tr-del"]', d => setNl(actor, { trophies: nlFlags(actor).trophies.filter((_, i) => i !== Number(d.i)) }));
   on('[data-nl="tr-lose"]', async d => {
@@ -154,12 +154,18 @@ function wireNightTab(app, root, actor, NL) {
     sayNight(actor, "Трофеи на виду", `Враги видят трофеи ${esc(actor.name)}: Ужас сцены <b>+${n}</b>.`);
   });
   on('[data-nl="vis-roll"]', () => rollVision(actor, NL));
-  on('[data-nl="vis-spent"]', () => { const v = nlFlags(actor).vision; setNl(actor, { vision: { ...v, spent: !v.spent } }); });
+  on('[data-nl="vis-spent"]', () => {
+    const v = nlFlags(actor).vision;
+    if (!v) return;
+    return setNl(actor, { vision: { ...v, spent: !v.spent } });
+  });
   on('[data-nl="vis-clear"]', () => setNl(actor, { vision: null }));
   on('[data-nl="living"]', () => {
-    const v = NL.visions.find(x => x.roll === nlFlags(actor).vision?.roll);
-    setNl(actor, { vision: { ...nlFlags(actor).vision, spent: true } });
+    const cur = nlFlags(actor).vision;
+    if (!cur) return;
+    const v = NL.visions.find(x => x.roll === cur.roll);
     sayNight(actor, "Жить по Видению", `Сцена из видения «${esc(v?.name)}» наступила: <b>Преимущество на все тесты</b> до конца сцены.`);
+    return setNl(actor, { vision: { ...cur, spent: true } });
   });
   on('[data-nl="necro"]', d => necroStep(actor, NL, Number(d.d)));
 }
@@ -175,8 +181,12 @@ export async function renderNightTab(app, root) {
 
 /** Перерисовать вкладку без полного рендера листа (после изменения сцены). */
 export function refreshNightTabs() {
-  for (const app of new Set([...Object.values(ui.windows), ...foundry.applications.instances.values()])) {
-    const el = !app._nightTabRendered ? null : app.element instanceof HTMLElement ? app.element : app.element?.[0];
+  const apps = new Set([
+    ...Object.values(globalThis.ui?.windows || {}),
+    ...(globalThis.foundry?.applications?.instances?.values?.() || [])
+  ]);
+  for (const app of apps) {
+    const el = !app?._nightTabRendered ? null : app.element instanceof HTMLElement ? app.element : app.element?.[0];
     const root = el?.querySelector?.(".nlt-root");
     if (root) renderNightTab(app, root);
   }

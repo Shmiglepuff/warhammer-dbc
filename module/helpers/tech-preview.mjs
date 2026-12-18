@@ -21,6 +21,7 @@ import { evaluateTechIron } from "./tech-iron.mjs";
 import { computeNoosphereUpkeep } from "./noosphere-hacking.mjs";
 import { resolveActorFrameState } from "../constants/implant-mechanics.mjs";
 import { getBionicsOfVeneration, hasCorposantStave, corposantLuminenShockRange } from "./mechanicum.mjs";
+import { evaluateFatiguePenalty } from "./fatigue.mjs";
 import { actorItemsArray } from "./utils.mjs";
 
 const DMG_SHORT = Object.freeze({
@@ -274,16 +275,8 @@ function resolveSkillInfo(actor, skillKey) {
 
 /** Базовый расчёт штрафа Усталости для L1-превью (переопределяется через opts.fatiguePen / opts.getFatiguePenalty). */
 function resolveDefaultFatiguePenalty(actor, charKey) {
-  const aSys = actor?.system;
-  if (!aSys) return 0;
-  const fat = Number(aSys.fatigue?.value) || 0;
-  if (fat < 1) return 0;
-  const k = String(charKey || "").toLowerCase();
-  if (FATIGUE_EXEMPT.has(k)) return 0;
-  // Sanctus Vigour / Санктус Рвение: штраф Усталости вдвое (−5 вместо −10)
-  const items = getActorItems(actor);
-  const hasVigour = items.some(i => i?.type === "techPower" && i.system?.sustained && /Sanctus Vigour|Санктус Рвение/i.test(String(i.name || "")));
-  return hasVigour ? -5 : -10;
+  if (!actor?.system) return 0;
+  return evaluateFatiguePenalty(actor, charKey).penalty;
 }
 
 /**

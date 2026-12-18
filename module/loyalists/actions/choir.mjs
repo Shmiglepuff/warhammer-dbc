@@ -51,11 +51,16 @@ export async function actChoirConductor(actor, engine, spend, opts = {}) {
     ], { footer: esc(engine.trait) });
     return { mode, effAllies, bonus };
   }
-  const addEpr = Math.max(1, Math.min(Math.max(1, choirCap - bpr), count));
-  await setChargeSlot(actor, "psy", { psyEpr: addEpr }, `Хоровое Слияние (+${addEpr} эPR)`, engine.id);
+  const headroom = Math.max(0, choirCap - bpr);
+  const addEpr = Math.min(headroom, Math.max(1, count));
+  if (addEpr > 0) {
+    await setChargeSlot(actor, "psy", { psyEpr: addEpr }, `Хоровое Слияние (+${addEpr} эPR)`, engine.id);
+  }
   await postEngineCard(actor, engine, "Хоровое Слияние", [
-    `Хористов в слиянии: <b>${count}</b>. Потолок бPR Хора: <b>${choirCap}</b>.`,
-    `Заряд на следующую манифестацию: <b>+${addEpr} эPR</b>.${count >= 5 ? " Хор из 5+ даёт <b>−2 к Искажениям</b> послания." : ""}`
+    `Хористов в слиянии: <b>${count}</b>. Потолок бPR Хора: <b>${choirCap}</b> (текущий бPR: ${bpr}).`,
+    addEpr > 0
+      ? `Заряд на следующую манифестацию: <b>+${addEpr} эPR</b>.${count >= 5 ? " Хор из 5+ даёт <b>−2 к Искажениям</b> послания." : ""}`
+      : `Потолок бPR Хора (${choirCap}) уже достигнут — дополнительный +эPR не начисляется.${count >= 5 ? " Хор из 5+ даёт <b>−2 к Искажениям</b> послания." : ""}`
   ], { footer: esc(engine.trait) });
   return { mode: "choir", count, choirCap, addEpr };
 }

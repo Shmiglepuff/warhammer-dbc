@@ -94,30 +94,39 @@ export function getSetting(key, fallback) {
   return fallback;
 }
 
+function isFlagScopeActiveInFoundry(scope) {
+  if (scope !== LEGACY_MODULE_ID) return true;
+  const mods = globalThis.game?.modules;
+  if (!mods || typeof mods.get !== "function") return true;
+  return Boolean(mods.get(scope)?.active);
+}
+
 function readScopedFlag(doc, scope, key) {
   if (!doc) return undefined;
-  if (typeof doc.getFlag === "function") {
+  const parts = String(key || "").split(".");
+  let cur = doc.flags?.[scope];
+  for (const p of parts) {
+    if (cur == null || typeof cur !== "object") { cur = undefined; break; }
+    cur = cur[p];
+  }
+  if (cur !== undefined) return cur;
+  if (isFlagScopeActiveInFoundry(scope) && typeof doc.getFlag === "function") {
     try {
       return doc.getFlag(scope, key);
     } catch {
       return undefined;
     }
   }
-  const parts = String(key || "").split(".");
-  let cur = doc.flags?.[scope];
-  for (const p of parts) {
-    if (cur == null || typeof cur !== "object") return undefined;
-    cur = cur[p];
-  }
-  return cur;
+  return undefined;
 }
 
 async function writeScopedFlag(doc, scope, key, value) {
-  if (typeof doc.setFlag === "function") return doc.setFlag(scope, key, value);
+  const targetScope = (scope === LEGACY_MODULE_ID && !isFlagScopeActiveInFoundry(scope)) ? NS : scope;
+  if (typeof doc.setFlag === "function") return doc.setFlag(targetScope, key, value);
   doc.flags ??= {};
-  doc.flags[scope] ??= {};
+  doc.flags[targetScope] ??= {};
   const parts = String(key || "").split(".");
-  let cur = doc.flags[scope];
+  let cur = doc.flags[targetScope];
   for (let i = 0; i < parts.length - 1; i++) {
     cur[parts[i]] ??= {};
     cur = cur[parts[i]];
@@ -127,7 +136,21 @@ async function writeScopedFlag(doc, scope, key, value) {
 }
 
 async function deleteScopedFlag(doc, scope, key) {
-  if (typeof doc.unsetFlag === "function") return doc.unsetFlag(scope, key);
+  if (isFlagScopeActiveInFoundry(scope) && typeof doc.unsetFlag === "function") {
+    try {
+      return await doc.unsetFlag(scope, key);
+    } catch {
+      /* fallback below when Foundry rejects inactive legacy scope */
+    }
+  }
+  if (scope === LEGACY_MODULE_ID && typeof doc.update === "function") {
+    const parts = String(key || "").split(".");
+    const leaf = parts.pop();
+    const delPath = parts.length
+      ? `flags.${scope}.${parts.join(".")}.-=${leaf}`
+      : `flags.${scope}.-=${leaf}`;
+    try { return await doc.update({ [delPath]: null }); } catch { return doc; }
+  }
   const parts = String(key || "").split(".");
   let cur = doc.flags?.[scope];
   for (let i = 0; i < parts.length - 1; i++) {

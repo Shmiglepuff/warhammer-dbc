@@ -37,8 +37,8 @@ function _toSlug(name) {
 
 function _readFlag(doc, scope, key) {
   if (!doc) return undefined;
-  if (typeof doc.getFlag === "function") {
-    try { return doc.getFlag(scope, key); } catch { return undefined; }
+  if (scope !== LEGACY_NS && typeof doc.getFlag === "function") {
+    try { return doc.getFlag(scope, key); } catch { /* fallback to raw flags */ }
   }
   return doc.flags?.[scope]?.[key];
 }

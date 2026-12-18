@@ -984,7 +984,7 @@ export const BESTIARY_LIBRARY = [
       Dw("Pincer Claws / Клешни (×2)", { dmg:"1d10+4", type:"rending", pen:3, props:[{key:"extreme",rating:8},"razorSharp","reinforced","tearing"], special:"Считается ладонью; парные." }),
       Dw("Piercing Blades / Пронзающие Клинки (×2)", { dmg:"1d10+6", type:"rending", pen:3, props:[{key:"crippling",rating:2},{key:"extreme",rating:8},"precise","reinforced"], special:"Парные (1-5)." }),
       Dw("Kiss / Поцелуй", { dmg:"1d5+3", type:"rending", pen:2, props:[{key:"dreaming",rating:0},"reinforced"], special:"Только в борьбе или по беспомощной цели; Сновидение (0).", equipped:false }),
-      Dw("Silver Javelin / Серебряный Дротик", { cls:"thrown", wtype:"Метательное", rng:"S.b×3м", dmg:"1d10+5", type:"rending", pen:3, props:[{key:"dreaming",rating:0},"precise","reinforced"], special:"Daemonic Armament; можно метать или бить как копьём.", equipped:false }),
+      Dw("Silver Javelin / Серебряный Дротик", { cls:"thrown", wtype:"lowtech", rng:"0", dmg:"1d10+5", type:"rending", pen:3, props:[{key:"dreaming",rating:0},"precise","reinforced"], special:"Daemonic Armament; дальность метания S.b×3м; можно метать или бить как копьём.", equipped:false }),
       Dw("Kick / Пинок", { dmg:"1d10+3", type:"rending", pen:2, props:["reinforced"], special:"Атака ногой.", equipped:false }),
       DTAL("Ambidextrous", "−10 штраф за 2 оружия; нет штрафа за левую руку."),
       DTAL("Flip", "Перекат вместо сбивания с ног."),
@@ -1063,7 +1063,7 @@ export const BESTIARY_LIBRARY = [
       Dw("Bite / Укус", { dmg:"1d5+6", type:"rending", pen:1, props:[{key:"bane",rating:2},"primitive","reinforced"], special:"Только в борьбе.", equipped:false }),
       Dw("Rotting Horn / Гниющий Рог", { dmg:"2d10+6", type:"rending", pen:1, props:[{key:"bane",rating:2},"piercing","reinforced"], special:"Только с натиска; отламывается в ране (отрастает после боя).", equipped:false }),
       Dw("Plague Sword / Чумной Меч", { dmg:"1d10+8", type:"rending", pen:4, props:[{key:"felling",rating:4},"reinforced",{key:"toxic",rating:2}], special:"Балансное (2-4)." }),
-      Dw("Bile Spit / Желчный Плевок", { cls:"ranged", wtype:"Пистолет", rng:"5м", dmg:"1d10+5", type:"chemical", pen:2, rofS:true, props:[{key:"corrosive",rating:2},{key:"toxic",rating:2},"recharge"], recharge:true, special:"", equipped:false }),
+      Dw("Bile Spit / Желчный Плевок", { cls:"pistol", wtype:"acid", rng:"5м", dmg:"1d10+5", type:"chemical", pen:2, rofS:1, props:[{key:"corrosive",rating:2},{key:"toxic",rating:2},"recharge"], recharge:true, special:"", equipped:false }),
       DTAL("Counter Attack", "Атака с −10 после парирования."),
       DTAL("Crippling Strike", "+2 Отрицательных Ран в рукопашной."),
       DTAL("Foresight", "5 минут на раздумья дают +10 на тест I."),
@@ -1156,7 +1156,7 @@ export const BESTIARY_LIBRARY = [
       DTR("Warp Instability", "Тесты Нестабильности при уроне."), DTR("Warp Sight", "Видит сквозь Завесу и души."),
       DTR("Deadly Natural Weapons", "Смертельное естественное оружие (Укус)."),
       Dw("Bite / Укус", { dmg:"1d5+2", type:"energy", pen:1, props:["reinforced","tearing","flame"], special:"E(Fl); атака головой." }),
-      Dw("Brimstone Fire / Серное Пламя", { cls:"ranged", wtype:"Пистолет", rng:"30м", dmg:"1d10+2", type:"energy", pen:4, rofS:true, rofSemi:3, props:["flame"], special:"E(Fl); ∞ заряд." }),
+      Dw("Brimstone Fire / Серное Пламя", { cls:"pistol", wtype:"flame", rng:"30м", dmg:"1d10+2", type:"energy", pen:4, rofS:1, rofSemi:3, props:["flame"], special:"E(Fl); ∞ заряд." }),
       DTAL("Hip Shooting", "Стрельба на полном ходу."),
       DTAL("Пылающее Тело", "Иммунен к E(Fl) и Горению; в Борьбе — цель в конце Хода получает 1d5+5 E(Fl), Pen 4, Flame.", 3),
       DTAL("Серная Вонь", "Все без герметичной брони/респиратора в 3 м — −5 WS/BS/A (−10 против Орды 20+).", 3),
@@ -1193,7 +1193,7 @@ export const BESTIARY_LIBRARY = [
       Dw("Claws / Когти", { dmg:"1d10+5", type:"rending", pen:2, props:["reinforced"], special:"Считается ладонью." }),
       Dw("Bite / Укус", { dmg:"1d10+5", type:"rending", pen:2, props:["tearing","reinforced"], special:"Атака головой.", equipped:false }),
       Dw("Athame / Атам", { dmg:"1d5+4", type:"rending", pen:1, props:["precise","warpWeapon"], special:"Нож (1-2)." }),
-      Dw("Pink Fire / Розовое Пламя", { cls:"ranged", wtype:"Пистолет", rng:"50м", dmg:"1d10+10", type:"energy", pen:6, rofS:true, rofSemi:3, props:[{key:"change",rating:9}], special:"Попадания считаются как психосила; ∞ заряд." }),
+      Dw("Pink Fire / Розовое Пламя", { cls:"basic", wtype:"psychic", rng:"50м", dmg:"1d10+10", type:"energy", pen:6, rofS:1, rofSemi:3, props:[{key:"change",rating:9}], special:"Попадания считаются как психосила; ∞ заряд." }),
       DTAL("Covering Fire", "Стрельба во время выхода из рукопашной."),
       DTAL("Crack Shot", "+2 Отрицательных Ран в стрельбе."),
       DTAL("Hip Shooting", "Стрельба на полном ходу."),
@@ -1233,7 +1233,7 @@ export const BESTIARY_LIBRARY = [
       Dw("Claws / Когти", { dmg:"1d10+3", type:"rending", pen:1, props:["primitive","reinforced"], special:"Считается ладонью." }),
       Dw("Bite / Укус", { dmg:"1d10+3", type:"rending", pen:1, props:["primitive","tearing","reinforced"], special:"Атака головой.", equipped:false }),
       Dw("Athame / Атам", { dmg:"1d5+3", type:"rending", pen:1, props:["precise","warpWeapon"], special:"Нож (1-2)." }),
-      Dw("Blue Fire / Синее Пламя", { cls:"ranged", wtype:"Пистолет", rng:"40м", dmg:"1d10+6", type:"energy", pen:4, rofS:true, rofSemi:3, props:[{key:"change",rating:5}], special:"Попадания считаются как психосила; ∞ заряд." }),
+      Dw("Blue Fire / Синее Пламя", { cls:"basic", wtype:"psychic", rng:"40м", dmg:"1d10+6", type:"energy", pen:4, rofS:1, rofSemi:3, props:[{key:"change",rating:5}], special:"Попадания считаются как психосила; ∞ заряд." }),
       DTAL("Covering Fire", "Стрельба во время выхода из рукопашной."),
       DTAL("Crack Shot", "+2 Отрицательных Ран в стрельбе."),
       DTAL("Hip Shooting", "Стрельба на полном ходу."),
@@ -1580,7 +1580,7 @@ export const BESTIARY_LIBRARY = [
       DTR("Warp Instability", "Тесты Нестабильности при уроне."), DTR("Warp Sight", "Видит сквозь Завесу и души."),
       DTR("Deadly Natural Weapons", "Смертельное естественное оружие (Гнилостные Объятья)."),
       Dw("Putrid Embrace / Гнилостные Объятья", { dmg:"2d10+7", type:"chemical", pen:0, props:[{key:"corrosive",rating:2},{key:"bane",rating:3},"reinforced"], special:"Попав по меньшей цели — может взять в Захват." }),
-      Dw("Acid Vomit / Кислотная Рвота", { cls:"ranged", wtype:"Спрей", rng:"20м", dmg:"2d10+7", type:"chemical", pen:0, rofS:true, props:[{key:"corrosive",rating:2},{key:"bane",rating:3}], special:"Шаблон Spray; ∞.", equipped:false }),
+      Dw("Acid Vomit / Кислотная Рвота", { cls:"basic", wtype:"acid", rng:"20м", dmg:"2d10+7", type:"chemical", pen:0, rofS:1, props:[{key:"corrosive",rating:2},{key:"bane",rating:3}], special:"Шаблон Spray; ∞.", equipped:false }),
       DTAL("Ambidextrous", "−10 штраф за 2 оружия; нет штрафа за левую руку."),
       DTAL("Boxer", "−10 штраф за 2 оружия для кулаков."),
       DTAL("Combat Master", "Враги не получают бонуса за толпу против него."),
@@ -1625,7 +1625,7 @@ export const BESTIARY_LIBRARY = [
       DTR("Deadly Natural Weapons", "Смертельное естественное оружие (Гниющий Рог, Укус, Язык)."),
       Dw("Bite / Укус", { dmg:"2d10+8", type:"rending", pen:1, props:[{key:"bane",rating:2},"reinforced","tearing"], special:"Независимая атака; при попадании по меньшей цели — может взять в Захват." }),
       Dw("Rotting Horn / Гниющий Рог", { dmg:"2d10+14", type:"rending", pen:1, props:[{key:"bane",rating:2},"piercing","reinforced"], special:"Только с Натиска; после непоглощённого урона рог отламывается (отрастает после боя).", equipped:false }),
-      Dw("Tongue / Язык", { cls:"ranged", wtype:"Пистолет", rng:"7м", dmg:"1d10+7", type:"chemical", pen:0, rofS:true, recharge:true, props:[{key:"corrosive",rating:2}], special:"∞; при попадании по Размеру ≤1 — встречная Атлетика(S), подтянуть цель на 3м/Успех, затем немедленный укус.", equipped:false }),
+      Dw("Tongue / Язык", { cls:"pistol", wtype:"exotic", rng:"7м", dmg:"1d10+7", type:"chemical", pen:0, rofS:1, recharge:true, props:[{key:"corrosive",rating:2}], special:"∞; при попадании по Размеру ≤1 — встречная Атлетика(S), подтянуть цель на 3м/Успех, затем немедленный укус.", equipped:false }),
       DTAL("Crippling Strike", "+2 Отрицательных Ран в рукопашной."),
       DTAL("Gatekeeper", "До WS.b свободных атак в Раунд."),
       DTAL("Iron Jaw", "Т+0, чтобы игнорировать Оглушение."),
@@ -1711,7 +1711,7 @@ export const BESTIARY_LIBRARY = [
       DTR("Warp Instability", "Тесты Нестабильности при уроне."), DTR("Warp Sight", "Видит сквозь Завесу и души."),
       DTR("Deadly Natural Weapons", "Смертельное естественное оружие (Пасти, Пламя Перемен)."),
       Dw("Maws / Пасти", { dmg:"2d10+3", type:"energy", pen:4, props:[{key:"change",rating:9},"contained","flame","flexible","reinforced"], special:"E(Fl); нельзя Парировать (огонь из десятка пастей)." }),
-      Dw("Flames of Change / Пламя Перемен", { cls:"ranged", wtype:"Пистолет", rng:"20м", dmg:"2d10+3", type:"energy", pen:4, rofS:true, props:[{key:"change",rating:9},"flame",{key:"linger",rating:1},"spray"], special:"E(Fl); ∞; попавшие в шаблон считают Огневика имеющим Страх 3.", equipped:false }),
+      Dw("Flames of Change / Пламя Перемен", { cls:"basic", wtype:"flame", rng:"20м", dmg:"2d10+3", type:"energy", pen:4, rofS:1, props:[{key:"change",rating:9},"flame",{key:"linger",rating:1},"spray"], special:"E(Fl); ∞; попавшие в шаблон считают Огневика имеющим Страх 3.", equipped:false }),
       DTAL("Friendly Fire", "Более безопасная стрельба через союзников."),
       DTAL("Hard Target", "−10 на стрельбу по персонажу при Беге и Натиске."),
       DTAL("Hip Shooting", "Стрельба на полном ходу."),
@@ -1754,8 +1754,8 @@ export const BESTIARY_LIBRARY = [
       DTR("Warp Instability", "Тесты Нестабильности при уроне."), DTR("Warp Sight", "Видит сквозь Завесу и души."),
       DTR("Deadly Natural Weapons", "Смертельное естественное оружие (Пасти, Синее и Розовое Пламя Перемен)."),
       Dw("Maws / Пасти", { dmg:"3d10", type:"energy", pen:6, props:[{key:"change",rating:9},"contained","flame","flexible","reinforced"], special:"E(Fl); нельзя Парировать." }),
-      Dw("Blue Flames of Change / Синее Пламя Перемен", { cls:"ranged", wtype:"Пистолет", rng:"60м", dmg:"5d10+3", type:"energy", pen:9, rofS:true, recharge:true, props:[{key:"change",rating:12},"flame"], special:"E(Fl); ∞; пробивает танки и бункеры.", equipped:false }),
-      Dw("Pink Flames of Change / Розовое Пламя Перемен", { cls:"ranged", wtype:"Пистолет", rng:"30м", dmg:"3d10", type:"energy", pen:6, rofS:true, props:[{key:"change",rating:9},"flame",{key:"linger",rating:1},"spray"], special:"E(Fl); ∞.", equipped:false }),
+      Dw("Blue Flames of Change / Синее Пламя Перемен", { cls:"heavy", wtype:"flame", rng:"60м", dmg:"5d10+3", type:"energy", pen:9, rofS:1, recharge:true, props:[{key:"change",rating:12},"flame"], special:"E(Fl); ∞; пробивает танки и бункеры.", equipped:false }),
+      Dw("Pink Flames of Change / Розовое Пламя Перемен", { cls:"basic", wtype:"flame", rng:"30м", dmg:"3d10", type:"energy", pen:6, rofS:1, props:[{key:"change",rating:9},"flame",{key:"linger",rating:1},"spray"], special:"E(Fl); ∞.", equipped:false }),
       DTAL("Friendly Fire", "Более безопасная стрельба через союзников."),
       DTAL("Hard Target", "−10 на стрельбу по персонажу при Беге и Натиске."),
       DTAL("Hip Shooting", "Стрельба на полном ходу."),
@@ -1864,7 +1864,7 @@ export const BESTIARY_LIBRARY = [
       Dw("Piercing Blades / Пронзающие Клинки (×2)", { dmg:"1d10+9", type:"rending", pen:4, props:[{key:"crippling",rating:2},{key:"extreme",rating:8},"precise","reinforced"], special:"Ножи (1-6).", equipped:false }),
       Dw("Kick / Пинок", { dmg:"1d10+6", type:"rending", pen:3, props:["reinforced"], special:"Удар ногой.", equipped:false }),
       Dw("Kiss / Поцелуй", { dmg:"—", type:"rending", pen:5, props:[{key:"dreaming",rating:2},"precise"], special:"Только в борьбе; урона нет — накладывает Dreaming (2).", equipped:false }),
-      Dw("Silver Javelin / Серебряный Дротик", { cls:"ranged", wtype:"Метательное", rng:"20м", dmg:"1d10+8", type:"rending", pen:3, rofS:true, props:[{key:"crippling",rating:2},"piercing","reinforced"], special:"∞ (демоническое).", equipped:false }),
+      Dw("Silver Javelin / Серебряный Дротик", { cls:"thrown", wtype:"lowtech", rng:"20м", dmg:"1d10+8", type:"rending", pen:3, rofS:1, props:[{key:"crippling",rating:2},"piercing","reinforced"], special:"∞ (демоническое).", equipped:false }),
       DTAL("Assassin Strike", "Acrobatics+0 для отскока после атаки."),
       DTAL("Ambidextrous", "−10 штраф за 2 оружия; нет штрафа за левую руку."),
       DTAL("Flip", "Перекат вместо сбивания с ног."),
@@ -1919,7 +1919,7 @@ export const BESTIARY_LIBRARY = [
       Dw("Bite / Укус", { dmg:"1d5+10", type:"rending", pen:3, props:[{key:"bane",rating:2},"reinforced"], special:"Только в борьбе.", equipped:false }),
       Dw("Rotting Horn / Гниющий Рог", { dmg:"2d10+10", type:"rending", pen:3, props:[{key:"bane",rating:2},"piercing","reinforced"], special:"Только с Натиска; рог отламывается (отрастает после боя).", equipped:false }),
       Dw("Plague Sword / Чумной Меч", { dmg:"1d10+11", type:"rending", pen:5, props:[{key:"felling",rating:4},"reinforced",{key:"toxic",rating:2}], special:"Демоническое оружие (2-5); 2р/Об.", equipped:false }),
-      Dw("Bile Spit / Желчный Плевок", { cls:"ranged", wtype:"Пистолет", rng:"7м", dmg:"1d10+9", type:"chemical", pen:3, rofS:true, recharge:true, props:[{key:"corrosive",rating:2},{key:"toxic",rating:2}], special:"∞.", equipped:false }),
+      Dw("Bile Spit / Желчный Плевок", { cls:"pistol", wtype:"acid", rng:"7м", dmg:"1d10+9", type:"chemical", pen:3, rofS:1, recharge:true, props:[{key:"corrosive",rating:2},{key:"toxic",rating:2}], special:"∞.", equipped:false }),
       DTAL("Combat Formation", "Использует I.b для Init +1 Init."),
       DTAL("Counter Attack", "Атака с −10 после парирования."),
       DTAL("Crippling Strike", "+2 Отрицательных Ран в рукопашной."),
@@ -2034,7 +2034,7 @@ export const BESTIARY_LIBRARY = [
       Dw("Bite / Укус", { dmg:"1d10+6", type:"rending", pen:2, props:["tearing","reinforced"], special:"Укус.", equipped:false }),
       Dw("Athame / Атам", { dmg:"1d5+5", type:"rending", pen:2, props:["precise","warpWeapon"], special:"Демоническое оружие-нож (1-3); Об.", equipped:false }),
       Dw("Force Staff / Психосиловой Посох", { dmg:"1d10+11", type:"impact", pen:6, props:["force","imprecise"], special:"Демоническое оружие (2-5); психофокус; 2р/1р.", equipped:false }),
-      Dw("Iridescent Fire / Радужное Пламя", { cls:"ranged", wtype:"Пистолет", rng:"80м", dmg:"2d10+9", type:"energy", pen:6, rofS:true, rofSemi:3, rofFull:5, props:[{key:"change",rating:9},{key:"extreme",rating:9}], special:"∞; попадания считаются как психосила.", equipped:false }),
+      Dw("Iridescent Fire / Радужное Пламя", { cls:"heavy", wtype:"psychic", rng:"80м", dmg:"2d10+9", type:"energy", pen:6, rofS:1, rofSemi:3, rofFull:5, props:[{key:"change",rating:9},{key:"extreme",rating:9}], special:"∞; попадания считаются как психосила.", equipped:false }),
       DTAL("Combat Sense", "Использует P.b для Init."),
       DTAL("Covering Fire", "Стрельба во время выхода из рукопашной."),
       DTAL("Crack Shot", "+2 Отрицательных Ран в стрельбе."),
@@ -2097,7 +2097,7 @@ export const BESTIARY_LIBRARY = [
       Dw("Claws / Когти (×2)", { dmg:"1d10+14", type:"rending", pen:3, props:["reinforced","tearing"], special:"Считается ладонью (0-4).", equipped:false }),
       Dw("Hooves / Копыта", { dmg:"1d10+15", type:"impact", pen:2, props:["imprecise","reinforced"], special:"Удар копытами (ноги).", equipped:false }),
       Dw("Longsword / Длинный Меч", { dmg:"2d10+20", type:"rending", pen:5, props:[{key:"crippling",rating:3},"reinforced","shocking"], special:"Демоническое оружие Best.Q (2-8); 2р/1р/Бл/Мх.", equipped:false }),
-      Dw("Javelin / Дротик", { cls:"ranged", wtype:"Метательное", rng:"70м", dmg:"2d10+16", type:"rending", pen:5, rofS:true, props:[{key:"crippling",rating:3},"piercing","reinforced","shocking"], special:"Демоническое оружие Best.Q; ∞.", equipped:false }),
+      Dw("Javelin / Дротик", { cls:"thrown", wtype:"lowtech", rng:"70м", dmg:"2d10+16", type:"rending", pen:5, rofS:1, props:[{key:"crippling",rating:3},"piercing","reinforced","shocking"], special:"Демоническое оружие Best.Q; ∞.", equipped:false }),
       DTAL("Adrenaline Rush", "1 ОБ чтобы восстановить все Реакции."),
       DTAL("Ambidextrous", "−10 штраф за 2 оружия; нет штрафа за левую руку."),
       DTAL("Assassin Strike", "Acrobatics+0 для отскока после атаки."),
@@ -2165,7 +2165,7 @@ export const BESTIARY_LIBRARY = [
       Dw("Bite / Укус", { dmg:"3d10+7", type:"chemical", pen:7, props:[{key:"corrosive",rating:7},{key:"bane",rating:3},"reinforced"], special:"Только в борьбе.", equipped:false }),
       Dw("Kick / Пинок", { dmg:"1d10+19", type:"impact", pen:0, props:["imprecise","reinforced"], special:"Удар ногой.", equipped:false }),
       Dw("Bile Sword / Желчный Меч", { dmg:"2d10+20", type:"rending", pen:5, props:[{key:"corrosive",rating:3},{key:"toxic",rating:4},"reinforced"], special:"Демоническое оружие (2-6); 2р/Об.", equipped:false }),
-      Dw("Putrid Vomit / Гнилостная Рвота", { cls:"ranged", wtype:"Пистолет", rng:"30м", dmg:"3d10+3", type:"chemical", pen:3, rofS:true, props:[{key:"corrosive",rating:3},{key:"bane",rating:3},"independent",{key:"proven",rating:3},"spray",{key:"linger",rating:3}], special:"∞.", equipped:false }),
+      Dw("Putrid Vomit / Гнилостная Рвота", { cls:"heavy", wtype:"acid", rng:"30м", dmg:"3d10+3", type:"chemical", pen:3, rofS:1, props:[{key:"corrosive",rating:3},{key:"bane",rating:3},"independent",{key:"proven",rating:3},"spray",{key:"linger",rating:3}], special:"∞.", equipped:false }),
       DTAL("Ambidextrous", "−10 штраф за 2 оружия; нет штрафа за левую руку."),
       DTAL("Combat Formation", "Использует I.b для Init +1 Init."),
       DTAL("Counter Attack", "Атака с −10 после парирования."),
@@ -2237,7 +2237,7 @@ export const BESTIARY_LIBRARY = [
       Dw("Wings / Крылья (×2)", { dmg:"1d10+27", type:"rending", pen:4, props:["reinforced"], special:"Только пешком (SPD 10); отдельная пара рук; −30 на атаки.", equipped:false }),
       Dw("Axe of Khorne / Топор Кхорна", { dmg:"3d10+30", type:"rending", pen:10, props:[{key:"felling",rating:4},{key:"devastating",rating:3},"tearing"], special:"Демоническое оружие Best.Q (2-6); 2р/Кл. 2-й профиль: 1d10+19 Pen 8 Devastating (8) — авто 8 Успехов по всем в 2м/180°.", equipped:false }),
       Dw("Whip of Khorne / Плеть Кхорна", { dmg:"1d10+27", type:"energy", pen:8, props:["flame","flexible","imprecise","reinforced","tearing"], special:"E(Fl); Flame (2d10); до 20м, до 4 целей в 8м друг от друга.", equipped:false }),
-      Dw("Hellfire Breath / Дыхание Адского Пламени", { cls:"ranged", wtype:"Пистолет", rng:"20м", dmg:"2d10+8", type:"energy", pen:8, rofS:true, props:[{key:"challenge",rating:2},"flame","independent","spray",{key:"linger",rating:1}], special:"E(Fl); ∞.", equipped:false }),
+      Dw("Hellfire Breath / Дыхание Адского Пламени", { cls:"heavy", wtype:"flame", rng:"20м", dmg:"2d10+8", type:"energy", pen:8, rofS:1, props:[{key:"challenge",rating:2},"flame","independent","spray",{key:"linger",rating:1}], special:"E(Fl); ∞.", equipped:false }),
       DTAL("Ambidextrous", "−10 штраф за 2 оружия; нет штрафа за левую руку."),
       DTAL("Berserk Charge", "+10 к атаке с Натиска."),
       DTAL("Blademaster", "Переброс попаданий клинковым оружием."),
@@ -2310,7 +2310,7 @@ export const BESTIARY_LIBRARY = [
       Dw("Bite / Укус", { dmg:"2d10+14", type:"rending", pen:8, props:[{key:"change",rating:9},"reinforced","tearing"], special:"Только в борьбе.", equipped:false }),
       Dw("Bird Claws / Птичьи Лапы", { dmg:"1d10+15", type:"rending", pen:3, props:["imprecise","reinforced"], special:"Удар лапами (ноги).", equipped:false }),
       Dw("Staff of Tzeentch / Посох Тзинча", { dmg:"2d10+21", type:"energy", pen:9, props:[{key:"extreme",rating:9},"force",{key:"proven",rating:3}], special:"Демоническое оружие Best.Q; психофокус; тип урона на выбор; 2р/1р.", equipped:false }),
-      Dw("Impossible Fire / Невозможное Пламя", { cls:"ranged", wtype:"Пистолет", rng:"180м", dmg:"3d10+9", type:"energy", pen:6, rofS:true, rofSemi:3, rofFull:5, props:[{key:"change",rating:18},{key:"extreme",rating:9}], special:"∞; попадания считаются как психосила.", equipped:false }),
+      Dw("Impossible Fire / Невозможное Пламя", { cls:"heavy", wtype:"psychic", rng:"180м", dmg:"3d10+9", type:"energy", pen:6, rofS:1, rofSemi:3, rofFull:5, props:[{key:"change",rating:18},{key:"extreme",rating:9}], special:"∞; попадания считаются как психосила.", equipped:false }),
       DTAL("Aegis of Will", "Защитить союзников от своих психосил."),
       DTAL("Bastion of Iron Will", "+PR×5 на встречные тесты против психосил."),
       DTAL("Blade Reader", "Переброс неудач против чужого Финта."),
@@ -2829,7 +2829,8 @@ function DNOTE(...paras) { return paras.map(p => `<p>${p}</p>`).join(""); }
 function GSK(list) {
   const o = {};
   for (const [g, spec, rank, total] of list) {
-    (o[g] ??= []).push({ specialty: spec, rank, char: "int", total, cost: 0 });
+    const char = g === "operate" ? "ag" : "int";
+    (o[g] ??= []).push({ specialty: spec, rank, char, total, cost: 0 });
   }
   return o;
 }
@@ -2856,17 +2857,27 @@ function DTAL(name, benefit, tier = 1) {
 }
 // Демоническое естественное оружие (инлайн).
 function Dw(name, o) {
+  const DW_WTYPE_MAP = {
+    "Естественное": "exotic",
+    "Природное": "exotic",
+    "Пистолет": "exotic",
+    "Спрей": "flame",
+    "Метательное": "lowtech"
+  };
+  const cls = o.cls === "ranged" ? "basic" : (o.cls || "melee");
+  const wtype = DW_WTYPE_MAP[o.wtype] || o.wtype || "exotic";
+  const rofS = o.rofS !== undefined ? (o.rofS ? 1 : 0) : (cls !== "melee" && cls !== "thrown" ? 1 : 0);
   return {
     inline: {
       name, type: "weapon", img: "icons/svg/sword.svg",
       system: {
-        weaponClass: o.cls || "melee", weaponType: o.wtype || "Естественное",
+        weaponClass: cls, weaponType: wtype,
         range: o.rng || "0", damage: o.dmg, damageType: o.type || "rending",
         penetration: o.pen || 0, quality: "common", availability: "",
         weaponProps: (o.props || []).map(p => (typeof p === "string" ? { key: p } : p)),
         special: o.special || "", equipped: o.equipped !== false,
         magazineCur: o.clip || 0, magazineMax: o.clip || 0,
-        rof_single: o.rofS ?? (o.cls === "ranged"), rof_semi: o.rofSemi || 0, rof_full: o.rofFull || 0,
+        rof_single: rofS, rof_semi: o.rofSemi || 0, rof_full: o.rofFull || 0,
         attackBonus: 0, balance: 0, reload: o.reload || "", needsRecharge: !!o.recharge
       }
     }
@@ -2953,7 +2964,7 @@ BESTIARY_LIBRARY.push(
       DTR("From Beyond", "Иммунитет к страху, ядам, болезням, усталости."),
       DTR("Regeneration (3)", "Регенерация 3 Ран/раунд на природной земле.", {}, 3),
       Dw("Great Boughs / Древние Ветви", { dmg:"2d10+12", type:"impact", pen:6, props:[{key:"concussive",rating:3},{key:"felling",rating:4},"reinforced",{key:"wrecker",rating:1}], special:"Удар колоссальных ветвей; при попадании тест S−20 или сбит с ног." }),
-      Dw("Strangler Roots / Душащие Корни", { cls:"ranged", wtype:"Природное", rng:"20м", dmg:"1d10+10", type:"impact", pen:4, rofS:true, props:[{key:"snare",rating:3},"flexible","reinforced"], special:"Хватают цель корнями из земли.", equipped:false }),
+      Dw("Strangler Roots / Душащие Корни", { cls:"basic", wtype:"exotic", rng:"20м", dmg:"1d10+10", type:"impact", pen:4, rofS:1, props:[{key:"snare",rating:3},"flexible","reinforced"], special:"Хватают цель корнями из земли.", equipped:false }),
       tal(["Crushing Blow", "Крушащий Удар"]), tal(["Fearless", "Бесстрашный"]), tal(["True Grit", "Стальная Стойкость"])
     ]
   },

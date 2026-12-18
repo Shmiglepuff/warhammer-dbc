@@ -674,6 +674,7 @@ export function wireGraphActions(app, root, { signal } = {}) {
       app._searchTimer = null;
       if (!app.rendered) return;
       app.searchQuery = nextQuery;
+      app._refocusSearch = true;
       app.render();
     }, 180);
   }, { signal });

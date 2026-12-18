@@ -357,7 +357,7 @@ export function generateWordlePuzzle({ level = 5, assist = null, seed = null, cu
 
   const customPw = c.wordleCustomPassword && c.wordleCustomPassword.length >= 4 ? c.wordleCustomPassword : "";
   const customPoolWords = String(c.wordleCustomPool || "")
-    .split(/[\r\n,;]+/)
+    .split(/[\s,;]+/)
     .map(w => w.trim().toUpperCase().replace(/[^А-ЯA-Z0-9Ё]/g, "").replace(/Ё/g, "Е"))
     .filter(w => w.length >= 4 && w.length <= 10);
 

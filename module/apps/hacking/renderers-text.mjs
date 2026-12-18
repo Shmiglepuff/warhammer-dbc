@@ -15,6 +15,8 @@ export function mountMathGame(stage, puzzle, api) {
   let mistakes = 0;
   let eliminated = new Set();
   let hintChoicesShown = false;
+  let lastFeedback = "";
+  let shakeNext = false;
 
   const render = () => {
     const cur = puzzle.items[idx];
@@ -41,10 +43,10 @@ export function mountMathGame(stage, puzzle, api) {
           <span class="hk-counter">РАСЧЁТ <b>${idx + 1}</b> / ${puzzle.count}</span>
           <span class="hk-lives" data-tooltip="Допустимые ошибки">${lives}</span>
         </div>
-        <div class="hk-math-screen">
+        <div class="hk-math-screen${shakeNext ? " hk-shake" : ""}">
           <div class="hk-math-eyebrow">КОНТРОЛЬНАЯ СУММА УЗЛА #${idx + 1}</div>
           <div class="hk-math-expr">${esc(cur.expr)} = <span class="hk-math-q">?</span></div>
-          <div class="hk-math-feedback" data-fb></div>
+          <div class="hk-math-feedback${lastFeedback ? " is-bad" : ""}" data-fb>${esc(lastFeedback)}</div>
         </div>
         <form class="hk-math-input-row" data-math-form>
           <input type="number" class="hk-math-input" data-math-inp placeholder="Введите ответ и нажмите Enter…" autocomplete="off"/>
@@ -54,8 +56,12 @@ export function mountMathGame(stage, puzzle, api) {
       </div>
     `;
 
+    if (shakeNext) {
+      shakeNext = false;
+      setTimeout(() => stage.querySelector(".hk-math-screen")?.classList.remove("hk-shake"), 260);
+    }
+
     const inp = stage.querySelector("[data-math-inp]");
-    const fb = stage.querySelector("[data-fb]");
     setTimeout(() => inp?.focus?.(), 15);
 
     const submitVal = (val) => {
@@ -67,6 +73,7 @@ export function mountMathGame(stage, puzzle, api) {
         idx++;
         eliminated = new Set();
         hintChoicesShown = false;
+        lastFeedback = "";
         if (idx >= puzzle.count) {
           api.finish(true, `Все ${puzzle.count} контрольных сумм подтверждены (ошибок: ${mistakes}).`);
           return;
@@ -76,17 +83,13 @@ export function mountMathGame(stage, puzzle, api) {
         hackSfx.bad();
         mistakes++;
         api.addMistake();
-        if (fb) {
-          fb.textContent = `ОШИБКА СУММЫ (${n}) · осталось попыток: ${Math.max(0, puzzle.maxMistakes - mistakes)}`;
-          fb.className = "hk-math-feedback is-bad";
-        }
-        stage.querySelector(".hk-math-screen")?.classList.add("hk-shake");
-        setTimeout(() => stage.querySelector(".hk-math-screen")?.classList.remove("hk-shake"), 260);
+        lastFeedback = `ОШИБКА СУММЫ (${n}) · осталось попыток: ${Math.max(0, puzzle.maxMistakes - mistakes)}`;
+        shakeNext = true;
         if (mistakes >= puzzle.maxMistakes) {
+          render();
           api.finish(false, `Превышен лимит ошибок вычисления (${mistakes}/${puzzle.maxMistakes}).`);
           return;
         }
-        if (inp) { inp.value = ""; inp.focus(); }
         render();
       }
     };
@@ -253,7 +256,11 @@ export function mountWordsGame(stage, puzzle, api) {
         } else if (ci === 1 && chain[0]) {
           dragState = { col: 1, ids: [chain[0], wid] };
         } else {
-          dragState = { col: ci, ids: [wid] };
+          ev.preventDefault();
+          flashMsg = `Сначала выберите фрагмент в колонке «${colTitles[0]}».`;
+          flashTone = "warn";
+          render();
+          return;
         }
         btn.classList.add("is-dragging");
         try { ev.dataTransfer.setData("text/plain", JSON.stringify(dragState)); } catch { /* ignore */ }

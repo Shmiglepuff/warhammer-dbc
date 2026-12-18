@@ -5,7 +5,7 @@
 import { atlasSize } from "./atlas-geometry.mjs";
 import { hexToRgb01 } from "./holo-visual.mjs";
 import { routeCurve } from "./map-backdrop.mjs";
-import { buildModelMatrix } from "./glb-mesh-gl.mjs";
+import { buildShipModelMatrix } from "./glb-mesh-gl.mjs";
 import { warpRouteArchHeight } from "./warp-routes-gl.mjs";
 import { systemWorldY, link } from "./sector-bodies-gl.mjs";
 import { resolveShipModelId, sectorModelUrl } from "./sector-models.mjs";
@@ -96,14 +96,18 @@ export function computeShipWorldPose(f, orbIdx, hostNode, A, nodes, allPos, time
     const pos = evalJump(st);
     const prevPos = evalJump(Math.max(0, st - 0.04));
     const dx = pos[0] - prevPos[0];
+    const dy = pos[1] - prevPos[1];
     const dz = pos[2] - prevPos[2];
-    const yaw = (Math.hypot(dx, dz) > 0.05) ? Math.atan2(dz, -dx) : 0;
+    const hLen = Math.hypot(dx, dz);
+    const yaw = (hLen > 0.05) ? Math.atan2(dz, -dx) : 0;
+    const pitch = (hLen > 0.05) ? clamp(-Math.atan2(dy, hLen), -0.22, 0.22) : 0;
     return {
       pos,
       prevPos,
       hostPos: [hostWx, hostWy, hostWz],
       yaw,
-      bank: 0.14,
+      pitch,
+      bank: 0,
       orbAng: 0,
       orbR: 0,
       orbRate: 0,
@@ -116,18 +120,18 @@ export function computeShipWorldPose(f, orbIdx, hostNode, A, nodes, allPos, time
   // Штатное патрулирование на внешней 3D-орбите (снаружи расширенных планетарных колец)
   const orbScale = Math.max(1.0, Math.min(2.6, Math.sqrt(Math.max(cw, ch) / 2000)));
   const orbR = (82 + orbIdx * 18) * orbScale;
-  const orbRate = 0.14 / (1 + orbIdx * 0.25);
+  const orbRate = 0.085 / (1 + orbIdx * 0.25);
   const ang = ((-105 + orbIdx * 48) * Math.PI) / 180 + timeSec * orbRate;
-  const bobY = Math.sin(ang * 2.0 + orbIdx) * 3.5;
+  const bobY = Math.sin(ang + orbIdx) * 2.4;
   const pos = [
     hostWx + Math.cos(ang) * orbR,
     hostWy + 6.0 + bobY,
     hostWz + Math.sin(ang) * orbR
   ];
-  const prevAng = ang - 0.12;
+  const prevAng = ang - 0.08;
   const prevPos = [
     hostWx + Math.cos(prevAng) * orbR,
-    hostWy + 6.0 + Math.sin(prevAng * 2.0 + orbIdx) * 3.5,
+    hostWy + 6.0 + Math.sin(prevAng + orbIdx) * 2.4,
     hostWz + Math.sin(prevAng) * orbR
   ];
   // Касательная орбиты по росту ang: (-sin(ang), 0, +cos(ang)); нос корабля направлен вдоль -X (yaw = atan2(dz, -dx))
@@ -137,7 +141,8 @@ export function computeShipWorldPose(f, orbIdx, hostNode, A, nodes, allPos, time
     prevPos,
     hostPos: [hostWx, hostWy, hostWz],
     yaw,
-    bank: 0.18,
+    pitch: 0,
+    bank: -0.11,
     orbAng: ang,
     orbR,
     orbRate,
@@ -230,8 +235,8 @@ export class SectorShipsGL {
         const ca1 = Math.cos(a1), sa1 = Math.sin(a1);
         ptr = pushShipWakeScalar(
           buf, ptr,
-          hx + ca0 * orbR, hy + 6.0 + Math.sin(a0 * 2.0 + oIdx) * 3.5, hz + sa0 * orbR,
-          hx + ca1 * orbR, hy + 6.0 + Math.sin(a1 * 2.0 + oIdx) * 3.5, hz + sa1 * orbR,
+          hx + ca0 * orbR, hy + 6.0 + Math.sin(a0 + oIdx) * 2.4, hz + sa0 * orbR,
+          hx + ca1 * orbR, hy + 6.0 + Math.sin(a1 + oIdx) * 2.4, hz + sa1 * orbR,
           -sa0, 0, ca0, -sa1, 0, ca1,
           halfW * (0.28 + t0 * 1.15),
           halfW * (0.28 + t1 * 1.15),
@@ -306,12 +311,12 @@ export class SectorShipsGL {
       const shipScale = baseScale * (isPlayer ? 1.24 : 1.0) * (1.0 + hi * 0.18);
       const shipCol = hexToRgb01(f.color || (isPlayer ? "#7cc8ff" : "#e8b862"));
 
-      buildModelMatrix(
+      buildShipModelMatrix(
         pose.pos,
         shipScale,
-        pose.bank,
         pose.yaw,
-        0.08,
+        pose.pitch ?? 0,
+        pose.bank,
         this._modelMat
       );
       const drew = this.glb.draw(glbUrl, cam.viewProj, this._modelMat, {

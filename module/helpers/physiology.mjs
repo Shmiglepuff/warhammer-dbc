@@ -7,6 +7,7 @@
 import { GENE_SEED_ORGANS, PRIMARIS_GENE_ORGANS, resolveGeneMuts } from "../constants/gene-seed.mjs";
 import { getLegionMin, getChapterGeneSeedMin } from "../constants/legion-geneseed-index.mjs";
 import { resolveActorFrameState } from "../constants/implant-mechanics.mjs";
+import { hasSicarianBattleArmour } from "./mechanicum.mjs";
 
 // Расы, которые по книге «лечатся как Космодесантник».
 const MARINE_HEAL = new Set(["squat", "naga", "replicant", "yigori", "sslyth"]);
@@ -152,6 +153,8 @@ export function effectiveNimble(actor, phys = physiology(actor), opts = null) {
   // Фрейм Максимус (DoomBC Core, стр. 274): даёт Трейт Nimble (10).
   const frameNimble = (opts?.frameState || resolveActorFrameState(actor)).nimbleRating;
   if (frameNimble > 0) base = Math.max(base, frameNimble);
+  // Боевые Латы Сикарийца (Аегиум): даёт Nimble (+10).
+  if (hasSicarianBattleArmour(actor)) base = Math.max(base, 10);
   if (!base) return { value: 0, note: "" };
   let value = Math.max(0, base + (p.astartes ? p.delta.nimble : 0));
   let note = "";

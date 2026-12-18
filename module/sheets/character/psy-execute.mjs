@@ -140,6 +140,7 @@ export async function executePsychotest(sheet, item, opts) {
   const sustainedPowerIds = new Set();
   const sustainedPowerNames = new Set();
   for (const sp of sustainedPowers) {
+    if ((sp.system?.effects?.targetScope || "self") === "enemies") continue;
     if (sp.id) sustainedPowerIds.add(sp.id);
     if (sp.name) sustainedPowerNames.add(String(sp.name).trim().toLowerCase());
     const spEv = evaluatePsyEffects(sp, {

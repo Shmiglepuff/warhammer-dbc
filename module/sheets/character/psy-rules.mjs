@@ -262,7 +262,6 @@ export function isPsyPathAvailable(actor, pathKey, power = null) {
       const famRe = /Псайбер|Psyber|Фамильяр|Familiar/i;
       const flagMinions = actor?.getFlag?.("warhammer-dbc", "minions")
         ?? actor?.flags?.["warhammer-dbc"]?.minions
-        ?? actor?.getFlag?.("warhammer-dbc-automation", "minions")
         ?? actor?.flags?.["warhammer-dbc-automation"]?.minions;
       const sysMinions = Array.isArray(actor?.system?.minions) ? actor.system.minions : [];
       const linked = [...(Array.isArray(flagMinions) ? flagMinions : []), ...sysMinions];

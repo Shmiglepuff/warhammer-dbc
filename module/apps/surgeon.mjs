@@ -280,13 +280,14 @@ export class SurgeonWindow extends HandlebarsApplicationMixin(ApplicationV2) {
       };
     });
 
-    // Каталог для режима «catalog»
+    // Каталог для режима «catalog»: рендерим полный отфильтрованный по системе/категории список,
+    // а текстовый запрос применяем через _applyLiveSearchFilter в activateListeners, чтобы очистка поиска не теряла карточки.
     const catalogView = buildSurgeonCatalogView({
       actorItems: items,
       catalog,
       systemId: this._catSystem,
       category: this._catFilter,
-      query: this._catQuery
+      query: ""
     });
     const catalogItems = catalogView.items.map(it => ({
       ...it,
@@ -745,14 +746,23 @@ export class SurgeonWindow extends HandlebarsApplicationMixin(ApplicationV2) {
     }));
     el.querySelector("[data-custom-create]")?.addEventListener("click", () => this._createCustomImplant({ openSheet: false }));
     el.querySelector("[data-custom-create-open]")?.addEventListener("click", () => this._createCustomImplant({ openSheet: true }));
+
+    if (this._catQuery) this._applyLiveSearchFilter(el, this._catQuery);
   }
 }
 
 export function openSurgeon(actor) {
-  if (!actor) return null;
-  const existing = foundry.applications.instances.get(_surgeonWinId(actor));
+  const target = actor
+    || globalThis.canvas?.tokens?.controlled?.find(t => t?.actor)?.actor
+    || globalThis.game?.user?.character
+    || globalThis.game?.actors?.find?.(a => a.type === "character" && a.hasPlayerOwner);
+  if (!target) {
+    globalThis.ui?.notifications?.warn?.("Выделите токен персонажа, чтобы открыть Хирургеон.");
+    return null;
+  }
+  const existing = foundry.applications.instances.get(_surgeonWinId(target));
   if (existing) { existing.render({ force: true }); existing.bringToFront?.(); return existing; }
-  const app = new SurgeonWindow(actor);
+  const app = new SurgeonWindow(target);
   app.render({ force: true });
   return app;
 }

@@ -645,9 +645,7 @@ export function collectSectorSystemOrbiters(s, { isGM = false } = {}) {
         ? ["dock-void", "bastion-defense", "fortress-naval", "buoy-border", "outpost-asteroid", "citadel-navigator"]
         : bt === "derelict"
           ? ["cruiser-wreck", "dock-void", "buoy-border"]
-          : bt === "gasGiant"
-            ? ["gasgiant-ringed", "world-ice", "world-plague"]
-            : ["world-desert", "world-ice", "world-ocean", "world-penal", "world-agri", "world-tomb", "world-fortress"];
+          : [];
       const alt = altPool.find(cand => !usedModels.has(cand));
       if (alt) modelId = alt;
     }
@@ -698,26 +696,16 @@ export function collectSectorSystemOrbiters(s, { isGM = false } = {}) {
       hive: "hive", forge: "forge", shrine: "shrine", agri: "agri",
       fortress: "fortress", capital: "hive", pirate: "penal", chaos: "plague"
     };
-    const rolePlanetModel = {
-      hive: "world-hive", forge: "world-forge", shrine: "world-shrine", agri: "world-agri",
-      fortress: "world-fortress", capital: "world-hive", pirate: "world-penal", chaos: "world-plague",
-      beacon: "world-ocean", shipyard: "world-forge"
-    };
     const roleStationModel = {
       hive: "dock-void", forge: "dock-void", shrine: "citadel-navigator", agri: "dock-void",
       fortress: "fortress-naval", capital: "fortress-naval", pirate: "outpost-asteroid",
       chaos: "outpost-asteroid", beacon: "citadel-navigator", shipyard: "dock-void"
     };
-    const planetPool = ["world-desert", "world-ice", "world-ocean", "world-penal", "world-tomb", "world-agri"];
     const stationPool = ["dock-void", "bastion-defense", "fortress-naval", "buoy-border", "outpost-asteroid"];
-    const m0 = rolePlanetModel[s?.role] || planetPool[h % planetPool.length];
-    const m1 = (h & 1) ? "gasgiant-ringed" : planetPool.find(c => c !== m0) || "world-ice";
-    const m2 = roleStationModel[s?.role] && roleStationModel[s?.role] !== m0 && roleStationModel[s?.role] !== m1
-      ? roleStationModel[s?.role]
-      : stationPool[(h >> 3) % stationPool.length];
+    const m2 = roleStationModel[s?.role] || stationPool[(h >> 3) % stationPool.length];
     const synDefs = [
-      { bt: "planet", wc: roleMap[s?.role] || "", isMain: true, label: `${s?.name || "Мир"} I`, modelId: m0, desc: "" },
-      { bt: (h & 1) ? "gasGiant" : "planet", wc: "", isMain: false, label: `${s?.name || "Мир"} II`, modelId: m1, desc: (h & 1) ? "кольца" : "" },
+      { bt: "planet", wc: roleMap[s?.role] || "", isMain: true, label: `${s?.name || "Мир"} I`, modelId: null, desc: "" },
+      { bt: (h & 1) ? "gasGiant" : "planet", wc: "", isMain: false, label: `${s?.name || "Мир"} II`, modelId: null, desc: (h & 1) ? "кольца" : "" },
       { bt: "station", wc: "", isMain: false, label: `Аванпост «${s?.name || "Рубеж"}»`, modelId: m2, desc: "орбитальная станция" }
     ];
     for (let k = 0; k < synDefs.length; k++) {

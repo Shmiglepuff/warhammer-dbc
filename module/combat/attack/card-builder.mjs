@@ -165,7 +165,7 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
   // модификации оружия и боеприпасы (targetEvadeMod).
   const atkStanceMod   = isMelee ? (MELEE_STANCES[actor.system.meleeStance || "standard"]?.targetEvadeMod ?? 0) : 0;
   // Чарующее Присутствие (Слаанеш, Книга Хаоса): все враги −10 на Избегания против атак демона.
-  const alluringMod    = ((actor.type === "daemon" && actor.system.allegiance === "slaanesh")
+  const alluringMod    = (((actor.type === "daemon" || actor.type === "demonPrince") && actor.system.allegiance === "slaanesh")
     || actor.items?.some(i => i.type === "trait" && /Alluring Presence|Чарующее Присутствие/i.test(i.name))) ? -10 : 0;
   const critOnlyMod    = test.critSuccess ? -30 : 0;
   const wideBurstMod   = (rofMode === "wideSemi" || rofMode === "wideFull") ? -20 : 0;
@@ -321,7 +321,7 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
       data-distortion="${wp.distortionRating || 0}"
       data-weapon-props="${esc(wProps.map(p => p.key).join(","))}"
       data-tainted="${wp.taintedCorB ? 1 : 0}"
-      data-is-daemon="${actor.type === "daemon" ? 1 : 0}"
+      data-is-daemon="${(actor.type === "daemon" || actor.type === "demonPrince") ? 1 : 0}"
       data-template="${(wp.spray || wProps.some(p => p.key === "blast")) ? 1 : 0}"
       data-subtype="${esc(dmgSubtype)}">
       ${techOpts.stunOnly ? `Оглушение ${i + 1}: <b>${d.total}</b> → ${loc}` : `Применить урон ${i + 1}: <b>${d.total}</b> → ${loc}`}

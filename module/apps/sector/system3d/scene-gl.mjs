@@ -6,7 +6,7 @@ import { D } from "../state-storage.mjs";
 import {
   SYSTEM_ZONE_KIND_INDEX, SYSTEM_ZONE_SHAPE_INDEX, resolveZoneColors
 } from "../../../constants/system-zones.mjs";
-import { buildModelMatrix } from "../glb-mesh-gl.mjs";
+import { buildModelMatrix, buildAxialModelMatrix, buildShipModelMatrix } from "../glb-mesh-gl.mjs";
 import { createSystem3DPrograms } from "./shaders.mjs";
 import { resolveGlbModelUrl } from "./specs.mjs";
 
@@ -35,7 +35,7 @@ export function buildBeltBuffer(layout) {
       const rOff = bl.r + (rr() + rr() - 1) * 24;
       const a0 = rr() * Math.PI * 2;
       const yH = (rr() + rr() - 1) * 12;
-      const spd = (0.055 + rr() * 0.035) * (300 / Math.max(120, bl.r));
+      const spd = (0.008 + rr() * 0.005) * (300 / Math.max(140, bl.r));
       pts.push(rOff, a0, yH, -(0.9 + rr() * 2.0), spd, cx, cz);
     }
   }
@@ -46,7 +46,7 @@ export function buildBeltBuffer(layout) {
       const rOff = outerR + (rr() + rr() - 1) * 42;
       const a0 = rr() * Math.PI * 2;
       const yH = (rr() + rr() - 1) * 16;
-      pts.push(rOff, a0, yH, -(0.65 + rr() * 1.05), 0.032 + rr() * 0.025, 0, 0);
+      pts.push(rOff, a0, yH, -(0.65 + rr() * 1.05), 0.005 + rr() * 0.004, 0, 0);
     }
   }
   // Красная дыра (Гадекс): вылетающие наружу светящиеся искры и тлеющие обломки
@@ -58,7 +58,7 @@ export function buildBeltBuffer(layout) {
       const ang = rEj() * Math.PI * 2;
       const yH = (rEj() + rEj() - 1) * 28;
       const sz = 1.2 + rEj() * 2.2;
-      const spd = 0.045 + rEj() * 0.065;
+      const spd = 0.024 + rEj() * 0.032;
       pts.push(phase, ang, yH, -(100.0 + sz), spd, 0, 0);
     }
   }
@@ -206,6 +206,8 @@ export function renderSystemSceneGL(S3D, {
   gl.depthMask(true);
   gl.clear(gl.DEPTH_BUFFER_BIT);
 
+  const shaderTime = (S3D.time || 0) % 86400;
+
   // 1a. Космический фон в настроении системы + зодиакальная пыль + корона звезды
   const ps = S3D.skyProg;
   gl.useProgram(ps.prog);
@@ -216,7 +218,7 @@ export function renderSystemSceneGL(S3D, {
   gl.uniform3fv(ps.u.uCamUp, S3D.cam.up);
   gl.uniform1f(ps.u.uAspect, vw / vh);
   gl.uniform1f(ps.u.uTanHalfY, S3D.cam.tanHalfY);
-  gl.uniform1f(ps.u.uTime, S3D.time);
+  gl.uniform1f(ps.u.uTime, shaderTime);
   gl.uniform1f(ps.u.uSeed, (hashStr(lay.actorId || "sys") % 997) + 1);
   gl.uniform3fv(ps.u.uBgColor, vis.bgRgb);
   gl.uniform3fv(ps.u.uMoodA, mood.moodA);
@@ -236,7 +238,7 @@ export function renderSystemSceneGL(S3D, {
     gl.useProgram(pb.prog);
     gl.bindVertexArray(S3D.beltVao);
     gl.uniformMatrix4fv(pb.u.uViewProj, false, S3D.cam.viewProj);
-    gl.uniform1f(pb.u.uTime, S3D.time);
+    gl.uniform1f(pb.u.uTime, shaderTime);
     gl.uniform1f(pb.u.uDpr, dpr);
     gl.uniform3fv(pb.u.uCamEye, S3D.cam.eye);
     gl.uniform3fv(pb.u.uStarPos, mainStarPos);
@@ -257,7 +259,7 @@ export function renderSystemSceneGL(S3D, {
     gl.useProgram(pz.prog);
     gl.bindVertexArray(S3D.quadVao);
     gl.uniformMatrix4fv(pz.u.uViewProj, false, S3D.cam.viewProj);
-    gl.uniform1f(pz.u.uTime, S3D.time);
+    gl.uniform1f(pz.u.uTime, shaderTime);
     gl.uniform2f(pz.u.uStarXZ, mainStarPos[0], mainStarPos[2]);
     const DEG = Math.PI / 180;
     for (let zi = 0; zi < sysZones.length; zi++) {
@@ -330,7 +332,7 @@ export function renderSystemSceneGL(S3D, {
     gl.uniformMatrix4fv(pbd.u.uViewProj, false, S3D.cam.viewProj);
     gl.uniform3fv(pbd.u.uCamRight, S3D.cam.right);
     gl.uniform3fv(pbd.u.uCamUp, S3D.cam.up);
-    gl.uniform1f(pbd.u.uTime, S3D.time);
+    gl.uniform1f(pbd.u.uTime, shaderTime);
     gl.uniform3fv(pbd.u.uStarCol, mainStarCol);
     bodyProgBound = true;
   };
@@ -403,50 +405,51 @@ export function renderSystemSceneGL(S3D, {
 
     if (glbUrl) {
       const sd = (sp.seed || 17) * 0.017;
-      let rx = 0.05, ry = S3D.time * 0.22 + sd, rz = 0.0;
       let meshScale = it.r * 1.48 * (1 + hi * 0.08);
       if (customUrl) {
-        if (it.isSphere) {
-          rx = 0.08;
-          ry = S3D.time * 0.14 + sd;
-          rz = 0.04;
-          meshScale = it.r * 1.26 * (1 + hi * 0.08);
+        if (sp.kind === 13) {
+          // 3D-врата Паутины стоят монументально без покачиваний и прилипания к камере
+          meshScale = it.r * 1.54 * (1 + hi * 0.08);
+          buildAxialModelMatrix(it.pos, meshScale, 0, 0, sd, S3D._modelMat);
         } else if (sp.kind === 14) {
-          rx = 0.24 + Math.sin(S3D.time * 0.12 + sd) * 0.10;
-          ry = S3D.time * 0.14 + sd;
-          rz = 0.14 + Math.cos(S3D.time * 0.10 + sd) * 0.08;
+          // Разбитый остов крейсера: фиксированный драматичный крен + сверхмедленный космический дрейф вокруг своей оси
+          const tiltX = 0.16 + ((sp.seed || 7) % 7) * 0.025;
+          const tiltZ = -0.10 + ((sp.seed || 11) % 5) * 0.04;
           meshScale = it.r * 1.52 * (1 + hi * 0.08);
+          buildAxialModelMatrix(it.pos, meshScale, tiltX, tiltZ, S3D.time * 0.022 + sd, S3D._modelMat);
         } else {
-          rx = 0.06;
-          ry = S3D.time * 0.18 + sd;
-          rz = 0.0;
+          // Станции, крепости, верфи, цитадели, буи: строго вертикальная ось (0 прецессии) + величественное медленное вращение
           meshScale = it.r * (it.isMoon ? 1.38 : 1.52) * (1 + hi * 0.08);
+          buildAxialModelMatrix(it.pos, meshScale, 0, 0, S3D.time * 0.032 + sd, S3D._modelMat);
         }
       } else if (sp.kind === 13) {
-        rx = -Math.min(0.62, S3D.cam.pitch * 0.46);
-        ry = S3D.cam.yaw + Math.sin(S3D.time * 0.34 + sd) * 0.24;
-        rz = 0.0;
+        // Процедурная арка врат с биллбордной мембраной: спокойная ориентация без маятникового виляния
+        const rx = -Math.min(0.45, S3D.cam.pitch * 0.34);
+        const ry = S3D.cam.yaw;
         meshScale = it.r * 1.54 * (1 + hi * 0.08);
+        buildModelMatrix(it.pos, meshScale, rx, ry, 0, S3D._modelMat);
       } else if (sp.kind === 14) {
-        rx = 0.26 + Math.sin(S3D.time * 0.14 + sd) * 0.14;
-        ry = S3D.time * 0.15 + sd;
-        rz = 0.16 + Math.cos(S3D.time * 0.11 + sd) * 0.10;
+        const tiltX = 0.18 + ((sp.seed || 7) % 7) * 0.025;
+        const tiltZ = -0.10 + ((sp.seed || 11) % 5) * 0.04;
         meshScale = it.r * 1.48 * (1 + hi * 0.08);
+        buildAxialModelMatrix(it.pos, meshScale, tiltX, tiltZ, S3D.time * 0.022 + sd, S3D._modelMat);
       } else if (sp.kind === 15) {
-        rx = S3D.time * 0.32 + 0.35;
-        ry = S3D.time * 0.46 + sd;
-        rz = S3D.time * 0.18;
+        // Хроно-тессеракт: загадочное неторопливое вращение вместо центрифуги
+        const rx = S3D.time * 0.09 + 0.35;
+        const ry = S3D.time * 0.13 + sd;
+        const rz = S3D.time * 0.05;
         meshScale = it.r * 1.40 * (1 + hi * 0.08);
+        buildModelMatrix(it.pos, meshScale, rx, ry, rz, S3D._modelMat);
       } else if (sp.kind === 16) {
-        rx = 0.22 + Math.sin(S3D.time * 0.09 + sd) * 0.12;
-        ry = S3D.time * 0.13 + sd;
-        rz = 0.12;
         meshScale = it.r * 1.38 * (1 + hi * 0.08);
+        buildAxialModelMatrix(it.pos, meshScale, 0.18, 0.08, S3D.time * 0.025 + sd, S3D._modelMat);
+      } else {
+        meshScale = it.r * 1.48 * (1 + hi * 0.08);
+        buildAxialModelMatrix(it.pos, meshScale, 0, 0, S3D.time * 0.032 + sd, S3D._modelMat);
       }
-      buildModelMatrix(it.pos, meshScale, rx, ry, rz, S3D._modelMat);
       if (S3D.glb.isReady(glbUrl)) {
         if (!glbBatched) {
-          S3D.glb.beginBatch(S3D.cam.viewProj, S3D.cam.eye, S3D.time);
+          S3D.glb.beginBatch(S3D.cam.viewProj, S3D.cam.eye, shaderTime);
           glbBatched = true;
           bodyProgBound = false;
         }
@@ -456,7 +459,7 @@ export function renderSystemSceneGL(S3D, {
           starCol: mainStarCol,
           atmoCol: sp.atmo,
           highlight: hi,
-          time: S3D.time
+          time: shaderTime
         });
         if (customHeroUrl && glbUrl === customLodUrl && !S3D.glb.isReady(customHeroUrl) && !S3D.glb.isFailed?.(customHeroUrl)) {
           S3D.glb.ensureLoaded(customHeroUrl, { priority: false });
@@ -481,9 +484,11 @@ export function renderSystemSceneGL(S3D, {
       const ll = Math.hypot(lx, ly + 0.35, lz) || 1;
       lWorld[0] = lx / ll; lWorld[1] = (ly + 0.35) / ll; lWorld[2] = lz / ll;
       const shipRadius = 12.5 * (sh.f.rel === "player" ? 1.24 : 1.05);
-      buildModelMatrix(sh.shipWorld, shipRadius, 0.06, sh.yaw, sh.bank, S3D._modelMat);
+      const shipPitch = Number.isFinite(sh.pitch) ? sh.pitch : 0;
+      const shipRoll = Number.isFinite(sh.roll) ? sh.roll : (Number.isFinite(sh.bank) ? sh.bank : 0);
+      buildShipModelMatrix(sh.shipWorld, shipRadius, sh.yaw, shipPitch, shipRoll, S3D._modelMat);
       if (!glbBatched) {
-        S3D.glb.beginBatch(S3D.cam.viewProj, S3D.cam.eye, S3D.time);
+        S3D.glb.beginBatch(S3D.cam.viewProj, S3D.cam.eye, shaderTime);
         glbBatched = true;
         bodyProgBound = false;
       }
@@ -493,7 +498,7 @@ export function renderSystemSceneGL(S3D, {
         starCol: mainStarCol,
         atmoCol: sh.colRgb,
         highlight: shipSelId === sh.f.id ? 0.65 : 0.14,
-        time: S3D.time,
+        time: shaderTime,
         linearOutput: false
       });
       if (drewShip) gpuShipIds.add(sh.f.id);

@@ -115,7 +115,7 @@ export async function rollActiveShield(actor, {
   // Чародейский Барьер (Тзинч, Книга Хаоса): не перегружающийся чародейский щит-купол 1–35 (не исключение для Distortion).
   const hasSorcerousBarrier = !skipWarp && !ignoreDome && !(distortionRating > 0)
     && !actor.getFlag?.("warhammer-dbc", "sorcerousBarrierOff")
-    && ((actor.type === "daemon" && actor.system.allegiance === "tzeentch")
+    && (((actor.type === "daemon" || actor.type === "demonPrince") && actor.system.allegiance === "tzeentch")
       || actorItems.some(i => i.type === "trait" && /Sorcerous Barrier|Чародейский Барьер/i.test(i.name)));
   if (hasSorcerousBarrier && (!picked || (picked.effRating ?? 0) < 35)) {
     picked = {
@@ -177,23 +177,38 @@ export async function rollActiveShield(actor, {
 
   // Технологическое силовое поле от Техночудес (Вольтагейст Щит / Капелла — не Варп, без перегрузки по умолчанию).
   const techFF = actor.system?.techForceField || actor.system?.derived?.techForceField;
-  if (!ignoreDome && techFF) {
-    const techNature = techFF.nature === "warp" ? "warp" : "technological";
-    if (!skipWarp || techNature !== "warp") {
-      const tRating = Number(techFF.rating) || 0;
-      const tOverload = Math.max(0, Number(techFF.overloadThreshold) || 0);
-      const tDist = evaluateDistortionShield({
-        name: techFF.label || "Техно-щит",
-        shieldType: techFF.shieldType || "dome",
-        quality: "common",
-        rating: tRating
-      }, distortionRating);
-      if (tDist.exempt && tRating > 0 && (!picked || (picked.effRating ?? 0) < tDist.effectiveRating)) {
-        picked = {
-          item: { name: `${techFF.label || "Техно-щит"} (1–${tRating})`, update: async () => {} },
-          s: { currentRating: tRating, overloadThreshold: tOverload, shieldType: techFF.shieldType || "dome", shieldNature: techNature },
-          p: "", qual: "common", isSynthetic: true, effRating: tDist.effectiveRating, distPenalty: tDist.penalty
-        };
+  if (techFF) {
+    const techShieldType = techFF.shieldType || "dome";
+    const techItem = techFF.sourceId ? _findActorItemById(actor, techFF.sourceId) : null;
+    const techOverloaded = Boolean(techItem && _isOverloadedFlag(techItem));
+    if (!techOverloaded && !(ignoreDome && techShieldType === "dome")) {
+      const techNature = techFF.nature === "warp" ? "warp" : "technological";
+      if (!skipWarp || techNature !== "warp") {
+        const tRating = Number(techFF.rating) || 0;
+        const tOverload = Math.max(0, Number(techFF.overloadThreshold) || 0);
+        const tDist = evaluateDistortionShield({
+          name: techFF.label || "Техно-щит",
+          shieldType: techShieldType,
+          quality: "common",
+          rating: tRating
+        }, distortionRating);
+        if (tDist.exempt && tRating > 0 && (!picked || (picked.effRating ?? 0) < tDist.effectiveRating)) {
+          picked = {
+            item: {
+              name: `${techFF.label || "Техно-щит"} (1–${tRating}${tOverload ? `/${tOverload}` : ""})`,
+              update: async () => {
+                if (techItem && typeof techItem.update === "function") {
+                  await techItem.update({
+                    "flags.warhammer-dbc.shieldOverloaded": true,
+                    "flags.warhammer-dbc.shieldOverloadedAt": Date.now()
+                  });
+                }
+              }
+            },
+            s: { currentRating: tRating, overloadThreshold: tOverload, shieldType: techShieldType, shieldNature: techNature },
+            p: "", qual: "common", isSynthetic: true, effRating: tDist.effectiveRating, distPenalty: tDist.penalty
+          };
+        }
       }
     }
   }

@@ -254,6 +254,12 @@ export class EliteBecomeMixin {
       ? this.actor.system.chosenElites.map(n => String(n || "").trim()).filter(Boolean)
       : [];
     const alreadyChosen = existingChosen.some(n => n.toLowerCase() === String(entry.name || "").trim().toLowerCase());
+    const ASSASSIN_NAMES = new Set(["Виндикар", "Каллидус", "Эверсор", "Кулексус", "Ванус", "Вененум"]);
+    const isTargetAssassin = entry.group === "Официо Ассасинорум" || ASSASSIN_NAMES.has(entry.name);
+    const hasExistingAssassin = existing.some(e => ASSASSIN_NAMES.has(e.name));
+    const assassinConflict = !alreadyOwned && existing.length > 0 && (isTargetAssassin || hasExistingAssassin);
+    const isRiteAscension = /^Инквизитор$/i.test(entry.name) && existing.some(e => /^Дознаватель$/i.test(e.name));
+    const useAddByDefault = existing.length > 0 && !alreadyOwned && !assassinConflict;
     const chosenFullInAdd = chosenLimit > 0 && !alreadyChosen && existingChosen.length >= chosenLimit;
     const initialFreezeDisabled = useAddByDefault && chosenFullInAdd;
     const exoPathDiscount = exoditeIgnoresPathReq(this.actor, entry);
@@ -264,12 +270,6 @@ export class EliteBecomeMixin {
       (!isAelBranch && this.actor.system?.alignment !== "heretic")
       || String(this.actor.system?.patronGod || "").toLowerCase() !== entryPatron.key
     );
-    const ASSASSIN_NAMES = new Set(["Виндикар", "Каллидус", "Эверсор", "Кулексус", "Ванус", "Вененум"]);
-    const isTargetAssassin = entry.group === "Официо Ассасинорум" || ASSASSIN_NAMES.has(entry.name);
-    const hasExistingAssassin = existing.some(e => ASSASSIN_NAMES.has(e.name));
-    const assassinConflict = !alreadyOwned && existing.length > 0 && (isTargetAssassin || hasExistingAssassin);
-    const isRiteAscension = /^Инквизитор$/i.test(entry.name) && existing.some(e => /^Дознаватель$/i.test(e.name));
-    const useAddByDefault = existing.length > 0 && !alreadyOwned && !assassinConflict;
     const initialCost = useAddByDefault ? addCost : replaceCost;
     const addMult = (isRiteAscension || isPitGladiator) ? 1 : eliteMultiplier(addIdx);
     const initialMult = useAddByDefault ? addMult : 1;

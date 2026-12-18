@@ -42,7 +42,9 @@ export const STATIC_TWIN_BY_NAME = Object.freeze({
   "Blade Tines / Когти-Лезвия": "Когти-Лезвия (имплант)",
   "Sonic Shrieker / Звуковой Крикун": "Звуковой Крикун (имплант)",
   "Pteraxii Talons / Когти Птераксии": "Когти Птераксии (имплант)",
-  "Prehensile Dataspike / Цепкий Даташип": "Цепкий Даташип (имплант)"
+  "Prehensile Dataspike / Цепкий Даташип": "Цепкий Даташип (имплант)",
+  "Mnemonic Inload Spike / Мнемонический Загрузочный Шип": "Mnemonic Inload Spike (имплант) / Мнемонический Загрузочный Шип (имплант)",
+  "Metalican Lung / Металиканские Лёгкие": "Metalican Lung Exhale / Активный Выдох Металиканских Лёгких"
 });
 
 function _twinLinkByName(name) {

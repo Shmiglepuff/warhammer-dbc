@@ -40,7 +40,7 @@ export async function _fillModLibrary(packId, library) {
   const pack = game.packs.get(packId);
   if (!pack) { console.warn(`Warhammer DBC | Компендиум '${packId}' не найден.`); return; }
 
-  const pathOf = (d) => [d.folderParent, d.folder].filter(Boolean);
+  const pathOf = (d) => [d.folderParent, d.folder].flat().filter(Boolean);
   const keyFor = (d) => pathOf(d).join("/");
 
   const run = async () => {

@@ -14,8 +14,8 @@ const EXEMPT_FATIGUE_CHARS = new Set(["t", "inf", "cor", "cog", "pf"]);
 
 function _readFlag(doc, scope, key) {
   if (!doc) return undefined;
-  if (typeof doc.getFlag === "function") {
-    try { return doc.getFlag(scope, key); } catch { return undefined; }
+  if (scope !== LEGACY_NS && typeof doc.getFlag === "function") {
+    try { return doc.getFlag(scope, key); } catch { /* fallback to raw flags */ }
   }
   return doc.flags?.[scope]?.[key];
 }
@@ -167,7 +167,7 @@ export function evaluateFatiguePenalty(actor, charKey, opts = {}) {
     types: ["talent"]
   });
   if (hasFeastOfFear) {
-    const sceneNight = globalThis.canvas?.scene?.getFlag?.(NS, "night");
+    const sceneNight = opts.nightFlag ?? globalThis.canvas?.scene?.getFlag?.(NS, "night");
     const terror = opts.nightTerror ?? (sceneNight ? Number(sceneNight.terror) : null);
     const shift = opts.nightShift ?? (sceneNight ? Number(sceneNight.shift) || 0 : 0);
     if (terror != null && Number.isFinite(Number(terror)) && Number(terror) >= 6 + Number(shift)) {
@@ -178,6 +178,14 @@ export function evaluateFatiguePenalty(actor, charKey, opts = {}) {
         reason: "Feast of Fear (Ужас ночи снимает штраф Усталости)"
       };
     }
+  }
+
+  // Sanctus Vigour / Санктус Рвение: штраф Усталости снижается вдвое (−5 вместо −10).
+  const hasSanctusVigour = actorItemsArray(actor).some(
+    i => i?.type === "techPower" && i.system?.sustained && /Sanctus Vigour|Санктус Рвение/i.test(String(i.name || ""))
+  );
+  if (hasSanctusVigour) {
+    return { penalty: -5, immune: false, suppressed: false, reason: "Усталость −5 (Санктус Рвение)" };
   }
 
   return { penalty: -10, immune: false, suppressed: false, reason: "Усталость −10" };

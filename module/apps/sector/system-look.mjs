@@ -178,8 +178,8 @@ export const isStar = b => b.system.bodyType === "star";
 /** Видит ли зритель тело как «неопознанный сигнал». */
 export const masked = (b, isGM) => !isGM && !b.system.scouted && !!b.system.signal;
 
-/** Период обращения ~ r^1.5 (Кеплер), в секундах. */
-export const orbitDur = r => Math.round(150 * Math.pow(Math.max(60, r) / 150, 1.5));
+/** Период обращения ~ r^1.25 (спокойный кеплеровский оррерий), в секундах. */
+export const orbitDur = r => Math.max(180, Math.round(240 * Math.pow(Math.max(80, r || 150) / 150, 1.25)));
 
 /** Отрицательная задержка анимации от абсолютного времени: фаза не сбрасывается при перерисовке. */
 export const phaseDelay = (dur, seed) => -(((Date.now() / 1000) + (seed % 997) / 997 * dur) % dur).toFixed(2);

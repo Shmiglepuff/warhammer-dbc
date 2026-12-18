@@ -4,7 +4,7 @@ import { BOOKS, normalizeBookKey } from "../organize.mjs";
 import {
   CATALOG_WATCH_FILES, WEAPON_SYNC_KEYS, BOOK_FOLDER_NAMES,
   BOOK_ROOT_STRIP_BY_NAME, seedLog,
-  _diffSystemFields, _diffEffects, _withSlug, _matchesWantPath,
+  _diffSystemFields, _diffEffects, _applyEffectsPatch, _withSlug, _matchesWantPath,
   _ensureWeaponFolder, _unlockPack, _batchCreate, _batchUpdate
 } from "./common.mjs";
 
@@ -289,7 +289,7 @@ export function registerActorSeeders() {
             if (!exT) { addTraits.push(wt); continue; }
             const u = { _id: exT.id };
             _diffSystemFields(exT.system, wt.system, VEH_EMB_TRAIT_KEYS, u);
-            if (_diffEffects(exT.system?.effects, wt.system?.effects)) u["system.effects"] = wt.system.effects;
+            _applyEffectsPatch(exT.system?.effects, wt.system?.effects, u, "vehicleTrait");
             if (Object.keys(u).length > 1) updTraits.push(u);
           }
           if (addTraits.length) { await actor.createEmbeddedDocuments("Item", addTraits); changed = true; }
@@ -305,7 +305,7 @@ export function registerActorSeeders() {
               if (!exG) { addGear.push(wg); continue; }
               const u = { _id: exG.id };
               _diffSystemFields(exG.system, wg.system, VEH_EMB_GEAR_KEYS, u);
-              if (_diffEffects(exG.system?.effects, wg.system?.effects)) u["system.effects"] = wg.system.effects;
+              _applyEffectsPatch(exG.system?.effects, wg.system?.effects, u, "vehicleGear");
               if (Object.keys(u).length > 1) updGear.push(u);
             }
             if (addGear.length) { await actor.createEmbeddedDocuments("Item", addGear); changed = true; }

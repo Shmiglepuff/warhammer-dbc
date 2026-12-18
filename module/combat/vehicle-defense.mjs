@@ -10,6 +10,7 @@ const FLICKER_RE = /Мерцающ.*Пол|Flickerfield/i;
 const DOMINO_RE  = /Домино\s+Пол|Domino\s+Field/i;
 const SPECTRAL_RE = /Спектральн.*Пол|Spectral\s+Field/i;
 const NIGHT_RE   = /Ночн.*Щит|Night\s+Shield/i;
+const POLY_RE    = /Полихроматическ.*Камуфляж/i;
 
 /**
  * Собрать эффективные защитные флаги цели-техники из `system.derived`
@@ -55,13 +56,19 @@ function readVehicleDefenseFlags(targetActor) {
       if (it.type === "vehicleTrait") {
         const e = it.system?.effects || {};
         const nm = String(it.name || "");
-        if (e.holoField || HOLO_RE.test(nm) || DOMINO_RE.test(nm)) holoField = true;
+        if (e.holoField || HOLO_RE.test(nm) || DOMINO_RE.test(nm)) {
+          holoField = true;
+          if (TITANIC_RE.test(nm)) sizeModHit = Math.min(sizeModHit, -3);
+        }
         if (e.flickerfield || FLICKER_RE.test(nm)) flickerfield = true;
         if (e.nightShield || NIGHT_RE.test(nm)) nightShield = true;
       } else if (it.type === "vehicleGear" && it.system?.active !== false) {
         const e = it.system?.effects || {};
         const nm = String(it.name || "");
-        if (e.holoField || HOLO_RE.test(nm) || DOMINO_RE.test(nm)) holoField = true;
+        if (e.holoField || HOLO_RE.test(nm) || DOMINO_RE.test(nm)) {
+          holoField = true;
+          if (TITANIC_RE.test(nm)) sizeModHit = Math.min(sizeModHit, -3);
+        }
         if (e.flickerfield || FLICKER_RE.test(nm)) flickerfield = true;
         if (Number(e.rangedHitPenalty) < 0) rangedHitPenalty = Math.min(rangedHitPenalty, Number(e.rangedHitPenalty));
         if (Number(e.sizeModHit) < 0) sizeModHit = Math.min(sizeModHit, Number(e.sizeModHit));
@@ -70,7 +77,10 @@ function readVehicleDefenseFlags(targetActor) {
         else if (SPECTRAL_RE.test(nm)) apVsLaserCover = Math.max(apVsLaserCover, 20);
         for (const gt of (Array.isArray(e.grantTraits) ? e.grantTraits : [])) {
           const gs = String(gt || "");
-          if (HOLO_RE.test(gs) || DOMINO_RE.test(gs)) holoField = true;
+          if (HOLO_RE.test(gs) || DOMINO_RE.test(gs)) {
+            holoField = true;
+            if (TITANIC_RE.test(gs)) sizeModHit = Math.min(sizeModHit, -3);
+          }
           if (FLICKER_RE.test(gs)) flickerfield = true;
           if (NIGHT_RE.test(gs)) nightShield = true;
         }
@@ -79,7 +89,10 @@ function readVehicleDefenseFlags(targetActor) {
     for (const r of rules) {
       const e = r?.effects || {};
       const nm = String(r?.name || "");
-      if (e.holoField || HOLO_RE.test(nm) || DOMINO_RE.test(nm)) holoField = true;
+      if (e.holoField || HOLO_RE.test(nm) || DOMINO_RE.test(nm)) {
+        holoField = true;
+        if (TITANIC_RE.test(nm)) sizeModHit = Math.min(sizeModHit, -3);
+      }
       if (e.flickerfield || FLICKER_RE.test(nm)) flickerfield = true;
       if (Number(e.rangedHitPenalty) < 0) rangedHitPenalty = Math.min(rangedHitPenalty, Number(e.rangedHitPenalty));
       if (Number(e.sizeModHit) < 0) sizeModHit = Math.min(sizeModHit, Number(e.sizeModHit));
@@ -100,8 +113,9 @@ function readVehicleDefenseFlags(targetActor) {
     hasHolo: holoField || flickerfield,
     fieldLabel,
     rangedHitPenalty,
-    sizeModHit,
+    sizeModHit: (sizeModHit < 0) ? sizeModHit : (sourceNames.some(n => TITANIC_RE.test(n)) ? -3 : sizeModHit),
     nightShield,
+    polychromatic: sourceNames.some(n => POLY_RE.test(n)),
     apVsLaserCover,
     isSkimmer: Boolean(der?.skimmer) || chassisType === "skimmer"
   };
@@ -177,9 +191,14 @@ export function vehicleTargetAttackMods(targetActor, {
     notes.push(`Спектральное Поле: укрытие AP ${st.apVsLaserCover} против E(Ls)`);
   }
 
-  // Ночной Щит Друкхари: сдвигаемый шаблон смещается на 1d10 м.
+  // Ночной Щит Друкхари: сдвигаемый шаблон смещается на 1d10 м (сторона по 1d8).
   if (st.nightShield) {
-    notes.push("Ночной Щит: сдвигаемый шаблон смещается на 1d10 м");
+    notes.push("Ночной Щит: сдвигаемый шаблон смещается на 1d10 м (сторона смещения по 1d8)");
+  }
+
+  // Полихроматический Камуфляж (Пустотный Ткач Арлекинов): максимальный итоговый бонус стрельбы +0.
+  if (st.polychromatic && !isMelee) {
+    notes.push("Полихроматический Камуфляж: максимальный бонус стрельбы по технике не превышает +0");
   }
 
   return { hitMods, sizeDelta, blockAim, blockCalledShot, notes };

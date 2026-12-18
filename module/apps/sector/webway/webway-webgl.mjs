@@ -2868,7 +2868,7 @@ export class WebwayHololithWebGL {
   }
 
   render(cam, W, view, state = {}) {
-    if (!this.ok || !this.gl || this.disposed) return false;
+    if (!this.ok || !this.gl || this.disposed || this.gl.isContextLost?.()) return false;
     const gl = this.gl;
     let cssW = state.stageW || 0;
     let cssH = state.stageH || 0;
@@ -3251,6 +3251,7 @@ export class WebwayHololithWebGL {
       if (this._dustVao) gl.deleteVertexArray(this._dustVao);
       if (this._dustVbo) gl.deleteBuffer(this._dustVbo);
       this._disposeBloomFbos(gl);
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
     } catch { /* ignore */ }
     this.gl = null;
     this.ok = false;

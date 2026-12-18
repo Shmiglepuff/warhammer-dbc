@@ -34,7 +34,13 @@ export const ITEM_RENAMES = Object.freeze({
     "heavy psycannon / тяжелая психопушка": "Heavy Psycannon / Тяжёлая Псипушка",
     "gatling psilencer / гатлинг-псиглушитель": "Gatling Psylencer / Псиглушитель Гатлинга",
     "heavy incinerator / тяжёлый испепелитель": "Heavy Incinerator / Тяжёлый Сжигатель",
-    "heavy incinerator / тяжелый испепелитель": "Heavy Incinerator / Тяжёлый Сжигатель"
+    "heavy incinerator / тяжелый испепелитель": "Heavy Incinerator / Тяжёлый Сжигатель",
+    "wraithlord hand / рука призрачного рыцаря": "Wraithknight Hand / Рука Призрачного Рыцаря",
+    "deathshroud cannon / пушка покрова смерти": "Deathshroud Cannon / Пушка Саван Смерти",
+    "twin pulse laser / сдвоенный импульсный лазер": "Twin Phoenix Pulse Laser / Сдвоенный Импульсный Лазер Феникса",
+    "twin doomweaver / сдвоенный ткач рока": "Twin Doomweaver / Сдвоенный Прядильщик Рока",
+    "voidspinner array / матрица пустоткача": "Voidspinner Array / Матрица Пустотного Прядильщика",
+    "\"firestorm\" scatter laser / рассеивающий лазер \"огнешторм\"": "\"Firestorm\" Scatter Laser / Рассеивающий Лазер \"Огненный Шторм\""
   }),
   armor: Object.freeze({
     "nemesis dreadknight / немезис дредноут рыцарь": "Nemesis Dreadknight / Немезис Дреднайт"

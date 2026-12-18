@@ -131,7 +131,7 @@ export function extractLiveInputs(atlasData = null) {
 
   const fleetMap = A?.ships || A?.fleet || {};
   const ships = game.actors
-    .filter(a => a.type === "ship")
+    .filter(a => a.type === "ship" && (isGM || a.visible !== false))
     .map(a => {
       const pos = fleetMap[a.id] || {};
       const s = a.system || {};

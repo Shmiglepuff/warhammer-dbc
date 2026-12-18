@@ -90,7 +90,7 @@ export function layoutSystem(actor, isGM) {
         b: m,
         r: 16 + mi * 14,
         a0: ma !== null ? ma : ((55 + mi * 135 + (hashStr(m.id) % 40)) % 360),
-        dur: 14 + mi * 7
+        dur: 140 + mi * 55
       };
     });
     return rec;

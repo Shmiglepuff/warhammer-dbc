@@ -56,7 +56,7 @@ function _needsUnknownKeyPass(raw, knownFields) {
   return false;
 }
 
-function _preserveUnknownKeys(raw, cleaned, knownFields) {
+function _preserveUnknownKeys(raw, cleaned, knownFields, partial = false) {
   if (!raw || !cleaned || typeof cleaned !== "object") return cleaned;
   const known = knownFields || {};
   const deletedKeys = new Set();
@@ -65,11 +65,17 @@ function _preserveUnknownKeys(raw, cleaned, knownFields) {
       const target = k.slice(2);
       if (target && !_UNSAFE_KEYS.has(target)) {
         deletedKeys.add(target);
-        if (!(target in known) && target in cleaned) delete cleaned[target];
+        if (!(target in known)) {
+          if (target in cleaned) delete cleaned[target];
+          if (partial) cleaned[k] = v;
+        }
       }
     } else if (_isForcedDeletion(v)) {
       deletedKeys.add(k);
-      if (!(k in known) && k in cleaned) delete cleaned[k];
+      if (!(k in known)) {
+        if (partial) cleaned[k] = v;
+        else if (k in cleaned) delete cleaned[k];
+      }
     }
   }
   for (const [k, v] of Object.entries(raw)) {
@@ -260,7 +266,7 @@ class LooseSchemaField extends fields.SchemaField {
     }
     const raw = { ...data };
     const cleaned = super._cleanType(data, options, _state);
-    return _preserveUnknownKeys(raw, cleaned, this.fields);
+    return _preserveUnknownKeys(raw, cleaned, this.fields, Boolean(options?.partial));
   }
 }
 
@@ -307,7 +313,7 @@ class WarhammerSystemModel extends BaseTypeDataModel {
     }
     const raw = { ...source };
     const cleaned = super.cleanData(source, options, _state);
-    return _preserveUnknownKeys(raw, cleaned, known);
+    return _preserveUnknownKeys(raw, cleaned, known, Boolean(options?.partial));
   }
 }
 

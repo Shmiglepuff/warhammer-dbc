@@ -110,8 +110,8 @@ function buildGmTools() {
     { id: "gm:faction",    group: "Улей",      icon: "fa-solid fa-flag",            title: "Создать Фракцию (Паутина Связей)", sub: "Добавить дом, орден или картель на граф и в Протекторат", priority: 76, run: () => import("../relations/dialogs.mjs").then(m => m.openFactionDialog?.()) },
     { id: "gm:cog",        group: "Улей",      icon: "fa-solid fa-terminal",        title: "Менеджер Когитаторов", sub: "Терминалы и трансляция игрокам", priority: 78, run: () => api.openCogitatorManager?.() },
     { id: "gm:craft",      group: "Улей",      icon: "fa-solid fa-flask",           title: "Мастерская Крафта и Биолаборатория", sub: "Проекты, исследования и создание снаряжения", priority: 76, run: () => api.openCraftWorkshop?.() },
-    { id: "gm:surgeon",    group: "Улей",      icon: "fa-solid fa-kit-medical",     title: "Хирургеон / Аугметика", sub: "Операции и имплантация", priority: 74, run: () => api.openSurgeon?.() },
-    { id: "gm:rig",        group: "Подготовка", icon: "fa-solid fa-robot",          title: "Менеджер Ригов", sub: "Настройка ригов и экзоскелетов", priority: 70, run: () => api.openRigManager?.() },
+    { id: "gm:surgeon",    group: "Улей",      icon: "fa-solid fa-kit-medical",     title: "Хирургеон / Аугметика", sub: "Операции и имплантация", priority: 74, run: () => api.openSurgeon?.(globalThis.canvas?.tokens?.controlled?.[0]?.actor || getPartyActors()[0]) },
+    { id: "gm:rig",        group: "Подготовка", icon: "fa-solid fa-robot",          title: "Менеджер Ригов", sub: "Настройка ригов и экзоскелетов", priority: 70, run: () => api.openRigManager?.(globalThis.canvas?.tokens?.controlled?.[0]?.actor || getPartyActors()[0]) },
     { id: "gm:changelog",  group: "Справка",   icon: "fa-solid fa-scroll",          title: "История изменений Warhammer DBC", sub: "Журнал всех релизов и новых механик", priority: 70, run: () => import("../changelog.mjs").then(m => m.openChangelog?.()) },
     { id: "gm:enrichers",  group: "Справка",   icon: "fa-solid fa-code",            title: "Справочник 13 inline-тегов", sub: "[[/check]], [[/damage]], [[/veil]], [[/terror]], [[/hack]], [[/trade]]…", priority: 72, run: () => import("./enrichers.mjs").then(m => m.openEnrichersGuideDialog()) }
   ];
@@ -121,7 +121,7 @@ function buildPlayerTools(actor) {
   const api = globalThis.game?.warhammerDBC || {};
   const list = [];
   if (actor) {
-    list.push({ id: "pl:sheet", group: "Мой персонаж", icon: "fa-solid fa-user-shield", title: `Лист: ${actor.name}`, sub: "Открыть лист персонажа", priority: 105, run: () => actor.sheet?.render?.(true) });
+    list.push({ id: "pl:sheet", group: "Мой персонаж", icon: "fa-solid fa-user-shield", title: `Лист: ${actor.name}`, sub: "Открыть лист персонажа", priority: 105, run: () => actor.sheet?.render?.({ force: true }) });
   }
   list.push(
     { id: "pl:trade",     group: "Окна", icon: "fa-solid fa-scale-balanced", title: "Биржа и Обмен", sub: "Бартер, реквизиция и торговые площадки", priority: 76, run: () => api.openTradeExchange?.() },
@@ -721,7 +721,7 @@ function buildStaticPaletteEntries(isGM) {
         sub: "Журнал кампании",
         keywords: `${j.name} журнал заметки`,
         priority: 35,
-        run: () => j.sheet?.render?.(true)
+        run: () => j.sheet?.render?.({ force: true })
       });
     }
     for (const t of BUILTIN_TABLES_40K) {
@@ -750,7 +750,7 @@ function buildStaticPaletteEntries(isGM) {
         sub: "Открыть запись",
         keywords: `${j.name} журнал`,
         priority: 40,
-        run: () => j.sheet?.render?.(true)
+        run: () => j.sheet?.render?.({ force: true })
       });
     }
   }

@@ -196,18 +196,44 @@ export function generateShellPuzzle({ level = 5, assist = null, seed = null, cus
         6: stealthEnabled
           ? [chain.scan, chain.probe, chain.ps, chain.purge, chain.bypass, chain.shred]
           : [chain.scan, chain.probe, chain.ps, chain.purge, chain.decrypt, chain.bypass],
-        7: [chain.scan, chain.probe, chain.ps, chain.purge, chain.decrypt, chain.bypass, stealthEnabled ? chain.shred : chain.override],
-        8: [chain.scan, chain.probe, chain.ps, chain.purge, chain.decrypt, chain.bypass, chain.spoof, chain.shred],
-        9: [chain.scan, chain.probe, chain.ps, chain.purge, chain.inspect, chain.route, chain.decrypt, chain.bypass, chain.shred],
-        10: [chain.scan, chain.probe, chain.ps, chain.purge, chain.inspect, chain.route, chain.decrypt, chain.override, chain.bypass, chain.spoof, chain.shred, chain.seal].slice(0, 10)
+        7: stealthEnabled
+          ? [chain.scan, chain.probe, chain.ps, chain.purge, chain.decrypt, chain.bypass, chain.shred]
+          : [chain.scan, chain.probe, chain.ps, chain.purge, chain.decrypt, chain.override, chain.bypass],
+        8: stealthEnabled
+          ? [chain.scan, chain.probe, chain.ps, chain.purge, chain.decrypt, chain.bypass, chain.spoof, chain.shred]
+          : [chain.scan, chain.probe, chain.ps, chain.purge, chain.inspect, chain.route, chain.decrypt, chain.bypass],
+        9: stealthEnabled
+          ? [chain.scan, chain.probe, chain.ps, chain.purge, chain.inspect, chain.route, chain.decrypt, chain.bypass, chain.shred]
+          : [chain.scan, chain.probe, chain.ps, chain.purge, chain.inspect, chain.route, chain.decrypt, chain.override, chain.bypass],
+        10: stealthEnabled
+          ? [chain.scan, chain.probe, chain.ps, chain.purge, chain.inspect, chain.route, chain.decrypt, chain.bypass, chain.spoof, chain.shred]
+          : [chain.scan, chain.probe, chain.ps, chain.purge, chain.inspect, chain.route, chain.decrypt, chain.override, chain.bypass]
       };
-      steps = want === 10
-        ? [chain.scan, chain.probe, chain.ps, chain.purge, chain.inspect, chain.route, chain.decrypt, chain.bypass, chain.spoof, chain.shred]
-        : (presetsByLen[want] || presetsByLen[6]);
-      if (want === 10 && stealthEnabled) {
-        steps = [chain.scan, chain.probe, chain.ps, chain.purge, chain.inspect, chain.route, chain.decrypt, chain.bypass, chain.spoof, chain.shred];
+      steps = (presetsByLen[want] || presetsByLen[6]).map(s => ({ ...s }));
+      const hasSpoof = steps.some(s => s.cmd === "spoof");
+      const hasShred = steps.some(s => s.cmd === "shred");
+      const bypassIdx = steps.findIndex(s => s.cmd === "sudo");
+      if (bypassIdx >= 0 && want > 2) {
+        steps[bypassIdx] = {
+          ...steps[bypassIdx],
+          output: (hasSpoof && hasShred)
+            ? [
+              `> ROOT-ОБХОД ВЫПОЛНЕН — ДОСТУП ПОЛУЧЕН!`,
+              `> [!] ВНИМАНИЕ: СИСТЕМА АУДИТА ЗАФИКСИРОВАЛА ВАШ СЛЕД!`,
+              `> ДЛЯ СОКРЫТИЯ ВЗЛОМА ПОДМЕНИТЕ MAC НА ${spoofMac} И УНИЧТОЖЬТЕ ЛОГИ!`
+            ]
+            : hasShred
+              ? [
+                `> ROOT-ОБХОД ВЫПОЛНЕН — ДОСТУП ПОЛУЧЕН!`,
+                `> [!] ВНИМАНИЕ: СИСТЕМА АУДИТА ЗАФИКСИРОВАЛА ВАШ СЛЕД!`,
+                `> УНИЧТОЖЬТЕ ЖУРНАЛ АУДИТА (/var/log/audit) ДЛЯ СОКРЫТИЯ ВЗЛОМА!`
+              ]
+              : [`> ROOT-ОБХОД ВЫПОЛНЕН · ДОСТУП К ЯДРУ ОТКРЫТ!`]
+        };
+      }
+      if (hasShred && steps[steps.length - 1]?.cmd === "shred") {
         steps[steps.length - 1] = {
-          ...chain.shred,
+          ...steps[steps.length - 1],
           output: [`> /var/log/audit СТЁРТ · СЛЕДЫ ВЗЛОМА ПОЛНОСТЬЮ СКРЫТЫ!`]
         };
       }

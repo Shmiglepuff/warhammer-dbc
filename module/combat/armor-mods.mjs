@@ -48,7 +48,7 @@ export function getArmorModEffects(actor, armor, armorModsByHost = null) {
   const fx = {
     apAll: 0, apHead: 0, apBody: 0, apArms: 0, apLegs: 0,
     vs: { energy: 0, impact: 0, rending: 0, blast: 0 },
-    vsSub: { El: 0, Ls: 0, Fl: 0, Cr: 0, Fr: 0, warp: 0 },
+    vsSub: { El: 0, Ls: 0, Fl: 0, Cr: 0, Fr: 0, warp: 0, warpTorso: 0 },
     vsSubWarpTorsoOnly: false,
     apVsWarpWeapon: false,
     visorAP: 0,
@@ -99,9 +99,13 @@ export function getArmorModEffects(actor, armor, armorModsByHost = null) {
     fx.vsSub.Fr += Number(e.apVsFr) || 0;
     const apVsWarp = Number(e.apVsWarp) || 0;
     if (apVsWarp !== 0) {
-      fx.vsSub.warp += apVsWarp;
-      if (mod.system?.modGroup === "torso") warpAnyTorso = true;
-      else warpAnyNonTorso = true;
+      if (mod.system?.modGroup === "torso") {
+        fx.vsSub.warpTorso += apVsWarp;
+        warpAnyTorso = true;
+      } else {
+        fx.vsSub.warp += apVsWarp;
+        warpAnyNonTorso = true;
+      }
     }
 
     if (e.apVsWarpWeapon) fx.apVsWarpWeapon = true;

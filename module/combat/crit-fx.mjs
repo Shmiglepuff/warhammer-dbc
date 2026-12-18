@@ -27,12 +27,14 @@ const CHAR = {
 const DICE = String.raw`(\d+d\d+|\d+)`;
 
 const LETHAL_CRIT_RE = /умира|умереть|убива|погиба|мертв|мёртв|не способна пережить|не удается пережить|уходит жизнь|смерт|труп(?!н)|прекращает сво[её] существование|Голова цели взрывается|разрывает цель в|превращает цель в кровавое|мгновенн/i;
-const LETHAL_EXCLUDE_RE = /рискуя умереть|от умирающего/i;
+const LETHAL_EXCLUDE_RE = /рискуя умереть|от умирающего|не\s+(?:погиба|умира|убива)/i;
 
 /** Единая проверка смертельности текста Критического эффекта (разделяется с damage.mjs). */
 export function isLethalCritEffect(text) {
   const s = String(text || "");
-  return Boolean(s && LETHAL_CRIT_RE.test(s) && !LETHAL_EXCLUDE_RE.test(s));
+  if (!s) return false;
+  const clauses = s.split(/(?<=[.!?])\s+|\n+/);
+  return clauses.some(c => LETHAL_CRIT_RE.test(c) && !LETHAL_EXCLUDE_RE.test(c));
 }
 
 /** Действия одного куска текста (без условий). */

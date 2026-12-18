@@ -111,6 +111,10 @@ html.wh-theme-aeldari {
   --cs-canvas-url:   url("../../assets/rogue-trader/sheet/cs-canvas-bg-aeldari.webp");
   --cs-tab-idle-url:   url("../../assets/rogue-trader/sheet/cs-tab-idle-aeldari.webp");
   --cs-tab-active-url: url("../../assets/rogue-trader/sheet/cs-tab-active-aeldari.webp");
+  --cs-mini-plate-url:    url("../../assets/rogue-trader/sheet/cs-mini-plate-aeldari.webp");
+  --cs-well-slot-url:     url("../../assets/rogue-trader/sheet/cs-well-slot-aeldari.webp");
+  --cs-bar-track-url:     url("../../assets/rogue-trader/sheet/cs-bar-track-aeldari.webp");
+  --cs-sec-bar-url:       url("../../assets/rogue-trader/sheet/cs-sec-bar-aeldari.webp");
   --cs-p-top:    11.8%;
   --cs-p-right:  21.3%;
   --cs-p-bottom: 13.2%;
@@ -155,6 +159,12 @@ html.wh-theme-drukhari {
   --cs-panel-url:    url("../../assets/rogue-trader/sheet/cs-panel-drukhari.webp");
   --cs-stat-url:     url("../../assets/rogue-trader/sheet/cs-stat-drukhari.webp");
   --cs-canvas-url:   url("../../assets/rogue-trader/sheet/cs-canvas-bg-drukhari.webp");
+  --cs-tab-idle-url:      url("../../assets/rogue-trader/sheet/cs-tab-idle-drukhari.webp");
+  --cs-tab-active-url:    url("../../assets/rogue-trader/sheet/cs-tab-active-drukhari.webp");
+  --cs-mini-plate-url:    url("../../assets/rogue-trader/sheet/cs-mini-plate-drukhari.webp");
+  --cs-well-slot-url:     url("../../assets/rogue-trader/sheet/cs-well-slot-drukhari.webp");
+  --cs-bar-track-url:     url("../../assets/rogue-trader/sheet/cs-bar-track-drukhari.webp");
+  --cs-sec-bar-url:       url("../../assets/rogue-trader/sheet/cs-sec-bar-drukhari.webp");
   --cs-p-top:    18.1%;
   --cs-p-right:  24.7%;
   --cs-p-bottom: 12.0%;
@@ -175,8 +185,8 @@ html.wh-theme-drukhari {
   --cs-ink-hi:    #f0f4fa;
   --cs-ink:       #d2dbe8;
   --cs-muted:     #938fb2;
-  --cs-tab-flt:     saturate(0.45) hue-rotate(228deg) brightness(0.92) contrast(1.12);
-  --cs-tab-act-flt: saturate(0.95) hue-rotate(72deg) brightness(1.04) contrast(1.12);
+  --cs-tab-flt:     brightness(1);
+  --cs-tab-act-flt: brightness(1);
   --cs-sec-flt:     none;
   --cs-scan-flt:    hue-rotate(-26deg) saturate(1.18) brightness(1.04) contrast(1.10);
   --cs-f-title:   "WH Alegreya SC", "WH Spectral SC", Georgia, serif;
@@ -201,6 +211,10 @@ html.wh-theme-haemonculi {
   --cs-canvas-url:   url("../../assets/rogue-trader/sheet/cs-canvas-bg-haemonculi.webp");
   --cs-tab-idle-url:   url("../../assets/rogue-trader/sheet/cs-tab-idle-haemonculi.webp");
   --cs-tab-active-url: url("../../assets/rogue-trader/sheet/cs-tab-active-haemonculi.webp");
+  --cs-mini-plate-url:    url("../../assets/rogue-trader/sheet/cs-mini-plate-haemonculi.webp");
+  --cs-well-slot-url:     url("../../assets/rogue-trader/sheet/cs-well-slot-haemonculi.webp");
+  --cs-bar-track-url:     url("../../assets/rogue-trader/sheet/cs-bar-track-haemonculi.webp");
+  --cs-sec-bar-url:       url("../../assets/rogue-trader/sheet/cs-sec-bar-haemonculi.webp");
   --cs-p-top:    20.3%;
   --cs-p-right:  21.5%;
   --cs-p-bottom: 12.2%;
@@ -1356,11 +1370,14 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-cha
   text-shadow: 0 2px 6px #000000, 0 0 12px rgba(255, 76, 66, 0.72) !important;
 }
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-name {
-  min-height: 2em !important;
-  padding: 0 3px !important;
-  overflow-wrap: anywhere;
+  min-height: 2.1em !important;
+  padding: 0 2px !important;
+  overflow-wrap: normal;
+  word-break: keep-all;
+  hyphens: none;
   font-family: var(--cs-f-ui) !important;
-  font-size: calc(10px + var(--wfz, 0px)) !important;
+  font-size: calc(8.8px + var(--wfz, 0px)) !important;
+  letter-spacing: -0.02em;
   font-weight: 500 !important;
   line-height: 1.08 !important;
   color: var(--cs-muted) !important;

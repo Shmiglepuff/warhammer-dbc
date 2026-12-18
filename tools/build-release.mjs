@@ -46,15 +46,15 @@ const EPHEMERAL_PACK_FILES = new Set(["LOCK", "LOG", "LOG.old"]);
 
 /** Вторичные CSS-бандлы, лениво подгружаемые через module/helpers/lazy-css.mjs. */
 export const LAZY_CSS_BUNDLES = {
-  sector: ["cog/cog-sector.css", "cog/cog-starsys.css", "ui/systems-overview.css", "sector-polish.css", "cog/cog-sector-reliquary.css", "cog/cog-webway.css"],
-  ship: ["sheets/ship-sheet.css", "cog/cog-ship.css", "ui/ship-forge.css", "cog/cog-ship-reliquary.css"],
+  sector: ["ui/systems-overview.css", "cog/cog-sector.css", "cog/cog-starsys.css", "sector-polish.css", "cog/cog-sector-reliquary.css", "cog/cog-webway.css"],
+  ship: ["sheets/ship-sheet.css", "ui/ship-forge.css", "cog/cog-ship.css", "cog/cog-ship-reliquary.css"],
   craft: ["ui/craft-workshop.css", "cog/cog-craft.css", "cog/cog-craft-reliquary.css"],
   cogitator: ["ui/cogitator.css", "cog/cog-cogitator.css", "cog/cog-cogitator-reliquary.css"],
   hacking: ["ui/hack-minigames.css"],
   surgeon: ["ui/surgeon.css", "cog/cog-surgeon.css", "cog/cog-surgeon-reliquary.css"],
   relations: ["cog/cog-relations.css"],
   vehicle: ["sheets/vehicle-sheet.css", "cog/cog-vehicle.css"],
-  veil: ["ui/veil.css", "ui/veil-defile.css", "cog/cog-veil.css", "ui/tarot.css"],
+  veil: ["ui/tarot.css", "ui/veil.css", "ui/veil-defile.css", "cog/cog-veil.css"],
   "gm-console": ["ui/gm-console.css"],
   trade: ["cog/cog-trade.css"],
   bestiary: ["ui/bestiary.css"],

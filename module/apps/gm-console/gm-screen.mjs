@@ -289,13 +289,9 @@ export class GmScreen extends BaseApp {
       typeLabel: { Actor: "Актёр", Scene: "Сцена", JournalEntry: "Журнал", Item: "Предмет" }[p.type] || p.type || ""
     }));
 
-    const q = needTables ? normName(this.tableFilter) : "";
-    const builtinTables = needTables
-      ? BUILTIN_TABLES_40K.filter(t => !q || normName(t.label).includes(q) || normName(t.hint).includes(q))
-      : [];
+    const builtinTables = needTables ? BUILTIN_TABLES_40K : [];
     const worldTables = needTables
       ? [...(globalThis.game?.tables ?? [])]
-          .filter(t => !q || normName(t.name).includes(q))
           .sort((a, b) => compareRu(a.name, b.name))
           .map(t => ({ uuid: t.uuid, name: t.name }))
       : [];
@@ -449,14 +445,18 @@ export class GmScreen extends BaseApp {
     on(el.querySelector("input[name='gmcTableWhisper']"), "change", (ev) => {
       this.tableWhisper = Boolean(ev.currentTarget.checked);
     });
-    on(el.querySelector("input[name='gmcTableFind']"), "input", (ev) => {
-      this.tableFilter = ev.currentTarget.value;
+    const applyTableFilter = () => {
       const q = normName(this.tableFilter);
       for (const btn of el.querySelectorAll(".gmc-tbl-btn")) {
         const txt = normName(btn.textContent);
         btn.hidden = Boolean(q && !txt.includes(q));
       }
+    };
+    on(el.querySelector("input[name='gmcTableFind']"), "input", (ev) => {
+      this.tableFilter = ev.currentTarget.value;
+      applyTableFilter();
     });
+    if (this.tableFilter) applyTableFilter();
     on(el.querySelector("textarea[name='gmcWorldNotes']"), "input", (ev) => {
       const val = ev.currentTarget.value;
       clearTimeout(this.#worldNoteTimer);

@@ -202,15 +202,19 @@ export function attachFateContextMenu(message, html) {
     header.textContent = `${ft.plural}${actor ? ` — ${actor.name}` : ""}`;
     menu.appendChild(header);
 
+    const isAttackCard = Boolean(message.flags?.["warhammer-dbc"]?.attack);
+    const hasDiceRoll  = Boolean(rolls[0]?.dice?.length || (rolls[0]?.formula && /\d*d\d+/i.test(String(rolls[0].formula))));
+    const canReroll    = canSpend && (isAttackCard || hasDiceRoll);
+    const rerollTip    = !canSpend ? disabledTip : (!canReroll ? "В карточке нет броска кубиков для переброса" : "");
+
     // Кнопка: Потратить судьбу — переброс
     const btnReroll = _makeFateMenuItem(
       `Переброс (${ft.word}: ${fateVal})`,
-      canSpend,
-      !canSpend ? disabledTip : ""
+      canReroll,
+      rerollTip
     );
     menu.appendChild(btnReroll);
 
-    const isAttackCard = Boolean(message.flags?.["warhammer-dbc"]?.attack);
     const canAddBonus  = canSpend && (isAttackCard || _isD100Roll(rolls[0]));
     const bonusTip     = !canSpend ? disabledTip : (!canAddBonus ? "Доступно только для бросков d100" : "");
 
@@ -254,7 +258,7 @@ export function attachFateContextMenu(message, html) {
       ev2.stopPropagation();
       closeMenu();
 
-      if (!canSpend) return;
+      if (!canReroll) return;
       if (!actor?.isOwner) {
         return ui.notifications.warn("⚠️ Нет прав на трату Очков Судьбы этого персонажа.");
       }
@@ -266,7 +270,7 @@ export function attachFateContextMenu(message, html) {
       }
       const atkItem  = atk ? atkActor?.items?.get(atk.itemId) : null;
       const roll = rolls[0];
-      if (!atkItem && !roll) return;
+      if (!atkItem && !hasDiceRoll) return;
 
       // Тратим очко судьбы только после проверки наличия броска/предмета атаки
       const curFate = Number(actor.system?.fate?.value ?? fateVal);

@@ -86,6 +86,9 @@ export function evaluatePsykerPass2(ctx) {
   let techForceFieldRating = 0;
   let techForceFieldLabel = "";
   let techForceFieldNature = "technological";
+  let techForceFieldType = "dome";
+  let techForceFieldOverload = 0;
+  let techForceFieldSourceId = "";
   const techSpecialTags = new Set();
 
   for (const tItem of sustainedTechPowers) {
@@ -103,10 +106,14 @@ export function evaluatePsykerPass2(ctx) {
     if (tevFinal.fearRating > techFearRating) techFearRating = tevFinal.fearRating;
     if (tevFinal.sizeMod) techSizeMod += tevFinal.sizeMod;
     if (tevFinal.extraReactions > 0) techExtraReactions += tevFinal.extraReactions;
-    if (tevFinal.forceFieldRating > techForceFieldRating) {
+    const isShieldOverloaded = Boolean(tItem.flags?.["warhammer-dbc"]?.shieldOverloaded);
+    if (!isShieldOverloaded && tevFinal.forceFieldRating > techForceFieldRating) {
       techForceFieldRating = tevFinal.forceFieldRating;
       techForceFieldLabel = tItem.name || "Техно-щит";
       techForceFieldNature = tevFinal.shieldNature || "technological";
+      techForceFieldType = tevFinal.shieldType || "dome";
+      techForceFieldOverload = Math.max(0, Number(tevFinal.overloadThreshold) || 0);
+      techForceFieldSourceId = tItem.id || tItem._id || "";
     }
     for (const tag of (tevFinal.specialTags || [])) techSpecialTags.add(tag);
   }
@@ -148,7 +155,14 @@ export function evaluatePsykerPass2(ctx) {
   system.techFlyerRating = techFlyerRating;
   system.techExtraReactions = techExtraReactions;
   const techFF = techForceFieldRating > 0
-    ? { rating: techForceFieldRating, label: techForceFieldLabel || "Техно-щит", nature: techForceFieldNature || "technological" }
+    ? {
+        rating: techForceFieldRating,
+        label: techForceFieldLabel || "Техно-щит",
+        nature: techForceFieldNature || "technological",
+        shieldType: techForceFieldType || "dome",
+        overloadThreshold: techForceFieldOverload || 0,
+        sourceId: techForceFieldSourceId || ""
+      }
     : null;
   system.techForceField = techFF;
   system.derived.techForceField = techFF;

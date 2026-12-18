@@ -158,12 +158,18 @@ export function mountDialsGame(stage, puzzle, api) {
 
     stage.querySelector("[data-dl-lock]")?.addEventListener("click", attemptLock);
     stage.querySelectorAll("[data-dl-up]").forEach(b => b.addEventListener("click", () => {
-      activeIdx = Number(b.dataset.dlUp);
+      const nextIdx = Number(b.dataset.dlUp);
+      const changed = nextIdx !== activeIdx;
+      activeIdx = nextIdx;
       nudge(activeIdx, -1);
+      if (changed) renderStatic();
     }));
     stage.querySelectorAll("[data-dl-dn]").forEach(b => b.addEventListener("click", () => {
-      activeIdx = Number(b.dataset.dlDn);
+      const nextIdx = Number(b.dataset.dlDn);
+      const changed = nextIdx !== activeIdx;
+      activeIdx = nextIdx;
       nudge(activeIdx, 1);
+      if (changed) renderStatic();
     }));
     stage.querySelectorAll("[data-dl-win]").forEach(w => {
       const idx = Number(w.dataset.dlWin);
@@ -175,8 +181,10 @@ export function mountDialsGame(stage, puzzle, api) {
       w.addEventListener("wheel", (ev) => {
         if (!isManual || locked[idx]) return;
         ev.preventDefault();
+        const changed = idx !== activeIdx;
         activeIdx = idx;
         nudge(idx, ev.deltaY > 0 ? 1 : -1);
+        if (changed) renderStatic();
       }, { passive: false });
     });
 

@@ -184,7 +184,8 @@ export function degradeStasisVault(state) {
   let lost = 0;
   const kept = [];
   for (const b of next.vault) {
-    const idx = PURITY_ORDER.indexOf(b.purity || "stable");
+    const rawIdx = PURITY_ORDER.indexOf(b.purity || "stable");
+    const idx = rawIdx >= 0 ? rawIdx : 0;
     if (idx < PURITY_ORDER.length - 1) {
       b.purity = PURITY_ORDER[idx + 1];
       degraded += Number(b.qty) || 1;

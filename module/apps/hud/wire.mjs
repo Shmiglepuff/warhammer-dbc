@@ -169,15 +169,19 @@ export function wire(el, actor) {
       const w = actor.items.get(id);
       if (w && !w.system?.equipped) await w.update({ "system.equipped": true });
     }
-    const upd = {};
+    let nextMain = ids.mainId || "";
+    let nextOff  = ids.offId || "";
     if (hand === "main") {
-      upd["flags." + SYSTEM + ".hudMainHand"] = (ids.mainId === id) ? "" : id;
-      if (ids.offId === id) upd["flags." + SYSTEM + ".hudOffHand"] = "";
+      nextMain = (ids.mainId === id) ? "" : id;
+      if (nextOff === id) nextOff = "";
     } else {
-      upd["flags." + SYSTEM + ".hudOffHand"] = (ids.offId === id) ? "" : id;
-      if (ids.mainId === id) upd["flags." + SYSTEM + ".hudMainHand"] = "";
+      nextOff = (ids.offId === id) ? "" : id;
+      if (nextMain === id) nextMain = "";
     }
-    await actor.update(upd);
+    await actor.update({
+      ["flags." + SYSTEM + ".hudMainHand"]: nextMain,
+      ["flags." + SYSTEM + ".hudOffHand"]: nextOff
+    });
   };
   el.querySelectorAll("[data-weapon]").forEach(b => {
     b.addEventListener("click", (ev) => {

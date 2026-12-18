@@ -153,6 +153,7 @@ export function computeStandaloneAeAblative(actor) {
 /** Заполнить чистые нулевые поля system.wda / frenzy при отсутствии AE и Ярости (без 3× captureDerivedSnapshot). */
 export function resetCleanDerivedWda(system) {
   system.wda ??= {};
+  system.aeUnnaturalBonus = {};
   Object.assign(system.wda, {
     aeCharDeltas: {}, aeInit: 0, aeAblative: 0, aeFlyer: 0, hasAeFlyer: false,
     aeReactions: 0,

@@ -6,13 +6,38 @@
 import { IMPROVEMENT_BONUS } from "../../../constants/characteristics.mjs";
 import { intoxEffects } from "../../../constants/intoxication.mjs";
 import { vitalCharMods } from "../../../constants/vitals.mjs";
+import {
+  getCyberneticaCortex,
+  hasHydraulicClaw,
+  hasDominusSecutorOrArchmagosFrame
+} from "../../../helpers/mechanicum.mjs";
 
 export function computeCharacteristics(ctx) {
   const {
-    system, actorType, chars, drugCharMods,
+    actor, system, actorType, chars, drugCharMods,
     traitCharBonus, traitCharValueBonus,
-    pathPassives, armorCharBonus, armorUnS, armorStripUnnaturalAg
+    pathPassives, armorCharBonus, armorUnS, armorStripUnnaturalAg,
+    frameState, traitSizeCategory = null, traitSizeMod = 0, traitSizeMin = null, armorSize = null
   } = ctx;
+
+  // Кибернетическая Кора / Гидравлическая Клешня: −10 A при Размере ≤ 0 без Фрейма Доминуса/Секутора/Архимагоса.
+  // Применяется в Stage 4 (ДО armorMaxAg, расчёта ag.bonus с Unnatural A, навыков, движения и инициативы).
+  let mechAgPen = 0;
+  if (actorType === "character" && actor) {
+    const baseFieldSize = Number(system.size) || 0;
+    let baseSize = baseFieldSize;
+    if (traitSizeCategory !== null) {
+      if (baseFieldSize === 0) baseSize = traitSizeCategory;
+      else if ((baseFieldSize > 0 && traitSizeCategory > 0) || (baseFieldSize < 0 && traitSizeCategory < 0)) {
+        baseSize = baseFieldSize > 0 ? Math.max(baseFieldSize, traitSizeCategory) : Math.min(baseFieldSize, traitSizeCategory);
+      } else baseSize = baseFieldSize + traitSizeCategory;
+    }
+    const effSize = Math.max(baseSize + traitSizeMod, armorSize ?? -99, traitSizeMin ?? -99) + (frameState?.sizeNonSpdMod || 0);
+    if (effSize <= 0 && !hasDominusSecutorOrArchmagosFrame(actor)) {
+      if (getCyberneticaCortex(actor)) mechAgPen -= 10;
+      if (hasHydraulicClaw(actor)) mechAgPen -= 10;
+    }
+  }
 
   const charDamage = system.charDamage || {};
   const vitalMods = actorType === "character" ? vitalCharMods(system.vitals) : {};
@@ -22,7 +47,7 @@ export function computeCharacteristics(ctx) {
     const impBonus = IMPROVEMENT_BONUS[char.improvement] || 0;
     const drugMod  = drugCharMods[key] || 0;
     const armorMod = armorCharBonus[key] || 0;
-    const valueMod = traitCharValueBonus[key] || 0;
+    const valueMod = (traitCharValueBonus[key] || 0) + (key === "ag" ? mechAgPen : 0);
     const dmgMod   = charDamage[key] || 0;
     const vitalMod = vitalMods[key] || 0;
     char.drugMod    = drugMod;
@@ -49,7 +74,7 @@ export function computeCharacteristics(ctx) {
     const impBonus = IMPROVEMENT_BONUS[char.improvement] || 0;
     const drugMod  = drugCharMods[key] || 0;
     const armorMod = armorCharBonus[key] || 0;
-    const valueMod = traitCharValueBonus[key] || 0;
+    const valueMod = (traitCharValueBonus[key] || 0) + (key === "ag" ? mechAgPen : 0);
     const dmgMod   = charDamage[key] || 0;
     const vitalMod = vitalMods[key] || 0;
     const traitMod = (key === "s" && armorUnS > 0)

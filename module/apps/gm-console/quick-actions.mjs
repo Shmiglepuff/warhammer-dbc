@@ -412,17 +412,24 @@ registerGMHandler("recordPromptCheck", async ({ promptMessageId, rollMessageId, 
     if (nextState.closed) return { ok: false };
     const actor = resolveActor(actorUuid);
     if (!actor || !userOwnsAny(userId, actor)) return { ok: false };
+    const usedIds = Array.isArray(nextState.usedMsgIds) ? nextState.usedMsgIds : [];
+    if (!rollMessageId || usedIds.includes(rollMessageId)) {
+      notifyUser(userId, "Этот бросок уже засчитан.", "warn");
+      return { ok: false };
+    }
     // Ждём репликацию реального ChatMessage броска
     const rollMsg = await findRecentMessage(m => m.id === rollMessageId, { tries: 8, delayMs: 120 });
-    const verified = verifyCheckMessage(rollMsg, caller, nextState);
+    const verified = verifyCheckMessage(rollMsg, caller, nextState, { expectedActor: actor });
     if (!verified?.ok) {
       notifyUser(userId, "Не удалось верифицировать бросок проверки.", "warn");
       return { ok: false };
     }
+    nextState.usedMsgIds = [...usedIds, rollMsg.id];
     if (!nextState.targets.some(t => t.uuid === actor.uuid)) {
       nextState.targets.push({ uuid: actor.uuid, name: actor.name });
     }
     nextState.results[actor.uuid] = {
+      msgId: rollMsg.id,
       rollVal: verified.rollVal,
       threshold: verified.threshold,
       success: verified.success,

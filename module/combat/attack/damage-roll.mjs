@@ -138,7 +138,7 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
 
   // Кровь Богу Крови (Кхорн, Книга Хаоса): +2 к рукопашному урону за каждое убийство (до +8).
   const hasBftbg = isMelee && (
-    (actor.type === "daemon" && actor.system.allegiance === "khorne")
+    ((actor.type === "daemon" || actor.type === "demonPrince") && actor.system.allegiance === "khorne")
     || actor.items?.some(i => i.type === "trait" && /Blood for the Blood God|Кровь Богу Крови/i.test(i.name))
   );
   const bftbgBonus = hasBftbg

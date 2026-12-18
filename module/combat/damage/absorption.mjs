@@ -131,10 +131,12 @@ export function calculateDamageAbsorption(actor, damageData = {}, { rearAttack =
         armorNotes.push(`Щит Души: +${ssPR} к поглощению Варп-оружия`);
       }
     }
-    const warpExtraAP = (absorption.vsSub && Number(absorption.vsSub.warp) > 0
-      && (!absorption.vsSubWarpTorsoOnly || armorKey === "body"))
-      ? Number(absorption.vsSub.warp)
-      : 0;
+    const warpAllAP = Number(absorption.vsSub?.warp) || 0;
+    const warpTorsoAP = Number(absorption.vsSub?.warpTorso) || 0;
+    const legacyTorsoOnly = Boolean(absorption.vsSubWarpTorsoOnly && warpTorsoAP === 0);
+    const warpExtraAP = (legacyTorsoOnly ? (armorKey === "body" ? warpAllAP : 0) : warpAllAP)
+      + (armorKey === "body" ? warpTorsoAP : 0);
+    const warpNoteTorsoOnly = (legacyTorsoOnly && warpAllAP > 0) || (warpTorsoAP > 0 && warpAllAP === 0);
     if (absorption.apVsWarpWeapon || warpExtraAP > 0) {
       let wAp = 0;
       if (absorption.apVsWarpWeapon && !damageData.ignoreArmor) {
@@ -158,7 +160,7 @@ export function calculateDamageAbsorption(actor, damageData = {}, { rearAttack =
         armorNotes.push(`Защита от Варп-оружия: AP ${armorAP}${effectivePenetration ? ` − Pen ${effectivePenetration} = ${effArmorAP}` : ""}`);
       }
       if (warpExtraAP > 0) {
-        armorNotes.push(`Руническая защита от Варп-оружия: +${warpExtraAP} AP${absorption.vsSubWarpTorsoOnly ? " (Торс)" : ""}`);
+        armorNotes.push(`Руническая защита от Варп-оружия: +${warpExtraAP} AP${warpNoteTorsoOnly ? " (Торс)" : ""}`);
       }
     }
   } else {

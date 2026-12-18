@@ -4,7 +4,7 @@
 // тенью планеты на кольцах, Френель-атмосферой и трещинами расколотых миров).
 
 import { hashStr } from "./geometry.mjs";
-import { GlbMeshRenderer, buildModelMatrix } from "./glb-mesh-gl.mjs";
+import { GlbMeshRenderer, buildAxialModelMatrix } from "./glb-mesh-gl.mjs";
 import { resolveStarAppearance } from "../../constants/star-appearance.mjs";
 
 const FULLSCREEN_VS = `#version 300 es
@@ -301,7 +301,7 @@ void main() {
     vec3 hitP = ro + rd * tSphere;
     vec3 N = normalize(hitP);
     vec3 V = -rd;
-    vec3 P = rotY(rotX(N, uTilt), uSpin + uTime * 0.14);
+    vec3 P = rotY(rotX(N, uTilt), uSpin + uTime * 0.065);
     float ndl = dot(N, lightDir);
     float diff = smoothstep(-0.14, 0.92, ndl);
     float night = 1.0 - smoothstep(-0.22, 0.16, ndl);
@@ -380,12 +380,15 @@ void main() {
         emissive = vec3(1.0, 0.44, 0.14) * vents * (night * 1.15 + 0.28);
         cloudAmt = 0.15;
       } else if (uKind == 3) {
-        // Ледяной мир (Фенрис / Валхалла): ледники, трещины, хрустальный блик
-        float ice = smoothstep(0.30, 0.74, f0);
-        surf = mix(uColA * 0.82, uColB * 1.18, ice);
-        surf = mix(surf, uAtmoCol * 0.7, smoothstep(0.55, 0.85, ridge) * 0.35);
-        specMask = 0.35;
-        cloudAmt = 0.26;
+        // Ледяной мир (Фенрис / Валхалла / Нокс): ледниковые плато, глубокие сапфировые разломы, снежные шапки и кристальный блик
+        float iceSheet = smoothstep(0.28, 0.76, f0 * 0.72 + fDetail * 0.28);
+        float crevasse = pow(max(1e-4, clamp(ridged3(P * 7.8 + seedVec * 1.1), 0.0, 1.0)), 3.2);
+        float frostCap = smoothstep(0.58, 0.88, abs(P.y) + (f0 - 0.5) * 0.24);
+        surf = mix(uColA * 0.76, uColB * 1.12, iceSheet);
+        surf = mix(surf, uColA * 0.42 + uAtmoCol * 0.22, crevasse * 0.56);
+        surf = mix(surf, vec3(0.90, 0.95, 1.0), frostCap * 0.45);
+        specMask = mix(0.42, 0.18, frostCap);
+        cloudAmt = 0.24;
       } else if (uKind == 4) {
         // Вулканический / Мир смерти: базальтовая кора + пылающие реки лавы
         float crust = smoothstep(0.32, 0.70, f0);
@@ -408,16 +411,20 @@ void main() {
         bDiff = diff;
         cloudAmt = 0.0;
       } else if (uKind == 7 || uKind == 0) {
-        // Обитаемый / Агримир / Океанический мир: океаны + живые континенты + полярные шапки + облака
+        // Обитаемый / Агримир / Океанический мир: глубокие океаны, бирюзовые отмели, континенты с горами, полярные шапки и облака
         float seaLevel = (uKind == 7) ? 0.62 : 0.47;
-        float land = smoothstep(seaLevel - 0.03, seaLevel + 0.05, f0 * 0.75 + fDetail * 0.25);
-        vec3 ocean = mix(uColA * 0.65, uColA * 1.15, fDetail);
-        vec3 cont = mix(uColB * 0.78, uColB * 1.18, ridge);
+        float elev = f0 * 0.75 + fDetail * 0.25;
+        float land = smoothstep(seaLevel - 0.03, seaLevel + 0.05, elev);
+        float shallow = smoothstep(seaLevel - 0.10, seaLevel, elev) * (1.0 - land);
+        vec3 ocean = mix(uColA * 0.62, uColA * 1.12, fDetail) + vec3(0.04, 0.16, 0.20) * shallow;
+        vec3 cont = mix(uColB * 0.76, uColB * 1.18, ridge);
+        float peaks = smoothstep(0.68, 0.92, ridge) * land;
+        cont = mix(cont, vec3(0.76, 0.74, 0.72), peaks * 0.38);
         float polar = smoothstep(0.74, 0.90, abs(P.y) + (f0 - 0.5) * 0.14);
         surf = mix(ocean, cont, land);
-        surf = mix(surf, vec3(0.88, 0.92, 0.96), polar * 0.82);
-        specMask = mix(0.42, 0.05, land);
-        cloudAmt = 0.42;
+        surf = mix(surf, vec3(0.90, 0.94, 0.98), polar * 0.84);
+        specMask = mix(0.46, 0.05, land);
+        cloudAmt = 0.40;
       } else if (uKind == 8) {
         // Мир-крепость / Святыня: мраморные бастионы + тонкие золотые огни цитаделей
         float rock = smoothstep(0.28, 0.74, f0 * 0.65 + ridge * 0.35);
@@ -441,10 +448,12 @@ void main() {
 
       vec3 lit = surf * (0.045 + bDiff * 1.06) + vec3(1.0, 0.96, 0.90) * spec * specMask * diff + emissive;
 
-      // Слой дрейфующих 3D-облаков
+      // Слой дрейфующих 3D-облаков с мягкой тенью на поверхности
       if (cloudAmt > 0.01) {
-        vec3 Pc = rotY(P, uTime * 0.045);
+        vec3 Pc = rotY(P, uTime * 0.020);
         float cl = smoothstep(0.48, 0.80, fbm3(Pc * 4.5 + seedVec * 1.9));
+        float clShadow = smoothstep(0.50, 0.82, fbm3((Pc + vec3(0.026, 0.012, 0.0)) * 4.5 + seedVec * 1.9));
+        lit *= (1.0 - clShadow * cloudAmt * 0.34 * diff);
         lit = mix(lit, vec3(0.94, 0.96, 0.98) * (0.06 + diff * 1.02), cl * cloudAmt);
       }
 
@@ -593,17 +602,19 @@ export function resolvePlanet3DSpec(src = {}, opts = {}) {
     key = (role === "shrine" || role === "cardinal") ? "shrine" : "terra";
   } else if (role === "agri" || role === "pleasure" || role === "feudal" || role === "knight" || /жатва|калт|катачан/i.test(nameTxt)) {
     key = "terra";
-  } else if (worldEnv === "ocean" || role === "ocean" || /океан|затон|мор/i.test(nameTxt)) {
+  } else if (worldEnv === "ocean" || role === "ocean" || /океан|затон|мор|каллиста|вердант|горизонт/i.test(nameTxt)) {
     key = "ocean";
-  } else if (worldEnv === "ice" || climate === "ice" || /фенрис|валхал|востро|инвит|лед/i.test(nameTxt)) {
+  } else if (worldEnv === "ice" || climate === "ice" || climate === "cold" || /фенрис|валхал|востро|инвит|лед|хлад|нокс|аквилон|осколок|рубеж|саван/i.test(nameTxt)) {
     key = "ice";
-  } else if (worldEnv === "death" || climate === "burning" || role === "death" || role === "daemon" || /ноктюрн|баал|горнило|лавов|тартар/i.test(nameTxt)) {
+  } else if (role === "plague" || role === "quarantine" || /чум|гнил|мор|скверн|токсич/i.test(nameTxt) || ["toxic", "corrosive"].includes(String(src.atmosphereType || "").toLowerCase())) {
     key = "lava";
-  } else if (worldEnv === "desert" || climate === "hot" || /талларн|пустын|песок/i.test(nameTxt)) {
+  } else if (worldEnv === "death" || climate === "burning" || role === "death" || role === "daemon" || /ноктюрн|баал|горнило|лавов|тартар|вулкан|шлак/i.test(nameTxt)) {
+    key = "lava";
+  } else if (worldEnv === "desert" || climate === "hot" || /талларн|пустын|песок|ржавчин|кровопад|котёл|пепел/i.test(nameTxt)) {
     key = "desert";
   } else if (worldEnv === "temperate" || worldEnv === "jungle" || role === "civilised" || role === "frontier" || role === "feral") {
     key = "terra";
-  } else if (role === "mining" || role === "quarry" || role === "dead" || role === "penal" || role === "shipyard" || role === "beacon" || bodyType === "moon" || /луна|гидрафур|бакка|верф|маяк/i.test(nameTxt)) {
+  } else if (role === "mining" || role === "quarry" || role === "dead" || role === "penal" || role === "tomb" || role === "shipyard" || role === "beacon" || bodyType === "moon" || /луна|гидрафур|бакка|верф|маяк|сепулькр|гробниц|кандал/i.test(nameTxt)) {
     key = "barren";
   } else if (shattered) {
     key = "lava";
@@ -867,7 +878,7 @@ export class DossierPlanet3D {
         gl.viewport(0, 0, cssW, cssH);
         gl.clearColor(0.012, 0.017, 0.028, 1.0);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-        buildModelMatrix([0, -0.02, 0], 1.05, this.tiltOffset, this.spinOffset + this.time * 0.22, 0, this._modelMat);
+        buildAxialModelMatrix([0, -0.02, 0], 1.05, this.tiltOffset, 0, this.spinOffset + this.time * 0.10, this._modelMat);
         const vp = buildPerspectiveViewProj(cssW / Math.max(1, cssH), 3.15, 0.66, 0.1, 20.0, this._vpMat);
         glb.draw(drawUrl, vp, this._modelMat, {
           camEye: [0, 0, 3.15],

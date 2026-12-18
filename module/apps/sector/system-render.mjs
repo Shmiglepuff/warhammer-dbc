@@ -246,7 +246,7 @@ export function systemLayerHTML(actor, opts = {}) {
     const bx = gr.c[0] + Math.sin(a0Rad) * o.r;
     const by = gr.c[1] - Math.cos(a0Rad) * o.r;
     const moons = kids(b.id).map((m, k) => {
-      const ms = bodySize(m.system, false, true), mr = size / 2 + 16 + k * 14, md = 70 + k * 30;
+      const ms = bodySize(m.system, false, true), mr = size / 2 + 16 + k * 14, md = 120 + k * 45;
       const mdel = phaseDelay(md, hashStr(m.id));
       const mang = (55 + k * 135 + (hashStr(m.id) % 40)) % 360;
       const customMA = m.system.orbitAngle !== null && m.system.orbitAngle !== undefined && m.system.orbitAngle !== "" && Number.isFinite(Number(m.system.orbitAngle));

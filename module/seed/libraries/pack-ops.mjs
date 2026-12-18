@@ -28,7 +28,7 @@ export function _folderChainNames(pack, folderRef) {
 }
 
 export function _normalizeWantPath(pathVal) {
-  if (Array.isArray(pathVal)) return pathVal.filter(Boolean).map(String);
+  if (Array.isArray(pathVal)) return pathVal.flat(Infinity).filter(Boolean).map(String);
   if (typeof pathVal === "string" && pathVal.trim()) return [pathVal.trim()];
   return [];
 }

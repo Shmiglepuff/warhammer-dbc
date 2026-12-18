@@ -168,7 +168,8 @@ export async function performCounterAttack(actor, opts = {}) {
 
   const items = actorItems(actor);
   const equippedMelee = items.filter(i => i.type === "weapon" && i.system?.equipped
-    && (i.system?.weaponClass === "melee" || i.system?.weaponClass === "thrown"));
+    && (i.system?.weaponClass === "melee" || i.system?.weaponClass === "thrown")
+    && i.system?.weaponType !== "grenade");
   const mainId = getFlag(actor, NS, "hudMainHand");
   const offId = getFlag(actor, NS, "hudOffHand");
   const weapon = opts.weapon

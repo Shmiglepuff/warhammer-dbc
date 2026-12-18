@@ -161,14 +161,15 @@ export function installScrollKeeper() {
   const AppV1 = foundry.appv1?.api?.Application ?? globalThis.Application;
   if (AppV1?.prototype?._saveScrollPositions) {
     const saveV1 = AppV1.prototype._saveScrollPositions;
+    const unwrapEl = (v) => (v instanceof HTMLElement ? v : (v?.[0] ?? v));
     AppV1.prototype._saveScrollPositions = function (html) {
-      const root = html?.[0] ?? html;
+      const root = unwrapEl(html);
       if (root instanceof HTMLElement) this[SNAP] = snapshotScroll(root.closest?.(ROOT_SEL) || root, { trackedOnly: true });
       return saveV1.call(this, html);
     };
     Hooks.on("renderApplication", (app, html) => {
       const snap = app[SNAP]; app[SNAP] = null;
-      const raw = app.element?.[0] ?? (html?.[0] ?? html);
+      const raw = unwrapEl(app.element) ?? unwrapEl(html);
       const root = raw instanceof HTMLElement ? (raw.closest?.(ROOT_SEL) || raw) : null;
       if (snap?.length && root) applyScroll(root, snap);
     });

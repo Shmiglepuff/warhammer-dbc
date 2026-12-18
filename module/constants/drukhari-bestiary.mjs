@@ -198,7 +198,8 @@ export const DRUKHARI_BESTIARY = [
       fate:   { value: 0, max: 0 },
       corruption: { value: 0, threshold: 0 }, insanity: { value: 0, threshold: 0 },
       skills: SK({ acrobatics: "trained", awareness: "trained", dodge: "trained",
-                   operateAeronautica: "trained", survival: "knows" }),
+                   survival: "knows" }),
+      groupSkills: { operate: [{ specialty: "Воздух", rank: "trained", char: "ag", cost: 0, total: 0 }] },
       notes: "<p><b>Низший миньон Укротителя.</b> Необученный — предмет R1, обученный — R2.</p>"
            + "<p>Крупная хищная птица с размахом крыльев почти четыре метра. Дрейфует на тепловых "
            + "потоках, пока не увидит добычу, затем ныряет так, что побег невозможен. Нападает стаей, "

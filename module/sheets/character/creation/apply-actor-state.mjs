@@ -199,7 +199,8 @@ export async function applyCreationActorState(sheet, ctx) {
   if (["azuriane", "exodite", "harlequin", "ynnari"].includes(raceKey) || ["azuriane", "exodite"].includes(pastKey)
       || ynnariRevenantOn || psyAwakeningOn || aelPrBonus > 0) {
     updates["system.isPsyker"] = true;
-    if (!arch?.psykerClass && !sub?.psyClass && !actor._source?.system?.psyker?.class && raceKey !== "drukhari" && subraceKey !== "grayman") {
+    const rawPsyCls = actor._source?.system?.psyker?.class;
+    if (!arch?.psykerClass && !sub?.psyClass && (!rawPsyCls || rawPsyCls === "bound") && raceKey !== "drukhari" && subraceKey !== "grayman") {
       updates["system.psyker.class"] = "ancientMastery";
     }
   }
@@ -240,6 +241,9 @@ export async function applyCreationActorState(sheet, ctx) {
     if (curIns > 0) {
       updates["system.insanity.value"] = Math.floor(curIns / 2);
       updates["flags.warhammer-dbc.crystalMindHalved"] = true;
+      if ((Number(divFx?.insanity) || 0) > 0) {
+        updates["flags.warhammer-dbc.divInsanityApplied"] = true;
+      }
     }
   } else if ((Number(divFx?.insanity) || 0) > 0 && !getFlagSafe(actor, "warhammer-dbc", "divInsanityApplied")) {
     updates["system.insanity.value"] = (Number(actor.system.insanity?.value) || 0) + (Number(divFx.insanity) || 0);

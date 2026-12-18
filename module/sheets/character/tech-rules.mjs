@@ -178,7 +178,7 @@ export function computeTechActivationPlan(actor, item, opts = {}, hooks = {}) {
   if (String(sys.cognitionCostFormula || "").trim()) {
     const evaluatedCog = psyValue(sys.cognitionCostFormula, costCtx);
     if (evaluatedCog != null && Number.isFinite(evaluatedCog)) {
-      baseCogCost = Math.max(0, Math.round(evaluatedCog));
+      baseCogCost = Math.max(0, Math.round(evaluatedCog) + (Number(preview.engineseerCogPen) || 0));
     }
   }
 

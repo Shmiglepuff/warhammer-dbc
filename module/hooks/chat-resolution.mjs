@@ -28,7 +28,7 @@ function _renderResolutionBanner(message, html) {
 
   const card = html.querySelector(".wh-roll-result");
   const isMultiTarget = Boolean(res.byTarget && Object.keys(res.byTarget).length > 1);
-  const dmgBtns = [...html.querySelectorAll(".roll-apply-dmg-section .wh-apply-dmg-btn:not(.wh-deflagrate-btn), .roll-damage-section .wh-apply-dmg-btn:not(.wh-deflagrate-btn)")];
+  const dmgBtns = [...html.querySelectorAll(".roll-apply-dmg-section .wh-apply-dmg-btn:not(.wh-deflagrate-btn), .roll-damage-section .wh-apply-dmg-btn:not(.wh-deflagrate-btn), .cc-acts .wh-apply-dmg-btn:not(.wh-deflagrate-btn)")];
   const ev = Math.max(0, Number(res.evaded) || 0);
   if (!isMultiTarget) {
     dmgBtns.forEach((b, idx) => {
@@ -287,7 +287,7 @@ export function bindChatResolutionHandlers(message, html) {
 
         if (anyApplied) {
           if (allOk && !hasUnresolvedAoE) {
-            html.querySelectorAll(".roll-apply-dmg-section .wh-apply-dmg-btn:not(.wh-deflagrate-btn), .roll-damage-section .wh-apply-dmg-btn:not(.wh-deflagrate-btn)")
+            html.querySelectorAll(".roll-apply-dmg-section .wh-apply-dmg-btn:not(.wh-deflagrate-btn), .roll-damage-section .wh-apply-dmg-btn:not(.wh-deflagrate-btn), .cc-acts .wh-apply-dmg-btn:not(.wh-deflagrate-btn)")
               .forEach(b => {
                 b.classList.add("wh-applied");
                 b.closest(".roll-hit-line, .roll-damage-hit")?.classList.add("is-applied");

@@ -47,7 +47,7 @@ export class GearModExchangeApp extends WhAppBase {
     super(foundry.utils.mergeObject({ id: _winId(actor) }, options, { inplace: false }));
     this.actorId = actor.id;
     this.actorUuid = actor.uuid || (actor.id ? `Actor.${actor.id}` : "");
-    this.state = {
+    this._viewState = {
       itemId: "",
       packKey: "weapon-mods",
       search: "",
@@ -109,31 +109,31 @@ export class GearModExchangeApp extends WhAppBase {
           qAbbr,
           qty,
           isCreation,
-          selected: it.id === this.state.itemId
+          selected: it.id === this._viewState.itemId
         };
       })
       .sort((a, b) => Number(b.isCreation) - Number(a.isCreation) || a.name.localeCompare(b.name, "ru"));
 
-    if (!eligibleItems.some(i => i.id === this.state.itemId)) {
-      this.state.itemId = eligibleItems[0]?.id || "";
+    if (!eligibleItems.some(i => i.id === this._viewState.itemId)) {
+      this._viewState.itemId = eligibleItems[0]?.id || "";
       if (eligibleItems[0]) eligibleItems[0].selected = true;
     }
 
-    const traded = actor.items.get(this.state.itemId);
+    const traded = actor.items.get(this._viewState.itemId);
     const tradedKeepsCopy = traded && ["gear", "tool", "drug"].includes(traded.type) && Number(traded.system?.quantity) > 1;
     const hostWeapons = [...actor.items]
-      .filter(i => i.type === "weapon" && (tradedKeepsCopy || i.id !== this.state.itemId))
+      .filter(i => i.type === "weapon" && (tradedKeepsCopy || i.id !== this._viewState.itemId))
       .map(i => ({ id: i.id, name: gearNameRu(i.name) }));
     const hostArmors = [...actor.items]
-      .filter(i => ["armor", "implant", "cybernetic"].includes(i.type) && (tradedKeepsCopy || i.id !== this.state.itemId))
+      .filter(i => ["armor", "implant", "cybernetic"].includes(i.type) && (tradedKeepsCopy || i.id !== this._viewState.itemId))
       .map(i => ({ id: i.id, name: gearNameRu(i.name) }));
 
-    const allOpts = await this._loadPackOptions(this.state.packKey, this.state.gmAll && isGM);
-    const q = this.state.search.trim().toLocaleLowerCase("ru");
+    const allOpts = await this._loadPackOptions(this._viewState.packKey, this._viewState.gmAll && isGM);
+    const q = this._viewState.search.trim().toLocaleLowerCase("ru");
     const filtered = (q ? allOpts.filter(o => o.search.includes(q)) : allOpts).slice(0, 140);
-    const cartFull = this.state.cart.length >= GEAR_MOD_EXCHANGE_COUNT;
+    const cartFull = this._viewState.cart.length >= GEAR_MOD_EXCHANGE_COUNT;
 
-    const cartViews = this.state.cart.map((c, idx) => {
+    const cartViews = this._viewState.cart.map((c, idx) => {
       const hosts = c.type === "weaponMod" ? hostWeapons : hostArmors;
       const validTarget = hosts.some(h => h.id === c.targetId) ? c.targetId : "";
       if (validTarget !== c.targetId) c.targetId = validTarget;
@@ -150,17 +150,17 @@ export class GearModExchangeApp extends WhAppBase {
     return {
       editable,
       isGM,
-      gmAll: this.state.gmAll && isGM,
+      gmAll: this._viewState.gmAll && isGM,
       maxMods: GEAR_MOD_EXCHANGE_COUNT,
       maxRarity: GEAR_MOD_EXCHANGE_MAX_RARITY,
       eligibleItems,
       hasEligible: eligibleItems.length > 0,
-      tabs: PACK_META.map(p => ({ ...p, active: p.key === this.state.packKey })),
-      search: this.state.search,
+      tabs: PACK_META.map(p => ({ ...p, active: p.key === this._viewState.packKey })),
+      search: this._viewState.search,
       options: filtered.map(o => ({ ...o, disabled: cartFull })),
       cart: cartViews,
       cartCount: cartViews.length,
-      canCommit: editable && !!this.state.itemId && cartViews.length > 0 && cartViews.length <= GEAR_MOD_EXCHANGE_COUNT && !this._busy
+      canCommit: editable && !!this._viewState.itemId && cartViews.length > 0 && cartViews.length <= GEAR_MOD_EXCHANGE_COUNT && !this._busy
     };
   }
 
@@ -169,36 +169,47 @@ export class GearModExchangeApp extends WhAppBase {
     const el = html[0] ?? html;
 
     el.querySelector("[data-wgx-item]")?.addEventListener("change", ev => {
-      this.state.itemId = ev.currentTarget.value;
+      this._viewState.itemId = ev.currentTarget.value;
       this.render(false);
     });
     el.querySelectorAll("[data-wgx-tab]").forEach(btn => btn.addEventListener("click", () => {
-      this.state.packKey = btn.dataset.wgxTab;
+      this._viewState.packKey = btn.dataset.wgxTab;
       this.render(false);
     }));
     el.querySelector("[data-wgx-gm-all]")?.addEventListener("change", ev => {
-      this.state.gmAll = Boolean(ev.currentTarget.checked);
+      this._viewState.gmAll = Boolean(ev.currentTarget.checked);
       this.render(false);
     });
-    el.querySelector("[data-wgx-search]")?.addEventListener("input", ev => {
-      this.state.search = ev.currentTarget.value;
+    const searchEl = el.querySelector("[data-wgx-search]");
+    if (this._refocusSearch && searchEl) {
+      this._refocusSearch = false;
+      searchEl.focus();
+      const pos = searchEl.value.length;
+      try { searchEl.setSelectionRange(pos, pos); } catch { /* ignore */ }
+    }
+    searchEl?.addEventListener("input", ev => {
+      this._viewState.search = ev.currentTarget.value;
       clearTimeout(this._searchTimer);
-      this._searchTimer = setTimeout(() => { if (this.rendered) this.render(false); }, 180);
+      this._searchTimer = setTimeout(() => {
+        if (!this.rendered) return;
+        this._refocusSearch = true;
+        this.render(false);
+      }, 180);
     });
     el.querySelectorAll("[data-wgx-add]").forEach(btn => btn.addEventListener("click", async () => {
-      if (this.state.cart.length >= GEAR_MOD_EXCHANGE_COUNT) return;
-      const opts = await this._loadPackOptions(this.state.packKey, this.state.gmAll && game.user?.isGM);
+      if (this._viewState.cart.length >= GEAR_MOD_EXCHANGE_COUNT) return;
+      const opts = await this._loadPackOptions(this._viewState.packKey, this._viewState.gmAll && game.user?.isGM);
       const hit = opts.find(o => o.ref === btn.dataset.wgxAdd);
       if (!hit) return;
-      this.state.cart.push({ ...hit, targetId: "" });
+      this._viewState.cart.push({ ...hit, targetId: "" });
       this.render(false);
     }));
     el.querySelectorAll("[data-wgx-del]").forEach(btn => btn.addEventListener("click", () => {
-      this.state.cart.splice(Number(btn.dataset.wgxDel), 1);
+      this._viewState.cart.splice(Number(btn.dataset.wgxDel), 1);
       this.render(false);
     }));
     el.querySelectorAll("[data-wgx-target]").forEach(sel => sel.addEventListener("change", ev => {
-      const c = this.state.cart[Number(sel.dataset.wgxTarget)];
+      const c = this._viewState.cart[Number(sel.dataset.wgxTarget)];
       if (c) c.targetId = ev.currentTarget.value;
     }));
     el.querySelector("[data-wgx-cancel]")?.addEventListener("click", () => this.close());
@@ -207,9 +218,9 @@ export class GearModExchangeApp extends WhAppBase {
       this._busy = true;
       try {
         const res = await executeActorGearModExchange(this.actor, {
-          itemId: this.state.itemId,
-          mods: this.state.cart.map(c => ({ ref: c.ref, targetId: c.targetId })),
-          gmBypassFaction: this.state.gmAll
+          itemId: this._viewState.itemId,
+          mods: this._viewState.cart.map(c => ({ ref: c.ref, targetId: c.targetId })),
+          gmBypassFaction: this._viewState.gmAll
         });
         if (!res.ok) {
           ui.notifications?.warn(res.error || "Не удалось провести обмен.");
@@ -222,6 +233,12 @@ export class GearModExchangeApp extends WhAppBase {
       }
     });
   }
+
+  async close(options) {
+    clearTimeout(this._searchTimer);
+    this._searchTimer = null;
+    return super.close(options);
+  }
 }
 
 export function openGearModExchange(actor) {
@@ -229,6 +246,6 @@ export function openGearModExchange(actor) {
   const existing = foundry.applications?.instances?.get?.(_winId(actor));
   if (existing) { existing.render({ force: true }); existing.bringToFront?.(); return existing; }
   const app = new GearModExchangeApp(actor);
-  ensureStyle("battle-hq").then(() => app.render(true));
+  ensureStyle("battle-hq").then(() => app.render({ force: true }));
   return app;
 }

@@ -29,6 +29,7 @@ import {
 } from "./languages-engine.mjs";
 import { playLanguageTranslatorFx } from "./languages-audio.mjs";
 import { registerGMHandler, asGM } from "../apps/gm-console/sockets.mjs";
+import { applyChatMode, chatMode } from "../helpers/utils.mjs";
 
 const SYS = "warhammer-dbc";
 const FLAG_KEY = "whLang";
@@ -150,9 +151,22 @@ export function registerLanguageSettings() {
     scope: "world", config: true, type: Boolean, default: false
   });
   reg("langVault", {
-    name: "Внутреннее хранилище Zero-Leak переводов",
+    name: "Внутреннее хранилище Zero-Leak переводов (legacy)",
     scope: "world", config: false, type: Object, default: {}
   });
+  // Серверное хранилище с scope: "user" (Foundry v13/v14) — реплицируется ТОЛЬКО владельцу (ГМу),
+  // никогда не отправляется игрокам и не засоряет каталог Журналов.
+  try {
+    globalThis.game.settings.register(SYS, "langVaultUser", {
+      name: "Приватное хранилище Zero-Leak переводов ГМа",
+      scope: "user", config: false, type: Object, default: {}
+    });
+  } catch {
+    reg("langVaultUser", {
+      name: "Приватное хранилище Zero-Leak переводов ГМа",
+      scope: "client", config: false, type: Object, default: {}
+    });
+  }
   reg("langAutoDecodeAnim", {
     name: "Переводчик чата: волновая анимация (Outer Wilds)",
     hint: "Плавное перетекание рун в текст и световая волна по спирали при появлении нового или только что раскрытого сообщения.",
@@ -165,27 +179,45 @@ export function registerLanguageSettings() {
   });
 }
 
-// ── Zero-Leak Vault (GM-only world setting) ──────────────────────────────────
+// ── Zero-Leak Vault (GM user-scoped server setting — НЕ реплицируется игрокам!) ──
+
+function _findLegacyVaultJournal() {
+  const col = globalThis.game?.journal;
+  if (!col) return null;
+  for (const j of col) {
+    if (j?.flags?.[SYS]?.langVaultStore) return j;
+  }
+  return null;
+}
 
 async function saveVaultEntry(msgId, encodedPayload) {
-  if (!globalThis.game?.user?.isGM || !msgId || !encodedPayload) return;
+  if (!globalThis.game?.user?.isGM || !msgId || !encodedPayload) return false;
   try {
-    const cur = { ...(getSettingSafe("langVault", {}) || {}) };
+    const cur = { ...(getSettingSafe("langVaultUser", {}) || {}) };
     cur[msgId] = { p: encodedPayload, t: Date.now() };
     const entries = Object.entries(cur);
     if (entries.length > MAX_VAULT_ENTRIES) {
       entries.sort((a, b) => (a[1]?.t || 0) - (b[1]?.t || 0));
       for (const [k] of entries.slice(0, entries.length - MAX_VAULT_ENTRIES)) delete cur[k];
     }
-    await globalThis.game.settings.set(SYS, "langVault", cur);
+    await globalThis.game.settings.set(SYS, "langVaultUser", cur);
+    return true;
   } catch (err) {
-    console.warn("warhammer-dbc | langVault save failed:", err);
+    console.warn("warhammer-dbc | langVaultUser save failed:", err);
+    return false;
   }
 }
 
 function readVaultPayload(msgId) {
-  const cur = getSettingSafe("langVault", {}) || {};
-  return cur[msgId]?.p || "";
+  if (!msgId) return "";
+  const userVault = getSettingSafe("langVaultUser", {}) || {};
+  if (userVault[msgId]?.p) return userVault[msgId].p;
+  // Фоллбэк только на чтение для старых сообщений (legacy Journal / world setting)
+  const j = _findLegacyVaultJournal();
+  const fromJournal = j?.flags?.[SYS]?.langVaultData?.[msgId]?.p;
+  if (fromJournal) return fromJournal;
+  const legacy = getSettingSafe("langVault", {}) || {};
+  return legacy[msgId]?.p || "";
 }
 
 // ── Создание рунического сообщения ───────────────────────────────────────────
@@ -244,10 +276,13 @@ export async function createLanguageChatMessage({ text, langId, chatData = null,
   const created = await globalThis.ChatMessage.create(msgData);
   if (strictVault && created?.id) {
     _vaultCache.set(created.id, cleanText);
-    await saveVaultEntry(created.id, encoded);
-    // Уведомим клиентов обновлением флага vaultReady чтобы авторизованные сразу подтянули перевод
+    const saved = await saveVaultEntry(created.id, encoded);
+    // Если запись в GM-хранилище не удалась — возвращаем payload в сообщение, чтобы текст не пропал навсегда
     try {
-      await created.update({ [`flags.${SYS}.${FLAG_KEY}.vaultReady`]: true });
+      await created.update(saved
+        ? { [`flags.${SYS}.${FLAG_KEY}.vaultReady`]: true }
+        : { [`flags.${SYS}.${FLAG_KEY}.vault`]: false, [`flags.${SYS}.${FLAG_KEY}.vaultReady`]: true, [`flags.${SYS}.${FLAG_KEY}.payload`]: encoded }
+      );
     } catch { /* ignore */ }
   }
   return created;
@@ -585,15 +620,18 @@ export function hydrateLanguageMessage(message, root) {
       } else {
         // Асинхронный Zero-Leak запрос к активному ГМу (не сбрасываем _seenAccess временным состоянием!)
         hydrateCardDom(card, message, flagData, { ...access, level: "none", reason: "fetching" }, "", { trackSeen: false });
+        card.dataset.whLangPendingVault = "1";
         const note = card.querySelector(".whl-lock-note");
         if (note) note.textContent = "Синхронизация словаря Переводчика…";
-        if (flagData.vaultReady === false) return;
+        if (flagData.vaultReady === false || !globalThis.game?.ready) return;
         asGM("whLangFetch", { messageId: message.id }).then(res => {
           if (res?.ok && res.text) {
+            delete card.dataset.whLangPendingVault;
             _vaultCache.set(message.id, res.text);
             _vaultPartialCache.delete(message.id);
             if (card.isConnected) hydrateCardDom(card, message, flagData, access, res.text, { trackSeen: true });
           } else if (res?.ok && res.partial && Array.isArray(res.partialTokens)) {
+            delete card.dataset.whLangPendingVault;
             _vaultPartialCache.set(message.id, res.partialTokens);
             if (card.isConnected) hydrateCardDom(card, message, flagData, access, "", { trackSeen: true, precomputedPartialTokens: res.partialTokens });
           } else if (card.isConnected) {
@@ -688,17 +726,13 @@ async function handleLanguageCardAction(btn) {
       + `<div class="roll-outcome"><span class="${ok ? "roll-success" : "roll-failure"}">${ok ? "Успех" : "Провал"} (${deg} ст.)</span></div>`
       + `</div>`;
 
-    const rollMsgData = {
+    const rollMsgData = applyChatMode({
       user: g.user.id,
       speaker: globalThis.ChatMessage.getSpeaker({ actor }),
       rolls: [roll],
       sound: globalThis.CONFIG?.sounds?.dice,
       content: cardHtml
-    };
-    try {
-      const rollMode = g.settings?.get?.("core", "rollMode");
-      if (rollMode) globalThis.ChatMessage.applyRollMode?.(rollMsgData, rollMode);
-    } catch { /* ignore */ }
+    }, chatMode());
     await globalThis.ChatMessage.create(rollMsgData);
     return;
   }
@@ -988,6 +1022,11 @@ export function initLanguagesChat() {
         globalThis.ui?.notifications?.warn?.(parsed.error);
         return false;
       }
+      if (parsed.setOnly && parsed.reset) {
+        setChatLanguage("");
+        globalThis.ui?.notifications?.info?.("Язык чата: Обычный (Низкий Готик)");
+        return false;
+      }
       if (parsed.setOnly && parsed.lang) {
         if (!canSpeak(parsed.lang.id)) {
           globalThis.ui?.notifications?.warn?.(`Ваш персонаж не владеет языком «${parsed.lang.name}».`);
@@ -1045,40 +1084,48 @@ export function initLanguagesChat() {
     hydrateLanguageMessage(message, root);
   });
 
-  // 4. Один делегированный слушатель кликов на document + GM Zero-Leak сокет-обработчик
+  // 4. Регистрируем GM Zero-Leak сокет-обработчик синхронно (до рендера истории чата!), а на ready догидратируем отложенные карточки
+  registerGMHandler("whLangFetch", async (data, requesterOrId) => {
+    const msg = globalThis.game?.messages?.get?.(data?.messageId);
+    const flagData = msg?.flags?.[SYS]?.[FLAG_KEY];
+    const requester = typeof requesterOrId === "string"
+      ? globalThis.game?.users?.get?.(requesterOrId)
+      : requesterOrId;
+    if (!msg || !flagData || !requester) return { ok: false };
+
+    const allowPartial = Boolean(getSettingSafe("langAllowDialectPartial", true));
+    const actors = getUserRelevantActors(requester);
+    const authorId = msg.author?.id || msg.user?.id || "";
+    const access = evaluateUserLanguageAccess(requester, flagData, {
+      actors, authorId, allowDialectPartial: allowPartial
+    });
+    if (access.level === "none") return { ok: false };
+
+    const cached = _vaultCache.get(msg.id);
+    const text = cached || decodeLangPayload(flagData.payload || readVaultPayload(msg.id), flagData.seed);
+    if (!text) return { ok: false };
+    if (!cached) _vaultCache.set(msg.id, text);
+    if (access.level === "partial") {
+      // Серверная редакция нераспознанных слов — они не покидают клиент ГМа.
+      const rawTokens = buildPartialTokens(text, flagData.lang, flagData.seed, access.ratio);
+      const scrubbed = rawTokens.map(t => t.kind === "rune"
+        ? { kind: "rune", value: t.rune, rune: t.rune }
+        : t);
+      return { ok: true, partial: true, partialTokens: scrubbed };
+    }
+    return { ok: true, text };
+  }, { gmOnly: false, auth: "active" });
+
   HooksRef.once("ready", () => {
     setTimeout(() => mountAllLanguageBars(), 180);
-
-    registerGMHandler("whLangFetch", async (data, requesterOrId) => {
-      const msg = globalThis.game?.messages?.get?.(data?.messageId);
-      const flagData = msg?.flags?.[SYS]?.[FLAG_KEY];
-      const requester = typeof requesterOrId === "string"
-        ? globalThis.game?.users?.get?.(requesterOrId)
-        : requesterOrId;
-      if (!msg || !flagData || !requester) return { ok: false };
-
-      const allowPartial = Boolean(getSettingSafe("langAllowDialectPartial", true));
-      const actors = getUserRelevantActors(requester);
-      const authorId = msg.author?.id || msg.user?.id || "";
-      const access = evaluateUserLanguageAccess(requester, flagData, {
-        actors, authorId, allowDialectPartial: allowPartial
+    setTimeout(() => {
+      if (typeof document === "undefined") return;
+      document.querySelectorAll('.wh-lang-card[data-wh-lang-pending-vault="1"]').forEach(card => {
+        const msgId = card.dataset?.msgId || card.closest?.("[data-message-id]")?.dataset?.messageId;
+        const msg = msgId ? globalThis.game?.messages?.get?.(msgId) : null;
+        if (msg) hydrateLanguageMessage(msg, card.parentElement || card);
       });
-      if (access.level === "none") return { ok: false };
-
-      const cached = _vaultCache.get(msg.id);
-      const text = cached || decodeLangPayload(flagData.payload || readVaultPayload(msg.id), flagData.seed);
-      if (!text) return { ok: false };
-      if (!cached) _vaultCache.set(msg.id, text);
-      if (access.level === "partial") {
-        // Серверная редакция нераспознанных слов — они не покидают клиент ГМа.
-        const rawTokens = buildPartialTokens(text, flagData.lang, flagData.seed, access.ratio);
-        const scrubbed = rawTokens.map(t => t.kind === "rune"
-          ? { kind: "rune", value: t.rune, rune: t.rune }
-          : t);
-        return { ok: true, partial: true, partialTokens: scrubbed };
-      }
-      return { ok: true, text };
-    }, { gmOnly: false, auth: "active" });
+    }, 250);
 
     if (globalThis.document && !globalThis.document._whLangClickBound) {
       globalThis.document._whLangClickBound = true;

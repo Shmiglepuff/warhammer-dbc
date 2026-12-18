@@ -332,10 +332,17 @@ export class RigManager extends WhAppBase {
 }
 
 export function openRigManager(actor) {
-  if (!actor) return null;
-  const existing = foundry.applications?.instances?.get?.(_rigWinId(actor));
+  const target = actor
+    || globalThis.canvas?.tokens?.controlled?.find(t => t?.actor)?.actor
+    || globalThis.game?.user?.character
+    || globalThis.game?.actors?.find?.(a => a.type === "character" && a.hasPlayerOwner);
+  if (!target) {
+    globalThis.ui?.notifications?.warn?.("Выделите токен персонажа, чтобы открыть Менеджер разгрузки.");
+    return null;
+  }
+  const existing = foundry.applications?.instances?.get?.(_rigWinId(target));
   if (existing) { existing.render({ force: true }); existing.bringToFront?.(); return existing; }
-  const app = new RigManager(actor);
-  ensureStyle("battle-hq").then(() => app.render(true));
+  const app = new RigManager(target);
+  ensureStyle("battle-hq").then(() => app.render({ force: true }));
   return app;
 }

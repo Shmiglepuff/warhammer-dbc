@@ -325,7 +325,7 @@ export class WhCombat extends BaseCombat {
 
   async nextTurn() {
     const skip = isAutoSkipDefeatedOn() || Boolean(this.settings?.skipDefeated);
-    if (!skip || !Array.isArray(this.turns) || !this.turns.length) return super.nextTurn();
+    if (!skip || (this.round || 0) < 1 || !Array.isArray(this.turns) || !this.turns.length) return super.nextTurn();
     const res = findNextLivingTurn(this.turns, this.turn, 1, isCombatantDead);
     if (!res) return super.nextTurn();
     const nextRound = (this.round || 0) + res.roundDelta;
@@ -333,6 +333,30 @@ export class WhCombat extends BaseCombat {
       ? (CONFIG.time?.roundTime ?? 6) * res.roundDelta
       : (CONFIG.time?.turnTime ?? 0);
     return this.update({ round: nextRound, turn: res.turn }, { advanceTime, direction: 1 });
+  }
+
+  async nextRound() {
+    const res = await super.nextRound();
+    const skip = isAutoSkipDefeatedOn() || Boolean(this.settings?.skipDefeated);
+    if (skip && this.combatant && isCombatantDead(this.combatant) && Array.isArray(this.turns) && this.turns.length) {
+      const living = findNextLivingTurn(this.turns, -1, 1, isCombatantDead);
+      if (living && living.roundDelta === 0 && living.turn !== this.turn) {
+        await this.update({ turn: living.turn }, { direction: 1 });
+      }
+    }
+    return res;
+  }
+
+  async previousRound() {
+    const res = await super.previousRound();
+    const skip = isAutoSkipDefeatedOn() || Boolean(this.settings?.skipDefeated);
+    if (skip && this.combatant && isCombatantDead(this.combatant) && Array.isArray(this.turns) && this.turns.length) {
+      const living = findNextLivingTurn(this.turns, -1, 1, isCombatantDead);
+      if (living && living.roundDelta === 0 && living.turn !== this.turn) {
+        await this.update({ turn: living.turn }, { direction: -1 });
+      }
+    }
+    return res;
   }
 
   async previousTurn() {

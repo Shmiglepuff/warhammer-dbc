@@ -45,7 +45,7 @@ export function wireSectorDrawer(el) {
       else { cancelViewAnim(); CB.toggle(false); ev.stopPropagation(); }
       return;
     }
-    if (!editing()) return;
+    if (D.tab !== "map" || !editing()) return;
     await handleEditorKeydown(ev, svgOf);
   }), true);
 }

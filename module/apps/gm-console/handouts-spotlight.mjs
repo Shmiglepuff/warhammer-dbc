@@ -49,6 +49,8 @@ export function buildPublicHandoutPayload(item) {
   };
 }
 
+const _consumedHandoutRolls = new Set();
+
 /** Серверный Zero-Leak обработчик дешифровки секретной части раздатки. */
 registerGMHandler("decodeHandoutSecret", async ({ handoutId, rollMessageId, actorUuid } = {}, userId) => {
   const caller = globalThis.game?.users?.get?.(userId);
@@ -63,16 +65,24 @@ registerGMHandler("decodeHandoutSecret", async ({ handoutId, rollMessageId, acto
   const actor = resolveActor(actorUuid);
   if (!actor || !userOwnsAny(userId, actor)) return { ok: false };
 
+  const replayKey = `${item.id}:${userId}:${rollMessageId}`;
+  if (!rollMessageId || _consumedHandoutRolls.has(replayKey)) {
+    notifyUser(userId, "Этот бросок уже использован для расшифровки.", "warn");
+    return { ok: false };
+  }
+
   const rollMsg = await findRecentMessage(m => m.id === rollMessageId, { tries: 8, delayMs: 120 });
   const verified = verifyCheckMessage(rollMsg, caller, {
     id: `handout:${item.id}`,
     skillKey: item.secretSkill || "logic",
     mod: Number(item.secretMod) || 0
-  });
+  }, { expectedActor: actor });
   if (!verified?.ok || !verified.success) {
+    if (rollMsg?.id) _consumedHandoutRolls.add(replayKey);
     notifyUser(userId, "Расшифровка не удалась — проверка провалена.", "warn");
     return { ok: false, failed: true };
   }
+  _consumedHandoutRolls.add(replayKey);
   return { ok: true, secretText: item.secretText };
 }, { auth: "active" });
 

@@ -20,8 +20,10 @@
         <header class="shx-ph"><i class="fa-solid fa-feather"></i><span>Заметки</span></header>
         <textarea name="system.notes" placeholder="История машины, пометки игроков, экипаж…">{{system.notes}}</textarea>
       </section>
+      {{#if isGM}}
       <section class="shx-panel shx-notes">
         <header class="shx-ph"><i class="fa-solid fa-user-secret"></i><span>Заметки ГМа</span></header>
         <textarea name="system.gmNotes">{{system.gmNotes}}</textarea>
       </section>
+      {{/if}}
     </div>

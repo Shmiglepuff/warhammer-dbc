@@ -40,6 +40,7 @@ export function applyActiveEffectsCore(actor, system, index = null) {
   const changes = collectActiveChanges(actor, modes);
   const buckets = partitionChanges(changes);
   system.wda ??= {};
+  system.aeUnnaturalBonus = {};
 
   const charDeltas = applyCharChanges(actor, system, buckets, modes, index);
   applyArmorChanges(system, buckets.armorChanges, modes);

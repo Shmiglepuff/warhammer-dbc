@@ -1691,97 +1691,10 @@ html:not(.wh-theme-imperium) .whc-mode-switch {
 
 /* 12a. Нексус сцен: полное живописное оформление перенесено в styles/cog/cog-scene-nexus.css */
 
-/* 12b. Карта галактики / сектора и Звёздные системы (Ауспик-навигатор + nav-grid.svg) */
-#wh-sector .sx-panel {
-  border: 2px solid var(--rt-rim);
-  border-top: 0;
-  background:
-    linear-gradient(180deg, rgba(10, 12, 11, 0.94), rgba(5, 7, 6, 0.98)),
-    url("../../assets/cogitator/metal-grain.webp") center / 380px repeat;
-  box-shadow: 0 18px 54px rgba(0, 0, 0, 0.92), inset 0 -1px 0 var(--rt-rim-hi);
-}
-#wh-sector .sx-handle:not(.sx-winged) {
-  border: 1px solid var(--rt-rim);
-  border-top: 0;
-  background: linear-gradient(180deg, var(--rt-plate-2), var(--rt-shell-0));
-  color: var(--rt-title);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.85), 0 0 10px var(--hw-crt-glow);
-}
-#wh-sector .sx-handle:not(.sx-winged):hover {
-  border-color: var(--hw-crt);
-  color: var(--hw-crt-hi);
-}
-#wh-sector .sx-head {
-  border-bottom: 1px solid var(--rt-rim);
-  background:
-    linear-gradient(90deg, color-mix(in srgb, var(--hw-crt) 8%, transparent), transparent 44%),
-    linear-gradient(180deg, var(--rt-plate-2), var(--rt-well));
-}
-#wh-sector .sx-mapwrap::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  opacity: 0.24;
-  mix-blend-mode: screen;
-  background: url("../../assets/cogitator/nav-grid.svg") center / 420px 360px repeat;
-}
-#wh-sector .sx-insp {
-  border-left: 1px solid var(--rt-rim);
-  background:
-    linear-gradient(180deg, var(--rt-plate), var(--rt-shell-0));
-  box-shadow: inset 6px 0 18px rgba(0, 0, 0, 0.55);
-}
-#wh-sector .sx-stats span {
-  border-color: var(--rt-line);
-  background: rgba(4, 8, 6, 0.72);
-}
-#wh-sector .sx-stats b {
-  color: var(--hw-crt-hi);
-}
-.wh-cog .ssx-orrery {
-  position: relative;
-  border-color: var(--rt-rim);
-  background:
-    url("../../assets/cogitator/nav-grid.svg") center / 340px 290px repeat,
-    radial-gradient(ellipse at 0% 50%, color-mix(in srgb, var(--hw-crt) 12%, transparent), transparent 44%),
-    #030807;
-}
+/* 12b–12c. Карта сектора/систем (.sx-*, .ssx-*) и Крафт (.cwx-*) перенесены в ленивые реликвариевые бандлы
+   (cog-sector-reliquary.css, cog-craft-reliquary.css), чтобы порядок каскада в dev и release был идентичным. */
 
-/* 12c. Кузница / Мастерская крафта (.wh-cwx) — аппаратный стенд Механикус */
-.wh-cwx.wh-cog.wh-holo .cwx-rail {
-  border-right: 1px solid var(--rt-rim);
-  background:
-    linear-gradient(180deg, rgba(12, 14, 13, 0.9), rgba(6, 8, 7, 0.96)),
-    url("../../assets/cogitator/metal-grain.webp") center / 340px repeat;
-}
-.wh-cwx.wh-cog.wh-holo .cwx-pcard {
-  border: 1px solid var(--rt-line);
-  border-left: 3px solid color-mix(in srgb, var(--mc) 65%, transparent);
-  border-radius: 2px;
-  background: linear-gradient(180deg, var(--rt-plate), var(--rt-well));
-  box-shadow: inset 0 1px 0 rgba(255, 236, 188, 0.1), 0 3px 10px rgba(0, 0, 0, 0.55);
-}
-.wh-cwx.wh-cog.wh-holo .cwx-pcard.active {
-  border-color: var(--mc);
-  box-shadow: inset 0 0 14px color-mix(in srgb, var(--mc) 18%, transparent), 0 0 14px color-mix(in srgb, var(--mc) 24%, transparent);
-}
-.wh-cwx.wh-cog.wh-holo .cwx-core {
-  border-bottom: 1px solid var(--rt-rim);
-  background:
-    linear-gradient(90deg, color-mix(in srgb, var(--mc) 10%, transparent), transparent 40%),
-    linear-gradient(180deg, var(--rt-plate-2), var(--rt-well));
-  box-shadow: inset 0 1px 0 rgba(255, 236, 188, 0.14), 0 8px 18px -8px rgba(0, 0, 0, 0.88);
-}
-.wh-cwx.wh-cog.wh-holo .cwx-panel {
-  border: 1px solid var(--rt-line);
-  border-radius: 2px;
-  background: linear-gradient(180deg, var(--rt-plate), var(--rt-well));
-  box-shadow: inset 0 1px 0 rgba(255, 236, 188, 0.1), 0 4px 12px rgba(0, 0, 0, 0.52);
-}
-
-/* 12d. Журналы / Кодекс и Листы Корабля / Техники / Орды */
+/* 12d. Журналы / Кодекс и Лист Орды (корабль .shx-* перенесён в cog-ship-reliquary.css) */
 .journal-sheet .journal-sidebar,
 .journal-entry .journal-sidebar {
   border-right: 1px solid var(--rt-rim);
@@ -1807,16 +1720,11 @@ html:not(.wh-theme-imperium) .whc-mode-switch {
   padding: 8px 12px;
   color: var(--rt-bone);
 }
-.wh-cog.wh-cog.wh-holo .shx-head,
 .wh-horde.hx .hx-head {
   border-bottom: 1px solid var(--rt-rim);
   background:
     linear-gradient(90deg, color-mix(in srgb, var(--hw-crt) 9%, transparent), transparent 44%),
     linear-gradient(180deg, var(--rt-plate-2), var(--rt-well));
-}
-.wh-cog.wh-cog.wh-holo .shx-reliq,
-.wh-cog .ssx-reliq {
-  background: linear-gradient(135deg, var(--rt-rim-hi), var(--rt-rim) 58%, var(--rt-rim-lo));
 }
 
 /* ── 13. Эргономика, быстрый поиск, интерактивные зоны, листы предметов и трекер боя ── */
