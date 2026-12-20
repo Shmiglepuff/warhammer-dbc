@@ -13,6 +13,8 @@ import { RES_KEYS } from "./state.mjs";
 import { computeShipResupplyCost, computeShipRepairCost } from "./cycle-math.mjs";
 import { fmtCost, costChipsHtml } from "./dialogs.mjs";
 import { renderDynastyTab } from "./view-dynasty.mjs";
+import { renderModeGmSection } from "../campaign/shared-ui.mjs";
+import { renderRetinuePanel } from "../campaign/radial-retinue.mjs";
 
 const STAR_COLOR = {
   yellowDwarf: "#e9c46a", orangeDwarf: "#e09a52", redDwarf: "#c8553d", whiteStar: "#e8e2d0",
@@ -286,6 +288,7 @@ export function renderProtectorateRightColumn({ D, snap, isGM, dynName = "", cre
 
   const candidates = game.actors.filter(a => a.type === "starSystem" && !a.system.inProtectorate).sort((a, b) => a.name.localeCompare(b.name, "ru"));
   const tabGM = isGM ? `
+    ${renderModeGmSection(st.campaign?.mode || "rogueTrader")}
     ${ixSec("Принять систему в протекторат", candidates.length ? `
       <div class="ix-filter"><i class="fa-solid fa-magnifying-glass"></i><input type="text" data-pfilter="cands" placeholder="Поиск среди ${candidates.length} систем…"/></div>
       <div class="px-cands">${candidates.map(a => {
@@ -315,11 +318,14 @@ export function renderProtectorateRightColumn({ D, snap, isGM, dynName = "", cre
       </div>`)}` : null;
 
   const tabDynasty = renderDynastyTab({ snap, isGM, dynName, crest, motto });
+  const tabRetinue = renderRetinuePanel({ retinue: st.campaign?.retinue, modeKey: "rogueTrader", D, isGM, compact: true });
   const dynBadgeCount = (st.dynasty?.legacies?.length || 0) + (st.dynasty?.heirlooms?.length || 0) || null;
+  const retCount = st.campaign?.retinue?.members?.length || null;
 
   const rTabs = [
     { key: "bal",       label: "Баланс",   icon: "fa-scale-balanced", count: snap.deficits.length || null, html: tabBal },
-    { key: "dynasty",   label: "Династия", icon: "fa-crown",          count: dynBadgeCount, html: tabDynasty },
+    { key: "retinue",   label: "Свита",    icon: "fa-circle-nodes",   count: retCount,                     html: tabRetinue },
+    { key: "dynasty",   label: "Династия", icon: "fa-crown",          count: dynBadgeCount,                html: tabDynasty },
     { key: "warrant",   label: "Патент",   icon: "fa-scroll",         html: tabWarrant },
     { key: "diplomacy", label: "Договоры", icon: "fa-file-signature", count: (st.diplomacy?.length || 0) + contracts.length || null, html: tabDiplomacy },
     { key: "fleet",     label: "Флот",     icon: "fa-rocket",         count: snap.fleet.length || null, html: tabFleet },

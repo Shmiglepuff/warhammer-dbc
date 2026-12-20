@@ -2,6 +2,7 @@
 // Базовые константы, нормализация состояния (с глубоким клонированием worlds и crises) и модификаторы Патента/Указов.
 
 import { RESOURCE_TYPES } from "../../constants/star-system.mjs";
+import { normalizeCampaignState } from "../campaign/state.mjs";
 import {
   CYCLE_DAYS_DEFAULT, WARRANT_AGES, WARRANT_ORIGINS, WARRANT_PRIVILEGES, WARRANT_OBLIGATIONS,
   DYNASTY_EDICTS, defaultEdicts, defaultProtectorateState, defaultDynastyState,
@@ -181,6 +182,7 @@ export function normalizeProtectorateState(raw = null) {
       obligations: Array.isArray(raw.warrant?.obligations) ? [...new Set(raw.warrant.obligations)].filter(k => WARRANT_OBLIGATIONS[k]) : [...base.warrant.obligations]
     },
     dynasty,
+    campaign: normalizeCampaignState(raw.campaign),
     pf: { ...base.pf, ...(raw.pf || {}) },
     edicts: { ...defaultEdicts(), ...(raw.edicts || {}) },
     stockpile: { ...base.stockpile, ...(raw.stockpile || {}) },

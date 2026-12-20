@@ -1,0 +1,1553 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   WARHAMMER DBC — ШТАБ КАМПАНИИ (11 РЕЖИМОВ) И РАДИАЛЬНОЕ МЕНЮ СВИТЫ
+   Лениво загружается внутри бандла sector (LAZY_CSS_BUNDLES.sector).
+   Полностью живописное 7-темное оформление Реликвария (--cs-*, --rt-*, --sx-*):
+   кованые 9-slice панели, медальоны, астролябия, сургучные печати и гербы.
+   Без размытия фона, 0 перерисовывающих анимаций, полная адаптация 1280×720.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. Общие правила гербов-медальонов и сетки правых вкладок ── */
+#wh-sector .px-crest.is-medallion {
+  width: 60px;
+  height: 60px;
+  padding: 0 !important;
+  border: none !important;
+  border-image: none !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--cm-acc, var(--sx-edge-hi)) 20%, transparent) 0%, transparent 70%) !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+  display: grid;
+  place-items: center;
+  flex: none;
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+#wh-sector .px-crest.is-medallion img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  border: none !important;
+  filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.9));
+}
+#wh-sector .px-crest.is-medallion.can:hover {
+  transform: scale(1.05);
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--cm-acc, var(--sx-edge-hi)) 48%, transparent));
+}
+
+#wh-sector .cm-org-head {
+  padding: 10px 6px 12px;
+  margin-bottom: 8px;
+  background:
+    radial-gradient(ellipse 90% 80% at 15% 45%, color-mix(in srgb, var(--cm-acc, var(--sx-edge-hi)) 12%, transparent), transparent 68%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.24), transparent);
+  border-bottom: 1px solid var(--sx-edge-soft);
+}
+#wh-sector .cm-org-head .px-dyn-t small {
+  color: color-mix(in srgb, var(--cm-acc, var(--sx-edge-hi)) 82%, var(--sx-edge-hi));
+  letter-spacing: 0.08em;
+}
+#wh-sector .cm-org-head .px-dyn-t b {
+  font-family: var(--cs-f-title, Georgia, serif);
+  text-shadow: 0 2px 5px rgba(0, 0, 0, 0.95);
+}
+
+/* Симметричная посадка правых вкладок для 4, 5 и 6 вкладок режимов кампании */
+#wh-sector .cm-right .px-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+  padding: 6px;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.54)),
+    var(--cs-header-url, url("../../assets/rogue-trader/sheet/cs-header-imperium.webp")) center / cover no-repeat;
+  border-bottom: 1.5px solid var(--sx-edge);
+}
+#wh-sector .cm-right .px-tabs:has(> a:nth-child(5)):not(:has(> a:nth-child(6))) {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+#wh-sector .cm-right .px-tabs:has(> a:nth-child(5)):not(:has(> a:nth-child(6))) > a:nth-child(-n+3) {
+  grid-column: span 2;
+}
+#wh-sector .cm-right .px-tabs:has(> a:nth-child(5)):not(:has(> a:nth-child(6))) > a:nth-child(n+4) {
+  grid-column: span 3;
+}
+#wh-sector .cm-right .px-tabs:has(> a:nth-child(6)) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#wh-sector .cm-right .px-tabs a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 44px;
+  padding: 5px 4px;
+  border: 0 solid transparent !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
+  border-image-width: 5px 7px !important;
+  border-image-repeat: stretch !important;
+  color: var(--sx-ink-dim);
+  position: relative;
+  transition: color 0.14s ease, box-shadow 0.14s ease;
+}
+#wh-sector .cm-right .px-tabs a i {
+  font-size: 12px;
+  color: var(--sx-edge);
+}
+#wh-sector .cm-right .px-tabs a em {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  font: 700 9px/1 var(--cs-f-num, sans-serif);
+  font-style: normal;
+  padding: 1px 4px;
+  background: rgba(5, 8, 12, 0.88);
+  color: var(--sx-edge-hi);
+  border: 1px solid var(--sx-edge-soft);
+}
+#wh-sector .cm-right .px-tabs a:hover {
+  color: #ffffff;
+  box-shadow: inset 0 0 12px var(--sx-rim-glow);
+}
+#wh-sector .cm-right .px-tabs a.on,
+#wh-sector .cm-right .px-tabs a.active {
+  color: #ffffff;
+  box-shadow:
+    inset 0 -2px 0 color-mix(in srgb, var(--cm-acc, var(--sx-edge-hi)) 90%, #fff),
+    inset 0 0 14px color-mix(in srgb, var(--cm-acc, var(--sx-acc)) 26%, transparent),
+    0 0 10px color-mix(in srgb, var(--cm-acc, var(--sx-acc)) 24%, transparent);
+}
+#wh-sector .cm-right .px-tabs a.on i,
+#wh-sector .cm-right .px-tabs a.active i {
+  color: color-mix(in srgb, var(--cm-acc, var(--sx-edge-hi)) 78%, #ffffff);
+}
+
+/* ── 2. Переключатель режима кампании (кованая плашка + 11 гербов ГМа) ── */
+#wh-sector .cm-mode-switch,
+#wh-sector .cm-mode-badge {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 11px;
+  margin-bottom: 10px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: 9px;
+  border-image-repeat: stretch;
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--cm-acc, var(--sx-edge-hi)) 80%, var(--sx-edge)), 0 5px 14px rgba(0, 0, 0, 0.55);
+}
+#wh-sector .cm-mode-switch.is-compact { padding: 7px 10px; margin-bottom: 8px; }
+#wh-sector .cm-mode-badge {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  font: 700 11.5px/1.2 var(--cs-f-title, Georgia, serif);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sx-edge-hi);
+}
+#wh-sector .cm-mode-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font: 700 10.5px/1 var(--cs-f-title, Georgia, serif);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--sx-edge-hi);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+}
+#wh-sector .cm-mode-crest {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  object-fit: contain;
+  display: block;
+  border: none !important;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.88));
+}
+#wh-sector .cm-mode-sel {
+  width: 100%;
+  min-height: 30px;
+  height: auto;
+  padding: 4px 10px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 6px 8px;
+  border-image-repeat: stretch;
+  color: var(--sx-ink-hi);
+  font: 600 11.5px/1.25 var(--cs-f-ui, sans-serif);
+}
+#wh-sector .cm-mode-sel:focus {
+  outline: none;
+  box-shadow: 0 0 10px var(--sx-rim-glow);
+}
+
+#wh-sector .cm-mgrp { margin-bottom: 10px; }
+#wh-sector .cm-mgrp-lbl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  padding: 4px 10px 3px;
+  border: 0 solid transparent;
+  border-image: var(--cs-sec-bar-url, url("../../assets/rogue-trader/sheet/cs-sec-bar.webp")) 15 62 15 62 fill / 3px 10px stretch;
+  font: 700 10px/1.15 var(--cs-f-title, Georgia, serif);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sx-edge-hi);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+#wh-sector .cm-mgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+#wh-sector .cm-mcard {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: auto !important;
+  min-height: 36px !important;
+  padding: 5px 8px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill;
+  border-image-width: 5px 7px;
+  border-image-repeat: stretch;
+  color: var(--sx-ink);
+  font: 600 11px/1.15 var(--cs-f-ui, sans-serif);
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  transition: color 0.14s ease, box-shadow 0.14s ease;
+}
+#wh-sector .cm-mcard-crest {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  object-fit: contain;
+  display: block;
+  border: none !important;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.9));
+}
+#wh-sector .cm-mcard i { color: var(--sx-edge-hi); flex: none; width: 16px; text-align: center; }
+#wh-sector .cm-mcard span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#wh-sector .cm-mcard:hover {
+  color: #ffffff;
+  box-shadow: inset 0 0 12px color-mix(in srgb, var(--cm-acc, var(--sx-edge-hi)) 24%, transparent), 0 0 8px var(--sx-rim-glow);
+}
+#wh-sector .cm-mcard.is-on {
+  color: #ffffff;
+  box-shadow:
+    inset 3px 0 0 var(--cm-acc, var(--sx-edge-hi)),
+    inset 0 0 16px color-mix(in srgb, var(--cm-acc, var(--sx-acc)) 30%, transparent),
+    0 0 10px color-mix(in srgb, var(--cm-acc, var(--sx-acc)) 28%, transparent);
+}
+
+/* ── 3. Верхняя полоса вкладок центральной сцены (кованая шапка Реликвария) ── */
+#wh-sector .cm-center {
+  padding-top: 0 !important;
+}
+#wh-sector .cm-stage-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 -14px 12px;
+  padding: 9px 14px;
+  border-bottom: 1.5px solid var(--sx-edge);
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.56)),
+    var(--cs-header-url, url("../../assets/rogue-trader/sheet/cs-header-imperium.webp")) center / cover no-repeat;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.62);
+}
+#wh-sector .cm-stage-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#wh-sector .cm-stage-tabs button,
+#wh-sector .cm-stage-acts button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  min-height: 0;
+  padding: 0 13px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill;
+  border-image-width: 6px 8px;
+  border-image-repeat: stretch;
+  color: var(--sx-ink);
+  font: 700 11px/1 var(--cs-f-title, Georgia, serif);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92);
+  cursor: pointer;
+  transition: color 0.14s ease, box-shadow 0.14s ease;
+}
+#wh-sector .cm-stage-tabs button i,
+#wh-sector .cm-stage-acts button i {
+  color: var(--sx-edge-hi);
+}
+#wh-sector .cm-stage-tabs button em {
+  font: 700 10.5px/1 var(--cs-f-num, sans-serif);
+  font-style: normal;
+  padding: 2px 6px;
+  background: rgba(4, 7, 10, 0.85);
+  color: var(--sx-edge-hi);
+  border: 1px solid var(--sx-edge-soft);
+}
+#wh-sector .cm-stage-tabs button:hover,
+#wh-sector .cm-stage-acts button:hover {
+  color: #ffffff;
+  box-shadow: inset 0 0 12px var(--sx-rim-glow), 0 0 10px var(--sx-rim-glow);
+}
+#wh-sector .cm-stage-tabs button.on {
+  border-image-source: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp"));
+  border-image-slice: 16 26 16 26 fill;
+  border-image-width: 5px 10px;
+  color: #fff8e6;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--cm-acc, var(--sx-edge-hi)) 30%, transparent);
+}
+#wh-sector .cm-stage-tabs button.on i {
+  color: #ffe8a8;
+}
+#wh-sector .cm-stage-acts {
+  display: inline-flex;
+  gap: 6px;
+}
+#wh-sector .cm-stage-acts button.go {
+  color: #ffffff;
+  box-shadow: inset 0 0 16px color-mix(in srgb, var(--cm-acc, var(--sx-acc)) 30%, transparent), 0 0 10px var(--sx-rim-glow);
+}
+
+/* ── 4. Общие пилюли, шкалы (--cs-bar-track-url), директивы и кованые микрокнопки ── */
+#wh-sector .cm-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  font: 700 10px/1.25 var(--cs-f-ui, sans-serif);
+  letter-spacing: 0.03em;
+  color: color-mix(in srgb, var(--pc, var(--sx-edge-hi)) 88%, #ffffff);
+  border: 1px solid color-mix(in srgb, var(--pc, var(--sx-edge)) 46%, var(--sx-edge-soft));
+  border-radius: 2px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--pc, var(--sx-bg-2)) 16%, rgba(8, 12, 16, 0.88)), rgba(4, 7, 10, 0.94));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  white-space: nowrap;
+}
+#wh-sector .cm-pill.is-muted {
+  color: var(--sx-ink);
+  border-color: var(--sx-edge-soft);
+  background: var(--sx-well);
+}
+#wh-sector .cm-sys-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 4px 6px;
+  border-image-repeat: stretch;
+  color: var(--sx-edge-hi);
+  font: 600 10.5px/1.2 var(--cs-f-ui, sans-serif);
+  cursor: pointer;
+  max-width: 100%;
+  transition: color 0.14s ease, box-shadow 0.14s ease;
+}
+#wh-sector .cm-sys-pill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#wh-sector .cm-sys-pill:not(.is-static):hover { color: #ffffff; box-shadow: inset 0 0 10px var(--sx-rim-glow); }
+#wh-sector .cm-sys-pill.is-static { cursor: default; color: var(--sx-ink); }
+
+#wh-sector .cm-obj-box {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: 9px;
+  border-image-repeat: stretch;
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--cm-acc, var(--sx-edge-hi)) 75%, var(--sx-edge)), 0 5px 14px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#wh-sector .cm-obj-box small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 700 10px/1 var(--cs-f-title, Georgia, serif);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sx-edge-hi);
+}
+#wh-sector .cm-obj-box small i { color: color-mix(in srgb, var(--cm-acc, var(--sx-edge-hi)) 80%, var(--sx-edge-hi)); }
+#wh-sector .cm-obj-box p {
+  margin: 0;
+  font: 500 12px/1.44 var(--cs-f-body, Georgia, serif);
+  color: var(--sx-ink-hi);
+}
+#wh-sector .cm-subpick { margin: 6px 0 8px; }
+
+/* Живописная кованая шкала прогресса (--cs-bar-track-url) */
+#wh-sector .cm-mbar {
+  display: block;
+  position: relative;
+  flex: 1 1 auto;
+  height: 12px;
+  min-width: 60px;
+  padding: 3px 5px;
+  box-sizing: border-box;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image: var(--cs-bar-track-url, url("../../assets/rogue-trader/sheet/cs-bar-track.webp")) 18 76 18 84 fill / 3px 5px stretch;
+  overflow: hidden;
+}
+#wh-sector .cm-mbar > u {
+  display: block;
+  height: 100%;
+  border-radius: 1px;
+  background: var(--cm-acc, var(--sx-acc, #6cd69a));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 0 6px color-mix(in srgb, var(--cm-acc, var(--sx-acc)) 35%, transparent);
+  transition: width 0.2s ease;
+}
+#wh-sector .cm-mbar.is-sup > u { background: #74c8e8; }
+
+#wh-sector .cm-st-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+#wh-sector .cm-st-btns.is-right { margin-left: auto; }
+#wh-sector .cm-st-btns button {
+  height: 21px;
+  min-height: 0;
+  min-width: 24px;
+  padding: 0 5px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill;
+  border-image-width: 4px 5px;
+  border-image-repeat: stretch;
+  color: var(--sx-edge-hi);
+  font: 700 9.5px/1 var(--cs-f-num, sans-serif);
+  cursor: pointer;
+  transition: color 0.12s ease, box-shadow 0.12s ease;
+}
+#wh-sector .cm-st-btns button:hover {
+  color: #ffffff;
+  box-shadow: inset 0 0 10px var(--sx-rim-glow);
+}
+
+/* Внутренний круглый портрет внутри кованой оправы --rt-chat-dial-url */
+#wh-sector .cm-dial-port {
+  width: 66%;
+  height: 66%;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 40% 35%, #161d26, #05070a 85%);
+  color: var(--sx-edge-hi);
+}
+#wh-sector .cm-dial-port img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  border: none !important;
+}
+#wh-sector .cm-dial-port img.is-crest {
+  width: 112%;
+  height: 112%;
+  object-fit: contain;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   5. ЕДИНОЕ РАДИАЛЬНОЕ МЕНЮ СВИТЫ («ОРБИТА» + «СХЕМА») В СТИЛЕ РЕЛИКВАРИЯ
+   ═══════════════════════════════════════════════════════════════════════════ */
+#wh-sector .cm-retinue {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+#wh-sector .cm-ret-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 8px;
+  padding: 6px 14px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image: var(--cs-sec-bar-url, url("../../assets/rogue-trader/sheet/cs-sec-bar.webp")) 15 62 15 62 fill / 5px 14px stretch;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.52);
+}
+#wh-sector .cm-retinue.is-compact .cm-ret-bar {
+  flex-wrap: wrap;
+}
+#wh-sector .cm-ret-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1 1 auto;
+  min-width: 0;
+  font: 700 11.5px/1.1 var(--cs-f-title, Georgia, serif);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--sx-edge-hi);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+}
+#wh-sector .cm-ret-title span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+#wh-sector .cm-ret-title i { color: color-mix(in srgb, var(--cm-acc, var(--sx-edge-hi)) 80%, var(--sx-edge-hi)); flex: none; }
+#wh-sector .cm-ret-title em {
+  flex: none;
+  font: 700 10.5px/1 var(--cs-f-num, sans-serif);
+  font-style: normal;
+  padding: 2px 6px;
+  background: rgba(5, 8, 12, 0.85);
+  border: 1px solid var(--sx-edge-soft);
+  color: var(--sx-edge-hi);
+}
+#wh-sector .cm-ret-ctrl {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 5px;
+}
+#wh-sector .cm-ret-seg,
+#wh-sector .cm-ret-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+#wh-sector .cm-ret-seg button,
+#wh-sector .cm-ret-acts button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 26px;
+  min-height: 0;
+  padding: 0 9px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill;
+  border-image-width: 5px 7px;
+  border-image-repeat: stretch;
+  color: var(--sx-ink);
+  font: 600 10.5px/1 var(--cs-f-ui, sans-serif);
+  cursor: pointer;
+  transition: color 0.14s ease, box-shadow 0.14s ease;
+}
+#wh-sector .cm-ret-acts button.is-ico {
+  width: 28px;
+  padding: 0;
+}
+#wh-sector .cm-ret-seg button i,
+#wh-sector .cm-ret-acts button i {
+  color: var(--sx-edge-hi);
+}
+#wh-sector .cm-ret-seg button.on,
+#wh-sector .cm-ret-acts button.on,
+#wh-sector .cm-ret-acts button.go {
+  color: #ffffff;
+  box-shadow: inset 0 0 14px color-mix(in srgb, var(--cm-acc, var(--sx-acc)) 34%, transparent), 0 0 8px var(--sx-rim-glow);
+}
+#wh-sector .cm-ret-seg button:hover,
+#wh-sector .cm-ret-acts button:hover {
+  color: #ffffff;
+  box-shadow: inset 0 0 12px var(--sx-rim-glow);
+}
+#wh-sector .cm-retinue.is-compact .cm-ret-acts button span { display: none; }
+
+/* Узел высшего командования (Лорд-Инквизитор / Магистр Ордена) с сургучной печатью */
+#wh-sector .cm-sup-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+#wh-sector .cm-sup-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 14px;
+  max-width: 470px;
+  width: 100%;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: 10px;
+  border-image-repeat: stretch;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.72), inset 0 1px 0 var(--sx-rim-glow);
+  cursor: pointer;
+  transition: box-shadow 0.15s ease;
+}
+#wh-sector .cm-sup-card:hover {
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.8), inset 0 0 14px var(--sx-rim-glow);
+}
+#wh-sector .cm-sup-card.is-sel {
+  box-shadow: 0 0 0 1px var(--sx-edge-hi), 0 10px 26px rgba(0, 0, 0, 0.85), inset 0 0 18px color-mix(in srgb, var(--cm-acc, var(--sx-edge-hi)) 24%, transparent);
+}
+#wh-sector .cm-sup-ava {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--rt-chat-dial-url, url("../../assets/rogue-trader/ui/rt-chat-dial.webp")) center / 100% 100% no-repeat;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.9));
+}
+#wh-sector .cm-sup-seal {
+  width: 28px;
+  height: 34px;
+  object-fit: contain;
+  flex: none;
+  border: none !important;
+  opacity: 0.92;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.85));
+}
+#wh-sector .cm-sup-tx { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+#wh-sector .cm-sup-tx small { font: 700 9.5px/1.1 var(--cs-f-title, Georgia, serif); letter-spacing: 0.09em; text-transform: uppercase; color: var(--sx-edge-hi); }
+#wh-sector .cm-sup-tx b { font: 700 14px/1.15 var(--cs-f-title, Georgia, serif); color: var(--sx-ink-hi); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); }
+#wh-sector .cm-sup-tx em { font: 500 11px/1.25 var(--cs-f-body, Georgia, serif); font-style: italic; color: var(--sx-ink-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#wh-sector .cm-sup-acts { display: flex; gap: 4px; flex: none; }
+#wh-sector .cm-sup-stem {
+  position: relative;
+  width: 2px;
+  height: 18px;
+  background: linear-gradient(180deg, var(--sx-edge-hi), color-mix(in srgb, var(--sx-edge) 35%, transparent));
+  display: grid;
+  place-items: center;
+}
+#wh-sector .cm-sup-stem > i {
+  width: 7px;
+  height: 7px;
+  background: var(--sx-edge-hi);
+  transform: rotate(45deg);
+  box-shadow: 0 0 8px var(--sx-rim-glow);
+}
+
+/* Живописная тактическая Астролябия («Орбита») */
+#wh-sector .cm-ret-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+}
+#wh-sector .cm-ret-canvas {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+#wh-sector .cm-rad-stage {
+  position: relative;
+  width: min(560px, 100%);
+  aspect-ratio: 1 / 1;
+  border: 2px solid var(--sx-edge);
+  outline: 1px solid rgba(0, 0, 0, 0.9);
+  background:
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--cm-acc, var(--sx-acc)) 9%, transparent) 0%, transparent 56%),
+    url("../../assets/rogue-trader/campaign/cm-astrolabe-orrery.webp") center / 100% 100% no-repeat,
+    #06090c;
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.85),
+    inset 0 0 28px rgba(0, 0, 0, 0.55);
+  overflow: visible;
+}
+#wh-sector .cm-retinue.is-compact .cm-rad-stage {
+  width: min(360px, 100%);
+}
+#wh-sector .cm-rad-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#wh-sector .cm-rad-orbit {
+  fill: none;
+  stroke: rgba(218, 184, 114, 0.24);
+  stroke-width: 1.25;
+}
+#wh-sector .cm-rad-orbit.is-outer {
+  stroke-dasharray: 5 5;
+  stroke: rgba(218, 184, 114, 0.28);
+}
+#wh-sector .cm-rad-orbit.is-core {
+  stroke: color-mix(in srgb, var(--sx-edge-hi) 46%, transparent);
+  stroke-width: 1.5;
+}
+#wh-sector .cm-rad-spoke {
+  stroke: rgba(214, 178, 108, 0.36);
+  stroke-width: 1.5;
+}
+#wh-sector .cm-rad-spoke.is-branch { stroke-dasharray: 4 3; }
+#wh-sector .cm-rad-spoke.is-hi {
+  stroke: color-mix(in srgb, var(--cm-acc, var(--sx-edge-hi)) 72%, #f5dca0);
+  stroke-width: 2.4;
+}
+
+#wh-sector .cm-rad-nodes { position: absolute; inset: 0; }
+#wh-sector .cm-rad-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: auto !important;
+  height: auto !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  cursor: pointer;
+  z-index: 2;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+#wh-sector .cm-rad-node:hover {
+  transform: translate(-50%, -50%) scale(1.06);
+  z-index: 5;
+}
+#wh-sector .cm-rad-node.is-sel { z-index: 6; }
+#wh-sector .cm-rad-node.st-kia { opacity: 0.56; filter: saturate(0.45); }
+
+/* Кованый круглый медальон-оправа --rt-chat-dial-url для каждого узла орбиты */
+#wh-sector .cm-rad-ring {
+  position: relative;
+  flex: 0 0 auto !important;
+  width: 66px;
+  height: 66px;
+  aspect-ratio: 1 / 1;
+  border: none;
+  border-radius: 50%;
+  background: var(--rt-chat-dial-url, url("../../assets/rogue-trader/ui/rt-chat-dial.webp")) center / 100% 100% no-repeat;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.92));
+  display: grid;
+  place-items: center;
+  overflow: visible;
+  font-size: 16px;
+}
+#wh-sector .cm-rad-node.is-center .cm-rad-ring {
+  width: 88px;
+  height: 88px;
+  font-size: 24px;
+  filter:
+    drop-shadow(0 0 12px color-mix(in srgb, var(--cm-acc, var(--sx-edge-hi)) 48%, transparent))
+    drop-shadow(0 8px 18px rgba(0, 0, 0, 0.95));
+}
+#wh-sector .cm-rad-node.is-outer .cm-rad-ring {
+  width: 56px;
+  height: 56px;
+  font-size: 14px;
+}
+#wh-sector .cm-retinue.is-compact .cm-rad-ring { width: 50px; height: 50px; font-size: 13px; }
+#wh-sector .cm-retinue.is-compact .cm-rad-node.is-center .cm-rad-ring { width: 66px; height: 66px; font-size: 18px; }
+#wh-sector .cm-retinue.is-compact .cm-rad-node.is-outer .cm-rad-ring { width: 42px; height: 42px; font-size: 11px; }
+
+#wh-sector .cm-rad-node.is-sel .cm-rad-ring {
+  filter:
+    drop-shadow(0 0 10px color-mix(in srgb, var(--cm-acc, var(--sx-edge-hi)) 78%, #fff1c2))
+    drop-shadow(0 6px 16px rgba(0, 0, 0, 0.95));
+}
+#wh-sector .cm-rad-port {
+  width: 65%;
+  height: 65%;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 38% 32%, #1b222c, #06080c 88%);
+  color: var(--sx-edge-hi);
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.85);
+}
+#wh-sector .cm-rad-port img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  border: none !important;
+}
+#wh-sector .cm-rad-port img.is-crest {
+  width: 112%;
+  height: 112%;
+  object-fit: contain;
+}
+#wh-sector .cm-rad-dot {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid #080a0e;
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.55), 0 0 7px currentColor;
+}
+
+/* Гравированный бронзовый шильдик имени под медальоном (--cs-mini-plate-url) */
+#wh-sector .cm-rad-plaque {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 152px;
+  margin-top: -3px;
+  padding: 4px 10px 3px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 5px 8px stretch;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.92));
+}
+#wh-sector .cm-rad-plaque b {
+  font: 700 10.5px/1.15 var(--cs-f-title, Georgia, serif);
+  letter-spacing: 0.03em;
+  color: var(--sx-ink-hi);
+  max-width: 132px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95);
+}
+#wh-sector .cm-rad-plaque small {
+  font: 600 9px/1.1 var(--cs-f-ui, sans-serif);
+  color: var(--sx-edge-hi);
+  max-width: 132px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#wh-sector .cm-retinue.is-compact .cm-rad-plaque { max-width: 92px; padding: 2px 6px; }
+#wh-sector .cm-retinue.is-compact .cm-rad-plaque b { font-size: 9px; max-width: 78px; }
+#wh-sector .cm-retinue.is-compact .cm-rad-plaque small { display: none; }
+
+#wh-sector .cm-node-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  font: 700 9.5px/1.1 var(--cs-f-num, sans-serif);
+  color: color-mix(in srgb, var(--bc, var(--sx-edge-hi)) 90%, #ffffff);
+  border: 1px solid color-mix(in srgb, var(--bc, var(--sx-edge)) 55%, var(--sx-edge-soft));
+  border-radius: 2px;
+  background: rgba(5, 8, 12, 0.94);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.85);
+  white-space: nowrap;
+}
+
+/* ── 6. Иерархическая схема с коваными карточками токенов («Схема») ── */
+#wh-sector .cm-scheme {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+#wh-sector .cm-scheme-tier { display: flex; flex-direction: column; gap: 8px; }
+#wh-sector .cm-scheme-lbl {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 14px 4px;
+  border: 0 solid transparent;
+  border-image: var(--cs-sec-bar-url, url("../../assets/rogue-trader/sheet/cs-sec-bar.webp")) 15 62 15 62 fill / 4px 12px stretch;
+  font: 700 10.5px/1.15 var(--cs-f-title, Georgia, serif);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sx-edge-hi);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+}
+#wh-sector .cm-scheme-lbl em {
+  margin-left: auto;
+  font-style: normal;
+  font-family: var(--cs-f-num, sans-serif);
+  color: var(--sx-ink-dim);
+}
+#wh-sector .cm-scheme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+  gap: 9px;
+}
+#wh-sector .cm-scheme-tier.is-center .cm-scheme-grid {
+  grid-template-columns: minmax(260px, 440px);
+  justify-content: center;
+}
+#wh-sector .cm-tok-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 11px 13px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: 9px;
+  border-image-repeat: stretch;
+  box-shadow: inset 3px 0 0 var(--sc, var(--sx-edge-hi)), 0 5px 14px rgba(0, 0, 0, 0.56);
+  cursor: pointer;
+  transition: box-shadow 0.14s ease, transform 0.14s ease;
+}
+#wh-sector .cm-tok-card:hover {
+  transform: translateY(-1px);
+  box-shadow: inset 3px 0 0 var(--sc, var(--sx-edge-hi)), 0 8px 18px rgba(0, 0, 0, 0.72), inset 0 0 14px var(--sx-rim-glow);
+}
+#wh-sector .cm-tok-card.is-sel {
+  box-shadow:
+    inset 3px 0 0 var(--cm-acc, var(--sx-edge-hi)),
+    0 0 0 1px var(--sx-edge-hi),
+    0 8px 20px rgba(0, 0, 0, 0.78),
+    inset 0 0 16px color-mix(in srgb, var(--cm-acc, var(--sx-acc)) 22%, transparent);
+}
+#wh-sector .cm-tok-frame {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--rt-chat-dial-url, url("../../assets/rogue-trader/ui/rt-chat-dial.webp")) center / 100% 100% no-repeat;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.9));
+  font-size: 16px;
+}
+#wh-sector .cm-tok-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+#wh-sector .cm-tok-body b { font: 700 13.5px/1.15 var(--cs-f-title, Georgia, serif); color: var(--sx-ink-hi); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9); }
+#wh-sector .cm-tok-role { font: 700 10px/1.15 var(--cs-f-ui, sans-serif); color: var(--sx-edge-hi); text-transform: uppercase; letter-spacing: 0.05em; }
+#wh-sector .cm-tok-zone { font: 500 11.5px/1.35 var(--cs-f-body, Georgia, serif); color: var(--sx-ink); }
+#wh-sector .cm-tok-cov { font: 600 10.5px/1.2 var(--cs-f-ui, sans-serif); color: #8ad6f2; display: flex; align-items: center; gap: 5px; }
+#wh-sector .cm-tok-foot { display: flex; align-items: center; gap: 5px; margin-top: 3px; flex-wrap: wrap; }
+
+/* ── 7. Инспектор выбранного члена Свиты (кованое досье Реликвария) ── */
+#wh-sector .cm-ret-insp {
+  width: 100%;
+  padding: 13px 15px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: 10px;
+  border-image-repeat: stretch;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.68), inset 0 1px 0 var(--sx-rim-glow);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#wh-sector .cm-ri-head { display: flex; align-items: center; gap: 11px; }
+#wh-sector .cm-ri-ava {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--rt-chat-dial-url, url("../../assets/rogue-trader/ui/rt-chat-dial.webp")) center / 100% 100% no-repeat;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.92));
+  font-size: 16px;
+}
+#wh-sector .cm-ri-id { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
+#wh-sector .cm-ri-id small { font: 700 10px/1.1 var(--cs-f-ui, sans-serif); letter-spacing: 0.06em; text-transform: uppercase; color: var(--sx-edge-hi); }
+#wh-sector .cm-ri-id b { font: 700 15.5px/1.15 var(--cs-f-title, Georgia, serif); color: var(--sx-ink-hi); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92); }
+#wh-sector .cm-ri-zone {
+  padding: 7px 10px;
+  border: 0 solid transparent;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 6px 8px;
+  border-image-repeat: stretch;
+  font: 500 12px/1.4 var(--cs-f-body, Georgia, serif);
+  color: var(--sx-ink-hi);
+}
+#wh-sector .cm-ri-zone span { color: var(--sx-edge-hi); font-weight: 700; }
+#wh-sector .cm-ri-note { font: 500 12px/1.44 var(--cs-f-body, Georgia, serif); color: var(--sx-ink); white-space: pre-wrap; }
+#wh-sector .cm-ri-stealth,
+#wh-sector .cm-ri-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 0 solid transparent;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 6px 8px;
+  border-image-repeat: stretch;
+}
+#wh-sector .cm-ri-meter { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+#wh-sector .cm-st-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font: 600 11.5px/1.2 var(--cs-f-ui, sans-serif);
+}
+#wh-sector .cm-st-row em { font-style: normal; opacity: 0.8; font-size: 10.5px; }
+#wh-sector .cm-ri-cover { font: 600 11px/1.25 var(--cs-f-ui, sans-serif); color: #8ad6f2; }
+#wh-sector .cm-ret-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 36px 20px;
+  border: 0 solid transparent;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 8px 10px;
+  border-image-repeat: stretch;
+  color: var(--sx-ink-dim);
+}
+#wh-sector .cm-ret-empty i { font-size: 32px; color: var(--sx-edge-hi); opacity: 0.78; }
+#wh-sector .cm-ret-empty b { font: 700 15.5px/1.2 var(--cs-f-title, Georgia, serif); color: var(--sx-ink-hi); }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   8. ФРОНТ ГВАРДИИ / АСТАРТЕС / МИР-КОРАБЛЬ / КАБАЛ (ВОЕННЫЕ ПЛАНШЕТЫ)
+   ═══════════════════════════════════════════════════════════════════════════ */
+#wh-sector .cm-camp-list { display: flex; flex-direction: column; gap: 12px; }
+#wh-sector .cm-camp-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: 10px;
+  border-image-repeat: stretch;
+  box-shadow: inset 3px 0 0 var(--cc, var(--sx-edge-hi)), 0 8px 22px rgba(0, 0, 0, 0.65);
+}
+#wh-sector .cm-camp-h { display: flex; align-items: flex-start; gap: 10px; }
+#wh-sector .cm-camp-ico {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: none;
+  background: var(--rt-chat-ico-url, url("../../assets/rogue-trader/ui/rt-chat-ico-frame.webp")) center / 100% 100% no-repeat;
+  color: var(--cc, var(--sx-edge-hi));
+  font-size: 15px;
+}
+#wh-sector .cm-camp-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+#wh-sector .cm-camp-t b { font: 700 15px/1.2 var(--cs-f-title, Georgia, serif); color: var(--sx-ink-hi); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92); }
+#wh-sector .cm-camp-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+#wh-sector .cm-camp-sum { margin: 0; font: 500 12.5px/1.46 var(--cs-f-body, Georgia, serif); color: var(--sx-ink); }
+
+#wh-sector .cm-front-meter { display: flex; flex-direction: column; gap: 5px; }
+#wh-sector .cm-fm-labels {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: 700 10.5px/1.1 var(--cs-f-title, Georgia, serif);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+#wh-sector .cm-fm-labels .is-bad { color: #e27070; }
+#wh-sector .cm-fm-labels .is-ok  { color: #7ed6a3; }
+#wh-sector .cm-fm-labels b { font-family: var(--cs-f-num, sans-serif); color: var(--sx-edge-hi); text-transform: none; letter-spacing: 0.02em; }
+#wh-sector .cm-fm-track {
+  position: relative;
+  height: 18px;
+  padding: 4px 7px;
+  box-sizing: border-box;
+  border: 0 solid transparent;
+  border-image: var(--cs-bar-track-url, url("../../assets/rogue-trader/sheet/cs-bar-track.webp")) 18 76 18 84 fill / 4px 7px stretch;
+}
+#wh-sector .cm-fm-well {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, rgba(182, 46, 52, 0.24), rgba(5, 8, 12, 0.85) 50%, rgba(72, 184, 122, 0.24));
+  overflow: hidden;
+  border-radius: 1px;
+}
+#wh-sector .cm-fm-mid {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--sx-edge-hi);
+  box-shadow: 0 0 6px rgba(240, 213, 140, 0.7);
+  z-index: 2;
+}
+#wh-sector .cm-fm-fill {
+  display: block;
+  height: 100%;
+  opacity: 0.88;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  transition: width 0.2s ease;
+}
+
+#wh-sector .cm-reasons-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+#wh-sector .cm-reason-col {
+  padding: 10px 12px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 7px 9px;
+  border-image-repeat: stretch;
+}
+#wh-sector .cm-reason-col.is-win  { box-shadow: inset 3px 0 0 #6cd69a; }
+#wh-sector .cm-reason-col.is-loss { box-shadow: inset 3px 0 0 #d85258; }
+#wh-sector .cm-reason-h {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 700 10.5px/1.2 var(--cs-f-title, Georgia, serif);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+#wh-sector .cm-reason-col.is-win  .cm-reason-h { color: #8adba8; }
+#wh-sector .cm-reason-col.is-loss .cm-reason-h { color: #e88484; }
+#wh-sector .cm-reason-col ul { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px; font: 500 12px/1.36 var(--cs-f-body, Georgia, serif); color: var(--sx-ink); }
+
+#wh-sector .cm-camp-ops {
+  padding: 8px 11px;
+  border: 0 solid transparent;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 6px 8px;
+  border-image-repeat: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+#wh-sector .cm-camp-ops-h { font: 700 10px/1.1 var(--cs-f-title, Georgia, serif); letter-spacing: 0.07em; text-transform: uppercase; color: var(--sx-edge-hi); }
+#wh-sector .cm-camp-oprow { display: flex; align-items: baseline; gap: 7px; font: 500 11.5px/1.34 var(--cs-f-ui, sans-serif); color: var(--sx-ink); }
+#wh-sector .cm-camp-oprow b { color: var(--sx-ink-hi); white-space: nowrap; }
+
+/* Логистика, иерархия подразделений, операции и досье врага */
+#wh-sector .cm-log-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--sx-edge-soft);
+}
+#wh-sector .cm-log-row:last-of-type { border-bottom: none; }
+#wh-sector .cm-log-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; font: 600 11.5px/1.2 var(--cs-f-ui, sans-serif); color: var(--sx-ink); }
+#wh-sector .cm-log-top i { width: 14px; text-align: center; color: var(--sx-edge-hi); margin-right: 5px; }
+#wh-sector .cm-log-top b { font-family: var(--cs-f-num, sans-serif); }
+#wh-sector .cm-log-row.tone-ok   .cm-log-top b { color: #7ed6a3; }
+#wh-sector .cm-log-row.tone-ok   .cm-mbar > u  { background-color: #6cd69a; }
+#wh-sector .cm-log-row.tone-warn .cm-log-top b { color: #ecc066; }
+#wh-sector .cm-log-row.tone-warn .cm-mbar > u  { background-color: #e5b352; }
+#wh-sector .cm-log-row.tone-bad  .cm-log-top b { color: #e86b6e; }
+#wh-sector .cm-log-row.tone-bad  .cm-mbar > u  { background-color: #df4b4e; }
+#wh-sector .cm-log-ctrl { display: flex; align-items: center; gap: 6px; }
+#wh-sector .cm-log-note { font: italic 10.5px/1.25 var(--cs-f-body, Georgia, serif); color: var(--sx-ink-dim); }
+
+#wh-sector .cm-unit-tree { display: flex; flex-direction: column; gap: 7px; }
+#wh-sector .cm-unit-card {
+  margin-left: calc(var(--depth, 0) * 14px);
+  padding: 10px 12px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: 8px;
+  border-image-repeat: stretch;
+  box-shadow: inset 3px 0 0 var(--uc, var(--sx-edge-hi)), 0 4px 12px rgba(0, 0, 0, 0.52);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#wh-sector .cm-u-head { display: flex; align-items: center; gap: 8px; }
+#wh-sector .cm-u-head > i { color: var(--uc, var(--sx-edge-hi)); flex: none; font-size: 13px; }
+#wh-sector .cm-u-id { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+#wh-sector .cm-u-id b { font: 700 13px/1.15 var(--cs-f-title, Georgia, serif); color: var(--sx-ink-hi); }
+#wh-sector .cm-u-id small { font: 600 10px/1.2 var(--cs-f-ui, sans-serif); color: var(--sx-ink-dim); }
+#wh-sector .cm-u-stats { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; font: 600 11px/1.2 var(--cs-f-ui, sans-serif); color: var(--sx-ink); }
+#wh-sector .cm-u-stats b { font-family: var(--cs-f-num, sans-serif); color: var(--sx-edge-hi); }
+#wh-sector .cm-u-note { font: 500 11.5px/1.38 var(--cs-f-body, Georgia, serif); color: var(--sx-ink-dim); }
+
+#wh-sector .cm-op-card,
+#wh-sector .cm-enemy-card,
+#wh-sector .cm-case-card {
+  padding: 11px 13px;
+  margin-bottom: 8px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: 9px;
+  border-image-repeat: stretch;
+  box-shadow: inset 3px 0 0 var(--oc, var(--cm-th, var(--cc, var(--sx-edge-hi)))), 0 5px 14px rgba(0, 0, 0, 0.56);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#wh-sector .cm-op-h,
+#wh-sector .cm-ec-head,
+#wh-sector .cm-case-h { display: flex; align-items: flex-start; gap: 8px; }
+#wh-sector .cm-op-h b,
+#wh-sector .cm-case-t b { flex: 1 1 auto; font: 700 13.5px/1.2 var(--cs-f-title, Georgia, serif); color: var(--sx-ink-hi); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9); }
+#wh-sector .cm-op-tags,
+#wh-sector .cm-case-badges,
+#wh-sector .cm-ec-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font: 600 10.5px/1.2 var(--cs-f-ui, sans-serif); color: var(--sx-ink-dim); }
+#wh-sector .cm-op-obj,
+#wh-sector .cm-op-reason,
+#wh-sector .cm-ec-kv { font: 500 12px/1.38 var(--cs-f-body, Georgia, serif); color: var(--sx-ink); }
+#wh-sector .cm-ec-kv span { font-weight: 700; color: var(--sx-edge-hi); }
+#wh-sector .cm-ec-kv.is-good span { color: #7ed6a3; }
+#wh-sector .cm-ec-ava {
+  width: 40px;
+  height: 40px;
+  padding: 4px;
+  box-sizing: border-box;
+  flex: none;
+  border: none;
+  background: var(--rt-chat-ico-url, url("../../assets/rogue-trader/ui/rt-chat-ico-frame.webp")) center / 100% 100% no-repeat;
+  display: grid;
+  place-items: center;
+  color: var(--cm-th, #df4b4e);
+  overflow: hidden;
+}
+#wh-sector .cm-ec-ava img { width: 100%; height: 100%; object-fit: cover; border: none !important; }
+#wh-sector .cm-ec-id { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+#wh-sector .cm-ec-id b { font: 700 13.5px/1.15 var(--cs-f-title, Georgia, serif); color: var(--sx-ink-hi); }
+#wh-sector .cm-ec-id small { font: 600 10.5px/1.2 var(--cs-f-ui, sans-serif); color: var(--sx-ink-dim); }
+#wh-sector .cm-ec-desc { font: 500 12px/1.44 var(--cs-f-body, Georgia, serif); color: var(--sx-ink-hi); white-space: pre-wrap; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   9. ИНКВИЗИЦИЯ / АРЛЕКИНЫ / КОВЕН — СКРЫТНОСТЬ, ДЕЛА И УЛИКИ
+   ═══════════════════════════════════════════════════════════════════════════ */
+#wh-sector .cm-st-gauge { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+#wh-sector .cm-st-gauge:last-child { margin-bottom: 0; }
+#wh-sector .cm-st-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; font: 600 11.5px/1.2 var(--cs-f-ui, sans-serif); color: var(--sx-ink); }
+#wh-sector .cm-st-top i { color: var(--sx-edge-hi); margin-right: 3px; }
+#wh-sector .cm-st-top b { font-family: var(--cs-f-num, sans-serif); white-space: nowrap; }
+#wh-sector .cm-st-ctrl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#wh-sector .cm-stealth-warn {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  margin-bottom: 8px;
+  border: 0 solid transparent;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 6px 8px;
+  border-image-repeat: stretch;
+  box-shadow: inset 3px 0 0 #e87e44;
+  color: #ffd3b3;
+  font: 600 11px/1.32 var(--cs-f-ui, sans-serif);
+}
+#wh-sector .cm-agent-st {
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: 8px;
+  border-image-repeat: stretch;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+#wh-sector .cm-as-head { display: flex; align-items: center; gap: 9px; margin-bottom: 7px; }
+#wh-sector .cm-as-ava {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--rt-chat-dial-url, url("../../assets/rogue-trader/ui/rt-chat-dial.webp")) center / 100% 100% no-repeat;
+  font-size: 12px;
+}
+#wh-sector .cm-as-id { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+#wh-sector .cm-as-id b { font: 700 12.5px/1.15 var(--cs-f-title, Georgia, serif); color: var(--sx-ink-hi); }
+#wh-sector .cm-as-id small { font: 600 10px/1.2 var(--cs-f-ui, sans-serif); color: var(--sx-ink-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+#wh-sector .cm-slog-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 8px;
+  margin-bottom: 4px;
+  border: 0 solid transparent;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 5px 7px;
+  border-image-repeat: stretch;
+  box-shadow: inset 3px 0 0 var(--sx-edge);
+  font: 500 11px/1.32 var(--cs-f-ui, sans-serif);
+}
+#wh-sector .cm-slog-row.is-bad { box-shadow: inset 3px 0 0 #df4b4e; }
+#wh-sector .cm-slog-row.is-bad b { color: #e86b6e; }
+#wh-sector .cm-slog-row.is-ok  { box-shadow: inset 3px 0 0 #6cd69a; }
+#wh-sector .cm-slog-row.is-ok  b { color: #7ed6a3; }
+#wh-sector .cm-slog-row em { font-style: normal; color: var(--sx-edge-hi); }
+
+#wh-sector .cm-case-card.is-main {
+  border-image-source: var(--cs-panel-url, url("../../assets/rogue-trader/sheet/cs-panel-imperium.webp"));
+  border-image-slice: 76 fill;
+  border-image-width: 11px;
+  padding: 14px 16px;
+  box-shadow: inset 3px 0 0 var(--cm-acc, var(--sx-edge-hi)), 0 8px 24px rgba(0, 0, 0, 0.72);
+}
+#wh-sector .cm-case-seal {
+  width: 30px;
+  height: 38px;
+  object-fit: contain;
+  flex: none;
+  border: none !important;
+  filter: drop-shadow(0 3px 7px rgba(0, 0, 0, 0.9));
+}
+#wh-sector .cm-case-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+
+#wh-sector .cm-tag-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+#wh-sector .cm-tag-bar a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill;
+  border-image-width: 4px 6px;
+  border-image-repeat: stretch;
+  color: var(--sx-ink);
+  font: 600 10.5px/1.1 var(--cs-f-ui, sans-serif);
+  cursor: pointer;
+  transition: color 0.12s ease, box-shadow 0.12s ease;
+}
+#wh-sector .cm-tag-bar a:hover { color: #ffffff; box-shadow: inset 0 0 10px var(--sx-rim-glow); }
+#wh-sector .cm-tag-bar a.on {
+  color: #ffffff;
+  box-shadow: inset 0 -2px 0 var(--tc, var(--sx-edge-hi)), inset 0 0 12px color-mix(in srgb, var(--tc, var(--cm-acc)) 28%, transparent);
+}
+#wh-sector .cm-tag-bar em { font-style: normal; font-family: var(--cs-f-num, sans-serif); color: var(--sx-edge-hi); }
+
+#wh-sector .cm-notes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+  gap: 9px;
+  margin-bottom: 10px;
+}
+#wh-sector .cm-note-card {
+  padding: 11px 13px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: 9px;
+  border-image-repeat: stretch;
+  box-shadow: inset 0 2px 0 var(--tc, var(--sx-edge-hi)), 0 5px 14px rgba(0, 0, 0, 0.56);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#wh-sector .cm-note-card.is-gm { box-shadow: inset 0 2px 0 #e5b352, 0 5px 14px rgba(0, 0, 0, 0.56); }
+#wh-sector .cm-note-h { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+#wh-sector .cm-note-h b { flex: 1 1 120px; font: 700 13px/1.2 var(--cs-f-title, Georgia, serif); color: var(--sx-ink-hi); }
+#wh-sector .cm-note-body { font: 500 12px/1.44 var(--cs-f-body, Georgia, serif); color: var(--sx-ink); white-space: pre-wrap; }
+#wh-sector .cm-note-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font: 600 10.5px/1.2 var(--cs-f-ui, sans-serif); color: var(--sx-ink-dim); padding-top: 4px; border-top: 1px solid var(--sx-edge-soft); }
+#wh-sector .cm-gm-ico { color: #e5b352; font-size: 11px; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   10. ВАРБАНДА / КОРСАРЫ / РЕЙД-БАНДА И ЖИВОЙ ФЛОТ
+   ═══════════════════════════════════════════════════════════════════════════ */
+#wh-sector .cm-wb-power {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin: 8px 0 10px;
+}
+#wh-sector .cm-wb-pcol {
+  padding: 10px 8px 9px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 7px 9px stretch;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.56);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+#wh-sector .cm-wb-pcol small { font: 700 9.5px/1.15 var(--cs-f-title, Georgia, serif); letter-spacing: 0.06em; text-transform: uppercase; color: var(--sx-edge-hi); text-align: center; }
+#wh-sector .cm-wb-pcol b { font: 700 24px/1 var(--cs-f-num, sans-serif); color: var(--sx-ink-hi); text-shadow: 0 0 10px var(--sx-rim-glow); }
+
+#wh-sector .cm-ship-row {
+  padding: 10px 12px;
+  margin-bottom: 7px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: 8px;
+  border-image-repeat: stretch;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#wh-sector .cm-ship-h { display: flex; align-items: center; gap: 7px; }
+#wh-sector .cm-ship-h > i { color: var(--sx-edge-hi); }
+#wh-sector .cm-ship-h b { flex: 1 1 auto; min-width: 0; font: 700 13px/1.2 var(--cs-f-title, Georgia, serif); color: var(--sx-ink-hi); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#wh-sector .cm-ship-bars { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+#wh-sector .cm-ship-bars > span { display: flex; flex-direction: column; gap: 3px; font: 600 10.5px/1.1 var(--cs-f-ui, sans-serif); }
+#wh-sector .cm-ship-bars em { font-style: normal; color: var(--sx-ink-dim); }
+#wh-sector .cm-ship-bars b  { font-family: var(--cs-f-num, sans-serif); color: var(--sx-edge-hi); }
+
+/* ── 11. Диалоги редактирования Штаба Кампании (WhDialog) ── */
+.cm-dlg-form {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  font-family: var(--cs-f-ui, sans-serif);
+}
+.cm-dlg-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.cm-dlg-grid.is-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cm-fld {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.cm-fld > span {
+  font: 700 10.5px/1.15 var(--cs-f-title, Georgia, serif);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cs-rim-hi, #f0d48a);
+}
+.cm-fld input,
+.cm-fld select,
+.cm-fld textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 10px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 6px 8px;
+  border-image-repeat: stretch;
+  color: var(--cs-ink-hi, #f6edd6);
+  font: 500 12px/1.3 var(--cs-f-ui, sans-serif);
+}
+.cm-pick-row { display: flex; gap: 5px; }
+.cm-pick-row input { flex: 1 1 auto; min-width: 0; }
+.cm-pick-row button {
+  flex: 0 0 32px;
+  padding: 0;
+  cursor: pointer;
+  border: 0 solid transparent;
+  background: transparent;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill;
+  border-image-width: 5px 6px;
+  border-image-repeat: stretch;
+  color: var(--cs-rim-hi, #f0d48a);
+}
+.cm-log-edit-row {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  gap: 8px;
+  align-items: end;
+}
+
+/* Аккуратная посадка кнопки «Тест ФП» в левой колонке Протектората без обрезки */
+#wh-sector .px-pf-acts button.go {
+  padding: 3px 7px !important;
+  font-size: 10px !important;
+  gap: 4px !important;
+  min-width: 0 !important;
+}
+
+/* ── 12. Адаптация под маленькие мониторы (1280×720, 1366×768) ── */
+@media (max-width: 1366px), (max-height: 780px) {
+  #wh-sector .px-crest.is-medallion { width: 50px; height: 50px; }
+  #wh-sector .cm-rad-stage { width: min(440px, 100%); }
+  #wh-sector .cm-rad-ring { width: 54px; height: 54px; font-size: 14px; }
+  #wh-sector .cm-rad-node.is-center .cm-rad-ring { width: 72px; height: 72px; font-size: 20px; }
+  #wh-sector .cm-rad-node.is-outer .cm-rad-ring  { width: 46px; height: 46px; font-size: 12px; }
+  #wh-sector .cm-rad-plaque { max-width: 124px; padding: 3px 7px; }
+  #wh-sector .cm-rad-plaque b { max-width: 108px; font-size: 9.5px; }
+  #wh-sector .cm-rad-plaque small { max-width: 108px; font-size: 8.5px; }
+  #wh-sector .cm-reasons-grid { grid-template-columns: 1fr; }
+  #wh-sector .cm-stage-bar { padding: 7px 10px; margin: 0 -10px 9px; }
+  #wh-sector .cm-stage-tabs button,
+  #wh-sector .cm-stage-acts button { height: 28px; padding: 0 9px; font-size: 10px; }
+  #wh-sector .cm-ret-bar { padding: 5px 10px; }
+  #wh-sector .cm-ret-acts button span { display: none; }
+  #wh-sector .cm-sup-card { padding: 7px 11px; }
+  #wh-sector .cm-sup-ava  { width: 40px; height: 40px; }
+  #wh-sector .cm-st-ctrl { flex-wrap: wrap; }
+}
+@media (max-width: 1120px) {
+  #wh-sector .cm-rad-stage { width: min(370px, 100%); }
+  #wh-sector .cm-mgrid { grid-template-columns: 1fr; }
+}

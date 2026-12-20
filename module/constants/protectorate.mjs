@@ -5,6 +5,7 @@
 // ════════════════════════════════════════════════════════════════════════
 
 import { defaultDynastyState } from "./protectorate-dynasty.mjs";
+import { defaultCampaignState } from "./campaign-modes.mjs";
 
 export {
   DYNASTY_RENOWN, DYNASTY_CREEDS, DYNASTY_LEGACY_KINDS, DYNASTY_LEGACY_PRESETS,
@@ -418,6 +419,7 @@ export function defaultProtectorateState() {
       notes: ""
     },
     dynasty: defaultDynastyState(),
+    campaign: defaultCampaignState("rogueTrader"),
     pf: {
       earned: 0,
       tempBurn: 0,

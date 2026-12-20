@@ -870,9 +870,9 @@
     "semantic_hash": ""
   },
   "module/constants/protectorate.mjs": {
-    "mtime": 1797718442.8849916,
-    "seen": 1797769956.5157492,
-    "ast_hash": "0346c7bfe9401f9aaac73a1d4ec74ce1",
+    "mtime": 1797790336.6909401,
+    "seen": 1797791269.4532094,
+    "ast_hash": "9f791c837278299b2949eb6ac87e685b",
     "semantic_hash": ""
   },
   "module/constants/psychic-powers-library.mjs": {
@@ -1620,9 +1620,9 @@
     "semantic_hash": ""
   },
   "system.json": {
-    "mtime": 1797788797.7732732,
-    "seen": 1797789040.6203964,
-    "ast_hash": "f41c0f48be5efe0da15ca07e6b5eddc4",
+    "mtime": 1797790921.686376,
+    "seen": 1797791269.4552078,
+    "ast_hash": "18e779b86350e9fc7f33ee6eb5472977",
     "semantic_hash": ""
   },
   "warhammer-dbc.mjs": {
@@ -1908,9 +1908,9 @@
     "semantic_hash": ""
   },
   "module/apps/sector/inspector.mjs": {
-    "mtime": 1797767460.7399278,
-    "seen": 1797769956.5147498,
-    "ast_hash": "88a7af1fe1b86d461b2c0dd71b6b4d56",
+    "mtime": 1797790681.4095154,
+    "seen": 1797791269.4502068,
+    "ast_hash": "17d69e277ca27ddb5cafdce6cf71afe8",
     "semantic_hash": ""
   },
   "module/apps/sector/journal-import.mjs": {
@@ -1932,9 +1932,9 @@
     "semantic_hash": ""
   },
   "module/apps/sector/state-storage.mjs": {
-    "mtime": 1797718442.4195728,
-    "seen": 1797769956.5147498,
-    "ast_hash": "b3889f02fb1bfe8772767438f7e1ae8a",
+    "mtime": 1797790680.7225196,
+    "seen": 1797791269.4502068,
+    "ast_hash": "5c4b38e1f6dc558669dcde88100d5673",
     "semantic_hash": ""
   },
   "module/apps/sector/systems-ctx.mjs": {
@@ -2448,9 +2448,9 @@
     "semantic_hash": ""
   },
   "styles/cog/cog-nav.css": {
-    "mtime": 1797788694.9172363,
-    "seen": 1797789040.6203964,
-    "ast_hash": "7ae56e5b911bb2199bb91e22eeac79d5",
+    "mtime": 1797789727.0737426,
+    "seen": 1797791269.4542077,
+    "ast_hash": "30d5d3f0776371cf284238d060a4b8d9",
     "semantic_hash": ""
   },
   "styles/cog/cog-paths.css": {
@@ -2892,9 +2892,9 @@
     "semantic_hash": ""
   },
   "styles/warhammer-dbc.css": {
-    "mtime": 1797718443.4327683,
-    "seen": 1797769956.5177522,
-    "ast_hash": "a539f44b0c00e77b0b60e8b7bee1d41f",
+    "mtime": 1797790804.6407084,
+    "seen": 1797791269.4552078,
+    "ast_hash": "2d7b7a8137ea1344542af861a50a7d63",
     "semantic_hash": ""
   },
   "ARCHITECTURE.md": {
@@ -13224,9 +13224,9 @@
     "semantic_hash": ""
   },
   "module/apps/protectorate/controller.mjs": {
-    "mtime": 1797718442.347743,
-    "seen": 1797769956.5137506,
-    "ast_hash": "966fe5482385804b21cf32827bd8405b",
+    "mtime": 1797790680.3352103,
+    "seen": 1797791269.4502068,
+    "ast_hash": "6c204d3923fa1bb262db857a9dfa130b",
     "semantic_hash": ""
   },
   "module/apps/protectorate/cycle-math.mjs": {
@@ -13266,15 +13266,15 @@
     "semantic_hash": ""
   },
   "module/apps/protectorate/state.mjs": {
-    "mtime": 1797718442.3526359,
-    "seen": 1797769956.5137506,
-    "ast_hash": "07ef5a2cb4d614784d76a231292cf5f3",
+    "mtime": 1797790324.458387,
+    "seen": 1797791269.4502068,
+    "ast_hash": "9a8590dfb8f8b478f7fa69ff9ab7a736",
     "semantic_hash": ""
   },
   "module/apps/protectorate/store.mjs": {
-    "mtime": 1797718442.3531559,
-    "seen": 1797769956.5137506,
-    "ast_hash": "2a1007fd3f2d35c0aab133f19f5087dd",
+    "mtime": 1797790336.9501023,
+    "seen": 1797791269.4502068,
+    "ast_hash": "fa15a6c1f9c768c24cb12b3f340567a9",
     "semantic_hash": ""
   },
   "module/apps/protectorate/supply.mjs": {
@@ -13284,9 +13284,9 @@
     "semantic_hash": ""
   },
   "module/apps/protectorate/view-columns.mjs": {
-    "mtime": 1797718442.354211,
-    "seen": 1797769956.5137506,
-    "ast_hash": "2d40151a1461200253717a08312933f4",
+    "mtime": 1797792254.4300365,
+    "seen": 1797792863.603162,
+    "ast_hash": "d4363cd455375d61803e2f0a6c4dc914",
     "semantic_hash": ""
   },
   "module/apps/protectorate/view-dynasty.mjs": {
@@ -13296,9 +13296,9 @@
     "semantic_hash": ""
   },
   "module/apps/protectorate/view-tabs.mjs": {
-    "mtime": 1797718442.3551903,
-    "seen": 1797769956.5137506,
-    "ast_hash": "d624048873511beb75a0ba91da99d88a",
+    "mtime": 1797790679.9103975,
+    "seen": 1797791269.4502068,
+    "ast_hash": "694451c5d312473da50f43628d668d51",
     "semantic_hash": ""
   },
   "module/apps/relations-graph.mjs": {
@@ -13524,9 +13524,9 @@
     "semantic_hash": ""
   },
   "module/apps/sector/map-chrome.mjs": {
-    "mtime": 1797783858.5191119,
-    "seen": 1797784009.4868352,
-    "ast_hash": "9dd2f14340b031fd5e31b9abcdb80993",
+    "mtime": 1797790681.0410743,
+    "seen": 1797791269.4502068,
+    "ast_hash": "eb76d82788bb8b1fd672efce22334b2c",
     "semantic_hash": ""
   },
   "module/apps/sector/map-hololith.mjs": {
@@ -14520,9 +14520,9 @@
     "semantic_hash": ""
   },
   "module/constants/changelogs.mjs": {
-    "mtime": 1797788798.043071,
-    "seen": 1797789040.6183932,
-    "ast_hash": "7c4bcc9f5cc21f12d86873428471431d",
+    "mtime": 1797791137.7927704,
+    "seen": 1797791269.4522102,
+    "ast_hash": "c473b7ac718c446022b6ca12c5c61d7e",
     "semantic_hash": ""
   },
   "module/constants/conditions.mjs": {
@@ -15912,9 +15912,9 @@
     "semantic_hash": ""
   },
   "styles/cog/cog-actors-reliquary.css": {
-    "mtime": 1797788437.3530073,
-    "seen": 1797789040.6203964,
-    "ast_hash": "f4d175ec7ba926239d5d762f5295822e",
+    "mtime": 1797789746.444481,
+    "seen": 1797791269.4542077,
+    "ast_hash": "cd976b17bae2eafe0f2284ce4a4b58a4",
     "semantic_hash": ""
   },
   "styles/cog/cog-apps-reliquary.css": {
@@ -15990,9 +15990,9 @@
     "semantic_hash": ""
   },
   "styles/cog/cog-sheet-reliquary.css": {
-    "mtime": 1797788437.0575247,
-    "seen": 1797789040.6203964,
-    "ast_hash": "27a12b1afe64b6da1688753828bac375",
+    "mtime": 1797789726.4700425,
+    "seen": 1797791269.4542077,
+    "ast_hash": "658e580b0c2c591f0b00625d9784ca91",
     "semantic_hash": ""
   },
   "styles/cog/cog-sheet-tabs-reliquary.css": {
@@ -16014,9 +16014,9 @@
     "semantic_hash": ""
   },
   "styles/cog/cog-trade.css": {
-    "mtime": 1797788534.5643222,
-    "seen": 1797789040.6203964,
-    "ast_hash": "08dc60175ec2db4ac369c676d506832f",
+    "mtime": 1797789726.7654912,
+    "seen": 1797791269.4542077,
+    "ast_hash": "814b089fa0701b84594f612bf1c0462c",
     "semantic_hash": ""
   },
   "styles/cog/cog-webway.css": {
@@ -24465,6 +24465,132 @@
     "mtime": 1797786414.3984532,
     "seen": 1797786839.485839,
     "ast_hash": "b0b559d9a6dc2e554b1cc67ec80d31fd",
+    "semantic_hash": ""
+  },
+  "module/apps/campaign/controller.mjs": {
+    "mtime": 1797791666.4308555,
+    "seen": 1797792863.603162,
+    "ast_hash": "94edfaa4ba29a9e77219f7fc481d631e",
+    "semantic_hash": ""
+  },
+  "module/apps/campaign/dialogs.mjs": {
+    "mtime": 1797790627.6758337,
+    "seen": 1797791269.4502068,
+    "ast_hash": "366698fbc04e23b335c3379e25b96904",
+    "semantic_hash": ""
+  },
+  "module/apps/campaign/index.mjs": {
+    "mtime": 1797790512.5401516,
+    "seen": 1797791269.4502068,
+    "ast_hash": "095ec33752f9c9ae930633e1b3b8645e",
+    "semantic_hash": ""
+  },
+  "module/apps/campaign/radial-retinue.mjs": {
+    "mtime": 1797792253.3182304,
+    "seen": 1797792863.603162,
+    "ast_hash": "894909d4bd77a31e13534ab36c823e10",
+    "semantic_hash": ""
+  },
+  "module/apps/campaign/shared-ui.mjs": {
+    "mtime": 1797792253.0937996,
+    "seen": 1797792863.603162,
+    "ast_hash": "b980c89cd9f129855e7dfad813124832",
+    "semantic_hash": ""
+  },
+  "module/apps/campaign/state.mjs": {
+    "mtime": 1797793165.478731,
+    "seen": 1797793259.281732,
+    "ast_hash": "10aceec31b238300e856b80818e6b1bf",
+    "semantic_hash": ""
+  },
+  "module/apps/campaign/view-inquisition.mjs": {
+    "mtime": 1797792253.827708,
+    "seen": 1797792863.603162,
+    "ast_hash": "b29ea7775616b2cc4d19dac2bc12fc82",
+    "semantic_hash": ""
+  },
+  "module/apps/campaign/view-warband.mjs": {
+    "mtime": 1797792254.1307192,
+    "seen": 1797792863.603162,
+    "ast_hash": "aa9e0294abb5f6f7efdea66395bf1390",
+    "semantic_hash": ""
+  },
+  "module/apps/campaign/view-warfront.mjs": {
+    "mtime": 1797792253.5582933,
+    "seen": 1797792863.603162,
+    "ast_hash": "f4c3a7d1e0b65190a2d75b5dd4d24471",
+    "semantic_hash": ""
+  },
+  "module/constants/campaign-modes.mjs": {
+    "mtime": 1797792092.5582595,
+    "seen": 1797792863.605163,
+    "ast_hash": "0a292aa105b0daca74e4f52d7fbb0c35",
+    "semantic_hash": ""
+  },
+  "styles/cog/cog-campaign.css": {
+    "mtime": 1797793165.8766973,
+    "seen": 1797793259.286732,
+    "ast_hash": "f198b797d14e2f53ad272464bbcab89d",
+    "semantic_hash": ""
+  },
+  "assets/rogue-trader/campaign/cm-astrolabe-orrery.webp": {
+    "mtime": 1797792033.4798014,
+    "seen": 1797792863.6131613,
+    "ast_hash": "23825578cdb5de9284390505efb9e76c",
+    "semantic_hash": ""
+  },
+  "assets/rogue-trader/campaign/cm-crest-astartes.webp": {
+    "mtime": 1797792039.4383461,
+    "seen": 1797792863.6131613,
+    "ast_hash": "9e7d9cbb520e9e5cc93ec3988d7a3ab7",
+    "semantic_hash": ""
+  },
+  "assets/rogue-trader/campaign/cm-crest-corsairs.webp": {
+    "mtime": 1797792049.0464861,
+    "seen": 1797792863.6131613,
+    "ast_hash": "1c9ea19b48d14eb962bdeb11b1339a74",
+    "semantic_hash": ""
+  },
+  "assets/rogue-trader/campaign/cm-crest-craftworld.webp": {
+    "mtime": 1797792050.926405,
+    "seen": 1797792863.6131613,
+    "ast_hash": "ad42f5b1cdea74a976d23ecb02006e2f",
+    "semantic_hash": ""
+  },
+  "assets/rogue-trader/campaign/cm-crest-guard.webp": {
+    "mtime": 1797792037.5408156,
+    "seen": 1797792863.6131613,
+    "ast_hash": "f9de4714103fa36947891e42903500ee",
+    "semantic_hash": ""
+  },
+  "assets/rogue-trader/campaign/cm-crest-harlequin.webp": {
+    "mtime": 1797792047.1401477,
+    "seen": 1797792863.6131613,
+    "ast_hash": "dc659a81c6f9bfd7ae1ae101d62dc8c8",
+    "semantic_hash": ""
+  },
+  "assets/rogue-trader/campaign/cm-crest-inquisition.webp": {
+    "mtime": 1797792035.4875512,
+    "seen": 1797792863.6131613,
+    "ast_hash": "2062405fd998f58be528a3e081fc2b6a",
+    "semantic_hash": ""
+  },
+  "assets/rogue-trader/campaign/cm-crest-kabal.webp": {
+    "mtime": 1797792043.3468194,
+    "seen": 1797792863.6131613,
+    "ast_hash": "e53499da80466b2a4932afaec0086637",
+    "semantic_hash": ""
+  },
+  "assets/rogue-trader/campaign/cm-crest-raidband.webp": {
+    "mtime": 1797792045.2581775,
+    "seen": 1797792863.6131613,
+    "ast_hash": "356c7550a6e299f9b54731d291e172f3",
+    "semantic_hash": ""
+  },
+  "assets/rogue-trader/campaign/cm-crest-warband.webp": {
+    "mtime": 1797792041.2086463,
+    "seen": 1797792863.6131613,
+    "ast_hash": "626cfc526d13063223c0d3d77cf3333c",
     "semantic_hash": ""
   },
   "package-lock.json": {

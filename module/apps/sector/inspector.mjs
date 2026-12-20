@@ -24,7 +24,7 @@ import { esc } from "../../helpers/html.mjs";
 import {
   STAR_COLOR, FACTION, PALETTE, ZONE_PALETTE, ZONE_KINDS, ROUTE_KINDS,
   CANVAS_PRESETS, MIN_W, MAX_W, MIN_H, MAX_H,
-  D, editing, plural, atlasSize, distScale, rawEnvelope, activeAtlasId, findAtlasIdForShip, isProtectorateEnabled
+  D, editing, plural, atlasSize, distScale, rawEnvelope, activeAtlasId, findAtlasIdForShip, isProtectorateEnabled, getActiveCampaignTabMeta
 } from "./state-storage.mjs";
 import { inPoly, dist, bbox } from "./geometry.mjs";
 import { travelEstimate, regionList, activeCommandShip } from "./systems-ctx.mjs";
@@ -326,7 +326,7 @@ function inspOverview(ctx) {
     key: "sector", kind: "sector", icon: `<span class="ix-seal ix-seal-art"><img src="${esc(SECTOR_CREST_ART)}" alt=""/></span>`, title: sec?.name || sectorName,
     sub: sec?.subtitle || "Имперская картографическая проекция",
     badges: [unplaced.length ? ixBadge(`Не на карте: ${unplaced.length}`, "dim", "fa-map-pin") : ""],
-    acts: [{ act: "map-fit", icon: "fa-expand", label: "Вся карта" }, protOn ? { act: "tab-prot", icon: "fa-crown", label: "Протекторат" } : null].filter(Boolean),
+    acts: [{ act: "map-fit", icon: "fa-expand", label: "Вся карта" }, protOn ? (() => { const cm = getActiveCampaignTabMeta(); return { act: "tab-prot", icon: cm.icon, label: cm.tabLabel }; })() : null].filter(Boolean),
     tabs: [
       ed ? { key: "edit", label: "Правка", icon: "fa-pen-ruler", html: tabEdit } : null,
       { key: "main", label: "Обзор", icon: "fa-scroll", html: tabMain },

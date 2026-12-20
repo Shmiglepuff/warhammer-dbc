@@ -6,7 +6,7 @@ import { planCourse } from "../sector-fleet.mjs";
 import { esc } from "../../helpers/html.mjs";
 import {
   NS, STAR_COLOR, ZONE_KINDS, ROUTE_KINDS, TOOLS, D, plural,
-  isProtectorateEnabled, activeAtlasId, PROT_ZOOM_MIN, PROT_ZOOM_MAX, clampProtZoom
+  isProtectorateEnabled, getActiveCampaignTabMeta, activeAtlasId, PROT_ZOOM_MIN, PROT_ZOOM_MAX, clampProtZoom
 } from "./state-storage.mjs";
 import { dist, inPoly } from "./geometry.mjs";
 import { activeCommandShip } from "./systems-ctx.mjs";
@@ -125,7 +125,7 @@ export function renderHead(ctx) {
     <nav class="sx-tabs">
       <a class="${D.tab === "map" ? "active" : ""}" data-tab="map"><i class="fa-solid fa-map"></i>Карта</a>
       ${isWebwayTabVisible(A) ? `<a class="sx-tab-webway ${D.tab === "webway" ? "active" : ""}" data-tab="webway" data-tooltip="Атлас и Генератор Паутины Древних"><i class="fa-solid fa-dharmachakra"></i>Паутина</a>` : ""}
-      ${protOn ? `<a class="${D.tab === "prot" ? "active" : ""}" data-tab="prot"><i class="fa-solid fa-crown"></i>Протекторат</a>` : ""}
+      ${protOn ? (() => { const cm = getActiveCampaignTabMeta(); return `<a class="${D.tab === "prot" ? "active" : ""}" data-tab="prot" data-tooltip="${esc(cm.label)}"><i class="fa-solid ${cm.icon}"></i>${esc(cm.tabLabel)}</a>`; })() : ""}
     </nav>
     ${D.tab === "prot" ? (() => {
       const pz = clampProtZoom(D.protZoom);
