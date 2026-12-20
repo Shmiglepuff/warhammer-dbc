@@ -53,7 +53,8 @@ export function stripEmoji(text) {
 
 const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "TEXTAREA", "INPUT", "CODE", "PRE", "NOSCRIPT", "CANVAS", "SVG"]);
 const SKIP_IDS = new Set([
-  "board", "pause", "fps", "performance-stats", "scene-controls", "sidebar-tabs", "hotbar", "players", "tooltip"
+  "board", "pause", "fps", "performance-stats", "scene-controls", "sidebar-tabs", "hotbar", "players", "tooltip",
+  "wh-select-popup", "notifications", "wh-countdown-hud"
 ]);
 // Вкладки сайдбара без наших карточек (у ГМа здесь сотни актёров/предметов/сцен/папок):
 // не тратим время на FA→GI и массовый обход атрибутов при раскрытии папок и поиске.
@@ -109,19 +110,30 @@ function iconizeText(node) {
 const FA_SCOPE = ".warhammer-dbc, .wh-cog, .wh-roll-result, .chat-message .message-content, [id^='wh-'], .whx, .nlt-root";
 const FA_STYLE = /^fa-(solid|regular|duotone|light|thin|sharp|fw|lg|xs|sm|xl|[1-9]x|spin|pulse|beat|fade|bounce|flip|shake)$/;
 function faIconize(root) {
-  if (!root.querySelectorAll) return;
   if (root.nodeType === 1 && inSkipDirectory(root)) return;
-  const inScope = root.nodeType === 1 && !!root.closest?.(FA_SCOPE);
-  if (root.nodeType === 1 && !inScope && !root.querySelector?.(FA_SCOPE)) return;
-  const list = root.matches?.("i[class*='fa-']") ? [root] : [];
-  if (root.childElementCount > 0) {
-    for (const el of root.querySelectorAll("i[class*='fa-']")) list.push(el);
+  // O(1) проверка по live HTMLCollection тегов <i>: если <i> нет — пропускаем все дорогие closest/querySelector!
+  const isSelfI = root.nodeType === 1 && root.tagName === "I";
+  const liveIs = root.getElementsByTagName ? root.getElementsByTagName("i") : null;
+  if (!isSelfI && (!liveIs || liveIs.length === 0)) return;
+  const list = [];
+  if (isSelfI) {
+    const cn = root.className;
+    if (typeof cn === "string" && cn.includes("fa-") && !cn.includes("wh-gi") && root.dataset?.noGi == null) list.push(root);
+  }
+  if (liveIs?.length) {
+    for (let k = 0; k < liveIs.length; k++) {
+      const el = liveIs[k];
+      const cn = el.className;
+      if (typeof cn === "string" && cn.includes("fa-") && !cn.includes("wh-gi") && el.dataset?.noGi == null) list.push(el);
+    }
   }
   if (!list.length) return;
+  const inScope = root.nodeType === 1 && !!root.closest?.(FA_SCOPE);
+  if (root.nodeType === 1 && !inScope && !root.querySelector?.(FA_SCOPE)) return;
   const insideWinContent = root.nodeType === 1 && !!root.closest?.(".window-content");
   for (const el of list) {
     if (el.classList.contains("wh-gi") || el.dataset.noGi != null) continue;
-    const cls = [...el.classList];
+    const cls = el.className.split(/\s+/).filter(Boolean);
     const icon = cls.find(c => c.startsWith("fa-") && !FA_STYLE.test(c));
     const gi = icon && GI_FA[icon.slice(3)];
     if (!gi) continue;
@@ -181,8 +193,18 @@ function flushQueue() {
     if (!dup) nodes.push(n);
   }
   _queue.clear();
-  for (const n of nodes) {
+  const t0 = typeof performance !== "undefined" ? performance.now() : 0;
+  for (let idx = 0; idx < nodes.length; idx++) {
+    const n = nodes[idx];
     if (n.isConnected) iconize(n);
+    // Тайм-слайсинг: не держим главный поток > 6 мс на массовых вставках (каталоги/листы).
+    if (t0 && idx + 1 < nodes.length && performance.now() - t0 > 6) {
+      for (let rest = idx + 1; rest < nodes.length; rest++) {
+        if (nodes[rest].isConnected) _queue.add(nodes[rest]);
+      }
+      if (_queue.size && !_flushRaf) _flushRaf = requestAnimationFrame(flushQueue);
+      break;
+    }
   }
 }
 
@@ -193,11 +215,11 @@ export function registerGameIcons() {
     let added = false;
     for (const r of records) {
       const t = r.target;
-      if (t instanceof Element && (SKIP_IDS.has(t.id) || SKIP_DIRS.has(t.id) || t.closest?.(SKIP_DIR_SELECTOR) || t.classList?.contains("wh-veil-fx") || t.classList?.contains("wh-gi-skip"))) continue;
+      if (t instanceof Element && (SKIP_IDS.has(t.id) || SKIP_DIRS.has(t.id) || t.classList?.contains("wh-veil-fx") || t.classList?.contains("wh-gi-skip") || t.classList?.contains("whc-casing") || t.classList?.contains("ProseMirror") || t.closest?.(SKIP_DIR_SELECTOR))) continue;
       for (const n of r.addedNodes) {
         if (!n.isConnected) continue;
         if (n.nodeType === 1) {
-          if (n.classList?.contains("wh-gi") || n.classList?.contains("wh-gi-skip") || SKIP_TAGS.has(n.tagName) || SKIP_IDS.has(n.id)) continue;
+          if (n.classList?.contains("wh-gi") || n.classList?.contains("wh-gi-skip") || n.classList?.contains("whc-casing") || SKIP_TAGS.has(n.tagName) || SKIP_IDS.has(n.id)) continue;
         } else if (n.nodeType === 3) {
           if (!hasEmoji(n.nodeValue)) continue;
         } else {

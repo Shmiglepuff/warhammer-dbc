@@ -5,6 +5,40 @@ export const GITHUB_RELEASES_URL = "https://github.com/Shmiglepuff/warhammer-dbc
 
 export const CHANGELOG_RELEASES = Object.freeze([
   {
+    version: "0.8.33",
+    date: "2026-12-20",
+    major: false,
+    codename: "Максимальное Ускорение Без Потери Качества: 0 Микрофризов, GPU-Анимации, Ленивые Темы CSS и Единый Core JS",
+    summary: "Комплексная оптимизация производительности ядра, стилей, новой Биржи 3.0 / Качества и релизной сборки без единой уступки в визуальном качестве: устранены микрофризы при открытии окон, скролле и приходе сообщений в чат; все 29 бесконечных CSS-анимаций переведены на чистый GPU-композитинг; стартовый CSS облегчён более чем на 30% (−82% CSS-переменных на `html`) за счёт ленивых бандлов тем и вторичных листов; холодный старт JS сокращён со **139 HTTP-запросов до 2** (−98.6% сетевого водопада по HTTP/1.1 и Radmin VPN) с выносом тяжёлых миксинов, кастомных элиток и синхронизации Биржи из старта.",
+    sections: [
+      {
+        kind: "improved",
+        title: "Устранение микрофризов UI, чата, иконок и ресайза портретов",
+        items: [
+          "**Асинхронное сглаживание миниатюр (`module/ui/smooth-thumbs.mjs`)**: убраны синхронные `querySelectorAll(\"img[src]\")` внутри `MutationObserver` (узлы склеиваются в `_pendingRoots`), ресайз переведён на внепоточные `createImageBitmap(..., { resizeQuality: \"high\" })` + `OffscreenCanvas.convertToBlob()` с резервным пошаговым `<canvas>`, очередь перенесена с 16/rAF в `requestIdleCallback` (4 картинки за слот с паузой во время перетаскивания `body.wh-dragging`), а ~85% изображений пропускают дорогой `getComputedStyle()`.",
+          "**Иконки `gi.mjs`, чат и прокрутка (`module/helpers/gi.mjs`, `chat-enhance.mjs`, `scroll-keeper.mjs`, `ui/themes.mjs`)**: `gi.mjs` переведён на O(1) `getElementsByTagName(\"i\")`, пропускает высокочастотные контейнеры и режет `flushQueue()` на 6 мс чанки; `chat-enhance.mjs` читает строки `message.flavor`/`content` без пере-сериализации `.innerHTML`, мгновенно пропускает обычные сообщения и сводит 11 обходов карточек в 1 проход; `scroll-keeper.mjs` пропускает лишний повторный rAF; `themes.mjs` кэширует настройки темы/кликов в памяти без `game.settings.get` на каждый клик."
+        ]
+      },
+      {
+        kind: "improved",
+        title: "GPU-анимации, CSS Containment и ленивое разбиение тем/листов (−31% Core CSS)",
+        items: [
+          "**0 бесконечных перерисовывающих `@keyframes` в Core CSS (15 файлов `styles/**`)**: 29 бесконечных анимаций, каждые 16 мс перерисовывавших `box-shadow`, `text-shadow`, `filter` и `background-position`, переведены на GPU-композитные `opacity` / `transform` с сохранением статичного свечения и всех визуальных эффектов; добавлены `content-visibility: auto` и `contain: layout style` для поп-аута чата, вкладок, длинных списков каталогов и новой Биржи 3.0.",
+          "**Ленивые темы и вторичные листы (`tools/build-release.mjs`, `module/helpers/lazy-css.mjs`, `ui/themes.mjs`, `sheets/v2/legacy-sheet.mjs`, `apps/nexus/app.mjs`, `apps/hud/lifecycle.mjs`, `styles/cog/cog-sheet-reliquary.css`)**: 6 недефолтных тем (`lazy-theme-*.css`) подгружаются по требованию и отключаются (`disabled = true`) при переключении; вынесены в отдельные бандлы стили `item`, `actors-extra`, `scene-nexus`, `ship-hud`, `vehicle-hud`, а `:root`-токены разделены на core и lazy — число CSS-переменных на `html` снижено более чем на **80%**. Заодно в теме Арлекинов расширена правая колонка шапки (`204px → 224px`), чтобы «ОЧКИ СУДЬБЫ ▾» и счётчик `[2] / [2]` всегда оставались на одной строке."
+        ]
+      },
+      {
+        kind: "improved",
+        title: "Холодный старт JS: 139 → 2 HTTP-запроса (−98.6%) и оптимизация модулей v0.8.32",
+        items: [
+          "**Двухпроходная консолидация стартовых JS-чанков (`tools/build-release.mjs`)**: все ~140 мелких eager-чанков esbuild объединяются в один content-hashed `chunks/core-<hash>.mjs` (всего **2 файла** при входе в мир — убирает 22+ последовательные волны HTTP/1.1 по Radmin VPN и локальной сети), а все ленивые чанки автоматически переписываются на единый `core` с AST-проверкой и проверкой экспортов.",
+          "**Облегчение eager-графа и стаггеринг `ready` (`module/sheets/actor-sheet.mjs`, `listeners/powers.mjs`, `automation/init.mjs`, `boot/ui.mjs`)**: 9 тяжёлых экшен-миксинов листа персонажа (`EliteBecome`, `Sanity`, `Mutation`, `Healing`, `Drug`, `Dialog`, `Fatigue`, `Power`, `Possession`), `psy-dialog.mjs`, `subrace-apply.mjs` и `elite-gear.mjs` (~196 КБ) вынесены из старта в ленивую подгрузку, а фоновые сервисы `initSmoothThumbs`, `initCogitatorAudio` и `migrateLegacyCraftProjects` перенесены в idle-слоты после первого кадра.",
+          "**Оптимизация новой «Биржи 3.0» поверх v0.8.32 (`apps/trade/wallet-ui.mjs`, `trade-currency-editor.mjs`, `trade-exchange.mjs`)**: разорваны случайные статические импорты `contracts-ui.mjs` и `trade-market-editor.mjs` — из старта выведены `trade-barter.mjs`, `contracts-ui.mjs`, `trade-market-editor.mjs` и `ship-cargo-catalog.mjs` (**−119.7 КБ** eager JS), а в окне Биржи добавлена rAF-склейка синхронизационных перерисовок `_scheduleSyncRender()` (устраняет двойной/тройной рендер при переводах между кошельками и пакетных правках)."
+        ]
+      }
+    ]
+  },
+  {
     version: "0.8.32",
     date: "2026-12-20",
     major: false,

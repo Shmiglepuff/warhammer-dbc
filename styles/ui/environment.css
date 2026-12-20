@@ -208,8 +208,8 @@
 .wh-env-w-v .wh-env-w-t { color: var(--c, var(--cs-acc-hi, #e2c57e)); font-size: 0.88em; margin-left: 3px; }
 .wh-env-w-row.danger { animation: whEnvRad 1.6s ease-in-out infinite; }
 @keyframes whEnvRad {
-  0%,100% { box-shadow: none; }
-  50% { box-shadow: inset 0 0 16px -5px var(--c, var(--wh-fail, #ff5a4d)); }
+  0%,100% { opacity: 0.84; }
+  50% { opacity: 1; }
 }
 .wh-env-w-note {
   padding: 5px 9px 7px; font-size: calc(10.5px + var(--wfz, 0px)); font-style: italic;

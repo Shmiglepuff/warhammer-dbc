@@ -424,12 +424,25 @@ export class TradeExchangeApp extends BaseApp {
       brokerMod: 0
     };
 
+    this._syncRenderRaf = 0;
+    this._scheduleSyncRender = () => {
+      if (!this.rendered) return;
+      if (typeof requestAnimationFrame !== "function") {
+        this.render();
+        return;
+      }
+      if (this._syncRenderRaf) return;
+      this._syncRenderRaf = requestAnimationFrame(() => {
+        this._syncRenderRaf = 0;
+        if (this.rendered) this.render();
+      });
+    };
     this._onWorldSync = () => {
       this._loadFromWorld();
-      if (this.rendered) this.render();
+      this._scheduleSyncRender();
     };
-    this._onMarketsChanged = () => { if (this.rendered) this.render(); };
-    this._onCurrenciesChanged = () => { if (this.rendered) this.render(); };
+    this._onMarketsChanged = () => { this._scheduleSyncRender(); };
+    this._onCurrenciesChanged = () => { this._scheduleSyncRender(); };
     this._loadFromWorld({ initMarketKey: options.marketKey, initShipId: options.shipId, initNegId: options.negotiatorId });
     registerTradeRefresher(this._onWorldSync);
     this._marketsHookId = globalThis.Hooks?.on?.("warhammerDbc.tradeMarketsChanged", this._onMarketsChanged) ?? null;
@@ -523,6 +536,10 @@ export class TradeExchangeApp extends BaseApp {
   }
 
   _onClose(options) {
+    if (this._syncRenderRaf && typeof cancelAnimationFrame === "function") {
+      cancelAnimationFrame(this._syncRenderRaf);
+      this._syncRenderRaf = 0;
+    }
     unregisterTradeRefresher(this._onWorldSync);
     if (this._marketsHookId != null) {
       try { globalThis.Hooks?.off?.("warhammerDbc.tradeMarketsChanged", this._marketsHookId); } catch { /* ignore */ }

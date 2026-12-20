@@ -401,16 +401,31 @@ html:is(.wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemon
 .application.wh-cog > .window-content {
   contain: layout style;
 }
-/* Пропуск отрисовки внеэкранных карточек чата, оружия, способностей и сцен Нексуса (без потери качества) */
-#chat-log .chat-message {
+/* Пропуск отрисовки внеэкранных карточек чата, способностей, каталогов и сцен Нексуса (без потери качества) */
+#chat-log .chat-message,
+#chat-popout .chat-log .chat-message {
   contain: layout style;
   content-visibility: auto;
-  contain-intrinsic-size: auto 96px;
+  contain-intrinsic-size: auto 110px;
+}
+.wh-cog .tab,
+.wh-cog .stx-skills,
+.wh-cog .gear-cat,
+.wh-cog .abx-group,
+.wh-cog .stat-panel {
+  contain: layout style;
 }
 /* У .wpx-card не ставим content-visibility:auto (contain:paint режет верхнюю плашку WPN-01). */
 .wh-cog .abx-card {
   content-visibility: auto;
   contain-intrinsic-size: auto 74px;
+}
+.wh-cgn .cg-card,
+.wh-cwx .cwx-pcard,
+.wh-trade .tr-row,
+.wh-library-browser .lb-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 68px;
 }
 .wh-nx-card {
   content-visibility: auto;
@@ -482,14 +497,16 @@ body:not(.wh-anim-full) .warhammer-dbc .nav-tab .nav-eye-iris { animation: none 
 body:not(.wh-anim-full) .warhammer-dbc .nlt-root .nlt-node.next .dot { animation: none !important; }
 body:not(.wh-anim-full) .warhammer-dbc .poss-sigil-mask { animation: none !important; }
 body:not(.wh-anim-full) .warhammer-dbc .psy-conduit.overload .psy-orb { animation: none !important; }
-body:not(.wh-anim-full) .warhammer-dbc .psy-flow-track { animation: none !important; }
+body:not(.wh-anim-full) .warhammer-dbc .psy-flow-track,
+body:not(.wh-anim-full) .warhammer-dbc .psy-flow-track::after { animation: none !important; }
 body:not(.wh-anim-full) .warhammer-dbc .psy-orb { animation: none !important; }
 body:not(.wh-anim-full) .warhammer-dbc .sheet-header.chaos-aligned::before { animation: none !important; }
 body:not(.wh-anim-full) .warhammer-dbc .sheet-header.loyalist-aligned::before { animation: none !important; }
 body:not(.wh-anim-full) .warhammer-dbc .sheet-header.renegade-aligned::before { animation: none !important; }
 body:not(.wh-anim-full) .warhammer-dbc .tech-tab .tech-sigil-mask { animation: none !important; }
 body:not(.wh-anim-full) .warhammer-dbc.demon-prince-sheet .sheet-tabs .item.dp-tab-apotheosis { animation: none !important; }
-body:not(.wh-anim-full) .wh-cog .cg-frame-scan { animation: none !important; }
+body:not(.wh-anim-full) .wh-cog .cg-frame-scan,
+body:not(.wh-anim-full) .wh-cog .cg-frame-scan::after { animation: none !important; }
 body:not(.wh-anim-full) .wh-cog .pcx-hero.is-overload { animation: none !important; }
 body:not(.wh-anim-full) .wh-cog .pcx-orb-core { animation: none !important; }
 body:not(.wh-anim-full) .wh-cog .shx-alert.crit { animation: none !important; }

@@ -4,6 +4,7 @@
 import { TPL, EL_ID, hudActor, hudEnv } from "./model.mjs";
 import { hudData, HUD_ICON_DIR } from "./view-data.mjs";
 import { wire, pinSocketPopup, clearPinnedSocketPopup } from "./wire.mjs";
+import { ensureStyle } from "../../helpers/lazy-css.mjs";
 
 let _shipHudMod = null;
 let _vehHudMod = null;
@@ -46,7 +47,10 @@ export async function refreshHUD() {
     const key = _hudActorKey(actor);
     _lastActorKey = key;
     if (actor?.type === "ship") {
-      const { SHIP_TPL, shipHudData, wireShipHud } = await _loadShipHud();
+      const [{ SHIP_TPL, shipHudData, wireShipHud }] = await Promise.all([
+        _loadShipHud(),
+        ensureStyle("ship-hud")
+      ]);
       const html = await foundry.applications.handlebars.renderTemplate(SHIP_TPL, shipHudData(actor));
       if (html === _lastHtml && key === _lastRenderedKey) return;
       clearPinnedSocketPopup(el);
@@ -56,7 +60,10 @@ export async function refreshHUD() {
       return;
     }
     if (actor?.type === "vehicle") {
-      const { VEH_TPL, vehicleHudData, wireVehicleHud } = await _loadVehHud();
+      const [{ VEH_TPL, vehicleHudData, wireVehicleHud }] = await Promise.all([
+        _loadVehHud(),
+        ensureStyle("vehicle-hud")
+      ]);
       const html = await foundry.applications.handlebars.renderTemplate(VEH_TPL, vehicleHudData(actor));
       if (html === _lastHtml && key === _lastRenderedKey) return;
       clearPinnedSocketPopup(el);

@@ -61,7 +61,7 @@
   box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.7), 0 0 22px -4px var(--pc);
   animation: psyOrbPulse 3.4s ease-in-out infinite;
 }
-@keyframes psyOrbPulse { 0%,100% { box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.7), 0 0 18px -6px var(--pc); } 50% { box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.7), 0 0 30px 0 var(--pc); } }
+@keyframes psyOrbPulse { 0%,100% { opacity: 0.9; transform: scale(1); } 50% { opacity: 1; transform: scale(1.03); } }
 .warhammer-dbc .psy-orb-ring {
   position: absolute; inset: -5px; border-radius: 50%;
   border: 1.5px solid transparent; border-top-color: var(--pc); border-right-color: color-mix(in srgb, var(--pc2) 70%, transparent);
@@ -70,18 +70,21 @@
 @keyframes psyOrbSpin { to { transform: rotate(360deg); } }
 .warhammer-dbc .psy-orb-num { font-size: 1.8em; font-weight: 900; color: #ffffff; line-height: 1; text-shadow: 0 0 12px var(--pc); }
 .warhammer-dbc .psy-orb-cap { font-size: 0.6em; letter-spacing: 0.06em; color: color-mix(in srgb, var(--pc) 70%, var(--c-9fb0c4)); text-transform: uppercase; margin-top: 1px; }
-.warhammer-dbc .psy-conduit.overload .psy-orb { animation: psyOrbAlarm 0.9s ease-in-out infinite; }
-@keyframes psyOrbAlarm { 0%,100% { box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.7), 0 0 16px -4px var(--c-e0202e); } 50% { box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.7), 0 0 34px 2px var(--c-e0202e); } }
+.warhammer-dbc .psy-conduit.overload .psy-orb { box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.7), 0 0 28px 0 var(--c-e0202e); animation: psyOrbAlarm 0.9s ease-in-out infinite; }
+@keyframes psyOrbAlarm { 0%,100% { opacity: 0.85; transform: scale(1); } 50% { opacity: 1; transform: scale(1.05); } }
 
 .warhammer-dbc .psy-flow { flex: 1; min-width: 0; position: relative; }
 .warhammer-dbc .psy-flow-track {
-  height: 4px; border-radius: 3px; margin-bottom: 8px; overflow: hidden;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--pc) 55%, transparent), var(--pc2), color-mix(in srgb, var(--pc) 55%, transparent), transparent);
-  background-size: 220% 100%;
+  position: relative; height: 4px; border-radius: 3px; margin-bottom: 8px; overflow: hidden;
+  background: color-mix(in srgb, var(--pc) 18%, transparent);
   box-shadow: 0 0 10px -2px var(--pc);
+}
+.warhammer-dbc .psy-flow-track::after {
+  content: ""; position: absolute; inset: 0; width: 65%;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--pc) 55%, transparent), var(--pc2), color-mix(in srgb, var(--pc) 55%, transparent), transparent);
   animation: psyFlow 2.6s linear infinite;
 }
-@keyframes psyFlow { from { background-position: 220% 0; } to { background-position: -220% 0; } }
+@keyframes psyFlow { from { transform: translateX(160%); } to { transform: translateX(-110%); } }
 .warhammer-dbc .psy-pips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 7px; }
 .warhammer-dbc .psy-pip {
   width: 20px; height: 11px; border-radius: 2px; background: rgba(255, 255, 255, 0.06);

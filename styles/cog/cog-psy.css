@@ -20,7 +20,7 @@
   box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.7), 0 0 14px color-mix(in srgb, var(--pc) 15%, transparent);
 }
 .wh-cog .pcx-hero.is-overload { --pc: #ff5a4d; animation: pcxAlarm 1.2s ease-in-out infinite; }
-@keyframes pcxAlarm { 50% { box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.7), 0 0 24px rgba(255, 90, 77, 0.55); } }
+@keyframes pcxAlarm { 0%,100% { opacity: 0.88; } 50% { opacity: 1; } }
 
 .wh-cog .pcx-orb { position: relative; width: 120px; height: 120px; display: grid; place-items: center; }
 .wh-cog .pcx-orb-ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--pc) 70%, transparent); }
@@ -33,7 +33,7 @@
   box-shadow: 0 0 22px color-mix(in srgb, var(--pc) 60%, transparent), inset 0 0 14px rgba(0, 0, 0, 0.6);
   animation: pcxPulse 3.2s ease-in-out infinite;
 }
-@keyframes pcxPulse { 50% { box-shadow: 0 0 34px color-mix(in srgb, var(--pc) 80%, transparent), inset 0 0 14px rgba(0, 0, 0, 0.6); } }
+@keyframes pcxPulse { 0%,100% { opacity: 0.9; transform: scale(1); } 50% { opacity: 1; transform: scale(1.03); } }
 .wh-cog .pcx-orb-num { font: 700 34px/1 var(--cog-font-data); color: #ffffff; text-shadow: 0 0 10px var(--pc); }
 .wh-cog .pcx-orb-sub { font: calc(9px + var(--wfz, 0px)) var(--cog-font-data); color: rgba(255, 255, 255, 0.75); letter-spacing: .06em; }
 

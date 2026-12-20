@@ -58,8 +58,8 @@
   animation: possSigil 4.5s ease-in-out infinite;
 }
 @keyframes possSigil {
-  0%,100% { filter: drop-shadow(0 0 5px var(--gc)); opacity: 0.9; }
-  50%     { filter: drop-shadow(0 0 14px var(--gc)); opacity: 1; }
+  0%,100% { opacity: 0.84; transform: scale(1); }
+  50%     { opacity: 1; transform: scale(1.04); }
 }
 
 .warhammer-dbc .poss-id { min-width: 0; display: flex; flex-direction: column; gap: 5px; }

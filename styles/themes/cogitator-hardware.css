@@ -1252,8 +1252,8 @@ html:not(.wh-theme-imperium) .whc-mode-switch {
 
 /* ── 7. Реактивное поведение терминала (Раны / Порча / Вкладка Пси-Варпа) ── */
 @keyframes whcCritPulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 76, 64, 0.45); opacity: 1; }
-  50%      { box-shadow: 0 0 10px 1px rgba(255, 76, 64, 0.72); opacity: 0.86; }
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%      { opacity: 0.78; transform: scale(1.02); }
 }
 
 /* Предупреждение о целостности */

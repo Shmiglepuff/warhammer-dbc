@@ -144,16 +144,27 @@ Hooks.on("warhammerDbc.houserulesChanged", () => {
 Hooks.once("ready", () => initHUD());
 // Единое тематическое выпадающее меню для всех <select> (Firefox / Chrome / Electron)
 Hooks.once("ready", () => initSelectSkin());
+// Вторичные фоновые сервисы запускаем в idle-слотах после первого кадра ready,
+// чтобы не складывать их в один синхронный Long Task при входе в мир.
+const _deferReady = (fn, timeout = 800) => {
+  if (typeof globalThis.requestIdleCallback === "function") {
+    globalThis.requestIdleCallback(() => fn(), { timeout });
+  } else {
+    setTimeout(fn, 16);
+  }
+};
 // Гладкое 2×-mipmap масштабирование мелких портретов и артов (убирает «лесенки» Skia/Chromium)
-Hooks.once("ready", () => initSmoothThumbs());
+Hooks.once("ready", () => _deferReady(() => initSmoothThumbs(), 600));
 // Звуковой движок когитатора и настройки анимаций
 Hooks.once("init", () => registerCogitatorAudioSettings());
 Hooks.once("init", () => registerCraftSync());
 Hooks.once("init", () => registerTradeSync());
 Hooks.once("init", () => registerRelationsSync());
-Hooks.once("ready", () => initCogitatorAudio());
+Hooks.once("ready", () => _deferReady(() => initCogitatorAudio(), 900));
 Hooks.once("ready", () => {
-  migrateLegacyCraftProjects().catch(err => console.warn("warhammer-dbc | craft migration:", err));
+  setTimeout(() => {
+    migrateLegacyCraftProjects().catch(err => console.warn("warhammer-dbc | craft migration:", err));
+  }, 1500);
 });
 // Регистрация трансляции когитаторов на init (сам модуль cogitator.mjs грузится лениво).
 Hooks.once("init", () => {

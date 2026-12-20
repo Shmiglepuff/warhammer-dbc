@@ -86,7 +86,12 @@ import {
   psySustainedRollFxProvider,
   registerPsyProviders
 } from "../combat/psy-effects.mjs";
-import * as eliteGearMod from "./rules/elite-gear.mjs";
+// Ленивая подгрузка кастомных элиток (Загонщик, Холодный Торговец, сидер и парсер снаряжения ~196 КБ),
+// чтобы не тащить их в eager-бандл на старте каждого игрока.
+let _eliteGearMod = null;
+const _loadEliteGear = () => _eliteGearMod
+  ? Promise.resolve(_eliteGearMod)
+  : import("./rules/elite-gear.mjs").then(m => (_eliteGearMod = m));
 import {
   isKleppaActor,
   hasKleppaItem,
@@ -128,17 +133,10 @@ import {
   registerHotbarMacros
 } from "./apps/hotbar-macros.mjs";
 
-const {
-  parseGearTokens,
-  resolveGearFromPacks,
-  grantResolvedEliteGear
-} = eliteGearMod;
-
-const ZAGONSHCHIK_ELITE = eliteGearMod.ZAGONSHCHIK_ELITE ?? null;
-const COLD_TRADER_ELITE = eliteGearMod.COLD_TRADER_ELITE ?? null;
-
-const CUSTOM_ELITES = eliteGearMod.CUSTOM_ELITES
-  ?? [ZAGONSHCHIK_ELITE, COLD_TRADER_ELITE].filter(Boolean);
+const parseGearTokens = (...a) => _loadEliteGear().then(m => m.parseGearTokens(...a));
+const resolveGearFromPacks = (...a) => _loadEliteGear().then(m => m.resolveGearFromPacks(...a));
+const grantResolvedEliteGear = (...a) => _loadEliteGear().then(m => m.grantResolvedEliteGear(...a));
+const seedCustomElitesToCompendiums = (...a) => _loadEliteGear().then(m => m.seedCustomElitesToCompendiums(...a));
 
 export const AUTOMATION_SETTINGS_DEF = [
   {
@@ -289,16 +287,18 @@ export function buildAutomationApi() {
     psySustainedTestModProvider,
     psySustainedAttackCtxProvider,
     psySustainedRollFxProvider,
-    // Rules & Elite gear
+    // Rules & Elite gear (lazy-loaded on demand to keep cold boot fast)
     EXTRA_TALENT_MECH,
     hasDarkSightUniversal,
     rollBonusDiceFormula,
-    ZAGONSHCHIK_ELITE,
-    COLD_TRADER_ELITE,
-    CUSTOM_ELITES,
+    get ZAGONSHCHIK_ELITE() { return _eliteGearMod?.ZAGONSHCHIK_ELITE ?? null; },
+    get COLD_TRADER_ELITE() { return _eliteGearMod?.COLD_TRADER_ELITE ?? null; },
+    get CUSTOM_ELITES() { return _eliteGearMod?.CUSTOM_ELITES ?? []; },
+    loadCustomElites: _loadEliteGear,
     parseGearTokens,
     resolveGearFromPacks,
     grantResolvedEliteGear,
+    seedCustomElitesToCompendiums,
     // UI Apps
     CORE_ELITE_ENGINES,
     getEngineDefsForActor,
@@ -332,10 +332,6 @@ export function buildAutomationApi() {
     evaluateKleppaVeilSignal,
     checkSceneKleppaVeilReaction
   };
-
-  if (typeof eliteGearMod.seedCustomElitesToCompendiums === "function") {
-    api.seedCustomElitesToCompendiums = eliteGearMod.seedCustomElitesToCompendiums;
-  }
 
   return api;
 }
@@ -418,9 +414,10 @@ export async function initializeAutomation() {
   }
   globalThis.wda = api;
 
-  if (getSetting("enableCustomElites", true) && typeof eliteGearMod.registerCustomElites === "function") {
-    // Элитные архетипы (~1.8 МБ) не грузим на старте у игроков и не гидрируем компендиумы повторно
-    // на каждом входе ГМа: дозаливка нужна только активному ГМу при первой установке или смене версии системы.
+  if (getSetting("enableCustomElites", true)) {
+    // Элитные архетипы (~1.8 МБ) и определения кастомных элиток (~196 КБ) не грузим на старте у игроков
+    // и не гидрируем компендиумы повторно на каждом входе ГМа: дозаливка нужна только активному ГМу
+    // при первой установке или смене версии системы.
     if (g?.user?.isGM && (!g.users?.activeGM || g.users.activeGM === g.user)) {
       const curVer = String(g?.system?.version || "").trim();
       const seededVer = String(getSetting("customElitesSeedVersion", "") || "").trim();
@@ -431,8 +428,13 @@ export async function initializeAutomation() {
             // компендиумов warhammer-dbc.traits / warhammer-dbc.talents и не тормозить первое открытие листа.
             const syncP = g?.warhammerDBC?._startupSyncDone;
             if (syncP && typeof syncP.then === "function") await syncP.catch(() => {});
-            const eliteArchetypesMod = await import("../constants/elite-archetypes.mjs");
-            eliteGearMod.registerCustomElites(eliteArchetypesMod);
+            const [eliteGearMod, eliteArchetypesMod] = await Promise.all([
+              _loadEliteGear(),
+              import("../constants/elite-archetypes.mjs")
+            ]);
+            if (typeof eliteGearMod.registerCustomElites === "function") {
+              eliteGearMod.registerCustomElites(eliteArchetypesMod);
+            }
             if (typeof eliteGearMod.seedCustomElitesToCompendiums === "function") {
               const res = await eliteGearMod.seedCustomElitesToCompendiums();
               const packEntries = Object.values(res?.packs || {});

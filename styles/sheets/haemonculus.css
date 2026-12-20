@@ -43,7 +43,7 @@
 .haem-hooks path { fill: rgba(var(--cr-a06bd4), 0.16); stroke: var(--hc); stroke-width: 1.1; }
 .haem-mark-core  { animation: haemPulse 3.4s ease-in-out infinite; }
 @keyframes haemSpin  { to { transform: rotate(360deg); } }
-@keyframes haemPulse { 0%, 100% { opacity: .85; } 50% { opacity: 1; filter: brightness(1.35); } }
+@keyframes haemPulse { 0%, 100% { opacity: .82; transform: scale(1); } 50% { opacity: 1; transform: scale(1.04); } }
 
 .haem-hero-info { flex: 1 1 auto; min-width: 0; }
 .haem-title {

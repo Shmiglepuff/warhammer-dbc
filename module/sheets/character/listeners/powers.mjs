@@ -21,7 +21,7 @@ const postInfoSight             = (...a) => _noo().then(m => m.postInfoSight(...
 const runNoosphericScan         = (...a) => _noo().then(m => m.runNoosphericScan(...a));
 const runTechnomysticAction     = (...a) => _noo().then(m => m.runTechnomysticAction(...a));
 import { buildPsySustainUpdate } from "../shared.mjs";
-import { promptSigillitePsyPurchase } from "../psy-dialog.mjs";
+const promptSigillitePsyPurchase = (...a) => import("../psy-dialog.mjs").then(m => m.promptSigillitePsyPurchase(...a));
 import { toggleTechSustain } from "../tech-rules.mjs";
 
 export function bindPowers(html) {

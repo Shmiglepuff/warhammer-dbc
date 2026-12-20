@@ -69,7 +69,7 @@
   filter: drop-shadow(0 0 6px var(--mc));
   animation: techSigil 4.4s ease-in-out infinite;
 }
-@keyframes techSigil { 0%,100% { filter: drop-shadow(0 0 5px var(--mc)); } 50% { filter: drop-shadow(0 0 13px var(--mc2)); } }
+@keyframes techSigil { 0%,100% { opacity: 0.84; transform: scale(1); } 50% { opacity: 1; transform: scale(1.03); } }
 
 /* датчики Когниции/Энергии */
 .warhammer-dbc .tech-tab .tech-gauges { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; min-width: 0; }

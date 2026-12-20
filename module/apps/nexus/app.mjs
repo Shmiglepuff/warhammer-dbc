@@ -13,6 +13,7 @@ import { openEnvironment } from "../environment.mjs";
 import { applyNightToScenes } from "../../nightlords/core.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { NEXUS_CARD_TEMPLATE, ensureTemplates } from "../../helpers/template-loader.mjs";
+import { ensureStyle } from "../../helpers/lazy-css.mjs";
 import { WhAppBase } from "../../sheets/v2/legacy-app.mjs";
 import { requestSceneTeleport } from "./teleport.mjs";
 import { buildNexusContext, buildTokenTipContent } from "./context.mjs";
@@ -63,7 +64,10 @@ export class SceneNexus extends WhAppBase {
   }
 
   async getData() {
-    await ensureTemplates([NEXUS_CARD_TEMPLATE]);
+    await Promise.all([
+      ensureStyle("scene-nexus"),
+      ensureTemplates([NEXUS_CARD_TEMPLATE])
+    ]);
     return buildNexusContext({
       collapsed: this._collapsed,
       compact: this._compact,

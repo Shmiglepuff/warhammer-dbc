@@ -18,6 +18,7 @@ const _inFlight = new Map();      // key -> Promise<string|null>
 const _origDims = new Map();      // origSrc -> { w, h } (bounded FIFO)
 const _tainted = new Set();       // origSrc that threw SecurityError on canvas
 const _pending = new Set();       // queued HTMLImageElements
+const _pendingRoots = new Set();  // coalesced MutationObserver element roots
 
 function _rememberOrigDims(origSrc, dims) {
   if (_origDims.has(origSrc)) _origDims.delete(origSrc);
@@ -44,9 +45,13 @@ function _sweepDeferredRevokes() {
 
 let _installed = false;
 let _flushScheduled = false;
+let _flushKind = 0; // 1 = idle, 2 = timeout
 let _observer = null;
 let _visObserver = null;
 let _webpSupported = null;
+const _hasOffscreenBitmap = () =>
+  typeof globalThis.createImageBitmap === "function"
+  && typeof globalThis.OffscreenCanvas === "function";
 
 /** Проверить, нужно ли пропустить источник (вектор, анимация, data/blob). */
 export function shouldSkipSource(src) {
@@ -148,11 +153,41 @@ function _cacheSet(key, url) {
  * поэтому каждый пиксель исходника участвует в усреднении — нулевой алиасинг.
  */
 async function _buildMipmapBlob(sourceImg, targetW, targetH, origSrc) {
-  let srcCanvas = sourceImg;
   let curW = sourceImg.naturalWidth;
   let curH = sourceImg.naturalHeight;
   if (!curW || !curH) return null;
 
+  const mime = _isWebpSupported() ? "image/webp" : "image/png";
+
+  // Быстрый внепоточный путь (Chromium/Electron): createImageBitmap с аппаратным/воркерным
+  // resizeQuality:"high" + OffscreenCanvas.convertToBlob не блокирует main thread.
+  if (_hasOffscreenBitmap()) {
+    let bmp = null;
+    try {
+      bmp = await createImageBitmap(sourceImg, {
+        resizeWidth: targetW,
+        resizeHeight: targetH,
+        resizeQuality: "high"
+      });
+      const oc = new OffscreenCanvas(targetW, targetH);
+      const octx = oc.getContext("2d");
+      if (octx) {
+        octx.drawImage(bmp, 0, 0, targetW, targetH);
+        const blob = await oc.convertToBlob({ type: mime, quality: 0.92 });
+        if (blob) return URL.createObjectURL(blob);
+      }
+    } catch (err) {
+      if (err?.name === "SecurityError") {
+        _tainted.add(origSrc);
+        return null;
+      }
+      // Фолбэк на пошаговый 2D-canvas ниже
+    } finally {
+      try { bmp?.close?.(); } catch { /* ignore */ }
+    }
+  }
+
+  let srcCanvas = sourceImg;
   try {
     while (curW * 0.5 > targetW * 1.15 && curH * 0.5 > targetH * 1.15) {
       const nextW = Math.max(targetW, Math.round(curW * 0.5));
@@ -179,7 +214,6 @@ async function _buildMipmapBlob(sourceImg, targetW, targetH, origSrc) {
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(srcCanvas, 0, 0, curW, curH, 0, 0, targetW, targetH);
 
-    const mime = _isWebpSupported() ? "image/webp" : "image/png";
     const blob = await new Promise(res => out.toBlob(res, mime, 0.92));
     if (!blob) return null;
     return URL.createObjectURL(blob);
@@ -312,19 +346,55 @@ function _queueImg(img) {
   _scheduleFlush();
 }
 
+function _drainPendingRoots(budgetMs = 3) {
+  if (!_pendingRoots.size) return;
+  const t0 = typeof performance !== "undefined" ? performance.now() : 0;
+  for (const root of [..._pendingRoots]) {
+    _pendingRoots.delete(root);
+    if (!root.isConnected || _shouldSkipSubtree(root)) continue;
+    // Пропускаем поддерево, если его предок ещё ждёт в очереди.
+    let covered = false;
+    for (let p = root.parentElement; p; p = p.parentElement) {
+      if (_pendingRoots.has(p)) { covered = true; break; }
+    }
+    if (covered) continue;
+    const imgs = root.getElementsByTagName?.("img");
+    if (imgs?.length) {
+      for (let i = 0; i < imgs.length; i++) {
+        const img = imgs[i];
+        if (img.hasAttribute("src")) _queueImg(img);
+      }
+    }
+    if (t0 && performance.now() - t0 > budgetMs) break;
+  }
+}
+
 function _scheduleFlush() {
   if (_flushScheduled) return;
   _flushScheduled = true;
-  const run = () => {
+  const run = (deadline) => {
     _flushScheduled = false;
+    _flushKind = 0;
+    // Во время перетаскивания окон не конкурируем с GPU-композитором.
+    if (globalThis.document?.body?.classList?.contains("wh-dragging")) {
+      if (_pending.size > 0 || _pendingRoots.size > 0) {
+        _flushScheduled = true;
+        _flushKind = 2;
+        setTimeout(() => run(null), 120);
+      }
+      return;
+    }
+    _drainPendingRoots(3);
     const batch = [];
     for (const img of _pending) {
       batch.push(img);
       _pending.delete(img);
-      if (batch.length >= 16) break;
+      if (batch.length >= 4) break;
     }
-    // Фаза 1 (чистое чтение): замеряем геометрию и objectFit всех <img> пачки без единого DOM-мутирования (1 reflow вместо 16).
+    // Фаза 1 (чистое чтение): замеряем геометрию, пропуская getComputedStyle() там,
+    // где downscaleRatio заведомо ≤ 2.1 или соотношение сторон совпадает (экономит ~85% StyleRecalc).
     const measured = new Map();
+    const safeDpr = Math.max(1, Math.min(3, Number(globalThis.devicePixelRatio) || 1));
     for (const img of batch) {
       if (!(img instanceof HTMLImageElement) || !img.isConnected) continue;
       if (!img.complete || img.naturalWidth === 0) continue;
@@ -332,30 +402,52 @@ function _scheduleFlush() {
       const rect = img.getBoundingClientRect();
       let objectFit = "cover";
       if (rect.width >= 8 && rect.height >= 8) {
-        try { objectFit = getComputedStyle(img).objectFit || "fill"; } catch { /* ignore */ }
+        const origSrc = img.src;
+        const dims = _origDims.get(origSrc) || (!img.hasAttribute("srcset") ? { w: img.naturalWidth, h: img.naturalHeight } : null);
+        let needStyle = true;
+        if (dims && dims.w >= 32 && dims.h >= 32) {
+          const sx = (rect.width * safeDpr) / dims.w;
+          const sy = (rect.height * safeDpr) / dims.h;
+          const maxDown = 1 / Math.min(sx, sy);
+          const minDown = 1 / Math.max(sx, sy);
+          // Ни cover, ни contain не превысят порог 2.1 — getComputedStyle не нужен.
+          if (maxDown <= 2.1) needStyle = false;
+          // Соотношение сторон практически идентично — cover и contain совпадают.
+          else if (minDown > 2.1 && Math.abs(sx - sy) / Math.max(sx, sy) < 0.08) needStyle = false;
+        }
+        if (needStyle) {
+          try { objectFit = getComputedStyle(img).objectFit || "fill"; } catch { /* ignore */ }
+        }
       }
       measured.set(img, { rect, objectFit });
+      if (deadline && typeof deadline.timeRemaining === "function" && deadline.timeRemaining() < 2) break;
     }
-    // Фаза 2 (записи и асинхронная генерация mipmap).
+    // Фаза 2 (записи и внепоточная генерация mipmap).
     for (const img of batch) {
+      if (!measured.has(img)) {
+        if (img.isConnected && img.complete && img.naturalWidth > 0) _pending.add(img);
+        continue;
+      }
       smoothImage(img, measured.get(img) || null).catch(() => {});
     }
-    if (_deferredRevoke.size > 0 && _pending.size === 0) _sweepDeferredRevokes();
-    if (_pending.size > 0) _scheduleFlush();
+    if (_deferredRevoke.size > 0 && _pending.size === 0 && _pendingRoots.size === 0) _sweepDeferredRevokes();
+    if (_pending.size > 0 || _pendingRoots.size > 0) _scheduleFlush();
   };
-  if (typeof requestAnimationFrame === "function") {
-    requestAnimationFrame(run);
+  if (typeof globalThis.requestIdleCallback === "function") {
+    _flushKind = 1;
+    globalThis.requestIdleCallback(run, { timeout: 180 });
   } else {
-    setTimeout(run, 16);
+    _flushKind = 2;
+    setTimeout(() => run(null), 24);
   }
 }
 
-const SKIP_SUBTREE_IDS = new Set(["wh-veil-fx", "tooltip", "wh-countdown-hud"]);
+const SKIP_SUBTREE_IDS = new Set(["wh-veil-fx", "tooltip", "wh-countdown-hud", "wh-select-popup", "notifications", "fps", "performance-stats"]);
 
 function _shouldSkipSubtree(node) {
   if (!(node instanceof Element)) return true;
   if (node.id && SKIP_SUBTREE_IDS.has(node.id)) return true;
-  if (node.classList?.contains("wh-gi-skip")) return true;
+  if (node.classList?.contains("wh-gi-skip") || node.classList?.contains("whc-casing")) return true;
   return false;
 }
 
@@ -367,9 +459,11 @@ export function smoothImagesIn(root) {
     return;
   }
   if (_shouldSkipSubtree(root)) return;
-  if (typeof root.querySelectorAll !== "function") return;
-  for (const img of root.querySelectorAll("img[src]")) {
-    _queueImg(img);
+  const imgs = root.getElementsByTagName?.("img");
+  if (!imgs?.length) return;
+  for (let i = 0; i < imgs.length; i++) {
+    const img = imgs[i];
+    if (img.hasAttribute("src")) _queueImg(img);
   }
 }
 
@@ -414,7 +508,10 @@ export function initSmoothThumbs() {
           if (m.target instanceof Element && _shouldSkipSubtree(m.target)) continue;
           for (const node of m.addedNodes) {
             if (node instanceof HTMLImageElement) _queueImg(node);
-            else if (node instanceof Element && !_shouldSkipSubtree(node) && node.querySelectorAll) smoothImagesIn(node);
+            else if (node instanceof Element && !_shouldSkipSubtree(node) && node.childElementCount > 0) {
+              _pendingRoots.add(node);
+              _scheduleFlush();
+            }
           }
         }
       }

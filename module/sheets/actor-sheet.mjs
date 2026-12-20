@@ -18,16 +18,7 @@ import { InfamyControllerMixin } from "./actor/infamy-controller.mjs";
 import { SAFE_VIEW_SELECTOR, needContextBlock, needListener, resolveTabNeed, tabNeedsDraggableItems } from "./actor/lazy-tabs.mjs";
 import { buildRelationsContext } from "./actor/relations-context.mjs";
 import { registerRelationsRefresher, unregisterRelationsRefresher } from "../apps/relations/store.mjs";
-import { DialogMixin } from "./character/dialogs.mjs";
-import { DrugMixin } from "./character/drugs.mjs";
-import { EliteBecomeMixin } from "./character/elite-become.mjs";
-import { FatigueMixin } from "./character/fatigue.mjs";
-import { HealingMixin } from "./character/healing.mjs";
-import { MutationMixin } from "./character/mutations.mjs";
-import { PossessionMixin } from "./character/possession.mjs";
-import { PowerMixin } from "./character/powers.mjs";
 import { RollMixin } from "./character/rolls.mjs";
-import { SanityMixin } from "./character/sanity.mjs";
 import { XENO_THEMES, applyMixins, splitTopLevel } from "./character/shared.mjs";
 import { bindGeneral } from "./character/listeners/general.mjs";
 import { bindAdvance } from "./character/listeners/advance.mjs";
@@ -39,8 +30,6 @@ import { bindActiveBuffs, bindActiveBuffsUI } from "./character/listeners/active
 import { bindCombat } from "./character/listeners/combat.mjs";
 import { bindMinions, bindMinionsUI, handleSheetActorDrop } from "./character/listeners/minions.mjs";
 import { bindRelations, bindRelationsUI, handleRelationsActorDrop } from "./character/listeners/relations.mjs";
-import { applySubraceChange } from "./character/subrace-apply.mjs";
-import { promptSigillitePsyPurchase } from "./character/psy-dialog.mjs";
 
 export class WarhammerCharacterSheet extends WhActorSheetBase {
 
@@ -165,6 +154,7 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     }
     const res = await super._processSubmitData(event, form, submitData, options);
     if (nextSub !== undefined && nextSub !== prevSub && this.actor?.type === "character") {
+      const { applySubraceChange } = await import("./character/subrace-apply.mjs");
       await applySubraceChange(this, prevSub, nextSub);
     }
     return res;
@@ -183,6 +173,7 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     delete obj.sort;
     stampQualityOriginFlags(item, obj);
     if (obj.type === "psychicPower") {
+      const { promptSigillitePsyPurchase } = await import("./character/psy-dialog.mjs");
       const ok = await promptSigillitePsyPurchase(this.actor, obj, item);
       if (ok === false) return false;
     }
@@ -712,16 +703,7 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
 
 applyMixins(WarhammerCharacterSheet, [
   InfamyControllerMixin,
-  PossessionMixin,
-  MutationMixin,
-  SanityMixin,
-  EliteBecomeMixin,
-  FatigueMixin,
-  DialogMixin,
-  RollMixin,
-  HealingMixin,
-  DrugMixin,
-  PowerMixin
+  RollMixin
 ]);
 
 function _installLazyMixin(ensureName, loader, methods) {
@@ -773,6 +755,34 @@ _installLazyMixin("_ensurePickersMixin", () => import("./character/pickers.mjs")
   "_createTraitsFromList", "_createTalentsFromList", "_buildStartingTalentPlan", "_applyStartingTalents",
   "_openItemPicker", "_promptDynamicAptTalent", "_promptTalentChoices", "_openGearPicker",
   "_grantMechanicusImplants", "_grantSkitariiWarPlate"
+]);
+_installLazyMixin("_ensureEliteBecomeMixin", () => import("./character/elite-become.mjs").then(m => m.EliteBecomeMixin), [
+  "_becomeElite", "_setEliteName", "_revokeElite", "_applyElite", "_eliteTraitData"
+]);
+_installLazyMixin("_ensureSanityMixin", () => import("./character/sanity.mjs").then(m => m.SanityMixin), [
+  "_rollFear", "_rollTrauma", "_rollDisorder", "_createDisorderItem", "_addDisorderDialog",
+  "_rollDisorderTest", "_postFearMsg"
+]);
+_installLazyMixin("_ensureMutationMixin", () => import("./character/mutations.mjs").then(m => m.MutationMixin), [
+  "_rollMutation", "_openMutationPicker", "_rollGodGift"
+]);
+_installLazyMixin("_ensurePossessionMixin", () => import("./character/possession.mjs").then(m => m.PossessionMixin), [
+  "_toggleManifest"
+]);
+_installLazyMixin("_ensureHealingMixin", () => import("./character/healing.mjs").then(m => m.HealingMixin), [
+  "_showHealingDialog", "_applyHealing", "_painChatMsg", "_painChange", "_painSoulBurn"
+]);
+_installLazyMixin("_ensureDrugMixin", () => import("./character/drugs.mjs").then(m => m.DrugMixin), [
+  "_rollAddictionTest", "_applyDrug", "_triggerAfterEffect"
+]);
+_installLazyMixin("_ensureDialogMixin", () => import("./character/dialogs.mjs").then(m => m.DialogMixin), [
+  "_showAddItemDialog", "_showRenameDialog", "_addGroupSkill"
+]);
+_installLazyMixin("_ensureFatigueMixin", () => import("./character/fatigue.mjs").then(m => m.FatigueMixin), [
+  "_addFatigue", "_removeFatigue", "_fatiguePeriodRest", "_fatigueSleep", "_showAddConditionDialog"
+]);
+_installLazyMixin("_ensurePowerMixin", () => import("./character/powers.mjs").then(m => m.PowerMixin), [
+  "_activateNavigatorPower", "_techGenResource", "_activateFaithMiracle", "_activateFaithPrayer"
 ]);
 
 // Ленивая подгрузка CreationMixin (creation/* + archetypes + chargen/constants ≈ 1.4 МБ):

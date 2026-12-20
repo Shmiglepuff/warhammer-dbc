@@ -11,8 +11,8 @@ import {
   normalizeCustomCurrency,
   mergeTradeCurrencies
 } from "../constants/trade-currencies.mjs";
-import { getActiveTradeMarkets } from "./trade-market-editor.mjs";
 import { esc } from "../helpers/html.mjs";
+import { ensureStyle } from "../helpers/lazy-css.mjs";
 import { WhDialog } from "../helpers/dialog.mjs";
 
 const NS = "warhammer-dbc";
@@ -100,6 +100,10 @@ export async function openCurrencyEditorDialog(initial = null) {
     return null;
   }
   const isEdit = Boolean(initial && initial.key);
+  const [{ getActiveTradeMarkets }] = await Promise.all([
+    import("./trade-market-editor.mjs"),
+    ensureStyle("trade")
+  ]);
   const markets = getActiveTradeMarkets();
   const src = initial || {
     key: "",

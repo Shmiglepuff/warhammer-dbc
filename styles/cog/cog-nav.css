@@ -982,13 +982,7 @@ html:is(.wh-theme-chaos, .wh-theme-drukhari, .wh-theme-haemonculi) .wh-sd-tech-i
 html:is(.wh-theme-chaos, .wh-theme-drukhari, .wh-theme-haemonculi) .wh-sd-tech-lbl {
   font-size: 11.4px;
 }
-html:is(.wh-theme-chaos, .wh-theme-drukhari, .wh-theme-haemonculi) html.wh-theme-aeldari .wh-sd-techbar {
-  gap: 4px;
-  padding: 0 4px;
-  letter-spacing: 0.03em;
-  font-size: 10px;
-}
-.wh-sd-techbar:hover,
+html:is(.wh-theme-chaos, .wh-theme-drukhari, .wh-theme-haemonculi) .wh-sd-techbar:hover,
 html:is(.wh-theme-chaos, .wh-theme-drukhari, .wh-theme-haemonculi) .wh-sd-stack.is-open .wh-sd-techbar {
   background: transparent;
   filter: brightness(1.22) drop-shadow(0 0 9px var(--sd-glow)) drop-shadow(0 5px 12px rgba(0, 0, 0, 0.92));

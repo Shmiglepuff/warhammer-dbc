@@ -67,16 +67,17 @@
   cursor: pointer;
 }
 .wh-cog .cg-frame-scan {
-  position: absolute; inset: 4px; pointer-events: none;
+  position: absolute; inset: 4px; pointer-events: none; overflow: hidden;
   clip-path: polygon(16% 0, 84% 0, 100% 12%, 100% 88%, 84% 100%, 16% 100%, 0 88%, 0 12%);
-  background:
-    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.18) 0 1px, transparent 1px 3px),
-    linear-gradient(180deg, transparent 40%, color-mix(in srgb, var(--th-phos-mid, var(--c-5fd39a)) 18%, transparent) 50%, transparent 60%);
-  background-size: 100% 100%, 100% 260%;
-  animation: cgPict 6s linear infinite;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.18) 0 1px, transparent 1px 3px);
   mix-blend-mode: screen;
 }
-@keyframes cgPict { from { background-position: 0 0, 0 -160%; } to { background-position: 0 0, 0 160%; } }
+.wh-cog .cg-frame-scan::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 42%;
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--th-phos-mid, var(--c-5fd39a)) 20%, transparent) 50%, transparent);
+  animation: cgPict 6s linear infinite;
+}
+@keyframes cgPict { from { transform: translateY(-120%); } to { transform: translateY(280%); } }
 .wh-cog .cg-plate {
   margin-top: 6px; padding: 1px 8px;
   font-family: var(--cog-font-data); font-size: calc(10px + var(--wfz, 0px)); letter-spacing: .1em;

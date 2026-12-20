@@ -10,7 +10,7 @@
 .warhammer-dbc .sheet-header.renegade-aligned::before {
   animation: decorSigilBreath 8s ease-in-out infinite;
 }
-@keyframes decorSigilBreath { 0%,100% { opacity: 0.06; filter: none; } 50% { opacity: 0.14; filter: drop-shadow(0 0 8px currentColor); } }
+@keyframes decorSigilBreath { 0%,100% { opacity: 0.06; transform: scale(1); } 50% { opacity: 0.14; transform: scale(1.02); } }
 
 /* ── Редкое мерцание экрана (интерференция) на слое scanlines ── */
 .warhammer-dbc .character-sheet .sheet-body::after { animation: decorFlicker 12s ease-in-out infinite; }
@@ -19,11 +19,11 @@
   96.6% { opacity: 0.14; } 97.2% { opacity: 0.55; } 97.8% { opacity: 0.22; } 98.4% { opacity: 0.45; }
 }
 
-/* ── Пульс свечения заголовков панелей (терминал «дышит») ── */
-.warhammer-dbc .character-sheet .panel-title { animation: decorTitleGlow 6s ease-in-out infinite; }
+/* ── Пульс свечения заголовков панелей (GPU-композитор: статичный text-shadow + мягкое дыхание opacity) ── */
+.warhammer-dbc .character-sheet .panel-title { text-shadow: 0 0 7px color-mix(in srgb, var(--th-acc, var(--c-4dffa6)) 55%, transparent); animation: decorTitleGlow 6s ease-in-out infinite; }
 @keyframes decorTitleGlow {
-  0%,100% { text-shadow: 0 0 5px color-mix(in srgb, var(--th-acc, var(--c-4dffa6)) 40%, transparent); }
-  50%     { text-shadow: 0 0 10px color-mix(in srgb, var(--th-acc, var(--c-4dffa6)) 75%, transparent); }
+  0%,100% { opacity: 0.92; }
+  50%     { opacity: 1; }
 }
 
 /* ── Мигающий «индикатор питания» перед заголовками панелей ── */
@@ -48,13 +48,13 @@
 /* ширина 45%: −45% → 115% родителя = −100% → 255.6% своей ширины */
 @keyframes decorShimmer { 0% { transform: translateX(-100%); } 55%, 100% { transform: translateX(255.6%); } }
 
-/* ── Пульс Очков Судьбы (пипсы) ── */
-.warhammer-dbc .character-sheet .fate-pip.on { animation: decorPip 2.8s ease-in-out infinite; }
-@keyframes decorPip { 0%,100% { box-shadow: 0 0 4px -1px var(--cg-fire); } 50% { box-shadow: 0 0 10px 0 var(--cg-fire); } }
+/* ── Пульс Очков Судьбы (пипсы: GPU-композитор) ── */
+.warhammer-dbc .character-sheet .fate-pip.on { box-shadow: 0 0 7px 0 var(--cg-fire); animation: decorPip 2.8s ease-in-out infinite; }
+@keyframes decorPip { 0%,100% { opacity: 0.84; transform: scale(1); } 50% { opacity: 1; transform: scale(1.08); } }
 
-/* ── Активная вкладка слегка «горит» ── */
-.warhammer-dbc .character-sheet .sheet-tabs .item.active { animation: decorTabGlow 4.5s ease-in-out infinite; }
-@keyframes decorTabGlow { 0%,100% { text-shadow: 0 0 6px var(--cg); } 50% { text-shadow: 0 0 13px var(--cg); } }
+/* ── Активная вкладка слегка «горит» (GPU-композитор) ── */
+.warhammer-dbc .character-sheet .sheet-tabs .item.active { text-shadow: 0 0 9px var(--cg); animation: decorTabGlow 4.5s ease-in-out infinite; }
+@keyframes decorTabGlow { 0%,100% { opacity: 0.92; } 50% { opacity: 1; } }
 
 /* ── Пульс диода при перегрузке Усталости ── */
 .warhammer-dbc .character-sheet .fatigue-fill.load-over { animation: decorAlert 0.9s steps(2) infinite; }

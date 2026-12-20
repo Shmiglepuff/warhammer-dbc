@@ -6,6 +6,7 @@
 
 import { syncTerminalCasing } from "../../ui/cogitator-terminal.mjs";
 import { ensureItemPartTemplate, ensureActorTabTemplate, ensureCharacterCoreTemplates } from "../../helpers/template-loader.mjs";
+import { ensureStyle } from "../../helpers/lazy-css.mjs";
 import { wrapLegacyDom } from "./dom-compat.mjs";
 import {
   LITANIES,
@@ -253,21 +254,28 @@ export function LegacySheetMixin(Base) {
     }
 
     async _prepareContext(options) {
-      if (this.document?.documentName === "Item") {
-        await ensureItemPartTemplate(this.document.type);
-      } else if (this.document?.type === "character") {
+      const doc = this.document;
+      if (doc?.documentName === "Item") {
+        await Promise.all([
+          ensureStyle("item"),
+          ensureItemPartTemplate(doc.type)
+        ]);
+      } else if (doc?.type === "character") {
         const tabs = new Set(["stats", this._legacyTabs?.primary || "stats", ...(this._whWarm || [])]);
         if (options?.onlyTab) tabs.add(options.onlyTab);
         await Promise.all([
           ensureCharacterCoreTemplates(),
           ...[...tabs].map(t => ensureActorTabTemplate(t))
         ]);
-      } else if (this.document?.type === "daemon" || this.document?.type === "demonPrince") {
+      } else if (doc?.type === "daemon" || doc?.type === "demonPrince") {
         await Promise.all([
+          ensureStyle("actors-extra"),
           ensureCharacterCoreTemplates(),
           ensureActorTabTemplate("gear"),
           ensureActorTabTemplate("combat")
         ]);
+      } else if (doc?.type === "horde" || doc?.type === "vehicle" || doc?.type === "starSystem") {
+        await ensureStyle("actors-extra");
       }
       const base = await super._prepareContext(options);
       const legacy = await this.getData(options);

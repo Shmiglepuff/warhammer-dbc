@@ -3,6 +3,7 @@
 // где :root задаёт --wh-lazy-css: 1; в dev-режиме со всеми @import мгновенно резолвится без сети).
 
 const _loaded = new Map();
+const _nodes = new Map();
 let _lazyMode = null;
 let _coreLayer = null;
 
@@ -11,7 +12,7 @@ let _coreLayer = null;
  * в `styles/warhammer-dbc.css`. В релизной сборке вставляются ПЕРЕД core-бандлом, чтобы порядок каскада
  * полностью совпадал с dev-режимом и не затирал тематические/аппаратные правила.
  */
-export const PRE_CORE_BUNDLES = new Set(["shx", "chargen", "veil", "vehicle", "bestiary", "battle-hq"]);
+export const PRE_CORE_BUNDLES = new Set(["shx", "chargen", "veil", "vehicle", "bestiary", "battle-hq", "ship-hud", "vehicle-hud"]);
 
 const CORE_CSS_RE = /@import\s+(?:url\(\s*)?["']?[^"')\s]*styles\/warhammer-dbc\.css[^"')\s]*["']?\s*\)?\s*(?:layer\(\s*([^)]+)\s*\))?/i;
 
@@ -116,10 +117,15 @@ export function ensureStyle(bundleName) {
   if (!bundleName || !isLazyCssActive()) return Promise.resolve(false);
   const key = String(bundleName);
   const existing = _loaded.get(key);
-  if (existing) return existing;
+  if (existing) {
+    setStyleEnabled(key, true);
+    return existing;
+  }
 
   const existingEl = document.head?.querySelector?.(`[data-wh-lazy-css="${key}"]`);
   if (existingEl) {
+    _nodes.set(key, existingEl);
+    setStyleEnabled(key, true);
     const p = Promise.resolve(true);
     _loaded.set(key, p);
     return p;
@@ -161,6 +167,7 @@ export function ensureStyle(bundleName) {
         } catch { /* ignore pending @import */ }
       };
       insertRelativeToCore(el, core.node, preCore);
+      _nodes.set(key, el);
       queueMicrotask(checkImportReady);
       // В Chromium/Electron <style>@import ... layer(...)</style> может не стрельнуть load из кеша — опрашиваем sheet раз в 25 мс вместо ожидания 2500 мс.
       pollTimer = setInterval(checkImportReady, 25);
@@ -181,6 +188,7 @@ export function ensureStyle(bundleName) {
       if (!settled && link.sheet) done(true);
     };
     insertRelativeToCore(link, core.node, preCore);
+    _nodes.set(key, link);
     queueMicrotask(checkLinkReady);
     pollTimer = setInterval(checkLinkReady, 25);
     pollTimer?.unref?.();
@@ -188,6 +196,19 @@ export function ensureStyle(bundleName) {
 
   _loaded.set(key, p);
   return p;
+}
+
+/** Включить или временно отключить уже загруженный ленивый CSS-бандл (например, неактивную тему). */
+export function setStyleEnabled(bundleName, enabled) {
+  if (!bundleName || typeof document === "undefined") return;
+  const key = String(bundleName);
+  const el = _nodes.get(key) || document.head?.querySelector?.(`[data-wh-lazy-css="${key}"]`);
+  if (!el) return;
+  _nodes.set(key, el);
+  try {
+    if ("disabled" in el) el.disabled = !enabled;
+    if (el.sheet && "disabled" in el.sheet) el.sheet.disabled = !enabled;
+  } catch { /* ignore */ }
 }
 
 /** Предзагрузка нескольких CSS-бандлов параллельно (fire-and-forget или await). */

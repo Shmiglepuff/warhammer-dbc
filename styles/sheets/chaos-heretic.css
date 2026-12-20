@@ -52,8 +52,8 @@
 }
 .warhammer-dbc .chaos-patron-opt.sel .chaos-patron-sigil { animation: chaosPatronPulse 3s ease-in-out infinite; }
 @keyframes chaosPatronPulse {
-  0%, 100% { filter: drop-shadow(0 0 5px var(--pgl, rgba(var(--cr-b4905a), 0.6))); }
-  50%      { filter: drop-shadow(0 0 13px var(--pgl, rgba(var(--cr-b4905a), 0.6))); }
+  0%, 100% { opacity: 0.84; transform: scale(1); }
+  50%      { opacity: 1; transform: scale(1.03); }
 }
 .warhammer-dbc .chaos-patron-note { margin-top: 8px; font-size: 0.78em; color: var(--c-9a8f80); font-style: italic; }
 

@@ -9,6 +9,13 @@
 import { playSfx, playUiSfx } from "./sfx.mjs";
 import { isCogAudioEnabled, resolveCogitatorClickCue } from "./cogitator-audio.mjs";
 import { SCREEN_MODES, currentScreenMode, setScreenMode, registerScreenModeSetting } from "./cogitator-terminal.mjs";
+import { ensureStyle, setStyleEnabled } from "../helpers/lazy-css.mjs";
+
+const LAZY_THEMES = ["chaos", "night", "aeldari", "drukhari", "haemonculi", "harlequin"];
+let _cachedTheme = null;
+let _cachedAccent = null;
+let _cachedTextSize = null;
+let _cachedClicks = null;
 
 const NS = "warhammer-dbc";
 export const THEMES = {
@@ -33,11 +40,30 @@ export const ACCENTS = { khorne: ["Кхорн", "#e2412f"], nurgle: ["Нургл
 function early(key, fallback) {
   try { const v = localStorage.getItem(`${NS}.${key}`); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; }
 }
-export const currentTheme = () => { try { return game.settings.get(NS, "uiTheme"); } catch (e) { return early("uiTheme", "imperium"); } };
-const currentAccent = () => { try { return game.settings.get(NS, "uiAccent"); } catch (e) { return early("uiAccent", "khorne"); } };
+export const currentTheme = () => {
+  if (_cachedTheme !== null) return _cachedTheme;
+  try { return (_cachedTheme = game.settings.get(NS, "uiTheme")); } catch (e) { return early("uiTheme", "imperium"); }
+};
+const currentAccent = () => {
+  if (_cachedAccent !== null) return _cachedAccent;
+  try { return (_cachedAccent = game.settings.get(NS, "uiAccent")); } catch (e) { return early("uiAccent", "khorne"); }
+};
 
 export const TEXT_SIZES = { 0: "Как было", 1: "Крупнее", 2: "Крупно" };
-const currentTextSize = () => { try { return game.settings.get(NS, "uiTextSize"); } catch (e) { return early("uiTextSize", "1"); } };
+const currentTextSize = () => {
+  if (_cachedTextSize !== null) return _cachedTextSize;
+  try { return (_cachedTextSize = game.settings.get(NS, "uiTextSize")); } catch (e) { return early("uiTextSize", "1"); }
+};
+
+function syncThemeStylesheets(themeId) {
+  for (const id of LAZY_THEMES) {
+    if (id === themeId) {
+      ensureStyle(`theme-${id}`).catch?.(() => {});
+    } else {
+      setStyleEnabled(`theme-${id}`, false);
+    }
+  }
+}
 
 function syncBioscanThemeAssets(themeId) {
   const doc = globalThis.document;
@@ -57,11 +83,16 @@ function syncBioscanThemeAssets(themeId) {
 
 export function applyTheme(theme = currentTheme(), accent = currentAccent(), size = currentTextSize()) {
   const el = globalThis.document?.documentElement;
-  if (!el) return;
   const resolvedTheme = THEMES[theme] ? theme : "imperium";
+  const resolvedAccent = ACCENTS[accent] ? accent : "khorne";
+  const resolvedSize = TEXT_SIZES[size] ? String(size) : "1";
+  _cachedTheme = resolvedTheme;
+  _cachedAccent = resolvedAccent;
+  _cachedTextSize = resolvedSize;
+  if (!el) return;
+  syncThemeStylesheets(resolvedTheme);
   for (const c of [...el.classList]) if (/^wh-(theme|accent|fz)-/.test(c)) el.classList.remove(c);
-  el.classList.add(`wh-theme-${resolvedTheme}`, `wh-accent-${ACCENTS[accent] ? accent : "khorne"}`,
-    `wh-fz-${TEXT_SIZES[size] ? size : "1"}`);
+  el.classList.add(`wh-theme-${resolvedTheme}`, `wh-accent-${resolvedAccent}`, `wh-fz-${resolvedSize}`);
   syncBioscanThemeAssets(resolvedTheme);
   decoratePause();
 }
@@ -101,8 +132,13 @@ globalThis.Hooks?.once?.("init", () => {
   });
   game.settings.register(NS, "uiClicks", {
     name: "Звуки нажатий", hint: "Щелчки кнопок и вкладок в стиле темы (громкость — «Звуки интерфейса»).",
-    scope: "client", config: true, type: Boolean, default: true
+    scope: "client", config: true, type: Boolean, default: true,
+    onChange: v => { _cachedClicks = Boolean(v); }
   });
+  _cachedTheme = null;
+  _cachedAccent = null;
+  _cachedTextSize = null;
+  _cachedClicks = null;
   const ThemeMenuCtor = getThemeMenuClass();
   if (ThemeMenuCtor) {
     game.settings.registerMenu(NS, "uiThemeMenu", {
@@ -200,14 +236,21 @@ if (globalThis.Hooks) {
     if (paused !== _wasPaused) playSfx(paused ? `pause-${currentTheme()}` : "unpause");
     _wasPaused = paused;
   });
-  Hooks.once("ready", () => { _wasPaused = game.paused; decoratePause(game.paused); });
+  Hooks.once("ready", () => {
+    _wasPaused = game.paused;
+    syncThemeStylesheets(currentTheme());
+    decoratePause(game.paused);
+  });
 }
 
 // ── Звуки нажатий: один делегированный слушатель на документ ─────────────
 const CLICKABLE = "button, a.item, a.control, a[data-action], [data-action], [data-tab], .ui-control, .header-control, .item-control, input[type=checkbox], input[type=radio], summary";
 const TABLIKE = "[data-tab], .tabs .item, .sheet-tabs .item, #sidebar-tabs .ui-control";
 let _lastUserGestureTs = -Infinity;
-const clicksOn = () => { try { return game.settings.get(NS, "uiClicks"); } catch (e) { return false; } };
+const clicksOn = () => {
+  if (_cachedClicks !== null) return _cachedClicks;
+  try { return (_cachedClicks = Boolean(game.settings.get(NS, "uiClicks"))); } catch (e) { return false; }
+};
 if (globalThis.document) {
   const markGesture = (ev) => {
     if (ev?.isTrusted) _lastUserGestureTs = performance.now();

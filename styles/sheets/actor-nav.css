@@ -70,7 +70,7 @@
 .warhammer-dbc .nav-tab .nav-eye-outline { fill: none; stroke: var(--nv); stroke-width: 1.8; filter: drop-shadow(0 0 5px var(--nv)); }
 .warhammer-dbc .nav-tab .nav-eye-lid { fill: none; stroke: color-mix(in srgb, var(--nv2) 70%, transparent); stroke-width: 1.2; opacity: 0.6; }
 .warhammer-dbc .nav-tab .nav-eye-iris { animation: navIrisPulse 4s ease-in-out infinite; }
-@keyframes navIrisPulse { 0%,100% { opacity: 0.94; } 50% { opacity: 1; filter: brightness(1.15); } }
+@keyframes navIrisPulse { 0%,100% { opacity: 0.88; transform: scale(1); } 50% { opacity: 1; transform: scale(1.03); } }
 /* плавное следование зрачка (JS ставит style.transform в user-units) */
 .warhammer-dbc .nav-tab .nav-eye-move { transition: transform 0.18s cubic-bezier(.2,.8,.3,1); }
 /* моргание всего глаза */

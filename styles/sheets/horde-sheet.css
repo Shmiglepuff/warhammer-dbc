@@ -43,7 +43,7 @@
 .hx-state-dot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
 .hx-state-weakened .hx-state { color: var(--hx-amber); border-color: rgba(var(--cr-ffc864), 0.45); }
 .hx-state-broken .hx-state { color: var(--hx-red); border-color: rgba(255, 122, 92, 0.55); animation: hx-pulse 1.6s ease-in-out infinite; }
-@keyframes hx-pulse { 50% { box-shadow: 0 0 14px rgba(255, 122, 92, 0.45); } }
+@keyframes hx-pulse { 0%,100% { opacity: 0.86; } 50% { opacity: 1; } }
 
 /* ── Корпус: рельс + панель ── */
 .hx-main { flex: 1 1 auto; min-height: 0; display: flex; }

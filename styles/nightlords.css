@@ -645,7 +645,7 @@ body.wh-hud-on #wh-nl-widget { bottom: auto; }
 .nlt-card[data-card="elite"] { --acc: var(--nl-blood-hi); }
 .nlt-card[data-card="necro"] { --acc: var(--wh-ok, #6fe39a); }
 .nlt-card.flash { animation: nltFlash 1s ease-out; }
-@keyframes nltFlash { 0% { box-shadow: 0 0 0 2px var(--acc), 0 0 22px var(--acc); } 100% { box-shadow: 0 6px 16px -10px rgba(0, 0, 0, 0.9); } }
+@keyframes nltFlash { 0% { opacity: 0.72; transform: scale(1.015); } 100% { opacity: 1; transform: scale(1); } }
 
 /* Шкала Ужаса */
 .warhammer-dbc .nlt-root .nlt-meter { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 3px; }
@@ -675,7 +675,7 @@ body.wh-hud-on #wh-nl-widget { bottom: auto; }
 .warhammer-dbc .nlt-root .nlt-node.next .dot { border-color: var(--nl-blood-hi); color: var(--nl-bone); animation: nltPulse 2.2s ease-in-out infinite; }
 .warhammer-dbc .nlt-root .nlt-node.lock { opacity: .55; }
 .warhammer-dbc .nlt-root .nlt-node.lock em i { color: var(--nl-blood-hi); }
-@keyframes nltPulse { 50% { box-shadow: 0 0 0 4px rgba(255, 74, 82, 0.18), 0 0 12px rgba(255, 74, 82, 0.4); } }
+@keyframes nltPulse { 0%,100% { opacity: 0.86; } 50% { opacity: 1; } }
 
 .warhammer-dbc .nlt-root .nlt-next {
   display: flex; align-items: center; gap: 12px; padding: 9px 12px;

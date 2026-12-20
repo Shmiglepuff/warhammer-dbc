@@ -105,26 +105,32 @@ export function applyScroll(root, snap) {
   _applyGenByRoot.set(root, gen);
 
   const put = () => {
-    if (_applyGenByRoot.get(root) !== gen || !root.isConnected) return;
+    if (_applyGenByRoot.get(root) !== gen || !root.isConnected) return true;
     let set = _scrolledByRoot.get(root);
+    let allExact = true;
     for (const [path, top, left] of snap) {
       const el = path ? resolve(root, path) : root;
-      if (!el) continue;
+      if (!el) { allExact = false; continue; }
       if (Math.abs(el.scrollTop - top) > 1) el.scrollTop = top;
       if (Math.abs(el.scrollLeft - left) > 1) el.scrollLeft = left;
+      if (Math.abs(el.scrollTop - top) > 2 || Math.abs(el.scrollLeft - left) > 2) allExact = false;
       // Синхронно регистрируем восстановленный элемент до прихода асинхронного события scroll
       if (el.scrollTop || el.scrollLeft) {
         if (!set) { set = new Set(); _scrolledByRoot.set(root, set); }
         set.add(el);
       }
     }
+    return allExact;
   };
-  put();
-  const rafId = requestAnimationFrame(() => {
-    if (_applyRafByRoot.get(root) === rafId) _applyRafByRoot.delete(root);
-    put();
-  });
-  _applyRafByRoot.set(root, rafId);
+  const settled = put();
+  // Повторный rAF нужен только если контейнер ещё не дорос до прежнего scrollTop (ленивые блоки).
+  if (!settled) {
+    const rafId = requestAnimationFrame(() => {
+      if (_applyRafByRoot.get(root) === rafId) _applyRafByRoot.delete(root);
+      put();
+    });
+    _applyRafByRoot.set(root, rafId);
+  }
 }
 
 /** Для своего DOM: const restore = captureScroll(el); el.innerHTML = …; restore(); */

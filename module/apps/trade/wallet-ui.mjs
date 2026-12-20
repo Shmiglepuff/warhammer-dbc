@@ -17,11 +17,15 @@ import {
 } from "../../constants/trade-currencies.mjs";
 import { getActiveTradeCurrencies } from "../trade-currency-editor.mjs";
 import { transferActorWallet, notifyTradeRefresh } from "./store.mjs";
-import { fmtOc } from "./contracts-ui.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { ensureStyle } from "../../helpers/lazy-css.mjs";
 import { chatMode, applyChatMode } from "../../helpers/utils.mjs";
 import { WhDialog } from "../../helpers/dialog.mjs";
+
+function fmtOc(n) {
+  const v = Math.round(Number(n) || 0);
+  return String(v).replace(/\B(?=(\d{3})+(?!\d))/g, "\u202F");
+}
 
 /** Строит VM Кошелька персонажа или Корабельной Казны для шаблонов листов. */
 export function buildActorWalletVM(actor, currencies = getActiveTradeCurrencies()) {
