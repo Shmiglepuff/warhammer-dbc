@@ -23,6 +23,23 @@
         </div>
       </div>
 
+      <div class="shx-treasury">
+        <div class="shx-tr-lbl"><i class="fa-solid fa-vault" aria-hidden="true"></i><span>Корабельная Казна</span>{{#if treasury.hasMoney}}<em>≈ {{treasury.totalOcFmt}} ОЦ</em>{{/if}}</div>
+        <div class="shx-tr-pills">
+          {{#each treasury.entries as |w|}}
+          <button type="button" class="cg-raw gx-cur-pill is-{{w.tone}} ship-wallet-edit" data-wallet-key="{{w.key}}" data-tooltip="{{w.tooltip}}"><span class="gx-cur-sym">{{w.symbol}}</span><b>{{w.amountFmt}}</b><small>{{w.short}}</small></button>
+          {{else}}
+          <span class="shx-tr-empty">Казна пуста — добавьте Марки Аурития, Троны или Скрип</span>
+          {{/each}}
+        </div>
+        {{#if treasury.canEdit}}
+        <div class="shx-tr-acts">
+          <button type="button" class="ship-wallet-edit shx-hbtn" data-tooltip="Пополнить или списать средства из Корабельной Казны"><i class="fa-solid fa-plus-minus"></i>казна</button>
+          {{#if treasury.hasMoney}}<button type="button" class="ship-wallet-transfer shx-hbtn" data-tooltip="Выдать валюту персонажу из Казны"><i class="fa-solid fa-right-left"></i>выдать</button>{{/if}}
+        </div>
+        {{/if}}
+      </div>
+
       <section class="shx-panel">
         <header class="shx-ph"><i class="fa-solid fa-box-open"></i><span>Грузы</span>
           <em>{{derived.lc.entries}} партий · {{derived.lc.units}} ед.{{#if derived.lc.value}} · стоимость {{derived.lc.value}}{{/if}}</em>

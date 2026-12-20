@@ -89,7 +89,7 @@ export function prepareArmorAbsorption(ctx) {
   const armorModForceFields = [];
   const effectiveArmorProps = [];
   const effectivePropRatings = {};
-  const armorQualityMods = { agiMod: 0, jointApBonus: 0, jointAimMod: 0, visorAP: 0, runesOfProtection: 0 };
+  const armorQualityMods = { agiMod: 0, jointApBonus: 0, jointAimMod: 0, visorAP: 0, runesOfProtection: 0, addsJoints: false };
   const hasArmourMonger = items.some(i => itemHasMech(i, "armour-monger"));
 
   for (const item of buckets.equippedArmor) {
@@ -110,7 +110,8 @@ export function prepareArmorAbsorption(ctx) {
     if (qArmor.agiTestMod) armorQualityMods.agiMod = Math.min(armorQualityMods.agiMod, qArmor.agiTestMod);
     if (qArmor.apJoints)   armorQualityMods.jointApBonus = Math.max(armorQualityMods.jointApBonus, qArmor.apJoints);
     if (qArmor.runesOfProtection) armorQualityMods.runesOfProtection = Math.max(armorQualityMods.runesOfProtection, Number(qArmor.runesOfProtection) || 0);
-    if (s.quality === "good" || s.quality === "best") armorQualityMods.jointAimMod = Math.min(armorQualityMods.jointAimMod, -10);
+    if (qArmor.jointAimMod) armorQualityMods.jointAimMod = Math.min(armorQualityMods.jointAimMod, qArmor.jointAimMod);
+    if (qArmor.addsJoints)  armorQualityMods.addsJoints = true;
     if (!itemHelmetOff) {
       let vis = Number(s.visorAP) || 0;
       if (!vis && (s.head || 0) > 0) {

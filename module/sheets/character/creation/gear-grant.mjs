@@ -3,6 +3,7 @@
 
 import { Dialog, ruGearString } from "../shared.mjs";
 import { GEAR_NAME_ALIASES, gearNameRu } from "../../../constants/gear-localization.mjs";
+import { stampQualityOriginFlags } from "../../../constants/quality.mjs";
 import { SEER_RECORD_TIERS } from "../../../apps/chargen/constants.mjs";
 import { classifyImplant } from "../../../constants/body-map.mjs";
 import { packDocs, packIndex } from "../../../helpers/pack-cache.mjs";
@@ -626,6 +627,7 @@ export class GearGrantCreationMixin {
           const isImp = doc.type === "implant" || doc.type === "cybernetic";
           if (isImp && (implantCounts.get(dk) || 0) >= (isPairedImplant(doc) ? 2 : 1)) { fulfilled++; continue; }
           const data = doc.toObject(); delete data._id; delete data.folder; delete data.sort;
+          stampQualityOriginFlags(doc, data);
           const itemRarity = effectiveGearRarity(doc, gearCtx).rarity;
           const itemQuality = resolveRequestQuality(pick, itemRarity, curSlot);
           data.system = { ...(data.system || {}), quality: itemQuality,
@@ -703,6 +705,7 @@ export class GearGrantCreationMixin {
         for (let n = 0; n < addQty; n++) {
           const data = doc.toObject();
           delete data._id; delete data.folder; delete data.sort;
+          stampQualityOriginFlags(doc, data);
           data.system = { ...(data.system || {}), quality,
             ...(doc.type === "armor" ? { equipped: !archHasArmor || archGear.includes(r) } : {}) };
           applyMonoBonus(data, r);
@@ -923,6 +926,7 @@ export class GearGrantCreationMixin {
         implantCounts.set(k, have + 1);
       }
       const d = doc.toObject(); delete d._id; delete d.folder; delete d.sort;
+      stampQualityOriginFlags(doc, d);
       d.system = { ...(d.system || {}), quality: quality || "common" };
       d.flags = { ...(d.flags || {}), "warhammer-dbc": {
         ...((d.flags || {})["warhammer-dbc"] || {}), creationGear: true, gearPoints: true,

@@ -11,6 +11,7 @@ import { getModEffects } from "../../combat/weapon-mods.mjs";
 import { handWeaponIds } from "../../combat/hand-shield.mjs";
 import { fateTerm } from "../../helpers/utils.mjs";
 import { resolveHitScan } from "../../ui/cogitator-terminal.mjs";
+import { buildActorWalletVM } from "../../apps/trade/wallet-ui.mjs";
 import { buildBioscan } from "../bioscan.mjs";
 import { _charLabel } from "../character/shared.mjs";
 import { needContextBlock } from "./lazy-tabs.mjs";
@@ -117,6 +118,7 @@ export function applyVitalsSensorsContext(sheet, context, tabNeed) {
   context.encumbrancePct = Math.max(0, Math.min(100, encPct));
   context.encumbranceOver = encPct > 100;
   context.encumbranceLevel = encPct >= 100 ? "over" : encPct >= 66 ? "heavy" : "ok";
+  context.wallet = buildActorWalletVM(actor);
 
   const cor = system.corruption || {};
   const corLimit = Number(cor.limit) || 100;

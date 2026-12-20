@@ -1,0 +1,213 @@
+<section class="tx-cmain">
+  {{#with activeContract as |c|}}
+  {{#unless c.isEditing}}
+  {{!-- ═══ РЕЖИМ ХАРТИИ (ПРОСМОТР — то, что видят игроки и ГМ по умолчанию) ═══ --}}
+  <header class="tx-ch-head is-{{c.status}}">
+    <div class="tx-ch-top">
+      {{#if @root.st.railCollapsed}}<button type="button" class="cg-raw tx-mini-act" data-tx-act="toggle-rail" aria-expanded="false" data-tooltip="Показать левую панель"><i class="fa-solid fa-angles-right"></i></button>{{/if}}
+      <span class="tx-ch-seal is-{{c.status}}"><i class="fa-solid fa-scroll"></i> {{c.statusLabel}}</span>
+      <h2 class="tx-ch-title">{{c.title}}</h2>
+      {{#if c.gmHidden}}<span class="tx-ch-draft-pill" data-tooltip="Игроки пока не видят этот контракт"><i class="fa-solid fa-eye-slash"></i> Скрыт ГМом</span>{{/if}}
+      {{#if @root.isGM}}
+      <div class="tx-ch-gm-tools">
+        <button type="button" class="cg-raw tx-mini-act" data-ct-act="edit-on" data-tooltip="Перейти в режим редактирования условий, этапов и наград"><i class="fa-solid fa-pen"></i> Редактировать</button>
+        <button type="button" class="cg-raw tx-ico-btn {{#if c.gmHidden}}is-warn{{/if}}" data-ct-act="toggle-hidden" data-tooltip="{{#if c.gmHidden}}Скрыт от игроков — открыть всем{{else}}Виден игрокам — скрыть черновик{{/if}}"><i class="fa-solid {{#if c.gmHidden}}fa-eye-slash{{else}}fa-eye{{/if}}"></i></button>
+        <button type="button" class="cg-raw tx-ico-btn {{#if c.allowPlayerMilestones}}is-ok{{/if}}" data-ct-act="toggle-player-ms" data-tooltip="{{#if c.allowPlayerMilestones}}Игроки могут отмечать этапы — запретить{{else}}Этапы отмечает только ГМ — разрешить игрокам{{/if}}"><i class="fa-solid {{#if c.allowPlayerMilestones}}fa-lock-open{{else}}fa-lock{{/if}}"></i></button>
+      </div>
+      {{/if}}
+    </div>
+    <div class="tx-ch-meta">
+      {{#if c.counterparty}}<span class="tx-ch-chip"><i class="fa-solid fa-user-tie"></i> Заказчик: <b>{{c.counterparty}}</b></span>{{/if}}
+      {{#if c.marketName}}<span class="tx-ch-chip"><i class="fa-solid fa-location-dot"></i> Площадка: <b>{{c.marketName}}</b></span>{{/if}}
+      {{#if c.deadline}}<span class="tx-ch-chip"><i class="fa-solid fa-hourglass-half"></i> Срок: <b>{{c.deadline}}</b></span>{{/if}}
+      {{#if c.recipientName}}<span class="tx-ch-chip"><i class="fa-solid fa-user-check"></i> Получатель: <b>{{c.recipientName}}</b></span>{{/if}}
+      {{#if c.shipName}}<span class="tx-ch-chip"><i class="fa-solid fa-rocket"></i> Корабль: <b>{{c.shipName}}</b></span>{{/if}}
+    </div>
+  </header>
+
+  <div class="tx-ch-cols">
+    {{!-- Левая колонка: Суть договора и этапы --}}
+    <div class="tx-ch-pane">
+      <div class="tx-ch-sec-h"><i class="fa-solid fa-file-signature"></i><span>Условия договора</span></div>
+      {{#if c.taskSummary}}
+      <div class="tx-ch-terms">{{c.taskSummary}}</div>
+      {{else}}
+      <div class="tx-empty">Условия договора ещё не расписаны.</div>
+      {{/if}}
+
+      {{#if c.hasAdvance}}
+      <div class="tx-ch-advance">
+        <i class="fa-solid fa-hand-holding-dollar"></i>
+        <div><b>Аванс / залог:</b> {{#if c.advanceNote}}{{c.advanceNote}}{{/if}}{{#if c.advanceOc}} <em>({{c.advanceOc}} ОЦ)</em>{{/if}}</div>
+      </div>
+      {{/if}}
+
+      <div class="tx-ch-sec-h">
+        <i class="fa-solid fa-list-check"></i><span>Этапы выполнения</span>
+        {{#if c.msTotal}}<em>{{c.msDone}} / {{c.msTotal}}</em>{{/if}}
+      </div>
+      {{#if c.msTotal}}
+      <div class="tx-meter tx-ch-bar"><i style="width:{{c.msPct}}%"></i></div>
+      <div class="tx-ch-ms-list">
+        {{#each c.milestones as |m|}}
+        <div class="tx-ch-ms {{#if m.done}}is-done{{/if}}">
+          {{#if c.canToggleMs}}
+          <label class="tx-ct-ms-chk"><input type="checkbox" data-ct-ms-toggle="{{m.id}}" {{#if m.done}}checked{{/if}}/><span>{{m.text}}</span></label>
+          {{else}}
+          <span class="tx-ch-ms-ro"><i class="fa-solid {{#if m.done}}fa-square-check{{else}}fa-square{{/if}}"></i><span>{{m.text}}</span></span>
+          {{/if}}
+        </div>
+        {{/each}}
+      </div>
+      {{else}}
+      <div class="tx-empty">Этапы не разбиты — контракт выполняется целиком.</div>
+      {{/if}}
+    </div>
+
+    {{!-- Правая колонка: Витрина обещанной награды --}}
+    <div class="tx-ch-pane">
+      <div class="tx-ch-sec-h">
+        <i class="fa-solid fa-award"></i><span>Обещанная награда</span>
+        {{#if c.hasCreditOc}}<em data-tooltip="Оценка обязательства для зачёта в бартерную сделку">зачёт {{c.workTotalFmt}} ОЦ</em>{{/if}}
+      </div>
+      <div class="tx-ch-rew-list">
+        {{#each c.rewardItems as |r|}}
+        <div class="tx-ch-rew-card {{#if r.canInspect}}is-link{{/if}}" {{#if r.canInspect}}data-inspect-uuid="{{r.itemUuid}}" data-tooltip="Клик — открыть карточку предмета и посмотреть характеристики"{{/if}}>
+          {{#if r.isCurrency}}
+          <span class="tx-cur-sym tx-ch-rew-sym is-{{r.currencyTone}}">{{r.currencySymbol}}</span>
+          {{else if r.img}}
+          <img class="tx-ch-rew-img" src="{{r.img}}" alt="" loading="lazy" decoding="async"/>
+          {{else}}
+          <span class="tx-ch-rew-sym"><i class="fa-solid fa-gift"></i></span>
+          {{/if}}
+          <div class="tx-ch-rew-main">
+            <div class="tx-ch-rew-top">
+              <b>{{#if r.isCurrency}}{{r.currencyAmountFmt}}{{else}}{{r.name}}{{/if}}</b>
+              {{#if r.showQualBadge}}<span class="tx-ch-qbadge">{{r.qualShort}}</span>{{/if}}
+              {{#unless r.isCurrency}}<span class="tx-ch-qty">×{{r.qty}}</span>{{/unless}}
+            </div>
+            <small>{{#if r.isCargo}}{{r.lc}} LC · {{/if}}{{r.pricingNote}}</small>
+            {{#if r.choiceLabel}}<span class="tx-ch-qchoice" data-tooltip="Выбранный вариант качества"><i class="fa-solid fa-check"></i> {{r.choiceLabel}}</span>{{/if}}
+          </div>
+          {{#if r.canInspect}}<span class="tx-ch-insp"><i class="fa-solid fa-magnifying-glass"></i></span>{{/if}}
+        </div>
+        {{else}}
+        <div class="tx-empty">Награда будет объявлена заказчиком.</div>
+        {{/each}}
+      </div>
+
+      {{#if @root.isGM}}
+      {{#if c.hasGmNote}}
+      <div class="tx-ch-gmnote">
+        <div class="tx-ch-gmnote-h"><i class="fa-solid fa-crown"></i> Заметка ГМа (скрыта от игроков)</div>
+        <p>{{c.gmNote}}</p>
+      </div>
+      {{/if}}
+      {{/if}}
+    </div>
+  </div>
+
+  <footer class="tx-ct-foot">
+    {{#if @root.isGM}}
+    <button type="button" class="cg-raw tx-cta" data-ct-act="fulfill" {{#unless c.canFulfill}}disabled{{/unless}} data-tooltip="Выдать привязанные предметы, грузы или валюту получателю и закрыть контракт"><i class="fa-solid fa-award"></i> Выдать награду и закрыть</button>
+    {{#if c.canPushToDeal}}<button type="button" class="cg-raw tx-act is-auto" data-ct-act="to-deal" data-tooltip="Добавить обязательство ({{c.workTotalFmt}} ОЦ) в чашу «Отдаём» активной сделки"><i class="fa-solid fa-scale-balanced"></i> В зачёт сделки</button>{{/if}}
+    {{/if}}
+    <button type="button" class="cg-raw tx-act" data-ct-act="chat" data-tooltip="Отправить свиток контракта в чат"><i class="fa-solid fa-scroll"></i> В чат</button>
+    {{#unless @root.isGM}}<span class="tx-ch-ro-hint"><i class="fa-solid fa-shield-halved"></i> Исполнение контракта и выдача награды — у Ведущего</span>{{/unless}}
+  </footer>
+
+  {{else}}
+  {{!-- ═══ РЕЖИМ РЕДАКТОРА ГМА ═══ --}}
+  <header class="tx-ct-head">
+    <div class="tx-ct-title-row">
+      <input type="text" class="tx-ct-title-inp" data-ct-field="title" value="{{c.title}}" placeholder="Название контракта…" aria-label="Название контракта"/>
+      <select class="tx-ct-status-sel is-{{c.status}}" data-ct-field="status" aria-label="Статус контракта">
+        {{#each c.statusOpts as |s|}}<option value="{{s.key}}" {{#if s.selected}}selected{{/if}}>{{s.label}}</option>{{/each}}
+      </select>
+      <button type="button" class="cg-raw tx-ico-btn {{#if c.gmHidden}}is-warn{{/if}}" data-ct-act="toggle-hidden" data-tooltip="{{#if c.gmHidden}}Скрыт от игроков — открыть всем{{else}}Виден игрокам — скрыть черновик{{/if}}"><i class="fa-solid {{#if c.gmHidden}}fa-eye-slash{{else}}fa-eye{{/if}}"></i></button>
+      <button type="button" class="cg-raw tx-ico-btn {{#if c.allowPlayerMilestones}}is-ok{{/if}}" data-ct-act="toggle-player-ms" data-tooltip="{{#if c.allowPlayerMilestones}}Игроки могут отмечать этапы — запретить{{else}}Этапы отмечает только ГМ — разрешить игрокам{{/if}}"><i class="fa-solid {{#if c.allowPlayerMilestones}}fa-lock-open{{else}}fa-lock{{/if}}"></i></button>
+      <button type="button" class="cg-raw tx-cta is-sm" data-ct-act="edit-off" data-tooltip="Вернуться к Свитку (так контракт увидят игроки)"><i class="fa-solid fa-check"></i> Готово</button>
+    </div>
+    <div class="tx-ct-meta">
+      <label class="tx-ctl"><span class="tx-lbl">Заказчик / Контрагент</span><input type="text" data-ct-field="counterparty" value="{{c.counterparty}}" placeholder="Имя НПС, фракция, синдикат…"/></label>
+      <label class="tx-ctl"><span class="tx-lbl">Площадка (опц.)</span><select data-ct-field="marketKey"><option value="">— любая —</option>{{#each c.marketOpts as |m|}}<option value="{{m.key}}" {{#if m.selected}}selected{{/if}}>{{m.short}}</option>{{/each}}</select></label>
+      <label class="tx-ctl"><span class="tx-lbl">Срок / Условие</span><input type="text" data-ct-field="deadline" value="{{c.deadline}}" placeholder="До след. захода, без срока…"/></label>
+      <label class="tx-ctl"><span class="tx-lbl">Получатель награды</span><select data-ct-field="recipientId"><option value="">— общий / не выбран —</option>{{#each c.recipientOpts as |p|}}<option value="{{p.id}}" {{#if p.selected}}selected{{/if}}>{{p.name}}</option>{{/each}}</select></label>
+      <label class="tx-ctl"><span class="tx-lbl">Корабль (грузы/казна)</span><select data-ct-field="shipId"><option value="">— не выбран —</option>{{#each c.shipOpts as |s|}}<option value="{{s.id}}" {{#if s.selected}}selected{{/if}}>{{s.name}}</option>{{/each}}</select></label>
+    </div>
+  </header>
+
+  <div class="tx-ct-cols">
+    <div class="tx-ct-box">
+      <div class="tx-ch-sec-h"><i class="fa-solid fa-file-signature"></i><span>Условия и этапы</span></div>
+      <label class="tx-ct-field-lbl"><span>Текст договора (видят игроки)</span>
+        <textarea class="tx-ct-area" data-ct-field="taskSummary" rows="4" placeholder="Опишите задание, цель, доставку или услугу…">{{c.taskSummary}}</textarea>
+      </label>
+      <div class="tx-sub-lbl">Этапы выполнения {{#if c.msTotal}}({{c.msDone}}/{{c.msTotal}}){{/if}}</div>
+      <div class="tx-ct-ms-list">
+        {{#each c.milestones as |m|}}
+        <div class="tx-ct-ms {{#if m.done}}is-done{{/if}}">
+          <label class="tx-ct-ms-chk"><input type="checkbox" data-ct-ms-toggle="{{m.id}}" {{#if m.done}}checked{{/if}}/><span>{{m.text}}</span></label>
+          <button type="button" class="cg-raw tx-lot-x" data-ct-ms-del="{{m.id}}" data-tooltip="Удалить этап">✕</button>
+        </div>
+        {{else}}<div class="tx-empty">Добавьте этапы ниже — игроки увидят прогресс-бар.</div>{{/each}}
+      </div>
+      <div class="tx-ct-ms-add">
+        <input type="text" class="tx-grow" data-ct-ms-input="1" placeholder="Новый этап работы (Enter или +)…" aria-label="Новый этап работы"/>
+        <button type="button" class="cg-raw tx-add-btn" data-ct-act="add-ms" data-tooltip="Добавить этап">+</button>
+      </div>
+    </div>
+
+    <div class="tx-ct-box">
+      <div class="tx-ch-sec-h"><i class="fa-solid fa-award"></i><span>Обещанная награда</span><em>{{c.rewardTotalFmt}} ОЦ</em></div>
+      <div class="tx-ct-rew-list">
+        {{#each c.rewardItems as |r|}}
+        <div class="tx-lot" data-tooltip="{{r.pricingNote}}">
+          {{#if r.isCurrency}}<span class="tx-cur-sym is-{{r.currencyTone}}">{{r.currencySymbol}}</span>{{else if r.img}}<img class="tx-lot-ico" src="{{r.img}}" alt="" loading="lazy" decoding="async"/>{{/if}}
+          <div class="tx-lot-main"><b>{{r.name}}</b><small>{{#if r.isCargo}}{{r.lc}} LC · {{/if}}{{r.pricingNote}}</small>{{#if r.showChoiceBtn}}<button type="button" class="cg-raw tx-qchoice-btn {{#if r.choicePending}}is-pending{{/if}}" data-ct-rew-qchoice="{{r.id}}" data-tooltip="{{r.choiceTip}}"><i class="fa-solid {{#if r.choicePending}}fa-code-branch{{else}}fa-check{{/if}}"></i> {{r.choiceBtnLabel}}</button>{{/if}}</div>
+          {{#if r.canQual}}<select class="tx-lot-qsel" data-ct-rew-qual="{{r.id}}">{{#each r.qualOpts as |q|}}<option value="{{q.key}}" {{#if q.selected}}selected{{/if}}>{{q.short}}</option>{{/each}}</select>{{/if}}
+          <div class="tx-lot-qty">
+            <button type="button" class="cg-raw tx-qbtn" data-ct-rew-step="-1" data-ct-rew-id="{{r.id}}">−</button>
+            <span>×{{r.qty}}</span>
+            <button type="button" class="cg-raw tx-qbtn" data-ct-rew-step="1" data-ct-rew-id="{{r.id}}">+</button>
+          </div>
+          <button type="button" class="cg-raw tx-lot-val {{#if r.isCustomPrice}}is-custom{{/if}}" data-ct-rew-price="{{r.id}}" data-tooltip="Кастомные ОЦ/ед.">{{r.valFmt}}{{#if r.isCustomPrice}}*{{/if}}</button>
+          <button type="button" class="cg-raw tx-lot-x" data-ct-rew-del="{{r.id}}" title="Убрать">✕</button>
+        </div>
+        {{else}}<div class="tx-empty">Добавьте награду из Арсенала, груз, валюту или свою запись ниже.</div>{{/each}}
+      </div>
+      <div class="tx-ct-rew-acts">
+        <button type="button" class="cg-raw tx-mini-act" data-ct-act="pick-arsenal"><i class="fa-solid fa-book-open"></i> + Из Арсенала</button>
+        <button type="button" class="cg-raw tx-mini-act" data-ct-act="pick-cargo"><i class="fa-solid fa-boxes-stacked"></i> + Груз / Рабы</button>
+        <button type="button" class="cg-raw tx-mini-act" data-ct-act="pick-currency"><i class="fa-solid fa-coins"></i> + Валюта</button>
+      </div>
+      <div class="tx-quick-add">
+        <input type="text" class="tx-grow" data-ct-rew-name="1" placeholder="Своя награда (услуга, патент, инфа)…"/>
+        <input type="number" inputmode="numeric" class="tx-num tx-oc-inp" data-ct-rew-oc="1" placeholder="ОЦ опц." min="1" max="5000000"/>
+        <input type="number" inputmode="numeric" class="tx-num" data-ct-rew-qty="1" value="1" min="1" max="99"/>
+        <button type="button" class="cg-raw tx-btn-add is-want" data-ct-act="add-custom-rew">+ Награда</button>
+      </div>
+    </div>
+  </div>
+
+  <details class="tx-mods-fold" {{#if c.hasAdvance}}open{{else if c.hasGmNote}}open{{/if}}>
+    <summary><span>Дополнительно: Аванс / залог, зачёт в сделку (ОЦ) и заметка ГМа</span><i class="fa-solid fa-chevron-down"></i></summary>
+    <div class="tx-ct-extra-grid">
+      <label class="tx-ctl"><span class="tx-lbl">Зачёт в бартерную сделку (ОЦ, 0 = не исп.)</span><input type="number" inputmode="numeric" data-ct-field="workValueOc" value="{{c.workValueOc}}" min="0" max="5000000" step="10"/></label>
+      <label class="tx-ctl"><span class="tx-lbl">Аванс / залог (ОЦ)</span><input type="number" inputmode="numeric" data-ct-field="advanceOc" value="{{c.advanceOc}}" min="0" max="5000000" step="10"/></label>
+      <label class="tx-ctl"><span class="tx-lbl">Описание аванса / залога</span><input type="text" data-ct-field="advanceNote" value="{{c.advanceNote}}" placeholder="Напр.: 1 LC обскуры в залог…"/></label>
+      <label class="tx-ct-field-lbl tx-ct-gmnote-full"><span><i class="fa-solid fa-crown"></i> Заметка ГМа (скрыта от игроков)</span>
+        <textarea class="tx-ct-area is-sm" data-ct-field="gmNote" rows="2" placeholder="Подвохи, скрытые мотивы заказчика, последствия провала…">{{c.gmNote}}</textarea>
+      </label>
+    </div>
+  </details>
+  {{/unless}}
+  {{else}}
+  <div class="tx-ct-empty-main">
+    <i class="fa-solid fa-file-signature"></i>
+    <h3>Действующие Контракты</h3>
+    <p>Долгосрочные квест-договоры партии («выполни заказ — получи награду»): игроки видят аккуратный Свиток с условиями, этапами и осмотром обещанных предметов.</p>
+    {{#if @root.isGM}}<button type="button" class="cg-raw tx-cta" data-ct-act="new"><i class="fa-solid fa-plus"></i> Создать контракт</button>{{/if}}
+  </div>
+  {{/with}}
+</section>

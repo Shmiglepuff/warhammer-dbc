@@ -2,6 +2,8 @@
 // Слушатели мета-данных и кораблей: качество/свойства узла, сборка торпед, доступность, бонусы характеристик, доп. типы сил, склонности, яды/зависимости.
 
 import { qualityOptionsFor }                       from "../../constants/ship-quality.mjs";
+import { resolveQualityChoiceSpec, toggleQualityChoiceKey,
+         buildQualityChoiceUpdateData }              from "../../constants/quality.mjs";
 import { TORPEDO_WARHEADS, TORPEDO_NAV_SYSTEMS }   from "../../constants/ship-combat.mjs";
 import { ITEM_SKIN_SCOPE, ITEM_SKIN_FLAG, ITEM_SKIN_AUTO,
          ITEM_SKIN_SYSTEM, ITEM_SKINS_MAP, resolveItemSkin } from "../../constants/item-skins.mjs";
@@ -101,6 +103,18 @@ export function bindShipQualityListeners(sheet, html) {
 /** Привязка редактируемых мета- и корабельных слушателей листа предмета. */
 export function bindMetaListeners(sheet, html) {
   const item = sheet.item;
+
+  // ── Единый селектор выбора варианта качества («ИЛИ / на выбор») ────────────
+  html.find("[data-qpick-key]").on("click", async ev => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const key = ev.currentTarget.dataset.qpickKey;
+    const spec = resolveQualityChoiceSpec(item);
+    if (!spec) return;
+    const next = toggleQualityChoiceKey(spec, spec.selected, key);
+    const upd = buildQualityChoiceUpdateData(spec, next);
+    if (Object.keys(upd).length) await item.update(upd);
+  });
 
   // ── Сборка торпеды из грузов корабля ───────────────────────────────────────
   html.find(".torpedo-assemble-n").on("change", ev => ev.stopPropagation());

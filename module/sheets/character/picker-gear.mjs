@@ -7,9 +7,19 @@
 //      выбор предмета прямо в чаши «Получаем» / «Отдаём» с расчётом ОЦ и спроса.
 // ════════════════════════════════════════════════════════════════════════════
 
-import { DAMAGE_TYPES, AVAILABILITY } from "../../constants/items.mjs";
+import { DAMAGE_TYPES, AVAILABILITY, WEAPON_CLASSES } from "../../constants/items.mjs";
 import { gearNameRu } from "../../constants/gear-localization.mjs";
 import { WEAPON_PROPERTIES } from "../../constants/weapon-properties.mjs";
+import {
+  applyQualityChoiceSelection,
+  buildQualityChoicePayload,
+  computeQualityPreview,
+  qualityListFor,
+  renderQualityChoiceHtml,
+  resolveQualityChoiceSpec,
+  stampQualityOriginFlags,
+  toggleQualityChoiceKey
+} from "../../constants/quality.mjs";
 import {
   TRADE_QUALITY,
   TRADE_SCALES,
@@ -98,18 +108,74 @@ export function gearChips(doc) {
   return bits;
 }
 
-export function weaponPropLabels(doc) {
+export function weaponPropLabels(doc, qPrev = null) {
   const raw = doc.system?.weaponProps ?? doc.system?.properties;
-  if (!raw) return [];
-  const list = Array.isArray(raw) ? raw : (typeof raw === "object" ? Object.keys(raw).filter(k => raw[k]) : []);
-  return list.map(p => {
+  const list = Array.isArray(raw) ? raw : (raw && typeof raw === "object" ? Object.keys(raw).filter(k => raw[k]) : []);
+  const out = [];
+  const seenKeys = new Set();
+  const losesPrim = Boolean(qPrev?.weapon?.losesPrimitive || qPrev?.armor?.losesPrimitive);
+  for (const p of list) {
     const key = typeof p === "string" ? p : p?.key;
+    if (!key) continue;
+    seenKeys.add(key);
     const rating = typeof p === "object" ? p?.rating : null;
     const def = WEAPON_PROPERTIES[key];
     const lbl = def?.label || key;
-    return rating ? `${lbl} (${rating})` : lbl;
-  }).filter(Boolean);
+    const text = rating ? `${lbl} (${rating})` : lbl;
+    if (key === "primitive" && losesPrim) {
+      out.push({ text: `${text} (снято ${qPrev.info.abbr})`, tone: "removed" });
+    } else {
+      out.push({ text, tone: "base" });
+    }
+  }
+  if (qPrev?.weapon?.grantsProps?.length) {
+    for (const key of qPrev.weapon.grantsProps) {
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      const lbl = WEAPON_PROPERTIES[key]?.label || key;
+      out.push({ text: `+ ${lbl} (${qPrev.info.abbr})`, tone: "added" });
+    }
+  }
+  if (qPrev?.weapon?.grantsPropChoice?.length) {
+    if (qPrev.weapon.chosenProp) {
+      const lbl = WEAPON_PROPERTIES[qPrev.weapon.chosenProp]?.label || qPrev.weapon.chosenProp;
+      out.push({ text: `✓ ${lbl} (${qPrev.info.abbr})`, tone: "added" });
+    } else {
+      const names = qPrev.weapon.grantsPropChoice.map(k => WEAPON_PROPERTIES[k]?.label || k);
+      out.push({ text: `? Выберите: ${names.join(" / ")} (${qPrev.info.abbr})`, tone: "pick-pending" });
+    }
+  }
+  if (qPrev?.armor?.addsJoints) {
+    out.push({ text: `+ Сочленения (${qPrev.info.abbr})`, tone: "warn" });
+  }
+  if (qPrev?.armor?.runesOfProtection > 0) {
+    out.push({ text: `+ Руны Защиты (+${qPrev.armor.runesOfProtection} бPR)`, tone: "added" });
+  }
+  if (qPrev?.armor?.jointAimMod) {
+    out.push({ text: `Сочленения/визоры ${qPrev.armor.jointAimMod}`, tone: "added" });
+  }
+  if (qPrev?.armor?.apJoints > 0) {
+    out.push({ text: `+${qPrev.armor.apJoints} AP в сочленения`, tone: "added" });
+  }
+  if (qPrev?.forcefield?.painReroll) {
+    out.push({ text: "Переброс щита за Очки Боли", tone: "added" });
+  }
+  if (qPrev?.forcefield?.fateReroll) {
+    out.push({ text: "Переброс щита за Очки Судьбы", tone: "added" });
+  }
+  return out;
 }
+
+const DMG_SHORT = {
+  energy: "Энерг.",
+  impact: "Ударн.",
+  rending: "Режущ.",
+  blast: "Взрыв.",
+  explosive: "Взрыв.",
+  chemical: "Химич."
+};
+
+const sgn = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : "0");
 
 function tradePricePreview(doc, { market = null, tradeSide = "want", quality = null, qty = 1, scale = "single", markets = null } = {}) {
   const lot = itemDocToTradeLot(doc, { qualityOverride: quality, qty, scale });
@@ -123,56 +189,122 @@ function tradePricePreview(doc, { market = null, tradeSide = "want", quality = n
   return { base, effective: Math.round(base * dem.mult * spread), note, effRarity, demand: dem };
 }
 
-export function buildDossierHtml(entry, { isTradeMode, tradeSide, market, markets, pickLabel, actorName, selQuality, selScale, selQty }) {
+export function buildDossierHtml(entry, { isTradeMode, tradeSide, market, markets, pickLabel, actorName, selQuality, selScale, selQty, selChoices = null }) {
   if (!entry) {
     return `<div class="lb-detail-empty"><i class="fa-solid fa-book-open"></i><b>Выберите позицию из реестра</b><small>Клик по любой строке откроет полное досье, характеристики и параметры выдачи.</small></div>`;
   }
   const { doc, packMeta, folderLabel, displayName, iconSrc, rarity } = entry;
   const g = doc.system || {};
+  const qPrev = computeQualityPreview(doc, selQuality, selChoices);
+  const effQual = qPrev?.quality || selQuality || "common";
   const rText = AVAILABILITY[String(rarity)] || rarityBadgeText(rarity);
-  const price = tradePricePreview(doc, { market, tradeSide, quality: selQuality, qty: selQty, scale: selScale, markets });
+  const price = tradePricePreview(doc, { market, tradeSide, quality: effQual, qty: selQty, scale: selScale, markets });
 
+  // Каждая ячейка: [подпись, значение, измененоЛиКачеством, подсказка]
   const stats = [];
-  if (doc.type === "weapon") {
+  if (doc.type === "weapon" && qPrev?.weapon) {
+    const w = qPrev.weapon;
     const wClass = g.weaponClass ?? g.class;
-    if (wClass) stats.push(["Класс", wClass]);
-    if (g.damage) stats.push(["Урон", `${g.damage}${g.damageType ? ` (${DAMAGE_TYPES[g.damageType] || g.damageType})` : ""}`]);
-    stats.push(["Пробитие", String(g.penetration ?? 0)]);
-    if (g.range) stats.push(["Дальность", `${g.range} м`]);
-    if (g.rof_single || g.rof_semi || g.rof_full) stats.push(["Скорострельность", `${g.rof_single || "–"}/${g.rof_semi || "–"}/${g.rof_full || "–"}`]);
+    if (wClass) stats.push(["Класс", WEAPON_CLASSES[wClass] || wClass, false, ""]);
+    if (w.effDamage) {
+      const dtFull = g.damageType ? (DAMAGE_TYPES[g.damageType] || g.damageType) : "";
+      const dtShort = g.damageType ? (DMG_SHORT[g.damageType] || dtFull) : "";
+      const dmgTxt = dtShort ? `${w.effDamage} · ${dtShort}` : w.effDamage;
+      const tipBits = [];
+      if (dtFull) tipBits.push(`Тип: ${dtFull}`);
+      if (w.damageChanged) tipBits.push(`База: ${w.baseDamage} · Качество (${qPrev.info.abbr}): ${sgn(w.damageMod)}`);
+      stats.push(["Урон", dmgTxt, w.damageChanged, tipBits.join(" · ")]);
+    }
+    const penTxt = w.penChanged ? `${w.effPen} (${sgn(w.penMod)})` : String(w.effPen);
+    stats.push(["Пробитие", penTxt, w.penChanged, w.penChanged ? `База: ${w.basePen} · Качество (${qPrev.info.abbr}): ${sgn(w.penMod)}` : ""]);
+    if (w.testMod) {
+      stats.push(["Тесты с оружием", sgn(w.testMod), true, `Модификатор всех тестов (${qPrev.info.abbr} · ${qPrev.factionLabel})`]);
+    }
+    if (w.reliabilityMod) {
+      stats.push(["Надёжность", sgn(w.reliabilityMod), true, `Модификатор Надёжности (${qPrev.info.abbr} · ${qPrev.factionLabel})`]);
+    }
+    if (w.maxDrawMod) {
+      stats.push(["Натяжение (Draw)", sgn(w.maxDrawMod), true, `Изменение maxDraw лука (${qPrev.info.abbr})`]);
+    }
+    if (w.opticSlots > 2) {
+      stats.push(["Слоты прицелов", `${w.opticSlots} приц.`, true, `Эльдарское оружие: 2 базовых + ${w.opticSlots - 2} за качество ${qPrev.info.abbr}`]);
+    }
+    if (g.range) stats.push(["Дальность", `${g.range} м`, false, ""]);
+    if (g.rof_single || g.rof_semi || g.rof_full) stats.push(["Скорострельность", `${g.rof_single || "–"}/${g.rof_semi || "–"}/${g.rof_full || "–"}`, false, ""]);
     const magMax = g.magazineMax ?? g.clip?.max;
-    if (magMax) stats.push(["Магазин", `${magMax}`]);
-    if (g.reload) stats.push(["Перезарядка", g.reload]);
-  } else if (doc.type === "armor") {
-    stats.push(["Голова / Торс", `${g.head || 0} / ${g.body || 0}`]);
-    stats.push(["Руки / Ноги", `${g.leftArm || 0} / ${g.leftLeg || 0}`]);
-    const maxAg = g.maxAgility ?? g.maxAg;
-    if (maxAg) stats.push(["Макс. Ловкость", String(maxAg)]);
-    if (g.strengthBonus) stats.push(["Бонус Силы", `+${g.strengthBonus}`]);
-  } else if (doc.type === "forcefield") {
-    stats.push(["Рейтинг поля", `${g.ratingMin || 1}–${g.ratingMax || 0}`]);
-    const ov = g.overloadThreshold ?? g.overload;
-    if (ov) stats.push(["Перегрузка", String(ov)]);
-  } else if (doc.type === "component") {
-    if (SHIP_COMP_KIND_RU[g.kind]) stats.push(["Тип узла", SHIP_COMP_KIND_RU[g.kind]]);
-    if (g.power != null) stats.push(["Энергия", String(g.power)]);
-    if (g.space != null) stats.push(["Место", String(g.space)]);
-    if (g.sp != null) stats.push(["Очки корабля", String(g.sp)]);
+    if (magMax) stats.push(["Магазин", `${magMax}`, false, ""]);
+    if (g.reload && g.reload !== "–" && g.reload !== "-") stats.push(["Перезарядка", g.reload, false, ""]);
+  } else if (doc.type === "armor" && qPrev?.armor) {
+    const a = qPrev.armor;
+    const apTip = a.apChanged ? `Качество (${qPrev.info.abbr}): ${sgn(a.apAdd)} AP ко всем защищённым зонам` : "";
+    stats.push(["Голова / Торс", `${a.zones.head} / ${a.zones.body}${a.apChanged ? ` (${sgn(a.apAdd)})` : ""}`, a.apChanged, apTip]);
+    stats.push(["Руки / Ноги", `${a.zones.leftArm} / ${a.zones.leftLeg}${a.apChanged ? ` (${sgn(a.apAdd)})` : ""}`, a.apChanged, apTip]);
+    if (a.hasMaxAgCap) {
+      const mTxt = a.maxAgChanged ? `${a.effMaxAg} (${sgn(a.maxAgiMod)})` : String(a.effMaxAg);
+      stats.push(["Макс. Ловкость", mTxt, a.maxAgChanged, a.maxAgChanged ? `База: ${a.baseMaxAg} · Качество: ${sgn(a.maxAgiMod)}` : ""]);
+    }
+    if (a.agiTestMod) stats.push(["Тесты Ловкости", sgn(a.agiTestMod), true, "Штраф брони низкого качества (Poor.Q)"]);
+    if (a.voidAirLabel) stats.push(["Запас воздуха", a.voidAirLabel, effQual !== "common", `Пустотная броня (${qPrev.info.abbr})`]);
+    if (g.strengthBonus) stats.push(["Бонус Силы", `+${g.strengthBonus}`, false, ""]);
+  } else if (doc.type === "forcefield" && qPrev?.forcefield) {
+    const f = qPrev.forcefield;
+    stats.push(["Рейтинг поля", `${f.ratingMin}–${f.effRatingMax}${f.ratingChanged ? ` (${sgn(f.effRatingMax - f.baseRatingMax)})` : ""}`, f.ratingChanged, f.ratingChanged ? `База: ${f.ratingMin}–${f.baseRatingMax}` : ""]);
+    if (f.baseOverload > 0) {
+      const dOv = f.effOverload - f.baseOverload;
+      stats.push(["Перегрузка", `${f.effOverload}${f.overloadChanged ? ` (${sgn(dOv)})` : ""}`, f.overloadChanged, f.overloadChanged ? `База: ${f.baseOverload} · Качество: ${qPrev.info.abbr}` : ""]);
+    }
+  } else if (doc.type === "component" && qPrev?.component) {
+    const c = qPrev.component;
+    if (SHIP_COMP_KIND_RU[g.kind]) stats.push(["Тип узла", SHIP_COMP_KIND_RU[g.kind], false, ""]);
+    if (g.power != null) stats.push(["Энергия", `${c.effPower}${c.powerChanged ? ` (база ${c.basePower})` : ""}`, c.powerChanged, ""]);
+    if (g.space != null) stats.push(["Место", `${c.effSpace}${c.spaceChanged ? ` (база ${c.baseSpace})` : ""}`, c.spaceChanged, ""]);
+    if (g.sp != null) stats.push(["Очки корабля", `${c.effSp}${c.spChanged ? ` (${sgn(c.spDelta)})` : ""}`, c.spChanged, ""]);
+    if (c.weapon) {
+      const cw = c.weapon;
+      if (cw.baseStrength || cw.effStrength) {
+        stats.push(["Сила (S)", `${cw.effStrength}${cw.strengthChanged ? ` (база ${cw.baseStrength})` : ""}`, cw.strengthChanged, ""]);
+      }
+      if (cw.effDamage) {
+        stats.push(["Урон залпа", cw.effDamage, cw.damageChanged, cw.damageChanged ? `База: ${cw.baseDamage}` : ""]);
+      }
+      if (cw.baseCrit || cw.effCrit) {
+        stats.push(["Крит", `${cw.effCrit}${cw.critChanged ? ` (база ${cw.baseCrit})` : ""}`, cw.critChanged, ""]);
+      }
+      if (cw.baseRange || cw.effRange) {
+        stats.push(["Дальность", `${cw.effRange} ПЕ${cw.rangeChanged ? ` (база ${cw.baseRange})` : ""}`, cw.rangeChanged, ""]);
+      }
+    }
+  } else if (qPrev?.rig) {
+    const r = qPrev.rig;
+    if (r.comfortLabel) stats.push(["Удобство", r.comfortLabel, effQual !== "common", ""]);
+    const slotTxt = [
+      ...(r.slots || []).map(sl => `${sl.size}×${sl.count}`),
+      ...(r.magLocks || []).map(ml => `Замки ${ml.size}×${ml.count}`)
+    ].join(" · ");
+    if (slotTxt) stats.push(["Слоты", slotTxt, effQual !== "common", "", true]);
   } else if (doc.type === "implant" || doc.type === "cybernetic") {
-    if (g.category) stats.push(["Категория", IMPL_CAT[g.category] || g.category]);
+    if (g.category) stats.push(["Категория", IMPL_CAT[g.category] || g.category, false, ""]);
+    if (qPrev?.auto?.testMod) stats.push(["Тесты", sgn(qPrev.auto.testMod), true, `Качество (${qPrev.info.abbr})`]);
+  } else if (qPrev?.auto?.testMod) {
+    stats.push(["Тесты", sgn(qPrev.auto.testMod), true, `Качество (${qPrev.info.abbr} · ${qPrev.factionLabel})`]);
   }
-  if (Number(g.weight) > 0) stats.push(["Вес", `${g.weight} кг`]);
-  stats.push(["Редкость", rText]);
-  stats.push(["Базовая цена", `${price.base} ОЦ`]);
-  if (price.note) stats.push(["Оценка", price.note]);
+  if (Number(g.weight) > 0) stats.push(["Вес", `${g.weight} кг`, false, ""]);
+  stats.push(["Редкость", rText, false, ""]);
+  stats.push(["Базовая цена", `${price.base} ОЦ`, false, ""]);
+  if (price.note) stats.push(["Оценка", price.note, false, "", true]);
 
-  const props = weaponPropLabels(doc);
+  const props = weaponPropLabels(doc, qPrev);
+  const choiceHtml = renderQualityChoiceHtml(qPrev?.choiceSpec, { compact: true, editable: true });
+  const qLines = [...(qPrev?.reminders || [])];
+  if (qPrev?.specific) qLines.push(`Особый эффект (${qPrev.info.abbr}): ${qPrev.specific}`);
   const descRaw = [g.special, g.effect, g.benefit, g.description, g.notes].filter(Boolean).join("\n\n") || "Описание отсутствует.";
   const showAltName = displayName.toLowerCase() !== String(doc.name || "").trim().toLowerCase();
-  const hasQualityField = ["weapon", "armor", "implant", "cybernetic", "gear", "tool", "forcefield"].includes(doc.type);
+  const hasQualityField = ["weapon", "armor", "implant", "cybernetic", "gear", "tool", "forcefield", "component"].includes(doc.type);
 
+  const allowedQualKeys = new Set(qPrev?.allowedQualities || qualityListFor(doc));
   const qualOpts = Object.values(TRADE_QUALITY)
-    .map(q => `<option value="${q.key}" ${q.key === selQuality ? "selected" : ""}>${esc(q.label)}</option>`).join("");
+    .filter(q => allowedQualKeys.has(q.key) || q.key === effQual)
+    .map(q => `<option value="${q.key}" ${q.key === effQual ? "selected" : ""}>${esc(q.label)}</option>`).join("");
   const scaleOpts = Object.values(TRADE_SCALES).filter(s => !s.isCargo)
     .map(s => `<option value="${s.key}" ${s.key === selScale ? "selected" : ""}>${esc(s.label)}</option>`).join("");
 
@@ -191,15 +323,22 @@ export function buildDossierHtml(entry, { isTradeMode, tradeSide, market, market
     </header>
     <div class="lb-dos-badges">
       <span class="lb-rpill is-${rarityTone(rarity)}">${esc(rText)}</span>
+      ${qPrev && effQual !== "common"
+        ? `<span class="lb-dpill is-qtag is-q-${esc(effQual)}" data-tooltip="Таблица качества: ${esc(qPrev.factionLabel)}">${esc(qPrev.info.abbr)}${qPrev.eldar ? " · Аэльдари" : qPrev.drukhari ? " · Друкхари" : ""}</span>`
+        : ""}
       ${isTradeMode && market
         ? `<span class="lb-dpill is-${esc(price.demand.status)}">${esc(price.demand.label)} · <b>${price.effective} ОЦ</b></span>`
         : `<span class="lb-dpill is-norm">Оценка: <b>${price.base} ОЦ</b></span>`}
     </div>
-    <div class="lb-dos-stats">
-      ${stats.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}
+    <div class="lb-dos-scroll">
+      <div class="lb-dos-stats">
+        ${stats.map(([k, v, mod, tip, wide]) => `<div class="${mod ? "is-qmod" : ""}${wide ? " is-wide" : ""}"${tip ? ` data-tooltip="${esc(tip)}"` : ""}><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}
+      </div>
+      ${props.length ? `<div class="lb-dos-props">${props.map(p => `<span class="is-${esc(p.tone)}">${esc(p.text)}</span>`).join("")}</div>` : ""}
+      ${choiceHtml}
+      ${qLines.length ? `<div class="lb-dos-qbox is-q-${esc(effQual)}"><b>${esc(qPrev.info.label)} (${esc(qPrev.info.abbr)}) · ${esc(qPrev.factionLabel)}</b><p>${qLines.map(l => esc(l)).join("<br>")}</p></div>` : ""}
+      <div class="lb-dos-body">${esc(descRaw).replace(/\n/g, "<br>")}</div>
     </div>
-    ${props.length ? `<div class="lb-dos-props">${props.map(p => `<span>${esc(p)}</span>`).join("")}</div>` : ""}
-    <div class="lb-dos-body">${esc(descRaw).replace(/\n/g, "<br>")}</div>
     <footer class="lb-dos-foot">
       ${(isTradeMode || hasQualityField) ? `<div class="lb-dos-opts">
         <select data-lb-qual aria-label="Качество">${qualOpts}</select>
@@ -307,9 +446,22 @@ export async function openArsenalBrowser({
   let rarityFilter = "all";
   let selectedId = initialCat?.folders[0]?.items[0]?.id || "";
   let selQuality = "common";
+  let selChoices = null;
   let selScale = "single";
   let selQty = 1;
   const collapsedFolders = new Set();
+
+  const resetChoicesFor = (doc, quality) => {
+    const spec = doc ? resolveQualityChoiceSpec(doc, quality) : null;
+    selChoices = spec ? [...spec.selected] : [];
+  };
+  if (selectedId) {
+    const initEntry = entryById.get(selectedId);
+    if (initEntry) {
+      selQuality = TRADE_QUALITY[initEntry.doc.system?.quality] ? initEntry.doc.system.quality : "common";
+      resetChoicesFor(initEntry.doc, selQuality);
+    }
+  }
 
   const matchesFilters = (entry) => {
     if (searchQuery && !entry.hay.includes(searchQuery)) return false;
@@ -415,15 +567,20 @@ export async function openArsenalBrowser({
       const searchEl = root.querySelector(".lb-search");
       const rfltEl = root.querySelector(".lb-rflt");
 
-      const updateDetail = () => {
+      const updateDetail = ({ preserveScroll = false } = {}) => {
         if (!detailEl) return;
+        const prevScroll = preserveScroll ? (detailEl.querySelector(".lb-dos-scroll")?.scrollTop || 0) : 0;
         const entry = entryById.get(selectedId) || null;
         const dossier = buildDossierHtml(entry, {
           isTradeMode, tradeSide, market, markets, pickLabel,
           actorName: actor?.name || "персонажа",
-          selQuality, selScale, selQty
+          selQuality, selScale, selQty, selChoices
         });
         detailEl.innerHTML = dossier;
+        if (preserveScroll && prevScroll > 0) {
+          const nextScroll = detailEl.querySelector(".lb-dos-scroll");
+          if (nextScroll) nextScroll.scrollTop = prevScroll;
+        }
       };
 
       const renderAll = ({ autoSwitch = false } = {}) => {
@@ -445,6 +602,7 @@ export async function openArsenalBrowser({
           if (first) {
             selectedId = first.id;
             selQuality = TRADE_QUALITY[first.doc.system?.quality] ? first.doc.system.quality : "common";
+            resetChoicesFor(first.doc, selQuality);
           }
         }
         updateDetail();
@@ -456,18 +614,27 @@ export async function openArsenalBrowser({
         const quality = fromDetail ? selQuality : (TRADE_QUALITY[entry.doc.system?.quality] ? entry.doc.system.quality : "common");
         const scale = fromDetail ? selScale : "single";
         const qty = fromDetail ? selQty : 1;
+        const choiceSpec = fromDetail
+          ? resolveQualityChoiceSpec(entry.doc, quality, selChoices)
+          : resolveQualityChoiceSpec(entry.doc, quality);
+        const qualityChoice = buildQualityChoicePayload(choiceSpec);
         if (btn) btn.disabled = true;
         try {
           if (isTradeMode) {
-            await onPick(entry.doc, { quality, scale, qty });
+            await onPick(entry.doc, { quality, scale, qty, qualityChoice });
           } else if (actor) {
             const obj = entry.doc.toObject();
             delete obj._id;
             delete obj.folder;
             delete obj.sort;
+            stampQualityOriginFlags(entry.doc, obj);
             if (fromDetail && obj.system && "quality" in obj.system) obj.system.quality = quality;
+            if (choiceSpec && choiceSpec.selected.length) {
+              applyQualityChoiceSelection(obj, choiceSpec, choiceSpec.selected);
+            }
             await actor.createEmbeddedDocuments("Item", [obj]);
-            ui.notifications.info(`${entry.displayName} — добавлено на лист «${actor.name}».`);
+            const chSuffix = choiceSpec?.summaryLabel ? ` (${choiceSpec.summaryLabel})` : "";
+            ui.notifications.info(`${entry.displayName}${chSuffix} — добавлено на лист «${actor.name}».`);
           }
           const row = listEl?.querySelector(`.lb-row[data-lb-id="${CSS.escape(entryId)}"]`);
           row?.classList.add("just-added");
@@ -518,6 +685,7 @@ export async function openArsenalBrowser({
           selectedId = row.dataset.lbId;
           const entry = entryById.get(selectedId);
           selQuality = TRADE_QUALITY[entry?.doc?.system?.quality] ? entry.doc.system.quality : "common";
+          resetChoicesFor(entry?.doc, selQuality);
           selScale = "single";
           selQty = 1;
           listEl.querySelectorAll(".lb-row.is-sel").forEach(n => n.classList.remove("is-sel"));
@@ -528,12 +696,27 @@ export async function openArsenalBrowser({
 
       detailEl?.addEventListener("change", ev => {
         const t = ev.target;
-        if (t.matches?.("[data-lb-qual]")) { selQuality = t.value; updateDetail(); }
-        else if (t.matches?.("[data-lb-scale]")) { selScale = t.value; updateDetail(); }
-        else if (t.matches?.("[data-lb-qty]")) { selQty = Math.max(1, Number(t.value) || 1); updateDetail(); }
+        if (t.matches?.("[data-lb-qual]")) {
+          selQuality = t.value;
+          const entry = entryById.get(selectedId);
+          resetChoicesFor(entry?.doc, selQuality);
+          updateDetail({ preserveScroll: true });
+        }
+        else if (t.matches?.("[data-lb-scale]")) { selScale = t.value; updateDetail({ preserveScroll: true }); }
+        else if (t.matches?.("[data-lb-qty]")) { selQty = Math.max(1, Number(t.value) || 1); updateDetail({ preserveScroll: true }); }
       });
 
       detailEl?.addEventListener("click", ev => {
+        const qpickBtn = ev.target?.closest?.("[data-qpick-key]");
+        if (qpickBtn && detailEl.contains(qpickBtn)) {
+          const entry = entryById.get(selectedId);
+          if (!entry) return;
+          const spec = resolveQualityChoiceSpec(entry.doc, selQuality, selChoices);
+          if (!spec) return;
+          selChoices = toggleQualityChoiceKey(spec, selChoices, qpickBtn.dataset.qpickKey);
+          updateDetail({ preserveScroll: true });
+          return;
+        }
         const btn = ev.target?.closest?.("[data-lb-commit]");
         if (!btn || btn.disabled) return;
         commitEntry(btn.dataset.lbCommit, { fromDetail: true, btn });

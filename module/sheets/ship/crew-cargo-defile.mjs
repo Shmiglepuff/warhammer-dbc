@@ -849,6 +849,16 @@ export function bindCrewCargoDefileListeners(sheet, html) {
   html.find(".ship-create-cargo").click(() => sheet._showCargoPicker());
   // Открыть Биржу и Обмен прямо с этим кораблём.
   html.find(".ship-open-trade").click(() => openTradeExchange({ shipId: sheet.actor.id }));
+  // Корабельная Казна (изменение баланса и выдача персонажу).
+  html.find(".ship-wallet-edit").click(ev => {
+    ev.preventDefault();
+    const key = ev.currentTarget?.dataset?.walletKey || "";
+    import("../../apps/trade/wallet-ui.mjs").then(m => m.openWalletAdjustDialog(sheet.actor, { preselectKey: key }));
+  });
+  html.find(".ship-wallet-transfer").click(ev => {
+    ev.preventDefault();
+    import("../../apps/trade/wallet-ui.mjs").then(m => m.openWalletTransferDialog(sheet.actor));
+  });
   // Сгенерировать случайные торговые партии / трофеи.
   html.find(".ship-roll-cargo").click(() => sheet._showCargoContractDialog());
 

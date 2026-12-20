@@ -22,6 +22,7 @@ import {
   NODE_STATUS_LABELS, STASH_TYPE_LABELS, propLabel, isNodeDown
 } from "./constants.mjs";
 import { buildApothecarionContext } from "./apothecarion-context.mjs";
+import { buildActorWalletVM } from "../../apps/trade/wallet-ui.mjs";
 
 /** Сборка полного контекста шаблона ship-sheet.hbs. */
 export function buildShipContext(sheet, context) {
@@ -410,8 +411,9 @@ export function buildShipContext(sheet, context) {
   context.shx.schemImg = schemImage(bp.model);
   context.shx.modelChoice = sys.shipModel || "auto";
 
-  // ── Корабельный Апотекарион Астартес (условная вкладка по наличию узла + тумблер DBC) ──
+  // ── Корабельный Апотекарион Астартес и Корабельная Казна ──
   buildApothecarionContext(sheet, context);
+  context.treasury = buildActorWalletVM(actor);
 
   return context;
 }

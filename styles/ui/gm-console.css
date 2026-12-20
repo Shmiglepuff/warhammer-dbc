@@ -164,7 +164,7 @@ html body .application.wh-gmc-app.wh-gmc-screen > .window-content {
 .gmc-head-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
 .gmc-brand { display: flex; align-items: center; gap: 7px; }
 .gmc-crest { width: 28px; height: 28px; object-fit: contain; flex-shrink: 0; filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.88)); }
-.gmc-mico { width: 15px; height: 15px; object-fit: cover; border: 1px solid color-mix(in srgb, var(--gmc-rim) 68%, #000); flex-shrink: 0; }
+.gmc-mico { width: 18px; height: 18px; object-fit: contain; border: none !important; background: transparent; flex-shrink: 0; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.92)); }
 .gmc-head .wh-gi { width: 13px; height: 13px; vertical-align: 0; flex-shrink: 0; }
 .gmc-sigil { width: 26px; height: 26px; display: grid; place-items: center; background: var(--rt-chat-dial-url, url("../../assets/rogue-trader/ui/rt-chat-dial.webp")) center / 100% 100% no-repeat; color: var(--gmc-rim-hi); font-size: 12px; flex-shrink: 0; }
 .gmc-brand-tx { display: flex; align-items: baseline; gap: 7px; }

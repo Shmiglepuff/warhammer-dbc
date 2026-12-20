@@ -1,0 +1,53 @@
+<aside class="tx-rail" aria-label="Сделки и контракты Биржи">
+  <div class="tx-rail-h">
+    <span><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i> Биржа</span>
+    <em>{{railTotalCount}}</em>
+    <button type="button" class="cg-raw tx-rail-tog" data-tx-act="toggle-rail" aria-expanded="true" data-tooltip="Свернуть левую панель"><i class="fa-solid fa-angles-left"></i></button>
+  </div>
+  <div class="tx-rail-create">
+    <button type="button" class="cg-raw tx-cta is-sm" data-tx-act="new-deal" data-tooltip="Открыть новую бартерную сделку у прилавка"><i class="fa-solid fa-plus"></i> Сделка</button>
+    {{#if isGM}}<button type="button" class="cg-raw tx-act is-sm" data-ct-act="new" data-tooltip="Оформить новый долгосрочный контракт-договор (квест обмена)"><i class="fa-solid fa-file-signature"></i> Контракт</button>{{/if}}
+  </div>
+  <div class="tx-rail-flts" role="group" aria-label="Фильтр панели">
+    <button type="button" class="cg-raw tx-rflt {{#if (eq st.railFilter 'all')}}is-on{{/if}}" data-rail-filter="all">Все <b>{{railTotalCount}}</b></button>
+    <button type="button" class="cg-raw tx-rflt {{#if (eq st.railFilter 'deals')}}is-on{{/if}}" data-rail-filter="deals">Сделки <b>{{dealsCount}}</b></button>
+    <button type="button" class="cg-raw tx-rflt {{#if (eq st.railFilter 'contracts')}}is-on{{/if}}" data-rail-filter="contracts">Контр. <b>{{contractsTotal}}</b></button>
+  </div>
+  <div class="tx-rail-list">
+    {{#if showRailDeals}}
+    <div class="tx-rail-sec"><i class="fa-solid fa-scale-balanced"></i> Сделки у прилавка</div>
+    {{#each dealsList as |d|}}
+    <div class="tx-dcard {{#if d.active}}is-on{{/if}} {{#if d.gmHidden}}is-hidden{{/if}}" data-deal-pick="{{d.id}}" role="button" tabindex="0">
+      <div class="tx-dcard-top">
+        <b class="tx-dcard-title">{{d.displayTitle}}</b>
+        {{#if d.gmHidden}}<i class="fa-solid fa-eye-slash tx-c-eye" data-tooltip="Скрыта от игроков"></i>{{/if}}
+        {{#if d.canDelete}}<button type="button" class="cg-raw tx-dcard-x" data-deal-del="{{d.id}}" data-tooltip="Удалить сделку">✕</button>{{/if}}
+      </div>
+      <small class="tx-dcard-sub">{{d.marketShort}} · {{d.lotsCount}} лот.</small>
+      <div class="tx-dcard-nums"><span>{{d.offerFmt}} ⇄ {{d.wantFmt}} ОЦ</span><b class="is-{{d.tone}}">{{d.covPct}}%</b></div>
+      <div class="tx-dcard-bar"><i class="is-{{d.tone}}" style="width:{{d.barPct}}%"></i></div>
+    </div>
+    {{/each}}
+    {{/if}}
+
+    {{#if showRailContracts}}
+    <div class="tx-rail-sec is-ct"><i class="fa-solid fa-file-signature"></i> Действующие контракты</div>
+    {{#each contractsView as |c|}}
+    <div class="tx-ccard is-{{c.status}} {{#if c.active}}is-on{{/if}} {{#if c.gmHidden}}is-hidden{{/if}}" data-ct-pick="{{c.id}}" role="button" tabindex="0">
+      <div class="tx-ccard-top">
+        <span class="tx-cstatus is-{{c.status}}">{{c.statusLabel}}</span>
+        {{#if c.gmHidden}}<i class="fa-solid fa-eye-slash tx-c-eye" data-tooltip="Скрыт от игроков"></i>{{/if}}
+        {{#if c.msTotal}}<span class="tx-cms-badge">{{c.msDone}}/{{c.msTotal}}</span>{{/if}}
+        {{#if c.canDelete}}<button type="button" class="cg-raw tx-dcard-x" data-ct-del="{{c.id}}" data-tooltip="Удалить контракт">✕</button>{{/if}}
+      </div>
+      <b class="tx-ccard-title">{{c.title}}</b>
+      <small class="tx-ccard-sub">{{#if c.counterparty}}{{c.counterparty}}{{else}}Заказчик не указан{{/if}}{{#if c.deadline}} · {{c.deadline}}{{/if}}</small>
+      <div class="tx-ccard-rew"><i class="fa-solid fa-award"></i><span>{{c.rewardPreview}}</span></div>
+      {{#if c.msTotal}}<div class="tx-dcard-bar"><i class="is-good" style="width:{{c.msPct}}%"></i></div>{{/if}}
+    </div>
+    {{else}}
+    <div class="tx-empty">Активных контрактов нет.{{#if isGM}} Нажмите «Контракт» выше, чтобы создать квест-договор.{{/if}}</div>
+    {{/each}}
+    {{/if}}
+  </div>
+</aside>

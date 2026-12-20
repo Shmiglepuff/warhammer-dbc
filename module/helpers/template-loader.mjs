@@ -120,10 +120,12 @@ export const ITEM_PART_TEMPLATES = Object.freeze({
 });
 
 const ITEM_CYBER_TEMPLATE = `${BASE}/item/parts/shared/item-cyber.hbs`;
+const ITEM_QCHOICE_TEMPLATE = `${BASE}/item/parts/shared/quality-choice.hbs`;
 
 const WEAPON_SUBTEMPLATES = Object.freeze([
   `${BASE}/item/parts/weapon/weapon-base.hbs`,
   `${BASE}/item/parts/weapon/weapon-mod.hbs`,
+  ITEM_QCHOICE_TEMPLATE,
   ITEM_CYBER_TEMPLATE
 ]);
 
@@ -166,6 +168,12 @@ const AMMO_SUBTEMPLATES = Object.freeze([
 
 const GEAR_SUBTEMPLATES = Object.freeze([
   `${BASE}/item/parts/shared/gear-automation.hbs`,
+  ITEM_QCHOICE_TEMPLATE,
+  ITEM_CYBER_TEMPLATE
+]);
+
+const IMPLANT_SUBTEMPLATES = Object.freeze([
+  ITEM_QCHOICE_TEMPLATE,
   ITEM_CYBER_TEMPLATE
 ]);
 
@@ -180,8 +188,8 @@ export const ITEM_PART_SUBTEMPLATES = Object.freeze({
   armor:        ARMOR_SUBTEMPLATES,
   armorMod:     ARMOR_SUBTEMPLATES,
   forcefield:   CYBER_ONLY_SUBTEMPLATES,
-  implant:      CYBER_ONLY_SUBTEMPLATES,
-  cybernetic:   CYBER_ONLY_SUBTEMPLATES,
+  implant:      IMPLANT_SUBTEMPLATES,
+  cybernetic:   IMPLANT_SUBTEMPLATES,
   vehicleGear:  CYBER_ONLY_SUBTEMPLATES,
   psychicPower: PSY_SUBTEMPLATES,
   techPower:    TECH_SUBTEMPLATES,
@@ -212,6 +220,15 @@ export const CRAFT_SUBTEMPLATES = Object.freeze([
   `${BASE}/apps/craft/panel-bio.hbs`
 ]);
 
+export const TRADE_SUBTEMPLATES = Object.freeze([
+  `${BASE}/apps/trade/pan-deals-rail.hbs`,
+  `${BASE}/apps/trade/pan-offer-wallet.hbs`,
+  `${BASE}/apps/trade/pan-want-currency.hbs`,
+  `${BASE}/apps/trade/tab-contracts.hbs`,
+  `${BASE}/apps/trade/tab-markets.hbs`,
+  `${BASE}/apps/trade/tab-codex.hbs`
+]);
+
 export const DEFERRED_TEMPLATES = Object.freeze([
   ...new Set([
     ...SHIP_TEMPLATES,
@@ -224,7 +241,8 @@ export const DEFERRED_TEMPLATES = Object.freeze([
     NEXUS_CARD_TEMPLATE,
     ...VEIL_SUBTEMPLATES,
     ...COMMAND_SUBTEMPLATES,
-    ...CRAFT_SUBTEMPLATES
+    ...CRAFT_SUBTEMPLATES,
+    ...TRADE_SUBTEMPLATES
   ])
 ]);
 

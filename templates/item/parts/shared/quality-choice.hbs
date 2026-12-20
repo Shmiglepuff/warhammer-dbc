@@ -1,0 +1,21 @@
+{{!-- Единая 7-темная карточка выбора варианта качества («ИЛИ / на выбор») --}}
+{{#if qualityChoiceSpec}}
+<section class="wh-qpick {{#if qualityChoiceSpec.complete}}is-done{{else}}is-pending{{/if}}" data-qpick-box="{{qualityChoiceSpec.kind}}" data-qpick-field="{{qualityChoiceSpec.field}}">
+  <header class="wh-qpick-h">
+    <span class="wh-qpick-title"><i class="fa-solid {{#if qualityChoiceSpec.complete}}fa-circle-check{{else}}fa-code-branch{{/if}}"></i> {{qualityChoiceSpec.title}}</span>
+    <span class="wh-qpick-badge">{{qualityChoiceSpec.badgeText}}</span>
+  </header>
+  {{#if qualityChoiceSpec.subtitle}}<div class="wh-qpick-sub">{{qualityChoiceSpec.subtitle}}</div>{{/if}}
+  <div class="wh-qpick-grid {{qualityChoiceSpec.gridColsCls}}">
+    {{#each qualityChoiceSpec.options as |o|}}
+    <button type="button" class="cg-raw wh-qpick-opt {{#if o.selected}}is-on{{/if}}" data-qpick-key="{{o.key}}" data-qpick-kind="{{../qualityChoiceSpec.kind}}" aria-pressed="{{#if o.selected}}true{{else}}false{{/if}}" {{#unless ../qualityChoiceSpec.editable}}disabled{{/unless}} {{#if o.desc}}data-tooltip="{{o.desc}}"{{/if}}>
+      <span class="wh-qpick-mark" aria-hidden="true"><i class="fa-solid {{#if o.selected}}fa-check{{else if ../qualityChoiceSpec.isMulti}}fa-plus{{else}}fa-circle-dot{{/if}}"></i></span>
+      <span class="wh-qpick-body">
+        <b class="wh-qpick-lbl">{{o.label}}</b>
+        {{#if o.desc}}<small class="wh-qpick-desc">{{o.desc}}</small>{{/if}}
+      </span>
+    </button>
+    {{/each}}
+  </div>
+</section>
+{{/if}}

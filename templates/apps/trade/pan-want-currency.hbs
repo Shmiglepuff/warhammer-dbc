@@ -1,0 +1,24 @@
+<div class="tx-src-list tx-custom-pane">
+  <div class="tx-wal-bar">
+    <button type="button" class="cg-raw tx-mini-act" data-tx-act="money-changer" data-tooltip="Конвертировать валюты по курсам этой площадки"><i class="fa-solid fa-right-left"></i> Меняла</button>
+    <button type="button" class="cg-raw tx-mini-act" data-tx-act="pocket-spend" {{#unless canEditNegWallet}}disabled{{/unless}} data-tooltip="Открыть окно бытовых трат для {{negName}}"><i class="fa-solid fa-mug-hot"></i> Быт {{negName}}</button>
+  </div>
+  <div class="tx-sub-lbl">Получить оплату валютой площадки (продажа груза / лута)</div>
+  {{#each wantCurrencyRows as |c|}}
+  <div class="tx-hold-row is-{{c.rate.status}} {{#unless c.canAdd}}is-dis{{/unless}}" data-tooltip="{{c.desc}} · {{c.ratio}} · {{c.rate.label}}">
+    <span class="tx-cur-sym is-{{c.tone}}">{{c.symbol}}</span>
+    <div class="tx-hold-info"><b>{{c.name}}</b><small>{{c.ratio}} · {{c.rate.label}}</small></div>
+    <input type="number" inputmode="numeric" class="tx-num tx-wal-qty" data-wal-want-amt="{{c.key}}" value="{{c.defaultQty}}" min="1" max="5000000" {{#unless c.canAdd}}disabled{{/unless}} {{#unless @root.canEditDeal}}disabled{{/unless}}/>
+    <button type="button" class="cg-raw tx-add-btn is-want" data-add-cur-want="{{c.key}}" {{#unless c.canAdd}}disabled{{/unless}} {{#unless @root.canEditDeal}}disabled{{/unless}} data-tooltip="Добавить в «Получаем» (при закрытии сделки попадёт в кошелёк/казну)">+</button>
+  </div>
+  {{/each}}
+
+  <div class="tx-sub-lbl">Быт и мелочёвка — покупка в 1 клик ({{#if quickRetailCur}}{{quickRetailCur.name}}{{else}}нет принимаемой валюты{{/if}})</div>
+  {{#each retailQuickRows as |p|}}
+  <div class="tx-hold-row {{#unless p.canPay}}is-dis{{/unless}}" data-tooltip="{{p.note}} · {{p.oc}} ОЦ ({{p.sourceNote}})">
+    <div class="tx-hold-info"><b>{{p.name}}</b><small>{{p.note}}</small></div>
+    <b class="tx-hold-val is-want">{{p.costFmt}}</b>
+    <button type="button" class="cg-raw tx-all-btn tx-qbuy-btn" data-quick-retail="{{p.key}}" {{#unless p.canPay}}disabled{{/unless}} data-tooltip="{{p.buyTip}}">Купить</button>
+  </div>
+  {{/each}}
+</div>

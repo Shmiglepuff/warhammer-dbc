@@ -11,6 +11,7 @@ import { resolveCharFormula, _degWord } from "../helpers/utils.mjs";
 import { resolveWeaponPropsList, aggregateAuto, applyDamageDiceMods,
          buildPropertyChatBlock, buildTargetEffectButtons } from "../combat/weapon-properties.mjs";
 import { getModEffects, mergeWeaponPropEntries } from "../combat/weapon-mods.mjs";
+import { qualityEffects } from "../constants/quality.mjs";
 import { computeTargetAttackModifiers } from "../combat/target-modifiers.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { esc } from "../helpers/html.mjs";
@@ -288,13 +289,17 @@ export class WarhammerHordeSheet extends WhActorSheetBase {
     const chars = actor.system.characteristics;
 
     const modFx  = getModEffects(actor, w);
+    const qAuto  = qualityEffects(w).auto;
     const wProps = resolveWeaponPropsList(mergeWeaponPropEntries(w, modFx));
     const wp     = aggregateAuto(wProps);
+    if (!isMelee) wp.reliabilityScore += qAuto.reliabilityMod || 0;
+    if (qAuto.losesPrimitive) wp.primitive = false;
+    const effThreshold = threshold + (isMelee ? (qAuto.testMod || 0) : 0);
 
     const roll = await new Roll("1d100").evaluate();
     const rv = roll.total;
     // Орда игнорирует Критические Провалы (стр. 54): 96–100 — обычный результат по Порогу.
-    const ht  = evalTest(rv, threshold, { critFailAt: 101 });
+    const ht  = evalTest(rv, effThreshold, { critFailAt: 101 });
     const hit = ht.success;                            // «промах» у Орды — тоже урон, но без кубов Магнитуды и его можно Избегать
     const deg = ht.deg;
 
@@ -304,12 +309,12 @@ export class WarhammerHordeSheet extends WhActorSheetBase {
       : Math.min(Math.max(parseInt(String(rv).padStart(2, "0").split("").reverse().join(""), 10) || 100, 1), 100);
     const hitLoc = (HIT_LOCATIONS.find(l => locRoll >= l.min && locRoll <= l.max)?.label) || "Торс";
 
-    // Урон: база + S.b (рукопашная) + кубы Магнитуды (только при попадании).
-    let pen = (sys.penetration || 0) + (modFx.penMod || 0);
+    // Урон: база + S.b (рукопашная) + моды + качество + кубы Магнитуды (только при попадании).
+    let pen = Math.max(0, (sys.penetration || 0) + (modFx.penMod || 0) + (qAuto.penMod || 0));
     if (wp.razorSharp && hit && deg >= 3) pen *= 2;
     const sb  = chars.s?.bonus ?? 0;
     let sbEff = sb; if (wp.mightySB) sbEff = sb * 2; if (wp.containedSB) sbEff = 0;
-    const flat = (isMelee ? sbEff : 0) + (modFx.damageMod || 0);
+    const flat = (isMelee ? sbEff : 0) + (modFx.damageMod || 0) + (qAuto.damageMod || 0);
     const rawDmg = String(sys.damage || "").replace(/\s+[REIXCРЕИ](?:\([^)]*\))?\s*$/i, "").trim();
     const baseDmg = rawDmg || (isMelee ? "0" : "1d10");
     let formula = flat !== 0 ? `${baseDmg} + ${flat}` : baseDmg;

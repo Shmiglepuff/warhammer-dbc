@@ -419,12 +419,18 @@ export function mergeWeaponPropEntries(weapon, modFx, ammo = null) {
     ? globalThis.foundry.utils.deepClone(weapon?.system?.weaponProps ?? [])
     : (weapon?.system?.weaponProps ?? []).map(p => ({ ...p }));
   const removed = new Set(modFx?.removeProps ?? []);
-  const result = own.filter(p => p && !removed.has(p.key));
   const qAuto = weapon?.system?.quality ? qualityEffects(weapon)?.auto : null;
+  if (qAuto?.losesPrimitive) removed.add("primitive");
+  const result = own.filter(p => p && !removed.has(p.key));
   for (const gp of (qAuto?.grantsProps ?? [])) {
     const norm = _normPropEntry(gp);
     if (!norm || removed.has(norm.key)) continue;
     mergePropEntry(result, norm);
+  }
+  const chosenProp = weapon?.system?.qualityPropChoice;
+  if (chosenProp && Array.isArray(qAuto?.grantsPropChoice) && qAuto.grantsPropChoice.includes(chosenProp)) {
+    const norm = _normPropEntry(chosenProp);
+    if (norm && !removed.has(norm.key)) mergePropEntry(result, norm);
   }
   for (const p of (modFx?.addProps ?? [])) {
     const norm = _normPropEntry(p);

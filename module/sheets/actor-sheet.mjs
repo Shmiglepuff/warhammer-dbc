@@ -4,6 +4,7 @@
 import { wireEngine } from "../loyalists/engine.mjs";
 import { wireCoreEngines, hasChaosPactElite } from "../automation/apps/elite-hub/sheet-panel.mjs";
 import { isAeldariBranch } from "../constants/aeldari-branches.mjs";
+import { stampQualityOriginFlags } from "../constants/quality.mjs";
 import { fatiguePenaltyForActor } from "../data/derived/character.mjs";
 export { fatiguePenaltyForActor };
 import { ensureActorTabTemplate, ensureCharacterCoreTemplates } from "../helpers/template-loader.mjs";
@@ -180,6 +181,7 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     delete obj._id;
     delete obj.folder;
     delete obj.sort;
+    stampQualityOriginFlags(item, obj);
     if (obj.type === "psychicPower") {
       const ok = await promptSigillitePsyPurchase(this.actor, obj, item);
       if (ok === false) return false;

@@ -12,6 +12,13 @@
 // ════════════════════════════════════════════════════════════════════════════
 
 import { evalTest } from "../helpers/test.mjs";
+import {
+  BUILTIN_CURRENCIES,
+  resolveCurrency,
+  currencyRateForMarket,
+  formatCurrencyRatio,
+  evaluateCashCeiling
+} from "./trade-currencies.mjs";
 
 // ── 1. Шкала Редкости → Модификатор Реквизиции и Очки Ценности (ОЦ) ─────────
 export const TRADE_RARITY_TABLE = Object.freeze([
@@ -690,7 +697,11 @@ export function computeLotBaseValue(lot = {}) {
   if (lot.customUnitValue != null && Number.isFinite(Number(lot.customUnitValue)) && Number(lot.customUnitValue) > 0) {
     return Math.max(1, Math.round(Number(lot.customUnitValue) * qty));
   }
-  if (lot.kind === "service") {
+  if (lot.kind === "currency") {
+    const rate = Number(lot.ocPerUnit) || resolveCurrency(lot.currencyKey)?.ocPerUnit || 0.1;
+    return Math.max(1, Math.round(qty * rate));
+  }
+  if (lot.kind === "service" || lot.kind === "contract") {
     const unitVal = Number(lot.unitValue ?? TRADE_SERVICE_BY_KEY[lot.serviceKey]?.value ?? 150);
     return Math.max(1, Math.round(unitVal * qty));
   }
@@ -713,6 +724,13 @@ export function computeLotBaseValue(lot = {}) {
 
 export function describeLotPricing(lot = {}) {
   if (lot.customUnitValue > 0) return `Договорная цена: ${Math.round(lot.customUnitValue)} ОЦ/ед.`;
+  if (lot.kind === "currency") {
+    const cur = resolveCurrency(lot.currencyKey);
+    const ratio = formatCurrencyRatio({ ...cur, ocPerUnit: lot.ocPerUnit || cur?.ocPerUnit || 0.1, symbol: lot.symbol || cur?.symbol || "¤" });
+    const src = lot.walletSource === "ship" ? "Казна корабля" : (lot.walletSource === "payout" ? "Выплата валютой" : "Кошелёк");
+    return `${ratio} · ${src}`;
+  }
+  if (lot.kind === "contract") return "Контракт обмена (обязательство / работа)";
   if (lot.kind === "service") return "Услуга / обязательство";
   if (lot.isShipComponent || lot.itemType === "component") {
     const sk = lot.shipKind || "supplemental";
@@ -817,11 +835,15 @@ export function suggestAutoBalanceOffer({ holdLots = [], shortfall = 0 } = {}) {
 }
 
 // ── 10. Коэффициент спроса конкретного рынка на лот ─────────────────────────
-export function marketDemandForLot(marketKey, lot = {}, side = "offer", markets = TRADE_MARKETS) {
+export function marketDemandForLot(marketKey, lot = {}, side = "offer", markets = TRADE_MARKETS, currencies = BUILTIN_CURRENCIES) {
   const m = resolveMarket(marketKey, markets);
-  if (lot.kind === "service") {
-    if (lot.category === "obligation") {
-      return { mult: 1.0, status: "norm", label: "Обязательство (×1.0)", blocked: false };
+  if (lot.kind === "currency") {
+    const cur = resolveCurrency(lot.currencyKey, currencies);
+    return currencyRateForMarket(cur, m, currencies);
+  }
+  if (lot.kind === "service" || lot.kind === "contract") {
+    if (lot.kind === "contract" || lot.category === "obligation") {
+      return { mult: 1.0, status: "norm", label: lot.kind === "contract" ? "Контракт (×1.0)" : "Обязательство (×1.0)", blocked: false };
     }
     const catMul = m.demand?.[lot.category] ?? 1.0;
     const clamped = side === "want" ? Math.max(0.85, Math.min(1.25, catMul)) : catMul;
@@ -952,12 +974,15 @@ export function evaluateRequisitionAccess(marketKey, alignment = "renegade", { f
 export function computeBarterDeal({
   marketKey = "frontier_port",
   markets = TRADE_MARKETS,
+  currencies = BUILTIN_CURRENCIES,
   relation = 0,
   tactic = "commerce",
   negotiatorInf = 25,
   actorAlignment = "renegade",
   offerLots = [],
   wantLots = [],
+  offerBonusOc = 0,
+  wantBonusOc = 0,
   burnInf = 0,
   extraMod = 0
 } = {}) {
@@ -970,23 +995,41 @@ export function computeBarterDeal({
 
   const offerItems = (offerLots || []).map(lot => {
     const base = computeLotBaseValue(lot);
-    const dem = marketDemandForLot(market, lot, "offer", markets);
-    const effective = dem.blocked ? 0 : Math.round(base * dem.mult);
+    const dem = marketDemandForLot(market, lot, "offer", markets, currencies);
+    let effective = 0;
+    if (!dem.blocked) {
+      if (lot.kind === "currency" && !(Number(lot.customUnitValue) > 0)) {
+        const rate = Number(lot.ocPerUnit) || resolveCurrency(lot.currencyKey, currencies)?.ocPerUnit || 0.1;
+        effective = Math.max(1, Math.round((Number(lot.qty) || 1) * rate * dem.mult));
+      } else {
+        effective = Math.round(base * dem.mult);
+      }
+    }
     return { ...lot, baseValue: base, demand: dem, effectiveValue: effective };
   });
 
   const wantItems = (wantLots || []).map(lot => {
     const base = computeLotBaseValue(lot);
-    const dem = marketDemandForLot(market, lot, "want", markets);
-    const effective = dem.blocked ? 0 : Math.round(base * dem.mult * (1 + effectiveSpread));
-    const r = lot.kind === "service" ? 0 : effectiveLotRarity(lot);
+    const dem = marketDemandForLot(market, lot, "want", markets, currencies);
+    let effective = 0;
+    if (!dem.blocked) {
+      if (lot.kind === "currency" && !(Number(lot.customUnitValue) > 0)) {
+        const rate = Number(lot.ocPerUnit) || resolveCurrency(lot.currencyKey, currencies)?.ocPerUnit || 0.1;
+        effective = Math.max(1, Math.round((Number(lot.qty) || 1) * rate * dem.mult * (1 + effectiveSpread)));
+      } else {
+        effective = Math.round(base * dem.mult * (1 + effectiveSpread));
+      }
+    }
+    const r = (lot.kind === "service" || lot.kind === "contract" || lot.kind === "currency") ? -5 : effectiveLotRarity(lot);
     return { ...lot, effRarity: r, baseValue: base, demand: dem, effectiveValue: effective };
   });
 
-  const offerRaw = offerItems.reduce((s, x) => s + x.baseValue, 0);
-  const offerEffective = offerItems.reduce((s, x) => s + x.effectiveValue, 0);
-  const wantRaw = wantItems.reduce((s, x) => s + x.baseValue, 0);
-  const wantEffective = wantItems.reduce((s, x) => s + x.effectiveValue, 0);
+  const offerBonus = Math.round(Number(offerBonusOc) || 0);
+  const wantBonus = Math.round(Number(wantBonusOc) || 0);
+  const offerRaw = Math.max(0, offerItems.reduce((s, x) => s + x.baseValue, 0) + offerBonus);
+  const offerEffective = Math.max(0, offerItems.reduce((s, x) => s + x.effectiveValue, 0) + offerBonus);
+  const wantRaw = Math.max(0, wantItems.reduce((s, x) => s + x.baseValue, 0) + wantBonus);
+  const wantEffective = Math.max(0, wantItems.reduce((s, x) => s + x.effectiveValue, 0) + wantBonus);
 
   // Вес имени (Inf): на чужой земле не заменяет товар, но открывает доступ и даёт авторитет
   const infNum = Math.max(0, Number(negotiatorInf) || 0);
@@ -1014,12 +1057,16 @@ export function computeBarterDeal({
     else if (coverageRatio >= 0.80) { balanceMod = -10; balanceLabel = "Недоплата — жёсткий торг"; balanceTone = "warn"; }
     else if (coverageRatio >= 0.60) { balanceMod = -25; balanceLabel = "Сильный демпинг"; balanceTone = "bad"; }
     else { balanceMod = -40; balanceLabel = "Оскорбительно мало"; balanceTone = "crit"; }
+  } else if (offerEffective > 0) {
+    balanceLabel = "Только предложение — добавьте запрос";
+    balanceTone = "good";
   }
 
+  const cashCeiling = evaluateCashCeiling({ offerItems, wantItems, market });
   const extra = Math.round(Number(extraMod) || 0);
-  const totalMod = balanceMod + rel.haggleMod + infWeightMod + tac.mod + burnBonusMod + extra;
+  const totalMod = balanceMod + rel.haggleMod + infWeightMod + tac.mod + burnBonusMod + cashCeiling.penaltyMod + extra;
 
-  const autoAccept = wantEffective > 0 && coverageRatio >= 1.40 && rel.val >= -1
+  const autoAccept = wantEffective > 0 && coverageRatio >= 1.40 && rel.val >= -1 && !cashCeiling.triggered
     && !offerItems.some(i => i.demand.blocked) && !wantItems.some(i => i.demand.blocked);
 
   const maxWantedR = wantItems.reduce((mx, i) => Math.max(mx, i.effRarity ?? -5), -5);
@@ -1027,10 +1074,13 @@ export function computeBarterDeal({
 
   const warnings = [];
   if (offerItems.some(i => i.demand.blocked)) {
-    warnings.push({ tone: "crit", text: "В предложении есть запрещённый на этом рынке груз (Ересь) — риск тревоги Инквизиции/охраны!" });
+    warnings.push({ tone: "crit", text: "В предложении есть запрещённый или не принимаемый на этой площадке лот/валюта — риск тревоги или отказа!" });
   }
   if (wantItems.some(i => i.demand.blocked)) {
-    warnings.push({ tone: "crit", text: "Часть запрошенного товара отсутствует в открытом обороте этой площадки." });
+    warnings.push({ tone: "crit", text: "Часть запрошенного товара/валюты недоступна на этой площадке." });
+  }
+  if (cashCeiling.triggered) {
+    warnings.push({ tone: "warn", text: cashCeiling.warningText });
   }
   if (wantItems.length && maxWantedR > maxAllowedR) {
     warnings.push({ tone: "warn", text: `Запрошен товар редкости R ${maxWantedR >= 0 ? `+${maxWantedR}` : maxWantedR} (предел рынка: R +${maxAllowedR}) — требуется особый поиск (Inquiry) или поручительство.` });
@@ -1055,6 +1105,7 @@ export function computeBarterDeal({
   if (infWeightMod !== 0) breakdown.push({ label: `Вес имени (Inf ${infNum})`, val: infWeightMod });
   if (tac.mod !== 0) breakdown.push({ label: `Тактика (${tac.short})`, val: tac.mod });
   if (burnBonusMod !== 0) breakdown.push({ label: `Гарантия (сжигание −${burn} Inf)`, val: burnBonusMod });
+  if (cashCeiling.penaltyMod !== 0) breakdown.push({ label: `Мелкая наличка (${cashCeiling.retailSharePct}%)`, val: cashCeiling.penaltyMod });
   if (extra !== 0) breakdown.push({ label: "Модификатор ГМа", val: extra });
 
   return {
@@ -1065,6 +1116,8 @@ export function computeBarterDeal({
     effectiveSpreadPct: Math.round(effectiveSpread * 100),
     offerItems,
     wantItems,
+    offerBonusOc: offerBonus,
+    wantBonusOc: wantBonus,
     offerRaw,
     offerEffective,
     wantRaw,

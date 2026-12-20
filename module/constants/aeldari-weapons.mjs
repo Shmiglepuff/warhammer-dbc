@@ -150,6 +150,9 @@ function parseProps(str) {
   return { weaponProps, notes };
 }
 
+const ELDAR_TOP_FOLDERS = new Set(["Азуриане", "Арлекины", "Экзодиты", "Иннари", "Корсары", "Аэльдари"]);
+const isEldarFolder = (folder) => Boolean(Array.isArray(folder) && ELDAR_TOP_FOLDERS.has(folder[0]));
+
 // Сборка предмета. o: {c,t,rng,rof,dmg,pen,clip,rld,wt,av,props,note,book,desc}
 function W(folder, name, o) {
   const { weaponProps, notes } = parseProps(o.props || "");
@@ -161,8 +164,9 @@ function W(folder, name, o) {
       ...(o.book ? { book: o.book } : {}),
       ...(o.desc ? { description: o.desc } : {}),
       weaponClass: o.c || "basic",
-      // Друкхарийское снаряжение считается по своей таблице Качества (5 уровней).
+      // Друкхарийское и эльдарское снаряжение считается по своей таблице Качества (5 уровней).
       drukhari: folder?.[0] === "Друкхари",
+      eldar:    isEldarFolder(folder),
       weaponType:  o.t || "shuriken",
       range:       o.rng ?? 0,
       rof_single:  rof.rof_single, rof_semi: rof.rof_semi, rof_full: rof.rof_full,
@@ -222,8 +226,9 @@ function M(folder, name, o) {
       ...(o.book ? { book: o.book } : {}),
       ...(o.desc ? { description: o.desc } : {}),
       weaponClass: "melee", weaponType: o.t || "chain",
-      // Друкхарийское снаряжение считается по своей таблице Качества (5 уровней).
+      // Друкхарийское и эльдарское снаряжение считается по своей таблице Качества (5 уровней).
       drukhari: folder?.[0] === "Друкхари",
+      eldar:    isEldarFolder(folder),
       range: reachMax(o.reach || 0), balance: o.bl ?? 0,
       rof_single: 0, rof_semi: 0, rof_full: 0,
       damage: dmgFormula(o.dmg || ""), damageType: dtParse(o.dmg || ""), penetration: o.pen ?? 0,

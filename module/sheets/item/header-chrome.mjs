@@ -2,7 +2,9 @@
 // Шапка листа предмета (иконка, тип, качество, сводка с акцентами), напоминания качества и обёртка старых строк.
 
 import { ITEM_QUALITY, normQuality, qualityAcqMod,
-         qualityEffects, itemSpecificQuality }       from "../../constants/quality.mjs";
+         qualityEffects, itemSpecificQuality, qualityListFor,
+         computeQualityPreview, resolveQualityChoiceSpec } from "../../constants/quality.mjs";
+import { WEAPON_PROPERTIES }                         from "../../constants/weapon-properties.mjs";
 import { SHIELD_STATUS }                             from "../../constants/shield-enums.mjs";
 import { PSY_POWER_TYPES }                           from "../../constants/psyker.mjs";
 import { TECH_MIRACLE_TYPES }                        from "../../constants/tech.mjs";
@@ -36,7 +38,7 @@ export const QUALITY_ITEM_TYPES = new Set([
 
 // Типы предметов, для которых пробрасываем напоминания механики качества
 export const QUALITY_REMINDER_TYPES = new Set([
-  "weapon", "armor", "forcefield", "implant", "gear", "tool"
+  "weapon", "armor", "forcefield", "implant", "cybernetic", "gear", "tool", "vehicleGear"
 ]);
 
 const TYPE_ICONS = {
@@ -85,10 +87,12 @@ export function buildItemHeader(item, { isEditable = false } = {}) {
     const qe   = qualityEffects(it);
     const acq  = qualityAcqMod(qKey, it);
     const spec = itemSpecificQuality(it);
+    const cSpec = resolveQualityChoiceSpec(it);
     const tip  = [`Качество: ${qDef.label} (${qDef.abbr})`];
     if (acq !== 0) tip.push(`Добыча ${acq > 0 ? `+${acq}` : `−${Math.abs(acq)}`}`);
     if (qKey !== "common" && qe.reminders?.length) tip.push(...qe.reminders);
     if (spec) tip.push(spec);
+    if (cSpec?.summaryLabel) tip.push(`Выбрано: ${cSpec.summaryLabel}`);
     ixQuality = {
       key:   qKey,
       label: qDef.label,
@@ -97,15 +101,22 @@ export function buildItemHeader(item, { isEditable = false } = {}) {
     };
   }
 
+  const qPrev = QUALITY_ITEM_TYPES.has(it.type) ? computeQualityPreview(it) : null;
+
   switch (it.type) {
     case "weapon": {
       const melee  = s.weaponClass === "melee";
       const magMax = Number(s.magazineMax) || 0;
       const magCur = Number(s.magazineCur ?? 0);
+      const wpv    = qPrev?.weapon;
+      const dmgVal = wpv?.effDamage || s.damage || "—";
+      const penVal = wpv ? wpv.effPen : (s.penetration ?? 0);
       add("Класс", WEAPON_CLASSES[s.weaponClass] ?? s.weaponClass);
       add("Тип", WEAPON_TYPES[s.weaponType] ?? s.weaponType);
-      add("Урон", `${s.damage || "—"} ${DAMAGE_TYPES[s.damageType] ?? ""}`.trim(), "Урон и тип урона", "hi");
-      add("Пб", s.penetration ?? 0, "Пробитие брони (Pen)", "pen");
+      add("Урон", `${dmgVal} ${DAMAGE_TYPES[s.damageType] ?? ""}`.trim(),
+        wpv?.damageChanged ? `База: ${wpv.baseDamage} · Качество (${qPrev.info.abbr}): +${wpv.damageMod}` : "Урон и тип урона", "hi");
+      add("Пб", penVal,
+        wpv?.penChanged ? `База: ${wpv.basePen} · Качество (${qPrev.info.abbr}): +${wpv.penMod}` : "Пробитие брони (Pen)", "pen");
       if (!melee) {
         add("Дальн.", s.range ? `${s.range} м` : "", "Базовая дальность стрельбы");
         add("СКС", `${s.rof_single ?? 0}/${s.rof_semi ?? 0}/${s.rof_full ?? 0}`, "Скорострельность: одиночн. / полуавт. / авт.");
@@ -116,28 +127,43 @@ export function buildItemHeader(item, { isEditable = false } = {}) {
       add("Вес", s.weight ? `${s.weight} кг` : "");
       break;
     }
-    case "armor":
+    case "armor": {
+      const apv = qPrev?.armor;
+      const z = apv?.zones || { head: s.head ?? 0, body: s.body ?? 0, rightArm: s.rightArm ?? 0, leftArm: s.leftArm ?? 0, rightLeg: s.rightLeg ?? 0, leftLeg: s.leftLeg ?? 0 };
+      const apNote = apv?.apChanged ? ` (с учётом ${qPrev.info.abbr}: +${apv.apAdd})` : "";
       if (isHelmetOffEffective(it)) {
         add("Гол", "0 (шлем снят)", "Шлем снят: 0 AP головы, авточувства и моды шлема отключены", "warn");
       } else {
-        add("Гол", s.head ?? 0, "Броня головы (AP)", Number(s.head) > 0 ? "hi" : "");
+        add("Гол", z.head, `Броня головы (AP)${apNote}`, Number(z.head) > 0 ? "hi" : "");
       }
-      add("Торс", s.body ?? 0, "Броня корпуса (AP)", Number(s.body) > 0 ? "hi" : "");
-      add("Руки", `${s.rightArm ?? 0}/${s.leftArm ?? 0}`, "Броня рук П/Л (AP)", (Number(s.rightArm) > 0 || Number(s.leftArm) > 0) ? "hi" : "");
-      add("Ноги", `${s.rightLeg ?? 0}/${s.leftLeg ?? 0}`, "Броня ног П/Л (AP)", (Number(s.rightLeg) > 0 || Number(s.leftLeg) > 0) ? "hi" : "");
+      add("Торс", z.body, `Броня корпуса (AP)${apNote}`, Number(z.body) > 0 ? "hi" : "");
+      add("Руки", `${z.rightArm}/${z.leftArm}`, `Броня рук П/Л (AP)${apNote}`, (Number(z.rightArm) > 0 || Number(z.leftArm) > 0) ? "hi" : "");
+      add("Ноги", `${z.rightLeg}/${z.leftLeg}`, `Броня ног П/Л (AP)${apNote}`, (Number(z.rightLeg) > 0 || Number(z.leftLeg) > 0) ? "hi" : "");
       if (isPowerArmourHistoriesEnabled() && isPowerArmourItem(it) && (s.armourHistories || []).length) {
         add("Истории", (s.armourHistories || []).length, "Особенности силовой брони Астартес", "pen");
       }
-      if (Number(s.maxAgility) > 0) add("Макс.Ag", s.maxAgility, "Максимальная Ловкость");
+      if (apv?.hasMaxAgCap) {
+        add("Макс.Ag", apv.effMaxAg, apv.maxAgChanged ? `Максимальная Ловкость (база ${apv.baseMaxAg}, качество ${apv.maxAgiMod > 0 ? `+${apv.maxAgiMod}` : apv.maxAgiMod})` : "Максимальная Ловкость");
+      } else if (Number(s.maxAgility) > 0 && Number(s.maxAgility) < 100) {
+        add("Макс.Ag", s.maxAgility, "Максимальная Ловкость");
+      }
       add("Вес", s.weight ? `${s.weight} кг` : "");
       break;
-    case "forcefield":
-      add("Рейтинг", s.currentRating ?? s.ratingMax ?? "", "Рейтинг защитного поля", "hi");
-      add("Перегрузка", s.overloadThreshold ?? "", "Порог перегрузки (0 = нет)", Number(s.overloadThreshold) > 0 ? "pen" : "");
+    }
+    case "forcefield": {
+      const fpv = qPrev?.forcefield;
+      const effMax = fpv ? fpv.effRatingMax : (s.ratingMax ?? "");
+      const effOv  = fpv ? fpv.effOverload  : (s.overloadThreshold ?? "");
+      const curR   = s.currentRating != null ? Math.min(Number(s.currentRating), Number(effMax) || 99) : effMax;
+      add("Рейтинг", fpv?.ratingChanged ? `${curR}/${effMax}` : curR,
+        fpv?.ratingChanged ? `Рейтинг защитного поля (с учётом ${qPrev.info.abbr}: макс. ${effMax})` : "Рейтинг защитного поля", "hi");
+      add("Перегрузка", effOv,
+        fpv?.overloadChanged ? `Порог перегрузки (база ${fpv.baseOverload}, с учётом ${qPrev.info.abbr})` : "Порог перегрузки (0 = нет)", Number(effOv) > 0 ? "pen" : "");
       if (s.status === "overloaded" || s.status === "burnt") {
         add("Статус", SHIELD_STATUS[s.status]?.label ?? s.status, "", "warn");
       }
       break;
+    }
     case "talent": case "ability": case "mutation": case "mentalDisorder":
       if (s.tier) add("Уровень", s.tier, "Уровень таланта", "hi");
       add("Склонности", (s.aptitudes || []).map(a => APTITUDES[a] ?? a).join(", "));
@@ -335,14 +361,37 @@ export function buildItemHeader(item, { isEditable = false } = {}) {
   };
 }
 
-/** Эффекты качества (напоминания механики для не-обычного качества). */
+/** Эффекты качества (напоминания механики для не-обычного качества + выбор свойства Best.Q у Эльдар/Друкхари). */
 export function applyQualityReminders(item, context) {
   if (!QUALITY_REMINDER_TYPES.has(item.type)) return;
   const qKey = normQuality(context.system.quality);
   const qe   = qualityEffects(item);
-  context.qualityReminders = qKey === "common" ? [] : (qe.reminders || []);
-  context.qualityInfo      = qe.info;
-  context.qualitySpecific  = itemSpecificQuality(item);
+  context.qualityReminders  = qKey === "common" ? [] : (qe.reminders || []);
+  context.qualityInfo       = qe.info;
+  context.qualitySpecific   = itemSpecificQuality(item);
+  context.canArtisanQuality = qualityListFor(item).includes("artisan") || qKey === "artisan";
+  const choices = Array.isArray(qe.auto?.grantsPropChoice) ? qe.auto.grantsPropChoice : [];
+  const curChoice = String(context.system.qualityPropChoice || "");
+  context.qualityPropChoices = choices.map(key => ({
+    key,
+    label: WEAPON_PROPERTIES[key]?.label || key,
+    selected: key === curChoice
+  }));
+  const choiceSpec = resolveQualityChoiceSpec(item);
+  if (choiceSpec) {
+    const allShort = choiceSpec.options.every(o => (o.label || "").length <= 26 && (o.desc || "").length <= 130);
+    const gridColsCls = choiceSpec.kind === "shipPicks"
+      ? "is-grid2"
+      : (choiceSpec.options.length === 2 && allShort ? "is-two" : "");
+    context.qualityChoiceSpec = {
+      ...choiceSpec,
+      gridColsCls,
+      isMulti: choiceSpec.mode === "multi",
+      editable: context.editable !== false
+    };
+  } else {
+    context.qualityChoiceSpec = null;
+  }
 }
 
 /**

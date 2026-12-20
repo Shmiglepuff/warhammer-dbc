@@ -1,292 +1,277 @@
 <div class="tx-root">
   <header class="tx-banner">
     <img class="tx-crest" src="systems/warhammer-dbc/assets/rogue-trader/ui/rt-trade-scales.webp" alt="" decoding="async"/>
-    <nav class="tx-tabs" role="tablist">
-      <button type="button" class="cg-raw tx-tab {{#if (eq st.tab 'deal')}}is-on{{/if}}" data-tx-tab="deal"><i class="wh-gi gi-scales tx-tico-gi" aria-hidden="true"></i><span>Сделка</span></button>
-      <button type="button" class="cg-raw tx-tab {{#if (eq st.tab 'markets')}}is-on{{/if}}" data-tx-tab="markets"><i class="wh-gi gi-crown tx-tico-gi" aria-hidden="true"></i><span>Рынки и Рекв.</span></button>
-      <button type="button" class="cg-raw tx-tab {{#if (eq st.tab 'codex')}}is-on{{/if}}" data-tx-tab="codex"><i class="wh-gi gi-open-book tx-tico-gi" aria-hidden="true"></i><span>Кодекс</span></button>
+    <nav class="tx-tabs" role="tablist" aria-label="Разделы Биржи и Обмена">
+      <button type="button" role="tab" aria-selected="{{#if (eq st.tab 'deal')}}true{{else}}false{{/if}}" class="cg-raw tx-tab {{#if (eq st.tab 'deal')}}is-on{{/if}}" data-tx-tab="deal"><img class="tx-tico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-trade.webp" alt="" decoding="async" loading="lazy"/><span>Сделки и Контракты</span><em>{{dealsCount}}</em>{{#if activeContractsCount}}<em class="is-hi" data-tooltip="Активных контрактов">{{activeContractsCount}}</em>{{/if}}</button>
+      <button type="button" role="tab" aria-selected="{{#if (eq st.tab 'markets')}}true{{else}}false{{/if}}" class="cg-raw tx-tab {{#if (eq st.tab 'markets')}}is-on{{/if}}" data-tx-tab="markets"><img class="tx-tico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-rosette.webp" alt="" decoding="async" loading="lazy"/><span>Рынки и Валюты</span></button>
+      <button type="button" role="tab" aria-selected="{{#if (eq st.tab 'codex')}}true{{else}}false{{/if}}" class="cg-raw tx-tab {{#if (eq st.tab 'codex')}}is-on{{/if}}" data-tx-tab="codex"><img class="tx-tico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-dataslate.webp" alt="" decoding="async" loading="lazy"/><span>Кодекс</span></button>
     </nav>
+    {{#if isGM}}<button type="button" class="cg-raw tx-mini-act tx-cast-btn" data-tx-act="broadcast" data-tooltip="Открыть эту вкладку Биржи у всех подключённых игроков"><i class="fa-solid fa-tower-broadcast"></i> Всем</button>{{/if}}
     <button type="button" class="cg-raw tx-ico-btn tx-expand-btn" data-tx-act="expand" data-tooltip="{{#if st.isWide}}Вернуть стандартный размер{{else}}Развернуть Биржу на экран{{/if}}"><i class="fa-solid {{#if st.isWide}}fa-compress{{else}}fa-expand{{/if}}"></i></button>
   </header>
+
   <div class="tx-body">
     {{#if (eq st.tab "deal")}}
-    <section class="tx-setup">
-      <div class="tx-bar">
-        <div class="tx-ctl tx-ctl-wide"><span class="tx-lbl">Площадка</span><select data-tx-field="marketKey">{{#each marketGroups as |g|}}<optgroup label="{{g.label}}">{{#each g.items as |m|}}<option value="{{m.key}}" {{#if m.selected}}selected{{/if}}>{{m.name}}</option>{{/each}}</optgroup>{{/each}}</select></div>
-        <div class="tx-ctl"><span class="tx-lbl">Корабль</span><select data-tx-field="shipId">{{#each ships as |s|}}<option value="{{s.id}}" {{#if s.selected}}selected{{/if}}>{{s.name}} ({{s.lcUsed}}/{{s.lcMax}})</option>{{/each}}{{#unless ships.length}}<option value="">— нет —</option>{{/unless}}</select></div>
-        <div class="tx-ctl"><span class="tx-lbl">Переговорщик</span><select data-tx-field="negotiatorId">{{#each negotiatorGroups as |g|}}<optgroup label="{{g.label}}">{{#each g.items as |p|}}<option value="{{p.id}}" {{#if p.selected}}selected{{/if}}>{{p.name}} (Inf {{p.inf}})</option>{{/each}}</optgroup>{{/each}}{{#unless hasNegotiators}}<option value="">— нет —</option>{{/unless}}</select></div>
-        <div class="tx-ctl"><span class="tx-lbl">Получатель</span><select data-tx-field="recipientId" data-tooltip="Кому выдать купленное личное снаряжение"><option value="">= {{negName}}</option>{{#each recipientGroups as |g|}}<optgroup label="{{g.label}}">{{#each g.items as |p|}}<option value="{{p.id}}" {{#if p.selected}}selected{{/if}}>{{p.name}}</option>{{/each}}</optgroup>{{/each}}</select></div>
-        <div class="tx-ctl"><span class="tx-lbl">Тактика</span><select data-tx-field="tactic">{{#each tactics as |t|}}<option value="{{t.key}}" {{#if t.selected}}selected{{/if}}>{{t.short}} ({{t.skillVal}})</option>{{/each}}</select></div>
-      </div>
-      <details class="tx-opts-fold" data-tx-fold="opts" {{#if st.optsFoldOpen}}open{{/if}}>
-        <summary><span class="tx-juris-pill is-{{deal.reqAccess.status}}">{{deal.reqAccess.label}}</span><span class="tx-opts-brief">{{activeRelationLabel}} · Маржа <b>+{{deal.effectiveSpreadPct}}%</b> · Брокер <b>{{brokerTarget}}</b> · До <b>R +{{effectiveMaxRarity}}</b></span><span class="tx-more-cue">Параметры <i class="fa-solid fa-chevron-down"></i></span></summary>
-        <div class="tx-opts-body">
-          <div class="tx-ctl"><span class="tx-lbl">Отношение контрагента</span><select data-tx-field="relation">{{#each relations as |r|}}<option value="{{r.val}}" {{#if r.selected}}selected{{/if}}>{{r.label}}</option>{{/each}}</select></div>
-          <div class="tx-opts-note"><b>{{deal.market.jurisdiction}}:</b> {{deal.reqAccess.note}}</div>
-        </div>
-      </details>
-    </section>
+    <div class="tx-deal-shell {{#if st.railCollapsed}}is-rail-min{{/if}}">
+      {{!-- ── Левая рейка общих сделок (как проекты в Мастерской) ── --}}
+      {{#unless st.railCollapsed}}
+      {{> "systems/warhammer-dbc/templates/apps/trade/pan-deals-rail.hbs"}}
+      {{/unless}}
 
-    <div class="tx-pans">
-      {{!-- ── Чаша 1: ОТДАЁМ ── --}}
-      <section class="tx-pan is-offer">
-        <header class="tx-pan-h is-offer">
-          <div class="tx-pan-title"><span class="tx-step is-offer">1</span><b>Отдаём</b><small>{{shipName}}</small></div>
-          <div class="tx-pan-h-r">
-            {{#if canAutoBalance}}<button type="button" class="cg-raw tx-mini-act is-auto" data-tx-act="autobalance" data-tooltip="Подобрать выгодный груз из трюма под недостающую сумму ОЦ"><i class="fa-solid fa-scale-balanced"></i> Автоподбор</button>{{/if}}
-            {{#if deal.offerItems.length}}<button type="button" class="cg-raw tx-lot-x" data-tx-clear-side="offer" data-tooltip="Очистить чашу «Отдаём»">✕</button>{{/if}}
-            <div class="tx-sum is-offer">{{deal.offerEffectiveFmt}} <small>ОЦ</small></div>
+      {{#if isContractView}}
+      {{> "systems/warhammer-dbc/templates/apps/trade/tab-contracts.hbs"}}
+      {{else}}
+      {{!-- ── Основное полотно активной сделки ── --}}
+      <div class="tx-main">
+        <section class="tx-setup">
+          <div class="tx-deal-head">
+            {{#if st.railCollapsed}}<button type="button" class="cg-raw tx-mini-act" data-tx-act="toggle-rail" aria-expanded="false" data-tooltip="Показать рейку сделок ({{dealsCount}})"><i class="fa-solid fa-angles-right"></i> Сделки ({{dealsCount}})</button>{{/if}}
+            <input type="text" class="tx-deal-title-inp" data-tx-deal-title="1" value="{{activeDealTitle}}" placeholder="{{activeDealAutoTitle}}" {{#unless canEditDeal}}disabled{{/unless}} aria-label="Название вкладки сделки"/>
+            <span class="tx-sync-pill" data-tooltip="Сделка сохранена в мире и синхронизирована в реальном времени для ГМа и всех игроков"><i class="fa-solid fa-users"></i> {{#if activeDealHidden}}Черновик ГМ{{else}}Общая{{/if}}</span>
+            {{#if isGM}}
+            <button type="button" class="cg-raw tx-ico-btn {{#if activeDealHidden}}is-warn{{/if}}" data-tx-act="toggle-deal-hidden" data-tooltip="{{#if activeDealHidden}}Скрыта от игроков — показать всем{{else}}Видна всем — скрыть черновик ГМ{{/if}}"><i class="fa-solid {{#if activeDealHidden}}fa-eye-slash{{else}}fa-eye{{/if}}"></i></button>
+            <button type="button" class="cg-raw tx-ico-btn {{#unless activeDealPlayerEdit}}is-warn{{/unless}}" data-tx-act="toggle-deal-lock" data-tooltip="{{#if activeDealPlayerEdit}}Игроки могут править чаши — заблокировать{{else}}Правка только ГМ — разрешить игрокам{{/if}}"><i class="fa-solid {{#if activeDealPlayerEdit}}fa-lock-open{{else}}fa-lock{{/if}}"></i></button>
+            <button type="button" class="cg-raw tx-mini-act" data-tx-act="deal-to-contract" data-tooltip="Оформить эту сделку как действующий контракт (квест-договор)"><i class="fa-solid fa-file-signature"></i> В контракт</button>
+            {{/if}}
           </div>
-        </header>
-        <div class="tx-lot-list">
-          {{#each deal.offerItems as |o|}}
-          <div class="tx-lot is-{{o.demand.status}}" data-tooltip="{{o.pricingNote}}">
-            <div class="tx-lot-main"><b>{{o.name}}</b><small>{{o.demand.label}}</small></div>
-            {{#if o.canQual}}<select class="tx-lot-qsel" data-lot-qual="1" data-lot-side="offer" data-lot-id="{{o.id}}" data-tooltip="Качество лота">{{#each o.qualOpts as |q|}}<option value="{{q.key}}" {{#if q.selected}}selected{{/if}}>{{q.short}}</option>{{/each}}</select>{{/if}}
-            <div class="tx-lot-qty"><button type="button" class="cg-raw tx-qbtn" data-lot-side="offer" data-lot-id="{{o.id}}" data-lot-step="-1">−</button><span>×{{o.qty}}</span><button type="button" class="cg-raw tx-qbtn" data-lot-side="offer" data-lot-id="{{o.id}}" data-lot-step="1">+</button></div>
-            <button type="button" class="cg-raw tx-lot-val {{#if o.isCustomPrice}}is-custom{{/if}}" data-lot-price="1" data-lot-side="offer" data-lot-id="{{o.id}}" data-tooltip="Клик — договорная цена (ОЦ/шт.)">{{o.effectiveValueFmt}}{{#if o.isCustomPrice}}*{{/if}}</button>
-            <button type="button" class="cg-raw tx-lot-x" data-lot-side="offer" data-lot-id="{{o.id}}" data-lot-del="1" title="Убрать">✕</button>
+          <div class="tx-bar">
+            <div class="tx-ctl tx-ctl-wide"><span class="tx-lbl">Площадка</span><select data-tx-field="marketKey" {{#unless canEditDeal}}disabled{{/unless}}>{{#each marketGroups as |g|}}<optgroup label="{{g.label}}">{{#each g.items as |m|}}<option value="{{m.key}}" {{#if m.selected}}selected{{/if}}>{{m.name}}</option>{{/each}}</optgroup>{{/each}}</select></div>
+            <div class="tx-ctl"><span class="tx-lbl">Корабль</span><select data-tx-field="shipId" {{#unless canEditDeal}}disabled{{/unless}}>{{#each ships as |s|}}<option value="{{s.id}}" {{#if s.selected}}selected{{/if}}>{{s.name}} ({{s.lcUsed}}/{{s.lcMax}})</option>{{/each}}{{#unless ships.length}}<option value="">— нет —</option>{{/unless}}</select></div>
+            <div class="tx-ctl"><span class="tx-lbl">Переговорщик</span><select data-tx-field="negotiatorId" {{#unless canEditDeal}}disabled{{/unless}}>{{#each negotiatorGroups as |g|}}<optgroup label="{{g.label}}">{{#each g.items as |p|}}<option value="{{p.id}}" {{#if p.selected}}selected{{/if}}>{{p.name}} (Inf {{p.inf}})</option>{{/each}}</optgroup>{{/each}}{{#unless hasNegotiators}}<option value="">— нет —</option>{{/unless}}</select></div>
+            <div class="tx-ctl"><span class="tx-lbl">Получатель</span><select data-tx-field="recipientId" {{#unless canEditDeal}}disabled{{/unless}} data-tooltip="Кому выдать купленное личное снаряжение"><option value="">= {{negName}}</option>{{#each recipientGroups as |g|}}<optgroup label="{{g.label}}">{{#each g.items as |p|}}<option value="{{p.id}}" {{#if p.selected}}selected{{/if}}>{{p.name}}</option>{{/each}}</optgroup>{{/each}}</select></div>
+            <div class="tx-ctl"><span class="tx-lbl">Тактика</span><select data-tx-field="tactic" {{#unless canEditDeal}}disabled{{/unless}}>{{#each tactics as |t|}}<option value="{{t.key}}" {{#if t.selected}}selected{{/if}}>{{t.short}} ({{t.skillVal}})</option>{{/each}}</select></div>
           </div>
-          {{else}}<div class="tx-empty">Добавьте груз из трюма, личный инвентарь или услугу ниже.</div>{{/each}}
-        </div>
-        <div class="tx-src-tabs">
-          <button type="button" class="cg-raw tx-stab {{#if (eq st.offerSrc 'hold')}}is-on{{/if}}" data-offer-src="hold">Трюм <b>{{holdCount}}</b></button>
-          <button type="button" class="cg-raw tx-stab {{#if (eq st.offerSrc 'inv')}}is-on{{/if}}" data-offer-src="inv">Инвентарь <b>{{invCount}}</b></button>
-          <button type="button" class="cg-raw tx-stab {{#if (eq st.offerSrc 'custom')}}is-on{{/if}}" data-offer-src="custom">Услуги / Своё</button>
-          <button type="button" class="cg-raw tx-ico-btn" data-tx-offer-lib="weapons" data-tooltip="Открыть полный Арсенал → Отдаём"><i class="fa-solid fa-book-open" data-no-gi="1"></i></button>
-        </div>
-        {{#if (eq st.offerSrc "hold")}}
-        <div class="tx-src-tools">
-          <label class="tx-search"><i class="fa-solid fa-magnifying-glass"></i><input type="text" data-tx-filter="hold" value="{{st.offerHoldQuery}}" placeholder="Поиск по трюму…"/></label>
-          <select class="tx-sort-sel" data-tx-field="offerHoldSort" data-tooltip="Сортировка трюма">{{#each offerHoldSortOpts as |o|}}<option value="{{o.key}}" {{#if o.selected}}selected{{/if}}>{{o.label}}</option>{{/each}}</select>
-          <button type="button" class="cg-raw tx-flt-pill {{#if st.offerHighOnly}}is-on{{/if}}" data-tx-act="toggle-high" data-tooltip="Только грузы с повышенным спросом на этой площадке">★ Выгодные</button>
-        </div>
-        <div class="tx-src-list" data-tx-list="hold">
-          {{#each holdLots as |h|}}
-          <div class="tx-src-row tx-hold-row is-{{h.demand.status}} {{#unless h.canAdd}}is-dis{{/unless}}" data-search="{{h.searchText}}" data-tooltip="{{h.lc}} LC · {{h.qualityShort}} · R {{h.rarityText}} · {{h.demand.label}}">
-            <img src="{{h.img}}" alt="" loading="lazy" decoding="async"/><div class="tx-hold-info"><b>{{h.name}}</b><small>{{h.lc}} LC · R {{h.rarityText}} · {{h.avail}}/{{h.totalQty}}{{#if h.shipSupply}} · припасы{{/if}}</small></div>
-            {{#if h.showDemand}}<span class="tx-dem is-{{h.demand.status}}">{{h.demand.label}}</span>{{/if}}<b class="tx-hold-val">{{h.effUnitFmt}}</b>
-            {{#if h.canAddAll}}<button type="button" class="cg-raw tx-all-btn" data-add-hold-all="{{h.id}}" data-tooltip="Положить все {{h.avail}} ед.">Все</button>{{/if}}
-            <button type="button" class="cg-raw tx-add-btn" data-add-hold="{{h.id}}" {{#unless h.canAdd}}disabled{{/unless}} data-tooltip="Положить 1 ед.">+</button>
-          </div>
-          {{else}}<div class="tx-empty">{{#if st.offerHighOnly}}Нет грузов с повышенным спросом — отключите фильтр «Выгодные».{{else}}Трюм пуст.{{/if}}</div>{{/each}}
-          <div class="tx-empty tx-filter-empty" hidden>Ничего не найдено.</div>
-        </div>
-        {{else if (eq st.offerSrc "inv")}}
-        <div class="tx-src-tools"><label class="tx-search"><i class="fa-solid fa-magnifying-glass"></i><input type="text" data-tx-filter="inv" value="{{st.offerInvQuery}}" placeholder="Поиск по инвентарю {{negName}}…"/></label><select class="tx-sort-sel" data-tx-field="offerInvSort" data-tooltip="Сортировка инвентаря">{{#each offerInvSortOpts as |o|}}<option value="{{o.key}}" {{#if o.selected}}selected{{/if}}>{{o.label}}</option>{{/each}}</select></div>
-        <div class="tx-src-list" data-tx-list="inv">
-          {{#each invLots as |it|}}
-          <div class="tx-src-row tx-hold-row is-{{it.demand.status}} {{#unless it.canAdd}}is-dis{{/unless}}" data-search="{{it.searchText}}" data-tooltip="{{it.qualityShort}} · R {{it.rarityText}}{{#if it.pricingNote}} · {{it.pricingNote}}{{/if}} · {{it.demand.label}}">
-            <img src="{{it.img}}" alt="" loading="lazy" decoding="async"/><div class="tx-hold-info"><b>{{it.name}}</b><small>R {{it.rarityText}} · {{it.qualityShort}}{{#if it.chips}} · {{it.chips}}{{/if}} · {{it.avail}}/{{it.totalQty}}</small></div>
-            {{#if it.showDemand}}<span class="tx-dem is-{{it.demand.status}}">{{it.demand.label}}</span>{{/if}}<b class="tx-hold-val">{{it.effUnitFmt}}</b>
-            {{#if it.canAddAll}}<button type="button" class="cg-raw tx-all-btn" data-add-inv-all="{{it.id}}" data-tooltip="Положить все {{it.avail}} шт.">Все</button>{{/if}}
-            <button type="button" class="cg-raw tx-add-btn" data-add-inv="{{it.id}}" {{#unless it.canAdd}}disabled{{/unless}} data-tooltip="Положить 1 шт.">+</button>
-          </div>
-          {{else}}<div class="tx-empty">У «{{negName}}» нет предметов инвентаря для обмена.</div>{{/each}}
-          <div class="tx-empty tx-filter-empty" hidden>Ничего не найдено.</div>
-        </div>
-        {{else}}
-        <div class="tx-src-list tx-custom-pane">
-          <div class="tx-sub-lbl">Услуги, клятвы и обязательства</div>
-          {{#each servicesOffer as |s|}}<div class="tx-hold-row"><div class="tx-hold-info"><b>{{s.label}}</b><small>{{s.note}}</small></div><b class="tx-hold-val">{{s.valueFmt}}</b><button type="button" class="cg-raw tx-add-btn" data-add-offer-service="{{s.key}}" data-tooltip="Добавить в предложение">+</button></div>{{/each}}
-          <div class="tx-sub-lbl">Свой предмет / трофей вручную</div>
-          <div class="tx-quick-add">
-            <input type="text" class="tx-grow" data-tx-input="offerCustomName" value="{{st.offerCustomName}}" placeholder="Название…"/>
-            <select data-tx-field="offerCustomRarity">{{#each rarities as |r|}}<option value="{{r.r}}" {{#if r.selectedOffer}}selected{{/if}}>R {{r.r}}</option>{{/each}}</select>
-            <select data-tx-field="offerCustomQuality">{{#each qualities as |q|}}<option value="{{q.key}}" {{#if q.selectedOffer}}selected{{/if}}>{{q.short}}</option>{{/each}}</select>
-            <input type="number" class="tx-num" data-tx-field="offerCustomQty" value="{{st.offerCustomQty}}" min="1" max="50"/>
-            <button type="button" class="cg-raw tx-btn-add is-offer" data-tx-add-offer-custom="1">+ В чашу</button>
-          </div>
-        </div>
-        {{/if}}
-      </section>
-
-      {{!-- ── Чаша 2: ПОЛУЧАЕМ ── --}}
-      <section class="tx-pan is-want">
-        <header class="tx-pan-h is-want">
-          <div class="tx-pan-title"><span class="tx-step is-want">2</span><b>Получаем</b><small>+{{deal.effectiveSpreadPct}}%</small></div>
-          <div class="tx-pan-h-r">
-            <button type="button" class="cg-raw tx-mini-act" data-tx-lib="{{st.wantCatKey}}" data-tooltip="Открыть расширенную библиотеку Арсенала с полными досье"><i class="fa-solid fa-up-right-from-square"></i> Арсенал</button>
-            {{#if deal.wantItems.length}}<button type="button" class="cg-raw tx-lot-x" data-tx-clear-side="want" data-tooltip="Очистить чашу «Получаем»">✕</button>{{/if}}
-            <div class="tx-sum is-want">{{deal.wantEffectiveFmt}} <small>ОЦ</small></div>
-          </div>
-        </header>
-        <div class="tx-lot-list">
-          {{#each deal.wantItems as |w|}}
-          <div class="tx-lot is-{{w.demand.status}}" data-tooltip="{{w.pricingNote}}">
-            <div class="tx-lot-main"><b>{{w.name}}</b><small>{{w.demand.label}}</small></div>
-            {{#if w.canQual}}<select class="tx-lot-qsel" data-lot-qual="1" data-lot-side="want" data-lot-id="{{w.id}}" data-tooltip="Качество лота">{{#each w.qualOpts as |q|}}<option value="{{q.key}}" {{#if q.selected}}selected{{/if}}>{{q.short}}</option>{{/each}}</select>{{/if}}
-            <div class="tx-lot-qty"><button type="button" class="cg-raw tx-qbtn" data-lot-side="want" data-lot-id="{{w.id}}" data-lot-step="-1">−</button><span>×{{w.qty}}</span><button type="button" class="cg-raw tx-qbtn" data-lot-side="want" data-lot-id="{{w.id}}" data-lot-step="1">+</button></div>
-            <button type="button" class="cg-raw tx-lot-val {{#if w.isCustomPrice}}is-custom{{/if}}" data-lot-price="1" data-lot-side="want" data-lot-id="{{w.id}}" data-tooltip="Клик — договорная цена (ОЦ/шт.)">{{w.effectiveValueFmt}}{{#if w.isCustomPrice}}*{{/if}}</button>
-            <button type="button" class="cg-raw tx-lot-x" data-lot-side="want" data-lot-id="{{w.id}}" data-lot-del="1" title="Убрать">✕</button>
-          </div>
-          {{else}}<div class="tx-empty">Выберите товары из Арсенала, грузы или услуги ниже.</div>{{/each}}
-        </div>
-        <div class="tx-src-tabs">
-          <button type="button" class="cg-raw tx-stab {{#if (eq st.wantSrc 'arsenal')}}is-on{{/if}}" data-want-src="arsenal">Арсенал</button>
-          <button type="button" class="cg-raw tx-stab {{#if (eq st.wantSrc 'cargo')}}is-on{{/if}}" data-want-src="cargo">Грузы / Рабы</button>
-          <button type="button" class="cg-raw tx-stab {{#if (eq st.wantSrc 'service')}}is-on{{/if}}" data-want-src="service">Услуги / Вручную</button>
-        </div>
-        {{#if (eq st.wantSrc "arsenal")}}
-        <div class="tx-cat-strip">{{#each arsenalCats as |c|}}<button type="button" class="cg-raw tx-cat-btn {{#if c.active}}is-on{{/if}}" data-want-cat="{{c.key}}" data-tooltip="{{c.short}}"><i class="wh-gi {{c.gi}} tx-cat-gi" aria-hidden="true"></i><span>{{c.short}}</span></button>{{/each}}</div>
-        <div class="tx-src-tools">
-          <label class="tx-search"><i class="fa-solid fa-magnifying-glass"></i><input type="text" data-tx-filter="arsenal" value="{{st.wantCatQuery}}" placeholder="Поиск по категории…"/></label>
-          {{#if isShipCat}}<select class="tx-sort-sel tx-ship-sub" data-tx-field="wantShipSub" data-tooltip="Раздел корабельных узлов">{{#each shipSubOpts as |o|}}<option value="{{o.key}}" {{#if o.selected}}selected{{/if}}>{{o.label}}</option>{{/each}}</select>{{/if}}
-          <select class="tx-sort-sel" data-tx-field="wantCatSort" data-tooltip="Сортировка каталога">{{#each wantCatSortOpts as |o|}}<option value="{{o.key}}" {{#if o.selected}}selected{{/if}}>{{o.label}}</option>{{/each}}</select>
-          <select class="tx-cat-qsel" data-tx-field="wantCatQuality" data-tooltip="Качество при добавлении">{{#each qualities as |q|}}<option value="{{q.key}}" {{#if q.selectedCat}}selected{{/if}}>{{q.short}}</option>{{/each}}</select>
-          <label class="tx-chk" data-tooltip="Скрыть предметы выше лимита редкости площадки (R +{{effectiveMaxRarity}}){{#if arsenalHiddenCap}} — скрыто: {{arsenalHiddenCap}}{{/if}}"><input type="checkbox" data-tx-field="wantRespectCap" {{#if st.wantRespectCap}}checked{{/if}}/> ≤R+{{effectiveMaxRarity}}</label>
-        </div>
-        <div class="tx-src-list" data-tx-list="arsenal">
-          {{#each arsenalItems as |a|}}
-          <div class="tx-src-row tx-hold-row {{#unless a.canAdd}}is-dis{{/unless}} {{#if a.overCap}}is-overcap{{/if}}" data-search="{{a.searchText}}" data-tooltip="R {{a.rarityText}}{{#if a.pricingNote}} · {{a.pricingNote}}{{/if}} · {{a.demand.label}}{{#if a.chips}} · {{a.chips}}{{/if}}">
-            <img src="{{a.img}}" alt="" loading="lazy" decoding="async"/><div class="tx-hold-info"><b>{{a.name}}</b><small>R {{a.rarityText}}{{#if a.chips}} · {{a.chips}}{{/if}}</small></div>
-            {{#if a.showDemand}}<span class="tx-dem is-{{a.demand.status}}">{{a.demand.label}}</span>{{/if}}<b class="tx-hold-val is-want">{{a.buyUnitFmt}}</b>
-            <button type="button" class="cg-raw tx-add-btn is-want" data-add-arsenal="{{a.uuid}}" {{#unless a.canAdd}}disabled{{/unless}} data-tooltip="Добавить 1 шт. в запрос">+</button>
-          </div>
-          {{else}}<div class="tx-empty">Нет доступных позиций{{#if arsenalHiddenCap}} (скрыто по лимиту редкости: {{arsenalHiddenCap}}){{/if}}.</div>{{/each}}
-          <div class="tx-empty tx-filter-empty" hidden>Ничего не найдено.</div>
-        </div>
-        {{else if (eq st.wantSrc "cargo")}}
-        <div class="tx-src-tools"><label class="tx-search"><i class="fa-solid fa-magnifying-glass"></i><input type="text" data-tx-filter="cargo" value="{{st.wantCargoQuery}}" placeholder="Поиск грузов, рабов, припасов…"/></label><select class="tx-sort-sel" data-tx-field="wantCargoSort" data-tooltip="Сортировка грузов">{{#each wantCargoSortOpts as |o|}}<option value="{{o.key}}" {{#if o.selected}}selected{{/if}}>{{o.label}}</option>{{/each}}</select></div>
-        <div class="tx-src-list" data-tx-list="cargo">
-          {{#each cargoBuyLots as |c|}}
-          <div class="tx-src-row tx-hold-row {{#unless c.canAdd}}is-dis{{/unless}}" data-search="{{c.searchText}}" data-tooltip="{{c.lc}} LC · R {{c.rarityText}} · {{c.demand.label}}">
-            <img src="{{c.img}}" alt="" loading="lazy" decoding="async"/><div class="tx-hold-info"><b>{{c.name}}</b><small>{{c.lc}} LC · R {{c.rarityText}}</small></div>
-            {{#if c.showDemand}}<span class="tx-dem is-{{c.demand.status}}">{{c.demand.label}}</span>{{/if}}<b class="tx-hold-val is-want">{{c.buyUnitFmt}}</b>
-            <button type="button" class="cg-raw tx-add-btn is-want" data-add-want-cargo="{{c.idx}}" {{#unless c.canAdd}}disabled{{/unless}} data-tooltip="Добавить в запрос">+</button>
-          </div>
-          {{/each}}
-          <div class="tx-empty tx-filter-empty" hidden>Ничего не найдено.</div>
-        </div>
-        {{else}}
-        <div class="tx-src-list tx-custom-pane">
-          <div class="tx-sub-lbl">Ремонт, припасы, экипаж и услуги</div>
-          {{#each servicesAll as |s|}}<div class="tx-hold-row"><div class="tx-hold-info"><b>{{s.label}}</b><small>{{s.note}}</small></div><b class="tx-hold-val is-want">{{s.buyValueFmt}}</b><button type="button" class="cg-raw tx-add-btn is-want" data-add-want-service="{{s.key}}" data-tooltip="Добавить в запрос">+</button></div>{{/each}}
-          <div class="tx-sub-lbl">Произвольный предмет / партия вручную</div>
-          <div class="tx-want-builder">
-            <div class="tx-wb-row">
-              <input type="text" class="tx-grow" data-tx-input="wantName" value="{{st.wantName}}" placeholder="Название…"/>
-              <select data-tx-field="wantRarity">{{#each rarities as |r|}}<option value="{{r.r}}" {{#if r.selectedWant}}selected{{/if}}>{{r.label}}</option>{{/each}}</select>
+          <details class="tx-opts-fold" data-tx-fold="opts" {{#if st.optsFoldOpen}}open{{/if}}>
+            <summary><span class="tx-juris-pill is-{{deal.reqAccess.status}}">{{deal.reqAccess.label}}</span><span class="tx-opts-brief">{{activeRelationLabel}} · Маржа <b>+{{deal.effectiveSpreadPct}}%</b> · Брокер <b>{{brokerTarget}}</b> · До <b>R +{{effectiveMaxRarity}}</b></span><span class="tx-more-cue">Параметры <i class="fa-solid fa-chevron-down"></i></span></summary>
+            <div class="tx-opts-body">
+              <div class="tx-ctl"><span class="tx-lbl">Отношение контрагента</span><select data-tx-field="relation" {{#unless canEditDeal}}disabled{{/unless}}>{{#each relations as |r|}}<option value="{{r.val}}" {{#if r.selected}}selected{{/if}}>{{r.label}}</option>{{/each}}</select></div>
+              <div class="tx-opts-note"><b>{{deal.market.jurisdiction}}:</b> {{deal.reqAccess.note}}</div>
             </div>
-            <div class="tx-wb-row">
-              <select data-tx-field="wantQuality">{{#each qualities as |q|}}<option value="{{q.key}}" {{#if q.selectedWant}}selected{{/if}}>{{q.short}}</option>{{/each}}</select>
-              <select data-tx-field="wantScale">{{#each scales as |s|}}<option value="{{s.key}}" {{#if s.selectedWant}}selected{{/if}}>{{s.label}}</option>{{/each}}</select>
-              <input type="number" class="tx-num" data-tx-field="wantQty" value="{{st.wantQty}}" min="1" max="50"/>
-              <button type="button" class="cg-raw tx-btn-add is-want" data-tx-add-want-custom="1">+ В запрос</button>
+          </details>
+        </section>
+
+        <div class="tx-pans">
+          {{!-- ── Чаша 1: ОТДАЁМ ── --}}
+          <section class="tx-pan is-offer">
+            <header class="tx-pan-h is-offer">
+              <div class="tx-pan-title"><span class="tx-step is-offer">1</span><b>Отдаём</b><small>{{shipName}}</small></div>
+              <div class="tx-pan-h-r">
+                {{#if canAutoBalance}}<button type="button" class="cg-raw tx-mini-act is-auto" data-tx-act="autobalance" {{#unless canEditDeal}}disabled{{/unless}} data-tooltip="Подобрать выгодный груз из трюма под недостающую сумму ОЦ"><i class="fa-solid fa-scale-balanced"></i> Автоподбор</button>{{/if}}
+                {{#if deal.offerItems.length}}{{#if canEditDeal}}<button type="button" class="cg-raw tx-lot-x" data-tx-clear-side="offer" data-tooltip="Очистить чашу «Отдаём»">✕</button>{{/if}}{{/if}}
+                <div class="tx-sum is-offer">{{deal.offerEffectiveFmt}} <small>ОЦ</small></div>
+              </div>
+            </header>
+            <div class="tx-lot-list">
+              {{#each deal.offerItems as |o|}}
+              <div class="tx-lot is-{{o.demand.status}}" data-tooltip="{{o.pricingNote}}">
+                <div class="tx-lot-main"><b>{{o.name}}</b><small>{{o.demand.label}}</small>{{#if o.showChoiceBtn}}<button type="button" class="cg-raw tx-qchoice-btn {{#if o.choicePending}}is-pending{{/if}}" data-lot-qchoice="1" data-lot-side="offer" data-lot-id="{{o.id}}" {{#unless @root.canEditDeal}}disabled{{/unless}} data-tooltip="{{o.choiceTip}}"><i class="fa-solid {{#if o.choicePending}}fa-code-branch{{else}}fa-check{{/if}}"></i> {{o.choiceBtnLabel}}</button>{{/if}}</div>
+                {{#if o.canQual}}<select class="tx-lot-qsel" data-lot-qual="1" data-lot-side="offer" data-lot-id="{{o.id}}" {{#unless @root.canEditDeal}}disabled{{/unless}} data-tooltip="Качество лота">{{#each o.qualOpts as |q|}}<option value="{{q.key}}" {{#if q.selected}}selected{{/if}}>{{q.short}}</option>{{/each}}</select>{{/if}}
+                <div class="tx-lot-qty">{{#if @root.canEditDeal}}<button type="button" class="cg-raw tx-qbtn" data-lot-side="offer" data-lot-id="{{o.id}}" data-lot-step="-1">−</button>{{/if}}<span>×{{o.qty}}</span>{{#if @root.canEditDeal}}<button type="button" class="cg-raw tx-qbtn" data-lot-side="offer" data-lot-id="{{o.id}}" data-lot-step="1">+</button>{{/if}}</div>
+                <button type="button" class="cg-raw tx-lot-val {{#if o.isCustomPrice}}is-custom{{/if}}" data-lot-price="1" data-lot-side="offer" data-lot-id="{{o.id}}" {{#unless @root.canEditDeal}}disabled{{/unless}} data-tooltip="Клик — задать кастомные ОЦ/ед.">{{o.effectiveValueFmt}}{{#if o.isCustomPrice}}*{{/if}}</button>
+                {{#if @root.canEditDeal}}<button type="button" class="cg-raw tx-lot-x" data-lot-side="offer" data-lot-id="{{o.id}}" data-lot-del="1" title="Убрать">✕</button>{{/if}}
+              </div>
+              {{else}}<div class="tx-empty">Добавьте груз из трюма, личный инвентарь, контракт или услугу ниже.</div>{{/each}}
+            </div>
+            <div class="tx-src-tabs">
+              <button type="button" class="cg-raw tx-stab {{#if (eq st.offerSrc 'hold')}}is-on{{/if}}" data-offer-src="hold">Трюм <b>{{holdCount}}</b></button>
+              <button type="button" class="cg-raw tx-stab {{#if (eq st.offerSrc 'inv')}}is-on{{/if}}" data-offer-src="inv">Инвент. <b>{{invCount}}</b></button>
+              <button type="button" class="cg-raw tx-stab {{#if (eq st.offerSrc 'wallet')}}is-on{{/if}}" data-offer-src="wallet">Кошелёк</button>
+              <button type="button" class="cg-raw tx-stab {{#if (eq st.offerSrc 'custom')}}is-on{{/if}}" data-offer-src="custom">Услуги</button>
+              <button type="button" class="cg-raw tx-ico-btn" data-tx-offer-lib="weapons" {{#unless canEditDeal}}disabled{{/unless}} data-tooltip="Открыть полный Арсенал → Отдаём"><i class="fa-solid fa-book-open" data-no-gi="1"></i></button>
+            </div>
+            {{#if (eq st.offerSrc "hold")}}
+            <div class="tx-src-tools">
+              <search class="tx-search"><i class="fa-solid fa-magnifying-glass"></i><input type="text" data-tx-filter="hold" value="{{st.offerHoldQuery}}" placeholder="Поиск по трюму…"/></search>
+              <select class="tx-sort-sel" data-tx-field="offerHoldSort" data-tooltip="Сортировка трюма">{{#each offerHoldSortOpts as |o|}}<option value="{{o.key}}" {{#if o.selected}}selected{{/if}}>{{o.label}}</option>{{/each}}</select>
+              <button type="button" class="cg-raw tx-flt-pill {{#if st.offerHighOnly}}is-on{{/if}}" data-tx-act="toggle-high" data-tooltip="Только грузы с повышенным спросом">★ Выгодные</button>
+            </div>
+            <div class="tx-src-list" data-tx-list="hold">
+              {{#each holdLots as |h|}}
+              <div class="tx-src-row tx-hold-row is-{{h.demand.status}} {{#unless h.canAdd}}is-dis{{/unless}}" data-search="{{h.searchText}}" data-tooltip="{{h.lc}} LC · {{h.qualityShort}} · R {{h.rarityText}} · {{h.demand.label}}">
+                <img src="{{h.img}}" alt="" loading="lazy" decoding="async"/><div class="tx-hold-info"><b>{{h.name}}</b><small>{{h.lc}} LC · R {{h.rarityText}} · {{h.avail}}/{{h.totalQty}}{{#if h.shipSupply}} · припасы{{/if}}</small></div>
+                {{#if h.showDemand}}<span class="tx-dem is-{{h.demand.status}}">{{h.demand.label}}</span>{{/if}}<b class="tx-hold-val">{{h.effUnitFmt}}</b>
+                {{#if h.canAddAll}}<button type="button" class="cg-raw tx-all-btn" data-add-hold-all="{{h.id}}" {{#unless @root.canEditDeal}}disabled{{/unless}} data-tooltip="Положить все {{h.avail}} ед.">Все</button>{{/if}}
+                <button type="button" class="cg-raw tx-add-btn" data-add-hold="{{h.id}}" {{#unless h.canAdd}}disabled{{/unless}} {{#unless @root.canEditDeal}}disabled{{/unless}} data-tooltip="Положить 1 ед.">+</button>
+              </div>
+              {{else}}<div class="tx-empty">{{#if st.offerHighOnly}}Нет грузов с повышенным спросом — отключите «Выгодные».{{else}}Трюм пуст.{{/if}}</div>{{/each}}
+              <div class="tx-empty tx-filter-empty" hidden>Ничего не найдено.</div>
+            </div>
+            {{else if (eq st.offerSrc "inv")}}
+            <div class="tx-src-tools"><search class="tx-search"><i class="fa-solid fa-magnifying-glass"></i><input type="text" data-tx-filter="inv" value="{{st.offerInvQuery}}" placeholder="Поиск по инвентарю {{negName}}…"/></search><select class="tx-sort-sel" data-tx-field="offerInvSort" data-tooltip="Сортировка инвентаря">{{#each offerInvSortOpts as |o|}}<option value="{{o.key}}" {{#if o.selected}}selected{{/if}}>{{o.label}}</option>{{/each}}</select></div>
+            <div class="tx-src-list" data-tx-list="inv">
+              {{#each invLots as |it|}}
+              <div class="tx-src-row tx-hold-row is-{{it.demand.status}} {{#unless it.canAdd}}is-dis{{/unless}}" data-search="{{it.searchText}}" data-tooltip="{{it.qualityShort}} · R {{it.rarityText}}{{#if it.pricingNote}} · {{it.pricingNote}}{{/if}} · {{it.demand.label}}">
+                <img src="{{it.img}}" alt="" loading="lazy" decoding="async"/><div class="tx-hold-info"><b>{{it.name}}</b><small>R {{it.rarityText}} · {{it.qualityShort}}{{#if it.chips}} · {{it.chips}}{{/if}} · {{it.avail}}/{{it.totalQty}}</small></div>
+                {{#if it.showDemand}}<span class="tx-dem is-{{it.demand.status}}">{{it.demand.label}}</span>{{/if}}<b class="tx-hold-val">{{it.effUnitFmt}}</b>
+                {{#if it.canAddAll}}<button type="button" class="cg-raw tx-all-btn" data-add-inv-all="{{it.id}}" {{#unless @root.canEditDeal}}disabled{{/unless}} data-tooltip="Положить все {{it.avail}} шт.">Все</button>{{/if}}
+                <button type="button" class="cg-raw tx-add-btn" data-add-inv="{{it.id}}" {{#unless it.canAdd}}disabled{{/unless}} {{#unless @root.canEditDeal}}disabled{{/unless}} data-tooltip="Положить 1 шт.">+</button>
+              </div>
+              {{else}}<div class="tx-empty">У «{{negName}}» нет предметов инвентаря для обмена.</div>{{/each}}
+              <div class="tx-empty tx-filter-empty" hidden>Ничего не найдено.</div>
+            </div>
+            {{else if (eq st.offerSrc "wallet")}}
+            {{> "systems/warhammer-dbc/templates/apps/trade/pan-offer-wallet.hbs"}}
+            {{else}}
+            <div class="tx-src-list tx-custom-pane">
+              {{#if contractOffers.length}}
+              <div class="tx-sub-lbl">Действующие контракты в зачёт</div>
+              {{#each contractOffers as |c|}}<div class="tx-hold-row"><div class="tx-hold-info"><b>{{c.title}}</b><small>{{c.counterparty}} · работа / залог</small></div><b class="tx-hold-val">{{c.workTotalFmt}}</b><button type="button" class="cg-raw tx-add-btn" data-add-offer-contract="{{c.id}}" {{#unless @root.canEditDeal}}disabled{{/unless}} data-tooltip="Зачесть контракт в чашу «Отдаём»">+</button></div>{{/each}}
+              {{/if}}
+              <div class="tx-sub-lbl">Услуги, клятвы и обязательства</div>
+              {{#each servicesOffer as |s|}}<div class="tx-hold-row"><div class="tx-hold-info"><b>{{s.label}}</b><small>{{s.note}}</small></div><b class="tx-hold-val">{{s.valueFmt}}</b><button type="button" class="cg-raw tx-add-btn" data-add-offer-service="{{s.key}}" {{#unless @root.canEditDeal}}disabled{{/unless}} data-tooltip="Добавить в предложение">+</button></div>{{/each}}
+              <div class="tx-sub-lbl">Свой предмет / услуга (с кастомными ОЦ)</div>
+              <div class="tx-quick-add">
+                <input type="text" class="tx-grow" data-tx-input="offerCustomName" value="{{st.offerCustomName}}" placeholder="Название…"/>
+                <select data-tx-field="offerCustomRarity">{{#each rarities as |r|}}<option value="{{r.r}}" {{#if r.selectedOffer}}selected{{/if}}>R {{r.r}}</option>{{/each}}</select>
+                <select data-tx-field="offerCustomQuality">{{#each qualities as |q|}}<option value="{{q.key}}" {{#if q.selectedOffer}}selected{{/if}}>{{q.short}}</option>{{/each}}</select>
+                <input type="number" inputmode="numeric" class="tx-num tx-oc-inp" data-tx-field="offerCustomOc" value="{{st.offerCustomOc}}" placeholder="ОЦ авто" min="1" max="5000000" data-tooltip="Кастомные ОЦ за 1 ед. (пусто = авто по R)"/>
+                <input type="number" inputmode="numeric" class="tx-num" data-tx-field="offerCustomQty" value="{{st.offerCustomQty}}" min="1" max="99"/>
+                <button type="button" class="cg-raw tx-btn-add is-offer" data-tx-add-offer-custom="1" {{#unless canEditDeal}}disabled{{/unless}}>+ В чашу</button>
+              </div>
+            </div>
+            {{/if}}
+          </section>
+
+          {{!-- ── Чаша 2: ПОЛУЧАЕМ ── --}}
+          <section class="tx-pan is-want">
+            <header class="tx-pan-h is-want">
+              <div class="tx-pan-title"><span class="tx-step is-want">2</span><b>Получаем</b><small>+{{deal.effectiveSpreadPct}}%</small></div>
+              <div class="tx-pan-h-r">
+                <button type="button" class="cg-raw tx-mini-act" data-tx-lib="{{st.wantCatKey}}" {{#unless canEditDeal}}disabled{{/unless}} data-tooltip="Открыть расширенную библиотеку Арсенала"><i class="fa-solid fa-up-right-from-square"></i> Арсенал</button>
+                {{#if deal.wantItems.length}}{{#if canEditDeal}}<button type="button" class="cg-raw tx-lot-x" data-tx-clear-side="want" data-tooltip="Очистить чашу «Получаем»">✕</button>{{/if}}{{/if}}
+                <div class="tx-sum is-want">{{deal.wantEffectiveFmt}} <small>ОЦ</small></div>
+              </div>
+            </header>
+            <div class="tx-lot-list">
+              {{#each deal.wantItems as |w|}}
+              <div class="tx-lot is-{{w.demand.status}}" data-tooltip="{{w.pricingNote}}">
+                <div class="tx-lot-main"><b>{{w.name}}</b><small>{{w.demand.label}}</small>{{#if w.showChoiceBtn}}<button type="button" class="cg-raw tx-qchoice-btn {{#if w.choicePending}}is-pending{{/if}}" data-lot-qchoice="1" data-lot-side="want" data-lot-id="{{w.id}}" {{#unless @root.canEditDeal}}disabled{{/unless}} data-tooltip="{{w.choiceTip}}"><i class="fa-solid {{#if w.choicePending}}fa-code-branch{{else}}fa-check{{/if}}"></i> {{w.choiceBtnLabel}}</button>{{/if}}</div>
+                {{#if w.canQual}}<select class="tx-lot-qsel" data-lot-qual="1" data-lot-side="want" data-lot-id="{{w.id}}" {{#unless @root.canEditDeal}}disabled{{/unless}} data-tooltip="Качество лота">{{#each w.qualOpts as |q|}}<option value="{{q.key}}" {{#if q.selected}}selected{{/if}}>{{q.short}}</option>{{/each}}</select>{{/if}}
+                <div class="tx-lot-qty">{{#if @root.canEditDeal}}<button type="button" class="cg-raw tx-qbtn" data-lot-side="want" data-lot-id="{{w.id}}" data-lot-step="-1">−</button>{{/if}}<span>×{{w.qty}}</span>{{#if @root.canEditDeal}}<button type="button" class="cg-raw tx-qbtn" data-lot-side="want" data-lot-id="{{w.id}}" data-lot-step="1">+</button>{{/if}}</div>
+                <button type="button" class="cg-raw tx-lot-val {{#if w.isCustomPrice}}is-custom{{/if}}" data-lot-price="1" data-lot-side="want" data-lot-id="{{w.id}}" {{#unless @root.canEditDeal}}disabled{{/unless}} data-tooltip="Клик — задать кастомные ОЦ/ед.">{{w.effectiveValueFmt}}{{#if w.isCustomPrice}}*{{/if}}</button>
+                {{#if @root.canEditDeal}}<button type="button" class="cg-raw tx-lot-x" data-lot-side="want" data-lot-id="{{w.id}}" data-lot-del="1" title="Убрать">✕</button>{{/if}}
+              </div>
+              {{else}}<div class="tx-empty">Выберите товары из Арсенала, грузы или услуги ниже.</div>{{/each}}
+            </div>
+            <div class="tx-src-tabs">
+              <button type="button" class="cg-raw tx-stab {{#if (eq st.wantSrc 'arsenal')}}is-on{{/if}}" data-want-src="arsenal">Арсенал</button>
+              <button type="button" class="cg-raw tx-stab {{#if (eq st.wantSrc 'cargo')}}is-on{{/if}}" data-want-src="cargo">Грузы / Рабы</button>
+              <button type="button" class="cg-raw tx-stab {{#if (eq st.wantSrc 'currency')}}is-on{{/if}}" data-want-src="currency">Валюта / Быт</button>
+              <button type="button" class="cg-raw tx-stab {{#if (eq st.wantSrc 'service')}}is-on{{/if}}" data-want-src="service">Услуги</button>
+            </div>
+            {{#if (eq st.wantSrc "arsenal")}}
+            <div class="tx-cat-strip">{{#each arsenalCats as |c|}}<button type="button" class="cg-raw tx-cat-btn {{#if c.active}}is-on{{/if}}" data-want-cat="{{c.key}}" data-tooltip="{{c.short}}"><img src="{{c.img}}" alt="" loading="lazy" decoding="async"/><span>{{c.short}}</span></button>{{/each}}</div>
+            <div class="tx-src-tools">
+              <search class="tx-search"><i class="fa-solid fa-magnifying-glass"></i><input type="text" data-tx-filter="arsenal" value="{{st.wantCatQuery}}" placeholder="Поиск по категории…"/></search>
+              {{#if isShipCat}}<select class="tx-sort-sel tx-ship-sub" data-tx-field="wantShipSub" data-tooltip="Раздел корабельных узлов">{{#each shipSubOpts as |o|}}<option value="{{o.key}}" {{#if o.selected}}selected{{/if}}>{{o.label}}</option>{{/each}}</select>{{/if}}
+              <select class="tx-sort-sel" data-tx-field="wantCatSort" data-tooltip="Сортировка каталога">{{#each wantCatSortOpts as |o|}}<option value="{{o.key}}" {{#if o.selected}}selected{{/if}}>{{o.label}}</option>{{/each}}</select>
+              <select class="tx-cat-qsel" data-tx-field="wantCatQuality" data-tooltip="Качество при добавлении">{{#each qualities as |q|}}<option value="{{q.key}}" {{#if q.selectedCat}}selected{{/if}}>{{q.short}}</option>{{/each}}</select>
+              <label class="tx-chk" data-tooltip="Скрыть выше лимита R +{{effectiveMaxRarity}}{{#if arsenalHiddenCap}} (скрыто: {{arsenalHiddenCap}}){{/if}}"><input type="checkbox" data-tx-field="wantRespectCap" {{#if st.wantRespectCap}}checked{{/if}}/> ≤R+{{effectiveMaxRarity}}</label>
+            </div>
+            <div class="tx-src-list" data-tx-list="arsenal">
+              {{#each arsenalItems as |a|}}
+              <div class="tx-src-row tx-hold-row {{#unless a.canAdd}}is-dis{{/unless}} {{#if a.overCap}}is-overcap{{/if}}" data-search="{{a.searchText}}" data-tooltip="R {{a.rarityText}}{{#if a.pricingNote}} · {{a.pricingNote}}{{/if}} · {{a.demand.label}}{{#if a.chips}} · {{a.chips}}{{/if}}">
+                <img src="{{a.img}}" alt="" loading="lazy" decoding="async"/><div class="tx-hold-info"><b>{{a.name}}</b><small>R {{a.rarityText}}{{#if a.chips}} · {{a.chips}}{{/if}}</small></div>
+                {{#if a.showDemand}}<span class="tx-dem is-{{a.demand.status}}">{{a.demand.label}}</span>{{/if}}<b class="tx-hold-val is-want">{{a.buyUnitFmt}}</b>
+                {{#if a.canQuickBuy}}<button type="button" class="cg-raw tx-all-btn tx-qbuy-btn" data-quick-arsenal="{{a.uuid}}" data-tooltip="{{a.quickBuyTip}}">{{a.quickBuyShort}}</button>{{/if}}
+                <button type="button" class="cg-raw tx-add-btn is-want" data-add-arsenal="{{a.uuid}}" {{#unless a.canAdd}}disabled{{/unless}} {{#unless @root.canEditDeal}}disabled{{/unless}} data-tooltip="Добавить 1 шт. в запрос">+</button>
+              </div>
+              {{else}}<div class="tx-empty">Нет доступных позиций{{#if arsenalHiddenCap}} (скрыто по лимиту редкости: {{arsenalHiddenCap}}){{/if}}.</div>{{/each}}
+              <div class="tx-empty tx-filter-empty" hidden>Ничего не найдено.</div>
+            </div>
+            {{else if (eq st.wantSrc "cargo")}}
+            <div class="tx-src-tools"><search class="tx-search"><i class="fa-solid fa-magnifying-glass"></i><input type="text" data-tx-filter="cargo" value="{{st.wantCargoQuery}}" placeholder="Поиск грузов, рабов, припасов…"/></search><select class="tx-sort-sel" data-tx-field="wantCargoSort" data-tooltip="Сортировка грузов">{{#each wantCargoSortOpts as |o|}}<option value="{{o.key}}" {{#if o.selected}}selected{{/if}}>{{o.label}}</option>{{/each}}</select></div>
+            <div class="tx-src-list" data-tx-list="cargo">
+              {{#each cargoBuyLots as |c|}}
+              <div class="tx-src-row tx-hold-row {{#unless c.canAdd}}is-dis{{/unless}}" data-search="{{c.searchText}}" data-tooltip="{{c.lc}} LC · R {{c.rarityText}} · {{c.demand.label}}">
+                <img src="{{c.img}}" alt="" loading="lazy" decoding="async"/><div class="tx-hold-info"><b>{{c.name}}</b><small>{{c.lc}} LC · R {{c.rarityText}}</small></div>
+                {{#if c.showDemand}}<span class="tx-dem is-{{c.demand.status}}">{{c.demand.label}}</span>{{/if}}<b class="tx-hold-val is-want">{{c.buyUnitFmt}}</b>
+                <button type="button" class="cg-raw tx-add-btn is-want" data-add-want-cargo="{{c.idx}}" {{#unless c.canAdd}}disabled{{/unless}} {{#unless @root.canEditDeal}}disabled{{/unless}} data-tooltip="Добавить в запрос">+</button>
+              </div>
+              {{/each}}
+              <div class="tx-empty tx-filter-empty" hidden>Ничего не найдено.</div>
+            </div>
+            {{else if (eq st.wantSrc "currency")}}
+            {{> "systems/warhammer-dbc/templates/apps/trade/pan-want-currency.hbs"}}
+            {{else}}
+            <div class="tx-src-list tx-custom-pane">
+              <div class="tx-sub-lbl">Ремонт, припасы, экипаж и услуги</div>
+              {{#each servicesAll as |s|}}<div class="tx-hold-row"><div class="tx-hold-info"><b>{{s.label}}</b><small>{{s.note}}</small></div><b class="tx-hold-val is-want">{{s.buyValueFmt}}</b><button type="button" class="cg-raw tx-add-btn is-want" data-add-want-service="{{s.key}}" {{#unless @root.canEditDeal}}disabled{{/unless}} data-tooltip="Добавить в запрос">+</button></div>{{/each}}
+              <div class="tx-sub-lbl">Произвольный предмет / партия (с кастомными ОЦ)</div>
+              <div class="tx-want-builder">
+                <div class="tx-wb-row">
+                  <input type="text" class="tx-grow" data-tx-input="wantName" value="{{st.wantName}}" placeholder="Название…"/>
+                  <select data-tx-field="wantRarity">{{#each rarities as |r|}}<option value="{{r.r}}" {{#if r.selectedWant}}selected{{/if}}>{{r.label}}</option>{{/each}}</select>
+                </div>
+                <div class="tx-wb-row">
+                  <select data-tx-field="wantQuality">{{#each qualities as |q|}}<option value="{{q.key}}" {{#if q.selectedWant}}selected{{/if}}>{{q.short}}</option>{{/each}}</select>
+                  <select data-tx-field="wantScale">{{#each scales as |s|}}<option value="{{s.key}}" {{#if s.selectedWant}}selected{{/if}}>{{s.label}}</option>{{/each}}</select>
+                  <input type="number" inputmode="numeric" class="tx-num tx-oc-inp" data-tx-field="wantCustomOc" value="{{st.wantCustomOc}}" placeholder="ОЦ авто" min="1" max="5000000" data-tooltip="Кастомные ОЦ за 1 ед. (пусто = авто по R)"/>
+                  <input type="number" inputmode="numeric" class="tx-num" data-tx-field="wantQty" value="{{st.wantQty}}" min="1" max="99"/>
+                  <button type="button" class="cg-raw tx-btn-add is-want" data-tx-add-want-custom="1" {{#unless canEditDeal}}disabled{{/unless}}>+ В запрос</button>
+                </div>
+              </div>
+            </div>
+            {{/if}}
+          </section>
+        </div>
+
+        {{!-- ── Шаг 3: Весы Сделки, Кастомные ОЦ-поправки и Действия ── --}}
+        <section class="tx-scales is-{{deal.balanceTone}}">
+          <div class="tx-scales-top">
+            <div class="tx-meter-wrap">
+              <div class="tx-meter-head">
+                <span class="tx-meter-pct">Покрытие <b>{{deal.coveragePct}}%</b> <em class="tx-bal-tag">{{deal.balanceLabel}}</em>{{#if hasBonusOc}}<em class="tx-bonus-pill">±ОЦ: {{dealBonusLabel}}</em>{{/if}}</span>
+                <span class="tx-meter-diff">{{#if deal.shortfall}}Не хватает <b>{{deal.shortfallFmt}} ОЦ</b>{{else if deal.surplus}}Запас <b>+{{deal.surplusFmt}} ОЦ</b>{{else}}Ровно{{/if}}</span>
+              </div>
+              <div class="tx-meter"><i style="width:{{meterPct}}%"></i><span class="tx-meter-mark" title="100%"></span></div>
+            </div>
+            <div class="tx-duel">
+              <div class="tx-duel-side"><span>{{deal.tactic.short}}</span><b>{{playerTarget}}</b></div>
+              <span class="tx-duel-vs">vs</span>
+              <div class="tx-duel-side is-broker"><span>Брокер</span><b>{{brokerTarget}}</b></div>
             </div>
           </div>
-        </div>
-        {{/if}}
-      </section>
-    </div>
-
-    {{!-- ── Шаг 3: Весы Сделки и Действия ── --}}
-    <section class="tx-scales is-{{deal.balanceTone}}">
-      <div class="tx-scales-top">
-        <div class="tx-meter-wrap">
-          <div class="tx-meter-head">
-            <span class="tx-meter-pct">Покрытие <b>{{deal.coveragePct}}%</b> <em class="tx-bal-tag">{{deal.balanceLabel}}</em></span>
-            <span class="tx-meter-diff">{{#if deal.shortfall}}Не хватает <b>{{deal.shortfallFmt}} ОЦ</b>{{else if deal.surplus}}Запас <b>+{{deal.surplusFmt}} ОЦ</b>{{else}}Ровно{{/if}}</span>
+          {{#if deal.warnings.length}}<div class="tx-warns">{{#each deal.warnings as |w|}}<div class="tx-warn is-{{w.tone}}"><i class="fa-solid fa-triangle-exclamation"></i> {{w.text}}</div>{{/each}}</div>{{/if}}
+          {{#if activeOutcome}}<div class="tx-outcome is-{{activeOutcome.verdict}}"><b>{{activeOutcome.verdictLabel}}</b> — {{activeOutcome.playerRoll}}/{{activeOutcome.playerTarget}} vs {{activeOutcome.brokerRoll}}/{{activeOutcome.brokerTarget}}. {{activeOutcome.note}}</div>{{/if}}
+          <details class="tx-mods-fold" data-tx-fold="mods" {{#if st.modsFoldOpen}}open{{/if}}>
+            <summary><span>Модификаторы торга и кастомные ОЦ {{#if st.burnInf}}· Inf {{st.burnInf}}{{/if}}{{#if st.extraMod}}· ГМ {{st.extraMod}}{{/if}}{{#if hasBonusOc}}· {{dealBonusLabel}}{{/if}}</span><i class="fa-solid fa-chevron-down"></i></summary>
+            <div class="tx-mods-row">
+              <div class="tx-chips">{{#each deal.breakdown as |b|}}<span class="tx-chip">{{b.label}}: <b>{{#if (gt b.val 0)}}+{{b.val}}{{else}}{{b.val}}{{/if}}</b></span>{{/each}}</div>
+              <div class="tx-inline-inputs">
+                <label data-tooltip="Добавить или вычесть кастомные ОЦ к чаше «Отдаём» (аванс, долг, услуга)"><span>Отдаём ±ОЦ</span><input type="number" inputmode="numeric" class="tx-num tx-oc-inp" data-tx-field="offerBonusOc" value="{{activeOfferBonusOc}}" min="-5000000" max="5000000" step="10" {{#unless canEditDeal}}disabled{{/unless}}/></label>
+                <label data-tooltip="Добавить или вычесть кастомные ОЦ к чаше «Получаем» (скидка, наценка)"><span>Получаем ±ОЦ</span><input type="number" inputmode="numeric" class="tx-num tx-oc-inp" data-tx-field="wantBonusOc" value="{{activeWantBonusOc}}" min="-5000000" max="5000000" step="10" {{#unless canEditDeal}}disabled{{/unless}}/></label>
+                <label><span>Гарантия Inf</span><input type="number" class="tx-num" data-tx-field="burnInf" value="{{st.burnInf}}" min="0" max="3" {{#unless canEditDeal}}disabled{{/unless}}/></label>
+                <label><span>Мод ГМ</span><input type="number" class="tx-num" data-tx-field="extraMod" value="{{st.extraMod}}" min="-60" max="60" step="5" {{#unless canEditDeal}}disabled{{/unless}}/></label>
+                <label><span>Мод Брокера</span><input type="number" class="tx-num" data-tx-field="brokerMod" value="{{st.brokerMod}}" min="-40" max="40" step="5" {{#unless canEditDeal}}disabled{{/unless}}/></label>
+              </div>
+            </div>
+          </details>
+          {{#if worldHistory.length}}
+          <details class="tx-mods-fold" data-tx-fold="hist" {{#if st.histFoldOpen}}open{{/if}}>
+            <summary><span>Общий журнал сделок и контрактов ({{worldHistory.length}})</span><i class="fa-solid fa-chevron-down"></i></summary>
+            <div class="tx-hist-list">{{#each worldHistory as |h|}}<div class="tx-hist-row"><b>{{h.time}}</b> <em>{{h.market}}</em> <span>{{h.summary}}</span> <strong>{{h.offerFmt}} ⇄ {{h.wantFmt}} ОЦ</strong></div>{{/each}}</div>
+          </details>
+          {{/if}}
+          <div class="tx-actions">
+            <button type="button" class="cg-raw tx-cta" data-tx-act="haggle"><i class="fa-solid fa-dice-d20"></i> Торг (1d100)</button>
+            <button type="button" class="cg-raw tx-btn-commit" data-tx-act="commit" {{#unless canCommit}}disabled{{/unless}}><i class="fa-solid fa-handshake"></i> Закрыть сделку</button>
+            {{#if canAutoBalance}}<button type="button" class="cg-raw tx-act is-auto" data-tx-act="autobalance" {{#unless canEditDeal}}disabled{{/unless}} data-tooltip="Автоподбор груза из трюма под {{deal.shortfallFmt}} ОЦ"><i class="fa-solid fa-scale-balanced"></i> Автоподбор</button>{{/if}}
+            {{#if canCashTopUp}}<button type="button" class="cg-raw tx-act is-auto" data-tx-act="autobalance-cash" {{#unless canEditDeal}}disabled{{/unless}} data-tooltip="Добить недостающие {{deal.shortfallFmt}} ОЦ валютой из кошелька / казны"><i class="fa-solid fa-coins"></i> Добить валютой</button>{{/if}}
+            <div class="tx-actions-sec">
+              <button type="button" class="cg-raw tx-act" data-tx-act="complication" data-tooltip="Бросить осложнение сделки (1d10)"><i class="fa-solid fa-bolt"></i> 1d10</button>
+              <button type="button" class="cg-raw tx-act is-quiet" data-tx-act="clear" {{#unless canEditDeal}}disabled{{/unless}} data-tooltip="Очистить обе чаши"><i class="fa-solid fa-broom"></i> Сброс</button>
+            </div>
           </div>
-          <div class="tx-meter"><i style="width:{{meterPct}}%"></i><span class="tx-meter-mark" title="100%"></span></div>
-        </div>
-        <div class="tx-duel">
-          <div class="tx-duel-side"><span>{{deal.tactic.short}}</span><b>{{playerTarget}}</b></div>
-          <span class="tx-duel-vs">vs</span>
-          <div class="tx-duel-side is-broker"><span>Брокер</span><b>{{brokerTarget}}</b></div>
-        </div>
+        </section>
       </div>
-      {{#if deal.warnings.length}}<div class="tx-warns">{{#each deal.warnings as |w|}}<div class="tx-warn is-{{w.tone}}"><i class="fa-solid fa-triangle-exclamation"></i> {{w.text}}</div>{{/each}}</div>{{/if}}
-      {{#if st.lastOutcome}}<div class="tx-outcome is-{{st.lastOutcome.verdict}}"><b>{{st.lastOutcome.verdictLabel}}</b> — {{st.lastOutcome.playerRoll}}/{{st.lastOutcome.playerTarget}} vs {{st.lastOutcome.brokerRoll}}/{{st.lastOutcome.brokerTarget}}. {{st.lastOutcome.note}}</div>{{/if}}
-      <details class="tx-mods-fold" data-tx-fold="mods" {{#if st.modsFoldOpen}}open{{/if}}>
-        <summary><span>Модификаторы торга и поправки ГМ {{#if st.burnInf}}· Inf {{st.burnInf}}{{/if}}{{#if st.extraMod}}· ГМ {{st.extraMod}}{{/if}}</span><i class="fa-solid fa-chevron-down"></i></summary>
-        <div class="tx-mods-row">
-          <div class="tx-chips">{{#each deal.breakdown as |b|}}<span class="tx-chip">{{b.label}}: <b>{{#if (gt b.val 0)}}+{{b.val}}{{else}}{{b.val}}{{/if}}</b></span>{{/each}}</div>
-          <div class="tx-inline-inputs">
-            <label><span>Гарантия Inf</span><input type="number" class="tx-num" data-tx-field="burnInf" value="{{st.burnInf}}" min="0" max="3"/></label>
-            <label><span>Мод ГМ</span><input type="number" class="tx-num" data-tx-field="extraMod" value="{{st.extraMod}}" min="-60" max="60" step="5"/></label>
-            <label><span>Мод Брокера</span><input type="number" class="tx-num" data-tx-field="brokerMod" value="{{st.brokerMod}}" min="-40" max="40" step="5"/></label>
-          </div>
-        </div>
-      </details>
-      {{#if st.dealHistory.length}}
-      <details class="tx-mods-fold" data-tx-fold="hist" {{#if st.histFoldOpen}}open{{/if}}>
-        <summary><span>Журнал проведённых сделок ({{st.dealHistory.length}})</span><i class="fa-solid fa-chevron-down"></i></summary>
-        <div class="tx-hist-list">{{#each st.dealHistory as |h|}}<div class="tx-hist-row"><b>{{h.time}}</b> <em>{{h.market}}</em> <span>{{h.summary}}</span> <strong>{{h.offer}} ⇄ {{h.want}} ОЦ</strong></div>{{/each}}</div>
-      </details>
       {{/if}}
-      <div class="tx-actions">
-        <button type="button" class="cg-raw tx-cta" data-tx-act="haggle"><i class="fa-solid fa-dice-d20"></i> Торг (1d100)</button>
-        <button type="button" class="cg-raw tx-btn-commit" data-tx-act="commit" {{#unless canCommit}}disabled{{/unless}}><i class="fa-solid fa-handshake"></i> Закрыть сделку</button>
-        {{#if canAutoBalance}}<button type="button" class="cg-raw tx-act is-auto" data-tx-act="autobalance" data-tooltip="Автоподбор груза из трюма под {{deal.shortfall}} ОЦ"><i class="fa-solid fa-scale-balanced"></i> Автоподбор</button>{{/if}}
-        <div class="tx-actions-sec">
-          <button type="button" class="cg-raw tx-act" data-tx-act="complication" data-tooltip="Бросить осложнение сделки (1d10)"><i class="fa-solid fa-bolt"></i> 1d10</button>
-          <button type="button" class="cg-raw tx-act is-quiet" data-tx-act="clear" data-tooltip="Очистить обе чаши"><i class="fa-solid fa-broom"></i> Сброс</button>
-        </div>
-      </div>
-    </section>
+    </div>
 
     {{else if (eq st.tab "markets")}}
-    <details class="tx-req-box is-{{reqCalc.access.status}}" {{#if reqCalc.access.allowed}}open{{/if}}>
-      <summary class="tx-req-head"><div><b>Реквизиция</b> <small>{{negName}} · Inf {{negInf}}</small></div><span class="tx-juris-pill is-{{reqCalc.access.status}}">{{reqCalc.access.label}}</span></summary>
-      <div class="tx-req-body">
-        <div class="tx-req-row">
-          <select data-tx-field="marketKey">{{#each marketGroups as |g|}}<optgroup label="{{g.label}}">{{#each g.items as |m|}}<option value="{{m.key}}" {{#if m.selected}}selected{{/if}}>{{m.name}}</option>{{/each}}</optgroup>{{/each}}</select>
-          <select data-tx-field="reqRarity">{{#each rarities as |r|}}<option value="{{r.r}}" {{#if r.selectedReq}}selected{{/if}}>{{r.label}} ({{r.reqModSigned}})</option>{{/each}}</select>
-          <select data-tx-field="reqQuality">{{#each qualities as |q|}}<option value="{{q.key}}" {{#if q.selectedReq}}selected{{/if}}>{{q.short}} ({{q.reqMod}})</option>{{/each}}</select>
-          <select data-tx-field="reqScale">{{#each scales as |s|}}<option value="{{s.key}}" {{#if s.selectedReq}}selected{{/if}}>{{s.label}}</option>{{/each}}</select>
-          <label class="tx-chk"><input type="checkbox" data-tx-field="reqForged" {{#if st.reqForged}}checked{{/if}}/> Подлог</label>
-          <button type="button" class="cg-raw tx-cta is-sm" data-tx-act="req-roll" {{#unless reqCalc.access.allowed}}disabled{{/unless}}>Бросок ({{reqCalc.target}})</button>
-        </div>
-        <div class="tx-req-note">{{reqCalc.access.note}}</div>
-      </div>
-    </details>
-    {{#if isGM}}
-    <div class="tx-gm-bar">
-      <span><i class="fa-solid fa-crown"></i> <b>Площадки мира</b></span>
-      <div class="tx-gm-acts">{{#if hiddenCount}}<button type="button" class="cg-raw tx-act is-sm" data-tx-restore-markets="1">Скрытые ({{hiddenCount}})</button>{{/if}}<button type="button" class="cg-raw tx-cta is-sm" data-tx-add-market="1"><i class="fa-solid fa-plus"></i> Новая</button></div>
-    </div>
-    {{/if}}
-    <div class="tx-mgrid">
-      {{#each marketsView as |m|}}
-      <article class="tx-mcard {{#if m.selected}}is-sel{{/if}} {{#if m.isCustom}}is-world{{/if}}">
-        <header><div><b>{{m.name}}</b><small>{{m.jurisdiction}}</small></div><span class="tx-badge is-{{m.policyTone}}">{{m.policyLabel}}</span></header>
-        <div class="tx-mstats"><span class="tx-stat-chip">Маржа <b>+{{m.spreadPct}}%</b></span><span class="tx-stat-chip">Брокер <b>{{m.brokerSkill}}</b></span><span class="tx-stat-chip">До <b>R +{{m.maxRarity}}</b></span></div>
-        <details class="tx-card-more"><summary>Спрос и описание <i class="fa-solid fa-chevron-down"></i></summary><div class="tx-card-more-body"><p>{{m.desc}}</p>{{#if m.highsText}}<div class="tx-mdem is-hi"><b>Выгодно:</b> {{m.highsText}}</div>{{/if}}{{#if m.lowsText}}<div class="tx-mdem is-lo"><b>Дёшево / Запрет:</b> {{m.lowsText}}</div>{{/if}}</div></details>
-        <div class="tx-mfoot">
-          <button type="button" class="cg-raw tx-pick-btn {{#if m.selected}}is-sel{{/if}}" data-pick-market="{{m.key}}">{{#if m.selected}}<i class="fa-solid fa-check"></i> Выбрана{{else}}Выбрать{{/if}}</button>
-          {{#if m.canEdit}}<button type="button" class="cg-raw tx-ico-btn" data-edit-market="{{m.key}}" data-tooltip="Настроить"><i class="fa-solid fa-pen"></i></button>{{#if m.isCustom}}<button type="button" class="cg-raw tx-ico-btn is-del" data-del-market="{{m.key}}" data-tooltip="{{m.delTitle}}"><i class="fa-solid fa-trash"></i></button>{{else}}<button type="button" class="cg-raw tx-ico-btn" data-hide-market="{{m.key}}" data-tooltip="Скрыть"><i class="fa-solid fa-eye-slash"></i></button>{{/if}}{{/if}}
-        </div>
-      </article>
-      {{/each}}
-    </div>
-
+    {{> "systems/warhammer-dbc/templates/apps/trade/tab-markets.hbs"}}
     {{else}}
-    <div class="tx-codex">
-      <details class="tx-card" open>
-        <summary class="tx-card-h"><span>Шкала Редкости → ОЦ</span><i class="fa-solid fa-chevron-down"></i></summary>
-        <table class="tx-tbl">
-          <thead><tr><th>Редкость</th><th>Рекв.</th><th>1 шт.</th><th>1 LC</th><th>Где найти</th></tr></thead>
-          <tbody>{{#each rarities as |r|}}<tr data-tooltip="{{r.accessTip}}"><td><span class="tx-rar-pill is-{{r.tone}}">{{r.label}}</span></td><td class="tx-num-cell">{{r.reqModSigned}}</td><td class="tx-num-cell"><b>{{r.unit}}</b></td><td class="tx-num-cell"><b>{{r.lc}}</b></td><td class="tx-muted-cell">{{r.access}}</td></tr>{{/each}}</tbody>
-        </table>
-        <div class="tx-codex-legend">{{#each codexLegend as |l|}}<div class="tx-leg-row"><b>{{l.term}}</b> — <span>{{l.text}}</span></div>{{/each}}</div>
-      </details>
-      <div class="tx-codex-col">
-        <details class="tx-card" open>
-          <summary class="tx-card-h"><span>Формула ОЦ, качество, масштаб и баланс</span><i class="fa-solid fa-chevron-down"></i></summary>
-          <div class="tx-guide">
-            <div class="tx-guide-sec">{{#each codexFormula.steps as |s|}}<div class="tx-leg-row"><b>{{s.k}}</b> <span>{{s.v}}</span></div>{{/each}}</div>
-            <div class="tx-guide-chips"><span class="tx-guide-lbl">Качество:</span>{{#each codexFormula.qualities as |q|}}<span class="tx-gchip" data-tooltip="{{q.label}} · Рекв. {{q.reqModSigned}}"><b>{{q.short}}</b> {{q.multText}}</span>{{/each}}</div>
-            <div class="tx-guide-chips"><span class="tx-guide-lbl">Масштаб:</span>{{#each codexFormula.scales as |s|}}<span class="tx-gchip" data-tooltip="{{s.label}} · Рекв. {{s.reqModSigned}}"><b>{{s.short}}</b> {{s.multText}}</span>{{/each}}</div>
-            <div class="tx-guide-chips"><span class="tx-guide-lbl">Покрытие:</span>{{#each codexFormula.balances as |b|}}<span class="tx-bchip is-{{b.tone}}" data-tooltip="{{b.text}}"><b>{{b.range}}</b> {{b.mod}}</span>{{/each}}</div>
-            <div class="tx-guide-sec">{{#each codexFormula.notes as |n|}}<div class="tx-leg-row is-note">{{n}}</div>{{/each}}</div>
-          </div>
-        </details>
-        <details class="tx-card" open><summary class="tx-card-h"><span>Четыре тактики торга</span><i class="fa-solid fa-chevron-down"></i></summary><div class="tx-tac-grid">{{#each tactics as |t|}}<div class="tx-tac-card"><b>{{t.short}}</b><div class="tx-tac-ok"><i class="fa-solid fa-check"></i> {{t.successNote}}</div><div class="tx-tac-bad"><i class="fa-solid fa-triangle-exclamation"></i> {{t.failNote}}</div></div>{{/each}}</div></details>
-        <details class="tx-card"><summary class="tx-card-h"><span>Отношения с площадкой (−2..+2)</span><i class="fa-solid fa-chevron-down"></i></summary><div class="tx-rel-list">{{#each relations as |r|}}<div class="tx-leg-row"><b>{{r.label}}</b> — <span>{{r.note}}</span></div>{{/each}}</div></details>
-        <details class="tx-card"><summary class="tx-card-h"><span>Осложнения сделки (1d10)</span><i class="fa-solid fa-chevron-down"></i></summary><div class="tx-comp-grid">{{#each complications as |c|}}<div class="tx-comp-card"><span class="tx-comp-num">{{c.roll}}</span><div><b>{{c.title}}</b><small>{{c.text}}</small></div></div>{{/each}}</div></details>
-      </div>
-    </div>
+    {{> "systems/warhammer-dbc/templates/apps/trade/tab-codex.hbs"}}
     {{/if}}
   </div>
 </div>

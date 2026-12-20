@@ -15,8 +15,8 @@
       <option value="poor"   {{#if (eq system.quality "poor")}}selected{{/if}}>Низкое</option>
       <option value="common" {{#if (eq system.quality "common")}}selected{{/if}}>Обычное</option>
       <option value="good"   {{#if (eq system.quality "good")}}selected{{/if}}>Хорошее</option>
-      <option value="best"   {{#if (eq system.quality "best")}}selected{{/if}}>Лучшее</option>
-      {{#if (or system.drukhari (eq system.quality "artisan"))}}<option value="artisan" {{#if (eq system.quality "artisan")}}selected{{/if}}>Ремесленное (Arts.Q)</option>{{/if}}
+      <option value="best"   {{#if (eq system.quality "best")}}selected{{/if}}>Высшее</option>
+      {{#if canArtisanQuality}}<option value="artisan" {{#if (eq system.quality "artisan")}}selected{{/if}}>Ремесленное (Arts.Q)</option>{{/if}}
     </select>
   </div>
   <div class="weapon-row">

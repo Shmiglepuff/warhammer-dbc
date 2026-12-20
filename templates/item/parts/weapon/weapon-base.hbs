@@ -128,7 +128,7 @@
       <option value="common" {{#if (eq system.quality "common")}}selected{{/if}}>Обычное</option>
       <option value="good"   {{#if (eq system.quality "good")}}selected{{/if}}>Хорошее</option>
       <option value="best"   {{#if (eq system.quality "best")}}selected{{/if}}>Высшее</option>
-      {{#if (or system.drukhari (eq system.quality "artisan"))}}<option value="artisan" {{#if (eq system.quality "artisan")}}selected{{/if}}>Ремесленное (Arts.Q)</option>{{/if}}
+      {{#if canArtisanQuality}}<option value="artisan" {{#if (eq system.quality "artisan")}}selected{{/if}}>Ремесленное (Arts.Q)</option>{{/if}}
     </select>
     <label class="wr-label">Доступность</label>
     <select class="wr-select-avail availability-select">
@@ -150,6 +150,8 @@
     </select>
     <label class="wr-label">Вес</label><input type="number" name="system.weight" value="{{system.weight}}" min="0" step="0.1" class="wr-input-xs"/>
   </div>
+
+  {{> "systems/warhammer-dbc/templates/item/parts/shared/quality-choice.hbs"}}
 
   {{#if qualityReminders.length}}
   <div class="ix-q-note q-{{ixQuality.key}}">

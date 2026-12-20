@@ -1,0 +1,30 @@
+<div class="tx-src-list tx-custom-pane">
+  <div class="tx-wal-bar">
+    <button type="button" class="cg-raw tx-mini-act" data-tx-act="wallet-edit-neg" {{#unless canEditNegWallet}}disabled{{/unless}} data-tooltip="Пополнить или списать кошелёк переговорщика"><i class="fa-solid fa-coins"></i> ± Кошелёк</button>
+    <button type="button" class="cg-raw tx-mini-act" data-tx-act="wallet-edit-ship" {{#unless canEditShipWallet}}disabled{{/unless}} data-tooltip="Пополнить или списать Корабельную Казну"><i class="fa-solid fa-vault"></i> ± Казна</button>
+    <button type="button" class="cg-raw tx-mini-act" data-tx-act="money-changer" data-tooltip="Обменять одну валюту на другую у менялы площадки"><i class="fa-solid fa-right-left"></i> Меняла</button>
+  </div>
+  <div class="tx-sub-lbl">Кошелёк — {{negName}} (≈ {{negWalletOcFmt}} ОЦ)</div>
+  {{#each negWalletRows as |w|}}
+  <div class="tx-hold-row is-{{w.rate.status}} {{#unless w.canAdd}}is-dis{{/unless}}" data-tooltip="{{w.ratio}} · {{w.rate.label}}">
+    <span class="tx-cur-sym is-{{w.tone}}">{{w.symbol}}</span>
+    <div class="tx-hold-info"><b>{{w.name}}</b><small>Доступно {{w.availFmt}} · {{w.ratio}}</small></div>
+    <span class="tx-dem is-{{w.rate.status}}">{{w.rate.label}}</span>
+    <input type="number" inputmode="numeric" class="tx-num tx-wal-qty" data-wal-offer-amt="actor:{{w.key}}" value="{{w.defaultTake}}" min="1" max="{{w.avail}}" {{#unless w.canAdd}}disabled{{/unless}} {{#unless @root.canEditDeal}}disabled{{/unless}}/>
+    <button type="button" class="cg-raw tx-all-btn" data-add-cur-offer="actor:{{w.key}}:all" {{#unless w.canAdd}}disabled{{/unless}} {{#unless @root.canEditDeal}}disabled{{/unless}} data-tooltip="Положить все {{w.availFmt}}">Всё</button>
+    <button type="button" class="cg-raw tx-add-btn" data-add-cur-offer="actor:{{w.key}}" {{#unless w.canAdd}}disabled{{/unless}} {{#unless @root.canEditDeal}}disabled{{/unless}} data-tooltip="Добавить в чашу «Отдаём»">+</button>
+  </div>
+  {{else}}<div class="tx-empty">Кошелёк «{{negName}}» пуст. Нажмите «± Кошелёк», чтобы внести Троны, Скрип или Ауритий.</div>{{/each}}
+
+  <div class="tx-sub-lbl">Корабельная Казна — {{shipName}} (≈ {{shipWalletOcFmt}} ОЦ)</div>
+  {{#each shipWalletRows as |w|}}
+  <div class="tx-hold-row is-{{w.rate.status}} {{#unless w.canAdd}}is-dis{{/unless}}" data-tooltip="{{w.ratio}} · {{w.rate.label}}">
+    <span class="tx-cur-sym is-{{w.tone}}">{{w.symbol}}</span>
+    <div class="tx-hold-info"><b>{{w.name}}</b><small>Доступно {{w.availFmt}} · {{w.ratio}}</small></div>
+    <span class="tx-dem is-{{w.rate.status}}">{{w.rate.label}}</span>
+    <input type="number" inputmode="numeric" class="tx-num tx-wal-qty" data-wal-offer-amt="ship:{{w.key}}" value="{{w.defaultTake}}" min="1" max="{{w.avail}}" {{#unless w.canAdd}}disabled{{/unless}} {{#unless @root.canEditDeal}}disabled{{/unless}}/>
+    <button type="button" class="cg-raw tx-all-btn" data-add-cur-offer="ship:{{w.key}}:all" {{#unless w.canAdd}}disabled{{/unless}} {{#unless @root.canEditDeal}}disabled{{/unless}} data-tooltip="Положить все {{w.availFmt}}">Всё</button>
+    <button type="button" class="cg-raw tx-add-btn" data-add-cur-offer="ship:{{w.key}}" {{#unless w.canAdd}}disabled{{/unless}} {{#unless @root.canEditDeal}}disabled{{/unless}} data-tooltip="Добавить из Казны в «Отдаём»">+</button>
+  </div>
+  {{else}}<div class="tx-empty">Казна корабля пуста. Нажмите «± Казна», чтобы пополнить сейф капитана.</div>{{/each}}
+</div>

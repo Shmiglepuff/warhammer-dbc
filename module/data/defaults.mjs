@@ -176,6 +176,7 @@ function makeCharacterActorDefaults(overrides = {}) {
       current: 0,
       max: 0
     },
+    wallet: {},
     psyker: {
       class: "bound",
       rating: 0,
@@ -487,6 +488,7 @@ export const SYSTEM_DEFAULTS = {
       "influence": 0,
       "spMax": 0,
       "passengersAboard": 0,
+      "wallet": {},
       "supplies": {
         "value": 6
       },
@@ -946,6 +948,8 @@ export const SYSTEM_DEFAULTS = {
         "slotId": ""
       },
       "drukhari": false,
+      "eldar": false,
+      "qualityPropChoice": "",
       "houserule": "",
       "shieldAP": 0,
       "shieldForm": "",
@@ -1027,6 +1031,7 @@ export const SYSTEM_DEFAULTS = {
         "condMods": []
       },
       "drukhari": false,
+      "eldar": false,
       "attackBonus": 0,
       "daemonWeapon": {
         "subdued": false
@@ -1092,7 +1097,8 @@ export const SYSTEM_DEFAULTS = {
       "removeProps": [],
       "propDeltas": [],
       "condMods": [],
-      "drukhari": false
+      "drukhari": false,
+      "eldar": false
     },
     "armor": {
       "book": "",
@@ -1133,6 +1139,7 @@ export const SYSTEM_DEFAULTS = {
       "strengthBonus": 0,
       "wpBonus": 0,
       "drukhari": false,
+      "eldar": false,
       "fieldMode": "",
       "special": "",
       "activatable": false,
@@ -1236,6 +1243,7 @@ export const SYSTEM_DEFAULTS = {
         "woundsBonus": 0
       },
       "drukhari": false,
+      "eldar": false,
       "weaponProps": [],
       "body": 0,
       "head": 0,
@@ -1268,6 +1276,7 @@ export const SYSTEM_DEFAULTS = {
       "weight": 0,
       "itemSize": "",
       "drukhari": false,
+      "eldar": false,
       "cyber": makeItemCyberDefaults()
     },
     "gear": {
@@ -1290,6 +1299,7 @@ export const SYSTEM_DEFAULTS = {
         "good": "",
         "best": ""
       },
+      "qualityVariant": "",
       "isRig": false,
       "rig": {
         "comfort": "normal",
@@ -1446,6 +1456,7 @@ export const SYSTEM_DEFAULTS = {
         "good": "",
         "best": ""
       },
+      "qualityVariant": "",
       "bonuses": [],
       "effects": {
         "charBonusStat": "",
@@ -1468,6 +1479,7 @@ export const SYSTEM_DEFAULTS = {
         "reactionsMod": 0
       },
       "drukhari": false,
+      "eldar": false,
       "gearCategory": "",
       "installed": "",
       "isRig": false,
@@ -1501,6 +1513,7 @@ export const SYSTEM_DEFAULTS = {
         "good": "",
         "poor": ""
       },
+      "qualityVariant": "",
       "quantity": 0,
       "rig": {
         "backSlot": false,
@@ -1723,6 +1736,7 @@ export const SYSTEM_DEFAULTS = {
       "notes": "",
       "category": "mechanicus",
       "quality": "common",
+      "qualityVariant": "",
       "availability": 0,
       "weight": 0,
       "effect": "",

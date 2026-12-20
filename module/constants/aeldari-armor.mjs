@@ -68,9 +68,9 @@ function A(folder, name, o) {
       ...(o.book ? { book: o.book } : {}),
       ...(o.desc ? { description: o.desc } : {}),
       armorType: o.at || "mesh",
-      // Друкхарийская броня считается по своей таблице Качества (5 уровней,
-      // Poor даёт Сочленения, Good/Best/Arts дают +1/+2/+3 AP всем частям).
+      // Друкхарийская и эльдарская броня считается по своей таблице Качества (5 уровней).
       drukhari: folder?.[0] === "Друкхари",
+      eldar: ["Азуриане", "Арлекины", "Экзодиты", "Иннари", "Корсары", "Аэльдари"].includes(folder?.[0]),
       head: ap[0] || 0, body: ap[1] || 0,
       leftArm: ap[2] || 0, rightArm: ap[2] || 0,
       leftLeg: ap[3] || 0, rightLeg: ap[3] || 0,

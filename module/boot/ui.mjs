@@ -19,6 +19,7 @@ import { registerGmRequestHandler } from "../helpers/socket-auth.mjs";
 import { initSidebarRail, applySidebarRail } from "../ui/sidebar-rail.mjs";
 import { initDirectoryIcons } from "../ui/directory-icons.mjs";
 import { registerCraftSync, migrateLegacyCraftProjects, notifyCraftRefresh } from "../apps/craft/store.mjs";
+import { registerTradeSync, notifyTradeRefresh } from "../apps/trade/store.mjs";
 import { registerRelationsSync, syncKnownNpcActorSnapshot } from "../apps/relations/store.mjs";
 import { initLanguagesChat, setChatLanguage, createLanguageChatMessage } from "../chat/languages-ui.mjs";
 
@@ -148,6 +149,7 @@ Hooks.once("ready", () => initSmoothThumbs());
 // Звуковой движок когитатора и настройки анимаций
 Hooks.once("init", () => registerCogitatorAudioSettings());
 Hooks.once("init", () => registerCraftSync());
+Hooks.once("init", () => registerTradeSync());
 Hooks.once("init", () => registerRelationsSync());
 Hooks.once("ready", () => initCogitatorAudio());
 Hooks.once("ready", () => {
@@ -331,6 +333,9 @@ Hooks.on("updateActor", (actor, changes) => {
       || whFlags?.craftProjects || whFlags?.craftState
     );
     if (craftRelevant) notifyCraftRefresh();
+  }
+  if (actor && changes?.system?.wallet) {
+    notifyTradeRefresh();
   }
   if (actor && changes) {
     syncKnownNpcActorSnapshot(actor, changes).catch(err => console.warn("warhammer-dbc | relations snapshot:", err));

@@ -7,7 +7,7 @@ import { effectiveClip, effectiveRange, effectiveRoF, getModEffects, mergeWeapon
 import { aggregateAuto, resolveWeaponPropsList } from "../../combat/weapon-properties.mjs";
 import { GRIPS, MELEE_STANCES, checkMeleeTechnique, gripEffects, resolveWeaponGrips } from "../../constants/combat.mjs";
 import { VEHICLE_AIM_TARGETS } from "../../constants/vehicle.mjs";
-import { qualityEffects } from "../../constants/quality.mjs";
+import { qualityEffects, applyDamageFormulaMod } from "../../constants/quality.mjs";
 import { getCommandModifiers } from "../../combat/command.mjs";
 import { computeAimBonus, computeTargetAttackModifiers } from "../../combat/target-modifiers.mjs";
 import { vehicleTargetAttackMods } from "../../combat/vehicle-defense.mjs";
@@ -81,15 +81,16 @@ export function buildAttackDialogModel(sheet, item, techniqueOpts = {}) {
   const loadedAmmo = (!isMelee && sys.loadedAmmoId) ? actor.items.get(sys.loadedAmmoId) : null;
   const ammoSys = loadedAmmo?.system;
   const propSource = (atkProfile && Array.isArray(atkProfile.weaponProps) && atkProfile.weaponProps.length)
-    ? { system: { weaponProps: atkProfile.weaponProps } }
+    ? { ...item, type: item.type, name: item.name, folder: item.folder, system: { ...sys, weaponProps: atkProfile.weaponProps } }
     : item;
   const entries = mergeWeaponPropEntries(propSource, modFx, loadedAmmo);
   applyFeralOldWays(entries, actor);
   const wProps = resolveWeaponPropsList(entries);
   const wp = aggregateAuto(wProps);
   const tCtx = talentAttackContext(actor, item, { isMelee });
-  const qTestMod = isMelee ? (qualityEffects(item).auto.testMod || 0) : 0;
-  const meleeQualityMod = qualityEffects(item).auto.testMod || 0;
+  const qAuto = qualityEffects(item).auto;
+  const qTestMod = isMelee ? (qAuto.testMod || 0) : 0;
+  const meleeQualityMod = qAuto.testMod || 0;
   const wpAttackMod = (wp.attackMod || 0) + (modFx.attackMod || 0) + qTestMod;
   const wantShortBox = !isMelee && (wp.meltaShort || wp.scatter);
   const wantMaximal = !isMelee && wp.maximal;
@@ -296,14 +297,17 @@ export function buildAttackDialogModel(sheet, item, techniqueOpts = {}) {
   const cmdAtk = getCommandModifiers(actor, { kind: "attack", isMelee });
   const fortressHatredMods = fortressRangedHatredMods(actor, isMelee);
 
-  // Эффективные параметры оружия для шапки диалога (профиль + боеприпас + моды + хват + S.b).
+  // Эффективные параметры оружия для шапки диалога (профиль + качество + боеприпас + моды + хват + S.b).
   const effDmgRaw = (atkProfile?.damage || sys.damage || "").trim();
-  const flatDmgDelta = (Number(modFx.damageMod ?? modFx.dmgMod) || 0) + (!isMelee ? (Number(ammoSys?.damageMod ?? ammoSys?.dmgMod) || 0) : 0) + (gripDef?.dmgFlat || 0);
+  const flatDmgDelta = (Number(modFx.damageMod ?? modFx.dmgMod) || 0)
+    + (!isMelee ? (Number(ammoSys?.damageMod ?? ammoSys?.dmgMod) || 0) : 0)
+    + (Number(qAuto.damageMod) || 0)
+    + (gripDef?.dmgFlat || 0);
   const effDmgDisp = effDmgRaw
-    ? `${effDmgRaw}${flatDmgDelta ? (flatDmgDelta > 0 ? `+${flatDmgDelta}` : `${flatDmgDelta}`) : ""}${gripDef?.sbHalf ? " (½S.b)" : ""}`
+    ? `${applyDamageFormulaMod(effDmgRaw, flatDmgDelta)}${gripDef?.sbHalf ? " (½S.b)" : ""}`
     : "";
   const basePen = atkProfile ? (Number(atkProfile.penetration) || 0) : (Number(sys.penetration) || 0);
-  const effPenDisp = Math.max(0, basePen + (Number(modFx.penMod) || 0) + (!isMelee ? (Number(ammoSys?.penetrationMod ?? ammoSys?.penMod) || 0) : 0));
+  const effPenDisp = Math.max(0, basePen + (Number(modFx.penMod) || 0) + (!isMelee ? (Number(ammoSys?.penetrationMod ?? ammoSys?.penMod) || 0) : 0) + (Number(qAuto.penMod) || 0));
 
   return {
     actor, item, sys, techniqueOpts,

@@ -135,5 +135,5 @@ test("v0.8.31 Eager Boot Lazy Splits & Player Permission Guards", () => {
   assert.ok(totalMb < 145, `Expected optimized GLB models < 145 MB, got ${totalMb.toFixed(1)} MB`);
 
   const manifest = JSON.parse(read("system.json"));
-  assert.equal(manifest.version, "0.8.31");
+  assert.match(manifest.version, /^0\.8\.(3[1-9]|[4-9]\d)$/, `Expected semver >= 0.8.31, got ${manifest.version}`);
 });

@@ -400,6 +400,21 @@ body.wh-anim-off .wh-cog .shx-dpgauge.daemon .shx-dpfill { animation: none; }
 
 /* ── ТРЮМ ── */
 .wh-cog .shx-holds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+.wh-cog .shx-treasury {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px;
+  padding: 6px 10px; margin-bottom: 10px;
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #c49c4e) 44%, #000);
+  background: color-mix(in srgb, var(--cs-bg-0) 80%, transparent);
+}
+.wh-cog .shx-tr-lbl {
+  display: inline-flex; align-items: center; gap: 6px; flex: none;
+  font: 700 calc(11px + var(--wfz, 0px))/1 var(--cs-f-title, "WH Spectral SC", Georgia, serif);
+  text-transform: uppercase; letter-spacing: 0.06em; color: var(--cs-rim-hi, #f0d48a);
+}
+.wh-cog .shx-tr-lbl em { font: 600 calc(10.5px + var(--wfz, 0px))/1 var(--cs-f-num, "WH Jura", sans-serif); font-style: normal; color: var(--cs-muted, #92a99c); }
+.wh-cog .shx-tr-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; flex: 1 1 auto; min-width: 0; }
+.wh-cog .shx-tr-empty { font-size: calc(11px + var(--wfz, 0px)); color: var(--cs-muted, #92a99c); font-style: italic; }
+.wh-cog .shx-tr-acts { display: inline-flex; align-items: center; gap: 5px; flex: none; }
 .wh-cog .shx-hold { --tc: var(--ok); padding: 7px 9px; border: 1px solid rgba(var(--cr-5fd39a), 0.3); background: radial-gradient(ellipse at 50% 0%, rgba(var(--cr-0b2e1e), 0.55), rgba(var(--cr-020a06), 0.92)); }
 .wh-cog .shx-hold.low { --tc: var(--warn); }
 .wh-cog .shx-hold.over { --tc: var(--bad); border-color: rgba(255, 90, 77, 0.55); }

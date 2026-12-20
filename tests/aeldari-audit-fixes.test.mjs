@@ -234,8 +234,13 @@ test("Audit Stage 5: Quality tables, derived runesOfProtection, rarity discounts
   const eldShieldArts = qualityEffects(mkItem("Эльдарский Щит", "forcefield", "artisan")).auto;
   assert.equal(eldShieldArts.fateReroll, true);
 
+  // Книга Аэльдари (стр. 134): стрелковое Arts.Q даёт +1 Pen; Ответвления (стр. 111, Друкхари): без +1 Pen.
+  const eldRangedArts = qualityEffects(mkItem("Сюрикеновая Катапульта", "weapon", "artisan", true, { weaponClass: "basic" })).auto;
+  assert.equal(eldRangedArts.penMod, 1);
   const drRangedArts = qualityEffects(mkItem("Осколочная Винтовка", "weapon", "artisan", false, { weaponClass: "basic" })).auto;
-  assert.equal(drRangedArts.penMod, 1);
+  assert.equal(drRangedArts.penMod, undefined);
+  assert.equal(drRangedArts.damageMod, 2);
+  assert.equal(drRangedArts.reliabilityMod, 4);
 
   // Derived actor exposes runesOfProtection
   const azSheet = makeMockSheet();

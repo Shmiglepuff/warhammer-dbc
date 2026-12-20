@@ -1,0 +1,56 @@
+<details class="tx-req-box is-{{reqCalc.access.status}}" {{#if reqCalc.access.allowed}}open{{/if}}>
+  <summary class="tx-req-head"><div><b>Реквизиция</b> <small>{{negName}} · Inf {{negInf}}</small></div><span class="tx-juris-pill is-{{reqCalc.access.status}}">{{reqCalc.access.label}}</span></summary>
+  <div class="tx-req-body">
+    <div class="tx-req-row">
+      <select data-tx-field="marketKey">{{#each marketGroups as |g|}}<optgroup label="{{g.label}}">{{#each g.items as |m|}}<option value="{{m.key}}" {{#if m.selected}}selected{{/if}}>{{m.name}}</option>{{/each}}</optgroup>{{/each}}</select>
+      <select data-tx-field="reqRarity">{{#each rarities as |r|}}<option value="{{r.r}}" {{#if r.selectedReq}}selected{{/if}}>{{r.label}} ({{r.reqModSigned}})</option>{{/each}}</select>
+      <select data-tx-field="reqQuality">{{#each qualities as |q|}}<option value="{{q.key}}" {{#if q.selectedReq}}selected{{/if}}>{{q.short}} ({{q.reqMod}})</option>{{/each}}</select>
+      <select data-tx-field="reqScale">{{#each scales as |s|}}<option value="{{s.key}}" {{#if s.selectedReq}}selected{{/if}}>{{s.label}}</option>{{/each}}</select>
+      <label class="tx-chk"><input type="checkbox" data-tx-field="reqForged" {{#if st.reqForged}}checked{{/if}}/> Подлог</label>
+      <button type="button" class="cg-raw tx-cta is-sm" data-tx-act="req-roll" {{#unless reqCalc.access.allowed}}disabled{{/unless}}>Бросок ({{reqCalc.target}})</button>
+    </div>
+    <div class="tx-req-note">{{reqCalc.access.note}}</div>
+  </div>
+</details>
+{{#if isGM}}
+<div class="tx-gm-bar">
+  <span><i class="fa-solid fa-coins"></i> <b>Валюты мира</b> <small>({{currenciesView.length}} активн. · вес 0 кг)</small></span>
+  <div class="tx-gm-acts">{{#if hiddenCurCount}}<button type="button" class="cg-raw tx-act is-sm" data-tx-restore-currencies="1">Скрытые ({{hiddenCurCount}})</button>{{/if}}<button type="button" class="cg-raw tx-cta is-sm" data-tx-add-currency="1"><i class="fa-solid fa-plus"></i> Валюта мира</button></div>
+</div>
+{{/if}}
+<div class="tx-cur-grid">
+  {{#each currenciesView as |c|}}
+  <article class="tx-cur-card is-{{c.tone}}" data-tooltip="{{c.desc}}">
+    <span class="tx-cur-sym is-{{c.tone}}">{{c.symbol}}</span>
+    <div class="tx-cur-info">
+      <b>{{c.name}}</b>
+      <small>{{c.ratio}} · {{c.tierLabel}}{{#if c.rateHere}} · здесь: {{c.rateHere}}{{/if}}</small>
+    </div>
+    {{#if c.canEdit}}
+    <div class="tx-cur-acts">
+      <button type="button" class="cg-raw tx-ico-btn" data-edit-currency="{{c.key}}" data-tooltip="Настроить валюту"><i class="fa-solid fa-pen"></i></button>
+      {{#if c.isCustom}}<button type="button" class="cg-raw tx-ico-btn is-del" data-del-currency="{{c.key}}" data-tooltip="{{c.delTitle}}"><i class="fa-solid fa-trash"></i></button>{{else}}<button type="button" class="cg-raw tx-ico-btn" data-hide-currency="{{c.key}}" data-tooltip="Скрыть базовую валюту"><i class="fa-solid fa-eye-slash"></i></button>{{/if}}
+    </div>
+    {{/if}}
+  </article>
+  {{/each}}
+</div>
+{{#if isGM}}
+<div class="tx-gm-bar">
+  <span><i class="fa-solid fa-crown"></i> <b>Площадки мира</b></span>
+  <div class="tx-gm-acts">{{#if hiddenCount}}<button type="button" class="cg-raw tx-act is-sm" data-tx-restore-markets="1">Скрытые ({{hiddenCount}})</button>{{/if}}<button type="button" class="cg-raw tx-cta is-sm" data-tx-add-market="1"><i class="fa-solid fa-plus"></i> Новая</button></div>
+</div>
+{{/if}}
+<div class="tx-mgrid">
+  {{#each marketsView as |m|}}
+  <article class="tx-mcard {{#if m.selected}}is-sel{{/if}} {{#if m.isCustom}}is-world{{/if}}">
+    <header><div><b>{{m.name}}</b><small>{{m.jurisdiction}}</small></div><span class="tx-badge is-{{m.policyTone}}">{{m.policyLabel}}</span></header>
+    <div class="tx-mstats"><span class="tx-stat-chip">Маржа <b>+{{m.spreadPct}}%</b></span><span class="tx-stat-chip">Брокер <b>{{m.brokerSkill}}</b></span><span class="tx-stat-chip">До <b>R +{{m.maxRarity}}</b></span></div>
+    <details class="tx-card-more"><summary>Спрос и описание <i class="fa-solid fa-chevron-down"></i></summary><div class="tx-card-more-body"><p>{{m.desc}}</p>{{#if m.highsText}}<div class="tx-mdem is-hi"><b>Выгодно:</b> {{m.highsText}}</div>{{/if}}{{#if m.lowsText}}<div class="tx-mdem is-lo"><b>Дёшево / Запрет:</b> {{m.lowsText}}</div>{{/if}}</div></details>
+    <div class="tx-mfoot">
+      <button type="button" class="cg-raw tx-pick-btn {{#if m.selected}}is-sel{{/if}}" data-pick-market="{{m.key}}">{{#if m.selected}}<i class="fa-solid fa-check"></i> Выбрана{{else}}Выбрать{{/if}}</button>
+      {{#if m.canEdit}}<button type="button" class="cg-raw tx-ico-btn" data-edit-market="{{m.key}}" data-tooltip="Настроить"><i class="fa-solid fa-pen"></i></button>{{#if m.isCustom}}<button type="button" class="cg-raw tx-ico-btn is-del" data-del-market="{{m.key}}" data-tooltip="{{m.delTitle}}"><i class="fa-solid fa-trash"></i></button>{{else}}<button type="button" class="cg-raw tx-ico-btn" data-hide-market="{{m.key}}" data-tooltip="Скрыть"><i class="fa-solid fa-eye-slash"></i></button>{{/if}}{{/if}}
+    </div>
+  </article>
+  {{/each}}
+</div>

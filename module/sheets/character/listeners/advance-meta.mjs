@@ -24,6 +24,23 @@ export function bindAdvanceMeta(html) {
     ev.preventDefault();
     import("../../../apps/craft-workshop.mjs").then(m => m.openCraftWorkshop(this.actor));
   });
+  html.find(".wallet-edit-btn").click(ev => {
+    ev.preventDefault();
+    const key = ev.currentTarget?.dataset?.walletKey || "";
+    import("../../../apps/trade/wallet-ui.mjs").then(m => m.openWalletAdjustDialog(this.actor, { preselectKey: key }));
+  });
+  html.find(".wallet-transfer-btn").click(ev => {
+    ev.preventDefault();
+    import("../../../apps/trade/wallet-ui.mjs").then(m => m.openWalletTransferDialog(this.actor));
+  });
+  html.find(".wallet-pocket-btn").click(ev => {
+    ev.preventDefault();
+    import("../../../apps/trade/wallet-ui.mjs").then(m => m.openPocketSpendDialog(this.actor));
+  });
+  html.find(".wallet-trade-btn").click(ev => {
+    ev.preventDefault();
+    import("../../../apps/trade-exchange.mjs").then(m => m.openTradeExchange({ negotiatorId: this.actor.id }));
+  });
 
   html.find(".implant-toggle-install-btn").on("click", async ev => {
     ev.preventDefault();

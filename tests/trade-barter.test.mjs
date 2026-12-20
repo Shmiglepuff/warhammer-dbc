@@ -33,6 +33,39 @@ import {
   computeRequisitionCheck,
   suggestAutoBalanceOffer
 } from "../module/constants/trade-barter.mjs";
+import {
+  createTradeDealTemplate,
+  sanitizeTradeDeal,
+  applyTradeDealPatch,
+  createTradeContractTemplate,
+  sanitizeTradeContract,
+  applyTradeContractPatch,
+  canViewTradeEntity,
+  canEditTradeDeal,
+  canDeleteTradeDeal,
+  canEditTradeContract,
+  canToggleContractMilestones,
+  canDeleteTradeContract,
+  applyTradeOpAsGM
+} from "../module/apps/trade/store.mjs";
+import {
+  computeContractTotals,
+  buildContractListVM
+} from "../module/apps/trade/contracts-ui.mjs";
+import {
+  BUILTIN_CURRENCIES,
+  OPTIONAL_CURRENCY_PRESETS,
+  RETAIL_POCKET_PRESETS,
+  normalizeCustomCurrency,
+  mergeTradeCurrencies,
+  currencyRateForMarket,
+  currencyUnitsToOc,
+  ocToCurrencyUnits,
+  preferredMarketCurrency,
+  computeExchangeConversion,
+  suggestWalletTopUp,
+  evaluateCashCeiling
+} from "../module/constants/trade-currencies.mjs";
 import { gearNameRu } from "../module/constants/gear-localization.mjs";
 
 const CUSTOM_WORLD_MARKETS = [
@@ -325,16 +358,285 @@ test("suggestAutoBalanceOffer и ручная цена customUnitValue рабо�
   assert.equal(res.picks.some(p => p.id === "hi"), true, "Приоритет — выгодный груз с высоким спросом");
 });
 
-test("TradeExchangeApp и шаблон свободны от ApplicationV2.state и кампанейского хардкода", () => {
+test("Кастомные поправки ±ОЦ и контракты обмена (kind='contract') точно учитываются в computeBarterDeal", () => {
+  const deal = computeBarterDeal({
+    marketKey: "frontier_port",
+    relation: 0,
+    offerLots: [
+      { id: "c1", kind: "contract", name: "Контракт: Рейд на орбитальную базу", unitValue: 1200, qty: 1 }
+    ],
+    wantLots: [
+      { id: "w1", name: "Спецлот", qty: 1, customUnitValue: 1000 }
+    ],
+    offerBonusOc: 300,
+    wantBonusOc: -200
+  });
+  // frontier_port имеет базовую маржу +16%: Контракт = 1200 + offerBonusOc 300 = 1500 ОЦ; want = round(1000 * 1.16) - 200 = 960 ОЦ
+  assert.equal(deal.offerEffective, 1500);
+  assert.equal(deal.wantEffective, 960);
+  assert.equal(deal.offerBonusOc, 300);
+  assert.equal(deal.wantBonusOc, -200);
+  assert.ok(deal.coveragePct >= 140, `Ожидали покрытие >= 140%, получили ${deal.coveragePct}%`);
+  assert.equal(deal.autoAccept, true);
+});
+
+test("Общее хранилище Биржи 3.0 (store.mjs): сделки, контракты, права и защита ГМ-полей в applyTradeOpAsGM", async () => {
+  const mem = new Map([
+    ["tradeDeals", []],
+    ["tradeContracts", []],
+    ["tradeHistory", []],
+    ["tradeBroadcast", {}]
+  ]);
+  const prevGame = globalThis.game;
+  const gmUser = { id: "u-gm", isGM: true };
+  const playerA = { id: "u-p1", isGM: false };
+  const playerB = { id: "u-p2", isGM: false };
+  globalThis.game = {
+    user: gmUser,
+    users: { get: (id) => ({ "u-gm": gmUser, "u-p1": playerA, "u-p2": playerB })[id] || null },
+    settings: {
+      get: (_ns, k) => mem.get(k),
+      set: async (_ns, k, v) => { mem.set(k, v); return v; }
+    }
+  };
+  try {
+    // 1. Шаблоны и санитайзеры
+    const d0 = createTradeDealTemplate({ title: "Сделка у Верфи", marketKey: "frontier_port", createdBy: "u-p1" });
+    const dClean = sanitizeTradeDeal({ ...d0, offerBonusOc: 99999999, relation: 9 });
+    assert.equal(dClean.offerBonusOc, 5000000);
+    assert.equal(dClean.relation, 2);
+    const dPatched = applyTradeDealPatch(dClean, { wantBonusOc: -150 });
+    assert.equal(dPatched.wantBonusOc, -150);
+    // Пейлоады с __proto__ или подменённым прототипом отклоняются целиком
+    assert.equal(applyTradeDealPatch(dClean, JSON.parse('{"wantBonusOc":-150,"__proto__":{"polluted":true}}')), null);
+    assert.equal(applyTradeDealPatch(dClean, { wantBonusOc: -150, __proto__: { polluted: true } }), null);
+    assert.equal(({}).polluted, undefined);
+
+    // 2. Игрок создаёт сделку, пытаясь выставить gmHidden=true — релей обязан обнулить GM-поля
+    const r1 = await applyTradeOpAsGM({ op: "upsertDeal", deal: { ...d0, gmHidden: true, allowPlayerEdit: false } }, playerA);
+    assert.equal(r1, true);
+    assert.equal(mem.get("tradeDeals").length, 1);
+    assert.equal(mem.get("tradeDeals")[0].gmHidden, false, "Игрок не может скрыть сделку от других");
+    assert.equal(mem.get("tradeDeals")[0].allowPlayerEdit, true, "Игрок не может заблокировать правку");
+    assert.equal(canViewTradeEntity(mem.get("tradeDeals")[0], playerB), true);
+    assert.equal(canEditTradeDeal(mem.get("tradeDeals")[0], playerB), true);
+
+    // 3. ГМ блокирует сделку и скрывает её — игрок больше не может ни видеть, ни патчить
+    const rLock = await applyTradeOpAsGM({ op: "patchDeal", dealId: d0.id, patch: { gmHidden: true, allowPlayerEdit: false } }, gmUser);
+    assert.equal(rLock, true);
+    assert.equal(canViewTradeEntity(mem.get("tradeDeals")[0], playerB), false);
+    assert.equal(canEditTradeDeal(mem.get("tradeDeals")[0], playerA), false);
+    const rBlocked = await applyTradeOpAsGM({ op: "patchDeal", dealId: d0.id, patch: { title: "Взлом" } }, playerA);
+    assert.equal(rBlocked, false);
+
+    // 4. Контракты обмена: создавать/править/удалять может только ГМ; этапы — игрок только при allowPlayerMilestones
+    const c0 = createTradeContractTemplate({
+      title: "Доставить археотех-контейнер",
+      counterparty: "Кузница Архимагоса",
+      workValueOc: 1800,
+      createdBy: "u-gm",
+      rewardItems: [{ id: "r1", name: "Плазменная пушка", qty: 1, customUnitValue: 2000 }]
+    });
+    // Игрок не может создавать контракты напрямую
+    assert.equal(await applyTradeOpAsGM({ op: "upsertContract", contract: c0 }, playerA), false);
+    // ГМ создаёт контракт с этапами и закрытым замком этапов
+    const rC1 = await applyTradeOpAsGM({
+      op: "upsertContract",
+      contract: {
+        ...c0,
+        gmNote: "Секрет",
+        allowPlayerMilestones: false,
+        milestones: [{ id: "m1", text: "Выкрасть контейнер", done: false }, { id: "m2", text: "Сдать заказчику", done: false }]
+      }
+    }, gmUser);
+    assert.equal(rC1, true);
+    assert.equal(mem.get("tradeContracts")[0].gmNote, "Секрет");
+    assert.equal(canEditTradeContract(mem.get("tradeContracts")[0], playerA), false);
+    assert.equal(canToggleContractMilestones(mem.get("tradeContracts")[0], playerA), false);
+    assert.equal(await applyTradeOpAsGM({ op: "patchContract", contractId: c0.id, patch: { milestones: [{ id: "m1", done: true }] } }, playerA), false);
+
+    // ГМ разрешает игрокам отмечать этапы — игрок может ставить галочку, но НЕ менять награды или текст
+    assert.equal(await applyTradeOpAsGM({ op: "patchContract", contractId: c0.id, patch: { allowPlayerMilestones: true } }, gmUser), true);
+    assert.equal(canToggleContractMilestones(mem.get("tradeContracts")[0], playerB), true);
+    assert.equal(await applyTradeOpAsGM({
+      op: "patchContract",
+      contractId: c0.id,
+      patch: { title: "Подмена", rewardItems: [], milestones: [{ id: "m1", text: "Подмена текста", done: true }] }
+    }, playerB), true);
+    assert.equal(mem.get("tradeContracts")[0].title, "Доставить археотех-контейнер", "Игрок не может подменить название");
+    assert.equal(mem.get("tradeContracts")[0].rewardItems.length, 1, "Игрок не может подменить награду");
+    assert.equal(mem.get("tradeContracts")[0].milestones[0].text, "Выкрасть контейнер", "Игрок не может подменить текст этапа");
+    assert.equal(mem.get("tradeContracts")[0].milestones[0].done, true, "Галочка этапа обновилась");
+
+    const cPatched = applyTradeContractPatch(mem.get("tradeContracts")[0], { advanceOc: 200 });
+    const totals = computeContractTotals(cPatched);
+    assert.equal(totals.workTotal, 2000);
+    assert.equal(totals.rewardTotal, 2000);
+    assert.equal(totals.msDone, 1);
+    assert.equal(totals.msTotal, 2);
+
+    const vm = buildContractListVM([cPatched], cPatched.id, "all", playerA);
+    assert.equal(vm.activeCount, 1);
+    assert.equal(vm.list[0].msDone, 1);
+    assert.equal(vm.list[0].rewardPreview, "Плазменная пушка");
+    assert.equal(canDeleteTradeContract(cPatched, playerA), false);
+    assert.equal(canDeleteTradeContract(cPatched, gmUser), true);
+    assert.equal(canDeleteTradeDeal(mem.get("tradeDeals")[0], playerB), false);
+
+    // 5. История и запрет broadcast для игрока
+    const rHist = await applyTradeOpAsGM({ op: "appendHistory", entry: { time: "12:00", market: "Порт", summary: "Обмен", offer: 500, want: 500 } }, playerA);
+    assert.equal(rHist, true);
+    assert.equal(mem.get("tradeHistory").length, 1);
+    const rCastPlayer = await applyTradeOpAsGM({ op: "broadcast", tab: "contracts" }, playerA);
+    assert.equal(rCastPlayer, false, "Транслировать окно всем может только ГМ");
+    const rCastGM = await applyTradeOpAsGM({ op: "broadcast", tab: "contracts", contractId: c0.id }, gmUser);
+    assert.equal(rCastGM, true);
+    assert.equal(mem.get("tradeBroadcast").tab, "contracts");
+
+    // 6. Удаление контракта — только ГМ
+    assert.equal(await applyTradeOpAsGM({ op: "deleteContract", contractId: c0.id }, playerA), false);
+    const rDel = await applyTradeOpAsGM({ op: "deleteContract", contractId: c0.id }, gmUser);
+    assert.equal(rDel, true);
+    assert.equal(mem.get("tradeContracts").length, 0);
+  } finally {
+    globalThis.game = prevGame;
+  }
+});
+
+test("Триада валют (Троны/Скрип/Ауритий), курсы по площадкам, меняла, автодобивка и мягкий порог наличности", () => {
+  assert.equal(BUILTIN_CURRENCIES.length, 3, "По умолчанию только 3 каноничные валюты: Трон Гельт, Скрип, Ауритий");
+  assert.ok(OPTIONAL_CURRENCY_PRESETS.length >= 6);
+  assert.ok(RETAIL_POCKET_PRESETS.length >= 10);
+
+  // Курсы и юрисдикция валют
+  const impMarket = TRADE_MARKETS.find(m => m.key === "imperial_factorum");
+  const frontMarket = TRADE_MARKETS.find(m => m.key === "frontier_port");
+  const chaosMarket = TRADE_MARKETS.find(m => m.key === "chaos_blackmarket");
+
+  assert.equal(currencyRateForMarket("thrones", impMarket).mult, 1.0);
+  assert.equal(currencyRateForMarket("thrones", frontMarket).mult, 0.6);
+  assert.equal(currencyRateForMarket("thrones", chaosMarket).blocked, true, "Имперские Троны не ходят у Хаоса");
+  assert.equal(currencyRateForMarket("scrip", frontMarket).mult, 1.0);
+  assert.equal(currencyRateForMarket("aurite", chaosMarket).mult, 0.8);
+  assert.equal(currencyRateForMarket("aurite", chaosMarket).blocked, false, "Слитки Аурития принимают почти везде");
+
+  // 10 Тронов = 1 ОЦ в Империуме (пачка Лхо = 10 Θ)
+  assert.equal(ocToCurrencyUnits("thrones", 1, impMarket), 10);
+  assert.equal(currencyUnitsToOc("thrones", 100, impMarket).effectiveOc, 10);
+  assert.equal(currencyUnitsToOc("thrones", 100, frontMarket).effectiveOc, 6);
+  assert.equal(currencyUnitsToOc("aurite", 10, frontMarket).effectiveOc, 100);
+
+  // Пользовательская валюта мира + привязка к площадке + ересь
+  const warpShard = normalizeCustomCurrency({ ...OPTIONAL_CURRENCY_PRESETS.find(p => p.presetKey === "warp_shards") });
+  const mergedCur = mergeTradeCurrencies([warpShard]);
+  assert.equal(mergedCur.length, 4);
+  assert.equal(currencyRateForMarket(warpShard, impMarket, mergedCur).blocked, true, "Варп-осколки запрещены в Империуме");
+  assert.equal(currencyRateForMarket(warpShard, chaosMarket, mergedCur).mult, 1.25);
+
+  const boundToken = normalizeCustomCurrency({ name: "Жетон доков", short: "Жетон", symbol: "¤", ocPerUnit: 0.1, boundMarketKey: "frontier_port" });
+  assert.equal(currencyRateForMarket(boundToken, frontMarket).mult, 1.0);
+  assert.equal(currencyRateForMarket(boundToken, impMarket).mult, 0.2);
+
+  // Меняла площадки (комиссия 5%..20%)
+  const ex = computeExchangeConversion({ fromCurrency: "thrones", toCurrency: "aurite", amount: 1000, market: impMarket });
+  assert.equal(ex.allowed, true);
+  assert.ok(ex.outUnits >= 8 && ex.outUnits <= 9, `1000 Θ (100 ОЦ) с комиссией ~7% → 9 Au, получили ${ex.outUnits}`);
+  assert.equal(preferredMarketCurrency(impMarket, BUILTIN_CURRENCIES, { preferTier: "retail" }).key, "thrones");
+  assert.equal(preferredMarketCurrency(frontMarket, BUILTIN_CURRENCIES, { preferTier: "retail" }).key, "scrip");
+
+  // Автодобивка хвоста из кошелька и казны
+  const topUp = suggestWalletTopUp({
+    actorWallet: { scrip: 250, thrones: 100 },
+    shipWallet: { aurite: 10 },
+    shortfallOc: 45,
+    market: frontMarket
+  });
+  assert.ok(topUp.totalAddedOc >= 45 && topUp.remainingOc === 0, `Ожидали закрыть 45 ОЦ, осталось ${topUp.remainingOc}`);
+
+  // Мягкий порог наличности: покупка корабельного узла за Троны даёт штраф, за Ауритий — без штрафа
+  const macroBattery = itemDocToTradeLot({
+    name: "Макроорудия",
+    type: "component",
+    system: { kind: "weapon", sp: 1, power: 4, space: 2, rarity: 0, weapon: { wType: "macrobattery" } }
+  });
+  const dealRetailCash = computeBarterDeal({
+    marketKey: "imperial_factorum",
+    offerLots: [{ id: "m1", kind: "currency", currencyKey: "thrones", ocPerUnit: 0.1, currencyTier: "retail", name: "Троны", qty: 50000 }],
+    wantLots: [macroBattery]
+  });
+  assert.ok(dealRetailCash.warnings.some(w => /мелкой розничной валютой/i.test(w.text)), "Должно быть мягкое предупреждение о мелкой рознице");
+  assert.ok(dealRetailCash.breakdown.some(b => b.val <= -15), "Должен применяться штраф к торгу −15..−25");
+  assert.equal(dealRetailCash.autoAccept, false);
+
+  const dealBullion = computeBarterDeal({
+    marketKey: "imperial_factorum",
+    offerLots: [{ id: "m2", kind: "currency", currencyKey: "aurite", ocPerUnit: 10, currencyTier: "bullion", name: "Ауритий", qty: 700 }],
+    wantLots: [macroBattery]
+  });
+  assert.equal(dealBullion.warnings.some(w => /мелкой розничной валютой/i.test(w.text)), false, "Слитки Аурития идут без штрафа порога наличности");
+  assert.equal(evaluateCashCeiling({ offerItems: dealBullion.offerItems, wantItems: dealBullion.wantItems }).triggered, false);
+});
+
+test("GM-релей transferWallet переводит валюту между актёрами с проверкой прав и баланса", async () => {
+  const prevGame = globalThis.game;
+  const gmUser = { id: "u-gm", isGM: true };
+  const playerA = { id: "u-p1", isGM: false };
+  const playerB = { id: "u-p2", isGM: false };
+  const makeMockActor = (id, type, ownerId, wallet) => {
+    const a = {
+      id, type,
+      ownership: { [ownerId]: 3 },
+      testUserPermission: (u, lvl) => u.isGM || (u.id === ownerId && lvl === "OWNER"),
+      system: { wallet: { ...wallet } },
+      update: async (patch) => {
+        for (const [k, v] of Object.entries(patch)) {
+          const curKey = k.replace(/^system\.wallet\./, "");
+          a.system.wallet[curKey] = v;
+        }
+      }
+    };
+    return a;
+  };
+  const a1 = makeMockActor("act1", "character", "u-p1", { thrones: 200, aurite: 5 });
+  const a2 = makeMockActor("act2", "ship", "u-gm", { aurite: 10 });
+  globalThis.game = {
+    user: gmUser,
+    actors: { get: (id) => ({ act1: a1, act2: a2 })[id] || null },
+    users: { get: (id) => ({ "u-gm": gmUser, "u-p1": playerA, "u-p2": playerB })[id] || null },
+    settings: { get: () => [], set: async () => [] }
+  };
+  try {
+    // Чужой игрок не может списать деньги с a1
+    assert.equal(await applyTradeOpAsGM({ op: "transferWallet", fromActorId: "act1", toActorId: "act2", currencyKey: "aurite", amount: 2 }, playerB), false);
+    // Владелец a1 не может перевести больше баланса
+    assert.equal(await applyTradeOpAsGM({ op: "transferWallet", fromActorId: "act1", toActorId: "act2", currencyKey: "aurite", amount: 99 }, playerA), false);
+    // Владелец a1 переводит 3 Au в Казну корабля a2
+    assert.equal(await applyTradeOpAsGM({ op: "transferWallet", fromActorId: "act1", toActorId: "act2", currencyKey: "aurite", amount: 3 }, playerA), true);
+    assert.equal(a1.system.wallet.aurite, 2);
+    assert.equal(a2.system.wallet.aurite, 13);
+  } finally {
+    globalThis.game = prevGame;
+  }
+});
+
+test("TradeExchangeApp, хранилище и шаблоны свободны от ApplicationV2.state, кампанейского хардкода и битых путей иконок", () => {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   const appSrc = readFileSync(path.join(root, "module/apps/trade-exchange.mjs"), "utf8");
   const engSrc = readFileSync(path.join(root, "module/constants/trade-barter.mjs"), "utf8");
+  const curSrc = readFileSync(path.join(root, "module/constants/trade-currencies.mjs"), "utf8");
+  const curEdSrc = readFileSync(path.join(root, "module/apps/trade-currency-editor.mjs"), "utf8");
+  const walSrc = readFileSync(path.join(root, "module/apps/trade/wallet-ui.mjs"), "utf8");
+  const storeSrc = readFileSync(path.join(root, "module/apps/trade/store.mjs"), "utf8");
+  const ctUiSrc = readFileSync(path.join(root, "module/apps/trade/contracts-ui.mjs"), "utf8");
   const hbsSrc = readFileSync(path.join(root, "templates/apps/trade-exchange.hbs"), "utf8");
+  const ctHbsSrc = readFileSync(path.join(root, "templates/apps/trade/tab-contracts.hbs"), "utf8");
 
   assert.equal(/\bthis\.state\b/.test(appSrc), false, "ApplicationV2.state — read-only геттер, используйте tradeState");
   assert.match(appSrc, /decorateCogFrame\(el\)/, "decorateCogFrame принимает первым аргументом HTMLElement (el)");
   assert.equal(/полумрак|кесарион|драйзен|мирена|сумеречн|hook_hunters/i.test(appSrc), false, "В trade-exchange.mjs не должно быть хардкода конкретной кампании");
   assert.equal(/полумрак|сумеречн|чрево левиафана|клейма|hook_hunters/i.test(engSrc), false, "В trade-barter.mjs не должно быть хардкода конкретной кампании");
+  assert.equal(/полумрак|кесарион|сумеречн|hook_hunters/i.test(curSrc + curEdSrc + walSrc + storeSrc + ctUiSrc + ctHbsSrc), false, "В валютах, кошельке, store, contracts-ui и tab-contracts не должно быть хардкода кампании");
   assert.equal(/\.\.\/st\./.test(hbsSrc), false, "Избегайте ../st. внутри вложенных #each — предвычисляйте selected");
   assert.ok(hbsSrc.split(/\r?\n/).length <= 300, "Шаблон trade-exchange.hbs должен быть <= 300 строк");
+  assert.equal(/gear-purity\.webp/.test(hbsSrc), false, "Все иконки вкладок должны ссылаться на существующие ассеты");
 });

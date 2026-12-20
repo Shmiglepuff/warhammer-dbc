@@ -7,7 +7,12 @@ import { MELEE_STANCES, GRIPS, resolveWeaponGrips, gripEffects, gripShortEffect,
 import { shieldCoverageLabel }                     from "../../combat/hand-shield.mjs";
 import { gearNameRu }                              from "../../constants/gear-localization.mjs";
 import { effectiveRange, effectiveClip, effectiveRoF, getModEffects } from "../../combat/weapon-mods.mjs";
-import { qualityEffects }                          from "../../constants/quality.mjs";
+import {
+  qualityEffects,
+  applyDamageFormulaMod,
+  applyShieldRatingQuality,
+  applyShieldOverloadQuality
+} from "../../constants/quality.mjs";
 import { _buildAmmoModString }                     from "../../helpers/utils.mjs";
 import { SHIELD_STATUS }                           from "../../constants/shield-enums.mjs";
 import {
@@ -62,6 +67,11 @@ export function buildShieldData(actor) {
     const statusKey = isSuppressedBarrier ? "inactive" : (s.status || "inactive");
     const status = SHIELD_STATUS[statusKey] || SHIELD_STATUS.inactive;
     const isActive = statusKey === "active";
+    const qKey = s.quality || i.system.quality || "common";
+    const baseMax = Number(s.ratingMax) || 0;
+    const baseOv  = Number(s.overloadThreshold) || 0;
+    const effMax  = i.type === "forcefield" ? applyShieldRatingQuality(baseMax, baseOv, qKey, i) : baseMax;
+    const effOv   = i.type === "forcefield" ? applyShieldOverloadQuality(baseOv, qKey, i) : baseOv;
     return {
       id:                i.id,
       img:               resolveSheetItemIcon(i, actor),
@@ -70,8 +80,8 @@ export function buildShieldData(actor) {
       shieldNature:      s.shieldNature       || "technological",
       shieldType:        s.shieldType         || "dome",
       ratingMin:         s.ratingMin          ?? 0,
-      ratingMax:         s.ratingMax          ?? 0,
-      overloadThreshold: s.overloadThreshold  ?? 0,
+      ratingMax:         effMax,
+      overloadThreshold: effOv,
       isSpecialRating:   s.isSpecialRating    || false,
       currentRating:     isSuppressedBarrier ? 0 : (s.currentRating ?? 0),
       isActive,
@@ -83,7 +93,7 @@ export function buildShieldData(actor) {
       statusCss:         status.css,
       needsRepair:       (statusKey === "overloaded" || statusKey === "damaged"),
       weight:            s.weight             ?? (i.system.weight ?? 0),
-      quality:           s.quality            || i.system.quality || "common",
+      quality:           qKey,
       cyberBadges:       buildItemCyberBadges(i, actor)
     };
   });
@@ -216,8 +226,11 @@ export function applyCombatWeaponsContext(context, actor, system, allItems) {
       : erObj.eff;
     const effClipMax  = (melee || isThrown) ? 0 : effectiveClip(i, modFx, loadedAmmo);
     const effRof      = effectiveRoF(i, modFx, loadedAmmo);
+    // Качество: бонусы урона (рукопашное Best/Аэльдари/Друкхари и стрелковое Аэльдари/Друкхари),
+    // пробития (Аэльдари/Друкхари Best/Arts) и теста атаки (рукопашное Poor/Good/Best/Arts).
+    const qAuto       = qualityEffects(i).auto;
     const basePen     = activeProf ? (Number(activeProf.penetration) || 0) : (Number(s.penetration) || 0);
-    const effPen      = Math.max(0, basePen + (Number(modFx.penMod) || 0) + (Number(ammoSys?.penetrationMod ?? ammoSys?.penMod) || 0));
+    const effPen      = Math.max(0, basePen + (Number(modFx.penMod) || 0) + (Number(ammoSys?.penetrationMod ?? ammoSys?.penMod) || 0) + (Number(qAuto.penMod) || 0));
     const hasBalSet   = modFx.balanceSet !== "" && modFx.balanceSet !== null && modFx.balanceSet !== undefined && Number.isFinite(Number(modFx.balanceSet));
     const effBalance  = melee
       ? weaponEffectiveBalance(i, {
@@ -225,13 +238,12 @@ export function applyCombatWeaponsContext(context, actor, system, allItems) {
           gripKey: activeGripKey
         })
       : (s.balance || 0);
-    // Качество: рукопашное Best — +1 урон; рукопашное — мод теста (Poor −10/Good +5/Best +10)
-    const qAuto       = qualityEffects(i).auto;
-    const qDmgMod     = melee ? (qAuto.damageMod || 0) : 0;
-    const qTestMod    = melee ? (qAuto.testMod   || 0) : 0;
+    const qDmgMod     = Number(qAuto.damageMod) || 0;
+    const qTestMod    = melee ? (qAuto.testMod || 0) : 0;
     const totalDmgMod = (Number(modFx.damageMod ?? modFx.dmgMod) || 0) + (Number(ammoSys?.damageMod ?? ammoSys?.dmgMod) || 0) + qDmgMod + (gripDef?.dmgFlat || 0);
     const dmgBaseStr  = (activeProf?.damage || s.damage || "").trim();
-    const dmgSuffix   = (totalDmgMod ? ` ${totalDmgMod > 0 ? "+" : ""}${totalDmgMod}` : "") + (gripDef?.sbHalf ? " (½S.b)" : "");
+    const dmgCombined = applyDamageFormulaMod(dmgBaseStr, totalDmgMod);
+    const dmgDisplay  = dmgCombined + (gripDef?.sbHalf ? " (½S.b)" : "");
     const dmgTypeKey  = activeProf?.damageType || s.damageType;
 
     const magLow   = !melee && !isThrown && (s.magazineCur || 0) > 0
@@ -254,7 +266,7 @@ export function applyCombatWeaponsContext(context, actor, system, allItems) {
       weaponTypeLabel: WEAPON_TYPES[s.weaponType] ?? s.weaponType ?? "",
       range:           effRange,
       balance:         effBalance,
-      damage:          dmgBaseStr + dmgSuffix,
+      damage:          dmgDisplay,
       damageType:      DAMAGE_TYPES[dmgTypeKey] ?? dmgTypeKey,
       penetration:     effPen,
       rof:             isThrown ? "" : `${effRof.single}/${effRof.semi}/${effRof.full}`,
@@ -381,19 +393,25 @@ export function applyGearContext(context, allItems) {
   const armorTargetsPower = armorItems.filter(a => a.system.armorType === "power" || a.system.armorType === "aspect")
     .map(a => ({ id: a.id, name: gearNameRu(a.name), equipped: a.system.equipped ?? false }));
 
-  context.gearWeapons = weaponItems.map(i => ({
-    id: i.id, name: gearNameRu(i.name), img: resolveSheetItemIcon(i), equipped: i.system.equipped ?? false,
-    isMelee:     ["melee", "thrown"].includes(i.system.weaponClass) && !Number(i.system.magazineMax),
-    weaponClass: WEAPON_CLASSES[i.system.weaponClass] ?? i.system.weaponClass,
-    weaponType:  WEAPON_TYPES[i.system.weaponType] ?? i.system.weaponType,
-    damage:      i.system.damage,
-    damageType:  DAMAGE_TYPES[i.system.damageType] ?? i.system.damageType,
-    magazineCur: i.system.magazineCur,
-    magazineMax: i.system.magazineMax,
-    weight:      i.system.weight,
-    cyberBadges: buildItemCyberBadges(i),
-    mods:        (weaponModsByHost.get(i.id) || []).map(weaponModView)
-  }));
+  context.gearWeapons = weaponItems.map(i => {
+    const qAuto = qualityEffects(i).auto;
+    const effDmg = applyDamageFormulaMod(i.system.damage, qAuto.damageMod || 0);
+    return {
+      id: i.id, name: gearNameRu(i.name), img: resolveSheetItemIcon(i), equipped: i.system.equipped ?? false,
+      isMelee:     ["melee", "thrown"].includes(i.system.weaponClass) && !Number(i.system.magazineMax),
+      weaponClass: WEAPON_CLASSES[i.system.weaponClass] ?? i.system.weaponClass,
+      weaponType:  WEAPON_TYPES[i.system.weaponType] ?? i.system.weaponType,
+      damage:      effDmg,
+      penetration: Math.max(0, (Number(i.system.penetration) || 0) + (Number(qAuto.penMod) || 0)),
+      damageType:  DAMAGE_TYPES[i.system.damageType] ?? i.system.damageType,
+      magazineCur: i.system.magazineCur,
+      magazineMax: i.system.magazineMax,
+      weight:      i.system.weight,
+      quality:     i.system.quality || "common",
+      cyberBadges: buildItemCyberBadges(i),
+      mods:        (weaponModsByHost.get(i.id) || []).map(weaponModView)
+    };
+  });
 
   // Свободные моды оружия (не установлены или носитель удалён)
   context.gearWeaponModsFree = allWeaponMods
@@ -410,6 +428,9 @@ export function applyGearContext(context, allItems) {
 
   context.gearArmor = armorItems.map(i => {
     const helmetOffEff = isHelmetOffEffective(i, { enabled: helmetlessOn });
+    const apBonus = Number(qualityEffects(i).auto.apAll) || 0;
+    const effAp = (raw) => { const b = Number(raw) || 0; return b > 0 ? Math.max(0, b + apBonus) : 0; };
+    const headEff = effAp(i.system.head);
     return {
       id:        i.id,
       name:      gearNameRu(i.name),
@@ -423,15 +444,16 @@ export function applyGearContext(context, allItems) {
       historyCount: (historiesOn && isPowerArmourItem(i) && Array.isArray(i.system.armourHistories))
         ? i.system.armourHistories.length
         : 0,
-      head:      i.system.head       ?? 0,
-      headDisplay: helmetOffEff ? 0 : (i.system.head ?? 0),
-      body:      i.system.body       ?? 0,
-      leftArm:   i.system.leftArm    ?? 0,
-      rightArm:  i.system.rightArm   ?? 0,
-      leftLeg:   i.system.leftLeg    ?? 0,
-      rightLeg:  i.system.rightLeg   ?? 0,
+      head:      headEff,
+      headDisplay: helmetOffEff ? 0 : headEff,
+      body:      effAp(i.system.body),
+      leftArm:   effAp(i.system.leftArm),
+      rightArm:  effAp(i.system.rightArm),
+      leftLeg:   effAp(i.system.leftLeg),
+      rightLeg:  effAp(i.system.rightLeg),
       weight:    i.system.weight     ?? 0,
       stacks:    i.system.stacks     ?? false,
+      quality:   i.system.quality    || "common",
       cyberBadges: buildItemCyberBadges(i),
       mods:      (armorModsByHost.get(i.id) || []).map(m => armorModView(m, i))
     };
