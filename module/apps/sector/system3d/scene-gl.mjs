@@ -400,7 +400,17 @@ export function renderSystemSceneGL(S3D, {
       gl.uniform3fv(pbd.u.uColB, bbColB);
       gl.uniform3fv(pbd.u.uAtmoCol, bbAtmo);
       gl.uniform3fv(pbd.u.uLightDir, lLocal);
+      const isGatePlane = bbKind === 13;
+      if (isGatePlane) {
+        const gYaw = (sp.seed || 17) * 0.017;
+        gl.uniform3f(pbd.u.uCamRight, Math.cos(gYaw), 0, -Math.sin(gYaw));
+        gl.uniform3f(pbd.u.uCamUp, 0, 1, 0);
+      }
       gl.drawArrays(gl.TRIANGLES, 0, 6);
+      if (isGatePlane) {
+        gl.uniform3fv(pbd.u.uCamRight, S3D.cam.right);
+        gl.uniform3fv(pbd.u.uCamUp, S3D.cam.up);
+      }
     }
 
     if (glbUrl) {

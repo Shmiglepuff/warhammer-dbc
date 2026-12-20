@@ -129,9 +129,9 @@
 }
 
 .warhammer-dbc .char-table-edit th.cte-name { width: 8%; text-align: center; padding-left: 3px; }
-.warhammer-dbc .char-table-edit th.cte-imp  { width: 22%; }
-.warhammer-dbc .char-table-edit th.cte-num  { width: 8%; }
-.warhammer-dbc .char-table-edit th.cte-cost { width: 22%; }
+.warhammer-dbc .char-table-edit th.cte-imp  { width: 27%; }
+.warhammer-dbc .char-table-edit th.cte-num  { width: 7.25%; }
+.warhammer-dbc .char-table-edit th.cte-cost { width: 21.5%; }
 .warhammer-dbc .char-table-edit .cte-imp-cell select { width: 100%; box-sizing: border-box; font-size: 0.82em; }
 .warhammer-dbc .char-table-edit td { height: 30px; vertical-align: middle; }
 
@@ -214,11 +214,11 @@
 }
 
 /* В «Цену» помещаются бейдж Д/Н/В + поле + кнопка ★ — колонка шире остальных. */
-.warhammer-dbc .skills-advance-table .sa-name  { width: 28%; text-align: left; padding-left: 6px; }
-.warhammer-dbc .skills-advance-table .sa-char  { width: 12%; }
-.warhammer-dbc .skills-advance-table .sa-rank  { width: 21%; }
-.warhammer-dbc .skills-advance-table .sa-total { width: 10%; }
-.warhammer-dbc .skills-advance-table .sa-cost  { width: 29%; }
+.warhammer-dbc .skills-advance-table .sa-name  { width: 25%; text-align: left; padding-left: 6px; }
+.warhammer-dbc .skills-advance-table .sa-char  { width: 10%; }
+.warhammer-dbc .skills-advance-table .sa-rank  { width: 30%; }
+.warhammer-dbc .skills-advance-table .sa-total { width: 8%; }
+.warhammer-dbc .skills-advance-table .sa-cost  { width: 27%; }
 /* Селект характеристики у Ремесла — на всю ячейку, без «съезда». */
 .warhammer-dbc .sa-char-cell { padding: 2px 3px !important; }
 .warhammer-dbc .sa-char-cell select { width: 100%; box-sizing: border-box; font-size: 0.8em; padding: 1px 2px; }

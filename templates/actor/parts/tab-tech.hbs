@@ -29,10 +29,14 @@
     <div class="tcx-gauge tcx-en">
       <div class="tcx-g-head">{{{techIcon "energy"}}} <span>КАТУШКА ПОТЕНЦИИ</span>
         {{#if energy.upkeep}}<em class="tcx-upkeep is-en" data-tooltip="Поддержание активных Процессов в Энергии за ход">−{{energy.upkeep}}⚡/ход</em>{{/if}}
-        {{#if system.energy.bonusMax}}<em class="tcx-bonus" data-tooltip="Бонус от имплантов (Катушка, Мотивные Банки, Силовой Заряд и т.п.)">+{{system.energy.bonusMax}} = {{system.energy.maxTotal}}</em>{{/if}}
+        {{#if system.energy.bonusMax}}<em class="tcx-bonus" data-tooltip="Бонус от имплантов (Катушка, Мотивные Банки, Силовой Заряд и т.п.): +{{system.energy.bonusMax}} → итого {{system.energy.maxTotal}}">+{{system.energy.bonusMax}}</em>{{/if}}
         <button type="button" class="tech-electoo-btn tcx-mini" data-tooltip="Электу-Индукторы (стр. 367): зарядить Катушку от батарей или электросети"><i class="fa-solid fa-bolt"></i> Заряд</button>
       </div>
+      {{#if system.energy.bonusMax}}
+      <div class="tcx-g-read"><input type="number" class="energy-input" value="{{system.energy.value}}" min="0" data-tooltip="Текущий заряд Катушки Потенции"/><span>/</span><strong class="tcx-en-total" data-tooltip="Итоговый максимум: база {{system.energy.max}} + импланты {{system.energy.bonusMax}} = {{system.energy.maxTotal}}">{{system.energy.maxTotal}}</strong><label class="tcx-en-base" data-tooltip="База максимума Катушки (сверх бонуса имплантов +{{system.energy.bonusMax}})"><span>база</span><input type="number" class="energy-max-input" value="{{system.energy.max}}" min="0"/></label></div>
+      {{else}}
       <div class="tcx-g-read"><input type="number" class="energy-input" value="{{system.energy.value}}" min="0"/><span>/</span><input type="number" class="energy-max-input" value="{{system.energy.max}}" min="0" data-tooltip="База максимума Катушки Потенции"/></div>
+      {{/if}}
       <div class="tcx-g-cells">{{#each energy.pips as |p|}}<i class="{{#if p.on}}on{{/if}}"></i>{{/each}}{{#unless energy.pips.length}}<em>— катушка не установлена —</em>{{/unless}}</div>
     </div>
 

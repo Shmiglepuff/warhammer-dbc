@@ -178,11 +178,37 @@ export const normalizeGearName = value => String(value || "").toLowerCase()
 const libraryNames = new Map(Object.entries(GEAR_LIBRARY_NAMES));
 for (const [en, ru] of Object.entries(GEAR_NAME_ALIASES)) libraryNames.set(normalizeGearName(en), ru);
 
+function findTopLevelSlash(text) {
+  let depth = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === "(" || ch === "[" || ch === "«") depth++;
+    else if (ch === ")" || ch === "]" || ch === "»") depth = Math.max(0, depth - 1);
+    else if (ch === "/" && depth === 0) return i;
+  }
+  return -1;
+}
+
 export function gearNameRu(raw) {
   const text = String(raw || "").trim();
   if (!text) return "";
-  const parts = text.split("/").map(part => part.trim()).filter(Boolean);
-  if (parts.length > 1 && /[а-яё]/i.test(parts.at(-1))) return parts.at(-1);
+  // Режем только двуязычные пары «English / Русское» или «Русское / English» по слешу ВНЕ скобок.
+  // Названия вида «Отсеки (Крейсеры/Гранд)» или «Пернатое/Шипованное» сохраняются целиком.
+  const slashIdx = findTopLevelSlash(text);
+  if (slashIdx > 0) {
+    const left = text.slice(0, slashIdx).trim();
+    const right = text.slice(slashIdx + 1).trim();
+    if (left && right) {
+      const leftCore = left.replace(/\([^)]*\)/g, "").trim();
+      const rightCore = right.replace(/\([^)]*\)/g, "").trim();
+      const leftHasRu = /[а-яё]/i.test(leftCore);
+      const leftHasEn = /[a-z]/i.test(leftCore);
+      const rightHasRu = /[а-яё]/i.test(rightCore);
+      const rightHasEn = /[a-z]/i.test(rightCore);
+      if (!leftHasRu && leftHasEn && rightHasRu) return right;
+      if (leftHasRu && !rightHasRu && rightHasEn) return left;
+    }
+  }
   return libraryNames.get(normalizeGearName(text)) || text;
 }
 

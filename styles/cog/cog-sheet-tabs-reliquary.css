@@ -1566,6 +1566,8 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .pgx-bad
   background: transparent !important;
   min-height: 22px !important;
   height: auto !important;
+  max-width: 100%;
+  white-space: normal !important;
   padding: 2px 8px !important;
   font-family: var(--cs-f-ui) !important;
   font-size: calc(11px + var(--wfz, 0px)) !important;
@@ -2237,4 +2239,115 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .bsx-sur
   background: transparent !important;
 }
 
+/* ══ v0.8.26: Доводка Реликвария (Снаряжение, Тех, Способности, Развитие, Записи) ══ */
+
+/* Снаряжение: фильтры категорий — кованые 7-темные мини-плашки вместо HTML-таблеток */
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .gx-chip {
+  min-height: 25px !important;
+  height: auto !important;
+  padding: 2px 8px !important;
+  border: 3px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 3px 6px stretch !important;
+  background: transparent !important;
+  color: var(--cs-ink) !important;
+  font-family: var(--cs-f-ui) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.05em !important;
+  text-shadow: 0 1px 2px #000 !important;
+  box-shadow: none !important;
+  transition: filter 0.14s ease, color 0.14s ease !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .gx-chip b {
+  font-family: var(--cs-f-num) !important;
+  color: var(--cs-rim-hi) !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .gx-chip:hover {
+  color: #ffffff !important;
+  filter: brightness(1.22);
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .gx-chip.active {
+  border-image: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) 18 76 18 84 fill / 4px 8px stretch !important;
+  background: transparent !important;
+  color: #ffffff !important;
+  filter: var(--cs-tab-act-flt) drop-shadow(0 0 6px var(--cs-glow)) !important;
+  box-shadow: none !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .gx-chip.active b {
+  color: var(--cs-rim-hi) !important;
+}
+
+/* Тех: итоговый максимум Катушки Потенции (9 / 9 + компактная база) */
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .tcx-en-total {
+  display: inline-grid;
+  place-items: center;
+  min-width: 40px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-image: var(--cs-well-slot-url, url("../../assets/rogue-trader/sheet/cs-well-slot.webp")) 26 32 26 32 fill / 4px 6px stretch;
+  font: 700 18px/1 var(--cs-f-num, "WH Jura", sans-serif);
+  color: var(--cs-rim-hi, #f0d48a);
+  text-shadow: 0 1px 3px #000;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .tcx-en-base {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  font: 600 10px/1 var(--cs-f-ui, "WH Cuprum", sans-serif);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--cs-muted);
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content .tcx-en-base input.energy-max-input {
+  width: 34px !important;
+  height: 22px !important;
+  font-size: 13px !important;
+}
+
+/* Способности и Записи: высокая контрастность подсказок и заголовков во всех 7 темах (в т.ч. Ночные Лорды и Кхорн) */
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx-tips {
+  color: var(--cs-ink) !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx-tips i {
+  color: var(--cs-rim-hi) !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .origin-chars {
+  color: var(--cs-rim-hi) !important;
+}
+
+/* Записи → Телосложение: латунная рунная бусина вместо дефолтной синей радиокнопки браузера */
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .body-type-opt input[type="radio"] {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  width: 14px !important;
+  min-width: 14px !important;
+  height: 14px !important;
+  margin: 0 !important;
+  border-radius: 50% !important;
+  border: 1.5px solid color-mix(in srgb, var(--cs-rim) 78%, #000) !important;
+  background: radial-gradient(circle at 35% 35%, color-mix(in srgb, var(--cs-bg-1) 80%, #fff 8%), var(--cs-bg-0)) !important;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.85) !important;
+  display: inline-grid !important;
+  place-items: center !important;
+  cursor: pointer;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .body-type-opt input[type="radio"]:checked {
+  border-color: var(--cs-rim-hi) !important;
+  background: radial-gradient(circle at 50% 50%, var(--cs-acc-hi, var(--cs-rim-hi)) 0 42%, var(--cs-bg-0) 58%) !important;
+  box-shadow: 0 0 7px var(--cs-glow), inset 0 0 2px #000 !important;
+}
+
+/* Развитие: компактные отступы у select внутри таблиц характеристик и навыков, чтобы ранги не обрезались */
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.cte-imp-cell select, .sa-rank-cell select) {
+  padding-left: 4px !important;
+  padding-right: 15px !important;
+  background-position: right 4px center, center !important;
+  font-size: calc(10.5px + var(--wfz, 0px)) !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .tcx-g-head {
+  flex-wrap: nowrap !important;
+  gap: 4px !important;
+}
 

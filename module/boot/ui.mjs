@@ -70,7 +70,7 @@ function mountBestiaryButton(element) {
   button.type = "button";
   button.className = "wh-bestiary-open";
   button.dataset.tooltip = "Каталог противников и генератор отряда (только ГМ)";
-  button.innerHTML = `<span class="wbo-sigil" inert><i class="fa-solid fa-skull"></i></span>
+  button.innerHTML = `<span class="wbo-sigil" inert><img src="systems/warhammer-dbc/assets/rogue-trader/ui/rt-bestiary-crest.webp" alt="" decoding="async"/></span>
     <span class="wbo-text" inert><b>Кузница Бестиария</b><small>каталог · генератор отряда</small></span>
     <i class="wbo-arrow fa-solid fa-chevron-right" inert></i>`;
   button.addEventListener("click", event => { event.preventDefault(); openBestiary(); });

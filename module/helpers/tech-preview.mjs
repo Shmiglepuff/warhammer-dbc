@@ -572,7 +572,7 @@ export function summarizeTechPowerBadges(sys) {
     push("tech", `✕ ${s.xLabel || "X"}`, `Переменный параметр активации: ${s.xLabel || "X"}`);
   }
   if (meta.iron) {
-    const shortIron = meta.iron.length > 28 ? `${meta.iron.slice(0, 26)}…` : meta.iron;
+    const shortIron = meta.iron.length > 64 ? `${meta.iron.slice(0, 62)}…` : meta.iron;
     push("tech", `◈ ${shortIron}`, `Требуемое Железо: ${meta.iron}`);
   }
 

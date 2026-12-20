@@ -851,14 +851,15 @@ html .application.wh-cog.wh-holo.character > .window-content::after {
   display: none !important;
 }
 
-/* Нижняя строка литании внутри нижней рамки */
+/* Нижняя строка литании строго по центру нижней 12px рамки */
 html .application.wh-cog.wh-holo.character > .whc-casing .whc-footer {
   left: 14px;
   right: 28px;
   bottom: -10px;
-  height: 11px;
+  height: 10px;
+  line-height: 10px;
   font-family: var(--cs-f-title);
-  font-size: 10px;
+  font-size: 9px;
   color: color-mix(in srgb, var(--cs-rim-hi) 76%, transparent);
 }
 html .application.wh-cog.wh-holo.character > .whc-casing .whc-led {
@@ -1306,7 +1307,7 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-cha
   background: var(--cs-stat-url) center / 100% 100% no-repeat !important;
   box-shadow: none !important;
   filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.82));
-  padding: var(--cs-st-top) 10px var(--cs-st-bot) !important;
+  padding: var(--cs-st-top) 6px var(--cs-st-bot) !important;
   transition: transform 0.14s ease, filter 0.16s ease;
 }
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-char::before,
@@ -1381,23 +1382,23 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-nam
 /* Нижний отсек плашки: живописный медальон бонуса + бесшовный ввод урона ВНУТРИ границ! */
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-foot {
   margin-top: auto;
-  padding: 3px 2px 1px !important;
+  padding: 3px 0 1px !important;
   justify-content: center !important;
-  gap: 4px !important;
+  gap: 2px !important;
   border-top: none !important;
   background: transparent !important;
 }
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-bonus {
-  width: 22px !important;
-  min-width: 22px !important;
-  height: 22px !important;
+  width: 20px !important;
+  min-width: 20px !important;
+  height: 20px !important;
   padding: 0 !important;
   clip-path: none !important;
   background: var(--cs-bonus-boss-url, url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp")) center / contain no-repeat !important;
   filter: var(--cs-tab-flt) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.92));
   color: var(--cs-ink-hi) !important;
   font-family: var(--cs-f-num) !important;
-  font-size: 11px !important;
+  font-size: 10.5px !important;
   font-weight: 700 !important;
   line-height: 1 !important;
   text-shadow: 0 1px 2px #000000 !important;
@@ -1406,26 +1407,38 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-bon
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-dmg {
   display: inline-flex !important;
   align-items: center !important;
-  gap: 2px !important;
+  gap: 1px !important;
   padding: 0 !important;
   color: rgba(224, 78, 72, 0.72) !important;
 }
-html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-dmg input {
-  width: 18px !important;
-  min-width: 18px !important;
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-dmg i {
+  font-size: 9px !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content .stx-dmg input {
+  width: 22px !important;
+  min-width: 22px !important;
   height: 18px !important;
   padding: 0 !important;
+  margin: 0 !important;
   border: none !important;
   border-image: none !important;
   border-bottom: 1px solid transparent !important;
   border-radius: 0 !important;
   background: transparent !important;
   box-shadow: none !important;
+  appearance: textfield !important;
+  -moz-appearance: textfield !important;
   font-family: var(--cs-f-num) !important;
   font-size: 11px !important;
   font-weight: 700 !important;
   text-align: center !important;
   color: var(--cs-muted) !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content .stx-dmg input::-webkit-outer-spin-button,
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content .stx-dmg input::-webkit-inner-spin-button {
+  -webkit-appearance: none !important;
+  margin: 0 !important;
+  display: none !important;
 }
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-dmg input:hover,
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-dmg input:focus {
@@ -1524,19 +1537,20 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .leng-ta
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.cbx-subtab, .bcx-subtab, .leng-tab) {
   min-height: 30px !important;
   height: auto !important;
-  padding: 3px 10px !important;
+  padding: 3px 6px !important;
+  gap: 4px !important;
   border: 4px solid transparent !important;
-  border-left-width: 10px !important;
-  border-right-width: 10px !important;
+  border-left-width: 7px !important;
+  border-right-width: 7px !important;
   border-radius: 0 !important;
-  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 76 18 84 fill / 4px 10px stretch !important;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 76 18 84 fill / 4px 7px stretch !important;
   background: transparent !important;
   box-shadow: none !important;
   filter: var(--cs-tab-flt);
   font-family: var(--cs-f-ui) !important;
   font-weight: 600 !important;
   line-height: 1.2 !important;
-  letter-spacing: 0.04em !important;
+  letter-spacing: 0.03em !important;
   white-space: nowrap !important;
   color: var(--cs-ink) !important;
   text-shadow: 0 1px 3px #000000 !important;
@@ -3351,17 +3365,17 @@ html.wh-theme-harlequin .application.wh-cog.wh-holo:is(.character, .daemon, .dem
   filter: brightness(1.18) drop-shadow(0 0 8px rgba(240, 56, 120, 0.36)) !important;
 }
 html.wh-theme-harlequin .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.cbx-subtab, .bcx-subtab, .leng-tab):not(.active):not(.is-active) {
-  padding: 4px 10px !important;
+  padding: 3px 6px !important;
   min-height: 28px !important;
   border: 4px solid transparent !important;
   border-left-width: 7px !important;
   border-right-width: 7px !important;
   border-image: var(--cs-mini-plate-url) 50 52 50 52 fill / 4px 7px stretch !important;
-  letter-spacing: 0.03em !important;
+  letter-spacing: 0.02em !important;
   color: #dfd6f2 !important;
 }
 html.wh-theme-harlequin .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.cbx-subtab.active, .bcx-subtab.active, .leng-tab.is-active) {
-  padding: 4px 10px !important;
+  padding: 3px 6px !important;
   min-height: 28px !important;
   border: 4px solid transparent !important;
   border-left-width: 7px !important;

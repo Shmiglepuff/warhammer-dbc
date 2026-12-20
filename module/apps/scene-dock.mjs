@@ -609,8 +609,8 @@ export function renderDockHTML(m, open, hidden = false, style = "full", isFloati
         </div>
 
         <div class="wh-sd-foot">
-          <div role="button" tabindex="0" class="wh-sd-techbar" data-sd-toggle="1" aria-expanded="${open ? "true" : "false"}" data-tooltip="Ауспекс мира — показания среды и единая панель управления системой">
-            <i class="wh-sd-tech-ico fa-solid fa-compass" aria-hidden="true"></i>
+          <div role="button" tabindex="0" class="wh-sd-techbar" data-sd-toggle="1" aria-expanded="${open ? "true" : "false"}" data-tooltip="Ауспекс мира — показания среды и единая панель управления системой" data-tooltip-direction="DOWN">
+            <img class="wh-sd-tech-ico" src="systems/warhammer-dbc/assets/rogue-trader/ui/rt-compass-rose.webp" alt="" aria-hidden="true" decoding="async"/>
             <span class="wh-sd-tech-lbl">АУСПЕКС МИРА</span>
             <i class="wh-sd-chev fa-solid fa-chevron-right" aria-hidden="true"></i>
           </div>

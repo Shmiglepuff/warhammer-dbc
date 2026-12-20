@@ -322,9 +322,10 @@ html body .application:is(
   left: 14px;
   right: 28px;
   bottom: -10px;
-  height: 11px;
+  height: 10px;
+  line-height: 10px;
   font-family: var(--cs-f-title);
-  font-size: 10px;
+  font-size: 9px;
   color: color-mix(in srgb, var(--cs-rim-hi) 76%, transparent);
 }
 html body .application:is(
@@ -987,6 +988,13 @@ html .application.wh-veil :is(.vx-announce, .vx-cast) {
 html .application.wh-veil :is(.tr-btn, .vx-btn, .vx-sub-reset, .vx-announce, .vx-cast, .dfl-btn):hover {
   color: #ffffff !important;
   filter: brightness(1.24) drop-shadow(0 0 8px var(--cs-glow));
+}
+html .application.wh-veil .tr-btn-ico {
+  width: 17px !important;
+  height: 17px !important;
+  object-fit: cover !important;
+  border: 1px solid color-mix(in srgb, var(--cs-rim) 65%, #000);
+  flex: none;
 }
 html .application.wh-veil :is(.vx-jbtn, .vx-hbtn) {
   border: 4px solid transparent !important;
@@ -1686,6 +1694,14 @@ html .application.wh-bestiary-dialog .bf-brand-sigil {
 html .application.wh-bestiary-dialog .bf-brand-sigil i {
   transform: none !important;
   color: var(--cs-rim-hi) !important;
+}
+html .application.wh-bestiary-dialog .bf-brand-sigil img {
+  width: 38px !important;
+  height: 38px !important;
+  object-fit: contain !important;
+  display: block;
+  border: 0 !important;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.85));
 }
 html .application.wh-bestiary-dialog .bf-brand h2 {
   font-family: var(--cs-f-title) !important;

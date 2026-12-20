@@ -300,6 +300,7 @@ body:not(.wh-select-skin) :where(.application, .app.window-app, dialog, #sidebar
 
 /* ── Подсказки — 7-темный стиль Реликвария ───────────────────────────────── */
 #tooltip, aside#tooltip, .locked-tooltip {
+  max-width: min(360px, calc(100vw - 16px));
   background: linear-gradient(180deg, var(--cs-bg-1, #0c1210), var(--cs-bg-0, #060908)) !important;
   color: var(--cs-ink-hi, #f6edd6) !important;
   border: 1px solid color-mix(in srgb, var(--cs-rim, #c49c4e) 68%, #000) !important;

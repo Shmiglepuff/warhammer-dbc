@@ -340,9 +340,8 @@ body.wh-anim-focus .application.wh-cog.wh-cog:not(.wh-live) > .window-content > 
 /* ── Снаряжение: строка нагрузки и фильтр категорий ──────────────────── */
 .wh-cog .gear-cog .gx-top { display: flex; align-items: stretch; gap: 8px; margin-bottom: 6px; }
 .wh-cog .gear-cog .gx-top .gear-load-panel { flex: 1 1 auto; margin: 0; }
-.wh-cog .gear-cog .gx-top .gear-add-row { flex: none; display: grid; grid-template-columns: repeat(2, auto); align-content: center; gap: 3px 4px; margin: 0; }
-.wh-cog.wh-cog.wh-holo .gear-cog .gx-top .gear-add-btn { height: 22px; min-height: 0; padding: 0 9px; font-size: calc(10.5px + var(--wfz, 0px)); width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; }
-.wh-cog .gear-cog .gx-top .craft-workshop-open-btn { grid-column: 1 / -1; }
+.wh-cog .gear-cog .gx-top .gear-add-row { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: center; gap: 4px; margin: 0; }
+.wh-cog.wh-cog.wh-holo .gear-cog .gx-top .gear-add-btn { height: 24px; min-height: 0; padding: 0 8px; font-size: calc(10.5px + var(--wfz, 0px)); width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; }
 .wh-cog.wh-cog.wh-holo .gear-cog .gear-load { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 4px 8px; }
 .wh-cog.wh-cog.wh-holo .gear-cog .gear-load .gl-bar { margin: 0; }
 .wh-cog .gx-filter { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 6px; }

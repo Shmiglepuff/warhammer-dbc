@@ -15,17 +15,17 @@ import { evalTest } from "../helpers/test.mjs";
 
 // ── 1. Шкала Редкости → Модификатор Реквизиции и Очки Ценности (ОЦ) ─────────
 export const TRADE_RARITY_TABLE = Object.freeze([
-  { r: -5, label: "−5 Повсеместно",       short: "Повсеместно",       reqMod:  70, unit: 1,   lc: 10,   searchMod:  30, minInf: 0,  access: "Открытый прилавок" },
-  { r: -4, label: "−4 Распространено",    short: "Распространено",    reqMod:  50, unit: 2,   lc: 18,   searchMod:  20, minInf: 0,  access: "Открытый прилавок" },
-  { r: -3, label: "−3 Изобильно",         short: "Изобильно",         reqMod:  30, unit: 3,   lc: 28,   searchMod:  15, minInf: 0,  access: "Открытый прилавок" },
-  { r: -2, label: "−2 Обычно",            short: "Обычно",            reqMod:  20, unit: 5,   lc: 45,   searchMod:  10, minInf: 0,  access: "Открытый прилавок" },
-  { r: -1, label: "−1 Средне",            short: "Средне",            reqMod:  10, unit: 8,   lc: 70,   searchMod:   5, minInf: 0,  access: "Открытый прилавок" },
-  { r:  0, label: "0 Дефицит",            short: "Дефицит",           reqMod:   0, unit: 14,  lc: 120,  searchMod:   0, minInf: 0,  access: "Проверенные лавки" },
-  { r:  1, label: "+1 Редко",             short: "Редко",             reqMod: -10, unit: 24,  lc: 210,  searchMod: -10, minInf: 15, access: "Знакомый брокер / Inquiry +0" },
-  { r:  2, label: "+2 Очень редко",       short: "Очень редко",       reqMod: -20, unit: 42,  lc: 360,  searchMod: -20, minInf: 25, access: "Закрытые склады / Inquiry −10 или Inf 25+" },
-  { r:  3, label: "+3 Чрезвычайно редко", short: "Чрезвыч. редко",    reqMod: -30, unit: 75,  lc: 640,  searchMod: -30, minInf: 35, access: "Тайные аукционы / Inquiry −20 или Inf 35+" },
-  { r:  4, label: "+4 Почти уникально",   short: "Почти уникально",   reqMod: -50, unit: 140, lc: 1200, searchMod: -40, minInf: 45, access: "Личная аудиенция / Inf 45+ или Услуга" },
-  { r:  5, label: "+5 Уникально",         short: "Уникально",         reqMod: -70, unit: 280, lc: 2400, searchMod: -50, minInf: 55, access: "Особая наводка / Inf 55+ и Поручительство" }
+  { r: -5, label: "−5 Повсеместно",       short: "Повсеместно",       reqMod:  70, unit: 2,   lc: 25,   searchMod:  30, minInf: 0,  access: "Открытый прилавок" },
+  { r: -4, label: "−4 Распространено",    short: "Распространено",    reqMod:  50, unit: 4,   lc: 45,   searchMod:  20, minInf: 0,  access: "Открытый прилавок" },
+  { r: -3, label: "−3 Изобильно",         short: "Изобильно",         reqMod:  30, unit: 7,   lc: 75,   searchMod:  15, minInf: 0,  access: "Открытый прилавок" },
+  { r: -2, label: "−2 Обычно",            short: "Обычно",            reqMod:  20, unit: 12,  lc: 125,  searchMod:  10, minInf: 0,  access: "Открытый прилавок" },
+  { r: -1, label: "−1 Средне",            short: "Средне",            reqMod:  10, unit: 20,  lc: 200,  searchMod:   5, minInf: 0,  access: "Открытый прилавок" },
+  { r:  0, label: "0 Дефицит",            short: "Дефицит",           reqMod:   0, unit: 35,  lc: 340,  searchMod:   0, minInf: 0,  access: "Проверенные лавки" },
+  { r:  1, label: "+1 Редко",             short: "Редко",             reqMod: -10, unit: 60,  lc: 580,  searchMod: -10, minInf: 15, access: "Знакомый брокер / Inquiry +0" },
+  { r:  2, label: "+2 Очень редко",       short: "Очень редко",       reqMod: -20, unit: 105, lc: 1000, searchMod: -20, minInf: 25, access: "Закрытые склады / Inquiry −10 или Inf 25+" },
+  { r:  3, label: "+3 Чрезвычайно редко", short: "Чрезвыч. редко",    reqMod: -30, unit: 190, lc: 1800, searchMod: -30, minInf: 35, access: "Тайные аукционы / Inquiry −20 или Inf 35+" },
+  { r:  4, label: "+4 Почти уникально",   short: "Почти уникально",   reqMod: -50, unit: 360, lc: 3400, searchMod: -40, minInf: 45, access: "Личная аудиенция / Inf 45+ или Услуга" },
+  { r:  5, label: "+5 Уникально",         short: "Уникально",         reqMod: -70, unit: 700, lc: 6500, searchMod: -50, minInf: 55, access: "Особая наводка / Inf 55+ и Поручительство" }
 ]);
 
 export const TRADE_RARITY_BY_R = Object.freeze(
@@ -39,11 +39,11 @@ export function rarityRow(r) {
 
 // ── 2. Качество товара ──────────────────────────────────────────────────────
 export const TRADE_QUALITY = Object.freeze({
-  poor:    { key: "poor",    label: "Низкое (Poor.Q)",      short: "Poor.Q",  mult: 0.5, reqMod:  10 },
-  common:  { key: "common",  label: "Обычное (Comm.Q)",     short: "Comm.Q",  mult: 1.0, reqMod:   0 },
-  good:    { key: "good",    label: "Хорошее (Good.Q)",     short: "Good.Q",  mult: 2.0, reqMod: -10 },
-  best:    { key: "best",    label: "Высшее (Best.Q)",      short: "Best.Q",  mult: 3.5, reqMod: -20 },
-  artisan: { key: "artisan", label: "Ремесленное (Arts.Q)", short: "Arts.Q",  mult: 8.0, reqMod: -70 }
+  poor:    { key: "poor",    label: "Низкое (Poor.Q)",      short: "Poor.Q",  mult: 0.5, shipMult: 0.65, reqMod:  10 },
+  common:  { key: "common",  label: "Обычное (Comm.Q)",     short: "Comm.Q",  mult: 1.0, shipMult: 1.00, reqMod:   0 },
+  good:    { key: "good",    label: "Хорошее (Good.Q)",     short: "Good.Q",  mult: 2.0, shipMult: 1.50, reqMod: -10 },
+  best:    { key: "best",    label: "Высшее (Best.Q)",      short: "Best.Q",  mult: 3.5, shipMult: 2.25, reqMod: -20 },
+  artisan: { key: "artisan", label: "Ремесленное (Arts.Q)", short: "Arts.Q",  mult: 8.0, shipMult: 4.00, reqMod: -70 }
 });
 
 // ── 3. Масштаб / Объём партии ───────────────────────────────────────────────
@@ -58,18 +58,19 @@ export const TRADE_SCALES = Object.freeze({
 
 // ── 4. Прейскурант услуг, ремонта, экипажа и обязательств ───────────────────
 export const TRADE_SERVICES = Object.freeze([
-  { key: "repair_light",   label: "Ремонт корпуса (лёгкий / эскорт, +1 HI)",        category: "parts",        value: 22,  canOffer: false, note: "Доки чинят +1 Прочности корпуса фрегата, рейдера или транспорта." },
-  { key: "repair_heavy",   label: "Ремонт корпуса (крейсер / крупный, +1 HI)",      category: "parts",        value: 34,  canOffer: false, note: "Тяжёлый сухой док и крупные орбитальные верфи: +1 Прочности корпуса крейсера." },
-  { key: "supplies_month", label: "Пополнение запасов корабля (+1 мес.)",            category: "provisions",   value: 60,  canOffer: true,  note: "Вода, пайки, фильтры воздуха и расходники на 1 месяц похода." },
-  { key: "crew_pack",      label: "Вербовка / пополнение команды (+5 CP)",           category: "livingCargo",  value: 55,  canOffer: false, note: "Наём пустотников, каторжников или скупка обученных палубных рабов." },
-  { key: "chirurgeon",     label: "Услуга Хирургеона / установка импланта",          category: "cybernetics",  value: 45,  canOffer: false, note: "Операция, сложная пересадка аугметики или лечение тяжёлой критической травмы." },
-  { key: "warp_charts",    label: "Навигационные карты / скрытый варп-вектор",       category: "dataCharts",   value: 120, canOffer: true,  note: "Актуальные промеры варп-течений, координат тайных стоянок или обходных трасс." },
-  { key: "intel_dossier",  label: "Разведданные / Чёрное досье / коды ауспекса",     category: "dataCharts",   value: 90,  canOffer: true,  note: "Сведения о конвоях, гарнизонах, слабостях соперника или «слепых окнах» орбиты." },
-  { key: "forged_writs",   label: "Поддельные имперские хартии и коносаменты",       category: "contraband",   value: 140, canOffer: true,  note: "Документы прикрытия, дающие +20 к прохождению таможенного досмотра или маскировке." },
-  { key: "clemency_cover", label: "Протекция синдиката / снятие розыска",            category: "contraband",   value: 160, canOffer: false, note: "Местный синдикат гасит кровную обиду, отводит охотников или даёт право убежища." },
-  { key: "drydock_berth",  label: "Скрытая стоянка и ремонтный причал (1 мес.)",     category: "parts",        value: 80,  canOffer: false, note: "Защищённый от сканеров док для тихого ремонта, увольнительной команды и разгрузки." },
-  { key: "dark_ritual",    label: "Тёмный обряд / очистка или освящение отсека",     category: "hereticTrophies", value: 150, canOffer: false, note: "Работа колдуна, техножреца-еретеха или капеллана-отступника." },
-  { key: "blood_oath",     label: "Кровная клятва / Обязательство на рейд (долг)",   category: "obligation",   value: 180, canOffer: true,  note: "Партия берёт на себя боевую услугу или заказ контрагента вместо части прямой оплаты." }
+  { key: "repair_light",   label: "Ремонт корпуса (лёгкий / эскорт, +1 HI)",        category: "parts",           value: 180,  canOffer: false, note: "Доки чинят +1 Прочности корпуса фрегата, рейдера или транспорта." },
+  { key: "repair_heavy",   label: "Ремонт корпуса (крейсер / крупный, +1 HI)",      category: "parts",           value: 320,  canOffer: false, note: "Тяжёлый сухой док и крупные орбитальные верфи: +1 Прочности корпуса крейсера." },
+  { key: "supplies_month", label: "Пополнение запасов корабля (+1 мес.)",            category: "provisions",      value: 220,  canOffer: true,  note: "Вода, пайки, фильтры воздуха и расходники на 1 месяц похода." },
+  { key: "crew_pack",      label: "Вербовка / пополнение команды (+5 CP)",           category: "livingCargo",     value: 260,  canOffer: false, note: "Наём пустотников, каторжников или скупка обученных палубных рабов." },
+  { key: "chirurgeon",     label: "Услуга Хирургеона / установка импланта",          category: "cybernetics",     value: 140,  canOffer: false, note: "Операция, сложная пересадка аугметики или лечение тяжёлой критической травмы." },
+  { key: "drydock_berth",  label: "Скрытая стоянка и ремонтный причал (1 мес.)",     category: "parts",           value: 350,  canOffer: false, note: "Защищённый от сканеров док для тихого ремонта, увольнительной команды и разгрузки." },
+  { key: "intel_dossier",  label: "Разведданные / Чёрное досье / коды ауспекса",     category: "dataCharts",      value: 380,  canOffer: true,  note: "Сведения о конвоях, гарнизонах, слабостях соперника или «слепых окнах» орбиты." },
+  { key: "warp_charts",    label: "Навигационные карты / скрытый варп-вектор",       category: "dataCharts",      value: 550,  canOffer: true,  note: "Актуальные промеры варп-течений, координат тайных стоянок или обходных трасс." },
+  { key: "forged_writs",   label: "Поддельные имперские хартии и коносаменты",       category: "contraband",      value: 600,  canOffer: true,  note: "Документы прикрытия, дающие +20 к прохождению таможенного досмотра или маскировке." },
+  { key: "dark_ritual",    label: "Тёмный обряд / очистка или освящение отсека",     category: "hereticTrophies", value: 650,  canOffer: false, note: "Работа колдуна, техножреца-еретеха или капеллана-отступника." },
+  { key: "clemency_cover", label: "Протекция синдиката / снятие розыска",            category: "contraband",      value: 800,  canOffer: false, note: "Местный синдикат гасит кровную обиду, отводит охотников или даёт право убежища." },
+  { key: "blood_oath",     label: "Кровная клятва / Обязательство на рейд (долг)",   category: "obligation",      value: 1200, canOffer: true,  note: "Партия берёт на себя боевую услугу или заказ контрагента вместо части прямой оплаты." },
+  { key: "fleet_contract", label: "Крупный флотский контракт / Поручительство верфи",category: "obligation",      value: 4000, canOffer: true,  note: "Долгосрочное обязательство корабля (эскорт, рейд, доля добычи) для расчётов за узлы корабля." }
 ]);
 
 export const TRADE_SERVICE_BY_KEY = Object.freeze(
@@ -395,17 +396,167 @@ const ITEM_TYPE_TRADE_CATEGORY = Object.freeze({
   tool: "machinery",
   gear: "equipment",
   component: "parts",
+  vehicle: "machinery",
   vehicleGear: "machinery",
   smallCraft: "machinery"
 });
 
+// ── 8a. Многоуровневая экономика: классы предметов и пустотный масштаб (SP) ─
+export const SHIP_COMPONENT_KIND_BASE = Object.freeze({
+  weapon: 2600,
+  warp: 3000,
+  drive: 2700,
+  voidShield: 2400,
+  gellar: 2000,
+  bridge: 1800,
+  augur: 1600,
+  lifeSustainer: 1400,
+  hold: 1300,
+  quarters: 1150,
+  supplemental: 1150
+});
+
+export const SHIP_WEAPON_TYPE_MULT = Object.freeze({
+  macrobattery: 1.00,
+  other: 0.95,
+  bay: 1.15,
+  torpedo: 1.25,
+  lance: 1.40,
+  nova: 1.85
+});
+
+const SHIP_RARITY_MULT = Object.freeze({
+  "-5": 0.55, "-4": 0.60, "-3": 0.65, "-2": 0.72, "-1": 0.80,
+  "0": 1.00, "1": 1.35, "2": 1.85, "3": 2.60, "4": 3.60, "5": 5.00
+});
+
+function collectFolderTrail(folder) {
+  if (!folder) return "";
+  if (Array.isArray(folder)) return folder.filter(Boolean).join(" ");
+  if (typeof folder === "string") return folder;
+  const parts = [];
+  let cur = folder;
+  let guard = 0;
+  while (cur && guard++ < 6) {
+    if (cur.name) parts.push(cur.name);
+    cur = cur.folder;
+  }
+  return parts.join(" ");
+}
+
+function parseRawAvailabilityNumber(raw) {
+  if (typeof raw === "number" && Number.isFinite(raw)) return Math.round(raw);
+  const s = String(raw ?? "").trim().replace(/−/g, "-");
+  const m = s.match(/([+-]?\d+)/);
+  if (m) return Math.round(Number(m[1]));
+  return parseItemAvailability(raw);
+}
+
+const LOW_TIER_XENO_CLASSES = new Set(["ammo", "grenade", "rocket", "drug", "primitive", "gear", "mod"]);
+
+export function classifyItemForTrade(doc = {}, hay = "") {
+  const type = doc?.type || "gear";
+  const s = doc?.system || {};
+  const nameL = String(doc?.name || "").toLowerCase();
+  const text = hay || `${nameL} ${collectFolderTrail(doc?.folder)} ${s.description || ""} ${s.special || ""}`.toLowerCase();
+
+  if (type === "cargo") return { itemClass: "cargo", classMult: 1.0, classLabel: "Оптовый груз (LC)" };
+  if (type === "component") {
+    const sk = s.kind || "supplemental";
+    return {
+      itemClass: sk === "hull" ? "ship_hull" : "ship_component",
+      classMult: 1.0,
+      classLabel: sk === "hull" ? "Корпус корабля" : "Корабельный узел"
+    };
+  }
+  if (type === "ammo") return { itemClass: "ammo", classMult: 0.30, classLabel: "Боеприпасы" };
+  if (type === "drug") return { itemClass: "drug", classMult: 0.45, classLabel: "Химия / стим" };
+  if (type === "smallCraft") return { itemClass: "small_craft", classMult: 45, classLabel: "Малый корабль" };
+  if (type === "vehicle") return { itemClass: "vehicle", classMult: 30, classLabel: "Техника" };
+  if (type === "vehicleGear") return { itemClass: "vehicle_gear", classMult: 1.80, classLabel: "Узел техники" };
+  if (type === "implant" || type === "cybernetic") {
+    return { itemClass: "implant", classMult: 1.15, classLabel: "Имплант / кибернетика" };
+  }
+  if (type === "forcefield") {
+    const rMax = Number(s.ratingMax) || 0;
+    return rMax >= 60
+      ? { itemClass: "heavy_field", classMult: 2.70, classLabel: "Высшее силовое поле" }
+      : { itemClass: "forcefield", classMult: 2.20, classLabel: "Силовое поле" };
+  }
+  if (type === "weaponMod") return { itemClass: "mod", classMult: 0.65, classLabel: "Мод оружия" };
+  if (type === "armorMod") {
+    const isPaSys = /силов.*брон|систем.*брон|авточувств|терминатор|прыжков|реактор|экзо|power.*armou?r/i.test(text);
+    return isPaSys
+      ? { itemClass: "power_system", classMult: 1.15, classLabel: "Система силовой брони" }
+      : { itemClass: "mod", classMult: 0.65, classLabel: "Мод брони" };
+  }
+  if (type === "gear" || type === "tool") {
+    return { itemClass: "gear", classMult: 0.70, classLabel: type === "tool" ? "Инструмент" : "Снаряжение" };
+  }
+  if (type === "armor") {
+    const bodyAp = Number(s.body) || 0;
+    const maxAp = Math.max(Number(s.head) || 0, bodyAp, Number(s.leftArm) || 0, Number(s.rightArm) || 0, Number(s.leftLeg) || 0, Number(s.rightLeg) || 0);
+    const isPartial = bodyAp <= 0 && maxAp > 0;
+    const aType = String(s.armorType || "").toLowerCase();
+    if (maxAp >= 12 || /терминатор|аурамит|аллари|terminator|auramite/i.test(text)) {
+      return { itemClass: "terminator_armor", classMult: isPartial ? 1.80 : 4.20, classLabel: "Терминаторская / реликв. броня" };
+    }
+    if (aType === "power" || /силов(ая|ой|ые)\s+брон|доспех\s+веры|экзо-?костюм|power\s+armou?r/i.test(text)) {
+      return { itemClass: "power_armor", classMult: isPartial ? 1.30 : 2.80, classLabel: "Силовая броня" };
+    }
+    if (aType === "aspect" || bodyAp >= 7) {
+      return { itemClass: "heavy_armor", classMult: isPartial ? 0.90 : 1.85, classLabel: "Элитная / аспектная броня" };
+    }
+    if (aType === "carapace" || aType === "mesh" || bodyAp >= 5) {
+      return { itemClass: "carapace_armor", classMult: isPartial ? 0.65 : 1.35, classLabel: "Панцирная / ячеистая" };
+    }
+    if (aType === "simple" || aType === "primitive" || maxAp <= 2) {
+      return { itemClass: "primitive_armor", classMult: 0.60, classLabel: "Примитивная броня" };
+    }
+    return { itemClass: "flak_armor", classMult: isPartial ? 0.55 : 1.0, classLabel: isPartial ? "Элемент брони" : "Броня" };
+  }
+  if (type === "weapon") {
+    const wClass = String(s.weaponClass || s.class || "").toLowerCase();
+    const wType = String(s.weaponType || "").toLowerCase();
+    const pen = Number(s.penetration) || 0;
+    if (wClass === "thrown" || wType === "grenade") {
+      return { itemClass: "grenade", classMult: 0.35, classLabel: "Граната / метательное" };
+    }
+    if (wType === "rocket") {
+      return { itemClass: "rocket", classMult: 0.40, classLabel: "Ракета / боезаряд" };
+    }
+    const isHighTech = ["plasma", "melta", "power", "force", "psychic", "darklight", "fusion", "wraithbone", "monofilament", "grav", "prisma"].includes(wType)
+      || /силов(ой|ая|ое|ые)|плазм|мельта|психосил|тёмносвет|мононит|гравитон|лазпушк/i.test(nameL);
+    if (wClass === "heavy" || wClass === "launcher") {
+      return (isHighTech || pen >= 8)
+        ? { itemClass: "heavy_tech", classMult: 2.30, classLabel: "Тяж. спецвооружение" }
+        : { itemClass: "heavy_weapon", classMult: 1.85, classLabel: "Тяжёлое оружие" };
+    }
+    if (wType === "lowtech" || wType === "primitive" || /примитивн/i.test(text)) {
+      return { itemClass: "primitive", classMult: 0.65, classLabel: "Примитивное оружие" };
+    }
+    if (isHighTech) return { itemClass: "tech_weapon", classMult: 1.45, classLabel: "Спецоружие" };
+    if (["bolt", "shock", "chain", "shuriken", "splinter", "needler", "flame"].includes(wType)) {
+      return { itemClass: "military_weapon", classMult: 1.15, classLabel: "Боевое оружие" };
+    }
+    return { itemClass: "weapon", classMult: 1.0, classLabel: "Личное оружие" };
+  }
+  return { itemClass: "gear", classMult: 0.85, classLabel: "Предмет" };
+}
+
 export function itemDocToTradeLot(doc = {}, { qualityOverride = null, qty = 1, scale = "single", actorItemId = null } = {}) {
   const s = doc?.system || {};
   const name = String(doc?.name || "Предмет").trim();
-  const folder = doc?.folder?.name || "";
-  const parentFolder = doc?.folder?.folder?.name || "";
-  const hay = `${name} ${folder} ${parentFolder} ${s.description || ""} ${s.special || ""} ${s.source || ""}`.toLowerCase();
+  const folderTrail = collectFolderTrail(doc?.folder);
+  const shipPropNames = Array.isArray(s.shipProps) ? s.shipProps.map(p => p?.key || "").join(" ") : "";
+  const wPropNames = Array.isArray(s.weaponProps) ? s.weaponProps.map(p => (typeof p === "string" ? p : p?.key || "")).join(" ") : "";
+  // Для происхождения (xenos / astartes / archeotech / heretical) смотрим имя, папки,
+  // теги свойств и источник — не прозу description, где часто пишут «против ксеносов/еретиков».
+  const originHay = `${name} ${folderTrail} ${s.aspects || ""} ${shipPropNames} ${wPropNames} ${s.source || ""}`.toLowerCase();
+  const hay = `${originHay} ${s.special || ""}`.toLowerCase();
   const isCargo = doc?.type === "cargo";
+  const isShipComponent = doc?.type === "component";
+  const rawAvail = parseRawAvailabilityNumber(s.availability ?? s.rarity ?? 0);
   const rarity = parseItemAvailability(s.availability ?? s.rarity ?? 0);
   const rawQual = String(qualityOverride || s.quality || "common").toLowerCase();
   const quality = TRADE_QUALITY[rawQual] ? rawQual : "common";
@@ -413,24 +564,36 @@ export function itemDocToTradeLot(doc = {}, { qualityOverride = null, qty = 1, s
     ? (s.cargoType || "equipment")
     : (ITEM_TYPE_TRADE_CATEGORY[doc?.type] || "equipment");
 
-  const xenos = Boolean(s.xenos) || /ксен|xeno|аэльдар|эльдар|aeldar|eldar|друкхар|drukhari|орк|ork|тау|tau|некрон|necron|тиранид|tyranid|сюрикен|осколочн|тёмносвет|психокост/i.test(hay);
-  const astartes = Boolean(s.astartes) || /астартес|astartes|космодесант|примарис|легион/i.test(hay);
-  const archeotech = Boolean(s.archeotech) || /археотех|archeotech|древн.*реликв|тёмн.*эр.*технолог/i.test(hay);
-  const heretical = Boolean(s.heretical) || /ерет|хаос|демон|варп-|проклят|оскверн|daemon|chaos|heret|кхорн|нургл|тзинч|слаанеш/i.test(hay);
-  const contraband = Boolean(s.contraband) || (doc?.type === "drug" && /обскур|наркот|яд|токсин|нелегал|контрабанд/i.test(hay));
+  const xenos = Boolean(s.xenos) || /ксен|xenotech|xeno|азуриан|аэльдар|эльдар|aeldar|eldar|друкхар|drukhari|арлекин|экзодит|оркск|\bork\b|импери[ия]\s+тау|\btau\b|некрон|necron|тиранид|tyranid|сюрикен|осколочн|тёмносвет|психокост|гемункул|комморр|джокаэро|стриксис/i.test(originHay);
+  const astartes = Boolean(s.astartes) || /астартес|astartes|космодесант|примарис|\blegion\b|легион|серых\s+рыцар/i.test(originHay);
+  const archeotech = Boolean(s.archeotech) || rawAvail >= 6 || /археотех|archeotech|тёмн.*эр.*технолог|аурамит|аллари/i.test(originHay);
+  const heretical = Boolean(s.heretical) || /ерет|heretech|хаос|демон|варп-|проклят|оскверн|daemon|chaos|\btainted\b|кхорн|нургл|тзинч|слаанеш/i.test(originHay);
+  const contraband = Boolean(s.contraband) || (doc?.type === "drug" && /обскур|наркот|яд|токсин|нелегал|контрабанд/i.test(`${originHay} ${s.description || ""}`.toLowerCase()));
+  const cls = classifyItemForTrade(doc, hay);
 
   return {
     name,
     itemUuid: doc?.uuid || null,
     itemType: doc?.type || "gear",
+    itemClass: cls.itemClass,
+    classMult: cls.classMult,
+    classLabel: cls.classLabel,
     actorItemId: actorItemId || null,
     category,
     cargoType: isCargo ? (s.cargoType || "equipment") : undefined,
     isCargo,
+    isShipComponent,
+    shipKind: isShipComponent ? (s.kind || "supplemental") : undefined,
+    shipSp: isShipComponent ? Math.max(0, Number(s.sp) || 0) : undefined,
+    shipSpace: isShipComponent ? Math.max(0, Number(s.space) || 0) : undefined,
+    shipPower: isShipComponent ? (Number(s.power) || 0) : undefined,
+    shipWeaponType: (isShipComponent && s.kind === "weapon") ? (s.weapon?.wType || "macrobattery") : undefined,
     lc: isCargo ? Math.max(1, Number(s.lc) || 1) : undefined,
     scale: isCargo ? "cargo" : (TRADE_SCALES[scale] ? scale : "single"),
     qty: Math.max(1, Number(qty) || 1),
     rarity,
+    rawRarity: rawAvail,
+    galacticNormalized: !isCargo && !isShipComponent,
     rarityManual: true,
     quality,
     xenos,
@@ -458,7 +621,28 @@ export function detectCargoSubtag(lot = {}) {
 export function effectiveLotRarity(lot = {}) {
   let r = Number(lot.rarity ?? 0);
   if (!Number.isFinite(r)) r = 0;
-  if (!lot.rarityManual) {
+  if (lot.isCargo || lot.isShipComponent || lot.kind === "service") {
+    if (!lot.rarityManual) {
+      if (lot.xenos) r += 1;
+      if (lot.astartes) r += 1;
+      if (lot.archeotech) r += 2;
+    }
+    return Math.max(-5, Math.min(5, Math.round(r)));
+  }
+  // Для личного снаряжения чужаков/Астартес/археотеха учитываем галактический порог редкости:
+  // в сводах Азуриан/Друкхари доступность указана внутри их фракции, а не на вольных рынках.
+  if (lot.galacticNormalized) {
+    const lowTier = LOW_TIER_XENO_CLASSES.has(lot.itemClass);
+    if (lot.xenos) {
+      r = lowTier ? (r < 0 ? Math.max(-1, r + 2) : r) : Math.max(1, r);
+    }
+    if (lot.astartes && !lowTier) {
+      r = Math.max(1, r);
+    }
+    if (lot.archeotech || Number(lot.rawRarity) >= 6) {
+      r = Math.max(3, r);
+    }
+  } else if (!lot.rarityManual) {
     if (lot.xenos) r += 1;
     if (lot.astartes) r += 1;
     if (lot.archeotech) r += 2;
@@ -466,23 +650,170 @@ export function effectiveLotRarity(lot = {}) {
   return Math.max(-5, Math.min(5, Math.round(r)));
 }
 
+function provenanceMultiplier(lot = {}) {
+  let m = 1.0;
+  if (lot.xenos) m *= 1.25;
+  if (lot.astartes) m *= 1.30;
+  if (lot.archeotech) m *= (Number(lot.rawRarity) >= 6 ? 1.75 : 1.45);
+  else if (Number(lot.rawRarity) >= 6) m *= 1.60;
+  return Math.min(2.20, m);
+}
+
+export function computeShipComponentBaseValue(lot = {}) {
+  const qty = Math.max(1, Number(lot.qty) || 1);
+  const qObj = TRADE_QUALITY[lot.quality || "common"] || TRADE_QUALITY.common;
+  const qMult = qObj.shipMult ?? qObj.mult ?? 1.0;
+  const sk = lot.shipKind || "supplemental";
+  const prov = Math.min(2.0, (lot.archeotech ? 1.45 : 1.0) * (lot.xenos ? 1.30 : 1.0) * (lot.heretical ? 1.15 : 1.0));
+
+  if (sk === "hull") {
+    const sp = Math.max(8, Number(lot.shipSp) || 20);
+    const hullBase = sp * 2400 * (1 + sp / 75);
+    return Math.max(10000, Math.round(hullBase * qMult * prov * qty));
+  }
+
+  const sp = Math.max(0, Number(lot.shipSp) || 0);
+  const spc = Math.max(0, Number(lot.shipSpace) || 0);
+  const pwr = Math.abs(Number(lot.shipPower) || 0);
+  const kindBase = SHIP_COMPONENT_KIND_BASE[sk] ?? 1200;
+  const wMult = sk === "weapon" ? (SHIP_WEAPON_TYPE_MULT[lot.shipWeaponType] ?? 1.0) : 1.0;
+  const spFactor = 1 + 0.45 * sp;
+  const footprint = 1 + Math.min(1.5, spc * 0.04 + pwr * (sk === "drive" ? 0.012 : 0.03));
+  const rClamped = Math.max(-5, Math.min(5, Math.round(Number(lot.rarity ?? 0) || 0)));
+  const rMult = SHIP_RARITY_MULT[String(rClamped)] ?? 1.0;
+
+  return Math.max(800, Math.round(kindBase * wMult * spFactor * footprint * rMult * qMult * prov * qty));
+}
+
 export function computeLotBaseValue(lot = {}) {
+  const qty = Math.max(1, Number(lot.qty) || 1);
+  if (lot.customUnitValue != null && Number.isFinite(Number(lot.customUnitValue)) && Number(lot.customUnitValue) > 0) {
+    return Math.max(1, Math.round(Number(lot.customUnitValue) * qty));
+  }
   if (lot.kind === "service") {
-    const qty = Math.max(1, Number(lot.qty) || 1);
-    const unitVal = Number(lot.unitValue ?? TRADE_SERVICE_BY_KEY[lot.serviceKey]?.value ?? 50);
+    const unitVal = Number(lot.unitValue ?? TRADE_SERVICE_BY_KEY[lot.serviceKey]?.value ?? 150);
     return Math.max(1, Math.round(unitVal * qty));
+  }
+  if (lot.isShipComponent || lot.itemType === "component") {
+    return computeShipComponentBaseValue(lot);
   }
   const r = effectiveLotRarity(lot);
   const row = rarityRow(r);
   const qObj = TRADE_QUALITY[lot.quality || "common"] || TRADE_QUALITY.common;
   const scaleObj = TRADE_SCALES[lot.scale || (lot.isCargo ? "cargo" : "single")] || TRADE_SCALES.single;
-  const qty = Math.max(1, Number(lot.qty) || 1);
 
   if (lot.isCargo || scaleObj.isCargo) {
     const lc = Math.max(1, Number(lot.lc) || 1);
     return Math.max(1, Math.round(row.lc * lc * qty * qObj.mult));
   }
-  return Math.max(1, Math.round(row.unit * scaleObj.mult * qty * qObj.mult));
+  const cMult = (Number.isFinite(Number(lot.classMult)) && Number(lot.classMult) > 0) ? Number(lot.classMult) : 1.0;
+  const pMult = lot.galacticNormalized ? provenanceMultiplier(lot) : 1.0;
+  return Math.max(1, Math.round(row.unit * cMult * pMult * scaleObj.mult * qty * qObj.mult));
+}
+
+export function describeLotPricing(lot = {}) {
+  if (lot.customUnitValue > 0) return `Договорная цена: ${Math.round(lot.customUnitValue)} ОЦ/ед.`;
+  if (lot.kind === "service") return "Услуга / обязательство";
+  if (lot.isShipComponent || lot.itemType === "component") {
+    const sk = lot.shipKind || "supplemental";
+    if (sk === "hull") return `Корпус корабля · ${lot.shipSp || 20} SP`;
+    const parts = [lot.classLabel || "Корабельный узел"];
+    if (lot.shipSp) parts.push(`${lot.shipSp} SP`);
+    if (lot.shipSpace) parts.push(`Мес. ${lot.shipSpace}`);
+    if (lot.shipPower) parts.push(`Эн. ${lot.shipPower}`);
+    if (lot.archeotech) parts.push("Археотех");
+    else if (lot.xenos) parts.push("Ксенотех");
+    return parts.join(" · ");
+  }
+  if (lot.isCargo) return `Оптовый груз · ${lot.lc || 1} LC`;
+  const parts = [];
+  if (lot.classLabel) parts.push(lot.classLabel);
+  if (lot.classMult && lot.classMult !== 1) parts.push(`×${lot.classMult.toFixed(2)}`);
+  const effR = effectiveLotRarity(lot);
+  if (lot.galacticNormalized && lot.rawRarity != null && effR !== lot.rawRarity) {
+    const rawTxt = lot.rawRarity > 0 ? `+${lot.rawRarity}` : String(lot.rawRarity);
+    parts.push(`галакт. R ${effR > 0 ? `+${effR}` : effR} (свод R ${rawTxt})`);
+  }
+  if (lot.archeotech) parts.push("Археотех");
+  if (lot.astartes) parts.push("Астартес");
+  if (lot.xenos) parts.push("Ксенотех");
+  return parts.join(" · ");
+}
+
+/**
+ * Подбирает оптимальную комбинацию свободных грузов из трюма, чтобы покрыть дефицит ОЦ.
+ * Сначала выбирает грузы с высоким спросом (×1.20+), избегая запрещённых и корабельных припасов
+ * (shipSupply), и минимизируя лишнюю переплату на последнем шаге.
+ */
+export function suggestAutoBalanceOffer({ holdLots = [], shortfall = 0 } = {}) {
+  const target = Math.max(0, Math.round(Number(shortfall) || 0));
+  if (!target || !Array.isArray(holdLots) || !holdLots.length) {
+    return { picks: [], totalAdded: 0, remaining: target };
+  }
+  const pool = holdLots
+    .filter(h => h && h.canAdd && !h.shipSupply && Number(h.avail) > 0 && Number(h.effUnit) > 0)
+    .map(h => ({
+      id: h.id,
+      name: h.name,
+      avail: Math.max(0, Math.floor(Number(h.avail) || 0)),
+      effUnit: Math.max(1, Math.round(Number(h.effUnit) || 0)),
+      mult: Number(h.demand?.mult ?? 1)
+    }));
+  if (!pool.length) return { picks: [], totalAdded: 0, remaining: target };
+
+  // Сортируем: высокий спрос в приоритете, затем более ценные единицы
+  pool.sort((a, b) => (b.mult - a.mult) || (b.effUnit - a.effUnit));
+
+  const chosen = new Map();
+  let rem = target;
+  let added = 0;
+
+  // Фаза 1: берём лоты, которые не переплачивают сверх остатка (предпочитая высокий спрос)
+  for (const h of pool) {
+    if (rem <= 0) break;
+    if (h.effUnit > rem) continue;
+    const take = Math.min(h.avail, Math.floor(rem / h.effUnit));
+    if (take > 0) {
+      chosen.set(h.id, (chosen.get(h.id) || 0) + take);
+      h.avail -= take;
+      const gain = take * h.effUnit;
+      added += gain;
+      rem -= gain;
+    }
+  }
+
+  // Фаза 2: если остался хвост — добираем одним лотом с минимальной переплатой (при равенстве — лучшим спросом)
+  if (rem > 0) {
+    const rest = pool.filter(h => h.avail > 0);
+    if (rest.length) {
+      const covering = rest.filter(h => h.effUnit >= rem);
+      if (covering.length) {
+        covering.sort((a, b) => (a.effUnit - b.effUnit) || (b.mult - a.mult));
+        const best = covering[0];
+        chosen.set(best.id, (chosen.get(best.id) || 0) + 1);
+        best.avail -= 1;
+        added += best.effUnit;
+        rem = Math.max(0, rem - best.effUnit);
+      } else {
+        // Не хватает даже самого крупного за раз — добираем жадно
+        rest.sort((a, b) => (b.mult - a.mult) || (b.effUnit - a.effUnit));
+        for (const h of rest) {
+          if (rem <= 0) break;
+          const take = Math.min(h.avail, Math.ceil(rem / h.effUnit));
+          if (take > 0) {
+            chosen.set(h.id, (chosen.get(h.id) || 0) + take);
+            h.avail -= take;
+            const gain = take * h.effUnit;
+            added += gain;
+            rem = Math.max(0, rem - gain);
+          }
+        }
+      }
+    }
+  }
+
+  const picks = [...chosen.entries()].map(([id, qty]) => ({ id, qty }));
+  return { picks, totalAdded: added, remaining: rem };
 }
 
 // ── 10. Коэффициент спроса конкретного рынка на лот ─────────────────────────
@@ -513,18 +844,32 @@ export function marketDemandForLot(marketKey, lot = {}, side = "offer", markets 
     if (lot.contraband && !m.acceptsContraband) {
       return { mult: 0.45, status: "risk", label: "Контрабанда (×0.45)", blocked: false };
     }
+  } else if (side === "want") {
+    if (lot.heretical && !m.acceptsHeretic) {
+      return { mult: 0, status: "forbidden", label: "Запрещено (Ересь)", blocked: true };
+    }
+    if (lot.xenos && !m.acceptsXenos) {
+      return { mult: 0, status: "forbidden", label: "Нет в продаже (Ксенотех)", blocked: true };
+    }
   }
 
   const subtag = detectCargoSubtag(lot);
   let mult = 1.0;
   if (subtag && m.demand?.[subtag] != null) mult = m.demand[subtag];
   else if (lot.cargoType && m.demand?.[lot.cargoType] != null) mult = m.demand[lot.cargoType];
+  else if (lot.archeotech && m.demand?.archeotech != null) mult = m.demand.archeotech;
+  else if (lot.xenos && m.demand?.xenoArtefacts != null) mult = m.demand.xenoArtefacts;
+  else if (lot.heretical && m.demand?.hereticTrophies != null) mult = m.demand.hereticTrophies;
   else if (lot.category && m.demand?.[lot.category] != null) mult = m.demand[lot.category];
 
   // Если партия ПОКУПАЕТСЯ игроками на рынке (side === "want"):
   // высокий местный спрос означает дефицит → чуть дороже; неликвид → дешевле.
+  // На профильном ксенобазаре ксенотех доступен по номиналу без дефицитной наценки.
   if (side === "want") {
     if (mult === 0) return { mult: 0, status: "forbidden", label: "Нет в открытой продаже", blocked: true };
+    if (lot.xenos && m.key === "xeno_bazaar") {
+      return { mult: 0.90, status: "low", label: "Профильный рынок (×0.90)", blocked: false };
+    }
     const buyMul = mult >= 1.3 ? 1.15 : mult <= 0.65 ? 0.85 : 1.0;
     return {
       mult: buyMul,

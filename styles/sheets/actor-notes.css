@@ -22,14 +22,14 @@
   margin: 0 0 6px 0; padding: 5px 8px; border-left: 3px solid var(--wh-border-light);
   background: var(--wh-parchment3); border-radius: 2px;
 }
-.warhammer-dbc .origin-chars { font-weight: 700; font-size: 0.86em; color: var(--wh-xp-current); margin-bottom: 3px; }
+.warhammer-dbc .origin-chars { font-weight: 700; font-size: 0.88em; color: var(--cs-rim-hi, var(--wh-xp-current)); margin-bottom: 3px; }
 .warhammer-dbc .origin-special { font-size: 0.88em; line-height: 1.45; color: var(--wh-text); }
 
 .warhammer-dbc .bio-grid {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
   padding: 6px 8px;
-  flex-wrap: wrap;
 }
 
 .warhammer-dbc .bio-grid label {
@@ -38,14 +38,21 @@
   font-size: 0.8em;
   font-weight: bold;
   gap: 2px;
+  min-width: 0;
+  grid-column: span 2;
+}
+.warhammer-dbc .bio-grid label:nth-child(4),
+.warhammer-dbc .bio-grid label:nth-child(5) {
+  grid-column: span 3;
 }
 
 .warhammer-dbc .bio-grid input {
-  width: 90px;
+  width: 100%;
+  box-sizing: border-box;
   background: var(--wh-input-bg);
   border: 1px solid var(--wh-border-light);
   font-family: inherit;
-  padding: 2px 4px;
+  padding: 2px 6px;
 }
 
 .warhammer-dbc .bio-fields {

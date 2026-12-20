@@ -243,7 +243,7 @@ html .application.wh-cwx.wh-cog.wh-holo .cwx-new button:hover {
 }
 
 html .application.wh-cwx.wh-cog.wh-holo .cwx-mats {
-  margin: 0 8px 8px !important;
+  margin: 0 8px 14px !important;
   padding: 6px 8px !important;
   border: 5px solid transparent !important;
   border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 5px 7px stretch !important;
@@ -508,8 +508,8 @@ html .application.wh-cwx.wh-cog.wh-holo .cwx-gauge {
 }
 
 html .application.wh-cwx.wh-cog.wh-holo .cwx-gauge svg {
-  width: 126px !important;
-  height: 74px !important;
+  width: 120px !important;
+  height: 62px !important;
 }
 
 html .application.wh-cwx.wh-cog.wh-holo .cwx-gauge .hub {
@@ -518,7 +518,7 @@ html .application.wh-cwx.wh-cog.wh-holo .cwx-gauge .hub {
 }
 
 html .application.wh-cwx.wh-cog.wh-holo .cwx-gauge-v {
-  margin-top: -8px !important;
+  margin-top: 2px !important;
 }
 
 html .application.wh-cwx.wh-cog.wh-holo .cwx-gauge-v small {
@@ -682,7 +682,7 @@ html .application.wh-cwx.wh-cog.wh-holo .cwx-reset:hover:not(:disabled) {
 
 /* ── 5. Сетка панелей (.cwx-cols, .cwx-panel, .cwx-ph) ── */
 html .application.wh-cwx.wh-cog.wh-holo .cwx-cols {
-  padding: 12px 14px 16px !important;
+  padding: 12px 14px 22px !important;
   gap: 12px !important;
 }
 

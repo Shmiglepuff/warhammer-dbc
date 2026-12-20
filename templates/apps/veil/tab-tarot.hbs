@@ -14,7 +14,7 @@
           <select name="tspread">{{#each spreads as |sp|}}<option value="{{sp.key}}" {{#if sp.selected}}selected{{/if}}>{{sp.label}}</option>{{/each}}</select>
         </label>
         <div class="tr-actions">
-          <button type="button" data-act="tritual" class="cg-raw tr-btn" data-tooltip="Ритуал гадания Таро (For.Lore Warp−20, Жабья Книга)">🔮 Ритуал Гадания</button>
+          <button type="button" data-act="tritual" class="cg-raw tr-btn" data-tooltip="Ритуал гадания Таро (For.Lore Warp−20, Жабья Книга)"><img class="tr-btn-ico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/psy/psy-divination.webp" alt="" decoding="async"/>Ритуал Гадания</button>
           <button type="button" data-act="trandomall" class="cg-raw tr-btn">{{{veilIcon "die"}}}Случайный расклад</button>
           <button type="button" data-act="tclear" class="cg-raw tr-btn">Очистить</button>
         </div>
@@ -35,7 +35,7 @@
       </div>
     </div>
 
-    <div class="tr-slots">
+    <div class="tr-slots" data-count="{{slots.length}}">
       {{#each slots as |sl|}}
       <div class="tr-slot {{#if sl.signal}}signal{{/if}} {{#if sl.reversed}}reversed{{/if}} {{#if sl.card}}has-card{{/if}}">
         <div class="tr-slot-head"><span class="tr-slot-name">{{sl.name}}</span>{{#if sl.signal}}<span class="tr-slot-sig">знаковая</span>{{/if}}</div>

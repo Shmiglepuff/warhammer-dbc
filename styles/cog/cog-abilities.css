@@ -138,9 +138,10 @@
 .wh-cog.wh-cog.wh-holo .abx-reopen .char-wizard-btn { height: 24px; min-height: 0; padding: 0 10px; font-size: calc(11px + var(--wfz, 0px)); }
 
 /* Панель: поиск · сегменты Все/Таланты/Черты · уровни · только автоматика */
-.wh-cog .abx2 .abx-bar { gap: 6px; }
-.wh-cog .abx2 .abx-search { flex: 1 1 180px; }
-.wh-cog .abx-spacer { flex: 1 1 0; }
+.wh-cog .abx2 .abx-bar { gap: 5px; }
+.wh-cog .abx2 .abx-search { flex: 1 1 120px; min-width: 105px; }
+.wh-cog .abx-spacer { flex: 0 1 auto; }
+.wh-cog .abx-add-grp { display: inline-flex; align-items: center; gap: 4px; flex: none; margin-left: auto; }
 .wh-cog .abx-seg { display: inline-flex; border: 1px solid rgba(var(--cr-b8924a), 0.45); }
 .wh-cog .abx-seg .abx-kind {
   height: 24px; min-height: 0; padding: 0 9px; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; border: 0; border-right: 1px solid rgba(var(--cr-b8924a), 0.3);
@@ -262,8 +263,8 @@
 .wh-cog .abx-ov-cell.tr { --oc: var(--c-74e8ff); } .wh-cog .abx-ov-cell.au { --oc: var(--cog-phos-mid); }
 .wh-cog .abx-ov-cell b { font: 700 20px var(--cog-font-data); color: var(--oc); }
 .wh-cog .abx-ov-cell span { font-size: calc(10px + var(--wfz, 0px)); letter-spacing: .08em; text-transform: uppercase; color: var(--cog-phos-dim); text-align: center; }
-.wh-cog .abx-tips { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; font-size: calc(11.5px + var(--wfz, 0px)); color: var(--cog-phos-mid); }
-.wh-cog .abx-tips i { width: 16px; color: var(--cog-phos-dim); }
+.wh-cog .abx-tips { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; font-size: calc(11.5px + var(--wfz, 0px)); color: var(--cs-ink, var(--cog-phos)); line-height: 1.38; }
+.wh-cog .abx-tips i { width: 16px; color: var(--cs-rim-hi, var(--cog-brass-3)); }
 
 /* Карточка «В чат» */
 .abx-chatcard .abx-chat-body p { margin: 0 0 5px; }
@@ -289,7 +290,7 @@
 .wh-cog .abx-tiergrp.tier-1 { --tc: var(--t1); } .wh-cog .abx-tiergrp.tier-2 { --tc: var(--t2); } .wh-cog .abx-tiergrp.tier-3 { --tc: var(--t3); }
 .wh-cog .abx-tiergrp .abx-group-h { border-bottom: 1px solid color-mix(in srgb, var(--tc) 30%, transparent); margin-bottom: 2px; }
 /* Хвост строки: тип корбука + шестерня */
-.wh-cog .abx-tail { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 140px; }
+.wh-cog .abx-tail { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 108px; }
 .wh-cog .abx-tag { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 calc(9.5px + var(--wfz, 0px)) var(--cog-font-label); letter-spacing: .1em; text-transform: uppercase; color: var(--cog-phos-dim); opacity: .8; }
 .wh-cog .abx-row.on .abx-tag { color: var(--cog-phos-mid); opacity: 1; }
 /* Досье — во всю высоту видимой области: без пустоты под коротким текстом */

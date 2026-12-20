@@ -16,7 +16,7 @@ const DAEMON_RANK_RU = { minor: "Мелкий демон", lesserNoPatron: "Ни
 export function headerHtml(state) {
   const forge = catalog().filter(entry => entry.forge).length;
   return `<header class="bf-header">
-    <div class="bf-brand"><span class="bf-brand-sigil"><i class="fa-solid fa-skull"></i></span>
+    <div class="bf-brand"><span class="bf-brand-sigil"><img src="systems/warhammer-dbc/assets/rogue-trader/ui/rt-bestiary-crest.webp" alt="" decoding="async"/></span>
       <div><div class="bf-kicker">IMPERIAL THREAT ANALYSIS ENGINE</div><h2>Кузница Бестиария</h2></div>
     </div>
     <nav class="bf-tabs" aria-label="Режим работы">

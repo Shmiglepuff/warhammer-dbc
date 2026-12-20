@@ -14,6 +14,8 @@ import {
   TRADE_QUALITY,
   TRADE_SCALES,
   computeLotBaseValue,
+  describeLotPricing,
+  effectiveLotRarity,
   itemDocToTradeLot,
   marketDemandForLot,
   parseItemAvailability
@@ -112,11 +114,13 @@ export function weaponPropLabels(doc) {
 function tradePricePreview(doc, { market = null, tradeSide = "want", quality = null, qty = 1, scale = "single", markets = null } = {}) {
   const lot = itemDocToTradeLot(doc, { qualityOverride: quality, qty, scale });
   const base = computeLotBaseValue(lot);
-  if (!market) return { base, effective: base, demand: { mult: 1, status: "norm", label: "База", blocked: false } };
+  const note = describeLotPricing(lot);
+  const effRarity = effectiveLotRarity(lot);
+  if (!market) return { base, effective: base, note, effRarity, demand: { mult: 1, status: "norm", label: "База", blocked: false } };
   const dem = marketDemandForLot(market, lot, tradeSide, markets || [market]);
-  if (dem.blocked) return { base, effective: 0, demand: dem };
+  if (dem.blocked) return { base, effective: 0, note, effRarity, demand: dem };
   const spread = tradeSide === "want" ? (1 + (Number(market.spread) || 0)) : 1;
-  return { base, effective: Math.round(base * dem.mult * spread), demand: dem };
+  return { base, effective: Math.round(base * dem.mult * spread), note, effRarity, demand: dem };
 }
 
 export function buildDossierHtml(entry, { isTradeMode, tradeSide, market, markets, pickLabel, actorName, selQuality, selScale, selQty }) {
@@ -160,6 +164,7 @@ export function buildDossierHtml(entry, { isTradeMode, tradeSide, market, market
   if (Number(g.weight) > 0) stats.push(["Вес", `${g.weight} кг`]);
   stats.push(["Редкость", rText]);
   stats.push(["Базовая цена", `${price.base} ОЦ`]);
+  if (price.note) stats.push(["Оценка", price.note]);
 
   const props = weaponPropLabels(doc);
   const descRaw = [g.special, g.effect, g.benefit, g.description, g.notes].filter(Boolean).join("\n\n") || "Описание отсутствует.";

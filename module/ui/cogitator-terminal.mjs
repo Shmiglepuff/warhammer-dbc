@@ -256,24 +256,24 @@ export function syncTerminalCasing(el, { actor = null, activeTab = "", onXpClick
   bar._whSig = sig;
 
   const xpHtml = state.xp
-    ? `<button type="button" class="whc-term-xp cg-raw" data-tooltip="Опыт: свободно ${state.xp.current} / всего ${state.xp.total} (потрачено ${state.xp.spent}). Клик — вкладка «Развитие»"><span class="whc-tk">XP</span><b>${state.xp.current}</b><small>/${state.xp.total}</small></button>`
+    ? `<button type="button" class="whc-term-xp cg-raw" data-tooltip="Опыт: свободно ${state.xp.current} / всего ${state.xp.total} (потрачено ${state.xp.spent}). Клик — вкладка «Развитие»" data-tooltip-direction="LEFT"><span class="whc-tk">XP</span><b>${state.xp.current}</b><small>/${state.xp.total}</small></button>`
     : "";
 
   const warpHtml = state.warpDrift !== "none"
-    ? `<span class="whc-term-pill is-warp is-${state.warpDrift}" data-tooltip="Аномалия Порчи / Безумия"><i class="whc-led-dot"></i>${state.warpLabel}</span>`
+    ? `<span class="whc-term-pill is-warp is-${state.warpDrift}" data-tooltip="Аномалия Порчи / Безумия" data-tooltip-direction="DOWN"><i class="whc-led-dot"></i>${state.warpLabel}</span>`
     : "";
 
   const modesHtml = CORE_SCREEN_MODES.map(m =>
-    `<button type="button" class="whc-mode-btn cg-raw ${m.key === mode ? "is-on" : ""}" data-screen-mode="${m.key}" aria-pressed="${m.key === mode}" data-tooltip="Режим экрана: ${m.title}">${m.label}</button>`
+    `<button type="button" class="whc-mode-btn cg-raw ${m.key === mode ? "is-on" : ""}" data-screen-mode="${m.key}" aria-pressed="${m.key === mode}" data-tooltip="Режим экрана: ${m.title}" data-tooltip-direction="DOWN">${m.label}</button>`
   ).join("");
   const activeMode = MODE_BY_KEY.get(mode);
   const extActive = activeMode?.group === "color";
-  const extHtml = `<span class="whc-mode-ext" ${extActive ? "" : "hidden"} style="--ext-c:${extActive ? activeMode.border : "#46c8ff"}" data-tooltip="${extActive ? `Цветовая подсветка из настроек: ${activeMode.title}` : ""}"><i aria-hidden="true"></i><span class="whc-mode-ext-lbl">${extActive ? activeMode.label : ""}</span></span>`;
+  const extHtml = `<span class="whc-mode-ext" ${extActive ? "" : "hidden"} style="--ext-c:${extActive ? activeMode.border : "#46c8ff"}" data-tooltip="${extActive ? `Цветовая подсветка из настроек: ${activeMode.title}` : ""}" data-tooltip-direction="DOWN"><i aria-hidden="true"></i><span class="whc-mode-ext-lbl">${extActive ? activeMode.label : ""}</span></span>`;
 
   bar.innerHTML = `
-    <span class="whc-term-id" data-tooltip="Идентификатор протокола и субъекта"><i>LOGIS //</i> <b>${state.subjectId}</b></span>
-    <span class="whc-term-pill is-link" data-tooltip="Канал когитатора активен"><i class="whc-led-dot"></i>LINK</span>
-    <span class="whc-term-pill is-int is-${state.integrity}" data-tooltip="Целостность субъекта"><i class="whc-led-dot"></i>${state.integrityLabel}</span>
+    <span class="whc-term-id" data-tooltip="Идентификатор протокола и субъекта" data-tooltip-direction="RIGHT"><i>LOGIS //</i> <b>${state.subjectId}</b></span>
+    <span class="whc-term-pill is-link" data-tooltip="Канал когитатора активен" data-tooltip-direction="DOWN"><i class="whc-led-dot"></i>LINK</span>
+    <span class="whc-term-pill is-int is-${state.integrity}" data-tooltip="Целостность субъекта" data-tooltip-direction="DOWN"><i class="whc-led-dot"></i>${state.integrityLabel}</span>
     ${warpHtml}
     <span class="whc-term-spacer"></span>
     ${xpHtml}

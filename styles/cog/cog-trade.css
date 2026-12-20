@@ -5,7 +5,7 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 .application.wh-trade > .window-content {
-  padding: 6px 8px 8px !important;
+  padding: 6px 8px 14px !important;
   overflow: hidden !important;
   display: flex !important;
   flex-direction: column !important;
@@ -36,7 +36,8 @@
     var(--cs-header-url, url("../../assets/rogue-trader/sheet/cs-header-imperium.webp")) center / 100% 100% no-repeat;
   flex: none;
 }
-.wh-trade .tx-crest { width: 32px; height: 32px; object-fit: contain; flex: none; filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.85)); }
+.wh-trade .tx-crest { width: 38px; height: 38px; object-fit: contain; flex: none; filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.9)); }
+.wh-trade .tx-expand-btn { flex: none; width: 28px; height: 28px; }
 .wh-trade .tx-tabs { flex: 1 1 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
 .wh-trade .tx-tab {
   min-height: 30px; height: auto; padding: 3px 9px;
@@ -68,7 +69,7 @@
   background: color-mix(in srgb, var(--cs-bg-0) 86%, transparent);
   flex: none;
 }
-.wh-trade .tx-bar { display: grid; grid-template-columns: minmax(185px, 1.45fr) repeat(3, minmax(110px, 1fr)); gap: 6px; padding: 3px 5px 5px; }
+.wh-trade .tx-bar { display: grid; grid-template-columns: minmax(195px, 1.45fr) repeat(4, minmax(115px, 1fr)); gap: 6px; padding: 3px 5px 5px; }
 .wh-trade .tx-ctl { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .wh-trade .tx-lbl { font: 700 calc(9.5px + var(--wfz, 0px))/1 var(--cs-f-ui, "WH Cuprum", sans-serif); color: var(--cs-rim-hi, #f0d48a); text-transform: uppercase; letter-spacing: 0.05em; }
 .wh-trade select,
@@ -108,8 +109,8 @@
 .wh-trade .tx-stat-chip { padding: 1px 6px; font-size: calc(10.5px + var(--wfz, 0px)); background: var(--cs-well); border: 1px solid color-mix(in srgb, var(--cs-rim, #c49c4e) 34%, transparent); color: color-mix(in srgb, var(--cs-ink, #e2d7be) 84%, transparent); }
 .wh-trade .tx-stat-chip b { color: var(--cs-rim-hi, #f0d48a); font-family: var(--cs-f-num, "WH Jura", sans-serif); }
 
-/* ── Две компактные чаши весов ── */
-.wh-trade .tx-pans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; align-items: stretch; }
+/* ── Две просторные чаши весов во всю высоту окна ── */
+.wh-trade .tx-pans { flex: 1 1 auto; min-height: 350px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; align-items: stretch; }
 .wh-trade .tx-pan {
   display: flex; flex-direction: column; gap: 5px; padding: 5px 6px 6px;
   border: 6px solid transparent;
@@ -118,14 +119,25 @@
   border-image-width: 7px;
   border-image-repeat: stretch;
   background: color-mix(in srgb, var(--cs-bg-0) 84%, transparent);
-  min-width: 0;
+  min-width: 0; min-height: 0; overflow: hidden;
 }
 .wh-trade .tx-pan-h {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 12px;
   border: 4px solid transparent; border-left-width: 14px; border-right-width: 14px;
   border-image: var(--cs-sec-bar-url, url("../../assets/rogue-trader/sheet/cs-sec-bar.webp")) 15 62 15 62 fill / 4px 14px stretch;
-  filter: var(--cs-sec-flt, none);
+  filter: var(--cs-sec-flt, none); flex: none;
 }
+.wh-trade .tx-pan-h-r { display: inline-flex; align-items: center; gap: 5px; flex: none; }
+.wh-trade .tx-mini-act {
+  min-height: 23px; padding: 1px 8px; border: 3px solid transparent; background: transparent;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill; border-image-width: 3px 5px; border-image-repeat: stretch;
+  font: 700 calc(10.5px + var(--wfz, 0px))/1 var(--cs-f-ui, "WH Cuprum", sans-serif);
+  color: var(--cs-ink-hi, #f6edd6); text-shadow: 0 1px 2px #000;
+  cursor: pointer; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+}
+.wh-trade .tx-mini-act.is-auto { color: color-mix(in srgb, var(--wh-ok) 74%, #ffffff); box-shadow: inset 0 0 8px color-mix(in srgb, var(--wh-ok) 26%, transparent); }
+.wh-trade .tx-mini-act:hover { color: #fff; filter: brightness(1.22); }
 .wh-trade .tx-pan-title { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .wh-trade .tx-pan-title b { font: 700 calc(12.5px + var(--wfz, 0px))/1.1 var(--cs-f-title, "WH Spectral SC", Georgia, serif); color: var(--cs-ink-hi, #f6edd6); letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; }
 .wh-trade .tx-pan-title small { font-size: calc(10.5px + var(--wfz, 0px)); color: var(--cs-muted, #92a99c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -141,36 +153,136 @@
 .wh-trade .tx-sum.is-want  { color: var(--cs-rim-hi); border-color: color-mix(in srgb, var(--cs-rim-hi) 48%, transparent); }
 .wh-trade .tx-sum small { font-size: 9.5px; opacity: 0.82; }
 
-.wh-trade .tx-lot-list { display: flex; flex-direction: column; gap: 3px; min-height: 36px; }
-.wh-trade .tx-lot { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border: 1px solid color-mix(in srgb, var(--cs-rim, #c49c4e) 34%, #000); background: var(--cs-well); }
+.wh-trade .tx-lot-list { display: flex; flex-direction: column; gap: 3px; min-height: 36px; max-height: 156px; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; flex: none; padding-right: 2px; }
+.wh-trade .tx-lot { display: flex; align-items: center; gap: 5px; padding: 3px 6px; border: 1px solid color-mix(in srgb, var(--cs-rim, #c49c4e) 34%, #000); background: var(--cs-well); }
 .wh-trade .tx-lot.is-forbidden { border-color: color-mix(in srgb, var(--wh-fail) 72%, transparent); background: color-mix(in srgb, var(--wh-fail) 22%, var(--cs-bg-0)); }
 .wh-trade .tx-lot-main { flex: 1 1 auto; min-width: 0; }
 .wh-trade .tx-lot-main b { display: block; font-size: calc(12px + var(--wfz, 0px)); color: var(--cs-ink-hi, #f6edd6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wh-trade .tx-lot-main small { display: block; font-size: calc(10px + var(--wfz, 0px)); color: var(--cs-muted, #92a99c); }
-.wh-trade .tx-lot-qty { display: inline-flex; align-items: center; gap: 3px; font: 700 calc(11.5px + var(--wfz, 0px))/1 var(--cs-f-num, "WH Jura", sans-serif); }
+.wh-trade .tx-lot-qsel { height: 22px !important; min-height: 22px !important; width: auto; max-width: 72px; padding: 0 3px !important; font-size: calc(10.5px + var(--wfz, 0px)) !important; flex: none; }
+.wh-trade .tx-lot-qty { display: inline-flex; align-items: center; gap: 3px; font: 700 calc(11.5px + var(--wfz, 0px))/1 var(--cs-f-num, "WH Jura", sans-serif); flex: none; }
 
 .wh-trade .tx-qbtn,
 .wh-trade .tx-lot-x,
 .wh-trade .tx-add-btn {
-  width: 24px; height: 24px; min-height: 24px; padding: 0; border: none;
+  width: 24px; height: 24px; min-height: 24px; padding: 0; border: none; flex: none;
   background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat;
   color: var(--cs-ink-hi, #f6edd6); cursor: pointer; font-weight: 700; font-size: 11px;
   display: inline-grid; place-items: center;
 }
 .wh-trade .tx-add-btn { color: var(--cs-acc-hi, var(--cs-acc)); font-size: 13px; }
+.wh-trade .tx-add-btn.is-want { color: var(--cs-rim-hi, #f0d48a); }
 .wh-trade .tx-lot-x   { color: var(--wh-fail); }
-.wh-trade :is(.tx-qbtn, .tx-add-btn, .tx-lot-x):hover:not(:disabled) { filter: brightness(1.26); color: #fff; }
-.wh-trade .tx-lot-val { min-width: 34px; text-align: right; font: 700 calc(12.5px + var(--wfz, 0px))/1 var(--cs-f-num, "WH Jura", sans-serif); color: var(--cs-ink-hi, #f6edd6); }
+.wh-trade :is(.tx-qbtn, .tx-add-btn, .tx-lot-x, .tx-all-btn):hover:not(:disabled) { filter: brightness(1.26); color: #fff; }
+.wh-trade .tx-lot-val {
+  min-width: 44px; padding: 2px 5px; text-align: right; cursor: pointer; flex: none;
+  white-space: nowrap; font-variant-numeric: tabular-nums;
+  font: 700 calc(12.5px + var(--wfz, 0px))/1 var(--cs-f-num, "WH Jura", sans-serif);
+  color: var(--cs-ink-hi, #f6edd6); background: transparent;
+  border: 1px dashed color-mix(in srgb, var(--cs-rim, #c49c4e) 35%, transparent); border-radius: 2px;
+}
+.wh-trade .tx-lot-val:hover { border-color: var(--cs-rim-hi); color: #fff; background: color-mix(in srgb, var(--cs-rim) 14%, transparent); }
+.wh-trade .tx-lot-val.is-custom { color: var(--wh-warn); border-style: solid; border-color: color-mix(in srgb, var(--wh-warn) 60%, transparent); }
 
-.wh-trade .tx-hold-list { display: flex; flex-direction: column; gap: 3px; max-height: 136px; overflow-y: auto; padding-right: 2px; }
-.wh-trade .tx-hold-row { display: flex; align-items: center; gap: 6px; padding: 3px 5px; background: var(--cs-well); border: 1px solid color-mix(in srgb, var(--cs-rim, #c49c4e) 22%, transparent); }
-.wh-trade .tx-hold-row:hover:not(.is-dis) { border-color: color-mix(in srgb, var(--cs-rim-hi, #f0d48a) 52%, transparent); }
+/* ── Встроенные вкладки источников, поиск и каталог ── */
+.wh-trade .tx-src-tabs { display: flex; align-items: center; gap: 4px; flex: none; }
+.wh-trade .tx-stab {
+  flex: 1 1 0; min-height: 26px; padding: 2px 6px;
+  border: 4px solid transparent;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 76 18 84 fill / 4px 8px stretch;
+  background: transparent; color: var(--cs-ink, #dcd3be);
+  font: 700 calc(11px + var(--wfz, 0px))/1.1 var(--cs-f-ui, "WH Cuprum", sans-serif);
+  text-transform: uppercase; letter-spacing: 0.04em; text-shadow: 0 1px 2px #000;
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap;
+  filter: var(--cs-tab-flt, none);
+}
+.wh-trade .tx-stab b { font-family: var(--cs-f-num, "WH Jura", sans-serif); color: var(--cs-rim-hi); font-size: 10.5px; }
+.wh-trade .tx-stab:hover { color: #fff; filter: var(--cs-tab-flt, none) brightness(1.18); }
+.wh-trade .tx-stab.is-on {
+  border-image: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) 18 76 18 84 fill / 4px 8px stretch;
+  color: #fff; filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 5px var(--cs-glow));
+}
+
+.wh-trade .tx-cat-strip { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; flex: none; }
+.wh-trade .tx-cat-btn {
+  min-height: 24px; padding: 2px 4px;
+  border: 3px solid transparent;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 3px 5px stretch;
+  background: transparent; color: var(--cs-ink, #dcd3be);
+  font: 700 calc(10px + var(--wfz, 0px))/1 var(--cs-f-ui, "WH Cuprum", sans-serif);
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px #000;
+}
+.wh-trade .tx-cat-btn img { width: 14px; height: 14px; object-fit: cover; flex: none; border: 1px solid color-mix(in srgb, var(--cs-rim) 55%, #000); }
+.wh-trade .tx-cat-btn span { overflow: hidden; text-overflow: ellipsis; }
+.wh-trade .tx-cat-btn:hover { color: #fff; filter: brightness(1.22); }
+.wh-trade .tx-cat-btn.is-on {
+  border-image: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) 18 76 18 84 fill / 3px 6px stretch;
+  color: #fff; filter: drop-shadow(0 0 5px var(--cs-glow));
+}
+
+.wh-trade .tx-src-tools { display: flex; align-items: center; gap: 5px; flex: none; }
+.wh-trade .tx-search {
+  flex: 1 1 auto; display: flex; align-items: center; gap: 5px; min-width: 0;
+  padding: 0 7px; height: 26px; background: var(--cs-bg-0);
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #c49c4e) 46%, #000); border-radius: 2px;
+}
+.wh-trade .tx-search i { font-size: 10.5px; color: var(--cs-rim-hi); opacity: 0.78; flex: none; }
+.wh-trade .tx-search input {
+  flex: 1 1 auto; min-width: 0; height: 24px !important; min-height: 24px !important;
+  border: none !important; background: transparent !important; padding: 0 !important;
+  color: var(--cs-ink-hi); font-size: calc(11.5px + var(--wfz, 0px)) !important;
+}
+.wh-trade .tx-search input:focus { outline: none; box-shadow: none; }
+.wh-trade .tx-cat-qsel { width: auto !important; max-width: 78px; height: 26px !important; min-height: 26px !important; flex: none; }
+.wh-trade .tx-sort-sel { width: auto !important; max-width: 86px; height: 26px !important; min-height: 26px !important; flex: none; font-size: calc(11px + var(--wfz, 0px)) !important; }
+.wh-trade .tx-sort-sel.tx-ship-sub { max-width: 122px; }
+.wh-trade .tx-flt-pill {
+  height: 26px; padding: 0 8px; flex: none;
+  border: 3px solid transparent;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 3px 6px stretch;
+  background: transparent; color: var(--cs-ink); font: 700 calc(10.5px + var(--wfz, 0px))/1 var(--cs-f-ui, "WH Cuprum", sans-serif);
+  cursor: pointer; white-space: nowrap; text-shadow: 0 1px 2px #000;
+}
+.wh-trade .tx-flt-pill.is-on { color: var(--wh-ok); filter: brightness(1.18) drop-shadow(0 0 5px color-mix(in srgb, var(--wh-ok) 40%, transparent)); }
+
+.wh-trade .tx-src-list {
+  flex: 1 1 auto; min-height: 170px; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable;
+  display: flex; flex-direction: column; gap: 3px; padding-right: 2px;
+}
+.wh-trade .tx-hold-row { display: flex; align-items: center; gap: 6px; padding: 3px 6px; background: var(--cs-well); border: 1px solid color-mix(in srgb, var(--cs-rim, #c49c4e) 22%, transparent); }
+.wh-trade .tx-hold-row:hover:not(.is-dis) { border-color: color-mix(in srgb, var(--cs-rim-hi, #f0d48a) 54%, transparent); background: color-mix(in srgb, var(--cs-rim) 8%, var(--cs-well)); }
 .wh-trade .tx-hold-row.is-dis { opacity: 0.42; }
-.wh-trade .tx-hold-row img { width: 22px; height: 22px; object-fit: cover; flex: none; border: 1px solid color-mix(in srgb, var(--cs-rim, #c49c4e) 65%, #000); }
+.wh-trade .tx-hold-row.is-overcap { border-left: 2px solid var(--wh-warn); }
+.wh-trade .tx-hold-row img { width: 24px; height: 24px; object-fit: cover; flex: none; border: 1px solid color-mix(in srgb, var(--cs-rim, #c49c4e) 65%, #000); }
 .wh-trade .tx-hold-info { flex: 1 1 auto; min-width: 0; }
 .wh-trade .tx-hold-info b { display: block; font-size: calc(11.5px + var(--wfz, 0px)); color: var(--cs-ink-hi, #f6edd6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wh-trade .tx-hold-info small { font-size: calc(10px + var(--wfz, 0px)); color: var(--cs-muted, #92a99c); }
-.wh-trade .tx-hold-val { font: 700 calc(12px + var(--wfz, 0px))/1 var(--cs-f-num, "WH Jura", sans-serif); color: var(--cs-acc-hi, var(--cs-acc)); min-width: 28px; text-align: right; }
+.wh-trade .tx-hold-info small { display: block; font-size: calc(10px + var(--wfz, 0px)); color: var(--cs-muted, #92a99c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wh-trade .tx-hold-val {
+  font: 700 calc(12px + var(--wfz, 0px))/1 var(--cs-f-num, "WH Jura", sans-serif);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+  color: var(--cs-acc-hi, var(--cs-acc)); min-width: 38px; text-align: right; flex: none;
+}
+.wh-trade .tx-hold-val.is-want { color: var(--cs-rim-hi, #f0d48a); }
+.wh-trade .tx-all-btn {
+  height: 22px; padding: 0 6px; flex: none;
+  border: 3px solid transparent;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 3px 5px stretch;
+  background: transparent; color: var(--cs-rim-hi); font: 700 10px/1 var(--cs-f-ui, "WH Cuprum", sans-serif);
+  cursor: pointer; text-shadow: 0 1px 2px #000;
+}
+.wh-trade .tx-sub-lbl {
+  font: 700 calc(10.5px + var(--wfz, 0px))/1.1 var(--cs-f-title, "WH Spectral SC", Georgia, serif);
+  color: var(--cs-rim-hi); text-transform: uppercase; letter-spacing: 0.05em;
+  padding: 4px 2px 2px; border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 30%, transparent);
+}
+.wh-trade .tx-custom-pane { gap: 4px; }
+.wh-trade .tx-hist-list { display: flex; flex-direction: column; gap: 3px; max-height: 92px; overflow-y: auto; padding-top: 4px; }
+.wh-trade .tx-hist-row { display: flex; align-items: baseline; gap: 6px; font-size: calc(11px + var(--wfz, 0px)); padding: 2px 6px; background: var(--cs-well); border: 1px solid color-mix(in srgb, var(--cs-rim) 22%, transparent); }
+.wh-trade .tx-hist-row b { font-family: var(--cs-f-num, "WH Jura", sans-serif); color: var(--cs-muted); flex: none; }
+.wh-trade .tx-hist-row em { font-style: normal; color: var(--cs-rim-hi); font-weight: 700; flex: none; }
+.wh-trade .tx-hist-row span { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--cs-ink); }
+.wh-trade .tx-hist-row strong { font-family: var(--cs-f-num, "WH Jura", sans-serif); color: var(--wh-ok); flex: none; }
 
 .wh-trade .tx-dem { font-size: calc(10px + var(--wfz, 0px)); font-weight: 700; padding: 1px 5px; white-space: nowrap; border: 1px solid color-mix(in srgb, var(--cs-rim, #c49c4e) 32%, transparent); }
 .wh-trade .tx-dem.is-high { color: var(--wh-ok); border-color: color-mix(in srgb, var(--wh-ok) 50%, transparent); background: color-mix(in srgb, var(--wh-ok) 16%, var(--cs-bg-0)); }
@@ -494,21 +606,21 @@
 }
 
 /* Тонкие скроллбары Реликвария для Биржи и редактора рынков */
-:is(.wh-trade .tx-body, .wh-trade .tx-hold-list, .wh-trade-ed .tx-ed-dem-grid, .wh-trade-ed .tx-inv-list) {
+:is(.wh-trade .tx-body, .wh-trade .tx-lot-list, .wh-trade .tx-src-list, .wh-trade .tx-hist-list, .wh-trade-ed .tx-ed-dem-grid, .wh-trade-ed .tx-inv-list) {
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--cs-rim) 55%, transparent) transparent;
 }
-:is(.wh-trade .tx-body, .wh-trade .tx-hold-list, .wh-trade-ed .tx-ed-dem-grid, .wh-trade-ed .tx-inv-list)::-webkit-scrollbar {
+:is(.wh-trade .tx-body, .wh-trade .tx-lot-list, .wh-trade .tx-src-list, .wh-trade .tx-hist-list, .wh-trade-ed .tx-ed-dem-grid, .wh-trade-ed .tx-inv-list)::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
-:is(.wh-trade .tx-body, .wh-trade .tx-hold-list, .wh-trade-ed .tx-ed-dem-grid, .wh-trade-ed .tx-inv-list)::-webkit-scrollbar-track {
+:is(.wh-trade .tx-body, .wh-trade .tx-lot-list, .wh-trade .tx-src-list, .wh-trade .tx-hist-list, .wh-trade-ed .tx-ed-dem-grid, .wh-trade-ed .tx-inv-list)::-webkit-scrollbar-track {
   background: transparent;
 }
-:is(.wh-trade .tx-body, .wh-trade .tx-hold-list, .wh-trade-ed .tx-ed-dem-grid, .wh-trade-ed .tx-inv-list)::-webkit-scrollbar-thumb {
+:is(.wh-trade .tx-body, .wh-trade .tx-lot-list, .wh-trade .tx-src-list, .wh-trade .tx-hist-list, .wh-trade-ed .tx-ed-dem-grid, .wh-trade-ed .tx-inv-list)::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--cs-rim) 55%, transparent);
   border-radius: 3px;
 }
-:is(.wh-trade .tx-body, .wh-trade .tx-hold-list, .wh-trade-ed .tx-ed-dem-grid, .wh-trade-ed .tx-inv-list)::-webkit-scrollbar-thumb:hover {
+:is(.wh-trade .tx-body, .wh-trade .tx-lot-list, .wh-trade .tx-src-list, .wh-trade .tx-hist-list, .wh-trade-ed .tx-ed-dem-grid, .wh-trade-ed .tx-inv-list)::-webkit-scrollbar-thumb:hover {
   background: var(--cs-rim-hi);
 }
