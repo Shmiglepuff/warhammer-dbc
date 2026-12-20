@@ -1,0 +1,136 @@
+// tests/v0836-aeldari-books-sync.test.mjs
+// Регрессионные тесты полной сверки системы с 3 официальными книгами Аэльдари
+// («Книга Аэльдари», «Книга Аэльдари: Ответвления», «Книга Аэльдари: Техника») + правки сетки .stx-chars.
+
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { PSYCHIC_POWERS_LIBRARY } from "../module/constants/psychic-powers-library.mjs";
+import { PSY_DISCIPLINES } from "../module/constants/disciplines.mjs";
+import { TRAIT_LIBRARY } from "../module/constants/traits-library.mjs";
+import { getTraitRuMap } from "../module/constants/talent-trait-index.mjs";
+import { TALENT_LIBRARY } from "../module/constants/talents-library.mjs";
+import { PATH_BOOK, WARRIOR_LOST_CHANCE, WARRIOR_REOPEN_LOST_CHANCE } from "../module/constants/aeldari-path-book.mjs";
+import { PATH_SKILL_INDEX } from "../module/constants/aeldari-path-rules-lite.mjs";
+import { lostChanceThreshold, pathRequirementIssue } from "../module/constants/aeldari-path-engine.mjs";
+import { RACES } from "../module/constants/races.mjs";
+import { computeAeldariOriginBundle } from "../module/constants/aeldari-chargen.mjs";
+import { WRACK_TRAIT_UPGRADES } from "../module/apps/chargen/constants.mjs";
+import { applyRacialAffinity } from "../module/constants/advancement.mjs";
+import { GROUP_SKILL_CATALOG } from "../module/constants/skills.mjs";
+import { ELDAR_SHIELDS } from "../module/constants/shields.mjs";
+import { AELDARI_ARMOR } from "../module/constants/aeldari-armor.mjs";
+import { AELDARI_WEAPONS } from "../module/constants/aeldari-weapons.mjs";
+import { WEAPON_MODS_LIBRARY } from "../module/constants/weapon-mods-library.mjs";
+import { ARMOR_MODS_LIBRARY } from "../module/constants/armor-mods-library.mjs";
+import { GEAR_LIBRARY } from "../module/constants/gear-library.mjs";
+import { summonWraithbone, CRAFT_MATERIALS } from "../module/constants/craft.mjs";
+import { resolveImplantEffects } from "../module/constants/implant-mechanics.mjs";
+import { IMPLANT_LIBRARY } from "../module/constants/implants.mjs";
+import { failQuality, vatPlan } from "../module/constants/bio-lab.mjs";
+import { ELITE_ARCHETYPES } from "../module/constants/elite-archetypes.mjs";
+import { eliteRaceMatch, countEscalatingElites, calcEliteXpCost } from "../module/helpers/elites.mjs";
+import { eliteTalents, indexEliteTalents } from "../module/sheets/character/elite-view.mjs";
+import { BESTIARY_LIBRARY } from "../module/constants/bestiary-library.mjs";
+import { bestiaryArtKey } from "../module/constants/bestiary-portraits.mjs";
+
+test("v0.8.36 Псайкана, таланты и 27 расовых трейтов Аэльдари синхронизированы с книгами", () => {
+  // Реворк дисциплины Провидца (36 сил, новые ветки Мастерство Боя и Рок Битвы)
+  assert.deepEqual(PSY_DISCIPLINES.farseer.subtypes, [
+    "Провидение", "Сверхъестественная Сила", "Власть Над Временем", "Сила Азуриана", "Мастерство Боя", "Рок Битвы"
+  ]);
+  const farseerPowers = PSYCHIC_POWERS_LIBRARY.filter(p => p.system?.discipline === "farseer");
+  assert.equal(farseerPowers.length, 36);
+  assert.ok(farseerPowers.some(p => /Mercy of Asuryan/i.test(p.name)));
+  assert.ok(farseerPowers.some(p => /Eternal Doom/i.test(p.name)));
+
+  // 27 расовых трейтов Аэльдари и ветвей в TRAIT_LIBRARY и индексе
+  const traitRu = getTraitRuMap();
+  for (const en of ["eldarten", "druchiiten", "sslyth physiology", "the reborn", "acrobatic mastery", "exodite", "oteshii"]) {
+    assert.ok(traitRu.has(en), `Missing racial trait in index: ${en}`);
+    assert.ok(TRAIT_LIBRARY.some(t => t.name.toLowerCase().startsWith(`${en} /`)), `Missing in TRAIT_LIBRARY: ${en}`);
+  }
+
+  // Поправленные таланты
+  const sorrowing = TALENT_LIBRARY.find(t => /The Mind and Soul of the Sorrowing/i.test(t.name));
+  assert.equal(sorrowing?.system?.requirement, "Not Today");
+  const oath = TALENT_LIBRARY.find(t => /The Fateful Oath/i.test(t.name));
+  assert.ok(oath && !/не удвоить/i.test(oath.system.benefit));
+});
+
+test("v0.8.36 Пути Азуриана: запретные навыки Воина, шансы потери, татуировки и пререквизит Слёз", () => {
+  assert.ok(PATH_SKILL_INDEX.banshee.forbidden.some(f => f.group === "operate"));
+  assert.ok(PATH_SKILL_INDEX.banshee.forbidden.some(f => f.skill === "psyniscience"));
+  assert.ok(PATH_SKILL_INDEX.eagle.forbidden.some(f => f.skill === "athletics"));
+  assert.equal(WARRIOR_LOST_CHANCE.novice, 99);
+  assert.equal(WARRIOR_REOPEN_LOST_CHANCE.master, 81);
+  assert.equal(lostChanceThreshold("next", { key: "banshee", grade: "next", reopened: false }), 96);
+  assert.equal(lostChanceThreshold("next", { key: "banshee", grade: "next", reopened: true }), 91);
+  assert.ok(pathRequirementIssue({ paths: [] }, "tears"), "Путь Слёз требует завершённого пути Видящего");
+  assert.equal(pathRequirementIssue({ paths: [{ key: "warlock", grade: "next", active: false }] }, "tears"), "");
+  assert.match(PATH_BOOK.farseer.extra, /\+3 бPR/);
+});
+
+test("v0.8.36 Чарген, Сслиты, Кабалы, Истиннорождённый и 7-е улучшение Развалины", () => {
+  assert.equal(RACES.sslyth.woundsMod, 10);
+  assert.equal(RACES.sslyth.bonusPoints, 7);
+  assert.match(String(RACES.sslyth.skills || ""), /Sslyth Language/i);
+  assert.ok(GROUP_SKILL_CATALOG.linguistics.some(sec => sec.items.some(i => i.en === "Sslyth Language")));
+  assert.equal(WRACK_TRAIT_UPGRADES.length, 7);
+  assert.ok(WRACK_TRAIT_UPGRADES.some(u => u.id === "size1" && u.woundsBonus === 7));
+
+  // Истиннорождённый Друкхари: Смелость больше не сдвигается вниз (сохраняет базовую дружественность "ally" Аэльдари/Друкхари)
+  const trueborn = { system: { race: "drukhari", subrace: "truebornDrukhari" }, items: [] };
+  assert.equal(applyRacialAffinity("neutral", trueborn, "talent", ["Смелость"]), "ally");
+  assert.equal(applyRacialAffinity("neutral", trueborn, "talent", ["Пилот"]), "enemy");
+
+  // Кабал Последней Ненависти: -3 ко всем, -2 к Ранам
+  const lastHatred = computeAeldariOriginBundle({ raceKey: "drukhari", drukhariFaction: "kab_posledney_nenavisti" });
+  assert.equal(lastHatred.woundsMod, -2);
+  assert.equal(lastHatred.resolvedMods.ws, -3);
+});
+
+test("v0.8.36 Арсенал, щиты, крафт, биолаборатория, импланты, элитки и бестиарий", () => {
+  // Щиты и броня
+  assert.ok(ELDAR_SHIELDS.some(s => s.key === "blinding_shield" && s.ratingMax === 50 && s.apBonus === 5));
+  assert.match(ELDAR_SHIELDS.find(s => s.key === "serpent_shield").description, /10 м/);
+  assert.equal(AELDARI_ARMOR.find(a => a.name === "Броня Огненного Дракона").system.maxAgility, 70);
+  assert.ok(AELDARI_WEAPONS.some(w => /Варп Копьё/i.test(w.name)));
+  assert.ok(WEAPON_MODS_LIBRARY.some(m => m.name === "Поцелуй Мимика"));
+  assert.ok(ARMOR_MODS_LIBRARY.some(m => /Встроенный Камень Душ Иннари/i.test(m.name)));
+  assert.ok(GEAR_LIBRARY.some(g => /Haemonculus Laboratory/i.test(g.name)));
+
+  // Крафт психокости без множителя (1+basePR)
+  assert.equal(summonWraithbone({ deg: 4, basePR: 6, hours: 4 }).grams, 400);
+  assert.equal(summonWraithbone({ deg: 4, hours: 4, material: "psychoplastic" }).grams, 1200);
+  assert.ok(CRAFT_MATERIALS.some(m => m.name === "Кристалл Анафемы"));
+
+  // Импланты и Биолаборатория
+  const aur = IMPLANT_LIBRARY.find(i => /Auramite Enhancement/i.test(i.name));
+  assert.equal(resolveImplantEffects(aur).woundsBonus, 10);
+  const spdM = IMPLANT_LIBRARY.find(i => /Speeding Muscles/i.test(i.name));
+  assert.equal(resolveImplantEffects({ ...spdM, system: { ...spdM.system, quality: "poor" } }).initMod, 4);
+  assert.equal(failQuality("best"), "good");
+  assert.equal(failQuality("best", { haemonculi: true }), "common");
+  assert.equal(vatPlan({ vatKey: "common", target: "common", rarity: 1, advanced: true, large: false }).needTemplate, true);
+
+  // Элитные архетипы
+  const bladeHost = ELITE_ARCHETYPES.find(e => e.name === "Клинковое Воинство");
+  const idx = indexEliteTalents(TALENT_LIBRARY.map(t => ({ ...t, folder: { name: t.folder || "" } })));
+  assert.equal(eliteTalents(bladeHost, idx).length, 5);
+  const mandrake = { system: { race: "drukhari", subrace: "mandrake", drukhariDistrict: "dist_elindrah" } };
+  assert.equal(eliteRaceMatch(ELITE_ARCHETYPES.find(e => e.name === "Архонт"), mandrake), false);
+  assert.equal(eliteRaceMatch(ELITE_ARCHETYPES.find(e => e.name === "Сибарит"), mandrake), true);
+  assert.equal(eliteRaceMatch(ELITE_ARCHETYPES.find(e => e.name === "Ночной Демон"), mandrake), true);
+  assert.equal(countEscalatingElites({ system: { eliteArchetypes: [{ name: "Феларх" }] } }), 0);
+  assert.equal(calcEliteXpCost(ELITE_ARCHETYPES.find(e => e.name === "Бичеватель"), { system: { race: "drukhari", drukhariFaction: "kab_krovavogo_krika" } }), 1000);
+
+  // Бестиарий и призванные духи
+  const eph = BESTIARY_LIBRARY.find(b => b.name === "Эфемерный Дух");
+  assert.ok(eph && eph.system.size === -2);
+  assert.equal(bestiaryArtKey({ faction: "Друкхари", name: "Эфемерный Дух" }), "beast_drukhari");
+  const treeman = BESTIARY_LIBRARY.find(b => /Древолюд/i.test(b.name));
+  assert.equal(treeman.system.isPsyker, true);
+  assert.equal(treeman.system.psyker.rating, 7);
+  assert.equal(treeman.system.wounds.max, 60);
+});

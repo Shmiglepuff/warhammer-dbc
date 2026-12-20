@@ -32,10 +32,11 @@ export const AELDARI_BEASTS_RAW = [
 "survival": "knows"
 },
 "talents": [
+"Jaded",
 "Jumper",
 "Sure Strike"
 ],
-"traits": "Bestial, Crawler, Deadly Natural Weapons (3, Укус), Natural Armour (1/1/1/1), Nimble (10), Size (–1), Sturdy, Toxic (0), Unnatural A (4), Unnatural Senses (18), War-Trained",
+"traits": "Bestial, Crawler, Deadly Natural Weapons (3, Укус), Natural Armour (1/1/1/1), Nimble (10), Size (-1), Sturdy, Toxic (0), Unnatural A (4), Unnatural Senses (18), War-Trained",
 "special": [
 "Древесная Змея: Змея-бурильщик является змеей, из-за чего ее анатомия особенно отличается. У нее уникальные части тела: 1-14 Голова №1, 15-100 Торс. Также у змеи-бурильщика серьезно изменен угол обзора: она имеет угол обзора в 120°, но не видит дальше 40 метров – для нее все выглядит размытым и нечетким. Однако благодаря Unnatural Senses она видит любые источники тепла в радиусе 18 метров от себя. Змея-бурильщик может потратить Полное действие, чтобы своей пастью вырезать из дерева пространство для себя. Она может тратить сколько угодно времени до тех пор, пока не удовлетворит ее и ее потребности в гнезде и безопасном месте.",
 "Если змея-бурильщик нанесла непоглощенный урон, цель должна пройти тест T+10 или получить Кровотечение и начать тест против Обескровливания. Распылитель синткожи не останавливает кровотечение без траты 5 зарядов на одну рану. Каждый раз когда цель получает непоглощенный урон от Crippling, она также должна пройти тест против Toxic или получить 1d5 непоглощаемого C(Tx) урона вместо обычного – из-за гнили, естественного яда змеи и многого иного, что хранится в пасти змеи."
@@ -90,6 +91,7 @@ export const AELDARI_BEASTS_RAW = [
 "Assassin Strike",
 "Double Team",
 "Hard Target",
+"Jaded",
 "Jumper",
 "Lightning Reflexes",
 "Pounce",
@@ -157,15 +159,15 @@ export const AELDARI_BEASTS_RAW = [
 "stealth": "veteran"
 },
 "talents": [
+"Jaded",
 "Jumper",
 "Lightning Reflexes",
 "Preternatural Speed",
 "Speed Awareness",
 "Sprint",
-"Sure Strike",
 "Sure Strike"
 ],
-"traits": "Bestial, Deadly Natural Weapons (3, Укус), Natural Armour (2/2/2/2), Nimble (10), Toxic (3), Unnatural A (2), Unnatural Senses (150), War-Trained",
+"traits": "Bestial, Deadly Natural Weapons (3, Укус), Natural Armour (4/4/4/4), Nimble (10), Toxic (3), Unnatural A (2), Unnatural Senses (150), War-Trained",
 "special": [
 "Преследователь: Unnatural Senses Рептилиона работает только на существ, что были отравлены его ядом.",
 "Toxic Рептилиона наносит не непоглощенный урон, а урон в S, T и A одинаково."
@@ -219,6 +221,7 @@ export const AELDARI_BEASTS_RAW = [
 "talents": [
 "Die Hard",
 "Double Team",
+"Jaded",
 "Jumper",
 "Lightning Reflexes",
 "Nerves of Steel",
@@ -292,6 +295,7 @@ export const AELDARI_BEASTS_RAW = [
 "Double Team",
 "Final Push",
 "Hard Target",
+"Jaded",
 "Jumper",
 "Lightning Reflexes",
 "Nerves of Steel",
@@ -368,13 +372,14 @@ export const AELDARI_BEASTS_RAW = [
 "talents": [
 "Double Team",
 "Hard Target",
+"Jaded",
 "Raptor",
 "Lightning Reflexes",
 "Nerves of Steel",
 "Speed Awareness",
 "Step Aside"
 ],
-"traits": "Bestial, Brutal Charge (6), Deadly Natural Weapons (4, Укус, Когти), Flyer (34), Maneuverable, Natural Armour (2/2/2/2), Size (1), Unnatural S (5), Unnatural T (2), Unnatural A (5), Unnatural A (6), Unnatural Senses (40), War-Trained",
+"traits": "Bestial, Brutal Charge (6), Deadly Natural Weapons (4, Укус, Когти), Flyer (34), Maneuverable, Natural Armour (2/2/2/2), Size (1), Unnatural S (4), Unnatural T (2), Unnatural A (5), Unnatural P (6), Unnatural Senses (40), War-Trained",
 "special": [
 "Навык Operate(Aeronautica) +10",
 "Боевой Зверь: Когда по зверю, на котором сидит наездник, попадает атака, обратите бросок (поменяйте местами десятки и единицы). Если в итоге получилось число от 01 до 70, попадание поражает самого зверя, при 71+ атака попадает в наездника.",
@@ -444,6 +449,7 @@ export const AELDARI_BEASTS_RAW = [
 "talents": [
 "Fire Dance",
 "Fire Maze",
+"Jaded",
 "Jumper",
 "Lightning Reflexes",
 "Nerves of Steel",
@@ -482,7 +488,7 @@ export const AELDARI_BEASTS_RAW = [
 "rng": "S/–/–",
 "dmg": "1d10+12 E(Fl)",
 "pen": "4",
-"props": "∞",
+"props": "Flame, Spray, Linger (1d10)",
 "bl": "–"
 }
 ]
@@ -523,6 +529,7 @@ export const AELDARI_BEASTS_RAW = [
 "talents": [
 "Double Team",
 "Hard Target",
+"Jaded",
 "Raptor",
 "Lightning Reflexes",
 "Nerves of Steel",
@@ -537,7 +544,7 @@ export const AELDARI_BEASTS_RAW = [
 "Смерть с Небес: Террадоны обладают утроенным максимальным весом подъема и ношения. Террадон может намертво зацепиться за что-нибудь по своему желанию или по приказу. Все действия захвата ногами террадона добавляют +20 S к ним. Для террадонов экзодиты обычно создают связки из 8 плазменных бомб на каждую ногу, которые затем сбрасывают на позиции противников. Из-за сверхъестественной ловкости и восприятия эльдар они идеально точно знают, когда нужно отдавать приказ террадону сбрасывать груз, поэтому он всегда точно попадает в нужную точку (даже если сброс идет с Высокой Высоты). Террадон может подниматься на Высокую Высоту и раз в раунд за Свободное действие спускаться или подниматься на одну высоту. Вместо бомб террадон может использовать профиль обычных камней.",
 "Стремительное Приземление: Когда террадон по какой-то причине насильно приземляется (например, его подбили), он приземляется без какого-либо урона, но не может взлетать в свой следующий ход.",
 "При атаке техники в воздухе укус получает дополнительно +1d10+2 Dmg, +8 Pen и попадает только в корму.",
-"Blast от атаки камнем не имеет свойства Concussive, но имеет Crippling. Террадон может перезаряжать камни просто приземляясь на землю.Вместо броска на попадание, птерозавр в полете может заявить о том, что он просто сбрасывает камень под себя, создавая под собой шаблон камня, который автоматически попадает по целям (хотя его все еще можно избегать).Если у террадона повреждается одна из лап – он снижает Clip на –1, а если обе – то до 0."
+"Clip 2, Rld 1. Blast от атаки камнем не имеет свойства Concussive, но имеет Crippling. Террадон может перезаряжать камни просто приземляясь на землю.Вместо броска на попадание, птерозавр в полете может заявить о том, что он просто сбрасывает камень под себя, создавая под собой шаблон камня, который автоматически попадает по целям (хотя его все еще можно избегать).Если у террадона повреждается одна из лап – он снижает Clip на –1, а если обе – то до 0."
 ],
 "attacks": [
 {
@@ -564,8 +571,8 @@ export const AELDARI_BEASTS_RAW = [
 "rng": "S/–/–",
 "dmg": "1d10+16 I(Cr)",
 "pen": "0",
-"props": "2",
-"bl": "1"
+"props": "Blast (3), Concussive (-1), Crippling (1), Primitive, Twin-Linked",
+"bl": "–"
 }
 ]
 },
@@ -610,6 +617,7 @@ export const AELDARI_BEASTS_RAW = [
 "Final Push",
 "Frenzy",
 "Iron Jaw",
+"Jaded",
 "Pounce",
 "Sure Strike",
 "Tireless",
@@ -670,6 +678,7 @@ export const AELDARI_BEASTS_RAW = [
 "Double Team",
 "Frenzy",
 "Hard Target",
+"Jaded",
 "Jumper",
 "Lightning Reflexes",
 "Nerves of Steel",
@@ -741,12 +750,13 @@ export const AELDARI_BEASTS_RAW = [
 "talents": [
 "Catfall",
 "Heightened Senses (Все)",
+"Jaded",
 "Leap Up",
 "Lightning Reflexes",
 "Speed Awareness",
 "Step Aside"
 ],
-"traits": "Bestial, Deadly Natural Weapons (2, Укус), Flyer (12), Maneuverable, Size (–2), Unnatural A (4), Unnatural P (4), War-Trained",
+"traits": "Bestial, Deadly Natural Weapons (2, Укус), Flyer (12), Maneuverable, Size (-2), Unnatural A (4), Unnatural P (4), War-Trained",
 "special": [
 "Навык Operate(Aeronautica) +10",
 "Идеальный Разведчик: Владелец фаолчу может провести 8-часовую медитацию с прирученным фаолчу и связать себя с ним духовно. Пока фаолчу находится в радиусе W км от владельца, он может потратить Полное действие, чтобы переключить свое зрение на зрение фаолчу и наблюдать за окружающей обстановкой от его лица. Если фаолчу погибнет, то при наличии духовной связи владелец получит 2d10 урона в W. Если же погибает владелец, фаолчу получает 2d10 урона в W и впадает в подавленное состояние, отказываясь принимать новых хозяев в течение 10d10 недель."
@@ -802,7 +812,7 @@ export const AELDARI_BEASTS_RAW = [
 "Psy-Rating (1)",
 "Warp Sense"
 ],
-"traits": "Dark Sight, Natural Weapons (1, Укус), Psyker (1, Связанный), Quadruped (0), Size (–1), Unnatural W (2)",
+"traits": "Dark Sight, Natural Weapons (1, Укус), Psyker (1, Связанный), Quadruped (0), Size (-1), Unnatural W (2)",
 "special": [
 "Псайкер: Джиринкс считается связанным псайкером. Он должен выбрать 6 психосил из одной фундаментальной или редкой дисциплины, в которой он имеет фокус.",
 "Психический Фамильяр: У джиринксов чуждый, но острый ум, который может помочь их спутнику. Персонаж, связанный с джиринксом, получает бонус +10 к тестам I и W и дополнительный бонус +30 на тесты Исследования и Trade(Instructor), когда пребывает в контакте с животным (например, касается его, читая книгу). Быстрые рефлексы джиринкса ускоряют и реакцию хозяина: пока джиринкс пребывает в телепатической дальности персонажа, он получает +2 к броскам инициативы.",
@@ -859,7 +869,7 @@ export const AELDARI_BEASTS_RAW = [
 "Psy-Rating (1)",
 "Warp Sense"
 ],
-"traits": "Bestial, Dark Sight, Flyer (10), Natural Weapons (1, Укус), Psyker (1, Несвязанный), Quadruped (0), Size (–1), Unnatural W (2)",
+"traits": "Bestial, Dark Sight, Flyer (10), Natural Weapons (1, Укус), Psyker (1, Несвязанный), Quadruped (0), Size (-1), Unnatural W (2)",
 "special": [
 "Навык Operate(Aeronautica) +10",
 "Псайкер: Вайверна считается несвязанным псайкером. Он должен выбрать 4 психосил из одной фундаментальной или редкой дисциплины, в которой он имеет фокус.",
@@ -917,6 +927,7 @@ export const AELDARI_BEASTS_RAW = [
 "Gatekeeper",
 "Hardy",
 "Iron Jaw",
+"Jaded",
 "Overpower",
 "Resistance (Все)",
 "Stonewall",
@@ -924,7 +935,7 @@ export const AELDARI_BEASTS_RAW = [
 "Tireless",
 "True Grit"
 ],
-"traits": "Bestial, Brutal Charge (6), Deadly Natural Weapons (4, Укус, Рога), Digitigrade (1), Maneuverable, Natural Armour (6/6/6/6), Size (3), Sturdy, Unnatural S (5), Unnatural T (9), War-Trained",
+"traits": "Bestial, Brutal Charge (6), Deadly Natural Weapons (4, Укус, Рога), Digitigrade (1), Maneuverable, Natural Armour (6/6/6/6), Size (3), Sturdy, Unnatural S (5), Unnatural T (7), War-Trained",
 "special": [
 "Боевой Зверь: Когда по зверю, на котором сидит наездник, попадает атака, обратите бросок (поменяйте местами десятки и единицы). Если в итоге получилось число от 01 до 70, попадание поражает самого зверя, при 71+ атака попадает в наездника.",
 "Опции:",
@@ -991,6 +1002,7 @@ export const AELDARI_BEASTS_RAW = [
 "Die Hard",
 "Double Team",
 "Gatekeeper",
+"Jaded",
 "Precise Blow",
 "Reckless Charge",
 "Speed Awareness",
@@ -1052,6 +1064,7 @@ export const AELDARI_BEASTS_RAW = [
 "Double Team",
 "Frenzy",
 "Furious Assault",
+"Jaded",
 "Overpower",
 "Reckless Charge",
 "Thunder Charge"
@@ -1120,13 +1133,14 @@ export const AELDARI_BEASTS_RAW = [
 "talents": [
 "Double Team",
 "Hard Target",
+"Jaded",
 "Raptor",
 "Lightning Reflexes",
 "Nerves of Steel",
 "Speed Awareness",
 "Step Aside"
 ],
-"traits": "Bestial, Brutal Charge (6), Deadly Natural Weapons (4, Укус, Когти), Flyer (32), Digitigrade (1), Maneuverable, Natural Armour (2/2/2/2), Quadruped (0), Size (3), Unnatural S (6), Unnatural T (8), Unnatural A (8), War-Trained",
+"traits": "Bestial, Brutal Charge (6), Deadly Natural Weapons (4, Укус, Когти), Flyer (32), Digitigrade (1), Maneuverable, Natural Armour (2/2/2/2), Quadruped (0), Size (3), Unnatural S (4), Unnatural T (6), Unnatural A (6), War-Trained",
 "special": [
 "Навык Operate(Aeronautica) +10",
 "Боевой Зверь: Когда по зверю, на котором сидит наездник, попадает атака, обратите бросок (поменяйте местами десятки и единицы). Если в итоге получилось число от 01 до 70, попадание поражает самого зверя, при 71+ атака попадает в наездника.",
@@ -1197,6 +1211,7 @@ export const AELDARI_BEASTS_RAW = [
 "Hardy",
 "Headcracker",
 "Iron Jaw",
+"Jaded",
 "Overpower",
 "Resistance (Все, кроме Ядов)",
 "Stonewall",
@@ -1204,7 +1219,7 @@ export const AELDARI_BEASTS_RAW = [
 "True Grit",
 "Wounded Beast"
 ],
-"traits": "Bestial, Brutal Charge (6), Deadly Natural Weapons (4, Укус, Когти), Maneuverable, Natural Armour (6/6/6/6), Size (3), Sturdy, Regeneration (3), Unnatural S (8), Unnatural T (8), War-Trained",
+"traits": "Bestial, Brutal Charge (6), Deadly Natural Weapons (4, Укус, Когти), Maneuverable, Natural Armour (6/6/6/6), Size (3), Sturdy, Regeneration (3), Unnatural S (8), Unnatural T (4), War-Trained",
 "special": [
 "Боевой Зверь: Когда по зверю, на котором сидит наездник, попадает атака, обратите бросок (поменяйте местами десятки и единицы). Если в итоге получилось число от 01 до 70, попадание поражает самого зверя, при 71+ атака попадает в наездника.",
 "Многоголовье: Гидра обладает огромным количеством голов, которые способна использовать так, как ей заблагорассудится. Гидра получает +3 ОД и +2 Реакции. Гидра считается имеющей трейт Multiple Arms (5), отображающий ее множество голов, которыми она умело орудует в бою. Если гидра промахнулась атакой Укус, и у нее есть еще не атаковавшие головы, она может перебрасывать атаку столько раз, сколько у нее не атаковавших голов. Каждая отдельная голова может проводить действия Борьбы и Захват, считаясь имеющим 2 ОД и Unnatural S (12). Гидра получает штраф лишь –10 к тестам Stealth от своего размера.",
@@ -1229,7 +1244,7 @@ export const AELDARI_BEASTS_RAW = [
 "rng": "S/–/–",
 "dmg": "2d10+12 E(Fl)",
 "pen": "4",
-"props": "∞",
+"props": "Flame, Spray, Linger (1d10)",
 "bl": "–"
 }
 ]
@@ -1275,6 +1290,7 @@ export const AELDARI_BEASTS_RAW = [
 "Final Push",
 "Frenzy",
 "Iron Jaw",
+"Jaded",
 "Pounce",
 "Sure Strike",
 "Tireless",
@@ -1341,6 +1357,7 @@ export const AELDARI_BEASTS_RAW = [
 "Gatekeeper",
 "Hardy",
 "Iron Jaw",
+"Jaded",
 "Overpower",
 "Resistance (Все)",
 "Stonewall",
@@ -1348,7 +1365,7 @@ export const AELDARI_BEASTS_RAW = [
 "Tireless",
 "True Grit"
 ],
-"traits": "Bestial, Brutal Charge (6), Deadly Natural Weapons (4, Укус, Шипы, Булава), Digitigrade (1), Maneuverable, Natural Armour (6/6/6/6), Size (3), Sturdy, Unnatural S (5), Unnatural T (9), War-Trained",
+"traits": "Bestial, Brutal Charge (6), Deadly Natural Weapons (4, Укус, Шипы, Булава), Digitigrade (1), Maneuverable, Natural Armour (6/6/6/6), Size (3), Sturdy, Unnatural S (5), Unnatural T (7), War-Trained",
 "special": [
 "Боевой Зверь: Когда по зверю, на котором сидит наездник, попадает атака, обратите бросок (поменяйте местами десятки и единицы). Если в итоге получилось число от 01 до 70, попадание поражает самого зверя, при 71+ атака попадает в наездника.",
 "Шипастая Цитадель: Разордоны наступают медленно, но неумолимо. Эти неумолимые крепости невероятно прочны даже на фоне остальных завров и донов и трудноубиваемы. Разордон получает бонус +40 на все тесты Морали пока он идет в сопровождении экзодитов. Разордон передвигается не быстрее Полного Движения и совершает Натиск или Бег только в том случае, если его жизни угрожает критическая опасность или если хозяин отдал приказ отступать. Если разордон входит в состояние паники или получает непоглощенный урон, равный или превышающий его T.b×2 или у него остается 20 ран, он входит в состояние неконтролируемого безумия, выпуская все шипы из своего тела. Он центрирует на себе шаблон Blast (25), нанося по 2 попадания каждому существу, попавшему в этот шаблон, используя профиль шипа. Чтобы отрастить новые шипы разордону нужно T.b×3 дней, во время которых он должен хорошо и полно питаться, а в это время он лишается всей брони, а также 4 поглощения (оставаясь с 10 поглощением). Хорошо обученный разордон способен контролировать это действие – и совершать его либо по приказу, либо вовсе не совершать. В отличие от остальных зверей, из-за характера и размеров разордона на него нельзя установить орудийные платформы.",
@@ -1387,7 +1404,7 @@ export const AELDARI_BEASTS_RAW = [
 "rng": "3-8",
 "dmg": "2d10+22 I(Cr)",
 "pen": "4",
-"props": "Concussive (2), Imprecise, Mighty, Power Field, Imprecise, Reinforced",
+"props": "Concussive (2), Imprecise, Mighty, Power Field, Reinforced",
 "bl": "–2"
 },
 {
@@ -1437,6 +1454,7 @@ export const AELDARI_BEASTS_RAW = [
 "talents": [
 "Double Team",
 "Hard Target",
+"Jaded",
 "Raptor",
 "Lightning Reflexes",
 "Nerves of Steel",
@@ -1451,7 +1469,7 @@ export const AELDARI_BEASTS_RAW = [
 "Смерть с Небес: Птерозавры обладают утроенным максимальным весом подъема и ношения. Птерозавр может намертво зацепиться за что-нибудь по своему желанию или по приказу. Все действия захвата ногами птерозавра добавляют +20 S к ним. Для птерозавров экзодиты обычно создают связки из 10 плазменных бомб на каждую ногу, которые затем сбрасывают на позиции противников. Из-за сверхъестественной ловкости и восприятия эльдар они идеально точно знают, когда нужно отдавать приказ птерозавру сбрасывать груз, поэтому он всегда точно попадает в нужную точку (даже если сброс идет с Высокой Высоты). Птерозавр может подниматься на Высокую Высоту и раз в раунд за Свободное действие спускаться или подниматься на одну высоту. Вместо бомб птерозавр может использовать профиль обычных камней.",
 "Стремительное Приземление: Когда птерозавр по какой-то причине насильно приземляется (например, его подбили), он приземляется без какого-либо урона, но не может взлетать в свой следующий ход.",
 "При атаке техники в воздухе укус получает дополнительно +1d10+2 Dmg, +11 Pen и попадает только в корму.",
-"Blast от атаки камнем не имеет свойства Concussive, но имеет Crippling. Птерозавр может перезаряжать камни просто приземляясь на землю.Вместо броска на попадание, птерозавр в полете может заявить о том, что он просто сбрасывает камень под себя, создавая под собой шаблон камня, который автоматически попадает по целям (хотя его все еще можно избегать).Если у птерозавра повреждается одна из лап – он снижает Clip на –1, а если обе – то до 0.",
+"Clip 2, Rld 1. Blast от атаки камнем не имеет свойства Concussive, но имеет Crippling. Птерозавр может перезаряжать камни просто приземляясь на землю.Вместо броска на попадание, птерозавр в полете может заявить о том, что он просто сбрасывает камень под себя, создавая под собой шаблон камня, который автоматически попадает по целям (хотя его все еще можно избегать).Если у птерозавра повреждается одна из лап – он снижает Clip на –1, а если обе – то до 0.",
 "Опции:",
 "R: 2 | Подручные Паланкины – В ноги птерозавра устанавливаются дополнительные антигравитационные пластины, которые хватают собой два крупных паланкина, позволяя давать огневую поддержку с воздуха. Позволяет установить в ноги два паланкина с огнестрельным оружием вплоть до Тяжелого и четырьмя магазинами. Выход из паланкина занимает Полного действия."
 ],
@@ -1480,8 +1498,8 @@ export const AELDARI_BEASTS_RAW = [
 "rng": "S/–/–",
 "dmg": "2d10+16 I(Cr)",
 "pen": "0",
-"props": "2",
-"bl": "1"
+"props": "Blast (5), Concussive (0), Crippling (3), Primitive, Twin-Linked",
+"bl": "–"
 }
 ]
 },
@@ -1521,13 +1539,14 @@ export const AELDARI_BEASTS_RAW = [
 "talents": [
 "Double Team",
 "Hard Target",
+"Jaded",
 "Raptor",
 "Lightning Reflexes",
 "Nerves of Steel",
 "Speed Awareness",
 "Step Aside"
 ],
-"traits": "Bestial, Brutal Charge (6), Deadly Natural Weapons (4, Укус, Когти), Flyer (32), Digitigrade (2), Maneuverable, Natural Armour (4/4/4/4), Size (3), Unnatural S (8), Unnatural T (8), Unnatural A (6), War-Trained",
+"traits": "Bestial, Brutal Charge (6), Deadly Natural Weapons (4, Укус, Когти), Flyer (32), Digitigrade (2), Maneuverable, Natural Armour (4/4/4/4), Size (3), Unnatural S (6), Unnatural T (6), Unnatural A (4), War-Trained",
 "special": [
 "Навык Operate(Aeronautica) +10",
 "Боевой Зверь: Когда по зверю, на котором сидит наездник, попадает атака, обратите бросок (поменяйте местами десятки и единицы). Если в итоге получилось число от 01 до 70, попадание поражает самого зверя, при 71+ атака попадает в наездника.",
@@ -1591,6 +1610,7 @@ export const AELDARI_BEASTS_RAW = [
 "Final Push",
 "Hardy",
 "Iron Jaw",
+"Jaded",
 "Resistance (Все)",
 "Stonewall",
 "Tireless",
@@ -1633,7 +1653,7 @@ export const AELDARI_BEASTS_RAW = [
 "rng": "3-8",
 "dmg": "2d10+18 I(Cr)",
 "pen": "4",
-"props": "Concussive (2), Imprecise, Power Field, Imprecise, Reinforced",
+"props": "Concussive (2), Imprecise, Power Field, Reinforced",
 "bl": "–2"
 },
 {
@@ -1689,6 +1709,7 @@ export const AELDARI_BEASTS_RAW = [
 "Gatekeeper",
 "Hardy",
 "Iron Jaw",
+"Jaded",
 "Overpower",
 "Reckless Charge",
 "Resistance (Все)",
@@ -1750,6 +1771,7 @@ export const AELDARI_BEASTS_RAW = [
 "lore": "Коатль с его длинным, извивающимся, змееподобным телом, головой, похожей на голову ящера, и массивными пернатыми крыльями – более чем маловероятный результат эволюции. Коатли – могущественные манипуляторы варпа. Говорят, что они способны изменять джунгли вокруг себя, чтобы увести захватчиков подальше от священных мест, где они обитают, в кишащие пиявками болота. Когда коатли нападают, они редко оставляют свидетелей. Те немногие, кто выжил и может рассказать об этом, говорят об ужасной природной силе, способной призвать древнюю мистическую энергию, пронизывающую джунгли. Коатли появляются с небес на грохочущем ветру, вздымая кроны деревьев и приводя в неистовство подлесок. Небо темнеет, джунгли приходят в движение, и вскоре жертвы оказываются в полной растерянности, затерявшись в вихре магических сил.",
 "size": 3,
 "wounds": 70,
+"fate": 1,
 "ch": {
 "ws": 40,
 "bs": 1,
@@ -1781,6 +1803,7 @@ export const AELDARI_BEASTS_RAW = [
 "talents": [
 "Double Team",
 "Hard Target",
+"Jaded",
 "Lightning Reflexes",
 "Meditation",
 "Nerves of Steel",
@@ -1790,7 +1813,7 @@ export const AELDARI_BEASTS_RAW = [
 "Step Aside",
 "Warp Sense"
 ],
-"traits": "Bestial, Brutal Charge (6), Crawler, Deadly Natural Weapons (4, Укус), Flyer (22), Maneuverable, Natural Armour (4/4/4/4), Psyker (5, Несвязанный), Size (3), Toxic (3), Unnatural S (7), Unnatural T (6), Unnatural A (4), Unnatural I (2), Unnatural W (4), War-Trained",
+"traits": "Bestial, Brutal Charge (6), Crawler, Deadly Natural Weapons (4, Укус), Flyer (22), Maneuverable, Natural Armour (4/4/4/4), Psyker (5, Несвязанный), Size (3), Toxic (3), Unnatural S (7), Unnatural T (6), Unnatural A (1), Unnatural I (2), Unnatural W (4), War-Trained",
 "special": [
 "Навык F.L. (D&P&W) +20",
 "Навык Operate(Aeronautica) +20",
@@ -1855,6 +1878,7 @@ export const AELDARI_BEASTS_RAW = [
 "Gatekeeper",
 "Hardy",
 "Iron Jaw",
+"Jaded",
 "Overpower",
 "Reckless Charge",
 "Resistance (Все)",
@@ -1863,7 +1887,7 @@ export const AELDARI_BEASTS_RAW = [
 "Tireless",
 "True Grit"
 ],
-"traits": "Amphibious, Bestial, Brutal Charge (17), Deadly Natural Weapons (4, Укус, Когти), Digitigrade (2), Maneuverable, Natural Armour (7/7/7/7), Quadruped (0), Size (4), Sturdy, Toxic (5), Unnatural S (14), Unnatural T (16), Unnatural A (6), Unnatural P (4), War-Trained",
+"traits": "Amphibious, Bestial, Brutal Charge (17), Deadly Natural Weapons (4, Укус, Когти), Digitigrade (2), Maneuverable, Natural Armour (8/8/8/8), Quadruped (0), Size (4), Sturdy, Toxic (5), Unnatural S (14), Unnatural T (16), Unnatural A (6), Unnatural P (4), War-Trained",
 "special": [
 "Прихотливый Зверь: Морской Змей подчиняется лишь сильнейшим из экзодитов. Персонаж должен иметь Inf 50 и выше чтобы хотя бы попытаться приручить Морского Змея, не говоря о том, чтобы оседлать его.",
 "Хищник Морей: Морской Змей автоматически проходит все тесты на плавание. Находясь в глубоковдье (глубочайшие болота, озера, моря, океаны), он получает бонус +20 ко всем тестам своих навыков, а также +10 к WS и +30 к A и P. Когда он покидает воду, его SPD падает на –15 (обычно до 15).",
@@ -1933,6 +1957,7 @@ export const AELDARI_BEASTS_RAW = [
 "Dreaming of Mind",
 "Fast Weaving",
 "Hard Target",
+"Jaded",
 "Lightning Reflexes",
 "Meditation",
 "Nerves of Steel",
@@ -1943,7 +1968,7 @@ export const AELDARI_BEASTS_RAW = [
 "Step Aside",
 "Warp Sense"
 ],
-"traits": "Bestial, Brutal Charge (6), Deadly Natural Weapons (4, Укус, Когти), Flyer (32), Digitigrade (1), Maneuverable, Natural Armour (2/2/2/2), Psyker (8, Несвязанный), Size (3), Unnatural S (4), Unnatural T (4), Unnatural A (8), Unnatural P (7), Unnatural W (6), War-Trained",
+"traits": "Bestial, Brutal Charge (6), Deadly Natural Weapons (4, Укус, Когти), Flyer (32), Digitigrade (1), Maneuverable, Natural Armour (5/5/5/5), Psyker (8, Несвязанный), Size (3), Unnatural S (4), Unnatural T (4), Unnatural A (8), Unnatural P (7), Unnatural W (6), War-Trained",
 "special": [
 "Навык Operate(Aeronautica) +10",
 "Боевой Зверь: Когда по зверю, на котором сидит наездник, попадает атака, обратите бросок (поменяйте местами десятки и единицы). Если в итоге получилось число от 01 до 70, попадание поражает самого зверя, при 71+ атака попадает в наездника.",
@@ -1994,8 +2019,8 @@ export const AELDARI_BEASTS_RAW = [
 "fel": 35
 },
 "unnat": {
-"s": 16,
-"t": 16,
+"s": 18,
+"t": 18,
 "ag": 8,
 "int": 6,
 "per": 8
@@ -2017,6 +2042,7 @@ export const AELDARI_BEASTS_RAW = [
 "Gatekeeper",
 "Hardy",
 "Iron Jaw",
+"Jaded",
 "Overpower",
 "Reckless Charge",
 "Resistance (Все)",
@@ -2025,7 +2051,7 @@ export const AELDARI_BEASTS_RAW = [
 "Tireless",
 "True Grit"
 ],
-"traits": "Bestial, Brutal Charge (26), Deadly Natural Weapons (4, Укус, Когти), Flyer (32), Digitigrade (2), Maneuverable, Natural Armour (7/7/7/7), Size (5), Sturdy, Unnatural S (16), Unnatural T (16), Unnatural A (8), Unnatural I (6), Unnatural P (8), War-Trained",
+"traits": "Bestial, Brutal Charge (26), Deadly Natural Weapons (4, Укус, Когти), Flyer (32), Digitigrade (2), Maneuverable, Natural Armour (7/7/7/7), Size (5), Sturdy, Unnatural S (18), Unnatural T (18), Unnatural A (8), Unnatural I (6), Unnatural P (8), War-Trained",
 "special": [
 "Навыки: Operate(Aeronautica) +30, S.L. (любые 4) +20, F.L (любые 4) +20, Trade (любые 4) +20, L. (любые 3) +30",
 "Боевой Зверь: Когда по зверю, на котором сидит наездник, попадает атака, обратите бросок (поменяйте местами десятки и единицы). Если в итоге получилось число от 01 до 70, попадание поражает самого зверя, при 71+ атака попадает в наездника.",
@@ -2106,6 +2132,7 @@ export const AELDARI_BEASTS_RAW = [
 "Gatekeeper",
 "Hardy",
 "Iron Jaw",
+"Jaded",
 "Overpower",
 "Reckless Charge",
 "Resistance (Все)",
@@ -2114,7 +2141,7 @@ export const AELDARI_BEASTS_RAW = [
 "Tireless",
 "True Grit"
 ],
-"traits": "Bestial, Brutal Charge (20), Fear (3), Deadly Natural Weapons (4, Укус, Когти), Digitigrade (4), Maneuverable, Natural Armour (8/8/8/8), Quadruped (0), Size (5), Sturdy, Unnatural S (16), Unnatural T (16), Unnatural A (6), Unnatural P (6), War-Trained",
+"traits": "Bestial, Brutal Charge (20), Fear (3), Deadly Natural Weapons (4, Укус, Когти), Digitigrade (4), Maneuverable, Natural Armour (8/8/8/8), Quadruped (0), Size (5), Sturdy, Unnatural S (17), Unnatural T (17), Unnatural A (6), Unnatural P (6), War-Trained",
 "special": [
 "Альфа Зверь: Завры невероятно прочные и стойкие, и их очень трудно убить. Завр игнорирует любые критические эффекты 6 и ниже, получая лишь шрамы и легкие ранения, которые не заставят его сбавить ход. Когда Завр находится в Ярости, он полностью подконтролен всаднику-экзодиту, и тот может управлять его действиями во время Ярости. Если Завр атакует технику Полной Атакой, он всегда считается совершившим натиск, получая бонус от Brutal Charge к урону. Завр может совершать до 3 атак в раунд пока у него есть ОД. Если рану, вызванную завром, не обработать в течение 1 минуты (12 ходов), то она вызывает гангрену. Если Завр убивает противника равного или больше по размеру, он восстанавливает 1 ОД, но не более 1 раза в раунд.",
 "Боевой Зверь: Когда по зверю, на котором сидит наездник, попадает атака, обратите бросок (поменяйте местами десятки и единицы). Если в итоге получилось число от 01 до 70, попадание поражает самого зверя, при 71+ атака попадает в наездника.",
@@ -2147,7 +2174,7 @@ export const AELDARI_BEASTS_RAW = [
 "rng": "3-8",
 "dmg": "4d10+50 I(Cr)",
 "pen": "4",
-"props": "Concussive (2), Imprecise, Mighty, Power Field, Imprecise, Reinforced",
+"props": "Concussive (2), Imprecise, Mighty, Power Field, Reinforced",
 "bl": "–2"
 }
 ]
@@ -2194,6 +2221,7 @@ export const AELDARI_BEASTS_RAW = [
 "Gatekeeper",
 "Hardy",
 "Iron Jaw",
+"Jaded",
 "Overpower",
 "Pin Down",
 "Pounce",
@@ -2205,7 +2233,7 @@ export const AELDARI_BEASTS_RAW = [
 "True Grit",
 "Wrestler"
 ],
-"traits": "Amphibious, Bestial, Brutal Charge (35), Crawler, Fear (4), Deadly Natural Weapons (8, Укус), Natural Armour (11/11/11/11), Nimble (40), Regeneration (3), Size (6), Sturdy, Unnatural S (26), Unnatural T (20), Unnatural A (6), Unnatural P (4), Unnatural Senses (500), War-Trained",
+"traits": "Amphibious, Bestial, Brutal Charge (35), Crawler, Fear (4), Deadly Natural Weapons (8, Укус), Natural Armour (11/11/11/11), Nimble (40), Regeneration (3), Size (6), Sturdy, Unnatural S (26), Unnatural T (21), Unnatural A (6), Unnatural P (4), Unnatural Senses (500), War-Trained",
 "special": [
 "Сдавливатель: Гаргантюа имеет +2 ОД для Борьбы. Гаргантюа может проводить Борьбу против техники, заменяя тесты техники на Operate. Техника не может перехватить контроль в захвате и может лишь вырываться/выкручиваться через Operate. Сжатие дает штраф –20 для живых существ и –15 для техники. Прием Заломить Гаргантюа наносит 2d10+S.b I(Cr) Dmg, 0 Pen, Shocking со штрафом –30 или Haywire (0) по технике, игнорирующего броню, и/или 2 Усталости.",
 "Змееподобное: Гаргантюа является змеей, из-за чего его анатомия особенно отличается. У него уникальные части тела: 1-14 Голова №1, 15-100 Торс.",

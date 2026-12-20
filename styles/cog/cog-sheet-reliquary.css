@@ -1295,11 +1295,51 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-cha
   grid-template-columns: repeat(11, minmax(0, 1fr)) !important;
   gap: 3px !important;
 }
-@container (max-width: 740px) {
+@container (max-width: 820px) {
+  html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-chars {
+    gap: 3px !important;
+  }
+  html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-chars:has(> :nth-child(11)) {
+    gap: 2px !important;
+  }
+  html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-char {
+    padding: calc(var(--cs-st-top) - 3px) 3px calc(var(--cs-st-bot) - 2px) !important;
+  }
+  html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-abbr {
+    font-size: calc(10.5px + var(--wfz, 0px)) !important;
+    letter-spacing: 0.04em !important;
+  }
+  html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-total {
+    font-size: 20px !important;
+  }
+  html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-name {
+    font-size: calc(8.8px + var(--wfz, 0px)) !important;
+    min-height: 2em !important;
+  }
+  html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-bonus {
+    width: 18px !important;
+    min-width: 18px !important;
+    height: 18px !important;
+    font-size: 9.5px !important;
+  }
+  html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content .stx-dmg input {
+    width: 18px !important;
+    min-width: 18px !important;
+  }
+}
+@container (max-width: 580px) {
   html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-chars,
   html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-chars:has(> :nth-child(11)) {
-    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
-    gap: 5px !important;
+    grid-template-columns: repeat(5, minmax(0, 96px)) !important;
+    justify-content: center !important;
+    gap: 4px !important;
+  }
+}
+@container (max-width: 390px) {
+  html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-chars,
+  html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-chars:has(> :nth-child(11)) {
+    grid-template-columns: repeat(3, minmax(0, 96px)) !important;
+    justify-content: center !important;
   }
 }
 
@@ -3429,13 +3469,8 @@ html.wh-theme-harlequin .application.wh-cog.wh-holo:is(.character, .daemon, .dem
     width: 124px !important;
     height: 146px !important;
   }
-  html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-chars,
-  html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-chars:has(> :nth-child(11)) {
-    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
-    gap: 5px !important;
-  }
 }
-@container (max-width: 900px) {
+@container (max-width: 700px) {
   html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-skills .skills-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
@@ -3507,17 +3542,13 @@ html.wh-theme-harlequin .application.wh-cog.wh-holo:is(.character, .daemon, .dem
     text-overflow: ellipsis;
   }
 }
-@container (max-width: 600px) {
+@container (max-width: 480px) {
   html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-skills .skills-grid {
     grid-template-columns: 1fr !important;
   }
   html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-skills .skills-column + .skills-column {
     border-left: none !important;
     padding-left: 0 !important;
-  }
-  html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-chars,
-  html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-chars:has(> :nth-child(11)) {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
 }
 /* Безопасный горизонтальный скролл широких таблиц внутри узких вкладок */

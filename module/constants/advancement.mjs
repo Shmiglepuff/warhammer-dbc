@@ -358,9 +358,9 @@ export function racialAffinityShift(actor, kind, keyOrBranches) {
       }
     }
 
-    // Истиннорождённый Друкхари («Ответвления»): Пилот/Смелость/Всадник −1, Социальное +1.
+    // Истиннорождённый Друкхари («Ответвления»): Пилот/Всадник −1, Социальное +1.
     if (_isTrueborn(actor)) {
-      if (/пилот|pilot|смелост|courage|boldness|всадник|rider/i.test(joined)) out.shift -= 1;
+      if (/пилот|pilot|всадник|rider/i.test(joined)) out.shift -= 1;
       if (/социальн|social/i.test(joined)) out.shift += 1;
     }
 

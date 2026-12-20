@@ -120,7 +120,7 @@ test("Audit Stage 1 & 2: Trueborn 0 extra GP + 6 upgrade slots, Scoped GP pools,
   assert.equal(TRUEBORN_UPGRADE_SLOTS, 6);
   assert.equal(SUBRACE_DATA.truebornDrukhari.gpBonus, 3);
   assert.equal(WRACK_UPGRADE_GP_COST, 3);
-  assert.equal(WRACK_TRAIT_UPGRADES.length, 6);
+  assert.equal(WRACK_TRAIT_UPGRADES.length, 7);
   assert.equal(SEER_RECORD_TIERS.length, 4);
 
   // Scoped GP pools MUST NOT leak into general gpBonus
@@ -141,14 +141,14 @@ test("Audit Stage 1 & 2: Trueborn 0 extra GP + 6 upgrade slots, Scoped GP pools,
   assert.equal(wych.gpBonus, 2);
   assert.deepEqual(wych.upgradeStartGearQuality, { step: 1, cap: "best" });
 
-  // Kabal of Dying Sun waives Trueborn cost for Kabalite, grants +750 XP to non-Trueborn Kabalite
+  // Kabal of Dying Sun waives Trueborn cost for Kabalite, grants +1500 XP to non-Trueborn Kabalite (updated book)
   const dyingTrue = computeAeldariOriginBundle({ raceKey: "drukhari", subKey: "truebornDrukhari", archKey: "drKabalite", drukhariFaction: "kab_umirayushchego_solnca" });
   assert.equal(dyingTrue.waiveTruebornXp, true);
   assert.equal(dyingTrue.bonusXp, 0);
 
   const dyingKabal = computeAeldariOriginBundle({ raceKey: "drukhari", subKey: "", archKey: "drKabalite", drukhariFaction: "kab_umirayushchego_solnca" });
   assert.equal(dyingKabal.waiveTruebornXp, true);
-  assert.equal(dyingKabal.bonusXp, 750);
+  assert.equal(dyingKabal.bonusXp, 1500);
 
   // Reaper's Mirth +8 Fel on Light/Twilight, NOT Night
   const rmLight = computeAeldariOriginBundle({ raceKey: "harlequin", harlequinMasque: "reaperMirth", harlequinRoleMask: "light" });
@@ -234,11 +234,11 @@ test("Audit Stage 5: Quality tables, derived runesOfProtection, rarity discounts
   const eldShieldArts = qualityEffects(mkItem("Эльдарский Щит", "forcefield", "artisan")).auto;
   assert.equal(eldShieldArts.fateReroll, true);
 
-  // Книга Аэльдари (стр. 134): стрелковое Arts.Q даёт +1 Pen; Ответвления (стр. 111, Друкхари): без +1 Pen.
+  // Книга Аэльдари и Книга Аэльдари: Ответвления (актуальная редакция): стрелковое Arts.Q даёт +1 Pen у обеих ветвей.
   const eldRangedArts = qualityEffects(mkItem("Сюрикеновая Катапульта", "weapon", "artisan", true, { weaponClass: "basic" })).auto;
   assert.equal(eldRangedArts.penMod, 1);
   const drRangedArts = qualityEffects(mkItem("Осколочная Винтовка", "weapon", "artisan", false, { weaponClass: "basic" })).auto;
-  assert.equal(drRangedArts.penMod, undefined);
+  assert.equal(drRangedArts.penMod, 1);
   assert.equal(drRangedArts.damageMod, 2);
   assert.equal(drRangedArts.reliabilityMod, 4);
 

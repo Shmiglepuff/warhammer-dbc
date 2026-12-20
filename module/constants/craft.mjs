@@ -12,6 +12,9 @@
 import { signedDeg } from "../helpers/test.mjs";
 import { SKILLS_DEF, GROUP_SKILLS_DEF, ruSpecialty, specialtyMatches } from "./skills.mjs";
 import { SKILL_RANKS } from "./characteristics.mjs";
+import { AELDARI_MATERIALS, AELDARI_CRAFT_RULES, AELDARI_RUNE_RULES } from "./aeldari-gear-full.mjs";
+
+export { AELDARI_MATERIALS, AELDARI_CRAFT_RULES, AELDARI_RUNE_RULES };
 
 // Порядок Редкости для выпадающего списка: −5..+5, 0 по центру.
 export const RARITY_ORDER = [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5];
@@ -103,14 +106,17 @@ export const CRAFT_CATEGORIES = [
 ];
 
 /**
- * Призыв Психокости (Костопевец, Аэльдари): 4 часа пения без материалов →
- * 100 г психокости за каждый Успех (множитель ×(1+бPR) при психической подпитке).
+ * Призыв Психокости (Певец Кости, Книга Аэльдари, гл. VII):
+ * 4 часа пения без материалов → 100 г психокости за каждый Успех
+ * (психопластик ×3 = 300 г/успех, стелхене ×1 = 100 г/успех).
  */
-export function summonWraithbone({ deg = 0, basePR = 0, hours = 4 } = {}) {
+export function summonWraithbone({ deg = 0, hours = 4, material = "wraithbone" } = {}) {
   const shifts = Math.max(1, Math.floor((Number(hours) || 4) / 4));
-  const perShiftGrams = Math.max(0, Number(deg) || 0) * 100 * (1 + Math.max(0, Number(basePR) || 0));
+  const matMult = material === "psychoplastic" ? 3 : 1;
+  const perShiftGrams = Math.max(0, Number(deg) || 0) * 100 * matMult;
   return {
     shifts,
+    material,
     grams: perShiftGrams * shifts,
     kg: Number(((perShiftGrams * shifts) / 1000).toFixed(2))
   };
@@ -149,7 +155,13 @@ export const CRAFT_MATERIALS = [
   { r:  0, name: "Диамантин",      desc: "Твёрдый органик (зубы/когти ксеносов); укрепление." },
   { r:  1, name: "Адамантин",      desc: "Прочный лёгкий металл; терминаторская броня, щиты." },
   { r:  2, name: "Психокристаллы", desc: "Формируются в местах пси-резонанса; пси-технологии." },
-  { r:  3, name: "Ноктилит",       desc: "Ковкий в магнитном поле; подавление/усиление Варпа." }
+  { r:  3, name: "Ноктилит",       desc: "Ковкий в магнитном поле; подавление/усиление Варпа." },
+  // ── Материалы Аэльдари (Книга Аэльдари, гл. VII) ──
+  { r: -4, name: "Психопластик",     eldar: true, desc: "Бытовой материал Аэльдари, считается психокостью; призыв ×3 (300 г/успех)." },
+  { r: -1, name: "Психокость",       eldar: true, desc: "Конструкционный материал Певцов Кости (возраст от R−2 свежей до R5 эпохи до Падения)." },
+  { r:  0, name: "Стекло Души",      eldar: true, desc: "Особый прочный витражный кристалл Аэльдари; хранит образы и психические отпечатки." },
+  { r:  1, name: "Стелхене",         eldar: true, desc: "Адаптивный стелс-материал Рейнджеров; подходит для маскировочной обшивки." },
+  { r:  3, name: "Кристалл Анафемы", eldar: true, desc: "Ресурс Призрачных Звёзд (R2 Арлекинам/Друкхари/Корсарам); свойство Пронизывания / Toxic (3)." }
 ];
 
 // ── Разрешение навыка крафтера ──────────────────────────────────────────────

@@ -110,60 +110,142 @@ export const ORIGIN_SCOPED_GP_POOLS = {
 
 /** Дополнительные каноничные механики происхождений Аэльдари/Друкхари/Арлекинов. */
 export const ORIGIN_MECHANICS = {
+  // ── Миры-Корабли и Происхождения Азуриан ──
   pautina:                { grantSkills: ["Forbidden Lore (SercamBelach)+10"], grantTalents: ["Enemy (Chaos)", "Hatred (Chaos)", "Peer (Арлекины)"] },
   alaitoc:                { grantTalents: ["Peer (Мир-Корабль Алайток)", "Peer (Рейнджеры Алайтока)", "Hatred (Некроны)", "Hatred (Империум)"] },
+  aontai:                 { grantTalents: ["Hatred (Биель-Тан)"] },
   arahquin:               { grantSkills: ["Navigation (Warp)+10"], extraOriginGear: ["Моносетевое оружие до R2 (Арах-Квин)"] },
+  bielTan:                { grantTalents: ["Fearless", "Peer (Экзодиты)"], extraOriginGear: ["Любой элемент арсенала до R3 (Биель-Тан)"] },
   varantha:               { grantSkills: ["Commerce+10"] },
+  jaitan:                 { grantTalents: ["Idolater (Варлоки и Провидцы Биель-Тан)"] },
   ilaManesh:              { grantSkills: ["Forbidden Lore (Astartes)+10", "Forbidden Lore (Mon-Keigh)+10"], grantTalents: ["Hatred (Повелители Ночи)", "Peer (Мандрагоры)"] },
+  idrahae:                { grantTalents: ["Hatred (Захватчики)", "Hatred (Легион Проклятых)"] },
+  illisar:                { grantTalents: ["Enemy (Ордо Хронос)"] },
   ilKait:                 { grantSkills: ["Common Lore (Druchii)+20", "Forbidden Lore (Mon-Keigh)+10"] },
-  ilramen:                { grantTalents: ["Hatred (Орки)", "Hatred (Друкхари)"], extraOriginGear: ["Друкхарийское оружие до R2 (Best.Q)", "Друкхарийское оружие до R2 (Best.Q)"] },
-  kinshara:               { grantSkills: ["Forbidden Lore (Bonesinger)+20"] },
+  ilramen:                { grantTalents: ["Hatred (Орки)", "Hatred (Друкхари)", "Resistance (Poisons)", "Resistance (Fear)", "Resistance (Stun)"], extraOriginGear: ["Друкхарийское оружие до R2 (Best.Q)", "Друкхарийское оружие до R2 (Best.Q)"] },
+  yieltva:                { grantTalents: ["Hatred (Космодесант)", "Hatred (Ультрамарины)"] },
+  kaltse:                 { grantTalents: ["Hatred (Некроны)"] },
+  kinshara:               { grantSkills: ["Forbidden Lore (Bonesinger)+20"], grantTalents: ["Hatred (Аспект Тёмных Жнецов)"] },
   kherIs:                 { grantTalents: ["Cold Hearted"] },
+  lugganath:              { grantTalents: ["Hatred (Друкхари)"] },
+  magkSithraal:           { grantTalents: ["Hatred (Космодесант)", "Hatred (Кровавые Ангелы)", "Hatred (Легио Титаникус)"] },
+  malantai:               { grantTalents: ["Hatred (Тираниды)"] },
+  meudVuaid:              { grantSkills: ["Navigation (Surface)+20"] },
   niatho:                 { grantTalents: ["Polyglot"] },
+  ostara:                 { grantSkills: ["Common Lore (Нихилус)+20", "Navigation (Surface)+10", "Navigation (Stellar)+10", "Navigation (Warp)+10"] },
+  riellen:                { grantSkills: ["Common Lore (War)+20", "Forbidden Lore (Mon-Keigh)+10"], grantTalents: ["Hatred (Человечество)", "Hatred (Рыцари)", "Hatred (Адептус Механикус)", "Hatred (Аристократия Человечества)"] },
+  saimHann:               { grantSkills: ["Operate (Aeronautica)+20"] },
+  sethouvan:              { grantSkills: ["Linguistics (Ork)+10"], grantTalents: ["Hatred (Империум)", "Hatred (Имперские Кулаки)", "Peer (Орки)"] },
   taialShara:             { grantTalents: ["Infernal Familiarity"] },
+  telennar:               { grantTalents: ["Peer (Маска Искажённого Пути)"] },
+  theminarae:             { grantSkills: ["Forbidden Lore (Xenos (Necron))+10"] },
+  tirVal:                 { grantSkills: ["Common Lore (Druchii)+20", "Common Lore (War)+20", "Forbidden Lore (Xenos (Orks))+20"] },
+  thulsa:                 { grantTalents: ["Hatred (Космические Волки)", "Hatred (Астартес)"] },
+  tuonoetar:              { grantTalents: ["Hatred (Пожиратели Миров)", "Hatred (Астартес)"] },
+  ulKhari:                { grantSkills: ["Navigation (Surface)+10"], grantTalents: ["Resistance (Cold)"] },
   uthuriel:               { grantSkills: ["Forbidden Lore (SercamBelach)+10"] },
   feinSineal:             { grantTalents: ["Paranoia"] },
-  shenesshar:             { grantTalents: ["Wisdom of the Ancients"] },
-  bielTan:                { grantTalents: ["Fearless", "Peer (Экзодиты)"], extraOriginGear: ["Любой элемент арсенала до R3 (Биель-Тан)"] },
-  saimHann:               { grantSkills: ["Operate (Aeronautica)+20"] },
+  khto:                   { grantTalents: ["Hatred (Варп)"] },
   blackLibrary:           { grantTalents: ["Good Reputation (Арлекины)"], extraOriginGear: ["Любое арлекинское снаряжение до R4 (Чёрная Библиотека)"] },
-  spineBreakers:          { grantSkills: ["Interrogate+20"] },
-  ellarionRaiders:        { grantTalents: ["Peer (Радикалы Ордо Ксенос)"] },
+  sheensshar:             { grantTalents: ["Peer (Арлекины)"] },
+  shenesshar:             { grantTalents: ["Wisdom of the Ancients"] },
+  elathek:                { grantTalents: ["Peer (Инквизиция)"] },
+  // ── Корсарские Банды ──
+  miyanAgents:            { grantTalents: ["Good Reputation (Корпус Наёмников Алай)", "Cover Up", "Contact Network"] },
+  thornsOuter:            { grantTalents: ["Hatred (Коммораг)", "Hatred (Кабалы)", "Hatred (Архонты)"] },
   thornsCoronus:          { grantTalents: ["Peer (Вольный Торговец ×2)"] },
-  dist_nizhniy_kommorag:  { grantSkills: ["Forbidden Lore (Mutants)+10", "Forbidden Lore (Pirates)+10", "Forbidden Lore (Underworld)+10"] },
-  dist_port_poteryannyh_dush: { grantSkills: ["Commerce+10"] },
-  dist_serdcevina:        { grantTalents: ["Lost Nobility", "Hatred (Империум)"], upgradeStartGearQuality: { step: 1, cap: "best" } },
+  goldenSquadron:         { grantSkills: ["Forbidden Lore (Mon-Keigh)+20"] },
+  vaulSeekers:            { grantSkills: ["Commerce+20"], extraOriginGear: ["Любой предмет до R4 (Искатели Ваула)"] },
+  spineBreakers:          { grantSkills: ["Interrogate+20"] },
+  alaiMercenaries:        { grantTalents: ["Good Reputation (Агенты Тишины Миян)"] },
+  doomstormAvengers:      { grantTalents: ["Enemy (Сумеречные Мстители)"] },
+  ellarionRaiders:        { grantTalents: ["Peer (Радикалы Ордо Ксенос)"] },
+  skyRaiders:             { grantTalents: ["Hatred (Космические Волки)", "Hatred (Астартес)"] },
+  novaBlades:             { grantSkills: ["Forbidden Lore (Xenos (Tau))+10", "Forbidden Lore (Xenos (Kroot))+10", "Forbidden Lore (Xenos (Vespid))+10", "Forbidden Lore (Xenos (Demiurge))+10", "Linguistics (Tau)+10", "Linguistics (Kroot)+10", "Linguistics (Demiurge)+10"] },
+  voidDragons:            { grantSkills: ["Common Lore (Druchii)+10", "Forbidden Lore (Mon-Keigh)+10"] },
+  duskAvengers:           { grantTalents: ["Hatred (Мстители Гибельного Шторма)"] },
+  talahianRaiders:        { grantTalents: ["Peer (Маска Теневых Ткачей)", "Enemy (Космические Волки)"] },
+  starKillers:            { grantSkills: ["Forbidden Lore (Mon-Keigh)+10", "Linguistics (High Gothic)+10"] },
+  darkflamePhoenixes:     { grantTalents: ["Good Reputation (Фениксы Тёмного Пламени)"] },
+  // ── Районы Комморага ──
+  dist_vrata_kheyna:      { grantSkills: ["Forbidden Lore (Daemons)+10", "Forbidden Lore (Psykers)+10", "Forbidden Lore (Warp)+10"] },
+  dist_vysokiy_kommorag:  { extraOriginGear: ["1 снаряжение до R4 (Высокий Коммораг)"] },
+  dist_kostyanye_otvaly:  { grantSkills: ["Medicae", "Scholastic Lore (Beasts)"] },
   dist_muraveynik:        { removesTraits: ["Through the Pain", "Through Pain"] },
+  dist_nizhniy_kommorag:  { grantSkills: ["Forbidden Lore (Mutants)+10", "Forbidden Lore (Pirates)+10", "Forbidden Lore (Underworld)+10"] },
+  dist_pandaymon:         { grantTalents: ["Hatred (Асдрубаэль Вект)", "Hatred (Кабал Чёрного Сердца)"] },
+  dist_port_poteryannyh_dush: { grantSkills: ["Commerce+10"], grantTalents: ["Peer (Торговцы Комморы)"] },
+  dist_port_tavarr:       { grantSkills: ["Forbidden Lore (Xenos (Orks))+10", "Forbidden Lore (Xenology)+10"], grantTalents: ["Hatred (Orks)"] },
+  dist_serdcevina:        { grantTalents: ["Lost Nobility", "Hatred (Империум)"], upgradeStartGearQuality: { step: 1, cap: "best" } },
+  dist_skrytyy_klinok:    { grantSkills: ["Common Lore (War)+10"] },
+  dist_srednyaya_tma:     { grantSkills: ["Operate (Aeronautica)+20"], extraOriginGear: ["Скайборд Геллиона (Средняя Тьма)"] },
+  // ── Кабалы Друкхари ──
   kab_bagryanogo_cveteniya: { grantSkills: ["Forbidden Lore (Pirates)+10"], grantTalents: ["Peer (Людские Корсары)"] },
   kab_bushuyushchey_buri: { grantTalents: ["Peer (Инквизиция)", "Good Reputation (Лорд-Инквизитор)"] },
+  kab_vechnoy_nochi:      { grantSkills: ["Forbidden Lore (Astartes)+10", "Forbidden Lore (Astartes Implants)+10", "Forbidden Lore (Codex Astartes)+10"] },
+  kab_voshodyashchego_izverga: { grantTalents: ["Peer (Арлекины)", "Good Reputation (Кабал Восходящего Изверга)", "Hatred (Мир-Корабль Мимеара)"] },
   kab_zhivogo_nozha:      { grantSkills: ["Forbidden Lore (Mon-Keigh)+20", "Forbidden Lore (Archeotech)+20"], grantTalents: ["Peer (Ксенариты)", "Enemy (Адептус Кустодес)", "Enemy (Инквизиция)"] },
+  kab_izumrudnogo_kogtya: { grantTalents: ["Hatred (Имперская Гвардия)", "Hatred (Штурмовики)"] },
   kab_iskrivlennoy_mantii:{ grantSkills: ["Forbidden Lore (Mechanicum)+10", "Tech-Use+20"] },
   kab_klinkov_zhelaniya:  { grantSkills: ["Operate (Aeronautica)+10"] },
-  kab_kogtya_siriksa:     { grantSkills: ["Scholastic Lore (Occult)+10", "Forbidden Lore (Daemons)+20", "Forbidden Lore (Warp)+20", "Linguistics (True Tongue)"], extraOriginGear: ["Нечистый том (Good.Q)", "Нечистый том (Good.Q)", "Нечистый том (Good.Q)"] },
+  kab_kogtya_siriksa:     { grantSkills: ["Scholastic Lore (Occult)+10", "Forbidden Lore (Daemons)+20", "Forbidden Lore (Psykers)+20", "Forbidden Lore (Warp)+20", "Linguistics (True Tongue)"], extraOriginGear: ["Нечистый том (Good.Q)", "Нечистый том (Good.Q)", "Нечистый том (Good.Q)"] },
+  kab_krovavogo_kogtya:   { grantTalents: ["Enemy (Белые Шрамы)", "Hatred (Белые Шрамы)"] },
+  kab_krovavogo_krika:    { grantSkills: ["Operate (Aeronautica)"] },
   kab_krovavogo_cveteniya:{ grantSkills: ["Forbidden Lore (Astartes)+10"], grantTalents: ["Peer (Кабал Висящего Черепа)", "Peer (Ковен Тринадцати Шрамов)", "Peer (Дети Императора)"] },
+  kab_krovavogo_shtorma:  { grantTalents: ["Enemy (Кровавые Ангелы)"] },
+  kab_nefritovogo_nozha:  { grantTalents: ["Hatred (Псайкеры)", "Enemy (Мир-Корабль Ультве)"] },
   kab_obsidianovoy_rozy:  { grantSkills: ["Trade (Armourer)+10", "Trade (Engineer)+10", "Trade (Weaponsmith)+10"], upgradeStartWeaponsQuality: { target: "best", maxRarity: 3 } },
-  kab_osvezhevannogo_cherepa: { grantSkills: ["Common Lore (War)+20", "Forbidden Lore (Mon-Keigh)+10"] },
+  kab_osvezhevannogo_cherepa: { grantSkills: ["Common Lore (War)+20", "Forbidden Lore (Mon-Keigh)+10", "Forbidden Lore (Xenos (Ork))+10", "Forbidden Lore (Xenos (Tau))+10", "Forbidden Lore (Xenos (Tyranid))+10", "Forbidden Lore (Xenos (Necron))+10"] },
+  kab_otvergnuvshih_bessmertie: { grantTalents: ["Enemy (Инквизиция)"] },
   kab_otravlennogo_klyka: { grantSkills: ["Forbidden Lore (Tyranid)+10"] },
-  kab_otsechennyh:        { grantTalents: ["Peer (Кабал Отсечённых)"], extraOriginGear: ["Имплант левой руки Best.Q (3 модификации; Кабал Отсечённых)"] },
+  kab_otsechennyh:        { grantTalents: ["Peer (Кабал Отсечённых)"], extraOriginGear: ["Имплант левой руки до R1 (Best.Q; Кабал Отсечённых)"] },
+  kab_posledney_nenavisti:{ grantTalents: ["Hatred (Эльдары, кроме Друкхари и Арлекинов)"] },
+  kab_prorokov_voyny:     { grantSkills: ["Forbidden Lore (Xenos (Necron))+10"], grantTalents: ["Good Reputation (Династия Некронов)"] },
+  kab_razorvannoy_zavesy: { grantTalents: ["Enemy (Палачи)"] },
+  kab_razrezannogo_glaza: { grantTalents: ["Peer (Банды Геллионов)"] },
   kab_rezhushchego_lotosa:{ grantTalents: ["Lost Nobility"] },
   kab_slomannogo_pozvonochnika: { grantTalents: ["Unusual Animals"] },
-  kab_trinadcatogo_shepota: { bonusXpIf: ({ subKey }) => subKey === "mandrake" ? 750 : 0 },
+  kab_slomannoy_pechati:  { grantSkills: ["Intimidate+10", "Tech-Use+10"] },
+  kab_trinadcatogo_shepota: { grantTalents: ["Peer (Мандрагоры)"], bonusXpIf: ({ subKey }) => subKey === "mandrake" ? 750 : 0 },
+  kab_ubyvayushchey_luny: { grantTalents: ["Hatred (Кабал Умирающего Солнца)", "Enemy (Кабал Умирающего Солнца)"] },
   kab_umirayushchego_solnca: {
+    grantTalents: ["Hatred (Рабы)", "Hatred (Недорождённые Кабалиты)", "Hatred (Асдрубаэль Вект)", "Hatred (Кабал Чёрного Сердца)", "Hatred (Кабал Убывающей Луны)", "Enemy (Кабал Убывающей Луны)"],
     waiveTruebornIf: ({ archKey }) => archKey === "drKabalite",
-    bonusXpIf: ({ subKey, archKey }) => (archKey === "drKabalite" && subKey !== "truebornDrukhari") ? 750 : 0
+    bonusXpIf: ({ subKey, archKey }) => (archKey === "drKabalite" && subKey !== "truebornDrukhari") ? 1500 : 0
   },
+  kab_umirayushchey_nochi:{ grantTalents: ["Hatred (Аристократия Верховных Шпилей)"] },
+  kab_chernogo_klinka:    { grantTalents: ["Hatred (Гвардия Ворона)", "Hatred (Кабал Чёрного Сердца)", "Enemy (Гвардия Ворона)", "Enemy (Кабал Чёрного Сердца)"] },
+  kab_chernogo_serdca:    { grantTalents: ["Peer (Культ Распри)", "Peer (Кабал Ядовитого Языка)", "Peer (Ковен Пророков Плоти)"] },
   kab_chernoy_slezy:      { grantSkills: ["Scholastic Lore (Chymistry)+10", "Trade (Chymist)+10"] },
-  kab_chernyy_miriad:     { grantSkills: ["Deceive+20", "Scrutiny+20"], grantTalents: ["Paranoia"] },
+  kab_chernyy_miriad:     { grantSkills: ["Deceive+20", "Scrutiny+20"], grantTalents: ["Paranoia"], grantTalentsIf: ({ subKey }) => subKey === "truebornDrukhari" ? ["Enemy (Арлекины)"] : [] },
+  kab_ebenovogo_zakona:   { grantSkills: ["Forbidden Lore (Mon-Keigh)+10", "Forbidden Lore (Inquisition)+10", "Scholastic Lore (Tactica Imperialis)+10"], grantTalents: ["Enemy (Ордо Ксенос)"] },
+  kab_yadovitogo_shipa:   { grantTalents: ["Enemy (Орден Призраков Смерти)", "Tank Hunter"] },
+  kab_yadovitogo_yazyka:  { grantSkills: ["Deceive+20", "Tech-Use+10"], grantTalents: ["Enemy (Кабал Чёрного Сердца)", "Hatred (Кабал Чёрного Сердца)"] },
+  // ── Культы Ведьм ──
+  wych_vechnoy_boli:      { grantTalents: ["Enemy (Империум)", "Enemy (Орки)", "Enemy (Империя Тау)", "Enemy (Эльдары)", "Enemy (Хаос)"] },
+  wych_zaostrennogo_oka:  { grantTalents: ["Enemy (Ксантисты)"] },
   wych_nasiliya:          { grantTalents: ["Peer (Асдрубаэль Вект)"], upgradeStartGearQuality: { step: 1, cap: "best" } },
+  wych_pronzennyh:        { grantTalents: ["Peer (Храм Чёрный Лотос)", "Peer (Секстет Тени Шаа-Дома)"] },
+  wych_raspri:            { grantSkills: ["Forbidden Lore (Mon-Keigh)+10"], grantTalents: ["Peer (Кабал Чёрного Сердца)", "Hatred (Культ Тринадцатой Ночи)", "Enemy (Культ Тринадцатой Ночи)"] },
   wych_sedmogo_gorya:     { grantTalents: ["Peer (Арлекины)"], grantSkills: ["Forbidden Lore (Xenos (Tyranids))+10"] },
+  wych_semi_lun:          { grantTalents: ["Peer (Бадбскабские Букканиры)"] },
+  wych_skorbi:            { grantTalents: ["Good Reputation (Мандрагоры)"] },
   wych_stalnogo_klyka:    { grantTalents: ["Everything a Weapon"] },
+  wych_trinadcatoy_nochi: { grantTalents: ["Hatred (Культ Распри)", "Hatred (Кабал Чёрного Сердца)", "Enemy (Культ Распри)", "Enemy (Кабал Чёрного Сердца)"] },
   wych_ubiystva:          { grantSkills: ["Tech-Use+10", "Operate (Aeronautica)+10"] },
   wych_yarosti:           { grantTalents: ["Unusual Animals"] },
+  // ── Ковены Гемункулов ──
   cov_vechnoy_spirali:    { grantSkills: ["Tech-Use+20"] },
+  cov_zakruchennoy_spirali: { grantTalents: ["Enemy (Адептус Кустодес)"] },
   cov_izmenennyh:         { grantSkills: ["Scholastic Lore (Chymistry)+20", "Tech-Use+20", "Trade (Chymist)+20"] },
+  cov_prorokov_ploti:     { grantSkills: ["Tech-Use+20"], grantTalents: ["Peer (Кабал Чёрного Сердца)"] },
   cov_sglaz:              { grantSkills: ["Tech-Use+20"] },
-  cov_trinadcati_shramov: { grantSkills: ["Forbidden Lore (Astartes)+10", "Forbidden Lore (Astartes Implants)+10", "Forbidden Lore (Heresy)+10"] },
+  cov_telesnogo_nozha:    { grantSkills: ["Forbidden Lore (Daemons)+30", "Forbidden Lore (Warp)+30"] },
+  cov_temnogo_kredo:      { grantSkills: ["Interrogate+20", "Intimidate+20"], grantTalents: ["Good Reputation (Мандрагоры)"] },
+  cov_trinadcati_shramov: { grantSkills: ["Forbidden Lore (Astartes)+10", "Forbidden Lore (Astartes Implants)+10", "Forbidden Lore (Heresy)+10"], grantTalents: ["Peer (Кабал Кровавого Цветения)", "Peer (Кабал Висящего Черепа)", "Peer (Дети Императора)", "Peer (Фабий Байл)"] },
   cov_chernogo_snishozhdeniya: { grantSkills: ["Survival+20"] },
+  cov_ebenovogo_zhala:    { grantSkills: ["Scholastic Lore (Chymistry)+10", "Tech-Use+20", "Trade (Chymist)+10"] },
+  // ── Маски Арлекинов ──
   reaperMirth: {
     grantTalents: ["Enemy (Империум)", "Enemy (Культ Механикум)"],
     grantSkills: ["Forbidden Lore (Xenos (Tyranid))+20"],
@@ -171,22 +253,51 @@ export const ORIGIN_MECHANICS = {
   },
   frozenStars: {
     grantTalents: ["Hatred (Все кроме Эльдар)"],
-    grantSkills: ["Common Lore (Сегментум Ультима)+20", "Forbidden Lore (Mon-Keigh)+20"]
+    grantSkills: [
+      "Common Lore (Сегментум Ультима)+20",
+      "Common Lore (Девственные Миры Сегментума Ультима)+20",
+      "Forbidden Lore (Mon-Keigh)+20",
+      "Forbidden Lore (Xenos (Tau))+20",
+      "Forbidden Lore (Xenos (Tyranid))+20",
+      "Forbidden Lore (Xenos (Kroot))+20",
+      "Forbidden Lore (Xenos (Necron))+20",
+      "Forbidden Lore (Xenos (Ork))+20",
+      "Forbidden Lore (Xenos (Genestealer))+20",
+      "Forbidden Lore (Xenos (Votann/Demiurge))+20"
+    ]
+  },
+  twistedPath: {
+    grantTalents: ["Hatred (Тысяча Сынов)", "Enemy (Тысяча Сынов)"]
   },
   endlessSong: {
     grantTalents: ["Peer (Мир-Корабль Ультве)", "Peer (Саламандры)"],
     grantSkills: ["Common Lore (Nocturne)+10", "Linguistics (Nocturnal)", "Trade (Armourer)+10", "Trade (Weaponsmith)+10"]
   },
+  reflectedSunset: {
+    grantTalents: ["Peer (Слаанеш)"]
+  },
   midnightSorrow: {
     grantTalents: ["Hatred (Хаос)", "Hatred (Варп)"],
     grantSkills: ["Forbidden Lore (Daemons)+30", "Forbidden Lore (Warp)+30"]
+  },
+  shatteredMirage: {
+    grantTalents: ["Peer (Ведьмы Комморага)"]
   },
   sleepingShadow: {
     grantTalents: ["Hatred (Адептус Механикус)", "Hatred (Некроны)"],
     grantSkills: ["Common Lore (Tech)+20", "Forbidden Lore (Mechanicum)+20", "Forbidden Lore (Xenos (Necron))+20"]
   },
   endlessDance: {
-    grantSkills: ["Common Lore (Orthos)+30", "Forbidden Lore (Daemons)+30", "Forbidden Lore (Warp)+30", "Navigation (Stellar)+20"]
+    grantTalents: ["Hatred (Не-эльдары в Паутине)"],
+    grantSkills: [
+      "Common Lore (Orthos)+30",
+      "Forbidden Lore (Daemons)+30",
+      "Forbidden Lore (SercamBelach)+30",
+      "Forbidden Lore (Warp)+30",
+      "Forbidden Lore (Xenos (Tyranid))+30",
+      "Forbidden Lore (Xenos (Ork))+30",
+      "Navigation (Stellar)+20"
+    ]
   }
 };
 
@@ -252,7 +363,7 @@ function addMod(target, key, delta) {
  *   { fixed: Record<string, number>, choices: Array<ChoiceSpec>, corExprs: string[], brotherMode: boolean, brothers?: Array }
  */
 export function parseCharModifierSpec(text, prefix = "orig") {
-  const result = { fixed: {}, choices: [], corExprs: [], brotherMode: false };
+  const result = { fixed: {}, choices: [], corExprs: [], woundsMod: 0, brotherMode: false };
   if (!text || typeof text !== "string") return result;
 
   let clean = text
@@ -358,6 +469,13 @@ export function parseCharModifierSpec(text, prefix = "orig") {
     if (corMatch) {
       const expr = corMatch[1] === "-" ? `-${corMatch[2]}` : corMatch[2];
       result.corExprs.push(expr);
+      continue;
+    }
+
+    // 1b. Модификатор Ран: –2 к Ранам, +4 к Ранам
+    const woundsMatch = c.match(/^([+-]\d+)\s+к\s+ранам(?=$|[\s.,;])/i);
+    if (woundsMatch) {
+      result.woundsMod += Number(woundsMatch[1]);
       continue;
     }
 
@@ -545,6 +663,10 @@ export function computeAeldariOriginBundle(S = {}, { arch = null, sub = null } =
     if (mech) {
       if (mech.grantSkills?.length) grantSkills.push(...mech.grantSkills);
       if (mech.grantTalents?.length) grantTalents.push(...mech.grantTalents);
+      if (typeof mech.grantTalentsIf === "function") {
+        const condTals = mech.grantTalentsIf(ctxInfo);
+        if (Array.isArray(condTals) && condTals.length) grantTalents.push(...condTals);
+      }
       if (mech.extraOriginGear?.length) extraOriginGear.push(...mech.extraOriginGear);
       if (mech.removesTraits?.length) removesTraits.push(...mech.removesTraits);
       if (typeof mech.bonusXpIf === "function") bonusXp += Number(mech.bonusXpIf(ctxInfo)) || 0;
@@ -571,6 +693,7 @@ export function computeAeldariOriginBundle(S = {}, { arch = null, sub = null } =
         else addMod(fixedMods, k, v);
       }
       corExprs.push(...parsed.corExprs);
+      if (parsed.woundsMod) woundsMod += parsed.woundsMod;
 
       if (parsed.brotherMode && Array.isArray(parsed.brothers)) {
         const presetChoice = { ...parsed.choices[0], source: obj.label };

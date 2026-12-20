@@ -10,9 +10,25 @@
 // ════════════════════════════════════════════════════════════════════════════
 
 import { AZURIANE_PATHS, PATH_GRADES, PATH_GRADE_ORDER } from "./aeldari-paths.mjs";
-import { PATH_BOOK, LOST_CHANCE, REOPEN_LOST_CHANCE, FORBIDDEN_COR_X } from "./aeldari-path-book.mjs";
+import {
+  PATH_BOOK, LOST_CHANCE, REOPEN_LOST_CHANCE,
+  WARRIOR_LOST_CHANCE, WARRIOR_REOPEN_LOST_CHANCE,
+  FORBIDDEN_COR_X, PATH_BASE_APTITUDES, PATH_APTITUDES
+} from "./aeldari-path-book.mjs";
 import { SKILLS_DEF, GROUP_SKILLS_DEF, ruSpecialty, specialtyMatches } from "./skills.mjs";
 import { esc } from "../helpers/html.mjs";
+
+/** Относится ли Путь к Пути Воина или Малым Воинским Аспектам. */
+export const isWarriorPath = key => ["Путь Воина", "Малые Аспекты"].includes(AZURIANE_PATHS[key]?.group);
+
+/** Склонности Пути по опциональному «Правилу Склонностей» («Книга Аэльдари», гл. II). */
+export function pathAptitudesFor(key) {
+  const path = AZURIANE_PATHS[key];
+  const rule = path?.group === "Путь Видящих"
+    ? PATH_APTITUDES.seer
+    : (PATH_APTITUDES[key] || PATH_APTITUDES.other);
+  return { base: PATH_BASE_APTITUDES, fixed: rule.fixed, pick: rule.pick || 0, exclude: rule.exclude || [] };
+}
 
 const norm = s => String(s ?? "").toLowerCase().replace(/ё/g, "е").replace(/[–—−]/g, "-").replace(/\s+/g, " ").trim();
 const ANY_SPEC = new Set(["все", "all", "любые", "любое", "любой"]);
@@ -304,12 +320,23 @@ export function gradeFacts(desc) {
     talents, seenTalents
   );
   parseGrantedList(
-    /получа\S*\s+(?:[^.;()]*?\s+и\s+)?трейт(?:ы)?\s+(.+?)(?=\.(?:\s|$)|;|$)/gi,
+    /получа\S*\s+(?:[^.;()]*?\s+и\s+)?(?:трейт(?:а|ы)?|черт(?:а|у|ы)?)\s+(.+?)(?=\.(?:\s|$)|;|$)/gi,
     traits, seenTraits, grantTraits, seenGrantTraits
   );
-  // Прямые трейты без слова «трейт» (напр. «получает Natural Weapons (2, ...)» или «получает Fast Learner (–25)»)
+  // Прямые трейты без слова «трейт/черта» (напр. «получает Natural Weapons (2, ...)» или «получает Fast Learner (–25)»)
   parseGrantedList(
     /получа\S*\s+((?:Natural Weapons|Deadly Natural Weapons|Fast Learner)\s*\([^)]*(?:\([^)]*\)[^)]*)?\))/gi,
+    traits, seenTraits, grantTraits, seenGrantTraits
+  );
+  // Повышение/замена трейта на высших ступенях (напр. Черные Когти: Natural Weapons до 4 / на Deadly Natural Weapons (6))
+  for (const m of text.matchAll(/увеличива\S*\s+(?:сво[йю]\s+)?(?:трейт|черту)\s+([A-Z][A-Za-z'’\- ]+?)\s+до\s+(\d+)/gi)) {
+    const name = `${clipEnName(m[1])} (${m[2]})`;
+    const k = norm(name);
+    if (!seenTraits.has(k)) { seenTraits.add(k); traits.push(name); }
+    if (!seenGrantTraits.has(k)) { seenGrantTraits.add(k); grantTraits.push(name); }
+  }
+  parseGrantedList(
+    /заменя\S*\s+(?:сво[йю]\s+)?(?:трейт|черту)\s+[^.;]+?\s+на\s+(.+?)(?=\.(?:\s|$)|;|$)/gi,
     traits, seenTraits, grantTraits, seenGrantTraits
   );
 
@@ -318,7 +345,7 @@ export function gradeFacts(desc) {
   const items = text.split(SENT_SPLIT).map(s => s.trim()).filter(s => s.length > 2).map(s => {
     const kind = /во главе отряд|подчин[её]нн/i.test(s) ? "leader"
       : /раз в (бой|раунд|сцену|ход|битву|день|сессию)|за (полудействие|полное действие|свободное действие|реакцию)|может пройти тест/i.test(s) ? "active"
-      : /получает (навык|талант|трейт|фокус|Unnatural|бонус|свойство)/i.test(s) ? "grant" : "passive";
+      : /получает (навык|талант|трейт|черт|фокус|Unnatural|бонус|свойство)/i.test(s) ? "grant" : "passive";
     const html = esc(s)
       .replace(/([+−\-–]\s?\d+(?:\s?×\s?[A-Za-zА-Яа-я.]+)?|×\s?\d+|\d+d\d+(?:\s?[+−-]\s?\d+)?|\b\d+\s?(?:метр[А-Яа-яЁё]*|час[А-Яа-яЁё]*|ход[А-Яа-яЁё]*|раунд[А-Яа-яЁё]*))/g, `<b class="n">$1</b>`)
       .replace(/(?<![A-Za-zА-Яа-яЁё.])([A-Z][a-z](?:[A-Za-z'’\-]|&#39;)*(?:\s(?:of|and|the)?\s?[A-Z](?:[A-Za-z'’\-]|&#39;)+)*(?:\s?\([^)]*\))?)/g, `<em>$1</em>`);
@@ -328,13 +355,26 @@ export function gradeFacts(desc) {
 }
 
 /**
- * Проверка требований Пути (Варлок — Путь Воина на «Следующий»; Командование —
- * Путь Воина хотя бы «Новичок»). → строка-предупреждение или "".
+ * Проверка требований Пути:
+ *  - Варлок: Путь Воина / Малый Аспект не ниже «Идущий»;
+ *  - Командование: Путь Воина / Малый Аспект не ниже «Новичок»;
+ *  - Путь Слёз: завершённый Путь Видящего не ниже «Идущий» (если Гражданский Псайкер — «Мастер»).
+ * → строка-предупреждение или "".
  */
 export function pathRequirementIssue(system, key) {
+  if (key === "tears") {
+    const activeSet = new Set(activeRows(system));
+    const ok = pathRows(system).some(r => {
+      if (!r?.key || r.key === "tears" || activeSet.has(r)) return false;
+      if (AZURIANE_PATHS[r.key]?.group !== "Путь Видящих") return false;
+      const needGrade = r.key === "civilPsyker" ? "master" : "next";
+      return PATH_GRADE_ORDER.indexOf(r.grade) >= PATH_GRADE_ORDER.indexOf(needGrade);
+    });
+    return ok ? "" : (PATH_BOOK[key]?.req || "Требование Пути не выполнено.");
+  }
   const need = { warlock: "next", command: "novice" }[key];
   if (!need) return "";
-  const ok = pathRows(system).some(r => ["Путь Воина", "Малые Аспекты"].includes(AZURIANE_PATHS[r.key]?.group)
+  const ok = pathRows(system).some(r => isWarriorPath(r.key)
     && PATH_GRADE_ORDER.indexOf(r.grade) >= PATH_GRADE_ORDER.indexOf(need));
   return ok ? "" : (PATH_BOOK[key]?.req || "Требование Пути не выполнено.");
 }
@@ -455,18 +495,38 @@ export async function grantPathGifts(actor, row, packDocs) {
     }
   }
 
-  const wantTraits = [...new Set(reachedGrades.flatMap(x => x.facts.grantTraits || []))];
-  if (wantTraits.length) {
+  const rawWantTraits = [...new Set(reachedGrades.flatMap(x => x.facts.grantTraits || []))];
+  const toUpdateTraits = [];
+  if (rawWantTraits.length) {
     const lib = (await packDocs("warhammer-dbc.traits")) || [];
     const stripParen = s => norm(String(s || "").split(" / ")[0].replace(/\s*\([^)]*\)/g, ""));
-    const ownedFromPath = new Set(actor.items
-      .filter(i => i.type === "trait" && String(i.system?.source || "").trim() === pathSource)
-      .map(i => stripParen(i.name)));
-    for (const tr of wantTraits) {
+    // Сливаем дубли одного трейта (напр. Natural Weapons (2) + Natural Weapons (4) → (4));
+    // при наличии Deadly Natural Weapons убираем базовый Natural Weapons от того же Пути.
+    const bestByBase = new Map();
+    for (const tr of rawWantTraits) {
       const base = stripParen(tr);
-      if (!base || ownedFromPath.has(base)) continue;
+      if (!base) continue;
       const ratingM = tr.match(/\(([+-]?\d+)/);
       const rating = ratingM ? Number(ratingM[1]) : null;
+      const prev = bestByBase.get(base);
+      if (!prev || (rating != null && (prev.rating == null || rating > prev.rating))) {
+        bestByBase.set(base, { tr, base, rating });
+      }
+    }
+    if (bestByBase.has("deadly natural weapons")) bestByBase.delete("natural weapons");
+    const ownedMap = new Map(actor.items
+      .filter(i => i.type === "trait" && String(i.system?.source || "").trim() === pathSource)
+      .map(i => [stripParen(i.name), i]));
+    for (const { tr, base, rating } of bestByBase.values()) {
+      const existing = ownedMap.get(base);
+      if (existing) {
+        const curRating = Number(existing.system?.rating ?? 0);
+        if (rating != null && rating > curRating && (existing.id || existing._id)) {
+          toUpdateTraits.push({ _id: existing.id || existing._id, "system.hasRating": true, "system.rating": rating });
+          nTraits++;
+        }
+        continue;
+      }
       const doc = lib.find(d => norm(d.name.split(" / ")[0]) === norm(tr))
         || lib.find(d => stripParen(d.name) === base);
       let data;
@@ -486,42 +546,59 @@ export async function grantPathGifts(actor, row, packDocs) {
         setProp(data, "system.rating", rating);
       }
       toCreate.push(data);
-      ownedFromPath.add(base);
+      ownedMap.set(base, data);
       nTraits++;
     }
   }
 
+  if (toUpdateTraits.length && typeof actor.updateEmbeddedDocuments === "function") {
+    await actor.updateEmbeddedDocuments("Item", toUpdateTraits);
+  }
   if (toCreate.length) await actor.createEmbeddedDocuments("Item", toCreate);
   return { skills: nSkills, talents: nTal, traits: nTraits, missing };
 }
 
 /**
- * Порог d100 «Заблудиться» для градации target (novice/next/master).
- * При переоткрытии ранее закрытого Пути шанс удваивается («Книга Аэльдари», b1[278]):
- *   обычный: 1% (100) / 2% (99) / 5% (96)
- *   переоткрытый: 2% (99) / 4% (97) / 10% (91).
+ * Порог d100 «Заблудиться» для градации target (novice/next/master) («Книга Аэльдари», гл. II):
+ *  - обычные Пути: 1% (100) / 2% (99) / 5% (96); переоткрытые ×2: 2% (99) / 4% (97) / 10% (91);
+ *  - Путь Воина и Малые Аспекты (после 1d3 этапа контроля): 2% (99) / 5% (96) / 10% (91);
+ *    переоткрытые ×2: 5% (96) / 10% (91) / 20% (81).
  */
 export function lostChanceThreshold(target, row = null) {
   const reopened = Boolean(row?.reopened || (Number(row?.closedCount) || 0) > 0);
+  if (isWarriorPath(row?.key)) {
+    return (reopened ? WARRIOR_REOPEN_LOST_CHANCE : WARRIOR_LOST_CHANCE)[target] || 0;
+  }
   if (reopened) return REOPEN_LOST_CHANCE[target] || 0;
   return LOST_CHANCE[target] || 0;
 }
 
 /** Бросок «Заблудиться» при переходе на градацию target (novice/next/master). */
 export async function rollLostChance(actor, row, target) {
+  const label = AZURIANE_PATHS[row.key]?.label || row.key;
+  if (row.key === "damnation") {
+    await ChatMessage.create({
+      speaker: ChatMessage.getSpeaker({ actor }),
+      whisper: game.users.filter(u => u.isGM).map(u => u.id),
+      content: `<div class="wh-path-card lost"><b>${label} — ${PATH_GRADES[target]}</b>
+        <div>Путь Проклятия: независимо от желаний персонажа он всегда доходит до стадии <b>Заблудившегося</b>.</div></div>`
+    });
+    return { roll: 100, lost: true, threshold: 100, reopened: false, automatic: true };
+  }
   const reopened = Boolean(row?.reopened || (Number(row?.closedCount) || 0) > 0);
+  const warrior = isWarriorPath(row?.key);
   const thr = lostChanceThreshold(target, row); if (!thr) return null;
   const pct = 101 - thr;
   const roll = await new Roll("1d100").evaluate();
   const lost = roll.total >= thr;
-  const label = AZURIANE_PATHS[row.key]?.label || row.key;
+  const mods = [warrior ? "Путь Воина" : "", reopened ? "переоткрытый ×2" : ""].filter(Boolean).join(", ");
   await ChatMessage.create({
     speaker: ChatMessage.getSpeaker({ actor }),
     whisper: game.users.filter(u => u.isGM).map(u => u.id),
     rolls: [roll],
     content: `<div class="wh-path-card ${lost ? "lost" : ""}"><b>${label} — ${PATH_GRADES[target]}</b>
-      <div>Шанс Заблудиться (${pct}%${reopened ? ", переоткрытый Путь ×2" : ""}): d100 = <b>${roll.total}</b> (нужно ${thr}${thr < 100 ? "+" : ""})</div>
+      <div>Шанс Заблудиться (${pct}%${mods ? `, ${mods}` : ""}): d100 = <b>${roll.total}</b> (нужно ${thr}${thr < 100 ? "+" : ""})</div>
       <div>${lost ? "Персонаж <b>Заблудился</b>: Путь не завершить, открыт подъём до «Заблудившегося» через особую миссию. Можно сжечь Очко Судьбы, чтобы этого избежать (максимум — Мастер)." : "Путь продолжается."}</div></div>`
   });
-  return { roll: roll.total, lost, threshold: thr, reopened };
+  return { roll: roll.total, lost, threshold: thr, reopened, warrior };
 }

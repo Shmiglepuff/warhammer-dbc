@@ -1915,9 +1915,10 @@ html .application.wh-cog.horde :is(.hx-wname small, .hx-wdmg, .hx-def-grid label
 html .application.wh-cog.horde :is(.hx-wdmg, .hx-th-k, .hx-th-n, .hx-char-v, .hx-tile > b) {
   font-family: var(--cs-f-num) !important;
 }
-@container (max-width: 980px) {
+@container (max-width: 640px) {
   html .application.wh-cog.horde .hx-chars {
-    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(5, minmax(0, 98px)) !important;
+    justify-content: center !important;
   }
 }
 @container (max-width: 820px) {
@@ -1925,9 +1926,10 @@ html .application.wh-cog.horde :is(.hx-wdmg, .hx-th-k, .hx-th-n, .hx-char-v, .hx
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
   }
 }
-@container (max-width: 640px) {
+@container (max-width: 420px) {
   html .application.wh-cog.horde .hx-chars {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(3, minmax(0, 98px)) !important;
+    justify-content: center !important;
   }
 }
 

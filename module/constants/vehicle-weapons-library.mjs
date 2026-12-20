@@ -283,6 +283,7 @@ function VW(folder, name, o) {
       ...(o.book ? { book: o.book } : {}),
       ...(o.source ? { source: o.source } : {}),
       ...(o.desc ? { description: o.desc } : {}),
+      ...(o.reach ? { reach: o.reach } : {}),
       ...(offProfile ? { offProfile } : {}),
       special:     notes.join(". "),
       weaponProps,
@@ -474,7 +475,6 @@ const _VEHICLE_WEAPONS = [
     r:0, type:"splinter", rng:200, rof:"S/3/5", dmg:"1d10+2 R", pen:2, clip:120, rld:"½",
     book:"aeldari-tech", source:AEL_SOURCE,
     props:"Inaccurate, Reliable, Storm (3), Toxic (2)",
-    note:"На турели «Яда» также встречается прицельный вариант без Inaccurate/Storm (Reliable, Toxic (2)).",
     desc:"Бортовая Осколочная Винтовка техники Друкхари (Книга Техники Аэльдари)."
   }),
   VW(DRU, "Twin Splinter Rifle / Сдвоенная Осколочная Винтовка", {
@@ -600,6 +600,7 @@ for (const w of AELDARI_BOOK_WEAPONS) {
     book: "aeldari-tech",
     source: AEL_SOURCE,
     mount: w.mount || "fixed",
+    ...(w.reach ? { reach: w.reach } : {}),
     ...(w.offProfile ? { offProfile: w.offProfile } : {})
   });
   _VEHICLE_WEAPONS.push(built);

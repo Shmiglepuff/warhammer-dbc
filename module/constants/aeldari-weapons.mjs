@@ -83,6 +83,13 @@ function dtParse(dmg) {
   return "impact";
 }
 
+// Подвид урона из строки урона ("1d10+3 E(Ls)" → "Ls", "1d10 I(Cr)" → "Cr", "2d10 X(Fr)" → "Fr")
+const VALID_DMG_SUBTYPES = new Set(["Cr", "Fr", "El", "Fl", "Ls", "Tx"]);
+function dsParse(dmg) {
+  const m = String(dmg || "").match(/\(([A-Za-z]{2})\)/);
+  return m && VALID_DMG_SUBTYPES.has(m[1]) ? m[1] : "";
+}
+
 // Строка свойств → { weaponProps:[{key,rating,rating2}], notes:[...] }
 function parseProps(str) {
   if (!str) return { weaponProps: [], notes: [] };
@@ -172,6 +179,7 @@ function W(folder, name, o) {
       rof_single:  rof.rof_single, rof_semi: rof.rof_semi, rof_full: rof.rof_full,
       damage:      dmgFormula(o.dmg || ""),
       damageType:  dtParse(o.dmg || ""),
+      damageSubtype: o.dmgSubtype ?? dsParse(o.dmg || ""),
       penetration: o.pen ?? 0,
       magazineCur: o.clip ?? 0, magazineMax: o.clip ?? 0,
       reload:      o.rld || "1",
@@ -202,6 +210,7 @@ function PF(label, reach, dmg, pen, props) {
   return {
     label, range: String(reach).replace(/[–—]/g, "-"),
     damage: dmgFormula(dmg), damageType: dtParse(dmg),
+    damageSubtype: dsParse(dmg),
     penetration: pen ?? 0, weaponProps
   };
 }
@@ -231,7 +240,7 @@ function M(folder, name, o) {
       eldar:    isEldarFolder(folder),
       range: reachMax(o.reach || 0), balance: o.bl ?? 0,
       rof_single: 0, rof_semi: 0, rof_full: 0,
-      damage: dmgFormula(o.dmg || ""), damageType: dtParse(o.dmg || ""), penetration: o.pen ?? 0,
+      damage: dmgFormula(o.dmg || ""), damageType: dtParse(o.dmg || ""), damageSubtype: o.dmgSubtype ?? dsParse(o.dmg || ""), penetration: o.pen ?? 0,
       magazineCur: 0, magazineMax: 0, reload: "–",
       quality: "common", availability: o.av ?? 0, weight: o.wt ?? 0,
       special: all.join(". "), weaponProps,
@@ -378,11 +387,11 @@ const _AELDARI_WEAPONS = [
   W(LAS, "Звёздное Копьё", { c:"basic", t:"laser", rng:3, rof:"S/–/–", dmg:"3d10+9 E(Ls)", pen:10, clip:30, rld:"4", wt:6, av:4, props:"Aspect (Сияющие Копья), Extreme (7), Lance, Proven (5), Very Reliable" }),
   W(LAS, "Солнечный Пистолет", { c:"pistol", t:"laser", rng:100, rof:"S/3/–", dmg:"1d10+4 E(Ls)", pen:4, clip:120, rld:"½", wt:1.5, av:4, props:"Aspect (Пикирующие Ястребы), Lance, Very Reliable", note:"Proven = успехам атаки (до 10); за чётный успех +1 Dmg/Pen." }),
   W(LAS, "Солнечная Винтовка", { c:"basic", t:"laser", rng:150, rof:"S/3/–", dmg:"2d10+4 E(Ls)", pen:4, clip:180, rld:"2", wt:2, av:4, props:"Aspect (Пикирующие Ястребы), Extreme (9), Scatter, Very Reliable" }),
-  W(LAS, "Рассеивающий Лазер (Sierbahn)", { c:"heavy", t:"laser", rng:150, rof:"S/3/6", dmg:"2d10+8 E(Ls)", pen:4, clip:360, rld:"2", wt:30, av:3, props:"Impulse, Reliable, Storm (2), Twin-Linked", note:"Стволы можно разделять (теряя Twin-Linked); в одну цель — Storm (3), Surge (2)." }),
+  W(LAS, "Рассеивающий Лазер (Sierbahn)", { c:"heavy", t:"laser", rng:250, rof:"S/3/6", dmg:"2d10+8 E(Ls)", pen:4, clip:360, rld:"2", wt:30, av:3, props:"Impulse, Reliable, Storm (4), Twin-Linked", note:"Стволы можно разделять (теряя Twin-Linked); в одну цель — Storm (3), Surge (2)." }),
   W(LAS, "Сияющее Копьё", { c:"heavy", t:"laser", rng:400, rof:"S/–/–", dmg:"5d10+10 E(Ls)", pen:15, clip:10, rld:"2", wt:30, av:3, props:"Eldar Precise, Proven (5), Through Shot", note:"Против укрытий ×2 Pen." }),
-  W(LAS, "Импульсный Пистолет", { c:"pistol", t:"laser", rng:30, rof:"S/5/8", dmg:"1d10+4 E(Ls)", pen:2, clip:120, rld:"½", wt:1, av:1, props:"Impulse, Storm (2), Very Reliable" }),
-  W(LAS, "Импульсная Винтовка", { c:"basic", t:"laser", rng:70, rof:"S/6/10", dmg:"1d10+4 E(Ls)", pen:2, clip:180, rld:"1", wt:3, av:2, props:"Impulse, Storm (2), Very Reliable" }),
-  W(LAS, "Импульсная Пушка", { c:"heavy", t:"laser", rng:100, rof:"–/8/16", dmg:"2d10+4 E(Ls)", pen:3, clip:360, rld:"2", wt:20, av:3, props:"Impulse, Storm (3), Very Reliable" }),
+  W(LAS, "Импульсный Пистолет", { c:"pistol", t:"laser", rng:30, rof:"S/5/8", dmg:"1d10+4 E(Ls)", pen:0, clip:120, rld:"½", wt:1, av:1, props:"Impulse, Storm (3), Very Reliable" }),
+  W(LAS, "Импульсная Винтовка", { c:"basic", t:"laser", rng:70, rof:"S/6/10", dmg:"1d10+4 E(Ls)", pen:0, clip:180, rld:"1", wt:3, av:2, props:"Impulse, Storm (3), Very Reliable" }),
+  W(LAS, "Импульсная Пушка", { c:"heavy", t:"laser", rng:100, rof:"–/8/16", dmg:"2d10+4 E(Ls)", pen:2, clip:360, rld:"2", wt:20, av:3, props:"Impulse, Storm (4), Very Reliable" }),
   W(LAS, "Импульсный Лазер", { c:"heavy", t:"laser", rng:300, rof:"S/3/6", dmg:"3d10+8 E(Ls)", pen:6, clip:360, rld:"2", wt:75, av:4, props:"Impulse, Reliable, Twin-Linked" }),
   W(LAS, "Бедосвет", { c:"pistol", t:"laser", rng:30, rof:"–/–/4", dmg:"1d10+5 E(Ls)", pen:4, clip:16, rld:"½", wt:1, av:2, props:"Blinding (1), Storm (4), Very Reliable", note:"Нельзя прицеливание/избирательные атаки." }),
   W(LAS, "Мандибластеры", { c:"pistol", t:"laser", rng:2, rof:"S/2/4", dmg:"1d10+4 E(Ls)", pen:4, clip:10, rld:"5", wt:0.1, av:3, props:"Aspect (Жалящие Скорпионы), Eldar Precise, Independent, Very Reliable", note:"Всегда В Упор; +40 к стрельбе." }),
@@ -397,11 +406,11 @@ const _AELDARI_WEAPONS = [
   W(MON, "Смертопряд", { c:"basic", t:"monofilament", rng:40, rof:"S/3/–", dmg:"1d10+8 R", pen:5, clip:30, rld:"1", wt:5, av:3, props:"Aspect (Варп-Пауки), Eldar Razor Sharp, Linger (1d3+1/10), Monofilament (3), Spray, Tearing, Reliable" }),
   W(MON, "Смертоткач", { c:"pistol", t:"monofilament", rng:20, rof:"S/3/–", dmg:"1d10+6 R", pen:4, clip:10, rld:"½", wt:2, av:3, props:"Aspect (Варп-Пауки), Eldar Razor Sharp, Linger (2/5), Monofilament (2), Spray, Tearing, Very Reliable, Wrist", note:"При реквизиции выдаётся пара." }),
   W(MON, "Монопряд", { c:"heavy", t:"monofilament", rng:100, rof:"S/3/–", dmg:"1d10+5 R", pen:4, clip:5, rld:"2", wt:5, av:2, props:"Arcing, Blast (5), Imprecise, Monofilament (3), Tearing, Reliable" }),
-  W(MON, "Тяжёлый Монопряд", { c:"heavy", t:"monofilament", rng:150, rof:"S/3/–", dmg:"1d10+5 R", pen:4, clip:10, rld:"4", wt:10, av:3, props:"Arcing, Blast (10), Imprecise, Monofilament (4), Tearing, Reliable" }),
+  W(MON, "Тяжёлый Монопряд", { c:"heavy", t:"monofilament", rng:120, rof:"S/3/–", dmg:"1d10+5 R", pen:4, clip:10, rld:"4", wt:10, av:3, props:"Arcing, Blast (10), Imprecise, Monofilament (4), Tearing, Reliable" }),
   W(MON, "Тенепряд", { c:"heavy", t:"monofilament", rng:150, rof:"S/3/4", dmg:"1d10+10 R", pen:4, clip:50, rld:"4", wt:25, av:3, props:"Arcing, Blast (15), Imprecise, Monofilament (4), Tearing, Very Reliable" }),
-  W(MON, "Мононитевый Пистолет", { c:"pistol", t:"monofilament", rng:20, rof:"S/2/–", dmg:"1d10+2 R", pen:4, clip:5, rld:"½", wt:2, av:2, props:"Eldar Razor Sharp, Eldar Precise, Monofilament (0), Reliable", note:"Бонусы по дистанции (см. справочник)." }),
-  W(MON, "Мононитевая Винтовка", { c:"basic", t:"monofilament", rng:30, rof:"S/2/–", dmg:"1d10+2 R", pen:4, clip:10, rld:"1", wt:3, av:3, props:"Eldar Razor Sharp, Eldar Precise, Monofilament (1), Reliable" }),
-  W(MON, "Прядильщик", { c:"basic", t:"monofilament", rng:60, rof:"S/3/–", dmg:"1d10+8 R", pen:4, clip:10, rld:"2", wt:8, av:4, props:"Aspect (Варп-Пауки), Eldar Precise, Eldar Razor Sharp, Monofilament (2), Tearing" }),
+  W(MON, "Мононитевый Пистолет", { bands:[{label:"Боевая дистанция",pen:4},{label:"Короткая дистанция (+Felling 2, Monofilament +1)",dmg:4,pen:4},{label:"В упор / в рукопашной (+Felling 4, Monofilament +2)",dice:1,dmg:4,pen:4}], c:"pistol", t:"monofilament", rng:20, rof:"S/2/–", dmg:"1d10+2 R", pen:4, clip:5, rld:"½", wt:2, av:2, props:"Eldar Razor Sharp, Eldar Precise, Monofilament (0), Reliable", note:"Бонусы по дистанции: Боевая +4 Pen; Короткая +4 Dmg, +4 Pen, Felling (2), Monofilament (+1); В упор/в рукопашной +1d10+4 Dmg, +4 Pen, Felling (4), Monofilament (+2). При провале Monofilament — 1 попадание и Crippling." }),
+  W(MON, "Мононитевая Винтовка", { bands:[{label:"Боевая дистанция",pen:4},{label:"Короткая дистанция (+Felling 2, Monofilament +1)",dmg:4,pen:4},{label:"В упор / в рукопашной (+Felling 4, Monofilament +2)",dice:1,dmg:4,pen:4}], c:"basic", t:"monofilament", rng:30, rof:"S/2/–", dmg:"1d10+2 R", pen:4, clip:10, rld:"1", wt:3, av:3, props:"Eldar Razor Sharp, Eldar Precise, Monofilament (1), Reliable", note:"Бонусы по дистанции: Боевая +4 Pen; Короткая +4 Dmg, +4 Pen, Felling (2), Monofilament (+1); В упор/в рукопашной +1d10+4 Dmg, +4 Pen, Felling (4), Monofilament (+2). При провале Monofilament — 1 попадание и Crippling." }),
+  W(MON, "Прядильщик", { bands:[{label:"Боевая дистанция",pen:4},{label:"Короткая дистанция (+Felling 2, Monofilament +1)",dmg:4,pen:4},{label:"В упор / в рукопашной (+Felling 4, Monofilament +2)",dice:1,dmg:4,pen:4}], c:"basic", t:"monofilament", rng:60, rof:"S/3/–", dmg:"1d10+8 R", pen:4, clip:10, rld:"2", wt:8, av:4, props:"Aspect (Варп-Пауки), Eldar Precise, Eldar Razor Sharp, Monofilament (2), Tearing", note:"Работает как мононитевое оружие; все провалы цели против Monofilament удваиваются." }),
   W(MON, "Душесеть", { c:"basic", t:"monofilament", rng:50, rof:"S/–/–", dmg:"1d10+1 R", pen:8, clip:10, rld:"2", wt:3, av:5, props:"Imprecise, Monofilament (2), Spray, Very Reliable, Warp Weapon" }),
 
   // ─────────────────────────── ПЛАЗМЕННОЕ ───────────────────────────
@@ -428,9 +437,9 @@ const _AELDARI_WEAPONS = [
   W(FLM, "Гнев Кхейна", { c:"basic", t:"flame", rng:40, rof:"S/2/–", dmg:"1d10+8 E", pen:3, clip:15, rld:"1", wt:12, av:4, props:"Aspect (Огненные Драконы), Flame (2d10), Linger (1d10), Spray", note:"+1 кубик в Ярости; +1 при наличии цели с Hatred. Игнорирует Cooler." }),
 
   // ─────────────────────────── ИГОЛЬНОЕ ───────────────────────────
-  W(NDL, "Игольный Пистолет", { c:"pistol", t:"needler", rng:20, rof:"S/2/3", dmg:"1d10+4 R", pen:0, clip:20, rld:"½", wt:0.5, av:1, props:"Eldar Accurate, Eldar Precise, Primitive, Toxic (1) +Ammo Selector, Scope" }),
-  W(NDL, "Игольная Винтовка", { c:"basic", t:"needler", rng:50, rof:"S/2/3", dmg:"1d10+8 R", pen:0, clip:40, rld:"1", wt:1, av:1, props:"Eldar Accurate, Eldar Precise, Primitive, Toxic (1) +Ammo Selector, Scope" }),
-  W(NDL, "Снайперская Игольная Винтовка", { c:"basic", t:"needler", rng:150, rof:"S/–/–", dmg:"1d10+10 R", pen:0, clip:50, rld:"2", wt:5, av:3, props:"Crippling (4), Eldar Accurate, Eldar Precise, Primitive, Toxic (2) +Ammo Selector, Scope" }),
+  W(NDL, "Игольный Пистолет", { c:"pistol", t:"needler", rng:80, rof:"S/2/3", dmg:"1d10+4 R", pen:0, clip:20, rld:"½", wt:0.5, av:1, props:"Eldar Accurate, Eldar Precise, Primitive, Toxic (1) +Ammo Selector, Scope" }),
+  W(NDL, "Игольная Винтовка", { c:"basic", t:"needler", rng:250, rof:"S/2/3", dmg:"1d10+8 R", pen:0, clip:40, rld:"1", wt:1, av:1, props:"Eldar Accurate, Eldar Precise, Primitive, Toxic (1) +Ammo Selector, Scope" }),
+  W(NDL, "Снайперская Игольная Винтовка", { c:"basic", t:"needler", rng:450, rof:"S/–/–", dmg:"1d10+10 R", pen:0, clip:50, rld:"2", wt:5, av:3, props:"Crippling (4), Eldar Accurate, Eldar Precise, Primitive, Toxic (2) +Ammo Selector, Scope" }),
 
   // ─────────────────────────── ПРИЗМЕННОЕ ───────────────────────────
   W(PRI, "Винтовка Теневого Фантома", { c:"basic", t:"prisma", rng:30, rof:"S/2/3", dmg:"1d10+8+(2×X) E", pen:2, clip:60, rld:"2", wt:5, av:4, props:"Aspect (Теневые Фантомы), Blast (½ X), Devastating (½ X), Maximal, Prisma (4)", note:"Дальность 30×X м; Pen 2×X; Blast (½ X); Devastating (½ X) — масштаб от зарядов X." }),
@@ -458,11 +467,11 @@ const _AELDARI_WEAPONS = [
   W(GRN, "Граната: Моносетевая", { c:"thrown", t:"grenade", dmg:"1d10+5 R", pen:3, wt:0.1, av:-1, props:"Blast (4), Monofilament (2)" }),
   W(GRN, "Граната: Проволочная", { c:"thrown", t:"grenade", dmg:"1d10+4 R", pen:3, wt:0.1, av:0, props:"Blast (4), Monofilament (2)", note:"Всегда в ногу; Monofilament авто в сочленение." }),
   W(GRN, "Граната: Психокостяная", { c:"thrown", t:"grenade", dmg:"1d5+6 E", pen:0, wt:0.1, av:0, props:"Blast (2), Shocking, Warp Weapon" }),
-  W(GRN, "Граната: Спазменная", { c:"thrown", t:"grenade", dmg:"3d10+5 I", pen:0, wt:0.1, av:0, props:"Blast (6), Shocking", note:"Урон делится между S и T; Shocking T−10." }),
+  W(GRN, "Граната: Спазменная", { c:"thrown", t:"grenade", dmg:"1d10+2 I", pen:0, wt:0.1, av:0, props:"Blast (6), Shocking", note:"Урон делится между S и T; Shocking T−10." }),
   W(GRN, "Граната: Солнечная", { c:"thrown", t:"grenade", dmg:"†", pen:0, wt:0.5, av:1, props:"Blast (15), Blinding (2)" }),
-  W(GRN, "Граната: ЭМИ", { c:"thrown", t:"grenade", dmg:"†", pen:0, wt:0.5, av:3, props:"Haywire (8, 3d5)" }),
-  W(GRN, "Граната: Галлюциногенная", { c:"thrown", t:"grenade", dmg:"†", pen:0, wt:0.5, av:3, props:"Blast (8), Hallucinogenic (3)" }),
-  W(GRN, "Граната: Фузионный Диск", { c:"thrown", t:"grenade", dmg:"6d10 E", pen:25, wt:5, av:3, props:"Aspect (Огненные Драконы/Пикирующие Ястребы), Blast (4), Melta", note:"Метание −20; прямое попадание (центр) — Lance." }),
+  W(GRN, "Граната: ЭМИ", { c:"thrown", t:"grenade", dmg:"†", pen:0, wt:0.5, av:2, props:"Haywire (8, 3d5)" }),
+  W(GRN, "Граната: Галлюциногенная", { c:"thrown", t:"grenade", dmg:"†", pen:0, wt:0.5, av:2, props:"Blast (8), Hallucinogenic (3)" }),
+  W(GRN, "Граната: Фузионный Диск", { c:"thrown", t:"grenade", dmg:"6d10 E", pen:25, wt:5, av:2, props:"Aspect (Огненные Драконы/Пикирующие Ястребы), Blast (4), Melta", note:"Метание −20; прямое попадание (центр) — Lance." }),
   W(GRN, "Граната: Антигравитационная", { c:"thrown", t:"grenade", dmg:"†", pen:0, wt:1, av:3, props:"Aspect (Тёмные Жнецы), Blast (10), Graviton", note:"Трудный Ландшафт−30." }),
   W(GRN, "Граната: Мерцающая Сфера", { c:"thrown", t:"grenade", dmg:"†", pen:0, wt:1, av:3, props:"Aspect (Варп-Пауки), Blast (15), Linger (1d5)", note:"Поглощает вражеские выстрелы из выбранной арки 180° (см. справочник)." }),
 
@@ -524,17 +533,17 @@ const _AELDARI_WEAPONS = [
   M(WRT, "Психокостяной Посох", { t:"wraithbone", grip:"2р [1р]", form:"Посох", reach:"2–4", dmg:"1d10+1 I(Cr)", pen:1, props:"Force", bl:2, wt:0.5, av:2 }),
   M(WRT, "Эльдарская Кристальная Перчатка", { t:"wraithbone", grip:"Л", form:"Кулак.Б", reach:"0", dmg:"1d10+3 I(Cr)", pen:1, props:"Force", bl:0, wt:0.1, av:3 }),
   M(WRT, "Психокостяной Нож", { t:"wraithbone", grip:"1р [Об]", form:"Нож", reach:"1", dmg:"1d5+3 R", pen:3, props:"Eldar Precise, Force", bl:2, wt:0.1, av:2 }),
-  M(WRT, "Психокостяной Меч", { t:"wraithbone", grip:"1р [2р, Об]", form:"Меч", reach:"2–4", dmg:"1d10+3 R", pen:3, props:"Dueling Weapon, Force, Step By Step", bl:2, wt:0.5, av:2 }),
-  M(WRT, "Психокостяная Рапира", { t:"wraithbone", grip:"1р [Об]", form:"Рапира", reach:"3–5", dmg:"1d10+3 R", pen:3, props:"Eldar Precise, Force, Step By Step", bl:2, wt:0.5, av:2 }),
+  M(WRT, "Психокостяной Меч", { t:"wraithbone", grip:"1р [2р, Об, Бл, Мх]", form:"Меч", reach:"2–4", dmg:"1d10+3 R", pen:3, props:"Dueling Weapon, Force, Step By Step", bl:2, wt:0.5, av:2 }),
+  M(WRT, "Психокостяная Рапира", { t:"wraithbone", grip:"1р [Об, Бл]", form:"Рапира", reach:"3–5", dmg:"1d10+3 R", pen:3, props:"Eldar Precise, Force, Step By Step", bl:2, wt:0.5, av:2 }),
   M(WRT, "Психокостяная Сабля", { t:"wraithbone", grip:"1р [2р, Об]", form:"Сабля", reach:"2–3", dmg:"1d10+3 R", pen:3, props:"Dueling Weapon, Eldar Precise, Force", bl:2, wt:0.5, av:2 }),
   M(WRT, "Психокостяной Топор", { t:"wraithbone", grip:"1р [2р, Кл]", form:"Топор", reach:"3", dmg:"1d10+4 R", pen:4, props:"Force", bl:1, wt:1, av:3 }),
   M(WRT, "Психокостяной Молот", { g2h:[{ key:"concussive", rating:1 }, { key:"shocking" }], prof:[PF("Крюк", "3", "1d10+4 R", 3, "Force, Felling (4)")], t:"wraithbone", grip:"1р [2р]", form:"Молот", reach:"3", dmg:"1d10+6 I(Cr)", pen:3, props:"Force", bl:1, wt:1, av:3, note:"В 2р: Concussive (1), Shocking. Крюк: 1d10+4 R, Pen 3, Force, Felling (4)." }),
-  M(WRT, "Психокостяной Длинный Меч", { t:"wraithbone", grip:"1р [2р]", form:"Меч", reach:"2–5", dmg:"1d10+5 R", pen:3, props:"Force", bl:1, wt:1.5, av:2 }),
-  M(WRT, "Психокостяной Двуручный Меч", { t:"wraithbone", grip:"2р [1р]", form:"Меч", reach:"3–6", dmg:"2d10+3 R", pen:3, props:"Force", bl:1, wt:2, av:3 }),
-  M(WRT, "Психокостяная Секира", { prof:[PF("Молот", "4", "2d10+5 I(Cr)", 1, "Concussive (2), Force"), PF("Посох", "2-4", "1d10 I(Cr)", 1, "Force")], t:"wraithbone", grip:"2р", form:"Топор", reach:"4", dmg:"2d10+4 R", pen:5, props:"Force", bl:0, wt:1.5, av:3, note:"Молот: 2d10+5 I(Cr), Pen 1, Concussive (2), Force; Посох (2–4): 1d10 I(Cr), Pen 1, Force." }),
-  M(WRT, "Психокостяной Двуручный Молот", { prof:[PF("Крюк", "4", "2d10+4 R", 6, "Force, Felling (4)"), PF("Посох", "2-4", "1d10+1 I(Cr)", 1, "Force")], t:"wraithbone", grip:"2р [1р, Бл, 1р+Кл]", form:"Молот", reach:"4", dmg:"2d10+6 I(Cr)", pen:2, props:"Concussive (2), Force", bl:-1, wt:1.5, av:3, note:"Крюк: 2d10+4 R, Pen 6, Force, Felling (4); Посох (2–4): 1d10+1 I(Cr), Pen 1, Force." }),
-  M(WRT, "Психокостяное Копьё", { prof:[PF("Посох", "2-4", "1d10+1 I(Cr)", 1, "Force")], t:"wraithbone", grip:"2р [Бл]", form:"Копьё", reach:"5–7", dmg:"1d10+3 R", pen:3, props:"Force, Step By Step", bl:1, wt:1, av:2, note:"Посох (2–4): 1d10+1 I(Cr), Pen 1, Force." }),
-  M(WRT, "Психокостяная Глефа", { prof:[PF("Посох", "2-4", "1d10+1 I(Cr)", 1, "Force")], t:"wraithbone", grip:"2р [1р, Бл, 1р+Об]", form:"Глефа", reach:"4–6", dmg:"1d10+7 R", pen:4, props:"Force, Step By Step", bl:2, wt:1.5, av:3, note:"Посох (2–4): 1d10+1 I(Cr), Pen 1, Force." }),
+  M(WRT, "Психокостяной Длинный Меч", { t:"wraithbone", grip:"2р [1р, Бл, Мх]", form:"Меч", reach:"2–5", dmg:"1d10+5 R", pen:3, props:"Force", bl:1, wt:1.5, av:2 }),
+  M(WRT, "Психокостяной Двуручный Меч", { t:"wraithbone", grip:"2р [Бл, Мх]", form:"Меч", reach:"3–6", dmg:"2d10+3 R", pen:3, props:"Force", bl:1, wt:2, av:3 }),
+  M(WRT, "Психокостяная Секира", { prof:[PF("Молот", "4", "2d10+5 I(Cr)", 1, "Concussive (2), Force"), PF("Посох", "2-4", "1d10 I(Cr)", 1, "Force")], t:"wraithbone", grip:"2р [1р, Бл, 1р+Кл]", form:"Топор", reach:"4", dmg:"2d10+4 R", pen:5, props:"Force", bl:0, wt:1.5, av:3, note:"Молот: 2d10+5 I(Cr), Pen 1, Concussive (2), Force; Посох (2–4): 1d10 I(Cr), Pen 1, Force." }),
+  M(WRT, "Психокостяной Двуручный Молот", { prof:[PF("Крюк", "4", "2d10+4 R", 6, "Force, Felling (4)"), PF("Посох", "2-4", "1d10+1 I(Cr)", 1, "Force")], t:"wraithbone", grip:"2р [1р, 1р+Кл]", form:"Молот", reach:"4", dmg:"2d10+6 I(Cr)", pen:2, props:"Concussive (2), Force", bl:-1, wt:1.5, av:3, note:"Крюк: 2d10+4 R, Pen 6, Force, Felling (4); Посох (2–4): 1d10+1 I(Cr), Pen 1, Force." }),
+  M(WRT, "Психокостяное Копьё", { prof:[PF("Посох", "2-4", "1d10+1 I(Cr)", 1, "Force")], t:"wraithbone", grip:"2р [1р, Бл, 1р+Об]", form:"Копьё", reach:"5–7", dmg:"1d10+3 R", pen:3, props:"Force, Step By Step", bl:1, wt:1, av:2, note:"Посох (2–4): 1d10+1 I(Cr), Pen 1, Force." }),
+  M(WRT, "Психокостяная Глефа", { prof:[PF("Посох", "2-4", "1d10+1 I(Cr)", 1, "Force")], t:"wraithbone", grip:"2р [Бл]", form:"Глефа", reach:"4–6", dmg:"1d10+7 R", pen:4, props:"Force, Step By Step", bl:2, wt:1.5, av:3, note:"Посох (2–4): 1d10+1 I(Cr), Pen 1, Force." }),
   M(WRT, "Психокостяная Коса", { prof:[PF("Посох", "2-4", "1d10+1 I(Cr)", 1, "Force")], t:"wraithbone", grip:"2р [Бл]", form:"Крюк", reach:"4", dmg:"2d10+5 R", pen:4, props:"Devastating (2), Extreme (8), Felling (4), Force", bl:-1, wt:2, av:3, note:"Посох (2–4): 1d10+1 I(Cr), Pen 1, Force." }),
   M(WRT, "Психокостяная Алебарда", { prof:[PF("Крюк", "4", "2d10+3 R", 6, "Force, Felling (4)"), PF("Копьё", "5-6", "1d10+3 R", 3, "Force"), PF("Посох", "2-4", "1d10+1 I(Cr)", 1, "Force")], t:"wraithbone", grip:"2р [Бл]", form:"Глефа", reach:"4–5", dmg:"2d10+4 R", pen:5, props:"Force", bl:2, wt:1.5, av:3, note:"Крюк: 2d10+3 R, Pen 6, Force, Felling (4); Копьё (5–6): 1d10+3 R, Pen 3, Force; Посох (2–4): 1d10+1 I(Cr), Pen 1, Force." }),
   M(WRT, "Психокостяной Кнут", { t:"wraithbone", grip:"1р", form:"Кнут", reach:"5–7", dmg:"1d10+4 I", pen:1, props:"Flexible, Force", bl:0, wt:0.1, av:3 }),
@@ -546,7 +555,7 @@ const _AELDARI_WEAPONS = [
   M(WRT, "Ведьмин Посох", { t:"wraithbone", grip:"2р [1р]", form:"Посох", reach:"2–4", dmg:"1d10+5 I(Cr)", pen:7, props:"Aspect (Видящие), Force, Flame (2d10), Linger (3), Reinforced", bl:2, wt:0.5, av:5, note:"Flame только после Выжигания Души (психопламя)." }),
   M(WRT, "Пожиратель Хаоса", { t:"wraithbone", grip:"2р [1р, Бл, Мх]", form:"Меч", reach:"2–5", dmg:"1d10+9 R", pen:7, props:"Aspect (Видящие), Extreme (8), Force, Reinforced, Power Field, Sanctified", bl:2, wt:0.8, av:5, note:"+1 рейтинг Страха против Хаоса/Демонов; усиливает варп-нестабильность." }),
   M(WRT, "Жаждущий Клинок", { t:"wraithbone", grip:"1р [2р]", form:"Меч", reach:"2–4", dmg:"1d10+4 R", pen:4, props:"Aspect (Видящие), Corrosive (4), Force", bl:2, wt:2, av:5, note:"Манифестирует Проклятие Праха (PR 9) при попадании." }),
-  M(WRT, "Пламенная Сабля", { t:"wraithbone", grip:"1р [2р]", form:"Меч", reach:"2–4", dmg:"2d10+4 E(Fl)", pen:7, props:"Aspect (Видящие), Flame (3d10), Force, Linger (PR)", bl:2, wt:2, av:5, note:"Мистический Flame: игнор сопротивления огню; −PR×5 на избегание." }),
+  M(WRT, "Пламенная Сабля", { t:"wraithbone", grip:"1р [2р]", form:"Сабля", reach:"2–4", dmg:"2d10+4 E(Fl)", pen:7, props:"Aspect (Видящие), Flame (3d10), Force, Linger (PR)", bl:2, wt:2, av:5, note:"Мистический Flame: игнор сопротивления огню; −PR×5 на избегание." }),
   M(WRT, "Сияющий Клинок Эллиарны", { t:"wraithbone", grip:"1р [2р]", form:"Меч", reach:"2–4", dmg:"1d10+8 R", pen:6, props:"Aspect (Видящие), Felling (6), Force", bl:2, wt:2, av:4, note:"Против Оркоидов: +кубик урона, Mighty, ×2 Felling." }),
   M(WRT, "Осколок Анариса", { t:"wraithbone", grip:"1р [2р]", form:"Меч", reach:"2–5", dmg:"2d10+10 R", pen:12, props:"Aspect (Видящие), Extreme (4), Felling (12), Force, Power Field", bl:2, wt:2, av:5, note:"Артефакт. Убитые им не воскрешаются." }),
   M(WRT, "Копьё Малан’тай", { prof:[PF("Посох", "2-4", "1d10+5 I(Cr)", 4, "Aspect (Видящие), Force")], t:"wraithbone", grip:"2р [1р, Бл, 1р+Об]", form:"Копьё", reach:"5–7", dmg:"1d10+9 R", pen:6, props:"Aspect (Видящие), Force, Toxic (3)", bl:1, wt:0.9, av:4, note:"Посох (2–4): 1d10+5 I(Cr), Pen 4, Force. Best.Q Психофокус и Пси-Капюшон; Hatred (Тираниды). С 812.М41." }),
@@ -555,15 +564,37 @@ const _AELDARI_WEAPONS = [
   M(WRT, "Гравитационный Клинок", { prof:[PF("Подавительный", "2-4", "2d10+8 I(Cr)", 0, "Aspect (Видящие), Blast (3), Devastating (3), Grav, Graviton, Power Field")], t:"power", grip:"1р", form:"Меч", reach:"2–4", dmg:"1d10+8 E", pen:7, props:"Aspect (Видящие), Felling (4), Power Field", bl:1, wt:1, av:4, note:"2 режима. Подавительный (вес 10 кг, Bl −2): 2d10+8 I(Cr), Pen 0, Blast (3), Devastating (3), Grav, Graviton, Power Field. Телекинетический: бонусы Телекинеза (см. справочник)." }),
   M(WRT, "Клинок Взрыва Души", { t:"wraithbone", grip:"1р [2р, Об]", form:"Меч", reach:"2–4", dmg:"1d10+3 R", pen:3, props:"Aspect (Иннари), Dueling Weapon, Force, Step By Step, Warp Weapon", bl:2, wt:0.5, av:4, note:"Поглощение цели через T.b; урон в S и T." }),
   M(WRT, "Пустотная Сабля", { t:"wraithbone", grip:"1р [2р, Об]", form:"Сабля", reach:"2–3", dmg:"1d10+4 R", pen:4, props:"Aspect (Корсары), Dueling Weapon, Eldar Precise, Toxic (3)", bl:2, wt:0.5, av:4, note:"Кристалл анафемы: игнор органического T.b; психический Toxic." }),
+  // Вариации Поющего Копья и Ведьминого Клинка («Книга Аэльдари», гл. V)
+  M(WRT, "Варп Копьё / Warp Spear", { prof:[PF("Посох", "2-4", "1d10+4 I(Cr)", 2, "Aspect (Видящие), Dueling Weapon, Extreme (8), Power Field, Step By Step, Witch's Edge")], t:"wraithbone", grip:"2р [1р, Бл, 1р+Об]", form:"Копьё", reach:"5–7", dmg:"1d10+5 R", pen:7, props:"Aspect (Видящие), Dueling Weapon, Extreme (8), Power Field, Step By Step, Witch's Edge", bl:1, wt:0.9, av:3, book:"aeldari",
+    note:"Посох (2–4): 1d10+4 I(Cr), Pen 2. Психофокус. За Полудействие — психотест W+10+5×эPR: рывок (Успехи×2 м), бросок предмета (до Успехи×200 кг на Успехи м) или смещение цели (до W м, встречный Athletics(S)+0).",
+    desc:"Редкое психокостяное копьё со встроенными матрицами, работающими с варпом (реквизируется как Поющее Копьё, R3). За Полудействие псайкер проходит психотест W+10+5×эPR (с уже вложенным бонусом) и тратит успехи на одно из действий: сдвинуть себя на Успехи×2 м (при столкновении с живой целью — тест Athletics(S)+0 с +10 за Размер >0, цель на 2+ Размера больше автоуспех, при провале сбивается с ног на Провалы м и падает ничком); поднять и бросить предмет в радиусе W м весом до Успехи×200 кг на Успехи м; или сместить цель в радиусе W м (встречный Athletics(S)+0 с +10 за Размер >0, Размер 4+ автоуспех) на разницу успехов метров." }),
+  M(WRT, "Истощающий Ведьмин Клинок / Debilitating Witchblade", { t:"wraithbone", grip:"2р [1р, Бл, Мх]", form:"Меч", reach:"2–5", dmg:"1d10+7 R", pen:7, props:"Aspect (Видящие), Dueling Weapon, Extreme (8), Felling (бPR), Force, Reinforced, Power Field, Step By Step", bl:2, wt:0.8, av:4, book:"aeldari",
+    note:"Вариация Ведьминого Клинка (+1 R, психофокус, бесплатное Выжигание Души). Получает Felling (+бPR). За каждые 6 непоглощённого урона: −1 Unnatural S/T до конца боя, 1d3 Усталости или лечение себе ×2 ран.",
+    desc:"Вариация Ведьминого Клинка (R4), пожирающая вражескую силу и здоровье. Не получает бонус к Pen от Force; после попадания — бесплатное Выжигание Души (до 2d10, не более ⅓ W.b (▼) раз/раунд). Получает Felling (+бPR). За каждые 6 непоглощённого урона по одному противнику носитель может отнять у него 1 Unnatural S или T до конца битвы, нанести 1d3 Усталости или вылечить себе ×2 непоглощённого урона ран." }),
+  M(WRT, "Беспощадный Ведьмин Клинок / Merciless Witchblade", { t:"wraithbone", grip:"2р [1р, Бл, Мх]", form:"Меч", reach:"2–5", dmg:"1d10+7 R", pen:7, props:"Aspect (Видящие), Dueling Weapon, Extreme (8), Force, Reinforced, Power Field, Step By Step", bl:2, wt:0.8, av:4, book:"aeldari",
+    note:"Вариация Ведьминого Клинка (+1 R, психофокус, бесплатное Выжигание Души). За каждые 6 непоглощённого урона: −1 Unnatural W/I до конца боя или 1d5 урона в W и I; удар срывает 1 поддерживаемую психосилу/техночудо/Песнь Кости.",
+    desc:"Вариация Ведьминого Клинка (R4), поглощающая интеллектуальную и духовную мощь врага. Не получает бонус к Pen от Force; после попадания — бесплатное Выжигание Души. За каждые 6 непоглощённого урона по одному противнику носитель может отнять у цели 1 Unnatural W или I до конца битвы либо нанести 1d5 урона в W и I. При ударе по цели, поддерживающей Психосилу, Техночудо или Песнь Кости, она обязана прекратить поддержку одной из сил." }),
+  M(WRT, "Ведьмин Клинок Иши / Witchblade of Isha", { t:"wraithbone", grip:"2р [1р, Бл, Мх]", form:"Меч", reach:"2–5", dmg:"1d10+7 R", pen:7, props:"Aspect (Видящие), Dueling Weapon, Extreme (8), Force, Reinforced, Power Field, Step By Step", bl:2, wt:0.8, av:4, book:"aeldari",
+    note:"Вариация Ведьминого Клинка (+1 R, психофокус, бесплатное Выжигание Души). W.b вместо S.b/A.b в уроне и W в рукопашных соревновательных тестах; W.b вместо T.b в поглощении любого урона (включая Выжигание Души и Warp Weapon).",
+    desc:"Вариация Ведьминого Клинка (R4), опирающаяся на могущество духа. Носитель использует W.b вместо S.b или A.b в расчёте урона и может использовать W вместо любой другой характеристики в рукопашных соревновательных тестах. Также использует W.b вместо T.b в расчёте поглощения любого урона, включая Выжигание Души и Варп-Оружие." }),
+  M(WRT, "Ведьмин Клинок Курноуса / Witchblade of Kurnous", { t:"wraithbone", grip:"2р [1р, Бл, Мх]", form:"Меч", reach:"2–5", dmg:"1d10+7 R", pen:7, props:"Aspect (Видящие), Dueling Weapon, Extreme (8), Force, Reinforced, Power Field, Step By Step", bl:2, wt:0.8, av:4, book:"aeldari",
+    note:"Вариация Ведьминого Клинка (+1 R, психофокус, бесплатное Выжигание Души). Пока клинок в руке — сам манифестирует и поддерживает Telekinetic Blade (бPR 7+, только Ножи, Independent, левитируют до 10 м от клинка).",
+    desc:"Вариация Ведьминого Клинка (R4), создающая множество дополнительных парящих клинков. Пока персонаж держит клинок в руке, оружие самостоятельно манифестирует и поддерживает психосилу Telekinetic Blade с бPR 7+ (всегда создаёт только Ножи). Созданные ножи получают свойство Independent и левитируют в радиусе до 10 метров от клинка." }),
+  M(WRT, "Ведьмин Клинок Старухи / Witchblade of Crone", { t:"wraithbone", grip:"2р [1р, Бл, Мх]", form:"Меч", reach:"2–5", dmg:"1d10+7 R", pen:7, props:"Aspect (Видящие), Dueling Weapon, Extreme (8), Force, Mighty, Reinforced, Power Field, Step By Step", bl:2, wt:0.8, av:4, book:"aeldari",
+    note:"Вариация Ведьминого Клинка (+1 R, психофокус, бесплатное Выжигание Души). Только Стандартная Атака (без приёмов). Получает Mighty и +30 на/против физических избеганий и приёмов с соревновательным тестом.",
+    desc:"Вариация Ведьминого Клинка (R4), признающая лишь прямые атаки. Носитель не может совершать никаких приёмов данным клинком — всегда только Стандартную Атаку. Взамен клинок получает свойство Mighty, а если противник совершает физическое избегание или приём с соревновательным тестом — носитель получает бонус +30 на/против теста." }),
+  M(WRT, "Самосожжение / Immortolator", { t:"wraithbone", grip:"2р [1р, Бл, Мх]", form:"Меч", reach:"2–5", dmg:"1d10+7 R", pen:7, props:"Aspect (Видящие), Dueling Weapon, Extreme (8), Flame (½ бPR d10), Force, Reinforced, Power Field, Spray, Step By Step", bl:2, wt:0.8, av:4, book:"aeldari",
+    note:"Вариация Ведьминого Клинка (+1 R, психофокус, бесплатное Выжигание Души). Flame (½▲ бPR d10), Spray (только для огня, Rng +бPR×5), избегание Flame −бPR×3. Пока в руке: иммунитет к E(Fl) и Flame, ½ (▼) прочего E урона.",
+    desc:"Вариация Ведьминого Клинка (R4) варлоков-пиромантов. Получает Flame (½ (окр. ▲) бPR d10) и Spray (автопопадание только для огня; дальность Spray увеличена на бPR×5 м — взмах выпускает огненную волну). Цели получают штраф −бPR×3 на избегание Flame. Пока эльдар-псайкер держит клинок, он иммунен к E(Fl) урону, автоматически проходит тесты против Flame и снижает вдвое (окр. ▼) весь остальной E урон." }),
 
   // ═══════════════════════ ДРУКХАРИ: ОСКОЛОЧНОЕ ═══════════════════════
   W(DSPL, "Осколочный Пистолет", { c:"pistol", t:"splinter", rng:30, rof:"S/2/3", dmg:"1d10+2 R", pen:2, clip:120, rld:"½", wt:1, av:1, props:"Hefty (R), Inaccurate, Reliable, Storm (3), Toxic (2) +Mono-Bayonet, Venom Drip" }),
-  W(DSPL, "Осколочная Винтовка", { c:"basic", t:"splinter", rng:100, rof:"S/3/5", dmg:"1d10+2 R", pen:2, clip:200, rld:"½", wt:3, av:0, props:"Hefty (R), Inaccurate, Reliable, Storm (3), Toxic (2) +Mono-Sword, Pistol Grip, Venom Drip" }),
+  W(DSPL, "Осколочная Винтовка", { c:"basic", t:"splinter", rng:100, rof:"S/3/5", dmg:"1d10+2 R", pen:2, clip:200, rld:"½", wt:3, av:0, props:"Hefty (R), Inaccurate, Reliable, Storm (3), Toxic (2) +Mono-Spear, Pistol Grip, Venom Drip" }),
   W(DSPL, "Осколкарабин", { c:"basic", t:"splinter", rng:60, rof:"S/4/6", dmg:"1d10+2 R", pen:2, clip:280, rld:"½", wt:2.5, av:1, props:"Carbine, Hefty (R), Inaccurate, Reliable, Storm (4), Toxic (2) +Mono-Sword, Venom Drip" }),
-  W(DSPL, "Осколочная Пушка", { c:"basic", t:"splinter", rng:150, rof:"S/3/6", dmg:"1d10+4 R", pen:2, clip:200, rld:"½", wt:6, av:2, props:"Hefty (R), Inaccurate, Reliable, Storm (5), Toxic (2), Very Reliable +Mono-Spear, Venom Drip", note:"Тяжёлое при длинных очередях." }),
+  W(DSPL, "Осколочная Пушка", { c:"basic", t:"splinter", rng:150, rof:"S/3/6", dmg:"1d10+4 R", pen:2, clip:200, rld:"½", wt:6, av:2, props:"Hefty (R), Inaccurate, Reliable, Storm (5), Toxic (2) +Mono-Spear, Venom Drip", note:"Тяжёлое при длинных очередях." }),
   W(DSPL, "Измельчитель Осколков", { c:"basic", t:"splinter", rng:30, rof:"S/2/–", dmg:"1d10+2 R", pen:2, clip:120, rld:"1", wt:2.5, av:2, props:"Carbine, Hefty (R), Inaccurate, Reliable, Storm (3), Toxic (2) +Mono-Sword, Pistol Grip, Venom Drip", note:"2-й выстрел — Spray 30 м (не пробивает броню)." }),
   W(DSPL, "Осколочный Инфильтратор", { c:"pistol", t:"splinter", rng:40, rof:"S/–/–", dmg:"1d10+2 R", pen:2, clip:45, rld:"¼", wt:1.3, av:3, props:"Combi, Hefty (R), Inaccurate, Reliable, Storm (3), Toxic (2) +Mono-Bayonet, Venom Drip", note:"Удалённый подрыв кристалла (см. справочник); боеприпасы R3." }),
-  W(DSPL, "Стая Ос", { c:"pistol", t:"splinter", rng:10, rof:"S/–/–", dmg:"1d10+2 R", pen:2, clip:10, rld:"4", wt:0.6, av:3, props:"Combi, Hefty (R), Inaccurate, Reliable, Scatter, Storm (2), Toxic (2)", note:"Осколки рикошетят от твёрдых поверхностей." }),
+  W(DSPL, "Стая Ос", { c:"pistol", t:"splinter", rng:10, rof:"S/–/–", dmg:"1d10+2 R", pen:2, clip:10, rld:"4", wt:0.6, av:3, props:"Combi, Hefty (R), Inaccurate, Reliable, Scatter, Storm (2), Toxic (2) +Mono-Bayonet, Venom Drip", note:"Осколки рикошетят от твёрдых поверхностей." }),
   W(DSPL, "Осколкарабин «Удав»", { c:"basic", t:"splinter", rng:50, rof:"S/4/6", dmg:"1d10+2 R", pen:2, clip:350, rld:"½", wt:2.5, av:3, props:"Carbine, Hefty (R), Inaccurate, Reliable, Storm (4), Toxic (2) +Mono-Bayonet, Venom Drip", note:"Одиночные −10, короткая +10, длинная +20." }),
   W(DSPL, "Осколочный Роевой Пистолет", { c:"pistol", t:"splinter", rng:20, rof:"S/–/4", dmg:"1d10+2 R", pen:2, clip:60, rld:"½", wt:1.4, av:3, props:"Hefty (R), Inaccurate, Reliable, Storm (5), Toxic (2) +Mono-Bayonet, Venom Drip", note:"Можно дать Compact (магазин на 1 выстрел)." }),
   W(DSPL, "Осколочная Винтовка «Пробиватель»", { c:"basic", t:"splinter", rng:150, rof:"S/–/–", dmg:"1d10+4 R", pen:5, clip:10, rld:"2", wt:5, av:3, props:"Eldar Accurate, Eldar Precise, Hefty (R), Inaccurate, Reliable, Storm (2), Toxic (5) +Mono-Spear, Pistol Grip, Venom Drip", note:"В сочленение Toxic +1; в шею — тест против ½ Toxic или паралич." }),
@@ -572,8 +603,8 @@ const _AELDARI_WEAPONS = [
   // ═══════════════════════ ДРУКХАРИ: ТЁМНОСВЕТОВОЕ ═══════════════════════
   W(DDARK, "Бласт Пистолет (Друкхари)", { c:"pistol", t:"darklight", rng:20, rof:"S/–/–", dmg:"2d10+7 X", pen:6, clip:6, rld:"1", wt:2, av:3, props:"Extreme (9), Felling (4), Lance, Proven (3)", note:"Антисвет (X): игнорирует укрепления (не технику); блокируется только эльдар/друкхари/некрон/археотех технологиями. На 99–100 поле отказывает — Blast (5)." }),
   W(DDARK, "Бластер", { c:"basic", t:"darklight", rng:40, rof:"S/–/–", dmg:"2d10+12 X", pen:10, clip:32, rld:"2", wt:4, av:2, props:"Extreme (8), Felling (4), Lance, Proven (4)", note:"Противотанковое. Антисвет (см. Бласт Пистолет)." }),
-  W(DDARK, "Тёмное Копьё", { c:"heavy", t:"darklight", rng:120, rof:"S/–/–", dmg:"2d10+16 X", pen:6, clip:32, rld:"2", wt:16, av:3, props:"Extreme (7), Felling (6), Lance, Proven (4)", note:"По цели Size ≤1: T−10 или ×2 урон (▲). Size 0 — не остаётся следа." }),
-  W(DDARK, "Тепловое Копьё", { c:"heavy", t:"darklight", rng:60, rof:"S/–/–", dmg:"3d10+20 X", pen:12, clip:32, rld:"4", wt:17, av:5, props:"Deflagrate (12), Extreme (6), Felling (6), Melta, Lance, Proven (5)", note:"По цели Size ≤2: T−30 или ×2 урон (▲). Size ≤1 непогл. урон — крит. E 6." }),
+  W(DDARK, "Тёмное Копьё", { c:"heavy", t:"darklight", rng:120, rof:"S/–/–", dmg:"2d10+16 X", pen:10, clip:32, rld:"2", wt:16, av:3, props:"Extreme (7), Felling (6), Lance, Proven (4)", note:"По цели Size ≤1: T−10 или ×2 урон (▲). Size 0 — не остаётся следа." }),
+  W(DDARK, "Тепловое Копьё", { c:"heavy", t:"darklight", rng:60, rof:"S/–/–", dmg:"3d10+20 X", pen:12, clip:32, rld:"4", wt:17, av:4, props:"Deflagrate (12), Extreme (6), Felling (6), Melta, Lance, Proven (5)", note:"По цели Size ≤2: T−30 или ×2 урон (▲). Size ≤1 непогл. урон — крит. E 6." }),
 
   // ═══════════════════════ ДРУКХАРИ: ГРАНАТОМЁТЫ ═══════════════════════
   W(DLCH, "Гранатомёт Фантазм", { c:"launcher", t:"launcher", rng:100, rof:"S/2/–", dmg:"", pen:0, clip:16, rld:"4", wt:6, av:2, props:"Arcing, Imprecise, Independent, Twin-Linked", note:"Использует гранаты." }),
@@ -588,7 +619,7 @@ const _AELDARI_WEAPONS = [
   W(DEXO, "Сглаз-винтовка", { c:"basic", t:"exotic", rng:60, rof:"S/–/–", dmg:"1d10+3 R", pen:2, clip:1, rld:"2", wt:3, av:4, props:"Eldar Accurate, Eldar Precise, Felling (8)", note:"Непоглощ. урон → заражение Стеклянной Чумой (см. справочник)." }),
   W(DEXO, "Разжижитель", { c:"basic", t:"acid", rng:30, rof:"S/2/4", dmg:"1d10+4 C", pen:4, clip:6, rld:"4", wt:5, av:3, props:"Corrosive (1d5), Toxic (4), Reinforced, Spray", note:"За провал избегания Corrosive +1; при пробитии C урон ×3." }),
   W(DEXO, "Оссефактор", { c:"heavy", t:"exotic", rng:60, rof:"S/3/–", dmg:"1d10+8 R", pen:4, clip:6, rld:"4", wt:12, av:3, props:"Eldar Accurate, Eldar Precise, Felling (8)", note:"Непоглощ. урон → T−20, рост костей (см. справочник); взрыв костей по соседям." }),
-  W(DEXO, "Шреддер", { c:"basic", t:"monofilament", rng:70, rof:"S/–/–", dmg:"1d10+8 R", pen:4, clip:5, rld:"2", wt:2.7, av:3, props:"Eldar Razor Sharp, Imprecise, Monofilament (4), Tearing, Spray", note:"Свободным действием Spray → Arcing + Blast (2); смертельный урон → паралич." }),
+  W(DEXO, "Шреддер", { c:"basic", t:"monofilament", rng:30, rof:"S/–/–", dmg:"1d10+8 R", pen:4, clip:5, rld:"2", wt:2.7, av:3, props:"Eldar Razor Sharp, Imprecise, Monofilament (4), Tearing, Spray", note:"Свободным действием Spray → Arcing + Blast (2); смертельный урон → паралич." }),
   W(DEXO, "Струна Души", { c:"basic", t:"needler", rng:30, rof:"S/–/–", dmg:"1d10+5 R", pen:4, clip:12, rld:"1", wt:2.1, av:3, props:"Eldar Accurate, Shocking, Precise, Primitive", note:"Непоглощ. урон по псайкеру → развеивает поддерживаемые психосилы (см. справочник)." }),
   W(DEXO, "Жало", { c:"pistol", t:"needler", rng:30, rof:"S/–/–", dmg:"1d10+3 R", pen:3, clip:18, rld:"2", wt:2, av:4, props:"Eldar Razor Sharp, Felling (4), Toxic (6), Precise, Primitive", note:"Паразиты: T−30 → урон и взрыв 2d10+T.b×2 X, Blast (T.b), Toxic (4) (цепная реакция)." }),
   W(DEXO, "Кровавый Камень", { c:"pistol", t:"exotic", rng:20, rof:"S/–/–", dmg:"1d10+5 E", pen:7, clip:1, rld:"5", wt:0.1, av:4, props:"Shocking, Spray, Warp Weapon", note:"Невидим без Warp Sight/пси-чутья. В радиусе: T−20 или закипание крови — кровотечение + 4 броска Обескровливания. Ставится в оружие/броню (Independent)." }),
@@ -625,8 +656,8 @@ const _AELDARI_WEAPONS = [
   M(DPOW, "Агонайзер", { t:"power", grip:"1р", form:"Кнут", reach:"5–7", dmg:"1d10+8 E", pen:5, props:"Flexible, Power Field, Shocking", bl:-2, wt:0.2, av:2, note:"Экстрем. урон → 1d5 урона в S и P (+2/Размер). Вместо урона — штраф к Shocking. Best.Q: урон в хар-ки перманентный." }),
   M(DPOW, "Электрокоррозивный Хлыст", { t:"power", grip:"1р", form:"Кнут", reach:"5–7", dmg:"1d10+8 E", pen:7, props:"Corrosive (1), Flexible, Power Field, Shocking, Toxic (1)", bl:-2, wt:0.2, av:3, note:"Смертельный урон → паралич 12−T.b ч. Свободным действием → E(El)." }),
   M(DPOW, "Клинок Джинна", { t:"power", grip:"1р [2р, Об]", form:"Меч", reach:"2–4", dmg:"1d10+9 E", pen:8, props:"Dueling Weapon, Power Field, Step By Step", bl:2, wt:1.3, av:4, note:"Заключает душу убитого (3 мутации); непогл. урон → урон в S и T; крит./экстрем. → +1d5+WS.b в S и T." }),
-  M(DPOW, "Полуклэйв", { t:"power", grip:"1р [2р, Об]", form:"Меч", reach:"2–4", dmg:"1d10+7 E", pen:8, props:"Dueling Weapon, Power Field, Step By Step", bl:2, wt:0.8, av:3, note:"Переброс атак; за полудействие — в Клэйв и обратно. Контратака — двумя." }),
-  M(DPOW, "Клэйв", { t:"power", grip:"2р", form:"Меч", reach:"3–6", dmg:"2d10+7 E", pen:11, props:"Dueling Weapon, Power Field", bl:1, wt:1.4, av:3, note:"+20 по сочленениям; 5+ успехов — доп. атака в то же сочленение." }),
+  M(DPOW, "Полуклэйв", { t:"power", grip:"1р [2р, Об]", form:"Меч", reach:"2–4", dmg:"1d10+7 E", pen:6, props:"Dueling Weapon, Power Field, Step By Step", bl:2, wt:0.8, av:3, note:"Переброс атак; за полудействие — в Клэйв и обратно. Контратака — двумя." }),
+  M(DPOW, "Клэйв", { t:"power", grip:"2р", form:"Меч", reach:"3–6", dmg:"2d10+7 E", pen:9, props:"Dueling Weapon, Power Field", bl:1, wt:1.4, av:3, note:"+20 по сочленениям; 5+ успехов — доп. атака в то же сочленение." }),
   M(DPOW, "Каратель", { prof:[PF("Крюк", "4", "1d10+8 E", 6, "Concussive (2), Mighty, Power Field"), PF("Посох", "2-4", "1d10+1 I(Cr)", 2, "")], t:"power", grip:"2р", form:"Топор", reach:"4", dmg:"1d10+9 E", pen:9, props:"Mighty, Power Field", bl:0, wt:2.5, av:3, note:"Power Field 1–95 (1–50 vs Reinforced); −35 тех. щитам, 9–10 — перегрузка на раунд. Крюк: 1d10+8 E, Pen 6, Concussive (2), Mighty, Power Field; Посох (2–4): 1d10+1 I(Cr), Pen 2." }),
   M(DPOW, "Клинок Обдиратель", { t:"power", grip:"1р [2р, Об]", form:"Меч", reach:"2–4", dmg:"1d10+10 E", pen:8, props:"Dueling Weapon, Power Field, Step By Step", bl:2, wt:1.3, av:4, note:"При пробитии — 1d5 урона в S/T/A (1d10 против Size 1+); иссушение в мумию (см. справочник)." }),
 
@@ -1203,8 +1234,8 @@ const _AELDARI_WEAPONS = [
   // иммунно к Haywire/Null-полям; трофей у не-арлекина — как Poor.Q.
   M(HQ_M, "Силовой Меч Арлекинов", { t:"exotic", grip:"1р [2р, Об]", form:"Меч", reach:"2–4", dmg:"1d10+5 E", pen:9, props:"Dueling Weapon, Eldar Precise, Felling (6), Power Field, Reinforced, Step By Step", bl:2, wt:0.4, av:4, note:"Парирует Flexible как обычное оружие. −25 рейтингу вражеских щитов. Proven (9) (−1 за каждый пункт Machine/Unnatural T цели, минимум Proven 4). Атака в сочленение: +1d10 и ещё +1d10 за каждые 3 успеха." }),
   M(HQ_M, "Ветряная Глефа", { prof:[PF("Посох", "2-4", "1d10 I(Cr)", 0, "Dueling Weapon, Eldar Precise, Reinforced")], t:"exotic", grip:"2р [1р, Бл]", form:"Глефа", reach:"4–6", dmg:"1d10+9 R", pen:9, props:"Dueling Weapon, Eldar Precise, Extreme (8), Felling (6), Power Field, Reinforced, Step By Step", bl:2, wt:0.8, av:4, note:"Режим посоха (досяг. 2–4): 1d10 I(Cr), Pen 0, Dueling Weapon, Eldar Precise, Reinforced. Если Pen пробила броню цели: +1d10 урона (теряется при отключении Power Field)." }),
-  M(HQ_M, "Поцелуй Арлекина", { t:"exotic", grip:"1р", form:"Кулак", reach:"0–1", dmg:"1d10+8 R", pen:9, props:"Crippling (4), Eldar Precise, Eldar Razor Sharp, Felling (6), Reinforced, Tearing, Wrist", bl:2, wt:0.1, av:4, note:"Extreme (1)…(6) — по 1 за пункт Machine/Unnatural T цели. Крит-эффект R+2. Встроен мононитевой пистолет (33 м, Pen 10, боезапас бесконечный). При попадании тест T−60 → провал: крит-эффект R = числу провалов +3." }),
-  M(HQ_M, "Посох Туманов", { t:"exotic", grip:"1р [2р, Об]", form:"Посох", reach:"2–4", dmg:"1d10+4 I(Cr)", pen:3, props:"Extreme (6), Felling (4), Force, Power Field, Reinforced", bl:2, wt:0.9, av:4, note:"Best.Q Психофокус. Полудействием — круговой взмах (как галлюциногенная граната, центр на носителе). −10 рейтингу щитов, игнорирует колдовские щиты. Носитель и союзники получают +W.b×5 к Скрытности в радиусе бPR×500 м." }),
+  M(HQ_M, "Поцелуй Арлекина", { t:"exotic", grip:"1р", form:"Кулак", reach:"0–1", dmg:"1d10+8 R", pen:9, props:"Crippling (4), Eldar Precise, Eldar Razor Sharp, Felling (6), Reinforced, Tearing, Wrist", bl:2, wt:0.1, av:4, note:"Extreme (1)…(6) — по 1 за пункт Machine/Unnatural T цели. Крит-эффект R +2; Экстрем. урон +WS.b. Встроен мононитевой пистолет (33 м, Pen 10, бесконечный боезапас). При непоглощённом уроне тест T−30 → провал: крит-эффект R = числу провалов (макс 7), действует на всех кроме Stuff of Nightmares." }),
+  M(HQ_M, "Посох Туманов", { t:"exotic", grip:"1р [2р, Об]", form:"Посох", reach:"2–4", dmg:"1d10+4 I(Cr)", pen:3, props:"Extreme (6), Felling (4), Force, Power Field, Reinforced", bl:2, wt:0.9, av:4, note:"Best.Q Психофокус. Полудействием — круговой взмах (шаблон как у галлюциногенной гранаты, центр на носителе). Любой противник, смотрящий на носителя любым способом, получает неизбегаемое попадание Hallucinogenic (0)." }),
   // Артефакты Чёрной Библиотеки (рукопашные)
   M(HQ_M, "Меч-Сказитель", { t:"exotic", grip:"1р [2р, Об]", form:"Меч", reach:"2–4", dmg:"1d10+12 E", pen:11, props:"Dueling Weapon, Eldar Precise, Eldar Razor Sharp, Felling (14), Power Field, Reinforced, Step By Step", bl:2, wt:0.1, av:5, note:"Arts.Q. Unnatural A (+4). +3×A.b ко всем тестам/атакам; +A.b к Dmg/Pen. Враги −3×A.b на избегание; −3×A.b рейтингу щитов. Эльдар: свободным действием — ярость без штрафов, ×2 бонусы; урон −T.b−W.b−A.b (мин 1), нет крит/простых эффектов, +2 ОД, иммунитет к телепатии." }),
   M(HQ_M, "Роза Цегораха", { t:"exotic", grip:"1р", form:"Нож", reach:"0–2", dmg:"1d10+8 E", pen:11, props:"Dueling Weapon, Eldar Precise, Eldar Razor Sharp, Felling (12), Power Field, Reinforced, Step By Step", bl:2, wt:0.1, av:5, note:"Arts.Q. Unnatural A (+4). +3×A.b тестам/атакам; +A.b Dmg/Pen. Враги −3×A.b избегание; −3×A.b щитам. Непоглощённый урон → тест T−60: за каждые 3 провала попадание как Monofilament (9), игнор брони. Погибшая цель: тело Monofilament (20), Fear (3)." }),
@@ -1212,15 +1243,15 @@ const _AELDARI_WEAPONS = [
   // ═══════════════════════════ АРЛЕКИНЫ: СТРЕЛКОВОЕ ═══════════════════════════
   W(HQ_R, "Сюрикен Пистолет Арлекинов", { c:"pistol", t:"shuriken", rng:30, rof:"S/3/5", dmg:"1d10+4 R", pen:4, clip:40, rld:"½", wt:0.9, av:4, props:"Eldar Accurate, Eldar Precise, Eldar Razor Sharp, Extreme (9), Felling (6), Very Reliable", note:"Атака в сочленение: +1d10 и ещё +1d10 за каждые 3 успеха." }),
   W(HQ_R, "Фузионный Пистолет Арлекинов", { c:"pistol", t:"fusion", rng:30, rof:"S/2/3", dmg:"2d10+16 E", pen:20, clip:20, rld:"1", wt:2.1, av:4, props:"Eldar Precise, Felling (10), Maximal, Melta, Proven (4), Very Reliable, Wrecker (4)", note:"В упор игнорирует AP цели. Атака в сочленение: +1d10 и ещё +1d10 за каждые 3 успеха." }),
-  W(HQ_R, "Объятие Арлекина", { c:"pistol", t:"monofilament", rng:30, rof:"S/–/–", dmg:"1d10+11 R", pen:9, clip:15, rld:"½", wt:0.2, av:4, props:"Blast (3), Eldar Precise, Eldar Razor Sharp, Monofilament (4), Tearing, Wrist", note:"Короткая дистанция: +4 Dmg/+2 Pen; в упор: +кубик урона, +6 Dmg/+3 Pen. 5+ успехов → избирательно в сочленение, Monofilament игнорирует броню. Проходит сквозь первую жертву во вторую; летит до Rng/3 м." }),
+  W(HQ_R, "Объятие Арлекина", { bands:[{label:"Короткая дистанция",dmg:4,pen:2},{label:"В упор",dice:1,dmg:6,pen:3}], c:"pistol", t:"monofilament", rng:30, rof:"S/–/–", dmg:"1d10+7 R", pen:6, clip:15, rld:"½", wt:0.2, av:4, props:"Blast (3), Eldar Precise, Eldar Razor Sharp, Monofilament (4), Tearing, Wrist", note:"Короткая дистанция: +4 Dmg/+2 Pen; в упор: +1d10, +6 Dmg/+3 Pen. Выстрел проходит насквозь первую жертву во вторую; если цель погибла не от Monofilament — летит дальше до Rng/3 м." }),
   W(HQ_R, "Сюрикенная Пушка Арлекинов", { c:"heavy", t:"shuriken", rng:120, rof:"S/4/6", dmg:"2d10+8 R", pen:6, clip:160, rld:"1", wt:5, av:4, props:"Eldar Razor Sharp, Extreme (8), Felling (6), Reliable, Storm (2), Tearing", note:"Режим против техники: теряет Storm, Extreme (и Toxic, если был от боеприпаса), Pen ×3 (обычно 18)." }),
   W(HQ_R, "Галлюциногенный Гранатомёт", { c:"basic", t:"launcher", rng:50, rof:"S/2/4", dmg:"", pen:0, clip:36, rld:"10", wt:5, av:4, props:"Imprecise, Twin-Linked", note:"Стреляет гранатами (Смеха Арлекинов / эльдарскими / друкхари) сразу двумя типами из двух стволов; нельзя перезарядить в бою. +1 редкость → модификация Wrist." }),
-  W(HQ_R, "Сюрикенная Пушка Шута Смерти (Крикун)", { c:"heavy", t:"shuriken", rng:120, rof:"S/4/6", dmg:"2d10+8 R", pen:6, clip:160, rld:"1", wt:16, av:5, props:"Eldar Razor Sharp, Extreme (7), Felling (8), Reliable, Tearing, Toxic (9, 3d10)", note:"Длинная очередь сверх макс. короткой → Blast (4) по линии. Доп. урон в S и T цели (металл игнорирует). Погибший от Toxic взрывается Blast (7, 2d10+6 R). Против техники: теряет Extreme/Toxic, Pen ×3. Встроен Силовой Меч Арлекинов." }),
+  W(HQ_R, "Сюрикенная Пушка Шута Смерти (Крикун)", { c:"heavy", t:"shuriken", rng:120, rof:"S/4/6", dmg:"2d10+8 R", pen:6, clip:160, rld:"1", wt:16, av:5, props:"Eldar Razor Sharp, Extreme (7), Felling (8), Reliable, Tearing, Toxic (6, 3d10)", note:"На +3 Успехах наносит 1d10 урона в S и T цели равномерно (металлические существа игнорируют). Погибший от Toxic взрывается (1d10+6 R, Pen 0, Blast (7); непогл. урон → Toxic (7) с цепным взрывом). Против техники: теряет Extreme/Toxic, Pen ×3 (обычно 18). Встроен Силовой Меч Арлекинов." }),
   W(HQ_R, "Крещендо", { c:"pistol", t:"shuriken", rng:50, rof:"S/7/14", dmg:"1d10+6 R", pen:7, clip:240, rld:"½", wt:0.1, av:5, props:"Eldar Precise, Eldar Razor Sharp, Extreme (9), Felling (6), Storm (5), Toxic (7, 2d10), Very Reliable", note:"Arts.Q. +A.b к Dmg. +A.b×3 к атаке в сочленение; очередь в сочленение → +BS.b попаданий (до RoF). −1 рейтингу щита за попадание, −3 за атаку (сброс в конце боя). Если не двигался — все ОД (мин 2): BS+20, за каждый 3-й успех доп. атака." }),
   // Гранаты арлекинов (метательное)
   W(HQ_R, "Граната Смеха Арлекина", { c:"thrown", t:"grenade", rng:0, rof:"S/–/–", dmg:"", pen:0, clip:0, rld:"–", wt:0.2, av:3, props:"Blast (8), Hallucinogenic (5)", note:"Нейротоксин-галлюциноген; игнорирует фильтры/защиту брони (кроме Best.Q или терминаторской) и трейты иммунитета к галлюциногенам." }),
   W(HQ_R, "Граната Ногопут", { c:"thrown", t:"grenade", rng:0, rof:"S/–/–", dmg:"1d10+5 I(Cr)", pen:15, clip:0, rld:"–", wt:0.3, av:3, props:"Blast (6), Concussive (1), Grav, Graviton, Haywire (3), Linger (3)", note:"Арлекины иммунны к её эффекту.", desc:"Две гранаты, соединённые между собой психической нитью: брошенные под ноги врага, они создают гравитационную аномалию, сжимающую пространство, время и искажающую варп (Книга Аэльдари: Ответвления). Арлекины иммунны к её эффекту." }),
-  W(HQ_R, "Звёздный Болас", { c:"thrown", t:"grenade", rng:0, rof:"S/–/–", dmg:"2d10+6 E", pen:6, clip:0, rld:"–", wt:0.6, av:3, props:"Blast (4), Snare (5)", note:"Сначала Snare (1 цель); при провале спас-броска — неизбегаемый взрыв. 3 попадания в одну зону или 1 попадание → +1d10 / +4 Pen." }),
+  W(HQ_R, "Звёздный Болас", { c:"thrown", t:"grenade", rng:0, rof:"S/–/–", dmg:"2d10+6 E", pen:6, clip:0, rld:"–", wt:0.6, av:3, props:"Blast (4), Snare (5)", note:"Сначала Snare (1 цель); при провале — неизбегаемый взрыв (при успехе взрыв всё равно центрируется на цели). При взрыве наносит 3 попадания в одно и то же место вместо одного." }),
 
   // ═══════════════════════════ ИМПЕРСКОЕ: РАКЕТНЫЕ УСТАНОВКИ ═══════════════════════════
   // Пусковые установки сами по себе не имеют Dmg/Pen — их задаёт заряженная
@@ -1390,20 +1421,35 @@ const _AELDARI_WEAPONS = [
     props:"Blinding (бPR–3)",
     note:"Атака совершается тестом W. Урона не наносит. Blinding (бPR−3). Атака Незримая." }),
   W(DMEDU, "Волна Эмпатии / Wave of Empathy", { c:"pistol", t:"exotic", rng:20, rof:"S/–/–", dmg:"1d10 E", pen:0, clip:0, rld:"–", wt:0, av:0,
-    props:"Spray, Wrecker (3), Warp Weapon",
-    note:"Атака совершается тестом W. Урон 1d10+бPR+Y, Pen = Y (очки Боли). Атака Незримая. Противник получает −5×бPR (свой) против тестов свойств. Повреждает ТОЛЬКО неживые объекты. Не от Варпа." }),
+    props:"Spray, Wrecker (1), Warp Weapon",
+    note:"Атака совершается тестом W. Урон 1d10+бPR+Y, Pen = Y (очки Боли). Атака Незримая. Противник получает −5×бPR (свой) против тестов свойств. Повреждает ТОЛЬКО неживые объекты; при задевании ритуального круга уничтожает его. Не от Варпа." }),
   W(DMEDU, "Эмоциональный Взрыв / Emotional Explosion", { c:"pistol", t:"exotic", rng:70, rof:"S/–/–", dmg:"", pen:0, clip:0, rld:"–", wt:0, av:0,
     props:"", book:"aeldari-branches",
     note:"Атака совершается тестом W. Урона не наносит. Атака Незримая. Цель проходит тест W−10−5×бPR (против Страха; обычный иммунитет даёт +30 вместо иммунитета), при провале — бросок по таблице Шока (Провалы как от Страха). Шок 101+ даёт Медузе +2 ОД в начале след. хода (+1 ОД при повторе в том же бою). Не от Варпа.",
     desc:"Если эмоциональный взрыв попадает по противнику, тот проходит тест W−10−5×бPR (от Медузы, считается против Страха, но игнорирует обычный иммунитет к Страху, давая бонус +30 вместо иммунитета), и при провале бросает на тест против Шока, используя провалы как от страха. Если Медуза вызвала Шок 101+, в начале следующего хода получает +2 ОД (+1 ОД при повторном срабатывании в том же бою)." }),
 
-  // ═══════════════════ АТАКИ ЖИТЕЛЯ БЕЗДНЫ ═══════════════════
+  // ═══════════════════ АТАКИ МАНДРАГОРЫ И ЖИТЕЛЯ БЕЗДНЫ ═══════════════════
+  W(DABYS, "Губительное Пламя (Мандрагора) / Doomfire (Mandrake)", { c:"pistol", t:"exotic", rng:20, rof:"S/3/–", dmg:"1d10+6 E", pen:4, clip:0, rld:"–", wt:0, av:0, book:"aeldari-branches",
+    props:"Corrosive (1d5), Crippling (4), Shocking",
+    note:"Базовая атака Мандрагоры (1 заряд за убийство, макс. W.b, 1 заряд в начале боя; исчезает через W.b дней). Пока цель под Crippling — в начале её хода тест T+0 или 1 Усталость.",
+    desc:"Базовая атака субрасы Мандрагора («Книга Аэльдари: Ответвления»). Совершается один раз за каждое убийство живого существа (накапливается до W.b зарядов; 1 заряд в начале боя; неиспользованное пламя исчезает через W.b дней; само пламя не создаёт новое пламя). Зелёное пламя жизненной энергии проникает в глубокие раны: в начале каждого своего хода, пока цель не избавится от эффекта Crippling, она проходит тест T+0 или получает 1 Усталость." }),
+  W(DABYS, "Губительный Шок (Базовый) / Doomshock (Base)", { c:"pistol", t:"exotic", rng:50, rof:"S/4/8", dmg:"1d10+1 E", pen:3, clip:0, rld:"–", wt:0, av:0, book:"aeldari-branches",
+    props:"Arc (7/2d10), Shocking",
+    note:"Базовая атака черты «Проводник Тёмной Энергии» (Житель Бездны). Требует заряд как Губительное Пламя Мандрагор.",
+    desc:"Базовый профиль атаки черты «Проводник Тёмной Энергии» элитного архетипа Житель Бездны («Книга Аэльдари: Ответвления»). Требует заряд поглощённой жизненной энергии, аналогичный Губительному Пламени Мандрагор." }),
+  W(DABYS, "Губительный Шторм (Базовый) / Doomstorm (Base)", { c:"pistol", t:"exotic", rng:150, rof:"S/–/–", dmg:"1d10+8 E", pen:5, clip:0, rld:"–", wt:0, av:0, book:"aeldari-branches",
+    props:"Blast (6), Corrosive (2)",
+    note:"Базовая атака черты «Проводник Тёмной Энергии» (Житель Бездны). Требует заряд как Губительное Пламя Мандрагор.",
+    desc:"Базовый профиль атаки черты «Проводник Тёмной Энергии» элитного архетипа Житель Бездны («Книга Аэльдари: Ответвления»). Требует заряд поглощённой жизненной энергии, аналогичный Губительному Пламени Мандрагор." }),
   W(DABYS, "Губительное Пламя / Doomfire", { c:"pistol", t:"exotic", rng:50, rof:"S/3/6", dmg:"1d10+11 E", pen:6, clip:0, rld:"–", wt:0, av:0,
-    props:"Corrosive (6), Crippling (6)" }),
+    props:"Corrosive (6), Crippling (6)",
+    note:"Усиленный профиль таланта 3-го уровня «Герольд Тьмы» (Житель Бездны)." }),
   W(DABYS, "Губительный Шок / Doomshock", { c:"pistol", t:"exotic", rng:50, rof:"S/5/10", dmg:"1d10+4 E", pen:4, clip:0, rld:"–", wt:0, av:0,
-    props:"Arc (6/2d10), Shocking" }),
+    props:"Arc (6/2d10), Shocking",
+    note:"Усиленный профиль таланта 3-го уровня «Герольд Тьмы» (Житель Бездны)." }),
   W(DABYS, "Губительный Шторм / Doomstorm", { c:"pistol", t:"exotic", rng:150, rof:"S/–/–", dmg:"1d10+8 E", pen:8, clip:0, rld:"–", wt:0, av:0,
-    props:"Blast (12), Corrosive (4)" }),
+    props:"Blast (12), Corrosive (4)",
+    note:"Усиленный профиль таланта 3-го уровня «Герольд Тьмы» (Житель Бездны)." }),
   W(DABYS, "Губительная Волна / Doomwave", { c:"pistol", t:"exotic", rng:20, rof:"S/–/–", dmg:"1d10 E", pen:4, clip:0, rld:"–", wt:0, av:0,
     props:"Corrosive (3), Crippling (3), Spray",
     note:"Урон 1d10 + рейтинг трейта Daemonic носителя." }),

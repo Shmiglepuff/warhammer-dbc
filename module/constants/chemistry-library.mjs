@@ -1009,6 +1009,7 @@ const _CHEMISTRY_LIBRARY = [
   {
     name: "Drukhari Detox / Друкхарийский Детокс", type: "drug", img: IMG,
     system: {
+      drukhari: true,
       book: "aeldari-branches",
       description: "Специализированный детокс Комморага (Книга Аэльдари: Ответвления; на 1 редкость ниже базового Детокса). Работает только на друкхари.",
       drugCategory: "medicine", deliveryMethod: "injection", availability: -2, quantity: 1,

@@ -380,8 +380,8 @@ function drukhariQualityEffects(cat, q, info) {
       if (q === "common")  { auto.opticSlots = 2; }
       if (q === "good")    { auto.reliabilityMod = +1; auto.damageMod = +1; auto.opticSlots = 3; R("Хорошее: Надёжность +1, +1 к урону; до 3 прицелов."); }
       if (q === "best")    { auto.reliabilityMod = +2; auto.damageMod = +1; auto.opticSlots = 4; R("Высшее: Надёжность +2, +1 к урону; до 4 прицелов."); }
-      // Книга Аэльдари: Ответвления (стр. 111) — у Друкхари стрелковое Arts.Q даёт Над. +4 и +2 Dmg (без +1 Pen).
-      if (q === "artisan") { auto.reliabilityMod = +4; auto.damageMod = +2; auto.opticSlots = 5; R("Ремесленное (Arts.Q): Надёжность +4, +2 к урону; до 5 прицелов."); }
+      // Книга Аэльдари: Ответвления — стрелковое Arts.Q Друкхари: Над. +4, +2 Dmg, +1 Pen.
+      if (q === "artisan") { auto.reliabilityMod = +4; auto.damageMod = +2; auto.penMod = +1; auto.opticSlots = 5; R("Ремесленное (Arts.Q): Надёжность +4, +2 к урону, +1 Pen; до 5 прицелов."); }
       break;
 
     case "meleeWeapon":

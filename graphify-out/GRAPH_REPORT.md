@@ -1,23 +1,23 @@
 # Graph Report - warhammer-dbc  (2026-12-20)
 
 ## Corpus Check
-- 1105 files · ~3,183,194 words
+- 1105 files · ~3,217,120 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 448 file(s) not represented in the graph (top: .hbs 159, .glb 127, .woff2 62)
 
 ## Summary
-- 11129 nodes · 40284 edges · 253 communities (242 shown, 11 thin omitted)
+- 11146 nodes · 40317 edges · 253 communities (244 shown, 9 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 438 edges (avg confidence: 0.86)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `8a8745f5`
+- Built from commit: `866c9b00`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - ship-hud.mjs
-- veilIcon
+- helpers/noosphere-hacking.mjs
 - elite-become.mjs
 - protectorate.mjs
 - cogitator-gen.mjs
@@ -26,18 +26,18 @@
 - infamy-points.mjs
 - widget.mjs
 - aeldari-weapons.mjs
-- craft.mjs
-- inspector.mjs
+- craft-workshop.mjs
+- system-render.mjs
 - relations/sanitize.mjs
 - creation/gear-grant.mjs
 - propagation.mjs
 - constants/items.mjs
-- VeilMystic
+- constants/characteristics.mjs
 - chargen/constants.mjs
 - veil/tarot.mjs
 - ship-components.mjs
 - apothecarion.mjs
-- archive-index.mjs
+- sector-drawer.mjs
 - nightlords-library.mjs
 - bestiary-forge.mjs
 - constants/scene-nexus.mjs
@@ -52,9 +52,9 @@
 - elite-consoles.mjs
 - quality.mjs
 - bestiary-library.mjs
-- ship/runtime.mjs
+- abilities.mjs
 - tab.mjs
-- automation/init.mjs
+- executors.mjs
 - psychic-powers-library.mjs
 - view-catalog.mjs
 - organize.mjs
@@ -74,27 +74,27 @@
 - isAeldariBranch
 - battle-hq.mjs
 - ship-tokens.mjs
-- bestiary/app.mjs
-- constants/characteristics.mjs
+- picker-abilities.mjs
+- advancement.mjs
 - canEditActor
-- picker-gear.mjs
+- elite-view.mjs
 - aeldari-chargen.mjs
 - WarhammerCharacterSheet
 - system-editor.mjs
 - mechanicum-arsenal.mjs
-- rules-math.mjs
+- refuse
 - primitives.mjs
 - registerGmRequestHandler
 - state-storage.mjs
 - trade/store.mjs
-- view-data.mjs
+- apply-character.mjs
 - wallet-ui.mjs
 - character/shared.mjs
 - ui.mjs
 - quality.mjs
 - implant-mechanics.mjs
 - elite-archetypes.mjs
-- bestiary-expanded-xenos.mjs
+- apply-actor-state.mjs
 - webway-webgl.mjs
 - gm-screen.mjs
 - steps
@@ -110,16 +110,16 @@
 - apps/environment.mjs
 - core/utils.mjs
 - buildAutomationApi
-- preset-silence-reach.mjs
-- loyalists/boot.mjs
+- inspector.mjs
+- helpers/skills.mjs
 - combat/command.mjs
 - veil-overlay.mjs
-- toad-rules.mjs
+- soundboard.mjs
 - veil/rituals.mjs
 - actor.mjs
 - claw-lord.mjs
 - tech-effects-compiler.mjs
-- fate-menu.mjs
+- name-gen.mjs
 - settings/app.mjs
 - WarhammerStarSystemSheet
 - CharGenGearDossierMixin
@@ -128,23 +128,23 @@
 - hit-scan/index.mjs
 - twilight-hook-npcs.mjs
 - tech-constructor-context.mjs
-- bio-vm.mjs
-- craft-workshop.mjs
-- world-sync/catalog.mjs
+- elite.mjs
+- webway-inspector.mjs
+- constants/mutations.mjs
 - bestiary-builders.mjs
 - gi.mjs
 - evalTest
 - console.mjs
-- ship-cargo-catalog.mjs
+- step-aptitudes.mjs
 - webway-diorama-webgl.mjs
-- two-weapon/dialog.mjs
+- view-data.mjs
 - WarhammerVehicleSheet
 - hud-icons.mjs
 - smooth-thumbs.mjs
 - socket-auth.mjs
-- lifecycle.mjs
+- combat-enhancements.mjs
 - graph-actions.mjs
-- CraftWorkshop
+- openItemPicker
 - ship/context.mjs
 - listeners/powers.mjs
 - themes.mjs
@@ -154,39 +154,39 @@
 - action-wheel/controller.mjs
 - item-manual-fields.mjs
 - languages-ui.mjs
-- guide.mjs
+- boot/init.mjs
 - aeldari-armor.mjs
 - snapshots.mjs
 - applyChatMode
 - tracker.mjs
 - auto-combat.mjs
-- hacking-extended.mjs
+- trade-market-editor.mjs
 - sector-fleet.mjs
 - webway-inspector.mjs
 - trade-exchange.mjs
 - constants/relations.mjs
-- RelationsGraphApp
-- queries.mjs
+- loyalists.mjs
+- graph-model.mjs
 - hacking-engines.mjs
-- esc
-- gm-screen.mjs
+- helpers/utils.mjs
+- encounter-director.mjs
 - scene-pins.mjs
 - refuse
 - select-skin.mjs
 - relations/mutations.mjs
-- tab-render.mjs
+- downtime-40k.mjs
 - protectorate/controller.mjs
 - webway-dialogs.mjs
-- power-armour.mjs
+- deathcult/boot.mjs
 - bioscan.mjs
 - glb-mesh-gl.mjs
-- command/store.mjs
+- sendGmRequest
 - events-combo.mjs
 - ensureStyle
 - psy-rules.mjs
 - template-loader.mjs
 - actorItemsArray
-- defile.mjs
+- renderers-ritual.mjs
 - audio.mjs
 - audio.mjs
 - step-faith.mjs
@@ -211,20 +211,20 @@
 - armor-mods.mjs
 - CharGenCharsMixin
 - cogitator/model.mjs
-- handouts-spotlight.mjs
-- dialogs-dynasty.mjs
+- util.mjs
+- warhammer-dbc.mjs
 - veil/app.mjs
 - История изменений — Warhammer DBC
 - tech-preview.mjs
 - core.mjs
 - sector/boot.mjs
 - hacking/app.mjs
-- dialogs-lore.mjs
+- bestiary-tyranids.mjs
 - HololithCamera
 - manager.mjs
 - clocks-timers.mjs
 - chase-stealth-40k.mjs
-- system-3d.mjs
+- system3d/shaders.mjs
 - cogitator-audio.mjs
 - sanitizePsyFormulaOrNum
 - drawings.mjs
@@ -233,33 +233,33 @@
 - header-chrome.mjs
 - cast.mjs
 - bestiary-nurgle.mjs
-- attack-dialog-view.mjs
+- vehicle/runtime.mjs
 - item-icons.mjs
 - loyalist-engines/index.mjs
-- bioscan-mechadendrites.mjs
+- CharGenApp
 - scroll-keeper.mjs
 - render-sections.mjs
-- sectors-char.mjs
+- token-variants.mjs
 - DioramaCamera
 - toad-rules.mjs
-- character/fatigue.mjs
-- weapon-grips.mjs
+- sigillite-talents-fix.mjs
+- bestiary-expanded-galaxy.mjs
 - webway-canvas.mjs
 - settings/boot.mjs
-- vitals.mjs
+- talent-hooks.mjs
 - statuses.mjs
 - context-origin-factions.mjs
 - WarhammerItemSheet
 - MeshBuilder
-- turn-effects.mjs
+- daemon-actions.mjs
 - gi
 - drukhari-gear.mjs
-- listeners/relations.mjs
+- actor-sheet.mjs
 - directory-icons.mjs
 - WarhammerChangelogApp
-- ._executeHordeAttack
+- talent-trait-index.mjs
 - defaults.mjs
-- command-console.mjs
+- listeners/active-buffs.mjs
 - item/runtime.mjs
 - intoxication.mjs
 - Правила проекта Warhammer DBC (Кампания «Дети теней и Страшных Бед»)
@@ -274,7 +274,7 @@
 2. `applyChatMode()` - 224 edges
 3. `chatMode()` - 215 edges
 4. `evalTest()` - 147 edges
-5. `WhDialog` - 141 edges
+5. `WhDialog` - 140 edges
 6. `wirePanelEvents()` - 115 edges
 7. `testOpts()` - 114 edges
 8. `ensureStyle()` - 90 edges
@@ -284,35 +284,35 @@
 ## Surprising Connections (you probably didn't know these)
 - `🛠️ Исправления` --references--> `sanitizeRelationLink()`  [INFERRED]
   CHANGELOG.md → module/apps/relations/sanitize.mjs
-- `7. Компендиумы (`packs/`, 25 шт.) и автообновление мира` --references--> `syncActorFromLibraries()`  [INFERRED]
-  SYSTEM_MAP.md → module/seed/world-sync/runner.mjs
-- `7. Компендиумы (`packs/`, 25 шт.) и автообновление мира` --references--> `syncWorldActors()`  [INFERRED]
-  SYSTEM_MAP.md → module/seed/world-sync/runner.mjs
 - `1. Быстрый поиск: «Хочу изменить X → открывай файл Y»` --references--> `evalTest()`  [INFERRED]
   SYSTEM_MAP.md → module/helpers/test.mjs
 - `3. Модульные шаблоны (`.hbs`) и стили (`.css`)` --references--> `ensureShipTemplates()`  [INFERRED]
   ARCHITECTURE.md → module/helpers/template-loader.mjs
+- `3. Модульные шаблоны (`.hbs`) и стили (`.css`)` --references--> `ensureVehicleTemplates()`  [INFERRED]
+  ARCHITECTURE.md → module/helpers/template-loader.mjs
+- `Шаблоны (`templates/` — 118 файлов, 0 файлов ≥ 300 строк)` --references--> `ensureVehicleTemplates()`  [INFERRED]
+  SYSTEM_MAP.md → module/helpers/template-loader.mjs
 
 ## Import Cycles
 - None detected.
 
-## Communities (253 total, 11 thin omitted)
+## Communities (253 total, 9 thin omitted)
 
 ### Community 0 - "ship-hud.mjs"
-Cohesion: 0.17
-Nodes (34): shipSectors(), hubResourcePill(), ARC_ABBR, barColor(), barState(), isDown(), KIND_ICON, pct() (+26 more)
+Cohesion: 0.11
+Nodes (51): showRange(), charSectors(), faithSector(), nightSector(), batchToggleCombat(), batchToggleHidden(), batchToggleTarget(), closeAfter() (+43 more)
 
-### Community 1 - "veilIcon"
-Cohesion: 0.47
-Nodes (3): VEIL_ICONS, veilIcon(), registerHandlebarsHelpers()
+### Community 1 - "helpers/noosphere-hacking.mjs"
+Cohesion: 0.12
+Nodes (42): buildMethodOptionsHtml(), buildTargetItemsHtml(), openCyberHackConsole(), COG_OCCULTARIS_DOS, CYBER_ITEM_TYPE_SET, CYBER_ITEM_TYPES, ELECTOO_QUALITY_MOD, ELECTOO_SOURCE_MAP (+34 more)
 
 ### Community 2 - "elite-become.mjs"
-Cohesion: 0.03
-Nodes (114): CharGenApp, openCharGen(), applyOnAdd(), onAddFx(), archetypeArt(), archetypeArtKey(), artFrame(), artUrl() (+106 more)
+Cohesion: 0.09
+Nodes (47): inferMechanicalTraitEffects(), _TRAIT_STAT_MAP, actorEliteEntries(), calcEliteXpCost(), chosenEliteSlotLimit(), countEscalatingElites(), ELITE_RACE_MAP, eliteMultiplier() (+39 more)
 
 ### Community 3 - "protectorate.mjs"
-Cohesion: 0.07
-Nodes (69): computeShipRepairCost(), computeShipResupplyCost(), resolveCycleTransition(), fmtCost(), computeProtectorateSnapshot(), defaultTierForBody(), canManageProtectorate(), collectEdictModifiers() (+61 more)
+Cohesion: 0.06
+Nodes (74): fmtCost(), openDiplomacyDialog(), computeProtectorateSnapshot(), defaultTierForBody(), canManageProtectorate(), collectEdictModifiers(), CORE_ECON_KEYS, CRIT_DEFICIT_KEYS (+66 more)
 
 ### Community 4 - "cogitator-gen.mjs"
 Cohesion: 0.11
@@ -320,55 +320,55 @@ Nodes (24): CogCast, ALERTS, banner(), center(), COG_PRESETS, COG_SECURITY, DISE
 
 ### Community 5 - "constants/star-system.mjs"
 Cohesion: 0.04
-Nodes (117): baseWord(), BLOCKLIST, cap(), CH, chance(), d(), designation(), EPITHET (+109 more)
+Nodes (94): genUnique(), addPopulation(), ALLEG_ENUM, ALLEG_KEY, ALLEG_TO_KEY, ANOM_CAT, ANOM_PUBLIC, ANOM_THREAT (+86 more)
 
 ### Community 6 - "editor-panel-wire.mjs"
 Cohesion: 0.04
-Nodes (225): fitViewRect(), focusSystemOnMap(), initSectorDrawer(), refreshSectorDrawer(), toggleSectorDrawer(), findSnapSystem(), parseTranslate(), wireCanvasPointers() (+217 more)
+Nodes (197): initSectorDrawer(), findSnapSystem(), parseTranslate(), wireCanvasPointers(), confirmDeleteContour(), confirmDeleteSector(), confirmResizeClipped(), promptMapLabel() (+189 more)
 
 ### Community 7 - "infamy-points.mjs"
 Cohesion: 0.08
-Nodes (34): abilityFor(), abilityPointCost(), burnStandardFate(), CEMETERY_FEAR_ABILITY, changeInfamy(), DEAD_MIGHT_ABILITIES, deadMightContext(), infamyContext() (+26 more)
+Nodes (31): abilityFor(), abilityPointCost(), burnStandardFate(), CEMETERY_FEAR_ABILITY, changeInfamy(), DEAD_MIGHT_ABILITIES, deadMightContext(), infamyContext() (+23 more)
 
 ### Community 8 - "widget.mjs"
-Cohesion: 0.17
-Nodes (28): myActor(), nlData(), sceneState(), terrorOf(), terrorTier(), card(), cultureOf(), fearHudHtml() (+20 more)
+Cohesion: 0.10
+Nodes (37): md(), myActor(), nlData(), sceneState(), terrorOf(), terrorTier(), bookMd(), NightGuide (+29 more)
 
 ### Community 9 - "aeldari-weapons.mjs"
 Cohesion: 0.03
-Nodes (92): _AELDARI_WEAPONS, AELDARI_WEAPONS, AST_ACAN, AST_BOLT, AST_EXO, AST_FLM, AST_GRAV, AST_LAS (+84 more)
+Nodes (94): _AELDARI_WEAPONS, AELDARI_WEAPONS, AST_ACAN, AST_BOLT, AST_EXO, AST_FLM, AST_GRAV, AST_LAS (+86 more)
 
-### Community 10 - "craft.mjs"
-Cohesion: 0.09
-Nodes (27): resolveBioSkillBase(), CAT_GROUPS, MODE_META, resolveCraftProject(), bankFor(), buildAvailableSkills(), computeCombined(), CRAFT_CATEGORIES (+19 more)
+### Community 10 - "craft-workshop.mjs"
+Cohesion: 0.04
+Nodes (75): BIO_QLBL, BIO_SKILL_REQ, buildBioCatalog(), buildBioVM(), resolveBioSkillBase(), buildProjectVM(), CAT_GROUPS, crafterChoices() (+67 more)
 
-### Community 11 - "inspector.mjs"
-Cohesion: 0.05
-Nodes (123): CLEARANCE_BY_THEME, renderChronicleTab(), renderClearanceBar(), renderConstellationTab(), renderErasEditorSection(), renderLoreProse(), renderMetaGrid(), renderNodeEraStatusPicker() (+115 more)
+### Community 11 - "system-render.mjs"
+Cohesion: 0.03
+Nodes (147): buildAxialModelMatrix(), buildModelMatrix(), isPlanetarySectorModel(), resolveBodySectorModelId(), buildBeltBuffer(), _deleteGLObjects(), disposeSystem3DGL(), initSystem3DGL() (+139 more)
 
 ### Community 12 - "relations/sanitize.mjs"
-Cohesion: 0.11
-Nodes (33): _clampCoord(), _clampTrust(), DEFAULT_ACTOR_IMG, _genId(), _isCustomImg(), PROTO_KEYS, resolveActorPortrait(), _safeId() (+25 more)
+Cohesion: 0.19
+Nodes (22): _clampCoord(), _clampTrust(), DEFAULT_ACTOR_IMG, _genId(), _isCustomImg(), PROTO_KEYS, resolveActorPortrait(), _safeId() (+14 more)
 
 ### Community 13 - "creation/gear-grant.mjs"
-Cohesion: 0.05
-Nodes (66): _canEdit(), GearModExchangeApp, openGearModExchange(), PACK_META, _winId(), STATIC_TWIN_BY_NAME, _twinDeleting, _twinLookup() (+58 more)
+Cohesion: 0.06
+Nodes (63): _canEdit(), GearModExchangeApp, openGearModExchange(), PACK_META, _winId(), findTopLevelSlash(), GEAR_NAME_ALIASES, gearNameRu() (+55 more)
 
 ### Community 14 - "propagation.mjs"
 Cohesion: 0.06
-Nodes (93): resolveFrenzyState(), addToIndexMap(), buildActorAbilityIndex(), detectBattleRage(), detectMentalFortitude(), isArmorModActive(), isGearActive(), normalizeItemSlugs() (+85 more)
+Nodes (102): extractUnnaturalFromItems(), actorApplicableEffects(), isImplantInstalled(), addToIndexMap(), buildActorAbilityIndex(), detectBattleRage(), detectMentalFortitude(), isArmorModActive() (+94 more)
 
 ### Community 15 - "constants/items.mjs"
-Cohesion: 0.06
-Nodes (41): BLOOM_STRAINS, DISEASE_GODS, DISEASE_SEVERITY, DISEASE_TYPES, CORE_DISEASE_LIBRARY, DISEASE_LIBRARY, activeFieldMode(), ARMOR_FIELD_SUITS (+33 more)
+Cohesion: 0.07
+Nodes (39): BLOOM_STRAINS, DISEASE_GODS, DISEASE_SEVERITY, DISEASE_TYPES, CORE_DISEASE_LIBRARY, DISEASE_LIBRARY, activeFieldMode(), ARMOR_FIELD_SUITS (+31 more)
 
-### Community 16 - "VeilMystic"
+### Community 16 - "constants/characteristics.mjs"
 Cohesion: 0.09
-Nodes (5): VeilMystic, tarotRandomAll(), tarotRollSlot(), tarotUsedN(), occNavMod()
+Nodes (29): skillIdLabel(), APT_STEMS, SKILL_RANKS, buildGroupSkillSelectModel(), getGroupSkillSpecMeta(), GROUP_BY_NAME, GROUP_SKILL_CATALOG, GROUP_SKILLS_DEF (+21 more)
 
 ### Community 17 - "chargen/constants.mjs"
-Cohesion: 0.04
-Nodes (139): AELDARI_WT_PRIORITY, ALL_DRUKHARI_FACTIONS, autoFillChoiceSpecs(), cleanPickMap(), computeAeldariBundleForState(), computeStepBlocker(), computeStepSummary(), EMPTY_HOMEWORLD_STATE() (+131 more)
+Cohesion: 0.05
+Nodes (91): ALIGN_ART, ALIGNS, APT_MAX, ARCH_ART, archByRace(), archetypesFor(), archGroupOf(), BRANCH_RESTRICTED_FOLDERS (+83 more)
 
 ### Community 18 - "veil/tarot.mjs"
 Cohesion: 0.09
@@ -376,19 +376,19 @@ Nodes (39): buildTarotData(), postTarotReading(), renderChatOracleHtml(), tarotH
 
 ### Community 19 - "ship-components.mjs"
 Cohesion: 0.04
-Nodes (54): ARMAMNT, AUGUR, BRIDGE, C(), CARGO, CREW, DAMAGE, DEFENSE (+46 more)
+Nodes (56): shipProps(), ARMAMNT, AUGUR, BRIDGE, C(), CARGO, CREW, DAMAGE (+48 more)
 
 ### Community 20 - "apothecarion.mjs"
-Cohesion: 0.07
-Nodes (121): CHAPTER, GENE_ORGAN_BY_ID, GENE_SEED_ORGANS, LEGION, PRIMARIS_GENE_ORGANS, resolveGeneMuts(), getChapterGeneSeedMin(), getLegionMin() (+113 more)
+Cohesion: 0.08
+Nodes (118): CHAPTER, GENE_ORGAN_BY_ID, GENE_SEED_ORGANS, LEGION, PRIMARIS_GENE_ORGANS, resolveGeneMuts(), getChapterGeneSeedMin(), getLegionMin() (+110 more)
 
-### Community 21 - "archive-index.mjs"
-Cohesion: 0.40
-Nodes (9): collectLocalObjectEntries(), LOCAL_OBJECT_CATS, localCategoryForBodyType(), localGlyphForBodyType(), miniRoleSvg(), renderArchiveIndex(), renderLocalRow(), renderSystemLocalArchive() (+1 more)
+### Community 21 - "sector-drawer.mjs"
+Cohesion: 0.08
+Nodes (49): collectLocalObjectEntries(), LOCAL_OBJECT_CATS, localCategoryForBodyType(), localGlyphForBodyType(), miniRoleSvg(), renderArchiveIndex(), renderLocalRow(), renderSystemLocalArchive() (+41 more)
 
 ### Community 22 - "nightlords-library.mjs"
 Cohesion: 0.05
-Nodes (59): NL, NL_ELITES, NL_ELITES_RAW, ACT, ARMOR_MODS, ASTARTES_BASE, dmg(), DTYPE (+51 more)
+Nodes (57): NL, NL_ELITES, NL_ELITES_RAW, ACT, ARMOR_MODS, ASTARTES_BASE, dmg(), DTYPE (+49 more)
 
 ### Community 23 - "bestiary-forge.mjs"
 Cohesion: 0.05
@@ -396,119 +396,119 @@ Nodes (82): ability(), AELDARI_ROLES, aeldariEntries(), armor(), ASTARTES_CORE, 
 
 ### Community 24 - "constants/scene-nexus.mjs"
 Cohesion: 0.08
-Nodes (54): _defaultWindowSize(), _dialogV2(), openSceneNexus(), refreshSceneNexus(), SceneNexus, buildNexusContext(), buildNightSummary(), buildTokenTipContent() (+46 more)
+Nodes (56): _defaultWindowSize(), _dialogV2(), openSceneNexus(), refreshSceneNexus(), SceneNexus, buildNexusContext(), buildNightSummary(), buildTokenTipContent() (+48 more)
 
 ### Community 25 - "sector-bodies-gl.mjs"
-Cohesion: 0.03
-Nodes (78): hashStr(), buildShipModelMatrix(), cleanHex(), hexToRgb01(), routeCurve(), buildPaletteSig(), HololithWebGL, ZONE_KIND_ID (+70 more)
+Cohesion: 0.04
+Nodes (77): atlasSize(), hashStr(), buildShipModelMatrix(), clampNum(), cleanHex(), DEFAULT_VISUAL, detectActiveThemePreset(), hexToRgb01() (+69 more)
 
 ### Community 26 - "vehicle/context.mjs"
-Cohesion: 0.05
-Nodes (70): barColor(), clip(), pct(), ROLE_ICON, VEH_TPL, vehicleHudData(), applyDamageToVehicle(), sgn() (+62 more)
+Cohesion: 0.06
+Nodes (60): barColor(), clip(), pct(), ROLE_ICON, VEH_TPL, vehicleHudData(), ARMOUR_SIDES, CHASSIS_MANOEUVRE_BONUS (+52 more)
 
 ### Community 27 - "power-armour-history.mjs"
-Cohesion: 0.13
-Nodes (41): AELDARI_PATH_AUTO, _CHAOS_ALIGNS, computePathPassives(), PATH_GRADE_ORDER, powerArmourCohesionMod(), actorMatchesChaosGod(), ARMOUR_HISTORY_ALL, ARMOUR_HISTORY_BY_ID (+33 more)
+Cohesion: 0.08
+Nodes (61): DEFAULT_TALENT_MOD, isPowerArmourFearless(), powerArmourAttackCtxProvider(), powerArmourFearMods(), powerArmourRollFxProvider(), powerArmourTestModProvider(), pushProviderOnce(), registerPowerArmourProviders() (+53 more)
 
 ### Community 28 - "imperial-arsenal.mjs"
-Cohesion: 0.07
-Nodes (27): AELDARI_FULL_GEAR, EG(), fx(), FX0, DEATH_CULT_GEAR, fx(), FX0, G() (+19 more)
+Cohesion: 0.04
+Nodes (38): AELDARI_FULL_GEAR, DC_WEP_MELEE, DC_WEP_THROWN, dcWep(), DEATH_CULT_ARCHETYPE, DEATH_CULT_BESTIARY, DEATH_CULT_BOOK_KEY, DEATH_CULT_CAMPAIGN_TABLES (+30 more)
 
 ### Community 29 - "aeldari-path-engine.mjs"
-Cohesion: 0.04
-Nodes (66): FORBIDDEN_COR_X, LOST_CHANCE, PATH_BOOK, PATH_RULES, REOPEN_LOST_CHANCE, activeRows(), ANY_SPEC, bonusPathStepsForXp() (+58 more)
+Cohesion: 0.06
+Nodes (47): FORBIDDEN_COR_X, LOST_CHANCE, PATH_APTITUDES, PATH_BASE_APTITUDES, PATH_BOOK, PATH_GROUP_RULES, PATH_RULES, PATH_XP_COSTS (+39 more)
 
 ### Community 30 - "campaign/state.mjs"
-Cohesion: 0.10
-Nodes (59): renderNonProtectorateCampaign(), memberMetricPill(), renderHierarchyScheme(), renderInspector(), renderRadialWheel(), renderRetinuePanel(), renderSuperiorBanner(), renderCampaignFleetTab() (+51 more)
+Cohesion: 0.11
+Nodes (52): renderNonProtectorateCampaign(), memberMetricPill(), renderHierarchyScheme(), renderInspector(), renderRadialWheel(), renderRetinuePanel(), renderSuperiorBanner(), renderCampaignFleetTab() (+44 more)
 
 ### Community 31 - "buildAutomationApi"
-Cohesion: 0.15
-Nodes (37): actorHasBattleRage(), calcDetailedReactions(), ELDAR_EXTRA_REACT_RACES, isFrenziedActor(), isReactionBlockedByCondition(), readExtraReactionBonuses(), BALANCE_PARRY_MOD, chooseAccurateBestDefense() (+29 more)
+Cohesion: 0.16
+Nodes (34): actorHasBattleRage(), calcDetailedReactions(), ELDAR_EXTRA_REACT_RACES, isFrenziedActor(), isReactionBlockedByCondition(), readExtraReactionBonuses(), BALANCE_PARRY_MOD, computeAccurateDefenseScores() (+26 more)
 
 ### Community 32 - "rules-math.mjs"
-Cohesion: 0.11
-Nodes (63): canRunMacroForActor(), denyMacroPermission(), executeCustomAction(), executeDrugMacro(), executeItemMacro(), executePowerMacro(), executeSkillMacro(), executeWeaponMacro() (+55 more)
+Cohesion: 0.10
+Nodes (75): executeSkillMacro(), correlateDamageMessageToSnapshot(), detectCardKind(), isFailedRollCard(), parseThresholdFromCardText(), computeCounterAttackThreshold(), hasCounterAttack(), isCounterAttackAvailable() (+67 more)
 
 ### Community 33 - "elite-consoles.mjs"
 Cohesion: 0.14
-Nodes (39): applyNightOp(), _applyNightOpImpl(), hasTalent(), nightOp(), resValue(), setRes(), ALT, atAction() (+31 more)
+Nodes (39): nightOp(), resValue(), setRes(), actorConsoles(), ALT, atAction(), atramentar(), bonus() (+31 more)
 
 ### Community 34 - "quality.mjs"
-Cohesion: 0.09
-Nodes (47): qualityMeleeMod(), qualityParryMod(), buildItemSkinGroups(), buildQualityChatBlock(), _capFirst(), capUpgradeQuality(), collectFolderPath(), computeQualityPreview() (+39 more)
+Cohesion: 0.05
+Nodes (85): qualityMeleeMod(), qualityParryMod(), buildItemSkinGroups(), ITEM_SKIN_AUTO, ITEM_SKIN_FLAG, ITEM_SKIN_SCOPE, ITEM_SKIN_SYSTEM, ITEM_SKINS_MAP (+77 more)
 
 ### Community 35 - "bestiary-library.mjs"
 Cohesion: 0.04
 Nodes (30): AELDARI_BEASTS_RAW, A, armr(), ASTARTES_TRAITS, BEAST_CHAR, BEAST_FOLDER, BEAST_PROP, beastProps() (+22 more)
 
-### Community 36 - "ship/runtime.mjs"
-Cohesion: 0.07
-Nodes (42): getShipCrit(), getTorpedoNav(), getTorpedoWarhead(), NODE_STATES, NPC_SHIP_CRITS, NPC_SHIP_ORDERS, RAM_DAMAGE, SHIP_CRIT_TABLE (+34 more)
+### Community 36 - "abilities.mjs"
+Cohesion: 0.08
+Nodes (20): IMPERIAL_FAITH_TRADITIONS, LOYAL_VIRTUES, TRUE_FAITH_BOOK_NOTES, buildChapterOptions(), buildCultureLegionOptions(), buildLegionOptions(), CULT, getChapter() (+12 more)
 
 ### Community 37 - "tab.mjs"
-Cohesion: 0.24
-Nodes (27): nightCard(), originByRoll(), originsFor(), originTraitData(), nlFlags(), nlPath(), setNl(), trophyStats() (+19 more)
+Cohesion: 0.14
+Nodes (51): nightCard(), nlOrigin(), originByRoll(), originTraitData(), hasTalent(), isCloaked(), nlBlood(), nlCulture() (+43 more)
 
-### Community 38 - "automation/init.mjs"
-Cohesion: 0.09
-Nodes (37): addSceneControlTools(), createAndAssignHotbarMacro(), _openEliteHub(), registerHotbarMacros(), registerSceneControlButtons(), buildHotbarMacroSpec(), buildWrappedApiCall(), CUSTOM_ACTION_SPECS (+29 more)
+### Community 38 - "executors.mjs"
+Cohesion: 0.20
+Nodes (24): canRunMacroForActor(), denyMacroPermission(), executeCustomAction(), executeDrugMacro(), executeItemMacro(), executePowerMacro(), executeWeaponMacro(), findItemOnActor() (+16 more)
 
 ### Community 39 - "psychic-powers-library.mjs"
 Cohesion: 0.07
 Nodes (37): AELDARI_PSY_RAW, CURATED_PSY_OVERRIDES, PSY_CURATED_OVERRIDES, addCharBonus(), addCondition(), addTestMod(), addUniqueTag(), CHAR_TOKEN_MAP (+29 more)
 
 ### Community 40 - "view-catalog.mjs"
-Cohesion: 0.11
-Nodes (42): estimateRecordSoak(), baseFiltered(), browse(), byId(), catalog(), CHARS, filteredCatalog(), LIST_STEP (+34 more)
+Cohesion: 0.09
+Nodes (66): draw(), drawBrowse(), drawDetail(), drawList(), drawPart(), ensureFolder(), loadKit(), materialize() (+58 more)
 
 ### Community 41 - "organize.mjs"
-Cohesion: 0.11
-Nodes (27): BOOK_NAMES, BOOK_ROOTS, bookOf(), cleanEmpty(), ensurePackFolders(), inSet(), MACHINES_PACKS, nameSets() (+19 more)
+Cohesion: 0.09
+Nodes (31): BOOK_KEY_ALIASES, BOOK_ORDER, BOOK_NAMES, BOOK_ROOTS, bookOf(), cleanEmpty(), ensurePackFolders(), inSet() (+23 more)
 
 ### Community 42 - "bestiary-engine.mjs"
-Cohesion: 0.14
-Nodes (24): buildBestiaryItems(), clone(), createBestiaryActor(), _docIndex, expandTokens(), FALLBACK, indexDocs(), norm() (+16 more)
+Cohesion: 0.12
+Nodes (29): generate(), buildBestiaryItems(), clone(), createBestiaryActor(), _docIndex, expandTokens(), FALLBACK, generateBestiary() (+21 more)
 
 ### Community 43 - "legacy-sheet.mjs"
-Cohesion: 0.14
-Nodes (25): ensureActorTabTemplate(), ensureCharacterCoreTemplates(), ensureItemPartTemplate(), binaryCant(), decorateCogFrame(), LITANIES, LITANIES_AELDARI, LITANIES_CHAOS (+17 more)
+Cohesion: 0.13
+Nodes (29): formatManualFieldLabels(), ensureActorTabTemplate(), ensureCharacterCoreTemplates(), ensureItemPartTemplate(), ensureShipTemplates(), ensureTemplates(), binaryCant(), decorateCogFrame() (+21 more)
 
 ### Community 44 - "NativeDomList"
 Cohesion: 0.06
 Nodes (12): _closestEl(), _collectNodes(), _eventProxy(), _getRecords(), _kebabToCamel(), _listenerStore, _matchesSelector(), NativeDomList (+4 more)
 
 ### Community 45 - "plan.mjs"
-Cohesion: 0.14
-Nodes (42): isManagedImg(), getManualFieldSet(), ACTOR_SYNC_KEYS, CHAR_MAP, COMPONENT_WEAPON_DEF_KEYS, DRUG_ADDICTION_DEF_KEYS, EFFECTS_OWNER_TYPES, ELITE_RENAMES (+34 more)
+Cohesion: 0.10
+Nodes (52): isManagedImg(), NAVIGATOR_POWER_LIBRARY, getManualFieldSet(), buildCanonicalCatalog(), clearCanonicalCatalogCache(), loadCanonicalCatalog(), normalizeShieldEntry(), withResolvedSlug() (+44 more)
 
 ### Community 46 - "common.mjs"
-Cohesion: 0.12
-Nodes (64): BOOKS, normalizeBookKey(), NAVIGATOR_POWER_LIBRARY, registerActorSeeders(), ARSENAL_WATCH_FILES, registerArsenalSeeder(), seedShipComponentsPack(), ICON_PACKS (+56 more)
+Cohesion: 0.11
+Nodes (68): BOOKS, normalizeBookKey(), inferMechSlug(), MECH_SLUGS, toTalentSlug(), _AELDARI_GEAR_OVERRIDES, DEF_FX, _VEHICLE_EQUIPMENT (+60 more)
 
 ### Community 47 - "models.mjs"
-Cohesion: 0.05
-Nodes (28): ACTOR_MODELS, anyField(), ASPIR_LEGACY, _clone(), _FallbackArrayField, _FallbackDataField, _FallbackSchemaField, _FallbackTypeDataModel (+20 more)
+Cohesion: 0.06
+Nodes (27): ACTOR_MODELS, anyField(), ASPIR_LEGACY, _clone(), _FallbackArrayField, _FallbackDataField, _FallbackSchemaField, _FallbackTypeDataModel (+19 more)
 
 ### Community 48 - "sfx.mjs"
 Cohesion: 0.12
 Nodes (29): computeRms(), createDeterministicIrData(), createDeterministicNoiseData(), getDeterministicNoiseOffset(), MIN_ATTACK_SEC, MIN_BURST_DUR_SEC, mulberry32(), normalizeRms() (+21 more)
 
 ### Community 49 - "apply-catalog.mjs"
-Cohesion: 0.05
-Nodes (46): AEL_AMMO_EXT, AEL_AMODS_EXT, AEL_GEAR_EXT, AEL_WMODS_EXT, A(), _AMMO_LIBRARY, AMMO_LIBRARY, _normCondMod() (+38 more)
+Cohesion: 0.04
+Nodes (53): AEL_AMMO_EXT, AEL_AMODS_EXT, AEL_GEAR_EXT, AEL_WMODS_EXT, A(), _AMMO_LIBRARY, AMMO_LIBRARY, _normCondMod() (+45 more)
 
 ### Community 50 - "ship-forge.mjs"
 Cohesion: 0.10
-Nodes (34): ARC, ARC_LABEL, CAT_ORDER, CONDITIONS, ESSENTIAL, FACTION_CARGO_EXTRA, FACTIONS, fits() (+26 more)
+Nodes (35): ARC, ARC_LABEL, CAT_ORDER, CONDITIONS, ESSENTIAL, FACTION_CARGO_EXTRA, FACTIONS, fits() (+27 more)
 
 ### Community 51 - "necro-hack.mjs"
 Cohesion: 0.24
 Nodes (30): card(), ch(), deltaLivingMetal(), DialogV2(), dropHacking(), finishBrokenProtocol(), guard(), hackSection() (+22 more)
 
 ### Community 52 - "abilities.mjs"
-Cohesion: 0.07
-Nodes (45): handleBuildClick(), CharGenAspirationsMixin, EMPTY_ASP_FX, EMPTY_DIV_FX, EMPTY_SLOT(), fmtDelta(), TABLE_ICON, ASPIRATION_TABLES (+37 more)
+Cohesion: 0.13
+Nodes (19): CharGenAspirationsMixin, EMPTY_ASP_FX, EMPTY_DIV_FX, EMPTY_SLOT(), fmtDelta(), TABLE_ICON, ASPIRATION_TABLES, aspirationById() (+11 more)
 
 ### Community 53 - "mechanicum-arsenal.mjs"
 Cohesion: 0.06
@@ -516,11 +516,11 @@ Nodes (30): F_AMMO, F_ARMOR, F_GEAR, F_IMPL_W, F_MELEE, F_RANGED, F_THROWN, fx()
 
 ### Community 54 - "daemon-sheet.mjs"
 Cohesion: 0.04
-Nodes (67): computeWarpInstabilityResult(), allegianceMeta(), ASSET(), DEMON_ALLEGIANCES, DEMON_ALLEGIANCES_MAP, DEMON_FORMS, DEMON_FORMS_MAP, DEMON_GC2 (+59 more)
+Nodes (66): allegianceMeta(), ASSET(), DEMON_ALLEGIANCES, DEMON_ALLEGIANCES_MAP, DEMON_FORMS, DEMON_FORMS_MAP, DEMON_GC2, DEMON_HUE (+58 more)
 
 ### Community 55 - "isAeldariBranch"
-Cohesion: 0.07
-Nodes (18): CharGenStateDraftMixin, fastLearnerPctFromTraits(), parseFastLearnerTraitPct(), actorHomeworldKey(), BASE_STATS, HOMEWORLD_BY_KEY, homeworldByKey(), resolveHomeworldEffects() (+10 more)
+Cohesion: 0.13
+Nodes (3): CharGenStateDraftMixin, resolveHomeworldEffects(), archAllowed()
 
 ### Community 56 - "battle-hq.mjs"
 Cohesion: 0.13
@@ -530,69 +530,69 @@ Nodes (23): BattleHQ, loadRosterForMutation(), loadRosterState(), openBattleHQ()
 Cohesion: 0.11
 Nodes (23): SHIP_HULL_CATEGORIES, CHAOS_HULLS, HULL_MODEL, MODEL_FALLBACK, SHIP_MODELS, CATEGORY_BASE_SIZE, CATEGORY_ICON, CATEGORY_SIZE_EXCEPTIONS (+15 more)
 
-### Community 58 - "bestiary/app.mjs"
-Cohesion: 0.19
-Nodes (29): draw(), drawBrowse(), drawDetail(), drawList(), drawPart(), ensureFolder(), generate(), loadKit() (+21 more)
+### Community 58 - "picker-abilities.mjs"
+Cohesion: 0.17
+Nodes (31): Запрещённые направления импортов (проверяются автотестом), charAffinityCat(), charCostXP(), clampIdx(), dynamicAptKind(), resolveTalentAptitudes(), specialTalentCostXP(), talentAffinityCat() (+23 more)
 
-### Community 59 - "constants/characteristics.mjs"
-Cohesion: 0.04
-Nodes (128): Запрещённые направления импортов (проверяются автотестом), APT_CHAR_ICON, APT_CHAR_KEYS, APT_PRESETS, APT_SPEC_META, CAT_BADGE, CAT_RANK, CharGenAptitudesMixin (+120 more)
+### Community 59 - "advancement.mjs"
+Cohesion: 0.06
+Nodes (50): _actorXpProgress(), AELDARI_CORE_RACES, AELDARI_PSY_DISCIPLINES, AELDARI_PSY_DISCIPLINES_LOW, ALIGN_LABEL, _branchTokens(), CAT_ORDER, CHAR_APTITUDES (+42 more)
 
 ### Community 60 - "canEditActor"
-Cohesion: 0.16
-Nodes (42): addEngineListEntry(), removeEngineListEntry(), resetEngineState(), resolveSpendTargets(), setEngineStage(), spendEngineAction(), toggleEngineFlag(), updateEngineCounter() (+34 more)
+Cohesion: 0.18
+Nodes (38): addEngineListEntry(), removeEngineListEntry(), resetEngineState(), resolveSpendTargets(), setEngineStage(), spendEngineAction(), toggleEngineFlag(), updateEngineCounter() (+30 more)
 
-### Community 61 - "picker-gear.mjs"
-Cohesion: 0.09
-Nodes (48): buildActiveContractVM(), buildContractListVM(), computeContractTotals(), CONTRACT_STATUS_META, fmtOc(), pickCargoPresetForContract(), postContractToChat(), actorAlignmentKey() (+40 more)
+### Community 61 - "elite-view.mjs"
+Cohesion: 0.10
+Nodes (37): archetypeArt(), archetypeArtKey(), artFrame(), artUrl(), clamp(), FOCUS, IMP, NL (+29 more)
 
 ### Community 62 - "aeldari-chargen.mjs"
-Cohesion: 0.11
-Nodes (29): AELDARI_BRANCHES, AELDARI_PSY_DISCIPLINES_BY_BRANCH, getExoditeWorld(), addMod(), AELDARI_MAIN_STATS, checkDrukhariOriginRestrictions(), computeAeldariOriginBundle(), extractOriginTrait() (+21 more)
+Cohesion: 0.05
+Nodes (70): AELDARI_WT_PRIORITY, ALL_DRUKHARI_FACTIONS, autoFillChoiceSpecs(), cleanPickMap(), computeAeldariBundleForState(), EMPTY_HOMEWORLD_STATE(), EMPTY_HW_FX, firstMissingChoice() (+62 more)
 
 ### Community 64 - "system-editor.mjs"
-Cohesion: 0.04
-Nodes (136): findZoneAtWorld(), hitTestSystem3D(), wireSystem3DInput(), canHostSatellite(), computeOrbitPlacement(), deleteSystemBody(), deleteSystemZone(), handleSystemCanvasClick() (+128 more)
+Cohesion: 0.06
+Nodes (78): _activeGlobes, buildPerspectiveViewProj(), compile(), getSharedPlanetGL(), _liveGlobes, PLANET_PRESETS, PLANET_VARIANT_BANKS, SHARED_PLANET_GL (+70 more)
 
 ### Community 65 - "mechanicum-arsenal.mjs"
 Cohesion: 0.04
-Nodes (56): AELDARI_BOOK_VEHICLES, AELDARI_BOOK_WEAPONS, AELDARI_FACTION_RULES, applyVehicleCatalogOverlay(), BRASS_RUNES_RULE, clipParse(), DEF_GEAR_FX, dmgFormula() (+48 more)
+Nodes (57): AELDARI_BOOK_VEHICLES, AELDARI_BOOK_WEAPONS, AELDARI_FACTION_RULES, applyVehicleCatalogOverlay(), BRASS_RUNES_RULE, clipParse(), DEF_GEAR_FX, dmgFormula() (+49 more)
 
-### Community 66 - "rules-math.mjs"
-Cohesion: 0.18
-Nodes (26): REROLL_TALENTS, openTwoWeaponDialog(), calcTwoWeaponPenalty(), canQuickDraw(), checkTwoWeaponWielder(), collectTwoWeaponPairs(), computeLocalWeaponModAttack(), computeTwoWeaponAttackThreshold() (+18 more)
+### Community 66 - "refuse"
+Cohesion: 0.09
+Nodes (29): createImprovNpc(), extractLootFromActor(), IMPROV_TIERS_40K, BaseApp, generateLootCache40k(), generateMissionBlueprint(), GmGeneratorsApp, LOOT_ARCHETYPES_40K (+21 more)
 
 ### Community 67 - "primitives.mjs"
-Cohesion: 0.06
-Nodes (69): canRedo(), canUndo(), clamp(), ellipseToPoly(), polyCentroid(), _redoByAtlas, redoCount(), strokeToRibbonPoly() (+61 more)
+Cohesion: 0.07
+Nodes (57): hexToRgba(), TERRITORY_VARIANTS, HololithOverlay2D, lruEvict(), lruTouch(), hitTestOverlay(), calcBoxOverlapArea(), _pA (+49 more)
 
 ### Community 68 - "registerGmRequestHandler"
-Cohesion: 0.17
-Nodes (25): registerTradeSync(), registerDamageRelay(), registerPsySocketHandler(), _applySoulBurnDamageToTarget(), computeDrukhariPainSoak(), _resolveSoulBurn(), CONDITION_LEVEL_FIELD, computeMonofilamentHit() (+17 more)
+Cohesion: 0.12
+Nodes (28): _applySoulBurnDamageToTarget(), computeDrukhariPainSoak(), _resolveSoulBurn(), CONDITION_LEVEL_FIELD, computeMonofilamentHit(), DISTORTION_TABLE_INFANTRY, DISTORTION_TABLE_VEHICLE, distortionTableResult() (+20 more)
 
 ### Community 69 - "state-storage.mjs"
-Cohesion: 0.09
-Nodes (75): buildNormalizedEnvelope(), createAtlasInEnvelope(), deleteAtlasFromEnvelope(), extraMapOf(), listAtlasEntries(), orderedIds(), primaryIdOf(), rawSlotFor() (+67 more)
+Cohesion: 0.05
+Nodes (118): buildNormalizedEnvelope(), createAtlasInEnvelope(), deleteAtlasFromEnvelope(), extraMapOf(), listAtlasEntries(), orderedIds(), primaryIdOf(), rawSlotFor() (+110 more)
 
 ### Community 70 - "trade/store.mjs"
 Cohesion: 0.08
-Nodes (50): appendTradeHistory(), applyTradeContractPatch(), applyTradeDealPatch(), applyTradeOpAsGM(), _broadcastListeners, broadcastTradeView(), _clampInt(), createTradeContractTemplate() (+42 more)
+Nodes (50): applyTradeContractPatch(), applyTradeDealPatch(), applyTradeOpAsGM(), _broadcastListeners, broadcastTradeView(), canDeleteTradeDeal(), canEditTradeDeal(), _clampInt() (+42 more)
 
-### Community 71 - "view-data.mjs"
-Cohesion: 0.10
-Nodes (42): armorColor(), hudData(), ALL_LOCS, equippedWeapons(), handWeaponIds(), isHandShield(), LOC, parseShieldZones() (+34 more)
+### Community 71 - "apply-character.mjs"
+Cohesion: 0.11
+Nodes (34): applyCriticalEffects(), applyOps(), CHAR, DICE, effectsIn(), isLethalCritEffect(), OP_LABEL, parseCritical() (+26 more)
 
 ### Community 72 - "wallet-ui.mjs"
 Cohesion: 0.14
-Nodes (38): pickCurrencyRewardForContract(), deleteWorldCurrency(), getActiveTradeCurrencies(), hiddenBuiltinCurrencyCount(), loadWorldCustomCurrencies(), loadWorldHiddenCurrencies(), openCurrencyEditorDialog(), restoreAllHiddenCurrencies() (+30 more)
+Nodes (39): pickCurrencyRewardForContract(), deleteWorldCurrency(), getActiveTradeCurrencies(), hiddenBuiltinCurrencyCount(), loadWorldCustomCurrencies(), loadWorldHiddenCurrencies(), openCurrencyEditorDialog(), restoreAllHiddenCurrencies() (+31 more)
 
 ### Community 73 - "character/shared.mjs"
-Cohesion: 0.04
-Nodes (64): FLAT_SKILL_EN, GROUP_SKILL_EN, parseBonusSkillSlot(), archGroupOf(), freeTalentPoolOptions(), isBoldBranchTalent(), isEliteOnlyTalent(), parseSkillEntryToDef() (+56 more)
+Cohesion: 0.06
+Nodes (51): FLAT_SKILL_EN, GROUP_SKILL_EN, parseBonusSkillSlot(), sortWeaponTrainingOpts(), freeTalentPoolOptions(), isBoldBranchTalent(), isEliteOnlyTalent(), CharGenHomeworldMixin (+43 more)
 
 ### Community 74 - "ui.mjs"
-Cohesion: 0.07
-Nodes (35): CHAR_TYPES, _loadWheel(), registerActionWheel(), shouldOpenWheel(), dockCallbacks, execSceneTeleport(), HOUSERULE_ACTOR_TYPES, HOUSERULE_SHEET_TYPES (+27 more)
+Cohesion: 0.08
+Nodes (28): dockCallbacks, execSceneTeleport(), HOUSERULE_ACTOR_TYPES, HOUSERULE_SHEET_TYPES, _loadNexus(), _loadSysOverview(), migrateWeaponGrips(), mountBestiaryButton() (+20 more)
 
 ### Community 75 - "quality.mjs"
 Cohesion: 0.09
@@ -600,133 +600,135 @@ Nodes (33): _canEditActor(), openRigManager(), _rigIdOfLoc(), RigManager, _rigWi
 
 ### Community 76 - "implant-mechanics.mjs"
 Cohesion: 0.06
-Nodes (67): classifyImplant(), bumpImplantQuality(), CHAR_CHIP_ABBR, effectiveImplantQuality(), _extractItemsArray(), _fieldEquals(), _findQualityRule(), formatFrameExtraChips() (+59 more)
+Nodes (75): isActiveGearOrTool(), BODY_TYPES, CAT_COLORS, classifyImplant(), IMPLANT_KINDS, WOUND_STAGES, HAEM_STAGE_GRANTS, isHaemonculus() (+67 more)
 
 ### Community 77 - "elite-archetypes.mjs"
-Cohesion: 0.07
-Nodes (27): AELDARI_TALENTS_EXT, DEATH_CULT_BASE_TRAITS, AELDARI_ELITES, ELITE_ARCHETYPES, ELITE_TALENTS_LIBRARY, FX0, godFromReq(), GODS (+19 more)
+Cohesion: 0.06
+Nodes (34): AELDARI_TALENTS_EXT, DEATH_CULT_BASE_TRAITS, AELDARI_ELITES, ELITE_ARCHETYPES, ELITE_TALENTS_LIBRARY, ELITE_TRAITS_LIBRARY, FX0, godFromReq() (+26 more)
 
-### Community 78 - "bestiary-expanded-xenos.mjs"
-Cohesion: 0.31
-Nodes (12): aeldariExpandedEntries(), {
-  CH, SK, tr, ab, wp, arm, ff, tal, psy, unnat, nat, fear, sizeTr
-}, DARK_SIGHT, ELDAR_CORE, expandedXenosEntries(), MACHINE(), makeRec(), necronEntries() (+4 more)
+### Community 78 - "apply-actor-state.mjs"
+Cohesion: 0.11
+Nodes (19): applyCharShifts(), applyFastLearnerXp(), fastLearnerPctFromCreation(), resolveCultureFx(), NAVIGATOR_MUTATION_BY_KEY, NAVIGATOR_MUTATIONS, navigatorHouseByKey(), navigatorMutationForRoll() (+11 more)
 
 ### Community 79 - "webway-webgl.mjs"
 Cohesion: 0.05
-Nodes (63): CORRIDOR_WIDTHS, drawCorridorCutawayInset(), drawGateStatusInset(), drawHoloRingFrame(), getWebwayInsetSafeZones(), renderWebwayCutawayInsets(), resolveFocusEdge(), resolveFocusNode() (+55 more)
+Nodes (64): WEBWAY_NODE_KINDS, WEBWAY_ZONE_KINDS, drawCorridorCutawayInset(), drawGateStatusInset(), drawHoloRingFrame(), getWebwayInsetSafeZones(), renderWebwayCutawayInsets(), resolveFocusEdge() (+56 more)
 
 ### Community 80 - "gm-screen.mjs"
-Cohesion: 0.10
-Nodes (43): applyDamage(), applyHealing(), BUILTIN_TABLES_40K, getConditions(), getPlayerPaletteEntries(), grantAward(), IMPROV_TIERS_40K, LOOTABLE_TYPES (+35 more)
+Cohesion: 0.08
+Nodes (64): applyDamage(), applyHealing(), BUILTIN_TABLES_40K, computeSkillInfo(), getCombatantMiniStatblock(), getConditions(), getHeroCardData(), getPartyActors() (+56 more)
 
 ### Community 81 - "steps"
 Cohesion: 0.07
 Nodes (26): GH_TOKEN, REPO, TAG, tag, jobs, release, name, on (+18 more)
 
 ### Community 82 - "psy/apply.mjs"
-Cohesion: 0.07
-Nodes (65): applyDamageFormulaDiceMods(), rollAttackDamages(), buildPsyActiveEffectData(), hasPsyBuffEffect(), applyPsyEffectToActor(), _postPsyApplyCard(), _rollOrEvalInt(), resolvePsyDurationRounds() (+57 more)
+Cohesion: 0.08
+Nodes (61): applyDamageFormulaDiceMods(), rollAttackDamages(), calcStormMultiplier(), resolveAttackHit(), buildPsyActiveEffectData(), hasPsyBuffEffect(), applyPsyEffectToActor(), _rollOrEvalInt() (+53 more)
 
 ### Community 83 - "webway-controller.mjs"
 Cohesion: 0.08
-Nodes (74): fitWebwayCamera(), screenToWebway(), activeDioramaBannerHtml(), activeModeBannerHtml(), cameraRayDir(), clampWorldPointInSphere(), computeIntelHighlight(), computeWebwayFit3D() (+66 more)
+Nodes (71): fitWebwayCamera(), screenToWebway(), generateSpecialTerritoryProfile(), activeDioramaBannerHtml(), activeModeBannerHtml(), cameraRayDir(), clampWorldPointInSphere(), computeIntelHighlight() (+63 more)
 
 ### Community 84 - "hacking/boot.mjs"
-Cohesion: 0.09
-Nodes (41): dismissHackRequest(), listGmChallenges(), listHackRequests(), formatPresetEntry(), listAccessibleCogitators(), listLockedDoorsOnScene(), readCustomPresets(), resolveOperatorActor() (+33 more)
+Cohesion: 0.08
+Nodes (43): dismissHackRequest(), listGmChallenges(), listHackRequests(), formatPresetEntry(), listAccessibleCogitators(), listLockedDoorsOnScene(), readCustomPresets(), resolveOperatorActor() (+35 more)
 
 ### Community 85 - "actor-resolve.mjs"
-Cohesion: 0.16
+Cohesion: 0.15
 Nodes (17): _applyValidatedSeatPatch(), _collectAllVehicles(), _crewToVehicles, _diaryQueues, _rebuildVehicleCrewIndex(), _refreshVehiclesForCrew(), _reprepareVehicle(), _vehiclesForCrewActor() (+9 more)
 
 ### Community 86 - "talents/providers.mjs"
-Cohesion: 0.13
-Nodes (30): actorHasElite(), EXTRA_TALENT_MECH, bonus(), CHAR_ABBR_TO_KEY, extractBrutalChargeBonus(), rollBonusDiceFormula(), UPGRADED_DICE_FLAG, upgradeToggleDiceFormulas() (+22 more)
+Cohesion: 0.19
+Nodes (20): actorHasElite(), getSetting(), EXTRA_TALENT_MECH, TWO_WEAPON_MASTER_DEF, TWO_WEAPON_WIELDER_DEF, bonus(), CHAR_ABBR_TO_KEY, extractBrutalChargeBonus() (+12 more)
 
 ### Community 87 - "grant-lists.mjs"
-Cohesion: 0.04
-Nodes (44): _CHEMISTRY_LIBRARY, CHEMISTRY_LIBRARY, DC_WEP_MELEE, DC_WEP_THROWN, dcWep(), DEATH_CULT_ARCHETYPE, DEATH_CULT_BESTIARY, DEATH_CULT_BOOK_KEY (+36 more)
+Cohesion: 0.07
+Nodes (30): B(), DRUKHARI_ALCHEMY_RULES, DRUKHARI_BIOIMPLANTS, DRUKHARI_CHEMISTRY, DRUKHARI_INTOXICATION_TABLE, fx(), FX0, AELDARI_WRAITHBONE_IMPLANTS (+22 more)
 
 ### Community 88 - "actor-sheet.mjs"
-Cohesion: 0.07
-Nodes (40): DEATH_WORLD_SURPRISE_NOTE, deathWorldSurpriseCardNote(), publishAttackCard(), warzoneHitLocShiftNote(), calcStormMultiplier(), resolveAttackHit(), jamThreshold(), isSplinter() (+32 more)
+Cohesion: 0.06
+Nodes (44): DISORDER_LIBRARY, FEAR_RATINGS, lookupTable(), MENTAL_DISORDERS, rollDisorderEntry(), SHOCK_TABLE, TRAUMA_TABLE, normalizeSlug() (+36 more)
 
 ### Community 89 - "surgeon.mjs"
-Cohesion: 0.08
-Nodes (47): clearBestiaryPackCache(), _canEditActor(), buildHalfCounts(), buildSurgeonCatalogView(), CAT_FILTER_DEFS, checkImplantEligibility(), enrichEntry(), getImplantFlag() (+39 more)
+Cohesion: 0.09
+Nodes (45): _canEditActor(), buildHalfCounts(), buildSurgeonCatalogView(), CAT_FILTER_DEFS, checkImplantEligibility(), enrichEntry(), getImplantFlag(), _hasAnyNumericEffects() (+37 more)
 
 ### Community 90 - "chargen-iconography.mjs"
 Cohesion: 0.19
 Nodes (16): CHARGEN_ARCHETYPE_ICONS, CHARGEN_RACE_ICONS, CHARGEN_SUBRACE_ICONS, chargenIconUrl(), ICONS, PAINTERLY_MAP, CHAOS_ICONS, cogRing() (+8 more)
 
 ### Community 91 - "apps/environment.mjs"
-Cohesion: 0.05
-Nodes (85): _applyEnvPos(), CATS, CORE_WEATHER_KEYS, currentScene(), EnvironmentApp, refreshEnvWidget(), _widgetHTML(), _wireEnvDrag() (+77 more)
+Cohesion: 0.04
+Nodes (90): _applyEnvPos(), CATS, CORE_WEATHER_KEYS, currentScene(), EnvironmentApp, refreshEnvWidget(), _widgetHTML(), _wireEnvDrag() (+82 more)
 
 ### Community 92 - "core/utils.mjs"
-Cohesion: 0.15
-Nodes (35): handleTurnEndAutomation(), handleTurnStartAutomation(), registerTurnAutomation(), resolveActorByName(), resolveDamageTargetActor(), actorHasStuffOfNightmares(), resolveFrenzyStunClear(), resolveStuffOfNightmares() (+27 more)
+Cohesion: 0.22
+Nodes (28): resetRerollUsage(), handleTurnEndAutomation(), handleTurnStartAutomation(), registerTurnAutomation(), resolveActorByName(), resolveDamageTargetActor(), actorHasStuffOfNightmares(), resolveFrenzyStunClear() (+20 more)
 
 ### Community 93 - "buildAutomationApi"
 Cohesion: 0.09
-Nodes (74): CONDITION_COUNTERS, CONDITION_LABELS, extractActiveConditions(), computeSharedInitiativeOrder(), syncPackInitiativeInCombat(), BEAST_NAME_RE, collectAllOwnerActors(), docMatchesUuid() (+66 more)
+Nodes (77): CONDITION_COUNTERS, CONDITION_LABELS, extractActiveConditions(), computeSharedInitiativeOrder(), syncPackInitiativeInCombat(), BEAST_NAME_RE, collectAllOwnerActors(), docMatchesUuid() (+69 more)
 
-### Community 94 - "preset-silence-reach.mjs"
-Cohesion: 0.09
-Nodes (27): body(), buildSilenceReachBlueprint(), emptyRes(), ensureActorFolder(), ensureFolder(), ensureSilenceReachTradeMarkets(), ensureTwilightHookJournal(), HOOK_ART (+19 more)
+### Community 94 - "inspector.mjs"
+Cohesion: 0.11
+Nodes (63): CLEARANCE_BY_THEME, renderChronicleTab(), renderClearanceBar(), renderConstellationTab(), renderErasEditorSection(), renderLoreProse(), renderMetaGrid(), renderNodeEraStatusPicker() (+55 more)
 
-### Community 95 - "loyalists/boot.mjs"
-Cohesion: 0.30
-Nodes (11): PSY_FX_PROVIDERS, activePrayerOf(), _actorItems(), _chargeQueues, hasEquippedItem(), hasItem(), isEquippedLoyalItem(), loyalFearMods() (+3 more)
+### Community 95 - "helpers/skills.mjs"
+Cohesion: 0.13
+Nodes (30): applyRacialAffinity(), aptitudeCat(), charAptitudeSet(), skillAffinityCat(), virtueCatForSkill(), activeRows(), ANY_SPEC, FORBIDDEN_COR_X (+22 more)
 
 ### Community 96 - "combat/command.mjs"
-Cohesion: 0.16
-Nodes (60): buildCommandContext(), wireCommandListeners(), applyDetailedCommand(), rollBriefing(), rollCommandPresence(), rollDetailedCommand(), rollShortCommand(), spendBriefingCharge() (+52 more)
+Cohesion: 0.13
+Nodes (56): CommandConsole, openCommandConsole(), buildCommandContext(), wireCommandListeners(), applyDetailedCommand(), rollBriefing(), rollCommandPresence(), rollDetailedCommand() (+48 more)
 
 ### Community 97 - "veil-overlay.mjs"
-Cohesion: 0.12
-Nodes (16): currentScene(), initVeilBoot(), isVeilBootWired(), _loadVeil(), openTarotReader(), openVeilMystic(), refreshVeilWindow(), GOD_BAG (+8 more)
+Cohesion: 0.13
+Nodes (15): currentScene(), initVeilBoot(), isVeilBootWired(), _loadVeil(), openTarotReader(), openVeilMystic(), refreshVeilWindow(), GOD_BAG (+7 more)
 
-### Community 98 - "toad-rules.mjs"
-Cohesion: 0.24
-Nodes (13): resolveRitualFailure(), getPeril(), getPhenomenon(), PSY_PERILS, PSY_PHENOMENA, toadEntry(), toadRow(), TOAD_PERILS (+5 more)
+### Community 98 - "soundboard.mjs"
+Cohesion: 0.14
+Nodes (16): setWorldSetting(), BaseApp, broadcastSound(), BUILTIN_40K_PADS, getCtx(), getSharedNoiseBuf(), openSoundboard(), playLocalSfx() (+8 more)
 
 ### Community 99 - "veil/rituals.mjs"
-Cohesion: 0.13
-Nodes (24): applyPresetToRitual(), buildRitualData(), rollNavTest(), applyRitualPreset(), CH, RITUAL_PRESETS, ritualPresetGroups(), SPEC_SYN (+16 more)
+Cohesion: 0.08
+Nodes (41): buildDefileData(), applyPresetToRitual(), buildRitualData(), resolveRitualFailure(), ritualActorsList(), getPeril(), getPhenomenon(), PSY_PERILS (+33 more)
 
 ### Community 100 - "actor.mjs"
 Cohesion: 0.09
 Nodes (21): HORDE_SIZE_LABELS, prepareHordeData(), calcMovement(), prepareStarSystemData(), CHASSIS_OPERATE_RE, readDriverOperateTotal(), resolveStationActor(), AELDARI_FACTIONS (+13 more)
 
 ### Community 101 - "claw-lord.mjs"
-Cohesion: 0.30
-Nodes (18): clawSection(), clawState(), combatId(), FRESH(), give(), _giveBusy, givenNow(), infBonus() (+10 more)
+Cohesion: 0.26
+Nodes (20): clawSection(), clawState(), combatId(), FRESH(), give(), _giveBusy, givenNow(), infBonus() (+12 more)
 
 ### Community 102 - "tech-effects-compiler.mjs"
 Cohesion: 0.09
 Nodes (35): NL_CRYPTEK_RITES, CURATED_TECH_OVERRIDES, TECH_CURATED_OVERRIDES, addCharBonus(), addUnique(), CHAR_TOKEN_MAP, cleanFormula(), cloneEffectsBlock() (+27 more)
 
-### Community 103 - "fate-menu.mjs"
-Cohesion: 0.29
-Nodes (11): attachFateContextMenu(), evaluateFateTest(), extractCardTestMeta(), _isD100Roll(), _makeFateMenuItem(), _parseCardThreshold(), _resolveAttackActor(), _resolveCardAssistants() (+3 more)
+### Community 103 - "name-gen.mjs"
+Cohesion: 0.14
+Nodes (27): suggestBodyName(), baseWord(), BLOCKLIST, cap(), CH, chance(), d(), designation() (+19 more)
 
 ### Community 104 - "settings/app.mjs"
 Cohesion: 0.21
 Nodes (17): mountSettingsConfigBanner(), mountSettingsSidebarButton(), openSystemSettings(), registerSystemSettingsUI(), VALID_SECTIONS, CLIENT_SETTING_ITEMS, WORLD_SETTING_ITEMS, computeSettingsStats() (+9 more)
 
+### Community 105 - "WarhammerStarSystemSheet"
+Cohesion: 0.19
+Nodes (3): _ensureStarSystemRuntime(), WarhammerStarSystemSheet, openContextMenu()
+
 ### Community 106 - "CharGenGearDossierMixin"
 Cohesion: 0.13
-Nodes (7): gearPointCost(), truebornUpgradeSlots(), CharGenGearDossierMixin, capFirst(), getSolarFlareBrother(), totalGearExchangedCount(), ruGearString()
+Nodes (6): gearPointCost(), CharGenGearDossierMixin, capFirst(), getSolarFlareBrother(), totalGearExchangedCount(), ruGearString()
 
 ### Community 107 - "sheet-helpers.mjs"
-Cohesion: 0.07
-Nodes (46): BODY_TYPES, buildEcg(), CAT_COLORS, IMPLANT_KINDS, WOUND_STAGES, findTopLevelSlash(), GEAR_NAME_ALIASES, gearNameRu() (+38 more)
+Cohesion: 0.08
+Nodes (38): buildEcg(), condIconHTML(), CONDITION_ICONS, splitName(), ALL_KEYS, STA_KEYS, VITAL_MAX_STAGE, vitalCharMods() (+30 more)
 
 ### Community 108 - "CanvasWeatherRenderer"
-Cohesion: 0.14
-Nodes (9): CanvasWeatherRenderer, _getParticleTexture(), _isClientFxEnabled(), _isReducedMotion(), _makeCanvas(), _perfScale(), previewCanvasWeather(), _TEX_CACHE (+1 more)
+Cohesion: 0.17
+Nodes (6): CanvasWeatherRenderer, _getParticleTexture(), _isClientFxEnabled(), _isReducedMotion(), _makeCanvas(), _perfScale()
 
 ### Community 109 - "hit-scan/index.mjs"
 Cohesion: 0.28
@@ -738,55 +740,55 @@ Nodes (9): ASTARTES_TRAITS, BRAND_FOLDERS, ensureActorFolder(), ensureTwilightHo
 
 ### Community 111 - "tech-constructor-context.mjs"
 Cohesion: 0.10
-Nodes (50): BOOK_KEY_ALIASES, BOOK_ORDER, buildDisciplineContext(), createBlankPsyEffects(), PSY_CAST_CHAR_OPTIONS, PSY_CONDITION_OPTIONS, PSY_CONDITIONS_MAP, PSY_DAMAGE_SUBTYPES (+42 more)
+Nodes (50): buildDisciplineContext(), createBlankPsyEffects(), PSY_CAST_CHAR_OPTIONS, PSY_CONDITION_OPTIONS, PSY_CONDITIONS_MAP, PSY_DAMAGE_SUBTYPES, PSY_DAMAGE_TYPE_OPTIONS, PSY_EXTRA_TYPE_LABELS (+42 more)
 
-### Community 112 - "bio-vm.mjs"
-Cohesion: 0.15
-Nodes (18): BIO_QLBL, BIO_SKILL_REQ, buildBioCatalog(), buildBioVM(), BIO_OUTCOMES, BIO_TARGET_MAP, BIO_TARGET_QUALITY, BIO_TEST_SKILLS (+10 more)
+### Community 112 - "elite.mjs"
+Cohesion: 0.10
+Nodes (18): STATIC_TWIN_BY_NAME, _twinDeleting, _twinLookup(), HAEM_FLESH_TRAITS, HAEM_STAGES, HAEM_TRAIT_MAP, HAEM_WARP_TRAITS, haemState() (+10 more)
 
-### Community 113 - "craft-workshop.mjs"
+### Community 113 - "webway-inspector.mjs"
 Cohesion: 0.13
-Nodes (16): buildProjectVM(), crafterChoices(), canControlCraftActor(), canEditCraftProject(), canViewCraftActor(), unregisterCraftRefresher(), _newProject(), openCraftWorkshop() (+8 more)
+Nodes (25): DIORAMA_ARCHETYPE_LABELS, DIORAMA_GLB_PRESETS, DIORAMA_QUICK_PRESETS, DIORAMA_SKY_MOODS, DIORAMA_DISTRICT_STAMPS, activeDioramaToolLead(), activeToolLead(), CANVAS_SIZE_PRESETS (+17 more)
 
-### Community 114 - "world-sync/catalog.mjs"
-Cohesion: 0.08
-Nodes (25): HR_DAEMON_SHELL_EQUIPMENT, inferMechSlug(), FX0, GOD_GIFT_LIBRARY, GOD_GIFTS, MUTATION_LIBRARY, MUTATION_TABLE, MUTATIONS (+17 more)
+### Community 114 - "constants/mutations.mjs"
+Cohesion: 0.15
+Nodes (7): FX0, GOD_GIFT_LIBRARY, GOD_GIFTS, MUTATION_LIBRARY, MUTATION_TABLE, MUTATIONS, subText()
 
 ### Community 115 - "bestiary-builders.mjs"
-Cohesion: 0.06
-Nodes (36): CH(), CHARS, createBestiaryBuilders(), dis(), FX0, gun(), psy(), SK() (+28 more)
+Cohesion: 0.09
+Nodes (33): CH(), CHARS, createBestiaryBuilders(), dis(), FX0, gun(), psy(), SK() (+25 more)
 
 ### Community 116 - "gi.mjs"
 Cohesion: 0.11
 Nodes (27): ATTRS, faIconize(), flushQueue(), GI_PATH, giUrl(), hasEmoji(), iconize(), iconizeHtml() (+19 more)
 
 ### Community 117 - "evalTest"
-Cohesion: 0.13
-Nodes (57): applyCriticalEffects(), _executeSoulBurn(), _runTrackerAction(), evaluateFatiguePenalty(), EXEMPT_FATIGUE_CHARS, _getAutoFlag(), _hasItemBySlugOrPattern(), _miningFatigueThreshold() (+49 more)
+Cohesion: 0.16
+Nodes (50): evaluateFatiguePenalty(), EXEMPT_FATIGUE_CHARS, _getAutoFlag(), _hasItemBySlugOrPattern(), _miningFatigueThreshold(), PHYSICAL_FATIGUE_CHARS, _readFlag(), _resolveFrenzyState() (+42 more)
 
 ### Community 118 - "console.mjs"
-Cohesion: 0.23
-Nodes (17): _sessionState, bootLines(), runBoot(), applyCogitatorHackOutcome(), findHackerActor(), runCogitatorAction(), runCogitatorDiceHack(), runCogitatorHack() (+9 more)
+Cohesion: 0.21
+Nodes (18): _sessionState, bootLines(), runBoot(), applyCogitatorHackOutcome(), findHackerActor(), runCogitatorAction(), runCogitatorDiceHack(), runCogitatorHack() (+10 more)
 
-### Community 119 - "ship-cargo-catalog.mjs"
-Cohesion: 0.10
-Nodes (19): CARGO_CONTRACT_SOURCES, CARGO_FACTION_BY_KEY, CARGO_FACTIONS, CARGO_TRAITS, F_ARCHEO, F_HERETIC, F_HOLY, F_LIVING (+11 more)
+### Community 119 - "step-aptitudes.mjs"
+Cohesion: 0.13
+Nodes (14): APT_CHAR_ICON, APT_CHAR_KEYS, APT_SPEC_META, CAT_BADGE, CAT_RANK, CharGenAptitudesMixin, KEY_COMBAT_SKILLS, parseSkillEntryToDef() (+6 more)
 
 ### Community 120 - "webway-diorama-webgl.mjs"
 Cohesion: 0.06
-Nodes (38): COMMORRAGH_ARCHETYPE_META, buildArchetypeGeometry(), buildDioramaLinkMesh(), buildHorizonSilhouetteSpireMesh(), buildKhaidesRiverMesh(), computeDioramaLinkControl(), DIORAMA_VERT_STRIDE, DioramaMeshBuilder (+30 more)
+Nodes (39): buildArchetypeGeometry(), buildDioramaLinkMesh(), buildHorizonSilhouetteSpireMesh(), buildKhaidesRiverMesh(), computeDioramaLinkControl(), DIORAMA_VERT_STRIDE, DioramaMeshBuilder, evalQuadBezier() (+31 more)
 
-### Community 121 - "two-weapon/dialog.mjs"
-Cohesion: 0.12
-Nodes (46): runSingleHandAttack(), _executeAttackRoll(), applyFeralOldWays(), buildAttackProfile(), deathWorldNoSurprise(), FERAL_OLD_WAYS_NOTE, _findActorItem(), fortressRangedHatredMods() (+38 more)
+### Community 121 - "view-data.mjs"
+Cohesion: 0.05
+Nodes (101): armorColor(), clamp(), pctOf(), hudData(), DEATH_WORLD_SURPRISE_NOTE, deathWorldSurpriseCardNote(), publishAttackCard(), warzoneHitLocShiftNote() (+93 more)
 
 ### Community 122 - "WarhammerVehicleSheet"
 Cohesion: 0.10
-Nodes (11): ensureStyles(), ensureShipTemplates(), ensureVehicleTemplates(), _ensureShipRuntime(), SHIP_NATIVE_TYPES, WarhammerShipSheet, closeContextMenu(), claimDropEvent() (+3 more)
+Nodes (10): ensureStyles(), ensureVehicleTemplates(), _ensureShipRuntime(), SHIP_NATIVE_TYPES, WarhammerShipSheet, closeContextMenu(), claimDropEvent(), WhActorSheetBase (+2 more)
 
 ### Community 123 - "hud-icons.mjs"
 Cohesion: 0.07
-Nodes (66): resolveFolderHintSkin(), _buildSheetIconCacheKey(), resolveAmmoIcon(), resolveArmorModIcon(), resolveDiseaseIcon(), resolveDrugIcon(), resolveGearIcon(), resolveImplantIcon() (+58 more)
+Nodes (65): resolveFolderHintSkin(), _buildSheetIconCacheKey(), resolveAmmoIcon(), resolveArmorModIcon(), resolveDiseaseIcon(), resolveDrugIcon(), resolveGearIcon(), resolveImplantIcon() (+57 more)
 
 ### Community 124 - "smooth-thumbs.mjs"
 Cohesion: 0.14
@@ -794,27 +796,27 @@ Nodes (27): _blobCache, BUCKETS, _buildMipmapBlob(), _cacheGet(), _cacheSet(), c
 
 ### Community 125 - "socket-auth.mjs"
 Cohesion: 0.09
-Nodes (58): SPECIAL_TAG_KEYS, actorHasOtherPlayerOwner(), actorIsVisibleOnSceneOrCombat(), flagOf(), hasCombatCardMarker(), hasOwnerPerm(), userOwnsAnySceneOrCombatActor(), _gmHandlers (+50 more)
+Nodes (58): NS, actorHasOtherPlayerOwner(), actorIsVisibleOnSceneOrCombat(), flagOf(), hasCombatCardMarker(), hasOwnerPerm(), userOwnsAnySceneOrCombatActor(), _gmHandlers (+50 more)
 
-### Community 126 - "lifecycle.mjs"
-Cohesion: 0.18
-Nodes (20): _hudActorKey(), initHUD(), _loadShipHud(), _loadVehHud(), refreshHUD(), scheduleHUD(), ARMOR_PARTS, CHAR_TYPES (+12 more)
+### Community 126 - "combat-enhancements.mjs"
+Cohesion: 0.21
+Nodes (20): displayNameFor(), hiddenAliasOf(), maskedSpeaker(), postCard(), postSimpleCard(), postTemplateCard(), computeOutnumberingBonus(), enhanceCombatTracker() (+12 more)
 
 ### Community 127 - "graph-actions.mjs"
-Cohesion: 0.11
-Nodes (35): CHANGE_ACTIONS, CLICK_ACTIONS, _toggleLegendKind(), wireGraphActions(), _promptDrawLabel(), _wireActorDrop(), _wireEdgeBending(), wireGraphGestures() (+27 more)
+Cohesion: 0.07
+Nodes (34): createOrSelectLink(), saveEdgeBends(), _promptDrawLabel(), _wireActorDrop(), _wireEdgeBending(), wireGraphGestures(), _wireKeyboardAndConnectWire(), _wireNodeDragging() (+26 more)
 
-### Community 128 - "CraftWorkshop"
-Cohesion: 0.23
-Nodes (4): registerCraftRefresher(), upsertCraftProject(), CraftWorkshop, _readSavedActiveId()
+### Community 128 - "openItemPicker"
+Cohesion: 0.15
+Nodes (7): talentApts(), dynamicTalentCostRange(), normSearch(), openItemPicker(), promptDynamicAptTalent(), loadGrantLists(), PickerMixin
 
 ### Community 129 - "ship/context.mjs"
-Cohesion: 0.04
-Nodes (102): buildCargoTypeOptions(), CARGO_DAMAGE, CARGO_HOLD_BONUS, CARGO_QUALITY, CARGO_QUALITY_R, CARGO_RARITY_MODS, CARGO_TRADE, cargoRarity() (+94 more)
+Cohesion: 0.02
+Nodes (158): buildCargoTypeOptions(), CARGO_CONTRACT_SOURCES, CARGO_FACTION_BY_KEY, CARGO_FACTIONS, CARGO_TRAITS, F_ARCHEO, F_HERETIC, F_HOLY (+150 more)
 
 ### Community 130 - "listeners/powers.mjs"
-Cohesion: 0.18
-Nodes (24): addPsyFocus(), ASTRO_DISTORTION, _focusKeyByLabel(), _focusNormLabel(), normalizePsyFocuses(), PSY_ACTIONS, PSY_FOCUS_GROUP_ORDER, PSY_MODES (+16 more)
+Cohesion: 0.31
+Nodes (14): removePsyFocus(), getItemCyberBlockWarning(), bindPowers(), _noo(), openCyberHackConsole(), openElectooRechargeDialog(), openInfoSpeechDialog(), openInfoWardingDialog() (+6 more)
 
 ### Community 131 - "themes.mjs"
 Cohesion: 0.09
@@ -825,188 +827,188 @@ Cohesion: 0.15
 Nodes (13): devDependencies, esbuild@^0.28.2, name, private, scripts, check, release, test (+5 more)
 
 ### Community 133 - "library-browser.mjs"
-Cohesion: 0.15
-Nodes (17): badgesOf(), BOOK_SHORT_LABELS, buildLibDossier(), COMP_KIND_LABELS, descriptionOf(), DISEASE_GOD_LABELS, DISEASE_SEV_LABELS, DISEASE_TYPE_LABELS (+9 more)
+Cohesion: 0.19
+Nodes (15): badgesOf(), BOOK_SHORT_LABELS, buildLibDossier(), COMP_KIND_LABELS, descriptionOf(), DISEASE_GOD_LABELS, DISEASE_SEV_LABELS, DISEASE_TYPE_LABELS (+7 more)
 
 ### Community 134 - "engine.mjs"
-Cohesion: 0.11
-Nodes (55): openEnvironment(), clearPinnedSocketPopup(), pinSocketPopup(), wire(), healCriticalThenWoundsPatch(), unsoakableWoundDamagePatch(), _actorIntBonus(), _charBonus() (+47 more)
+Cohesion: 0.07
+Nodes (80): openEnvironment(), _hudActorKey(), initHUD(), _loadShipHud(), _loadVehHud(), refreshHUD(), scheduleHUD(), ARMOR_PARTS (+72 more)
 
 ### Community 135 - "action-wheel/controller.mjs"
-Cohesion: 0.09
-Nodes (51): ARC_STYLE, buildArcsContainer(), clearAimArcs(), clearArcs(), clearRange(), drawAnnularSector(), drawDashedArc(), makeLabel() (+43 more)
+Cohesion: 0.08
+Nodes (55): CHAR_TYPES, _loadWheel(), registerActionWheel(), shouldOpenWheel(), ARC_STYLE, buildArcsContainer(), clearAimArcs(), clearArcs() (+47 more)
 
 ### Community 136 - "item-manual-fields.mjs"
-Cohesion: 0.14
-Nodes (16): _getProp(), _setProp(), WarhammerItem, collectManualFieldsFromUpdate(), flattenEntries(), formatManualFieldLabels(), getNested(), MANUAL_FIELD_LABELS (+8 more)
+Cohesion: 0.15
+Nodes (15): _getProp(), _setProp(), WarhammerItem, collectManualFieldsFromUpdate(), flattenEntries(), getNested(), MANUAL_FIELD_LABELS, MANUAL_FIELDS_FLAG (+7 more)
 
 ### Community 137 - "languages-ui.mjs"
 Cohesion: 0.10
 Nodes (58): getAudioCtx(), getEffectiveGain(), playLanguageTranslatorFx(), PROFILES, CIPHER_TIERS, getLanguageScript(), LANGUAGE_BY_ID, LANGUAGE_GROUPS (+50 more)
 
-### Community 138 - "guide.mjs"
-Cohesion: 0.23
-Nodes (9): md(), bookMd(), NightGuide, openNightGuide(), QUOTE, rollWarband(), SECTIONS, strip() (+1 more)
+### Community 138 - "boot/init.mjs"
+Cohesion: 0.15
+Nodes (16): refreshEnvironment(), registerCritFx(), AMMO_CATEGORIES, IMPROVEMENTS, BALANCE_PARRY_MOD, registerDataModels(), applySidebarRail(), computeSidebarVisibility() (+8 more)
 
 ### Community 139 - "aeldari-armor.mjs"
 Cohesion: 0.09
 Nodes (21): A(), _AELDARI_ARMOR, AELDARI_ARMOR, ARMOR_ALIASES, ASP, AST_AEXO, AST_APOW, AST_TERM (+13 more)
 
 ### Community 140 - "snapshots.mjs"
-Cohesion: 0.12
-Nodes (54): consumeDamageWithAblative(), _lastCombatRound, registerAblativeHooks(), resolveReconcileActor(), applyAblativeInterceptionToChanges(), estimateNetDamageForTarget(), installAblativeChatInterception(), interceptApplyDamageClick() (+46 more)
+Cohesion: 0.08
+Nodes (66): consumeDamageWithAblative(), _lastCombatRound, registerAblativeHooks(), resolveReconcileActor(), applyAblativeInterceptionToChanges(), estimateNetDamageForTarget(), installAblativeChatInterception(), interceptApplyDamageClick() (+58 more)
 
 ### Community 141 - "applyChatMode"
 Cohesion: 0.05
-Nodes (108): buildMethodOptionsHtml(), buildTargetItemsHtml(), openCyberHackConsole(), wireVehicleHud(), runDefileRitual(), castRitual(), openTarotRitualDialog(), postJourneyCard() (+100 more)
+Nodes (104): restoreInfamy(), spendDeadMight(), spendPain(), wireVehicleHud(), runDefileRitual(), castRitual(), openTarotRitualDialog(), postJourneyCard() (+96 more)
 
 ### Community 142 - "tracker.mjs"
-Cohesion: 0.19
-Nodes (21): statusInfo(), applyCombatantInitiative(), canSee(), conditionChips(), dispositionKey(), fmtInitValue(), inCombat(), isManualInitiativeEditOn() (+13 more)
+Cohesion: 0.14
+Nodes (26): beginTargeting(), endTargeting(), _isTextInputFocused(), _sameActor(), tokenAt(), isAutoInitiativeOn(), statusInfo(), applyCombatantInitiative() (+18 more)
 
 ### Community 143 - "auto-combat.mjs"
-Cohesion: 0.11
-Nodes (46): getSetting(), actionCostForRof(), buildResetTurnBudgetUpdate(), calcMaxAP(), calcMaxReactions(), eldarAgilityRanks(), getCombatantForActor(), getTurnBudget() (+38 more)
+Cohesion: 0.13
+Nodes (37): chooseAccurateBestDefense(), actionCostForRof(), calcMaxAP(), calcMaxReactions(), eldarAgilityRanks(), getCombatantForActor(), getTurnBudget(), runWithoutAPSpend() (+29 more)
 
-### Community 144 - "hacking-extended.mjs"
-Cohesion: 0.11
-Nodes (21): HACK_CIPHER_ALPHABETS, HACK_CIPHER_PHRASES, HACK_DIAL_WORDS, HACK_EXTENDED_GAME_TYPES, HACK_EXTENDED_PRESETS, HACK_LITANIES, HACK_LITANY_DECOYS, HACK_NETMAP_NAMES (+13 more)
+### Community 144 - "trade-market-editor.mjs"
+Cohesion: 0.20
+Nodes (16): deleteWorldMarket(), DEMAND_STATE_META, _demandBadge(), _demandStateFor(), getActiveTradeMarkets(), hiddenBuiltinCount(), loadWorldCustomMarkets(), loadWorldHiddenMarkets() (+8 more)
 
 ### Community 145 - "sector-fleet.mjs"
-Cohesion: 0.13
-Nodes (31): distScale(), auspexScanBody(), crosses(), currentVeilTotal(), degrees(), dist(), executeCourse(), formulaRange() (+23 more)
+Cohesion: 0.15
+Nodes (29): auspexScanBody(), canCommand(), crosses(), currentVeilTotal(), degrees(), dist(), executeCourse(), fleetList() (+21 more)
 
 ### Community 146 - "webway-inspector.mjs"
-Cohesion: 0.08
-Nodes (55): buildDioramaForWebwayNode(), cloneDioramaData(), COMMORRAGH_DATA, COMMORRAGH_FACTIONS, COMMORRAGH_LINK_TYPES, COMMORRAGH_STRATA, COMMORRAGH_STRATA_MAP, DIORAMA_ARCHETYPE_LABELS (+47 more)
+Cohesion: 0.14
+Nodes (34): openDioramaGeneratorDialog(), buildDioramaForWebwayNode(), cloneDioramaData(), COMMORRAGH_ARCHETYPE_META, COMMORRAGH_DATA, COMMORRAGH_FACTIONS, COMMORRAGH_LINK_TYPES, COMMORRAGH_STRATA (+26 more)
 
 ### Community 147 - "trade-exchange.mjs"
-Cohesion: 0.06
-Nodes (54): ALIGN_LABELS, classifyShipEntrySub(), defaultWindowPos(), isTradeCargoDoc(), OFFER_SORT_OPTIONS, readSession(), SHIP_CARGO_PRESET_NAMES, SHIP_SUB_OPTIONS (+46 more)
+Cohesion: 0.07
+Nodes (65): buildActiveContractVM(), buildContractListVM(), computeContractTotals(), CONTRACT_STATUS_META, fmtOc(), pickCargoPresetForContract(), postContractToChat(), actorSkillTotal() (+57 more)
 
 ### Community 148 - "constants/relations.mjs"
-Cohesion: 0.18
-Nodes (39): openNpcDossierDialog(), openPlaceTokenDialog(), openFactionAttitudeDialog(), openFactionDialog(), openKnownNpcsManager(), openRelationLinkDialog(), allNpcActors(), partyCharacters() (+31 more)
+Cohesion: 0.19
+Nodes (28): openPlaceTokenDialog(), openFactionAttitudeDialog(), openFactionDialog(), openKnownNpcsManager(), openRelationLinkDialog(), allNpcActors(), partyCharacters(), renderPersonalKindButtons() (+20 more)
 
-### Community 150 - "queries.mjs"
-Cohesion: 0.33
-Nodes (16): _canUserSeeBaseActor(), canUserSeeLink(), canUserSeeNode(), canUserWriteLink(), getLinkableTargetsFor(), getVisibleFactions(), getVisibleRegistry(), isFactionVisibleToUser() (+8 more)
+### Community 149 - "loyalists.mjs"
+Cohesion: 0.22
+Nodes (12): AFFILIATIONS, LOYALIST_ARCHETYPES, GOD_CLAIM_TEXT, GOD_TYRANNY, GUARD_REGIMENTS, LOYAL_MINDSETS, LOYALIST_ORIGINS, MINOR_ORDOS (+4 more)
+
+### Community 150 - "graph-model.mjs"
+Cohesion: 0.19
+Nodes (34): openNpcDossierDialog(), _buildMultiSelection(), _buildSelectedEdge(), _buildSelectedNode(), collectGraphModel(), LEGEND_GROUP_DEFS, computeGraphLayout(), _canUserSeeBaseActor() (+26 more)
 
 ### Community 151 - "hacking-engines.mjs"
-Cohesion: 0.11
-Nodes (54): arcPath(), mountLockpickGame(), mountMatrixGame(), mountMazeGame(), mountSignalGame(), pipeSvg(), polarPt(), HACK_MATRIX_ALPHABETS (+46 more)
+Cohesion: 0.12
+Nodes (46): arcPath(), mountLockpickGame(), mountMatrixGame(), mountMazeGame(), mountSignalGame(), pipeSvg(), polarPt(), applyTimeCustom() (+38 more)
 
-### Community 153 - "esc"
-Cohesion: 0.07
-Nodes (62): openCombo(), isLethalCritEffect(), calculateDamageAbsorption(), LOCATION_TO_ARMOR, lookupVsSub(), SIDE_RU, vehicleSideFrom(), _actorHasRegeneration() (+54 more)
+### Community 153 - "helpers/utils.mjs"
+Cohesion: 0.14
+Nodes (29): _getCompatibleAmmo(), _reloadWeapon(), _showAmmoSelectDialog(), _deactivatePatch(), _enforceSingleShieldPerNature(), INNATE_DAEMON_SHIELDS, _repairShield(), _rollInnateShield() (+21 more)
 
-### Community 154 - "gm-screen.mjs"
-Cohesion: 0.05
-Nodes (62): getHeroCardData(), getPartyActors(), HUB_SETTING, HUB_TEMPLATES, NPC_ATTITUDES, NPC_STATUSES, CHASE_MODES_40K, COMPLICATIONS_40K (+54 more)
+### Community 154 - "encounter-director.mjs"
+Cohesion: 0.12
+Nodes (13): BaseApp, buildScaledActorOverrides(), deployEncounterRoster(), ENCOUNTER_PRESETS_SETTING, ENCOUNTER_SCALES_40K, EncounterDirectorApp, evaluateEncounterThreat(), openEncounterDirector() (+5 more)
 
 ### Community 155 - "scene-pins.mjs"
 Cohesion: 0.16
 Nodes (33): isCog(), listCogitators(), refreshCogManager(), addSceneCogPin(), cancelPinPlacement(), clampPinSize(), cleanupPinsForJournal(), clientToWorldCoords() (+25 more)
-
-### Community 156 - "refuse"
-Cohesion: 0.08
-Nodes (7): openCampaignHub(), BaseApp, GmScreen, refuse(), readEnvForScene(), patchSceneWeatherEnv(), clearCanvasWeatherPreview()
 
 ### Community 157 - "select-skin.mjs"
 Cohesion: 0.17
 Nodes (33): initSelectSkin(), onAppLifecycle(), onDialogClose(), onDocumentClick(), onDocumentContextMenu(), onDocumentKeyDown(), onDocumentMouseDown(), onDocumentTouchStart() (+25 more)
 
 ### Community 158 - "relations/mutations.mjs"
-Cohesion: 0.13
-Nodes (35): addGraphDrawing(), applyRelationsOpAsGM(), batchSetKnownNpcScope(), clearGraphDrawings(), createNodeAliases(), deleteFaction(), deleteGraphDrawing(), deleteRelationLink() (+27 more)
+Cohesion: 0.12
+Nodes (41): CHANGE_ACTIONS, CLICK_ACTIONS, _toggleLegendKind(), wireGraphActions(), addGraphDrawing(), applyRelationsOpAsGM(), batchSetKnownNpcScope(), clearGraphDrawings() (+33 more)
 
-### Community 159 - "tab-render.mjs"
-Cohesion: 0.23
-Nodes (22): actorEliteList(), eliteResList(), actorConsoles(), eliteConsole(), hasEliteConsole(), actorKey(), battleKey(), card() (+14 more)
+### Community 159 - "downtime-40k.mjs"
+Cohesion: 0.18
+Nodes (7): BaseApp, Downtime40kApp, DOWNTIME_ACTIVITIES_40K, openDowntime40k(), decorateApp(), makeAppBase(), previewCanvasWeather()
 
 ### Community 160 - "protectorate/controller.mjs"
-Cohesion: 0.18
-Nodes (47): handleCampaignFieldChange(), addDaysToCycle(), adjustDaysInCycle(), applyCompletedBuilds(), clearProtectorateHistory(), cloneData(), colonizeBodyFromProtectorate(), deductAndApplyShipUpdate() (+39 more)
+Cohesion: 0.12
+Nodes (71): handleCampaignFieldChange(), addDaysToCycle(), adjustDaysInCycle(), applyCompletedBuilds(), clearProtectorateHistory(), cloneData(), colonizeBodyFromProtectorate(), deductAndApplyShipUpdate() (+63 more)
 
 ### Community 161 - "webway-dialogs.mjs"
 Cohesion: 0.10
-Nodes (46): mergeWebwayForTransfer(), AELDARI_ROOTS, CITY_TITLES, DOLMEN_TITLES, generateNodeName(), generateSpecialTerritoryProfile(), generateZoneName(), HUB_TITLES (+38 more)
+Nodes (45): mergeWebwayForTransfer(), AELDARI_ROOTS, CITY_TITLES, CORRIDOR_WIDTHS, DOLMEN_TITLES, generateNodeName(), generateZoneName(), HUB_TITLES (+37 more)
 
-### Community 162 - "power-armour.mjs"
-Cohesion: 0.09
-Nodes (39): DEFAULT_TALENT_MOD, isPowerArmourFearless(), powerArmourAttackCtxProvider(), powerArmourFearMods(), powerArmourRollFxProvider(), powerArmourTestModProvider(), pushProviderOnce(), registerPowerArmourProviders() (+31 more)
+### Community 162 - "deathcult/boot.mjs"
+Cohesion: 0.36
+Nodes (12): charBonus(), halfUp(), registerDeathCultMechanics(), actorHasDeathCultItem(), creedDoctrineOf(), hasAnatomyOfDeath(), hasDanceOfDeath(), hasDarknessFriend() (+4 more)
 
 ### Community 163 - "bioscan.mjs"
-Cohesion: 0.15
-Nodes (25): buildBodyState(), implantCatColor(), assetUrl(), buildBioscan(), buildCalloutPath(), CAT_LABEL, buildCyberLimbDefs(), CUT_POLYS (+17 more)
+Cohesion: 0.09
+Nodes (42): buildBodyState(), assetUrl(), buildBioscan(), buildCalloutPath(), CAT_LABEL, buildCyberLimbDefs(), CUT_POLYS, f() (+34 more)
 
 ### Community 164 - "glb-mesh-gl.mjs"
-Cohesion: 0.07
-Nodes (21): COMP_BYTES, compileGlbShader(), extractImageSpec(), fetchGlbArrayBufferCached(), GlbMeshRenderer, _INFLIGHT_GLB_FETCH, _IS_LITTLE_ENDIAN, mat4FromTRS() (+13 more)
+Cohesion: 0.08
+Nodes (18): COMP_BYTES, compileGlbShader(), extractImageSpec(), fetchGlbArrayBufferCached(), GlbMeshRenderer, _INFLIGHT_GLB_FETCH, _IS_LITTLE_ENDIAN, mat4FromTRS() (+10 more)
 
-### Community 165 - "command/store.mjs"
-Cohesion: 0.18
-Nodes (24): _applyCommandActorOp(), _applyCommandReq(), _buildMemberFilter(), FRIENDLY_DISP(), isAuthorizedSquadMemberActor(), registerCommandSystem(), clampCommandInt(), COMMAND_SETTING (+16 more)
+### Community 165 - "sendGmRequest"
+Cohesion: 0.11
+Nodes (47): registerCraftSync(), registerTradeSync(), buildResetTurnBudgetUpdate(), resetTurnBudget(), _enqueueMsgResolution(), registerAutoCombat(), _resWriteQueues, mergeAttackResolution() (+39 more)
 
 ### Community 166 - "events-combo.mjs"
-Cohesion: 0.13
-Nodes (17): closeCombo(), comboKeydown(), ensureComboMenu(), pickCombo(), positionCombo(), handleCharGenChange(), handleCharGenInput(), handleActClick() (+9 more)
+Cohesion: 0.14
+Nodes (15): closeCombo(), comboKeydown(), ensureComboMenu(), openCombo(), pickCombo(), positionCombo(), handleCharGenChange(), handleCharGenInput() (+7 more)
 
 ### Community 167 - "ensureStyle"
-Cohesion: 0.12
-Nodes (37): clampLauncherPos(), initGmConsoleBoot(), lazyOpenHandle(), loadClocks(), loadGmScreen(), loadHandouts(), loadHub(), loadPalette() (+29 more)
+Cohesion: 0.09
+Nodes (46): clampLauncherPos(), initGmConsoleBoot(), lazyOpenHandle(), loadClocks(), loadGmScreen(), loadHandouts(), loadHub(), loadPalette() (+38 more)
 
 ### Community 168 - "psy-rules.mjs"
 Cohesion: 0.11
-Nodes (40): isAeldariPsyDiscipline(), psychicPowerCostXP(), PSY_DISCIPLINES, ASTRO_DISTANCES, ASTRO_INTERFERENCE, PSY_NATURES, PSY_PATHS, talentPsyFx() (+32 more)
+Nodes (40): isAeldariPsyDiscipline(), psychicPowerCostXP(), PSY_DISCIPLINES, ASTRO_DISTANCES, ASTRO_INTERFERENCE, PSY_NATURES, PSY_PATHS, AELDARI_RACES (+32 more)
 
 ### Community 169 - "template-loader.mjs"
-Cohesion: 0.06
-Nodes (35): refreshEnvironment(), registerCritFx(), AMMO_CATEGORIES, IMPROVEMENTS, BALANCE_PARRY_MOD, ACTOR_TAB_SUBTEMPLATES, AMMO_SUBTEMPLATES, ARMOR_SUBTEMPLATES (+27 more)
+Cohesion: 0.07
+Nodes (28): ACTOR_TAB_SUBTEMPLATES, AMMO_SUBTEMPLATES, ARMOR_SUBTEMPLATES, CHARACTER_TEMPLATES, COMMAND_SUBTEMPLATES, CYBER_ONLY_SUBTEMPLATES, DEFERRED_TEMPLATES, DRUG_SUBTEMPLATES (+20 more)
 
 ### Community 170 - "actorItemsArray"
 Cohesion: 0.14
 Nodes (45): computeCharacteristics(), actorEliteText(), corposantLuminenShockRange(), effectiveMechanicumRarity(), findInstalledImplant(), findOwnedItem(), getBetaWaveGenerator(), getBinaryCortex() (+37 more)
 
-### Community 171 - "defile.mjs"
-Cohesion: 0.16
-Nodes (16): clearDefileCache(), ensureCache(), getDefileWeaponSync(), resolveDefileWeaponAsync(), runDefileApply(), wireDefileListeners(), _addFlatDamage(), DEMON_INF_FORMULAS (+8 more)
+### Community 171 - "renderers-ritual.mjs"
+Cohesion: 0.19
+Nodes (12): BLIND_MOD_TITLES, KEY_STAGES, mountDialsGame(), mountHardwareGame(), mountLitanyGame(), mountShellGame(), ROMAN, VALVE_STOPS (+4 more)
 
 ### Community 172 - "audio.mjs"
-Cohesion: 0.13
-Nodes (40): mountNetmapGame(), NODE_META, mountPairsGame(), PAIR_WIRE_COLORS, mountPocketsGame(), mountPolarityGame(), PAT_LABELS, buildGridOffscreen() (+32 more)
+Cohesion: 0.12
+Nodes (52): mountNetmapGame(), NODE_META, HACK_CIPHER_ALPHABETS, HACK_CIPHER_PHRASES, HACK_DIAL_WORDS, HACK_EXTENDED_GAME_TYPES, HACK_EXTENDED_PRESETS, HACK_LITANIES (+44 more)
 
 ### Community 173 - "audio.mjs"
-Cohesion: 0.09
-Nodes (27): ctx(), getNoiseBuffer(), hackSfx, noiseBurst(), tone(), mountCipherGame(), mountWiresGame(), PIN_TAGS (+19 more)
+Cohesion: 0.10
+Nodes (29): ctx(), getNoiseBuffer(), hackSfx, noiseBurst(), tone(), mountPairsGame(), PAIR_WIRE_COLORS, mountPocketsGame() (+21 more)
 
 ### Community 174 - "step-faith.mjs"
-Cohesion: 0.11
-Nodes (10): SEER_PATH_KEYS, CharGenFaithMixin, CharGenPowersMixin, faithEffect(), getAllowedAeldariPsyDisciplines(), resolveCultureFx(), miracleMetaByName(), applyCreationGrants() (+2 more)
+Cohesion: 0.09
+Nodes (19): computeStepBlocker(), computeStepSummary(), CharGenCommitMixin, pathStepsUsed(), walksPaths(), handleOriginClick(), CharGenAeldariOriginMixin, CharGenFaithMixin (+11 more)
 
 ### Community 175 - "TradeExchangeApp"
-Cohesion: 0.12
-Nodes (13): actorInfTotal(), canViewPartyActor(), listAvailableShips(), listNegotiatorGroups(), nextId(), openTradeExchange(), TradeExchangeApp, writeSession() (+5 more)
+Cohesion: 0.13
+Nodes (11): actorAlignmentKey(), actorInfTotal(), canViewPartyActor(), listAvailableShips(), listNegotiatorGroups(), nextId(), openTradeExchange(), TradeExchangeApp (+3 more)
 
 ### Community 176 - "predicates.mjs"
-Cohesion: 0.11
-Nodes (30): IMPROVEMENT_BONUS, getHarlequinRoleMask(), ANCIENT_MASTERY_RACES, buildCharacterContext(), prepareEncumbranceAndMovement(), DERIVED_ACTOR_PROVIDERS, prepareCharacterData(), registerDerivedActorProvider() (+22 more)
+Cohesion: 0.10
+Nodes (40): armorModApForLocation(), getArmorModEffects(), IMPROVEMENT_BONUS, getHarlequinRoleMask(), itemHasMech(), ANCIENT_MASTERY_RACES, calcLocationAP(), combineStackBucket() (+32 more)
 
 ### Community 177 - "boot/init.mjs"
 Cohesion: 0.25
 Nodes (17): applyMode(), clampWindowPositionToViewport(), endDrag(), FIXED_FOUNDRY_APP_IDS, getExpandedSidebarWidth(), installFastWindowClose(), installGpuWindowDrag(), installPerf() (+9 more)
 
 ### Community 178 - "scene-dock.mjs"
-Cohesion: 0.14
-Nodes (36): bindActivate(), buildSceneDockModel(), _callbacks, DEFAULT_USER_COLORS, ensureGlobalDockListeners(), formatSigned(), handlePlayerOrbClick(), initialOf() (+28 more)
+Cohesion: 0.09
+Nodes (54): bindActivate(), buildSceneDockModel(), _callbacks, DEFAULT_USER_COLORS, ensureGlobalDockListeners(), formatSigned(), handlePlayerOrbClick(), initialOf() (+46 more)
 
 ### Community 179 - "campaign-hub.mjs"
-Cohesion: 0.07
-Nodes (21): appendSessionLog(), BaseApp, buildDiscordRecap(), CampaignHub, defaultHub(), readCampaignHub(), saveCampaignHub(), BaseApp (+13 more)
+Cohesion: 0.11
+Nodes (13): appendSessionLog(), BaseApp, buildDiscordRecap(), CampaignHub, defaultHub(), HUB_SETTING, HUB_TEMPLATES, NPC_ATTITUDES (+5 more)
 
 ### Community 180 - "protectorate/dialogs.mjs"
 Cohesion: 0.22
-Nodes (20): domRoot(), openBuildImprovementDialog(), openContractDialog(), openEditImprovementDialog(), openTitheDialog(), closePlanetContextMenu(), fmtFxSummary(), fmtResFlow() (+12 more)
+Nodes (22): domRoot(), openBuildImprovementDialog(), openContractDialog(), openEditImprovementDialog(), openTitheDialog(), closePlanetContextMenu(), fmtFxSummary(), fmtResFlow() (+14 more)
 
 ### Community 181 - "map-backdrop.mjs"
 Cohesion: 0.07
@@ -1014,7 +1016,7 @@ Nodes (65): bbox(), blobPoly(), boxHit(), buildSectorFrontier(), buildSubsectorM
 
 ### Community 182 - "helpers/powers.mjs"
 Cohesion: 0.13
-Nodes (22): SIGILLITE_RUNES_GROUP_KEY, SIGILLITE_RUNES_GROUP_LABEL, TECH_DISCIPLINES, DISC_COLOR, PSY_ICON, PSY_TARGETED, TECH_COLOR, TECH_ICON (+14 more)
+Nodes (26): SIGILLITE_RUNES_GROUP_KEY, SIGILLITE_RUNES_GROUP_LABEL, DISC_COLOR, PSY_ICON, PSY_TARGETED, TECH_COLOR, TECH_ICON, addPsyFocus() (+18 more)
 
 ### Community 183 - "cold-trade-ui.mjs"
 Cohesion: 0.19
@@ -1034,7 +1036,7 @@ Nodes (36): applyCraftOpAsGM(), applyCraftPatch(), _canAssignCrafter(), _clampIn
 
 ### Community 187 - "combat/initiative.mjs"
 Cohesion: 0.15
-Nodes (23): addSelectedTokensToCombat(), _aeInitDelta(), autoRollInitiative(), ELDAR_INIT_RACES, findNextLivingTurn(), hasEldarTripleInit(), initiativeDiceFormula(), initiativePlan() (+15 more)
+Nodes (24): addSelectedTokensToCombat(), _aeInitDelta(), autoRollInitiative(), ELDAR_INIT_RACES, findNextLivingTurn(), hasEldarTripleInit(), initiativeDiceFormula(), initiativePlan() (+16 more)
 
 ### Community 188 - "bestiary-daemons.mjs"
 Cohesion: 0.32
@@ -1048,8 +1050,8 @@ Cohesion: 0.11
 Nodes (9): CogitatorConsole, _getSessionEntry(), openCogitator(), buildPageTreeRows(), canEditCogitator(), extractInlineLinkTargets(), getCogOwnerIds(), linkCommand() (+1 more)
 
 ### Community 190 - "WhDialog"
-Cohesion: 0.15
-Nodes (31): clamp(), handleCampaignAction(), mutateCampaign(), postCampaignCard(), rid(), actorOptions(), formVal(), openCampaignDialog() (+23 more)
+Cohesion: 0.13
+Nodes (35): clamp(), handleCampaignAction(), mutateCampaign(), postCampaignCard(), rid(), actorOptions(), formVal(), openCampaignDialog() (+27 more)
 
 ### Community 191 - "compendium-seed.mjs"
 Cohesion: 0.09
@@ -1060,24 +1062,24 @@ Cohesion: 0.09
 Nodes (20): 1. Иерархия слоёв и правила зависимостей, 2. Карта декомпозированных функциональных блоков (48 фасадов), 3. Модульные шаблоны (`.hbs`) и стили (`.css`), 4. Конвейер проверки качества, Warhammer DBC — Жёсткая модульно-блочная архитектура системы (`v0.6.5`), Warhammer DBC — система для Foundry VTT, Боевая и тактическая автоматика, Выпуск нового релиза (+12 more)
 
 ### Community 193 - "armor-mods.mjs"
-Cohesion: 0.19
-Nodes (20): armorModApForLocation(), CHAR_ALIAS_MAP, collectItemSkillBonuses(), _entryMatchesTarget(), _extractInlineSpec(), getArmorModEffects(), getInstalledArmorMods(), isActiveGearOrTool() (+12 more)
+Cohesion: 0.14
+Nodes (22): CHAR_ALIAS_MAP, collectItemSkillBonuses(), _entryMatchesTarget(), _extractInlineSpec(), getInstalledArmorMods(), _isInstalledImplant(), _normalizeCharKey(), _normalizeSkillKey() (+14 more)
 
 ### Community 195 - "cogitator/model.mjs"
 Cohesion: 0.17
 Nodes (32): expandFolderChain(), FP(), openAnchoredMenu(), openFolderDialog(), openLinkDialog(), openPasswordDialog(), pageOptionLabel(), showBodyContextMenu() (+24 more)
 
-### Community 196 - "handouts-spotlight.mjs"
-Cohesion: 0.05
-Nodes (69): computeSkillInfo(), createImprovNpc(), extractLootFromActor(), getCombatantMiniStatblock(), getSkillsList(), rollSkillCheck(), verifyCheckMessage(), displayNameFor() (+61 more)
+### Community 196 - "util.mjs"
+Cohesion: 0.08
+Nodes (31): BaseApp, broadcastHandout(), buildPublicHandoutPayload(), _consumedHandoutRolls, HANDOUT_STYLES, HandoutsApp, openHandoutsApp(), openSpotlightDialog() (+23 more)
 
-### Community 197 - "dialogs-dynasty.mjs"
-Cohesion: 0.24
-Nodes (15): domRoot(), openDynastyHeirloomDialog(), openDynastyLegacyDialog(), openDynastyLineageDialog(), wireImagePicker(), rid(), legacyFxChips(), renderDynastyTab() (+7 more)
+### Community 197 - "warhammer-dbc.mjs"
+Cohesion: 0.26
+Nodes (8): _dt, WH_DICE, _whBindTray(), _whBuildTray(), _whDTFormula(), _whMountTray(), _whRenderTray(), _whRollTray()
 
 ### Community 198 - "veil/app.mjs"
-Cohesion: 0.10
-Nodes (38): openTarotReader(), openVeilMystic(), refreshVeilWindow(), buildDefileData(), wireRitualListeners(), currentScene(), navigatorsList(), _newDefile() (+30 more)
+Cohesion: 0.04
+Nodes (63): openTarotReader(), openVeilMystic(), refreshVeilWindow(), VeilMystic, clearDefileCache(), ensureCache(), getDefileWeaponSync(), resolveDefileWeaponAsync() (+55 more)
 
 ### Community 199 - "История изменений — Warhammer DBC"
 Cohesion: 0.06
@@ -1085,23 +1087,25 @@ Nodes (30): v0.6.24 — Ауспекс Сектора и Звёздные Сис
 
 ### Community 200 - "tech-preview.mjs"
 Cohesion: 0.13
-Nodes (30): techMeta(), charAbbr(), computeTechUpkeepSummary(), countTalentStacks(), DMG_SHORT, evalSimpleXCost(), FATIGUE_EXEMPT, getActorItems() (+22 more)
+Nodes (31): techMeta(), charAbbr(), computeTechUpkeepSummary(), countTalentStacks(), DMG_SHORT, evalSimpleXCost(), FATIGUE_EXEMPT, getActorItems() (+23 more)
 
 ### Community 201 - "core.mjs"
-Cohesion: 0.10
-Nodes (39): nightSector(), hasElite(), activeCon(), cid(), feastOfFearActive(), hasMod(), hasStructuredBonusFor(), _isActiveNlItem() (+31 more)
+Cohesion: 0.11
+Nodes (34): actorEliteList(), hasElite(), activeCon(), cid(), feastOfFearActive(), hasMod(), hasStructuredBonusFor(), _isActiveNlItem() (+26 more)
 
 ### Community 202 - "sector/boot.mjs"
-Cohesion: 0.16
-Nodes (19): resolveActiveSectorName(), _atlasContainsActor(), _ensureDrawer(), focusSystemOnMap(), handleSectorFleetSocket(), initSectorDrawer(), openProtectorate(), refreshSectorDrawer() (+11 more)
+Cohesion: 0.32
+Nodes (12): resolveActiveSectorName(), _atlasContainsActor(), _ensureDrawer(), focusSystemOnMap(), handleSectorFleetSocket(), initSectorDrawer(), openProtectorate(), refreshSectorDrawer() (+4 more)
 
 ### Community 203 - "hacking/app.mjs"
 Cohesion: 0.15
 Nodes (15): _activeChallengeApps, applyLiveChallengeCommand(), closeActiveChallengeApp(), fmtClock(), getGlobalHackTimeScale(), getHackMinigamesMode(), HackMinigameApp, MOUNT_LOADERS (+7 more)
 
-### Community 204 - "dialogs-lore.mjs"
-Cohesion: 0.28
-Nodes (15): costChipsHtml(), domRoot(), _fmtResShort(), openContractReaderDialog(), openCrisisEditorDialog(), openCustomEventDialog(), openDiplomacyDialog(), openHandcraftedContractDialog() (+7 more)
+### Community 204 - "bestiary-tyranids.mjs"
+Cohesion: 0.17
+Nodes (7): {
+  CH, SK, tr, ab, wp, tal, psy, unnat, nat, fear, sizeTr
+}, DARK_SIGHT, HIVE_FLEETS, INSTINCT, LIVING_AMMO, TYRANID_DEFS, tyranidEntries()
 
 ### Community 205 - "HololithCamera"
 Cohesion: 0.15
@@ -1116,16 +1120,16 @@ Cohesion: 0.15
 Nodes (15): BaseApp, buildClockSvg(), CLOCK_COLORS, ClocksTimersApp, createClock(), handleTimerBroadcast(), openClocksTimers(), readClocksStore() (+7 more)
 
 ### Community 208 - "chase-stealth-40k.mjs"
-Cohesion: 0.24
-Nodes (7): BaseApp, ChaseStealthApp, computeAlarmStage(), defaultState(), openChaseStealth(), readState(), saveState()
+Cohesion: 0.18
+Nodes (12): BaseApp, CHASE_MODES_40K, ChaseStealthApp, COMPLICATIONS_40K, computeAlarmStage(), defaultState(), GUARD_PRESETS_40K, _memState (+4 more)
 
-### Community 209 - "system-3d.mjs"
-Cohesion: 0.05
-Nodes (61): buildAxialModelMatrix(), buildModelMatrix(), clearExpiredPings(), clearExpiredSystemPings(), emitSectorPing(), emitSystemPing(), getActiveSystemPings(), installSectorPingSocket() (+53 more)
+### Community 209 - "system3d/shaders.mjs"
+Cohesion: 0.20
+Nodes (10): BELT_FS, BELT_VS, BODY_FS, BODY_VS, compileShader(), FULLSCREEN_VS, linkProg(), SKY_FS (+2 more)
 
 ### Community 210 - "cogitator-audio.mjs"
 Cohesion: 0.13
-Nodes (26): isAudioContextReady(), wireAudioContextUnlock(), applyMotionMode(), clickNoise(), COGITATOR_CUES, CogitatorAudio, CUE_LEVEL_TRIM, _customBuffers (+18 more)
+Nodes (27): getSharedAudioContext(), isAudioContextReady(), wireAudioContextUnlock(), applyMotionMode(), clickNoise(), COGITATOR_CUES, CogitatorAudio, CUE_LEVEL_TRIM (+19 more)
 
 ### Community 211 - "sanitizePsyFormulaOrNum"
 Cohesion: 0.60
@@ -1140,12 +1144,12 @@ Cohesion: 0.18
 Nodes (20): applyChallengeConsequences(), bindDoorControlsOnCanvas(), consumeIncomingChallenge(), consumeLiveCommand(), _gmChallenges, _gmRequests, initHackingBoot(), injectPlayerListButtons() (+12 more)
 
 ### Community 214 - "Warhammer DBC — Полная карта системы (`v0.6.14`)"
-Cohesion: 0.14
-Nodes (14): 1. Быстрый поиск: «Хочу изменить X → открывай файл Y», 3. Потоки данных в рантайме (Boot, Derived, Бой и GM-релей), 4. Полный реестр 48 модульных фасадов и их блоков, 5. Карта безопасности GM-релеев (`socket-auth`), 6. Шаблоны (`.hbs`) и стили (`.css`), 8. Команды проверки и релиза, Warhammer DBC — Полная карта системы (`v0.6.14`), Стили (`styles/` — 100 файлов) (+6 more)
+Cohesion: 0.18
+Nodes (11): 3. Потоки данных в рантайме (Boot, Derived, Бой и GM-релей), 4. Полный реестр 48 модульных фасадов и их блоков, 6. Шаблоны (`.hbs`) и стили (`.css`), 8. Команды проверки и релиза, Warhammer DBC — Полная карта системы (`v0.6.14`), Стили (`styles/` — 100 файлов), Уровень 4: `combat/`, `loyalists/`, `nightlords/`, Уровень 5: `automation/` (+3 more)
 
 ### Community 215 - "header-chrome.mjs"
-Cohesion: 0.14
-Nodes (25): actorItemsArray(), AELDARI_SET, isNightLordCharacter(), isNightLordShip(), ITEM_SKIN_AUTO, ITEM_SKIN_FLAG, ITEM_SKIN_GROUPS, ITEM_SKIN_SCOPE (+17 more)
+Cohesion: 0.24
+Nodes (15): actorItemsArray(), AELDARI_SET, isNightLordCharacter(), isNightLordShip(), ITEM_SKIN_GROUPS, ITEM_SKINS, LEGION_ITEM_SKIN_MAP, matchFactionText() (+7 more)
 
 ### Community 216 - "cast.mjs"
 Cohesion: 0.20
@@ -1157,21 +1161,17 @@ Nodes (12): {
   CH, SK, tr, ab, wp, arm, gun, tal, psy, dis, unnat, nat, fear, sizeTr
 }, CLOUD_FLIES, CONTAGION(), deathGuardEntries(), DG_COMPANIES, DG_CORE, DISGUSTINGLY, makeRec() (+4 more)
 
-### Community 218 - "attack-dialog-view.mjs"
-Cohesion: 0.22
-Nodes (9): WEAPON_CLASSES, AttackMixin, fmtCondProp(), fmtTalLbl(), makeMods(), renderAttackDialogContent(), sgn(), splitLbl() (+1 more)
+### Community 218 - "vehicle/runtime.mjs"
+Cohesion: 0.33
+Nodes (9): VEHICLE_AIM_TARGETS, computeTargetVehicleDefense(), sgn(), showVehicleFireDialog(), bindVehicleCrewListeners(), handleDropActor(), _migratedCrewActors, migrateLegacyCrew() (+1 more)
 
 ### Community 219 - "item-icons.mjs"
-Cohesion: 0.09
-Nodes (23): _dt, WH_DICE, _whBindTray(), _whBuildTray(), _whDTFormula(), _whMountTray(), _whRenderTray(), _whRollTray() (+15 more)
+Cohesion: 0.15
+Nodes (15): _applyShipIdentityToAllShips(), _lastKnownActorMeta, AMMO_CAT_ICON, DRUG_CAT_ICON, isGenericImg(), itemIconFor(), meleeFormIcon(), PSY_DISC (+7 more)
 
 ### Community 220 - "loyalist-engines/index.mjs"
 Cohesion: 0.14
 Nodes (10): ARBITES_GUARD_ENGINES, ASSASSINS_ENGINES, ASTARTES_CUSTODES_ENGINES, ECCLESIARCHY_SORORITAS_ENGINES, LEGACY_ALIASES, LOYAL_ENGINES, RAW_ENGINES, INQUISITION_ROGUE_TRADERS_ENGINES (+2 more)
-
-### Community 221 - "bioscan-mechadendrites.mjs"
-Cohesion: 0.18
-Nodes (19): cubicBezierAt(), f(), FALLBACK_CYCLE, HARNESS_SET, MAX_MECHADENDRITES, MECHADENDRITE_PRESET_META, MECHADENDRITE_PRESET_ORDER, MECHADENDRITE_PRESETS (+11 more)
 
 ### Community 222 - "scroll-keeper.mjs"
 Cohesion: 0.24
@@ -1181,9 +1181,9 @@ Nodes (12): _applyGenByRoot, _applyRafByRoot, applyScroll(), ensureScrollTracker
 Cohesion: 0.35
 Nodes (17): renderPresetStrip(), renderResetButton(), renderScopeBadge(), renderSegmentedRow(), renderSliderRow(), renderToggleRow(), renderSettingsHubHTML(), AUDIO_SOUNDBOARD (+9 more)
 
-### Community 224 - "sectors-char.mjs"
-Cohesion: 0.15
-Nodes (30): showRange(), charSectors(), faithSector(), batchToggleCombat(), batchToggleHidden(), batchToggleTarget(), closeAfter(), keepOpen() (+22 more)
+### Community 224 - "token-variants.mjs"
+Cohesion: 0.53
+Nodes (8): applyVariant(), currentImg(), FP(), initTokenVariants(), showVariantManager(), showVariantPalette(), tokenVariants(), wireManager()
 
 ### Community 225 - "DioramaCamera"
 Cohesion: 0.19
@@ -1193,13 +1193,15 @@ Nodes (3): DioramaCamera, lookAtMat4(), perspectiveMat4()
 Cohesion: 0.23
 Nodes (11): MIRACLE_BY_EN, MIRACLE_BY_NAME, PRAYER_NAMES, TOAD_MIRACLES_META, get(), isPsyRatingTalent(), registerToadSettings(), toadBprOn() (+3 more)
 
-### Community 227 - "character/fatigue.mjs"
-Cohesion: 0.26
-Nodes (8): addSlowCharDamage(), CHAR_DAMAGE_KEYS, computeRestCharDamageRecovery(), hasAnyCharDamage(), normalizeSlowCharDamagePools(), SLOW_CHAR_DAMAGE_FLAG, VALID_STATS, FatigueMixin
+### Community 227 - "sigillite-talents-fix.mjs"
+Cohesion: 0.36
+Nodes (7): clearBestiaryPackCache(), installPackCache(), invalidatePack(), buildSigilliteCanonicalMaps(), diffSigilliteDoc(), normKey(), runSigilliteTalentsFix()
 
-### Community 228 - "weapon-grips.mjs"
-Cohesion: 0.33
-Nodes (8): migrateWeaponGrips(), autoFlag(), deriveGrips(), DTYPE, EN_TO_KEY, migrateWeaponGrips(), parseWeaponSpecial(), weaponPatch()
+### Community 228 - "bestiary-expanded-galaxy.mjs"
+Cohesion: 0.39
+Nodes (8): ASTARTES_CORE, {
+  CH, SK, tr, ab, wp, arm, ff, tal, psy, tech, unnat, nat, fear, sizeTr
+}, chaosExpandedEntries(), DARK_SIGHT, expandedGalaxyEntries(), imperialExpandedEntries(), makeRec(), wildGalaxyEntries()
 
 ### Community 229 - "webway-canvas.mjs"
 Cohesion: 0.31
@@ -1209,37 +1211,37 @@ Nodes (13): distToEdge(), drawBackdrop(), drawEdges(), drawEditorPill2D(), drawH
 Cohesion: 0.27
 Nodes (11): LazyChangelogLauncher, LazySystemSettingsLauncher, _loadChangelog(), _loadSettings(), mountSettingsConfigBanner(), mountSettingsSidebarButton(), openChangelog(), openSystemSettings() (+3 more)
 
-### Community 231 - "vitals.mjs"
-Cohesion: 0.29
-Nodes (7): ALL_KEYS, STA_KEYS, VITAL_MAX_STAGE, vitalCharMods(), VITALS, VITALS_MAP, vitalStage()
+### Community 231 - "talent-hooks.mjs"
+Cohesion: 0.43
+Nodes (5): applyOnAdd(), onAddFx(), TALENT_MECH, _actorQueues, enqueueTalentHook()
 
 ### Community 232 - "statuses.mjs"
 Cohesion: 0.18
 Nodes (15): autoDead(), BY_ID, hasStatus(), markDefeated(), migrateStatusIcons(), needsStatusSync(), registerStatuses(), statusToSheet() (+7 more)
 
 ### Community 233 - "context-origin-factions.mjs"
-Cohesion: 0.04
-Nodes (60): CharGenAlignLoyalistMixin, standardFateContext(), hasChaosPactElite(), buildExoditeWorldOptions(), CHAOS_PATRONS, CHAOS_PATRONS_MAP, chaosPatronMeta(), HAEM_STAGE_GRANTS (+52 more)
+Cohesion: 0.06
+Nodes (35): CharGenAlignLoyalistMixin, standardFateContext(), hasChaosPactElite(), AELDARI_BRANCHES, AELDARI_PSY_DISCIPLINES_BY_BRANCH, buildExoditeWorldOptions(), getExoditeWorld(), CHAOS_PATRONS (+27 more)
 
 ### Community 234 - "WarhammerItemSheet"
-Cohesion: 0.23
-Nodes (3): _ensureItemRuntime(), WarhammerItemSheet, WhItemSheetBase
+Cohesion: 0.21
+Nodes (4): TECH_DISCIPLINES, _ensureItemRuntime(), WarhammerItemSheet, WhItemSheetBase
 
-### Community 236 - "turn-effects.mjs"
-Cohesion: 0.10
-Nodes (38): applyOps(), CHAR, DICE, effectsIn(), markDead(), OP_LABEL, parseCritical(), rollN() (+30 more)
+### Community 236 - "daemon-actions.mjs"
+Cohesion: 0.18
+Nodes (21): actorDaemonFeatures(), computeHostEjectionInfo(), computeVesselFeastHeal(), computeWarpInstabilityResult(), DOMINION_MODIFIERS, hasUnnaturalWillpower(), HIGH_RANKS_FOR_DOMINION, itemsArray() (+13 more)
 
 ### Community 237 - "gi"
-Cohesion: 0.08
-Nodes (58): isImperialLoyalist(), isNonImperialRace(), gi(), activeSigns(), applyCleansingPoints(), card(), corOf(), INSANITY_STEPS (+50 more)
+Cohesion: 0.06
+Nodes (84): loyalVirtueByKey(), affilBenefit(), affilTitle(), isImperialLoyalist(), isNonImperialRace(), PSY_FX_PROVIDERS, gi(), activePrayerOf() (+76 more)
 
 ### Community 238 - "drukhari-gear.mjs"
 Cohesion: 0.24
 Nodes (8): CLONE_FIELD_TABLE, cloneFieldTier(), D(), DRUKHARI_GEAR, fx(), FX0, SHADOW_FIELD, STUB_RULES
 
-### Community 239 - "listeners/relations.mjs"
-Cohesion: 0.39
-Nodes (7): affinityToTrust(), bindRelations(), bindRelationsUI(), handleRelationsActorDrop(), _openRelDialog(), _openRelGraph(), _resolveDroppedActor()
+### Community 239 - "actor-sheet.mjs"
+Cohesion: 0.15
+Nodes (17): affinityToTrust(), needContextBlock(), needListener(), resolveTabNeed(), SAFE_VIEW_SELECTOR, TAB_MANIFEST, tabNeedsDraggableItems(), _installLazyMixin() (+9 more)
 
 ### Community 240 - "directory-icons.mjs"
 Cohesion: 0.31
@@ -1249,13 +1251,21 @@ Nodes (10): isStockSystemIcon(), _appObservers, buildFolderPathMap(), disconnect
 Cohesion: 0.16
 Nodes (9): fmtChangelogInline(), KIND_META, openChangelog(), WarhammerChangelogApp, CHANGELOG_RELEASES, formatFullChangelogMarkdown(), formatReleaseMarkdown(), GITHUB_RELEASES_URL (+1 more)
 
+### Community 242 - "talent-trait-index.mjs"
+Cohesion: 0.38
+Nodes (6): buildRuMap(), getTalentRuMap(), getTraitRuMap(), TALENT_FOLDERS, TALENT_ROWS, TRAIT_NAMES
+
 ### Community 243 - "defaults.mjs"
 Cohesion: 0.31
 Nodes (7): CHARACTER_CHAR_KEYS, CHARACTER_SKILL_KEYS, makeCharacterActorDefaults(), makeCharacterCharacteristics(), makeCharacterCharDamage(), makeCharacterSkills(), SYSTEM_DEFAULTS
 
+### Community 244 - "listeners/active-buffs.mjs"
+Cohesion: 0.48
+Nodes (6): bindActiveBuffs(), bindActiveBuffsUI(), _openCreateEffectDialog(), QUICK_PRESETS, _resolveEffect(), buildPsySustainUpdate()
+
 ### Community 246 - "item/runtime.mjs"
-Cohesion: 0.10
-Nodes (26): _CHAR_BONUS_KEYS, parsePsyProps(), PROP_KEY, _resolveCharFormula(), _splitTopLevel(), WEAPON_PROPERTIES, WEAPON_PROPERTIES_LIST, wrapIxFields() (+18 more)
+Cohesion: 0.18
+Nodes (17): _CHAR_BONUS_KEYS, parsePsyProps(), PROP_KEY, _resolveCharFormula(), _splitTopLevel(), WEAPON_PROPERTIES, applyPropRatingValue(), bindChange() (+9 more)
 
 ### Community 247 - "intoxication.mjs"
 Cohesion: 0.31
@@ -1274,22 +1284,22 @@ Cohesion: 0.50
 Nodes (3): Обязательная геометрия диалогов с прокруткой, Правила разработки Warhammer DBC, Проверка перед завершением
 
 ## Knowledge Gaps
-- **11 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **9 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `esc()` connect `esc` to `ship-hud.mjs`, `elite-become.mjs`, `protectorate.mjs`, `cogitator-gen.mjs`, `editor-panel-wire.mjs`, `infamy-points.mjs`, `widget.mjs`, `inspector.mjs`, `creation/gear-grant.mjs`, `propagation.mjs`, `chargen/constants.mjs`, `veil/tarot.mjs`, `apothecarion.mjs`, `archive-index.mjs`, `bestiary-forge.mjs`, `constants/scene-nexus.mjs`, `vehicle/context.mjs`, `power-armour-history.mjs`, `aeldari-path-engine.mjs`, `campaign/state.mjs`, `rules-math.mjs`, `elite-consoles.mjs`, `quality.mjs`, `bestiary-library.mjs`, `ship/runtime.mjs`, `tab.mjs`, `automation/init.mjs`, `view-catalog.mjs`, `ship-forge.mjs`, `necro-hack.mjs`, `abilities.mjs`, `daemon-sheet.mjs`, `isAeldariBranch`, `battle-hq.mjs`, `bestiary/app.mjs`, `constants/characteristics.mjs`, `canEditActor`, `picker-gear.mjs`, `system-editor.mjs`, `rules-math.mjs`, `registerGmRequestHandler`, `state-storage.mjs`, `view-data.mjs`, `wallet-ui.mjs`, `character/shared.mjs`, `gm-screen.mjs`, `psy/apply.mjs`, `webway-controller.mjs`, `actor-sheet.mjs`, `chargen-iconography.mjs`, `apps/environment.mjs`, `core/utils.mjs`, `buildAutomationApi`, `combat/command.mjs`, `toad-rules.mjs`, `veil/rituals.mjs`, `claw-lord.mjs`, `WarhammerStarSystemSheet`, `CharGenGearDossierMixin`, `craft-workshop.mjs`, `world-sync/catalog.mjs`, `gi.mjs`, `evalTest`, `console.mjs`, `two-weapon/dialog.mjs`, `graph-actions.mjs`, `CraftWorkshop`, `ship/context.mjs`, `listeners/powers.mjs`, `library-browser.mjs`, `engine.mjs`, `action-wheel/controller.mjs`, `guide.mjs`, `snapshots.mjs`, `applyChatMode`, `tracker.mjs`, `auto-combat.mjs`, `sector-fleet.mjs`, `webway-inspector.mjs`, `trade-exchange.mjs`, `constants/relations.mjs`, `hacking-engines.mjs`, `gm-screen.mjs`, `scene-pins.mjs`, `refuse`, `tab-render.mjs`, `protectorate/controller.mjs`, `webway-dialogs.mjs`, `bioscan.mjs`, `command/store.mjs`, `ensureStyle`, `psy-rules.mjs`, `actorItemsArray`, `defile.mjs`, `audio.mjs`, `audio.mjs`, `step-faith.mjs`, `TradeExchangeApp`, `scene-dock.mjs`, `campaign-hub.mjs`, `protectorate/dialogs.mjs`, `map-backdrop.mjs`, `helpers/powers.mjs`, `cold-trade-ui.mjs`, `resolveChatIcon`, `combat/initiative.mjs`, `WhDialog`, `compendium-seed.mjs`, `CharGenCharsMixin`, `cogitator/model.mjs`, `handouts-spotlight.mjs`, `dialogs-dynasty.mjs`, `veil/app.mjs`, `tech-preview.mjs`, `core.mjs`, `sector/boot.mjs`, `hacking/app.mjs`, `dialogs-lore.mjs`, `manager.mjs`, `clocks-timers.mjs`, `chase-stealth-40k.mjs`, `system-3d.mjs`, `hacking/boot.mjs`, `cast.mjs`, `attack-dialog-view.mjs`, `render-sections.mjs`, `sectors-char.mjs`, `character/fatigue.mjs`, `context-origin-factions.mjs`, `turn-effects.mjs`, `gi`, `WarhammerChangelogApp`, `._executeHordeAttack`, `item/runtime.mjs`, `chat-compact.mjs`?**
-  _High betweenness centrality (0.483) - this node is a cross-community bridge._
-- **Should `elite-become.mjs` be split into smaller, more focused modules?**
-  _Cohesion score 0.03189655172413793 - nodes in this community are weakly interconnected._
-- **Why does `loadCanonicalCatalog()` connect `world-sync/catalog.mjs` to `mechanicum-arsenal.mjs`, `tech-effects-compiler.mjs`, `psychic-powers-library.mjs`, `aeldari-weapons.mjs`, `context-origin-factions.mjs`, `aeldari-armor.mjs`, `plan.mjs`, `elite-archetypes.mjs`, `constants/items.mjs`, `common.mjs`, `apply-catalog.mjs`, `ship-components.mjs`, `mechanicum-arsenal.mjs`, `nightlords-library.mjs`, `grant-lists.mjs`, `imperial-arsenal.mjs`?**
+- **Why does `esc()` connect `applyChatMode` to `ship-hud.mjs`, `helpers/noosphere-hacking.mjs`, `elite-become.mjs`, `protectorate.mjs`, `cogitator-gen.mjs`, `editor-panel-wire.mjs`, `infamy-points.mjs`, `widget.mjs`, `craft-workshop.mjs`, `system-render.mjs`, `creation/gear-grant.mjs`, `propagation.mjs`, `constants/characteristics.mjs`, `chargen/constants.mjs`, `veil/tarot.mjs`, `apothecarion.mjs`, `sector-drawer.mjs`, `bestiary-forge.mjs`, `constants/scene-nexus.mjs`, `vehicle/context.mjs`, `power-armour-history.mjs`, `aeldari-path-engine.mjs`, `campaign/state.mjs`, `rules-math.mjs`, `elite-consoles.mjs`, `quality.mjs`, `bestiary-library.mjs`, `abilities.mjs`, `tab.mjs`, `executors.mjs`, `view-catalog.mjs`, `plan.mjs`, `ship-forge.mjs`, `necro-hack.mjs`, `abilities.mjs`, `daemon-sheet.mjs`, `isAeldariBranch`, `battle-hq.mjs`, `picker-abilities.mjs`, `advancement.mjs`, `canEditActor`, `elite-view.mjs`, `aeldari-chargen.mjs`, `system-editor.mjs`, `refuse`, `registerGmRequestHandler`, `state-storage.mjs`, `apply-character.mjs`, `wallet-ui.mjs`, `character/shared.mjs`, `gm-screen.mjs`, `psy/apply.mjs`, `webway-controller.mjs`, `actor-sheet.mjs`, `chargen-iconography.mjs`, `apps/environment.mjs`, `core/utils.mjs`, `buildAutomationApi`, `inspector.mjs`, `combat/command.mjs`, `soundboard.mjs`, `veil/rituals.mjs`, `claw-lord.mjs`, `WarhammerStarSystemSheet`, `CharGenGearDossierMixin`, `elite.mjs`, `webway-inspector.mjs`, `gi.mjs`, `evalTest`, `console.mjs`, `step-aptitudes.mjs`, `view-data.mjs`, `combat-enhancements.mjs`, `graph-actions.mjs`, `openItemPicker`, `ship/context.mjs`, `listeners/powers.mjs`, `library-browser.mjs`, `engine.mjs`, `action-wheel/controller.mjs`, `snapshots.mjs`, `tracker.mjs`, `auto-combat.mjs`, `trade-market-editor.mjs`, `sector-fleet.mjs`, `webway-inspector.mjs`, `trade-exchange.mjs`, `constants/relations.mjs`, `graph-model.mjs`, `hacking-engines.mjs`, `helpers/utils.mjs`, `scene-pins.mjs`, `refuse`, `relations/mutations.mjs`, `downtime-40k.mjs`, `protectorate/controller.mjs`, `webway-dialogs.mjs`, `bioscan.mjs`, `sendGmRequest`, `events-combo.mjs`, `ensureStyle`, `psy-rules.mjs`, `actorItemsArray`, `renderers-ritual.mjs`, `audio.mjs`, `audio.mjs`, `step-faith.mjs`, `TradeExchangeApp`, `scene-dock.mjs`, `campaign-hub.mjs`, `protectorate/dialogs.mjs`, `map-backdrop.mjs`, `cold-trade-ui.mjs`, `resolveChatIcon`, `combat/initiative.mjs`, `WhDialog`, `compendium-seed.mjs`, `CharGenCharsMixin`, `cogitator/model.mjs`, `util.mjs`, `veil/app.mjs`, `tech-preview.mjs`, `core.mjs`, `hacking/app.mjs`, `manager.mjs`, `clocks-timers.mjs`, `chase-stealth-40k.mjs`, `hacking/boot.mjs`, `cast.mjs`, `vehicle/runtime.mjs`, `CharGenApp`, `render-sections.mjs`, `token-variants.mjs`, `context-origin-factions.mjs`, `daemon-actions.mjs`, `gi`, `WarhammerChangelogApp`, `listeners/active-buffs.mjs`, `item/runtime.mjs`, `chat-compact.mjs`?**
+  _High betweenness centrality (0.460) - this node is a cross-community bridge._
+- **Should `ship-hud.mjs` be split into smaller, more focused modules?**
+  _Cohesion score 0.11493506493506493 - nodes in this community are weakly interconnected._
+- **Why does `ensureStyle()` connect `ensureStyle` to `openItemPicker`, `themes.mjs`, `library-browser.mjs`, `engine.mjs`, `craft-workshop.mjs`, `creation/gear-grant.mjs`, `chargen/constants.mjs`, `trade-exchange.mjs`, `constants/scene-nexus.mjs`, `scene-pins.mjs`, `quality.mjs`, `legacy-sheet.mjs`, `protectorate/dialogs.mjs`, `battle-hq.mjs`, `picker-abilities.mjs`, `CogitatorConsole`, `veil/app.mjs`, `wallet-ui.mjs`, `sector/boot.mjs`, `hacking/app.mjs`, `quality.mjs`, `manager.mjs`, `gm-screen.mjs`, `hacking/boot.mjs`, `surgeon.mjs`, `CharGenApp`, `combat/command.mjs`, `veil-overlay.mjs`, `WarhammerItemSheet`, `actor-sheet.mjs`, `console.mjs`, `WarhammerVehicleSheet`, `graph-actions.mjs`?**
   _High betweenness centrality (0.015) - this node is a cross-community bridge._
+- **Should `helpers/noosphere-hacking.mjs` be split into smaller, more focused modules?**
+  _Cohesion score 0.12234042553191489 - nodes in this community are weakly interconnected._
+- **Why does `loadCanonicalCatalog()` connect `plan.mjs` to `mechanicum-arsenal.mjs`, `tech-effects-compiler.mjs`, `psychic-powers-library.mjs`, `aeldari-weapons.mjs`, `context-origin-factions.mjs`, `aeldari-armor.mjs`, `elite-archetypes.mjs`, `common.mjs`, `constants/items.mjs`, `apply-catalog.mjs`, `constants/mutations.mjs`, `ship-components.mjs`, `loyalists.mjs`, `mechanicum-arsenal.mjs`, `grant-lists.mjs`, `nightlords-library.mjs`, `imperial-arsenal.mjs`?**
+  _High betweenness centrality (0.014) - this node is a cross-community bridge._
+- **Should `elite-become.mjs` be split into smaller, more focused modules?**
+  _Cohesion score 0.08832425892316999 - nodes in this community are weakly interconnected._
 - **Should `protectorate.mjs` be split into smaller, more focused modules?**
-  _Cohesion score 0.07092907092907093 - nodes in this community are weakly interconnected._
-- **Why does `ensureStyle()` connect `ensureStyle` to `CraftWorkshop`, `elite-become.mjs`, `themes.mjs`, `library-browser.mjs`, `creation/gear-grant.mjs`, `chargen/constants.mjs`, `trade-exchange.mjs`, `RelationsGraphApp`, `constants/scene-nexus.mjs`, `scene-pins.mjs`, `template-loader.mjs`, `legacy-sheet.mjs`, `protectorate/dialogs.mjs`, `battle-hq.mjs`, `constants/characteristics.mjs`, `CogitatorConsole`, `picker-gear.mjs`, `veil/app.mjs`, `wallet-ui.mjs`, `sector/boot.mjs`, `hacking/app.mjs`, `quality.mjs`, `manager.mjs`, `gm-screen.mjs`, `hacking/boot.mjs`, `actor-sheet.mjs`, `surgeon.mjs`, `veil-overlay.mjs`, `WarhammerItemSheet`, `sheet-helpers.mjs`, `craft-workshop.mjs`, `command-console.mjs`, `console.mjs`, `WarhammerVehicleSheet`, `lifecycle.mjs`, `graph-actions.mjs`?**
-  _High betweenness centrality (0.012) - this node is a cross-community bridge._
-- **Should `cogitator-gen.mjs` be split into smaller, more focused modules?**
-  _Cohesion score 0.1111111111111111 - nodes in this community are weakly interconnected._
-- **Should `constants/star-system.mjs` be split into smaller, more focused modules?**
-  _Cohesion score 0.03625216580034653 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.06200411401704378 - nodes in this community are weakly interconnected._

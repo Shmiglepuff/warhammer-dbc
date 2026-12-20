@@ -189,8 +189,9 @@ test("Campaign CSS is lazy-bundled inside sector, has 0 backdrop-filter, and sup
 
 test("v0.8.35 manifest version and changelog entry are aligned", () => {
   const manifest = JSON.parse(read("system.json"));
-  assert.equal(manifest.version, "0.8.35");
-  assert.match(manifest.download, /v0\.8\.35\/warhammer-dbc\.zip$/);
-  assert.equal(CHANGELOG_RELEASES[0]?.version, "0.8.35");
-  assert.ok(CHANGELOG_RELEASES[0]?.sections?.length >= 3);
+  assert.match(manifest.version, /^0\.8\.(?:3[5-9]|[4-9]\d)$/);
+  assert.ok(manifest.download.endsWith(`/v${manifest.version}/warhammer-dbc.zip`));
+  const rel = CHANGELOG_RELEASES.find(r => r.version === "0.8.35");
+  assert.ok(rel, "v0.8.35 changelog entry must exist");
+  assert.ok(rel.sections?.length >= 3);
 });

@@ -932,7 +932,7 @@ export const IMPLANT_QUALITY_RULES = [
   {
     re: /speeding muscles|скоростн[а-яё]* мышц/i,
     category: "bioimplant",
-    poor:   { charValueBonuses: { ag: 5 }, speedMod: 1, initMod: 0 },
+    poor:   { charValueBonuses: { ag: 5 }, speedMod: 1, initMod: 4 },
     common: { charValueBonuses: { ag: 10 }, speedMod: 2, initMod: 4 },
     good:   { charValueBonuses: { ag: 10 }, speedMod: 2, initMod: 4 },
     best:   { charValueBonuses: { ag: 10 }, speedMod: 2, initMod: 4 }
@@ -1028,10 +1028,10 @@ export const IMPLANT_QUALITY_RULES = [
   {
     re: /auramite enhancement|аурамитов[а-яё]* улучшен/i,
     category: "bioimplant",
-    poor:   { charBonuses: { s: 6, t: 6, ag: 2 }, woundsBonus: 5, tbAbsorptionBody: 3 },
-    common: { charBonuses: { s: 6, t: 6, ag: 2 }, woundsBonus: 5, tbAbsorptionBody: 3 },
-    good:   { charBonuses: { s: 6, t: 6, ag: 2 }, woundsBonus: 5, tbAbsorptionBody: 3 },
-    best:   { charBonuses: { s: 6, t: 7, ag: 3 }, woundsBonus: 5, tbAbsorptionBody: 3 }
+    poor:   { charBonuses: { s: 6, t: 6, ag: 2 }, woundsBonus: 10, tbAbsorptionBody: 3 },
+    common: { charBonuses: { s: 6, t: 6, ag: 2 }, woundsBonus: 10, tbAbsorptionBody: 3 },
+    good:   { charBonuses: { s: 6, t: 6, ag: 2 }, woundsBonus: 10, tbAbsorptionBody: 3 },
+    best:   { charBonuses: { s: 6, t: 7, ag: 3 }, woundsBonus: 10, tbAbsorptionBody: 3 }
   },
   // ── Книга «Механикум и Сервиторы»: масштабирование по Качеству ──
   {

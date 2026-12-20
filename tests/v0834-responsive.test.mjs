@@ -113,10 +113,12 @@ test("Core hardware CSS enforces global dvw/dvh viewport bounds and compact term
 test("Character, Ship and secondary actor sheets have container queries and compact short-viewport mode", () => {
   const sheetCss = read("styles/cog/cog-sheet-reliquary.css");
   assert.match(sheetCss, /@container\s*\(max-width:\s*980px\)/);
-  assert.match(sheetCss, /@container\s*\(max-width:\s*900px\)/);
+  assert.match(sheetCss, /@container\s*\(max-width:\s*820px\)/, "compact single-row 10-card stats on medium/small sheets");
+  assert.match(sheetCss, /@container\s*\(max-width:\s*700px\)/);
   assert.match(sheetCss, /\.stx-skills\s+\.skills-grid/, "skills grid selector bug must remain fixed");
   assert.match(sheetCss, /@container\s*\(max-width:\s*720px\)/);
-  assert.match(sheetCss, /@container\s*\(max-width:\s*600px\)/);
+  assert.match(sheetCss, /@container\s*\(max-width:\s*580px\)\s*\{[^}]*\.stx-chars[^}]*repeat\(5,\s*minmax\(0,\s*96px\)\)/s, "5-col wrap must only activate <=580px body width and cap card width to preserve portrait shield proportions");
+  assert.doesNotMatch(sheetCss, /@container\s*\(max-width:\s*980px\)\s*\{[^}]*\.stx-chars/s, ".stx-chars must never prematurely wrap to 5x2 inside 980px query");
   assert.match(sheetCss, /@media\s*\(max-height:\s*800px\)/);
 
   const actorsCss = read("styles/cog/cog-actors-reliquary.css");

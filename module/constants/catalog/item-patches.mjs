@@ -2904,7 +2904,7 @@ export const ITEM_PATCHES = {
           "testMod": 30
         },
         "book": "aeldari-branches",
-        "deliveryMethod": "food"
+        "deliveryMethod": "pill"
       }
     },
     "drug|Презрение Мясника": {
@@ -3698,12 +3698,12 @@ export const ITEM_PATCHES = {
     },
     "gear|Кристаллизатор": {
       "system": {
-        "book": "core"
+        "book": "aeldari"
       }
     },
     "gear|Моносетевой Изменитель": {
       "system": {
-        "book": "core"
+        "book": "aeldari"
       }
     },
     "gear|Нейроповодок": {
@@ -3718,7 +3718,7 @@ export const ITEM_PATCHES = {
     },
     "gear|Психозарядник": {
       "system": {
-        "book": "core"
+        "book": "aeldari"
       }
     },
     "gear|Священное Писание": {
