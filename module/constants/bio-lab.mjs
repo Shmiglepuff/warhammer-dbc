@@ -64,14 +64,14 @@ export const BIO_OUTCOMES = [
   { key: "success", label: "Успех", dos: "1–4 степени успеха",
     text: "Получается имплант ровно того качества, которое задумывалось." },
   { key: "fail", label: "Провал", dos: "1–4 степени провала",
-    text: "Имплант выходит на категорию качества ниже. Best.Q при провале даёт сразу Comm.Q. Такой имплант можно вернуть в чан и за 3 цикла работы восстановить желаемое качество." },
+    text: "Имплант выходит на одну категорию качества ниже (для гемункульских имплантов без Good.Q: Best.Q → Comm.Q). Такой имплант можно вернуть в чан и за 3 цикла работы восстановить желаемое качество." },
   { key: "critFail", label: "Критический провал", dos: "5+ степеней провала",
     text: "Катастрофа, вариант выбирает ГМ. • Бесполезная биомасса: комок гниющей плоти. • Враждебный мутант: из чана вырывается оса-паразит, плотоядный усик или рычащий эмбрион и немедленно атакует создателя. • Сбой «настройки»: имплант выглядит как Comm.Q, но имеет скрытый дефект, который проявится позже." }
 ];
 
-/** Качество результата при провале: на ступень ниже, Best.Q → Comm.Q. */
-export function failQuality(target) {
-  if (target === "best") return "common";
+/** Качество результата при провале: на одну ступень ниже (у гемункульских имплантов без Good.Q: Best.Q → Comm.Q). */
+export function failQuality(target, { haemonculi = false } = {}) {
+  if (target === "best" && haemonculi) return "common";
   const i = Q_ORDER.indexOf(target);
   return Q_ORDER[Math.max(0, i - 1)];
 }
@@ -122,7 +122,7 @@ export function vatPlan({ vatKey, target, rarity, advanced, large, haemonculi, g
 
   return {
     vat, tgt, biomass, solution, cycles, freeSolution,
-    needTemplate: tgt.template,
+    needTemplate: Boolean(tgt.template || advanced),
     hours: cycles * 24,
     mod: tgt.mod + vat.mod + (Number(gmMod) || 0),
     rerolls: vat.rerolls,

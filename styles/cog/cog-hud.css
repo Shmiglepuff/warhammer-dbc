@@ -1734,10 +1734,19 @@ html.wh-theme-drukhari body.wh-hud-on.wh-hotbar-on #hotbar::after  { right: -40p
   box-shadow: 0 0 10px var(--rt-acc-glow, rgba(114, 207, 156, 0.34));
 }
 
-/* Масштабируем только по реальной ширине экрана (@media), а не по узкому #ui-middle (60%),
-   чтобы на 1080p/1440p шрифт и графика оставались 1:1 без размытого zoom! */
-@media (max-width: 1320px) {
+/* Масштабируем по ширине и малой высоте экрана (@media), чтобы на 1080p/1440p
+   шрифт и графика оставались 1:1, а на 1366×768 и 1280×720 HUD не теснил окна и канвас */
+.whx-bar:not(.whs4):not(.whx-ship) .whx-drawer,
+.whx-sock-pop {
+  max-height: min(460px, calc(100dvh - 170px));
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+@media (max-width: 1380px), (max-height: 800px) {
   .whx-stage { zoom: 0.90; }
+}
+@media (max-width: 1220px), (max-height: 730px) {
+  .whx-stage { zoom: 0.84; }
 }
 @media (max-width: 1140px) {
   .whx-stage { zoom: 0.80; }

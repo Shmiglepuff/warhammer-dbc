@@ -24,7 +24,7 @@ function _ensureProtRevHooks() {
   if (_revHooksInstalled || typeof globalThis.Hooks?.on !== "function") return;
   _revHooksInstalled = true;
   const bumpIfActor = (a) => {
-    if (a?.type === "starSystem" || a?.type === "ship") invalidateProtectorateCache();
+    if (a?.type === "starSystem" || a?.type === "ship" || a?.type === "character") invalidateProtectorateCache();
   };
   const bumpIfItem = (it) => {
     if (it?.type === "celestialBody" || it?.parent?.type === "starSystem" || it?.parent?.type === "ship") {
@@ -175,6 +175,7 @@ export function getLiveProtectorate(atlasData = null) {
     inputs.state.diplomacy,
     inputs.state.worlds,
     inputs.state.history,
+    inputs.state.campaign,
     (inputs.state.cycleSnapshots || []).map(s => [s.id, s.cycle, s.at]),
     inputs.otherCosts,
     inputs.contracts,

@@ -127,19 +127,25 @@ export function LegacySheetMixin(Base) {
       const d = this.constructor.defaultOptions;
       const w = Number(d.width) || 720;
       const h = Number(d.height) || 800;
-      const minWidth = d.minWidth ?? Math.min(w, w >= 900 ? 640 : 480);
-      const minHeight = d.minHeight ?? Math.min(h, 420);
-      const vw = globalThis.innerWidth ? Math.max(320, globalThis.innerWidth - 32) : minWidth;
-      const vh = globalThis.innerHeight ? Math.max(240, globalThis.innerHeight - 32) : minHeight;
+      const minWidth = d.minWidth ?? Math.min(w, w >= 900 ? 520 : 400);
+      const minHeight = d.minHeight ?? Math.min(h, h >= 600 ? 360 : 280);
+      const vw = globalThis.innerWidth ? Math.max(300, globalThis.innerWidth - 24) : minWidth;
+      const vh = globalThis.innerHeight ? Math.max(220, globalThis.innerHeight - 24) : minHeight;
       return { minWidth: Math.min(minWidth, vw), minHeight: Math.min(minHeight, vh) };
     }
 
-    /** Переносим классы/размер из defaultOptions в опции V2. */
+    /** Переносим классы/размер из defaultOptions в опции V2 с подгонкой под viewport. */
     _initializeApplicationOptions(options) {
       const d = this.constructor.defaultOptions;
+      const vw = globalThis.innerWidth || 0;
+      const vh = globalThis.innerHeight || 0;
+      const rawW = d.width ?? 720;
+      const rawH = d.height ?? 800;
+      const initW = (typeof rawW === "number" && vw >= 320) ? Math.min(rawW, Math.max(300, vw - 20)) : rawW;
+      const initH = (typeof rawH === "number" && vh >= 240) ? Math.min(rawH, Math.max(220, vh - 20)) : rawH;
       const mapped = {
         classes: [...(d.classes || [])],
-        position: { width: d.width ?? 720, height: d.height ?? 800 },
+        position: { width: initW, height: initH },
         window: { resizable: d.resizable ?? true }
       };
       this._whMinSize = this._getMinSize();
@@ -149,12 +155,16 @@ export function LegacySheetMixin(Base) {
     _updatePosition(position) {
       const resolved = super._updatePosition ? super._updatePosition(position) : position;
       if (!resolved) return resolved;
-      const { minWidth, minHeight } = this._whMinSize || this._getMinSize();
+      const { minWidth, minHeight } = this._getMinSize();
+      const vw = globalThis.innerWidth || 0;
+      const vh = globalThis.innerHeight || 0;
+      const maxW = vw >= 320 ? Math.max(minWidth, vw - 16) : Infinity;
+      const maxH = vh >= 240 ? Math.max(minHeight, vh - 16) : Infinity;
       if (typeof resolved.width === "number" && Number.isFinite(resolved.width)) {
-        resolved.width = Math.max(minWidth, resolved.width);
+        resolved.width = Math.min(maxW, Math.max(minWidth, resolved.width));
       }
       if (typeof resolved.height === "number" && Number.isFinite(resolved.height)) {
-        resolved.height = Math.max(minHeight, resolved.height);
+        resolved.height = Math.min(maxH, Math.max(minHeight, resolved.height));
       }
       return resolved;
     }

@@ -28,7 +28,8 @@ export const WRACK_TRAIT_UPGRADES = [
   { id: "naturalArmour4", label: "Естественная броня (0) → Естественная броня (4)",     name: "Natural Armour",      ruName: "Естественная броня",         aliases: ["Natural Armour", "Естественная броня"],      value: "4", desc: "Повышает «Естественную броню» до (4); складывается с «Машиной»." },
   { id: "toxic4",         label: "Токсичный (2) → Токсичный (4)",                       name: "Toxic",               ruName: "Токсичный",                  aliases: ["Toxic", "Токсичность", "Токсичный"],         value: "4", desc: "Повышает черту «Токсичный (2)» до «Токсичный (4)»." },
   { id: "unnaturalS4",    label: "Сверхъест. Сила (2) → Сверхъест. Сила (4)",           name: "Unnatural Strength",  ruName: "Сверхъестественная Сила",    aliases: ["Unnatural S", "Unnatural Strength", "Сверхъест. Сила", "Сверхъестественная Сила"], value: "4", desc: "Повышает «Сверхъестественную Силу (2)» до (4)." },
-  { id: "unnaturalT4",    label: "Сверхъест. Стойкость (2) → Сверхъест. Стойкость (4)", name: "Unnatural Toughness", ruName: "Сверхъестественная Стойкость", aliases: ["Unnatural T", "Unnatural Toughness", "Сверхъест. Стойкость", "Сверхъестественная Стойкость"], value: "4", desc: "Повышает «Сверхъестественную Стойкость (2)» до (4)." }
+  { id: "unnaturalT4",    label: "Сверхъест. Стойкость (2) → Сверхъест. Стойкость (4)", name: "Unnatural Toughness", ruName: "Сверхъестественная Стойкость", aliases: ["Unnatural T", "Unnatural Toughness", "Сверхъест. Стойкость", "Сверхъестественная Стойкость"], value: "4", desc: "Повышает «Сверхъестественную Стойкость (2)» до (4)." },
+  { id: "size1",          label: "Размер (0) → Размер (1) и +7 Ран",                    name: "Size",                ruName: "Размер",                     aliases: ["Size", "Размер"],                             value: "1", woundsBonus: 7, desc: "Повышает Размер с «Размер (0)» до «Размер (1)» и даёт +7 к максимуму Ран." }
 ];
 
 export const SEER_PATH_KEYS = new Set(["warlock", "farseer", "spiritseer", "bonesinger", "civilPsyker", "wayseer"]);
@@ -73,8 +74,8 @@ export function pointBuyTotalCost(deltas = {}) {
 
 /**
  * Стартовый бюджет очков «Сборки» (100 + bonusPoints):
- *   107 — Азуриане / Друкхари / Экзодит / Серый Человек / Астартес / Кустодий
- *   110 — Арлекин / Сслит
+ *   107 — Азуриане / Друкхари / Экзодит / Сслит / Серый Человек / Астартес / Кустодий
+ *   110 — Арлекин
  *   111 — Человек / Полуэльдар / Истиннорождённый Друкхари.
  */
 export function pointBuyBudget(race, sub = null, past = null) {
@@ -442,7 +443,7 @@ export const archSubgroupLabel = (a, align = "") => {
 export const walksPaths = S => S.raceKey === "azuriane" || (S.raceKey === "ynnari" && S.ynnariPast === "azuriane");
 export const PATH_GROUP_ICON = { "Путь Видящих": "fa-eye", "Путь Воина": "fa-khanda", "Малые Аспекты": "fa-shield-halved" };
 export const PATH_GROUP_COLOR = { "Путь Видящих": "#6fd6ff", "Путь Воина": "#ff7a6a", "Малые Аспекты": "#ffb35a" };
-export const PATH_START = 2; // «Житель Мира-Корабля»: 2 Пути на «Следующем» (= 4 Шага)
+export const PATH_START = 2; // «Житель Мира-Корабля»: 2 Пути на «Идущем» (= 4 Шага)
 export const PATH_START_STEPS = 4; // Стартовый бюджет: 4 Шага в Путях Азуриан
 export const PATH_STEP_COST = { novice: 1, next: 2, master: 3, lost: 4 };
 export const pathStepsUsed = (paths = []) => (Array.isArray(paths) ? paths : []).reduce((sum, p) => sum + (PATH_STEP_COST[p?.grade] || 1), 0);

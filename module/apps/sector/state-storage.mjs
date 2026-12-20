@@ -3,6 +3,7 @@
 // ════════════════════════════════════════════════════════════════════════
 
 import { setHoloAmbienceActive } from "./holo-audio.mjs";
+import { getCampaignModeDef } from "../../constants/campaign-modes.mjs";
 import {
   W, H, MIN_W, MAX_W, MIN_H, MAX_H, CANVAS_PRESETS, PRIMARY_ID,
   atlasSize, fitViewRect, maxZoomW, distScale, blankAtlas,
@@ -202,6 +203,16 @@ export function isProtectorateEnabled() {
     return st?.enabled !== false;
   } catch {
     return true;
+  }
+}
+
+/** Метаданные активного режима кампании (для динамической вкладки Картографа без загрузки тяжёлого движка). */
+export function getActiveCampaignTabMeta() {
+  try {
+    const st = game.settings?.get?.(NS, "protectorateState");
+    return getCampaignModeDef(st?.campaign?.mode || "rogueTrader");
+  } catch {
+    return getCampaignModeDef("rogueTrader");
   }
 }
 

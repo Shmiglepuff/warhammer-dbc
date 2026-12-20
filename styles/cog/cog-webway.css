@@ -2016,3 +2016,30 @@
   background: transparent;
   color: var(--cs-ink-hi, #f6edd6);
 }
+
+/* ── Адаптация Паутины Древних под маленькие мониторы (1280×720, 1366×768) ── */
+@media (max-width: 1366px) {
+  #wh-sector .sx-webway,
+  #wh-sector .sx-webway.is-diorama.is-dio-rail-open {
+    grid-template-columns: clamp(220px, 19vw, 256px) minmax(0, 1fr) clamp(280px, 24vw, 340px);
+  }
+  #wh-sector .sx-webway.is-diorama {
+    grid-template-columns: 0px minmax(0, 1fr) clamp(280px, 24vw, 340px);
+  }
+  #wh-sector .sx-webway.is-diorama.is-dio-rail-collapsed {
+    grid-template-columns: 40px minmax(0, 1fr) clamp(280px, 24vw, 340px);
+  }
+  #wh-sector .sx-webway.is-diorama.is-dio-rail-open.is-insp-collapsed {
+    grid-template-columns: clamp(220px, 19vw, 256px) minmax(0, 1fr) 40px;
+  }
+  #wh-sector .ww-topbar {
+    gap: 4px;
+    padding: 4px 8px;
+  }
+}
+@media (max-width: 1180px) {
+  #wh-sector .sx-webway,
+  #wh-sector .sx-webway.is-diorama.is-dio-rail-open {
+    grid-template-columns: 204px minmax(0, 1fr) 268px;
+  }
+}

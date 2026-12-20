@@ -307,11 +307,11 @@ export const PSY_CURATED_OVERRIDES = Object.freeze({
       specialTags: ["immuneFlame"]
     }
   },
-  "Gift of Asuryan / Дар Азуриана": {
+  "Mercy of Asuryan / Милость Азуриана": {
     targetMode: "ally",
     effects: {
       targetScope: "allies",
-      healFormula: "1d5+PR"
+      clearConditions: ["bleeding", "crippling"]
     }
   },
   "Unburnt / Неопалимый": {

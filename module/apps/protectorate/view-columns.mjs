@@ -15,11 +15,16 @@ import { NS, RAW_KEYS, hasExtractium, canManageProtectorate } from "./state.mjs"
 import { getLiveProtectorate } from "./store.mjs";
 import { fmtCost } from "./dialogs.mjs";
 import { starIco, renderProtectorateRightColumn } from "./view-tabs.mjs";
+import { renderNonProtectorateCampaign } from "../campaign/index.mjs";
+import { renderRetinuePanel } from "../campaign/radial-retinue.mjs";
+import { renderModeSwitcher } from "../campaign/shared-ui.mjs";
 
 export function renderProtectorateView(D, atlasData) {
   const snap = getLiveProtectorate(atlasData);
   const st = snap.state;
   const isGM = game.user.isGM;
+  const altView = renderNonProtectorateCampaign({ D, snap, isGM });
+  if (altView) return altView;
   const canEdit = canManageProtectorate();
   const dyn = game.settings.get(NS, "playerDynasty") || "";
   const crest = game.settings.get(NS, "dynastyCrest") || "";
@@ -61,8 +66,9 @@ export function renderProtectorateView(D, atlasData) {
   const wOri = WARRANT_ORIGINS[st.warrant.origin] || WARRANT_ORIGINS.sectorLord;
 
   const left = `<aside class="px-left">
+    ${renderModeSwitcher("rogueTrader", isGM, { compact: true })}
     <div class="px-dyn">
-      <div class="px-crest ${isGM ? "can" : ""}" ${isGM ? `data-pact="crest" data-tooltip="Выбрать герб династии"` : ""}>${crest ? `<img src="${esc(crest)}" alt=""/>` : `<i class="fa-solid fa-crown"></i>`}</div>
+      <div class="px-crest ${!crest ? "is-medallion" : ""} ${isGM ? "can" : ""}" ${isGM ? `data-pact="crest" data-tooltip="Выбрать герб династии"` : ""}>${crest ? `<img src="${esc(crest)}" alt=""/>` : `<img src="systems/warhammer-dbc/assets/rogue-trader/ui/rt-gmc-throne-crest.webp" alt=""/>`}</div>
       <div class="px-dyn-t">
         <small>Династия Вольного Торговца</small>
         <b>${esc(dyn || "Без имени")}</b>
@@ -257,8 +263,22 @@ export function renderProtectorateView(D, atlasData) {
     </div>`;
   };
 
+  const rtStage = D.cmStage === "retinue" ? "retinue" : "worlds";
+  const rtMembers = st.campaign?.retinue?.members || [];
   const center = `<main class="px-center">
-    <div class="px-chead">
+    <div class="cm-stage-bar is-rt">
+      <div class="cm-stage-tabs">
+        <button type="button" class="${rtStage === "worlds" ? "on" : ""}" data-pact="cm-stage" data-stage="worlds">
+          <i class="fa-solid fa-crown"></i>Миры Протектората <em>${snap.systems.length}</em>
+        </button>
+        <button type="button" class="${rtStage === "retinue" ? "on" : ""}" data-pact="cm-stage" data-stage="retinue">
+          <i class="fa-solid fa-circle-nodes"></i>Свита (Круг) <em>${rtMembers.length}</em>
+        </button>
+      </div>
+    </div>
+    ${rtStage === "retinue"
+      ? renderRetinuePanel({ retinue: st.campaign?.retinue, modeKey: "rogueTrader", D, isGM, compact: false })
+      : `<div class="px-chead">
       <b>Миры Протектората</b>
       <div class="px-filter">
         <a class="${!filterMode ? "on" : ""}" data-pact="psys" data-id="">Все (${snap.systems.length})</a>
@@ -281,7 +301,7 @@ export function renderProtectorateView(D, atlasData) {
           ${s.bodies.length ? s.bodies.map(b => renderWorldCard(s, b)).join("") : ixNote("В системе нет тел, кроме звезды.")}
         </div>
       </section>`).join("")
-      : `<div class="px-empty"><i class="fa-solid fa-crown"></i><b>${snap.systems.length ? "Нет систем по фильтру" : "Протекторат ещё не основан"}</b><span>${snap.systems.length ? "Сбросьте фильтр выше." : "Примите системы во владение во вкладке «ГМ» или из досье системы на карте."}</span></div>`}
+      : `<div class="px-empty"><i class="fa-solid fa-crown"></i><b>${snap.systems.length ? "Нет систем по фильтру" : "Протекторат ещё не основан"}</b><span>${snap.systems.length ? "Сбросьте фильтр выше." : "Примите системы во владение во вкладке «ГМ» или из досье системы на карте."}</span></div>`}`}
   </main>`;
 
   const right = renderProtectorateRightColumn({

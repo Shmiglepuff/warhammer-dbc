@@ -141,6 +141,7 @@ export const GEAR_LIBRARY_NAMES = Object.freeze({
   "grapnel line": "Гарпунный Трос",
   "gravchute": "Гравишют",
   "gruesome talismans": "Ужасающие Талисманы",
+  "haemonculus laboratory": "Лаборатория Гемункула",
   "harlequin s caress": "Забота Арлекина",
   "healing waters of eshariel": "Исцеляющие Воды Эшариель",
   "heart of the phoenix": "Сердце Феникса",

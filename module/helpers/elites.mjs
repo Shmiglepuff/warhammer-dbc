@@ -18,8 +18,8 @@ export const ELITE_RACE_MAP = Object.freeze({
   "Скват": ["squat"],
   "Человек": ["human"],
   "Зверолюд": ["beastman", "slaangor", "pestigor", "khorngor", "tzaangor"],
-  // Метка «Друкхари» покрывает и субрасы — так сказано в книге.
-  "Друкхари": ["drukhari", "truebornDrukhari", "trueborn", "mandrake", "wrack"],
+  // Метка «Друкхари» покрывает субрасы, КРОМЕ Мандрагор (Книга Аэльдари: Ответвления).
+  "Друкхари": ["drukhari", "truebornDrukhari", "trueborn", "wrack"],
   "Друкхари Истиннорожденный": ["truebornDrukhari", "trueborn"],
   "Друкхари Истиннорождённый": ["truebornDrukhari", "trueborn"],
   "Сслит": ["sslyth"],
@@ -116,6 +116,8 @@ export function eliteRaceMatch(entry, actor) {
     if (!matchedKey) return false;
     // Иннари («Ответвления», The Reborn): доступ к элитным архетипам любых ветвей эльдар.
     if (race === "ynnari" && YNNARI_CROSS_BRANCH_LABELS.has(matchedKey)) return true;
+    // Мандрагоры не подходят под общую метку «Друкхари» (только под явное «Мандрагора», «Аэльдари», «Эльдар»).
+    if (matchedKey === "Друкхари" && sub === "mandrake") return false;
     const keys = ELITE_RACE_MAP[matchedKey];
     return keys.includes(race) || keys.includes(sub);
   }) || (sys.harlequinMasque === "shatteredMirage" && /^(?:Ведьма|Суккуб|Укротитель|Кровавая Невеста|Кровавый Танцор|Геллион|Ривер)$/i.test(String(entry?.name || "").trim()));
@@ -202,6 +204,7 @@ export function countEscalatingElites(actor, { excludeName = "" } = {}) {
     const low = name.toLowerCase();
     if (excl && low === excl) continue;
     if (/^сибарит$/i.test(name)) continue;
+    if (/^феларх$/i.test(name)) continue;
     if (pitFighter && /^гладиатор$/i.test(name)) continue;
     count++;
   }
@@ -288,8 +291,17 @@ export function calcEliteXpCost(entry, actor, { slotIndex = null, freezeSlot = f
   if (sys.drukhariFaction === "kab_klinkov_zhelaniya" && /^(?:Ведьма|Суккуб|Укротитель|Кровавая Невеста|Кровавый Танцор|Геллион|Ривер|Бичеватель)$/i.test(entryName)) {
     base = Math.max(0, base - 750);
   }
-  if ((sys.drukhariFaction === "kab_slomannogo_pozvonochnika" || sys.drukhariFaction === "wych_yarosti") && /^Укротитель$/i.test(entryName)) {
+  if ((sys.drukhariFaction === "kab_slomannogo_pozvonochnika" || sys.drukhariFaction === "wych_yarosti" || sys.drukhariFaction === "kab_bagryanoy_bedy") && /^Укротитель$/i.test(entryName)) {
     base = Math.max(0, base - 750);
+  }
+  if (sys.drukhariFaction === "kab_voshodyashchego_izverga" && /^(?:Укротитель|Ведьма|Медуза|Бичеватель)$/i.test(entryName)) {
+    base = Math.max(0, base - 500);
+  }
+  if (sys.drukhariFaction === "kab_krovavogo_krika" && /^Бичеватель$/i.test(entryName)) {
+    base = Math.min(base, 1000);
+  }
+  if (sys.drukhariDistrict === "dist_elindrah" && sys.subrace === "mandrake" && /^(?:Ночной Демон|Житель Бездны|Избиратель Плоти|Скорбные Пасти|Тенеткач)$/i.test(entryName)) {
+    base = Math.max(0, base - 1000);
   }
   if (sys.drukhariFaction === "kab_chernoy_slezy" && /^Ламия$/i.test(entryName)) {
     base = Math.max(0, base - 1000);

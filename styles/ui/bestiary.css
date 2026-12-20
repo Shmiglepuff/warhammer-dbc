@@ -13,6 +13,7 @@
   background: var(--bf-bg);
 }
 .wh-bestiary-dialog .window-content {
+  container-type: inline-size;
   display: block;
   position: relative;
   min-height: 0;
@@ -453,6 +454,19 @@
   .bf-catalog { grid-template-columns: 200px 260px minmax(0, 1fr); }
   .bf-chars { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .bf-total { display: none; }
+}
+@container (max-width: 1080px) {
+  .bf-catalog { grid-template-columns: 184px 236px minmax(0, 1fr); }
+  .bf-chars { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .bf-total { display: none; }
+}
+@container (max-width: 820px) {
+  .bf-catalog {
+    grid-template-columns: 196px minmax(0, 1fr);
+    grid-template-rows: minmax(180px, 0.42fr) minmax(0, 1fr);
+  }
+  .bf-catalog > :nth-child(3) { grid-column: 1 / -1; }
+  .bf-generator { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
 }
 
 /* Общий голо-стиль кнопок (.wh-holo button) рисует зелёную рамку — внутри Кузницы она не нужна. */

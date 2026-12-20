@@ -21,7 +21,7 @@
   border-radius: 0;
   box-shadow: 0 14px 50px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(0, 0, 0, 0.8);
 }
-.wh-scene-nexus { min-width: 780px; min-height: 520px; }
+.wh-scene-nexus { min-width: min(560px, calc(100dvw - 24px)); min-height: min(400px, calc(100dvh - 24px)); }
 .wh-sx-win .window-header {
   background: linear-gradient(180deg, var(--c-1c150c), var(--c-0d0906));
   border-bottom: 1px solid rgba(var(--cr-a8843f), 0.5);
@@ -458,9 +458,24 @@
 }
 .wh-nx.compact .wh-nx-b:not(.cur):not(.shut):not(.vis) { display: none; }
 
-/* ── Адаптация бокового реестра на узких окнах ── */
-@media (max-width: 860px) {
+/* ── Адаптация бокового реестра и верхней панели на узких окнах и маленьких мониторах ── */
+@container (max-width: 860px) {
   .wh-nx-nav { flex: 0 0 180px; }
+  .wh-nx-status { gap: 6px; padding: 7px 10px; }
+  .wh-nx-here { min-width: 120px; max-width: 185px; }
+}
+@container (max-width: 680px) {
+  .wh-nx-shell { flex-direction: column; }
+  .wh-nx-nav {
+    flex: 0 0 auto;
+    max-height: 144px;
+    border-right: none;
+    border-bottom: 1px solid rgba(var(--cr-a8843f), 0.35);
+  }
+}
+@media (max-height: 780px) {
+  .wh-nx-status { padding: 6px 10px; gap: 6px; }
+  .wh-nx-sel { min-height: 28px; padding: 3px 8px; }
 }
 
 /* ── Добавление, пусто ── */
@@ -512,6 +527,7 @@
 :is(.window-app, .application):is(.wh-sx-win, .wh-sx-dlg) > .window-header .window-title { color: var(--c-d9bd7a) !important; font-family: var(--cs-f-title, var(--wf-engrave, "WH Cormorant SC", Georgia, serif)); font-variant: small-caps; letter-spacing: .1em; }
 :is(.window-app, .application):is(.wh-sx-win, .wh-sx-dlg) > .window-header :is(.header-control, .header-button) { color: var(--c-d9bd7a) !important; }
 :is(.window-app, .application).wh-scene-nexus > .window-content {
+  container-type: inline-size;
   background: radial-gradient(ellipse at 50% 0%, rgba(var(--cr-d9bd7a), 0.05), transparent 60%), linear-gradient(180deg, var(--c-0e0a06), var(--c-060504)) !important;
   color: var(--c-d6c9a3) !important;
 }

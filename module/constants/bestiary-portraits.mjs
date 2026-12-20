@@ -191,7 +191,7 @@ export function bestiaryArtKey(record) {
 
   // ── 9. Друкхари и Комморраг ──
   if (fLow.includes("друкхари") || fLow.includes("комморраг") || /друкхари|комморраг|кабал|гемункул|инкуб|клэйвекс|суккуб|архонт|геллион|мандрагора|сслит|ур-гул|сибарит|скурж|развалина|drukhari/.test(txt)) {
-    if (/бритвокрыл|адский паук|когтистый дьявол|кхимера|бхаргези|ур-гул|медуза/.test(baseN)) return "beast_drukhari";
+    if (/бритвокрыл|адский паук|когтистый дьявол|кхимера|бхаргези|ур-гул|медуза|эфемерный дух/.test(baseN)) return "beast_drukhari";
     if (/гротеск|талос/.test(baseN)) return "dru_grotesque";
     if (/гемункул|развалина|мастер боли|разрушитель|мученик|болевоз|врак/.test(baseN)) return "dru_haemonculus";
     if (/мандрагора|сслит/.test(baseN)) return "dru_mandrake";

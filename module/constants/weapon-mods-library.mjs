@@ -482,60 +482,119 @@ const _WEAPON_MODS_LIBRARY = [
     desc: "Книга Трона Revised (стр. 180). Снижает показатели Немезис-оружия на −2 Dmg и −1 Pen (не ниже 0). Встроенное оружие по правилам Handlegun / Shaftgun (БЕЗ Independent): в одноручное/Меч — пистолет Compact или Combi; в Алебарду/Глефу — винтовка (Болт/Плазма/Мельта/Огнемёт/Волкит/Грав). Встроенное теряет Accurate, получает Inaccurate, Rld ×2 (макс. 10) и −1 Баланс алебарды (без Combi)." })
 ];
 
+// Каноническая группа модификаций Аэльдари и Друкхари по папке.
+const AEL_FOLDER_GROUP = {
+  "Аэльдари · Рукопашные": "melee",
+  "Аэльдари · Гибкость": "flexibility",
+  "Аэльдари · Альтернативные Магазины": "altMag",
+  "Аэльдари · Сюрикен Оружие": "other",
+  "Аэльдари · Лаз Оружие": "las",
+  "Аэльдари · Моносетевое Оружие": "other",
+  "Аэльдари · Плазменное Оружие": "plasma",
+  "Аэльдари · Фузионное Оружие": "melta",
+  "Аэльдари · Огнеметы": "flamer",
+  "Аэльдари · Вибро Оружие": "other",
+  "Аэльдари · Клинки": "blades",
+  "Аэльдари · Дробящее": "bludgeon",
+  "Аэльдари · Древковое": "polearm",
+  "Аэльдари · Цепное Оружие": "chain",
+  "Аэльдари · Силовое Оружие": "power",
+  "Аэльдари · Психокостяное Оружие": "psychic",
+  "Друкхари · Осколочное Оружие": "other"
+};
+
+// Точечные сверки эффектов с книгой «Книга Аэльдари» (условные и строгие правила).
+const AEL_WMOD_EFFECT_OVERRIDES = {
+  // «Дает RoF –/2/–» — длинная очередь обнуляется, а не остаётся неизменной (-1).
+  "Мерцающий Эмиттер": {
+    rofSemiSet: 2,
+    rofFullSet: 0,
+    condMods: [{ label: "Режим термоядерных вспышек (RoF –/2/–: одиночный режим недоступен)", note: "RoF –/2/–" }]
+  },
+  // Бонусы работают ТОЛЬКО на Ярком естественном свету звезды в течение 1+ раунда (условные, не постоянные).
+  "Лилеатенская Кристаллическая Матрица": {
+    dmgDiceMod: 0,
+    rofSemiMod: 0,
+    rofFullMod: 0,
+    propDeltas: [],
+    condMods: [{
+      label: "Яркий естественный свет звезды (1+ раунд): +1d10 Dmg, Proven (3/+1), +1 Коротк./Длинн. очереди",
+      dmgDice: 1,
+      wp: [{ key: "proven", rating: 3 }],
+      note: "+1 к Короткой и Длинной очередям (если есть); Винтовка Рейнджера → S/2/4, Дл. Винтовка Рейнджера → S/2/–"
+    }]
+  },
+  // Eldar Accurate / Eldar Precise считаются Accurate / Precise в расчёте механик.
+  "Гравитационный Трос": {
+    removeProps: ["accurate", "precise", "eldarAccurate", "eldarPrecise"]
+  }
+};
+
 // Модификации оружия из docx книг Аэльдари (aeldari-gear-ext.mjs): эльдарские и друкхарийские.
 for (const x of AEL_WMODS_EXT) {
+  const ov = AEL_WMOD_EFFECT_OVERRIDES[x.name] || {};
+  const baseEffects = {
+    attackMod:           x.atk ?? x.attackMod ?? 0,
+    damageMod:           x.dmg ?? x.damageMod ?? 0,
+    dmgDiceMod:          x.dmgDice ?? x.dmgDiceMod ?? 0,
+    penMod:              x.pen ?? x.penMod ?? 0,
+    rangeMod:            x.rng ?? x.rangeMod ?? 0,
+    rangeMult:           x.rngx ?? x.rangeMult ?? 1,
+    clipMod:             x.clipMod ?? 0,
+    clipMult:            x.clipMult ?? 1,
+    clipSet:             x.clipSet ?? 0,
+    rofSemiMod:          x.rofSemiMod ?? 0,
+    rofFullMod:          x.rofFullMod ?? 0,
+    rofSemiSet:          x.rofSemiSet ?? -1,
+    rofFullSet:          x.rofFullSet ?? -1,
+    reliabilityMod:      x.reliabilityMod ?? 0,
+    balanceMod:          x.balanceMod ?? 0,
+    balanceSet:          x.balanceSet ?? "",
+    penSet:              x.penSet ?? 0,
+    parryMod:            x.parryMod ?? 0,
+    shieldApMod:         x.shieldApMod ?? 0,
+    shieldBlastDouble:   Boolean(x.shieldBlastDouble),
+    singleShotMod:       x.singleShotMod ?? 0,
+    semiMod:             x.semiMod ?? 0,
+    fullMod:             x.fullMod ?? 0,
+    aimMod:              x.aimMod ?? 0,
+    calledShotMod:       x.calledShotMod ?? 0,
+    singleDmgMod:        x.singleDmgMod ?? 0,
+    semiDmgMod:          x.semiDmgMod ?? 0,
+    fullDmgMod:          x.fullDmgMod ?? 0,
+    reloadMod:           x.reloadMod ?? 0,
+    reloadMult:          x.reloadMult ?? 1,
+    pointBlankRange:     x.pointBlankRange ?? 0,
+    critFailMod:         x.critFailMod ?? 0,
+    critBonus:           x.critBonus ?? 0,
+    targetEvadeMod:      x.targetEvadeMod ?? 0,
+    shieldRatingPenalty: x.shieldRatingPenalty ?? 0,
+    damageTypeOverride:  x.damageTypeOverride ?? "",
+    damageSubtype:       x.damageSubtype ?? "",
+    weightPct:           x.weightPct ?? 0,
+    addProps:            x.wp ?? x.addProps ?? [],
+    removeProps:         [...(x.rm ?? x.removeProps ?? [])],
+    propDeltas:          x.propDeltas ?? [],
+    condMods:            x.condMods ?? x.cond ?? []
+  };
   _WEAPON_MODS_LIBRARY.push(WM(x.name, {
-    folder: x.folder, parent: x.parent, cat: x.cat, group: x.group || (x.cat === "melee" ? "materials" : "other"), r: x.r,
+    folder: x.folder, parent: x.parent, cat: x.cat,
+    group: x.group || AEL_FOLDER_GROUP[x.folder] || (x.cat === "melee" ? "materials" : "other"),
+    r: x.r,
     w: x.w ?? 0,
     req: x.req, book: x.book || (String(x.folder || "").startsWith("Друкхари") ? "aeldari-branches" : "aeldari"),
     desc: x.desc,
-    effects: {
-      attackMod:           x.atk ?? x.attackMod ?? 0,
-      damageMod:           x.dmg ?? x.damageMod ?? 0,
-      dmgDiceMod:          x.dmgDice ?? x.dmgDiceMod ?? 0,
-      penMod:              x.pen ?? x.penMod ?? 0,
-      rangeMod:            x.rng ?? x.rangeMod ?? 0,
-      rangeMult:           x.rngx ?? x.rangeMult ?? 1,
-      clipMod:             x.clipMod ?? 0,
-      clipMult:            x.clipMult ?? 1,
-      clipSet:             x.clipSet ?? 0,
-      rofSemiMod:          x.rofSemiMod ?? 0,
-      rofFullMod:          x.rofFullMod ?? 0,
-      rofSemiSet:          x.rofSemiSet ?? -1,
-      rofFullSet:          x.rofFullSet ?? -1,
-      reliabilityMod:      x.reliabilityMod ?? 0,
-      balanceMod:          x.balanceMod ?? 0,
-      balanceSet:          x.balanceSet ?? "",
-      penSet:              x.penSet ?? 0,
-      parryMod:            x.parryMod ?? 0,
-      shieldApMod:         x.shieldApMod ?? 0,
-      shieldBlastDouble:   Boolean(x.shieldBlastDouble),
-      singleShotMod:       x.singleShotMod ?? 0,
-      semiMod:             x.semiMod ?? 0,
-      fullMod:             x.fullMod ?? 0,
-      aimMod:              x.aimMod ?? 0,
-      calledShotMod:       x.calledShotMod ?? 0,
-      singleDmgMod:        x.singleDmgMod ?? 0,
-      semiDmgMod:          x.semiDmgMod ?? 0,
-      fullDmgMod:          x.fullDmgMod ?? 0,
-      reloadMod:           x.reloadMod ?? 0,
-      reloadMult:          x.reloadMult ?? 1,
-      pointBlankRange:     x.pointBlankRange ?? 0,
-      critFailMod:         x.critFailMod ?? 0,
-      critBonus:           x.critBonus ?? 0,
-      targetEvadeMod:      x.targetEvadeMod ?? 0,
-      shieldRatingPenalty: x.shieldRatingPenalty ?? 0,
-      damageTypeOverride:  x.damageTypeOverride ?? "",
-      damageSubtype:       x.damageSubtype ?? "",
-      weightPct:           x.weightPct ?? 0,
-      addProps:            x.wp ?? x.addProps ?? [],
-      removeProps:         [...(x.rm ?? x.removeProps ?? [])],
-      propDeltas:          x.propDeltas ?? [],
-      condMods:            x.condMods ?? x.cond ?? []
-    }
+    effects: { ...baseEffects, ...ov }
   }));
 }
 
-_WEAPON_MODS_LIBRARY.push(...DEATH_CULT_WEAPON_MODS);
+_WEAPON_MODS_LIBRARY.push(
+  WM("Поцелуй Мимика", {
+    folder: "Арлекины", parent: "Аэльдари", cat: "melee", group: "other", r: 3, w: 0,
+    req: "Поцелуй Арлекина (талант Доброволец Актёр / Volunteer Actor)", book: "aeldari-branches",
+    desc: "Сложная модификация Поцелуя Арлекина (Атхистаур / Мимик): если рукопашная атака по правилам Silent Elimination должна убить цель, можно оставить её с 1 Раной и ввести 10 м мононити в жизненно важные органы — полный паралич тела, речи, имплантов и механодендритов (+10 сек и 1 м мононити в мозг блокируют психосилы и техночудеса). Через оставленный конец нити Мимик может управлять телом цели (до полудвижения). Извлечение без летального исхода требует 16-часовой операции Medicae(I)−40."
+  }),
+  ...DEATH_CULT_WEAPON_MODS
+);
 
 export const WEAPON_MODS_LIBRARY = applyCatalogOverlay(_WEAPON_MODS_LIBRARY, { pack: "weapon-mods", extra: [] });

@@ -179,7 +179,9 @@ export async function applyCreationOrigins(sheet, ctx) {
             ? { armourAll: 4, machine: 4 }
             : upg.id === "naturalArmour4"
               ? { naturalArmour: 4 }
-              : {};
+              : upg.id === "size1"
+                ? { sizeMod: 1, woundsBonus: 7 }
+                : {};
       const traitTitle = upg.ruName
         ? `${upg.name} (${upg.value}) / ${upg.ruName} (${upg.value})`
         : `${upg.name} (${upg.value})`;

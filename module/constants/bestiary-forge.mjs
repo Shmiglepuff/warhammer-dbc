@@ -693,7 +693,7 @@ const PSY_SETS = {
   astropath: ["Sending / Послание", "Astral Telepathy / Астральная Телепатия", "Psychic Scream / Психический Крик", "Mind Probe / Чтение Разума", "Astral Aegis / Астральная Эгида"],
   sanctioned: ["Psychic Barrier / Психический Барьер", "Force Bolt / Силовой Снаряд", "Telekinetic Shield / Телекинетический Щит", "Endurance / Выносливость", "Precognition / Предвиденье", "Terrify / Ужас"],
   warlock: ["Destructor / Уничтожение", "Embolden / Ободрение", "Protect / Оберег", "Witch Flame / Ведьмино Пламя", "Conceal / Сокрытие", "Enhance / Озарение", "Jinx / Сглаз"],
-  farseer: ["Guide / Направление", "Fortune / Фортуна", "Mind War / Война Умов", "Doom / Рок (Аэльдари)", "Eldritch Storm / Сверхъестественный Шторм", "Executioner / Палач", "Witch Strike / Удар Ведьмы"],
+  farseer: ["Guide / Направление (Аэльдари)", "Fortune / Фортуна (Аэльдари)", "Mind War / Война Умов (Аэльдари)", "Eternal Doom / Вечный Рок (Аэльдари)", "Eldritch Storm / Сверхъестественный Шторм", "Executioner / Палач", "Witch Strike / Удар Ведьмы (Аэльдари)"],
   ork: ["Zzap! / Бжик!", ["Голововзрывалка"], ["Прыжок"], ["Кулаки Горки"], ["Путь Войны"], ["В Клочья!"]],
   tyranid: ["Warp Blast / Варп-Взрыв", "Psychic Scream / Психический Крик (Жаба)", "Catalyst / Катализатор", "Dominion / Доминион", "The Horror / Кошмар", "Warp Field / Варп Поле"],
   brood: ["Mind Control / Контроль Сознание", "Psionic Blast / Псионический Взрыв", "Mass Hypnosis / Массовый Гипноз", "Psionic Shield / Псионический Щит", "Mental Onslaught / Ментальный Натиск"],

@@ -2749,10 +2749,12 @@ for (const b of AELDARI_BEASTS_RAW) {
         // Дальние атаки (Дыхание, Камень): в книге колонки — Rng | RoF вместо Тип | Rng.
         const ranged = /\d+\s*м/.test(a.form);
         const cls = !ranged ? "melee" : /Rock|Камень/i.test(a.name) ? "thrown" : "basic";
-        // В книге S.b зверя уже вшит в урон, а движок сам прибавляет его к рукопашным и метательным.
+        // В книге S.b зверя уже вшит в урон, а движок сам прибавляет его к рукопашным и метательным (×2 при Mighty).
         if (cls !== "basic") {
           const sb = Math.floor((b.ch.s || 0) / 10) + (b.unnat?.s || 0);
-          dmg = dmg.replace(/^(\d+d\d+)\s*\+\s*(\d+)$/, (_, dice, n) => Number(n) - sb > 0 ? `${dice}+${Number(n) - sb}` : dice);
+          const sbMult = props.some(p => (typeof p === "string" ? p : p?.key) === "mighty") ? 2 : 1;
+          const subSb = sb * sbMult;
+          dmg = dmg.replace(/^(\d+d\d+)\s*\+\s*(\d+)$/, (_, dice, n) => Number(n) - subSb > 0 ? `${dice}+${Number(n) - subSb}` : dice);
         }
         return Dw(a.name, { dmg, type: beastDmgType(a.dmg), pen: parseInt(a.pen) || 0, cls,
           rng: ranged ? String(parseInt(a.form)) : String(a.rng).replace(/[–—]/g, "-"),
@@ -2893,79 +2895,119 @@ BESTIARY_LIBRARY.push(
   {
     name: "Призрачный Воин (Призыв)", folderParent: "Аэльдари", folder: "Призванные духи", img: "icons/svg/aura.svg",
     system: {
-      race: "azuriane", alignment: "", size: 0,
-      characteristics: CH({ ws:45, bs:45, s:45, t:50, ag:35, int:20, per:35, wp:40, fel:10, inf:0 }),
-      wounds: { value: 24, max: 24, critical: 0, firstAidUsed: false }, fate: { value: 0, max: 0 },
+      race: "azuriane", alignment: "", size: 1,
+      characteristics: CH({ ws:42, bs:42, s:50, t:50, ag:50, int:10, per:25, wp:0, fel:10, inf:0 }),
+      wounds: { value: 18, max: 18, critical: 0, firstAidUsed: false }, fate: { value: 0, max: 0 },
       skills: SK({ awareness:"trained", dodge:"knows", parry:"trained" }),
-      notes: DNOTE("Психокостяной конструкт, пробуждённый психосилой «Призрачный Воин» (Провидец Духа, PR 5+).",
-        "Подчиняется псайкеру, не страдает от усталости, страха и ядов; броня психокости AP 6 по всем частям.")
+      notes: DNOTE("Бездушный психокостяной конструкт психосилы «Ghost Warrior / Призрачный Воин» (Книга Аэльдари, гл. VI, Провидец Духа).",
+        "Броня: Психокостяная Оболочка (10/10/10/10), T.b 7, Погл. 17/17/17/17. SPD 10/20/30/60, Init 9. Без Сочленений; Лояльность 30.",
+        "Бездушный Воин: иммунен к ЭМИ (считает за ЭМИ нуль-поля), Телепатии, психосилам на душу и выжиганию души; действует после хода создателя. Видящий (Идущий+) может начертить до 6 рун (+10 W к сопротивлению варпу каждая). Де-оружие призрачных стражей — только закреплённым и без движения/избегания с прошлого раунда.")
     },
     kit: [
-      DTR("Natural Armour (6)", "Психокостяная оболочка AP 6 по всем частям.", { armourAll:6 }, 6),
+      DTR("Machine (10)", "Психокостяная оболочка AP 10 по всем частям (без электроники).", { armourAll:10, machine:10 }, 10),
+      DTR("Unnatural S (2)", "+2 к S.b (итого 7).", { charBonuses:[{stat:"s",value:2}] }, 2),
+      DTR("Unnatural T (2)", "+2 к T.b (итого 7).", { charBonuses:[{stat:"t",value:2}] }, 2),
+      DTR("Unnatural A (4)", "+4 к A.b (итого 9).", { charBonuses:[{stat:"ag",value:4}] }, 4),
+      DTR("Size (1)", "Крупный конструкт.", { sizeMod:1 }, 1),
+      DTR("Brutal Charge (5)", "Бонус к урону в Натиске.", {}, 5),
+      DTR("Dark Sight", "Видит в темноте."),
+      DTR("Deadly Natural Weapons (4, Кулаки)", "Усиленные природные атаки.", {}, 4),
       DTR("From Beyond", "Иммунитет к страху, ядам, болезням, усталости."),
+      DTR("Regeneration (5)", "Регенерация психокости 5 Ран.", {}, 5),
+      DTR("Nimble (10)", "+10 к Уклонению.", {}, 10),
       DTR("Stuff of Nightmares", "Невосприимчив к оглушению и критам разума."),
-      Dw("Wraithblade / Призрачный Клинок", { dmg:"1d10+6", type:"energy", pen:5, props:["powerField","reinforced"], special:"Психокостяной клинок конструкта." }),
-      tal(["Fearless", "Бесстрашный"]), tal(["Swift Attack", "Быстрая Атака"])
+      Dw("Fists / Кулаки", { rng:"0-1", dmg:"1d10+6", type:"impact", pen:4, props:["imprecise","reinforced"], special:"Кулак.Б, Bl −1; с S.b 7 → 1d10+13 I(Cr)." })
     ]
   },
   {
     name: "Духовный Воин (Призыв)", folderParent: "Аэльдари", folder: "Призванные духи", img: "icons/svg/aura.svg",
     system: {
       race: "azuriane", alignment: "", size: 1,
-      characteristics: CH({ ws:55, bs:50, s:55, t:60, ag:40, int:25, per:40, wp:50, fel:15, inf:0 }),
-      wounds: { value: 36, max: 36, critical: 0, firstAidUsed: false }, fate: { value: 0, max: 0 },
+      characteristics: CH({ ws:55, bs:55, s:65, t:65, ag:55, int:10, per:35, wp:0, fel:10, inf:0 }),
+      wounds: { value: 25, max: 25, critical: 0, firstAidUsed: false }, fate: { value: 0, max: 0 },
       skills: SK({ awareness:"veteran", dodge:"trained", parry:"veteran" }),
-      notes: DNOTE("Усиленный психокостяной конструкт психосилы «Духовный Воин» (Провидец Духа, PR 6+).",
-        "Броня психокости AP 8, Сверхъестественная S/T (+2), силовое оружие или призрачная пушка.")
+      notes: DNOTE("Высший Миньон-Машина психосилы «Spirit Warrior / Духовный Воин» (Книга Аэльдари, гл. VI, Провидец Духа; 2000 кг психокости, 30 дней, лимит ½ I.b ▼, +2 Cor от всех источников за каждого).",
+        "Броня: Психокостяная Оболочка (15/15/15/15), T.b 12, Погл. 27/27/27/27. SPD 10/20/30/60, Init 9. Без Сочленений; Лояльность 30.",
+        "Бездушный Воин: иммунен к ЭМИ (считает за ЭМИ нуль-поля), Телепатии и психосилам на душу; действует после хода создателя; до 6 защитных рун (+10 W каждая). Внешне выглядит как призрачный страж.")
     },
     kit: [
-      DTR("Natural Armour (8)", "Укреплённая психокость AP 8 по всем частям.", { armourAll:8 }, 8),
-      DTR("Unnatural S (2)", "+2 к S.b.", { charBonuses:[{stat:"s",value:2}] }, 2),
-      DTR("Unnatural T (2)", "+2 к T.b.", { charBonuses:[{stat:"t",value:2}] }, 2),
+      DTR("Machine (15)", "Укреплённая психокостяная оболочка AP 15 по всем частям.", { armourAll:15, machine:15 }, 15),
+      DTR("Unnatural WS (4)", "+4 к WS.b (итого 9).", { charBonuses:[{stat:"ws",value:4}] }, 4),
+      DTR("Unnatural BS (4)", "+4 к BS.b (итого 9).", { charBonuses:[{stat:"bs",value:4}] }, 4),
+      DTR("Unnatural S (6)", "+6 к S.b (итого 12).", { charBonuses:[{stat:"s",value:6}] }, 6),
+      DTR("Unnatural T (6)", "+6 к T.b (итого 12).", { charBonuses:[{stat:"t",value:6}] }, 6),
+      DTR("Unnatural A (4)", "+4 к A.b (итого 9).", { charBonuses:[{stat:"ag",value:4}] }, 4),
+      DTR("Size (1)", "Крупный конструкт.", { sizeMod:1 }, 1),
+      DTR("Brutal Charge (8)", "Сокрушительный натиск.", {}, 8),
+      DTR("Dark Sight", "Видит в темноте."),
+      DTR("Deadly Natural Weapons (6, Кулаки)", "Смертоносные кулаки конструкта.", {}, 6),
       DTR("From Beyond", "Иммунитет к страху, ядам и усталости."),
+      DTR("Regeneration (5)", "Регенерация психокости 5 Ран.", {}, 5),
+      DTR("Nimble (10)", "+10 к Уклонению.", {}, 10),
       DTR("Stuff of Nightmares", "Иммунитет к оглушению и критам разума."),
-      Dw("Ghostglaive / Призрачная Глефа", { dmg:"2d10+8", type:"energy", pen:7, props:[{key:"felling",rating:4},"powerField","reinforced"], special:"Двуручное психокостяное оружие." }),
-      tal(["Fearless", "Бесстрашный"]), tal(["Crushing Blow", "Крушащий Удар"]), tal(["Swift Attack", "Быстрая Атака"])
+      Dw("Fists / Кулаки", { rng:"0-1", dmg:"1d10+6", type:"impact", pen:6, props:["imprecise","reinforced"], special:"Кулак.Б, Bl −1; с S.b 12 → 1d10+18 I(Cr)." })
     ]
   },
   {
     name: "Лесной Дух (Призыв)", folderParent: "Аэльдари", folder: "Призванные духи", img: "icons/svg/aura.svg",
     system: {
-      race: "exodite", alignment: "", size: 0,
-      characteristics: CH({ ws:45, bs:35, s:45, t:45, ag:50, int:30, per:50, wp:45, fel:25, inf:0 }),
-      wounds: { value: 22, max: 22, critical: 0, firstAidUsed: false }, fate: { value: 0, max: 0 },
+      race: "exodite", alignment: "", size: 1,
+      characteristics: CH({ ws:45, bs:30, s:40, t:40, ag:45, int:15, per:45, wp:25, fel:15, inf:0 }),
+      wounds: { value: 20, max: 20, critical: 0, firstAidUsed: false }, fate: { value: 0, max: 0 },
       skills: SK({ acrobatics:"trained", awareness:"veteran", dodge:"veteran", stealth:"veteran" }),
-      notes: DNOTE("Дух дикого леса, призванный Мировым Певцом психосилой «Forest Spirit / Лесной Дух» (PR 5+).",
-        "Скрывается в растительности (+30 Stealth в лесу), игнорирует Трудный Ландшафт, разит когтями-ветвями.")
+      notes: DNOTE("Лесной Дух (Дриада), пробуждаемый психосилой «Forest Spirit / Лесной Дух» (Книга Аэльдари: Ответвления, Экзодиты).",
+        "Броня: Древесная Кора (5/5/5/5), T.b 6, Погл. 11/11/11/11. SPD 10/20/30/60, Init 8.",
+        "Древесный Дух: в живом лесу +60 Stealth и переброс Awareness/Stealth; за 5 Раундов принимает облик эльдарки (Charm+30, соблазнение Charm+20 vs W+20 → Ступор).",
+        "Пробуждённые Аспекты (на выбор): Берёза (Когти 1–3м, Crippling 3, Tearing, Lightning Attack); Дуб (AP +2, Сверхброня 1, Раны 26, SPD −5, BS/A −10); Ива (Хлыст 0–15м, AP −2, Disarm, Dexterous Fighter, Eldanesh Technique, +20 Захват/Обезоруживание через A).")
     },
     kit: [
-      DTR("Natural Armour (4)", "Живая кора AP 4.", { armourAll:4 }, 4),
-      DTR("Nimble (15)", "+15 к Уклонению.", {}, 15),
-      DTR("From Beyond", "Природный дух: иммунитет к ядам/страху."),
-      Dw("Briar Claws / Колючие Когти", { dmg:"1d10+6", type:"rending", pen:4, props:["reinforced","tearing"], special:"Природные когти духа." }),
-      tal(["Assassin Strike", "Удар Ассасина"]), tal(["Step Aside", "Шаг в Сторону"])
+      DTR("Natural Armour (5)", "Древесная Кора AP 5 по всем частям.", { armourAll:5, naturalArmour:5 }, 5),
+      DTR("Unnatural S (2)", "+2 к S.b (итого 6).", { charBonuses:[{stat:"s",value:2}] }, 2),
+      DTR("Unnatural T (2)", "+2 к T.b (итого 6).", { charBonuses:[{stat:"t",value:2}] }, 2),
+      DTR("Unnatural A (4)", "+4 к A.b (итого 8).", { charBonuses:[{stat:"ag",value:4}] }, 4),
+      DTR("Size (1)", "Размер 1.", { sizeMod:1 }, 1),
+      DTR("Digitigrade (2)", "+2 к скорости передвижения.", { speedMod:2 }, 2),
+      FEAR(2),
+      DTR("Dark Sight", "Видит в темноте."),
+      DTR("Deadly Natural Weapons (4, Кулаки, Корневой Хлыст)", "Природные атаки дриады.", {}, 4),
+      DTR("Nimble (10)", "+10 к Уклонению.", {}, 10),
+      DTR("From Beyond", "Природный дух: иммунитет к ядам/страху/усталости."),
+      DTR("Stuff of Nightmares", "Невосприимчив к оглушению и критам разума."),
+      Dw("Fists / Кулаки", { rng:"0-1", dmg:"1d10+4", type:"impact", pen:4, props:["crunch","imprecise","reinforced"], special:"Кулак.Б, Bl +2; с S.b 6 → 1d10+10 I(Cr)." }),
+      Dw("Root Whip / Корневой Хлыст", { rng:"0-7", dmg:"1d10+2", type:"impact", pen:4, props:["flexible","imprecise","reinforced"], special:"Хлыст, Bl −1; с S.b 6 → 1d10+8 I. За Полудействие: R, Pen 0, Rng 2–3, Mighty; через землю/песок игнорирует укрытия." })
     ]
   },
   {
     name: "Древолюд / Treeman (Великий Дух)", folderParent: "Аэльдари", folder: "Призванные духи", img: "icons/svg/aura.svg",
     system: {
       race: "exodite", alignment: "", size: 3,
-      characteristics: CH({ ws:60, bs:35, s:75, t:75, ag:35, int:40, per:55, wp:65, fel:35, inf:0 }),
-      wounds: { value: 65, max: 65, critical: 0, firstAidUsed: false }, fate: { value: 1, max: 1 },
+      characteristics: CH({ ws:45, bs:45, s:60, t:60, ag:45, int:40, per:65, wp:55, fel:15, inf:0 }),
+      wounds: { value: 60, max: 60, critical: 0, firstAidUsed: false }, fate: { value: 0, max: 0 },
+      isPsyker: true, psyker: { rating: 7, class: "bound" },
       skills: SK({ athletics:"veteran", awareness:"veteran", intimidate:"veteran", parry:"trained", stealth:"trained" }),
-      notes: DNOTE("Великий Дух И-Лолар (Древолюд), пробуждаемый Мировой Песнью «The Great Spirit / Великий Дух» (PR 8+).",
-        "Древний страж Иши и Курноуса: колоссальная сила, живая броня из вековой коры (AP 10), корни-ловушки и удар-сокрушение.")
+      notes: DNOTE("Великий Дух И-Лолар (Древолюд), пробуждаемый Мировой Песнью «The Great Spirit / Великий Дух» (Книга Аэльдари: Ответвления, Экзодиты, PR 8+).",
+        "Броня: Древесная Кора (9/9/9/9), T.b 12 (в таблице книги также указано 6), SPD 13/26/39/72, Init 8.",
+        "Псайкер (Связанный, PR 7): знает 12 психосил Мирового Певца (кроме Мировых Песен) и 9 психосил из Биомантии, Геомантии, Фульминации или Криомантии; имеет фокус в обеих дисциплинах.",
+        "Великий Дух: в живом лесу +60 Stealth и переброс Awareness/Stealth. Аспекты на выбор: Берёза (Когти 2–4м, Crippling 4, Tearing, Lightning Attack); Дуб (AP +3 до 12, Сверхброня 3, Раны 100, SPD −7, BS/A −10); Ива (Хлыст 0–15м, AP −3, Disarm, Dexterous Fighter, Eldanesh Technique, +30 Захват/Обезоруживание через A).")
     },
     kit: [
-      DTR("Natural Armour (10)", "Вековая кора AP 10 по всем частям.", { armourAll:10 }, 10),
-      DTR("Unnatural S (5)", "+5 к S.b.", { charBonuses:[{stat:"s",value:5}] }, 5),
-      DTR("Unnatural T (5)", "+5 к T.b.", { charBonuses:[{stat:"t",value:5}] }, 5),
-      FEAR(3),
+      DTR("Natural Armour (9)", "Вековая Древесная Кора AP 9 по всем частям.", { armourAll:9, naturalArmour:9 }, 9),
+      DTR("Unnatural S (6)", "+6 к S.b (итого 12; в строке черт книги указано 8).", { charBonuses:[{stat:"s",value:6}] }, 6),
+      DTR("Unnatural T (6)", "+6 к T.b (итого 12; в строке черт книги указано 8).", { charBonuses:[{stat:"t",value:6}] }, 6),
+      DTR("Unnatural A (4)", "+4 к A.b (итого 8).", { charBonuses:[{stat:"ag",value:4}] }, 4),
+      DTR("Size (3)", "Исполинский лесной дух.", { sizeMod:3 }, 3),
+      DTR("Digitigrade (2)", "+2 к скорости передвижения.", { speedMod:2 }, 2),
+      FEAR(2),
+      DTR("Dark Sight", "Видит в темноте."),
+      DTR("Deadly Natural Weapons (6, Кулаки, Корневой Хлыст)", "Сокрушительные природные атаки Древолюда.", {}, 6),
+      DTR("Nimble (10)", "+10 к Уклонению.", {}, 10),
+      DTR("Psyker (7)", "Связанный псайкер PR 7 (Мировой Певец + Биомантия/Геомантия/Фульминация/Криомантия).", {}, 7),
       DTR("From Beyond", "Иммунитет к страху, ядам, болезням, усталости."),
-      DTR("Regeneration (3)", "Регенерация 3 Ран/раунд на природной земле.", {}, 3),
-      Dw("Great Boughs / Древние Ветви", { dmg:"2d10+12", type:"impact", pen:6, props:[{key:"concussive",rating:3},{key:"felling",rating:4},"reinforced",{key:"wrecker",rating:1}], special:"Удар колоссальных ветвей; при попадании тест S−20 или сбит с ног." }),
-      Dw("Strangler Roots / Душащие Корни", { cls:"basic", wtype:"exotic", rng:"20м", dmg:"1d10+10", type:"impact", pen:4, rofS:1, props:[{key:"snare",rating:3},"flexible","reinforced"], special:"Хватают цель корнями из земли.", equipped:false }),
-      tal(["Crushing Blow", "Крушащий Удар"]), tal(["Fearless", "Бесстрашный"]), tal(["True Grit", "Стальная Стойкость"])
+      DTR("Stuff of Nightmares", "Невосприимчив к оглушению и критам разума."),
+      Dw("Fists / Кулаки", { rng:"0-1", dmg:"1d10+6", type:"impact", pen:6, props:["crunch","imprecise","reinforced"], special:"Кулак.Б, Bl +2; с S.b 12 → 1d10+18 I(Cr)." }),
+      Dw("Root Whip / Корневой Хлыст", { rng:"8-10", dmg:"1d10+4", type:"impact", pen:6, props:["flexible","imprecise","reinforced"], special:"Хлыст, Bl −1; с S.b 12 → 1d10+16 I. За Полудействие: R, Pen 0, Rng 4–6, Mighty; через землю/песок игнорирует укрытия." }),
+      Dw("Treeman's Staff / Посох Древолюда", { rng:"2-4", dmg:"2d10+9", type:"impact", pen:7, props:["force","imprecise"], special:"Посох, Bl −1; с S.b 12 → 2d10+21 I(Cr). Best.Q психофокус в природе (Comm.Q вне). +1 ОД: +Rng Хлыста с Contained (1d10+9, Pen 7)." }),
+      tal(["Psy Rating", "Пси-Рейтинг"])
     ]
   },
   ...DEATH_CULT_BESTIARY,

@@ -26,11 +26,12 @@
 }
 
 #wh-settings-hub.wh-settings-hub:not(.minimizing):not(.minimized):not(.maximizing) {
-  min-width: 640px;
-  min-height: 360px;
+  min-width: min(520px, calc(100dvw - 24px));
+  min-height: min(340px, calc(100dvh - 24px));
 }
 
 #wh-settings-hub .window-content {
+  container-type: inline-size;
   position: relative;
   min-height: 0;
   padding: 0 !important;
@@ -1711,12 +1712,36 @@ html.wh-accent-undivided .wh-settings-hub .whs-tc-chaos .whs-tc-sigil::before { 
   .wh-settings-hub .whs-screen-grid.is-color { grid-template-columns: 1fr; }
   .wh-settings-hub .whs-soundboard { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+@container (max-width: 860px) {
+  .wh-settings-hub .whs-shell { grid-template-columns: 192px minmax(0, 1fr); }
+  .wh-settings-hub .whs-theme-grid,
+  .wh-settings-hub .whs-screen-grid,
+  .wh-settings-hub .whs-screen-grid.is-color { grid-template-columns: 1fr; }
+  .wh-settings-hub .whs-soundboard { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 660px) {
+  .wh-settings-hub .whs-shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .whcl-root {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .whcl-rail {
+    border-right: none;
+    border-bottom: 1px solid var(--cs-line, rgba(196, 156, 78, 0.34));
+    max-height: 140px;
+    overflow-y: auto;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .wh-settings-hub * { transition: none !important; }
 }
 
 /* ══ Окно «История изменений Warhammer DBC» (.wh-changelog-app) ══════════════ */
 html .application.wh-changelog-app > .window-content {
+  container-type: inline-size;
   padding: 0 !important;
   overflow: hidden !important;
   background:

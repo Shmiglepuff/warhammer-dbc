@@ -24,8 +24,8 @@ function _defaultWindowSize() {
   const vw = Number(globalThis.window?.innerWidth) || 1440;
   const vh = Number(globalThis.window?.innerHeight) || 960;
   return {
-    width: Math.min(1220, Math.max(920, vw - 80)),
-    height: Math.min(840, Math.max(620, vh - 80))
+    width: Math.min(1220, Math.max(520, vw - 48)),
+    height: Math.min(840, Math.max(400, vh - 48))
   };
 }
 

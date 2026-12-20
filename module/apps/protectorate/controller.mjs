@@ -42,6 +42,7 @@ import {
   openDynastyLineageDialog,
   openDynastyHeirloomDialog
 } from "./dialogs-dynasty.mjs";
+import { handleCampaignAction, handleCampaignFieldChange } from "../campaign/controller.mjs";
 
 export async function handleProtectorateAction(act, btn, D, hooks) {
   const { render, openMapSystem, atlasData } = hooks;
@@ -56,6 +57,8 @@ export async function handleProtectorateAction(act, btn, D, hooks) {
   const sysActor = btn.dataset.sys ? game.actors.get(btn.dataset.sys) : null;
   const bodyItem = sysActor && btn.dataset.body ? sysActor.items.get(btn.dataset.body) : null;
   const canEditBody = isGM || (canManageProtectorate() && !!sysActor?.isOwner);
+
+  if (await handleCampaignAction(act, btn, D, hooks)) return;
 
   switch (act) {
     case "ptab": D.protTab = btn.dataset.tab; render(); return;
@@ -772,6 +775,7 @@ export async function handleProtectorateAction(act, btn, D, hooks) {
 }
 
 export async function handleProtectorateFieldChange(target, render) {
+  if (await handleCampaignFieldChange(target, render)) return true;
   const path = target.dataset.pfield;
   if (path && game.user.isGM) {
     if (path === "cycle.daysInCycle") {

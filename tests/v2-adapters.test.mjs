@@ -460,10 +460,10 @@ test("WhActorSheetBase и WhItemSheetBase (LegacySheetMixin) корректно 
     assert.equal(sheet.options.position.width, 960);
     assert.equal(sheet.options.position.height, 820);
 
-    // Min-size enforcement on _updatePosition
+    // Min-size enforcement on _updatePosition (v0.8.34 small-monitor safe floor: 520x360)
     const clamped = sheet._updatePosition({ width: 100, height: 100 });
-    assert.ok(clamped.width >= 640);
-    assert.ok(clamped.height >= 420);
+    assert.ok(clamped.width >= 520);
+    assert.ok(clamped.height >= 360);
 
     // Header controls for editable Actor
     const actorControls = sheet._getHeaderControls();

@@ -398,8 +398,8 @@ export async function openBestiary(options = {}) {
     }
   }, {
     classes: ["dialog", NS, "wh-holo", "wh-bestiary-dialog"],
-    width: Math.min(1400, window.innerWidth - 60),
-    height: Math.min(900, window.innerHeight - 60),
+    width: Math.min(1400, Math.max(540, window.innerWidth - 40)),
+    height: Math.min(900, Math.max(420, window.innerHeight - 40)),
     resizable: true
   });
   dialog.render(true);

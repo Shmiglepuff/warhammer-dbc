@@ -92,8 +92,8 @@ test("v0.5.5 Aeldari Origin Bundle: все 5 ветвей (включая кро
     aelOriginPicks: { district_c0: ["ws", "bs", "ag"] }
   });
   assert.equal(dr.infBonus, 6);
-  assert.equal(dr.resolvedMods.ws, 6); // +3 district + 3 kabal
-  assert.equal(dr.resolvedMods.fel, 8); // +3 kabal + 5 goldenSquadron
+  assert.equal(dr.resolvedMods.ws, 4); // +3 district + 1 kabal (актуальная книга Ответвлений)
+  assert.equal(dr.resolvedMods.fel, 6); // +1 kabal + 5 goldenSquadron
   assert.ok(dr.bandObj, "Корсарская банда обязана работать и для Друкхари");
 
   const drWarns = checkDrukhariOriginRestrictions({

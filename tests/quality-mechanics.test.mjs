@@ -91,7 +91,7 @@ test("Вложенные папки Аэльдари (Азуриане → Ру�
   assert.equal(qualityAcqMod("artisan", cloned), -70);
 });
 
-test("Друкхари vs Аэльдари стрелковое Arts.Q: +1 Pen только у Аэльдари (Ответвления стр. 111 vs Аэльдари стр. 134)", () => {
+test("Друкхари и Аэльдари стрелковое Arts.Q: +4 Над., +2 Dmg, +1 Pen и 5 прицелов (актуальные книги)", () => {
   const splinterRifle = {
     type: "weapon",
     name: "Осколочная Винтовка",
@@ -108,7 +108,7 @@ test("Друкхари vs Аэльдари стрелковое Arts.Q: +1 Pen �
 
   assert.equal(dru.reliabilityMod, 4);
   assert.equal(dru.damageMod, 2);
-  assert.equal(dru.penMod, undefined, "У Друкхари стрелковое Arts.Q НЕ даёт +1 Pen");
+  assert.equal(dru.penMod, 1, "У Друкхари стрелковое Arts.Q даёт +1 Pen по актуальной книге Ответвлений");
   assert.equal(dru.opticSlots, 5);
 
   assert.equal(eld.reliabilityMod, 4);

@@ -64,7 +64,7 @@ const NAT_W = (name, o = {}) => ({
       weaponClass: o.cls || "melee", weaponType: o.wtype || "primitive",
       range: o.rng ?? 1, balance: o.bl || 0,
       rof_single: o.rof?.[0] || 0, rof_semi: o.rof?.[1] || 0, rof_full: o.rof?.[2] || 0,
-      damage: o.dmg || "1d10+3", damageType: o.type || "rending", penetration: o.pen || 0,
+      damage: o.dmg ?? "1d10+3", damageType: o.type || "rending", penetration: o.pen || 0,
       magazineCur: 0, magazineMax: 0, reload: "–", quality: "common", availability: 4, weight: 0,
       special: o.special || "Естественное оружие зверя.",
       weaponProps: (o.props || []).map(p => (typeof p === "string" ? { key: p, rating: 0 } : p)),
@@ -168,7 +168,8 @@ const DRU_CORE = [
   TRAIT("Druchiiten / Друкхарийское Тело",
         "Доп. Реакция; +4 к Инициативе (3 броска, лучший); избегает атак Орды/«Троек» как одиночные. "
       + "Не страдает от боли (ощущает, но не страдает) и от пост-эффектов/штрафов наркотиков. "
-      + "Иммунитет к обычным болезням; долгожитель; авто-обнаружение ядов по запаху."),
+      + "Иммунитет к обычным болезням; долгожитель; авто-обнаружение ядов по запаху.",
+        { initMod: 4 }),
   TRAIT("Through the Pain / Через Боль",
         "Копит Очки Боли (макс W.b) с крит-эффектов боли и болезненных смертей в радиусе P м "
       + "(1/раунд с цели). Тратит их как Очки Бесчестья по строке таблицы. Развивает Psyniscience "
@@ -201,6 +202,7 @@ export const DRUKHARI_BESTIARY = [
                    survival: "knows" }),
       groupSkills: { operate: [{ specialty: "Воздух", rank: "trained", char: "ag", cost: 0, total: 0 }] },
       notes: "<p><b>Низший миньон Укротителя.</b> Необученный — предмет R1, обученный — R2.</p>"
+           + "<p><b>Защита и скорость:</b> Броня: Перья (2/2/2/2), T.b: 3, Погл.: 5/5/5/5, SPD: 9/18/27/54, Init: 9.</p>"
            + "<p>Крупная хищная птица с размахом крыльев почти четыре метра. Дрейфует на тепловых "
            + "потоках, пока не увидит добычу, затем ныряет так, что побег невозможен. Нападает стаей, "
            + "окружая жертву ураганом ножеподобных перьев и бритвенных клювов.</p>"
@@ -212,8 +214,8 @@ export const DRUKHARI_BESTIARY = [
            + "победить. Без команды сверху бьёт крыльями с ужасающей яростью.</p>"
     },
     kit: [
-      NAT_W("Клюв и Когти Бритвокрыла", { rng: 2, dmg: "1d10+3", type: "rending", pen: 2, bl: -2, props: ["reinforced", "tearing"], special: "При попадании может захватить конечность клювом (Athletics+20, S 45)." }),
-      NAT_W("Ножевидные Перья", { rng: 1, dmg: "1d10+2", type: "rending", pen: 3, props: ["razorSharp"], special: "Атака перьями совершается через A вместо WS.", equipped: false }),
+      NAT_W("Клюв и Когти Бритвокрыла", { rng: 2, dmg: "1d10", type: "rending", pen: 2, bl: -2, props: ["reinforced", "tearing"], special: "С учётом S.b 3 даёт 1d10+3 R. При попадании может захватить конечность клювом (Athletics+20, S 45)." }),
+      NAT_W("Ножевидные Перья", { rng: 1, dmg: "1d10-1", type: "rending", pen: 3, bl: 0, props: ["razorSharp"], special: "С учётом S.b 3 даёт 1d10+2 R. Атака перьями совершается через A вместо WS.", equipped: false }),
       tal(["Double Team", "Двойная Команда"]),
       tal(["Frenzy", "Ярость"]),
       tal(["Furious Assault", "Яростный Натиск"]),
@@ -224,6 +226,7 @@ export const DRUKHARI_BESTIARY = [
       TRAIT("Flyer (12) / Летун (12)", "Полёт со скоростью 12.", {}, 12, true),
       TRAIT("Deadly Natural Weapons (0, Клюв, Когти)", "Естественное оружие: клюв и когти.", {}, 0, true),
       TRAIT("Natural Armour (2) / Природная Броня (2)", "Оперение даёт AP 2 по всем локациям.", { armourAll: 2 }, 2, true),
+      TRAIT("Size (-1) / Размер (-1)", "Размер −1.", { sizeMod: -1 }, -1, true),
       TRAIT("Unnatural Agility (4) / Сверхъест. Ловкость (4)", "+4 к Бонусу Ловкости.", { charBonusStat: "ag", charBonusValue: 4 }, 4, true),
       TRAIT("Unnatural Perception (4) / Сверхъест. Восприятие (4)", "+4 к Бонусу Восприятия.", { charBonusStat: "per", charBonusValue: 4 }, 4, true),
       TRAIT("Pack Hunters / Стайные Охотники",
@@ -248,6 +251,7 @@ export const DRUKHARI_BESTIARY = [
       skills: SK({ athletics: "trained", acrobatics: "knows", awareness: "trained",
                    dodge: "knows", survival: "trained", parry: "knows" }),
       notes: "<p><b>Средний миньон Укротителя.</b> Необученный — предмет R2, обученный — R3.</p>"
+           + "<p><b>Защита и скорость:</b> Броня: Металлическая броня (–/4/4/4), T.b: 6, Погл.: 6/10/10/10, SPD: 16/32/96/96, Init: 7.</p>"
            + "<p>Выведен в Коммораге из мирных гигантских пауков. Лапы укреплены клинками, "
            + "пробивающими бронированного противника. Обученные особи нежны с хозяином и приносят "
            + "ему завёрнутые в кокон останки жертв ради похвалы.</p>"
@@ -260,9 +264,19 @@ export const DRUKHARI_BESTIARY = [
            + "входит в ярость и совершает натиск при каждой возможности.</p>"
     },
     kit: [
-      NAT_W("Когти-Клинки Паука", { rng: 4, dmg: "1d10+3", type: "rending", pen: 2, props: ["reinforced", "tearing", { key: "toxic", rating: 2 }], special: "С учётом S.b 6 даёт 1d10+9 R." }),
-      NAT_W("Укус Адского Паука", { rng: 0, dmg: "2d10+2", type: "rending", pen: 2, bl: -2, props: ["reinforced", "tearing", { key: "toxic", rating: 2 }], special: "При попадании может провести Захват." }),
-      NAT_W("Кислотный Плевок", { cls: "basic", wtype: "exotic", rng: 30, rof: [1, 0, 0], dmg: "1d10+7", type: "energy", pen: 3, props: [{ key: "corrosive", rating: 2 }], special: "Против жертвы в захвате — Свободным действием (тест T+30).", equipped: false }),
+      {
+        inline: {
+          name: "Металлическая Броня Адского Паука", type: "armor", img: "icons/svg/shield.svg",
+          system: {
+            armorType: "carapace", head: 0, body: 4, leftArm: 4, rightArm: 4, leftLeg: 4, rightLeg: 4,
+            maxAgility: 100, strengthBonus: 0, wpBonus: 0, quality: "common", availability: 4, weight: 0,
+            properties: [], propRatings: {}, special: "Броня на теле и лапах Адского Паука (–/4/4/4).", equipped: true
+          }
+        }, equipped: true
+      },
+      NAT_W("Когти-Клинки Паука", { rng: 4, dmg: "1d10+2", type: "rending", pen: 2, props: ["reinforced", "tearing", { key: "toxic", rating: 2 }], special: "С учётом S.b 6 даёт 1d10+8 R." }),
+      NAT_W("Укус Адского Паука", { rng: 0, dmg: "2d10+2", type: "rending", pen: 2, bl: -2, props: ["reinforced", "tearing", { key: "toxic", rating: 2 }, "independent"], special: "С учётом S.b 6 даёт 2d10+8 R. При попадании может провести Захват." }),
+      NAT_W("Кислотный Плевок", { cls: "basic", wtype: "acid", rng: 30, rof: [1, 0, 0], dmg: "1d10+7", type: "chemical", pen: 3, props: [{ key: "corrosive", rating: 2 }], special: "Против жертвы в захвате — Свободным действием (тест T+30).", equipped: false }),
       tal(["Berserk Charge", "Безумный Натиск"]),
       tal(["Double Team", "Двойная Команда"]),
       tal(["Frenzy", "Ярость"]),
@@ -303,6 +317,7 @@ export const DRUKHARI_BESTIARY = [
       corruption: { value: 0, threshold: 0 }, insanity: { value: 0, threshold: 0 },
       skills: SK({ athletics: "expert", dodge: "knows", parry: "knows" }),
       notes: "<p><b>Средний миньон Укротителя.</b> Необученный — предмет R3, обученный — R4.</p>"
+           + "<p><b>Защита и скорость:</b> Броня: Шкура (4/4/4/4), T.b: 11, Погл.: 15/15/15/15, SPD: 5/10/15/30, Init: 4.</p>"
            + "<p>Полуразумный мускулистый монстр, покрытый шерстью. Три пары глаз видят в разных "
            + "спектрах, чувствительные уши отфильтровывают фоновый шум. Когти из хитина размером с "
            + "орочьи пальцы и острые как боевые ножи. Сила примерно равна силе Астартес, но длинные "
@@ -361,8 +376,9 @@ export const DRUKHARI_BESTIARY = [
            + "<p>Варп-чудовище с демонических миров: длинноклыкастое, многоглазое, жилистое. "
            + "Укротители выслеживают кхимер в царстве снов и захватывают в материальный мир, "
            + "превращая в полуреальные кошмары, что сеют хаос и растворяются как туман.</p>"
-           + "<p><b>Защита.</b> Брони нет; колдовской щит 1–35/5 (Чарод/Сквоз), перегруженный щит "
-           + "восстанавливается через раунд.</p>"
+           + "<p><b>Защита и скорость.</b> Брони нет; колдовской щит 1–35/5 (Чарод/Сквоз), перегруженный щит "
+           + "восстанавливается через раунд. T.b: 7 (3+4), Daemonic (4), Погл.: 11/11/11/11 (7 против Warp/Force/Sanctified); "
+           + "SPD: 9/18/27/54, Init: 8.</p>"
            + "<p><b>Атаки.</b> Копыта (0 м, 1d10+7 I(Cr), Pen 3, Imprecise, Reinforced, Bl −2). "
            + "Укус (0 м, 1d10+7 R, Pen 3, Reinforced, Tearing, Warp Weapon, Bl 0). Косы (Меч, 2–4 м, "
            + "1d10+12 R, Pen 5, Reinforced, Warp Weapon, Bl 1).</p>"
@@ -371,9 +387,20 @@ export const DRUKHARI_BESTIARY = [
            + "используя косы как сильнейшую атаку.</p>"
     },
     kit: [
+      {
+        inline: {
+          name: "Чародейский Щит Кхимеры (1–35/5)", type: "forcefield", img: "icons/svg/aura.svg",
+          system: {
+            shieldNature: "warp", shieldType: "penetrating", ratingMin: 1, ratingMax: 35, overloadThreshold: 5,
+            isSpecialRating: false, currentRating: 0, equipped: true, status: "active",
+            quality: "common", availability: 5, weight: 0,
+            description: "Колдовской пробивной щит 1–35/5 (Чарод/Сквоз). Перегруженный щит восстанавливается через раунд; теряется при атаке оружием со свойством Sanctified."
+          }
+        }, equipped: true
+      },
       NAT_W("Косы Кхимеры", { rng: 4, dmg: "1d10+8", type: "rending", pen: 5, bl: 1, props: ["reinforced", "warpWeapon"], special: "Варп-косы кошмара (с S.b 4 → 1d10+12 R)." }),
       NAT_W("Укус Кхимеры", { rng: 0, dmg: "1d10+3", type: "rending", pen: 3, props: ["reinforced", "tearing", "warpWeapon"], equipped: false }),
-      NAT_W("Копыта Кхимеры", { rng: 0, dmg: "1d10+3", type: "impact", pen: 3, bl: -2, props: ["reinforced"], equipped: false }),
+      NAT_W("Копыта Кхимеры", { rng: 0, dmg: "1d10+3", type: "impact", pen: 3, bl: -2, props: ["imprecise", "reinforced"], equipped: false }),
       tal(["Battle Rage", "Боевая Ярость"]),
       tal(["Berserk Charge", "Безумный Натиск"]),
       tal(["Frenzy", "Ярость"]),
@@ -382,7 +409,7 @@ export const DRUKHARI_BESTIARY = [
       tal(["Hatred", "Ненависть"]),
       tal(["Heightened Senses", "Обострённые Чувства"]),
       tal(["Speed Awareness", "Скоростное Восприятие"]),
-      TRAIT("Daemonic (4) / Демонический (4)", "Сопротивление материальному урону.", {}, 4, true),
+      TRAIT("Daemonic (4) / Демонический (4)", "Сопротивление материальному урону (+4 к T.b против немагических атак; обходится Force/Sanctified/Warp Weapon).", { charBonusStat: "t", charBonusValue: 4 }, 4, true),
       TRAIT("Daemonic Presence (10/20) / Демоническое Присутствие", "Аура ужаса вокруг существа.", {}, 10, true),
       TRAIT("Dark Sight / Тёмное Зрение", "Видит в темноте без штрафов."),
       TRAIT("Deadly Natural Weapons (3, Копыта, Укус, Косы)", "Естественное оружие.", {}, 3, true),
@@ -428,6 +455,7 @@ export const DRUKHARI_BESTIARY = [
       skills: SK({ athletics: "trained", acrobatics: "knows", awareness: "trained",
                    dodge: "trained", survival: "trained", parry: "expert" }),
       notes: "<p><b>Высший миньон Укротителя.</b> Необученный — предмет R4, обученный — R5.</p>"
+           + "<p><b>Защита и скорость:</b> Броня: Шкура (4/4/4/4), T.b: 10, Погл.: 14/14/14/14, SPD: 10/20/30/60, Init: 8.</p>"
            + "<p>Чрезмерно агрессивная и биологически превосходящая раса: четвероногие краснокожие "
            + "существа, способные эффективно сражаться даже против Астартес. В 30-м тысячелетии от их "
            + "рук погибло целое братство Белых Шрамов. Лапы имеют человекообразный характер, поэтому "
@@ -676,31 +704,49 @@ export const DRUKHARI_BESTIARY = [
     name: "Сслит-Наёмник",
     folderParent: "Друкхари", folder: "Кабал", img: IMG,
     system: {
-      race: "sslyth", size: 0,
+      race: "sslyth", size: 1,
       characteristics: CH({ ws:42, bs:40, s:40, t:42, ag:36, int:28, per:34, wp:36, fel:25, inf:30 }),
       wounds: { value: 22, max: 22, critical: 0, firstAidUsed: false },
-      fate:   { value: 0, max: 0 },
+      fate:   { value: 2, max: 2, base: 2 },
       corruption: { value: 0, threshold: 0 }, insanity: { value: 0, threshold: 0 },
       skills: SK({ parry: "trained", dodge: "trained", awareness: "trained",
                    intimidate: "trained", athletics: "knows" }),
-      notes: "<p><b>Кабал (наёмник).</b> <b>Роль:</b> змеечеловек-телохранитель, купленный за яды и "
-           + "плоть. Четыре руки — два осколочных пистолета и два клинка разом. Хладнокровен, "
-           + "стоек, безразличен к страху. Живая стена перед Архонтом.</p>"
+      notes: "<p><b>Кабал (наёмник).</b> <b>Роль:</b> змеечеловек-телохранитель (Размер +1), купленный за яды и "
+           + "плоть. Четыре руки без штрафа за доп. конечности — два осколочных пистолета и два клинка разом. "
+           + "Хладнокровен, стоек (Unnatural S/T 4, чешуя 3 AP, ядовитый укус), безразличен к страху. Живая стена перед Архонтом.</p>"
     },
     kit: withCore(
       gun(W.splinterPistol), gun(W.splinterPistol, { equipped: true }),
       melee(M.venomBlade), melee(M.venomBlade, { equipped: true }), armr(A.xenocell),
       amm(AM.crystals, 4),
-      TRAIT("Multiple Arms (+2) / Многорукий (+2)",
-            "Четыре руки: может держать и использовать до четырёх одноручных оружий, "
-          + "по одной атаке каждым при полной атаке (со штрафами за доп. руки).", {}, 2, true),
-      TRAIT("Unnatural Strength (2) / Сверхъест. Сила (2)", "+2 к Бонусу Силы.",
-            { charBonusStat: "s", charBonusValue: 2 }, 2, true),
-      TRAIT("Unnatural Toughness (2) / Сверхъест. Стойкость (2)", "+2 к Бонусу Стойкости.",
-            { charBonusStat: "t", charBonusValue: 2 }, 2, true),
+      NAT_W("Укус Сслита", { rng: 0, dmg: "1d10", type: "rending", pen: 4, bl: -2, props: [{ key: "toxic", rating: 3 }, "reinforced"], special: "Физиология Сслита: урон 1d10+T.b цели вместо 1d5.", equipped: false }),
+      TRAIT("Size (1) / Размер (1)", "Размер +1 (крупный змеечеловек).", { sizeMod: 1 }, 1, true),
+      TRAIT("Multiple Arms (4) / Множество Рук (4)",
+            "Четыре руки: может держать и использовать до четырёх одноручных оружий без штрафа за доп. руки.", {}, 4, true),
+      TRAIT("Unnatural Strength (4) / Сверхъест. Сила (4)", "+4 к Бонусу Силы.",
+            { charBonusStat: "s", charBonusValue: 4 }, 4, true),
+      TRAIT("Unnatural Toughness (4) / Сверхъест. Стойкость (4)", "+4 к Бонусу Стойкости.",
+            { charBonusStat: "t", charBonusValue: 4 }, 4, true),
+      TRAIT("Natural Armour (3) / Природная Броня (3)", "Чешуя Сслита даёт 3 AP на всех локациях (складывается с бронёй).", { armourAll: 3 }, 3, true),
+      TRAIT("Auto-Stabilized / Автостабилизация", "Всегда считается закрепившимся при стрельбе из тяжёлого оружия."),
+      TRAIT("Bite (4) / Укус (4)", "Природный ядовитый укус (Pen 4, Toxic 3).", {}, 4, true),
+      TRAIT("Crawler / Ползучий", "Змеиное тело: не падает со сбивания с ног, особые правила движения по трудному ландшафту."),
+      TRAIT("Dark Sight / Тёмное Зрение", "Видит в темноте без штрафов."),
+      TRAIT("Nimble (10) / Проворный (10)", "Атакующим по нему −A.b к попаданию.", {}, 10, true),
+      TRAIT("Sturdy / Кряжистый", "Устойчив к сбиванию с ног и отбрасыванию."),
+      TRAIT("Toxic (3) / Токсичный (3)", "Яд Сслита (Toxic 3) на естественном укусе.", {}, 3, true),
+      TRAIT("Sslyth Physiology / Физиология Сслита",
+            "+4 к Инициативе; укус наносит 1d10+T.b цели вместо 1d5; иммунен к болезням и ядам; доп. органы чувств.",
+            { initMod: 4 }),
+      TRAIT("Non Imperial / Не-Имперец", "Ксенос-наёмник вне Империума."),
       tal(["Ambidextrous", "Амбидекстр"]),
       tal(["Two Weapon Wielder", "Два Оружия"]),
       tal(["Gunslinger", "Македонец"]),
+      tal(["Bulging Biceps", "Могучие Бицепсы"]),
+      tal(["Disturbing Voice", "Тревожащий Голос"]),
+      tal(["Snake Eater", "Змееед"]),
+      tal(["Heightened Senses", "Обострённые Чувства"]),
+      tal(["Unarmed Warrior", "Безоружный Воин"]),
       tal(["Nerves of Steel", "Стальные Нервы"]),
       tal(["Fearless", "Бесстрашный"]),
       tal(["Combat Sense", "Боевое Чутьё"]))
@@ -878,7 +924,10 @@ export const DRUKHARI_BESTIARY = [
       TRAIT("Unnatural Toughness (2) / Сверхъест. Стойкость (2)", "+2 к Бонусу Стойкости.",
             { charBonusStat: "t", charBonusValue: 2 }, 2, true),
       TRAIT("Machine (2) / Машина (2)",
-            "+2 AP естественной брони; иммунен к Haywire; лечится ремонтом и медикаментами.", {}, 2, true),
+            "+2 AP брони механизма; иммунен к Haywire; лечится ремонтом и медикаментами.", { armourAll: 2, machine: 2 }, 2, true),
+      TRAIT("Wrack’s Body / Тело Развалины",
+            "Хирургически перестроенное тело: естественная броня и броня Machine складываются между собой.",
+            { stacksNaturalArmourWithMachine: true }),
       TRAIT("Toxic (2) / Токсичный (2)", "Интегрированное природное оружие получает Toxic (2).", {}, 2, true),
       tal(["Ambidextrous", "Амбидекстр"]),
       tal(["Unarmed Warrior", "Безоружный Воин"]),
@@ -914,7 +963,10 @@ export const DRUKHARI_BESTIARY = [
             { charBonusStat: "s", charBonusValue: 4 }, 4, true),
       TRAIT("Unnatural Toughness (4) / Сверхъест. Стойкость (4)", "+4 к Бонусу Стойкости.",
             { charBonusStat: "t", charBonusValue: 4 }, 4, true),
-      TRAIT("Machine (2) / Машина (2)", "+2 AP естественной брони; иммунен к Haywire; лечится ремонтом.", {}, 2, true),
+      TRAIT("Machine (2) / Машина (2)", "+2 AP брони механизма; иммунен к Haywire; лечится ремонтом.", { armourAll: 2, machine: 2 }, 2, true),
+      TRAIT("Wrack’s Body / Тело Развалины",
+            "Хирургически перестроенное тело: естественная броня и броня Machine складываются между собой.",
+            { stacksNaturalArmourWithMachine: true }),
       TRAIT("Brutal Charge (2) / Свирепый Натиск (2)",
             "При атаке в Натиске: +2 к урону рукопашной атаки.", {}, 2, true),
       tal(["Frenzy", "Ярость"]),
@@ -977,6 +1029,42 @@ export const DRUKHARI_BESTIARY = [
       tal(["Sadistic Pleasure", "Садистическое Наслаждение"]),
       tal(["Step Aside", "Шаг в Сторону"]),
       ...DRU_CORE)
+  },
+
+  // ── Эфемерный Дух (призыв из Шкатулки Свежевания, R4) ─────────────────
+  {
+    name: "Эфемерный Дух",
+    folderParent: "Друкхари", folder: "Ковен Гемункулов", img: IMG,
+    system: {
+      race: "", size: -2,
+      characteristics: CH({ ws:40, bs:5, s:20, t:20, ag:60, int:35, per:60, wp:40, fel:15, inf:0 }),
+      wounds: { value: 23, max: 23, critical: 0, firstAidUsed: false },
+      fate:   { value: 0, max: 0 },
+      corruption: { value: 0, threshold: 0 }, insanity: { value: 0, threshold: 0 },
+      skills: SK({}),
+      notes: "<p><b>Призыв Гемункула (Шкатулка Свежевания / Casket of Flensing, R4).</b> Из шкатулки высвобождается 1d10 Эфемерных Духов.</p>"
+           + "<p><b>Раны:</b> 3d10+6 (средн. 23). <b>Защита и скорость:</b> Броня: Варп-Оболочка (4/4/4/4), T.b: 2, Daemonic (3), Погл.: 11/11/11/11 (по книге), SPD: 14/28/36/72, Init: 6.</p>"
+           + "<p>Невидимые эфемерные духи и демоны, привязанные к шкатулке Гемункула. Оставляют десятки круглых следов от укусов на плоти и броне врагов; не могут отлететь дальше 500 метров от шкатулки. Гемункул знает стоп-слово, возвращающее духов обратно.</p>"
+           + "<p><b>Атаки.</b> Укус (0 м, 1d10+8 R, Pen 6, Reinforced, Warp Weapon, Bl −2). Когти (Когти.Р, 0–1 м, 1d10+8 R, Pen 6, Reinforced, Warp Weapon, Bl 0).</p>"
+    },
+    kit: [
+      NAT_W("Укус Эфемерного Духа", { rng: 0, dmg: "1d10+6", type: "rending", pen: 6, bl: -2, props: ["reinforced", "warpWeapon"], special: "С учётом S.b 2 даёт 1d10+8 R (Warp Weapon)." }),
+      NAT_W("Когти Эфемерного Духа", { rng: 1, dmg: "1d10+6", type: "rending", pen: 6, bl: 0, props: ["reinforced", "warpWeapon"], special: "С учётом S.b 2 даёт 1d10+8 R (Warp Weapon).", equipped: false }),
+      TRAIT("Daemonic (3) / Демонический (3)", "+3 к T.b против немагических атак; обходится Force/Sanctified/Warp Weapon.", { charBonusStat: "t", charBonusValue: 3 }, 3, true),
+      TRAIT("Natural Armour (4) / Варп-Оболочка (4)", "Варп-оболочка даёт AP 4 по всем локациям (4/4/4/4).", { armourAll: 4 }, 4, true),
+      TRAIT("Deadly Natural Weapons (6, Укус, Когти)", "Естественное оружие: укус и когти (Pen 6).", {}, 6, true),
+      TRAIT("Flyer (14) / Летун (14)", "Полёт со скоростью 14.", {}, 14, true),
+      FEAR(1, "Незримый эфемерный дух из Шкатулки Свежевания."),
+      TRAIT("Phase / Фаза", "Эфемерная сущность, способная проходить сквозь материю."),
+      TRAIT("Size (-2) / Размер (-2)", "Размер −2.", { sizeMod: -2 }, -2, true),
+      TRAIT("Stuff of Nightmares / Плоть Кошмаров", "Не чувствует боли, игнорирует критические эффекты."),
+      TRAIT("Warp Sight / Варп-Зрение", "Видит сквозь материальные преграды и потоки Варпа."),
+      TRAIT("Warp Weapon / Варп-Оружие", "Все природные атаки обладают свойством Warp Weapon."),
+      TRAIT("Свежеватели / Flensers",
+            "Когда духи должны добить цель, они освежёвывают её голову, снимают шлем, отрывают голову от позвоночника "
+          + "и приносят чистый череп владельцу шкатулки. Мозг внутри живёт в ужасе, давая владельцу +1 Очко Боли каждый ход "
+          + "до конца битвы (живёт до 6 часов после извлечения). Духи не могут отлететь дальше 500 м от шкатулки.")
+    ]
   },
 
   // ═══════════════════════════ ХРАМ ИНКУБОВ И ТЕНИ ═══════════════════════════
@@ -1082,13 +1170,14 @@ export const DRUKHARI_BESTIARY = [
     },
     kit: withCore(
       melee(M.glimmersteel), armr(A.xenohide),
+      NAT_W("Губительное Пламя (Doomfire)", { cls: "pistol", wtype: "exotic", rng: 20, rof: [1, 3, 0], dmg: "1d10+6", type: "energy", pen: 4, props: [{ key: "corrosive", rating: 3 }, { key: "crippling", rating: 4 }, "shocking"], special: "Corrosive (1d5); 1 заряд в начале битвы + 1 за убийство (макс W.b); при Crippling тест T+0 в начале хода или +1 Усталость.", equipped: false }),
       FEAR(1, "Чёрный силуэт с горящими глазами, шагающий из теней."),
       TRAIT("Unnatural Strength (4) / Сверхъест. Сила (4)", "+4 к Бонусу Силы.",
             { charBonusStat: "s", charBonusValue: 4 }, 4, true),
       TRAIT("Unnatural Toughness (2) / Сверхъест. Стойкость (2)", "+2 к Бонусу Стойкости.",
             { charBonusStat: "t", charBonusValue: 2 }, 2, true),
       TRAIT("Daemonic (3) / Демонический (3)",
-            "Поглощение варп-урона +3 (от теневого измерения). Обходится Force/Sanctified/Warp Weapon.", {}, 3, true),
+            "Поглощение варп-урона +3 (от теневого измерения). Обходится Force/Sanctified/Warp Weapon.", { charBonusStat: "t", charBonusValue: 3 }, 3, true),
       TRAIT("Phase / Фаза",
             "Материален только во Тьме/Слабом Свете. В Тьме +20 и Преимущество на Уворот/Скрытность. "
           + "Может входить в теневое измерение (телепорт до 500 м между тёмными точками; выход — "
@@ -1097,13 +1186,14 @@ export const DRUKHARI_BESTIARY = [
             "Видит сквозь любую тьму; аура холода 16 м. Убийство даёт заряд атаки «Губительное Пламя» "
           + "(Doomfire: пистолет 20 м, 1d10+6 E, Corrosive/Crippling/Shocking). Бонусы теряются под "
           + "запечатанной бронёй."),
+      tal(["Disturbing Voice", "Тревожащий Голос"]),
       tal(["Fearless", "Бесстрашный"]),
       tal(["Unarmed Warrior", "Безоружный Воин"]),
       tal(["Deep Fear", "Глубокий Страх"]),
       tal(["Assassin Strike", "Удар Ассасина"]),
       tal(["Step Aside", "Шаг в Сторону"]),
       tal(["Fast And Swift", "Быстрый И Проворный"]),
-      ...DRU_CORE.filter(t => !/Godless|Through the Pain/.test(t.inline?.name || "")))
+      ...DRU_CORE)
   },
 
   // ── Гекатрикс (сержант ведьм) ─────────────────────────────────────────
@@ -1175,46 +1265,53 @@ export const DRUKHARI_BESTIARY = [
   // ═══════════════════════════ РАБЫ И ПРИСЛУЖНИКИ ═══════════════════════════
   // Пленники Комморры и экзотические твари-паразиты на службе Тёмных Аэльдари.
 
-  // ── Медуза (варп-паразит) ─────────────────────────────────────────────
+  // ── Медуза (варп-паразит, R4; с помощью Гемункула/Архонта — R3) ───────
   {
     name: "Медуза",
     folderParent: "Друкхари", folder: "Рабы и Прислужники", img: IMG,
     system: {
-      race: "", size: 0,
-      characteristics: CH({ ws:32, bs:15, s:22, t:26, ag:42, int:34, per:42, wp:55, fel:28, inf:35 }),
-      wounds: { value: 20, max: 20, critical: 0, firstAidUsed: false },
+      race: "", size: -1,
+      characteristics: CH({ ws:32, bs:15, s:30, t:30, ag:50, int:34, per:42, wp:55, fel:28, inf:35 }),
+      wounds: { value: 8, max: 8, critical: 0, firstAidUsed: false },
       fate:   { value: 0, max: 0 },
       corruption: { value: 0, threshold: 0 }, insanity: { value: 0, threshold: 0 },
+      isPsyker: true,
+      psyker: { class: "bound", rating: 3, baseRating: 3, currentRating: 3, sustain: 0 },
       skills: SK({ dodge: "trained", awareness: "trained", psyniscience: "trained",
                    deceive: "knows", stealth: "knows" }),
-      notes: "<p><b>Прислужник.</b> <b>Роль:</b> варп-паразит из свиты Архонтов — питается эмоциями "
-           + "и болью. Без хоста парит (Hoverer) и рвёт щупальцами; захватывает беспомощного носителя "
-           + "за день и правит его телом (жертва в полу-коме всё видит, но бессильна). Использует "
-           + "навыки/таланты/Сверхъест. характеристики хоста. Развеивается в Варп, если месяц не "
-           + "питается сильной эмоцией — убивая носителя. <b>Не От Мира Сего</b>, <b>Варп-Зрение</b>, "
-           + "<b>Страх (2)</b>. Данный лист — форма без хоста.</p>"
+      notes: "<p><b>Прислужник (варп-паразит, R4).</b> Размер −1, Раны 8; самостоятельные S 30, T 30, A 50 (остальные характеристики, навыки и таланты делит с носителем). <b>Связанный псайкер (бPR 3)</b> с фокусами Телепатии и Телекинеза (психосилы игнорируют Blunted).</p>"
+           + "<p><b>Защита и реакции.</b> Чтобы попасть по Медузе на носителе, нужна избирательная атака. Имеет <b>2 Реакции</b> на парирование атак по себе (игнорируя лимиты парирования) и всех атак, попавших в голову хоста: парирует стрельбу (вкл. лазер и плазму, кроме мельты и тёмного света) и вражеские психосилы (вкл. автопопадающие).</p>"
+           + "<p><b>Плод Медузы (R3).</b> Когда в радиусе W м от Медузы кто-то другой получает Очко Боли, она копит 1 нарост (макс W.b+1); 5 наростов = 1 Плод Медузы (наркотик R3).</p>"
+           + "<p><b>Эмпат (атаки через тест W, Y = Очки Боли; игнорируют Парий и варп-защиты):</b> 1 — Незримая атака; 2 — штраф −5×бPR цели против тестов свойств; 3 — повреждает только неживые объекты; 4 — разрушает ритуальные круги.</p>"
     },
     kit: [
-      NAT_W("Щупальца Медузы", { rng: 1, dmg: "1d10", type: "rending", pen: 2, props: ["flexible"], special: "Паразитические щупальца (с S.b)." }),
-      NAT_W("Укус Паразита", { rng: 0, dmg: "1d10", type: "rending", pen: 7, props: ["tearing"], special: "Пронзает броню для захвата мозга жертвы.", equipped: false }),
+      NAT_W("Щупальца Медузы", { rng: 1, dmg: "1d10+2", type: "rending", pen: 2, props: ["flexible", "reinforced"], special: "Deadly Natural Weapons (2): с S.b 3 даёт 1d10+5 R, Pen 2." }),
+      NAT_W("Укус Паразита", { rng: 0, dmg: "1d10+7", type: "rending", pen: 7, props: ["tearing", "reinforced"], special: "Deadly Natural Weapons (7): с S.b 3 даёт 1d10+10 R, Pen 7; пронзает броню для захвата мозга.", equipped: false }),
+      NAT_W("Глазная Вспышка (Eyeburst)", { cls: "pistol", wtype: "exotic", rng: 30, rof: [1, 0, 0], dmg: "1d5+3", type: "energy", pen: 3, props: [{ key: "blinding", rating: 1 }, "spray", "warpWeapon"], special: "Атака Эмпата (тест W): Dmg 1d5+бPR, Blinding (Y). Правило 1 (Незримое); игнорирует Парий.", equipped: false }),
+      NAT_W("Эмпатия (Empathy)", { cls: "pistol", wtype: "exotic", rng: 60, rof: [0, 0, 10], dmg: "1d5+3", type: "energy", pen: 0, props: ["shocking", "warpWeapon"], special: "Атака Эмпата (тест W): Pen = Y (Очки Боли). Правила 1, 2 (Незримое; −5×бPR цели к тестам свойств); игнорирует Парий.", equipped: false }),
+      NAT_W("Кома (Coma)", { cls: "pistol", wtype: "exotic", rng: 60, rof: [1, 5, 0], dmg: "", type: "energy", pen: 0, props: [{ key: "concussive", rating: 0 }, "warpWeapon"], special: "Атака Эмпата (тест W): без урона, Concussive (бPR−3). Правила 1, 2; игнорирует Парий.", equipped: false }),
+      NAT_W("Вспышка (Flash)", { cls: "pistol", wtype: "exotic", rng: 60, rof: [1, 5, 0], dmg: "", type: "energy", pen: 0, props: [{ key: "blinding", rating: 0 }], special: "Атака Эмпата (тест W): без урона, Blinding (бPR−3). Правило 1 (Незримое); игнорирует Парий.", equipped: false }),
+      NAT_W("Волна Эмпатии (Wave of Empathy)", { cls: "pistol", wtype: "exotic", rng: 20, rof: [1, 0, 0], dmg: "1d10+3", type: "energy", pen: 0, props: ["spray", { key: "wrecker", rating: 1 }, "warpWeapon"], special: "Атака Эмпата (тест W): Dmg 1d10+бPR+Y, Pen = Y. Правила 1, 2, 3 (только неживые объекты), 4 (уничтожает ритуальные круги).", equipped: false }),
+      tal(["Psy Rating", "Пси-Рейтинг"]),
       tal(["Blind Fighting", "Слепой Бой"]),
       tal(["Step Aside", "Шаг в Сторону"]),
-      FEAR(2, "Бестелесный варп-хищник, впивающийся в душу."),
+      TRAIT("Size (-1) / Размер (-1)", "Размер −1 (избирательная атака для попадания по Медузе на хосте).", { sizeMod: -1 }, -1, true),
       TRAIT("Unnatural Willpower (4) / Сверхъест. Воля (4)", "+4 к Бонусу Воли.",
             { charBonusStat: "wp", charBonusValue: 4 }, 4, true),
-      TRAIT("Deadly Natural Weapon (Щупальца) / Смертельное Природное Оружие",
-            "Щупальца: рукопашная атака 1d10+S.b R, Pen 2 (укус — Pen 7). Считается природным оружием."),
+      TRAIT("Deadly Natural Weapons (2, Щупальца; 7, Укус)",
+            "Щупальца (1d10+S.b+2 R, Pen 2) и Укус (1d10+S.b+7 R, Pen 7).", {}, 2, true),
       TRAIT("From Beyond / Не От Мира Сего",
-            "Сущность Варпа: иммунитет к нементальным психосилам, страху, ядам, болезням, вакууму; "
-          + "не нуждается в воздухе/еде/сне. Паралич/оглушение действуют лишь от Force/Sanctified/Warp."),
+            "Сущность Варпа: иммунитет к страху, ядам, болезням, вакууму; не нуждается в воздухе/еде/сне."),
       TRAIT("Parasite / Паразит",
-            "Атакой на беспомощного/оглушённого захватывает тело за 1 день (псайкера — тоже за день). "
-          + "Управляет хостом; жертва в полу-коме. Получает и делит Сверхъест. хар-ки (кроме S/T/A), "
-          + "Dark Sight, Unnatural/Sonar Senses хоста. При гибели хоста живёт ещё T.b дней (W.b в мат. мире)."),
+            "Захватывает тело за 1 день (псайкера — тоже за 1 день; за 6 дней изучает новый фокус жертвы). "
+          + "Управляет хостом; жертва в полу-коме. Делит Сверхъест. хар-ки (кроме S/T/A), Dark Sight, Unnatural/Sonar Senses. "
+          + "При гибели хоста живёт ещё T.b дней (W.b в мат. мире); без сильной эмоции раз в месяц дематериализуется, убивая хоста."),
       TRAIT("Hoverer / Парящий",
             "Без хоста парит и перемещается по воздуху со скоростью W.b (Manoeuvrable)."),
       TRAIT("Warp Sight / Варп-Зрение",
-            "Видит души и потоки эмоций; авто-обнаружение живых/псайкеров в радиусе Per м.")
+            "Видит души и потоки эмоций; авто-обнаружение живых/псайкеров."),
+      TRAIT("Through the Pain / Через Боль",
+            "Копит Очки Боли (макс W.b); получает дополнительно +3 Очка Боли от псайкеров. При получении Очка Боли другим существом в радиусе W м копит наросты (5 наростов = Плод Медузы, R3).")
     ]
   },
 

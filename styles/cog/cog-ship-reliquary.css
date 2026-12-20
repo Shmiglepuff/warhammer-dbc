@@ -1952,7 +1952,7 @@ html body .application .shx-apo-warn {
   color: #fae3b6 !important;
 }
 
-/* Адаптация узкого окна листа корабля */
+/* Адаптация узкого окна и малой высоты экрана для листа корабля */
 @container (max-width: 960px) {
   html .application.wh-cog.wh-holo.ship .shx-head { grid-template-columns: 112px minmax(0, 1fr) !important; }
   html .application.wh-cog.wh-holo.ship .shx-reliq { width: 108px !important; height: 132px !important; }
@@ -1968,6 +1968,20 @@ html body .application .shx-apo-warn {
     border-right-width: 6px !important;
     justify-content: center !important;
     padding: 0 !important;
+  }
+}
+@media (max-height: 800px) {
+  html .application.wh-cog.wh-holo.ship .shx-head {
+    padding: 6px 10px !important;
+    gap: 8px !important;
+  }
+  html .application.wh-cog.wh-holo.ship .shx-reliq {
+    width: 102px !important;
+    height: 122px !important;
+  }
+  html .application.wh-cog.wh-holo.ship .shx input.shx-name {
+    height: 30px !important;
+    font-size: 20px !important;
   }
 }
 

@@ -29,6 +29,170 @@ let _dragActive = false;
 let _cancelActiveGpuDrag = null;
 let _perfInstalled = false;
 let _chatPopoutEscInstalled = false;
+let _viewportResizeInstalled = false;
+
+const FIXED_FOUNDRY_APP_IDS = new Set([
+  "sidebar", "chat", "combat", "scenes", "actors", "items", "journal", "tables",
+  "cards", "playlists", "compendium", "settings", "hotbar", "players",
+  "notifications", "navigation", "scene-navigation", "controls", "scene-controls",
+  "camera-views", "pause", "fps", "chat-notifications"
+]);
+
+function getExpandedSidebarWidth() {
+  const doc = globalThis.document;
+  if (!doc) return 0;
+  const sb = doc.getElementById?.("sidebar");
+  if (!sb) return 0;
+  if (sb.classList?.contains?.("collapsed") || sb.dataset?.expanded === "false") return 0;
+  const rect = sb.getBoundingClientRect?.();
+  const w = Number(rect?.width) || 0;
+  return w >= 180 && w <= 520 ? Math.round(w) : 0;
+}
+
+/**
+ * Чистый расчёт безопасных размеров и позиции плавающего окна в пределах viewport.
+ * Гарантирует, что окно не превышает (vw - margin) × (vh - margin), заголовок с крестиком
+ * всегда в зоне доступа, а на небольших мониторах (<= 1480px) при первом открытии широкие
+ * окна стараются поместиться слева от раскрытого сайдбара Foundry.
+ */
+export function clampWindowPositionToViewport(pos, {
+  vw = globalThis.innerWidth || 0,
+  vh = globalThis.innerHeight || 0,
+  sidebarWidth = 0,
+  margin = 16,
+  minWidth = 320,
+  minHeight = 220,
+  preferCanvasArea = false
+} = {}) {
+  if (!pos || typeof pos !== "object") return pos;
+  if (!Number.isFinite(vw) || vw < 320 || !Number.isFinite(vh) || vh < 240) return pos;
+
+  const out = { ...pos };
+  const maxW = Math.max(280, Math.floor(vw - margin));
+  const maxH = Math.max(200, Math.floor(vh - margin));
+  let targetMaxW = maxW;
+  if (preferCanvasArea && sidebarWidth > 0 && vw <= 1480) {
+    const canvasW = Math.floor(vw - sidebarWidth - 20);
+    if (canvasW >= 680) targetMaxW = Math.min(maxW, canvasW);
+  }
+
+  const effMinW = Math.min(minWidth, targetMaxW);
+  const effMinH = Math.min(minHeight, maxH);
+
+  if (typeof out.width === "number" && Number.isFinite(out.width)) {
+    out.width = Math.max(effMinW, Math.min(targetMaxW, Math.round(out.width)));
+  }
+  if (typeof out.height === "number" && Number.isFinite(out.height)) {
+    out.height = Math.max(effMinH, Math.min(maxH, Math.round(out.height)));
+  }
+
+  const effW = (typeof out.width === "number" && Number.isFinite(out.width)) ? out.width : Math.min(640, targetMaxW);
+  const effH = (typeof out.height === "number" && Number.isFinite(out.height)) ? out.height : Math.min(480, maxH);
+
+  if (typeof out.top === "number" && Number.isFinite(out.top)) {
+    const maxTop = Math.max(4, Math.floor(vh - 44));
+    let nextTop = Math.max(4, Math.min(maxTop, Math.round(out.top)));
+    if (preferCanvasArea && nextTop + effH > vh - 6) {
+      nextTop = Math.max(4, Math.floor((vh - effH) / 2));
+    }
+    out.top = nextTop;
+  }
+  if (typeof out.left === "number" && Number.isFinite(out.left)) {
+    const minLeft = preferCanvasArea ? 6 : -Math.max(0, effW - 120);
+    const maxLeft = preferCanvasArea
+      ? Math.max(6, targetMaxW - effW + 8)
+      : Math.max(6, Math.floor(vw - 120));
+    out.left = Math.max(minLeft, Math.min(maxLeft, Math.round(out.left)));
+  }
+
+  return out;
+}
+
+function isClampableFloatingApp(app) {
+  if (!app || typeof app !== "object") return false;
+  if (app.options?.window?.frame === false) return false;
+  const id = String(app.id || "");
+  if (FIXED_FOUNDRY_APP_IDS.has(id)) return false;
+  if (app.tabName && !app.isPopout) return false;
+  const classes = app.options?.classes || [];
+  if (Array.isArray(classes) && (classes.includes("wh-sector-drawer") || classes.includes("wh-hud"))) return false;
+  const el = resolveEl(app.element);
+  if (el?.closest?.("#sidebar, #ui-left, #ui-right, #ui-top, #ui-bottom, #wh-sector")) return false;
+  return true;
+}
+
+/**
+ * Автоматически подгоняет все плавающие окна ApplicationV2 / DialogV2 под текущий размер
+ * монитора и мягко поджимает уже открытые окна при уменьшении окна браузера.
+ */
+export function installViewportWindowClamping() {
+  const AppV2 = globalThis.foundry?.applications?.api?.ApplicationV2;
+  const proto = AppV2?.prototype;
+  if (proto && typeof proto._updatePosition === "function" && !proto._whViewportClamp) {
+    proto._whViewportClamp = true;
+    const origUpdatePos = proto._updatePosition;
+    proto._updatePosition = function (position) {
+      const resolved = origUpdatePos.call(this, position);
+      if (!resolved || !isClampableFloatingApp(this)) return resolved;
+      const vw = globalThis.innerWidth || 0;
+      const vh = globalThis.innerHeight || 0;
+      if (vw < 320 || vh < 240) return resolved;
+
+      const isInitial = !this._whInitClamped;
+      const sidebarWidth = isInitial ? getExpandedSidebarWidth() : 0;
+      const clamped = clampWindowPositionToViewport(resolved, {
+        vw,
+        vh,
+        sidebarWidth,
+        margin: 16,
+        minWidth: this._whMinSize?.minWidth ?? 280,
+        minHeight: this._whMinSize?.minHeight ?? 180,
+        preferCanvasArea: isInitial && (typeof resolved.width === "number" ? resolved.width >= 680 : false)
+      });
+      if (isInitial && typeof clamped?.left === "number" && typeof clamped?.top === "number") {
+        this._whInitClamped = true;
+      }
+      Object.assign(resolved, clamped);
+      return resolved;
+    };
+  }
+
+  if (!_viewportResizeInstalled && typeof globalThis.window?.addEventListener === "function") {
+    _viewportResizeInstalled = true;
+    let resizeTimer = 0;
+    globalThis.window.addEventListener("resize", () => {
+      if (resizeTimer) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        resizeTimer = 0;
+        const vw = globalThis.innerWidth || 0;
+        const vh = globalThis.innerHeight || 0;
+        if (vw < 320 || vh < 240) return;
+        const instances = globalThis.foundry?.applications?.instances;
+        if (!instances || typeof instances.values !== "function") return;
+        for (const app of instances.values()) {
+          if (!app?.rendered || app.minimized || !isClampableFloatingApp(app)) continue;
+          const cur = app.position;
+          if (!cur || typeof app.setPosition !== "function") continue;
+          const maxW = Math.max(280, Math.floor(vw - 16));
+          const maxH = Math.max(200, Math.floor(vh - 16));
+          const needsFit =
+            (typeof cur.width === "number" && cur.width > maxW)
+            || (typeof cur.height === "number" && cur.height > maxH)
+            || (typeof cur.top === "number" && (cur.top < 0 || cur.top > vh - 44))
+            || (typeof cur.left === "number" && cur.left > vw - 120);
+          if (!needsFit) continue;
+          const next = clampWindowPositionToViewport(cur, {
+            vw, vh, margin: 16,
+            minWidth: app._whMinSize?.minWidth ?? 280,
+            minHeight: app._whMinSize?.minHeight ?? 180,
+            preferCanvasArea: false
+          });
+          try { app.setPosition(next); } catch { /* ignore */ }
+        }
+      }, 160);
+    }, { passive: true });
+  }
+}
 
 function markLive(win) {
   if (_live && !_live.isConnected) _live = null;
@@ -61,6 +225,7 @@ export function installFastWindowClose() {
   proto._whFastClose = true;
   const origClose = proto.close;
   proto.close = function (options) {
+    this._whInitClamped = false;
     const el = resolveEl(this.element);
     if (el && _dragWin && (el === _dragWin || !_dragWin.isConnected)) {
       if (typeof _cancelActiveGpuDrag === "function") _cancelActiveGpuDrag();
@@ -544,12 +709,14 @@ export function installPerf() {
     applyMode();
     installGpuWindowDrag();
     installFastWindowClose();
+    installViewportWindowClamping();
     installSafeWaitForImages();
     installSafeChatPopout();
     installSafeCombatTrackerRender();
   });
   installGpuWindowDrag();
   installFastWindowClose();
+  installViewportWindowClamping();
   installSafeWaitForImages();
   installSafeChatPopout();
   installSafeCombatTrackerRender();

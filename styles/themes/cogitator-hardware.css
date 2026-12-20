@@ -2233,6 +2233,26 @@ html.wh-theme-harlequin {
   font-size: 10px;
 }
 
+/* ── Адаптивные границы окон под маленькие мониторы (1280×720, 1366×768 и узкие окна) ── */
+.application:is(
+  .warhammer-dbc, .wh-cog, .wh-holo, .dialog,
+  .wh-trade, .wh-cgn, .wh-bestiary-dialog, .wh-settings-hub,
+  .wh-gmc-app, .wh-scene-nexus, .wh-cwx, .wh-rel-app, .wh-surgeon
+):not(.wh-sector-drawer):not(#sidebar) {
+  max-inline-size: calc(100dvw - 12px);
+  max-block-size: calc(100dvh - 12px);
+}
+@media (max-height: 800px) {
+  .application.wh-cog .whc-term {
+    min-height: 24px !important;
+    padding: 2px 8px !important;
+  }
+  .application.wh-cog .whc-term-pill {
+    padding: 1px 6px !important;
+    font-size: 9.5px !important;
+  }
+}
+
 /* Уважение режима экономии анимаций и prefers-reduced-motion */
 body.wh-anim-off .whc-term-pill.is-critical { animation: none !important; }
 @media (prefers-reduced-motion: reduce) {
