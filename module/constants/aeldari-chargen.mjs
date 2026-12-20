@@ -223,7 +223,7 @@ export const ORIGIN_MECHANICS = {
   kab_yadovitogo_yazyka:  { grantSkills: ["Deceive+20", "Tech-Use+10"], grantTalents: ["Enemy (Кабал Чёрного Сердца)", "Hatred (Кабал Чёрного Сердца)"] },
   // ── Культы Ведьм ──
   wych_vechnoy_boli:      { grantTalents: ["Enemy (Империум)", "Enemy (Орки)", "Enemy (Империя Тау)", "Enemy (Эльдары)", "Enemy (Хаос)"] },
-  wych_zaostrennogo_oka:  { grantTalents: ["Enemy (Ксантисты)"] },
+  wych_zaostrennogo_oka:  { grantTalents: ["Enemy (Адептус Механикус)"] },
   wych_nasiliya:          { grantTalents: ["Peer (Асдрубаэль Вект)"], upgradeStartGearQuality: { step: 1, cap: "best" } },
   wych_pronzennyh:        { grantTalents: ["Peer (Храм Чёрный Лотос)", "Peer (Секстет Тени Шаа-Дома)"] },
   wych_raspri:            { grantSkills: ["Forbidden Lore (Mon-Keigh)+10"], grantTalents: ["Peer (Кабал Чёрного Сердца)", "Hatred (Культ Тринадцатой Ночи)", "Enemy (Культ Тринадцатой Ночи)"] },
@@ -240,7 +240,7 @@ export const ORIGIN_MECHANICS = {
   cov_izmenennyh:         { grantSkills: ["Scholastic Lore (Chymistry)+20", "Tech-Use+20", "Trade (Chymist)+20"] },
   cov_prorokov_ploti:     { grantSkills: ["Tech-Use+20"], grantTalents: ["Peer (Кабал Чёрного Сердца)"] },
   cov_sglaz:              { grantSkills: ["Tech-Use+20"] },
-  cov_telesnogo_nozha:    { grantSkills: ["Forbidden Lore (Daemons)+30", "Forbidden Lore (Warp)+30"] },
+  cov_telesnogo_nozha:    { grantSkills: ["Forbidden Lore (Daemons)+20", "Forbidden Lore (Psykers)+20", "Forbidden Lore (Warp)+20"] },
   cov_temnogo_kredo:      { grantSkills: ["Interrogate+20", "Intimidate+20"], grantTalents: ["Good Reputation (Мандрагоры)"] },
   cov_trinadcati_shramov: { grantSkills: ["Forbidden Lore (Astartes)+10", "Forbidden Lore (Astartes Implants)+10", "Forbidden Lore (Heresy)+10"], grantTalents: ["Peer (Кабал Кровавого Цветения)", "Peer (Кабал Висящего Черепа)", "Peer (Дети Императора)", "Peer (Фабий Байл)"] },
   cov_chernogo_snishozhdeniya: { grantSkills: ["Survival+20"] },

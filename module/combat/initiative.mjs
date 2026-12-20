@@ -332,7 +332,10 @@ export class WhCombat extends BaseCombat {
     const advanceTime = res.roundDelta > 0
       ? (CONFIG.time?.roundTime ?? 6) * res.roundDelta
       : (CONFIG.time?.turnTime ?? 0);
-    return this.update({ round: nextRound, turn: res.turn }, { advanceTime, direction: 1 });
+    const updateData = { round: nextRound, turn: res.turn };
+    const updateOptions = { advanceTime, direction: 1 };
+    Hooks.callAll(res.roundDelta > 0 ? "combatRound" : "combatTurn", this, updateData, updateOptions);
+    return this.update(updateData, updateOptions);
   }
 
   async nextRound() {
@@ -369,7 +372,10 @@ export class WhCombat extends BaseCombat {
     const advanceTime = res.roundDelta < 0
       ? (CONFIG.time?.roundTime ?? 6) * res.roundDelta
       : -(CONFIG.time?.turnTime ?? 0);
-    return this.update({ round: nextRound, turn: res.turn }, { advanceTime, direction: -1 });
+    const updateData = { round: nextRound, turn: res.turn };
+    const updateOptions = { advanceTime, direction: -1 };
+    Hooks.callAll(res.roundDelta < 0 ? "combatRound" : "combatTurn", this, updateData, updateOptions);
+    return this.update(updateData, updateOptions);
   }
 }
 

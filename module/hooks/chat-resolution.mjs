@@ -27,7 +27,8 @@ function _renderResolutionBanner(message, html) {
   if (!res) return;
 
   const card = html.querySelector(".wh-roll-result");
-  const isMultiTarget = Boolean(res.byTarget && Object.keys(res.byTarget).length > 1);
+  const isMultiTarget = storedTargets(message).length > 1
+    || Boolean(res.byTarget && Object.keys(res.byTarget).length > 1);
   const dmgBtns = [...html.querySelectorAll(".roll-apply-dmg-section .wh-apply-dmg-btn:not(.wh-deflagrate-btn), .roll-damage-section .wh-apply-dmg-btn:not(.wh-deflagrate-btn), .cc-acts .wh-apply-dmg-btn:not(.wh-deflagrate-btn)")];
   const ev = Math.max(0, Number(res.evaded) || 0);
   if (!isMultiTarget) {
@@ -67,7 +68,7 @@ function _renderResolutionBanner(message, html) {
   }
 
   if (card && !card.querySelector(".wh-res-banner")) {
-    const entries = isMultiTarget ? Object.values(res.byTarget) : [res];
+    const entries = (isMultiTarget && res.byTarget) ? Object.values(res.byTarget) : [res];
     const allEvaded = entries.every(e => (Number(e.left) || 0) <= 0);
     const tone = allEvaded ? "ok" : (res.applied ? "done" : "warn");
     const txt = entries.map(e => {

@@ -10,7 +10,7 @@ import { chatMode, applyChatMode, clamp } from "../../helpers/utils.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { WhAppBase } from "../../sheets/v2/legacy-app.mjs";
 import { VEIL_SUBTEMPLATES, ensureTemplates } from "../../helpers/template-loader.mjs";
-import { ensureStyle } from "../../helpers/lazy-css.mjs";
+import { ensureStyles } from "../../helpers/lazy-css.mjs";
 import {
   _newJourney, _newRitual, _tarotSlots, _newDefile,
   currentScene, veilContainerLabel, veilSigil, navigatorsList, resolveNavigator, ritualActorsList
@@ -78,7 +78,7 @@ export class VeilMystic extends WhAppBase {
   _journeyData() { return buildJourneyData(this); }
 
   async getData() {
-    await Promise.all([ensureStyle("veil"), ensureTemplates(VEIL_SUBTEMPLATES)]);
+    await Promise.all([ensureStyles(["veil", "veil-rt"]), ensureTemplates(VEIL_SUBTEMPLATES)]);
     const scene = currentScene();
     const scope = this._uiState.scope || null;
     const container = resolveVeilContainer(scene, scope);

@@ -360,7 +360,7 @@ test("Все 19 субрас имеют собственные живописн�
   assert.match(originSrc, /cg-sub-bust-img/);
 
   // Слоты характеристик Мастера создания используют --rt-chat-well-url, а не растянутую --cs-stat-url (фикс темы Гемункулов)
-  const appsRelCss = read("styles/cog/cog-apps-reliquary.css");
+  const appsRelCss = read("styles/cog/cog-chargen-reliquary.css");
   assert.match(appsRelCss, /html \.application\.wh-cgn \.cg-slot\s*\{[\s\S]*?--rt-chat-well-url/);
 
   // Описание предмета в правой колонке Мастера создания не схлопывается при flex-shrink внутри прокручиваемого .cg-detail
@@ -369,8 +369,8 @@ test("Все 19 субрас имеют собственные живописн�
   assert.match(chargenCss, /\.cg-gear-description \{ flex: 0 0 auto;/);
 
   // _dossier() объявляет aspFx и divFx ДО startCorDisp (без TDZ ReferenceError при «Случайно» или открытии Досье)
-  const dossierSrc = read("module/apps/chargen/step-gear-dossier.mjs");
-  const dossierBody = dossierSrc.slice(dossierSrc.indexOf("_dossier() {"));
+  const dossierSrc = read("module/apps/chargen/step-dossier.mjs");
+  const dossierBody = dossierSrc.slice(dossierSrc.indexOf("export function renderDossier("));
   const aspDeclIdx = dossierBody.indexOf("const aspFx =");
   const divDeclIdx = dossierBody.indexOf("const divFx =");
   const startCorIdx = dossierBody.indexOf("const startCorDisp =");
@@ -546,7 +546,7 @@ test("Новые темы (Аэльдари/Друкхари/Гемункулы/
 
   // 4. Мастер создания (Step VIII) и выдача стартового снаряжения используют resolveSheetItemIcon вместо сырого doc.img
   const stepGearSrc = read("module/apps/chargen/step-gear-dossier.mjs");
-  const gearGrantSrc = read("module/sheets/character/creation/gear-grant.mjs");
+  const gearGrantSrc = read("module/sheets/character/creation/gear-grant/pickers.mjs");
   assert.match(stepGearSrc, /resolveSheetItemIcon/);
   assert.match(stepGearSrc, /_resolveGearIcon\(doc\)/);
   assert.match(gearGrantSrc, /resolveSheetItemIcon\(doc/);

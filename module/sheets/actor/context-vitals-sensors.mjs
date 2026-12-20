@@ -16,7 +16,7 @@ import { buildBioscan } from "../bioscan.mjs";
 import { _charLabel } from "../character/shared.mjs";
 import { needContextBlock } from "./lazy-tabs.mjs";
 import { buildMinionsSheetContext } from "./context-minions.mjs";
-import { getLinkedMinions } from "../../automation/apps/minion-manager.mjs";
+import { getLinkedMinions } from "../../automation/apps/minions/links.mjs";
 
 const STANCE_NAMES = {
   standard: "Стандартная",

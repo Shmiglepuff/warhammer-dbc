@@ -1,4 +1,5 @@
-// Автоматически синхронизирован с GEAR_LIBRARY и TOOLS_LIBRARY (tests/perf-optimizations.test.mjs).
+// Предвычисленный словарь «английское имя → русское имя» из GEAR_LIBRARY и TOOLS_LIBRARY.
+// Автогенерация: npm run sync-indexes (чтобы gear-localization.mjs не тянул каталоги на старте).
 export const GEAR_LIBRARY_NAMES = Object.freeze({
   "adrenal infusions": "Адреналиновые Вливатели",
   "amethyst of distortion": "Аметист Искажения",
@@ -300,6 +301,7 @@ export const GEAR_LIBRARY_NAMES = Object.freeze({
   "silver tongue": "Серебряный Язык",
   "simulacrum nullificatus": "Симулякрум Нуллификатус",
   "skull totem": "Тотем Черепов",
+  "skyboard": "Скайборд Геллиона",
   "slave collar": "Рабский Ошейник",
   "small spirit stele": "Малая Духовная Стелла",
   "solar flare": "Солнечная Вспышка",

@@ -347,7 +347,7 @@ export class CraftWorkshop extends BaseApp {
       } else if (tRes.success) {
         outcome = BIO_OUTCOMES[1]; advance = 1;
       } else {
-        outcome = BIO_OUTCOMES[2]; advance = 1; resultQuality = failQuality(proj.bioTarget);
+        outcome = BIO_OUTCOMES[2]; advance = 1; resultQuality = failQuality(proj.bioTarget, { haemonculi: vm.haemonculi });
       }
 
       const qLbl = BIO_QLBL[resultQuality] || resultQuality;

@@ -11,7 +11,7 @@
 //  поэтому её плюс и минус считаются той же логикой, что и у Покровителя.
 // ════════════════════════════════════════════════════════════════════════
 
-import { DP_INFAMY_ABILITIES, DP_PATRON_ABILITIES, DP_PATRONAGE } from "../constants/demon-prince.mjs";
+import { DP_INFAMY_ABILITIES, DP_PATRON_ABILITIES, DP_PATRONAGE } from "../constants/demon-core.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { evalTest, testOpts } from "../helpers/test.mjs";
 import { esc } from "../helpers/html.mjs";

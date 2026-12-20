@@ -257,11 +257,9 @@ export async function leavePossessedHost(daemon, target = null) {
   let appliedNote = "";
   if (host && (host.isOwner || game.user?.isGM)) {
     const upd = {};
-    const chars = host.system?.characteristics || {};
+    const charDmg = host.system?.charDamage || {};
     for (const k of ["ws", "bs", "s", "t", "ag", "int", "per", "wp", "fel"]) {
-      if (chars[k]) {
-        upd[`system.characteristics.${k}.damage`] = (Number(chars[k].damage) || 0) + dmgVal;
-      }
+      upd[`system.charDamage.${k}`] = (Number(charDmg[k]) || 0) + dmgVal;
     }
     const curCor = Number(host.system?.corruption?.value ?? 0);
     upd["system.corruption.value"] = Math.min(100, curCor + corVal);

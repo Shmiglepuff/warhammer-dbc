@@ -6,7 +6,7 @@
 
 import { syncTerminalCasing } from "../../ui/cogitator-terminal.mjs";
 import { ensureItemPartTemplate, ensureActorTabTemplate, ensureCharacterCoreTemplates } from "../../helpers/template-loader.mjs";
-import { ensureStyle } from "../../helpers/lazy-css.mjs";
+import { ensureStyle, ensureStyles, ensureActorTabStyle } from "../../helpers/lazy-css.mjs";
 import { wrapLegacyDom } from "./dom-compat.mjs";
 import {
   LITANIES,
@@ -266,8 +266,9 @@ export function LegacySheetMixin(Base) {
     async _prepareContext(options) {
       const doc = this.document;
       if (doc?.documentName === "Item") {
+        const needsTech = doc.type === "implant" || doc.type === "cybernetic";
         await Promise.all([
-          ensureStyle("item"),
+          needsTech ? ensureStyles(["item", "actor-tech"]) : ensureStyle("item"),
           ensureItemPartTemplate(doc.type)
         ]);
       } else if (doc?.type === "character") {
@@ -275,11 +276,11 @@ export function LegacySheetMixin(Base) {
         if (options?.onlyTab) tabs.add(options.onlyTab);
         await Promise.all([
           ensureCharacterCoreTemplates(),
-          ...[...tabs].map(t => ensureActorTabTemplate(t))
+          ...[...tabs].flatMap(t => [ensureActorTabTemplate(t), ensureActorTabStyle(t)])
         ]);
       } else if (doc?.type === "daemon" || doc?.type === "demonPrince") {
         await Promise.all([
-          ensureStyle("actors-extra"),
+          ensureStyles(["actors-extra", "actor-psy", "actor-possession"]),
           ensureCharacterCoreTemplates(),
           ensureActorTabTemplate("gear"),
           ensureActorTabTemplate("combat")

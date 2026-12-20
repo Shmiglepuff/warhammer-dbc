@@ -17,7 +17,6 @@
   --bc-violet:   var(--c-c06fff);
   color: var(--bc-teal);
 }
-
 /* Общий стиль монитор-панели */
 .warhammer-dbc .bc-figure-panel,
 .warhammer-dbc .bc-ecg {
@@ -28,10 +27,8 @@
   border-radius: 4px;
   box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.55), 0 0 0 1px color-mix(in srgb, var(--bc-teal) 5%, transparent);
 }
-
 /* ═══════════════ ГОЛО-СКАН ФИГУРЫ ═══════════════ */
 .warhammer-dbc .bc-figure-panel { position: relative; overflow: hidden; padding: 4px 4px 6px; }
-
 /* Кнопка-панель хирургикона (не трогает строчные кнопки .gear-cat-action/.gx-empty-btn/.bsx-surg*) */
 .warhammer-dbc .bc-surgeon-btn:not(.gear-cat-action):not(.gx-empty-btn):not(.bsx-surg-wide):not(.bsx-surg) {
   flex: 1 1 auto; min-height: 90px;
@@ -46,7 +43,6 @@
   border-color: var(--bc-teal);
   box-shadow: 0 0 14px -3px var(--bc-teal), inset 0 0 20px color-mix(in srgb, var(--bc-teal) 6%, transparent);
 }
-
 /* ── Кардиомонитор ─────────────────────────────────────── */
 .warhammer-dbc .bc-ecg { padding: 5px 7px 7px; }
 .warhammer-dbc .bc-ecg-head { display: flex; align-items: center; gap: 10px; font-size: 0.66em; letter-spacing: 1px; margin-bottom: 4px; }
@@ -67,7 +63,6 @@
 .warhammer-dbc .bc-ecg-bar   { fill: var(--ecg-col); opacity: 0.5; filter: blur(1.2px) drop-shadow(0 0 4px var(--ecg-col)); }
 .warhammer-dbc .bc-ecg-sweep, .warhammer-dbc .bc-ecg-bar { animation: bcSweep var(--ecg-dur) linear infinite; }
 @keyframes bcSweep { from { transform: translateX(0); } to { transform: translateX(300px); } }
-
 /* Состояния ЭКГ: цвет + скорость свипа */
 .warhammer-dbc .bc-ecg.ecg--healthy  .bc-ecg-wave   { --ecg-col: var(--bc-teal);  --ecg-dur: 3.4s; }
 .warhammer-dbc .bc-ecg.ecg--healthy  .bc-ecg-status { color: var(--bc-teal); }
@@ -86,29 +81,22 @@
 .warhammer-dbc .bc-ecg.ecg--dead .bc-ecg-bar    { animation: none; display: none; }
 .warhammer-dbc .bc-ecg.ecg--dead .bc-ecg-status { color: #ff6b6b; }
 @keyframes bcBlink { 0%,60%,100% { opacity: 1; } 61%,99% { opacity: 0.25; } }
-
 /* Чекбокс «смерть» */
 .warhammer-dbc .bc-ecg-death { display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto; font-size: 0.82em; letter-spacing: 0.5px; color: var(--th-text-mid, var(--c-9af2c4)); cursor: pointer; white-space: nowrap; }
 .warhammer-dbc .bc-ecg-death:hover { color: #ff8a8a; }
 .warhammer-dbc .bc-ecg-death input { width: 12px; height: 12px; margin: 0; cursor: pointer; accent-color: #ff6b6b; }
 .warhammer-dbc .bc-ecg.ecg--dead .bc-ecg-death { color: #ff8a8a; }
-
 .warhammer-dbc .bc-ecg-read { display: flex; align-items: baseline; gap: 8px; margin-top: 5px; font-size: 0.72em; }
-.warhammer-dbc .bc-ecg-hp b { font-size: 1.25em; color: var(--bc-teal); }
-.warhammer-dbc .bc-ecg-pct { color: var(--bc-teal-dim); }
-.warhammer-dbc .bc-ecg-crit { color: var(--bc-red); font-weight: bold; }
 .warhammer-dbc .bc-ecg-bpm { margin-left: auto; font-family: var(--cs-f-num, "WH Jura", sans-serif); color: var(--bc-teal); }
 .warhammer-dbc .bc-ecg-bpm small { opacity: 0.6; }
 .warhammer-dbc .bc-ecg.ecg--critical .bc-ecg-bpm { color: var(--bc-red); }
 .warhammer-dbc .bc-ecg.ecg--wounded  .bc-ecg-bpm { color: var(--bc-amber); }
-
 /* ═══════════ Жизнеобеспечение: Голод / Жажда / Сон (корбук 483) ═══════════ */
 .warhammer-dbc .bc-life {
   display: flex; flex-direction: column; gap: 5px; padding: 6px;
   border: 1px solid var(--bc-line); border-radius: 4px;
   background: linear-gradient(180deg, color-mix(in srgb, var(--bc-scr2) 85%, transparent), color-mix(in srgb, var(--bc-scr) 90%, transparent));
 }
-.warhammer-dbc .bc-life-cap { font-size: 0.56em; letter-spacing: 2px; color: var(--bc-teal-dim); text-transform: uppercase; text-align: center; }
 .warhammer-dbc .bc-life-row {
   display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 7px;
   padding: 4px 6px; border-radius: 4px; border-left: 2px solid var(--vc);
@@ -118,10 +106,7 @@
 .warhammer-dbc .bc-life-row.is-crit { animation: bcLifeCrit 1.7s ease-in-out infinite; }
 @keyframes bcLifeCrit { 0%,100% { opacity: 0.82; } 50% { opacity: 1; } }
 .warhammer-dbc .bc-life-ic { font-size: 1.02em; text-align: center; filter: drop-shadow(0 0 4px var(--vc)); }
-.warhammer-dbc .bc-life-mid { min-width: 0; }
-.warhammer-dbc .bc-life-top { display: flex; align-items: baseline; gap: 6px; }
 .warhammer-dbc .bc-life-lbl { font-size: 0.76em; font-weight: 700; color: var(--th-text-hi, var(--c-d8ffe8)); flex: 0 0 auto; }
-.warhammer-dbc .bc-life-stage { font-size: 0.82em; font-weight: 700; color: color-mix(in srgb, var(--vc) 42%, var(--c-f2fff8)); text-shadow: 0 0 5px color-mix(in srgb, var(--vc) 55%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .warhammer-dbc .bc-life-pen { margin-left: auto; font-size: 0.6em; font-weight: 800; color: var(--bc-scr); background: var(--vc); border-radius: 6px; padding: 0 5px; flex: 0 0 auto; }
 .warhammer-dbc .bc-life-pips { display: flex; gap: 3px; margin-top: 3px; }
 .warhammer-dbc .bc-life-pip { flex: 1; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.09); }
@@ -133,7 +118,6 @@
 }
 .warhammer-dbc .bc-life-btn:hover { color: var(--bc-teal); border-color: var(--bc-teal); box-shadow: 0 0 5px -1px var(--bc-teal); }
 .warhammer-dbc .bc-life-ok:hover { color: var(--th-acc2, var(--c-7bffb0)); border-color: var(--bc-teal); }
-
 /* ═════════ Телосложение (вкладка «ЗАПИСИ») ═════════ */
 .warhammer-dbc .body-type-grid { display: flex; flex-wrap: wrap; gap: 5px; }
 .warhammer-dbc .body-type-opt {

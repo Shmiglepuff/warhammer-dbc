@@ -217,7 +217,7 @@ export function buildProjectVM(app, proj, qualityShort) {
   const log = (proj.project.log || []).slice(-14);
   const maxGain = Math.max(3, ...log.map(l => l.gain));
   const shiftBars = log.map(l => ({ ...l, h: Math.max(6, Math.round(l.gain / maxGain * 100)), ok: l.dos > 0 }));
-  const last = log[log.length - 1] || null;
+  const last = shiftBars[shiftBars.length - 1] || null;
 
   const C = 326.7;
   const ringDash = (C * Math.min(1, accum / R.bank)).toFixed(1);

@@ -19,7 +19,7 @@
 // ════════════════════════════════════════════════════════════════════════════
 
 import { captureScroll } from "../helpers/scroll-keeper.mjs";
-import { ensureStyle } from "../helpers/lazy-css.mjs";
+import { ensureStyles } from "../helpers/lazy-css.mjs";
 import { artFrame } from "../constants/archetype-art.mjs";
 import { esc } from "../helpers/html.mjs";
 import { ROMAN, STEPS, RACE_LOOK } from "./chargen/constants.mjs";
@@ -67,7 +67,7 @@ export class CharGenApp extends ApplicationV2 {
 
   // ── Рендер ───────────────────────────────────────────────────────────────
   async _renderHTML() {
-    await ensureStyle("chargen");
+    await ensureStyles(["chargen", "chargen-rt"]);
     const S = this.S;
     const vis = this._visibleSteps();
     if (!vis.includes(S.step)) {
@@ -214,7 +214,7 @@ for (const Part of [
 }
 
 export async function openCharGen(sheet) {
-  await Promise.all([ensureStyle("chargen"), sheet?._ensureCreationMixin?.()]);
+  await Promise.all([ensureStyles(["chargen", "chargen-rt"]), sheet?._ensureCreationMixin?.()]);
   const id = `wh-chargen-${sheet.actor.id}`;
   const open = foundry.applications.instances.get(id);
   if (open) return open.bringToFront?.() ?? open.render({ force: true });

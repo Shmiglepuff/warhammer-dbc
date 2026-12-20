@@ -7,7 +7,7 @@ import {
 } from "../bestiary-engine.mjs";
 import { shipForgeView, sfRollPlan, sfCreate, loadShipLib } from "../ship-forge.mjs";
 import { WhDialog as Dialog } from "../../helpers/dialog.mjs";
-import { ensureStyles } from "../../helpers/lazy-css.mjs";
+import { ensureStyle, ensureStyles } from "../../helpers/lazy-css.mjs";
 import {
   NS, LIST_STEP, number, plural, initialState, catalog, byId,
   variantOf, selectedEntry, selectedBase, selectedRecord
@@ -358,6 +358,7 @@ export async function openBestiary(options = {}) {
     return null;
   }
   await ensureStyles(["bestiary", "ship"]);
+  await ensureStyle("bestiary-rt");
   if (dialog?.rendered) {
     if (options.tab && state && options.tab !== state.tab) {
       state.tab = options.tab;

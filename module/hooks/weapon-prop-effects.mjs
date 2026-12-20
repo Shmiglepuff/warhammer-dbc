@@ -484,7 +484,7 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
           const extraSubtype = kind === "grav" ? "Cr" : "";
           const isGravInfantry = kind === "grav";
           const gravLoc = isGravInfantry
-            ? (actor.system?.conditions?.prone ? "Торс" : (Math.random() < 0.5 ? "Левая нога" : "Правая нога"))
+            ? (actor.system?.conditions?.prone ? "Торс" : (Math.random() < 0.5 ? "Л. Нога" : "П. Нога"))
             : "Торс";
           const applied = await applyDamageToToken(token, {
             rawDamage: dmg,

@@ -8,7 +8,7 @@ import {
   SYS, esc, safeImg, signedMod, plural, refuse, randomId, DIFFICULTY_SCALE_40K
 } from "./util.mjs";
 import {
-  asGM, registerGMHandler, resolveActor, userOwnsAny, findRecentMessage, notifyUser
+  asGM, registerGMHandler, resolveActor, userOwnsAny, findRecentMessage, notifyUser, doneKey
 } from "./sockets.mjs";
 import { registerChatAction } from "./chat-actions.mjs";
 import { postSimpleCard } from "./cards.mjs";
@@ -310,7 +310,7 @@ registerChatAction("distributeAllTableLoot", async (message) => {
 
 function renderCheckPromptHtml(state) {
   const rows = (state.targets || []).map(t => {
-    const r = state.results?.[t.uuid];
+    const r = state.results?.[doneKey(t.uuid)] ?? state.results?.[t.uuid];
     let badge = `<span class="gmc-small">○ ждёт</span>`;
     if (r) {
       const cls = r.success ? "roll-success" : "roll-failure";
@@ -320,7 +320,7 @@ function renderCheckPromptHtml(state) {
     return `<tr><td>${esc(t.name)}</td><td style="text-align:right">${badge}</td></tr>`;
   }).join("");
 
-  const doneCount = Object.keys(state.results || {}).length;
+  const doneCount = (state.targets || []).filter(t => Boolean(state.results?.[doneKey(t.uuid)] ?? state.results?.[t.uuid])).length;
   const totalCount = (state.targets || []).length;
   const modTxt = state.mod ? ` (${signedMod(state.mod)})` : "";
   const fearTxt = state.fearRating ? ` · Страх ${state.fearRating}` : "";
@@ -428,7 +428,7 @@ registerGMHandler("recordPromptCheck", async ({ promptMessageId, rollMessageId, 
     if (!nextState.targets.some(t => t.uuid === actor.uuid)) {
       nextState.targets.push({ uuid: actor.uuid, name: actor.name });
     }
-    nextState.results[actor.uuid] = {
+    nextState.results[doneKey(actor.uuid)] = {
       msgId: rollMsg.id,
       rollVal: verified.rollVal,
       threshold: verified.threshold,
@@ -439,7 +439,7 @@ registerGMHandler("recordPromptCheck", async ({ promptMessageId, rollMessageId, 
     };
   }
 
-  const doneCount = Object.keys(nextState.results || {}).length;
+  const doneCount = (nextState.targets || []).filter(t => Boolean(nextState.results?.[doneKey(t.uuid)] ?? nextState.results?.[t.uuid])).length;
   const totalCount = (nextState.targets || []).length;
   const content = `<div class="wh-roll-result gmc-card"><header class="gmc-card-head"><span class="gmc-card-ico"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i></span><div class="gmc-card-ident"><span class="gmc-card-title">Запрос проверки: ${esc(nextState.skillLabel)}</span><span class="gmc-card-sub">Модификатор ${signedMod(nextState.mod)} · ${doneCount}/${totalCount}</span></div></header><div class="gmc-card-body">${renderCheckPromptHtml(nextState)}</div></div>`;
   await promptMsg.update({ content, [`flags.${SYS}.gmcCheckPrompt`]: nextState });

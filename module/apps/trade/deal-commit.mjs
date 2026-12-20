@@ -9,6 +9,7 @@
 import { SHIP_CARGO_PRESETS } from "../../constants/ship-cargo-catalog.mjs";
 import {
   applyQualityChoiceSelection,
+  resolveQualityChoiceSpec,
   stampQualityOriginFlags
 } from "../../constants/quality.mjs";
 import {
@@ -54,11 +55,11 @@ export function assessDealCommitAccess({
     Boolean(l?.isCargo)
     || Boolean(l?.isShipComponent)
     || (l?.kind === "service" && ["supplies_month", "repair_light", "repair_heavy", "crew_pack"].includes(l.serviceKey))
-    || (l?.kind === "currency" && l?.currencyTier === "bullion" && (Math.floor(Number(l.qty) || 0) >= 10 || !recip))
+    || (l?.kind === "currency" && Boolean(ship) && ((l?.currencyTier === "bullion" && Math.floor(Number(l.qty) || 0) >= 10) || !recip))
   )) || Boolean(takeChange && changeTargetIsShip);
   const needsRecipWant = wantLots.some(l => (
     (Boolean(l?.itemUuid) && !l?.isCargo && !l?.isShipComponent)
-    || (l?.kind === "currency" && !(l?.currencyTier === "bullion" && ship && Math.floor(Number(l.qty) || 0) >= 10))
+    || (l?.kind === "currency" && !(Boolean(ship) && ((l?.currencyTier === "bullion" && Math.floor(Number(l.qty) || 0) >= 10) || !recip)))
   )) || Boolean(takeChange && !changeTargetIsShip);
 
   const needsShip = needsShipOffer || needsShipWant;
@@ -138,7 +139,10 @@ export function precheckDealResources({ dealRecord, ship = null, pc = null, acti
   }
   for (const [itemId, need] of Object.entries(shipItemNeed)) {
     const it = ship?.items?.get?.(itemId);
-    const have = Math.max(0, Math.floor(Number(it?.system?.quantity) || (it ? 1 : 0)));
+    const rawQ = it?.system?.quantity;
+    const have = (rawQ !== undefined && rawQ !== null && rawQ !== "" && Number.isFinite(Number(rawQ)))
+      ? Math.max(0, Math.floor(Number(rawQ)))
+      : (it ? 1 : 0);
     if (!it || have < need) {
       return { ok: false, error: `В трюме корабля больше нет нужного количества груза (${it?.name || itemId}).` };
     }
@@ -148,8 +152,11 @@ export function precheckDealResources({ dealRecord, ship = null, pc = null, acti
     if (!it) {
       return { ok: false, error: `У «${pc?.name || "переговорщика"}» больше нет отдаваемого предмета.` };
     }
-    const curQ = Number(it.system?.quantity);
-    if (Number.isFinite(curQ) && curQ < need) {
+    const rawQ = it.system?.quantity;
+    const curQ = (rawQ !== undefined && rawQ !== null && rawQ !== "" && Number.isFinite(Number(rawQ)))
+      ? Math.max(0, Math.floor(Number(rawQ)))
+      : 1;
+    if (curQ < need) {
       return { ok: false, error: `У «${pc?.name || "переговорщика"}» недостаточно «${it.name}» (${curQ} < ${need}).` };
     }
   }
@@ -212,16 +219,22 @@ export async function executeDealCommit({
     else pcWalletDelta[lot.currencyKey] = (pcWalletDelta[lot.currencyKey] || 0) - q;
   }
 
-  // 1) Списание грузов корабля
+  // 1) Списание грузов корабля (агрегируем дублирующиеся shipItemId перед мутацией)
   if (access.canEditShip && ship) {
-    const toDelete = [];
-    const toUpdate = [];
+    const shipTakeById = new Map();
     for (const lot of (dealRecord.offerLots || [])) {
       if (!lot.shipItemId) continue;
-      const it = ship.items.get(lot.shipItemId);
+      shipTakeById.set(lot.shipItemId, (shipTakeById.get(lot.shipItemId) || 0) + Math.max(1, Math.floor(Number(lot.qty) || 1)));
+    }
+    const toDelete = [];
+    const toUpdate = [];
+    for (const [itemId, take] of shipTakeById.entries()) {
+      const it = ship.items.get(itemId);
       if (!it) continue;
-      const cur = Math.max(1, Number(it.system?.quantity) || 1);
-      const take = Math.max(1, Number(lot.qty) || 1);
+      const rawQ = it.system?.quantity;
+      const cur = (rawQ !== undefined && rawQ !== null && rawQ !== "" && Number.isFinite(Number(rawQ)))
+        ? Math.max(0, Math.floor(Number(rawQ)))
+        : 1;
       if (take >= cur) toDelete.push(it.id);
       else toUpdate.push({ _id: it.id, "system.quantity": cur - take });
     }
@@ -229,17 +242,23 @@ export async function executeDealCommit({
     if (toDelete.length) await ship.deleteEmbeddedDocuments("Item", toDelete);
   }
 
-  // 2) Списание личных предметов переговорщика
+  // 2) Списание личных предметов переговорщика (агрегируем дублирующиеся actorItemId)
   if (access.canEditPc && pc) {
-    const pcDel = [];
-    const pcUpd = [];
+    const pcTakeById = new Map();
     for (const lot of (dealRecord.offerLots || [])) {
       if (!lot.actorItemId) continue;
-      const it = pc.items.get(lot.actorItemId);
+      pcTakeById.set(lot.actorItemId, (pcTakeById.get(lot.actorItemId) || 0) + Math.max(1, Math.floor(Number(lot.qty) || 1)));
+    }
+    const pcDel = [];
+    const pcUpd = [];
+    for (const [itemId, take] of pcTakeById.entries()) {
+      const it = pc.items.get(itemId);
       if (!it) continue;
-      const cur = Number(it.system?.quantity);
-      const take = Math.max(1, Number(lot.qty) || 1);
-      if (Number.isFinite(cur) && cur > take) pcUpd.push({ _id: it.id, "system.quantity": cur - take });
+      const rawQ = it.system?.quantity;
+      const cur = (rawQ !== undefined && rawQ !== null && rawQ !== "" && Number.isFinite(Number(rawQ)))
+        ? Math.max(0, Math.floor(Number(rawQ)))
+        : 1;
+      if (cur > take) pcUpd.push({ _id: it.id, "system.quantity": cur - take });
       else pcDel.push(it.id);
     }
     if (pcUpd.length) await pc.updateEmbeddedDocuments("Item", pcUpd);
@@ -278,7 +297,11 @@ export async function executeDealCommit({
         delete baseObj._id; delete baseObj.folder; delete baseObj.sort;
         stampQualityOriginFlags(srcDoc, baseObj);
         if (baseObj.system && "quality" in baseObj.system && lot.quality) baseObj.system.quality = lot.quality;
-        if (lot.qualityChoice) applyQualityChoiceSelection(baseObj, lot.qualityChoice);
+        if (lot.qualityChoice) {
+          const qSpec = resolveQualityChoiceSpec(srcDoc, lot.quality || baseObj.system?.quality);
+          if (qSpec) applyQualityChoiceSelection(baseObj, qSpec, lot.qualityChoice.keys);
+          else applyQualityChoiceSelection(baseObj, lot.qualityChoice);
+        }
         const q = Math.max(1, Number(lot.qty) || 1);
         const clone = (o) => globalThis.foundry?.utils?.deepClone ? globalThis.foundry.utils.deepClone(o) : structuredClone(o);
         if (srcDoc.type === "component") {
@@ -404,6 +427,7 @@ export async function executeContractFulfill({
   const recipWalletAdd = {};
   const clone = (o) => globalThis.foundry?.utils?.deepClone ? globalThis.foundry.utils.deepClone(o) : structuredClone(o);
 
+  let unroutableCurrency = false;
   for (const lot of (contract.rewardItems || [])) {
     if (lot.kind === "currency" && lot.currencyKey) {
       const q = Math.max(1, Math.floor(Number(lot.qty) || 0));
@@ -413,6 +437,8 @@ export async function executeContractFulfill({
         recipWalletAdd[lot.currencyKey] = (recipWalletAdd[lot.currencyKey] || 0) + q;
       } else if (canEditShip) {
         shipWalletAdd[lot.currencyKey] = (shipWalletAdd[lot.currencyKey] || 0) + q;
+      } else {
+        unroutableCurrency = true;
       }
     } else if (lot.isCargo && lot.presetIdx != null && SHIP_CARGO_PRESETS[lot.presetIdx]) {
       const preset = SHIP_CARGO_PRESETS[lot.presetIdx];
@@ -427,7 +453,11 @@ export async function executeContractFulfill({
         delete baseObj._id; delete baseObj.folder; delete baseObj.sort;
         stampQualityOriginFlags(srcDoc, baseObj);
         if (baseObj.system && "quality" in baseObj.system && lot.quality) baseObj.system.quality = lot.quality;
-        if (lot.qualityChoice) applyQualityChoiceSelection(baseObj, lot.qualityChoice);
+        if (lot.qualityChoice) {
+          const qSpec = resolveQualityChoiceSpec(srcDoc, lot.quality || baseObj.system?.quality);
+          if (qSpec) applyQualityChoiceSelection(baseObj, qSpec, lot.qualityChoice.keys);
+          else applyQualityChoiceSelection(baseObj, lot.qualityChoice);
+        }
         const q = Math.max(1, Number(lot.qty) || 1);
         if (srcDoc.type === "component") {
           for (let i = 0; i < Math.min(10, q); i++) shipCreate.push(clone(baseObj));
@@ -442,6 +472,16 @@ export async function executeContractFulfill({
         }
       }
     }
+  }
+
+  if (unroutableCurrency) {
+    return { ok: false, error: "Для выдачи валютной награды контракта выберите получателя или корабль с правами редактирования." };
+  }
+  if ((shipCreate.length || Object.keys(shipWalletAdd).length) && (!ship || !canEditShip)) {
+    return { ok: false, error: "Для выдачи корабельных наград контракта нужен корабль с правами редактирования." };
+  }
+  if ((recipCreate.length || Object.keys(recipWalletAdd).length) && (!recip || !canEditRecip)) {
+    return { ok: false, error: "Для выдачи личных наград контракта нужен получатель с правами редактирования." };
   }
 
   if (canEditShip && shipCreate.length) await ship.createEmbeddedDocuments("Item", shipCreate);

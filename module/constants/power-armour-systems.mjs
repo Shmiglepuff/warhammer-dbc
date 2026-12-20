@@ -6,8 +6,6 @@
 //  Установка не одновременно с бронёй требует Tech-Use+0 или Trade (Armourer)+20.
 // ════════════════════════════════════════════════════════════════════════
 
-import { applyCatalogOverlay } from "./catalog/apply-catalog.mjs";
-
 const IMG = "icons/svg/upgrade.svg";
 
 // PS(name, { folder, group, w, r, act, desc, effects })
@@ -16,7 +14,7 @@ function PS(name, o) {
   return {
     name, type: "armorMod", img: IMG, folder: o.folder,
     system: {
-      description: o.desc || "", notes: "",
+      description: o.desc || "", notes: "", book: o.book ?? "core",
       category: "powerSystem", modGroup: o.group || "torso",
       requirement: "Установка: Tech-Use+0 или Trade (Armourer)+20 (если не с бронёй).",
       installedOn: "", weight: o.w ?? 0, availability: o.r ?? 0, quality: "common",
@@ -193,4 +191,4 @@ const _POWER_ARMOUR_SYSTEMS = [
     desc: "Селенитские ЭФМ/каркас ног: когда броня отключена — нет штрафа −10 на действия ног и нет Max.A для движений/действий ног." })
 ];
 
-export const POWER_ARMOUR_SYSTEMS = applyCatalogOverlay(_POWER_ARMOUR_SYSTEMS, { pack: "armour-systems", extra: [] });
+export const POWER_ARMOUR_SYSTEMS = _POWER_ARMOUR_SYSTEMS;

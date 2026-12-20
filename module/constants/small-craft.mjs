@@ -1,20 +1,29 @@
 // module/constants/small-craft.mjs
 // Библиотека Малых Летательных Аппаратов (МЛА / эскадрильи) для компендиума small-craft.
 
-import { applyCatalogOverlay } from "./catalog/apply-catalog.mjs";
 export { CRAFT_KINDS } from "./small-craft-enums.mjs";
 
 const IMG = "systems/warhammer-dbc/assets/item-icons/small-craft.svg";
+const KIND_LABEL = { fighter: "Истребитель", bomber: "Бомбардировщик", assaultBoat: "Штурмовая лодка", multipurpose: "Многоцелевой" };
 
 // C(name, faction, kind, {cr, crAlt, spd, size, props})
-const C = (name, faction, kind, o) => ({
-  name, type: "smallCraft", img: IMG, folder: ["МЛА", faction],
-  system: {
-    craftKind: kind, faction,
-    cr: o.cr ?? 0, crAlt: o.crAlt ?? 0, spd: o.spd ?? 0, squadronSize: o.size ?? 0,
-    props: o.props || "", rarity: o.r ?? 0, description: o.desc || ""
-  }
-});
+const C = (name, faction, kind, o) => {
+  const book = o.book || (faction === "Аэльдари" ? "aeldari" : "void");
+  const bookLabel = book === "aeldari" ? "Книга Аэльдари" : "Книга Пустоты v.2";
+  const cr = o.cr ?? 0, crAlt = o.crAlt ?? 0, spd = o.spd ?? 0, size = o.size ?? 0, r = o.r ?? 0;
+  const props = o.props || "";
+  const crStr = crAlt ? `${cr} / альт. ${crAlt}` : String(cr);
+  const propsSuffix = props && props !== "Нет" ? `, Свойства: ${props}` : "";
+  return {
+    name, type: "smallCraft", img: IMG, folder: ["МЛА", faction],
+    system: {
+      craftKind: kind, faction, book,
+      cr, crAlt, spd, squadronSize: size,
+      props, rarity: r,
+      description: o.desc || `Малый летательный аппарат (${KIND_LABEL[kind] || kind}), фракция: ${faction} («${bookLabel}»). SPD: ${spd}, CR: ${crStr}, Эскадрилья: ${size}, Роль: independent, Редкость (R): ${r}${propsSuffix}.`
+    }
+  };
+};
 
 const _SMALL_CRAFT = [
   // ── Имперские ──
@@ -35,4 +44,4 @@ const _SMALL_CRAFT = [
   C("Штурмавыи лодки",              "Орки", "assaultBoat",  { cr: 8, spd: 10, size: 15, props: "Нет" })
 ];
 
-export const SMALL_CRAFT = applyCatalogOverlay(_SMALL_CRAFT, { pack: "small-craft", extra: [] });
+export const SMALL_CRAFT = _SMALL_CRAFT;

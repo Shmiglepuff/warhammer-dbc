@@ -131,6 +131,7 @@ test("WebGL2 GLSL shaders have zero reversed smoothstep edges and rollback/custo
     "module/apps/sector/sector-bodies-gl.mjs",
     "module/apps/sector/sector-ships-gl.mjs",
     "module/apps/sector/planet-3d.mjs",
+    "module/apps/sector/webgl/planet-3d-shaders.mjs",
     "module/apps/sector/system-3d.mjs"
   ]) {
     const glSrc = fs.readFileSync(path.join(ROOT, rel), "utf8");
@@ -621,7 +622,10 @@ test("Silence Reach Meshy hero GLBs, full-PBR renderer, and 4K sector map assets
     assert.ok(fs.statSync(mp).size > 10_000, `Rendered map too small: ${mapFile}`);
   }
 
-  const glbSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/glb-mesh-gl.mjs"), "utf8");
+  const glbSrc = [
+    "module/apps/sector/glb-mesh-gl.mjs",
+    "module/apps/sector/webgl/glb-parser.mjs"
+  ].map(rel => fs.readFileSync(path.join(ROOT, rel), "utf8")).join("\n");
   assert.match(glbSrc, /EXT_texture_webp/);
   assert.match(glbSrc, /uLinearOutput/);
   assert.match(glbSrc, /uNormalTex/);
@@ -1425,7 +1429,10 @@ test("Top-down aurora culling, canonical arc label cache, smooth horizon pan & c
     "Top-down panning near upper edge moves camera smoothly without NaN");
 
   // 4. Input coalescing, pointercancel, hover Dijkstra cache & scalebar throttle
-  const ptrSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/editor-canvas-pointer.mjs"), "utf8");
+  const ptrSrc = [
+    "module/apps/sector/editor-canvas-pointer.mjs",
+    "module/apps/sector/editor-wire/pointer-hover.mjs"
+  ].map(rel => fs.readFileSync(path.join(ROOT, rel), "utf8")).join("\n");
   assert.ok(ptrSrc.includes("_holoDragRaf") && ptrSrc.includes("flushHoloDragMove"),
     "editor-canvas-pointer coalesces holo-pan/holo-orbit into RAF");
   assert.ok(ptrSrc.includes("_hoverPlanCache"), "editor-canvas-pointer caches hover planCourse queries");

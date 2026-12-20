@@ -3,6 +3,8 @@
 // на TokenHUD, а весь рендерер и генераторы секторов (~87 КБ, 7 файлов + 18 глобальных
 // хуков) подгружает лениво при первом ПКМ по своему токену.
 
+import { ensureStyles } from "../../helpers/lazy-css.mjs";
+
 const SYS = "warhammer-dbc";
 const CHAR_TYPES = new Set(["character", "daemon", "demonPrince"]);
 
@@ -12,8 +14,8 @@ let _loading = null;
 async function _loadWheel() {
   if (_mod) return _mod;
   if (!_loading) {
-    _loading = import("./controller.mjs")
-      .then(m => {
+    _loading = Promise.all([ensureStyles(["action-wheel", "action-wheel-rt"]), import("./controller.mjs")])
+      .then(([, m]) => {
         _mod = m;
         m.ensureWheelHooks();
         return m;

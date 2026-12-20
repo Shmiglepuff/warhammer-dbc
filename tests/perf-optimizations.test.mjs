@@ -434,3 +434,57 @@ test("LegacySheetMixin awaits ensureCharacterCoreTemplates on character/daemon s
   assert.match(min, /margin:0;/, "Regular property 0px should still minify to 0");
   assert.match(min, /color:#fff/, "Short hex minification should still work");
 });
+
+test("refactoring invariants: auto-indexes in sync, catalog overlay removed, lazy JSON libraries valid, and eager boot excludes lazy runtimes", async () => {
+  // 1. Auto-generated indexes stay 100% in sync via tools/sync-indexes.mjs
+  const { syncAllIndexes } = await import("../tools/sync-indexes.mjs");
+  const idxRes = await syncAllIndexes({ root, check: true });
+  assert.deepEqual(idxRes.stale, [], `Auto-generated indexes out of sync (run npm run sync-indexes): ${idxRes.stale.join(", ")}`);
+
+  // 2. Patch-overlay layer module/constants/catalog/ stays permanently removed
+  assert.equal(fs.existsSync(path.join(root, "module/constants/catalog")), false,
+    "Baked catalog overlay directory module/constants/catalog/ must stay removed");
+
+  // 3. Lazy JSON data libraries exist and parse cleanly
+  for (const rel of [
+    "data/libraries/toad-psy.json",
+    "data/libraries/aeldari-psy.json",
+    "data/libraries/aeldari-vehicles-book.json",
+    "data/libraries/loyalists.json",
+    "data/sector/preset-silence-reach.json"
+  ]) {
+    const full = path.join(root, rel);
+    assert.ok(fs.existsSync(full), `Missing lazy JSON library: ${rel}`);
+    assert.doesNotThrow(() => JSON.parse(fs.readFileSync(full, "utf8")), `Invalid JSON in ${rel}`);
+  }
+
+  // 4. Eager boot graph excludes lazy-split rare sheets, demon catalogs, surgeon-catalog, relations store & automation UI views
+  const visited = new Set();
+  const walk = (file) => {
+    const full = path.resolve(file);
+    if (visited.has(full) || !fs.existsSync(full)) return;
+    visited.add(full);
+    const src = fs.readFileSync(full, "utf8");
+    const re = /(?:^|\n)\s*(?:import|export)\s+(?:[^"'`]*?\s+from\s+)?["'](\.[^"']+)["']/g;
+    let m;
+    while ((m = re.exec(src))) walk(path.resolve(path.dirname(full), m[1]));
+  };
+  walk(path.join(root, "warhammer-dbc.mjs"));
+  const rels = new Set([...visited].map(f => path.relative(root, f).replace(/\\/g, "/")));
+  for (const lazyMod of [
+    "module/sheets/daemon/runtime.mjs",
+    "module/sheets/demon-prince/runtime.mjs",
+    "module/sheets/horde/runtime.mjs",
+    "module/constants/demon-mechanics.mjs",
+    "module/constants/demon-prince.mjs",
+    "module/apps/surgeon-catalog.mjs",
+    "module/automation/apps/elite-hub/view.mjs",
+    "module/automation/apps/minions/view.mjs",
+    "module/automation/apps/minions/templates.mjs",
+    "module/apps/relations/mutations.mjs",
+    "module/apps/relations/layout.mjs",
+    "module/apps/relations/sanitize.mjs"
+  ]) {
+    assert.ok(!rels.has(lazyMod), `Lazy-split module leaked back into eager boot graph: ${lazyMod}`);
+  }
+});

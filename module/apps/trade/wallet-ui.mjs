@@ -113,7 +113,7 @@ export function buildActorWalletVM(actor, currencies = getActiveTradeCurrencies(
 }
 
 /** Атомарно изменяет баланс валюты актёра (безопасно, без отрицательных значений). */
-export async function adjustActorWallet(actor, currencyKey, delta, { manual = false } = {}) {
+export async function adjustActorWallet(actor, currencyKey, delta, { manual = false, requireSufficient = false } = {}) {
   if (!actor || !currencyKey) return false;
   const allowed = manual
     ? canAdjustActorWallet(actor)
@@ -127,7 +127,9 @@ export async function adjustActorWallet(actor, currencyKey, delta, { manual = fa
     return false;
   }
   const cur = Math.max(0, Math.floor(Number(actor.system?.wallet?.[currencyKey]) || 0));
-  const next = Math.max(0, Math.floor(cur + (Number(delta) || 0)));
+  const d = Number(delta) || 0;
+  if (requireSufficient && d < 0 && cur < Math.abs(d)) return false;
+  const next = Math.max(0, Math.floor(cur + d));
   if (next === cur) return true;
   await actor.update({ [`system.wallet.${currencyKey}`]: next });
   notifyTradeRefresh();
@@ -323,7 +325,6 @@ export async function openWalletTransferDialog(fromActor) {
             if (!toActorId || !currencyKey || amount <= 0) return resolve();
             const toActor = globalThis.game?.actors?.get?.(toActorId);
             const cur = resolveCurrency(currencyKey, currencies);
-            let done = false;
             if (toActor && (toActor.isOwner || globalThis.game?.user?.isGM)) {
               const curFrom = Math.max(0, Math.floor(Number(fromActor.system?.wallet?.[currencyKey]) || 0));
               if (curFrom >= amount) {
@@ -331,23 +332,31 @@ export async function openWalletTransferDialog(fromActor) {
                 await fromActor.update({ [`system.wallet.${currencyKey}`]: curFrom - amount });
                 await toActor.update({ [`system.wallet.${currencyKey}`]: curTo + amount });
                 notifyTradeRefresh();
-                done = true;
+                okResult = true;
+                await ChatMessage.create(applyChatMode({
+                  speaker: ChatMessage.getSpeaker({ actor: fromActor }),
+                  content: `<div class="wh-roll-result">
+                    <div class="roll-header">⇄ Передача валюты</div>
+                    <div class="roll-threshold"><b>${esc(fromActor.name)}</b> → <b>${esc(toActor?.name || "Получатель")}</b>: ${formatCurrencyChatHtml(cur, amount)}</div>
+                    ${note ? `<div class="roll-threshold" style="font-size:.86em;">${esc(note)}</div>` : ""}
+                  </div>`
+                }, chatMode()));
+              } else {
+                globalThis.ui?.notifications?.warn?.("Недостаточно средств для перевода.");
               }
             } else {
-              done = await transferActorWallet({ fromActorId: fromActor.id, toActorId, currencyKey, amount });
-            }
-            if (done) {
-              okResult = true;
-              await ChatMessage.create(applyChatMode({
-                speaker: ChatMessage.getSpeaker({ actor: fromActor }),
-                content: `<div class="wh-roll-result">
-                  <div class="roll-header">⇄ Передача валюты</div>
-                  <div class="roll-threshold"><b>${esc(fromActor.name)}</b> → <b>${esc(toActor?.name || "Получатель")}</b>: ${formatCurrencyChatHtml(cur, amount)}</div>
-                  ${note ? `<div class="roll-threshold" style="font-size:.86em;">${esc(note)}</div>` : ""}
-                </div>`
-              }, chatMode()));
-            } else {
-              globalThis.ui?.notifications?.warn?.("Не удалось выполнить перевод (проверьте баланс и наличие ГМа в сети).");
+              const curFrom = Math.max(0, Math.floor(Number(fromActor.system?.wallet?.[currencyKey]) || 0));
+              if (curFrom < amount) {
+                globalThis.ui?.notifications?.warn?.("Недостаточно средств для перевода.");
+              } else {
+                const queued = await transferActorWallet({ fromActorId: fromActor.id, toActorId, currencyKey, amount, note, postChat: true });
+                if (queued) {
+                  okResult = true;
+                  globalThis.ui?.notifications?.info?.("Запрос на перевод валюты отправлен ГМу.");
+                } else {
+                  globalThis.ui?.notifications?.warn?.("Не удалось отправить перевод (проверьте наличие ГМа в сети).");
+                }
+              }
             }
             resolve();
           }

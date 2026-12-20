@@ -149,6 +149,8 @@ export const TEMPLATE_RESEARCH = {
 export function templateSuccesses(quality, rarity, size = 1) {
   const row = TEMPLATE_RESEARCH[quality];
   if (!row) return null;
-  const per = row[Math.max(0, Math.min(2, Number(size) || 1))];
+  const parsed = Number(size);
+  const idx = Number.isFinite(parsed) ? parsed : 1;
+  const per = row[Math.max(0, Math.min(2, idx))];
   return per * Math.max(1, Number(rarity) || 1);
 }

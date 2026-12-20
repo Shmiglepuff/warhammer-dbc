@@ -103,7 +103,7 @@ export async function executeActorGearModExchange(actor, { itemId, mods = [], gm
     delete d._id; delete d.folder; delete d.sort;
     stampQualityOriginFlags(doc, d);
     const host = entry?.targetId ? remainingHostMap.get(entry.targetId) : null;
-    const isPowerSys = packId === "armour-systems" || Boolean(d.system?.powerSystem);
+    const isPowerSys = packId === "armour-systems" || d.system?.category === "powerSystem";
     const hostOk = host && (
       (d.type === "weaponMod" && host.type === "weapon")
       || (isPowerSys && host.type === "armor" && (host.system?.armorType === "power" || /power\s+armou?r|силов[а-яё]*\s+брон|mk\s*x/i.test(String(host.name || ""))))

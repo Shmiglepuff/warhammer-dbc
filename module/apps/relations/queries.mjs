@@ -9,6 +9,7 @@ import {
   normalizeLinkVisibility
 } from "../../constants/relations.mjs";
 import { hasOwnerPerm } from "../../helpers/socket-auth.mjs";
+import { _registerRelationsCacheInvalidator } from "./boot.mjs";
 import {
   NS,
   RELATIONS_SETTING,
@@ -29,6 +30,7 @@ export function invalidateRelationsCache() {
   _relCacheRaw = null;
   _relCacheVal = null;
 }
+_registerRelationsCacheInvalidator(invalidateRelationsCache);
 
 /** Загружает актуальный реестр связей из настройки мира (с кэшем по ссылке raw). */
 export function loadRelationsRegistry() {

@@ -19,7 +19,6 @@
  */
 
 import { MECHANICUM_TOOLS } from "./mechanicum-arsenal.mjs";
-import { applyCatalogOverlay } from "./catalog/apply-catalog.mjs";
 
 const IMG = "icons/svg/item-bag.svg";
 
@@ -40,6 +39,7 @@ function T(name, toolCategory, availability, weight, opts = {}) {
     name, type: "tool", img: opts.img || IMG,
     system: {
       toolCategory, availability, weight,
+      book: opts.book ?? "core",
       quantity: opts.quantity ?? 1,
       quality: "common",
       description: opts.description || "",
@@ -701,4 +701,4 @@ const _TOOLS_LIBRARY = [
 
 _TOOLS_LIBRARY.push(...MECHANICUM_TOOLS);
 
-export const TOOLS_LIBRARY = applyCatalogOverlay(_TOOLS_LIBRARY, { pack: "tools", extra: [] });
+export const TOOLS_LIBRARY = _TOOLS_LIBRARY;

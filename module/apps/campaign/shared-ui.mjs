@@ -68,14 +68,18 @@ export function renderModeGmSection(activeKey) {
 
 /** Вернуть кликабельную плашку звёздной системы из живого мира Foundry. */
 export function renderSystemPill(systemId, fallbackLabel = "") {
+  const isGM = Boolean(globalThis.game?.user?.isGM);
   const sys = systemId ? globalThis.game?.actors?.get?.(systemId) : null;
-  if (sys) {
+  if (sys && (isGM || sys.visible !== false)) {
     return `<a class="cm-sys-pill" data-pact="goto" data-id="${esc(sys.id)}" data-tooltip="Показать систему на карте сектора">
       <i class="fa-solid fa-location-crosshairs"></i><span>${esc(sys.name)}${fallbackLabel ? ` · ${esc(fallbackLabel)}` : ""}</span>
     </a>`;
   }
   if (fallbackLabel) {
     return `<span class="cm-sys-pill is-static"><i class="fa-solid fa-globe"></i><span>${esc(fallbackLabel)}</span></span>`;
+  }
+  if (sys) {
+    return `<span class="cm-sys-pill is-static"><i class="fa-solid fa-eye-slash"></i><span>Скрытая система</span></span>`;
   }
   return "";
 }

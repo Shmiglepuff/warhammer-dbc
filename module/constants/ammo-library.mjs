@@ -14,7 +14,6 @@
 
 import { AEL_AMMO_EXT } from "./aeldari-gear-ext.mjs";
 import { MECHANICUM_AMMO } from "./mechanicum-arsenal.mjs";
-import { applyCatalogOverlay } from "./catalog/apply-catalog.mjs";
 
 const IMG = "icons/svg/target.svg";
 
@@ -46,7 +45,7 @@ function A(name, o) {
     system: {
       description:         o.desc || "",
       notes:               "",
-      ...(o.book ? { book: o.book } : {}),
+      book: o.book ?? (o.cat === "splinter_crystals" ? "aeldari-branches" : "core"),
       weaponTypes:         o.wt || [],
       ammoCategory:        o.cat || "bullets",
       rarity:              o.r ?? 0,
@@ -454,13 +453,15 @@ const _AMMO_LIBRARY = [
     desc: "Эксклюзивно для Серых Рыцарей и Ордо Маллеус (Книга Трона Revised, стр. 179). Даёт Sanctified, меняет тип урона на R, снимает Tearing и снижает Надёжность на 1. Не чаще 1/Раунд на цель существо с душой при непоглощённом уроне проходит W−10: провал → на 1d3 Раунда −10 Ментальные и −2 тPR (при 0 тPR сброс поддержания и запрет каста), на 5+ Провалах Оглушение на 1 Раунд. Демон проходит обычный тест Warp Instability (1/Раунд). Парии иммунны." })
 ];
 
+const _BRANCHES_AMMO = new Set(["Темносветовое топливо","Базовые Ядокристаллы","Антикоагулянты","Резонирующие","Парализаторы","Сверхтоксичные","Прессованные","Демонобой","Мыслеплеть","Психодерево","Драконий Хитин","Кристаллизованный Драконий Хитин","Друкхарийский Токс","Слеза Иши","Рукопожатие Арлекина","Токсичная Моносеть","Антисветовая Плазма","Спазм","Свежеватель","Оглушающие Осколки","Агонизатор","Гемоспазм","Костноцвет","Галлюциноген","Машинобой","Едкий Яд","Гниль Плоти","Осколок Темного Света","Вытягивающие","Багрянец","Оссуарий","Поцелуй Лхамеи"]);
+
 // Боеприпасы из docx книг Аэльдари: сюрикены (форма/материал/свойство), батареи, моносети,
 // топливо, осколочные кристаллы (aeldari-gear-ext.mjs). Числа и свойства — из текста карточки.
 for (const x of AEL_AMMO_EXT) {
   const rmNote = x.rm?.length ? ` Снимает свойства: ${x.rm.join(", ")}.` : "";
   _AMMO_LIBRARY.push(A(x.name, {
     folder: [x.folder], cat: x.cat, wt: x.wt, r: x.r,
-    book: x.book || (String(x.folder || "").startsWith("Друкхари") ? "aeldari-branches" : "aeldari"),
+    book: x.book || ((String(x.folder || "").startsWith("Друкхари") || _BRANCHES_AMMO.has(x.name)) ? "aeldari-branches" : "aeldari"),
     atk: x.atk, dmg: x.dmg, dmgDice: x.dmgDice, pen: x.pen,
     rng: x.rng, rngx: x.rngx, dt: x.dt, dtSub: x.dtSub,
     wp: x.wp, rm: x.rm, propDeltas: x.propDeltas, cond: x.cond ?? x.condMods,
@@ -478,4 +479,353 @@ for (const x of AEL_AMMO_EXT) {
 
 _AMMO_LIBRARY.push(...MECHANICUM_AMMO);
 
-export const AMMO_LIBRARY = applyCatalogOverlay(_AMMO_LIBRARY, { pack: "ammunition" });
+const _EXTRA_AMMO = [
+  {
+    "folder": [
+      "Специальные · Огнемёт"
+    ],
+    "img": "icons/svg/target.svg",
+    "name": "Tox Spray / Токс Спрэй",
+    "system": {
+      "ammoCategory": "flame_fuel",
+      "attackMod": 0,
+      "availability": 1,
+      "book": "core",
+      "condMods": [],
+      "damageDiceMod": 0,
+      "damageMod": 0,
+      "damageTypeOverride": "chemical",
+      "description": "Токсичная кислота, распыляемая из огнемета, но повреждающая его механизмы, если он не укреплен должным образом, меняет вид урона на С, получает свойства Toxic (0), и Corrosive (2), убирает свойство Flame, перманентно уменьшает Надежность оружия на 1, даже после зарядки другого топлива.",
+      "drukhari": false,
+      "notes": "Источник: Core p.206",
+      "penetrationMod": 0,
+      "properties": [
+        {
+          "key": "toxic",
+          "rating": 0,
+          "rating2": 0
+        },
+        {
+          "key": "corrosive",
+          "rating": 2,
+          "rating2": 0
+        }
+      ],
+      "quantity": 12,
+      "rangeMod": 0,
+      "rangeMultiplier": 1,
+      "rarity": 1,
+      "source": "",
+      "special": "Меняет вид урона на C, Toxic (0), Corrosive (2); убирает Flame; −1 Надёжность (перманентно).",
+      "weaponTypes": [
+        "flame",
+        "exotic"
+      ],
+      "weight": 0,
+      "reliabilityMod": -1,
+      "removeProps": [
+        "flame"
+      ]
+    },
+    "type": "ammo"
+  },
+  {
+    "folder": [
+      "Стандартные",
+      "Стрелы"
+    ],
+    "img": "icons/svg/target.svg",
+    "name": "Barbed / Зазубренная",
+    "system": {
+      "ammoCategory": "arrows",
+      "attackMod": 0,
+      "availability": -1,
+      "book": "core",
+      "condMods": [],
+      "damageDiceMod": 0,
+      "damageMod": 0,
+      "damageTypeOverride": "",
+      "description": "Стрела с отламывающимся зазубренным наконечником, остающимся в ране, дает свойство Crippling (2).",
+      "drukhari": false,
+      "notes": "Источник: Core p.206",
+      "penetrationMod": 0,
+      "properties": [
+        {
+          "key": "crippling",
+          "rating": 2,
+          "rating2": 0
+        }
+      ],
+      "quantity": 12,
+      "rangeMod": 0,
+      "rangeMultiplier": 1,
+      "rarity": -1,
+      "source": "",
+      "special": "Стрела с отламывающимся зазубренным наконечником, остающимся в ране, дает свойство Crippling (2)",
+      "weaponTypes": [
+        "lowtech"
+      ],
+      "weight": 0,
+      "removeProps": []
+    },
+    "type": "ammo"
+  },
+  {
+    "folder": [
+      "Стандартные",
+      "Стрелы"
+    ],
+    "img": "icons/svg/target.svg",
+    "name": "Bodkin / Бодкин",
+    "system": {
+      "ammoCategory": "arrows",
+      "attackMod": 0,
+      "availability": -1,
+      "book": "core",
+      "condMods": [
+        {
+          "label": "По мягкой примитивной броне или сочленениям жёсткой примитивной брони",
+          "atk": 0,
+          "dmg": 0,
+          "pen": 4,
+          "wp": [],
+          "note": "+4 Pen"
+        }
+      ],
+      "damageDiceMod": 0,
+      "damageMod": 0,
+      "damageTypeOverride": "",
+      "description": "Стрела с игольчатым наконечником, эффективно пробивающим примитивную броню, дает +4 Pen по мягкой примитивной броне и сочленениям жесткой примитивной брони.",
+      "drukhari": false,
+      "notes": "Источник: Core p.206",
+      "penetrationMod": 0,
+      "properties": [],
+      "quantity": 12,
+      "rangeMod": 0,
+      "rangeMultiplier": 1,
+      "rarity": -1,
+      "source": "",
+      "special": "Стрела с игольчатым наконечником, эффективно пробивающим примитивную броню, дает +4 Pen по мягкой примитивной броне и сочленениям жесткой примитивной брони",
+      "weaponTypes": [
+        "lowtech"
+      ],
+      "weight": 0,
+      "removeProps": []
+    },
+    "type": "ammo"
+  },
+  {
+    "folder": [
+      "Стандартные",
+      "Стрелы"
+    ],
+    "img": "icons/svg/target.svg",
+    "name": "Flaming / Огненная",
+    "system": {
+      "ammoCategory": "arrows",
+      "attackMod": 0,
+      "availability": -1,
+      "book": "core",
+      "condMods": [],
+      "damageDiceMod": 0,
+      "damageMod": -2,
+      "damageTypeOverride": "",
+      "description": "Стрела с горящим наконечником-факелом с узким шипом для надежного застревания в деревянных стенах и соломенных крышах, дает –2 Dmg, поджигает горючие материалы.",
+      "drukhari": false,
+      "notes": "Источник: Core p.206",
+      "penetrationMod": 0,
+      "properties": [],
+      "quantity": 12,
+      "rangeMod": 0,
+      "rangeMultiplier": 1,
+      "rarity": -1,
+      "source": "",
+      "special": "Стрела с горящим наконечником-факелом с узким шипом для надежного застревания в деревянных стенах и соломенных крышах, дает –2 Dmg, поджигает горючие материалы",
+      "weaponTypes": [
+        "lowtech"
+      ],
+      "weight": 0,
+      "removeProps": []
+    },
+    "type": "ammo"
+  },
+  {
+    "folder": [
+      "Стандартные",
+      "Стрелы"
+    ],
+    "img": "icons/svg/target.svg",
+    "name": "Explosive / Разрывная",
+    "system": {
+      "ammoCategory": "arrows",
+      "attackMod": -10,
+      "availability": -1,
+      "book": "core",
+      "condMods": [
+        {
+          "label": "Наносит Dmg, Pen и свойства установленной гранаты вместо собственных",
+          "atk": 0,
+          "dmg": 0,
+          "wp": [],
+          "note": "Граната добывается отдельно"
+        }
+      ],
+      "damageDiceMod": 0,
+      "damageMod": 0,
+      "damageTypeOverride": "",
+      "description": "Стрела, в которую можно установить гранату, дает –10 на попадание, наносит Dmg, Pen и свойства гранаты (которую нужно добыть отдельно) вместо собственных.",
+      "drukhari": false,
+      "notes": "Источник: Core p.206",
+      "penetrationMod": 0,
+      "properties": [],
+      "quantity": 12,
+      "rangeMod": 0,
+      "rangeMultiplier": 1,
+      "rarity": -1,
+      "source": "",
+      "special": "Стрела, в которую можно установить гранату, дает –10 на попадание, наносит Dmg, Pen и свойства гранаты (которую нужно добыть отдельно) вместо собственных",
+      "weaponTypes": [
+        "lowtech"
+      ],
+      "weight": 0,
+      "removeProps": []
+    },
+    "type": "ammo"
+  },
+  {
+    "folder": [
+      "Стандартные",
+      "Стрелы"
+    ],
+    "img": "icons/svg/target.svg",
+    "name": "Rope / Веревка",
+    "system": {
+      "ammoCategory": "arrows",
+      "attackMod": -10,
+      "availability": -1,
+      "book": "core",
+      "condMods": [],
+      "damageDiceMod": 0,
+      "damageMod": 0,
+      "damageTypeOverride": "",
+      "description": "Стрела с крюком и веревкой, получает –10 на попадание, натягивает за собой веревку, которую можно использовать для лазанья.",
+      "drukhari": false,
+      "notes": "Источник: Core p.206",
+      "penetrationMod": 0,
+      "properties": [],
+      "quantity": 12,
+      "rangeMod": 0,
+      "rangeMultiplier": 1,
+      "rarity": -1,
+      "source": "",
+      "special": "Стрела с крюком и веревкой, получает –10 на попадание, натягивает за собой веревку, которую можно использовать для лазанья",
+      "weaponTypes": [
+        "lowtech"
+      ],
+      "weight": 0,
+      "removeProps": []
+    },
+    "type": "ammo"
+  },
+  {
+    "folder": [
+      "Стандартные",
+      "Стрелы"
+    ],
+    "img": "icons/svg/target.svg",
+    "name": "Barbed Mono / Зазубренная Моно",
+    "system": {
+      "ammoCategory": "arrows",
+      "attackMod": 0,
+      "availability": -1,
+      "book": "core",
+      "condMods": [],
+      "damageDiceMod": 0,
+      "damageMod": 0,
+      "damageTypeOverride": "",
+      "description": "Стрела с мономолекулярным зазубренным наконечником, получает +2 Pen и свойство Crippling (2), убирает свойство Primitive.",
+      "drukhari": false,
+      "notes": "Источник: Core p.206",
+      "penetrationMod": 2,
+      "properties": [
+        {
+          "key": "crippling",
+          "rating": 2,
+          "rating2": 0
+        }
+      ],
+      "quantity": 12,
+      "rangeMod": 0,
+      "rangeMultiplier": 1,
+      "rarity": -1,
+      "source": "",
+      "special": "Стрела с мономолекулярным зазубренным наконечником, получает +2 Pen и свойство Crippling (2), убирает свойство Primitive",
+      "weaponTypes": [
+        "lowtech"
+      ],
+      "weight": 0,
+      "removeProps": [
+        "primitive"
+      ]
+    },
+    "type": "ammo"
+  },
+  {
+    "folder": [
+      "Стандартные",
+      "Стрелы"
+    ],
+    "img": "icons/svg/target.svg",
+    "name": "Witchslayer / Убийца Ведьм",
+    "system": {
+      "ammoCategory": "arrows",
+      "attackMod": 0,
+      "availability": 3,
+      "book": "core",
+      "condMods": [
+        {
+          "label": "Цель под эффектом Piercing от этой стрелы",
+          "atk": 0,
+          "dmg": 0,
+          "wp": [],
+          "note": "Развеивает все поддерживаемые психосилы и запрещает манифестацию новых, пока стрела не извлечена"
+        }
+      ],
+      "damageDiceMod": 0,
+      "damageMod": 4,
+      "damageTypeOverride": "",
+      "description": "Крайне редкая стрела из арсеналов Ордо Еретикус, выкованная из освященного серебра с адамантиевым сердечником, полым наконечником, наполненным гремучей смесью из освященного прометия, благословленного масла и белого фосфора, и навершием с миниатюрным мельта-буром, проплавляющим даже самую тяжелую броню, дает +4 Dmg, +7 Pen и свойства Flame (2d10) и Sanctified, убирает свойство Primitive. Цель, страдающая от эффекта Piercing от этой стрелы, немедленно развеивает все поддерживаемые психосилы и не может манифестировать новые, пока не вытащит стрелу.",
+      "drukhari": false,
+      "notes": "Источник: Core p.206",
+      "penetrationMod": 7,
+      "properties": [
+        {
+          "key": "flame",
+          "rating": "2d10",
+          "rating2": 0
+        },
+        {
+          "key": "sanctified",
+          "rating": 0,
+          "rating2": 0
+        }
+      ],
+      "quantity": 12,
+      "rangeMod": 0,
+      "rangeMultiplier": 1,
+      "rarity": 3,
+      "source": "",
+      "special": "+4 Dmg, +7 Pen, Flame (2d10), Sanctified; убирает Primitive; при Piercing развеивает и блокирует психосилы до извлечения стрелы.",
+      "weaponTypes": [
+        "lowtech"
+      ],
+      "weight": 0,
+      "removeProps": [
+        "primitive"
+      ]
+    },
+    "type": "ammo"
+  }
+];
+
+export const AMMO_LIBRARY = [..._AMMO_LIBRARY, ..._EXTRA_AMMO];

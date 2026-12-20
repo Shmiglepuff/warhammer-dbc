@@ -383,7 +383,7 @@ export function registerCoreItemSeeders() {
   });
 
   // ─── Расовые Черты субрас (Зверолюды, Примарис) и Черты Книги Трона / Элитных архетипов ─
-  registerSeeder("traits+mutations", ["nightlords-data.mjs", "nightlords-library.mjs", "elite-archetypes.mjs", "constants/elites/zagonshchik.mjs", "constants/elites/cold-trader.mjs", "constants/elites/death-cult-assassin.mjs", "elite-archetypes-aeldari.mjs", "mutations.mjs", "traits-library.mjs", "races.mjs", "toad-extra.mjs", "loyalists.mjs", ...CATALOG_WATCH_FILES], async () => {
+  registerSeeder("traits+mutations", ["nightlords-data.mjs", "nightlords-library.mjs", "elite-archetypes.mjs", "constants/elites/zagonshchik.mjs", "constants/elites/cold-trader.mjs", "constants/elites/death-cult-assassin.mjs", "elite-archetypes-aeldari.mjs", "mutations.mjs", "traits-library.mjs", "races.mjs", "toad-extra.mjs", "loyalists.mjs", "data/libraries/loyalists.json", ...CATALOG_WATCH_FILES], async () => {
     const { ELITE_TRAITS_LIBRARY } = await import("../../constants/elite-archetypes.mjs");
     const { LOYALIST_TRAITS_LIBRARY } = await import("../../constants/loyalists.mjs");
     const { GOD_GIFT_LIBRARY, MUTATION_LIBRARY } = await import("../../constants/mutations.mjs");

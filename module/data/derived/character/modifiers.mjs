@@ -308,20 +308,23 @@ export function collectCharacterModifiers(ctx) {
     }
 
     const cStat = e.charBonusStat || (itemHasMech(item, "beyond-human") ? item.system?.aptSource : "");
-    if (cStat && (e.charBonusValue || 0) !== 0) {
-      traitCharBonus[cStat] = (traitCharBonus[cStat] || 0) + e.charBonusValue;
+    const cVal = Number(e.charBonusValue) || 0;
+    if (cStat && cVal !== 0) {
+      traitCharBonus[cStat] = (traitCharBonus[cStat] || 0) + cVal;
     }
     if (Array.isArray(e.charBonuses)) {
       for (const cb of e.charBonuses) {
-        if (cb?.stat && (cb.value || 0) !== 0) {
-          traitCharBonus[cb.stat] = (traitCharBonus[cb.stat] || 0) + cb.value;
+        const cv = Number(cb?.value) || 0;
+        if (cb?.stat && cv !== 0) {
+          traitCharBonus[cb.stat] = (traitCharBonus[cb.stat] || 0) + cv;
         }
       }
     }
     if (Array.isArray(e.charValueBonuses)) {
       for (const cb of e.charValueBonuses) {
-        if (cb?.stat && (cb.value || 0) !== 0) {
-          traitCharValueBonus[cb.stat] = (traitCharValueBonus[cb.stat] || 0) + cb.value;
+        const cv = Number(cb?.value) || 0;
+        if (cb?.stat && cv !== 0) {
+          traitCharValueBonus[cb.stat] = (traitCharValueBonus[cb.stat] || 0) + cv;
         }
       }
     }
@@ -337,11 +340,16 @@ export function collectCharacterModifiers(ctx) {
         else if (itemHasMech(item, "machine"))   machineAP   = Math.max(machineAP, eArmAll);
         else traitArmourAll += eArmAll;
       }
-      if (e.apAll)  { for (const k of Object.keys(traitArmorLoc)) traitArmorLoc[k] += e.apAll; }
-      if (e.apHead) traitArmorLoc.head += e.apHead;
-      if (e.apBody) traitArmorLoc.body += e.apBody;
-      if (e.apArms) { traitArmorLoc.leftArm += e.apArms; traitArmorLoc.rightArm += e.apArms; }
-      if (e.apLegs) { traitArmorLoc.leftLeg += e.apLegs; traitArmorLoc.rightLeg += e.apLegs; }
+      const apAll  = Number(e.apAll)  || 0;
+      const apHead = Number(e.apHead) || 0;
+      const apBody = Number(e.apBody) || 0;
+      const apArms = Number(e.apArms) || 0;
+      const apLegs = Number(e.apLegs) || 0;
+      if (apAll)  { for (const k of Object.keys(traitArmorLoc)) traitArmorLoc[k] += apAll; }
+      if (apHead) traitArmorLoc.head += apHead;
+      if (apBody) traitArmorLoc.body += apBody;
+      if (apArms) { traitArmorLoc.leftArm += apArms; traitArmorLoc.rightArm += apArms; }
+      if (apLegs) { traitArmorLoc.leftLeg += apLegs; traitArmorLoc.rightLeg += apLegs; }
     }
     if (itemHasMech(item, "daemonic")) {
       if (e.charBonusStat === "t") daemonicTb += Number(e.charBonusValue) || 0;

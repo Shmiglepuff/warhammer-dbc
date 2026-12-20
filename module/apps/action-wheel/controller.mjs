@@ -6,6 +6,7 @@ import { SYS, vehicleSectors, shipSectors } from "./sectors-units.mjs";
 import { charSectors } from "./sectors-char.mjs";
 import { WHEEL_PANEL_GAP, computeWheelPanelPlacement, isPointInSafeTriangle } from "../action-wheel-layout.mjs";
 import { R_OUT, preferredWheelSide, wheelTheme, wheelHtml, subsHtml, infoText } from "./view.mjs";
+import { ensureStyles } from "../../helpers/lazy-css.mjs";
 
 const CHAR_TYPES = new Set(["character", "daemon", "demonPrince"]);
 
@@ -216,6 +217,7 @@ function onKey(ev) {
 
 export function openWheel(token) {
   if (W?.token === token) { closeWheel(); return; }
+  ensureStyles(["action-wheel", "action-wheel-rt"]).catch(() => {});
   closeWheel();
   _canvasRect = null;
   const el = document.createElement("div");
@@ -419,6 +421,7 @@ export function registerActionWheel() {
   C.prototype.bind = async function (object, ...rest) {
     if (useWheel(object)) {
       try { await this.close?.(); } catch { /* ignore */ }
+      await ensureStyles(["action-wheel", "action-wheel-rt"]);
       openWheel(object);
       return this;
     }

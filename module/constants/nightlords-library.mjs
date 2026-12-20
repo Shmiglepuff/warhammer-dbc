@@ -9,7 +9,6 @@ import { NL } from "./nightlords-data.mjs";
 import { NL_CHARGEN } from "./nightlords-chargen.mjs";
 import { NL_ELITES_RAW } from "./nightlords-elites.mjs";
 import { parseShipProps } from "./ship-components.mjs";
-import { applyCatalogOverlay } from "./catalog/apply-catalog.mjs";
 import { compileTechPowerMechanics } from "./tech-effects-compiler.mjs";
 
 const SRC = "Liber Noctis";
@@ -252,7 +251,7 @@ function meleeWeapon(w, over = {}) {
       rof_single: 0, rof_semi: 0, rof_full: 0, magazineCur: 0, magazineMax: 0, reload: "–",
       ...d, penetration: num(w.pen), quality: over.quality || "common", availability: over.r ?? num(w.r), weight: num(w.wt),
       special: `${w.type}; Хват ${w.grip}; Досягаемость ${w.rng}.${over.special ? " " + over.special : ""}`,
-      description: over.desc || w.desc, weaponProps: [...merged.values()],
+      description: over.desc || w.desc, weaponProps: [...merged.values()], rangeBands: [], book: "noctis",
       ...(over.relic ? { legacyWeapon: true } : {})
     }
   };
@@ -267,7 +266,7 @@ function rangedWeapon(w) {
       weaponClass: w.cls === "пистолет" ? "pistol" : "basic", weaponType: WTYPE[w.group] || "bolt", range: num(w.rng), balance: 0,
       rof_single: rof[0] || 0, rof_semi: rof[1] || 0, rof_full: rof[2] || 0, magazineCur: num(w.clip), magazineMax: num(w.clip), reload: String(num(w.rld) || 1),
       ...d, penetration: num(w.pen), quality: "common", availability: num(w.r), weight: num(w.wt),
-      special: "", description: w.desc, weaponProps: parseWeaponProps(w.props)
+      special: "", description: w.desc, weaponProps: parseWeaponProps(w.props), rangeBands: [], book: "noctis"
     }
   };
 }
@@ -293,7 +292,7 @@ const _NL_WEAPONS = [
     props: [{ key: "proven", rating: 3 }, { key: "felling", rating: 2 }], desc: relic("Эхо «Шёпота Ночи»").text
   })
 ];
-export const NL_WEAPONS = applyCatalogOverlay(_NL_WEAPONS, { pack: "weapons", extra: [] });
+export const NL_WEAPONS = _NL_WEAPONS;
 
 // ── Броня, снаряжение, реликвии ──────────────────────────────────────────
 const ARMOR_MODS = {
@@ -318,7 +317,7 @@ const armorMod = (name, text, r, wt, o) => {
   return {
     name, type: "armorMod", img: "icons/svg/upgrade.svg", folderParent: ROOT, folder: o.relic ? "Реликвии" : "Броня и шлемы",
     system: {
-      description: text, notes: SRC, category: "armor", modGroup: o.group, requirement: "", installedOn: "", weight: wt, availability: r,
+      description: text, notes: SRC, book: "noctis", category: "armor", modGroup: o.group, requirement: "", installedOn: "", weight: wt, availability: r,
       quality: "common", activatable: false, active: false,
       effects: {
         apAll: 0, apHead: 0, apBody: 0, apArms: 0, apLegs: 0,
@@ -345,7 +344,7 @@ const armorMod = (name, text, r, wt, o) => {
 const gearItem = (name, text, r, wt, folder, extra = {}) => ({
   name, type: "gear", img: extra.img || "icons/svg/item-bag.svg", folderParent: ROOT, folder,
   system: {
-    gearCategory: extra.cat || "misc", availability: r, weight: wt, quantity: 1, quality: "common", description: text, effect: text,
+    gearCategory: extra.cat || "misc", availability: r, weight: wt, quantity: 1, quality: "common", description: text, effect: text, book: "noctis",
     reminder: extra.reminder || "", worn: extra.worn || "", isRig: false, itemSize: "", linkedWeapon: "", qualityEffects: { poor: "", good: "", best: "" }, bonuses: []
   }
 });
@@ -354,7 +353,7 @@ const _NL_ARMOR_MODS = [
   ...NL.arsenal.armour.filter(a => ARMOR_MODS[a.name]).map(a => armorMod(a.name, `${a.kind}. ${a.effect}`, num(a.r), num(a.wt), ARMOR_MODS[a.name])),
   armorMod("Шлем Тсагуальсы", relic("Шлем Тсагуальсы").text, relic("Шлем Тсагуальсы").r, 2, ARMOR_MODS["Шлем Тсагуальсы"])
 ];
-export const NL_ARMOR_MODS = applyCatalogOverlay(_NL_ARMOR_MODS, { pack: "armor-mods", extra: [] });
+export const NL_ARMOR_MODS = _NL_ARMOR_MODS;
 
 const _NL_GEAR = [
   ...NL.arsenal.armour.filter(a => !ARMOR_MODS[a.name]).map(a => gearItem(a.name, `${a.kind}. ${a.effect}`, num(a.r), num(a.wt), "Броня и шлемы", { worn: a.kind })),
@@ -365,7 +364,7 @@ const _NL_GEAR = [
   })),
   ...["Знамя Нострамо", "Обломок Короны Нокс"].map(n => gearItem(n, relic(n).text, relic(n).r, n === "Знамя Нострамо" ? 6 : 0.5, "Реликвии", { cat: "mystic" }))
 ];
-export const NL_GEAR = applyCatalogOverlay(_NL_GEAR, { pack: "gear", extra: [] });
+export const NL_GEAR = _NL_GEAR;
 
 // ── Корабли (гл. VIII) ───────────────────────────────────────────────────
 const shipProps = (s) => parseShipProps(String(s || "").replace(/−/g, "-").replace(/\(\+(\d)/g, "($1"));
@@ -389,7 +388,7 @@ const _NL_SHIP_COMPONENTS = [
       system: {
         kind: "supplemental", power: c.power, space: c.space, sp: c.sp, rarity: c.r, quality: "common", hulls: HULLS[c.hulls] || c.hulls,
         aspects: c.aspects, description: c.text, notes: [SRC, ...notes].join(". "), essential: false, external: /External/.test(c.aspects),
-        damaged: false, lcBonus: 0, pcBonus: 0, modChar: "", modValue: 0, shipProps: sp
+        damaged: false, lcBonus: 0, pcBonus: 0, modChar: "", modValue: 0, shipProps: sp, book: "noctis"
       }
     };
   }),
@@ -403,12 +402,12 @@ const _NL_SHIP_COMPONENTS = [
       system: {
         kind: "history", power: 0, space: 0, sp: 0, rarity: 0, quality: "common", hulls: "Все", aspects: props,
         description: r.text, notes: `${SRC}, гл. VIII · d10: ${r.roll}${notes.length ? ". " + notes.join("; ") : ""}`,
-        essential: false, external: false, damaged: false, lcBonus: 0, pcBonus: 0, modChar: "", modValue: 0, shipProps: sp
+        essential: false, external: false, damaged: false, lcBonus: 0, pcBonus: 0, modChar: "", modValue: 0, shipProps: sp, book: "noctis"
       }
     };
   }))
 ];
-export const NL_SHIP_COMPONENTS = applyCatalogOverlay(_NL_SHIP_COMPONENTS, { pack: "ship-components", extra: [] });
+export const NL_SHIP_COMPONENTS = _NL_SHIP_COMPONENTS;
 
 // ── Герои (гл. XI) → Бестиарий ───────────────────────────────────────────
 const RANK = (v) => v >= 30 ? "expert" : v >= 20 ? "veteran" : v >= 10 ? "trained" : "knows";

@@ -2,7 +2,6 @@
  * Константы и библиотека силовых щитов Warhammer FFG.
  */
 
-import { applyCatalogOverlay } from "./catalog/apply-catalog.mjs";
 export { SHIELD_NATURES, SHIELD_TYPES, SHIELD_STATUS } from "./shield-enums.mjs";
 
 // ── Библиотека щитов ──────────────────────────────────────────────────────────
@@ -20,7 +19,7 @@ const _SHIELD_COMPENDIUM = [
     name: "Lorica Kyrophatis / Лорика Кирофатис",
     shieldNature: "technological", shieldType: "dome",
     ratingMin: 1, ratingMax: 10, overloadThreshold: 1,
-    isSpecialRating: false, weight: 1, availability: 3,
+    isSpecialRating: false, weight: 5, availability: 2,
     description: "Лёгкий купольный щит с низким рейтингом — компактный и лёгкий."
   },
   {
@@ -100,7 +99,7 @@ const _SHIELD_COMPENDIUM = [
     name: "Prismatic Amulet / Призматический Амулет",
     shieldNature: "technological", shieldType: "penetrating",
     ratingMin: 1, ratingMax: 60, overloadThreshold: 10,
-    isSpecialRating: false, weight: 3, availability: 4,
+    isSpecialRating: false, weight: 0.5, availability: 4,
     description: "Технологический сквозной щит в виде амулета."
   },
   {
@@ -108,7 +107,7 @@ const _SHIELD_COMPENDIUM = [
     name: "Runic Gauntlet / Руническая Перчатка",
     shieldNature: "warp", shieldType: "penetrating",
     ratingMin: 1, ratingMax: 80, overloadThreshold: 0,
-    isSpecialRating: false, weight: 3, availability: 4,
+    isSpecialRating: false, weight: 0.5, availability: 4,
     description: "Чародейский сквозной щит. Порог перегрузки — «−»."
   },
   {
@@ -116,7 +115,7 @@ const _SHIELD_COMPENDIUM = [
     name: "Stasis Shield / Стазис Щит",
     shieldNature: "warp", shieldType: "deflector",
     ratingMin: 1, ratingMax: 60, overloadThreshold: 10,
-    isSpecialRating: false, weight: 4, availability: 4,
+    isSpecialRating: false, weight: 2, availability: 4,
     description: "Чародейский дефлектор стазисной природы."
   },
   {
@@ -124,7 +123,7 @@ const _SHIELD_COMPENDIUM = [
     name: "Archeotech Refractor / Археотехнический Рефрактор",
     shieldNature: "technological", shieldType: "dome",
     ratingMin: 1, ratingMax: 75, overloadThreshold: 10,
-    isSpecialRating: false, weight: 5, availability: 5,
+    isSpecialRating: false, weight: 0.5, availability: 5,
     description: "Высокотехнологичный купольный щит архео-происхождения."
   },
   {
@@ -148,7 +147,7 @@ const _SHIELD_COMPENDIUM = [
     name: "Rosarius Pontifex / Розарий Понтифекса",
     shieldNature: "technological", shieldType: "dome",
     ratingMin: 1, ratingMax: 99, overloadThreshold: 40,
-    isSpecialRating: false, weight: 5, availability: 5,
+    isSpecialRating: false, weight: 0.5, availability: 5,
     description: "Высший розарий Экклезиархии с максимальным рейтингом."
   },
   {
@@ -202,7 +201,7 @@ const _SHIELD_COMPENDIUM = [
   }
 ];
 
-export const SHIELD_COMPENDIUM = applyCatalogOverlay(_SHIELD_COMPENDIUM, { pack: "shields", extra: [], isRawShield: true });
+export const SHIELD_COMPENDIUM = _SHIELD_COMPENDIUM.map(s => (s.book ? s : { ...s, book: "core" }));
 
 // ── Силовые щиты Эльдар (Азуриане) ──────────────────────────────────────────
 const _ELDAR_SHIELDS = [
@@ -265,4 +264,4 @@ const _ELDAR_SHIELDS = [
   }
 ];
 
-export const ELDAR_SHIELDS = applyCatalogOverlay(_ELDAR_SHIELDS, { pack: "shields", extra: [], isRawShield: true });
+export const ELDAR_SHIELDS = _ELDAR_SHIELDS.map(s => (s.book ? s : { ...s, book: "aeldari" }));

@@ -4,20 +4,20 @@
 // - синхронизация рейтинга щита «Нимб Варп-Пламени» с текущим Фавором Демон-Принца
 // - очистка урона у торпедных аппаратов корабля (preCreateItem)
 
-import {
-  DEMON_ALLEGIANCES,
-  DEMON_LOCI,
-  GREATER_GIFTS,
-  HERALD_GIFTS,
-  allegianceMeta
-} from "../constants/demon-mechanics.mjs";
-import { DP_GODS, dpGodMeta } from "../constants/demon-prince.mjs";
+import { DAEMON_SIGILS, daemonSigilMeta } from "../constants/demon-core.mjs";
 import { actorChangesAffectItemSkin } from "../constants/item-skins.mjs";
 
-const DAEMON_SIGILS = new Set(DEMON_ALLEGIANCES.map(a => allegianceMeta(a.key).sigil));
-const DP_SIGILS     = new Set(DP_GODS.map(g => dpGodMeta(g.key).sigil));
-const DAEMON_GIFTS_MAP = Object.fromEntries([...HERALD_GIFTS, ...GREATER_GIFTS].map(g => [g.key, g]));
 const DAEMON_INFAMY_RANKS = new Set(["herald", "greater", "prince", "lord"]);
+let _daemonMechCache = null;
+async function _loadDaemonMechanics() {
+  if (_daemonMechCache) return _daemonMechCache;
+  const m = await import("../constants/demon-mechanics.mjs");
+  _daemonMechCache = {
+    DEMON_LOCI: m.DEMON_LOCI,
+    DAEMON_GIFTS_MAP: Object.fromEntries([...m.HERALD_GIFTS, ...m.GREATER_GIFTS].map(g => [g.key, g]))
+  };
+  return _daemonMechCache;
+}
 
 let _registered = false;
 let _fatigueSyncInstalled = false;
@@ -137,7 +137,7 @@ export function registerDocumentLifecycleHooks() {
 
     if (type === "daemon") {
       const alg = data?.system?.allegiance || "undivided";
-      const m = allegianceMeta(alg);
+      const m = daemonSigilMeta(alg);
       // Демоны по умолчанию — Демонические псайкеры (кроме Кхорна: он ненавидит колдовство).
       const isKhorne = alg === "khorne";
       const patch = {};
@@ -162,7 +162,7 @@ export function registerDocumentLifecycleHooks() {
     }
 
     if (type === "demonPrince") {
-      const m = dpGodMeta(data?.system?.allegiance || "undivided");
+      const m = daemonSigilMeta(data?.system?.allegiance || "undivided");
       const patch = {};
       if (!data?.img || data.img === defaultImg) patch.img = m.sigil;
       const protoPatch = {};
@@ -205,6 +205,7 @@ export function registerDocumentLifecycleHooks() {
         const curBftbg = Number(actor.getFlag?.("warhammer-dbc", "bftbgStacks") ?? actor.flags?.["warhammer-dbc"]?.bftbgStacks ?? 0);
         if (alg !== "khorne" && curBftbg > 0) extraUpd["flags.warhammer-dbc.bftbgStacks"] = 0;
         // Сбрасываем невалидный Локус, если у нового Бога нет такого ключа.
+        const { DEMON_LOCI, DAEMON_GIFTS_MAP } = await _loadDaemonMechanics();
         const curLocus = actor.system.activeLocus || "";
         const validLoci = new Set((DEMON_LOCI[alg] || []).map(l => l.key));
         if (curLocus && !validLoci.has(curLocus)) extraUpd["system.activeLocus"] = "";
@@ -233,7 +234,7 @@ export function registerDocumentLifecycleHooks() {
       }
 
       if (algChanged) {
-        await _syncSigilAndTokens(actor, DAEMON_SIGILS, allegianceMeta(alg), extraUpd, "daemon");
+        await _syncSigilAndTokens(actor, DAEMON_SIGILS, daemonSigilMeta(alg), extraUpd, "daemon");
       } else if (Object.keys(extraUpd).length) {
         await actor.update(extraUpd);
       }
@@ -273,7 +274,7 @@ export function registerDocumentLifecycleHooks() {
         }
       }
       if (changes?.system?.allegiance === undefined) return;
-      await _syncSigilAndTokens(actor, DP_SIGILS, dpGodMeta(actor.system.allegiance), {}, "demonPrince");
+      await _syncSigilAndTokens(actor, DAEMON_SIGILS, daemonSigilMeta(actor.system.allegiance), {}, "demonPrince");
     }
   });
 

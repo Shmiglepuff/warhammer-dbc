@@ -12,7 +12,22 @@ let _coreLayer = null;
  * в `styles/warhammer-dbc.css`. В релизной сборке вставляются ПЕРЕД core-бандлом, чтобы порядок каскада
  * полностью совпадал с dev-режимом и не затирал тематические/аппаратные правила.
  */
-export const PRE_CORE_BUNDLES = new Set(["shx", "chargen", "veil", "vehicle", "bestiary", "battle-hq", "ship-hud", "vehicle-hud"]);
+export const PRE_CORE_BUNDLES = new Set([
+  "shx", "chargen", "veil", "vehicle", "bestiary", "battle-hq", "ship-hud", "vehicle-hud",
+  "action-wheel", "elite-dialogs",
+  "actor-nav", "actor-tech", "actor-psy", "actor-faith", "actor-possession", "actor-haemonculus"
+]);
+
+/** Соответствие редких вкладок листа персонажа ленивым CSS-бандлам. */
+export const ACTOR_TAB_CSS_BUNDLE = Object.freeze({
+  nav: "actor-nav",
+  tech: "actor-tech",
+  psy: "actor-psy",
+  faith: "actor-faith",
+  possession: "actor-possession",
+  haemonculus: "actor-haemonculus",
+  relations: "relations"
+});
 
 const CORE_CSS_RE = /@import\s+(?:url\(\s*)?["']?[^"')\s]*styles\/warhammer-dbc\.css[^"')\s]*["']?\s*\)?\s*(?:layer\(\s*([^)]+)\s*\))?/i;
 
@@ -144,6 +159,12 @@ export function ensureStyle(bundleName) {
       settled = true;
       clearTimeout(timer);
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      if (!ok) {
+        const failedNode = _nodes.get(key);
+        failedNode?.remove?.();
+        _nodes.delete(key);
+        _loaded.delete(key);
+      }
       resolve(ok);
     };
     const timer = setTimeout(() => done(false), 2500);
@@ -156,10 +177,7 @@ export function ensureStyle(bundleName) {
       const safeLayer = String(layer).replace(/[^a-zA-Z0-9_.-]/g, "") || "system";
       el.textContent = `@import url("${safeHref}") layer(${safeLayer});`;
       el.addEventListener("load", () => done(true), { once: true });
-      el.addEventListener("error", () => {
-        _loaded.delete(key);
-        done(false);
-      }, { once: true });
+      el.addEventListener("error", () => done(false), { once: true });
       const checkImportReady = () => {
         if (settled) return;
         try {
@@ -180,10 +198,7 @@ export function ensureStyle(bundleName) {
     link.href = href;
     link.dataset.whLazyCss = key;
     link.addEventListener("load", () => done(true), { once: true });
-    link.addEventListener("error", () => {
-      _loaded.delete(key);
-      done(false);
-    }, { once: true });
+    link.addEventListener("error", () => done(false), { once: true });
     const checkLinkReady = () => {
       if (!settled && link.sheet) done(true);
     };
@@ -215,4 +230,10 @@ export function setStyleEnabled(bundleName, enabled) {
 export function ensureStyles(bundleNames = []) {
   if (!Array.isArray(bundleNames) || !bundleNames.length) return Promise.resolve([]);
   return Promise.all(bundleNames.map(ensureStyle));
+}
+
+/** Ленивая подгрузка CSS для редкой вкладки листа персонажа (мгновенный no-op для базовых вкладок). */
+export function ensureActorTabStyle(tab) {
+  const bundle = ACTOR_TAB_CSS_BUNDLE[tab];
+  return bundle ? ensureStyle(bundle) : Promise.resolve(false);
 }

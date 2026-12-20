@@ -505,6 +505,9 @@ export async function applyTradeOpAsGM(req, requester) {
       if (!isReqGM) {
         payload.gmHidden = existing ? existing.gmHidden : false;
         payload.allowPlayerEdit = existing ? existing.allowPlayerEdit : true;
+        payload.offerBonusOc = existing ? existing.offerBonusOc : 0;
+        payload.wantBonusOc = existing ? existing.wantBonusOc : 0;
+        payload.bonusNote = existing ? existing.bonusNote : "";
       }
       const clean = sanitizeTradeDeal(payload, { existing, fallbackOwnerId: requester.id });
       if (!clean) return false;
@@ -527,6 +530,9 @@ export async function applyTradeOpAsGM(req, requester) {
       if (!isReqGM) {
         delete patch.gmHidden;
         delete patch.allowPlayerEdit;
+        delete patch.offerBonusOc;
+        delete patch.wantBonusOc;
+        delete patch.bonusNote;
       }
       const next = applyTradeDealPatch(existing, patch);
       if (!next) return false;
@@ -650,6 +656,33 @@ export async function applyTradeOpAsGM(req, requester) {
       const curTo = Math.max(0, Math.floor(Number(toActor.system?.wallet?.[curKey]) || 0));
       await fromActor.update({ [`system.wallet.${curKey}`]: curFrom - amount });
       await toActor.update({ [`system.wallet.${curKey}`]: curTo + amount });
+      if (req.postChat) {
+        try {
+          const [
+            { resolveCurrency, formatCurrencyChatHtml },
+            { getActiveTradeCurrencies },
+            { esc },
+            { chatMode, applyChatMode }
+          ] = await Promise.all([
+            import("../../constants/trade-currencies.mjs"),
+            import("../trade-currency-editor.mjs"),
+            import("../../helpers/html.mjs"),
+            import("../../helpers/utils.mjs")
+          ]);
+          const cur = resolveCurrency(curKey, getActiveTradeCurrencies());
+          const note = _safeStr(String(req.note || "").trim(), 200, "");
+          await globalThis.ChatMessage?.create?.(applyChatMode({
+            speaker: globalThis.ChatMessage.getSpeaker({ actor: fromActor }),
+            content: `<div class="wh-roll-result">
+              <div class="roll-header">⇄ Передача валюты</div>
+              <div class="roll-threshold"><b>${esc(fromActor.name)}</b> → <b>${esc(toActor.name)}</b>: ${formatCurrencyChatHtml(cur, amount)}</div>
+              ${note ? `<div class="roll-threshold" style="font-size:.86em;">${esc(note)}</div>` : ""}
+            </div>`
+          }, chatMode()));
+        } catch (err) {
+          console.warn("warhammer-dbc | transferWallet chat:", err);
+        }
+      }
       notifyTradeRefresh();
       return true;
     }
@@ -662,20 +695,18 @@ export async function applyTradeOpAsGM(req, requester) {
       if (idx < 0) return false;
       const existing = list[idx];
       if (!canEditTradeDeal(existing, requester)) return false;
+      if (!(existing.offerLots?.length) && !(existing.wantLots?.length) && !existing.offerBonusOc && !existing.wantBonusOc) {
+        return false;
+      }
       const ship = existing.shipId ? (g.actors?.get?.(existing.shipId) || null) : null;
       const pc = existing.negotiatorId ? (g.actors?.get?.(existing.negotiatorId) || null) : null;
       const recip = (existing.recipientId ? g.actors?.get?.(existing.recipientId) : null) || pc;
-      if (!isReqGM) {
-        const ownsOne = Boolean((pc && hasOwnerPerm(pc, requester)) || (recip && hasOwnerPerm(recip, requester)) || (ship && hasOwnerPerm(ship, requester)));
-        const shipOk = !ship || hasOwnerPerm(ship, requester) || ship.system?.shipRelation === "player";
-        if (!ownsOne || !shipOk) return false;
-      }
       const [
-        { resolveMarket, computeBarterDeal },
+        { computeBarterDeal },
         { getActiveTradeMarkets },
         { getActiveTradeCurrencies },
         { preferredMarketCurrency, ocToCurrencyUnits },
-        { executeDealCommit }
+        { assessDealCommitAccess, executeDealCommit }
       ] = await Promise.all([
         import("../../constants/trade-barter.mjs"),
         import("../trade-market-editor.mjs"),
@@ -685,9 +716,8 @@ export async function applyTradeOpAsGM(req, requester) {
       ]);
       const activeMarkets = getActiveTradeMarkets();
       const activeCurrencies = getActiveTradeCurrencies();
-      const market = resolveMarket(existing.marketKey, activeMarkets);
       const computedDeal = computeBarterDeal({
-        market,
+        marketKey: existing.marketKey,
         markets: activeMarkets,
         currencies: activeCurrencies,
         offerLots: existing.offerLots || [],
@@ -696,6 +726,7 @@ export async function applyTradeOpAsGM(req, requester) {
         offerBonusOc: existing.offerBonusOc || 0,
         wantBonusOc: existing.wantBonusOc || 0
       });
+      if (!isReqGM && computedDeal.balance < 0) return false;
       const takeChange = Boolean(req.takeChange && computedDeal.surplus > 0);
       const changeCur = takeChange
         ? preferredMarketCurrency(computedDeal.market, activeCurrencies, { preferTier: computedDeal.surplus >= 60 ? "bullion" : "retail" })
@@ -704,6 +735,15 @@ export async function applyTradeOpAsGM(req, requester) {
         ? ocToCurrencyUnits(changeCur, computedDeal.surplus, computedDeal.market, { roundMode: "floor", currencies: activeCurrencies })
         : 0;
       const changeTargetIsShip = Boolean(changeCur?.tier === "bullion" && ship && (!recip || computedDeal.surplus >= 100));
+      if (!isReqGM) {
+        const reqAccess = assessDealCommitAccess({
+          dealRecord: existing, ship, pc, recip, user: requester, takeChange, changeTargetIsShip
+        });
+        const pcAllowed = !reqAccess.needsPc || Boolean(pc && hasOwnerPerm(pc, requester));
+        const recipAllowed = !reqAccess.needsRecip || Boolean(recip && hasOwnerPerm(recip, requester));
+        const shipAllowed = !reqAccess.needsShip || Boolean(ship && (hasOwnerPerm(ship, requester) || ship.system?.shipRelation === "player"));
+        if (!reqAccess.hasAnyPartyPerm || !pcAllowed || !recipAllowed || !shipAllowed) return false;
+      }
       const res = await executeDealCommit({
         dealRecord: existing,
         computedDeal,
@@ -849,8 +889,8 @@ export async function broadcastTradeView({ tab = "deal", dealId = "", contractId
   return _dispatchTradeOp({ op: "broadcast", tab, dealId, contractId });
 }
 
-export async function transferActorWallet({ fromActorId, toActorId, currencyKey, amount } = {}) {
-  return _dispatchTradeOp({ op: "transferWallet", fromActorId, toActorId, currencyKey, amount });
+export async function transferActorWallet({ fromActorId, toActorId, currencyKey, amount, note = "", postChat = false } = {}) {
+  return _dispatchTradeOp({ op: "transferWallet", fromActorId, toActorId, currencyKey, amount, note, postChat: Boolean(postChat) });
 }
 
 export async function commitTradeDealViaGM({ dealId, takeChange = false } = {}) {

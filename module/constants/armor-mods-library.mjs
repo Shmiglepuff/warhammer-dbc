@@ -7,7 +7,6 @@
 
 import { AEL_AMODS_EXT } from "./aeldari-gear-ext.mjs";
 import { MECHANICUM_ARMOR_MODS } from "./mechanicum-arsenal.mjs";
-import { applyCatalogOverlay } from "./catalog/apply-catalog.mjs";
 
 const IMG = "icons/svg/upgrade.svg";
 
@@ -17,7 +16,7 @@ function AM(name, o) {
     name, type: "armorMod", img: IMG, folder: o.folder,
     system: {
       description: o.desc || "", notes: "",
-      ...(o.book ? { book: o.book } : {}),
+      book: o.book ?? "core",
       category: "armor", modGroup: o.group || "general",
       requirement: o.req ? `${o.req}. Установка: Tech-Use+0 или Trade (Armourer)+20 (если не с бронёй).`
                          : "Установка: Tech-Use+0 или Trade (Armourer)+20 (если не с бронёй).",
@@ -202,4 +201,4 @@ for (const x of AEL_AMODS_EXT) {
 
 _ARMOR_MODS_LIBRARY.push(...MECHANICUM_ARMOR_MODS);
 
-export const ARMOR_MODS_LIBRARY = applyCatalogOverlay(_ARMOR_MODS_LIBRARY, { pack: "armor-mods", extra: [] });
+export const ARMOR_MODS_LIBRARY = _ARMOR_MODS_LIBRARY;

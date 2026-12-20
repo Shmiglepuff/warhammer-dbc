@@ -245,6 +245,17 @@ export function openRetinueMemberDialog(member, allMembers, modeDef, onSave) {
         icon: '<i class="fa-solid fa-check"></i>',
         label: "Сохранить",
         callback: html => {
+          const root = html?.[0] || html;
+          const fieldEl = (name) => root?.querySelector?.(`[name="${name}"]`) || null;
+          const numField = (name, prev, fallback) => {
+            const el = fieldEl(name);
+            if (!el) return prev ?? fallback;
+            const raw = String(el.value ?? "").trim();
+            if (raw === "") return prev ?? fallback;
+            const n = Number(raw);
+            return Number.isFinite(n) ? n : (prev ?? fallback);
+          };
+          const coverEl = fieldEl("coverIdentity");
           const aid = formVal(html, "actorId");
           const linked = aid ? globalThis.game?.actors?.get?.(aid) : null;
           onSave({
@@ -257,12 +268,12 @@ export function openRetinueMemberDialog(member, allMembers, modeDef, onSave) {
             parentId: formVal(html, "parentId"),
             status: formVal(html, "status"),
             img: formVal(html, "img"),
-            strength: Number(formVal(html, "strength") || m.strength || 10),
-            maxStrength: Number(formVal(html, "maxStrength") || m.maxStrength || 10),
-            loyalty: Number(formVal(html, "loyalty") || m.loyalty || 75),
-            planetStealth: Number(formVal(html, "planetStealth") || m.planetStealth || 80),
-            sectorStealth: Number(formVal(html, "sectorStealth") || m.sectorStealth || 90),
-            coverIdentity: formVal(html, "coverIdentity") || m.coverIdentity || "",
+            strength: numField("strength", m.strength, 10),
+            maxStrength: numField("maxStrength", m.maxStrength, 10),
+            loyalty: numField("loyalty", m.loyalty, 75),
+            planetStealth: numField("planetStealth", m.planetStealth, 80),
+            sectorStealth: numField("sectorStealth", m.sectorStealth, 90),
+            coverIdentity: coverEl ? String(coverEl.value ?? "") : (m.coverIdentity ?? ""),
             note: formVal(html, "note"),
             gmNote: formVal(html, "gmNote")
           });

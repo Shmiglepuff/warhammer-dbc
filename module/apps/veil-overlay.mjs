@@ -8,7 +8,7 @@
 
 import { veilTotal, WARP_GODS_MAP } from "../constants/veil.mjs";
 import { readVeilForScene } from "../constants/scene-nexus.mjs";
-import { ensureStyle } from "../helpers/lazy-css.mjs";
+import { ensureStyles } from "../helpers/lazy-css.mjs";
 
 const ASSET = (n) => `systems/warhammer-dbc/assets/${n}.png`;
 
@@ -210,7 +210,7 @@ export function refreshVeilOverlay() {
     const v = readVeilForScene(scene);
     const total = veilTotal(v);
     if (total > 0) {
-      Promise.resolve(ensureStyle("veil")).then(() => _overlay.set(total, v?.god || "")).catch(() => {});
+      Promise.resolve(ensureStyles(["veil", "veil-rt"])).then(() => _overlay.set(total, v?.god || "")).catch(() => {});
     } else {
       _overlay.set(total, v?.god || "");
     }

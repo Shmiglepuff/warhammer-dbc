@@ -5,6 +5,7 @@ import { eliteReqRows, eliteTalentNames } from "./elite-become.mjs";
 import { packIndex } from "../../helpers/pack-cache.mjs";
 import { eliteCard, eliteDossier, eliteSearchText, eliteTalents, esc, indexEliteTalents } from "./elite-view.mjs";
 import { actorEliteEntries, actorEliteList, calcEliteXpCost, countEscalatingElites, eliteRaceMatch, formatEliteSummary } from "../../helpers/elites.mjs";
+import { ensureStyle } from "../../helpers/lazy-css.mjs";
 export { eliteRaceMatch };
 
 // Элитные архетипы грузятся лениво — только при открытии пикера.
@@ -37,7 +38,7 @@ export class EliteMixin {
 
   /** Реестр слева и полное досье справа; Становление запускается отдельной кнопкой. */
   async _showElitePicker() {
-    const [{ ELITE_ARCHETYPES }, talentNames] = await Promise.all([lazyElite(), eliteTalentNames()]);
+    const [, { ELITE_ARCHETYPES }, talentNames] = await Promise.all([ensureStyle("elite-dialogs"), lazyElite(), eliteTalentNames()]);
     const ownedList = actorEliteList(this.actor);
     const ownedSet = new Set(ownedList);
     const cur = ownedList[0] || this.actor.system.eliteArchetype || "";

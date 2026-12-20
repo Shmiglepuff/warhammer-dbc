@@ -35,7 +35,7 @@ const fmt = (t) => String(t).replace(/\s(Poor\.Q|Good\.Q|Best\.Q):/g, "\n$1:").t
 export const NECRO_IMPLANTS = (NL.necroImplants || []).map(i => ({
   name: i.name, type: "implant", img: IMG,
   system: {
-    category: "necrodermal", quality: "common", availability: Number(i.r) || 0, installed: SLOT[i.slot] || i.slot,
+    category: "necrodermal", quality: "common", availability: Number(i.r) || 0, installed: SLOT[i.slot] || i.slot, book: "noctis",
     description: `R:${i.r}. Кибернетика Гробничных Миров (Liber Noctis, гл. VI). Только для носителей Симбиоза с Некродермисом; установка — Medicae−30 и Tech-Use+0 на синхронизацию. Уязвима к Haywire.`,
     effect: fmt(i.text), linkedWeapon: "", effects: { ...FX0, charBonuses: [], charValueBonuses: [] }
   }

@@ -210,6 +210,8 @@ export class HackMinigameApp extends WhAppBase {
     this._mistakes = 0;
     this._totalElapsed = 0;
     this._timerId = null;
+    this._stageTimer = null;
+    this._transitioning = false;
     this._mountToken = 0;
     this._heartbeatAt = 0;
     this._renderer = null;
@@ -344,6 +346,11 @@ export class HackMinigameApp extends WhAppBase {
 
   _stopLoop() {
     this._mountToken = (this._mountToken || 0) + 1;
+    if (this._stageTimer) {
+      clearTimeout(this._stageTimer);
+      this._stageTimer = null;
+      this._transitioning = false;
+    }
     if (this._timerId) {
       clearInterval(this._timerId);
       this._timerId = null;
@@ -528,6 +535,7 @@ export class HackMinigameApp extends WhAppBase {
       if (ok && !forceFinal && this._stageIdx + 1 < this._stages.length) {
         this._ended = true;
         this._stopLoop();
+        this._transitioning = true;
         if (this._cfg.timerMode === "shared" && !this._noTimer) {
           this._sharedLeft = Math.max(5, this._timeLeft);
         }
@@ -536,10 +544,13 @@ export class HackMinigameApp extends WhAppBase {
         const nextSt = this._stages[nextIdx];
         const nextMeta = HACK_GAME_MAP[nextSt.gameKey] || HACK_GAME_MAP.matrix;
         this._toastFn?.(`ЭТАП ${this._stageIdx + 1} ПРОЙДЕН → ${nextSt.label || nextMeta.label}`);
-        this._buildStage(nextIdx, { resetShared: false });
-        this._reportChallengeStatus("progress", { mode: "minigame" });
-        setTimeout(() => {
-          if (this.rendered) this.render(false);
+        this._stageTimer = setTimeout(() => {
+          this._stageTimer = null;
+          this._transitioning = false;
+          if (!this.rendered) return;
+          this._buildStage(nextIdx, { resetShared: false });
+          this._reportChallengeStatus("progress", { mode: "minigame", stageTransition: true });
+          this.render(false);
         }, 650);
         return;
       }
@@ -696,7 +707,7 @@ export class HackMinigameApp extends WhAppBase {
         dos: 0,
         summary: "Сеанс взлома прерван оператором."
       };
-      if (!this._ended) this._reportChallengeStatus("cancelled", payload);
+      if (!this._ended || this._transitioning) this._reportChallengeStatus("cancelled", payload);
       this._resolveAndClose(payload);
     });
 
@@ -807,6 +818,7 @@ export class HackMinigameApp extends WhAppBase {
   }
 
   async close(options) {
+    const wasTransitioning = Boolean(this._transitioning);
     this._stopLoop();
     if (this._cfg.challengeId && _activeChallengeApps.get(this._cfg.challengeId) === this) {
       _activeChallengeApps.delete(this._cfg.challengeId);
@@ -824,7 +836,7 @@ export class HackMinigameApp extends WhAppBase {
         dos: 0,
         summary: "Окно взлома закрыто."
       };
-      if (!this._ended) this._reportChallengeStatus("cancelled", fallback);
+      if (!this._ended || wasTransitioning) this._reportChallengeStatus("cancelled", fallback);
       this._onResolve?.(fallback);
     }
     return super.close(options);

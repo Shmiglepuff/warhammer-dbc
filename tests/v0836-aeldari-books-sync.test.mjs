@@ -88,6 +88,48 @@ test("v0.8.36 Чарген, Сслиты, Кабалы, Истиннорождё
   const lastHatred = computeAeldariOriginBundle({ raceKey: "drukhari", drukhariFaction: "kab_posledney_nenavisti" });
   assert.equal(lastHatred.woundsMod, -2);
   assert.equal(lastHatred.resolvedMods.ws, -3);
+
+  // Обновлённые Культы Ведьм («Книга Аэльдари: Ответвления»)
+  const nasil = computeAeldariOriginBundle({ raceKey: "drukhari", drukhariFaction: "wych_nasiliya" });
+  assert.equal(nasil.resolvedMods.ws, 1);
+  assert.equal(nasil.resolvedMods.ag, 1);
+  const otv = computeAeldariOriginBundle({ raceKey: "drukhari", drukhariFaction: "wych_otvergnutogo_klinka" });
+  assert.equal(otv.resolvedMods.ag, 3);
+  const zao = computeAeldariOriginBundle({ raceKey: "drukhari", drukhariFaction: "wych_zaostrennogo_oka" });
+  assert.ok(zao.grantTalents.includes("Enemy (Адептус Механикус)"));
+
+  // Обновлённые Ковены Гемункулов («Книга Аэльдари: Ответвления»)
+  const zkr = computeAeldariOriginBundle({ raceKey: "drukhari", subKey: "wrack", drukhariFaction: "cov_zakruchennoy_spirali" });
+  assert.equal(zkr.resolvedMods.ag, -5);
+  assert.equal(zkr.resolvedMods.per, -5);
+  assert.equal(zkr.resolvedMods.int || 0, 0);
+  const sgl = computeAeldariOriginBundle({ raceKey: "drukhari", subKey: "wrack", drukhariFaction: "cov_sglaz" });
+  assert.equal(sgl.factionObj.label, "Ковен Сглаза");
+  assert.equal(sgl.resolvedMods.int, 6);
+  assert.equal(sgl.resolvedMods.ws, -5);
+  assert.equal(sgl.resolvedMods.t || 0, 0);
+  const prp = computeAeldariOriginBundle({ raceKey: "drukhari", subKey: "wrack", drukhariFaction: "cov_prorokov_ploti" });
+  assert.equal(prp.resolvedMods.int, 3);
+  assert.equal(prp.resolvedMods.fel, 3);
+  assert.doesNotMatch(prp.factionObj.special, /утраивает свой лимит миньонов/i);
+  const izm = computeAeldariOriginBundle({ raceKey: "drukhari", subKey: "wrack", drukhariFaction: "cov_izmenennyh" });
+  assert.equal(izm.resolvedMods.int, 5);
+  assert.equal(izm.resolvedMods.fel, -6);
+  assert.equal(izm.choiceSpecs[0]?.delta, 3);
+  assert.doesNotMatch(izm.factionObj.special, /свойством Toxic/i);
+  const dvn = computeAeldariOriginBundle({ raceKey: "drukhari", subKey: "wrack", drukhariFaction: "cov_dvenadcati" });
+  assert.match(dvn.factionObj.special, /повышает свое качество на \+1, но не выше Best\.Q/);
+  assert.match(dvn.factionObj.special, /Используя Arts\.Q оружие/);
+  const det = computeAeldariOriginBundle({ raceKey: "drukhari", subKey: "wrack", drukhariFaction: "cov_detey_kosti" });
+  assert.match(det.factionObj.special, /Преимущество на все тесты создания Гротесков и бонус \+30/);
+  const tel = computeAeldariOriginBundle({ raceKey: "drukhari", subKey: "wrack", drukhariFaction: "cov_telesnogo_nozha" });
+  assert.ok(tel.grantSkills.includes("Forbidden Lore (Psykers)+20"));
+  assert.ok(tel.grantSkills.includes("Forbidden Lore (Daemons)+20"));
+  assert.match(tel.factionObj.special, /ранга Герольд, пока его Inf ниже 75/);
+  const tkr = computeAeldariOriginBundle({ raceKey: "drukhari", subKey: "wrack", drukhariFaction: "cov_temnogo_kredo" });
+  assert.match(tkr.factionObj.special, /потратить 5 Очков Боли/);
+  assert.match(tkr.factionObj.special, /X Dmg в Голову/);
+  assert.match(tkr.factionObj.special, /дает 6 Очков Боли/);
 });
 
 test("v0.8.36 Арсенал, щиты, крафт, биолаборатория, импланты, элитки и бестиарий", () => {

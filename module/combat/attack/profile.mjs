@@ -136,7 +136,7 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
   }
 
   const propSource = (profile && Array.isArray(profile.weaponProps) && profile.weaponProps.length)
-    ? { system: { weaponProps: profile.weaponProps } }
+    ? { type: item.type, name: item.name, flags: item.flags, system: { ...(item.system || {}), weaponProps: profile.weaponProps } }
     : item;
   const mergedEntries = mergeWeaponPropEntries(propSource, modFx, isMelee ? null : loadedAmmo);
 

@@ -26,10 +26,7 @@ export const BOOK_ROOT_STRIP_BY_NAME = new Map([
   [BOOKS.houserules,          /^Хоумрулы$/i]
 ]);
 
-export const CATALOG_WATCH_FILES = [
-  "constants/catalog/item-patches.mjs",
-  "constants/catalog/new-items.mjs"
-];
+export const CATALOG_WATCH_FILES = [];
 
 export const WEAPON_SYNC_KEYS = [
   "weaponClass", "weaponType", "category", "range", "reach", "rof_single", "rof_semi", "rof_full",

@@ -155,7 +155,11 @@ test("Карта сектора: ручное перетаскивание, из
   const entSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/overlay2d/layers-entities.mjs"), "utf8");
   const edSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/overlay2d/editor-layer.mjs"), "utf8");
   const hitSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/overlay2d/hit-test.mjs"), "utf8");
-  const ptrSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/editor-canvas-pointer.mjs"), "utf8");
+  const ptrSrc = [
+    "module/apps/sector/editor-canvas-pointer.mjs",
+    "module/apps/sector/editor-wire/pointer-holo-drag.mjs",
+    "module/apps/sector/editor-wire/pointer-svg-drag.mjs"
+  ].map(rel => fs.readFileSync(path.join(ROOT, rel), "utf8")).join("\n");
   const svgSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/map-svg.mjs"), "utf8");
   const insSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/inspector.mjs"), "utf8");
 
@@ -212,7 +216,11 @@ test("Защита подписей субсекторов/зон/пометок
   assert.equal(canDragAtlasLabel(atlasMock, { kind: "zone", id: "zLocked" }, "zone", "zLocked"), false);
   assert.equal(canDragAtlasLabel(atlasMock, { kind: "label", id: "lblLocked" }, "label", "lblLocked"), false);
 
-  const ptrSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/editor-canvas-pointer.mjs"), "utf8");
+  const ptrSrc = [
+    "module/apps/sector/editor-canvas-pointer.mjs",
+    "module/apps/sector/editor-wire/pointer-holo-drag.mjs",
+    "module/apps/sector/editor-wire/pointer-svg-drag.mjs"
+  ].map(rel => fs.readFileSync(path.join(ROOT, rel), "utf8")).join("\n");
   const holoSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/map-hololith.mjs"), "utf8");
   const entSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/overlay2d/layers-entities.mjs"), "utf8");
   const svgSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/map-svg.mjs"), "utf8");

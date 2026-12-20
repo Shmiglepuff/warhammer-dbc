@@ -25,7 +25,6 @@ export async function unlockSeedPack(pack) {
   if (!pack) return;
   if (pack.locked) _lockedPacksToRestore.add(pack.collection);
   if (pack.locked) await pack.configure({ locked: false });
-  if (pack.locked) await pack.configure({ locked: false });
 }
 
 /** Выполнить fn с временной разблокировкой пака и возвратом исходной блокировки. */
@@ -60,7 +59,9 @@ async function _restoreTrackedLocks() {
 /** files — имена в module/constants/, по ним считается подпись сидера. */
 export function registerSeeder(id, files, run) { SEEDERS.push({ id, files, run }); }
 
-const fileUrl = f => foundry.utils.getRoute(`systems/${NS}/module/${f.includes("/") ? f : `constants/${f}`}`);
+const fileUrl = f => foundry.utils.getRoute(
+  f.startsWith("data/") ? `systems/${NS}/${f}` : `systems/${NS}/module/${f.includes("/") ? f : `constants/${f}`}`
+);
 async function etag(f, cache) {
   if (cache?.has(f)) return cache.get(f);
   const p = fetch(fileUrl(f), { method: "HEAD", cache: "no-store" })

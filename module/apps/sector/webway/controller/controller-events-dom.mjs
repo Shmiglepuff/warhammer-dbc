@@ -1,0 +1,351 @@
+// module/apps/sector/webway/controller/controller-events-dom.mjs
+// Клавиатурные горячие клавиши, сброс фокуса полей Досье и делегирование DOM-событий `.sx-webway`.
+
+import { D, CB } from "../../state-storage.mjs";
+import { renderOverviewListsHtml } from "../webway-inspector.mjs";
+import {
+  DEG, ST, CTRL_HOOKS, currentWebway, editableWebway, getProjectedView
+} from "./controller-state.mjs";
+import { syncStageCtlButtons, openPocket3D } from "./controller-hud.mjs";
+import {
+  enterDiorama, exitDiorama,
+  handleDioramaFieldChange, handleDioramaEnvChange, handleDioramaLinkFieldChange
+} from "./controller-diorama.mjs";
+import { drawFrame, renderChromeAndCanvas } from "./controller-render.mjs";
+import { handleInspectorFieldChange } from "./controller-actions-view.mjs";
+
+const WW_TOOL_HOTKEYS = Object.freeze({
+  v: "select",    м: "select",
+  n: "node",      т: "node",
+  c: "corridor",  с: "corridor",
+  z: "zone",      я: "zone",
+  s: "stability", ы: "stability",
+  f: "fog",       а: "fog",
+  x: "erase",     ч: "erase"
+});
+
+const DIO_TOOL_HOTKEYS = Object.freeze({
+  v: "select", м: "select",
+  n: "place",  т: "place",
+  b: "stamp",  и: "stamp",
+  c: "link",   с: "link",
+  x: "erase",  ч: "erase"
+});
+
+/** Сбросить фокус с активного поля инспектора перед сменой выделения, чтобы введённый текст не пропал! */
+export async function flushFocusedInspectorField(host) {
+  const ae = document.activeElement;
+  if (!ae || !host.contains(ae) || !game.user?.isGM) return;
+  if (ae.type === "range" || ae.type === "checkbox") return;
+  if (ST.level === 2) {
+    if (ae.dataset?.diofield && ST.dioramaSelId) {
+      ae.dataset.wwFlushed = "1";
+      ae.blur?.();
+      await handleDioramaFieldChange(ae.dataset.diofield, ae);
+    } else if (ae.dataset?.dioenv) {
+      ae.dataset.wwFlushed = "1";
+      ae.blur?.();
+      await handleDioramaEnvChange(ae.dataset.dioenv, ae);
+    } else if (ae.dataset?.diolinkId && ae.dataset?.diolinkField) {
+      ae.dataset.wwFlushed = "1";
+      ae.blur?.();
+      await handleDioramaLinkFieldChange(ae.dataset.diolinkId, ae.dataset.diolinkField, ae);
+    }
+    return;
+  }
+  if (!ae.dataset?.wwfield || !ST.sel) return;
+  ae.dataset.wwFlushed = "1";
+  ae.blur?.();
+  await handleInspectorFieldChange(ae.dataset.wwfield, ae);
+}
+
+export function wireWebwayKeyboard() {
+  if (ST.keyWired || typeof window === "undefined") return;
+  ST.keyWired = true;
+  window.addEventListener("keydown", async ev => {
+    if (!D.open || D.tab !== "webway" || !ST.host) return;
+    const tag = ev.target?.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || ev.target?.isContentEditable) return;
+    const isGM = Boolean(game.user?.isGM);
+    const canEdit = isGM && !ST.asPlayer;
+
+    if (ev.key === "Escape") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (ST.level === 2) {
+        if (ST.dioramaLinkFrom || ST.drag || (canEdit && ST.dioramaTool !== "select")) {
+          ST.dioramaLinkFrom = "";
+          ST.dioramaGhost = null;
+          ST.drag = null;
+          if (canEdit && ST.dioramaTool !== "select") ST.dioramaTool = "select";
+          renderChromeAndCanvas(ST.host, ST.ctx);
+          return;
+        }
+        if (ST.dioramaSelId) {
+          ST.dioramaSelId = "";
+          renderChromeAndCanvas(ST.host, ST.ctx);
+          return;
+        }
+        await exitDiorama(ST.host);
+        return;
+      }
+      if (ST.corridorFrom || ST.draftZone || ST.drag || ST.pathMode || (canEdit && ST.tool !== "select")) {
+        ST.corridorFrom = null;
+        ST.draftZone = null;
+        ST.drag = null;
+        ST.ghost3d = null;
+        if (ST.pathMode) {
+          ST.pathMode = false;
+          ST.pathFrom = null;
+          ST.pathTo = null;
+          ST.pathResult = null;
+        } else if (canEdit && ST.tool !== "select") {
+          ST.tool = "select";
+        }
+        renderChromeAndCanvas(ST.host, ST.ctx);
+        return;
+      }
+      if (ST.sel) {
+        ST.sel = null;
+        renderChromeAndCanvas(ST.host, ST.ctx);
+        return;
+      }
+      CB.toggle(false);
+      return;
+    }
+
+    // Горячая клавиша L / Д — быстро скрыть или показать подписи на Уровне 1 и Уровне 2 (для всех!)
+    if (!ev.altKey && !ev.ctrlKey && !ev.metaKey) {
+      const lk = ev.key.toLowerCase();
+      if (lk === "l" || lk === "д") {
+        ev.preventDefault();
+        if (ST.level === 2) {
+          ST.dioramaShowLabels = !ST.dioramaShowLabels;
+          renderChromeAndCanvas(ST.host, ST.ctx);
+        } else {
+          ST.layers.labels = !ST.layers.labels;
+          syncStageCtlButtons(ST.host);
+          ST.dirtyFrame = true;
+          drawFrame();
+        }
+        return;
+      }
+    }
+
+    if ((ev.ctrlKey || ev.metaKey) && canEdit) {
+      const k = ev.key.toLowerCase();
+      if ((k === "z" || k === "я") && !ev.shiftKey && ST.undo.length) {
+        ev.preventDefault();
+        await CTRL_HOOKS.handleWebwayAction?.("undo", null, ST.host);
+      } else if (((k === "y" || k === "н") || ((k === "z" || k === "я") && ev.shiftKey)) && ST.redo.length) {
+        ev.preventDefault();
+        await CTRL_HOOKS.handleWebwayAction?.("redo", null, ST.host);
+      }
+      return;
+    }
+
+    if (ST.level === 2) {
+      if (!canEdit || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+      if ((ev.key === "Delete" || ev.key === "Backspace") && ST.dioramaSelId) {
+        ev.preventDefault();
+        await CTRL_HOOKS.handleWebwayAction?.("diorama-del-node", { dataset: { id: ST.dioramaSelId } }, ST.host);
+        return;
+      }
+      const dm = DIO_TOOL_HOTKEYS[ev.key.toLowerCase()];
+      if (dm) {
+        ev.preventDefault();
+        ST.dioramaTool = dm;
+        ST.dioramaLinkFrom = "";
+        ST.dioramaGhost = null;
+        if (dm !== "select") ST.dioramaEditMode = true;
+        renderChromeAndCanvas(ST.host, ST.ctx);
+      }
+      return;
+    }
+
+    if (!canEdit || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+
+    if ((ev.key === "Delete" || ev.key === "Backspace") && ST.sel) {
+      ev.preventDefault();
+      await CTRL_HOOKS.handleWebwayAction?.("delete-selected", null, ST.host);
+      return;
+    }
+
+    const mapped = WW_TOOL_HOTKEYS[ev.key.toLowerCase()];
+    if (mapped) {
+      ev.preventDefault();
+      ST.tool = mapped;
+      ST.corridorFrom = null;
+      ST.pathMode = false;
+      if (mapped !== "select") ST.editMode = true;
+      renderChromeAndCanvas(ST.host, ST.ctx);
+    }
+  });
+}
+
+export function wireWebwayDomEvents(host) {
+  // Двойной клик по узлу в списке Досье тоже сразу переносит в его подробную 3D-диораму
+  host.addEventListener("dblclick", async ev => {
+    if (ST.level === 2 || ST.transitioning) return;
+    const itemEl = ev.target.closest('[data-wwact="select-item"][data-kind="node"]');
+    if (!itemEl?.dataset?.id) return;
+    ev.preventDefault();
+    const isGM = Boolean(game.user?.isGM);
+    const W = currentWebway();
+    const view = getProjectedView(W, isGM, ST.asPlayer);
+    const node = view.nodes.find(n => n.id === itemEl.dataset.id);
+    if (!node || node._maskedDeadEnd) return;
+    if (node.kind === "pocket" && node.pocketSystemId) {
+      await openPocket3D(node);
+    } else {
+      await enterDiorama(node, host);
+    }
+  });
+
+  // Клики по кнопкам и инструментам внутри `.sx-webway`
+  host.addEventListener("click", async ev => {
+    const layerEl = ev.target.closest("[data-wwlayer]");
+    if (layerEl) {
+      ev.preventDefault();
+      const k = layerEl.dataset.wwlayer;
+      if (k && Object.prototype.hasOwnProperty.call(ST.layers, k)) {
+        ST.layers[k] = !ST.layers[k];
+        layerEl.classList.toggle("is-off", !ST.layers[k]);
+        ST.dirtyFrame = true;
+        drawFrame();
+      }
+      return;
+    }
+
+    const dioToolEl = ev.target.closest("[data-diotool]");
+    if (dioToolEl) {
+      ev.preventDefault();
+      ST.dioramaTool = dioToolEl.dataset.diotool || "select";
+      ST.dioramaLinkFrom = "";
+      ST.dioramaGhost = null;
+      if (ST.dioramaTool !== "select") ST.dioramaEditMode = true;
+      renderChromeAndCanvas(host, ST.ctx);
+      return;
+    }
+
+    const toolEl = ev.target.closest("[data-wwtool]");
+    if (toolEl) {
+      ev.preventDefault();
+      ST.tool = toolEl.dataset.wwtool || "select";
+      ST.corridorFrom = null;
+      ST.pathMode = false;
+      renderChromeAndCanvas(host, ST.ctx);
+      return;
+    }
+
+    const actEl = ev.target.closest("[data-wwact]");
+    if (!actEl) return;
+    const act = actEl.dataset.wwact;
+    if (actEl.tagName === "INPUT" || actEl.tagName === "SELECT") return;
+    ev.preventDefault();
+    await CTRL_HOOKS.handleWebwayAction?.(act, actEl, host);
+  });
+
+  // Живой поиск в Досье без потери фокуса инпута + live range label
+  host.addEventListener("input", ev => {
+    const target = ev.target;
+    if (target.dataset?.wwsearch === "1") {
+      ST.searchQuery = String(target.value || "");
+      const W = currentWebway();
+      const isGM = Boolean(game.user?.isGM);
+      const view = getProjectedView(W, isGM, ST.asPlayer);
+      const resBox = host.querySelector(".ww-overview-results");
+      if (resBox) {
+        resBox.innerHTML = renderOverviewListsHtml({
+          view,
+          showAll: Boolean(isGM && !ST.asPlayer),
+          filterKey: ST.overviewFilter,
+          query: ST.searchQuery
+        });
+      }
+      return;
+    }
+    if (target.dataset?.wwact === "set-corridor-bend") {
+      ST.corridorBend = Math.round(Number(target.value) || 0);
+      const bEl = target.closest(".ww-field")?.querySelector("b");
+      if (bEl) bEl.textContent = `${ST.corridorBend} px`;
+    }
+    if (target.dataset?.wwfield === "z" && ST.sel && game.user?.isGM) {
+      const zv = Math.round(Number(target.value) || 0);
+      const bEl = target.closest(".ww-field")?.querySelector("b");
+      if (bEl) bEl.textContent = `${zv > 0 ? `+${zv}` : zv} ед.`;
+      const prevW = ST.livePreviewW || editableWebway();
+      const list = ST.sel.kind === "node" ? prevW.nodes : (ST.sel.kind === "zone" ? prevW.zones : null);
+      const item = list?.find(x => x.id === ST.sel.id);
+      if (item) {
+        item.z = zv;
+        ST.livePreviewW = prevW;
+        ST.dirtyFrame = true;
+        drawFrame(prevW);
+      }
+    }
+    if (target.dataset?.wwfield === "bend" && ST.sel?.kind === "edge" && game.user?.isGM) {
+      const bv = Math.round(Number(target.value) || 0);
+      const bEl = target.closest(".ww-field")?.querySelector("b");
+      if (bEl) bEl.textContent = `${bv} px`;
+      const prevW = ST.livePreviewW || editableWebway();
+      const edge = prevW.edges.find(x => x.id === ST.sel.id);
+      if (edge) {
+        edge.bend = bv;
+        ST.livePreviewW = prevW;
+        ST.dirtyFrame = true;
+        drawFrame(prevW);
+      }
+    }
+    // Живые 60 FPS ползунки 3D-объекта измерения (X / Y / Z / Масштаб / Поворот)
+    if (ST.level === 2 && target.dataset?.diofield && ST.dioramaSelId && game.user?.isGM) {
+      const df = target.dataset.diofield;
+      if (["x", "y", "z", "scale", "rotationDeg"].includes(df)) {
+        const liveNode = ST.dioramaData?.nodes?.find(x => x.id === ST.dioramaSelId);
+        if (liveNode) {
+          const num = Number(target.value);
+          if (Number.isFinite(num)) {
+            if (df === "rotationDeg") liveNode.rotationY = Math.round((num * DEG) * 100) / 100;
+            else liveNode[df] = num;
+            const outEl = host.querySelector(`[data-dioval="${df}"]`);
+            if (outEl) {
+              outEl.textContent = df === "scale" ? `${num.toFixed(2)}×` : (df === "rotationDeg" ? `${Math.round(num)}°` : `${Math.round(num)}`);
+            }
+            ST.diorama?.syncNodeTransform(liveNode.id);
+            ST.dirtyFrame = true;
+            if (!ST.raf || ST.paused) drawFrame();
+          }
+        }
+      }
+    }
+  });
+
+  host.addEventListener("change", async ev => {
+    const target = ev.target;
+    if (target.dataset?.wwFlushed === "1") {
+      delete target.dataset.wwFlushed;
+      return;
+    }
+    if (target.dataset?.wwact) {
+      await CTRL_HOOKS.handleWebwayAction?.(target.dataset.wwact, target, host);
+      return;
+    }
+    if (ST.level === 2 && game.user?.isGM) {
+      if (target.dataset?.diofield && ST.dioramaSelId) {
+        await handleDioramaFieldChange(target.dataset.diofield, target);
+        return;
+      }
+      if (target.dataset?.dioenv) {
+        await handleDioramaEnvChange(target.dataset.dioenv, target);
+        return;
+      }
+      if (target.dataset?.diolinkId && target.dataset?.diolinkField) {
+        await handleDioramaLinkFieldChange(target.dataset.diolinkId, target.dataset.diolinkField, target);
+        return;
+      }
+    }
+    const field = target.dataset?.wwfield;
+    if (!field || !ST.sel || !game.user?.isGM) return;
+    await handleInspectorFieldChange(field, target);
+  });
+}

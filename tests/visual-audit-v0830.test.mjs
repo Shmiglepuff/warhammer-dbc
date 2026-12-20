@@ -34,7 +34,8 @@ test("v0.8.30 P0-2 & P0-3: Foundry v14 FontAwesome button guard & Bestiary Forge
   const appsCss = read("styles/cog/cog-apps-reliquary.css");
   assert.match(appsCss, /:not\(\.icon\):not\(\[class\*="fa-"\]\)/,
     "cog-apps-reliquary.css must exclude .icon and [class*='fa-'] from button font-family override");
-  assert.match(appsCss, /\.bf-search\s+input\[type="search"\][\s\S]{0,180}padding-left:\s*30px\s*!important/i,
+  const bestiaryRtCss = read("styles/cog/cog-bestiary-reliquary.css");
+  assert.match(bestiaryRtCss, /\.bf-search\s+input\[type="search"\][\s\S]{0,180}padding-left:\s*30px\s*!important/i,
     "Bestiary Forge search input must reserve 30px left padding for magnifying glass icon");
 
   const catalogJs = read("module/apps/bestiary/view-catalog.mjs");

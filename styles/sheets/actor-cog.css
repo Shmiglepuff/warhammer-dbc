@@ -14,7 +14,6 @@
   background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--th-acc, var(--c-4dffa6)) 3%, transparent) 0 1px, transparent 1px 3px);
 }
 .warhammer-dbc .character-sheet .sheet-body { position: relative; }
-
 /* ── Панели-терминалы (кроме мистических — у них свои классы) ── */
 .warhammer-dbc .character-sheet .stat-panel,
 .warhammer-dbc .character-sheet .gear-section-panel {
@@ -31,7 +30,6 @@
   letter-spacing: 0.11em; text-shadow: 0 0 6px color-mix(in srgb, var(--th-acc, var(--c-4dffa6)) 50%, transparent);
   display: flex; align-items: center; gap: 8px;
 }
-
 /* ── Шапка листа: рамка терминала ── */
 .warhammer-dbc .character-sheet .actor-name {
   text-shadow: 0 0 8px color-mix(in srgb, var(--th-acc, var(--c-4dffa6)) 50%, transparent); letter-spacing: 0.02em;
@@ -41,19 +39,18 @@
 }
 .warhammer-dbc .character-sheet .sheet-tabs .item.active,
 .warhammer-dbc .character-sheet .sheet-tabs .item:hover { text-shadow: 0 0 8px var(--cg); }
-
 /* ═══════════════ ВКЛАДКА СНАРЯЖЕНИЕ ═══════════════ */
 .warhammer-dbc .gear-cog { position: relative; font-family: var(--wf-data, "Consolas","Lucida Console","Courier New",monospace); }
 .warhammer-dbc .gear-cog .panel-title { text-transform: uppercase; }
 .warhammer-dbc .gear-cog .gl-code { margin-left: auto; font-size: 0.72em; letter-spacing: 0.1em; color: var(--cg-dim); opacity: 0.85; }
-
 /* сенсор нагрузки */
 .warhammer-dbc .gear-cog .gear-load { padding: 9px 12px; }
 .warhammer-dbc .gear-cog .gl-readout { display: flex; align-items: baseline; gap: 6px; }
 .warhammer-dbc .gear-cog .gl-cur { font-size: 1.7em; font-weight: 800; color: var(--cg); text-shadow: 0 0 10px color-mix(in srgb, var(--th-acc, var(--c-4dffa6)) 45%, transparent); line-height: 1; }
 .warhammer-dbc .gear-cog .gl-cur.load-heavy { color: var(--cg-fire); text-shadow: 0 0 10px rgba(var(--cr-ffb84d), 0.45); }
 .warhammer-dbc .gear-cog .gl-cur.load-over  { color: var(--cg-red); text-shadow: 0 0 12px rgba(255, 107, 107, 0.5); }
-.warhammer-dbc .gear-cog .gl-sep { color: oklch(from var(--c-5f7a6c) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); } .warhammer-dbc .gear-cog .gl-max { font-size: 1.2em; color: oklch(from var(--c-9fe0c0) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); }
+.warhammer-dbc .gear-cog .gl-sep { color: oklch(from var(--c-5f7a6c) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); }
+.warhammer-dbc .gear-cog .gl-max { font-size: 1.2em; color: oklch(from var(--c-9fe0c0) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); }
 .warhammer-dbc .gear-cog .gl-unit { font-size: 0.78em; letter-spacing: 0.08em; color: oklch(from var(--c-7fbf9c) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); }
 .warhammer-dbc .gear-cog .gl-bar { position: relative; height: 15px; border: 1px solid var(--cg-line); border-radius: 3px; background: rgba(0, 0, 0, 0.45); margin: 7px 0 5px; overflow: hidden; }
 .warhammer-dbc .gear-cog .gl-fill { height: 100%; background: linear-gradient(90deg, var(--cg-dim), var(--cg)); box-shadow: 0 0 12px var(--cg); transition: width 0.35s ease; }
@@ -63,14 +60,12 @@
 .warhammer-dbc .gear-cog .gl-status { font-size: 0.76em; letter-spacing: 0.09em; color: var(--cg); }
 .warhammer-dbc .gear-cog .gl-status.load-over { color: var(--cg-red); animation: cogStatusBlink 1s steps(2) infinite; }
 @keyframes cogStatusBlink { 50% { opacity: 0.4; } }
-
 /* кнопки добавления/разгрузки */
 .warhammer-dbc .gear-cog .gear-add-btn {
   font-family: inherit; color: var(--th-text-hi, var(--c-d8ffe8)); letter-spacing: 0.02em; border-radius: 3px; transition: color 0.13s, background-color 0.13s, border-color 0.13s, box-shadow 0.13s, transform 0.13s, opacity 0.13s;
   background: linear-gradient(180deg, var(--c-0e2a1a), var(--c-08160e)) !important; border: 1px solid var(--cg-line) !important;
 }
 .warhammer-dbc .gear-cog .gear-add-btn:hover { border-color: var(--cg) !important; box-shadow: 0 0 12px -4px var(--cg); color: var(--th-text-hi, var(--c-eafff4)); }
-
 /* таблицы снаряжения — читаемость */
 .warhammer-dbc .gear-cog .gear-table { border-collapse: collapse; width: 100%; font-size: 0.82em; }
 .warhammer-dbc .gear-cog .gear-table thead th {
@@ -89,7 +84,6 @@
 .warhammer-dbc .gear-cog .gear-ap-cell { text-align: center; color: oklch(from var(--c-7fbf9c) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); }
 .warhammer-dbc .gear-cog .gear-ap-active { color: var(--cg); text-shadow: 0 0 7px color-mix(in srgb, var(--th-acc, var(--c-4dffa6)) 45%, transparent); font-weight: 700; }
 .warhammer-dbc .gear-cog .items-empty td { color: oklch(from var(--c-6f9a84) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); font-style: italic; text-align: center; padding: 10px 8px; }
-.warhammer-dbc .gear-cog .weapon-mod-badge { color: var(--cg-fire); }
 .warhammer-dbc .gear-cog input[type="number"], .warhammer-dbc .gear-cog input[type="text"], .warhammer-dbc .gear-cog select {
   background: var(--th-bg0b, var(--c-08160e)); border: 1px solid var(--cg-line); color: var(--th-text-hi, var(--c-d8ffe8)); font-family: inherit;
 }

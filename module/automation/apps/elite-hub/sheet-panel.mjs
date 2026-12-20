@@ -16,7 +16,6 @@ import {
   removeEngineListEntry,
   spendEngineAction
 } from "./actions.mjs";
-import { openEliteEngineHub } from "./view.mjs";
 
 const CHAOS_GOD_LABELS = new Set(["Кхорн", "Нургл", "Тзинч", "Слаанеш", "Неделимый"]);
 const _panelUiState = new Map();
@@ -299,7 +298,9 @@ export function wireCoreEngines(html, actor) {
   deck.querySelectorAll("[data-ce-open-hub]").forEach(btn => {
     btn.addEventListener("click", ev => {
       ev.preventDefault();
-      openEliteEngineHub(actor, { engineKey: engKeyOf(btn) });
+      import("./view.mjs")
+        .then(m => m.openEliteEngineHub(actor, { engineKey: engKeyOf(btn) }))
+        .catch(err => console.error("warhammer-dbc | openEliteEngineHub:", err));
     });
   });
 

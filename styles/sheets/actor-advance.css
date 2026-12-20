@@ -10,7 +10,6 @@
   gap: 8px;
   margin-bottom: 8px;
 }
-
 /* Панели верхнего ряда — ФИКСИРОВАННАЯ высота со своей прокруткой, чтобы
    длинный список талантов не растягивал всю вкладку (шапка панели остаётся
    на месте, скроллится только тело таблицы). */
@@ -21,14 +20,12 @@
   min-height: 340px;
   overflow: hidden;
 }
-
 .warhammer-dbc .advance-top .panel-scroll {
   flex: 1 1 auto;
   min-height: 0;             /* обязательно, иначе flex-элемент не сжимается */
   overflow-y: auto;
   overflow-x: hidden;
 }
-
 /* Шапка таблицы «Название / Цена» липнет к верху при прокрутке. */
 .warhammer-dbc .advance-top .panel-scroll thead th {
   position: sticky;
@@ -36,7 +33,6 @@
   z-index: 2;
   background: var(--wh-panel-head, var(--c-0d2018));
 }
-
 /* Тонкий скроллбар в едином 7-темном стиле Реликвария. */
 .warhammer-dbc .advance-top .panel-scroll::-webkit-scrollbar { width: 6px; }
 .warhammer-dbc .advance-top .panel-scroll::-webkit-scrollbar-track {
@@ -49,13 +45,10 @@
 .warhammer-dbc .advance-top .panel-scroll::-webkit-scrollbar-thumb:hover {
   background: color-mix(in srgb, var(--cs-rim-hi, #f0d48a) 72%, transparent);
 }
-
 /* Панель Опыта не прокручивается — содержимое фиксированной длины. */
 .warhammer-dbc .advance-xp { overflow-y: auto; }
-
 /* ── Опыт ── */
 .warhammer-dbc .xp-table { padding: 2px 8px 6px; }
-
 .warhammer-dbc .xp-row {
   display: flex;
   justify-content: space-between;
@@ -65,9 +58,7 @@
   font-size: 0.8em;
   gap: 4px;
 }
-
 .warhammer-dbc .xp-row label { font-weight: bold; flex: 1; color: var(--wh-text); }
-
 .warhammer-dbc .xp-row input {
   width: 56px;
   text-align: right;
@@ -76,14 +67,12 @@
   font-family: inherit;
   padding: 1px 4px;
 }
-
 .warhammer-dbc .xp-auto {
   font-weight: bold;
   color: var(--wh-red);
   min-width: 56px;
   text-align: right;
 }
-
 .warhammer-dbc .xp-row-result span {
   font-weight: bold;
   color: var(--wh-xp-spent);
@@ -91,7 +80,6 @@
   min-width: 56px;
   text-align: right;
 }
-
 .warhammer-dbc .xp-row-current span {
   font-weight: bold;
   color: var(--wh-xp-current);
@@ -99,7 +87,6 @@
   min-width: 56px;
   text-align: right;
 }
-
 /* ── Нижний ряд ── */
 .warhammer-dbc .advance-bottom {
   display: grid;
@@ -107,16 +94,13 @@
   gap: 8px;
   margin-bottom: 8px;
 }
-
 /* ── Таблица характеристик (редактирование) ── */
 .warhammer-dbc .advance-chars-edit { overflow: hidden; }
-
 .warhammer-dbc .char-table-edit {
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
 }
-
 .warhammer-dbc .char-table-edit th {
   background: var(--wh-panel-mid);
   color: var(--wh-text-light);
@@ -127,14 +111,12 @@
   font-weight: bold;
   white-space: nowrap;
 }
-
 .warhammer-dbc .char-table-edit th.cte-name { width: 8%; text-align: center; padding-left: 3px; }
 .warhammer-dbc .char-table-edit th.cte-imp  { width: 27%; }
 .warhammer-dbc .char-table-edit th.cte-num  { width: 7.25%; }
 .warhammer-dbc .char-table-edit th.cte-cost { width: 21.5%; }
 .warhammer-dbc .char-table-edit .cte-imp-cell select { width: 100%; box-sizing: border-box; font-size: 0.82em; }
 .warhammer-dbc .char-table-edit td { height: 30px; vertical-align: middle; }
-
 .warhammer-dbc .char-table-edit td {
   padding: 3px 2px;
   border: 1px solid var(--wh-border-light);
@@ -142,10 +124,8 @@
   background: var(--wh-parchment2);
   overflow: hidden;
 }
-
 .warhammer-dbc .char-table-edit tr:nth-child(even) td { background: var(--wh-parchment3); }
 .warhammer-dbc .char-table-edit tr:hover td { background: var(--wh-input-bg); }
-
 .warhammer-dbc .char-edit-name {
   text-align: center !important;
   padding-left: 3px !important;
@@ -156,12 +136,9 @@
   text-overflow: ellipsis;
   color: var(--wh-red);
 }
-
 .warhammer-dbc .char-total-edit { font-weight: bold; font-size: 0.93em; }
 .warhammer-dbc .char-bonus-edit { font-weight: bold; font-size: 0.93em; color: var(--wh-red); }
-
 .warhammer-dbc .cte-imp-cell { padding: 2px 2px !important; }
-
 .warhammer-dbc .char-improvement-select {
   width: 100%;
   background: var(--wh-input-bg);
@@ -174,7 +151,6 @@
   -webkit-appearance: auto;
   appearance: auto;
 }
-
 .warhammer-dbc .char-input {
   width: 100%;
   text-align: center;
@@ -186,19 +162,16 @@
   padding: 2px 0;
   box-sizing: border-box;
 }
-
 /* ── Таблица навыков (редактирование) ── */
 .warhammer-dbc .skills-advance-scroll {
   overflow-y: auto;
   max-height: 340px;
 }
-
 .warhammer-dbc .skills-advance-table {
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
 }
-
 .warhammer-dbc .skills-advance-table th {
   background: var(--wh-panel-mid);
   color: var(--wh-text-light);
@@ -212,7 +185,6 @@
   font-weight: bold;
   white-space: nowrap;
 }
-
 /* В «Цену» помещаются бейдж Д/Н/В + поле + кнопка ★ — колонка шире остальных. */
 .warhammer-dbc .skills-advance-table .sa-name  { width: 25%; text-align: left; padding-left: 6px; }
 .warhammer-dbc .skills-advance-table .sa-char  { width: 10%; }
@@ -222,17 +194,14 @@
 /* Селект характеристики у Ремесла — на всю ячейку, без «съезда». */
 .warhammer-dbc .sa-char-cell { padding: 2px 3px !important; }
 .warhammer-dbc .sa-char-cell select { width: 100%; box-sizing: border-box; font-size: 0.8em; padding: 1px 2px; }
-
 .warhammer-dbc .skills-advance-table td {
   padding: 3px 3px;
   border: 1px solid var(--wh-border-light);
   text-align: center;
   background: var(--wh-parchment2);
 }
-
 .warhammer-dbc .skills-advance-table tr:nth-child(even) td { background: var(--wh-parchment3); }
 .warhammer-dbc .skills-advance-table tr:hover td { background: var(--wh-input-bg); }
-
 .warhammer-dbc .sa-name-cell {
   text-align: left !important;
   padding-left: 6px !important;
@@ -248,10 +217,8 @@
 .warhammer-dbc .skills-advance-table td { height: 30px; vertical-align: middle; }
 .warhammer-dbc .skills-advance-table .sa-rank-cell select,
 .warhammer-dbc .skills-advance-table .group-skill-rank-select { width: 100%; box-sizing: border-box; font-size: 0.82em; }
-
 .warhammer-dbc .sa-char-cell { font-size: 0.9em; font-weight: bold; color: var(--wh-panel-mid); }
 .warhammer-dbc .sa-total-cell { font-weight: bold; font-size: 0.93em; }
-
 .warhammer-dbc .skill-cost-input,
 .warhammer-dbc .group-skill-cost-input {
   width: 100%;
@@ -264,7 +231,6 @@
   padding: 2px 0;
   box-sizing: border-box;
 }
-
 .warhammer-dbc .skill-rank-select,
 .warhammer-dbc .group-skill-rank-select {
   width: 100%;
@@ -278,7 +244,6 @@
   -webkit-appearance: auto;
   appearance: auto;
 }
-
 .warhammer-dbc .group-skill-char-select {
   width: 100%;
   min-width: 46px;
@@ -296,7 +261,6 @@
 }
 /* В ячейке с выбором характеристики даём селекту место под стрелку */
 .warhammer-dbc .sa-char-cell { min-width: 50px; }
-
 /* ── Групповые навыки ── */
 .warhammer-dbc .group-skill-header-row td {
   background: var(--wh-panel-mid) !important;
@@ -305,25 +269,20 @@
   font-size: 0.9em;
   padding: 5px 6px;
 }
-
 .warhammer-dbc .group-skill-header-name { text-align: left !important; }
-
 .warhammer-dbc .group-skill-header-name em {
   font-weight: normal;
   color: var(--c-c0b8a0);
   font-style: normal;
   font-size: 0.88em;
 }
-
 .warhammer-dbc .group-skill-header-add { text-align: center !important; }
-
 .warhammer-dbc .group-skill-entry-row td { background: var(--wh-parchment2) !important; }
 .warhammer-dbc .group-skill-entry-row:nth-child(even) td { background: var(--wh-parchment3) !important; }
 .warhammer-dbc .group-skill-entry-row:hover td {
   background: var(--wh-input-bg) !important;
   cursor: context-menu;
 }
-
 .warhammer-dbc .group-entry-name {
   text-align: left !important;
   padding-left: 14px !important;
@@ -336,7 +295,6 @@
   text-overflow: unset !important;
   line-height: 1.4;
 }
-
 .warhammer-dbc .btn-add-small {
   background: var(--wh-panel-dark);
   color: var(--wh-text-light);
@@ -348,9 +306,7 @@
   font-weight: bold;
   line-height: 1.4;
 }
-
 .warhammer-dbc .btn-add-small:hover { background: var(--wh-red); }
-
 /* ── Психосилы в развитии ── */
 .warhammer-dbc .psy-header-small {
   display: flex;
@@ -360,14 +316,12 @@
   flex-wrap: wrap;
   align-items: center;
 }
-
 .warhammer-dbc .psy-header-small label {
   display: flex;
   align-items: center;
   gap: 4px;
   font-weight: bold;
 }
-
 .warhammer-dbc .psy-header-small select,
 .warhammer-dbc .psy-header-small input {
   background: var(--wh-input-bg);
@@ -375,11 +329,9 @@
   font-family: inherit;
   padding: 1px 3px;
 }
-
 /* ── Колонка Цена в характеристиках ── */
 
 .warhammer-dbc .cte-cost-cell { padding: 2px 2px !important; }
-
 .warhammer-dbc .char-cost-input {
   width: 100%;
   text-align: center;
@@ -401,10 +353,6 @@
   color: var(--wh-text-light); flex-shrink: 0; transition: background 0.12s;
 }
 .warhammer-dbc .apt-char-add-btn:hover { background: rgba(255, 255, 255, 0.22); }
-.warhammer-dbc .apt-char-input {
-  width: 100%; background: var(--wh-input-bg); border: 1px solid var(--wh-border);
-  color: var(--wh-text); font-family: inherit; font-size: 0.88em; padding: 1px 4px;
-}
 .warhammer-dbc .apt-char-del-cell { width: 24px; text-align: center; }
 .warhammer-dbc .apt-char-remove {
   width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center;
@@ -412,7 +360,6 @@
   cursor: pointer; font-size: 0.75em; line-height: 1; padding: 0;
 }
 .warhammer-dbc .apt-char-remove:hover { background: var(--c-b02020); }
-
 /* ── Таланты в Развитии (название + цена) ───────────────────── */
 .warhammer-dbc .advtal-add-btn {
   display: inline-flex; align-items: center; justify-content: center;
@@ -434,7 +381,6 @@
   cursor: pointer; font-size: 0.75em; line-height: 1; padding: 0;
 }
 .warhammer-dbc .advtal-remove:hover { background: var(--c-b02020); }
-
 /* ── Пути Аэльдари ──────────────────────────────────────────── */
 .warhammer-dbc .path-add-btn {
   display: inline-flex; align-items: center; justify-content: center;
@@ -448,15 +394,12 @@
   width: 100%; background: var(--wh-input-bg); border: 1px solid var(--wh-border);
   color: var(--wh-text); font-family: inherit; font-size: 0.88em; padding: 1px 4px;
 }
-.warhammer-dbc .path-level-cell { width: 64px; }
-.warhammer-dbc .path-level { text-align: center; }
 .warhammer-dbc .path-remove {
   width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center;
   background: var(--wh-red); color: #ffffff; border: none; border-radius: 50%;
   cursor: pointer; font-size: 0.75em; line-height: 1; padding: 0;
 }
 .warhammer-dbc .path-remove:hover { background: var(--c-b02020); }
-
 /* ── Карточки Путей Аэльдари (вкладка «Способности») ────────────────── */
 .warhammer-dbc .paths-collapse.collapsed { display: none; }
 .warhammer-dbc .aeldari-paths-panel .panel-title { padding-right: 6px; }
@@ -470,36 +413,10 @@
   color: var(--wh-text-light); line-height: 1.4;
 }
 .warhammer-dbc .paths-toggle-btn:hover { background: rgba(255, 255, 255, 0.22); }
-.warhammer-dbc .aeldari-paths-panel .paths-list {
-  padding: 6px 8px; display: flex; flex-direction: column; gap: 8px;
-}
 .warhammer-dbc .path-card {
   border: 1px solid var(--wh-border-light); border-radius: 3px;
   background: var(--wh-parchment2); padding: 6px 8px;
 }
-.warhammer-dbc .path-card-header { display: flex; align-items: center; gap: 6px; }
-.warhammer-dbc .path-card-header .path-sel { flex: 1 1 auto; }
-.warhammer-dbc .path-card-header .path-grade {
-  flex: 0 0 132px; width: 132px; background: var(--wh-input-bg);
-  border: 1px solid var(--wh-border); color: var(--wh-text);
-  font-family: inherit; font-size: 0.88em; padding: 1px 4px;
-}
-.warhammer-dbc .path-auto {
-  margin-top: 5px; font-size: 0.82em; font-weight: 700; color: var(--wh-xp-current);
-}
-.warhammer-dbc .path-desc {
-  margin-top: 5px; font-size: 0.88em; line-height: 1.45;
-  white-space: pre-line; color: var(--wh-text);
-}
-.warhammer-dbc .path-desc-empty { color: var(--wh-text-mid); }
-.warhammer-dbc .path-grade-block { margin-top: 6px; }
-.warhammer-dbc .path-grade-block .path-desc { margin-top: 2px; }
-.warhammer-dbc .path-grade-name {
-  font-size: 0.8em; font-weight: 700; letter-spacing: 0.04em;
-  text-transform: uppercase; color: var(--wh-link);
-  border-bottom: 1px solid var(--wh-border-light); padding-bottom: 1px;
-}
-
 /* Категория цены по склонностям (стр. 24): Д/Н/В.
    Ячейка остаётся table-cell (тянется на высоту строки), содержимое — по центру. */
 .warhammer-dbc .cte-cost-cell,
@@ -518,7 +435,6 @@
   display: inline-block; vertical-align: middle; width: 42px; min-width: 38px; max-width: 46px; box-sizing: border-box;
   font-size: 0.92em; text-align: center; padding: 2px 2px;
 }
-
 /* ── Стремления (стр. 22) ── */
 .warhammer-dbc .aspir-hint { opacity: .5; font-size: .78em; font-weight: 400; margin-left: 6px; }
 .warhammer-dbc .aspir-add-btn {
@@ -536,7 +452,6 @@
 .warhammer-dbc .aspir-mods-cell { font-size: .82em; color: var(--wh-xp-current); font-weight: 600; }
 .warhammer-dbc .aspir-del-cell { width: 26px; text-align: center; }
 .warhammer-dbc .aspir-remove { cursor: pointer; background: none; border: none; color: var(--wh-red); font-weight: bold; }
-
 /* Купленные через пикер Таланты-предметы в списке «Развитие» (только чтение) */
 .advtal-bought .advtal-bought-name {
   display: block;
@@ -557,7 +472,6 @@
   color: var(--wh-accent, var(--c-4dffa6));
 }
 .advtal-bought { background: color-mix(in srgb, var(--th-acc, var(--c-4dffa6)) 5%, transparent); }
-
 /* Кнопка ★ — «уровень выдан архетипом/расой» (бесплатный, стр. 5-21).
    Мастер ставит это сам, кнопка нужна для вписанного руками. */
 .warhammer-dbc .grant-toggle {
@@ -579,7 +493,6 @@
   background: rgba(var(--cr-ffd97a), 0.12);
   text-shadow: 0 0 6px rgba(var(--cr-ffd97a), 0.55);
 }
-
 /* Талант, помеченный ★ как выданный архетипом — приглушаем цену (она 0). */
 .warhammer-dbc .advtal-bought.is-granted .advtal-bought-cost { color: oklch(from var(--c-4a6b58) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); }
 .warhammer-dbc .advtal-bought.is-granted .advtal-bought-name::before { color: var(--c-ffd97a); }

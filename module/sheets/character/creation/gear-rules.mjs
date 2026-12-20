@@ -425,7 +425,7 @@ export function effectiveGearRarity(doc, context = {}, folderPath = creationGear
     }
     if (factionId === "cov_sglaz" && itemDrukhari && (doc?.type === "gear" || /экзотич|exotic/i.test(`${pathJoined} ${sys.weaponType || ""}`))) {
       shift -= 1;
-      addReason("Ковен Сглаз −1");
+      addReason("Ковен Сглаза −1");
     }
     if (factionId === "kab_bagryanogo_cveteniya" && doc?.type === "weapon" && /лазер|laser|lasgun|lasblaster/i.test(`${pathJoined} ${itemName}`)) {
       shift -= 1;
@@ -508,7 +508,8 @@ export function creationGearDocAllowed(doc, req, context = {}, folderPath = crea
   // Строгие фракционные и орденские замки — чужие арсеналы не попадают в общий магазин.
   const reqAllowDrukhari = Boolean(req?.allowDrukhari) || (anyEldar && /друкхари|drukhari/i.test(String(req?.label || "")));
   const reqAllowHarlequin = Boolean(req?.allowHarlequin) || (anyEldar && /арлекин|harlequin/i.test(String(req?.label || "")));
-  const allowDrukhariEldar = drukhari && isDrukhariAllowedEldarItem(doc, eff.item) && (doc?.type === "weaponMod" || doc?.type === "armorMod" || Boolean(req?.allowEldarModsForDrukhari));
+  const allowDrukhariEldar = drukhari && isDrukhariAllowedEldarItem(doc, eff.item)
+    && (doc?.type === "weaponMod" || doc?.type === "armorMod" || Boolean(req?.allowEldarModsForDrukhari) || req?.scopedFilter === "drukhariCombat");
   if (itemCustodes && !custodes) return false;
   if (itemGreyKnights && !greyKnight) return false;
   if (itemNightLords && !nightLords) return false;

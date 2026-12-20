@@ -130,7 +130,7 @@ export class CharGenCommitMixin {
               ref: c.ref,
               quality: c.quality || "common",
               maxRarity: pool?.maxRarity ?? c.maxRarity ?? 4,
-              scopedFilter: pool?.scopedFilter || c.scopedFilter || ""
+              scopedFilter: pool?.filter || pool?.scopedFilter || c.scopedFilter || ""
             })) : []];
           }));
         })(),

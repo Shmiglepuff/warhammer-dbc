@@ -14,9 +14,13 @@ export const LOCATION_TO_ARMOR = Object.freeze({
   "Торс":             "body",
   "П. Рука":          "rightArm",
   "Л. Рука":          "leftArm",
+  "Правая рука":      "rightArm",
+  "Левая рука":       "leftArm",
   "Рука":             "rightArm",
   "П. Нога":          "rightLeg",
   "Л. Нога":          "leftLeg",
+  "Правая нога":      "rightLeg",
+  "Левая нога":       "leftLeg",
   "Нога":             "rightLeg",
   "Сочленение / Шея": "head",
   "Глаз (Голова)":    "head"

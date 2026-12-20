@@ -136,8 +136,35 @@ export class SkillsGrantCreationMixin {
         const im = e.match(/^(.*?)\s*\((.*)\)\s*(\+\d+)?\s*$/);
         if (im && GRP[norm(im[1])] && /\s+или\s+|\//.test(im[2]) && !/люб/i.test(im[2])) {
           const head = im[1].trim(), suffix = im[3] || "";
-          const options = im[2].split(/\s+или\s+|\s*\/\s*/).map(s => s.trim()).filter(Boolean)
-            .map(spec => { const value = `${head} (${spec})${suffix}`; return { value, label: this._ruSkills(value) }; });
+          // Разбиваем по «или» и «/» только на нулевой глубине скобок (чтобы «Xenos (Votann/Demiurge)» не рвалось по «/»).
+          const rawSpecs = [];
+          let curSpec = "", depth = 0;
+          const inner = im[2];
+          for (let i = 0; i < inner.length; i++) {
+            const ch = inner[i];
+            if (ch === "(") { depth++; curSpec += ch; continue; }
+            if (ch === ")") { depth = Math.max(0, depth - 1); curSpec += ch; continue; }
+            if (depth === 0) {
+              if (ch === "/") {
+                if (curSpec.trim()) rawSpecs.push(curSpec.trim());
+                curSpec = "";
+                continue;
+              }
+              const mOr = inner.slice(i).match(/^\s+или\s+/i);
+              if (mOr) {
+                if (curSpec.trim()) rawSpecs.push(curSpec.trim());
+                curSpec = "";
+                i += mOr[0].length - 1;
+                continue;
+              }
+            }
+            curSpec += ch;
+          }
+          if (curSpec.trim()) rawSpecs.push(curSpec.trim());
+          const options = rawSpecs.map(spec => {
+            const value = `${head} (${spec})${suffix}`;
+            return { value, label: this._ruSkills(value) };
+          });
           if (options.length > 1) { choices.push({ type: "or", source: src, raw: e, options }); continue; }
         }
         if (im && GRP[norm(im[1])] && /люб/i.test(im[2])) {

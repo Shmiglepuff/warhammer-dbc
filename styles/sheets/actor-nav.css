@@ -13,7 +13,6 @@
   font-family: var(--cs-f-ui, var(--wf-ui, sans-serif));
   color: var(--cs-ink, #cdc6e6);
 }
-
 /* ── Звёздное поле / варп-течения ───────────────────────── */
 .warhammer-dbc .nav-tab .nav-starfield { position: absolute; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; opacity: 0.42; }
 .warhammer-dbc .nav-tab .nav-starfield span { position: absolute; border-radius: 50%; filter: blur(42px); background: radial-gradient(circle, var(--nv), transparent 70%); }
@@ -23,7 +22,6 @@
 @keyframes navDrift1 { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(44px,30px) scale(1.15); } }
 @keyframes navDrift2 { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(-40px,-26px) scale(1.2); } }
 @keyframes navDrift3 { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(24px,-30px) scale(0.9); } }
-
 /* ── Панели ─────────────────────────────────────────────── */
 .warhammer-dbc .nav-tab .nav-panel {
   position: relative; z-index: 1; margin-bottom: 9px; border-radius: 3px; overflow: hidden;
@@ -31,26 +29,11 @@
   border: 1px solid color-mix(in srgb, var(--nv) 30%, var(--cs-line, #241d3a)); border-left: 3px solid var(--nv);
   box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.5), 0 0 18px -10px var(--nv);
 }
-.warhammer-dbc .nav-tab .nav-panel-title {
-  display: flex; align-items: center; gap: 8px; padding: 7px 12px; margin: 0;
-  font-family: var(--cs-f-title, var(--wf-engrave, Georgia, serif));
-  font-size: 0.85em; font-weight: 800; letter-spacing: 0.11em; text-transform: uppercase; color: var(--cs-ink-hi, #ece6ff);
-  border-bottom: 1px solid color-mix(in srgb, var(--nv) 26%, var(--cs-line, transparent));
-  background: linear-gradient(90deg, var(--nv-soft), color-mix(in srgb, var(--cs-bg-1, #0f0c1c) 72%, transparent));
-  text-shadow: 0 0 10px color-mix(in srgb, var(--nv) 55%, transparent);
-}
-.warhammer-dbc .nav-tab .nav-eye-mini {
-  width: 14px; height: 10px; flex: 0 0 auto; border-radius: 50%;
-  background: radial-gradient(circle at 50% 50%, #000000 34%, var(--nv) 38%, var(--nv-deep) 70%, transparent 74%);
-  box-shadow: 0 0 8px var(--nv); animation: navBlink 5s ease-in-out infinite;
-}
 @keyframes navBlink { 0%,92%,100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
-
 /* ── Третий Глаз ────────────────────────────────────────── */
 .warhammer-dbc .nav-tab .nav-hero { display: grid; grid-template-columns: 200px 1fr; gap: 18px; align-items: center; padding: 14px; }
 @container (max-width: 620px) { .warhammer-dbc .nav-tab .nav-hero { grid-template-columns: 1fr; justify-items: center; text-align: center; } }
 .warhammer-dbc .nav-tab .nav-eye-stage { position: relative; width: 200px; height: 130px; display: flex; align-items: center; justify-content: center; }
-
 /* варп-течения за глазом */
 .warhammer-dbc .nav-tab .nav-warp-swirl {
   position: absolute; width: 190px; height: 190px; border-radius: 50%; z-index: 0;
@@ -60,7 +43,6 @@
   filter: blur(2px); opacity: 0.7; animation: navSwirl 24s linear infinite;
 }
 @keyframes navSwirl { to { transform: rotate(360deg); } }
-
 .warhammer-dbc .nav-tab .nav-eye { position: relative; z-index: 1; width: 190px; height: auto; overflow: visible; filter: drop-shadow(0 0 12px color-mix(in srgb, var(--nv) 45%, transparent)); }
 .warhammer-dbc .nav-tab .nav-eye-sclera { fill: var(--c-0c0a1a); }
 .warhammer-dbc .nav-tab .nav-eye-bg { fill: var(--c-0e0b1e); }
@@ -76,7 +58,6 @@
 /* моргание всего глаза */
 .warhammer-dbc .nav-tab .nav-eye { animation: navEyeBlink 7s ease-in-out infinite; transform-origin: center; }
 @keyframes navEyeBlink { 0%,94%,100% { transform: scaleY(1); } 97% { transform: scaleY(0.08); } }
-
 .warhammer-dbc .nav-tab .nav-hero-info { min-width: 0; }
 .warhammer-dbc .nav-tab .nav-house {
   font-family: var(--cs-f-title, var(--wf-engrave, Georgia, serif));
@@ -87,26 +68,7 @@
 .warhammer-dbc .nav-tab .nav-hint { font-size: 0.8em; line-height: 1.55; color: var(--cs-ink, #b7afd2); margin-bottom: 6px; }
 .warhammer-dbc .nav-tab .nav-hint b { color: color-mix(in srgb, var(--nv) 50%, var(--cs-ink-hi, #e0d8f6)); }
 .warhammer-dbc .nav-tab .nav-hint-sub { font-size: 0.76em; color: var(--cs-muted, #948cb8); border-left: 2px solid color-mix(in srgb, var(--nv) 45%, var(--cs-line, transparent)); padding-left: 8px; }
-
 /* ── Таблица Сил ────────────────────────────────────────── */
-.warhammer-dbc .nav-tab .nav-powers-table { width: 100%; border-collapse: separate; border-spacing: 0; }
-.warhammer-dbc .nav-tab .nav-powers-table thead th {
-  position: sticky; top: 0; z-index: 2;
-  font-family: var(--cs-f-ui, var(--wf-ui, sans-serif));
-  font-size: 0.72em; letter-spacing: 0.05em; text-transform: uppercase; color: var(--cs-muted, #a89fca); padding: 6px 6px;
-  border-bottom: 1px solid color-mix(in srgb, var(--nv) 28%, var(--cs-line, #241d3a));
-  background: color-mix(in srgb, var(--nv) 14%, var(--cs-bg-1, #0f0c1c));
-}
-.warhammer-dbc .nav-tab .nav-powers-table .col-narrow { width: 48px; text-align: center; }
-.warhammer-dbc .nav-tab .nav-powers-table tbody .item-row { transition: background 0.14s, box-shadow 0.14s; }
-.warhammer-dbc .nav-tab .nav-powers-table tbody .item-row td { padding: 5px 6px; border-bottom: 1px solid var(--cs-line, rgba(255, 255, 255, 0.06)); }
-.warhammer-dbc .nav-tab .nav-powers-table tbody .item-row:hover { background: var(--nv-soft) !important; box-shadow: inset 3px 0 0 var(--nv); }
-.warhammer-dbc .nav-tab .nav-power-name { font-weight: 600; color: var(--cs-ink-hi, #e6e0fb); }
-.warhammer-dbc .nav-tab .nav-power-kind { font-size: 0.72em; color: color-mix(in srgb, var(--nv) 52%, var(--cs-muted, #948cb8)); margin-top: 1px; }
-.warhammer-dbc .nav-tab .nav-test-cell { text-align: center; font-family: var(--cs-f-num, var(--wf-data, monospace)); color: var(--nv2); font-weight: 700; }
-.warhammer-dbc .nav-tab .nav-sustain-cell { text-align: center; }
-.warhammer-dbc .nav-tab .nav-row-sustained { background: color-mix(in srgb, var(--nv) 14%, transparent) !important; box-shadow: inset 3px 0 0 var(--nv2); }
-.warhammer-dbc .nav-tab .nav-row-sustained .nav-power-name::before { content: "◉"; color: var(--nv2); margin-right: 5px; font-size: 0.85em; }
 .warhammer-dbc .nav-tab .nav-sustain-cb { accent-color: var(--nv); }
 .warhammer-dbc .nav-tab .nav-add-btn {
   display: inline-flex; align-items: center; justify-content: center; width: 19px; height: 19px; padding: 0; margin-left: 6px;

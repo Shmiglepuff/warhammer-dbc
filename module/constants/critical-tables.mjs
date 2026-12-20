@@ -291,9 +291,13 @@ export function getCriticalEffect(damageType, location, extremeLevel) {
     "Торс":             "torso",
     "П. Рука":          "arm",
     "Л. Рука":          "arm",
+    "Правая рука":      "arm",
+    "Левая рука":       "arm",
     "Рука":             "arm",
     "П. Нога":          "leg",
     "Л. Нога":          "leg",
+    "Правая нога":      "leg",
+    "Левая нога":       "leg",
     "Нога":             "leg",
     "Сочленение / Шея": "head",
     "Глаз (Голова)":    "head"

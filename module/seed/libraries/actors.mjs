@@ -17,7 +17,7 @@ export function registerActorSeeders() {
   registerSeeder("vehicles", [
     "vehicle-library.mjs", "vehicle-traits.mjs", "vehicle-weapons-library.mjs",
     "vehicle-equipment.mjs",
-    "aeldari-vehicles-book.mjs", "houserule-daemon-shells.mjs", "mechanicum-arsenal.mjs",
+    "aeldari-vehicles-book.mjs", "data/libraries/aeldari-vehicles-book.json", "houserule-daemon-shells.mjs", "mechanicum-arsenal.mjs",
     ...CATALOG_WATCH_FILES
   ], async () => {
     const { VEHICLE_LIBRARY } = await import("../../constants/vehicle-library.mjs");

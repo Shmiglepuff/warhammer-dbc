@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { BOOKS, normalizeBookKey, bookOf, nameSets } from "../module/seed/organize.mjs";
 import { stripBookFolderPrefix } from "../module/sheets/character/creation.mjs";
-import { applyCatalogOverlay } from "../module/constants/catalog/apply-catalog.mjs";
+import { AELDARI_WEAPONS } from "../module/constants/aeldari-weapons.mjs";
 import { SYSTEM_DEFAULTS } from "../module/data/defaults.mjs";
 
 const CANONICAL_BOOKS = [
@@ -168,102 +170,17 @@ test("SYSTEM_DEFAULTS.Item объявляет book и source на всех пр�
   assert.equal(typeof imp.linkedWeapon, "string");
 });
 
-test("applyCatalogOverlay идемпотентен и сохраняет поля автоматизации Foundry", () => {
-  const existingWeaponProps = [{ key: "tearing", rating: 0, rating2: 0 }];
-  const existingOffProfile = { enabled: true, damage: "1d10+4" };
-  const existingRig = { comfort: "normal", backSlot: true, slots: [{ size: "2x1", count: 2 }], magLocks: [] };
-  const existingEffects = { charBonusStat: "int", charBonusValue: 5 };
-  const existingShipProps = [{ key: "fast", rating: 1 }];
-  const existingVehicleMount = { isMounted: true, operator: "gunner", mount: "turret", hArc: "360°" };
+test("патч-оверлей module/constants/catalog/ удалён, а правки запечены напрямую в библиотеки", () => {
+  const catalogDir = path.resolve(import.meta.dirname, "../module/constants/catalog");
+  assert.equal(fs.existsSync(catalogDir), false, "module/constants/catalog/ не должен существовать");
 
-  // Используем реальный патченный предмет из каталога (Тяжёлый Болт Пистолет), но добавляем поля автоматизации
-  const baseItems = [
-    {
-      name: "Тяжёлый Болт Пистолет",
-      type: "weapon",
-      system: {
-        penetration: 4,
-        damageType: "impact",
-        weaponProps: existingWeaponProps,
-        offProfile: existingOffProfile,
-        vehicleMount: existingVehicleMount,
-        slug: "custom-heavy-bolt-pistol"
-      }
-    },
-    {
-      name: "Mindstrike / Удар Разума",
-      type: "weapon",
-      system: {
-        damageType: "explosive"
-      }
-    },
-    {
-      name: "Кастомная Разгрузка Тест",
-      type: "gear",
-      system: {
-        rig: existingRig,
-        linkedWeapon: "Linked Test Pistol",
-        slug: "custom-rig"
-      }
-    },
-    {
-      name: "Кастомный Имплант Тест",
-      type: "implant",
-      system: {
-        effects: existingEffects,
-        linkedWeapon: "Linked Implant Claw",
-        slug: "custom-implant"
-      }
-    },
-    {
-      name: "Кастомный Узел Корабля Тест",
-      type: "component",
-      system: {
-        shipProps: existingShipProps
-      }
-    }
-  ];
-
-  const extra = [
-    {
-      name: "Новый Тестовый Предмет Оверлея",
-      type: "gear",
-      folder: ["Разное"],
-      system: { book: "core", description: "Тест идемпотентности.", gearCategory: "misc" }
-    }
-  ];
-
-  const once = applyCatalogOverlay(baseItems, { pack: "weapons", extra });
-  const twice = applyCatalogOverlay(once, { pack: "weapons", extra });
-
-  assert.equal(once.length, baseItems.length + 1);
-  assert.equal(twice.length, once.length, "повторный вызов applyCatalogOverlay не должен дублировать extra");
-  assert.equal(
-    twice.filter(i => i.name === "Новый Тестовый Предмет Оверлея").length,
-    1
-  );
-
-  const bolt = twice.find(i => i.name === "Тяжёлый Болт Пистолет");
-  assert.equal(bolt.system.penetration, 5, "патч каталога должен обновлять незащищённые поля");
+  const bolt = AELDARI_WEAPONS.find(i => i.name === "Тяжёлый Болт Пистолет");
+  assert.ok(bolt, "Тяжёлый Болт Пистолет должен присутствовать в AELDARI_WEAPONS");
+  assert.equal(bolt.system.penetration, 5);
   assert.equal(bolt.system.book, "core");
-  assert.deepEqual(bolt.system.weaponProps, existingWeaponProps);
-  assert.deepEqual(bolt.system.offProfile, existingOffProfile);
-  assert.deepEqual(bolt.system.vehicleMount, existingVehicleMount);
-  assert.equal(bolt.system.slug, "custom-heavy-bolt-pistol");
+  assert.ok(Array.isArray(bolt.system.rangeBands));
 
-  const mindstrike = twice.find(i => i.name === "Mindstrike / Удар Разума");
-  assert.equal(mindstrike.system.damageType, "blast", "explosive должен нормализоваться в blast при патче");
-
-  const rig = twice.find(i => i.name === "Кастомная Разгрузка Тест");
-  assert.deepEqual(rig.system.rig, existingRig);
-  assert.equal(rig.system.linkedWeapon, "Linked Test Pistol");
-  assert.equal(rig.system.slug, "custom-rig");
-
-  const imp = twice.find(i => i.name === "Кастомный Имплант Тест");
-  assert.deepEqual(imp.system.effects, existingEffects);
-  assert.equal(imp.system.linkedWeapon, "Linked Implant Claw");
-  assert.equal(imp.system.slug, "custom-implant");
-
-  const comp = twice.find(i => i.name === "Кастомный Узел Корабля Тест");
-  assert.deepEqual(comp.system.shipProps, existingShipProps);
+  const mindstrike = AELDARI_WEAPONS.find(i => i.name === "Mindstrike / Удар Разума");
+  assert.ok(mindstrike, "Mindstrike / Удар Разума должен присутствовать в AELDARI_WEAPONS");
+  assert.equal(mindstrike.system.damageType, "blast");
 });

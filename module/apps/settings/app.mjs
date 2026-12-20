@@ -18,6 +18,7 @@ import { THEMES, ACCENTS, registerThemeMenuOpener } from "../../ui/themes.mjs";
 import { setScreenMode } from "../../ui/cogitator-terminal.mjs";
 import { loadSeederStatuses } from "./actions-world.mjs";
 import { wireSettingsListeners } from "./wire.mjs";
+import { ensureStyle } from "../../helpers/lazy-css.mjs";
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 const VALID_SECTIONS = new Set(SETTINGS_SECTIONS.map(s => s.id));
@@ -133,6 +134,7 @@ export class WarhammerSettingsApp extends ApplicationV2 {
   }
 
   async _renderHTML() {
+    await ensureStyle("settings");
     if (this._activeSection === "world" && game.user?.isGM && !this._seedersLoaded) {
       await this._ensureSeeders();
     }

@@ -71,7 +71,7 @@ test("Все этапы Мастера создания персонажа по�
     "module/apps/chargen/step-align-loyalist.mjs",
     "module/apps/chargen/step-homeworld.mjs",
     "module/apps/chargen/step-training.mjs",
-    "module/apps/chargen/step-gear-dossier.mjs"
+    "module/apps/chargen/step-dossier.mjs"
   ];
   for (const rel of files) {
     const src = fs.readFileSync(path.join(ROOT, rel), "utf8");

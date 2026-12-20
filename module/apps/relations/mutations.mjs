@@ -10,10 +10,16 @@ import {
 import {
   isPlainObject,
   hasOwnerPerm,
-  registerGmRequestHandler,
-  installGmRelay,
   sendGmRequest
 } from "../../helpers/socket-auth.mjs";
+import {
+  registerRelationsRefresher,
+  unregisterRelationsRefresher,
+  notifyRelationsRefresh,
+  getRelationsRefreshEpoch,
+  registerRelationsSync as _registerRelationsSyncBoot
+} from "./boot.mjs";
+export { registerRelationsRefresher, unregisterRelationsRefresher, notifyRelationsRefresh };
 import { sanitizeDrawing, MAX_DRAWINGS } from "./drawings.mjs";
 import {
   NS,
@@ -46,25 +52,7 @@ import {
   canUserWriteLink
 } from "./queries.mjs";
 
-const _refreshers = new Set();
-let _refreshEpoch = 0;
 let _writeQueue = Promise.resolve();
-let _systemRegistered = false;
-
-export function registerRelationsRefresher(fn) {
-  if (typeof fn === "function") _refreshers.add(fn);
-}
-
-export function unregisterRelationsRefresher(fn) {
-  _refreshers.delete(fn);
-}
-
-export function notifyRelationsRefresh() {
-  _refreshEpoch++;
-  for (const fn of [..._refreshers]) {
-    try { fn(); } catch (e) { console.warn("warhammer-dbc | relations refresh:", e); }
-  }
-}
 
 export function enqueueRelationsWrite(fn) {
   const next = _writeQueue.then(fn, fn);
@@ -73,13 +61,13 @@ export function enqueueRelationsWrite(fn) {
 }
 
 async function _persistRegistry(g, reg) {
-  const beforeEpoch = _refreshEpoch;
+  const beforeEpoch = getRelationsRefreshEpoch();
   invalidateRelationsCache();
   await g.settings.set(NS, RELATIONS_SETTING, reg);
   // В Foundry setting.onChange уже вызывает notifyRelationsRefresh() внутри settings.set().
   // Не дублируем рендер повторным notifyRelationsRefresh(); резервный вызов нужен только в моках без зарегистрированной настройки.
   const hasRegisteredSetting = Boolean(g.settings?.settings?.has?.(`${NS}.${RELATIONS_SETTING}`));
-  if (!hasRegisteredSetting && _refreshEpoch === beforeEpoch) {
+  if (!hasRegisteredSetting && getRelationsRefreshEpoch() === beforeEpoch) {
     notifyRelationsRefresh();
   }
 }
@@ -587,21 +575,5 @@ export async function syncKnownNpcActorSnapshot(actor, changes = {}) {
 
 /** Идемпотентная регистрация мировой настройки и GM-релея связей (вызывается на init). */
 export function registerRelationsSync() {
-  if (_systemRegistered) return;
-  _systemRegistered = true;
-  const g = globalThis.game;
-  if (g?.settings?.register && !g.settings.settings?.has?.(`${NS}.${RELATIONS_SETTING}`)) {
-    g.settings.register(NS, RELATIONS_SETTING, {
-      scope: "world",
-      config: false,
-      type: Object,
-      default: emptyRelationsRegistry(),
-      onChange: () => { invalidateRelationsCache(); notifyRelationsRefresh(); }
-    });
-  }
-  installGmRelay();
-  registerGmRequestHandler("whRelationsOp", async (req, user) => {
-    try { await applyRelationsOpAsGM(req, user); }
-    catch (e) { console.error("Warhammer DBC | Связи whRelationsOp:", e); }
-  });
+  return _registerRelationsSyncBoot();
 }

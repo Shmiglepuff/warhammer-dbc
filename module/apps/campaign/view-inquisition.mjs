@@ -241,10 +241,11 @@ export function renderInquisitionView({ D, snap, isGM }) {
       ${isGM ? `<div class="sx-btns"><button type="button" class="go" data-pact="cm-case-add"><i class="fa-solid fa-folder-plus"></i>Новое дело</button></div>` : ""}
     `, String(parallelCases.length))}`;
 
+  const visNotesCount = isGM ? inq.notes.length : inq.notes.filter(n => !n.gmOnly).length;
   const tabNotes = ixSec(def.terms.notesTitle || "Заметки и улики", `
     ${renderNotesBoard(inq.notes, inq.cases, D, isGM)}
     ${isGM ? `<div class="sx-btns"><button type="button" class="go" data-pact="cm-note-add"><i class="fa-solid fa-plus"></i>Добавить заметку</button></div>` : ""}
-  `, String(isGM ? inq.notes.length : inq.notes.filter(n => !n.gmOnly).length));
+  `, String(visNotesCount));
 
   const tabEnemies = renderEnemiesTab({
     enemies: cm.warfront.enemies,
@@ -258,7 +259,7 @@ export function renderInquisitionView({ D, snap, isGM }) {
   const rTabs = [
     { key: "stealth", label: "Скрытность", icon: "fa-user-secret",  count: stSum.compromisedCount || null, html: tabStealth },
     { key: "cases",   label: "Дела",       icon: "fa-folder-open",  count: inq.cases.length || null,       html: tabCases },
-    { key: "notes",   label: "Заметки",    icon: "fa-note-sticky",  count: inq.notes.length || null,       html: tabNotes },
+    { key: "notes",   label: "Заметки",    icon: "fa-note-sticky",  count: visNotesCount || null,          html: tabNotes },
     { key: "enemies", label: "Цели",       icon: "fa-skull",        count: cm.warfront.enemies.length || null, html: tabEnemies },
     { key: "fleet",   label: "Флот",       icon: "fa-rocket",       count: snap.fleet?.length || null,     html: tabFleet },
     tabGM != null ? { key: "gm", label: "ГМ", icon: "fa-sliders", html: tabGM } : null

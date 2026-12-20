@@ -6,21 +6,22 @@
 import { esc } from "../../../helpers/html.mjs";
 import {
   ROLE_LABELS,
-  canEditActor,
   getLinkedMinions,
   linkMinion,
   unlinkMinion,
   setMinionInitiativeSync,
   setMinionRole,
   resolveMinionActor,
+  MASTIFF_NAME_RE,
+  isSameActorReference
+} from "../../../automation/apps/minions/links.mjs";
+import {
   isBeastMinion,
   applyExoditeBeastSuppression,
-  restoreExoditeBeastSuppression,
-  syncPackInitiativeInCombat,
-  openMinionManager
-} from "../../../automation/apps/minion-manager.mjs";
-import { MASTIFF_NAME_RE, isSameActorReference } from "../../../automation/apps/minions/links.mjs";
-import { findCombatantForActor } from "../../../automation/core/actor-access.mjs";
+  restoreExoditeBeastSuppression
+} from "../../../automation/apps/minions/rules.mjs";
+import { syncPackInitiativeInCombat } from "../../../automation/apps/minions/initiative.mjs";
+import { canEditActor, findCombatantForActor } from "../../../automation/core/actor-access.mjs";
 import { actorItems } from "../../../automation/core/utils.mjs";
 
 const ACTOR_TYPE_LABELS = Object.freeze({
@@ -357,7 +358,9 @@ export function bindMinionsUI(html) {
     btn.dataset.whBound = "1";
     btn.addEventListener("click", ev => {
       ev.preventDefault();
-      openMinionManager(this.actor);
+      import("../../../automation/apps/minions/view.mjs")
+        .then(m => m.openMinionManager(this.actor))
+        .catch(err => console.error("warhammer-dbc | openMinionManager:", err));
     });
   });
 

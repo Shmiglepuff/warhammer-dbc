@@ -8,6 +8,8 @@
     "check": "node tools/check-syntax.mjs",
     "validate": "node tools/validate-system.mjs",
     "validate:strict": "node tools/validate-system.mjs --strict",
+    "sync-indexes": "node tools/sync-indexes.mjs",
+    "sync-indexes:check": "node tools/sync-indexes.mjs --check",
     "release": "node tools/build-release.mjs"
   },
   "devDependencies": {

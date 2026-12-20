@@ -404,13 +404,15 @@ export function initGmConsoleBoot() {
     if (!actor) return false;
     if (actor.type === "ship") return true;
     if (actor.type !== "character") return false;
-    if (actor.hasPlayerOwner) return true;
     try {
       const ov = globalThis.game?.settings?.get?.(SYS, "gmcPartyOverride");
+      const exc = Array.isArray(ov?.exclude) ? ov.exclude : (Array.isArray(ov?.excludeIds) ? ov.excludeIds : []);
+      if (exc.includes(actor.id)) return false;
       const inc = Array.isArray(ov?.include) ? ov.include : (Array.isArray(ov?.includeIds) ? ov.includeIds : []);
       if (inc.includes(actor.id)) return true;
+      if (ov?.showAllPc) return !actor.system?.minorNpc;
     } catch { /* ignore */ }
-    return false;
+    return Boolean(actor.hasPlayerOwner);
   };
   for (const h of ["updateActor", "createActor", "deleteActor"]) {
     HooksRef.on(h, (doc) => { if (isTrackedPartyDoc(doc)) refreshParty(); });

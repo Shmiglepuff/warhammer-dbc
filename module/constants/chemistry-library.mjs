@@ -13,7 +13,6 @@
 
 import { DRUKHARI_CHEMISTRY } from "./drukhari-bio.mjs";
 import { DEATH_CULT_POISONS } from "./death-cult.mjs";
-import { applyCatalogOverlay } from "./catalog/apply-catalog.mjs";
 
 const IMG = "icons/svg/item-bag.svg";
 
@@ -1022,4 +1021,113 @@ const _CHEMISTRY_LIBRARY = [
 
 ];
 
-export const CHEMISTRY_LIBRARY = applyCatalogOverlay(_CHEMISTRY_LIBRARY, { pack: "chemistry" });
+const _EXTRA_CHEMISTRY = [
+  {
+    "folder": "Наркотики",
+    "img": "icons/svg/item-bag.svg",
+    "name": "Wyerder / Вирдитель",
+    "system": {
+      "activeEffect": {
+        "appliedAt": null,
+        "charDamageAmount": 0,
+        "charDamageStat": "",
+        "expiresAt": null,
+        "isActive": false,
+        "isAfterEffect": false,
+        "roundsRemaining": 0
+      },
+      "addiction": {
+        "frequency": "",
+        "hasAddiction": false,
+        "isAddicted": false,
+        "minDose": 0,
+        "penalty": "",
+        "testChar": "t",
+        "testMod": 0
+      },
+      "afterEffect": "Наносит 1d10 урона в W.",
+      "afterEffectCharDamage": {
+        "formula": "1d10",
+        "stat": "wp"
+      },
+      "afterEffectDice": "",
+      "afterEffectSpecial": {
+        "customEffect": "",
+        "grantsCondition": "",
+        "grantsConditionLevel": 1,
+        "grantsFatigue": 0,
+        "healFormula": "",
+        "removesBleedingLevels": 0,
+        "removesFatigueLevels": 0,
+        "removesHaemorrhagingLevels": 0,
+        "removesWounds": 0,
+        "woundDamage": ""
+      },
+      "afterEffectStatMods": {
+        "ag": 0,
+        "bs": 0,
+        "fel": 0,
+        "int": 0,
+        "per": 0,
+        "s": 0,
+        "t": 0,
+        "wp": 0,
+        "ws": 0
+      },
+      "availability": 2,
+      "book": "core",
+      "deliveryMethod": "liquid",
+      "description": "Как дисциплинированные учителя Схоластики Псайканы, так и ведьмы Культов Хаоса используют этот дистиллированный из плесневых грибов наркотик, чтобы обезопасить молодых псайкеров во время их обучения. Прием: Жидкость. Эффект: Если персонаж не является псайкером, он впадает в Ступор на 2d5 минут, в котором он видит причудливые и странные галлюцинации. Псайкер же в течение W.b+5 минут не может манифестировать психосилы в усиленном режиме, но вместо Прорывов вызывает 2 Феномена (бросая без модификаторов и перебрасывая 75+). Пост-Эффект: Наносит 1d10 урона в W. Зависимость: Вирдитель не вызывает зависимости.",
+      "drugCategory": "narcotic",
+      "duration": "",
+      "effect": "Не-псайкер: Ступор на 2d5 минут. Псайкер (W.b+5 минут): без усиления, вместо Прорыва — 2 Феномена (без модификаторов, переброс 75+).",
+      "hasAfterEffect": true,
+      "notes": "",
+      "poisonEffect": "",
+      "poisonTestChar": "t",
+      "poisonTestMod": 0,
+      "poisonVector": [],
+      "quality": "common",
+      "quantity": 1,
+      "source": "",
+      "specialEffects": {
+        "bonusVsPoisons": 0,
+        "counteractsDrugs": false,
+        "customEffect": "",
+        "grantsCondition": "",
+        "grantsConditionLevel": 1,
+        "grantsFatigue": 0,
+        "healFormula": "",
+        "healsWoundsPerRound": "",
+        "immuneToPoisons": false,
+        "noFatigueFromMarch": false,
+        "noSleepNeeded": false,
+        "reduceDamageOnHit": 0,
+        "removesBleedingLevels": 0,
+        "removesCondition": "",
+        "removesConditionLevel": 0,
+        "removesFatigueLevels": 0,
+        "removesHaemorrhagingLevels": 0,
+        "removesRadiation": false,
+        "removesWounds": 0,
+        "woundDamage": "",
+        "woundsToToughness": false
+      },
+      "statMods": {
+        "ag": 0,
+        "bs": 0,
+        "fel": 0,
+        "int": 0,
+        "per": 0,
+        "s": 0,
+        "t": 0,
+        "wp": 0,
+        "ws": 0
+      },
+      "weight": 0
+    },
+    "type": "drug"
+  }
+];
+
+export const CHEMISTRY_LIBRARY = [..._CHEMISTRY_LIBRARY, ..._EXTRA_CHEMISTRY].map(item => (item.system?.book ? item : { ...item, system: { ...item.system, book: "core" } }));

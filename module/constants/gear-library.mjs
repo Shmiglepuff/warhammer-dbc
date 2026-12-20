@@ -29,7 +29,6 @@ import { TOAD_GEAR } from "./toad-extra.mjs";
 import { IMPERIAL_GEAR } from "./imperial-arsenal.mjs";
 import { DEATH_CULT_GEAR } from "./death-cult.mjs";
 import { MECHANICUM_GEAR } from "./mechanicum-arsenal.mjs";
-import { applyCatalogOverlay } from "./catalog/apply-catalog.mjs";
 const IMG = "icons/svg/item-bag.svg";
 const FX0 = {
   charBonusStat: "", charBonusValue: 0, charBonuses: [], charValueBonuses: [],
@@ -45,6 +44,7 @@ function G(name, gearCategory, availability, weight, opts = {}) {
     name, type: "gear", img: opts.img || IMG,
     system: {
       gearCategory, availability, weight,
+      book: opts.book ?? "core",
       quantity: opts.quantity ?? 1,
       quality: "common",
       description: opts.description || "",
@@ -1110,14 +1110,14 @@ const _GEAR_LIBRARY = [
     ] }
   }[g.name];
   const item = G(g.name, "mystic", g.r, Number(g.wt) || 0, {
+    book: g.book || "toad",
     description: `[${g.section}] ${g.desc} ◆ ${g.book === "throne" ? "«Книга Трона Revised», гл. V." : "«Жабья Книга Псайкеров», автор — Жаба."}`,
     bonuses: AUTO?.bonuses || [],
     effects: AUTO?.effects || {}
   });
-  if (g.book) item.system.book = g.book;
   return item;
 }));
 
 _GEAR_LIBRARY.push(...DEATH_CULT_GEAR, ...MECHANICUM_GEAR);
 
-export const GEAR_LIBRARY = applyCatalogOverlay(_GEAR_LIBRARY, { pack: "gear" });
+export const GEAR_LIBRARY = _GEAR_LIBRARY;

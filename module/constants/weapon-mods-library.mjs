@@ -7,7 +7,6 @@
 
 import { AEL_WMODS_EXT } from "./aeldari-gear-ext.mjs";
 import { DEATH_CULT_WEAPON_MODS } from "./death-cult.mjs";
-import { applyCatalogOverlay } from "./catalog/apply-catalog.mjs";
 
 const IMG = "icons/svg/upgrade.svg";
 
@@ -35,7 +34,7 @@ function WM(name, o) {
     folderParent: o.parent === null ? undefined : (o.parent ?? "Стрелковое"),
     system: {
       description: o.desc || "", notes: "",
-      ...(o.book ? { book: o.book } : {}),
+      book: o.book ?? "core",
       category: o.cat || "ranged", modGroup: o.group || "other",
       requirement: o.req ? `${o.req}. Установка: Tech-Use+0 или Trade (Weaponsmith)+20 (если не с оружием).`
                          : "Установка: Tech-Use+0 или Trade (Weaponsmith)+20 (если не с оружием).",
@@ -157,9 +156,9 @@ const _WEAPON_MODS_LIBRARY = [
   WM("Лента", { folder: F_MAG, group: "altMag", r: -1, effects: { clipSet: 100, rofFullMod: 2, reliabilityMod: -1 }, req: "SP/Bolt с выкидным магазином",
     desc: "Патронная лента: Clip до 100, Надёжность −1; способное на длинную очередь — +0/0/2 RoF; способное только на короткую — получает длинную = короткая +2. С ящиком (+5% веса) или без (−10 если лента длинная)." }),
   WM("Увеличенный Магазин", { folder: F_MAG, group: "altMag", r: 0, effects: { clipMult: 1.25 }, req: "Любое",
-    desc: "Clip +25%." }),
+    desc: "Слегка увеличенный рожок или батарея, раздутый бак, и т.п. Увеличивает Clip на 25% (окр.▼). Требование: Любое." }),
   WM("Барабанный Магазин", { folder: F_MAG, group: "altMag", r: 0, effects: { clipMult: 2, reloadMod: 1 }, req: "SP/Bolt с выкидным магазином",
-    desc: "Clip ×2, Rld +1." }),
+    desc: "Крупный барабанный магазин, более вместительный, но и более сложный в замене и перезарядке. Увеличивает Clip вдвое и Rld на 1. Требование: SP или Bolt оружие с выкидным магазином." }),
   WM("Зеркальный Барабан", { folder: F_MAG, group: "altMag", r: 1, effects: { clipMult: 2, reloadMod: 1 }, req: "SP/Bolt с выкидным магазином",
     desc: "Пара барабанов (крайние слоты Селектора): Clip ×2, Rld +1." }),
   WM("Ранцевое Питание", { folder: F_MAG, group: "altMag", r: 1, w: 15, effects: { reliabilityMod: -1, rofFullMod: 2 }, req: "Любое с выкидным магазином",
@@ -209,7 +208,7 @@ const _WEAPON_MODS_LIBRARY = [
   WM("Вторичные Триггеры", { folder: F_BOLT, group: "bolt", r: 0, effects: { condMods: [{ label: "Низкотехнологичный режим (одиночные, −1 Над.)" }] }, req: "Bolt оружие с режимом одиночных",
     desc: "Можно использовать как Низкотехнологичное (только одиночные), −1 Надёжность при этом." }),
   WM("Ближний Предподжигатель", { folder: F_BOLT, group: "bolt", r: 1, effects: { pointBlankRange: 5 }, req: "Bolt оружие",
-    desc: "Дистанция в Упор до 5 м." }),
+    desc: "Дистанция в Упор до 5 м. Предмет категории «weaponMod» из книги «DoomBC Core» [Болт оружие](Редкость R: 1)." }),
   WM("Скорострельный Модуль", { folder: F_BOLT, group: "bolt", r: 2, effects: { rofFullSet: 6 }, req: "Bolt оружие, винтовка",
     desc: "Режим длинной очереди RoF 6, но требует Закрепления на укрытии/биподе/триподе (даже с Bulging Biceps)." }),
   WM("Инжектор Зарядов", { folder: F_BOLT, group: "bolt", r: 2, effects: { condMods: [{ label: "Болт с X уроном: Короткая (+2 Dmg)", dmg: 2 }, { label: "Болт с X уроном: в Упор/рукоп. (+3 Dmg)", dmg: 3 }] }, req: "Bolt оружие",
@@ -582,7 +581,7 @@ for (const x of AEL_WMODS_EXT) {
     group: x.group || AEL_FOLDER_GROUP[x.folder] || (x.cat === "melee" ? "materials" : "other"),
     r: x.r,
     w: x.w ?? 0,
-    req: x.req, book: x.book || (String(x.folder || "").startsWith("Друкхари") ? "aeldari-branches" : "aeldari"),
+    req: x.req, book: x.book || ((String(x.folder || "").startsWith("Друкхари") || ["Пси-Курок","Лилеатенская Кристаллическая Матрица","Матрица Погибели Эльдар"].includes(x.name)) ? "aeldari-branches" : "aeldari"),
     desc: x.desc,
     effects: { ...baseEffects, ...ov }
   }));
@@ -597,4 +596,4 @@ _WEAPON_MODS_LIBRARY.push(
   ...DEATH_CULT_WEAPON_MODS
 );
 
-export const WEAPON_MODS_LIBRARY = applyCatalogOverlay(_WEAPON_MODS_LIBRARY, { pack: "weapon-mods", extra: [] });
+export const WEAPON_MODS_LIBRARY = _WEAPON_MODS_LIBRARY;

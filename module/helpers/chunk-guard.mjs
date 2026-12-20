@@ -3,6 +3,8 @@
 // (когда у игрока в памяти остался старый warhammer-dbc.mjs со старым хэшем chunks/*.mjs).
 // Вместо непонятной ошибки URL показывает русское уведомление и кнопку перезагрузки (Ctrl+F5).
 
+import { esc } from "./html.mjs";
+
 const STALE_CHUNK_RE = /error loading dynamically imported module|failed to fetch dynamically imported module|importing a module script failed|loading chunk [\w-]+ failed|chunkloaderror/i;
 
 let _promptOpen = false;
@@ -42,12 +44,12 @@ export function handleStaleChunkError(err, contextLabel = "") {
   if (typeof DialogV2?.confirm === "function" && typeof globalThis.location?.reload === "function") {
     _promptOpen = true;
     const detail = chunkName
-      ? `<p style="opacity:.78;font-size:0.9em;margin-top:6px;">Устаревший файл в кэше браузера: <code>chunks/${chunkName}</code></p>`
+      ? `<p style="opacity:.78;font-size:0.9em;margin-top:6px;">Устаревший файл в кэше браузера: <code>chunks/${esc(chunkName)}</code></p>`
       : "";
     Promise.resolve(DialogV2.confirm({
       classes: ["warhammer-dbc", "wh-cog", "wh-holo"],
       window: { title: "Требуется обновление страницы", icon: "fa-solid fa-rotate" },
-      content: `<p>На сервере обновилась система <b>Warhammer DBC</b>, поэтому браузер пытается открыть старую версию модуля${contextLabel ? ` («${contextLabel}»)` : ""}.</p><p>Нажмите <b>Обновить сейчас</b> (или <b>Ctrl+F5</b>), чтобы подгрузить свежую сборку.</p>${detail}`,
+      content: `<p>На сервере обновилась система <b>Warhammer DBC</b>, поэтому браузер пытается открыть старую версию модуля${contextLabel ? ` («${esc(contextLabel)}»)` : ""}.</p><p>Нажмите <b>Обновить сейчас</b> (или <b>Ctrl+F5</b>), чтобы подгрузить свежую сборку.</p>${detail}`,
       yes: { label: "Обновить сейчас", icon: "fa-solid fa-rotate", default: true },
       no: { label: "Позже", icon: "fa-solid fa-xmark" },
       rejectClose: false

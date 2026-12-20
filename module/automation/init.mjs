@@ -103,24 +103,28 @@ import {
 } from "./rules/kleppa-veil-sense.mjs";
 import {
   CORE_ELITE_ENGINES,
-  getEngineDefsForActor,
-  getEngineState,
-  spendEngineAction,
-  openEliteEngineHub
-} from "./apps/elite-engine-hub.mjs";
+  getEngineDefsForActor
+} from "./apps/elite-hub/definitions.mjs";
+import { getEngineState } from "./apps/elite-hub/state.mjs";
+import { spendEngineAction } from "./apps/elite-hub/actions.mjs";
 import {
   getLinkedMinions,
   linkMinion,
   unlinkMinion,
-  validateZagonshchikPackLimits,
-  computeSharedInitiativeOrder,
-  syncPackInitiativeInCombat,
   pruneDeletedMinionLinks,
-  registerMinionCleanupHooks,
+  registerMinionCleanupHooks
+} from "./apps/minions/links.mjs";
+import {
+  validateZagonshchikPackLimits,
   applyExoditeBeastSuppression,
-  restoreExoditeBeastSuppression,
-  openMinionManager
-} from "./apps/minion-manager.mjs";
+  restoreExoditeBeastSuppression
+} from "./apps/minions/rules.mjs";
+import {
+  computeSharedInitiativeOrder,
+  syncPackInitiativeInCombat
+} from "./apps/minions/initiative.mjs";
+const openEliteEngineHub = (...a) => import("./apps/elite-hub/view.mjs").then(m => m.openEliteEngineHub(...a));
+const openMinionManager = (...a) => import("./apps/minions/view.mjs").then(m => m.openMinionManager(...a));
 import {
   buildHotbarMacroSpec,
   executeWeaponMacro,

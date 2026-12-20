@@ -247,3 +247,22 @@ test("DialogV2 in .wh-cog casing clamps to viewport and scrolls .dialog-content 
   const attackCss = fs.readFileSync(path.join(root, "styles/cog/cog-attack.css"), "utf8");
   assert.match(attackCss, /\.wh-atk3-dialog\s+\.form-footer\s*\{[^}]*grid-template-columns:/s);
 });
+
+test("zero logic JS monoliths exceed 1,000 lines outside module/constants/", () => {
+  const walk = (dir, out = []) => {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, ent.name);
+      if (ent.isDirectory()) walk(p, out);
+      else if (ent.name.endsWith(".mjs")) out.push(p);
+    }
+    return out;
+  };
+  const offenders = [];
+  for (const f of walk(path.join(root, "module"))) {
+    const rel = path.relative(root, f).replace(/\\/g, "/");
+    if (rel.startsWith("module/constants/")) continue;
+    const lines = fs.readFileSync(f, "utf8").split(/\r?\n/).length;
+    if (lines > 1000) offenders.push(`${rel} (${lines} L)`);
+  }
+  assert.deepEqual(offenders, [], `Logic JS monoliths > 1,000 lines found:\n${offenders.join("\n")}`);
+});

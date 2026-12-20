@@ -999,7 +999,8 @@ export function computeBarterDeal({
     let effective = 0;
     if (!dem.blocked) {
       if (lot.kind === "currency" && !(Number(lot.customUnitValue) > 0)) {
-        const rate = Number(lot.ocPerUnit) || resolveCurrency(lot.currencyKey, currencies)?.ocPerUnit || 0.1;
+        const matchedCur = Array.isArray(currencies) ? currencies.find(c => c?.key === lot.currencyKey) : null;
+        const rate = Number(matchedCur?.ocPerUnit) || Number(lot.ocPerUnit) || resolveCurrency(lot.currencyKey, currencies)?.ocPerUnit || 0.1;
         effective = Math.max(1, Math.round((Number(lot.qty) || 1) * rate * dem.mult));
       } else {
         effective = Math.round(base * dem.mult);
@@ -1014,7 +1015,8 @@ export function computeBarterDeal({
     let effective = 0;
     if (!dem.blocked) {
       if (lot.kind === "currency" && !(Number(lot.customUnitValue) > 0)) {
-        const rate = Number(lot.ocPerUnit) || resolveCurrency(lot.currencyKey, currencies)?.ocPerUnit || 0.1;
+        const matchedCur = Array.isArray(currencies) ? currencies.find(c => c?.key === lot.currencyKey) : null;
+        const rate = Number(matchedCur?.ocPerUnit) || Number(lot.ocPerUnit) || resolveCurrency(lot.currencyKey, currencies)?.ocPerUnit || 0.1;
         effective = Math.max(1, Math.round((Number(lot.qty) || 1) * rate * dem.mult * (1 + effectiveSpread)));
       } else {
         effective = Math.round(base * dem.mult * (1 + effectiveSpread));

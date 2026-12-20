@@ -18,7 +18,7 @@ import { gearNameRu } from "../constants/gear-localization.mjs";
 import { ITEM_TYPES } from "../constants/items.mjs";
 import { ITEM_QUALITY, normQuality } from "../constants/quality.mjs";
 import { resolveActor } from "../helpers/actor-resolve.mjs";
-import { ensureStyle } from "../helpers/lazy-css.mjs";
+import { ensureStyles } from "../helpers/lazy-css.mjs";
 import { packDocs } from "../helpers/pack-cache.mjs";
 import { WhAppBase } from "../sheets/v2/legacy-app.mjs";
 
@@ -246,6 +246,6 @@ export function openGearModExchange(actor) {
   const existing = foundry.applications?.instances?.get?.(_winId(actor));
   if (existing) { existing.render({ force: true }); existing.bringToFront?.(); return existing; }
   const app = new GearModExchangeApp(actor);
-  ensureStyle("battle-hq").then(() => app.render({ force: true }));
+  ensureStyles(["battle-hq", "battle-hq-rt"]).then(() => app.render({ force: true }));
   return app;
 }

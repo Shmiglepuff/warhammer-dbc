@@ -1,17 +1,15 @@
 // module/sheets/actor/context-minions.mjs
 // Синхронная сборка контекста вкладки «Свита и Миньоны» для листа персонажа (Node-тестируемая).
 
+import { ROLE_LABELS, getLinkedMinions } from "../../automation/apps/minions/links.mjs";
 import {
-  ROLE_LABELS,
-  canEditActor,
-  getLinkedMinions,
   homeworldMinionLoyaltyBonus,
   effectiveMinionLoyalty,
   validateZagonshchikPackLimits,
   evaluateExoditeBeastMinions
-} from "../../automation/apps/minion-manager.mjs";
+} from "../../automation/apps/minions/rules.mjs";
 import { extractActiveConditions } from "../../automation/apps/minions/conditions-ui.mjs";
-import { resolveActorByUuid } from "../../automation/core/actor-access.mjs";
+import { canEditActor, resolveActorByUuid } from "../../automation/core/actor-access.mjs";
 import { getAutoFlag } from "../../automation/core/utils.mjs";
 
 function resolveMinionSync(uuid) {

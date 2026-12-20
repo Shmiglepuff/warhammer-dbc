@@ -17,9 +17,9 @@ const root = process.cwd();
 const outDir = path.join(root, "dist", "warhammer-dbc");
 
 const ALLOW_FILES = ["system.json", "warhammer-dbc.mjs", "critical-tables.mjs"];
-const ALLOW_DIRS = ["module", "templates", "lang", "packs", "assets"];
+const ALLOW_DIRS = ["module", "data", "templates", "lang", "packs", "assets"];
 const STATIC_FILES_BUNDLED = ["system.json"];
-const STATIC_DIRS_BUNDLED = ["templates", "lang", "packs", "assets"];
+const STATIC_DIRS_BUNDLED = ["data", "templates", "lang", "packs", "assets"];
 const SKIP_DIRS = new Set(["books", "_audit_backup", "tests", "tools", "graphify-out", ".git", ".tmp", ".claude", ".kimi-temp", ".kimi-tmp", "_agent-inbox", "dist", "node_modules"]);
 const TOKEN_RE = /--(?:c|cr)-[a-z0-9-]+/g;
 const TOKEN_DECL_RE = /(--(?:c|cr)-[a-z0-9-]+)\s*:\s*([^;{}]+)(?:;|(?=\}))/g;
@@ -66,7 +66,21 @@ export const LAZY_CSS_BUNDLES = {
   "actors-extra": ["sheets/daemon-sheet.css", "sheets/demon-prince-sheet.css", "sheets/horde-sheet.css", "cog/cog-daemon.css", "cog/cog-actors-reliquary.css"],
   "scene-nexus": ["ui/scene-nexus.css", "cog/cog-scene-nexus.css"],
   "ship-hud": ["cog/cog-ship-hud.css"],
-  "vehicle-hud": ["cog/cog-vehicle-hud.css"]
+  "vehicle-hud": ["cog/cog-vehicle-hud.css"],
+  settings: ["ui/system-settings.css"],
+  "action-wheel": ["ui/action-wheel.css"],
+  "action-wheel-rt": ["cog/cog-action-wheel-reliquary.css"],
+  "elite-dialogs": ["ui/elite-dialogs.css"],
+  "chargen-rt": ["cog/cog-chargen-reliquary.css"],
+  "veil-rt": ["cog/cog-veil-reliquary.css"],
+  "bestiary-rt": ["cog/cog-bestiary-reliquary.css"],
+  "battle-hq-rt": ["cog/cog-battle-hq-reliquary.css"],
+  "actor-nav": ["sheets/actor-nav.css"],
+  "actor-tech": ["sheets/actor-tech.css", "cog/cog-tech.css"],
+  "actor-psy": ["cog/cog-psy.css"],
+  "actor-faith": ["cog/cog-faith.css"],
+  "actor-possession": ["sheets/possession.css"],
+  "actor-haemonculus": ["sheets/haemonculus.css"]
 };
 
 /** Недефолтные темы, выносимые из eager warhammer-dbc.css в lazy-theme-<id>.css. */
@@ -159,6 +173,7 @@ export function collectUsedColorTokens(baseDir = root) {
     ...walkFiles(path.join(baseDir, "styles"), ".css").filter(f => path.resolve(f) !== path.resolve(tokensPath)),
     ...walkFiles(path.join(baseDir, "templates"), ".hbs"),
     ...walkFiles(path.join(baseDir, "module"), ".mjs"),
+    ...walkFiles(path.join(baseDir, "data"), ".json"),
     ...rootMjs
   ];
   for (const f of scanFiles) {
@@ -708,7 +723,8 @@ function computeSeedContentHash(baseDir = root) {
     ...walkFiles(path.join(baseDir, "module", "seed"), ".mjs"),
     ...walkFiles(path.join(baseDir, "module", "constants"), ".mjs"),
     ...walkFiles(path.join(baseDir, "module", "loyalists"), ".mjs"),
-    ...walkFiles(path.join(baseDir, "module", "nightlords"), ".mjs")
+    ...walkFiles(path.join(baseDir, "module", "nightlords"), ".mjs"),
+    ...walkFiles(path.join(baseDir, "data"), ".json")
   ].sort();
   for (const f of targets) {
     hash.update(path.relative(baseDir, f).replace(/\\/g, "/"));

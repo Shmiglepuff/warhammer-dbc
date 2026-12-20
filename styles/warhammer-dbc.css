@@ -37,6 +37,7 @@
 @import url("ui/chat.css");
 @import url("ui/gi.css");
 @import url("ui/dialogs.css");
+@import url("ui/elite-dialogs.css");
 @import url("ui/context-menu.css");
 @import url("ui/systems-overview.css");
 @import url("ui/craft-workshop.css");
@@ -109,13 +110,19 @@
 @import url("cog/cog-item-reliquary.css");
 @import url("cog/cog-actors-reliquary.css");
 @import url("cog/cog-combat-wheel-reliquary.css");
+@import url("cog/cog-action-wheel-reliquary.css");
 @import url("cog/cog-apps-reliquary.css");
+@import url("cog/cog-chargen-reliquary.css");
+@import url("cog/cog-veil-reliquary.css");
+@import url("cog/cog-bestiary-reliquary.css");
+@import url("cog/cog-battle-hq-reliquary.css");
 @import url("cog/cog-craft-reliquary.css");
 @import url("cog/cog-cogitator-reliquary.css");
 @import url("cog/cog-chat-vox.css");
 @import url("cog/cog-languages.css");
 @import url("cog/cog-scene-nexus.css");
 @import url("cog/cog-dialogs-rt.css");
+@import url("ui/system-settings-entry.css");
 @import url("ui/system-settings.css");
 @import url("ui/hack-minigames.css");
 @import url("ui/gm-console.css");

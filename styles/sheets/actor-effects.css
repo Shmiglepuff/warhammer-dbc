@@ -1,51 +1,15 @@
 /* ═══════════════════════════════════════════════════════
    Warhammer DBC — Вкладка Эффекты
 ═══════════════════════════════════════════════════════ */
-
-.warhammer-dbc .effects-section-panel {
-  border: 1px solid var(--wh-border);
-  border-radius: 3px;
-  background: var(--wh-parchment2);
-  margin-bottom: 8px;
-  overflow: hidden;
-}
-
-.warhammer-dbc .effects-subsection {
-  margin-bottom: 0;
-}
-
 /* ── Заголовок панели с кнопкой + ───────────────────────── */
 .warhammer-dbc .conditions-panel-title {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
-
-/* Кнопка «＋» — маленький квадрат */
-.warhammer-dbc .conditions-add-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: 2px;
-  cursor: pointer;
-  font-size: 0.9em;
-  line-height: 1;
-  padding: 0;
-  color: var(--wh-text-light);
-  margin-right: 8px;
-  transition: background 0.12s;
-  flex-shrink: 0;
-}
-.warhammer-dbc .conditions-add-btn:hover {
-  background: rgba(255, 255, 255, 0.22);
-}
-
 /* ── Техночудеса ───────────────────────────────────────────── */
-/* Иконки Когниции (⚙ зелёная) и Энергии (⚡ жёлтая) — {{{techIcon}}} */
+/* Иконки Когниции (⚙ зелёная) и Энергии (⚡ жёлтая) — {{{techIcon}}}
+*/
 .warhammer-dbc .wh-ico {
   width: 1em; height: 1em; vertical-align: -0.14em;
   flex-shrink: 0; display: inline-block;
@@ -54,37 +18,19 @@
 .warhammer-dbc .wh-ico-en  { color: var(--c-e8c33a); }
 /* В заголовках таблицы иконка чуть крупнее для читаемости */
 .warhammer-dbc .psy-powers-table th .wh-ico { width: 1.15em; height: 1.15em; }
-
-.warhammer-dbc .cognition-values { display: flex; align-items: center; gap: 4px; }
 .warhammer-dbc .cognition-input { width: 50px; }
-.warhammer-dbc .energy-bonus { font-size: 0.82em; color: var(--wh-text-mid, var(--c-5a4a30)); white-space: nowrap; }
-
-/* ── Энергосистемы и Фокусы (импланты Кибернетики Механикум) ── */
-.warhammer-dbc .tech-gen-row { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 8px; }
 .warhammer-dbc .tech-gen-btn {
   width: auto; padding: 3px 10px; background: var(--c-234a52); color: oklch(from var(--c-d0ece8) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0)));
   border: 1px solid var(--c-3a7a8a); border-radius: 3px; cursor: pointer;
   font-family: inherit; font-size: 0.82em; font-weight: 600; white-space: nowrap; transition: background 0.12s;
 }
 .warhammer-dbc .tech-gen-btn:hover { background: var(--c-2f6676); }
-.warhammer-dbc .tech-toggle-list { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 8px 6px; }
 .warhammer-dbc .tech-toggle {
   display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px;
   background: rgba(255, 255, 255, 0.06); border: 1px solid var(--wh-border, var(--c-7a5c2e));
   border-radius: 3px; cursor: pointer; font-size: 0.82em;
 }
 .warhammer-dbc .tech-toggle.is-active { background: rgba(var(--cr-3a7a8a), 0.2); border-color: var(--c-3a7a8a); }
-.warhammer-dbc .tech-toggle-name { font-weight: 600; }
-.warhammer-dbc .tech-toggle-src { font-size: 0.85em; color: var(--wh-text-mid, var(--c-5a4a30)); }
-.warhammer-dbc .tech-focus-list { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 8px 8px; }
-.warhammer-dbc .tech-focus-lbl { font-size: 0.82em; font-weight: 700; color: var(--wh-text-mid, var(--c-5a4a30)); }
-.warhammer-dbc .tech-focus-chip {
-  padding: 2px 7px; border-radius: 3px; font-size: 0.8em;
-  background: rgba(255, 255, 255, 0.06); border: 1px solid var(--wh-border, var(--c-7a5c2e));
-}
-.warhammer-dbc .tech-focus-chip.q-poor  { border-color: var(--c-aa3344); color: var(--c-cc6666); }
-.warhammer-dbc .tech-focus-chip.q-good  { border-color: var(--c-44aa77); color: var(--c-66bb99); }
-.warhammer-dbc .tech-focus-chip.q-best  { border-color: var(--c-cc9933); color: var(--c-ddbb66); }
 .warhammer-dbc .tech-add-btn {
   display: inline-flex; align-items: center; justify-content: center;
   width: 18px; height: 18px; margin-left: 8px; padding: 0;
@@ -106,18 +52,13 @@
   font-family: inherit; font-size: 0.84em; font-weight: 600; transition: background 0.12s;
 }
 .warhammer-dbc .cognition-rest-btn:hover, .warhammer-dbc .tech-scan-btn:hover { background: var(--c-5a2a0e); }
-.warhammer-dbc .noosphere-list { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; }
 .warhammer-dbc .noosphere-action { padding: 4px 6px; background: rgba(var(--cr-3a6a8a), 0.08); border-left: 3px solid var(--c-3a7a8a); border-radius: 2px; }
-.warhammer-dbc .noosphere-name { display: block; font-weight: 700; color: var(--c-234a52); font-size: 0.9em; }
-.warhammer-dbc .noosphere-desc { display: block; font-size: 0.88em; color: var(--wh-text); }
-
 /* ── Геносемя (Астартес) ───────────────────────────────────── */
 .warhammer-dbc .gene-seed-panel { border: 1px solid oklch(from var(--c-4a6a3a) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); }
 .warhammer-dbc .gene-seed-head {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px;
 }
 .warhammer-dbc .gene-origin-label { display: flex; flex-direction: column; gap: 2px; font-size: 0.82em; font-weight: 700; color: var(--wh-text-mid, var(--c-5a4a30)); flex: 1 1 220px; }
-.warhammer-dbc .gene-origin-input { width: 100%; }
 .warhammer-dbc .gene-apply-btn {
   width: auto; flex: 0 0 auto; padding: 4px 12px;
   background: oklch(from var(--c-2e4a22) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); color: oklch(from var(--c-d8e8c0) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); border: 1px solid oklch(from var(--c-4a6a3a) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); border-radius: 3px;
@@ -137,9 +78,7 @@
 .warhammer-dbc .gene-organ { padding: 4px 6px; background: oklch(from rgba(var(--cr-4a6a3a), 0.08) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); border-left: 3px solid oklch(from var(--c-4a6a3a) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); border-radius: 2px; }
 .warhammer-dbc .gene-organ-name { display: block; font-weight: 700; color: oklch(from var(--c-2e4a22) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); font-size: 0.9em; }
 .warhammer-dbc .gene-organ-effect { display: block; font-size: 0.88em; color: var(--wh-text, var(--c-1a1208)); }
-.warhammer-dbc .size-trait-badge { font-size: 0.78em; color: oklch(from var(--c-3a5a1a) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); font-weight: 600; }
 .warhammer-dbc .size-total-value { margin-left: 6px; font-weight: 700; color: oklch(from var(--c-3a5a1a) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); }
-
 /* ── Псайкана ──────────────────────────────────────────────── */
 .warhammer-dbc .psy-header {
   display: flex;
@@ -186,7 +125,6 @@
   font-family: inherit; font-size: 0.84em; font-weight: 600; transition: background 0.12s;
 }
 .warhammer-dbc .psy-action-btn:hover { background: var(--c-5a2a0e); }
-
 /* ── Черты (трейты) ───────────────────────────────────────── */
 .warhammer-dbc .trait-add-btn {
   display: inline-flex;
@@ -210,8 +148,6 @@
   flex-shrink: 0;
 }
 .warhammer-dbc .trait-add-btn:hover { background: rgba(255, 255, 255, 0.22); }
-
-.warhammer-dbc .traits-table .col-narrow { width: 64px; text-align: center; }
 .warhammer-dbc .trait-rating-cell { text-align: center; font-weight: 700; color: var(--wh-red, var(--c-8b1a1a)); white-space: nowrap; }
 .warhammer-dbc .trait-fx-cell { font-size: 0.92em; color: oklch(from var(--c-3a5a1a) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); }
 .warhammer-dbc .trait-fx-hint {
@@ -220,17 +156,7 @@
   color: var(--wh-text-mid, var(--c-5a4a30));
   margin: 2px 0 6px;
 }
-
 /* ── Активные состояния: теги ────────────────────────────── */
-.warhammer-dbc .conditions-active-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 5px;
-  padding: 7px 10px 9px;
-  background: var(--wh-parchment2);
-  min-height: 36px;
-}
-
 .warhammer-dbc .conditions-empty {
   text-align: center;
   font-style: italic;
@@ -238,53 +164,7 @@
   padding: 7px 10px;
   font-size: 0.86em;
 }
-
 /* ── Тег состояния ───────────────────────────────────────── */
-.warhammer-dbc .condition-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 2px 5px 2px 7px;
-  border-radius: 10px;
-  border: 1px solid var(--wh-border);
-  background: var(--wh-parchment);
-  font-size: 0.84em;
-  white-space: nowrap;
-  user-select: none;
-}
-
-/* Цветовые акценты */
-.warhammer-dbc .condition-tag.cond-bleeding      { border-color:var(--c-c0392b); background:rgba(var(--cr-c0392b), 0.1); }
-.warhammer-dbc .condition-tag.cond-haemorrhaging { border-color:#8b0000; background:rgba(139, 0, 0, 0.13); }
-.warhammer-dbc .condition-tag.cond-stunned       { border-color:var(--c-8e44ad); background:rgba(var(--cr-8e44ad), 0.1); }
-.warhammer-dbc .condition-tag.cond-fatigued      { border-color:var(--c-c0801a); background:rgba(var(--cr-c0801a), 0.1); }
-.warhammer-dbc .condition-tag.cond-poisoned      { border-color:oklch(from var(--c-27ae60) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); background:oklch(from rgba(var(--cr-27ae60), 0.1) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); }
-.warhammer-dbc .condition-tag.cond-prone         { border-color:var(--c-7f8c8d); background:rgba(var(--cr-7f8c8d), 0.1); }
-.warhammer-dbc .condition-tag.cond-unconscious   { border-color:var(--c-2c3e50); background:rgba(var(--cr-2c3e50), 0.12); }
-.warhammer-dbc .condition-tag.cond-blinded       { border-color:var(--c-5d4037); background:rgba(var(--cr-5d4037), 0.1); }
-.warhammer-dbc .condition-tag.cond-deafened      { border-color:var(--c-546e7a); background:rgba(var(--cr-546e7a), 0.1); }
-.warhammer-dbc .condition-tag.cond-burning       { border-color:var(--c-e67e22); background:rgba(var(--cr-e67e22), 0.12); }
-.warhammer-dbc .condition-tag.cond-radiation     { border-color:oklch(from var(--c-2ecc71) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); background:oklch(from rgba(var(--cr-2ecc71), 0.1) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); }
-.warhammer-dbc .condition-tag.cond-hallucinogenic{ border-color:var(--c-9b59b6); background:rgba(var(--cr-9b59b6), 0.1); }
-.warhammer-dbc .condition-tag.cond-pinned        { border-color:var(--c-e74c3c); background:rgba(var(--cr-e74c3c), 0.1); }
-.warhammer-dbc .condition-tag.cond-crippling     { border-color:var(--c-795548); background:rgba(var(--cr-795548), 0.1); }
-.warhammer-dbc .condition-tag.cond-addicted      { border-color:var(--c-f39c12); background:rgba(var(--cr-f39c12), 0.1); }
-
-.warhammer-dbc .condition-tag-icon { font-size: 1em; flex-shrink: 0; }
-
-.warhammer-dbc .condition-tag-name {
-  color: var(--wh-text-dark);
-  font-weight: 700;
-  font-size: 1em;
-}
-
-/* Поле уровня внутри тега */
-.warhammer-dbc .condition-tag-level-wrap {
-  display: inline-flex;
-  align-items: center;
-  margin-left: 1px;
-}
-
 .warhammer-dbc .condition-level-input {
   width: 30px;
   padding: 0 2px;
@@ -296,31 +176,6 @@
   color: var(--wh-text-dark);
   height: 16px;
 }
-
-/* Кнопка ✕ снять состояние */
-.warhammer-dbc .condition-remove-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 14px;
-  height: 14px;
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-size: 0.75em;
-  padding: 0;
-  color: rgba(0, 0, 0, 0.4);
-  margin-left: 1px;
-  border-radius: 50%;
-  line-height: 1;
-  transition: color 0.12s, background 0.12s;
-  flex-shrink: 0;
-}
-.warhammer-dbc .condition-remove-btn:hover {
-  color: #8b0000;
-  background: rgba(139, 0, 0, 0.12);
-}
-
 /* ── Диалог добавления состояния (когитатор) ─────────────── */
 .wh-add-condition-dialog .add-cond-list {
   display: grid;
@@ -355,11 +210,9 @@
 }
 .wh-add-condition-dialog .add-cond-name { color: var(--th-text-hi, var(--c-eafff4)); }
 .wh-add-condition-dialog .add-cond-icon { display: inline-flex; flex: 0 0 auto; }
-
 /* Обёртка inline-svg иконок состояний — выравнивание глифа */
 .wh-cond-ico { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; line-height: 0; }
 .wh-cond-ico svg { display: block; }
-
 /* ── Активные препараты ──────────────────────────────────── */
 .warhammer-dbc .effect-card {
   border: 1px solid var(--wh-border);
@@ -370,7 +223,6 @@
   padding: 6px 8px;
   font-size: 0.88em;
 }
-
 .warhammer-dbc .effect-card-header {
   display: flex;
   align-items: center;
@@ -378,9 +230,7 @@
   flex-wrap: nowrap;
   min-width: 0;
 }
-
 .warhammer-dbc .effect-icon { font-size: 1.05em; flex-shrink: 0; }
-
 .warhammer-dbc .effect-name {
   font-weight: 700;
   color: var(--wh-text-dark);
@@ -389,21 +239,18 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-
 .warhammer-dbc .effect-category {
   color: var(--wh-text-mid);
   font-size: 0.85em;
   font-style: italic;
   flex-shrink: 0;
 }
-
 .warhammer-dbc .effect-delivery {
   color: var(--wh-text-mid);
   font-size: 0.83em;
   font-style: italic;
   flex-shrink: 0;
 }
-
 .warhammer-dbc .effect-duration,
 .warhammer-dbc .effect-rounds {
   font-size: 0.85em;
@@ -413,7 +260,6 @@
   flex-shrink: 0;
   white-space: nowrap;
 }
-
 /* Кнопка ✕ деактивировать — маленький квадрат */
 .warhammer-dbc .effect-deactivate-btn {
   display: inline-flex;
@@ -436,37 +282,31 @@
   color: var(--wh-red);
   border-color: var(--wh-red);
 }
-
 .warhammer-dbc .effect-stat-mods {
   margin-top: 3px;
   font-size: 0.86em;
   color: oklch(from var(--c-3a5a1a) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0)));
   font-weight: 700;
 }
-
 .warhammer-dbc .effect-char-damage {
   margin-top: 3px;
   font-size: 0.86em;
   color: var(--wh-fail, #ff7a7a);
   font-weight: 700;
 }
-
 .warhammer-dbc .effect-desc {
   margin-top: 3px;
   color: var(--wh-text);
   font-size: 0.88em;
   line-height: 1.4;
 }
-
 .warhammer-dbc .effect-special-list { margin-top: 3px; }
-
 .warhammer-dbc .effect-special-line {
   font-size: 0.84em;
   color: var(--wh-text-mid);
   font-weight: 600;
   line-height: 1.4;
 }
-
 .warhammer-dbc .effect-after {
   margin-top: 3px;
   color: var(--wh-warn, #f0b84c);
@@ -476,18 +316,15 @@
   border-top: 1px dashed var(--cs-line, var(--wh-border-light));
   padding-top: 3px;
 }
-
 /* ── Таблица применения препаратов ───────────────────────── */
 .warhammer-dbc .effects-drug-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.86em;
 }
-
 .warhammer-dbc .effects-drug-table thead tr {
   background: var(--wh-panel-mid, var(--c-3a2a1a));
 }
-
 .warhammer-dbc .effects-drug-table thead th {
   color: var(--wh-text-light);
   padding: 4px 6px;
@@ -496,24 +333,19 @@
   font-size: 0.86em;
   letter-spacing: 0.04em;
 }
-
 .warhammer-dbc .effects-drug-table tbody tr {
   border-bottom: 1px solid var(--wh-border-light);
 }
-
 .warhammer-dbc .effects-drug-table tbody tr:hover {
   background: rgba(var(--cr-c8a45a), 0.1);
 }
-
 .warhammer-dbc .effects-drug-table tbody td {
   padding: 4px 6px;
   color: var(--wh-text);
   font-weight: 500;
   vertical-align: middle;
 }
-
 .warhammer-dbc .drug-name-cell { white-space: nowrap; }
-
 .warhammer-dbc .drug-name-link {
   cursor: pointer;
   color: var(--wh-text-dark);
@@ -522,28 +354,23 @@
   transition: color 0.12s;
 }
 .warhammer-dbc .drug-name-link:hover { color: var(--wh-red, #8b0000); }
-
 /* Колонка длительности — не переносить */
 .warhammer-dbc .drug-duration-cell {
   white-space: nowrap;
   text-align: center;
   padding: 4px 6px;
 }
-
 .warhammer-dbc .drug-qty-cell {
   text-align: center;
   font-weight: 600;
 }
-
 .warhammer-dbc .drug-row-active { background: oklch(from rgba(var(--cr-4caf50), 0.07) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))) !important; }
-
 .warhammer-dbc .drug-active-dot {
   color: oklch(from var(--c-4caf50) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0)));
   font-size: 0.75em;
   margin-left: 2px;
   vertical-align: middle;
 }
-
 /* Кнопки применения препарата */
 .warhammer-dbc .drug-apply-actions {
   display: flex;
@@ -553,7 +380,6 @@
   justify-content: flex-end;
   align-items: center;
 }
-
 /* Маленькая иконка теста зависимости рядом с названием препарата */
 .warhammer-dbc .drug-name-test-btn {
   padding: 0 5px;
@@ -562,7 +388,6 @@
   margin-left: 4px;
   vertical-align: middle;
 }
-
 .warhammer-dbc .drug-apply-btn,
 .warhammer-dbc .drug-apply-other-btn {
   background: var(--wh-panel-dark);
@@ -581,14 +406,12 @@
 .warhammer-dbc .drug-apply-other-btn:hover:not(:disabled) { background: var(--c-5a2a0e); }
 .warhammer-dbc .drug-apply-btn:disabled,
 .warhammer-dbc .drug-apply-other-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-
 /* «На другом» — отличаем синеватым акцентом */
 .warhammer-dbc .drug-apply-other-btn {
   background: var(--c-1f3a52);
   border-color: var(--c-2f5a7a);
 }
 .warhammer-dbc .drug-apply-other-btn:hover:not(:disabled) { background: var(--c-2f5a7a); }
-
 .warhammer-dbc .effects-empty {
   text-align: center;
   font-style: italic;
@@ -596,29 +419,7 @@
   padding: 8px;
   font-size: 0.88em;
 }
-
 /* ── Пост-эффект карточки ────────────────────────────────────────────────── */
-
-/* Карточка в режиме пост-эффекта — тёмно-бордовая левая полоса */
-.warhammer-dbc .effect-card-aftereffect {
-  border-left-color: var(--c-5a1a8b);
-  background: rgba(var(--cr-5a1a8b), 0.04);
-}
-
-/* Бейдж «🔻 ПОСТ» в шапке */
-.warhammer-dbc .effect-aftereffect-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 6px;
-  background: var(--c-5a1a8b);
-  color: var(--c-f0e8ff);
-  font-size: 0.75em;
-  font-weight: 700;
-  border-radius: 3px;
-  letter-spacing: 0.04em;
-  flex-shrink: 0;
-}
-
 /* Кнопка «🔻 Конец действия» */
 .warhammer-dbc .effect-trigger-after-btn {
   display: inline-flex;
@@ -642,19 +443,11 @@
   background: var(--c-5a1a8b);
   border-color: var(--c-9a5acb);
 }
-
-/* Текст описания в режиме пост-эффекта */
-.warhammer-dbc .effect-desc-after {
-  color: #d4a8ff;
-  font-weight: 600;
-}
-
 /* Карточка активного препарата в режиме пост-эффекта */
 .warhammer-dbc .effect-card-after {
   border-left-color: #b884f5;
   background: color-mix(in srgb, #9a5ae0 10%, transparent);
 }
-
 /* Бейдж состояния в шапке карточки (активен / пост-эффект) */
 .warhammer-dbc .effect-state-badge {
   display: inline-flex;
@@ -675,41 +468,24 @@
   border-color: color-mix(in srgb, #d4a8ff 52%, transparent);
   color: #d4a8ff;
 }
-
 /* Блок с кнопкой действия под карточкой */
 .warhammer-dbc .effect-card-actions {
   margin-top: 5px;
   display: flex;
   justify-content: flex-end;
 }
-
 /* Подсветка строки «пост-эффект активен» */
 .warhammer-dbc .effect-after-running {
   color: #d4a8ff;
   border-top-color: color-mix(in srgb, #d4a8ff 45%, transparent);
 }
-
-/* Формула дайсов пост-эффекта */
-.warhammer-dbc .effect-after-dice {
-  margin-top: 3px;
-  font-size: 0.88em;
-  font-weight: 700;
-  color: var(--wh-fail, #ff7a7a);
-}
-
 /* ── Зависимости ─────────────────────────────────────────────────────────── */
-
-.warhammer-dbc .panel-title-addiction {
-  background: var(--c-5a2a00);
-}
-
 .warhammer-dbc .addictions-list {
   padding: 6px 8px;
   display: flex;
   flex-direction: column;
   gap: 5px;
 }
-
 .warhammer-dbc .addiction-entry {
   border: 1px solid var(--c-c07000);
   border-left: 3px solid var(--c-e08000);
@@ -718,41 +494,33 @@
   padding: 5px 8px;
   font-size: 0.88em;
 }
-
 .warhammer-dbc .addiction-header {
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
 }
-
-.warhammer-dbc .addiction-icon { font-size: 1em; flex-shrink: 0; }
-
 .warhammer-dbc .addiction-name {
   font-weight: 700;
   color: var(--wh-text-dark);
   flex-shrink: 0;
 }
-
 .warhammer-dbc .addiction-test {
   font-size: 0.88em;
   color: var(--wh-text-mid);
   font-weight: 600;
 }
-
 .warhammer-dbc .addiction-freq {
   font-size: 0.85em;
   color: var(--wh-text-mid);
   font-style: italic;
   margin-left: auto;
 }
-
 .warhammer-dbc .addiction-status-on {
   font-size: 0.8em;
   font-weight: 700;
   color: var(--c-c0392b);
 }
-
 .warhammer-dbc .addiction-test-btn {
   flex: 0 0 auto;
   width: auto;
@@ -771,7 +539,6 @@
   transition: background 0.12s;
 }
 .warhammer-dbc .addiction-test-btn:hover { background: var(--c-7a3a00); }
-
 /* ✕ снять зависимость — маленький квадрат */
 .warhammer-dbc .addiction-remove-btn {
   flex: 0 0 auto;
@@ -796,20 +563,17 @@
   background: rgba(139, 0, 0, 0.12);
   border-color: #8b0000;
 }
-
 .warhammer-dbc .addiction-penalty {
   margin-top: 3px;
   font-size: 0.86em;
   font-weight: 700;
   color: var(--wh-fail, #ff7a7a);
 }
-
 .warhammer-dbc .addiction-dose {
   margin-top: 2px;
   font-size: 0.84em;
   color: var(--cs-muted, var(--wh-text-mid));
 }
-
 /* ── Листе препарата — блок пост-эффекта ─────────────────────────────────── */
 
 .drug-aftereffect-toggle-row {
@@ -817,12 +581,10 @@
   border-top: 1px dashed var(--cs-line, var(--wh-border-light));
   margin-top: 4px;
 }
-
 .drug-aftereffect-toggle-label {
   font-weight: 600;
   color: color-mix(in srgb, var(--cs-rim-hi, #f0d48a) 35%, #d4a8ff);
 }
-
 .drug-aftereffect-block {
   margin-top: 6px;
   border: 1px solid color-mix(in srgb, #d4a8ff 42%, var(--cs-line, rgba(196, 156, 78, 0.34)));
@@ -831,7 +593,6 @@
   background: color-mix(in srgb, #9a5ae0 10%, var(--cs-bg-0, #060908));
   padding: 6px 8px;
 }
-
 .drug-aftereffect-header {
   font-weight: 700;
   font-size: 0.88em;
@@ -841,7 +602,6 @@
   margin-bottom: 5px;
   text-transform: uppercase;
 }
-
 .drug-aftereffect-submods-title {
   font-size: 0.83em;
   font-weight: 600;
@@ -850,14 +610,6 @@
   border-top: 1px dashed var(--cs-line, var(--wh-border-light));
   padding-top: 4px;
 }
-
-/* Значок активного пост-эффекта в таблице */
-.warhammer-dbc .drug-after-dot {
-  color: #d4a8ff;
-  font-size: 0.85em;
-  margin-left: 2px;
-}
-
 /* Бейдж «Пост-эффект» в статусе листа предмета */
 .drug-active-badge-after {
   background: var(--c-5a1a8b) !important;
@@ -872,7 +624,6 @@
   font-weight: 600;
   margin-top: 2px;
 }
-
 /* ── Таланты ───────────────────────────────────────────────── */
 .warhammer-dbc .talent-add-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 3px;
@@ -882,17 +633,7 @@
   white-space: nowrap; color: var(--wh-text-light); flex-shrink: 0; transition: background 0.12s;
 }
 .warhammer-dbc .talent-add-btn:hover { background: rgba(255, 255, 255, 0.22); }
-.warhammer-dbc .talents-table .col-narrow { width: 36px; text-align: center; }
-.warhammer-dbc .talent-tier-cell { text-align: center; font-weight: 700; }
-.warhammer-dbc .talent-apt-cell,
-.warhammer-dbc .talent-req-cell { font-size: 0.88em; color: var(--wh-text-mid); }
-
 /* ── Мутации и Дары Богов (стр. 440-460) ───────────────────── */
-/* Заголовок раздела — flex-ряд, иначе Foundry растягивает кнопки на всю
-   ширину и они вылезают из плашки (было: 🎲 во всю строку). */
-.warhammer-dbc .effects-subsection > .panel-title {
-  display: flex; align-items: center; gap: 6px;
-}
 .warhammer-dbc .mutation-add-btn,
 .warhammer-dbc .mutation-roll-btn,
 .warhammer-dbc .godgift-add-btn,
@@ -916,7 +657,6 @@
 .warhammer-dbc .godgift-god {
   font-size: 0.8em; text-align: center; color: var(--wh-accent, var(--c-4dffa6)); white-space: nowrap;
 }
-
 /* ── Навигатор ─────────────────────────────────────────────── */
 .warhammer-dbc .nav-add-btn {
   display: inline-flex; align-items: center; justify-content: center;
@@ -933,8 +673,6 @@
   font-size: 0.82em; font-weight: 600; white-space: nowrap; transition: background 0.12s;
 }
 .warhammer-dbc .nav-activate-btn:hover { background: var(--c-2a5a82); }
-.warhammer-dbc .navigator-house-input { margin-top: 3px; width: 100%; font-size: 0.9em; }
-
 /* ── Ментальные расстройства — компактные кнопки ───────────── */
 .warhammer-dbc .disorder-test-btn {
   flex: 0 0 auto; width: auto; margin-left: auto; padding: 2px 9px;
@@ -951,7 +689,6 @@
 }
 .warhammer-dbc .disorder-remove-btn:hover { background: var(--c-b02020); }
 .warhammer-dbc .disorders-list .effect-card-header { gap: 8px; align-items: center; }
-
 /* ── Болезни ─────────────────────────────────────────────── */
 .warhammer-dbc .diseases-list { display: flex; flex-direction: column; gap: 6px; }
 .warhammer-dbc .effect-card-disease { border-left: 4px solid oklch(from var(--c-5a8a3a) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); }
@@ -971,9 +708,6 @@
 .warhammer-dbc .disease-remove-btn:hover { background: var(--c-b02020); color: #ffffff; }
 .warhammer-dbc .effect-card-disease .effect-card-header { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .warhammer-dbc .effect-card-disease .effect-name { flex: 1 1 auto; }
-
-/* ── Описание таланта/черты/мутации в выпадающей строке ── */
-.warhammer-dbc .ability-toggle-col { width: 26px; }
 .warhammer-dbc .ability-toggle-cell { text-align: center; padding: 0 !important; }
 .warhammer-dbc .ability-detail-toggle {
   width: 20px; height: 20px; padding: 0; cursor: pointer; line-height: 1;
@@ -988,13 +722,11 @@
   border-top: none;
 }
 .warhammer-dbc .ability-detail-text { font-size: 1em; line-height: 1.5; color: var(--wh-text); white-space: pre-wrap; }
-
 /* Вкладка ПСИ: превью порога теста + урон под названием силы */
 .warhammer-dbc .psy-thr-cell { text-align: center; white-space: nowrap; }
 .warhammer-dbc .psy-thr { font-size: 0.86em; font-weight: bold; color: var(--c-c49ae0); }
 .warhammer-dbc .psy-thr-na { color: var(--c-6a5a7a); }
 .warhammer-dbc .psy-dmg-sub { color: var(--c-d88a8a); }
-
 /* Мини-кнопки в заголовках панелей (расстройства: d100 и ＋).
    Отдельный класс, а не .conditions-add-btn: тот вешает обработчик добавления
    СОСТОЯНИЯ, из-за чего по клику открывались сразу два окна. */

@@ -1,0 +1,100 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   5. КУЗНИЦА БЕСТИАРИЯ (.wh-bestiary-dialog) — ПОЛНАЯ 7-ТЕМНАЯ АДАПТАЦИЯ
+   ═══════════════════════════════════════════════════════════════════════════ */
+html .application.wh-bestiary-dialog {
+  --bf-bg:      var(--cs-bg-0);
+  --bf-panel:   var(--cs-bg-1);
+  --bf-panel-2: color-mix(in srgb, var(--cs-bg-1) 82%, var(--cs-rim) 18%);
+  --bf-line:    var(--cs-line);
+  --bf-gold:    var(--cs-rim);
+  --bf-gold-hi: var(--cs-rim-hi);
+  --bf-text:    var(--cs-ink);
+  --bf-muted:   var(--cs-muted);
+  --bf-teal:    var(--cs-acc);
+}
+html .application.wh-bestiary-dialog > .window-content {
+  background:
+    radial-gradient(circle at 84% 0%, color-mix(in srgb, var(--cs-acc) 12%, transparent), transparent 44%),
+    linear-gradient(180deg, rgba(2, 4, 8, 0.34), rgba(2, 4, 8, 0.64)),
+    var(--cs-canvas-url) center / cover no-repeat !important;
+}
+html .application.wh-bestiary-dialog .bf-header {
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.44)),
+    var(--cs-header-url) center / 100% 100% no-repeat !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 68%, #000) !important;
+}
+html .application.wh-bestiary-dialog .bf-brand-sigil {
+  width: 44px !important;
+  height: 44px !important;
+  transform: none !important;
+  border: none !important;
+  border-radius: 50% !important;
+  background: var(--rt-chat-dial-url) center / 100% 100% no-repeat !important;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.9));
+}
+html .application.wh-bestiary-dialog .bf-brand-sigil i {
+  transform: none !important;
+  color: var(--cs-rim-hi) !important;
+}
+html .application.wh-bestiary-dialog .bf-brand-sigil img {
+  width: 38px !important;
+  height: 38px !important;
+  object-fit: contain !important;
+  display: block;
+  border: 0 !important;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.85));
+}
+html .application.wh-bestiary-dialog .bf-brand h2 {
+  font-family: var(--cs-f-title) !important;
+  color: var(--cs-ink-hi) !important;
+  text-shadow: 0 2px 5px #000;
+}
+html .application.wh-bestiary-dialog .bf-tabs button {
+  border: 5px solid transparent !important;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 76 18 84 fill / 5px 8px stretch !important;
+  background: transparent !important;
+  color: var(--cs-muted) !important;
+  font-family: var(--cs-f-title) !important;
+  font-weight: 700 !important;
+  filter: var(--cs-tab-flt, none);
+}
+html .application.wh-bestiary-dialog .bf-tabs button.active {
+  border-image-source: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) !important;
+  color: #ffffff !important;
+  filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 6px var(--cs-glow));
+}
+html .application.wh-bestiary-dialog :is(input[type="text"], input[type="search"], input[type="number"]) {
+  border: 1px solid transparent !important;
+  border-image-source: var(--rt-chat-well-url) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 4px 6px !important;
+  border-image-repeat: stretch !important;
+  padding: 4px 10px !important;
+  line-height: 1.25 !important;
+  box-sizing: border-box !important;
+  background: transparent !important;
+  color: var(--cs-ink-hi) !important;
+}
+html .application.wh-bestiary-dialog .bf-search input[type="search"],
+html .application.wh-bestiary-dialog .bf-search input[type="text"] {
+  padding-left: 30px !important;
+}
+html .application.wh-bestiary-dialog :is(.bf-primary, .bf-create-actions button, .bf-gen-actions button, .bf-more, .bf-preview-open, .bf-preview-mini, .bf-sync-btn, .bf-preset, .bf-seed button, .bf-clear, .bf-reset, .sf-plan button[data-action="sf-reroll"]) {
+  border: 4px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-btn-url) !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
+  border-image-width: 4px 6px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  color: var(--cs-ink-hi) !important;
+  font-family: var(--cs-f-ui) !important;
+  font-weight: 700 !important;
+  height: auto !important;
+  min-height: 28px;
+}
+html .application.wh-bestiary-dialog :is(.bf-primary, .bf-create-actions button, .bf-gen-actions button, .bf-more, .bf-preview-open, .bf-preview-mini, .bf-sync-btn, .bf-preset, .bf-seed button, .bf-clear, .bf-reset, .sf-plan button[data-action="sf-reroll"]):hover:not(:disabled) {
+  color: #ffffff !important;
+  filter: brightness(1.24) drop-shadow(0 0 7px var(--cs-glow));
+}

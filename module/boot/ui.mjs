@@ -20,7 +20,7 @@ import { initSidebarRail, applySidebarRail } from "../ui/sidebar-rail.mjs";
 import { initDirectoryIcons } from "../ui/directory-icons.mjs";
 import { registerCraftSync, migrateLegacyCraftProjects, notifyCraftRefresh } from "../apps/craft/store.mjs";
 import { registerTradeSync, notifyTradeRefresh } from "../apps/trade/store.mjs";
-import { registerRelationsSync, syncKnownNpcActorSnapshot } from "../apps/relations/store.mjs";
+import { registerRelationsSync, syncKnownNpcActorSnapshotLazy as syncKnownNpcActorSnapshot } from "../apps/relations/boot.mjs";
 import { initLanguagesChat, setChatLanguage, createLanguageChatMessage } from "../chat/languages-ui.mjs";
 
 registerSystemSettingsUI();
@@ -298,7 +298,7 @@ Hooks.on("updateUser", (_user, changes) => {
   refreshSceneUi();
 });
 // Список игроков перерисовывается при активности/подключении — обновляем присутствие.
-Hooks.on("renderPlayerList", refreshSceneUi);
+Hooks.on("renderPlayers", refreshSceneUi);
 
 // ── Нексус: перенос через единый GM-релей (`nexusTeleport`) + совместимость с nexusReq ──
 Hooks.once("ready", () => {

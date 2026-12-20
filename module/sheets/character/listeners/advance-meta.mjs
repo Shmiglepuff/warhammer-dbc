@@ -12,7 +12,6 @@ import { Dialog, cultFxOf, talentGroupOf } from "../shared.mjs";
 import { esc } from "../../../helpers/html.mjs";
 import { charImpCostFor, loyalAffilFriendly } from "./advance-chars.mjs";
 import { skillCumCostFor } from "./advance-skills.mjs";
-import { pickFreeBodySide, planFrameInstallTransition, systemDefForImplant } from "../../../apps/surgeon-catalog.mjs";
 import { fastLearnerPctFromActor, applyFastLearnerXp } from "../../../constants/fast-learner.mjs";
 
 export function bindAdvanceMeta(html) {
@@ -57,6 +56,7 @@ export function bindAdvanceMeta(html) {
       }
       ui.notifications?.info(`Имплант извлечён (на складе): ${item.name}`);
     } else {
+      const { pickFreeBodySide, planFrameInstallTransition, systemDefForImplant } = await import("../../../apps/surgeon-catalog.mjs");
       const allItems = this.actor.items.contents ?? [...this.actor.items];
       const framePlan = planFrameInstallTransition(allItems, item, { actorRace: this.actor.system?.race });
       if (framePlan.toExtract.length) {

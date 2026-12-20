@@ -202,8 +202,9 @@ export function computeProtectorateSnapshot({
         breakdown.popUpkeep += up;
       }
 
+      const usesImperialProtectorate = !st.campaign?.mode || st.campaign.mode === "rogueTrader";
       const baseRate = TITHE_RATES[b.tithe] || 0;
-      const effRate = (baseRate > 0 && band.titheActive) ? baseRate * mods.titheMul : 0;
+      const effRate = (usesImperialProtectorate && baseRate > 0 && band.titheActive) ? baseRate * mods.titheMul : 0;
       const exSet = new Set(b.titheExempt || []);
       let titheTotal = 0;
       if (effRate > 0) {
@@ -251,8 +252,9 @@ export function computeProtectorateSnapshot({
     fleetRows.push({ ...sh, typeLabel: base.label, upkeep: cost });
   }
 
-  if (mods.provisionsTax > 0) addExp("provisions", mods.provisionsTax, breakdown.obligations);
-  if (mods.plasteelTax > 0) addExp("plasteel", mods.plasteelTax, breakdown.obligations);
+  const usesImperialObligations = !st.campaign?.mode || st.campaign.mode === "rogueTrader";
+  if (usesImperialObligations && mods.provisionsTax > 0) addExp("provisions", mods.provisionsTax, breakdown.obligations);
+  if (usesImperialObligations && mods.plasteelTax > 0) addExp("plasteel", mods.plasteelTax, breakdown.obligations);
   for (const [k, v] of Object.entries(otherCosts || {})) addExp(k, v, breakdown.other);
 
   let contractPfMod = 0;

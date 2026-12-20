@@ -46,7 +46,7 @@ export async function executeQuickAttack(actor, item, targetToken = null) {
   const activeProfile = profIdx >= 0 ? (atkProfiles[profIdx] || null) : null;
 
   const propSource = (activeProfile && Array.isArray(activeProfile.weaponProps) && activeProfile.weaponProps.length)
-    ? { system: { weaponProps: activeProfile.weaponProps } }
+    ? { type: item.type, name: item.name, flags: item.flags, system: { ...(item.system || {}), weaponProps: activeProfile.weaponProps } }
     : item;
   const entries = mergeWeaponPropEntries(propSource, modFx, loadedAmmo);
   if (Array.isArray(gripDef?.addProps) && gripDef.addProps.length) {

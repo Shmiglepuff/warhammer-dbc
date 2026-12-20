@@ -166,7 +166,10 @@ test("resolveStarAppearance & deriveStarPaletteFromHex work for stars and Black/
 });
 
 test("3D WebGL2 shaders, planet specs, system3d bodies, and sector screen radii honor custom colors & sizes 1-10", () => {
-  const planet3dSrc = fs.readFileSync(new URL("../module/apps/sector/planet-3d.mjs", import.meta.url), "utf8");
+  const planet3dSrc = [
+    "../module/apps/sector/planet-3d.mjs",
+    "../module/apps/sector/webgl/planet-3d-shaders.mjs"
+  ].map(rel => fs.readFileSync(new URL(rel, import.meta.url), "utf8")).join("\n");
   assert.ok(planet3dSrc.includes("uniform float uSizeScale"), "planet-3d.mjs shader must declare uSizeScale uniform");
   assert.ok(SKY_FS.includes("uStarScale"), "SKY_FS must declare uStarScale uniform");
   assert.ok(BELT_VS.includes("uStarScale"), "BELT_VS must declare uStarScale uniform");

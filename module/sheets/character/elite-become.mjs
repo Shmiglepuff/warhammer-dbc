@@ -10,6 +10,7 @@ import { eliteEmblemPath, eliteEmblemUrl } from "../../constants/elite-icons.mjs
 import { ruSpecialty, specialtyMatches } from "../../constants/skills.mjs";
 import { packDocs } from "../../helpers/pack-cache.mjs";
 import { esc } from "../../helpers/html.mjs";
+import { ensureStyle } from "../../helpers/lazy-css.mjs";
 import { flushTalentHookQueue } from "../../helpers/talent-queue.mjs";
 import { applyChatMode, chatMode } from "../../helpers/utils.mjs";
 import {
@@ -238,6 +239,7 @@ async function grantElitePowers(actor, entry, flag) {
 export class EliteBecomeMixin {
   /** Окно Становления: требования, выборы, флажки — затем выдача. */
   async _becomeElite(entry) {
+    await ensureStyle("elite-dialogs");
     const split = (s) => (typeof this._splitTopLevel === "function" ? this._splitTopLevel(s) : splitTopLevel(s));
     const charParts = eliteCharParts(entry.charBonus);
     const traitTokens = split(entry.freeTraits || "");
@@ -487,7 +489,11 @@ export class EliteBecomeMixin {
       rejectClose: false
     });
     if (!res || res === "cancel") return;
-    if (res._nameOnly) return this._setEliteName(entry.name, entry, !!res.xp, res.mode || "replace", { freezeSlot: !!res.freezeSlot, burnFate: !!res.burnFate, applyPatron: !!res.applyPatron });
+    if (res._nameOnly) {
+      const mode = res.mode || "replace";
+      if (mode !== "add") await this._revokeElite(mode === "replaceOne" ? entry.name : null);
+      return this._setEliteName(entry.name, entry, !!res.xp, mode, { freezeSlot: !!res.freezeSlot, burnFate: !!res.burnFate, applyPatron: !!res.applyPatron });
+    }
     await this._applyElite(entry, res, charParts, traitTokens);
   }
 
@@ -581,6 +587,8 @@ export class EliteBecomeMixin {
       acc.psyRating += Number(d.psyRating) || 0;
       return acc;
     }, { wounds: 0, cor: 0, ins: 0, psyRating: 0 });
+    await this.actor.deleteEmbeddedDocuments("Item", items.map(i => i.id));
+    await flushTalentHookQueue(this.actor);
     const s = this.actor.system;
     const upd = {};
     if (mk.wounds) {
@@ -596,8 +604,6 @@ export class EliteBecomeMixin {
       const basePR = Number(this.actor._source?.system?.psyker?.rating ?? s.psyker?.rating) || 0;
       upd["system.psyker.rating"] = Math.max(0, basePR - mk.psyRating);
     }
-    await this.actor.deleteEmbeddedDocuments("Item", items.map(i => i.id));
-    await flushTalentHookQueue(this.actor);
     if (Object.keys(upd).length) await this.actor.update(upd);
   }
 

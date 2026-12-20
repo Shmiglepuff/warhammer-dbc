@@ -20,7 +20,6 @@ import {
 import { evaluateFatiguePenalty } from "../../combat/reaction-tracker.mjs";
 import { _toggleShield } from "../../../combat/shield.mjs";
 import { SKILLS_DEF, GROUP_SKILLS_DEF } from "../../../constants/skills.mjs";
-import { openMinionManager } from "../minion-manager.mjs";
 import { SKILL_FALLBACK_DEF } from "./spec-builder.mjs";
 
 let _autoCombatPromise = null;
@@ -381,8 +380,10 @@ export async function executeCustomAction(actionKey, actorRef = "") {
       const { openEliteEngineHub } = await import("../elite-engine-hub.mjs");
       return { ok: true, app: openEliteEngineHub(actor) };
     }
-    case "minion-manager":
+    case "minion-manager": {
+      const { openMinionManager } = await import("../minions/view.mjs");
       return { ok: true, app: openMinionManager(actor) };
+    }
     case "frenzy":
       if (!actor) {
         globalThis.ui?.notifications?.warn?.("Выберите токен персонажа.");

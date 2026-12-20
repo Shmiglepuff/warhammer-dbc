@@ -9,7 +9,7 @@ import { stampQualityOriginFlags } from "../constants/quality.mjs";
 import { fatiguePenaltyForActor } from "../data/derived/character.mjs";
 export { fatiguePenaltyForActor };
 import { ensureActorTabTemplate, ensureCharacterCoreTemplates } from "../helpers/template-loader.mjs";
-import { ensureStyle } from "../helpers/lazy-css.mjs";
+import { ensureStyle, ensureActorTabStyle } from "../helpers/lazy-css.mjs";
 import { buildGetData } from "./sheet-helpers.mjs";
 import { WhActorSheetBase, wrapLegacyDom } from "./v2/legacy-sheet.mjs";
 import { closeContextMenu } from "./v2/dom-compat.mjs";
@@ -17,8 +17,7 @@ import { applyOriginFactionsContext } from "./actor/context-origin-factions.mjs"
 import { applyVitalsSensorsContext } from "./actor/context-vitals-sensors.mjs";
 import { InfamyControllerMixin } from "./actor/infamy-controller.mjs";
 import { SAFE_VIEW_SELECTOR, needContextBlock, needListener, resolveTabNeed, tabNeedsDraggableItems } from "./actor/lazy-tabs.mjs";
-import { buildRelationsContext } from "./actor/relations-context.mjs";
-import { registerRelationsRefresher, unregisterRelationsRefresher } from "../apps/relations/store.mjs";
+import { registerRelationsRefresher, unregisterRelationsRefresher } from "../apps/relations/boot.mjs";
 import { RollMixin } from "./character/rolls.mjs";
 import { XENO_THEMES, applyMixins, splitTopLevel } from "./character/shared.mjs";
 import { bindGeneral } from "./character/listeners/general.mjs";
@@ -30,7 +29,23 @@ import { bindConditions, bindConditionsUI } from "./character/listeners/conditio
 import { bindActiveBuffs, bindActiveBuffsUI } from "./character/listeners/active-buffs.mjs";
 import { bindCombat } from "./character/listeners/combat.mjs";
 import { bindMinions, bindMinionsUI, handleSheetActorDrop } from "./character/listeners/minions.mjs";
-import { bindRelations, bindRelationsUI, handleRelationsActorDrop } from "./character/listeners/relations.mjs";
+
+function bindRelationsUI(html) {
+  const relRoot = html?.[0] ?? html;
+  relRoot?.querySelectorAll?.("[data-rel-act='graph']").forEach(btn => {
+    if (btn.dataset.whBound) return;
+    btn.dataset.whBound = "1";
+    btn.addEventListener("click", ev => {
+      ev.preventDefault();
+      import("../apps/relations-graph.mjs").then(m => m.openRelationsGraph({ focusActorId: this.actor.id }));
+    });
+  });
+  if (relRoot?.querySelector?.(".rel-tab, .rel-flt, .rel-card-open, [data-rel-act='graph-edge']")) {
+    import("./character/listeners/relations.mjs")
+      .then(m => m.bindRelationsUI.call(this, html))
+      .catch(err => console.error("warhammer-dbc | bindRelationsUI:", err));
+  }
+}
 
 export class WarhammerCharacterSheet extends WhActorSheetBase {
 
@@ -113,8 +128,8 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     await applyOriginFactionsContext(this, context, tabNeed);
     applyVitalsSensorsContext(this, context, tabNeed);
     if (this.actor.type !== "horde" && needContextBlock(tabNeed, "relations")) {
-      await ensureStyle("relations");
-      context.relations = buildRelationsContext(this.actor, this);
+      const [, relCtxMod] = await Promise.all([ensureStyle("relations"), import("./actor/relations-context.mjs")]);
+      context.relations = relCtxMod.buildRelationsContext(this.actor, this);
     }
     return context;
   }
@@ -182,7 +197,17 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
   }
 
   async _onDropActor(event, data) {
-    if (await handleRelationsActorDrop(this, event, data)) return true;
+    if (this.actor?.type === "character") {
+      const target = event?.target instanceof Element ? event.target : null;
+      const onRelationsZone = Boolean(
+        target?.closest?.("[data-relations-drop], .rel-tab, .sheet-tabs a.rel-open-graph, .sheet-tabs a[data-tab='relations']")
+        || this._legacyTabs?.primary === "relations"
+      );
+      if (onRelationsZone) {
+        const { handleRelationsActorDrop } = await import("./character/listeners/relations.mjs");
+        if (await handleRelationsActorDrop(this, event, data)) return true;
+      }
+    }
     return handleSheetActorDrop(this, event, data);
   }
 
@@ -242,7 +267,7 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     const tpl = `systems/warhammer-dbc/templates/actor/parts/tab-${tab}.hbs`;
     pane.dataset.hydrating = "1";
     try {
-      await Promise.all([ensureCharacterCoreTemplates(), ensureActorTabTemplate(tab)]);
+      await Promise.all([ensureCharacterCoreTemplates(), ensureActorTabTemplate(tab), ensureActorTabStyle(tab)]);
       const ctx = await this.getData({ onlyTab: tab });
       const htmlStr = await foundry.applications.handlebars.renderTemplate(tpl, ctx);
       if (!pane.isConnected) return;
@@ -278,7 +303,10 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
   }
 
   _onLegacyTabChange(tab, group) {
-    if (group === "primary" && tab === "night") this._mountNightTab(this.element);
+    if (group === "primary") {
+      ensureActorTabStyle(tab).catch?.(() => {});
+      if (tab === "night") this._mountNightTab(this.element);
+    }
   }
 
   // ── Слушатели ─────────────────────────────────────────────────────────────
@@ -705,7 +733,11 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     if (need("activeBuffs")) bindActiveBuffs.call(this, html);
     if (need("combat"))      bindCombat.call(this, html);
     if (need("minions"))     bindMinions.call(this, html);
-    if (need("relations"))   bindRelations.call(this, html);
+    if (need("relations")) {
+      import("./character/listeners/relations.mjs")
+        .then(m => m.bindRelations.call(this, html))
+        .catch(err => console.error("warhammer-dbc | bindRelations:", err));
+    }
   }
 }
 

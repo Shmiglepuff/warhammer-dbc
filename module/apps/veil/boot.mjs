@@ -4,7 +4,7 @@
 // Таро в чате, а само окно VeilMystic подгружает лениво при первом открытии.
 
 import { refreshVeilOverlay, stopVeilOverlay } from "../veil-overlay.mjs";
-import { ensureStyle } from "../../helpers/lazy-css.mjs";
+import { ensureStyles } from "../../helpers/lazy-css.mjs";
 
 let _mod = null;
 let _loading = null;
@@ -17,7 +17,7 @@ function currentScene() {
 async function _loadVeil() {
   if (_mod) return _mod;
   if (!_loading) {
-    _loading = Promise.all([ensureStyle("veil"), import("../veil.mjs")])
+    _loading = Promise.all([ensureStyles(["veil", "veil-rt"]), import("../veil.mjs")])
       .then(([, m]) => (_mod = m))
       .catch(err => {
         _loading = null;
