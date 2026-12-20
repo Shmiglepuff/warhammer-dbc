@@ -433,11 +433,9 @@ export function renderSystemSceneGL(S3D, {
           buildAxialModelMatrix(it.pos, meshScale, 0, 0, S3D.time * 0.032 + sd, S3D._modelMat);
         }
       } else if (sp.kind === 13) {
-        // Процедурная арка врат с биллбордной мембраной: спокойная ориентация без маятникового виляния
-        const rx = -Math.min(0.45, S3D.cam.pitch * 0.34);
-        const ry = S3D.cam.yaw;
+        // Арка врат жёстко синхронизирована с мировой плоскостью мембраны (без слежения за камерой)
         meshScale = it.r * 1.54 * (1 + hi * 0.08);
-        buildModelMatrix(it.pos, meshScale, rx, ry, 0, S3D._modelMat);
+        buildAxialModelMatrix(it.pos, meshScale, 0, 0, sd, S3D._modelMat);
       } else if (sp.kind === 14) {
         const tiltX = 0.18 + ((sp.seed || 7) % 7) * 0.025;
         const tiltZ = -0.10 + ((sp.seed || 11) % 5) * 0.04;

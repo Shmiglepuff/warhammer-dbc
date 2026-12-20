@@ -1719,6 +1719,7 @@ html .application.wh-changelog-app > .window-content {
   min-height: 0;
 }
 .whcl-rail-head {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -1746,6 +1747,7 @@ html .application.wh-changelog-app > .window-content {
   color: var(--cs-rim-hi, #f0d48a);
 }
 .whcl-all-btn {
+  flex: 0 0 auto !important;
   display: flex !important;
   align-items: center;
   justify-content: center;
@@ -1785,6 +1787,7 @@ html .application.wh-changelog-app > .window-content {
   padding-right: 2px;
 }
 .whcl-ver {
+  flex: 0 0 auto !important;
   display: flex !important;
   flex-direction: column !important;
   align-items: flex-start !important;
@@ -1854,6 +1857,10 @@ html .application.wh-changelog-app > .window-content {
   line-height: 1.28;
   color: var(--cs-ink, #e2d7be);
   white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 .whcl-date {
   font-family: var(--cs-f-num, sans-serif);
@@ -2006,6 +2013,26 @@ html .application.wh-changelog-app > .window-content {
 }
 .whcl-list li::marker {
   color: var(--scl);
+}
+.whcl-list li strong,
+.whcl-summary strong {
+  color: var(--cs-ink-hi, #f6edd6);
+  font-weight: 700;
+}
+.whcl-list li em,
+.whcl-summary em {
+  color: var(--cs-rim-hi, #f0d48a);
+  font-style: italic;
+}
+.whcl-list li code,
+.whcl-summary code {
+  padding: 0 4px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #c49c4e) 30%, transparent);
+  background: color-mix(in srgb, var(--cs-bg-0, #060908) 76%, transparent);
+  color: var(--cs-acc-hi, #b8ffdc);
+  font-family: var(--cs-f-num, sans-serif);
+  font-size: 0.9em;
 }
 .whcl-foot {
   flex: none;

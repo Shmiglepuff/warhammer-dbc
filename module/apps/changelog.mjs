@@ -13,6 +13,13 @@ const KIND_META = {
   fixed:    { icon: "fa-wrench",         cls: "is-fix" }
 };
 
+function fmtChangelogInline(raw) {
+  return esc(raw)
+    .replace(/`([^`\n]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[\s(«—-])\*([^*\n]+)\*(?=[\s).,;:!?»—-]|$)/g, "$1<em>$2</em>");
+}
+
 let _instance = null;
 
 export class WarhammerChangelogApp extends ApplicationV2 {
@@ -57,7 +64,7 @@ export class WarhammerChangelogApp extends ApplicationV2 {
       const isInst = installed && r.version === installed;
       const secs = (r.sections || []).map(sec => {
         const meta = KIND_META[sec.kind] || { icon: "fa-circle-dot", cls: "" };
-        const items = (sec.items || []).map(txt => `<li>${esc(txt)}</li>`).join("");
+        const items = (sec.items || []).map(txt => `<li>${fmtChangelogInline(txt)}</li>`).join("");
         return `<section class="whcl-sec ${meta.cls}">
           <header class="whcl-sec-h"><i class="fa-solid ${meta.icon}" aria-hidden="true"></i><span>${esc(sec.title)}</span><em>${sec.items.length}</em></header>
           <ul class="whcl-list">${items}</ul>
@@ -71,7 +78,7 @@ export class WarhammerChangelogApp extends ApplicationV2 {
             ${isInst ? `<span class="whcl-pill-cur">Текущая версия</span>` : ""}
           </div>
           <div class="whcl-rel-date"><i class="fa-regular fa-calendar" aria-hidden="true"></i> ${esc(r.date)}</div>
-          ${r.summary ? `<p class="whcl-summary">${esc(r.summary)}</p>` : ""}
+          ${r.summary ? `<p class="whcl-summary">${fmtChangelogInline(r.summary)}</p>` : ""}
         </header>
         <div class="whcl-secs">${secs}</div>
       </article>`;
