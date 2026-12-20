@@ -82,7 +82,9 @@
 /* Кнопки листа демона (.cg-raw) с защитой от раздувания Foundry v14 button height */
 .warhammer-dbc .daemon-sheet :is(
   .daemon-bftbg-add, .daemon-bftbg-reset, .daemon-barrier-toggle, .daemon-mockery-btn,
-  .daemon-manifest-btn, .daemon-gifts-btn, .daemon-gift-del, .daemon-gift-chat, .dx-pbtn, .dx-w-step
+  .daemon-manifest-btn, .daemon-gifts-btn, .daemon-gift-del, .daemon-gift-chat, .dx-pbtn, .dx-w-step,
+  .daemon-possess-btn, .daemon-dominion-btn, .daemon-presence-btn, .daemon-phase-btn, .daemon-feast-btn,
+  .dx-man-step, .dx-man-clear
 ) {
   display: inline-flex; align-items: center; justify-content: center; gap: 5px;
   width: auto; height: auto; min-height: 0; margin: 0; cursor: pointer;

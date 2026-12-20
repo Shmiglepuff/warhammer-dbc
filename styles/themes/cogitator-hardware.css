@@ -1676,15 +1676,128 @@ html:not(.wh-theme-imperium) .whc-mode-switch {
   outline-offset: 1px;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--hw-crt) 28%, transparent);
 }
-::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.42); }
+/* ── 11b. Кованые полосы прокрутки Реликвария (7 тем, без бордового фоллбека Foundry) ── */
+html {
+  --wh-scroll-tint: rgba(196, 156, 78, 0.08);
+  --wh-scroll-hover: color-mix(in srgb, var(--cs-rim-hi, var(--rt-rim-hi, #f0d48a)) 26%, transparent);
+}
+html.wh-theme-chaos {
+  --wh-scroll-tint: color-mix(in srgb, var(--wt-acc, #d6482e) 22%, rgba(28, 6, 6, 0.24));
+}
+html.wh-theme-night {
+  --wh-scroll-tint: rgba(48, 84, 162, 0.34);
+}
+html.wh-theme-aeldari {
+  --wh-scroll-tint: rgba(72, 220, 224, 0.20);
+}
+html.wh-theme-drukhari {
+  --wh-scroll-tint: rgba(116, 64, 186, 0.34);
+}
+html.wh-theme-haemonculi {
+  --wh-scroll-tint: rgba(182, 34, 68, 0.30);
+}
+html.wh-theme-harlequin {
+  --wh-scroll-tint: rgba(168, 56, 152, 0.26);
+}
+
+/* В Chromium / Electron (Foundry v13/v14) явные scrollbar-width/scrollbar-color блокируют
+   отрисовку ::-webkit-scrollbar* и возвращают стандартный бордовый скроллбар со стрелками.
+   Сбрасываем их в auto внутри @supports selector(::-webkit-scrollbar), сохраняя Firefox-фоллбек. */
+@supports selector(::-webkit-scrollbar) {
+  *, *::before, *::after {
+    scrollbar-color: auto !important;
+  }
+  html, body,
+  .scrollable, .application, .application *,
+  .app, .app *,
+  dialog, dialog *,
+  #sidebar, #sidebar *,
+  #chat, #chat *,
+  #wh-sector, #wh-sector *,
+  .warhammer-dbc, .warhammer-dbc *,
+  .wh-cog, .wh-cog *,
+  .wh-cgn, .wh-cgn *,
+  .wh-gmc, .wh-gmc * {
+    scrollbar-width: auto !important;
+  }
+  .gmc-pal-cats, .wh-no-scroll {
+    scrollbar-width: none !important;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 10px !important;
+  height: 10px !important;
+  background: transparent !important;
+}
+::-webkit-scrollbar-button {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+::-webkit-scrollbar-corner {
+  background: var(--cs-bg-0, var(--rt-shell-0, #070b0a)) !important;
+}
+::-webkit-scrollbar-track {
+  background-color: color-mix(in srgb, var(--cs-bg-0, var(--rt-well, #060908)) 92%, #000) !important;
+  background-image:
+    linear-gradient(90deg, color-mix(in srgb, var(--cs-bg-0, #060908) 54%, transparent), color-mix(in srgb, var(--cs-bg-0, #060908) 54%, transparent)),
+    url("../../assets/rogue-trader/ui/rt-scroll-track.webp") !important;
+  background-size: 100% auto !important;
+  background-repeat: repeat-y !important;
+  background-position: center top !important;
+  border-left: 1px solid color-mix(in srgb, var(--cs-rim, var(--rt-rim, #b69049)) 26%, #000) !important;
+  border-right: 1px solid rgba(0, 0, 0, 0.75) !important;
+  box-shadow: inset 0 0 4px rgba(0, 0, 0, 0.88) !important;
+}
+::-webkit-scrollbar-track:horizontal {
+  background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.72), color-mix(in srgb, var(--cs-bg-0, #060908) 92%, #000) 50%, rgba(0, 0, 0, 0.72)) !important;
+  border-left: none !important;
+  border-right: none !important;
+  border-top: 1px solid color-mix(in srgb, var(--cs-rim, var(--rt-rim, #b69049)) 26%, #000) !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.75) !important;
+}
 ::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, var(--rt-rim), var(--rt-rim-lo));
-  border: 1px solid #090806;
-  border-radius: 3px;
+  background-color: var(--cs-bg-1, var(--rt-plate, #141816)) !important;
+  background-image:
+    linear-gradient(180deg, var(--wh-scroll-tint, transparent), var(--wh-scroll-tint, transparent)),
+    url("../../assets/rogue-trader/ui/rt-scroll-thumb.webp") !important;
+  background-size: 100% auto !important;
+  background-repeat: repeat-y !important;
+  background-position: center top !important;
+  border: 1px solid color-mix(in srgb, var(--cs-rim, var(--rt-rim, #b69049)) 68%, #000) !important;
+  border-top-color: color-mix(in srgb, var(--cs-rim-hi, var(--rt-rim-hi, #f0d48a)) 78%, #000) !important;
+  border-bottom-color: color-mix(in srgb, var(--cs-rim-hi, var(--rt-rim-hi, #f0d48a)) 78%, #000) !important;
+  border-radius: 2px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 198, 0.24), inset 0 -1px 0 rgba(0, 0, 0, 0.82), 0 0 4px rgba(0, 0, 0, 0.72) !important;
+}
+::-webkit-scrollbar-thumb:horizontal {
+  background-image:
+    linear-gradient(90deg, var(--wh-scroll-tint, transparent), var(--wh-scroll-tint, transparent)),
+    url("../../assets/rogue-trader/ui/rt-scroll-thumb-h.webp") !important;
+  background-size: auto 100% !important;
+  background-repeat: repeat-x !important;
+  background-position: left center !important;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(180deg, var(--rt-rim-hi), var(--rt-rim));
+  background-image:
+    linear-gradient(180deg, var(--wh-scroll-hover, rgba(240, 212, 138, 0.26)), var(--wh-scroll-tint, transparent)),
+    url("../../assets/rogue-trader/ui/rt-scroll-thumb.webp") !important;
+  border-color: var(--cs-rim-hi, var(--rt-rim-hi, #f0d48a)) !important;
+  box-shadow: inset 0 0 5px var(--cs-glow, var(--u-glow, rgba(91, 240, 168, 0.36))), 0 0 6px var(--cs-glow, var(--u-glow, rgba(91, 240, 168, 0.28))) !important;
+}
+::-webkit-scrollbar-thumb:horizontal:hover {
+  background-image:
+    linear-gradient(90deg, var(--wh-scroll-hover, rgba(240, 212, 138, 0.26)), var(--wh-scroll-tint, transparent)),
+    url("../../assets/rogue-trader/ui/rt-scroll-thumb-h.webp") !important;
+}
+::-webkit-scrollbar-thumb:active {
+  border-color: var(--cs-acc, var(--u-acc, #5bf0a8)) !important;
+  box-shadow: inset 0 0 6px var(--cs-acc, var(--u-acc, #5bf0a8)) !important;
+}
+.gmc-pal-cats::-webkit-scrollbar,
+.wh-no-scroll::-webkit-scrollbar {
+  display: none !important;
 }
 
 /* ── 12. Этап 4–5: Нексус сцен, Карта сектора/систем, Крафт и Журналы/Корабли/Орды ── */

@@ -4,9 +4,23 @@
   {{else}}
   {{> "systems/warhammer-dbc/templates/actor/parts/header.hbs"}}
 
-  {{#if (or activeConditions.length infamy)}}
+  {{#if infamy}}
+  <div class="wh-fate-popover {{#if fateMenuOpen}}is-open{{/if}}" data-fate-popover="1" role="dialog" aria-label="Меню трат ресурса">
+    {{#if fateMenu}}
+    <div class="wh-fate-tabs">
+      <button type="button" class="wh-fate-tab cg-raw {{#if (eq fateMenuTab "deadMight")}}is-active{{/if}}" data-fate-tab="deadMight"><i class="wh-gi gi-fleur-de-lys" aria-hidden="true"></i><span>Мёртвое Могущество</span><b>{{infamy.ip}}/{{infamy.ipMax}}</b></button>
+      <button type="button" class="wh-fate-tab cg-raw {{#if (eq fateMenuTab "fate")}}is-active{{/if}}" data-fate-tab="fate"><i class="wh-gi gi-sparkles" aria-hidden="true"></i><span>Очки Судьбы</span><b>{{fateMenu.ip}}/{{fateMenu.ipMax}}</b></button>
+    </div>
+    <div class="wh-fate-panel" data-fate-panel="deadMight" {{#unless (eq fateMenuTab "deadMight")}}hidden{{/unless}}>{{> "systems/warhammer-dbc/templates/actor/parts/infamy-strip.hbs" infamy}}</div>
+    <div class="wh-fate-panel" data-fate-panel="fate" {{#unless (eq fateMenuTab "fate")}}hidden{{/unless}}>{{> "systems/warhammer-dbc/templates/actor/parts/infamy-strip.hbs" fateMenu}}</div>
+    {{else}}
+    {{> "systems/warhammer-dbc/templates/actor/parts/infamy-strip.hbs" infamy}}
+    {{/if}}
+  </div>
+  {{/if}}
+
+  {{#if activeConditions.length}}
   <div class="wh-extra-strips">
-    {{#if activeConditions.length}}
     <div class="cg-conds-strip" role="region" aria-label="Активные состояния">
       <span class="cg-conds-lbl">
         <span class="cg-conds-ico" aria-hidden="true"><img src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/mod-cond.webp" alt="" decoding="async"/></span>
@@ -18,9 +32,6 @@
       </button>
       {{/each}}
     </div>
-    {{/if}}
-
-    {{#if infamy}}{{> "systems/warhammer-dbc/templates/actor/parts/infamy-strip.hbs" infamy}}{{/if}}
   </div>
   {{/if}}
 

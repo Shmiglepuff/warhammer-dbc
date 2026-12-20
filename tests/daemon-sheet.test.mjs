@@ -10,6 +10,16 @@ import { _toggleDaemonSorcerousBarrier, _rollInnateShield } from "../module/comb
 import { buildShieldData } from "../module/sheets/helpers/combat-gear.mjs";
 import { applyAspirationsContext } from "../module/sheets/helpers/abilities.mjs";
 import { WARP_TABS, evaluateTerminalState, resolveHitScan } from "../module/ui/cogitator-terminal.mjs";
+import {
+  DOMINION_MODIFIERS,
+  hasUnnaturalWillpower,
+  actorDaemonFeatures,
+  resolvePossessionRound,
+  computeHostEjectionInfo,
+  computeWarpInstabilityResult,
+  resolveDominionAttempt,
+  computeVesselFeastHeal
+} from "../module/constants/daemon-automation.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -374,4 +384,131 @@ test("Static CSS & HBS contracts for Daemon sheet: container-type, no sigil clip
   const cogDaemonCss = fs.readFileSync(path.join(ROOT, "styles/cog/cog-daemon.css"), "utf8");
   assert.equal(cogDaemonCss.includes("backdrop-filter"), false);
   assert.match(cogDaemonCss, /\.dx-portrait\s*\{[^}]*overflow:\s*visible/, ".dx-portrait must keep overflow: visible");
+
+  // Регрессия v0.8.28: сетка Боя (.cbx-summary) не оставляет .cbx-def в неявной 2-й колонке, подвкладки не обрезают «Рукопашная», нет ▓▓▓
+  const tabsRelCss = fs.readFileSync(path.join(ROOT, "styles/cog/cog-sheet-tabs-reliquary.css"), "utf8");
+  assert.match(tabsRelCss, /@container\s*\(max-width:\s*620px\)[\s\S]*\.cbx-summary\s*>\s*\.cbx-card[\s\S]*grid-column:\s*1\s*\/\s*-1\s*!important/);
+  const cogCombatCss = fs.readFileSync(path.join(ROOT, "styles/cog/cog-combat.css"), "utf8");
+  assert.match(cogCombatCss, /\.cbx-subtabs\s+\.cbx-subtab\s*\{\s*flex:\s*1\s+1\s+auto\s*!important/);
+  assert.equal(hbs.includes("▓▓"), false, "daemon-sheet.hbs should use runic seals instead of monospace block shading");
+  for (const needle of ["daemon-possess-btn", "daemon-dominion-btn", "daemon-presence-btn", "daemon-phase-btn", "daemon-feast-btn", "dx-man-step"]) {
+    assert.ok(hbs.includes(needle), `daemon-sheet.hbs missing automation button '${needle}'`);
+  }
+
+  const chatAbil = fs.readFileSync(path.join(ROOT, "module/hooks/chat-abilities.mjs"), "utf8");
+  for (const cls of [".wh-daemon-instab-apply", ".wh-daemon-possess-next", ".wh-daemon-possess-repel-dmg", ".wh-daemon-possess-host", ".wh-daemon-possess-leave", ".wh-daemon-fear-roll"]) {
+    assert.ok(chatAbil.includes(cls), `chat-abilities.mjs missing handler for ${cls}`);
+  }
+});
+
+test("Daemon automation: Possession Attack (W vs W to 5 DoS, Unnatural W rule, Host ejection), Dominion, Warp Instability (1d5+DoF & banish), and Vessel Feast", () => {
+  // 1. Атака Одержимостью (стр. 109): 5 суммарных Успехов + правило Unnatural W
+  const r1 = resolvePossessionRound({
+    daemonRoll: 25, daemonThr: 50, daemonUnnatW: true,
+    targetRoll: 48, targetThr: 40, targetUnnatW: false,
+    daemonWins: 0, targetWins: 0
+  });
+  assert.equal(r1.roundWinner, "daemon");
+  assert.equal(r1.daemonWins, 4);
+  assert.equal(r1.status, "ongoing");
+
+  // Жертва побеждает против демона с Unnatural W — форсированная ничья НЕ применяется (стр. 109)
+  const r2 = resolvePossessionRound({
+    daemonRoll: 75, daemonThr: 50, daemonUnnatW: true,
+    targetRoll: 12, targetThr: 45, targetUnnatW: false,
+    daemonWins: r1.daemonWins, targetWins: r1.targetWins
+  });
+  assert.equal(r2.roundWinner, "target");
+  assert.equal(r2.unnatTieIgnored, true);
+  assert.equal(r2.targetWins, 4);
+  assert.equal(r2.status, "ongoing");
+
+  // Демон добивает до 5+ -> Одержимость завершена
+  const r3 = resolvePossessionRound({
+    daemonRoll: 20, daemonThr: 50,
+    targetRoll: 40, targetThr: 45,
+    daemonWins: r2.daemonWins, targetWins: r2.targetWins
+  });
+  assert.equal(r3.roundWinner, "daemon");
+  assert.ok(r3.daemonWins >= 5);
+  assert.equal(r3.status, "possessed");
+
+  // Жертва набирает 5+ -> Отпор (1d10 E + 24 ч)
+  const repelled = resolvePossessionRound({
+    daemonRoll: 90, daemonThr: 40,
+    targetRoll: 5, targetThr: 50,
+    daemonWins: 1, targetWins: 0
+  });
+  assert.equal(repelled.status, "repelled");
+
+  // Стабильность / выброс из живого Хоста (стр. 393)
+  assert.equal(computeHostEjectionInfo({ daemonWp: 55, daemonWpB: 5, daemonInfB: 4, hostWp: 40 }).stable, true);
+  const ej = computeHostEjectionInfo({ daemonWp: 35, daemonWpB: 3, daemonInfB: 2, hostWp: 55 });
+  assert.equal(ej.stable, false);
+  assert.equal(ej.ejectFormula, "1d10+4");
+  assert.equal(ej.incorporealMin, 7);
+
+  // 2. Варп-Нестабильность (стр. 110): 1d5 + Провалы и авто-изгнание при < 0 Ран
+  const instOk = computeWarpInstabilityResult({ success: true, deg: 2, rating: 1, d5Roll: 4, curWounds: 10, veil: 0, form: "trueForm" });
+  assert.equal(instOk.damage, 0);
+  assert.equal(instOk.banished, false);
+
+  const instDmg = computeWarpInstabilityResult({ success: false, deg: 3, rating: 1, d5Roll: 4, curWounds: 10, veil: 0, form: "trueForm" });
+  assert.equal(instDmg.damage, 7, "1d5 (4) + 3 fails = 7 unsoakable E Dmg");
+  assert.equal(instDmg.nextWounds, 3);
+  assert.equal(instDmg.banished, false);
+
+  const instBanish = computeWarpInstabilityResult({ success: false, deg: 3, rating: 1, d5Roll: 5, curWounds: 5, veil: 0, form: "trueForm" });
+  assert.equal(instBanish.damage, 8);
+  assert.equal(instBanish.nextWounds, 0);
+  assert.equal(instBanish.banished, true, "Wounds < 0 immediately banishes daemon to the Warp");
+
+  const veilBanish = computeWarpInstabilityResult({ success: true, deg: 5, rating: 1, d5Roll: 0, curWounds: 30, veil: -1, form: "trueForm" });
+  assert.equal(veilBanish.banished, true);
+  assert.equal(veilBanish.banishReason, "veil");
+
+  // 3. Демоническое Владычество (стр. 393–394)
+  assert.ok(DOMINION_MODIFIERS.some(m => m.key === "trueName" && m.mod === 30));
+  const autoFail = resolveDominionAttempt({ daemonRank: "herald", daemonInf: 65, daemonWp: 50, daemonWpB: 5, daemonInfB: 6, masterInf: 45, masterWp: 60, masterWpB: 6 });
+  assert.equal(autoFail.autoFailed, true);
+  assert.equal(autoFail.winner, "daemon");
+  assert.equal(autoFail.immunityDays, 11);
+
+  const masterWin = resolveDominionAttempt({
+    daemonRank: "lesser", daemonInf: 25, daemonWp: 40, daemonWpB: 4, daemonInfB: 2,
+    masterInf: 35, masterWp: 50, masterWpB: 5, masterMod: 30,
+    daemonRoll: 55, masterRoll: 20
+  });
+  assert.equal(masterWin.autoFailed, false);
+  assert.equal(masterWin.winner, "master");
+  assert.equal(masterWin.controlDays, 5);
+
+  const boundDef = resolveDominionAttempt({
+    daemonRank: "lesser", daemonInf: 25, daemonWp: 40, daemonWpB: 4, daemonInfB: 2,
+    masterInf: 35, masterWp: 45, masterWpB: 4,
+    daemonRoll: 65, masterRoll: 40,
+    alreadyBound: true, alreadyBoundDos: 3
+  });
+  assert.equal(boundDef.boundBonus, 30);
+  assert.equal(boundDef.daemonThr, 70);
+
+  // 4. Поглощение трупа (Вселение) + определение черт демона
+  assert.deepEqual(computeVesselFeastHeal({ curWounds: 8, maxWounds: 15, corpseMaxWounds: 12 }), { healed: 7, nextWounds: 15, full: true });
+  const daemonActor = {
+    system: { form: "trueForm", gifts: ["hg_8"], characteristics: { wp: { total: 52, bonus: 5, supernatural: 2 } } },
+    items: [
+      { type: "trait", name: "Fear (3)", system: { rating: 3 } },
+      { type: "trait", name: "Daemonic Presence (-10/20)", system: {} }
+    ],
+    ...makeFlagStore({ phasedIncorporeal: true })
+  };
+  assert.equal(hasUnnaturalWillpower(daemonActor), true);
+  const feat = actorDaemonFeatures(daemonActor);
+  assert.equal(feat.fearRating, 3);
+  assert.equal(feat.presencePenalty, 10);
+  assert.equal(feat.presenceRange, 20);
+  assert.equal(feat.hasPossession, true);
+  assert.equal(feat.hasPhase, true);
+  assert.equal(feat.isIncorporeal, true);
+  assert.equal(feat.possessionRangeM, 5);
 });

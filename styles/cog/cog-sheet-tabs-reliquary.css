@@ -2063,10 +2063,26 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-def
   overflow: hidden;
   text-overflow: ellipsis;
 }
-@container (max-width: 820px) {
+@container (max-width: 840px) {
   html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-summary {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    grid-template-rows: auto !important;
   }
+  html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-summary > .cbx-wounds {
+    grid-column: 1 !important;
+    grid-row: auto !important;
+  }
+  html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-summary > .cbx-def {
+    grid-column: 2 !important;
+    grid-row: auto !important;
+  }
+  html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-summary > .cbx-armor,
+  html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-summary > .cbx-move {
+    grid-column: 1 / -1 !important;
+    grid-row: auto !important;
+  }
+}
+@container (max-width: 820px) {
   html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .pcx-orb {
     width: 96px !important;
     height: 96px !important;
@@ -2077,6 +2093,15 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-def
   }
   html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.poss-head, .poss-manifest, .poss-syms) {
     grid-template-columns: 1fr !important;
+  }
+}
+@container (max-width: 620px) {
+  html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-summary {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-summary > .cbx-card {
+    grid-column: 1 / -1 !important;
+    grid-row: auto !important;
   }
 }
 

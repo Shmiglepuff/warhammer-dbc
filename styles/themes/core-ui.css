@@ -361,16 +361,16 @@ html.wh-theme-harlequin #chat .chat-log .chat-message:not(.wh-vx-msg) {
 #notifications .notification.error { border-left-color: var(--wh-fail, #ff6b6b) !important; }
 #notifications .notification.success { border-left-color: var(--cs-acc, var(--wh-ok, #5ee39a)) !important; }
 
-/* ── Прокрутка — единый тонкий Реликварий ── */
-html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--cs-rim, var(--u-rim)) 58%, transparent) transparent; }
-::-webkit-scrollbar { width: 7px; height: 7px; }
-::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--cs-rim, var(--u-rim)) 46%, var(--cs-bg-1, var(--u-bg2)));
-  border: 1px solid color-mix(in srgb, var(--cs-rim-hi, var(--u-rim)) 48%, transparent);
-  border-radius: 2px;
+/* ── Прокрутка — 7-темные переменные (полные кованые скроллбары Реликвария в cogitator-hardware.css) ── */
+:root, html, body, .theme-dark, .theme-light, .application, #sidebar, #chat {
+  --color-scrollbar: var(--cs-rim, var(--u-rim, #c49c4e)) !important;
+  --color-scrollbar-track: color-mix(in srgb, var(--cs-bg-0, var(--u-bg, #070b0a)) 88%, #000) !important;
+  --color-scrollbar-border: color-mix(in srgb, var(--cs-rim-hi, var(--u-rim, #f0d48a)) 60%, #000) !important;
 }
-::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--cs-rim-hi, var(--u-rim)) 72%, var(--cs-bg-1, var(--u-bg2))); }
-::-webkit-scrollbar-track { background: transparent; }
+html {
+  scrollbar-width: thin;
+  scrollbar-color: var(--cs-rim, var(--u-rim, #c49c4e)) color-mix(in srgb, var(--cs-bg-0, var(--u-bg, #070b0a)) 80%, transparent);
+}
 
 /* ── Выделение текста ── */
 ::selection { background: color-mix(in srgb, var(--u-acc) 35%, transparent); color: inherit; }

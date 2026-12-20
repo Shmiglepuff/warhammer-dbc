@@ -11,6 +11,12 @@ import { evalTest, testOpts }      from "../helpers/test.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { esc }                     from "../helpers/html.mjs";
 import { defenderActor, storedTargets } from "./dataset.mjs";
+import {
+  applyWarpInstabilityDamage,
+  executePossessionRound,
+  applyPossessionTakeover,
+  leavePossessedHost
+} from "../sheets/daemon-actions.mjs";
 
 function _resolveAbilityActor(ds) {
   const au = String(ds?.actorUuid || "").trim();
@@ -252,6 +258,128 @@ export function bindChatAbilityHandlers(message, html) {
       } finally {
         el.disabled = false;
       }
+    });
+  });
+
+  // ── Автоматика Демонов в карточках чата (Нестабильность, Одержимость, Страх) ──
+  html.querySelectorAll(".wh-daemon-instab-apply").forEach(btn => {
+    btn.addEventListener("click", async (ev) => {
+      ev.preventDefault();
+      if (btn.disabled) return;
+      const actor = _resolveAbilityActor(ev.currentTarget.dataset);
+      if (!actor) return;
+      btn.disabled = true;
+      try {
+        await applyWarpInstabilityDamage(actor, Number(ev.currentTarget.dataset.dmg) || 0);
+      } catch (e) {
+        btn.disabled = false;
+        throw e;
+      }
+    });
+  });
+
+  html.querySelectorAll(".wh-daemon-possess-next").forEach(btn => {
+    btn.addEventListener("click", async (ev) => {
+      ev.preventDefault();
+      if (btn.disabled) return;
+      const ds = ev.currentTarget.dataset;
+      const daemon = _resolveAbilityActor({ actorUuid: ds.actorUuid });
+      const target = _resolveAbilityActor({ actorUuid: ds.targetUuid });
+      if (!daemon || !target) return ui.notifications?.warn("Не найден актор демона или цели.");
+      if (!daemon.isOwner && !game.user?.isGM) return ui.notifications?.warn("Бросок делает владелец демона или ГМ.");
+      btn.disabled = true;
+      try {
+        await executePossessionRound(daemon, target, {
+          daemonMod: Number(ds.dmod) || 0,
+          targetMod: Number(ds.tmod) || 0
+        });
+      } catch (e) {
+        btn.disabled = false;
+        throw e;
+      }
+    });
+  });
+
+  html.querySelectorAll(".wh-daemon-possess-repel-dmg").forEach(btn => {
+    btn.addEventListener("click", async (ev) => {
+      ev.preventDefault();
+      if (btn.disabled) return;
+      const ds = ev.currentTarget.dataset;
+      const daemon = _resolveAbilityActor({ actorUuid: ds.actorUuid });
+      if (!daemon) return;
+      btn.disabled = true;
+      try {
+        await applyWarpInstabilityDamage(daemon, Number(ds.dmg) || 0, { reason: "Отпор Одержимости (1d10 E)" });
+      } catch (e) {
+        btn.disabled = false;
+        throw e;
+      }
+    });
+  });
+
+  html.querySelectorAll(".wh-daemon-possess-host").forEach(btn => {
+    btn.addEventListener("click", async (ev) => {
+      ev.preventDefault();
+      if (btn.disabled) return;
+      const ds = ev.currentTarget.dataset;
+      const daemon = _resolveAbilityActor({ actorUuid: ds.actorUuid });
+      const target = _resolveAbilityActor({ actorUuid: ds.targetUuid });
+      if (!daemon) return;
+      btn.disabled = true;
+      try {
+        await applyPossessionTakeover(daemon, target, Number(ds.bonusWounds) || 0);
+      } catch (e) {
+        btn.disabled = false;
+        throw e;
+      }
+    });
+  });
+
+  html.querySelectorAll(".wh-daemon-possess-leave").forEach(btn => {
+    btn.addEventListener("click", async (ev) => {
+      ev.preventDefault();
+      if (btn.disabled) return;
+      const ds = ev.currentTarget.dataset;
+      const daemon = _resolveAbilityActor({ actorUuid: ds.actorUuid });
+      const target = _resolveAbilityActor({ actorUuid: ds.targetUuid });
+      if (!daemon) return;
+      btn.disabled = true;
+      try {
+        await leavePossessedHost(daemon, target);
+      } catch (e) {
+        btn.disabled = false;
+        throw e;
+      }
+    });
+  });
+
+  html.querySelectorAll(".wh-daemon-fear-roll").forEach(btn => {
+    btn.addEventListener("click", async (ev) => {
+      ev.preventDefault();
+      const ds = ev.currentTarget.dataset;
+      const sel = canvas.tokens?.controlled?.[0]?.actor;
+      const actor = (sel && sel.isOwner) ? sel : (game.user?.character || null);
+      if (!actor) return ui.notifications?.warn("Выделите токен персонажа, проходящего тест Страха.");
+      const fear = Number(ds.fear) || 1;
+      const fearMod = Number(ds.fearMod) || 0;
+      const presPen = Number(ds.presencePen) || 0;
+      const fatPen = evaluateFatiguePenalty(actor, "wp").penalty;
+      const wp = Number(actor.system?.characteristics?.wp?.total ?? actor.system?.characteristics?.wp?.base) || 0;
+      const thr = wp + fearMod - presPen + fatPen;
+      const roll = await new Roll("1d100").evaluate();
+      const r = evalTest(roll.total, thr, testOpts(actor, "wp"));
+      await ChatMessage.create(applyChatMode({
+        speaker: ChatMessage.getSpeaker({ actor }),
+        rolls: [roll],
+        sound: CONFIG.sounds.dice,
+        content: `<div class="wh-roll-result">
+          <div class="roll-header">😱 Тест Страха (${fear}) — ${esc(actor.name)}</div>
+          <div class="roll-threshold">Источник: ${esc(ds.sourceName || "Демон")} · W ${wp}${fearMod ? ` ${fearMod}` : ""}${presPen ? ` − ${presPen} (Присутствие)` : ""}${fatPen ? ` (${fatPen} уст.)` : ""} = <b>${thr}</b> · Бросок: <b>${roll.total}</b></div>
+          <div class="roll-outcome">${r.success
+            ? `<span class="roll-success">Устоял (${r.deg} СУ)!</span>`
+            : `<span class="roll-failure">Провал (${r.deg} СП)</span> — бросок по Таблице Шока с бонусом <b>+${r.deg * 10}</b>!`}</div>
+        </div>`
+      }, chatMode()));
     });
   });
 }

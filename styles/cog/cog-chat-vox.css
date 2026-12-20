@@ -2737,7 +2737,9 @@ html #sidebar #actors .directory-footer {
   background: transparent !important;
 }
 html #ui-right #actors .directory-footer button.wh-bestiary-open,
-html #sidebar #actors .directory-footer button.wh-bestiary-open {
+html #sidebar #actors .directory-footer button.wh-bestiary-open,
+html #actors-popout .directory-footer button.wh-bestiary-open,
+html .actors-sidebar .directory-footer button.wh-bestiary-open {
   display: flex !important;
   align-items: center !important;
   justify-content: flex-start !important;
@@ -2761,10 +2763,12 @@ html #sidebar #actors .directory-footer button.wh-bestiary-open {
   transition: filter 0.15s ease, transform 0.12s ease;
 }
 html #ui-right #actors .directory-footer button.wh-bestiary-open:hover,
-html #sidebar #actors .directory-footer button.wh-bestiary-open:hover {
+html #sidebar #actors .directory-footer button.wh-bestiary-open:hover,
+html #actors-popout .directory-footer button.wh-bestiary-open:hover,
+html .actors-sidebar .directory-footer button.wh-bestiary-open:hover {
   filter: brightness(1.18) drop-shadow(0 0 8px var(--rt-acc-glow, rgba(91, 240, 168, 0.45)));
 }
-html #actors .wh-bestiary-open .wbo-sigil {
+html :is(#actors, #actors-popout, .actors-sidebar) .wh-bestiary-open .wbo-sigil {
   display: inline-grid !important;
   place-items: center !important;
   flex: 0 0 38px !important;
@@ -2779,7 +2783,7 @@ html #actors .wh-bestiary-open .wbo-sigil {
   box-shadow: none !important;
   color: #ffffff !important;
 }
-html #actors .wh-bestiary-open .wbo-sigil img {
+html :is(#actors, #actors-popout, .actors-sidebar) .wh-bestiary-open .wbo-sigil img {
   width: 100% !important;
   height: 100% !important;
   object-fit: contain !important;
@@ -2787,12 +2791,12 @@ html #actors .wh-bestiary-open .wbo-sigil img {
   display: block !important;
   filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.94));
 }
-html #actors .wh-bestiary-open .wbo-sigil i {
+html :is(#actors, #actors-popout, .actors-sidebar) .wh-bestiary-open .wbo-sigil i {
   transform: none !important;
   font-size: 15px !important;
   line-height: 1 !important;
 }
-html #actors .wh-bestiary-open .wbo-text {
+html :is(#actors, #actors-popout, .actors-sidebar) .wh-bestiary-open .wbo-text {
   display: flex !important;
   flex-direction: column !important;
   align-items: flex-start !important;
@@ -2802,7 +2806,7 @@ html #actors .wh-bestiary-open .wbo-text {
   min-width: 0 !important;
   text-align: left !important;
 }
-html #actors .wh-bestiary-open .wbo-text b {
+html :is(#actors, #actors-popout, .actors-sidebar) .wh-bestiary-open .wbo-text b {
   display: block !important;
   max-width: 100% !important;
   overflow: hidden !important;
@@ -2817,7 +2821,7 @@ html #actors .wh-bestiary-open .wbo-text b {
   text-transform: uppercase !important;
   text-shadow: 0 1px 4px #000000;
 }
-html #actors .wh-bestiary-open .wbo-text small {
+html :is(#actors, #actors-popout, .actors-sidebar) .wh-bestiary-open .wbo-text small {
   display: block !important;
   max-width: 100% !important;
   overflow: hidden !important;
@@ -2829,7 +2833,7 @@ html #actors .wh-bestiary-open .wbo-text small {
   line-height: 1.15 !important;
   letter-spacing: 0.03em !important;
 }
-html #actors .wh-bestiary-open .wbo-arrow {
+html :is(#actors, #actors-popout, .actors-sidebar) .wh-bestiary-open .wbo-arrow {
   flex: 0 0 auto !important;
   margin-left: auto !important;
   font-size: 12px !important;

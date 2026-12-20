@@ -7,7 +7,7 @@ import { saintContext } from "../../loyalists/saint.mjs";
 import { loyalEnginesPanelContext } from "../../loyalists/engine.mjs";
 import { coreEnginesPanelContext, hasChaosPactElite } from "../../automation/apps/elite-hub/sheet-panel.mjs";
 import { MINDSETS, LOYALIST_ORIGINS, originByKey, godOwner, claimOf, AFFILIATIONS, affilKindFor, affilEntry } from "../../loyalists/throne.mjs";
-import { infamyContext, painContext, deadMightContext } from "../../apps/infamy-points.mjs";
+import { infamyContext, painContext, deadMightContext, standardFateContext } from "../../apps/infamy-points.mjs";
 import { isAeldariBranch, effectiveAeldariBranch, buildExoditeWorldOptions, getExoditeWorld } from "../../constants/aeldari-branches.mjs";
 import { BODY_TYPES } from "../../constants/body-map.mjs";
 import { CHAOS_PATRONS, chaosPatronMeta } from "../../constants/chaos-patron.mjs";
@@ -218,7 +218,15 @@ export async function applyOriginFactionsContext(sheet, context, tabNeed) {
     context.infamy = painContext(actor);
   } else if (actor.type === "character" && system.race === "ynnari") {
     context.infamy = deadMightContext(actor);
+    context.fateMenu = standardFateContext(actor);
+    const dmVal = Math.max(0, Number(system.deadMight?.value) || 0);
+    const dmMax = Math.max(0, Number(system.deadMight?.max) || 0);
+    context.deadMightPct = dmMax > 0 ? Math.min(100, Math.round((dmVal / dmMax) * 100)) : 0;
+  } else if (actor.type === "character" && !context.infamy) {
+    context.infamy = standardFateContext(actor);
   }
+  context.fateMenuOpen = Boolean(sheet._fateMenuOpen);
+  context.fateMenuTab = sheet._fateMenuTab || (system.race === "ynnari" ? "deadMight" : "primary");
 
   // ── Добродетель Императора / Книга Трона (вкладки Записи и Вера) ────────
   if (system.alignment === "loyalist" && actor.type === "character" && !context.isAeldariBranch && !AELDARI_NO_VIRTUE.has(system.race) && needBlock("loyalVirtue")) {

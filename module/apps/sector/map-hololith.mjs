@@ -28,6 +28,7 @@ const H = {
   cam: new HololithCamera(),
   ctx: null,
   raf: 0,
+  bootRaf: 0,
   lastNow: 0,
   lastRenderAt: 0,
   animTime: 0,
@@ -173,22 +174,10 @@ function ensureMounted(el) {
   return true;
 }
 
-/** Синхронизирует сцену гололита с текущим контекстом сектора и запускает цикл рендера. */
-export function syncHololith(el, mapCtx) {
+function _syncHololithNow(el, mapCtx) {
   const wrap = el?.querySelector?.(".sx-mapwrap");
-  const svg = el?.querySelector?.(".sx-map");
   const stage = el?.querySelector?.(".sx-holo-stage");
   if (!wrap || !stage) return false;
-
-  const useHolo = isHololithMode() && D.open && D.tab === "map" && D.layer === "sector";
-  wrap.classList.toggle("is-hololith", isHololithMode());
-  if (svg) svg.style.display = isHololithMode() ? "none" : "";
-  stage.style.display = isHololithMode() ? "block" : "none";
-
-  if (!useHolo) {
-    pauseHololith();
-    return false;
-  }
   if (!ensureMounted(el)) return false;
 
   H.ctx = mapCtx;
@@ -235,6 +224,46 @@ export function syncHololith(el, mapCtx) {
   renderOneFrame(performance.now(), 0.016);
   startLoop();
   return true;
+}
+
+/** Синхронизирует сцену гололита с текущим контекстом сектора и запускает цикл рендера. */
+export function syncHololith(el, mapCtx) {
+  const wrap = el?.querySelector?.(".sx-mapwrap");
+  const svg = el?.querySelector?.(".sx-map");
+  const stage = el?.querySelector?.(".sx-holo-stage");
+  if (!wrap || !stage) return false;
+
+  const useHolo = isHololithMode() && D.open && D.tab === "map" && D.layer === "sector";
+  wrap.classList.toggle("is-hololith", isHololithMode());
+  if (svg) svg.style.display = isHololithMode() ? "none" : "";
+  stage.style.display = isHololithMode() ? "block" : "none";
+
+  if (!useHolo) {
+    pauseHololith();
+    return false;
+  }
+
+  // Первый холодный запуск WebGL2 переносим на следующий animation frame, чтобы шторка
+  // мгновенно раскрылась на экране без подвисания на компиляции шейдеров.
+  const needsColdMount = !(H.stage === stage && H.gl && H.ov);
+  if (needsColdMount && typeof requestAnimationFrame === "function") {
+    H.ctx = mapCtx;
+    H.wrap = wrap;
+    wrap.classList.add("is-holo-booting");
+    if (H.bootRaf) cancelAnimationFrame(H.bootRaf);
+    H.bootRaf = requestAnimationFrame(() => {
+      H.bootRaf = 0;
+      if (!D.open || D.tab !== "map" || D.layer !== "sector" || !isHololithMode()) {
+        wrap.classList.remove("is-holo-booting");
+        return;
+      }
+      try { _syncHololithNow(el, H.ctx || mapCtx); }
+      finally { wrap.classList.remove("is-holo-booting"); }
+    });
+    return true;
+  }
+
+  return _syncHololithNow(el, mapCtx);
 }
 
 function renderOneFrame(now, dtSec, isIdleAmbient = false) {
@@ -484,6 +513,11 @@ export function holoWake() {
 }
 
 export function pauseHololith() {
+  if (H.bootRaf) {
+    if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(H.bootRaf);
+    H.bootRaf = 0;
+  }
+  H.wrap?.classList?.remove("is-holo-booting");
   if (H.raf) {
     if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(H.raf);
     H.raf = 0;

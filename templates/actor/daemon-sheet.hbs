@@ -49,8 +49,21 @@
         <button type="button" class="cg-raw daemon-instability-btn" data-tooltip="Тест Варп-Нестабильности (W) · Shift+клик — с модификатором"><i class="fa-solid fa-hurricane"></i><span>Нестабильность</span></button>
         <button type="button" class="cg-raw daemon-infamy-btn" data-tooltip="Сгенерировать Бесчестие по формуле ранга"><i class="fa-solid fa-dice-d20"></i><span>Бесчестие</span></button>
       </div>
+      {{#if infamy}}
+      <button type="button" class="cg-raw wh-fate-pill" data-fate-menu-toggle="primary" aria-expanded="false" data-tooltip="Очки Бесчестия ({{infamy.ip}} / {{infamy.ipMax}}) — клик открывает меню трат">
+        <i class="wh-gi gi-fleur-de-lys" aria-hidden="true"></i><span>Очки Бесчестия</span><b>{{infamy.ip}}/{{infamy.ipMax}}</b><i class="fa-solid fa-chevron-down cg-fate-caret" aria-hidden="true"></i>
+      </button>
+      {{/if}}
       <div class="dx-dur {{#if daemon.veilBanished}}is-banish{{/if}}" data-tooltip="Длительность проявления: {{daemon.manifestPreview}} · Завеса сцены: {{daemon.veilSign}} ({{daemon.veilStep}})">
+        {{#if daemon.manifestTracker}}
+        <span class="dx-man-ctl" data-tooltip="Оставшееся время Проявления ({{daemon.manifestTracker.remaining}}/{{daemon.manifestTracker.max}} {{daemon.manifestTracker.unit}})">
+          <i class="fa-solid fa-hourglass-half"></i><b>{{daemon.manifestTracker.remaining}}</b><span>{{daemon.manifestTracker.unit}}</span>
+          <button type="button" class="cg-raw dx-man-step" data-dir="-1" data-tooltip="−1">−</button>
+          <button type="button" class="cg-raw dx-man-clear" data-tooltip="Сбросить таймер">✕</button>
+        </span>
+        {{else}}
         <span class="dx-dur-txt"><i class="fa-solid fa-hourglass-half"></i><span>Завеса {{daemon.veilSign}} → <b>{{daemon.veilStep}}</b></span></span>
+        {{/if}}
         <button type="button" class="cg-raw daemon-manifest-btn" data-tooltip="Бросить длительность Проявления ({{daemon.manifestPreview}})"><i class="fa-solid fa-wand-sparkles"></i> Проявиться</button>
       </div>
     </div>
@@ -62,7 +75,7 @@
       <div class="dx-scroll-row">
         <div class="dx-tn">
           <small>Истинное имя</small>
-          <div class="dx-syl">{{#if daemon.trueNameKnown}}{{#each daemon.syllables}}<span>{{this}}</span>{{else}}<em>не записано</em>{{/each}}{{else}}<span class="sealed">▓▓▓</span><span class="sealed">▓▓</span><span class="sealed">▓▓▓▓</span>{{/if}}</div>
+          <div class="dx-syl">{{#if daemon.trueNameKnown}}{{#each daemon.syllables}}<span>{{this}}</span>{{else}}<em>не записано</em>{{/each}}{{else}}<span class="sealed" title="Сокрыто">ᚦᛉᚱ</span><span class="sealed" title="Сокрыто">ᛟᚹ</span><span class="sealed" title="Сокрыто">ᛞᛗᛏ</span>{{/if}}</div>
           <input type="text" name="system.trueName" value="{{daemon.trueName}}" placeholder="слоги через пробел"/>
           <label class="dx-cb" data-tooltip="Истинное Имя даёт власть над демоном (+30 W/F, Команды)"><input type="checkbox" name="system.trueNameKnown" {{#if daemon.trueNameKnown}}checked{{/if}}/> раскрыто</label>
         </div>
@@ -91,6 +104,25 @@
           {{/if}}
         </div>
       </div>
+      <div class="dx-auto-bar">
+        <button type="button" class="cg-raw daemon-possess-btn {{#if daemon.possessionDuel}}is-active{{/if}}" data-tooltip="Атака Одержимостью (расширенный встречный тест W vs W до 5 СУ, дистанция {{daemon.features.possessionRangeM}} м, стр. 109)">
+          <i class="fa-solid fa-eye"></i><span>Одержимость{{#if (eq daemon.possessionDuel.status "host")}}: {{daemon.possessionDuel.targetName}}{{else if (eq daemon.possessionDuel.status "ongoing")}} ({{daemon.possessionDuel.daemonWins}}:{{daemon.possessionDuel.targetWins}}){{/if}}</span>
+        </button>
+        <button type="button" class="cg-raw daemon-dominion-btn {{#if daemon.dominion}}is-active{{/if}}" data-tooltip="Демоническое Владычество (встречный тест W vs W с модификаторами стр. 393–394)">
+          <i class="fa-solid fa-crown"></i><span>{{#if daemon.dominion}}Владыка: {{daemon.dominion.masterName}}{{else}}Владычество{{/if}}</span>
+        </button>
+        <button type="button" class="cg-raw daemon-presence-btn" data-tooltip="Отправить в чат Тест Страха и Демонического Присутствия (с кнопкой броска для целей)">
+          <i class="fa-solid fa-skull-crossbones"></i><span>Страх{{#if daemon.features.fearRating}} ({{daemon.features.fearRating}}){{/if}} / Присутствие</span>
+        </button>
+        <button type="button" class="cg-raw daemon-phase-btn {{#if daemon.features.isPhased}}is-active{{/if}}" data-tooltip="Фаза (Полудействие, стр. 109): переключить состояние Бесплотности (Incorporeal)">
+          <i class="fa-solid fa-ghost"></i><span>Фаза: {{#if daemon.features.isIncorporeal}}Бесплотен{{else}}Материален{{/if}}</span>
+        </button>
+        {{#if daemon.features.isVessel}}
+        <button type="button" class="cg-raw daemon-feast-btn" data-tooltip="Свободное действие (Вселение, стр. 393): поглотить труп в касании для восстановления Ран">
+          <i class="fa-solid fa-droplet"></i><span>Поглотить труп</span>
+        </button>
+        {{/if}}
+      </div>
       {{#if daemon.alg.divineTrait}}
       <div class="dx-divine" data-tooltip="{{daemon.alg.divineTrait}} — {{daemon.alg.note}}">
         <b>{{daemon.alg.divineTrait}}:</b><span>{{daemon.alg.note}}</span>
@@ -111,12 +143,13 @@
       {{/each}}
     </div>
     {{/if}}
-
-    {{#if infamy}}
-    {{> "systems/warhammer-dbc/templates/actor/parts/infamy-strip.hbs" infamy}}
-    <div class="dx-daemon-infamy-note"><i class="fa-solid fa-triangle-exclamation"></i> {{infamy.daemonNote}}</div>
-    {{/if}}
   </div>
+
+  {{#if infamy}}
+  <div class="wh-fate-popover {{#if fateMenuOpen}}is-open{{/if}}" data-fate-popover="1" role="dialog" aria-label="Очки Бесчестия">
+    {{> "systems/warhammer-dbc/templates/actor/parts/infamy-strip.hbs" infamy}}
+  </div>
+  {{/if}}
 
   {{!-- ── ВКЛАДКИ (переиспользуют части листа персонажа) ──────────────────── --}}
   <nav class="sheet-tabs tabs" data-group="primary">

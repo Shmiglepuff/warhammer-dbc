@@ -1225,7 +1225,9 @@ html .application.wh-cog:is(.daemon, .demon-prince) :is(
   .dx-btns button, .dp-btns button, .dp-ascend-btn, .dp-unascend-btn,
   .dp-manifest-btn, .dp-ascend-favor-btn, .dp-favor-infamy-btn,
   .daemon-gifts-btn, .daemon-barrier-toggle, .daemon-mockery-btn,
-  .daemon-manifest-btn, .daemon-bftbg-add, .daemon-bftbg-reset, .dx-pbtn
+  .daemon-manifest-btn, .daemon-bftbg-add, .daemon-bftbg-reset, .dx-pbtn,
+  .daemon-possess-btn, .daemon-dominion-btn, .daemon-presence-btn,
+  .daemon-phase-btn, .daemon-feast-btn
 ) {
   border: 3px solid transparent !important;
   border-radius: 0 !important;
@@ -1652,13 +1654,36 @@ html .application.wh-cog:is(.daemon, .demon-prince) :is(.dx-portrait, .dp-sigil)
   filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.92));
 }
 html .application.wh-cog:is(.daemon, .demon-prince) :is(
-  .dx-plaque, .dx-stat-box, .dx-syl, .dx-pill, .dp-gift-badge, .dp-count, .dp-ascended-badge
+  .dx-plaque, .dx-stat-box, .dx-pill, .dp-gift-badge, .dp-count, .dp-ascended-badge
 ) {
   border: 4px solid transparent !important;
   border-left-width: 6px !important;
   border-right-width: 6px !important;
   border-radius: 0 !important;
   border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 4px 6px stretch !important;
+  background: transparent !important;
+}
+html .application.wh-cog.daemon .dx-stat-box {
+  clip-path: none !important;
+  box-sizing: border-box !important;
+  min-width: 0 !important;
+}
+html .application.wh-cog.daemon .dx-syl {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  flex-wrap: wrap !important;
+  border: none !important;
+  border-image: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+}
+html .application.wh-cog.daemon .dx-syl span {
+  border: 3px solid transparent !important;
+  border-left-width: 5px !important;
+  border-right-width: 5px !important;
+  border-radius: 0 !important;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 3px 5px stretch !important;
   background: transparent !important;
 }
 html .application.wh-cog.demon-prince .dp-gift-cost {
@@ -1693,11 +1718,15 @@ html .application.wh-cog.daemon .dx-tn input {
   padding: 2px 8px !important;
 }
 html .application.wh-cog.daemon .dx-btns button {
-  white-space: normal !important;
-  line-height: 1.2 !important;
+  white-space: nowrap !important;
+  line-height: 1.15 !important;
+  min-width: 0 !important;
   min-height: 28px !important;
   height: auto !important;
-  padding: 3px 8px !important;
+  padding: 3px 6px !important;
+  font-size: calc(10px + var(--wfz, 0px)) !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
 }
 
 /* Техника и Звёздная система: чертёжная подложка, переносимая шапка, общие .shx-* и медальоны */

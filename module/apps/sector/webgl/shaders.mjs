@@ -759,26 +759,78 @@ export function createProgram(gl, vsSrc, fsSrc, uniformNames = []) {
   return { prog, u };
 }
 
+function beginShader(gl, type, src) {
+  const sh = gl.createShader(type);
+  gl.shaderSource(sh, src);
+  gl.compileShader(sh);
+  return sh;
+}
+
+function finalizeProgramBatch(gl, specs) {
+  // 1. Компилируем все вершинные/фрагментные шейдеры и линкуем программы в одном пакете,
+  // чтобы ANGLE / KHR_parallel_shader_compile компилировал их параллельно на фоновых потоках GPU-драйвера.
+  const pending = specs.map(([key, vsSrc, fsSrc, uniformNames]) => {
+    const vs = beginShader(gl, gl.VERTEX_SHADER, vsSrc);
+    const fs = beginShader(gl, gl.FRAGMENT_SHADER, fsSrc);
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    return { key, vs, fs, prog, uniformNames };
+  });
+  // 2. Проверяем статус линковки и собираем uniform-локации одним проходом в конце.
+  const out = {};
+  try {
+    for (const item of pending) {
+      const ok = gl.getProgramParameter(item.prog, gl.LINK_STATUS);
+      if (!ok) {
+        const vsOk = gl.getShaderParameter(item.vs, gl.COMPILE_STATUS);
+        const fsOk = gl.getShaderParameter(item.fs, gl.COMPILE_STATUS);
+        const log = (!vsOk && gl.getShaderInfoLog(item.vs))
+          || (!fsOk && gl.getShaderInfoLog(item.fs))
+          || gl.getProgramInfoLog(item.prog)
+          || `program link error (${item.key})`;
+        throw new Error(log);
+      }
+      gl.deleteShader(item.vs);
+      gl.deleteShader(item.fs);
+      item.vs = null;
+      item.fs = null;
+      const u = {};
+      for (const name of item.uniformNames) u[name] = gl.getUniformLocation(item.prog, name);
+      out[item.key] = { prog: item.prog, u };
+    }
+    return out;
+  } catch (err) {
+    for (const item of pending) {
+      if (item.vs) gl.deleteShader(item.vs);
+      if (item.fs) gl.deleteShader(item.fs);
+      if (item.prog) gl.deleteProgram(item.prog);
+    }
+    throw err;
+  }
+}
+
 export function createHololithPrograms(gl, galaxyOpts = {}) {
   const galaxyFs = buildGalaxyFS(galaxyOpts);
-  return {
-    galaxy: createProgram(gl, FULLSCREEN_VS, galaxyFs, [
+  return finalizeProgramBatch(gl, [
+    ["galaxy", FULLSCREEN_VS, galaxyFs, [
       "uCamEye", "uCamFwd", "uCamRight", "uCamUp", "uAspect", "uTanHalfY",
       "uDiskScale", "uTime", "uSeed", "uNebulaGain", "uSpiralGain",
       "uEraRift", "uZonesOn", "uBeaconPos",
       "uBgColor", "uCoreColor", "uArmColor", "uRiftColor",
       "uZoneCount", "uZonePosRad", "uZoneMeta", "uZoneCol", "uZoneMask",
       "uLightCount", "uLightPos", "uLightCol"
-    ]),
-    grid: createProgram(gl, FULLSCREEN_VS, GRID_FS, [
+    ]],
+    ["grid", FULLSCREEN_VS, GRID_FS, [
       "uCamEye", "uCamFwd", "uCamRight", "uCamUp", "uAspect", "uTanHalfY",
       "uAtlasSize", "uGridColor", "uCamDist", "uTime"
-    ]),
-    star: createProgram(gl, STAR_VS, STAR_FS, [
+    ]],
+    ["star", STAR_VS, STAR_FS, [
       "uViewProj", "uDpr", "uTime", "uStarTint"
-    ]),
-    bright: createProgram(gl, FULLSCREEN_VS, BRIGHT_FS, ["uScene", "uThreshold", "uKnee"]),
-    blur: createProgram(gl, FULLSCREEN_VS, BLUR_FS, ["uTex", "uDir"]),
-    composite: createProgram(gl, FULLSCREEN_VS, COMPOSITE_FS, ["uScene", "uBloom", "uBloomGain", "uTexelSize", "uTacMode", "uTime"])
-  };
+    ]],
+    ["bright", FULLSCREEN_VS, BRIGHT_FS, ["uScene", "uThreshold", "uKnee"]],
+    ["blur", FULLSCREEN_VS, BLUR_FS, ["uTex", "uDir"]],
+    ["composite", FULLSCREEN_VS, COMPOSITE_FS, ["uScene", "uBloom", "uBloomGain", "uTexelSize", "uTacMode", "uTime"]]
+  ]);
 }

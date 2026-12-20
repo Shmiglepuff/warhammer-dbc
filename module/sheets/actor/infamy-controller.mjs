@@ -2,7 +2,7 @@
 // Контроллер полосы Очков Бесчестия / Судьбы / Боли / Мёртвого Могущества.
 // Подмешивается в WarhammerCharacterSheet; Демон и Демон-Принц переопределяют геттеры.
 
-import { changeInfamy, restoreInfamy, spendInfamy, spendPain, spendDeadMight, VIRTUE_MIRROR } from "../../apps/infamy-points.mjs";
+import { changeInfamy, restoreInfamy, spendInfamy, spendPain, spendDeadMight, spendStandardFate, VIRTUE_MIRROR } from "../../apps/infamy-points.mjs";
 import { chaosPatronMeta } from "../../constants/chaos-patron.mjs";
 import { loyalVirtueByKey } from "../../constants/imperial-faith.mjs";
 
@@ -36,18 +36,27 @@ export class InfamyControllerMixin {
     return { gc: p.color, gc2: p.gc2, sigil: p.sigil };
   }
 
-  _ipChange(delta) {
-    if (this.actor.type === "character" && this.actor.system.race === "ynnari") {
+  _ipChange(delta, poolKind = "") {
+    if (poolKind === "fate") {
+      return changeInfamy(this.actor, "system.fate.value", Math.max(0, Number(this.actor.system.fate?.max) || 0), delta);
+    }
+    if (poolKind === "deadMight" || (!poolKind && this.actor.type === "character" && this.actor.system.race === "ynnari")) {
       return changeInfamy(this.actor, "system.deadMight.value", Number(this.actor.system.deadMight?.max) || 0, delta);
     }
     return changeInfamy(this.actor, this._infamyPath, this._infamyMax, delta);
   }
 
-  async _ipRestore() {
+  async _ipRestore(poolKind = "") {
     if (this.actor.getFlag("warhammer-dbc", "saintFreeMiracles")) {
       await this.actor.unsetFlag("warhammer-dbc", "saintFreeMiracles");
     }
-    if (this.actor.type === "character" && this.actor.system.race === "ynnari") {
+    if (poolKind === "fate") {
+      return restoreInfamy(
+        this.actor, "system.fate.value", Math.max(0, Number(this.actor.system.fate?.max) || 0),
+        { gc: "#d9bd7a", gc2: "#6b5020", sigil: "" }, { loyal: true }
+      );
+    }
+    if (poolKind === "deadMight" || (!poolKind && this.actor.type === "character" && this.actor.system.race === "ynnari")) {
       return restoreInfamy(
         this.actor, "system.deadMight.value", Number(this.actor.system.deadMight?.max) || 0,
         { gc: "#b57aff", gc2: "#4b1f6e", sigil: "" }, { loyal: false }
@@ -56,10 +65,18 @@ export class InfamyControllerMixin {
     return restoreInfamy(this.actor, this._infamyPath, this._infamyMax, this._infamyMeta(), { loyal: this._infamyLoyal });
   }
 
-  _ipSpend(abilityKey) {
+  _ipSpend(abilityKey, poolKind = "") {
     if (!abilityKey) return;
-    if (this.actor.type === "character" && this.actor.system.race === "drukhari") return spendPain(this.actor, abilityKey);
-    if (this.actor.type === "character" && this.actor.system.race === "ynnari") return spendDeadMight(this.actor, abilityKey);
+    if (poolKind === "fate") return spendStandardFate(this.actor, abilityKey);
+    if (poolKind === "pain" || (this.actor.type === "character" && this.actor.system.race === "drukhari")) {
+      return spendPain(this.actor, abilityKey);
+    }
+    if (poolKind === "deadMight" || (this.actor.type === "character" && this.actor.system.race === "ynnari")) {
+      return spendDeadMight(this.actor, abilityKey);
+    }
+    const s = this.actor.system;
+    const isStandard = this.actor.type === "character" && !this._infamyLoyal && (AELDARI_NO_VIRTUE.has(s.race) || s.alignment !== "heretic");
+    if (isStandard) return spendStandardFate(this.actor, abilityKey);
     return spendInfamy(this.actor, abilityKey, {
       godKey: this._infamyKey,
       ipFullPath: this._infamyPath,

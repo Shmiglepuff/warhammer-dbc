@@ -14,6 +14,24 @@ const EL_ID = "wh-sector";
 let _mod = null;
 let _loading = null;
 let _deleteHooked = false;
+let _prefetchScheduled = false;
+
+function _scheduleIdlePrefetch() {
+  if (_prefetchScheduled || _mod || _loading || typeof window === "undefined") return;
+  _prefetchScheduled = true;
+  const run = () => {
+    if (_mod || _loading) return;
+    _ensureDrawer().catch(() => { /* тихий фоновый прогрев */ });
+  };
+  const t = setTimeout(() => {
+    if (typeof window.requestIdleCallback === "function") {
+      window.requestIdleCallback(run, { timeout: 4500 });
+    } else {
+      run();
+    }
+  }, 1500);
+  t?.unref?.();
+}
 
 function _atlasContainsActor(actorId) {
   if (!actorId || !globalThis.game?.settings) return false;
@@ -122,6 +140,8 @@ export function initSectorDrawer() {
   try { wasOpen = localStorage.getItem("wh-sector-open") === "1"; } catch { /* ignore */ }
   if (wasOpen) {
     _ensureDrawer().catch(err => console.error("warhammer-dbc | sector drawer boot:", err));
+  } else {
+    _scheduleIdlePrefetch();
   }
   let syncVer = 0;
   try { syncVer = Number(globalThis.game?.settings?.get?.(NS, SR_SYNC_KEY)) || 0; } catch { syncVer = 0; }
@@ -143,8 +163,14 @@ export function refreshSectorDrawer() {
 }
 
 export async function toggleSectorDrawer(force) {
-  const m = await _ensureDrawer();
-  return m.toggleSectorDrawer(force);
+  const handle = globalThis.document?.querySelector?.(`#${EL_ID} .sx-handle`);
+  if (!_mod && handle) handle.classList.add("is-loading");
+  try {
+    const m = await _ensureDrawer();
+    return m.toggleSectorDrawer(force);
+  } finally {
+    handle?.classList?.remove("is-loading");
+  }
 }
 
 export async function focusSystemOnMap(actorId) {

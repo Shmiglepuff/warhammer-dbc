@@ -8124,3 +8124,78 @@ html.wh-anim-off #wh-sector :is(
   border-color: var(--sx-edge-soft);
 }
 
+/* ══ 14. Верхний HUD карты (.sx-top-hud): неперекрываемая раскладка картуша и панели слоёв + быстрый старт ══ */
+#wh-sector .sx-top-hud {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  right: 12px;
+  z-index: 18;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 12px;
+  pointer-events: none;
+}
+#wh-sector .sx-top-left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  flex: 0 1 auto;
+  pointer-events: none;
+}
+#wh-sector .sx-top-hud .sx-cartouche,
+#wh-sector .sx-top-hud .sx-erabar,
+#wh-sector .sx-top-hud .sx-overlays {
+  position: static;
+  top: auto;
+  left: auto;
+  right: auto;
+}
+#wh-sector .sx-top-hud .sx-cartouche {
+  z-index: 2;
+  max-width: 100%;
+  pointer-events: none;
+}
+#wh-sector .sx-top-hud .sx-cart-in {
+  max-width: 280px;
+  padding: 7px 12px 7px 11px;
+}
+#wh-sector .sx-top-hud .sx-erabar {
+  z-index: 3;
+  pointer-events: auto;
+}
+#wh-sector .sx-top-hud .sx-overlays {
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  max-width: 100%;
+  margin-left: auto;
+  pointer-events: auto;
+}
+#wh-sector .sx-top-hud .sx-ov-btn {
+  padding: 0 8px;
+  white-space: nowrap;
+}
+#wh-sector .sx-top-hud .sx-ov-btn span {
+  white-space: nowrap;
+}
+#wh-sector .sx-ruler-box {
+  top: auto;
+  bottom: 64px;
+}
+#wh-sector .sx-handle.is-loading .sx-handle-plate {
+  opacity: 0.78;
+}
+#wh-sector .sx-mapwrap.is-holo-booting .sx-holo-stage {
+  background: radial-gradient(ellipse at 50% 48%, rgba(28, 38, 56, 0.36) 0%, rgba(5, 8, 14, 0.96) 76%);
+}
+
+

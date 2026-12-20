@@ -26,6 +26,14 @@ import { _toggleDaemonSorcerousBarrier } from "../combat/shield.mjs";
 import { sceneVeilTotal } from "../helpers/veil-state.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { esc } from "../helpers/html.mjs";
+import { actorDaemonFeatures, computeWarpInstabilityResult } from "../constants/daemon-automation.mjs";
+import {
+  openPossessionDialog,
+  openDominionDialog,
+  broadcastDaemonPresence,
+  toggleDaemonPhase,
+  openVesselFeastDialog
+} from "./daemon-actions.mjs";
 
 // v13+/v14: FilePicker живёт в foundry.applications.apps (берём реализацию лениво — её могут подменить модули).
 const FilePicker = class { constructor(o) { return new foundry.applications.apps.FilePicker.implementation(o); } };
@@ -95,6 +103,7 @@ export class WarhammerDaemonSheet extends WarhammerCharacterSheet {
     } else {
       context.infamy = null;
     }
+    context.fateMenuOpen = Boolean(this._fateMenuOpen);
 
     // Локус Герольда (радиус ½W м).
     const lociList = DEMON_LOCI[alg.key] || DEMON_LOCI.undivided;
@@ -133,9 +142,13 @@ export class WarhammerDaemonSheet extends WarhammerCharacterSheet {
     const favorOver = favBudget > 0 && favorSpent > favBudget;
     const favorPct  = favBudget > 0 ? Math.min(100, Math.round((favorSpent / favBudget) * 100)) : 0;
 
-    // Виджеты Богов и телеметрия Ран.
+    // Виджеты Богов, трекеры автоматизации и телеметрия Ран.
     const bftbgStacks = Math.min(8, Math.max(0, Number(this.actor.getFlag?.("warhammer-dbc", "bftbgStacks")) || 0));
     const barrierOn = !this.actor.getFlag?.("warhammer-dbc", "sorcerousBarrierOff");
+    const features = actorDaemonFeatures(this.actor);
+    const possessionDuel = this.actor.getFlag?.("warhammer-dbc", "possessionDuel") || null;
+    const dominion = this.actor.getFlag?.("warhammer-dbc", "dominion") || null;
+    const manifestTracker = this.actor.getFlag?.("warhammer-dbc", "manifestTracker") || null;
     const wVal  = Number(s.wounds?.value ?? 0);
     const wMax  = Math.max(1, Number(s.wounds?.max ?? 1));
     const wCrit = Math.max(0, Number(s.wounds?.critical ?? 0));
@@ -202,7 +215,11 @@ export class WarhammerDaemonSheet extends WarhammerCharacterSheet {
       woundsPct,
       woundsLow,
       woundsDash: (213.6 * Math.max(0, Math.min(1, wVal / wMax))).toFixed(1),
-      syllables: String(s.trueName || "").split(/[\s\-·']+/).filter(Boolean)
+      syllables: String(s.trueName || "").split(/[\s\-·']+/).filter(Boolean),
+      features,
+      possessionDuel,
+      dominion,
+      manifestTracker
     };
     context.showPatronPicker = false;
     return context;
@@ -247,6 +264,48 @@ export class WarhammerDaemonSheet extends WarhammerCharacterSheet {
     html.find(".daemon-gift-chat").on("click", ev => {
       ev.preventDefault();
       return this._postGiftToChat(ev.currentTarget.dataset.key);
+    });
+
+    // Автоматизация механик Демона (Одержимость, Владычество, Страх/Присутствие, Фаза, Поглощение трупа, таймер Проявления).
+    html.find(".daemon-possess-btn").on("click", ev => {
+      ev.preventDefault();
+      return openPossessionDialog(this.actor);
+    });
+    html.find(".daemon-dominion-btn").on("click", ev => {
+      ev.preventDefault();
+      return openDominionDialog(this.actor);
+    });
+    html.find(".daemon-presence-btn").on("click", ev => {
+      ev.preventDefault();
+      return broadcastDaemonPresence(this.actor);
+    });
+    html.find(".daemon-phase-btn").on("click", async ev => {
+      ev.preventDefault();
+      await toggleDaemonPhase(this.actor);
+      this.render(false);
+    });
+    html.find(".daemon-feast-btn").on("click", ev => {
+      ev.preventDefault();
+      return openVesselFeastDialog(this.actor);
+    });
+    html.find(".dx-man-step").on("click", async ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const tr = this.actor.getFlag?.("warhammer-dbc", "manifestTracker");
+      if (!tr) return;
+      const dir = Number(ev.currentTarget.dataset.dir) || -1;
+      const next = Math.max(0, (Number(tr.remaining) || 0) + dir);
+      await this.actor.setFlag("warhammer-dbc", "manifestTracker", { ...tr, remaining: next });
+      if (next === 0) {
+        ui.notifications?.warn(`${this.actor.name}: время Проявления истекло — дестабилизация / изгнание в Варп!`);
+      }
+      this.render(false);
+    });
+    html.find(".dx-man-clear").on("click", async ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      await this.actor.setFlag("warhammer-dbc", "manifestTracker", null);
+      this.render(false);
     });
 
     html.find(".daemon-bftbg-add").on("click", async ev => {
@@ -496,14 +555,15 @@ export class WarhammerDaemonSheet extends WarhammerCharacterSheet {
     return this._rollInstability(mod);
   }
 
-  // Тест Варп-Нестабильности (W + мод + Локус Цепей +Inf; учёт Истончения Завесы сцены).
+  // Тест Варп-Нестабильности (W + мод + Локус Цепей +Inf; 1d5 + Провалы непоглощаемого E Dmg + авто-изгнание при < 0 Ран, стр. 110).
   async _rollInstability(mod = 0) {
     const s = this.actor.system;
     const wp = s.characteristics?.wp?.total ?? 0;
     const inf = s.characteristics?.inf?.total ?? 0;
-    const rating = s.instabilityRating ?? 1;
+    const rating = Math.max(1, Number(s.instabilityRating ?? 1) || 1);
     const veil = sceneVeilTotal(canvas?.scene);
-    const vStep = veilManifestStep(s.form || "trueForm", veil);
+    const form = s.form || "trueForm";
+    const vStep = veilManifestStep(form, veil);
     const chainsBonus = (s.activeLocus === "chains") ? inf : 0;
     const m = Number(mod) || 0;
     const thr = wp + chainsBonus + m;
@@ -511,14 +571,41 @@ export class WarhammerDaemonSheet extends WarhammerCharacterSheet {
     const rv = roll.total;
     const { success, deg } = evalTest(rv, thr, testOpts(this.actor, "wp"));
     const rollMode = chatMode();
+    const rolls = [roll];
+
+    let d5RollObj = null;
+    if (!success && !vStep.banished) {
+      d5RollObj = await new Roll("1d5").evaluate();
+      rolls.push(d5RollObj);
+    }
+    const instab = computeWarpInstabilityResult({
+      success,
+      deg,
+      rating,
+      d5Roll: d5RollObj?.total || 0,
+      curWounds: Number(s.wounds?.value ?? 0),
+      veil,
+      form
+    });
+
     const notes = [];
     if (vStep.banished) notes.push(`⚠️ Завеса ${veil} (&lt; 0): Истинная Форма мгновенно изгоняется в Варп!`);
     else if (vStep.mustTest) notes.push(`⚠️ Отрицательная Завеса (${veil}): тест Нестабильности обязателен при каждом действии!`);
     if (chainsBonus > 0) notes.push(`Локус Цепей: +${chainsBonus} (Inf) к порогу.`);
     if (m !== 0) notes.push(`Модификатор ситуации: ${m > 0 ? `+${m}` : m}.`);
     if (s.trueNameKnown) notes.push(`Истинное Имя раскрыто: враги получают +30 W/F против демона!`);
-    const warpDmg = deg * Math.max(1, Number(rating) || 1);
-    const dmgNote = rating > 1 ? `${deg} × ${rating} = ${warpDmg}` : String(deg);
+
+    const dmgFormula = rating > 1
+      ? `1d5 (${d5RollObj?.total || 0}) + ${deg}×${rating} = <b>${instab.damage}</b>`
+      : `1d5 (${d5RollObj?.total || 0}) + ${deg} = <b>${instab.damage}</b>`;
+    const applyBtn = (!success && !vStep.banished && instab.damage > 0)
+      ? `<div class="dx-chat-acts">
+          <button type="button" class="wh-daemon-instab-apply" data-actor-uuid="${esc(this.actor.uuid || this.actor.id)}" data-dmg="${instab.damage}">
+            <i class="fa-solid fa-hurricane"></i> Применить ${instab.damage} E Dmg${instab.banished ? " (→ Изгнание!)" : ""}
+          </button>
+        </div>`
+      : "";
+
     await ChatMessage.create(applyChatMode({
       speaker: ChatMessage.getSpeaker({ actor: this.actor }),
       content: `
@@ -526,18 +613,21 @@ export class WarhammerDaemonSheet extends WarhammerCharacterSheet {
           <div class="roll-header">🌀 Тест Нестабильности — ${esc(this.actor.name)}</div>
           <div class="roll-threshold">Сила Воли: <b>${wp}</b>${chainsBonus ? ` + ${chainsBonus} (Локус Цепей)` : ""}${m ? ` ${m > 0 ? `+ ${m}` : `− ${Math.abs(m)}`}` : ""} = <b>${thr}</b> · Warp Instability (${rating}) · Завеса: <b>${veil >= 0 ? "+" : ""}${veil}</b> (${esc(vStep.step)})</div>
           <div class="roll-dice">Бросок: <b>${rv}</b></div>
-          <div class="roll-outcome">${success
-            ? `<span class="roll-success">Удержался — ${deg} ст.</span>`
-            : `<span class="roll-failure">Дестабилизация — ${deg} ст.: ${dmgNote} непоглощаемого урона / изгнание в Варп (при падении ≤ 0 Ран).</span>`}</div>
+          <div class="roll-outcome">${vStep.banished
+            ? `<span class="roll-failure">⚡ Мгновенное изгнание в Варп (отрицательная Завеса)!</span>`
+            : success
+              ? `<span class="roll-success">Удержался — ${deg} ст.</span>`
+              : `<span class="roll-failure">Дестабилизация — ${deg} ст.: ${dmgFormula} непоглощаемого E Dmg${instab.banished ? " → ИЗГНАНИЕ В ВАРП (Раны &lt; 0)!" : ""}.</span>`}</div>
+          ${applyBtn}
           ${notes.length ? `<div class="dmg-tb-note">${notes.join("<br/>")}</div>` : ""}
         </div>`,
-      rolls: [roll],
+      rolls,
       sound: CONFIG.sounds.dice
     }, rollMode));
-    return { success, deg, roll: rv, threshold: thr };
+    return { success, deg, roll: rv, threshold: thr, damage: instab.damage, banished: instab.banished };
   }
 
-  // Бросок длительности Проявления (Манифестации) с учётом Завесы сцены.
+  // Бросок длительности Проявления (Манифестации) с учётом Завесы сцены и записью таймера на лист.
   async _rollManifestation() {
     const s = this.actor.system;
     const formKey = s.form || "trueForm";
@@ -547,6 +637,7 @@ export class WarhammerDaemonSheet extends WarhammerCharacterSheet {
     const man  = dpManifest(formKey, wb, infb, veil);
     const rollMode = chatMode();
     if (!man) {
+      await this.actor.setFlag?.("warhammer-dbc", "manifestTracker", null);
       await ChatMessage.create(applyChatMode({
         speaker: ChatMessage.getSpeaker({ actor: this.actor }),
         content: `
@@ -560,6 +651,7 @@ export class WarhammerDaemonSheet extends WarhammerCharacterSheet {
     }
     const roll = await new Roll(man.formula).evaluate();
     const total = Math.max(man.min, roll.total + man.addend);
+    await this.actor.setFlag?.("warhammer-dbc", "manifestTracker", { remaining: total, max: total, unit: man.unit });
     const veilLine = veil > 0
       ? `Истончение Завесы <b>+${veil}</b> → длительность повышена до: <b>${esc(man.unit)}</b>.`
       : (veil < 0
@@ -576,6 +668,7 @@ export class WarhammerDaemonSheet extends WarhammerCharacterSheet {
       rolls: [roll],
       sound: CONFIG.sounds.dice
     }, rollMode));
+    this.render(false);
     return { total, unit: man.unit, roll: roll.total };
   }
 

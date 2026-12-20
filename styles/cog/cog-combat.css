@@ -216,8 +216,8 @@
 }
 .wh-cog.wh-cog.wh-holo .wpx-atk:hover:not(:disabled) { box-shadow: 0 0 12px var(--wc); }
 .wh-cog .wpx-empty { padding: 16px; text-align: center; font-size: calc(12px + var(--wfz, 0px)); color: var(--cog-phos-dim); border: 1px dashed color-mix(in srgb, var(--th-phos-mid, var(--c-5fd39a)) 30%, transparent); }
-/* Подвкладки «Боя» — равной ширины, подпись всегда видна */
-.wh-cog.wh-cog .cbx-subtabs .cbx-subtab { flex: 1 1 0 !important; min-width: 0; }
+/* Подвкладки «Боя» — адаптивная ширина, подпись не обрезается бейджем стойки */
+.wh-cog.wh-cog .cbx-subtabs .cbx-subtab { flex: 1 1 auto !important; min-width: 0; }
 .wh-cog.wh-cog .cbx-subtabs .cbx-subtab span { display: inline !important; }
 
 /* ── Хоумрулы: Снятый шлем и Особенности силовой брони Астартес ─────────── */

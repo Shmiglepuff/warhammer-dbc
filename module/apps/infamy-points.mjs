@@ -77,20 +77,50 @@ const abilityFor = (a, loyal) => (loyal ? { ...a, label: LOYAL_LABEL[a.key] || a
 const patronFor = (godKey, loyal) => (loyal ? LOYAL_PATRON[godKey] : DP_PATRON_ABILITIES[godKey]) || null;
 
 // Контекст для общего партиала infamy-strip.hbs.
+const SHORT_DESC = {
+  surge: "Снять всю Усталость",
+  heal: "Восстановить 1d5 / 1d5+1 / 1d10 Ран",
+  boost: "+10 к тесту до броска",
+  reroll: "Перебросить тест с теми же мод.",
+  success: "+1 Успех к успешному тесту",
+  calmWarp: "Перебросить 1d100 Феноменов/Прорывов",
+  speed: "Заменить куб Инициативы на 10",
+  init: "+10 к Инициативе / куб = 10",
+  recover: "Снять Оглушение / Ступор / Шок",
+  awaken: "Очнуться в начале следующего Хода",
+  empower: "+10 к тесту до броска",
+  soulForce: "Тест W+20 при смерти в 10 м → +1 ММ",
+  cemeteryFearPass: "Провал Страха → 1 Успех (+1 Порча)",
+  faithSpirit: "Бесплатно «Второе Дыхание» или +10 к Морали",
+  khorneHatred: "Автоуспех атаки WS/BS (1 Успех)",
+  slaaneshCrit: "Игнорировать Крит-эффект (кроме смерти/Оглушения)"
+};
+
 export function infamyContext(actor, godKey, { ip, ipMax, showCounter = true, loyal = false }) {
   const lvl = levelOf(actor, loyal), unit = loyal ? "Inf" : "Cor";
+  const costUnit = loyal ? "1 ОС" : "1 ОБ";
   const ipAbilities = DP_INFAMY_ABILITIES.map(raw => {
     const a = abilityFor(raw, loyal);
     const threshold = thresholdOf(raw, godKey, loyal);
     const dis = a.disGod === godKey;
-    return { ...a, available: lvl >= threshold && !dis,
-      reason: dis ? (loyal ? "недоступно этой Добродетели" : "недоступно Богу") : (lvl < threshold ? `нужно ${unit} ${threshold}` : "") };
+    const badge = threshold > 0 ? `${unit} ${threshold}+ · ${costUnit}` : costUnit;
+    return {
+      ...a,
+      badge,
+      shortDesc: SHORT_DESC[a.key] || a.desc,
+      available: lvl >= threshold && !dis,
+      reason: dis ? (loyal ? "недоступно этой Добродетели" : "недоступно Богу") : (lvl < threshold ? `нужно ${unit} ${threshold}` : "")
+    };
   });
   if (hasHomeworld(actor, "cemetery")) {
-    ipAbilities.push({ ...CEMETERY_FEAR_ABILITY, available: true, reason: "" });
+    ipAbilities.push({ ...CEMETERY_FEAR_ABILITY, badge: costUnit, shortDesc: SHORT_DESC.cemeteryFearPass, available: true, reason: "" });
   }
+  const rawPatron = patronFor(godKey, loyal);
+  const patronAbility = rawPatron
+    ? { ...rawPatron, badge: rawPatron.freeOnce ? "1/сессию" : costUnit, shortDesc: SHORT_DESC[rawPatron.key] || rawPatron.desc }
+    : null;
   return {
-    ip, ipMax, cor: lvl, showCounter, loyal,
+    ip, ipMax, cor: lvl, showCounter, loyal, poolKind: "infamy",
     useGauge: ipMax > 10,
     ipPct: Math.min(100, Math.max(0, Math.round((ip / Math.max(1, ipMax)) * 100))),
     title: loyal ? "ОЧКИ СУДЬБЫ" : "ОЧКИ БЕСЧЕСТИЯ",
@@ -98,7 +128,7 @@ export function infamyContext(actor, godKey, { ip, ipMax, showCounter = true, lo
     boundHint: loyal ? "Тратится из пула «Очки Судьбы» в шапке" : "Тратится из пула «Очки Бесчестья» в шапке (над Усталостью)",
     ipPips: Array.from({ length: Math.min(10, Math.max(ipMax, 1)) }, (_, i) => i < ip),
     ipAbilities,
-    patronAbility: patronFor(godKey, loyal),
+    patronAbility,
     patronage: loyal ? (LOYAL_PATRONAGE[godKey] || LOYAL_PATRONAGE.undivided) : (DP_PATRONAGE[godKey] || DP_PATRONAGE.undivided)
   };
 }
@@ -310,7 +340,7 @@ export function painContext(actor) {
   const ip = Math.max(0, Number(actor.system.fate?.value) || 0);
   const ipMax = Math.max(0, Number(actor.system.fate?.max) || 0);
   return {
-    ip, ipMax, showCounter: false, isPain: true,
+    ip, ipMax, showCounter: false, isPain: true, poolKind: "pain",
     useGauge: ipMax > 10,
     ipPct: Math.min(100, Math.max(0, Math.round((ip / Math.max(1, ipMax)) * 100))),
     title: "ОЧКИ БОЛИ",
@@ -322,6 +352,8 @@ export function painContext(actor) {
       return {
         ...a,
         cost,
+        badge: a.blocked ? "запрещено" : `${cost} Боль`,
+        shortDesc: SHORT_DESC[a.key] || a.desc,
         available: !a.blocked && ip >= cost,
         reason: a.blocked ? "запрещено Друкхари (Через Боль)" : (ip < cost ? `нужно ${cost} Боли` : "")
       };
@@ -390,7 +422,7 @@ export function deadMightContext(actor) {
   const ipMax = Math.max(0, Number(actor.system.deadMight?.max) || 0);
   const inNull = Boolean(actor.system.conditions?.nullField);
   return {
-    ip, ipMax, showCounter: true, isDeadMight: true,
+    ip, ipMax, showCounter: true, isDeadMight: true, poolKind: "deadMight",
     useGauge: ipMax > 10,
     ipPct: Math.min(100, Math.max(0, Math.round((ip / Math.max(1, ipMax)) * 100))),
     title: "МЁРТВОЕ МОГУЩЕСТВО",
@@ -403,6 +435,8 @@ export function deadMightContext(actor) {
       return {
         ...a,
         cost,
+        badge: a.key === "soulForce" ? "W+20 · +1 ММ" : `${cost} ММ`,
+        shortDesc: SHORT_DESC[a.key] || a.desc,
         available: ok,
         reason: inNull ? "подавлено в нуль-поле" : (a.key === "soulForce" ? "" : (ip < cost ? `нужно ${cost} ММ` : ""))
       };
@@ -467,6 +501,150 @@ export async function spendDeadMight(actor, key) {
     speaker: ChatMessage.getSpeaker({ actor }),
     content: ipCard(meta, `✦ ${ability.label} (Мёртвое Могущество −${cost}) — ${esc(actor.name)}`,
       [...lines, `<span style="font-size:0.82em;opacity:0.8;">Осталось: <b>${ip - cost}</b> / ${ipMax} (строка Cor ${ability.cor} → цена ${cost}).</span>`]),
+    rolls, sound: rolls.length ? CONFIG.sounds.dice : undefined
+  }, chatMode()));
+}
+
+// ── Стандартные Очки Судьбы (Ренегаты, Аэльдари, Иннари, Арлекины, Корсары, Экзодиты) ──
+export const STANDARD_FATE_ABILITIES = [
+  { key: "surge",   label: "Второе Дыхание", icon: "✦", desc: "Немедленно снять всю Усталость." },
+  { key: "heal",    label: "Исцеление",      icon: "✚", desc: "Восстановить 1d5 Ран (сначала снимает Отрицательные Раны)." },
+  { key: "boost",   label: "Усиление",       icon: "↑", desc: "+10 к любому тесту Характеристики/Навыка (объявить до броска)." },
+  { key: "reroll",  label: "Переброс",       icon: "↻", desc: "Перебросить проваленный тест с теми же модификаторами (один раз на тест)." },
+  { key: "success", label: "Успех",          icon: "★", desc: "+1 Степень Успеха к успешному тесту." },
+  { key: "speed",   label: "Скорость",       icon: "»", desc: "Заменить кубик броска Инициативы результатом 10." },
+  { key: "recover", label: "Приход в себя",  icon: "◈", desc: "Немедленно выйти из Оглушения, Ступора или Шока." },
+  { key: "awaken",  label: "Пробуждение",    icon: "☼", desc: "Без сознания в начале Хода → пробуждение в начале следующего Хода." }
+];
+
+export function standardFateContext(actor) {
+  const ip = Math.max(0, Number(actor.system?.fate?.value) || 0);
+  const ipMax = Math.max(0, Number(actor.system?.fate?.max) || 0);
+  const inNull = Boolean(actor.system?.conditions?.nullField);
+  const ipAbilities = STANDARD_FATE_ABILITIES.map(a => ({
+    ...a,
+    badge: "1 ОС",
+    shortDesc: SHORT_DESC[a.key] || a.desc,
+    available: !inNull && ip >= 1,
+    reason: inNull ? "подавлено в нуль-поле" : (ip < 1 ? "нет Очков Судьбы" : "")
+  }));
+  if (hasHomeworld(actor, "cemetery")) {
+    ipAbilities.push({
+      ...CEMETERY_FEAR_ABILITY,
+      badge: "1 ОС",
+      shortDesc: SHORT_DESC.cemeteryFearPass,
+      available: !inNull && ip >= 1,
+      reason: inNull ? "подавлено в нуль-поле" : (ip < 1 ? "нет Очков Судьбы" : "")
+    });
+  }
+  return {
+    ip, ipMax, showCounter: false, isStandardFate: true, canBurnFate: true, poolKind: "fate",
+    useGauge: ipMax > 10,
+    ipPct: Math.min(100, Math.max(0, Math.round((ip / Math.max(1, ipMax)) * 100))),
+    title: "ОЧКИ СУДЬБЫ",
+    titleSub: "восстанавливаются в начале сессии",
+    boundHint: "Тратится из пула «Очки Судьбы» в шапке. Сжигание (−1 макс. Судьбы навсегда) спасает от верной гибели.",
+    ipPips: Array.from({ length: Math.min(10, Math.max(ipMax, 1)) }, (_, i) => i < ip),
+    ipAbilities,
+    patronAbility: null,
+    patronage: {
+      adv: "Очки Судьбы восстанавливаются до максимума в начале каждой игровой сессии.",
+      dis: "Сжигание Очка Судьбы навсегда уменьшает максимум на 1, чтобы избежать неминуемой смерти."
+    }
+  };
+}
+
+export async function burnStandardFate(actor) {
+  const s = actor.system || {};
+  if (s.conditions?.nullField) return ui.notifications?.warn("В нуль-поле нельзя тратить или сжигать Очки Судьбы.");
+  const curMax = Math.max(0, Number(s.fate?.max) || 0);
+  if (curMax <= 0) return ui.notifications?.warn("Максимум Очков Судьбы уже равен 0.");
+  const ok = await foundry.applications.api.DialogV2.confirm({
+    window: { title: "Сжечь Очко Судьбы", icon: "fa-solid fa-fire" },
+    classes: ["warhammer-dbc"],
+    rejectClose: false,
+    content: `<p><b>${esc(actor.name)}</b> навсегда сжигает <b>1 Очко Судьбы</b> (${curMax} → ${curMax - 1}), чтобы выжить вопреки верной гибели или совершить невозможное.</p>`
+  });
+  if (!ok) return;
+  const curVal = Math.max(0, Number(s.fate?.value) || 0);
+  const nextMax = Math.max(0, curMax - 1);
+  const nextVal = Math.min(nextMax, Math.max(0, curVal - 1));
+  const curBurned = Math.max(0, Number(s.fate?.burned) || 0);
+  const upd = { "system.fate.value": nextVal, "system.fate.burned": curBurned + 1 };
+  if (!s.fateMaxAuto && !["azuriane", "drukhari", "harlequin", "exodite", "ynnari", "corsair", "sslyth"].includes(s.race)) {
+    upd["system.fate.max"] = nextMax;
+  }
+  await actor.update(upd);
+  const meta = { gc: "#d9bd7a", gc2: "#6b5020", sigil: "" };
+  await ChatMessage.create(applyChatMode({
+    speaker: ChatMessage.getSpeaker({ actor }),
+    content: ipCard(meta, `✦ Сжигание Очка Судьбы — ${esc(actor.name)}`, [
+      `Максимум Очков Судьбы навсегда уменьшен: <b>${curMax} → ${nextMax}</b>.`,
+      `Персонаж чудом избегает верной гибели и остаётся в живых (осталось Очков Судьбы: <b>${nextVal}/${nextMax}</b>).`
+    ])
+  }, chatMode()));
+}
+
+export async function spendStandardFate(actor, key) {
+  if (key === "burnFate") return burnStandardFate(actor);
+  const s = actor.system || {};
+  if (s.conditions?.nullField) return ui.notifications?.warn("В нуль-поле нельзя тратить Очки Судьбы.");
+  const meta = { gc: "#d9bd7a", gc2: "#6b5020", sigil: "" };
+  let ability = STANDARD_FATE_ABILITIES.find(a => a.key === key) || null;
+  if (!ability && key === CEMETERY_FEAR_ABILITY.key && hasHomeworld(actor, "cemetery")) {
+    ability = CEMETERY_FEAR_ABILITY;
+  }
+  if (!ability) return;
+  const ip = Math.max(0, Number(s.fate?.value) || 0);
+  const ipMax = Math.max(0, Number(s.fate?.max) || 0);
+  if (ip < 1) return ui.notifications?.warn("Нет Очков Судьбы. Восстановите их в начале сессии.");
+
+  const upd = {};
+  const lines = [];
+  const rolls = [];
+  if (key === "surge") {
+    upd["system.fatigue.value"] = 0;
+    lines.push("Второе Дыхание: вся Усталость снята.");
+  } else if (key === "heal") {
+    const r = await new Roll("1d5").evaluate();
+    rolls.push(r);
+    const val = Number(s.wounds?.value) || 0, wmax = Number(s.wounds?.max) || 0, curCrit = Number(s.wounds?.critical) || 0;
+    const critHeal = Math.min(curCrit, r.total);
+    upd["system.wounds.critical"] = curCrit - critHeal;
+    upd["system.wounds.value"] = Math.min(wmax, val + (r.total - critHeal));
+    lines.push(`Исцеление: восстановлено <b>${r.total}</b> Ран.`);
+  } else if (key === "recover") {
+    upd["system.conditions.stunned"] = false;
+    upd["system.conditions.stunnedRounds"] = 0;
+    upd["system.conditions.stupor"] = false;
+    lines.push("Приход в себя: снято Оглушение / Ступор / Шок.");
+  } else if (key === CEMETERY_FEAR_ABILITY.key) {
+    const curCor = Number(s.corruption?.value) || 0;
+    upd["system.corruption.value"] = curCor + 1;
+    lines.push(`Абсолютная вера в прошлое (Мир-кладбище): провал Страха засчитан как <b>1 Успех</b> (+1 Порча → <b>${curCor + 1}</b>).`);
+  } else {
+    lines.push(ability.desc);
+  }
+
+  let spent = 1;
+  if (hasHomeworld(actor, "shrine")) {
+    const rShrine = await new Roll("1d10").evaluate();
+    rolls.push(rShrine);
+    if (shrineWorldSavedPoint(rShrine.total)) {
+      spent = 0;
+      lines.push("Пламенная вера (Мир-храм): 1d10 = <b>1</b> — Очко Судьбы не потрачено!");
+    } else {
+      lines.push(`Пламенная вера (Мир-храм): 1d10 = <b>${rShrine.total}</b>.`);
+    }
+  }
+  const nextIp = Math.max(0, ip - spent);
+  upd["system.fate.value"] = nextIp;
+
+  await actor.update(upd);
+  await ChatMessage.create(applyChatMode({
+    speaker: ChatMessage.getSpeaker({ actor }),
+    content: ipCard(meta, `${ability.icon || "✦"} ${ability.label} — ${esc(actor.name)}`,
+      [...lines, `<span style="font-size:0.82em;opacity:0.8;">Осталось Очков Судьбы: <b>${nextIp}</b> / ${ipMax}.</span>`]),
     rolls, sound: rolls.length ? CONFIG.sounds.dice : undefined
   }, chatMode()));
 }

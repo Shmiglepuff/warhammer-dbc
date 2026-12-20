@@ -109,6 +109,7 @@ export class WarhammerDemonPrinceSheet extends WarhammerCharacterSheet {
       giftNote: DP_GIFT_NOTE,
       showPsy: !!s.isPsyker
     };
+    context.fateMenuOpen = Boolean(this._fateMenuOpen);
     return context;
   }
 

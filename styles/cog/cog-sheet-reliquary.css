@@ -1132,7 +1132,7 @@ html .application.wh-cog.wh-holo.character .cg-head.is-min.sheet-header {
   padding: 7px 12px !important;
   gap: 10px !important;
 }
-html .application.wh-cog.wh-holo.character .cg-head.is-min :is(.cg-crest, .cg-plate, .cg-fields, .cg-dossier-top, .cg-fatigue .cg-btnrow, .cg-fatigue .cg-segbar, .cg-wizard, .cg-candles) {
+html .application.wh-cog.wh-holo.character .cg-head.is-min :is(.cg-crest, .cg-plate, .cg-fields, .cg-dossier-top, .cg-fatigue .cg-btnrow, .cg-fatigue .cg-segbar, .cg-wizard, .cg-candles, .cg-dm-bar, .cg-dm-row) {
   display: none !important;
 }
 html .application.wh-cog.wh-holo.character .cg-head.is-min .cg-frame { width: 56px !important; height: 68px !important; }
@@ -3428,4 +3428,396 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-
   border: none !important;
   background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat !important;
   color: var(--cs-ink-hi) !important;
+}
+
+/* ══ 14. КЛИКАБЕЛЬНЫЙ ТРИГГЕР В ШАПКЕ + ВСПЛЫВАЮЩЕЕ МЕНЮ ОЧКОВ СУДЬБЫ / БЕСЧЕСТИЯ / БОЛИ / МЁРТВОГО МОГУЩЕСТВА ══ */
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.character-sheet, .daemon-sheet, .demon-prince-sheet) {
+  position: relative;
+}
+html .application.wh-cog.wh-holo.character .cg-meter.has-fate-menu {
+  cursor: pointer;
+  transition: box-shadow 0.16s ease, filter 0.16s ease;
+}
+html .application.wh-cog.wh-holo.character .cg-meter.has-fate-menu:hover,
+html .application.wh-cog.wh-holo.character .cg-meter.has-fate-menu.is-menu-open {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.85), 0 0 12px var(--cs-glow) !important;
+  filter: brightness(1.06);
+}
+html .application.wh-cog.wh-holo.character .cg-fate-trigger {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  margin: 0 !important;
+  padding: 1px 4px 1px 2px !important;
+  min-height: 0 !important;
+  height: auto !important;
+  border: 1px solid transparent !important;
+  border-radius: 2px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: inherit !important;
+  cursor: pointer !important;
+  transition: color 0.14s ease, border-color 0.14s ease, background-color 0.14s ease !important;
+}
+html .application.wh-cog.wh-holo.character .cg-fate-trigger:hover,
+html .application.wh-cog.wh-holo.character .cg-fate-trigger.is-open {
+  border-color: color-mix(in srgb, var(--cs-rim-hi) 46%, transparent) !important;
+  background: color-mix(in srgb, var(--cs-acc) 14%, transparent) !important;
+}
+html .application.wh-cog.wh-holo.character .cg-fate-caret,
+html .application.wh-cog.wh-holo:is(.daemon, .demon-prince) .cg-fate-caret {
+  font-size: 9px !important;
+  opacity: 0.82;
+  color: var(--cs-rim-hi);
+  transition: transform 0.16s ease;
+}
+html .application.wh-cog.wh-holo :is(.cg-fate-trigger.is-open, .wh-fate-pill.is-open) .cg-fate-caret {
+  transform: rotate(180deg);
+}
+
+/* Оформление шкалы «Мёртвое Могущество» Иннари в шапке */
+html .application.wh-cog.wh-holo.character .cg-meter.cg-deadmight {
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.78), inset 0 0 14px rgba(164, 102, 245, 0.16) !important;
+}
+html .application.wh-cog.wh-holo.character .cg-deadmight-trigger .cg-k {
+  color: #dcc2ff !important;
+}
+html .application.wh-cog.wh-holo.character .cg-dm-sigil {
+  font-size: 11px;
+  color: #c79aff;
+  filter: drop-shadow(0 0 4px rgba(199, 154, 255, 0.55));
+}
+html .application.wh-cog.wh-holo.character .cg-dm-bar {
+  position: relative;
+  width: 100%;
+  height: 7px;
+  margin-top: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  border: 1px solid rgba(199, 154, 255, 0.42);
+  background:
+    repeating-linear-gradient(90deg, transparent 0 24%, rgba(232, 210, 255, 0.14) 24% 25%),
+    rgba(10, 6, 18, 0.92);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.88);
+}
+html .application.wh-cog.wh-holo.character .cg-dm-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #6c38a8 0%, #b982ff 62%, #ebd8ff 100%);
+  box-shadow: 0 0 8px rgba(199, 154, 255, 0.55);
+  transition: width 0.2s ease;
+}
+html .application.wh-cog.wh-holo.character .cg-dm-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  margin-top: 4px;
+}
+html .application.wh-cog.wh-holo.character .cg-dm-quick,
+html .application.wh-cog.wh-holo.character .cg-dm-open {
+  flex: 1 1 auto !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  padding: 0 7px !important;
+  margin: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  border: 1px solid rgba(199, 154, 255, 0.44) !important;
+  border-radius: 2px !important;
+  background: linear-gradient(180deg, rgba(84, 42, 134, 0.72), rgba(22, 12, 38, 0.92)) !important;
+  color: #efe2ff !important;
+  font-family: var(--cs-f-ui) !important;
+  font-size: calc(10px + var(--wfz, 0px)) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.04em !important;
+  cursor: pointer !important;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, color 0.14s ease !important;
+}
+html .application.wh-cog.wh-holo.character .cg-dm-quick:hover,
+html .application.wh-cog.wh-holo.character .cg-dm-open:hover {
+  border-color: #e6ccff !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 10px rgba(199, 154, 255, 0.48) !important;
+}
+
+/* Кнопка-триггер Очков Бесчестия в шапке Демона и Демон-Принца */
+html .application.wh-cog.wh-holo:is(.daemon, .demon-prince) .wh-fate-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 6px !important;
+  width: 100% !important;
+  min-height: 26px !important;
+  height: auto !important;
+  padding: 3px 9px !important;
+  margin: 2px 0 0 !important;
+  border: 4px solid transparent !important;
+  border-left-width: 7px !important;
+  border-right-width: 7px !important;
+  border-radius: 0 !important;
+  border-image: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) var(--rt-chat-btn-slice, 30 44 30 44) fill / 4px 7px stretch !important;
+  background: transparent !important;
+  color: var(--cs-ink-hi) !important;
+  font-family: var(--cs-f-ui) !important;
+  font-size: calc(10.5px + var(--wfz, 0px)) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.05em !important;
+  text-transform: uppercase !important;
+  cursor: pointer !important;
+  transition: filter 0.14s ease, box-shadow 0.14s ease !important;
+}
+html .application.wh-cog.wh-holo:is(.daemon, .demon-prince) .wh-fate-pill b {
+  margin-left: auto;
+  font-family: var(--cs-f-num) !important;
+  font-size: calc(12px + var(--wfz, 0px)) !important;
+  color: var(--gc, var(--cs-rim-hi));
+}
+html .application.wh-cog.wh-holo:is(.daemon, .demon-prince) .wh-fate-pill:hover,
+html .application.wh-cog.wh-holo:is(.daemon, .demon-prince) .wh-fate-pill.is-open {
+  filter: brightness(1.14);
+  box-shadow: 0 0 12px var(--glow, var(--cs-glow)) !important;
+}
+
+/* Всплывающее реликварное меню трат */
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-popover {
+  display: none;
+  position: absolute !important;
+  top: 112px;
+  right: 14px;
+  z-index: 160;
+  width: min(560px, calc(100% - 28px));
+  max-height: calc(100% - 126px);
+  overflow-y: auto;
+  padding: 2px;
+  border: 10px solid transparent;
+  border-image: var(--cs-panel-url) 76 fill / 10px stretch;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-1) 96%, #000), color-mix(in srgb, var(--cs-bg-0) 98%, #000));
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.92), 0 0 24px color-mix(in srgb, var(--cs-glow) 60%, transparent);
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince):has(.cg-head.is-min) .wh-fate-popover {
+  top: 76px;
+  max-height: calc(100% - 90px);
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-popover.is-open {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  padding: 4px 6px 2px;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-tab {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 0 10px !important;
+  margin: 0 !important;
+  border: 1px solid color-mix(in srgb, var(--cs-rim) 42%, transparent) !important;
+  border-radius: 2px !important;
+  background: color-mix(in srgb, var(--cs-bg-0) 92%, #000) !important;
+  color: var(--cs-ink-dim) !important;
+  font-family: var(--cs-f-ui) !important;
+  font-size: calc(11px + var(--wfz, 0px)) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.05em !important;
+  text-transform: uppercase !important;
+  cursor: pointer !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-tab b {
+  font-family: var(--cs-f-num) !important;
+  color: var(--cs-rim-hi);
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-tab.is-active {
+  border-color: var(--cs-rim-hi) !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--cs-acc) 24%, var(--cs-bg-1)), var(--cs-bg-0)) !important;
+  color: var(--cs-ink-hi) !important;
+  box-shadow: inset 0 0 12px color-mix(in srgb, var(--cs-glow) 45%, transparent) !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-panel[hidden] {
+  display: none !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-popover .dp-ip-strip {
+  margin: 0 !important;
+  padding: 8px 10px 9px !important;
+  gap: 8px !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-popover .dp-ip-main {
+  padding-bottom: 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ip-acc, var(--cs-rim)) 32%, transparent);
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-close {
+  width: 22px !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  padding: 0 !important;
+  margin: 0 0 0 4px !important;
+  display: inline-grid !important;
+  place-items: center !important;
+  border: 1px solid color-mix(in srgb, var(--cs-rim) 45%, transparent) !important;
+  border-radius: 2px !important;
+  background: color-mix(in srgb, var(--cs-bg-0) 90%, #000) !important;
+  color: var(--cs-ink-dim) !important;
+  cursor: pointer !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-close:hover {
+  border-color: var(--cs-rim-hi) !important;
+  color: #ffffff !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-popover .dp-ip-actions {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-popover .dp-ip-spend {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  gap: 3px !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 44px !important;
+  padding: 6px 8px !important;
+  text-align: left !important;
+  white-space: normal !important;
+  border: 1px solid color-mix(in srgb, var(--ip-acc, var(--cs-rim)) 38%, rgba(255, 255, 255, 0.12)) !important;
+  border-radius: 3px !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ip-acc, var(--cs-acc)) 11%, var(--cs-bg-1)), color-mix(in srgb, var(--cs-bg-0) 94%, #000)) !important;
+  color: var(--cs-ink-hi) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.08) !important;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, transform 0.12s ease !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-popover .dp-ip-spend:not(.dis):hover {
+  border-color: var(--ip-acc, var(--cs-rim-hi)) !important;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--ip-glow, var(--cs-glow)) 60%, transparent), inset 0 1px 0 rgba(255, 250, 224, 0.18) !important;
+  transform: translateY(-1px);
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-popover .dp-ip-spend.is-wide {
+  grid-column: 1 / -1;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-popover .dp-ip-spend.dp-ip-patron {
+  border-color: color-mix(in srgb, var(--ip-acc, var(--cs-rim-hi)) 68%, transparent) !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ip-acc, var(--cs-rim-hi)) 20%, var(--cs-bg-1)), color-mix(in srgb, var(--cs-bg-0) 92%, #000)) !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-popover .dp-ip-spend.dis {
+  opacity: 0.48 !important;
+  cursor: not-allowed !important;
+  filter: grayscale(0.55);
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-popover .dp-ip-btn-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-popover .dp-ip-name {
+  font-family: var(--cs-f-ui) !important;
+  font-size: calc(11.5px + var(--wfz, 0px)) !important;
+  font-weight: 700 !important;
+  line-height: 1.15;
+  color: var(--cs-ink-hi);
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-popover .dp-ip-badge {
+  margin-left: auto;
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--ip-acc, var(--cs-rim)) 42%, transparent);
+  background: rgba(0, 0, 0, 0.45);
+  font-family: var(--cs-f-num) !important;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--ip-acc, var(--cs-rim-hi));
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-popover .dp-ip-desc {
+  font-family: var(--cs-f-ui) !important;
+  font-size: calc(10px + var(--wfz, 0px));
+  font-weight: 400;
+  line-height: 1.25;
+  color: var(--cs-ink-dim);
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-popover .dp-ip-salvation {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1px solid color-mix(in srgb, var(--cs-rim) 28%, transparent);
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-popover .dp-ip-sec-hd {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--cs-f-title) !important;
+  font-size: calc(10px + var(--wfz, 0px));
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--cs-rim-hi);
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-popover .dp-ip-faith {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-popover .loy-fate,
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-popover .dp-ip-burn {
+  flex: 1 1 130px !important;
+  min-height: 28px !important;
+  height: auto !important;
+  padding: 4px 8px !important;
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  border: 1px solid color-mix(in srgb, #e08c46 46%, var(--cs-rim)) !important;
+  border-radius: 2px !important;
+  background: linear-gradient(180deg, rgba(84, 30, 22, 0.72), rgba(26, 10, 10, 0.92)) !important;
+  color: #f7dfc0 !important;
+  font-family: var(--cs-f-ui) !important;
+  font-size: calc(10.5px + var(--wfz, 0px)) !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-popover .loy-fate:hover,
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-popover .dp-ip-burn:hover {
+  border-color: #f5b66e !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 10px rgba(240, 146, 72, 0.42) !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-popover .dp-ip-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 6px;
+  border-top: 1px solid color-mix(in srgb, var(--cs-rim) 24%, transparent);
+  font-size: calc(10.5px + var(--wfz, 0px));
+  line-height: 1.3;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-popover .dp-ip-patronage {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-popover .dp-ip-adv {
+  color: var(--cs-ink);
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-popover .dp-ip-dis {
+  color: #e49b8f;
+}
+@container (max-width: 560px) {
+  html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-popover .dp-ip-actions {
+    grid-template-columns: 1fr !important;
+  }
 }

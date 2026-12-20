@@ -1,16 +1,15 @@
-{{!-- Общая полоса Очков Бесчестия / Судьбы (корбук 438 / Книга Трона). Контекст = infamyContext(). --}}
-<div class="dp-ip-strip {{#if loyal}}is-loyal{{/if}} {{#if isDeadMight}}is-deadmight{{/if}} {{#if showCounter}}has-counter{{/if}}">
+{{!-- Всплывающее меню Очков Судьбы / Бесчестия / Боли / Мёртвого Могущества (открывается кликом по счётчику в шапке). --}}
+<div class="dp-ip-strip {{#if loyal}}is-loyal{{/if}} {{#if isDeadMight}}is-deadmight{{/if}} {{#if isPain}}is-pain{{/if}} {{#if isStandardFate}}is-std-fate{{/if}} has-counter" data-pool="{{poolKind}}">
   <div class="dp-ip-main">
     <div class="dp-ip-title">
-      <span class="dp-ip-label"><i class="wh-gi gi-fleur-de-lys"></i> {{#if title}}{{title}}{{else}}ОЧКИ БЕСЧЕСТИЯ{{/if}}</span>
+      <span class="dp-ip-label"><i class="wh-gi gi-fleur-de-lys" aria-hidden="true"></i> {{#if title}}{{title}}{{else}}ОЧКИ БЕСЧЕСТИЯ{{/if}}</span>
       {{#if titleSub}}<span class="dp-ip-sub">{{titleSub}}</span>{{/if}}
     </div>
-    {{#if showCounter}}
     <div class="dp-ip-pool">
       <div class="dp-ip-counter">
-        <button type="button" class="dp-ip-minus cg-raw" data-tooltip="−1">−</button>
+        <button type="button" class="dp-ip-minus cg-raw" data-pool="{{poolKind}}" data-tooltip="−1">−</button>
         <span class="dp-ip-value">{{ip}}<span class="dp-ip-max">/{{ipMax}}</span></span>
-        <button type="button" class="dp-ip-plus cg-raw" data-tooltip="+1">+</button>
+        <button type="button" class="dp-ip-plus cg-raw" data-pool="{{poolKind}}" data-tooltip="+1">+</button>
       </div>
       {{#if useGauge}}
       <div class="dp-ip-gauge" data-tooltip="{{boundHint}} ({{ip}} / {{ipMax}} · {{ipPct}}%)">
@@ -19,45 +18,61 @@
       {{else}}
       <div class="dp-ip-pips">{{#each ipPips as |on|}}<span class="dp-ip-pip {{#if on}}on{{/if}}"></span>{{/each}}</div>
       {{/if}}
-      <button type="button" class="dp-ip-restore cg-raw" data-tooltip="Восстановить до максимума (конец сессии)"><i class="wh-gi gi-cycle"></i></button>
+      <button type="button" class="dp-ip-restore cg-raw" data-pool="{{poolKind}}" data-tooltip="Восстановить до максимума (конец сессии)"><i class="wh-gi gi-cycle" aria-hidden="true"></i></button>
+      <button type="button" class="wh-fate-close cg-raw" data-fate-menu-close="1" data-tooltip="Закрыть меню (Esc)" aria-label="Закрыть"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
     </div>
-    {{else}}
-    <span class="dp-ip-bound" data-tooltip="{{#if boundHint}}{{boundHint}}{{else}}Тратится из пула «Очки Бесчестия» в шапке (над Усталостью){{/if}}">пул в шапке ↑</span>
-    {{/if}}
   </div>
 
   <div class="dp-ip-actions">
     {{#each ipAbilities as |a|}}
-    <button type="button" class="dp-ip-spend {{#if a.isGain}}dp-ip-patron{{/if}} cg-raw {{#unless a.available}}dis{{/unless}}" data-ability="{{a.key}}" data-tooltip="{{a.desc}}{{#unless a.available}} — {{a.reason}}{{/unless}}" {{#unless a.available}}disabled{{/unless}}><span class="dp-ip-ic">{{a.icon}}</span>{{a.label}}</button>
+    <button type="button" class="dp-ip-spend {{#if a.isGain}}dp-ip-patron{{/if}} cg-raw {{#unless a.available}}dis{{/unless}}" data-ability="{{a.key}}" data-pool="{{../poolKind}}" data-tooltip="{{a.desc}}{{#unless a.available}} — {{a.reason}}{{/unless}}" {{#unless a.available}}disabled{{/unless}}>
+      <span class="dp-ip-btn-top">
+        <span class="dp-ip-ic">{{a.icon}}</span>
+        <span class="dp-ip-name">{{a.label}}</span>
+        {{#if a.badge}}<span class="dp-ip-badge">{{a.badge}}</span>{{/if}}
+      </span>
+      {{#if a.shortDesc}}<span class="dp-ip-desc">{{#if a.available}}{{a.shortDesc}}{{else}}{{a.reason}}{{/if}}</span>{{/if}}
+    </button>
     {{/each}}
     {{#if patronAbility}}
-    <button type="button" class="dp-ip-spend dp-ip-patron cg-raw" data-ability="{{patronAbility.key}}" data-tooltip="{{patronAbility.desc}}"><span class="dp-ip-ic">{{patronAbility.icon}}</span>{{patronAbility.label}}</button>
+    <button type="button" class="dp-ip-spend dp-ip-patron is-wide cg-raw" data-ability="{{patronAbility.key}}" data-pool="{{poolKind}}" data-tooltip="{{patronAbility.desc}}">
+      <span class="dp-ip-btn-top">
+        <span class="dp-ip-ic">{{patronAbility.icon}}</span>
+        <span class="dp-ip-name">{{patronAbility.label}}</span>
+        {{#if patronAbility.badge}}<span class="dp-ip-badge">{{patronAbility.badge}}</span>{{/if}}
+      </span>
+      {{#if patronAbility.shortDesc}}<span class="dp-ip-desc">{{patronAbility.shortDesc}}</span>{{/if}}
+    </button>
     {{/if}}
   </div>
 
-  {{#if (or loyalDeath patronage.adv)}}
-  <details class="dp-ip-extra">
-    <summary class="dp-ip-extra-sum">
-      <span class="dp-ip-extra-caret" aria-hidden="true">▸</span>
-      <span class="dp-ip-extra-tag">{{#if loyalDeath}}Спасение от смерти · Добродетель{{else}}Покровительство{{/if}}</span>
-      {{#if patronage.adv}}<span class="dp-ip-extra-preview">{{patronage.adv}}</span>{{/if}}
-    </summary>
-    <div class="dp-ip-extra-body">
+  {{#if (or loyalDeath canBurnFate)}}
+  <div class="dp-ip-salvation">
+    <div class="dp-ip-sec-hd"><i class="wh-gi gi-flame" aria-hidden="true"></i><span>{{#if loyalDeath}}Спасение от смерти и Сжигание Судьбы{{else}}Сжигание Очка Судьбы{{/if}}</span></div>
+    <div class="dp-ip-faith">
       {{#if loyalDeath}}
-      <div class="dp-ip-faith">
-        <button type="button" class="loy-fate cg-raw" data-fate="escape" data-tooltip="Чудесное Спасение (Книга Трона Revised, гл. I): при смерти — навсегда −(1d10+10) Влияния и +1d10 Безумия; эффект, вызвавший смерть, игнорируется (доступно и Живому Святому). Влияние 0 — не сработает."><i class="wh-gi gi-sparkles"></i> Чудесное Спасение</button>
-        <button type="button" class="loy-fate cg-raw" data-fate="protect" data-tooltip="Божественная Защита: при смерти — навсегда −(1d5+5) Влияния и +1d5 Безумия, чудом выжить (недоступно Живому Святому). С Inf 50+ — очнуться на имперском корабле, в соборе или крепости Ордена."><i class="wh-gi gi-checked-shield"></i> Божественная Защита</button>
-        <button type="button" class="loy-fate cg-raw" data-fate="martyr" data-tooltip="Мученичество (Inf 10+, 1/сцену на союзника): сознательно принять смерть ради долга — союзники-лоялисты восстанавливают 1d5 потраченных Очков Судьбы (не Веры) и до конца боя получают +10 против Страха, Шока и Подавления."><i class="wh-gi gi-candle-light"></i> Мученичество</button>
-        <button type="button" class="loy-fate cg-raw" data-fate="burn" data-tooltip="Сжигание Очка Судьбы (стр. 9): −(1d5+5) Влияния навсегда (провал при 0) или −1 макс. Судьбы с согласия ГМа. Очки Веры сжигать нельзя."><i class="wh-gi gi-flame"></i> Сжечь Судьбу</button>
-      </div>
-      {{/if}}
-      {{#if patronage.adv}}
-      <div class="dp-ip-patronage">
-        <span class="dp-ip-adv">＋ {{patronage.adv}}</span>
-        {{#if patronage.dis}}<span class="dp-ip-dis">－ {{patronage.dis}}</span>{{/if}}
-      </div>
+      <button type="button" class="loy-fate cg-raw" data-fate="escape" data-tooltip="Чудесное Спасение (Книга Трона Revised, гл. I): при смерти — навсегда −(1d10+10) Влияния и +1d10 Безумия; эффект, вызвавший смерть, игнорируется (доступно и Живому Святому). Влияние 0 — не сработает."><i class="wh-gi gi-sparkles"></i> Чудесное Спасение</button>
+      <button type="button" class="loy-fate cg-raw" data-fate="protect" data-tooltip="Божественная Защита: при смерти — навсегда −(1d5+5) Влияния и +1d5 Безумия, чудом выжить (недоступно Живому Святому). С Inf 50+ — очнуться на имперском корабле, в соборе или крепости Ордена."><i class="wh-gi gi-checked-shield"></i> Божественная Защита</button>
+      <button type="button" class="loy-fate cg-raw" data-fate="martyr" data-tooltip="Мученичество (Inf 10+, 1/сцену на союзника): сознательно принять смерть ради долга — союзники-лоялисты восстанавливают 1d5 потраченных Очков Судьбы (не Веры) и до конца боя получают +10 против Страха, Шока и Подавления."><i class="wh-gi gi-candle-light"></i> Мученичество</button>
+      <button type="button" class="loy-fate cg-raw" data-fate="burn" data-tooltip="Сжигание Очка Судьбы (стр. 9): −(1d5+5) Влияния навсегда (провал при 0) или −1 макс. Судьбы с согласия ГМа. Очки Веры сжигать нельзя."><i class="wh-gi gi-flame"></i> Сжечь Судьбу</button>
+      {{else}}
+      <button type="button" class="dp-ip-spend dp-ip-burn cg-raw" data-ability="burnFate" data-pool="fate" data-tooltip="Навсегда уменьшить максимум Очков Судьбы на 1, чтобы избежать верной гибели."><i class="wh-gi gi-flame"></i> Сжечь Очко Судьбы (−1 макс.)</button>
       {{/if}}
     </div>
-  </details>
+  </div>
+  {{/if}}
+
+  {{#if (or patronage.adv daemonNote)}}
+  <div class="dp-ip-foot">
+    {{#if patronage.adv}}
+    <div class="dp-ip-patronage">
+      <span class="dp-ip-adv">＋ {{patronage.adv}}</span>
+      {{#if patronage.dis}}<span class="dp-ip-dis">－ {{patronage.dis}}</span>{{/if}}
+    </div>
+    {{/if}}
+    {{#if daemonNote}}
+    <div class="dx-daemon-infamy-note"><i class="fa-solid fa-triangle-exclamation"></i> {{daemonNote}}</div>
+    {{/if}}
+  </div>
   {{/if}}
 </div>

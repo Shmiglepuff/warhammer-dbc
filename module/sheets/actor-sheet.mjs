@@ -295,11 +295,34 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
 
     if (this._legacyTabs?.primary === "night") this._mountNightTab(html);
 
+    this._bindFatePopover(html);
     if (this.isEditable) {
-      html.find(".dp-ip-minus").click(() => this._ipChange(-1));
-      html.find(".dp-ip-plus").click(() => this._ipChange(+1));
-      html.find(".dp-ip-restore").click(() => this._ipRestore());
-      html.find(".dp-ip-spend[data-ability]").click(ev => this._ipSpend(ev.currentTarget.dataset.ability));
+      const poolOf = (el) => el?.dataset?.pool || el?.closest?.("[data-pool]")?.dataset?.pool || "";
+      html.find(".dp-ip-minus").click(ev => {
+        ev.preventDefault(); ev.stopPropagation();
+        this._fateMenuOpen = true;
+        this._ipChange(-1, poolOf(ev.currentTarget));
+      });
+      html.find(".dp-ip-plus").click(ev => {
+        ev.preventDefault(); ev.stopPropagation();
+        this._fateMenuOpen = true;
+        this._ipChange(+1, poolOf(ev.currentTarget));
+      });
+      html.find(".dp-ip-restore").click(ev => {
+        ev.preventDefault(); ev.stopPropagation();
+        this._fateMenuOpen = true;
+        this._ipRestore(poolOf(ev.currentTarget));
+      });
+      html.find(".dp-ip-spend[data-ability]").click(ev => {
+        ev.preventDefault(); ev.stopPropagation();
+        const pool = poolOf(ev.currentTarget);
+        const ability = ev.currentTarget.dataset.ability;
+        if (!ev.currentTarget.classList.contains("cg-dm-quick")) {
+          this._fateMenuOpen = false;
+          this._syncFatePopoverDom();
+        }
+        this._ipSpend(ability, pool);
+      });
     }
 
     this._applyThemeClasses();
@@ -313,6 +336,110 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     }
     registerRelationsRefresher(this._onRelationsSync);
     this._bindTabListeners(html);
+  }
+
+  _cleanupFatePopover() {
+    if (this._fateDocClick) {
+      document.removeEventListener("pointerdown", this._fateDocClick, true);
+      this._fateDocClick = null;
+    }
+    if (this._fateDocKey) {
+      document.removeEventListener("keydown", this._fateDocKey, true);
+      this._fateDocKey = null;
+    }
+  }
+
+  _syncFatePopoverDom() {
+    const root = this.element instanceof HTMLElement ? this.element : null;
+    if (!root) return;
+    const pop = root.querySelector("[data-fate-popover]");
+    if (!pop) return;
+    const open = Boolean(this._fateMenuOpen);
+    pop.classList.toggle("is-open", open);
+    const tab = this._fateMenuTab || "primary";
+    pop.querySelectorAll("[data-fate-panel]").forEach(p => {
+      p.hidden = p.dataset.fatePanel !== tab;
+    });
+    pop.querySelectorAll("[data-fate-tab]").forEach(b => {
+      b.classList.toggle("is-active", b.dataset.fateTab === tab);
+    });
+    root.querySelectorAll("[data-fate-menu-toggle]").forEach(btn => {
+      const targetTab = btn.dataset.fateMenuToggle || "primary";
+      const active = open && (!pop.querySelector("[data-fate-panel]") || targetTab === tab);
+      btn.setAttribute("aria-expanded", active ? "true" : "false");
+      btn.classList.toggle("is-open", active);
+      btn.closest(".cg-meter")?.classList.toggle("is-menu-open", active);
+    });
+  }
+
+  _bindFatePopover(html) {
+    this._cleanupFatePopover();
+    const root = this.element instanceof HTMLElement ? this.element : (html?.[0] || null);
+    const pop = root?.querySelector?.("[data-fate-popover]");
+    if (!root || !pop) return;
+
+    const toggle = (tabKey) => {
+      const nextTab = tabKey || "primary";
+      const hasMulti = Boolean(pop.querySelector("[data-fate-panel]"));
+      if (this._fateMenuOpen && (!hasMulti || this._fateMenuTab === nextTab)) {
+        this._fateMenuOpen = false;
+      } else {
+        this._fateMenuTab = nextTab;
+        this._fateMenuOpen = true;
+      }
+      this._syncFatePopoverDom();
+    };
+
+    html.find("[data-fate-menu-toggle]").on("click", ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      toggle(ev.currentTarget.dataset.fateMenuToggle);
+    });
+    // Клик по самой карточке Очков Судьбы / Боли / Мёртвого Могущества в шапке (кроме input и кнопок-свечей)
+    html.find(".cg-meter.has-fate-menu").on("click", ev => {
+      if (ev.target.closest("input, select, textarea, button, a")) return;
+      const trig = ev.currentTarget.querySelector("[data-fate-menu-toggle]");
+      if (trig) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        toggle(trig.dataset.fateMenuToggle);
+      }
+    });
+    html.find("[data-fate-menu-close]").on("click", ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      this._fateMenuOpen = false;
+      this._syncFatePopoverDom();
+    });
+    html.find("[data-fate-tab]").on("click", ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      this._fateMenuTab = ev.currentTarget.dataset.fateTab || "primary";
+      this._fateMenuOpen = true;
+      this._syncFatePopoverDom();
+    });
+    html.find(".loy-fate").on("click", () => {
+      this._fateMenuOpen = false;
+      this._syncFatePopoverDom();
+    });
+
+    this._fateDocClick = ev => {
+      if (!this._fateMenuOpen) return;
+      if (!pop.isConnected) { this._cleanupFatePopover(); return; }
+      if (pop.contains(ev.target)) return;
+      if (ev.target?.closest?.("[data-fate-menu-toggle], .cg-meter.has-fate-menu")) return;
+      this._fateMenuOpen = false;
+      this._syncFatePopoverDom();
+    };
+    this._fateDocKey = ev => {
+      if (ev.key === "Escape" && this._fateMenuOpen) {
+        this._fateMenuOpen = false;
+        this._syncFatePopoverDom();
+      }
+    };
+    document.addEventListener("pointerdown", this._fateDocClick, true);
+    document.addEventListener("keydown", this._fateDocKey, true);
+    this._syncFatePopoverDom();
   }
 
   _cleanupNavEye() {
@@ -331,6 +458,8 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
   close(options) {
     closeContextMenu();
     this._cleanupNavEye();
+    this._cleanupFatePopover();
+    this._fateMenuOpen = false;
     if (this._onRelationsSync) unregisterRelationsRefresher(this._onRelationsSync);
     return super.close(options);
   }
@@ -338,6 +467,8 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
   _onClose(options) {
     closeContextMenu();
     this._cleanupNavEye();
+    this._cleanupFatePopover();
+    this._fateMenuOpen = false;
     if (this._onRelationsSync) unregisterRelationsRefresher(this._onRelationsSync);
     super._onClose?.(options);
   }

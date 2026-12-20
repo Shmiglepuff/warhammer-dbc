@@ -47,6 +47,9 @@
         </div>
         <div class="dp-vrow"><span>Раны</span><b>{{system.wounds.value}}/{{system.wounds.max}}</b></div>
         <div class="dp-vrow"><span>Размер</span><b>{{system.sizeTotal}}</b></div>
+        <button type="button" class="cg-raw wh-fate-pill" data-fate-menu-toggle="primary" aria-expanded="false" data-tooltip="Очки Бесчестия ({{dp.infamy.ip}} / {{dp.infamy.ipMax}}) — клик открывает меню трат">
+          <i class="wh-gi gi-fleur-de-lys" aria-hidden="true"></i><span>Очки Бесчестия</span><b>{{dp.infamy.ip}}/{{dp.infamy.ipMax}}</b><i class="fa-solid fa-chevron-down cg-fate-caret" aria-hidden="true"></i>
+        </button>
         <div class="dp-btns">
           <button type="button" class="dp-instability-btn" data-tooltip="Тест Варп-Нестабильности (W)">Нестабильность</button>
           <button type="button" class="dp-favor-escape-btn" data-tooltip="1 Фавор: избежать изгнания в Варп">Спасение</button>
@@ -68,8 +71,9 @@
       </div>
       <span class="dp-tn-cb"><input type="checkbox" name="system.trueNameKnown" {{#if dp.trueNameKnown}}checked{{/if}}/> раскрыто смертным</span>
     </div>
+  </div>
 
-    {{!-- ── ОЧКИ БЕСЧЕСТИЯ (корбук 438): общий партиал, тема Бога --}}
+  <div class="wh-fate-popover {{#if fateMenuOpen}}is-open{{/if}}" data-fate-popover="1" role="dialog" aria-label="Очки Бесчестия">
     {{> "systems/warhammer-dbc/templates/actor/parts/infamy-strip.hbs" dp.infamy}}
   </div>
 

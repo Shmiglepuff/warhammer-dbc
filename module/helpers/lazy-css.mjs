@@ -132,10 +132,12 @@ export function ensureStyle(bundleName) {
 
   const p = new Promise(resolve => {
     let settled = false;
+    let pollTimer = null;
     const done = (ok) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
       resolve(ok);
     };
     const timer = setTimeout(() => done(false), 2500);
@@ -152,12 +154,17 @@ export function ensureStyle(bundleName) {
         _loaded.delete(key);
         done(false);
       }, { once: true });
-      insertRelativeToCore(el, core.node, preCore);
-      queueMicrotask(() => {
+      const checkImportReady = () => {
+        if (settled) return;
         try {
-          if (!settled && el.sheet?.cssRules?.[0]?.styleSheet?.cssRules?.length >= 0) done(true);
+          if (el.sheet?.cssRules?.[0]?.styleSheet?.cssRules?.length >= 0) done(true);
         } catch { /* ignore pending @import */ }
-      });
+      };
+      insertRelativeToCore(el, core.node, preCore);
+      queueMicrotask(checkImportReady);
+      // В Chromium/Electron <style>@import ... layer(...)</style> может не стрельнуть load из кеша — опрашиваем sheet раз в 25 мс вместо ожидания 2500 мс.
+      pollTimer = setInterval(checkImportReady, 25);
+      pollTimer?.unref?.();
       return;
     }
 
@@ -170,10 +177,13 @@ export function ensureStyle(bundleName) {
       _loaded.delete(key);
       done(false);
     }, { once: true });
-    insertRelativeToCore(link, core.node, preCore);
-    queueMicrotask(() => {
+    const checkLinkReady = () => {
       if (!settled && link.sheet) done(true);
-    });
+    };
+    insertRelativeToCore(link, core.node, preCore);
+    queueMicrotask(checkLinkReady);
+    pollTimer = setInterval(checkLinkReady, 25);
+    pollTimer?.unref?.();
   });
 
   _loaded.set(key, p);
