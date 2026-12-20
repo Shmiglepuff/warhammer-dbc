@@ -58,7 +58,15 @@ import { creationGearDocAllowed } from "../module/sheets/character/creation/gear
 import { gearNameRu } from "../module/constants/gear-localization.mjs";
 import { LOYALIST_ORIGINS } from "../module/constants/loyalist-throne-data.mjs";
 import { actorHomeworldKey, hasHomeworld } from "../module/constants/homeworlds.mjs";
-import { gearPointCost, RACE_ART } from "../module/apps/chargen/constants.mjs";
+import {
+  gearPointCost,
+  RACE_ART,
+  ALIGNS,
+  ARCH_GROUP_ORDER,
+  archGroupOf,
+  archSubgroupLabel,
+  archetypesFor
+} from "../module/apps/chargen/constants.mjs";
 import { createTalentsFromList } from "../module/sheets/character/grant-lists.mjs";
 import { buildBioCatalog, resolveBioSkillBase, checkBioEntryReqs } from "../module/apps/craft/bio-vm.mjs";
 import { CAT_GROUPS } from "../module/apps/craft/project-vm.mjs";
@@ -583,4 +591,55 @@ test("Новые темы (Аэльдари/Друкхари/Гемункулы/
   // 8. В Мастере создания и карточках Мировоззрений/Добродетелей/Архетипов убраны рамки-щитки (clip-path: polygon)
   const rtCgSection = rtCss.slice(rtCss.indexOf("1. Живописные геральдические эмблемы"), rtCss.indexOf("Герб Liber Noctis"));
   assert.equal(rtCgSection.includes("clip-path: polygon("), false, "Рамки-щитки clip-path: polygon должны быть удалены из иконок Мастера и Добродетелей");
+
+  // 9. Переименование «Хаосит» → «Еретик», группировка архетипов Лоялистов, мини-иконки Прошлого Арлекина и фикс скролла
+  const hereticAlign = ALIGNS.find(a => a.key === "heretic");
+  assert.equal(hereticAlign?.name, "Еретик", "Мировоззрение heretic должно называться «Еретик»");
+  const headerHbs = read("templates/actor/parts/header.hbs");
+  assert.doesNotMatch(headerHbs, /Хаосит/, "В шапке листа персонажа не должно остаться устаревшего «Хаосит»");
+  assert.match(headerHbs, /Еретик/);
+
+  // Группировка Лоялистов (люди + механикус → 6 сбалансированных групп, Астартес → 3 группы)
+  const loyalHumanGroups = new Set(
+    archetypesFor("human")
+      .map(([, a]) => a)
+      .filter(a => /^Империум\s*—/i.test(String(a.group || "")))
+      .map(a => archGroupOf(a, "loyalist"))
+  );
+  for (const grp of ["Военные силы и Флот", "Ордосы и Закон", "Экклезиархия и Вера", "Механикус", "Псайкеры", "Администратум и Знать"]) {
+    assert.ok(loyalHumanGroups.has(grp), `Отсутствует группа Лоялистов-людей: ${grp}`);
+    assert.ok(ARCH_GROUP_ORDER.includes(grp), `Группа ${grp} должна входить в ARCH_GROUP_ORDER`);
+  }
+  const loyalAstartesGroups = new Set(
+    Object.values(ARCHETYPES)
+      .filter(a => a.race === "astartes" && /^Империум\s*—/i.test(String(a.group || "")))
+      .map(a => archGroupOf(a, "loyalist"))
+  );
+  for (const grp of ["Боевые Роты", "Специалисты Ордена", "Серые Рыцари"]) {
+    assert.ok(loyalAstartesGroups.has(grp), `Отсутствует группа Лоялистов-Астартес: ${grp}`);
+    assert.ok(ARCH_GROUP_ORDER.includes(grp), `Группа ${grp} должна входить в ARCH_GROUP_ORDER`);
+  }
+  assert.equal(archSubgroupLabel(ARCHETYPES.loyal02, "loyalist"), "Астра Милитарум");
+  const stepAlignSrc = read("module/apps/chargen/step-align-loyalist.mjs");
+  assert.match(stepAlignSrc, /const grouped = !g && groups\.length > 1;/);
+
+  // Арлекин показывает мини-портреты Прошлого (.cg-pasts) на карточке расы так же, как Иннари
+  assert.ok(Array.isArray(RACES.harlequin?.pastRaces) && RACES.harlequin.pastRaces.length >= 2);
+  const pastIdx = stepOriginSrc.indexOf("x.pastRaces");
+  const sparkIdx = stepOriginSrc.indexOf("sparkBars(x.chars)");
+  assert.ok(pastIdx > 0 && sparkIdx > 0 && pastIdx < sparkIdx, "step-origin.mjs должен проверять x.pastRaces до x.chars");
+
+  // Защита от дрейфа скролла вверх при перерендере Мастера создания
+  assert.match(chargenCss, /\.cg-body\s*\{[^}]*overflow-anchor:\s*none;/);
+  assert.match(chargenCss, /\.cg-race-bust\s*\{[^}]*flex:\s*none;[^}]*width:\s*110px;[^}]*height:\s*110px;/);
+  assert.match(chargenCss, /\.cg-sub-bust\s*\{[^}]*flex:\s*none;[^}]*width:\s*86px;[^}]*height:\s*106px;/);
+  assert.match(stepOriginSrc, /cg-race-bust-img"[^>]*decoding="sync"/);
+  const scrollKeeperSrc = read("module/helpers/scroll-keeper.mjs");
+  assert.match(scrollKeeperSrc, /el\.closest\?\.\(ROOT_SEL\)/);
+
+  // Вкладки листа персонажа больше не замирают пустыми на opacity:0 из-за дублирующей анимации whTabIn
+  const compCss = read("styles/cog/cog-components.css");
+  const motionCss = read("styles/cogitator-motion.css");
+  assert.equal(compCss.includes("whTabIn"), false, "Устаревшая анимация whTabIn (opacity:0) должна быть удалена из cog-components.css");
+  assert.doesNotMatch(motionCss, /@keyframes\s+whCogTabEnter\s*\{\s*from\s*\{\s*opacity:\s*0\s*;/);
 });

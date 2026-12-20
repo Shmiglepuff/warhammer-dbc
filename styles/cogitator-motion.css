@@ -14,12 +14,12 @@
 }
 
 @keyframes whCogTabEnter {
-  from { opacity: 0; transform: translateY(4px); }
+  from { opacity: 0.72; transform: translateY(3px); }
   to   { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes whCogFadeOnly {
-  from { opacity: 0; }
+  from { opacity: 0.78; }
   to   { opacity: 1; }
 }
 

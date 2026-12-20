@@ -244,25 +244,20 @@
 }
 .wh-cog.wh-cog.wh-holo .sheet-tabs .item i { font-size: calc(12px + var(--wfz, 0px)); opacity: 0.85; }
 
-/* Содержимое вкладок V1: показываем только активную + изоляция раскладки и плавное проявление (GPU) */
+/* Содержимое вкладок: показываем только активную + изоляция раскладки (анимация переключения управляется cogitator-motion.css с защитой от data-no-enter и opacity:0) */
 .wh-cog .tab[data-tab] { contain: layout style; }
 .wh-cog .tab[data-tab]:not(.active) { display: none; }
-.wh-cog .tab[data-tab].active { animation: whTabIn .12s cubic-bezier(.22, .61, .36, 1); }
-@keyframes whTabIn {
-  from { opacity: 0; transform: translateY(3px); }
-  to   { opacity: 1; transform: none; }
-}
 .wh-cog .character-sheet > .sheet-body { contain: layout style; }
 
 /* ═══════════════ «Фишечки» когитатора ═══════════════ */
 
-/* Включение экрана при открытии окна: мгновенный GPU-отклик (opacity + transform, без filter/clip-path) */
+/* Включение экрана при открытии окна: мгновенный GPU-отклик без невидимого кадра opacity:0 */
 .application.wh-cog.wh-cog > .window-content > [data-application-part] {
   animation: cogBoot .10s cubic-bezier(.22, .61, .36, 1);
   transform-origin: center top;
 }
 @keyframes cogBoot {
-  from { opacity: 0; transform: translateY(3px); }
+  from { opacity: 0.78; transform: translateY(3px); }
   to   { opacity: 1; transform: none; }
 }
 /* Перерисовка после правки не должна мигать — анимируем только первое открытие;
