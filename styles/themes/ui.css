@@ -466,7 +466,7 @@ body.wh-anim-off #pause *, body.wh-anim-off #pause::before { animation: none !im
   min-height: 0; height: 100%;
 }
 .wh-cog.wh-cog.wh-holo .window-content > div:has(> nav.sheet-tabs + .sheet-body) > :first-child:not(nav) { grid-area: head; min-width: 0; }
-.wh-cog.wh-cog.wh-holo .window-content > div:has(> nav.sheet-tabs + .sheet-body) > :not(:first-child):not(nav):not(.sheet-body) { grid-area: extra; min-width: 0; }
+.wh-cog.wh-cog.wh-holo .window-content > div:has(> nav.sheet-tabs + .sheet-body) > :not(:first-child):not(nav):not(.sheet-body):not(.wh-fate-popover) { grid-area: extra; min-width: 0; }
 .wh-cog.wh-cog.wh-holo .window-content > div:has(> nav.sheet-tabs + .sheet-body) > .sheet-body { grid-area: body; min-height: 0; min-width: 0; overflow-y: auto; }
 .wh-cog.wh-cog.wh-holo .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs {
   grid-area: nav; min-height: 0; overflow-y: auto; align-items: stretch !important;

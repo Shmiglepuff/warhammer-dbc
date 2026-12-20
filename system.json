@@ -2,7 +2,7 @@
   "id": "warhammer-dbc",
   "title": "Warhammer DBC",
   "description": "Система для Warhammer 40k — DBC (Doom BC). Объединяет Rogue Trader, Dark Heresy и другие линейки.",
-  "version": "0.8.29",
+  "version": "0.8.30",
   "compatibility": {
     "minimum": "13",
     "verified": "14"
@@ -14,7 +14,7 @@
   ],
   "url": "https://github.com/Shmiglepuff/warhammer-dbc",
   "manifest": "https://github.com/Shmiglepuff/warhammer-dbc/releases/latest/download/system.json",
-  "download": "https://github.com/Shmiglepuff/warhammer-dbc/releases/download/v0.8.29/warhammer-dbc.zip",
+  "download": "https://github.com/Shmiglepuff/warhammer-dbc/releases/download/v0.8.30/warhammer-dbc.zip",
   "esmodules": [
     "warhammer-dbc.mjs"
   ],
@@ -89,7 +89,8 @@
         "PLAYER": "OBSERVER",
         "ASSISTANT": "OWNER",
         "GAMEMASTER": "OWNER"
-      }
+      },
+      "banner": "systems/warhammer-dbc/assets/rogue-trader/banners/pack-arsenal.webp"
     },
     {
       "name": "traits",
@@ -101,7 +102,8 @@
         "PLAYER": "OBSERVER",
         "ASSISTANT": "OWNER",
         "GAMEMASTER": "OWNER"
-      }
+      },
+      "banner": "systems/warhammer-dbc/assets/rogue-trader/banners/pack-advancement.webp"
     },
     {
       "name": "talents",
@@ -113,7 +115,8 @@
         "PLAYER": "OBSERVER",
         "ASSISTANT": "OWNER",
         "GAMEMASTER": "OWNER"
-      }
+      },
+      "banner": "systems/warhammer-dbc/assets/rogue-trader/banners/pack-advancement.webp"
     },
     {
       "name": "implants",
@@ -125,7 +128,8 @@
         "PLAYER": "OBSERVER",
         "ASSISTANT": "OWNER",
         "GAMEMASTER": "OWNER"
-      }
+      },
+      "banner": "systems/warhammer-dbc/assets/rogue-trader/banners/pack-arsenal.webp"
     },
     {
       "name": "weapons",
@@ -137,7 +141,8 @@
         "PLAYER": "OBSERVER",
         "ASSISTANT": "OWNER",
         "GAMEMASTER": "OWNER"
-      }
+      },
+      "banner": "systems/warhammer-dbc/assets/rogue-trader/banners/pack-arsenal.webp"
     },
     {
       "name": "ammunition",
@@ -149,7 +154,8 @@
         "PLAYER": "OBSERVER",
         "ASSISTANT": "OWNER",
         "GAMEMASTER": "OWNER"
-      }
+      },
+      "banner": "systems/warhammer-dbc/assets/rogue-trader/banners/pack-arsenal.webp"
     },
     {
       "name": "armor",
@@ -161,7 +167,8 @@
         "PLAYER": "OBSERVER",
         "ASSISTANT": "OWNER",
         "GAMEMASTER": "OWNER"
-      }
+      },
+      "banner": "systems/warhammer-dbc/assets/rogue-trader/banners/pack-arsenal.webp"
     },
     {
       "name": "shields",
@@ -173,7 +180,8 @@
         "PLAYER": "OBSERVER",
         "ASSISTANT": "OWNER",
         "GAMEMASTER": "OWNER"
-      }
+      },
+      "banner": "systems/warhammer-dbc/assets/rogue-trader/banners/pack-arsenal.webp"
     },
     {
       "name": "ship-components",
@@ -185,7 +193,8 @@
         "PLAYER": "OBSERVER",
         "ASSISTANT": "OWNER",
         "GAMEMASTER": "OWNER"
-      }
+      },
+      "banner": "systems/warhammer-dbc/assets/rogue-trader/banners/pack-machines.webp"
     },
     {
       "name": "vehicle-equipment",
@@ -197,7 +206,8 @@
         "PLAYER": "OBSERVER",
         "ASSISTANT": "OWNER",
         "GAMEMASTER": "OWNER"
-      }
+      },
+      "banner": "systems/warhammer-dbc/assets/rogue-trader/banners/pack-machines.webp"
     },
     {
       "name": "vehicle-traits",
@@ -209,7 +219,8 @@
         "PLAYER": "OBSERVER",
         "ASSISTANT": "OWNER",
         "GAMEMASTER": "OWNER"
-      }
+      },
+      "banner": "systems/warhammer-dbc/assets/rogue-trader/banners/pack-machines.webp"
     },
     {
       "name": "vehicle-weapons",
@@ -221,7 +232,8 @@
         "PLAYER": "OBSERVER",
         "ASSISTANT": "OWNER",
         "GAMEMASTER": "OWNER"
-      }
+      },
+      "banner": "systems/warhammer-dbc/assets/rogue-trader/banners/pack-machines.webp"
     },
     {
       "name": "vehicles",
@@ -233,7 +245,8 @@
         "PLAYER": "NONE",
         "ASSISTANT": "OWNER",
         "GAMEMASTER": "OWNER"
-      }
+      },
+      "banner": "systems/warhammer-dbc/assets/rogue-trader/banners/pack-machines.webp"
     },
     {
       "name": "small-craft",
@@ -245,7 +258,8 @@
         "PLAYER": "OBSERVER",
         "ASSISTANT": "OWNER",
         "GAMEMASTER": "OWNER"
-      }
+      },
+      "banner": "systems/warhammer-dbc/assets/rogue-trader/banners/pack-machines.webp"
     },
     {
       "name": "diseases",
@@ -257,7 +271,8 @@
         "PLAYER": "OBSERVER",
         "ASSISTANT": "OWNER",
         "GAMEMASTER": "OWNER"
-      }
+      },
+      "banner": "systems/warhammer-dbc/assets/rogue-trader/banners/pack-chaos.webp"
     },
     {
       "name": "armour-systems",
@@ -269,7 +284,8 @@
         "PLAYER": "OBSERVER",
         "ASSISTANT": "OWNER",
         "GAMEMASTER": "OWNER"
-      }
+      },
+      "banner": "systems/warhammer-dbc/assets/rogue-trader/banners/pack-arsenal.webp"
     },
     {
       "name": "armor-mods",
@@ -281,7 +297,8 @@
         "PLAYER": "OBSERVER",
         "ASSISTANT": "OWNER",
         "GAMEMASTER": "OWNER"
-      }
+      },
+      "banner": "systems/warhammer-dbc/assets/rogue-trader/banners/pack-arsenal.webp"
     },
     {
       "name": "weapon-mods",
@@ -293,7 +310,8 @@
         "PLAYER": "OBSERVER",
         "ASSISTANT": "OWNER",
         "GAMEMASTER": "OWNER"
-      }
+      },
+      "banner": "systems/warhammer-dbc/assets/rogue-trader/banners/pack-arsenal.webp"
     },
     {
       "name": "psychic-powers",
@@ -305,7 +323,8 @@
         "PLAYER": "OBSERVER",
         "ASSISTANT": "OWNER",
         "GAMEMASTER": "OWNER"
-      }
+      },
+      "banner": "systems/warhammer-dbc/assets/rogue-trader/banners/pack-psyker.webp"
     },
     {
       "name": "tech-powers",
@@ -317,7 +336,8 @@
         "PLAYER": "OBSERVER",
         "ASSISTANT": "OWNER",
         "GAMEMASTER": "OWNER"
-      }
+      },
+      "banner": "systems/warhammer-dbc/assets/rogue-trader/banners/pack-psyker.webp"
     },
     {
       "name": "navigator-powers",
@@ -329,7 +349,8 @@
         "PLAYER": "OBSERVER",
         "ASSISTANT": "OWNER",
         "GAMEMASTER": "OWNER"
-      }
+      },
+      "banner": "systems/warhammer-dbc/assets/rogue-trader/banners/pack-psyker.webp"
     },
     {
       "name": "gear",
@@ -341,7 +362,8 @@
         "PLAYER": "OBSERVER",
         "ASSISTANT": "OWNER",
         "GAMEMASTER": "OWNER"
-      }
+      },
+      "banner": "systems/warhammer-dbc/assets/rogue-trader/banners/pack-arsenal.webp"
     },
     {
       "name": "tools",
@@ -353,7 +375,8 @@
         "PLAYER": "OBSERVER",
         "ASSISTANT": "OWNER",
         "GAMEMASTER": "OWNER"
-      }
+      },
+      "banner": "systems/warhammer-dbc/assets/rogue-trader/banners/pack-arsenal.webp"
     },
     {
       "name": "bestiary",
@@ -365,7 +388,8 @@
         "PLAYER": "NONE",
         "ASSISTANT": "OWNER",
         "GAMEMASTER": "OWNER"
-      }
+      },
+      "banner": "systems/warhammer-dbc/assets/rogue-trader/banners/pack-bestiary.webp"
     },
     {
       "name": "mutations",
@@ -377,7 +401,8 @@
         "PLAYER": "OBSERVER",
         "ASSISTANT": "OWNER",
         "GAMEMASTER": "OWNER"
-      }
+      },
+      "banner": "systems/warhammer-dbc/assets/rogue-trader/banners/pack-chaos.webp"
     }
   ],
   "packFolders": [

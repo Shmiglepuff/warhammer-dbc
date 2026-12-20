@@ -82,8 +82,8 @@
   grid-row: 1;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 0 14px;
+  gap: 8px;
+  padding: 0 10px;
   background: linear-gradient(180deg, var(--sx-head-0), var(--sx-head-1));
   border-bottom: 1px solid var(--sx-edge);
   box-shadow: inset 0 1px 0 var(--sx-edge-soft);
@@ -93,8 +93,8 @@
 #wh-sector .ww-brand {
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding-right: 14px;
+  gap: 8px;
+  padding-right: 10px;
   border-right: 1px solid var(--sx-edge-soft);
   white-space: nowrap;
 }
@@ -123,29 +123,29 @@
 }
 #wh-sector .ww-brand b {
   font-family: var(--f-engrave, "WH Cormorant SC", Georgia, serif);
-  font-size: calc(17px + var(--wfz, 0px));
-  letter-spacing: 0.08em;
+  font-size: calc(15px + var(--wfz, 0px));
+  letter-spacing: 0.06em;
   color: var(--sx-ink-hi);
   text-transform: uppercase;
 }
 #wh-sector .ww-brand small {
-  font-size: calc(11.5px + var(--wfz, 0px));
+  font-size: calc(11px + var(--wfz, 0px));
   color: var(--sx-ink-dim);
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
 }
 #wh-sector .ww-metrics {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: calc(12.5px + var(--wfz, 0px));
+  gap: 4px;
+  font-size: calc(11.5px + var(--wfz, 0px));
   color: var(--sx-ink-dim);
   white-space: nowrap;
 }
 #wh-sector .ww-metric-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
+  gap: 4px;
+  padding: 3px 7px;
   border-radius: 2px;
   background: var(--sx-well);
   border: 1px solid var(--sx-edge-soft);
@@ -182,14 +182,14 @@
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   flex-shrink: 0;
 }
 #wh-sector .ww-top-sep {
   width: 1px;
-  height: 22px;
+  height: 20px;
   background: var(--sx-edge-soft);
-  margin: 0 4px;
+  margin: 0 2px;
 }
 
 /* ── Единые кнопки Реликвария (идентично .sx-btns button / .ix-acts button) ── */
@@ -197,17 +197,17 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 12px;
+  gap: 5px;
+  height: 31px;
+  padding: 0 9px;
   border: 1px solid var(--sx-edge-soft);
   border-radius: 2px;
   background: var(--sx-well);
   color: var(--sx-ink);
   font-family: var(--f-label, "WH Oswald", sans-serif);
-  font-size: calc(12px + var(--wfz, 0px));
+  font-size: calc(11.5px + var(--wfz, 0px));
   font-weight: 700;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   cursor: pointer;
   white-space: nowrap;
@@ -373,8 +373,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 8px 10px;
+  gap: 6px;
+  padding: 6px 8px;
   border-radius: 2px;
   background: linear-gradient(180deg, var(--sx-head-0), var(--sx-head-1));
   border: 1px solid var(--sx-edge);
@@ -383,24 +383,29 @@
 #wh-sector .ww-rail-title {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   font-family: var(--f-engrave, "WH Cormorant SC", Georgia, serif);
-  font-size: calc(13.5px + var(--wfz, 0px));
+  font-size: calc(12px + var(--wfz, 0px));
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--sx-ink-hi);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   min-width: 0;
+  flex: 1 1 auto;
 }
 #wh-sector .ww-rail-title i {
   color: var(--sx-acc);
-  font-size: 14px;
+  font-size: 13px;
+  flex-shrink: 0;
 }
 #wh-sector .ww-rail-acts {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
+  flex-shrink: 0;
 }
 
 /* ── Секции и Карточки Досье (идентично .ix-card / .ix-grp в cog-sector-reliquary.css) ── */
@@ -432,25 +437,27 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 4px 8px 6px;
+  flex-wrap: wrap;
+  gap: 3px 6px;
+  padding: 4px 8px 5px;
   border-left: 2.5px solid var(--sx-acc);
   border-bottom: 1px solid var(--sx-edge-soft);
   background: rgba(255, 255, 255, 0.02);
   font-family: var(--f-engrave, "WH Cormorant SC", Georgia, serif);
-  font-size: calc(13px + var(--wfz, 0px));
+  font-size: calc(12.5px + var(--wfz, 0px));
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--sx-edge-hi);
 }
 #wh-sector .ww-sec-hd small {
   font-family: var(--f-label, "WH Philosopher", sans-serif);
-  font-size: calc(11.5px + var(--wfz, 0px));
-  letter-spacing: 0.04em;
+  font-size: calc(11px + var(--wfz, 0px));
+  letter-spacing: 0.03em;
   text-transform: none;
   color: var(--sx-ink-dim);
   font-weight: 600;
+  white-space: nowrap;
 }
 #wh-sector .ww-mini-lbl {
   font-size: calc(11.5px + var(--wfz, 0px));
@@ -502,30 +509,36 @@
 /* Плитки инструментов Редактора и Штампов кварталов */
 #wh-sector .ww-tool-grid {
   display: grid;
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+#wh-sector .ww-tool-grid.is-compact {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px;
+  gap: 4px;
 }
 #wh-sector .ww-tile {
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 7px 9px;
+  padding: 6px 8px;
+  min-width: 0;
   border: 1px solid var(--sx-edge-soft);
   border-radius: 2px;
   background: var(--sx-well);
   color: var(--sx-ink);
-  font-size: calc(12.5px + var(--wfz, 0px));
+  font-size: calc(12px + var(--wfz, 0px));
   font-weight: 700;
   cursor: pointer;
   transition: border-color 0.12s, background-color 0.12s, color 0.12s;
 }
 #wh-sector .ww-tool-grid.is-compact .ww-tile {
-  padding: 6px 8px;
-  gap: 5px;
-  font-size: calc(12px + var(--wfz, 0px));
+  padding: 5px 5px;
+  gap: 4px;
+  font-size: calc(11px + var(--wfz, 0px));
 }
 #wh-sector .ww-tool-grid.is-compact .ww-tile i {
-  width: 14px;
+  width: 13px;
+  font-size: 11.5px;
 }
 #wh-sector .ww-tile i {
   width: 16px;
@@ -796,15 +809,16 @@
 #wh-sector .ww-stage-hint {
   position: absolute;
   left: 14px;
-  bottom: 14px;
-  max-width: calc(100% - 360px);
-  padding: 7px 14px;
+  bottom: 58px;
+  max-width: min(460px, calc(100% - 28px));
+  padding: 5px 11px;
   border-radius: 2px;
   border: 1px solid var(--sx-edge);
   border-left: 3px solid var(--sx-acc);
   background: var(--sx-bg-0);
   color: var(--sx-ink);
-  font-size: calc(12.5px + var(--wfz, 0px));
+  font-size: calc(11.5px + var(--wfz, 0px));
+  line-height: 1.32;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.72);
   pointer-events: none;
   z-index: 3;

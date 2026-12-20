@@ -1767,9 +1767,20 @@ html .application.wh-cog:is(.vehicle, .star-system) :is(
   font-family: var(--cs-f-ui) !important;
 }
 html .application.wh-cog.vehicle .shx-char {
-  border: none !important;
-  background: var(--cs-stat-url) center / 100% 100% no-repeat !important;
-  padding: 14px 8px 10px !important;
+  border: 6px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: var(--cs-mini-plate-url) var(--cs-mini-plate-slice, 38 46 38 46) fill / 6px 8px stretch !important;
+  background: transparent !important;
+  padding: 6px 6px 5px !important;
+  gap: 2px !important;
+}
+html .application.wh-cog.vehicle .shx-deck .shx-act {
+  opacity: 0.94 !important;
+  color: var(--cs-ink-hi) !important;
+}
+html .application.wh-cog.vehicle .shx-deck .shx-act small {
+  color: var(--cs-ink) !important;
+  opacity: 0.85;
 }
 html .application.wh-cog:is(.vehicle, .star-system) :is(.shx-officer, .ssx-rt-hud-tl) {
   border: 6px solid transparent !important;

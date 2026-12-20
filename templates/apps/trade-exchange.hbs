@@ -2,9 +2,9 @@
   <header class="tx-banner">
     <img class="tx-crest" src="systems/warhammer-dbc/assets/rogue-trader/ui/rt-trade-scales.webp" alt="" decoding="async"/>
     <nav class="tx-tabs" role="tablist">
-      <button type="button" class="cg-raw tx-tab {{#if (eq st.tab 'deal')}}is-on{{/if}}" data-tx-tab="deal"><img class="tx-tico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-trade.webp" alt="" decoding="async" loading="lazy"/><span>Сделка</span></button>
-      <button type="button" class="cg-raw tx-tab {{#if (eq st.tab 'markets')}}is-on{{/if}}" data-tx-tab="markets"><img class="tx-tico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-rosette.webp" alt="" decoding="async" loading="lazy"/><span>Рынки и Рекв.</span></button>
-      <button type="button" class="cg-raw tx-tab {{#if (eq st.tab 'codex')}}is-on{{/if}}" data-tx-tab="codex"><img class="tx-tico" src="systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-dataslate.webp" alt="" decoding="async" loading="lazy"/><span>Кодекс</span></button>
+      <button type="button" class="cg-raw tx-tab {{#if (eq st.tab 'deal')}}is-on{{/if}}" data-tx-tab="deal"><i class="wh-gi gi-scales tx-tico-gi" aria-hidden="true"></i><span>Сделка</span></button>
+      <button type="button" class="cg-raw tx-tab {{#if (eq st.tab 'markets')}}is-on{{/if}}" data-tx-tab="markets"><i class="wh-gi gi-crown tx-tico-gi" aria-hidden="true"></i><span>Рынки и Рекв.</span></button>
+      <button type="button" class="cg-raw tx-tab {{#if (eq st.tab 'codex')}}is-on{{/if}}" data-tx-tab="codex"><i class="wh-gi gi-open-book tx-tico-gi" aria-hidden="true"></i><span>Кодекс</span></button>
     </nav>
     <button type="button" class="cg-raw tx-ico-btn tx-expand-btn" data-tx-act="expand" data-tooltip="{{#if st.isWide}}Вернуть стандартный размер{{else}}Развернуть Биржу на экран{{/if}}"><i class="fa-solid {{#if st.isWide}}fa-compress{{else}}fa-expand{{/if}}"></i></button>
   </header>
@@ -53,7 +53,7 @@
           <button type="button" class="cg-raw tx-stab {{#if (eq st.offerSrc 'hold')}}is-on{{/if}}" data-offer-src="hold">Трюм <b>{{holdCount}}</b></button>
           <button type="button" class="cg-raw tx-stab {{#if (eq st.offerSrc 'inv')}}is-on{{/if}}" data-offer-src="inv">Инвентарь <b>{{invCount}}</b></button>
           <button type="button" class="cg-raw tx-stab {{#if (eq st.offerSrc 'custom')}}is-on{{/if}}" data-offer-src="custom">Услуги / Своё</button>
-          <button type="button" class="cg-raw tx-ico-btn" data-tx-offer-lib="weapons" data-tooltip="Открыть полный Арсенал → Отдаём"><i class="fa-solid fa-book-open"></i></button>
+          <button type="button" class="cg-raw tx-ico-btn" data-tx-offer-lib="weapons" data-tooltip="Открыть полный Арсенал → Отдаём"><i class="fa-solid fa-book-open" data-no-gi="1"></i></button>
         </div>
         {{#if (eq st.offerSrc "hold")}}
         <div class="tx-src-tools">
@@ -128,7 +128,7 @@
           <button type="button" class="cg-raw tx-stab {{#if (eq st.wantSrc 'service')}}is-on{{/if}}" data-want-src="service">Услуги / Вручную</button>
         </div>
         {{#if (eq st.wantSrc "arsenal")}}
-        <div class="tx-cat-strip">{{#each arsenalCats as |c|}}<button type="button" class="cg-raw tx-cat-btn {{#if c.active}}is-on{{/if}}" data-want-cat="{{c.key}}" data-tooltip="{{c.short}}"><img src="{{c.img}}" alt="" loading="lazy" decoding="async"/><span>{{c.short}}</span></button>{{/each}}</div>
+        <div class="tx-cat-strip">{{#each arsenalCats as |c|}}<button type="button" class="cg-raw tx-cat-btn {{#if c.active}}is-on{{/if}}" data-want-cat="{{c.key}}" data-tooltip="{{c.short}}"><i class="wh-gi {{c.gi}} tx-cat-gi" aria-hidden="true"></i><span>{{c.short}}</span></button>{{/each}}</div>
         <div class="tx-src-tools">
           <label class="tx-search"><i class="fa-solid fa-magnifying-glass"></i><input type="text" data-tx-filter="arsenal" value="{{st.wantCatQuery}}" placeholder="Поиск по категории…"/></label>
           {{#if isShipCat}}<select class="tx-sort-sel tx-ship-sub" data-tx-field="wantShipSub" data-tooltip="Раздел корабельных узлов">{{#each shipSubOpts as |o|}}<option value="{{o.key}}" {{#if o.selected}}selected{{/if}}>{{o.label}}</option>{{/each}}</select>{{/if}}

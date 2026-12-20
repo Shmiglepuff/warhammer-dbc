@@ -827,6 +827,12 @@ html.wh-theme-harlequin .warhammer-dbc .wh-setup-sigil {
 .warhammer-dbc button.wh-setup-primary:hover {
   filter: brightness(1.18) drop-shadow(0 6px 18px rgba(0, 0, 0, 0.92)) drop-shadow(0 0 14px var(--rt-acc-glow));
 }
+.warhammer-dbc button.wh-setup-primary:focus,
+.warhammer-dbc button.wh-setup-primary:focus-visible {
+  outline: 1px solid color-mix(in srgb, var(--cs-acc-hi, var(--rt-acc-hi, #b8ffdc)) 72%, transparent) !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--cs-acc, var(--rt-acc, #5bf0a8)) 48%, transparent) !important;
+}
 .warhammer-dbc .wh-setup-manual {
   border: 5px solid transparent !important;
   border-left-width: 8px !important;

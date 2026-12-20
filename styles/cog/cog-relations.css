@@ -873,6 +873,11 @@ html .application.wh-rel-graph > .window-content {
   padding: 2px 9px !important;
   font-family: var(--cs-f-ui) !important;
   font-weight: 700 !important;
+  white-space: nowrap !important;
+}
+.wh-rel-graph .rg-ibtn {
+  padding: 2px 5px !important;
+  gap: 4px !important;
 }
 .wh-rel-graph :is(.rg-btn, .rg-ibtn, .rg-vis-btn, .rg-dbtn):hover {
   color: #ffffff !important;
@@ -961,17 +966,19 @@ html .application.wh-rel-graph > .window-content {
 }
 .rg-btn {
   height: 27px;
-  padding: 0 9px;
+  padding: 0 7px;
   border: 1px solid color-mix(in srgb, var(--cs-rim) 40%, transparent);
   background: var(--cs-well);
   color: var(--cs-ink-hi);
   font-family: var(--cs-f-ui);
   font-size: calc(11px + var(--wfz, 0px));
   font-weight: 700;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
   cursor: pointer;
 }
 .rg-btn:hover { border-color: var(--cs-rim-hi); filter: brightness(1.16); }

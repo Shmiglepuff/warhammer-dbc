@@ -1588,9 +1588,9 @@
 }
 #settings .whs-sl-text strong {
   font-family: var(--cs-f-title, var(--wf-engrave, "WH Cormorant SC", Georgia, serif));
-  font-size: 13px;
+  font-size: 11.5px;
   line-height: 1.15;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.015em;
   color: var(--cs-ink-hi, var(--rt-title, #f6edd6));
   white-space: nowrap;
   overflow: hidden;
@@ -1977,23 +1977,33 @@ html .application.wh-changelog-app > .window-content {
 .whcl-sec.is-fix { --scl: var(--wh-warn, #f2b84b); }
 .whcl-sec-h {
   display: flex;
-  align-items: center;
-  gap: 7px;
+  align-items: flex-start;
+  gap: 8px;
   margin-bottom: 6px;
   font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
   font-weight: 700;
   font-size: calc(11.5px + var(--wfz, 0px));
-  line-height: 1;
-  letter-spacing: 0.1em;
+  line-height: 1.25;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--scl);
 }
+.whcl-sec-h > i {
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+.whcl-sec-h > span {
+  flex: 1 1 auto;
+  min-width: 0;
+}
 .whcl-sec-h em {
   margin-left: auto;
+  flex-shrink: 0;
+  padding-left: 6px;
   font-family: var(--cs-f-num, sans-serif);
   font-weight: 700;
   font-size: calc(10.5px + var(--wfz, 0px));
-  line-height: 1;
+  line-height: 1.25;
   font-style: normal;
   opacity: 0.85;
 }

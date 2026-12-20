@@ -218,7 +218,9 @@ function wire() {
       drawBrowse();
       return;
     }
-    if (action === "tab") {
+    if (action === "bf-tab" || action === "tab") {
+      event.preventDefault();
+      event.stopPropagation();
       state.tab = el.dataset.tab; draw(); if (state.tab === "catalog") loadKit();
       if (state.tab === "ships") { try { await loadShipLib(); } catch (e) { ui.notifications.error(`Верфь: ${e.message}`); } draw(); }
     }

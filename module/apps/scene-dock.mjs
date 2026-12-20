@@ -204,7 +204,7 @@ export function buildSceneDockModel({
     ? `${tempStr} · ☢${envV.rad.lvl}`
     : `${tempStr} · ${gravStr}`;
   const auspexSubParts = [
-    `Завеса ${formatSigned(veilNum)}`,
+    `Зв ${formatSigned(veilNum)}`,
     terrorVal > 0 ? `Ужас ${terrorVal}` : lightMeta.label
   ];
 

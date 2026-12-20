@@ -67,18 +67,18 @@ const TRADABLE_ACTOR_TYPES = new Set([
 ]);
 
 const TX_CAT_META = Object.freeze([
-  { key: "weapons",         short: "Оружие",   img: "systems/warhammer-dbc/assets/rogue-trader/hud-icons/wpn-rifle.webp" },
-  { key: "armor",           short: "Броня",    img: "systems/warhammer-dbc/assets/rogue-trader/hud-icons/arm-power.webp" },
-  { key: "shields",         short: "Щиты",     img: "systems/warhammer-dbc/assets/rogue-trader/hud-icons/arm-shield.webp" },
-  { key: "weapon-mods",     short: "Моды ор.", img: "systems/warhammer-dbc/assets/rogue-trader/hud-icons/mod-tech.webp" },
-  { key: "armor-mods",      short: "Моды бр.", img: "systems/warhammer-dbc/assets/rogue-trader/hud-icons/mod/mod-arm-plating.webp" },
-  { key: "armour-systems",  short: "Системы",  img: "systems/warhammer-dbc/assets/rogue-trader/hud-icons/mod/mod-arm-autosenses.webp" },
-  { key: "ammunition",      short: "Патроны",  img: "systems/warhammer-dbc/assets/rogue-trader/hud-icons/ammo/ammo-bolt.webp" },
-  { key: "gear",            short: "Снаряж.",  img: "systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-tool.webp" },
-  { key: "tools",           short: "Инстр.",   img: "systems/warhammer-dbc/assets/rogue-trader/hud-icons/gear/gear-auspex.webp" },
-  { key: "chemistry",       short: "Химия",    img: "systems/warhammer-dbc/assets/rogue-trader/hud-icons/drug/drug-stimm.webp" },
-  { key: "implants",        short: "Импланты", img: "systems/warhammer-dbc/assets/rogue-trader/hud-icons/implant/imp-cortex.webp" },
-  { key: "ship-components", short: "Корабль",  img: "systems/warhammer-dbc/assets/rogue-trader/hud-icons/psy/psy-navigator.webp" }
+  { key: "weapons",         short: "Оружие",   gi: "gi-bolter-gun" },
+  { key: "armor",           short: "Броня",    gi: "gi-breastplate" },
+  { key: "shields",         short: "Щиты",     gi: "gi-shield-reflect" },
+  { key: "weapon-mods",     short: "Моды ор.", gi: "gi-gun-stock" },
+  { key: "armor-mods",      short: "Моды бр.", gi: "gi-armor-upgrade" },
+  { key: "armour-systems",  short: "Системы",  gi: "gi-circuitry" },
+  { key: "ammunition",      short: "Патроны",  gi: "gi-bullets" },
+  { key: "gear",            short: "Снаряж.",  gi: "gi-knapsack" },
+  { key: "tools",           short: "Инстр.",   gi: "gi-cog" },
+  { key: "chemistry",       short: "Химия",    gi: "gi-syringe" },
+  { key: "implants",        short: "Импланты", gi: "gi-cyber-eye" },
+  { key: "ship-components", short: "Корабль",  gi: "gi-spaceship" }
 ]);
 
 const ALIGN_LABELS = {

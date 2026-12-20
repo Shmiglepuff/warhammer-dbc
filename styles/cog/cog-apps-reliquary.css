@@ -516,12 +516,76 @@ html body :is(.app.window-app, .application:has(> .window-header)):not(:where(
   .warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-sx-win, .wh-sx-dlg,
   .wh-bestiary-dialog, .wh-theme-menu, .wda-window, .wh-nl-guide, .wh-gmc-app,
   #chat-popout
-)) > .window-content :is(button:not(.header-control):not(.header-button), .button) {
+)) > .window-content :is(button:not(.header-control):not(.header-button):not(.icon):not([class*="fa-"]), .button:not(.icon):not([class*="fa-"])) {
   background: linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-1, #0c1210) 92%, var(--cs-rim, #c49c4e) 8%), var(--cs-bg-0, #060908));
   color: var(--cs-ink-hi, #f6edd6);
   border: 1px solid color-mix(in srgb, var(--cs-rim, #c49c4e) 52%, #000);
   border-radius: 2px;
   font-family: var(--cs-f-ui, var(--wf-label, sans-serif));
+}
+/* Кнопки-иконки (.icon / .fa-*) в окнах ядра Foundry и компендиумах: сохраняем шрифт FontAwesome, не ломаем в □ */
+html body :is(.app.window-app, .application:has(> .window-header)):not(:where(
+  #sidebar, #hotbar, #players, #scene-controls, #scene-navigation,
+  #chat-notifications, #notifications, #fps, #pause, #wh-sector, #wh-hud,
+  #wh-nl-widget, #wh-env-widget, #camera-views, .tour,
+  .warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-sx-win, .wh-sx-dlg,
+  .wh-bestiary-dialog, .wh-theme-menu, .wda-window, .wh-nl-guide, .wh-gmc-app,
+  #chat-popout
+)) > .window-content :is(button.icon, button[class*="fa-"], button.inline-control):not(.header-control):not(.header-button) {
+  background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat;
+  color: var(--cs-rim-hi, #f0d48a);
+  border: none;
+  border-radius: 0;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  box-shadow: none;
+}
+html body :is(.app.window-app, .application:has(> .window-header)):not(:where(
+  #sidebar, #hotbar, #players, #scene-controls, #scene-navigation,
+  #chat-notifications, #notifications, #fps, #pause, #wh-sector, #wh-hud,
+  #wh-nl-widget, #wh-env-widget, #camera-views, .tour,
+  .warhammer-dbc, .wh-cog, .wh-holo, .dialog, .wh-sx-win, .wh-sx-dlg,
+  .wh-bestiary-dialog, .wh-theme-menu, .wda-window, .wh-nl-guide, .wh-gmc-app,
+  #chat-popout
+)) > .window-content :is(button.icon, button[class*="fa-"], button.inline-control):not(.header-control):not(.header-button):hover {
+  filter: brightness(1.24) drop-shadow(0 0 6px var(--cs-glow, rgba(91, 240, 168, 0.42)));
+  color: #ffffff;
+}
+/* Открытые окна компендиумов: клёпаное поле поиска и чистый заголовок без грубой обрезки */
+html body .application.compendium .compendium-header .header-banner h4,
+html body .application.compendium .compendium-header h1,
+html body .application.compendium .compendium-header h2,
+html body .application.compendium .compendium-header h3 {
+  font-size: calc(14px + var(--wfz, 0px));
+  line-height: 1.2;
+  white-space: normal;
+  text-wrap: balance;
+}
+html body .application.compendium .directory-header search,
+html body .application.compendium .directory-header .header-search {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 4px 2px;
+}
+html body .application.compendium .directory-header input[type="search"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 28px !important;
+  padding: 0 10px !important;
+  border: 1px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp")) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 5px 7px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--cs-ink-hi, #f6edd6) !important;
 }
 html body :is(.app.window-app, .application:has(> .window-header)):not(:where(
   #sidebar, #hotbar, #players, #scene-controls, #scene-navigation,
@@ -1733,6 +1797,10 @@ html .application.wh-bestiary-dialog :is(input[type="text"], input[type="search"
   box-sizing: border-box !important;
   background: transparent !important;
   color: var(--cs-ink-hi) !important;
+}
+html .application.wh-bestiary-dialog .bf-search input[type="search"],
+html .application.wh-bestiary-dialog .bf-search input[type="text"] {
+  padding-left: 30px !important;
 }
 html .application.wh-bestiary-dialog :is(.bf-primary, .bf-create-actions button, .bf-gen-actions button, .bf-more, .bf-preview-open, .bf-preview-mini, .bf-sync-btn, .bf-preset, .bf-seed button, .bf-clear, .bf-reset, .sf-plan button[data-action="sf-reroll"]) {
   border: 4px solid transparent !important;

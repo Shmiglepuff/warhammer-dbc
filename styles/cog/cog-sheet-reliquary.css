@@ -808,7 +808,8 @@ html .application.wh-cog.wh-holo.character > .whc-term-bar .whc-term-xp {
   border-radius: 0 !important;
   border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 4px 6px stretch !important;
   background: transparent !important;
-  padding: 1px 7px !important;
+  padding: 1px 10px !important;
+  gap: 3px !important;
   height: auto !important;
   min-height: 20px !important;
   font-family: var(--cs-f-num) !important;
@@ -2197,12 +2198,12 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-mat
 /* Изящная гравированная лента кода строго внутри нижнего стекла — от края до края полости рамы */
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-matrix-code {
   position: absolute !important;
-  left: 13% !important;
-  right: 13% !important;
+  left: 9% !important;
+  right: 9% !important;
   bottom: 12% !important;
   transform: none !important;
   z-index: 3 !important;
-  padding: 3px 4px !important;
+  padding: 3px 3px !important;
   text-align: center !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
@@ -2213,8 +2214,8 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-mat
   border-radius: 0 !important;
   background: linear-gradient(90deg, rgba(4, 7, 14, 0.72), rgba(4, 7, 14, 0.92) 22%, rgba(4, 7, 14, 0.92) 78%, rgba(4, 7, 14, 0.72)) !important;
   font-family: var(--cs-f-num) !important;
-  font-size: 10px !important;
-  letter-spacing: 0.09em !important;
+  font-size: 9px !important;
+  letter-spacing: 0.04em !important;
   color: var(--cs-rim-hi) !important;
   text-shadow: 0 1px 3px #000000 !important;
   box-shadow: none !important;
@@ -3584,6 +3585,9 @@ html .application.wh-cog.wh-holo:is(.daemon, .demon-prince) .wh-fate-pill.is-ope
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-popover {
   display: none;
   position: absolute !important;
+  grid-area: auto !important;
+  grid-column: auto !important;
+  grid-row: auto !important;
   top: 112px;
   right: 14px;
   z-index: 160;

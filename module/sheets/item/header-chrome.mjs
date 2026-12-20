@@ -128,7 +128,7 @@ export function buildItemHeader(item, { isEditable = false } = {}) {
       if (isPowerArmourHistoriesEnabled() && isPowerArmourItem(it) && (s.armourHistories || []).length) {
         add("Истории", (s.armourHistories || []).length, "Особенности силовой брони Астартес", "pen");
       }
-      if (Number(s.maxAgility) > 0) add("Макс.A", s.maxAgility, "Максимальная Ловкость");
+      if (Number(s.maxAgility) > 0) add("Макс.Ag", s.maxAgility, "Максимальная Ловкость");
       add("Вес", s.weight ? `${s.weight} кг` : "");
       break;
     case "forcefield":

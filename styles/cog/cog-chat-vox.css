@@ -2701,6 +2701,21 @@ html #sidebar .directory-list .directory-item.compendium-pack:hover {
     linear-gradient(90deg, color-mix(in srgb, var(--rt-rim, #b69049) 14%, transparent), transparent 62%),
     linear-gradient(90deg, var(--rt-plate-2, #15211b), var(--rt-well, #050907)) !important;
 }
+html #sidebar .directory-list .directory-item.compendium-pack {
+  position: relative;
+  overflow: hidden;
+}
+html #sidebar .directory-list .directory-item.compendium-pack > img.compendium-banner {
+  object-fit: cover !important;
+  object-position: right center !important;
+  opacity: 0.78 !important;
+  filter: contrast(1.06) brightness(0.92);
+  transition: opacity 0.16s ease, filter 0.16s ease;
+}
+html #sidebar .directory-list .directory-item.compendium-pack:hover > img.compendium-banner {
+  opacity: 0.96 !important;
+  filter: contrast(1.08) brightness(1.04);
+}
 html #sidebar .directory-list .directory-item .thumbnail,
 html #sidebar .directory-list .directory-item img.thumbnail {
   flex: 0 0 40px !important;

@@ -55,6 +55,8 @@
   color: #fff; filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 6px var(--cs-glow, rgba(226, 197, 126, 0.4)));
 }
 .wh-trade .tx-tico { width: 16px; height: 16px; object-fit: cover; border: 1px solid color-mix(in srgb, var(--cs-rim, #c49c4e) 65%, #000); flex: none; }
+.wh-trade .tx-tico-gi { width: 15px; height: 15px; vertical-align: 0; color: var(--cs-rim-hi, #f0d48a); flex: none; }
+.wh-trade .tx-tab.is-on .tx-tico-gi { color: var(--cs-acc-hi, #ffffff); }
 
 .wh-trade .tx-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 6px; padding-right: 2px; }
 
@@ -214,6 +216,8 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px #000;
 }
 .wh-trade .tx-cat-btn img { width: 14px; height: 14px; object-fit: cover; flex: none; border: 1px solid color-mix(in srgb, var(--cs-rim) 55%, #000); }
+.wh-trade .tx-cat-btn .tx-cat-gi { width: 13px; height: 13px; vertical-align: 0; color: var(--cs-rim-hi, #f0d48a); flex: none; opacity: 0.92; }
+.wh-trade .tx-cat-btn.is-on .tx-cat-gi { color: var(--cs-acc-hi, #ffffff); opacity: 1; }
 .wh-trade .tx-cat-btn span { overflow: hidden; text-overflow: ellipsis; }
 .wh-trade .tx-cat-btn:hover { color: #fff; filter: brightness(1.22); }
 .wh-trade .tx-cat-btn.is-on {

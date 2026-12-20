@@ -20,9 +20,9 @@ export function headerHtml(state) {
       <div><div class="bf-kicker">IMPERIAL THREAT ANALYSIS ENGINE</div><h2>Кузница Бестиария</h2></div>
     </div>
     <nav class="bf-tabs" aria-label="Режим работы">
-      <button type="button" data-action="tab" data-tab="catalog" class="${state.tab === "catalog" ? "active" : ""}"><i class="fa-solid fa-book-skull"></i> Каталог</button>
-      <button type="button" data-action="tab" data-tab="generator" class="${state.tab === "generator" ? "active" : ""}"><i class="fa-solid fa-dice-d20"></i> Генератор отряда</button>
-      <button type="button" data-action="tab" data-tab="ships" class="${state.tab === "ships" ? "active" : ""}"><i class="wh-gi gi-anchor"></i> Верфь</button>
+      <button type="button" data-action="bf-tab" data-tab="catalog" class="${state.tab === "catalog" ? "active" : ""}"><i class="fa-solid fa-book-skull"></i> Каталог</button>
+      <button type="button" data-action="bf-tab" data-tab="generator" class="${state.tab === "generator" ? "active" : ""}"><i class="fa-solid fa-dice-d20"></i> Генератор отряда</button>
+      <button type="button" data-action="bf-tab" data-tab="ships" class="${state.tab === "ships" ? "active" : ""}"><i class="wh-gi gi-anchor"></i> Верфь</button>
     </nav>
     <div class="bf-total">
       <b>${browse().length.toLocaleString("ru")}</b>

@@ -346,11 +346,12 @@
 }
 .wh-environment .ex-tiles-void { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
-.wh-environment .ex-seg { display: flex; flex-wrap: wrap; gap: 3px; }
+.wh-environment .ex-seg { display: flex; flex-wrap: nowrap; gap: 3px; }
 .wh-environment .ex-seg button {
-  flex: 1 1 auto; height: 26px; padding: 2px 7px; border-radius: 2px; cursor: pointer;
+  flex: 1 1 0; min-width: 0; height: 26px; padding: 2px 5px; border-radius: 2px; cursor: pointer;
   border: 1px solid color-mix(in srgb, var(--br) 34%, #000); background: color-mix(in srgb, var(--well) 82%, transparent);
-  color: var(--dim); font: 700 calc(10px + var(--wfz, 0px)) var(--fl); letter-spacing: .03em;
+  color: var(--dim); font: 700 calc(9.5px + var(--wfz, 0px)) var(--fl); letter-spacing: .02em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .wh-environment .ex-seg button:hover { color: var(--bone-hi); border-color: color-mix(in srgb, var(--br) 68%, transparent); }
 .wh-environment .ex-seg button.on {

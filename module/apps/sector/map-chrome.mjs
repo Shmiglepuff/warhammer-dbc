@@ -120,7 +120,7 @@ export function renderHead(ctx) {
       ${prot ? `<span class="gold" data-tooltip="Систем в протекторате"><b>${prot}</b><small>протект.</small></span>` : ""}
       ${hidden ? `<span class="dim" data-tooltip="Скрыто от игроков"><b>${hidden}</b><small>скрыто</small></span>` : ""}
     </div>
-    <div class="sx-search"><i class="fa-solid fa-magnifying-glass"></i><input type="text" data-f="search" placeholder="Найти систему, станцию, объект…" value="${esc(D.search)}" list="sx-sys-list"/>
+    <div class="sx-search"><i class="fa-solid fa-magnifying-glass"></i><input type="text" data-f="search" placeholder="Найти систему или объект…" value="${esc(D.search)}" list="sx-sys-list"/>
       <datalist id="sx-sys-list">${systems.map(s => `<option value="${esc(s.name)}">`).join("")}${collectLocalObjectEntries(systems, { isGM: !!game.user?.isGM }).map(b => `<option value="${esc(b.name)}" label="${esc(b.roleLabel)}">`).join("")}</datalist></div>
     <nav class="sx-tabs">
       <a class="${D.tab === "map" ? "active" : ""}" data-tab="map"><i class="fa-solid fa-map"></i>Карта</a>

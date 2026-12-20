@@ -46,28 +46,28 @@ export function describeAeChange(ch) {
   const val = _fmtSigned(ch?.value, mode);
   let m;
 
-  if ((m = key.match(/^(?:system\.characteristics\.([a-z]+)\.(?:total|mod|base)|wda\.char\.([a-z]+)(?:\.mod)?)$/))) {
+  if ((m = key.match(/^(?:system\.characteristics\.([a-z]+)\.(?:total|totalFx|mod|base)|wda\.char\.([a-z]+)(?:\.mod)?)$/))) {
     const stat = m[1] || m[2];
     const abbr = CHARACTERISTICS[stat]?.abbr || stat.toUpperCase();
     return `${abbr} ${val}`;
   }
-  if ((m = key.match(/^system\.characteristics\.([a-z]+)\.bonus$/))) {
+  if ((m = key.match(/^system\.characteristics\.([a-z]+)\.(?:bonus|bonusFx)$/))) {
     const abbr = CHARACTERISTICS[m[1]]?.abbr || m[1].toUpperCase();
     return `${abbr}.b ${val}`;
   }
-  if ((m = key.match(/^(?:wda\.unnatural\.([a-z]+)|wda\.char\.([a-z]+)\.unnatural)$/))) {
-    const stat = m[1] || m[2];
+  if ((m = key.match(/^(?:system\.characteristics\.([a-z]+)\.(?:unnatural|unnaturalFx)|wda\.unnatural\.([a-z]+)|wda\.char\.([a-z]+)\.unnatural)$/))) {
+    const stat = m[1] || m[2] || m[3];
     const abbr = CHARACTERISTICS[stat]?.abbr || stat.toUpperCase();
     return `Неест. ${abbr} ${val}`;
   }
+  if (key === "system.wounds.max" || key === "wda.woundsMax") return `Макс. Раны ${val}`;
   if (key === "wda.armour.all" || key === "wda.armor.all" || key === "system.absorption.all") return `AP все ${val}`;
-  if ((m = key.match(/^(?:wda\.armou?r|system\.absorption)\.([a-zA-Z]+)$/))) {
+  if ((m = key.match(/^(?:wda\.armou?r|system\.absorption)(?:\.armorOnly)?\.([a-zA-Z]+)$/))) {
     return `AP ${LOC_LABELS[m[1]] || m[1]} ${val}`;
   }
   if (key === "system.initiative" || key === "wda.init") return `Иниц. ${val}`;
   if (key === "system.movement.spd" || key === "wda.spd" || key === "wda.speed") return `Скорость ${val}`;
   if (key === "wda.flyer") return `Полёт ${ch.value}`;
-  if (key === "wda.woundsMax") return `Макс. Раны ${val}`;
   if (key === "wda.fear") return `Страх ${ch.value}`;
   if (key === "wda.size") return `Размер ${val}`;
   if (key === "wda.reactions") return `Реакции ${val}`;

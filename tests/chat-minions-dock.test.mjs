@@ -406,7 +406,7 @@ test("buildSceneDockModel formats fallback location, Nexus group eyebrow, teleme
   assert.equal(model.players[2].isGM, true);
   assert.equal(model.players[2].initial, "М");
   assert.equal(model.auspex.top, "-25°C · ☢4");
-  assert.ok(model.auspex.sub.includes("Завеса +3"));
+  assert.ok(model.auspex.sub.includes("Зв +3"));
   assert.ok(model.auspex.sub.includes("Ужас 7"));
   assert.ok(model.activeAlerts.length >= 4);
 
