@@ -356,8 +356,14 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     if (!pop) return;
     const open = Boolean(this._fateMenuOpen);
     pop.classList.toggle("is-open", open);
+    const panels = pop.querySelectorAll("[data-fate-panel]");
+    if (!panels.length) {
+      this._fateMenuTab = "primary";
+    } else if (![...panels].some(p => p.dataset.fatePanel === this._fateMenuTab)) {
+      this._fateMenuTab = panels[0].dataset.fatePanel || "primary";
+    }
     const tab = this._fateMenuTab || "primary";
-    pop.querySelectorAll("[data-fate-panel]").forEach(p => {
+    panels.forEach(p => {
       p.hidden = p.dataset.fatePanel !== tab;
     });
     pop.querySelectorAll("[data-fate-tab]").forEach(b => {
@@ -365,7 +371,7 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     });
     root.querySelectorAll("[data-fate-menu-toggle]").forEach(btn => {
       const targetTab = btn.dataset.fateMenuToggle || "primary";
-      const active = open && (!pop.querySelector("[data-fate-panel]") || targetTab === tab);
+      const active = open && (!panels.length || targetTab === tab);
       btn.setAttribute("aria-expanded", active ? "true" : "false");
       btn.classList.toggle("is-open", active);
       btn.closest(".cg-meter")?.classList.toggle("is-menu-open", active);

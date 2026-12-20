@@ -2,6 +2,14 @@
   "GAME": {
     "Paused": "Нет места отдыху"
   },
+  "EDITOR": {
+    "Format": "Формат",
+    "HorizontalRule": "Горизонтальная линейка",
+    "InsertImage": "Вставить изображение",
+    "Link": "Вставить ссылку",
+    "ClearFormatting": "Очистить форматирование",
+    "SourceHTML": "Исходный HTML"
+  },
   "TYPES": {
     "Actor": {
       "character": "Персонаж",

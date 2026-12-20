@@ -196,7 +196,7 @@ export class WhDialog {
     return this;
   }
 
-  static async confirm({ title = "", content = "", yes, no, defaultYes = true, rejectClose = false, options = {} } = {}) {
+  static async confirm({ title = "", content = "", yes, no, render, defaultYes = true, rejectClose = false, options = {} } = {}) {
     const DialogV2 = resolveDialogV2();
     if (!DialogV2?.confirm) {
       throw new Error("DialogV2.confirm is unavailable");
@@ -212,7 +212,10 @@ export class WhDialog {
       content,
       defaultYes,
       rejectClose,
-      render: (_ev, dlg) => elevateAboveSectorDrawer(dlg?.element),
+      render: (_ev, dlg) => {
+        elevateAboveSectorDrawer(dlg?.element);
+        if (typeof render === "function") render(wrapHtml(dlg?.element));
+      },
       yes: yes ? {
         callback: async (_ev, _btn, dlg) => {
           const r = await yes(wrapHtml(dlg?.element));
@@ -224,7 +227,7 @@ export class WhDialog {
     return res;
   }
 
-  static async prompt({ title = "", content = "", label = "OK", callback, rejectClose = false, options = {} } = {}) {
+  static async prompt({ title = "", content = "", label = "OK", callback, render, rejectClose = false, options = {} } = {}) {
     const DialogV2 = resolveDialogV2();
     if (!DialogV2?.prompt) {
       throw new Error("DialogV2.prompt is unavailable");
@@ -238,7 +241,10 @@ export class WhDialog {
       classes: normalizeClasses(options?.classes),
       position: buildDialogPosition(options),
       content,
-      render: (_ev, dlg) => elevateAboveSectorDrawer(dlg?.element),
+      render: (_ev, dlg) => {
+        elevateAboveSectorDrawer(dlg?.element);
+        if (typeof render === "function") render(wrapHtml(dlg?.element));
+      },
       ok: {
         label,
         callback: callback ? (_ev, _btn, dlg) => callback(wrapHtml(dlg?.element)) : undefined

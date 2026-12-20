@@ -11,12 +11,8 @@ import { evalTest, testOpts }      from "../helpers/test.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { esc }                     from "../helpers/html.mjs";
 import { defenderActor, storedTargets } from "./dataset.mjs";
-import {
-  applyWarpInstabilityDamage,
-  executePossessionRound,
-  applyPossessionTakeover,
-  leavePossessedHost
-} from "../sheets/daemon-actions.mjs";
+
+const _loadDaemonActions = () => import("../sheets/daemon-actions.mjs");
 
 function _resolveAbilityActor(ds) {
   const au = String(ds?.actorUuid || "").trim();
@@ -270,6 +266,7 @@ export function bindChatAbilityHandlers(message, html) {
       if (!actor) return;
       btn.disabled = true;
       try {
+        const { applyWarpInstabilityDamage } = await _loadDaemonActions();
         await applyWarpInstabilityDamage(actor, Number(ev.currentTarget.dataset.dmg) || 0);
       } catch (e) {
         btn.disabled = false;
@@ -289,6 +286,7 @@ export function bindChatAbilityHandlers(message, html) {
       if (!daemon.isOwner && !game.user?.isGM) return ui.notifications?.warn("Бросок делает владелец демона или ГМ.");
       btn.disabled = true;
       try {
+        const { executePossessionRound } = await _loadDaemonActions();
         await executePossessionRound(daemon, target, {
           daemonMod: Number(ds.dmod) || 0,
           targetMod: Number(ds.tmod) || 0
@@ -309,6 +307,7 @@ export function bindChatAbilityHandlers(message, html) {
       if (!daemon) return;
       btn.disabled = true;
       try {
+        const { applyWarpInstabilityDamage } = await _loadDaemonActions();
         await applyWarpInstabilityDamage(daemon, Number(ds.dmg) || 0, { reason: "Отпор Одержимости (1d10 E)" });
       } catch (e) {
         btn.disabled = false;
@@ -327,6 +326,7 @@ export function bindChatAbilityHandlers(message, html) {
       if (!daemon) return;
       btn.disabled = true;
       try {
+        const { applyPossessionTakeover } = await _loadDaemonActions();
         await applyPossessionTakeover(daemon, target, Number(ds.bonusWounds) || 0);
       } catch (e) {
         btn.disabled = false;
@@ -345,6 +345,7 @@ export function bindChatAbilityHandlers(message, html) {
       if (!daemon) return;
       btn.disabled = true;
       try {
+        const { leavePossessedHost } = await _loadDaemonActions();
         await leavePossessedHost(daemon, target);
       } catch (e) {
         btn.disabled = false;

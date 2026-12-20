@@ -3143,14 +3143,26 @@ html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) .applicatio
 html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) .application.wh-cog.wh-holo.character > .whc-casing .whc-footer {
   left: 48px !important;
   right: 48px !important;
-  bottom: 2px !important;
-  height: 14px !important;
+  bottom: -11px !important;
+  height: 11px !important;
+  line-height: 11px !important;
+  font-size: 8.5px !important;
   padding: 0 12px !important;
   justify-content: center !important;
   overflow: hidden !important;
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--cs-bg-0) 94%, transparent) 16%, color-mix(in srgb, var(--cs-bg-0) 94%, transparent) 84%, transparent) !important;
   color: var(--cs-rim-hi) !important;
   text-shadow: 0 1px 2px #000000 !important;
+}
+html.wh-theme-aeldari .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(
+  .panel-title, .stx-buffs-head, .tech-panel-title, .poss-panel-title, .haem-panel-title,
+  .nav-panel-title, .psy-panel-title, .conditions-panel-title, .pain-head,
+  .gear-cat-head, .pgx-sec-h, .fb-col-head, .bc-ecg-head, .bcx-box-head, .bcx-fig-head, .nlt-card > h3
+) {
+  border-left-width: 36px !important;
+  border-right-width: 36px !important;
+  border-image: var(--cs-sec-bar-url) 15 80 15 80 fill / 4px 36px stretch !important;
+  padding: 2px 10px !important;
 }
 html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi) .application.wh-cog.wh-holo.character > .whc-casing .whc-footer .whc-cant {
   display: none !important;
@@ -3182,12 +3194,14 @@ html.wh-theme-harlequin .application.wh-cog.wh-holo.character .window-content > 
   box-shadow: inset -10px 0 22px rgba(0, 0, 0, 0.72), inset -1px 0 0 rgba(250, 243, 230, 0.12) !important;
 }
 
-/* Нижняя строка литании: аккуратная тёмно-бархатная табличка строго внутри нижней рамки без обрезанных ромбов */
+/* Нижняя строка литании: аккуратная тёмно-бархатная табличка строго внутри нижней рамки без наезда на контент */
 html.wh-theme-harlequin .application.wh-cog.wh-holo.character > .whc-casing .whc-footer {
   left: 48px !important;
   right: 48px !important;
-  bottom: 2px !important;
-  height: 14px !important;
+  bottom: -11px !important;
+  height: 11px !important;
+  line-height: 11px !important;
+  font-size: 8.5px !important;
   padding: 0 12px !important;
   justify-content: center !important;
   overflow: hidden !important;
@@ -3658,8 +3672,22 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate
   box-shadow: none !important;
 }
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-popover .dp-ip-main {
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 10px !important;
   padding-bottom: 6px;
   border-bottom: 1px solid color-mix(in srgb, var(--ip-acc, var(--cs-rim)) 32%, transparent);
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-popover .dp-ip-title {
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 2px !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-popover .dp-ip-pool {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
 }
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .wh-fate-close {
   width: 22px !important;

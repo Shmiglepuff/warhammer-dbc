@@ -26,10 +26,7 @@
 import { TEST_MOD_PROVIDERS, ATTACK_CTX_PROVIDERS, ROLL_FX_PROVIDERS } from "../constants/talent-mechanics.mjs";
 import { registerDerivedActorProvider } from "../data/derived/character.mjs";
 import { effectiveImplantQuality } from "../constants/implant-mechanics.mjs";
-import {
-  SERVITOR_REFLASH_CATALOG,
-  computeServitorReflashPlan
-} from "../constants/mechanicum-servitors.mjs";
+const _loadServitorReflash = () => import("../constants/mechanicum-servitors.mjs");
 import {
   effectiveMechanicumRarity,
   resolveMechanicumDerivedState,
@@ -476,8 +473,7 @@ export function registerMechanicumMechanics() {
     globalThis.game = globalThis.game || {};
     game.warhammerDBC = Object.assign(game.warhammerDBC || {}, {
       effectiveMechanicumRarity,
-      SERVITOR_REFLASH_CATALOG,
-      computeServitorReflashPlan,
+      loadServitorReflashCatalog: _loadServitorReflash,
       openServitorReflash
     });
   });
@@ -504,6 +500,7 @@ export async function openServitorReflash(actor) {
     ui?.notifications?.warn?.("Выберите актёра-сервитора для перепрошивки.");
     return null;
   }
+  const { SERVITOR_REFLASH_CATALOG, computeServitorReflashPlan } = await _loadServitorReflash();
   const groups = {};
   for (const v of SERVITOR_REFLASH_CATALOG) {
     if (!groups[v.base]) groups[v.base] = [];

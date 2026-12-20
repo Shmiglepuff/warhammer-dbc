@@ -1061,6 +1061,10 @@ body.wh-sector-open :is(#context-menu, .wh-extr-menu) {
 
 /* Поле поиска систем — углублённая 9-slice ниша rt-chat-well */
 #wh-sector .sx-search {
+  flex: 0 1 220px;
+  min-width: 145px;
+  max-width: 230px;
+  overflow: hidden;
   height: 33px;
   padding: 0 11px;
   border: 0 solid transparent;
@@ -1077,11 +1081,14 @@ body.wh-sector-open :is(#context-menu, .wh-extr-menu) {
   box-shadow: 0 0 10px var(--sx-acc-glow);
 }
 #wh-sector .sx-search i {
+  flex: 0 0 auto;
   color: var(--sx-acc);
   opacity: 0.9;
 }
 #wh-sector .sx-search input {
-  width: 235px;
+  width: 100%;
+  min-width: 0;
+  flex: 1 1 auto;
   color: var(--sx-ink-hi);
 }
 #wh-sector .sx-search input::placeholder {
@@ -1159,7 +1166,7 @@ body.wh-sector-open :is(#context-menu, .wh-extr-menu) {
 @media (max-width: 1640px) {
   #wh-sector .sx-head { gap: 8px; padding: 7px 10px; }
   #wh-sector .sx-stats span { padding: 4px 8px; }
-  #wh-sector .sx-search input { width: 225px; }
+  #wh-sector .sx-search { flex: 0 1 195px; max-width: 205px; }
 }
 @media (max-width: 1460px) {
   #wh-sector .sx-stats { display: none; }

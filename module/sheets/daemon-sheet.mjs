@@ -27,13 +27,7 @@ import { sceneVeilTotal } from "../helpers/veil-state.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { esc } from "../helpers/html.mjs";
 import { actorDaemonFeatures, computeWarpInstabilityResult } from "../constants/daemon-automation.mjs";
-import {
-  openPossessionDialog,
-  openDominionDialog,
-  broadcastDaemonPresence,
-  toggleDaemonPhase,
-  openVesselFeastDialog
-} from "./daemon-actions.mjs";
+const _loadDaemonActions = () => import("./daemon-actions.mjs");
 
 // v13+/v14: FilePicker живёт в foundry.applications.apps (берём реализацию лениво — её могут подменить модули).
 const FilePicker = class { constructor(o) { return new foundry.applications.apps.FilePicker.implementation(o); } };
@@ -267,25 +261,30 @@ export class WarhammerDaemonSheet extends WarhammerCharacterSheet {
     });
 
     // Автоматизация механик Демона (Одержимость, Владычество, Страх/Присутствие, Фаза, Поглощение трупа, таймер Проявления).
-    html.find(".daemon-possess-btn").on("click", ev => {
+    html.find(".daemon-possess-btn").on("click", async ev => {
       ev.preventDefault();
+      const { openPossessionDialog } = await _loadDaemonActions();
       return openPossessionDialog(this.actor);
     });
-    html.find(".daemon-dominion-btn").on("click", ev => {
+    html.find(".daemon-dominion-btn").on("click", async ev => {
       ev.preventDefault();
+      const { openDominionDialog } = await _loadDaemonActions();
       return openDominionDialog(this.actor);
     });
-    html.find(".daemon-presence-btn").on("click", ev => {
+    html.find(".daemon-presence-btn").on("click", async ev => {
       ev.preventDefault();
+      const { broadcastDaemonPresence } = await _loadDaemonActions();
       return broadcastDaemonPresence(this.actor);
     });
     html.find(".daemon-phase-btn").on("click", async ev => {
       ev.preventDefault();
+      const { toggleDaemonPhase } = await _loadDaemonActions();
       await toggleDaemonPhase(this.actor);
       this.render(false);
     });
-    html.find(".daemon-feast-btn").on("click", ev => {
+    html.find(".daemon-feast-btn").on("click", async ev => {
       ev.preventDefault();
+      const { openVesselFeastDialog } = await _loadDaemonActions();
       return openVesselFeastDialog(this.actor);
     });
     html.find(".dx-man-step").on("click", async ev => {

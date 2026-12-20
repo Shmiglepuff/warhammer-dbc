@@ -1829,11 +1829,48 @@
     grid-template-columns: clamp(256px, 21vw, 290px) minmax(0, 1fr) clamp(326px, 27vw, 380px);
   }
   #wh-sector .ww-topbar {
-    gap: 8px;
-    padding: 0 10px;
+    gap: 6px;
+    padding: 0 8px;
   }
   #wh-sector .ww-btn {
-    padding: 0 9px;
+    padding: 0 8px;
+  }
+}
+@media (max-width: 1680px) {
+  #wh-sector .sx-webway .ww-topbar {
+    gap: 5px;
+    padding: 0 8px;
+  }
+  #wh-sector .sx-webway .ww-brand {
+    gap: 6px;
+    padding-right: 7px;
+  }
+  #wh-sector .sx-webway .ww-brand-gem {
+    width: 28px;
+    height: 28px;
+    font-size: 14px;
+  }
+  #wh-sector .sx-webway .ww-brand b {
+    font-size: calc(13px + var(--wfz, 0px));
+    letter-spacing: 0.03em;
+  }
+  #wh-sector .sx-webway .ww-brand small {
+    font-size: calc(10px + var(--wfz, 0px));
+  }
+  #wh-sector .sx-webway .ww-metric-pill {
+    padding: 2px 5px;
+    font-size: calc(10.5px + var(--wfz, 0px));
+  }
+  #wh-sector .sx-webway .ww-metric-pill b {
+    font-size: calc(11.5px + var(--wfz, 0px));
+  }
+  #wh-sector .sx-webway .ww-top-actions {
+    gap: 3px;
+  }
+  #wh-sector .sx-webway .ww-btn {
+    padding: 0 7px;
+    gap: 4px;
+    font-size: calc(11px + var(--wfz, 0px));
   }
 }
 

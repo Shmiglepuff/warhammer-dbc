@@ -2,6 +2,14 @@
   "GAME": {
     "Paused": "No Rest for the Damned"
   },
+  "EDITOR": {
+    "Format": "Format",
+    "HorizontalRule": "Horizontal Rule",
+    "InsertImage": "Insert Image",
+    "Link": "Insert Link",
+    "ClearFormatting": "Clear Formatting",
+    "SourceHTML": "Edit HTML Source"
+  },
   "TYPES": {
     "Actor": {
       "character": "Character",

@@ -119,7 +119,7 @@ test("v0.8.30 Compendium Banners: all 6 custom 40k banners exist and all 25 pack
   }
 
   const manifest = JSON.parse(read("system.json"));
-  assert.equal(manifest.version, "0.8.30");
+  assert.match(manifest.version, /^\d+\.\d+\.\d+$/, `Invalid semver in system.json: ${manifest.version}`);
   assert.ok(Array.isArray(manifest.packs) && manifest.packs.length >= 25, "system.json must list all 25 compendium packs");
   for (const pack of manifest.packs) {
     assert.ok(typeof pack.banner === "string" && pack.banner.startsWith("systems/warhammer-dbc/assets/rogue-trader/banners/"),

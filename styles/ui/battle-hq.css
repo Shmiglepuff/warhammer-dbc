@@ -128,12 +128,22 @@
 }
 .wh-battle-hq .bhq-grid input,
 .wh-battle-hq .bhq-grid select {
-  background: var(--cs-well, rgba(4, 7, 7, 0.84));
+  background-color: var(--cs-well, rgba(4, 7, 7, 0.84));
   border: 1px solid var(--cs-line, rgba(196, 156, 78, 0.34));
   color: var(--cs-ink-hi, #f6edd6);
   font-family: var(--cs-f-ui, sans-serif);
   padding: 4px 6px;
   border-radius: 2px;
+}
+.wh-battle-hq .bhq-grid select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 4px 24px 4px 7px;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23f0d48a' d='M1 1.5L6 6.5L11 1.5' stroke='%23f0d48a' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 9px 6px;
 }
 .wh-battle-hq .bhq-grid option {
   background: var(--cs-bg-1, #0c1210);

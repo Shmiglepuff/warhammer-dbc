@@ -6,7 +6,9 @@
 
 import { actorItemsArray } from "./utils.mjs";
 import { identifyMechanicusFrame, effectiveImplantQuality, isImplantToggleActive } from "../constants/implant-mechanics.mjs";
-import { MECHANICUM_BOOK_KEY } from "../constants/mechanicum-arsenal.mjs";
+
+// Локальная копия ключа книги, чтобы не подтягивать 176 КБ справочник mechanicum-arsenal.mjs в eager-загрузку.
+const MECHANICUM_BOOK_KEY = "mechanicum";
 
 const MECH_ACTOR_RE = /техножрец|технопровидец|магос|архимагос|доминус|секутор|скитарий|сикариец|электрожрец|корпускар|фульгурит|механикум|механикус|лексмеханик|эксплоратор|ксенарит|tech-?priest|magos|archmagos|dominus|skitarii|sicarian|electropriest|mechanicu[ms]/i;
 const ARCHMAGOS_RE  = /архимагос|archmagos/i;

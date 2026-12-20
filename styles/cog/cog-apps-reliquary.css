@@ -428,7 +428,8 @@ html body .application:is(
   color: var(--cs-ink-hi) !important;
 }
 
-/* Выпадающие списки с видимой тематической стрелкой во всех окнах */
+/* Выпадающие списки с видимой тематической стрелкой во всех окнах (перебивают .wh-cog.wh-cog.wh-holo из rogue-trader.css) */
+html body .application.wh-cog.wh-cog:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade, .wh-item-picker-dialog, .wh-library-browser-dialog, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-scene-nexus, .wh-rel-graph, .wh-settings-hub, .wh-changelog-app, .wda-window, .wh-nl-guide, .wh-theme-menu, .wh-hack-app, .wh-hack-hub, .wh-gmc-app) .window-content select,
 html .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-trade, .wh-item-picker-dialog, .wh-library-browser-dialog, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg, .wh-sx-win, .wh-scene-nexus, .wh-rel-graph, .wh-settings-hub, .wh-changelog-app, .wda-window, .wh-nl-guide, .wh-theme-menu, .wh-hack-app, .wh-hack-hub, .wh-gmc-app) .window-content select {
   height: auto !important;
   min-height: 28px !important;
@@ -439,10 +440,12 @@ html .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .w
   border-radius: 2px !important;
   border-image: none !important;
   background-color: var(--cs-bg-0) !important;
-  background-image: var(--cs-chevron-url, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23e8ca82' d='M1.2 1.2L6 6.2l4.8-5z'/%3E%3C/svg%3E")) !important;
-  background-repeat: no-repeat !important;
-  background-position: right 7px center !important;
-  background-size: 9px 6px !important;
+  background-image:
+    var(--cs-chevron-url, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23e8ca82' d='M1.2 1.2L6 6.2l4.8-5z'/%3E%3C/svg%3E")),
+    linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-1) 92%, var(--cs-bg-0)), var(--cs-bg-0)) !important;
+  background-repeat: no-repeat, no-repeat !important;
+  background-position: right 8px center, center !important;
+  background-size: 9px 6px, 100% 100% !important;
   -webkit-appearance: none !important;
           appearance: none !important;
   box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.85) !important;

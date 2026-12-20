@@ -30,7 +30,7 @@ export class PossessionMixin {
       await roll.toMessage(applyChatMode({
         speaker: ChatMessage.getSpeaker({ actor: this.actor }),
         flavor: body
-      }, rollMode), { rollMode });
+      }, rollMode));
     } else {
       await ChatMessage.create(applyChatMode({
         speaker: ChatMessage.getSpeaker({ actor: this.actor }),

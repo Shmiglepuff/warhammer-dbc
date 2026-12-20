@@ -62,15 +62,15 @@
 .hx-ring-tick { stroke: var(--hx-win); stroke-width: 4; }
 .hx-ring-tick.quarter { stroke: var(--hx-red); stroke-width: 2.5; }
 .hx-ring-tick.half { stroke: var(--hx-amber); stroke-width: 2.5; }
-.hx-ring-core { position: absolute; inset: 30px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+.hx-ring-core { position: absolute; inset: 30px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0 12px; text-align: center;
   background: radial-gradient(circle, rgba(var(--cr-11291d), 0.9), transparent 72%); }
-.wh-cog.wh-cog.wh-holo .wh-horde.hx .hx-mag { width: 120px; height: 56px; border: 0; background: transparent; padding: 0;
-  font-family: var(--wf-data, "WH Tektur", sans-serif); font-size: 50px; font-weight: 600; line-height: 1; color: var(--hx-text);
+.wh-cog.wh-cog.wh-holo .wh-horde.hx .hx-mag { width: 112px; height: 46px; border: 0; background: transparent; padding: 0;
+  font-family: var(--wf-data, "WH Tektur", sans-serif); font-size: 44px; font-weight: 600; line-height: 1; color: var(--hx-text);
   text-shadow: 0 0 10px rgba(var(--cr-9dffc9), 0.4); }
 .wh-cog.wh-cog.wh-holo .wh-horde.hx .hx-mag:hover { background: rgba(var(--cr-1e5c40), 0.25); }
-.hx-mag-of { display: flex; align-items: center; gap: 4px; font-family: var(--wf-data, "WH Tektur", sans-serif); font-size: calc(13px + var(--wfz2, 0px)); color: var(--hx-dim); }
-.wh-cog.wh-cog.wh-holo .wh-horde.hx .hx-mag-of input { width: 46px; height: 20px; font-size: calc(13px + var(--wfz2, 0px)); padding: 0; background: transparent; border-color: var(--hx-soft); color: var(--hx-dim); }
-.hx-mag-pct { font-family: var(--wf-label, "WH PT Sans Narrow", "Arial Narrow", sans-serif); font-size: calc(11.5px + var(--wfz, 0px)); letter-spacing: .1em; color: var(--hx-acc); }
+.hx-mag-of { display: flex; align-items: center; justify-content: center; gap: 4px; font-family: var(--wf-data, "WH Tektur", sans-serif); font-size: calc(12.5px + var(--wfz2, 0px)); color: var(--hx-dim); }
+.wh-cog.wh-cog.wh-holo .wh-horde.hx .hx-mag-of input { width: 44px; height: 20px; font-size: calc(12.5px + var(--wfz2, 0px)); padding: 0; background: transparent; border-color: var(--hx-soft); color: var(--hx-dim); }
+.hx-mag-pct { max-width: 122px; text-align: center; font-family: var(--wf-label, "WH PT Sans Narrow", "Arial Narrow", sans-serif); font-size: calc(10px + var(--wfz, 0px)); letter-spacing: .03em; line-height: 1.15; color: var(--hx-acc); }
 .hx-state-weakened .hx-mag-pct { color: var(--hx-amber); }
 .hx-state-broken .hx-mag-pct { color: var(--hx-red); }
 

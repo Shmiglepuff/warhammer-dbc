@@ -1090,6 +1090,9 @@ export class GmScreen extends BaseApp {
   static async #onRollWorldTable(_ev, target) {
     const tbl = await globalThis.fromUuid?.(target.dataset.uuid);
     if (!tbl?.draw) return;
-    await tbl.draw({ rollMode: this.tableWhisper ? "gmroll" : "publicroll" });
+    const isV14 = typeof globalThis.ChatMessage?.applyMode === "function";
+    await tbl.draw(isV14
+      ? { messageMode: this.tableWhisper ? "gm" : "public" }
+      : { rollMode: this.tableWhisper ? "gmroll" : "publicroll" });
   }
 }

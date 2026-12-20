@@ -1846,14 +1846,18 @@ html .application.wh-cog.horde .hx-head {
 html .application.wh-cog.horde .hx-head::after {
   content: "";
   position: absolute;
-  right: 165px;
+  right: 192px;
   top: 50%;
   transform: translateY(-50%);
-  width: 50px;
-  height: 50px;
+  width: 44px;
+  height: 44px;
   background: url("../../assets/rogue-trader/icons/rt-horde-swarm.webp") center / contain no-repeat;
-  opacity: 0.42;
+  opacity: 0.26;
   pointer-events: none;
+}
+html .application.wh-cog.star-system .shx-ph > span:not(.shx-addpost) {
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
 }
 html .application.wh-cog.horde .hx-ring {
   padding: 0 !important;

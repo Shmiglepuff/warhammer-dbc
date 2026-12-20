@@ -9,14 +9,9 @@
 //  • Быстрая кнопка «выдать мини-игру» рядом с каждым игроком в списке Foundry
 // ═════════════════════════════════════════════════════════════════════════════
 
-import {
-  HACK_DIFFICULTY_TIERS,
-  HACK_GAME_TYPES,
-  hackLevelToTier,
-  resolveHackLevel
-} from "../../constants/hacking-minigames.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { ensureStyle } from "../../helpers/lazy-css.mjs";
+const _loadHackingDefs = () => import("../../constants/hacking-minigames.mjs");
 import {
   registerGmRequestHandler,
   sendGmRequest,
@@ -223,6 +218,7 @@ export async function requestCogitatorHack({
   actor = null
 } = {}) {
   const op = resolveLocalActor(actor);
+  const { resolveHackLevel } = await _loadHackingDefs();
   const level = resolveHackLevel(security, infoWard);
   const sent = await sendGmRequest("whHackRequest", {
     kind: "cogitator",
@@ -585,12 +581,22 @@ function bindDoorControlsOnCanvas() {
   }
 }
 
-function injectWallConfigFields(app, html) {
+async function injectWallConfigFields(app, html) {
   if (!game.user?.isGM) return;
   const wallDoc = app?.document || app?.object;
   if (!wallDoc) return;
   const root = html instanceof HTMLElement ? html : (html?.[0] ?? html);
-  if (!root || root.querySelector?.("[data-wh-wall-hack]")) return;
+  if (!root || root.dataset?.whWallHackLoading || root.querySelector?.("[data-wh-wall-hack]")) return;
+  if (root.dataset) root.dataset.whWallHackLoading = "1";
+  let HACK_DIFFICULTY_TIERS;
+  let HACK_GAME_TYPES;
+  let hackLevelToTier;
+  try {
+    ({ HACK_DIFFICULTY_TIERS, HACK_GAME_TYPES, hackLevelToTier } = await _loadHackingDefs());
+  } finally {
+    if (root.dataset) delete root.dataset.whWallHackLoading;
+  }
+  if (!root.isConnected || root.querySelector?.("[data-wh-wall-hack]")) return;
 
   const form = root.tagName === "FORM" ? root : (root.querySelector("form") || root);
   if (!form) return;
