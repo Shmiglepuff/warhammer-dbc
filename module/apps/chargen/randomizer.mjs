@@ -22,13 +22,14 @@ import { HARLEQUIN_MASQUES, HARLEQUIN_ROLE_MASKS } from "../../constants/harlequ
 import {
   CH, STEPS, walksPaths, POINT_BUY_MIN, parseFateRollTable, evaluateFateRoll, requiredPathKeys
 } from "./constants.mjs";
-import { EMPTY_HOMEWORLD_STATE, autoFillChoiceSpecs } from "./choice-helpers.mjs";
+import { EMPTY_HOMEWORLD_STATE, FLAT_SKILL_EN, autoFillChoiceSpecs } from "./choice-helpers.mjs";
 
 export class CharGenRandomizerMixin {
   /** Случайный персонаж: раса, мировоззрение, архетип, раскладка и комплект — всё можно поправить. */
   async _randomize() {
     const S = this.S, rnd = (list) => list[Math.floor((CONFIG.Dice.randomUniform?.() ?? Math.random()) * list.length)];
     const group = RACE_GROUPS.find(g => g.races.includes(S.raceKey)) || RACE_GROUPS[0];
+    S.group = group.label;
     S.raceKey = rnd(group.races.filter(k => RACES[k])); S.subKey = ""; S.ynnariPast = ""; S.harlequinPast = "";
     const minRaceXp = Number(RACES[S.raceKey]?.minStartXp) || 0;
     if (minRaceXp > 0 && (Number(S.xpStart) || 0) < minRaceXp) S.xpStart = minRaceXp;
@@ -51,6 +52,8 @@ export class CharGenRandomizerMixin {
     S.fateRollValue = null; S.fateRollDie = 0;
     S.halfEldarUnnaturalMode = "two2"; S.halfEldarUnnaturalStats = ["", ""]; S.halfEldarPsyker = "none";
     S.freeTalentPicks = { t1: [], t2: [], t3: [] }; S.racialBonusSkills = ["", ""]; S.skillUpgrades = {};
+    S.gearUpgrades = []; S.gearUpgradePool = ""; S.scopedGp = {}; S.scopedGpPool = "";
+    S.wrackTraitUpgrade = ""; S.tarot = null; S.archSearch = "";
 
     if (S.raceKey === "sslyth") {
       S.align = "renegade";
@@ -100,8 +103,9 @@ export class CharGenRandomizerMixin {
     }
     if (S.raceKey === "astartes") { S.legion = rnd(LEGIONS).id; S.chapter = ""; S.cultLegion = ""; S.cultChapter = ""; }
     if (!this._noAlign()) {
-      const aligns = ["loyalist", "renegade", "heretic"].sort(() => (CONFIG.Dice.randomUniform?.() ?? Math.random()) - 0.5);
-      S.align = aligns.find(a => { S.align = a; return this._archList().length; }) || "loyalist";
+      const alignPool = S.raceKey === "naga" ? ["renegade", "heretic"] : ["loyalist", "renegade", "heretic"];
+      const aligns = [...alignPool].sort(() => (CONFIG.Dice.randomUniform?.() ?? Math.random()) - 0.5);
+      S.align = aligns.find(a => { S.align = a; return this._archList().length; }) || alignPool[0];
     }
     if (this._needsVirtue()) S.virtue = rnd(LOYAL_VIRTUES).key;
     const archs = this._archList(); S.archKey = archs.length ? rnd(archs)[0] : ""; S.archGroup = "";
@@ -136,28 +140,6 @@ export class CharGenRandomizerMixin {
     autoFillChoiceSpecs(bundle.archChoiceSpecs, S.archCharPicks, rnd);
     autoFillChoiceSpecs(bundle.subChoiceSpecs, S.subCharPicks, rnd);
 
-    if (this._faithEligible()) {
-      if (this._hasFaithTradition?.() !== false) {
-        const trads = IMPERIAL_FAITH_TRADITIONS.filter(t => !t.patron);
-        const pickedTrad = rnd(trads.length ? trads : IMPERIAL_FAITH_TRADITIONS);
-        if (pickedTrad) {
-          S.faith = pickedTrad.key;
-          if (pickedTrad.patron) S.patronSaint = "Святой Друз";
-        }
-        const prayerOpts = await this._faithPrayerOptions?.() || [];
-        const needP = this._prayerCount?.() || 0;
-        const pPool = [...prayerOpts];
-        for (let k = 0; k < needP && pPool.length; k++) {
-          const idx = Math.floor((CONFIG.Dice.randomUniform?.() ?? Math.random()) * pPool.length);
-          S.prayers.push(pPool.splice(idx, 1)[0].id);
-        }
-      }
-      if (this._startingMiracle?.()) {
-        const mirOpts = await this._faithMiracleOptions?.() || [];
-        if (mirOpts.length) S.miracle = rnd(mirOpts).id;
-      }
-    }
-
     S.aspirAutoApply = true;
     if (this._aspirationsAllowed()) {
       S.aspirations = aspirationTablesFor(S.align).map(t => {
@@ -187,7 +169,7 @@ export class CharGenRandomizerMixin {
         customSpec: d?.fx?.customTalent ? "Еретики" : ""
       };
     } else {
-      S.divination = { id: "", roll: 0, up: "", down: "", talent: "", autoApply: true };
+      S.divination = { id: "", roll: 0, up: "", down: "", talent: "", customSpec: "", autoApply: true };
     }
 
     if (isHomeworldsEnabled() && !isAeldariBranch(S.raceKey)) {
@@ -220,11 +202,11 @@ export class CharGenRandomizerMixin {
       });
       const fallbackSpecsFor = (base) => {
         const b = String(base || "").toLowerCase();
-        if (/exotic\s+weapon/i.test(b)) return ["Needle", "Web", "Graviton", "Volkite"];
-        if (/hatred|enemy/i.test(b)) return ["Еретики", "Ксеносы", "Псайкеры", "Мутанты"];
-        if (/peer|good\s+reputation/i.test(b)) return ["Имперский Флот", "Адептус Механикус", "Администратум", "Инквизиция"];
-        if (/resistance/i.test(b)) return ["Cold", "Heat", "Poisons", "Fear"];
-        return ["Имперский Флот", "Адептус Механикус", "Еретики"];
+        if (/exotic\s+weapon|экзотич/i.test(b)) return ["Игольное", "Паутинное", "Гравитонное", "Волкитное"];
+        if (/hatred|enemy|ненавист|враг/i.test(b)) return ["Еретики", "Ксеносы", "Псайкеры", "Мутанты"];
+        if (/peer|good\s+reputation|связи|хорошая\s+репутация/i.test(b)) return ["Имперский Флот", "Адептус Механикум", "Администратум", "Инквизиция"];
+        if (/resistance|сопротивляемост/i.test(b)) return ["Холод", "Жар", "Яды", "Страх"];
+        return ["Имперский Флот", "Адептус Механикум", "Еретики"];
       };
       S.talentOrSpecs = {};
       plan.talentPlan.choices.forEach((c, i) => {
@@ -239,6 +221,32 @@ export class CharGenRandomizerMixin {
           }
         }
       });
+    }
+    if (this._isAzurianeSkills?.()) {
+      const pool = Object.values(FLAT_SKILL_EN);
+      const shuffled = [...pool].sort(() => (CONFIG.Dice.randomUniform?.() ?? Math.random()) - 0.5);
+      S.racialBonusSkills = [shuffled[0] || "Awareness", shuffled[1] || "Acrobatics"];
+    }
+    if (this._faithEligible()) {
+      if (this._hasFaithTradition?.() !== false) {
+        const trads = IMPERIAL_FAITH_TRADITIONS.filter(t => !t.patron);
+        const pickedTrad = rnd(trads.length ? trads : IMPERIAL_FAITH_TRADITIONS);
+        if (pickedTrad) {
+          S.faith = pickedTrad.key;
+          if (pickedTrad.patron) S.patronSaint = "Святой Друз";
+        }
+        const prayerOpts = await this._faithPrayerOptions?.() || [];
+        const needP = this._prayerCount?.() || 0;
+        const pPool = [...prayerOpts];
+        for (let k = 0; k < needP && pPool.length; k++) {
+          const idx = Math.floor((CONFIG.Dice.randomUniform?.() ?? Math.random()) * pPool.length);
+          S.prayers.push(pPool.splice(idx, 1)[0].id);
+        }
+      }
+      if (this._startingMiracle?.()) {
+        const mirOpts = await this._faithMiracleOptions?.() || [];
+        if (mirOpts.length) S.miracle = rnd(mirOpts).id;
+      }
     }
     this._autoAptitudes();
     if (S.subKey === "eldanar") {

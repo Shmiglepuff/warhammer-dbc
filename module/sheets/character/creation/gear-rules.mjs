@@ -210,15 +210,22 @@ export function creationGearRequest(index, label, kind) {
   const noLegion = /не\s+legion|не\s+легион/i.test(r);
   const aspectArmorOnly = /аспектн[а-яё]+\s+брон|aspect\s+armou?r/i.test(r);
   const noExarch = aspectArmorOnly || /кроме\s+(?:оружия\s+)?экзарх|без\s+свойства\s+aspect/i.test(r);
-  const primitiveOnly = /стандартн[а-яё]*\s+примитивн[а-яё]*/i.test(r);
+  const primitiveOnly = /стандартн[а-яё]*\s+примитивн[а-яё]*|примитивн[а-яё]*\s+оружи/i.test(r);
   const effectiveRarity = (rarity == null && primitiveOnly) ? 1 : rarity;
   const runeOnly = /(?:^|[^а-яё])рун[аы](?=$|[^а-яё])|runes?/i.test(r);
   const weaponFamily = /shuriken|сюрикен/i.test(r) ? "shuriken"
     : /eldar\s+las|лазерн/i.test(r) ? "las"
     : /monofilament|моносетев|мононит/i.test(r) ? "monofilament"
+    : /nemesis\s+force\s+weapon|немезис/i.test(r) ? "nemesis"
+    : /force\s+weapon|психосилов/i.test(r) ? "force"
+    : /shock\s+weapon|шоков[а-яё]*\s+оружи/i.test(r) ? "shock"
     : /chain\s+weapon|цепн/i.test(r) ? "chain"
     : /power\s+weapon|силов/i.test(r) ? "power"
     : /wraithbone|психокост/i.test(r) ? "wraithbone"
+    : /оружи[а-яё]+\s+типа\s+меч/i.test(r) ? "sword"
+    : /оружи[а-яё]+\s+типа\s+копь[ёе]/i.test(r) ? "spear"
+    : /(?:^|\s)(?:L\.\s+)?гранат[а-яё]*(?=$|\s|\()/i.test(r) ? "grenade"
+    : /(?:^|\s)(?:L\.\s+)?бомб[а-яё]*(?=$|\s|\()/i.test(r) ? "bomb"
     : "";
   return {
     index, label: r, kind, qty, rarity: effectiveRarity, quality, qualities, tierQualities,
@@ -295,6 +302,7 @@ export function hasAncientWarriorTalent(context = {}) {
 export function effectiveGearRarity(doc, context = {}, folderPath = creationGearFolderPath(doc)) {
   const sys = doc?.system || {};
   const base = creationGearRarity(doc);
+  const rawBookFolder = String(Array.isArray(folderPath) ? (folderPath[0] || "") : "").trim().toLowerCase();
   const path = stripBookFolderPrefix(folderPath).map(s => String(s).toLowerCase());
   const root = path[0] || "";
   const pathJoined = path.join(" / ");
@@ -303,7 +311,8 @@ export function effectiveGearRarity(doc, context = {}, folderPath = creationGear
 
   const contextText = [context.raceKey, context.ynnariPast, context.harlequinPast,
     context.arch?.race, context.arch?.name, context.arch?.group,
-    context.race?.label, context.race?.name, context.past?.label, context.sub?.label].filter(Boolean).join(" ").toLowerCase();
+    context.race?.label, context.race?.name, context.past?.label, context.sub?.label,
+    context.legion, context.cultLegion, context.chapter].filter(Boolean).join(" ").toLowerCase();
   const has = re => re.test(contextText);
   const raceKey = String(context.raceKey || "").toLowerCase();
   const pastKey = String(context.ynnariPast || context.harlequinPast || "").toLowerCase();
@@ -337,7 +346,16 @@ export function effectiveGearRarity(doc, context = {}, folderPath = creationGear
   const heretic = align === "heretic" || has(/хаос|еретик|варп-кузнец|темн[а-я]*\s+механик/);
   const renegade = align === "renegade" || has(/ренегат|еретех/);
   const chaos = heretic || renegade || has(/chaos/);
-  const imperial = (!anyEldar || isHalfEldar) && !heretic;
+  // Общечеловеческий базовый арсенал корбука (root === "имперское") доступен всем не-Аэльдари (вкл. Еретиков),
+  // а чисто лоялистские ордены (Сороритас, Кустодес, Сёстры Безмолвия, Серые Рыцари) отсекаются отдельными замками ниже.
+  const humanCore = !anyEldar || isHalfEldar;
+  const imperial = humanCore && !heretic;
+  const nightLords = context.legion === "VIII" || context.cultLegion === "VIII"
+    || /^nl\d+/i.test(String(context.archKey || ""))
+    || has(/повелител[а-яё]*\s+ночи|нострам|night\s*lord|ночной\s+охотник|свежевател|некрокузнец|пророк\s+ужас/);
+  const greyKnight = !heretic && (context.legion === "GK" || context.cultLegion === "GK"
+    || String(context.archKey || "") === "loyal24"
+    || has(/серые рыцари|серый рыцарь|брат-рыцарь|grey knight/));
   const mechanicus = !!context.arch?.isTechpriest || !!context.arch?.grantsImplants
     || has(/механик|mechanic|техножрец|еретех|технодесант|варп-кузнец|магос/);
   const skitarii = !!context.arch?.grantsWarPlate || has(/скитар|skitarii/);
@@ -345,25 +363,32 @@ export function effectiveGearRarity(doc, context = {}, folderPath = creationGear
   const psyker = !!context.arch?.isPsyker
     || has(/псайкер|колдун|чародей|библиар|провид|астропат|варлок|warlock|пустотн[а-я]*\s+мечтател|void\s*dreamer|духовид|spiritseer|певец\s+кост|певец\s+камн|bonesinger|worldsinger|риоссаибх|эсдаинн|идаинн|таинн|веаваратх|теневид|shadowseer/);
 
+  const isAmmo = doc?.type === "ammo";
+  const ammoHay = isAmmo ? `${pathJoined} ${itemName} ${sys.weaponType || ""} ${sys.description || ""}` : "";
   const itemDrukhari = Boolean(sys.drukhari)
     || (doc?.type === "drug" && sys.book === "aeldari-branches")
+    || (isAmmo && (sys.book === "aeldari-branches" || /осколочн|splinter|друкхар|коммор/i.test(ammoHay)))
     || root === "друкхари" || /друкхари/.test(pathJoined) || cat === "bioimplant";
   const itemHarlequin = root === "арлекины" || /арлекин/.test(pathJoined);
   const itemExodite = root === "экзодиты" || /экзодит/.test(pathJoined);
   const itemAeldari = !itemDrukhari && !itemHarlequin && (
     root === "азуриане" || itemExodite || /азуриан|экзодит|эльдар/.test(pathJoined)
+    || (isAmmo && (sys.book === "aeldari" || sys.book === "aeldari-tech" || /сюрикен|shuriken|мононит|призм|психокост|эльдар/i.test(ammoHay)))
     || (doc?.type === "forcefield" && (sys.book === "aeldari" || /эльдар|азуриан|экзодит|экзарх|варлок|певц[а-яё]*\s+кост/i.test(String(sys.description || ""))))
   );
   const itemAnyEldar = itemDrukhari || itemHarlequin || itemAeldari;
+  const itemNightLords = rawBookFolder === "liber noctis" || sys.book === "noctis"
+    || /повелител[а-яё]*\s+ночи|нострам/i.test(pathJoined);
+  const itemGreyKnights = path.includes("арсенал серых рыцарей") || /эгида|немезис/.test(itemName);
   const itemNecron = /гробнич|некрокузнец|некрон/.test(pathJoined) || cat === "necrodermal";
   const itemCustodes = !!sys.auramite || /адептус кустодес|кустодес|аурамит/.test(`${pathJoined} ${itemName}`);
   const itemLegionP = isLegionPrimarisWeapon(doc);
   const itemAstartes = itemLegionP || root === "астартес" || /астартес|\(легион\)|\bl\.\s|легиона(?![а-яё])/.test(`${pathJoined} ${itemName}`);
   const itemSkitarii = cat === "skitarii" || /скитари/.test(`${pathJoined} ${itemName}`);
   const itemMechanicus = ["mechanicus", "mechenergy", "mechfocus", "mechother", "mechadendrite"].includes(cat)
-    || /адептус механикус|кибернетика механикум|мехадендрит/.test(pathJoined);
+    || /адептус механикус|кибернетика механикум|мехадендрит|(?:^|[^а-яё])механикум(?=$|[^а-яё])/.test(pathJoined);
   const itemPsybernetic = cat === "psybernetic" || /псибернетик/.test(pathJoined);
-  const itemChaos = root === "хаос" || /демоническ/.test(pathJoined)
+  const itemChaos = root === "хаос" || root === "чародейский" || path.includes("чародейский") || /демоническ/.test(pathJoined)
     || (doc?.type === "forcefield" && /книга\s+хаос|демон[а-яё]*\s+тзинч|кхорн|нургл|слаанеш/i.test(String(sys.description || "")));
 
   const origin = context.aeldariOrigin || {};
@@ -418,8 +443,8 @@ export function effectiveGearRarity(doc, context = {}, folderPath = creationGear
 
   return {
     base, rarity: Math.max(-2, base + shift), shift, foreign: shift > 0, reason,
-    actor: { custodes, astartes, primaris, drukhari, harlequin, aeldari, anyEldar, chaos, heretic, renegade, imperial, mechanicus, skitarii, necrosmith, psyker, has },
-    item: { path, root, pathJoined, itemName, cat, itemDrukhari, itemHarlequin, itemExodite, itemAeldari, itemAnyEldar, itemNecron, itemCustodes, itemAstartes, itemLegionP, itemSkitarii, itemMechanicus, itemPsybernetic, itemChaos }
+    actor: { custodes, astartes, primaris, drukhari, harlequin, aeldari, anyEldar, chaos, heretic, renegade, humanCore, imperial, nightLords, greyKnight, mechanicus, skitarii, necrosmith, psyker, has },
+    item: { path, root, pathJoined, itemName, cat, itemDrukhari, itemHarlequin, itemExodite, itemAeldari, itemAnyEldar, itemNightLords, itemGreyKnights, itemNecron, itemCustodes, itemAstartes, itemLegionP, itemSkitarii, itemMechanicus, itemPsybernetic, itemChaos }
   };
 }
 
@@ -433,10 +458,15 @@ export function creationGearDocAllowed(doc, req, context = {}, folderPath = crea
   if (req.rarity != null && eff.rarity > req.rarity) return false;
   if (req.kind === "melee" && sys.weaponClass !== "melee") return false;
   if (req.kind === "ranged" && sys.weaponClass === "melee") return false;
-  if (req.primitiveOnly && sys.weaponType !== "primitive") return false;
+  const { custodes, astartes, drukhari, harlequin, aeldari, anyEldar, chaos, heretic, humanCore, nightLords, greyKnight, mechanicus, skitarii, necrosmith, psyker, has } = eff.actor;
+  const { path, root, pathJoined, itemName, cat, itemDrukhari, itemHarlequin, itemAeldari, itemAnyEldar, itemNightLords, itemGreyKnights, itemNecron, itemCustodes, itemAstartes, itemLegionP, itemSkitarii, itemMechanicus, itemPsybernetic, itemChaos } = eff.item;
 
-  const { custodes, astartes, drukhari, harlequin, aeldari, anyEldar, chaos, imperial, mechanicus, skitarii, necrosmith, psyker, has } = eff.actor;
-  const { path, root, pathJoined, itemName, cat, itemDrukhari, itemHarlequin, itemAeldari, itemNecron, itemCustodes, itemAstartes, itemLegionP, itemSkitarii, itemMechanicus, itemPsybernetic, itemChaos } = eff.item;
+  if (req.primitiveOnly) {
+    const isPrim = sys.weaponType === "primitive" || sys.weaponType === "lowtech"
+      || path.some(p => /примитивн/i.test(p))
+      || (Array.isArray(sys.weaponProps) && sys.weaponProps.some(p => /primitive/i.test(String(p?.key || p || ""))));
+    if (!isPrim) return false;
+  }
 
   // Спецфильтры целевых пулов и конкретных запросов
   if (req?.scopedFilter === "drukhariStims") {
@@ -447,10 +477,10 @@ export function creationGearDocAllowed(doc, req, context = {}, folderPath = crea
     const okCombat = itemDrukhari || (drukhari && isDrukhariAllowedEldarItem(doc, eff.item));
     if (!okCombat) return false;
   }
-  if (req?.scopedFilter === "imperial") {
-    if (itemCustodes || itemAstartes || itemNecron || itemChaos || itemDrukhari || itemHarlequin || itemAeldari) return false;
+  const isImperialScoped = req?.scopedFilter === "imperial";
+  if (isImperialScoped) {
+    if (itemCustodes || itemAstartes || itemNecron || itemChaos || itemNightLords || itemGreyKnights || itemMechanicus || itemSkitarii || itemAnyEldar) return false;
     if (root === "адептус механикус" || path.includes("адептус механикус") || path.includes("официо ассасинорум") || path.includes("адепта сороритас") || path.includes("сёстры безмолвия")) return false;
-    return true;
   }
   if (req?.noExarch && /экзарх|exarch/i.test(itemName)) return false;
   if (req?.noLegion && (itemAstartes || itemLegionP || itemCustodes)) return false;
@@ -463,9 +493,16 @@ export function creationGearDocAllowed(doc, req, context = {}, folderPath = crea
     if (req.weaponFamily === "shuriken" && !/сюрикен|shuriken/i.test(fam)) return false;
     if (req.weaponFamily === "las" && !/лазер|las|лазган|лазбластер/i.test(fam)) return false;
     if (req.weaponFamily === "monofilament" && !/мононит|моносетев|monofilament/i.test(fam)) return false;
-    if (req.weaponFamily === "chain" && !/цепн|chain/i.test(fam)) return false;
+    if (req.weaponFamily === "chain" && !/цепн|chain|пиломеч|пилотопор|пилоглеф|эвисцератор/i.test(fam)) return false;
     if (req.weaponFamily === "power" && !/силов|power/i.test(fam)) return false;
     if (req.weaponFamily === "wraithbone" && !/психокост|wraithbone/i.test(fam)) return false;
+    if (req.weaponFamily === "force" && !/психосилов|force\b/i.test(fam)) return false;
+    if (req.weaponFamily === "nemesis" && !/немезис|nemesis/i.test(fam)) return false;
+    if (req.weaponFamily === "shock" && !/шоков|shock\b|тазер|электро/i.test(fam)) return false;
+    if (req.weaponFamily === "sword" && !/меч|sword|клинок|сабл|рапир|катана|фальчион/i.test(fam)) return false;
+    if (req.weaponFamily === "spear" && !/копь[ёе]|spear|алебард|глеф|пик[аи]|нагинат|трезуб/i.test(fam)) return false;
+    if (req.weaponFamily === "grenade" && sys.weaponClass !== "thrown" && !/гранат|grenade|фраг|крак|дымов|оглуш/i.test(fam)) return false;
+    if (req.weaponFamily === "bomb" && sys.weaponClass !== "thrown" && !/бомб|bomb|мин[аы]|заряд|подрыв/i.test(fam)) return false;
   }
 
   // Строгие фракционные и орденские замки — чужие арсеналы не попадают в общий магазин.
@@ -473,6 +510,8 @@ export function creationGearDocAllowed(doc, req, context = {}, folderPath = crea
   const reqAllowHarlequin = Boolean(req?.allowHarlequin) || (anyEldar && /арлекин|harlequin/i.test(String(req?.label || "")));
   const allowDrukhariEldar = drukhari && isDrukhariAllowedEldarItem(doc, eff.item) && (doc?.type === "weaponMod" || doc?.type === "armorMod" || Boolean(req?.allowEldarModsForDrukhari));
   if (itemCustodes && !custodes) return false;
+  if (itemGreyKnights && !greyKnight) return false;
+  if (itemNightLords && !nightLords) return false;
   if (itemAstartes && !astartes) return false;
   if (itemNecron && !necrosmith) return false;
   if (itemSkitarii && !skitarii) return false;
@@ -482,24 +521,27 @@ export function creationGearDocAllowed(doc, req, context = {}, folderPath = crea
   if (itemAeldari && !aeldari && !allowDrukhariEldar) return false;
   if (itemChaos && !chaos) return false;
 
+  if (doc?.type === "ammo" && anyEldar && !humanCore && !itemAnyEldar && !req?.allowHuman && !isImperialScoped) {
+    return false;
+  }
+
   if (root === "имперское") {
-    if (!imperial && !req?.allowHuman && !(astartes && itemLegionP)) return false;
-    if (path.includes("адептус кустодес") && !custodes) return false;
-    if (path.includes("сёстры безмолвия") && !has(/безмолви|silent sister/)) return false;
+    if (!humanCore && !isImperialScoped && !req?.allowHuman && !(astartes && itemLegionP)) return false;
+    if (path.includes("адептус кустодес") && (!custodes || heretic)) return false;
+    if (path.includes("сёстры безмолвия") && (!has(/безмолви|silent sister/) || heretic)) return false;
     if (path.includes("официо ассасинорум") && !has(/ассасин|assassin|callidus|eversor|vindicare|culexus/)) return false;
-    if (path.includes("адепта сороритас") && !has(/сороритас|сестр|sororitas/)) return false;
+    if (path.includes("адепта сороритас") && (!has(/сороритас|сестр|sororitas/) || heretic)) return false;
     if (path.includes("адептус механикус") && !mechanicus && !skitarii) return false;
   }
   // Особые комплекты иногда лежат в общих папках брони/оружия — проверяем и имя.
-  if (/врантин/.test(itemName) && !has(/безмолви|silent sister/)) return false;
-  if (/саббат/.test(itemName) && !has(/сороритас|сестр|sororitas/)) return false;
+  if (/врантин/.test(itemName) && (!has(/безмолви|silent sister/) || heretic)) return false;
+  if (/саббат/.test(itemName) && (!has(/сороритас|сестр|sororitas/) || heretic)) return false;
   if (/драконья чешуя/.test(itemName) && !mechanicus && !skitarii) return false;
-  if (/эгида|немезис/.test(itemName) && !has(/серые рыцари|серый рыцарь|grey knight/)) return false;
   if (/icon\s+of\s+the\s+just|икона\s+правосуди/i.test(itemName)) {
     const hasFaith = Boolean(context?.hasFaith)
       || (Array.isArray(context?.talents) && context.talents.some(t => /true\s+faith|истинн[а-яё]*\s+вер/i.test(String(typeof t === "string" ? t : t?.name || ""))))
       || (Array.isArray(context?.actorItems) && context.actorItems.some(i => /true\s+faith|истинн[а-яё]*\s+вер/i.test(String(i?.name || ""))));
-    if (!hasFaith && !has(/серые рыцари|серый рыцарь|grey knight/)) return false;
+    if (!hasFaith && !greyKnight) return false;
   }
 
   // Подкатегории имплантов: базовые органы Механикум выдаются трейтом автоматически,

@@ -9,14 +9,24 @@ const TRAIT_NAMES = ["Unnatural Characteristic / Сверхъестествен�
 
 let _talFolderMap = null;
 let _talRuMap = null;
+let _loyalTalRuMap = null;
 let _trtRuMap = null;
 
-function buildRuMap(names) {
+// Компактный список имён лоялистских талантов (LOYALIST_TALENTS_LIBRARY) + особых стартовых элитных талантов,
+// чтобы ruTalentEntry() переводил их без eager-импорта loyalists.mjs / elite-archetypes.mjs.
+const EXTRA_TALENT_NAMES = [
+  "Fervent Faith / Пламенная Вера","Unshakeable Faith / Непоколебимая Вера","Canticle of Hate / Песнь Ненависти","Wrath of the Faithful / Гнев Верных","Sacred Flame / Священное Пламя","Hymn of Battle / Боевой Гимн","Martyr’s Gift / Дар Мученика","Divine Ministration / Божественное Попечение","Inquisitor’s Gaze / Взгляд Инквизитора","Xenologist / Ксенолог","Witch Hunter / Охотник на Ведьм","Interrogation Mastery / Мастер Допроса","Exorcist / Экзорцист","Daemon Lore / Познание Демона","Cleansing Fire / Очищающий Огонь","Unquestioned Authority / Непререкаемая Власть","Commissarial Presence / Комиссарское Присутствие","Stern Discipline / Суровая Дисциплина","Fight to the Last / Сражаться до Последнего","Inspiring Oration / Вдохновляющая Речь","Hero of the Imperium / Герой Империума","Trench Bomber / Окопный Бомбардир","Take Cover! / В Укрытие!","Vox Discipline / Вокс-Дисциплина","Lasgun Volley / Лазерный Залп","First Rank, Fire! / Первая Шеренга, Огонь!","Veteran’s Instincts / Чутьё Ветерана","Born Soldier / Прирождённый Солдат","Bolter Doctrine / Болтерная Доктрина","Purge the Witch / Очистить Ведьму","Holy Trinity / Святая Троица","Act of Faith / Акт Веры","Unbroken Sisterhood / Несломленное Сестринство","And They Shall Know No Fear / И Не Ведают Они Страха","Combat Squads / Боевые Отделения","Codex Discipline / Дисциплина Кодекса","Shock Assault / Штурмовой Удар","Angels of Death / Ангелы Смерти","Honour the Chapter / Честь Ордена","Oath of Moment / Клятва Момента","Veteran of Two Eras / Ветеран Двух Эпох","Second Birth / Второе Рождение","Magnificat Surge / Разгон Магнификата","Sanctioned Discipline / Санкционированная Дисциплина","Deny the Witch / Отвергнуть Ведьму","Psychic Hood Training / Капюшон Либрариума","Chorister / Хорист","Warp Ward / Варп-Оберег","Emperor’s Radiance / Сияние Императора","Noospheric Communion / Ноосферное Единение","Rite of Calibration / Обряд Калибровки","Binary Cant / Бинарный Кант","Machine Spirit’s Favour / Благоволение Машинного Духа","Overclocked Servos / Форсированные Сервоприводы","Sanctified Unguents / Освящённые Елеи","Master of the Motive Force / Владыка Движущей Силы","Omnissiah’s Vengeance / Месть Омниссии","Stare of the Law / Взгляд Закона","Shield Drill / Строевая Выучка","Shock Expert / Мастер Шока","Precinct Contacts / Связи Участка","Hard Arrest / Жёсткое Задержание","Amputator Drill / Работа Ампутаторами","Letter of the Lex / Знаток Лекса","Unbending Law / Несгибаемый Закон",
+  "Unusual Animals / Необычные Звери"
+];
+
+function buildRuMap(names, normQuotes = false) {
   const map = new Map();
   for (const name of names) {
     const parts = String(name || "").split("/").map(x => x.trim());
     if (parts.length > 1) {
-      map.set(parts[0].toLowerCase().replace(/\s+/g, " ").trim(), parts.at(-1));
+      let key = parts[0].toLowerCase().replace(/\s+/g, " ").trim();
+      if (normQuotes) key = key.replace(/[’‘`]/g, "'");
+      map.set(key, parts.at(-1));
     }
   }
   return map;
@@ -37,6 +47,12 @@ export function getTalentFolderMap() {
 export function getTalentRuMap() {
   if (!_talRuMap) _talRuMap = buildRuMap(TALENT_ROWS.map(r => r[0]));
   return _talRuMap;
+}
+
+/** Map: normalized English Loyalist/Extra talent name -> Russian display name. */
+export function getExtraTalentRuMap() {
+  if (!_loyalTalRuMap) _loyalTalRuMap = buildRuMap(EXTRA_TALENT_NAMES, true);
+  return _loyalTalRuMap;
 }
 
 /** Map: normalized English trait name -> Russian display name. */

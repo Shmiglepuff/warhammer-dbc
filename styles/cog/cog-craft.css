@@ -231,7 +231,7 @@
 .wh-cwx.wh-cog.wh-holo .cwx-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 
 /* Группы и категории */
-.wh-cwx.wh-cog.wh-holo .cwx-groups { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-bottom: 10px; }
+.wh-cwx.wh-cog.wh-holo .cwx-groups { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin-bottom: 10px; }
 .wh-cwx.wh-cog.wh-holo .cwx-groups button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px 7px; cursor: pointer;
   border: 1px solid rgba(var(--cr-b8924a), 0.3); border-radius: 2px; background: rgba(var(--cr-080603), 0.65); color: var(--ph-mid); font: 600 calc(10.5px + var(--wfz, 0px)) var(--fl); letter-spacing: .03em; line-height: 1.15; }
 .wh-cwx.wh-cog.wh-holo .cwx-groups button .craft-ico { width: 22px; height: 22px; }
@@ -292,7 +292,7 @@
 
 /* Условия */
 .wh-cwx.wh-cog.wh-holo .cwx-tools { display: flex; flex-direction: column; gap: 6px; }
-.wh-cwx.wh-cog.wh-holo .cwx-tiers { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.wh-cwx.wh-cog.wh-holo .cwx-tiers { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; }
 .wh-cwx.wh-cog.wh-holo .cwx-tiers i { height: 6px; background: rgba(255, 255, 255, 0.07); transition: background .3s; }
 .wh-cwx.wh-cog.wh-holo .cwx-tiers i.on { background: linear-gradient(90deg, color-mix(in srgb, var(--mc) 50%, transparent), var(--mc)); }
 .wh-cwx.wh-cog.wh-holo .cwx-tiers i.sel { box-shadow: 0 0 8px var(--mc); }
@@ -318,6 +318,11 @@
 .wh-cwx.wh-cog.wh-holo .cwx-tg > i { color: var(--ph-dim); }
 .wh-cwx.wh-cog.wh-holo .cwx-tg.on > i { color: var(--ok); }
 .wh-cwx.wh-cog.wh-holo .cwx-tg.bad.on > i { color: var(--bad); }
+.wh-cwx.wh-cog.wh-holo .cwx-tg.is-off { opacity: 0.52; cursor: not-allowed; }
+.wh-cwx.wh-cog.wh-holo .cwx-machine-step { grid-template-columns: minmax(0, 1fr); margin-top: 8px; }
+.wh-cwx.wh-cog.wh-holo .cwx-talents { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.wh-cwx.wh-cog.wh-holo .cwx-tal-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 2px; font: 600 calc(10.5px + var(--wfz, 0px)) var(--fl); letter-spacing: 0.04em; color: var(--br-hi); border: 1px solid rgba(var(--cr-e6c983), 0.36); background: rgba(var(--cr-b8924a), 0.12); cursor: help; }
+.wh-cwx.wh-cog.wh-holo .cwx-tal-pill i { font-size: 0.85em; color: var(--mc); }
 .wh-cwx.wh-cog.wh-holo .cwx-tg > span:last-child { display: flex; flex-direction: column; font: 600 calc(12px + var(--wfz, 0px)) var(--fl); color: var(--ph-hi); }
 .wh-cwx.wh-cog.wh-holo .cwx-tg small { font: 500 calc(10.5px + var(--wfz, 0px)) var(--fl); color: var(--ph-dim); }
 

@@ -11,6 +11,7 @@ import { WH_STATUSES } from "../../combat/statuses.mjs";
 import { applyDamageToActor } from "../../combat/damage/apply-character.mjs";
 import { executeQuickAttack } from "../../combat/auto-combat/quick-attack.mjs";
 import { execSceneTeleport } from "../nexus/teleport.mjs";
+import { resolveSheetItemIcon } from "../../helpers/hud-icons.mjs";
 import { SYS, esc, safeImg, normName, compareRu, setting, signedMod, plural, randomId } from "./util.mjs";
 import { postSimpleCard } from "./cards.mjs";
 
@@ -653,7 +654,7 @@ export function extractLootFromActor(actor) {
       id: randomId(6),
       name: it.name,
       type: it.type,
-      img: safeImg(it.img),
+      img: safeImg(resolveSheetItemIcon(it) || it.img),
       qty: Math.max(1, Number(it.system?.quantity ?? it.system?.qty) || 1),
       sourceActorUuid: actor.uuid,
       sourceItemId: it.id,

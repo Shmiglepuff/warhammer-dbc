@@ -75,24 +75,24 @@ export class CharGenApp extends ApplicationV2 {
     }
     const visPos = Math.max(0, vis.indexOf(S.step));
     const st = this._stepMeta(S.step);
-    if (["training", "aptitudes", "gear", "dossier"].includes(st.key)) {
+    if (["arch", "training", "aptitudes", "gear", "dossier"].includes(st.key)) {
       await this._prepareTraining();
       await this._preparePsyPowers();
       await this._prepareTechPowers();
     }
-    const rail = vis.map((i, vIdx) => {
-      const s = this._stepMeta(i);
-      const done = vIdx < visPos, cur = i === S.step;
-      const reach = vIdx <= visPos || vis.slice(0, vIdx).every(j => !this._blocker(j));
-      return `<a class="cg-step ${done ? "done" : ""} ${cur ? "cur" : ""} ${reach ? "" : "locked"}" data-go="${i}">
-        <span class="num">${done ? `<i class="fa-solid fa-check"></i>` : ROMAN[vIdx]}</span>
-        <span class="tx"><i class="cg-step-code">STEP ${String(vIdx + 1).padStart(2, "0")}</i><b>${s.title}</b><small>${esc(this._summary(i) || s.sub)}</small></span></a>`;
-    }).join("");
-    if (["faith", "dossier"].includes(STEPS[S.step].key) && this._faithEligible()) {
+    if (["faith", "dossier"].includes(st.key) && this._faithEligible()) {
       await this._faithPrayerOptions();
       if (this._startingMiracle()) await this._faithMiracleOptions();
     }
-    if (["gear", "dossier"].includes(STEPS[S.step].key)) await this._prepareGear();
+    if (["gear", "dossier"].includes(st.key)) await this._prepareGear();
+    const rail = vis.map((i, vIdx) => {
+      const s = this._stepMeta(i);
+      const done = vIdx < visPos && !this._blocker(i), cur = i === S.step;
+      const reach = vIdx <= visPos || vis.slice(0, vIdx).every(j => !this._blocker(j));
+      return `<a class="cg-step ${done ? "done" : ""} ${cur ? "cur" : ""} ${reach ? "" : "locked"}" data-go="${i}">
+        <span class="num">${done ? `<i class="fa-solid fa-check"></i>` : ROMAN[vIdx]}</span>
+        <span class="tx"><i class="cg-step-code">ЭТАП ${String(vIdx + 1).padStart(2, "0")}</i><b>${s.title}</b><small>${esc(this._summary(i) || s.sub)}</small></span></a>`;
+    }).join("");
     const renderers = {
       origin: this._origin, align: this._align, arch: this._archStep, training: this._trainingStep,
       faith: this._faithStep, aspirations: this._aspirationsStep, chars: this._chars,
@@ -101,11 +101,10 @@ export class CharGenApp extends ApplicationV2 {
     const body = (renderers[st.key] || this._origin).call(this);
     const block = this._blocker(S.step);
     const last = visPos === vis.length - 1;
-    const progress = vis.length > 1 ? visPos / (vis.length - 1) : 0;
     return `<div class="cg-root" data-step="${st.key}" style="--rc:${RACE_LOOK[S.raceKey]?.c || "#9dffc9"}">
       <aside class="cg-rail">
         <div class="cg-rail-head"><i class="cg-aquila big"></i><span>РЕЕСТР<br/><small>ADMINISTRATUM · FORMA PERSONAE</small></span></div>
-        <nav class="cg-steps"><i class="cg-steps-line" style="--p:${progress}"></i>${rail}</nav>
+        <nav class="cg-steps">${rail}</nav>
         <div class="cg-rail-foot cg-id"><button type="button" class="cg-raw cg-id-pic" data-act="portrait" data-tooltip="Выбрать портрет"><img src="${esc(S.img || "icons/svg/mystery-man.svg")}" alt=""/><i class="fa-solid fa-camera"></i></button>
           <div><input type="text" class="cg-id-name" data-name value="${esc(S.name)}" placeholder="Имя персонажа" maxlength="80"/><small>${esc([this.race?.label, this.arch?.name].filter(Boolean).join(" · ") || "Новая запись реестра")}</small></div></div>
       </aside>
@@ -171,6 +170,10 @@ export class CharGenApp extends ApplicationV2 {
     this._draftTimer = null;
     clearTimeout(this._gpSearchTimer);
     this._gpSearchTimer = null;
+    clearTimeout(this._upgSearchTimer);
+    this._upgSearchTimer = null;
+    clearTimeout(this._sgpSearchTimer);
+    this._sgpSearchTimer = null;
     if (this._rollRaf && typeof cancelAnimationFrame === "function") {
       cancelAnimationFrame(this._rollRaf);
       this._rollRaf = null;

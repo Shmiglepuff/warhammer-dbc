@@ -27,7 +27,7 @@
       <g class="needle" style="transform:rotate({{p.needleDeg}}deg)"><path d="M60 64L58 60L60 20L62 60Z"/></g>
       <circle class="hub" cx="60" cy="64" r="5"/>
     </svg>
-    <div class="cwx-gauge-v"><small>ПРЕДЕЛ</small><b>{{#if p.shiftLimit}}{{p.shiftLimit}}{{else}}—{{/if}}</b></div>
+    <div class="cwx-gauge-v"><small>ПРЕДЕЛ</small><b>{{#if p.hasShiftLimit}}{{p.shiftLimit}}{{else}}—{{/if}}</b></div>
   </div>
 
   <div class="cwx-chart">
@@ -96,9 +96,17 @@
           </div>
         </div>
       </div>
-      <div class="cwx-formula">Банк = <b>{{p.baseBankVal}}</b> × качество{{#if p.improve}} ÷ 2 (улучшение){{/if}} = <b class="hi">{{p.bank}}</b></div>
+      <div class="cwx-formula">Банк = <b>{{p.baseBankVal}}</b>{{#if p.machineNote}} × (Размер {{p.machineSize}} + 1 = ×{{p.machineMult}}){{/if}} × качество{{#if p.improveActive}} ÷ 2 (улучшение){{/if}} = <b class="hi">{{p.bank}}</b></div>
       {{#if p.notCraftable}}<div class="cwx-warn">По таблице предмет этой категории не создаётся при выбранной Редкости — задайте Банк вручную или измените Редкость.</div>{{/if}}
-      {{#if p.machineNote}}<div class="cwx-hint">Машины: итоговый Банк ×(Размер+1) — учтите вручную. Орудия создаются отдельно.</div>{{/if}}
+      {{#if p.machineNote}}
+      <div class="cwx-steppers cwx-machine-step">
+        <div class="cwx-stepper" data-tooltip="Корбук стр. 468: итоговый Банк машин умножается на (Размер + 1). Орудия создаются отдельно.">
+          <span><i class="fa-solid fa-up-right-and-down-left-from-center" aria-hidden="true"></i>Размер машины</span>
+          <div><button type="button" class="cg-raw" data-step="-1" data-field="machineSize">−</button><input type="number" name="machinesize" value="{{p.machineSize}}" min="0" max="20"/><button type="button" class="cg-raw" data-step="1" data-field="machineSize">+</button></div>
+          <small>множитель Банка ×{{p.machineMult}} (орудия отдельно)</small>
+        </div>
+      </div>
+      {{/if}}
     </section>
     {{else}}
     <section class="cwx-panel">
@@ -108,14 +116,9 @@
         <button type="button" class="cg-raw {{#if k.selected}}active{{/if}}" data-research="{{k.key}}"><span class="hex">{{{k.icon}}}</span><span class="nm">{{k.label}}</span></button>
         {{/each}}
       </div>
-      <div class="cwx-hint">Исследование не использует Trade/Common Lore — навык выбирается справа из Знаний мастера.</div>
+      <div class="cwx-hint">Исследование (стр. 469) использует Знания / Tech-Use / Medicae / Logic / Linguistics и не умножается на Качество предмета.</div>
       <div class="cwx-bankrow">
         <label class="cwx-fld"><span>Банк Успехов</span><span class="cwx-inline"><input type="number" name="basebank" value="{{p.baseBankVal}}" min="1"/></span></label>
-        <div class="cwx-fld grow"><span>Качество результата</span>
-          <div class="cwx-seg">
-            {{#each p.qualitySeg as |q|}}<button type="button" class="cg-raw {{#if q.selected}}active{{/if}} q-{{q.k}}" data-quality="{{q.k}}" data-tooltip="{{q.label}}"><span class="st">{{#each q.stars as |on|}}<i class="fa-solid fa-star {{#if on}}on{{/if}}"></i>{{/each}}</span><b>{{q.short}}</b><small>×{{q.mult}}</small></button>{{/each}}
-          </div>
-        </div>
       </div>
     </section>
     {{/if}}
@@ -130,10 +133,10 @@
       </div>
       {{#if p.toolNote}}<div class="cwx-hint">{{p.toolNote}}</div>{{/if}}
       <div class="cwx-steppers">
-        <div class="cwx-stepper" data-tooltip="Каждый ассистент: +10 к тесту и +1 Успех за смену">
+        <div class="cwx-stepper" data-tooltip="Каждый ассистент: +10 к тесту и +1 Успех за смену (для Arts.Q ассистенты не дают бонус)">
           <span><i class="wh-gi gi-two-shadows" aria-hidden="true"></i>Ассистенты</span>
           <div><button type="button" class="cg-raw" data-step="-1" data-field="assistants">−</button><input type="number" name="assistants" value="{{p.assistants}}" min="0"/><button type="button" class="cg-raw" data-step="1" data-field="assistants">+</button></div>
-          {{#if p.assistants}}<small>+{{p.assistBonus}} к тесту · +{{p.assistants}} усп.</small>{{/if}}
+          {{#if p.artisanBlocksAssist}}<small class="cwx-bad">Arts.Q: ассистенты не дают бонус (стр. 126)</small>{{else}}{{#if p.assistEffective}}<small>+{{p.assistBonus}} к тесту · +{{p.assistEffective}} усп.</small>{{/if}}{{/if}}
         </div>
         <div class="cwx-stepper" data-tooltip="Модификатор ГМа к Пределу">
           <span><i class="wh-gi gi-scales" aria-hidden="true"></i>Мод. ГМа</span>
@@ -141,9 +144,19 @@
         </div>
       </div>
       <div class="cwx-toggles">
-        <label class="cwx-tg {{#if p.improve}}on{{/if}}"><input type="checkbox" role="switch" switch name="improve" {{#if p.improve}}checked{{/if}}/><span class="sw"></span><i class="wh-gi gi-upgrade" aria-hidden="true"></i><span>Улучшение<small>−20 к тесту, Банк ÷2</small></span></label>
-        <label class="cwx-tg bad {{#if p.monotony}}on{{/if}}"><input type="checkbox" role="switch" switch name="monotony" {{#if p.monotony}}checked{{/if}}/><span class="sw"></span><i class="wh-gi gi-hourglass" aria-hidden="true"></i><span>Монотонность<small>−30 к тесту</small></span></label>
+        {{#if p.isCraft}}
+        <label class="cwx-tg {{#if p.improveActive}}on{{/if}} {{#if p.artisanBlocksImprove}}is-off{{/if}}" data-tooltip="{{#if p.artisanBlocksImprove}}Аэльдари стр. 126 / Друкхари стр. 110: предметы нельзя улучшать до Ремесленного качества (Arts.Q){{else}}Улучшение готового предмета на 1 шаг качества: −20 к тесту, Банк ÷2{{/if}}"><input type="checkbox" role="switch" switch name="improve" {{#if p.improve}}checked{{/if}} {{#if p.artisanBlocksImprove}}disabled{{/if}}/><span class="sw"></span><i class="wh-gi gi-upgrade" aria-hidden="true"></i><span>Улучшение<small>{{#if p.artisanBlocksImprove}}запрещено для Arts.Q{{else}}−20 к тесту, Банк ÷2{{/if}}</small></span></label>
+        {{/if}}
+        <label class="cwx-tg bad {{#if p.monotony}}on{{/if}}"><input type="checkbox" role="switch" switch name="monotony" {{#if p.monotony}}checked{{/if}}/><span class="sw"></span><i class="wh-gi gi-hourglass" aria-hidden="true"></i><span>Монотонность<small>{{#if p.workaholicActive}}Трудоголик: 0 (без штрафа){{else}}−30 к тесту{{/if}}</small></span></label>
+        {{#if p.canSlowShift}}
+        <label class="cwx-tg {{#if p.slowShift}}on{{/if}}" data-tooltip="Талант Медленная смена (корбук стр. 101): +4 часа работы дают +30 и Преимущество на тест"><input type="checkbox" role="switch" switch name="slowshift" {{#if p.slowShift}}checked{{/if}}/><span class="sw"></span><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i><span>Медленная смена<small>+4 ч: +30 и Преим.</small></span></label>
+        {{/if}}
       </div>
+      {{#if p.talentBadges.length}}
+      <div class="cwx-talents">
+        {{#each p.talentBadges as |tb|}}<span class="cwx-tal-pill" data-tooltip="{{tb.tip}}"><i class="fa-solid fa-sparkles" aria-hidden="true"></i>{{tb.label}}</span>{{/each}}
+      </div>
+      {{/if}}
     </section>
 
     <section class="cwx-panel">
@@ -166,7 +179,7 @@
       <div class="cwx-stack-lg">{{#each p.limitParts as |x|}}<span class="{{x.cls}} {{#if x.neg}}neg{{/if}}"><i></i>{{x.label}} <b>{{x.sign}}{{x.val}}</b></span>{{/each}}</div>
       {{/if}}
       <div class="cwx-limitline">
-        <span>Предел броска</span><b class="cwx-{{p.limitCls}}">{{#if p.shiftLimit}}{{p.shiftLimit}}{{else}}—{{/if}}</b>
+        <span>Предел броска</span><b class="cwx-{{p.limitCls}}">{{#if p.hasShiftLimit}}{{p.shiftLimit}}{{else}}—{{/if}}</b>
         <em>шанс успеха {{p.chance}}%</em>
       </div>
       <div class="cwx-hint">Редкость и Качество модифицируют и Банк, и сложность броска (стр. 165, 467).</div>

@@ -1,13 +1,13 @@
 <div class="tx-src-list tx-custom-pane">
   <div class="tx-wal-bar">
-    <button type="button" class="cg-raw tx-mini-act" data-tx-act="wallet-edit-neg" {{#unless canEditNegWallet}}disabled{{/unless}} data-tooltip="Пополнить или списать кошелёк переговорщика"><i class="fa-solid fa-coins"></i> ± Кошелёк</button>
-    <button type="button" class="cg-raw tx-mini-act" data-tx-act="wallet-edit-ship" {{#unless canEditShipWallet}}disabled{{/unless}} data-tooltip="Пополнить или списать Корабельную Казну"><i class="fa-solid fa-vault"></i> ± Казна</button>
+    <button type="button" class="cg-raw tx-mini-act" data-tx-act="wallet-edit-neg" {{#unless canAdjustNegWallet}}disabled{{/unless}} data-tooltip="Пополнить или списать кошелёк переговорщика"><i class="fa-solid fa-coins"></i> ± Кошелёк</button>
+    <button type="button" class="cg-raw tx-mini-act" data-tx-act="wallet-edit-ship" {{#unless canAdjustShipWallet}}disabled{{/unless}} data-tooltip="Пополнить или списать Корабельную Казну"><i class="fa-solid fa-vault"></i> ± Казна</button>
     <button type="button" class="cg-raw tx-mini-act" data-tx-act="money-changer" data-tooltip="Обменять одну валюту на другую у менялы площадки"><i class="fa-solid fa-right-left"></i> Меняла</button>
   </div>
   <div class="tx-sub-lbl">Кошелёк — {{negName}} (≈ {{negWalletOcFmt}} ОЦ)</div>
   {{#each negWalletRows as |w|}}
   <div class="tx-hold-row is-{{w.rate.status}} {{#unless w.canAdd}}is-dis{{/unless}}" data-tooltip="{{w.ratio}} · {{w.rate.label}}">
-    <span class="tx-cur-sym is-{{w.tone}}">{{w.symbol}}</span>
+    <img class="tx-cur-ico" src="{{w.icon}}" alt="{{w.short}}" decoding="async"/>
     <div class="tx-hold-info"><b>{{w.name}}</b><small>Доступно {{w.availFmt}} · {{w.ratio}}</small></div>
     <span class="tx-dem is-{{w.rate.status}}">{{w.rate.label}}</span>
     <input type="number" inputmode="numeric" class="tx-num tx-wal-qty" data-wal-offer-amt="actor:{{w.key}}" value="{{w.defaultTake}}" min="1" max="{{w.avail}}" {{#unless w.canAdd}}disabled{{/unless}} {{#unless @root.canEditDeal}}disabled{{/unless}}/>
@@ -19,7 +19,7 @@
   <div class="tx-sub-lbl">Корабельная Казна — {{shipName}} (≈ {{shipWalletOcFmt}} ОЦ)</div>
   {{#each shipWalletRows as |w|}}
   <div class="tx-hold-row is-{{w.rate.status}} {{#unless w.canAdd}}is-dis{{/unless}}" data-tooltip="{{w.ratio}} · {{w.rate.label}}">
-    <span class="tx-cur-sym is-{{w.tone}}">{{w.symbol}}</span>
+    <img class="tx-cur-ico" src="{{w.icon}}" alt="{{w.short}}" decoding="async"/>
     <div class="tx-hold-info"><b>{{w.name}}</b><small>Доступно {{w.availFmt}} · {{w.ratio}}</small></div>
     <span class="tx-dem is-{{w.rate.status}}">{{w.rate.label}}</span>
     <input type="number" inputmode="numeric" class="tx-num tx-wal-qty" data-wal-offer-amt="ship:{{w.key}}" value="{{w.defaultTake}}" min="1" max="{{w.avail}}" {{#unless w.canAdd}}disabled{{/unless}} {{#unless @root.canEditDeal}}disabled{{/unless}}/>

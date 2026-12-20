@@ -159,7 +159,7 @@ export class NightGuide extends ApplicationV2 {
         <h2>Тьма</h2>${tbl(["Свет", "Атаки", "Повелитель Ночи"], NL.terror.darkness)}`;
     if (S === "visions") return `<h2>Видения Кёрза</h2><p class="nlg-lead">Рок Ночного Призрака: бросок d20 раз в сессию. Только кровь Нострамо (и Призванный Видением).</p>
         ${tbl(["d20", "Видение", "Что оно значит"], NL.visions.map(v => [String(v.roll), `**${v.name}**`, v.text]))}`;
-    if (S === "paths") return `<h2>Три Пути</h2><p class="nlg-lead">Путь следует из мировоззрения персонажа: Хаосит — Путь Хаоса, Ренегат — Путь Ренегата, Лоялист — Путь Трона.</p>
+    if (S === "paths") return `<h2>Три Пути</h2><p class="nlg-lead">Путь следует из мировоззрения персонажа: Еретик — Путь Хаоса, Ренегат — Путь Ренегата, Лоялист — Путь Трона.</p>
         ${["chaos", "renegade", "loyal"].map(k => `<h3>${esc(NL.paths[k].title)}</h3><div class="nlg-md">${md(NL.paths[k].md)}</div>`).join("")}
         <h3>Смена Пути</h3>${tbl(["Переход", "Условие", "Последствия"], NL.pathShifts)}`;
     if (S === "talents") {

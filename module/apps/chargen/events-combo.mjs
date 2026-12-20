@@ -25,7 +25,7 @@ export class CharGenEventsComboMixin {
         this._addCustomHomeworldLore();
         return;
       }
-      const typing = ev.target.closest?.("input, textarea, select, [contenteditable]");
+      const typing = ev.target.closest?.("input, textarea, select, button, a, summary, [contenteditable]");
       if ((ev.key === "Enter" && !typing && !ev.shiftKey) || (ev.altKey && ev.key === "ArrowRight")) {
         ev.preventDefault();
         const vis = this._visibleSteps();
@@ -104,7 +104,7 @@ export class CharGenEventsComboMixin {
         option.hidden = !option.dataset.search.includes(q);
       }
     }
-    for (const input of this.element.querySelectorAll("[data-psy-search], [data-tech-search], [data-ael-search], [data-free-talent-search], [data-hw-search]")) {
+    for (const input of this.element.querySelectorAll("[data-psy-search], [data-tech-search], [data-ael-search], [data-free-talent-search], [data-hw-search], [data-arch-search]")) {
       if (input.value.trim()) this._onInput({ target: input });
     }
   }

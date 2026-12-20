@@ -3,7 +3,7 @@
 
 import { RACES } from "../../constants/races.mjs";
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
-import { chargenIcon, raceIconKey, archetypeIconKey } from "../../constants/chargen-iconography.mjs";
+import { chargenIcon, raceIconKey, racePortraitUrl, hasRacePortrait, archetypeIcon } from "../../constants/chargen-iconography.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { CH, RACE_LOOK, GEAR_QUALITY_LABEL } from "./constants.mjs";
 
@@ -56,8 +56,8 @@ export function faithEffect(text) {
 export const capFirst = text => text ? text.charAt(0).toLocaleUpperCase("ru") + text.slice(1) : text;
 export const sysPath = p => foundry.utils.getRoute(`systems/warhammer-dbc/assets/${p}`);
 
-/** Отдельный векторный знак для каждого архетипа. */
-export const archIcon = (key, a) => chargenIcon(archetypeIconKey(key), a?.name);
+/** Индивидуальный живописный символ для каждого архетипа. */
+export const archIcon = (key, a) => archetypeIcon(key, a?.name);
 
 /** Радар 9 характеристик: база (тусклая) и итог (яркая). */
 export function radarSVG(base, total, { size = 220, max = 60, labels = true } = {}) {
@@ -90,5 +90,9 @@ export function sparkBars(chars) {
 
 export function medal(rk, cls = "") {
   const lk = RACE_LOOK[rk] || { c: "#9dffc9" };
+  if (hasRacePortrait(rk)) {
+    const label = RACES[rk]?.label || rk;
+    return `<span class="cg-medal is-portrait ${cls}" style="--mc:${lk.c}"><img class="cg-race-portrait-img" src="${esc(racePortraitUrl(rk))}" alt="${esc(label)}" decoding="sync" data-tooltip="${esc(label)}"/></span>`;
+  }
   return `<span class="cg-medal ${cls}" style="--mc:${lk.c}"><span class="ring"></span>${chargenIcon(raceIconKey(rk), RACES[rk]?.label)}</span>`;
 }

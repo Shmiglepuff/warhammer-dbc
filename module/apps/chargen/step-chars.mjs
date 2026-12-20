@@ -176,7 +176,7 @@ export class CharGenCharsMixin {
       </div>`;
     }).join("");
     return `<section class="cg-sec cg-shifts-box">
-      <h4><i class="fa-solid fa-arrows-left-right"></i>Смещение Характеристик <small>до ${limit}× · −5 / +5 (кроме Inf и Cor)</small></h4>
+      <h4><i class="fa-solid fa-arrows-left-right"></i>Смещение Характеристик <small>до ${limit}× · −5 / +5 (кроме Влияния и Порчи)</small></h4>
       <div class="cg-shifts-list">${rows}</div>
       <p class="cg-hint">Доступно в обоих режимах («Генерация» и «Сборка»). При лимите 2+ можно смещать одну и ту же характеристику повторно.</p>
     </section>`;
@@ -194,7 +194,7 @@ export class CharGenCharsMixin {
           <button type="button" class="cg-raw cg-tool" data-act="roll-fate"><i class="fa-solid fa-dice"></i><span>Бросить ${esc(fateTable.formula)}</span></button>
           ${pills}
         </div></div>
-        <p class="cg-hint">Раса определяет Судьбу по таблице, а не от Inf.b${esc(rollNote)}.</p>
+        <p class="cg-hint">Раса определяет Судьбу по таблице, а не от Бонуса Влияния (Inf.b)${esc(rollNote)}.</p>
       </section>`);
     }
     if (S.raceKey === "halfEldar" && S.subKey !== "grayman") {
@@ -205,10 +205,10 @@ export class CharGenCharsMixin {
         `<option value="${k}" ${cur === k ? "selected" : ""}${other === k ? " disabled" : ""}>${esc(CHARACTERISTICS[k].abbr)} — ${esc(CHARACTERISTICS[k].label)}</option>`
       ).join("");
       parts.push(`<section class="cg-sec cg-he-box">
-        <h4><i class="fa-solid fa-yin-yang"></i>Наследие Полуэльдара <small>Cresldarten &amp; Ishnivelehar</small></h4>
-        <div class="cg-row"><label>Unnatural</label><div class="cg-pills">
-          <a class="cg-pill ${mode === "two2" ? "on" : ""}" data-he-unnat-mode="two2">2 характеристики Unnatural (+2)</a>
-          <a class="cg-pill ${mode === "one4" ? "on" : ""}" data-he-unnat-mode="one4">1 характеристика Unnatural (+4)</a>
+        <h4><i class="fa-solid fa-yin-yang"></i>Наследие Полуэльдара <small>Креслартен и Ишнивелехар</small></h4>
+        <div class="cg-row"><label>Сверхъест.</label><div class="cg-pills">
+          <a class="cg-pill ${mode === "two2" ? "on" : ""}" data-he-unnat-mode="two2">2 характеристики Сверхъест. (+2)</a>
+          <a class="cg-pill ${mode === "one4" ? "on" : ""}" data-he-unnat-mode="one4">1 характеристика Сверхъест. (+4)</a>
         </div></div>
         <div class="cg-he-row">
           <select data-he-unnat-stat="0"><option value="">— Характеристика 1 —</option>${mkOpts(st0, mode === "two2" ? st1 : "")}</select>
@@ -219,7 +219,7 @@ export class CharGenCharsMixin {
           <a class="cg-pill ${S.halfEldarPsyker === "bound" ? "on" : ""}" data-he-psy="bound">Связанный</a>
           <a class="cg-pill ${S.halfEldarPsyker === "unbound" ? "on" : ""}" data-he-psy="unbound">Несвязанный</a>
         </div></div>
-        <p class="cg-hint">Ishnivelehar: Полуэльдар сам решает, обладает ли даром Псайкера (Связанный или Несвязанный).</p>
+        <p class="cg-hint">Ишнивелехар: Полуэльдар сам решает, обладает ли даром Псайкера (Связанный или Несвязанный).</p>
       </section>`);
     }
     return parts.join("");
@@ -241,19 +241,26 @@ export class CharGenCharsMixin {
       <button type="button" class="cg-raw cg-char-mode-btn ${isPB ? "on" : ""}" data-char-mode="pointbuy"><i class="fa-solid fa-sliders"></i><span>Сборка (${pbBudget} очк.)</span></button>
     </div>`;
 
+    const loyalOrigMods = this._loyalOriginMods?.() || {};
+    const affilMods = this._affilMods?.() || {};
+
     const buildSlotMeta = k => {
       const up = (this.arch?.charBonus || {})[k] || (bundle?.resolvedArchMods?.[k] || 0);
       const origM = bundle?.resolvedMods?.[k] || 0;
       const archM = bundle?.resolvedArchMods?.[k] || 0;
       const subM = bundle?.resolvedSubMods?.[k] || 0;
+      const loyalM = loyalOrigMods[k] || 0;
+      const affM = affilMods[k] || 0;
       const hwM = hwCharMods[k] || 0;
       const aspM = aspirCharMods[k] || 0;
       const shM = shiftMods[k] || 0;
-      const totalMod = origM + archM + subM + hwM + aspM + shM;
+      const totalMod = origM + archM + subM + loyalM + affM + hwM + aspM + shM;
       const tipParts = [];
       if (origM) tipParts.push(`Происхождение: ${origM > 0 ? `+${origM}` : `−${Math.abs(origM)}`}`);
       if (archM) tipParts.push(`Выбор архетипа: ${archM > 0 ? `+${archM}` : `−${Math.abs(archM)}`}`);
       if (subM) tipParts.push(`Выбор субрасы: ${subM > 0 ? `+${subM}` : `−${Math.abs(subM)}`}`);
+      if (loyalM) tipParts.push(`Происхождение лоялиста: ${loyalM > 0 ? `+${loyalM}` : `−${Math.abs(loyalM)}`}`);
+      if (affM) tipParts.push(`Полк / Орден: ${affM > 0 ? `+${affM}` : `−${Math.abs(affM)}`}`);
       if (hwM) tipParts.push(`Родной мир: ${hwM > 0 ? `+${hwM}` : `−${Math.abs(hwM)}`}`);
       if (aspM) tipParts.push(`Стремления/Предсказание: ${aspM > 0 ? `+${aspM}` : `−${Math.abs(aspM)}`}`);
       if (shM) tipParts.push(`Смещение: ${shM > 0 ? `+${shM}` : `−${Math.abs(shM)}`}`);

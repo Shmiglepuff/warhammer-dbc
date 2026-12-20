@@ -115,9 +115,16 @@ export function applyScroll(root, snap) {
       if (Math.abs(el.scrollLeft - left) > 1) el.scrollLeft = left;
       if (Math.abs(el.scrollTop - top) > 2 || Math.abs(el.scrollLeft - left) > 2) allExact = false;
       // Синхронно регистрируем восстановленный элемент до прихода асинхронного события scroll
+      // (и в самом root, и в ближайшем .application корне для trackedOnly-снимков _preRender).
       if (el.scrollTop || el.scrollLeft) {
         if (!set) { set = new Set(); _scrolledByRoot.set(root, set); }
         set.add(el);
+        const appRoot = el.closest?.(ROOT_SEL);
+        if (appRoot && appRoot !== root) {
+          let appSet = _scrolledByRoot.get(appRoot);
+          if (!appSet) { appSet = new Set(); _scrolledByRoot.set(appRoot, appSet); }
+          appSet.add(el);
+        }
       }
     }
     return allExact;

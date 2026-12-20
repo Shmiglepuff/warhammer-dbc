@@ -779,12 +779,23 @@
   position: absolute;
   right: 10px;
   top: 10px;
-  width: 46px;
-  height: 46px;
-  -webkit-mask: center / contain no-repeat;
-  mask: center / contain no-repeat;
-  opacity: 0.86;
+  width: 58px;
+  height: 62px;
+  padding: 2px;
+  opacity: 1;
   pointer-events: none;
+  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%);
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.90));
+}
+.wh-settings-hub .whs-tc-sigil::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  background-color: #050608;
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%);
 }
 .wh-settings-hub .whs-tc-swatches {
   display: flex;
@@ -817,10 +828,10 @@
 }
 .wh-settings-hub .whs-tc-imperium .whs-tc-active { color: color-mix(in srgb, var(--wtm-i) 85%, #fff); }
 .wh-settings-hub .whs-tc-imperium .whs-tc-sigil {
-  height: 28px;
-  background: var(--wtm-i);
-  -webkit-mask-image: url("../../assets/aquila-white.png");
-  mask-image: url("../../assets/aquila-white.png");
+  background: linear-gradient(160deg, #f0d797, #9c7732 55%, #3d2c10);
+}
+.wh-settings-hub .whs-tc-imperium .whs-tc-sigil::before {
+  background-image: url("../../assets/rogue-trader/icons/rt-aquila.webp");
 }
 .wh-settings-hub .whs-tc-imperium.is-on {
   border-color: var(--wtm-i);
@@ -845,10 +856,16 @@
 }
 .wh-settings-hub .whs-tc-chaos .whs-tc-active { color: color-mix(in srgb, var(--wtm-c) 82%, #fff); }
 .wh-settings-hub .whs-tc-chaos .whs-tc-sigil {
-  background: var(--wtm-c);
-  -webkit-mask-image: url("../../assets/Chaos.png");
-  mask-image: url("../../assets/Chaos.png");
+  background: linear-gradient(160deg, color-mix(in srgb, var(--wtm-c) 70%, #ffd9b0), #401a10);
 }
+.wh-settings-hub .whs-tc-chaos .whs-tc-sigil::before {
+  background-image: url("../../assets/elite-icons/elite-chaos-undivided.webp");
+}
+html.wh-accent-khorne .wh-settings-hub .whs-tc-chaos .whs-tc-sigil::before    { background-image: url("../../assets/elite-icons/elite-khorne.webp"); }
+html.wh-accent-nurgle .wh-settings-hub .whs-tc-chaos .whs-tc-sigil::before    { background-image: url("../../assets/elite-icons/elite-nurgle.webp"); }
+html.wh-accent-tzeentch .wh-settings-hub .whs-tc-chaos .whs-tc-sigil::before  { background-image: url("../../assets/elite-icons/elite-tzeentch.webp"); }
+html.wh-accent-slaanesh .wh-settings-hub .whs-tc-chaos .whs-tc-sigil::before  { background-image: url("../../assets/elite-icons/elite-slaanesh.webp"); }
+html.wh-accent-undivided .wh-settings-hub .whs-tc-chaos .whs-tc-sigil::before { background-image: url("../../assets/elite-icons/elite-chaos-undivided.webp"); }
 .wh-settings-hub .whs-tc-chaos.is-on {
   border-color: var(--wtm-c);
   box-shadow: 0 0 22px -6px var(--wtm-c);
@@ -871,9 +888,10 @@
 }
 .wh-settings-hub .whs-tc-night .whs-tc-active { color: #ff7c84; }
 .wh-settings-hub .whs-tc-night .whs-tc-sigil {
-  background: #e6dcc6;
-  -webkit-mask-image: url("../../assets/NightLords.png");
-  mask-image: url("../../assets/NightLords.png");
+  background: linear-gradient(160deg, #efe6d0, #4a5f90 55%, #8a1620);
+}
+.wh-settings-hub .whs-tc-night .whs-tc-sigil::before {
+  background-image: url("../../assets/elite-icons/elite-nightlords.webp");
 }
 .wh-settings-hub .whs-tc-night.is-on {
   border-color: #c82832;
@@ -898,9 +916,10 @@
 }
 .wh-settings-hub .whs-tc-aeldari .whs-tc-active { color: #c4fff9; }
 .wh-settings-hub .whs-tc-aeldari .whs-tc-sigil {
-  background: linear-gradient(180deg, #faf4e6 0%, #48dce0 62%, #d8b566 100%);
-  -webkit-mask-image: url("../../assets/themes/sigil-aeldari.png");
-  mask-image: url("../../assets/themes/sigil-aeldari.png");
+  background: linear-gradient(160deg, #faf0d4, #b69e6a 52%, #1e706a);
+}
+.wh-settings-hub .whs-tc-aeldari .whs-tc-sigil::before {
+  background-image: url("../../assets/themes/crest-aeldari.webp");
 }
 .wh-settings-hub .whs-tc-aeldari.is-on {
   border-color: #48dce0;
@@ -925,9 +944,10 @@
 }
 .wh-settings-hub .whs-tc-drukhari .whs-tc-active { color: #dcff80; }
 .wh-settings-hub .whs-tc-drukhari .whs-tc-sigil {
-  background: #96ee26;
-  -webkit-mask-image: url("../../assets/themes/sigil-drukhari.png");
-  mask-image: url("../../assets/themes/sigil-drukhari.png");
+  background: linear-gradient(160deg, #d8e6f8, #5c3a8a 54%, #4f8816);
+}
+.wh-settings-hub .whs-tc-drukhari .whs-tc-sigil::before {
+  background-image: url("../../assets/themes/crest-drukhari.webp");
 }
 .wh-settings-hub .whs-tc-drukhari.is-on {
   border-color: #96ee26;
@@ -952,9 +972,10 @@
 }
 .wh-settings-hub .whs-tc-haemonculi .whs-tc-active { color: #ff94a8; }
 .wh-settings-hub .whs-tc-haemonculi .whs-tc-sigil {
-  background: linear-gradient(180deg, #f0e6d6 0%, #dc2a4d 100%);
-  -webkit-mask-image: url("../../assets/themes/sigil-haemonculi.png");
-  mask-image: url("../../assets/themes/sigil-haemonculi.png");
+  background: linear-gradient(160deg, #ece4d6, #5e544d 52%, #8c162b);
+}
+.wh-settings-hub .whs-tc-haemonculi .whs-tc-sigil::before {
+  background-image: url("../../assets/themes/crest-haemonculi.webp");
 }
 .wh-settings-hub .whs-tc-haemonculi.is-on {
   border-color: #dc2a4d;
@@ -979,9 +1000,10 @@
 }
 .wh-settings-hub .whs-tc-harlequin .whs-tc-active { color: #74fff7; }
 .wh-settings-hub .whs-tc-harlequin .whs-tc-sigil {
-  background: linear-gradient(155deg, #fcf6ec 0%, #f03878 55%, #3ef2e8 100%);
-  -webkit-mask-image: url("../../assets/themes/sigil-harlequin.png");
-  mask-image: url("../../assets/themes/sigil-harlequin.png");
+  background: linear-gradient(160deg, #f8e5b4, #f03878 52%, #3ef2e8);
+}
+.wh-settings-hub .whs-tc-harlequin .whs-tc-sigil::before {
+  background-image: url("../../assets/themes/crest-harlequin.webp");
 }
 .wh-settings-hub .whs-tc-harlequin.is-on {
   border-color: #f03878;

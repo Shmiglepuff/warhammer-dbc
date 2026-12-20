@@ -12,6 +12,70 @@
 //   • Вес валюты намеренно = 0 кг (не душнит перегруз чарника).
 // ════════════════════════════════════════════════════════════════════════════
 
+import { esc } from "../helpers/html.mjs";
+
+const CURRENCY_ICON_DIR = "systems/warhammer-dbc/assets/rogue-trader/currency";
+
+/** Набор фирменных живописных иконок валют Warhammer 40k (используется и в конструкторе валют ГМа). */
+export const CURRENCY_ICON_PRESETS = Object.freeze([
+  { key: "thrones",       label: "Трон Гельт",       icon: `${CURRENCY_ICON_DIR}/thrones.webp` },
+  { key: "scrip",         label: "Портовый Скрип",   icon: `${CURRENCY_ICON_DIR}/scrip.webp` },
+  { key: "aurite",        label: "Слиток Аурития",   icon: `${CURRENCY_ICON_DIR}/aurite.webp` },
+  { key: "station_token", label: "Жетон станции",    icon: `${CURRENCY_ICON_DIR}/station-token.webp` },
+  { key: "ammo_measure",  label: "Болт-припас",      icon: `${CURRENCY_ICON_DIR}/ammo-measure.webp` },
+  { key: "warp_shards",   label: "Варп-осколок",     icon: `${CURRENCY_ICON_DIR}/warp-shards.webp` },
+  { key: "agony_vials",   label: "Ампула Агонии",    icon: `${CURRENCY_ICON_DIR}/agony-vials.webp` },
+  { key: "wraith_shards", label: "Психокость",       icon: `${CURRENCY_ICON_DIR}/wraith-shards.webp` },
+  { key: "ork_teef",      label: "Зуб Орка",         icon: `${CURRENCY_ICON_DIR}/ork-teef.webp` }
+]);
+
+const TONE_DEFAULT_ICON = Object.freeze({
+  gold:    `${CURRENCY_ICON_DIR}/thrones.webp`,
+  amber:   `${CURRENCY_ICON_DIR}/scrip.webp`,
+  bullion: `${CURRENCY_ICON_DIR}/aurite.webp`,
+  steel:   `${CURRENCY_ICON_DIR}/ammo-measure.webp`,
+  chaos:   `${CURRENCY_ICON_DIR}/warp-shards.webp`,
+  xenos:   `${CURRENCY_ICON_DIR}/agony-vials.webp`,
+  aeldari: `${CURRENCY_ICON_DIR}/wraith-shards.webp`
+});
+
+const ICON_BY_KEY = Object.freeze(
+  Object.fromEntries(CURRENCY_ICON_PRESETS.map(p => [p.key, p.icon]))
+);
+
+const LEGACY_CURRENCY_SVG_RE = /^(systems\/warhammer-dbc\/assets\/rogue-trader\/currency\/[a-z0-9-]+)\.svg$/i;
+
+function _upgradeLegacyIconPath(raw) {
+  const s = String(raw || "").trim();
+  const m = s.match(LEGACY_CURRENCY_SVG_RE);
+  return m ? `${m[1]}.webp` : s;
+}
+
+/** Возвращает путь к иконке валюты (с безопасным фоллбэком и автомиграцией со старых .svg). */
+export function resolveCurrencyIcon(currency) {
+  if (!currency || typeof currency !== "object") return `${CURRENCY_ICON_DIR}/station-token.webp`;
+  const raw = _upgradeLegacyIconPath(currency.icon);
+  if (raw && !/^(?:javascript|vbscript|data):/i.test(raw)) return raw;
+  if (currency.key && ICON_BY_KEY[currency.key]) return ICON_BY_KEY[currency.key];
+  if (currency.presetKey && ICON_BY_KEY[currency.presetKey]) return ICON_BY_KEY[currency.presetKey];
+  if (currency.tier === "bullion" && !currency.heretical && !currency.xenos) return TONE_DEFAULT_ICON.bullion;
+  return TONE_DEFAULT_ICON[currency.tone] || `${CURRENCY_ICON_DIR}/station-token.webp`;
+}
+
+/** Форматирует ОЦ с десятыми при дробном значении (0.1, 1.5), и без «.0» для целых чисел. */
+export function formatOcDecimal(n) {
+  const num = Number(n);
+  if (!Number.isFinite(num) || num === 0) return "0";
+  const rounded = Math.round(num * 10) / 10;
+  if (Number.isInteger(rounded)) {
+    return String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, "\u202F");
+  }
+  const neg = rounded < 0 ? "−" : "";
+  const abs = Math.abs(rounded).toFixed(1);
+  const [intPart, decPart] = abs.split(".");
+  return `${neg}${intPart.replace(/\B(?=(\d{3})+(?!\d))/g, "\u202F")}.${decPart}`;
+}
+
 /** 3 базовые каноничные валюты системы. */
 export const BUILTIN_CURRENCIES = Object.freeze([
   {
@@ -19,6 +83,7 @@ export const BUILTIN_CURRENCIES = Object.freeze([
     name: "Трон Гельт",
     short: "Троны",
     symbol: "Θ",
+    icon: `${CURRENCY_ICON_DIR}/thrones.webp`,
     ocPerUnit: 0.1,      // 10 Θ = 1 ОЦ
     tier: "retail",
     tone: "gold",
@@ -42,6 +107,7 @@ export const BUILTIN_CURRENCIES = Object.freeze([
     name: "Портовый Скрип",
     short: "Скрип",
     symbol: "S",
+    icon: `${CURRENCY_ICON_DIR}/scrip.webp`,
     ocPerUnit: 0.1,      // 10 S = 1 ОЦ
     tier: "retail",
     tone: "amber",
@@ -65,6 +131,7 @@ export const BUILTIN_CURRENCIES = Object.freeze([
     name: "Марки Аурития",
     short: "Ауритий",
     symbol: "Au",
+    icon: `${CURRENCY_ICON_DIR}/aurite.webp`,
     ocPerUnit: 10,       // 1 Au = 10 ОЦ (100 Тронов)
     tier: "bullion",
     tone: "bullion",
@@ -96,6 +163,7 @@ export const OPTIONAL_CURRENCY_PRESETS = Object.freeze([
     name: "Локальный жетон станции",
     short: "Жетоны",
     symbol: "¤",
+    icon: `${CURRENCY_ICON_DIR}/station-token.webp`,
     ocPerUnit: 0.1,
     tier: "retail",
     tone: "amber",
@@ -108,6 +176,7 @@ export const OPTIONAL_CURRENCY_PRESETS = Object.freeze([
     name: "Патронная мера (чистый припас)",
     short: "Припас",
     symbol: "•",
+    icon: `${CURRENCY_ICON_DIR}/ammo-measure.webp`,
     ocPerUnit: 1,
     tier: "retail",
     tone: "steel",
@@ -120,6 +189,7 @@ export const OPTIONAL_CURRENCY_PRESETS = Object.freeze([
     name: "Варп-осколки / Искры душ",
     short: "Осколки",
     symbol: "✦",
+    icon: `${CURRENCY_ICON_DIR}/warp-shards.webp`,
     ocPerUnit: 10,
     tier: "bullion",
     tone: "chaos",
@@ -133,6 +203,7 @@ export const OPTIONAL_CURRENCY_PRESETS = Object.freeze([
     name: "Ампулы Агонии / Сплинтеры",
     short: "Ампулы",
     symbol: "◈",
+    icon: `${CURRENCY_ICON_DIR}/agony-vials.webp`,
     ocPerUnit: 5,
     tier: "retail",
     tone: "xenos",
@@ -146,6 +217,7 @@ export const OPTIONAL_CURRENCY_PRESETS = Object.freeze([
     name: "Осколки Психокости",
     short: "Психокость",
     symbol: "✧",
+    icon: `${CURRENCY_ICON_DIR}/wraith-shards.webp`,
     ocPerUnit: 10,
     tier: "bullion",
     tone: "aeldari",
@@ -159,6 +231,7 @@ export const OPTIONAL_CURRENCY_PRESETS = Object.freeze([
     name: "Зубы Орков",
     short: "Зубы",
     symbol: "▼",
+    icon: `${CURRENCY_ICON_DIR}/ork-teef.webp`,
     ocPerUnit: 2,
     tier: "retail",
     tone: "xenos",
@@ -228,11 +301,17 @@ export function normalizeCustomCurrency(raw) {
     chaos_only:    _clampRate(pr.chaos_only,    builtin?.policyRates?.chaos_only ?? (raw.heretical ? 1.2 : 0))
   };
 
+  const rawIcon = _upgradeLegacyIconPath(String(raw.icon || "").trim().slice(0, 220));
+  const safeIcon = (rawIcon && !/^(?:javascript|vbscript|data):/i.test(rawIcon))
+    ? rawIcon
+    : resolveCurrencyIcon({ key, tier: raw.tier, tone: raw.tone, heretical: raw.heretical, xenos: raw.xenos, icon: builtin?.icon });
+
   return {
     key,
     name: name.slice(0, 64),
     short: String(raw.short || name).trim().slice(0, 24) || name.slice(0, 24),
     symbol: String(raw.symbol || "¤").trim().slice(0, 4) || "¤",
+    icon: safeIcon,
     ocPerUnit,
     tier: raw.tier === "bullion" ? "bullion" : "retail",
     tone: VALID_TONES.has(raw.tone) ? raw.tone : (builtin?.tone || "amber"),
@@ -519,4 +598,53 @@ export function evaluateCashCeiling({ offerItems = [], wantItems = [] }) {
     retailSharePct,
     warningText: `Крупная/редкая покупка (R +3+ или узел корабля) на ${retailSharePct}% оплачивается мелкой розничной валютой (${penaltyMod} к торгу): используйте слитки Аурития, грузы, трофеи или контракт.`
   };
+}
+
+/**
+ * Возвращает метаданные для архивной/скрытой валюты (чей ключ ещё хранится
+ * на кошельке актёра с ненулевым остатком, даже если ГМ скрыл/удалил её из мира).
+ */
+export function resolveArchivedCurrencyMeta(key) {
+  const k = String(key || "").trim();
+  if (!k) return null;
+  const builtin = BUILTIN_CURRENCY_BY_KEY[k];
+  if (builtin) return { ...builtin, archived: true };
+  const preset = OPTIONAL_CURRENCY_PRESETS.find(p => p.presetKey === k);
+  if (preset) {
+    return {
+      key: k,
+      name: preset.name,
+      short: preset.short,
+      symbol: preset.symbol,
+      icon: resolveCurrencyIcon(preset),
+      ocPerUnit: preset.ocPerUnit || 0.1,
+      tier: preset.tier || "retail",
+      tone: preset.tone || "steel",
+      archived: true
+    };
+  }
+  return {
+    key: k,
+    name: k.replace(/^cur_/, "").replace(/[_-]+/g, " "),
+    short: k.replace(/^cur_/, "").slice(0, 14),
+    symbol: "¤",
+    icon: `${CURRENCY_ICON_DIR}/station-token.webp`,
+    ocPerUnit: 0.1,
+    tier: "retail",
+    tone: "steel",
+    archived: true
+  };
+}
+
+/**
+ * Безопасный HTML-бейдж валюты с фирменной SVG-эмблемой для карточек чата Foundry.
+ */
+export function formatCurrencyChatHtml(currency, amount, { showName = false, iconOnly = false } = {}) {
+  const iconSrc = resolveCurrencyIcon(currency);
+  const alt = currency?.short || currency?.symbol || "¤";
+  const ico = `<img class="wh-chat-cur-ico" src="${esc(iconSrc)}" alt="${esc(alt)}" width="16" height="16" decoding="async"/>`;
+  if (iconOnly) return ico;
+  const amtStr = formatCurrencyAmount(currency, amount);
+  const namePart = showName && currency?.name ? ` (${esc(currency.name)})` : "";
+  return `<span class="wh-chat-cur">${ico}<b>${esc(amtStr)}</b>${namePart}</span>`;
 }

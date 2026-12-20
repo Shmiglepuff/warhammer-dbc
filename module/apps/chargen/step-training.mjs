@@ -4,6 +4,7 @@
 import { SKILLS_DEF, GROUP_SKILLS_DEF, groupSkillKeyOf } from "../../constants/skills.mjs";
 import { resolveCultureFx } from "../../constants/legions.mjs";
 import { nlOrigin, nlCreationExtras } from "../../nightlords/chargen.mjs";
+import { originByKey as loyalOriginByKey } from "../../loyalists/throne.mjs";
 import { ruTalentString, ruTalentEntry } from "../../sheets/character/shared.mjs";
 import { describeTalentEntry } from "../../sheets/character/talent-describe.mjs";
 import { talentTooltipText, renderTalentChipsHtml } from "./tooltips.mjs";
@@ -14,10 +15,13 @@ import { FLAT_SKILL_EN, GROUP_SKILL_EN, parseBonusSkillSlot, sortWeaponTrainingO
 export class CharGenTrainingMixin {
   _trainingSignature() {
     const S = this.S;
+    const pathsKey = (S.paths || []).map(p => `${p?.key || ""}:${p?.grade || ""}`).join(",");
     return JSON.stringify([S.raceKey, S.subKey, S.navigatorHouse, S.navigatorMutation,
       S.spliceBase, S.spliceExtras, S.spliceUnnatural,
       S.ynnariPast, S.harlequinPast, S.archKey,
       S.legion, S.chapter, S.cultLegion, S.cultChapter, S.nlOrigin,
+      S.loyOrigin, this._regimentSelected?.() ? S.loyAffil : "",
+      pathsKey,
       S.aelWorld, S.aelBand, S.aelBandNoStats, S.solarFlareBrother,
       S.drukhariDistrict, S.drukhariFaction, S.drukhariFactionNoStats, S.drukhariDropImmortality,
       S.harlequinMasque, S.harlequinRoleMask, S.exoditeWorld,
@@ -35,6 +39,14 @@ export class CharGenTrainingMixin {
     return [...(fp.t1 || []), ...(fp.t2 || []), ...(fp.t3 || [])].filter(Boolean);
   }
 
+  _removedTalentSet() {
+    const { sub } = this.resolved || {};
+    return new Set([
+      ...(Array.isArray(sub?.removesTalents) ? sub.removesTalents : []),
+      ...(this.S.archKey === "aelAeldarii" ? ["Jaded"] : [])
+    ].map(x => String(x || "").trim().toLowerCase()).filter(Boolean));
+  }
+
   _sanitizeFreeTalentPicks() {
     const S = this.S, pool = this.arch?.freeTalentPool;
     if (!pool) {
@@ -42,9 +54,14 @@ export class CharGenTrainingMixin {
       return;
     }
     S.freeTalentPicks ||= { t1: [], t2: [], t3: [] };
+    const removedSet = this._removedTalentSet();
     for (const [tk, tierNum] of [["t1", 1], ["t2", 2], ["t3", 3]]) {
       const cap = Math.max(0, Number(pool[tk]) || 0);
-      const allowed = new Set(freeTalentPoolOptions(tierNum, { arch: this.arch, startingXp: S.xpStart, raceKey: S.raceKey }).map(o => o.enName));
+      const allowed = new Set(
+        freeTalentPoolOptions(tierNum, { arch: this.arch, startingXp: S.xpStart, raceKey: S.raceKey })
+          .filter(o => !removedSet.has(String(o.enName || "").trim().toLowerCase()))
+          .map(o => o.enName)
+      );
       const cur = Array.isArray(S.freeTalentPicks[tk]) ? S.freeTalentPicks[tk] : [];
       S.freeTalentPicks[tk] = [...new Set(cur.filter(n => allowed.has(n)))].slice(0, cap);
     }
@@ -88,15 +105,15 @@ export class CharGenTrainingMixin {
     const bundle = this._aeldariBundle?.();
     const nls = this._nlState();
     const nlx = nlCreationExtras({ ...nls, origin: nls.any ? nlOrigin(S.nlOrigin) : null });
+    const loyalOriginObj = (this._loyalOriginAllowed?.() && S.loyOrigin && !this._regimentSelected?.())
+      ? loyalOriginByKey(S.loyOrigin)
+      : null;
     const talRaw = [].concat(
       race?.talents || [], past?.talents || [], sub?.talents || [],
       arch?.talents ? [arch.talents] : [], cultFx?.grantTalents || [], house?.talents || [],
-      bundle?.grantTalents || [], nlx.talents
+      bundle?.grantTalents || [], loyalOriginObj?.talents || [], nlx.talents
     );
-    const removedTalents = [
-      ...(Array.isArray(sub?.removesTalents) ? sub.removesTalents : []),
-      ...(S.archKey === "aelAeldarii" ? ["Jaded"] : [])
-    ].map(x => String(x || "").trim().toLowerCase()).filter(Boolean);
+    const removedTalents = [...this._removedTalentSet()];
     const talFiltered = removedTalents.length
       ? talRaw.flatMap(r => this.sheet._splitTopLevel(String(r))).filter(entry => {
           const cleaned = String(entry || "").replace(/[.;]+$/g, "").trim();
@@ -105,7 +122,14 @@ export class CharGenTrainingMixin {
         })
       : talRaw;
     const skillPlan = this.sheet._buildCreationSkillPlan({
-      race, past, sub, arch, extraSkills: [...(cultFx?.grantSkills || []), ...(house?.skills || []), ...(bundle?.grantSkills || []), ...nlx.skills]
+      race, past, sub, arch,
+      extraSkills: [
+        ...(cultFx?.grantSkills || []),
+        ...(house?.skills || []),
+        ...(bundle?.grantSkills || []),
+        ...(loyalOriginObj?.skills || []),
+        ...nlx.skills
+      ]
     });
     const talentPlan = await this.sheet._buildStartingTalentPlan(talFiltered);
     S.skillUpgrades ||= {};
@@ -236,7 +260,9 @@ export class CharGenTrainingMixin {
     const tierNum = tab === "t3" ? 3 : tab === "t2" ? 2 : 1;
     const cap = Number(pool[tab]) || 0;
     const selected = new Set(fp[tab] || []);
-    const opts = freeTalentPoolOptions(tierNum, { arch: this.arch, startingXp: S.xpStart, raceKey: S.raceKey });
+    const removedSet = this._removedTalentSet();
+    const opts = freeTalentPoolOptions(tierNum, { arch: this.arch, startingXp: S.xpStart, raceKey: S.raceKey })
+      .filter(o => !removedSet.has(String(o.enName || "").trim().toLowerCase()));
     const qWords = String(S.freeTalentSearch || "").trim().toLocaleLowerCase("ru").replace(/ё/g, "е").split(/\s+/).filter(Boolean);
     const noBoldMin = Number(pool.noBoldUntilXp) || 0;
     const boldBlocked = noBoldMin > 0 && (Number(S.xpStart) || 0) < noBoldMin;
@@ -301,7 +327,12 @@ export class CharGenTrainingMixin {
     const { skillPlan, talentPlan } = this._trainingPlan;
     const { skillPicks, talentPicks } = this._trainingPicks();
     const freeTalents = this._freeTalentPicksFlat();
-    const fixedSkills = skillPlan.fixed.map(value => this.sheet._ruSkills(value));
+    const hwFx = this._homeworldFx?.() || {};
+    const divFx = this._divinationFx?.() || {};
+    const fixedSkills = [
+      ...skillPlan.fixed.map(value => this.sheet._ruSkills(value)),
+      ...(hwFx.skills || []).map(value => this.sheet._ruSkills(value))
+    ];
     const displayPickSkill = value => {
       let s = String(value || "");
       if (this.arch?.upgradeRacialTrades && /^Trade\s*\(/i.test(s)) {
@@ -310,10 +341,14 @@ export class CharGenTrainingMixin {
       }
       return this.sheet._ruSkills(s);
     };
-    const fixedTalents = talentPlan.fixed.map((value, i) => ({
-      label: ruTalentEntry(value),
-      tip: talentTooltipText(value, talentPlan.fixedInfo?.[i])
-    }));
+    const fixedTalents = [
+      ...talentPlan.fixed.map((value, i) => ({
+        label: ruTalentEntry(value),
+        tip: talentTooltipText(value, talentPlan.fixedInfo?.[i])
+      })),
+      ...(hwFx.talents || []).map(value => ({ label: ruTalentEntry(value), tip: talentTooltipText(value) })),
+      ...(divFx.talents || []).map(value => ({ label: ruTalentEntry(value), tip: talentTooltipText(value) }))
+    ];
     const pickedTalentRows = [...talentPicks, ...freeTalents].map(value => ({
       label: ruTalentEntry(value),
       tip: talentTooltipText(value)
@@ -322,12 +357,16 @@ export class CharGenTrainingMixin {
     const psyPicks = (this._psyOptions || []).filter(option => (this.S.psyPicks || []).includes(option.id));
     const techBudget = this._techGrant(), techSpent = this._techSpent();
     const techPicks = (this._techOptions || []).filter(option => (this.S.techPicks || []).includes(option.id));
+    const graymanInnate = this.S.subKey === "grayman"
+      ? `<h5>Врождённые психосилы (Серый Человек) <em>4</em></h5><ul class="cg-gear-list"><li><i class="fa-solid fa-brain"></i><span>Размытие, Принуждение, Дежавю, Невидимость (+1 бPR)</span></li></ul>`
+      : "";
     return `<aside class="cg-detail cg-training-summary" data-scroll-key="training-summary"><div class="cg-hero"><span class="cg-medal lg" style="--mc:#d9bd7a"><span class="ring"></span><i class="fa-solid fa-graduation-cap"></i></span><div><h3>Выучка</h3><p>${esc(this.arch?.name || this.race?.label || "Персонаж")}</p></div></div>
       <div class="cg-kpis"><span><small>Навыки</small><b>${fixedSkills.length + skillPicks.length}</b></span><span><small>Таланты</small><b>${fixedTalents.length + pickedTalentRows.length}</b></span>${psyBudget ? `<span><small>Резерв Пси</small><b>${psySpent} / ${psyBudget}</b></span>` : ""}${techBudget ? `<span><small>Резерв Тех</small><b>${techSpent} / ${techBudget}</b></span>` : ""}</div>
       <h5>Навыки автоматически <em>${fixedSkills.length}</em></h5><ul class="cg-gear-list">${fixedSkills.map(value => `<li><i class="fa-solid fa-check"></i><span>${esc(value)}</span></li>`).join("") || "<li><span>Нет фиксированных навыков</span></li>"}</ul>
       ${skillPicks.length ? `<h5>Навыки по выбору <em>${skillPicks.length}</em></h5><ul class="cg-gear-list selected">${skillPicks.map(value => `<li><i class="fa-solid fa-plus"></i><span>${esc(displayPickSkill(value))}</span></li>`).join("")}</ul>` : ""}
       <h5>Таланты автоматически <em>${fixedTalents.length}</em></h5><ul class="cg-gear-list">${fixedTalents.map(t => `<li${t.tip ? ` data-tooltip="${esc(t.tip)}"` : ""}><i class="fa-solid fa-check"></i><span>${esc(t.label)}</span></li>`).join("") || "<li><span>Нет фиксированных талантов</span></li>"}</ul>
       ${pickedTalentRows.length ? `<h5>Таланты по выбору <em>${pickedTalentRows.length}</em></h5><ul class="cg-gear-list selected">${pickedTalentRows.map(t => `<li${t.tip ? ` data-tooltip="${esc(t.tip)}"` : ""}><i class="fa-solid fa-plus"></i><span>${esc(t.label)}</span></li>`).join("")}</ul>` : ""}
+      ${graymanInnate}
       ${psyBudget ? `<h5>Психосилы <em>${psySpent} / ${psyBudget} XP</em></h5><ul class="cg-gear-list selected">${psyPicks.map(option => `<li><i class="fa-solid fa-brain"></i><span>${esc(option.name)} · ${option.cost} XP</span></li>`).join("") || "<li><span>Психосилы не выбраны</span></li>"}</ul>` : ""}
       ${techBudget ? `<h5>Техночудеса <em>${techSpent} / ${techBudget} XP</em></h5><ul class="cg-gear-list selected">${techPicks.map(option => `<li><i class="wh-gi gi-cog"></i><span>${esc(option.name)} · ${option.cost} XP</span></li>`).join("") || "<li><span>Техночудеса не выбраны</span></li>"}</ul>` : ""}
       <p class="cg-hint">Выдача бесплатна и не тратит общий опыт. Повторный запуск не должен создавать дубликаты.</p></aside>`;

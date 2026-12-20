@@ -13,6 +13,9 @@ const ICONS = {
 
 const ELITE = "systems/warhammer-dbc/assets/elite-icons/";
 const RT    = "systems/warhammer-dbc/assets/rogue-trader/icons/";
+const RACE_PORTRAITS_BASE = "systems/warhammer-dbc/assets/chargen-art/races/";
+const SUB_PORTRAITS_BASE  = "systems/warhammer-dbc/assets/chargen-art/subraces/";
+const ARCH_EMBLEMS_BASE   = "systems/warhammer-dbc/assets/chargen-art/archetypes/";
 
 const PAINTERLY_MAP = {
   // Империум и общие
@@ -158,6 +161,52 @@ export const CHARGEN_SUBRACE_ICONS = {
   mandrake: "shadow", wrack: "wrack"
 };
 
+/** Индивидуальные живописные портреты-бюсты (.webp) для всех 19 рас. */
+export const CHARGEN_RACE_PORTRAITS = Object.freeze({
+  human:     `${RACE_PORTRAITS_BASE}race-human.webp`,
+  astartes:  `${RACE_PORTRAITS_BASE}race-astartes.webp`,
+  custodes:  `${RACE_PORTRAITS_BASE}race-custodes.webp`,
+  azuriane:  `${RACE_PORTRAITS_BASE}race-azuriane.webp`,
+  drukhari:  `${RACE_PORTRAITS_BASE}race-drukhari.webp`,
+  ynnari:    `${RACE_PORTRAITS_BASE}race-ynnari.webp`,
+  halfEldar: `${RACE_PORTRAITS_BASE}race-halfEldar.webp`,
+  harlequin: `${RACE_PORTRAITS_BASE}race-harlequin.webp`,
+  exodite:   `${RACE_PORTRAITS_BASE}race-exodite.webp`,
+  sslyth:    `${RACE_PORTRAITS_BASE}race-sslyth.webp`,
+  ogryn:     `${RACE_PORTRAITS_BASE}race-ogryn.webp`,
+  ratling:   `${RACE_PORTRAITS_BASE}race-ratling.webp`,
+  squat:     `${RACE_PORTRAITS_BASE}race-squat.webp`,
+  beastman:  `${RACE_PORTRAITS_BASE}race-beastman.webp`,
+  harpy:     `${RACE_PORTRAITS_BASE}race-harpy.webp`,
+  naga:      `${RACE_PORTRAITS_BASE}race-naga.webp`,
+  splice:    `${RACE_PORTRAITS_BASE}race-splice.webp`,
+  replicant: `${RACE_PORTRAITS_BASE}race-replicant.webp`,
+  yigori:    `${RACE_PORTRAITS_BASE}race-yigori.webp`
+});
+
+/** Индивидуальные живописные портреты-бюсты (.webp) для всех 19 субрас. */
+export const CHARGEN_SUBRACE_PORTRAITS = Object.freeze({
+  mutant:           `${SUB_PORTRAITS_BASE}sub-mutant.webp`,
+  stunted:          `${SUB_PORTRAITS_BASE}sub-stunted.webp`,
+  afriel:           `${SUB_PORTRAITS_BASE}sub-afriel.webp`,
+  inheritor:        `${SUB_PORTRAITS_BASE}sub-inheritor.webp`,
+  saintBlood:       `${SUB_PORTRAITS_BASE}sub-saintBlood.webp`,
+  primaris:         `${SUB_PORTRAITS_BASE}sub-primaris.webp`,
+  pureSeeded:       `${SUB_PORTRAITS_BASE}sub-pureSeeded.webp`,
+  pariah:           `${SUB_PORTRAITS_BASE}sub-pariah.webp`,
+  discordant:       `${SUB_PORTRAITS_BASE}sub-discordant.webp`,
+  navigator:        `${SUB_PORTRAITS_BASE}sub-navigator.webp`,
+  eldanar:          `${SUB_PORTRAITS_BASE}sub-eldanar.webp`,
+  grayman:          `${SUB_PORTRAITS_BASE}sub-grayman.webp`,
+  slaangor:         `${SUB_PORTRAITS_BASE}sub-slaangor.webp`,
+  pestigor:         `${SUB_PORTRAITS_BASE}sub-pestigor.webp`,
+  khorngor:         `${SUB_PORTRAITS_BASE}sub-khorngor.webp`,
+  tzaangor:         `${SUB_PORTRAITS_BASE}sub-tzaangor.webp`,
+  truebornDrukhari: `${SUB_PORTRAITS_BASE}sub-truebornDrukhari.webp`,
+  mandrake:         `${SUB_PORTRAITS_BASE}sub-mandrake.webp`,
+  wrack:            `${SUB_PORTRAITS_BASE}sub-wrack.webp`
+});
+
 export const CHARGEN_ARCHETYPE_ICONS = {
   champion: "sword", raptor: "jump", chosen: "starChaos", executioner: "axe",
   seeker: "scope", havoc: "heavy", apothecary: "apothecary", outcast: "chain",
@@ -184,8 +233,24 @@ export const CHARGEN_ARCHETYPE_ICONS = {
   loyal24: "greyKnight",
   // Повелители Ночи (Liber Noctis)
   nl01: "nightLords", nl02: "nlRaptor", nl03: "nlHunter", nl04: "nlFlayer",
-  nl05: "nlNecrosmith", nl06: "nlProphet", nl07: "nlHunter", nl08: "nlProphet"
+  nl05: "nlNecrosmith", nl06: "nlProphet", nl07: "nlHunter", nl08: "nlProphet",
+  nl09: "arbites", nl10: "cog"
 };
+
+/** Индивидуальные скульптурные эмблемы-символы (.webp с прозрачностью) для всех 87 архетипов всех рас. */
+export const CHARGEN_ARCHETYPE_EMBLEMS = Object.freeze(Object.fromEntries([
+  "champion", "raptor", "chosen", "executioner", "seeker", "havoc", "apothecary", "outcast",
+  "techmarine", "sorcerer", "nl01", "nl02", "nl03", "nl04", "loyal01", "skitarii",
+  "loyal15", "loyal16", "loyal17", "loyal18", "loyal19", "loyal20", "loyal21", "loyal22",
+  "loyal23", "loyal24", "heretek", "loyal12", "nl05", "nl06", "nl07", "nl08",
+  "nl09", "nl10", "apostate", "heresiarch", "renegade", "pirate", "savage", "noble",
+  "witch", "renegadePsyker", "numen", "assassin", "loyal02", "loyal03", "loyal04", "loyal05",
+  "loyal06", "loyal07", "loyal08", "loyal09", "loyal10", "loyal11", "loyal13", "loyal14",
+  "loyal25", "aelEshairr", "aelAnherit", "aelAnrathe", "aelBrathai", "aelManuidra", "aelDhan", "aelRiossaibha",
+  "aelAethLira", "aelEsdainn", "aelIdainn", "aelTainn", "aelIrikiar", "aelVeavarath", "aelAeldarii", "drFreebooter",
+  "drAssassin", "drOutcast", "drCourtier", "drDuelist", "drPitFighter", "drAlchemist", "drKabalite", "hqMime",
+  "exBeastmaster", "exArtisan", "exDragonWarrior", "exHunter", "exDragonPrince", "exWorldsinger", "exExile"
+].map(k => [k, `${ARCH_EMBLEMS_BASE}arch-${k}.webp`])));
 
 export function chargenIconUrl(key) {
   const rel = PAINTERLY_MAP[key] || PAINTERLY_MAP.aquila;
@@ -195,11 +260,34 @@ export function chargenIconUrl(key) {
 /** Художественная гримдарк-эмблема (.webp) в стиле Rogue Trader вместо векторного SVG. */
 export function chargenIcon(key, label = "") {
   const url = chargenIconUrl(key);
-  return `<img class="cg-icon cg-icon-img" data-icon-key="${esc(key)}" src="${esc(url)}" alt="" loading="lazy"${label ? ` data-tooltip="${esc(label)}"` : ""}/>`;
+  return `<img class="cg-icon cg-icon-img" data-icon-key="${esc(key)}" src="${esc(url)}" alt="" decoding="sync"${label ? ` data-tooltip="${esc(label)}"` : ""}/>`;
 }
 
 export function raceIconKey(raceKey) { return CHARGEN_RACE_ICONS[raceKey] || "aquila"; }
+export function racePortraitUrl(raceKey) {
+  const rel = CHARGEN_RACE_PORTRAITS[raceKey];
+  if (!rel) return chargenIconUrl(raceIconKey(raceKey));
+  return globalThis.foundry?.utils?.getRoute ? globalThis.foundry.utils.getRoute(rel) : rel;
+}
+export function hasRacePortrait(raceKey) { return Object.hasOwn(CHARGEN_RACE_PORTRAITS, raceKey); }
 export function subraceIconKey(subraceKey) { return CHARGEN_SUBRACE_ICONS[subraceKey] || "mutation"; }
+export function subracePortraitUrl(subraceKey) {
+  const rel = CHARGEN_SUBRACE_PORTRAITS[subraceKey];
+  if (!rel) return chargenIconUrl(subraceIconKey(subraceKey));
+  return globalThis.foundry?.utils?.getRoute ? globalThis.foundry.utils.getRoute(rel) : rel;
+}
+export function hasSubracePortrait(subraceKey) { return Object.hasOwn(CHARGEN_SUBRACE_PORTRAITS, subraceKey); }
 export function archetypeIconKey(archetypeKey) { return CHARGEN_ARCHETYPE_ICONS[archetypeKey] || "aquila"; }
+export function archetypeEmblemUrl(archetypeKey) {
+  const rel = CHARGEN_ARCHETYPE_EMBLEMS[archetypeKey];
+  if (!rel) return chargenIconUrl(archetypeIconKey(archetypeKey));
+  return globalThis.foundry?.utils?.getRoute ? globalThis.foundry.utils.getRoute(rel) : rel;
+}
+export function hasArchetypeEmblem(archetypeKey) { return Object.hasOwn(CHARGEN_ARCHETYPE_EMBLEMS, archetypeKey); }
+/** Индивидуальный живописный знак-символ архетипа без рамок и щитков. */
+export function archetypeIcon(archetypeKey, label = "") {
+  const url = archetypeEmblemUrl(archetypeKey);
+  return `<img class="cg-icon cg-icon-img cg-arch-emblem" data-arch-key="${esc(archetypeKey)}" src="${esc(url)}" alt="" width="52" height="52" decoding="sync"${label ? ` data-tooltip="${esc(label)}"` : ""}/>`;
+}
 export function hasChargenIcon(key) { return Object.hasOwn(PAINTERLY_MAP, key) || Object.hasOwn(ICONS, key); }
 export function allChargenIconKeys() { return Object.keys(ICONS); }

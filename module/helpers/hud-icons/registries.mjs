@@ -158,16 +158,22 @@ export const LEGION_WEAPON_SKINS = Object.freeze([
   "wordbearers", "salamanders", "ravenguard", "alphalegion"
 ]);
 
-/** Все 22 не-лоялистских скина, имеющих индивидуальные модели оружия (wpn-*) и брони (arm-*). */
+/** 2 дополнительных фракционных скина (Гемункулы и Арлекины) с собственными моделями оружия (wpn-*) и брони (arm-*). */
+export const EXTRA_FACTION_WEAPON_SKINS = Object.freeze([
+  "haemonculi", "harlequin"
+]);
+
+/** Все 24 не-лоялистских скина, имеющих индивидуальные модели оружия (wpn-*) и брони (arm-*). */
 export const SKINNED_WEAPON_SKINS = Object.freeze([
   ...SKINNED_CORE_SKINS,
-  ...LEGION_WEAPON_SKINS
+  ...LEGION_WEAPON_SKINS,
+  ...EXTRA_FACTION_WEAPON_SKINS
 ]);
 
 export const SKINNED_CORE_SET = new Set(SKINNED_CORE_SKINS);
 export const SKINNED_WEAPON_SET = new Set(SKINNED_WEAPON_SKINS);
 
-/** Родительский скин для естественного оружия (nat-*) 12 легионных скинов. */
+/** Родительский скин для естественного оружия (nat-*) 12 легионных и доп. фракционных скинов. */
 export const LEGION_CORE_ASSET_FALLBACK = Object.freeze({
   darkangels:    "",
   ironwarriors:  "renegade",
@@ -180,7 +186,9 @@ export const LEGION_CORE_ASSET_FALLBACK = Object.freeze({
   wordbearers:   "undivided",
   salamanders:   "",
   ravenguard:    "",
-  alphalegion:   "renegade"
+  alphalegion:   "renegade",
+  haemonculi:    "drukhari",
+  harlequin:     "aeldari"
 });
 
 export function resolveCoreAssetSkin(skin) {

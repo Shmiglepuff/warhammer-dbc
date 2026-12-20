@@ -24,12 +24,12 @@ export const DIVINATIONS = Object.freeze([
 
   D("div02", 2, 5,
     "Верь своему страху",
-    "P +5 и талант Paranoia",
+    "P +5 и талант «Паранойя»",
     { chars: { per: 5 }, talents: ["Paranoia"] }),
 
   D("div03", 6, 9,
     "Смерть во имя истины есть награда",
-    "Талант Fearless",
+    "Талант «Бесстрашный»",
     { talents: ["Fearless"] }),
 
   D("div04", 10, 13,
@@ -39,20 +39,20 @@ export const DIVINATIONS = Object.freeze([
 
   D("div05", 14, 17,
     "Будь благом братьям и погибелью врагам",
-    "Талант Hatred (любая) и Peer (повязанные с персонажем)",
+    "Талант «Ненависть (любая)» и «Связи (повязанные с персонажем)»",
     {
       talents: ["Peer (повязанные с персонажем)"],
-      customTalent: { base: "Hatred", placeholder: "Напр.: Еретики, Ксеносы, Псайкеры…" }
+      customTalent: { base: "Hatred", label: "Ненависть", placeholder: "Напр.: Еретики, Ксеносы, Псайкеры…" }
     }),
 
   D("div06", 18, 21,
     "Мудрые учатся на чужих ошибках",
-    "Ag или In +3; WS или BS -3.",
+    "A или I +3; WS или BS −3.",
     { orUp: { stats: ["ag", "int"], amount: 3 }, orDown: { stats: ["ws", "bs"], amount: -3 } }),
 
   D("div07", 22, 25,
     "Убей врага прежде, чем он солжет",
-    "Rapid Reaction или Lightning Reflexes",
+    "«Быстрая Реакция» или «Молниеносные Рефлексы»",
     { talentChoice: ["Rapid Reaction", "Lightning Reflexes"] }),
 
   D("div08", 26, 29,
@@ -102,7 +102,7 @@ export const DIVINATIONS = Object.freeze([
 
   D("div17", 68, 71,
     "Подозрительный разум — здоровый разум",
-    "Талант Paranoia и Фобия (-1)",
+    "Талант «Паранойя» и Фобия (−1)",
     { talents: ["Paranoia"], traitNote: "Фобия (−1) — уточните предмет фобии с ГМом." }),
 
   D("div18", 72, 75,
@@ -122,17 +122,17 @@ export const DIVINATIONS = Object.freeze([
 
   D("div21", 84, 87,
     "Невинность есть иллюзия",
-    "I +5 и Analytical Eye",
+    "I +5 и «Аналитический Взгляд»",
     { chars: { int: 5 }, talents: ["Analytical Eye"] }),
 
   D("div22", 88, 91,
     "Ты рожден для войны",
-    "WS, BS, S, T или A +3; I или F -3",
+    "WS, BS, S, T или A +3; I или F −3",
     { orUp: { stats: ["ws", "bs", "s", "t", "ag"], amount: 3 }, orDown: { stats: ["int", "fel"], amount: -3 } }),
 
   D("div23", 92, 95,
     "Ничто не заменит веру",
-    "W +3, Idolater",
+    "W +3, «Идолопоклонник»",
     { chars: { wp: 3 }, talents: ["Idolater"] }),
 
   D("div24", 96, 99,
@@ -232,7 +232,7 @@ export function resolveDivinationEffects(pick) {
     const spec = String(obj.customSpec || "").trim();
     talents.push(spec ? `${fx.customTalent.base} (${spec})` : `${fx.customTalent.base} (любая)`);
     if (!spec) {
-      unresolved.push({ id: entry.id, name: entry.name, field: "customSpec", reason: `укажите специализацию для ${fx.customTalent.base}` });
+      unresolved.push({ id: entry.id, name: entry.name, field: "customSpec", reason: `укажите специализацию для «${fx.customTalent.label || fx.customTalent.base}»` });
     }
   }
 

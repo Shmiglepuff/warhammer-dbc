@@ -8,6 +8,8 @@ import {
   BUILTIN_CURRENCIES,
   BUILTIN_CURRENCY_BY_KEY,
   OPTIONAL_CURRENCY_PRESETS,
+  CURRENCY_ICON_PRESETS,
+  resolveCurrencyIcon,
   normalizeCustomCurrency,
   mergeTradeCurrencies
 } from "../constants/trade-currencies.mjs";
@@ -121,14 +123,23 @@ export async function openCurrencyEditorDialog(initial = null) {
     policyRates: { imperial_only: 0.5, forbidden: 1.0, chaos_only: 0 }
   };
 
+  const curIcon = resolveCurrencyIcon(src);
   const presetBtns = !isEdit
     ? `<div class="tx-ed-span3">
         <div class="tx-ed-dem-head">Быстрый лорный шаблон (по желанию)</div>
         <div class="tx-cur-presets">${OPTIONAL_CURRENCY_PRESETS.map(p =>
-          `<button type="button" class="cg-raw tx-ed-dem" data-cur-preset="${esc(p.presetKey)}" data-tooltip="${esc(p.desc)}"><span>${esc(p.symbol)} ${esc(p.short)}</span><b>${p.ocPerUnit >= 1 ? `${p.ocPerUnit} ОЦ` : `1/${Math.round(1 / p.ocPerUnit)}`}</b></button>`
+          `<button type="button" class="cg-raw tx-ed-dem" data-cur-preset="${esc(p.presetKey)}" data-tooltip="${esc(p.desc)}"><span class="tx-cur-pre-lbl"><img class="tx-cur-ico is-xs" src="${esc(resolveCurrencyIcon(p))}" alt="" decoding="async"/> ${esc(p.short)}</span><b>${p.ocPerUnit >= 1 ? `${p.ocPerUnit} ОЦ` : `1/${Math.round(1 / p.ocPerUnit)}`}</b></button>`
         ).join("")}</div>
       </div>`
     : "";
+
+  const iconPickerHtml = `<div class="tx-ed-span3">
+    <div class="tx-ed-dem-head">Значок валюты</div>
+    <input type="hidden" name="icon" value="${esc(curIcon)}"/>
+    <div class="tx-cur-icon-grid">${CURRENCY_ICON_PRESETS.map(p =>
+      `<button type="button" class="cg-raw tx-cur-icon-opt${p.icon === curIcon ? " is-on" : ""}" data-cur-icon="${esc(p.icon)}" data-tooltip="${esc(p.label)}"><img src="${esc(p.icon)}" alt="${esc(p.label)}" decoding="async"/></button>`
+    ).join("")}</div>
+  </div>`;
 
   const marketOpts = `<option value="">— не привязана (по юрисдикции) —</option>`
     + markets.map(m => `<option value="${esc(m.key)}" ${src.boundMarketKey === m.key ? "selected" : ""}>${esc(m.name)}</option>`).join("");
@@ -136,6 +147,7 @@ export async function openCurrencyEditorDialog(initial = null) {
   const htmlContent = `<form class="tx-ed-form" data-tx-cur-form="1">
     <div class="tx-ed-grid">
       ${presetBtns}
+      ${iconPickerHtml}
       <label class="tx-ed-span2"><span>Полное название валюты</span><input type="text" name="name" value="${esc(src.name)}" placeholder="Например: Жетоны вольной станции" required/></label>
       <label><span>Короткое имя</span><input type="text" name="short" value="${esc(src.short)}" placeholder="Жетоны"/></label>
       <label><span>Символ (1–3 зн.)</span><input type="text" name="symbol" value="${esc(src.symbol)}" maxlength="4" placeholder="¤"/></label>
@@ -181,6 +193,14 @@ export async function openCurrencyEditorDialog(initial = null) {
         const root = html instanceof HTMLElement ? html : html?.[0];
         if (!root) return;
         root.addEventListener("click", (ev) => {
+          const iconBtn = ev.target?.closest?.("[data-cur-icon]");
+          if (iconBtn) {
+            const form = root.querySelector("[data-tx-cur-form]");
+            const inp = form?.querySelector("[name='icon']");
+            if (inp) inp.value = iconBtn.dataset.curIcon || "";
+            root.querySelectorAll("[data-cur-icon]").forEach(b => b.classList.toggle("is-on", b === iconBtn));
+            return;
+          }
           const btn = ev.target?.closest?.("[data-cur-preset]");
           if (!btn) return;
           const p = OPTIONAL_CURRENCY_PRESETS.find(x => x.presetKey === btn.dataset.curPreset);
@@ -190,6 +210,10 @@ export async function openCurrencyEditorDialog(initial = null) {
           form.querySelector("[name='name']").value = p.name;
           form.querySelector("[name='short']").value = p.short;
           form.querySelector("[name='symbol']").value = p.symbol;
+          const nextIcon = resolveCurrencyIcon(p);
+          const iconInp = form.querySelector("[name='icon']");
+          if (iconInp) iconInp.value = nextIcon;
+          root.querySelectorAll("[data-cur-icon]").forEach(b => b.classList.toggle("is-on", b.dataset.curIcon === nextIcon));
           form.querySelector("[name='ocPerUnit']").value = p.ocPerUnit;
           form.querySelector("[name='tier']").value = p.tier;
           form.querySelector("[name='tone']").value = p.tone;
@@ -223,6 +247,7 @@ export async function openCurrencyEditorDialog(initial = null) {
               name,
               short: String(val("short")).trim() || name,
               symbol: String(val("symbol")).trim() || "¤",
+              icon: String(val("icon")).trim(),
               ocPerUnit: Number(val("ocPerUnit")) || 0.1,
               tier: val("tier") || "retail",
               tone: val("tone") || "amber",

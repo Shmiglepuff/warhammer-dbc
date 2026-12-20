@@ -4,6 +4,7 @@
 
 import { clamp, hasActorTalentMatching } from "../../core/utils.mjs";
 import { canEditActor } from "../../core/actor-access.mjs";
+import { eliteEmblemUrl } from "../../../constants/elite-icons.mjs";
 import { getEngineDefsForActor } from "./definitions.mjs";
 import { getEngineState } from "./state.mjs";
 import {
@@ -22,16 +23,20 @@ const _panelUiState = new Map();
 const _uiStorageKey = (actorId) => `wh-dbc.coreDeck.${actorId}`;
 
 function _readUi(actorId) {
-  if (!actorId) return { activeKey: "", showAll: false };
+  if (!actorId) return { activeKey: "", showAll: false, collapsed: {} };
   if (_panelUiState.has(actorId)) return _panelUiState.get(actorId);
   let parsed = null;
   try {
     const raw = globalThis.localStorage?.getItem?.(_uiStorageKey(actorId));
     if (raw) parsed = JSON.parse(raw);
   } catch { /* ignore */ }
+  const collapsed = (parsed?.collapsed && typeof parsed.collapsed === "object" && !Array.isArray(parsed.collapsed))
+    ? { ...parsed.collapsed }
+    : {};
   const st = {
     activeKey: typeof parsed?.activeKey === "string" ? parsed.activeKey : "",
-    showAll: Boolean(parsed?.showAll)
+    showAll: Boolean(parsed?.showAll),
+    collapsed
   };
   _panelUiState.set(actorId, st);
   return st;
@@ -42,7 +47,8 @@ export function setCoreEnginesUiState(actorId, patch = {}) {
   const cur = _readUi(actorId);
   const next = {
     activeKey: patch.activeKey !== undefined ? String(patch.activeKey || "") : cur.activeKey,
-    showAll: patch.showAll !== undefined ? Boolean(patch.showAll) : cur.showAll
+    showAll: patch.showAll !== undefined ? Boolean(patch.showAll) : cur.showAll,
+    collapsed: patch.collapsed !== undefined ? { ...cur.collapsed, ...patch.collapsed } : { ...cur.collapsed }
   };
   _panelUiState.set(actorId, next);
   try {
@@ -80,6 +86,7 @@ function buildOneCoreEngineCtx(actor, def, editable) {
     const value = Number(state.counters[cDef.key]) || 0;
     const max = Math.max(0, Number(state.caps[cDef.capKey]) || 0);
     const showPips = max > 0 && max <= 12;
+    const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
     const pips = showPips
       ? Array.from({ length: clamp(max, 0, 12) }, (_, idx) => ({ n: idx + 1, on: idx + 1 <= value }))
       : [];
@@ -88,6 +95,7 @@ function buildOneCoreEngineCtx(actor, def, editable) {
       label: cDef.label,
       value,
       max,
+      pct,
       showPips,
       pips,
       canDec: editable && value > 0,
@@ -164,11 +172,14 @@ function buildOneCoreEngineCtx(actor, def, editable) {
       reqHints.length ? `Требуется: ${reqHints.join(", ")}` : ""
     ].filter(Boolean).join(" — ");
 
+    const isFree = cost === 0 && !sp.extraCost;
     return {
       i,
       name: sp.name,
-      badge: badgeParts.length ? badgeParts.join(" ") : "0",
+      badge: badgeParts.length ? badgeParts.join(" ") : "Своб.",
+      isFree,
       stageLocked,
+      talentLocked,
       reqTag: reqHints[0] || "",
       dis,
       tooltip
@@ -183,7 +194,9 @@ function buildOneCoreEngineCtx(actor, def, editable) {
     god: def.god || "",
     theme: def.theme || "chaos",
     icon: def.icon || "fa-solid fa-crown",
+    emblemUrl: eliteEmblemUrl({ name: def.name, god: def.god }),
     hasStages: Boolean(def.hasStages),
+    hasMetaBar: Boolean(def.hasStages || capPills.length),
     maxStage: def.maxStage ?? 5,
     stage: state.stage,
     stages,
@@ -218,6 +231,7 @@ export function coreEnginesPanelContext(actor) {
 
   const engines = list.map(e => ({
     ...e,
+    collapsed: Boolean(ui.collapsed?.[e.key]),
     isTabActive: e.key === activeKey,
     isVisible: !multi || showAll || e.key === activeKey
   }));
@@ -286,6 +300,20 @@ export function wireCoreEngines(html, actor) {
     btn.addEventListener("click", ev => {
       ev.preventDefault();
       openEliteEngineHub(actor, { engineKey: engKeyOf(btn) });
+    });
+  });
+
+  deck.querySelectorAll("[data-ce-collapse]").forEach(btn => {
+    btn.addEventListener("click", ev => {
+      ev.preventDefault();
+      const card = btn.closest(".ceng-card[data-ceng-key]");
+      const key = card?.dataset?.cengKey || "";
+      if (!card || !key) return;
+      const nextCollapsed = !card.classList.contains("is-collapsed");
+      card.classList.toggle("is-collapsed", nextCollapsed);
+      btn.setAttribute("aria-expanded", String(!nextCollapsed));
+      btn.dataset.tooltip = nextCollapsed ? "Развернуть панель архетипа" : "Свернуть панель архетипа";
+      setCoreEnginesUiState(actorId, { collapsed: { [key]: nextCollapsed } });
     });
   });
 

@@ -4,6 +4,7 @@
 import { applyCreationActorState, applyCreationPostPools, prepareCreationContext } from "./apply-actor-state.mjs";
 import { applyCreationOrigins } from "./apply-origins.mjs";
 import { applyCreationGrants } from "./apply-grants.mjs";
+import { flushTalentHookQueue } from "../../../helpers/talent-queue.mjs";
 
 export class ApplyCreationMixin {
   /**
@@ -15,6 +16,9 @@ export class ApplyCreationMixin {
     const { appliedPaths, rolledRaceFate, nextSubXp, rolledStartCor, fastLearnerXpBonus, fastLearnerPct } = await applyCreationActorState(this, ctx);
     const { traits: originTraits, nlx } = await applyCreationOrigins(this, ctx);
     const grants = await applyCreationGrants(this, ctx, { appliedPaths, nlx });
+    // Сбрасываем очередь хуков талантов (Sound Constitution / Psy Rating) ДО _applyLegion (Имперские Кулаки +5 Ран),
+    // чтобы не было асинхронной гонки записи system.wounds.max.
+    await flushTalentHookQueue(this.actor);
     if (ctx.raceKey === "astartes") {
       if (ctx.geneSeed?.legion && typeof this._applyLegion === "function") {
         await this._applyLegion({ silent: true, autoCurse: true });
@@ -22,11 +26,11 @@ export class ApplyCreationMixin {
         await this._syncGeneOrganItems();
       }
     }
-    await applyCreationPostPools(this, ctx, { rolledRaceFate });
+    await applyCreationPostPools(this, ctx, { rolledRaceFate, appliedPaths });
 
     const totalTraits = originTraits + grants.traits;
     const subXpNote = nextSubXp > 0 ? `, субраса −${nextSubXp} XP` : "";
-    const flNote = fastLearnerXpBonus ? `, Fast Learner (${fastLearnerPct > 0 ? "+" : ""}${fastLearnerPct}%): ${fastLearnerXpBonus > 0 ? "+" : ""}${fastLearnerXpBonus} XP` : "";
+    const flNote = fastLearnerXpBonus ? `, Ловит на Лету (${fastLearnerPct > 0 ? "+" : ""}${fastLearnerPct}%): ${fastLearnerXpBonus > 0 ? "+" : ""}${fastLearnerXpBonus} XP` : "";
     const corNote = rolledStartCor > 0 ? `, Порча +${rolledStartCor}` : "";
     ui?.notifications?.info?.(
       `🧙 Создание: ${ctx.race?.label}${ctx.arch ? ` / ${ctx.arch.name}` : ""} — `

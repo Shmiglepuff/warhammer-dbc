@@ -76,7 +76,11 @@ export class CharGenAptitudesMixin {
 
   /** Умный подбор 8 склонностей под архетип, роль (псайкер/техножрец), стартовые навыки и сильнейшие характеристики. */
   _autoAptitudes() {
-    const S = this.S, arch = this.arch, tot = this._totals(), base = this._base(), bon = arch?.charBonus || {};
+    const S = this.S, arch = this.arch, tot = this._totals(), base = this._base();
+    const bon = { ...(arch?.charBonus || {}) };
+    for (const [k, v] of Object.entries(this._aeldariBundle?.()?.resolvedArchMods || {})) {
+      if (v) bon[k] = (bon[k] || 0) + v;
+    }
     const isPariah = ["pariah", "stunted"].includes(S.subKey);
     const pastKey = this._pastKey();
     const isPsyker = !isPariah && Boolean(
@@ -213,7 +217,7 @@ export class CharGenAptitudesMixin {
 
     const virtueNote = virtueXpModeEnabled() && S.align === "loyalist" && !this._noAlign()
       ? `<div class="cg-boon warn cg-apt-virtue-note"><h5><i class="fa-solid fa-scale-balanced"></i>Режим Добродетели</h5>
-        <p>В мире включена покупка Характеристик и Талантов по Добродетели (Книга Трона). Склонности по-прежнему определяют цены Навыков.</p></div>`
+        <p>В мире включён режим Добродетели (Книга Трона): цены Характеристик, Навыков и Талантов определяются выбранной Добродетелью. Склонности сохраняются на листе как справочные.</p></div>`
       : "";
 
     return `<aside class="cg-detail cg-apt-summary" data-scroll-key="apt-summary">
@@ -250,7 +254,7 @@ export class CharGenAptitudesMixin {
     }).join("");
     const allSkills = [
       ...Object.entries(SKILLS_DEF).map(([k, d]) => ({ key: k, label: d.label })),
-      ...Object.entries(GROUP_SKILLS_DEF).map(([k, d]) => ({ key: k, label: d.label }))
+      ...Object.entries(GROUP_SKILLS_DEF).filter(([, d]) => !d.alwaysFriendly).map(([k, d]) => ({ key: k, label: d.label }))
     ].sort((a, b) => a.label.localeCompare(b.label, "ru"));
     const skillChips = allSkills.map(s => {
       const on = skSel.has(s.key), locked = !on && skSel.size >= 6;
@@ -268,12 +272,20 @@ export class CharGenAptitudesMixin {
     const S = this.S, picksArr = S.aptitudes || [], picks = new Set(picksArr), full = picks.size >= APT_MAX;
     const swapTarget = full ? ((S.aptSwapSlot && picks.has(S.aptSwapSlot)) ? S.aptSwapSlot : picksArr[0]) : null;
     const previewSkills = this._aptPreviewSkills();
-    const tot = this._totals(), base = this._base(), bon = this.arch?.charBonus || {};
+    const tot = this._totals(), base = this._base();
+    const bon = { ...(this.arch?.charBonus || {}) };
+    for (const [k, v] of Object.entries(this._aeldariBundle?.()?.resolvedArchMods || {})) {
+      if (v) bon[k] = (bon[k] || 0) + v;
+    }
+    const isPariah = S.subKey === "pariah" || S.subKey === "stunted";
 
     const presetsHtml = APT_PRESETS.map(p => {
-      const active = picks.size === p.apts.length && p.apts.every(a => picks.has(a));
-      const tip = `${p.label}: ${p.apts.map(a => APTITUDES[a] || a).join(", ")}`;
-      return `<button type="button" class="cg-raw cg-apt-preset ${active ? "on" : ""}" data-apt-preset="${esc(p.key)}" data-tooltip="${esc(tip)}">
+      const blockedPreset = isPariah && p.key === "psyker";
+      const active = !blockedPreset && picks.size === p.apts.length && p.apts.every(a => picks.has(a));
+      const tip = blockedPreset
+        ? "Недоступно для Парии / Урезанного"
+        : `${p.label}: ${p.apts.map(a => APTITUDES[a] || a).join(", ")}`;
+      return `<button type="button" class="cg-raw cg-apt-preset ${active ? "on" : ""} ${blockedPreset ? "is-disabled" : ""}" data-apt-preset="${esc(p.key)}"${blockedPreset ? " disabled" : ""} data-tooltip="${esc(tip)}">
         <i class="fa-solid ${p.icon}"></i><span>${esc(p.label)}</span></button>`;
     }).join("");
 
@@ -296,17 +308,20 @@ export class CharGenAptitudesMixin {
     }).join("");
 
     const specCards = APT_SPEC_META.map(m => {
-      const on = picks.has(m.key);
-      const syns = on ? "" : this._aptSynergyHtml(m.key, picksArr, swapTarget, previewSkills);
-      const tip = !on && full && swapTarget ? `Клик заменит «${APTITUDES[swapTarget] || swapTarget}»` : "";
-      return `<a class="cg-apt-card ${on ? "on" : ""} ${!on && full ? "swap-ready" : ""}" data-apt="${m.key}" ${tip ? `data-tooltip="${esc(tip)}"` : ""}>
-        <span class="cg-apt-ico"><i class="fa-solid ${m.icon}"></i></span>
+      const locked = isPariah && m.key === "psyker";
+      const on = !locked && picks.has(m.key);
+      const syns = (on || locked) ? "" : this._aptSynergyHtml(m.key, picksArr, swapTarget, previewSkills);
+      const tip = locked
+        ? "Недоступно для Парии / Урезанного"
+        : (!on && full && swapTarget ? `Клик заменит «${APTITUDES[swapTarget] || swapTarget}»` : "");
+      return `<a class="cg-apt-card ${on ? "on" : ""} ${!on && !locked && full ? "swap-ready" : ""} ${locked ? "is-disabled" : ""}" data-apt="${m.key}"${locked ? ` aria-disabled="true" style="opacity:.45;cursor:not-allowed;"` : ""} ${tip ? `data-tooltip="${esc(tip)}"` : ""}>
+        <span class="cg-apt-ico"><i class="fa-solid ${locked ? "fa-lock" : m.icon}"></i></span>
         <span class="cg-apt-tx">
           <b>${esc(APTITUDES[m.key])}</b>
-          <small>${esc(m.hint)}</small>
+          <small>${esc(locked ? "Заблокировано субрасой" : m.hint)}</small>
           ${syns}
         </span>
-        <span class="cg-apt-chk"><i class="fa-solid ${on ? "fa-check" : (full ? "fa-arrows-rotate" : "fa-check")}"></i></span>
+        <span class="cg-apt-chk"><i class="fa-solid ${locked ? "fa-ban" : on ? "fa-check" : (full ? "fa-arrows-rotate" : "fa-check")}"></i></span>
       </a>`;
     }).join("");
 

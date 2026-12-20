@@ -1,5 +1,4 @@
-// Предвычисленный словарь «английское имя → русское имя» из GEAR_LIBRARY и TOOLS_LIBRARY.
-// Вынесен отдельно, чтобы gear-localization.mjs не тянул на старте ~3 МБ каталогов и патчей.
+// Автоматически синхронизирован с GEAR_LIBRARY и TOOLS_LIBRARY (tests/perf-optimizations.test.mjs).
 export const GEAR_LIBRARY_NAMES = Object.freeze({
   "adrenal infusions": "Адреналиновые Вливатели",
   "amethyst of distortion": "Аметист Искажения",
@@ -97,13 +96,18 @@ export const GEAR_LIBRARY_NAMES = Object.freeze({
   "double throne": "Двойной Трон",
   "dreamstone": "Камень Снов",
   "drukhari battery": "Друкхарийская Батарейка",
+  "drukhari medkit": "Медкит Друкхари",
+  "drukhari vox bead": "Вокс-Бусина Друкхари",
   "eclipse pulsator": "Пульсатор Затмения",
   "ejector": "Выбрасыватель",
   "eldar battery": "Эльдарская Батарейка",
+  "eldar medkit": "Медкит Эльдар",
+  "eldar vox bead": "Вокс-Бусина Эльдар",
   "emperor s taro": "Таро Императора",
   "endless grasp": "Бесконечная Хватка",
   "energy shield": "Энергетический Щит",
   "exalted icon": "Возвышенная Икона",
+  "exodite algae feed": "Водоросли (Корм Экзодитов)",
   "exsanguinator vial": "Фляга Эксангвинатора",
   "extinguisher": "Тушитель",
   "eyes of kurnous": "Глаза Курноуса",
@@ -351,10 +355,5 @@ export const GEAR_LIBRARY_NAMES = Object.freeze({
   "wraithbone shard": "Психокостяной Осколок",
   "wraithbone shear": "Психокостяные Ножницы",
   "wraithbone vessel": "Психокостяной Сосуд",
-  "wraithlock": "Психозамок",
-  "водоросли корм экзодитов": "Exodite Algae Feed",
-  "вокс бусина друкхари": "Drukhari Vox-Bead",
-  "вокс бусина эльдар": "Eldar Vox-Bead",
-  "медкит друкхари": "Drukhari Medkit",
-  "медкит эльдар": "Eldar Medkit"
+  "wraithlock": "Психозамок"
 });

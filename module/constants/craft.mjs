@@ -16,14 +16,28 @@ import { SKILL_RANKS } from "./characteristics.mjs";
 // Порядок Редкости для выпадающего списка: −5..+5, 0 по центру.
 export const RARITY_ORDER = [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5];
 
-// ── Качество: множитель Банка + модификатор сложности (стр. 165, 467) ───────
+// ── Качество: множитель Банка + модификатор сложности (корбук стр. 165, 467;
+//    кн. Аэльдари стр. 126, 134; кн. Друкхари стр. 110) ──────────────────────
 export const CRAFT_QUALITY = {
-  poor:    { label: "Низкое (Poor.Q)",     bankMult: 0.25, diff:  10 },
-  common:  { label: "Обычное (Comm.Q)",    bankMult: 1,    diff:   0 },
-  good:    { label: "Хорошее (Good.Q)",    bankMult: 4,    diff: -10 },
-  best:    { label: "Высшее (Best.Q)",     bankMult: 14,   diff: -20 },
-  artisan: { label: "Ремесленное (Arts.Q)",bankMult: 40,   diff: -70, aeldariOnly: true }
+  poor:    { label: "Низкое (Poor.Q)",      bankMult: 0.25, diff:  10, xenosDiff:  10 },
+  common:  { label: "Обычное (Comm.Q)",     bankMult: 1,    diff:   0, xenosDiff:   0 },
+  good:    { label: "Хорошее (Good.Q)",     bankMult: 4,    diff: -10, xenosDiff: -20 },
+  best:    { label: "Высшее (Best.Q)",      bankMult: 14,   diff: -20, xenosDiff: -30 },
+  artisan: { label: "Ремесленное (Arts.Q)", bankMult: 36,   diff: -70, xenosDiff: -70, aeldariOnly: true, shieldGearMult: 18 }
 };
+
+/** Модификатор сложности Качества (для Аэльдари/Друкхари: Good −20, Best −30, Arts −70). */
+export function craftQualityDiff(quality, category = null) {
+  const q = CRAFT_QUALITY[quality] || CRAFT_QUALITY.common;
+  return category?.xenosQuality ? (q.xenosDiff ?? q.diff) : q.diff;
+}
+
+/** Множитель Банка Качества (Arts.Q: ×36 для оружия/брони, ×18 для силовых щитов и снаряжения; кн. Аэльдари стр. 126). */
+export function craftQualityBankMult(quality, category = null) {
+  const q = CRAFT_QUALITY[quality] || CRAFT_QUALITY.common;
+  if (quality === "artisan" && category?.artisanHalfBank && q.shieldGearMult) return q.shieldGearMult;
+  return q.bankMult;
+}
 
 // ── Редкость → модификатор сложности (стр. 165, таблица реквизиции) ──────────
 export const RARITY_LABELS = {
@@ -48,7 +62,8 @@ export const CRAFT_TOOLS = [
   { key: "common",  mod:   0, label: "Обычные",                  note: "Стандартный набор." },
   { key: "good",    mod: +10, label: "Качественные (Good.Q)",    note: "Плазменная кузница, полноценная лаборатория." },
   { key: "best",    mod: +20, label: "Очень качественные (Best.Q)", note: "Полевая кузница Механикум, Апотекарион." },
-  { key: "master",  mod: +30, label: "Мастерский комплект",      note: "Стационарная/корабельная кузница Механикум." }
+  { key: "master",  mod: +30, label: "Мастерский комплект",      note: "Стационарная/корабельная кузница Механикум, Апотекарион Астартес." },
+  { key: "haemLab", mod: +60, label: "Лаборатория Гемункула",    note: "Стационарный комплекс R5 (+60 крафт/исследование; +80 Medicae/Chymistry/Chymist; кн. Друкхари стр. 63)." }
 ];
 
 // ── Категории предметов: навыки крафта (req) и навыки исследования (research) ─
@@ -68,7 +83,9 @@ export const CRAFT_CATEGORIES = [
   C("primWeapon", "Примитивное оружие",          "primWeapon",   [ G("trade", "Weaponsmith") ],                                       [5, 10, 20, null, null, null, null]),
   C("firearm",    "Огнестрельное оружие",        "firearm",   [ G("trade", "Weaponsmith") ],                                       [10, 15, 30, 55, 100, 250, 750]),
   C("bolt",       "Болт-оружие",                 "bolt",  [ G("trade", "Weaponsmith"), S("techUse"), G("forbiddenLore", "Mechanicum") ], [null, null, 40, 75, 200, 700, 2000], { alt: "For.Lore (Mechanicum или Astartes)" }),
-  C("lasPlasma",  "Лаз, Плазма, Мельта",         "lasPlasma",[ G("trade", "Weaponsmith"), S("techUse"), G("forbiddenLore", "Mechanicum") ], [20, 20, 30, 75, 250, 1000, 2300], { alt: "Лаз — без For.Lore" }),
+  C("lasWeapon",  "Лаз-оружие",                  "lasPlasma",[ G("trade", "Weaponsmith"), S("techUse") ],                         [20, 20, 30, 75, 250, 1000, 2300]),
+  C("lasPlasma",  "Плазма и Мельта",             "lasPlasma",[ G("trade", "Weaponsmith"), S("techUse"), G("forbiddenLore", "Mechanicum") ], [20, 20, 30, 75, 250, 1000, 2300]),
+  C("volkiteGrav","Волькитовое и грав-оружие",   "mechWeapon",[ G("trade", "Weaponsmith"), S("techUse"), G("forbiddenLore", "Archeotech") ], [null, null, null, 100, 300, 1000, 2300], { alt: "Корбук стр. 467: For.Lore (Archeotech)" }),
   C("flamer",     "Огнемёты",                    "flamer",   [ G("trade", "Weaponsmith"), S("techUse") ],                         [10, 10, 20, 40, 80, 200, 600]),
   C("launcher",   "Пусковые установки",          "launcher", [ G("trade", "Weaponsmith"), S("techUse") ],                     [5, 10, 20, 45, 90, 220, 700]),
   C("grenade",    "Гранаты и ракеты",            "grenade",[ G("trade", "Weaponsmith"), S("techUse") ],                        [2, 4, 8, 15, 30, 90, 250]),
@@ -76,16 +93,17 @@ export const CRAFT_CATEGORIES = [
   C("ammo",       "Боеприпасы",                  "ammo",  [ G("trade", "Weaponsmith") ],                                       [1, 2, 4, 10, 20, 60, 120]),
   C("chainShock", "Пило и Шоковое оружие",       "chainShock", [ G("trade", "Weaponsmith"), S("techUse") ],                         [15, 15, 30, 55, 100, 250, 750]),
   C("powerWeapon","Силовое оружие",              "powerWeapon", [ G("trade", "Weaponsmith"), S("techUse"), G("forbiddenLore", "Mechanicum") ], [null, null, null, 75, 200, 700, 2000]),
-  C("psychicW",   "Психосиловое оружие",         "psychicW",[ G("trade", "Weaponsmith"), G("forbiddenLore", "Warp") ],          [null, null, null, null, 400, 1000, 2300]),
+  C("psychicW",   "Психосиловое оружие",         "psychicW",[ G("trade", "Weaponsmith"), G("forbiddenLore", "Warp") ],          [null, null, null, null, 400, 1000, 2300], { alt: "Пронизывание (стр. 468): всегда как Comm.Q, ГМ может снизить Банк до −90%" }),
   C("weaponMod",  "Модификации оружия",          "weaponMod",   [ G("trade", "Weaponsmith"), S("techUse") ],                         [5, 10, 15, 30, 70, 160, 350]),
   C("armor",      "Броня",                       "armor", [ G("trade", "Armourer") ],                                          [10, 20, 40, 80, 200, 700, 1500]),
-  C("powerArmor", "Силовая броня",               "powerArmor", [ G("trade", "Armourer"), S("techUse") ],                       [null, null, null, 100, 250, 900, 2500]),
+  C("powerArmor", "Силовая и Ячеистая броня",    "powerArmor", [ G("trade", "Armourer"), S("techUse") ],                       [null, null, null, 100, 250, 900, 2500]),
   C("exoSuit",    "Экзо-Костюмы / Терминаторская","exoSuit", [ G("trade", "Armourer"), S("techUse"), G("forbiddenLore", "Mechanicum") ], [null, null, null, 200, 500, 1800, 5000]),
   C("armorMod",   "Модификации брони",           "armorMod",   [ G("trade", "Armourer"), S("techUse") ],                            [5, 10, 20, 40, 100, 300, 700]),
-  C("systems",    "Системы",                     "systems",[ S("techUse"), G("forbiddenLore", "Mechanicum") ],                  [null, 20, 40, 75, 150, 500, 800]),
-  C("shield",     "Силовые щиты",                "shield", [ S("techUse"), G("forbiddenLore", "Archeotech") ],             [null, null, null, 80, 200, 700, 2000], { alt: "Технолог.: Archeotech/Mechanicum · Чародейские: Schol.Lore(Occult)+For.Lore(Heresy/Warp)" }),
-  C("gear",       "Снаряжение",                  "gear", [ S("techUse") ],                                                 [5, 10, 20, 40, 100, 300, 700]),
-  C("tools",      "Инструменты",                 "tools", [ S("techUse") ],                                                    [2, 5, 10, 30, 80, 250, 600]),
+  C("systems",    "Системы",                     "systems",[ S("techUse"), G("forbiddenLore", "Mechanicum") ],                  [null, 20, 40, 75, 150, 500, 800], { artisanHalfBank: true }),
+  C("shield",     "Технологические щиты",        "shield", [ S("techUse"), G("forbiddenLore", "Archeotech") ],             [null, null, null, 80, 200, 700, 2000], { artisanHalfBank: true, alt: "For.Lore (Archeotech или Mechanicum)" }),
+  C("warpShield", "Чародейские щиты",            "shield", [ G("scholasticLore", "Occult"), G("forbiddenLore", "Warp") ],  [null, null, null, 80, 200, 700, 2000], { artisanHalfBank: true, alt: "For.Lore (Heresy или Warp)" }),
+  C("gear",       "Снаряжение",                  "gear", [ S("techUse") ],                                                 [5, 10, 20, 40, 100, 300, 700], { artisanHalfBank: true }),
+  C("tools",      "Инструменты",                 "tools", [ S("techUse") ],                                                    [2, 5, 10, 30, 80, 250, 600], { artisanHalfBank: true }),
   C("bionics",    "Бионика и Мехадендриты",      "bionics",[ S("techUse"), G("forbiddenLore", "Mechanicum") ],                 [null, 15, 25, 50, 120, 320, 750]),
   C("cyber",      "Кибернетика",                 "cyber",[ S("techUse"), G("forbiddenLore", "Mechanicum") ],                 [null, 20, 35, 70, 150, 400, 1000]),
   C("chem",       "Химия (наркотики и яды)",     "chem",  [ G("trade", "Chymist") ],                                           [1, 2, 4, 10, 20, 60, 120]),
@@ -96,21 +114,24 @@ export const CRAFT_CATEGORIES = [
   C("skimmer",    "Скиммеры",                    "skimmer",[ G("trade", "Engineer") ],                                         [null, null, null, null, 700, 1200, 2000], { machine: true }),
   C("demonHull",  "Оболочки демонических машин", "demonHull", [ G("trade", "Engineer"), G("forbiddenLore", "Warp") ],              [15, 20, 30, 50, 100, 175, 350], { machine: true }),
   // ── Аэльдари и Друкхари: Психокость, Руны, Биоскульптура ──────────────────
-  C("wraithboneGear", "Психокостяное оружие/броня (Аэльдари)", "psychicW", [ G("trade", "Bonesinger"), G("forbiddenLore", "Warp") ], [null, 15, 30, 70, 160, 450, 1200], { alt: "Костопевец: 4 ч призыва = 100 г × СУ психокости" }),
-  C("eldarRunes",     "Руны и Камни Душ (Аэльдари)",           "psychicW", [ G("trade", "Bonesinger"), G("scholasticLore", "Occult") ], [null, null, 25, 60, 150, 400, 1000]),
-  C("drukhariCraft",  "Оружие/Броня Комморага (Друкхари)",     "armor",    [ G("trade", "Weaponsmith"), S("techUse") ],               [10, 20, 35, 75, 180, 500, 1400], { alt: "Поддерживает Arts.Q (−70, Банк ×40)" }),
-  C("haemFleshcraft", "Биоскульптура и Гомункулярии (Гемункул)","chem",    [ S("medicae"), G("trade", "Chymist") ],                   [10, 20, 40, 90, 220, 600, 1600], { alt: "Лаборатория Гемункула: +60 крафт, +80 Medicae/Chymist" })
+  C("wraithboneGear", "Психокостяное оружие/броня (Аэльдари)", "psychicW", [ G("forbiddenLore", "Bonesinger") ], [null, 15, 30, 70, 160, 450, 1200], { xenosQuality: true, bonesinger: true, alt: "Певец Кости (стр. 296–297): For.Lore(Bonesinger)(F/I), +5 за бPR (>0); призыв: 4 ч → 100 г × Успехи" }),
+  C("eldarRunes",     "Руны и Камни Душ (Аэльдари)",           "psychicW", [ G("forbiddenLore", "Bonesinger"), G("scholasticLore", "Occult") ], [null, null, 25, 60, 150, 400, 1000], { xenosQuality: true, bonesinger: true, artisanHalfBank: true, alt: "Аэльдари (стр. 126, 297): Arts.Q для снаряжения ×18, Good −20 / Best −30" }),
+  C("drukhariCraft",  "Оружие/Броня Комморага (Друкхари)",     "armor",    [ G("trade", "Weaponsmith"), S("techUse") ],               [10, 20, 35, 75, 180, 500, 1400], { xenosQuality: true, alt: "Друкхари (стр. 110): Good −20, Best −30, Arts −70 (Банк ×36; нельзя улучшать до Arts.Q)" }),
+  C("haemFleshcraft", "Биоскульптура и Гомункулярии (Гемункул)","chem",    [ S("medicae"), G("trade", "Chymist") ],                   [10, 20, 40, 90, 220, 600, 1600], { xenosQuality: true, alt: "Лаборатория Гемункула (стр. 63): +60 крафт, +80 Medicae/Chymistry/Chymist" })
 ];
 
 /**
- * Призыв Психокости (Костопевец, Аэльдари): 4 часа пения без материалов →
- * 100 г психокости за каждый Успех (множитель ×(1+бPR) при психической подпитке).
+ * Призыв Психокости (Певец Кости, Книга Аэльдари стр. 296): 4 часа песнопения →
+ * тест For.Lore (Bonesinger)(F)+10 или Musician(F)+10 → 100 г молодой психокости
+ * (или стелхене) за каждый Успех; для психопластика количество Успехов утраивается (300 г/Успех).
  */
-export function summonWraithbone({ deg = 0, basePR = 0, hours = 4 } = {}) {
+export function summonWraithbone({ deg = 0, hours = 4, material = "wraithbone" } = {}) {
   const shifts = Math.max(1, Math.floor((Number(hours) || 4) / 4));
-  const perShiftGrams = Math.max(0, Number(deg) || 0) * 100 * (1 + Math.max(0, Number(basePR) || 0));
+  const mult = material === "psychoplastic" ? 3 : 1;
+  const perShiftGrams = Math.max(0, Number(deg) || 0) * 100 * mult;
   return {
     shifts,
+    material,
     grams: perShiftGrams * shifts,
     kg: Number(((perShiftGrams * shifts) / 1000).toFixed(2))
   };
@@ -198,7 +219,7 @@ const CRAFT_GROUPS  = ["trade", "forbiddenLore", "scholasticLore"];
 const RESEARCH_FLAT = ["techUse", "medicae", "logic"];
 const RESEARCH_GRPS = ["linguistics", "forbiddenLore", "scholasticLore"];
 
-export function buildAvailableSkills(actor, research = false) {
+export function buildAvailableSkills(actor, research = false, reqs = []) {
   const out = [];
   const chars = actor?.system?.characteristics || {};
   const untr = (charKey) => (chars[charKey]?.total ?? 0) - 20;
@@ -211,7 +232,7 @@ export function buildAvailableSkills(actor, research = false) {
     if (!flatOk.includes(key)) continue;
     const sk = actor?.system?.skills?.[key];
     out.push({ value: `skill:${key}`, label: def.label,
-      total: sk?.total ?? untr(def.char), rankBonus: rank(sk?.rank),
+      total: sk?.total ?? untr(def.char), rankBonus: rank(sk?.rank), char: def.char || "int",
       isLore: false, isTrade: false });
   }
   for (const [gkey, gdef] of Object.entries(GROUP_SKILLS_DEF)) {
@@ -220,8 +241,32 @@ export function buildAvailableSkills(actor, research = false) {
     entries.forEach((e, idx) => {
       const spec = e.specialty || e.name || "—";
       out.push({ value: `group:${gkey}:${idx}`, spec, label: `${gdef.label} (${ruSpecialty(spec)})`,
-        total: e.total ?? untr(e.char || gdef.char), rankBonus: rank(e.rank),
+        total: e.total ?? untr(e.char || gdef.char), rankBonus: rank(e.rank), char: e.char || gdef.char || "int",
         isLore: LORE_GROUPS.includes(gkey), isTrade: gkey === "trade" });
+    });
+  }
+  // Добавляем явные неизученные варианты для требуемых категорией групповых навыков,
+  // чтобы suggestOption не подменял отсутствующий Trade/Lore на «Выживание» и сохранял синергию.
+  for (const req of (Array.isArray(reqs) ? reqs : [])) {
+    if (!req?.group || !groupOk.includes(req.group)) continue;
+    const gdef = GROUP_SKILLS_DEF[req.group];
+    if (!gdef) continue;
+    const spec = String(req.spec || "").trim();
+    const already = out.some(o => o.value.startsWith(`group:${req.group}:`) && (!spec || specialtyMatches(o.spec || o.label, spec)));
+    if (already) continue;
+    const val = `group:${req.group}:untrained:${spec || "any"}`;
+    if (out.some(o => o.value === val)) continue;
+    const specRu = spec ? ` (${ruSpecialty(spec)})` : "";
+    out.push({
+      value: val,
+      spec,
+      label: `${gdef.label}${specRu} [неизуч.]`,
+      total: untr(gdef.char),
+      rankBonus: -20,
+      char: gdef.char || "int",
+      isLore: LORE_GROUPS.includes(req.group),
+      isTrade: req.group === "trade",
+      untrained: true
     });
   }
   return out;
@@ -236,8 +281,11 @@ export function suggestOption(available, req) {
     if (o) return o.value;
   }
   if (req.group) {
-    const byName = available.find(a => a.value.startsWith(`group:${req.group}:`) && specialtyMatches(a.spec || a.label, req.spec || ""));
-    if (byName) return byName.value;
+    // Сначала ищем изученный навык точной специализации, затем неизученный точной специализации, затем любой из группы.
+    const trainedExact = available.find(a => !a.untrained && a.value.startsWith(`group:${req.group}:`) && specialtyMatches(a.spec || a.label, req.spec || ""));
+    if (trainedExact) return trainedExact.value;
+    const untrainedExact = available.find(a => a.untrained && a.value.startsWith(`group:${req.group}:`) && specialtyMatches(a.spec || a.label, req.spec || ""));
+    if (untrainedExact) return untrainedExact.value;
     const anyG = available.find(a => a.value.startsWith(`group:${req.group}:`));
     if (anyG) return anyG.value;
   }
@@ -249,11 +297,12 @@ export function suggestOption(available, req) {
 // Синергия крафта (стр. 467):
 //   • Trade в тесте → прочие навыки получают +10, Знания +20;
 //   • без Trade, но с Tech-Use/Medicae → Знания получают +10.
-// mods: { rarityMod, qualityMod, toolMod, gmMod, improveMod, fatigueMod }
+// mods: { rarityMod, qualityMod, toolMod, gmMod, improveMod, fatigueMod, talentMod, bonesingerMod }
 export function computeCombined(selectedOpts, mods = {}) {
   const opts = selectedOpts.filter(Boolean);
   const external = (mods.rarityMod || 0) + (mods.qualityMod || 0)
-    + (mods.toolMod || 0) + (mods.gmMod || 0) + (mods.improveMod || 0) + (mods.fatigueMod || 0);
+    + (mods.toolMod || 0) + (mods.gmMod || 0) + (mods.improveMod || 0) + (mods.fatigueMod || 0)
+    + (mods.talentMod || 0) + (mods.bonesingerMod || 0);
   if (!opts.length) return { limit: null, external, rows: [] };
 
   const hasTrade   = opts.some(o => o.isTrade);
@@ -267,7 +316,17 @@ export function computeCombined(selectedOpts, mods = {}) {
   const rows = opts.map(o => {
     const s = syn(o);
     const eff = o.total + s + external;
-    return { label: o.label, total: o.total, rankBonus: o.rankBonus, synergy: s, eff, isPrimary: false, contrib: o.total + s };
+    return {
+      value: o.value,
+      label: o.label,
+      total: o.total,
+      rankBonus: o.rankBonus,
+      char: o.char || "int",
+      synergy: s,
+      eff,
+      isPrimary: false,
+      contrib: o.total + s
+    };
   });
   let minIdx = 0;
   for (let i = 1; i < rows.length; i++) if (rows[i].eff < rows[minIdx].eff) minIdx = i;
@@ -277,11 +336,43 @@ export function computeCombined(selectedOpts, mods = {}) {
   return { limit, external, primary, hasTrade, hasTechMed, rows };
 }
 
-export function bankFor(baseBank, quality, improve) {
-  const q = CRAFT_QUALITY[quality] || CRAFT_QUALITY.common;
-  let bank = Math.round(Number(baseBank || 0) * q.bankMult);
-  if (improve) bank = Math.round(bank / 2);
+/** Итоговый Банк Успехов с учётом Качества, Улучшения, Размера машины и режима Исследования. */
+export function bankFor(baseBank, quality, improve, { category = null, machineSize = 0, research = false } = {}) {
+  if (research) return Math.max(1, Math.round(Number(baseBank || 1)));
+  const mult = craftQualityBankMult(quality, category);
+  const machineMult = category?.machine ? Math.max(1, Math.round(Number(machineSize) || 0) + 1) : 1;
+  let bank = Math.round(Number(baseBank || 0) * machineMult * mult);
+  // Аэльдари стр. 126 / Друкхари стр. 110: предметы нельзя улучшать до Arts.Q
+  if (improve && quality !== "artisan") bank = Math.round(bank / 2);
   return Math.max(1, bank);
+}
+
+/** Определяет активные таланты ветки Крафта (корбук стр. 101) и бонус Певца Кости (Аэльдари стр. 297). */
+export function detectCraftTalents(actor) {
+  const res = {
+    workaholic: false,
+    fabricator: false,
+    safetyPrecautions: false,
+    slowShift: false,
+    prototyping: false,
+    locum: false,
+    masterEngineseer: false,
+    basePR: Math.max(0, Number(actor?.system?.psyker?.rating) || 0),
+    hasMentalDisorder: Array.isArray(actor?.system?.disorders) && actor.system.disorders.length > 0
+  };
+  if (!actor?.items) return res;
+  for (const it of actor.items) {
+    if (it.type !== "talent" && it.type !== "trait") continue;
+    const n = String(it.name || "").toLowerCase();
+    if (/workaholic|трудоголик/.test(n)) res.workaholic = true;
+    if (/fabricator|фабрикатор/.test(n) && !/фабрикатор-лорд|fabricator-lord/.test(n)) res.fabricator = true;
+    if (/safety\s+precautions|техника\s+безопасности/.test(n)) res.safetyPrecautions = true;
+    if (/slow\s+shift|медленная\s+смена/.test(n)) res.slowShift = true;
+    if (/prototyping|прототипирование/.test(n)) res.prototyping = true;
+    if (/\blocum\b|локум/.test(n)) res.locum = true;
+    if (/master\s+engineseer|мастер-технопровидец/.test(n)) res.masterEngineseer = true;
+  }
+  return res;
 }
 
 // Степени успеха теста d100 vs target (роллер отрабатывает одну смену).

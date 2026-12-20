@@ -202,8 +202,12 @@ export function planSubraceTransition(actor, prevKey = "", nextKey = "") {
   }
 
   // 6. Стоимость субрасы в опыте (spentOther + флаг subraceXpCost).
+  // Кабал Умирающего Солнца освобождает Кабалита от стоимости Истиннорождённого (1500 XP → 0).
   const prevXp = Number(getFlagSafe(actor, NS, "subraceXpCost")) || 0;
-  const nextXp = Math.max(0, Number(nextSub?.cost) || 0);
+  const waiveTrueborn = next === "truebornDrukhari"
+    && String(actor?.system?.drukhariFaction || "") === "kab_umirayushchego_solnca"
+    && /кабалит|kabalite/i.test(String(actor?.system?.archetype || ""));
+  const nextXp = waiveTrueborn ? 0 : Math.max(0, Number(nextSub?.cost) || 0);
   if (nextXp !== prevXp) {
     const curOther = Number(
       actor?._source?.system?.experience?.spentOther

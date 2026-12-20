@@ -2587,6 +2587,16 @@ export async function auditSystem(targetDir = DEFAULT_TARGET_DIR) {
     warnings.push(...cssCheck.warnings);
   }
 
+  // ── 7. Undeclared Identifier (ReferenceError) Scanner (via esbuild) ─────
+  const undefSection = await scanUndeclaredIdentifiers(root, moduleFileCache);
+  for (const hit of undefSection.hits) {
+    errors.push({
+      section: "undeclaredIdentifiers",
+      file: hit.file,
+      message: `Potential undeclared identifier(s) (ReferenceError): ${hit.ids.join(", ")}`
+    });
+  }
+
   return {
     targetDir: root,
     timestamp: new Date().toISOString(),
@@ -2606,10 +2616,204 @@ export async function auditSystem(targetDir = DEFAULT_TARGET_DIR) {
       },
       xss: xssSection,
       v14Readiness: v14Section,
-      cssTokens: cssTokensSection
+      cssTokens: cssTokensSection,
+      undeclaredIdentifiers: undefSection
     },
     durationMs: Date.now() - startedAt
   };
+}
+
+const KNOWN_RUNTIME_GLOBALS = new Set([
+  "undefined","null","true","false","NaN","Infinity","this","super","arguments","eval","globalThis","window","self",
+  "Object","Array","String","Number","Boolean","Symbol","BigInt","Function","Date","RegExp","Error","TypeError","RangeError","SyntaxError","ReferenceError","URIError","EvalError",
+  "Math","JSON","Reflect","Proxy","Promise","Map","Set","WeakMap","WeakSet","Intl","ArrayBuffer","SharedArrayBuffer","DataView",
+  "Int8Array","Uint8Array","Uint8ClampedArray","Int16Array","Uint16Array","Int32Array","Uint32Array","Float32Array","Float64Array","BigInt64Array","BigUint64Array",
+  "isNaN","isFinite","parseInt","parseFloat","encodeURI","decodeURI","encodeURIComponent","decodeURIComponent","escape","unescape","structuredClone","queueMicrotask","atob","btoa",
+  "console","setTimeout","clearTimeout","setInterval","clearInterval","requestAnimationFrame","cancelAnimationFrame","performance","crypto","navigator","location","history","screen","localStorage","sessionStorage","indexedDB",
+  "fetch","Headers","Request","Response","AbortController","AbortSignal","URL","URLSearchParams","Blob","File","FileReader","FormData","TextEncoder","TextDecoder","ReadableStream","WritableStream",
+  "document","HTMLElement","HTMLInputElement","HTMLSelectElement","HTMLTextAreaElement","HTMLButtonElement","HTMLCanvasElement","HTMLImageElement","SVGElement","Element","Node","NodeList","DocumentFragment","NodeFilter",
+  "Event","CustomEvent","MouseEvent","KeyboardEvent","PointerEvent","WheelEvent","DragEvent","FocusEvent","InputEvent","MutationObserver","ResizeObserver","IntersectionObserver",
+  "getComputedStyle","matchMedia","CSS","Image","Audio","AudioContext","webkitAudioContext","OffscreenCanvas","Path2D","DOMParser","XMLSerializer","WebGLRenderingContext","WebGL2RenderingContext","Worker","alert","confirm","prompt","innerWidth","innerHeight","devicePixelRatio",
+  "process","Buffer","DOMRect","Option","FileList","DataTransfer","ClipboardEvent","Range","Selection","createImageBitmap","AbortError",
+  "if","else","for","while","do","switch","case","default","break","continue","return","throw","try","catch","finally","new","delete","typeof","void","in","of","instanceof","function","class","extends","static","get","set","async","await","yield","let","const","var","import","export","from","as","with","debugger","target","meta",
+  "game","ui","canvas","Hooks","foundry","CONFIG","CONST","ChatMessage","Roll","DiceTerm","Die","Actor","Item","Scene","Token","TokenDocument","JournalEntry","Macro","Folder","Playlist","Combat","Combatant","ActiveEffect","User","TableResult","RollTable","MeasuredTemplate","AmbientLight","Wall","Drawing","Tile","Card","Cards","Region","Setting","ActiveEffectConfig",
+  "Application","FormApplication","Dialog","ActorSheet","ItemSheet","JournalSheet","TextEditor","FilePicker","ImagePopout","CompendiumCollection","CompendiumFolderCollection","ChatPopout","Sound","AudioHelper","KeyboardManager","MouseInteractionManager","ContextMenu","Notifications",
+  "fromUuid","fromUuidSync","renderTemplate","loadTemplates","Handlebars","jQuery","$","PIXI","THREE","gsap","socket","io","ProseMirror","tinymce","ClipperLib","Color","mergeObject","duplicate","deepClone","randomID","getProperty","setProperty","hasProperty","expandObject","flattenObject","diffObject","isEmpty","getRoute","saveDataToFile","readTextFromFile",
+  "__WH_BUNDLED__","__WH_SEED_HASH__","__WH_CSS_MAP__","_uId"
+]);
+
+function stripJsLiteralsAndRegexes(src) {
+  let out = "";
+  let i = 0;
+  const n = src.length;
+  let prevTokenType = "punct";
+  const tplStack = [];
+
+  const canStartRegex = () => prevTokenType === "punct" || prevTokenType === "keyword";
+  const consumeTplChunk = () => {
+    while (i < n) {
+      if (src[i] === "\\") { i += 2; continue; }
+      if (src[i] === "`") { i++; prevTokenType = "value"; return; }
+      if (src[i] === "$" && src[i + 1] === "{") {
+        tplStack.push(0);
+        i += 2;
+        out += "(";
+        prevTokenType = "punct";
+        return;
+      }
+      i++;
+    }
+  };
+
+  while (i < n) {
+    const c = src[i];
+    const c2 = src[i + 1];
+    if (c === "/" && c2 === "/") { while (i < n && src[i] !== "\n") i++; continue; }
+    if (c === "/" && c2 === "*") { i += 2; while (i < n && !(src[i] === "*" && src[i + 1] === "/")) i++; i += 2; out += " "; continue; }
+    if (c === '"' || c === "'") {
+      const q = c; i++; out += " ";
+      while (i < n && src[i] !== q) { if (src[i] === "\\") i++; i++; }
+      i++; prevTokenType = "value"; continue;
+    }
+    if (c === "`") { i++; out += " "; consumeTplChunk(); continue; }
+    if (tplStack.length) {
+      if (c === "{") { tplStack[tplStack.length - 1]++; out += c; i++; prevTokenType = "punct"; continue; }
+      if (c === "}") {
+        if (tplStack[tplStack.length - 1] === 0) {
+          tplStack.pop(); out += ")"; i++;
+          consumeTplChunk();
+          continue;
+        }
+        tplStack[tplStack.length - 1]--; out += c; i++; prevTokenType = "value"; continue;
+      }
+    }
+    if (c === "/" && c2 !== "/" && c2 !== "*" && canStartRegex()) {
+      i++; out += " ";
+      let inClass = false;
+      while (i < n) {
+        if (src[i] === "\\") { i += 2; continue; }
+        if (src[i] === "[") inClass = true;
+        else if (src[i] === "]") inClass = false;
+        else if (src[i] === "/" && !inClass) { i++; while (i < n && /[a-z]/i.test(src[i])) i++; break; }
+        else if (src[i] === "\n") break;
+        i++;
+      }
+      prevTokenType = "value"; continue;
+    }
+    if (/[A-Za-z_$]/.test(c) || (c === "\\" && c2 === "u")) {
+      const ws = i;
+      while (i < n) {
+        if (src[i] === "\\" && src[i + 1] === "u") { i += 6; continue; }
+        if (/[A-Za-z0-9_$]/.test(src[i])) { i++; continue; }
+        break;
+      }
+      const word = src.slice(ws, i);
+      out += word.includes("\\u") ? " _uId " : word;
+      prevTokenType = REGEX_PRECEDING_KEYWORDS.has(word) ? "keyword" : "value";
+      continue;
+    }
+    if (/[0-9]/.test(c)) {
+      const ws = i;
+      while (i < n && /[0-9a-fA-FxXoObB._]/.test(src[i])) i++;
+      out += src.slice(ws, i);
+      prevTokenType = "value";
+      continue;
+    }
+    if (/\s/.test(c)) { out += c; i++; continue; }
+    out += c;
+    prevTokenType = (c === ")" || c === "]" || c === "}") ? "value" : (REGEX_PRECEDING_PUNCT.has(c) ? "punct" : "value");
+    i++;
+  }
+  return out;
+}
+
+/**
+ * Scan ESM files for undeclared free identifiers (ReferenceError bugs) using
+ * esbuild's identifier mangler (any local/imported/exported symbol is mangled
+ * or recorded, while undeclared identifiers survive verbatim).
+ * Gracefully skips if `esbuild` is not installed.
+ */
+export async function scanUndeclaredIdentifiers(root, files) {
+  let esbuild;
+  try {
+    esbuild = await import("esbuild");
+  } catch {
+    return { skipped: true, filesScanned: 0, hits: [] };
+  }
+
+  const hits = [];
+  let filesScanned = 0;
+
+  for (const entry of (files || [])) {
+    const relPath = entry.relPath || "";
+    const absPath = entry.absPath || path.join(root, relPath);
+    if (!relPath.endsWith(".mjs") || !fs.existsSync(absPath)) continue;
+    let code;
+    try {
+      const res = await esbuild.build({
+        entryPoints: [absPath],
+        bundle: true,
+        write: false,
+        format: "esm",
+        minifyIdentifiers: true,
+        minifyWhitespace: false,
+        minifySyntax: false,
+        logLevel: "silent",
+        plugins: [{
+          name: "external-all",
+          setup(build) {
+            build.onResolve({ filter: /.*/ }, (args) => (
+              args.kind === "entry-point" ? null : { path: args.path, external: true }
+            ));
+          }
+        }]
+      });
+      code = res.outputFiles?.[0]?.text || "";
+    } catch {
+      continue;
+    }
+    filesScanned++;
+
+    const stripped = stripJsLiteralsAndRegexes(code);
+    const src = entry.content ?? fs.readFileSync(absPath, "utf8");
+    const modDeclared = new Set();
+    for (const m of stripped.matchAll(/\bimport\s+([^;]+?)\s+from\b/g)) {
+      for (const id of m[1].matchAll(/\b([A-Za-z_$][A-Za-z0-9_$]*)\b/g)) modDeclared.add(id[1]);
+    }
+    for (const m of stripped.matchAll(/\bexport\s+(?:default\s+)?(?:async\s+)?(?:function\*?|class|const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)/g)) {
+      modDeclared.add(m[1]);
+    }
+    for (const m of stripped.matchAll(/\bexport\s*\{([^}]+)\}/g)) {
+      for (const id of m[1].matchAll(/\b([A-Za-z_$][A-Za-z0-9_$]*)\b/g)) modDeclared.add(id[1]);
+    }
+
+    const suspects = new Set();
+    const re = /\b([A-Za-z_$][A-Za-z0-9_$]{3,})\b/g;
+    let m;
+    while ((m = re.exec(stripped)) !== null) {
+      const id = m[1];
+      if (KNOWN_RUNTIME_GLOBALS.has(id) || modDeclared.has(id)) continue;
+      const prevCh = stripped.slice(0, m.index).trimEnd().slice(-1);
+      const nextRest = stripped.slice(m.index + id.length);
+      if (prevCh === ".") continue;
+      if (/^\s*:(?!\s*\/)/.test(nextRest)) continue;
+      const beforeLine = stripped.slice(Math.max(0, m.index - 40), m.index);
+      if (/(?:^|[\n;{])\s*(?:static\s+)?(?:async\s+)?(?:get\s+|set\s+)?$/.test(beforeLine) && /^\s*(?:\(|=)/.test(nextRest)) continue;
+      if (/(?:^|[\n;])\s*$/.test(beforeLine) && /^\s*\*/.test(nextRest)) continue;
+      suspects.add(id);
+    }
+
+    if (suspects.size) {
+      const real = [];
+      for (const id of suspects) {
+        if (new RegExp(`(^|[\\n;{},])\\s*(?:static\\s+)?(?:async\\s+)?(?:get\\s+|set\\s+)?\\*?\\s*${id}\\s*(?:\\(|=)`).test(src)) continue;
+        real.push(id);
+      }
+      if (real.length) hits.push({ file: relPath, ids: real });
+    }
+  }
+
+  return { skipped: false, filesScanned, hits };
 }
 
 /**
@@ -2741,6 +2945,22 @@ export function formatReport(report) {
     lines.push(`  Defined tokens   : ${css.definedCount} (in styles/themes/tokens.css)`);
     lines.push(`  Styles scanned   : ${css.cssFilesScanned} (.css, ${css.totalRefs} token refs)`);
     lines.push(`  Undefined tokens : ${css.undefinedTokens.length}`);
+  }
+
+  const undef = report.sections?.undeclaredIdentifiers;
+  if (undef) {
+    lines.push("");
+    lines.push("[7] Undeclared Identifier (ReferenceError) Scanner");
+    lines.push(sub);
+    if (undef.skipped) {
+      lines.push("  Status           : skipped (esbuild not installed)");
+    } else {
+      lines.push(`  Files scanned    : ${undef.filesScanned} (.mjs)`);
+      lines.push(`  Suspect files    : ${undef.hits.length}`);
+      for (const h of undef.hits.slice(0, 15)) {
+        lines.push(`    ERROR ${h.file}: ${h.ids.join(", ")}`);
+      }
+    }
   }
 
   lines.push("");

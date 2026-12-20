@@ -3126,3 +3126,22 @@ html body :is(.chat-popout, #chat-popout) #chat-message {
 .chat-message .wv-defile-card .dc-props { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
 .chat-message .wv-defile-card .dc-prop { font-size: 0.86em; color: var(--vx-ink, #d8d1c2); line-height: 1.4; }
 .chat-message .wv-defile-card .dc-prop-god { font-weight: 700; font-size: 0.88em; color: var(--gc); }
+
+/* Фирменные SVG-эмблемы валют внутри карточек чата Биржи и Кошелька */
+.chat-message .wh-chat-cur {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: middle;
+}
+.chat-message .wh-chat-cur-ico {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  display: inline-block;
+  vertical-align: -3px;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
+}

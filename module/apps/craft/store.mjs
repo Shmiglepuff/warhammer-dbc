@@ -19,7 +19,7 @@ export const MAX_CRAFT_PROJECTS = 60;
 const VALID_MODES = new Set(["craft", "research", "bio"]);
 const VALID_QUALITIES = new Set(["poor", "common", "good", "best", "artisan"]);
 const VALID_RESEARCH = new Set(["blueprint", "psychic", "truename", "lore", "other"]);
-const VALID_BIO_SKILLS = new Set(["medicae", "chymistry", "chymist"]);
+const VALID_BIO_SKILLS = new Set(["medicae", "chymistryAndChymist", "chymistry", "chymist"]);
 const PROTO_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 const _refreshers = new Set();
@@ -63,8 +63,10 @@ export function createCraftProjectTemplate(mode = "craft", { crafterId = "", cre
     gmMod: 0,
     assistants: 0,
     baseBank: null,
+    machineSize: 0,
     improve: false,
     monotony: false,
+    slowShift: false,
     researchKind: "blueprint",
     vatKey: "common",
     bioTarget: "common",
@@ -100,7 +102,7 @@ function _sanitizeShiftLog(raw) {
     rv: _clampInt(e.rv, 0, 100, 0),
     limit: _clampInt(e.limit, -500, 500, 0),
     dos: _clampInt(e.dos, -100, 100, 0),
-    gain: _clampInt(e.gain, 0, 100, 0)
+    gain: _clampInt(e.gain, 0, 500, 0)
   }));
 }
 
@@ -120,9 +122,9 @@ function _sanitizeProgress(raw, fallback = null) {
   const base = isPlainObject(fallback) ? fallback : { accumulated: 0, shifts: 0, fatigue: 0, log: [] };
   if (!isPlainObject(raw)) return { ...base, log: [...(base.log || [])] };
   return {
-    accumulated: "accumulated" in raw ? _clampInt(raw.accumulated, 0, 9999, 0) : _clampInt(base.accumulated, 0, 9999, 0),
-    shifts: "shifts" in raw ? _clampInt(raw.shifts, 0, 9999, 0) : _clampInt(base.shifts, 0, 9999, 0),
-    fatigue: "fatigue" in raw ? _clampInt(raw.fatigue, 0, 9999, 0) : _clampInt(base.fatigue, 0, 9999, 0),
+    accumulated: "accumulated" in raw ? _clampInt(raw.accumulated, 0, 500000, 0) : _clampInt(base.accumulated, 0, 500000, 0),
+    shifts: "shifts" in raw ? _clampInt(raw.shifts, 0, 99999, 0) : _clampInt(base.shifts, 0, 99999, 0),
+    fatigue: "fatigue" in raw ? _clampInt(raw.fatigue, 0, 99999, 0) : _clampInt(base.fatigue, 0, 99999, 0),
     log: "log" in raw ? _sanitizeShiftLog(raw.log) : _sanitizeShiftLog(base.log)
   };
 }
@@ -136,7 +138,9 @@ export function sanitizeCraftProject(raw, { existing = null, fallbackOwnerId = "
   const baseBankRaw = "baseBank" in raw ? raw.baseBank : tpl.baseBank;
   const baseBank = (baseBankRaw === null || baseBankRaw === undefined || baseBankRaw === "")
     ? null
-    : _clampInt(baseBankRaw, 1, 999, 1);
+    : _clampInt(baseBankRaw, 1, 100000, 1);
+  const rawBioSkill = VALID_BIO_SKILLS.has(raw.bioSkill) ? raw.bioSkill : (VALID_BIO_SKILLS.has(tpl.bioSkill) ? tpl.bioSkill : "medicae");
+  const bioSkill = (rawBioSkill === "chymistry" || rawBioSkill === "chymist") ? "chymistryAndChymist" : rawBioSkill;
 
   return {
     id,
@@ -152,12 +156,14 @@ export function sanitizeCraftProject(raw, { existing = null, fallbackOwnerId = "
     gmMod: "gmMod" in raw ? _clampInt(raw.gmMod, -200, 200, 0) : _clampInt(tpl.gmMod, -200, 200, 0),
     assistants: "assistants" in raw ? _clampInt(raw.assistants, 0, 20, 0) : _clampInt(tpl.assistants, 0, 20, 0),
     baseBank,
+    machineSize: "machineSize" in raw ? _clampInt(raw.machineSize, 0, 20, 0) : _clampInt(tpl.machineSize, 0, 20, 0),
     improve: "improve" in raw ? Boolean(raw.improve) : Boolean(tpl.improve),
     monotony: "monotony" in raw ? Boolean(raw.monotony) : Boolean(tpl.monotony),
+    slowShift: "slowShift" in raw ? Boolean(raw.slowShift) : Boolean(tpl.slowShift),
     researchKind: VALID_RESEARCH.has(raw.researchKind) ? raw.researchKind : (VALID_RESEARCH.has(tpl.researchKind) ? tpl.researchKind : "blueprint"),
     vatKey: VALID_QUALITIES.has(raw.vatKey) ? raw.vatKey : (VALID_QUALITIES.has(tpl.vatKey) ? tpl.vatKey : "common"),
     bioTarget: VALID_QUALITIES.has(raw.bioTarget) ? raw.bioTarget : (VALID_QUALITIES.has(tpl.bioTarget) ? tpl.bioTarget : "common"),
-    bioSkill: VALID_BIO_SKILLS.has(raw.bioSkill) ? raw.bioSkill : (VALID_BIO_SKILLS.has(tpl.bioSkill) ? tpl.bioSkill : "medicae"),
+    bioSkill,
     bioImplant: "bioImplant" in raw ? _safeStr(raw.bioImplant, 140, "") : _safeStr(tpl.bioImplant, 140, ""),
     bioAdvanced: "bioAdvanced" in raw ? Boolean(raw.bioAdvanced) : Boolean(tpl.bioAdvanced),
     bioLarge: "bioLarge" in raw ? Boolean(raw.bioLarge) : Boolean(tpl.bioLarge),

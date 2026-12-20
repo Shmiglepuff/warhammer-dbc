@@ -364,16 +364,17 @@ export function racialAffinityShift(actor, kind, keyOrBranches) {
       if (/социальн|social/i.test(joined)) out.shift += 1;
     }
 
-    // Элитный архетип Воин Курноуса: ветка «Всадник» всегда дружественна.
+    // Элитный архетип Воин Курноуса: ветка «Всадник» всегда дружественна (перебивает сдвиг Истиннорождённого).
     if (/всадник|rider/i.test(joined) && _hasEliteName(actor, /Воин\s+Курноуса/i)) {
       out.forceCat = "ally";
+      out.shift = 0;
     }
     // Происхождения Миров-Кораблей и Фракций (Книга Аэльдари / Ответвления)
-    if (sys.world === "zulasa" && /пугилист|pugilist|берсерк|berserk/i.test(joined)) out.forceCat = "ally";
-    if (sys.world === "drohai" && /социальн|social/i.test(joined)) out.forceCat = "enemy";
-    if (sys.world === "ultwe" && /psy.?rating|пси.?рейтинг/i.test(joined)) out.forceCat = "ally";
-    if (sys.world === "ilSaraidh" && /паранойя|paranoia/i.test(joined)) out.forceCat = "ally";
-    if (sys.drukhariFaction === "kab_oniksovogo_shrama" && /resistance.*(?:psychic|психо)|gaze\s+into\s+abyss|взгляд\s+в\s+бездн/i.test(joined)) {
+    if (sys.world === "zulasa" && /пугилист|pugilist|берсерк|berserk/i.test(joined)) { out.forceCat = "ally"; out.shift = 0; }
+    if (sys.world === "drohai" && /социальн|social/i.test(joined)) { out.forceCat = "enemy"; out.shift = 0; }
+    if (sys.world === "ultwe" && /psy.?rating|пси.?рейтинг/i.test(joined)) { out.forceCat = "ally"; out.shift = 0; }
+    if (sys.world === "ilSaraidh" && /паранойя|paranoia/i.test(joined)) { out.forceCat = "ally"; out.shift = 0; }
+    if (sys.drukhariFaction === "kab_oniksovogo_shrama" && /resistance.*(?:psychic|психо)|сопротивлен.*(?:psychic|психо)|gaze\s+into\s+abyss|взгляд\s+в\s+бездн/i.test(joined)) {
       out.shift += 1;
     }
     return out;
@@ -508,7 +509,12 @@ export function talentAffinityCat(itemApts, charApts, cultCat = null, actor = nu
   const baseCat = cultCat || (actor ? virtueCatForItem(actor, itemGodOrVirtue) : null) || aptitudeCat(charApts, itemApts);
   if (actor && !cultCat) {
     const branches = opts?.branch ?? opts?.branches ?? opts?.folder ?? "";
-    if (branches) return applyRacialAffinity(baseCat, actor, "talent", branches);
+    const probe = [
+      ...(Array.isArray(branches) ? branches : [branches]),
+      tName,
+      opts?.spec || opts?.specialty || ""
+    ].filter(Boolean);
+    if (probe.length) return applyRacialAffinity(baseCat, actor, "talent", probe);
   }
   return baseCat;
 }

@@ -6,9 +6,9 @@
 // ════════════════════════════════════════════════════════════════════════
 
 import { CRAFT_CATEGORIES, CRAFT_MATERIALS } from "../constants/craft.mjs";
-import { evalTest, testOpts } from "../helpers/test.mjs";
+import { rollTest, testOpts } from "../helpers/test.mjs";
 import { esc } from "../helpers/html.mjs";
-import { talentFatigueRules } from "../constants/talent-mechanics.mjs";
+import { evaluateFatiguePenalty } from "../helpers/fatigue.mjs";
 import { craftIcon } from "../constants/craft-icons.mjs";
 import { ensureStyle } from "../helpers/lazy-css.mjs";
 import { BIO_TEST_SKILLS, BIO_OUTCOMES, failQuality } from "../constants/bio-lab.mjs";
@@ -16,7 +16,7 @@ import { rollIcon } from "../constants/roll-icons.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { decorateCogFrame } from "../sheets/v2/legacy-sheet.mjs";
 import { CRAFT_SUBTEMPLATES, ensureTemplates } from "../helpers/template-loader.mjs";
-import { BIO_QLBL, resolveBioSkillBase, buildBioCatalog, buildBioVM } from "./craft/bio-vm.mjs";
+import { BIO_QLBL, resolveBioSkillBase, checkBioEntryReqs, buildBioCatalog, buildBioVM } from "./craft/bio-vm.mjs";
 import { crafterChoices, resolveCraftProject, buildProjectVM } from "./craft/project-vm.mjs";
 import {
   createCraftProjectTemplate,
@@ -167,7 +167,7 @@ export class CraftWorkshop extends BaseApp {
 
   _resolve(proj) { return resolveCraftProject(this, proj); }
   _bioCatalog() { return buildBioCatalog(); }
-  _bioVM(proj) { return buildBioVM(proj); }
+  _bioVM(proj) { return buildBioVM(proj, this._crafter(proj)); }
   _projectVM(proj) { return buildProjectVM(this, proj, QUALITY_SHORT); }
 
   getData() {
@@ -268,7 +268,7 @@ export class CraftWorkshop extends BaseApp {
     on("[data-research]", "click", e => upd(e.currentTarget, () => ({ researchKind: e.currentTarget.dataset.research })));
     on("[data-step]", "click", e => upd(e.currentTarget, p => {
       const f = e.currentTarget.dataset.field, d = num(e.currentTarget.dataset.step);
-      const val = f === "assistants" ? Math.max(0, num(p[f]) + d) : num(p[f]) + d;
+      const val = (f === "assistants" || f === "machineSize") ? Math.max(0, num(p[f]) + d) : num(p[f]) + d;
       return { [f]: val };
     }));
     on("[data-act=bank-auto]", "click", e => upd(e.currentTarget, () => ({ baseBank: null })));
@@ -283,10 +283,12 @@ export class CraftWorkshop extends BaseApp {
 
     on("[name=tool]", "change", e => upd(e.currentTarget, () => ({ toolKey: e.target.value })));
     on("[name=basebank]", "change", e => upd(e.currentTarget, () => ({ baseBank: Math.max(1, num(e.target.value, 1)) })));
+    on("[name=machinesize]", "change", e => upd(e.currentTarget, () => ({ machineSize: Math.max(0, num(e.target.value, 0)) })));
     on("[name=gmmod]", "change", e => upd(e.currentTarget, () => ({ gmMod: num(e.target.value) })));
     on("[name=assistants]", "change", e => upd(e.currentTarget, () => ({ assistants: Math.max(0, num(e.target.value)) })));
     on("[name=improve]", "change", e => upd(e.currentTarget, () => ({ improve: e.target.checked })));
     on("[name=monotony]", "change", e => upd(e.currentTarget, () => ({ monotony: e.target.checked })));
+    on("[name=slowshift]", "change", e => upd(e.currentTarget, () => ({ slowShift: e.target.checked })));
 
     // Биолаборатория
     on("[name=vat]", "change", e => upd(e.currentTarget, () => ({ vatKey: e.target.value })));
@@ -323,25 +325,30 @@ export class CraftWorkshop extends BaseApp {
 
     this._rolling = true;
     try {
-      const skillDef = BIO_TEST_SKILLS.find(k => k.key === proj.bioSkill) || BIO_TEST_SKILLS[0];
+      const normSkillKey = (proj.bioSkill === "chymistry" || proj.bioSkill === "chymist") ? "chymistryAndChymist" : proj.bioSkill;
+      const skillDef = BIO_TEST_SKILLS.find(k => k.key === normSkillKey) || BIO_TEST_SKILLS[0];
       const base = resolveBioSkillBase(crafter, skillDef.key);
-      let fatigueMod = 0;
-      if ((crafter?.system?.fatigue?.value ?? 0) >= 1) {
-        const fRule = talentFatigueRules(crafter);
-        if (!fRule.ignorePenalty && !fRule.mentalOnly) fatigueMod = -10;
-      }
-      const limit = Math.max(1, base + vm.mod + fatigueMod);
+      const fatigueInfo = evaluateFatiguePenalty(crafter, "int");
+      const fatigueMod = fatigueInfo.penalty || 0;
+      // Корбук стр. 26: Предел ≤ 0 — автоматический провал (не зажимаем в 1!).
+      const limit = base + vm.mod + fatigueMod;
+      const entryCheck = checkBioEntryReqs(crafter);
+      const mode = entryCheck.ok ? "normal" : "dis";
 
-      const roll = await new Roll("1d100").evaluate();
-      const rv = roll.total;
-      const tRes = evalTest(rv, limit, testOpts(crafter, "int"));
+      const tRes = await rollTest(limit, { ...testOpts(crafter, "int"), mode });
+      const rv = tRes.roll.total;
       const dos = tRes.success ? tRes.deg : -tRes.deg;
 
       let outcome, resultQuality = proj.bioTarget, advance = 0;
-      if (dos >= 5)       { outcome = BIO_OUTCOMES[0]; advance = 1; if (proj.bioTarget === "poor") resultQuality = "common"; }
-      else if (dos >= 1)  { outcome = BIO_OUTCOMES[1]; advance = 1; }
-      else if (dos > -5)  { outcome = BIO_OUTCOMES[2]; advance = 1; resultQuality = failQuality(proj.bioTarget); }
-      else                { outcome = BIO_OUTCOMES[3]; advance = 0; resultQuality = "—"; }
+      if (tRes.autoFail || tRes.critFail || dos <= -5) {
+        outcome = BIO_OUTCOMES[3]; advance = 0; resultQuality = "—";
+      } else if (tRes.critSuccess || dos >= 5) {
+        outcome = BIO_OUTCOMES[0]; advance = 1; if (proj.bioTarget === "poor") resultQuality = "common";
+      } else if (tRes.success) {
+        outcome = BIO_OUTCOMES[1]; advance = 1;
+      } else {
+        outcome = BIO_OUTCOMES[2]; advance = 1; resultQuality = failQuality(proj.bioTarget);
+      }
 
       const qLbl = BIO_QLBL[resultQuality] || resultQuality;
       proj.bioCycle = outcome.key === "critFail" ? 0 : (proj.bioCycle || 0) + advance;
@@ -350,17 +357,21 @@ export class CraftWorkshop extends BaseApp {
       }]).slice(-50);
 
       const targetLbl = vm.targets.find(t => t.selected)?.label || "";
-      this._fx = { pid, bio: true, dos, rv, limit, ok: dos > 0, crit: outcome.key === "critFail", label: outcome.label };
-      const cls = outcome.key.startsWith("crit") ? (dos >= 5 ? "good" : "bad") : (dos >= 1 ? "good" : "mid");
+      this._fx = { pid, bio: true, dos, rv, limit, ok: tRes.success, crit: outcome.key === "critFail", label: outcome.label };
+      const cls = outcome.key === "critSuccess" || outcome.key === "success" ? "good" : (outcome.key === "fail" ? "mid" : "bad");
+      const disNote = mode === "dis"
+        ? `<div class="wh-craft-roll-line fail">Помеха (нет допуска: ${esc(entryCheck.missing.join(", "))} · второй бросок: ${tRes.other})</div>`
+        : "";
       await ChatMessage.create(applyChatMode({
         speaker: ChatMessage.getSpeaker({ actor: crafter }),
-        rolls: [roll],
+        rolls: tRes.rolls,
         sound: CONFIG.sounds?.dice,
         content: `<div class="wh-craft-msg wh-bio-msg">
           <div class="wh-craft-msg-head">${craftIcon("bio")}Цикл роста — ${esc(crafter.name)}</div>
           <div class="wh-bio-msg-what">${esc(proj.bioImplant)} · цель ${esc(targetLbl)}</div>
           <div class="wh-craft-msg-roll">1d100 = <b>${rv}</b> против <b>${limit}</b>
-            (${esc(skillDef.label)} ${vm.modSign}${vm.mod}${fatigueMod ? ` · усталость ${fatigueMod}` : ""})</div>
+            (${esc(skillDef.label)} ${vm.modSign}${vm.mod}${fatigueMod ? ` · ${esc(fatigueInfo.reason || `усталость ${fatigueMod}`)}` : ""})</div>
+          ${disNote}
           <div class="wh-bio-msg-out ${cls}"><b>${esc(outcome.label)}</b> · ${Math.abs(dos)} ст. — итог: <b>${esc(qLbl)}</b></div>
           <div class="wh-bio-msg-text">${esc(outcome.text)}</div>
           <div class="wh-bio-msg-cycle">Цикл ${proj.bioCycle} из ${vm.cycles}${proj.bioCycle >= vm.cycles ? " — СБОР УРОЖАЯ" : ""}</div>
@@ -387,14 +398,14 @@ export class CraftWorkshop extends BaseApp {
 
     this._rolling = true;
     try {
-      const mono = proj.monotony ? -30 : 0;
-      const assist = Math.max(0, Number(proj.assistants || 0));
+      const mono = R.monotonyEffective ? -30 : 0;
+      const assist = R.assistEffective;
       const assistBonus = assist * 10;
       const limit = R.combined.limit + mono + assistBonus;
+      const rollModeAdv = R.slowShiftActive ? "adv" : "normal";
 
-      const roll = await new Roll("1d100").evaluate();
-      const rv = roll.total;
-      const tRes = evalTest(rv, limit, testOpts(crafter, "int"));
+      const tRes = await rollTest(limit, { ...testOpts(crafter, R.limitingChar), mode: rollModeAdv });
+      const rv = tRes.roll.total;
       const dos = tRes.success ? tRes.deg : -tRes.deg;
 
       const gain = tRes.success ? (tRes.deg + assist) : 0;
@@ -414,22 +425,28 @@ export class CraftWorkshop extends BaseApp {
 
       const skillList = R.combined.rows.map(r => `${esc(r.label)}: ${r.isPrimary ? `<b>${r.total}</b> (лимит)` : `${r.total}`}${r.synergy ? ` +${r.synergy} син.` : ""}`).join("; ");
       const critFailWarn = tRes.critFail
-        ? `<div class="wh-craft-roll-line fail"><b>Критический провал!</b> По правилам крафта (стр. 467) теряется 5–15 накопленных Успехов (или портится деталь — по решению ГМа).</div>`
+        ? (R.talents.safetyPrecautions
+          ? `<div class="wh-craft-roll-line ok"><b>Техника Безопасности:</b> Критический провал не уничтожает накопленные Успехи в банке (корбук стр. 101).</div>`
+          : `<div class="wh-craft-roll-line fail"><b>Критический провал!</b> По правилам крафта (стр. 467) теряется 5–15 накопленных Успехов (или портится деталь — по решению ГМа).</div>`)
+        : "";
+      const slowNote = R.slowShiftActive
+        ? `<div class="wh-craft-roll-line ok">Медленная смена (+4 ч): +30 и Преимущество (второй бросок: ${tRes.other})</div>`
         : "";
       const rollMode = chatMode();
       const msg = applyChatMode({
         speaker: ChatMessage.getSpeaker({ actor: crafter }),
-        rolls: [roll],
+        rolls: tRes.rolls,
         sound: CONFIG.sounds?.dice,
         content: `
           <div class="wh-craft-msg">
             <div class="wh-craft-msg-head">${rollIcon("wrench","#6fe6ff")}${proj.mode === "research" ? "Смена исследования" : "Смена крафта"} — ${esc(crafter.name)}</div>
             <div class="wh-craft-roll-line">${skillList}</div>
             <div class="wh-craft-roll-line ${tRes.success ? "ok" : "fail"}">Комбинированный тест: <b>${rv}</b> vs Предел ${limit} → ${tRes.success ? `+${tRes.deg} успеха` : `${dos} (провал)`}</div>
+            ${slowNote}
             ${critFailWarn}
             ${assist ? `<div class="wh-craft-roll-line ${tRes.success ? "ok" : ""}">Ассистенты (${assist}): +${assistBonus} к тесту${tRes.success ? `, +${assist} успеха` : " (при провале Успехи не добавляются)"}</div>` : ""}
             <div class="wh-craft-msg-sum ${gain > 0 ? "ok" : "fail"}">Итог смены: <b>+${gain}</b> · Прогресс: <b>${proj.project.accumulated}</b>/${R.bank}${done ? " · <b style='color:var(--wh-ok, #5ee39a)'>ГОТОВО!</b>" : ""}</div>
-            <div class="wh-craft-msg-foot">Смена №${proj.project.shifts} · Усталость +1 (крафтеру)${mono ? " · монотонность −30" : ""}${R.mods.fatigueMod ? " · усталость −10" : ""}</div>
+            <div class="wh-craft-msg-foot">Смена №${proj.project.shifts} · Усталость +1 (крафтеру)${mono ? " · монотонность −30" : ""}${R.mods.fatigueMod ? ` · ${esc(R.fatigueInfo?.reason || `усталость ${R.mods.fatigueMod}`)}` : ""}</div>
           </div>`
       }, rollMode);
       await ChatMessage.create(msg);

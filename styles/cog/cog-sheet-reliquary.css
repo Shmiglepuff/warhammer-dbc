@@ -1461,7 +1461,7 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(
   .cbx-card, .wpx-card, .combat-section-panel, .shield-combat-bar, .pain-panel, .mnx-bar, .mnx-card, .mnx-guide, .mnx-drop,
   .stat-panel, .gear-cat, .gear-load-panel,
   .ability-section-panel, .notes-section-panel, .effects-subsection,
-  .abx-bar, .abx-list, .abx-doc,
+  .abx-list, .abx-doc,
   .tech-panel, .poss-panel, .poss-header, .nav-panel, .haem-panel,
   .bcx-card, .bcx-figure, .bcx-journal, .bcx-ecg, .bcx-readouts, .bcx-life,
   .pcx-hero, .pcx-rules, .pgx-sec, .tcx-hero, .tcx-strip,
@@ -1807,6 +1807,15 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-
 }
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content :where(input, select, textarea):where(:not(.cg-name, .char-debuff-input, .char-pf-input, .dx-name, .dx-portfolio, .dp-name)):focus {
   box-shadow: 0 0 0 1px var(--cs-rim), 0 0 10px var(--cs-glow) !important;
+  outline: none !important;
+}
+/* Убираем стандартную оранжевую рамку фокуса/активности Foundry при клике мышью по кнопкам/вкладкам */
+html .application.wh-cog.wh-holo .window-content :is(button, a, summary, [tabindex]):is(:focus, .active) {
+  outline: none !important;
+}
+html .application.wh-cog.wh-holo .window-content :is(button, a, summary, [tabindex]):focus-visible {
+  outline: 1px solid color-mix(in srgb, var(--cs-rim-hi, #e2c57e) 72%, transparent) !important;
+  outline-offset: 1px !important;
 }
 /* Поиск по навыкам в заголовке секции */
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-skill-search {
@@ -1824,7 +1833,7 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-ski
 
 /* ── 10. ВСЕ КНОПКИ (ВКЛЮЧАЯ cg-raw!): РОДНЫЕ 7-ТЕМНЫЕ КОВАНЫЕ ПЛАСТИНЫ (--rt-chat-btn-url; :where не давит активные/круглые кнопки) ── */
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content :where(
-  button:not(.cg-raw, .wh-sel-opt, .grant-toggle, .pgx-ico, .leng-tab, .cbx-subtab, .bcx-subtab, .sig-step-btn, .ceng-step-btn, .haem-rank-btn, .fb-active-stop, .psy-focus-del, .loy-claim-dec, .loy-claim-inc, .dp-favor-minus, .dp-favor-plus, .dp-gift-sacrifice),
+  button:not(.cg-raw, .wh-sel-opt, .grant-toggle, .pgx-ico, .leng-tab, .cbx-subtab, .bcx-subtab, .sig-step-btn, .ceng-step-btn, .ceng-act-btn, .ceng-collapse-btn, .ceng-stage-btn, .ceng-toggle-btn, .ceng-spend, .ceng-tag-del, .haem-rank-btn, .fb-active-stop, .psy-focus-del, .loy-claim-dec, .loy-claim-inc, .dp-favor-minus, .dp-favor-plus, .dp-gift-sacrifice),
   .dp-ip-spend, .loy-fate, .stx-buffs-btn, .stx-trained-toggle,
   .cbx-def-stance, .cbx-helmet-pill, .cbx-pa-chip, .cbx-pa-btn, .wpx-sw-btn,
   .mnx-btn, .mnx-act, .apx-cur, .apx-btn, .pcx-add, .pcx-disc, .pcx-focus-btn, .tcx-type, .leng-mode, .leng-spend, .leng-view-toggle,
@@ -1853,7 +1862,7 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-
   transition: filter 0.14s ease, color 0.14s ease, transform 0.1s ease;
 }
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content :where(
-  button:not(.cg-raw, .wh-sel-opt, .grant-toggle, .pgx-ico, .leng-tab, .cbx-subtab, .bcx-subtab, .sig-step-btn, .ceng-step-btn, .haem-rank-btn, .fb-active-stop, .psy-focus-del, .loy-claim-dec, .loy-claim-inc, .dp-favor-minus, .dp-favor-plus, .dp-gift-sacrifice),
+  button:not(.cg-raw, .wh-sel-opt, .grant-toggle, .pgx-ico, .leng-tab, .cbx-subtab, .bcx-subtab, .sig-step-btn, .ceng-step-btn, .ceng-act-btn, .ceng-collapse-btn, .ceng-stage-btn, .ceng-toggle-btn, .ceng-spend, .ceng-tag-del, .haem-rank-btn, .fb-active-stop, .psy-focus-del, .loy-claim-dec, .loy-claim-inc, .dp-favor-minus, .dp-favor-plus, .dp-gift-sacrifice),
   .dp-ip-spend, .loy-fate, .stx-buffs-btn, .stx-trained-toggle,
   .cbx-def-stance, .cbx-helmet-pill, .cbx-pa-chip, .cbx-pa-btn, .wpx-sw-btn,
   .mnx-btn, .mnx-act, .apx-cur, .apx-btn, .pcx-add, .pcx-disc, .pcx-focus-btn, .tcx-type, .leng-mode, .leng-spend, .leng-view-toggle,
@@ -1877,6 +1886,7 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-
   border-image-width: 4px 6px !important;
   box-shadow: inset 0 0 12px color-mix(in srgb, var(--cs-acc) 44%, transparent), 0 0 8px var(--cs-glow) !important;
   filter: brightness(1.26) saturate(1.18) drop-shadow(0 0 6px var(--cs-glow)) !important;
+  outline: none !important;
   color: #ffffff !important;
 }
 
@@ -2791,10 +2801,21 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx2 {
   padding: 6px 6px 10px !important;
 }
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx2 .abx-bar {
+  position: sticky !important;
   top: 0 !important;
-  padding: 5px 8px !important;
+  z-index: 8 !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  padding: 6px 9px !important;
   gap: 6px !important;
-  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.72) !important;
+  border: 1px solid color-mix(in srgb, var(--cs-rim) 58%, #000) !important;
+  border-top: 2px solid var(--cs-rim) !important;
+  border-radius: 2px !important;
+  border-image: none !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-1) 98%, #000) 0%, var(--cs-bg-0) 100%) !important;
+  box-shadow: 0 -10px 0 0 var(--cs-bg-0), inset 0 1px 0 rgba(255, 240, 200, 0.08), 0 8px 18px rgba(0, 0, 0, 0.86) !important;
 }
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .abx2 .abx-seg {
   border: none !important;
@@ -3223,7 +3244,7 @@ html.wh-theme-harlequin .application.wh-cog.wh-holo:is(.character, .daemon, .dem
   .cbx-card, .wpx-card, .combat-section-panel, .shield-combat-bar, .pain-panel, .mnx-bar, .mnx-card, .mnx-guide, .mnx-drop,
   .stat-panel, .gear-cat, .gear-load-panel,
   .ability-section-panel, .notes-section-panel, .effects-subsection,
-  .abx-bar, .abx-list, .abx-doc,
+  .abx-list, .abx-doc,
   .tech-panel, .poss-panel, .poss-header, .nav-panel, .haem-panel,
   .bcx-card, .bcx-figure, .bcx-journal, .bcx-ecg, .bcx-readouts, .bcx-life,
   .pcx-hero, .pcx-rules, .pgx-sec, .tcx-hero, .tcx-strip,

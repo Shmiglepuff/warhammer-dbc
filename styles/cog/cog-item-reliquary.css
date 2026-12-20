@@ -309,7 +309,7 @@ html .application.wh-cog.wh-holo.item .ix[data-item-skin="aeldari"] {
   --cs-tab-flt:         brightness(1);
   --cs-tab-act-flt:     brightness(1);
   --cs-f-title:         "WH Cormorant SC", "WH Playfair Display SC", Georgia, serif;
-  --rt-sigil-url:       url("../../assets/rogue-trader/sheet/fate-aeldari.webp");
+  --rt-sigil-url:       url("../../assets/themes/crest-aeldari.webp");
   --rt-chat-panel-url:  url("../../assets/rogue-trader/ui/rt-chat-panel-aeldari.webp");
   --rt-chat-well-url:   url("../../assets/rogue-trader/ui/rt-chat-well-aeldari.webp");
   --rt-chat-btn-url:    url("../../assets/rogue-trader/ui/rt-chat-btn-aeldari.webp");
@@ -343,7 +343,7 @@ html .application.wh-cog.wh-holo.item .ix[data-item-skin="drukhari"] {
   --cs-tab-flt:         saturate(0.45) hue-rotate(228deg) brightness(0.92) contrast(1.12);
   --cs-tab-act-flt:     saturate(0.95) hue-rotate(72deg) brightness(1.04) contrast(1.12);
   --cs-f-title:         "WH Playfair Display SC", "WH Cormorant SC", Georgia, serif;
-  --rt-sigil-url:       url("../../assets/elite-icons/elite-drukhari-wych.webp");
+  --rt-sigil-url:       url("../../assets/themes/crest-drukhari.webp");
   --rt-chat-panel-url:  url("../../assets/rogue-trader/ui/rt-chat-panel-drukhari.webp");
   --rt-chat-well-url:   url("../../assets/rogue-trader/ui/rt-chat-well-drukhari.webp");
   --rt-chat-btn-url:    url("../../assets/rogue-trader/ui/rt-chat-btn-drukhari.webp");
@@ -822,7 +822,7 @@ html .application.wh-cog.wh-holo.item .ix[data-item-skin="haemonculi"] {
   --cs-tab-flt:         none;
   --cs-tab-act-flt:     none;
   --cs-f-title:         "WH Cormorant SC", "WH Playfair Display SC", Georgia, serif;
-  --rt-sigil-url:       url("../../assets/rogue-trader/sheet/fate-haemonculi.webp");
+  --rt-sigil-url:       url("../../assets/themes/crest-haemonculi.webp");
   --rt-chat-panel-url:  url("../../assets/rogue-trader/ui/rt-chat-panel-haemonculi.webp");
   --rt-chat-well-url:   url("../../assets/rogue-trader/ui/rt-chat-well-haemonculi.webp");
   --rt-chat-btn-url:    url("../../assets/rogue-trader/ui/rt-chat-btn-haemonculi.webp");
@@ -858,7 +858,7 @@ html .application.wh-cog.wh-holo.item .ix[data-item-skin="harlequin"] {
   --cs-tab-flt:         none;
   --cs-tab-act-flt:     none;
   --cs-f-title:         "WH Playfair Display SC", "WH Cormorant SC", Georgia, serif;
-  --rt-sigil-url:       url("../../assets/rogue-trader/sheet/fate-harlequin.webp");
+  --rt-sigil-url:       url("../../assets/themes/crest-harlequin.webp");
   --rt-chat-panel-url:  url("../../assets/rogue-trader/ui/rt-chat-panel-harlequin.webp");
   --rt-chat-well-url:   url("../../assets/rogue-trader/ui/rt-chat-well-harlequin.webp");
   --rt-chat-btn-url:    url("../../assets/rogue-trader/ui/rt-chat-btn-harlequin.webp");

@@ -9,7 +9,7 @@ import { WEAPON_PROPERTIES } from "../../constants/weapon-properties.mjs";
 import { parsePsyProps } from "../../combat/psy-formula.mjs";
 import { resolveCharFormula } from "../../helpers/utils.mjs";
 import { CONDITIONS_DEF } from "../sheet-helpers.mjs";
-import { getTalentRuMap, getTraitRuMap } from "../../constants/talent-trait-index.mjs";
+import { getExtraTalentRuMap, getTalentRuMap, getTraitRuMap } from "../../constants/talent-trait-index.mjs";
 import { gearTextRu } from "../../constants/gear-localization.mjs";
 import { esc } from "../../helpers/html.mjs";
 export { gearNameRu } from "../../constants/gear-localization.mjs";
@@ -37,7 +37,8 @@ export const TALENT_ALIAS = {
 // они по-прежнему используются для поиска и выдачи предметов.
 export function displayName(raw) {
   const parts = String(raw || "").split("/").map(x => x.trim()).filter(Boolean);
-  return parts.length > 1 ? parts.at(-1) : (parts[0] || "");
+  if (parts.length > 1) return parts.find(p => /[а-яё]/i.test(p)) || parts.at(-1);
+  return parts[0] || "";
 }
 
 const _EDITORIAL_TAIL_RE = /^(?:корбук|глава|стр\.?|книга|если\s|при\s+(?:совпадении|дубле|выборе|избирательном)|в\s+пределах|компенсируется|покрывает|засчитывается|суммарно\s+на|под\s+выбранн|без\s+требования|выдаётся|взамен|пилотирование|\+1\s*к\s*б?pr|дополнительно\s+weapon|и\s+weapon\s+training)/i;
@@ -64,13 +65,14 @@ function _stripEditorialParensForDisplay(raw) {
 export function ruTalentEntry(raw) {
   const clean = _stripEditorialParensForDisplay(raw);
   if (!clean) return "";
-  if (clean.includes("/") && !clean.includes("(") && /[а-яё]/i.test(clean.split("/").at(-1))) return displayName(clean);
-  const match = clean.match(/^(.*?)\s*\(([^)]*)\)\s*$/);
+  if (clean.includes("/") && !clean.includes("(") && clean.split("/").some(p => /[а-яё]/i.test(p))) return displayName(clean);
+  const match = clean.match(/^(.*?)\s*\((.*)\)\s*$/);
   const base = (match?.[1] || clean).trim();
   const spec = match?.[2] ? ` (${_ruInsideSpecs(match[2])})` : "";
   const key = _norm(base);
   const ruMap = getTalentRuMap();
-  const ru = ruMap.get(key) || ruMap.get(TALENT_ALIAS[key]);
+  const extraMap = getExtraTalentRuMap();
+  const ru = ruMap.get(key) || ruMap.get(TALENT_ALIAS[key]) || extraMap.get(key) || extraMap.get(TALENT_ALIAS[key]);
   return ru ? `${ru}${spec}` : (match?.[2] ? `${base}${spec}` : clean);
 }
 
@@ -92,7 +94,7 @@ export function ruTalentString(raw) {
 
 export function ruTraitEntry(raw) {
   const clean = String(raw || "").trim();
-  if (clean.includes("/") && /[а-яё]/i.test(clean.split("/").at(-1))) return displayName(clean);
+  if (clean.includes("/") && clean.split("/").some(p => /[а-яё]/i.test(p))) return displayName(clean);
   return getTraitRuMap().get(_norm(clean.replace(/[.;]+$/g, ""))) || clean;
 }
 
@@ -118,12 +120,13 @@ export const _EN_SKILL = {
   "command":"command","commerce":"commerce","deceive":"deceive","dodge":"dodge","inquiry":"inquiry",
   "interrogate":"interrogate","intimidate":"intimidate","logic":"logic","medicae":"medicae",
   "parry":"parry","psyniscience":"psyniscience","scrutiny":"scrutiny","security":"security",
-  "sleight of hand":"sleightOfHand","stealth":"stealth","survival":"survival","tech-use":"techUse","tech use":"techUse"
+  "sleight of hand":"sleightOfHand","sleightofhand":"sleightOfHand","stealth":"stealth","survival":"survival",
+  "tech-use":"techUse","tech use":"techUse","techuse":"techUse"
 };
 export const _EN_GROUP = {
-  "common lore":"commonLore","com. lore":"commonLore","com lore":"commonLore","общие знания":"commonLore",
-  "forbidden lore":"forbiddenLore","for. lore":"forbiddenLore","for lore":"forbiddenLore","запретные знания":"forbiddenLore",
-  "scholastic lore":"scholasticLore","schol. lore":"scholasticLore","schol lore":"scholasticLore","ученые знания":"scholasticLore","учёные знания":"scholasticLore",
+  "common lore":"commonLore","commonlore":"commonLore","com. lore":"commonLore","com lore":"commonLore","общие знания":"commonLore",
+  "forbidden lore":"forbiddenLore","forbiddenlore":"forbiddenLore","for. lore":"forbiddenLore","for lore":"forbiddenLore","запретные знания":"forbiddenLore",
+  "scholastic lore":"scholasticLore","scholasticlore":"scholasticLore","schol. lore":"scholasticLore","schol lore":"scholasticLore","ученые знания":"scholasticLore","учёные знания":"scholasticLore",
   "linguistics":"linguistics","лингвистика":"linguistics",
   "navigation":"navigation","navigate":"navigation","навигация":"navigation",
   "operate":"operate","управление":"operate",
@@ -133,8 +136,8 @@ export const _SPEC_RU = {
   // Чувства
   "sight":"Зрение","hearing":"Слух","smell":"Обоняние","taste":"Вкус","touch":"Осязание","all":"Все",
   // Типы оружия
-  "bolt":"Болтерное","flame":"Зажигательное","grav":"Гравитонное","las":"Лазерное","launcher":"Пусковое",
-  "melta":"Мельта","plasma":"Плазма","power":"Силовое","shock":"Шоковое","chain":"Цепное","bow":"Лук",
+  "bolt":"Болтерное","flame":"Зажигательное","grav":"Гравитонное","graviton":"Гравитонное","volkite":"Волкитное","web":"Паутинное",
+  "las":"Лазерное","launcher":"Пусковое","melta":"Мельта","plasma":"Плазма","power":"Силовое","shock":"Шоковое","chain":"Цепное","bow":"Лук",
   "solid projectile":"Твердотельное","sp":"Твердотельное","primary":"Основное","primitive":"Примитивное","exotic":"Экзотическое",
   "melee":"Ближний бой","ranged":"Дальний бой","both":"Оба",
   "dartcaster":"Дротикомёт","exitus":"Экзитус","neural shredder":"Нейральный Шредер","c'tan phase knife":"Фазовый Нож К'Тан",
@@ -142,9 +145,13 @@ export const _SPEC_RU = {
   "flechette":"Флешетты","needle":"Игольное","needler":"Игольное","galvanic":"Гальваническое","rad":"Радиационное",
   "shuriken":"Сюрикеновое","splinter":"Осколочное","darklight":"Тёмносветовое","monofilament":"Моносетевое",
   "fusion":"Фузионное","prisma":"Призменное","wraithbone":"Психокостяное","vibro":"Вибро",
-  // Сопротивления и мехадендриты
-  "cold":"Холод","blindness":"Слепота","deafness":"Глухота","disease":"Болезни","fear":"Страх",
+  // Сопротивления, связи, ненависть и мехадендриты
+  "cold":"Холод","blindness":"Слепота","deafness":"Глухота","disease":"Болезни","diseases":"Болезни","fear":"Страх",
   "heat":"Жар","poison":"Яды","poisons":"Яды","psychic powers":"Психосилы","stun":"Оглушение","radiation":"Радиация",
+  "criminals":"Преступники","adepta sororitas":"Адепта Сороритас","dark mechanicum":"Тёмный Механикум",
+  "eldar nobility":"Знать Эльдар","naga":"Наги","thunderhawk":"Громовой Ястреб","fallen":"Падшие",
+  "imperial fists":"Имперские Кулаки","iron warriors":"Железные Воины","nurgle":"Нургл",
+  "alpha legion":"Альфа-Легион","word bearers":"Несущие Слово","night lords":"Повелители Ночи",
   "weapon":"Оружейный","utility":"Служебный","optical":"Оптический","ballistic":"Баллистический","medicae":"Медицинский","manipulator":"Манипулятор",
   // Все знания, языки и ремёсла — из единого словаря constants/skills.mjs
   ...SKILL_SPECIALTY_RU
@@ -179,7 +186,7 @@ export function ruSkillEntry(str) {
   let s = String(str).trim();
   const rk = (s.match(/\+(\d+)/) || [])[1]; const suf = rk ? ` +${rk}` : "";
   s = s.replace(/\+\d+/, "").replace(/[.;]+$/, "").trim();
-  const gm = s.match(/^(.*?)\s*\(([^)]*)\)\s*$/);
+  const gm = s.match(/^(.*?)\s*\((.*)\)\s*$/);
   if (gm) {
     const base = _norm(gm[1]); const inside = gm[2].trim();
     const gk = _EN_GROUP[base]; const sk = _EN_SKILL[base];
@@ -191,16 +198,22 @@ export function ruSkillEntry(str) {
   const sk = _EN_SKILL[_norm(s)];
   return (sk ? SKILLS_DEF[sk]?.label : s) + suf;
 }
-// Разбиение по « или » только на верхнем уровне (вне скобок), чтобы
-// «Scholastic Lore (Chymistry или Numerology)» не рвалось пополам.
+// Разбиение по « или » и «/» только на верхнем уровне (вне скобок), чтобы
+// «Scholastic Lore (Chymistry или Numerology)» не рвалось пополам, а «Security/Stealth/Logic» переводилось целиком.
 function _splitTopLevelOr(str) {
   const out = []; let d = 0, cur = "", i = 0;
-  while (i < str.length) {
-    const ch = str[i];
+  const s = String(str || "");
+  while (i < s.length) {
+    const ch = s[i];
     if (ch === "(") d++;
     else if (ch === ")") d = Math.max(0, d - 1);
-    const m = d === 0 ? str.slice(i).match(/^\s+или\s+/i) : null;
-    if (m) { out.push(cur); cur = ""; i += m[0].length; continue; }
+    if (d === 0) {
+      const m = s.slice(i).match(/^\s+или\s+/i);
+      if (m) { out.push(cur); cur = ""; i += m[0].length; continue; }
+      if (ch === "/" && !(s.slice(0, i).trim() && !/[а-яё]/i.test(s.slice(0, i)) && /[а-яё]/i.test(s.slice(i + 1)))) {
+        out.push(cur); cur = ""; i++; continue;
+      }
+    }
     cur += ch; i++;
   }
   if (cur.trim()) out.push(cur);

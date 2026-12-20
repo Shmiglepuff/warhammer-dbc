@@ -1,37 +1,37 @@
 // apt2 — вторая склонность навыка (Скл2 из таблицы стр. 57); первая = char.
 export const SKILLS_DEF = {
-  acrobatics:    { label: "Акробатика",       char: "ag",  apt2: "general"    },
-  athletics:     { label: "Атлетика",         char: "s",   apt2: "general"    },
-  awareness:     { label: "Бдительность",     char: "per", apt2: "fieldcraft" },
-  charm:         { label: "Обаяние",          char: "fel", apt2: "social"     },
-  command:       { label: "Командование",     char: "fel", apt2: "social"     },
-  commerce:      { label: "Коммерция",        char: "int", apt2: "social"     },
-  deceive:       { label: "Обман",            char: "fel", apt2: "social"     },
-  dodge:         { label: "Уклонение",        char: "ag",  apt2: "defence"    },
-  inquiry:       { label: "Дознание",         char: "fel", apt2: "social"     },
-  interrogate:   { label: "Допрос",           char: "wp",  apt2: "social"     },
-  intimidate:    { label: "Запугивание",      char: "wp",  apt2: "social"     },
-  logic:         { label: "Логика",           char: "int", apt2: "knowledge"  },
-  medicae:       { label: "Медика",           char: "int", apt2: "fieldcraft" },
-  parry:         { label: "Парирование",      char: "ws",  apt2: "defence"    },
-  psyniscience:  { label: "Психонаука",       char: "per", apt2: "psyker"     },
-  scrutiny:      { label: "Проницательность", char: "per", apt2: "general"    },
-  security:      { label: "Безопасность",     char: "int", apt2: "tech"       },
-  sleightOfHand: { label: "Ловкость рук",     char: "ag",  apt2: "finesse"    },
-  stealth:       { label: "Скрытность",       char: "ag",  apt2: "fieldcraft" },
-  survival:      { label: "Выживание",        char: "per", apt2: "fieldcraft" },
-  techUse:       { label: "Техпользование",   char: "int", apt2: "tech"       }
+  acrobatics:    { label: "Акробатика",       en: "Acrobatics",      char: "ag",  apt2: "general"    },
+  athletics:     { label: "Атлетика",         en: "Athletics",       char: "s",   apt2: "general"    },
+  awareness:     { label: "Бдительность",     en: "Awareness",       char: "per", apt2: "fieldcraft" },
+  charm:         { label: "Обаяние",          en: "Charm",           char: "fel", apt2: "social"     },
+  command:       { label: "Командование",     en: "Command",         char: "fel", apt2: "social"     },
+  commerce:      { label: "Коммерция",        en: "Commerce",        char: "int", apt2: "social"     },
+  deceive:       { label: "Обман",            en: "Deceive",         char: "fel", apt2: "social"     },
+  dodge:         { label: "Уклонение",        en: "Dodge",           char: "ag",  apt2: "defence"    },
+  inquiry:       { label: "Дознание",         en: "Inquiry",         char: "fel", apt2: "social"     },
+  interrogate:   { label: "Допрос",           en: "Interrogate",     char: "wp",  apt2: "social"     },
+  intimidate:    { label: "Запугивание",      en: "Intimidate",      char: "wp",  apt2: "social"     },
+  logic:         { label: "Логика",           en: "Logic",           char: "int", apt2: "knowledge"  },
+  medicae:       { label: "Медика",           en: "Medicae",         char: "int", apt2: "fieldcraft" },
+  parry:         { label: "Парирование",      en: "Parry",           char: "ws",  apt2: "defence"    },
+  psyniscience:  { label: "Психонаука",       en: "Psyniscience",    char: "per", apt2: "psyker"     },
+  scrutiny:      { label: "Проницательность", en: "Scrutiny",        char: "per", apt2: "general"    },
+  security:      { label: "Безопасность",     en: "Security",        char: "int", apt2: "tech"       },
+  sleightOfHand: { label: "Ловкость рук",     en: "Sleight of Hand", char: "ag",  apt2: "finesse"    },
+  stealth:       { label: "Скрытность",       en: "Stealth",         char: "ag",  apt2: "fieldcraft" },
+  survival:      { label: "Выживание",        en: "Survival",        char: "per", apt2: "fieldcraft" },
+  techUse:       { label: "Техпользование",   en: "Tech-Use",        char: "int", apt2: "tech"       }
 };
 
 export const GROUP_SKILLS_DEF = {
   // Общие знания и Ремесло «всегда Дружественные, даже у Неделимого» (стр. 57-58, 61).
-  commonLore:     { label: "Общие знания",     char: "int", apt2: "general",   alwaysFriendly: true },
-  forbiddenLore:  { label: "Запретные знания", char: "int", apt2: "knowledge" },
-  scholasticLore: { label: "Ученые знания",    char: "int", apt2: "knowledge" },
-  linguistics:    { label: "Лингвистика",      char: "int", apt2: "general"   },
-  navigation:     { label: "Навигация",        char: "int", apt2: "fieldcraft"},
-  operate:        { label: "Управление",       char: "ag",  apt2: "fieldcraft"},
-  trade:          { label: "Ремесло",          char: "int", apt2: "general",   alwaysFriendly: true }
+  commonLore:     { label: "Общие знания",     en: "Common Lore",     char: "int", apt2: "general",   alwaysFriendly: true },
+  forbiddenLore:  { label: "Запретные знания", en: "Forbidden Lore",  char: "int", apt2: "knowledge" },
+  scholasticLore: { label: "Ученые знания",    en: "Scholastic Lore", char: "int", apt2: "knowledge" },
+  linguistics:    { label: "Лингвистика",      en: "Linguistics",     char: "int", apt2: "general"   },
+  navigation:     { label: "Навигация",        en: "Navigation",      char: "int", apt2: "fieldcraft"},
+  operate:        { label: "Управление",       en: "Operate",         char: "ag",  apt2: "fieldcraft"},
+  trade:          { label: "Ремесло",          en: "Trade",           char: "int", apt2: "general",   alwaysFriendly: true }
 };
 
 // Единый словарь локализации специализаций групповых Навыков (англ. книги → русский).
@@ -64,6 +64,7 @@ export const SKILL_SPECIALTY_RU = {
   "war": "Война",
   "industrial worlds": "Промышленные миры",
   "nihilus": "Империум Нихилус",
+  "imperium nihilus": "Империум Нихилус",
   "calixis": "Сектор Каликсида",
   "calixis sector": "Сектор Каликсида",
   "nostramo": "Нострамо",
@@ -93,7 +94,8 @@ export const SKILL_SPECIALTY_RU = {
   "inquisition": "Инквизиция",
   "mechanicum": "Механикум",
   "mechanicus": "Механикум",
-  "adeptus mechanicus": "Механикум",
+  "adeptus mechanicus": "Адептус Механикум",
+  "adeptus mechanicum": "Адептус Механикум",
   "mon-keigh": "Мон-Кей",
   "mon–keigh": "Мон-Кей",
   "mutants": "Мутанты",
@@ -130,6 +132,7 @@ export const SKILL_SPECIALTY_RU = {
   "xenos (k'nib)": "Ксеносы (К'Ниб)",
   "xenos (hrud)": "Ксеносы (Хруды)",
   "xenos (rak'gol)": "Ксеносы (Рак'Голы)",
+  "xenos (all)": "Ксеносы (Все)",
   "necron": "Некроны",
   "necrons": "Некроны",
   "tyranid": "Тираниды",
@@ -144,6 +147,19 @@ export const SKILL_SPECIALTY_RU = {
   "hrud": "Хруды",
   "rak'gol": "Рак'Голы",
   "aspect": "Аспекты",
+  "warp spiders": "Варп-Пауки",
+  "howling banshees": "Воющие Баньши",
+  "striking scorpions": "Жалящие Скорпионы",
+  "dire avengers": "Зловещие Мстители",
+  "golden raptors": "Золотые Рапторы",
+  "fire dragons": "Огненные Драконы",
+  "crimson hunters": "Орлиные Пилоты",
+  "swooping hawks": "Пикирующие Ястребы",
+  "shining spears": "Сверкающие Копья",
+  "coiled serpents": "Свёрнутые Змеи",
+  "dark reapers": "Тёмные Жнецы",
+  "shadow spectres": "Теневые Фантомы",
+  "black talons": "Чёрные Когти",
   // Ученые знания (Scholastic Lore)
   "astromancy": "Астромантия",
   "beasts": "Звери",
@@ -188,6 +204,7 @@ export const SKILL_SPECIALTY_RU = {
   "cthonian": "Хтонианский",
   "orkish": "Орочий",
   "druchii": "Друкхари",
+  "drukhari": "Друкхари",
   "aeldari": "Аэльдари",
   "eldar": "Эльдар",
   "corsair": "Корсар",
@@ -268,6 +285,12 @@ export function ruSpecialty(raw) {
   if (!s) return "";
   const k = _normSpec(s);
   if (SKILL_SPECIALTY_RU[k]) return SKILL_SPECIALTY_RU[k];
+  // Подзаголовок через длинное/короткое тире: «Underworld — тёмные палубы» → «Преступный мир — тёмные палубы»
+  const dashM = s.match(/^(.+?)\s+([—–-])\s+(.+)$/);
+  if (dashM) {
+    const headRu = SKILL_SPECIALTY_RU[_normSpec(dashM[1])];
+    if (headRu) return `${headRu} ${dashM[2]} ${dashM[3].trim()}`;
+  }
   // Составные записи вида «Armourer и Weaponsmith» / «Psykers & Warp»
   if (/\s+(?:и|&)\s+/i.test(s) && !/^horus heresy and long war$/i.test(k) && !/^warp, daemons and psykers$/i.test(k)) {
     return s.split(/\s+(?:и|&)\s+/i).map(p => ruSpecialty(p)).join(" и ");
@@ -275,44 +298,84 @@ export function ruSpecialty(raw) {
   return s;
 }
 
-/** Разбивает специализацию на нормализованные канонические ключи (RU + EN алиасы) без ложных подстрочных совпадений. */
-function _specCanonicalSet(raw) {
+/** Точный канонический набор (RU + EN алиасы) для одной специализации БЕЗ расщепления скобок. */
+function _specExactSet(raw) {
   const set = new Set();
-  const addAtom = (atom) => {
-    const n = _normSpec(atom);
-    if (!n) return;
-    set.add(n);
-    const r = _normSpec(ruSpecialty(atom));
-    if (r) {
-      set.add(r);
-      const enSet = SKILL_SPECIALTY_EN.get(r);
-      if (enSet) for (const en of enSet) set.add(en);
-    }
-    const directEn = SKILL_SPECIALTY_EN.get(n);
-    if (directEn) for (const en of directEn) set.add(en);
-  };
   const s = String(raw || "").trim();
   if (!s) return set;
-  addAtom(s);
-  // Поддержка составных специализаций вида «Warp, Daemons and Psykers», «Xenos: Necrontyr», «Ремесло (Оружейник)», «Armourer и Weaponsmith».
-  const parts = s.split(/[,;:/()&]+|\s+(?:и|and)\s+/i).map(p => p.trim()).filter(Boolean);
-  if (parts.length > 1) {
-    for (const p of parts) addAtom(p);
+  const n = _normSpec(s);
+  if (n) set.add(n);
+  const r = _normSpec(ruSpecialty(s));
+  if (r) {
+    set.add(r);
+    const enSet = SKILL_SPECIALTY_EN.get(r);
+    if (enSet) for (const en of enSet) set.add(en);
   }
+  const directEn = SKILL_SPECIALTY_EN.get(n);
+  if (directEn) for (const en of directEn) set.add(en);
   return set;
 }
 
+/** Разбивает строку ТОЛЬКО по верхнеуровневым разделителям составной специализации (вне скобок). */
+function _splitCompositeTopLevel(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return [];
+  const out = [];
+  let depth = 0, cur = "";
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === "(") depth++;
+    else if (ch === ")") depth = Math.max(0, depth - 1);
+    if (depth === 0) {
+      if (ch === "," || ch === ";" || ch === "&") {
+        if (cur.trim()) out.push(cur.trim());
+        cur = "";
+        continue;
+      }
+      const conj = s.slice(i).match(/^\s+(?:и|and)\s+/i);
+      if (conj) {
+        if (cur.trim()) out.push(cur.trim());
+        cur = "";
+        i += conj[0].length - 1;
+        continue;
+      }
+    }
+    cur += ch;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+
 /**
- * Совпадает ли специализация на листе (have) с требуемой (want) — работает в обе стороны
- * для русского и английского («Оружейник» ↔ «Weaponsmith», «Механикум» ↔ «Mechanicum»/«Mechanicus»).
- * Требует точного совпадения (или совпадения атомарной части составной записи) после EN↔RU нормализации,
- * чтобы короткие имена вроде «War»/«Warp», «Tech»/«Archeotech», «Ork»/«Earthworks» не давали ложных срабатываний.
+ * Тождественны ли две специализации с учётом RU↔EN алиасов (БЕЗ слияния разных «Ксеносы (Орки)» и
+ * «Ксеносы (Аэльдари)», разных диалектов «ЛамЭлданнар (...)» или составного «Варп, Демоны и Псайкеры»
+ * с одиночным «Варп»). Используется при дедупликации и выдаче навыков.
+ */
+export function specialtySame(a, b) {
+  const setA = _specExactSet(a);
+  const setB = _specExactSet(b);
+  if (!setA.size || !setB.size) return false;
+  for (const tok of setB) if (setA.has(tok)) return true;
+  return false;
+}
+
+/**
+ * Покрывает ли специализация на листе (have) требуемую (want) — работает в обе стороны для RU↔EN
+ * («Оружейник» ↔ «Weaponsmith») и в одну сторону для составных знаний («Варп, Демоны и Псайкеры»
+ * покрывает «Варп», «Преступный мир — тёмные палубы» покрывает «Преступный мир»), но НЕ склеивает
+ * разные расы «Ксеносы (Орки)» vs «Ксеносы (Аэльдари)» и диалекты «ЛамЭлданнар (...)».
  */
 export function specialtyMatches(have, want) {
-  const setH = _specCanonicalSet(have);
-  const setW = _specCanonicalSet(want);
-  if (!setH.size || !setW.size) return false;
-  for (const tok of setW) if (setH.has(tok)) return true;
+  if (specialtySame(have, want)) return true;
+  const sHave = String(have || "").trim();
+  const sWant = String(want || "").trim();
+  if (!sHave || !sWant) return false;
+  // Составное знание на листе покрывает каждую свою часть (вне скобок).
+  const compParts = _splitCompositeTopLevel(sHave);
+  if (compParts.length > 1 && compParts.some(p => specialtySame(p, sWant))) return true;
+  // Подзаголовок через тире («Преступный мир — тёмные палубы») покрывает базовое знание («Преступный мир»).
+  const dashM = sHave.match(/^(.+?)\s+[—–-]\s+.+$/);
+  if (dashM && specialtySame(dashM[1], sWant)) return true;
   return false;
 }
 

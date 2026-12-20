@@ -300,7 +300,7 @@ test("Starting gear-to-mod exchange rules (DoomBC Core p.23) enforce eligibility
     });
     assert.equal(createdItems.length, 1);
     assert.equal(createdItems[0].name, "Knife / Нож");
-    assert.ok(chatMessages[0].content.includes("⇄ Laspistol"));
+    assert.ok(/⇄\s*(?:Лазпистолет|Laspistol)/i.test(chatMessages[0].content));
     assert.ok(chatMessages[0].content.includes("обменено на 3 мод. ≤R2"));
   } finally {
     globalThis.game = prevGame;

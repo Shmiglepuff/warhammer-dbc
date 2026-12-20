@@ -32,7 +32,7 @@
     <div class="gx-wallet-lbl"><i class="fa-solid fa-coins" aria-hidden="true"></i><span>КОШЕЛЁК</span>{{#if wallet.hasMoney}}<em data-tooltip="Примерная суммарная ценность кошелька по номиналу">≈ {{wallet.totalOcFmt}} ОЦ</em>{{/if}}</div>
     <div class="gx-wallet-pills">
       {{#each wallet.entries as |w|}}
-      <button type="button" class="cg-raw gx-cur-pill is-{{w.tone}} wallet-edit-btn" data-wallet-key="{{w.key}}" data-tooltip="{{w.tooltip}}"><span class="gx-cur-sym">{{w.symbol}}</span><b>{{w.amountFmt}}</b><small>{{w.short}}</small></button>
+      <button type="button" class="cg-raw gx-cur-pill is-{{w.tone}}{{#if w.archived}} is-archived{{/if}}{{#if ../wallet.canEdit}} wallet-edit-btn{{/if}}" data-wallet-key="{{w.key}}" data-tooltip="{{w.tooltip}}"><img class="gx-cur-ico" src="{{w.icon}}" alt="" decoding="async"/><b>{{w.amountFmt}}</b><small>{{w.short}}</small>{{#if w.archived}}<em class="gx-cur-arch">архив</em>{{/if}}</button>
       {{else}}
       <span class="gx-wallet-empty">Пусто — нажмите «± Валюта», чтобы добавить Троны, Скрип или Ауритий</span>
       {{/each}}
@@ -40,11 +40,11 @@
     <div class="gx-wallet-acts">
       {{#if wallet.canEdit}}
       <button type="button" class="cg-raw gx-wbtn wallet-edit-btn" data-tooltip="Изменить баланс валют (добавить / списать)"><i class="fa-solid fa-plus-minus"></i> Валюта</button>
-      {{#if wallet.hasMoney}}
+      {{/if}}
+      {{#if wallet.canTransact}}{{#if wallet.hasMoney}}
       <button type="button" class="cg-raw gx-wbtn wallet-pocket-btn" data-tooltip="Бытовая покупка / мелкая трата (Лхо, амасек, ночлег, взятка)"><i class="fa-solid fa-mug-hot"></i> Быт</button>
       <button type="button" class="cg-raw gx-wbtn wallet-transfer-btn" data-tooltip="Передать валюту другому персонажу или в Казну корабля"><i class="fa-solid fa-right-left"></i> Передать</button>
-      {{/if}}
-      {{/if}}
+      {{/if}}{{/if}}
       <button type="button" class="cg-raw gx-wbtn wallet-trade-btn" data-tooltip="Открыть общую Биржу и Обмен от имени этого персонажа"><i class="fa-solid fa-scale-balanced"></i> Биржа</button>
     </div>
   </div>

@@ -233,6 +233,33 @@ export function qualityEffects(item) {
       if (q === "best") { auto.testMod = +10; reminders.push("Высшее: +10 на тесты с этим снаряжением."); }
       break;
   }
+
+  // Применяем выбранные варианты «ИЛИ / на выбор» (system.qualityVariant: вес, реакции, памятка)
+  const rawVariant = String(item?.system?.qualityVariant || "").trim();
+  if (rawVariant && !item?._whSkipVariantResolve) {
+    const spec = resolveQualityChoiceSpec({ ...item, _whSkipVariantResolve: true }, q);
+    if (spec?.kind === "itemVariant" && spec.selected?.length) {
+      const selSet = new Set(spec.selected);
+      const chosen = spec.options.filter(o => selSet.has(o.key));
+      if (chosen.length) {
+        auto.selectedVariants = chosen.map(o => ({ key: o.key, label: o.label, desc: o.desc || "" }));
+        for (const o of chosen) {
+          const fullTxt = `${o.label} ${o.desc || ""}`;
+          const wtMatch = /(?:весом|вес|версии)\s+(\d+(?:[.,]\d+)?)\s*кг/i.exec(fullTxt);
+          if (wtMatch) {
+            const parsedW = parseFloat(wtMatch[1].replace(",", "."));
+            if (Number.isFinite(parsedW) && parsedW >= 0) auto.weightOverride = parsedW;
+          }
+          const rxMatch = /[+＋]\s*(\d+)\s*Реакц/i.exec(fullTxt);
+          if (rxMatch) {
+            auto.reactionsMod = (auto.reactionsMod || 0) + (Number(rxMatch[1]) || 0);
+          }
+        }
+        reminders.push(`Выбранный вариант (${info.abbr}): ${chosen.map(o => o.label).join(" + ")}.`);
+      }
+    }
+  }
+
   return { cat, info, auto, reminders };
 }
 

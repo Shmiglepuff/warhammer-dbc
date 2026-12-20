@@ -264,12 +264,13 @@ export class CharGenAspirationsMixin {
       `<span class="cg-tag ${v > 0 ? "up" : "down"}">${esc(CHARACTERISTICS[k]?.abbr || k)} ${fmtDelta(v)}</span>`
     ).join("");
 
+    const fpLabel = (S.align === "loyalist" && !this._noAlign()) ? "Очки Судьбы" : "Очки Бесч.";
     const kpis = [
       inf ? `<span><small>Влияние</small><b>${fmtDelta(inf)}</b></span>` : "",
       wounds ? `<span><small>Раны</small><b>${fmtDelta(wounds)}</b></span>` : "",
       cor ? `<span><small>Порча</small><b>+${cor}</b></span>` : "",
       gpMod ? `<span><small>Очки Снар.</small><b>${fmtDelta(gpMod)}</b></span>` : "",
-      infPoint ? `<span><small>Очки Бесч.</small><b>+${infPoint}</b></span>` : ""
+      infPoint ? `<span><small>${fpLabel}</small><b>+${infPoint}</b></span>` : ""
     ].filter(Boolean).join("");
 
     const hasAny = Boolean(charChips || kpis || extraR4 || talents.length || notes.length);

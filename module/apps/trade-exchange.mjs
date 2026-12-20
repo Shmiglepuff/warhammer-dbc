@@ -46,8 +46,11 @@ import {
   RETAIL_POCKET_PRESETS,
   readActorWallet,
   resolveCurrency,
+  resolveCurrencyIcon,
   formatCurrencyAmount,
+  formatCurrencyChatHtml,
   formatCurrencyRatio,
+  formatOcDecimal,
   currencyRateForMarket,
   ocToCurrencyUnits,
   preferredMarketCurrency,
@@ -63,6 +66,7 @@ import {
 } from "./trade-currency-editor.mjs";
 import {
   adjustActorWallet,
+  canAdjustActorWallet,
   openWalletAdjustDialog,
   openPocketSpendDialog,
   openMoneyChangerDialog
@@ -81,6 +85,7 @@ import {
   deleteTradeContract,
   appendTradeHistory,
   broadcastTradeView,
+  commitTradeDealViaGM,
   registerTradeRefresher,
   unregisterTradeRefresher,
   canEditTradeDeal,
@@ -88,6 +93,11 @@ import {
   canEditTradeContract,
   canToggleContractMilestones
 } from "./trade/store.mjs";
+import {
+  assessDealCommitAccess,
+  executeDealCommit,
+  executeContractFulfill
+} from "./trade/deal-commit.mjs";
 import {
   fmtOc,
   computeContractTotals,
@@ -424,6 +434,8 @@ export class TradeExchangeApp extends BaseApp {
       brokerMod: 0
     };
 
+    this._busyCommit = false;
+    this._busyFulfill = false;
     this._syncRenderRaf = 0;
     this._scheduleSyncRender = () => {
       if (!this.rendered) return;
@@ -433,7 +445,9 @@ export class TradeExchangeApp extends BaseApp {
       }
       if (this._syncRenderRaf) return;
       this._syncRenderRaf = requestAnimationFrame(() => {
-        this._syncRenderRaf = 0;
+        this._busyCommit = false;
+    this._busyFulfill = false;
+    this._syncRenderRaf = 0;
         if (this.rendered) this.render();
       });
     };
@@ -538,7 +552,9 @@ export class TradeExchangeApp extends BaseApp {
   _onClose(options) {
     if (this._syncRenderRaf && typeof cancelAnimationFrame === "function") {
       cancelAnimationFrame(this._syncRenderRaf);
-      this._syncRenderRaf = 0;
+      this._busyCommit = false;
+    this._busyFulfill = false;
+    this._syncRenderRaf = 0;
     }
     unregisterTradeRefresher(this._onWorldSync);
     if (this._marketsHookId != null) {
@@ -843,32 +859,34 @@ export class TradeExchangeApp extends BaseApp {
       const aTotal = rawNegWallet[c.key] || 0;
       const aAvail = Math.max(0, aTotal - (inPanActorCur.get(c.key) || 0));
       availActorWallet[c.key] = aAvail;
-      negWalletOc += Math.round(aTotal * (Number(c.ocPerUnit) || 0.1));
+      negWalletOc = Math.round((negWalletOc + aTotal * (Number(c.ocPerUnit) || 0.1)) * 10) / 10;
       if (aTotal > 0) {
         const defTake = deal.shortfall > 0 && !rate.blocked
           ? Math.min(aAvail, ocToCurrencyUnits(c, deal.shortfall, deal.market, { roundMode: "ceil", currencies: activeCurrencies }))
           : Math.min(aAvail, c.tier === "bullion" ? 5 : 100);
         negWalletRows.push({
-          ...c, ratio, rate, avail: aAvail, availFmt: formatCurrencyAmount(c, aAvail),
+          ...c, icon: resolveCurrencyIcon(c), ratio, rate, avail: aAvail, availFmt: formatCurrencyAmount(c, aAvail),
           defaultTake: Math.max(1, defTake || 1), canAdd: aAvail > 0 && !rate.blocked
         });
       }
       const sTotal = rawShipWallet[c.key] || 0;
       const sAvail = Math.max(0, sTotal - (inPanShipCur.get(c.key) || 0));
       availShipWallet[c.key] = sAvail;
-      shipWalletOc += Math.round(sTotal * (Number(c.ocPerUnit) || 0.1));
+      shipWalletOc = Math.round((shipWalletOc + sTotal * (Number(c.ocPerUnit) || 0.1)) * 10) / 10;
       if (sTotal > 0) {
         const defTake = deal.shortfall > 0 && !rate.blocked
           ? Math.min(sAvail, ocToCurrencyUnits(c, deal.shortfall, deal.market, { roundMode: "ceil", currencies: activeCurrencies }))
           : Math.min(sAvail, c.tier === "bullion" ? 10 : 200);
         shipWalletRows.push({
-          ...c, ratio, rate, avail: sAvail, availFmt: formatCurrencyAmount(c, sAvail),
+          ...c, icon: resolveCurrencyIcon(c), ratio, rate, avail: sAvail, availFmt: formatCurrencyAmount(c, sAvail),
           defaultTake: Math.max(1, defTake || 1), canAdd: sAvail > 0 && !rate.blocked
         });
       }
     }
     const canEditNegWallet = Boolean(pc && (pc.isOwner || isGM));
     const canEditShipWallet = Boolean(ship && (ship.isOwner || isGM));
+    const canAdjustNegWallet = canAdjustActorWallet(pc);
+    const canAdjustShipWallet = canAdjustActorWallet(ship);
     const canEditRecip = Boolean(recip && (recip.isOwner || isGM));
 
     // Выбор лучшей принимаемой валюты для быстрых покупок мелочёвки
@@ -894,7 +912,7 @@ export class TradeExchangeApp extends BaseApp {
     const wantCurrencyRows = activeCurrencies.map(c => {
       const rate = currencyRateForMarket(c, deal.market, activeCurrencies);
       return {
-        ...c, ratio: formatCurrencyRatio(c), rate,
+        ...c, icon: resolveCurrencyIcon(c), ratio: formatCurrencyRatio(c), rate,
         defaultQty: c.tier === "bullion" ? 10 : 100,
         canAdd: !rate.blocked
       };
@@ -924,6 +942,7 @@ export class TradeExchangeApp extends BaseApp {
       const rate = currencyRateForMarket(c, deal.market, activeCurrencies);
       return {
         ...c,
+        icon: resolveCurrencyIcon(c),
         ratio: formatCurrencyRatio(c),
         tierLabel: c.tier === "bullion" ? "Слиток / казна" : "Розница",
         rateHere: rate.blocked ? "не берут" : `×${rate.mult.toFixed(2)}`,
@@ -961,7 +980,7 @@ export class TradeExchangeApp extends BaseApp {
           buyUnit, buyUnitFmt: fmtOc(buyUnit), canAdd: !dem.blocked,
           canQuickBuy,
           quickBuyShort: canQuickBuy ? formatCurrencyAmount(quickRetailCur, qPay.cost) : "",
-          quickBuyTip: canQuickBuy ? `Купить сразу за ${formatCurrencyAmount(quickRetailCur, qPay.cost)} (${qPay.label}) → ${recip?.name || negName}` : "",
+          quickBuyTip: canQuickBuy ? `Купить сразу за ${formatCurrencyAmount(quickRetailCur, qPay.cost)} (${qPay.label}) → ${recip?.name || pc?.name || "Переговорщик"}` : "",
           searchText: e.searchText
         });
       }
@@ -1067,10 +1086,12 @@ export class TradeExchangeApp extends BaseApp {
       currenciesView,
       negWalletRows,
       shipWalletRows,
-      negWalletOcFmt: fmtOc(negWalletOc),
-      shipWalletOcFmt: fmtOc(shipWalletOc),
+      negWalletOcFmt: formatOcDecimal(negWalletOc),
+      shipWalletOcFmt: formatOcDecimal(shipWalletOc),
       canEditNegWallet,
       canEditShipWallet,
+      canAdjustNegWallet,
+      canAdjustShipWallet,
       wantCurrencyRows,
       quickRetailCur,
       retailQuickRows,
@@ -1645,8 +1666,9 @@ export class TradeExchangeApp extends BaseApp {
     const c = this._activeContract();
     if (!c) return;
 
+    const isGM = Boolean(globalThis.game?.user?.isGM);
     if (act === "edit-on") {
-      if (!globalThis.game?.user?.isGM) return;
+      if (!isGM) return;
       this.tradeState.contractEditMode = true;
       this.render();
       return;
@@ -1655,6 +1677,23 @@ export class TradeExchangeApp extends BaseApp {
       this.tradeState.contractEditMode = false;
       this.render();
       return;
+    }
+    if (act === "to-deal") {
+      await this._addContractToOffer(c.id);
+      this.tradeState.tab = "deal";
+      this.tradeState.activeKind = "deal";
+      this.tradeState.contractEditMode = false;
+      this.render();
+      return;
+    }
+    if (act === "chat") {
+      await postContractToChat(c, { speakerActor: this._negotiatorActor() || this._shipActor() });
+      return;
+    }
+
+    // Все нижеследующие действия по контракту разрешены только Ведущему
+    if (!isGM) {
+      return globalThis.ui?.notifications?.warn?.("Изменять и исполнять контракты может только Ведущий.");
     }
     if (act === "toggle-player-ms") {
       c.allowPlayerMilestones = !c.allowPlayerMilestones;
@@ -1721,18 +1760,6 @@ export class TradeExchangeApp extends BaseApp {
       c.rewardItems = [...(c.rewardItems || []), lot];
       await this._persistContract(c, { rewardItems: c.rewardItems });
       this.render();
-      return;
-    }
-    if (act === "to-deal") {
-      await this._addContractToOffer(c.id);
-      this.tradeState.tab = "deal";
-      this.tradeState.activeKind = "deal";
-      this.tradeState.contractEditMode = false;
-      this.render();
-      return;
-    }
-    if (act === "chat") {
-      await postContractToChat(c, { speakerActor: this._negotiatorActor() || this._shipActor() });
       return;
     }
     if (act === "fulfill") { await this._fulfillContract(c); }
@@ -1879,11 +1906,16 @@ export class TradeExchangeApp extends BaseApp {
   }
 
   async _fulfillContract(c) {
+    if (this._busyFulfill) return;
     const isGM = Boolean(globalThis.game?.user?.isGM);
+    if (!isGM) {
+      return globalThis.ui?.notifications?.warn?.("Исполнять контракты и выдавать награду может только Ведущий.");
+    }
+    if (c.status === "completed") {
+      return globalThis.ui?.notifications?.warn?.("Этот контракт уже исполнен.");
+    }
     const ship = globalThis.game?.actors?.get?.(c.shipId) || listAvailableShips()[0] || null;
     const recip = globalThis.game?.actors?.get?.(c.recipientId) || this._recipientActor() || null;
-    const canEditShip = Boolean(ship && (ship.isOwner || isGM));
-    const canEditRecip = Boolean(recip && (recip.isOwner || isGM));
     const t = computeContractTotals(c);
 
     const ok = await WhDialog.confirm({
@@ -1893,86 +1925,33 @@ export class TradeExchangeApp extends BaseApp {
     });
     if (!ok) return;
 
-    const shipCreate = [];
-    const recipCreate = [];
-    const shipWalletAdd = {};
-    const recipWalletAdd = {};
-    for (const lot of (c.rewardItems || [])) {
-      if (lot.kind === "currency" && lot.currencyKey) {
-        const q = Math.max(1, Math.floor(Number(lot.qty) || 0));
-        if (lot.walletSource === "ship" && canEditShip) {
-          shipWalletAdd[lot.currencyKey] = (shipWalletAdd[lot.currencyKey] || 0) + q;
-        } else if (canEditRecip) {
-          recipWalletAdd[lot.currencyKey] = (recipWalletAdd[lot.currencyKey] || 0) + q;
-        } else if (canEditShip) {
-          shipWalletAdd[lot.currencyKey] = (shipWalletAdd[lot.currencyKey] || 0) + q;
-        }
-      } else if (lot.isCargo && lot.presetIdx != null && SHIP_CARGO_PRESETS[lot.presetIdx]) {
-        const preset = SHIP_CARGO_PRESETS[lot.presetIdx];
-        shipCreate.push({
-          name: preset.name, type: "cargo", img: preset.img,
-          system: { ...foundry.utils.deepClone(preset.system), quantity: Math.max(1, Number(lot.qty) || 1), origin: `Контракт · ${c.counterparty || c.title}` }
-        });
-      } else if (lot.itemUuid) {
-        const srcDoc = await fromUuid(lot.itemUuid).catch(() => null);
-        if (srcDoc) {
-          const baseObj = srcDoc.toObject();
-          delete baseObj._id; delete baseObj.folder; delete baseObj.sort;
-          stampQualityOriginFlags(srcDoc, baseObj);
-          if (baseObj.system && "quality" in baseObj.system && lot.quality) baseObj.system.quality = lot.quality;
-          if (lot.qualityChoice) applyQualityChoiceSelection(baseObj, lot.qualityChoice);
-          const q = Math.max(1, Number(lot.qty) || 1);
-          if (srcDoc.type === "component") {
-            for (let i = 0; i < Math.min(10, q); i++) shipCreate.push(foundry.utils.deepClone(baseObj));
-          } else if (srcDoc.type === "cargo") {
-            baseObj.system = { ...(baseObj.system || {}), quantity: q, origin: `Контракт · ${c.counterparty || c.title}` };
-            shipCreate.push(baseObj);
-          } else if (baseObj.system && "quantity" in baseObj.system) {
-            baseObj.system.quantity = q;
-            recipCreate.push(baseObj);
-          } else {
-            for (let i = 0; i < Math.min(10, q); i++) recipCreate.push(foundry.utils.deepClone(baseObj));
-          }
-        }
+    this._busyFulfill = true;
+    try {
+      const res = await executeContractFulfill({ contract: c, ship, recip, requester: globalThis.game?.user });
+      if (!res.ok) {
+        globalThis.ui?.notifications?.warn?.(res.error || "Не удалось исполнить контракт.");
+        return;
       }
-    }
-    if (canEditShip && shipCreate.length) await ship.createEmbeddedDocuments("Item", shipCreate);
-    if (canEditRecip && recipCreate.length) await recip.createEmbeddedDocuments("Item", recipCreate);
-    if (canEditShip && Object.keys(shipWalletAdd).length) {
-      const wUpd = {};
-      for (const [k, delta] of Object.entries(shipWalletAdd)) {
-        const cur = Math.max(0, Math.floor(Number(ship.system?.wallet?.[k]) || 0));
-        wUpd[`system.wallet.${k}`] = cur + delta;
-      }
-      await ship.update(wUpd);
-    }
-    if (canEditRecip && Object.keys(recipWalletAdd).length) {
-      const wUpd = {};
-      for (const [k, delta] of Object.entries(recipWalletAdd)) {
-        const cur = Math.max(0, Math.floor(Number(recip.system?.wallet?.[k]) || 0));
-        wUpd[`system.wallet.${k}`] = cur + delta;
-      }
-      await recip.update(wUpd);
-    }
+      c.status = "completed";
+      c.milestones = res.doneMilestones;
+      await this._persistContract(c, { status: "completed", milestones: res.doneMilestones, completedAt: Date.now() });
 
-    const doneMs = (c.milestones || []).map(m => ({ ...m, done: true }));
-    c.status = "completed";
-    c.milestones = doneMs;
-    await this._persistContract(c, { status: "completed", milestones: doneMs, completedAt: Date.now() });
+      const now = new Date();
+      const stamp = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      await appendTradeHistory({
+        time: stamp, kind: "contract",
+        market: c.counterparty || "Контракт",
+        offer: t.workTotal, want: t.rewardTotal,
+        summary: `Контракт «${c.title}» ⇄ ${(c.rewardItems || []).map(r => `${r.name}×${r.qty}`).join(", ") || "награда"}`,
+        actorName: recip?.name || ""
+      });
 
-    const now = new Date();
-    const stamp = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-    await appendTradeHistory({
-      time: stamp, kind: "contract",
-      market: c.counterparty || "Контракт",
-      offer: t.workTotal, want: t.rewardTotal,
-      summary: `Контракт «${c.title}» ⇄ ${(c.rewardItems || []).map(r => `${r.name}×${r.qty}`).join(", ") || "награда"}`,
-      actorName: recip?.name || ""
-    });
-
-    await postContractToChat(c, { speakerActor: recip || ship, heading: "🏆 Контракт обмена исполнен" });
-    globalThis.ui?.notifications?.info?.(`Контракт «${c.title}» исполнен.${recipCreate.length && recip ? ` Выдано предметов (${recipCreate.length}) → «${recip.name}».` : ""}`);
-    this.render();
+      await postContractToChat(c, { speakerActor: recip || ship, heading: "🏆 Контракт обмена исполнен" });
+      globalThis.ui?.notifications?.info?.(`Контракт «${c.title}» исполнен.${res.recipCreatedCount && recip ? ` Выдано предметов (${res.recipCreatedCount}) → «${recip.name}».` : ""}`);
+      this.render();
+    } finally {
+      this._busyFulfill = false;
+    }
   }
 
   _toggleExpand() {
@@ -2332,8 +2311,8 @@ export class TradeExchangeApp extends BaseApp {
     await ChatMessage.create(applyChatMode({
       speaker: ChatMessage.getSpeaker({ actor: payer }),
       content: `<div class="wh-roll-result">
-        <div class="roll-header">🪙 Быстрая покупка — ${esc(market.short)}</div>
-        <div class="roll-threshold"><b>${esc(payer.name)}</b> оплатил <b>${esc(formatCurrencyAmount(cur, cost))}</b> → <b>${esc(itemName)}${esc(choiceTag)}</b> выдан «${esc(recip.name)}»</div>
+        <div class="roll-header">${formatCurrencyChatHtml(cur, 0, { iconOnly: true })} Быстрая покупка — ${esc(market.short)}</div>
+        <div class="roll-threshold"><b>${esc(payer.name)}</b> оплатил ${formatCurrencyChatHtml(cur, cost)} → <b>${esc(itemName)}${esc(choiceTag)}</b> выдан «${esc(recip.name)}»</div>
       </div>`
     }, chatMode()));
     const now = new Date();
@@ -2773,23 +2752,16 @@ export class TradeExchangeApp extends BaseApp {
   }
 
   async _commitDeal() {
+    if (this._busyCommit) return;
     const d = this._activeDeal();
     const ship = this._shipActor(d);
     const pc = this._negotiatorActor(d);
     const recip = this._recipientActor(d);
-    const isGM = Boolean(globalThis.game?.user?.isGM);
-    const canEditShip = Boolean(ship && (ship.isOwner || isGM));
-    const canEditPc = Boolean(pc && (pc.isOwner || isGM));
-    const canEditRecip = Boolean(recip && (recip.isOwner || isGM));
-    if (!canEditShip && !canEditPc && !canEditRecip) {
-      return ui.notifications.warn("Нет прав на изменение трюма корабля или инвентаря персонажей.");
-    }
+    const user = globalThis.game?.user;
     const ctx = await this._prepareContext();
     const { deal } = ctx;
     if (!deal.offerItems.length && !deal.wantItems.length && !deal.offerBonusOc && !deal.wantBonusOc) return;
 
-    const hasLibraryBuys = (d.wantLots || []).some(l => l.itemUuid);
-    const hasInvOffers = (d.offerLots || []).some(l => l.actorItemId);
     const activeCurrencies = getActiveTradeCurrencies();
     const changeCur = deal.surplus > 0
       ? preferredMarketCurrency(deal.market, activeCurrencies, { preferTier: deal.surplus >= 60 ? "bullion" : "retail" })
@@ -2797,8 +2769,21 @@ export class TradeExchangeApp extends BaseApp {
     const changeUnits = (changeCur && deal.surplus > 0)
       ? ocToCurrencyUnits(changeCur, deal.surplus, deal.market, { roundMode: "floor", currencies: activeCurrencies })
       : 0;
-    const changeTargetIsShip = Boolean(changeCur?.tier === "bullion" && canEditShip && !canEditRecip) || Boolean(changeCur?.tier === "bullion" && canEditShip && deal.surplus >= 100);
-    const canTakeChange = Boolean(changeCur && changeUnits > 0 && (canEditRecip || canEditShip));
+    const changeTargetIsShip = Boolean(changeCur?.tier === "bullion" && ship && (!recip || deal.surplus >= 100));
+    const canTakeChange = Boolean(changeCur && changeUnits > 0 && (recip || ship));
+
+    const access = assessDealCommitAccess({
+      dealRecord: d, ship, pc, recip, user, takeChange: canTakeChange, changeTargetIsShip
+    });
+    if (!access.hasAnyPartyPerm) {
+      return ui.notifications.warn("Нет прав на изменение трюма корабля или инвентаря персонажей.");
+    }
+    if (access.needsGmRelay && !globalThis.game?.users?.activeGM) {
+      return ui.notifications.warn(`Для проведения этой сделки нужен активный ГМ в сети (затрагивает: ${access.missingDirect.join(", ")}).`);
+    }
+
+    const hasLibraryBuys = (d.wantLots || []).some(l => l.itemUuid);
+    const hasInvOffers = (d.offerLots || []).some(l => l.actorItemId);
 
     let takeChange = false;
     let confirmed = false;
@@ -2806,8 +2791,9 @@ export class TradeExchangeApp extends BaseApp {
       new WhDialog({
         title: `Закрыть сделку — ${deal.market.short}`,
         content: `<div class="tx-ed-form">
-          <p style="margin:0;">Провести обмен?${canEditShip ? ` Трюм <b>${esc(ship.name)}</b> будет обновлён.` : ""}${hasLibraryBuys && canEditRecip ? ` Купленные предметы будут выданы персонажу <b>${esc(recip.name)}</b>.` : ""}${hasInvOffers && canEditPc ? ` Отданные личные предметы будут списаны у <b>${esc(pc.name)}</b>.` : ""}</p>
+          <p style="margin:0;">Провести обмен?${access.needsShip && ship ? ` Трюм/казна <b>${esc(ship.name)}</b> будут обновлены.` : ""}${hasLibraryBuys && recip ? ` Купленные предметы будут выданы персонажу <b>${esc(recip.name)}</b>.` : ""}${hasInvOffers && pc ? ` Отданные личные предметы будут списаны у <b>${esc(pc.name)}</b>.` : ""}</p>
           <p style="margin:0;font-size:.88em;opacity:.85;">Отдаём: <b>${esc(fmtOc(deal.offerEffective))} ОЦ</b> · Получаем: <b>${esc(fmtOc(deal.wantEffective))} ОЦ</b>.</p>
+          ${access.needsGmRelay ? `<p style="margin:0;font-size:.82em;opacity:.8;">Сделка будет атомарно проведена через активного ГМа.</p>` : ""}
           ${canTakeChange ? `<label class="tx-chk" style="padding:4px 0;"><input type="checkbox" name="takeChange" checked/> Забрать сдачу (<b>+${esc(fmtOc(deal.surplus))} ОЦ → ${esc(formatCurrencyAmount(changeCur, changeUnits))}</b>) в ${changeTargetIsShip ? `Казну (${esc(ship.name)})` : `Кошелёк (${esc(recip?.name || pc?.name || "получателя")})`}</label>` : ""}
         </div>`,
         buttons: {
@@ -2828,193 +2814,58 @@ export class TradeExchangeApp extends BaseApp {
     });
     if (!confirmed) return;
 
-    // Списываем отданную валюту из кошелька переговорщика и/или казны корабля
-    const pcWalletDelta = {};
-    const shipWalletDelta = {};
-    const recipWalletDelta = {};
-    for (const lot of (d.offerLots || [])) {
-      if (lot.kind !== "currency" || !lot.currencyKey) continue;
-      const q = Math.max(1, Math.floor(Number(lot.qty) || 0));
-      if (lot.walletSource === "ship") shipWalletDelta[lot.currencyKey] = (shipWalletDelta[lot.currencyKey] || 0) - q;
-      else pcWalletDelta[lot.currencyKey] = (pcWalletDelta[lot.currencyKey] || 0) - q;
-    }
-
-    if (canEditShip) {
-      const toDelete = [];
-      const toUpdate = [];
-      for (const lot of (d.offerLots || [])) {
-        if (!lot.shipItemId) continue;
-        const it = ship.items.get(lot.shipItemId);
-        if (!it) continue;
-        const cur = Math.max(1, Number(it.system?.quantity) || 1);
-        const take = Math.max(1, Number(lot.qty) || 1);
-        if (take >= cur) toDelete.push(it.id);
-        else toUpdate.push({ _id: it.id, "system.quantity": cur - take });
-      }
-      if (toUpdate.length) await ship.updateEmbeddedDocuments("Item", toUpdate);
-      if (toDelete.length) await ship.deleteEmbeddedDocuments("Item", toDelete);
-    }
-
-    if (canEditPc) {
-      const pcDel = [];
-      const pcUpd = [];
-      for (const lot of (d.offerLots || [])) {
-        if (!lot.actorItemId) continue;
-        const it = pc.items.get(lot.actorItemId);
-        if (!it) continue;
-        const cur = Number(it.system?.quantity);
-        const take = Math.max(1, Number(lot.qty) || 1);
-        if (Number.isFinite(cur) && cur > take) pcUpd.push({ _id: it.id, "system.quantity": cur - take });
-        else pcDel.push(it.id);
-      }
-      if (pcUpd.length) await pc.updateEmbeddedDocuments("Item", pcUpd);
-      if (pcDel.length) await pc.deleteEmbeddedDocuments("Item", pcDel);
-    }
-
-    const shipCreate = [];
-    const recipCreate = [];
-    const shipUpd = {};
-    let addSupplies = 0, addHi = 0, addCp = 0;
-    for (const lot of (d.wantLots || [])) {
-      if (lot.kind === "currency" && lot.currencyKey) {
-        const q = Math.max(1, Math.floor(Number(lot.qty) || 0));
-        if (lot.currencyTier === "bullion" && canEditShip && !canEditRecip) {
-          shipWalletDelta[lot.currencyKey] = (shipWalletDelta[lot.currencyKey] || 0) + q;
-        } else if (lot.currencyTier === "bullion" && canEditShip && q >= 10) {
-          shipWalletDelta[lot.currencyKey] = (shipWalletDelta[lot.currencyKey] || 0) + q;
-        } else if (canEditRecip) {
-          recipWalletDelta[lot.currencyKey] = (recipWalletDelta[lot.currencyKey] || 0) + q;
-        } else if (canEditShip) {
-          shipWalletDelta[lot.currencyKey] = (shipWalletDelta[lot.currencyKey] || 0) + q;
+    this._busyCommit = true;
+    try {
+      const finalAccess = assessDealCommitAccess({
+        dealRecord: d, ship, pc, recip, user, takeChange, changeTargetIsShip
+      });
+      if (finalAccess.needsGmRelay) {
+        if (d._draft) await this._persistDeal(d);
+        const okRelay = await commitTradeDealViaGM({ dealId: d.id, takeChange });
+        if (!okRelay) {
+          ui.notifications.warn("Не удалось провести сделку через ГМа (проверьте остатки средств, груза и наличие ГМа в сети).");
+          return;
         }
-      } else if (lot.isCargo && lot.presetIdx != null && SHIP_CARGO_PRESETS[lot.presetIdx]) {
-        const preset = SHIP_CARGO_PRESETS[lot.presetIdx];
-        shipCreate.push({
-          name: preset.name, type: "cargo", img: preset.img,
-          system: { ...foundry.utils.deepClone(preset.system), quantity: Math.max(1, Number(lot.qty) || 1), origin: `Обмен · ${deal.market.short}` }
-        });
-      } else if (lot.itemUuid) {
-        const srcDoc = await fromUuid(lot.itemUuid).catch(() => null);
-        if (srcDoc) {
-          const baseObj = srcDoc.toObject();
-          delete baseObj._id; delete baseObj.folder; delete baseObj.sort;
-          stampQualityOriginFlags(srcDoc, baseObj);
-          if (baseObj.system && "quality" in baseObj.system && lot.quality) baseObj.system.quality = lot.quality;
-          if (lot.qualityChoice) applyQualityChoiceSelection(baseObj, lot.qualityChoice);
-          const q = Math.max(1, Number(lot.qty) || 1);
-          if (srcDoc.type === "component") {
-            for (let i = 0; i < Math.min(10, q); i++) shipCreate.push(foundry.utils.deepClone(baseObj));
-          } else if (srcDoc.type === "cargo") {
-            baseObj.system = { ...(baseObj.system || {}), quantity: q, origin: `Обмен · ${deal.market.short}` };
-            shipCreate.push(baseObj);
-          } else if (baseObj.system && "quantity" in baseObj.system) {
-            baseObj.system.quantity = q;
-            recipCreate.push(baseObj);
-          } else {
-            for (let i = 0; i < Math.min(10, q); i++) recipCreate.push(foundry.utils.deepClone(baseObj));
-          }
-        }
-      } else if (lot.kind === "service") {
-        const q = Math.max(1, Number(lot.qty) || 1);
-        if (lot.serviceKey === "supplies_month") addSupplies += q;
-        if (lot.serviceKey === "repair_light" || lot.serviceKey === "repair_heavy") addHi += q;
-        if (lot.serviceKey === "crew_pack") addCp += q * 5;
+        this._loadFromWorld();
+        ui.notifications.info(`Сделка на площадке «${deal.market.short}» проведена.`);
+        this.render();
+        return;
       }
-    }
-    if (canEditShip && shipCreate.length) await ship.createEmbeddedDocuments("Item", shipCreate);
-    if (canEditRecip && recipCreate.length) await recip.createEmbeddedDocuments("Item", recipCreate);
-    if (canEditShip && Object.keys(shipWalletAdd).length) {
-      const wUpd = {};
-      for (const [k, delta] of Object.entries(shipWalletAdd)) {
-        const cur = Math.max(0, Math.floor(Number(ship.system?.wallet?.[k]) || 0));
-        wUpd[`system.wallet.${k}`] = cur + delta;
-      }
-      await ship.update(wUpd);
-    }
-    if (canEditRecip && Object.keys(recipWalletAdd).length) {
-      const wUpd = {};
-      for (const [k, delta] of Object.entries(recipWalletAdd)) {
-        const cur = Math.max(0, Math.floor(Number(recip.system?.wallet?.[k]) || 0));
-        wUpd[`system.wallet.${k}`] = cur + delta;
-      }
-      await recip.update(wUpd);
-    }
-    if (canEditShip) {
-      if (addSupplies > 0) {
-        const maxSup = Number(ship.system?.derived?.supplies?.max) || 6;
-        shipUpd["system.supplies.value"] = Math.min(maxSup, (Number(ship.system?.supplies?.value) || 0) + addSupplies);
-      }
-      if (addHi > 0) {
-        const maxHi = Number(ship.system?.derived?.hullIntegrityMax) || Number(ship.system?.hullIntegrity?.max) || 60;
-        shipUpd["system.hullIntegrity.value"] = Math.min(maxHi, (Number(ship.system?.hullIntegrity?.value) || 0) + addHi);
-      }
-      if (addCp > 0) {
-        const maxCp = Number(ship.system?.derived?.cpMax) || 100;
-        shipUpd["system.crew.population"] = Math.min(maxCp, (Number(ship.system?.crew?.population) || 0) + addCp);
-      }
-      if (Object.keys(shipUpd).length) await ship.update(shipUpd);
-    }
 
-    // Начисляем сдачу валютой площадки (если отмечена галочка)
-    if (takeChange && changeCur && changeUnits > 0) {
-      if (changeTargetIsShip && canEditShip) {
-        shipWalletDelta[changeCur.key] = (shipWalletDelta[changeCur.key] || 0) + changeUnits;
-      } else if (canEditRecip) {
-        recipWalletDelta[changeCur.key] = (recipWalletDelta[changeCur.key] || 0) + changeUnits;
-      } else if (canEditShip) {
-        shipWalletDelta[changeCur.key] = (shipWalletDelta[changeCur.key] || 0) + changeUnits;
+      const res = await executeDealCommit({
+        dealRecord: d,
+        computedDeal: deal,
+        ship,
+        pc,
+        recip,
+        activeCurrencies,
+        takeChange,
+        changeCur,
+        changeUnits,
+        changeTargetIsShip,
+        requester: user
+      });
+      if (!res.ok) {
+        ui.notifications.warn(res.error || "Не удалось провести сделку.");
+        return;
       }
+
+      const now = new Date();
+      const stamp = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      await appendTradeHistory({
+        time: stamp, kind: "deal", market: deal.market.short,
+        offer: deal.offerEffective, want: deal.wantEffective,
+        summary: res.summary,
+        actorName: pc?.name || ""
+      });
+
+      d.offerLots = []; d.wantLots = []; d.offerBonusOc = 0; d.wantBonusOc = 0; d.lastOutcome = null; d.status = "draft";
+      await this._persistDeal(d, { offerLots: [], wantLots: [], offerBonusOc: 0, wantBonusOc: 0, lastOutcome: null, status: "draft" });
+      ui.notifications.info(`Сделка на площадке «${deal.market.short}» проведена.${res.recipCreatedCount && recip ? ` Выдано предметов (${res.recipCreatedCount}) → «${recip.name}».` : ""}`);
+      this.render();
+    } finally {
+      this._busyCommit = false;
     }
-
-    // Применяем изменения кошельков атомарно (учитывая случай pc === recip)
-    if (pc && recip && pc.id === recip.id) {
-      for (const [k, v] of Object.entries(recipWalletDelta)) {
-        pcWalletDelta[k] = (pcWalletDelta[k] || 0) + v;
-      }
-      for (const k of Object.keys(recipWalletDelta)) delete recipWalletDelta[k];
-    }
-    const applyWalletMap = async (targetActor, deltaMap, canEdit) => {
-      if (!targetActor || !canEdit || !Object.keys(deltaMap).length) return;
-      const upd = {};
-      for (const [k, delta] of Object.entries(deltaMap)) {
-        if (!delta) continue;
-        const cur = Math.max(0, Math.floor(Number(targetActor.system?.wallet?.[k]) || 0));
-        upd[`system.wallet.${k}`] = Math.max(0, cur + delta);
-      }
-      if (Object.keys(upd).length) await targetActor.update(upd);
-    };
-    await applyWalletMap(pc, pcWalletDelta, canEditPc);
-    await applyWalletMap(recip, recipWalletDelta, canEditRecip);
-    await applyWalletMap(ship, shipWalletDelta, canEditShip);
-
-    const changeNoteHtml = (takeChange && changeCur && changeUnits > 0)
-      ? `<br/><b>Сдача:</b> ${esc(formatCurrencyAmount(changeCur, changeUnits))}`
-      : "";
-
-    const offSummary = deal.offerItems.map(i => `<li>${esc(i.name)} ×${i.qty} (${esc(fmtOc(i.effectiveValue))} ОЦ)</li>`).join("") || "<li>—</li>";
-    const wantSummary = deal.wantItems.map(i => `<li>${esc(i.name)} ×${i.qty} (${esc(fmtOc(i.effectiveValue))} ОЦ)</li>`).join("") || "<li>—</li>";
-    await ChatMessage.create(applyChatMode({
-      speaker: ChatMessage.getSpeaker({ actor: ship || pc }),
-      content: `<div class="wh-roll-result">
-        <div class="roll-header">📦 Сделка закрыта — ${esc(deal.market.short)} (${esc(ship?.name || pc?.name || "Группа")})</div>
-        <div class="roll-threshold"><b>Списано (${esc(fmtOc(deal.offerEffective))} ОЦ):</b><ul style="margin:3px 0;padding-left:16px;">${offSummary}</ul>
-        <b>Получено (${esc(fmtOc(deal.wantEffective))} ОЦ${recipCreate.length && recip ? ` → ${esc(recip.name)}` : ""}):</b><ul style="margin:3px 0;padding-left:16px;">${wantSummary}</ul>${changeNoteHtml}</div>
-      </div>`
-    }, chatMode()));
-
-    const now = new Date();
-    const stamp = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-    await appendTradeHistory({
-      time: stamp, kind: "deal", market: deal.market.short,
-      offer: deal.offerEffective, want: deal.wantEffective,
-      summary: `${deal.offerItems.map(i => `${i.name}×${i.qty}`).join(", ") || "—"} ⇄ ${deal.wantItems.map(i => `${i.name}×${i.qty}`).join(", ") || "—"}`,
-      actorName: pc?.name || ""
-    });
-
-    d.offerLots = []; d.wantLots = []; d.offerBonusOc = 0; d.wantBonusOc = 0; d.lastOutcome = null; d.status = "draft";
-    await this._persistDeal(d, { offerLots: [], wantLots: [], offerBonusOc: 0, wantBonusOc: 0, lastOutcome: null, status: "draft" });
-    ui.notifications.info(`Сделка на площадке «${deal.market.short}» проведена.${recipCreate.length && recip ? ` Выдано предметов (${recipCreate.length}) → «${recip.name}».` : ""}`);
-    this.render();
   }
 }
 

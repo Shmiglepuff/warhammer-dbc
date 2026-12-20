@@ -22,6 +22,16 @@ export const TRADE_DEALS_SETTING = "tradeDeals";
 export const TRADE_CONTRACTS_SETTING = "tradeContracts";
 export const TRADE_HISTORY_SETTING = "tradeHistory";
 export const TRADE_BROADCAST_SETTING = "tradeBroadcast";
+export const LOCK_PLAYER_WALLETS_SETTING = "lockPlayerWallets";
+
+/** Включена ли защита ручного редактирования балансов кошельков (только ГМ). */
+export function isPlayerWalletLocked() {
+  try {
+    return Boolean(globalThis.game?.settings?.get?.(NS, LOCK_PLAYER_WALLETS_SETTING));
+  } catch {
+    return false;
+  }
+}
 
 export const MAX_TRADE_DEALS = 30;
 export const MAX_TRADE_CONTRACTS = 60;
@@ -644,6 +654,138 @@ export async function applyTradeOpAsGM(req, requester) {
       return true;
     }
 
+    if (op === "commitDeal") {
+      const did = _safeId(req.dealId);
+      if (!did) return false;
+      const list = loadTradeDeals({ includeHidden: true });
+      const idx = list.findIndex(d => d.id === did);
+      if (idx < 0) return false;
+      const existing = list[idx];
+      if (!canEditTradeDeal(existing, requester)) return false;
+      const ship = existing.shipId ? (g.actors?.get?.(existing.shipId) || null) : null;
+      const pc = existing.negotiatorId ? (g.actors?.get?.(existing.negotiatorId) || null) : null;
+      const recip = (existing.recipientId ? g.actors?.get?.(existing.recipientId) : null) || pc;
+      if (!isReqGM) {
+        const ownsOne = Boolean((pc && hasOwnerPerm(pc, requester)) || (recip && hasOwnerPerm(recip, requester)) || (ship && hasOwnerPerm(ship, requester)));
+        const shipOk = !ship || hasOwnerPerm(ship, requester) || ship.system?.shipRelation === "player";
+        if (!ownsOne || !shipOk) return false;
+      }
+      const [
+        { resolveMarket, computeBarterDeal },
+        { getActiveTradeMarkets },
+        { getActiveTradeCurrencies },
+        { preferredMarketCurrency, ocToCurrencyUnits },
+        { executeDealCommit }
+      ] = await Promise.all([
+        import("../../constants/trade-barter.mjs"),
+        import("../trade-market-editor.mjs"),
+        import("../trade-currency-editor.mjs"),
+        import("../../constants/trade-currencies.mjs"),
+        import("./deal-commit.mjs")
+      ]);
+      const activeMarkets = getActiveTradeMarkets();
+      const activeCurrencies = getActiveTradeCurrencies();
+      const market = resolveMarket(existing.marketKey, activeMarkets);
+      const computedDeal = computeBarterDeal({
+        market,
+        markets: activeMarkets,
+        currencies: activeCurrencies,
+        offerLots: existing.offerLots || [],
+        wantLots: existing.wantLots || [],
+        relation: existing.relation ?? 0,
+        offerBonusOc: existing.offerBonusOc || 0,
+        wantBonusOc: existing.wantBonusOc || 0
+      });
+      const takeChange = Boolean(req.takeChange && computedDeal.surplus > 0);
+      const changeCur = takeChange
+        ? preferredMarketCurrency(computedDeal.market, activeCurrencies, { preferTier: computedDeal.surplus >= 60 ? "bullion" : "retail" })
+        : null;
+      const changeUnits = (takeChange && changeCur)
+        ? ocToCurrencyUnits(changeCur, computedDeal.surplus, computedDeal.market, { roundMode: "floor", currencies: activeCurrencies })
+        : 0;
+      const changeTargetIsShip = Boolean(changeCur?.tier === "bullion" && ship && (!recip || computedDeal.surplus >= 100));
+      const res = await executeDealCommit({
+        dealRecord: existing,
+        computedDeal,
+        ship,
+        pc,
+        recip,
+        activeCurrencies,
+        takeChange,
+        changeCur,
+        changeUnits,
+        changeTargetIsShip,
+        requester: g.user
+      });
+      if (!res.ok) return false;
+      const now = new Date();
+      const stamp = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      const hist = loadTradeHistory();
+      const entry = sanitizeTradeHistoryEntry({
+        time: stamp, kind: "deal", market: computedDeal.market.short,
+        offer: computedDeal.offerEffective, want: computedDeal.wantEffective,
+        summary: res.summary, actorName: pc?.name || ""
+      });
+      if (entry) {
+        hist.unshift(entry);
+        if (hist.length > MAX_TRADE_HISTORY) hist.length = MAX_TRADE_HISTORY;
+        await g.settings.set(NS, TRADE_HISTORY_SETTING, hist);
+      }
+      const cleared = applyTradeDealPatch(existing, {
+        offerLots: [], wantLots: [], offerBonusOc: 0, wantBonusOc: 0, lastOutcome: null, status: "draft"
+      });
+      if (cleared) {
+        list[idx] = cleared;
+        await g.settings.set(NS, TRADE_DEALS_SETTING, list);
+      }
+      notifyTradeRefresh();
+      return true;
+    }
+
+    if (op === "fulfillContract") {
+      if (!isReqGM) return false;
+      const cid = _safeId(req.contractId);
+      if (!cid) return false;
+      const list = loadTradeContracts({ includeHidden: true });
+      const idx = list.findIndex(c => c.id === cid);
+      if (idx < 0) return false;
+      const existing = list[idx];
+      if (existing.status === "completed") return false;
+      const ship = existing.shipId ? (g.actors?.get?.(existing.shipId) || null) : null;
+      const recip = existing.recipientId ? (g.actors?.get?.(existing.recipientId) || null) : null;
+      const [{ executeContractFulfill }, { computeContractTotals, postContractToChat }] = await Promise.all([
+        import("./deal-commit.mjs"),
+        import("./contracts-ui.mjs")
+      ]);
+      const res = await executeContractFulfill({ contract: existing, ship, recip, requester });
+      if (!res.ok) return false;
+      const next = applyTradeContractPatch(existing, { status: "completed", milestones: res.doneMilestones, completedAt: Date.now() });
+      if (next) {
+        list[idx] = next;
+        await g.settings.set(NS, TRADE_CONTRACTS_SETTING, list);
+      }
+      const t = computeContractTotals(existing);
+      const now = new Date();
+      const stamp = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      const hist = loadTradeHistory();
+      const entry = sanitizeTradeHistoryEntry({
+        time: stamp, kind: "contract", market: existing.counterparty || "Контракт",
+        offer: t.workTotal, want: t.rewardTotal,
+        summary: `Контракт «${existing.title}» ⇄ ${(existing.rewardItems || []).map(r => `${r.name}×${r.qty}`).join(", ") || "награда"}`,
+        actorName: recip?.name || ""
+      });
+      if (entry) {
+        hist.unshift(entry);
+        if (hist.length > MAX_TRADE_HISTORY) hist.length = MAX_TRADE_HISTORY;
+        await g.settings.set(NS, TRADE_HISTORY_SETTING, hist);
+      }
+      if (globalThis.ChatMessage?.create) {
+        await postContractToChat(next || existing, { speakerActor: recip || ship, heading: "🏆 Контракт обмена исполнен" });
+      }
+      notifyTradeRefresh();
+      return true;
+    }
+
     return false;
   });
 }
@@ -711,12 +853,35 @@ export async function transferActorWallet({ fromActorId, toActorId, currencyKey,
   return _dispatchTradeOp({ op: "transferWallet", fromActorId, toActorId, currencyKey, amount });
 }
 
+export async function commitTradeDealViaGM({ dealId, takeChange = false } = {}) {
+  const did = _safeId(dealId);
+  if (!did) return false;
+  return _dispatchTradeOp({ op: "commitDeal", dealId: did, takeChange: Boolean(takeChange) });
+}
+
+export async function fulfillTradeContractViaGM(contractId) {
+  const cid = _safeId(contractId);
+  if (!cid) return false;
+  return _dispatchTradeOp({ op: "fulfillContract", contractId: cid });
+}
+
 /** Идемпотентная регистрация настроек мира и GM-релея Биржи (вызывается на init). */
 export function registerTradeSync() {
   if (_systemRegistered) return;
   _systemRegistered = true;
   const g = globalThis.game;
   if (g?.settings?.register) {
+    if (!g.settings.settings?.has?.(`${NS}.${LOCK_PLAYER_WALLETS_SETTING}`)) {
+      g.settings.register(NS, LOCK_PLAYER_WALLETS_SETTING, {
+        name: "Кошельки: ручное изменение баланса только для ГМа",
+        hint: "Запрещает игрокам вручную менять числа в окне «± Кошелёк / ± Казна». Переводы между союзниками, бытовые траты и меняла остаются доступны.",
+        scope: "world",
+        config: true,
+        type: Boolean,
+        default: false,
+        onChange: () => notifyTradeRefresh()
+      });
+    }
     for (const key of [TRADE_DEALS_SETTING, TRADE_CONTRACTS_SETTING, TRADE_HISTORY_SETTING]) {
       if (!g.settings.settings?.has?.(`${NS}.${key}`)) {
         g.settings.register(NS, key, {

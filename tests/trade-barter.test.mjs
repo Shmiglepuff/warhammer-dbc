@@ -53,9 +53,14 @@ import {
   buildContractListVM
 } from "../module/apps/trade/contracts-ui.mjs";
 import {
+  CURRENCY_ICON_PRESETS,
   BUILTIN_CURRENCIES,
   OPTIONAL_CURRENCY_PRESETS,
   RETAIL_POCKET_PRESETS,
+  resolveCurrencyIcon,
+  resolveArchivedCurrencyMeta,
+  formatOcDecimal,
+  formatCurrencyChatHtml,
   normalizeCustomCurrency,
   mergeTradeCurrencies,
   currencyRateForMarket,
@@ -66,6 +71,16 @@ import {
   suggestWalletTopUp,
   evaluateCashCeiling
 } from "../module/constants/trade-currencies.mjs";
+import {
+  buildActorWalletVM,
+  canAdjustActorWallet
+} from "../module/apps/trade/wallet-ui.mjs";
+import {
+  assessDealCommitAccess,
+  precheckDealResources,
+  executeDealCommit,
+  executeContractFulfill
+} from "../module/apps/trade/deal-commit.mjs";
 import { gearNameRu } from "../module/constants/gear-localization.mjs";
 
 const CUSTOM_WORLD_MARKETS = [
@@ -639,4 +654,233 @@ test("TradeExchangeApp, хранилище и шаблоны свободны о
   assert.equal(/\.\.\/st\./.test(hbsSrc), false, "Избегайте ../st. внутри вложенных #each — предвычисляйте selected");
   assert.ok(hbsSrc.split(/\r?\n/).length <= 300, "Шаблон trade-exchange.hbs должен быть <= 300 строк");
   assert.equal(/gear-purity\.webp/.test(hbsSrc), false, "Все иконки вкладок должны ссылаться на существующие ассеты");
+});
+
+test("Фирменные живописные WebP-иконки валют существуют, валидны и автомигрируют старые .svg", () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const prefix = "systems/warhammer-dbc/";
+  const expectedPattern = /^systems\/warhammer-dbc\/assets\/rogue-trader\/currency\/[a-z0-9-]+\.webp$/;
+
+  assert.equal(CURRENCY_ICON_PRESETS.length, 9, "Должно быть 9 фирменных иконок валют (3 базовых + 6 лорных)");
+
+  const iconPaths = new Set();
+  for (const preset of CURRENCY_ICON_PRESETS) {
+    assert.match(preset.icon, expectedPattern, `Некорректный путь иконки пресета ${preset.key}`);
+    iconPaths.add(preset.icon);
+  }
+  for (const cur of [...BUILTIN_CURRENCIES, ...OPTIONAL_CURRENCY_PRESETS]) {
+    const resolved = resolveCurrencyIcon(cur);
+    assert.match(resolved, expectedPattern, `Валюта ${cur.key || cur.presetKey} должна разрешаться в WebP-иконку`);
+    iconPaths.add(resolved);
+  }
+
+  for (const relUrl of iconPaths) {
+    const diskPath = path.join(root, relUrl.slice(prefix.length));
+    const buf = readFileSync(diskPath);
+    assert.ok(buf.length > 2000, `WebP ${relUrl} не должен быть пустым`);
+    assert.equal(buf.subarray(0, 4).toString("ascii"), "RIFF", `WebP ${relUrl} должен начинаться с RIFF`);
+    assert.equal(buf.subarray(8, 12).toString("ascii"), "WEBP", `WebP ${relUrl} должен иметь заголовок WEBP`);
+  }
+
+  // Старые сохранённые .svg пути валют автоматически мигрируют на .webp
+  assert.equal(
+    resolveCurrencyIcon({ icon: "systems/warhammer-dbc/assets/rogue-trader/currency/thrones.svg" }),
+    "systems/warhammer-dbc/assets/rogue-trader/currency/thrones.webp"
+  );
+
+  // normalizeCustomCurrency сохраняет валидную кастомную иконку и отбрасывает опасные URI
+  const customOk = normalizeCustomCurrency({
+    name: "Кредит Сектора",
+    symbol: "Cr",
+    icon: "systems/warhammer-dbc/assets/rogue-trader/currency/station-token.webp",
+    ocPerUnit: 0.2
+  });
+  assert.equal(customOk.icon, "systems/warhammer-dbc/assets/rogue-trader/currency/station-token.webp");
+
+  const customUnsafe = normalizeCustomCurrency({
+    name: "Вредоносный жетон",
+    symbol: "X",
+    tone: "chaos",
+    icon: "javascript:alert(1)",
+    ocPerUnit: 0.5
+  });
+  assert.equal(customUnsafe.icon, "systems/warhammer-dbc/assets/rogue-trader/currency/warp-shards.webp");
+  assert.equal(resolveCurrencyIcon({ tone: "gold", icon: "data:text/html,<svg>" }), "systems/warhammer-dbc/assets/rogue-trader/currency/thrones.webp");
+
+  // Десятые ОЦ и чат-бейдж валюты
+  assert.equal(formatOcDecimal(0), "0");
+  assert.equal(formatOcDecimal(0.1), "0.1");
+  assert.equal(formatOcDecimal(1.5), "1.5");
+  assert.equal(formatOcDecimal(10), "10");
+  const badgeHtml = formatCurrencyChatHtml(BUILTIN_CURRENCIES[0], 50);
+  assert.match(badgeHtml, /class="wh-chat-cur-ico"/);
+  assert.match(badgeHtml, /thrones\.webp/);
+  assert.equal(/<script/i.test(badgeHtml), false);
+});
+
+test("Кошелёк показывает десятые ОЦ, архивные валюты и уважает настройку lockPlayerWallets", () => {
+  const prevGame = globalThis.game;
+  let locked = false;
+  const playerUser = { id: "u-p1", isGM: false };
+  const gmUser = { id: "u-gm", isGM: true };
+  globalThis.game = {
+    user: playerUser,
+    settings: { get: (_ns, key) => (key === "lockPlayerWallets" ? locked : []) }
+  };
+  try {
+    const actor = {
+      id: "pc1",
+      type: "character",
+      isOwner: true,
+      system: { wallet: { scrip: 1, station_token: 25 } }
+    };
+    const vm = buildActorWalletVM(actor, BUILTIN_CURRENCIES);
+    assert.equal(vm.entries.length, 2, "Активный Скрип и архивный Жетон станции оба видны");
+    const scripRow = vm.entries.find(e => e.key === "scrip");
+    const archRow = vm.entries.find(e => e.key === "station_token");
+    assert.equal(scripRow.ocFmt, "0.1", "1 Скрип должен показываться как 0.1 ОЦ, а не 0 ОЦ");
+    assert.equal(archRow.archived, true, "Скрытая/удалённая валюта помечается архивной");
+    assert.equal(vm.totalOcFmt, "2.6", "Сумма 0.1 + 2.5 ОЦ = 2.6 ОЦ");
+    assert.equal(vm.canEdit, true);
+    assert.equal(vm.canTransact, true);
+    assert.ok(resolveArchivedCurrencyMeta("custom_old_mark").icon.endsWith(".webp"));
+
+    // Включаем блокировку ручного редактирования кошелька ГМом
+    locked = true;
+    assert.equal(canAdjustActorWallet(actor, playerUser), false, "Игрок не может править баланс при lockPlayerWallets=true");
+    assert.equal(canAdjustActorWallet(actor, gmUser), true, "ГМ всегда может править баланс");
+    const vmLocked = buildActorWalletVM(actor, BUILTIN_CURRENCIES);
+    assert.equal(vmLocked.canEdit, false);
+    assert.equal(vmLocked.canTransact, true, "Переводы и быт остаются доступны владельцу");
+  } finally {
+    globalThis.game = prevGame;
+  }
+});
+
+test("Атомарное закрытие сделки и исполнение контракта (deal-commit.mjs): защита от частичного списания, дюпа и крашей", async () => {
+  const gmUser = { id: "u-gm", isGM: true };
+  const playerUser = { id: "u-p1", isGM: false };
+
+  const makeActor = (id, type, ownerId, wallet = {}, initItems = []) => {
+    const itemsMap = new Map(initItems.map(it => [it.id, it]));
+    const actor = {
+      id,
+      name: id,
+      type,
+      isOwner: ownerId === "u-p1",
+      ownership: { [ownerId]: 3 },
+      system: {
+        wallet: { ...wallet },
+        supplies: { value: 2, max: 6 },
+        hullIntegrity: { value: 40, max: 60 },
+        crew: { population: 80 },
+        derived: { supplies: { max: 6 }, hullIntegrityMax: 60, cpMax: 100 },
+        shipRelation: type === "ship" ? "player" : undefined
+      },
+      items: {
+        get: (k) => itemsMap.get(k) || null,
+        size: () => itemsMap.size
+      },
+      createdItems: [],
+      deletedItems: [],
+      testUserPermission: (u, level) => u?.isGM || (level === "OWNER" && u?.id === ownerId),
+      async update(patch) {
+        for (const [k, v] of Object.entries(patch)) {
+          if (k.startsWith("system.wallet.")) {
+            actor.system.wallet[k.slice("system.wallet.".length)] = v;
+          } else if (k === "system.supplies.value") {
+            actor.system.supplies.value = v;
+          }
+        }
+      },
+      async createEmbeddedDocuments(_kind, docs) {
+        actor.createdItems.push(...docs);
+      },
+      async updateEmbeddedDocuments(_kind, upds) {
+        for (const u of upds) {
+          const it = itemsMap.get(u._id);
+          if (it && u["system.quantity"] != null) it.system.quantity = u["system.quantity"];
+        }
+      },
+      async deleteEmbeddedDocuments(_kind, ids) {
+        for (const did of ids) {
+          itemsMap.delete(did);
+          actor.deletedItems.push(did);
+        }
+      }
+    };
+    return actor;
+  };
+
+  const ship = makeActor("ship1", "ship", "u-gm", { aurite: 10 }, [
+    { id: "c1", name: "Специи", type: "cargo", system: { quantity: 2 } }
+  ]);
+  const pc = makeActor("pc1", "character", "u-p1", { scrip: 200 }, []);
+
+  // 1) Игрок без прав на корабль НЕ может закрыть сделку с грузом корабля локально (защита от бесплатных покупок!)
+  const dealWithShipCargo = {
+    id: "d1",
+    offerLots: [{ id: "o1", shipItemId: "c1", qty: 1 }],
+    wantLots: [{ id: "w1", itemUuid: "Compendium.test.sword", qty: 1, quality: "common" }]
+  };
+  const accessPlayer = assessDealCommitAccess({ dealRecord: dealWithShipCargo, ship, pc, recip: pc, user: playerUser });
+  assert.equal(accessPlayer.canCommitDirectly, false);
+  assert.equal(accessPlayer.needsGmRelay, true);
+  const blockedRes = await executeDealCommit({
+    dealRecord: dealWithShipCargo,
+    computedDeal: { market: { short: "Порт" }, offerItems: [], wantItems: [], offerEffective: 100, wantEffective: 100 },
+    ship, pc, recip: pc, activeCurrencies: BUILTIN_CURRENCIES, requester: playerUser, postChat: false
+  });
+  assert.equal(blockedRes.ok, false);
+  assert.equal(pc.createdItems.length, 0, "При отказе прав предметы не должны создаваться");
+
+  // 2) Предварительная проверка остатков отменяет сделку ДО любых списаний при нехватке денег
+  const overSpendDeal = {
+    id: "d2",
+    offerLots: [
+      { id: "o1", shipItemId: "c1", qty: 1 },
+      { id: "o2", kind: "currency", currencyKey: "scrip", walletSource: "actor", qty: 999 }
+    ],
+    wantLots: [{ id: "w1", kind: "service", serviceKey: "supplies_month", qty: 1 }]
+  };
+  assert.equal(precheckDealResources({ dealRecord: overSpendDeal, ship, pc, activeCurrencies: BUILTIN_CURRENCIES }).ok, false);
+
+  // 3) Полный успешный коммит ГМом: списывает груз, списывает валюту, начисляет сдачу и обновляет припасы без ReferenceError!
+  const fullDeal = {
+    id: "d3",
+    offerLots: [
+      { id: "o1", shipItemId: "c1", qty: 1 },
+      { id: "o2", kind: "currency", currencyKey: "scrip", walletSource: "actor", qty: 50 }
+    ],
+    wantLots: [
+      { id: "w1", kind: "currency", currencyKey: "aurite", currencyTier: "bullion", qty: 2 },
+      { id: "w2", kind: "service", serviceKey: "supplies_month", qty: 2 }
+    ]
+  };
+  const okRes = await executeDealCommit({
+    dealRecord: fullDeal,
+    computedDeal: { market: { short: "Порт" }, offerItems: [], wantItems: [], offerEffective: 120, wantEffective: 100 },
+    ship, pc, recip: pc, activeCurrencies: BUILTIN_CURRENCIES,
+    takeChange: true, changeCur: BUILTIN_CURRENCIES[1], changeUnits: 20, changeTargetIsShip: false,
+    requester: gmUser, postChat: false
+  });
+  assert.equal(okRes.ok, true);
+  assert.equal(ship.items.get("c1").system.quantity, 1, "Количество груза уменьшилось на 1");
+  assert.equal(ship.system.supplies.value, 4, "Услуга припасов +2 мес применена");
+  assert.equal(pc.system.wallet.scrip, 170, "200 - 50 оплаты + 20 сдачи = 170 (атомарно при pc === recip)");
+  assert.equal(pc.system.wallet.aurite, 2, "Полученные 2 Au начислены получателю");
+
+  // 4) Контракт может исполнить ТОЛЬКО ГМ и только один раз
+  const ct = {
+    id: "ct1", title: "Доставка груза", status: "active",
+    milestones: [{ id: "m1", text: "Доставить", done: false }],
+    rewardItems: [{ id: "r1", kind: "currency", currencyKey: "aurite", walletSource: "ship", qty: 5 }]
+  };
+  const ctDeny = await executeContractFulfill({ contract: ct, ship, recip: pc, requester: playerUser });
+  assert.equal(ctDeny.ok, false, "Игрок не может исполнять контракт");
+  const ctOk = await executeContractFulfill({ contract: ct, ship, recip: pc, requester: gmUser });
+  assert.equal(ctOk.ok, true);
+  assert.equal(ship.system.wallet.aurite, 15, "5 Au награды зачислено в Казну корабля");
+  const ctDup = await executeContractFulfill({ contract: { ...ct, status: "completed" }, ship, recip: pc, requester: gmUser });
+  assert.equal(ctDup.ok, false, "Повторное исполнение завершённого контракта заблокировано");
 });

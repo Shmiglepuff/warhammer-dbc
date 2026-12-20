@@ -12,8 +12,10 @@ import {
 } from "../../constants/trade-barter.mjs";
 import {
   formatCurrencyAmount,
+  formatCurrencyChatHtml,
   formatCurrencyRatio,
-  resolveCurrency
+  resolveCurrency,
+  resolveCurrencyIcon
 } from "../../constants/trade-currencies.mjs";
 import { getActiveTradeCurrencies } from "../trade-currency-editor.mjs";
 import { SHIP_CARGO_PRESETS } from "../../constants/ship-cargo-catalog.mjs";
@@ -139,6 +141,7 @@ export function buildActiveContractVM(contract, { markets = [], ships = [], pcs 
       choiceTip: r.qualityChoice?.label ? `Выбранный вариант: ${r.qualityChoice.label} — клик для смены` : "",
       isCurrency,
       currencySymbol: curObj?.symbol || r.symbol || "¤",
+      currencyIcon: isCurrency ? resolveCurrencyIcon(curObj || { key: r.currencyKey, tone: r.currencyTone }) : "",
       currencyTone: curObj?.tone || "gold",
       currencyAmountFmt: isCurrency ? formatCurrencyAmount(curObj || { symbol: r.symbol || "¤" }, r.qty) : "",
       canInspect: Boolean(r.itemUuid),
@@ -291,8 +294,15 @@ export async function postContractToChat(contract, { speakerActor = null, headin
   const msHtml = (contract.milestones || []).length
     ? `<ul style="margin:4px 0;padding-left:16px;">${contract.milestones.map(m => `<li>${m.done ? "✔" : "☐"} ${esc(m.text)}</li>`).join("")}</ul>`
     : "";
+  const activeCurs = getActiveTradeCurrencies();
   const rewHtml = (contract.rewardItems || []).length
-    ? `<ul style="margin:4px 0;padding-left:16px;">${contract.rewardItems.map(r => `<li>${esc(r.name)}${r.qualityChoice?.label ? ` <em>(${esc(r.qualityChoice.label)})</em>` : ""} ×${r.qty} (${esc(fmtOc(computeLotBaseValue(r)))} ОЦ)</li>`).join("")}</ul>`
+    ? `<ul style="margin:4px 0;padding-left:16px;">${contract.rewardItems.map(r => {
+      if (r.kind === "currency" && r.currencyKey) {
+        const cur = resolveCurrency(r.currencyKey, activeCurs);
+        return `<li>${formatCurrencyChatHtml(cur, r.qty, { showName: true })} (${esc(fmtOc(computeLotBaseValue(r)))} ОЦ)</li>`;
+      }
+      return `<li>${esc(r.name)}${r.qualityChoice?.label ? ` <em>(${esc(r.qualityChoice.label)})</em>` : ""} ×${r.qty} (${esc(fmtOc(computeLotBaseValue(r)))} ОЦ)</li>`;
+    }).join("")}</ul>`
     : "<em>— не указана —</em>";
 
   await ChatMessage.create(applyChatMode({

@@ -90,9 +90,11 @@ export function registerCoreItemSeeders() {
           const lib = libByName.get(doc.name);
           if (!lib) continue;
           const upd = { _id: doc.id };
-          const wantFolderName = folderNameFor(lib);
-          if (!_matchesWantPath(pack, doc, [wantFolderName])) {
-            upd.folder = folderByName[wantFolderName] ?? await _ensureWeaponFolder(pack, [wantFolderName], cache);
+          const wantPath = folderPathFor(lib);
+          if (!_matchesWantPath(pack, doc, wantPath)) {
+            upd.folder = (wantPath.length === 1 && folderByName[wantPath[0]])
+              ? folderByName[wantPath[0]]
+              : await _ensureWeaponFolder(pack, wantPath, cache);
           }
           _diffSystemFields(doc.system, lib.system, CHEM_SYNC_KEYS, upd);
           if (Object.keys(upd).length > 1) updates.push(upd);

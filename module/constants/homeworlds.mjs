@@ -53,16 +53,16 @@ export const HOMEWORLDS = Object.freeze([
     { chars: { ag: 3, per: 3, fel: -3 }, autoMech: "noSurpriseBonus" }),
 
   H("forge", "Мир-кузня", "+3 I, +3 T, −3 F", "Выросший в труде",
-    "Персонаж начинает игру с талантом Technical Knock или Common Lore (Sump) +10 или Common Lore (Tech) +10 или Common Lore (Toil) +10.",
+    "Персонаж начинает игру с талантом «Технический Трюк» или «Общие знания (Трущобы/Технологии/Труд) +10».",
     {
       chars: { int: 3, t: 3, fel: -3 },
       optionChoice: {
         label: "Выросший в труде (выберите 1 из 4)",
         options: [
-          { id: "techKnock", label: "Талант Technical Knock", talents: ["Technical Knock"] },
-          { id: "loreSump",  label: "Common Lore (Sump) +10", skills: ["Common Lore (Sump)+10"] },
-          { id: "loreTech",  label: "Common Lore (Tech) +10", skills: ["Common Lore (Tech)+10"] },
-          { id: "loreToil",  label: "Common Lore (Toil) +10", skills: ["Common Lore (Toil)+10"] }
+          { id: "techKnock", label: "Талант «Технический Трюк»", talents: ["Technical Knock"] },
+          { id: "loreSump",  label: "Общие знания (Отстойник) +10", skills: ["Common Lore (Sump)+10"] },
+          { id: "loreTech",  label: "Общие знания (Технологии) +10", skills: ["Common Lore (Tech)+10"] },
+          { id: "loreToil",  label: "Общие знания (Труд) +10", skills: ["Common Lore (Toil)+10"] }
         ]
       }
     }),
@@ -76,12 +76,12 @@ export const HOMEWORLDS = Object.freeze([
     { chars: { per: 3, int: 3, fel: -3 }, friendlyLorePicks: true }),
 
   H("penal", "Мир-тюрьма", "+3 F, +3 A, −3 T", "Палец на Пульсе",
-    "Персонаж начинает с первым рангом в Common Lore (Crime), Scrutiny, Forbidden Lore (Pirates или Underworld), а также получает талант Peer (Criminals или Pirates).",
+    "Персонаж начинает с первым рангом в Общих знаниях (Преступность), Проницательности, Запретных знаниях (Пираты или Преступный мир), а также получает талант Связи (Преступники или Пираты).",
     {
       chars: { fel: 3, ag: 3, t: -3 },
       skills: ["Common Lore (Crime)", "Scrutiny"],
-      skillChoice: { label: "Forbidden Lore (+0)", options: ["Forbidden Lore (Pirates)", "Forbidden Lore (Underworld)"] },
-      talentChoice: { label: "Талант Peer", options: ["Peer (Criminals)", "Peer (Pirates)"] }
+      skillChoice: { label: "Запретные знания (+0)", options: ["Forbidden Lore (Pirates)", "Forbidden Lore (Underworld)"] },
+      talentChoice: { label: "Талант «Связи»", options: ["Peer (Criminals)", "Peer (Pirates)"] }
     }),
 
   H("agri", "Агромир", "+3 F, +3 S, −3 A", "Сила земли",
@@ -101,10 +101,10 @@ export const HOMEWORLDS = Object.freeze([
     { chars: { wp: 3, per: 3, int: -3 }, autoMech: "reduceMentalCor" }),
 
   H("fortress", "Мир-крепость", "+3 BS, +3 W, −3 F", "Бесконечные враги",
-    "Получите Hatred ([выбрать]), с которыми связан мир-крепость, и этот бонус работает также на стрелковых навыках.",
+    "Получите «Ненависть» ([выбрать]), с которыми связан мир-крепость, и этот бонус работает также на стрелковых навыках.",
     {
       chars: { bs: 3, wp: 3, fel: -3 },
-      customTalent: { base: "Hatred", label: "Враги мира-крепости (Hatred)", placeholder: "Орки / Хаос / Тираниды / Еретики..." },
+      customTalent: { base: "Hatred", label: "Враги мира-крепости (Ненависть)", placeholder: "Орки / Хаос / Тираниды / Еретики..." },
       autoMech: "rangedHatred"
     }),
 
@@ -113,21 +113,21 @@ export const HOMEWORLDS = Object.freeze([
     { chars: { fel: 3, wp: 3, per: -3 }, autoMech: "fearPassForInfamy" }),
 
   H("station", "Космическая станция", "+3 P, +3 I, −3 F", "Никто не говорит по-другому",
-    "Персонаж получает Good Reputation ([выбрать]), связанный с тем, кто владел станцией.",
+    "Персонаж получает «Хорошую Репутацию» ([выбрать]), связанную с тем, кто владел станцией.",
     {
       chars: { per: 3, int: 3, fel: -3 },
-      customTalent: { base: "Good Reputation", label: "Владелец станции (Good Reputation)", placeholder: "Имперский Флот / Вольные Торговцы / Механикус..." }
+      customTalent: { base: "Good Reputation", label: "Владелец станции (Хорошая Репутация)", placeholder: "Имперский Флот / Вольные Торговцы / Механикум..." }
     }),
 
   H("cardinal", "Кардинальский", "+3 F, +3 W, −3 P", "Священное Воспитание",
-    "Персонаж начинает с Common Lore (Ecclesiarchy) +0 и талантом Peer (Adepta Sororitas); ИЛИ с Common Lore (Chaos) +0, Linguistics (Chaos Glyphs) +0 и +3 Inf.",
+    "Персонаж начинает с Общими знаниями (Экклезиархия) +0 и талантом «Связи (Адепта Сороритас)»; ИЛИ с Общими знаниями (Хаос) +0, Лингвистикой (Глифы Хаоса) +0 и +3 Влияния.",
     {
       chars: { fel: 3, wp: 3, per: -3 },
       optionChoice: {
         label: "Священное Воспитание (выберите ветку)",
         options: [
-          { id: "imperium", label: "Экклезиархия: Common Lore (Ecclesiarchy)+0 и Peer (Adepta Sororitas)", skills: ["Common Lore (Ecclesiarchy)"], talents: ["Peer (Adepta Sororitas)"] },
-          { id: "chaos",    label: "Культ Хаоса: Common Lore (Chaos)+0, Linguistics (Chaos Glyphs)+0 и +3 Inf", skills: ["Common Lore (Chaos)", "Linguistics (Chaos Glyphs)"], infBonus: 3 }
+          { id: "imperium", label: "Экклезиархия: Общие знания (Экклезиархия) +0 и Связи (Адепта Сороритас)", skills: ["Common Lore (Ecclesiarchy)"], talents: ["Peer (Adepta Sororitas)"] },
+          { id: "chaos",    label: "Культ Хаоса: Общие знания (Хаос) +0, Лингвистика (Глифы Хаоса) +0 и +3 Влияния", skills: ["Common Lore (Chaos)", "Linguistics (Chaos Glyphs)"], infBonus: 3 }
         ]
       }
     }),
@@ -176,6 +176,10 @@ export function homeworldByKey(keyOrName) {
 export function actorHomeworldKey(actor) {
   const sys = actor?.system;
   if (!sys) return "";
+  const autoFlag = typeof actor?.getFlag === "function"
+    ? actor.getFlag("warhammer-dbc", "homeworldAutoApply")
+    : actor?.flags?.["warhammer-dbc"]?.homeworldAutoApply;
+  if (sys.bio?.homeworldAutoApply === false || autoFlag === false) return "";
   const id = String(sys.bio?.homeworldId || "").trim();
   if (id && HOMEWORLD_BY_KEY[id]) return id;
   const name = String(sys.bio?.homeworld || "").trim();
@@ -189,6 +193,10 @@ export function actorHomeworldKey(actor) {
 /** Имеет ли актёр активный родной мир с заданным ключом (учитывает и id в биографии, и явную черту особенности). */
 export function hasHomeworld(actor, key) {
   if (!actor || !key) return false;
+  const autoFlag = typeof actor?.getFlag === "function"
+    ? actor.getFlag("warhammer-dbc", "homeworldAutoApply")
+    : actor?.flags?.["warhammer-dbc"]?.homeworldAutoApply;
+  if (actor?.system?.bio?.homeworldAutoApply === false || autoFlag === false) return false;
   if (actorHomeworldKey(actor) === key) return true;
   const hw = HOMEWORLD_BY_KEY[key];
   if (!hw) return false;

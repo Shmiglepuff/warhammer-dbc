@@ -2279,6 +2279,30 @@ html.wh-theme-night .warhammer-dbc .wh-setup-sigil {
           mask-image: url("../../assets/NightLords.png");
   filter: drop-shadow(0 0 12px rgba(143, 196, 255, 0.42));
 }
+html.wh-theme-aeldari .warhammer-dbc .wh-setup-sigil {
+  width: 78px;
+  height: 78px;
+  background: linear-gradient(180deg, #faf4e6 0%, #48dce0 58%, #d8b566 100%);
+  -webkit-mask-image: url("../../assets/themes/sigil-aeldari.png");
+          mask-image: url("../../assets/themes/sigil-aeldari.png");
+  filter: drop-shadow(0 0 14px rgba(72, 220, 224, 0.54)) drop-shadow(0 0 8px rgba(216, 181, 102, 0.36));
+}
+html.wh-theme-drukhari .warhammer-dbc .wh-setup-sigil {
+  width: 78px;
+  height: 78px;
+  background: linear-gradient(180deg, #e4edf8 0%, #96ee26 58%, #7038cc 100%);
+  -webkit-mask-image: url("../../assets/themes/sigil-drukhari.png");
+          mask-image: url("../../assets/themes/sigil-drukhari.png");
+  filter: drop-shadow(0 0 14px rgba(150, 238, 38, 0.50)) drop-shadow(0 0 10px rgba(157, 80, 255, 0.42));
+}
+html.wh-theme-haemonculi .warhammer-dbc .wh-setup-sigil {
+  width: 78px;
+  height: 78px;
+  background: linear-gradient(180deg, #f0e6d6 0%, #cbbda8 46%, #dc2a4d 100%);
+  -webkit-mask-image: url("../../assets/themes/sigil-haemonculi.png");
+          mask-image: url("../../assets/themes/sigil-haemonculi.png");
+  filter: drop-shadow(0 0 14px rgba(220, 42, 77, 0.60));
+}
 html.wh-theme-harlequin .warhammer-dbc .wh-setup-sigil {
   width: 78px;
   height: 78px;

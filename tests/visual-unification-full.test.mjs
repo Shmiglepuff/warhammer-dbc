@@ -131,7 +131,7 @@ test("typography, 9-slice tokens, button cascade & lazy-CSS foundation invariant
   assert.match(rtCss, /--rt-chat-btn-slice:\s*36 66 36 66/, "Haemonculi must define --rt-chat-btn-slice");
   assert.match(rtCss, /--rt-chat-btn-slice:\s*32 48 32 48/, "Harlequin must define --rt-chat-btn-slice");
   assert.match(rtCss, /--rt-auspex-well-slice:\s*38 44 38 44/, "Base must define --rt-auspex-well-slice");
-  assert.match(rtCss, /\.wtm-harlequin\s+\.wtm-sigil::before[\s\S]{0,160}fate-harlequin\.webp/, "Theme switcher must bind Harlequin sigil");
+  assert.match(rtCss, /\.wtm-harlequin\s+\.wtm-sigil::before[\s\S]{0,160}crest-harlequin\.webp/, "Theme switcher must bind bespoke Harlequin heraldic crest");
   assert.match(rtCss, /rt-purity-seal\.webp/, "Setup Welcome must use Reliquary purity seal art");
 
   const themesCss = read("styles/themes/themes.css");

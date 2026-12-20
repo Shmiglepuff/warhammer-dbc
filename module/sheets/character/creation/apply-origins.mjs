@@ -27,7 +27,8 @@ export async function applyCreationOrigins(sheet, ctx) {
       .filter(i => i.type === "trait" && i.system?.source === src && (
         /^Fast Learner\b/i.test(i.name) ||
         /^Unstable Genome\b/i.test(i.name) ||
-        (cleanSp.unnatural && /^Unnatural S или T/i.test(i.name))
+        /^Unnatural\b/i.test(i.name) ||
+        /^Адаптация\s+Сплайса/i.test(i.name)
       ))
       .map(i => i.id);
     if (staleIds.length) await actor.deleteEmbeddedDocuments("Item", staleIds);
@@ -46,6 +47,15 @@ export async function applyCreationOrigins(sheet, ctx) {
   let pastTraits = Array.isArray(past?.traits) ? past.traits : null;
   if (pastTraits && (raceKey === "ynnari" || raceKey === "harlequin") && pastKey === "drukhari") {
     pastTraits = pastTraits.filter(t => !/Through the Pain|Через Боль|Godless|Безбожник/i.test(String(t?.name || "")));
+  }
+  // Иннари с прошлым Арлекина: «Дары Цегораха» подразумевают +2 поверх базовых 4 эльдарских (итого Ag 6, Per 6),
+  // но в RACES.ynnari.traits их нет — добираем базовые Unnatural Ag (4) и Unnatural Per (4), чтобы итог был (6).
+  if (pastTraits && raceKey === "ynnari" && pastKey === "harlequin") {
+    pastTraits = [
+      ...pastTraits,
+      { name: "Unnatural Agility / Сверхъестественная Ловкость (4)", rating: 4, hasRating: true, benefit: "Базовая сверхъестественная ловкость Арлекина (+4, в сумме с Дарами Цегораха — +6).", effects: { charBonusStat: "ag", charBonusValue: 4 } },
+      { name: "Unnatural Perception / Сверхъестественное Восприятие (4)", rating: 4, hasRating: true, benefit: "Базовое сверхъестественное восприятие Арлекина (+4, в сумме с Дарами Цегораха — +6).", effects: { charBonusStat: "per", charBonusValue: 4 } }
+    ];
   }
   if (pastTraits) traits += await sheet._createTraitsFromList(pastTraits, past.label || pastKey);
   if (sub?.traits) traits += await sheet._createTraitsFromList(sub.traits, sub.label || subraceKey);
@@ -117,6 +127,9 @@ export async function applyCreationOrigins(sheet, ctx) {
       });
     }
     traits += await sheet._createTraitsFromList(revTraits, "Иннари: Пробуждение Ревенанта");
+  } else {
+    const staleRev = actor.items.filter(i => i.type === "trait" && i.system?.source === "Иннари: Пробуждение Ревенанта").map(i => i.id);
+    if (staleRev.length) await actor.deleteEmbeddedDocuments("Item", staleRev);
   }
 
   if (psyAwakeningOn) {
@@ -125,6 +138,9 @@ export async function applyCreationOrigins(sheet, ctx) {
       benefit: "Эпоха Великого Разлома (M41–M42): +2 к базовому Пси-Рейтингу (бPR) сверх обычного лимита и +550 XP на психосилы при создании.",
       hasRating: true, rating: 2, effects: {}
     }], "Пси-Пробуждение M41–M42");
+  } else {
+    const staleAwk = actor.items.filter(i => i.type === "trait" && i.system?.source === "Пси-Пробуждение M41–M42").map(i => i.id);
+    if (staleAwk.length) await actor.deleteEmbeddedDocuments("Item", staleAwk);
   }
 
   const allRemovedTraits = [
@@ -140,6 +156,11 @@ export async function applyCreationOrigins(sheet, ctx) {
       traits = Math.max(0, traits - rmIds.length);
     }
   }
+  // Всегда очищаем старые улучшения Тела Развалины перед применением нового (иначе при смене/снятии стакаются +2 и +4).
+  const staleWrackUpg = actor.items
+    .filter(i => i.type === "trait" && i.system?.source === "Тело Развалины (улучшение за 3 ОС)")
+    .map(i => i.id);
+  if (staleWrackUpg.length) await actor.deleteEmbeddedDocuments("Item", staleWrackUpg);
   if (subraceKey === "wrack" && ctx.aeldariOrigin?.wrackTraitUpgrade) {
     const upg = WRACK_TRAIT_UPGRADES.find(u => u.id === ctx.aeldariOrigin.wrackTraitUpgrade);
     if (upg) {
@@ -159,8 +180,11 @@ export async function applyCreationOrigins(sheet, ctx) {
             : upg.id === "naturalArmour4"
               ? { naturalArmour: 4 }
               : {};
+      const traitTitle = upg.ruName
+        ? `${upg.name} (${upg.value}) / ${upg.ruName} (${upg.value})`
+        : `${upg.name} (${upg.value})`;
       traits += await sheet._createTraitsFromList([{
-        name: `${upg.name} (${upg.value})`,
+        name: traitTitle,
         benefit: upg.desc,
         rating: Number(upg.value) || 4,
         hasRating: true,
@@ -203,18 +227,35 @@ export async function applyCreationOrigins(sheet, ctx) {
   const archTraits = [...(arch?.trait ? [arch.trait] : []), ...(arch?.extraTraits || [])];
   if (archTraits.length) traits += await sheet._createTraitsFromList(archTraits, `Архетип: ${arch.name}`);
 
-  const nlCloaked = geneSeed && geneSeed.cultureLegion === "VIII" && geneSeed.legion !== "VIII";
-  const isNightLord = Boolean(geneSeed && ((geneSeed.cultureLegion || geneSeed.legion) === "VIII" || geneSeed.legion === "VIII"));
+  const nlCloaked = Boolean(raceKey === "astartes" && geneSeed && geneSeed.cultureLegion === "VIII" && geneSeed.legion !== "VIII");
+  const isNightLord = Boolean(raceKey === "astartes" && geneSeed && ((geneSeed.cultureLegion || geneSeed.legion) === "VIII" || geneSeed.legion === "VIII"));
   let nlx = { skills: [], talents: [] };
-  if (geneSeed?.nlOrigin || nlCloaked || isNightLord) {
+  if (raceKey === "astartes" && (geneSeed?.nlOrigin || nlCloaked || isNightLord)) {
     const NLC = await import("../../../nightlords/chargen.mjs");
     const nlo = geneSeed?.nlOrigin ? NLC.nlOrigin(geneSeed.nlOrigin) : null;
-    if (geneSeed?.nlOrigin || nlCloaked) {
-      const add = [];
-      if (nlo && !actor.items.some(i => i.getFlag("warhammer-dbc", "nlOrigin"))) add.push(NLC.originTraitData(nlo));
-      if (nlCloaked && !actor.items.some(i => i.getFlag("warhammer-dbc", "nlCloaked"))) add.push(NLC.cloakedTraitData());
-      if (add.length) { await actor.createEmbeddedDocuments("Item", add); traits += add.length; }
-      if (nlo) await actor.setFlag("warhammer-dbc", "nl", { ...(actor.getFlag("warhammer-dbc", "nl") || {}), origin: nlo.key });
+    const prevNlOriginTraits = actor.items.filter(i => i.getFlag?.("warhammer-dbc", "nlOrigin"));
+    const wantOriginData = nlo ? NLC.originTraitData(nlo) : null;
+    const toDelNl = [];
+    if (wantOriginData) {
+      for (const old of prevNlOriginTraits) if (old.name !== wantOriginData.name) toDelNl.push(old.id);
+    } else if (!geneSeed?.nlOrigin && prevNlOriginTraits.length) {
+      for (const old of prevNlOriginTraits) toDelNl.push(old.id);
+    }
+    if (!nlCloaked) {
+      for (const old of actor.items.filter(i => i.getFlag?.("warhammer-dbc", "nlCloaked"))) toDelNl.push(old.id);
+    }
+    if (toDelNl.length) await actor.deleteEmbeddedDocuments("Item", toDelNl);
+
+    const add = [];
+    if (wantOriginData && !actor.items.some(i => i.getFlag?.("warhammer-dbc", "nlOrigin") && i.name === wantOriginData.name)) {
+      add.push(wantOriginData);
+    }
+    if (nlCloaked && !actor.items.some(i => i.getFlag?.("warhammer-dbc", "nlCloaked"))) {
+      add.push(NLC.cloakedTraitData());
+    }
+    if (add.length) { await actor.createEmbeddedDocuments("Item", add); traits += add.length; }
+    if (nlo && typeof actor.setFlag === "function") {
+      await actor.setFlag("warhammer-dbc", "nl", { ...(actor.getFlag("warhammer-dbc", "nl") || {}), origin: nlo.key });
     }
     if (isNightLord) {
       nlx = NLC.nlCreationExtras({
@@ -223,6 +264,9 @@ export async function applyCreationOrigins(sheet, ctx) {
         origin: nlo
       });
     }
+  } else {
+    const staleNl = actor.items.filter(i => i.getFlag?.("warhammer-dbc", "nlOrigin") || i.getFlag?.("warhammer-dbc", "nlCloaked")).map(i => i.id);
+    if (staleNl.length) await actor.deleteEmbeddedDocuments("Item", staleNl);
   }
 
   if (tradition) {

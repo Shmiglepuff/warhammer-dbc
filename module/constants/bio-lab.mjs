@@ -46,12 +46,11 @@ export const BIO_TARGET_MAP = Object.fromEntries(BIO_TARGET_QUALITY.map(q => [q.
 const Q_ORDER = ["poor", "common", "good", "best"];
 
 // ───────────────────────── ТЕСТ И ЕГО ИСХОДЫ ────────────────────────────
-// Книга даёт выбор: Medicae(I) ЛИБО связка Scholastic Lore (Chymistry) и
-// Trade (Chymist). Тест проходится в конце каждого цикла каждого чана.
+// Книга даёт выбор (Друкхари стр. 150): Medicae(I) ЛИБО комбинированная связка
+// Scholastic Lore (Chymistry)(I) И Trade (Chymist)(I) (проверка по меньшему порогу).
 export const BIO_TEST_SKILLS = [
-  { key: "medicae",   label: "Medicae (I)",                 skills: ["medicae"] },
-  { key: "chymistry", label: "Schol. Lore (Chymistry) (I)", skills: ["scholasticLore"] },
-  { key: "chymist",   label: "Trade (Chymist) (I)",         skills: ["trade"] }
+  { key: "medicae",             label: "Medicae (I)",                                       skills: ["medicae"] },
+  { key: "chymistryAndChymist", label: "Schol. Lore (Chymistry) + Trade (Chymist) (комб.)", skills: ["scholasticLore", "trade"], combined: true }
 ];
 
 // Порог входа: чтобы вообще работать с чаном, нужны Medicae+10,
@@ -78,12 +77,12 @@ export function failQuality(target) {
 }
 
 /**
- * Биомасса. Базовый обычный имплант — 2 единицы; более продвинутые
- * или крупные — R×3+3.
+ * Биомасса (Друкхари стр. 149). Базовый обычный имплант — 2 единицы;
+ * более продвинутые или крупные — R×3+3.
  */
-export function biomassFor(rarity, advanced) {
+export function biomassFor(rarity, advanced, large = false) {
   const r = Number(rarity) || 0;
-  if (!advanced && r <= 0) return 2;
+  if (!advanced && !large && r <= 0) return 2;
   return Math.max(2, r * 3 + 3);
 }
 
@@ -105,7 +104,7 @@ export function vatPlan({ vatKey, target, rarity, advanced, large, haemonculi, g
   const vat = VAT_QUALITY_MAP[vatKey] || VAT_QUALITY_MAP.common;
   const tgt = BIO_TARGET_MAP[target] || BIO_TARGET_MAP.common;
 
-  const biomass = biomassFor(rarity, advanced);
+  const biomass = biomassFor(rarity, advanced, large);
   const cycles  = cyclesFor(rarity, large);
 
   // Best.Q-чан не тратит раствор на обычный имплант.

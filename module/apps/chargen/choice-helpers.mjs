@@ -201,7 +201,7 @@ export function computeStepBlocker(app, step) {
     }
     if (S.raceKey === "splice") {
       const missing = [];
-      if (!S.spliceUnnatural || !SPLICE_UNNATURAL_STATS.includes(S.spliceUnnatural)) missing.push("Unnatural S/T/Ag/Per (2)");
+      if (!S.spliceUnnatural || !SPLICE_UNNATURAL_STATS.includes(S.spliceUnnatural)) missing.push("Сверхъест. Сила/Стойкость/Ловкость/Восприятие (2)");
       if (!S.spliceBase?.sensory || SPLICE_ADAPTATION_BY_KEY[S.spliceBase.sensory]?.group !== "sensory") missing.push("Сенсорную адаптацию");
       if (!S.spliceBase?.defensive || SPLICE_ADAPTATION_BY_KEY[S.spliceBase.defensive]?.group !== "defensive") missing.push("Защитную адаптацию");
       if (!S.spliceBase?.offensive || SPLICE_ADAPTATION_BY_KEY[S.spliceBase.offensive]?.group !== "offensive") missing.push("Атакующую адаптацию");
@@ -213,6 +213,9 @@ export function computeStepBlocker(app, step) {
     }
   }
   if (key === "align") {
+    if (!app._noAlign() && !["loyalist", "renegade", "heretic"].includes(S.align)) {
+      return "Выберите мировоззрение";
+    }
     const pathBudget = app._pathStepBudget();
     if (walksPaths(S) && pathStepsUsed(S.paths) > pathBudget) {
       return `Превышен стартовый бюджет Путей (${pathStepsUsed(S.paths)}/${pathBudget} шагов)`;
@@ -257,6 +260,20 @@ export function computeStepBlocker(app, step) {
       chosen += (S.talentOrSpecs?.[i] || []).slice(0, wMeta.count).filter(v => String(v).trim()).length;
     });
     if (chosen < required) return `Заполните свободные специализации (${chosen}/${required})`;
+    if (app._isAzurianeSkills?.()) {
+      for (const raw of (S.racialBonusSkills || []).slice(0, 2)) {
+        const parsed = parseBonusSkillSlot(raw);
+        if (parsed.base && parsed.isGroup && !parsed.spec) {
+          return "Укажите специализацию для дополнительного навыка Азуриан";
+        }
+      }
+    }
+    if ((app._psyGrant?.() || 0) > 0 && (app._psySpent?.() || 0) > app._psyGrant()) {
+      return `Превышен резерв психосил (${app._psySpent()}/${app._psyGrant()} XP)`;
+    }
+    if ((app._techGrant?.() || 0) > 0 && (app._techSpent?.() || 0) > app._techGrant()) {
+      return `Превышен резерв техночудес (${app._techSpent()}/${app._techGrant()} XP)`;
+    }
   }
   if (key === "faith" && app._faithEligible()) {
     const hasTrad = typeof app._hasFaithTradition === "function" ? app._hasFaithTradition() : true;
@@ -288,9 +305,9 @@ export function computeStepBlocker(app, step) {
       const mode = S.halfEldarUnnaturalMode === "one4" ? "one4" : "two2";
       const st0 = S.halfEldarUnnaturalStats?.[0] || "";
       const st1 = S.halfEldarUnnaturalStats?.[1] || "";
-      if (mode === "one4" && !CH.includes(st0)) return "Полуэльдар: выберите характеристику для Unnatural (+4)";
+      if (mode === "one4" && !CH.includes(st0)) return "Полуэльдар: выберите характеристику для Сверхъест. (+4)";
       if (mode === "two2" && (!CH.includes(st0) || !CH.includes(st1) || st0 === st1)) {
-        return "Полуэльдар: выберите 2 разные характеристики для Unnatural (+2)";
+        return "Полуэльдар: выберите 2 разные характеристики для Сверхъест. (+2)";
       }
     }
   }
@@ -318,7 +335,7 @@ export function computeStepSummary(app, step) {
   const S = app.S, r = app.race, key = STEPS[step]?.key;
   if (key === "origin") {
     const spliceSum = S.raceKey === "splice" ? computeSpliceSummary(S.spliceBase, S.spliceExtras) : null;
-    const spliceNote = spliceSum ? `Адаптаций: ${spliceSum.baseKeys.length + spliceSum.extraCount} · FL ${spliceSum.fastLearnerRating}%` : "";
+    const spliceNote = spliceSum ? `Адаптаций: ${spliceSum.baseKeys.length + spliceSum.extraCount} · ЛнЛ ${spliceSum.fastLearnerRating}%` : "";
     return [r?.label, S.subKey && (SUBRACES[S.subKey] || S.subKey), app.navigatorHouse?.name, spliceNote, (S.ynnariPast || S.harlequinPast) && RACES[S.ynnariPast || S.harlequinPast]?.label].filter(Boolean).join(" · ");
   }
   if (key === "align") {
@@ -379,9 +396,17 @@ export function computeStepSummary(app, step) {
   }
   if (key === "aptitudes") return `${S.aptitudes?.length || 0}/${APT_MAX} (+ Общее)`;
   if (key === "gear") {
-    const fixed = app._gearPlan?.resolved?.length || 0;
-    const free = Object.values(S.gearRefs).reduce((sum, refs) => sum + refs.length, 0);
-    return `${fixed + free + S.gp.length} позиций · Очки Снаряжения ${app._gpSpent()}/${app._gpBudget()}`;
+    const reqIdx = new Set((app._gearPlan?.requests || []).map(r => r.index));
+    const exMap = S.gearExchanges || {};
+    const keptFixed = (app._gearPlan?.resolved || []).filter((_, i) => !reqIdx.has(i) && !(Number(exMap[i]) > 0)).length;
+    const free = (app._gearPlan?.requests || []).reduce((sum, req) => {
+      const exN = Number(exMap[req.index]) || 0;
+      const effQty = Math.max(0, req.qty - exN);
+      return sum + Math.min(effQty, (S.gearRefs[req.index] || []).length);
+    }, 0);
+    const scopedN = Object.values(S.scopedGp || {}).reduce((s, arr) => s + (Array.isArray(arr) ? arr.length : 0), 0);
+    const upgN = Array.isArray(S.gearUpgrades) ? S.gearUpgrades.length : 0;
+    return `${keptFixed + free + S.gp.length + scopedN + upgN} позиций · Очки Снаряжения ${app._gpSpent()}/${app._gpBudget()}`;
   }
   return "";
 }

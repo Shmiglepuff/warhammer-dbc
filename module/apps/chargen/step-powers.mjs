@@ -79,12 +79,20 @@ export class CharGenPowersMixin {
     const eff = effectiveAeldariBranch(S.raceKey, S.ynnariPast);
     if (S.psyAwakening && (eff === "azuriane" || eff === "exodite")) rating += 2;
     if (S.raceKey === "ynnari" && S.ynnariRevenant) rating = Math.max(rating, 1);
+    const hasSeerPath = (walksPaths(S) && (S.paths || []).some(p => SEER_PATH_KEYS.has(p?.key)))
+      || (!walksPaths(S) && S.archKey === "aelVeavarath");
+    if (hasSeerPath) rating = Math.max(rating, 1);
     return rating;
   }
 
   async _preparePsyPowers() {
     const budget = this._psyGrant(), pr = this._startingPsyRating();
-    if (!budget) { this._psyOptions = []; return; }
+    if (!budget) {
+      this._psyOptions = [];
+      this._psyStrictFallback = false;
+      this.S.psyPicks = [];
+      return;
+    }
     const pack = game.packs.get("warhammer-dbc.psychic-powers");
     if (!pack) { this._psyOptions = []; return; }
     this._psyPowerLibrary ||= await packDocs(pack.collection);
@@ -139,6 +147,7 @@ export class CharGenPowersMixin {
       : null;
     // Если строгий фильтр подтипа дал 0 доступных сил при стартовом PR (напр. Серый Рыцарь PR 1 при «Доминус и Санктик» PR 6+),
     // открываем стандартный пул дисциплин, чтобы не терять стартовый резерв XP.
+    this._psyStrictFallback = Boolean(strictMatches && strictMatches.length === 0);
     const filteredDocs = (strictMatches && strictMatches.length > 0)
       ? strictMatches
       : baseCandidates.filter(matchesStandardPool);
@@ -188,7 +197,9 @@ export class CharGenPowersMixin {
         ]
       : [];
     const limitNote = limitLabels.length
-      ? ` · дисциплины: ${limitLabels.join(", ")}`
+      ? (this._psyStrictFallback
+          ? ` · базовые школы (дисциплины «${limitLabels.join(", ")}» требуют более высокий PR)`
+          : ` · дисциплины: ${limitLabels.join(", ")}`)
       : (quotaHint ? ` · условие архетипа: ${quotaHint}` : "");
     const groups = new Map();
     for (const option of this._psyOptions || []) {
@@ -221,7 +232,11 @@ export class CharGenPowersMixin {
 
   async _prepareTechPowers() {
     const budget = this._techGrant();
-    if (!budget) { this._techOptions = []; return; }
+    if (!budget) {
+      this._techOptions = [];
+      this.S.techPicks = [];
+      return;
+    }
     const pack = game.packs.get("warhammer-dbc.tech-powers");
     if (!pack) { this._techOptions = []; return; }
     this._techPowerLibrary ||= await packDocs(pack.collection);
@@ -229,7 +244,8 @@ export class CharGenPowersMixin {
     this._techOptions = this._techPowerLibrary.filter(doc => {
       if (doc.type !== "techPower") return false;
       const folderName = String(doc.folder?.name || "").toLowerCase();
-      if (/таинства криптеков|некрокузнец/.test(folderName) && !isNecrosmith) return false;
+      const subName = String(doc.system?.subtype || "").toLowerCase();
+      if ((/таинства криптеков|некрокузнец/.test(folderName) || /таинства криптеков|некрокузнец/.test(subName)) && !isNecrosmith) return false;
       const cost = techPowerXpCost(doc);
       return cost > 0 && cost <= budget;
     }).map(doc => {
@@ -269,7 +285,7 @@ export class CharGenPowersMixin {
       <summary><span><b>${esc(label)}</b><small>${options.length} доступно</small></span><em>${options.filter(option => selected.has(option.id)).length} выбрано</em></summary>
       <div class="cg-psy-power-list">${options.map(option => {
         const checked = selected.has(option.id), limited = !checked && spent + option.cost > budget;
-        const sub = [option.subtype, option.iron ? `Железо: ${option.iron}` : ""].filter(Boolean).join(" · ");
+        const sub = [option.subtype, option.iron ? `Железо: ${option.iron}` : "", option.reqText ? `Треб.: ${option.reqText}` : ""].filter(Boolean).join(" · ");
         return `<label class="cg-gear-option cg-psy-power cg-tech-power ${checked ? "on" : ""} ${limited ? "limited" : ""}" data-search="${esc(option.search)}" data-tooltip="${esc(option.effect)}">
           <input type="checkbox" data-tech-power="${option.id}" ${checked ? "checked" : ""} ${limited ? "disabled" : ""}/>
           <span class="cg-gear-option-text"><b>${esc(option.name)}</b><small>${esc(sub)}</small></span><em>${option.cost} XP</em><i class="fa-solid fa-check"></i></label>`;

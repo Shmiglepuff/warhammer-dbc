@@ -1149,6 +1149,40 @@
 .wh-trade .tx-qbuy-btn { color: color-mix(in srgb, var(--wh-ok) 76%, #ffffff); padding: 0 7px; }
 .wh-trade .tx-qbuy-btn:hover:not(:disabled) { color: #fff; filter: brightness(1.24) drop-shadow(0 0 5px color-mix(in srgb, var(--wh-ok) 40%, transparent)); }
 
+:is(.wh-trade, .wh-trade-ed) .tx-cur-ico {
+  width: 24px; height: 24px; object-fit: contain; flex: none; display: block;
+  border: none !important; background: transparent;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.92));
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+:is(.wh-trade, .wh-trade-ed) .tx-cur-ico.is-lg { width: 32px; height: 32px; }
+:is(.wh-trade, .wh-trade-ed) .tx-cur-ico.is-sm { width: 22px; height: 22px; }
+:is(.wh-trade, .wh-trade-ed) .tx-cur-ico.is-xs { width: 16px; height: 16px; display: inline-block; }
+.wh-trade .tx-cur-card:hover .tx-cur-ico {
+  transform: scale(1.06);
+  filter: brightness(1.12) drop-shadow(0 2px 5px rgba(0, 0, 0, 0.96));
+}
+.wh-trade-ed .tx-cur-pre-lbl { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.wh-trade-ed .tx-cur-icon-grid {
+  display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 5px; margin-top: 4px;
+}
+.wh-trade-ed .tx-cur-icon-opt {
+  height: 36px; padding: 3px; display: grid; place-items: center; cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #c49c4e) 34%, #000);
+  border-radius: 2px; background: var(--cs-well);
+  transition: border-color 0.12s ease, background 0.12s ease, transform 0.12s ease;
+}
+.wh-trade-ed .tx-cur-icon-opt img {
+  width: 26px; height: 26px; object-fit: contain; border: none !important; background: transparent;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.9));
+}
+.wh-trade-ed .tx-cur-icon-opt:hover { border-color: var(--cs-rim-hi, #f0d48a); transform: translateY(-1px); }
+.wh-trade-ed .tx-cur-icon-opt.is-on {
+  border-color: var(--cs-acc, var(--wh-ok, #70e09e));
+  background: color-mix(in srgb, var(--cs-acc, var(--wh-ok, #70e09e)) 16%, var(--cs-bg-0));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--cs-acc, var(--wh-ok, #70e09e)) 32%, transparent);
+}
+
 :is(.wh-trade, .wh-trade-ed) .tx-cur-sym {
   width: 24px; height: 24px; display: inline-grid; place-items: center; flex: none;
   font: 700 12px/1 var(--cs-f-num, "WH Jura", sans-serif);

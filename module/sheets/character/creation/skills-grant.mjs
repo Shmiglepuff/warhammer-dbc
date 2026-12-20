@@ -1,16 +1,32 @@
 // module/sheets/character/creation/skills-grant.mjs
 // План, выдача и диалоги выбора стартовых и культурных навыков персонажа (бесплатно / grantedRank).
 
-import { ruSpecialty, specialtyMatches } from "../../../constants/skills.mjs";
+import { ruSpecialty, specialtySame } from "../../../constants/skills.mjs";
 import { Dialog, WILD_SPEC, COMBINED_SPECS } from "../shared.mjs";
 import { esc } from "../../../helpers/html.mjs";
 
 const SK = {
-  "acrobatics": "acrobatics", "athletics": "athletics", "awareness": "awareness", "charm": "charm",
-  "command": "command", "commerce": "commerce", "deceive": "deceive", "dodge": "dodge", "inquiry": "inquiry",
-  "interrogate": "interrogate", "intimidate": "intimidate", "logic": "logic", "medicae": "medicae",
-  "parry": "parry", "psyniscience": "psyniscience", "scrutiny": "scrutiny", "security": "security",
-  "sleight of hand": "sleightOfHand", "stealth": "stealth", "survival": "survival", "tech-use": "techUse", "tech use": "techUse"
+  "acrobatics": "acrobatics", "акробатика": "acrobatics",
+  "athletics": "athletics", "атлетика": "athletics",
+  "awareness": "awareness", "бдительность": "awareness",
+  "charm": "charm", "обаяние": "charm",
+  "command": "command", "командование": "command",
+  "commerce": "commerce", "коммерция": "commerce",
+  "deceive": "deceive", "обман": "deceive",
+  "dodge": "dodge", "уклонение": "dodge",
+  "inquiry": "inquiry", "дознание": "inquiry",
+  "interrogate": "interrogate", "допрос": "interrogate",
+  "intimidate": "intimidate", "запугивание": "intimidate",
+  "logic": "logic", "логика": "logic",
+  "medicae": "medicae", "медика": "medicae",
+  "parry": "parry", "парирование": "parry",
+  "psyniscience": "psyniscience", "психонаука": "psyniscience",
+  "scrutiny": "scrutiny", "проницательность": "scrutiny",
+  "security": "security", "безопасность": "security",
+  "sleight of hand": "sleightOfHand", "sleightofhand": "sleightOfHand", "ловкость рук": "sleightOfHand",
+  "stealth": "stealth", "скрытность": "stealth",
+  "survival": "survival", "выживание": "survival",
+  "tech-use": "techUse", "tech use": "techUse", "techuse": "techUse", "техпользование": "techUse"
 };
 
 // Префиксы групповых навыков. В корбуке они пишутся сокращённо и вразнобой
@@ -98,7 +114,7 @@ export class SkillsGrantCreationMixin {
           choices.push({
             type: "or",
             source: src,
-            raw: "Linguistics (LamEldannar (Aeldari)+10 или Aeldari+0, Corsair+0)",
+            raw: "Лингвистика (ЛамЭлданнар (Аэльдари)+10 или Аэльдари+0 и Корсары+0)",
             options: [
               { value: "Linguistics (LamEldannar Aeldari)+10", label: "Лингвистика (ЛамЭлданнар (Аэльдари))+10" },
               { value: "Linguistics (LamEldannar Aeldari), Linguistics (LamEldannar Corsair)", label: "Лингвистика (ЛамЭлданнар (Аэльдари))+0 и (Корсары)+0" }
@@ -177,9 +193,10 @@ export class SkillsGrantCreationMixin {
         tagged.push({ raw: c.raw, racialTrade: upgradeTrades && (c.source === "race" || c.source === "past") && c.groupKey === "trade" });
       }
     }
+    const hasRacialTradeWild = plan.choices.some(c => (c.source === "race" || c.source === "past") && c.groupKey === "trade");
     for (const pick of (chosen || [])) {
       for (const atom of split(String(pick || ""))) {
-        tagged.push({ raw: atom, racialTrade: upgradeTrades && !hasArchTradeChoice });
+        tagged.push({ raw: atom, racialTrade: upgradeTrades && hasRacialTradeWild && !hasArchTradeChoice });
       }
     }
 
@@ -195,6 +212,24 @@ export class SkillsGrantCreationMixin {
     const wildWant = {};   // gkey → сколько слотов даёт генерация
     const wildRank = {};   // gkey → лучший ранг среди источников
     const unknown  = [];   // нераспознанные записи (диагностика для ГМа)
+    // Идемпотентный трекер текущего прохода: перекрывающиеся выдачи из двух разных источников
+    // одного ранга (+0 и +0) повышают ранг на +1 ступень, но повторный запуск Мастера не стекает повторно.
+    const passFlatRank = new Map();   // skey → rank
+    const passGroupEntries = new Map(); // gkey → Array<{ ru, rank }>
+    const mergePassRank = (prev, next) => {
+      if (!prev) return next;
+      if (STEP[prev] === STEP[next]) return promoteRank(prev);
+      return STEP[next] > STEP[prev] ? next : prev;
+    };
+    const recordGroupSpec = (gkey, rawSpec, rank) => {
+      const ru = ruSpecialty(rawSpec);
+      if (!ru) return;
+      const list = passGroupEntries.get(gkey) || [];
+      const hit = list.find(x => specialtySame(x.ru, ru));
+      if (hit) hit.rank = mergePassRank(hit.rank, rank);
+      else list.push({ ru, rank });
+      passGroupEntries.set(gkey, list);
+    };
 
     for (const entry of tagged) {
       let str = clean(entry.raw); if (!str) continue;
@@ -207,7 +242,7 @@ export class SkillsGrantCreationMixin {
         if (gkey) {
           if (gkey === "trade" && entry.racialTrade) rank = promoteRank(rank);
           const inside = gm[2].trim();
-          const arr = getGroup(gkey);
+          getGroup(gkey);
           // Смешанный случай «(War, любое 1)» (Астартес, стр. 7): конкретная
           // специализация + N свободных слотов. Раньше вся запись уходила в
           // «любое», и War терялся — поэтому части разбираем по отдельности.
@@ -221,16 +256,7 @@ export class SkillsGrantCreationMixin {
               wildWant[gkey] = (wildWant[gkey] || 0) + cnt;
               if ((STEP[rank] || 0) >= (STEP[wildRank[gkey]] || 0)) wildRank[gkey] = rank;
             }
-            for (const rawSpec of namedPs) {
-              const ru = ruSpecialty(rawSpec);
-              const ent = arr.find(e => specialtyMatches(e.specialty, ru));
-              if (ent) {
-                ent.specialty = ru;
-                if ((STEP[ent.grantedRank] || 0) < STEP[rank]) ent.grantedRank = rank;
-                if ((STEP[ent.rank] || 0) < STEP[rank]) ent.rank = rank;
-                ent.cost = 0;
-              } else arr.push({ specialty: ru, rank, grantedRank: rank, cost: 0 });
-            }
+            for (const rawSpec of namedPs) recordGroupSpec(gkey, rawSpec, rank);
           } else {
             // Несколько специализаций ТОЛЬКО через запятую (в названиях бывает «and»/«и»,
             // напр. «Horus Heresy and Long War» — это ОДНА специализация, стр. 58-61).
@@ -239,16 +265,7 @@ export class SkillsGrantCreationMixin {
             const specs = COMBINED_SPECS.has(norm(inside))
               ? [inside]
               : splitTopComma(inside);
-            for (const rawSpec of specs) {
-              const ru = ruSpecialty(rawSpec);
-              const ent = arr.find(e => specialtyMatches(e.specialty, ru));
-              if (ent) {
-                ent.specialty = ru;
-                if ((STEP[ent.grantedRank] || 0) < STEP[rank]) ent.grantedRank = rank;
-                if ((STEP[ent.rank] || 0) < STEP[rank]) ent.rank = rank;
-                ent.cost = 0;
-              } else arr.push({ specialty: ru, rank, grantedRank: rank, cost: 0 });
-            }
+            for (const rawSpec of specs) recordGroupSpec(gkey, rawSpec, rank);
           }
           continue;
         }
@@ -257,16 +274,42 @@ export class SkillsGrantCreationMixin {
       }
       const skey = SK[norm(str)];
       if (skey) {
-        const cur = upd[`system.skills.${skey}.grantedRank`] || this.actor.system.skills?.[skey]?.grantedRank || "untrained";
-        const better = (STEP[rank] >= (STEP[cur] || 0)) ? rank : cur;
-        upd[`system.skills.${skey}.grantedRank`] = better;
-        const curRank = this.actor.system.skills?.[skey]?.rank || "untrained";
-        if ((STEP[curRank] || 0) < STEP[better]) upd[`system.skills.${skey}.rank`] = better;
-        upd[`system.skills.${skey}.cost`] = 0;
+        passFlatRank.set(skey, mergePassRank(passFlatRank.get(skey), rank));
       } else {
         // Не распознали — раньше запись просто исчезала. Теперь копим и сообщаем
         // ГМу, чтобы опечатка в данных архетипа была видна сразу.
         unknown.push(str);
+      }
+    }
+
+    // Применяем собранные плоские навыки без обнуления уже оплаченного XP сверх grantedRank.
+    for (const [skey, passRank] of passFlatRank.entries()) {
+      const curGranted = this.actor.system.skills?.[skey]?.grantedRank || "untrained";
+      const better = (STEP[passRank] >= (STEP[curGranted] || 0)) ? passRank : curGranted;
+      upd[`system.skills.${skey}.grantedRank`] = better;
+      const curRank = this.actor.system.skills?.[skey]?.rank || "untrained";
+      if ((STEP[curRank] || 0) <= STEP[better]) {
+        upd[`system.skills.${skey}.rank`] = better;
+        upd[`system.skills.${skey}.cost`] = 0;
+      }
+    }
+    // Применяем собранные групповые навыки с точным сопоставлением specialtySame (без затирания Ксеносов/ЛамЭлданнар).
+    for (const [gkey, list] of passGroupEntries.entries()) {
+      const arr = getGroup(gkey);
+      for (const { ru, rank } of list) {
+        const ent = arr.find(e => specialtySame(e.specialty, ru));
+        if (ent) {
+          ent.specialty = ru;
+          const prevGranted = ent.grantedRank || "untrained";
+          const better = (STEP[rank] >= (STEP[prevGranted] || 0)) ? rank : prevGranted;
+          ent.grantedRank = better;
+          if ((STEP[ent.rank] || 0) <= STEP[better]) {
+            ent.rank = better;
+            ent.cost = 0;
+          }
+        } else {
+          arr.push({ specialty: ru, rank, grantedRank: rank, cost: 0 });
+        }
       }
     }
     // Сверка слотов «любые N»: доводим их число ровно до положенного. Лишние

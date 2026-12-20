@@ -2,6 +2,8 @@ console.log("Warhammer DBC | Загрузка системы...");
 
 // Точка входа: модули регистрируют свои хуки в этом порядке.
 // Заливка компендиумов (module/seed) грузит библиотеки лениво и только у ГМа.
+import { installStaleChunkGuard } from "./module/helpers/chunk-guard.mjs";
+installStaleChunkGuard();
 import "./module/ui/themes.mjs";
 import "./module/loyalists/corruption.mjs";
 import "./module/loyalists/throne.mjs";

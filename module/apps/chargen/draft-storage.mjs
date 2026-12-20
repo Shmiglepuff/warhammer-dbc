@@ -24,7 +24,12 @@ export class CharGenDraftStorageMixin {
   _resetState() {
     const sys = this.actor.system;
     const rk = RACES[sys.race] ? sys.race : "human";
-    const initAlign = isAeldariBranch(rk) ? "" : rk === "sslyth" ? "renegade" : (sys.alignment || "loyalist");
+    const rawAlign = ["loyalist", "renegade", "heretic"].includes(sys.alignment) ? sys.alignment : "loyalist";
+    const initAlign = isAeldariBranch(rk) ? ""
+      : rk === "sslyth" ? "renegade"
+      : rk === "custodes" ? "loyalist"
+      : (rk === "naga" && rawAlign === "loyalist") ? "renegade"
+      : rawAlign;
     const savedAsp = Array.isArray(sys.aspirations) ? sys.aspirations : [];
     const aspAlign = (isAeldariBranch(rk) || rk === "sslyth") ? "renegade" : initAlign;
     const aspirations = aspirationTablesFor(aspAlign).map(t => {
@@ -74,7 +79,7 @@ export class CharGenDraftStorageMixin {
       spliceExtras: [],
       spliceUnnatural: "",
       align: initAlign,
-      archKey: "", archGroup: null,
+      archKey: "", archGroup: null, archSearch: "",
       virtue: sys.virtue || "",
       faith: sys.imperialFaith?.traditionKey || "", patronSaint: sys.imperialFaith?.patronSaint || "", prayers: [], miracle: "", faithDetail: null,
       legion: sys.geneSeed?.legion || "", chapter: sys.geneSeed?.chapter || "", nlOrigin: "",
@@ -95,7 +100,8 @@ export class CharGenDraftStorageMixin {
       },
       sets: [], active: 0, assign: {}, armed: null, rolled: false,
       xpStart: Math.max(0, Number(
-        this.actor.getFlag?.("warhammer-dbc", "creationBaseStartXp") ?? sys.experience?.total
+        this.actor.getFlag?.("warhammer-dbc", "creationBaseStartXp")
+        ?? (this.actor.getFlag?.("warhammer-dbc", "setupDone") ? 0 : sys.experience?.total)
       ) || 0),
       charMode: "roll",
       pointBuy: Object.fromEntries(CH.map(k => [k, POINT_BUY_MIN])),
@@ -138,7 +144,14 @@ export class CharGenDraftStorageMixin {
     const archList = typeof this._archList === "function" ? this._archList() : [];
     const arch = archList.find(([, a]) => a.name === sys.archetype)
       || Object.entries(ARCHETYPES).find(([, a]) => a.name === sys.archetype);
-    if (arch && archetypesFor(rk, this.S.subKey).some(([k]) => k === arch[0])) this.S.archKey = arch[0];
+    if (arch && archList.some(([k]) => k === arch[0])) this.S.archKey = arch[0];
+    this._trainingPlan = null;
+    this._trainingSignatureValue = "";
+    this._gearPlan = null;
+    this._gearSignatureValue = "";
+    this._warmSig = "";
+    this._preserveTrainingOnFirstPrepare = false;
+    this._preserveGearOnFirstPrepare = false;
     this._newSets();
   }
 
@@ -203,10 +216,16 @@ export class CharGenDraftStorageMixin {
         const S = this.S;
         S.aptitudes = [...new Set((Array.isArray(S.aptitudes) ? S.aptitudes : []).map(aptitudeKey).filter(k => k && k !== "general"))].slice(0, APT_MAX);
         if (!Array.isArray(S.gp)) S.gp = [];
+        if (Array.isArray(S.sets)) {
+          S.sets = S.sets.map(row => Array.isArray(row)
+            ? { vals: row.map(n => Number(n) || 0), sum: row.reduce((a, b) => a + (Number(b) || 0), 0) }
+            : row);
+        }
         const setsOk = this._hasValidDraftSets
           ? this._hasValidDraftSets(S.sets)
-          : (Array.isArray(S.sets) && S.sets.length > 0 && S.sets.every(row => Array.isArray(row) || Array.isArray(row?.vals)));
+          : (Array.isArray(S.sets) && S.sets.length > 0 && S.sets.every(row => Array.isArray(row?.vals) && row.vals.length === CH.length));
         if (!setsOk) this._newSets();
+        S.active = Math.max(0, Math.min((S.sets?.length || 1) - 1, Math.floor(Number(S.active) || 0)));
         if (!S.assign || typeof S.assign !== "object" || Array.isArray(S.assign)) S.assign = {};
         if (!S.gearRefs || typeof S.gearRefs !== "object" || Array.isArray(S.gearRefs)) S.gearRefs = {};
         for (const [k, v] of Object.entries(S.gearRefs)) if (!Array.isArray(v)) S.gearRefs[k] = [];
@@ -307,7 +326,17 @@ export class CharGenDraftStorageMixin {
         const rawEldSkills = Array.isArray(S.eldanarFriendlySkills) ? S.eldanarFriendlySkills : [];
         S.eldanarFriendlySkills = [...new Set(rawEldSkills.map(v => String(v || "").trim()).filter(Boolean))].slice(0, 6);
         if (isAeldariBranch(S.raceKey)) S.align = "";
-        if (S.raceKey === "sslyth") S.align = "renegade";
+        else if (S.raceKey === "sslyth") S.align = "renegade";
+        else if (S.raceKey === "custodes") S.align = "loyalist";
+        else if (S.raceKey === "naga" && S.align === "loyalist") S.align = "renegade";
+        else if (!["loyalist", "renegade", "heretic"].includes(S.align)) S.align = "loyalist";
+        S.group = RACE_GROUPS.some(g => g.label === S.group)
+          ? S.group
+          : (RACE_GROUPS.find(g => g.races.includes(S.raceKey))?.label || RACE_GROUPS[0].label);
+        S.patronSaint = String(S.patronSaint || "");
+        S.gpSearch = String(S.gpSearch || "");
+        S.archSearch = String(S.archSearch || "");
+        S.gearSearch = (S.gearSearch && typeof S.gearSearch === "object" && !Array.isArray(S.gearSearch)) ? S.gearSearch : {};
         S.aspirAutoApply = S.aspirAutoApply !== false;
         this._syncAspirationTables?.();
         S.divination = {

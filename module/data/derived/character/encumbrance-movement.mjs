@@ -7,6 +7,7 @@ import { getArmorModEffects } from "../../../combat/armor-mods.mjs";
 import { getHarlequinRoleMask } from "../../../constants/harlequin-role-masks.mjs";
 import { itemHasMech } from "../../../constants/mech-slugs.mjs";
 import { computeRigEncumbranceAndMove } from "../../../constants/rig.mjs";
+import { qualityEffects } from "../../../constants/quality.mjs";
 import { calcMovement } from "../movement.mjs";
 import { POWER_ARMOR_TYPES, _findItem, _getFlag, feudalCarryBonusForActor } from "./predicates.mjs";
 
@@ -25,7 +26,11 @@ export function prepareEncumbranceAndMovement(ctx) {
   for (const item of items) {
     if (rigFx.exemptItemIds.has(item.id)) continue;
     const s = item.system || {};
-    const w = parseFloat(s.weight) || 0;
+    let w = parseFloat(s.weight) || 0;
+    if (s.qualityVariant) {
+      const qOv = qualityEffects(item)?.auto?.weightOverride;
+      if (typeof qOv === "number" && Number.isFinite(qOv) && qOv >= 0) w = qOv;
+    }
     if (item.type === "armor" && s.equipped && POWER_ARMOR_TYPES.has(s.armorType)) {
       continue;
     }

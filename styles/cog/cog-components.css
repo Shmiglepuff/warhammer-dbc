@@ -386,6 +386,25 @@ body.wh-anim-focus .application.wh-cog.wh-cog:not(.wh-live) > .window-content > 
 .wh-cog .gx-cur-pill:hover { border-color: var(--cs-rim-hi, #f0d48a); filter: brightness(1.16); color: #fff; }
 .wh-cog .gx-cur-pill b { font: 700 calc(12px + var(--wfz, 0px))/1 var(--cs-f-num, "WH Jura", sans-serif); }
 .wh-cog .gx-cur-pill small { font-size: calc(10px + var(--wfz, 0px)); color: var(--cs-muted, #92a99c); }
+.wh-cog .gx-cur-ico {
+  width: 20px; height: 20px; object-fit: contain; flex: none; display: block;
+  border: none !important; background: transparent;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.92));
+}
+.wh-cog .gx-cur-pill.is-archived {
+  opacity: 0.72;
+  border-style: dashed;
+}
+.wh-cog .gx-cur-arch {
+  font-style: normal;
+  font-size: calc(9px + var(--wfz, 0px));
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--cs-muted, #92a99c);
+  border: 1px solid color-mix(in srgb, var(--cs-muted, #92a99c) 45%, transparent);
+  padding: 0 3px;
+  border-radius: 2px;
+}
 .wh-cog .gx-cur-sym {
   width: 18px; height: 18px; display: inline-grid; place-items: center; flex: none;
   font: 700 11px/1 var(--cs-f-num, "WH Jura", sans-serif);

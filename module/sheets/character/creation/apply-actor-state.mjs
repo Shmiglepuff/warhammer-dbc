@@ -8,7 +8,7 @@ import { imperialFaithByKey } from "../../../constants/imperial-faith.mjs";
 import { navigatorHouseByKey } from "../../../constants/navigator-houses.mjs";
 import { isAeldariBranch, effectiveAeldariBranch, computeAeldariOriginBundle } from "../../../constants/aeldari-chargen.mjs";
 import { resolveHomeworldEffects } from "../../../constants/homeworlds.mjs";
-import { applyCharShifts, charShiftBudget, parseFateRollTable, evaluateFateRoll } from "../../../apps/chargen/constants.mjs";
+import { applyCharShifts, charShiftBudget, parseFateRollTable, evaluateFateRoll, SEER_PATH_KEYS } from "../../../apps/chargen/constants.mjs";
 import { fastLearnerPctFromCreation, applyFastLearnerXp } from "../../../constants/fast-learner.mjs";
 import { flushTalentHookQueue } from "../../../helpers/talent-queue.mjs";
 
@@ -123,6 +123,15 @@ export async function applyCreationActorState(sheet, ctx) {
     updates["system.harlequinRoleMask"] = aeldariOrigin.harlequinRoleMask || "";
     updates["system.exoditeWorld"]      = aeldariOrigin.exoditeWorld || "";
     updates["system.exoditeWorldName"]  = aeldariOrigin.exoditeWorldName || "";
+  } else if (!isAelBranch) {
+    updates["system.world"]             = "";
+    updates["system.band"]              = "";
+    updates["system.drukhariFaction"]   = "";
+    updates["system.drukhariDistrict"]  = "";
+    updates["system.harlequinMasque"]   = "";
+    updates["system.harlequinRoleMask"] = "";
+    updates["system.exoditeWorld"]      = "";
+    updates["system.exoditeWorldName"]  = "";
   }
   if (isAelBranch) {
     updates["system.virtue"]    = "";
@@ -139,12 +148,21 @@ export async function applyCreationActorState(sheet, ctx) {
     updates["system.imperialFaith.traditionKey"] = tradition.key;
     updates["system.imperialFaith.tradition"] = tradition.name;
     updates["system.imperialFaith.patronSaint"] = tradition.patron ? (faith.patronSaint || "") : "";
+  } else {
+    updates["system.imperialFaith.traditionKey"] = "";
+    updates["system.imperialFaith.tradition"] = "";
+    updates["system.imperialFaith.patronSaint"] = "";
   }
-  if (geneSeed) {
+  if (geneSeed && raceKey === "astartes") {
     updates["system.geneSeed.legion"]         = geneSeed.legion || "";
     updates["system.geneSeed.chapter"]        = geneSeed.chapter || "";
     updates["system.geneSeed.cultureLegion"]  = geneSeed.cultureLegion || "";
     updates["system.geneSeed.cultureChapter"] = geneSeed.cultureChapter || "";
+  } else if (raceKey !== "astartes") {
+    updates["system.geneSeed.legion"]         = "";
+    updates["system.geneSeed.chapter"]        = "";
+    updates["system.geneSeed.cultureLegion"]  = "";
+    updates["system.geneSeed.cultureChapter"] = "";
   }
   if (arch?.isPsyker)     updates["system.isPsyker"]     = true;
   if (arch?.isTechpriest) updates["system.isTechpriest"] = true;
@@ -191,9 +209,7 @@ export async function applyCreationActorState(sheet, ctx) {
       updates["flags.warhammer-dbc.subraceXpLabel"] = nextSubXp > 0 ? (sub?.label || subraceKey || "") : "";
     }
   }
-  if (sub?.charMods && Object.keys(sub.charMods).length) {
-    updates["flags.warhammer-dbc.subraceCharMods"] = { ...sub.charMods };
-  }
+  // subraceCharMods записываем ниже ТОЛЬКО для тех характеристик, чья база реально выставляется в этом коммите.
 
   // Серый Человек (br[2760-2761]): Связанный псайкер (PR 1). Не пишем неиспользуемый psyker.baseRating.
   if (subraceKey === "grayman" || sub?.isPsyker) {
@@ -280,11 +296,22 @@ export async function applyCreationActorState(sheet, ctx) {
     updates["system.bio.divinationRoll"] = Number(divination.roll) || 0;
   }
   if (homeworld?.key) {
+    const hwAuto = homeworld.autoApply !== false;
     updates["system.bio.homeworld"] = homeworld.name || hwResolved?.entry?.name || "";
     updates["system.bio.homeworldId"] = homeworld.key || "";
+    updates["system.bio.homeworldAutoApply"] = hwAuto;
+    updates["flags.warhammer-dbc.homeworldAutoApply"] = hwAuto;
     updates["system.bio.homeworldText"] = homeworld.text || hwResolved?.summaryText || "";
-    updates["system.bio.homeworldFriendlyLores"] = Array.isArray(hwFx?.friendlyLores) ? [...hwFx.friendlyLores] : [];
-    updates["system.bio.homeworldPsyniscienceLock"] = Boolean(hwFx?.psyniscienceLock);
+    updates["system.bio.homeworldFriendlyLores"] = hwAuto && Array.isArray(hwFx?.friendlyLores) ? [...hwFx.friendlyLores] : [];
+    updates["system.bio.homeworldPsyniscienceLock"] = hwAuto && Boolean(hwFx?.psyniscienceLock);
+  } else {
+    updates["system.bio.homeworld"] = "";
+    updates["system.bio.homeworldId"] = "";
+    updates["system.bio.homeworldAutoApply"] = true;
+    updates["flags.warhammer-dbc.homeworldAutoApply"] = true;
+    updates["system.bio.homeworldText"] = "";
+    updates["system.bio.homeworldFriendlyLores"] = [];
+    updates["system.bio.homeworldPsyniscienceLock"] = false;
   }
 
   const existingPaths = Array.isArray(actor.system.paths)
@@ -302,72 +329,100 @@ export async function applyCreationActorState(sheet, ctx) {
       picks: { f: [], x: [] }
     }));
     updates["system.paths"] = appliedPaths;
-  } else if (paths?.length) {
-    appliedPaths = paths.map(p => ({ key: p.key, grade: p.grade || "novice" }));
+  } else if (existingPaths.some(r => r?.key)) {
+    // Выдаём дары только тем Путям, которые действительно сохранены на актёре (не фантомным новым строкам).
+    appliedPaths = existingPaths.filter(r => r?.key).map(p => ({ key: p.key, grade: p.grade || "novice" }));
   }
 
   const sum = sheet._creationCharSum({ race, past, arch, sub });
   const shiftMods = applyCharShifts(charShifts || [], charShiftBudget(race, sub, past));
+  const rawBaseAccum = {};
   for (const [k, v] of Object.entries(sum)) {
     if ((chars[k]?.base || 0) === 0) {
       const roll = (charRolls && CREATION_ROLL_CHARS.includes(k)) ? (charRolls[k] || 0) : 0;
       const shift = CREATION_ROLL_CHARS.includes(k) ? (shiftMods[k] || 0) : 0;
-      updates[`system.characteristics.${k}.base`] = Math.max(1, v + roll + shift);
+      rawBaseAccum[k] = v + roll + shift;
     }
   }
 
   let rolledRaceFate = null;
   if (race?.fateRoll && raceKey !== "drukhari") {
-    if (fateRollValue != null && Number.isFinite(Number(fateRollValue))) {
-      rolledRaceFate = Math.max(0, Number(fateRollValue));
-    } else {
-      const ft = parseFateRollTable(race.fateRoll);
-      if (ft) {
-        const die = await sheet._rollWoundsFormula(ft.formula);
-        rolledRaceFate = evaluateFateRoll(race.fateRoll, die);
-      }
-    }
     const rawFateMax = Number(actor._source?.system?.fate?.max ?? actor.system.fate?.max) || 0;
-    if (rolledRaceFate != null && rawFateMax === 0) {
-      updates["system.fate.base"] = rolledRaceFate;
-      updates["system.fate.max"] = rolledRaceFate;
-      updates["system.fate.value"] = rolledRaceFate;
-      updates["flags.warhammer-dbc.fateRollValue"] = rolledRaceFate;
+    const rawFateBase = Number(actor._source?.system?.fate?.base ?? actor.system.fate?.base) || 0;
+    if (rawFateMax === 0 && rawFateBase === 0) {
+      if (fateRollValue != null && Number.isFinite(Number(fateRollValue))) {
+        rolledRaceFate = Math.max(0, Number(fateRollValue));
+      } else {
+        const ft = parseFateRollTable(race.fateRoll);
+        if (ft) {
+          const die = await sheet._rollWoundsFormula(ft.formula);
+          rolledRaceFate = evaluateFateRoll(race.fateRoll, die);
+        }
+      }
+      if (rolledRaceFate != null) {
+        updates["system.fate.base"] = rolledRaceFate;
+        updates["system.fate.max"] = rolledRaceFate;
+        updates["system.fate.value"] = rolledRaceFate;
+        updates["flags.warhammer-dbc.fateRollValue"] = rolledRaceFate;
+      }
     }
   }
 
   const w0 = await sheet._rollWoundsFormula(arch?.wounds);
-  const subWBonus = (sub?.traits || []).reduce((s, t) => s + (Number(t.effects?.woundsBonus) || 0), 0);
+  const allWBonusTraits = [...(race?.traits || []), ...(past?.traits || []), ...(sub?.traits || []), ...(arch?.trait ? [arch.trait] : []), ...(arch?.extraTraits || []), ...(hwFx?.traits || [])];
+  const traitWBonus = allWBonusTraits.reduce((s, t) => s + (Number(t?.effects?.woundsBonus) || 0), 0);
   const hrAstartes = getAstartesHouseruleMods({ type: actor.type || "character", system: { race: raceKey } });
   const extraWoundsMod = (Number(aspFx?.wounds) || 0) + (Number(divFx?.wounds) || 0) + (Number(hwFx?.wounds) || 0) + (Number(aelBundle?.woundsMod) || 0);
   const rawWoundsMax = Number(actor._source?.system?.wounds?.max ?? actor.system.wounds?.max) || 0;
   const w = w0 ? Math.max(1, w0 + (Number(race?.woundsMod) || 0) + (Number(past?.woundsMod) || 0) + extraWoundsMod) : 0;
   if (w && rawWoundsMax === 0) {
     updates["system.wounds.max"] = w;
-    updates["system.wounds.value"] = w + subWBonus + (hrAstartes.wounds || 0);
+    updates["system.wounds.value"] = w + traitWBonus + (hrAstartes.wounds || 0);
   }
 
   if (loyal) {
     updates["system.loyalMindset"] = loyal.mindset || "";
     updates["system.loyalOrigin"] = loyal.origin || "";
     for (const [k, v] of Object.entries(loyal.mods || {})) {
-      const path = `system.characteristics.${k}.base`;
-      if (updates[path] != null) updates[path] = Math.max(1, updates[path] + Number(v));
+      if (rawBaseAccum[k] != null) rawBaseAccum[k] += Number(v) || 0;
     }
   }
   if (aelBundle) {
     for (const src of [aelBundle.resolvedMods, aelBundle.resolvedArchMods, aelBundle.resolvedSubMods]) {
       for (const [k, v] of Object.entries(src || {})) {
         if (k === "inf" || !v) continue;
-        const path = `system.characteristics.${k}.base`;
-        if (updates[path] != null) updates[path] = Math.max(1, updates[path] + Number(v));
+        if (rawBaseAccum[k] != null) rawBaseAccum[k] += Number(v) || 0;
       }
     }
   }
   for (const src of [aspFx?.chars, divFx?.chars, hwFx?.chars]) {
     for (const [k, v] of Object.entries(src || {})) {
-      const path = `system.characteristics.${k}.base`;
-      if (updates[path] != null && v) updates[path] = Math.max(1, updates[path] + Number(v));
+      if (rawBaseAccum[k] != null && v) rawBaseAccum[k] += Number(v) || 0;
+    }
+  }
+  // Единый clamp Math.max(1, ...) ПОСЛЕ сложения всех плоских модификаторов (совпадает с _totals() в Мастере).
+  for (const [k, totalVal] of Object.entries(rawBaseAccum)) {
+    updates[`system.characteristics.${k}.base`] = Math.max(1, totalVal);
+  }
+  // Сохраняем subraceCharMods ТОЛЬКО для тех характеристик, база которых действительно записана в этом запуске.
+  const writtenBaseKeys = new Set(Object.keys(rawBaseAccum));
+  if (writtenBaseKeys.size) {
+    const appliedSubMods = {};
+    for (const [k, v] of Object.entries(sub?.charMods || {})) {
+      if (writtenBaseKeys.has(k) && Number(v)) appliedSubMods[k] = Number(v);
+    }
+    if (Object.keys(appliedSubMods).length) {
+      updates["flags.warhammer-dbc.subraceCharMods"] = appliedSubMods;
+    } else if (getFlagSafe(actor, "warhammer-dbc", "subraceCharMods")) {
+      updates["flags.warhammer-dbc.-=subraceCharMods"] = null;
+    }
+  }
+  // Урезаем дружественные знания Исследовательской Станции по итоговому Int.b × 2, если Int оказался ниже прикидки.
+  if (homeworld?.key === "researchStation" && Array.isArray(updates["system.bio.homeworldFriendlyLores"])) {
+    const finalInt = updates["system.characteristics.int.base"] ?? (Number(chars.int?.base) || 0);
+    const maxLores = Math.max(2, Math.floor(finalInt / 10) * 2);
+    if (updates["system.bio.homeworldFriendlyLores"].length > maxLores) {
+      updates["system.bio.homeworldFriendlyLores"] = updates["system.bio.homeworldFriendlyLores"].slice(0, maxLores);
     }
   }
 
@@ -390,7 +445,7 @@ export async function applyCreationActorState(sheet, ctx) {
     }
     if (infv) {
       const dropImmBonus = drukhariDropImm ? (await sheet._rollWoundsFormula("3d5")) : 0;
-      const infTotal = infv + (Number(sub?.charMods?.inf) || 0) + (Number(aelBundle?.infBonus) || 0) + (Number(hwFx?.infBonus) || 0) + dropImmBonus;
+      const infTotal = infv + (Number(sub?.charMods?.inf) || 0) + (Number(aelBundle?.infBonus) || 0) + (Number(hwFx?.infBonus) || 0) + (Number(aspFx?.inf) || 0) + dropImmBonus;
       updates["system.characteristics.inf.base"] = Math.min(loyalInfCap, infTotal);
     }
   } else if (hwFx?.infBonus && updates["system.characteristics.inf.base"] != null) {
@@ -406,7 +461,7 @@ export async function applyCreationActorState(sheet, ctx) {
   return { appliedPaths, rolledRaceFate, nextSubXp, rolledStartCor, fastLearnerXpBonus, fastLearnerPct: flPct };
 }
 
-export async function applyCreationPostPools(sheet, ctx, { rolledRaceFate }) {
+export async function applyCreationPostPools(sheet, ctx, { rolledRaceFate, appliedPaths = [] }) {
   const actor = sheet.actor;
   const { raceKey, race, past, sub, arch, isAelBranch, aelPrBonus, psyAwakeningOn, ynnariRevenantOn, divFx } = ctx;
 
@@ -423,24 +478,27 @@ export async function applyCreationPostPools(sheet, ctx, { rolledRaceFate }) {
   if (isAelBranch) {
     for (const m of prRawText.matchAll(/\bPR\s*(\d+)/gi)) startPR = Math.max(startPR, Number(m[1]) || 0);
   }
+  const hasSeerPath = (Array.isArray(appliedPaths) && appliedPaths.some(p => SEER_PATH_KEYS.has(p?.key)))
+    || (!appliedPaths?.length && ctx.archKey === "aelVeavarath");
   const subBasePR = (sub?.isPsyker || ctx.subraceKey === "grayman") ? (Number(sub?.psyRating) || 1) : 0;
   const curPR = Number(actor._source?.system?.psyker?.rating ?? actor.system.psyker?.rating) || 0;
   const prevOriginPR = Number(getFlagSafe(actor, "warhammer-dbc", "creationOriginPrBonus")) || 0;
   const wantOriginPR = isAelBranch ? ((Number(aelPrBonus) || 0) + (psyAwakeningOn ? 2 : 0)) : 0;
-  const deltaOriginPR = Math.max(0, wantOriginPR - prevOriginPR);
-  let nextPR = Math.max(curPR, subBasePR + startPR) + deltaOriginPR;
-  if (isAelBranch && ynnariRevenantOn) nextPR = Math.max(1, nextPR);
-  if (nextPR > curPR) {
+  const deltaOriginPR = wantOriginPR - prevOriginPR;
+  let nextPR = Math.max(0, Math.max(curPR, subBasePR + startPR) + deltaOriginPR);
+  if ((isAelBranch && ynnariRevenantOn) || hasSeerPath) nextPR = Math.max(1, nextPR);
+  if (nextPR !== curPR) {
     postPools["system.psyker.rating"] = nextPR;
-    postPools["system.isPsyker"] = true;
+    if (nextPR > 0) postPools["system.isPsyker"] = true;
   }
-  if (deltaOriginPR > 0) {
+  if (deltaOriginPR !== 0) {
     postPools["flags.warhammer-dbc.creationOriginPrBonus"] = wantOriginPR;
   }
 
   const extraInfPt = Number(divFx?.infPoint) || 0;
   const addDivFateMod = extraInfPt > 0 && raceKey !== "drukhari" && !getFlagSafe(actor, "warhammer-dbc", "divInfPointApplied");
-  if (rolledRaceFate != null && raceKey !== "drukhari") {
+  const rawFateBaseNow = Number(actor._source?.system?.fate?.base ?? actor.system.fate?.base) || 0;
+  if (rolledRaceFate != null && raceKey !== "drukhari" && rawFateBaseNow === 0) {
     postPools["system.fate.base"] = rolledRaceFate;
     postPools["flags.warhammer-dbc.fateRollValue"] = rolledRaceFate;
   }

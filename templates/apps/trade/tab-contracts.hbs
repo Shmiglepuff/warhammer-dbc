@@ -74,7 +74,7 @@
         {{#each c.rewardItems as |r|}}
         <div class="tx-ch-rew-card {{#if r.canInspect}}is-link{{/if}}" {{#if r.canInspect}}data-inspect-uuid="{{r.itemUuid}}" data-tooltip="Клик — открыть карточку предмета и посмотреть характеристики"{{/if}}>
           {{#if r.isCurrency}}
-          <span class="tx-cur-sym tx-ch-rew-sym is-{{r.currencyTone}}">{{r.currencySymbol}}</span>
+          <img class="tx-cur-ico is-lg" src="{{r.currencyIcon}}" alt="" decoding="async"/>
           {{else if r.img}}
           <img class="tx-ch-rew-img" src="{{r.img}}" alt="" loading="lazy" decoding="async"/>
           {{else}}
@@ -163,7 +163,7 @@
       <div class="tx-ct-rew-list">
         {{#each c.rewardItems as |r|}}
         <div class="tx-lot" data-tooltip="{{r.pricingNote}}">
-          {{#if r.isCurrency}}<span class="tx-cur-sym is-{{r.currencyTone}}">{{r.currencySymbol}}</span>{{else if r.img}}<img class="tx-lot-ico" src="{{r.img}}" alt="" loading="lazy" decoding="async"/>{{/if}}
+          {{#if r.isCurrency}}<img class="tx-cur-ico is-sm" src="{{r.currencyIcon}}" alt="" decoding="async"/>{{else if r.img}}<img class="tx-lot-ico" src="{{r.img}}" alt="" loading="lazy" decoding="async"/>{{/if}}
           <div class="tx-lot-main"><b>{{r.name}}</b><small>{{#if r.isCargo}}{{r.lc}} LC · {{/if}}{{r.pricingNote}}</small>{{#if r.showChoiceBtn}}<button type="button" class="cg-raw tx-qchoice-btn {{#if r.choicePending}}is-pending{{/if}}" data-ct-rew-qchoice="{{r.id}}" data-tooltip="{{r.choiceTip}}"><i class="fa-solid {{#if r.choicePending}}fa-code-branch{{else}}fa-check{{/if}}"></i> {{r.choiceBtnLabel}}</button>{{/if}}</div>
           {{#if r.canQual}}<select class="tx-lot-qsel" data-ct-rew-qual="{{r.id}}">{{#each r.qualOpts as |q|}}<option value="{{q.key}}" {{#if q.selected}}selected{{/if}}>{{q.short}}</option>{{/each}}</select>{{/if}}
           <div class="tx-lot-qty">

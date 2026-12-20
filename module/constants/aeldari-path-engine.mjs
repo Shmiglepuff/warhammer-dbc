@@ -11,7 +11,7 @@
 
 import { AZURIANE_PATHS, PATH_GRADES, PATH_GRADE_ORDER } from "./aeldari-paths.mjs";
 import { PATH_BOOK, LOST_CHANCE, REOPEN_LOST_CHANCE, FORBIDDEN_COR_X } from "./aeldari-path-book.mjs";
-import { SKILLS_DEF, GROUP_SKILLS_DEF, ruSpecialty, specialtyMatches } from "./skills.mjs";
+import { SKILLS_DEF, GROUP_SKILLS_DEF, ruSpecialty, specialtyMatches, specialtySame } from "./skills.mjs";
 import { esc } from "../helpers/html.mjs";
 
 const norm = s => String(s ?? "").toLowerCase().replace(/ё/g, "е").replace(/[–—−]/g, "-").replace(/\s+/g, " ").trim();
@@ -357,13 +357,15 @@ export async function grantPathGifts(actor, row, packDocs) {
   for (const { gradeKey, facts: f } of reachedGrades) for (const s of f.skills) {
     if (s.id.skill) {
       const cur = sys.skills?.[s.id.skill]; if (!cur) continue;
-      const curIdx = Math.max(0, RANKS.indexOf(cur.rank || "untrained"));
+      const effRank = upd[`system.skills.${s.id.skill}.rank`] || cur.rank || "untrained";
+      const effGranted = upd[`system.skills.${s.id.skill}.grantedRank`] || cur.grantedRank || "untrained";
+      const curIdx = Math.max(0, RANKS.indexOf(effRank));
       const upKey = `${row.key}:${gradeKey}:skill:${s.id.skill}`;
       if (s.upgrade && curIdx >= 1) {
         if (!prevUpgrades[upKey] && curIdx < RANKS.length - 1) {
           const nextRank = RANKS[curIdx + 1];
           upd[`system.skills.${s.id.skill}.rank`] = nextRank;
-          if (RANKS.indexOf(cur.grantedRank || "untrained") < curIdx + 1) {
+          if (RANKS.indexOf(effGranted) < curIdx + 1) {
             upd[`system.skills.${s.id.skill}.grantedRank`] = nextRank;
           }
           prevUpgrades[upKey] = true;
@@ -376,7 +378,7 @@ export async function grantPathGifts(actor, row, packDocs) {
           nSkills++;
           if (s.upgrade) { prevUpgrades[upKey] = true; upgradesChanged = true; }
         }
-        if (RANKS.indexOf(cur.grantedRank || "untrained") < 1) upd[`system.skills.${s.id.skill}.grantedRank`] = "knows";
+        if (RANKS.indexOf(effGranted) < 1) upd[`system.skills.${s.id.skill}.grantedRank`] = "knows";
       }
     } else if (s.id.group && s.id.spec && !/люб/i.test(s.id.spec)) {
       const list = groups[s.id.group] ??= (globalThis.foundry?.utils?.deepClone
@@ -385,7 +387,7 @@ export async function grantPathGifts(actor, row, packDocs) {
       for (const rawSpec of splitTop(s.id.spec)) {
         if (/люб/i.test(rawSpec)) continue;
         const spec = ruSpecialty(rawSpec);
-        const e = list.find(x => specialtyMatches(x.specialty, spec));
+        const e = list.find(x => specialtySame(x.specialty, spec));
         const upKey = `${row.key}:${gradeKey}:group:${s.id.group}:${norm(spec)}`;
         if (e) {
           const curIdx = Math.max(0, RANKS.indexOf(e.rank || "untrained"));

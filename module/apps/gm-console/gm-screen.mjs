@@ -743,7 +743,7 @@ export class GmScreen extends BaseApp {
     const rite = await DialogV2.wait({
       window: { title: `Душа и Порча: ${actor.name}` },
       classes: ["warhammer-dbc", "wh-gmc-dlg"],
-      content: `<p class="gmc-muted">Выберите ритуал (Лоялист ↔ Ренегат ↔ Хаосит / Очищение):</p>`,
+      content: `<p class="gmc-muted">Выберите ритуал (Лоялист ↔ Ренегат ↔ Еретик / Очищение):</p>`,
       buttons: [
         { action: "purify", label: "Очищение от Порчи", default: true },
         { action: "fall", label: "Падение во Тьму" },

@@ -113,12 +113,24 @@ export async function handleBuildClick(app, t, d, ev) {
     return true;
   }
   if (d.aptPreset) {
+    const isPariah = S.subKey === "pariah" || S.subKey === "stunted";
     const p = APT_PRESETS.find(x => x.key === d.aptPreset);
-    if (p) { S.aptitudes = [...p.apts]; S.aptSwapSlot = null; }
+    if (p) {
+      if (isPariah && p.key === "psyker") {
+        ui.notifications?.warn("Пария / Урезанный не может выбрать склонность «Псайкер».");
+        return true;
+      }
+      S.aptitudes = isPariah ? p.apts.filter(k => k !== "psyker") : [...p.apts];
+      S.aptSwapSlot = null;
+    }
     app.render();
     return true;
   }
   if (d.apt) {
+    if (d.apt === "psyker" && (S.subKey === "pariah" || S.subKey === "stunted")) {
+      ui.notifications?.warn("Пария / Урезанный не может выбрать склонность «Псайкер».");
+      return true;
+    }
     S.aptitudes ||= [];
     const at = S.aptitudes.indexOf(d.apt);
     if (at >= 0) {
@@ -260,7 +272,9 @@ export async function handleBuildClick(app, t, d, ev) {
     return true;
   }
   if (d.sgpDel != null) {
-    const list = S.scopedGp?.[S.scopedGpPool];
+    const pools = app._scopedGpPools();
+    const poolId = S.scopedGpPool || pools[0]?.id || "";
+    const list = S.scopedGp?.[poolId];
     if (Array.isArray(list)) list.splice(Number(d.sgpDel), 1);
     app.render();
     return true;
@@ -288,7 +302,7 @@ export async function handleBuildClick(app, t, d, ev) {
     app.render();
     return true;
   }
-  if (d.go != null) { app._go(Number(d.go)); return true; }
+  if (d.go != null) { if (d.aelTab != null) S.aelOriginTab = d.aelTab; app._go(Number(d.go)); return true; }
   if (d.group != null) { S.group = d.group; app.render(); return true; }
 
   if (d.reroll != null) {
@@ -400,6 +414,7 @@ export async function handleActClick(app, d) {
       else if (kind === "district") { S.drukhariDistrict = ""; clearPrefixedPicks(S.aelOriginPicks, "district_"); }
       else if (kind === "faction") { S.drukhariFaction = ""; clearPrefixedPicks(S.aelOriginPicks, "faction_"); }
       else if (kind === "masque") { S.harlequinMasque = ""; clearPrefixedPicks(S.aelOriginPicks, "masque_"); }
+      app._invalidateGear();
       app._invalidateTraining();
       return app.render();
     }
@@ -438,6 +453,7 @@ export async function handleActClick(app, d) {
     case "loy-roll": {
       const r = await new Roll("1d10").evaluate();
       const o = loyalOriginByRoll(r.total); if (o) { S.loyOrigin = o.name; S.loyPick = []; }
+      app._invalidateTraining();
       ui.notifications.info(`Происхождение: 1d10 = ${r.total} — ${o?.name || "?"}`);
       return app.render();
     }
@@ -453,6 +469,7 @@ export async function handleActClick(app, d) {
           statPick: "", optionId: "", skillPick: "", talentPick: "",
           customSpec: "", friendlyLores: [], corRollVal: 0
         };
+        app._invalidateTraining();
         ui.notifications?.info(`Родной мир: 1d26 = ${r} → ${picked.name} (${picked.modsText})`);
       }
       return app.render();
@@ -466,6 +483,7 @@ export async function handleActClick(app, d) {
         statPick: "", optionId: "", skillPick: "", talentPick: "",
         customSpec: "", friendlyLores: [], corRollVal: 0
       };
+      app._invalidateTraining();
       return app.render();
     }
     case "hw-roll-cor": {

@@ -21,7 +21,7 @@
 <div class="tx-cur-grid">
   {{#each currenciesView as |c|}}
   <article class="tx-cur-card is-{{c.tone}}" data-tooltip="{{c.desc}}">
-    <span class="tx-cur-sym is-{{c.tone}}">{{c.symbol}}</span>
+    <img class="tx-cur-ico is-lg" src="{{c.icon}}" alt="{{c.short}}" decoding="async"/>
     <div class="tx-cur-info">
       <b>{{c.name}}</b>
       <small>{{c.ratio}} · {{c.tierLabel}}{{#if c.rateHere}} · здесь: {{c.rateHere}}{{/if}}</small>

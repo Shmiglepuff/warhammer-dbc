@@ -5,6 +5,8 @@ import { resolveCultureFx } from "../../../constants/legions.mjs";
 import { grantPathGifts } from "../../../constants/aeldari-path-engine.mjs";
 import { SEER_PATH_KEYS } from "../../../apps/chargen/constants.mjs";
 import { packDocs } from "../../../helpers/pack-cache.mjs";
+import { flushTalentHookQueue } from "../../../helpers/talent-queue.mjs";
+import { originByKey } from "../../../loyalists/throne.mjs";
 import { applyCreationLoyalistOrigin } from "./apply-origins.mjs";
 
 export async function applyCreationGrants(sheet, ctx, { appliedPaths, nlx }) {
@@ -23,6 +25,9 @@ export async function applyCreationGrants(sheet, ctx, { appliedPaths, nlx }) {
   if (arch?.grantsImplants) implants = await sheet._grantMechanicusImplants();
   else if (arch?.grantsWarPlate) implants = await sheet._grantSkitariiWarPlate();
 
+  const loyalOriginObj = (ctx.loyal?.origin && ctx.loyal?.affil?.kind !== "regiment")
+    ? originByKey(ctx.loyal.origin)
+    : null;
   const cultFx = geneSeed
     ? resolveCultureFx(geneSeed.cultureLegion || geneSeed.legion, geneSeed.cultureChapter || geneSeed.chapter)
     : null;
@@ -31,6 +36,7 @@ export async function applyCreationGrants(sheet, ctx, { appliedPaths, nlx }) {
     past?.talents || [],
     sub?.talents || [],
     arch?.talents ? [arch.talents] : [],
+    loyalOriginObj?.talents ? [loyalOriginObj.talents] : [],
     cultFx?.grantTalents || [],
     house?.talents || [],
     aelBundle?.grantTalents || [],
@@ -54,7 +60,7 @@ export async function applyCreationGrants(sheet, ctx, { appliedPaths, nlx }) {
     : talentPicks;
 
   const srcLabel = `${race?.label || raceKey}${arch ? ` / ${arch.name}` : ""}`;
-  let talents = await sheet._applyStartingTalents(talFiltered, srcLabel, picksFiltered, { idempotentStackable: true });
+  let talents = await sheet._applyStartingTalents(talFiltered, srcLabel, picksFiltered, { idempotentStackable: true, dedupGlobal: true });
 
   const rawFreeList = Array.isArray(freeTalentPicks)
     ? freeTalentPicks
@@ -77,32 +83,22 @@ export async function applyCreationGrants(sheet, ctx, { appliedPaths, nlx }) {
         cleanFree.push(n);
       }
     }
-    const alreadyFree = actor.getFlag?.("warhammer-dbc", "creationFreeTalentsApplied");
-    if (cleanFree.length && !alreadyFree) {
-      talents += await sheet._createTalentsFromList(cleanFree, `${srcLabel} (свободный выбор)`, { stackOnExisting: true });
-      if (typeof actor.setFlag === "function") await actor.setFlag("warhammer-dbc", "creationFreeTalentsApplied", true);
+    if (cleanFree.length) {
+      talents += await sheet._createTalentsFromList(cleanFree, `${srcLabel} (свободный выбор)`, { idempotentStackable: true, dedupGlobal: true });
     }
   }
   if (divFx?.talents?.length) {
-    const alreadyDiv = actor.getFlag?.("warhammer-dbc", "creationDivTalentsApplied");
-    if (!alreadyDiv) {
-      talents += await sheet._createTalentsFromList(divFx.talents, `Предсказание: ${divination?.name || divination?.id || ""}`, { stackOnExisting: true });
-      if (typeof actor.setFlag === "function") await actor.setFlag("warhammer-dbc", "creationDivTalentsApplied", true);
-    }
+    talents += await sheet._createTalentsFromList(divFx.talents, `Предсказание: ${divination?.name || divination?.id || ""}`, { idempotentStackable: true, dedupGlobal: true });
   }
   if (hwFx?.talents?.length) {
-    const alreadyHw = actor.getFlag?.("warhammer-dbc", "creationHwTalentsApplied");
-    if (!alreadyHw) {
-      talents += await sheet._createTalentsFromList(hwFx.talents, `Родной мир: ${homeworld.name || hwFx.entry?.name || homeworld.key}`, { stackOnExisting: true });
-      if (typeof actor.setFlag === "function") await actor.setFlag("warhammer-dbc", "creationHwTalentsApplied", true);
-    }
+    talents += await sheet._createTalentsFromList(hwFx.talents, `Родной мир: ${homeworld.name || hwFx.entry?.name || homeworld.key}`, { idempotentStackable: true, dedupGlobal: true });
   }
 
   const psyText = [...talRaw, race?.talentsNote, past?.talentsNote, sub?.talentsNote, arch?.talentsNote].filter(Boolean).join(" ");
   const psyMatch = psyText.match(/(\d[\d\s]*)\s*(?:xp|хр|опыта)\s+на\s+психосил/i)
     || (/психосил/i.test(psyText) ? psyText.match(/(\d[\d\s]*)\s*(?:xp|хр|опыта)/i) : null);
   const hasSeerPath = (Array.isArray(appliedPaths) && appliedPaths.some(p => SEER_PATH_KEYS.has(p?.key)))
-    || (raceKey === "halfEldar" && archKey === "aelVeavarath");
+    || (!appliedPaths?.length && archKey === "aelVeavarath");
   const psyBudget = (psyMatch ? Number(psyMatch[1].replace(/\s/g, "")) || 0 : 0)
     + (psyAwakeningOn ? 550 : 0)
     + (hasSeerPath ? 250 : 0);
@@ -162,7 +158,8 @@ export async function applyCreationGrants(sheet, ctx, { appliedPaths, nlx }) {
     if (!faithPack) return 0;
     const uniqueIds = [...new Set(ids || [])];
     if (!uniqueIds.length) return 0;
-    const docs = await Promise.all(uniqueIds.map(id => faithPack.getDocument(id)));
+    const docs = (await Promise.allSettled(uniqueIds.map(id => faithPack.getDocument(id))))
+      .map(r => r.status === "fulfilled" ? r.value : null);
     const data = [];
     for (const doc of docs) {
       if (!doc || doc.type !== "talent" || doc.system.specialization !== specialization || existingFaithNames.has(doc.name)) continue;
@@ -182,8 +179,9 @@ export async function applyCreationGrants(sheet, ctx, { appliedPaths, nlx }) {
 
   const houseSkills = house?.skills || [];
   const hwSkills = Array.isArray(hwFx?.skills) ? hwFx.skills : [];
+  const loyalOriginSkills = loyalOriginObj?.skills ? [loyalOriginObj.skills] : [];
   let grantedSkills = await sheet._grantCreationSkills(
-    { race, past, sub, arch }, skillPicks, [...(cultFx?.grantSkills || []), ...houseSkills, ...(aelBundle?.grantSkills || []), ...nlx.skills, ...hwSkills]
+    { race, past, sub, arch }, skillPicks, [...loyalOriginSkills, ...(cultFx?.grantSkills || []), ...houseSkills, ...(aelBundle?.grantSkills || []), ...nlx.skills, ...hwSkills]
   );
 
   if (appliedPaths.length) {
@@ -228,6 +226,8 @@ export async function applyCreationGrants(sheet, ctx, { appliedPaths, nlx }) {
     }
   }
 
+  // Ждём отложенные хуки талантов (Sound Constitution) ДО _grantCreationNavigatorHouse (bloatedBody +5 Ран).
+  await flushTalentHookQueue(actor);
   const houseResult = house ? await sheet._grantCreationNavigatorHouse(house, houseMutationKey) : { mutations: 0, traits: 0, corruption: 0 };
   traits += houseResult.traits;
 
@@ -236,6 +236,9 @@ export async function applyCreationGrants(sheet, ctx, { appliedPaths, nlx }) {
   const gearCtx = {
     race, past, sub, arch, archKey, subKey: subraceKey, align: ctx.alignment || "",
     isAstartes: raceKey === "astartes",
+    legion: geneSeed?.legion || "",
+    cultLegion: geneSeed?.cultureLegion || geneSeed?.legion || "",
+    chapter: geneSeed?.chapter || "",
     hasFaith: Boolean(faith?.key || tradition || Number(actor.system?.faithPoints?.max) > 0),
     raceKey, ynnariPast, harlequinPast,
     harlequinMasque: aeldariOrigin?.harlequinMasque || actor.system.harlequinMasque || "",
@@ -256,7 +259,7 @@ export async function applyCreationGrants(sheet, ctx, { appliedPaths, nlx }) {
   if (Array.isArray(gearPointPicks) && gearPointPicks.length) {
     gearN += await sheet._grantGearPoints(gearPointPicks, gearCtx);
   }
-  if (scopedFlat.length) gearN += await sheet._grantGearPoints(scopedFlat);
+  if (scopedFlat.length) gearN += await sheet._grantGearPoints(scopedFlat, gearCtx);
   if (Array.isArray(gearUpgrades) && gearUpgrades.length) gearN += await sheet._grantCreationUpgrades(gearUpgrades);
 
   return { traits, implants, talents, psychicPowers, techPowers, navigatorPowers, prayers, miracles, grantedSkills, houseResult, gearN };

@@ -187,8 +187,18 @@ export class CharGenStateDraftMixin {
 
   _dropUnavailableArch() {
     if (!this._archList().some(([k]) => k === this.S.archKey)) {
+      const had = Boolean(this.S.archKey);
       this.S.archKey = ""; this.S.archGroup = "";
+      this.S.archCharPicks = {};
       this.S.archCorRollVal = 0; this.S.archCorRollDice = [];
+      if (had) {
+        this.S.loyAffil = "";
+        if (this._hasFaithTradition?.() === false) {
+          this.S.faith = ""; this.S.patronSaint = ""; this.S.prayers = []; this.S.faithDetail = null;
+        }
+        if (!this._startingMiracle?.()) this.S.miracle = "";
+        this._invalidateGear?.();
+      }
     }
   }
 
@@ -214,11 +224,25 @@ export class CharGenStateDraftMixin {
     const S = this.S, { race, arch, sub, past } = this.resolved;
     const bundle = this._aeldariBundle();
     const base = this._base(), tot = this._totals(), assigned = this._assignedCount();
+    const removedSet = new Set((bundle?.removesTraits || []).map(x => String(x || "").toLowerCase()));
+    const stripImmort = Boolean(S.drukhariDropImmortality);
+    const keepTrait = (t) => {
+      const s = String(t || "").toLowerCase();
+      if (!s) return false;
+      if (stripImmort && (s.includes("price of immortality") || s.includes("цена бессмертия"))) return false;
+      for (const rm of removedSet) if (rm && s.includes(rm)) return false;
+      return true;
+    };
     const raceTraitsCount = S.raceKey === "splice"
       ? spliceResolvedTraits(race?.traits || [], { base: S.spliceBase, extras: S.spliceExtras, unnatural: S.spliceUnnatural }).length
-      : filterRemovedTraits(race?.traits || [], sub).length;
+      : filterRemovedTraits(race?.traits || [], sub).filter(keepTrait).length;
+    const pastTraitsRaw = past?.traits || [];
+    const pastTraitsFiltered = ((S.raceKey === "ynnari" || S.raceKey === "harlequin") && this._pastKey() === "drukhari")
+      ? pastTraitsRaw.filter(t => !/through\s+the\s+pain|godless|сквозь\s+боль|безбожн/i.test(String(t || "")))
+      : pastTraitsRaw;
+    const pastTraitsCount = pastTraitsFiltered.filter(keepTrait).length;
     const hwFx = this._homeworldFx();
-    const traitsCount = raceTraitsCount + (past?.traits?.length || 0) + (sub?.traits?.length || 0) + (arch?.trait ? 1 : 0) + (arch?.extraTraits?.length || 0) + (bundle?.originTraits?.length || 0) + (hwFx?.traits?.length || 0);
+    const traitsCount = raceTraitsCount + pastTraitsCount + (sub?.traits?.length || 0) + (arch?.trait ? 1 : 0) + (arch?.extraTraits?.length || 0) + (bundle?.originTraits?.length || 0) + (hwFx?.traits?.length || 0);
     const skillCount = this._trainingPlan
       ? this._trainingPlan.skillPlan.fixed.length + this._trainingPlan.skillPlan.choices.length
       : [race?.skills, past?.skills, sub?.skills, arch?.skills].filter(Boolean).join(",").split(",").filter(x => x.trim()).length;

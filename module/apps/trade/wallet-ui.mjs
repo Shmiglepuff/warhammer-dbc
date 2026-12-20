@@ -8,15 +8,19 @@ import {
   RETAIL_POCKET_PRESETS,
   readActorWallet,
   resolveCurrency,
+  resolveCurrencyIcon,
+  resolveArchivedCurrencyMeta,
   formatCurrencyAmount,
+  formatCurrencyChatHtml,
   formatCurrencyRatio,
+  formatOcDecimal,
   currencyRateForMarket,
   ocToCurrencyUnits,
   preferredMarketCurrency,
   computeExchangeConversion
 } from "../../constants/trade-currencies.mjs";
 import { getActiveTradeCurrencies } from "../trade-currency-editor.mjs";
-import { transferActorWallet, notifyTradeRefresh } from "./store.mjs";
+import { transferActorWallet, notifyTradeRefresh, isPlayerWalletLocked } from "./store.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { ensureStyle } from "../../helpers/lazy-css.mjs";
 import { chatMode, applyChatMode } from "../../helpers/utils.mjs";
@@ -27,48 +31,99 @@ function fmtOc(n) {
   return String(v).replace(/\B(?=(\d{3})+(?!\d))/g, "\u202F");
 }
 
+/** Может ли пользователь вручную править баланс кошелька (± Валюта / ± Казна). */
+export function canAdjustActorWallet(actor, user = globalThis.game?.user) {
+  if (!actor || !user) return false;
+  if (user.isGM) return true;
+  if (!actor.isOwner) return false;
+  return !isPlayerWalletLocked();
+}
+
 /** Строит VM Кошелька персонажа или Корабельной Казны для шаблонов листов. */
 export function buildActorWalletVM(actor, currencies = getActiveTradeCurrencies()) {
   const wallet = readActorWallet(actor, currencies);
+  const activeKeys = new Set();
   const entries = [];
   let totalOc = 0;
 
   for (const c of currencies) {
+    activeKeys.add(c.key);
     const amount = Math.max(0, Math.floor(Number(wallet[c.key]) || 0));
     if (amount <= 0) continue;
-    const oc = Math.round(amount * (Number(c.ocPerUnit) || 0.1));
-    totalOc += oc;
+    const oc = Math.round(amount * (Number(c.ocPerUnit) || 0.1) * 10) / 10;
+    totalOc = Math.round((totalOc + oc) * 10) / 10;
     entries.push({
       key: c.key,
       name: c.name,
       short: c.short,
       symbol: c.symbol,
+      icon: resolveCurrencyIcon(c),
       tone: c.tone || "amber",
       tier: c.tier || "retail",
+      archived: false,
       amount,
       amountFmt: formatCurrencyAmount(c, amount),
       oc,
-      ocFmt: fmtOc(oc),
+      ocFmt: formatOcDecimal(oc),
       ratio: formatCurrencyRatio(c),
-      tooltip: `${c.name}: ${formatCurrencyAmount(c, amount)} (≈ ${fmtOc(oc)} ОЦ · ${formatCurrencyRatio(c)})`
+      tooltip: `${c.name}: ${formatCurrencyAmount(c, amount)} (≈ ${formatOcDecimal(oc)} ОЦ · ${formatCurrencyRatio(c)})`
     });
   }
 
+  // Архивные / скрытые ГМом валюты, у которых на актёре ещё лежит ненулевой остаток
+  const rawWallet = actor?.system?.wallet;
+  if (rawWallet && typeof rawWallet === "object") {
+    for (const [k, rawVal] of Object.entries(rawWallet)) {
+      if (activeKeys.has(k)) continue;
+      const amount = Math.max(0, Math.floor(Number(rawVal) || 0));
+      if (amount <= 0) continue;
+      const meta = resolveArchivedCurrencyMeta(k);
+      if (!meta) continue;
+      const oc = Math.round(amount * (Number(meta.ocPerUnit) || 0.1) * 10) / 10;
+      totalOc = Math.round((totalOc + oc) * 10) / 10;
+      entries.push({
+        key: k,
+        name: meta.name,
+        short: meta.short,
+        symbol: meta.symbol,
+        icon: resolveCurrencyIcon(meta),
+        tone: meta.tone || "steel",
+        tier: meta.tier || "retail",
+        archived: true,
+        amount,
+        amountFmt: formatCurrencyAmount(meta, amount),
+        oc,
+        ocFmt: formatOcDecimal(oc),
+        ratio: formatCurrencyRatio(meta),
+        tooltip: `${meta.name} (архивная валюта — скрыта или удалена из мира): ${formatCurrencyAmount(meta, amount)} (≈ ${formatOcDecimal(oc)} ОЦ)`
+      });
+    }
+  }
+
+  const canTransact = Boolean(actor?.isOwner || globalThis.game?.user?.isGM);
   return {
     entries,
     hasMoney: entries.length > 0,
     totalOc,
-    totalOcFmt: fmtOc(totalOc),
-    canEdit: Boolean(actor?.isOwner || globalThis.game?.user?.isGM),
+    totalOcFmt: formatOcDecimal(totalOc),
+    canEdit: canAdjustActorWallet(actor),
+    canTransact,
     isShip: actor?.type === "ship"
   };
 }
 
 /** Атомарно изменяет баланс валюты актёра (безопасно, без отрицательных значений). */
-export async function adjustActorWallet(actor, currencyKey, delta) {
+export async function adjustActorWallet(actor, currencyKey, delta, { manual = false } = {}) {
   if (!actor || !currencyKey) return false;
-  if (!actor.isOwner && !globalThis.game?.user?.isGM) {
-    globalThis.ui?.notifications?.warn?.("Нет прав на изменение кошелька этого актёра.");
+  const allowed = manual
+    ? canAdjustActorWallet(actor)
+    : Boolean(actor.isOwner || globalThis.game?.user?.isGM);
+  if (!allowed) {
+    globalThis.ui?.notifications?.warn?.(
+      manual && isPlayerWalletLocked()
+        ? "Ведущий заблокировал ручное изменение баланса кошельков."
+        : "Нет прав на изменение кошелька этого актёра."
+    );
     return false;
   }
   const cur = Math.max(0, Math.floor(Number(actor.system?.wallet?.[currencyKey]) || 0));
@@ -82,22 +137,42 @@ export async function adjustActorWallet(actor, currencyKey, delta) {
 /** Диалог добавления / списания / установки баланса валют на актёре. */
 export async function openWalletAdjustDialog(actor, { preselectKey = "" } = {}) {
   if (!actor) return false;
-  if (!actor.isOwner && !globalThis.game?.user?.isGM) {
-    globalThis.ui?.notifications?.warn?.("Нет прав на изменение кошелька.");
+  if (!canAdjustActorWallet(actor)) {
+    globalThis.ui?.notifications?.warn?.(
+      actor.isOwner && isPlayerWalletLocked()
+        ? "Ведущий заблокировал ручное редактирование баланса кошельков (переводы и бытовые траты доступны)."
+        : "Нет прав на изменение кошелька."
+    );
     return false;
   }
   await ensureStyle("trade");
   const currencies = getActiveTradeCurrencies();
   const wallet = readActorWallet(actor, currencies);
+  const allRowsCurrencies = [...currencies];
+  const activeKeys = new Set(currencies.map(c => c.key));
+  const rawWallet = actor.system?.wallet;
+  if (rawWallet && typeof rawWallet === "object") {
+    for (const [k, rawVal] of Object.entries(rawWallet)) {
+      if (activeKeys.has(k)) continue;
+      const amt = Math.max(0, Math.floor(Number(rawVal) || 0));
+      if (amt <= 0) continue;
+      const meta = resolveArchivedCurrencyMeta(k);
+      if (meta) {
+        allRowsCurrencies.push(meta);
+        wallet[k] = amt;
+      }
+    }
+  }
   const titleLabel = actor.type === "ship" ? `Корабельная Казна — ${actor.name}` : `Кошелёк — ${actor.name}`;
-  const defaultKey = preselectKey || currencies[0]?.key || "thrones";
+  const defaultKey = preselectKey || allRowsCurrencies[0]?.key || "thrones";
 
-  const rows = currencies.map(c => {
+  const rows = allRowsCurrencies.map(c => {
     const val = wallet[c.key] || 0;
+    const archTag = c.archived ? " · Архив" : "";
     return `<div class="tx-wal-ed-row ${c.key === defaultKey ? "is-hi" : ""}">
       <div class="tx-wal-ed-info">
-        <span class="tx-cur-sym is-${esc(c.tone || "amber")}">${esc(c.symbol)}</span>
-        <div><b>${esc(c.name)}</b><small>${esc(formatCurrencyRatio(c))}</small></div>
+        <img class="tx-cur-ico" src="${esc(resolveCurrencyIcon(c))}" alt="${esc(c.short || c.symbol)}" decoding="async"/>
+        <div><b>${esc(c.name)}</b><small>${esc(formatCurrencyRatio(c))}${archTag}</small></div>
       </div>
       <input type="number" inputmode="numeric" class="tx-wal-inp" data-wal-key="${esc(c.key)}" value="${val}" min="0" max="5000000"/>
       <div class="tx-wal-steps">
@@ -139,8 +214,8 @@ export async function openWalletAdjustDialog(actor, { preselectKey = "" } = {}) 
             const root = html instanceof HTMLElement ? html : html?.[0];
             if (!root) return resolve();
             const patch = {};
-            const diffs = [];
-            for (const c of currencies) {
+            const diffHtml = [];
+            for (const c of allRowsCurrencies) {
               const inp = root.querySelector(`[data-wal-key="${CSS.escape(c.key)}"]`);
               if (!inp) continue;
               const nextVal = Math.max(0, Math.min(5000000, Math.floor(Number(inp.value) || 0)));
@@ -148,7 +223,7 @@ export async function openWalletAdjustDialog(actor, { preselectKey = "" } = {}) 
               if (nextVal !== prevVal) {
                 patch[`system.wallet.${c.key}`] = nextVal;
                 const d = nextVal - prevVal;
-                diffs.push(`${d > 0 ? "+" : "−"}${formatCurrencyAmount(c, Math.abs(d))}`);
+                diffHtml.push(`${d > 0 ? "+" : "−"}${formatCurrencyChatHtml(c, Math.abs(d))}`);
               }
             }
             if (Object.keys(patch).length) {
@@ -160,8 +235,8 @@ export async function openWalletAdjustDialog(actor, { preselectKey = "" } = {}) 
                 await ChatMessage.create(applyChatMode({
                   speaker: ChatMessage.getSpeaker({ actor }),
                   content: `<div class="wh-roll-result">
-                    <div class="roll-header">🪙 ${esc(actor.name)} — Движение средств</div>
-                    <div class="roll-threshold"><b>${esc(diffs.join(" · "))}</b></div>
+                    <div class="roll-header">${esc(actor.name)} — Движение средств</div>
+                    <div class="roll-threshold">${diffHtml.join(" · ")}</div>
                     <div class="roll-threshold" style="font-size:.88em;">${esc(note)}</div>
                   </div>`
                 }, chatMode()));
@@ -267,7 +342,7 @@ export async function openWalletTransferDialog(fromActor) {
                 speaker: ChatMessage.getSpeaker({ actor: fromActor }),
                 content: `<div class="wh-roll-result">
                   <div class="roll-header">⇄ Передача валюты</div>
-                  <div class="roll-threshold"><b>${esc(fromActor.name)}</b> → <b>${esc(toActor?.name || "Получатель")}</b>: <b>${esc(formatCurrencyAmount(cur, amount))}</b></div>
+                  <div class="roll-threshold"><b>${esc(fromActor.name)}</b> → <b>${esc(toActor?.name || "Получатель")}</b>: ${formatCurrencyChatHtml(cur, amount)}</div>
                   ${note ? `<div class="roll-threshold" style="font-size:.86em;">${esc(note)}</div>` : ""}
                 </div>`
               }, chatMode()));
@@ -353,8 +428,8 @@ export async function openPocketSpendDialog(actor, { market = null } = {}) {
             await ChatMessage.create(applyChatMode({
               speaker: ChatMessage.getSpeaker({ actor }),
               content: `<div class="wh-roll-result">
-                <div class="roll-header">🪙 Бытовая покупка — ${esc(actor.name)}</div>
-                <div class="roll-threshold">${esc(p.name)} · оплачено <b>${esc(formatCurrencyAmount(cur, cost))}</b></div>
+                <div class="roll-header">${formatCurrencyChatHtml(cur, 0, { iconOnly: true })} Бытовая покупка — ${esc(actor.name)}</div>
+                <div class="roll-threshold">${esc(p.name)} · оплачено ${formatCurrencyChatHtml(cur, cost)}</div>
               </div>`
             }, chatMode()));
             globalThis.ui?.notifications?.info?.(`Оплачено: ${p.name} (${formatCurrencyAmount(cur, cost)}).`);
@@ -374,8 +449,8 @@ export async function openPocketSpendDialog(actor, { market = null } = {}) {
             await ChatMessage.create(applyChatMode({
               speaker: ChatMessage.getSpeaker({ actor }),
               content: `<div class="wh-roll-result">
-                <div class="roll-header">🪙 Бытовая трата — ${esc(actor.name)}</div>
-                <div class="roll-threshold">${esc(nm)} · оплачено <b>${esc(formatCurrencyAmount(cur, amt))}</b></div>
+                <div class="roll-header">${formatCurrencyChatHtml(cur, 0, { iconOnly: true })} Бытовая трата — ${esc(actor.name)}</div>
+                <div class="roll-threshold">${esc(nm)} · оплачено ${formatCurrencyChatHtml(cur, amt)}</div>
               </div>`
             }, chatMode()));
             dlg.close();
@@ -494,7 +569,7 @@ export async function openMoneyChangerDialog({ actor = null, ship = null, market
               speaker: ChatMessage.getSpeaker({ actor: holder }),
               content: `<div class="wh-roll-result">
                 <div class="roll-header">⚖ Обмен валюты — ${esc(market?.short || "Меняла")}</div>
-                <div class="roll-threshold"><b>${esc(holder.name)}</b>: ${esc(formatCurrencyAmount(fromC, amt))} → <b>${esc(formatCurrencyAmount(toC, res.outUnits))}</b> (комиссия ${res.feePct}%)</div>
+                <div class="roll-threshold"><b>${esc(holder.name)}</b>: ${formatCurrencyChatHtml(fromC, amt)} → ${formatCurrencyChatHtml(toC, res.outUnits)} (комиссия ${res.feePct}%)</div>
               </div>`
             }, chatMode()));
             resolve();

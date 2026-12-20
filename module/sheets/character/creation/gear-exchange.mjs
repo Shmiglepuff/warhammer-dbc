@@ -10,6 +10,7 @@ import {
   isExchangeableActorItem
 } from "./gear-rules.mjs";
 import { gearNameRu } from "../../../constants/gear-localization.mjs";
+import { stampQualityOriginFlags } from "../../../constants/quality.mjs";
 import { esc } from "../../../helpers/html.mjs";
 import { packDocs } from "../../../helpers/pack-cache.mjs";
 
@@ -22,8 +23,12 @@ export function buildActorGearCtx(actor) {
   return {
     raceKey,
     subKey: String(sys.subrace || ""),
+    archKey: String(sys.archetypeKey || actor?.getFlag?.(NS, "archetypeKey") || ""),
     align: String(sys.alignment || ""),
     isAstartes: raceKey === "astartes",
+    legion: String(sys.geneSeed?.legion || ""),
+    cultLegion: String(sys.geneSeed?.cultureLegion || sys.geneSeed?.legion || ""),
+    chapter: String(sys.geneSeed?.chapter || ""),
     ynnariPast: String(sys.ynnariPast || ""),
     harlequinPast: String(sys.harlequinPast || ""),
     harlequinMasque: String(sys.harlequinMasque || ""),
@@ -76,11 +81,14 @@ export async function executeActorGearModExchange(actor, { itemId, mods = [], gm
 
   for (const entry of mods) {
     const [packId, docId] = String(entry?.ref || "").split("|");
+    if (!entry?.doc && (!GEAR_MOD_EXCHANGE_PACKS.includes(packId) || !docId)) {
+      return { ok: false, error: "Одна из выбранных модификаций не найдена в разрешённых компендиумах." };
+    }
     const doc = entry?.doc || (docsByPack.get(packId) || []).find(d => (d.id || d._id) === docId);
-    if (!doc) continue;
+    if (!doc) return { ok: false, error: "Не удалось загрузить одну из выбранных модификаций — обмен отменён." };
     const eff = effectiveGearRarity(doc, ctx);
     if (!bypass) {
-      const reqKind = doc.type === "weaponMod" ? "weaponMod" : "armorMod";
+      const reqKind = doc.type === "weaponMod" ? "weaponMod" : packId === "armour-systems" ? "system" : "armorMod";
       const ok = creationGearDocAllowed(doc, { kind: reqKind, rarity: GEAR_MOD_EXCHANGE_MAX_RARITY, allowEldarModsForDrukhari: true }, ctx);
       if (!ok || eff.rarity > GEAR_MOD_EXCHANGE_MAX_RARITY) {
         return { ok: false, error: `Модификация «${gearNameRu(doc.name)}» превышает лимит R${GEAR_MOD_EXCHANGE_MAX_RARITY} или недоступна фракции.` };
@@ -93,10 +101,13 @@ export async function executeActorGearModExchange(actor, { itemId, mods = [], gm
       ? doc.toObject()
       : (globalThis.foundry?.utils?.deepClone ? globalThis.foundry.utils.deepClone(doc) : structuredClone(doc));
     delete d._id; delete d.folder; delete d.sort;
+    stampQualityOriginFlags(doc, d);
     const host = entry?.targetId ? remainingHostMap.get(entry.targetId) : null;
+    const isPowerSys = packId === "armour-systems" || Boolean(d.system?.powerSystem);
     const hostOk = host && (
       (d.type === "weaponMod" && host.type === "weapon")
-      || (d.type === "armorMod" && ["armor", "implant", "cybernetic"].includes(host.type))
+      || (isPowerSys && host.type === "armor" && (host.system?.armorType === "power" || /power\s+armou?r|силов[а-яё]*\s+брон|mk\s*x/i.test(String(host.name || ""))))
+      || (!isPowerSys && d.type === "armorMod" && ["armor", "implant", "cybernetic"].includes(host.type))
     );
     d.system = {
       ...(d.system || {}),
@@ -129,7 +140,21 @@ export async function executeActorGearModExchange(actor, { itemId, mods = [], gm
     if (stow && stow[traded.id]) {
       await actor.update({ [`flags.${NS}.stowage.-=${traded.id}`]: null });
     }
-    await actor.deleteEmbeddedDocuments("Item", [traded.id]);
+    // Чистим сиротские моды, установленные на обмениваемый предмет (встроенные удаляем, съёмные отвязываем).
+    const orphanBuiltIns = [];
+    const detachMods = [];
+    for (const it of (actor.items || [])) {
+      if (it.id === traded.id) continue;
+      if ((it.type === "weaponMod" || it.type === "armorMod") && it.system?.installedOn === traded.id) {
+        const isBuiltIn = typeof it.getFlag === "function" ? Boolean(it.getFlag(NS, "builtIn")) : Boolean(it.flags?.[NS]?.builtIn);
+        if (isBuiltIn) orphanBuiltIns.push(it.id);
+        else detachMods.push({ _id: it.id, "system.installedOn": "" });
+      }
+    }
+    if (detachMods.length && typeof actor.updateEmbeddedDocuments === "function") {
+      await actor.updateEmbeddedDocuments("Item", detachMods);
+    }
+    await actor.deleteEmbeddedDocuments("Item", [traded.id, ...orphanBuiltIns]);
   }
 
   const created = await actor.createEmbeddedDocuments("Item", toCreate);

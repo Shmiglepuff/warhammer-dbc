@@ -16,7 +16,9 @@ export const LOYALIST_ORIGINS = [
     },
     "modsText": "+3 A, +3 F, −3 T",
     "feature": "Дитя Шпилей",
-    "text": "Common Lore (Underworld) и Navigation (Surface) для ульев +10. +10 к Stealth и Awareness в толпе; Трудным Ландшафтом для него не считаются руины, свалки и тоннели подулья.",
+    "skills": "Common Lore (Underworld), Navigation (Surface)",
+    "talents": "",
+    "text": "Общие знания (Преступный мир) и Навигация (Поверхность) для ульев +10. +10 к Скрытности и Бдительности в толпе; Трудным Ландшафтом для него не считаются руины, свалки и тоннели подулья.",
     "pickTwo": false
   },
   {
@@ -29,7 +31,9 @@ export const LOYALIST_ORIGINS = [
     },
     "modsText": "+3 S, +3 T, −3 F",
     "feature": "Выживальщик",
-    "text": "Survival+10, Resistance (Poisons). +10 к тестам против враждебной среды. −10 к социальным тестам в «цивилизованной» обстановке, пока не проведёт там хотя бы месяц.",
+    "skills": "Survival+10",
+    "talents": "Resistance (Poisons)",
+    "text": "Выживание+10, Сопротивление (Яды). +10 к тестам против враждебной среды. −10 к социальным тестам в «цивилизованной» обстановке, пока не проведёт там хотя бы месяц.",
     "pickTwo": false
   },
   {
@@ -42,7 +46,9 @@ export const LOYALIST_ORIGINS = [
     },
     "modsText": "+3 I, +3 T, −3 F",
     "feature": "Подданный Омниссии",
-    "text": "Common Lore (Tech)+10, Tech-Use. Linguistics (Binary Cant) понимает, но не говорит (без Имплантов Механикум). +10 к Реквизиции у Адептус Механикус.",
+    "skills": "Common Lore (Tech)+10, Tech-Use",
+    "talents": "",
+    "text": "Общие знания (Технология)+10, Техпользование. Лингвистику (Бинарный Кант) понимает, но не говорит (без Имплантов Механикум). +10 к Реквизиции у Адептус Механикус.",
     "pickTwo": false
   },
   {
@@ -55,7 +61,9 @@ export const LOYALIST_ORIGINS = [
     },
     "modsText": "+3 W, +3 F, −3 P",
     "feature": "Взращённый в Вере",
-    "text": "Common Lore (Imperial Creed)+10. +10 к тестам против Страха, вызванного демонами и колдовством. Первое Чудо Веры (глава VI) стоит ему на 100 xp дешевле.",
+    "skills": "Common Lore (Imperial Creed)+10",
+    "talents": "",
+    "text": "Общие знания (Имперский Культ)+10. +10 к тестам против Страха, вызванного демонами и колдовством. Первое Чудо Веры (глава VI) стоит ему на 100 xp дешевле.",
     "pickTwo": false
   },
   {
@@ -68,7 +76,9 @@ export const LOYALIST_ORIGINS = [
     },
     "modsText": "+3 WS, +3 S, −3 I",
     "feature": "Кровь и Сталь",
-    "text": "Melee Training (любое 1), Skilled Rider или Survival. Сложную технику (кроме оружия) первые полгода использует с −10.",
+    "skills": "",
+    "talents": "Melee Training (любое 1)",
+    "text": "Рукопашная Тренировка (любое 1), Опытный Всадник или Выживание. Сложную технику (кроме оружия) первые полгода использует с −10.",
     "pickTwo": false
   },
   {
@@ -81,7 +91,9 @@ export const LOYALIST_ORIGINS = [
     },
     "modsText": "+3 W, +3 I, −3 S",
     "feature": "Пустотная Выучка",
-    "text": "Navigation (Stellar) или Operate (Voidship). В невесомости и микрогравитации использует I вместо A и получает Преимущество. Если архетип даёт Трейт «Хозяин Палуб» (Пустотник), дополнительно +10 к Navigation (Stellar) или Operate (Voidship). −5 к социальным тестам с «планетниками» (он им непривычен).",
+    "skills": "Navigation (Stellar) или Operate (Voidship)",
+    "talents": "",
+    "text": "Навигация (Звёздная) или Управление (Космос). В невесомости и микрогравитации использует I вместо A и получает Преимущество. Если архетип даёт Трейт «Хозяин Палуб» (Пустотник), дополнительно +10 к Навигации (Звёздная) или Управлению (Космос). −5 к социальным тестам с «планетниками» (он им непривычен).",
     "pickTwo": false
   },
   {
@@ -94,7 +106,9 @@ export const LOYALIST_ORIGINS = [
     },
     "modsText": "+3 BS, +3 W, −3 F",
     "feature": "Врата Ада",
-    "text": "Common Lore (War)+10, Talent Hatred (Хаос). +10 к тестам Морали против сил Хаоса.",
+    "skills": "Common Lore (War)+10",
+    "talents": "Hatred (Хаос)",
+    "text": "Общие знания (Война)+10, талант Ненависть (Хаос). +10 к тестам Морали против сил Хаоса.",
     "pickTwo": false
   },
   {
@@ -107,7 +121,9 @@ export const LOYALIST_ORIGINS = [
     },
     "modsText": "+3 T, +3 S, −3 I",
     "feature": "Земля и Труд",
-    "text": "Trade (Farmer) или Survival+10, Talent Hardy или Tireless. Не нуждается в изысканной пище и легко переносит тяжёлый физический труд.",
+    "skills": "Trade (Farmer) или Survival+10",
+    "talents": "Hardy или Tireless",
+    "text": "Ремесло (Фермер) или Выживание+10, талант Крепкий или Неутомимый. Не нуждается в изысканной пище и легко переносит тяжёлый физический труд.",
     "pickTwo": false
   },
   {
@@ -120,7 +136,9 @@ export const LOYALIST_ORIGINS = [
     },
     "modsText": "+3 WS, +3 W, −3 F",
     "feature": "Сирота Империума",
-    "text": "Common Lore (Imperial Creed), Scholastic Lore (Tactica Imperialis), Weapon Training (Primary). Talent Hatred (по выбору: Ксеносы, Еретики или Мутанты).",
+    "skills": "Common Lore (Imperial Creed), Scholastic Lore (Tactica Imperialis)",
+    "talents": "Weapon Training (Primary), Hatred (Ксеносы / Еретики / Мутанты)",
+    "text": "Общие знания (Имперский Культ), Учёные знания (Тактика Империалис), Оружейная Тренировка (Основное). Талант Ненависть (по выбору: Ксеносы, Еретики или Мутанты).",
     "pickTwo": false
   },
   {
@@ -129,7 +147,9 @@ export const LOYALIST_ORIGINS = [
     "mods": {},
     "modsText": "+2 к двум Х-кам на выбор",
     "feature": "Обычный Подданный",
-    "text": "Common Lore (Imperium)+10 и Common Lore (любое 1). Не получает штрафов к социальным тестам ни в одной имперской среде.",
+    "skills": "Common Lore (Imperium)+10, Common Lore (любое 1)",
+    "talents": "",
+    "text": "Общие знания (Империум)+10 и Общие знания (любое 1). Не получает штрафов к социальным тестам ни в одной имперской среде.",
     "pickTwo": true
   }
 ];

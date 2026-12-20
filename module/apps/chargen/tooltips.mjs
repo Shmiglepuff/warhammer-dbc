@@ -57,7 +57,9 @@ export function describeTraitEntry(traitOrName) {
   const inlineBenefit = isObj ? String(traitOrName.benefit || traitOrName.description || "").trim() : "";
   const rating = isObj && traitOrName.rating != null && traitOrName.rating !== "" ? String(traitOrName.rating).trim() : "";
   const display = rawName
-    ? (rawName.includes(" / ") ? rawName.split(" / ").pop().trim() : ruTraitEntry(rawName))
+    ? (rawName.includes(" / ")
+      ? (rawName.split(" / ").map(p => p.trim()).find(p => /[а-яё]/i.test(p)) || rawName.split(" / ").pop().trim())
+      : ruTraitEntry(rawName))
     : "";
 
   const idx = getTraitIndex();

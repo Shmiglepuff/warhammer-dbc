@@ -8,11 +8,12 @@ import { packDocs } from "../../../helpers/pack-cache.mjs";
 export class PowersCreationMixin {
   /** Психосилы из отдельного стартового резерва: на листе cost=0, исходная цена — во флаге. */
   async _grantCreationPsychicPowers(ids, source = "", budget = 1000) {
-    const pack = game.packs.get("warhammer-dbc.psychic-powers");
+    const pack = game.packs?.get?.("warhammer-dbc.psychic-powers");
     if (!pack || !budget) return 0;
     const uniqueIds = [...new Set(ids || [])];
     if (!uniqueIds.length) return 0;
-    const docs = await Promise.all(uniqueIds.map(id => pack.getDocument(id)));
+    const docs = (await Promise.allSettled(uniqueIds.map(id => pack.getDocument(id))))
+      .map(r => r.status === "fulfilled" ? r.value : null);
     const existing = new Set(this.actor.items.filter(item => item.type === "psychicPower").map(item => item.name));
     const data = [];
     let spent = this.actor.items.reduce((sum, item) => sum + (Number(item.getFlag("warhammer-dbc", "creationPsyGrant.xp")) || 0), 0);
@@ -37,11 +38,12 @@ export class PowersCreationMixin {
 
   /** Техночудеса из отдельного стартового резерва XP: на листе cost=0, исходная цена — во флаге. */
   async _grantCreationTechPowers(ids, source = "", budget = 750) {
-    const pack = game.packs.get("warhammer-dbc.tech-powers");
+    const pack = game.packs?.get?.("warhammer-dbc.tech-powers");
     if (!pack || !budget) return 0;
     const uniqueIds = [...new Set(ids || [])];
     if (!uniqueIds.length) return 0;
-    const docs = await Promise.all(uniqueIds.map(id => pack.getDocument(id)));
+    const docs = (await Promise.allSettled(uniqueIds.map(id => pack.getDocument(id))))
+      .map(r => r.status === "fulfilled" ? r.value : null);
     const existing = new Set(this.actor.items.filter(item => item.type === "techPower").map(item => item.name));
     const data = [];
     let spent = this.actor.items.reduce((sum, item) => sum + (Number(item.getFlag("warhammer-dbc", "creationTechGrant.xp")) || 0), 0);
@@ -66,7 +68,7 @@ export class PowersCreationMixin {
 
   /** Фиксированные стартовые Силы навигатора: бесплатны, не создаются повторно. */
   async _grantCreationNavigatorPowers(names, source = "", testMods = {}) {
-    const pack = game.packs.get("warhammer-dbc.navigator-powers");
+    const pack = game.packs?.get?.("warhammer-dbc.navigator-powers");
     if (!pack || !names?.length) return 0;
     const docs = await packDocs(pack.collection);
     const existing = new Map(this.actor.items.filter(item => item.type === "navigatorPower").map(item => [item.name, item]));

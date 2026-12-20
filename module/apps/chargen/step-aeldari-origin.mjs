@@ -20,6 +20,7 @@ import {
 } from "./constants.mjs";
 import { medal } from "./visuals.mjs";
 import { fmtSigned, shortSnippet, renderChoicePickersHtml } from "./step-origin.mjs";
+import { firstMissingChoice } from "./choice-helpers.mjs";
 
 export class CharGenAeldariOriginMixin {
   _aeldariOriginStep() {
@@ -197,11 +198,12 @@ export class CharGenAeldariOriginMixin {
       </section>
       <div class="cg-boon ok">
         <h5><i class="fa-solid fa-leaf"></i>Памятка Экзодитов: Дух Мира и Скакуны</h5>
-        <p>Экзодиты отвергли Пути миров-кораблей и психокостяные технологии — их души после смерти уходят в <b>Дух Мира</b>. Черта «Экзодит» снимает требование Inf для миньонов-зверей, расширяет их лимит на <b>+P.b×2</b>, лишает их <b>Bestial</b> и <b>Stampede</b> в вашем присутствии и позволяет обучить до <b>P.b×3</b> зверей командам.</p>
+        <p>Экзодиты отвергли Пути миров-кораблей и психокостяные технологии — их души после смерти уходят в <b>Дух Мира</b>. Черта «Экзодит» снимает требование Влияния для миньонов-зверей, расширяет их лимит на <b>+P.b×2</b>, лишает их черт <b>«Зверь»</b> и <b>«Паническое бегство»</b> в вашем присутствии и позволяет обучить до <b>P.b×3</b> зверей командам.</p>
       </div>`;
     }
 
-    const choicePickersHtml = activeTab !== "paths" && bundle.choiceSpecs.length
+    const needOriginPick = Boolean(firstMissingChoice(bundle.choiceSpecs, S.aelOriginPicks, S.solarFlareBrother));
+    const choicePickersHtml = (activeTab !== "paths" || needOriginPick) && bundle.choiceSpecs.length
       ? renderChoicePickersHtml(bundle.choiceSpecs, S.aelOriginPicks, "ael-pick", {
           solarBrother: S.solarFlareBrother,
           title: "Выбор характеристик происхождения"
@@ -311,7 +313,7 @@ export class CharGenAeldariOriginMixin {
     const bonusSteps = pathBudget - 4;
     return `<div class="cg-chips cg-ael-subchips">${chips}</div>
       <div class="cg-grid paths">${cards}</div>
-      <p class="cg-hint"><i class="fa-solid fa-circle-info"></i> «Житель Мира-Корабля»: стартовый бюджет <b>${pathBudget} Шагов</b> (4 базовых${bonusSteps > 0 ? ` + ${bonusSteps} за ${S.xpStart || 0} XP` : ""}; таблица XP: 3k→5, 6k→6, 12k→7, 20k→8, 25k→9, 30k→10). Новичок = 1, Следующий = 2, Мастер = 3, Заблудившийся = 4. Стартовые дары Путей выдаются автоматически при создании.</p>`;
+      <p class="cg-hint"><i class="fa-solid fa-circle-info"></i> «Житель Мира-Корабля»: стартовый бюджет <b>${pathBudget} Шагов</b> (4 базовых${bonusSteps > 0 ? ` + ${bonusSteps} за ${S.xpStart || 0} XP` : ""}; таблица XP: 3 000→5, 6 000→6, 12 000→7, 20 000→8, 25 000→9, 30 000→10). Новичок = 1, Следующий = 2, Мастер = 3, Заблудившийся = 4. Стартовые дары Путей выдаются автоматически при создании.</p>`;
   }
 
   _pathsDetailPartHtml() {

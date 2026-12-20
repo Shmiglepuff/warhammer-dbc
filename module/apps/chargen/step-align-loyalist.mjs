@@ -10,7 +10,7 @@ import { LOYAL_VIRTUES } from "../../constants/imperial-faith.mjs";
 import { MINDSETS, LOYALIST_ORIGINS, originByKey, AFFILIATIONS, affilKindFor, affilEntry } from "../../loyalists/throne.mjs";
 import { isAeldariBranch } from "../../constants/aeldari-chargen.mjs";
 import { esc } from "../../helpers/html.mjs";
-import { CH, STEPS, RACE_LOOK, ALIGNS, archGroupOf, walksPaths, requiredPathKeys } from "./constants.mjs";
+import { CH, STEPS, RACE_LOOK, ALIGNS, ARCH_GROUP_ORDER, archGroupOf, archSubgroupLabel, walksPaths, requiredPathKeys } from "./constants.mjs";
 import { sysPath, archIcon, medal } from "./visuals.mjs";
 import { renderChoicePickersHtml } from "./step-origin.mjs";
 import { renderTalentChipsHtml, renderTraitChipHtml, describeTraitEntry } from "./tooltips.mjs";
@@ -31,7 +31,7 @@ export class CharGenAlignLoyalistMixin {
       }[S.raceKey] || ["fa-gem", "Вне войны Империума и Хаоса", "Эта раса не выбирает сторону в войне людей и Губительных Сил."];
       const hwHtml = this._homeworldBlock();
       return `<div class="cg-paths ${hwHtml ? "cg-paths-compact" : ""}" style="--mc:${RACE_LOOK[S.raceKey]?.c}">${medal(S.raceKey, "lg")}<h3>${esc(NOTE[1])}</h3><p>${esc(NOTE[2])}</p>
-        <p class="cg-hint">Эта раса не относится к Лоялистам, Ренегатам или Хаоситам — механики Империума и Хаоса к ней не применяются.</p></div>${hwHtml}`;
+        <p class="cg-hint">Эта раса не относится к Лоялистам, Ренегатам или Еретикам — механики Империума и Хаоса к ней не применяются.</p></div>${hwHtml}`;
     }
     const virtues = this._needsVirtue() ? `<section class="cg-virtues">
         <header><b>Добродетель Императора <em class="cg-opt">необязательно</em></b><small>Отражение одного из Богов: Знамения, Прегрешения и траты Очков Судьбы (Книга Трона, гл. I). Продвижения по умолчанию покупаются по Склонностям; цены по Добродетели — вариант по решению ГМа. Повторный клик снимает выбор.</small></header>
@@ -39,7 +39,11 @@ export class CharGenAlignLoyalistMixin {
           <span class="sig is-crest"><img src="${foundry.utils.getRoute(v.crest || v.sigil)}" alt="${esc(v.label)}" loading="lazy"/></span>
           <b>${v.label}</b><em>отражение: ${v.mirror}</em><p>${v.focus}</p><small>${v.fate}</small></a>`).join("")}</div>
       </section>` : "";
-    const allowedAligns = S.raceKey === "custodes" ? ALIGNS.filter(a => a.key === "loyalist") : ALIGNS;
+    const allowedAligns = S.raceKey === "custodes"
+      ? ALIGNS.filter(a => a.key === "loyalist")
+      : S.raceKey === "naga"
+        ? ALIGNS.filter(a => a.key !== "loyalist")
+        : ALIGNS;
     return `<div class="cg-aligns ${virtues ? "with-virtues" : ""}">${allowedAligns.map(a => `<a class="cg-align ${S.align === a.key ? "on" : ""}" data-align="${a.key}" style="--ac:${a.c}">
         <span class="sig is-crest"><img src="${sysPath(a.img)}" alt="${esc(a.name)}" loading="lazy"/></span>
         <b>${esc(a.name)}</b><em>${esc(a.motto)}</em><p>${esc(a.text)}</p>
@@ -58,11 +62,17 @@ export class CharGenAlignLoyalistMixin {
   _affilBlock() {
     const kind = this._affilKind(); if (!kind) return "";
     const A = AFFILIATIONS[kind], S = this.S, cur = affilEntry(kind, S.loyAffil);
+    const ruFriendly = (txt) => txt
+      ? txt.split(/,\s*/).map(tok => {
+          const sk = this.sheet._ruSkills(tok);
+          return sk !== tok ? sk : ruTalentString(tok);
+        }).join(", ")
+      : "";
     const cards = A.list.map(e => `<a class="cg-orig ${S.loyAffil === e.name ? "on" : ""}" data-loy-affil="${esc(e.name)}" data-tooltip="${esc(`${e.feature}. ${e.text}`)}">
-        <b>${esc(e.name)}</b><small>${esc(e.modsText || e.friendly || e.spec || "")}</small></a>`).join("");
+        <b>${esc(e.name)}</b><small>${esc(e.modsText || ruFriendly(e.friendly) || e.spec || "")}</small></a>`).join("");
     return `<section class="cg-sec cg-loy-origin"><h4><i class="fa-solid fa-flag"></i>${A.label} <small>Книга Трона, гл. VIII · необязательно</small></h4>
       <div class="cg-origs">${cards}</div>
-      ${cur ? `<div class="cg-orig-text"><b>${esc(cur.feature)}.</b> ${esc(cur.text)}${cur.friendly ? ` <em>Дружественны: ${esc(cur.friendly)}.</em>` : ""}${cur.gear ? ` <em>Снаряжение: ${esc(cur.gear)}.</em>` : ""}</div>` : ""}</section>`;
+      ${cur ? `<div class="cg-orig-text"><b>${esc(cur.feature)}.</b> ${esc(cur.text)}${cur.friendly ? ` <em>Дружественны: ${esc(ruFriendly(cur.friendly))}.</em>` : ""}${cur.gear ? ` <em>Снаряжение: ${esc(ruGearString(cur.gear))}.</em>` : ""}</div>` : ""}</section>`;
   }
 
   // ── Книга Трона, гл. II: Мировоззрение лоялиста и Происхождение ─────────
@@ -110,9 +120,17 @@ export class CharGenAlignLoyalistMixin {
     const S = this.S, list = this._archList();
     if (!list.length) return `<div class="cg-paths"><i class="fa-solid fa-route"></i><h3>Архетип не выбирается</h3>
       <p>Для этой расы в книгах нет стартовых архетипов — роль задаётся расовыми чертами.</p></div>`;
-    const groups = [...new Set(list.map(([, a]) => archGroupOf(a)))];
+    const groupOf = a => archGroupOf(a, S.align);
+    const groupOrderIdx = name => {
+      const i = ARCH_GROUP_ORDER.indexOf(name);
+      return i >= 0 ? i : 999;
+    };
+    const groups = [...new Set(list.map(([, a]) => groupOf(a)))].sort((x, y) => {
+      const d = groupOrderIdx(x) - groupOrderIdx(y);
+      return d !== 0 ? d : x.localeCompare(y, "ru");
+    });
     const g = groups.includes(S.archGroup) ? S.archGroup : "";
-    const shown = list.filter(([, a]) => !g || archGroupOf(a) === g);
+    const shown = list.filter(([, a]) => !g || groupOf(a) === g);
     const a = this.arch;
     const bundle = this._aeldariBundle();
     const archChoiceHtml = a && bundle?.archChoiceSpecs?.length
@@ -120,18 +138,22 @@ export class CharGenAlignLoyalistMixin {
       : "";
     const groupLabel = x => x.replace(/^Империум\s*—\s*/i, "");
     const chips = groups.length > 1 ? `<div class="cg-arch-tools">
-      <label class="cg-arch-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" data-arch-search placeholder="Найти архетип…" autocomplete="off"/></label>
+      <label class="cg-arch-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" data-arch-search value="${esc(S.archSearch || "")}" placeholder="Найти архетип…" autocomplete="off"/></label>
       <div class="cg-arch-chips"><a class="cg-chip ${!g ? "on" : ""}" data-agroup="">Все<em>${list.length}</em></a>${groups.map(x =>
-        `<a class="cg-chip ${x === g ? "on" : ""}" data-agroup="${esc(x)}">${esc(groupLabel(x))}<em>${list.filter(([, y]) => archGroupOf(y) === x).length}</em></a>`).join("")}</div>
+        `<a class="cg-chip ${x === g ? "on" : ""}" data-agroup="${esc(x)}">${esc(groupLabel(x))}<em>${list.filter(([, y]) => groupOf(y) === x).length}</em></a>`).join("")}</div>
     </div>` : "";
-    const card = ([k, x]) => `<a class="cg-card cg-arch ${k === S.archKey ? "on" : ""}" data-arch="${k}" data-search="${esc(`${x.name} ${groupLabel(archGroupOf(x))}`.toLowerCase())}" style="--mc:${RACE_LOOK[x.race]?.c || "#9dffc9"}">
+    const card = ([k, x]) => {
+      const subLbl = archSubgroupLabel(x, S.align);
+      const grpLbl = groupOf(x);
+      return `<a class="cg-card cg-arch ${k === S.archKey ? "on" : ""}" data-arch="${k}" data-search="${esc(`${x.name} ${subLbl} ${grpLbl}`.toLowerCase())}" style="--mc:${RACE_LOOK[x.race]?.c || "#9dffc9"}">
         <span class="ico">${archIcon(k, x)}</span>
-        <b>${esc(x.name)}</b>${groups.length > 1 ? `<small class="grp">${esc(groupLabel(archGroupOf(x)))}</small>` : ""}
-        <span class="tags">${x.wounds ? `<span class="cg-tag"><i class="fa-solid fa-heart"></i>${esc(x.wounds)}</span>` : ""}${x.startCor ? `<span class="cg-tag warn" data-tooltip="Стартовая Порча архетипа"><i class="fa-solid fa-biohazard"></i>+${esc(String(x.startCor))} Cor</span>` : ""}${Object.entries(x.charBonus || {}).map(([c, v]) => `<span class="cg-tag up">${CHARACTERISTICS[c]?.abbr || c} ${v > 0 ? "+" : ""}${v}</span>`).join("")}</span>
+        <b>${esc(x.name)}</b>${groups.length > 1 ? `<small class="grp">${esc(subLbl)}</small>` : ""}
+        <span class="tags">${x.wounds ? `<span class="cg-tag"><i class="fa-solid fa-heart"></i>${esc(x.wounds)}</span>` : ""}${x.startCor ? `<span class="cg-tag warn" data-tooltip="Стартовая Порча архетипа"><i class="fa-solid fa-biohazard"></i>+${esc(String(x.startCor))} Порча</span>` : ""}${Object.entries(x.charBonus || {}).map(([c, v]) => `<span class="cg-tag up">${CHARACTERISTICS[c]?.abbr || c} ${v > 0 ? "+" : ""}${v}</span>`).join("")}</span>
       </a>`;
-    const grouped = !g && groups.length > 1 && shown.length / groups.length >= 3;
+    };
+    const grouped = !g && groups.length > 1;
     const cards = grouped
-      ? groups.map(x => `<div class="cg-arch-group" data-arch-group><h4>${esc(groupLabel(x))}</h4><div class="cg-grid archs">${shown.filter(([, y]) => archGroupOf(y) === x).map(card).join("")}</div></div>`).join("")
+      ? groups.map(x => `<div class="cg-arch-group" data-arch-group><h4>${esc(groupLabel(x))}</h4><div class="cg-grid archs">${shown.filter(([, y]) => groupOf(y) === x).map(card).join("")}</div></div>`).join("")
       : `<div class="cg-grid archs">${shown.map(card).join("")}</div>`;
     const legion = S.raceKey === "astartes" ? this._legionBlock() : "";
     return `<div class="cg-split">
@@ -182,7 +204,7 @@ export class CharGenAlignLoyalistMixin {
     if (need.some(k => have.includes(k))) return `<span class="cg-need ok"><i class="fa-solid fa-circle-check"></i>выбран</span>`;
     const warn = `<span class="cg-need warn"><i class="fa-solid fa-triangle-exclamation"></i>не выбран:</span>`;
     const alignIdx = Math.max(0, STEPS.findIndex(s => s.key === "align"));
-    if (need.length > 4) return `${warn}<a class="cg-pill add" data-go="${alignIdx}"><i class="fa-solid fa-route"></i>выбрать на этапе «Пути»</a>`;
+    if (need.length > 4) return `${warn}<a class="cg-pill add" data-go="${alignIdx}" data-ael-tab="paths"><i class="fa-solid fa-route"></i>выбрать на этапе «Пути»</a>`;
     return warn + need.map(k => `<a class="cg-pill add" data-path="${k}"><i class="fa-solid fa-plus"></i>${esc(AZURIANE_PATHS[k].label)}</a>`).join("");
   }
 

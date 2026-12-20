@@ -4,6 +4,8 @@
 // на старте мира — используется только в мастере создания и окнах пикеров.
 
 import { TALENT_LIBRARY } from "../../constants/talents-library.mjs";
+import { LOYALIST_TALENTS_LIBRARY } from "../../constants/loyalists.mjs";
+import { ELITE_TALENTS_LIBRARY } from "../../constants/elite-archetypes.mjs";
 import { TALENT_ALIAS, _norm, ruTalentEntry } from "./shared.mjs";
 
 let _talentLookupCache = null;
@@ -11,7 +13,7 @@ let _talentLookupCache = null;
 function _getTalentLookup() {
   if (_talentLookupCache) return _talentLookupCache;
   const byKey = new Map();
-  for (const entry of TALENT_LIBRARY) {
+  for (const entry of [...TALENT_LIBRARY, ...LOYALIST_TALENTS_LIBRARY, ...ELITE_TALENTS_LIBRARY]) {
     const parts = String(entry?.name || "").split("/").map(x => x.trim()).filter(Boolean);
     for (const part of parts) {
       const k = _norm(part);

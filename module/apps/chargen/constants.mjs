@@ -23,12 +23,12 @@ export function truebornUpgradeSlots(subKey) {
 export const WRACK_UPGRADE_GP_COST = 3;
 /** Варианты улучшения одной черты Тела Развалины за 3 ОС (Книга Аэльдари: Ответвления). */
 export const WRACK_TRAIT_UPGRADES = [
-  { id: "machine4",       label: "Machine (2) → Machine (4)",               name: "Machine",             aliases: ["Machine", "Машина"],                         value: "4", desc: "Повышает черту Machine (2) до Machine (4) (+4 AP во всех зонах)." },
-  { id: "multipleArms4",  label: "Multiple Arms (2) → Multiple Arms (4)",   name: "Multiple Arms",       aliases: ["Multiple Arms", "Множественные руки"],       value: "4", desc: "Наделяет чертой Multiple Arms (4) — четыре полноценные руки." },
-  { id: "naturalArmour4", label: "Natural Armour (0) → Natural Armour (4)", name: "Natural Armour",      aliases: ["Natural Armour", "Естественная броня"],      value: "4", desc: "Повышает Natural Armour до (4); складывается с Machine." },
-  { id: "toxic4",         label: "Toxic (2) → Toxic (4)",                   name: "Toxic",               aliases: ["Toxic", "Токсичность", "Токсичный"],         value: "4", desc: "Повышает черту Toxic (2) до Toxic (4)." },
-  { id: "unnaturalS4",    label: "Unnatural S (2) → Unnatural S (4)",       name: "Unnatural Strength",  aliases: ["Unnatural S", "Unnatural Strength", "Сверхъест. Сила"], value: "4", desc: "Повышает Unnatural S (2) до Unnatural S (4)." },
-  { id: "unnaturalT4",    label: "Unnatural T (2) → Unnatural T (4)",       name: "Unnatural Toughness", aliases: ["Unnatural T", "Unnatural Toughness", "Сверхъест. Стойкость"], value: "4", desc: "Повышает Unnatural T (2) до Unnatural T (4)." }
+  { id: "machine4",       label: "Машина (2) → Машина (4)",                             name: "Machine",             ruName: "Машина",                     aliases: ["Machine", "Машина"],                         value: "4", desc: "Повышает черту «Машина (2)» до «Машина (4)» (+4 Брони во всех зонах)." },
+  { id: "multipleArms4",  label: "Множественные руки (2) → Множественные руки (4)",     name: "Multiple Arms",       ruName: "Множественные руки",         aliases: ["Multiple Arms", "Множественные руки"],       value: "4", desc: "Наделяет чертой «Множественные руки (4)» — четыре полноценные руки." },
+  { id: "naturalArmour4", label: "Естественная броня (0) → Естественная броня (4)",     name: "Natural Armour",      ruName: "Естественная броня",         aliases: ["Natural Armour", "Естественная броня"],      value: "4", desc: "Повышает «Естественную броню» до (4); складывается с «Машиной»." },
+  { id: "toxic4",         label: "Токсичный (2) → Токсичный (4)",                       name: "Toxic",               ruName: "Токсичный",                  aliases: ["Toxic", "Токсичность", "Токсичный"],         value: "4", desc: "Повышает черту «Токсичный (2)» до «Токсичный (4)»." },
+  { id: "unnaturalS4",    label: "Сверхъест. Сила (2) → Сверхъест. Сила (4)",           name: "Unnatural Strength",  ruName: "Сверхъестественная Сила",    aliases: ["Unnatural S", "Unnatural Strength", "Сверхъест. Сила", "Сверхъестественная Сила"], value: "4", desc: "Повышает «Сверхъестественную Силу (2)» до (4)." },
+  { id: "unnaturalT4",    label: "Сверхъест. Стойкость (2) → Сверхъест. Стойкость (4)", name: "Unnatural Toughness", ruName: "Сверхъестественная Стойкость", aliases: ["Unnatural T", "Unnatural Toughness", "Сверхъест. Стойкость", "Сверхъестественная Стойкость"], value: "4", desc: "Повышает «Сверхъестественную Стойкость (2)» до (4)." }
 ];
 
 export const SEER_PATH_KEYS = new Set(["warlock", "farseer", "spiritseer", "bonesinger", "civilPsyker", "wayseer"]);
@@ -153,28 +153,31 @@ export const HALF_ELDAR_UNNATURAL_META = {
   ag:  { en: "Unnatural Agility",      ru: "Сверхъест. Ловкость" },
   int: { en: "Unnatural Intelligence", ru: "Сверхъест. Интеллект" },
   per: { en: "Unnatural Perception",   ru: "Сверхъест. Восприятие" },
-  wp:  { en: "Unnatural Willpower",    ru: "Сверхъест. Сила Воли" },
-  fel: { en: "Unnatural Fellowship",   ru: "Сверхъест. Общительность" }
+  wp:  { en: "Unnatural Willpower",    ru: "Сверхъест. Воля" },
+  fel: { en: "Unnatural Fellowship",   ru: "Сверхъест. Товарищество" }
 };
 
 // ── Очки Снаряжения (корбук, стр. 23): бюджет = Inf.b, цены по Редкости ──
 export const GP_KINDS = [
   ["weapons", "Оружие", "fa-gun"], ["armor", "Броня", "fa-shield-halved"], ["shields", "Силовые щиты", "fa-atom"],
   ["implants", "Импланты", "fa-microchip"], ["gear", "Снаряжение", "fa-toolbox"],
-  ["tools", "Инструменты", "fa-screwdriver-wrench"], ["ammunition", "Боеприпасы", "fa-box"],
-  ["weapon-mods", "Мод. оружия", "fa-crosshairs"], ["armor-mods", "Мод. брони", "fa-shield"]
+  ["tools", "Инструменты", "fa-screwdriver-wrench"], ["chemistry", "Химия и яды", "fa-flask"],
+  ["ammunition", "Боеприпасы", "fa-box"],
+  ["weapon-mods", "Мод. оружия", "fa-crosshairs"], ["armor-mods", "Мод. брони", "fa-shield"],
+  ["armour-systems", "Системы брони", "fa-gears"]
 ];
 
-export const GP_QUALITY = { common: "Обычное", good: "Хорошее", best: "Лучшее" };
+export const GP_QUALITY = { common: "Обычное", good: "Хорошее", best: "Высшее" };
 
 /** Стоимость корзины в Очках Снаряжения (таблица корбука, стр. 23). */
 export function gearPointCost(cart) {
   const n = (f) => cart.filter(f).length, lo = c => c.rarity <= 1, hi = c => c.rarity >= 2;
+  const hasQual = c => c.kind !== "ammunition" && !String(c.ref || "").startsWith("ammunition|");
   const items = Math.ceil(n(c => c.rarity <= -1) / 50) + Math.ceil(n(c => c.rarity === 0) / 10) + Math.ceil(n(c => c.rarity === 1) / 3)
     + n(c => c.rarity === 2) + 2 * n(c => c.rarity === 3) + 5 * n(c => c.rarity >= 4);
-  // Качество: +1 трём предметам R≤1 — 1 очко; +2 одному R≤1 — 1 очко; +1 предмету R2–4 — 1 очко.
-  const quality = Math.ceil(n(c => lo(c) && c.quality === "good") / 3) + n(c => lo(c) && c.quality === "best")
-    + n(c => hi(c) && c.quality === "good") + 2 * n(c => hi(c) && c.quality === "best");
+  // Качество: +1 трём предметам R≤1 — 1 очко; +2 одному R≤1 — 1 очко; +1 предмету R2–4 — 1 очко. Боеприпасы не имеют качества.
+  const quality = Math.ceil(n(c => hasQual(c) && lo(c) && c.quality === "good") / 3) + n(c => hasQual(c) && lo(c) && c.quality === "best")
+    + n(c => hasQual(c) && hi(c) && c.quality === "good") + 2 * n(c => hasQual(c) && hi(c) && c.quality === "best");
   return items + quality;
 }
 
@@ -236,10 +239,27 @@ export const STEPS = [
   { key: "dossier",     title: "Досье",          sub: "Проверка и запись в реестр" }
 ];
 
-// Иллюстрации этапов (локальный арт книг, сжатый в assets/chargen-art).
+// Панорамные атмосферные баннеры шапки для каждой из 19 рас (assets/chargen-art/banners/).
 export const RACE_ART = {
-  human: "race-human", ratling: "race-human", astartes: "race-astartes", custodes: "race-custodes", ogryn: "race-ogryn",
-  azuriane: "race-aeldari", drukhari: "race-aeldari", ynnari: "race-aeldari", halfEldar: "race-aeldari", harlequin: "race-aeldari", exodite: "race-aeldari"
+  human:     "banners/banner-human",
+  astartes:  "banners/banner-astartes",
+  custodes:  "banners/banner-custodes",
+  ogryn:     "banners/banner-ogryn",
+  ratling:   "banners/banner-ratling",
+  beastman:  "banners/banner-beastman",
+  replicant: "banners/banner-replicant",
+  yigori:    "banners/banner-yigori",
+  harpy:     "banners/banner-harpy",
+  naga:      "banners/banner-naga",
+  splice:    "banners/banner-splice",
+  azuriane:  "banners/banner-azuriane",
+  drukhari:  "banners/banner-drukhari",
+  ynnari:    "banners/banner-ynnari",
+  halfEldar: "banners/banner-halfEldar",
+  harlequin: "banners/banner-harlequin",
+  exodite:   "banners/banner-exodite",
+  squat:     "banners/banner-squat",
+  sslyth:    "banners/banner-sslyth"
 };
 
 export const ARCH_ART = [
@@ -292,7 +312,7 @@ export const ALIGNS = [
   { key: "renegade", name: "Ренегат", img: "rogue-trader/icons/rt-pirate-void.webp", c: "#d0623a",
     motto: "«Ни Трону, ни Тьме»",
     text: "Отрёкся от Империума, но не склонился перед Губительными Силами. Сам себе закон — пока хватает воли." },
-  { key: "heretic", name: "Хаосит", img: "elite-icons/elite-chaos-undivided.webp", c: "#c2303a",
+  { key: "heretic", name: "Еретик", img: "elite-icons/elite-chaos-undivided.webp", c: "#c2303a",
     motto: "«Смерть Ложному Императору»",
     text: "Присягнул Восьмиконечной Звезде. Тёмные Боги дарят силу и требуют платы — рано или поздно." }
 ];
@@ -303,7 +323,7 @@ export const GEAR_QUALITY_LABEL = {
 };
 
 export const isAeldari = rk => AELDARI_RACES.includes(rk);
-/** Расы вне тройки Лоялист/Ренегат/Хаосит (Аэльдари кроме Полуэльдаров + Сслиты). */
+/** Расы вне тройки Лоялист/Ренегат/Еретик (Аэльдари кроме Полуэльдаров + Сслиты). */
 export const isNoAlignRace = rk => (isAeldari(rk) && rk !== "halfEldar") || rk === "sslyth";
 
 const ELDAR_ARCH_RACES = ["azuriane", "drukhari", "harlequin", "exodite"];
@@ -376,7 +396,47 @@ export function archetypesFor(rk, subKey = "") {
 }
 
 const RACE_GROUP_LABEL = { azuriane: "Азуриане", drukhari: "Друкхари", harlequin: "Арлекины", exodite: "Экзодиты", astartes: "Легионеры" };
-export const archGroupOf = a => a.group || RACE_GROUP_LABEL[a.race] || (a.race === "mechanicus" ? "Механикус" : a.isPsyker ? "Псайкеры" : "Люди");
+const LOYAL_HUMAN_GROUP_RULES = [
+  [/милитарум|темпестус|префектус|флот/i, "Военные силы и Флот"],
+  [/ордос|арбитрес|инквизиц/i,             "Ордосы и Закон"],
+  [/сороритас|госпитальер|экклезиарх/i,    "Экклезиархия и Вера"],
+  [/механикус/i,                           "Механикус"],
+  [/телепатика|псайкер/i,                  "Псайкеры"],
+  [/администратум|знать/i,                 "Администратум и Знать"]
+];
+const LOYAL_ASTARTES_GROUP_RULES = [
+  [/серые рыцари/i,                                             "Серые Рыцари"],
+  [/геносемен|кузня|либрариум|хранитель душ/i,                  "Специалисты Ордена"],
+  [/боевая линия|ангелы смерти|огневая поддержка|десятая рота|клинок ордена/i, "Боевые Роты"]
+];
+export const ARCH_GROUP_ORDER = [
+  "Военные силы и Флот", "Ордосы и Закон", "Экклезиархия и Вера",
+  "Боевые Роты", "Специалисты Ордена", "Серые Рыцари",
+  "Люди", "Легионеры", "Механикус", "Псайкеры", "Администратум и Знать",
+  "Повелители Ночи — Архетипы Легиона", "Повелители Ночи — Слуги Легиона",
+  "Жители Мира-Корабля", "Отступники", "Друкхари", "Арлекины", "Экзодиты"
+];
+export const archGroupOf = (a, align = "") => {
+  const raw = String(a?.group || "").trim();
+  if (raw && /^Империум\s*—/i.test(raw)) {
+    const body = raw.replace(/^Империум\s*—\s*/i, "");
+    const rules = a?.race === "astartes" ? LOYAL_ASTARTES_GROUP_RULES : LOYAL_HUMAN_GROUP_RULES;
+    const hit = rules.find(([re]) => re.test(body));
+    if (hit) return hit[1];
+    return body;
+  }
+  if (align === "loyalist" && a?.race === "human" && !raw && /ассасин/i.test(String(a?.name || ""))) {
+    return "Ордосы и Закон";
+  }
+  return raw || RACE_GROUP_LABEL[a?.race] || (a?.race === "mechanicus" ? "Механикус" : a?.isPsyker ? "Псайкеры" : "Люди");
+};
+/** Подпись конкретной организации/ветви на карточке архетипа (без префикса «Империум — »). */
+export const archSubgroupLabel = (a, align = "") => {
+  const raw = String(a?.group || "").trim();
+  if (raw) return raw.replace(/^Империум\s*—\s*/i, "");
+  if (align === "loyalist" && /ассасин/i.test(String(a?.name || ""))) return "Культ Смерти";
+  return archGroupOf(a, align);
+};
 
 /** Идёт ли персонаж Путями (Азуриане и Иннари из мира-корабля). */
 export const walksPaths = S => S.raceKey === "azuriane" || (S.raceKey === "ynnari" && S.ynnariPast === "azuriane");
@@ -490,5 +550,5 @@ export const RACE_FACTS = r => [
   r?.bonusPoints != null ? ["Бонус. очки", r.bonusPoints] : null,
   r?.charShift != null ? ["Смещение", r.charShift] : null,
   r?.startCor ? ["Порча", r.startCor] : null,
-  r?.fateRoll ? ["Судьба", (v => `${Math.min(...v)}–${Math.max(...v)}`)([...String(r.fateRoll).matchAll(/→\s*(\d+)/g)].map(m => +m[1])), r.fateRoll] : null
+  r?.fateRoll ? ["Судьба", (v => v.length ? `${Math.min(...v)}–${Math.max(...v)}` : r.fateRoll)([...String(r.fateRoll).matchAll(/(?:→|->)\s*(\d+)/g)].map(m => +m[1])), r.fateRoll] : null
 ].filter(Boolean);

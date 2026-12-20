@@ -1,7 +1,21 @@
 // module/apps/chargen/events-change-input.mjs
 // Обработчики change и input (фильтры поиска, чекбоксы, выборы навыков/талантов/психосил/снаряжения).
 
+import { esc } from "../../helpers/html.mjs";
 import { GROUP_SKILL_EN_SET, setPickSlot, ensureHomeworldState, updateTrainingWild } from "./pick-helpers.mjs";
+
+function _syncHeadBlocker(app) {
+  const block = app._blocker(app.S.step);
+  const next = app.element?.querySelector('[data-act="next"]');
+  if (next) next.disabled = !!block;
+  const badge = app.element?.querySelector(".cg-head .cg-block, .cg-head .cg-ok");
+  if (badge) {
+    badge.className = block ? "cg-block" : "cg-ok";
+    badge.innerHTML = block
+      ? `<i class="fa-solid fa-triangle-exclamation"></i>${esc(block)}`
+      : `<i class="fa-solid fa-circle-check"></i>Этап заполнен`;
+  }
+}
 
 export async function handleCharGenChange(app, ev) {
   const t = ev.target, S = app.S;
@@ -123,16 +137,22 @@ export async function handleCharGenChange(app, ev) {
     setPickSlot(S.subCharPicks, specId, Number(slotStr) || 0, t.value);
     app.render();
   }
-  else if (t.matches("[data-cult]")) { S.cultLegion = t.value; S.cultChapter = ""; app._nlRevalidate(); app._dropUnavailableArch(); app._invalidateTraining(); app.render(); }
-  else if (t.matches("[data-cultch]")) { S.cultChapter = t.value; app._invalidateTraining(); app.render(); }
+  else if (t.matches("[data-cult]")) { S.cultLegion = t.value; S.cultChapter = ""; app._nlRevalidate(); app._dropUnavailableArch(); app._invalidateGear(); app._invalidateTraining(); app.render(); }
+  else if (t.matches("[data-cultch]")) { S.cultChapter = t.value; app._invalidateGear(); app._invalidateTraining(); app.render(); }
   else if (t.matches("[data-agroup-select]")) { S.archGroup = t.value; app.render(); }
-  else if (t.matches("[data-skill-choice]")) { S.skillChoices[Number(t.dataset.skillChoice)] = t.value; app._refreshTraining(); app._saveDraft(); }
+  else if (t.matches("[data-skill-choice]")) {
+    const hadFaith = app._faithEligible?.();
+    S.skillChoices[Number(t.dataset.skillChoice)] = t.value;
+    if (hadFaith !== app._faithEligible?.()) app.render();
+    else { app._refreshTraining(); app._saveDraft(); }
+  }
   else if (t.matches("[data-talent-choice]")) {
+    const hadFaith = app._faithEligible?.();
     const idx = Number(t.dataset.talentChoice);
     S.talentChoices[idx] = t.value;
     if (S.talentOrSpecs?.[idx]) delete S.talentOrSpecs[idx];
     const ch = app._trainingPlan?.talentPlan?.choices?.[idx];
-    if (ch?.wildOptions) app.render();
+    if (ch?.wildOptions || hadFaith !== app._faithEligible?.()) app.render();
     else { app._refreshTraining(); app._saveDraft(); }
   }
   else if (t.matches("[data-talent-or-spec]")) {
@@ -141,113 +161,121 @@ export async function handleCharGenChange(app, ev) {
     (S.talentOrSpecs[idx] ||= [])[slot] = t.value;
     app._refreshTraining(); app._saveDraft();
   }
-  else if (updateTrainingWild(app, t)) { app._refreshTraining(); app._saveDraft(); }
-  else if (t.matches("[data-psy-power]")) {
-    const id = t.dataset.psyPower, at = S.psyPicks.indexOf(id);
-    const option = app._psyOptions.find(item => item.id === id);
-    if (t.checked && at < 0 && option && app._psySpent() + option.cost <= app._psyGrant()) S.psyPicks.push(id);
-    if (!t.checked && at >= 0) S.psyPicks.splice(at, 1);
-    app._refreshTraining();
-    app._saveDraft();
-  }
-  else if (t.matches("[data-tech-power]")) {
-    S.techPicks ||= [];
-    const id = t.dataset.techPower, at = S.techPicks.indexOf(id);
-    const option = (app._techOptions || []).find(item => item.id === id);
-    if (t.checked && at < 0 && option && app._techSpent() + option.cost <= app._techGrant()) S.techPicks.push(id);
-    if (!t.checked && at >= 0) S.techPicks.splice(at, 1);
-    app._refreshTraining();
-    app._saveDraft();
-  }
-  else if (t.matches("[data-loy-pick]")) { (S.loyPick ||= [])[Number(t.dataset.loyPick)] = t.value; app.render(); }
-  else if (t.matches('[data-act="hw-auto"]')) {
-    const hw = ensureHomeworldState(S);
-    hw.autoApply = !!t.checked;
-    app.render();
-  }
-  else if (t.matches("[data-hw-cor-val]")) {
-    const hw = ensureHomeworldState(S);
-    const v = Math.floor(Number(t.value) || 0);
-    hw.corRollVal = v > 0 ? Math.min(20, v) : 0;
-    app.render();
-  }
-  else if (t.matches("[data-arch-cor-val]")) {
-    const v = Math.floor(Number(t.value) || 0);
-    S.archCorRollVal = v > 0 ? Math.min(50, v) : 0;
-    S.archCorRollDice = [];
-    app.render();
-  }
-  else if (t.matches("[data-hw-custom-spec]")) {
-    const hw = ensureHomeworldState(S);
-    hw.customSpec = String(t.value || "").trim();
-    app.render();
-  }
-  else if (t.matches("[data-aspir-slot]")) {
-    const idx = Number(t.dataset.aspirSlot);
-    app._syncAspirationTables?.();
-    if (S.aspirations?.[idx]) S.aspirations[idx] = { id: t.value, choice: "", up: "", down: ["", ""] };
-    app.render();
-  }
-  else if (t.matches("[data-aspir-auto]")) { S.aspirAutoApply = !!t.checked; app.render(); }
-  else if (t.matches("[data-aspir-perf-up]")) {
-    const idx = Number(t.dataset.aspirPerfUp);
-    app._syncAspirationTables?.();
-    if (S.aspirations?.[idx]) S.aspirations[idx].up = t.value;
-    app.render();
-  }
-  else if (t.matches("[data-aspir-perf-down]")) {
-    const [idxStr, subStr] = t.dataset.aspirPerfDown.split(":");
-    const idx = Number(idxStr), sub = Number(subStr);
-    app._syncAspirationTables?.();
-    if (S.aspirations?.[idx]) {
-      S.aspirations[idx].down = [String(S.aspirations[idx].down?.[0] || ""), String(S.aspirations[idx].down?.[1] || "")];
-      S.aspirations[idx].down[sub] = t.value;
+  else {
+    const hadFaith = app._faithEligible?.();
+    if (updateTrainingWild(app, t)) {
+      if (hadFaith !== app._faithEligible?.()) app.render();
+      else { app._refreshTraining(); app._saveDraft(); }
     }
-    app.render();
-  }
-  else if (t.matches("[data-div-select]")) {
-    S.divination = {
-      id: t.value, roll: 0, up: "", down: "", talent: "", customSpec: "",
-      autoApply: S.divination?.autoApply !== false
-    };
-    app.render();
-  }
-  else if (t.matches("[data-div-custom-spec]")) {
-    S.divination ||= { id: "", roll: 0, up: "", down: "", talent: "", customSpec: "", autoApply: true };
-    S.divination.customSpec = String(t.value || "").trim();
-    app.render();
-  }
-  else if (t.matches("[data-div-auto]")) {
-    S.divination ||= { id: "", roll: 0, up: "", down: "", talent: "", autoApply: true };
-    S.divination.autoApply = !!t.checked;
-    app.render();
-  }
-  else if (t.matches("[data-gp-q]")) { const c = S.gp[Number(t.dataset.gpQ)]; if (c) c.quality = t.value; app.render(); }
-  else if (t.matches("[data-sgp-q]")) {
-    const list = S.scopedGp?.[S.scopedGpPool];
-    const c = Array.isArray(list) ? list[Number(t.dataset.sgpQ)] : null;
-    if (c) c.quality = t.value;
-    app.render();
-  }
-  else if (t.matches("[data-upg-target]")) {
-    S.gearUpgradeTarget = t.value;
-    app._saveDraft();
-  }
-  else if (t.matches("[data-gear-choice]")) {
-    S.gearPicks[Number(t.dataset.gearChoice)] = t.value;
-    await app._prepareGear();
-    app.render();
-  } else if (t.matches("[data-gear-ref]")) {
-    S.gearDetail = t.dataset.gearRef;
-    const index = Number(t.dataset.req), req = app._gearPlan?.requests.find(r => r.index === index);
-    if (!req) return;
-    const exN = Math.max(0, Math.floor(Number(S.gearExchanges?.[index]) || 0));
-    const effQty = Math.max(0, req.qty - exN);
-    const refs = S.gearRefs[index] ||= [];
-    const at = refs.indexOf(t.dataset.gearRef);
-    if (t.checked && at < 0 && refs.length < effQty) refs.push(t.dataset.gearRef);
-    if (!t.checked && at >= 0) refs.splice(at, 1);
-    app.render();
+    else if (t.matches("[data-psy-power]")) {
+      const id = t.dataset.psyPower, at = S.psyPicks.indexOf(id);
+      const option = app._psyOptions.find(item => item.id === id);
+      if (t.checked && at < 0 && option && app._psySpent() + option.cost <= app._psyGrant()) S.psyPicks.push(id);
+      if (!t.checked && at >= 0) S.psyPicks.splice(at, 1);
+      app._refreshTraining();
+      app._saveDraft();
+    }
+    else if (t.matches("[data-tech-power]")) {
+      S.techPicks ||= [];
+      const id = t.dataset.techPower, at = S.techPicks.indexOf(id);
+      const option = (app._techOptions || []).find(item => item.id === id);
+      if (t.checked && at < 0 && option && app._techSpent() + option.cost <= app._techGrant()) S.techPicks.push(id);
+      if (!t.checked && at >= 0) S.techPicks.splice(at, 1);
+      app._refreshTraining();
+      app._saveDraft();
+    }
+    else if (t.matches("[data-loy-pick]")) { (S.loyPick ||= [])[Number(t.dataset.loyPick)] = t.value; app.render(); }
+    else if (t.matches('[data-act="hw-auto"]')) {
+      const hw = ensureHomeworldState(S);
+      hw.autoApply = !!t.checked;
+      app._invalidateTraining();
+      app.render();
+    }
+    else if (t.matches("[data-hw-cor-val]")) {
+      const hw = ensureHomeworldState(S);
+      const v = Math.floor(Number(t.value) || 0);
+      hw.corRollVal = v > 0 ? Math.min(20, v) : 0;
+      app.render();
+    }
+    else if (t.matches("[data-arch-cor-val]")) {
+      const v = Math.floor(Number(t.value) || 0);
+      S.archCorRollVal = v > 0 ? Math.min(50, v) : 0;
+      S.archCorRollDice = [];
+      app.render();
+    }
+    else if (t.matches("[data-hw-custom-spec]")) {
+      const hw = ensureHomeworldState(S);
+      hw.customSpec = String(t.value || "").trim();
+      app.render();
+    }
+    else if (t.matches("[data-aspir-slot]")) {
+      const idx = Number(t.dataset.aspirSlot);
+      app._syncAspirationTables?.();
+      if (S.aspirations?.[idx]) S.aspirations[idx] = { id: t.value, choice: "", up: "", down: ["", ""] };
+      app.render();
+    }
+    else if (t.matches("[data-aspir-auto]")) { S.aspirAutoApply = !!t.checked; app.render(); }
+    else if (t.matches("[data-aspir-perf-up]")) {
+      const idx = Number(t.dataset.aspirPerfUp);
+      app._syncAspirationTables?.();
+      if (S.aspirations?.[idx]) S.aspirations[idx].up = t.value;
+      app.render();
+    }
+    else if (t.matches("[data-aspir-perf-down]")) {
+      const [idxStr, subStr] = t.dataset.aspirPerfDown.split(":");
+      const idx = Number(idxStr), sub = Number(subStr);
+      app._syncAspirationTables?.();
+      if (S.aspirations?.[idx]) {
+        S.aspirations[idx].down = [String(S.aspirations[idx].down?.[0] || ""), String(S.aspirations[idx].down?.[1] || "")];
+        S.aspirations[idx].down[sub] = t.value;
+      }
+      app.render();
+    }
+    else if (t.matches("[data-div-select]")) {
+      S.divination = {
+        id: t.value, roll: 0, up: "", down: "", talent: "", customSpec: "",
+        autoApply: S.divination?.autoApply !== false
+      };
+      app.render();
+    }
+    else if (t.matches("[data-div-custom-spec]")) {
+      S.divination ||= { id: "", roll: 0, up: "", down: "", talent: "", customSpec: "", autoApply: true };
+      S.divination.customSpec = String(t.value || "").trim();
+      app.render();
+    }
+    else if (t.matches("[data-div-auto]")) {
+      S.divination ||= { id: "", roll: 0, up: "", down: "", talent: "", autoApply: true };
+      S.divination.autoApply = !!t.checked;
+      app.render();
+    }
+    else if (t.matches("[data-gp-q]")) { const c = S.gp[Number(t.dataset.gpQ)]; if (c) c.quality = t.value; app.render(); }
+    else if (t.matches("[data-sgp-q]")) {
+      const poolId = S.scopedGpPool || app._scopedGpPools?.()?.[0]?.id || "";
+      const list = S.scopedGp?.[poolId];
+      const c = Array.isArray(list) ? list[Number(t.dataset.sgpQ)] : null;
+      if (c) c.quality = t.value;
+      app.render();
+    }
+    else if (t.matches("[data-upg-target]")) {
+      S.gearUpgradeTarget = t.value;
+      app._saveDraft();
+    }
+    else if (t.matches("[data-gear-choice]")) {
+      S.gearPicks[Number(t.dataset.gearChoice)] = t.value;
+      await app._prepareGear();
+      app.render();
+    } else if (t.matches("[data-gear-ref]")) {
+      S.gearDetail = t.dataset.gearRef;
+      const index = Number(t.dataset.req), req = app._gearPlan?.requests.find(r => r.index === index);
+      if (!req) return;
+      const exN = Math.max(0, Math.floor(Number(S.gearExchanges?.[index]) || 0));
+      const effQty = Math.max(0, req.qty - exN);
+      const refs = S.gearRefs[index] ||= [];
+      const at = refs.indexOf(t.dataset.gearRef);
+      if (t.checked && at < 0 && refs.length < effQty) refs.push(t.dataset.gearRef);
+      if (!t.checked && at >= 0) refs.splice(at, 1);
+      app.render();
+    }
   }
 }
 
@@ -275,9 +303,7 @@ export function handleCharGenInput(app, ev) {
     app.S.divination.customSpec = t.value;
     const wrap = t.closest(".cg-aspir-sub");
     if (wrap) wrap.classList.toggle("need", app.S.divination.autoApply !== false && !t.value.trim());
-    const block = app._blocker(app.S.step);
-    const next = app.element.querySelector('[data-act="next"]');
-    if (next) next.disabled = !!block;
+    _syncHeadBlocker(app);
     app._saveDraft();
     return;
   }
@@ -350,18 +376,24 @@ export function handleCharGenInput(app, ev) {
   }
   if (t.matches("[data-patron-saint]")) {
     app.S.patronSaint = t.value;
-    const block = app._blocker(app.S.step);
-    const next = app.element.querySelector('[data-act="next"]');
-    if (next) next.disabled = !!block;
+    _syncHeadBlocker(app);
     app._saveDraft();
     return;
   }
-  if (updateTrainingWild(app, t)) {
-    app._refreshTraining();
-    app._saveDraft();
-    const combo = t.closest?.(".cg-combo");
-    if (combo) app._openCombo(combo);
-    return;
+  {
+    const hadFaith = app._faithEligible?.();
+    if (updateTrainingWild(app, t)) {
+      if (hadFaith !== app._faithEligible?.()) {
+        app._saveDraft();
+        app.render();
+        return;
+      }
+      app._refreshTraining();
+      app._saveDraft();
+      const combo = t.closest?.(".cg-combo");
+      if (combo) app._openCombo(combo);
+      return;
+    }
   }
   const scheduleSearch = (key, fn) => {
     app._searchRafs ??= {};
@@ -443,6 +475,8 @@ export function handleCharGenInput(app, ev) {
     return;
   }
   if (!t.matches("[data-arch-search]")) return;
+  app.S.archSearch = t.value;
+  app._saveDraft();
   const q = t.value.trim().toLocaleLowerCase("ru");
   scheduleSearch("arch", () => {
     for (const card of app.element.querySelectorAll(".cg-grid.archs .cg-arch")) {

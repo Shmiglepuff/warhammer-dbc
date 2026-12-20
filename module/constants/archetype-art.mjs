@@ -4,8 +4,32 @@
 const ART = "systems/warhammer-dbc/assets/chargen-art/";
 export const artUrl = (key) => key ? foundry.utils.getRoute(`${ART}${key}.webp`) : "";
 
-/** Точка лица на арте: [x%, y%, высота/ширина]. Размечено вручную по всем 58 иллюстрациям. */
-const FOCUS = {"align-heretic":[50,35,1.415], "align-loyalist":[50,22,1.415], "align-renegade":[40,30,1.415], "arch-adept":[60,35,1.267], "arch-arbites":[45,25,1.267], "arch-assassin":[55,35,1.267], "arch-deathcult":[48,26,1.333], "arch-astartes-battle":[60,55,1.267], "arch-astartes":[55,15,1.267], "arch-chaplain":[55,38,1.267], "arch-commissar":[45,28,1.267], "arch-crusader":[40,30,1.267], "arch-culexus":[50,35,1.267], "arch-custodes":[35,24,1.267], "arch-eversor":[45,32,1.267], "arch-greyknight":[55,35,1.267], "arch-guard":[45,35,1.267], "arch-inquisitor":[45,15,1.267], "arch-magos":[35,9,1.267], "arch-mechanicus":[50,20,1.267], "arch-nl-atramentar":[50,25,1.250], "arch-nl-champion":[45,15,1.250], "arch-nl-claw":[45,13,1.250], "arch-nl-clawlord":[45,20,1.250], "arch-nl-contekar":[55,25,1.250], "arch-nl-daemon":[45,30,1.250], "arch-nl-flayer":[55,30,1.250], "arch-nl-hunter":[50,20,1.250], "arch-nl-necrosmith":[25,40,1.250], "arch-nl-prophet":[40,27,1.250], "arch-nl-raptor":[45,25,1.250], "arch-nl-sorcerer":[40,30,1.250], "arch-nl-terminator":[50,28,1.250], "arch-nl-terrorsq":[40,25,1.250], "arch-nl-torturer":[45,32,1.250], "arch-nl-winged":[50,22,1.250], "arch-penance":[55,25,1.267], "arch-preacher":[60,32,1.267], "arch-psyker":[50,12,1.267], "arch-rogue":[40,20,1.267], "arch-saint":[45,20,1.267], "arch-silence":[55,29,1.267], "arch-sororitas":[40,7,1.267], "arch-stormtrooper":[50,25,1.267], "arch-techpriest":[55,32,1.267], "arch-veteran":[45,40,1.267], "arch-vindicare":[70,22,1.267], "race-aeldari":[40,30,0.562], "race-astartes":[35,35,1.415], "race-custodes":[50,40,1.415], "race-human":[50,20,1.415], "race-ogryn":[50,30,1.267], "race-xenos":[25,35,0.562], "step-chars":[50,40,1.415], "step-dossier":[50,30,1.415], "step-faith":[55,32,1.415], "step-gear":[50,25,1.415], "step-psy":[50,12,1.415], "step-training":[55,22,1.415]};
+/** Точка лица/фокуса на арте: [x%, y%, высота/ширина]. Включает 19 панорамных баннеров рас (4:1). */
+const FOCUS = {
+  "align-heretic":[50,35,1.415], "align-loyalist":[50,22,1.415], "align-renegade":[40,30,1.415],
+  "arch-adept":[60,35,1.267], "arch-arbites":[45,25,1.267], "arch-assassin":[55,35,1.267], "arch-deathcult":[48,26,1.333],
+  "arch-astartes-battle":[60,55,1.267], "arch-astartes":[55,15,1.267], "arch-chaplain":[55,38,1.267], "arch-commissar":[45,28,1.267],
+  "arch-crusader":[40,30,1.267], "arch-culexus":[50,35,1.267], "arch-custodes":[35,24,1.267], "arch-eversor":[45,32,1.267],
+  "arch-greyknight":[55,35,1.267], "arch-guard":[45,35,1.267], "arch-inquisitor":[45,15,1.267], "arch-magos":[35,9,1.267],
+  "arch-mechanicus":[50,20,1.267], "arch-nl-atramentar":[50,25,1.250], "arch-nl-champion":[45,15,1.250], "arch-nl-claw":[45,13,1.250],
+  "arch-nl-clawlord":[45,20,1.250], "arch-nl-contekar":[55,25,1.250], "arch-nl-daemon":[45,30,1.250], "arch-nl-flayer":[55,30,1.250],
+  "arch-nl-hunter":[50,20,1.250], "arch-nl-necrosmith":[25,40,1.250], "arch-nl-prophet":[40,27,1.250], "arch-nl-raptor":[45,25,1.250],
+  "arch-nl-sorcerer":[40,30,1.250], "arch-nl-terminator":[50,28,1.250], "arch-nl-terrorsq":[40,25,1.250], "arch-nl-torturer":[45,32,1.250],
+  "arch-nl-winged":[50,22,1.250], "arch-penance":[55,25,1.267], "arch-preacher":[60,32,1.267], "arch-psyker":[50,12,1.267],
+  "arch-rogue":[40,20,1.267], "arch-saint":[45,20,1.267], "arch-silence":[55,29,1.267], "arch-sororitas":[40,7,1.267],
+  "arch-stormtrooper":[50,25,1.267], "arch-techpriest":[55,32,1.267], "arch-veteran":[45,40,1.267], "arch-vindicare":[70,22,1.267],
+  "race-aeldari":[40,30,0.562], "race-astartes":[35,35,1.415], "race-custodes":[50,40,1.415], "race-human":[50,20,1.415],
+  "race-ogryn":[50,30,1.267], "race-xenos":[25,35,0.562],
+  "banners/banner-human":[65,50,0.25], "banners/banner-astartes":[65,50,0.25], "banners/banner-custodes":[65,50,0.25],
+  "banners/banner-ogryn":[65,50,0.25], "banners/banner-ratling":[65,50,0.25], "banners/banner-beastman":[65,50,0.25],
+  "banners/banner-replicant":[65,50,0.25], "banners/banner-yigori":[65,50,0.25], "banners/banner-harpy":[65,50,0.25],
+  "banners/banner-naga":[65,50,0.25], "banners/banner-splice":[65,50,0.25], "banners/banner-azuriane":[65,50,0.25],
+  "banners/banner-drukhari":[65,50,0.25], "banners/banner-ynnari":[65,50,0.25], "banners/banner-halfEldar":[65,50,0.25],
+  "banners/banner-harlequin":[65,50,0.25], "banners/banner-exodite":[65,50,0.25], "banners/banner-squat":[65,50,0.25],
+  "banners/banner-sslyth":[65,50,0.25],
+  "step-chars":[50,40,1.415], "step-dossier":[50,30,1.415], "step-faith":[55,32,1.415], "step-gear":[50,25,1.415],
+  "step-psy":[50,12,1.415], "step-training":[55,22,1.415]
+};
 const clamp = (v) => Math.round(Math.max(0, Math.min(100, v)));
 /**
  * CSS-переменные кадра шапки: --art, --art-size, --art-pos.

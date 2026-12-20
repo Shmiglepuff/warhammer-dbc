@@ -49,6 +49,7 @@
           </div>
         </div>
         <div class="cwx-hint"><b>Допуск к чану:</b> {{p.bio.entryReq}}</div>
+        {{#if p.bio.hasDisadvantage}}<div class="cwx-warn">⚠ У мастера нет полной подготовки ({{p.bio.entryMissing}}) — тесты цикла проходят с <b>Помехой</b> (Друкхари стр. 149).</div>{{/if}}
       </section>
 
       {{#if p.bio.log.length}}

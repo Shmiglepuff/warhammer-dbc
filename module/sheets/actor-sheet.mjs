@@ -3,6 +3,7 @@
 
 import { wireEngine } from "../loyalists/engine.mjs";
 import { wireCoreEngines, hasChaosPactElite } from "../automation/apps/elite-hub/sheet-panel.mjs";
+import { handleStaleChunkError } from "../helpers/chunk-guard.mjs";
 import { isAeldariBranch } from "../constants/aeldari-branches.mjs";
 import { stampQualityOriginFlags } from "../constants/quality.mjs";
 import { fatiguePenaltyForActor } from "../data/derived/character.mjs";
@@ -658,6 +659,7 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
         ev.preventDefault();
         Promise.resolve(this._showElitePicker()).catch(err => {
           console.error("warhammer-dbc | _showElitePicker:", err);
+          if (handleStaleChunkError(err, "Реестр элитных архетипов")) return;
           ui.notifications?.error(`Не удалось открыть реестр элитных архетипов: ${err?.message || err}`);
         });
       });
@@ -684,7 +686,13 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
       html.find(".bc-surgeon-btn").click(ev => {
         ev.preventDefault();
         ev.stopPropagation();
-        import("../apps/surgeon.mjs").then(m => m.openSurgeon(this.actor));
+        import("../apps/surgeon.mjs")
+          .then(m => m.openSurgeon(this.actor))
+          .catch(err => {
+            console.error("warhammer-dbc | openSurgeon:", err);
+            if (handleStaleChunkError(err, "Хирургеон")) return;
+            ui.notifications?.error(`Не удалось открыть Хирургеон: ${err?.message || err}`);
+          });
       });
     }
 

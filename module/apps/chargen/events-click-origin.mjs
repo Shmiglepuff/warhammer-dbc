@@ -10,6 +10,7 @@ import { RACES, SUBRACE_DATA } from "../../constants/races.mjs";
 import { isAeldariBranch } from "../../constants/aeldari-chargen.mjs";
 import { PATH_STEP_COST, pathStepsUsed } from "./constants.mjs";
 import { clearPrefixedPicks, ensureHomeworldState } from "./pick-helpers.mjs";
+import { EMPTY_HOMEWORLD_STATE } from "./choice-helpers.mjs";
 
 export async function handleOriginClick(app, _t, d) {
   const S = app.S;
@@ -22,14 +23,22 @@ export async function handleOriginClick(app, _t, d) {
     S.fateRollValue = null; S.fateRollDie = 0;
     S.archCorRollVal = 0; S.archCorRollDice = [];
     S.halfEldarUnnaturalMode = "two2"; S.halfEldarUnnaturalStats = ["", ""]; S.halfEldarPsyker = "none";
+    S.wrackTraitUpgrade = ""; S.eldanarFriendlyChars = []; S.eldanarFriendlySkills = [];
+    S.gearUpgrades = []; S.gearUpgradePool = ""; S.scopedGp = {}; S.scopedGpPool = "";
+    S.faithDetail = null;
+    if (S.raceKey !== "astartes") {
+      S.legion = ""; S.chapter = ""; S.cultLegion = ""; S.cultChapter = ""; S.nlOrigin = "";
+    }
     app._resetAeldariOriginFields();
     if (isAeldariBranch(S.raceKey)) {
       S.align = "";
       S.virtue = ""; S.faith = ""; S.patronSaint = ""; S.prayers = []; S.miracle = "";
       S.aelAspirationsEnabled = false;
       S.aspirations = [0, 1, 2].map(() => ({ id: "", choice: "", up: "", down: ["", ""] }));
+      S.homeworld = EMPTY_HOMEWORLD_STATE();
     } else if (S.raceKey === "custodes") {
       S.align = "loyalist";
+      S.aspirations = [0, 1, 2].map(() => ({ id: "", choice: "", up: "", down: ["", ""] }));
     } else if (S.raceKey === "sslyth") {
       S.align = "renegade";
       S.virtue = ""; S.faith = ""; S.patronSaint = ""; S.prayers = []; S.miracle = "";
@@ -49,6 +58,8 @@ export async function handleOriginClick(app, _t, d) {
     if (raceMinXp > 0 && (Number(S.xpStart) || 0) < raceMinXp) S.xpStart = raceMinXp;
     app._syncAspirationTables?.();
     app._dropUnavailableArch();
+    if (app._hasFaithTradition?.() === false) { S.faith = ""; S.patronSaint = ""; S.prayers = []; }
+    if (!app._startingMiracle?.()) S.miracle = "";
     app._invalidateGear();
     if (app._pointBuyLeft?.() < 0) app._resetPointBuy?.();
     app._newSets();
@@ -65,9 +76,18 @@ export async function handleOriginClick(app, _t, d) {
     const infChanged = (Number(prevSub?.infBestOf) || 1) !== (Number(nextSub?.infBestOf) || 1)
       || (Number(prevSub?.charMods?.inf) || 0) !== (Number(nextSub?.charMods?.inf) || 0);
     S.subKey = d.sub; S.navigatorHouse = ""; S.navigatorMutation = ""; S.subCharPicks = {};
+    if (S.subKey !== "wrack") S.wrackTraitUpgrade = "";
+    if (S.subKey !== "eldanar") { S.eldanarFriendlyChars = []; S.eldanarFriendlySkills = []; }
+    if (S.subKey === "grayman") {
+      S.halfEldarUnnaturalMode = "two2"; S.halfEldarUnnaturalStats = ["", ""]; S.halfEldarPsyker = "none";
+    }
+    if (S.subKey === "pariah" || S.subKey === "stunted") {
+      S.aptitudes = (S.aptitudes || []).filter(k => k !== "psyker");
+    }
+    S.gearUpgrades = []; S.scopedGp = {};
     if (nextSub?.god && S.align === "loyalist") {
       S.align = "heretic";
-      S.virtue = ""; S.faith = ""; S.patronSaint = ""; S.prayers = []; S.miracle = "";
+      S.virtue = ""; S.faith = ""; S.patronSaint = ""; S.prayers = []; S.miracle = ""; S.faithDetail = null;
       S.loyAffil = ""; S.loyOrigin = ""; S.loyPick = [];
       app._syncAspirationTables?.();
     }
@@ -77,7 +97,10 @@ export async function handleOriginClick(app, _t, d) {
     if (Array.isArray(S.charShifts) && S.charShifts.length > shiftCap) {
       S.charShifts = S.charShifts.slice(0, shiftCap);
     }
-    app._dropUnavailableArch(); app._invalidateGear(); app._invalidateTraining();
+    app._dropUnavailableArch();
+    if (app._hasFaithTradition?.() === false) { S.faith = ""; S.patronSaint = ""; S.prayers = []; }
+    if (!app._startingMiracle?.()) S.miracle = "";
+    app._invalidateGear(); app._invalidateTraining();
     if (app._pointBuyLeft?.() < 0) app._resetPointBuy?.();
     if (prevBonus !== nextBonus) app._newSets();
     app.render();
@@ -128,12 +151,14 @@ export async function handleOriginClick(app, _t, d) {
     S[d.pk] = d.past;
     S.subKey = ""; S.paths = []; S.activePathKey = ""; S.archKey = ""; S.archGroup = ""; S.infArch = null; S.infArchRolls = [];
     S.archCorRollVal = 0; S.archCorRollDice = [];
+    S.gp = []; S.gearUpgrades = []; S.scopedGp = {}; S.wrackTraitUpgrade = "";
+    S.eldanarFriendlyChars = []; S.eldanarFriendlySkills = [];
     app._resetAeldariOriginFields({ keepPast: true });
     app._dropUnavailableArch();
     const shiftCap = app._charShiftLimit();
     if (Array.isArray(S.charShifts) && S.charShifts.length > shiftCap) S.charShifts = S.charShifts.slice(0, shiftCap);
     if (app._pointBuyLeft?.() < 0) app._resetPointBuy?.();
-    app._invalidateGear();
+    app._invalidateGear(); app._invalidateTraining();
     app._newSets();
     app.render();
     return true;
@@ -202,12 +227,14 @@ export async function handleOriginClick(app, _t, d) {
       const otherSteps = pathStepsUsed(S.paths) - (PATH_STEP_COST[S.paths[i].grade] || 1);
       if (otherSteps + PATH_STEP_COST[g] <= budget) S.paths[i].grade = g;
     }
+    app._invalidateTraining();
     app.render();
     return true;
   }
   if (d.pdel != null) {
     const [removed] = S.paths.splice(Number(d.pdel), 1);
     if (removed && S.activePathKey === removed.key) S.activePathKey = S.paths.at(-1)?.key || "";
+    app._invalidateTraining();
     app.render();
     return true;
   }
@@ -229,13 +256,14 @@ export async function handleOriginClick(app, _t, d) {
       }
       if (wasEmpty) S.activePathKey = d.path;
     }
+    app._invalidateTraining();
     app.render();
     return true;
   }
 
-  if (d.loyAffil != null) { S.loyAffil = S.loyAffil === d.loyAffil ? "" : d.loyAffil; app.render(); return true; }
+  if (d.loyAffil != null) { S.loyAffil = S.loyAffil === d.loyAffil ? "" : d.loyAffil; app._invalidateGear(); app._invalidateTraining(); app.render(); return true; }
   if (d.loyMind) { S.loyMindset = d.loyMind; app.render(); return true; }
-  if (d.loyOrigin != null) { S.loyOrigin = S.loyOrigin === d.loyOrigin ? "" : d.loyOrigin; S.loyPick = []; app.render(); return true; }
+  if (d.loyOrigin != null) { S.loyOrigin = S.loyOrigin === d.loyOrigin ? "" : d.loyOrigin; S.loyPick = []; app._invalidateTraining(); app.render(); return true; }
 
   if (d.hwKey != null) {
     const prev = ensureHomeworldState(S);
@@ -281,31 +309,38 @@ export async function handleOriginClick(app, _t, d) {
   if (d.virtue) { S.virtue = S.virtue === d.virtue ? "" : d.virtue; app.render(); return true; }
   if (d.align) {
     if (S.raceKey === "custodes" && d.align !== "loyalist") return true;
+    if (S.raceKey === "naga" && d.align === "loyalist") return true;
     S.align = d.align;
-    S.infArch = null;
-    S.loyAffil = "";
-    if (S.align !== "loyalist") {
+    S.infArch = null; S.infArchRolls = [];
+    S.loyAffil = ""; S.faithDetail = null;
+    if (S.align === "loyalist") {
+      if (S.subKey && SUBRACE_DATA[S.subKey]?.god) S.subKey = "";
+    } else {
       S.loyOrigin = ""; S.loyPick = []; S.virtue = "";
       S.faith = ""; S.patronSaint = ""; S.prayers = []; S.miracle = "";
       if (S.subKey && SUBRACE_DATA[S.subKey]?.loyalOnly) S.subKey = "";
     }
-    app._syncAspirationTables?.(); app._dropUnavailableArch(); app._invalidateGear();
+    app._syncAspirationTables?.(); app._dropUnavailableArch(); app._invalidateGear(); app._invalidateTraining();
     app.render();
     return true;
   }
   if (d.agroup != null) { S.archGroup = d.agroup; app.render(); return true; }
   if (d.arch) {
+    if (S.archKey === d.arch) return true;
     const prevAffilKind = app._affilKind?.();
-    if (S.archKey !== d.arch) {
-      S.archCharPicks = {};
-      S.archCorRollVal = 0;
-      S.archCorRollDice = [];
-    }
+    S.archCharPicks = {};
+    S.archCorRollVal = 0;
+    S.archCorRollDice = [];
     S.archKey = d.arch;
     if (app._affilKind?.() !== prevAffilKind) S.loyAffil = "";
     S.infArch = null; S.infArchRolls = [];
     app._invalidateGear();
-    S.prayers = S.prayers.slice(0, app._prayerCount());
+    app._invalidateTraining();
+    if (app._hasFaithTradition?.() === false) {
+      S.faith = ""; S.patronSaint = ""; S.prayers = []; S.faithDetail = null;
+    } else {
+      S.prayers = S.prayers.slice(0, app._prayerCount());
+    }
     if (!app._startingMiracle()) S.miracle = "";
     app.render();
     return true;
@@ -334,7 +369,9 @@ export async function handleOriginClick(app, _t, d) {
   }
   if (d.legion) {
     S.legion = d.legion === S.legion ? "" : d.legion; S.chapter = "";
-    app._nlRevalidate(); app._dropUnavailableArch(); app._invalidateTraining();
+    if (!S.legion) { S.cultLegion = ""; S.cultChapter = ""; }
+    if (S.legion === "VIII") { S.loyOrigin = ""; S.loyPick = []; }
+    app._nlRevalidate(); app._dropUnavailableArch(); app._invalidateGear(); app._invalidateTraining();
     app.render();
     return true;
   }
@@ -349,7 +386,7 @@ export async function handleOriginClick(app, _t, d) {
     app.render();
     return true;
   }
-  if (d.chapter != null) { S.chapter = d.chapter; app._invalidateTraining(); app.render(); return true; }
+  if (d.chapter != null) { S.chapter = d.chapter; app._invalidateGear(); app._invalidateTraining(); app.render(); return true; }
 
   return false;
 }

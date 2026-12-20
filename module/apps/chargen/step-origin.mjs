@@ -9,7 +9,7 @@ import {
   SPLICE_ADAPTATIONS, SPLICE_GROUP_BY_KEY, SPLICE_UNNATURAL_STATS,
   SPLICE_UNNATURAL_META, SPLICE_MAX_EXTRAS, computeSpliceSummary, spliceResolvedTraits
 } from "../../constants/splice-adaptations.mjs";
-import { chargenIcon, subraceIconKey } from "../../constants/chargen-iconography.mjs";
+import { racePortraitUrl, subracePortraitUrl } from "../../constants/chargen-iconography.mjs";
 import { isAeldariBranch, resolveChoicePicks } from "../../constants/aeldari-chargen.mjs";
 import { fastLearnerPctFromCreation, applyFastLearnerXp } from "../../constants/fast-learner.mjs";
 import { esc } from "../../helpers/html.mjs";
@@ -94,11 +94,12 @@ export class CharGenOriginMixin {
     const groups = RACE_GROUPS.map(g => `<a class="cg-chip ${g.label === S.group ? "on" : ""}" data-group="${esc(g.label)}">${esc(g.label)}<em>${g.races.filter(k => RACES[k]).length}</em></a>`).join("");
     const cards = (RACE_GROUPS.find(g => g.label === S.group)?.races || []).filter(k => RACES[k]).map(k => {
       const x = RACES[k], na = archetypesFor(k).length;
-      const look = x.chars ? sparkBars(x.chars)
-        : x.pastRaces ? `<span class="cg-pasts" data-tooltip="Характеристики — от Прошлого">${x.pastRaces.map(p => medal(p, "xxs")).join("")}</span>`
+      const look = x.pastRaces
+        ? `<span class="cg-pasts" data-tooltip="${x.chars ? "Доступное Прошлое расы" : "Характеристики — от Прошлого"}">${x.pastRaces.map(p => medal(p, "xxs")).join("")}</span>`
+        : x.chars ? sparkBars(x.chars)
         : `<small class="cg-note">—</small>`;
       return `<a class="cg-card cg-race ${k === S.raceKey ? "on" : ""}" data-race="${k}" style="--mc:${RACE_LOOK[k]?.c || "#9dffc9"}">
-        ${medal(k)}<b>${esc(x.label)}</b>${look}
+        <span class="cg-race-bust"><img class="cg-race-bust-img" src="${esc(racePortraitUrl(k))}" alt="${esc(x.label)}" width="110" height="110" decoding="sync"/></span><b>${esc(x.label)}</b>${look}
         <span class="cg-race-tags">${x.size ? `<span class="cg-tag">Разм. ${x.size > 0 ? "+" : ""}${x.size}</span>` : ""}${x.pastRaces ? `<span class="cg-tag past">прошлое</span>` : ""}<span class="cg-tag" data-tooltip="Доступно архетипов"><i class="fa-solid fa-user-shield"></i>${na}</span></span>
       </a>`;
     }).join("");
@@ -110,11 +111,16 @@ export class CharGenOriginMixin {
       if (v) base[k] = (base[k] || 0) + v;
     }
     const traitChip = t => renderTraitChipHtml(t);
-    const displayRaceTraits = S.raceKey === "splice"
+    const stripImmort = Boolean(S.drukhariDropImmortality);
+    const displayRaceTraits = (S.raceKey === "splice"
       ? spliceResolvedTraits(r?.traits || [], { base: S.spliceBase, extras: S.spliceExtras, unnatural: S.spliceUnnatural })
-      : filterRemovedTraits(r?.traits || [], sub);
+      : filterRemovedTraits(r?.traits || [], sub))
+      .filter(t => !stripImmort || !/price\s+of\s+immortality|цена\s+бессмертия/i.test(String(t || "")));
+    const displayPastTraits = ((S.raceKey === "ynnari" || S.raceKey === "harlequin") && this._pastKey() === "drukhari")
+      ? (pastR?.traits || []).filter(t => !/through\s+the\s+pain|godless|сквозь\s+боль|безбожн/i.test(String(t || "")))
+      : (pastR?.traits || []);
     const traits = displayRaceTraits.map(traitChip).join("");
-    const pastTraits = (pastR?.traits || []).map(traitChip).join("");
+    const pastTraits = displayPastTraits.map(traitChip).join("");
     const subTraits = (sub?.traits || []).map(traitChip).join("");
     const subs = inheritedSubracesOf(S.raceKey, S.ynnariPast, S.harlequinPast)
       .filter(k => SUBRACES[k] && (!SUBRACE_DATA[k]?.loyalOnly || S.align === "loyalist"));
@@ -125,7 +131,9 @@ export class CharGenOriginMixin {
       : "";
     const raceXpCost = Math.max(0, Number(r?.cost) || 0);
     const raceMinXp = Math.max(raceXpCost, Number(r?.minStartXp) || 0);
-    const subXpCost = Math.max(0, Number(sub?.cost) || 0);
+    const waiveTrueborn = S.subKey === "truebornDrukhari" && Boolean(bundle?.waiveTruebornXp);
+    const subXpCost = waiveTrueborn ? 0 : Math.max(0, Number(sub?.cost) || 0);
+    const originBonusXp = Math.max(0, Number(bundle?.bonusXp) || 0);
     const totalOriginXpCost = raceXpCost + subXpCost;
     const minNeededXp = Math.max(raceMinXp, totalOriginXpCost);
     const startXpVal = Math.max(0, Number(S.xpStart) || 0);
@@ -134,14 +142,20 @@ export class CharGenOriginMixin {
       spliceAdaptations: S.raceKey === "splice" ? { base: S.spliceBase, extras: S.spliceExtras } : null
     });
     const flCalc = applyFastLearnerXp(startXpVal, flPct);
-    const effectiveStartXp = flCalc.total;
+    const effectiveStartXp = flCalc.total + originBonusXp;
     const xpShort = minNeededXp > 0 && effectiveStartXp < minNeededXp;
     const xpPresets = [0, 1000, 2500, 3000, 6000, 9000, 12000, 20000];
     const flSign = flPct > 0 ? `+${flPct}%` : `${flPct}%`;
     const flXpNote = flPct !== 0
-      ? `<p class="cg-hint cg-fl-hint"><i class="fa-solid fa-bolt"></i> <b>Fast Learner (${flSign}):</b> ${startXpVal > 0
-          ? `${startXpVal} ${flCalc.bonus >= 0 ? "+" : "−"} ${Math.abs(flCalc.bonus)} = <b>${effectiveStartXp} XP</b> к стартовому опыту`
+      ? `<p class="cg-hint cg-fl-hint"><i class="fa-solid fa-bolt"></i> <b>Ловит на Лету (${flSign}):</b> ${startXpVal > 0
+          ? `${startXpVal} ${flCalc.bonus >= 0 ? "+" : "−"} ${Math.abs(flCalc.bonus)} = <b>${flCalc.total} XP</b> к стартовому опыту`
           : `применится к стартовому опыту и к опыту за сессии`}</p>`
+      : "";
+    const originXpNote = originBonusXp > 0
+      ? `<p class="cg-hint"><i class="fa-solid fa-gift"></i> <b>Бонус происхождения:</b> +${originBonusXp} XP к стартовому опыту (итого <b>${effectiveStartXp} XP</b>).</p>`
+      : "";
+    const waiveXpNote = waiveTrueborn
+      ? `<p class="cg-hint"><i class="fa-solid fa-crown"></i> <b>Кабал Умирающего Солнца:</b> стоимость субрасы «Истиннорождённый» (1500 XP) обнулена.</p>`
       : "";
     const xpBarHtml = `<div class="cg-sec cg-xp-sec">
       <h4><i class="fa-solid fa-coins"></i>Стартовый опыт кампании (XP) <small>влияет на цену расы/субрасы, Шаги Путей и таланты «Смелости»</small></h4>
@@ -149,7 +163,7 @@ export class CharGenOriginMixin {
         <label class="cg-xp-field"><span>Стартовый XP</span><input type="number" class="cg-xp-input" data-xp-start value="${startXpVal}" min="0" step="100"/></label>
         <div class="cg-pills cg-xp-presets">${xpPresets.map(v => `<a class="cg-pill ${startXpVal === v ? "on" : ""}" data-xp-preset="${v}">${v}</a>`).join("")}</div>
       </div>
-      ${flXpNote}
+      ${flXpNote}${originXpNote}${waiveXpNote}
       ${minNeededXp > 0 ? `<div class="cg-boon ${xpShort ? "warn" : "ok"} cg-sub-xp-box">
         <h5><i class="fa-solid ${xpShort ? "fa-triangle-exclamation" : "fa-circle-check"}"></i>${raceXpCost > 0 ? `Раса «${esc(r?.label || S.raceKey)}»: −${raceXpCost} XP${raceMinXp > raceXpCost ? ` (мин. ${raceMinXp} XP)` : ""}` : ""}${raceXpCost > 0 && subXpCost > 0 ? " · " : ""}${subXpCost > 0 ? `Субраса «${esc(sub?.label || SUBRACES[S.subKey] || S.subKey)}»: −${subXpCost} XP` : ""}</h5>
         <p>${xpShort
@@ -160,16 +174,25 @@ export class CharGenOriginMixin {
       ${walksPaths(S) ? `<p class="cg-hint"><i class="fa-solid fa-route"></i> Стартовых Шагов Путей Азуриан при ${effectiveStartXp} XP: <b>${this._pathStepBudget()}</b> (4 базовых + ${this._pathStepBudget() - 4} за стартовый XP).</p>` : ""}
     </div>`;
     const subCards = subs.length ? `<div class="cg-sec"><h4><i class="fa-solid fa-code-branch"></i>${isInheritedSub ? "Субраса (от Прошлого)" : "Субраса"} <small>необязательно · стоит опыта</small></h4>
-      <div class="cg-subs">
-        <a class="cg-sub ${!S.subKey ? "on" : ""}" data-sub=""><b>Без субрасы</b><small>Чистая линия своей расы</small></a>
+      <div class="cg-subs cg-subraces">
+        <a class="cg-sub cg-sub-none ${!S.subKey ? "on" : ""}" data-sub="">
+          ${medal(S.raceKey, "xs")}
+          <span class="cg-sub-none-tx"><b>Без субрасы</b><small>Чистая линия своей расы</small></span>
+          <em class="cg-sub-xp is-free">0 XP</em>
+        </a>
         ${subs.map(k => {
           const d = SUBRACE_DATA[k];
           const hqMandrakeNote = S.raceKey === "harlequin" && k === "mandrake"
             ? `<span class="cg-tag up">требуется Маска Разбитого Миража</span>` : "";
-          return `<a class="cg-sub ${S.subKey === k ? "on" : ""}" data-sub="${esc(k)}">
-          <span class="cg-subhead">${chargenIcon(subraceIconKey(k), SUBRACES[k])}<b>${esc(SUBRACES[k])}</b>${d?.cost ? `<em>${d.cost} XP</em>` : ""}${d?.god ? `<em class="god">${esc(d.god)}</em>` : ""}</span>
-          ${modTags(d) || hqMandrakeNote ? `<span class="cg-subtags">${modTags(d)}${hqMandrakeNote}</span>` : ""}
-          <small data-tooltip="${esc(d?.effect || "")}">${esc(d?.effect || "")}</small></a>`;
+          const xpTag = d?.cost ? `<em class="cg-sub-xp">${d.cost} XP</em>` : `<em class="cg-sub-xp is-free">0 XP</em>`;
+          return `<a class="cg-sub cg-subrace-card ${S.subKey === k ? "on" : ""}" data-sub="${esc(k)}">
+            <span class="cg-sub-bust"><img class="cg-sub-bust-img" src="${esc(subracePortraitUrl(k))}" alt="${esc(SUBRACES[k])}" width="86" height="106" decoding="sync"/></span>
+            <span class="cg-sub-info">
+              <span class="cg-sub-top"><b>${esc(SUBRACES[k])}</b><span class="cg-sub-meta">${d?.god ? `<em class="god">${esc(d.god)}</em>` : ""}${xpTag}</span></span>
+              ${modTags(d) || hqMandrakeNote ? `<span class="cg-subtags">${modTags(d)}${hqMandrakeNote}</span>` : ""}
+              <small data-tooltip="${esc(d?.effect || "")}">${esc(d?.effect || "")}</small>
+            </span>
+          </a>`;
         }).join("")}
       </div>${subChoicePicker}</div>` : "";
     const aelToggles = this._aeldariCampaignTogglesHtml();
@@ -199,7 +222,7 @@ export class CharGenOriginMixin {
       const baseSet = new Set(sp.baseKeys);
       const extraSet = new Set(sp.extraKeys);
       const flText = sp.fastLearnerRating > 0 ? `${sp.fastLearnerRating}%` : "0% (заменён)";
-      const unnatRow = `<div class="cg-row"><label>Unnatural (2)</label><div class="cg-pills">${SPLICE_UNNATURAL_STATS.map(st => {
+      const unnatRow = `<div class="cg-row"><label>Сверхъест. (2)</label><div class="cg-pills">${SPLICE_UNNATURAL_STATS.map(st => {
         const m = SPLICE_UNNATURAL_META[st];
         return `<a class="cg-pill ${S.spliceUnnatural === st ? "on" : ""}" data-splice-unnat="${st}" data-tooltip="${esc(m.benefit)}">${esc(m.abbr)} — ${esc(m.label)}</a>`;
       }).join("")}</div></div>`;
@@ -225,19 +248,19 @@ export class CharGenOriginMixin {
           const isInBase = baseSet.has(item.key);
           const atLimit = !isExtra && sp.extraCount >= SPLICE_MAX_EXTRAS;
           const disabled = isInBase || atLimit;
-          const badge = isExtra ? `<em>Доп. (−5% FL)</em>` : isInBase ? `<em>В базе</em>` : isAdv ? `<em>Продвинутая</em>` : "";
+          const badge = isExtra ? `<em>Доп. (−5% ЛнЛ)</em>` : isInBase ? `<em>В базе</em>` : isAdv ? `<em>Продвинутая</em>` : "";
           return `<a class="cg-sub ${isExtra ? "on" : ""} ${disabled ? "is-disabled" : ""}" data-splice-extra="${item.key}"${disabled ? ` aria-disabled="true" style="opacity:.45;cursor:not-allowed;"` : ""} data-tooltip="${esc(item.benefit)}">
             <span class="cg-subhead"><b>${esc(item.name)}</b>${badge}</span>
             <small>${esc(item.short)}</small></a>`;
         }).join("")}</div></div>`;
       }).join("");
       spliceSection = `<div class="cg-sec cg-splice-adaptations">
-        <h4><i class="fa-solid fa-dna"></i>Гено-Сплайс: Адаптации и Unnatural (2) <small>корбук, стр. 12</small></h4>
-        <div class="cg-boon"><h5><i class="fa-solid fa-scale-balanced"></i>Fast Learner: ${esc(flText)} · Нестабильный Геном: +${sp.unstableGenomeBonus} к урону в хар-ки</h5>
-          <p>Выберите характеристику для Unnatural (2) и по 1 базовой адаптации из трёх списков. Дополнительно можно взять до ${SPLICE_MAX_EXTRAS} адаптаций (включая Продвинутые) — каждая снижает Fast Learner на 5% и усиливает Нестабильный Геном на +1.</p></div>
+        <h4><i class="fa-solid fa-dna"></i>Гено-Сплайс: Адаптации и Сверхъестественная х-ка (2) <small>корбук, стр. 12</small></h4>
+        <div class="cg-boon"><h5><i class="fa-solid fa-scale-balanced"></i>Ловит на Лету: ${esc(flText)} · Нестабильный Геном: +${sp.unstableGenomeBonus} к урону в хар-ки</h5>
+          <p>Выберите характеристику для Сверхъест. (2) и по 1 базовой адаптации из трёх списков. Дополнительно можно взять до ${SPLICE_MAX_EXTRAS} адаптаций (включая Продвинутые) — каждая снижает «Ловит на Лету» на 5% и усиливает «Нестабильный Геном» на +1.</p></div>
         ${unnatRow}
         ${baseBlocks}
-        <div class="cg-splice-extras"><h4><i class="fa-solid fa-flask"></i>Дополнительные адаптации <small>${sp.extraCount}/${SPLICE_MAX_EXTRAS} · взамен на −5% Fast Learner за каждую</small></h4>
+        <div class="cg-splice-extras"><h4><i class="fa-solid fa-flask"></i>Дополнительные адаптации <small>${sp.extraCount}/${SPLICE_MAX_EXTRAS} · взамен на −5% «Ловит на Лету» за каждую</small></h4>
           ${extraGroups}</div>
       </div>`;
     }
@@ -265,7 +288,7 @@ export class CharGenOriginMixin {
           ${r?.skillsNote ? `<dt>Заметка</dt><dd>${esc(r.skillsNote)}</dd>` : ""}
         </dl>
         ${traits ? `<h5>Расовые черты <em>${displayRaceTraits.length}</em></h5><div class="cg-traits">${traits}</div>` : ""}
-        ${pastTraits ? `<h5>От Прошлого <em>${pastR.traits.length}</em></h5><div class="cg-traits">${pastTraits}</div>` : ""}
+        ${pastTraits ? `<h5>От Прошлого <em>${displayPastTraits.length}</em></h5><div class="cg-traits">${pastTraits}</div>` : ""}
         ${subTraits ? `<h5>От субрасы <em>${sub.traits.length}</em></h5><div class="cg-traits">${subTraits}</div>` : ""}
       </aside>
     </div>`;
@@ -292,7 +315,7 @@ export class CharGenOriginMixin {
       </label>`);
     }
     if (S.raceKey === "drukhari" && !S.subKey) {
-      const rollNote = S.drukhariDropImmortality && S.infDropRoll > 0 ? ` (выпало +${S.infDropRoll} Inf)` : "";
+      const rollNote = S.drukhariDropImmortality && S.infDropRoll > 0 ? ` (выпало +${S.infDropRoll} Влияния)` : "";
       items.push(`<label class="cg-ael-toggle ${S.drukhariDropImmortality ? "on" : ""}">
         <input type="checkbox" data-act="toggle-drop-immortality" ${S.drukhariDropImmortality ? "checked" : ""}/>
         <span><b>Отказаться от «Цены Бессмертия» ради +3d5 Влияния</b><small>Стартовый Друкхари без субрасы теряет воскрешение Гемункулами, но получает +3d5 к стартовому Влиянию${esc(rollNote)}.</small></span>

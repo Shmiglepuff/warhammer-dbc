@@ -1132,6 +1132,62 @@ function _findQualityRule(name, category) {
   return found;
 }
 
+const _VARIANT_INLINE_Q_RE = Object.freeze({
+  poor:    /^(?:Poor\.Q|Низкое)\s*:\s*(.+)$/i,
+  good:    /^(?:Good\.Q|Хорошее)\s*:\s*(.+)$/i,
+  best:    /^(?:Best\.Q|Высшее)\s*:\s*(.+)$/i,
+  artisan: /^(?:Arts\.Q|Ремесленное)\s*:\s*(.+)$/i
+});
+
+function _extractImplantQualityChoiceOptions(item, effQ) {
+  const sys = item?.system || {};
+  const q = effQ === "artisan" ? "artisan" : (effQ || "common");
+  let raw = String(sys.qualityEffects?.[q] || "").trim();
+  if (!raw) {
+    const mech = implantMech(item?.name, sys.category);
+    raw = String(mech?.q?.[q] || (q === "artisan" ? mech?.q?.best : "") || "").trim();
+  }
+  if (!raw && q !== "common" && sys.effect) {
+    const re = _VARIANT_INLINE_Q_RE[q];
+    if (re) {
+      for (const line of String(sys.effect).split(/\r?\n/)) {
+        const m = line.trim().match(re);
+        if (m && m[1]) { raw = m[1].trim(); break; }
+      }
+    }
+  }
+  if (!raw) return [];
+  // Разбор типовых конструкций: «выбор: A / B / C», «2 на выбор: ...», «A ИЛИ B», «1) ... 2) ...»
+  let body = raw;
+  const colonIdx = raw.search(/выбор\s*:/i);
+  if (colonIdx >= 0) {
+    body = raw.slice(raw.indexOf(":", colonIdx) + 1).trim();
+  }
+  const hasOr = /\s+(?:ИЛИ|или|OR)\s+/.test(body);
+  const parts = hasOr
+    ? body.split(/\s+(?:ИЛИ|или|OR)\s+/)
+    : (colonIdx >= 0 ? body.split(/\s*(?:\/|;|,(?=\s*[+\-−\d]))\s*/) : []);
+  return parts
+    .map(s => s.replace(/^\d+\)\s*/, "").replace(/[.;,\s]+$/, "").trim())
+    .filter(Boolean)
+    .map((label, idx) => ({ key: `v${idx}`, label }));
+}
+
+function _applyQualityVariantTextToEffects(out, label) {
+  if (!label) return;
+  const s = String(label);
+  const rxRe = /[+＋]\s*(\d+)\s*Реакц/i.exec(s);
+  if (rxRe) out.reactionsMod += Number(rxRe[1]) || 0;
+  const apRe = /[+＋]\s*(\d+)\s*AP\b/i.exec(s);
+  if (apRe) out.apAll += Number(apRe[1]) || 0;
+  const wndRe = /[+＋]\s*(\d+)\s*(?:к\s*)?Ран/i.exec(s);
+  if (wndRe) out.woundsBonus += Number(wndRe[1]) || 0;
+  const initRe = /[+＋]\s*(\d+)\s*(?:к\s*)?Инициатив/i.exec(s);
+  if (initRe) out.initMod += Number(initRe[1]) || 0;
+  const spdRe = /[+＋]\s*(\d+)\s*(?:SPD|к\s*скорост)/i.exec(s);
+  if (spdRe) out.speedMod += Number(spdRe[1]) || 0;
+}
+
 /**
  * Разрешить все числовые эффекты импланта с учётом его Качества, фрейма Максимус (+1 Качество / снятие штрафов) и ручных правок.
  * Принимает Foundry Item или plain-объект `{ name, type, system: { category, quality, effects } }`.
@@ -1156,7 +1212,8 @@ export function resolveImplantEffects(item, opts = {}) {
     speedMod: 0,
     woundsBonus: 0,
     flyer: 0,
-    reactionsMod: 0
+    reactionsMod: 0,
+    selectedVariants: []
   };
   if (!item) return out;
 
@@ -1291,6 +1348,18 @@ export function resolveImplantEffects(item, opts = {}) {
     out.sizeMin = 0;
   }
 
+  // 5) Применение выбранных пользователем вариантов качества (system.qualityVariant, напр. Бинарная Кора → +1 Реакция)
+  const rawVariant = String(sys.qualityVariant || "").trim();
+  if (rawVariant) {
+    const pickedKeys = new Set(rawVariant.split(",").map(x => x.trim()).filter(Boolean));
+    const optsList = _extractImplantQualityChoiceOptions(item, effQ);
+    for (const opt of optsList) {
+      if (!pickedKeys.has(opt.key)) continue;
+      out.selectedVariants.push(opt.label);
+      _applyQualityVariantTextToEffects(out, opt.label);
+    }
+  }
+
   return out;
 }
 
@@ -1344,6 +1413,10 @@ export function formatImplantAutoChips(item, opts = {}) {
   if (fx.sizeMin > 0)      chips.push(`Мин. Размер ${fx.sizeMin}`);
   if (fx.fearRating > 0)   chips.push(`Fear (${fx.fearRating})`);
   if (fx.reactionsMod)     chips.push(`Реакции ${sgn(fx.reactionsMod)}`);
+  for (const sv of (fx.selectedVariants || [])) {
+    const label = `Выбор: ${sv}`;
+    if (!chips.includes(label)) chips.push(label);
+  }
 
   for (const fc of formatFrameExtraChips(item, opts?.frameState || null)) {
     if (!chips.includes(fc)) chips.push(fc);

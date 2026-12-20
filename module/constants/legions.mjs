@@ -4,6 +4,7 @@
 //  разных легионов; проклятья — обычно по линии Геносемени.
 // ════════════════════════════════════════════════════════════════════════
 import { esc } from "../helpers/html.mjs";
+import { specialtyMatches } from "./skills.mjs";
 
 function L(num, name, o) {
   return { id: num, num, name,
@@ -902,15 +903,19 @@ export function resolveCultureFx(cultureLegionId, cultureChapterId) {
 
 /**
  * Переопределяет категорию склонности по культуре: "ally" / "enemy" / null.
- * kind — "skill" | "talent". name — имя из библиотеки (сверяем по подстроке,
- * чтобы «Hatred (Imperial Fists)» ловился и как «Hatred»).
+ * kind — "skill" | "talent". name — имя из библиотеки (допускает «EN / RU»);
+ * для навыков параметр group может передавать специализацию группового навыка
+ * (чтобы «Scholastic Lore (Tactica Imperialis)» и «Forbidden Lore (Daemons)»
+ * сверялись точно с учётом RU↔EN алиасов).
  */
 export function cultureCat(kind, name, group, fx) {
   if (!fx || !name) return null;
   const n = String(name).toLowerCase();
   const g = String(group || "").toLowerCase();
+  const specRaw = String(group || "").trim();
   const hit = (list) => (list || []).some(e => {
-    const s = String(e).toLowerCase();
+    const raw = String(e || "").trim();
+    const s = raw.toLowerCase();
     if (s.startsWith("группа:")) {
       // «группа:Имя!Исключение1,Исключение2» — вся группа, КРОМЕ перечисленного
       // (в книге так у Повелителей Железа: «Берсерк, кроме Cold Fury и Battle Rage»).
@@ -918,6 +923,16 @@ export function cultureCat(kind, name, group, fx) {
       if (g !== grp.trim()) return false;
       if (!exc) return true;
       return !exc.split(",").some(x => n.includes(x.trim()));
+    }
+    if (kind === "skill") {
+      const rm = raw.match(/^(.*?)\s*\((.*)\)\s*$/);
+      if (rm) {
+        const base = rm[1].trim().toLowerCase();
+        const wantSpec = rm[2].trim();
+        if (!n.includes(base)) return false;
+        if (specRaw) return specialtyMatches(specRaw, wantSpec);
+        return n.includes(s);
+      }
     }
     return n.includes(s);
   });

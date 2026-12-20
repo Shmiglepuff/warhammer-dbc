@@ -17,12 +17,30 @@ export class CharGenFaithMixin {
     const cultSkills = this.S.raceKey === "astartes"
       ? (resolveCultureFx(this.S.cultLegion || this.S.legion, this.S.cultChapter || this.S.chapter)?.grantSkills || [])
       : [];
-    const pickedSkills = (this.S.skillChoices || []).flatMap(v => Array.isArray(v) ? v : [v]).filter(Boolean);
     const granted = [race?.skills, past?.skills, sub?.skills, arch?.skills, ...hwSkills, ...cultSkills].filter(Boolean).join(", ");
-    if (/Common Lore\s*\([^)]*(?:Imperial Creed|Имперск(?:ий|ого)\s+(?:Культ|Вер))/i.test(granted)) return true;
-    if (pickedSkills.some(s => /Imperial Creed|Имперск(?:ий|ого)\s+(?:Культ|Вер)/i.test(String(s)))) return true;
-    if (!this._regimentSelected?.() && /Мир-Храм|Схола Прогениум/i.test(String(this.S.loyOrigin || ""))) return true;
-    return (this.actor.system.groupSkills?.commonLore || []).some(skill => /Имперск(?:ий|ого) (?:Культ|Вер)|Imperial Creed/i.test(skill.specialty || ""));
+    const creedRe = /Imperial Creed|Имперск(?:ий|ого)\s+(?:Культ|Вер)/i;
+    const commonLoreCreedRe = /(?:Common\s*Lore|Общие\s+знания)\s*\([^)]*(?:Imperial Creed|Имперск(?:ий|ого)\s+(?:Культ|Вер))/i;
+    if (commonLoreCreedRe.test(granted)) return true;
+    const skillChoicesMeta = this._trainingPlan?.skillPlan?.choices;
+    if (Array.isArray(skillChoicesMeta) && skillChoicesMeta.length) {
+      for (let i = 0; i < skillChoicesMeta.length; i++) {
+        const ch = skillChoicesMeta[i];
+        const raw = this.S.skillChoices?.[i];
+        if (!raw) continue;
+        if (ch.type === "wild") {
+          if (!/Common\s*Lore|Общие\s+знания/i.test(String(ch.base || ""))) continue;
+          const arr = Array.isArray(raw) ? raw : [raw];
+          if (arr.some(s => creedRe.test(String(s || "")))) return true;
+        } else {
+          if (commonLoreCreedRe.test(String(raw))) return true;
+        }
+      }
+    } else {
+      const pickedSkills = (this.S.skillChoices || []).flatMap(v => Array.isArray(v) ? v : [v]).filter(Boolean);
+      if (pickedSkills.some(s => commonLoreCreedRe.test(String(s)))) return true;
+    }
+    if (this._loyalOriginAllowed?.() && /Мир-Храм|Схола Прогениум/i.test(String(this.S.loyOrigin || ""))) return true;
+    return (this.actor.system.groupSkills?.commonLore || []).some(skill => creedRe.test(skill.specialty || ""));
   }
 
   _faithEligible() {

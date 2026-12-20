@@ -337,7 +337,7 @@ html.wh-theme-aeldari {
   --ael-gold:   #d8b566;
   --ael-ruby:   #cf355c;
   --ael-ruby-hi: #ff94ae;
-  --rt-sigil-url: url("../../assets/rogue-trader/sheet/fate-aeldari.webp");
+  --rt-sigil-url: url("../../assets/themes/crest-aeldari.webp");
   --rt-chassis-url: url("../../assets/rogue-trader/ui/rt-hud-chassis-aeldari.webp");
   --rt-dock-chassis-url: url("../../assets/rogue-trader/ui/rt-dock-chassis-aeldari.webp");
   --rt-ship-chassis-url: url("../../assets/rogue-trader/ui/rt-ship-chassis-aeldari.webp");
@@ -382,7 +382,7 @@ html.wh-theme-drukhari {
   --rt-acc-glow: rgba(150, 238, 38, 0.34);
   --rt-wax:     #b81448;
   --drk-violet: #9d50ff;
-  --rt-sigil-url: url("../../assets/elite-icons/elite-drukhari-wych.webp");
+  --rt-sigil-url: url("../../assets/themes/crest-drukhari.webp");
   --rt-chassis-url: url("../../assets/rogue-trader/ui/rt-hud-chassis-drukhari.webp");
   --rt-dock-chassis-url: url("../../assets/rogue-trader/ui/rt-dock-chassis-drukhari.webp");
   --rt-ship-chassis-url: url("../../assets/rogue-trader/ui/rt-ship-chassis-drukhari.webp");
@@ -428,7 +428,7 @@ html.wh-theme-haemonculi {
   --rt-wax:     #8e142d;
   --hmc-sinew:  #7d162c;
   --hmc-ichor:  #92d645;
-  --rt-sigil-url: url("../../assets/rogue-trader/sheet/fate-haemonculi.webp");
+  --rt-sigil-url: url("../../assets/themes/crest-haemonculi.webp");
   --rt-chassis-url: url("../../assets/rogue-trader/ui/rt-hud-chassis-haemonculi.webp");
   --rt-dock-chassis-url: url("../../assets/rogue-trader/ui/rt-dock-chassis-haemonculi.webp");
   --rt-ship-chassis-url: url("../../assets/rogue-trader/ui/rt-ship-chassis-haemonculi.webp");
@@ -476,7 +476,7 @@ html.wh-theme-harlequin {
   --hlq-prism:  #3ef2e8;
   --hlq-violet: #9e5cff;
   --hlq-ivory:  #faf3e6;
-  --rt-sigil-url: url("../../assets/rogue-trader/sheet/fate-harlequin.webp");
+  --rt-sigil-url: url("../../assets/themes/crest-harlequin.webp");
   --rt-chassis-url: url("../../assets/rogue-trader/ui/rt-hud-chassis-harlequin.webp");
   --rt-dock-chassis-url: url("../../assets/rogue-trader/ui/rt-dock-chassis-harlequin.webp");
   --rt-ship-chassis-url: url("../../assets/rogue-trader/ui/rt-ship-chassis-harlequin.webp");
@@ -501,27 +501,27 @@ html.wh-theme-harlequin {
   --rt-crt-edge: rgba(62, 242, 232, 0.34);
 }
 
-/* ── 1. Живописные геральдические эмблемы и медальоны (Мастер, Записи, Ночь) ── */
-/* Универсальная рамка-щит для новых .webp иконок вместо плоского вектора */
+/* ── 1. Живописные геральдические эмблемы и знаки (Мастер, Записи, Ночь) ── */
+/* Свободно парящие прозрачные скульптурные .webp знаки без дурацких рамок-щитков */
 .wh-cgn.wh-cog.wh-holo .cg-icon-img {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   border: 0;
-  background: #060708;
+  background: transparent;
 }
 
-/* Медальон расы в Мастере (восьмиугольный латунный реликварий) */
+/* Медальон-знак в шапке деталей Мастера — чистая скульптурная эмблема без щитка */
 .wh-cgn.wh-cog.wh-holo .cg-medal:has(> .cg-icon-img) {
   box-sizing: border-box;
-  overflow: hidden;
-  padding: 2px;
+  overflow: visible;
+  padding: 0;
   border-radius: 0;
-  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%);
-  background: linear-gradient(155deg, var(--rt-rim-hi), var(--rt-rim) 48%, var(--rt-rim-lo) 100%);
+  clip-path: none;
+  background: transparent;
   box-shadow: none;
-  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.85));
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.85));
 }
 .wh-cgn.wh-cog.wh-holo .cg-medal:has(> .cg-icon-img) .ring {
   display: none;
@@ -530,25 +530,28 @@ html.wh-theme-harlequin {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   object-position: center;
-  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%);
-  filter: contrast(1.06) saturate(1.04);
+  clip-path: none;
+  background: transparent;
+  filter: contrast(1.06) saturate(1.05);
 }
 .wh-cgn.wh-cog.wh-holo .cg-card.on .cg-medal:has(> .cg-icon-img) {
-  background: linear-gradient(155deg, #fff1c2, var(--rt-rim-hi) 42%, var(--rt-rim) 100%);
-  filter: drop-shadow(0 0 10px var(--rt-acc-glow)) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.9));
+  background: transparent;
+  filter: drop-shadow(0 0 12px var(--rt-acc-glow)) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.9));
 }
 
-/* Знак архетипа в сетке Мастера — на всю площадь гранёного щита */
+/* Знак архетипа в сетке Мастера — свободно парящий рельефный символ без щитка */
 .wh-cgn.wh-cog.wh-holo .cg-arch .ico:has(> .cg-icon-img) {
   box-sizing: border-box;
-  overflow: hidden;
-  width: 46px;
-  height: 46px;
-  padding: 2px;
-  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%);
-  background: linear-gradient(160deg, var(--rt-rim-hi), var(--rt-rim-lo));
+  overflow: visible;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  clip-path: none;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
 }
 .wh-cgn.wh-cog.wh-holo .cg-arch .ico:has(> .cg-icon-img)::before {
   display: none;
@@ -557,27 +560,38 @@ html.wh-theme-harlequin {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   object-position: center;
-  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%);
-  filter: contrast(1.06);
+  clip-path: none;
+  background: transparent;
+  filter: drop-shadow(0 3px 7px rgba(0, 0, 0, 0.85)) contrast(1.06);
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+.wh-cgn.wh-cog.wh-holo .cg-arch:hover .ico > .cg-icon-img {
+  transform: scale(1.06);
+  filter: drop-shadow(0 4px 9px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 8px color-mix(in srgb, var(--rt-rim-hi) 42%, transparent)) contrast(1.08);
 }
 .wh-cgn.wh-cog.wh-holo .cg-arch.on .ico:has(> .cg-icon-img) {
-  background: linear-gradient(160deg, #fff1c2, var(--rt-rim-hi) 50%, var(--rt-rim));
+  background: transparent;
+}
+.wh-cgn.wh-cog.wh-holo .cg-arch.on .ico > .cg-icon-img {
+  filter: drop-shadow(0 0 10px var(--rt-acc-glow)) drop-shadow(0 3px 8px rgba(0, 0, 0, 0.92)) contrast(1.08);
 }
 
-/* Знак субрасы в Мастере */
+/* Знак субрасы в Мастере (fallback для заголовков без бюста) */
 .wh-cgn.wh-cog.wh-holo .cg-subhead > .cg-icon-img {
-  flex: 0 0 30px;
-  width: 30px;
-  height: 30px;
-  padding: 1.5px;
-  background: linear-gradient(155deg, var(--rt-rim-hi), var(--rt-rim-lo));
-  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%);
-  object-fit: cover;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.85));
 }
 
-/* Шаг II Мастера: Мировоззрение (Лоялист / Ренегат / Хаосит) — живописные гербы */
+/* Шаг II Мастера: Мировоззрение (Лоялист / Ренегат / Хаосит) — свободные гербы без щитков */
 .wh-cgn.wh-cog.wh-holo .cg-align {
   border: 1px solid color-mix(in srgb, var(--ac) 42%, var(--rt-rim-lo));
   background:
@@ -586,53 +600,53 @@ html.wh-theme-harlequin {
   box-shadow: inset 0 1px 0 rgba(255, 236, 184, 0.12), 0 6px 18px rgba(0, 0, 0, 0.5);
 }
 .wh-cgn.wh-cog.wh-holo .cg-align .sig.is-crest {
-  width: 104px;
+  width: 112px;
   height: 112px;
-  padding: 3px;
+  padding: 0;
   overflow: visible;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--ac) 75%, #fff0c8), color-mix(in srgb, var(--ac) 45%, #1a1109));
-  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%);
-  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.85));
+  background: transparent;
+  clip-path: none;
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.88)) drop-shadow(0 0 14px color-mix(in srgb, var(--ac) 32%, transparent));
 }
 .wh-cgn.wh-cog.wh-holo .cg-align .sig.is-crest img {
   width: 100% !important;
   height: 100% !important;
-  object-fit: cover;
-  background: #060708;
-  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%);
+  object-fit: contain;
+  background: transparent;
+  clip-path: none;
   filter: contrast(1.06);
 }
 .wh-cgn.wh-cog.wh-holo .cg-aligns.with-virtues .cg-align .sig.is-crest {
-  width: 82px;
-  height: 88px;
+  width: 92px;
+  height: 92px;
 }
 .wh-cgn.wh-cog.wh-holo .cg-aligns.with-virtues .cg-align .sig.is-crest img {
   width: 100% !important;
   height: 100% !important;
 }
 
-/* Шаг II Мастера: Добродетели Императора — живописные гербы */
+/* Шаг II Мастера: Добродетели Императора — свободные эмблемы без щитков */
 .wh-cgn.wh-cog.wh-holo .cg-virtue .sig.is-crest {
-  width: 56px;
-  height: 60px;
-  padding: 2px;
+  width: 66px;
+  height: 66px;
+  padding: 0;
   margin-bottom: 4px;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--vc) 70%, #fff0c8), color-mix(in srgb, var(--vc) 35%, #161008));
-  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%);
-  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.82));
+  background: transparent;
+  clip-path: none;
+  filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 10px color-mix(in srgb, var(--vc) 34%, transparent));
   display: block;
 }
 .wh-cgn.wh-cog.wh-holo .cg-virtue .sig.is-crest img {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   border: 0;
-  background: #060708;
-  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%);
+  background: transparent;
+  clip-path: none;
 }
 
-/* Вкладка «Записи»: карточки Богов Хаоса и Добродетелей Императора */
+/* Вкладка «Записи»: карточки Богов Хаоса и Добродетелей Императора — без щитков */
 .warhammer-dbc .chaos-patron-opt {
   border-radius: 3px;
   border: 1px solid color-mix(in srgb, var(--pg) 34%, var(--rt-rim-lo));
@@ -643,30 +657,30 @@ html.wh-theme-harlequin {
 }
 .warhammer-dbc .chaos-patron-crest {
   display: block;
-  width: 58px;
-  height: 62px;
-  padding: 2px;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--pg) 76%, #fff1cc), color-mix(in srgb, var(--pg) 35%, #140c08));
-  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%);
-  filter: drop-shadow(0 4px 9px rgba(0, 0, 0, 0.85));
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  background: transparent;
+  clip-path: none;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.85));
   transition: transform 0.18s ease, filter 0.18s ease;
 }
 .warhammer-dbc .chaos-patron-crest img {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   border: 0;
-  background: #07080a;
-  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%);
+  background: transparent;
+  clip-path: none;
 }
 .warhammer-dbc .chaos-patron-opt:hover .chaos-patron-crest {
-  transform: scale(1.06);
+  transform: scale(1.07);
   filter: drop-shadow(0 0 10px var(--pgl, rgba(184, 146, 74, 0.55))) drop-shadow(0 5px 10px rgba(0, 0, 0, 0.9));
 }
 .warhammer-dbc .chaos-patron-opt.sel .chaos-patron-crest {
-  background: linear-gradient(160deg, #fff3cf, var(--pg) 58%, color-mix(in srgb, var(--pg) 55%, #000));
-  filter: drop-shadow(0 0 12px var(--pgl, rgba(184, 146, 74, 0.7)));
+  background: transparent;
+  filter: drop-shadow(0 0 12px var(--pgl, rgba(184, 146, 74, 0.75))) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.92));
 }
 
 /* Герб Liber Noctis (Повелители Ночи) — ровный круг без белой полосы и обрезки */
@@ -966,25 +980,25 @@ html.wh-accent-undivided .wtm-chaos .wtm-sigil::before { background-image: url("
   background: linear-gradient(160deg, #faf0d4, #b69e6a 52%, #1e706a) !important;
 }
 .wtm-aeldari .wtm-sigil::before {
-  background-image: url("../../assets/elite-icons/elite-aeldari-seer.webp");
+  background-image: url("../../assets/themes/crest-aeldari.webp");
 }
 .wtm-drukhari .wtm-sigil {
   background: linear-gradient(160deg, #d8e6f8, #5c3a8a 54%, #4f8816) !important;
 }
 .wtm-drukhari .wtm-sigil::before {
-  background-image: url("../../assets/elite-icons/elite-drukhari-wych.webp");
+  background-image: url("../../assets/themes/crest-drukhari.webp");
 }
 .wtm-haemonculi .wtm-sigil {
   background: linear-gradient(160deg, #ece4d6, #5e544d 52%, #8c162b) !important;
 }
 .wtm-haemonculi .wtm-sigil::before {
-  background-image: url("../../assets/rogue-trader/sheet/fate-haemonculi.webp");
+  background-image: url("../../assets/themes/crest-haemonculi.webp");
 }
 .wtm-harlequin .wtm-sigil {
   background: linear-gradient(160deg, #f8e5b4, #f03878 52%, #3ef2e8) !important;
 }
 .wtm-harlequin .wtm-sigil::before {
-  background-image: url("../../assets/rogue-trader/sheet/fate-harlequin.webp");
+  background-image: url("../../assets/themes/crest-harlequin.webp");
 }
 
 /* ── 4. Экран паузы (#pause) оставлен в оригинальном виде (styles/themes/ui.css) ── */

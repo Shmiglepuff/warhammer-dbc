@@ -115,7 +115,7 @@ export function parseTalentEntry(raw) {
   if (slashParts.length === 2 && !/[а-яё]/i.test(slashParts[0]) && /[а-яё]/i.test(slashParts[1])) {
     work = slashParts[0].trim();
   }
-  const m = work.match(/^([^(]+?)\s*(?:\(([^)]*)\))?\s*$/);
+  const m = work.match(/^([^(]+?)\s*(?:\((.*)\))?\s*$/);
   const rawBase = (m ? m[1] : work).replace(/[.;]+$/g, "").trim();
   let spec = (m && m[2]) ? m[2].trim() : "";
   const canonical = TALENT_ALIAS[cleanNorm(rawBase)] || cleanNorm(rawBase);
@@ -126,6 +126,13 @@ export function parseTalentEntry(raw) {
     if (cm) {
       count = Math.max(1, Number(cm[1]) || 1);
       spec = "";
+    }
+  } else if (spec) {
+    // Кратность внутри специализации (напр. «Minion (Высший, Машина, ×2)») → count = 2, spec = «Высший, Машина».
+    const multM = spec.match(/(?:,\s*|\s+)[×xх]\s*(\d+)\s*$/i);
+    if (multM) {
+      count = Math.max(1, Number(multM[1]) || 1);
+      spec = spec.slice(0, multM.index).replace(/,\s*$/, "").trim();
     }
   }
   return { raw: text, baseName: rawBase, canonical, spec, count, stackable };
@@ -210,7 +217,7 @@ export function splitTopLevel(str) {
   return out.map(s => s.trim()).filter(Boolean);
 }
 
-export async function createTalentsFromList(actor, list, source = "", { stackOnExisting = false, idempotentStackable = false } = {}) {
+export async function createTalentsFromList(actor, list, source = "", { stackOnExisting = false, idempotentStackable = false, dedupGlobal = false } = {}) {
   if (!Array.isArray(list) || !list.length) return 0;
   const canonOfItem = (name) => {
     const en = String(name || "").split("/")[0].replace(/\s*\([^)]*\)\s*$/, "").trim();
@@ -224,21 +231,28 @@ export async function createTalentsFromList(actor, list, source = "", { stackOnE
     const m = en.match(/\(([^)]+)\)\s*$/);
     return m ? m[1].trim() : "";
   };
-  const canonKeyOf = (canon, spec) => `${canon}|${cleanNorm(spec)}`;
+  const normSpecRu = (rawSpec) => {
+    const s = String(rawSpec || "").trim();
+    if (!s) return "";
+    return s.split(/\s*,\s*/).map(part => ruSpec(part)).filter(Boolean).join(", ");
+  };
+  const canonKeyOf = (canon, spec) => `${canon}|${cleanNorm(normSpecRu(spec))}`;
   const srcTrim = String(source || "").trim();
   const srcNote = srcTrim ? `Стартовый талант: ${srcTrim}` : "";
-  // Считаем только таланты, уже выданные ЭТИМ же источником (идемпотентность при повторном прогоне мастера),
-  // не блокируя выдачу из других меню, элиток, свободных выборов или при ручных дублях.
+  // Глобальный учёт уже имеющихся у актёра талантов: предотвращает дублирование неповторяемых талантов
+  // между источниками (раса + архетип + родной мир + предсказание + путь + свободный пул) и EN/RU-дубли специализаций.
   const sameSourceCounts = new Map();
   const sameSourceStackCounts = new Map();
-  if (srcTrim) {
-    for (const i of actor.items) {
-      if (i.type !== "talent") continue;
+  const globalOwnedKeys = new Set();
+  for (const i of actor.items) {
+    if (i.type !== "talent") continue;
+    const c = canonOfItem(i.name);
+    const k = canonKeyOf(c, specOfItem(i));
+    globalOwnedKeys.add(k);
+    if (srcTrim) {
       const itemSrc = String(i.system?.source || "").trim();
       const itemNote = String(i.system?.notes || "").trim();
       if (itemSrc !== srcTrim && itemNote !== srcNote) continue;
-      const c = canonOfItem(i.name);
-      const k = canonKeyOf(c, specOfItem(i));
       sameSourceCounts.set(k, (sameSourceCounts.get(k) || 0) + 1);
       if (STACKABLE_TALENTS.has(c)) sameSourceStackCounts.set(c, (sameSourceStackCounts.get(c) || 0) + 1);
     }
@@ -256,23 +270,26 @@ export async function createTalentsFromList(actor, list, source = "", { stackOnE
     }
   };
   addToByEng(lib);
-  // Дополняем библиотеками из кода (на случай устаревшего/неперезалитого пака талантов — напр. Trench Bomber / Canticle of Hate).
+  // Дополняем библиотеками из кода (на случай устаревшего/неперезалитого пака талантов — напр. Trench Bomber / Unusual Animals).
   try {
-    const [{ LOYALIST_TALENTS_LIBRARY }, { TALENT_LIBRARY }] = await Promise.all([
+    const [{ LOYALIST_TALENTS_LIBRARY }, { TALENT_LIBRARY }, { ELITE_TALENTS_LIBRARY }] = await Promise.all([
       import("../../constants/loyalists.mjs"),
-      import("../../constants/talents-library.mjs")
+      import("../../constants/talents-library.mjs"),
+      import("../../constants/elite-archetypes.mjs")
     ]);
     addToByEng(LOYALIST_TALENTS_LIBRARY);
     addToByEng(TALENT_LIBRARY);
+    addToByEng(ELITE_TALENTS_LIBRARY);
   } catch { /* опциональный фолбэк */ }
 
   const buildItemData = (p, hit) => {
-    const fullName = hit ? hit.name : (p.spec ? `${p.baseName} (${p.spec})` : p.baseName);
+    const ruSpecStr = normSpecRu(p.spec);
+    const fullName = hit ? hit.name : (ruSpecStr ? `${p.baseName} (${ruSpecStr})` : p.baseName);
     if (hit) {
       const sys = typeof hit.toObject === "function" ? hit.toObject().system : JSON.parse(JSON.stringify(hit.system || {}));
       sys.cost = 0;
       sys.granted = true;
-      if (p.spec) sys.specialization = p.spec;
+      if (ruSpecStr) sys.specialization = ruSpecStr;
       else if (p.stackable) sys.specialization = "";
       if (source) sys.notes = `Стартовый талант: ${source}`;
       return { name: fullName, type: "talent", img: hit.img || "icons/svg/book.svg", system: sys };
@@ -284,7 +301,8 @@ export async function createTalentsFromList(actor, list, source = "", { stackOnE
         tier: 1,
         cost: 0,
         granted: true,
-        specialization: p.spec,
+        specialization: ruSpecStr,
+        notes: srcNote,
         benefit: source ? `Стартовый талант (${source}) — уточните выбор вручную.` : ""
       }
     };
@@ -308,12 +326,24 @@ export async function createTalentsFromList(actor, list, source = "", { stackOnE
     const fullName = hit ? hit.name : p.raw;
     const key = canonKeyOf(p.canonical || canonOfItem(fullName), p.spec);
     const repeatable = isStackableTalent(fullName, hit) || isStackableTalent(p.baseName, hit);
-    // Даже для параметрических талантов (Weapon Training, Hatred, Peer, Resistance) дедуплицируем
-    // точное совпадение (имя + специализация) в рамках одного запуска и при повторном применении из того же источника.
+    if (p.count > 1) {
+      const prevSame = sameSourceCounts.get(key) || 0;
+      const addCopies = Math.max(0, p.count - prevSame);
+      sameSourceCounts.set(key, Math.max(0, prevSame - p.count));
+      for (let cIdx = 0; cIdx < addCopies; cIdx++) toCreate.push(buildItemData(p, hit));
+      continue;
+    }
+    // Неповторяемые таланты и параметрические с точно такой же специализацией (RU↔EN):
+    // при dedupGlobal (создание персонажа) не дублируем ни между источниками, ни при повторном прогоне;
+    // при обычном вызове (напр. выдача элитного архетипа) дедуплицируем только в рамках того же источника.
     if (!repeatable || p.spec) {
-      const prev = sameSourceCounts.get(key) || 0;
-      if (srcTrim && prev > 0) {
-        sameSourceCounts.set(key, prev - 1);
+      const prevSame = sameSourceCounts.get(key) || 0;
+      if (dedupGlobal && globalOwnedKeys.has(key)) {
+        if (srcTrim && prevSame > 0) sameSourceCounts.set(key, prevSame - 1);
+        continue;
+      }
+      if (!dedupGlobal && srcTrim && prevSame > 0) {
+        sameSourceCounts.set(key, prevSame - 1);
         continue;
       }
       if (seen.has(key)) continue;
@@ -521,14 +551,21 @@ export async function applyStartingTalents(sheet, rawList, source = "", talentPi
   const plan = await buildStartingTalentPlan(rawList);
   if (!plan.fixed.length && !plan.choices.length) return 0;
   const chosen = talentPicks ?? await promptTalentChoices(plan.choices, ruTalentEntry);
-  // Если среди выборов вместо таланта взята альтернатива «+500 опыта» (напр. Лесной Владыка) — начисляем XP.
+  // Если среди выборов вместо таланта взята альтернатива «+500 опыта» (напр. Лесной Владыка) — начисляем идемпотентную дельту XP.
   const xpBonus = (chosen || []).reduce((sum, raw) => {
     const m = String(raw || "").match(/^\s*\+?(\d[\d\s]*)(?:xp|хр|опыта)(?=\s|$|[.,;)])/i);
     return sum + (m ? (Number(m[1].replace(/\s+/g, "")) || 0) : 0);
   }, 0);
-  if (xpBonus > 0 && typeof sheet?.actor?.update === "function") {
-    const curTotal = Number(sheet.actor.system?.experience?.total) || 0;
-    await sheet.actor.update({ "system.experience.total": curTotal + xpBonus });
+  if (typeof sheet?.actor?.update === "function") {
+    const prevBonus = Number(sheet.actor.getFlag?.("warhammer-dbc", "creationTalentXpBonus")) || 0;
+    const delta = xpBonus - prevBonus;
+    if (delta !== 0) {
+      const curTotal = Number(sheet.actor.system?.experience?.total) || 0;
+      await sheet.actor.update({
+        "system.experience.total": Math.max(0, curTotal + delta),
+        "flags.warhammer-dbc.creationTalentXpBonus": xpBonus
+      });
+    }
   }
   return await createTalentsFromList(sheet.actor, [...plan.fixed, ...chosen], source, opts);
 }
@@ -606,7 +643,7 @@ export async function grantSkitariiWarPlate(actor) {
     return 0;
   }
   const d = foundry.utils.deepClone(SKITARII_WAR_PLATE);
-  d.flags = { "warhammer-dbc": { installed: true } };
+  d.flags = { "warhammer-dbc": { creationGear: true, installed: true } };
   await actor.createEmbeddedDocuments("Item", [d]);
   return 1;
 }

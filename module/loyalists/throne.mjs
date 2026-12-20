@@ -83,9 +83,9 @@ export async function initGodProperty(actor) {
   if (!godOwner(actor)) return;
   if (actor.getFlag?.("warhammer-dbc", "godPropertyInit") || (Number(actor.system?.godClaim) || 0) > 0) return;
   const cor = await new Roll("1d10").evaluate(), claim = await new Roll("1d5").evaluate();
-  // Печать Генокода — стартовое значение, а не «полученная Порча»: Притязание от неё не растёт.
+  // Печать Генокода — стартовая прибавка, а не «полученная Порча»: Притязание от неё не растёт, существующую Порчу не затирает.
   await actor.update({
-    "system.corruption.value": Math.max(Number(actor.system.corruption?.value) || 0, cor.total),
+    "system.corruption.value": (Number(actor.system.corruption?.value) || 0) + cor.total,
     "system.godClaim": claim.total,
     "flags.warhammer-dbc.godPropertyInit": true
   }, { whNoClaim: true });

@@ -10,19 +10,20 @@ export class CharGenCommitMixin {
     if (this._busy || this._firstBlocked() >= 0) return;
     this._busy = true;
     const S = this.S;
-    const file = this.element.querySelector(".cg-file");
+    const file = this.element?.querySelector(".cg-file");
     file?.classList.add("stamping");
     try {
-      const upd = {};
-      if (S.name && S.name !== this.actor.name) upd.name = S.name;
-      if (S.img && S.img !== this.actor.img) upd.img = S.img;
-      if (this._needsVirtue() && S.virtue) upd["system.virtue"] = S.virtue;
-      if (Object.keys(upd).length) await this.actor.update(upd);
       await this._prepareTraining();
       await this._preparePsyPowers();
       await this._prepareTechPowers();
       const { skillPicks, talentPicks } = this._trainingPicks();
       await this._prepareGear();
+      const upd = {};
+      if (S.name && S.name !== this.actor.name) upd.name = S.name;
+      if (S.img && S.img !== this.actor.img) upd.img = S.img;
+      const nextVirtue = this._needsVirtue() ? (S.virtue || "") : "";
+      if (nextVirtue !== (this.actor.system.virtue || "")) upd["system.virtue"] = nextVirtue;
+      if (Object.keys(upd).length) await this.actor.update(upd);
       const gearLibraryPicks = new Map((this._gearPlan?.requests || [])
         .map(req => {
           const exN = Number(S.gearExchanges?.[req.index]) || 0;
@@ -107,7 +108,12 @@ export class CharGenCommitMixin {
         divination: divPayload,
         homeworld: hwPayload,
         faith: this._faithEligible()
-          ? { key: S.faith, patronSaint: S.patronSaint.trim(), prayers: [...S.prayers], miracle: S.miracle }
+          ? {
+              key: this._hasFaithTradition?.() !== false ? (S.faith || "") : "",
+              patronSaint: this._hasFaithTradition?.() !== false ? String(S.patronSaint || "").trim() : "",
+              prayers: this._hasFaithTradition?.() !== false ? [...(S.prayers || [])] : [],
+              miracle: this._startingMiracle?.() ? (S.miracle || "") : ""
+            }
           : null,
         geneSeed: S.raceKey === "astartes" ? { legion: S.legion, chapter: S.chapter, cultureLegion: S.cultLegion, cultureChapter: S.cultChapter, nlOrigin: this._nlState().any ? S.nlOrigin : "" } : null,
         gearPicks: [...S.gearPicks], gearLibraryPicks, skillPicks, talentPicks,
@@ -116,7 +122,18 @@ export class CharGenCommitMixin {
         infValue: this._infValue(), gearPointPicks: S.gp.map(c => ({ ref: c.ref, quality: c.quality })),
         gearUpgrades: [...(S.gearUpgrades || [])],
         gearExchanges: { ...(S.gearExchanges || {}) },
-        scopedGp: Object.fromEntries(Object.entries(S.scopedGp || {}).map(([k, v]) => [k, Array.isArray(v) ? v.map(c => ({ ref: c.ref, quality: c.quality || "common" })) : []])),
+        scopedGp: (() => {
+          const poolMap = new Map((this._scopedGpPools?.() || []).map(p => [p.id, p]));
+          return Object.fromEntries(Object.entries(S.scopedGp || {}).map(([k, v]) => {
+            const pool = poolMap.get(k);
+            return [k, Array.isArray(v) ? v.map(c => ({
+              ref: c.ref,
+              quality: c.quality || "common",
+              maxRarity: pool?.maxRarity ?? c.maxRarity ?? 4,
+              scopedFilter: pool?.scopedFilter || c.scopedFilter || ""
+            })) : []];
+          }));
+        })(),
         eldanarFriendlyChars: S.subKey === "eldanar" ? [...(S.eldanarFriendlyChars || [])] : [],
         eldanarFriendlySkills: S.subKey === "eldanar" ? [...(S.eldanarFriendlySkills || [])] : [],
         fateRollValue: S.fateRollValue != null ? Number(S.fateRollValue) : null,
