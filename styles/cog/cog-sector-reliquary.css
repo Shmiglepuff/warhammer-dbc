@@ -8210,4 +8210,43 @@ html.wh-anim-off #wh-sector :is(
   background: radial-gradient(ellipse at 50% 48%, rgba(28, 38, 56, 0.36) 0%, rgba(5, 8, 14, 0.96) 76%);
 }
 
+/* ── Адаптация Карты Сектора и Протектората под маленькие мониторы (1280×720, 1366×768) ── */
+@media (max-width: 1366px) {
+  #wh-sector .px {
+    grid-template-columns: clamp(216px, 19vw, 256px) minmax(0, 1fr) clamp(280px, 24vw, 340px);
+  }
+  #wh-sector .sx-tools {
+    width: 196px;
+    padding: 8px 7px 12px;
+  }
+  #wh-sector .sx-body > .sx-insp {
+    width: clamp(320px, 31vw, 410px);
+  }
+  #wh-sector .sx-top-hud .sx-cart-in {
+    max-width: 224px;
+    padding: 5px 9px;
+  }
+  #wh-sector .sx-top-hud .sx-ov-btn {
+    padding: 0 6px;
+    font-size: calc(10px + var(--wfz, 0px));
+  }
+}
+@media (max-width: 1180px) {
+  #wh-sector .px {
+    grid-template-columns: 200px minmax(0, 1fr) 268px;
+  }
+  #wh-sector .sx-top-hud .sx-cart-in {
+    display: none;
+  }
+}
+@media (max-height: 780px) {
+  #wh-sector .sx-head {
+    padding: 4px 8px;
+    min-height: 36px;
+  }
+  #wh-sector .sx-top-hud {
+    top: 6px;
+  }
+}
+
 

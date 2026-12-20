@@ -4,7 +4,7 @@
    ═══════════════════════════════════════════════════════ */
 
 /* ══════════════════════ ОКНО (базовый слой под cog-env.css) ══════════════════════ */
-.wh-environment .window-content { background: var(--cs-bg-0, #0d1016); color: var(--cs-ink, #d8d1c2); padding: 0; position: relative; min-height: 0; overflow: hidden; }
+.wh-environment .window-content { container-type: inline-size; background: var(--cs-bg-0, #0d1016); color: var(--cs-ink, #d8d1c2); padding: 0; position: relative; min-height: 0; overflow: hidden; }
 .wh-env { display: flex; flex-direction: column; position: absolute; inset: 0; min-height: 0; font-family: var(--cs-f-ui, var(--wf-label, sans-serif)); font-variant-numeric: tabular-nums; }
 
 .wh-env-topbar {
@@ -220,4 +220,37 @@
 
 @media (prefers-reduced-motion: reduce) {
   .wh-env-w-led, .wh-env-w-row.danger { animation: none !important; }
+}
+
+/* ── Адаптация окна среды и экранного виджета под маленькие мониторы и узкие окна ── */
+@container (max-width: 640px) {
+  .wh-env-split { flex-direction: column; }
+  .wh-env-nav {
+    flex: 0 0 auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    padding: 6px 8px;
+    border-right: none;
+    border-bottom: 1px solid var(--cs-line, color-mix(in srgb, var(--cs-rim, #8a7347) 35%, transparent));
+  }
+  .wh-env-navitem { width: auto; flex: 1 1 110px; padding: 6px 8px; font-size: 0.84em; }
+  .wh-env-note-field { flex: 1 1 100%; margin-top: 4px; }
+  .wh-env-main { padding: 10px 12px; }
+}
+@media (max-width: 1380px), (max-height: 780px) {
+  #wh-env-widget {
+    width: 186px;
+  }
+  .wh-env-w-head {
+    padding: 4px 7px;
+    gap: 5px;
+    font-size: calc(9.5px + var(--wfz, 0px));
+  }
+  .wh-env-w-row {
+    padding: 3px 6px;
+    gap: 4px;
+  }
+  .wh-env-w-v {
+    font-size: calc(10.5px + var(--wfz, 0px));
+  }
 }

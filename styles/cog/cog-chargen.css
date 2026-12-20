@@ -10,6 +10,7 @@
   min-height: 0;
   overflow: hidden;
   padding: 0;
+  container-type: inline-size;
 }
 .wh-cgn.wh-cog.wh-holo .cg-root {
   --ph: var(--cog-phos, var(--c-9dffc9));
@@ -36,6 +37,35 @@
 @media (max-width: 1080px) {
   .wh-cgn.wh-cog.wh-holo .cg-root { grid-template-columns: 204px minmax(0, 1fr); }
   .wh-cgn.wh-cog.wh-holo .cg-telem { display: none; }
+}
+@container (max-width: 1060px) {
+  .wh-cgn.wh-cog.wh-holo .cg-root { grid-template-columns: 188px minmax(0, 1fr); }
+  .wh-cgn.wh-cog.wh-holo .cg-telem { display: none; }
+}
+@container (max-width: 780px) {
+  .wh-cgn.wh-cog.wh-holo .cg-root {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .wh-cgn.wh-cog.wh-holo .cg-rail {
+    border-right: none;
+    border-bottom: 1px solid rgba(var(--cr-b8924a), 0.34);
+    max-height: 120px;
+    overflow-y: auto;
+  }
+  .wh-cgn.wh-cog.wh-holo .cg-aligns {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+}
+@media (max-height: 780px) {
+  .wh-cgn.wh-cog.wh-holo .cg-rail-head {
+    padding: 6px 10px 5px;
+  }
+  .wh-cgn.wh-cog.wh-holo .cg-aligns {
+    min-height: 300px;
+    gap: 8px;
+  }
 }
 
 /* ── Рейка этапов ─────────────────────────────────────────────────────────── */

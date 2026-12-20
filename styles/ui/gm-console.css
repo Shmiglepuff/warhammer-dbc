@@ -47,6 +47,9 @@ html body .application.wh-gmc-app > .window-content {
   overflow: hidden !important;
 }
 
+html body .application.wh-gmc-app.wh-gmc-screen {
+  container-type: inline-size;
+}
 html body .application.wh-gmc-app.wh-gmc-screen > .window-content {
   display: grid !important;
   grid-template-rows: auto minmax(0, 1fr);
@@ -65,6 +68,28 @@ html body .application.wh-gmc-app.wh-gmc-screen > .window-content {
       "head head"
       "party ref"
       "tables tables";
+  }
+}
+@container (max-width: 960px) {
+  html body .application.wh-gmc-app.wh-gmc-screen > .window-content {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) minmax(200px, 0.72fr);
+    grid-template-areas:
+      "head head"
+      "party ref"
+      "tables tables";
+  }
+}
+@container (max-width: 680px) {
+  html body .application.wh-gmc-app.wh-gmc-screen > .window-content {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto;
+    grid-template-areas:
+      "head"
+      "party"
+      "ref"
+      "tables";
+    overflow-y: auto !important;
   }
 }
 .wh-gmc-screen .gmc-head { grid-area: head; }

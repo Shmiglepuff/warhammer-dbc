@@ -53,8 +53,18 @@ function normalizeClasses(cls) {
 
 function buildDialogPosition(o = {}) {
   const pos = {};
-  if (o?.width !== undefined) pos.width = o.width;
-  if (o?.height !== undefined) pos.height = o.height;
+  const vw = Number(globalThis.innerWidth) || 0;
+  const vh = Number(globalThis.innerHeight) || 0;
+  if (o?.width !== undefined) {
+    pos.width = (typeof o.width === "number" && vw >= 320)
+      ? Math.min(o.width, Math.max(280, vw - 24))
+      : o.width;
+  }
+  if (o?.height !== undefined) {
+    pos.height = (typeof o.height === "number" && vh >= 240)
+      ? Math.min(o.height, Math.max(200, vh - 24))
+      : o.height;
+  }
   if (o?.top !== undefined) pos.top = o.top;
   if (o?.left !== undefined) pos.left = o.left;
   return pos;

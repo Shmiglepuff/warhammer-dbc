@@ -1930,3 +1930,43 @@ html .application.wh-cog.horde :is(.hx-wdmg, .hx-th-k, .hx-th-n, .hx-char-v, .hx
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
   }
 }
+
+/* ── Адаптация вторичных листов (Демон, Демон-Принц, Орда, Техника, Звёздная система) под маленькие экраны ── */
+html .application.wh-cog:is(.daemon, .demon-prince, .horde, .vehicle, .star-system) > .window-content {
+  container-type: inline-size;
+}
+@container (max-width: 980px) {
+  html .application.wh-cog:is(.daemon, .demon-prince) :is(.dx-altar, .dp-header) select {
+    font-size: calc(10.5px + var(--wfz, 0px)) !important;
+    padding-left: 5px !important;
+    padding-right: 18px !important;
+  }
+}
+@container (max-width: 860px) {
+  html .application.wh-cog:is(.daemon, .demon-prince) :is(.dx-altar, .dp-header) {
+    grid-template-columns: 96px minmax(0, 1fr) !important;
+    gap: 8px 10px !important;
+  }
+  html .application.wh-cog:is(.daemon, .demon-prince) :is(.dx-altar, .dp-header) > :nth-child(3) {
+    grid-column: 1 / -1 !important;
+  }
+  html .application.wh-cog.horde .hx-head {
+    grid-template-columns: 96px minmax(0, 1fr) !important;
+    gap: 8px 10px !important;
+  }
+  html .application.wh-cog.horde .hx-head > :nth-child(3) {
+    grid-column: 1 / -1 !important;
+  }
+}
+@media (max-height: 800px) {
+  html .application.wh-cog:is(.daemon, .demon-prince) :is(.dx-altar, .dp-header) {
+    padding: 8px 10px !important;
+  }
+  html .application.wh-cog:is(.daemon, .demon-prince) :is(.panel-title, .dp-panel-title) {
+    min-height: 30px !important;
+    margin-bottom: 6px !important;
+  }
+  html .application.wh-cog.horde .hx-head {
+    padding: 8px 10px !important;
+  }
+}

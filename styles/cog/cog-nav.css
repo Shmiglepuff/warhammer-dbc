@@ -1521,3 +1521,90 @@ body.wh-anim-off .wh-sd-aus-gear,
 body.wh-anim-off #wh-sector .sx-handle.sx-winged {
   transition: none !important;
 }
+
+/* ── Адаптация Scene Dock, Ауспекса Мира и плашки Картографа для 1366×768 и 1280×720 ── */
+@media (max-width: 1380px), (max-height: 780px) {
+  .wh-sd-card {
+    width: min(392px, max(308px, calc(50vw - 220px)), calc(100vw - 84px));
+  }
+  .wh-sd-eyebrow {
+    font-size: 9.5px;
+  }
+  .wh-sd-title {
+    font-size: 13px;
+  }
+  .wh-sd-title.is-t-xl { font-size: 15.5px; }
+  .wh-sd-title.is-t-lg { font-size: 14px; }
+  .wh-sd-title.is-t-md { font-size: 13px; }
+  .wh-sd-title.is-t-sm { font-size: 11.5px; }
+  .wh-sd-aus-lens {
+    width: 14px;
+    height: 14px;
+    flex-basis: 14px;
+    font-size: 9px;
+  }
+  .wh-sd-aus-tx b { font-size: 10px; }
+  .wh-sd-aus-tx small { font-size: 9px; }
+  .wh-sd-aus-gear {
+    width: 18px;
+    height: 18px;
+    font-size: 9.5px;
+  }
+  .wh-sd-ctrl-rail {
+    left: calc(var(--sd-hide-l, 72.3%) - 38px);
+    gap: 2px;
+  }
+  .wh-sd-ctrl-btn,
+  .wh-sd-hide {
+    width: 17px;
+    height: 17px;
+    font-size: 8.5px;
+  }
+  .wh-sd-techbar {
+    padding: 0 3px;
+    gap: 3px;
+  }
+  .wh-sd-tech-ico {
+    width: 11px;
+    height: 11px;
+    flex-basis: 11px;
+  }
+  .wh-sd-tech-lbl {
+    font-size: 8.5px;
+    letter-spacing: 0.02em;
+  }
+  .wh-sd-orb {
+    width: 22px;
+    height: 22px;
+    font-size: 10px;
+  }
+  .wh-sd-popover {
+    width: min(340px, calc(100vw - 96px));
+    max-height: calc(100dvh - 130px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  #wh-sector .sx-handle-plate {
+    min-width: 176px;
+    max-width: 238px;
+    min-height: 36px;
+    padding: 6px 18px;
+    gap: 7px;
+  }
+  #wh-sector .sx-handle-name {
+    font-size: 12px;
+  }
+  #wh-sector .sx-handle-eye {
+    font-size: 8px;
+  }
+}
+@media (max-width: 1120px) {
+  .wh-sd-card {
+    width: min(334px, calc(100vw - 84px));
+  }
+  #wh-sector .sx-handle-plate {
+    min-width: 148px;
+    max-width: 196px;
+    padding: 5px 14px;
+  }
+}

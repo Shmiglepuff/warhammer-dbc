@@ -60,9 +60,15 @@ export function createWhAppBase() {
 
     _initializeApplicationOptions(options = {}) {
       const d = this.constructor.defaultOptions || {};
+      const vw = Number(globalThis.innerWidth) || 0;
+      const vh = Number(globalThis.innerHeight) || 0;
+      const rawW = d.width ?? 520;
+      const rawH = d.height ?? "auto";
+      const initW = (typeof rawW === "number" && vw >= 320) ? Math.min(rawW, Math.max(280, vw - 20)) : rawW;
+      const initH = (typeof rawH === "number" && vh >= 240) ? Math.min(rawH, Math.max(200, vh - 20)) : rawH;
       const mapped = {
         classes: [...(d.classes || [])],
-        position: { width: d.width ?? 520, height: d.height ?? "auto" },
+        position: { width: initW, height: initH },
         window: {
           title: d.title || "",
           resizable: d.resizable ?? true,

@@ -53,8 +53,8 @@ export class CharGenApp extends ApplicationV2 {
 
   constructor(sheet, options = {}) {
     const pos = {
-      width: Math.max(760, Math.min(1320, (globalThis.innerWidth || 1320) - 60)),
-      height: Math.max(620, Math.min(920, (globalThis.innerHeight || 920) - 48))
+      width: Math.min(1320, Math.max(540, (globalThis.innerWidth || 1320) - 48)),
+      height: Math.min(920, Math.max(440, (globalThis.innerHeight || 920) - 40))
     };
     super(foundry.utils.mergeObject({ id: `wh-chargen-${sheet.actor.id}`, position: pos }, options));
     this.sheet = sheet;
