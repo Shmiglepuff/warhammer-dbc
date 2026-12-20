@@ -29,10 +29,29 @@ export class RaceLegionCreationMixin {
   _filterRemovedTraits(traits, sub) {
     return filterRemovedTraits(traits, sub);
   }
-  /** Бросает формулу стартовых Ран вида "15+1d5". */
+  /** Бросает формулу стартовых Ран/Порчи вида "15+1d5", "3d5", "+2к5". */
   async _rollWoundsFormula(formula) {
     if (!formula) return 0;
-    try { return (await new Roll(String(formula)).evaluate()).total; }
+    const clean = String(formula).trim()
+      .replace(/^\+/, "")
+      .replace(/(\d*)\s*[кК]\s*(\d+)/g, (_, n, f) => `${n || "1"}d${f}`);
+    if (!clean) return 0;
+    try {
+      if (typeof globalThis.Roll === "function") {
+        return Number((await new Roll(clean).evaluate()).total) || 0;
+      }
+      const m = clean.match(/^(?:(\d+)\s*\+\s*)?(\d*)d(\d+)(?:\s*([+-])\s*(\d+))?$/i);
+      if (m) {
+        const base = Number(m[1]) || 0;
+        const cnt = Math.max(1, Number(m[2]) || 1);
+        const faces = Math.max(2, Number(m[3]) || 5);
+        const tail = m[5] ? (m[4] === "-" ? -Number(m[5]) : Number(m[5])) : 0;
+        let sum = base + tail;
+        for (let i = 0; i < cnt; i++) sum += Math.floor(Math.random() * faces) + 1;
+        return sum;
+      }
+      return Number(clean) || 0;
+    }
     catch (e) { console.warn("wounds formula:", formula, e); return 0; }
   }
 

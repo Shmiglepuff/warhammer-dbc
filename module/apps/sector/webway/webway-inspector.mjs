@@ -88,6 +88,13 @@ export function renderWebwayTopbar({ W, view, isGM, uiState, undoLen, redoLen })
     </button>
     <button type="button" class="ww-btn is-sm" data-wwact="redo" ${redoLen ? "" : "disabled"} data-tooltip="Повторить (${redoLen}) · Ctrl+Y">
       <i class="fa-solid fa-rotate-right"></i>
+    </button>
+    <span class="ww-top-sep" aria-hidden="true"></span>
+    <button type="button" class="ww-btn is-sm" data-wwact="export-json" data-tooltip="Экспортировать Паутину (и привязанные системы) в JSON для переноса в другой мир">
+      <i class="fa-solid fa-file-export"></i>
+    </button>
+    <button type="button" class="ww-btn is-sm" data-wwact="import-json" data-tooltip="Импортировать Паутину (JSON) из другого мира Foundry">
+      <i class="fa-solid fa-file-import"></i>
     </button>` : "";
 
   const pathOn = Boolean(uiState.pathMode);
@@ -499,6 +506,10 @@ function renderOverview({ W, view, isGM, showAll, ctx, uiState = {} }) {
         ${showAll ? `<span class="ww-pill is-bad">Тупики: ${W.nodes.filter(n => n.deadEnd).length}</span>` : ""}
       </div>
       ${isGM && !W.nodes.length ? `<button type="button" class="ww-btn is-primary" data-wwact="open-generator"><i class="fa-solid fa-wand-magic-sparkles"></i>Сгенерировать Паутину сектора</button>` : ""}
+      ${isGM ? `<div class="ww-row">
+        <button type="button" class="ww-btn is-sm" data-wwact="export-json" data-tooltip="Выгрузить Паутину (с 3D-диорамами и вратами) в JSON-файл"><i class="fa-solid fa-file-export"></i>Экспорт</button>
+        <button type="button" class="ww-btn is-sm" data-wwact="import-json" data-tooltip="Загрузить Паутину из JSON-файла другого мира"><i class="fa-solid fa-file-import"></i>Импорт</button>
+      </div>` : ""}
     </div>
     <div class="ww-card is-search">
       <div class="ww-search-box">

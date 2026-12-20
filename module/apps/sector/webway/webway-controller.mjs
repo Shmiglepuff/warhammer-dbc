@@ -2822,6 +2822,7 @@ const READ_ONLY_ACTIONS = new Set([
   "set-node-owner", "set-node-layer", "toggle-node-autolink", "toggle-new-revealed", "set-corridor-bend", "toggle-corridor-chain",
   "set-zone-rot", "toggle-zone-reveal",
   "open-generator", "open-special", "term-chat", "jump-materium",
+  "export-json", "import-json",
   "create-sector-gate", "open-pocket-3d", "pocket-constructor",
   "open-pocket-sheet", "special-chat",
   "enter-commorragh", "enter-diorama", "enter-diorama-builder", "exit-diorama",
@@ -3565,6 +3566,30 @@ async function handleWebwayAction(act, el, host) {
           ST.cam3dFitted = false;
           await persistWebway(nextW);
           ui.notifications?.info(`Паутина сгенерирована: ${nextW.nodes.length} узлов, ${nextW.edges.length} коридоров, ${nextW.zones.length} зон.`);
+        }
+      });
+      break;
+    }
+    case "export-json": {
+      if (!isGM) break;
+      const { openSectorExportDialog } = await import("../sector-transfer-ui.mjs");
+      await openSectorExportDialog({ defaultScope: "webway" });
+      break;
+    }
+    case "import-json": {
+      if (!isGM) break;
+      const { openSectorImportDialog } = await import("../sector-transfer-ui.mjs");
+      await openSectorImportDialog({
+        defaultTarget: "webway",
+        onAfterImport: async () => {
+          ST.sel = null;
+          ST.cam2d = null;
+          ST.cam3dFitted = false;
+          ST.pathFrom = null;
+          ST.pathTo = null;
+          ST.pathResult = null;
+          invalidateWebwayCache();
+          if (ST.host) renderChromeAndCanvas(ST.host, ST.ctx);
         }
       });
       break;

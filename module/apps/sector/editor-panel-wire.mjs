@@ -506,6 +506,18 @@ export function wirePanelEvents(el, { installSilenceReachPreset, installImperium
         if (deleted) ui.notifications?.info(`Сектор «${nm}» удалён из атласа.`);
         break;
       }
+      case "atlas-export": {
+        if (!game.user.isGM) break;
+        const { openSectorExportDialog } = await import("./sector-transfer-ui.mjs");
+        await openSectorExportDialog({ defaultScope: "active" });
+        break;
+      }
+      case "atlas-import": {
+        if (!game.user.isGM) break;
+        const { openSectorImportDialog } = await import("./sector-transfer-ui.mjs");
+        await openSectorImportDialog({ defaultTarget: "sector" });
+        break;
+      }
       case "preset-silence-reach": {
         if (!game.user.isGM || !installSilenceReachPreset) break;
         await installSilenceReachPreset();

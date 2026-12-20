@@ -3,6 +3,7 @@
 
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
 import { isAeldariBranch } from "../../constants/aeldari-branches.mjs";
+import { fastLearnerPctFromActor, applyFastLearnerXp } from "../../constants/fast-learner.mjs";
 import { SKILLS_DEF, GROUP_SKILLS_DEF } from "../../constants/skills.mjs";
 import { evalTest, rollTest, testOpts, testNotes } from "../../helpers/test.mjs";
 import { evaluateFatiguePenalty } from "../../helpers/fatigue.mjs";
@@ -578,14 +579,26 @@ export function getAwardFields() {
   ];
 }
 
-export async function grantAward(actors, { xp = 0, pf = 0, fate = 0, corruption = 0, insanity = 0, reason = "" } = {}) {
+export async function grantAward(actors, { xp = 0, pf = 0, fate = 0, corruption = 0, insanity = 0, reason = "", applyFastLearner = true } = {}) {
   const list = (actors || []).filter(Boolean);
   if (!list.length) return [];
   const summary = [];
+  const recipientDetails = [];
+  let anyFlApplied = false;
   for (const a of list) {
     const s = a.system || {};
     const upd = {};
-    if (xp) upd["system.experience.total"] = (Number(s.experience?.total) || 0) + Number(xp);
+    let grantedXp = Number(xp) || 0;
+    let flPct = 0;
+    if (grantedXp) {
+      if (applyFastLearner && grantedXp > 0) {
+        flPct = fastLearnerPctFromActor(a);
+        const calc = applyFastLearnerXp(grantedXp, flPct);
+        grantedXp = calc.total;
+        if (calc.bonus !== 0) anyFlApplied = true;
+      }
+      upd["system.experience.total"] = Math.max(0, (Number(s.experience?.total) || 0) + grantedXp);
+    }
     if (pf) upd["system.profitFactor"] = (Number(s.profitFactor) || 0) + Number(pf);
     if (fate) {
       if (!isAeldariBranch(s.race) && s.alignment === "heretic") {
@@ -599,6 +612,11 @@ export async function grantAward(actors, { xp = 0, pf = 0, fate = 0, corruption 
     if (Object.keys(upd).length) {
       await a.update(upd);
       summary.push(a.name);
+      recipientDetails.push(
+        (flPct !== 0 && grantedXp > 0)
+          ? `${a.name} (${signedMod(grantedXp)} XP · Fast Learner ${flPct > 0 ? "+" : ""}${flPct}%)`
+          : (xp ? `${a.name} (${signedMod(grantedXp)} XP)` : a.name)
+      );
     }
   }
   const bits = [
@@ -609,7 +627,8 @@ export async function grantAward(actors, { xp = 0, pf = 0, fate = 0, corruption 
     insanity ? `${signedMod(insanity)} Безумие` : ""
   ].filter(Boolean);
   if (bits.length && summary.length) {
-    await postSimpleCard(null, "Награда отряду", `<p><b>${esc(bits.join(" · "))}</b></p>${reason ? `<p class="gmc-muted">${esc(reason)}</p>` : ""}<p class="gmc-small">Получатели: ${esc(summary.join(", "))}</p>`, {
+    const recText = anyFlApplied ? recipientDetails.join(", ") : summary.join(", ");
+    await postSimpleCard(null, "Награда отряду", `<p><b>${esc(bits.join(" · "))}</b></p>${reason ? `<p class="gmc-muted">${esc(reason)}</p>` : ""}<p class="gmc-small">Получатели: ${esc(recText)}</p>`, {
       icon: "fa-solid fa-award",
       flags: { gmcReward: { xp, pf, fate, corruption, insanity, reason, actors: summary } }
     });

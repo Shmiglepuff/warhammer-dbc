@@ -6,6 +6,7 @@
 import { SKILL_RANKS } from "../../../constants/characteristics.mjs";
 import { SKILLS_DEF, GROUP_SKILLS_DEF } from "../../../constants/skills.mjs";
 import { actorHomeworldKey, homeworldByKey } from "../../../constants/homeworlds.mjs";
+import { fastLearnerPctFromTraits } from "../../../constants/fast-learner.mjs";
 
 export function prepareSkillsAndXp(ctx) {
   const { actor, system, buckets, chars, diseaseAcrobaticsMod, frameState } = ctx;
@@ -87,4 +88,5 @@ export function prepareSkillsAndXp(ctx) {
 
   system.experience.spent   = spentTotal;
   system.experience.current = (system.experience.total || 0) - spentTotal;
+  system.experience.fastLearnerPct = fastLearnerPctFromTraits(buckets.trait);
 }

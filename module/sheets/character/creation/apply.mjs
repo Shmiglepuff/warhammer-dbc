@@ -12,7 +12,7 @@ export class ApplyCreationMixin {
    */
   async _applyCreation(params) {
     const ctx = prepareCreationContext(this, params);
-    const { appliedPaths, rolledRaceFate, nextSubXp } = await applyCreationActorState(this, ctx);
+    const { appliedPaths, rolledRaceFate, nextSubXp, rolledStartCor, fastLearnerXpBonus, fastLearnerPct } = await applyCreationActorState(this, ctx);
     const { traits: originTraits, nlx } = await applyCreationOrigins(this, ctx);
     const grants = await applyCreationGrants(this, ctx, { appliedPaths, nlx });
     if (ctx.raceKey === "astartes") {
@@ -26,6 +26,8 @@ export class ApplyCreationMixin {
 
     const totalTraits = originTraits + grants.traits;
     const subXpNote = nextSubXp > 0 ? `, субраса −${nextSubXp} XP` : "";
+    const flNote = fastLearnerXpBonus ? `, Fast Learner (${fastLearnerPct > 0 ? "+" : ""}${fastLearnerPct}%): ${fastLearnerXpBonus > 0 ? "+" : ""}${fastLearnerXpBonus} XP` : "";
+    const corNote = rolledStartCor > 0 ? `, Порча +${rolledStartCor}` : "";
     ui?.notifications?.info?.(
       `🧙 Создание: ${ctx.race?.label}${ctx.arch ? ` / ${ctx.arch.name}` : ""} — `
       + `Черт ${totalTraits}, Талантов ${grants.talents}`
@@ -38,7 +40,7 @@ export class ApplyCreationMixin {
       + `${grants.miracles ? `, Чудес ${grants.miracles}` : ""}, `
       + `Навыков ${grants.grantedSkills} (бесплатно)`
       + `${grants.implants ? `, имплантов ${grants.implants}` : ""}, `
-      + `снаряжения ${grants.gearN}${subXpNote}.`
+      + `снаряжения ${grants.gearN}${corNote}${flNote}${subXpNote}.`
     );
   }
 }

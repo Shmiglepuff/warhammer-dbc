@@ -127,7 +127,7 @@ export class CharGenAlignLoyalistMixin {
     const card = ([k, x]) => `<a class="cg-card cg-arch ${k === S.archKey ? "on" : ""}" data-arch="${k}" data-search="${esc(`${x.name} ${groupLabel(archGroupOf(x))}`.toLowerCase())}" style="--mc:${RACE_LOOK[x.race]?.c || "#9dffc9"}">
         <span class="ico">${archIcon(k, x)}</span>
         <b>${esc(x.name)}</b>${groups.length > 1 ? `<small class="grp">${esc(groupLabel(archGroupOf(x)))}</small>` : ""}
-        <span class="tags">${x.wounds ? `<span class="cg-tag"><i class="fa-solid fa-heart"></i>${esc(x.wounds)}</span>` : ""}${Object.entries(x.charBonus || {}).map(([c, v]) => `<span class="cg-tag up">${CHARACTERISTICS[c]?.abbr || c} ${v > 0 ? "+" : ""}${v}</span>`).join("")}</span>
+        <span class="tags">${x.wounds ? `<span class="cg-tag"><i class="fa-solid fa-heart"></i>${esc(x.wounds)}</span>` : ""}${x.startCor ? `<span class="cg-tag warn" data-tooltip="Стартовая Порча архетипа"><i class="fa-solid fa-biohazard"></i>+${esc(String(x.startCor))} Cor</span>` : ""}${Object.entries(x.charBonus || {}).map(([c, v]) => `<span class="cg-tag up">${CHARACTERISTICS[c]?.abbr || c} ${v > 0 ? "+" : ""}${v}</span>`).join("")}</span>
       </a>`;
     const grouped = !g && groups.length > 1 && shown.length / groups.length >= 3;
     const cards = grouped
@@ -142,6 +142,7 @@ export class CharGenAlignLoyalistMixin {
         <div class="cg-kpis">
           <span><small>Раны</small><b>${esc(a.wounds || "—")}</b></span>
           ${a.infRoll ? `<span><small>Влияние</small><b>${esc(a.infRoll)}</b></span>` : ""}
+          ${a.startCor ? `<span class="warn" data-tooltip="Стартовая Порча архетипа"><small>Порча</small><b>+${esc(String(a.startCor))}</b></span>` : ""}
           ${a.isPsyker ? `<span class="psy"><small>Дар</small><b>Псайкер</b></span>` : ""}
           ${a.isTechpriest ? `<span class="tech"><small>Культ</small><b>Механикус</b></span>` : ""}
         </div>
@@ -156,6 +157,19 @@ export class CharGenAlignLoyalistMixin {
           ${a.gear ? `<dt>Снаряжение</dt><dd>${esc(ruGearString(a.gear))}</dd>` : ""}
         </dl>
         ${archChoiceHtml}
+        ${a.startCor && typeof a.startCor === "string" && /[dк]/i.test(a.startCor) && S.raceKey !== "harlequin" && S.subKey !== "eldanar" ? (() => {
+          const corVal = Math.max(0, Math.floor(Number(S.archCorRollVal) || 0));
+          const diceNote = Array.isArray(S.archCorRollDice) && S.archCorRollDice.length
+            ? ` <em class="cg-tag">${esc(S.archCorRollDice.join(" + "))} = ${corVal}</em>` : "";
+          return `<div class="cg-aspir-sub cg-hw-cor cg-arch-cor">
+            <span class="cg-aspir-sub-lbl"><i class="fa-solid fa-biohazard"></i> Стартовая Порча (${esc(a.startCor)}):${diceNote}</span>
+            <div class="cg-hw-cor-row">
+              <button type="button" class="cg-raw cg-mini" data-act="arch-roll-cor"><i class="fa-solid fa-dice"></i>Бросить ${esc(a.startCor)}</button>
+              <input type="number" class="cg-hw-cor-input" data-arch-cor-val value="${corVal > 0 ? corVal : ""}" min="0" max="50" placeholder="авто"/>
+              <small class="cg-hint">Если не бросать заранее — ${esc(a.startCor)} бросится автоматически при создании.</small>
+            </div>
+          </div>`;
+        })() : ""}
         ${a.trait ? (() => { const trInfo = describeTraitEntry(a.trait); return `<div class="cg-boon"><h5><i class="fa-solid fa-star"></i>${esc(ruTraitEntry(a.trait.name))}</h5><p>${esc(trInfo.description || "")}</p></div>`; })() : ""}
         ${a.extraTraits?.length ? `<h5>Доп. черты архетипа <em>${a.extraTraits.length}</em></h5><div class="cg-traits">${a.extraTraits.map(renderTraitChipHtml).join("")}</div>` : ""}
       ` : `<div class="cg-empty"><i class="fa-solid fa-hand-pointer"></i>Выберите архетип слева — здесь появится его полное описание.</div>`}</aside>

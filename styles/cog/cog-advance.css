@@ -88,7 +88,31 @@
   font-size: calc(10px + var(--wfz, 0px)); font-variant: normal; letter-spacing: 0.04em;
   line-height: 1; white-space: nowrap; flex: 0 0 auto;
 }
+.wh-cog.wh-cog.wh-holo .advance-cog .panel-title .xp-grant-btn {
+  width: auto; min-width: 0; height: 20px; min-height: 0;
+  padding: 0 7px; margin-left: auto;
+  font-size: calc(10px + var(--wfz, 0px)); font-variant: normal; letter-spacing: 0.04em;
+  line-height: 1; white-space: nowrap; flex: 0 0 auto;
+}
+.wh-cog.wh-cog.wh-holo .advance-cog .panel-title .xp-fl-badge {
+  display: inline-flex; align-items: center; height: 18px;
+  padding: 0 5px; margin-left: 4px;
+  font: 700 calc(9.5px + var(--wfz, 0px))/1 var(--cog-font-data);
+  letter-spacing: 0.04em; white-space: nowrap; flex: 0 0 auto;
+  color: var(--cog-amber);
+  background: rgba(var(--cr-b8924a), 0.16);
+  border: 1px solid color-mix(in srgb, var(--cog-amber) 55%, transparent);
+}
 .wh-cog.wh-cog.wh-holo .advance-cog .panel-title :is(.apt-char-add-btn, .advtal-add-btn) {
   width: 20px; min-width: 20px; height: 20px; min-height: 0;
   padding: 0; line-height: 1; flex: 0 0 auto;
+}
+.wh-xp-grant-dlg { display: flex; flex-direction: column; gap: 8px; padding: 4px 2px; }
+.wh-xp-grant-fld { display: flex; flex-direction: column; gap: 4px; font-size: calc(12px + var(--wfz, 0px)); }
+.wh-xp-grant-chk { display: flex; align-items: center; gap: 6px; font-size: calc(12px + var(--wfz, 0px)); cursor: pointer; }
+.wh-xp-grant-prev {
+  padding: 6px 8px; font: 700 calc(12px + var(--wfz, 0px))/1.3 var(--cog-font-data);
+  color: var(--cog-amber);
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid color-mix(in srgb, var(--cog-amber) 38%, transparent);
 }

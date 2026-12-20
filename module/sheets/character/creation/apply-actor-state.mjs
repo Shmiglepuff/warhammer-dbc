@@ -9,6 +9,7 @@ import { navigatorHouseByKey } from "../../../constants/navigator-houses.mjs";
 import { isAeldariBranch, effectiveAeldariBranch, computeAeldariOriginBundle } from "../../../constants/aeldari-chargen.mjs";
 import { resolveHomeworldEffects } from "../../../constants/homeworlds.mjs";
 import { applyCharShifts, charShiftBudget, parseFateRollTable, evaluateFateRoll } from "../../../apps/chargen/constants.mjs";
+import { fastLearnerPctFromCreation, applyFastLearnerXp } from "../../../constants/fast-learner.mjs";
 import { flushTalentHookQueue } from "../../../helpers/talent-queue.mjs";
 
 export function getFlagSafe(doc, scope, key) {
@@ -27,7 +28,7 @@ export function prepareCreationContext(sheet, params) {
     navigatorHouse = null, spliceAdaptations = null,
     infValue = null, gearPointPicks = null, loyal = null, aeldariOrigin = null,
     archCharPicks = null, subCharPicks = null,
-    fateRollValue = null, halfEldarChoices = null,
+    fateRollValue = null, archCorRollValue = null, halfEldarChoices = null,
     eldanarFriendlyChars = null, eldanarFriendlySkills = null,
     gearUpgrades = null, gearExchanges = null, scopedGp = null
   } = params;
@@ -77,7 +78,7 @@ export function prepareCreationContext(sheet, params) {
     faith, geneSeed, paths, activePathKey,
     gearPicks, gearLibraryPicks, skillPicks, talentPicks, freeTalentPicks, psychicPicks, techPicks,
     navigatorHouse, spliceAdaptations, infValue, gearPointPicks, loyal, aeldariOrigin,
-    fateRollValue, halfEldarChoices,
+    fateRollValue, archCorRollValue, halfEldarChoices,
     eldanarFriendlyChars, eldanarFriendlySkills,
     gearUpgrades, gearExchanges, scopedGp,
     race, arch, sub, past, pastKey,
@@ -92,7 +93,7 @@ export async function applyCreationActorState(sheet, ctx) {
   const {
     raceKey, subraceKey, alignment, ynnariPast, harlequinPast, startingXp,
     charRolls, charShifts, aptitudes, divination, homeworld, faith, geneSeed,
-    paths, activePathKey, infValue, loyal, aeldariOrigin, fateRollValue,
+    paths, activePathKey, infValue, loyal, aeldariOrigin, fateRollValue, archCorRollValue, spliceAdaptations,
     race, arch, sub, past, pastKey, isAelBranch, aelBundle, psyAwakeningOn,
     ynnariRevenantOn, aelPrBonus, drukhariDropImm, aspirList, aspFx, divFx,
     hwResolved, hwFx, house, tradition, hePsyClass
@@ -149,20 +150,29 @@ export async function applyCreationActorState(sheet, ctx) {
   if (arch?.isTechpriest) updates["system.isTechpriest"] = true;
   if (arch?.psykerClass)  updates["system.psyker.class"] = arch.psykerClass;
 
+  const flPct = fastLearnerPctFromCreation({ raceKey, race, past, sub, spliceAdaptations });
+  const prevFlBonus = Number(getFlagSafe(actor, "warhammer-dbc", "fastLearnerStartXpBonus")) || 0;
   const prevBonusXp = Number(getFlagSafe(actor, "warhammer-dbc", "originBonusXp")) || 0;
   const nextBonusXp = Math.max(0, Number(aelBundle?.bonusXp) || 0);
-  if (startingXp != null || nextBonusXp !== prevBonusXp) {
-    const baseTotal = startingXp != null
-      ? Math.max(Number(startingXp) || 0, Number(actor.system.experience?.total) || 0)
-      : (Number(actor.system.experience?.total) || 0);
-    const deltaBonus = nextBonusXp - prevBonusXp;
-    if (startingXp != null && Number(startingXp) > (Number(actor.system.experience?.total) || 0)) {
-      updates["system.experience.total"] = Math.max(0, baseTotal + deltaBonus);
-    } else if (deltaBonus !== 0) {
-      updates["system.experience.total"] = Math.max(0, baseTotal + deltaBonus);
+  const curXpTotal = Number(actor._source?.system?.experience?.total ?? actor.system.experience?.total) || 0;
+  const baseStartXp = startingXp != null ? Math.max(0, Math.trunc(Number(startingXp) || 0)) : null;
+  const nextFlBonus = baseStartXp != null ? applyFastLearnerXp(baseStartXp, flPct).bonus : prevFlBonus;
+  const fastLearnerXpBonus = baseStartXp != null ? nextFlBonus : 0;
+  if (baseStartXp != null || nextBonusXp !== prevBonusXp || nextFlBonus !== prevFlBonus) {
+    const prevBaseOnActor = Math.max(0, curXpTotal - prevFlBonus - prevBonusXp);
+    const nextBase = baseStartXp != null ? Math.max(baseStartXp, prevBaseOnActor) : prevBaseOnActor;
+    const nextTotalXp = Math.max(0, nextBase + nextFlBonus + nextBonusXp);
+    if (nextTotalXp !== curXpTotal) {
+      updates["system.experience.total"] = nextTotalXp;
     }
     if (nextBonusXp !== prevBonusXp) {
       updates["flags.warhammer-dbc.originBonusXp"] = nextBonusXp;
+    }
+    if (baseStartXp != null) {
+      updates["flags.warhammer-dbc.creationBaseStartXp"] = baseStartXp;
+    }
+    if (nextFlBonus !== prevFlBonus) {
+      updates["flags.warhammer-dbc.fastLearnerStartXpBonus"] = nextFlBonus;
     }
   }
   const prevRaceXp = Number(getFlagSafe(actor, "warhammer-dbc", "raceXpCost")) || 0;
@@ -205,6 +215,7 @@ export async function applyCreationActorState(sheet, ctx) {
     }
   }
 
+  let rolledStartCor = 0;
   const extraCorMod = (Number(aspFx?.cor) || 0) + (Number(divFx?.cor) || 0);
   if (raceKey === "harlequin") {
     updates["system.corruption.value"] = 0;
@@ -212,9 +223,18 @@ export async function applyCreationActorState(sheet, ctx) {
     const isEldanar = subraceKey === "eldanar";
     let corSum = 0;
     if (!isEldanar) {
-      for (const src of [race?.startCor, sub?.startCor, arch?.startCor]) {
+      const corSources = [
+        { val: race?.startCor, isArch: false },
+        { val: sub?.startCor, isArch: false },
+        { val: arch?.startCor, isArch: true }
+      ];
+      for (const { val: src, isArch } of corSources) {
         if (!src) continue;
-        corSum += (typeof src === "number") ? src : (await sheet._rollWoundsFormula(String(src)));
+        if (isArch && archCorRollValue != null && Number.isFinite(Number(archCorRollValue)) && Number(archCorRollValue) > 0) {
+          corSum += Math.floor(Number(archCorRollValue));
+        } else {
+          corSum += (typeof src === "number") ? src : (await sheet._rollWoundsFormula(String(src)));
+        }
       }
       for (const expr of (aelBundle?.corExprs || [])) {
         if (!expr) continue;
@@ -230,7 +250,10 @@ export async function applyCreationActorState(sheet, ctx) {
       }
       corSum += extraCorMod + hwCorMod;
     }
-    if (corSum > 0) updates["system.corruption.value"] = corSum;
+    if (corSum > 0) {
+      updates["system.corruption.value"] = corSum;
+      rolledStartCor = corSum;
+    }
   }
 
   if (raceKey === "drukhari") {
@@ -348,7 +371,11 @@ export async function applyCreationActorState(sheet, ctx) {
     }
   }
 
-  const effTotalXp = Math.max(Number(startingXp) || 0, Number(actor.system.experience?.total) || 0);
+  const effTotalXp = Math.max(
+    updates["system.experience.total"] ?? 0,
+    baseStartXp != null ? applyFastLearnerXp(baseStartXp, flPct).total : 0,
+    Number(actor.system.experience?.total) || 0
+  );
   const loyalInfCap = (alignment === "loyalist" && !isAelBranch && raceKey !== "sslyth")
     ? (effTotalXp >= 20000 ? 65 : 60)
     : Infinity;
@@ -376,7 +403,7 @@ export async function applyCreationActorState(sheet, ctx) {
   }
 
   await actor.update(updates);
-  return { appliedPaths, rolledRaceFate, nextSubXp };
+  return { appliedPaths, rolledRaceFate, nextSubXp, rolledStartCor, fastLearnerXpBonus, fastLearnerPct: flPct };
 }
 
 export async function applyCreationPostPools(sheet, ctx, { rolledRaceFate }) {

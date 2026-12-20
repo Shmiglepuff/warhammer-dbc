@@ -22,6 +22,7 @@ import {
 import { gearNameRu } from "../../constants/gear-localization.mjs";
 import { aspirationDesc } from "../../constants/aspirations.mjs";
 import { isDivinationsEnabled } from "../../helpers/houserules.mjs";
+import { fastLearnerPctFromCreation, applyFastLearnerXp } from "../../constants/fast-learner.mjs";
 import { esc } from "../../helpers/html.mjs";
 import {
   GP_KINDS, GP_QUALITY, gearPointCost, CH, ROMAN, APT_MAX, ALIGNS, walksPaths,
@@ -160,7 +161,12 @@ export class CharGenGearDossierMixin {
     const bundle = this._aeldariBundle?.();
     const originInf = Number(bundle?.infBonus) || 0;
     const dropImmInf = (S.raceKey === "drukhari" && !S.subKey && S.drukhariDropImmortality) ? (Number(S.infDropRoll) || 0) : 0;
-    const xpEff = Math.max(Number(S.xpStart) || 0, Number(this.actor.system.experience?.total) || 0);
+    const baseStartXp = Math.max(0, Number(S.xpStart) || 0);
+    const flPctInf = fastLearnerPctFromCreation({
+      raceKey: S.raceKey, race: this.race, past: this.resolved?.past, sub: this.resolved?.sub,
+      spliceAdaptations: S.raceKey === "splice" ? { base: S.spliceBase, extras: S.spliceExtras } : null
+    });
+    const xpEff = Math.max(applyFastLearnerXp(baseStartXp, flPctInf).total, Number(this.actor.system.experience?.total) || 0);
     const loyalInfCap = S.align === "loyalist" && !this._noAlign()
       ? (xpEff >= 20000 ? 65 : 60)
       : Infinity;
@@ -638,7 +644,41 @@ export class CharGenGearDossierMixin {
     const totalOriginXpCost = raceXpCost + subXpCost;
     const minNeededXp = Math.max(raceMinXp, totalOriginXpCost);
     const startXpVal = Math.max(0, Number(S.xpStart) || 0);
-    const xpShort = minNeededXp > 0 && startXpVal < minNeededXp;
+    const flPct = fastLearnerPctFromCreation({
+      raceKey: S.raceKey, race, past, sub,
+      spliceAdaptations: S.raceKey === "splice" ? { base: S.spliceBase, extras: S.spliceExtras } : null
+    });
+    const flCalc = applyFastLearnerXp(startXpVal, flPct);
+    const effectiveStartXp = flCalc.total;
+    const xpShort = minNeededXp > 0 && effectiveStartXp < minNeededXp;
+    const startXpDisp = (() => {
+      const flPart = flCalc.bonus !== 0
+        ? ` ${flCalc.bonus > 0 ? "+" : "−"} ${Math.abs(flCalc.bonus)} (Fast Learner ${flPct > 0 ? "+" : ""}${flPct}%) = ${effectiveStartXp} XP`
+        : "";
+      if (totalOriginXpCost > 0) {
+        const src = raceXpCost && subXpCost ? "раса+субраса" : raceXpCost ? "раса" : "субраса";
+        return `${startXpVal} XP${flPart} (−${totalOriginXpCost} XP ${src} → ${effectiveStartXp - totalOriginXpCost} XP)`;
+      }
+      return flPart ? `${startXpVal} XP${flPart}` : `${startXpVal} XP`;
+    })();
+    const startCorDisp = (() => {
+      if (S.raceKey === "harlequin" || S.subKey === "eldanar") return "";
+      const parts = [];
+      if (race?.startCor) parts.push(`раса +${race.startCor}`);
+      if (sub?.startCor) parts.push(`субраса +${sub.startCor}`);
+      if (arch?.startCor) {
+        if (typeof arch.startCor === "string" && /[dк]/i.test(arch.startCor)) {
+          parts.push(S.archCorRollVal > 0 ? `архетип +${S.archCorRollVal} (${arch.startCor})` : `архетип +${arch.startCor} (автобросок)`);
+        } else {
+          parts.push(`архетип +${arch.startCor}`);
+        }
+      }
+      if (hwFx.cor > 0) parts.push(`родной мир +${hwFx.cor}`);
+      else if (hwFx.corRoll) parts.push(`родной мир +${hwFx.corRoll} (автобросок)`);
+      if (aspFx.cor) parts.push(`стремления +${aspFx.cor}`);
+      if (divFx.cor) parts.push(`предсказание +${divFx.cor}`);
+      return parts.join(" · ");
+    })();
     const shiftsSummary = this._validCharShifts()
       .map(sh => `${CHARACTERISTICS[sh.from]?.abbr || sh.from}−5 → ${CHARACTERISTICS[sh.to]?.abbr || sh.to}+5`)
       .join(", ");
@@ -696,7 +736,7 @@ export class CharGenGearDossierMixin {
             <input type="text" class="cg-name" data-name value="${esc(S.name)}" placeholder="Имя персонажа"/>
             <div class="cg-file-rows">
               ${row("Раса", race?.label)}${row("Прошлое", past?.label)}${row("Субраса", sub?.label || (S.subKey && SUBRACES[S.subKey]))}
-              ${(startXpVal > 0 || totalOriginXpCost > 0) ? row("Стартовый опыт", totalOriginXpCost > 0 ? `${startXpVal} XP (−${totalOriginXpCost} XP ${raceXpCost && subXpCost ? "раса+субраса" : raceXpCost ? "раса" : "субраса"} → ${startXpVal - totalOriginXpCost} XP)` : `${startXpVal} XP`) : ""}
+              ${(startXpVal > 0 || totalOriginXpCost > 0) ? row("Стартовый опыт", startXpDisp) : ""}
               ${S.charMode === "pointbuy" ? row("Распределение", `Сборка (${this._pointBuySpent()} / ${this._pointBuyBudget()} очк.)`) : ""}
               ${shiftsSummary ? row("Смещение хар-к", shiftsSummary) : ""}
               ${S.subKey === "grayman" ? row("Серый Человек", "Связанный псайкер (PR 1) · Blur, Compel, Deja Vu, Invisibility (+1 бPR)") : ""}
@@ -716,7 +756,7 @@ export class CharGenGearDossierMixin {
               ${this._needsVirtue() ? row("Добродетель", loyalVirtueByKey(S.virtue) ? `${loyalVirtueByKey(S.virtue).label} (отражение: ${loyalVirtueByKey(S.virtue).mirror})` : "—") : ""}
               ${row("Архетип", arch?.name)}${row("Легион", lg && S.raceKey === "astartes" ? `${lg.num} ${lg.name}${ch ? ` · ${ch.name}` : ""}` : "")}
               ${this._faithEligible() ? row("Традиция Веры", `${imperialFaithByKey(S.faith)?.name || "—"}${S.patronSaint ? ` · ${S.patronSaint}` : ""}`) : ""}
-              ${row("Раны", woundsDisp)}${aelResourceRow}${row("Влияние", this._infValue() != null ? `${this._infValue()} · Очки Снаряжения ${this._gpBudget()}` : arch?.infRoll)}
+              ${row("Раны", woundsDisp)}${startCorDisp ? row("Стартовая Порча", startCorDisp) : ""}${aelResourceRow}${row("Влияние", this._infValue() != null ? `${this._infValue()} · Очки Снаряжения ${this._gpBudget()}` : arch?.infRoll)}
             </div>
           </div>
         </div>
@@ -753,7 +793,7 @@ export class CharGenGearDossierMixin {
         ${Object.values(S.scopedGp || {}).flat().length ? `<div class="cg-traits">${Object.values(S.scopedGp || {}).flat().map(x => `<span class="cg-trait">${esc(x.name)}</span>`).join("")}</div>` : ""}
         <p class="cg-hint">Комплект и все ручные выборы зафиксированы на этапе «Снаряжение» и будут выданы без дополнительных окон.</p>
         <p class="cg-hint">Характеристики, раны и влияние заполняются только там, где на листе пусто; недостающие черты, таланты и навыки добавятся бесплатно. Повторный запуск безопасен.</p>
-        ${xpShort ? `<div class="cg-boon warn"><h5><i class="fa-solid fa-triangle-exclamation"></i>Недостаточно стартового опыта для происхождения</h5><p>${raceXpCost > 0 ? `Раса «${esc(race?.label || S.raceKey)}» стоит ${raceXpCost} XP${raceMinXp > raceXpCost ? ` (минимум кампании ${raceMinXp} XP)` : ""}. ` : ""}${subXpCost > 0 ? `Субраса «${esc(sub?.label || SUBRACES[S.subKey] || S.subKey)}» стоит ${subXpCost} XP. ` : ""}Стартовый опыт равен ${startXpVal} XP (нужно не менее ${minNeededXp} XP, остаток станет ${startXpVal - totalOriginXpCost} XP). Можно создать по решению ГМа или повысить XP на этапе «Происхождение».</p></div>` : ""}
+        ${xpShort ? `<div class="cg-boon warn"><h5><i class="fa-solid fa-triangle-exclamation"></i>Недостаточно стартового опыта для происхождения</h5><p>${raceXpCost > 0 ? `Раса «${esc(race?.label || S.raceKey)}» стоит ${raceXpCost} XP${raceMinXp > raceXpCost ? ` (минимум кампании ${raceMinXp} XP)` : ""}. ` : ""}${subXpCost > 0 ? `Субраса «${esc(sub?.label || SUBRACES[S.subKey] || S.subKey)}» стоит ${subXpCost} XP. ` : ""}Итоговый стартовый опыт равен ${effectiveStartXp} XP (нужно не менее ${minNeededXp} XP, остаток станет ${effectiveStartXp - totalOriginXpCost} XP). Можно создать по решению ГМа или повысить XP на этапе «Происхождение».</p></div>` : ""}
         ${blocked >= 0 ? `<div class="cg-warn"><i class="fa-solid fa-triangle-exclamation"></i>Не заполнен этап «${esc(this._stepMeta(blocked).title)}»: ${esc(this._blocker(blocked))}. <a data-go="${blocked}">Перейти</a></div>` : ""}
         <span class="cg-stamp"><i class="cg-aquila"></i>ВНЕСЁН В РЕЕСТР</span>
       </div>

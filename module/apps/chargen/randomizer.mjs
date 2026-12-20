@@ -105,6 +105,7 @@ export class CharGenRandomizerMixin {
     }
     if (this._needsVirtue()) S.virtue = rnd(LOYAL_VIRTUES).key;
     const archs = this._archList(); S.archKey = archs.length ? rnd(archs)[0] : ""; S.archGroup = "";
+    S.archCorRollVal = 0; S.archCorRollDice = [];
     if (walksPaths(S)) {
       const pKeys = Object.keys(AZURIANE_PATHS);
       const reqPaths = requiredPathKeys(this.arch).filter(k => AZURIANE_PATHS[k]);

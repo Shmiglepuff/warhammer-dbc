@@ -20,6 +20,7 @@ export async function handleOriginClick(app, _t, d) {
     S.paths = []; S.activePathKey = "";
     S.charShifts = [];
     S.fateRollValue = null; S.fateRollDie = 0;
+    S.archCorRollVal = 0; S.archCorRollDice = [];
     S.halfEldarUnnaturalMode = "two2"; S.halfEldarUnnaturalStats = ["", ""]; S.halfEldarPsyker = "none";
     app._resetAeldariOriginFields();
     if (isAeldariBranch(S.raceKey)) {
@@ -126,6 +127,7 @@ export async function handleOriginClick(app, _t, d) {
     if (S[d.pk] === d.past) return true;
     S[d.pk] = d.past;
     S.subKey = ""; S.paths = []; S.activePathKey = ""; S.archKey = ""; S.archGroup = ""; S.infArch = null; S.infArchRolls = [];
+    S.archCorRollVal = 0; S.archCorRollDice = [];
     app._resetAeldariOriginFields({ keepPast: true });
     app._dropUnavailableArch();
     const shiftCap = app._charShiftLimit();
@@ -294,7 +296,11 @@ export async function handleOriginClick(app, _t, d) {
   if (d.agroup != null) { S.archGroup = d.agroup; app.render(); return true; }
   if (d.arch) {
     const prevAffilKind = app._affilKind?.();
-    if (S.archKey !== d.arch) S.archCharPicks = {};
+    if (S.archKey !== d.arch) {
+      S.archCharPicks = {};
+      S.archCorRollVal = 0;
+      S.archCorRollDice = [];
+    }
     S.archKey = d.arch;
     if (app._affilKind?.() !== prevAffilKind) S.loyAffil = "";
     S.infArch = null; S.infArchRolls = [];

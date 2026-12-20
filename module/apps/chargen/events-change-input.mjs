@@ -171,6 +171,12 @@ export async function handleCharGenChange(app, ev) {
     hw.corRollVal = v > 0 ? Math.min(20, v) : 0;
     app.render();
   }
+  else if (t.matches("[data-arch-cor-val]")) {
+    const v = Math.floor(Number(t.value) || 0);
+    S.archCorRollVal = v > 0 ? Math.min(50, v) : 0;
+    S.archCorRollDice = [];
+    app.render();
+  }
   else if (t.matches("[data-hw-custom-spec]")) {
     const hw = ensureHomeworldState(S);
     hw.customSpec = String(t.value || "").trim();

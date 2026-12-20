@@ -120,6 +120,7 @@ export class CharGenCommitMixin {
         eldanarFriendlyChars: S.subKey === "eldanar" ? [...(S.eldanarFriendlyChars || [])] : [],
         eldanarFriendlySkills: S.subKey === "eldanar" ? [...(S.eldanarFriendlySkills || [])] : [],
         fateRollValue: S.fateRollValue != null ? Number(S.fateRollValue) : null,
+        archCorRollValue: S.archCorRollVal > 0 ? Number(S.archCorRollVal) : null,
         halfEldarChoices: (S.raceKey === "halfEldar" && S.subKey !== "grayman")
           ? {
               unnaturalMode: S.halfEldarUnnaturalMode === "one4" ? "one4" : "two2",

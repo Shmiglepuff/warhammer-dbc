@@ -479,6 +479,20 @@ export async function handleActClick(app, d) {
       }
       return app.render();
     }
+    case "arch-roll-cor": {
+      const arch = app.arch;
+      const formula = typeof arch?.startCor === "string" ? arch.startCor.trim() : "";
+      if (formula && /[dк]/i.test(formula)) {
+        const clean = formula.replace(/^\+/, "").replace(/(\d*)\s*[кК]\s*(\d+)/g, (_, n, f) => `${n || "1"}d${f}`);
+        const roll = await new Roll(clean).evaluate();
+        const dice = (roll.dice || []).flatMap(d => (d.results || []).map(x => Number(x.result) || 0)).filter(n => n > 0);
+        S.archCorRollVal = Math.max(1, Number(roll.total) || 1);
+        S.archCorRollDice = dice;
+        const detail = dice.length > 1 ? ` (${dice.join(" + ")})` : "";
+        ui.notifications?.info(`${arch.name}: стартовая Порча (${formula}) = ${S.archCorRollVal}${detail}`);
+      }
+      return app.render();
+    }
     case "hw-lore-add":
       return app._addCustomHomeworldLore();
     case "tarot-flip": {

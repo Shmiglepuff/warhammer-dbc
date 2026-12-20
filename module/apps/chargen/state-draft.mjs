@@ -186,7 +186,10 @@ export class CharGenStateDraftMixin {
   _dossierStepTitle(i) { return this._stepMeta(i).title; }
 
   _dropUnavailableArch() {
-    if (!this._archList().some(([k]) => k === this.S.archKey)) { this.S.archKey = ""; this.S.archGroup = ""; }
+    if (!this._archList().some(([k]) => k === this.S.archKey)) {
+      this.S.archKey = ""; this.S.archGroup = "";
+      this.S.archCorRollVal = 0; this.S.archCorRollDice = [];
+    }
   }
 
   _go(i) {

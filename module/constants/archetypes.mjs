@@ -96,9 +96,9 @@ export const ARCHETYPES = {
     skills:  "Psyniscience, Schol. Lore (Occult), Deceive или Scrutiny, For. Lore (Warp, Daemons and Psykers)",
     talents: "Psy Rating (×2), 500хр на Психосилы, Meditation или Warp Sense",
     gear:    "L. Bolt Pistol, L. Force Weapon (до R4)",
-    isPsyker: true, psykerClass: "bound", startCor: 1,
+    isPsyker: true, psykerClass: "bound", startCor: "1d10",
     trait: { name: "Sorcerer / Чародей",
-      benefit: "Получает Трейт Psyker с PR2 и +1 Cor. В расчёте психической силы считается Связанным." },
+      benefit: "Получает Трейт Psyker с PR2 и +1d10 Cor. В расчёте психической силы считается Связанным." },
     desc: "Боевой псайкер легиона."
   },
 
@@ -183,22 +183,22 @@ export const ARCHETYPES = {
   // ════════════════════════════════ ПСАЙКЕРЫ ══════════════════════════════
   witch: {
     name: "Ведьма", race: "human", wounds: "8+1d5", charBonus: { wp: 5, per: 2 },
-    isPsyker: true, psykerClass: "unbound", startCor: "1d5",
+    isPsyker: true, psykerClass: "unbound", startCor: "3d5",
     skills:  "Awareness, Psyniscience, For. Lore (Warp, Daemons and Psykers), Deceive или Intimidate, Dodge или Parry",
     talents: "Psy Rating (×3), 1000хр на Психосилы, Jaded, Warp Sense, Weapon Training (Primary), Weapon Training (Las/SP/Shock), Child of the Warp или Sacrifice",
     gear:    "Laspistol/Stub Revolver, Sword (Good.Q)/Neural Whip, Knife (+Mono), Flak Uniform + Flak Vest, Psy-focus",
     trait: { name: "Chaos Psyker / Псайкер Хаоса",
-      benefit: "Получает Трейт Psyker с PR3 и +1d5 Cor. В расчёте психической силы считается Несвязанным." },
+      benefit: "Получает Трейт Psyker с PR3 и +3d5 Cor. В расчёте психической силы считается Несвязанным." },
     desc: "Свободный псайкер, развивший дары без Имперского Санкционирования."
   },
   renegadePsyker: {
     name: "Псайкер", race: "human", wounds: "7+1d5", charBonus: { wp: 10, int: -3 },
-    isPsyker: true, psykerClass: "bound", startCor: 1,
+    isPsyker: true, psykerClass: "bound", startCor: "2d5",
     skills:  "Awareness, Psyniscience+10, Scrutiny, Schol. Lore (Occult), For. Lore (Warp, Daemons and Psykers)+10, Dodge или Parry",
     talents: "Psy Rating (×2), 1000хр на Психосилы, Jaded, Warp Sense, Weapon Training (Primary), Resistance (Psychic Powers), Strong Minded или Warp Whisper",
     gear:    "Force Staff, Knife (+Mono), Flak Uniform",
     trait: { name: "Imperial Sanctioning / Имперское Санкционирование",
-      benefit: "Получает Трейт Psyker с PR2 и +1 Cor. Считается Связанным. Тратя Очко Бесчестия на переброс Феномена, может бесплатно перебросить и вызванный им Прорыв. Начинает со случайным неизлечимым ментальным расстройством (тяжесть не ниже −2)." },
+      benefit: "Получает Трейт Psyker с PR2 и +2d5 Cor. Считается Связанным. Тратя Очко Бесчестия на переброс Феномена, может бесплатно перебросить и вызванный им Прорыв. Начинает со случайным неизлечимым ментальным расстройством (тяжесть не ниже −2)." },
     desc: "Беглец, переживший ужасы Имперского Санкционирования, сохранив рассудок."
   },
   numen: {

@@ -210,7 +210,12 @@ function inspOverview(ctx) {
     ${ixSec("Присутствие", presence)}
     ${ixSec("Субсекторы", subCards ? `<div class="ix-cards">${subCards}</div>` : ixNote("Субсекторы не нанесены."))}
     ${visTerritories.length ? ixSec("Территории и владения", zoneRowsHtml(visTerritories), String(visTerritories.length)) : ""}
-    ${visHazZones.length ? ixSec("Космические зоны и угрозы", zoneRowsHtml(visHazZones), String(visHazZones.length)) : ""}`;
+    ${visHazZones.length ? ixSec("Космические зоны и угрозы", zoneRowsHtml(visHazZones), String(visHazZones.length)) : ""}
+    ${isGM && !ed ? ixSec("Перенос между мирами", `${ixNote("Выгрузите карту сектора, Паутину и звёздные системы в JSON-файл — или загрузите готовый файл из другого мира Foundry.")}
+      <div class="sx-btns">
+        <button type="button" data-act="atlas-export"><i class="fa-solid fa-file-export"></i>Экспорт JSON…</button>
+        <button type="button" data-act="atlas-import" class="go"><i class="fa-solid fa-file-import"></i>Импорт JSON…</button>
+      </div>`) : ""}`;
   // Системы — группами по субсекторам, с поиском
   const groups = {};
   const q = (D.ixq || "").trim().toLowerCase();
@@ -298,6 +303,11 @@ function inspOverview(ctx) {
     ${!protOn ? ixSec("Протекторат отключён", `
       ${ixNote("Консоль Протектората скрыта на карте сектора. Включите её снова, если вашей кампании потребуются колонии, контракты и Фактор Прибыли.")}
       <div class="sx-btns"><button type="button" data-act="prot-enable" class="go"><i class="fa-solid fa-crown"></i>Основать / вернуть Протекторат</button></div>`) : ""}
+    ${ixSec("Перенос между мирами", `${ixNote("Экспорт сохраняет сектор(ы), субсекторы, зоны, маршруты, эпохи, хронику, Паутину (с 3D-диорамами) и актёры звёздных систем со всеми планетами. При импорте все ID перепривяжутся к новому миру.")}
+      <div class="sx-btns">
+        <button type="button" data-act="atlas-export"><i class="fa-solid fa-file-export"></i>Экспорт JSON…</button>
+        <button type="button" data-act="atlas-import" class="go"><i class="fa-solid fa-file-import"></i>Импорт JSON…</button>
+      </div>`)}
     ${ixSec("Готовые атласы и очистка", `${ixNote("«Галактика Империума» создаётся отдельным атласом и не затрагивает ваш текущий сектор. «Очистить карту» стирает контуры и расстановку активного сектора (акторы систем сохраняются).")}
       <div class="sx-btns">
         <button type="button" data-act="preset-imperium" class="go" data-tooltip="Открыть обзорный 3D-атлас «Галактика Империума» (5 Сегментумов, 44 канонических мира, M41/M42, Око Ужаса и Цикатрикс) отдельным слотом"><i class="fa-solid fa-globe"></i>Галактика Империума (M41/M42)</button>

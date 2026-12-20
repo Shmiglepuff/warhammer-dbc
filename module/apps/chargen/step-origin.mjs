@@ -11,6 +11,7 @@ import {
 } from "../../constants/splice-adaptations.mjs";
 import { chargenIcon, subraceIconKey } from "../../constants/chargen-iconography.mjs";
 import { isAeldariBranch, resolveChoicePicks } from "../../constants/aeldari-chargen.mjs";
+import { fastLearnerPctFromCreation, applyFastLearnerXp } from "../../constants/fast-learner.mjs";
 import { esc } from "../../helpers/html.mjs";
 import {
   RACE_LOOK, archetypesFor, inheritedSubracesOf, walksPaths,
@@ -128,22 +129,35 @@ export class CharGenOriginMixin {
     const totalOriginXpCost = raceXpCost + subXpCost;
     const minNeededXp = Math.max(raceMinXp, totalOriginXpCost);
     const startXpVal = Math.max(0, Number(S.xpStart) || 0);
-    const xpShort = minNeededXp > 0 && startXpVal < minNeededXp;
+    const flPct = fastLearnerPctFromCreation({
+      raceKey: S.raceKey, race: r, past: pastR, sub,
+      spliceAdaptations: S.raceKey === "splice" ? { base: S.spliceBase, extras: S.spliceExtras } : null
+    });
+    const flCalc = applyFastLearnerXp(startXpVal, flPct);
+    const effectiveStartXp = flCalc.total;
+    const xpShort = minNeededXp > 0 && effectiveStartXp < minNeededXp;
     const xpPresets = [0, 1000, 2500, 3000, 6000, 9000, 12000, 20000];
+    const flSign = flPct > 0 ? `+${flPct}%` : `${flPct}%`;
+    const flXpNote = flPct !== 0
+      ? `<p class="cg-hint cg-fl-hint"><i class="fa-solid fa-bolt"></i> <b>Fast Learner (${flSign}):</b> ${startXpVal > 0
+          ? `${startXpVal} ${flCalc.bonus >= 0 ? "+" : "−"} ${Math.abs(flCalc.bonus)} = <b>${effectiveStartXp} XP</b> к стартовому опыту`
+          : `применится к стартовому опыту и к опыту за сессии`}</p>`
+      : "";
     const xpBarHtml = `<div class="cg-sec cg-xp-sec">
       <h4><i class="fa-solid fa-coins"></i>Стартовый опыт кампании (XP) <small>влияет на цену расы/субрасы, Шаги Путей и таланты «Смелости»</small></h4>
       <div class="cg-xp-bar">
         <label class="cg-xp-field"><span>Стартовый XP</span><input type="number" class="cg-xp-input" data-xp-start value="${startXpVal}" min="0" step="100"/></label>
         <div class="cg-pills cg-xp-presets">${xpPresets.map(v => `<a class="cg-pill ${startXpVal === v ? "on" : ""}" data-xp-preset="${v}">${v}</a>`).join("")}</div>
       </div>
+      ${flXpNote}
       ${minNeededXp > 0 ? `<div class="cg-boon ${xpShort ? "warn" : "ok"} cg-sub-xp-box">
         <h5><i class="fa-solid ${xpShort ? "fa-triangle-exclamation" : "fa-circle-check"}"></i>${raceXpCost > 0 ? `Раса «${esc(r?.label || S.raceKey)}»: −${raceXpCost} XP${raceMinXp > raceXpCost ? ` (мин. ${raceMinXp} XP)` : ""}` : ""}${raceXpCost > 0 && subXpCost > 0 ? " · " : ""}${subXpCost > 0 ? `Субраса «${esc(sub?.label || SUBRACES[S.subKey] || S.subKey)}»: −${subXpCost} XP` : ""}</h5>
         <p>${xpShort
-          ? `Стартовый опыт (${startXpVal} XP) меньше требуемого (${minNeededXp} XP). Можно продолжить по решению ГМа или поднять стартовый XP.`
-          : `После вычета стартовой цены (${totalOriginXpCost} XP) останется свободно <b>${startXpVal - totalOriginXpCost} XP</b>.`}</p>
+          ? `Итоговый стартовый опыт (${effectiveStartXp} XP) меньше требуемого (${minNeededXp} XP). Можно продолжить по решению ГМа или поднять стартовый XP.`
+          : `После вычета стартовой цены (${totalOriginXpCost} XP) останется свободно <b>${effectiveStartXp - totalOriginXpCost} XP</b>.`}</p>
         ${xpShort ? `<div class="cg-xp-fix"><a class="cg-pill on" data-xp-preset="${minNeededXp}"><i class="fa-solid fa-arrow-up"></i>Установить стартовый XP = ${minNeededXp}</a></div>` : ""}
       </div>` : ""}
-      ${walksPaths(S) ? `<p class="cg-hint"><i class="fa-solid fa-route"></i> Стартовых Шагов Путей Азуриан при ${startXpVal} XP: <b>${this._pathStepBudget()}</b> (4 базовых + ${this._pathStepBudget() - 4} за стартовый XP).</p>` : ""}
+      ${walksPaths(S) ? `<p class="cg-hint"><i class="fa-solid fa-route"></i> Стартовых Шагов Путей Азуриан при ${effectiveStartXp} XP: <b>${this._pathStepBudget()}</b> (4 базовых + ${this._pathStepBudget() - 4} за стартовый XP).</p>` : ""}
     </div>`;
     const subCards = subs.length ? `<div class="cg-sec"><h4><i class="fa-solid fa-code-branch"></i>${isInheritedSub ? "Субраса (от Прошлого)" : "Субраса"} <small>необязательно · стоит опыта</small></h4>
       <div class="cg-subs">

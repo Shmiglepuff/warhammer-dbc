@@ -7731,9 +7731,79 @@ html.wh-anim-off #wh-sector :is(
 .warhammer-dbc.wh-sx-dlg :is(.dialog-buttons, .form-footer) button[data-button="ok"],
 .warhammer-dbc.wh-sx-dlg :is(.dialog-buttons, .form-footer) button[data-button="gen"],
 .warhammer-dbc.wh-sx-dlg :is(.dialog-buttons, .form-footer) button[data-action="ok"],
-.warhammer-dbc.wh-sx-dlg :is(.dialog-buttons, .form-footer) button[data-action="save"] {
+.warhammer-dbc.wh-sx-dlg :is(.dialog-buttons, .form-footer) button[data-action="save"],
+.warhammer-dbc.wh-sx-dlg :is(.dialog-buttons, .form-footer) button[data-action="download"],
+.warhammer-dbc.wh-sx-dlg :is(.dialog-buttons, .form-footer) button[data-action="import"] {
   border-image: url("../../assets/rogue-trader/ui/rt-btn-emerald.webp") 30 44 30 44 fill / 5px 8px stretch;
   color: #ffffff;
+}
+.warhammer-dbc.wh-sx-dlg .sx-xfer-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.warhammer-dbc.wh-sx-dlg .sx-xfer-checks,
+.warhammer-dbc.wh-sx-dlg .sx-xfer-opts {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.warhammer-dbc.wh-sx-dlg .sx-xfer-preview {
+  padding: 8px 10px;
+  border: 1px solid var(--sx-edge-soft);
+  background: var(--sx-well);
+}
+.warhammer-dbc.wh-sx-dlg .sx-xfer-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: 6px;
+}
+.warhammer-dbc.wh-sx-dlg .sx-xfer-stats > div {
+  padding: 5px 7px;
+  border: 1px solid var(--sx-edge-soft);
+  background: var(--sx-bg-0);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.warhammer-dbc.wh-sx-dlg .sx-xfer-stats small {
+  font-size: calc(10px + var(--wfz, 0px));
+  color: var(--sx-ink-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.warhammer-dbc.wh-sx-dlg .sx-xfer-stats b {
+  font-family: var(--f-data);
+  font-size: calc(13px + var(--wfz, 0px));
+  color: var(--sx-ink-hi);
+}
+.warhammer-dbc.wh-sx-dlg .sx-xfer-names,
+.warhammer-dbc.wh-sx-dlg .sx-xfer-meta {
+  margin-top: 6px;
+  font-size: calc(11.5px + var(--wfz, 0px));
+  color: var(--sx-ink-dim);
+}
+.warhammer-dbc.wh-sx-dlg .sx-xfer-names b {
+  color: var(--sx-ink-hi);
+}
+.warhammer-dbc.wh-sx-dlg .sx-xfer-err {
+  color: #f38088;
+  font-size: calc(12px + var(--wfz, 0px));
+  font-weight: 600;
+}
+.warhammer-dbc.wh-sx-dlg .sx-xfer-paste-box summary {
+  cursor: pointer;
+  font-size: calc(11.5px + var(--wfz, 0px));
+  color: var(--sx-acc);
+  margin-bottom: 4px;
+}
+.warhammer-dbc.wh-sx-dlg .sx-xfer-file {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px dashed var(--sx-edge);
+  background: var(--sx-well);
+  color: var(--sx-ink);
+  cursor: pointer;
 }
 .px-acq-banner,
 .wh-extr-menu.sx-menu {

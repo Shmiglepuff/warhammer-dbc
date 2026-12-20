@@ -9,6 +9,7 @@ import {
 } from "./util.mjs";
 import { postSimpleCard } from "./cards.mjs";
 import { getPartyActors, applyHealing, rollSkillCheck } from "./adapter.mjs";
+import { fastLearnerPctFromActor, applyFastLearnerXp } from "../../constants/fast-learner.mjs";
 import { appendSessionLog } from "./campaign-hub.mjs";
 
 const BaseApp = makeAppBase();
@@ -77,9 +78,12 @@ export class Downtime40kApp extends BaseApp {
         await applyHealing(a, healAmt, { clearFatigue: true, clearCrit: days >= 5 });
         lines.push(`<b>${esc(a.name)}:</b> лечение в лазарете (+${healAmt} ран, усталость снята${days >= 5 ? ", крит-раны залечены" : ""}).${note ? ` <i>${esc(note)}</i>` : ""}`);
       } else if (act === "train") {
-        const xpGain = Math.min(200, Math.max(50, Math.round(days / 7) * 50));
-        await a.update({ "system.experience.total": (Number(s.experience?.total) || 0) + xpGain });
-        lines.push(`<b>${esc(a.name)}:</b> усердные тренировки (+${xpGain} XP).${note ? ` <i>${esc(note)}</i>` : ""}`);
+        const baseXp = Math.min(200, Math.max(50, Math.round(days / 7) * 50));
+        const flPct = fastLearnerPctFromActor(a);
+        const calc = applyFastLearnerXp(baseXp, flPct);
+        await a.update({ "system.experience.total": (Number(s.experience?.total) || 0) + calc.total });
+        const flStr = calc.bonus !== 0 ? ` (база ${baseXp}, Fast Learner ${flPct > 0 ? "+" : ""}${flPct}%)` : "";
+        lines.push(`<b>${esc(a.name)}:</b> усердные тренировки (+${calc.total} XP${flStr}).${note ? ` <i>${esc(note)}</i>` : ""}`);
       } else if (act === "maintain") {
         const updates = [];
         for (const it of a.items) {

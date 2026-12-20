@@ -13,6 +13,7 @@ import { esc } from "../../../helpers/html.mjs";
 import { charImpCostFor, loyalAffilFriendly } from "./advance-chars.mjs";
 import { skillCumCostFor } from "./advance-skills.mjs";
 import { pickFreeBodySide, planFrameInstallTransition, systemDefForImplant } from "../../../apps/surgeon-catalog.mjs";
+import { fastLearnerPctFromActor, applyFastLearnerXp } from "../../../constants/fast-learner.mjs";
 
 export function bindAdvanceMeta(html) {
   // ── Снаряжение и импланты ──────────────────────────────────────────────
@@ -266,5 +267,66 @@ export function bindAdvanceMeta(html) {
       else                             arr[i].name = el.value;
     });
     await this.actor.update({ "system.advanceTalents": arr });
+  });
+
+  // ── Начисление опыта за сессию с автоматическим учётом Fast Learner (X)% ─
+  html.find(".xp-grant-btn").click(async ev => {
+    ev.preventDefault();
+    const actor = this.actor;
+    const flPct = fastLearnerPctFromActor(actor);
+    const flSign = flPct > 0 ? `+${flPct}%` : `${flPct}%`;
+    const DialogV2 = globalThis.foundry?.applications?.api?.DialogV2;
+    if (!DialogV2) return;
+    const content = `<div class="wh-xp-grant-dlg">
+      <label class="wh-xp-grant-fld">
+        <span>Базовый опыт за сессию / награду (XP):</span>
+        <input type="number" name="baseXp" class="wh-xp-grant-in" value="300" step="50" autofocus/>
+      </label>
+      ${flPct !== 0
+        ? `<label class="wh-xp-grant-chk"><input type="checkbox" name="applyFl" class="wh-xp-grant-fl" checked/><span>Учитывать <b>Fast Learner (${flSign})</b></span></label>`
+        : `<p class="hint">Трейт Fast Learner не активен — начисляется точная сумма.</p>`}
+      <div class="wh-xp-grant-prev"></div>
+    </div>`;
+    const calcPreview = (baseVal, useFl) => {
+      const c = applyFastLearnerXp(baseVal, useFl ? flPct : 0);
+      if (c.bonus !== 0) {
+        return `Итого к начислению: ${c.total >= 0 ? "+" : ""}${c.total} XP (база ${c.base}, Fast Learner ${c.bonus > 0 ? "+" : ""}${c.bonus})`;
+      }
+      return `Итого к начислению: ${c.total >= 0 ? "+" : ""}${c.total} XP`;
+    };
+    const res = await DialogV2.prompt({
+      classes: ["warhammer-dbc", "wh-cog", "wh-holo"],
+      window: { title: `Начислить опыт · ${actor.name}`, icon: "fa-solid fa-star" },
+      content,
+      render: (_e, dlg) => {
+        const root = dlg?.element ?? dlg;
+        const inp = root?.querySelector(".wh-xp-grant-in");
+        const chk = root?.querySelector(".wh-xp-grant-fl");
+        const prev = root?.querySelector(".wh-xp-grant-prev");
+        const sync = () => {
+          if (!prev) return;
+          prev.textContent = calcPreview(Number(inp?.value) || 0, chk ? chk.checked : false);
+        };
+        inp?.addEventListener("input", sync);
+        chk?.addEventListener("change", sync);
+        sync();
+      },
+      ok: {
+        label: "Начислить",
+        icon: "fa-solid fa-check",
+        callback: (_e, btn) => ({
+          base: Number(btn.form?.elements?.baseXp?.value) || 0,
+          useFl: btn.form?.elements?.applyFl ? !!btn.form.elements.applyFl.checked : false
+        })
+      },
+      rejectClose: false
+    }).catch(() => null);
+    if (!res || !res.base) return;
+    const calc = applyFastLearnerXp(res.base, res.useFl ? flPct : 0);
+    const curTotal = Number(actor.system?.experience?.total) || 0;
+    const nextTotal = Math.max(0, curTotal + calc.total);
+    await actor.update({ "system.experience.total": nextTotal });
+    const flInfo = calc.bonus !== 0 ? ` (база ${calc.base}, Fast Learner ${flSign}: ${calc.bonus > 0 ? "+" : ""}${calc.bonus})` : "";
+    ui.notifications?.info(`${actor.name}: начислено ${calc.total >= 0 ? "+" : ""}${calc.total} XP${flInfo}. Всего: ${nextTotal} XP.`);
   });
 }

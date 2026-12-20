@@ -94,11 +94,14 @@ export class CharGenDraftStorageMixin {
           : []
       },
       sets: [], active: 0, assign: {}, armed: null, rolled: false,
-      xpStart: Math.max(0, Number(sys.experience?.total) || 0),
+      xpStart: Math.max(0, Number(
+        this.actor.getFlag?.("warhammer-dbc", "creationBaseStartXp") ?? sys.experience?.total
+      ) || 0),
       charMode: "roll",
       pointBuy: Object.fromEntries(CH.map(k => [k, POINT_BUY_MIN])),
       charShifts: [],
       fateRollValue: null, fateRollDie: 0,
+      archCorRollVal: 0, archCorRollDice: [],
       halfEldarUnnaturalMode: "two2",
       halfEldarUnnaturalStats: ["", ""],
       halfEldarPsyker: "none",
@@ -231,6 +234,8 @@ export class CharGenDraftStorageMixin {
           .slice(0, 4);
         S.fateRollValue = S.fateRollValue != null && Number.isFinite(Number(S.fateRollValue)) ? Number(S.fateRollValue) : null;
         S.fateRollDie = Number(S.fateRollDie) || 0;
+        S.archCorRollVal = Math.max(0, Math.min(50, Math.floor(Number(S.archCorRollVal) || 0)));
+        S.archCorRollDice = Array.isArray(S.archCorRollDice) ? S.archCorRollDice.map(n => Math.floor(Number(n) || 0)).filter(n => n > 0).slice(0, 10) : [];
         S.halfEldarUnnaturalMode = S.halfEldarUnnaturalMode === "one4" ? "one4" : "two2";
         S.halfEldarUnnaturalStats = [
           CH.includes(S.halfEldarUnnaturalStats?.[0]) ? S.halfEldarUnnaturalStats[0] : "",
