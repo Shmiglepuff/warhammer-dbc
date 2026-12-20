@@ -71,7 +71,7 @@ html .application.wh-cwx.wh-cog.wh-holo .m-bio      { --mc: #a4eb62; --mc2: #be6
 
 html .application.wh-cwx.wh-cog.wh-holo .cwx-k {
   font-family: var(--cs-f-ui) !important;
-  letter-spacing: 0.14em !important;
+  letter-spacing: 0.06em !important;
   color: var(--cs-muted) !important;
 }
 
@@ -128,7 +128,7 @@ html .application.wh-cwx.wh-cog.wh-holo .cwx-pcard:hover {
 
 html .application.wh-cwx.wh-cog.wh-holo .cwx-pcard.active {
   border-image-source: var(--rt-chat-btn-url) !important;
-  border-image-slice: 26 34 26 34 fill !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
   border-image-width: 6px 8px !important;
   background: radial-gradient(ellipse at 24% 50%, color-mix(in srgb, var(--mc) 20%, transparent), transparent 72%) !important;
   box-shadow: none !important;
@@ -214,7 +214,7 @@ html .application.wh-cwx.wh-cog.wh-holo .cwx-new button {
   border: 5px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-btn-url) !important;
-  border-image-slice: 26 34 26 34 fill !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
   border-image-width: 5px 8px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
@@ -405,7 +405,7 @@ html .application.wh-cwx.wh-cog.wh-holo .cwx-modes button {
   gap: 4px !important;
   border: 5px solid transparent !important;
   border-radius: 0 !important;
-  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 28 18 28 fill / 5px 8px stretch !important;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 76 18 84 fill / 5px 8px stretch !important;
   background: transparent !important;
   box-shadow: none !important;
   color: var(--cs-muted) !important;
@@ -501,7 +501,7 @@ html .application.wh-cwx.wh-cog.wh-holo .cwx-gauge {
   padding: 6px 8px 8px !important;
   border: 6px solid transparent !important;
   border-image-source: var(--rt-chat-auspex-url) !important;
-  border-image-slice: 24 34 24 34 fill !important;
+  border-image-slice: var(--rt-auspex-well-slice, 38 44 38 44) fill !important;
   border-image-width: 6px 8px !important;
   border-image-repeat: stretch !important;
   background: color-mix(in srgb, var(--cs-bg-0) 86%, transparent) !important;
@@ -523,7 +523,7 @@ html .application.wh-cwx.wh-cog.wh-holo .cwx-gauge-v {
 
 html .application.wh-cwx.wh-cog.wh-holo .cwx-gauge-v small {
   color: var(--cs-muted) !important;
-  letter-spacing: 0.16em !important;
+  letter-spacing: 0.06em !important;
 }
 
 html .application.wh-cwx.wh-cog.wh-holo .cwx-gauge-v b {
@@ -552,7 +552,7 @@ html .application.wh-cwx.wh-cog.wh-holo .cwx-bars {
   gap: 4px !important;
   border: 6px solid transparent !important;
   border-image-source: var(--rt-chat-auspex-url) !important;
-  border-image-slice: 24 34 24 34 fill !important;
+  border-image-slice: var(--rt-auspex-well-slice, 38 44 38 44) fill !important;
   border-image-width: 6px 8px !important;
   border-image-repeat: stretch !important;
   background:
@@ -596,7 +596,7 @@ html .application.wh-cwx.wh-cog.wh-holo .cwx-bar > span {
   top: 50% !important;
   transform: translateY(-50%) !important;
   font-family: var(--cs-f-num) !important;
-  font-size: calc(9.5px + var(--wfz, 0px)) !important;
+  font-size: calc(10px + var(--wfz, 0px)) !important;
   color: var(--cs-ink-hi) !important;
   text-shadow: 0 1px 3px #000, 0 0 4px #000 !important;
   mix-blend-mode: normal !important;
@@ -615,7 +615,7 @@ html .application.wh-cwx.wh-cog.wh-holo .cwx-shift {
   border: 8px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-btn-url) !important;
-  border-image-slice: 26 34 26 34 fill !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
   border-image-width: 8px 14px !important;
   border-image-repeat: stretch !important;
   background:
@@ -625,7 +625,7 @@ html .application.wh-cwx.wh-cog.wh-holo .cwx-shift {
   font-family: var(--cs-f-title) !important;
   font-weight: 700 !important;
   font-size: calc(14px + var(--wfz2, 0px)) !important;
-  letter-spacing: 0.14em !important;
+  letter-spacing: 0.06em !important;
   text-transform: uppercase !important;
   text-shadow: 0 2px 5px #000 !important;
   box-shadow: none !important;
@@ -775,7 +775,7 @@ html .application.wh-cwx.wh-cog.wh-holo .cwx-groups button:hover {
 
 html .application.wh-cwx.wh-cog.wh-holo .cwx-groups button.active {
   border-image-source: var(--rt-chat-btn-url) !important;
-  border-image-slice: 26 34 26 34 fill !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
   background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--mc) 20%, transparent), transparent 76%) !important;
   color: var(--cs-ink-hi) !important;
   box-shadow: none !important;
@@ -813,7 +813,7 @@ html .application.wh-cwx.wh-cog.wh-holo .cwx-kinds button:hover {
 html .application.wh-cwx.wh-cog.wh-holo .cwx-cat.active,
 html .application.wh-cwx.wh-cog.wh-holo .cwx-kinds button.active {
   border-image-source: var(--rt-chat-btn-url) !important;
-  border-image-slice: 26 34 26 34 fill !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
   background: radial-gradient(ellipse at 50% 45%, color-mix(in srgb, var(--mc) 22%, transparent), transparent 76%) !important;
   box-shadow: none !important;
   filter: brightness(1.16) drop-shadow(0 0 8px color-mix(in srgb, var(--mc) 55%, var(--cs-glow)));
@@ -935,7 +935,7 @@ html .application.wh-cwx.wh-cog.wh-holo .cwx-rarity button:hover {
 
 html .application.wh-cwx.wh-cog.wh-holo .cwx-rarity button.active {
   border-image-source: var(--rt-chat-btn-url) !important;
-  border-image-slice: 26 34 26 34 fill !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
   transform: translateY(-2px) !important;
   background: transparent !important;
   box-shadow: none !important;
@@ -978,7 +978,7 @@ html .application.wh-cwx.wh-cog.wh-holo .cwx-inline input[type="number"] {
 html .application.wh-cwx.wh-cog.wh-holo .cwx-mini {
   padding: 3px 8px;
   border: 4px solid transparent;
-  border-image: var(--rt-chat-btn-url) 26 34 26 34 fill / 4px 6px stretch;
+  border-image: var(--rt-chat-btn-url) var(--rt-chat-btn-slice, 30 44 30 44) fill / 4px 6px stretch;
   color: var(--cs-rim-hi) !important;
   text-decoration: none;
 }
@@ -1010,7 +1010,7 @@ html .application.wh-cwx.wh-cog.wh-holo .cwx-seg button:hover {
 
 html .application.wh-cwx.wh-cog.wh-holo .cwx-seg button.active {
   border-image-source: var(--rt-chat-btn-url) !important;
-  border-image-slice: 26 34 26 34 fill !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
   background: radial-gradient(ellipse at 50% 45%, color-mix(in srgb, var(--mc) 22%, transparent), transparent 76%) !important;
   box-shadow: none !important;
   filter: brightness(1.18) drop-shadow(0 0 7px color-mix(in srgb, var(--mc) 55%, var(--cs-glow)));
@@ -1131,7 +1131,7 @@ html .application.wh-cwx.wh-cog.wh-holo .cwx-tg:has(input:focus-visible) {
 
 html .application.wh-cwx.wh-cog.wh-holo .cwx-tg.on {
   border-image-source: var(--rt-chat-btn-url) !important;
-  border-image-slice: 26 34 26 34 fill !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
   background: radial-gradient(ellipse at 22% 50%, color-mix(in srgb, var(--ok) 18%, transparent), transparent 72%) !important;
   filter: brightness(1.14) drop-shadow(0 0 7px color-mix(in srgb, var(--ok) 45%, transparent));
 }
@@ -1269,7 +1269,7 @@ html .application.wh-cwx.wh-cog.wh-holo .cwx-vatwrap {
   border: 8px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-auspex-url) !important;
-  border-image-slice: 24 34 24 34 fill !important;
+  border-image-slice: var(--rt-auspex-well-slice, 38 44 38 44) fill !important;
   border-image-width: 8px 10px !important;
   border-image-repeat: stretch !important;
   background:

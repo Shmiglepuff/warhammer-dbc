@@ -12,22 +12,29 @@
   --nl-blood: var(--c-c41e2a);
   --nl-blood-hi: #ff4a52;
   --nl-bolt: var(--c-8fc4ff);
-  --nl-font: var(--cs-f-ui, var(--wf-label, "WH Oswald", "Oswald", "Bahnschrift SemiCondensed", "Roboto Condensed", sans-serif));
+  --nl-font: var(--cs-f-ui, var(--wf-label, "WH PT Sans Narrow", "WH Cuprum", sans-serif));
 }
 
 /* ══════════════════════ ВИДЖЕТ ══════════════════════ */
 #wh-nl-widget {
-  position: fixed; z-index: 58; width: 248px; pointer-events: auto; user-select: none;
+  position: fixed; z-index: 58; width: 256px; pointer-events: auto; user-select: none;
   font-family: var(--cs-f-ui, var(--nl-font)); color: var(--rt-bone, var(--nl-bone));
-  background: var(--nl-ink); border: 1px solid var(--nl-line); border-radius: 5px;
-  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.72); overflow: hidden;
+  border: 9px solid transparent;
+  border-image: var(--rt-chat-panel-url) var(--rt-chat-panel-slice, 78) fill / 10px stretch;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-1, #0b1430) 86%, var(--nl-deep)), color-mix(in srgb, var(--cs-bg-0, #05070d) 92%, var(--nl-ink)));
+  border-radius: 2px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.82); overflow: hidden;
 }
 #wh-nl-widget.collapsed .nlw-body { display: none; }
 #wh-nl-widget.collapsed .nlw-collapse { transform: rotate(-90deg); }
 .nlw-head {
-  display: flex; align-items: center; gap: 7px; padding: 5px 9px; cursor: grab;
-  font-size: 0.7em; letter-spacing: 0.22em; font-weight: 700; color: var(--nl-bolt);
-  background: var(--c-0b1430); border-bottom: 1px solid var(--nl-line);
+  display: flex; align-items: center; gap: 7px; padding: 5px 10px; cursor: grab;
+  font-size: calc(11px + var(--wfz, 0px)); letter-spacing: 0.05em; font-weight: 700; color: var(--nl-bolt);
+  border: 3px solid transparent;
+  border-left-width: 10px;
+  border-right-width: 10px;
+  border-image: var(--cs-sec-bar-url, url("../assets/rogue-trader/sheet/cs-sec-bar.webp")) 15 62 15 62 fill / 3px 10px stretch;
+  background: transparent;
 }
 .nlw-head em { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; letter-spacing: 0.04em; color: var(--nl-mute); font-weight: 400; }
 .nlw-collapse { cursor: pointer; transition: transform 0.15s; color: var(--nl-mute); }
@@ -36,8 +43,8 @@
 
 .nlw-dial { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 8px; }
 .nlw-num { display: flex; flex-direction: column; align-items: center; line-height: 1; padding: 4px 0; border: 1px solid var(--nl-line); border-radius: 4px; background: var(--nl-deep); }
-.nlw-num b { font-size: 1.9em; color: var(--nl-bone); }
-.nlw-num small { font-size: 0.6em; letter-spacing: 0.14em; color: var(--nl-mute); text-transform: uppercase; }
+.nlw-num b { font-size: 1.8em; font-family: var(--cs-f-num); color: var(--nl-bone); }
+.nlw-num small { font-size: calc(10px + var(--wfz, 0px)); letter-spacing: 0.05em; color: var(--nl-mute); text-transform: uppercase; }
 .nlw-num.t3 b { color: #ffb0a0; }
 .nlw-num.t6 b { color: var(--nl-blood-hi); }
 .nlw-num.t9 { border-color: var(--nl-blood); box-shadow: inset 0 0 14px -4px var(--nl-blood); }
@@ -51,30 +58,46 @@
 .nlw-pm a { display: block; width: 20px; text-align: center; line-height: 16px; border: 1px solid var(--nl-line); border-radius: 3px; cursor: pointer; background: var(--nl-deep); }
 .nlw-pm a:hover { color: #ffffff; border-color: var(--nl-bolt); }
 
-.nlw-eff { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 0.72em; line-height: 1.25; }
+.nlw-eff { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: calc(11px + var(--wfz, 0px)); line-height: 1.3; }
 .nlw-eff li { display: grid; grid-template-columns: 24px 1fr; gap: 4px; color: var(--cs-muted, #9aa6c2); }
 .nlw-eff li b { color: inherit; }
 .nlw-eff li.on { color: var(--nl-bone); }
 .nlw-eff li.on b { color: var(--nl-blood-hi); }
 
 .nlw-row { display: flex; align-items: center; gap: 6px; }
-.nlw-k { font-size: 0.66em; letter-spacing: 0.14em; text-transform: uppercase; color: var(--nl-mute); }
+.nlw-k { font-size: calc(10.5px + var(--wfz, 0px)); letter-spacing: 0.04em; text-transform: uppercase; color: var(--nl-mute); }
 .nlw-lights { display: flex; gap: 3px; }
-.nlw-light { width: 24px; height: 22px; display: grid; place-items: center; border: 1px solid var(--nl-line); border-radius: 3px; color: var(--nl-mute); background: var(--nl-deep); }
+.nlw-light { width: 24px; height: 22px; display: grid; place-items: center; border: 1px solid var(--nl-line); border-radius: 2px; color: var(--nl-mute); background: var(--nl-deep); }
 .nlw-light[data-light] { cursor: pointer; }
 .nlw-light.on { color: var(--nl-ink); background: var(--nl-bolt); border-color: var(--nl-bolt); }
-.nlw-shift { flex: 1; min-width: 0; min-height: calc(24px + var(--wfz, 0px)); height: auto; font-size: 0.72em; background: var(--nl-deep); color: var(--nl-bone); border: 1px solid var(--nl-line); }
-
-.nlw-acts { display: flex; gap: 4px; }
-.nlw-btn {
-  flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 4px 6px;
-  font-size: 0.74em; letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer;
-  border: 1px solid var(--c-5a1219); border-radius: 3px; color: var(--nl-bone); background: linear-gradient(180deg, var(--c-3a0c12), var(--c-1d0609));
+.nlw-shift {
+  flex: 1; min-width: 0; min-height: calc(26px + var(--wfz, 0px)); height: auto;
+  font-size: calc(11px + var(--wfz, 0px)); font-family: var(--cs-f-ui);
+  border: 1px solid transparent;
+  border-image: var(--cs-well-slot-url, url("../assets/rogue-trader/sheet/cs-well-slot.webp")) 26 32 26 32 / 3px 5px stretch;
+  background-color: var(--cs-well, var(--nl-deep));
+  background-image: var(--cs-chevron-url);
+  background-repeat: no-repeat;
+  background-position: right 7px center;
+  background-size: 9px 6px;
+  padding: 2px 22px 2px 8px;
+  color: var(--cs-ink-hi, var(--nl-bone));
+  -webkit-appearance: none;
+          appearance: none;
 }
-.nlw-btn:hover { border-color: var(--nl-blood-hi); color: #ffffff; }
+
+.nlw-acts { display: flex; gap: 5px; }
+.nlw-btn {
+  flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 4px 8px;
+  font-size: calc(11px + var(--wfz, 0px)); font-family: var(--cs-f-ui); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer;
+  border: 4px solid transparent; border-left-width: 6px; border-right-width: 6px;
+  border-image: url("../assets/rogue-trader/ui/rt-btn-crimson.webp") 30 44 30 44 fill / 4px 6px stretch;
+  color: var(--nl-bone); background: transparent;
+}
+.nlw-btn:hover { filter: brightness(1.22); color: #ffffff; }
 .nlw-btn[disabled] { opacity: 0.45; pointer-events: none; }
 .nlw-acts .nlw-btn:last-child:not(:first-child) { flex: 0 0 auto; }
-.nlw-log { list-style: none; margin: 0; padding: 5px 0 0; border-top: 1px dashed var(--nl-line); font-size: 0.68em; display: flex; flex-direction: column; gap: 2px; }
+.nlw-log { list-style: none; margin: 0; padding: 5px 0 0; border-top: 1px dashed var(--nl-line); font-size: calc(10.5px + var(--wfz, 0px)); display: flex; flex-direction: column; gap: 2px; }
 .nlw-log li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 4px; color: var(--nl-mute); }
 .nlw-log b.up { color: var(--nl-blood-hi); }
 .nlw-log b.down { color: var(--nl-bolt); }
@@ -135,7 +158,7 @@ body.wh-hud-on #wh-nl-widget { bottom: auto; }
   border: 5px solid transparent;
   border-radius: 0;
   border-image-source: var(--rt-chat-btn-url);
-  border-image-slice: 26 34 26 34 fill;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill;
   border-image-width: 5px 7px;
   border-image-repeat: stretch;
   background: transparent;
@@ -170,7 +193,7 @@ body.wh-hud-on #wh-nl-widget { bottom: auto; }
   border: 5px solid transparent;
   border-radius: 0;
   border-image-source: var(--rt-chat-btn-url);
-  border-image-slice: 26 34 26 34 fill;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill;
   border-image-width: 5px 7px;
   border-image-repeat: stretch;
   background: transparent;
@@ -211,7 +234,7 @@ body.wh-hud-on #wh-nl-widget { bottom: auto; }
 .nlt-mark:hover { border-color: var(--nl-blood-hi); box-shadow: 0 0 14px -2px color-mix(in srgb, var(--nl-blood-hi) 70%, var(--nl-bolt)); }
 .nlt-mark img { width: 100%; height: 100%; display: block; border-radius: 50%; object-fit: cover; border: 0; pointer-events: none; }
 .nlt-id { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.nlt-id em { font-style: normal; font-size: calc(10px + var(--wfz, 0px)); letter-spacing: 0.28em; text-transform: uppercase; color: var(--nl-bolt); }
+.nlt-id em { font-style: normal; font-size: calc(10px + var(--wfz, 0px)); letter-spacing: 0.06em; text-transform: uppercase; color: var(--nl-bolt); }
 .nlt-id h2 { margin: 0; border: 0; font-family: var(--cs-f-title, var(--nl-font)); font-size: calc(19px + var(--wfz2, 0px)); font-weight: 700; color: var(--nl-bone); letter-spacing: 0.06em; text-shadow: 0 2px 4px #000; }
 .nlt-id > span { font-size: calc(11.5px + var(--wfz, 0px)); color: var(--cs-muted, var(--nl-mute)); }
 .nlt-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
@@ -336,7 +359,7 @@ body.wh-hud-on #wh-nl-widget { bottom: auto; }
 }
 .nlg-mark { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0 12px; border-bottom: 1px solid color-mix(in srgb, var(--cs-rim, var(--nl-line)) 42%, transparent); margin-bottom: 6px; }
 .nlg-mark img { width: 72px; height: 72px; object-fit: contain; border: 0; filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.85)); }
-.nlg-mark b { font-family: var(--cs-f-title, var(--nl-font)); letter-spacing: 0.2em; text-transform: uppercase; font-size: calc(11.5px + var(--wfz, 0px)); color: var(--nl-bolt); }
+.nlg-mark b { font-family: var(--cs-f-title, var(--nl-font)); letter-spacing: 0.06em; text-transform: uppercase; font-size: calc(11.5px + var(--wfz, 0px)); color: var(--nl-bolt); }
 .nlg-mark small { color: var(--cs-muted, var(--nl-mute)); font-size: calc(10.5px + var(--wfz, 0px)); }
 .nlg-nav-i { display: flex; align-items: center; gap: 8px; padding: 6px 9px; border-radius: 2px; color: var(--cs-muted, var(--nl-mute)); cursor: pointer; font-size: calc(12px + var(--wfz, 0px)); border: 1px solid transparent; transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease; }
 .nlg-nav-i i { width: 16px; text-align: center; color: var(--nl-bolt); }
@@ -399,7 +422,7 @@ body.wh-hud-on #wh-nl-widget { bottom: auto; }
   border: 5px solid transparent;
   border-radius: 0;
   border-image-source: var(--rt-chat-btn-url);
-  border-image-slice: 26 34 26 34 fill;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill;
   border-image-width: 5px 7px;
   border-image-repeat: stretch;
   background: transparent;
@@ -549,7 +572,7 @@ body.wh-hud-on #wh-nl-widget { bottom: auto; }
 .wh-cog .nlv-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 4px; flex-wrap: wrap; }
 .wh-cog .nlv-terror { display: flex; align-items: center; gap: 10px; }
 .wh-cog .nlv-terror small { font-family: var(--cs-f-ui, var(--nl-font)); font-weight: 700; font-size: calc(11px + var(--wfz, 0px)); letter-spacing: .12em; text-transform: uppercase; color: var(--cs-muted, var(--nl-mute)); }
-.wh-cog .nlv-terror b { font-family: var(--cs-f-num, var(--wf-data, monospace)); font-weight: 700; font-size: calc(20px + var(--wfz2, 0px)); color: var(--nl-bone); min-width: 14px; }
+.wh-cog .nlv-terror b { font-family: var(--cs-f-num, "WH Jura", sans-serif); font-weight: 700; font-size: calc(20px + var(--wfz2, 0px)); color: var(--nl-bone); min-width: 14px; }
 .wh-cog .nlv-pips { display: inline-flex; gap: 5px; }
 .wh-cog .nlv-pips i { width: 14px; height: 14px; border: 1px solid color-mix(in srgb, var(--nl-bolt) 55%, var(--cs-rim, transparent)); transform: rotate(45deg); background: var(--cs-well, rgba(0, 0, 0, 0.45)); }
 .wh-cog .nlv-pips i.on { background: var(--nl-blood); border-color: var(--nl-blood-hi); box-shadow: 0 0 8px color-mix(in srgb, var(--nl-blood-hi) 65%, transparent); }
@@ -599,8 +622,8 @@ body.wh-hud-on #wh-nl-widget { bottom: auto; }
 .nlt-kpi:hover { filter: brightness(1.18); transform: translateY(-1px); }
 .nlt-kpi i { color: var(--nl-bolt); font-size: calc(11px + var(--wfz, 0px)); }
 .nlt-kpi b { font-family: var(--cs-f-num, var(--nl-font)); font-size: calc(17px + var(--wfz2, 0px)); line-height: 1.1; color: var(--nl-bone); font-variant-numeric: tabular-nums; }
-.nlt-kpi span { font-size: calc(9.5px + var(--wfz, 0px)); letter-spacing: .1em; text-transform: uppercase; color: var(--cs-muted, var(--nl-mute)); }
-.nlt-kpi small { font-size: calc(9.5px + var(--wfz, 0px)); color: color-mix(in srgb, var(--cs-muted, var(--nl-mute)) 82%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.nlt-kpi span { font-size: calc(10px + var(--wfz, 0px)); letter-spacing: .1em; text-transform: uppercase; color: var(--cs-muted, var(--nl-mute)); }
+.nlt-kpi small { font-size: calc(10px + var(--wfz, 0px)); color: color-mix(in srgb, var(--cs-muted, var(--nl-mute)) 82%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .nlt-kpi.hot { box-shadow: inset 0 -2px 0 var(--nl-blood-hi), inset 0 0 14px color-mix(in srgb, var(--nl-blood) 24%, transparent); }
 .nlt-kpi.hot b { color: var(--nl-blood-hi); text-shadow: 0 0 10px rgba(255, 74, 82, 0.6); }
 
@@ -611,7 +634,7 @@ body.wh-hud-on #wh-nl-widget { bottom: auto; }
 
 /* Карточка: акцент по смыслу */
 .nlt-card { --acc: var(--nl-bolt); position: relative; box-shadow: 0 6px 16px -10px rgba(0, 0, 0, 0.9); }
-.nlt-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--acc); opacity: .88; pointer-events: none; }
+.nlt-card::before { display: none; }
 .nlt-card > h3 { padding: 8px 12px; background: linear-gradient(90deg, color-mix(in srgb, var(--acc) 18%, var(--cs-bg-1, var(--nl-deep))), color-mix(in srgb, var(--cs-bg-0, var(--nl-ink)) 82%, transparent) 62%); }
 .nlt-card > h3 > i { color: var(--acc); }
 .nlt-body { padding: 10px 12px 12px; gap: 9px; }
@@ -662,7 +685,7 @@ body.wh-hud-on #wh-nl-widget { bottom: auto; }
 }
 .warhammer-dbc .nlt-root .nlt-next.done { border-left-color: var(--wh-ok, #6fe39a); }
 .warhammer-dbc .nlt-root .nlt-next-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.warhammer-dbc .nlt-root .nlt-next-t small { font-size: calc(10px + var(--wfz, 0px)); letter-spacing: .14em; text-transform: uppercase; color: var(--cs-muted, var(--nl-mute)); }
+.warhammer-dbc .nlt-root .nlt-next-t small { font-size: calc(10px + var(--wfz, 0px)); letter-spacing: 0.06em; text-transform: uppercase; color: var(--cs-muted, var(--nl-mute)); }
 .warhammer-dbc .nlt-root .nlt-next-t b { font-family: var(--cs-f-title, var(--nl-font)); font-size: calc(14px + var(--wfz, 0px)); color: var(--nl-bone); letter-spacing: .04em; }
 .warhammer-dbc .nlt-root .nlt-next-t span { font-size: calc(11.5px + var(--wfz, 0px)); color: var(--cs-muted, var(--nl-mute)); }
 .warhammer-dbc .nlt-root .nlt-next-t span i { width: 16px; color: var(--nl-bolt); }
@@ -810,4 +833,43 @@ body.wh-hud-on #wh-nl-widget { bottom: auto; }
 .nlg-nav::-webkit-scrollbar-thumb:hover,
 .nlg-body::-webkit-scrollbar-thumb:hover {
   background: var(--cs-rim-hi, var(--nl-bolt));
+}
+
+/* ── Живописный герб Liber Noctis и Reliquary-плашки карточек/консолей Повелителей Ночи ── */
+.warhammer-dbc .nlt-root .nlt-mark {
+  background: url("../assets/rogue-trader/ui/rt-night-noctis-crest.webp") center / contain no-repeat !important;
+  border: none !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.92)) drop-shadow(0 0 10px rgba(143, 196, 255, 0.32));
+}
+.warhammer-dbc .nlt-root .nlt-mark > i,
+.warhammer-dbc .nlt-root .nlt-mark > svg { opacity: 0; }
+.warhammer-dbc .nlt-root :is(.nlt-row-card, .nlt-vision, .nlt-stage, .nlt-next, .nlt-meter, .nlc-row, .nlh-row) {
+  border: 5px solid transparent;
+  border-left-width: 7px;
+  border-right-width: 7px;
+  border-radius: 0;
+  border-image: var(--cs-mini-plate-url, url("../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 5px 7px stretch;
+  background: transparent;
+  padding: 5px 8px;
+}
+.warhammer-dbc .nlt-root :is(.clw-order, .nlc-btn, .nlc-seg) {
+  border: 4px solid transparent;
+  border-left-width: 6px;
+  border-right-width: 6px;
+  border-radius: 0;
+  border-image: var(--rt-chat-btn-url, url("../assets/rogue-trader/ui/rt-chat-btn.webp")) var(--rt-chat-btn-slice, 30 44 30 44) fill / 4px 6px stretch;
+  background: transparent;
+  color: var(--cs-ink-hi, var(--nl-bone));
+  font-family: var(--cs-f-ui, var(--nl-font));
+  font-weight: 700;
+}
+.warhammer-dbc .nlt-root .nlt-chip {
+  min-height: 22px;
+  height: auto;
+  border: 3px solid transparent;
+  border-left-width: 5px;
+  border-right-width: 5px;
+  border-image: var(--cs-mini-plate-url, url("../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 3px 5px stretch;
+  background: transparent;
 }

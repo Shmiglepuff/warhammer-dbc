@@ -624,10 +624,49 @@ function commonEntries() {
 }
 
 // ── Старые записи сохраняются как «Классические»; новые имеют явную угрозу/роль ──
-function inferThreat(entry) {
+export function inferThreat(entry) {
+  if (Number.isFinite(Number(entry?.threat)) && Number(entry.threat) > 0) {
+    return Math.max(1, Math.min(6, Math.round(Number(entry.threat))));
+  }
   const c = entry.system?.characteristics || {};
-  const physical = ["ws", "bs", "s", "t"].reduce((n, k) => n + (Number(c[k]?.base) || 0), 0);
-  const score = physical / 4 + (Number(entry.system?.wounds?.max) || 0) * 0.45 + (entry.kit?.length || 0) * 0.7;
+  const physVals = ["ws", "bs", "s", "t"].map(k => Number(c[k]?.base) || 0);
+  const nonZeroPhys = physVals.filter(v => v > 0);
+  const hasZeroBody = (Number(c.s?.base) || 0) <= 0 || (Number(c.t?.base) || 0) <= 0;
+  const physAvg = hasZeroBody && nonZeroPhys.length
+    ? nonZeroPhys.reduce((a, b) => a + b, 0) / nonZeroPhys.length
+    : physVals.reduce((a, b) => a + b, 0) / 4;
+  const mentalPeak = Math.max(Number(c.int?.base) || 0, Number(c.wp?.base) || 0, Number(c.per?.base) || 0);
+  const statBase = hasZeroBody
+    ? Math.max(physAvg, physAvg * 0.55 + mentalPeak * 0.45)
+    : physAvg;
+
+  let unnatSum = 0;
+  let soakTraits = 0;
+  let fear = 0;
+  for (const raw of entry.kit || []) {
+    const it = raw?.inline || raw;
+    const isTrait = it?.type === "trait" || raw?.pack === "traits";
+    if (!isTrait) continue;
+    const nm = String(it?.name || raw?.name || "");
+    const fx = it?.system?.effects || {};
+    if (/^(?:unnatural|сверхъестеств)/i.test(nm)) {
+      const m = nm.match(/\(\+?(\d+)\)/);
+      unnatSum += Math.max(Number(fx.charBonusValue) || 0, Number(it?.system?.rating) || 0, m ? Number(m[1]) : 0);
+    }
+    if (/^(?:machine|машина|daemonic|демоническ)/i.test(nm)) {
+      const m = nm.match(/\((\d+)\)/);
+      soakTraits += Math.max(Number(fx.armourAll) || 0, Number(fx.charBonusValue) || 0, Number(it?.system?.rating) || 0, m ? Number(m[1]) : 0);
+    }
+    if (/^(?:fear|страх|ужас)/i.test(nm)) {
+      const m = nm.match(/\((\d+)\)/);
+      fear = Math.max(fear, Math.max(Number(fx.fearRating) || 0, Number(it?.system?.rating) || 0, m ? Number(m[1]) : 0));
+    }
+  }
+  const traitBonus = (unnatSum >= 12 ? Math.min(18, (unnatSum - 8) * 0.5) : 0)
+    + (soakTraits >= 10 ? Math.min(10, (soakTraits - 8) * 1.2) : 0)
+    + (fear >= 3 ? (fear - 2) * 3 : 0);
+
+  const score = statBase + (Number(entry.system?.wounds?.max) || 0) * 0.45 + (entry.kit?.length || 0) * 0.7 + traitBonus;
   return Math.max(1, Math.min(6, Math.round((score - 18) / 10)));
 }
 function classicRecord(entry, index) {

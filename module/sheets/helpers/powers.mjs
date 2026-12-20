@@ -3,7 +3,10 @@
 
 import { CHARACTERISTICS }                                     from "../../constants/characteristics.mjs";
 import { DAMAGE_TYPES }                                        from "../../constants/items.mjs";
-import { PSY_POWER_TYPES, PSY_ACTIONS, PSY_NATURES }           from "../../constants/psyker.mjs";
+import {
+  PSY_POWER_TYPES, PSY_ACTIONS, PSY_NATURES,
+  normalizePsyFocuses, psyFocusDisciplineGroups
+}                                                              from "../../constants/psyker.mjs";
 import { AELDARI_RACES }                                       from "../../constants/races.mjs";
 import { TECH_MIRACLE_TYPES, TECH_ACTIONS, NOOSPHERE_ACTIONS } from "../../constants/tech.mjs";
 import { NOOSPHERE_ENVS }                                      from "../../constants/noosphere-hacking.mjs";
@@ -180,6 +183,8 @@ export function applyPsykerContext(context, system) {
   const isEldarPsyker = AELDARI_RACES.includes(system.race);
   const psyBPR = system.psyker?.rating ?? 0;
   const psyTPR = system.psyker?.currentRating ?? 0;
+  const psyFocuses = normalizePsyFocuses(system.psyker?.focuses, { isEldar: isEldarPsyker });
+  const psyFocusGroups = psyFocusDisciplineGroups(psyFocuses);
   context.psyker = {
     class:           system.psyker?.class || "bound",
     isEldar:         isEldarPsyker,
@@ -189,6 +194,9 @@ export function applyPsykerContext(context, system) {
     rating:          psyBPR,
     currentRating:   psyTPR,
     sustain:         system.psyker?.sustain ?? 0,
+    focuses:         psyFocuses,
+    focusCount:      psyFocuses.length,
+    focusGroups:     psyFocusGroups,
     // Проводник Варпа: пипсы 1..бPR — заряжённые (доступны, ≤тPR) / истощённые (на поддержание).
     prPips:          Array.from({ length: Math.min(12, Math.max(0, psyBPR)) },
                        (_, i) => ({ charged: (i + 1) <= psyTPR })),

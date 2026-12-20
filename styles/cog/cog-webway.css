@@ -31,7 +31,7 @@
   grid-template-rows: 56px minmax(0, 1fr);
   background: var(--sx-bg-0);
   color: var(--sx-ink);
-  font-family: var(--f-label, "WH Philosopher", "Segoe UI", sans-serif);
+  font-family: var(--cs-f-ui, var(--f-label, "WH PT Sans Narrow", sans-serif));
   font-size: calc(13px + var(--wfz, 0px));
   overflow: hidden;
   border-top: 1px solid var(--sx-edge);
@@ -353,7 +353,7 @@
   font-family: var(--f-engrave, "WH Cormorant SC", Georgia, serif);
   font-size: calc(12.5px + var(--wfz, 0px));
   font-weight: 700;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.06em;
   transition: background-color 0.14s, color 0.14s;
 }
 #wh-sector .ww-edge-tab span {
@@ -1821,4 +1821,147 @@
   #wh-sector .ww-btn {
     padding: 0 9px;
   }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   РЕЛИКВАРИЙ ПАУТИНЫ (ПРИЗРАЧНАЯ КОСТЬ И ЗОЛОТО):
+   Подключает готовые живописные ассеты ww-panel-bg.webp & ww-card-frame.webp
+   + 7-темные 9-slice элементы когитатора для всех панелей, карточек и диалогов.
+   ═══════════════════════════════════════════════════════════════════════════ */
+#wh-sector .sx-webway .ww-topbar {
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim, #c49c4e) 62%, #000);
+  background:
+    linear-gradient(180deg, rgba(8, 12, 20, 0.68), rgba(4, 7, 12, 0.84)),
+    var(--cs-header-url, url("../../assets/rogue-trader/sheet/cs-header-imperium.webp")) center / cover no-repeat;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.72);
+}
+#wh-sector .sx-webway .ww-brand-gem {
+  border: none;
+  background: var(--rt-chat-dial-url, url("../../assets/rogue-trader/ui/rt-chat-dial.webp")) center / 100% 100% no-repeat;
+  box-shadow: none;
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.9));
+}
+#wh-sector .sx-webway :is(.ww-rail, .ww-insp) {
+  background:
+    linear-gradient(180deg, rgba(6, 9, 14, 0.76), rgba(4, 6, 10, 0.88)),
+    url("../../assets/sector/webway/ww-panel-bg.webp") center / cover no-repeat;
+  box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.78);
+}
+#wh-sector .sx-webway :is(.ww-rail-hd, .ww-sec-hd) {
+  border: 4px solid transparent;
+  border-left-width: 12px;
+  border-right-width: 12px;
+  border-image: var(--cs-sec-bar-url, url("../../assets/rogue-trader/sheet/cs-sec-bar.webp")) 15 62 15 62 fill / 4px 12px stretch;
+  background: transparent;
+  color: var(--cs-ink-hi, #f6edd6);
+  text-shadow: 0 1px 4px #000000;
+}
+#wh-sector .sx-webway :is(.ww-sec, .ww-card, .ww-special-box, .ww-empty-card, .ww-legend, .ww-strata-rail, .ww-cutaway-box) {
+  border: 8px solid transparent;
+  border-radius: 2px;
+  border-image: url("../../assets/sector/webway/ww-card-frame.webp") 54 fill / 8px stretch;
+  background:
+    linear-gradient(180deg, rgba(7, 10, 16, 0.86), rgba(4, 6, 10, 0.92)),
+    url("../../assets/sector/webway/ww-panel-bg.webp") center / cover no-repeat;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.72);
+}
+#wh-sector .sx-webway .ww-card-ico {
+  border: none;
+  background: var(--rt-chat-ico-url, url("../../assets/rogue-trader/ui/rt-chat-ico-frame.webp")) center / 100% 100% no-repeat;
+  padding: 4px;
+}
+#wh-sector .sx-webway :is(.ww-btn, .ww-tile, .ww-edge-tab) {
+  border: 4px solid transparent;
+  border-left-width: 6px;
+  border-right-width: 6px;
+  border-radius: 0;
+  border-image: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) var(--rt-chat-btn-slice, 30 44 30 44) fill / 4px 6px stretch;
+  background: transparent;
+  color: var(--cs-ink-hi, #f6edd6);
+  text-shadow: 0 1px 3px #000000;
+}
+#wh-sector .sx-webway .ww-btn.is-sm {
+  height: auto;
+  min-height: 28px;
+  padding: 2px 9px;
+}
+#wh-sector .sx-webway .ww-btn.is-danger {
+  border-image: url("../../assets/rogue-trader/ui/rt-btn-crimson.webp") 30 44 30 44 fill / 4px 6px stretch;
+  color: #ffe8e6;
+}
+#wh-sector .sx-webway :is(.ww-btn, .ww-tile, .ww-edge-tab):hover,
+#wh-sector .sx-webway :is(.ww-btn.is-on, .ww-tile.is-on) {
+  color: #ffffff;
+  filter: brightness(1.22) drop-shadow(0 0 8px var(--cs-glow, rgba(91, 240, 168, 0.42)));
+}
+#wh-sector .sx-webway .ww-ico-btn {
+  border: none;
+  border-image: none;
+  min-height: 0;
+  background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat;
+}
+#wh-sector .sx-webway :is(.ww-stab-btn, .ww-strata-btn) {
+  border: 4px solid transparent;
+  border-left-width: 10px;
+  border-right-width: 10px;
+  border-radius: 0;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 76 18 84 fill / 4px 10px stretch;
+  background: transparent;
+}
+#wh-sector .sx-webway :is(.ww-stab-btn.is-on, .ww-strata-btn.is-on) {
+  border-image: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) 18 76 18 84 fill / 4px 10px stretch;
+  color: #ffffff;
+}
+#wh-sector .sx-webway :is(.ww-metric-pill, .ww-chip, .ww-step-pill, .ww-pill, .ww-stage-hint, .ww-stage-banner) {
+  border: 4px solid transparent;
+  border-radius: 0;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 4px 6px stretch;
+  background: transparent;
+}
+#wh-sector .sx-webway :is(.ww-list-item, .ww-cond, .ww-tip-box, .ww-tool-lead, .ww-diorama-link-row, .ww-nav-link) {
+  border: 5px solid transparent;
+  border-radius: 0;
+  border-image: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp")) 40 50 40 50 fill / 5px 7px stretch;
+  background: transparent;
+}
+#wh-sector .sx-webway :is(.ww-field input, .ww-field textarea, .ww-search-box input, .ww-dio-mini-in) {
+  border: 1px solid transparent;
+  border-image: var(--cs-well-slot-url, url("../../assets/rogue-trader/sheet/cs-well-slot.webp")) 26 32 26 32 / 4px 6px stretch;
+  background-color: var(--cs-well, rgba(4, 7, 7, 0.86));
+}
+#wh-sector .sx-webway :is(.ww-field select, select.ww-dio-mini-in) {
+  border: 1px solid transparent;
+  border-image: var(--cs-well-slot-url, url("../../assets/rogue-trader/sheet/cs-well-slot.webp")) 26 32 26 32 / 4px 6px stretch;
+  background-color: var(--cs-well, rgba(4, 7, 7, 0.86));
+  background-image: var(--cs-chevron-url);
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 9px 6px;
+  padding-right: 24px;
+  -webkit-appearance: none;
+          appearance: none;
+}
+
+/* Диалоги Паутины (.ww-gen-dlg) */
+.ww-dialog-wrap .ww-gen-dlg h4 {
+  padding: 4px 12px;
+  border: 4px solid transparent;
+  border-left-width: 12px;
+  border-right-width: 12px;
+  border-image: var(--cs-sec-bar-url, url("../../assets/rogue-trader/sheet/cs-sec-bar.webp")) 15 62 15 62 fill / 4px 12px stretch;
+  color: var(--cs-ink-hi, #f6edd6);
+}
+.ww-dialog-wrap .ww-sp-preview {
+  border: 8px solid transparent;
+  border-image: url("../../assets/sector/webway/ww-card-frame.webp") 54 fill / 8px stretch;
+  background: rgba(6, 9, 14, 0.84);
+  padding: 10px 12px;
+}
+.ww-dialog-wrap .ww-sp-reroll {
+  border: 4px solid transparent;
+  border-left-width: 6px;
+  border-right-width: 6px;
+  border-image: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) var(--rt-chat-btn-slice, 30 44 30 44) fill / 4px 6px stretch;
+  background: transparent;
+  color: var(--cs-ink-hi, #f6edd6);
 }

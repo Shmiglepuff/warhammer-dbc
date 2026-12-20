@@ -892,6 +892,6 @@
   box-shadow: 0 0 8px rgba(var(--cr-a06bd4), 0.35);
 }
 .wr-field-mode.is-locked, .wr-field-mode:disabled { opacity: .4; cursor: default; }
-.wr-field-need { font-size: calc(9px + var(--wfz, 0px)); opacity: .75; letter-spacing: .03em; }
+.wr-field-need { font-size: calc(10px + var(--wfz, 0px)); opacity: .75; letter-spacing: .03em; }
 .wr-field-off  { opacity: .6; }
 .wr-field-off:hover { opacity: 1; }

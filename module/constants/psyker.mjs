@@ -1,4 +1,6 @@
 // module/constants/psyker.mjs
+import { PSY_DISCIPLINES } from "./disciplines.mjs";
+import { DISC_COLOR } from "./power-colors.mjs";
 
 // ── Природа Дара ────────────────────────────────────────────────────────────
 // Параметры Природы Дара (Усиленный режим = push):
@@ -161,3 +163,163 @@ export const PSY_PATHS = {
                    runeMode: true, phenOnly99: true, perilsMod: -30, sigilliteHybrid: true,
                    note: "«Жабья Книга Псайкеров» (автор — Жаба): позволяет совмещать любые из 4 путей одновременно — Best.Q Психофокус на все дисциплины (W+0: +15/+20, крит. провал 0), Инкантация (+1 эPR, +20 к Феноменам), Медитация (+3 эPR) и Нечестивые Символы (−10, переброс Феномена, манифестация Тауматургии); −30 к обнаружению манифестаций; только Безопасный/Обычный режим; Феномен лишь на 99; Варп-Прорыв −30. Манифестация Руны тратит (бPR психосилы × 2) Рун." }
 };
+
+// ── Фокусы дисциплин псайкера (вкладка ПСИ) ─────────────────────────────────
+export const PSY_FOCUS_GROUP_ORDER = [
+  "Фундаментальные",
+  "Регулярные",
+  "Редкие",
+  "Божественные",
+  "Аэльдари",
+  "Книга Трона",
+  "Жабья Книга"
+];
+
+const PSY_FOCUS_CUSTOM_COLOR = "#c68ef7";
+
+function _focusNormLabel(s) {
+  return String(s || "").trim().replace(/\s+/g, " ");
+}
+
+function _focusKeyByLabel(label) {
+  const low = _focusNormLabel(label).toLowerCase();
+  if (!low) return "";
+  for (const [k, def] of Object.entries(PSY_DISCIPLINES)) {
+    if (String(def?.label || "").trim().toLowerCase() === low || k.toLowerCase() === low) return k;
+  }
+  return "";
+}
+
+function _slugFocus(label) {
+  const slug = _focusNormLabel(label)
+    .toLowerCase()
+    .replace(/[^a-zа-яё0-9]+/gi, "-")
+    .replace(/^-+|-+$/g, "");
+  return slug || "focus";
+}
+
+/** Приводит сырой массив system.psyker.focuses к каноничному виду для отображения на листе. */
+export function normalizePsyFocuses(rawList = [], { isEldar = false } = {}) {
+  const out = [];
+  const seenKeys = new Set();
+  const seenLabels = new Set();
+  const arr = Array.isArray(rawList) ? rawList : [];
+
+  for (const item of arr) {
+    let key = "";
+    let label = "";
+    let id = "";
+    if (typeof item === "string") {
+      const trimmed = _focusNormLabel(item);
+      if (!trimmed) continue;
+      if (PSY_DISCIPLINES[trimmed]) {
+        key = trimmed;
+        label = PSY_DISCIPLINES[trimmed].label;
+      } else {
+        key = _focusKeyByLabel(trimmed);
+        label = key ? PSY_DISCIPLINES[key].label : trimmed;
+      }
+      id = key || `custom:${_slugFocus(label)}`;
+    } else if (item && typeof item === "object") {
+      const rawKey = String(item.key || "").trim();
+      const rawLabel = _focusNormLabel(item.label || item.name || "");
+      if (rawKey && PSY_DISCIPLINES[rawKey]) {
+        key = rawKey;
+        label = PSY_DISCIPLINES[rawKey].label;
+      } else if (rawLabel) {
+        key = _focusKeyByLabel(rawLabel);
+        label = key ? PSY_DISCIPLINES[key].label : rawLabel;
+      } else {
+        continue;
+      }
+      id = String(item.id || "").trim() || (key || `custom:${_slugFocus(label)}`);
+    } else {
+      continue;
+    }
+
+    const lowLabel = label.toLowerCase();
+    if ((key && seenKeys.has(key)) || seenLabels.has(lowLabel)) continue;
+    if (key) seenKeys.add(key);
+    seenLabels.add(lowLabel);
+    out.push({
+      id,
+      key,
+      label,
+      color: key ? (DISC_COLOR[key] || PSY_FOCUS_CUSTOM_COLOR) : PSY_FOCUS_CUSTOM_COLOR,
+      custom: !key,
+      innate: false
+    });
+  }
+
+  if (isEldar && !seenKeys.has("thaumaturgy") && !seenLabels.has("тауматургия")) {
+    out.unshift({
+      id: "innate:thaumaturgy",
+      key: "thaumaturgy",
+      label: PSY_DISCIPLINES.thaumaturgy?.label || "Тауматургия",
+      color: DISC_COLOR.thaumaturgy || "#74e8ff",
+      custom: false,
+      innate: true
+    });
+  }
+  return out;
+}
+
+/** Группы каноничных дисциплин для выпадающего списка добавления фокуса. */
+export function psyFocusDisciplineGroups(existingFocuses = []) {
+  const taken = new Set(
+    (Array.isArray(existingFocuses) ? existingFocuses : [])
+      .map(f => String(typeof f === "string" ? f : (f?.key || "")).trim())
+      .filter(Boolean)
+  );
+  const byGroup = new Map();
+  for (const [key, def] of Object.entries(PSY_DISCIPLINES)) {
+    const grp = def?.group || "Прочие";
+    if (!byGroup.has(grp)) byGroup.set(grp, []);
+    byGroup.get(grp).push({ key, label: def.label, taken: taken.has(key) });
+  }
+  const ordered = [];
+  for (const g of PSY_FOCUS_GROUP_ORDER) {
+    if (byGroup.has(g)) {
+      ordered.push({ label: g, options: byGroup.get(g) });
+      byGroup.delete(g);
+    }
+  }
+  for (const [g, options] of byGroup.entries()) ordered.push({ label: g, options });
+  return ordered;
+}
+
+/** Добавляет каноничный или пользовательский фокус (с дедупликацией). */
+export function addPsyFocus(rawList = [], { key = "", customLabel = "" } = {}) {
+  const stored = normalizePsyFocuses(rawList, { isEldar: false })
+    .map(({ id, key: k, label }) => ({ id, key: k, label }));
+  const cleanKey = String(key || "").trim();
+  const cleanCustom = _focusNormLabel(customLabel).slice(0, 64);
+
+  let entry = null;
+  if (cleanKey && PSY_DISCIPLINES[cleanKey]) {
+    entry = { id: cleanKey, key: cleanKey, label: PSY_DISCIPLINES[cleanKey].label };
+  } else if (cleanCustom) {
+    const matchedKey = _focusKeyByLabel(cleanCustom);
+    entry = matchedKey
+      ? { id: matchedKey, key: matchedKey, label: PSY_DISCIPLINES[matchedKey].label }
+      : { id: `custom:${_slugFocus(cleanCustom)}`, key: "", label: cleanCustom };
+  } else {
+    return { list: stored, added: false, entry: null, reason: "empty" };
+  }
+
+  const dup = stored.some(f =>
+    (entry.key && f.key === entry.key) || f.label.toLowerCase() === entry.label.toLowerCase()
+  );
+  if (dup) return { list: stored, added: false, entry, reason: "duplicate" };
+
+  return { list: [...stored, entry], added: true, entry, reason: "" };
+}
+
+/** Удаляет фокус по id (или key) из сохранённого списка. */
+export function removePsyFocus(rawList = [], focusId = "") {
+  const target = String(focusId || "").trim();
+  const stored = normalizePsyFocuses(rawList, { isEldar: false })
+    .map(({ id, key, label }) => ({ id, key, label }));
+  if (!target || target.startsWith("innate:")) return stored;
+  return stored.filter(f => f.id !== target && f.key !== target);
+}

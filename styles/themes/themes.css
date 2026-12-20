@@ -12,10 +12,10 @@
 
 /* ── Шрифты (индивидуальный характер для каждой фракции · полная кириллица) ── */
 html.wh-theme-imperium {
-  --wf-engrave: "WH Cormorant SC", "WH Forum", "Palatino Linotype", Georgia, serif;
-  --wf-label: "WH Philosopher", "WH PT Sans Narrow", "Bahnschrift SemiCondensed", sans-serif;
-  --wf-body: "WH PT Serif", Georgia, serif;
-  --wf-data: "WH Jura", "WH Cuprum", monospace;
+  --wf-engrave: "WH Cormorant SC", "WH Forum", Georgia, serif;
+  --wf-label: "WH PT Sans Narrow", "WH Cuprum", "WH Philosopher", sans-serif;
+  --wf-body: "WH PT Serif", "WH Spectral", Georgia, serif;
+  --wf-data: "WH Jura", "WH Cuprum", sans-serif;
   --wt-acc: #4dffa6;
 }
 /* Расширенная цветовая палитра темы «Империум · Когитатор» (полное перекрашивание окон, когитаторов, HUD и паузы) */
@@ -92,55 +92,55 @@ html.wh-theme-imperium.wh-mode-darkgreen {
   --th-bg00: #030a06; --th-bg0: #05110a; --th-bg0b: #06140c; --th-bg1: #0a1f12; --th-bg2: #11301d;
 }
 html.wh-theme-chaos {
-  --wf-engrave: "WH Alegreya SC", "WH Cormorant SC", "Palatino Linotype", Georgia, serif;
-  --wf-label: "WH Cuprum", "WH Philosopher", "WH PT Sans Narrow", sans-serif;
-  --wf-body: "WH Cormorant Garamond", "WH Spectral", Georgia, serif;
+  --wf-engrave: "WH Alegreya SC", "WH Cormorant SC", Georgia, serif;
+  --wf-label: "WH PT Sans Narrow", "WH Cuprum", sans-serif;
+  --wf-body: "WH Spectral", "WH PT Serif", Georgia, serif;
   --wf-data: "WH Jura", "WH Cuprum", sans-serif;
 }
 html.wh-theme-chaos.wh-accent-nurgle {
   --wf-engrave: "WH Vollkorn SC", "WH Alegreya SC", Georgia, serif;
-  --wf-label: "WH Philosopher", "WH Cuprum", sans-serif;
-  --wf-body: "WH PT Serif", Georgia, serif;
+  --wf-label: "WH PT Sans Narrow", "WH Cuprum", sans-serif;
+  --wf-body: "WH PT Serif", "WH Spectral", Georgia, serif;
 }
 html.wh-theme-chaos.wh-accent-tzeentch {
   --wf-engrave: "WH Cormorant SC", "WH Spectral SC", Georgia, serif;
-  --wf-label: "WH Philosopher", "WH Cuprum", sans-serif;
-  --wf-body: "WH Spectral", Georgia, serif;
+  --wf-label: "WH PT Sans Narrow", "WH Cuprum", sans-serif;
+  --wf-body: "WH Spectral", "WH PT Serif", Georgia, serif;
 }
 html.wh-theme-chaos.wh-accent-slaanesh {
   --wf-engrave: "WH Cormorant SC", "WH Playfair Display SC", Georgia, serif;
-  --wf-label: "WH Philosopher", "WH Spectral", sans-serif;
-  --wf-body: "WH Cormorant Garamond", "WH Spectral", Georgia, serif;
+  --wf-label: "WH PT Sans Narrow", "WH Cuprum", sans-serif;
+  --wf-body: "WH Spectral", "WH PT Serif", Georgia, serif;
 }
 html.wh-theme-night {
-  --wf-engrave: "WH Spectral SC", "WH Cormorant SC", "Palatino Linotype", Georgia, serif;
-  --wf-label: "WH Cuprum", "WH PT Sans Narrow", "Bahnschrift SemiCondensed", sans-serif;
+  --wf-engrave: "WH Spectral SC", "WH Cormorant SC", Georgia, serif;
+  --wf-label: "WH PT Sans Narrow", "WH Cuprum", sans-serif;
   --wf-body: "WH Spectral", "WH PT Serif", Georgia, serif;
   --wf-data: "WH Jura", "WH Cuprum", sans-serif;
 }
 html.wh-theme-aeldari {
-  --wf-engrave: "WH Cormorant SC", "WH Playfair Display SC", "Palatino Linotype", Georgia, serif;
-  --wf-label: "WH Philosopher", "WH Spectral", sans-serif;
-  --wf-body: "WH Cormorant Garamond", "WH Spectral", Georgia, serif;
-  --wf-data: "WH Jura", "WH Philosopher", sans-serif;
+  --wf-engrave: "WH Cormorant SC", "WH Playfair Display SC", Georgia, serif;
+  --wf-label: "WH PT Sans Narrow", "WH Cuprum", sans-serif;
+  --wf-body: "WH Spectral", "WH PT Serif", Georgia, serif;
+  --wf-data: "WH Jura", "WH Cuprum", sans-serif;
 }
 html.wh-theme-drukhari {
   --wf-engrave: "WH Alegreya SC", "WH Spectral SC", Georgia, serif;
-  --wf-label: "WH Cuprum", "WH PT Sans Narrow", sans-serif;
+  --wf-label: "WH PT Sans Narrow", "WH Cuprum", sans-serif;
   --wf-body: "WH Spectral", "WH PT Serif", Georgia, serif;
   --wf-data: "WH Jura", "WH Cuprum", sans-serif;
 }
 html.wh-theme-haemonculi {
   --wf-engrave: "WH Cormorant SC", "WH Alegreya SC", Georgia, serif;
-  --wf-label: "WH Cuprum", "WH Philosopher", sans-serif;
+  --wf-label: "WH PT Sans Narrow", "WH Cuprum", sans-serif;
   --wf-body: "WH Spectral", "WH PT Serif", Georgia, serif;
   --wf-data: "WH Jura", "WH Cuprum", sans-serif;
 }
 html.wh-theme-harlequin {
   --wf-engrave: "WH Playfair Display SC", "WH Cormorant SC", Georgia, serif;
-  --wf-label: "WH Philosopher", "WH Spectral", sans-serif;
-  --wf-body: "WH Cormorant Garamond", "WH Spectral", Georgia, serif;
-  --wf-data: "WH Jura", "WH Philosopher", sans-serif;
+  --wf-label: "WH PT Sans Narrow", "WH Cuprum", sans-serif;
+  --wf-body: "WH Spectral", "WH PT Serif", Georgia, serif;
+  --wf-data: "WH Jura", "WH Cuprum", sans-serif;
 }
 
 /* ── Скверна: угли и почерневшая бронза (по умолчанию — Кхорн) ───────── */
@@ -226,7 +226,8 @@ html.wh-theme-harlequin {
   --wt-acc: #f03878;
 }
 
-/* Основной текст окон системы — шрифт темы (если задан). */
+/* Основной текст окон системы — шрифт темы (включая Империум). */
+html.wh-theme-imperium .application.warhammer-dbc .window-content,
 html.wh-theme-chaos .application.warhammer-dbc .window-content,
 html.wh-theme-night .application.warhammer-dbc .window-content,
 html.wh-theme-aeldari .application.warhammer-dbc .window-content,

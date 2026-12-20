@@ -74,7 +74,7 @@
   color: var(--rt-bone, var(--u-text)) !important;
   border-radius: 2px;
 }
-.chat-message .wh-roll-result.cc .cc-tag i { font-size: calc(9px + var(--wfz, 0px)); color: var(--hw-crt, var(--u-acc)) !important; }
+.chat-message .wh-roll-result.cc .cc-tag i { font-size: calc(10px + var(--wfz, 0px)); color: var(--hw-crt, var(--u-acc)) !important; }
 .chat-message .wh-roll-result.cc .cc-tag-aim { border-color: rgba(111, 230, 255, 0.48); }
 .chat-message .wh-roll-result.cc .cc-tag-aim i { color: #78e4ff !important; }
 .chat-message .wh-roll-result.cc .cc-tag-tech { border-color: rgba(242, 184, 75, 0.48); }
@@ -89,7 +89,7 @@
   border: 1px solid var(--rt-line, var(--u-line));
   border-left: 3px solid var(--hw-crt, var(--u-acc));
   border-radius: 2px;
-  font-family: var(--wf-data, Consolas, monospace);
+  font-family: var(--wf-data, "WH Jura", sans-serif);
   font-variant-numeric: tabular-nums;
 }
 .chat-message .wh-roll-result.cc .cc-dice b {
@@ -174,7 +174,7 @@
   font-size: 1.45em !important;
   line-height: 1;
   min-width: 1.4em;
-  font-family: var(--wf-data, Consolas, monospace);
+  font-family: var(--wf-data, "WH Jura", sans-serif);
   font-variant-numeric: tabular-nums;
 }
 .chat-message .wh-roll-result.cc .roll-hit-loc { font-size: 0.88em; }
@@ -240,7 +240,7 @@
 .chat-message .wh-roll-result.cc .cc-more > summary i { color: var(--hw-crt, var(--u-acc)) !important; font-size: 0.95em; }
 .chat-message .wh-roll-result.cc .cc-more > summary span {
   text-transform: uppercase;
-  font-family: var(--wf-data, Consolas, monospace);
+  font-family: var(--wf-data, "WH Jura", sans-serif);
   color: var(--rt-title, var(--u-text)) !important;
   font-weight: 700;
 }

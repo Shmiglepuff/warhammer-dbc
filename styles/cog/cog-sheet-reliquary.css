@@ -58,9 +58,9 @@ html {
   --cs-sec-flt:     none;
   --cs-scan-flt:    hue-rotate(6deg) saturate(1.15) brightness(1.12) contrast(1.06);
   --cs-f-title:   "WH Cormorant SC", "WH Forum", Georgia, serif;
-  --cs-f-ui:      "WH Philosopher", "WH PT Sans Narrow", sans-serif;
+  --cs-f-ui:      "WH PT Sans Narrow", "WH Cuprum", sans-serif;
   --cs-f-num:     "WH Jura", "WH Cuprum", sans-serif;
-  --cs-f-body:    "WH PT Serif", Georgia, serif;
+  --cs-f-body:    "WH PT Serif", "WH Spectral", Georgia, serif;
   --cs-chevron-url: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23e8ca82' d='M1.2 1.2L6 6.2l4.8-5z'/%3E%3C/svg%3E");
 }
 
@@ -96,7 +96,7 @@ html.wh-theme-night {
   --cs-sec-flt:     none;
   --cs-scan-flt:    hue-rotate(62deg) saturate(1.15) brightness(1.18) contrast(1.10);
   --cs-f-title:   "WH Spectral SC", "WH Cormorant SC", Georgia, serif;
-  --cs-f-ui:      "WH Cuprum", "WH PT Sans Narrow", sans-serif;
+  --cs-f-ui:      "WH PT Sans Narrow", "WH Cuprum", sans-serif;
   --cs-f-num:     "WH Jura", "WH Cuprum", sans-serif;
   --cs-f-body:    "WH Spectral", "WH PT Serif", Georgia, serif;
   --cs-chevron-url: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23e6ddc8' d='M1.2 1.2L6 6.2l4.8-5z'/%3E%3C/svg%3E");
@@ -140,9 +140,9 @@ html.wh-theme-aeldari {
   --cs-sec-flt:     none;
   --cs-scan-flt:    hue-rotate(42deg) saturate(1.12) brightness(1.10) contrast(1.06);
   --cs-f-title:   "WH Cormorant SC", "WH Playfair Display SC", Georgia, serif;
-  --cs-f-ui:      "WH Philosopher", "WH Spectral", sans-serif;
-  --cs-f-num:     "WH Jura", "WH Philosopher", sans-serif;
-  --cs-f-body:    "WH Cormorant Garamond", "WH Spectral", Georgia, serif;
+  --cs-f-ui:      "WH PT Sans Narrow", "WH Cuprum", sans-serif;
+  --cs-f-num:     "WH Jura", "WH Cuprum", sans-serif;
+  --cs-f-body:    "WH Spectral", "WH PT Serif", Georgia, serif;
   --cs-chevron-url: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23d8b566' d='M1.2 1.2L6 6.2l4.8-5z'/%3E%3C/svg%3E");
 }
 html.wh-theme-aeldari .application.wh-cog.wh-holo.character .cg-head.sheet-header {
@@ -190,7 +190,7 @@ html.wh-theme-drukhari {
   --cs-sec-flt:     none;
   --cs-scan-flt:    hue-rotate(-26deg) saturate(1.18) brightness(1.04) contrast(1.10);
   --cs-f-title:   "WH Alegreya SC", "WH Spectral SC", Georgia, serif;
-  --cs-f-ui:      "WH Cuprum", "WH PT Sans Narrow", sans-serif;
+  --cs-f-ui:      "WH PT Sans Narrow", "WH Cuprum", sans-serif;
   --cs-f-num:     "WH Jura", "WH Cuprum", sans-serif;
   --cs-f-body:    "WH Spectral", "WH PT Serif", Georgia, serif;
   --cs-chevron-url: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%2396ee26' d='M1.2 1.2L6 6.2l4.8-5z'/%3E%3C/svg%3E");
@@ -240,7 +240,7 @@ html.wh-theme-haemonculi {
   --cs-sec-flt:     none;
   --cs-scan-flt:    hue-rotate(-146deg) saturate(1.55) brightness(1.04) contrast(1.12);
   --cs-f-title:   "WH Cormorant SC", "WH Alegreya SC", Georgia, serif;
-  --cs-f-ui:      "WH Cuprum", "WH Philosopher", sans-serif;
+  --cs-f-ui:      "WH PT Sans Narrow", "WH Cuprum", sans-serif;
   --cs-f-num:     "WH Jura", "WH Cuprum", sans-serif;
   --cs-f-body:    "WH Spectral", "WH PT Serif", Georgia, serif;
   --cs-chevron-url: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23dc2a4d' d='M1.2 1.2L6 6.2l4.8-5z'/%3E%3C/svg%3E");
@@ -299,9 +299,9 @@ html.wh-theme-harlequin {
   --cs-sec-flt:     none;
   --cs-scan-flt:    hue-rotate(-148deg) saturate(1.48) brightness(1.06) contrast(1.10);
   --cs-f-title:   "WH Playfair Display SC", "WH Cormorant SC", Georgia, serif;
-  --cs-f-ui:      "WH Philosopher", "WH Spectral", sans-serif;
-  --cs-f-num:     "WH Jura", "WH Philosopher", sans-serif;
-  --cs-f-body:    "WH Cormorant Garamond", "WH Spectral", Georgia, serif;
+  --cs-f-ui:      "WH PT Sans Narrow", "WH Cuprum", sans-serif;
+  --cs-f-num:     "WH Jura", "WH Cuprum", sans-serif;
+  --cs-f-body:    "WH Spectral", "WH PT Serif", Georgia, serif;
   --cs-chevron-url: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23e8c26a' d='M1.2 1.2L6 6.2l4.8-5z'/%3E%3C/svg%3E");
 }
 html.wh-theme-harlequin .application.wh-cog.wh-holo.character .cg-head.sheet-header {
@@ -324,26 +324,21 @@ html.wh-theme-harlequin .application.wh-cog.wh-holo.character .cg-frame {
 }
 html.wh-theme-harlequin .application.wh-cog.wh-holo.character .cg-plate {
   margin-top: 1px !important;
-  padding: 1px 7px !important;
-  border: 1px solid rgba(232, 194, 106, 0.56) !important;
-  border-image: none !important;
-  background: linear-gradient(180deg, rgba(28, 17, 56, 0.94), rgba(10, 6, 22, 0.96)) !important;
-  box-shadow: inset 0 1px 0 rgba(250, 243, 230, 0.16), 0 2px 6px rgba(0, 0, 0, 0.85) !important;
+  padding: 2px 7px !important;
+  border: 4px solid transparent !important;
+  border-image: var(--cs-mini-plate-url) var(--cs-mini-plate-slice, 38 46 38 46) fill / 4px 6px stretch !important;
+  background: transparent !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.85) !important;
 }
 html.wh-theme-harlequin .application.wh-cog.wh-holo.character .cg-head .cg-meter {
-  padding: 4px 7px !important;
-  border: 1px solid rgba(232, 194, 106, 0.48) !important;
-  border-top-color: rgba(250, 243, 230, 0.52) !important;
-  border-radius: 3px !important;
-  border-image: none !important;
+  padding: 5px 8px !important;
+  border: 6px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: var(--rt-chat-well-url) 40 50 40 50 fill / 6px 8px stretch !important;
   background:
-    radial-gradient(85% 65% at 18% 0%, rgba(240, 56, 120, 0.14), transparent 72%),
-    radial-gradient(75% 65% at 88% 100%, rgba(62, 242, 232, 0.10), transparent 72%),
-    linear-gradient(180deg, rgba(29, 18, 56, 0.92), rgba(11, 7, 24, 0.96)) !important;
-  box-shadow:
-    inset 0 1px 0 rgba(250, 243, 230, 0.16),
-    inset 0 -10px 18px rgba(0, 0, 0, 0.48),
-    0 4px 12px rgba(0, 0, 0, 0.72) !important;
+    radial-gradient(85% 65% at 18% 0%, rgba(240, 56, 120, 0.12), transparent 72%),
+    radial-gradient(75% 65% at 88% 100%, rgba(62, 242, 232, 0.08), transparent 72%) !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.72) !important;
 }
 
 /* ── Хаос · Кхорн (по умолчанию для Скверны) ── */
@@ -378,9 +373,9 @@ html.wh-theme-chaos {
   --cs-sec-flt:     none;
   --cs-scan-flt:    hue-rotate(-142deg) saturate(1.85) brightness(1.08) contrast(1.12);
   --cs-f-title:   "WH Alegreya SC", "WH Cormorant SC", Georgia, serif;
-  --cs-f-ui:      "WH Cuprum", "WH Philosopher", sans-serif;
+  --cs-f-ui:      "WH PT Sans Narrow", "WH Cuprum", sans-serif;
   --cs-f-num:     "WH Jura", "WH Cuprum", sans-serif;
-  --cs-f-body:    "WH Cormorant Garamond", "WH Spectral", Georgia, serif;
+  --cs-f-body:    "WH Spectral", "WH PT Serif", Georgia, serif;
   --cs-chevron-url: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23e8a468' d='M1.2 1.2L6 6.2l4.8-5z'/%3E%3C/svg%3E");
 }
 
@@ -415,8 +410,8 @@ html.wh-theme-chaos.wh-accent-nurgle {
   --cs-sec-flt:     none;
   --cs-scan-flt:    hue-rotate(-62deg) saturate(1.45) brightness(1.10) contrast(1.08);
   --cs-f-title:     "WH Vollkorn SC", "WH Alegreya SC", Georgia, serif;
-  --cs-f-ui:        "WH Philosopher", "WH Cuprum", sans-serif;
-  --cs-f-body:      "WH PT Serif", Georgia, serif;
+  --cs-f-ui:        "WH PT Sans Narrow", "WH Cuprum", sans-serif;
+  --cs-f-body:      "WH PT Serif", "WH Spectral", Georgia, serif;
   --cs-chevron-url: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23d0d67c' d='M1.2 1.2L6 6.2l4.8-5z'/%3E%3C/svg%3E");
 }
 
@@ -451,8 +446,8 @@ html.wh-theme-chaos.wh-accent-tzeentch {
   --cs-sec-flt:     none;
   --cs-scan-flt:    hue-rotate(46deg) saturate(1.50) brightness(1.18) contrast(1.10);
   --cs-f-title:     "WH Cormorant SC", "WH Spectral SC", Georgia, serif;
-  --cs-f-ui:        "WH Philosopher", "WH Cuprum", sans-serif;
-  --cs-f-body:      "WH Spectral", Georgia, serif;
+  --cs-f-ui:        "WH PT Sans Narrow", "WH Cuprum", sans-serif;
+  --cs-f-body:      "WH Spectral", "WH PT Serif", Georgia, serif;
   --cs-chevron-url: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23bce9ff' d='M1.2 1.2L6 6.2l4.8-5z'/%3E%3C/svg%3E");
 }
 
@@ -487,8 +482,8 @@ html.wh-theme-chaos.wh-accent-slaanesh {
   --cs-sec-flt:     none;
   --cs-scan-flt:    hue-rotate(166deg) saturate(1.25) brightness(1.12) contrast(1.08);
   --cs-f-title:     "WH Cormorant SC", "WH Playfair Display SC", Georgia, serif;
-  --cs-f-ui:        "WH Philosopher", "WH Spectral", sans-serif;
-  --cs-f-body:      "WH Cormorant Garamond", "WH Spectral", Georgia, serif;
+  --cs-f-ui:        "WH PT Sans Narrow", "WH Cuprum", sans-serif;
+  --cs-f-body:      "WH Spectral", "WH PT Serif", Georgia, serif;
   --cs-chevron-url: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23f2cbe8' d='M1.2 1.2L6 6.2l4.8-5z'/%3E%3C/svg%3E");
 }
 
@@ -523,7 +518,7 @@ html.wh-theme-chaos.wh-accent-undivided {
   --cs-sec-flt:     none;
   --cs-scan-flt:    hue-rotate(-104deg) saturate(1.50) brightness(1.16) contrast(1.10);
   --cs-f-title:     "WH Alegreya SC", "WH Cormorant SC", Georgia, serif;
-  --cs-f-ui:        "WH Cuprum", "WH Philosopher", sans-serif;
+  --cs-f-ui:        "WH PT Sans Narrow", "WH Cuprum", sans-serif;
   --cs-f-body:      "WH Spectral", "WH PT Serif", Georgia, serif;
   --cs-chevron-url: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23f0d38e' d='M1.2 1.2L6 6.2l4.8-5z'/%3E%3C/svg%3E");
 }
@@ -848,7 +843,7 @@ html .application.wh-cog.wh-holo.character > .window-content {
 html .application.wh-cog.wh-holo.character :is(.character-sheet, .sheet-body, .sheet-body > .tab) {
   background: transparent !important;
 }
-html .application.wh-cog.wh-holo.character .sheet-body {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .sheet-body {
   container-type: inline-size;
 }
 html .application.wh-cog.wh-holo.character > .window-content::before,
@@ -863,7 +858,7 @@ html .application.wh-cog.wh-holo.character > .whc-casing .whc-footer {
   bottom: -10px;
   height: 11px;
   font-family: var(--cs-f-title);
-  font-size: 8.5px;
+  font-size: 10px;
   color: color-mix(in srgb, var(--cs-rim-hi) 76%, transparent);
 }
 html .application.wh-cog.wh-holo.character > .whc-casing .whc-led {
@@ -948,7 +943,7 @@ html .application.wh-cog.wh-holo.character .cg-plate {
   background: transparent !important;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.85) !important;
   font-family: var(--cs-f-num) !important;
-  font-size: calc(8.5px + var(--wfz, 0px)) !important;
+  font-size: calc(10px + var(--wfz, 0px)) !important;
   letter-spacing: 0.1em !important;
   color: var(--cs-rim-hi) !important;
 }
@@ -957,8 +952,8 @@ html .application.wh-cog.wh-holo.character .cg-plate {
 html .application.wh-cog.wh-holo.character .cg-dossier { gap: 5px !important; justify-content: center; }
 html .application.wh-cog.wh-holo.character .cg-dossier-tag {
   font-family: var(--cs-f-num) !important;
-  font-size: calc(9.5px + var(--wfz, 0px)) !important;
-  letter-spacing: 0.14em !important;
+  font-size: calc(10px + var(--wfz, 0px)) !important;
+  letter-spacing: 0.06em !important;
   color: var(--cs-rim-hi) !important;
   opacity: 0.78;
   text-shadow: 0 1px 4px #000000 !important;
@@ -993,14 +988,14 @@ html .application.wh-cog.wh-holo.character .cg-stamp {
   background: transparent !important;
   font-family: var(--cs-f-title) !important;
   font-size: calc(10.5px + var(--wfz, 0px)) !important;
-  letter-spacing: 0.14em !important;
+  letter-spacing: 0.06em !important;
   border-radius: 0 !important;
 }
 html .application.wh-cog.wh-holo.character .cg-k {
   font-family: var(--cs-f-ui) !important;
-  font-size: calc(9.5px + var(--wfz, 0px)) !important;
+  font-size: calc(10px + var(--wfz, 0px)) !important;
   font-weight: 500 !important;
-  letter-spacing: 0.14em !important;
+  letter-spacing: 0.06em !important;
   color: var(--cs-rim-hi) !important;
   opacity: 0.86;
   text-shadow: 0 1px 2px #000000;
@@ -1216,7 +1211,7 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .dp-ip-b
 }
 
 /* ── 4. ЛЕВАЯ НАВИГАЦИЯ ВКЛАДОК: ЖИВОПИСНЫЕ КОВАНЫЕ ПЛАСТИНЫ ── */
-html .application.wh-cog.wh-holo.character .window-content > div:has(> nav.sheet-tabs + .sheet-body) {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content > div:has(> nav.sheet-tabs + .sheet-body) {
   grid-template-columns: 196px minmax(0, 1fr) !important;
 }
 html .application.wh-cog.wh-holo.character .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs {
@@ -1241,7 +1236,7 @@ html .application.wh-cog.wh-holo.character .window-content > div:has(> nav.sheet
   border-right-width: 10px !important;
   border-radius: 0 !important;
   clip-path: none !important;
-  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 72 18 72 fill / 6px 10px stretch !important;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 76 18 84 fill / 6px 10px stretch !important;
   background: transparent !important;
   box-shadow: none !important;
   filter: var(--cs-tab-flt) drop-shadow(0 2px 5px rgba(0, 0, 0, 0.75));
@@ -1254,7 +1249,7 @@ html .application.wh-cog.wh-holo.character .window-content > div:has(> nav.sheet
   color: var(--cs-ink) !important;
   transition: transform 0.12s ease, filter 0.14s ease, color 0.14s ease;
 }
-html .application.wh-cog.wh-holo.character .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item > span {
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item > span {
   display: inline !important;
 }
 html .application.wh-cog.wh-holo.character .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item > i {
@@ -1376,7 +1371,7 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-nam
   word-break: keep-all;
   hyphens: none;
   font-family: var(--cs-f-ui) !important;
-  font-size: calc(8.8px + var(--wfz, 0px)) !important;
+  font-size: calc(10px + var(--wfz, 0px)) !important;
   letter-spacing: -0.02em;
   font-weight: 500 !important;
   line-height: 1.08 !important;
@@ -1492,18 +1487,18 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(
   color: var(--cs-ink-hi) !important;
   text-shadow: 0 1px 4px #000000 !important;
 }
-/* Кнопки внутри серых планок-заголовков — строго компактные 22px, чтобы планки рядом не различались по высоте */
+/* Кнопки внутри планок-заголовков — компактные, без сжатия текста при крупном --wfz */
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(
   .panel-title, .stx-buffs-head, .tech-panel-title, .poss-panel-title, .haem-panel-title,
   .nav-panel-title, .psy-panel-title, .conditions-panel-title,
   .gear-cat-head, .pgx-sec-h, .fb-col-head, .cbx-card-h, .bcx-sec, .pcx-bar, .tcx-bar, .mnx-bar
-) button:not(.cg-raw):not(.ae-edit-btn):not(.ae-delete-btn):not(.pgx-ico):not(.mnx-x) {
-  height: 22px !important;
-  min-height: 22px !important;
-  padding: 0 7px !important;
+) button:not(.cg-raw):not(.ae-edit-btn):not(.ae-delete-btn):not(.pgx-ico):not(.mnx-x):not(.haem-rank-btn):not(.fb-active-stop):not(.psy-focus-del) {
+  height: auto !important;
+  min-height: 24px !important;
+  padding: 2px 8px !important;
   border-width: 3px 5px !important;
   border-image-width: 3px 5px !important;
-  line-height: 1 !important;
+  line-height: 1.2 !important;
 }
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.panel-title, .tech-panel-title, .poss-panel-title)::before,
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.panel-title, .tech-panel-title, .poss-panel-title)::after {
@@ -1534,7 +1529,7 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.cbx
   border-left-width: 10px !important;
   border-right-width: 10px !important;
   border-radius: 0 !important;
-  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 72 18 72 fill / 4px 10px stretch !important;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 76 18 84 fill / 4px 10px stretch !important;
   background: transparent !important;
   box-shadow: none !important;
   filter: var(--cs-tab-flt);
@@ -1810,19 +1805,22 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-ski
 
 /* ── 10. ВСЕ КНОПКИ (ВКЛЮЧАЯ cg-raw!): РОДНЫЕ 7-ТЕМНЫЕ КОВАНЫЕ ПЛАСТИНЫ (--rt-chat-btn-url; :where не давит активные/круглые кнопки) ── */
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content :where(
-  button:not(.cg-raw, .wh-sel-opt, .grant-toggle, .pgx-ico, .leng-tab, .cbx-subtab, .bcx-subtab, .sig-step-btn, .dp-favor-minus, .dp-favor-plus, .dp-gift-sacrifice),
+  button:not(.cg-raw, .wh-sel-opt, .grant-toggle, .pgx-ico, .leng-tab, .cbx-subtab, .bcx-subtab, .sig-step-btn, .ceng-step-btn, .haem-rank-btn, .fb-active-stop, .psy-focus-del, .loy-claim-dec, .loy-claim-inc, .dp-favor-minus, .dp-favor-plus, .dp-gift-sacrifice),
   .dp-ip-spend, .loy-fate, .stx-buffs-btn, .stx-trained-toggle,
-  .cbx-def-stance, .cbx-helmet-pill, .cbx-pa-chip, .cbx-pa-btn,
-  .mnx-btn, .mnx-act, .apx-cur, .apx-btn, .pcx-add, .pcx-disc, .tcx-type, .leng-mode, .leng-spend, .leng-view-toggle,
+  .cbx-def-stance, .cbx-helmet-pill, .cbx-pa-chip, .cbx-pa-btn, .wpx-sw-btn,
+  .mnx-btn, .mnx-act, .apx-cur, .apx-btn, .pcx-add, .pcx-disc, .pcx-focus-btn, .tcx-type, .leng-mode, .leng-spend, .leng-view-toggle,
   .abx-kind, .abx-tier, .abx-autof, .abx-grp, .abx-open, .abx-chat,
   .ae-filter-btn, .ae-toggle-btn, .mech-state-off-btn,
-  .elite-pick-btn, .subrace-apply-btn
+  .elite-pick-btn, .subrace-apply-btn, .legion-apply-btn,
+  .sig-act-btn, .eccl-act-btn, .sig-seal-btn, .eccl-seal-btn
 ) {
   border: 5px solid transparent !important;
+  border-left-width: 7px !important;
+  border-right-width: 7px !important;
   border-radius: 0 !important;
   clip-path: none !important;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
-  border-image-slice: 26 34 26 34 fill !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
   border-image-width: 5px 7px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
@@ -1830,33 +1828,36 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-
   filter: none;
   color: var(--cs-ink-hi) !important;
   font-family: var(--cs-f-ui) !important;
-  font-weight: 600 !important;
-  letter-spacing: 0.05em !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.04em !important;
   text-shadow: 0 1px 3px #000000 !important;
   transition: filter 0.14s ease, color 0.14s ease, transform 0.1s ease;
 }
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content :where(
-  button:not(.cg-raw, .wh-sel-opt, .grant-toggle, .pgx-ico, .leng-tab, .cbx-subtab, .bcx-subtab, .sig-step-btn, .dp-favor-minus, .dp-favor-plus, .dp-gift-sacrifice),
+  button:not(.cg-raw, .wh-sel-opt, .grant-toggle, .pgx-ico, .leng-tab, .cbx-subtab, .bcx-subtab, .sig-step-btn, .ceng-step-btn, .haem-rank-btn, .fb-active-stop, .psy-focus-del, .loy-claim-dec, .loy-claim-inc, .dp-favor-minus, .dp-favor-plus, .dp-gift-sacrifice),
   .dp-ip-spend, .loy-fate, .stx-buffs-btn, .stx-trained-toggle,
-  .cbx-def-stance, .cbx-helmet-pill, .cbx-pa-chip, .cbx-pa-btn,
-  .mnx-btn, .mnx-act, .apx-cur, .apx-btn, .pcx-add, .pcx-disc, .tcx-type, .leng-mode, .leng-spend, .leng-view-toggle,
+  .cbx-def-stance, .cbx-helmet-pill, .cbx-pa-chip, .cbx-pa-btn, .wpx-sw-btn,
+  .mnx-btn, .mnx-act, .apx-cur, .apx-btn, .pcx-add, .pcx-disc, .pcx-focus-btn, .tcx-type, .leng-mode, .leng-spend, .leng-view-toggle,
   .abx-kind, .abx-tier, .abx-autof, .abx-grp, .abx-open, .abx-chat,
   .ae-filter-btn, .ae-toggle-btn, .mech-state-off-btn,
-  .elite-pick-btn, .subrace-apply-btn
+  .elite-pick-btn, .subrace-apply-btn, .legion-apply-btn,
+  .sig-act-btn, .eccl-act-btn, .sig-seal-btn, .eccl-seal-btn
 ):hover:not(:disabled):not(.dis) {
   filter: brightness(1.24) drop-shadow(0 0 8px var(--cs-glow)) !important;
   color: #ffffff !important;
 }
+/* Активные кнопки-переключатели: кованая пластина + яркий акцент темы вместо растянутой ленты вкладки */
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content :is(
   .stx-trained-toggle.active, .apx-cur.on, .leng-mode.on, .leng-view-toggle.is-on,
   .abx-kind.active, .abx-tier.active, .abx-autof.active,
   .ae-filter-btn.active, .ae-toggle-btn.is-on, .pcx-disc.active, .tcx-type.active,
   .shield-hand-btn.is-on, .shield-raise-btn.is-on, .haem-toggle-btn.is-on
 ) {
-  border-image-source: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) !important;
-  border-image-slice: 18 76 18 84 fill !important;
-  border-image-width: 3px 5px !important;
-  filter: var(--cs-tab-act-flt) drop-shadow(0 0 6px var(--cs-glow)) !important;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
+  border-image-width: 4px 6px !important;
+  box-shadow: inset 0 0 12px color-mix(in srgb, var(--cs-acc) 44%, transparent), 0 0 8px var(--cs-glow) !important;
+  filter: brightness(1.26) saturate(1.18) drop-shadow(0 0 6px var(--cs-glow)) !important;
   color: #ffffff !important;
 }
 
@@ -1864,22 +1865,22 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content :where(
   .cg-btnrow button, .stx-m-btns .side-roll-btn, .panel-title button,
   .cbx-heal, .dp-ip-spend, .loy-fate, .stx-buffs-btn, .stx-trained-toggle,
-  .cbx-pa-btn, .cbx-pa-chip, .cbx-helmet-pill, .gear-helmet-btn, .tcx-mini,
-  .mnx-btn, .mnx-act, .apx-cur, .apx-btn, .pcx-add, .pcx-disc, .tcx-type,
+  .cbx-pa-btn, .cbx-pa-chip, .cbx-helmet-pill, .gear-helmet-btn, .tcx-mini, .wpx-sw-btn,
+  .mnx-btn, .mnx-act, .apx-cur, .apx-btn, .pcx-add, .pcx-disc, .pcx-focus-btn, .tcx-type,
   .abx-kind, .abx-tier, .abx-autof, .abx-grp, .abx-open, .abx-chat, .abx-add,
   .ae-filter-btn, .ae-toggle-btn, .mech-state-off-btn, .panel-mini-btn, .leng-view-toggle,
   .shield-hand-btn, .shield-raise-btn, .gear-mods-toggle, .gear-mod-uninstall,
   .gear-cat-action, .implant-toggle-install-btn, .gx-empty-btn, .bsx-surg-wide,
   .tcx-chipbtn, .tcx-noos-btn, .fb-tool, .fb-act,
-  .elite-pick-btn, .subrace-apply-btn,
+  .elite-pick-btn, .subrace-apply-btn, .legion-apply-btn,
   .dp-btns button, .dp-panel-title button, .dp-gift-buy
 ) {
-  border-width: 3px 5px !important;
+  border-width: 4px 6px !important;
   border-image-width: 4px 6px !important;
   height: auto !important;
-  min-height: 22px !important;
-  padding: 1px 7px !important;
-  line-height: 1.15 !important;
+  min-height: 25px !important;
+  padding: 2px 8px !important;
+  line-height: 1.2 !important;
 }
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-m-bar .side-pct {
   right: 7px !important;
@@ -1928,10 +1929,11 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-
   justify-content: center !important;
   clip-path: none !important;
 }
-/* Мелкие +/-/✓/✕ кнопки-медальоны */
+/* Мелкие +/-/✓/✕ кнопки-медальоны (включая гемункула, фокусы, веру, шаги движков) */
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(
   .dp-ip-minus, .dp-ip-plus, .dp-ip-restore, .dp-favor-minus, .dp-favor-plus, .dp-gift-sacrifice,
-  .bc-life-btn, .bsx-surg, .sig-step-btn,
+  .bc-life-btn, .bsx-surg, .sig-step-btn, .ceng-step-btn, .haem-rank-btn, .fb-active-stop, .psy-focus-del,
+  .loy-claim-dec, .loy-claim-inc, .dx-w-step,
   .apt-char-remove, .advtal-item-remove, .advtal-remove, .add-group-skill
 ) {
   display: inline-flex !important;
@@ -1981,7 +1983,7 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.wpx
 }
 html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-react {
   border: 5px solid transparent !important;
-  border-image: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) 26 34 26 34 fill / 5px 8px stretch !important;
+  border-image: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) var(--rt-chat-btn-slice, 30 44 30 44) fill / 5px 8px stretch !important;
   background: transparent !important;
   height: auto !important;
   min-height: 36px !important;
@@ -2084,7 +2086,7 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-sk-
   border-radius: 2px !important;
   background: rgba(4, 7, 14, 0.46) !important;
   font-family: var(--cs-f-num) !important;
-  font-size: calc(8.5px + var(--wfz, 0px)) !important;
+  font-size: calc(10px + var(--wfz, 0px)) !important;
   font-weight: 700 !important;
   line-height: 1 !important;
   letter-spacing: 0.04em !important;
@@ -2197,7 +2199,7 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cbx-mat
   border-radius: 0 !important;
   background: linear-gradient(90deg, rgba(4, 7, 14, 0.72), rgba(4, 7, 14, 0.92) 22%, rgba(4, 7, 14, 0.92) 78%, rgba(4, 7, 14, 0.72)) !important;
   font-family: var(--cs-f-num) !important;
-  font-size: 8px !important;
+  font-size: 10px !important;
   letter-spacing: 0.09em !important;
   color: var(--cs-rim-hi) !important;
   text-shadow: 0 1px 3px #000000 !important;
@@ -2980,7 +2982,7 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cg-cond
   border-left-width: 9px !important;
   border-right-width: 9px !important;
   border-radius: 0 !important;
-  border-image: var(--rt-chat-auspex-url, url("../../assets/rogue-trader/ui/rt-chat-auspex-well.webp")) 24 34 24 34 fill / 6px 9px stretch !important;
+  border-image: var(--rt-chat-auspex-url, url("../../assets/rogue-trader/ui/rt-chat-auspex-well.webp")) var(--rt-auspex-well-slice, 38 44 38 44) fill / 6px 9px stretch !important;
   background:
     linear-gradient(90deg, color-mix(in srgb, #d63a3e 20%, transparent), color-mix(in srgb, var(--cs-acc) 7%, transparent) 46%, transparent 85%),
     color-mix(in srgb, var(--cs-bg-0) 90%, transparent) !important;
@@ -3000,7 +3002,7 @@ html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .cg-cond
   font-family: var(--cs-f-title) !important;
   font-size: calc(11.5px + var(--wfz, 0px)) !important;
   font-weight: 700 !important;
-  letter-spacing: 0.14em !important;
+  letter-spacing: 0.06em !important;
   color: var(--cs-rim-hi) !important;
   text-shadow: 0 1px 4px #000000 !important;
 }
@@ -3276,18 +3278,19 @@ html.wh-theme-harlequin .application.wh-cog.wh-holo:is(.character, .daemon, .dem
 html.wh-theme-harlequin .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(
   .panel-title, .stx-buffs-head, .gear-cat-head, .pgx-sec-h, .fb-col-head
 ) button:not(.cg-raw):not(.ae-edit-btn):not(.ae-delete-btn):not(.pgx-ico):not(.mnx-x) {
-  border: 1px solid rgba(232, 194, 106, 0.58) !important;
-  border-image: none !important;
-  border-radius: 2px !important;
-  background: linear-gradient(180deg, rgba(38, 22, 74, 0.94), rgba(14, 8, 32, 0.98)) !important;
+  border: 4px solid transparent !important;
+  border-image: var(--rt-chat-btn-url) var(--rt-chat-btn-slice, 30 44 30 44) fill / 4px 6px stretch !important;
+  border-radius: 0 !important;
+  background: transparent !important;
   color: #fcf6ec !important;
-  box-shadow: inset 0 1px 0 rgba(250, 243, 230, 0.18), 0 1px 4px rgba(0, 0, 0, 0.72) !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.8));
 }
 html.wh-theme-harlequin .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(
   .panel-title, .stx-buffs-head, .gear-cat-head, .pgx-sec-h, .fb-col-head
 ) button:not(.cg-raw):not(.ae-edit-btn):not(.ae-delete-btn):not(.pgx-ico):not(.mnx-x):hover {
-  border-color: #f03878 !important;
-  box-shadow: 0 0 8px rgba(240, 56, 120, 0.46) !important;
+  color: #ffffff !important;
+  filter: brightness(1.22) drop-shadow(0 0 8px rgba(240, 56, 120, 0.52)) !important;
 }
 
 /* Объёмные строки таблиц, списков склонностей и шапок колонок в Арлекинах */
@@ -3348,17 +3351,67 @@ html.wh-theme-harlequin .application.wh-cog.wh-holo:is(.character, .daemon, .dem
   filter: brightness(1.18) drop-shadow(0 0 8px rgba(240, 56, 120, 0.36)) !important;
 }
 html.wh-theme-harlequin .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.cbx-subtab, .bcx-subtab, .leng-tab):not(.active):not(.is-active) {
-  padding: 3px 10px !important;
+  padding: 4px 10px !important;
+  min-height: 28px !important;
   border: 4px solid transparent !important;
-  border-image: var(--cs-mini-plate-url) 50 52 50 52 fill / 10px 11px stretch !important;
+  border-left-width: 7px !important;
+  border-right-width: 7px !important;
+  border-image: var(--cs-mini-plate-url) 50 52 50 52 fill / 4px 7px stretch !important;
   letter-spacing: 0.03em !important;
   color: #dfd6f2 !important;
 }
 html.wh-theme-harlequin .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) :is(.cbx-subtab.active, .bcx-subtab.active, .leng-tab.is-active) {
-  padding: 3px 10px !important;
+  padding: 4px 10px !important;
+  min-height: 28px !important;
   border: 4px solid transparent !important;
-  border-image: var(--cs-mini-plate-url) 50 52 50 52 fill / 10px 11px stretch !important;
-  background: radial-gradient(85% 90% at 50% 50%, rgba(240, 56, 120, 0.36), rgba(32, 14, 52, 0.95)) !important;
+  border-left-width: 7px !important;
+  border-right-width: 7px !important;
+  border-image: var(--cs-mini-plate-url) 50 52 50 52 fill / 4px 7px stretch !important;
+  box-shadow: inset 0 0 12px rgba(240, 56, 120, 0.36), 0 0 8px rgba(240, 56, 120, 0.45) !important;
   color: #ffffff !important;
   filter: brightness(1.18) drop-shadow(0 0 8px rgba(240, 56, 120, 0.52)) !important;
+}
+
+/* Адаптивные переносы характеристик, навыков и шапки при узком окне (чтобы русские названия не обрезались) */
+@container (max-width: 900px) {
+  html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-chars {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  }
+  html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-skills {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .advance-bottom {
+    grid-template-columns: 1fr !important;
+  }
+}
+@container (max-width: 640px) {
+  html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .stx-skills {
+    grid-template-columns: 1fr !important;
+  }
+}
+/* Единый Reliquary-стиль для кнопок .cg-raw (вкладка Отношения и др.), чтобы не было плоских HTML-кнопок */
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content .rel-act-btn,
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content .rel-sc-btn,
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content .rel-sc-cfg {
+  border: 4px solid transparent !important;
+  border-left-width: 6px !important;
+  border-right-width: 6px !important;
+  border-radius: 0 !important;
+  border-image: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) var(--rt-chat-btn-slice, 30 44 30 44) fill / 4px 6px stretch !important;
+  background: transparent !important;
+  color: var(--cs-ink-hi) !important;
+  height: auto !important;
+  min-height: 26px !important;
+  padding: 2px 9px !important;
+  font-family: var(--cs-f-ui) !important;
+  font-weight: 700 !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .daemon, .demon-prince) .window-content .rel-ico-btn {
+  width: 24px !important;
+  height: 24px !important;
+  min-height: 24px !important;
+  padding: 0 !important;
+  border: none !important;
+  background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat !important;
+  color: var(--cs-ink-hi) !important;
 }

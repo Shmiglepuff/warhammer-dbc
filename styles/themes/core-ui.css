@@ -264,10 +264,18 @@ html.wh-theme-harlequin #chat .chat-log .chat-message:not(.wh-vx-msg) {
   align-items: center !important;
   justify-content: center !important;
   gap: 6px !important;
+  height: auto !important;
+  min-height: 32px !important;
+  padding: 4px 10px !important;
+  white-space: normal !important;
+  text-align: center !important;
+  line-height: 1.2 !important;
   border: 5px solid transparent !important;
+  border-left-width: 8px !important;
+  border-right-width: 8px !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
-  border-image-slice: 26 34 26 34 fill !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
   border-image-width: 5px 8px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
@@ -275,12 +283,27 @@ html.wh-theme-harlequin #chat .chat-log .chat-message:not(.wh-vx-msg) {
   color: var(--cs-ink-hi, var(--u-text)) !important;
   font-family: var(--cs-f-ui, var(--u-font)) !important;
   font-size: calc(12.5px + var(--wfz, 0px)) !important;
-  font-weight: 600 !important;
-  letter-spacing: .04em !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.04em !important;
   text-shadow: 0 1px 2px #000 !important;
   text-decoration: none !important;
   transition: filter .14s ease, color .14s ease;
 }
+/* ── Тост-уведомления Foundry (#notifications .notification) — 9-slice рама Реликвария ── */
+#notifications .notification {
+  border: 7px solid transparent !important;
+  border-radius: 2px !important;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp")) !important;
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill !important;
+  border-image-width: 8px !important;
+  border-image-repeat: stretch !important;
+  background: color-mix(in srgb, var(--rt-shell-0, #060908) 92%, transparent) !important;
+  color: var(--rt-bone, #e7dec9) !important;
+  font-family: var(--cs-f-ui, "WH PT Sans Narrow", sans-serif) !important;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.88) !important;
+}
+#notifications .notification.warning { box-shadow: inset 3px 0 0 var(--wh-warn, #f2b84b), 0 8px 22px rgba(0, 0, 0, 0.88) !important; }
+#notifications .notification.error { box-shadow: inset 3px 0 0 var(--wh-fail, #ff6b6b), 0 8px 22px rgba(0, 0, 0, 0.88) !important; }
 #settings button:not(.whs-sidebar-launch):hover,
 #settings a.button:not(.whs-sidebar-launch):hover,
 #settings .documentation a:not(.whs-sidebar-launch):hover {

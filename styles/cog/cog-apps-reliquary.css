@@ -324,7 +324,7 @@ html body .application:is(
   bottom: -10px;
   height: 11px;
   font-family: var(--cs-f-title);
-  font-size: 8.5px;
+  font-size: 10px;
   color: color-mix(in srgb, var(--cs-rim-hi) 76%, transparent);
 }
 html body .application:is(
@@ -585,7 +585,7 @@ html body #menu #main-menu-items li {
   border: 5px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
-  border-image-slice: 26 34 26 34 fill !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
   border-image-width: 5px 8px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
@@ -622,7 +622,7 @@ html body #menu menu button {
   border: 5px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
-  border-image-slice: 26 34 26 34 fill !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
   border-image-width: 5px 8px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
@@ -682,7 +682,7 @@ html .application.wh-cgn .cg-step:hover:not(.cur) {
   border-color: color-mix(in srgb, var(--cs-rim) 28%, transparent) !important;
 }
 html .application.wh-cgn .cg-step.cur {
-  border-image: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) 18 28 18 28 fill / 4px 6px stretch !important;
+  border-image: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) 18 76 18 84 fill / 4px 6px stretch !important;
   background: transparent !important;
   box-shadow: none !important;
   filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 6px var(--cs-glow));
@@ -763,7 +763,7 @@ html .application.wh-cgn :is(.cg-btn, .cg-tool) {
   border: 5px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-btn-url) !important;
-  border-image-slice: 26 34 26 34 fill !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
   border-image-width: 5px 7px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
@@ -864,7 +864,7 @@ html .application.wh-veil .vx-navbtn {
   border-left-width: 13px !important;
   border-right-width: 12px !important;
   border-radius: 0 !important;
-  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 72 18 72 fill / 6px 12px 6px 13px stretch !important;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 76 18 84 fill / 6px 12px 6px 13px stretch !important;
   background: transparent !important;
   box-shadow: none !important;
   filter: var(--cs-tab-flt, none) drop-shadow(0 2px 6px rgba(0, 0, 0, 0.78));
@@ -970,7 +970,7 @@ html .application.wh-veil :is(.tr-btn, .vx-btn, .vx-sub-reset, .vx-announce, .vx
   border: 5px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-btn-url) !important;
-  border-image-slice: 26 34 26 34 fill !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
   border-image-width: 5px 7px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
@@ -992,7 +992,7 @@ html .application.wh-veil :is(.vx-jbtn, .vx-hbtn) {
   border: 4px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-btn-url) !important;
-  border-image-slice: 26 34 26 34 fill !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
   border-image-width: 4px 6px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
@@ -1057,7 +1057,7 @@ html .application.wh-veil :is(input[type="text"], input[type="number"], input[ty
 html .application.wh-veil .tr-tab {
   border: 5px solid transparent !important;
   border-radius: 0 !important;
-  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 28 18 28 fill / 5px 8px stretch !important;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 76 18 84 fill / 5px 8px stretch !important;
   background: transparent !important;
   color: var(--cs-muted) !important;
   font-family: var(--cs-f-title) !important;
@@ -1120,7 +1120,7 @@ html .application.wh-veil .tr-gc-frame,
   background: transparent !important;
   color: var(--rt-title, #f3e6c8) !important;
   font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif) !important;
-  letter-spacing: 0.14em !important;
+  letter-spacing: 0.06em !important;
 }
 .wh-tarot-card {
   border: 5px solid transparent !important;
@@ -1208,7 +1208,7 @@ html .application.wh-veil .tr-oracle-reroll {
   border: 5px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-btn-url) !important;
-  border-image-slice: 26 34 26 34 fill !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
   border-image-width: 5px 7px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
@@ -1349,7 +1349,7 @@ html .application.wh-veil .tr-oracle-traj {
   border: 6px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-auspex-url, url("../../assets/rogue-trader/ui/rt-chat-auspex-well.webp")) !important;
-  border-image-slice: 24 34 24 34 fill !important;
+  border-image-slice: var(--rt-auspex-well-slice, 38 44 38 44) fill !important;
   border-image-width: 6px 8px !important;
   border-image-repeat: stretch !important;
   background:
@@ -1421,7 +1421,7 @@ html .application.wh-veil .tr-gm-notes > summary {
   padding: 5px 14px !important;
   border: 4px solid transparent !important;
   border-radius: 0 !important;
-  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 28 18 28 fill / 4px 7px stretch !important;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 76 18 84 fill / 4px 7px stretch !important;
   background: transparent !important;
   font-family: var(--cs-f-title) !important;
   font-size: calc(11.5px + var(--wfz, 0px)) !important;
@@ -1509,7 +1509,7 @@ html .application.wh-veil .tr-gm-hooks li::marker { color: var(--cs-rim-hi); }
   padding: 6px 8px !important;
   border: 5px solid transparent !important;
   border-image-source: var(--rt-chat-auspex-url, url("../../assets/rogue-trader/ui/rt-chat-auspex-well.webp")) !important;
-  border-image-slice: 24 34 24 34 fill !important;
+  border-image-slice: var(--rt-auspex-well-slice, 38 44 38 44) fill !important;
   border-image-width: 5px 7px !important;
   border-image-repeat: stretch !important;
   background: rgba(0, 0, 0, 0.35) !important;
@@ -1542,7 +1542,7 @@ html .application.wh-environment .ex-top {
   padding: 6px 10px !important;
   border: 6px solid transparent !important;
   border-image-source: var(--rt-chat-auspex-url) !important;
-  border-image-slice: 24 34 24 34 fill !important;
+  border-image-slice: var(--rt-auspex-well-slice, 38 44 38 44) fill !important;
   border-image-width: 6px 8px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
@@ -1583,21 +1583,39 @@ html .application.wh-environment .ex-h {
   color: var(--cs-ink-hi) !important;
   filter: var(--cs-sec-flt, none);
 }
-html .application.wh-environment :is(.ex-tile, .ex-chip, .ex-target button, .ex-step, .ex-presets button, .ex-radlv button) {
+html .application.wh-environment :is(.ex-chip, .ex-target button, .ex-step, .ex-presets button) {
   border: 4px solid transparent !important;
+  border-left-width: 6px !important;
+  border-right-width: 6px !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-btn-url) !important;
-  border-image-slice: 26 34 26 34 fill !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
   border-image-width: 4px 6px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
   color: var(--cs-ink) !important;
+  height: auto !important;
+  min-height: 26px !important;
+  transition: filter 0.14s ease, color 0.14s ease;
+}
+html .application.wh-environment :is(.ex-tile, .ex-radlv button) {
+  border: 3px solid transparent !important;
+  border-left-width: 5px !important;
+  border-right-width: 5px !important;
+  border-radius: 0 !important;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 3px 5px stretch !important;
+  background: transparent !important;
+  color: var(--cs-ink) !important;
+  height: auto !important;
+  min-height: 28px !important;
+  padding: 3px 7px !important;
   transition: filter 0.14s ease, color 0.14s ease;
 }
 html .application.wh-environment :is(.ex-tile, .ex-chip, .ex-target button, .ex-step, .ex-presets button, .ex-radlv button):hover,
 html .application.wh-environment :is(.ex-tile, .ex-target button, .ex-presets button).on {
   color: #ffffff !important;
-  filter: brightness(1.26) drop-shadow(0 0 7px color-mix(in srgb, var(--c, var(--cs-acc)) 65%, transparent));
+  box-shadow: inset 0 0 10px color-mix(in srgb, var(--c, var(--cs-acc)) 34%, transparent) !important;
+  filter: brightness(1.24) drop-shadow(0 0 7px color-mix(in srgb, var(--c, var(--cs-acc)) 65%, transparent));
 }
 html .application.wh-environment .ex-radlv button {
   box-shadow: inset 0 -3px 0 var(--rc) !important;
@@ -1676,7 +1694,7 @@ html .application.wh-bestiary-dialog .bf-brand h2 {
 }
 html .application.wh-bestiary-dialog .bf-tabs button {
   border: 5px solid transparent !important;
-  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 28 18 28 fill / 5px 8px stretch !important;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 76 18 84 fill / 5px 8px stretch !important;
   background: transparent !important;
   color: var(--cs-muted) !important;
   font-family: var(--cs-f-title) !important;
@@ -1704,7 +1722,7 @@ html .application.wh-bestiary-dialog :is(.bf-primary, .bf-create-actions button,
   border: 4px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-btn-url) !important;
-  border-image-slice: 26 34 26 34 fill !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
   border-image-width: 4px 6px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
@@ -1772,14 +1790,14 @@ html .application.wh-cwx .cwx-pcard {
 }
 html .application.wh-cwx .cwx-pcard.active {
   border-image-source: var(--rt-chat-btn-url) !important;
-  border-image-slice: 26 34 26 34 fill !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
   filter: brightness(1.16) drop-shadow(0 0 8px color-mix(in srgb, var(--mc) 55%, transparent));
 }
 html .application.wh-cwx :is(.cwx-new button, .cwx-modes button, .cwx-roll-btn, .cwx-act-btn) {
   border: 5px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-btn-url) !important;
-  border-image-slice: 26 34 26 34 fill !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
   border-image-width: 5px 7px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
@@ -1819,7 +1837,7 @@ html .application:is(.wh-command-console, .wh-battle-hq) :is(.cc-title, .bhq-tit
 html .application:is(.wh-command-console, .wh-battle-hq) :is(.cc-tab, .bhq-tab) {
   border: 5px solid transparent !important;
   border-radius: 0 !important;
-  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 28 18 28 fill / 5px 8px stretch !important;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 76 18 84 fill / 5px 8px stretch !important;
   background: transparent !important;
   color: var(--cs-muted) !important;
   font-family: var(--cs-f-title) !important;
@@ -1910,7 +1928,7 @@ html .application:is(.wh-command-console, .wh-battle-hq) :is(.cc-btn, .bhq-btn, 
   border: 4px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-btn-url) !important;
-  border-image-slice: 26 34 26 34 fill !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
   border-image-width: 4px 6px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
@@ -1920,18 +1938,24 @@ html .application:is(.wh-command-console, .wh-battle-hq) :is(.cc-btn, .bhq-btn, 
   text-shadow: 0 1px 2px #000 !important;
 }
 html .application:is(.wh-command-console, .wh-battle-hq) :is(.cc-btn, .bhq-btn).primary {
+  border-image-source: url("../../assets/rogue-trader/ui/rt-btn-emerald.webp") !important;
+  border-image-slice: 30 44 30 44 fill !important;
   color: #ffffff !important;
-  box-shadow: inset 0 0 12px color-mix(in srgb, var(--cs-acc) 30%, transparent) !important;
+  box-shadow: none !important;
   filter: brightness(1.12) drop-shadow(0 0 6px var(--cs-glow));
 }
 html .application:is(.wh-command-console, .wh-battle-hq) :is(.cc-btn, .bhq-btn).good {
+  border-image-source: url("../../assets/rogue-trader/ui/rt-btn-emerald.webp") !important;
+  border-image-slice: 30 44 30 44 fill !important;
   color: color-mix(in srgb, var(--wh-ok) 72%, #ffffff) !important;
-  box-shadow: inset 0 0 12px color-mix(in srgb, var(--wh-ok) 32%, transparent) !important;
+  box-shadow: none !important;
   filter: drop-shadow(0 0 5px color-mix(in srgb, var(--wh-ok) 40%, transparent));
 }
 html .application:is(.wh-command-console, .wh-battle-hq) :is(.cc-btn, .bhq-btn, .cc-mini, .bhq-mini).danger {
-  color: color-mix(in srgb, var(--wh-fail) 72%, #ffffff) !important;
-  box-shadow: inset 0 0 12px color-mix(in srgb, var(--wh-fail) 34%, transparent) !important;
+  border-image-source: url("../../assets/rogue-trader/ui/rt-btn-crimson.webp") !important;
+  border-image-slice: 30 44 30 44 fill !important;
+  color: #ffe8e6 !important;
+  box-shadow: none !important;
   filter: drop-shadow(0 0 5px color-mix(in srgb, var(--wh-fail) 42%, transparent));
 }
 html .application:is(.wh-command-console, .wh-battle-hq) :is(.cc-btn, .bhq-btn, .cc-risk-btn, .cc-mini, .bhq-mini):hover,
@@ -1977,32 +2001,179 @@ html .application:is(.wh-cog-manager, .wh-rig, .wh-sx-dlg, .wh-rel-graph) > .win
     var(--cs-canvas-url) center / cover no-repeat !important;
   color: var(--cs-ink) !important;
 }
-html .application:is(.wh-cog-manager, .wh-rig, .wh-sx-dlg, .wh-rel-graph) :is(.cgm-btn, .cgm-quick, .rig-btn, button:not(.cg-raw):not(.header-control):not(.wr-x):not(.rg-chip):not(.rg-ico-btn):not(.sx-x):not(.sx-mini)) {
-  border: 5px solid transparent !important;
+html .application:is(.wh-cog-manager, .wh-rig, .wh-sx-dlg, .wh-rel-graph) :where(
+  .cgm-btn, .cgm-quick, .rig-btn,
+  button:not(.cg-raw):not(.header-control):not(.wr-x):not(.rg-chip):not(.rg-ico-btn):not(.sx-x):not(.sx-mini):not(.wgx-tab):not(.wgx-opt):not(.wgx-btn-commit):not(.px-pick-btn):not(.ww-btn):not(.default):not([data-action="ok"]):not([data-action="save"])
+) {
+  border: 4px solid transparent !important;
+  border-left-width: 6px !important;
+  border-right-width: 6px !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-btn-url) !important;
-  border-image-slice: 26 34 26 34 fill !important;
-  border-image-width: 5px 7px !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
+  border-image-width: 4px 6px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
   color: var(--cs-ink-hi) !important;
   font-family: var(--cs-f-ui) !important;
   font-weight: 700 !important;
 }
-html .application:is(.wh-cog-manager, .wh-rig, .wh-sx-dlg, .wh-rel-graph) :is(.cgm-btn, .cgm-quick, .rig-btn, button:not(.cg-raw):not(.header-control):not(.wr-x):not(.rg-chip):not(.rg-ico-btn):not(.sx-x):not(.sx-mini)):hover {
+html .application:is(.wh-cog-manager, .wh-rig, .wh-sx-dlg, .wh-rel-graph) :where(
+  .cgm-btn, .cgm-quick, .rig-btn,
+  button:not(.cg-raw):not(.header-control):not(.wr-x):not(.rg-chip):not(.rg-ico-btn):not(.sx-x):not(.sx-mini):not(.wgx-tab):not(.wgx-opt):not(.wgx-btn-commit):not(.px-pick-btn):not(.ww-btn):not(.default):not([data-action="ok"]):not([data-action="save"])
+):hover {
   color: #ffffff !important;
   filter: brightness(1.24) drop-shadow(0 0 7px var(--cs-glow));
 }
 html .application.wh-rig .wr-x {
-  border: 1px solid color-mix(in srgb, var(--wh-fail) 48%, transparent) !important;
+  width: 24px !important;
+  height: 24px !important;
+  min-height: 24px !important;
+  border: none !important;
   border-image: none !important;
-  border-radius: 2px !important;
-  background: color-mix(in srgb, var(--wh-fail) 14%, var(--cs-bg-0)) !important;
+  background: var(--rt-rail-btn-url) center / 100% 100% no-repeat !important;
   color: var(--wh-fail) !important;
   padding: 0 !important;
+  display: inline-grid !important;
+  place-items: center !important;
 }
 html .application.wh-rig .wr-x:hover {
-  border-color: var(--wh-fail) !important;
-  background: color-mix(in srgb, var(--wh-fail) 28%, var(--cs-bg-0)) !important;
+  filter: brightness(1.25) drop-shadow(0 0 6px var(--wh-fail));
   color: #ffffff !important;
+}
+
+/* ── Мастерская модификаций снаряжения (.wh-gex) и Менеджер разгрузки (.wh-rig) ── */
+html .application.wh-rig .wr-rig-head {
+  padding: 3px 12px !important;
+  border: 4px solid transparent !important;
+  border-left-width: 12px !important;
+  border-right-width: 12px !important;
+  border-image: var(--cs-sec-bar-url) 15 62 15 62 fill / 4px 12px stretch !important;
+  background: transparent !important;
+}
+html .application.wh-rig .wr-fx-summary {
+  border: 5px solid transparent !important;
+  border-image: var(--rt-chat-well-url) 40 50 40 50 fill / 5px 7px stretch !important;
+  background: transparent !important;
+  padding: 5px 9px !important;
+}
+html .application.wh-gex .wgx-banner {
+  border: 8px solid transparent !important;
+  border-image: var(--cs-panel-url) 76 fill / 8px stretch !important;
+  background:
+    linear-gradient(90deg, rgba(6, 9, 8, 0.72), rgba(6, 9, 8, 0.38) 55%, rgba(6, 9, 8, 0.68)),
+    url("../../assets/rogue-trader/ui/rt-armoury-bench-banner.webp") center / cover no-repeat !important;
+  padding: 10px 14px !important;
+}
+html .application.wh-gex :is(.wgx-shop, .wgx-cart) {
+  border: 8px solid transparent !important;
+  border-image: var(--cs-panel-url) 76 fill / 8px stretch !important;
+  background: color-mix(in srgb, var(--cs-bg-0) 90%, transparent) !important;
+}
+html .application.wh-gex .wgx-tab {
+  border: 4px solid transparent !important;
+  border-left-width: 9px !important;
+  border-right-width: 9px !important;
+  border-image: var(--cs-tab-idle-url) 18 76 18 84 fill / 4px 9px stretch !important;
+  background: transparent !important;
+  color: var(--cs-ink) !important;
+  font-family: var(--cs-f-ui) !important;
+  font-weight: 700 !important;
+  min-height: 28px !important;
+  height: auto !important;
+  padding: 3px 9px !important;
+}
+html .application.wh-gex .wgx-tab:is(.is-on, .active) {
+  border-image: var(--cs-tab-active-url) 18 76 18 84 fill / 4px 9px stretch !important;
+  color: #ffffff !important;
+  filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 6px var(--cs-glow));
+}
+html .application.wh-gex .wgx-opt {
+  border: 5px solid transparent !important;
+  border-left-width: 7px !important;
+  border-right-width: 7px !important;
+  border-image: var(--rt-chat-well-url) 40 50 40 50 fill / 5px 7px stretch !important;
+  background: transparent !important;
+  color: var(--cs-ink-hi) !important;
+  text-align: left !important;
+  width: 100% !important;
+}
+html .application.wh-gex .wgx-opt:hover {
+  filter: brightness(1.18) drop-shadow(0 0 6px var(--cs-glow));
+  color: #ffffff !important;
+}
+html .application.wh-gex .wgx-cart-item {
+  border: 4px solid transparent !important;
+  border-left-width: 6px !important;
+  border-right-width: 6px !important;
+  border-image: var(--cs-mini-plate-url) var(--cs-mini-plate-slice, 38 46 38 46) fill / 4px 6px stretch !important;
+  background: transparent !important;
+}
+html .application.wh-gex .wgx-btn-commit {
+  border: 5px solid transparent !important;
+  border-left-width: 8px !important;
+  border-right-width: 8px !important;
+  border-image: url("../../assets/rogue-trader/ui/rt-btn-emerald.webp") 30 44 30 44 fill / 5px 8px stretch !important;
+  background: transparent !important;
+  color: #ffffff !important;
+  font-family: var(--cs-f-ui) !important;
+  font-weight: 700 !important;
+  text-shadow: 0 1px 3px #000 !important;
+}
+html .application.wh-gex .wgx-btn-commit:hover {
+  filter: brightness(1.18) drop-shadow(0 0 8px var(--cs-glow));
+}
+
+/* ── Мастер создания (.wh-cgn): живописные шаги, слоты характеристик и досье ── */
+html .application.wh-cgn .cg-step:not(.cur) {
+  border: 4px solid transparent !important;
+  border-left-width: 8px !important;
+  border-right-width: 8px !important;
+  border-image: var(--cs-tab-idle-url) 18 76 18 84 fill / 4px 8px stretch !important;
+  background: transparent !important;
+  filter: var(--cs-tab-flt, none);
+}
+html .application.wh-cgn .cg-sec h4 {
+  padding: 3px 12px !important;
+  border: 4px solid transparent !important;
+  border-left-width: 12px !important;
+  border-right-width: 12px !important;
+  border-image: var(--cs-sec-bar-url) 15 62 15 62 fill / 4px 12px stretch !important;
+  background: transparent !important;
+  font-family: var(--cs-f-title) !important;
+  color: var(--cs-ink-hi) !important;
+}
+html .application.wh-cgn .cg-slot {
+  border: none !important;
+  background: var(--cs-stat-url) center / 100% 100% no-repeat !important;
+  padding: 14px 8px 10px !important;
+}
+html .application.wh-cgn .cg-file {
+  position: relative;
+  border: 10px solid transparent !important;
+  border-image: var(--cs-panel-url) 76 fill / 10px stretch !important;
+  background: color-mix(in srgb, var(--cs-bg-0) 90%, transparent) !important;
+}
+html .application.wh-cgn .cg-file::after {
+  content: "";
+  position: absolute;
+  right: 16px;
+  bottom: 12px;
+  width: 52px;
+  height: 66px;
+  background: url("../../assets/rogue-trader/ui/rt-purity-seal.webp") center / contain no-repeat;
+  opacity: 0.76;
+  pointer-events: none;
+}
+html .application.wh-cgn :where(.cg-combo-btn, .cg-char-mode-btn, .cg-up10-btn, .cg-gear-ex-btn, .cg-pb-btn, .cg-gp-tab, .cg-gp-opt) {
+  border: 4px solid transparent !important;
+  border-left-width: 6px !important;
+  border-right-width: 6px !important;
+  border-image: var(--rt-chat-btn-url) var(--rt-chat-btn-slice, 30 44 30 44) fill / 4px 6px stretch !important;
+  background: transparent !important;
+  color: var(--cs-ink-hi) !important;
+  min-height: 26px !important;
+  height: auto !important;
+  font-family: var(--cs-f-ui) !important;
+  font-weight: 700 !important;
 }

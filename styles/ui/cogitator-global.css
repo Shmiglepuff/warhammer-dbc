@@ -121,12 +121,15 @@
   background: var(--wh-cg-bg) !important; color: var(--wh-cg-text) !important;
 }
 
-/* ── Кнопки и поля ввода глобально ── */
-.window-content button:not(.cg-raw, .wtm-card, .wtm-god), .window-content .button {
+/* ── Кнопки и поля ввода глобально (только окна системы, нулевая специфичность :where) ── */
+:where(.warhammer-dbc, .wh-cog) .window-content button:not(.cg-raw, .wtm-card, .wtm-god),
+:where(.warhammer-dbc, .wh-cog) .window-content .button {
   background: var(--wh-cg-bg2); color: var(--wh-cg-text); border: 1px solid var(--wh-cg-border2);
 }
-.window-content button:not(.cg-raw, .wtm-card, .wtm-god):hover { background: color-mix(in srgb, var(--wh-cg-accent) 16%, var(--wh-cg-bg2)); box-shadow: 0 0 6px var(--u-glow, rgba(var(--cr-4dffa6), 0.4)); }
-.window-content input, .window-content select, .window-content textarea {
+:where(.warhammer-dbc, .wh-cog) .window-content button:not(.cg-raw, .wtm-card, .wtm-god):hover { background: color-mix(in srgb, var(--wh-cg-accent) 16%, var(--wh-cg-bg2)); box-shadow: 0 0 6px var(--u-glow, rgba(var(--cr-4dffa6), 0.4)); }
+:where(.warhammer-dbc, .wh-cog) .window-content input,
+:where(.warhammer-dbc, .wh-cog) .window-content select,
+:where(.warhammer-dbc, .wh-cog) .window-content textarea {
   background: var(--wh-cg-panel); color: var(--wh-cg-text); border: 1px solid var(--wh-cg-border);
 }
 

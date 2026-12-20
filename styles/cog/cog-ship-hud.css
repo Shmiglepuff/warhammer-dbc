@@ -55,10 +55,10 @@
   color: var(--brass-hi); font: 600 calc(9.5px + var(--wfz, 0px)) var(--f-label); letter-spacing: .03em; cursor: pointer;
 }
 .whx-veh .whs-acts button i { font-size: calc(10px + var(--wfz, 0px)); color: var(--amber); margin-bottom: 1px; }
-.whx-veh .whs-acts button span { font-size: calc(8px + var(--wfz, 0px)); }
+.whx-veh .whs-acts button span { font-size: calc(10px + var(--wfz, 0px)); }
 .whx-veh .whs-acts button:hover { border-color: var(--amber); color: #ffffff; box-shadow: 0 0 7px rgba(var(--cr-ffbf52), 0.35); }
 .whx-veh .whs-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
-.whx-veh .whs-tabs .whx-tab { height: 22px; padding: 0 2px; gap: 3px; font-size: calc(9px + var(--wfz, 0px)); }
+.whx-veh .whs-tabs .whx-tab { height: 22px; padding: 0 2px; gap: 3px; font-size: calc(10px + var(--wfz, 0px)); }
 .whx-veh .whs-tabs .whx-tab i { font-size: calc(10px + var(--wfz, 0px)); }
 
 .whx-veh .whs-pen { display: grid; grid-template-columns: 62px 1fr; gap: 6px; padding: 3px 6px; margin-bottom: 2px; font-size: calc(11px + var(--wfz, 0px)); line-height: 1.35; border-left: 2px solid var(--amber); background: rgba(var(--cr-ffbf52), 0.05); color: var(--phos-hi); }
@@ -694,7 +694,7 @@ html.wh-theme-harlequin .whs4 .whs-orb-name { top: 60.0%; }
 }
 .whs-wing-t {
   font: 700 10.5px/1 var(--f-engrave);
-  letter-spacing: 0.14em;
+  letter-spacing: 0.06em;
   color: var(--hud-label);
 }
 .whs-wing-h em {
@@ -789,7 +789,7 @@ html.wh-theme-harlequin .whs4 .whs-orb-name { top: 60.0%; }
   border: 1px solid transparent;
   border-radius: 0;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
-  border-image-slice: 26 34 26 34 fill;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill;
   border-image-width: 5px 7px;
   border-image-repeat: stretch;
   background: transparent;
@@ -982,7 +982,7 @@ html.wh-theme-harlequin .whs4 .whs-orb-name { top: 60.0%; }
   border: 1px solid transparent;
   border-radius: 0;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
-  border-image-slice: 26 34 26 34 fill;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill;
   border-image-width: 5px 7px;
   border-image-repeat: stretch;
   background: transparent;
@@ -1032,7 +1032,7 @@ html.wh-theme-harlequin .whs4 .whs-orb-name { top: 60.0%; }
 .whs-dock-tabs:has(.is-night) .whx-tab {
   padding: 0 1px;
   gap: 1.5px;
-  font-size: 8.5px;
+  font-size: 10px;
   letter-spacing: 0;
 }
 .whs-dock-tabs:has(.is-night) .whx-tab .whx-ico {
@@ -1146,7 +1146,7 @@ body.wh-hotbar-on .whs-dock-tabs .whs-macro-tab {
   color: var(--hud-ink-hi);
   border: 1px solid transparent;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
-  border-image-slice: 26 34 26 34 fill;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill;
   border-image-width: 4px 6px;
   border-image-repeat: stretch;
   background: transparent;
@@ -1193,7 +1193,7 @@ body.wh-hotbar-on .whs-dock-tabs .whs-macro-tab {
   border: 1px solid transparent;
   border-radius: 0;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
-  border-image-slice: 26 34 26 34 fill;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill;
   border-image-width: 6px 8px;
   border-image-repeat: stretch;
   background: transparent;

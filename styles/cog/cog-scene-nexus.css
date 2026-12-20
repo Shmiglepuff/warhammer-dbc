@@ -142,19 +142,23 @@ html :is(.window-app, .application).wh-scene-nexus > .window-content {
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65), inset 0 1px 0 color-mix(in srgb, var(--nx-rim-hi) 18%, transparent);
 }
 
-/* Гравированная ауспекс-пластина текущей сцены */
+/* Гравированная ауспекс-пластина текущей сцены (9-slice без 100% 100% растяжения) */
 .wh-scene-nexus .wh-nx-here {
   min-width: 158px;
   max-width: 248px;
-  padding: 5px 14px 6px;
-  background: var(--rt-chat-auspex-url, url("../../assets/rogue-trader/ui/rt-chat-auspex-well.webp")) center / 100% 100% no-repeat;
+  padding: 5px 12px 6px;
+  border: 7px solid transparent;
+  border-left-width: 9px;
+  border-right-width: 9px;
+  border-image: var(--rt-chat-auspex-url, url("../../assets/rogue-trader/ui/rt-chat-auspex-well.webp")) var(--rt-auspex-well-slice, 38 44 38 44) fill / 7px 9px stretch;
+  background: transparent;
   filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.85));
 }
 .wh-scene-nexus .wh-nx-here-lbl {
-  font: 700 8.5px/1.1 var(--nx-f-num) !important;
-  letter-spacing: 0.16em !important;
+  font: 700 calc(10px + var(--wfz, 0px))/1.15 var(--nx-f-num) !important;
+  letter-spacing: 0.05em !important;
   color: var(--nx-rim-hi) !important;
-  opacity: 0.86;
+  opacity: 0.9;
 }
 .wh-scene-nexus .wh-nx-here-name {
   font: 700 calc(15px + var(--wfz2, 0px))/1.15 var(--nx-f-title) !important;
@@ -187,21 +191,24 @@ html :is(.window-app, .application).wh-scene-nexus > .window-content {
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.9) !important;
 }
 
-/* Утопленный лоток поиска */
+/* Утопленный лоток поиска (без клиппинга диакритики и выносных элементов) */
 .wh-scene-nexus .wh-nx-search {
-  height: 36px !important;
-  padding: 0 4px 0 6px !important;
-  border: 8px solid transparent !important;
+  height: auto !important;
+  min-height: 36px !important;
+  padding: 2px 6px !important;
+  border: 5px solid transparent !important;
+  border-left-width: 7px !important;
+  border-right-width: 7px !important;
   border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp")) !important;
   border-image-slice: 40 50 40 50 fill !important;
-  border-image-width: 8px 10px !important;
+  border-image-width: 5px 7px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
 }
 .wh-scene-nexus .wh-nx-search i { color: var(--nx-rim-hi) !important; opacity: 0.85; }
 .wh-scene-nexus .wh-nx-search input {
   color: var(--nx-title) !important;
-  font: 400 12.5px/1.2 var(--nx-f-body) !important;
+  font: 400 calc(12.5px + var(--wfz, 0px))/1.25 var(--nx-f-body) !important;
 }
 .wh-scene-nexus .wh-nx-search input::placeholder { color: var(--nx-muted) !important; font-style: italic; }
 .wh-scene-nexus .wh-nx-qclear,
@@ -255,19 +262,21 @@ html :is(.window-app, .application).wh-scene-nexus > .window-content {
 .wh-scene-nexus .wh-nx-btn,
 .wh-scene-nexus button.pri,
 .wh-scene-nexus .wh-nx-newgrp {
-  height: 34px !important;
+  height: auto !important;
   min-height: 34px !important;
-  padding: 0 11px !important;
-  border: 7px solid transparent !important;
+  padding: 3px 11px !important;
+  border: 5px solid transparent !important;
+  border-left-width: 7px !important;
+  border-right-width: 7px !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
-  border-image-slice: 26 34 26 34 fill !important;
-  border-image-width: 7px 9px !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
+  border-image-width: 5px 7px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.78) !important;
   color: var(--nx-title) !important;
-  font: 600 11.5px/1 var(--nx-f-ui) !important;
+  font: 700 calc(11.5px + var(--wfz, 0px))/1.2 var(--nx-f-ui) !important;
   letter-spacing: 0.06em !important;
   text-transform: uppercase;
   transition: filter 0.14s ease, color 0.14s ease, transform 0.1s ease;
@@ -339,7 +348,7 @@ html :is(.window-app, .application).wh-scene-nexus > .window-content {
   margin-bottom: 4px;
   border-bottom: 1px solid color-mix(in srgb, var(--nx-rim) 26%, transparent);
   font: 700 10.5px/1.1 var(--nx-f-title) !important;
-  letter-spacing: 0.16em !important;
+  letter-spacing: 0.06em !important;
   color: var(--nx-rim-hi) !important;
 }
 .wh-scene-nexus .wh-nx-nav-item {
@@ -366,7 +375,7 @@ html :is(.window-app, .application).wh-scene-nexus > .window-content {
 .wh-scene-nexus .wh-nx-nav-item.on {
   border: 7px solid transparent !important;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
-  border-image-slice: 26 34 26 34 fill !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
   border-image-width: 7px 9px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
@@ -519,7 +528,7 @@ html :is(.window-app, .application).wh-scene-nexus > .window-content {
   border: 6px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
-  border-image-slice: 26 34 26 34 fill !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
   border-image-width: 6px 8px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
@@ -683,13 +692,13 @@ html :is(.app, .application).wh-scene-nexus .window-content .wh-nx-add select,
   padding: 5px 14px !important;
   border: 6px solid transparent !important;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
-  border-image-slice: 26 34 26 34 fill !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
   border-image-width: 6px 8px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
   color: #ffffff !important;
   font: 700 11px/1 var(--nx-f-title) !important;
-  letter-spacing: 0.14em !important;
+  letter-spacing: 0.06em !important;
   filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.95));
 }
 
@@ -715,19 +724,22 @@ html :is(.app, .application).wh-scene-nexus .window-content .wh-nx-add select,
 }
 .wh-scene-nexus .wh-nx-act {
   flex: 1 1 auto;
-  height: 28px !important;
-  padding: 0 2px !important;
-  gap: 2.5px !important;
-  border: 5px solid transparent !important;
+  height: auto !important;
+  min-height: 28px !important;
+  padding: 2px 5px !important;
+  gap: 3px !important;
+  border: 4px solid transparent !important;
+  border-left-width: 5px !important;
+  border-right-width: 5px !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
-  border-image-slice: 26 34 26 34 fill !important;
-  border-image-width: 5px 5px !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
+  border-image-width: 4px 5px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
   color: var(--nx-bone) !important;
-  font: 600 9.5px/1 var(--nx-f-ui) !important;
-  letter-spacing: 0.01em;
+  font: 700 calc(10px + var(--wfz, 0px))/1.2 var(--nx-f-ui) !important;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
   transition: filter 0.13s ease, color 0.13s ease;
 }
@@ -815,7 +827,7 @@ html :is(.app, .application).wh-scene-nexus .window-content .wh-nx-add select,
 .wh-nx-nlight {
   border: 6px solid transparent !important;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
-  border-image-slice: 26 34 26 34 fill !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
   border-image-width: 6px 8px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;

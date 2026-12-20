@@ -153,24 +153,36 @@ export function resolveHitScan(actor, opts = {}) {
   }
   const src = isArmored ? profile.src : resolvedBareSrc;
 
+  const isDaemonActor = actor?.type === "daemon" || actor?.type === "demonPrince";
+  const GOD_TAG = { khorne: "KHORNE", nurgle: "NURGLE", tzeentch: "TZEENTCH", slaanesh: "SLAANESH", undivided: "UNDIVIDED" };
+  const GOD_RU  = { khorne: "Кхорн", nurgle: "Нургл", tzeentch: "Тзинч", slaanesh: "Слаанеш", undivided: "Неделимый" };
+
   const subSig = findSubraceSignature(sys.subrace);
   const align = String(sys.alignment || "loyalist").toLowerCase();
   let code = profile.code;
-  if (subSig && !code.includes(subSig.tag)) {
-    code = `${code.split("//")[0].trim()} // ${subSig.tag}`;
-  } else if (key === "human" || key === "human-female") {
-    if (align === "heretic" || align === "chaos") code = "CHAOS // CULTIST";
-    else if (align === "renegade") code = "RENEGADE // OUTLAW";
-  } else if (key === "psyker" && (align === "heretic" || align === "chaos")) {
-    code = "CHAOS // SORCERER";
+  let label = profile.label;
+  if (isDaemonActor) {
+    const godKey = String(sys.allegiance || "undivided").toLowerCase();
+    const prefixTag = actor.type === "demonPrince" ? "PRINCE" : "DAEMON";
+    const prefixRu  = actor.type === "demonPrince" ? "Демон-Принц" : "Демон";
+    code = `${prefixTag} // ${GOD_TAG[godKey] || "WARP"}`;
+    label = `${prefixRu} · ${GOD_RU[godKey] || "Варп"}`;
+  } else {
+    if (subSig && !code.includes(subSig.tag)) {
+      code = `${code.split("//")[0].trim()} // ${subSig.tag}`;
+    } else if (key === "human" || key === "human-female") {
+      if (align === "heretic" || align === "chaos") code = "CHAOS // CULTIST";
+      else if (align === "renegade") code = "RENEGADE // OUTLAW";
+    } else if (key === "psyker" && (align === "heretic" || align === "chaos")) {
+      code = "CHAOS // SORCERER";
+    }
+    if (!isArmored && resolvedBareSrc !== profile.src) {
+      code = `${code.split("//")[0].trim()} // BARE`;
+    }
+    if (subSig && !profile.label.toLowerCase().includes(subSig.label.toLowerCase())) {
+      label = `${profile.label} · ${subSig.label}`;
+    }
   }
-  if (!isArmored && resolvedBareSrc !== profile.src) {
-    code = `${code.split("//")[0].trim()} // BARE`;
-  }
-
-  const label = subSig && !profile.label.toLowerCase().includes(subSig.label.toLowerCase())
-    ? `${profile.label} · ${subSig.label}`
-    : profile.label;
 
   return {
     key,

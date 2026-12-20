@@ -2,6 +2,7 @@
 // Фасад листа предмета: оркестрирует контекст и слушатели, лениво подгружая ./item/runtime.mjs (~420 КБ).
 
 import { TECH_DISCIPLINES } from "../constants/disciplines.mjs";
+import { ensureStyle } from "../helpers/lazy-css.mjs";
 import { WhItemSheetBase } from "./v2/legacy-sheet.mjs";
 
 let _itemRt = null, _itemRtPromise = null;
@@ -22,12 +23,14 @@ export class WarhammerItemSheet extends WhItemSheetBase {
   }
 
   async _prepareContext(options) {
+    if (this.item?.type === "component") await ensureStyle("shx");
     const rt = await _ensureItemRuntime();
     await rt.ensureItemTypeAddon(this.item?.type);
     return super._prepareContext(options);
   }
 
   async getData() {
+    if (this.item?.type === "component") await ensureStyle("shx");
     const rt = await _ensureItemRuntime();
     await rt.ensureItemTypeAddon(this.item?.type);
     const context = super.getData();

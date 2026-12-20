@@ -39,11 +39,15 @@ export function bindGeneral(html) {
     });
   });
 
-  // ── Полоса активных состояний в шапке → быстрый переход во вкладку «Тело» ──
+  // ── Полоса активных состояний в шапке → быстрый переход во вкладку «Тело» (или «Демонология» у демонов) ──
   html.find(".cg-cond-chip").on("click", ev => {
     ev.preventDefault();
-    const tabLink = this.element?.querySelector?.('.sheet-tabs .item[data-tab="effects"]');
+    const tabLink = this.element?.querySelector?.('.sheet-tabs .item[data-tab="effects"], .sheet-tabs .item[data-tab="daemonlore"]');
     if (tabLink) tabLink.click();
+    const condPanel = this.element?.querySelector?.(".daemon-conds-panel");
+    if (condPanel && tabLink?.dataset?.tab === "daemonlore") {
+      condPanel.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+    }
   });
 
   // Тактильные капсулы Очков Судьбы / Бесчестия (клик тратит или восстанавливает).

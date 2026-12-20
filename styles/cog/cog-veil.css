@@ -10,8 +10,8 @@
   --br: var(--cs-rim, #b8924a); --br-hi: var(--cs-rim-hi, #e6c983); --br-lo: color-mix(in srgb, var(--cs-rim, #b8924a) 45%, #000);
   --bone: var(--cs-ink, #dcd2b6); --dim: var(--cs-muted, #8f8572); --ink: var(--cs-bg-0, #0a0806);
   --ok: var(--wh-ok, #5ee39a); --bad: var(--wh-fail, #ff5a4d); --warn: var(--wh-warn, #f2b84b);
-  --fl: var(--cs-f-ui, var(--wf-label, "Bahnschrift SemiCondensed", "Bahnschrift", "Arial Narrow", sans-serif));
-  --fe: var(--cs-f-title, var(--wf-engrave, "Palatino Linotype", "Book Antiqua", Palatino, serif));
+  --fl: var(--cs-f-ui, var(--wf-label, "WH PT Sans Narrow", "WH Cuprum", sans-serif));
+  --fe: var(--cs-f-title, var(--wf-engrave, "WH Cormorant SC", "WH PT Serif", serif));
   --fd: var(--cs-f-num, var(--wf-data, "WH Tektur", sans-serif));
   --t: var(--wh-ok, #5fd39a);
   position: absolute; inset: 0; min-height: 0; display: grid; grid-template-columns: 244px minmax(0, 1fr); color: var(--bone); font-family: var(--fl);
@@ -44,7 +44,7 @@
 .wh-veil .vx-mini .ms line.lit { stroke: color-mix(in srgb, var(--t) 70%, transparent); }
 .wh-veil .vx-rail-orb b { position: relative; font: 700 28px var(--fd); color: #ffffff; text-shadow: 0 0 10px var(--t), 0 0 3px #000000, 0 2px 0 #000000; }
 .wh-veil .vx-rail-scene { display: flex; flex-direction: column; align-items: center; padding: 0 12px 10px; border-bottom: 1px solid rgba(var(--cr-b8924a), 0.2); text-align: center; }
-.wh-veil .vx-rail-scene small { font-size: calc(9.5px + var(--wfz, 0px)); letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
+.wh-veil .vx-rail-scene small { font-size: calc(10px + var(--wfz, 0px)); letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
 .wh-veil .vx-rail-scene span { font: 700 calc(13px + var(--wfz2, 0px)) var(--fe); color: var(--br-hi); }
 .wh-veil .vx-sub-reset { margin-top: 5px; padding: 2px 8px; height: 22px; display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; color: var(--dim); border: 1px solid rgba(var(--cr-b8924a), 0.35); background: rgba(0, 0, 0, 0.35); cursor: pointer; }
 .wh-veil .vx-sub-reset:hover { color: #ffffff; border-color: var(--br-hi); }
@@ -150,14 +150,14 @@
 .wh-veil .vx-god:hover, .wh-veil .vx-god.on { border-color: var(--c); color: #ffffff; background: color-mix(in srgb, var(--c) 15%, transparent); }
 .wh-veil .vx-readout { display: flex; flex-direction: column; align-items: center; margin-top: 4px; }
 .wh-veil .vx-num { font: 700 46px/1 var(--fd); color: #ffffff; text-shadow: 0 0 16px var(--t), 0 3px 0 #000000; }
-.wh-veil .vx-level { font: 700 calc(14px + var(--wfz2, 0px)) var(--fe); font-variant: small-caps; letter-spacing: .16em; color: var(--t); }
+.wh-veil .vx-level { font: 700 calc(14px + var(--wfz2, 0px)) var(--fe); font-variant: small-caps; letter-spacing: 0.06em; color: var(--t); }
 .wh-veil .vx-god-line { font-size: calc(11.5px + var(--wfz, 0px)); color: var(--dim); }
 .wh-veil .vx-god-line em { font-style: normal; color: var(--god); }
-.wh-veil .vx-poles { display: flex; align-items: center; gap: 8px; width: 100%; font: 600 calc(9.5px + var(--wfz, 0px)) var(--fl); letter-spacing: .2em; text-transform: uppercase; color: var(--dim); }
+.wh-veil .vx-poles { display: flex; align-items: center; gap: 8px; width: 100%; font: 600 calc(9.5px + var(--wfz, 0px)) var(--fl); letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
 .wh-veil .vx-poles i { flex: 1; height: 2px; background: linear-gradient(90deg, var(--c-e6d39a), var(--c-5fd39a) 45%, var(--c-c79bff) 70%, #ff3030); opacity: .6; }
 .wh-veil .vx-consequence { padding: 9px 11px; font-size: calc(12px + var(--wfz, 0px)); line-height: 1.5; color: var(--bone); border-left: 3px solid var(--t); background: color-mix(in srgb, var(--t) 7%, rgba(0, 0, 0, 0.4)); }
 .wh-veil .vx-announce { width: 100%; height: 32px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer;
-  border: 1px solid var(--br); border-radius: 2px; background: linear-gradient(180deg, var(--c-e2c27a), var(--c-b8924a) 55%, var(--c-7a5c28)); color: var(--c-1c1306); font: 800 calc(11.5px + var(--wfz, 0px)) var(--fl); letter-spacing: .14em; text-transform: uppercase; }
+  border: 1px solid var(--br); border-radius: 2px; background: linear-gradient(180deg, var(--c-e2c27a), var(--c-b8924a) 55%, var(--c-7a5c28)); color: var(--c-1c1306); font: 800 calc(11.5px + var(--wfz, 0px)) var(--fl); letter-spacing: 0.06em; text-transform: uppercase; }
 .wh-veil .vx-announce:hover { box-shadow: 0 0 14px rgba(var(--cr-e6c983), 0.5); color: #000000; }
 
 /* Факторы */
@@ -177,7 +177,7 @@
 /* Сдвиг */
 .wh-veil .vx-nudge { display: flex; gap: 8px; align-items: flex-end; margin-bottom: 10px; }
 .wh-veil .vx-num-fld { display: flex; flex-direction: column; gap: 3px; flex: 1; }
-.wh-veil .vx-num-fld small { font-size: calc(9.5px + var(--wfz, 0px)); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+.wh-veil .vx-num-fld small { font-size: calc(10px + var(--wfz, 0px)); letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
 .wh-veil .vx-num-fld input { height: 32px; text-align: center; font: 700 calc(16px + var(--wfz2, 0px)) var(--fd); color: #ffffff; background: rgba(0, 0, 0, 0.5); border: 1px solid rgba(var(--cr-b8924a), 0.35); }
 .wh-veil .vx-nudge-btns { display: flex; gap: 4px; }
 .wh-veil .vx-nudge-btns button { width: 42px; height: 32px; cursor: pointer; border-radius: 2px; font: 700 calc(15px + var(--wfz2, 0px)) var(--fd); background: rgba(0, 0, 0, 0.45); }
@@ -225,7 +225,7 @@
 .wh-veil .vx-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
 .wh-veil .vx-form label { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .wh-veil .vx-form label.wide { grid-column: 1 / -1; }
-.wh-veil .vx-form small { font-size: calc(9.5px + var(--wfz, 0px)); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+.wh-veil .vx-form small { font-size: calc(10px + var(--wfz, 0px)); letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
 .wh-veil .vx-form :is(input[type=text], input[type=number], select) { height: 30px; background: rgba(0, 0, 0, 0.5); border: 1px solid rgba(var(--cr-b8924a), 0.3); color: var(--bone); font: calc(13px + var(--wfz2, 0px)) var(--fl); }
 .wh-veil .vx-form input[type=number] { font-family: var(--fd); text-align: center; }
 .wh-veil .vx-check { flex-direction: row !important; align-items: center; gap: 7px !important; align-self: end; height: 30px; font-size: calc(12.5px + var(--wfz, 0px)); cursor: pointer; }
@@ -241,14 +241,14 @@
 .wh-veil .vx-circle { position: relative; width: 200px; height: 200px; margin: 0 auto 6px; }
 .wh-veil .vx-circle-svg { position: absolute; inset: 0; fill: none; stroke: color-mix(in srgb, var(--t) 70%, transparent); stroke-width: 1.2; animation: vxSpin 80s linear infinite; filter: drop-shadow(0 0 4px var(--t)); }
 .wh-veil .vx-circle-v { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.wh-veil .vx-circle-v small { font: 600 calc(10px + var(--wfz, 0px)) var(--fl); letter-spacing: .24em; color: var(--dim); }
+.wh-veil .vx-circle-v small { font: 600 calc(10px + var(--wfz, 0px)) var(--fl); letter-spacing: 0.06em; color: var(--dim); }
 .wh-veil .vx-circle-v b { font: 700 40px/1 var(--fd); color: #ffffff; text-shadow: 0 0 14px var(--t); }
 .wh-veil .vx-break { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; font-size: calc(12px + var(--wfz, 0px)); }
 .wh-veil .vx-break div { display: flex; justify-content: space-between; padding: 3px 6px; border-bottom: 1px dotted rgba(var(--cr-b8924a), 0.2); color: var(--dim); }
 .wh-veil .vx-break div.primary { color: var(--bone); }
 .wh-veil .vx-break b { font-family: var(--fd); color: var(--bone); }
 .wh-veil .vx-cast { position: relative; overflow: hidden; width: 100%; height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 9px; cursor: pointer;
-  border: 1px solid var(--t); border-radius: 2px; color: #ffffff; font: 800 calc(13px + var(--wfz2, 0px)) var(--fl); letter-spacing: .16em; text-transform: uppercase;
+  border: 1px solid var(--t); border-radius: 2px; color: #ffffff; font: 800 calc(13px + var(--wfz2, 0px)) var(--fl); letter-spacing: 0.06em; text-transform: uppercase;
   background: linear-gradient(180deg, color-mix(in srgb, var(--t) 55%, #000000), color-mix(in srgb, var(--t) 22%, #000000)); box-shadow: 0 0 16px color-mix(in srgb, var(--t) 35%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.2); }
 .wh-veil .vx-cast .wv-ico { width: 20px; height: 20px; }
 .wh-veil .vx-cast:hover { box-shadow: 0 0 26px color-mix(in srgb, var(--t) 65%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.3); }
@@ -266,7 +266,7 @@
 .wh-veil .vx-navhead { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .wh-veil .vx-navhead select { flex: 1; min-width: 180px; height: 34px; background: rgba(0, 0, 0, 0.5); border: 1px solid rgba(var(--cr-b8924a), 0.35); color: var(--bone); font: 600 calc(13px + var(--wfz2, 0px)) var(--fl); }
 .wh-veil .vx-navstat { display: flex; flex-direction: column; align-items: center; padding: 3px 12px; border: 1px solid rgba(var(--cr-b8924a), 0.3); background: rgba(0, 0, 0, 0.35); }
-.wh-veil .vx-navstat small { font-size: calc(9.5px + var(--wfz, 0px)); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+.wh-veil .vx-navstat small { font-size: calc(10px + var(--wfz, 0px)); letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
 .wh-veil .vx-navstat b { font: 700 18px var(--fd); color: #ffffff; }
 .wh-veil .vx-navstat.turb b { color: var(--t); }
 .wh-veil .vx-powers { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; }
@@ -280,7 +280,7 @@
 .wh-veil .vx-jship { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 12px; margin-bottom: 12px; }
 .wh-veil .vx-jstate { display: flex; flex-direction: column; gap: 6px; }
 .wh-veil .vx-jstate div { display: flex; flex-direction: column; padding: 6px 10px; border: 1px solid rgba(var(--cr-b8924a), 0.3); background: rgba(0, 0, 0, 0.35); }
-.wh-veil .vx-jstate small { font-size: calc(9.5px + var(--wfz, 0px)); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+.wh-veil .vx-jstate small { font-size: calc(10px + var(--wfz, 0px)); letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
 .wh-veil .vx-jstate b { font: 700 18px var(--fd); color: #ffffff; }
 .wh-veil .vx-jstate em { font-style: normal; font-size: calc(11px + var(--wfz, 0px)); color: var(--t); }
 .wh-veil .vx-steps { list-style: none; margin: 0; padding: 0; position: relative; display: flex; flex-direction: column; gap: 6px; }
@@ -289,7 +289,7 @@
 .wh-veil .vx-steps .n { position: relative; z-index: 1; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; font: 700 calc(14px + var(--wfz2, 0px)) var(--fe);
   color: var(--t); background: var(--c-0a070d); box-shadow: 0 0 0 2px color-mix(in srgb, var(--t) 60%, transparent), 0 0 10px color-mix(in srgb, var(--t) 30%, transparent); }
 .wh-veil .vx-steps .b { padding: 6px 10px; border: 1px solid rgba(255, 255, 255, 0.06); background: rgba(0, 0, 0, 0.3); }
-.wh-veil .vx-steps .b > b { display: block; margin-bottom: 5px; font: 700 calc(11px + var(--wfz, 0px)) var(--fl); letter-spacing: .16em; text-transform: uppercase; color: var(--br-hi); }
+.wh-veil .vx-steps .b > b { display: block; margin-bottom: 5px; font: 700 calc(11px + var(--wfz, 0px)) var(--fl); letter-spacing: 0.06em; text-transform: uppercase; color: var(--br-hi); }
 .wh-veil .vx-steps .bt { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
 .wh-veil .vx-steps select { height: 28px; background: rgba(0, 0, 0, 0.5); border: 1px solid rgba(var(--cr-b8924a), 0.3); color: var(--bone); }
 .wh-veil .vx-jbtn { display: inline-flex; align-items: center; gap: 6px; width: auto; height: 28px; padding: 0 11px; cursor: pointer; border-radius: 2px;
@@ -305,7 +305,7 @@
   border: 1px solid rgba(var(--cr-e6c983), 0.3); background: rgba(0, 0, 0, 0.35); color: var(--dim); font: 700 calc(12px + var(--wfz, 0px)) var(--fl); letter-spacing: .1em; text-transform: uppercase; }
 .wh-veil .vx-tarot .tr-tab.active { color: var(--c-1c1306); background: linear-gradient(180deg, var(--c-e2c27a), var(--c-b8924a)); border-color: var(--c-e6c983); }
 .wh-veil .vx-tarot .tr-top { padding: 12px; margin-bottom: 12px; border: 1px solid rgba(var(--cr-e6c983), 0.3); background: linear-gradient(180deg, rgba(var(--cr-1e160a), 0.6), rgba(var(--cr-080604), 0.7)); }
-.wh-veil .vx-tarot .tr-lbl { font-size: calc(10px + var(--wfz, 0px)); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+.wh-veil .vx-tarot .tr-lbl { font-size: calc(10px + var(--wfz, 0px)); letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
 .wh-veil .vx-tarot :is(input[type=text], select) { height: 30px; background: rgba(0, 0, 0, 0.5); border: 1px solid rgba(var(--cr-e6c983), 0.3); color: var(--bone); font: calc(13px + var(--wfz2, 0px)) var(--fl); text-transform: none; letter-spacing: 0; }
 .wh-veil .vx-tarot .tr-btn { display: inline-flex; align-items: center; gap: 7px; width: auto; height: 30px; padding: 0 14px; cursor: pointer; border-radius: 2px;
   border: 1px solid rgba(var(--cr-e6c983), 0.4); background: rgba(0, 0, 0, 0.4); color: var(--tr-gold); font: 700 calc(11.5px + var(--wfz, 0px)) var(--fl); letter-spacing: .08em; text-transform: uppercase; }
@@ -316,7 +316,7 @@
 .wh-veil .vx-tarot .tr-slot.signal { border-color: rgba(var(--cr-e6c983), 0.6); box-shadow: 0 0 14px rgba(var(--cr-e6c983), 0.15); }
 .wh-veil .vx-tarot .tr-slot-head { display: flex; justify-content: space-between; align-items: baseline; }
 .wh-veil .vx-tarot .tr-slot-name { font: 700 calc(14px + var(--wfz2, 0px)) var(--fe); color: var(--tr-gold); }
-.wh-veil .vx-tarot .tr-slot-sig { flex: none; padding: 1px 6px; font-size: calc(9.5px + var(--wfz, 0px)); letter-spacing: .14em; text-transform: uppercase; color: var(--c-ffbf52); background: rgba(var(--cr-ffbf52), 0.1); border: 1px solid rgba(var(--cr-ffbf52), 0.45); border-radius: 0; width: auto; height: auto; }
+.wh-veil .vx-tarot .tr-slot-sig { flex: none; padding: 1px 6px; font-size: calc(10px + var(--wfz, 0px)); letter-spacing: 0.06em; text-transform: uppercase; color: var(--c-ffbf52); background: rgba(var(--cr-ffbf52), 0.1); border: 1px solid rgba(var(--cr-ffbf52), 0.45); border-radius: 0; width: auto; height: auto; }
 .wh-veil .vx-tarot .tr-cardback { aspect-ratio: 2 / 3; max-height: 225px; align-self: center; width: 100%; max-width: 150px; display: grid; place-items: center; border-radius: 6px;
   background: repeating-linear-gradient(45deg, rgba(var(--cr-e6c983), 0.06) 0 6px, transparent 6px 12px), radial-gradient(circle, var(--c-2a1e0c), var(--c-0a0704)); border: 1px solid rgba(var(--cr-e6c983), 0.35); box-shadow: inset 0 0 0 4px rgba(0, 0, 0, 0.5), inset 0 0 0 5px rgba(var(--cr-e6c983), 0.3); }
 .wh-veil .vx-tarot .tr-cardback .wv-ico { width: 40px; height: 40px; color: var(--tr-gold); opacity: .6; animation: vxBreath2 3s ease-in-out infinite; }

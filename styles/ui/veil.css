@@ -39,7 +39,7 @@
 }
 .wv-title { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .wv-title-main {
-  font-weight: 800; letter-spacing: 0.14em; font-size: 1.15em;
+  font-weight: 800; letter-spacing: 0.06em; font-size: 1.15em;
   background: linear-gradient(90deg, var(--wv-violet2), var(--wv-violet), var(--wv-holy));
   -webkit-background-clip: text; background-clip: text; color: transparent;
   text-shadow: 0 0 22px rgba(var(--cr-b477ff), 0.35);

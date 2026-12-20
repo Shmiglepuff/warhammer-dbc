@@ -7,7 +7,7 @@ import { openContextMenu, closeContextMenu } from "./v2/dom-compat.mjs";
 import { focusSystemOnMap } from "../apps/sector/boot.mjs";
 import { esc } from "../helpers/html.mjs";
 import { WhDialog as Dialog } from "../helpers/dialog.mjs";
-import { ensureStyle } from "../helpers/lazy-css.mjs";
+import { ensureStyles } from "../helpers/lazy-css.mjs";
 
 let _ssRt = null;
 let _ssRtPromise = null;
@@ -33,7 +33,7 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
   }
 
   async _prepareContext(options) {
-    await Promise.all([ensureStyle("sector"), _ensureStarSystemRuntime()]);
+    await Promise.all([ensureStyles(["shx", "sector"]), _ensureStarSystemRuntime()]);
     return super._prepareContext(options);
   }
 

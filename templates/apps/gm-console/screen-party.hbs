@@ -1,7 +1,7 @@
 {{!-- Ширма ГМа: компактная колонка Героев (второстепенные статы и Флагман раскрываются по клику) --}}
 <section class="gmc-col gmc-party">
   <div class="gmc-col-head">
-    <span class="gmc-cap"><i class="fa-solid fa-users" aria-hidden="true"></i> Герои</span>
+    <span class="gmc-cap"><i class="fa-solid fa-users" aria-hidden="true"></i> Герои <em class="gmc-cap-cnt">{{heroes.length}}</em></span>
     <div class="gmc-head-links">
       {{#unless empty}}<button type="button" class="gmc-link" data-action="pickAll">все/никого</button>{{/unless}}
       <button type="button" class="gmc-link" data-action="toggleShowAllPc" data-tooltip="Игроки / все не-миньоны">{{#if showAllPc}}все{{else}}игроки{{/if}}</button>

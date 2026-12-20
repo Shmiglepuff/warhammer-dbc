@@ -46,7 +46,7 @@
 /* ── Полосы: энергосистемы/Железо/Ноосфера ─────────────────────────── */
 .wh-cog .tcx-strip, .wh-cog .tcx-noos { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 5px 8px; border: 1px solid color-mix(in srgb, var(--mc) 26%, var(--cs-line, transparent)); background: var(--cs-well, rgba(0, 0, 0, 0.42)); }
 .wh-cog .tcx-strip-sec { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.wh-cog .tcx-strip-l { font-family: var(--cs-f-ui, var(--wf-ui, sans-serif)); font-size: calc(9.5px + var(--wfz, 0px)); text-transform: uppercase; letter-spacing: .14em; color: var(--mc); margin-right: 2px; }
+.wh-cog .tcx-strip-l { font-family: var(--cs-f-ui, var(--wf-ui, sans-serif)); font-size: calc(10px + var(--wfz, 0px)); text-transform: uppercase; letter-spacing: 0.06em; color: var(--mc); margin-right: 2px; }
 .wh-cog.wh-cog.wh-holo .tcx-chipbtn { height: 22px; min-height: 0; padding: 0 9px; font-size: calc(10.5px + var(--wfz, 0px)); }
 .wh-cog .tcx-switch { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; cursor: pointer; border: 1px solid color-mix(in srgb, var(--mc) 34%, var(--cs-line, transparent)); font-size: calc(10.5px + var(--wfz, 0px)); color: var(--cs-rim-hi, var(--cog-brass-3)); }
 .wh-cog.wh-cog .tcx-switch input, .wh-cog.wh-cog .tcx-tgl input { position: absolute; opacity: 0; width: 0; height: 0; pointer-events: none; }
@@ -58,7 +58,7 @@
 
 /* ── Панель чудес ──────────────────────────────────────────────────── */
 .wh-cog .tcx-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 2px; border-bottom: 1px solid color-mix(in srgb, var(--mc) 38%, var(--cs-line, transparent)); }
-.wh-cog .tcx-bar-t { font-family: var(--cs-f-title, var(--cog-font-engrave)); font-weight: 700; letter-spacing: .18em; font-size: calc(13px + var(--wfz2, 0px)); color: var(--cs-rim-hi, var(--cog-brass-3)); }
+.wh-cog .tcx-bar-t { font-family: var(--cs-f-title, var(--cog-font-engrave)); font-weight: 700; letter-spacing: 0.06em; font-size: calc(13px + var(--wfz2, 0px)); color: var(--cs-rim-hi, var(--cog-brass-3)); }
 .wh-cog .tcx-bar-t i { color: var(--mc); margin-right: 4px; }
 .wh-cog .tcx-bar-t b { font: 700 calc(11px + var(--wfz, 0px)) var(--cs-f-num, var(--cog-font-data)); color: var(--mc); }
 .wh-cog .tcx-types { display: flex; flex-wrap: wrap; gap: 3px; }
@@ -102,7 +102,7 @@
 .wh-cog .tcx-thr small { font: calc(9px + var(--wfz, 0px)) var(--cs-f-num, var(--cog-font-data)); color: var(--cs-muted, var(--cog-phos-dim)); }
 .wh-cog .tcx-thr b { font: 700 24px/1.05 var(--cs-f-num, var(--cog-font-data)); color: var(--cs-ink-hi, #ffffff); text-shadow: 0 0 8px var(--tc); }
 .wh-cog .tcx-st { display: flex; flex-direction: column; padding: 2px 5px; background: var(--cs-well, rgba(255, 255, 255, 0.03)); border: 1px solid var(--cs-line, rgba(255, 255, 255, 0.06)); min-width: 0; }
-.wh-cog .tcx-st small { font-size: calc(8.5px + var(--wfz, 0px)); text-transform: uppercase; letter-spacing: .1em; color: var(--cs-muted, var(--cog-phos-dim)); }
+.wh-cog .tcx-st small { font-size: calc(10px + var(--wfz, 0px)); text-transform: uppercase; letter-spacing: .1em; color: var(--cs-muted, var(--cog-phos-dim)); }
 .wh-cog .tcx-st span { font-size: calc(11px + var(--wfz, 0px)); color: var(--cs-ink, #f1e4d2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wh-cog .tcx-dmg span { color: #ffb38a; }
 .wh-cog .tcx-ironreq { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: calc(10px + var(--wfz, 0px)); color: var(--cs-muted, var(--cog-phos-dim)); }
@@ -117,7 +117,7 @@
   border: 1px solid color-mix(in srgb, var(--tc) 45%, transparent); background: var(--cs-well, rgba(0, 0, 0, 0.35)); color: color-mix(in srgb, var(--tc) 80%, var(--cs-ink-hi, #ffffff)); font-size: calc(10.5px + var(--wfz, 0px));
 }
 .wh-cog.wh-cog .tcx-tgl.on { background: var(--tc); color: var(--cs-bg-0, #120b04); }
-.wh-cog .tcx-xp { display: inline-flex; align-items: center; gap: 3px; font-size: calc(9px + var(--wfz, 0px)); color: var(--cs-muted, var(--cog-phos-dim)); }
+.wh-cog .tcx-xp { display: inline-flex; align-items: center; gap: 3px; font-size: calc(10px + var(--wfz, 0px)); color: var(--cs-muted, var(--cog-phos-dim)); }
 .wh-cog.wh-cog.wh-holo .tcx-xp input { width: 44px; height: 20px; padding: 0 3px; text-align: right; font-size: calc(11px + var(--wfz, 0px)); }
 .wh-cog.wh-cog.wh-holo .tcx-activate {
   margin-left: auto; height: 28px; padding: 0 14px; border-radius: 2px;

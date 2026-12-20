@@ -266,7 +266,7 @@ export class RollMixin {
     return foundry.applications.api.DialogV2.wait({
       window: { title: `Проверка: ${label}`, icon: "fa-solid fa-dice-d20", resizable: true },
       classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-test-dialog"],
-      position: { width: 556, height: "auto" },
+      position: { width: 616, height: "auto" },
       content: holder,
       buttons: [
         { action: "roll", label: "Бросок!", icon: "fa-solid fa-dice-d20", default: true, class: "wt-roll",

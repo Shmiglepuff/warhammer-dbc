@@ -18,12 +18,15 @@
   gap: 5px;
   margin: 0 6px 4px;
   padding: 3px 6px;
-  min-height: 28px;
-  border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 46%, #000);
-  border-radius: 2px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--rt-plate, #121518) 92%, #000), color-mix(in srgb, var(--rt-shell-0, #07080a) 96%, #000));
-  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.08), 0 2px 6px rgba(0, 0, 0, 0.55);
-  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  min-height: 30px;
+  border: 4px solid transparent;
+  border-left-width: 6px;
+  border-right-width: 6px;
+  border-radius: 0;
+  border-image: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp")) 40 50 40 50 fill / 4px 6px stretch;
+  background: transparent;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+  transition: filter 0.16s ease, box-shadow 0.16s ease;
 }
 #chat .wh-lang-bar.is-active,
 #chat-popout .wh-lang-bar.is-active {
@@ -80,20 +83,28 @@
   justify-content: center !important;
   width: auto !important;
   min-width: 24px !important;
-  height: 22px !important;
-  min-height: 22px !important;
-  padding: 0 6px !important;
+  height: auto !important;
+  min-height: 24px !important;
+  padding: 2px 7px !important;
   margin: 0 !important;
-  border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 42%, transparent) !important;
-  border-radius: 2px !important;
-  background: color-mix(in srgb, var(--rt-well, #0a0c10) 90%, #000) !important;
-  color: var(--rt-muted, #92a99c) !important;
-  font-family: var(--vx-f-num, var(--cs-f-num, monospace)) !important;
+  border: 3px solid transparent !important;
+  border-left-width: 5px !important;
+  border-right-width: 5px !important;
+  border-radius: 0 !important;
+  border-image: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) var(--cs-mini-plate-slice, 38 46 38 46) fill / 3px 5px stretch !important;
+  background: transparent !important;
+  color: var(--rt-ink, #e7dec9) !important;
+  font-family: var(--vx-f-num, var(--cs-f-num, "WH Jura", sans-serif)) !important;
   font-size: 10.5px !important;
   font-weight: 700 !important;
-  line-height: 1 !important;
+  line-height: 1.15 !important;
   cursor: pointer;
-  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+  transition: filter 0.14s ease, color 0.14s ease;
+}
+.wh-lang-card {
+  border: 8px solid transparent !important;
+  border-image: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp")) var(--rt-chat-panel-slice, 78) fill / 9px stretch !important;
+  background: color-mix(in srgb, var(--rt-shell-0, #060908) 90%, transparent) !important;
 }
 .wh-lang-bar .whl-bar-btn:hover {
   border-color: var(--whl-acc) !important;
@@ -186,7 +197,7 @@
 }
 .wh-lang-card .whl-titles small {
   font-family: var(--vx-f-num, var(--cs-f-num, monospace));
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: color-mix(in srgb, var(--whl-acc) 68%, #9aa8a4);

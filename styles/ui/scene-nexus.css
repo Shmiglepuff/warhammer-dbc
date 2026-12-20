@@ -58,7 +58,7 @@
   background: linear-gradient(180deg, rgba(var(--cr-d9bd7a), 0.08), rgba(0, 0, 0, 0.42));
 }
 .wh-nx-here { display: flex; flex-direction: column; min-width: 150px; max-width: 240px; line-height: 1.15; }
-.wh-nx-here-lbl { font: 600 calc(9px + var(--wfz, 0px)) var(--f-label); letter-spacing: .18em; text-transform: uppercase; color: var(--bone-dim); }
+.wh-nx-here-lbl { font: 600 calc(9px + var(--wfz, 0px)) var(--f-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--bone-dim); }
 .wh-nx-here-name { font: 700 calc(15.5px + var(--wfz2, 0px)) var(--f-engrave); font-variant: small-caps; color: var(--brass-hi); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .wh-nx-sel {
@@ -152,7 +152,7 @@
 .wh-nx-nav-title {
   padding: 10px 12px 6px;
   font: 700 calc(10px + var(--wfz, 0px)) var(--f-label);
-  letter-spacing: .16em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--bone-dim);
 }

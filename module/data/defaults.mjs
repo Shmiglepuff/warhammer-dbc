@@ -180,7 +180,8 @@ function makeCharacterActorDefaults(overrides = {}) {
       class: "bound",
       rating: 0,
       sustain: 0,
-      currentRating: 0
+      currentRating: 0,
+      focuses: []
     },
     cognition: {
       value: 0,
@@ -908,6 +909,7 @@ export const SYSTEM_DEFAULTS = {
       "quality": "common",
       "availability": 0,
       "weight": 0,
+      "itemSize": "",
       "attackBonus": 0,
       "special": "",
       "equipped": false,
@@ -1058,6 +1060,7 @@ export const SYSTEM_DEFAULTS = {
       "rarity": 0,
       "quantity": 0,
       "weight": 0,
+      "itemSize": "",
       "availability": 0,
       "attackMod": 0,
       "damageMod": 0,
@@ -1263,6 +1266,7 @@ export const SYSTEM_DEFAULTS = {
       "quality": "common",
       "availability": 2,
       "weight": 0,
+      "itemSize": "",
       "drukhari": false,
       "cyber": makeItemCyberDefaults()
     },
@@ -1291,6 +1295,7 @@ export const SYSTEM_DEFAULTS = {
         "comfort": "normal",
         "backSlot": false,
         "variant": "",
+        "beltMounts": [],
         "slots": [],
         "magLocks": []
       },

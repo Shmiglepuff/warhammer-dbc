@@ -186,6 +186,7 @@ export async function applyOriginFactionsContext(sheet, context, tabNeed) {
   }
 
   // ── Бесчестие / Очки Судьбы / Очки Боли / Мёртвое Могущество ────────────
+  context.isDaemonActor = actor.type === "daemon";
   context.isHeretic = !context.isAeldariBranch && system.alignment === "heretic";
   context.hasChaosPactElite = actor.type === "character" && hasChaosPactElite(actor);
   if (sheet._infamyLoyal && sheet._infamyEnabled) {
@@ -262,7 +263,8 @@ export async function applyOriginFactionsContext(sheet, context, tabNeed) {
   }
 
   // ── Одержимый (Двойной Дух) ─────────────────────────────────────────────
-  context.possessed = context.isHeretic && !!system.possessed;
+  // Только смертный персонаж-еретик может быть Одержимым (Демоны/Демон-Принцы сами являются демонами).
+  context.possessed = actor.type === "character" && context.isHeretic && !!system.possessed;
   if (context.possessed) {
     const p = system.possession || {};
     const meta = twinSpiritMeta(p.demon || "katart");

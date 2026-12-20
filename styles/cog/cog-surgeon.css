@@ -10,7 +10,7 @@
   padding: 6px 14px; border-bottom: 1px solid rgba(var(--cr-b8924a), 0.45);
   background: linear-gradient(180deg, rgba(var(--cr-e6c983), 0.1), rgba(0, 0, 0, 0.35));
 }
-.wh-cog.wh-surgeon .wh-surg-title { font-family: var(--cog-font-engrave); font-variant: small-caps; font-weight: 700; letter-spacing: .2em; color: var(--cog-brass-3); text-shadow: 0 1px 0 #000000; font-size: calc(13px + var(--wfz2, 0px)); }
+.wh-cog.wh-surgeon .wh-surg-title { font-family: var(--cog-font-engrave); font-variant: small-caps; font-weight: 700; letter-spacing: 0.06em; color: var(--cog-brass-3); text-shadow: 0 1px 0 #000000; font-size: calc(13px + var(--wfz2, 0px)); }
 .wh-cog.wh-surgeon .wh-surg-title i { color: var(--cog-phos-mid); margin-right: 4px; }
 .wh-cog.wh-surgeon .wh-surg-sub { font-family: var(--cog-font-data); color: var(--cog-phos-dim); font-size: calc(10.5px + var(--wfz, 0px)); }
 
@@ -38,7 +38,7 @@
 .wh-cog.wh-surgeon .wh-surg-slot.is-flash { border-color: var(--cog-amber); box-shadow: 0 0 12px rgba(var(--cr-ffbf52), 0.45); }
 .wh-cog.wh-surgeon .wh-surg-slot-head { border-bottom: 1px dashed color-mix(in srgb, var(--th-phos-mid, var(--c-5fd39a)) 20%, transparent); }
 .wh-cog.wh-surgeon .wh-surg-slot-icon { color: var(--cog-phos-mid); }
-.wh-cog.wh-surgeon .wh-surg-slot-name { font-family: var(--cog-font-label); letter-spacing: .14em; font-size: calc(11px + var(--wfz, 0px)); color: var(--cog-brass-3); }
+.wh-cog.wh-surgeon .wh-surg-slot-name { font-family: var(--cog-font-label); letter-spacing: 0.06em; font-size: calc(11px + var(--wfz, 0px)); color: var(--cog-brass-3); }
 .wh-cog.wh-surgeon .wh-surg-slot-count { background: var(--cog-phos-dim); color: var(--th-bg00, var(--c-04140d)); border-radius: 0; clip-path: polygon(20% 0, 80% 0, 100% 50%, 80% 100%, 20% 100%, 0 50%); padding: 0 7px; }
 .wh-cog.wh-surgeon .wh-surg-inst { border-radius: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--imp-col) 12%, transparent), transparent 70%); font-size: calc(11.5px + var(--wfz, 0px)); }
 .wh-cog.wh-surgeon .wh-surg-inst-dot { border-radius: 0; transform: rotate(45deg); width: 7px; height: 7px; }

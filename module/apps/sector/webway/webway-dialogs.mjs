@@ -338,7 +338,7 @@ export function openSpecialTerritoryDialog({ initialArchetype = "", onCreate }) 
       html.find("#ww-sp-arch").on("change", reroll);
       html.find("#ww-sp-reroll").on("click", reroll);
     }
-  }, { width: 580, classes: ["warhammer-dbc", "wh-dialog", "ww-dialog-wrap"] }).render(true);
+  }, { width: 580, classes: ["warhammer-dbc", "wh-dialog", "wh-sx-dlg", "ww-dialog-wrap"] }).render(true);
 }
 
 /**
@@ -440,7 +440,7 @@ export function openCreateSectorGateDialog({ node, ctx, onCreated }) {
       cancel: { label: "Отмена" }
     },
     default: "create"
-  }, { width: 500, classes: ["warhammer-dbc", "wh-dialog", "ww-dialog-wrap"] }).render(true);
+  }, { width: 500, classes: ["warhammer-dbc", "wh-dialog", "wh-sx-dlg", "ww-dialog-wrap"] }).render(true);
 }
 
 /**

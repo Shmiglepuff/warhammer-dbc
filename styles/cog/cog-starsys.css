@@ -631,8 +631,8 @@ html.wh-theme-chaos.wh-accent-undivided {
   font-style: normal;
   color: var(--ssx-title);
 }
-.wh-cog .ssx-rt-badges .ssx-rt-res i { color: #e8c772; font-size: 8.5px; }
-.wh-cog .ssx-rt-badges .ssx-rt-moons i { color: #b6d6ec; font-size: 8.5px; }
+.wh-cog .ssx-rt-badges .ssx-rt-res i { color: #e8c772; font-size: 10px; }
+.wh-cog .ssx-rt-badges .ssx-rt-moons i { color: #b6d6ec; font-size: 10px; }
 .wh-cog .ssx-rt-badges .ssx-rt-unk {
   display: inline-grid;
   place-items: center;
@@ -745,7 +745,7 @@ html.wh-theme-chaos.wh-accent-undivided {
 .wh-cog.wh-cog.wh-holo .ssx .ss-star-line .ss-body-name { font: 700 calc(13px + var(--wfz2, 0px)) var(--cog-font-engrave); color: var(--cog-brass-3); }
 .wh-cog.wh-cog.wh-holo .ssx .ss-star-line .ss-body-type { font: calc(10.5px + var(--wfz, 0px)) var(--cog-font-label); color: var(--cog-phos-dim); }
 .wh-cog .ssx .ss-star-note { margin: 0 0 6px; font-size: calc(11px + var(--wfz, 0px)); font-style: italic; color: var(--cog-phos-dim); }
-.wh-cog.wh-cog.wh-holo .ssx .ss-zone-title { --zc: var(--cs-acc, #5bf0a8); margin: 8px 0 3px; padding: 2px 8px; font: 700 calc(10px + var(--wfz, 0px)) var(--cs-f-title, var(--cog-font-label)); letter-spacing: .16em; text-transform: uppercase;
+.wh-cog.wh-cog.wh-holo .ssx .ss-zone-title { --zc: var(--cs-acc, #5bf0a8); margin: 8px 0 3px; padding: 2px 8px; font: 700 calc(10px + var(--wfz, 0px)) var(--cs-f-title, var(--cog-font-label)); letter-spacing: 0.06em; text-transform: uppercase;
   color: var(--zc); border: none; border-left: 3px solid var(--zc); background: linear-gradient(90deg, color-mix(in srgb, var(--zc) 14%, var(--cs-bg-0, #060908)), transparent 72%); }
 .wh-cog.wh-cog.wh-holo .ssx .ss-zone-title.z-innerCauldron { --zc: var(--wh-warn, #f0b84c); } .wh-cog.wh-cog.wh-holo .ssx .ss-zone-title.z-primaryBiosphere { --zc: var(--wh-ok, #5ee39a); }
 .wh-cog .ssx .ss-body-list { display: flex; flex-direction: column; gap: 3px; }
@@ -778,7 +778,7 @@ html.wh-theme-chaos.wh-accent-undivided {
 .wh-cog.wh-cog.wh-holo .ssx .ss-dossier-lore { margin-top: 6px; padding-top: 5px; border-top: 1px dashed var(--cs-line, rgba(196, 156, 78, 0.34)); color: var(--cs-rim-hi, #f0d48a); white-space: pre-wrap; }
 .wh-cog.wh-cog.wh-holo .ssx .ss-dossier-lore::before { content: "Истинная природа: "; font-weight: 700; color: var(--cs-rim-hi, #f0d48a); }
 .wh-cog.wh-cog.wh-holo .ssx .ss-pl-dim { opacity: .6; }
-.wh-cog.wh-cog.wh-holo .ssx .ss-dossier-nodata { font-family: var(--cs-f-num, var(--cog-font-data)); letter-spacing: .2em; color: var(--cs-muted, #92a99c); }
+.wh-cog.wh-cog.wh-holo .ssx .ss-dossier-nodata { font-family: var(--cs-f-num, var(--cog-font-data)); letter-spacing: 0.06em; color: var(--cs-muted, #92a99c); }
 
 /* ── Сводка ── */
 .wh-cog .ssx-features { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px; }
@@ -925,7 +925,7 @@ html.wh-theme-chaos.wh-accent-undivided {
   color: var(--ssx-accent);
 }
 .ssx-gen-preset small {
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 500;
   text-transform: none;
   letter-spacing: 0;

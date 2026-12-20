@@ -605,4 +605,16 @@ test("deep visual & chat audit invariants: zero v1 seafoam/teal leaks, Vox dice/
   const gmcCss = read("styles/ui/gm-console.css");
   assert.match(gmcCss, /body:has\(#sidebar:not\(:has\(#sidebar-content\.expanded\)\)\)\s+#wh-clocks-hud/,
     "gm-console.css must support Foundry v14 collapsed sidebar selector for #wh-clocks-hud");
+
+  // 6. Chat Vox hero long Russian title guards (prevents orphan letter wraps like БДИТЕЛЬНОСТ / Ь) & compact Scene Dock wing hide
+  const domBuildersSrc = read("module/helpers/chat-enhance/dom-builders.mjs");
+  assert.match(domBuildersSrc, /is-word-lg/, "dom-builders.mjs must tag >=11-char words with .is-word-lg");
+  assert.match(domBuildersSrc, /is-word-xl/, "dom-builders.mjs must tag >=14-char words with .is-word-xl");
+  assert.match(domBuildersSrc, /lang="ru"/, "dom-builders.mjs must mark .wh-vx-hero-t with lang=\"ru\" for safe hyphenation");
+  assert.match(voxCss, /\.wh-vx-hero-t\.is-word-lg\s*\{/, "cog-chat-vox.css must scale down .is-word-lg titles");
+  assert.match(voxCss, /\.wh-vx-hero-t\.is-word-xl\s*\{/, "cog-chat-vox.css must scale down .is-word-xl titles");
+
+  const navCss = read("styles/cog/cog-nav.css");
+  assert.match(navCss, /\.wh-sd-cwing\s*\{[^}]*display:\s*none\s*!important/,
+    "cog-nav.css must hide detached .wh-sd-cwing in compact Scene Dock");
 });

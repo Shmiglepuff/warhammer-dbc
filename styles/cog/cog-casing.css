@@ -98,7 +98,7 @@
   font-variant: small-caps;
   font-weight: 700;
   font-size: calc(15px + var(--wfz2, 0px));
-  letter-spacing: 0.14em;
+  letter-spacing: 0.06em;
   color: var(--c-24190a);
   text-shadow: 0 1px 0 rgba(var(--cr-ffecb8), 0.55), 0 -1px 0 rgba(0, 0, 0, 0.35);
   margin: 0;
@@ -214,17 +214,29 @@
   .application.wh-cog.wh-cog > .window-content::before { animation: none; display: none; }
 }
 
-/* ── Заклёпки по углам корпуса ──────────────────────────────────────────── */
-.application.wh-cog.wh-cog .whc-casing { position: absolute; inset: 0; pointer-events: none; z-index: 60; }
-.application.wh-cog.wh-cog .whc-rivet {
+/* ── Заклёпки по углам корпуса (единые для .wh-cog и .wh-gmc-app с decorateCogFrame) ── */
+.application.wh-cog.wh-cog .whc-casing,
+.application.wh-gmc-app > .whc-casing {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 60;
+  overflow: hidden;
+}
+.application.wh-cog.wh-cog .whc-rivet,
+.application.wh-gmc-app > .whc-casing .whc-rivet {
   position: absolute; width: 9px; height: 9px; border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, var(--c-f2dca0) 0%, var(--c-a07c3a) 35%, var(--c-4a3412) 75%, var(--c-1a1206) 100%);
   box-shadow: 0 1px 1px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(0, 0, 0, 0.6);
 }
-.application.wh-cog.wh-cog .whc-rivet.tl { left: 4px; top: 40px; }
-.application.wh-cog.wh-cog .whc-rivet.tr { right: 4px; top: 40px; }
-.application.wh-cog.wh-cog .whc-rivet.bl { left: 4px; bottom: 5px; }
-.application.wh-cog.wh-cog .whc-rivet.br { right: 20px; bottom: 5px; }
+.application.wh-cog.wh-cog .whc-rivet.tl,
+.application.wh-gmc-app > .whc-casing .whc-rivet.tl { left: 4px; top: 40px; }
+.application.wh-cog.wh-cog .whc-rivet.tr,
+.application.wh-gmc-app > .whc-casing .whc-rivet.tr { right: 4px; top: 40px; }
+.application.wh-cog.wh-cog .whc-rivet.bl,
+.application.wh-gmc-app > .whc-casing .whc-rivet.bl { left: 4px; bottom: 5px; }
+.application.wh-cog.wh-cog .whc-rivet.br,
+.application.wh-gmc-app > .whc-casing .whc-rivet.br { right: 20px; bottom: 5px; }
 
 /* ── Печать чистоты: красный воск + две пергаментные ленты ───────────────── */
 .application.wh-cog.wh-cog .whc-seal {
@@ -261,25 +273,34 @@
 .application.wh-cog.wh-cog .whc-seal-ribbon.b { left: 17px; transform: rotate(-4deg); height: 50px; }
 
 /* ── Нижняя лента: индикатор, литания, бинарный кант ────────────────────── */
-.application.wh-cog.wh-cog .whc-footer {
+.application.wh-cog.wh-cog .whc-footer,
+.application.wh-gmc-app > .whc-casing .whc-footer {
   position: absolute; left: 16px; right: 34px; bottom: 3px; height: 15px;
   display: flex; align-items: center; gap: 10px;
-  font-family: var(--cog-font-data);
-  font-size: calc(9.5px + var(--wfz, 0px)); letter-spacing: 0.12em;
-  color: rgba(var(--cr-e6c983), 0.62);
+  font-family: var(--cog-font-data, var(--cs-f-num, "WH Jura", sans-serif));
+  font-size: calc(10px + var(--wfz, 0px)); letter-spacing: 0.12em;
+  color: color-mix(in oklab, var(--cs-rim-hi, #e6c983) 62%, transparent);
   text-shadow: 0 1px 0 #000000;
   white-space: nowrap; overflow: hidden;
 }
-.application.wh-cog.wh-cog .whc-led {
+.application.wh-cog.wh-cog .whc-led,
+.application.wh-gmc-app > .whc-casing .whc-led {
   width: 6px; height: 6px; border-radius: 50%; flex: none;
-  background: var(--cog-phos);
-  box-shadow: 0 0 6px var(--cog-phos), 0 0 2px #ffffff;
+  background: var(--cog-phos, var(--cs-acc, #5fd39a));
+  box-shadow: 0 0 6px var(--cog-phos, var(--cs-acc, #5fd39a)), 0 0 2px #ffffff;
   animation: cogLed 2.6s steps(1) infinite;
 }
 @keyframes cogLed { 0%, 70% { opacity: 1; } 71%, 76% { opacity: 0.25; } 77%, 100% { opacity: 1; } }
-.application.wh-cog.wh-cog .whc-litany { flex: none; font-family: var(--cog-font-engrave); font-variant: small-caps; letter-spacing: 0.18em; }
-.application.wh-cog.wh-cog .whc-cant {
-  flex: 1; min-width: 0; overflow: hidden; opacity: 0.45;
+.application.wh-cog.wh-cog .whc-litany,
+.application.wh-gmc-app > .whc-casing .whc-litany {
+  flex: none;
+  font-family: var(--cog-font-engrave, var(--cs-f-title, Georgia, serif));
+  font-variant: small-caps;
+  letter-spacing: 0.06em;
+}
+.application.wh-cog.wh-cog .whc-cant,
+.application.wh-gmc-app > .whc-casing .whc-cant {
+  flex: 1; min-width: 0; overflow: hidden; opacity: 0.42;
   -webkit-mask: linear-gradient(90deg, #000000 70%, transparent);
           mask: linear-gradient(90deg, #000000 70%, transparent);
 }
@@ -292,4 +313,5 @@
 }
 
 /* Свёрнутое окно — только табличка */
-.application.wh-cog.wh-cog.minimized .whc-casing { display: none; }
+.application.wh-cog.wh-cog.minimized .whc-casing,
+.application.wh-gmc-app.minimized > .whc-casing { display: none; }

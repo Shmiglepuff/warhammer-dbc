@@ -39,7 +39,7 @@
   text-shadow: 0 0 8px rgba(var(--cr-c0392b), 0.5);
 }
 .warhammer-dbc .tech-tab .tech-panel-body { padding: 9px 12px; }
-.warhammer-dbc .tech-tab .tech-creed { margin-left: auto; font-size: 0.72em; letter-spacing: 0.16em; color: var(--mc2); opacity: 0.8; font-weight: 700; }
+.warhammer-dbc .tech-tab .tech-creed { margin-left: auto; font-size: 0.72em; letter-spacing: 0.06em; color: var(--mc2); opacity: 0.8; font-weight: 700; }
 /* мини-шестерёнка в заголовке */
 .warhammer-dbc .tech-tab .tech-cog-mini {
   width: 13px; height: 13px; flex: 0 0 auto; border-radius: 50%;

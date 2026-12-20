@@ -11,7 +11,7 @@ let _coreLayer = null;
  * в `styles/warhammer-dbc.css`. В релизной сборке вставляются ПЕРЕД core-бандлом, чтобы порядок каскада
  * полностью совпадал с dev-режимом и не затирал тематические/аппаратные правила.
  */
-export const PRE_CORE_BUNDLES = new Set(["chargen", "veil", "vehicle", "bestiary", "battle-hq"]);
+export const PRE_CORE_BUNDLES = new Set(["shx", "chargen", "veil", "vehicle", "bestiary", "battle-hq"]);
 
 const CORE_CSS_RE = /@import\s+(?:url\(\s*)?["']?[^"')\s]*styles\/warhammer-dbc\.css[^"')\s]*["']?\s*\)?\s*(?:layer\(\s*([^)]+)\s*\))?/i;
 

@@ -82,7 +82,7 @@ function buildGmTools() {
     { id: "gm:addNoRoll",  group: "Бой",       icon: "fa-solid fa-user-plus",       title: "В бой без броска инициативы", sub: "Добавить выделенные токены в Трекер боя с ручной инициативой", priority: 84, run: () => import("../../combat/initiative.mjs").then(m => m.addSelectedTokensToCombat({ rollInitiative: false })) },
     { id: "gm:encounter",  group: "Бой",       icon: "fa-solid fa-skull-crossbones", title: "Конструктор Столкновений и Волн", sub: "Баланс угрозы отряда, масштабирование, сохранённые волны", priority: 89, run: () => api.openEncounterDirector?.() },
     { id: "gm:chase",      group: "Бой",       icon: "fa-solid fa-person-running",  title: "Погоня и Скрытность / Тревога 40k", sub: "4 режима погони, осложнения, шкала Тревоги с автоволной", priority: 88, run: () => api.openChaseStealth?.() },
-    { id: "gm:hack",       group: "Бой",       icon: "fa-solid fa-key",             title: "Конструктор Взломов ГМа", sub: "7 мини-игр, цепочки, персональная выдача и живой пульт", priority: 86, run: () => api.openHackHub?.() },
+    { id: "gm:hack",       group: "Бой",       icon: "fa-solid fa-key",             title: "Конструктор Взломов ГМа", sub: "18 мини-игр, цепочки, персональная выдача и живой пульт", priority: 86, run: () => api.openHackHub?.() },
     { id: "gm:bestiary",   group: "Бой",       icon: "fa-solid fa-skull",           title: "Кузница Бестиария", sub: "Каталог 265+ противников", priority: 85, run: () => api.openBestiary?.() },
     { id: "gm:squadGen",   group: "Бой",       icon: "fa-solid fa-people-group",    title: "Генератор отряда (Бестиарий)", sub: "Быстрая генерация вражеских отрядов", priority: 82, run: () => api.openBestiary?.({ tab: "generator" }) },
     { id: "gm:shipForge",  group: "Пустота",   icon: "fa-solid fa-shuttle-space",   title: "Корабельная Верфь (Ship Forge)", sub: "Создание пустотных кораблей", priority: 78, run: () => api.openBestiary?.({ tab: "ships" }) },
@@ -113,7 +113,7 @@ function buildGmTools() {
     { id: "gm:surgeon",    group: "Улей",      icon: "fa-solid fa-kit-medical",     title: "Хирургеон / Аугметика", sub: "Операции и имплантация", priority: 74, run: () => api.openSurgeon?.(globalThis.canvas?.tokens?.controlled?.[0]?.actor || getPartyActors()[0]) },
     { id: "gm:rig",        group: "Подготовка", icon: "fa-solid fa-robot",          title: "Менеджер Ригов", sub: "Настройка ригов и экзоскелетов", priority: 70, run: () => api.openRigManager?.(globalThis.canvas?.tokens?.controlled?.[0]?.actor || getPartyActors()[0]) },
     { id: "gm:changelog",  group: "Справка",   icon: "fa-solid fa-scroll",          title: "История изменений Warhammer DBC", sub: "Журнал всех релизов и новых механик", priority: 70, run: () => import("../changelog.mjs").then(m => m.openChangelog?.()) },
-    { id: "gm:enrichers",  group: "Справка",   icon: "fa-solid fa-code",            title: "Справочник 13 inline-тегов", sub: "[[/check]], [[/damage]], [[/veil]], [[/terror]], [[/hack]], [[/trade]]…", priority: 72, run: () => import("./enrichers.mjs").then(m => m.openEnrichersGuideDialog()) }
+    { id: "gm:enrichers",  group: "Справка",   icon: "fa-solid fa-code",            title: "Справочник 14 inline-тегов", sub: "[[/check]], [[/damage]], [[/veil]], [[/terror]], [[/hack]], [[/trade]]…", priority: 72, run: () => import("./enrichers.mjs").then(m => m.openEnrichersGuideDialog()) }
   ];
 }
 
@@ -809,9 +809,10 @@ export function toggleCommandPalette(initialQuery = "") {
   const dlg = document.createElement("dialog");
   dlg.id = DIALOG_ID;
   dlg.setAttribute("closedby", "any");
+  dlg.setAttribute("aria-labelledby", "wh-gmc-pal-title");
   dlg.innerHTML = `<div class="gmc-pal-wrap">
     <header class="gmc-pal-hdr">
-      <span class="gmc-pal-title"><i class="fa-solid fa-terminal" aria-hidden="true"></i> ${isGM ? "Командная палитра ведущего" : "Командная палитра игрока"}</span>
+      <span class="gmc-pal-title" id="wh-gmc-pal-title"><i class="fa-solid fa-terminal" aria-hidden="true"></i> ${isGM ? "Командная палитра ведущего" : "Командная палитра игрока"}</span>
       <span class="gmc-pal-hdr-r">
         <span class="gmc-pal-role">${isGM ? "ГМ" : "Игрок"}</span>
         <button type="button" class="gmc-pal-x" data-pal-close="1" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></button>
@@ -819,7 +820,7 @@ export function toggleCommandPalette(initialQuery = "") {
     </header>
     <div class="gmc-pal-top">
       <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-      <input type="text" class="gmc-pal-input" placeholder="${esc(isGM ? "Окно, сцена, актёр, таблица или /команда (/завеса, /ужас, /взлом, /торговля…)" : "Оружие (Shift+Enter — атака), силы, навыки, окна…")}" autocomplete="off" spellcheck="false">
+      <input type="text" class="gmc-pal-input" autofocus placeholder="${esc(isGM ? "Окно, сцена, актёр, таблица или /команда (/завеса, /ужас, /взлом, /торговля…)" : "Оружие (Shift+Enter — атака), силы, навыки, окна…")}" autocomplete="off" spellcheck="false">
       <kbd class="gmc-pal-esc">Esc</kbd>
     </div>
     <nav class="gmc-pal-cats" aria-label="Фильтр категорий">${catsHtml}</nav>

@@ -5,22 +5,22 @@
    CSS. Анимации — только opacity/transform, гаснут при wh-anim-off.
    ═══════════════════════════════════════════════════════════════════════ */
 
-/* ── Текст ленты по теме (decorateCogFrame выводит тематические варианты) ── */
-.application.wh-cog.wh-cog .whc-litany[data-t]:not([data-t="imperium"]),
-.application.wh-cog.wh-cog .whc-cant[data-t]:not([data-t="imperium"]) { display: none; }
-html:is(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) .application.wh-cog.wh-cog :is(.whc-litany, .whc-cant)[data-t="imperium"] { display: none; }
-html.wh-theme-chaos .application.wh-cog.wh-cog .whc-litany[data-t="chaos"],
-html.wh-theme-night .application.wh-cog.wh-cog .whc-litany[data-t="night"],
-html.wh-theme-aeldari .application.wh-cog.wh-cog .whc-litany[data-t="aeldari"],
-html.wh-theme-drukhari .application.wh-cog.wh-cog .whc-litany[data-t="drukhari"],
-html.wh-theme-haemonculi .application.wh-cog.wh-cog .whc-litany[data-t="haemonculi"],
-html.wh-theme-harlequin .application.wh-cog.wh-cog .whc-litany[data-t="harlequin"] { display: inline; }
-html.wh-theme-chaos .application.wh-cog.wh-cog .whc-cant[data-t="chaos"],
-html.wh-theme-night .application.wh-cog.wh-cog .whc-cant[data-t="night"],
-html.wh-theme-aeldari .application.wh-cog.wh-cog .whc-cant[data-t="aeldari"],
-html.wh-theme-drukhari .application.wh-cog.wh-cog .whc-cant[data-t="drukhari"],
-html.wh-theme-haemonculi .application.wh-cog.wh-cog .whc-cant[data-t="haemonculi"],
-html.wh-theme-harlequin .application.wh-cog.wh-cog .whc-cant[data-t="harlequin"] { display: block; }
+/* ── Текст ленты по теме (decorateCogFrame выводит тематические варианты во всех окнах с .whc-casing) ── */
+.whc-casing .whc-litany[data-t]:not([data-t="imperium"]),
+.whc-casing .whc-cant[data-t]:not([data-t="imperium"]) { display: none; }
+html:is(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) .whc-casing :is(.whc-litany, .whc-cant)[data-t="imperium"] { display: none; }
+html.wh-theme-chaos .whc-casing .whc-litany[data-t="chaos"],
+html.wh-theme-night .whc-casing .whc-litany[data-t="night"],
+html.wh-theme-aeldari .whc-casing .whc-litany[data-t="aeldari"],
+html.wh-theme-drukhari .whc-casing .whc-litany[data-t="drukhari"],
+html.wh-theme-haemonculi .whc-casing .whc-litany[data-t="haemonculi"],
+html.wh-theme-harlequin .whc-casing .whc-litany[data-t="harlequin"] { display: inline; }
+html.wh-theme-chaos .whc-casing .whc-cant[data-t="chaos"],
+html.wh-theme-night .whc-casing .whc-cant[data-t="night"],
+html.wh-theme-aeldari .whc-casing .whc-cant[data-t="aeldari"],
+html.wh-theme-drukhari .whc-casing .whc-cant[data-t="drukhari"],
+html.wh-theme-haemonculi .whc-casing .whc-cant[data-t="haemonculi"],
+html.wh-theme-harlequin .whc-casing .whc-cant[data-t="harlequin"] { display: block; }
 
 /* ════════════════════════════ СКВЕРНА ════════════════════════════ */
 /* Медальон: восьмиконечная звезда из чёрной бронзы на двух цепях */
@@ -52,9 +52,9 @@ html.wh-theme-chaos .application.wh-cog.wh-cog .whc-rivet {
   clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
 /* Нижняя лента: тлеющий индикатор, руны */
-html.wh-theme-chaos .application.wh-cog.wh-cog .whc-footer { color: color-mix(in srgb, var(--u-dim) 75%, transparent); }
-html.wh-theme-chaos .application.wh-cog.wh-cog .whc-led { background: var(--wt-acc); box-shadow: 0 0 7px var(--wt-acc), 0 0 2px color-mix(in srgb, var(--wt-acc) 35%, #fff); animation: whcEmber 2.2s ease-in-out infinite; }
-html.wh-theme-chaos .application.wh-cog.wh-cog .whc-cant { letter-spacing: .3em; opacity: .5; }
+html.wh-theme-chaos .application:is(.wh-cog.wh-cog, .wh-gmc-app) .whc-footer { color: color-mix(in srgb, var(--u-dim) 75%, transparent); }
+html.wh-theme-chaos .application:is(.wh-cog.wh-cog, .wh-gmc-app) .whc-led { background: var(--wt-acc); box-shadow: 0 0 7px var(--wt-acc), 0 0 2px color-mix(in srgb, var(--wt-acc) 35%, #fff); animation: whcEmber 2.2s ease-in-out infinite; }
+html.wh-theme-chaos .application:is(.wh-cog.wh-cog, .wh-gmc-app) .whc-cant { letter-spacing: 0.06em; opacity: .5; }
 
 /* Стекло экрана: без скан-линий — жар снизу и виньетка */
 html.wh-theme-chaos .application.wh-cog.wh-cog > .window-content::after {
@@ -108,10 +108,10 @@ html.wh-theme-night .application.wh-cog.wh-cog .whc-seal-ribbon {
   box-shadow: none;
 }
 /* Заклёпки → костяные головки */
-html.wh-theme-night .application.wh-cog.wh-cog .whc-rivet { width: 8px; height: 8px; background: radial-gradient(circle at 38% 32%, #f3ead6, #9a917c 55%, #2a2620); }
-html.wh-theme-night .application.wh-cog.wh-cog .whc-footer { color: rgba(214, 205, 182, 0.6); }
-html.wh-theme-night .application.wh-cog.wh-cog .whc-led { background: #c82832; box-shadow: 0 0 6px #c82832, 0 0 2px #ffd0d0; }
-html.wh-theme-night .application.wh-cog.wh-cog .whc-cant { letter-spacing: .14em; }
+html.wh-theme-night .application:is(.wh-cog.wh-cog, .wh-gmc-app) .whc-rivet { width: 8px; height: 8px; background: radial-gradient(circle at 38% 32%, #f3ead6, #9a917c 55%, #2a2620); }
+html.wh-theme-night .application:is(.wh-cog.wh-cog, .wh-gmc-app) .whc-footer { color: rgba(214, 205, 182, 0.6); }
+html.wh-theme-night .application:is(.wh-cog.wh-cog, .wh-gmc-app) .whc-led { background: #c82832; box-shadow: 0 0 6px #c82832, 0 0 2px #ffd0d0; }
+html.wh-theme-night .application:is(.wh-cog.wh-cog, .wh-gmc-app) .whc-cant { letter-spacing: 0.06em; }
 
 /* Стекло: холодный блик и редкая вспышка молнии */
 html.wh-theme-night .application.wh-cog.wh-cog > .window-content::after {
@@ -155,7 +155,7 @@ html:is(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari,
   -webkit-mask-image: var(--wt-sigil); mask-image: var(--wt-sigil);
 }
 html:is(.wh-theme-chaos, .wh-theme-night, .wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) .warhammer-dbc .sheet-header.loyalist-aligned::before { opacity: 0; }
-html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) .application.wh-cog.wh-cog .whc-led {
+html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) .application:is(.wh-cog.wh-cog, .wh-gmc-app) .whc-led {
   background: var(--wt-acc); box-shadow: 0 0 7px var(--wt-acc);
 }
 html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-harlequin) .application.wh-cog.wh-cog .whc-footer {

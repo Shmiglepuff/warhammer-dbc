@@ -36,7 +36,7 @@
 .whv-mag-bar { flex: 0 0 5px; align-self: stretch; margin: 4px 0; background: color-mix(in srgb, var(--cs-acc, #5bf0a8) 14%, transparent); display: flex; flex-direction: column-reverse; }
 .whv-mag-bar i { display: block; width: 100%; height: var(--h, 100%); background: var(--cs-acc, var(--cyan)); }
 .whv-mag b { font: 700 calc(11px + var(--wfz, 0px)) var(--cs-f-num, var(--f-data)); color: var(--cs-ink-hi, #ffffff); }
-.whv-mag > i { font-size: calc(9px + var(--wfz, 0px)); }
+.whv-mag > i { font-size: calc(10px + var(--wfz, 0px)); }
 .whv-gun.empty .whv-mag { border-color: color-mix(in srgb, var(--wh-fail, #ff6b6b) 65%, transparent); color: var(--wh-fail, var(--red)); animation: whxBlink 1.6s steps(2) infinite; }
 .whv-gun.empty .whv-mag b { color: var(--wh-fail, var(--red)); }
 
@@ -81,3 +81,22 @@
   background: color-mix(in srgb, var(--wh-warn, #f2b84b) 18%, var(--cs-bg-0, #060908)) !important;
   color: var(--cs-rim-hi, #ffe09e) !important;
 }
+
+/* HUD техники: 4-я выдвижная вкладка «Свойства» (core CSS, всегда доступна без lazy-vehicle.css) */
+#wh-hud .whx-bar[data-open="vrules"] .whx-drawer[data-panel="vrules"] { display: block; }
+#wh-hud .whv-rules-sec { margin-bottom: 8px; }
+#wh-hud .whv-rules-sec:last-child { margin-bottom: 0; }
+#wh-hud .whv-rules-sub {
+  font: 700 calc(10.5px + var(--wfz, 0px)) var(--cs-f-ui, var(--f-label)); letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--cs-rim-hi, var(--amber)); margin-bottom: 4px;
+}
+#wh-hud .whv-rule-row {
+  padding: 5px 8px; margin-bottom: 4px; border: 1px solid var(--hud-line); border-left: 2px solid var(--cs-rim, var(--amber));
+  background: var(--cs-well, rgba(4, 7, 7, 0.78)); font-size: calc(11px + var(--wfz, 0px)); line-height: 1.38;
+}
+#wh-hud .whv-rule-row.is-faction { border-left-color: var(--cyan); }
+#wh-hud .whv-rule-row.is-trait { border-left-color: var(--cs-acc, var(--phos)); }
+#wh-hud .whv-rule-row.is-gear { border-left-color: #c08bff; }
+#wh-hud .whv-rule-row b { color: var(--cs-ink-hi, var(--phos-hi)); margin-right: 5px; }
+#wh-hud .whv-rule-row em { font-style: normal; color: var(--cs-rim-hi, var(--cyan)); font-size: 0.92em; margin-right: 4px; }
+#wh-hud .whv-rule-row span { color: var(--cs-ink, var(--phos-mid)); white-space: pre-wrap; }

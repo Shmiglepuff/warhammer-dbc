@@ -350,7 +350,10 @@ export function effectiveGearRarity(doc, context = {}, folderPath = creationGear
     || root === "друкхари" || /друкхари/.test(pathJoined) || cat === "bioimplant";
   const itemHarlequin = root === "арлекины" || /арлекин/.test(pathJoined);
   const itemExodite = root === "экзодиты" || /экзодит/.test(pathJoined);
-  const itemAeldari = !itemDrukhari && !itemHarlequin && (root === "азуриане" || itemExodite || /азуриан|экзодит|эльдар/.test(pathJoined));
+  const itemAeldari = !itemDrukhari && !itemHarlequin && (
+    root === "азуриане" || itemExodite || /азуриан|экзодит|эльдар/.test(pathJoined)
+    || (doc?.type === "forcefield" && (sys.book === "aeldari" || /эльдар|азуриан|экзодит|экзарх|варлок|певц[а-яё]*\s+кост/i.test(String(sys.description || ""))))
+  );
   const itemAnyEldar = itemDrukhari || itemHarlequin || itemAeldari;
   const itemNecron = /гробнич|некрокузнец|некрон/.test(pathJoined) || cat === "necrodermal";
   const itemCustodes = !!sys.auramite || /адептус кустодес|кустодес|аурамит/.test(`${pathJoined} ${itemName}`);
@@ -360,7 +363,8 @@ export function effectiveGearRarity(doc, context = {}, folderPath = creationGear
   const itemMechanicus = ["mechanicus", "mechenergy", "mechfocus", "mechother", "mechadendrite"].includes(cat)
     || /адептус механикус|кибернетика механикум|мехадендрит/.test(pathJoined);
   const itemPsybernetic = cat === "psybernetic" || /псибернетик/.test(pathJoined);
-  const itemChaos = root === "хаос" || /демоническ/.test(pathJoined);
+  const itemChaos = root === "хаос" || /демоническ/.test(pathJoined)
+    || (doc?.type === "forcefield" && /книга\s+хаос|демон[а-яё]*\s+тзинч|кхорн|нургл|слаанеш/i.test(String(sys.description || "")));
 
   const origin = context.aeldariOrigin || {};
   const factionId = String(origin.factionId || origin.drukhariFaction || context.drukhariFaction || "");
@@ -491,6 +495,12 @@ export function creationGearDocAllowed(doc, req, context = {}, folderPath = crea
   if (/саббат/.test(itemName) && !has(/сороритас|сестр|sororitas/)) return false;
   if (/драконья чешуя/.test(itemName) && !mechanicus && !skitarii) return false;
   if (/эгида|немезис/.test(itemName) && !has(/серые рыцари|серый рыцарь|grey knight/)) return false;
+  if (/icon\s+of\s+the\s+just|икона\s+правосуди/i.test(itemName)) {
+    const hasFaith = Boolean(context?.hasFaith)
+      || (Array.isArray(context?.talents) && context.talents.some(t => /true\s+faith|истинн[а-яё]*\s+вер/i.test(String(typeof t === "string" ? t : t?.name || ""))))
+      || (Array.isArray(context?.actorItems) && context.actorItems.some(i => /true\s+faith|истинн[а-яё]*\s+вер/i.test(String(i?.name || ""))));
+    if (!hasFaith && !has(/серые рыцари|серый рыцарь|grey knight/)) return false;
+  }
 
   // Подкатегории имплантов: базовые органы Механикум выдаются трейтом автоматически,
   // а запросы «Бионики» / «Мехадендрит» / «Кибернетики Механикум» фильтруются точно.

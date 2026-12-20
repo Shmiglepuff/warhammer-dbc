@@ -12,7 +12,7 @@
   border-bottom: 1px solid var(--cs-line, color-mix(in srgb, var(--cs-rim, #8a7347) 42%, transparent));
   background: color-mix(in srgb, var(--cs-bg-1, #141923) 86%, transparent);
 }
-.wh-env-scene-lbl { font-size: 0.64em; letter-spacing: 0.16em; color: var(--cs-muted, #9a9080); }
+.wh-env-scene-lbl { font-size: 0.64em; letter-spacing: 0.06em; color: var(--cs-muted, #9a9080); }
 .wh-env-scene-name { font-family: var(--cs-f-title, Georgia, serif); font-size: 1.02em; font-weight: 700; color: var(--cs-ink-hi, #f4ead6); }
 .wh-env-reset {
   width: auto; flex: 0 0 auto; margin-left: auto;
@@ -141,7 +141,7 @@
 #wh-env-widget {
   /* Позицию задаёт JS (перетаскивается, сохраняется); дефолт — правее списка игроков. */
   position: fixed; z-index: 57; width: 214px;
-  font-family: var(--cs-f-ui, system-ui, sans-serif);
+  font-family: var(--cs-f-ui, "WH PT Sans Narrow", sans-serif);
   font-variant-numeric: tabular-nums;
   pointer-events: auto;
   contain: layout style;
@@ -177,7 +177,7 @@
   cursor: grab;
   display: flex; align-items: center; gap: 7px; padding: 5px 9px;
   font-family: var(--cs-f-title, Georgia, serif);
-  font-size: calc(10.5px + var(--wfz, 0px)); letter-spacing: 0.14em; font-weight: 700;
+  font-size: calc(10.5px + var(--wfz, 0px)); letter-spacing: 0.06em; font-weight: 700;
   text-transform: uppercase;
   color: var(--cs-rim-hi, #e2c57e);
   background: linear-gradient(90deg, color-mix(in srgb, var(--cs-bg-1, #141923) 90%, var(--cs-rim, #8a7347) 10%), color-mix(in srgb, var(--cs-bg-0, #0c1017) 92%, #000));

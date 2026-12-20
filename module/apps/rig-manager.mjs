@@ -8,7 +8,8 @@
 // ════════════════════════════════════════════════════════════════════════
 
 import {
-  STOWABLE_TYPES, itemSizeStr, fits, expandSlots, resolveRigProfile,
+  STOWABLE_TYPES, itemSizeStr, itemFitsSlot, expandSlots, resolveRigProfile,
+  BELT_MOUNT_MODES, normalizeBeltMounts,
   RIG_COMFORT_HINT, RIG_COMFORT_LABEL, computeRigEncumbranceAndMove
 } from "../constants/rig.mjs";
 import { ITEM_QUALITY, qualityListFor, normQuality } from "../constants/quality.mjs";
@@ -128,6 +129,32 @@ export class RigManager extends WhAppBase {
     await rig.update({ "system.rig.variant": String(variant || "") });
     if (this.rendered) this.render(false);
   }
+  async _setBeltMount(rigId, mountIdx, mode) {
+    const actor = this.actor;
+    if (!_canEditActor(actor) || !rigId) return;
+    const idx = Number(mountIdx);
+    if (idx !== 0 && idx !== 1) return;
+    if (!BELT_MOUNT_MODES[mode]) return;
+    const rig = actor.items?.get(rigId);
+    if (!rig || rig.type !== "gear") return;
+    const nextMounts = normalizeBeltMounts(rig.system?.rig?.beltMounts);
+    nextMounts[idx] = mode;
+    await rig.update({ "system.rig.beltMounts": nextMounts });
+    // Если в этом креплении уже лежал предмет, не подходящий под новый тип крепления — освобождаем слот.
+    const slotId = `${rig.id}:s:1:${idx}`;
+    const updatedSlot = expandSlots(rig, actor).find(s => s.id === slotId);
+    const stow = actor.getFlag(NS, FLAG) || {};
+    const clearUpd = {};
+    for (const [iid, loc] of Object.entries(stow)) {
+      if (loc !== slotId) continue;
+      const occ = actor.items?.get(iid);
+      if (!occ || !updatedSlot || !itemFitsSlot(occ, updatedSlot)) {
+        clearUpd[`flags.${NS}.${FLAG}.-=${iid}`] = null;
+      }
+    }
+    if (Object.keys(clearUpd).length) await actor.update(clearUpd);
+    if (this.rendered) this.render(false);
+  }
 
   getData() {
     const actor = this.actor;
@@ -164,7 +191,10 @@ export class RigManager extends WhAppBase {
       rigSlotsMap.set(rig.id, expanded);
       for (const sl of expanded) {
         validLocs.add(sl.id);
-        const occ = stowable.find(i => i.id !== rig.id && !claimedItemIds.has(i.id) && locOf(i.id) === sl.id && !wouldCreateCycle(i.id, sl.id, stow));
+        const occ = stowable.find(i =>
+          i.id !== rig.id && !claimedItemIds.has(i.id) && locOf(i.id) === sl.id
+          && !wouldCreateCycle(i.id, sl.id, stow) && itemFitsSlot(i, sl)
+        );
         if (occ) {
           slotOccupant.set(sl.id, occ);
           claimedItemIds.add(occ.id);
@@ -224,17 +254,35 @@ export class RigManager extends WhAppBase {
 
       const inSlots = [];
       const mixedComfort = expanded.some(s => s.comfort !== prof.comfort);
+      const beltMountOpts = Object.values(BELT_MOUNT_MODES);
       const slots = expanded.map(sl => {
         const occ = slotOccupant.get(sl.id) || null;
         if (occ) inSlots.push(occ);
         const opts = occ ? [] : stowable
-          .filter(i => i.id !== rig.id && !isAssigned(i) && !wouldCreateCycle(i.id, sl.id, stow) && fits(itemSizeStr(i), sl.size))
+          .filter(i => i.id !== rig.id && !isAssigned(i) && !wouldCreateCycle(i.id, sl.id, stow) && itemFitsSlot(i, sl))
           .map(i => ({ id: i.id, name: i.name, size: itemSizeStr(i) }));
         const slotComfortTag = (mixedComfort && sl.comfort !== "normal")
           ? (sl.comfort === "veryAwkward" ? "оч. неуд." : "неуд.")
           : "";
+        const beltMount = Number.isInteger(sl.beltMountIndex)
+          ? {
+              rigId: rig.id,
+              index: sl.beltMountIndex,
+              mode: sl.beltMountMode || "holster",
+              options: beltMountOpts.map(m => ({ key: m.key, label: m.label, selected: m.key === sl.beltMountMode }))
+            }
+          : null;
+        const displaySize = sl.beltMountMode === "sheath"
+          ? "Ножны"
+          : sl.beltMountMode === "loop"
+            ? "Петля"
+            : sl.accept === "beltMag"
+              ? "2×1 / меч"
+              : sl.size;
         return {
-          id: sl.id, size: sl.size, note: sl.note, isMag: sl.isMag,
+          id: sl.id, size: sl.size, displaySize, note: sl.note, isMag: sl.isMag,
+          beltMount,
+          beltMountMode: sl.beltMountMode || "",
           slotComfortTag,
           item: occ ? { id: occ.id, name: occ.name, weight: wt(occ) } : null,
           opts
@@ -313,6 +361,10 @@ export class RigManager extends WhAppBase {
     // Смена компоновки (Good.Q / Best.Q Бандольер и Ремень)
     el.querySelectorAll("[data-rig-variant]").forEach(sel => sel.addEventListener("change", e => {
       this._setRigVariant(sel.dataset.rigVariant, e.target.value);
+    }));
+    // Смена бокового крепления Ремня (кобура / ножны под меч / неудобная петля)
+    el.querySelectorAll("[data-belt-mount]").forEach(sel => sel.addEventListener("change", e => {
+      this._setBeltMount(sel.dataset.beltRig, sel.dataset.beltMount, e.target.value);
     }));
     // Назначить предмет в слот
     el.querySelectorAll("[data-slot-assign]").forEach(sel => sel.addEventListener("change", e => {

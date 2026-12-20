@@ -86,9 +86,18 @@ export async function rollActiveShield(actor, {
   rearAttack = false
 } = {}) {
   // Ищем самый мощный активный щит (по эффективному рейтингу), включая встроенные щиты имплантов/кибернетики (стр. 240).
+  const isDaemonActor = actor.type === "daemon" || actor.type === "demonPrince";
+  const sorcerousOff = Boolean(
+    typeof actor.getFlag === "function"
+      ? actor.getFlag("warhammer-dbc", "sorcerousBarrierOff")
+      : actor.flags?.["warhammer-dbc"]?.sorcerousBarrierOff
+  );
   const candidates = [];
   const actorItems = actor.items?.contents ?? (Array.isArray(actor.items) ? actor.items : [...(actor.items ?? [])]);
   for (const i of actorItems) {
+    if (isDaemonActor && sorcerousOff && i.type === "forcefield" && /Sorcerous Barrier|Чародейский Барьер/i.test(i.name || "")) {
+      continue;
+    }
     let s = null, p = "system.", qual = "common";
     if (i.type === "forcefield" && i.system.equipped && i.system.status === "active") {
       s = i.system; qual = i.system.quality || "common";
@@ -114,8 +123,8 @@ export async function rollActiveShield(actor, {
 
   // Чародейский Барьер (Тзинч, Книга Хаоса): не перегружающийся чародейский щит-купол 1–35 (не исключение для Distortion).
   const hasSorcerousBarrier = !skipWarp && !ignoreDome && !(distortionRating > 0)
-    && !actor.getFlag?.("warhammer-dbc", "sorcerousBarrierOff")
-    && (((actor.type === "daemon" || actor.type === "demonPrince") && actor.system.allegiance === "tzeentch")
+    && !sorcerousOff
+    && ((isDaemonActor && actor.system.allegiance === "tzeentch")
       || actorItems.some(i => i.type === "trait" && /Sorcerous Barrier|Чародейский Барьер/i.test(i.name)));
   if (hasSorcerousBarrier && (!picked || (picked.effRating ?? 0) < 35)) {
     picked = {
@@ -123,6 +132,24 @@ export async function rollActiveShield(actor, {
       s: { currentRating: 35, overloadThreshold: 0, shieldType: "dome", shieldNature: "warp" },
       p: "", qual: "common", isSynthetic: true, effRating: 35, distPenalty: 0
     };
+  }
+
+  // Истинная Форма (Книга Хаоса): сквозной неперегружаемый чародейский щит 1–10.
+  // Не игнорируется ignoreDome (сквозной) и является исключением для Distortion (со штрафом −5×X).
+  const hasTrueFormShield = !skipWarp && isDaemonActor
+    && ((actor.system?.form || "trueForm") === "trueForm");
+  if (hasTrueFormShield) {
+    const tfDist = evaluateDistortionShield(
+      { name: "Истинная Форма (Сквозной щит)", shieldType: "penetrating", quality: "common", rating: 10 },
+      distortionRating
+    );
+    if (tfDist.exempt && tfDist.effectiveRating > 0 && (!picked || (picked.effRating ?? 0) < tfDist.effectiveRating)) {
+      picked = {
+        item: { name: "Истинная Форма (Сквозной щит 1–10)", update: async () => {} },
+        s: { currentRating: 10, overloadThreshold: 0, shieldType: "penetrating", shieldNature: "warp" },
+        p: "", qual: "common", isSynthetic: true, effRating: tfDist.effectiveRating, distPenalty: tfDist.penalty
+      };
+    }
   }
 
   // Защитное Поле друкхарийской брони (Психокостяной Тканый 1–25/5, Призрачная Броня 1–35/1) — купол, не исключение для Distortion.

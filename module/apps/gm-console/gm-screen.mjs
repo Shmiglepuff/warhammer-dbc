@@ -53,6 +53,13 @@ const GMC_WX_ICONS = Object.freeze({
   ash: "fa-volcano", acid: "fa-biohazard", toxic: "fa-industry", radstorm: "fa-radiation",
   shipnorm: "fa-shuttle-space", warp: "fa-circle-notch", warpstorm: "fa-tornado", gellar: "fa-bolt", breach: "fa-wind"
 });
+const GMC_WX_SHORT = Object.freeze({
+  clear: "Ясно", clouds: "Облака", rain: "Дождь", storm: "Гроза", snow: "Снег",
+  fog: "Туман", wind: "Ветер", heat: "Жара", ash: "Пепел", acid: "Кислота",
+  toxic: "Смог", radstorm: "Рад-буря", shipnorm: "Отсеки", materium: "Космос",
+  orbit: "Орбита", void: "Пустота", translation: "Переход", warp: "Варп",
+  warpstorm: "Варп-шторм", gellar: "Геллер", breach: "Разгерм."
+});
 
 const SCREEN_TEMPLATES = Object.freeze([
   `${GMC_TPL}/screen-head.hbs`,
@@ -96,7 +103,7 @@ export class GmScreen extends BaseApp {
     id: "wh-gmc-screen",
     classes: ["warhammer-dbc", "wh-gmc-app", "wh-gmc-screen"],
     window: { title: "Пульт Ведущего — Warhammer DBC", icon: "fa-solid fa-crown", resizable: true },
-    position: { width: 1020, height: 660 },
+    position: { width: 1080, height: 690 },
     actions: {
       openPalette: GmScreen.#onOpenPalette,
       setTableMode: GmScreen.#onSetTableMode,
@@ -229,10 +236,11 @@ export class GmScreen extends BaseApp {
           wxCurKey = ev.weather?.key || "clear";
           wxActiveKeys = new Set(ev.weather?.keys || [wxCurKey]);
           if (ev.weather?.multi) {
-            const firstShort = (ev.weather.items?.[0]?.label || wLbl).split(/\s*\/\s*/)[0];
+            const firstKey = ev.weather.items?.[0]?.key || wxCurKey;
+            const firstShort = GMC_WX_SHORT[firstKey] || (ev.weather.items?.[0]?.label || wLbl).split(/\s*\/\s*/)[0];
             wxShortLabel = `${firstShort} +${ev.weather.count - 1}`;
           } else {
-            wxShortLabel = wLbl.length > 12 ? `${wLbl.slice(0, 11)}…` : wLbl;
+            wxShortLabel = GMC_WX_SHORT[wxCurKey] || (wLbl.length > 14 ? `${wLbl.slice(0, 13)}…` : wLbl);
           }
           wxBarIcon = GMC_WX_ICONS[wxCurKey] || "fa-cloud-bolt";
           const fx = ev.fx;

@@ -520,28 +520,6 @@ export function renderEntityLayers(ov, ctx, frame, routeByPair) {
       const hasGpuShip = !isDraggingShip && !!gpuShipIds?.has(f.id);
       const discR = isPlayer ? 12.5 : 10.2;
 
-      if (!isDraggingShip && !hasGpuShip && pose && !isJumpingNow) {
-        ctx.save();
-        ctx.strokeStyle = hexToRgba(sCol, 0.54);
-        ctx.lineWidth = 1.9;
-        ctx.beginPath();
-        let startedOrb = false;
-        for (let k = 0; k <= 8; k++) {
-          const a = pose.orbAng - 0.68 + (0.68 * k) / 8;
-          const op = cam.projectWorld(
-            pose.hostPos[0] + Math.cos(a) * pose.orbR,
-            pose.hostPos[1] + 6.0,
-            pose.hostPos[2] + Math.sin(a) * pose.orbR,
-            _pB
-          );
-          if (!op.visible) continue;
-          if (!startedOrb) { ctx.moveTo(op.x, op.y); startedOrb = true; }
-          else ctx.lineTo(op.x, op.y);
-        }
-        ctx.stroke();
-        ctx.restore();
-      }
-
       ctx.save();
       if (!isJumpingNow && !hasGpuShip) {
         ctx.beginPath(); ctx.moveTo(hostPr.x, hostPr.y); ctx.lineTo(sx, sy);
@@ -589,7 +567,7 @@ export function renderEntityLayers(ov, ctx, frame, routeByPair) {
       ctx.strokeStyle = hexToRgba(selS || hovS ? "#ffffff" : brightShipCol, 0.88);
       ctx.lineWidth = 1.4;
       for (let tk = 0; tk < 4; tk++) {
-        const a = (tk * Math.PI) * 0.5 + Math.PI * 0.25 + (isPlayer ? timeSec * 0.28 : 0);
+        const a = (tk * Math.PI) * 0.5 + Math.PI * 0.25;
         ctx.beginPath();
         ctx.moveTo(sx + Math.cos(a) * tickR0, sy + Math.sin(a) * tickR0);
         ctx.lineTo(sx + Math.cos(a) * tickR1, sy + Math.sin(a) * tickR1);

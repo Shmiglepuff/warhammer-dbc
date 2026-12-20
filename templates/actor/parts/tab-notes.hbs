@@ -1,6 +1,7 @@
 <div class="tab notes-cog" data-tab="notes" data-group="primary">
 
-  {{!-- Телосложение задаёт набор PNG-масок фигуры на вкладке «ТЕЛО». --}}
+  {{!-- Телосложение задаёт набор PNG-масок фигуры на вкладке «ТЕЛО» (у Демонов этой вкладки нет). --}}
+  {{#unless (eq actor.type "daemon")}}
   <div class="notes-section-panel body-type-panel">
     <div class="panel-title">ТЕЛОСЛОЖЕНИЕ</div>
     <div class="body-type-grid">
@@ -14,6 +15,7 @@
     <div class="body-type-note">Определяет силуэт на вкладке «ТЕЛО» и в Хирургиконе. «Другое» использует
       нейтральный набор — отдельной графики под него нет.</div>
   </div>
+  {{/unless}}
   {{#if showPatronPicker}}
   <div class="notes-section-panel chaos-patron-panel">
     <div class="panel-title">ПОКРОВИТЕЛЬ ХАОСА</div>
@@ -211,16 +213,18 @@
   <div class="notes-section-panel"> <div class="panel-title">СТАТУС</div>
     <div class="status-checks">
       {{#if (eq actor.type "character")}}<label class="checkbox-label"> <input type="checkbox" name="system.isPsyker" {{#if system.isPsyker}}checked{{/if}}/> <span>Пси-Пробуждение</span> </label>{{/if}}{{!-- у демонов чекбокс в шапке: два одноимённых поля писали массив --}}
+      {{#unless (eq actor.type "daemon")}}
       <label class="checkbox-label"> <input type="checkbox" name="system.craftAvailable" {{#if system.craftAvailable}}checked{{/if}}/> <span>Доступен для крафта</span> </label>
+      {{/unless}}
       <label class="checkbox-label" data-tooltip="Маловажный NPC (рядовой солдат и т.п.) не наносит Экстремальный Урон, если оружие не Extreme и нет Командного Присутствия (стр. 34)."> <input type="checkbox" name="system.minorNpc" {{#if system.minorNpc}}checked{{/if}}/> <span>Маловажный NPC</span> </label>
-      {{#unless isAeldari}}
+      {{#unless (or isAeldari (eq actor.type "daemon"))}}
       <label class="checkbox-label"> <input type="checkbox" name="system.isTechpriest" {{#if system.isTechpriest}}checked{{/if}}/> <span>Техножрец</span> </label>
       <label class="checkbox-label"> <input type="checkbox" name="system.isRogueTrader" {{#if system.isRogueTrader}}checked{{/if}}/> <span>Вольный торговец</span> </label>
       {{/unless}}
-      {{#if isHeretic}}
+      {{#if (and isHeretic (eq actor.type "character"))}}
       <label class="checkbox-label checkbox-possessed" data-tooltip="Двойной Дух: в теле еретика живёт низший демон. Открывает вкладку ОДЕРЖИМОСТЬ."> <input type="checkbox" name="system.possessed" {{#if system.possessed}}checked{{/if}}/> <span>Одержимый</span> </label>
       {{/if}}
     </div>
-    {{#if isHeretic}}<div class="gene-seed-hint">«Одержимый» — архетип Двойного Духа (Cor→демоническая сила): открывает вкладку ОДЕРЖИМОСТЬ рядом с ТЕЛО.</div>{{/if}}
-    {{#unless isAeldari}}<div class="gene-seed-hint">«Вольный торговец» добавляет характеристику «Фактор Прибыли» (под Влиянием на вкладке ПОКАЗАТЕЛИ).</div>{{/unless}}
+    {{#if (and isHeretic (eq actor.type "character"))}}<div class="gene-seed-hint">«Одержимый» — архетип Двойного Духа (Cor→демоническая сила): открывает вкладку ОДЕРЖИМОСТЬ рядом с ТЕЛО.</div>{{/if}}
+    {{#unless (or isAeldari (eq actor.type "daemon"))}}<div class="gene-seed-hint">«Вольный торговец» добавляет характеристику «Фактор Прибыли» (под Влиянием на вкладке ПОКАЗАТЕЛИ).</div>{{/unless}}
   </div> </div>{{!-- /tab notes --}}

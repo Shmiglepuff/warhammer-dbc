@@ -317,4 +317,18 @@ test("Repository invariants: socket:true, HBS < 300 LOC, zero backdrop-filter, p
 
   const relGraphLines = fs.readFileSync(path.join(ROOT, "templates", "apps", "relations-graph.hbs"), "utf8").split(/\r?\n/).length;
   assert.ok(relGraphLines < 300, `relations-graph.hbs has ${relGraphLines} lines (>= 300 LOC limit!)`);
+
+  // Regression guards for Command Palette & GM Screen polish (casing footer, row height, single-row cats, 1-col tables, tabular diff numerals)
+  assert.match(css, /button\.gmc-pal-row[\s\S]{0,240}height:\s*auto\s*!important/, "Command Palette rows must override fixed Foundry button height");
+  assert.match(css, /\.gmc-pal-cats\s*\{[^}]*flex-wrap:\s*nowrap/, "Command Palette categories must stay on a single row");
+  assert.match(css, /\.gmc-tbl-grid\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/, "GM Screen canonical tables must use full-width 1-col rows");
+  assert.match(css, /\.gmc-diff-tile\s+b\s*\{[^}]*font-family:\s*var\(--gmc-f-num\)/, "Difficulty tile numerals must use tabular --gmc-f-num");
+
+  const casingCss = fs.readFileSync(path.join(ROOT, "styles", "cog", "cog-casing.css"), "utf8");
+  const themeCasingCss = fs.readFileSync(path.join(ROOT, "styles", "themes", "casing.css"), "utf8");
+  assert.match(casingCss, /\.application\.wh-gmc-app\s*>\s*\.whc-casing/, "cog-casing.css must style .whc-casing on .wh-gmc-app windows");
+  assert.match(themeCasingCss, /\.whc-casing\s+\.whc-litany\[data-t\]/, "themes/casing.css must hide inactive [data-t] litanies on any .whc-casing");
+
+  const palSrc = fs.readFileSync(path.join(ROOT, "module", "apps", "gm-console", "command-palette.mjs"), "utf8");
+  assert.doesNotMatch(palSrc, /7 мини-игр|13 inline-тегов/, "Command Palette copy must reflect 18 hacking minigames and 14 inline tags");
 });

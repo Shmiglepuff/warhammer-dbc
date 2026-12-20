@@ -4,12 +4,20 @@
 // - синхронизация рейтинга щита «Нимб Варп-Пламени» с текущим Фавором Демон-Принца
 // - очистка урона у торпедных аппаратов корабля (preCreateItem)
 
-import { DEMON_ALLEGIANCES, allegianceMeta } from "../constants/demon-mechanics.mjs";
+import {
+  DEMON_ALLEGIANCES,
+  DEMON_LOCI,
+  GREATER_GIFTS,
+  HERALD_GIFTS,
+  allegianceMeta
+} from "../constants/demon-mechanics.mjs";
 import { DP_GODS, dpGodMeta } from "../constants/demon-prince.mjs";
 import { actorChangesAffectItemSkin } from "../constants/item-skins.mjs";
 
 const DAEMON_SIGILS = new Set(DEMON_ALLEGIANCES.map(a => allegianceMeta(a.key).sigil));
 const DP_SIGILS     = new Set(DP_GODS.map(g => dpGodMeta(g.key).sigil));
+const DAEMON_GIFTS_MAP = Object.fromEntries([...HERALD_GIFTS, ...GREATER_GIFTS].map(g => [g.key, g]));
+const DAEMON_INFAMY_RANKS = new Set(["herald", "greater", "prince", "lord"]);
 
 let _registered = false;
 let _fatigueSyncInstalled = false;
@@ -143,6 +151,11 @@ export function registerDocumentLifecycleHooks() {
       if (data?.system?.isPsyker === undefined) sysPatch.isPsyker = !isKhorne;
       else if (isKhorne && data.system.isPsyker) sysPatch.isPsyker = false;
       if (!data?.system?.psyker?.class) sysPatch.psyker = { class: "daemonic" };
+      const initRank = data?.system?.rank || "lesser";
+      if (DAEMON_INFAMY_RANKS.has(initRank) && data?.system?.infamyPoints === undefined) {
+        const infBase = Number(data?.system?.characteristics?.inf?.base) || 30;
+        sysPatch.infamyPoints = Math.max(1, Math.floor(infBase / 10));
+      }
       if (Object.keys(sysPatch).length) patch.system = sysPatch;
       if (Object.keys(patch).length) actor.updateSource(patch);
       return;
@@ -177,13 +190,53 @@ export function registerDocumentLifecycleHooks() {
     }
 
     if (actor.type === "daemon") {
-      if (changes?.system?.allegiance === undefined) return;
+      const algChanged  = changes?.system?.allegiance !== undefined;
+      const rankChanged = changes?.system?.rank !== undefined;
+      if (!algChanged && !rankChanged) return;
       const activeGM = game.users.activeGM;
       if (activeGM ? activeGM !== game.user : userId !== game.user.id) return;
       const extraUpd = {};
-      // Кхорн ненавидит колдовство — демон Кхорна не может быть псайкером.
-      if (actor.system.allegiance === "khorne" && actor.system.isPsyker) extraUpd["system.isPsyker"] = false;
-      await _syncSigilAndTokens(actor, DAEMON_SIGILS, allegianceMeta(actor.system.allegiance), extraUpd, "daemon");
+      const alg = actor.system.allegiance || "undivided";
+
+      if (algChanged) {
+        // Кхорн ненавидит колдовство — демон Кхорна не может быть псайкером.
+        if (alg === "khorne" && actor.system.isPsyker) extraUpd["system.isPsyker"] = false;
+        // При уходе от Кхорна сбрасываем счётчик стаков «Кровь Богу Крови».
+        const curBftbg = Number(actor.getFlag?.("warhammer-dbc", "bftbgStacks") ?? actor.flags?.["warhammer-dbc"]?.bftbgStacks ?? 0);
+        if (alg !== "khorne" && curBftbg > 0) extraUpd["flags.warhammer-dbc.bftbgStacks"] = 0;
+        // Сбрасываем невалидный Локус, если у нового Бога нет такого ключа.
+        const curLocus = actor.system.activeLocus || "";
+        const validLoci = new Set((DEMON_LOCI[alg] || []).map(l => l.key));
+        if (curLocus && !validLoci.has(curLocus)) extraUpd["system.activeLocus"] = "";
+        // Очищаем Дары, принадлежащие другому Богу (общие god === "all" и дары текущего Бога сохраняются).
+        const curGifts = Array.isArray(actor.system.gifts) ? actor.system.gifts : [];
+        if (curGifts.length) {
+          const validGifts = curGifts.filter(k => {
+            const g = DAEMON_GIFTS_MAP[k];
+            return g && (g.god === "all" || g.god === alg);
+          });
+          if (validGifts.length !== curGifts.length) extraUpd["system.gifts"] = validGifts;
+        }
+      }
+
+      if (rankChanged) {
+        const nextRank = actor.system.rank || "lesser";
+        if (
+          DAEMON_INFAMY_RANKS.has(nextRank)
+          && (Number(actor.system.infamyPoints) || 0) <= 0
+          && changes?.system?.infamyPoints === undefined
+        ) {
+          const infObj = actor.system.characteristics?.inf || {};
+          const infBonus = Math.max(1, Number(infObj.bonus) || Math.floor((Number(infObj.total ?? infObj.base) || 20) / 10));
+          extraUpd["system.infamyPoints"] = infBonus;
+        }
+      }
+
+      if (algChanged) {
+        await _syncSigilAndTokens(actor, DAEMON_SIGILS, allegianceMeta(alg), extraUpd, "daemon");
+      } else if (Object.keys(extraUpd).length) {
+        await actor.update(extraUpd);
+      }
       return;
     }
 

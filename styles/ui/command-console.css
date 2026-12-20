@@ -109,7 +109,7 @@
   font-family: var(--cs-f-ui, sans-serif);
   cursor: pointer;
 }
-.wh-command-console .cc-risk-btn small { font-family: var(--cs-f-num, sans-serif); font-size: calc(9.5px + var(--wfz, 0px)); opacity: 0.85; }
+.wh-command-console .cc-risk-btn small { font-family: var(--cs-f-num, sans-serif); font-size: calc(10px + var(--wfz, 0px)); opacity: 0.85; }
 .wh-command-console .cc-risk-btn.on {
   background: color-mix(in srgb, var(--cs-acc, #5bf0a8) 22%, var(--cs-bg-1, #0c1210));
   border-color: var(--cs-acc, #5bf0a8);

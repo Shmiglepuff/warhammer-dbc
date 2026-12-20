@@ -334,6 +334,24 @@ html body .application.wh-rig .window-content .wh-rig-app button.wr-x:hover,
   color: var(--wh-warn, #f2b84b);
   font-style: italic;
 }
+.wr-belt-mount {
+  width: 100%;
+  font-size: calc(11px + var(--wfz, 0px)) !important;
+  padding: 2px 5px !important;
+  border-color: color-mix(in oklab, var(--cs-rim, #c49c4e) 65%, transparent) !important;
+}
+.wr-slot.wr-mount-sheath {
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--cs-rim-hi, #f0d48a) 38%, transparent);
+}
+.wr-slot.wr-mount-sheath.filled {
+  box-shadow: inset 2px 0 0 var(--cs-rim-hi, #f0d48a);
+}
+.wr-slot.wr-mount-loop {
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--wh-warn, #f2b84b) 35%, transparent);
+}
+.wr-slot.wr-mount-loop.filled {
+  box-shadow: inset 2px 0 0 var(--wh-warn, #f2b84b);
+}
 
 /* ══ Обмен снаряжения на модификации (окно листа персонажа) ══ */
 .wh-wgx-app .wgx-body {

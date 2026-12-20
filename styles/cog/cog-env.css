@@ -21,8 +21,8 @@
   --bg0: var(--cs-bg-0, #090c11);
   --bg1: var(--cs-bg-1, #121720);
   --well: var(--cs-well, color-mix(in srgb, var(--cs-bg-0, #090c11) 88%, #000));
-  --fl: var(--cs-f-ui, var(--wf-label, "Bahnschrift SemiCondensed", "Bahnschrift", sans-serif));
-  --fe: var(--cs-f-title, var(--wf-engrave, "Palatino Linotype", serif));
+  --fl: var(--cs-f-ui, var(--wf-label, "WH PT Sans Narrow", "WH Cuprum", sans-serif));
+  --fe: var(--cs-f-title, var(--wf-engrave, "WH Cormorant SC", serif));
   --fd: var(--cs-f-num, var(--wf-data, "WH Tektur", sans-serif));
   position: absolute; inset: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
   display: flex; flex-direction: column; gap: 5px; padding: 6px 8px 8px;
@@ -56,7 +56,7 @@
 .wh-environment .ex-scene { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; }
 .wh-environment .ex-scene b { font: 700 calc(14px + var(--wfz2, 0px))/1.15 var(--fe); color: var(--br-hi); text-shadow: 0 1px 3px #000; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wh-environment .ex-scope-tag {
-  flex: none; font-size: calc(9.5px + var(--wfz, 0px)); font-weight: 700; padding: 1px 6px; border-radius: 2px;
+  flex: none; font-size: calc(10px + var(--wfz, 0px)); font-weight: 700; padding: 1px 6px; border-radius: 2px;
   color: var(--c-9fd0ff); border: 1px solid rgba(var(--cr-6fa8d0), 0.45); background: rgba(var(--cr-6fa8d0), 0.12);
 }
 .wh-environment .ex-scope-tag.is-sc { color: var(--c-ffbf52); border-color: rgba(var(--cr-ffbf52), 0.5); background: rgba(var(--cr-ffbf52), 0.12); }
@@ -67,7 +67,7 @@
   display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; cursor: pointer;
   border: 4px solid transparent;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
-  border-image-slice: 26 34 26 34 fill;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill;
   border-image-width: 4px 6px; border-image-repeat: stretch;
   background: transparent; color: var(--bone);
   font: 700 calc(10px + var(--wfz, 0px)) var(--fl); letter-spacing: .05em; text-transform: uppercase;
@@ -113,7 +113,7 @@
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .wh-environment .ex-card small {
-  font-size: calc(9.5px + var(--wfz, 0px)); color: var(--dim);
+  font-size: calc(10px + var(--wfz, 0px)); color: var(--dim);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .wh-environment .ex-big { font-size: 19px; color: var(--c); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--c) 65%, transparent)); }
@@ -175,14 +175,14 @@
 }
 .wh-environment .ex-hint { margin: 0; font-size: calc(11px + var(--wfz, 0px)); line-height: 1.35; color: var(--dim); }
 .wh-environment .ex-h {
-  margin: 0; padding: 4px 10px; border: none;
+  margin: 0; padding: 3px 12px;
+  border: 4px solid transparent; border-left-width: 12px; border-right-width: 12px;
+  border-image: var(--cs-sec-bar-url, url("../../assets/rogue-trader/sheet/cs-sec-bar.webp")) 15 62 15 62 fill / 4px 12px stretch;
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  background:
-    linear-gradient(90deg, color-mix(in srgb, var(--cs-bg-0, #090c11) 36%, transparent), color-mix(in srgb, var(--cs-bg-0, #090c11) 58%, transparent)),
-    var(--cs-sec-bar-url, url("../../assets/rogue-trader/sheet/cs-sec-bar.webp")) center / 100% 100% no-repeat;
+  background: transparent;
   filter: var(--cs-sec-flt, none);
   font: 700 calc(11.5px + var(--wfz, 0px)) var(--fe); font-variant: small-caps;
-  letter-spacing: .1em; color: var(--br-hi); text-shadow: 0 1px 2px #000;
+  letter-spacing: 0.06em; color: var(--br-hi); text-shadow: 0 1px 2px #000;
 }
 .wh-environment .ex-h small { font: 500 calc(10px + var(--wfz, 0px)) var(--fl); font-variant: normal; letter-spacing: .02em; color: var(--dim); }
 
@@ -204,7 +204,7 @@
   color: #fff; font: 600 calc(10px + var(--wfz, 0px))/1.25 var(--fl);
 }
 .wh-environment .ex-wx-active-chip i { color: var(--c); font-size: 10px; }
-.wh-environment .ex-wx-active-chip .ex-wx-rm { color: var(--dim); margin-left: 1px; font-size: 9px; }
+.wh-environment .ex-wx-active-chip .ex-wx-rm { color: var(--dim); margin-left: 1px; font-size: 10px; }
 .wh-environment .ex-wx-active-chip:hover:not([disabled]) { border-color: var(--c); filter: brightness(1.16); }
 .wh-environment .ex-wx-active-chip:hover:not([disabled]) .ex-wx-rm { color: #fff; }
 .wh-environment .ex-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
@@ -252,7 +252,7 @@
 .wh-environment .ex-custom-row { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px; }
 
 .wh-environment .ex-field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.wh-environment .ex-field small { font-size: calc(9.5px + var(--wfz, 0px)); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.wh-environment .ex-field small { font-size: calc(10px + var(--wfz, 0px)); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
 .wh-environment .ex :is(input[type=text], input[type=number], textarea) {
   background: color-mix(in srgb, var(--bg0) 94%, #000) !important;
   border: 1px solid color-mix(in srgb, var(--br) 45%, #000) !important;
@@ -313,7 +313,7 @@
   padding: 3px 8px; border-radius: 2px; cursor: pointer;
   border: 4px solid transparent;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
-  border-image-slice: 26 34 26 34 fill;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill;
   border-image-width: 4px 6px; border-image-repeat: stretch;
   background: transparent; color: var(--br-hi);
   font: 700 calc(10.5px + var(--wfz, 0px)) var(--fl); letter-spacing: .04em;
@@ -322,7 +322,7 @@
 .wh-environment .ex-mini-btn:hover:not([disabled]) { filter: brightness(1.18); color: #fff; }
 .wh-environment .ex-mini-btn.pri {
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
-  border-image-slice: 26 34 26 34 fill;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill;
   border-image-width: 4px 6px; border-image-repeat: stretch;
   background-color: color-mix(in srgb, var(--wh-ok, #5ee39a) 22%, transparent);
   box-shadow: inset 0 0 12px color-mix(in srgb, var(--wh-ok, #5ee39a) 38%, transparent), 0 0 6px color-mix(in srgb, var(--wh-ok, #5ee39a) 26%, transparent);

@@ -3,7 +3,7 @@
 import { WhActorSheetBase, claimDropEvent } from "./v2/legacy-sheet.mjs";
 import { closeContextMenu } from "./v2/dom-compat.mjs";
 import { ensureShipTemplates } from "../helpers/template-loader.mjs";
-import { ensureStyle } from "../helpers/lazy-css.mjs";
+import { ensureStyles } from "../helpers/lazy-css.mjs";
 
 const SHIP_NATIVE_TYPES = new Set(["component", "cargo", "torpedo", "smallCraft"]);
 
@@ -55,7 +55,7 @@ export class WarhammerShipSheet extends WhActorSheetBase {
   }
 
   async _prepareContext(options) {
-    await Promise.all([ensureStyle("ship"), ensureShipTemplates(), _ensureShipRuntime(WarhammerShipSheet)]);
+    await Promise.all([ensureStyles(["shx", "ship"]), ensureShipTemplates(), _ensureShipRuntime(WarhammerShipSheet)]);
     return super._prepareContext(options);
   }
 

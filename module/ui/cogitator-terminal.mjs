@@ -36,7 +36,7 @@ const MODE_BY_KEY = new Map(SCREEN_MODES.map(m => [m.key, m]));
 const VALID_MODES = new Set(MODE_BY_KEY.keys());
 
 /** Определяет, какая вкладка относится к варпу/психосилам/демонологии. */
-export const WARP_TABS = new Set(["psy", "possession", "warp", "powers", "daemon", "night"]);
+export const WARP_TABS = new Set(["psy", "possession", "warp", "powers", "daemon", "daemonlore", "apotheosis", "night"]);
 
 export { resolveHitScan } from "./hit-scan/index.mjs";
 
@@ -135,6 +135,8 @@ export function evaluateTerminalState(actor) {
   const rawId = String(actor.id || "000000").replace(/[^a-zA-Z0-9]/g, "").slice(0, 6).toUpperCase() || "000000";
   const prefix = actor.documentName === "Item" ? "ITEM"
     : actor.type === "character" ? "SUBJ"
+    : actor.type === "daemon" ? "DAEMON"
+    : actor.type === "demonPrince" ? "PRINCE"
     : actor.type === "ship" ? "VOID"
     : actor.type === "vehicle" ? "ARMOR"
     : actor.type === "horde" ? "HORDE"
@@ -186,7 +188,10 @@ export function evaluateTerminalState(actor) {
   else if (peak >= 15) { warpDrift = "low"; warpLabel = `TRACE ${peak}`; }
 
   // ── Опыт ──
-  const hasXp = actor.type === "character" && sys.experience != null;
+  const hasXp = (
+    actor.type === "character"
+    || ((actor.type === "daemon" || actor.type === "demonPrince") && Number(sys.experience?.total ?? 0) > 0)
+  ) && sys.experience != null;
   const xp = hasXp ? {
     current: Number(sys.experience.current ?? 0),
     spent: Number(sys.experience.spent ?? 0),

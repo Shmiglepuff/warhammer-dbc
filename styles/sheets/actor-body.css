@@ -97,7 +97,7 @@
 .warhammer-dbc .bc-ecg-hp b { font-size: 1.25em; color: var(--bc-teal); }
 .warhammer-dbc .bc-ecg-pct { color: var(--bc-teal-dim); }
 .warhammer-dbc .bc-ecg-crit { color: var(--bc-red); font-weight: bold; }
-.warhammer-dbc .bc-ecg-bpm { margin-left: auto; font-family: monospace; color: var(--bc-teal); }
+.warhammer-dbc .bc-ecg-bpm { margin-left: auto; font-family: var(--cs-f-num, "WH Jura", sans-serif); color: var(--bc-teal); }
 .warhammer-dbc .bc-ecg-bpm small { opacity: 0.6; }
 .warhammer-dbc .bc-ecg.ecg--critical .bc-ecg-bpm { color: var(--bc-red); }
 .warhammer-dbc .bc-ecg.ecg--wounded  .bc-ecg-bpm { color: var(--bc-amber); }

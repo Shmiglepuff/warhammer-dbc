@@ -242,7 +242,7 @@ html .application.wh-cog.wh-holo.character .rel-act-btn:hover {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font-size: 8.5px;
+  font-size: 10px;
   border: 1px solid rgba(0, 0, 0, 0.85);
 }
 .rel-av-party {
@@ -288,7 +288,7 @@ html .application.wh-cog.wh-holo.character .rel-act-btn:hover {
   gap: 4px;
   padding: 1px 6px;
   font-family: var(--cs-f-ui);
-  font-size: calc(9.5px + var(--wfz, 0px));
+  font-size: calc(10px + var(--wfz, 0px));
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -307,7 +307,7 @@ html .application.wh-cog.wh-holo.character .rel-act-btn:hover {
   gap: 3px;
   padding: 1px 5px;
   font-family: var(--cs-f-ui);
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
   color: var(--cs-rim-hi);
   border: 1px solid color-mix(in srgb, var(--cs-rim-hi) 45%, transparent);
@@ -569,7 +569,7 @@ html .application.wh-cog.wh-holo.character .rel-act-btn:hover {
 .reld-tmeta { display: inline-flex; align-items: center; gap: 4px; }
 .reld-tag {
   padding: 1px 5px;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -828,7 +828,6 @@ html .application.wh-cog.wh-holo.character .rel-act-btn:hover {
 /* Внешняя рамка, шапка с гербом и скрытие legacy-уголков .whc-bezel — в cog-apps-reliquary.css */
 html .application.wh-rel-graph > .window-content {
   padding: 0 !important;
-  background: transparent !important;
   overflow: hidden !important;
   display: flex;
   flex-direction: column;
@@ -850,8 +849,61 @@ html .application.wh-rel-graph > .window-content {
   flex-direction: column;
   gap: 6px;
   padding: 8px 12px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-1) 95%, var(--cs-rim) 5%), var(--cs-bg-0));
-  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 36%, transparent);
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--cs-bg-0) 48%, transparent), color-mix(in srgb, var(--cs-bg-0) 72%, transparent)),
+    var(--cs-header-url, url("../../assets/rogue-trader/sheet/cs-header-imperium.webp")) center / 100% 100% no-repeat;
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 48%, transparent);
+}
+/* Реликвийное оформление панелей, кнопок и пилюль Паутины Связей (включая .cg-raw) */
+.wh-rel-graph :is(.rg-insp, .rg-dock, .rg-drawer, .rg-side, .rg-empty-box) {
+  border: 8px solid transparent !important;
+  border-image: var(--cs-panel-url) 76 fill / 8px stretch !important;
+  background: color-mix(in srgb, var(--cs-bg-0) 90%, transparent) !important;
+}
+.wh-rel-graph :is(.rg-btn, .rg-ibtn, .rg-vis-btn, .rg-dbtn) {
+  border: 4px solid transparent !important;
+  border-left-width: 6px !important;
+  border-right-width: 6px !important;
+  border-radius: 0 !important;
+  border-image: var(--rt-chat-btn-url) var(--rt-chat-btn-slice, 30 44 30 44) fill / 4px 6px stretch !important;
+  background: transparent !important;
+  color: var(--cs-ink-hi) !important;
+  height: auto !important;
+  min-height: 26px !important;
+  padding: 2px 9px !important;
+  font-family: var(--cs-f-ui) !important;
+  font-weight: 700 !important;
+}
+.wh-rel-graph :is(.rg-btn, .rg-ibtn, .rg-vis-btn, .rg-dbtn):hover {
+  color: #ffffff !important;
+  filter: brightness(1.22) drop-shadow(0 0 6px var(--cs-glow));
+}
+.wh-rel-graph :is(.rg-pill, .rg-chip, .rg-leg-card, .rg-pair-node) {
+  border: 3px solid transparent !important;
+  border-left-width: 5px !important;
+  border-right-width: 5px !important;
+  border-image: var(--cs-mini-plate-url) var(--cs-mini-plate-slice, 38 46 38 46) fill / 3px 5px stretch !important;
+  background: transparent !important;
+  height: auto !important;
+  min-height: 24px !important;
+}
+.wh-rel-graph :is(.rg-zoom-hud button, .rg-ico-btn) {
+  width: 26px !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 0 !important;
+  border: none !important;
+  border-image: none !important;
+  background: var(--rt-rail-btn-url) center / 100% 100% no-repeat !important;
+  color: var(--cs-ink-hi) !important;
+  display: inline-grid !important;
+  place-items: center !important;
+}
+.reldos-rel,
+.wh-rel-dialog .reld-card {
+  border: 5px solid transparent !important;
+  border-image: var(--rt-chat-well-url) 40 50 40 50 fill / 5px 7px stretch !important;
+  background: transparent !important;
 }
 .rg-bar-top {
   display: flex;
@@ -1409,7 +1461,7 @@ html .application.wh-rel-graph > .window-content {
   align-items: center;
   gap: 4px;
   padding: 1px 6px;
-  font-size: calc(9.5px + var(--wfz, 0px));
+  font-size: calc(10px + var(--wfz, 0px));
   font-weight: 700;
   text-transform: uppercase;
   border: 1px solid color-mix(in srgb, var(--stc, var(--rk, var(--cs-rim))) 50%, transparent);
@@ -2258,7 +2310,7 @@ html body .application.wh-rel-dialog .window-content :is(input, textarea)::place
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.04);
   color: var(--cs-muted);
-  font-size: 9px;
+  font-size: 10px;
   cursor: pointer;
 }
 .rg-fac-ed:hover { color: #fff; border-color: var(--cs-rim-hi); }

@@ -236,6 +236,7 @@ export async function applyCreationGrants(sheet, ctx, { appliedPaths, nlx }) {
   const gearCtx = {
     race, past, sub, arch, archKey, subKey: subraceKey, align: ctx.alignment || "",
     isAstartes: raceKey === "astartes",
+    hasFaith: Boolean(faith?.key || tradition || Number(actor.system?.faithPoints?.max) > 0),
     raceKey, ynnariPast, harlequinPast,
     harlequinMasque: aeldariOrigin?.harlequinMasque || actor.system.harlequinMasque || "",
     aeldariOrigin,

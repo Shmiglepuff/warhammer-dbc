@@ -86,14 +86,21 @@
       {{!-- Слоты и магнитные замки --}}
       <div class="wr-slots {{#if rig.container}}wr-slots-under-bp{{/if}}">
         {{#each rig.slots as |sl|}}
-        <div class="wr-slot {{#if sl.isMag}}mag{{/if}} {{#if sl.item}}filled{{/if}}">
+        <div class="wr-slot {{#if sl.isMag}}mag{{/if}} {{#if sl.beltMountMode}}wr-mount-{{sl.beltMountMode}}{{/if}} {{#if sl.item}}filled{{/if}}">
           <div class="wr-slot-top">
-            <span class="wr-slot-size">{{sl.size}}</span>
+            <span class="wr-slot-size">{{sl.displaySize}}</span>
             <span class="wr-slot-tags">
               {{#if sl.slotComfortTag}}<span class="wr-slot-cmf">{{sl.slotComfortTag}}</span>{{/if}}
               {{#if sl.isMag}}<span class="wr-badge mag">МАГ</span>{{/if}}
             </span>
           </div>
+          {{#if sl.beltMount}}
+          <select class="wr-belt-mount" data-belt-rig="{{sl.beltMount.rigId}}" data-belt-mount="{{sl.beltMount.index}}" aria-label="Крепление на ремне" {{#unless @root.editable}}disabled{{/unless}}>
+            {{#each sl.beltMount.options as |mo|}}
+            <option value="{{mo.key}}" {{#if mo.selected}}selected{{/if}}>{{mo.label}}</option>
+            {{/each}}
+          </select>
+          {{/if}}
           {{#if sl.note}}<div class="wr-slot-note">{{sl.note}}</div>{{/if}}
           {{#if sl.item}}
           <div class="wr-slot-item"><span class="wr-it-name">{{sl.item.name}}</span>

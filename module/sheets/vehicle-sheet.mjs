@@ -3,7 +3,7 @@
 
 import { WhActorSheetBase, claimDropEvent } from "./v2/legacy-sheet.mjs";
 import { ensureVehicleTemplates } from "../helpers/template-loader.mjs";
-import { ensureStyle } from "../helpers/lazy-css.mjs";
+import { ensureStyles } from "../helpers/lazy-css.mjs";
 import { closeContextMenu } from "./v2/dom-compat.mjs";
 
 let _vehRt = null;
@@ -31,7 +31,7 @@ export class WarhammerVehicleSheet extends WhActorSheetBase {
   }
 
   async _prepareContext(options) {
-    await Promise.all([ensureStyle("vehicle"), ensureVehicleTemplates(), _ensureVehicleRuntime()]);
+    await Promise.all([ensureStyles(["shx", "vehicle"]), ensureVehicleTemplates(), _ensureVehicleRuntime()]);
     return super._prepareContext(options);
   }
 

@@ -1555,3 +1555,35 @@ test("System3D calm orbital pacing, precession-free axial spins, and physically 
   });
   assert.ok(stFly.flyU < 1 && stFly.arcPts?.length >= 10, "Reassigning ship body triggers smooth 3D Hermite transit arc");
 });
+
+test("sector map ships stay stationary at their system berth and only move during warp jumps", async () => {
+  const { computeShipWorldPose } = await import("../module/apps/sector/sector-ships-gl.mjs");
+  const A = { width: 2000, height: 1400, routes: [{ id: "r1", a: "s1", b: "s2" }] };
+  const nodes = {
+    s1: { id: "s1", pos: [800, 600], z: 0 },
+    s2: { id: "s2", pos: [1400, 820], z: 0 }
+  };
+  const ship = { id: "flagship", name: "Первый Полумрак", sys: "s1", rel: "player" };
+
+  const p0 = computeShipWorldPose(ship, 0, nodes.s1, A, nodes, null, 0, null);
+  const p1 = computeShipWorldPose(ship, 0, nodes.s1, A, nodes, null, 17.4, null);
+  const p2 = computeShipWorldPose(ship, 0, nodes.s1, A, nodes, null, 128.9, null);
+
+  assert.equal(p0.isJumping, false);
+  assert.equal(p0.orbRate, 0, "Stationed sector ship must have orbRate === 0");
+  assert.equal(p0.bank, 0, "Stationed sector ship must sit level without orbital bank");
+  assert.deepEqual(p1.pos, p0.pos, "Stationed sector ship position must remain constant over time");
+  assert.deepEqual(p2.pos, p0.pos, "Stationed sector ship position must not drift or bob");
+  assert.equal(p1.yaw, p0.yaw, "Stationed sector ship heading must not rotate back and forth");
+  assert.equal(p2.yaw, p0.yaw, "Stationed sector ship heading must remain locked");
+
+  // During an active warp jump the ship still moves smoothly along the jump arc
+  const jA = computeShipWorldPose(ship, 0, nodes.s1, A, nodes, [nodes.s1.pos, nodes.s2.pos], 5, {
+    ship: "flagship", jPts: [nodes.s1.pos, nodes.s2.pos], jPathIds: ["s1", "s2"], jumpU: 0.25
+  });
+  const jB = computeShipWorldPose(ship, 0, nodes.s1, A, nodes, [nodes.s1.pos, nodes.s2.pos], 6, {
+    ship: "flagship", jPts: [nodes.s1.pos, nodes.s2.pos], jPathIds: ["s1", "s2"], jumpU: 0.75
+  });
+  assert.equal(jA.isJumping, true);
+  assert.ok(Math.hypot(jB.pos[0] - jA.pos[0], jB.pos[2] - jA.pos[2]) > 50, "Jumping ship must advance along warp route");
+});

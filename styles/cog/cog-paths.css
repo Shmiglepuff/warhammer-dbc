@@ -50,7 +50,7 @@
   width: 100%; font-weight: 700; font-size: 1.02em; letter-spacing: .03em; color: var(--pa-txt);
   background: rgba(0, 0, 0, 0.35); border: 1px solid var(--pa-dim); border-radius: 3px; padding: 2px 6px; height: auto;
 }
-.warhammer-dbc .apx .apx-title small { font-size: .74em; letter-spacing: .14em; text-transform: uppercase; color: color-mix(in srgb, var(--pa) 55%, var(--c-888888)); padding-left: 2px; }
+.warhammer-dbc .apx .apx-title small { font-size: .74em; letter-spacing: 0.06em; text-transform: uppercase; color: color-mix(in srgb, var(--pa) 55%, var(--c-888888)); padding-left: 2px; }
 
 .warhammer-dbc .apx button.cg-raw {
   font-family: inherit; cursor: pointer; line-height: 1.2; height: auto; margin: 0;
@@ -240,7 +240,7 @@
 /* Метки Путей в таблице навыков (вкладка «Развитие») */
 .warhammer-dbc .path-mark {
   display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 6px; vertical-align: middle;
-  border-radius: 50%; font-size: calc(9px + var(--wfz, 0px)); cursor: help;
+  border-radius: 50%; font-size: calc(10px + var(--wfz, 0px)); cursor: help;
 }
 .warhammer-dbc .path-mark.pm-f  { background: color-mix(in srgb, var(--cs-acc, #5bf0a8) 20%, transparent); color: var(--cs-acc-hi, #b8ffdc); border: 1px solid color-mix(in srgb, var(--cs-acc, #5bf0a8) 55%, transparent); }
 .warhammer-dbc .path-mark.pm-x  { background: rgba(255, 90, 90, 0.16); color: #ff7a7a; border: 1px solid rgba(255, 90, 90, 0.55); }

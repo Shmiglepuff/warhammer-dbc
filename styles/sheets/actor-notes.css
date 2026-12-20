@@ -150,7 +150,7 @@
 
 /* ── Книга Трона, гл. VII: Знаки Скверны, Падение / Искупление (7-темный Реликварий) ── */
 .loy-signs { margin-top: 10px; display: flex; flex-direction: column; gap: 4px; }
-.loy-signs-title { font-family: var(--cs-f-title, inherit); font-size: calc(11px + var(--wfz, 0px)); font-weight: 700; letter-spacing: .14em; color: var(--cs-rim-hi, #f0d48a); display: flex; justify-content: space-between; }
+.loy-signs-title { font-family: var(--cs-f-title, inherit); font-size: calc(11px + var(--wfz, 0px)); font-weight: 700; letter-spacing: 0.06em; color: var(--cs-rim-hi, #f0d48a); display: flex; justify-content: space-between; }
 .loy-signs-title small { font-family: var(--cs-f-num, inherit); letter-spacing: 0; color: var(--cs-muted, #92a99c); }
 .loy-sign { display: grid; grid-template-columns: 40px 1fr; gap: 6px; padding: 4px 7px; font-family: var(--cs-f-ui, inherit); font-size: calc(11.5px + var(--wfz, 0px)); line-height: 1.35; opacity: .52; border-left: 2px solid transparent; color: var(--cs-ink, #e2d7be); }
 .loy-sign b { font-family: var(--cs-f-num, monospace); color: var(--cs-muted, #92a99c); }

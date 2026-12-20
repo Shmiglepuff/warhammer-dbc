@@ -63,6 +63,7 @@ export class CharGenGearDossierMixin {
         harlequinMasque: S.harlequinMasque || ""
       },
       isAstartes: S.raceKey === "astartes",
+      hasFaith: Boolean(S.faith && this._faithEligible?.()),
       talents: this._gearTalentNames()
     };
   }
@@ -70,7 +71,7 @@ export class CharGenGearDossierMixin {
     const S = this.S;
     const hasAW = this._gearTalentNames().some(t => /ancient\s+warrior|древний\s+воин/i.test(String(t)));
     const pathsKey = (S.paths || []).map(p => p?.key).filter(Boolean).join(",");
-    return JSON.stringify([S.raceKey, S.subKey, S.align, S.ynnariPast, S.harlequinPast, S.harlequinMasque, S.aelWorld, S.aelBand, S.drukhariDistrict, S.drukhariFaction, S.archKey, pathsKey, hasAW]);
+    return JSON.stringify([S.raceKey, S.subKey, S.align, S.faith, S.ynnariPast, S.harlequinPast, S.harlequinMasque, S.aelWorld, S.aelBand, S.drukhariDistrict, S.drukhariFaction, S.archKey, pathsKey, hasAW]);
   }
   _invalidateGear() {
     this._preserveGearOnFirstPrepare = false;
@@ -203,6 +204,7 @@ export class CharGenGearDossierMixin {
   async _queryPackOptions(kind, { maxRarity = 4, reqExtras = {} } = {}, ctx = this._creationGearCtx()) {
     const reqKind = kind === "implants" ? "implant"
       : kind === "armor" ? "armor"
+      : kind === "shields" ? "forcefield"
       : kind === "weapon-mods" ? "weaponMod"
       : (kind === "armor-mods" || kind === "armour-systems") ? "armorMod"
       : "gear";
@@ -520,7 +522,7 @@ export class CharGenGearDossierMixin {
   _gearStep() {
     const S = this.S, plan = this._gearPlan;
     if (!plan?.resolved.length && !plan?.requests.length) return `<div class="cg-col cg-gear-only-gp"><div class="cg-gear-intro"><i class="fa-solid fa-box-open"></i><div><b>Отдельной выдачи нет</b><p>Эта раса и архетип не задают стартовый комплект — но Очки Снаряжения есть у всех.</p></div></div>${this._gpSection()}</div>`;
-    const kindLabel = { implant: "Импланты", chemistry: "Химия", ammo: "Боеприпасы", weaponMod: "Модификации оружия", armorMod: "Модификации брони", system: "Системы брони", melee: "Рукопашное оружие", ranged: "Стрелковое оружие", armor: "Броня", gear: "Снаряжение" };
+    const kindLabel = { implant: "Импланты", chemistry: "Химия", ammo: "Боеприпасы", weaponMod: "Модификации оружия", armorMod: "Модификации брони", system: "Системы брони", melee: "Рукопашное оружие", ranged: "Стрелковое оружие", armor: "Броня", forcefield: "Силовые щиты", gear: "Снаряжение" };
     const qualityLabel = { poor: "Плохое качество", common: "Обычное качество", good: "Хорошее качество", best: "Лучшее качество" };
     let detailOption = this._gearDetailOption();
     if (!detailOption) {

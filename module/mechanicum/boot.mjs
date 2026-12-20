@@ -519,13 +519,13 @@ export async function openServitorReflash(actor) {
   }).join("");
 
   const first = SERVITOR_REFLASH_CATALOG[0];
-  const content = `<div class="wh-reflash-dlg" style="display:flex;flex-direction:column;gap:8px;padding:4px 2px">
-    <p style="margin:0;font-size:12px;opacity:.85">Актёр: <b>${esc(actor.name)}</b>. Перепрошивка применяет характеристики, раны, навыки, черты и заметки выбранного канонического класса.</p>
-    <label style="display:flex;flex-direction:column;gap:4px;font-size:12px">
+  const content = `<div class="wh-reflash-dlg">
+    <p class="wh-reflash-lead">Актёр: <b>${esc(actor.name)}</b>. Перепрошивка применяет характеристики, раны, навыки, черты и заметки выбранного канонического класса.</p>
+    <label class="wh-reflash-field">
       <span>Класс / паттерн механизма:</span>
       <select name="variantId" class="wh-reflash-sel">${optsHtml}</select>
     </label>
-    <div class="wh-reflash-preview" style="font-size:12px;line-height:1.45;padding:8px;border:1px solid rgba(255,255,255,.15);border-radius:4px;background:rgba(0,0,0,.25)">${esc(first?.notes || "")}</div>
+    <div class="wh-reflash-preview">${esc(first?.notes || "")}</div>
   </div>`;
 
   const DialogV2 = globalThis.foundry?.applications?.api?.DialogV2;
@@ -540,7 +540,7 @@ export async function openServitorReflash(actor) {
       }
     };
     const dlg = new DialogV2({
-      classes: ["warhammer-dbc", "wh-cog"],
+      classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-reflash-dlg-win"],
       window: { title: "Перепрошивка Сервитора / Шаблон Механизма", icon: "fa-solid fa-microchip" },
       content,
       buttons: [

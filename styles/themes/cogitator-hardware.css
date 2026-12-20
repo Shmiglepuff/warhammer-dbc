@@ -498,7 +498,7 @@ html.wh-theme-night .application.wh-cog.wh-cog .whc-gland {
   background:
     linear-gradient(90deg, color-mix(in srgb, var(--hw-crt) 8%, transparent), transparent 40%, color-mix(in srgb, var(--rt-rim) 8%, transparent)),
     linear-gradient(180deg, #111613, #070a08);
-  font-family: var(--wf-data, Consolas, monospace);
+  font-family: var(--wf-data, "WH Jura", sans-serif);
   font-size: 10.5px;
   letter-spacing: 0.08em;
   color: var(--rt-bone);
@@ -598,7 +598,7 @@ html:is(.wh-theme-aeldari, .wh-theme-drukhari, .wh-theme-haemonculi, .wh-theme-h
   border: 1px solid var(--rt-rim);
   background: linear-gradient(180deg, rgba(232, 202, 130, 0.18), rgba(16, 12, 6, 0.85));
   color: var(--rt-title);
-  font-family: var(--wf-data, Consolas, monospace);
+  font-family: var(--wf-data, "WH Jura", sans-serif);
   font-size: 10.5px;
   line-height: 1;
   cursor: pointer;
@@ -717,7 +717,7 @@ html:not(.wh-theme-imperium) .whc-mode-switch {
 .wh-cog.wh-cog.wh-holo .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item::before {
   content: counter(tabch, decimal-leading-zero) " //";
   flex: 0 0 auto;
-  font-family: var(--wf-data, Consolas, monospace);
+  font-family: var(--wf-data, "WH Jura", sans-serif);
   font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -1035,7 +1035,7 @@ html:not(.wh-theme-imperium) .whc-mode-switch {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.wh-cog .cbx-def-stance i { font-size: 9px; color: var(--rt-muted); }
+.wh-cog .cbx-def-stance i { font-size: 10px; color: var(--rt-muted); }
 .wh-cog .cbx-def-flag {
   display: flex;
   align-items: center;
@@ -1312,7 +1312,7 @@ html:not(.wh-theme-imperium) .whc-mode-switch {
   display: block;
   font: 700 8.5px/1 var(--wf-data, monospace);
   font-style: normal;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.06em;
   color: var(--rt-muted);
   margin-bottom: 1px;
 }
@@ -1399,7 +1399,7 @@ html:not(.wh-theme-imperium) .whc-mode-switch {
   padding-bottom: 6px;
   border-bottom: 1px solid var(--rt-line);
   font: 700 10px/1 var(--wf-data, monospace);
-  letter-spacing: 0.14em;
+  letter-spacing: 0.06em;
   color: var(--rt-rim-hi);
 }
 .wh-cgn .cgt-dot {
@@ -1471,9 +1471,9 @@ html:not(.wh-theme-imperium) .whc-mode-switch {
   border-color: var(--hw-crt);
   box-shadow: inset 0 0 8px var(--hw-crt-glow);
 }
-.wh-cgn .cgt-st span { font-size: 9px; color: var(--rt-rim-hi); font-weight: 700; }
+.wh-cgn .cgt-st span { font-size: 10px; color: var(--rt-rim-hi); font-weight: 700; }
 .wh-cgn .cgt-st b { font-size: 15px; line-height: 1.1; color: var(--hw-crt-hi); }
-.wh-cgn .cgt-st em { font-style: normal; font-size: 8.5px; color: var(--rt-muted); }
+.wh-cgn .cgt-st em { font-style: normal; font-size: 10px; color: var(--rt-muted); }
 
 .wh-cgn .cgt-metrics {
   display: grid;
@@ -1544,7 +1544,7 @@ html:not(.wh-theme-imperium) .whc-mode-switch {
   background: rgba(8, 10, 9, 0.88);
   color: var(--rt-title);
   font: 700 10px/1 var(--wf-data, monospace);
-  letter-spacing: 0.14em;
+  letter-spacing: 0.06em;
 }
 .wh-cgn .cgt-tarot-front {
   transform: rotateY(180deg);
@@ -1579,7 +1579,7 @@ html:not(.wh-theme-imperium) .whc-mode-switch {
   border: 1px solid var(--rt-rim);
   font: 700 13px/1 var(--wf-engrave, serif);
   color: var(--rt-rim-hi);
-  letter-spacing: 0.14em;
+  letter-spacing: 0.06em;
 }
 .wh-cgn .cgt-tarot-front b {
   font: 700 14.5px/1.15 var(--wf-engrave, serif);
@@ -2117,7 +2117,7 @@ html:not(.wh-theme-imperium) .whc-mode-switch {
   place-items: center;
   width: 14px;
   height: 14px;
-  font-size: 9px;
+  font-size: 10px;
 }
 
 /* Уважение режима экономии анимаций и prefers-reduced-motion */

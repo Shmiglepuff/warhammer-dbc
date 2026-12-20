@@ -15,7 +15,8 @@
   flex-direction: column !important;
   background:
     radial-gradient(ellipse at 18% 0%, color-mix(in srgb, var(--cs-acc) 9%, transparent), transparent 52%),
-    linear-gradient(180deg, var(--cs-bg-1), var(--cs-bg-0)) !important;
+    linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-1) 66%, transparent), color-mix(in srgb, var(--cs-bg-0) 84%, transparent)),
+    var(--cs-canvas-url, url("../../assets/rogue-trader/sheet/cs-canvas-bg-imperium.webp")) center / cover no-repeat !important;
 }
 .application.wh-item-picker-dialog .dialog-form,
 .application.wh-library-browser-dialog .dialog-form {
@@ -136,11 +137,14 @@ html body .application:is(.wh-arsenal-dialog, .wh-library-browser-dialog) :is(fo
   flex: none;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
   padding: 7px 9px !important;
   border: none !important;
-  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 38%, transparent) !important;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-1) 92%, var(--cs-bg-0)), var(--cs-bg-0)) !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 44%, transparent) !important;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--cs-bg-0) 46%, transparent), color-mix(in srgb, var(--cs-bg-0) 70%, transparent)),
+    var(--cs-header-url, url("../../assets/rogue-trader/sheet/cs-header-imperium.webp")) center / 100% 100% no-repeat !important;
 }
 .lb-shell .lb-search-wrap {
   position: relative;
@@ -193,40 +197,81 @@ html body .application.wh-library-browser-dialog .lb-shell .lb-search {
   line-height: 1.2 !important;
 }
 html body .application:is(.wh-item-picker-dialog, .wh-library-browser-dialog) :is(.pick-top, .lb-toolbar) select {
-  flex: 0 0 156px !important;
-  width: 156px !important;
-  height: 30px !important;
+  flex: 0 1 184px !important;
+  width: auto !important;
+  min-width: 132px !important;
+  max-width: 215px !important;
+  height: auto !important;
   min-height: 30px !important;
-  padding: 2px 24px 2px 8px !important;
-  border: 1px solid color-mix(in srgb, var(--cs-rim) 52%, transparent) !important;
-  border-image: none !important;
-  border-radius: 2px !important;
+  padding: 3px 26px 3px 9px !important;
+  border: 1px solid transparent !important;
+  border-image: var(--cs-well-slot-url, url("../../assets/rogue-trader/sheet/cs-well-slot.webp")) 26 32 26 32 / 4px 6px stretch !important;
+  border-radius: 0 !important;
   background-color: var(--cs-well, var(--cs-bg-0)) !important;
+  background-image: var(--cs-chevron-url) !important;
+  background-repeat: no-repeat !important;
+  background-position: right 8px center !important;
+  background-size: 9px 6px !important;
+  -webkit-appearance: none !important;
+          appearance: none !important;
   color: var(--cs-ink-hi) !important;
-  font-family: var(--cs-f-ui, "WH Cuprum", sans-serif) !important;
-  font-weight: 600 !important;
+  font-family: var(--cs-f-ui, "WH PT Sans Narrow", sans-serif) !important;
+  font-weight: 700 !important;
   font-size: calc(12px + var(--wfz, 0px)) !important;
-  line-height: 1.2 !important;
+  line-height: 1.25 !important;
 }
 .lb-shell .lb-tbtn,
 .wh-item-picker-dialog .wh-item-picker .pick-custom {
   flex: none;
-  height: 29px;
+  height: auto;
+  min-height: 29px;
   min-width: 29px;
-  padding: 0 9px;
+  padding: 3px 10px;
   border: 4px solid transparent !important;
-  border-image: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) 26 34 26 34 fill / 4px 6px stretch !important;
+  border-left-width: 6px !important;
+  border-right-width: 6px !important;
+  border-image: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) var(--rt-chat-btn-slice, 30 44 30 44) fill / 4px 6px stretch !important;
   background: transparent !important;
   color: var(--cs-rim-hi) !important;
-  font-family: var(--cs-f-title, "WH Spectral SC", Georgia, serif) !important;
+  font-family: var(--cs-f-ui, "WH PT Sans Narrow", sans-serif) !important;
   font-weight: 700 !important;
-  font-size: calc(11px + var(--wfz, 0px)) !important;
-  line-height: 1 !important;
+  font-size: calc(11.5px + var(--wfz, 0px)) !important;
+  line-height: 1.2 !important;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
+}
+.lb-shell .lb-add,
+.wh-item-picker-dialog .pick-add {
+  width: 26px !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 0 !important;
+  border: none !important;
+  border-image: none !important;
+  background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat !important;
+  color: var(--cs-ink-hi) !important;
+  display: inline-grid !important;
+  place-items: center !important;
+}
+.lb-shell .lb-dos {
+  border: 9px solid transparent !important;
+  border-image: var(--cs-panel-url) 76 fill / 9px stretch !important;
+  background: color-mix(in srgb, var(--cs-bg-0) 90%, transparent) !important;
+}
+.lb-shell .lb-dos-ico {
+  border: none !important;
+  background: var(--rt-chat-ico-url) center / 100% 100% no-repeat !important;
+  padding: 4px !important;
+}
+.lb-shell .lb-dos-stats > div {
+  border: 3px solid transparent !important;
+  border-left-width: 5px !important;
+  border-right-width: 5px !important;
+  border-image: var(--cs-mini-plate-url) var(--cs-mini-plate-slice, 38 46 38 46) fill / 3px 5px stretch !important;
+  background: transparent !important;
 }
 .lb-shell .lb-tbtn:hover,
 .wh-item-picker-dialog .wh-item-picker .pick-custom:hover { filter: brightness(1.22); color: #ffffff !important; }
@@ -540,7 +585,7 @@ html body .application:is(.wh-item-picker-dialog, .wh-library-browser-dialog) :i
   flex-direction: column;
   gap: 1px;
 }
-.lb-dos-stats span { font-size: calc(9.5px + var(--wfz, 0px)); text-transform: uppercase; letter-spacing: 0.06em; color: var(--cs-muted); }
+.lb-dos-stats span { font-size: calc(10px + var(--wfz, 0px)); text-transform: uppercase; letter-spacing: 0.06em; color: var(--cs-muted); }
 .lb-dos-stats b { font-family: var(--cs-f-num, "WH Jura", sans-serif); font-weight: 700; font-size: calc(12px + var(--wfz, 0px)); line-height: 1.15; color: var(--cs-ink-hi); font-variant-numeric: tabular-nums; }
 
 .lb-dos-props { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -628,7 +673,7 @@ html body .application:is(.wh-item-picker-dialog, .wh-library-browser-dialog) .l
   min-height: 32px;
   padding: 5px 10px;
   border: 4px solid transparent;
-  border-image: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) 26 34 26 34 fill / 4px 6px stretch;
+  border-image: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) var(--rt-chat-btn-slice, 30 44 30 44) fill / 4px 6px stretch;
   background: transparent;
   color: var(--cs-ink-hi);
   font-family: var(--cs-f-title, "WH Spectral SC", Georgia, serif);
@@ -698,7 +743,7 @@ html body .application:is(.wh-item-picker-dialog, .wh-library-browser-dialog) .l
   height: 32px;
   padding: 0 14px;
   border: 4px solid transparent !important;
-  border-image: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) 26 34 26 34 fill / 4px 6px stretch !important;
+  border-image: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) var(--rt-chat-btn-slice, 30 44 30 44) fill / 4px 6px stretch !important;
   background: transparent !important;
   color: var(--cs-ink-hi) !important;
   font-family: var(--cs-f-title, "WH Spectral SC", Georgia, serif) !important;

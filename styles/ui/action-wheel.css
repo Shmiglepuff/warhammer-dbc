@@ -144,7 +144,7 @@
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
 }
 .wh-aw .aw-hubin small {
-  font-size: calc(9.5px + var(--wfz, 0px)); color: var(--aw-text);
+  font-size: calc(10px + var(--wfz, 0px)); color: var(--aw-text);
   font-family: var(--wf-data, "WH Tektur", sans-serif); line-height: 1.05;
 }
 .wh-aw .aw-hub-ap {
@@ -266,14 +266,17 @@
 }
 .wh-aw .aw-grp { display: flex; flex-direction: column; gap: 4px; }
 .wh-aw .aw-grp-h {
-  font-size: 9.5px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase;
+  font-size: 10px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
   color: color-mix(in srgb, var(--aw-accent, var(--cs-rim-hi, #f0d48a)) 78%, transparent); padding: 0 2px;
 }
 .wh-aw .aw-panel-grid {
-  display: grid; grid-template-columns: repeat(var(--cols, 2), 196px); gap: 6px;
+  display: grid; grid-template-columns: repeat(var(--cols, 2), 204px); gap: 6px;
 }
 .wh-aw .aw-panel-grid[style*="--cols:3"] {
-  grid-template-columns: repeat(3, 146px);
+  grid-template-columns: repeat(3, 162px);
+}
+.wh-aw .aw-seg-in {
+  width: 100px; max-width: 104px; overflow: hidden; text-overflow: ellipsis;
 }
 .wh-aw .aw-panel-grid.mini3 {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -334,7 +337,7 @@
   display: flex; align-items: center; gap: 4px; min-width: 0; flex-wrap: nowrap;
 }
 .wh-aw .aw-sub .aw-meta em {
-  font-style: normal; font-size: calc(9.5px + var(--wfz, 0px)); line-height: 1.1;
+  font-style: normal; font-size: calc(10px + var(--wfz, 0px)); line-height: 1.1;
   color: var(--aw-meta); font-family: var(--wf-data, "WH Tektur", sans-serif);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
@@ -342,8 +345,8 @@
 /* Горячая клавиша аккуратно в левом верхнем углу иконки — не крадёт ширину текста */
 .wh-aw .aw-key {
   position: absolute; top: 2px; left: 2px; z-index: 2;
-  font-size: 9.5px; font-weight: 800; line-height: 1; padding: 1px 3px;
-  border-radius: 3px; font-family: var(--wf-data, "WH Tektur", sans-serif);
+  font-size: 10px; font-weight: 800; line-height: 1; padding: 1px 3px;
+  border-radius: 3px; font-family: var(--cs-f-num, var(--wf-data, "WH Jura", sans-serif));
   color: var(--aw-accent);
   background: rgba(0, 0, 0, 0.78);
   border: 1px solid color-mix(in srgb, var(--aw-accent, var(--cs-rim-hi, #f0d48a)) 38%, transparent);

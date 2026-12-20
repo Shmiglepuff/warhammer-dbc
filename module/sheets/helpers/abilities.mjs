@@ -280,8 +280,9 @@ export function applyFaithContext(context, actor, system, allItems, needFaith) {
 
 /** Заполнить стремления и флаг Предсказания (вкладка «Записи»). Кустодии не выбирают Стремлений (гл. II, стр. 17); у Аэльдари пустой блок скрывается. */
 export function applyAspirationsContext(context, system) {
-  context.showDivination = isDivinationsEnabled() || Boolean(String(system.bio?.divination || "").trim());
-  context.showHomeworld = isHomeworldsEnabled() || Boolean(String(system.bio?.homeworld || system.bio?.homeworldId || "").trim());
+  const isDaemon = context.actor?.type === "daemon";
+  context.showDivination = !isDaemon && (isDivinationsEnabled() || Boolean(String(system.bio?.divination || "").trim()));
+  context.showHomeworld = !isDaemon && (isHomeworldsEnabled() || Boolean(String(system.bio?.homeworld || system.bio?.homeworldId || "").trim()));
   context.homeworldOptions = HOMEWORLDS.map(h => ({
     key: h.key,
     name: h.name,
@@ -300,7 +301,7 @@ export function applyAspirationsContext(context, system) {
   context.homeworldPsyniscienceLock = Boolean(system.bio?.homeworldPsyniscienceLock);
   const isAel = isAeldariBranch(system.race);
   const rawAspirations = Array.isArray(system.aspirations) ? system.aspirations.filter(Boolean) : [];
-  context.hideAspirations = system.race === "custodes" || (isAel && rawAspirations.length === 0);
+  context.hideAspirations = isDaemon || system.race === "custodes" || (isAel && rawAspirations.length === 0);
   // Аэльдари не относятся к Империуму (даже при alignment === "loyalist") — никогда не показываем «Мотивация Империума».
   const aspAlign = isAel ? "neutral" : system.alignment;
   context.aspirationsHeaderHint = aspAlign === "loyalist"

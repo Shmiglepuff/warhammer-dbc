@@ -8,7 +8,7 @@
 .wt-title b { font-size: calc(15px + var(--wfz2, 0px)); color: var(--c-f6ead0); line-height: 1.2; }
 .wt-title small { font-size: calc(11px + var(--wfz, 0px)); letter-spacing: .06em; text-transform: uppercase; color: var(--c-a89a80); }
 .wt-dial { min-width: 78px; padding: 4px 10px; display: flex; flex-direction: column; align-items: center; border: 1.5px solid var(--c-ffbf52); border-radius: 8px; background: rgba(0, 0, 0, 0.45); box-shadow: 0 0 12px rgba(var(--cr-ffbf52), 0.25) inset; }
-.wt-dial small { font-size: calc(10px + var(--wfz, 0px)); letter-spacing: .14em; color: var(--c-ffbf52); }
+.wt-dial small { font-size: calc(10px + var(--wfz, 0px)); letter-spacing: 0.06em; color: var(--c-ffbf52); }
 .wt-dial b { font: 700 30px/1 var(--wf-data, "WH Tektur", sans-serif); color: var(--c-ffe0a8); text-shadow: 0 0 10px rgba(var(--cr-ffbf52), 0.6); }
 .wt-dial.low { border-color: #ff5a4d; }
 .wt-dial.low b { color: #ff8a7a; }
@@ -28,7 +28,7 @@
 .wt-diffs { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
 .wt-diff { position: relative; display: flex; flex-direction: column; align-items: center; padding: 3px 1px; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(0, 0, 0, 0.3); min-width: 0; }
 .wt-diff b { font: 700 calc(12.5px + var(--wfz, 0px))/1.1 var(--wf-data, "WH Tektur", sans-serif); }
-.wt-diff small { font-size: calc(9px + var(--wfz, 0px)); color: var(--c-a89a80); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wt-diff small { font-size: calc(10px + var(--wfz, 0px)); color: var(--c-a89a80); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wt-diff.easy b { color: var(--c-9dffc9); } .wt-diff.hard b { color: #ffb0a0; } .wt-diff.zero b { color: var(--c-ffe0a8); }
 .wt-diff:hover { background: rgba(var(--cr-ffbf52), 0.08); }
 .wt-diff.on { border-color: var(--c-ffbf52); background: rgba(var(--cr-ffbf52), 0.18); box-shadow: 0 0 8px rgba(var(--cr-ffbf52), 0.35); }

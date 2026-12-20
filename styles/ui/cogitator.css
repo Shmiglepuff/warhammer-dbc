@@ -64,7 +64,7 @@
 .cog-cmdline {
   flex: 0 0 auto; position: relative; margin-top: 8px; padding-top: 8px;
   border-top: 1px dashed var(--cog-fg); display: flex; align-items: baseline; flex-wrap: wrap;
-  font-family: inherit; color: var(--cog-fg); text-shadow: 0 0 4px currentColor; cursor: text; white-space: pre-wrap; word-break: break-all;
+  font-family: inherit; color: var(--cog-fg); text-shadow: 0 0 4px currentColor; cursor: text; white-space: pre-wrap; overflow-wrap: anywhere;
 }
 .cog-prompt { color: var(--cog-fg); font-weight: bold; }
 .cog-echo { color: var(--cog-fg); }
@@ -75,11 +75,11 @@
 
 /* Техножрец-текст / двоичный код */
 .cog-tp { }
-.cog-binary { color: color-mix(in srgb, var(--cog-fg) 55%, #000000); opacity: 0.9; font-style: italic; word-break: break-all; }
+.cog-binary { color: color-mix(in srgb, var(--cog-fg) 55%, #000000); opacity: 0.9; font-style: italic; overflow-wrap: anywhere; }
 
 /* Скрапкод — красная еретическая мешанина, мерцает */
 .cog-scrapcode {
-  color: #ff2b2b; font-weight: bold; word-break: break-all; letter-spacing: 0.4px;
+  color: #ff2b2b; font-weight: bold; overflow-wrap: anywhere; letter-spacing: 0.4px;
   text-shadow: 0 0 6px #ff0000, 0 0 12px #990000; animation: cog-scrap-flicker 0.3s steps(2) infinite;
 }
 .cog-scrap-real { animation: none; opacity: 0.9; text-shadow: 0 0 5px #ff0000; }

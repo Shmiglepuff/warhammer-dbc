@@ -28,10 +28,13 @@ export function buildHeroBand({ iconSrc, isToken = false, title, subtitleHtml = 
         <span class="wh-vx-dial-cog" aria-hidden="true"></span>
       </div>`
     : rightHtml;
+  const clean = cleanTitle(title);
+  const maxWordLen = clean.split(/[\s/\-·()]+/).reduce((m, w) => Math.max(m, w.length), 0);
+  const titleSizeCls = maxWordLen >= 14 ? " is-word-xl" : (maxWordLen >= 11 ? " is-word-lg" : "");
   hero.innerHTML = `
     <span class="wh-vx-ico-box${isToken ? " is-token" : ""}"><img src="${esc(iconSrc)}" alt="" decoding="async"/></span>
     <div class="wh-vx-hero-tx">
-      <div class="wh-vx-hero-t">${esc(cleanTitle(title))}</div>
+      <div class="wh-vx-hero-t${titleSizeCls}" lang="ru">${esc(clean)}</div>
       ${subtitleHtml ? `<div class="wh-vx-hero-sub">${subtitleHtml}</div>` : ""}
     </div>
     ${dialHtml}

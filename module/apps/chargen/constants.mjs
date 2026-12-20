@@ -159,9 +159,10 @@ export const HALF_ELDAR_UNNATURAL_META = {
 
 // ── Очки Снаряжения (корбук, стр. 23): бюджет = Inf.b, цены по Редкости ──
 export const GP_KINDS = [
-  ["weapons", "Оружие", "fa-gun"], ["armor", "Броня", "fa-shield-halved"], ["implants", "Импланты", "fa-microchip"],
-  ["gear", "Снаряжение", "fa-toolbox"], ["tools", "Инструменты", "fa-screwdriver-wrench"],
-  ["ammunition", "Боеприпасы", "fa-box"], ["weapon-mods", "Мод. оружия", "fa-crosshairs"], ["armor-mods", "Мод. брони", "fa-shield"]
+  ["weapons", "Оружие", "fa-gun"], ["armor", "Броня", "fa-shield-halved"], ["shields", "Силовые щиты", "fa-atom"],
+  ["implants", "Импланты", "fa-microchip"], ["gear", "Снаряжение", "fa-toolbox"],
+  ["tools", "Инструменты", "fa-screwdriver-wrench"], ["ammunition", "Боеприпасы", "fa-box"],
+  ["weapon-mods", "Мод. оружия", "fa-crosshairs"], ["armor-mods", "Мод. брони", "fa-shield"]
 ];
 
 export const GP_QUALITY = { common: "Обычное", good: "Хорошее", best: "Лучшее" };

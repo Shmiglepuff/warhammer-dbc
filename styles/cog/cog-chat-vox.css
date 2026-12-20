@@ -134,7 +134,7 @@ html.wh-theme-chaos .chat-message.wh-vx-msg {
   --vx-warn: #d9944c;
   --vx-fail: #d95244;
   --vx-fumble: #eb3c2e;
-  --vx-f-title: "WH Cormorant SC", "Palatino Linotype", Georgia, serif;
+  --vx-f-title: "WH Cormorant SC", "WH Cormorant SC", Georgia, serif;
   --vx-f-ui: "WH Oswald", "WH PT Sans Narrow", sans-serif;
   --vx-f-body: "WH Cormorant Garamond", "WH PT Serif", Georgia, serif;
 }
@@ -669,24 +669,24 @@ html :is(.chat-popout, #chat-popout) .chat-message.wh-vx-msg :is(.wh-roll-result
 /* ── 2. HERO-ПОЛОСА: ЖИВОПИСНАЯ ИКОНКА В ОПРАВЕ · НАЗВАНИЕ · ЦИФЕРБЛАТ ── */
 .wh-vx-hero {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
-  gap: 10px;
+  grid-template-columns: 38px minmax(0, 1fr);
+  gap: 6px;
   align-items: center;
   margin: 1px 0 8px;
 }
 .wh-vx-hero.has-dial {
-  grid-template-columns: 44px minmax(0, 1fr) 64px;
+  grid-template-columns: 38px minmax(0, 1fr) 52px;
 }
 .wh-vx-hero.has-right {
-  grid-template-columns: 44px minmax(0, 1fr) auto;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
 }
 
 /* Иконка действия в живописной квадратной оправе (rt-chat-ico-frame.webp) */
 .wh-vx-ico-box {
   position: relative;
-  width: 44px;
-  height: 44px;
-  padding: 5px;
+  width: 38px;
+  height: 38px;
+  padding: 4px;
   display: grid;
   place-items: center;
   background: radial-gradient(circle at 42% 34%, rgba(28, 34, 38, 0.92), #06080a 88%);
@@ -729,15 +729,30 @@ html :is(.chat-popout, #chat-popout) .chat-message.wh-vx-msg :is(.wh-roll-result
   gap: 2px;
 }
 .wh-vx-hero-t {
-  font-family: var(--vx-f-title);
-  font-size: calc(13px + var(--wfz, 0px));
+  font-family: var(--cs-f-ui, var(--vx-f-ui, "WH PT Sans Narrow", sans-serif));
+  font-size: calc(14px + var(--wfz, 0px));
   font-weight: 700;
+  text-transform: uppercase;
   letter-spacing: 0.02em;
-  line-height: 1.18;
+  line-height: 1.15;
   color: var(--vx-title-col);
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92);
   word-break: normal;
   overflow-wrap: break-word;
+  -webkit-hyphens: auto;
+  hyphens: auto;
+}
+.wh-vx-hero-t.is-word-lg {
+  font-size: calc(13px + var(--wfz, 0px));
+  letter-spacing: 0.01em;
+}
+.wh-vx-hero-t.is-word-xl {
+  font-size: calc(12px + var(--wfz, 0px));
+  letter-spacing: 0;
+}
+.wh-vx-hero.has-dial .wh-vx-dial {
+  width: 52px;
+  height: 52px;
 }
 .wh-vx-hero-sub {
   font-family: var(--vx-f-ui);
@@ -761,7 +776,7 @@ html :is(.chat-popout, #chat-popout) .chat-message.wh-vx-msg :is(.wh-roll-result
   border-radius: 2px;
 }
 .chat-message.wh-vx-msg .wh-vx-hero-tx .cc-tag i {
-  font-size: 8.5px;
+  font-size: 10px;
   color: var(--vx-theme-acc) !important;
 }
 
@@ -770,9 +785,9 @@ html :is(.chat-popout, #chat-popout) .chat-message.wh-vx-msg :is(.wh-roll-result
   --dial-rim: color-mix(in srgb, var(--vx-rim-hi, #e8ca82) 48%, transparent);
   --dial-glow: rgba(212, 184, 120, 0.16);
   position: relative;
-  width: 64px;
-  height: 64px;
-  flex: 0 0 64px;
+  width: 58px;
+  height: 58px;
+  flex: 0 0 58px;
   display: grid;
   place-items: center;
 }
@@ -780,7 +795,7 @@ html :is(.chat-popout, #chat-popout) .chat-message.wh-vx-msg :is(.wh-roll-result
 .wh-vx-dial-wrap::before {
   content: "";
   position: absolute;
-  inset: 11px;
+  inset: 10px;
   border-radius: 50%;
   background: radial-gradient(
     circle at 50% 50%,
@@ -873,7 +888,7 @@ html :is(.chat-popout, #chat-popout) .chat-message.wh-vx-msg :is(.wh-roll-result
 }
 .wh-vx-dial-unit {
   font-family: var(--vx-f-ui);
-  font-size: 7.5px;
+  font-size: 10px;
   font-weight: 600;
   line-height: 1;
   letter-spacing: 0.1em;
@@ -959,8 +974,8 @@ html :is(.chat-popout, #chat-popout) .chat-message.wh-vx-msg :is(.wh-roll-result
   min-width: 42px;
 }
 .wh-vx-wright small {
-  font: 600 8.5px/1 var(--vx-f-ui);
-  letter-spacing: 0.1em;
+  font: 600 10px/1 var(--vx-f-ui);
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--vx-muted);
 }
@@ -995,7 +1010,7 @@ html :is(.chat-popout, #chat-popout) .chat-message.wh-vx-msg :is(.wh-roll-result
   color: var(--vx-ink-hi);
   text-shadow: 0 1px 3px #000000;
 }
-.wh-vx-loz.is-word b   { font-size: 8.5px; letter-spacing: 0.02em; }
+.wh-vx-loz.is-word b   { font-size: 10px; letter-spacing: 0.02em; }
 .wh-vx-loz.is-ok b     { color: var(--vx-ok); }
 .wh-vx-loz.is-crit b   { color: var(--vx-crit); }
 .wh-vx-loz.is-warn b   { color: var(--vx-warn); }
@@ -1005,13 +1020,15 @@ html :is(.chat-popout, #chat-popout) .chat-message.wh-vx-msg :is(.wh-roll-result
 /* Центральный гравированный вердикт поверх астролябии */
 .wh-vx-stamp {
   font-family: var(--vx-f-title);
-  font-size: calc(14.5px + var(--wfz, 0px));
+  font-size: calc(13.5px + var(--wfz, 0px));
   font-weight: 700;
-  letter-spacing: 0.1em;
-  line-height: 1.05;
+  letter-spacing: 0.04em;
+  line-height: 1.08;
   color: var(--vx-acc);
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
-  white-space: nowrap;
+  white-space: normal;
+  text-align: center;
+  max-width: 100%;
 }
 .wh-vx-wsub {
   font: 500 10px/1.15 var(--vx-f-ui);
@@ -1196,7 +1213,7 @@ html :is(.chat-popout, #chat-popout) .chat-message.wh-vx-msg :is(.wh-roll-result
 }
 .chat-message.wh-vx-msg .wh-roll-result.cc .cc-hit-badge i,
 .chat-message.wh-vx-msg .wh-roll-result.cc .wh-deflagrate-btn.cc-hit-defl i {
-  font-size: 9px;
+  font-size: 10px;
 }
 .chat-message.wh-vx-msg .wh-roll-result.cc .roll-extreme-block.is-folded {
   display: none !important;
@@ -1215,7 +1232,7 @@ html :is(.chat-popout, #chat-popout) .chat-message.wh-vx-msg :is(.wh-roll-result
   box-sizing: border-box !important;
   border: 1px solid transparent !important;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
-  border-image-slice: 26 34 26 34 fill !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
   border-image-width: 5px 7px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
@@ -1422,7 +1439,7 @@ html .chat-message.wh-vx-msg .wh-vx-fold > summary em {
   gap: 8px;
   margin-top: 8px;
   font: 600 9px/1 var(--vx-f-ui);
-  letter-spacing: 0.16em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--vx-muted);
   white-space: nowrap;
@@ -1447,7 +1464,7 @@ html .chat-message.wh-vx-msg .wh-vx-fold > summary em {
 }
 .wh-vx-def-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
   gap: 5px;
   width: 100%;
 }
@@ -1459,21 +1476,25 @@ html .chat-message.wh-vx-msg .wh-vx-fold > summary em {
 }
 
 .chat-message.wh-vx-msg .wh-roll-result.cc .cc-acts button {
-  height: 30px !important;
+  height: auto !important;
   min-height: 30px !important;
   margin: 0 !important;
-  padding: 0 8px !important;
-  border: 7px solid transparent !important;
+  padding: 4px 8px !important;
+  border: 5px solid transparent !important;
+  border-left-width: 7px !important;
+  border-right-width: 7px !important;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
-  border-image-slice: 26 34 26 34 fill !important;
-  border-image-width: 7px 9px !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
+  border-image-width: 5px 7px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.72) !important;
   color: var(--vx-ink-hi) !important;
-  font: 600 11px/1 var(--vx-f-ui) !important;
-  letter-spacing: 0.06em !important;
+  font: 700 calc(11px + var(--wfz, 0px))/1.2 var(--cs-f-ui, var(--vx-f-ui)) !important;
+  letter-spacing: 0.03em !important;
   text-transform: uppercase;
+  white-space: normal !important;
+  text-align: center;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1651,7 +1672,7 @@ html .chat-message.wh-vx-msg .wh-vx-fold > summary em {
 }
 .chat-message.wh-vx-msg .wh-tarot-reading .tc-sig {
   padding: 1px 5px;
-  font-size: 8.5px;
+  font-size: 10px;
   line-height: 1.25;
   letter-spacing: 0.06em;
   border-radius: 2px;
@@ -2478,7 +2499,7 @@ html :is(#combat, #combat-popout) :is(#combat-controls, .combat-controls) :is(bu
   border-radius: 0 !important;
   clip-path: none !important;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
-  border-image-slice: 26 34 26 34 fill !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
   border-image-width: 7px 9px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
@@ -2971,7 +2992,7 @@ html body :is(.chat-popout, #chat-popout) #chat-message {
   cursor: pointer;
   border: 4px solid transparent;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
-  border-image-slice: 26 34 26 34 fill;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill;
   border-image-width: 4px 6px;
   border-image-repeat: stretch;
   background: transparent;

@@ -31,7 +31,7 @@
 .cog-boot .bl.on { opacity: 1; }
 .cog-boot .bl:first-child, .cog-boot .bl:last-child { color: var(--cog-accent); }
 .cog-boot .bl.cur::after { content: "█"; margin-left: 1px; animation: cog-blink .5s step-end infinite; }
-.cog-boot .bf { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; font-size: .72em; letter-spacing: .18em; opacity: .85; }
+.cog-boot .bf { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; font-size: .72em; letter-spacing: 0.06em; opacity: .85; }
 .cog-boot .bb { position: relative; height: 8px; border: 1px solid color-mix(in srgb, var(--cog-fg) 55%, transparent); overflow: hidden; }
 .cog-boot .bb > i { position: absolute; inset: 1px; transform-origin: left; transform: scaleX(0);
   background: repeating-linear-gradient(90deg, var(--cog-fg) 0 6px, transparent 6px 8px); box-shadow: 0 0 6px var(--cog-fg); }
@@ -71,7 +71,7 @@
 .wh-cog-manager .wh-cog-mgr-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
 .wh-cog-manager .wh-cog-folder { border: 1px solid rgba(var(--cr-5fd39a), 0.18); background: rgba(var(--cr-020a06), 0.5); border-radius: 2px; }
 .wh-cog-manager .wh-cog-folder-head { display: flex; align-items: center; gap: 8px; padding: 7px 10px; cursor: pointer; list-style: none;
-  font: 700 calc(12px + var(--wfz, 0px)) var(--cog-font-label, sans-serif); letter-spacing: .14em; text-transform: uppercase; color: var(--c-e6c983); border-bottom: 1px solid rgba(var(--cr-5fd39a), 0.12); }
+  font: 700 calc(12px + var(--wfz, 0px)) var(--cog-font-label, sans-serif); letter-spacing: 0.06em; text-transform: uppercase; color: var(--c-e6c983); border-bottom: 1px solid rgba(var(--cr-5fd39a), 0.12); }
 .wh-cog-manager .wh-cog-folder-head em { font: 700 calc(11px + var(--wfz, 0px)) var(--cog-font-data, monospace); font-style: normal; color: var(--c-3d8d65); }
 .wh-cog-manager .wh-cog-folder-name { flex: 1; }
 .wh-cog-manager .wh-cog-folderdel { width: 22px; height: 22px; padding: 0; cursor: pointer; border: 1px solid rgba(255, 90, 77, 0.35); background: transparent; color: #ff8a7a; border-radius: 2px; }
@@ -122,11 +122,11 @@
   background: linear-gradient(180deg, var(--cs-bg-1, #14100a), var(--cs-bg-0, #090705));
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.92), 0 0 24px color-mix(in srgb, var(--cs-glow, transparent) 22%, transparent); }
 #wh-cog-cast .cast-head { display: flex; align-items: center; gap: 10px; padding: 0 4px 8px; color: var(--cs-rim-hi, var(--cs-ink-hi)); font-family: var(--cs-f-title); font-weight: 700; font-size: calc(13px + var(--wfz2, 0px)); letter-spacing: .12em; text-transform: uppercase; }
-#wh-cog-cast .cast-head em { margin-left: auto; font-family: var(--cs-f-ui); font-weight: 700; font-size: calc(10px + var(--wfz, 0px)); font-style: normal; letter-spacing: .18em; color: var(--wh-fail, #ff8a8a); }
+#wh-cog-cast .cast-head em { margin-left: auto; font-family: var(--cs-f-ui); font-weight: 700; font-size: calc(10px + var(--wfz, 0px)); font-style: normal; letter-spacing: 0.06em; color: var(--wh-fail, #ff8a8a); }
 #wh-cog-cast .cast-min { width: 28px; height: 24px; padding: 0; cursor: pointer;
   border: 4px solid transparent;
   border-image-source: var(--rt-chat-btn-url);
-  border-image-slice: 26 34 26 34 fill;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill;
   border-image-width: 4px 5px;
   border-image-repeat: stretch;
   background: transparent; color: var(--cs-ink-hi); }
@@ -135,7 +135,7 @@
   box-shadow: 0 0 0 2px #000000, 0 0 0 4px color-mix(in srgb, var(--cs-rim) 55%, #000), inset 0 0 70px rgba(0, 0, 0, 0.85); }
 #wh-cog-cast .cast-screen::after { border-radius: inherit; }
 #wh-cog-cast .cast-screen.power-on { animation: castPower .6s ease-out; }
-#wh-cog-cast .cast-foot { display: flex; justify-content: space-between; align-items: center; padding: 8px 6px 0; font-family: var(--cs-f-num, var(--wf-data, monospace)); font-weight: 600; font-size: calc(10px + var(--wfz, 0px)); letter-spacing: .16em; color: var(--cs-muted); }
+#wh-cog-cast .cast-foot { display: flex; justify-content: space-between; align-items: center; padding: 8px 6px 0; font-family: var(--cs-f-num, var(--wf-data, monospace)); font-weight: 600; font-size: calc(10px + var(--wfz, 0px)); letter-spacing: 0.06em; color: var(--cs-muted); }
 #wh-cog-cast .rivets { display: flex; gap: 8px; }
 #wh-cog-cast .rivets i { width: 8px; height: 8px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--cs-rim-hi), var(--cs-rim) 45%, var(--cs-bg-0)); }
 #wh-cog-cast.power-off .cast-screen { animation: castOff .5s ease-in forwards; }
@@ -145,7 +145,7 @@
 @keyframes castPower { 0% { transform: scaleY(.01) scaleX(.6); filter: brightness(3); } 40% { transform: scaleY(.01) scaleX(1); } 100% { transform: none; filter: none; } }
 @keyframes castOff { 0% { transform: none; } 60% { transform: scaleY(.01); filter: brightness(3); } 100% { transform: scale(0, .01); opacity: 0; } }
 #wh-cog-cast-pill { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); z-index: calc(var(--z-wh-cast, 1000) + 1); display: inline-flex; align-items: center; gap: 8px; width: auto; height: auto;
-  padding: 6px 16px; cursor: pointer; font-family: var(--cs-f-ui); font-weight: 700; font-size: calc(11px + var(--wfz, 0px)); letter-spacing: .14em; text-transform: uppercase;
+  padding: 6px 16px; cursor: pointer; font-family: var(--cs-f-ui); font-weight: 700; font-size: calc(11px + var(--wfz, 0px)); letter-spacing: 0.06em; text-transform: uppercase;
   color: var(--cs-ink-hi);
   border: 6px solid transparent;
   border-image-source: var(--rt-chat-panel-url);
@@ -176,7 +176,7 @@
 .wh-cgq-dlg .cgq-preset:hover { transform: translateY(-2px); filter: brightness(1.16); }
 .wh-cgq-dlg .cgq-preset:has(input:checked) {
   border-image-source: var(--rt-chat-btn-url);
-  border-image-slice: 26 34 26 34 fill;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill;
   background: color-mix(in srgb, var(--pc) 14%, var(--cs-bg-0));
   box-shadow: inset 0 0 12px color-mix(in srgb, var(--pc) 26%, transparent); }
 .wh-cgq-dlg .cgq-preset:has(input:checked) b { color: var(--pc); }

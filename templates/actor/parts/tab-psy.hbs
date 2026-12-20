@@ -61,6 +61,48 @@
     </div> {{/if}}
   </details>
 
+  {{!-- ── Фокусы дисциплин ── --}}
+  <section class="pcx-focuses" aria-label="Фокусы дисциплин">
+    <div class="pcx-focus-row">
+      <span class="pcx-focus-l"><i class="fa-solid fa-crosshairs" aria-hidden="true"></i> Фокусы{{#if psyker.focusCount}} <b>{{psyker.focusCount}}</b>{{/if}}</span>
+      <div class="pcx-focus-list">
+        {{#each psyker.focuses as |f|}}
+        <span class="pcx-focus-chip {{#if f.innate}}is-innate{{/if}} {{#if f.custom}}is-custom{{/if}}" style="--dc:{{f.color}}" data-tooltip="{{#if f.innate}}Изначальный фокус Аэльдари{{else if f.custom}}Пользовательский фокус дисциплины{{else}}Фокус дисциплины{{/if}}">
+          <i class="pcx-focus-dot" aria-hidden="true"></i>
+          <span>{{f.label}}</span>
+          {{#if f.innate}}<em class="pcx-focus-tag">врожд.</em>{{/if}}
+          {{#if @root.editable}}{{#unless f.innate}}
+          <button type="button" class="psy-focus-del" data-focus-id="{{f.id}}" aria-label="Убрать фокус {{f.label}}" data-tooltip="Убрать фокус"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+          {{/unless}}{{/if}}
+        </span>
+        {{else}}
+        <span class="pcx-focus-empty">Фокусы не указаны</span>
+        {{/each}}
+      </div>
+      {{#if @root.editable}}
+      <button type="button" class="psy-focus-toggle pcx-focus-btn" aria-expanded="false" aria-controls="psy-focus-editor-{{actor.id}}" data-tooltip="Добавить фокус дисциплины или ввести свой"><i class="fa-solid fa-plus" aria-hidden="true"></i> Фокус</button>
+      {{/if}}
+    </div>
+    {{#if @root.editable}}
+    <div class="pcx-focus-add" id="psy-focus-editor-{{actor.id}}" hidden>
+      <select class="psy-focus-select" aria-label="Выбрать дисциплину для фокуса">
+        <option value="">— Выбрать дисциплину —</option>
+        {{#each psyker.focusGroups as |grp|}}
+        <optgroup label="{{grp.label}}">
+          {{#each grp.options as |opt|}}
+          <option value="{{opt.key}}" {{#if opt.taken}}disabled{{/if}}>{{opt.label}}{{#if opt.taken}} ✓{{/if}}</option>
+          {{/each}}
+        </optgroup>
+        {{/each}}
+      </select>
+      <div class="pcx-focus-custom-wrap">
+        <input type="text" class="psy-focus-custom" maxlength="64" placeholder="Или введите свой фокус…" autocomplete="off" aria-label="Название своего фокуса"/>
+        <button type="button" class="psy-focus-custom-add" data-tooltip="Добавить свой фокус" aria-label="Добавить свой фокус"><i class="fa-solid fa-check" aria-hidden="true"></i></button>
+      </div>
+    </div>
+    {{/if}}
+  </section>
+
   {{!-- ── Поддерживаемые силы ── --}}
   {{#if psyker.sustained.length}}
   <div class="pcx-sustain">

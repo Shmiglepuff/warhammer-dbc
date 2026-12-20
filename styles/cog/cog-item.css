@@ -57,7 +57,7 @@
 .wh-cog .ix-type {
   display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px;
   font: 600 calc(10px + var(--wfz, 0px))/1.2 var(--cog-font-label);
-  letter-spacing: .16em; text-transform: uppercase;
+  letter-spacing: 0.06em; text-transform: uppercase;
   color: var(--rt-rim-hi, var(--cog-amber));
 }
 .wh-cog .ix-type-meta { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
@@ -170,12 +170,12 @@
 .wh-cog.wh-cog.wh-holo .ix .item-section::after { content: ""; position: absolute; bottom: -1px; right: -1px; width: 10px; height: 10px; border: 1px solid var(--cog-brass-2); border-left: none; border-top: none; }
 .wh-cog.wh-cog.wh-holo .ix .item-section-title {
   display: flex; align-items: center; gap: 8px; margin: -8px -10px 8px; padding: 5px 10px;
-  font: 700 calc(12px + var(--wfz, 0px)) var(--cog-font-engrave); font-variant: small-caps; letter-spacing: .18em; text-align: left;
+  font: 700 calc(12px + var(--wfz, 0px)) var(--cog-font-engrave); font-variant: small-caps; letter-spacing: 0.06em; text-align: left;
   color: var(--cog-brass-3); text-shadow: 0 1px 0 #000000;
   background: linear-gradient(90deg, rgba(var(--cr-b8924a), 0.22), rgba(var(--cr-b8924a), 0.04) 60%, transparent);
   border: none; border-bottom: 1px solid rgba(var(--cr-b8924a), 0.35);
 }
-.wh-cog.wh-cog.wh-holo .ix .item-section-title::before { content: "◆"; font-size: calc(8px + var(--wfz, 0px)); color: var(--cog-amber); }
+.wh-cog.wh-cog.wh-holo .ix .item-section-title::before { content: "◆"; font-size: calc(10px + var(--wfz, 0px)); color: var(--cog-amber); }
 
 /* ── Поля (подпись сверху) ── */
 .wh-cog.wh-cog.wh-holo .ix .ix-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 14px; margin: 0 0 8px; padding: 0; border: none; background: none; }
@@ -297,7 +297,7 @@
   background: rgba(0, 0, 0, 0.36) !important;
   box-shadow: none !important;
   color: var(--rt-muted, #97b3a4) !important;
-  font-size: calc(9.5px + var(--wfz, 0px)); line-height: 1; cursor: pointer;
+  font-size: calc(10px + var(--wfz, 0px)); line-height: 1; cursor: pointer;
 }
 .wh-cog.wh-cog.wh-holo .window-content .item-sheet.ix button:is(.wprop-remove, .ix-chip-del, .aprop-remove, .wprofile-prop-remove, .shipprop-remove, .wbuff-remove):hover {
   border-color: rgba(255, 92, 80, 0.8) !important;

@@ -56,6 +56,9 @@ export async function _toggleShield(actor, item) {
   if (status === "active") {
     // Выключить
     await item.update(_deactivatePatch(p, sys, "inactive"));
+    if ((actor?.type === "daemon" || actor?.type === "demonPrince") && /Sorcerous Barrier|Чародейский Барьер/i.test(item.name || "")) {
+      await actor.setFlag?.("warhammer-dbc", "sorcerousBarrierOff", true);
+    }
     await _shieldChatMsg(actor, item,
       `${rollIcon("shield","#ff6b6b")}Щит деактивирован`,
       `${esc(item.name)} выключен.`,
@@ -123,6 +126,9 @@ export async function _toggleShield(actor, item) {
     };
     if (p === "system.") actPatch["system.equipped"] = true;
     await item.update(actPatch);
+    if ((actor?.type === "daemon" || actor?.type === "demonPrince") && /Sorcerous Barrier|Чародейский Барьер/i.test(item.name || "")) {
+      await actor.setFlag?.("warhammer-dbc", "sorcerousBarrierOff", false);
+    }
   }
 }
 
@@ -294,6 +300,75 @@ export async function _repairShield(actor, item) {
     `${esc(item.name)} восстановлен и готов к активации.`,
     "shield-msg-repair"
   );
+}
+
+// ── Врождённые щиты Демонов (Чародейский Барьер Тзинча 1–35, Истинная Форма 1–10) ──
+
+const INNATE_DAEMON_SHIELDS = {
+  sorcerousBarrier: { name: "Чародейский Барьер (Тзинч)", rating: 35, shieldType: "dome", shieldNature: "warp" },
+  trueForm:         { name: "Истинная Форма (Сквозной щит)", rating: 10, shieldType: "penetrating", shieldNature: "warp" }
+};
+
+/** Переключить Чародейский Барьер Тзинча с синхронизацией одноимённого предмета forcefield (если есть). */
+export async function _toggleDaemonSorcerousBarrier(actor) {
+  const curOff = Boolean(
+    typeof actor.getFlag === "function"
+      ? actor.getFlag("warhammer-dbc", "sorcerousBarrierOff")
+      : actor.flags?.["warhammer-dbc"]?.sorcerousBarrierOff
+  );
+  const nextOff = !curOff;
+  if (typeof actor.setFlag === "function") {
+    await actor.setFlag("warhammer-dbc", "sorcerousBarrierOff", nextOff);
+  }
+  const items = actor.items?.contents ?? (Array.isArray(actor.items) ? actor.items : []);
+  const barrierItems = items.filter(i => i.type === "forcefield" && /Sorcerous Barrier|Чародейский Барьер/i.test(i.name || ""));
+  for (const bi of barrierItems) {
+    if (typeof bi.update !== "function") continue;
+    const rMax = Number(bi.system?.ratingMax) || 35;
+    await bi.update({
+      "system.status": nextOff ? "inactive" : "active",
+      "system.equipped": !nextOff,
+      "system.currentRating": nextOff ? 0 : rMax
+    });
+  }
+  return { off: nextOff };
+}
+
+/** Ручной бросок врождённого демонического щита (1d100 ≤ рейтинг, без перегрузки). */
+export async function _rollInnateShield(actor, kind = "trueForm") {
+  const def = INNATE_DAEMON_SHIELDS[kind] || INNATE_DAEMON_SHIELDS.trueForm;
+  const roll = await new Roll("1d100").evaluate();
+  const rv   = roll.total;
+  const absorbed = rv <= def.rating;
+  const msgTitle = absorbed
+    ? `${rollIcon("shield", "#4dffa6")}Щит поглотил удар!`
+    : "Щит не сработал";
+  const msgBody = absorbed
+    ? `Бросок <b>${rv}</b> ≤ Рейтинг <b>${def.rating}</b> — попадание аннулировано.`
+    : `Бросок <b>${rv}</b> &gt; Рейтинг <b>${def.rating}</b> — щит не сработал, урон проходит.`;
+  const msgCss = absorbed ? "shield-msg-absorbed" : "shield-msg-fail";
+  const rollMode = chatMode();
+  const msgData = applyChatMode({
+    speaker: ChatMessage.getSpeaker({ actor }),
+    content: `
+      <div class="wh-shield-msg ${msgCss}">
+        <div class="shield-msg-header">${msgTitle}</div>
+        <div class="shield-msg-shield-name">
+          ${_shieldNatureIcon(def.shieldNature)} ${esc(def.name)}
+        </div>
+        <div class="shield-msg-body">${msgBody}</div>
+        <div class="shield-msg-stats">
+          Рейтинг: <b>1–${def.rating}</b> |
+          Перегрузка: <b>−</b> |
+          Тип: ${_shieldTypeLabel(def.shieldType)} |
+          Природа: ${_shieldNatureLabel(def.shieldNature)}
+        </div>
+      </div>`,
+    rolls: [roll],
+    sound: CONFIG.sounds.dice
+  }, rollMode);
+  await ChatMessage.create(msgData);
+  return { absorbed, overloaded: false, roll: rv, rating: def.rating, kind };
 }
 
 // ── Вспомогательные ───────────────────────────────────────────────────────────

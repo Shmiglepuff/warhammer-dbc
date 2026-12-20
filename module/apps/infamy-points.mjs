@@ -59,8 +59,15 @@ const LOYAL_PATRONAGE = {
 };
 const infOf = (actor) => Number(actor.system.characteristics?.inf?.total ?? actor.system.characteristics?.inf?.base) || 0;
 
-/** Уровень, по которому открываются способности, и порог способности. */
-function levelOf(actor, loyal) { return loyal ? infOf(actor) : (actor.system.corruption?.value ?? 0); }
+/** Уровень, по которому открываются способности, и порог способности.
+ *  Демоны и Демон-Принцы — чистые порождения Варпа с эффективной Порчей 100 (Книга Хаоса),
+ *  поэтому все пороги Порчи (20+, 60+) для них всегда открыты. */
+function levelOf(actor, loyal) {
+  if (loyal) return infOf(actor);
+  const cor = Number(actor?.system?.corruption?.value) || 0;
+  if (actor?.type === "daemon" || actor?.type === "demonPrince") return Math.max(100, cor);
+  return cor;
+}
 function thresholdOf(a, godKey, loyal) {
   const base = (a.key === "success" && godKey === "tzeentch") ? 0 : (a.cor ?? 0);
   return loyal ? (LOYAL_TIER[base] ?? base) : base;

@@ -1,7 +1,13 @@
 // module/sheets/character/listeners/items.mjs — слушатели листа персонажа (рефакторинг 2026-10-26)
 // Вызывается из activateListeners как bindItems.call(sheet, html) — `this` = лист.
 import { _reloadWeapon } from "../../../combat/reload.mjs";
-import { _repairShield, _rollShieldActivation, _toggleShield } from "../../../combat/shield.mjs";
+import {
+  _repairShield,
+  _rollInnateShield,
+  _rollShieldActivation,
+  _toggleDaemonSorcerousBarrier,
+  _toggleShield
+} from "../../../combat/shield.mjs";
 import { WarhammerItemSheet } from "../../item-sheet.mjs";
 import { esc } from "../../../helpers/html.mjs";
 import { chatMode, applyChatMode } from "../../../helpers/utils.mjs";
@@ -151,6 +157,11 @@ export function bindItems(html) {
 
   html.find(".shield-toggle-btn").on("click", async ev => {
     ev.preventDefault(); ev.stopPropagation();
+    const innate = ev.currentTarget.dataset.innate;
+    if (innate === "sorcerousBarrier") {
+      await _toggleDaemonSorcerousBarrier(this.actor);
+      return;
+    }
     const itemId = ev.currentTarget.dataset.itemId;
     const item   = this.actor.items.get(itemId);
     if (item) await _toggleShield(this.actor, item);
@@ -158,6 +169,11 @@ export function bindItems(html) {
 
   html.find(".shield-roll-btn").on("click", async ev => {
     ev.preventDefault(); ev.stopPropagation();
+    const innate = ev.currentTarget.dataset.innate;
+    if (innate) {
+      await _rollInnateShield(this.actor, innate);
+      return;
+    }
     const itemId = ev.currentTarget.dataset.itemId;
     const item   = this.actor.items.get(itemId);
     if (item) await _rollShieldActivation(this.actor, item);

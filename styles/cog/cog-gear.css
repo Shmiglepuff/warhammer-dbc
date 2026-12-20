@@ -4,7 +4,7 @@
    ═══════════════════════════════════════════════════════════════════════ */
 .wh-cog.wh-cog.wh-holo .gear-cog .gear-table { table-layout: auto; }
 .wh-cog.wh-cog.wh-holo .gear-cog .gear-table td { height: 30px; padding: 2px 6px; font-size: calc(11.5px + var(--wfz, 0px)); vertical-align: middle; }
-.wh-cog.wh-cog.wh-holo .gear-cog .gear-table th { font-size: calc(9.5px + var(--wfz, 0px)); padding: 3px 6px; }
+.wh-cog.wh-cog.wh-holo .gear-cog .gear-table th { font-size: calc(10px + var(--wfz, 0px)); padding: 3px 6px; }
 .wh-cog.wh-cog.wh-holo .gear-cog .gear-table td.item-name-cell,
 .wh-cog.wh-cog.wh-holo .gear-cog .gear-table th:nth-child(2) { text-align: left; }
 .wh-cog.wh-cog.wh-holo .gear-cog td.item-name-cell { font-family: var(--cog-font-engrave); font-size: calc(13px + var(--wfz2, 0px)); font-weight: 700; color: var(--cog-phos-hi); white-space: normal; overflow-wrap: anywhere; }
@@ -22,7 +22,7 @@
 .wh-cog .gear-modsub-name { font-family: var(--cog-font-label); font-size: calc(11px + var(--wfz, 0px)); font-weight: 500; color: var(--cog-phos-dim); }
 .wh-cog .gear-modsub-group { margin-left: 6px; font-size: calc(10px + var(--wfz, 0px)); font-style: italic; color: var(--cog-phos-dim); }
 .wh-cog.wh-cog.wh-holo .gear-cog .gear-mod-uninstall { float: right; height: 18px; min-height: 0; padding: 0 7px; font-size: calc(10px + var(--wfz, 0px)); }
-.wh-cog.wh-cog.wh-holo .gear-cog .gear-modsub-toggle { width: 18px; height: 18px; min-height: 0; padding: 0; margin-right: 4px; font-size: calc(9.5px + var(--wfz, 0px)); }
+.wh-cog.wh-cog.wh-holo .gear-cog .gear-modsub-toggle { width: 18px; height: 18px; min-height: 0; padding: 0; margin-right: 4px; font-size: calc(10px + var(--wfz, 0px)); }
 .wh-cog.wh-cog.wh-holo .gear-cog .gear-mods-toggle { height: 18px; min-height: 0; padding: 0 6px; margin-left: 6px; font-size: calc(10px + var(--wfz, 0px)); }
 
 /* Свободные модификации */
@@ -34,7 +34,7 @@
   border: 1px solid rgba(var(--cr-b8924a), 0.35);
   background: linear-gradient(90deg, rgba(var(--cr-b8924a), 0.16), rgba(0, 0, 0, 0.2) 60%);
 }
-.wh-cog.wh-cog.wh-holo .gear-cog .gear-cat-title { font-family: var(--cog-font-engrave); font-variant: small-caps; letter-spacing: .16em; color: var(--cog-brass-3); }
+.wh-cog.wh-cog.wh-holo .gear-cog .gear-cat-title { font-family: var(--cog-font-engrave); font-variant: small-caps; letter-spacing: 0.06em; color: var(--cog-brass-3); }
 .wh-cog.wh-cog.wh-holo .gear-cog img.gx-img { display: inline-block !important; float: none; max-width: none; }
 .wh-cog.wh-cog.wh-holo .gear-cog td.gear-modsub-main { display: table-cell !important; white-space: normal; overflow-wrap: anywhere; }
 .wh-cog.wh-cog.wh-holo .gear-cog td.gear-modsub-main > * { vertical-align: middle; }

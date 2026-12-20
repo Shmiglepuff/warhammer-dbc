@@ -34,14 +34,121 @@ const WEAPON_SIZE = {
   thrown: "2x1", melee: "4x1", stationary: "5x2"
 };
 
+/** Допустимые режимы двух боковых креплений Ремня (DoomBC Core). */
+export const BELT_MOUNT_MODES = {
+  holster: {
+    key: "holster",
+    label: "Кобура (2×1)",
+    short: "Кобура",
+    size: "2x1",
+    accept: "holster",
+    note: "кобура под пистолет / нож (2×1)"
+  },
+  sheath: {
+    key: "sheath",
+    label: "Ножны (нож / меч / дл. меч)",
+    short: "Ножны",
+    size: "5x1",
+    accept: "swordSheath",
+    note: "ножны под нож, меч или длинный меч"
+  },
+  loop: {
+    key: "loop",
+    label: "Петля (топор / молот / булава / кнут / баклер · неуд.)",
+    short: "Петля",
+    size: "4x1",
+    accept: "meleeLoop",
+    note: "неудобная петля: топор, крюк, молот, булава, кнут, баклер"
+  }
+};
+
+const _propKeys = (sys) => new Set(
+  (Array.isArray(sys?.weaponProps) ? sys.weaponProps : [])
+    .map(p => String(typeof p === "string" ? p : p?.key || "").toLowerCase())
+    .filter(Boolean)
+);
+
+const RE_KNIFE = /(?:^|[^а-яёa-z])(?:(?:пило|сило|лаз|моно|психо|боевой\s+|метательн[а-яё]*\s+)?нож(?:а|у|ом|е|и|ей|ик[а-яё]*)?|кинжал[а-яё]*|стилет[а-яё]*|мизерикорд[а-яё]*|кортик[а-яё]*|заточк[а-яё]*|крис(?:а|ом|ы)?|атам(?:а|ом|ы)?|штык[а-яё]*|танто|кукри|скальпел[а-яё]*|бритв[а-яё]*|кастет[а-яё]*|knife|knives|dagger|stiletto|misericorde|dirk|shiv|bayonet|athame|kris|chainknife|tanto|kukri|scalpel)(?=$|[^а-яёa-z])/i;
+const RE_LONGSWORD = /(?:длинн[а-яё]*\s+(?:[а-яё]+\s+)?меч|полуторн[а-яё]*\s+меч|long\s*sword|bastard\s*sword)/i;
+const RE_TWOHAND_NAME = /(?:двуруч|двухруч|greatsword|great\s*(?:weapon|axe|hammer|blade|sword)|eviscerator|эвисцератор|клеймор|claymore|эспадон|алебард|halberd|глеф|glaive|нагинат|копь[ёе]|spear|пик[аи](?=$|[^а-яё])|pike\b|посох|staff\b|молот\s+грома|thunder\s*hammer|коса(?=$|[^а-яё])|scythe\b|двуручн)/i;
+const RE_SWORD_BLADE = /(?:(?:пило|сило|психо|энерго|моно)?меч[а-яё]*|гладиус|gladius|сабл[яией]|шпаг[аиу]|рапир[аиу]|катан[аиу]|фальчион|палаш|шашк[аиу]|ятаган|кхопеш|мачете|sword|sabre|saber|rapier|katana|falchion|machete|scimitar|wakizashi|вакидзаси|клинок|blade)/i;
+const RE_LOOP_MELEE = /(?:(?:пило|сило|психо|боевой\s+)?топор[а-яё]*|секир[а-яё]*|томагавк|крюк[а-яё]*|молот[а-яё]*|кувалд[а-яё]*|булав[а-яё]*|палиц[а-яё]*|дубин[а-яё]*|маул|крозиус|цеп(?:а|ом|ы)?(?=$|[^а-яё])|кнут[а-яё]*|плет[ьия]|хлыст[а-яё]*|бич(?:а|ом|и)?(?=$|[^а-яё])|лопат[а-яё]*|шанцев[а-яё]*|кирк[аиу]|axe\b|hatchet|tomahawk|hook\b|hammer|maul\b|mace\b|club\b|crozius|flail|whip|lash|scourge|entrenching|pick\b)/i;
+const RE_BUCKLER = /(?:баклер|тарг(?=$|[^а-яё])|кулачн[а-яё]*\s+щит|buckler|targe\b)/i;
+const RE_SHIELD_WEAPON = /(?:щит(?=$|[^а-яё])|павез|павиз|баклер|тарг(?=$|[^а-яё])|shield|pavise|buckler|targe\b)/i;
+const RE_BOMB = /(?:бомб|мельта[- ]?бомб|крак[- ]?бомб|демо[- ]?заряд|подрывн[а-яё]*\s+заряд|мина(?=$|[^а-яё])|фугас|\bbomb\b|demo\s*charge|satchel|mine\b)/i;
+const RE_GRENADE = /(?:гранат|grenade|дымов[а-яё]*|оглушающ[а-яё]*|осколочн[а-яё]*|светошум|фосфекс|газов[а-яё]*\s+гранат|солярн[а-яё]*|эми[- ]?гранат)/i;
+const RE_COMPACT_BASIC = /(?:компакт|compact|обрез|sawn[- ]?off|пистолет[- ]?пулем[ёе]т|\bsmg\b|машин[- ]?пистол|machine\s*pistol|автопистолет)/i;
+const RE_CARBINE = /(?:карабин|осколкарабин|лазкарабин|болткарабин|carbine)/i;
+const RE_LONG_RIFLE = /(?:длинн[а-яё]*\s+(?:лаз|винт|руж)|длиннолаз|long[- ]?las|long\s*rifle|снайпер|sniper|игольн[а-яё]*\s+винт|needle\s*rifle|рельсотрон|rail\s*rifle|антиматер|охотнич[а-яё]*\s+ружь)/i;
+const RE_GLADIUS_3X1 = /(?:гладиус|gladius|коротк[а-яё]*\s+меч|short\s*sword|вакидзаси|wakizashi)/i;
+
+/** Классифицирует оружие для разгрузки и креплений Ремня (DoomBC Core). */
+export function classifyWeaponForRig(item) {
+  if (item?.type !== "weapon") return { kind: "other", isTwoHanded: false, isLongsword: false, isKnife: false, isSword: false, isLoopMelee: false, isBuckler: false, isShield: false };
+  const s = item.system || {};
+  const cls = String(s.weaponClass || "").toLowerCase();
+  const nm = String(item.name || "");
+  const grips = String(s.grips || "").toLowerCase();
+  const props = _propKeys(s);
+  const isLongsword = RE_LONGSWORD.test(nm);
+  const onlyTwoHandGrip = /(?:^|[^1])2[рh]\b/i.test(grips) && !/1[рh]\b/i.test(grips);
+  const isTwoHanded = !isLongsword && (onlyTwoHandGrip || RE_TWOHAND_NAME.test(nm) || (cls === "melee" && props.has("unwieldy") && /двуруч|great|тяж/i.test(nm)));
+  const isBuckler = RE_BUCKLER.test(nm) || /баклер|тарг|buckler|targe/i.test(String(s.shieldForm || ""));
+  const isShield = isBuckler || Number(s.shieldAP) > 0 || Boolean(s.shieldForm) || (cls === "melee" && RE_SHIELD_WEAPON.test(nm));
+  const isKnife = (cls === "melee" || cls === "thrown") && !isTwoHanded && !isShield && RE_KNIFE.test(nm);
+  const isSword = cls === "melee" && !isTwoHanded && !isShield && (isLongsword || RE_SWORD_BLADE.test(nm));
+  const isLoopMelee = cls === "melee" && !isTwoHanded && (isBuckler || (!isShield && RE_LOOP_MELEE.test(nm)));
+  return { kind: cls, isTwoHanded, isLongsword, isKnife, isSword, isLoopMelee, isBuckler, isShield };
+}
+
+function inferWeaponSize(item) {
+  const s = item?.system || {};
+  const cls = String(s.weaponClass || "").toLowerCase();
+  const nm = String(item?.name || "");
+  const props = _propKeys(s);
+  const info = classifyWeaponForRig(item);
+
+  if (info.isShield) return "3x3";
+  if (cls === "pistol") return "2x1";
+  if (cls === "thrown") {
+    if (RE_BOMB.test(nm)) return "2x1";
+    if (s.weaponType === "grenade" || RE_GRENADE.test(nm)) return "1x1";
+    return "2x1";
+  }
+  if (cls === "basic") {
+    if (props.has("compact") || RE_COMPACT_BASIC.test(nm)) return "2x1";
+    if (RE_LONG_RIFLE.test(nm)) return "5x1";
+    if (props.has("carbine") || RE_CARBINE.test(nm)) return "3x1";
+    return "4x1";
+  }
+  if (cls === "melee") {
+    if (info.isLongsword || info.isTwoHanded) return "5x1";
+    if (info.isKnife) return "2x1";
+    if (RE_GLADIUS_3X1.test(nm) || info.isLoopMelee) return "3x1";
+    return "4x1";
+  }
+  if (cls === "heavy" || cls === "launcher" || cls === "stationary") return "5x2";
+  return WEAPON_SIZE[cls] || "4x1";
+}
+
+function inferAmmoSize(item) {
+  const s = item?.system || {};
+  const nm = String(item?.name || "");
+  if (s.ammoCategory === "missiles" || /ракет|missile|rocket/i.test(nm)) return "3x1";
+  if (/тяж[ёе]л[а-яё]*\s+(?:магаз|лент|короб|батаре|болт|оруж)|heavy\s+(?:mag|belt|box|ammo|bolter|stubber|flamer)|лент[аы]\s+патрон|топливн[а-яё]*\s+бак/i.test(nm)) {
+    return "2x1";
+  }
+  return "1x1";
+}
+
 // «Отпечаток» предмета "WxH". У снаряжения/инструментов — своё поле itemSize;
-// иначе выводим по типу/классу.
+// иначе выводим по каноничной таблице размеров DoomBC.
 export function itemSizeStr(item) {
   const s = item?.system || {};
   if (s.itemSize) return String(s.itemSize).toLowerCase().replace(/\s/g, "");
   switch (item?.type) {
-    case "weapon":     return WEAPON_SIZE[s.weaponClass] || "4x1";
-    case "ammo":       return "1x1";
+    case "weapon":     return inferWeaponSize(item);
+    case "ammo":       return inferAmmoSize(item);
     case "forcefield": return "3x3";
     default:           return "1x1"; // gear/tool/drug без явного размера
   }
@@ -56,6 +163,41 @@ export function parseSize(str) {
 export function fits(itemSize, slotSize) {
   const i = parseSize(itemSize), s = parseSize(slotSize);
   return (i.w <= s.w && i.h <= s.h) || (i.h <= s.w && i.w <= s.h);
+}
+
+/**
+ * Проверяет, помещается ли конкретный предмет в слот разгрузки с учётом
+ * особых правил креплений Ремня (ножны под нож/меч/длинный меч, петля под
+ * одноручное топор/крюк/молот/булаву/кнут/баклер, магнитные замки Good/Best).
+ */
+export function itemFitsSlot(item, slot) {
+  if (!item || !slot) return false;
+  const accept = slot.accept || "";
+  if (accept === "swordSheath") {
+    if (item.type !== "weapon") return false;
+    const info = classifyWeaponForRig(item);
+    return !info.isTwoHanded && !info.isShield && (info.isKnife || info.isSword || info.isLongsword);
+  }
+  if (accept === "meleeLoop") {
+    if (item.type !== "weapon") return false;
+    const info = classifyWeaponForRig(item);
+    return !info.isTwoHanded && info.isLoopMelee;
+  }
+  if (accept === "beltMag") {
+    if (fits(itemSizeStr(item), slot.size || "2x1")) return true;
+    if (item.type !== "weapon") return false;
+    const info = classifyWeaponForRig(item);
+    // Good.Q / Best.Q Ремень: магнитный замок 2×1, одноручное рукопашное или длинный меч.
+    return info.kind === "melee" && (!info.isTwoHanded || info.isLongsword) && (!info.isShield || info.isBuckler);
+  }
+  return fits(itemSizeStr(item), slot.size);
+}
+
+/** Нормализует конфигурацию двух боковых креплений Ремня (по умолчанию 2 кобуры). */
+export function normalizeBeltMounts(raw) {
+  const valid = new Set(Object.keys(BELT_MOUNT_MODES));
+  const arr = Array.isArray(raw) ? raw : [];
+  return [0, 1].map(i => (valid.has(arr[i]) ? arr[i] : "holster"));
 }
 
 function normRigQuality(q) {
@@ -223,37 +365,55 @@ export function resolveRigProfile(rigItem, actor = null) {
 
     case "belt": {
       comfort = "normal";
+      const beltMounts = normalizeBeltMounts(r.beltMounts);
+      const makeBeltSideSlots = (isPoor) => beltMounts.map((modeKey, idx) => {
+        const def = BELT_MOUNT_MODES[modeKey] || BELT_MOUNT_MODES.holster;
+        const slComfort = modeKey === "loop"
+          ? (isPoor ? "veryAwkward" : "awkward")
+          : (isPoor ? "awkward" : "normal");
+        const poorSuffix = isPoor ? (modeKey === "loop" ? " · оч. неуд." : " · неуд.") : "";
+        return {
+          size: def.size,
+          count: 1,
+          idSuffix: `1:${idx}`,
+          accept: def.accept,
+          beltMountIndex: idx,
+          beltMountMode: modeKey,
+          note: `${def.note}${poorSuffix}`,
+          comfort: slComfort
+        };
+      });
       if (tier === "poor") {
         slots = [
           { size: "1x1", count: 4, note: "спереди", comfort: "normal" },
-          { size: "2x1", count: 2, note: "кобуры · неудобные", comfort: "awkward" }
+          ...makeBeltSideSlots(true)
         ];
         magLocks = [];
-        qualitySummary = "Низкое: кобуры и ножны на поясе считаются неудобными (без Quick Draw).";
-        qualityBadges.push({ label: "Кобуры неудобные", tone: "warn" });
+        qualitySummary = "Низкое: кобуры и ножны на поясе считаются неудобными (без Quick Draw), петли — очень неудобными.";
+        qualityBadges.push({ label: "Кобуры и ножны неудобные", tone: "warn" });
       } else if (tier === "common") {
         slots = [
-          { size: "1x1", count: 4, note: "спереди" },
-          { size: "2x1", count: 2, note: "кобуры под пистолет" }
+          { size: "1x1", count: 4, note: "спереди", comfort: "normal" },
+          ...makeBeltSideSlots(false)
         ];
         magLocks = [];
       } else {
         variants = [
-          { key: "mag",      label: "4 кармана + 2 маг. замка 2×1" },
-          { key: "holsters", label: "4 кармана + 2 кобуры 2×1" }
+          { key: "mag",      label: "4 кармана + 2 маг. замка 2×1 (одноручн. / дл. меч)" },
+          { key: "holsters", label: "4 кармана + 2 кобуры / ножны / петли" }
         ];
         variant = variants.some(v => v.key === rawVariant) ? rawVariant : "mag";
-        slots = [{ size: "1x1", count: 4, note: "спереди" }];
+        slots = [{ size: "1x1", count: 4, note: "спереди", comfort: "normal" }];
         if (variant === "holsters") {
-          slots.push({ size: "2x1", count: 2, note: "кобуры под пистолет" });
+          slots.push(...makeBeltSideSlots(false));
           magLocks = [];
         } else {
-          magLocks = [{ size: "2x1", count: 2, note: "одноручн. рукопашное / длинный меч" }];
-          qualityBadges.push({ label: "2 маг. замка 2×1", tone: "mag" });
+          magLocks = [{ size: "2x1", count: 2, accept: "beltMag", note: "2×1, одноручн. рукопашное или длинный меч" }];
+          qualityBadges.push({ label: "2 маг. замка (2×1 / меч)", tone: "mag" });
         }
         if (tier === "best") {
           multiActionPair = true;
-          qualitySummary = "Высшее: кобуры заменены на маг. замки 2×1; взятие/складывание двух предметов с замков считается как одно.";
+          qualitySummary = "Высшее: кобуры заменены на маг. замки 2×1 (одноручное рукопашное или длинный меч); взятие/складывание двух предметов с замков считается как одно.";
           qualityBadges.push({ label: "2 с замков = 1 действие", tone: "ok" });
         } else {
           qualitySummary = "Хорошее: заменяет кобуры двумя магнитными замками 2×1 (одноручное рукопашное или длинный меч).";
@@ -520,9 +680,12 @@ export function expandSlots(rigItem, actor = null) {
     const slComfort = e.comfort || prof.comfort;
     for (let c = 0; c < (e.count || 1); c++) {
       out.push({
-        id: `${rigItem.id}:s:${ei}:${c}`,
+        id: e.idSuffix ? `${rigItem.id}:s:${e.idSuffix}` : `${rigItem.id}:s:${ei}:${c}`,
         size: e.size,
         note: e.note || "",
+        accept: e.accept || "",
+        beltMountIndex: Number.isInteger(e.beltMountIndex) ? e.beltMountIndex : null,
+        beltMountMode: e.beltMountMode || "",
         isMag: false,
         comfort: slComfort,
         canQuickDraw: slComfort === "normal"
@@ -533,9 +696,12 @@ export function expandSlots(rigItem, actor = null) {
     const slComfort = e.comfort || prof.comfort;
     for (let c = 0; c < (e.count || 1); c++) {
       out.push({
-        id: `${rigItem.id}:m:${ei}:${c}`,
+        id: e.idSuffix ? `${rigItem.id}:m:${e.idSuffix}` : `${rigItem.id}:m:${ei}:${c}`,
         size: e.size,
         note: e.note || "",
+        accept: e.accept || "",
+        beltMountIndex: null,
+        beltMountMode: "",
         isMag: true,
         comfort: slComfort,
         canQuickDraw: slComfort === "normal"

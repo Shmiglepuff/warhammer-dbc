@@ -6,6 +6,7 @@ import { SKILL_RANKS } from "../../../constants/characteristics.mjs";
 import { SKILLS_DEF } from "../../../constants/skills.mjs";
 import { _resolveSoulBurn } from "../../../combat/soul-burn.mjs";
 import { PSY_DISCIPLINES, TECH_DISCIPLINES } from "../../../constants/disciplines.mjs";
+import { addPsyFocus, removePsyFocus } from "../../../constants/psyker.mjs";
 const openLibraryBrowser = (...args) => import("../../../apps/library-browser.mjs").then(m => m.openLibraryBrowser(...args));
 import { esc } from "../../../helpers/html.mjs";
 import { computeTechUpkeepSummary } from "../../../helpers/tech-preview.mjs";
@@ -126,6 +127,60 @@ export function bindPowers(html) {
   html.find(".psy-class-select").change(ev => {
     ev.stopPropagation();
     this.actor.update({ "system.psyker.class": ev.currentTarget.value });
+  });
+
+  // ── Фокусы дисциплин (выбор из списка или ввод пользовательского) ──
+  html.find(".psy-focus-toggle").click(ev => {
+    ev.preventDefault();
+    const btn = ev.currentTarget;
+    const panel = btn.closest(".pcx-focuses")?.querySelector(".pcx-focus-add");
+    if (!panel) return;
+    const willOpen = panel.hidden;
+    panel.hidden = !willOpen;
+    btn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+    if (willOpen) panel.querySelector(".psy-focus-select")?.focus({ preventScroll: true });
+  });
+  html.find(".psy-focus-select").change(async ev => {
+    ev.stopPropagation();
+    const key = String(ev.currentTarget.value || "").trim();
+    ev.currentTarget.value = "";
+    if (!key) return;
+    const res = addPsyFocus(this.actor.system.psyker?.focuses, { key });
+    if (!res.added) {
+      if (res.reason === "duplicate") ui.notifications?.info?.(`Фокус «${res.entry?.label}» уже добавлен.`);
+      return;
+    }
+    await this.actor.update({ "system.psyker.focuses": res.list });
+  });
+  const submitCustomFocus = async (rootEl) => {
+    const inp = rootEl?.querySelector(".psy-focus-custom");
+    const raw = String(inp?.value || "").trim();
+    if (!raw) return;
+    const res = addPsyFocus(this.actor.system.psyker?.focuses, { customLabel: raw });
+    if (!res.added) {
+      if (res.reason === "duplicate") ui.notifications?.info?.(`Фокус «${res.entry?.label}» уже добавлен.`);
+      return;
+    }
+    if (inp) inp.value = "";
+    await this.actor.update({ "system.psyker.focuses": res.list });
+  };
+  html.find(".psy-focus-custom-add").click(ev => {
+    ev.preventDefault();
+    submitCustomFocus(ev.currentTarget.closest(".pcx-focus-add"));
+  });
+  html.find(".psy-focus-custom").on("keydown", ev => {
+    if (ev.key !== "Enter" || ev.isComposing || ev.originalEvent?.isComposing) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    submitCustomFocus(ev.currentTarget.closest(".pcx-focus-add"));
+  });
+  html.find(".psy-focus-del").click(async ev => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const id = String(ev.currentTarget.dataset.focusId || "").trim();
+    if (!id) return;
+    const next = removePsyFocus(this.actor.system.psyker?.focuses, id);
+    await this.actor.update({ "system.psyker.focuses": next });
   });
 
   html.find(".psy-add-btn").click(async ev => {

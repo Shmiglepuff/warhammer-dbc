@@ -8,13 +8,13 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /* Базовый аппаратный слой (перенесён из cogitator-hardware.css для паритета каскада dev/release) */
-.wh-cog.wh-cog.wh-holo .shx-head {
+.wh-cog.wh-cog.wh-holo.ship .shx-head {
   border-bottom: 1px solid var(--rt-rim);
   background:
     linear-gradient(90deg, color-mix(in srgb, var(--hw-crt) 9%, transparent), transparent 44%),
     linear-gradient(180deg, var(--rt-plate-2), var(--rt-well));
 }
-.wh-cog.wh-cog.wh-holo .shx-reliq {
+.wh-cog.wh-cog.wh-holo.ship .shx-reliq {
   background: linear-gradient(135deg, var(--rt-rim-hi), var(--rt-rim) 58%, var(--rt-rim-lo));
 }
 
@@ -376,7 +376,7 @@ html .application.wh-cog.wh-holo.ship > .whc-casing .whc-footer {
   bottom: -10px;
   height: 11px;
   font-family: var(--cs-f-title);
-  font-size: 8.5px;
+  font-size: 10px;
   color: color-mix(in srgb, var(--cs-rim-hi) 76%, transparent);
 }
 html .application.wh-cog.wh-holo.ship > .whc-casing .whc-led {
@@ -464,7 +464,7 @@ html .application.wh-cog.wh-holo.ship .shx input.shx-name:focus {
 html .application.wh-cog.wh-holo.ship .shx-idgrid { gap: 6px 10px !important; }
 html .application.wh-cog.wh-holo.ship .shx :is(.shx-idgrid label > span, .shx-fld > span, .shx-k) {
   font-family: var(--cs-f-ui) !important;
-  font-size: calc(9.5px + var(--wfz, 0px)) !important;
+  font-size: calc(10px + var(--wfz, 0px)) !important;
   font-weight: 600 !important;
   letter-spacing: 0.13em !important;
   color: var(--cs-rim-hi) !important;
@@ -630,7 +630,7 @@ html .application.wh-cog.wh-holo.ship .window-content > div:has(> nav.sheet-tabs
   border-left-width: 11px !important;
   border-right-width: 11px !important;
   border-radius: 0 !important;
-  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 72 18 72 fill / 5px 11px stretch !important;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 76 18 84 fill / 5px 11px stretch !important;
   background: transparent !important;
   box-shadow: none !important;
   filter: var(--cs-tab-flt) drop-shadow(0 2px 5px rgba(0, 0, 0, 0.75));
@@ -936,22 +936,24 @@ html .application.wh-cog.wh-holo.ship .shx-notes textarea {
   box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.65) !important;
 }
 
-/* Все кнопки листа корабля — родные 7-темные кованые пластины (--rt-chat-btn-url) */
-html .application.wh-cog.wh-holo.ship .window-content button:not(.yd-mark, .wh-sel-opt, .shx-arc, .shx-apo-stbtn),
+/* Все кнопки листа корабля — родные 7-темные кованые пластины (--rt-chat-btn-url), без перекраски квадратных мини-кнопок */
+html .application.wh-cog.wh-holo.ship .window-content button:not(.yd-mark, .wh-sel-opt, .shx-arc, .shx-apo-stbtn, .ship-craft-del, .shx-apo-vqty-btn),
 html .application.wh-cog.wh-holo.ship .window-content label.shx-vs-toggle {
   box-sizing: border-box !important;
-  border: 1px solid transparent !important;
+  border: 4px solid transparent !important;
+  border-left-width: 6px !important;
+  border-right-width: 6px !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
-  border-image-slice: 26 34 26 34 fill !important;
-  border-image-width: 5px 7px !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
+  border-image-width: 4px 6px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.72) !important;
   color: var(--cs-ink-hi) !important;
   font-family: var(--cs-f-ui) !important;
-  font-weight: 600 !important;
-  letter-spacing: 0.05em !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.04em !important;
   text-shadow: 0 1px 3px #000000 !important;
   transition: filter 0.14s ease, color 0.14s ease, transform 0.1s ease;
 }
@@ -1044,7 +1046,7 @@ html .application.wh-cog.wh-holo.ship .shx .shx-hangar-sum > div:not(.shx-bays) 
   min-width: 0 !important;
 }
 html .application.wh-cog.wh-holo.ship .shx .shx-apo-kpi small {
-  font-size: calc(9px + var(--wfz, 0px)) !important;
+  font-size: calc(10px + var(--wfz, 0px)) !important;
   line-height: 1.2 !important;
   letter-spacing: 0.03em !important;
   white-space: nowrap !important;
@@ -1251,7 +1253,7 @@ html .application.wh-cog.wh-holo.ship .brx-char span {
   padding-top: 6px !important;
   max-width: calc(100% - 10px) !important;
   font-family: var(--cs-f-ui) !important;
-  font-size: calc(9.5px + var(--wfz, 0px)) !important;
+  font-size: calc(10px + var(--wfz, 0px)) !important;
   font-weight: 600 !important;
   letter-spacing: 0.02em !important;
   text-transform: uppercase !important;
@@ -1536,10 +1538,11 @@ html .application.wh-cog.wh-holo.ship .window-content .shx .yd-seg button {
   border-image-width: 4px 6px !important;
 }
 html .application.wh-cog.wh-holo.ship .window-content .shx .yd-seg button.on {
-  border-image-source: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) !important;
-  border-image-slice: 18 76 18 84 fill !important;
-  border-image-width: 4px 10px 4px 12px !important;
-  filter: var(--cs-tab-act-flt) drop-shadow(0 0 7px var(--cs-glow)) !important;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
+  border-image-width: 4px 6px !important;
+  box-shadow: inset 0 0 12px color-mix(in srgb, var(--cs-acc) 42%, transparent), 0 0 8px var(--cs-glow) !important;
+  filter: brightness(1.26) drop-shadow(0 0 7px var(--cs-glow)) !important;
   color: #ffffff !important;
   text-shadow: 0 1px 4px #000, 0 0 8px var(--cs-glow) !important;
 }
@@ -1548,14 +1551,16 @@ html .application.wh-cog.wh-holo.ship .window-content .shx .yd-seg button.bad.on
 }
 html .application.wh-cog.wh-holo.ship .window-content .shx .yd-arcpick button {
   min-width: 30px !important;
-  height: 26px !important;
-  padding: 0 6px !important;
+  height: auto !important;
+  min-height: 26px !important;
+  padding: 2px 6px !important;
 }
 html .application.wh-cog.wh-holo.ship .window-content .shx .yd-arcpick button.on {
-  border-image-source: var(--cs-tab-active-url, url("../../assets/rogue-trader/sheet/cs-tab-active.webp")) !important;
-  border-image-slice: 18 76 18 84 fill !important;
-  border-image-width: 4px 8px !important;
-  filter: var(--cs-tab-act-flt) drop-shadow(0 0 6px var(--cs-glow)) !important;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
+  border-image-width: 4px 6px !important;
+  box-shadow: inset 0 0 12px color-mix(in srgb, var(--cs-acc) 42%, transparent), 0 0 7px var(--cs-glow) !important;
+  filter: brightness(1.24) drop-shadow(0 0 6px var(--cs-glow)) !important;
   color: #ffffff !important;
 }
 html .application.wh-cog.wh-holo.ship .yd-cand {
@@ -1606,16 +1611,21 @@ html .application.wh-cog.wh-holo.ship .shx-craft .ship-craft-btns > button {
   display: inline-grid !important;
   place-items: center !important;
 }
-html .application.wh-cog.wh-holo.ship .shx-craft .ship-craft-del {
+html .application.wh-cog.wh-holo.ship .shx-craft .ship-craft-del,
+html .application.wh-cog.wh-holo.ship .shx-apo-vqty button,
+html .application.wh-cog.wh-holo.ship .cargo-qty button {
   display: inline-grid !important;
   place-items: center !important;
-  width: 28px !important;
-  height: 28px !important;
-  border: 1px solid transparent !important;
-  border-image: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) 26 34 26 34 fill / 5px 6px stretch !important;
-  background: transparent !important;
+  width: 26px !important;
+  min-width: 26px !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 0 !important;
+  border: none !important;
+  border-image: none !important;
+  background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat !important;
   color: var(--cs-ink-hi) !important;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.72) !important;
+  box-shadow: none !important;
 }
 html .application.wh-cog.wh-holo.ship .shx-craft .ship-craft-del:hover { color: #ff8e86 !important; filter: brightness(1.22); }
 
@@ -1637,7 +1647,7 @@ html .application.wh-cog.wh-holo.ship .window-content .shx button.shx-apo-stbtn 
   border-left-width: 10px !important;
   border-right-width: 10px !important;
   border-radius: 0 !important;
-  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 72 18 72 fill / 4px 10px stretch !important;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 76 18 84 fill / 4px 10px stretch !important;
   background: transparent !important;
   box-shadow: none !important;
   filter: var(--cs-tab-flt) drop-shadow(0 2px 5px rgba(0, 0, 0, 0.78));
@@ -1924,11 +1934,11 @@ html body .application .sfd-total {
   padding: 7px 12px !important;
 }
 html body .application .sfd-total > span {
-  font-family: var(--cs-f-ui, "WH Oswald", sans-serif) !important;
+  font-family: var(--cs-f-ui, "WH PT Sans Narrow", sans-serif) !important;
   color: var(--cs-rim-hi, #e8ca82) !important;
 }
 html body .application .sfd-total > b {
-  font-family: var(--cs-f-num, "WH Tektur", sans-serif) !important;
+  font-family: var(--cs-f-num, "WH Jura", sans-serif) !important;
   color: var(--cs-ink-hi, #f5ead2) !important;
 }
 html body .application .shx-apo-note {
@@ -1959,4 +1969,41 @@ html body .application .shx-apo-warn {
     justify-content: center !important;
     padding: 0 !important;
   }
+}
+
+/* Перенос 6 характеристик мостика в 3x2, эмблема Апотекариона и Reliquary трюма/верфи */
+@container (max-width: 1080px) {
+  html .application.wh-cog.wh-holo.ship .brx-chars {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+html .application.wh-cog.wh-holo.ship .tab[data-tab="apothecarion"] .shx-apo-head {
+  position: relative;
+  padding-right: 68px !important;
+}
+html .application.wh-cog.wh-holo.ship .tab[data-tab="apothecarion"] .shx-apo-head::after {
+  content: "";
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 50px;
+  height: 50px;
+  background: url("../../assets/rogue-trader/icons/rt-apothecary.webp") center / contain no-repeat;
+  opacity: 0.82;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.85));
+}
+html .application.wh-cog.wh-holo.ship .cargo-img {
+  border: none !important;
+  background: var(--rt-chat-ico-url) center / 100% 100% no-repeat !important;
+  padding: 3px !important;
+}
+html .application.wh-cog.wh-holo.ship :is(.cargo-row-tags span, .yd-props span, .shx-fx) {
+  border: 3px solid transparent !important;
+  border-left-width: 5px !important;
+  border-right-width: 5px !important;
+  border-image: var(--cs-mini-plate-url) var(--cs-mini-plate-slice, 38 46 38 46) fill / 3px 5px stretch !important;
+  background: transparent !important;
+  padding: 1px 7px !important;
 }

@@ -24,7 +24,7 @@
     </details>
 
     {{#each combatRefs}}
-    <details class="gmc-block gmc-ref-acc">
+    <details class="gmc-block gmc-ref-acc"{{#if @first}} open{{/if}}>
       <summary class="gmc-acc-sum"><span>{{title}}</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
       <ul class="gmc-ref-rows">
         {{#each rows}}<li><span>{{this.[0]}}</span><b>{{this.[1]}}</b></li>{{/each}}

@@ -48,7 +48,7 @@
   font-variant: small-caps;
   font-weight: 700;
   font-size: calc(13px + var(--wfz2, 0px));
-  letter-spacing: 0.16em;
+  letter-spacing: 0.06em;
   color: var(--cog-brass-3);
   text-shadow: 0 0 6px rgba(var(--cr-e6c983), 0.25), 0 1px 0 #000000;
 }
@@ -67,7 +67,7 @@
   content: "Λ-" counter(cogpanel, decimal-leading-zero);
   position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
   font-family: var(--cog-font-data); font-variant: normal;
-  font-size: calc(9px + var(--wfz, 0px)); letter-spacing: 0.1em; font-weight: 400;
+  font-size: calc(10px + var(--wfz, 0px)); letter-spacing: 0.1em; font-weight: 400;
   color: rgba(var(--cr-e6c983), 0.45);
 }
 /* Заголовки со своим содержимым справа (кнопки, метки) — без адреса */
@@ -284,7 +284,7 @@ body.wh-anim-focus .application.wh-cog.wh-cog:not(.wh-live) > .window-content > 
 .wh-cog.wh-cog.wh-holo :is(.items-table, .gear-table) tbody tr:hover td:first-child { position: relative; }
 .wh-cog.wh-cog.wh-holo :is(.items-table, .gear-table) tbody tr:hover td:first-child::before {
   content: "►"; position: absolute; left: -1px; top: 50%; transform: translateY(-50%);
-  font-size: calc(8px + var(--wfz, 0px)); color: var(--cog-amber); text-shadow: 0 0 4px var(--cog-amber);
+  font-size: calc(10px + var(--wfz, 0px)); color: var(--cog-amber); text-shadow: 0 0 4px var(--cog-amber);
 }
 
 /* Флажки — единый вид для всей системы: themes/core-ui.css. */
@@ -311,13 +311,13 @@ body.wh-anim-focus .application.wh-cog.wh-cog:not(.wh-live) > .window-content > 
 /* Боковой «код» заголовка (// PSY, // COR): мелкая гравировка справа, не ломает узкие панели */
 .wh-cog.wh-cog.wh-holo .panel-title .side-code {
   margin-left: auto; padding-left: 6px; flex: none;
-  font-size: calc(9.5px + var(--wfz, 0px)); letter-spacing: .12em; opacity: .6; white-space: nowrap;
+  font-size: calc(10px + var(--wfz, 0px)); letter-spacing: .12em; opacity: .6; white-space: nowrap;
   font-family: var(--cog-font-data, monospace); color: var(--cog-brass-3, var(--c-c9a35a));
 }
 .wh-cog.wh-cog.wh-holo .panel-title:has(> .side-code) { overflow: hidden; padding-right: 8px; }
 /* В узкой боковой колонке код уходит отдельной строкой-гравировкой под заголовок */
 .wh-cog.wh-cog.wh-holo .panel-side > .panel-title:has(> .side-code) { flex-wrap: wrap; row-gap: 0; }
-.wh-cog.wh-cog.wh-holo .panel-side > .panel-title > .side-code { flex-basis: 100%; margin-left: 0; padding-left: 0; font-size: calc(9.5px + var(--wfz, 0px)); line-height: 1.1; }
+.wh-cog.wh-cog.wh-holo .panel-side > .panel-title > .side-code { flex-basis: 100%; margin-left: 0; padding-left: 0; font-size: calc(10px + var(--wfz, 0px)); line-height: 1.1; }
 
 /* Вкладки, не являющиеся .sheet-tabs (орда и др.): иконка + подпись с зазором */
 .wh-cog.wh-cog .tabs .item:has(> i + span) { display: flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }

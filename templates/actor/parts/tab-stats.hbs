@@ -33,7 +33,8 @@
     {{/if}}
   </div>
 
-  {{!-- ── Безумие и Порча ── --}}
+  {{!-- ── Безумие и Порча (для смертных и Демон-Принцев; у Демонов скрыто) ── --}}
+  {{#unless (eq actor.type "daemon")}}
   <div class="stx-mind">
     <div class="stx-meter stx-insanity">
       <span class="stx-m-title" data-tooltip="Безумие">БЕЗУМИЕ</span>
@@ -54,6 +55,7 @@
       <span class="stx-m-btns"><button type="button" class="side-roll-btn corruption-roll" data-tooltip="Проверка Воли на Порчу">Проверка</button></span>
     </div>
   </div>
+  {{/unless}}
 
   {{!-- ── Навыки ── --}}
   <div class="skills-panel stx-skills">

@@ -229,6 +229,7 @@ function gearPackIdsForKind(kind) {
   if (kind === "system") return ["armour-systems"];
   if (kind === "melee" || kind === "ranged" || kind === "weapons") return ["weapons"];
   if (kind === "armor") return ["armor"];
+  if (kind === "forcefield" || kind === "shields") return ["shields"];
   return ["gear", "tools"];
 }
 
@@ -906,6 +907,7 @@ export class GearGrantCreationMixin {
       if (gearCtx) {
         const reqKind = packId === "implants" ? "implant"
           : packId === "armor" ? "armor"
+          : packId === "shields" ? "forcefield"
           : packId === "weapon-mods" ? "weaponMod"
           : packId === "armor-mods" ? "armorMod"
           : "gear";

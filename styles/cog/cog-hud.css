@@ -933,7 +933,7 @@ html.wh-theme-chaos.wh-accent-nurgle .whx-stage {
 }
 .whx-sp-lbl {
   font: 700 9px/1 var(--f-label);
-  letter-spacing: 0.14em;
+  letter-spacing: 0.06em;
   color: var(--hud-label);
   text-transform: uppercase;
 }
@@ -1287,7 +1287,7 @@ html.wh-theme-haemonculi .whx-sock-top { top: -15px; }
 html.wh-theme-haemonculi .whx-sock-bot { bottom: -16px; }
 html.wh-theme-haemonculi .whx-pedestal { left: 42.4%; top: 66.4%; width: 15.2%; height: 8.4%; }
 html.wh-theme-haemonculi .whx-ped-side { gap: 1px; }
-html.wh-theme-haemonculi .whx-ped-side small { font-size: 8.5px; }
+html.wh-theme-haemonculi .whx-ped-side small { font-size: 10px; }
 html.wh-theme-haemonculi .whx-ped-side b { font-size: 13.5px; }
 html.wh-theme-haemonculi .whx-fate-arc { top: 61.4%; }
 html.wh-theme-haemonculi .whx-port-name { top: 53.8%; }
@@ -1320,7 +1320,7 @@ html.wh-theme-harlequin .whx-sock-top { top: -13px; }
 html.wh-theme-harlequin .whx-sock-bot { bottom: -13px; }
 html.wh-theme-harlequin .whx-pedestal { left: 40.8%; top: 69.5%; width: 18.4%; height: 10.4%; }
 html.wh-theme-harlequin .whx-ped-side { gap: 1px; }
-html.wh-theme-harlequin .whx-ped-side small { font-size: 8.5px; }
+html.wh-theme-harlequin .whx-ped-side small { font-size: 10px; }
 html.wh-theme-harlequin .whx-ped-side b { font-size: 13.5px; }
 html.wh-theme-harlequin .whx-fate-arc { top: 64.4%; }
 html.wh-theme-harlequin .whx-port-name { top: 57.6%; }
@@ -1350,7 +1350,7 @@ html.wh-theme-drukhari .whx-socket.is-main { left: 34.35%; }
 html.wh-theme-drukhari .whx-socket.is-off  { left: 58.55%; }
 html.wh-theme-drukhari .whx-pedestal { left: 41.4%; top: 66.2%; width: 17.2%; height: 8.8%; }
 html.wh-theme-drukhari .whx-ped-side { gap: 1px; }
-html.wh-theme-drukhari .whx-ped-side small { font-size: 8.5px; }
+html.wh-theme-drukhari .whx-ped-side small { font-size: 10px; }
 html.wh-theme-drukhari .whx-ped-side b { font-size: 13.5px; }
 html.wh-theme-drukhari .whx-fate-arc { top: 61.4%; }
 html.wh-theme-drukhari .whx-port-name { top: 53.8%; }
@@ -1623,7 +1623,7 @@ html.wh-theme-harlequin .whx-wpn-hbtn.is-main.on { color: #fcf6ec; }
 .whx-dr-env { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .whx-dr-env > div { display: grid; grid-template-columns: 22px 1fr; grid-template-rows: auto auto; align-items: center; column-gap: 6px; padding: 4px 8px; border-radius: 2px; border: 1px solid color-mix(in srgb, var(--c, var(--hud-ranged)) 38%, transparent); border-left: 3px solid var(--c, var(--hud-ranged)); background: rgba(0, 0, 0, 0.36); }
 .whx-dr-env .whx-env-ic { grid-row: span 2; font-size: 16px; text-align: center; color: var(--c); }
-.whx-dr-env small { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--hud-muted); }
+.whx-dr-env small { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--hud-muted); }
 .whx-dr-env b { font: 600 13px var(--f-label); color: var(--hud-ink-hi); }
 .whx-dr-env b em { font: 700 11px var(--f-data); font-style: normal; color: var(--hud-label); }
 .whx-dr-env > div.danger { animation: whxBlink 1.6s steps(2) infinite; }
@@ -1663,6 +1663,49 @@ body.wh-hud-on.wh-hotbar-on #hotbar::after  { right: -58px; transform: translate
 html.wh-theme-night body.wh-hud-on.wh-hotbar-on #hotbar::before,
 html.wh-theme-night body.wh-hud-on.wh-hotbar-on #hotbar::after { width: 48px; height: 40px; }
 html.wh-theme-night body.wh-hud-on.wh-hotbar-on #hotbar::before { left: -44px; }
+
+/* ── Реликвийное оформление выдвижных ящиков Token HUD (.whx-drawer) и попапа оружия (.whx-sock-pop) ── */
+.whx-bar .whx-tab {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.whx-bar .whx-tab span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.whx-bar:not(.whs4):not(.whx-ship) .whx-drawer,
+.whx-sock-pop {
+  border: 9px solid transparent !important;
+  border-radius: 2px !important;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp")) !important;
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill !important;
+  border-image-width: 10px !important;
+  border-image-repeat: stretch !important;
+  background: var(--rt-shell-0, #060908) !important;
+  filter: drop-shadow(0 -8px 22px rgba(0, 0, 0, 0.92));
+}
+.whx-bar:not(.whs4):not(.whx-ship) .whx-drawer .whx-dr-h {
+  margin: -4px -4px 8px !important;
+  padding: 3px 10px !important;
+  border: 4px solid transparent !important;
+  border-left-width: 12px !important;
+  border-right-width: 12px !important;
+  border-image: var(--cs-sec-bar-url, url("../../assets/rogue-trader/sheet/cs-sec-bar.webp")) 15 62 15 62 fill / 4px 12px stretch !important;
+  background: transparent !important;
+  font-family: var(--cs-f-title) !important;
+  color: var(--rt-title) !important;
+}
+.whx-bar:not(.whs4):not(.whx-ship) :is(.whx-skill, .whx-dr-tracks > div, .whx-dr-env > div) {
+  border: 4px solid transparent !important;
+  border-left-width: 6px !important;
+  border-right-width: 6px !important;
+  border-image: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp")) 40 50 40 50 fill / 4px 6px stretch !important;
+  background: transparent !important;
+  height: auto !important;
+  min-height: 26px !important;
+}
 html.wh-theme-night body.wh-hud-on.wh-hotbar-on #hotbar::after  { right: -44px; }
 html.wh-theme-chaos body.wh-hud-on.wh-hotbar-on #hotbar::before,
 html.wh-theme-chaos body.wh-hud-on.wh-hotbar-on #hotbar::after { width: 38px; height: 44px; }

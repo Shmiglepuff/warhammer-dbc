@@ -103,7 +103,7 @@
   border: 5px solid transparent;
   border-radius: 0;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
-  border-image-slice: 26 34 26 34 fill;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill;
   border-image-width: 5px 8px;
   border-image-repeat: stretch;
   background: transparent;
@@ -444,7 +444,7 @@
 .hk-math-eyebrow {
   font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
   font-size: calc(11px + var(--wfz, 0px));
-  letter-spacing: 0.16em;
+  letter-spacing: 0.06em;
   color: var(--hk-rim-hi);
   opacity: 0.82;
   margin-bottom: 8px;
@@ -488,7 +488,7 @@
   border: 5px solid transparent;
   border-radius: 0;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
-  border-image-slice: 26 34 26 34 fill;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill;
   border-image-width: 5px 8px;
   border-image-repeat: stretch;
   background: transparent;
@@ -584,7 +584,7 @@
   border: 5px solid transparent;
   border-radius: 0;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
-  border-image-slice: 26 34 26 34 fill;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill;
   border-image-width: 5px 8px;
   border-image-repeat: stretch;
   background: transparent;
@@ -920,14 +920,17 @@
 }
 .hk-sig-arr {
   width: 46px;
-  height: 24px !important;
+  height: auto !important;
+  min-height: 26px !important;
   display: inline-grid;
   place-items: center;
-  border: 4px solid transparent;
+  border: 3px solid transparent;
+  border-left-width: 5px;
+  border-right-width: 5px;
   border-radius: 0;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
-  border-image-slice: 26 34 26 34 fill;
-  border-image-width: 4px 6px;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill;
+  border-image-width: 3px 5px;
   border-image-repeat: stretch;
   background: transparent;
   color: var(--hk-rim-hi);
@@ -942,7 +945,10 @@
 .hk-sig-lock-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--hk-muted); opacity: 0.3; }
 
 .hk-sig-port {
-  width: 44px;
+  min-width: 44px;
+  width: auto;
+  max-width: 68px;
+  padding: 0 4px;
   height: 28px;
   display: inline-flex;
   align-items: center;
@@ -950,12 +956,14 @@
   border-radius: 2px;
   border: 1px solid transparent;
   background: transparent;
-  font-family: var(--cs-f-num, monospace);
+  font-family: var(--cs-f-num, "WH Jura", sans-serif);
   font-size: 11.5px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   color: var(--hk-muted);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .hk-sig-port.in.active {
   border-color: var(--hk-fg);
@@ -1170,7 +1178,7 @@
   padding: 5px 13px;
   border: 5px solid transparent;
   border-radius: 0;
-  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 28 18 28 fill / 5px 8px stretch;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 76 18 84 fill / 5px 8px stretch;
   background: transparent;
   color: var(--hk-muted);
   font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
@@ -2585,7 +2593,7 @@
   right: 4px;
   font-style: normal;
   font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
-  font-size: 9px;
+  font-size: 10px;
   color: var(--hk-crit);
   letter-spacing: 0.06em;
 }

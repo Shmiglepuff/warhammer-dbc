@@ -267,7 +267,7 @@
   border-left-width: 10px !important;
   border-right-width: 10px !important;
   border-radius: 0 !important;
-  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 72 18 72 fill / 4px 10px stretch !important;
+  border-image: var(--cs-tab-idle-url, url("../../assets/rogue-trader/sheet/cs-tab-idle.webp")) 18 76 18 84 fill / 4px 10px stretch !important;
   background: transparent !important;
   color: var(--cs-ink, var(--rt-bone, #e2d7be)) !important;
   font-family: var(--cs-f-ui, var(--wf-label, sans-serif));
@@ -340,7 +340,7 @@
   border: 4px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
-  border-image-slice: 26 34 26 34 fill !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
   border-image-width: 4px 6px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
@@ -1254,7 +1254,7 @@
   border: 5px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
-  border-image-slice: 26 34 26 34 fill !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
   border-image-width: 5px 7px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
@@ -1295,11 +1295,11 @@
   justify-content: flex-start;
   gap: 4px;
   padding: 8px 11px;
-  border: 5px solid transparent !important;
+  border: 6px solid transparent !important;
   border-radius: 0 !important;
-  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
-  border-image-slice: 26 34 26 34 fill !important;
-  border-image-width: 5px 7px !important;
+  border-image-source: var(--cs-mini-plate-url, url("../../assets/rogue-trader/sheet/cs-mini-plate.webp")) !important;
+  border-image-slice: var(--cs-mini-plate-slice, 38 46 38 46) fill !important;
+  border-image-width: 6px 8px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
   text-align: left;
@@ -1389,7 +1389,7 @@
   border: 5px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
-  border-image-slice: 26 34 26 34 fill !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
   border-image-width: 5px 7px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
@@ -1509,7 +1509,7 @@
   border: 4px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
-  border-image-slice: 26 34 26 34 fill !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
   border-image-width: 4px 6px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
@@ -1665,7 +1665,7 @@
   border: 5px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
-  border-image-slice: 26 34 26 34 fill !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
   border-image-width: 5px 7px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
@@ -1757,7 +1757,7 @@ html .application.wh-changelog-app > .window-content {
   border: 4px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
-  border-image-slice: 26 34 26 34 fill !important;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill !important;
   border-image-width: 4px 6px !important;
   border-image-repeat: stretch !important;
   background: transparent !important;
@@ -1833,7 +1833,7 @@ html .application.wh-changelog-app > .window-content {
   border-radius: 2px;
   font-family: var(--cs-f-ui, sans-serif);
   font-weight: 700;
-  font-size: calc(9px + var(--wfz, 0px));
+  font-size: calc(10px + var(--wfz, 0px));
   line-height: 1.2;
   font-style: normal;
   text-transform: uppercase;
@@ -2034,7 +2034,7 @@ html .application.wh-changelog-app > .window-content {
   border: 4px solid transparent;
   border-radius: 0;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
-  border-image-slice: 26 34 26 34 fill;
+  border-image-slice: var(--rt-chat-btn-slice, 30 44 30 44) fill;
   border-image-width: 4px 6px;
   border-image-repeat: stretch;
   background: transparent;

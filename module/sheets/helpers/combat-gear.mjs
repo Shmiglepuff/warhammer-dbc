@@ -34,12 +34,19 @@ export const IMPL_CAT = {
 
 const IMPL_QUAL = { poor: "Poor.Q", common: "Comm.Q", good: "Good.Q", best: "Best.Q", artisan: "Arts.Q" };
 
-/** Собрать данные силовых щитов и встроенных дефлекторов имплантов. */
+/** Собрать данные силовых щитов и встроенных дефлекторов имплантов (+ врождённые щиты демонов). */
 export function buildShieldData(actor) {
   // Собираем щиты из двух источников: предметы forcefield (state в system.*) и
   // импланты со встроенным дефлектором (state в system.shield.*, напр. Боевые Латы).
+  const isDaemonActor = actor?.type === "daemon" || actor?.type === "demonPrince";
+  const sorcerousOff = Boolean(
+    typeof actor?.getFlag === "function"
+      ? actor.getFlag("warhammer-dbc", "sorcerousBarrierOff")
+      : actor?.flags?.["warhammer-dbc"]?.sorcerousBarrierOff
+  );
+  const itemList = actor?.items?.contents ?? (Array.isArray(actor?.items) ? actor.items : []);
   const sources = [];
-  for (const i of actor.items.contents) {
+  for (const i of itemList) {
     if (i.type === "forcefield") sources.push({ item: i, s: i.system });
     else if (
       (i.type === "implant" || i.type === "cybernetic")
@@ -50,7 +57,9 @@ export function buildShieldData(actor) {
     }
   }
   const allShields = sources.map(({ item: i, s }) => {
-    const statusKey = s.status || "inactive";
+    const isSuppressedBarrier = isDaemonActor && sorcerousOff && i.type === "forcefield"
+      && /Sorcerous Barrier|Чародейский Барьер/i.test(i.name || "");
+    const statusKey = isSuppressedBarrier ? "inactive" : (s.status || "inactive");
     const status = SHIELD_STATUS[statusKey] || SHIELD_STATUS.inactive;
     const isActive = statusKey === "active";
     return {
@@ -64,9 +73,9 @@ export function buildShieldData(actor) {
       ratingMax:         s.ratingMax          ?? 0,
       overloadThreshold: s.overloadThreshold  ?? 0,
       isSpecialRating:   s.isSpecialRating    || false,
-      currentRating:     s.currentRating      ?? 0,
+      currentRating:     isSuppressedBarrier ? 0 : (s.currentRating ?? 0),
       isActive,
-      equipped:          i.type === "forcefield" ? (s.equipped || isActive) : isActive,
+      equipped:          i.type === "forcefield" ? (isActive && (s.equipped || isActive)) : isActive,
       status:            statusKey,
       statusKey,
       statusLabel:       status.label,
@@ -79,14 +88,67 @@ export function buildShieldData(actor) {
     };
   });
 
-  const activeRaw    = allShields.find(s => s.isActive);
-  const activeShield = activeRaw
+  // Врождённые демонические щиты: Чародейский Барьер (Тзинч 1–35) и Истинная Форма (Сквозной 1–10).
+  const innateDaemonShields = [];
+  if (isDaemonActor) {
+    const alg = actor.system?.allegiance || "undivided";
+    const form = actor.system?.form || "trueForm";
+    if (alg === "tzeentch" && !sorcerousOff) {
+      innateDaemonShields.push({
+        id: "innate-sorcerous-barrier",
+        name: "Чародейский Барьер (Тзинч)",
+        isInnate: true,
+        innateKind: "sorcerousBarrier",
+        canToggle: true,
+        shieldNature: "warp",
+        shieldType: "dome",
+        shieldTypeLabel: "Купол · Тзинч",
+        ratingMin: 1,
+        ratingMax: 35,
+        currentRating: 35,
+        overloadThreshold: 0,
+        overloadMax: 35,
+        isActive: true,
+        status: "active",
+        statusKey: "active"
+      });
+    }
+    if (form === "trueForm") {
+      innateDaemonShields.push({
+        id: "innate-true-form-shield",
+        name: "Истинная Форма (Сквозной щит)",
+        isInnate: true,
+        innateKind: "trueForm",
+        canToggle: false,
+        shieldNature: "warp",
+        shieldType: "penetrating",
+        shieldTypeLabel: "Сквозной · Истинная Форма",
+        ratingMin: 1,
+        ratingMax: 10,
+        currentRating: 10,
+        overloadThreshold: 0,
+        overloadMax: 10,
+        isActive: true,
+        status: "active",
+        statusKey: "active"
+      });
+    }
+  }
+
+  const activeRaw = allShields
+    .filter(s => s.isActive)
+    .sort((a, b) => (b.currentRating ?? 0) - (a.currentRating ?? 0))[0] || null;
+  const bestInnate = innateDaemonShields[0] || null;
+  let activeShield = activeRaw
     ? { ...activeRaw, overloadMax: activeRaw.currentRating + activeRaw.overloadThreshold }
     : null;
+  if (bestInnate && (!activeShield || (activeShield.currentRating ?? 0) < bestInnate.currentRating)) {
+    activeShield = bestInnate;
+  }
 
   const inactiveShields = allShields.filter(s => s.status === "inactive");
 
-  return { gearForcefields: allShields, activeShield, inactiveShields };
+  return { gearForcefields: allShields, activeShield, inactiveShields, innateDaemonShields };
 }
 
 /** Заполнить контекст боевых карточек оружия для вкладки «Бой». */

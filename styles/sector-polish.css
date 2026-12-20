@@ -443,7 +443,7 @@
   fill: color-mix(in srgb, var(--c, #c49e56) 56%, #e6d7b4);
   opacity: 0.62;
   font-weight: 700;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.06em;
   paint-order: stroke;
   stroke: rgba(3, 4, 8, 0.88);
   stroke-width: calc(3.6px * var(--k, 1));
@@ -492,7 +492,7 @@
 }
 #wh-sector .sx-label {
   opacity: 0.8;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.06em;
   paint-order: stroke;
   stroke: rgba(3, 4, 8, 0.92);
   stroke-width: calc(3.2px * var(--k, 1));
@@ -503,7 +503,7 @@
 #wh-sector .sv-zone-lbl {
   font-size: calc(11px * var(--inv, 1)) !important;
   fill: rgba(217, 194, 140, 0.44);
-  letter-spacing: 0.2em;
+  letter-spacing: 0.06em;
   font-weight: 600;
 }
 #wh-sector .sv-moon-up {

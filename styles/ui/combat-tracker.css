@@ -297,7 +297,7 @@
   border-radius: 1px;
   background: var(--rt-well, rgba(0, 0, 0, 0.55));
   color: var(--rt-muted, var(--u-dim));
-  font-size: 9px;
+  font-size: 10px;
   line-height: 1;
   cursor: pointer;
 }
@@ -450,7 +450,7 @@
   color: var(--rt-muted, var(--u-dim));
   font-family: var(--wf-data, "WH Tektur", sans-serif);
   font-variant-numeric: tabular-nums;
-  font-size: calc(9.5px + var(--wfz, 0px));
+  font-size: calc(10px + var(--wfz, 0px));
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }

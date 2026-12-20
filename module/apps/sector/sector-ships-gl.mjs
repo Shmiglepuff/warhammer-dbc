@@ -117,24 +117,23 @@ export function computeShipWorldPose(f, orbIdx, hostNode, A, nodes, allPos, time
     };
   }
 
-  // Штатное патрулирование на внешней 3D-орбите (снаружи расширенных планетарных колец)
+  // Штатная стоянка на фиксированной орбитальной точке системы (без кружения и качания)
   const orbScale = Math.max(1.0, Math.min(2.6, Math.sqrt(Math.max(cw, ch) / 2000)));
   const orbR = (82 + orbIdx * 18) * orbScale;
-  const orbRate = 0.085 / (1 + orbIdx * 0.25);
-  const ang = ((-105 + orbIdx * 48) * Math.PI) / 180 + timeSec * orbRate;
-  const bobY = Math.sin(ang + orbIdx) * 2.4;
+  const orbRate = 0;
+  const ang = ((-105 + orbIdx * 48) * Math.PI) / 180;
   const pos = [
     hostWx + Math.cos(ang) * orbR,
-    hostWy + 6.0 + bobY,
+    hostWy + 6.0,
     hostWz + Math.sin(ang) * orbR
   ];
   const prevAng = ang - 0.08;
   const prevPos = [
     hostWx + Math.cos(prevAng) * orbR,
-    hostWy + 6.0 + Math.sin(prevAng + orbIdx) * 2.4,
+    hostWy + 6.0,
     hostWz + Math.sin(prevAng) * orbR
   ];
-  // Касательная орбиты по росту ang: (-sin(ang), 0, +cos(ang)); нос корабля направлен вдоль -X (yaw = atan2(dz, -dx))
+  // Стабильный курс вдоль касательной стоянки (нос корабля направлен вдоль -X: yaw = atan2(dz, -dx))
   const yaw = Math.atan2(Math.cos(ang), Math.sin(ang));
   return {
     pos,
@@ -142,7 +141,7 @@ export function computeShipWorldPose(f, orbIdx, hostNode, A, nodes, allPos, time
     hostPos: [hostWx, hostWy, hostWz],
     yaw,
     pitch: 0,
-    bank: -0.11,
+    bank: 0,
     orbAng: ang,
     orbR,
     orbRate,
@@ -198,49 +197,26 @@ export class SectorShipsGL {
       const cG = (isRaider ? 0.44 : f.rel === "player" ? 1.15 : 1.12) * boost;
       const cB = (isRaider ? 0.24 : f.rel === "player" ? 1.65 : 0.56) * boost;
 
-      if (pose.isJumping) {
-        const dx = pose.pos[0] - pose.prevPos[0];
-        const dy = pose.pos[1] - pose.prevPos[1];
-        const dz = pose.pos[2] - pose.prevPos[2];
-        const tx = pose.pos[0] - dx * 2.8;
-        const ty = pose.pos[1] - dy * 2.8;
-        const tz = pose.pos[2] - dz * 2.8;
-        const spanX = pose.pos[0] - tx, spanY = pose.pos[1] - ty, spanZ = pose.pos[2] - tz;
-        for (let si = 0; si < segs; si++) {
-          const t0 = si / segs;
-          const t1 = (si + 1) / segs;
-          ptr = pushShipWakeScalar(
-            buf, ptr,
-            tx + spanX * t0, ty + spanY * t0, tz + spanZ * t0,
-            tx + spanX * t1, ty + spanY * t1, tz + spanZ * t1,
-            dx, dy, dz, dx, dy, dz,
-            halfW * (0.3 + t0 * 1.4),
-            halfW * (0.3 + t1 * 1.4),
-            cR, cG, cB, t0 * t0 * 0.92, t1 * t1 * 0.92
-          );
-        }
-        continue;
-      }
+      if (!pose.isJumping) continue;
 
-      const [hx, hy, hz] = pose.hostPos;
-      const orbR = pose.orbR;
-      const oIdx = pose.orbIdx || 0;
-      const span = 0.72;
+      const dx = pose.pos[0] - pose.prevPos[0];
+      const dy = pose.pos[1] - pose.prevPos[1];
+      const dz = pose.pos[2] - pose.prevPos[2];
+      const tx = pose.pos[0] - dx * 2.8;
+      const ty = pose.pos[1] - dy * 2.8;
+      const tz = pose.pos[2] - dz * 2.8;
+      const spanX = pose.pos[0] - tx, spanY = pose.pos[1] - ty, spanZ = pose.pos[2] - tz;
       for (let si = 0; si < segs; si++) {
         const t0 = si / segs;
         const t1 = (si + 1) / segs;
-        const a0 = pose.orbAng - (1 - t0) * span;
-        const a1 = pose.orbAng - (1 - t1) * span;
-        const ca0 = Math.cos(a0), sa0 = Math.sin(a0);
-        const ca1 = Math.cos(a1), sa1 = Math.sin(a1);
         ptr = pushShipWakeScalar(
           buf, ptr,
-          hx + ca0 * orbR, hy + 6.0 + Math.sin(a0 + oIdx) * 2.4, hz + sa0 * orbR,
-          hx + ca1 * orbR, hy + 6.0 + Math.sin(a1 + oIdx) * 2.4, hz + sa1 * orbR,
-          -sa0, 0, ca0, -sa1, 0, ca1,
-          halfW * (0.28 + t0 * 1.15),
-          halfW * (0.28 + t1 * 1.15),
-          cR, cG, cB, t0 * t0 * 0.85, t1 * t1 * 0.85
+          tx + spanX * t0, ty + spanY * t0, tz + spanZ * t0,
+          tx + spanX * t1, ty + spanY * t1, tz + spanZ * t1,
+          dx, dy, dz, dx, dy, dz,
+          halfW * (0.3 + t0 * 1.4),
+          halfW * (0.3 + t1 * 1.4),
+          cR, cG, cB, t0 * t0 * 0.92, t1 * t1 * 0.92
         );
       }
     }

@@ -97,7 +97,7 @@
 .wh-cog .bsx-foot {
   display: flex; justify-content: space-between; gap: 8px; padding: 4px 2px 0; margin-top: 2px;
   border-top: 1px dashed color-mix(in srgb, var(--th-phos-mid, var(--c-5fd39a)) 18%, transparent);
-  font-family: var(--cog-font-data); font-size: calc(9.5px + var(--wfz, 0px)); color: var(--cog-phos-dim);
+  font-family: var(--cog-font-data); font-size: calc(10px + var(--wfz, 0px)); color: var(--cog-phos-dim);
 }
 
 /* ── Подвкладка «Аугметика» ─────────────────────────────────────────── */
@@ -120,4 +120,4 @@
 .wh-cog .bsx-aug-item:hover .bsx-aug-name { color: var(--cog-phos-hi); text-decoration: underline dotted; }
 .wh-cog .bsx-aug-dot { width: 6px; height: 6px; flex: none; transform: rotate(45deg); }
 .wh-cog .bsx-aug-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--cog-phos); }
-.wh-cog .bsx-aug-cat { flex: none; font-size: calc(9.5px + var(--wfz, 0px)); opacity: .85; font-family: var(--cog-font-label); letter-spacing: .05em; }
+.wh-cog .bsx-aug-cat { flex: none; font-size: calc(10px + var(--wfz, 0px)); opacity: .85; font-family: var(--cog-font-label); letter-spacing: .05em; }
