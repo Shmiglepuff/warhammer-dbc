@@ -164,7 +164,7 @@ test("v0.8.33 eager JS boot graph excludes lazy-split mixins, psy-dialog, custom
 
 test("v0.8.33 manifest version and changelog entries (0.8.33 + friend 0.8.32) are aligned", () => {
   const manifest = JSON.parse(read("system.json"));
-  assert.match(manifest.version, /^0\.8\.(?:3[3-9]|[4-9]\d)$/);
+  assert.match(manifest.version, /^(?:0\.8\.(?:3[3-9]|[4-9]\d|\d{3,})|0\.(?:9|[1-9]\d+)\.\d+|[1-9]\d*\.\d+\.\d+)$/);
   const r33 = CHANGELOG_RELEASES.find(r => r.version === "0.8.33");
   const r32 = CHANGELOG_RELEASES.find(r => r.version === "0.8.32");
   assert.ok(r33, "0.8.33 changelog entry must be present");
