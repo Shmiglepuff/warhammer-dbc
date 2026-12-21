@@ -9,6 +9,7 @@ import { qualityEffects } from "../../../constants/quality.mjs";
 import { fieldModeEffects } from "../../../constants/drukhari-armor-fields.mjs";
 import { isHelmetOffEffective } from "../../../constants/power-armour-history.mjs";
 import { itemHasMech } from "../../../constants/mech-slugs.mjs";
+import { resolveHardenedSkinAP } from "../../../constants/haemonculus-stages.mjs";
 import { HIT_LOCATIONS, SECOND_KEY } from "./predicates.mjs";
 
 function emptyLocMap() {
@@ -32,8 +33,8 @@ function combineStackBucket(bucket) {
 }
 
 function calcLocationAP(rawBase, loc, opts) {
-  if (loc === "head" && opts.itemHelmetOff) return 0;
-  const base = (opts.isHardenedSkin && rawBase > 0) ? opts.hardenedSkinAP : rawBase;
+  if (loc === "head" && opts.itemHelmetOff && !opts.isHardenedSkin) return 0;
+  const base = opts.isHardenedSkin ? opts.hardenedSkinAP : rawBase;
   const locMod = armorModApForLocation(opts.aFx, loc);
   const modEff = base > 0 ? locMod : Math.max(0, locMod - (opts.aFx.apAll || 0));
   const qAdd = (base > 0 && opts.qArmor.apAll) ? opts.qArmor.apAll : 0;
@@ -62,6 +63,7 @@ export function prepareArmorAbsorption(ctx) {
   system.fieldBlunted    = null;
   system.fieldPsyMod     = null;
   system.fieldShield     = null;
+  system.hardenedSkin    = null;
 
   const tb = chars.t?.bonus ?? 0;
 
@@ -98,13 +100,26 @@ export function prepareArmorAbsorption(ctx) {
     const hist = paHistoriesByArmor.get(item) || null;
     const aFx = armorModFxByArmor.get(item) || getArmorModEffects(actor, item);
     const qArmor = qualityEffects(item).auto;
-    const hardenedSkinAP = system.haemActive?.hardenedSkinAP || 0;
-    const isHardenedSkin = hardenedSkinAP > 0 && itemHasMech(item, "hardened-skin");
+    const hsInfo = resolveHardenedSkinAP(actor, item, {
+      tb,
+      totalUnnaturalI: system.haemActive?.totalUnnaturalI,
+      haemActive: system.haemActive
+    });
+    const isHardenedSkin = Boolean(hsInfo);
+    const hardenedSkinAP = hsInfo ? hsInfo.baseAP : 0;
     const calcOpts = { itemHelmetOff, isHardenedSkin, hardenedSkinAP, aFx, qArmor, hasArmourMonger, hist };
 
     const ap = {};
     for (const k of HIT_LOCATIONS) {
       ap[k] = calcLocationAP(Number(s[k]) || 0, k, calcOpts);
+    }
+    if (hsInfo) {
+      system.hardenedSkin = {
+        ...hsInfo,
+        itemId: item.id ?? item._id ?? "",
+        name: item.name || "",
+        effectiveAP: ap.body
+      };
     }
 
     if (qArmor.agiTestMod) armorQualityMods.agiMod = Math.min(armorQualityMods.agiMod, qArmor.agiTestMod);

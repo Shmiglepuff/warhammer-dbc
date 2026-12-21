@@ -260,6 +260,8 @@ export const COMBAT_ITEM_DEFAULTS = {
     "weight": 0,
     "properties": [],
     "strengthBonus": 0,
+    "woundsBonus": 0,
+    "woundsFormula": "",
     "wpBonus": 0,
     "drukhari": false,
     "eldar": false,

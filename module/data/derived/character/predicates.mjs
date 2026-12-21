@@ -51,7 +51,7 @@ export function fatiguePenaltyForActor(actor, charKey, opts = {}) {
 
 /** Armour Training (стр. 86): специализация таланта (в имени или поле) по основе слова. */
 export function armorTrainingFits(t, s, terminator) {
-  if (s.drukhari) return /друкх|drukh/.test(t);
+  if (s.drukhari || s.armorType === "drukhari") return /друкх|drukh|ячеист|mesh|экзот|exotic/.test(t);
   if (terminator && /термин|termin/.test(t)) return true;
   switch (s.armorType) {
     case "power":

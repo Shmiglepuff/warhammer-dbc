@@ -106,7 +106,7 @@ export async function executeActorGearModExchange(actor, { itemId, mods = [], gm
     const isPowerSys = packId === "armour-systems" || d.system?.category === "powerSystem";
     const hostOk = host && (
       (d.type === "weaponMod" && host.type === "weapon")
-      || (isPowerSys && host.type === "armor" && (host.system?.armorType === "power" || /power\s+armou?r|силов[а-яё]*\s+брон|mk\s*x/i.test(String(host.name || ""))))
+      || (isPowerSys && host.type === "armor" && (["power", "aspect", "drukhari"].includes(host.system?.armorType) || /power\s+armou?r|силов[а-яё]*\s+брон|mk\s*x/i.test(String(host.name || ""))))
       || (!isPowerSys && d.type === "armorMod" && ["armor", "implant", "cybernetic"].includes(host.type))
     );
     d.system = {

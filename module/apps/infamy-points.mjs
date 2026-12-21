@@ -16,6 +16,7 @@ import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { evalTest, testOpts } from "../helpers/test.mjs";
 import { esc } from "../helpers/html.mjs";
 import { hasHomeworld } from "../constants/homeworlds.mjs";
+import { recordActionUndoSnapshot } from "../automation/combat/ablative/snapshots.mjs";
 
 /** Мир-храм («Пламенная вера»): при броске 1d10 = 1 очко Бесчестия/Судьбы не тратится. */
 export function shrineWorldSavedPoint(rollValue) {
@@ -202,13 +203,21 @@ export async function spendInfamy(actor, key, { godKey, ipFullPath, ipMax, meta,
     if (!mode) return;
     const fUpd = { "flags.warhammer-dbc.faithSpiritUsed": true };
     if (mode === "surge") fUpd["system.fatigue.value"] = 0;
-    await actor.update(fUpd);
+    const undoRec = await recordActionUndoSnapshot(actor, {
+      kind: "resource",
+      reason: "Несгибаемый Дух",
+      undoLabel: "Откатить «Несгибаемый Дух»",
+      undoDoneLabel: "✓ Действие откачено",
+      undoCardTitle: `↩ Откат ресурса — ${actor.name}`
+    });
+    await actor.update(fUpd, { whSkipUndo: true, wdaSkipUndo: true });
     await ChatMessage.create(applyChatMode({
       speaker: ChatMessage.getSpeaker({ actor }),
       content: ipCard(meta, `✦ Несгибаемый Дух — ${esc(actor.name)}`, [
         mode === "surge" ? "Бесплатное «Второе Дыхание»: вся Усталость снята (1/сессию)." : "Бесплатное «Усиление»: +10 к тесту Морали или Страха (1/сессию).",
         `<span style="font-size:0.82em;opacity:0.8;">Очки Судьбы не потрачены: <b>${ip}</b> / ${ipMax}.</span>`
-      ])
+      ]),
+      ...(undoRec?.undoRef ? { flags: { "warhammer-dbc": { undoRef: undoRec.undoRef } } } : {})
     }, chatMode()));
     return;
   }
@@ -290,13 +299,21 @@ export async function spendInfamy(actor, key, { godKey, ipFullPath, ipMax, meta,
   const nextIp = ip - spent;
   upd[ipFullPath] = nextIp;
 
-  await actor.update(upd);
+  const undoRec = await recordActionUndoSnapshot(actor, {
+    kind: "resource",
+    reason: ability.label,
+    undoLabel: loyal ? "Откатить трату Судьбы" : "Откатить трату Бесчестия",
+    undoDoneLabel: "✓ Трата откачена",
+    undoCardTitle: `↩ Откат траты (${loyal ? "Судьба" : "Бесчестие"}) — ${actor.name}`
+  });
+  await actor.update(upd, { whSkipUndo: true, wdaSkipUndo: true });
   const rollMode = chatMode();
   await ChatMessage.create(applyChatMode({
     speaker: ChatMessage.getSpeaker({ actor }),
     content: ipCard(meta, `${ability.icon || "⚜"} ${ability.label} — ${esc(actor.name)}`,
       [...lines, `<span style="font-size:0.82em;opacity:0.8;">Осталось ${unitName(loyal)}: <b>${nextIp}</b> / ${ipMax}.</span>`]),
-    rolls, sound: rolls.length ? CONFIG.sounds.dice : undefined
+    rolls, sound: rolls.length ? CONFIG.sounds.dice : undefined,
+    ...(undoRec?.undoRef ? { flags: { "warhammer-dbc": { undoRef: undoRec.undoRef } } } : {})
   }, rollMode));
 }
 
@@ -391,12 +408,20 @@ export async function spendPain(actor, key) {
     lines.push(`Исцеление Болью: восстановлено <b>${r.total}</b> Ран.`);
   } else { lines.push(ability.desc); }
 
-  await actor.update(upd);
+  const undoRec = await recordActionUndoSnapshot(actor, {
+    kind: "resource",
+    reason: `${ability.label} (Очки Боли −${cost})`,
+    undoLabel: "Откатить трату Боли",
+    undoDoneLabel: "✓ Трата откачена",
+    undoCardTitle: `↩ Откат Очков Боли — ${actor.name}`
+  });
+  await actor.update(upd, { whSkipUndo: true, wdaSkipUndo: true });
   await ChatMessage.create(applyChatMode({
     speaker: ChatMessage.getSpeaker({ actor }),
     content: ipCard(meta, `⚡ ${ability.label} (Очки Боли −${cost}) — ${esc(actor.name)}`,
       [...lines, `<span style="font-size:0.82em;opacity:0.8;">Осталось Очков Боли: <b>${ip - cost}</b> / ${ipMax} (строка Cor ${ability.cor} → цена ${cost}).</span>`]),
-    rolls, sound: rolls.length ? CONFIG.sounds.dice : undefined
+    rolls, sound: rolls.length ? CONFIG.sounds.dice : undefined,
+    ...(undoRec?.undoRef ? { flags: { "warhammer-dbc": { undoRef: undoRec.undoRef } } } : {})
   }, chatMode()));
 }
 
@@ -464,7 +489,17 @@ export async function spendDeadMight(actor, key) {
     const res = evalTest(roll.total, thr, testOpts(actor, "wp"));
     const gain = powerOfSoulsGain(res.success);
     const next = Math.min(ipMax, ip + gain);
-    if (gain > 0) await actor.update({ "system.deadMight.value": next });
+    let undoRec = null;
+    if (gain > 0) {
+      undoRec = await recordActionUndoSnapshot(actor, {
+        kind: "resource",
+        reason: "Сила Душ (+1 ММ)",
+        undoLabel: "Откатить +ММ",
+        undoDoneLabel: "✓ Откачено",
+        undoCardTitle: `↩ Откат Силы Душ — ${actor.name}`
+      });
+      await actor.update({ "system.deadMight.value": next }, { whSkipUndo: true, wdaSkipUndo: true });
+    }
     await ChatMessage.create(applyChatMode({
       speaker: ChatMessage.getSpeaker({ actor }),
       content: ipCard(meta, `👁 Сила Душ (W+20) — ${esc(actor.name)}`, [
@@ -473,7 +508,8 @@ export async function spendDeadMight(actor, key) {
           ? `Успех (${res.deg} СУ): поглощено <b>+${gain}</b> Мёртвое Могущество → <b>${next} / ${ipMax}</b>.`
           : `Провал (${res.deg} СП): души ускользнули.`
       ]),
-      rolls: [roll], sound: CONFIG.sounds.dice
+      rolls: [roll], sound: CONFIG.sounds.dice,
+      ...(undoRec?.undoRef ? { flags: { "warhammer-dbc": { undoRef: undoRec.undoRef } } } : {})
     }, chatMode()));
     return;
   }
@@ -496,12 +532,20 @@ export async function spendDeadMight(actor, key) {
     lines.push(`Исцеление Мёртвым Могуществом: восстановлено <b>${r.total}</b> Ран.`);
   } else { lines.push(ability.desc); }
 
-  await actor.update(upd);
+  const undoRec = await recordActionUndoSnapshot(actor, {
+    kind: "resource",
+    reason: `${ability.label} (Мёртвое Могущество −${cost})`,
+    undoLabel: "Откатить трату ММ",
+    undoDoneLabel: "✓ Трата откачена",
+    undoCardTitle: `↩ Откат Мёртвого Могущества — ${actor.name}`
+  });
+  await actor.update(upd, { whSkipUndo: true, wdaSkipUndo: true });
   await ChatMessage.create(applyChatMode({
     speaker: ChatMessage.getSpeaker({ actor }),
     content: ipCard(meta, `✦ ${ability.label} (Мёртвое Могущество −${cost}) — ${esc(actor.name)}`,
       [...lines, `<span style="font-size:0.82em;opacity:0.8;">Осталось: <b>${ip - cost}</b> / ${ipMax} (строка Cor ${ability.cor} → цена ${cost}).</span>`]),
-    rolls, sound: rolls.length ? CONFIG.sounds.dice : undefined
+    rolls, sound: rolls.length ? CONFIG.sounds.dice : undefined,
+    ...(undoRec?.undoRef ? { flags: { "warhammer-dbc": { undoRef: undoRec.undoRef } } } : {})
   }, chatMode()));
 }
 
@@ -574,14 +618,22 @@ export async function burnStandardFate(actor) {
   if (!s.fateMaxAuto && !["azuriane", "drukhari", "harlequin", "exodite", "ynnari", "corsair", "sslyth"].includes(s.race)) {
     upd["system.fate.max"] = nextMax;
   }
-  await actor.update(upd);
+  const undoRec = await recordActionUndoSnapshot(actor, {
+    kind: "resource",
+    reason: "Сжигание Очка Судьбы",
+    undoLabel: "Откатить Сжигание Судьбы",
+    undoDoneLabel: "✓ Сжигание откачено",
+    undoCardTitle: `↩ Откат сжигания Судьбы — ${actor.name}`
+  });
+  await actor.update(upd, { whSkipUndo: true, wdaSkipUndo: true });
   const meta = { gc: "#d9bd7a", gc2: "#6b5020", sigil: "" };
   await ChatMessage.create(applyChatMode({
     speaker: ChatMessage.getSpeaker({ actor }),
     content: ipCard(meta, `✦ Сжигание Очка Судьбы — ${esc(actor.name)}`, [
       `Максимум Очков Судьбы навсегда уменьшен: <b>${curMax} → ${nextMax}</b>.`,
       `Персонаж чудом избегает верной гибели и остаётся в живых (осталось Очков Судьбы: <b>${nextVal}/${nextMax}</b>).`
-    ])
+    ]),
+    ...(undoRec?.undoRef ? { flags: { "warhammer-dbc": { undoRef: undoRec.undoRef } } } : {})
   }, chatMode()));
 }
 
@@ -640,11 +692,19 @@ export async function spendStandardFate(actor, key) {
   const nextIp = Math.max(0, ip - spent);
   upd["system.fate.value"] = nextIp;
 
-  await actor.update(upd);
+  const undoRec = await recordActionUndoSnapshot(actor, {
+    kind: "resource",
+    reason: ability.label,
+    undoLabel: "Откатить трату Судьбы",
+    undoDoneLabel: "✓ Трата откачена",
+    undoCardTitle: `↩ Откат траты Судьбы — ${actor.name}`
+  });
+  await actor.update(upd, { whSkipUndo: true, wdaSkipUndo: true });
   await ChatMessage.create(applyChatMode({
     speaker: ChatMessage.getSpeaker({ actor }),
     content: ipCard(meta, `${ability.icon || "✦"} ${ability.label} — ${esc(actor.name)}`,
       [...lines, `<span style="font-size:0.82em;opacity:0.8;">Осталось Очков Судьбы: <b>${nextIp}</b> / ${ipMax}.</span>`]),
-    rolls, sound: rolls.length ? CONFIG.sounds.dice : undefined
+    rolls, sound: rolls.length ? CONFIG.sounds.dice : undefined,
+    ...(undoRec?.undoRef ? { flags: { "warhammer-dbc": { undoRef: undoRec.undoRef } } } : {})
   }, chatMode()));
 }

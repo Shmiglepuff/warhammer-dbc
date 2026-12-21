@@ -10,7 +10,7 @@ import { isImplantInstalled } from "../actor-access.mjs";
 import { hasDarkSightUniversal } from "../rules-math.mjs";
 import { isHelmetModSuppressed } from "../../../constants/power-armour-history.mjs";
 
-const POWER_ARMOR_TYPES = new Set(["power", "aspect", "terminator", "exosuit"]);
+const POWER_ARMOR_TYPES = new Set(["power", "aspect", "drukhari", "terminator", "exosuit"]);
 
 // ── Фоллбэк-паттерны для предметов без заполненного system.slug ─────────────
 

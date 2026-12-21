@@ -503,6 +503,7 @@ export function resolveAutoItemSkin(item) {
 
   if (item.type === "armor" || item.type === "forcefield") {
     const aType = String(sys.armorType || "").trim().toLowerCase();
+    if (aType === "drukhari") return "drukhari";
     if (aType === "aspect") return "aeldari";
     const nmHint = matchFactionText(`${item.name || ""} ${sys.source || ""}`);
     if (nmHint && nmHint !== "loyalist") return nmHint;

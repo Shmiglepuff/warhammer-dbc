@@ -1867,8 +1867,8 @@ html.wh-theme-harlequin .warhammer-dbc .wh-setup-primary.char-wizard-btn:hover {
 .wh-pdf-dialog {
   position: relative;
   z-index: 1;
-  width: min(940px, 94vw);
-  height: min(90vh, 1020px);
+  width: min(1160px, 95vw);
+  height: min(92vh, 1080px);
   display: flex;
   flex-direction: column;
   border: 1px solid var(--cs-rim, #c9a66b);
@@ -2009,13 +2009,153 @@ html.wh-theme-harlequin .warhammer-dbc .wh-setup-primary.char-wizard-btn:hover {
   gap: 6px;
   max-width: 100%;
 }
+.wh-pdf-page-stage {
+  position: relative;
+  display: block;
+  width: min(980px, 100%);
+  line-height: 0;
+}
 .wh-pdf-page-img {
   display: block;
-  width: min(760px, 100%);
+  width: 100%;
   height: auto;
   border: 1px solid rgba(217, 186, 115, 0.35);
   box-shadow: 0 18px 46px rgba(0, 0, 0, 0.72);
   background: #f3e7c6;
+}
+.wh-pdf-hotspot {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.wh-pdf-hotspot:hover,
+.wh-pdf-hotspot:focus-visible,
+.wh-pdf-hotspot.is-active {
+  background: rgba(154, 34, 35, 0.14);
+  border-color: rgba(154, 34, 35, 0.65);
+  box-shadow: 0 0 0 1px rgba(240, 212, 138, 0.55);
+  outline: none;
+}
+.wh-pdf-hotspot.is-jump:hover,
+.wh-pdf-hotspot.is-jump:focus-visible {
+  background: rgba(196, 156, 78, 0.24);
+  border-color: rgba(140, 24, 27, 0.8);
+}
+.wh-pdf-popover {
+  position: absolute;
+  right: 22px;
+  bottom: 20px;
+  z-index: 30;
+  width: min(440px, calc(100% - 44px));
+  max-height: min(360px, 56vh);
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, #f6eedb 0%, #eadbbf 100%);
+  color: #1a1510;
+  border: 2px solid #2b2117;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.78), 0 0 0 1px #c7a866, inset 0 0 0 1px rgba(132, 32, 33, 0.24);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.wh-pdf-popover[hidden] {
+  display: none;
+}
+.wh-pdf-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  background: linear-gradient(180deg, #6e1c1c, #4b1213);
+  border-bottom: 1.5px solid #c7a866;
+  color: #f7eed8;
+}
+.wh-pdf-pop-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.wh-pdf-pop-title strong {
+  font: 700 13.5px var(--cs-f-ui, "Segoe UI", sans-serif);
+  letter-spacing: 0.02em;
+  color: #fff6e0;
+  line-height: 1.2;
+}
+.wh-pdf-pop-badge {
+  font: 700 10.5px var(--cs-f-ui, "Segoe UI", sans-serif);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #e6c57c;
+}
+.wh-pdf-pop-close {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(20, 12, 10, 0.42);
+  border: 1px solid rgba(230, 197, 124, 0.48);
+  border-radius: 2px;
+  color: #f7eed8;
+  cursor: pointer;
+}
+.wh-pdf-pop-close:hover {
+  background: rgba(20, 12, 10, 0.76);
+  color: #ffffff;
+}
+.wh-pdf-pop-body {
+  padding: 12px 14px;
+  overflow-y: auto;
+  font: 400 14px/1.48 Georgia, "Times New Roman", serif;
+  color: #211a13;
+}
+.wh-pdf-pop-meta {
+  margin-bottom: 6px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(110, 28, 28, 0.24);
+  font: 700 11.5px var(--cs-f-ui, "Segoe UI", sans-serif);
+  color: #6e1c1c;
+}
+.wh-pdf-pop-desc {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.wh-pdf-pop-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px;
+  background: rgba(43, 33, 23, 0.08);
+  border-top: 1px solid rgba(43, 33, 23, 0.22);
+}
+.wh-pdf-pop-hint {
+  font: italic 11px Georgia, serif;
+  color: #5b4d3b;
+}
+.wh-pdf-pop-jump {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 4px 10px;
+  width: auto;
+  height: auto;
+  background: #5c1819;
+  border: 1px solid #c7a866;
+  border-radius: 2px;
+  color: #fff6e0;
+  font: 700 11.5px var(--cs-f-ui, "Segoe UI", sans-serif);
+  cursor: pointer;
+}
+.wh-pdf-pop-jump:hover {
+  background: #7a2122;
 }
 .wh-pdf-page-card figcaption {
   font: 700 11px var(--cs-f-ui, "Segoe UI", sans-serif);

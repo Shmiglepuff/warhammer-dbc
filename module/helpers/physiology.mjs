@@ -41,7 +41,7 @@ const AELDARI_ARMOR_NAME_RE = /Эльдарск|Аспектн|Рунная Бр
 export function isAeldariNimblePreservingArmor(armor) {
   const s = armor?.system || {};
   const at = String(s.armorType || "").toLowerCase();
-  if (at === "mesh" || at === "aspect") return true;
+  if (at === "mesh" || at === "aspect" || at === "drukhari") return true;
   if (at === "terminator" || at === "exosuit") return false;
   if (s.drukhari) return true;
   if (AELDARI_BOOKS.has(String(s.book || "").toLowerCase())) return true;

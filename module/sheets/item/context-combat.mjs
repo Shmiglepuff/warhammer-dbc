@@ -11,6 +11,8 @@ import { WEAPON_PROPERTIES,
 import { CHARACTERISTICS }                   from "../../constants/characteristics.mjs";
 import { SKILLS_DEF, GROUP_SKILLS_DEF }      from "../../constants/skills.mjs";
 import { DW_GODS_MAP }                       from "../../constants/demon-weapon.mjs";
+import { itemHasMech }                       from "../../constants/mech-slugs.mjs";
+import { resolveHardenedSkinAP }             from "../../constants/haemonculus-stages.mjs";
 import { applyArmorHistoryContext }          from "./armor-history.mjs";
 
 const RATED_ARMOR_PROPS = new Set(["gorget", "blinders", "protective"]);
@@ -67,6 +69,11 @@ export function applyCombatContext(item, context) {
       .filter(([key]) => !activeProps.includes(key))
       .map(([key, def]) => ({ key, label: def.label }));
 
+    context.armorWoundsBonusValue = Number(sys.woundsBonus) || Number(sys.wpBonus) || 0;
+    context.isHardenedSkinItem = itemHasMech(item, "hardened-skin");
+    context.hardenedSkinPreview = (context.isHardenedSkinItem && item.parent)
+      ? resolveHardenedSkinAP(item.parent, item)
+      : null;
     applyArmorHistoryContext(item, context);
   }
 
@@ -236,10 +243,10 @@ export function applyCombatContext(item, context) {
       .map(([k, label]) => ({ key: k, label }));
     context.armorModIsPower = cat === "powerSystem";
 
-    // Установка на броню (для систем — силовая или аспектная)
+    // Установка на броню (для систем — силовая, аспектная или друкхарская)
     const parentActor = item.parent;
     context.armorInstallTargets = (parentActor?.items ?? [])
-      .filter(i => i.type === "armor" && (cat !== "powerSystem" || i.system.armorType === "power" || i.system.armorType === "aspect"))
+      .filter(i => i.type === "armor" && (cat !== "powerSystem" || i.system.armorType === "power" || i.system.armorType === "aspect" || i.system.armorType === "drukhari"))
       .map(i => ({ id: i.id, name: i.name, equipped: i.system.equipped }));
 
     // Даруемые свойства брони (чекбоксы + рейтинги для рейтинговых свойств)

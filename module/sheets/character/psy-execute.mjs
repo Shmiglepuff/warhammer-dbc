@@ -3,6 +3,7 @@
 // Феномены/Прорывы вынесены в psy-execute-phenomena.mjs, сборка урона/карточки — в psy-execute-card.mjs.
 
 import { evaluatePsyEffects } from "../../combat/psy-effects.mjs";
+import { evaluateActorWarpZones } from "../../regions/tactical-regions.mjs";
 import { toadBprOn } from "../../helpers/toad-rules.mjs";
 import { PSY_NATURES, PSY_PATHS } from "../../constants/psyker.mjs";
 import { isImperialLoyalist } from "../../constants/races.mjs";
@@ -58,7 +59,8 @@ export async function executePsychotest(sheet, item, opts) {
   }
 
   // Книга Трона Revised (стр. 171): Продавливание Нуль-поля (Push + эPR > Порог) — ДО расхода зарядов и бросков!
-  const inNullField = !!actor.system.conditions?.nullField;
+  const warpZone = evaluateActorWarpZones(actor);
+  const inNullField = !!actor.system.conditions?.nullField || warpZone.nullField;
   const nullStrength = Number(actor.getFlag?.("warhammer-dbc", "nullFieldStrength")) || 6;
   let nullPushedNote = "";
   let nullEprDelta = 0;
@@ -166,6 +168,8 @@ export async function executePsychotest(sheet, item, opts) {
   }
   phenMod += shadowCh.phen;
   if (drukhariPain.active) phenMod += drukhariPain.phenBonus;
+  const warpZonePhenDelta = warpZone.active ? (warpZone.perilsBonus + warpZone.veilShift * 5) : 0;
+  if (warpZonePhenDelta) phenMod += warpZonePhenDelta;
 
   const pathLabel = PATH.label || "";
   const pathTestMod = plan.pathBaseTestMod + focusMod;
@@ -203,6 +207,15 @@ export async function executePsychotest(sheet, item, opts) {
   for (const dn of aeldariDisc.notes) loyalNotes.push(esc(dn));
   if (opts.eldar && curPR < 0) loyalNotes.push(`<b>тPR &lt; 0 (${curPR}):</b> 1 непоглощаемый E/ход до 0 Ран (Древнее Мастерство)`);
   if (nullPushedNote) loyalNotes.push(nullPushedNote);
+  if (warpZone.active) {
+    const zNames = warpZone.zones.map(z => z.name).join(", ");
+    const zParts = [];
+    if (warpZone.veilShift) zParts.push(`Завеса ${warpZone.veilShift > 0 ? `+${warpZone.veilShift}` : warpZone.veilShift}`);
+    if (warpZone.perilsBonus) zParts.push(`+${warpZone.perilsBonus} к Прорывам`);
+    if (warpZonePhenDelta) zParts.push(`итого ${warpZonePhenDelta > 0 ? `+${warpZonePhenDelta}` : warpZonePhenDelta} к Феноменам`);
+    if (warpZone.nullField) zParts.push("Нуль-поле");
+    loyalNotes.push(`Варп-зона (${esc(zNames)}): ${zParts.join(" · ") || "локальная аномалия"}.`);
+  }
   if (nativeSoilNote) loyalNotes.push(nativeSoilNote);
   const isLoyal = isImperialLoyalist(actor);
   if (shadowCh.note) loyalNotes.push(shadowCh.note);

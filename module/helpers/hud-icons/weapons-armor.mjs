@@ -295,7 +295,7 @@ export function resolveArmorIconSlot(item) {
   if (aType === "carapace" || /панцир|карапас|carapace|штурм[а-яё]+\s+брон|латы/i.test(name)) {
     return "carapace";
   }
-  if (aType === "mesh" || /ячеист|сетчат|кольчуг|чешуй|mesh|synth|кабалит|kabalite|призрачн[а-яё]+\s+кост|wraithbone/i.test(name)) {
+  if (aType === "mesh" || aType === "drukhari" || /ячеист|сетчат|кольчуг|чешуй|mesh|synth|кабалит|kabalite|призрачн[а-яё]+\s+кост|wraithbone/i.test(name)) {
     return "mesh";
   }
   if (aType === "flak" || /флак|flak|гвардейск|кадианск|бронежилет/i.test(name)) {

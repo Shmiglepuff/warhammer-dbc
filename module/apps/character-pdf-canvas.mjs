@@ -21,16 +21,26 @@ import {
   ensureDossierFonts, buildDossierPalette, loadDossierArtBundle
 } from "./character-pdf-assets.mjs";
 import {
-  PAGE_W, PAGE_H, MARGIN_X, MARGIN_T, MARGIN_B, CONTENT_W,
-  drawMasthead, drawStatProfile, drawCombatCore, drawWeaponsCards, drawSkillsLedger, drawPage1TabletopFooter
+  PAGE_W, PAGE_H, MARGIN_X, MARGIN_T, MARGIN_B, CONTENT_W
 } from "./character-pdf-sheet-p1.mjs";
+import { renderBcPage1, makeAnchorKey } from "./character-pdf-bc-p1.mjs";
+import { renderBcPage2, renderBcPage3 } from "./character-pdf-bc-p23.mjs";
+import {
+  pdfTypeTitleOf,
+  renderShipPdfContent,
+  renderVehiclePdfContent,
+  renderDaemonPdfContent
+} from "./actor-pdf-sheets.mjs";
 
-function createDoomBookPaginator(pal, art, charName) {
+function createDoomBookPaginator(pal, art, charName, subtitle = "Лист Персонажа DoomBC") {
   const pages = [];
+  const interactiveItems = [];
+  const anchors = new Map();
+  const backLinks = [];
   let ctx = null;
   let y = MARGIN_T;
 
-  const paintPageBackground = (c, isFirst) => {
+  const paintPageBackground = (c, isFirst, suppressHeader = false, pageIdx = 0) => {
     c.fillStyle = pal.pageBg;
     c.fillRect(0, 0, PAGE_W, PAGE_H);
     if (art.pageBg && !pal.isPrint) {
@@ -43,11 +53,11 @@ function createDoomBookPaginator(pal, art, charName) {
       c.lineWidth = 0.8;
       c.strokeRect(38, 38, PAGE_W - 76, PAGE_H - 76);
     }
-    if (!isFirst) {
+    if (!isFirst && !suppressHeader) {
       c.fillStyle = pal.inkMuted;
       c.font = `italic 14px ${F_SERIF}`;
       c.textAlign = "center";
-      c.fillText(fitSingleLine(c, `—  ${charName} · Лист Персонажа DoomBC  —`, CONTENT_W - 220), PAGE_W / 2, 64);
+      c.fillText(fitSingleLine(c, `—  ${charName} · ${subtitle}  —`, CONTENT_W - 360), PAGE_W / 2 + 28, 64);
       c.textAlign = "left";
       c.strokeStyle = pal.lineSoft;
       c.lineWidth = 0.9;
@@ -55,20 +65,85 @@ function createDoomBookPaginator(pal, art, charName) {
       c.moveTo(MARGIN_X + 70, 72);
       c.lineTo(PAGE_W - MARGIN_X - 70, 72);
       c.stroke();
+
+      // Кликабельная пилюля «↩ К листу (стр. 1)» (в чистой зоне правее железного уголка)
+      const bx = pal.isPrint ? (MARGIN_X + 4) : 158;
+      const by = 45;
+      const bw = 152;
+      const bh = 24;
+      c.save();
+      c.fillStyle = pal.isPrint ? "#f3f1ea" : "rgba(94, 28, 27, 0.16)";
+      c.fillRect(bx, by, bw, bh);
+      c.strokeStyle = pal.isPrint ? "#6c5d47" : "rgba(124, 28, 29, 0.64)";
+      c.lineWidth = 1.1;
+      c.strokeRect(bx, by, bw, bh);
+      c.fillStyle = pal.isPrint ? "#3a2f22" : "#74191b";
+      c.font = `700 12.2px ${F_COND}`;
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText("↩ К ЛИСТУ (СТР. 1)", bx + bw / 2, by + bh / 2 + 0.5);
+      c.restore();
+
+      backLinks.push({
+        pageIdx,
+        x: bx, y: by, w: bw, h: bh,
+        destPage: 0, destY: 830,
+        title: "Вернуться к листу персонажа (Стр. 1)"
+      });
     }
   };
 
-  const newPage = (isFirst = false) => {
+  const newPage = (isFirst = false, { suppressHeader = false } = {}) => {
     const canvas = document.createElement("canvas");
     canvas.width = PAGE_W;
     canvas.height = PAGE_H;
     const c = canvas.getContext("2d");
-    paintPageBackground(c, isFirst);
+    const pageIdx = pages.length;
+    paintPageBackground(c, isFirst, suppressHeader, pageIdx);
     pages.push({ canvas, ctx: c, dividerTop: null, dividerBot: 0 });
     ctx = c;
     // На страницах 2+ начинаем на y=126 (для doombc), чтобы правая колонка 100% не касалась железного угла рамки!
-    y = isFirst ? MARGIN_T : (pal.isPrint ? (MARGIN_T + 14) : 126);
+    y = (isFirst || suppressHeader) ? MARGIN_T : (pal.isPrint ? (MARGIN_T + 14) : 126);
     return c;
+  };
+
+  const registerInteractive = (item) => {
+    if (!item || !item.title) return;
+    interactiveItems.push({
+      pageIdx: Number.isInteger(item.pageIdx) ? item.pageIdx : Math.max(0, pages.length - 1),
+      x: Number(item.x) || 0,
+      y: Number(item.y) || 0,
+      w: Math.max(8, Number(item.w) || 40),
+      h: Math.max(8, Number(item.h) || 18),
+      infoX: Number.isFinite(Number(item.infoX)) ? Number(item.infoX) : null,
+      infoW: Math.max(12, Number(item.infoW) || 18),
+      title: String(item.title),
+      badge: String(item.badge || ""),
+      meta: String(item.meta || ""),
+      desc: String(item.desc || ""),
+      anchorKey: item.anchorKey ? String(item.anchorKey) : null
+    });
+  };
+
+  const registerAnchor = (anchorKey, pageIdx, yPx) => {
+    if (!anchorKey || anchors.has(anchorKey)) return;
+    anchors.set(String(anchorKey), {
+      pageIdx: Number.isInteger(pageIdx) ? pageIdx : Math.max(0, pages.length - 1),
+      yPx: Number(yPx) || 0
+    });
+  };
+
+  const registerPageJump = ({ pageIdx, x, y: y0, w, h, destPage, destY = 825, title = "Перейти" }) => {
+    backLinks.push({
+      pageIdx: Number.isInteger(pageIdx) ? pageIdx : Math.max(0, pages.length - 1),
+      x: Number(x) || 0,
+      y: Number(y0) || 0,
+      w: Math.max(20, Number(w) || 80),
+      h: Math.max(16, Number(h) || 24),
+      destPage: Number(destPage) || 0,
+      destY: Number(destY) || 825,
+      title: String(title || "Перейти")
+    });
   };
 
   newPage(true);
@@ -215,7 +290,90 @@ function createDoomBookPaginator(pal, art, charName) {
       c.textBaseline = "alphabetic";
     });
 
-    const encodeAt = (q) => pages.map(p => {
+    // Строим PDF 1.4 аннотации (/Link + /Text /Popup) и интерактивные хотспоты для предпросмотра Foundry
+    const PAGE_W_PT = 595.28;
+    const PAGE_H_PT = 841.89;
+    const sx = PAGE_W_PT / PAGE_W;
+    const sy = PAGE_H_PT / PAGE_H;
+    const pxToPdfRect = (x, y0, w, h) => [
+      x * sx,
+      PAGE_H_PT - (y0 + h) * sy,
+      (x + w) * sx,
+      PAGE_H_PT - y0 * sy
+    ];
+    const pxToDestY = (yPx) => Math.min(835, Math.max(40, PAGE_H_PT - Math.max(0, yPx - 20) * sy));
+
+    const annotsByPage = pages.map(() => []);
+    const hotspotsByPage = pages.map(() => []);
+
+    for (const item of interactiveItems) {
+      if (item.pageIdx < 0 || item.pageIdx >= pages.length) continue;
+      const anchor = item.anchorKey ? anchors.get(item.anchorKey) : null;
+      const hasValidJump = Boolean(anchor && anchor.pageIdx >= 0 && anchor.pageIdx < pages.length && anchor.pageIdx !== item.pageIdx);
+
+      // В предпросмотре Foundry клик по всей строке открывает пергаментный поповер с описанием (+ кнопка перехода в Справочник)
+      hotspotsByPage[item.pageIdx].push({
+        kind: "info",
+        xPct: +((item.x / PAGE_W) * 100).toFixed(3),
+        yPct: +((item.y / PAGE_H) * 100).toFixed(3),
+        wPct: +((item.w / PAGE_W) * 100).toFixed(3),
+        hPct: +((item.h / PAGE_H) * 100).toFixed(3),
+        title: item.title,
+        badge: item.badge,
+        meta: item.meta,
+        desc: item.desc,
+        jumpPage: hasValidJump ? anchor.pageIdx : null
+      });
+
+      // В PDF 1.4: строка → /Link к карточке в Справочнике (стр. 4+), значок ⓘ → /Text + /Popup с кириллическим описанием!
+      const popBody = [item.meta, item.desc].filter(Boolean).join("\n");
+      if (hasValidJump) {
+        const linkW = item.infoX !== null ? Math.max(24, item.infoX - item.x - 2) : item.w;
+        annotsByPage[item.pageIdx].push({
+          kind: "link",
+          rect: pxToPdfRect(item.x, item.y, linkW, item.h),
+          destPage: anchor.pageIdx,
+          destY: pxToDestY(anchor.yPx)
+        });
+        if (popBody && item.infoX !== null) {
+          annotsByPage[item.pageIdx].push({
+            kind: "popup",
+            rect: pxToPdfRect(item.infoX - 2, item.y, item.infoW + 4, item.h),
+            title: item.title,
+            contents: popBody
+          });
+        }
+      } else if (popBody) {
+        annotsByPage[item.pageIdx].push({
+          kind: "popup",
+          rect: pxToPdfRect(item.x, item.y, item.w, item.h),
+          title: item.title,
+          contents: popBody
+        });
+      }
+    }
+
+    for (const bk of backLinks) {
+      if (bk.pageIdx < 0 || bk.pageIdx >= pages.length) continue;
+      if (bk.destPage < 0 || bk.destPage >= pages.length) continue;
+      annotsByPage[bk.pageIdx].push({
+        kind: "link",
+        rect: pxToPdfRect(bk.x, bk.y, bk.w, bk.h),
+        destPage: bk.destPage,
+        destY: bk.destY
+      });
+      hotspotsByPage[bk.pageIdx].push({
+        kind: "jump",
+        xPct: +((bk.x / PAGE_W) * 100).toFixed(3),
+        yPct: +((bk.y / PAGE_H) * 100).toFixed(3),
+        wPct: +((bk.w / PAGE_W) * 100).toFixed(3),
+        hPct: +((bk.h / PAGE_H) * 100).toFixed(3),
+        title: bk.title,
+        jumpPage: bk.destPage
+      });
+    }
+
+    const encodeAt = (q) => pages.map((p, idx) => {
       const dataUrl = p.canvas.toDataURL("image/jpeg", q);
       return {
         canvas: p.canvas,
@@ -223,17 +381,20 @@ function createDoomBookPaginator(pal, art, charName) {
         jpegBytes: base64ToBytes(dataUrl),
         widthPx: PAGE_W,
         heightPx: PAGE_H,
-        pageWpt: 595.28,
-        pageHpt: 841.89
+        pageWpt: PAGE_W_PT,
+        pageHpt: PAGE_H_PT,
+        annotations: annotsByPage[idx],
+        hotspots: hotspotsByPage[idx]
       };
     });
 
-    // Адаптивно удерживаем итоговый PDF ≤ 1.32 МБ (для гарантированной работы data: URI в любых браузерах
-    // ниже лимита Chromium 2 МБ, при сохранении высокой чёткости 150 DPI!).
+    // Адаптивно удерживаем итоговый PDF (с учётом аннотаций) ≤ 1.32 МБ для гарантированной работы
+    // data: URI в любых браузерах ниже лимита Chromium 2 МБ, при сохранении высокой чёткости 150 DPI!
+    const estAnnotBytes = annotsByPage.reduce((acc, list) => acc + list.reduce((s, a) => s + (a.kind === "popup" ? (360 + (a.contents?.length || 0) * 4 + (a.title?.length || 0) * 4) : 180), 0), 0);
     let encoded = encodeAt(jpegQuality);
-    const sumBytes = (arr) => arr.reduce((acc, it) => acc + it.jpegBytes.length, 0);
-    for (const q of [0.72, 0.62, 0.52]) {
-      if (sumBytes(encoded) <= 1_320_000) break;
+    const sumBytes = (arr) => arr.reduce((acc, it) => acc + it.jpegBytes.length, 0) + estAnnotBytes;
+    for (const q of [0.72, 0.64, 0.56, 0.48]) {
+      if (sumBytes(encoded) <= 1_220_000) break;
       encoded = encodeAt(q);
     }
     return encoded;
@@ -249,6 +410,9 @@ function createDoomBookPaginator(pal, art, charName) {
     ensureSpace,
     drawMuted,
     drawCalloutBox,
+    registerInteractive,
+    registerAnchor,
+    registerPageJump,
     finalizePages
   };
 }
@@ -302,66 +466,67 @@ function createTwoColFlow(pg, pal) {
     trackDivider(cy);
   };
 
-  const drawEntry = ({ title, badge = "", badgeAccent = false, meta = "", desc = "", leftRule = false, maxLines = 4 }) => {
+  const drawEntry = ({ title, badge = "", badgeAccent = false, meta = "", desc = "", leftRule = false, maxLines = 4, anchorKey = null }) => {
     const ctx = pg.getCtx();
-    const padL = leftRule ? 10 : 4;
+    const padL = leftRule ? 11 : 4;
     const textW = colW - padL - 6;
 
-    ctx.font = `700 13.5px ${F_DISP}`;
-    const badgeW = badge ? Math.min(115, ctx.measureText(badge).width + 16) : 0;
+    ctx.font = `700 15px ${F_DISP}`;
+    const badgeW = badge ? Math.min(124, ctx.measureText(badge).width + 18) : 0;
     const titleW = Math.max(120, textW - badgeW - 6);
     const titleLines = wrapTextLines(ctx, title, titleW, 2);
 
-    ctx.font = `400 12.5px ${F_SERIF}`;
+    ctx.font = `400 13.6px ${F_SERIF}`;
     const descLines = desc ? wrapTextLines(ctx, desc, textW, maxLines) : [];
-    const metaH = meta ? 15 : 0;
-    const entryH = titleLines.length * 16.5 + metaH + descLines.length * 15.5 + 10;
+    const metaH = meta ? 17 : 0;
+    const entryH = titleLines.length * 18.5 + metaH + descLines.length * 17.2 + 12;
 
     const slot = ensure(entryH);
     const c = slot.ctx, x = slot.x, y = slot.y;
+    if (anchorKey) pg.registerAnchor(anchorKey, pg.getPageCount() - 1, y);
 
     if (leftRule) {
       c.fillStyle = pal.statBarBg;
-      c.fillRect(x + 1, y + 2, 2.5, entryH - 8);
+      c.fillRect(x + 1, y + 2, 3, entryH - 8);
     }
 
     // Заголовок записи
     c.fillStyle = pal.ink;
-    c.font = `700 13.5px ${F_DISP}`;
+    c.font = `700 15px ${F_DISP}`;
     c.textAlign = "left";
-    titleLines.forEach((ln, li) => c.fillText(ln, x + padL, y + 13 + li * 16.5));
+    titleLines.forEach((ln, li) => c.fillText(ln, x + padL, y + 14.5 + li * 18.5));
 
     // Компактная плашка уровня / типа справа
     if (badge) {
-      c.font = `700 10.5px ${F_COND}`;
-      const bw = Math.min(112, Math.max(32, c.measureText(badge).width + 12));
+      c.font = `700 11.8px ${F_COND}`;
+      const bw = Math.min(120, Math.max(36, c.measureText(badge).width + 14));
       const bx = x + colW - bw - 2;
       const by = y + 1;
       c.fillStyle = badgeAccent ? pal.statBarBg : pal.oliveSoft;
-      c.fillRect(bx, by, bw, 15.5);
+      c.fillRect(bx, by, bw, 17.5);
       c.strokeStyle = badgeAccent ? pal.statBarBg : pal.lineSoft;
-      c.lineWidth = 0.7;
-      c.strokeRect(bx, by, bw, 15.5);
+      c.lineWidth = 0.8;
+      c.strokeRect(bx, by, bw, 17.5);
       c.fillStyle = badgeAccent ? pal.statBarText : pal.ink;
       c.textAlign = "center";
       c.textBaseline = "middle";
-      c.fillText(fitSingleLine(c, badge, bw - 6), bx + bw / 2, by + 8);
+      c.fillText(fitSingleLine(c, badge, bw - 6), bx + bw / 2, by + 9);
       c.textBaseline = "alphabetic";
       c.textAlign = "left";
     }
 
-    let ty = y + titleLines.length * 16.5;
+    let ty = y + titleLines.length * 18.5;
     if (meta) {
       c.fillStyle = pal.statBarBg;
-      c.font = `700 11px ${F_COND}`;
-      c.fillText(fitSingleLine(c, meta, textW), x + padL, ty + 11);
+      c.font = `700 12.2px ${F_COND}`;
+      c.fillText(fitSingleLine(c, meta, textW), x + padL, ty + 12.5);
       ty += metaH;
     }
 
     if (descLines.length) {
       c.fillStyle = pal.inkSoft;
-      c.font = `400 12.5px ${F_SERIF}`;
-      descLines.forEach((ln, li) => c.fillText(ln, x + padL, ty + 12.5 + li * 15.5));
+      c.font = `400 13.6px ${F_SERIF}`;
+      descLines.forEach((ln, li) => c.fillText(ln, x + padL, ty + 14 + li * 17.2));
     }
 
     // Деликатный разделитель между записями
@@ -378,7 +543,7 @@ function createTwoColFlow(pg, pal) {
   };
 
   const drawGearRow = (name, rightVal, idx) => {
-    const rowH = 21;
+    const rowH = 24;
     const slot = ensure(rowH);
     const c = slot.ctx, x = slot.x, y = slot.y;
     if (idx % 2 === 0) {
@@ -386,13 +551,13 @@ function createTwoColFlow(pg, pal) {
       c.fillRect(x, y, colW, rowH);
     }
     c.fillStyle = pal.ink;
-    c.font = `400 12.5px ${F_SERIF}`;
+    c.font = `400 14px ${F_SERIF}`;
     c.textAlign = "left";
-    c.fillText(fitSingleLine(c, name, colW - 64), x + 6, y + 15);
+    c.fillText(fitSingleLine(c, name, colW - 72), x + 6, y + 17);
     c.fillStyle = pal.inkMuted;
-    c.font = `700 11.5px ${F_COND}`;
+    c.font = `700 13px ${F_COND}`;
     c.textAlign = "right";
-    c.fillText(rightVal, x + colW - 6, y + 15);
+    c.fillText(rightVal, x + colW - 6, y + 17);
     c.textAlign = "left";
     cy = y + rowH;
     trackDivider(cy);
@@ -460,21 +625,43 @@ export async function renderCharacterPdfPages(actor, resolveThemeFn, { mode = "d
   const items = actorItemsArray(actor);
   const pal = buildDossierPalette(resolveThemeFn(actor), mode);
   const art = await loadDossierArtBundle(actor, pal);
-  const charName = String(actor?.name || "Безымянный персонаж");
-  const pg = createDoomBookPaginator(pal, art, charName);
+  const actorType = String(actor?.type || "character");
+  const subtitle = `${pdfTypeTitleOf(actorType)} DoomBC`;
+  const charName = String(actor?.name || pdfTypeTitleOf(actorType));
+  const pg = createDoomBookPaginator(pal, art, charName, subtitle);
 
-  // ── СТРАНИЦА 1: НАСТОЛЬНЫЙ БОЕВОЙ ЛИСТ ПЕРСОНАЖА ──────────────────────────
+  if (actorType === "ship") {
+    renderShipPdfContent({ pg, createFlow: createTwoColFlow, pal, art, actor });
+    return { pages: pg.finalizePages(), mode: pal.mode };
+  }
+  if (actorType === "vehicle") {
+    renderVehiclePdfContent({ pg, createFlow: createTwoColFlow, pal, art, actor });
+    return { pages: pg.finalizePages(), mode: pal.mode };
+  }
+  if (actorType === "daemon" || actorType === "demonPrince") {
+    renderDaemonPdfContent({ pg, createFlow: createTwoColFlow, pal, art, actor });
+    return { pages: pg.finalizePages(), mode: pal.mode };
+  }
+
+  // ── КАНОНИЧНЫЙ 3-СТРАНИЧНЫЙ ЛИСТ ПЕРСОНАЖА BLACK CRUSADE / DOOMBC ─────────
   const charMetrics = {};
   for (const key of Object.keys(CHARACTERISTICS)) charMetrics[key] = charMetricsOf(actor, key);
 
-  drawMasthead(pg, pal, art, actor);
-  drawStatProfile(pg, pal, actor, charMetrics);
-  drawCombatCore(pg, pal, art, actor, items, charMetrics);
-  drawWeaponsCards(pg, pal, items);
-  drawSkillsLedger(pg, pal, sys, charMetrics);
-  drawPage1TabletopFooter(pg, pal, actor);
+  // Страница 1: Паспорт, клёпаная стальная полоса 10 Характеристик, полная таблица Навыков с чекбоксами,
+  // разлинованные Таланты и Черты + нижний тёмный блок способностей Космодесантника / Происхождения.
+  renderBcPage1({ pg, pal, actor, items, charMetrics });
 
-  // ── СТРАНИЦЫ 2+: 2-КОЛОНОЧНЫЙ КНИЖНЫЙ РАЗВОРОТ DOOMBC ─────────────────────
+  // Страница 2: Повтор клёпаной полосы Характеристик, 4 карточки Оружия с тенями, Движение, Психосилы,
+  // тёмный силуэт Брони с 6 выносками зон, Снаряжение, Раны/Крит/Расстройства, Миньоны и Дары Богов.
+  pg.newPage(false, { suppressHeader: true });
+  renderBcPage2({ pg, pal, actor, items, charMetrics });
+
+  // Страница 3: Развитие и Мировоззрение — скобки Опыта, 2-колоночная таблица 64 улучшений,
+  // нижний блок Порчи по Богам, Общей Порчи, Мировоззрения и Меток / Благосклонности.
+  pg.newPage(false, { suppressHeader: true });
+  renderBcPage3({ pg, pal, actor, items });
+
+  // ── ОПЦИОНАЛЬНАЯ СТРАНИЦА 4+: СПРАВОЧНИК ОПИСАНИЙ И ЛИЧНОЕ ДЕЛО ───────────
   const talents = items.filter(i => i.type === "talent");
   const traits = items.filter(i => i.type === "trait" || i.type === "ability");
   const mutImp = [
@@ -487,13 +674,17 @@ export async function renderCharacterPdfPages(actor, resolveThemeFn, { mode = "d
   const drugs = items.filter(i => i.type === "drug");
   const hasPowerArmor = items.some(i => i.type === "armor" && i.system?.equipped && isPowerArmorForRig(i));
 
-  // Если мы ещё на 1-й странице, начинаем книжный 2-колоночный разворот аккуратно со 2-й страницы
-  // (так Страница 1 всегда остаётся чистым настольным боевым листом без «огрызка» из 1 таланта!).
-  if (pg.getPageCount() === 1) {
-    pg.newPage(false);
-  } else {
-    pg.setY(pg.getY() + 6);
+  const bio0 = sys.bio || {};
+  const cleanNotes0 = stripHtml(sys.notes);
+  const hasDetailedDescs = [...talents, ...traits, ...psyPowers, ...techPowers, ...drugs]
+    .some(it => sanitizeCardText(it.system?.benefit || it.system?.effect || it.system?.description, 40).length > 0);
+  const hasBioContent = Boolean(cleanNotes0 || bio0.divination || bio0.features || bio0.souvenir || bio0.prejudices);
+
+  if (!hasDetailedDescs && !hasBioContent && (talents.length + traits.length) <= 22) {
+    return { pages: pg.finalizePages(), mode: pal.mode };
   }
+
+  pg.newPage(false);
 
   const flow = createTwoColFlow(pg, pal);
 
@@ -506,8 +697,9 @@ export async function renderCharacterPdfPages(actor, resolveThemeFn, { mode = "d
       flow.drawEntry({
         title: `${t.name}${spec}`,
         badge: tier,
-        desc: sanitizeCardText(t.system?.benefit || t.system?.description, 200),
-        maxLines: 4
+        desc: sanitizeCardText(t.system?.benefit || t.system?.description, 220),
+        maxLines: 4,
+        anchorKey: makeAnchorKey("talent", t.name)
       });
     }
   }
@@ -519,9 +711,10 @@ export async function renderCharacterPdfPages(actor, resolveThemeFn, { mode = "d
       const ratingSuffix = (t.system?.hasRating && !String(t.name).includes("(")) ? ` (${t.system.rating})` : "";
       flow.drawEntry({
         title: `${t.name}${ratingSuffix}`,
-        desc: sanitizeCardText(t.system?.benefit || t.system?.description, 210),
+        desc: sanitizeCardText(t.system?.benefit || t.system?.description, 220),
         leftRule: true,
-        maxLines: 4
+        maxLines: 4,
+        anchorKey: makeAnchorKey("trait", t.name)
       });
     }
   }
@@ -561,7 +754,8 @@ export async function renderCharacterPdfPages(actor, resolveThemeFn, { mode = "d
         meta,
         desc: sanitizeCardText(ps.effect || ps.description, 195),
         leftRule: true,
-        maxLines: 4
+        maxLines: 4,
+        anchorKey: makeAnchorKey("psy", p.name)
       });
     }
   }
@@ -580,7 +774,8 @@ export async function renderCharacterPdfPages(actor, resolveThemeFn, { mode = "d
         meta,
         desc: sanitizeCardText(ps.effect || ps.description, 195),
         leftRule: true,
-        maxLines: 4
+        maxLines: 4,
+        anchorKey: makeAnchorKey("tech", p.name)
       });
     }
   }

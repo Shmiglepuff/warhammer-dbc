@@ -26,13 +26,14 @@
               {{#if (eq a.armorType "carapace")}}Панцирная{{/if}}
               {{#if (eq a.armorType "power")}}Силовая{{/if}}
               {{#if (eq a.armorType "aspect")}}Аспектная{{/if}}
+              {{#if (eq a.armorType "drukhari")}}Друкхарская{{/if}}
             </td>
-            <td class="gear-ap-cell {{#if a.equipped}}gear-ap-active{{/if}} {{#if a.helmetOffEffective}}gear-ap-helmet-off{{/if}}" {{#if a.helmetOffEffective}}data-tooltip="Шлем снят: 0 AP головы (база {{a.head}})"{{/if}}>{{a.headDisplay}}</td>
-            <td class="gear-ap-cell {{#if a.equipped}}gear-ap-active{{/if}}">{{a.body}}</td>
-            <td class="gear-ap-cell {{#if a.equipped}}gear-ap-active{{/if}}">{{a.leftArm}}</td>
-            <td class="gear-ap-cell {{#if a.equipped}}gear-ap-active{{/if}}">{{a.rightArm}}</td>
-            <td class="gear-ap-cell {{#if a.equipped}}gear-ap-active{{/if}}">{{a.leftLeg}}</td>
-            <td class="gear-ap-cell {{#if a.equipped}}gear-ap-active{{/if}}">{{a.rightLeg}}</td>
+            <td class="gear-ap-cell {{#if a.equipped}}gear-ap-active{{/if}} {{#if a.helmetOffEffective}}gear-ap-helmet-off{{/if}}" {{#if a.helmetOffEffective}}data-tooltip="Шлем снят: 0 AP головы (база {{a.head}})"{{else if a.hardenedSkinTip}}data-tooltip="{{a.hardenedSkinTip}}"{{/if}}>{{a.headDisplay}}</td>
+            <td class="gear-ap-cell {{#if a.equipped}}gear-ap-active{{/if}}" {{#if a.hardenedSkinTip}}data-tooltip="{{a.hardenedSkinTip}}"{{/if}}>{{a.body}}</td>
+            <td class="gear-ap-cell {{#if a.equipped}}gear-ap-active{{/if}}" {{#if a.hardenedSkinTip}}data-tooltip="{{a.hardenedSkinTip}}"{{/if}}>{{a.leftArm}}</td>
+            <td class="gear-ap-cell {{#if a.equipped}}gear-ap-active{{/if}}" {{#if a.hardenedSkinTip}}data-tooltip="{{a.hardenedSkinTip}}"{{/if}}>{{a.rightArm}}</td>
+            <td class="gear-ap-cell {{#if a.equipped}}gear-ap-active{{/if}}" {{#if a.hardenedSkinTip}}data-tooltip="{{a.hardenedSkinTip}}"{{/if}}>{{a.leftLeg}}</td>
+            <td class="gear-ap-cell {{#if a.equipped}}gear-ap-active{{/if}}" {{#if a.hardenedSkinTip}}data-tooltip="{{a.hardenedSkinTip}}"{{/if}}>{{a.rightLeg}}</td>
             <td>{{a.weight}}</td>
           </tr>
           {{#each a.mods as |m|}}

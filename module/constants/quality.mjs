@@ -55,6 +55,7 @@ function collectFolderPath(item) {
 export function isDrukhariItem(item) {
   if (!item) return false;
   if (item.system?.drukhari === true) return true;
+  if (item.type === "armor" && item.system?.armorType === "drukhari") return true;
   const src = `${item.system?.source || ""} ${collectFolderPath(item)} ${item.name || ""}`;
   return /друкхар|drukhari|коммораг|кабал|гемункул|инкуб|клайв|осколочн|splinter|haemoncul|ghostplate|призрачн.*брон|психокостяной ткан/i.test(src);
 }

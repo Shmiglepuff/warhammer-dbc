@@ -7,7 +7,9 @@ import { AZURIANE_PATHS, computePathPassives } from "../module/constants/aeldari
 import { PATH_BOOK } from "../module/constants/aeldari-path-book.mjs";
 import { bonusPathStepsForXp, startingPathStepsForXp, lostChanceThreshold, gradeFacts, pathSkillStatus } from "../module/constants/aeldari-path-engine.mjs";
 import { ELITE_ARCHETYPES } from "../module/constants/elite-archetypes.mjs";
-import { HAEM_STAGES } from "../module/constants/haemonculus.mjs";
+import { HAEM_STAGES, haemState, isHaemonculus, resolveHardenedSkinAP } from "../module/constants/haemonculus.mjs";
+import { isHelmetCapableArmor } from "../module/constants/power-armour-history.mjs";
+import { evaluateActorRadiationReduction } from "../module/regions/tactical-regions.mjs";
 import { AELDARI_WEAPONS } from "../module/constants/aeldari-weapons.mjs";
 import { AELDARI_ARMOR } from "../module/constants/aeldari-armor.mjs";
 import { ARMOR_FIELD_SUITS } from "../module/constants/drukhari-armor-fields.mjs";
@@ -31,6 +33,9 @@ import {
 } from "../module/apps/chargen/constants.mjs";
 import { filterRemovedTraits } from "../module/sheets/character/creation/race-legion.mjs";
 import { effectiveNimble, isAeldariNimblePreservingArmor } from "../module/helpers/physiology.mjs";
+import { POWER_SYSTEM_ARMOR_TYPES, getInstalledArmorMods } from "../module/combat/armor-mods.mjs";
+import { isDrukhariItem } from "../module/constants/quality.mjs";
+import { armorTrainingFits } from "../module/data/derived/character/predicates.mjs";
 import { prepareCharacterData } from "../module/data/derived/character.mjs";
 import { enforceRaceStatLocks } from "../module/documents/actor.mjs";
 import { initiativeDiceFormula } from "../module/combat/initiative.mjs";
@@ -190,12 +195,14 @@ test("v0.5.6 Weapons, Armor, Fields, Weapon Properties, Mods & Ammo", () => {
   const phoenix = byName(AELDARI_ARMOR, "Фениксийские Латы");
   assert.equal(phoenix.system.book, "aeldari");
   assert.equal(phoenix.system.weight, 20);
-  assert.equal(phoenix.system.wpBonus, 20);
+  assert.equal(phoenix.system.woundsBonus, 20);
+  assert.equal(phoenix.system.wpBonus, 0);
   assert.equal(phoenix.system.strengthBonus, 10);
   assert.ok(byName(AELDARI_ARMOR, "Униформа Шута Смерти / Death Jester Uniform"));
   const incubi = byName(AELDARI_ARMOR, "Латы Инкуба");
   assert.equal(incubi.system.maxAgility, 60);
-  assert.equal(incubi.system.wpBonus, 10);
+  assert.equal(incubi.system.woundsBonus, 10);
+  assert.equal(incubi.system.wpBonus, 0);
   assert.equal(incubi.system.propRatings.protective, 9);
   assert.ok(ARMOR_FIELD_SUITS.some(s => /Пиявочные Латы|Leechbite/i.test(s.match?.source || s.name || "")));
   assert.ok(ARMOR_FIELD_SUITS.some(s => /Броня Страданий|Misery/i.test(s.match?.source || s.name || "")));
@@ -396,4 +403,268 @@ test("v0.5.6 Core Runtime Mechanics: Nimble, Initiative, Reactions, AP, Movement
   assert.equal(crystalMindInsanity("talent", 2), 3);
   assert.equal(crystalMindInsanity("skill", 5), 5);
   assert.equal(applyRacialAffinity("neutral", eldarActor, "talent", ["Скорость"]), "ally");
+});
+
+test("Aspect, Drukhari & Exodite armor W bonus adds to Wounds max (never Willpower), incl. T.b formula & legacy wpBonus fallback", () => {
+  const byName = (arr, nm) => arr.find(x => x.name === nm);
+  // Ни у одной брони в AELDARI_ARMOR не должно остаться ненулевого wpBonus
+  assert.equal(AELDARI_ARMOR.filter(a => Number(a.system?.wpBonus) > 0).length, 0);
+
+  const expectedWounds = [
+    ["Броня Варп-Паука", 5],
+    ["Броня Жалящего Скорпиона", 5],
+    ["Броня Огненного Дракона", 10],
+    ["Броня Сияющего Копья", 10],
+    ["Броня Тёмного Жнеца", 10],
+    ["Броня Теневого Фантома", 5],
+    ["Броня Экзарха", 5],
+    ["Броня Горху", 15],
+    ["Фениксийские Латы", 20],
+    ["Затвердевшая Кожа", 5],
+    ["Психокостяной Тканый Костюм", 5],
+    ["Латы Инкуба", 10],
+    ["Броня Ослепляющего Когтя", 5],
+    ["Пиявочные Латы", 5],
+    ["Клинковый Доспех Инкуба", 10],
+    ["Ячеистая Чешуйчатая Броня", 10]
+  ];
+  for (const [nm, wb] of expectedWounds) {
+    const arm = byName(AELDARI_ARMOR, nm);
+    assert.ok(arm, `Missing armor ${nm}`);
+    assert.equal(arm.system.woundsBonus, wb, `${nm} must grant +${wb} Wounds`);
+    assert.equal(arm.system.wpBonus, 0, `${nm} must not grant Willpower`);
+  }
+  const ebonTalon = byName(AELDARI_ARMOR, "Броня Черного Когтя");
+  assert.equal(ebonTalon.system.woundsFormula, "T.b");
+
+  const makeAeldariTestActor = (armorItem) => {
+    const baseChars = () => ({
+      ws: { base: 40, advance: 0 }, bs: { base: 40, advance: 0 },
+      s:  { base: 30, advance: 0 }, t:  { base: 44, advance: 0 },
+      ag: { base: 45, advance: 0 }, int: { base: 35, advance: 0 },
+      per: { base: 35, advance: 0 }, wp: { base: 36, advance: 0 },
+      fel: { base: 30, advance: 0 }, inf: { base: 20, advance: 0 }
+    });
+    const sys = {
+      race: "azuriane",
+      characteristics: baseChars(),
+      wounds: { value: 12, max: 12, critical: 0 },
+      fatigue: { value: 0, max: 0 },
+      fate: { value: 1, max: 1, base: 1 },
+      skills: {}, groupSkills: {}
+    };
+    return {
+      type: "character",
+      name: "Аспектный Воин",
+      system: sys,
+      _source: { system: { wounds: { max: 12 } } },
+      items: armorItem ? [armorItem] : []
+    };
+  };
+
+  // 1. Фениксийские Латы: +20 к Ранам, +10 к Силе, 0 к Силе Воли
+  const phoenixTemplate = byName(AELDARI_ARMOR, "Фениксийские Латы");
+  const actor1 = makeAeldariTestActor({
+    id: "a1", type: "armor", name: phoenixTemplate.name,
+    system: { ...phoenixTemplate.system, equipped: true }
+  });
+  prepareCharacterData(actor1);
+  assert.equal(actor1.system.wounds.max, 32);
+  assert.equal(actor1.system.armorWoundsBonus, 20);
+  assert.equal(actor1.system.characteristics.wp.total, 36);
+  assert.equal(actor1.system.characteristics.s.total, 40);
+
+  // 2. Броня Черного Когтя: формула +T.b (при T=44 → T.b=4 → 12+4=16 Ран), Сила Воли не тронута
+  const actor2 = makeAeldariTestActor({
+    id: "a2", type: "armor", name: ebonTalon.name,
+    system: { ...ebonTalon.system, equipped: true }
+  });
+  prepareCharacterData(actor2);
+  assert.equal(actor2.system.wounds.max, 16);
+  assert.equal(actor2.system.armorWoundsBonus, 4);
+  assert.equal(actor2.system.characteristics.wp.total, 36);
+
+  // 3. Обратная совместимость со старыми мирами до world-sync (legacy wpBonus: 10, woundsBonus: 0)
+  const actor3 = makeAeldariTestActor({
+    id: "a3", type: "armor", name: "Броня Огненного Дракона (legacy)",
+    system: { armorType: "aspect", head: 7, body: 8, leftArm: 7, rightArm: 7, leftLeg: 7, rightLeg: 7, wpBonus: 10, woundsBonus: 0, equipped: true }
+  });
+  prepareCharacterData(actor3);
+  assert.equal(actor3.system.wounds.max, 22);
+  assert.equal(actor3.system.armorWoundsBonus, 10);
+  assert.equal(actor3.system.characteristics.wp.total, 36);
+
+  // 4. Снятие брони убирает бонус Ран
+  actor1.items[0].system.equipped = false;
+  prepareCharacterData(actor1);
+  assert.equal(actor1.system.wounds.max, 12);
+  assert.equal(actor1.system.armorWoundsBonus, 0);
+});
+
+test("Drukhari armorType ('drukhari') & Incubus armor (no built-in deflector shield)", () => {
+  const byName = (arr, nm) => arr.find(x => x.name === nm);
+
+  // 1. Латы Инкуба и бестиарий Инкуба/Клэйвекса НЕ содержат встроенного щита-дефлектора
+  const incubusPlate = byName(AELDARI_ARMOR, "Латы Инкуба");
+  assert.ok(incubusPlate);
+  assert.equal(incubusPlate.system.armorType, "drukhari");
+  assert.doesNotMatch(incubusPlate.system.special || "", /дефлектор|1.?20/i);
+  assert.doesNotMatch(incubusPlate.system.description || "", /дефлектор|1.?20/i);
+  assert.equal(ARMOR_FIELD_SUITS.some(s => s.match?.test("Латы Инкуба")), false);
+
+  for (const npcName of ["Инкуб", "Клэйвекс"]) {
+    const npc = BESTIARY_LIBRARY.find(b => b.name === npcName);
+    assert.ok(npc, `Bestiary entry ${npcName} must exist`);
+    assert.doesNotMatch(npc.system?.notes || "", /дефлектор/i, `${npcName} notes must not mention deflector shield`);
+  }
+
+  // 2. Все 11 друкхарских доспехов имеют тип armorType: "drukhari"
+  const expectedDrukhariType = [
+    "Ксеноячеистая Броня", "Кабалитская Броня", "Ведьмин Костюм", "Затвердевшая Кожа",
+    "Психокостяной Тканый Костюм", "Призрачная Броня", "Латы Инкуба",
+    "Пиявочные Латы", "Броня Страданий", "Боевой Костюм Инкуба", "Клинковый Доспех Инкуба"
+  ];
+  for (const nm of expectedDrukhariType) {
+    const arm = byName(AELDARI_ARMOR, nm);
+    assert.ok(arm, `Missing Drukhari armor ${nm}`);
+    assert.equal(arm.system.armorType, "drukhari", `${nm} must have armorType === "drukhari"`);
+  }
+
+  // 3. Считается Силовой для систем/модов и Ячеистой для остальных правил (Nimble, вес, качество, Armour Training)
+  assert.equal(POWER_SYSTEM_ARMOR_TYPES.has("drukhari"), true);
+  const customDruArmor = {
+    id: "da1", name: "Доспех Кабала", type: "armor",
+    system: {
+      armorType: "drukhari", equipped: true, weight: 5,
+      head: 4, body: 5, leftArm: 4, rightArm: 4, leftLeg: 4, rightLeg: 4,
+      properties: ["sealed", "void"]
+    }
+  };
+  const paSysMod = {
+    id: "ps1", name: "Авточувства", type: "armorMod",
+    system: { category: "powerSystem", installedOn: "da1", activatable: false, active: true }
+  };
+  const fakeActor = {
+    type: "character", name: "Кабалит",
+    system: {
+      race: "drukhari",
+      characteristics: {
+        ws: { base: 40, advance: 0 }, bs: { base: 40, advance: 0 },
+        s: { base: 30, advance: 0 }, t: { base: 35, advance: 0 },
+        ag: { base: 50, advance: 0 }, int: { base: 35, advance: 0 },
+        per: { base: 40, advance: 0 }, wp: { base: 35, advance: 0 },
+        fel: { base: 30, advance: 0 }, inf: { base: 20, advance: 0 }
+      },
+      wounds: { value: 12, max: 12, critical: 0 },
+      fatigue: { value: 0, max: 0 },
+      fate: { value: 0, max: 0, base: 0 },
+      skills: {}, groupSkills: {}
+    },
+    _source: { system: { wounds: { max: 12 } } },
+    items: [customDruArmor, paSysMod]
+  };
+  assert.equal(getInstalledArmorMods(fakeActor, customDruArmor).length, 1, "Drukhari armor must accept powerSystem mods");
+  assert.equal(isAeldariNimblePreservingArmor(customDruArmor), true, "Drukhari armor must preserve Nimble");
+  assert.equal(isDrukhariItem(customDruArmor), true, "armorType === 'drukhari' must use Drukhari quality table");
+  assert.equal(armorTrainingFits("armour training (drukhari)", customDruArmor.system, false), true);
+  assert.equal(armorTrainingFits("armour training (mesh)", customDruArmor.system, false), true);
+
+  prepareCharacterData(fakeActor);
+  assert.equal(fakeActor.system.encumbrance.current, 5, "Drukhari armor follows Mesh weight rules (not 0 kg power armor)");
+});
+
+test("Hardened Skin (Затвердевшая Кожа / Gnarlskin) auto-AP: T.b (max 8) & Haemonculus Stage 1+ Unnatural I + 2 (max 12)", () => {
+  const byName = (arr, nm) => arr.find(x => x.name === nm);
+  const skinTpl = byName(AELDARI_ARMOR, "Затвердевшая Кожа");
+  assert.ok(skinTpl);
+  assert.equal(skinTpl.system.armorType, "drukhari");
+  assert.equal(skinTpl.system.woundsBonus, 5);
+  assert.equal(skinTpl.system.head, 0);
+  assert.equal(isHelmetCapableArmor({ id: "s0", name: "Затвердевшая Кожа", type: "armor", system: { ...skinTpl.system } }), false);
+
+  const mkDruActor = ({ t = 54, tSuper = 0, int = 50, intSuper = 0, elite = "", stage = 0, quality = "common", skinName = "Затвердевшая Кожа", helmetOff = false, extraItems = [] } = {}) => {
+    const skinItem = {
+      id: "hs1", name: skinName, type: "armor",
+      system: { ...skinTpl.system, equipped: true, quality, helmetOff }
+    };
+    return {
+      type: "character",
+      name: "Носитель Кожи",
+      system: {
+        race: "drukhari",
+        eliteArchetype: elite,
+        eliteArchetypes: elite ? [{ name: elite, xp: 3000, order: 0 }] : [],
+        haemonculus: { stage, flesh: [], warp: [] },
+        characteristics: {
+          ws: { base: 40, advance: 0 }, bs: { base: 40, advance: 0 },
+          s:  { base: 35, advance: 0 }, t:  { base: t, advance: 0, supernatural: tSuper },
+          ag: { base: 45, advance: 0 }, int: { base: int, advance: 0, supernatural: intSuper },
+          per: { base: 40, advance: 0 }, wp: { base: 35, advance: 0 },
+          fel: { base: 30, advance: 0 }, inf: { base: 35, advance: 0 }
+        },
+        wounds: { value: 12, max: 12, critical: 0 },
+        fatigue: { value: 0, max: 0 },
+        fate: { value: 0, max: 0, base: 0 },
+        skills: {}, groupSkills: {}
+      },
+      _source: { system: { wounds: { max: 12 } } },
+      items: [skinItem, ...extraItems]
+    };
+  };
+
+  // 1. Обычный носитель (Развалина, T=54 → T.b=5): 5 AP на все 6 локаций + 5 Ран; не защищает от радиации
+  const wrack = mkDruActor({ t: 54 });
+  prepareCharacterData(wrack);
+  for (const loc of ["head", "body", "leftArm", "rightArm", "leftLeg", "rightLeg"]) {
+    assert.equal(wrack.system.absorption.armorOnly[loc], 5, `Wrack Hardened Skin ${loc} AP must equal T.b (5)`);
+    assert.equal(wrack.system.absorption[loc], 10);
+  }
+  assert.equal(wrack.system.wounds.max, 17, "+5 W from Hardened Skin");
+  assert.equal(wrack.system.hardenedSkin.mode, "toughness");
+  assert.equal(wrack.system.hardenedSkin.baseAP, 5);
+  assert.equal(evaluateActorRadiationReduction(wrack).reduction, 0, "Hardened Skin is not sealed armor");
+
+  // 2. Кап обычного носителя (Гротеск, T=60 + Unnatural T 5 → T.b=11): кап 8 AP на все зоны (вкл. англ. имя Gnarlskin)
+  const grotesque = mkDruActor({ t: 60, tSuper: 5, skinName: "Gnarlskin" });
+  prepareCharacterData(grotesque);
+  assert.equal(grotesque.system.absorption.armorOnly.head, 8);
+  assert.equal(grotesque.system.absorption.armorOnly.body, 8);
+  assert.equal(grotesque.system.hardenedSkin.baseAP, 8);
+
+  // 3. Гемункул Стадии 0 (Идеал Плоти не открыт): всё ещё работает базовое T.b (макс. 8)
+  const haem0 = mkDruActor({ t: 40, elite: "Гемункул", stage: 0 });
+  prepareCharacterData(haem0);
+  assert.equal(haem0.system.absorption.armorOnly.body, 4);
+  assert.equal(haem0.system.hardenedSkin.mode, "toughness");
+  assert.equal(haemState(haem0).hardenedSkinAP, 0);
+
+  // 4. Гемункул Стадии 1 («Идеал Плоти»): Un.I = 2 + 2 = 4 → AP = 4 + 2 = 6 на все 6 локаций (даже при T.b = 3)
+  const haem1 = mkDruActor({ t: 30, elite: "Гемункул", stage: 1, helmetOff: true });
+  prepareCharacterData(haem1);
+  for (const loc of ["head", "body", "leftArm", "rightArm", "leftLeg", "rightLeg"]) {
+    assert.equal(haem1.system.absorption.armorOnly[loc], 6, `Haemonculus Stage 1 ${loc} AP must be Un.I(4)+2 = 6`);
+  }
+  assert.equal(haem1.system.hardenedSkin.mode, "haemonculus");
+  assert.equal(haem1.system.haemActive.hardenedSkinAP, 6);
+  assert.equal(haemState(haem1).hardenedSkinAP, 6);
+  assert.equal(haemState(haem1).hasHardenedSkin, true);
+
+  // 5. Гемункул Стадии 1 с дополнительным Unnatural I (+3 от сверхъестественной х-ки) + англ. имя элитки "Haemonculus":
+  //    totalUnnaturalI = 4 + 3 = 7 → AP = 7 + 2 = 9, а с друкхарским Best.Q (+2 AP) → 11 AP!
+  const haem1Extra = mkDruActor({ t: 30, intSuper: 3, elite: "Haemonculus", stage: 1, quality: "best" });
+  assert.equal(isHaemonculus(haem1Extra), true);
+  prepareCharacterData(haem1Extra);
+  assert.equal(haem1Extra.system.haemActive.totalUnnaturalI, 7);
+  assert.equal(haem1Extra.system.haemActive.hardenedSkinAP, 9);
+  assert.equal(haem1Extra.system.absorption.armorOnly.body, 11, "9 base AP + 2 from Drukhari Best.Q");
+
+  // 6. Гемункул Стадии 4 (Un.I = 2+2+2+3+3 = 12): Un.I + 2 = 14 → кап 12 AP на все зоны; Очки Расчёта = 12
+  const haem4 = mkDruActor({ t: 30, elite: "Гемункул", stage: 4 });
+  prepareCharacterData(haem4);
+  assert.equal(haem4.system.haemActive.totalUnnaturalI, 12);
+  assert.equal(haem4.system.haemActive.hardenedSkinAP, 12);
+  assert.equal(haem4.system.haemActive.calcPointsMax, 12);
+  assert.equal(haem4.system.absorption.armorOnly.head, 12);
+  assert.equal(haem4.system.absorption.armorOnly.body, 12);
+  assert.equal(resolveHardenedSkinAP(haem4, haem4.items[0]).baseAP, 12);
 });

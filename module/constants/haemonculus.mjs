@@ -160,7 +160,8 @@ export const HAEM_TRAIT_MAP = {
   warp:  Object.fromEntries(HAEM_WARP_TRAITS.map(t => [t.key, t]))
 };
 
-export { isHaemonculus } from "./haemonculus-stages.mjs";
+import { itemHasMech } from "./mech-slugs.mjs";
+export { isHaemonculus, resolveHardenedSkinAP } from "./haemonculus-stages.mjs";
 
 /**
  * Цена трейта при данном числе рейтингов: первый по take, каждый следующий
@@ -226,16 +227,25 @@ export function haemState(actor) {
 
   const next = HAEM_STAGES.find(s => s.stage === stage + 1) || null;
   const xpSpent = open.filter(s => s.stage > 0).reduce((a, s) => a + s.cost, 0);
+  const rawTotalUnI = Number(actor?.system?.haemActive?.totalUnnaturalI);
+  const totalUnnaturalI = Number.isFinite(rawTotalUnI)
+    ? Math.max(0, Math.floor(rawTotalUnI))
+    : Math.max(0, unnaturalI + (Number(actor?.system?.characteristics?.int?.supernatural) || 0));
+  const actorItems = Array.isArray(actor?.items) ? actor.items : [...(actor?.items || [])];
+  const hasHardenedSkin = actorItems.some(i => i?.type === "armor" && i.system?.equipped && itemHasMech(i, "hardened-skin"));
 
   return {
     stage, ib, open, next, split, pools, xpSpent,
-    unnaturalI, fear,
+    unnaturalI, totalUnnaturalI, fear,
     fleshOpen: unlocked.has("flesh"),
     warpOpen:  unlocked.has("warp"),
     fleshSpent, warpSpent,
     warpCor: warpCorruption(h.warp),
-    // Раны и Регенерация — от Стадии 1, считаются от I.b.
-    woundBonus: stage >= 1 ? ib : 0,
-    regen:      stage >= 1 ? Math.ceil(ib / 2) : 0
+    // Раны, Регенерация, Затвердевшая Кожа и Очки Расчёта — по ступеням и финальному Unnatural I.
+    woundBonus:     stage >= 1 ? ib : 0,
+    regen:          stage >= 1 ? Math.ceil(ib / 2) : 0,
+    hardenedSkinAP: stage >= 1 ? Math.min(12, totalUnnaturalI + 2) : 0,
+    hasHardenedSkin,
+    calcPointsMax:  stage >= 2 ? totalUnnaturalI : 0
   };
 }

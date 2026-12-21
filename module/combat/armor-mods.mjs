@@ -2,8 +2,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 //  Модификации брони (включая Системы Силовой брони).
 //  armorMod.system.installedOn = id брони. Системы (category="powerSystem")
-//  работают только с силовой бронёй — «Силовая» (power) или «Аспектная» (aspect,
-//  считается силовой для модификаций/систем).
+//  работают только с силовой бронёй — «Силовая» (power), «Аспектная» (aspect)
+//  или «Друкхарская» (drukhari) — все считаются силовыми для модификаций/систем.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { isHelmetModSuppressed } from "../constants/power-armour-history.mjs";
@@ -11,7 +11,7 @@ import { SKILLS_DEF, GROUP_SKILLS_DEF, specialtyMatches } from "../constants/ski
 import { resolveActorFrameState } from "../constants/implant-mechanics.mjs";
 
 // Типы брони, считающиеся «силовыми» для систем силовой брони.
-export const POWER_SYSTEM_ARMOR_TYPES = new Set(["power", "aspect"]);
+export const POWER_SYSTEM_ARMOR_TYPES = new Set(["power", "aspect", "drukhari"]);
 
 import { actorItemsArray as _actorItemsArray, isItemWorn } from "../helpers/utils.mjs";
 

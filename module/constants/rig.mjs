@@ -29,7 +29,7 @@ export const RIG_COMFORT_HINT = {
 const COMFORT_ORDER = ["normal", "awkward", "veryAwkward"];
 
 /** Типы брони со встроенной разгрузкой силовой брони (12 магнитных замков + пояс спереди). */
-export const POWER_ARMOR_RIG_TYPES = Object.freeze(new Set(["power", "terminator", "exosuit"]));
+export const POWER_ARMOR_RIG_TYPES = Object.freeze(new Set(["power", "terminator", "exosuit", "drukhari"]));
 const RE_POWER_HARNESS = /силов[а-яё]*\s+сбру|power\s+harness/i;
 
 /** Конфигурация боковых пар переднего пояса силовой брони (2 кармана 1×1 ↔ кобура 2×1). */
@@ -49,13 +49,25 @@ export const POWER_ARMOR_MAG_LOCKS = Object.freeze([
   { size: "5x3", count: 1, comfort: "veryAwkward", idSuffix: "packback",  note: "сзади ранца · оч. неудобный",  zone: "mag" }
 ]);
 
-/** Является ли предмет силовой бронёй со встроенной разгрузкой (исключая «Силовую Сбрую»). */
+/** Является ли предмет силовой или друкхарской бронёй со встроенной разгрузкой (исключая «Силовую Сбрую»). */
 export function isPowerArmorForRig(item) {
   if (!item || item.type !== "armor") return false;
   const at = String(item.system?.armorType || "").toLowerCase();
   if (!POWER_ARMOR_RIG_TYPES.has(at)) return false;
   if (RE_POWER_HARNESS.test(String(item.name || ""))) return false;
   return true;
+}
+
+/** Является ли предмет друкхарской бронёй со встроенной разгрузкой (+1 к удобности всех слотов, макс. Удобная). */
+export function isDrukhariArmorForRig(item) {
+  return Boolean(item && item.type === "armor" && String(item.system?.armorType || "").toLowerCase() === "drukhari");
+}
+
+function _paMagLockNote(baseNote, comfort) {
+  const clean = String(baseNote || "").replace(/\s*·\s*(?:оч\.\s*)?неудобный$/i, "").trim();
+  if (comfort === "veryAwkward") return `${clean} · оч. неудобный`;
+  if (comfort === "awkward") return `${clean} · неудобный`;
+  return clean;
 }
 
 /** Нормализует выбор боковых пар переднего пояса силовой брони. */
@@ -359,6 +371,7 @@ export function resolveRigProfile(rigItem, actor = null) {
   let qualitySummary = "";
   const qualityBadges = [];
   let isPowerArmorRig = false;
+  let isDrukhariRig = false;
   let paBeltConfig = null;
 
   const isLegion = actor?.system?.race === "astartes"
@@ -367,6 +380,7 @@ export function resolveRigProfile(rigItem, actor = null) {
   switch (kind) {
     case "powerArmor": {
       isPowerArmorRig = true;
+      isDrukhariRig = isDrukhariArmorForRig(rigItem);
       qualityIgnored = true;
       comfort = "normal";
       paBeltConfig = readPaBeltConfig(rigItem, actor);
@@ -383,15 +397,26 @@ export function resolveRigProfile(rigItem, actor = null) {
         beltSlots.push({ size: "1x1", count: 2, comfort: "normal", idPrefix: "fr", note: "пояс спереди · право (карман)", zone: "belt", paBeltSide: "right" });
       }
       slots = beltSlots;
-      magLocks = POWER_ARMOR_MAG_LOCKS.map(e => ({ ...e, idPrefix: e.idSuffix }));
+      magLocks = POWER_ARMOR_MAG_LOCKS.map(e => {
+        const effComfort = isDrukhariRig ? shiftComfort(e.comfort, -1) : e.comfort;
+        return {
+          ...e,
+          comfort: effComfort,
+          note: isDrukhariRig ? _paMagLockNote(e.note, effComfort) : e.note,
+          idPrefix: e.idSuffix
+        };
+      });
       const pocketsCount = (paBeltConfig.left === "pockets" ? 2 : 0) + 4 + (paBeltConfig.right === "pockets" ? 2 : 0);
       const holstersCount = (paBeltConfig.left === "holster" ? 1 : 0) + (paBeltConfig.right === "holster" ? 1 : 0);
       const beltLabel = holstersCount > 0
         ? `Пояс: ${pocketsCount} карм. + ${holstersCount} коб. 2×1`
         : "Пояс: 8 карманов 1×1";
-      qualitySummary = "Встроенная разгрузка силовой брони: 12 магнитных замков (предплечья держат щит 3×3) + пояс спереди (крайние пары карманов заменяются на кобуры 2×1).";
+      qualitySummary = isDrukhariRig
+        ? "Встроенная разгрузка друкхарской брони: 12 магнитных замков (предплечья держат щит 3×3) + пояс спереди — как у силовой брони, но удобность всех слотов повышена на +1 (макс. Удобная)."
+        : "Встроенная разгрузка силовой брони: 12 магнитных замков (предплечья держат щит 3×3) + пояс спереди (крайние пары карманов заменяются на кобуры 2×1).";
       qualityBadges.push(
         { label: "12 маг. замков", tone: "mag" },
+        ...(isDrukhariRig ? [{ label: "Удобность +1 (Друкхари)", tone: "ok" }] : []),
         { label: beltLabel, tone: "ok" },
         { label: "Предплечья: 1×1 или щит", tone: "info" }
       );
@@ -786,6 +811,7 @@ export function resolveRigProfile(rigItem, actor = null) {
     qualitySummary,
     qualityBadges,
     isPowerArmorRig,
+    isDrukhariRig,
     paBeltConfig
   };
 }
@@ -807,12 +833,14 @@ export function expandSlots(rigItem, actor = null) {
         note: e.note || "",
         accept: e.accept || "",
         zone: e.zone || "slot",
+        paZone: e.zone === "belt" ? "frontbelt" : (e.idSuffix || ""),
         paBeltSide: e.paBeltSide || "",
         beltMountIndex: Number.isInteger(e.beltMountIndex) ? e.beltMountIndex : null,
         beltMountMode: e.beltMountMode || "",
         isMag: false,
         comfort: slComfort,
-        canQuickDraw: slComfort === "normal"
+        canQuickDraw: slComfort === "normal",
+        noMoveOnDraw: slComfort === "veryAwkward"
       });
     }
   });
@@ -828,12 +856,14 @@ export function expandSlots(rigItem, actor = null) {
         note: e.note || "",
         accept: e.accept || "",
         zone: e.zone || "mag",
+        paZone: e.idSuffix || "",
         paBeltSide: "",
         beltMountIndex: null,
         beltMountMode: "",
         isMag: true,
         comfort: slComfort,
-        canQuickDraw: slComfort === "normal"
+        canQuickDraw: slComfort === "normal",
+        noMoveOnDraw: slComfort === "veryAwkward"
       });
     }
   });
@@ -939,4 +969,171 @@ export function computeRigEncumbranceAndMove(actor, items = [], stow = null) {
     speedDrop,
     notes
   };
+}
+
+function _readActorStowage(actor) {
+  if (!actor) return {};
+  return (typeof actor.getFlag === "function"
+    ? actor.getFlag("warhammer-dbc", "stowage")
+    : actor.flags?.["warhammer-dbc"]?.stowage) || {};
+}
+
+function _actorItemList(actor) {
+  if (!actor?.items) return [];
+  if (Array.isArray(actor.items)) return actor.items;
+  if (Array.isArray(actor.items.contents)) return actor.items.contents;
+  return [...actor.items];
+}
+
+/**
+ * Определяет реальное положение оружия в разгрузках актёра (включая встроенную разгрузку силовой брони)
+ * и вытекающие боевые правила выхватывания (Quick Draw, Полное действие из рюкзака, запрет перемещения).
+ */
+export function resolveWeaponRigState(actor, weapon) {
+  const base = {
+    stowed: false,
+    slotId: "",
+    rigId: "",
+    rigName: "",
+    slotNote: "",
+    paZone: "",
+    comfort: "normal",
+    isMag: false,
+    inBackpack: false,
+    canQuickDraw: true,
+    noMoveOnDraw: false,
+    drawActionCost: "half",
+    drawHint: ""
+  };
+  if (!actor || !weapon) return base;
+  const weaponId = String(weapon.id ?? weapon._id ?? "");
+  if (!weaponId) return base;
+
+  const stow = _readActorStowage(actor);
+  const loc = typeof stow[weaponId] === "string" ? stow[weaponId] : "";
+  if (!loc) return base;
+
+  const items = _actorItemList(actor);
+  if (loc.startsWith("bp:")) {
+    const rigId = loc.slice(3);
+    const rig = items.find(i => String(i.id ?? i._id ?? "") === rigId) || null;
+    return {
+      ...base,
+      stowed: true,
+      slotId: loc,
+      rigId,
+      rigName: rig?.name || "Рюкзак",
+      slotNote: "в рюкзаке",
+      comfort: "veryAwkward",
+      inBackpack: true,
+      canQuickDraw: false,
+      noMoveOnDraw: false,
+      drawActionCost: "full",
+      drawHint: `В рюкзаке (${rig?.name || "Рюкзак"}): доставание — Полное действие (Quick Draw недоступен).`
+    };
+  }
+
+  const activeRigs = items.filter(i =>
+    (i.type === "armor" && i.system?.equipped && isPowerArmorForRig(i))
+    || (i.type === "gear" && i.system?.isRig)
+  );
+  for (const rig of activeRigs) {
+    const slots = expandSlots(rig, actor);
+    const sl = slots.find(s => s.id === loc);
+    if (!sl) continue;
+    const comfort = sl.comfort || "normal";
+    const noMoveOnDraw = comfort === "veryAwkward";
+    const canQuickDraw = comfort === "normal";
+    let drawHint = "";
+    if (comfort === "veryAwkward") {
+      drawHint = `Очень неудобный слот (${sl.note || rig.name}): Quick Draw недоступен и нельзя перемещаться в Ход снятия/укладки.`;
+    } else if (comfort === "awkward") {
+      drawHint = `Неудобный слот (${sl.note || rig.name}): Quick Draw недоступен.`;
+    } else if (sl.isMag) {
+      drawHint = `Магнитный замок (${sl.note || rig.name}): Quick Draw ✓ · защита от вырывания (S−30).`;
+    } else {
+      drawHint = `Удобная разгрузка (${sl.note || rig.name}): Quick Draw ✓.`;
+    }
+    return {
+      ...base,
+      stowed: true,
+      slotId: sl.id,
+      rigId: String(rig.id ?? rig._id ?? ""),
+      rigName: rig.name || "",
+      slotNote: sl.note || "",
+      paZone: sl.paZone || "",
+      comfort,
+      isMag: Boolean(sl.isMag),
+      inBackpack: false,
+      canQuickDraw,
+      noMoveOnDraw,
+      drawActionCost: "half",
+      drawHint
+    };
+  }
+  return base;
+}
+
+/**
+ * Подсчитывает запасные магазины/боеприпасы для оружия с учётом их расположения в разгрузке
+ * (доступные карманы/замки, очень неудобные слоты, рюкзак, вне разгрузки).
+ */
+export function countRigReloadMagazines(actor, weapon) {
+  const empty = {
+    totalMags: 0,
+    accessibleMags: 0,
+    veryAwkwardMags: 0,
+    backpackMags: 0,
+    unstowedMags: 0,
+    onlyInBackpack: false,
+    hint: ""
+  };
+  if (!actor || !weapon) return empty;
+  const items = _actorItemList(actor);
+  const wType = String(weapon.system?.weaponType || "").toLowerCase();
+  const wAmmo = String(weapon.system?.ammoType || "").toLowerCase();
+  const wName = String(weapon.name || "").toLowerCase();
+
+  const ammoItems = items.filter(i => {
+    if (i?.type !== "ammo") return false;
+    const qty = Number(i.system?.quantity);
+    if (Number.isFinite(qty) && qty <= 0) return false;
+    const aCat = String(i.system?.ammoCategory || i.system?.weaponType || "").toLowerCase();
+    const aName = String(i.name || "").toLowerCase();
+    if (wAmmo && (aName.includes(wAmmo) || aCat.includes(wAmmo))) return true;
+    if (wType && aCat && (aCat.includes(wType) || wType.includes(aCat))) return true;
+    if (/болт|bolt/i.test(wName) && /болт|bolt/i.test(aName)) return true;
+    if (/лаз|las/i.test(wName) && /лаз|las|батар|charge\s*pack/i.test(aName)) return true;
+    if (/плазм|plasm/i.test(wName) && /плазм|plasm|колб|flask/i.test(aName)) return true;
+    if (/мельт|melt/i.test(wName) && /мельт|melt|канистр/i.test(aName)) return true;
+    if (/огнем|flam/i.test(wName) && /промет|топлив|flam|fuel/i.test(aName)) return true;
+    if (/авто|стаб|stub|auto|sp\b/i.test(wName) && /пул|патрон|авто|стаб|stub|solid|bullet|sp\b/i.test(aName)) return true;
+    return false;
+  });
+  if (!ammoItems.length) return empty;
+
+  let totalMags = 0;
+  let accessibleMags = 0;
+  let veryAwkwardMags = 0;
+  let backpackMags = 0;
+  let unstowedMags = 0;
+
+  for (const am of ammoItems) {
+    const qty = Number.isFinite(Number(am.system?.quantity)) ? Math.max(1, Math.floor(Number(am.system.quantity))) : 1;
+    totalMags += qty;
+    const st = resolveWeaponRigState(actor, am);
+    if (!st.stowed) unstowedMags += qty;
+    else if (st.inBackpack) backpackMags += qty;
+    else if (st.comfort === "veryAwkward") veryAwkwardMags += qty;
+    else accessibleMags += qty;
+  }
+
+  const onlyInBackpack = totalMags > 0 && accessibleMags === 0 && veryAwkwardMags === 0 && unstowedMags === 0 && backpackMags > 0;
+  const hint = onlyInBackpack
+    ? `Все запасные магазины (${backpackMags}) в рюкзаке: +Полное действие на извлечение.`
+    : accessibleMags > 0
+      ? `В быстром доступе разгрузки: ${accessibleMags} из ${totalMags} маг.`
+      : "";
+
+  return { totalMags, accessibleMags, veryAwkwardMags, backpackMags, unstowedMags, onlyInBackpack, hint };
 }

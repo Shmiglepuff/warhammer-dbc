@@ -29,8 +29,10 @@ export {
   getPendingSnapshot,
   appendSnapshotRing,
   recordDamageSnapshot,
+  recordActionUndoSnapshot,
   popDamageSnapshot,
-  undoDamageFromSnapshot
+  undoDamageFromSnapshot,
+  undoLastCombatAction
 } from "./ablative/snapshots.mjs";
 
 export {

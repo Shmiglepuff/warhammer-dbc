@@ -38,10 +38,12 @@
       </div>
 
       <div class="haem-totals">
-        <span class="haem-chip"><i>Un. I</i><b>+{{haem.unnaturalI}}</b></span>
+        <span class="haem-chip" data-tooltip="От ступеней: +{{haem.unnaturalI}} · Итого Unnatural I: {{haem.totalUnnaturalI}}"><i>Un. I</i><b>+{{haem.unnaturalI}}</b></span>
         <span class="haem-chip"><i>Fear</i><b>{{haem.fear}}</b></span>
         <span class="haem-chip {{#unless haem.woundBonus}}off{{/unless}}"><i>Раны</i><b>+{{haem.woundBonus}}</b></span>
         <span class="haem-chip {{#unless haem.regen}}off{{/unless}}"><i>Регенерация</i><b>{{haem.regen}}</b></span>
+        <span class="haem-chip {{#unless haem.hardenedSkinAP}}off{{/unless}}" data-tooltip="Стадия 1+ («Идеал Плоти»): AP Затвердевшей Кожи = Unnatural I ({{haem.totalUnnaturalI}}) + 2, макс. 12. {{#if haem.hasHardenedSkin}}Броня надета.{{else}}Наденьте «Затвердевшую Кожу» во вкладке Снаряжение.{{/if}}"><i>Затв. кожа</i><b>{{#if haem.hardenedSkinAP}}{{haem.hardenedSkinAP}} AP{{else}}—{{/if}}</b></span>
+        <span class="haem-chip {{#unless haem.calcPointsMax}}off{{/unless}}" data-tooltip="Стадия 2+ («Идеал Науки»): Очки Расчёта = Unnatural I ({{haem.totalUnnaturalI}})"><i>Расчёт</i><b>{{#if haem.calcPointsMax}}{{haem.calcPointsMax}}{{else}}—{{/if}}</b></span>
         <span class="haem-chip haem-chip-xp"><i>Опыт за ступени</i><b>{{haem.xpSpent}}</b></span>
       </div>
     </div>

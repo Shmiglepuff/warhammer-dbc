@@ -39,7 +39,7 @@ Object.assign(TALENT_MECH, {
 });
 
 // ── Окно теста ────────────────────────────────────────────────────────────
-const POWER_SYS_ARMOR_TYPES = new Set(["power", "aspect"]);
+const POWER_SYS_ARMOR_TYPES = new Set(["power", "aspect", "drukhari"]);
 const _nlItems = (actor) => {
   if (!actor?.items) return [];
   if (Array.isArray(actor.items)) return actor.items;

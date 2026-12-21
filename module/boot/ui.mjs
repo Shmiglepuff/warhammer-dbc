@@ -55,6 +55,8 @@ const openDowntimeHub    = (...a) => import("../apps/downtime-hub.mjs").then(m =
 const openHomebrewStudio = (...a) => import("../apps/homebrew-studio.mjs").then(m => m.openHomebrewStudio(...a));
 const openQuickReference = (...a) => import("../apps/quick-reference.mjs").then(m => m.openQuickReference(...a));
 const exportCharacterPdf = (...a) => import("../apps/character-pdf-export.mjs").then(m => m.exportCharacterPdf(...a));
+const openStatblockImporter = (...a) => import("../apps/statblock-importer.mjs").then(m => m.openStatblockImporter(...a));
+const undoLastCombatAction = (...a) => import("../automation/combat/ablative-undo.mjs").then(m => m.undoLastCombatAction(...a));
 const migrateWeaponGrips = (...a) => import("../migrations/weapon-grips.mjs").then(m => m.migrateWeaponGrips(...a));
 
 let _nexusMod = null;
@@ -66,7 +68,7 @@ export const refreshSceneNexus = () => { _nexusMod?.refreshSceneNexus?.(); };
 // ── Кнопка «Обзор звёздных систем» в меню управления сценой ───────────────────
 // Доступ-фолбэк (на случай иной версии API контролов): game.warhammerDBC.openSystemsOverview()
 Hooks.once("ready", () => {
-  game.warhammerDBC = foundry.utils.mergeObject(game.warhammerDBC || {}, { openSystemsOverview, openProtectorate, toggleSectorDrawer, openCraftWorkshop, openRelationsGraph, openCogitatorManager, openBestiary, openTarotReader, openRigManager, openGearModExchange, openSurgeon, openVeilMystic, veilShift, openSceneNexus, openEnvironment, openBattleHQ, openCommandConsole, openTradeExchange, openDowntimeHub, openEncounterBuilder: openEncounterBuilderLazy, openHomebrewStudio, openQuickReference, exportCharacterPdf, openHackHub, openHackMinigame, openGmScreen: openGmScreenLazy, openCommandPalette: openCommandPaletteLazy, openSessionRecap: openSessionRecapDialog, openWorldSetupWizard, migrateWeaponGrips, applySidebarRail, setChatLanguage, createLanguageChatMessage });
+  game.warhammerDBC = foundry.utils.mergeObject(game.warhammerDBC || {}, { openSystemsOverview, openProtectorate, toggleSectorDrawer, openCraftWorkshop, openRelationsGraph, openCogitatorManager, openBestiary, openTarotReader, openRigManager, openGearModExchange, openSurgeon, openVeilMystic, veilShift, openSceneNexus, openEnvironment, openBattleHQ, openCommandConsole, openTradeExchange, openDowntimeHub, openEncounterBuilder: openEncounterBuilderLazy, openHomebrewStudio, openQuickReference, exportCharacterPdf, openStatblockImporter, undoLastCombatAction, openHackHub, openHackMinigame, openGmScreen: openGmScreenLazy, openCommandPalette: openCommandPaletteLazy, openSessionRecap: openSessionRecapDialog, openWorldSetupWizard, migrateWeaponGrips, applySidebarRail, setChatLanguage, createLanguageChatMessage });
 });
 
 // Кузница живёт в нижней панели вкладки актёров, а не в отдельном меню сцены.

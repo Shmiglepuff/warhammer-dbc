@@ -96,7 +96,7 @@ export async function grantCreationUpgrades(sheet, upgrades = []) {
     const isPowerSystem = packId === "armour-systems" || d.system?.category === "powerSystem";
     const allowedHost = it => {
       if (doc.type === "weaponMod") return it.type === "weapon";
-      if (isPowerSystem) return it.type === "armor" && (it.system?.armorType === "power" || /power\s+armou?r|силов[а-яё]*\s+брон|mk\s*x/i.test(String(it.name || "")));
+      if (isPowerSystem) return it.type === "armor" && (["power", "aspect", "drukhari"].includes(it.system?.armorType) || /power\s+armou?r|силов[а-яё]*\s+брон|mk\s*x/i.test(String(it.name || "")));
       if (doc.type === "armorMod") return ["armor", "implant", "cybernetic"].includes(it.type);
       return true;
     };

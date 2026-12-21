@@ -83,6 +83,9 @@ export function gearChips(doc) {
   } else if (doc.type === "armor") {
     bits.push(`AP ${g.head || 0}/${g.body || 0}/${g.leftArm || 0}/${g.leftLeg || 0}`);
     if (g.strengthBonus) bits.push(`S +${g.strengthBonus}`);
+    const wBon = Number(g.woundsBonus) || Number(g.wpBonus) || 0;
+    if (wBon) bits.push(`Раны +${wBon}`);
+    else if (g.woundsFormula) bits.push(`Раны +${g.woundsFormula}`);
   } else if (doc.type === "forcefield") {
     bits.push(`Щит ${g.ratingMin || 1}–${g.ratingMax || 0}`);
     const ov = g.overloadThreshold ?? g.overload;
@@ -246,6 +249,11 @@ export function buildDossierHtml(entry, { isTradeMode, tradeSide, market, market
     if (a.agiTestMod) stats.push(["Тесты Ловкости", sgn(a.agiTestMod), true, "Штраф брони низкого качества (Poor.Q)"]);
     if (a.voidAirLabel) stats.push(["Запас воздуха", a.voidAirLabel, effQual !== "common", `Пустотная броня (${qPrev.info.abbr})`]);
     if (g.strengthBonus) stats.push(["Бонус Силы", `+${g.strengthBonus}`, false, ""]);
+    const wBon = Number(g.woundsBonus) || Number(g.wpBonus) || 0;
+    if (wBon || g.woundsFormula) {
+      const wLabel = [wBon ? `+${wBon}` : "", g.woundsFormula ? `+${g.woundsFormula}` : ""].filter(Boolean).join(" ");
+      stats.push(["Бонус Ран (W)", wLabel, false, "Прибавляется к максимуму Ран, пока броня надета"]);
+    }
   } else if (doc.type === "forcefield" && qPrev?.forcefield) {
     const f = qPrev.forcefield;
     stats.push(["Рейтинг поля", `${f.ratingMin}–${f.effRatingMax}${f.ratingChanged ? ` (${sgn(f.effRatingMax - f.baseRatingMax)})` : ""}`, f.ratingChanged, f.ratingChanged ? `База: ${f.ratingMin}–${f.baseRatingMax}` : ""]);

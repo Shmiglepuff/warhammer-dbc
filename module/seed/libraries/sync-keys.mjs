@@ -57,7 +57,7 @@ export const GEAR_SYNC_KEYS = [
 
 export const ARMOR_SYNC_KEYS = [
   "armorType", "head", "body", "leftArm", "rightArm", "leftLeg", "rightLeg",
-  "maxAgility", "strengthBonus", "wpBonus", "availability", "weight",
+  "maxAgility", "strengthBonus", "woundsBonus", "woundsFormula", "wpBonus", "availability", "weight",
   "properties", "propRatings", "apSecond", "agPenalty", "unS", "sizeMin",
   "special", "description", "drukhari", "auramite", "book", "source", "slug"
 ];

@@ -27,6 +27,7 @@ export function headerHtml(state) {
     <div class="bf-total">
       <b>${browse().length.toLocaleString("ru")}</b>
       <span>профилей · ${forge.toLocaleString("ru")} вариантов</span>
+      ${game.user?.isGM ? `<button type="button" class="bf-sync-btn" data-action="import-statblock" data-tooltip="Создать NPC/Демона/Орду из текста статблока книги DoomBC"><i class="fa-solid fa-file-import"></i> Импорт текста</button>` : ""}
       ${game.user?.isGM ? `<button type="button" class="bf-sync-btn" data-action="sync-art" data-tooltip="Назначить новые портреты и круглые токены существующим NPC в компендиуме и мире"><i class="fa-solid fa-wand-magic-sparkles"></i> Обновить токены</button>` : ""}
     </div>
   </header>`;

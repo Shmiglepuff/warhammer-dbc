@@ -4,6 +4,7 @@
 import {
   NS,
   MODULE_ID,
+  esc,
   getFlag,
   getAutoFlag,
   isActiveGM,
@@ -165,8 +166,9 @@ export function registerChatActions() {
     // Привязка 1-клик кнопки Fear Request на наших собственных карточках
     bindFearButtons(root);
 
-    const card = root.querySelector(".wh-roll-result");
+    const card = root.querySelector(".wh-roll-result") || root.querySelector(".wh-dp-card");
     if (!card) return;
+    const isRollCard = card.classList.contains("wh-roll-result");
 
     // Идемпотентность: никогда не дублируем инъекцию при повторном рендере сообщения
     if (card.querySelector(".wda-injected")) return;
@@ -176,13 +178,13 @@ export function registerChatActions() {
     const isGM = Boolean(globalThis.game?.user?.isGM);
     const headerText = String(
       card.dataset.whOrigHeader
-      || card.querySelector(".roll-header, .wh-vx-hero-t, .wh-vx-hero-title")?.textContent
+      || card.querySelector(".roll-header, .wh-vx-hero-t, .wh-vx-hero-title, .wh-dp-card-h")?.textContent
       || ""
     ).trim();
     const contentText = String(card.textContent || "");
     const buttons = [];
 
-    // ── A. Кнопка «↩ Откатить урон» по msg.flags?.["warhammer-dbc"]?.undoRef ──
+    // ── A. Кнопка «↩ Откатить урон / трату» по msg.flags?.["warhammer-dbc"]?.undoRef ──
     const isAttackCard = Boolean(card.querySelector(".wh-apply-dmg-btn"));
     const undoRef = !isAttackCard
       ? (message?.flags?.["warhammer-dbc"]?.undoRef ?? getAutoFlag(message, FLAG_UNDO_REF))
@@ -193,10 +195,13 @@ export function registerChatActions() {
         ? getDamageSnapshots(targetActor).find(s => s.id === undoRef.snapshotId) || null
         : null;
       if (targetActor && exactSnap && (isGM || targetActor.isOwner)) {
+        const isNonDamage = Boolean(exactSnap.meta?.kind && exactSnap.meta.kind !== "damage");
+        const undoLabel = String(exactSnap.meta?.undoLabel || (isNonDamage ? "Откатить трату" : "Откатить урон"));
+        const undoDoneLabel = String(exactSnap.meta?.undoDoneLabel || (isNonDamage ? "✓ Откачено" : "✓ Урон откачен"));
         const undoBtn = document.createElement("button");
         undoBtn.type = "button";
         undoBtn.className = "wda-btn wda-undo-dmg-btn";
-        undoBtn.innerHTML = `<i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Откатить урон`;
+        undoBtn.innerHTML = `<i class="fa-solid fa-rotate-left" aria-hidden="true"></i> ${esc(undoLabel)}`;
         undoBtn.addEventListener("click", async (ev) => {
           ev.preventDefault();
           if (undoBtn.disabled) return;
@@ -209,7 +214,7 @@ export function registerChatActions() {
                 : "Нет прав / ошибка отката";
               return;
             }
-            undoBtn.textContent = "✓ Урон откачен";
+            undoBtn.textContent = undoDoneLabel;
           } catch (err) {
             console.error("[warhammer-dbc] undoDamageFromSnapshot failed:", err);
             undoBtn.disabled = false;
@@ -217,6 +222,16 @@ export function registerChatActions() {
         });
         buttons.push(undoBtn);
       }
+    }
+
+    if (!isRollCard) {
+      if (buttons.length > 0) {
+        const bar = document.createElement("div");
+        bar.className = "wda-actions-row wda-injected";
+        for (const btn of buttons) bar.appendChild(btn);
+        card.appendChild(bar);
+      }
+      return;
     }
 
     // ── B. Кнопка «⚔ Контратака (−10)» на успешном Парировании ──────────────

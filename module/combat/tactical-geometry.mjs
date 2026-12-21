@@ -7,6 +7,7 @@ import { esc } from "../helpers/html.mjs";
 import { evalTest, testNotes, testOpts } from "../helpers/test.mjs";
 import { _degWord, applyChatMode, chatMode } from "../helpers/utils.mjs";
 import { rollIcon } from "../constants/roll-icons.mjs";
+import { evaluateTokenCoverRegions } from "../regions/tactical-regions.mjs";
 
 const SYS = "warhammer-dbc";
 const EPS = 1e-6;
@@ -376,23 +377,24 @@ function _extractWallGeometry(wall) {
  * Определяет наличие укрытия между атакующим и целью по флагам цели и стенам сцены.
  * Безопасно работает при отсутствии canvas/стен.
  */
-export function evaluateTokenCover(attackerCenter, targetCenter, { walls = null, targetToken = null } = {}) {
+export function evaluateTokenCover(attackerCenter, targetCenter, { walls = null, targetToken = null, scene = null, regions = null, isMelee = false } = {}) {
   let best = { hasCover: false, coverAP: 0, label: "", source: "" };
+  const effTargetToken = targetToken || (targetCenter && (targetCenter.document || targetCenter.center) ? targetCenter : null);
 
   // 1. Явный флаг/поле укрытия на токене или акторе цели
-  const tgtDoc = targetToken?.document ?? targetToken;
+  const tgtDoc = effTargetToken?.document ?? effTargetToken;
   const flagAP = Number(
     tgtDoc?.getFlag?.(SYS, "coverAP")
     ?? tgtDoc?.flags?.[SYS]?.coverAP
-    ?? targetToken?.coverAP
-    ?? targetToken?.actor?.system?.coverAP
+    ?? effTargetToken?.coverAP
+    ?? effTargetToken?.actor?.system?.coverAP
     ?? 0
   );
   if (Number.isFinite(flagAP) && flagAP > 0) {
     const customLbl = String(
       tgtDoc?.getFlag?.(SYS, "coverLabel")
       ?? tgtDoc?.flags?.[SYS]?.coverLabel
-      ?? targetToken?.coverLabel
+      ?? effTargetToken?.coverLabel
       ?? ""
     ).trim();
     best = {
@@ -401,6 +403,14 @@ export function evaluateTokenCover(attackerCenter, targetCenter, { walls = null,
       label: customLbl || `Укрытие цели (AP ${flagAP})`,
       source: "token"
     };
+  }
+
+  // 1b. Нативный регион укрытия Foundry v14 (`tacticalCover`)
+  if (effTargetToken || Array.isArray(regions)) {
+    const regCov = evaluateTokenCoverRegions(effTargetToken, { scene, regions, isMelee });
+    if (regCov.hasCover && (!best.hasCover || regCov.coverAP > best.coverAP)) {
+      best = { hasCover: true, coverAP: regCov.coverAP, label: regCov.label, source: "region" };
+    }
   }
 
   // 2. Пересечение луча со стенами / преградами

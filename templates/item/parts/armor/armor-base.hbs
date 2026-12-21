@@ -12,6 +12,7 @@
       <option value="carapace"{{#if (eq system.armorType "carapace")}}selected{{/if}}>Панцирная</option>
       <option value="power"   {{#if (eq system.armorType "power")}}selected{{/if}}>Силовая</option>
       <option value="aspect"  {{#if (eq system.armorType "aspect")}}selected{{/if}}>Аспектная</option>
+      <option value="drukhari"{{#if (eq system.armorType "drukhari")}}selected{{/if}}>Друкхарская</option>
     </select>
 
     <label class="wr-label" style="margin-left:10px;">Складывается с другой бронёй</label>
@@ -19,6 +20,11 @@
 
     <label class="wr-label" style="margin-left:10px;">Макс. Ловкость</label>
     <input type="number" name="system.maxAgility" value="{{system.maxAgility}}" min="0" class="wr-input-xs"/>
+    {{#unless (eq system.armorType "aspect")}}{{#unless (eq system.armorType "drukhari")}}
+    <label class="wr-label" style="margin-left:10px;" data-tooltip="Бонус к максимуму Ран (столбец W у аспектной, друкхарской и ксено-брони), пока броня надета.">Бонус Ран (W)</label>
+    <input type="number" name="system.woundsBonus" value="{{armorWoundsBonusValue}}" min="0" class="wr-input-xs"/>
+    <input type="hidden" name="system.wpBonus" value="0"/>
+    {{/unless}}{{/unless}}
   </div>
 
   {{#if fieldSuit}}
@@ -39,6 +45,16 @@
   {{/if}}
 
   {{!-- Строка 2: AP по частям тела --}}
+  {{#if isHardenedSkinItem}}
+  <div class="armor-power-block" style="margin-top:6px;">
+    <div class="armor-power-title">Затвердевшая Кожа — авто-расчёт AP</div>
+    <div class="armor-power-note">
+      AP на все зоны вычисляется автоматически: <b>T.b носителя</b> (макс. <b>8 AP</b>).
+      Если броню носит <b>Гемункул Стадии 1+ («Идеал Плоти»)</b>, AP меняется на <b>Unnatural I + 2</b> (макс. <b>12 AP</b>).
+      {{#if hardenedSkinPreview}}<br/><b>Текущий расчёт владельца:</b> {{hardenedSkinPreview.label}}.{{/if}}
+    </div>
+  </div>
+  {{/if}}
   <div class="armor-location-grid">
     <div class="alg-spacer"></div>
     <div class="alg-cell"><label>Голова</label><input type="number" name="system.head" value="{{system.head}}" min="0" class="wr-input-xs"/></div>
@@ -143,8 +159,8 @@
   <div class="armor-power-block">
     <div class="armor-power-title">Аспектная броня (Аэльдари)</div>
     <div class="armor-power-note">
-      Механика силовой брони. Даёт бонус к <b>Силе (S)</b> и <b>Силе Воли (W)</b> по профилю
-      (применяется к характеристикам, пока надета). Встроены: голо-поле R2, охотничий визор,
+      Механика силовой брони. Даёт бонус к <b>Силе (S)</b> и <b>Ранам (W)</b> по профилю
+      (применяется, пока надета). Встроены: голо-поле R2, охотничий визор,
       ретинальный дисплей, Best.Q когитатор; модификации Thermal, Cooler, Cosmetic (Аспект),
       Osmotic Life Sustainer, Bio-Monitor; лёгкий ранец (Light Backpack Feed для эльдарского
       стрелкового оружия). Полный иммунитет к радиации и экстремальному давлению.
@@ -152,8 +168,33 @@
     <div class="weapon-row">
       <label class="wr-label">Бонус S</label>
       <input type="number" name="system.strengthBonus" value="{{system.strengthBonus}}" min="0" class="wr-input-xs"/>
-      <label class="wr-label" style="margin-left:10px;">Бонус W</label>
-      <input type="number" name="system.wpBonus" value="{{system.wpBonus}}" min="0" class="wr-input-xs"/>
+      <label class="wr-label" style="margin-left:10px;" data-tooltip="Бонус к максимуму Ран (столбец W таблицы брони), пока надета.">Бонус Ран (W)</label>
+      <input type="number" name="system.woundsBonus" value="{{armorWoundsBonusValue}}" min="0" class="wr-input-xs"/>
+      <label class="wr-label" style="margin-left:10px;" data-tooltip="Необязательная формула бонуса Ран (например, T.b для Брони Черного Когтя).">Формула Ран</label>
+      <input type="text" name="system.woundsFormula" value="{{system.woundsFormula}}" placeholder="T.b" class="wr-input-xs"/>
+      <input type="hidden" name="system.wpBonus" value="0"/>
+    </div>
+  </div>
+  {{/if}}
+
+  {{!-- Друкхарская броня — доп. блок --}}
+  {{#if (eq system.armorType "drukhari")}}
+  <div class="armor-power-block">
+    <div class="armor-power-title">Друкхарская броня</div>
+    <div class="armor-power-note">
+      Считается <b>Силовой</b> в расчёте возможных модификаций и систем и <b>Ячеистой</b> в расчёте остальных правил.
+      Имеет столько же разгрузок, как имперская силовая броня (12 магнитных замков + пояс), но повышает удобность
+      всех слотов на <b>+1</b>, максимум до <b>Удобной</b>. Вся закрытая друкхарская броня снижает интенсивность
+      радиации на <b>−2</b>; <b>Призрачная броня</b> и <b>Латы Инкуба</b> — на <b>−3</b>.
+    </div>
+    <div class="weapon-row">
+      <label class="wr-label">Бонус S</label>
+      <input type="number" name="system.strengthBonus" value="{{system.strengthBonus}}" min="0" class="wr-input-xs"/>
+      <label class="wr-label" style="margin-left:10px;" data-tooltip="Бонус к максимуму Ран (столбец W таблицы брони), пока надета.">Бонус Ран (W)</label>
+      <input type="number" name="system.woundsBonus" value="{{armorWoundsBonusValue}}" min="0" class="wr-input-xs"/>
+      <label class="wr-label" style="margin-left:10px;" data-tooltip="Необязательная формула бонуса Ран (например, T.b).">Формула Ран</label>
+      <input type="text" name="system.woundsFormula" value="{{system.woundsFormula}}" placeholder="" class="wr-input-xs"/>
+      <input type="hidden" name="system.wpBonus" value="0"/>
     </div>
   </div>
   {{/if}}

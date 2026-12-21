@@ -50,7 +50,11 @@
       "disease": "Disease"
     },
     "RegionBehavior": {
-      "weatherShelter": "Weather Shelter (Warhammer DBC)"
+      "weatherShelter": "Weather Shelter (Warhammer DBC)",
+      "tacticalCover": "Tactical Cover — AP (Warhammer DBC)",
+      "tacticalHazard": "Hazard Zone: Radiation/Toxic/Vacuum (Warhammer DBC)",
+      "warpZone": "Warp Anomaly / Veil Zone (Warhammer DBC)",
+      "tacticalTerrain": "Difficult / Dangerous Terrain (Warhammer DBC)"
     }
   },
   "BEHAVIOR": {
@@ -78,6 +82,50 @@
             "label": "Shelter label (optional)",
             "hint": "Short name displayed in roll tooltips (e.g., 'Bunker', 'Sanctum'). Blank uses the region name."
           }
+        }
+      },
+      "tacticalCover": {
+        "hint": "Automatically provides Cover AP (4 / 8 / 12 / 16) for tokens inside this region during ranged attacks.",
+        "FIELDS": {
+          "coverType": { "label": "Cover Preset", "hint": "DoomBC cover category." },
+          "coverAP": { "label": "Cover AP", "hint": "Exact Cover AP value (4 light, 8 medium, 12 heavy, 16 bunker)." },
+          "ignoreMelee": { "label": "Ignore in Melee", "hint": "Cover applies to ranged attacks only." },
+          "label": { "label": "Cover Label", "hint": "Shown in attack dialog (blank uses region name)." }
+        }
+      },
+      "tacticalHazard": {
+        "hint": "Environmental hazard (radiation, toxic, vacuum, fire, acid): checks sealed armor protection and posts save prompt on enter or turn start.",
+        "FIELDS": {
+          "hazardKind": { "label": "Hazard Kind", "hint": "Determines damage type and save characteristic." },
+          "severity": { "label": "Severity (1–5)", "hint": "Hazard intensity." },
+          "testMod": { "label": "Test Modifier", "hint": "Modifier to T / Ag save." },
+          "damageFormula": { "label": "Damage Formula", "hint": "Damage dealt on failure." },
+          "penetration": { "label": "Penetration", "hint": "Hazard armor penetration." },
+          "sealProtects": { "label": "Sealed Armor Protects", "hint": "Sealed/Power Armor (with helmet), rebreathers, and Machine trait grant immunity." },
+          "triggerOnEnter": { "label": "Trigger on Token Enter", "hint": "Post save card when entering." },
+          "triggerOnTurnStart": { "label": "Trigger on Turn Start", "hint": "Post save card on combatant turn start." },
+          "label": { "label": "Zone Label", "hint": "Blank uses region name." }
+        }
+      },
+      "warpZone": {
+        "hint": "Local Warp Anomaly or Null Field: shifts Veil thickness for psykers inside this region.",
+        "FIELDS": {
+          "veilShift": { "label": "Veil Shift", "hint": "Positive thins the Veil, negative reinforces it." },
+          "nullField": { "label": "Null Field", "hint": "Suppresses psychic powers and Fate inside the zone." },
+          "perilsBonus": { "label": "Perils Roll Bonus", "hint": "Extra modifier to Psychic Phenomena / Perils." },
+          "label": { "label": "Anomaly Label", "hint": "Blank uses region name." }
+        }
+      },
+      "tacticalTerrain": {
+        "hint": "Difficult or dangerous terrain (rubble, barbed wire, minefield, zero-G) with automatic Flyer & talent awareness.",
+        "FIELDS": {
+          "terrainKind": { "label": "Terrain Kind", "hint": "Base terrain preset." },
+          "speedMult": { "label": "Speed Multiplier", "hint": "0.5 for half movement." },
+          "agTestMod": { "label": "Agility Modifier", "hint": "Modifier to Ag/Acrobatics tests." },
+          "damageFormula": { "label": "Trap Damage", "hint": "Optional damage formula (e.g., 2d10)." },
+          "penetration": { "label": "Penetration", "hint": "Trap penetration." },
+          "triggerOnEnter": { "label": "Notify on Enter", "hint": "Post tactical summary in chat on enter." },
+          "label": { "label": "Terrain Label", "hint": "Blank uses region name." }
         }
       }
     }

@@ -119,10 +119,18 @@ export function computeCharacteristics(ctx) {
     );
   }
 
-  // Гемункул: бонус к Ранам и Регенерации от финального I.b (учитывая интоксикацию).
-  if (system.haemActive?.stage >= 1) {
-    const ib = Math.max(0, chars.int?.bonus || 0);
-    system.haemActive.woundBonus = ib;
-    system.haemActive.regen      = Math.ceil(ib / 2);
+  // Гемункул: бонус к Ранам, Регенерации, Очкам Расчёта и Затвердевшей Коже от финальных Int/Unnatural I.
+  if (system.haemActive) {
+    const totalUnI = Math.max(0, (chars.int?.supernatural || 0) + (traitCharBonus.int || 0) + (pathPassives.charBonus.int || 0));
+    system.haemActive.totalUnnaturalI = totalUnI;
+    if (system.haemActive.stage >= 1) {
+      const ib = Math.max(0, chars.int?.bonus || 0);
+      system.haemActive.woundBonus     = ib;
+      system.haemActive.regen          = Math.ceil(ib / 2);
+      system.haemActive.hardenedSkinAP = Math.min(12, totalUnI + 2);
+    }
+    if (system.haemActive.stage >= 2) {
+      system.haemActive.calcPointsMax  = totalUnI;
+    }
   }
 }

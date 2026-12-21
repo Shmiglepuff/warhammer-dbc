@@ -29,6 +29,7 @@ import {
 }                                                  from "../../helpers/houserules.mjs";
 import { buildItemCyberBadges }                    from "../../helpers/noosphere-hacking.mjs";
 import { resolveSheetItemIcon }                    from "../../helpers/hud-icons.mjs";
+import { resolveHardenedSkinAP }                   from "../../constants/haemonculus-stages.mjs";
 
 export const IMPL_CAT = {
   mechanicus: "Механикус", mechEnergy: "Механикус", mechFocus: "Механикус",
@@ -387,10 +388,10 @@ export function applyGearContext(context, allItems) {
   };
 
   // Цели установки (мемоизируем один раз): моды оружия → любое оружие;
-  // моды брони → любая броня, а системы силовой брони — «Силовая» или «Аспектная».
+  // моды брони → любая броня, а системы силовой брони — «Силовая», «Аспектная» или «Друкхарская».
   const weaponTargets     = weaponItems.map(w => ({ id: w.id, name: gearNameRu(w.name), equipped: w.system.equipped ?? false }));
   const armorTargetsAll   = armorItems.map(a => ({ id: a.id, name: gearNameRu(a.name), equipped: a.system.equipped ?? false }));
-  const armorTargetsPower = armorItems.filter(a => a.system.armorType === "power" || a.system.armorType === "aspect")
+  const armorTargetsPower = armorItems.filter(a => a.system.armorType === "power" || a.system.armorType === "aspect" || a.system.armorType === "drukhari")
     .map(a => ({ id: a.id, name: gearNameRu(a.name), equipped: a.system.equipped ?? false }));
 
   context.gearWeapons = weaponItems.map(i => {
@@ -427,20 +428,29 @@ export function applyGearContext(context, allItems) {
   }));
 
   context.gearArmor = armorItems.map(i => {
-    const helmetOffEff = isHelmetOffEffective(i, { enabled: helmetlessOn });
+    const hs = resolveHardenedSkinAP(context.actor || i.parent || null, i);
+    const helmetOffEff = !hs && isHelmetOffEffective(i, { enabled: helmetlessOn });
     const apBonus = Number(qualityEffects(i).auto.apAll) || 0;
-    const effAp = (raw) => { const b = Number(raw) || 0; return b > 0 ? Math.max(0, b + apBonus) : 0; };
+    const effAp = (raw) => {
+      const b = hs ? hs.baseAP : (Number(raw) || 0);
+      return b > 0 ? Math.max(0, b + apBonus) : 0;
+    };
     const headEff = effAp(i.system.head);
+    const hsTip = hs
+      ? `${hs.label}${apBonus ? ` · Качество ${apBonus > 0 ? `+${apBonus}` : apBonus} AP` : ""}`
+      : "";
     return {
       id:        i.id,
       name:      gearNameRu(i.name),
       img:       resolveSheetItemIcon(i),
       equipped:  i.system.equipped   ?? false,
       armorType: i.system.armorType  ?? "simple",
-      isPower:   ["power", "aspect"].includes(i.system.armorType),
+      isPower:   ["power", "aspect", "drukhari"].includes(i.system.armorType),
       canHelmetToggle: helmetlessOn && isHelmetCapableArmor(i),
       helmetOff: Boolean(i.system.helmetOff),
       helmetOffEffective: helmetOffEff,
+      hardenedSkinTip: hsTip,
+      hardenedSkinFormula: hs ? hs.formula : "",
       historyCount: (historiesOn && isPowerArmourItem(i) && Array.isArray(i.system.armourHistories))
         ? i.system.armourHistories.length
         : 0,

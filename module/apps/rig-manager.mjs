@@ -16,6 +16,7 @@ import {
 import { ITEM_QUALITY, qualityListFor, normQuality } from "../constants/quality.mjs";
 import { ITEM_TYPES } from "../constants/items.mjs";
 import { resolveActor } from "../helpers/actor-resolve.mjs";
+import { esc } from "../helpers/html.mjs";
 import { WhAppBase } from "../sheets/v2/legacy-app.mjs";
 import { ensureStyle } from "../helpers/lazy-css.mjs";
 
@@ -23,6 +24,57 @@ const NS = "warhammer-dbc";
 const FLAG = "stowage";
 const _rigWinId = (actor) => "wh-rig-" + String(actor?.uuid || actor?.id || "").replace(/[^A-Za-z0-9_-]/g, "-");
 const _canEditActor = (actor) => !!(actor && (game.user?.isGM || actor.isOwner));
+
+const PA_SCHEMATIC_ZONES = Object.freeze([
+  { key: "packback",  label: "Сзади ранца",     size: "5×3",    tone: "very",   hint: "Очень неудобный · без Quick Draw и без движения" },
+  { key: "cuirass",   label: "Бока кирасы",     size: "2× 3×1", tone: "mag",    hint: "Удобные замки · Quick Draw ✓" },
+  { key: "forearm",   label: "Предплечья",      size: "2× 1×1", tone: "mag",    hint: "Удобные замки · 1×1 или щит 3×3 · Quick Draw ✓" },
+  { key: "backbelt",  label: "Пояс сзади",      size: "4×1",    tone: "awk",    hint: "Неудобный замок · без Quick Draw" },
+  { key: "frontbelt", label: "Пояс спереди",    size: "карманы", tone: "belt",  hint: "Карманы 1×1 / кобуры 2×1 · Quick Draw ✓ · не магн." },
+  { key: "thigh",     label: "Бёдра",           size: "2× 4×1", tone: "mag",    hint: "Удобные замки · Quick Draw ✓" },
+  { key: "shinfront", label: "Голени спереди",  size: "2× 2×1", tone: "awk",    hint: "Неудобные замки · без Quick Draw" },
+  { key: "shinback",  label: "Голени сзади",    size: "2× 2×1", tone: "very",   hint: "Очень неудобные · без Quick Draw и без движения" }
+]);
+
+function _buildPaSchematicHtml(rig) {
+  const zm = rig.paZoneMap || {};
+  const zTone = (k, fb) => zm[k]?.tone || fb;
+  const zCls = (k, fb) => `wr-pa-zone tone-${zTone(k, fb)}${zm[k]?.hasFilled ? " is-filled" : ""}${zm[k]?.active ? " is-active" : ""}`;
+  const zAttr = (k) => `data-pa-rig="${esc(rig.id)}" data-pa-zone="${k}" data-tooltip="${esc(zm[k]?.tooltip || "")}"`;
+  const chipsHtml = (rig.paZones || []).map(z =>
+    `<button type="button" class="wr-pa-chip tone-${esc(z.tone)}${z.active ? " is-active" : ""}${z.hasFilled ? " is-filled" : ""}" data-pa-rig="${esc(rig.id)}" data-pa-zone="${esc(z.key)}" data-tooltip="${esc(z.tooltip)}">` +
+    `<span class="wr-pa-dot"></span><span class="wr-pa-clbl">${esc(z.label)}</span><span class="wr-pa-csz">${esc(z.size)}</span><span class="wr-pa-ccnt">${z.filled}/${z.total}</span></button>`
+  ).join("");
+  const ariaLbl = rig.isDrukhariRig ? "Схема разгрузки друкхарской брони" : "Схема разгрузки силовой брони";
+  return `<div class="wr-pa-schematic">
+    <div class="wr-pa-svg-wrap" aria-label="${ariaLbl}">
+      <svg class="wr-pa-svg" viewBox="0 0 260 312" xmlns="http://www.w3.org/2000/svg" role="img">
+        <g class="wr-pa-body" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
+          <path d="M111,16 C111,7 149,7 149,16 L151,38 C144,44 116,44 110,38 Z"/>
+          <path d="M56,42 C38,48 28,74 30,104 L68,96 L72,48 Z"/><path d="M204,42 C222,48 232,74 230,104 L192,96 L188,48 Z"/>
+          <path d="M72,44 L188,44 L180,142 L80,142 Z"/>
+          <path d="M36,102 L66,98 L61,170 L32,166 Z"/><path d="M224,102 L194,98 L199,170 L228,166 Z"/>
+          <path d="M82,142 L178,142 L172,174 L130,186 L88,174 Z"/>
+          <path d="M84,174 L124,184 L116,238 L74,234 Z"/><path d="M176,174 L136,184 L144,238 L186,234 Z"/>
+          <path d="M72,236 L118,238 L116,296 L64,298 Z"/><path d="M188,236 L142,238 L144,296 L196,298 Z"/>
+        </g>
+        <g class="${zCls("packback", "very")}" ${zAttr("packback")}><rect x="96" y="42" width="68" height="72" rx="3"/><line x1="118.6" y1="42" x2="118.6" y2="114"/><line x1="141.3" y1="42" x2="141.3" y2="114"/><line x1="96" y1="56.4" x2="164" y2="56.4"/><line x1="96" y1="70.8" x2="164" y2="70.8"/><line x1="96" y1="85.2" x2="164" y2="85.2"/><line x1="96" y1="99.6" x2="164" y2="99.6"/><text x="130" y="83" class="wr-pa-ztxt">${zm.packback?.filled ?? 0}/${zm.packback?.total ?? 1}</text></g>
+        <g class="${zCls("cuirass", "mag")}" ${zAttr("cuirass")}><g transform="rotate(-26 74 106)"><rect x="65" y="82" width="16" height="48" rx="2"/><line x1="65" y1="98" x2="81" y2="98"/><line x1="65" y1="114" x2="81" y2="114"/></g><g transform="rotate(26 186 106)"><rect x="179" y="82" width="16" height="48" rx="2"/><line x1="179" y1="98" x2="195" y2="98"/><line x1="179" y1="114" x2="195" y2="114"/></g></g>
+        <g class="${zCls("forearm", "mag")}" ${zAttr("forearm")}><rect x="36" y="128" width="22" height="22" rx="3"/><rect x="202" y="128" width="22" height="22" rx="3"/></g>
+        <g class="${zCls("backbelt", "awk")}" ${zAttr("backbelt")}><rect x="92" y="122" width="76" height="16" rx="2"/><line x1="111" y1="122" x2="111" y2="138"/><line x1="130" y1="122" x2="130" y2="138"/><line x1="149" y1="122" x2="149" y2="138"/></g>
+        <g class="${zCls("frontbelt", "belt")}" ${zAttr("frontbelt")}><rect x="86" y="142" width="88" height="24" rx="2"/><line x1="86" y1="154" x2="174" y2="154"/><line x1="108" y1="142" x2="108" y2="166"/><line x1="130" y1="142" x2="130" y2="166"/><line x1="152" y1="142" x2="152" y2="166"/><text x="130" y="158" class="wr-pa-ztxt">${zm.frontbelt?.filled ?? 0}/${zm.frontbelt?.total ?? 8}</text></g>
+        <g class="${zCls("thigh", "mag")}" ${zAttr("thigh")}><g transform="rotate(14 96 204)"><rect x="88" y="176" width="16" height="54" rx="2"/><line x1="88" y1="190" x2="104" y2="190"/><line x1="88" y1="203" x2="104" y2="203"/><line x1="88" y1="217" x2="104" y2="217"/></g><g transform="rotate(-14 164 204)"><rect x="156" y="176" width="16" height="54" rx="2"/><line x1="156" y1="190" x2="172" y2="190"/><line x1="156" y1="203" x2="172" y2="203"/><line x1="156" y1="217" x2="172" y2="217"/></g></g>
+        <g class="${zCls("shinfront", "awk")}" ${zAttr("shinfront")}><rect x="70" y="246" width="16" height="34" rx="2"/><line x1="70" y1="263" x2="86" y2="263"/><rect x="174" y="246" width="16" height="34" rx="2"/><line x1="174" y1="263" x2="190" y2="263"/></g>
+        <g class="${zCls("shinback", "very")}" ${zAttr("shinback")}><rect x="92" y="246" width="16" height="34" rx="2"/><line x1="92" y1="263" x2="108" y2="263"/><rect x="152" y="246" width="16" height="34" rx="2"/><line x1="152" y1="263" x2="168" y2="263"/></g>
+      </svg>
+    </div>
+    <div class="wr-pa-legend">
+      <div class="wr-pa-leg-head"><span>Зоны доспеха (клик — фильтр слотов)</span>${rig.activePaZone ? `<button type="button" class="wr-pa-reset" data-pa-rig="${esc(rig.id)}" data-pa-zone="">Все слоты</button>` : ""}</div>
+      <div class="wr-pa-chips">${chipsHtml}</div>
+      <div class="wr-pa-key"><span><i class="k-mag"></i>Удобные замки (QD ✓)</span><span><i class="k-belt"></i>Пояс (QD ✓)</span><span><i class="k-awk"></i>Неуд. (без QD)</span><span><i class="k-very"></i>Оч. неуд. (без движ.)</span></div>
+    </div>
+  </div>`;
+}
 
 function _rigIdOfLoc(loc) {
   if (typeof loc !== "string" || !loc) return "";
@@ -58,6 +110,7 @@ export class RigManager extends WhAppBase {
     this.actorId = actor.id;
     this.actorUuid = actor.uuid || (actor.id ? `Actor.${actor.id}` : "");
     this._hookIds = [];
+    this._paZoneFilter = {};
   }
   get actor() { return resolveActor({ uuid: this.actorUuid, id: this.actorId }); }
   get title() { return `Разгрузка — ${this.actor?.name || ""}`; }
@@ -317,16 +370,57 @@ export class RigManager extends WhAppBase {
           id: sl.id, size: sl.size, displaySize, note: sl.note, isMag: sl.isMag,
           comfort: sl.comfort || "normal",
           zone: sl.zone || (sl.isMag ? "mag" : "slot"),
+          paZone: sl.paZone || (sl.zone === "belt" ? "frontbelt" : ""),
           beltMount,
           beltMountMode: sl.beltMountMode || "",
           slotComfortTag,
-          item: occ ? { id: occ.id, name: occ.name, weight: wt(occ) } : null,
+          item: occ ? { id: occ.id, name: occ.name, weight: wt(occ), isWeapon: occ.type === "weapon" } : null,
           opts
         };
       });
 
-      const magSlots = isPowerArmorRig ? slots.filter(s => s.isMag) : [];
-      const beltSlots = isPowerArmorRig ? slots.filter(s => !s.isMag) : [];
+      const activePaZone = isPowerArmorRig ? String(this._paZoneFilter?.[rig.id] || "") : "";
+      const magSlots = isPowerArmorRig
+        ? slots.filter(s => s.isMag).map(s => ({ ...s, zoneHidden: Boolean(activePaZone && s.paZone !== activePaZone) }))
+        : [];
+      const beltSlots = isPowerArmorRig
+        ? slots.filter(s => !s.isMag).map(s => ({ ...s, zoneHidden: Boolean(activePaZone && s.paZone !== activePaZone) }))
+        : [];
+      const paZones = isPowerArmorRig ? PA_SCHEMATIC_ZONES.map(z => {
+        const zSlots = slots.filter(s => s.paZone === z.key);
+        const filledSlots = zSlots.filter(s => s.item);
+        const itemNames = filledSlots.map(s => s.item.name).join(", ");
+        let tone = z.tone;
+        let hint = z.hint;
+        if (z.key !== "frontbelt" && zSlots.length) {
+          const c = zSlots[0].comfort || "normal";
+          if (c === "normal") {
+            tone = "mag";
+            hint = z.key === "forearm"
+              ? "Удобные замки · 1×1 или щит 3×3 · Quick Draw ✓"
+              : "Удобные замки · Quick Draw ✓";
+          } else if (c === "awkward") {
+            tone = "awk";
+            hint = "Неудобные замки · без Quick Draw";
+          } else if (c === "veryAwkward") {
+            tone = "very";
+            hint = "Очень неудобные · без Quick Draw и без движения";
+          }
+        }
+        return {
+          ...z,
+          tone,
+          hint,
+          filled: filledSlots.length,
+          total: zSlots.length,
+          hasFilled: filledSlots.length > 0,
+          isFull: zSlots.length > 0 && filledSlots.length >= zSlots.length,
+          active: activePaZone === z.key,
+          tooltip: `${z.label} (${filledSlots.length}/${zSlots.length}) · ${hint}${itemNames ? ` · Занято: ${itemNames}` : ""}`
+        };
+      }) : [];
+      const paZoneMap = {};
+      for (const z of paZones) paZoneMap[z.key] = z;
       const paBeltSides = isPowerArmorRig ? {
         armorId: rig.id,
         leftOptions: Object.values(PA_BELT_SIDE_MODES).map(m => ({ ...m, selected: m.key === prof.paBeltConfig?.left })),
@@ -343,6 +437,7 @@ export class RigManager extends WhAppBase {
         id: rig.id,
         name: rig.name,
         isPowerArmorRig,
+        isDrukhariRig: Boolean(prof.isDrukhariRig),
         qualityKey: qKey,
         qualityAbbr: qInfo.abbr,
         qualityLabel: qInfo.label,
@@ -351,6 +446,12 @@ export class RigManager extends WhAppBase {
         qualityBadges: prof.qualityBadges,
         variants,
         paBeltSides,
+        paZones,
+        paZoneMap,
+        activePaZone,
+        activePaZoneLabel: paZoneMap[activePaZone]?.label || "",
+        showMagSection: !activePaZone || activePaZone !== "frontbelt",
+        showBeltSection: !activePaZone || activePaZone === "frontbelt",
         container: hasContainer,
         hasSlots,
         backOnly,
@@ -391,6 +492,11 @@ export class RigManager extends WhAppBase {
     const backCount = rigViews.filter(r => r.backSlot).length;
     const rigFx = computeRigEncumbranceAndMove(actor, [...items], stow);
 
+    this._lastPaSchematics = new Map();
+    for (const rv of rigViews) {
+      if (rv.isPowerArmorRig) this._lastPaSchematics.set(String(rv.id), _buildPaSchematicHtml(rv));
+    }
+
     return {
       actorName: actor.name,
       editable,
@@ -422,6 +528,19 @@ export class RigManager extends WhAppBase {
     // Смена крайних пар переднего пояса силовой брони (2 кармана 1×1 ↔ кобура 2×1)
     el.querySelectorAll("[data-pa-belt-side]").forEach(sel => sel.addEventListener("change", e => {
       this._setPaBeltSide(sel.dataset.paArmor, sel.dataset.paBeltSide, e.target.value);
+    }));
+    // Монтируем интерактивный SVG-силуэт силовой брони и привязываем фильтр зон
+    el.querySelectorAll("[data-pa-schematic]").forEach(host => {
+      const htmlStr = this._lastPaSchematics?.get(String(host.dataset.paSchematic || ""));
+      if (htmlStr) host.innerHTML = htmlStr;
+    });
+    el.querySelectorAll("[data-pa-zone]").forEach(node => node.addEventListener("click", e => {
+      e.preventDefault();
+      const rigId = node.dataset.paRig || "";
+      const zone = node.dataset.paZone || "";
+      if (!rigId) return;
+      this._paZoneFilter[rigId] = (zone && this._paZoneFilter[rigId] !== zone) ? zone : "";
+      if (this.rendered) this.render(false);
     }));
     // Назначить предмет в слот
     el.querySelectorAll("[data-slot-assign]").forEach(sel => sel.addEventListener("change", e => {

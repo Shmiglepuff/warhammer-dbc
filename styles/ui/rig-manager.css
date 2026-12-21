@@ -584,3 +584,161 @@ html body .application.wh-rig .window-content .wh-rig-app button.wr-x:hover,
   background: color-mix(in srgb, var(--cs-acc, #5bf0a8) 20%, var(--cs-bg-0, #060908));
 }
 .wgx-btn-commit:disabled { opacity: 0.42; cursor: not-allowed; }
+
+/* ══ Интерактивный силуэт силовой брони DoomBC (12 замков + пояс) ══ */
+.wr-pa-schematic {
+  display: grid;
+  grid-template-columns: 184px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  margin: 8px 0 6px;
+  padding: 10px;
+  background: color-mix(in srgb, var(--cs-well, rgba(4, 7, 7, 0.84)) 92%, transparent);
+  border: 1px solid color-mix(in srgb, var(--cs-rim, #c49c4e) 42%, transparent);
+  border-radius: 2px;
+}
+@media (max-width: 560px) {
+  .wr-pa-schematic { grid-template-columns: 1fr; }
+}
+.wr-pa-svg-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 4px;
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--cs-acc, #5bf0a8) 12%, transparent), transparent 72%);
+}
+.wr-pa-svg {
+  width: 174px;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55));
+}
+.wr-pa-body {
+  color: color-mix(in srgb, var(--cs-ink, #e2d7be) 24%, var(--cs-bg-0, #090e0d));
+  stroke: color-mix(in srgb, var(--cs-rim, #c49c4e) 55%, transparent);
+}
+.wr-pa-zone {
+  cursor: pointer;
+  transition: filter 0.14s ease, opacity 0.14s ease;
+  opacity: 0.82;
+}
+.wr-pa-zone rect { stroke-width: 1.5; }
+.wr-pa-zone line { stroke-width: 1; opacity: 0.65; }
+.wr-pa-zone.tone-mag rect { fill: rgba(56, 217, 232, 0.36); stroke: #5be9f5; }
+.wr-pa-zone.tone-mag line { stroke: #9df4fc; }
+.wr-pa-zone.tone-belt rect { fill: rgba(74, 222, 128, 0.36); stroke: #5ef09b; }
+.wr-pa-zone.tone-belt line { stroke: #a7f3c5; }
+.wr-pa-zone.tone-awk rect { fill: rgba(242, 198, 75, 0.42); stroke: #f7ce5e; }
+.wr-pa-zone.tone-awk line { stroke: #fce49c; }
+.wr-pa-zone.tone-very rect { fill: rgba(239, 68, 68, 0.44); stroke: #ff7070; }
+.wr-pa-zone.tone-very line { stroke: #ffb0b0; }
+.wr-pa-zone.is-filled { opacity: 0.96; }
+.wr-pa-zone.tone-mag.is-filled rect { fill: rgba(56, 217, 232, 0.66); }
+.wr-pa-zone.tone-belt.is-filled rect { fill: rgba(74, 222, 128, 0.66); }
+.wr-pa-zone.tone-awk.is-filled rect { fill: rgba(242, 198, 75, 0.70); }
+.wr-pa-zone.tone-very.is-filled rect { fill: rgba(239, 68, 68, 0.72); }
+.wr-pa-zone:hover,
+.wr-pa-zone.is-active {
+  opacity: 1;
+  filter: brightness(1.22) drop-shadow(0 0 6px rgba(255, 240, 190, 0.72));
+}
+.wr-pa-zone.is-active rect { stroke: #fff4c8; stroke-width: 2.2; }
+.wr-pa-ztxt {
+  font-family: var(--cs-f-num, "WH Jura", sans-serif);
+  font-size: 11px;
+  font-weight: 700;
+  fill: #ffffff;
+  text-anchor: middle;
+  pointer-events: none;
+  paint-order: stroke;
+  stroke: rgba(0, 0, 0, 0.75);
+  stroke-width: 2.5px;
+}
+.wr-pa-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+.wr-pa-leg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif);
+  font-size: calc(11.5px + var(--wfz, 0px));
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--cs-rim-hi, #f0d48a);
+}
+.wr-pa-reset {
+  padding: 2px 8px;
+  font-size: calc(10.5px + var(--wfz, 0px));
+  font-family: var(--cs-f-ui, sans-serif);
+  color: var(--cs-ink-hi, #f6edd6);
+  background: color-mix(in srgb, var(--cs-rim, #c49c4e) 22%, var(--cs-bg-0, #060908));
+  border: 1px solid color-mix(in srgb, var(--cs-rim-hi, #f0d48a) 60%, transparent);
+  border-radius: 2px;
+  cursor: pointer;
+}
+.wr-pa-reset:hover { filter: brightness(1.18); }
+.wr-pa-chips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.wr-pa-chip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px;
+  text-align: left;
+  background: color-mix(in srgb, var(--cs-bg-0, #060908) 84%, transparent);
+  border: 1px solid color-mix(in srgb, var(--wr-line) 75%, transparent);
+  border-radius: 2px;
+  color: var(--cs-ink, #e2d7be);
+  font-family: var(--cs-f-ui, sans-serif);
+  font-size: calc(11px + var(--wfz, 0px));
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.wr-pa-chip:hover { border-color: var(--cs-rim-hi, #f0d48a); }
+.wr-pa-chip.is-active {
+  background: color-mix(in srgb, var(--cs-rim-hi, #f0d48a) 22%, var(--cs-bg-0, #060908));
+  border-color: var(--cs-rim-hi, #f0d48a);
+  color: var(--cs-ink-hi, #f6edd6);
+}
+.wr-pa-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  flex: 0 0 8px;
+}
+.wr-pa-chip.tone-mag .wr-pa-dot  { background: #5be9f5; }
+.wr-pa-chip.tone-belt .wr-pa-dot { background: #5ef09b; }
+.wr-pa-chip.tone-awk .wr-pa-dot  { background: #f7ce5e; }
+.wr-pa-chip.tone-very .wr-pa-dot { background: #ff7070; }
+.wr-pa-clbl { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wr-pa-csz { font-family: var(--cs-f-num, sans-serif); font-size: 10px; color: var(--cs-muted, #92a99c); }
+.wr-pa-ccnt {
+  font-family: var(--cs-f-num, sans-serif);
+  font-weight: 700;
+  font-size: 10.5px;
+  color: var(--cs-rim-hi, #f0d48a);
+}
+.wr-pa-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: calc(10px + var(--wfz, 0px));
+  color: var(--cs-muted, #92a99c);
+  padding-top: 2px;
+}
+.wr-pa-key span { display: inline-flex; align-items: center; gap: 4px; }
+.wr-pa-key i { display: inline-block; width: 8px; height: 8px; border-radius: 1px; }
+.wr-pa-key i.k-mag  { background: #5be9f5; }
+.wr-pa-key i.k-belt { background: #5ef09b; }
+.wr-pa-key i.k-awk  { background: #f7ce5e; }
+.wr-pa-key i.k-very { background: #ff7070; }
+.wr-slot.wr-slot-hidden { display: none; }

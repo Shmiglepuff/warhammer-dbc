@@ -10,6 +10,7 @@ import {
   isHelmetlessEnabled,
   isPowerArmourHistoriesEnabled
 } from "../helpers/houserules.mjs";
+import { itemHasMech } from "./mech-slugs.mjs";
 
 const NS = "warhammer-dbc";
 
@@ -375,9 +376,10 @@ export function isPowerArmourItem(item) {
   return Boolean(item && item.type === "armor" && item.system?.armorType === "power");
 }
 
-/** Может ли броня иметь снимаемый шлем (силовая броня или броня с AP головы > 0). */
+/** Может ли броня иметь снимаемый шлем (силовая броня или броня с AP головы > 0; исключая Затвердевшую Кожу). */
 export function isHelmetCapableArmor(item) {
   if (!item || item.type !== "armor") return false;
+  if (itemHasMech(item, "hardened-skin")) return false;
   return item.system?.armorType === "power" || (Number(item.system?.head) || 0) > 0;
 }
 

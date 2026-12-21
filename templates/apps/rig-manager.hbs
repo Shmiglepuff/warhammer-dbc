@@ -5,11 +5,11 @@
   <div class="wh-rig-scroll">
 
     {{#unless hasRigs}}
-    <div class="wr-empty">Нет разгрузок. Добавьте предмет-разгрузку (Снаряжение → категория «Разгрузка») из библиотеки или наденьте силовую броню.</div>
+    <div class="wr-empty">Нет разгрузок. Добавьте предмет-разгрузку (Снаряжение → категория «Разгрузка») из библиотеки или наденьте силовую/друкхарскую броню.</div>
     {{/unless}}
 
     {{#if hasUnequippedPowerArmor}}
-    <div class="wr-info-hint">В инвентаре есть силовая броня, но она не надета — наденьте её в листе персонажа, чтобы открыть встроенную разгрузку (12 магнитных замков + пояс).</div>
+    <div class="wr-info-hint">В инвентаре есть силовая или друкхарская броня, но она не надета — наденьте её в листе персонажа, чтобы открыть встроенную разгрузку (12 магнитных замков + пояс).</div>
     {{/if}}
 
     {{#if backConflict}}
@@ -28,7 +28,7 @@
       <div class="wr-rig-head">
         <span class="wr-rig-name">{{rig.name}}</span>
         {{#if rig.isPowerArmorRig}}
-        <span class="wr-badge pa">силовая броня</span>
+        <span class="wr-badge pa">{{#if rig.isDrukhariRig}}друкхарская броня{{else}}силовая броня{{/if}}</span>
         <span class="wr-badge wr-qbadge-{{rig.qualityKey}}">{{rig.qualityAbbr}}</span>
         {{else if ../editable}}
         <select class="wr-q-sel" data-rig-quality="{{rig.id}}" data-tooltip="Качество разгрузки (меняет слоты, замки, удобство и вес)">
@@ -90,15 +90,19 @@
       {{/if}}
 
       {{#if rig.isPowerArmorRig}}
+      {{!-- Интерактивный силуэт силовой брони DoomBC (монтируется в activateListeners) --}}
+      <div class="wr-pa-schematic-host" data-pa-schematic="{{rig.id}}"></div>
+
       {{!-- Секция 1: 12 встроенных магнитных замков силовой брони --}}
+      {{#if rig.showMagSection}}
       <div class="wr-pa-section">
         <div class="wr-pa-sec-head">
-          <span class="wr-pa-sec-title">Магнитные замки ({{rig.magCount}} / {{rig.magTotal}})</span>
+          <span class="wr-pa-sec-title">Магнитные замки ({{rig.magCount}} / {{rig.magTotal}}){{#if rig.activePaZoneLabel}} · {{rig.activePaZoneLabel}}{{/if}}</span>
           <span class="wr-pa-sec-sub">удобные: Quick Draw ✓ · неуд.: без Quick Draw · оч. неуд.: без движения</span>
         </div>
         <div class="wr-slots">
           {{#each rig.magSlots as |sl|}}
-          <div class="wr-slot mag wr-cmf-{{sl.comfort}} {{#if sl.item}}filled{{/if}}">
+          <div class="wr-slot mag wr-cmf-{{sl.comfort}} {{#if sl.item}}filled{{/if}} {{#if sl.zoneHidden}}wr-slot-hidden{{/if}}" data-pa-slot-zone="{{sl.paZone}}">
             <div class="wr-slot-top">
               <span class="wr-slot-size">{{sl.displaySize}}</span>
               <span class="wr-slot-tags">
@@ -120,8 +124,10 @@
           {{/each}}
         </div>
       </div>
+      {{/if}}
 
       {{!-- Секция 2: Пояс спереди (8 карманов 1×1, крайние пары заменяются на кобуры 2×1) --}}
+      {{#if rig.showBeltSection}}
       <div class="wr-pa-section">
         <div class="wr-pa-sec-head">
           <span class="wr-pa-sec-title">Пояс спереди ({{rig.beltCount}} / {{rig.beltTotal}})</span>
@@ -149,7 +155,7 @@
         {{/if}}
         <div class="wr-slots">
           {{#each rig.beltSlots as |sl|}}
-          <div class="wr-slot wr-slot-belt {{#if sl.item}}filled{{/if}}">
+          <div class="wr-slot wr-slot-belt {{#if sl.item}}filled{{/if}} {{#if sl.zoneHidden}}wr-slot-hidden{{/if}}" data-pa-slot-zone="{{sl.paZone}}">
             <div class="wr-slot-top">
               <span class="wr-slot-size">{{sl.displaySize}}</span>
             </div>
@@ -167,6 +173,7 @@
           {{/each}}
         </div>
       </div>
+      {{/if}}
       <div class="wr-magnote">Магнитные замки: предмет нельзя забрать в Борьбе, телекинезом или магнитным притяжением (но можно вынуть чеку/боеприпасы); сорвать — полудействие, тест S−30. С карманами и кобурами пояса — наоборот.</div>
       {{else if rig.hasSlots}}
       {{!-- Слоты и магнитные замки --}}

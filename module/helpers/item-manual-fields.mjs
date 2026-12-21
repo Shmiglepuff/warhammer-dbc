@@ -20,7 +20,7 @@ export const TRACKED_STATIC_KEYS = Object.freeze(new Set([
   "sacred", "legacyWeapon", "daemonWeapon",
   // Броня и силовые поля
   "armorType", "head", "body", "leftArm", "rightArm", "leftLeg", "rightLeg",
-  "maxAgility", "strengthBonus", "wpBonus", "properties", "propRatings", "apSecond",
+  "maxAgility", "strengthBonus", "woundsBonus", "woundsFormula", "wpBonus", "properties", "propRatings", "apSecond",
   "agPenalty", "unS", "sizeMin", "shieldNature", "shieldType", "ratingMin", "ratingMax",
   "overloadThreshold", "isSpecialRating",
   // Боеприпасы

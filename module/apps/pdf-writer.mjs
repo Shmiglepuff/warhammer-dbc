@@ -98,9 +98,22 @@ export function base64ToBytes(input) {
   return out;
 }
 
+/** Кодирует произвольную Unicode-строку (в т.ч. кириллицу) в PDF UTF-16BE hex string `<FEFF...>`. */
+export function encodePdfUtf16Hex(str) {
+  const s = String(str ?? "");
+  let hex = "FEFF";
+  for (let i = 0; i < s.length; i++) {
+    hex += s.charCodeAt(i).toString(16).toUpperCase().padStart(4, "0");
+  }
+  return `<${hex}>`;
+}
+
 /**
  * Кодирует массив JPEG-страниц в валидный бинарный PDF 1.4 (`Uint8Array`).
- * Каждая страница: `{ jpegBytes: Uint8Array, widthPx: number, heightPx: number, pageWpt?: number, pageHpt?: number }`.
+ * Каждая страница: `{ jpegBytes: Uint8Array, widthPx: number, heightPx: number, pageWpt?: number, pageHpt?: number, annotations?: Array }`.
+ * Поддерживает интерактивные аннотации PDF 1.4:
+ *  • `{ kind: "link", rect: [x1,y1,x2,y2], destPage, destY }` — переход по клику к точному месту в Справочнике / обратно;
+ *  • `{ kind: "popup", rect: [x1,y1,x2,y2], title, contents }` — всплывающее описание по клику/наведению (UTF-16BE кириллица, без жёлтой иконки).
  * По умолчанию формат A4 portrait: `595.28 × 841.89 pt`.
  */
 export function encodeJpegPagesToPdf(pages) {
@@ -117,11 +130,31 @@ export function encodeJpegPagesToPdf(pages) {
   pushBytes(new Uint8Array([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));
 
   const pageCount = list.length;
-  const totalObjs = 2 + pageCount * 3;
+  const pageIdOf = (idx) => 3 + idx * 3;
+  let nextObjId = 3 + pageCount * 3;
+
+  // Предварительно распределяем ID для всех интерактивных аннотаций (не меняя базовые ID 1..2+3*N!)
+  let hasAnyPopup = false;
+  const pageAnnotPlans = list.map((p) => {
+    const raw = Array.isArray(p.annotations) ? p.annotations : [];
+    const items = [];
+    for (const a of raw) {
+      if (!a || !Array.isArray(a.rect) || a.rect.length < 4) continue;
+      if (a.kind === "link" && Number.isInteger(a.destPage) && a.destPage >= 0 && a.destPage < pageCount) {
+        items.push({ kind: "link", id: nextObjId++, rect: a.rect, destPage: a.destPage, destY: Number(a.destY) || 820 });
+      } else if (a.kind === "popup" && (a.contents || a.title)) {
+        hasAnyPopup = true;
+        items.push({ kind: "popup", id: nextObjId++, popupId: nextObjId++, rect: a.rect, title: String(a.title || ""), contents: String(a.contents || "") });
+      }
+    }
+    return items;
+  });
+  const emptyApId = hasAnyPopup ? nextObjId++ : 0;
+  const totalObjs = nextObjId - 1;
   const offsets = new Array(totalObjs + 1).fill(0);
 
   const kidsRefs = [];
-  for (let i = 0; i < pageCount; i++) kidsRefs.push(`${3 + i * 3} 0 R`);
+  for (let i = 0; i < pageCount; i++) kidsRefs.push(`${pageIdOf(i)} 0 R`);
 
   // Объект 1: Catalog
   offsets[1] = offset;
@@ -140,15 +173,21 @@ export function encodeJpegPagesToPdf(pages) {
     const wPt = (Number(p.pageWpt) || 595.28).toFixed(2);
     const hPt = (Number(p.pageHpt) || 841.89).toFixed(2);
 
-    const pageId = 3 + i * 3;
-    const imgId = 4 + i * 3;
-    const cntId = 5 + i * 3;
+    const pageId = pageIdOf(i);
+    const imgId = pageId + 1;
+    const cntId = pageId + 2;
+    const annotRefs = [];
+    for (const an of pageAnnotPlans[i]) {
+      annotRefs.push(`${an.id} 0 R`);
+      if (an.popupId) annotRefs.push(`${an.popupId} 0 R`);
+    }
+    const annotsClause = annotRefs.length ? ` /Annots [${annotRefs.join(" ")}]` : "";
 
     offsets[pageId] = offset;
     pushAscii(
       `${pageId} 0 obj\n`
       + `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${wPt} ${hPt}] `
-      + `/Resources << /XObject << /Im0 ${imgId} 0 R >> >> /Contents ${cntId} 0 R >>\n`
+      + `/Resources << /XObject << /Im0 ${imgId} 0 R >> >> /Contents ${cntId} 0 R${annotsClause} >>\n`
       + `endobj\n`
     );
 
@@ -168,6 +207,53 @@ export function encodeJpegPagesToPdf(pages) {
     pushAscii(`${cntId} 0 obj\n<< /Length ${streamBytes.length} >>\nstream\n`);
     pushBytes(streamBytes);
     pushAscii("endstream\nendobj\n");
+  }
+
+  // Аннотации ссылок и всплывающих описаний
+  const fmtRect = (r) => r.slice(0, 4).map(v => Number(v || 0).toFixed(2)).join(" ");
+  for (let i = 0; i < pageCount; i++) {
+    const pageId = pageIdOf(i);
+    for (const an of pageAnnotPlans[i]) {
+      if (an.kind === "link") {
+        offsets[an.id] = offset;
+        pushAscii(
+          `${an.id} 0 obj\n`
+          + `<< /Type /Annot /Subtype /Link /Rect [${fmtRect(an.rect)}] /Border [0 0 0] /H /I `
+          + `/Dest [${pageIdOf(an.destPage)} 0 R /XYZ 0 ${an.destY.toFixed(2)} null] >>\n`
+          + `endobj\n`
+        );
+      } else if (an.kind === "popup") {
+        const rx = Number(an.rect[0]) || 40;
+        const ry = Number(an.rect[1]) || 400;
+        const popX1 = Math.max(20, Math.min(340, rx - 180));
+        const popY1 = Math.max(40, Math.min(680, ry - 110));
+        const popRect = [popX1, popY1, popX1 + 235, popY1 + 125];
+        offsets[an.id] = offset;
+        pushAscii(
+          `${an.id} 0 obj\n`
+          + `<< /Type /Annot /Subtype /Text /Rect [${fmtRect(an.rect)}] /P ${pageId} 0 R /F 4 /Border [0 0 0] `
+          + `/T ${encodePdfUtf16Hex(an.title)} /Contents ${encodePdfUtf16Hex(an.contents)} `
+          + `/Open false /Popup ${an.popupId} 0 R /AP << /N ${emptyApId} 0 R >> >>\n`
+          + `endobj\n`
+        );
+        offsets[an.popupId] = offset;
+        pushAscii(
+          `${an.popupId} 0 obj\n`
+          + `<< /Type /Annot /Subtype /Popup /Rect [${fmtRect(popRect)}] /Parent ${an.id} 0 R /Open false >>\n`
+          + `endobj\n`
+        );
+      }
+    }
+  }
+
+  // Пустой Form XObject для /AP, чтобы /Subtype /Text не рисовал жёлтую иконку поверх дизайна!
+  if (emptyApId) {
+    offsets[emptyApId] = offset;
+    pushAscii(
+      `${emptyApId} 0 obj\n`
+      + `<< /Type /XObject /Subtype /Form /BBox [0 0 1 1] /Length 0 >>\n`
+      + `stream\nendstream\nendobj\n`
+    );
   }
 
   // Таблица перекрёстных ссылок xref

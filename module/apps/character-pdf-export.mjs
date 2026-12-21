@@ -21,7 +21,10 @@ import { esc } from "../helpers/html.mjs";
 import { actorItemsArray, fateTerm } from "../helpers/utils.mjs";
 import { encodeJpegPagesToPdf, saveFileDialogOrData, saveFileWithoutBlob } from "./pdf-writer.mjs";
 import { renderCharacterPdfPages, partitionInventoryItems } from "./character-pdf-canvas.mjs";
+import { PDF_EXPORTABLE_ACTOR_TYPES, pdfTypeTitleOf, buildNonCharPrintHtml } from "./actor-pdf-sheets.mjs";
 import { groupWeaponsForSheet } from "./character-pdf-sheet-p1.mjs";
+
+export { PDF_EXPORTABLE_ACTOR_TYPES };
 import {
   ALIGN_RU, VIRTUE_RU, HIT_ZONES, RANK_LEVEL,
   stripHtml, sanitizeCardText, collectElites, charMetricsOf,
@@ -32,7 +35,15 @@ const PREVIEW_MODAL_ID = "wh-character-pdf-preview-modal";
 
 /** Подбирает книжную акцентную палитру DoomBC по расе и мировоззрению персонажа. */
 export function resolveDossierTheme(actor) {
+  const type = String(actor?.type || "character").trim();
   const sys = actor?.system || {};
+  if (type === "ship") return { accent: "#5e1c1b", dark: "#3a1414", soft: "#f3e7c6", seal: "DOOMBC · ПУСТОТНЫЙ КОРАБЛЬ" };
+  if (type === "vehicle") return { accent: "#5e1c1b", dark: "#3a1414", soft: "#f3e7c6", seal: "DOOMBC · БОЕВАЯ ТЕХНИКА" };
+  if (type === "daemon" || type === "demonPrince") {
+    const god = CHAOS_PATRONS_MAP[sys.patronGod || sys.allegiance]?.label || "Хаос";
+    const kind = type === "demonPrince" ? "ДЕМОН-ПРИНЦ" : "ДЕМОН";
+    return { accent: "#5e1c1b", dark: "#3a1414", soft: "#f3e7c6", seal: `DOOMBC · ${kind} · ${String(god).toUpperCase()}` };
+  }
   const race = String(sys.race || "").trim();
   const align = String(sys.alignment || "loyalist").trim();
   const patron = String(sys.patronGod || "undivided").trim();
@@ -197,12 +208,17 @@ function _buildPrintCss(theme, mode = "doombc") {
     .ed-sec { break-inside: avoid-column; margin-bottom: 8px; }
     .ed-entry { padding: 4px 2px 5px; border-bottom: 0.6px solid ${pal.lineSoft}; break-inside: avoid; }
     .ed-entry.accent { border-left: 2.4px solid ${pal.statBarBg}; padding-left: 7px; }
+    details.ed-entry > summary { list-style: none; cursor: pointer; }
+    details.ed-entry > summary::-webkit-details-marker { display: none; }
+    details.ed-entry > summary:hover { background: rgba(124, 28, 29, 0.08); }
     .ed-top { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
     .ed-top b { font-family: "WH Philosopher", Georgia, serif; font-size: 9pt; color: ${pal.ink}; }
+    .ed-caret { display: inline-block; width: 11px; color: ${pal.statBarBg}; font-size: 8pt; transition: transform 0.12s ease; }
+    details.ed-entry[open] .ed-caret { transform: rotate(90deg); }
     .ed-pill { font-family: "WH PT Sans Narrow", sans-serif; font-size: 7.2pt; font-weight: 700; padding: 0 5px; background: ${pal.oliveSoft}; border: 0.6px solid ${pal.lineSoft}; white-space: nowrap; }
     .ed-pill.red { background: ${pal.statBarBg}; color: ${pal.statBarText}; border-color: ${pal.statBarBg}; }
-    .ed-meta { font-family: "WH PT Sans Narrow", sans-serif; font-size: 7.8pt; font-weight: 700; color: ${pal.statBarBg}; }
-    .ed-desc { font-size: 8.2pt; color: ${pal.inkSoft}; margin-top: 1px; }
+    .ed-meta { font-family: "WH PT Sans Narrow", sans-serif; font-size: 7.8pt; font-weight: 700; color: ${pal.statBarBg}; margin-top: 2px; }
+    .ed-desc { font-size: 8.2pt; color: ${pal.inkSoft}; margin-top: 2px; }
     .gear-row { display: flex; justify-content: space-between; gap: 8px; padding: 2px 5px; font-size: 8.4pt; }
     .gear-row:nth-child(odd) { background: ${pal.rowTint}; }
 
@@ -241,6 +257,9 @@ export function buildCharacterPrintHtml(actor, { mode = "doombc" } = {}) {
   const sys = actor?.system || {};
   const items = actorItemsArray(actor);
   const theme = resolveDossierTheme(actor);
+  if (actor?.type && actor.type !== "character" && PDF_EXPORTABLE_ACTOR_TYPES.has(actor.type)) {
+    return buildNonCharPrintHtml(actor, { mode: cleanMode, theme, css: _buildPrintCss(theme, cleanMode) });
+  }
 
   const charName = String(actor?.name || "Безымянный персонаж");
   const raceLabel = RACES[sys.race]?.label || String(sys.race || "Не указана");
@@ -340,22 +359,36 @@ export function buildCharacterPrintHtml(actor, { mode = "doombc" } = {}) {
   const drugs = items.filter(i => i.type === "drug");
   const hasPowerArmor = items.some(i => i.type === "armor" && i.system?.equipped && isPowerArmorForRig(i));
 
+  const edEntryHtml = ({ title, pill = "", pillRed = false, meta = "", desc = "", accent = false }) => {
+    const pillHtml = pill ? `<span class="ed-pill ${pillRed ? "red" : ""}">${esc(pill)}</span>` : "";
+    const hasBody = Boolean(meta || desc);
+    if (!hasBody) {
+      return `<div class="ed-entry ${accent ? "accent" : ""}"><div class="ed-top"><b>${esc(title)}</b>${pillHtml}</div></div>`;
+    }
+    return `<details class="ed-entry ${accent ? "accent" : ""}"><summary class="ed-top"><span><span class="ed-caret">▸</span><b>${esc(title)}</b></span>${pillHtml}</summary>${meta ? `<div class="ed-meta">${esc(meta)}</div>` : ""}${desc ? `<div class="ed-desc">${esc(desc)}</div>` : ""}</details>`;
+  };
+
   const edBlocks = [];
   if (talents.length) {
-    edBlocks.push(`<div class="ribbon"><span>Таланты</span><small>Всего: ${talents.length}</small></div>${talents.map(t => `<div class="ed-entry"><div class="ed-top"><b>${esc(t.name)}${t.system?.specialization ? ` (${esc(t.system.specialization)})` : ""}</b>${Number(t.system?.tier) > 0 ? `<span class="ed-pill">Ур. ${Number(t.system.tier)}</span>` : ""}</div><div class="ed-desc">${esc(sanitizeCardText(t.system?.benefit || t.system?.description, 200))}</div></div>`).join("")}`);
+    const itemsHtml = talents.map(t => edEntryHtml({ title: `${t.name}${t.system?.specialization ? ` (${t.system.specialization})` : ""}`, pill: Number(t.system?.tier) > 0 ? `Ур. ${Number(t.system.tier)}` : "", desc: sanitizeCardText(t.system?.benefit || t.system?.description, 320) })).join("");
+    edBlocks.push(`<div class="ribbon"><span>Таланты</span><small>Всего: ${talents.length} · клик раскрывает</small></div>${itemsHtml}`);
   }
   if (traits.length) {
-    edBlocks.push(`<div class="ribbon" style="margin-top:8px"><span>Трейты и Способности</span><small>Всего: ${traits.length}</small></div>${traits.map(t => `<div class="ed-entry accent"><div class="ed-top"><b>${esc(t.name)}</b></div><div class="ed-desc">${esc(sanitizeCardText(t.system?.benefit || t.system?.description, 210))}</div></div>`).join("")}`);
+    const itemsHtml = traits.map(t => edEntryHtml({ title: t.name, desc: sanitizeCardText(t.system?.benefit || t.system?.description, 320), accent: true })).join("");
+    edBlocks.push(`<div class="ribbon" style="margin-top:8px"><span>Трейты и Способности</span><small>Всего: ${traits.length}</small></div>${itemsHtml}`);
   }
   if (mutImp.length) {
-    edBlocks.push(`<div class="ribbon" style="margin-top:8px"><span>Импланты и Мутации</span><small>${mutImp.length}</small></div>${mutImp.map(({ kind, item }) => `<div class="ed-entry"><div class="ed-top"><b>${esc(item.name)}</b><span class="ed-pill ${kind !== "Имплант" && kind !== "Кибер." ? "red" : ""}">${esc(kind)}</span></div><div class="ed-desc">${esc(sanitizeCardText(item.system?.effect || item.system?.benefit || item.system?.description, 190))}</div></div>`).join("")}`);
+    const itemsHtml = mutImp.map(({ kind, item }) => edEntryHtml({ title: item.name, pill: kind, pillRed: kind !== "Имплант" && kind !== "Кибер.", desc: sanitizeCardText(item.system?.effect || item.system?.benefit || item.system?.description, 280) })).join("");
+    edBlocks.push(`<div class="ribbon" style="margin-top:8px"><span>Импланты и Мутации</span><small>${mutImp.length}</small></div>${itemsHtml}`);
   }
   if (sys.isPsyker || psyPowers.length) {
     const pSys = sys.psyker || {};
-    edBlocks.push(`<div class="ribbon" style="margin-top:8px"><span>Психосилы</span><small>PR ${Number(pSys.rating) || 0} · ${esc(PSY_NATURES[pSys.class]?.label || pSys.class || "Связанный")}</small></div>${psyPowers.map(p => { const ps = p.system || {}; return `<div class="ed-entry accent"><div class="ed-top"><b>${esc(p.name)}</b><span class="ed-pill red">${esc(ps.discipline || "Пси")}</span></div><div class="ed-meta">${esc([PSY_ACTIONS[ps.action] || ps.action || "", ps.range || "", ps.damage || ""].filter(Boolean).join(" · "))}</div><div class="ed-desc">${esc(sanitizeCardText(ps.effect || ps.description, 190))}</div></div>`; }).join("")}`);
+    const itemsHtml = psyPowers.map(p => { const ps = p.system || {}; return edEntryHtml({ title: p.name, pill: ps.discipline || "Пси", pillRed: true, meta: [PSY_ACTIONS[ps.action] || ps.action || "", ps.range || "", ps.damage || ""].filter(Boolean).join(" · "), desc: sanitizeCardText(ps.effect || ps.description, 280), accent: true }); }).join("");
+    edBlocks.push(`<div class="ribbon" style="margin-top:8px"><span>Психосилы</span><small>PR ${Number(pSys.rating) || 0} · ${esc(PSY_NATURES[pSys.class]?.label || pSys.class || "Связанный")}</small></div>${itemsHtml}`);
   }
   if (sys.isTechpriest || techPowers.length) {
-    edBlocks.push(`<div class="ribbon" style="margin-top:8px"><span>Техночудеса</span><small>${techPowers.length}</small></div>${techPowers.map(p => { const ps = p.system || {}; return `<div class="ed-entry accent"><div class="ed-top"><b>${esc(p.name)}</b><span class="ed-pill">${esc(ps.discipline || "Техно")}</span></div><div class="ed-desc">${esc(sanitizeCardText(ps.effect || ps.description, 190))}</div></div>`; }).join("")}`);
+    const itemsHtml = techPowers.map(p => { const ps = p.system || {}; return edEntryHtml({ title: p.name, pill: ps.discipline || "Техно", desc: sanitizeCardText(ps.effect || ps.description, 280), accent: true }); }).join("");
+    edBlocks.push(`<div class="ribbon" style="margin-top:8px"><span>Техночудеса</span><small>${techPowers.length}</small></div>${itemsHtml}`);
   }
   if (gearItems.length || modItems.length || hasPowerArmor) {
     const enc = `${(Number(sys.encumbrance?.current) || 0).toFixed(1)} / ${(Number(sys.encumbrance?.max) || 0).toFixed(1)} кг`;
@@ -364,7 +397,8 @@ export function buildCharacterPrintHtml(actor, { mode = "doombc" } = {}) {
     edBlocks.push(`<div class="ribbon" style="margin-top:8px"><span>Снаряжение</span><small>${enc}</small></div>${paNote}${gearItems.map(g => `<div class="gear-row"><span>${esc(g.name)}${Number(g.system?.quantity) > 1 ? ` ×${Number(g.system.quantity)}` : ""}</span><span>${Number(g.system?.weight) > 0 ? `${Number(g.system.weight)} кг` : "—"}</span></div>`).join("")}${modNote}`);
   }
   if (drugs.length) {
-    edBlocks.push(`<div class="ribbon" style="margin-top:8px"><span>Химия и Яды</span><small>${drugs.length}</small></div>${drugs.map(d => `<div class="ed-entry"><div class="ed-top"><b>${esc(d.name)}${Number(d.system?.quantity) > 0 ? ` ×${Number(d.system.quantity)}` : ""}</b><span class="ed-pill">${esc(DRUG_CATEGORIES[d.system?.drugCategory] || "Препарат")}</span></div><div class="ed-desc">${esc(sanitizeCardText(d.system?.effect || d.system?.description, 180))}</div></div>`).join("")}`);
+    const itemsHtml = drugs.map(d => edEntryHtml({ title: `${d.name}${Number(d.system?.quantity) > 0 ? ` ×${Number(d.system.quantity)}` : ""}`, pill: DRUG_CATEGORIES[d.system?.drugCategory] || "Препарат", desc: sanitizeCardText(d.system?.effect || d.system?.description, 240) })).join("");
+    edBlocks.push(`<div class="ribbon" style="margin-top:8px"><span>Химия и Яды</span><small>${drugs.length}</small></div>${itemsHtml}`);
   }
 
   const wallet = readActorWallet(actor);
@@ -403,6 +437,15 @@ export function buildCharacterPrintHtml(actor, { mode = "doombc" } = {}) {
       a.download = ${JSON.stringify(safeHtmlName)};
       document.body.appendChild(a); a.click(); a.remove();
     }
+    function toggleAllDetails(btn) {
+      var list = Array.prototype.slice.call(document.querySelectorAll("details.ed-entry"));
+      var anyClosed = list.some(function(d) { return !d.open; });
+      list.forEach(function(d) { d.open = anyClosed; });
+      if (btn) btn.textContent = anyClosed ? "Свернуть описания" : "Раскрыть описания";
+    }
+    window.addEventListener("beforeprint", function() {
+      document.querySelectorAll("details.ed-entry").forEach(function(d) { d.open = true; });
+    });
   </script>`;
 
   return `<!DOCTYPE html>
@@ -416,6 +459,7 @@ export function buildCharacterPrintHtml(actor, { mode = "doombc" } = {}) {
   <div class="no-print">
     <div class="tb-title">${esc(charName)} — Лист персонажа DoomBC</div>
     <div class="tb-actions">
+      <button type="button" onclick="toggleAllDetails(this)">Раскрыть описания</button>
       <button type="button" class="is-primary" onclick="window.print()">Печать / PDF</button>
       <button type="button" onclick="saveHtmlCopy()">Сохранить HTML</button>
     </div>
@@ -575,14 +619,15 @@ export function exportCharacterPdf(actor, { mode: initMode = "doombc" } = {}) {
     modal.className = "wh-pdf-modal";
     modal.setAttribute("role", "dialog");
     modal.setAttribute("aria-modal", "true");
-    modal.setAttribute("aria-label", `Лист персонажа DoomBC: ${target.name}`);
+    const sheetTitle = pdfTypeTitleOf(target.type);
+    modal.setAttribute("aria-label", `${sheetTitle} DoomBC: ${target.name}`);
     modal.innerHTML = `
       <div class="wh-pdf-backdrop" data-pdf-act="close"></div>
       <div class="wh-pdf-dialog">
         <header class="wh-pdf-head">
           <div class="wh-pdf-title">
             <i class="fa-solid fa-file-pdf"></i>
-            <span>${esc(target.name)} — Лист DoomBC</span>
+            <span>${esc(target.name)} — ${esc(sheetTitle)} DoomBC</span>
             <em class="wh-pdf-page-count" data-pdf-count>Сборка…</em>
           </div>
           <div class="wh-pdf-actions">
@@ -604,40 +649,112 @@ export function exportCharacterPdf(actor, { mode: initMode = "doombc" } = {}) {
             </button>
           </div>
         </header>
-        <div class="wh-pdf-body">
+        <div class="wh-pdf-body" data-pdf-body>
           <div class="wh-pdf-pages" data-pdf-pages>
             <div class="wh-pdf-loading"><i class="fa-solid fa-spinner fa-spin"></i><span>Вёрстка страниц A4 DoomBC…</span></div>
           </div>
         </div>
+        <aside class="wh-pdf-popover" data-pdf-popover hidden role="region" aria-label="Описание элемента">
+          <div class="wh-pdf-pop-head">
+            <div class="wh-pdf-pop-title">
+              <strong data-pop-title></strong>
+              <span class="wh-pdf-pop-badge" data-pop-badge></span>
+            </div>
+            <button type="button" class="wh-pdf-pop-close" data-pdf-pop-close aria-label="Закрыть описание">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+          <div class="wh-pdf-pop-body">
+            <div class="wh-pdf-pop-meta" data-pop-meta hidden></div>
+            <p class="wh-pdf-pop-desc" data-pop-desc></p>
+          </div>
+          <div class="wh-pdf-pop-foot">
+            <span class="wh-pdf-pop-hint">Также доступно в PDF по клику и ⓘ</span>
+            <button type="button" class="wh-pdf-pop-jump" data-pdf-jump hidden></button>
+          </div>
+        </aside>
       </div>`;
 
     const pagesHost = modal.querySelector("[data-pdf-pages]");
     const countEl = modal.querySelector("[data-pdf-count]");
+    const popEl = modal.querySelector("[data-pdf-popover]");
+    const popTitleEl = popEl?.querySelector("[data-pop-title]");
+    const popBadgeEl = popEl?.querySelector("[data-pop-badge]");
+    const popMetaEl = popEl?.querySelector("[data-pop-meta]");
+    const popDescEl = popEl?.querySelector("[data-pop-desc]");
+    const popJumpBtn = popEl?.querySelector("[data-pdf-jump]");
+
+    const hidePopover = () => {
+      if (popEl) popEl.hidden = true;
+      modal.querySelectorAll(".wh-pdf-hotspot.is-active").forEach(el => el.classList.remove("is-active"));
+    };
+
+    const jumpToPage = (pageIdx) => {
+      const card = pagesHost?.querySelector(`.wh-pdf-page-card[data-pdf-page="${pageIdx}"]`);
+      if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+      hidePopover();
+    };
+
+    const showPopover = (hs, btnEl) => {
+      if (!popEl || !hs) return;
+      modal.querySelectorAll(".wh-pdf-hotspot.is-active").forEach(el => el.classList.remove("is-active"));
+      btnEl?.classList.add("is-active");
+      if (popTitleEl) popTitleEl.textContent = hs.title || "";
+      if (popBadgeEl) {
+        popBadgeEl.textContent = hs.badge || "";
+        popBadgeEl.hidden = !hs.badge;
+      }
+      if (popMetaEl) {
+        popMetaEl.textContent = hs.meta || "";
+        popMetaEl.hidden = !hs.meta;
+      }
+      if (popDescEl) popDescEl.textContent = hs.desc || "Описание отсутствует.";
+      if (popJumpBtn) {
+        if (Number.isInteger(hs.jumpPage)) {
+          popJumpBtn.hidden = false;
+          popJumpBtn.dataset.pdfJump = String(hs.jumpPage);
+          popJumpBtn.textContent = `В Справочник (стр. ${hs.jumpPage + 1}) ↓`;
+        } else {
+          popJumpBtn.hidden = true;
+          delete popJumpBtn.dataset.pdfJump;
+        }
+      }
+      popEl.hidden = false;
+    };
+
+    const mountPages = (pages) => {
+      hidePopover();
+      if (countEl) countEl.textContent = `${pages.length} стр. A4`;
+      if (!pagesHost) return;
+      pagesHost.innerHTML = pages.map((p, idx) => {
+        const hsList = Array.isArray(p.hotspots) ? p.hotspots : [];
+        const infoCount = hsList.filter(h => h.kind !== "jump").length;
+        const hsHtml = hsList.map((h, hi) => {
+          const tip = h.kind === "jump"
+            ? esc(h.title || "Перейти к странице")
+            : `${esc(h.title)} — нажмите, чтобы раскрыть описание`;
+          return `<button type="button" class="wh-pdf-hotspot ${h.kind === "jump" ? "is-jump" : ""}" data-hs-page="${idx}" data-hs-idx="${hi}" data-tooltip="${tip}" aria-label="${esc(h.title)}" style="left:${h.xPct}%;top:${h.yPct}%;width:${h.wPct}%;height:${h.hPct}%"></button>`;
+        }).join("");
+        const capExtra = infoCount ? ` · клик по строке раскрывает описание (${infoCount})` : "";
+        return `<figure class="wh-pdf-page-card" data-pdf-page="${idx}"><div class="wh-pdf-page-stage"><img class="wh-pdf-page-img" src="${p.dataUrl}" alt="Страница ${idx + 1}"/>${hsHtml}</div><figcaption>Страница ${idx + 1} из ${pages.length}${capExtra}</figcaption></figure>`;
+      }).join("");
+    };
 
     const renderModePages = async (modeKey) => {
       const seq = ++renderSeq;
       if (pageCache.has(modeKey)) {
         const cached = pageCache.get(modeKey);
-        if (countEl) countEl.textContent = `${cached.length} стр. A4`;
-        if (pagesHost) {
-          pagesHost.innerHTML = cached.map((p, idx) =>
-            `<figure class="wh-pdf-page-card"><img class="wh-pdf-page-img" src="${p.dataUrl}" alt="Страница ${idx + 1}"/><figcaption>Страница ${idx + 1} из ${cached.length}</figcaption></figure>`
-          ).join("");
-        }
+        mountPages(cached);
         return cached;
       }
+      hidePopover();
       if (countEl) countEl.textContent = "Сборка…";
       if (pagesHost) pagesHost.innerHTML = `<div class="wh-pdf-loading"><i class="fa-solid fa-spinner fa-spin"></i><span>Вёрстка страниц A4 DoomBC…</span></div>`;
       try {
         const { pages } = await renderCharacterPdfPages(target, resolveDossierTheme, { mode: modeKey });
         pageCache.set(modeKey, pages);
         if (seq !== renderSeq) return pages;
-        if (countEl) countEl.textContent = `${pages.length} стр. A4`;
-        if (pagesHost) {
-          pagesHost.innerHTML = pages.map((p, idx) =>
-            `<figure class="wh-pdf-page-card"><img class="wh-pdf-page-img" src="${p.dataUrl}" alt="Страница ${idx + 1}"/><figcaption>Страница ${idx + 1} из ${pages.length}</figcaption></figure>`
-          ).join("");
-        }
+        mountPages(pages);
         return pages;
       } catch (err) {
         console.warn("warhammer-dbc | WYSIWYG PDF preview render failed:", err);
@@ -653,11 +770,40 @@ export function exportCharacterPdf(actor, { mode: initMode = "doombc" } = {}) {
       modal.remove();
     };
     const onKeyDown = (ev) => {
-      if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); closeModal(); }
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (popEl && !popEl.hidden) hidePopover();
+        else closeModal();
+      }
     };
     document.addEventListener("keydown", onKeyDown, true);
 
     modal.addEventListener("click", async (ev) => {
+      if (ev.target.closest("[data-pdf-pop-close]")) {
+        hidePopover();
+        return;
+      }
+      const jumpBtn = ev.target.closest("[data-pdf-jump]");
+      if (jumpBtn) {
+        const idx = Number(jumpBtn.dataset.pdfJump);
+        if (Number.isInteger(idx)) jumpToPage(idx);
+        return;
+      }
+      const hsBtn = ev.target.closest("[data-hs-page]");
+      if (hsBtn) {
+        const pIdx = Number(hsBtn.dataset.hsPage);
+        const hIdx = Number(hsBtn.dataset.hsIdx);
+        const hs = pageCache.get(curMode)?.[pIdx]?.hotspots?.[hIdx];
+        if (hs) {
+          if (hs.kind === "jump" && Number.isInteger(hs.jumpPage)) jumpToPage(hs.jumpPage);
+          else showPopover(hs, hsBtn);
+        }
+        return;
+      }
+      if (popEl && !popEl.hidden && !ev.target.closest("[data-pdf-popover]")) {
+        hidePopover();
+      }
       const modeBtn = ev.target.closest("[data-pdf-mode]");
       if (modeBtn) {
         const next = normalizeDossierMode(modeBtn.dataset.pdfMode);

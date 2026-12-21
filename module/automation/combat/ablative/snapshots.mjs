@@ -136,7 +136,7 @@ export function clearRecentSnapshots() {
   _pendingPreUpdate.clear();
 }
 
-/** Снять полный снимок состояния Ран, критического урона, Усталости, состояний и аблативных пулов. */
+/** Снять полный снимок состояния Ран, критического урона, Усталости, ресурсов, состояний и аблативных пулов. */
 export function captureActorDamageState(actor) {
   const sys = actor?.system || {};
   const c = sys.conditions || {};
@@ -150,12 +150,33 @@ export function captureActorDamageState(actor) {
   const conditions = {};
   for (const k of UNDO_BOOL_CONDITIONS) conditions[k] = Boolean(c[k]);
   for (const k of UNDO_NUM_CONDITIONS) conditions[k] = Number(c[k]) || 0;
+
+  const resources = {};
+  if (sys.fate && typeof sys.fate === "object") {
+    if (sys.fate.value !== undefined) resources.fateValue = Number(sys.fate.value) || 0;
+    if (sys.fate.max !== undefined) resources.fateMax = Number(sys.fate.max) || 0;
+    if (sys.fate.burned !== undefined) resources.fateBurned = Number(sys.fate.burned) || 0;
+  }
+  if (sys.infamyPoints !== undefined) resources.infamyPoints = Number(sys.infamyPoints) || 0;
+  if (sys.painPoints !== undefined) resources.painPoints = Number(sys.painPoints) || 0;
+  if (sys.deadMight?.value !== undefined) resources.deadMightValue = Number(sys.deadMight.value) || 0;
+  if (sys.faithPoints?.value !== undefined) resources.faithPointsValue = Number(sys.faithPoints.value) || 0;
+  if (sys.corruption?.value !== undefined) resources.corruptionValue = Number(sys.corruption.value) || 0;
+  if (sys.insanity?.value !== undefined) resources.insanityValue = Number(sys.insanity.value) || 0;
+  if (sys.dp?.ip !== undefined) resources.dpIp = Number(sys.dp.ip) || 0;
+  const faithSpiritUsed = typeof actor?.getFlag === "function"
+    ? actor.getFlag(MODULE_ID, "faithSpiritUsed")
+    : actor?.flags?.[MODULE_ID]?.faithSpiritUsed;
+
   return {
     wounds: Number(sys.wounds?.value) || 0,
     critical: Number(sys.wounds?.critical) || 0,
     firstAidUsed: Boolean(sys.wounds?.firstAidUsed),
     fatigue: Number(sys.fatigue?.value) || 0,
     conditions,
+    resources,
+    ...(faithSpiritUsed !== undefined ? { faithSpiritUsed: Boolean(faithSpiritUsed) } : {}),
+    itemSnapshots: [],
     ablativeLayers: getAblativeLayers(actor).map(l => ({ ...l })),
     aeAblativeUsed: Math.max(0, Math.floor(Number(getAutoFlag(actor, FLAG_AE_USED)) || 0)),
     armorAblative,
@@ -190,6 +211,15 @@ export function appendSnapshotRing(existingList, snapshot, meta = {}) {
       : {}),
     fatigue: Number(snapshot?.fatigue) || 0,
     conditions: { ...(snapshot?.conditions || {}) },
+    ...(snapshot?.resources && typeof snapshot.resources === "object"
+      ? { resources: { ...snapshot.resources } }
+      : {}),
+    ...(snapshot && Object.prototype.hasOwnProperty.call(snapshot, "faithSpiritUsed")
+      ? { faithSpiritUsed: Boolean(snapshot.faithSpiritUsed) }
+      : {}),
+    ...(Array.isArray(snapshot?.itemSnapshots) && snapshot.itemSnapshots.length > 0
+      ? { itemSnapshots: snapshot.itemSnapshots.map(it => ({ id: String(it.id || ""), patch: { ...(it.patch || {}) } })).filter(it => it.id) }
+      : {}),
     ablativeLayers: Array.isArray(snapshot?.ablativeLayers)
       ? snapshot.ablativeLayers.map(l => ({ ...l }))
       : [],
@@ -216,6 +246,27 @@ export async function recordDamageSnapshot(actor, snapshot, meta = {}, opts = {}
     registerRecentSnapshot(actor, entry);
   }
   return opts.returnRing ? { entry, next } : entry;
+}
+
+/**
+ * Снять и записать единый снимок отката для любого боевого действия (трата Судьбы/Бесчестия/Боли/ММ,
+ * расход патронов/стимуляторов и т.д.). Возвращает `{ entry, undoRef }` для прикрепления к карточке чата.
+ */
+export async function recordActionUndoSnapshot(actor, meta = {}, extra = {}) {
+  if (!actor) return null;
+  const snap = captureActorDamageState(actor);
+  if (Array.isArray(extra?.itemSnapshots) && extra.itemSnapshots.length > 0) {
+    snap.itemSnapshots = extra.itemSnapshots
+      .map(it => ({ id: String(it.id || ""), patch: { ...(it.patch || {}) } }))
+      .filter(it => it.id);
+  }
+  const entry = await recordDamageSnapshot(actor, snap, { kind: "action", ...meta });
+  if (!entry) return null;
+  const actorUuid = actor.uuid || (actor.id ? `Actor.${actor.id}` : "");
+  return {
+    entry,
+    undoRef: { actorUuid, snapshotId: entry.id }
+  };
 }
 
 /**
@@ -286,6 +337,18 @@ export async function undoDamageFromSnapshot(actor, snapshotOrId, opts = {}) {
 
     const prevWounds = Number(actor.system?.wounds?.value) || 0;
     const prevCritical = Number(actor.system?.wounds?.critical) || 0;
+    const prevRes = {
+      fateValue: actor.system?.fate?.value,
+      fateMax: actor.system?.fate?.max,
+      fateBurned: actor.system?.fate?.burned,
+      infamyPoints: actor.system?.infamyPoints,
+      painPoints: actor.system?.painPoints,
+      deadMightValue: actor.system?.deadMight?.value,
+      faithPointsValue: actor.system?.faithPoints?.value,
+      corruptionValue: actor.system?.corruption?.value,
+      insanityValue: actor.system?.insanity?.value,
+      dpIp: actor.system?.dp?.ip
+    };
     const cond = snapshot.conditions || {};
     const restoredLayers = Array.isArray(snapshot.ablativeLayers)
       ? snapshot.ablativeLayers.map(normalizeLayer).filter(Boolean)
@@ -314,6 +377,35 @@ export async function undoDamageFromSnapshot(actor, snapshotOrId, opts = {}) {
     if (actor.system?.fatigue || snapshot.fatigue !== undefined) {
       updateData["system.fatigue.value"] = Number(snapshot.fatigue) || 0;
     }
+
+    const res = snapshot.resources || null;
+    const restoredResourceNotes = [];
+    if (res && typeof res === "object") {
+      const RES_MAP = [
+        ["fateValue", "system.fate.value", "Очки Судьбы / пул"],
+        ["fateMax", "system.fate.max", "Макс. Судьбы"],
+        ["fateBurned", "system.fate.burned", "Сожжено Судьбы"],
+        ["infamyPoints", "system.infamyPoints", "Очки Бесчестия"],
+        ["painPoints", "system.painPoints", "Очки Боли"],
+        ["deadMightValue", "system.deadMight.value", "Мёртвое Могущество"],
+        ["faithPointsValue", "system.faithPoints.value", "Очки Веры"],
+        ["corruptionValue", "system.corruption.value", "Порча"],
+        ["insanityValue", "system.insanity.value", "Безумие"],
+        ["dpIp", "system.dp.ip", "Очки Бесчестия (ДП)"]
+      ];
+      for (const [key, path, label] of RES_MAP) {
+        if (!Object.prototype.hasOwnProperty.call(res, key) || res[key] === undefined) continue;
+        const targetVal = Number(res[key]) || 0;
+        const curVal = Number(prevRes[key]);
+        if (!Number.isFinite(curVal) || curVal !== targetVal) {
+          updateData[path] = targetVal;
+          restoredResourceNotes.push(`${label}: <b>${esc(Number.isFinite(curVal) ? curVal : 0)}</b> → <b>${esc(targetVal)}</b>`);
+        }
+      }
+    }
+    if (Object.prototype.hasOwnProperty.call(snapshot, "faithSpiritUsed")) {
+      updateData[`flags.${MODULE_ID}.faithSpiritUsed`] = Boolean(snapshot.faithSpiritUsed);
+    }
     if (nextUndoRing !== null) {
       updateData[`flags.${MODULE_ID}.${FLAG_UNDO}`] = nextUndoRing;
     }
@@ -332,6 +424,16 @@ export async function undoDamageFromSnapshot(actor, snapshotOrId, opts = {}) {
         actor.system.fatigue ??= {};
         actor.system.fatigue.value = updateData["system.fatigue.value"];
       }
+      if ("system.fate.value" in updateData) { actor.system.fate ??= {}; actor.system.fate.value = updateData["system.fate.value"]; }
+      if ("system.fate.max" in updateData) { actor.system.fate ??= {}; actor.system.fate.max = updateData["system.fate.max"]; }
+      if ("system.fate.burned" in updateData) { actor.system.fate ??= {}; actor.system.fate.burned = updateData["system.fate.burned"]; }
+      if ("system.infamyPoints" in updateData) actor.system.infamyPoints = updateData["system.infamyPoints"];
+      if ("system.painPoints" in updateData) actor.system.painPoints = updateData["system.painPoints"];
+      if ("system.deadMight.value" in updateData) { actor.system.deadMight ??= {}; actor.system.deadMight.value = updateData["system.deadMight.value"]; }
+      if ("system.faithPoints.value" in updateData) { actor.system.faithPoints ??= {}; actor.system.faithPoints.value = updateData["system.faithPoints.value"]; }
+      if ("system.corruption.value" in updateData) { actor.system.corruption ??= {}; actor.system.corruption.value = updateData["system.corruption.value"]; }
+      if ("system.insanity.value" in updateData) { actor.system.insanity ??= {}; actor.system.insanity.value = updateData["system.insanity.value"]; }
+      if ("system.dp.ip" in updateData) { actor.system.dp ??= {}; actor.system.dp.ip = updateData["system.dp.ip"]; }
       actor.system.conditions ??= {};
       for (const k of Object.keys(cond)) {
         if (`system.conditions.${k}` in updateData) {
@@ -340,29 +442,64 @@ export async function undoDamageFromSnapshot(actor, snapshotOrId, opts = {}) {
       }
       await setFlag(actor, MODULE_ID, FLAG_ABLATIVE, restoredLayers);
       await setFlag(actor, MODULE_ID, FLAG_AE_USED, restoredAeUsed);
+      if (`flags.${MODULE_ID}.faithSpiritUsed` in updateData) {
+        await setFlag(actor, MODULE_ID, "faithSpiritUsed", updateData[`flags.${MODULE_ID}.faithSpiritUsed`]);
+      }
       if (nextUndoRing !== null) {
         await setFlag(actor, MODULE_ID, FLAG_UNDO, nextUndoRing);
       }
     }
 
-    // Восстанавливаем system.ablative.value на модифицированных предметах брони
+    // Восстанавливаем system.ablative.value на броне и произвольные патчи предметов (патроны/стимуляторы)
+    const itemPatchesById = new Map();
     if (Array.isArray(snapshot.armorAblative) && snapshot.armorAblative.length > 0) {
-      const itemPatches = [];
       for (const entry of snapshot.armorAblative) {
         if (!entry?.id) continue;
         const item = actor.items?.get?.(entry.id) ?? actorItems(actor).find(i => i.id === entry.id);
         if (!item) continue;
         const val = Math.max(0, Number(entry.value) || 0);
-        if (typeof actor.updateEmbeddedDocuments === "function") {
-          itemPatches.push({ _id: item.id, "system.ablative.value": val });
-        } else if (typeof item.update === "function") {
-          await item.update({ "system.ablative.value": val });
-        } else if (item.system?.ablative) {
-          item.system.ablative.value = val;
-        }
+        const rec = itemPatchesById.get(item.id) || { item, patch: { _id: item.id } };
+        rec.patch["system.ablative.value"] = val;
+        itemPatchesById.set(item.id, rec);
       }
-      if (itemPatches.length > 0) {
-        await actor.updateEmbeddedDocuments("Item", itemPatches);
+    }
+    let restoredItemsCount = 0;
+    if (Array.isArray(snapshot.itemSnapshots) && snapshot.itemSnapshots.length > 0) {
+      for (const entry of snapshot.itemSnapshots) {
+        if (!entry?.id || !entry.patch || typeof entry.patch !== "object") continue;
+        const item = actor.items?.get?.(entry.id) ?? actorItems(actor).find(i => i.id === entry.id);
+        if (!item) continue;
+        const rec = itemPatchesById.get(item.id) || { item, patch: { _id: item.id } };
+        Object.assign(rec.patch, entry.patch);
+        itemPatchesById.set(item.id, rec);
+        restoredItemsCount++;
+      }
+    }
+    if (itemPatchesById.size > 0) {
+      if (typeof actor.updateEmbeddedDocuments === "function") {
+        await actor.updateEmbeddedDocuments("Item", [...itemPatchesById.values()].map(v => v.patch));
+      } else {
+        for (const { item, patch } of itemPatchesById.values()) {
+          const clean = { ...patch };
+          delete clean._id;
+          if (typeof item.update === "function") {
+            await item.update(clean);
+          } else {
+            item.system ??= {};
+            for (const [k, v] of Object.entries(clean)) {
+              if (k === "system.ablative.value" && item.system.ablative) item.system.ablative.value = v;
+              else if (k.startsWith("system.")) {
+                const sub = k.slice(7).split(".");
+                let curObj = item.system;
+                for (let idx = 0; idx < sub.length - 1; idx++) {
+                  curObj[sub[idx]] ??= {};
+                  curObj = curObj[sub[idx]];
+                }
+                curObj[sub[sub.length - 1]] = v;
+              }
+            }
+          }
+        }
       }
     }
 
@@ -383,20 +520,37 @@ export async function undoDamageFromSnapshot(actor, snapshotOrId, opts = {}) {
 
     const restoredAblativeTotal = totalAblativeWounds(restoredLayers)
       + Math.max(0, getAeAblativeRemaining(actor).aeRaw - restoredAeUsed);
-    const lines = [
-      `Раны: <b>${esc(prevWounds)}</b> → <b>${esc(updateData["system.wounds.value"])}</b>` +
-        (prevCritical !== updateData["system.wounds.critical"]
-          ? ` · Крит: <b>${esc(prevCritical)}</b> → <b>${esc(updateData["system.wounds.critical"])}</b>`
-          : ""),
+    const isResourceKind = snapshot.meta?.kind && snapshot.meta.kind !== "damage";
+    const lines = [];
+    if (!isResourceKind || prevWounds !== updateData["system.wounds.value"] || prevCritical !== updateData["system.wounds.critical"]) {
+      lines.push(
+        `Раны: <b>${esc(prevWounds)}</b> → <b>${esc(updateData["system.wounds.value"])}</b>` +
+          (prevCritical !== updateData["system.wounds.critical"]
+            ? ` · Крит: <b>${esc(prevCritical)}</b> → <b>${esc(updateData["system.wounds.critical"])}</b>`
+            : "")
+      );
+    }
+    if (restoredResourceNotes.length > 0) {
+      lines.push(restoredResourceNotes.join(" · "));
+    }
+    if (restoredItemsCount > 0) {
+      lines.push(`Восстановлено состояние предметов: <b>${esc(restoredItemsCount)}</b>`);
+    }
+    lines.push(
       `Восстановлено состояний и Усталость: <b>${esc(snapshot.fatigue ?? 0)}</b>` +
         (restoredAblativeTotal > 0 ? ` · Аблативных Ран: <b>${esc(restoredAblativeTotal)}</b>` : "") +
         (clearedDead || clearedDefeated ? " · Статус «Мёртв»/«Побеждён» снят" : "")
-    ];
+    );
+
+    const cardTitle = snapshot.meta?.undoCardTitle
+      || (isResourceKind
+        ? `↩ Откат действия — ${actor.name || "Персонаж"}`
+        : `↩ Откат урона — ${actor.name || "Персонаж"}`);
 
     if (!opts.silent) {
       await postChatCard({
         actor,
-        title: `↩ Откат урона — ${actor.name || "Персонаж"}`,
+        title: cardTitle,
         subtitle: snapshot.meta?.reason ? `Причина: ${esc(snapshot.meta.reason)}` : "",
         lines,
         cls: "wda-undo-card"
@@ -408,6 +562,8 @@ export async function undoDamageFromSnapshot(actor, snapshotOrId, opts = {}) {
       restored: snapshot,
       updateData,
       ablativeTotal: restoredAblativeTotal,
+      restoredResources: restoredResourceNotes,
+      restoredItemsCount,
       clearedDead,
       clearedDefeated
     };
@@ -415,4 +571,23 @@ export async function undoDamageFromSnapshot(actor, snapshotOrId, opts = {}) {
   } finally {
     if (lockKey) _undoInFlight.delete(lockKey);
   }
+}
+
+/** Откатить последнее записанное боевое действие / урон / трату ресурса для актора (или выделенного токена). */
+export async function undoLastCombatAction(actor = null, opts = {}) {
+  const target = actor
+    || globalThis.canvas?.tokens?.controlled?.find(t => t?.actor)?.actor
+    || globalThis.game?.user?.character
+    || null;
+  if (!target) {
+    if (!opts.silent) globalThis.ui?.notifications?.warn?.("Выделите токен персонажа для отката последнего боевого действия.");
+    return { ok: false, reason: "Актор не выбран." };
+  }
+  const snaps = getDamageSnapshots(target);
+  const latest = snaps[snaps.length - 1] || null;
+  if (!latest) {
+    if (!opts.silent) globalThis.ui?.notifications?.info?.(`${target.name}: нет сохранённых снимков для отката.`);
+    return { ok: false, reason: "Нет сохранённых снимков для отката." };
+  }
+  return undoDamageFromSnapshot(target, latest.id, opts);
 }

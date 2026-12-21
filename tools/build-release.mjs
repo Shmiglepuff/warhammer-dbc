@@ -1024,16 +1024,17 @@ function buildBundledJs() {
     throw new Error("JS bundle self-check failed: dist/warhammer-dbc/warhammer-dbc.mjs missing");
   }
   const emittedFiles = [entryAbs, ...walkFiles(chunksOutDir, ".mjs")];
-  const relImpRe = /\b(?:from|import)\s*\(?["'](\.[^"']+)["']\)?/g;
+  const relImpRe = /(?<![A-Za-z0-9_$"'])(?:from\s*["'](\.\.?\/[^"']+)["']|import\s*\(\s*["'](\.\.?\/[^"']+)["']\s*\)|import\s*["'](\.\.?\/[^"']+)["'])/g;
   let outBytes = 0;
   for (const f of emittedFiles) {
     const code = fs.readFileSync(f, "utf8");
     outBytes += Buffer.byteLength(code, "utf8");
     const dir = path.dirname(f);
     for (const m of code.matchAll(relImpRe)) {
-      const target = path.resolve(dir, m[1]);
+      const spec = m[1] || m[2] || m[3];
+      const target = path.resolve(dir, spec);
       if (!fs.existsSync(target)) {
-        throw new Error(`JS bundle broken import: ${path.relative(outDir, f)} -> ${m[1]}`);
+        throw new Error(`JS bundle broken import: ${path.relative(outDir, f)} -> ${spec}`);
       }
     }
   }

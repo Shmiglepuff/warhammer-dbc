@@ -98,7 +98,8 @@ export function LegacySheetMixin(Base) {
           await m.openQuickReference?.();
         },
         exportPdfSheet: async function () {
-          if (this.document?.documentName !== "Actor" || this.document?.type !== "character") return;
+          const allowed = new Set(["character", "ship", "vehicle", "daemon", "demonPrince"]);
+          if (this.document?.documentName !== "Actor" || !allowed.has(this.document?.type)) return;
           const m = await import("../../apps/character-pdf-export.mjs");
           await m.exportCharacterPdf?.(this.document);
         }
@@ -108,10 +109,18 @@ export function LegacySheetMixin(Base) {
     _getHeaderControls() {
       const controls = super._getHeaderControls ? [...super._getHeaderControls()] : [];
       const doc = this.document;
-      if (doc?.documentName === "Actor" && doc?.type === "character") {
+      const pdfTypes = new Set(["character", "ship", "vehicle", "daemon", "demonPrince"]);
+      if (doc?.documentName === "Actor" && pdfTypes.has(doc?.type)) {
+        const pdfLabels = {
+          character: "Печать / PDF-чарник",
+          ship: "Печать / PDF-досье корабля",
+          vehicle: "Печать / PDF-лист техники",
+          daemon: "Печать / PDF-гримуар демона",
+          demonPrince: "Печать / PDF-гримуар ДП"
+        };
         controls.push({
           icon: "fa-solid fa-file-pdf",
-          label: "Печать / PDF-чарник",
+          label: pdfLabels[doc.type] || "Печать / PDF-лист",
           action: "exportPdfSheet"
         });
       }

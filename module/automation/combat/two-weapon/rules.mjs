@@ -22,6 +22,7 @@ import {
   isOneHandedWeapon
 } from "../../core/rules-math.mjs";
 import { MELEE_STANCES } from "../../../constants/combat.mjs";
+import { resolveWeaponRigState, countRigReloadMagazines } from "../../../constants/rig.mjs";
 import { evaluateFatiguePenalty } from "../reactions/fatigue.mjs";
 
 /** Проверить наличие Two-Weapon Wielder, покрывающего выбранную пару оружия. */
@@ -237,6 +238,7 @@ export function reloadActionCost(weapon, actor) {
     types: ["talent", "ability"]
   });
 
+  const rigAmmo = countRigReloadMagazines(actor, weapon);
   if (baseHalfActions === null) {
     return {
       raw,
@@ -245,13 +247,19 @@ export function reloadActionCost(weapon, actor) {
       baseLabel: "—",
       effectiveLabel: "—",
       hasRapidReload,
-      reduced: false
+      reduced: false,
+      backpackPenalty: false,
+      rigAmmo
     };
   }
 
   let effectiveHalfActions = baseHalfActions;
   if (hasRapidReload && baseHalfActions > 0) {
     effectiveHalfActions = baseHalfActions <= 1 ? 0 : Math.floor(baseHalfActions / 2);
+  }
+  const backpackPenalty = Boolean(rigAmmo.onlyInBackpack);
+  if (backpackPenalty) {
+    effectiveHalfActions += 2;
   }
 
   return {
@@ -261,41 +269,100 @@ export function reloadActionCost(weapon, actor) {
     baseLabel: formatReloadLabel(baseHalfActions),
     effectiveLabel: formatReloadLabel(effectiveHalfActions),
     hasRapidReload,
-    reduced: effectiveHalfActions < baseHalfActions
+    reduced: effectiveHalfActions < baseHalfActions,
+    backpackPenalty,
+    rigAmmo
   };
 }
 
-/** Проверить, может ли персонаж выхватить оружие Свободным действием через Quick Draw. */
+/** Проверить, может ли персонаж выхватить оружие Свободным действием через Quick Draw (с учётом реальной разгрузки). */
 export function canQuickDraw(actor, weapon) {
   const hasTalent = hasItemBySlugOrPattern(actor, {
     slug: "quick-draw",
     pattern: /\bQuick Draw\b|Быстрое Выхватывание/i,
     types: ["talent", "ability"]
   });
+  const rigState = weapon ? resolveWeaponRigState(actor, weapon) : null;
+  if (rigState?.inBackpack) {
+    return {
+      allowed: false,
+      hasTalent,
+      actionCost: "full",
+      noMoveOnDraw: false,
+      rigState,
+      reason: rigState.drawHint
+    };
+  }
   if (!hasTalent) {
-    return { allowed: false, hasTalent: false, actionCost: "half", reason: "Нет таланта Quick Draw / Быстрое Выхватывание." };
+    return {
+      allowed: false,
+      hasTalent: false,
+      actionCost: "half",
+      noMoveOnDraw: Boolean(rigState?.noMoveOnDraw),
+      rigState,
+      reason: rigState?.noMoveOnDraw
+        ? `${rigState.drawHint} (нет Quick Draw)`
+        : "Нет таланта Quick Draw / Быстрое Выхватывание."
+    };
   }
   if (!weapon) {
-    return { allowed: false, hasTalent: true, actionCost: "half", reason: "Оружие не указано." };
+    return { allowed: false, hasTalent: true, actionCost: "half", noMoveOnDraw: false, rigState: null, reason: "Оружие не указано." };
   }
 
-  const rigComfort = String(weapon.system?.rigComfort || actor?.system?.rigComfort || "normal");
-  if (rigComfort === "awkward" || rigComfort === "veryAwkward") {
-    return { allowed: false, hasTalent: true, actionCost: "half", reason: "Неудобная разгрузка блокирует Quick Draw." };
+  const rigComfort = rigState?.stowed
+    ? rigState.comfort
+    : String(weapon.system?.rigComfort || actor?.system?.rigComfort || "normal");
+  if (rigComfort === "veryAwkward") {
+    return {
+      allowed: false,
+      hasTalent: true,
+      actionCost: "half",
+      noMoveOnDraw: true,
+      rigState,
+      reason: rigState?.drawHint || "Очень неудобная разгрузка блокирует Quick Draw и перемещение в Ход снятия/укладки."
+    };
+  }
+  if (rigComfort === "awkward") {
+    return {
+      allowed: false,
+      hasTalent: true,
+      actionCost: "half",
+      noMoveOnDraw: false,
+      rigState,
+      reason: rigState?.drawHint || "Неудобная разгрузка блокирует Quick Draw."
+    };
   }
 
   const cls = String(weapon.system?.weaponClass || "melee").toLowerCase();
   if (cls === "pistol" || cls === "basic" || cls === "thrown") {
-    return { allowed: true, hasTalent: true, actionCost: "free", reason: "Quick Draw: Свободное действие." };
+    return {
+      allowed: true,
+      hasTalent: true,
+      actionCost: "free",
+      noMoveOnDraw: false,
+      rigState,
+      reason: rigState?.stowed ? `Quick Draw: Свободное действие (${rigState.slotNote || rigState.rigName}).` : "Quick Draw: Свободное действие."
+    };
   }
   if (cls === "melee" && isOneHandedWeapon(weapon)) {
-    return { allowed: true, hasTalent: true, actionCost: "free", reason: "Quick Draw: одноручное рукопашное — Свободное действие." };
+    return {
+      allowed: true,
+      hasTalent: true,
+      actionCost: "free",
+      noMoveOnDraw: false,
+      rigState,
+      reason: rigState?.stowed
+        ? `Quick Draw: одноручное рукопашное — Свободное действие (${rigState.slotNote || rigState.rigName}).`
+        : "Quick Draw: одноручное рукопашное — Свободное действие."
+    };
   }
 
   return {
     allowed: false,
     hasTalent: true,
     actionCost: "half",
+    noMoveOnDraw: false,
+    rigState,
     reason: `Quick Draw не действует на класс «${cls}» / двуручное оружие.`
   };
 }

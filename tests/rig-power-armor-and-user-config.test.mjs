@@ -5,6 +5,7 @@ import path from "node:path";
 
 import {
   isPowerArmorForRig,
+  isDrukhariArmorForRig,
   normalizePaBeltConfig,
   resolveRigProfile,
   expandSlots,
@@ -76,6 +77,9 @@ test("isPowerArmorForRig detects standard Power/Terminator/Exosuit armor and exc
   assert.equal(isPowerArmorForRig(mkPowerArmor()), true);
   assert.equal(isPowerArmorForRig(mkPowerArmor({ name: "Терминаторская броня", system: { armorType: "terminator" } })), true);
   assert.equal(isPowerArmorForRig(mkPowerArmor({ name: "Экзо-костюм", system: { armorType: "exosuit" } })), true);
+  assert.equal(isPowerArmorForRig(mkPowerArmor({ name: "Кабалитская Броня", system: { armorType: "drukhari" } })), true);
+  assert.equal(isDrukhariArmorForRig(mkPowerArmor({ name: "Кабалитская Броня", system: { armorType: "drukhari" } })), true);
+  assert.equal(isDrukhariArmorForRig(mkPowerArmor()), false);
   assert.equal(isPowerArmorForRig(mkPowerArmor({ name: "Силовая Сбруя", system: { armorType: "power" } })), false);
   assert.equal(isPowerArmorForRig(mkPowerArmor({ name: "Power Harness", system: { armorType: "power" } })), false);
   assert.equal(isPowerArmorForRig(mkPowerArmor({ name: "Броня Тёмного Жнеца", system: { armorType: "aspect" } })), false);
@@ -251,6 +255,34 @@ test("RigManager automatically displays Power Armor rigging, prevents false back
     const dataUnequipped = app.getData();
     assert.equal(dataUnequipped.hasUnequippedPowerArmor, true);
     assert.equal(dataUnequipped.rigs.some(r => r.isPowerArmorRig), false);
+
+    // Drukhari armor built-in rig: 12 mag-locks + 8 belt pockets, comfort shifted +1 (max normal)
+    const druArmor = mkPowerArmor({ id: "dru1", name: "Латы Инкуба", system: { armorType: "drukhari", equipped: true, weight: 8 } });
+    const druActor = mkActor({ items: [druArmor] });
+    const druProf = resolveRigProfile(druArmor, druActor);
+    assert.equal(druProf.isPowerArmorRig, true);
+    assert.equal(druProf.isDrukhariRig, true);
+    const druSlots = expandSlots(druArmor, druActor);
+    const druMags = druSlots.filter(s => s.isMag);
+    const druBelt = druSlots.filter(s => !s.isMag);
+    assert.equal(druMags.length, 12);
+    assert.equal(druBelt.length, 8);
+    assert.equal(druMags.filter(s => s.comfort === "normal" && s.canQuickDraw).length, 9, "9 of 12 mag-locks become normal (incl. backbelt & shinfront)");
+    assert.equal(druMags.filter(s => s.comfort === "awkward" && !s.canQuickDraw && !s.noMoveOnDraw).length, 3, "3 of 12 mag-locks shift from veryAwkward to awkward");
+    assert.equal(druMags.filter(s => s.comfort === "veryAwkward").length, 0, "Drukhari armor has zero veryAwkward slots");
+    assert.equal(druMags.find(s => s.paZone === "backbelt")?.comfort, "normal");
+    assert.equal(druMags.find(s => s.paZone === "shinfront")?.comfort, "normal");
+    assert.equal(druMags.find(s => s.paZone === "shinback")?.comfort, "awkward");
+    assert.equal(druMags.find(s => s.paZone === "packback")?.comfort, "awkward");
+
+    globalThis.game.actors.get = (id) => (id === druActor.id ? druActor : null);
+    const druApp = new RigManager(druActor);
+    const druData = druApp.getData();
+    assert.equal(druData.rigs[0].isDrukhariRig, true);
+    assert.equal(druData.rigs[0].paZoneMap.backbelt.tone, "mag");
+    assert.equal(druData.rigs[0].paZoneMap.shinfront.tone, "mag");
+    assert.equal(druData.rigs[0].paZoneMap.shinback.tone, "awk");
+    assert.equal(druData.rigs[0].paZoneMap.packback.tone, "awk");
   } finally {
     globalThis.game = prevGame;
     globalThis.foundry = prevFoundry;

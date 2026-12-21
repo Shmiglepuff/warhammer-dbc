@@ -23,8 +23,10 @@ export function prepareArmorStats(ctx) {
   const pathPassives = computePathPassives(system.paths);
   system.pathCharBonus = pathPassives.charBonus;
 
-  // ── Бонусы от надетой брони к характеристикам и особенностям силовой брони ─
+  // ── Бонусы от надетой брони к характеристикам, ранам и особенностям силовой брони ─
   const armorCharBonus = { ws: 0, bs: 0, s: 0, t: 0, ag: 0, int: 0, per: 0, wp: 0, fel: 0 };
+  let armorWoundsBonus = 0;
+  const armorWoundsFormulas = [];
   let armorMaxAg = Infinity;
   let hasAuramite = false;
   let armorUnS = 0;
@@ -101,7 +103,13 @@ export function prepareArmorStats(ctx) {
 
     if (s.auramite) hasAuramite = true;
     armorCharBonus.s  += s.strengthBonus || 0;
-    armorCharBonus.wp += s.wpBonus       || 0;
+    // Столбец «W» у аспектной, друкхарской и экзодитской брони — это бонус к Ранам, НЕ к Силе Воли.
+    // Для обратной совместимости со старыми мирами до синхронизации подхватываем legacy s.wpBonus как бонус Ран.
+    const rawWoundsBonus = Number(s.woundsBonus) || 0;
+    const legacyWoundsBonus = rawWoundsBonus === 0 ? (Number(s.wpBonus) || 0) : 0;
+    armorWoundsBonus += rawWoundsBonus || legacyWoundsBonus;
+    const wFormula = String(s.woundsFormula || "").trim();
+    if (wFormula) armorWoundsFormulas.push(wFormula);
     const aFx = getArmorModEffects(actor, item, ctx.armorModsByHost);
     armorModFxByArmor.set(item, aFx);
     const terminator = s.armorType === "terminator" || s.armorType === "exosuit" || (s.armorType === "power" && s.apSecond?.kind === "super");
@@ -176,6 +184,8 @@ export function prepareArmorStats(ctx) {
   Object.assign(ctx, {
     pathPassives,
     armorCharBonus,
+    armorWoundsBonus,
+    armorWoundsFormulas,
     armorMaxAg,
     armorUnS,
     armorSize,

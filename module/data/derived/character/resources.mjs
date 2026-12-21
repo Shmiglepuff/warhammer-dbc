@@ -54,10 +54,41 @@ function resolveExtraReactions(actor, system, itemReactionsMod) {
   system.itemReactionsMod = itemReactionsMod;
 }
 
+function _evalArmorWoundsFormula(formula, chars) {
+  const raw = String(formula || "").trim().replace(/^\+/, "");
+  if (!raw) return 0;
+  if (/^-?\d+$/.test(raw)) return Number(raw) || 0;
+  const statMap = {
+    ws: chars?.ws?.bonus ?? 0,
+    bs: chars?.bs?.bonus ?? 0,
+    s: chars?.s?.bonus ?? 0,
+    t: chars?.t?.bonus ?? 0,
+    ag: chars?.ag?.bonus ?? 0,
+    a: chars?.ag?.bonus ?? 0,
+    int: chars?.int?.bonus ?? 0,
+    i: chars?.int?.bonus ?? 0,
+    per: chars?.per?.bonus ?? 0,
+    p: chars?.per?.bonus ?? 0,
+    wp: chars?.wp?.bonus ?? 0,
+    w: chars?.wp?.bonus ?? 0,
+    fel: chars?.fel?.bonus ?? 0,
+    f: chars?.fel?.bonus ?? 0,
+    inf: chars?.inf?.bonus ?? 0
+  };
+  const m = raw.match(/^(?:(\d+)\s*[×x*]\s*)?([a-z]+)\.?b(?:\s*([+-])\s*(\d+))?$/i);
+  if (!m) return 0;
+  const mult = m[1] ? Number(m[1]) : 1;
+  const base = statMap[m[2].toLowerCase()];
+  if (base === undefined) return 0;
+  const delta = m[4] ? (m[3] === "-" ? -Number(m[4]) : Number(m[4])) : 0;
+  return mult * base + delta;
+}
+
 export function prepareResources(ctx) {
   const {
     actor, system, items, buckets, chars,
-    traitWoundsBonus, hrAstartes, itemReactionsMod,
+    traitWoundsBonus, armorWoundsBonus = 0, armorWoundsFormulas = [],
+    hrAstartes, itemReactionsMod,
     pathPassives, hasFortitudeOmen,
     frameState, implantCogRegenBonus = 0,
     implantEnergyMax, implantCompBonus, techFocusInstalled
@@ -65,8 +96,11 @@ export function prepareResources(ctx) {
 
   // ── Раны ─────────────────────────────────────────────────────────────────
   const haemWoundsBonus = system.haemActive?.woundBonus || 0;
-  const woundsBonusTotal = traitWoundsBonus + hrAstartes.wounds + haemWoundsBonus;
+  const armorFormulaWounds = armorWoundsFormulas.reduce((sum, f) => sum + _evalArmorWoundsFormula(f, chars), 0);
+  const totalArmorWounds = (Number(armorWoundsBonus) || 0) + armorFormulaWounds;
+  const woundsBonusTotal = traitWoundsBonus + hrAstartes.wounds + haemWoundsBonus + totalArmorWounds;
   system.traitWoundsBonus = traitWoundsBonus;
+  system.armorWoundsBonus = totalArmorWounds;
   system.woundsBonusTotal = woundsBonusTotal;
   if (system.wounds && (woundsBonusTotal !== 0 || actor?._source?.system?.wounds?.max != null)) {
     const baseW = Number(actor?._source?.system?.wounds?.max ?? system.wounds.max) || 0;

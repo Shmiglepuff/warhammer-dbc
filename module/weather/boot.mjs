@@ -20,6 +20,7 @@ import {
   registerWeatherShelterBehavior,
   syncNativeWeatherSuppression
 } from "./shelter-behavior.mjs";
+import { registerTacticalRegionBehaviors } from "../regions/tactical-regions.mjs";
 import {
   refreshCanvasWeather,
   clearCanvasWeatherPreview,
@@ -182,6 +183,7 @@ export function registerWeatherSystem() {
   _registered = true;
 
   registerWeatherShelterBehavior();
+  registerTacticalRegionBehaviors();
 
   if (globalThis.game?.settings && !globalThis.game.settings.settings?.has?.(`${SYS}.autoWeatherPenalties`)) {
     globalThis.game.settings.register(SYS, "autoWeatherPenalties", {

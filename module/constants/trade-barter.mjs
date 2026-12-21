@@ -514,8 +514,8 @@ export function classifyItemForTrade(doc = {}, hay = "") {
     if (aType === "aspect" || bodyAp >= 7) {
       return { itemClass: "heavy_armor", classMult: isPartial ? 0.90 : 1.85, classLabel: "Элитная / аспектная броня" };
     }
-    if (aType === "carapace" || aType === "mesh" || bodyAp >= 5) {
-      return { itemClass: "carapace_armor", classMult: isPartial ? 0.65 : 1.35, classLabel: "Панцирная / ячеистая" };
+    if (aType === "carapace" || aType === "mesh" || aType === "drukhari" || bodyAp >= 5) {
+      return { itemClass: "carapace_armor", classMult: isPartial ? 0.65 : 1.35, classLabel: aType === "drukhari" ? "Друкхарская броня" : "Панцирная / ячеистая" };
     }
     if (aType === "simple" || aType === "primitive" || maxAp <= 2) {
       return { itemClass: "primitive_armor", classMult: 0.60, classLabel: "Примитивная броня" };

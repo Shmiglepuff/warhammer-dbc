@@ -15,7 +15,7 @@
       <div class="cbx-wv">
         <input type="number" name="system.wounds.value" value="{{system.wounds.value}}" min="0" data-tooltip="Текущие Раны"/>
         <span class="cbx-sep">/</span>
-        <input type="number" name="system.wounds.max" value="{{woundsBaseMax}}" min="0" data-tooltip="Базовый максимум Ран (с бонусами: {{system.wounds.max}})"/>{{#if system.woundsBonusTotal}}<span class="cbx-wbonus" style="font-size:11px;opacity:.85;white-space:nowrap" data-tooltip="База {{woundsBaseMax}} + бонусы +{{system.woundsBonusTotal}} = {{system.wounds.max}}">+{{system.woundsBonusTotal}}={{system.wounds.max}}</span>{{/if}}
+        <input type="number" name="system.wounds.max" value="{{woundsBaseMax}}" min="0" data-tooltip="Базовый максимум Ран (с бонусами: {{system.wounds.max}})"/>{{#if system.woundsBonusTotal}}<span class="cbx-wbonus" style="font-size:11px;opacity:.85;white-space:nowrap" data-tooltip="База {{woundsBaseMax}} + бонусы +{{system.woundsBonusTotal}}{{#if system.armorWoundsBonus}} (броня +{{system.armorWoundsBonus}}){{/if}} = {{system.wounds.max}}">+{{system.woundsBonusTotal}}={{system.wounds.max}}</span>{{/if}}
       </div>
       <div class="cbx-wbar"><i style="width:{{body.ecg.pct}}%"></i></div>
       <div class="cbx-wsub">

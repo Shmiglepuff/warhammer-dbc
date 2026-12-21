@@ -76,7 +76,7 @@ const ITEM_LIBRARIES = [
 
 const VALID_ITEM_TYPES = new Set(Object.keys(SYSTEM_DEFAULTS.Item || {}));
 const VALID_BOOKS = new Set(Object.keys(BOOKS));
-const VALID_ARMOR_TYPES = new Set(["simple", "flak", "mesh", "carapace", "power", "aspect"]);
+const VALID_ARMOR_TYPES = new Set(["simple", "flak", "mesh", "carapace", "power", "aspect", "drukhari"]);
 const VALID_DAMAGE_SUBTYPES = new Set(["", "Cr", "Fr", "El", "Fl", "Ls", "Tx"]);
 const HTML_TAG_RE = /<[a-z][\s\S]*>/i;
 

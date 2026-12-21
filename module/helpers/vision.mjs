@@ -7,7 +7,7 @@ import { actorItemsArray, isItemWorn } from "./utils.mjs";
 const NS = "warhammer-dbc";
 const LEGACY_NS = "warhammer-dbc-automation";
 
-const POWER_ARMOR_TYPES = new Set(["power", "aspect", "terminator", "exosuit"]);
+const POWER_ARMOR_TYPES = new Set(["power", "aspect", "drukhari", "terminator", "exosuit"]);
 
 const DARK_SIGHT_ITEM_SLUGS = new Set([
   "dark-sight",

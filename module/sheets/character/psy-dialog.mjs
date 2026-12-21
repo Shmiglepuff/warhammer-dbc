@@ -7,6 +7,7 @@ import { AELDARI_RACES, isImperialLoyalist } from "../../constants/races.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { toadFailK, toadSplitOn } from "../../helpers/toad-rules.mjs";
 import { peekLoyalEngineCharge } from "../../loyalists/engine.mjs";
+import { evaluateActorWarpZones } from "../../regions/tactical-regions.mjs";
 import { Dialog } from "./shared.mjs";
 import {
   WORLD_SINGER_BIOMES,
@@ -47,7 +48,8 @@ export function showManifestDialog(sheet, item) {
   const rawCurPR = sustainCheck.currentRating;
   const maxPR = Math.max(0, rawCurPR);
   const basePRNum = Math.max(1, Number(psy.rating) || 1);
-  const inNullField = !!sheet.actor.system.conditions?.nullField;
+  const warpZone = evaluateActorWarpZones(sheet.actor);
+  const inNullField = !!sheet.actor.system.conditions?.nullField || warpZone.nullField;
   const nullStrength = Number(sheet.actor.getFlag?.("warhammer-dbc", "nullFieldStrength")) || 6;
   if (!sustainCheck.allowed) {
     ui.notifications.warn(`Невозможно манифестировать «${item.name}»: текущий Пси-Рейтинг (тPR) равен 0 (все ${psy.sustain || 0} PR уходят на поддержание).`);
@@ -98,6 +100,13 @@ export function showManifestDialog(sheet, item) {
   const isAstroPow = /Астральн(ая Телепатия|ый Слушатель)|Astral (Telepathy|Listener)|Толкование Снов|Dream Deciphering/i.test(item.name || "");
   const nullWarn = inNullField
     ? `<div class="pm-warn">Нуль-поле (Порог ${nullStrength}): продавливание возможно ТОЛЬКО в Усиленном режиме (Push) при эPR &gt; ${nullStrength} (эффект: эPR−${nullStrength}, мин. 1; +20 к Феноменам).</div>`
+    : "";
+  const warpZoneWarn = warpZone.active
+    ? `<div class="pm-warn">Варп-зона (${esc(warpZone.zones.map(z => z.name).join(", "))}): ${[
+        warpZone.veilShift ? `Завеса ${warpZone.veilShift > 0 ? `+${warpZone.veilShift}` : warpZone.veilShift}` : "",
+        warpZone.perilsBonus ? `+${warpZone.perilsBonus} к Феноменам/Прорывам` : "",
+        warpZone.nullField ? "Нуль-поле активно" : ""
+      ].filter(Boolean).join(" · ") || "локальное искажение Имматериума"}.</div>`
     : "";
   const drukhariPainWarn = drukhariPain.active
     ? `<div class="pm-note">Псайкер-Друкхари (${drukhariPain.painPoints} Боли): <b>+${drukhariPain.manifestBonus}</b> к манифестации и <b>+${drukhariPain.phenBonus}</b> к Феноменам (Феномен: 3 Боли / Прорыв: 6 Боли).</div>`
@@ -191,6 +200,7 @@ export function showManifestDialog(sheet, item) {
       </div>
       ${prWarn}
       ${nullWarn}
+      ${warpZoneWarn}
       ${drukhariPainWarn}
       ${runeStrikeNote}
       ${worldSingerHtml}

@@ -43,7 +43,9 @@ const SLASH_HINTS = [
   { cmd: "/нпс Культист",        desc: "Создать импровизированного NPC 40k (/лут — Стол Лута)" },
   { cmd: "/хроника",             desc: "Открыть Хронику сессии (Recap) и сборку сводки в Журнал" },
   { cmd: "/мастер",              desc: "Открыть 3-шаговый Мастер настройки мира" },
-  { cmd: "/язык eldar Текст",    desc: "Отправить руническое сообщение в чат (/eldar, /drukhari, /necron, /binary, /chaos, /ork, /tau)" }
+  { cmd: "/язык eldar Текст",    desc: "Отправить руническое сообщение в чат (/eldar, /drukhari, /necron, /binary, /chaos, /ork, /tau)" },
+  { cmd: "/импорт",              desc: "Открыть импортёр текстовых статблоков DoomBC → Актор" },
+  { cmd: "/откат",               desc: "Откатить последнее боевое действие / урон / трату Судьбы на выделенном токене" }
 ];
 
 function scoreMatch(entry, q, qFlip) {
@@ -87,12 +89,14 @@ function buildGmTools() {
     { id: "gm:chase",      group: "Бой",       icon: "fa-solid fa-person-running",  title: "Погоня и Скрытность / Тревога 40k", sub: "4 режима погони, осложнения, шкала Тревоги с автоволной", priority: 88, run: () => api.openChaseStealth?.() },
     { id: "gm:hack",       group: "Бой",       icon: "fa-solid fa-key",             title: "Конструктор Взломов ГМа", sub: "18 мини-игр, цепочки, персональная выдача и живой пульт", priority: 86, run: () => api.openHackHub?.() },
     { id: "gm:bestiary",   group: "Бой",       icon: "fa-solid fa-skull",           title: "Кузница Бестиария", sub: "Каталог 265+ противников", priority: 85, run: () => api.openBestiary?.() },
+    { id: "gm:importStat", group: "Бой",       icon: "fa-solid fa-file-import",     title: "Импорт статблока из текста книги DoomBC", sub: "Вставить текст NPC / Демона / Орды → готовый Актор с оружием и навыками", priority: 86, run: () => api.openStatblockImporter?.() },
+    { id: "gm:undoLast",   group: "Бой",       icon: "fa-solid fa-rotate-left",     title: "↩ Откатить последнее боевое действие", sub: "Откат последнего урона, состояния или траты Судьбы/Бесчестия/Боли", priority: 87, run: () => api.undoLastCombatAction?.() },
     { id: "gm:squadGen",   group: "Бой",       icon: "fa-solid fa-people-group",    title: "Генератор отряда (Бестиарий)", sub: "Быстрая генерация вражеских отрядов", priority: 82, run: () => api.openBestiary?.({ tab: "generator" }) },
     { id: "gm:shipForge",  group: "Пустота",   icon: "fa-solid fa-shuttle-space",   title: "Корабельная Верфь (Ship Forge)", sub: "Создание пустотных кораблей", priority: 78, run: () => api.openBestiary?.({ tab: "ships" }) },
     { id: "gm:downtime",   group: "Пустота",   icon: "fa-solid fa-hourglass-half",  title: "Межсезонье и Варп-Перелёт (Хаб отряда)", sub: "Смены отряда, крафт, медикея, ремонт корабля, события варпа", priority: 86, run: () => api.openDowntimeHub?.() },
     { id: "gm:homebrew",   group: "Подготовка", icon: "fa-solid fa-wand-magic",      title: "Студия Хоумрулов (Реестр и JSON)", sub: "Архетипы, элиты, таланты, черты, предметы + перенос JSON", priority: 84, run: () => api.openHomebrewStudio?.() },
     { id: "gm:quickRef",   group: "Справка",   icon: "fa-solid fa-book-open",       title: "Шпаргалка правил 40k и Калькулятор", sub: "Действия, модификаторы, укрытия, Судьба/Боль, Варп + 1-клик бросок", priority: 85, run: () => api.openQuickReference?.() },
-    { id: "gm:pdf",        group: "Справка",   icon: "fa-solid fa-file-pdf",        title: "Печать / PDF-чарник персонажа", sub: "A4 досье Администратума для выделенного персонажа", priority: 79, run: () => { const a = globalThis.canvas?.tokens?.controlled?.[0]?.actor || getPartyActors()[0]; return a?.type === "character" ? api.exportCharacterPdf?.(a) : refuse("Выделите персонажа."); } },
+    { id: "gm:pdf",        group: "Справка",   icon: "fa-solid fa-file-pdf",        title: "Печать / PDF-лист DoomBC (персонаж / корабль / техника / демон)", sub: "A4-лист книги DoomBC для выделенного актёра", priority: 79, run: () => { const a = globalThis.canvas?.tokens?.controlled?.[0]?.actor || getPartyActors()[0]; return ["character", "ship", "vehicle", "daemon", "demonPrince"].includes(a?.type) ? api.exportCharacterPdf?.(a) : refuse("Выделите персонажа, корабль, технику или демона."); } },
     { id: "gm:night",      group: "Пустота",   icon: "fa-solid fa-moon",            title: "Панель Ужаса и Света (Ночь)", sub: "Liber Noctis — виджет Ужаса сцены", priority: 78, run: () => import("../../nightlords/widget.mjs").then(m => m.toggleNightWidget?.()) },
     { id: "gm:nightGuide", group: "Пустота",   icon: "fa-solid fa-book-skull",      title: "Кодекс Ночи (Liber Noctis DarkCore v3)", sub: "Справочник Повелителей Ночи, видения, трофеи, пути", priority: 77, run: () => import("../../nightlords/guide.mjs").then(m => m.openNightGuide?.()) },
     { id: "gm:warband",    group: "Пустота",   icon: "fa-solid fa-crow",            title: "Генератор банды Повелителей Ночи", sub: "Случайная банда VIII Легиона, корабль и причуда в чат", priority: 74, run: () => import("../../nightlords/guide.mjs").then(m => m.rollWarband?.()) },
@@ -130,7 +134,7 @@ function buildPlayerTools(actor) {
   const list = [];
   if (actor) {
     list.push({ id: "pl:sheet", group: "Мой персонаж", icon: "fa-solid fa-user-shield", title: `Лист: ${actor.name}`, sub: "Открыть лист персонажа", priority: 105, run: () => actor.sheet?.render?.({ force: true }) });
-    if (actor.type === "character") list.push({ id: "pl:pdf", group: "Мой персонаж", icon: "fa-solid fa-file-pdf", title: "Печать / PDF-чарник", sub: "Экспорт A4 досье персонажа", priority: 84, run: () => api.exportCharacterPdf?.(actor) });
+    if (["character", "ship", "vehicle", "daemon", "demonPrince"].includes(actor.type)) list.push({ id: "pl:pdf", group: "Мой персонаж", icon: "fa-solid fa-file-pdf", title: "Печать / PDF-лист DoomBC", sub: "Экспорт A4-листа в стиле книги DoomBC", priority: 84, run: () => api.exportCharacterPdf?.(actor) });
   }
   list.push(
     { id: "pl:quickRef",  group: "Окна", icon: "fa-solid fa-book-open",      title: "Шпаргалка правил 40k", sub: "Действия, модификаторы, укрытия и калькулятор броска", priority: 82, run: () => api.openQuickReference?.() },
@@ -295,7 +299,12 @@ export function matchSlashCommands(raw) {
     }
   }
 
-  // /взлом [имя игрока]
+  if ("импорт".startsWith(head) || "import".startsWith(head) || "статблок".startsWith(head)) {
+    out.push({ id: "slash:import", group: "40k Инструмент", icon: "fa-solid fa-file-import", title: "/импорт — Импортёр статблоков DoomBC", sub: "Разобрать текст из книги правил и создать готового Актёра", priority: 296, run: () => globalThis.game?.warhammerDBC?.openStatblockImporter?.() });
+  }
+  if ("откат".startsWith(head) || "undo".startsWith(head)) {
+    out.push({ id: "slash:undo", group: "40k Бой", icon: "fa-solid fa-rotate-left", title: "/откат — Откатить последнее боевое действие", sub: "Вернуть Раны, состояния и трату Судьбы/Бесчестия/Боли выделенному токену", priority: 296, run: () => globalThis.game?.warhammerDBC?.undoLastCombatAction?.() });
+  }
   if ("взлом".startsWith(head) || "hack".startsWith(head)) {
     const players = [...(globalThis.game?.users ?? [])].filter(u => !u.isGM);
     const q = normName(rest);

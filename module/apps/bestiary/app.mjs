@@ -278,6 +278,9 @@ function wire() {
     else if (action === "select") select(el.dataset.id);
     else if (action === "detail-threat") { state.detailThreat = number(value); const s = root.querySelector(".bf-detail-scroll")?.scrollTop || 0; drawDetail(); const d = root.querySelector(".bf-detail-scroll"); if (d) d.scrollTop = s; }
     else if (action === "count") { state.count = Math.max(1, Math.min(20, state.count + number(el.dataset.delta))); drawPart(".bf-detail", detailHtml(state)); }
+    else if (action === "import-statblock") {
+      import("../statblock-importer.mjs").then(m => m.openStatblockImporter?.());
+    }
     else if (action === "sync-art") {
       el.disabled = true;
       try {
