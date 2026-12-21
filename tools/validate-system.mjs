@@ -2787,6 +2787,7 @@ export async function scanUndeclaredIdentifiers(root, files) {
       for (const id of m[1].matchAll(/\b([A-Za-z_$][A-Za-z0-9_$]*)\b/g)) modDeclared.add(id[1]);
     }
 
+    const hasClassDecl = /\bclass\b/.test(stripped);
     const suspects = new Set();
     const re = /\b([A-Za-z_$][A-Za-z0-9_$]{3,})\b/g;
     let m;
@@ -2798,7 +2799,9 @@ export async function scanUndeclaredIdentifiers(root, files) {
       if (prevCh === ".") continue;
       if (/^\s*:(?!\s*\/)/.test(nextRest)) continue;
       const beforeLine = stripped.slice(Math.max(0, m.index - 40), m.index);
-      if (/(?:^|[\n;{])\s*(?:static\s+)?(?:async\s+)?(?:get\s+|set\s+)?$/.test(beforeLine) && /^\s*(?:\(|=)/.test(nextRest)) continue;
+      const isMethodHeader = /(?:^|[\n;{,])\s*(?:static\s+)?(?:async\s+)?(?:get\s+|set\s+)?$/.test(beforeLine) && /^\s*\(/.test(nextRest);
+      const isClassField = hasClassDecl && /(?:^|[\n;{])\s*(?:static\s+)?$/.test(beforeLine) && /^\s*=[^=>]/.test(nextRest);
+      if (isMethodHeader || isClassField) continue;
       if (/(?:^|[\n;])\s*$/.test(beforeLine) && /^\s*\*/.test(nextRest)) continue;
       suspects.add(id);
     }
@@ -2806,7 +2809,8 @@ export async function scanUndeclaredIdentifiers(root, files) {
     if (suspects.size) {
       const real = [];
       for (const id of suspects) {
-        if (new RegExp(`(^|[\\n;{},])\\s*(?:static\\s+)?(?:async\\s+)?(?:get\\s+|set\\s+)?\\*?\\s*${id}\\s*(?:\\(|=)`).test(src)) continue;
+        if (new RegExp(`(^|[\\n;{},])\\s*(?:static\\s+)?(?:async\\s+)?(?:get\\s+|set\\s+)?\\*?\\s*${id}\\s*\\(`).test(src)) continue;
+        if (hasClassDecl && new RegExp(`(^|[\\n;{}])\\s*(?:static\\s+)?${id}\\s*=[^=>]`).test(src)) continue;
         real.push(id);
       }
       if (real.length) hits.push({ file: relPath, ids: real });

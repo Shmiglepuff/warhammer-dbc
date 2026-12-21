@@ -22,7 +22,9 @@ import { cullSceneUniformsForCamera } from "../module/apps/sector/webgl/bloom-pi
 import { SubsectorWallsGL } from "../module/apps/sector/webgl/subsector-walls-gl.mjs";
 import { WarpRoutesGL } from "../module/apps/sector/warp-routes-gl.mjs";
 import { BODY_FS } from "../module/apps/sector/system3d/shaders.mjs";
+import { renderSystemSceneGL } from "../module/apps/sector/system3d/scene-gl.mjs";
 import { PLANET_FS } from "../module/apps/sector/webgl/planet-3d-shaders.mjs";
+import { scanUndeclaredIdentifiers } from "../tools/validate-system.mjs";
 
 const ROOT = process.cwd();
 
@@ -301,4 +303,79 @@ test("6. Hardware WebGL2 2D/3D noise textures & parallel Sphere/FX BODY_FS split
 
   const galaxyShaderSrc = fs.readFileSync(path.join(ROOT, "module/apps/sector/webgl/shaders.mjs"), "utf8");
   assert.match(galaxyShaderSrc, /uniform sampler2D uNoise2D/, "GALAXY_FS must sample hardware 2D noise texture");
+});
+
+test("7. renderSystemSceneGL renders ready 3D ships without ReferenceError and balances GLB batching", async () => {
+  const cam = new HololithCamera();
+  cam.configure({ canvas: { w: 1400, h: 1400 } }, 1280, 720);
+  cam.jumpTo({ tx: 0, tz: 0, dist: 900, pitch: 0.72, yaw: -0.25 });
+
+  let beginBatchCalls = 0;
+  let endBatchCalls = 0;
+  const drawnUrls = [];
+  const noop = () => {};
+  const gl = {
+    BLEND: 1, DEPTH_TEST: 2, CULL_FACE: 3, DEPTH_BUFFER_BIT: 4,
+    TRIANGLES: 5, SRC_ALPHA: 6, ONE_MINUS_SRC_ALPHA: 7,
+    isContextLost: () => false,
+    viewport: noop, disable: noop, enable: noop, blendFunc: noop,
+    depthMask: noop, clear: noop, useProgram: noop, bindVertexArray: noop,
+    uniform1i: noop, uniform1f: noop, uniform2f: noop, uniform3f: noop, uniform3fv: noop,
+    uniformMatrix4fv: noop, drawArrays: noop
+  };
+  const S3D = {
+    gl,
+    _contextLost: false,
+    cam,
+    time: 12.5,
+    hoverId: "",
+    _modelMat: new Float32Array(16),
+    emptyVao: {},
+    quadVao: {},
+    skyProg: { prog: {}, u: {} },
+    bodyProg: { prog: {}, u: {} },
+    bodyFxProg: { prog: {}, u: {} },
+    glb: {
+      isReady: url => url === "/ship.glb",
+      isFailed: () => false,
+      ensureLoaded: noop,
+      beginBatch: () => { beginBatchCalls++; },
+      endBatch: () => { endBatchCalls++; },
+      draw: url => { drawnUrls.push(url); return true; }
+    }
+  };
+  const gpuShipIds = renderSystemSceneGL(S3D, {
+    pw: 1280, ph: 720, vw: 1280, vh: 720, dpr: 1,
+    lay: { actorId: "sys1", systemZones: [] },
+    vis: { bgRgb: [0.02, 0.03, 0.06] },
+    mood: { moodA: [0.1, 0.1, 0.2], moodB: [0.3, 0.2, 0.1], isBH: 0 },
+    bodies3D: [{
+      id: "star1", isStar: true, is3D: true, pos: [0, 0, 0], r: 60,
+      spec: { kind: 10, seed: 17, colA: [1, 0.8, 0.4], colB: [1, 0.4, 0.1], atmo: [1, 0.6, 0.2] }
+    }],
+    mainStarPos: [0, 0, 0], mainStarCol: [1, 0.85, 0.55], mainStarRad: 60,
+    ships3D: [{
+      f: { id: "ship1", rel: "player" },
+      glbUrl: "/ship.glb",
+      shipWorld: [140, 6, 40],
+      yaw: 0.4, pitch: 0, roll: -0.1,
+      colRgb: [0.9, 0.75, 0.45]
+    }]
+  });
+
+  assert.equal(gpuShipIds.has("ship1"), true, "Ready 3D ship must be drawn and recorded in gpuShipIds");
+  assert.deepEqual(drawnUrls, ["/ship.glb"]);
+  assert.equal(beginBatchCalls, 1);
+  assert.equal(endBatchCalls, 1, "GLB batch must always be closed cleanly");
+
+  // Also ensure scanUndeclaredIdentifiers catches bare undeclared LHS assignments in non-class modules
+  const tmpFile = path.join(ROOT, ".tmp-undef-lhs-check.mjs");
+  try {
+    fs.writeFileSync(tmpFile, "export function f() { undeclaredFlag = false; }\n", "utf8");
+    const res = await scanUndeclaredIdentifiers(ROOT, [{ relPath: ".tmp-undef-lhs-check.mjs", absPath: tmpFile }]);
+    assert.equal(res.hits.length, 1);
+    assert.deepEqual(res.hits[0].ids, ["undeclaredFlag"]);
+  } finally {
+    if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
+  }
 });

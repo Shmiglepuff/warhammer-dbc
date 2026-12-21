@@ -576,6 +576,8 @@ export function renderSystemSceneGL(S3D, {
   const lWorld = [0.58, 0.56, 0.58];
   const lLocal = [0.65, 0.45, 0.60];
 
+  const gpuShipIds = new Set();
+  try {
   for (let i = 0; i < draw3D.length; i++) {
     const it = draw3D[i].it, sp = it.spec;
     const hi = (activeBodyId === it.id) ? 1.0 : (S3D.hoverId === it.id ? 0.6 : 0.0);
@@ -809,7 +811,6 @@ export function renderSystemSceneGL(S3D, {
     }
   }
 
-  const gpuShipIds = new Set();
   const shipList = Array.isArray(ships3D) ? ships3D : [];
   if (S3D.glb && shipList.length) {
     const shipSelId = D?.sel?.kind === "ship" ? D.sel.id : "";
@@ -828,7 +829,7 @@ export function renderSystemSceneGL(S3D, {
       if (!glbBatched) {
         S3D.glb.beginBatch(S3D.cam.viewProj, S3D.cam.eye, shaderTime);
         glbBatched = true;
-        bodyProgBound = false;
+        activeBodyProg = null;
       }
       const drewShip = S3D.glb.draw(sh.glbUrl, S3D.cam.viewProj, S3D._modelMat, {
         camEye: S3D.cam.eye,
@@ -842,8 +843,9 @@ export function renderSystemSceneGL(S3D, {
       if (drewShip) gpuShipIds.add(sh.f.id);
     }
   }
-
-  endGlbBatch();
-  gl.bindVertexArray(null);
+  } finally {
+    endGlbBatch();
+    gl.bindVertexArray(null);
+  }
   return gpuShipIds;
 }
