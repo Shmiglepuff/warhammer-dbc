@@ -18,6 +18,7 @@ import { AELDARI_RACES, RACES } from "../constants/races.mjs";
 import { BUILTIN_CURRENCIES, readActorWallet, resolveArchivedCurrencyMeta } from "../constants/trade-currencies.mjs";
 import { PSY_ACTIONS } from "../constants/psyker.mjs";
 import { isPowerArmorForRig } from "../constants/rig.mjs";
+import { equippedArmorShieldLabels } from "../constants/drukhari-armor-fields.mjs";
 import {
   ALIGN_RU, VIRTUE_RU, DMG_ABBR,
   F_SC, F_SERIF, F_COND, F_NUM,
@@ -358,7 +359,10 @@ function _drawBcArmorSilhouetteBlock(ctx, pal, x, y, w, actor, items, charMetric
   }
 
   const worn = items.filter(i => i.type === "armor" && i.system?.equipped).map(a => a.name).join(", ");
-  const ffs = items.filter(i => i.type === "forcefield").map(f => `${f.name} (${Number(f.system?.currentRating || f.system?.ratingMax) || 0})`).join(", ");
+  const ffs = [
+    ...items.filter(i => i.type === "forcefield").map(f => `${f.name} (${Number(f.system?.currentRating || f.system?.ratingMax) || 0})`),
+    ...equippedArmorShieldLabels(items)
+  ].join(", ");
   ctx.textAlign = "center";
   ctx.fillStyle = "#241b12";
   ctx.font = `700 14px ${F_SERIF}`;

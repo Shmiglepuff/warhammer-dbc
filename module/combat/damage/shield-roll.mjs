@@ -1,7 +1,7 @@
 // module/combat/damage/shield-roll.mjs
 // Бросок активного силового щита при получении непоглощённого урона (DoomBC, стр. 240).
 
-import { fieldModeEffects, fieldSuitFor } from "../../constants/drukhari-armor-fields.mjs";
+import { fieldModeEffects, fieldSuitFor, builtInArmorShieldFor } from "../../constants/drukhari-armor-fields.mjs";
 import { applyShieldOverloadQuality, applyShieldRatingQuality } from "../../constants/quality.mjs";
 import { chatMode, applyChatMode } from "../../helpers/utils.mjs";
 import { esc } from "../../helpers/html.mjs";
@@ -181,6 +181,39 @@ export async function rollActiveShield(actor, {
         },
         s: { currentRating: fRating, overloadThreshold: Number(fs.overload) || 0, shieldType: "dome", shieldNature: "technological" },
         p: "", qual: "common", isFieldArmor: true, effRating: fRating, distPenalty: 0
+      };
+    }
+  }
+
+  // Постоянные встроенные щиты надетой брони (напр. Латы Инкуба / Клинковый Доспех Инкуба — Щит-Дефлектор 1–20/–).
+  const builtInArmorShields = [];
+  for (const i of actorItems) {
+    if (i.type !== "armor" || !i.system?.equipped) continue;
+    const bsh = builtInArmorShieldFor(i);
+    if (bsh) builtInArmorShields.push(bsh);
+  }
+  for (const bsh of builtInArmorShields) {
+    if (skipWarp && bsh.shieldNature === "warp") continue;
+    if (ignoreDome && bsh.shieldType === "dome") continue;
+    const bRating = Number(bsh.ratingMax) || 0;
+    if (bRating <= 0) continue;
+    const bDist = evaluateDistortionShield({
+      name: bsh.name,
+      shieldType: bsh.shieldType,
+      quality: "common",
+      rating: bRating
+    }, distortionRating);
+    if (!bDist.exempt) continue;
+    if (bDist.effectiveRating > 0 && (!picked || (picked.effRating ?? 0) < bDist.effectiveRating)) {
+      picked = {
+        item: { name: `${bsh.name} (1–${bRating}/−)`, update: async () => {} },
+        s: {
+          currentRating: bRating,
+          overloadThreshold: Number(bsh.overloadThreshold) || 0,
+          shieldType: bsh.shieldType,
+          shieldNature: bsh.shieldNature
+        },
+        p: "", qual: "common", isSynthetic: true, effRating: bDist.effectiveRating, distPenalty: bDist.penalty
       };
     }
   }

@@ -33,10 +33,10 @@
               {{#if f.isSpecialRating}}<span class="shield-rating-special">особый</span>{{else}}<span class="shield-rating-range">{{f.ratingMin}}–{{f.ratingMax}}</span>{{#if f.overloadThreshold}}<span class="shield-overload-sep">/</span><span class="shield-overload-val">{{f.overloadThreshold}}</span>{{else}}<span class="shield-overload-none">/−</span>{{/if}}{{/if}}
             </td>
             <td class="shield-cur-cell">{{#if f.isActive}}<span class="shield-cur-active">{{f.currentRating}}</span>{{else}}<span class="shield-cur-off">—</span>{{/if}}</td>
-            <td class="shield-weight-cell">{{f.weight}}</td>
+            <td class="shield-weight-cell"{{#if f.isArmorBuiltIn}} data-tooltip="Вес учтён в броне"{{/if}}>{{f.weight}}</td>
             <td class="shield-action-cell">
-              <button type="button" class="shield-toggle-btn" data-item-id="{{f.id}}" data-tooltip="{{#if f.isActive}}Деактивировать{{else}}Активировать{{/if}} {{f.name}}">{{#if f.isActive}}Выкл{{else}}Вкл{{/if}}</button>
-              {{#if f.isActive}}<button type="button" class="shield-roll-btn" data-item-id="{{f.id}}" data-tooltip="Бросок щита против попадания">Бросок</button>{{/if}}
+              {{#if f.isArmorBuiltIn}}<span class="shield-type-badge shield-type-deflector" data-tooltip="{{f.innateTip}}">броня</span>{{else}}<button type="button" class="shield-toggle-btn" data-item-id="{{f.id}}" data-tooltip="{{#if f.isActive}}Деактивировать{{else}}Активировать{{/if}} {{f.name}}">{{#if f.isActive}}Выкл{{else}}Вкл{{/if}}</button>{{/if}}
+              {{#if f.isActive}}<button type="button" class="shield-roll-btn" data-item-id="{{f.id}}" {{#if f.innateKind}}data-innate="{{f.innateKind}}"{{/if}} data-tooltip="Бросок щита против попадания">Бросок</button>{{/if}}
               {{#if f.needsRepair}}<button type="button" class="shield-repair-btn" data-item-id="{{f.id}}" data-tooltip="Сбросить перегрузку / отремонтировать">Ремонт</button>{{/if}}
             </td>
           </tr>

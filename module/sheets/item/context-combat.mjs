@@ -1,7 +1,7 @@
 // module/sheets/item/context-combat.mjs
 // Подготовка контекста для боевых предметов: оружие, доп. профили, демоническое оружие, броня, моды и силовые поля.
 
-import { availableFieldModes, fieldSuitFor } from "../../constants/drukhari-armor-fields.mjs";
+import { availableFieldModes, fieldSuitFor, builtInArmorShieldFor } from "../../constants/drukhari-armor-fields.mjs";
 import { ARMOR_PROPERTIES, WEAPON_MOD_GROUPS,
          ARMOR_MOD_GROUPS }                  from "../../constants/items.mjs";
 import { SHIELD_NATURES, SHIELD_TYPES,
@@ -59,6 +59,7 @@ export function applyCombatContext(item, context) {
       context.fieldSuit  = suit.label;
       context.fieldModes = availableFieldModes(item);
     }
+    context.builtInArmorShield = builtInArmorShieldFor(item);
 
     const activeProps = sys.properties || [];
     // Как у оружия: активные свойства — чипами, остальные — в выпадающем «добавить».

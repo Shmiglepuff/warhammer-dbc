@@ -15,6 +15,7 @@ import { SKILLS_DEF, GROUP_SKILLS_DEF, ruSpecialty } from "../constants/skills.m
 import { WEAPON_CLASSES, DAMAGE_TYPES } from "../constants/items.mjs";
 import { RACES } from "../constants/races.mjs";
 import { ITEM_QUALITY } from "../constants/quality.mjs";
+import { equippedArmorShieldLabels } from "../constants/drukhari-armor-fields.mjs";
 import { CHAOS_PATRONS_MAP } from "../constants/chaos-patron.mjs";
 import { fateTerm } from "../helpers/utils.mjs";
 import {
@@ -398,6 +399,7 @@ export function drawCombatCore(pg, pal, art, actor, items, charMetrics) {
       const st = fs.status === "active" ? "акт." : (fs.equipped ? "над." : "выкл.");
       return `${f.name} (${rating}${ov ? `/П:${ov}` : ""}, ${st})`;
     }),
+    ...equippedArmorShieldLabels(items),
     ...modFields.map(mf => `${mf.name || "Поле"} (${Number(mf.rating) || 0})`)
   ];
   const armorLine = wornArmors.length

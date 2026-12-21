@@ -11,6 +11,7 @@ import { SHIELD_STATUS } from "../constants/shield-enums.mjs";
 import { applyShieldOverloadQuality, applyShieldRatingQuality } from "../constants/quality.mjs";
 import { rollIcon } from "../constants/roll-icons.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
+import { builtInArmorShieldFor, fieldModeEffects } from "../constants/drukhari-armor-fields.mjs";
 import { esc } from "../helpers/html.mjs";
 
 // Источник состояния щита: у forcefield — прямо в system; у импланта (Боевые Латы
@@ -305,8 +306,9 @@ export async function _repairShield(actor, item) {
 // ── Врождённые щиты Демонов (Чародейский Барьер Тзинча 1–35, Истинная Форма 1–10) ──
 
 const INNATE_DAEMON_SHIELDS = {
-  sorcerousBarrier: { name: "Чародейский Барьер (Тзинч)", rating: 35, shieldType: "dome", shieldNature: "warp" },
-  trueForm:         { name: "Истинная Форма (Сквозной щит)", rating: 10, shieldType: "penetrating", shieldNature: "warp" }
+  sorcerousBarrier: { name: "Чародейский Барьер (Тзинч)", rating: 35, shieldType: "dome", shieldNature: "warp", overload: 0 },
+  trueForm:         { name: "Истинная Форма (Сквозной щит)", rating: 10, shieldType: "penetrating", shieldNature: "warp", overload: 0 },
+  incubusDeflector: { name: "Щит-Дефлектор (Латы Инкуба)", rating: 20, shieldType: "deflector", shieldNature: "technological", overload: 0 }
 };
 
 /** Переключить Чародейский Барьер Тзинча с синхронизацией одноимённого предмета forcefield (если есть). */
@@ -334,19 +336,48 @@ export async function _toggleDaemonSorcerousBarrier(actor) {
   return { off: nextOff };
 }
 
-/** Ручной бросок врождённого демонического щита (1d100 ≤ рейтинг, без перегрузки). */
-export async function _rollInnateShield(actor, kind = "trueForm") {
-  const def = INNATE_DAEMON_SHIELDS[kind] || INNATE_DAEMON_SHIELDS.trueForm;
+/** Ручной бросок врождённого или встроенного в броню щита (1d100 ≤ рейтинг). */
+export async function _rollInnateShield(actor, kind = "trueForm", itemId = "") {
+  let def = INNATE_DAEMON_SHIELDS[kind] || INNATE_DAEMON_SHIELDS.trueForm;
+  const armorItem = itemId ? actor?.items?.get?.(itemId) : null;
+  if (kind === "incubusDeflector" && armorItem) {
+    const bsh = builtInArmorShieldFor(armorItem);
+    if (bsh) {
+      def = { name: bsh.name, rating: bsh.ratingMax, shieldType: bsh.shieldType, shieldNature: bsh.shieldNature, overload: bsh.overloadThreshold || 0 };
+    }
+  } else if (kind === "armorField" && armorItem) {
+    const fsh = fieldModeEffects(armorItem).shield;
+    if (fsh) {
+      def = { name: `${armorItem.name} — Защитное поле`, rating: Number(fsh.ratingMax) || 25, shieldType: "dome", shieldNature: "technological", overload: Number(fsh.overload) || 0 };
+    }
+  }
+  if (kind === "armorField" && !(armorItem && fieldModeEffects(armorItem).shield)) {
+    globalThis.ui?.notifications?.warn("Режим «Защитное поле» брони не активен.");
+    return null;
+  }
+  const ov = Math.max(0, Number(def.overload) || 0);
   const roll = await new Roll("1d100").evaluate();
   const rv   = roll.total;
   const absorbed = rv <= def.rating;
-  const msgTitle = absorbed
-    ? `${rollIcon("shield", "#4dffa6")}Щит поглотил удар!`
-    : "Щит не сработал";
-  const msgBody = absorbed
-    ? `Бросок <b>${rv}</b> ≤ Рейтинг <b>${def.rating}</b> — попадание аннулировано.`
-    : `Бросок <b>${rv}</b> &gt; Рейтинг <b>${def.rating}</b> — щит не сработал, урон проходит.`;
-  const msgCss = absorbed ? "shield-msg-absorbed" : "shield-msg-fail";
+  const overloaded = absorbed && ov > 0 && rv <= ov;
+  if (overloaded && kind === "armorField" && armorItem && typeof armorItem.update === "function") {
+    await armorItem.update({
+      "system.fieldMode": "",
+      "flags.warhammer-dbc.shieldOverloaded": true,
+      "flags.warhammer-dbc.fieldShieldOverloadedAt": Date.now()
+    });
+  }
+  const msgTitle = overloaded
+    ? `${rollIcon("warn", "#ffb84d")}Щит поглотил удар и перегрузился!`
+    : absorbed
+      ? `${rollIcon("shield", "#4dffa6")}Щит поглотил удар!`
+      : "Щит не сработал";
+  const msgBody = overloaded
+    ? `Бросок <b>${rv}</b> ≤ Рейтинг <b>${def.rating}</b> (перегрузка ≤ <b>${ov}</b>) — попадание аннулировано, поле отключено на минуту.`
+    : absorbed
+      ? `Бросок <b>${rv}</b> ≤ Рейтинг <b>${def.rating}</b> — попадание аннулировано.`
+      : `Бросок <b>${rv}</b> &gt; Рейтинг <b>${def.rating}</b> — щит не сработал, урон проходит.`;
+  const msgCss = overloaded ? "shield-msg-overloaded" : (absorbed ? "shield-msg-absorbed" : "shield-msg-fail");
   const rollMode = chatMode();
   const msgData = applyChatMode({
     speaker: ChatMessage.getSpeaker({ actor }),
@@ -359,7 +390,7 @@ export async function _rollInnateShield(actor, kind = "trueForm") {
         <div class="shield-msg-body">${msgBody}</div>
         <div class="shield-msg-stats">
           Рейтинг: <b>1–${def.rating}</b> |
-          Перегрузка: <b>−</b> |
+          Перегрузка: <b>${ov > 0 ? `≤ ${ov}` : "−"}</b> |
           Тип: ${_shieldTypeLabel(def.shieldType)} |
           Природа: ${_shieldNatureLabel(def.shieldNature)}
         </div>
@@ -368,7 +399,7 @@ export async function _rollInnateShield(actor, kind = "trueForm") {
     sound: CONFIG.sounds.dice
   }, rollMode);
   await ChatMessage.create(msgData);
-  return { absorbed, overloaded: false, roll: rv, rating: def.rating, kind };
+  return { absorbed, overloaded, roll: rv, rating: def.rating, kind };
 }
 
 // ── Вспомогательные ───────────────────────────────────────────────────────────

@@ -501,21 +501,20 @@ test("Aspect, Drukhari & Exodite armor W bonus adds to Wounds max (never Willpow
   assert.equal(actor1.system.armorWoundsBonus, 0);
 });
 
-test("Drukhari armorType ('drukhari') & Incubus armor (no built-in deflector shield)", () => {
+test("Drukhari armorType ('drukhari') & Incubus armor (built-in deflector shield 1–20/–)", () => {
   const byName = (arr, nm) => arr.find(x => x.name === nm);
 
-  // 1. Латы Инкуба и бестиарий Инкуба/Клэйвекса НЕ содержат встроенного щита-дефлектора
+  // 1. Латы Инкуба несут неперегружаемый Щит-Дефлектор 1–20/– (книга); генератора режимов поля у них нет
   const incubusPlate = byName(AELDARI_ARMOR, "Латы Инкуба");
   assert.ok(incubusPlate);
   assert.equal(incubusPlate.system.armorType, "drukhari");
-  assert.doesNotMatch(incubusPlate.system.special || "", /дефлектор|1.?20/i);
-  assert.doesNotMatch(incubusPlate.system.description || "", /дефлектор|1.?20/i);
+  assert.match(`${incubusPlate.system.special || ""} ${incubusPlate.system.description || ""}`, /Щит-Дефлектор 1–20\/–/);
   assert.equal(ARMOR_FIELD_SUITS.some(s => s.match?.test("Латы Инкуба")), false);
 
   for (const npcName of ["Инкуб", "Клэйвекс"]) {
     const npc = BESTIARY_LIBRARY.find(b => b.name === npcName);
     assert.ok(npc, `Bestiary entry ${npcName} must exist`);
-    assert.doesNotMatch(npc.system?.notes || "", /дефлектор/i, `${npcName} notes must not mention deflector shield`);
+    assert.match(npc.system?.notes || "", /дефлектор/i, `${npcName} notes must mention the deflector shield`);
   }
 
   // 2. Все 11 друкхарских доспехов имеют тип armorType: "drukhari"

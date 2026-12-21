@@ -17,6 +17,7 @@ import { CHAOS_PATRONS_MAP } from "../constants/chaos-patron.mjs";
 import { BUILTIN_CURRENCIES, readActorWallet, resolveArchivedCurrencyMeta } from "../constants/trade-currencies.mjs";
 import { PSY_NATURES, PSY_ACTIONS } from "../constants/psyker.mjs";
 import { isPowerArmorForRig } from "../constants/rig.mjs";
+import { equippedArmorShieldLabels } from "../constants/drukhari-armor-fields.mjs";
 import { esc } from "../helpers/html.mjs";
 import { actorItemsArray, fateTerm } from "../helpers/utils.mjs";
 import { encodeJpegPagesToPdf, saveFileDialogOrData, saveFileWithoutBlob } from "./pdf-writer.mjs";
@@ -305,6 +306,7 @@ export function buildCharacterPrintHtml(actor, { mode = "doombc" } = {}) {
   const modFields = Array.isArray(abs.modForceFields) ? abs.modForceFields : [];
   const ffParts = [
     ...forcefields.map(f => `${f.name} (${Number(f.system?.currentRating || f.system?.ratingMax) || 0})`),
+    ...equippedArmorShieldLabels(items),
     ...modFields.map(mf => `${mf.name || "Поле"} (${Number(mf.rating) || 0})`)
   ];
 

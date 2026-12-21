@@ -21,6 +21,7 @@ import { resolvePsyCastPreview } from "../../sheets/item/psy-constructor.mjs";
 import { SYSTEM, ARMOR_PARTS, clamp, pctOf, armorColor, WOUND_COLOR } from "./model.mjs";
 import { HUD_ICON_DIR, resolveHudWeaponIcon, resolveHudArmorIcon } from "../../helpers/hud-icons.mjs";
 import { buildItemCyberBadges } from "../../helpers/noosphere-hacking.mjs";
+import { equippedArmorShieldEntries } from "../../constants/drukhari-armor-fields.mjs";
 
 export { HUD_ICON_DIR, resolveHudWeaponIcon };
 
@@ -206,7 +207,17 @@ export function hudData(actor) {
       shieldSources.push({ item: i, s: i.system.shield });
     }
   }
-  const activeShieldSrc = shieldSources.find(x => x.s?.status === "active");
+  // Встроенные щиты надетой брони (Латы Инкуба 1–20/–, «Защитное поле» друкхарийской брони).
+  for (const e of equippedArmorShieldEntries(actor.items)) {
+    shieldSources.push({
+      item: e.item, name: e.name, innateKind: e.innateKind,
+      s: { status: "active", currentRating: e.ratingMax, ratingMax: e.ratingMax }
+    });
+  }
+  // В HUD — самый сильный активный щит (так же, как в листе и автоброске урона).
+  const activeShieldSrc = shieldSources
+    .filter(x => x.s?.status === "active")
+    .sort((a, b) => (Number(b.s?.currentRating) || 0) - (Number(a.s?.currentRating) || 0))[0];
   const shieldSrc = activeShieldSrc || shieldSources[0] || null;
 
   const isPsyker = !!sys.isPsyker || (Number(sys.psyker?.rating) || 0) > 0;
@@ -434,7 +445,8 @@ export function hudData(actor) {
     hasWeapon: !!(mainId || offId),
     slots, rackSlots, allWeapons, weaponCount, hasWeaponPicker,
     shield: shieldSrc ? {
-      id: shieldSrc.item.id, name: shieldSrc.item.name,
+      id: shieldSrc.item.id, name: shieldSrc.name || shieldSrc.item.name,
+      innateKind: shieldSrc.innateKind || "",
       active: shieldSrc.s?.status === "active",
       rating: shieldSrc.s?.currentRating || 0,
       ratingMax: shieldSrc.s?.ratingMax || 0,

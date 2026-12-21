@@ -6,7 +6,7 @@
 import { getArmorModEffects, armorModApForLocation } from "../../../combat/armor-mods.mjs";
 import { shieldArmorByLocation } from "../../../combat/hand-shield.mjs";
 import { qualityEffects } from "../../../constants/quality.mjs";
-import { fieldModeEffects } from "../../../constants/drukhari-armor-fields.mjs";
+import { fieldModeEffects, builtInArmorShieldFor } from "../../../constants/drukhari-armor-fields.mjs";
 import { isHelmetOffEffective } from "../../../constants/power-armour-history.mjs";
 import { itemHasMech } from "../../../constants/mech-slugs.mjs";
 import { resolveHardenedSkinAP } from "../../../constants/haemonculus-stages.mjs";
@@ -64,6 +64,7 @@ export function prepareArmorAbsorption(ctx) {
   system.fieldPsyMod     = null;
   system.fieldShield     = null;
   system.hardenedSkin    = null;
+  system.armorBuiltInShields = [];
 
   const tb = chars.t?.bonus ?? 0;
 
@@ -144,6 +145,15 @@ export function prepareArmorAbsorption(ctx) {
     if (fld.blunted != null) system.fieldBlunted = fld.blunted;
     if (fld.psyMod)          system.fieldPsyMod  = fld.psyMod;
     if (fld.shield)          system.fieldShield  = fld.shield;
+
+    const builtInSh = builtInArmorShieldFor(item);
+    if (builtInSh) {
+      system.armorBuiltInShields.push({
+        sourceId: item.id ?? item._id ?? "",
+        armorName: item.name || "",
+        ...builtInSh
+      });
+    }
 
     armorVsType.energy  += aFx.vs.energy;
     armorVsType.impact  += aFx.vs.impact;
@@ -292,6 +302,7 @@ export function prepareArmorAbsorption(ctx) {
     critLegMod:     armorCritLegMod,
     haywireReduce:  armorHaywireReduce,
     modForceFields: armorModForceFields,
+    armorBuiltInShields: system.armorBuiltInShields,
     noDodge:        armorNoDodge,
     armorProps:     effectiveArmorProps,
     propRatings:    effectivePropRatings,

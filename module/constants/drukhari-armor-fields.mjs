@@ -100,3 +100,83 @@ export function fieldModeEffects(item) {
   if (m.protective) fx.protective = m.protective;
   return fx;
 }
+
+// ──────────────────── ПОСТОЯННЫЕ ВСТРОЕННЫЕ ЩИТЫ БРОНИ ──────────────────────
+// Латы Инкуба и Клинковый Доспех Инкуба («работают как Латы Инкуба») имеют
+// неперегружаемый технологический Щит-Дефлектор 1–20/–, всегда активный, пока
+// броня надета (Боевой Костюм Инкуба / Incubus Battlesuit сюда не входит).
+export const ARMOR_BUILTIN_SHIELDS = Object.freeze([
+  {
+    key: "incubusDeflector",
+    match: /Латы\s+Инкуба|Клинков[а-яё]*\s+Доспех\s+Инкуба|Incubus\s+(?:Warsuit|Blade\s*Armou?r)/i,
+    shortName: "Щит-Дефлектор",
+    shieldNature: "technological",
+    shieldType: "deflector",
+    shieldTypeLabel: "Дефлектор · Броня",
+    ratingMin: 1,
+    ratingMax: 20,
+    overloadThreshold: 0,
+    note: "Неперегружаемый технологический Щит-Дефлектор 1–20/–, отображающий прочность брони."
+  }
+]);
+
+/** Возвращает описание постоянного встроенного щита брони (или null). */
+export function builtInArmorShieldFor(item) {
+  if (!item || (item.type && item.type !== "armor")) return null;
+  const name = String(item.name || "");
+  const def = ARMOR_BUILTIN_SHIELDS.find(s => s.match.test(name));
+  if (!def) return null;
+  return {
+    key: def.key,
+    name: `${name} — ${def.shortName}`,
+    shortName: def.shortName,
+    shieldNature: def.shieldNature,
+    shieldType: def.shieldType,
+    shieldTypeLabel: def.shieldTypeLabel,
+    ratingMin: def.ratingMin,
+    ratingMax: def.ratingMax,
+    currentRating: def.ratingMax,
+    overloadThreshold: def.overloadThreshold,
+    canToggle: false,
+    note: def.note
+  };
+}
+
+/**
+ * Щиты надетой брони в едином виде для листа, HUD, Колеса действий и экспорта:
+ *  • постоянный встроенный щит (Латы Инкуба — Щит-Дефлектор 1–20/–);
+ *  • активный режим «Защитное поле» генератора друкхарийской брони.
+ * innateKind совпадает с ключами _rollInnateShield (combat/shield.mjs).
+ */
+export function equippedArmorShieldEntries(items) {
+  const out = [];
+  for (const a of items || []) {
+    if (a?.type !== "armor" || !a.system?.equipped) continue;
+    const bsh = builtInArmorShieldFor(a);
+    if (bsh) {
+      out.push({
+        item: a, innateKind: bsh.key, name: bsh.name, shortName: bsh.shortName,
+        shieldNature: bsh.shieldNature, shieldType: bsh.shieldType, shieldTypeLabel: bsh.shieldTypeLabel,
+        ratingMin: bsh.ratingMin, ratingMax: bsh.ratingMax, overloadThreshold: 0, note: bsh.note
+      });
+    }
+    const fsh = fieldModeEffects(a).shield;
+    const r = Number(fsh?.ratingMax) || 0;
+    if (r > 0) {
+      const ov = Math.max(0, Number(fsh.overload) || 0);
+      out.push({
+        item: a, innateKind: "armorField", name: `${a.name} — Защитное поле`, shortName: "Защитное поле",
+        shieldNature: "technological", shieldType: "dome", shieldTypeLabel: "Купол · Поле брони",
+        ratingMin: Number(fsh.ratingMin) || 1, ratingMax: r, overloadThreshold: ov,
+        note: `Режим «Защитное поле» генератора брони: щит-купол 1–${r}/${ov || "−"}. Режим переключается в листе брони; при перегрузке поле отключается на минуту.`
+      });
+    }
+  }
+  return out;
+}
+
+/** Короткие подписи щитов надетой брони для PDF/HTML-экспорта листа. */
+export function equippedArmorShieldLabels(items) {
+  return equippedArmorShieldEntries(items).map(e =>
+    `${e.name} (${e.ratingMax}${e.overloadThreshold ? `/П:${e.overloadThreshold}` : "/−"})`);
+}

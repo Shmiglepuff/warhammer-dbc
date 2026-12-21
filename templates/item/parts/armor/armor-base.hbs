@@ -44,6 +44,17 @@
   </div>
   {{/if}}
 
+  {{#if builtInArmorShield}}
+  {{!-- Постоянный встроенный щит брони (Латы Инкуба / Клинковый Доспех Инкуба) --}}
+  <div class="armor-power-block" style="margin-top:6px;">
+    <div class="armor-power-title"><i class="fa-solid fa-microchip" aria-hidden="true"></i> {{builtInArmorShield.shortName}} — {{builtInArmorShield.ratingMin}}–{{builtInArmorShield.ratingMax}}/–</div>
+    <div class="armor-power-note">
+      {{builtInArmorShield.note}} Активен всегда, пока броня надета: показывается в «Силовых полях», на вкладке «Бой» и в HUD,
+      автоматически бросается при попадании (Дефлектор — работает и против атак, игнорирующих купола; без перегрузки).
+    </div>
+  </div>
+  {{/if}}
+
   {{!-- Строка 2: AP по частям тела --}}
   {{#if isHardenedSkinItem}}
   <div class="armor-power-block" style="margin-top:6px;">

@@ -30,6 +30,7 @@ import {
 import { buildItemCyberBadges }                    from "../../helpers/noosphere-hacking.mjs";
 import { resolveSheetItemIcon }                    from "../../helpers/hud-icons.mjs";
 import { resolveHardenedSkinAP }                   from "../../constants/haemonculus-stages.mjs";
+import { equippedArmorShieldEntries }              from "../../constants/drukhari-armor-fields.mjs";
 
 export const IMPL_CAT = {
   mechanicus: "Механикус", mechEnergy: "Механикус", mechFocus: "Механикус",
@@ -99,6 +100,43 @@ export function buildShieldData(actor) {
     };
   });
 
+  // Щиты надетой брони: встроенный Щит-Дефлектор Лат Инкуба (1–20/–) и активный
+  // режим «Защитное поле» друкхарийского генератора. Всегда активны, пока броня
+  // надета (режим поля переключается в листе брони), — без кнопки «Выкл».
+  const activeStatus = SHIELD_STATUS.active || {};
+  for (const e of equippedArmorShieldEntries(itemList)) {
+    allShields.push({
+      id:                e.item.id,
+      img:               resolveSheetItemIcon(e.item, actor),
+      name:              `${gearNameRu(e.item.name)} — ${e.shortName}`,
+      isImplant:         false,
+      isArmorBuiltIn:    true,
+      isInnate:          true,
+      innateKind:        e.innateKind,
+      canToggle:         false,
+      innateTip:         e.note,
+      shieldNature:      e.shieldNature,
+      shieldType:        e.shieldType,
+      shieldTypeLabel:   e.shieldTypeLabel,
+      ratingMin:         e.ratingMin,
+      ratingMax:         e.ratingMax,
+      overloadThreshold: e.overloadThreshold,
+      isSpecialRating:   false,
+      currentRating:     e.ratingMax,
+      isActive:          true,
+      equipped:          true,
+      status:            "active",
+      statusKey:         "active",
+      statusLabel:       activeStatus.label,
+      statusIcon:        activeStatus.icon,
+      statusCss:         activeStatus.css,
+      needsRepair:       false,
+      weight:            "—",
+      quality:           e.item.system?.quality || "common",
+      cyberBadges:       []
+    });
+  }
+
   // Врождённые демонические щиты: Чародейский Барьер (Тзинч 1–35) и Истинная Форма (Сквозной 1–10).
   const innateDaemonShields = [];
   if (isDaemonActor) {
@@ -119,6 +157,7 @@ export function buildShieldData(actor) {
         currentRating: 35,
         overloadThreshold: 0,
         overloadMax: 35,
+        innateTip: "Врождённый неперегружаемый чародейский купол 1–35 (можно отключить, напр. Нуль-полем)",
         isActive: true,
         status: "active",
         statusKey: "active"
@@ -139,6 +178,7 @@ export function buildShieldData(actor) {
         currentRating: 10,
         overloadThreshold: 0,
         overloadMax: 10,
+        innateTip: "Активен автоматически, пока демон в Истинной Форме (без перегрузки)",
         isActive: true,
         status: "active",
         statusKey: "active"

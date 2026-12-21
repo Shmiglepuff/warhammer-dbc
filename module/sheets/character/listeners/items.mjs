@@ -171,7 +171,7 @@ export function bindItems(html) {
     ev.preventDefault(); ev.stopPropagation();
     const innate = ev.currentTarget.dataset.innate;
     if (innate) {
-      await _rollInnateShield(this.actor, innate);
+      await _rollInnateShield(this.actor, innate, ev.currentTarget.dataset.itemId || "");
       return;
     }
     const itemId = ev.currentTarget.dataset.itemId;

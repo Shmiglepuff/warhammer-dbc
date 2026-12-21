@@ -3,7 +3,8 @@
 
 import { beginTargeting } from "../../combat/aim.mjs";
 import { _reloadWeapon } from "../../combat/reload.mjs";
-import { _toggleShield } from "../../combat/shield.mjs";
+import { _toggleShield, _rollInnateShield } from "../../combat/shield.mjs";
+import { equippedArmorShieldEntries } from "../../constants/drukhari-armor-fields.mjs";
 import { _performDodge, _performParry } from "../../combat/defense.mjs";
 import { MELEE_STANCES, MELEE_TECHNIQUES, checkMeleeTechnique, pickMeleeTechniqueWeapon } from "../../constants/combat.mjs";
 import { getModEffects, effectiveClip, effectiveRoF } from "../../combat/weapon-mods.mjs";
@@ -275,8 +276,21 @@ export function charSectors(actor, token, openFoundryHud) {
       shieldEntries.push({ item: i, s: i.system.shield });
     }
   }
-  const fieldEntry = shieldEntries.find(x => x.s?.status === "active") || shieldEntries[0];
-  if (fieldEntry) {
+  for (const e of equippedArmorShieldEntries(actor.items)) {
+    shieldEntries.push({ item: e.item, name: e.name, innateKind: e.innateKind, s: { status: "active", currentRating: e.ratingMax } });
+  }
+  const fieldEntry = shieldEntries
+    .filter(x => x.s?.status === "active")
+    .sort((a, b) => (Number(b.s?.currentRating) || 0) - (Number(a.s?.currentRating) || 0))[0] || shieldEntries[0];
+  if (fieldEntry?.innateKind) {
+    def.push({
+      group: "Реакции и защита", cost: "Своб", label: "Силовое поле",
+      sub: `рейтинг ${fieldEntry.s.currentRating || 0}`,
+      gi: "energy-shield", on: true,
+      tip: `${fieldEntry.name}: встроен в броню — бросок щита d100`,
+      ...keepOpen(() => _rollInnateShield(actor, fieldEntry.innateKind, fieldEntry.item.id))
+    });
+  } else if (fieldEntry) {
     const isAct = fieldEntry.s?.status === "active";
     def.push({
       group: "Реакции и защита", cost: "Своб", label: "Силовое поле",

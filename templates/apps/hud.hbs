@@ -146,7 +146,7 @@
             <select data-stance>{{#each stances as |st|}}<option value="{{st.key}}" {{#if st.active}}selected{{/if}}>{{st.label}}</option>{{/each}}</select>
           </label>
           {{#if shield}}
-          <a class="whx-shield {{#if shield.active}}on{{/if}}" data-shield="{{shield.id}}" data-tooltip="{{shield.name}}{{#if shield.active}} — рейтинг {{shield.rating}} (выкл.){{else}} — включить{{/if}}">
+          <a class="whx-shield {{#if shield.active}}on{{/if}}" data-shield="{{shield.id}}" {{#if shield.innateKind}}data-shield-innate="{{shield.innateKind}}"{{/if}} data-tooltip="{{shield.name}}{{#if shield.innateKind}} — рейтинг {{shield.rating}} (встроен в броню · клик: бросок щита){{else if shield.active}} — рейтинг {{shield.rating}} (выкл.){{else}} — включить{{/if}}">
             <i class="wh-gi gi-energy-shield"></i><b>{{#if shield.active}}{{shield.rating}}{{else}}—{{/if}}</b>
           </a>
           {{/if}}

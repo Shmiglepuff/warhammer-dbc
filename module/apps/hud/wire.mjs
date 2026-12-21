@@ -3,7 +3,7 @@
 
 import { beginTargeting } from "../../combat/aim.mjs";
 import { _reloadWeapon } from "../../combat/reload.mjs";
-import { _toggleShield } from "../../combat/shield.mjs";
+import { _toggleShield, _rollInnateShield } from "../../combat/shield.mjs";
 import { handWeaponIds } from "../../combat/hand-shield.mjs";
 import { techMeta } from "../../constants/tech-header.mjs";
 import { toggleTechSustain } from "../../sheets/character/tech-rules.mjs";
@@ -254,7 +254,10 @@ export function wire(el, actor) {
 
   el.querySelector("[data-shield]")?.addEventListener("click", () => {
     if (!own) return;
-    const id = el.querySelector("[data-shield]").dataset.shield;
+    const shEl = el.querySelector("[data-shield]");
+    const id = shEl.dataset.shield;
+    const innateKind = shEl.dataset.shieldInnate;
+    if (innateKind) { _rollInnateShield(actor, innateKind, id); return; }
     const s = actor.items.get(id);
     if (s) _toggleShield(actor, s);
   });
